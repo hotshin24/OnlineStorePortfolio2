@@ -68,14 +68,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 도메인 | 단일 출처 | 컬럼 검토 결정 기록 | 범위 표기 | 정책명세 | ERD | 공통코드 | 결정·설계 패턴 PDF |
 |---|---|---|---|---|---|---|---|
-| 회원 | `cols/data.py` + `cols/order.py` | `col_decision/col_decision.py` (C-n) | - | `policy/content.py` + `policy/render.py` | `erd/erd.py` 안 | `cmm/cmm.py` | 스크립트 없음 |
+| 회원 | `cols/data.py` + `cols/order.py` | `col_decision/col_decision.py` (C-n) | - | `policy/content.py` + `policy/render.py` | `erd/erd.py` 안 | `cmm/cmm.py` | 결정은 스크립트 없음, 패턴 `mbr_pattern/` |
 | 상품 | `prd/data.py` | `prd/col_review.py` (PC-n) | 손으로: `col_review.py`, `render.py`, `cmm.py` | `policy/prd_content.py` | `prd/erd_prd.py` | `prd/cmm.py` | `prd_decision/` |
 | 주문 | `ord/data.py` | `ord/col_review.py` (OC-n, 새 결정은 `CSS =` 앞) | 손으로: `ord/col_review.py`, `ord/render.py`, `policy/ord_content.py` | `policy/ord_content.py` | `ord/erd_ord.py` | 없음 | `ord_decision/` |
 | 결제 | `pay/data.py` | `pay/col_review.py` (PYC-n, 새 결정은 `C` 끝) | 자동 (`render.py`가 `C`를 읽음) | `policy/pay_content.py` | `pay/erd_pay.py` | 없음 | `pay_decision/` |
 | 재고 | `inv/data.py` (결정은 `inv/decision.py`) | `inv/decision.py` (축, T-n, IC-n 모두, 새 결정은 `C` 끝) → `split.py`(결정별), `col_record.py`(IC-n 기록) | 자동 (`render.py`가 `decision.py`의 `C`를 셈) | `policy/inv_content.py` | `inv/erd_inv.py` | 없음 | 결정 `inv/split.py` (테이블 단계는 `재고결정_T-NN_제목`), 패턴 `inv_pattern/` |
 | 배송 | `dlv/data.py` | `dlv/col_review.py` (전제·축, T-n, DC-n 모두, 새 결정은 `C` 끝) → `split.py`(결정별), `col_record.py`(DC-n 기록) | 자동 (`render.py`가 DC 수를 셈) | `policy/dlv_content.py` | `dlv/erd_dlv.py` | 없음 | 패턴만 `dlv_pattern/` |
 
-- 도메인을 가로지르는 문서: `axes/`(5개 도메인 축별 설계 패턴, 재고는 축 요약판 `--compact`도), `overview/`(전체 개요), `glossary/`(DB·업무 용어집), `rules/`(지시 규칙), `decision_change/`(회원·선행 결정 변경 안내 쪽), `screen/`(화면 와이어프레임, HTML 원본을 직접 고침).
+- 도메인을 가로지르는 문서: `axes/`(6개 도메인 축별 설계 패턴, 재고는 축 요약판 `--compact`도), `overview/`(전체 개요), `glossary/`(DB·업무 용어집), `rules/`(지시 규칙), `decision_change/`(회원·선행 결정 변경 안내 쪽), `screen/`(화면 와이어프레임, HTML 원본을 직접 고침).
 - 빠뜨리기 쉬운 것:
   - `erd_*.py`는 상자 위치 `POS`와 꺾는 선 `ROUTE`를 직접 적는다. 테이블을 추가하면 `POS`에 넣는다 (없으면 assert 오류).
     - 1:1은 PK가 그 FK 컬럼 하나뿐일 때(공유 PK)만 그린다. 복합 PK의 한 컬럼은 1:N이다 (배송 운송장 상품, 결제 차감 기록에서 잘못 그려졌던 원인, 2026-11-27 수정).
@@ -325,7 +325,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `docs/pdf/결정/`: 결정 하나당 PDF 하나. `차수결정/`은 1차 범위 질문 8개(`tools/pdfgen/scope/build.py`, 원문 `scope/decision.txt`) (당시 선택지·장단점 표, 고른 안은 파란 행, 사용자 답변, 충돌 확인·변경 과정). `선행결정/`, `회원결정/`, `상품결정/`, `주문결정/`·`결제결정/`(`*_NN-NN_제목.pdf`, 분야-순번), `배송결정/`(`배송결정_<번호>_제목.pdf`, DC는 두 자리), `재고결정/`(`재고결정_NN-NN_제목.pdf`, 테이블 단계 `재고결정_T-NN_제목.pdf`, 컬럼 검토 `재고결정_IC-NN_제목.pdf`). 개수는 진행 상황 절에 있다.
   - 나중에 바뀐 결정은 첫 쪽에 변경 안내가 있다: 회원결정 20개와 선행결정 3·5·14번(원본 커밋 PDF 앞에 붙임), 주문결정 5-5, 9-2, 3-9, 4-6, 결제결정 4-3, 10-1, 배송결정 DC-27, DC-29, DC-30, DC-49, DC-51, DC-59, 재고결정(`inv/decision.py`의 `CHANGED`).
-- `docs/pdf/설계패턴/`: 도메인별 설계 패턴 검토본, 축별 정리본 5개(`axes/`), 전체 개요(`overview/`). `*_N개축.pdf`는 사용자가 받은 외부 정리본이라 덮어쓰지 않는다 (2026-11-29 사용자 지시로 저장소에 올림). 예외: `재고도메인_설계패턴_8개축.pdf`는 외부 정리본이 없어 2026-11-29 사용자 지시("다른 도메인들처럼 3개 pdf")로 `axes/gen.py --compact inv`가 만든 요약판이다. 재고 축별 정리본은 `재고도메인_설계패턴_축별_54.pdf`(축 결정 54개, 결정 뒤 변경은 `inv/decision.py`의 `CHANGED`를 읽음). 재고 패턴 검토(축 8개, 세부 66개)는 2026-11-29 사용자 지시로 11-27 대화 원문을 `inv_pattern/gen.py`에 옮겨 `재고도메인_설계패턴_66.pdf`로 만들었다 (세부 표의 "결정" 칸은 `inv/decision.py`에서 읽음).
+- `docs/pdf/설계패턴/`: 전체 개요(`overview/`)와 하위 폴더 3개(2026-11-29 사용자가 나눔): `설계패턴/`(도메인별 설계 패턴 검토본 6개, 2026-11-29 사용자 지시로 형식 통일: 모두 `pattern_shell.py` 틀로 패턴마다 설명·선택지 표·추천·결정, 파일 이름은 `{도메인}도메인_설계패턴_{패턴 수}.pdf`), `설계패턴_축별/`(축별 정리본 6개, `axes/`), `축별/`(`*_N개축.pdf`). `*_N개축.pdf`는 사용자가 받은 외부 정리본이라 덮어쓰지 않는다 (2026-11-29 사용자 지시로 저장소에 올림). 예외: `재고도메인_설계패턴_8개축.pdf`는 외부 정리본이 없어 2026-11-29 사용자 지시("다른 도메인들처럼 3개 pdf")로 `axes/gen.py --compact inv`가 만든 요약판이다. 재고 축별 정리본은 `재고도메인_설계패턴_축별_69.pdf`(세부 69개 = 축 결정 54 + 다른 결정으로 정해진 15, 결정 뒤 변경은 `inv/decision.py`의 `CHANGED`를 읽음). 세 파일(검토본, 축별, 8개축)의 개수는 같게 둔다. 재고 패턴 검토(축 8개, 세부 66개)는 2026-11-29 사용자 지시로 11-27 대화 원문을 `inv_pattern/gen.py`에 옮겨 `재고도메인_설계패턴_69.pdf`로 만들었다(2026-11-29 사용자 지시로 결정 단계에서 더한 8-9·후속 2개를 세부 표에 넣어 축별 문서와 같은 69개로 맞춤) (세부 표의 "결정" 칸은 `inv/decision.py`에서 읽음).
 - `docs/pdf/테이블_컬럼/`: 도메인별 테이블 이름 검토본(회원은 확정본), 컬럼정의서 검토본, 컬럼 검토 결정 기록. `공통/`은 공통코드 `CMM_CODE`(회원, 상품).
 - `docs/pdf/정책명세/`(조문 형식), `docs/pdf/화면/`(와이어프레임), `docs/pdf/지시규칙/`, `docs/pdf/용어집/`(DB 용어집, 업무 용어집), `docs/pdf/후보테이블/`(2026-11-21 기준 89개, 설계한 도메인은 `테이블_컬럼/`이 기준).
 - `docs/pdf/법률/`(법령·고시 원문), `docs/pdf/법률검토/`(도메인 하나당 PDF 하나, `_src/`에 생성 스크립트): **로컬 전용, 커밋하지 않는다.** 결제·배송 법률검토는 따로 낸 검토 문서가 없어 2026-11-27에 결정 기록의 법령 근거를 모아 정리했다 (기록에 없는 판단은 더하지 않음). 재고 법률검토는 2026-11-29에 결정 기록의 법령 근거와 법령 원문 대조로 만들었다 (`_src/inv_gen.py`, 대조로 바뀐 결정은 IC-291~IC-293).
@@ -333,7 +333,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/진행메모.md`: 도메인별 진행 세부 기록.
 - `docs/테스트데이터/`: 컬럼 검토용 엑셀 (`testdata/`가 만든다).
 - `docs/mmd/`, `docs/drawio/`: ERD (`erd/erd.py`가 만든다). drawio는 `전체_ERD.drawio` 1개 파일에 도메인별 페이지.
-- 생성 스크립트가 없는 문서: 선행결정, 회원결정 본문, 회원 설계패턴, 후보테이블, 법률검토 L1~L9 원본. 고칠 때는 HTML을 스크래치패드에 써서 Chrome으로 출력하고 쪽 이미지로 한글을 확인한다.
+- 생성 스크립트가 없는 문서: 선행결정, 회원결정 본문, 후보테이블, 법률검토 L1~L9 원본. 회원 설계패턴은 2026-11-29부터 `mbr_pattern/`이 만든다. 고칠 때는 HTML을 스크래치패드에 써서 Chrome으로 출력하고 쪽 이미지로 한글을 확인한다.
 
 ## PDF 출력과 작업 환경
 

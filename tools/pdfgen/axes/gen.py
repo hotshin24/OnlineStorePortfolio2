@@ -1,6 +1,6 @@
-# 결정을 마친 도메인(결제·주문·상품·회원)의 설계 패턴을 큰 결정 축으로 다시 묶은 문서. 배송 패턴 문서(dlv_pattern/gen.py)와 같은 형식이다.
+# 결정을 마친 도메인(결제·주문·상품·회원·재고·배송)의 설계 패턴을 큰 결정 축으로 다시 묶은 문서. 배송 패턴 문서(dlv_pattern/gen.py)와 같은 형식이다.
 # 축 구성과 패턴 비교는 사용자가 받은 외부 정리본(docs/pdf/설계패턴/*_N개축.pdf)을 바탕으로 하고, 고른 안은 결정 원문(src.py)에서 읽는다.
-# 사용: python3 tools/pdfgen/axes/gen.py <pay|ord|prd|mbr> <출력.html>  → Chrome headless로 PDF
+# 사용: python3 tools/pdfgen/axes/gen.py <pay|ord|prd|mbr|inv|dlv> <출력.html>  → Chrome headless로 PDF
 import os, sys, re, html, importlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -94,36 +94,71 @@ def main(dom, out):
     b += [f'<tr><td class="ti">{t(a)}</td><td>{t(x)}</td><td>{t(y)}</td></tr>' for a, x, y in HEAVY]
     b.append('</table>')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(m.TITLE)}</title>'
-           f'<style>{CSS}</style></head><body>{"".join(b)}</body></html>')
+           f'<style>{CSS}{getattr(m, "EXTRA_CSS", "")}</style></head><body>{"".join(b)}</body></html>')
     open(out, 'w', encoding='utf-8').write(doc)
     print(out, len(nums))
 
 
+CCSS = """
+@page { size: A4; margin: 22mm 19mm 20mm 19mm; }
+body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; font-size: 10.2pt; line-height: 1.75; color: #222; margin: 0; }
+h1 { font-size: 19pt; font-weight: 700; margin: 0 0 4pt; letter-spacing: -0.3pt; }
+.sub { color: #6b6b6b; font-size: 9.6pt; margin-bottom: 16pt; }
+.mix { background: #f8efeb; border-left: 4pt solid #b5472a; padding: 9pt 13pt; margin: 0 0 18pt; }
+.mix b.h { display: block; }
+h2 { font-size: 13.5pt; font-weight: 700; border-left: 4pt solid #b5472a; padding-left: 9pt; margin: 20pt 0 7pt; break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 7pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th { background: #ebe9e4; text-align: left; font-weight: 700; padding: 6pt 8pt; border: 0.7pt solid #d8d4cc; }
+td { padding: 6pt 8pt; border: 0.7pt solid #d8d4cc; vertical-align: top; }
+td.cur { color: #b5472a; font-weight: 700; }
+b.self { color: #b5472a; }
+code { font-family: 'Noto Sans Mono', 'Menlo', monospace; font-size: 8.6pt; background: #f1f0ec; padding: 1pt 3pt; border-radius: 2pt; }
+.field { margin: 3pt 0 9pt; }
+.now { background: #eef1f6; border-left: 4pt solid #2c4a7a; padding: 8pt 13pt; margin: 6pt 0 9pt; break-inside: avoid; }
+.now div { margin: 0; }
+.end { background: #f8efeb; border-left: 4pt solid #b5472a; padding: 9pt 13pt; margin: 12pt 0; }
+"""
+
+
 def compact(dom, out):
-    """축 요약판 (`*_N개축.pdf` 형식): 구성, 축마다 패턴 비교·현업·고른 안·세부 표(번호, 패턴, 고른 안, 이 축과의 관계)만 둔다.
-    외부 정리본이 없는 재고 도메인용으로 2026-11-29에 더했다 (사용자 지시 "다른 도메인들처럼 3개 pdf")."""
+    """축 요약판 (`*_N개축.pdf` 외부 정리본과 같은 모양): 구성 상자, 축마다 방식 표(고른 방식 붉은 글씨 "← 현재"),
+    현업, 현재 상자, 세부 표(번호, 패턴, 고른 안, 이 축과의 관계), 끝에 축 사이의 관계와 맺음 상자.
+    외부 정리본이 없는 재고 도메인용으로 2026-11-29에 더했다 (사용자 지시 "다른 도메인 파일들이랑 똑같이")."""
     m = importlib.import_module(dom)
     dec = m.DEC if hasattr(m, 'DEC') else src.LOAD[dom]()
+    cp = m.COMPACT
     cnt = {no: sum(len(r) for _, r in m.D[no]) for no, *_ in m.AXES}
-    title = m.TITLE.split(' (')[0]
-    b = [f'<h1>{t(title)} — {len(m.AXES)}개 축</h1>',
-         f'<div class="meta">{t(getattr(m, "COMPACT_META", m.META))}</div>',
-         '<div class="box"><b>구성</b> ' + ' · '.join(f'축 {no} {t(name)} ({cnt[no]})' for no, name, *_ in m.AXES) + f' = {m.N}개</div>']
+    b = [f'<h1>{t(cp["title"])}</h1><div class="sub">{t(cp["sub"])}</div>',
+         '<div class="mix"><b class="h">구성</b>' + ' · '.join(f'축 {no} {t(cp["short"][no])} ({cnt[no]})' for no, *_ in m.AXES)
+         + f' = {m.N}개' + ''.join(f'<br>{t(x)}' for x in cp.get('mix_more', [])) + '</div>']
     for no, name, desc, pats, sel, field, fit in m.AXES:
-        b.append(f'<div class="pat"><h3>축 {no}. {t(name)} ({cnt[no]}개)</h3><p>{t(desc)}</p>')
-        b.append('<table><tr><th>패턴</th><th>구조</th><th>장점</th><th>단점</th></tr>')
-        for p_, s_, a_, c_ in pats:
-            cls = ' class="sel"' if p_[:1] == sel else ''
-            b.append(f'<tr{cls}><td class="ti"><b>{t(p_)}</b></td><td>{t(s_)}</td><td>{t(a_)}</td><td>{t(c_)}</td></tr>')
+        ax = cp['axes'][no]
+        b.append(f'<h2>축 {no}. {t(name)} ({cnt[no]}개)</h2>')
+        b.append('<table><tr><th style="width:19%">방식</th><th>구조</th><th style="width:21%">장점</th><th style="width:21%">단점</th></tr>')
+        for k, (p_, s_, a_, c_) in enumerate(ax['pats']):
+            on = p_[:1] == ax['sel']
+            lab = t(p_) + (' ← 현재' if on else '')
+            b.append(f'<tr><td{" class=cur" if on else ""}>{lab}</td><td>{t(s_)}</td><td>{t(a_)}</td><td>{t(c_)}</td></tr>')
         b.append('</table>')
-        if field: b.append(f'<p class="note"><b>현업:</b> {t(field)}</p>')
-        b.append(f'<p class="rec"><b>현재:</b> {t(fit)}</p></div>')
+        if ax.get('field'): b.append(f'<div class="field"><b>현업:</b> {t(ax["field"])}</div>')
+        b.append(f'<div class="now"><b>현재: {t(ax["now"])}</b>' + ''.join(f'<div>· {t(x)}</div>' for x in ax['bullets'])
+                 + (f'<div>{t(ax["tail"])}</div>' if ax.get('tail') else '') + '</div>')
         rows = [r for _, rs in m.D[no] for r in rs]
-        b.append('<table class="dt"><tr><th>번호</th><th>패턴</th><th>고른 안</th><th>이 축과의 관계</th></tr>'
-                 + ''.join(f'<tr><td class="no">{t(n)}</td><td class="ti">{t(dec[n][0])}</td><td class="ch">{t(dec[n][1])}</td><td>{t(rel)}</td></tr>'
-                           for n, rel in rows) + '</table>')
-    doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(title)}</title>'
-           f'<style>{CSS} body {{ font-size: 12px; }}</style></head><body>{"".join(b)}</body></html>')
+
+        def rel(x):
+            x = t(x)
+            if '축 자체' in x:
+                rest = x.replace('(축 자체)', '').replace('(축 자체, ', '(').replace(', 축 자체)', ')').replace('축 자체', '').strip(' ,')
+                return '<b class="self">축 자체</b>' + (f' ({rest})' if rest else '')
+            return x
+        b.append('<table><tr><th style="width:9%">번호</th><th style="width:33%">패턴</th><th style="width:14%">고른 안</th><th>이 축과의 관계</th></tr>'
+                 + ''.join(f'<tr><td>{t(n)}</td><td>{t(dec[n][0])}</td><td>{t(dec[n][1])}</td><td>{rel(r)}</td></tr>' for n, r in rows) + '</table>')
+    b.append('<h2>축 사이의 관계</h2><table><tr><th style="width:24%">축</th><th>다른 축에 주는 영향</th></tr>'
+             + ''.join(f'<tr><td>{t(a)}</td><td>{t(x)}</td></tr>' for a, x in cp['relation']) + '</table>')
+    if cp.get('end'): b.append(f'<div class="end">{t(cp["end"])}</div>')
+    doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(cp["title"])}</title>'
+           f'<style>{CCSS}</style></head><body>{"".join(b)}</body></html>')
     open(out, 'w', encoding='utf-8').write(doc)
     print(out, sum(cnt.values()))
 

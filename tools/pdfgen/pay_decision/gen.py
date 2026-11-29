@@ -76,35 +76,37 @@ def field_md(fi):
     g, gi, ps = F[fi - 1]
     return f'## {fi}분야. {g}\n{gi}\n\n' + '\n'.join(f'- {p[0]} {p[1]}' for p in ps)
 
-# 설계 패턴 문서
-b = ['<h1>결제 도메인 설계 패턴 (12개 분야, 76개)</h1>',
-     f'<div class="meta">{META} · 2026-11-25 기준 최종 패턴</div>',
-     '<p class="note">처음 제안한 47개 패턴과 외부 정리본(11개 분야, 66개)을 합쳐 74개로 정리하고, 여신전문금융업법과 시행령 검토로 1-7(카드 가맹점 계약 형태)과 9-5(카드 본인 확인 방식 기록)를 더한 최종 76개 패턴이다. '
-     '굵은 기호가 추천안이고 파란 행이 사용자가 고른 안이다. 사용자가 고른 안은 <code>docs/pdf/결정/결제결정/</code>에 패턴마다 한 파일로 있다.</p>',
-     '<h2>제목</h2><div class="toc">']
-for (g, gi, ps) in F:
-    b.append(f'<h4>{t(g)} ({len(ps)})</h4>')
-    b += [f'<div>{p[0]} {t(p[1])} — <b>{p[5]}</b></div>' for p in ps]
-b.append('</div>')
-# 메모한 선택 요약
-rows = ['<tr><th>분야</th><th>A가 아닌 선택</th><th>나머지</th></tr>']
-for fi, (g, gi, ps) in enumerate(F, 1):
-    na = ', '.join(f'{p[0]} {p[5]}' for p in ps if p[5] != 'A') or '없음'
-    rows.append(f'<tr><td>{fi}. {t(g)} ({len(ps)})</td><td>{na}</td><td>A</td></tr>')
+# 설계 패턴 문서 (2026-11-29 형식 통일 C안: pattern_shell 틀)
+sys.path.insert(0, os.path.join(HERE, '..'))
+import pattern_shell as S
+def dec_of(p):
+    m = METHOD.get(p[0]) or next(o[1] for o in p[3] if o[0] == p[5])
+    return S.dec_box(p[5], m, CHANGES[p[0]][0] if p[0] in CHANGES else '')
+b = [S.head('결제', len(F), '분야', len(P), '패턴 검토 2026-11-25 · 결정 2026-11-25 · 테이블 이름은 모두 후보', [
+    '결제 도메인 설계 패턴 76개(12개 분야)다. 처음 제안안과 외부 정리본을 합치고, 여신전문금융업법과 시행령 검토로 1-7(카드 가맹점 계약 형태)과 9-5(카드 본인 확인 방식 기록)를 더했다.',
+    S.GUIDE,
+    '본문은 2026-11-25 대화에서 패턴을 하나씩 올린 원문 그대로다(설명, 이미 정한 것, 법에서 오는 조건, 예시, 선택지 표, 추천 이유, 고르면 생기는 것). 패턴마다 끝에 그때 받은 답과 그 뒤 기록을 붙였다.',
+    '결정 원문은 <code>docs/pdf/결정/결제결정/</code>에 패턴마다 한 파일로 있다.'])]
+b.append(S.toc([(g, [(p[0], p[1], p[5]) for p in ps]) for (g, gi, ps) in F]))
 nna = sum(p[5] != 'A' for p in P)
 diff = [p for p in P if p[5] != p[4]]
-b.append('<h2>고른 안 요약</h2><table>' + ''.join(rows) + f'</table><p>A가 아닌 선택은 {nna}개, A는 {76 - nna}개다. 추천과 다른 안을 고른 패턴: '
-         + ', '.join(f'{p[0]}(추천 {p[4]} → {p[5]})' for p in diff) + '.</p>')
-b.append('<p class="note">아래 본문은 2026-11-25 대화에서 패턴을 하나씩 올린 원문 그대로다 (설명, 이미 정한 것, 법에서 오는 조건, 예시, 선택지 표, 추천 이유, 고르면 생기는 것). 패턴마다 끝에 그때 받은 답과 답한 뒤 덧붙인 기록을 붙였다. 맨 뒤 부록에 패턴을 정리해 온 과정의 원문을 실었다.</p>')
+b.append(S.review([
+    ('패턴을 정리해 온 과정', ['처음 제안(9개 분야, 47개)을 외부 정리본과 합쳐 12개 분야 74개로 정리했고, 여신전문금융업법 검토로 2개를 더해 76개가 되었다. 원문은 맨 뒤 부록 1~4에 있다.']),
+    ('고른 안 요약', [f'{fi}. {t(g)} ({len(ps)}): A가 아닌 선택 ' + (', '.join(f'{p[0]} {p[5]}' for p in ps if p[5] != 'A') or '없음') for fi, (g, gi, ps) in enumerate(F, 1)]
+     + [f'A가 아닌 선택은 {nna}개, A는 {len(P) - nna}개다.']),
+    ('추천과 다른 안을 고른 패턴 (' + str(len(diff)) + '개)', [', '.join(f'{p[0]}(추천 {p[4]} → {p[5]})' for p in diff) or '없음']),
+    ('대화에서 답이 한 글자가 아니었던 패턴', [f'{k}: {v}' for k, v in NOTE.items() if k in ('2-1', '7-1', '12-4')]),
+    ('결정 뒤 바뀐 패턴', [f'{k}: {v[0]}' for k, v in CHANGES.items()]),
+]))
 for fi, (g, gi, ps) in enumerate(F, 1):
     b.append('<div style="break-before:page"></div>' + md.render(field_md(fi), shift=0))
     for p in ps:
         q, ans = orig(p[0])
-        b.append(f'<div class="pat">{md.render(q, chosen=None if p[0] == "7-1" else p[5], shift=1)}<div class="box abox"><h4>{p[0]} 답변과 그 뒤 기록</h4>{md.render(ans, shift=3)}</div></div>')
+        b.append(f'<div class="pat">{md.render(q, chosen=None if p[0] == "7-1" else p[5], shift=1)}{dec_of(p)}<div class="box abox"><h4>{p[0]} 답변과 그 뒤 기록</h4>{md.render(ans, shift=3)}</div></div>')
 b.append('<h2 style="break-before:page">부록: 패턴을 정리해 온 과정 (대화 원문)</h2>')
 for i, ti in enumerate(['처음 제안 (9개 분야, 47개)', '외부 정리본과 합친 정리 (12개 분야, 74개)', '여신전문금융업법 검토 (76개로 변경)', '76개 검토를 마치고 메모한 선택'], 1):
     b.append(f'<h2 style="break-before:page">부록 {i}. {ti}</h2>' + md.render(open(f'{HERE}/orig/history_{i}.md', encoding='utf-8').read(), shift=1))
-open(OUT + '/patterns.html', 'w').write(page('결제 도메인 설계 패턴', ''.join(b)))
+open(OUT + '/patterns.html', 'w').write(S.page('결제 도메인 설계 패턴', ''.join(b)))
 
 # 결정 파일
 names = []

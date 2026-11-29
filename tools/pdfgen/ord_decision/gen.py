@@ -45,26 +45,34 @@ CHANGES = {
          '남은 미정: 한정판 제외 여부, 공급 시기 약정, 철회·교환 주체. 기록은 docs/pdf/테이블_컬럼/주문/주문_컬럼검토_결정.pdf.'),
 }
 META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 주문 도메인 · 테이블 이름은 모두 후보'
-# 설계 패턴 전체 소개
-b = ['<h1>주문 도메인 설계 패턴 (10개 분야, 80개)</h1>',
-     f'<div class="meta">{META} · 2026-11-25 기준 최종 패턴</div>',
-     '<p class="note">외부 검토 자료 두 개와 주문 관련 법령(전자상거래법과 시행령, 민법, 상법, 국세기본법, 개인정보 보호법) 검토를 반영해 다시 정리한 최종 80개 패턴입니다. 굵은 글씨가 추천안입니다. 사용자가 고른 안은 <code>docs/pdf/결정/주문결정/</code>에 패턴마다 한 파일로 있습니다. 법령 검토 결과는 <code>docs/pdf/법률검토/주문도메인_법률검토.pdf</code>(로컬 전용)에 있습니다.</p>',
-     '<h2>제목</h2><div class="toc">']
-for (g, gi, ps) in F:
-    b.append(f'<h4>{t(g)} ({len(ps)})</h4>')
-    b += [f'<div>{p[0]} {t(p[1])}</div>' for p in ps]
-b.append('</div>')
-b.append('<h2>추천이 바뀐 패턴</h2><ul><li>3-6 판매 채널·OS·유입 정보 위치: B → A (규칙 5가 기본이고 컬럼 7개는 무겁지 않음)</li><li>7-2 주문 상태와 클레임 상태의 경계: B → C (끝난 결과를 주문 상품에서 바로 보고, 출고하면 안 되는 상품을 상태로 거름)</li></ul>')
-b.append('<p class="note">아래 본문은 2026-11-24 대화에서 패턴을 하나씩 올린 원문 그대로다 (설명, 예시, 선택지 표, 추천 이유, 고르면 생기는 컬럼). 패턴마다 끝에 그때 받은 답과 답한 뒤 덧붙인 기록을 붙였다. 맨 뒤 부록에 패턴을 정리해 온 과정의 원문을 실었다.</p>')
+# 설계 패턴 문서 (2026-11-29 형식 통일 C안: pattern_shell 틀)
+sys.path.insert(0, os.path.join(HERE, '..'))
+import pattern_shell as S
+def dec_of(p):
+    return S.dec_box(p[6], next(o[1] for o in p[3] if o[0] == p[6]), CHANGES[p[0]][0] if p[0] in CHANGES else '')
+b = [S.head('주문', len(F), '분야', len(P), '패턴 검토 2026-11-24 · 결정 2026-11-24~25 · 테이블 이름은 모두 후보', [
+    '주문 도메인 설계 패턴 80개(10개 분야)다. 외부 검토 자료 두 개와 주문 관련 법령(전자상거래법과 시행령, 민법, 상법, 국세기본법, 개인정보 보호법) 검토를 반영한 최종본이다.',
+    S.GUIDE,
+    '본문은 2026-11-24 대화에서 패턴을 하나씩 올린 원문 그대로다(설명, 예시, 선택지 표, 추천 이유, 고르면 생기는 컬럼). 패턴마다 끝에 그때 받은 답과 그 뒤 기록을 붙였다.',
+    '결정 원문은 <code>docs/pdf/결정/주문결정/</code>에 패턴마다 한 파일로 있다. 법령 검토는 <code>docs/pdf/법률검토/주문도메인_법률검토.pdf</code>(로컬 전용)에 있다.'])]
+b.append(S.toc([(g, [(p[0], p[1], p[6]) for p in ps]) for (g, gi, ps) in F]))
+diff = [p for p in P if p[6] != p[4]]
+b.append(S.review([
+    ('패턴을 정리해 온 과정', ['처음 제안(3회)을 외부 정리본 두 개와 합쳐 73개로 정리했고, 법률 검토 뒤 80개가 되었다. 원문은 맨 뒤 부록 1~6에 있다.']),
+    ('추천이 바뀐 패턴', ['3-6 판매 채널·OS·유입 정보 위치: B → A (규칙 5가 기본이고 컬럼 7개는 무겁지 않음)',
+                     '7-2 주문 상태와 클레임 상태의 경계: B → C (끝난 결과를 주문 상품에서 바로 보고, 출고하면 안 되는 상품을 상태로 거름)']),
+    ('추천과 다른 안을 고른 패턴 (' + str(len(diff)) + '개)', [', '.join(f'{p[0]}(추천 {p[4]} → {p[6]})' for p in diff) or '없음']),
+    ('결정 뒤 바뀐 패턴', [f'{k}: {v[0]}' for k, v in CHANGES.items()]),
+]))
 for fi, (g, gi, ps) in enumerate(F, 1):
-    b.append(f'<div style="break-before:page"></div>' + md.render(field_intro(fi), shift=0))
+    b.append('<div style="break-before:page"></div>' + md.render(field_intro(fi), shift=0))
     for p in ps:
         q, ans = orig(p[0])
-        b.append(f'<div class="pat">{md.render(q, shift=1)}<div class="box abox"><h4>{p[0]} 답변과 그 뒤 기록</h4>{md.render(ans, shift=3)}</div></div>')
+        b.append(f'<div class="pat">{md.render(q, chosen=p[6], shift=1)}{dec_of(p)}<div class="box abox"><h4>{p[0]} 답변과 그 뒤 기록</h4>{md.render(ans, shift=3)}</div></div>')
 b.append('<h2 style="break-before:page">부록: 패턴을 정리해 온 과정 (대화 원문)</h2>')
 for i, ti in enumerate(['처음 제안 (1)', '처음 제안 (2)', '처음 제안 (3)', '외부 정리본 두 개와 합친 정리 (73개)', '법률 검토 뒤 다시 정리 (80개)', '80개 검토를 마치고 메모한 선택'], 1):
     b.append(f'<h2 style="break-before:page">부록 {i}. {ti}</h2>' + md.render(open(f'{HERE}/orig/history_{i}.md', encoding='utf-8').read(), shift=1))
-open(OUT + '/patterns.html', 'w').write(page('주문 도메인 설계 패턴', ''.join(b)))
+open(OUT + '/patterns.html', 'w').write(S.page('주문 도메인 설계 패턴', ''.join(b)))
 # 결정 파일
 names = []
 for (g, gi, ps) in F:

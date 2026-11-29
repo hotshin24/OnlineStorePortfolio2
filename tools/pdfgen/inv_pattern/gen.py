@@ -1,5 +1,6 @@
-# 재고 도메인 설계 패턴 검토본 (축 8개, 세부 66개). 2026-11-27 패턴 검토 단계 대화 원문을 옮긴 문서이고 결정 기록이 아니다.
-# 세부 표의 "결정" 칸만 나중에 결정 단계에서 고른 결과를 inv/decision.py에서 읽어 붙인다.
+# 재고 도메인 설계 패턴 검토본 (축 8개, 세부 69개). 2026-11-27 패턴 검토 단계 대화 원문(세부 66개)을 옮긴 문서이고 결정 기록이 아니다.
+# 세부 끝의 3개(8-9, 8-8 후속, 8-9 후속)는 결정 단계에서 더한 항목이다. 2026-11-29 사용자 지시("숫자 똑같이 맞춰")로 축별 문서(axes/inv.py)와 같은 69개로 맞췄다.
+# 2026-11-29 형식 통일(C안): 세부마다 결정 기록(inv/decision.py)의 설명·선택지 표·추천·결정을 싣는다 (틀은 pattern_shell.py).
 # 사용: python3 tools/pdfgen/inv_pattern/gen.py <출력.html>  → Chrome headless로 PDF
 import os, sys, re, html
 
@@ -165,7 +166,10 @@ D = {
      ('8-5', '실사 결과 반영 (실사 작업은 WMS)'),
      ('8-6', '원장 파티션과 보존 기간, 스냅샷 보존 [확인 필요: 세법 장부]'),
      ('8-7', 'XE 12GB 안에서의 용량 추정'),
-     ('8-8', '감시 지표와 예외 처리 (음수 시도, 예약 만료 적체, 대사 불일치, 재고 입고 대기 기한)')],
+     ('8-8', '감시 지표와 예외 처리 (음수 시도, 예약 만료 적체, 대사 불일치, 재고 입고 대기 기한)'),
+     ('8-9', '확보 행 보존 기간 (결정 단계에서 더함)'),
+     ('8-8후속', '재고 예외와 대사 차이를 한 테이블로 (8-8 결정의 후속, 결정 단계에서 더함)'),
+     ('8-9후속', '확보 테이블 파티션 키 (8-9 결정의 후속, 결정 단계에서 더함)')],
 }
 
 ORDER = [('1', '축 1', '경계가 정해져야 나머지 테이블의 위치가 정해진다'),
@@ -175,55 +179,68 @@ ORDER = [('1', '축 1', '경계가 정해져야 나머지 테이블의 위치가
          ('5', '축 5, 축 7, 축 8', '다른 축에 미치는 영향이 작다')]
 
 
-def decided(no):
-    for x in DEC.C:
-        if x[0] == no:
-            return f'{x[0]} {x[8]} (재고결정)'
-    if no in DEC.SETTLED:
-        return f'질문하지 않음: {DEC.SETTLED[no]}로 정해짐'
-    return ''
+CIRC = dict(zip('①②③④⑤⑥', 'ABCDEF'))
+
+
+def abc(x):
+    """검토본의 ①②③ 기호를 형식 통일(C안)로 A/B/C로 바꾼다."""
+    return re.sub('[①②③④⑤⑥]', lambda m: CIRC[m.group()], x)
 
 
 def main(out):
+    # 2026-11-29 형식 통일(C안): 세부 69개를 패턴 하나씩 (설명 → 선택지 표 → 추천 → 결정) 싣는다.
+    # 표·추천·결정은 inv/decision.py 결정 기록(축 결정 54개)에서, 따로 묻지 않은 15개는 SETTLED에서 읽는다.
+    sys.path[:0] = [os.path.join(HERE, '..'), os.path.join(HERE, '..', 'ord_decision')]
+    import pattern_shell as S, md
     n = sum(len(v) for v in D.values())
-    assert n == 66, n
-    assert [len(D[a[0]]) for a in AXES] == [8, 7, 8, 12, 9, 6, 8, 8]
-    b = ['<h1>재고 도메인 설계 패턴 (축 8개, 세부 66개)</h1>',
-         '<div class="meta">2026-11-27 · 패턴 검토 단계 (결정 전) · 내 정리본(축 7개, 세부 42개)과 외부 정리본(축 7개)을 이미 정한 결정·범위와 대조해 합침</div>',
-         '<div class="box"><p>이 문서는 결정 기록이 아니다. 2026-11-27 패턴 검토 대화의 원문을 옮겼다. 축마다 "이 몰에 맞는 안"은 당시 참고용이다. '
-         '세부 표의 "결정" 칸만 나중에 결정 단계에서 고른 결과를 덧붙였다 (결정 원문은 <code>docs/pdf/결정/재고결정/</code>). '
-         '외부 정리본의 패턴 기호(A/B/C/D, 가/나)는 결정 질문용 A/B/C와 섞이지 않도록 ①②③으로 바꿨다.</p></div>']
-    b.append('<h2>목차</h2><ol><li>외부 정리본에서 바로잡은 점</li><li>외부 정리본에서 받아들인 점</li><li>큰 틀 축 8개</li><li>축별 패턴 비교</li><li>세부 항목 전체 목록 (66개)</li><li>진행 순서</li></ol>')
-    b.append('<h2>1. 외부 정리본에서 바로잡은 점</h2><ol>' + ''.join(f'<li>{t(x)}</li>' for x in FIXES) + '</ol>')
-    b.append('<h2>2. 외부 정리본에서 받아들인 점</h2><ul>' + ''.join(f'<li>{t(x)}</li>' for x in ACCEPTED) + '</ul>')
-    b.append('<h2>3. 큰 틀 축 8개</h2><table><tr><th>축</th><th>정하는 것</th><th>세부 수</th></tr>')
-    b += [f'<tr><td class="ti">{no}. {t(name)}</td><td>{t(what)}</td><td class="no">{len(D[no])}</td></tr>' for no, name, what, *_ in AXES]
-    b.append(f'<tr><td class="ti"><b>합계</b></td><td></td><td class="no"><b>{n}</b></td></tr></table>')
-    b.append('<h2>4. 축별 패턴 비교</h2>')
+    assert n == 69, n
+    assert [len(D[a[0]]) for a in AXES] == [8, 7, 8, 12, 9, 6, 8, 11]
+    X = {x[0]: x for x in DEC.C if not x[0].startswith(('IC-', 'T-'))}
+    assert all(k in X or k in DEC.SETTLED for v in D.values() for k, _ in v)
+    chg = lambda k: DEC.CHANGED.get(k, '').replace('아래 본문은 당시 기록이다.', '').strip()
+    ttl = lambda k, v: X[k][1] if k in X else v.split(' (')[0]
+    ch = lambda k: X[k][8] if k in X else '— ' + DEC.SETTLED[k]
+    b = [S.head('재고', 8, '축', n, '패턴 검토 2026-11-27 · 결정 2026-11-27~28 · 테이블 이름은 결정 단계 물리명 또는 후보', [
+        '재고 도메인 설계 패턴 69개(8개 축)다. 2026-11-27 패턴 검토의 세부 66개에 결정 단계에서 더한 3개(8-9, 8-8 후속, 8-9 후속)를 합쳤다.',
+        S.GUIDE,
+        '축마다 첫머리에 검토 단계의 패턴 비교 표를 두었다. 세부 패턴의 설명·예시·선택지 표·추천 이유는 결정 단계에서 물은 원문이다.',
+        '69개 중 15개는 앞선 결정으로 함께 정해져 따로 묻지 않았다. 점선 상자에 정한 결정을 적었다.',
+        '결정 원문은 <code>docs/pdf/결정/재고결정/</code>에 있다. 결정 뒤 컬럼 검토(IC-n)로 바뀐 내용은 결정 상자에 붉은 글씨로 적었다.'])]
+    b.append(S.toc([(f'축 {no}. {name}', [(k, ttl(k, v), ch(k)) for k, v in D[no]]) for no, name, *_ in AXES]))
+    diff = [k for k in X if k in dict(kv for v in D.values() for kv in v) and X[k][6] != X[k][8]]
+    b.append(S.review([
+        ('외부 정리본에서 바로잡은 점', FIXES),
+        ('외부 정리본에서 받아들인 점', ACCEPTED),
+        ('축 8개와 세부 수', [f'축 {no}. {name}: {what} ({len(D[no])}개)' for no, name, what, *_ in AXES] + [f'합계 {n}개']),
+        ('진행 순서', [f'{a}. {c}: {r}' for a, c, r in ORDER]),
+        ('추천과 다른 안을 고른 패턴 (' + str(len(diff)) + '개)', [', '.join(f'{k}(추천 {X[k][6]} → {X[k][8]})' for k in diff) or '없음']),
+    ]))
     for no, name, what, pats, extra, dropped, fit in AXES:
-        b.append(f'<div class="pat"><h3>축 {no}. {t(name)}</h3>')
-        b.append('<table><tr><th>패턴</th><th>구조</th><th>장점</th><th>단점</th><th>현업</th></tr>')
-        b += [f'<tr><td class="ti"><b>{t(p)}</b></td><td>{t(s)}</td><td>{t(a)}</td><td>{t(c)}</td><td class="bs">{t(f)}</td></tr>' for p, s, a, c, f in pats]
-        b.append('</table>')
-        if dropped: b.append(f'<p class="note">{t(dropped)}</p>')
+        b.append(S.group(f'축 {no}. {name}', f'정하는 것: {what}'))
+        b.append('<h3>검토 단계 패턴 비교</h3>')
+        rec = abc(fit)[:1]
+        b.append(S.opt_table([(abc(p)[0], abc(p)[2:], st, a, c, f) for p, st, a, c, f in pats], rec, None, ('패턴', '장점', '단점', '현업')))
+        if dropped:
+            b.append(f'<p class="note">{S.t(abc(dropped))}</p>')
         for title, rows in extra:
-            b.append(f'<h4>{t(title)}</h4><table><tr><th>패턴</th><th>구조</th><th>비고</th></tr>')
-            b += [f'<tr><td class="ti"><b>{t(p)}</b></td><td>{t(s)}</td><td>{t(r)}</td></tr>' for p, s, r in rows]
-            b.append('</table>')
-        b.append(f'<p class="rec"><b>이 몰에 맞는 안:</b> {t(fit)}</p></div>')
-    b.append('<h2>5. 세부 항목 전체 목록 (66개)</h2>')
-    for no, name, *_ in AXES:
-        b.append(f'<h3>축 {no}. {t(name)} ({len(D[no])}개)</h3>')
-        b.append('<table><tr><th>No</th><th>세부</th><th>결정 (나중에 덧붙임)</th></tr>')
-        b += [f'<tr><td class="no">{k}</td><td>{t(v)}</td><td class="ti">{t(decided(k))}</td></tr>' for k, v in D[no]]
-        b.append('</table>')
-    b.append('<p class="note">결정 단계에서 세부에 없던 8-9(확보 행 보존 기간)와 후속 2개(8-8 후속, 8-9 후속)를 더 정했다. 그래서 축 결정은 질문한 52개 + 후속 2개 = 54개다.</p>')
-    b.append('<h2>6. 진행 순서</h2><table><tr><th>순서</th><th>대상</th><th>이유</th></tr>')
-    b += [f'<tr><td class="no">{a}</td><td class="ti">{t(c)}</td><td>{t(r)}</td></tr>' for a, c, r in ORDER]
-    b.append('</table><p>외부 정리본이 "먼저 확인할 것"으로 든 두 가지(판매 채널, 생산·구매 범위)는 이미 정해져 있다. 결정 단계에서 새로 확인할 것은 두 가지다.</p>'
-             '<ul><li>예약 판매가 입고 차수별로 출고일을 약속하는지 (6-2)</li><li>재고 금액을 이 DB에서 낼지 (6-5)</li></ul>')
-    doc = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>재고 도메인 설계 패턴</title><style>{CSS}</style></head><body>{"".join(b)}</body></html>'
-    open(out, 'w', encoding='utf-8').write(doc)
+            b.append(f'<h4>{S.t(title)}</h4><table><tr><th>패턴</th><th>구조</th><th>비고</th></tr>'
+                     + ''.join(f'<tr><td>{S.t(abc(p))}</td><td>{S.t(st)}</td><td>{S.t(r)}</td></tr>' for p, st, r in rows) + '</table>')
+        b.append(f'<p class="rec"><b>이 몰에 맞는 안 (검토 당시):</b> {S.t(abc(fit))}</p>')
+        for k, v in D[no]:
+            b.append('<div class="pat">')
+            if k in X:
+                x = X[k]
+                b.append(S.pat_head(k, x[1]) + md.render(x[3], shift=3) + md.render(x[4], shift=3))
+                b.append(S.opt_table(x[5], x[6], x[8]))
+                b.append(S.rec_line(x[6], x[7]))
+                b.append(S.dec_box(x[8], x[10], chg(k)))
+            else:
+                b.append(S.pat_head(k, ttl(k, v), v))
+                by = DEC.SETTLED[k]
+                src = X.get(by.split()[0])
+                b.append(S.settled_box(by, src[10] if src else ''))
+            b.append('</div>')
+    open(out, 'w', encoding='utf-8').write(S.page('재고 도메인 설계 패턴', ''.join(b)))
     print(out, n)
 
 

@@ -81,38 +81,48 @@ def decision(d):
     return page(f'상품 도메인 결정 {d["no"]}. {d["title"]}', ''.join(b))
 
 def patterns():
-    b = ['<h1>상품 도메인 설계 패턴 (1~53)</h1>',
-         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE / Spring Boot + Flyway (JPA 사용 안 함) · 2026-11-23 검토본, 2026-11-24 결정 단계 최종 선택지 기준</div>',
-         '<p class="note">처음 17개로 설명했다가 판매 조건·운영 흐름·법정 표시·고객 기능 패턴을 더해 42개로 늘렸고, 외부 검토 자료와 대조해 기존 16개를 보완하고 11개(43~53번)를 더해 53개가 되었습니다. 선택지와 추천은 결정 단계에서 제시한 최종본이고, 굵은 글씨가 추천안입니다. 실제 선택은 <code>docs/pdf/결정/상품결정/</code>에 있습니다.</p>',
-         '<h2>제목</h2><div class="toc">']
-    g = None
+    # 2026-11-29 형식 통일(C안): 여섯 도메인 검토본이 함께 쓰는 틀(pattern_shell)로 만든다.
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+    import pattern_shell as S
+    subs = lambda d: [s for s in d['subs'] if not any(k in s['id'] for k in ('충돌', '재확인', '세부'))]
+    groups = []
     for d in DEC:
-        if d['group'] != g:
-            g = d['group']
-            b.append(f'<h4>{t(g)}</h4>')
-        b.append(f'<div>{d["no"]}. {t(d["title"])}</div>')
-    b.append('</div>')
-    b.append('<h2 style="break-before:page">추천이 바뀐 패턴</h2><ul>'
-             '<li>6 상품 속성: A → C (상세 표시 속성까지 고정 컬럼으로 두면 NULL 컬럼이 크게 늘어남)</li>'
-             '<li>15 세트·묶음 상품: C → D (묶어 생산하는 상품은 원래 SKU 하나)</li>'
-             '<li>20 브랜드 구조: B → C (10번 시즌 마스터와 일관)</li>'
-             '<li>21 컬러 체계: C → D (SKU 코드에 컬러 코드가 들어가 통일 필요)</li>'
-             '<li>24 소재·혼용률: B → D (같은 원단 = 같은 소재 정보)</li>'
-             '<li>39 판매·인기 집계: B → D (사이즈별 판매 비율이 리오더에 쓰임)</li>'
-             '<li>46 세탁·취급 표시: 선택지 수정 (라벨은 완제품 단위)</li></ul>')
-    for d in DEC:
-        b.append(f'<div class="pat"><h2>{d["no"]}. {t(d["title"])}</h2>')
-        if d['intro']:
-            b.append(f'<p>{t(d["intro"])}</p>')
-        for s in d['subs']:
-            if any(k in s['id'] for k in ('충돌', '재확인', '세부')):
-                continue
-            if s['id'] != str(d['no']):
-                b.append(f'<h3>{t(s["id"])}. {t(s["t"])}</h3>')
-            b.append(opt_table(s, False))
-            b.append(rec_line(s))
-        b.append('</div>')
-    return page('상품 도메인 설계 패턴 (1~53)', ''.join(b))
+        if not groups or groups[-1][0] != d['group']:
+            groups.append((d['group'], []))
+        groups[-1][1].append(d)
+    ch = lambda d: ', '.join((s['id'] + ' ' if s['id'] != str(d['no']) else '') + s['chosen'] for s in subs(d))
+    b = [S.head('상품', len(groups), '분야', len(DEC), '패턴 검토 2026-11-23 · 결정 2026-11-24 (결정 단계 최종 선택지 기준) · 테이블 이름은 모두 후보', [
+        '상품 도메인 설계 패턴 53개(7개 분야)다. 한 패턴을 여러 질문으로 나눈 곳은 질문마다 표가 있다(예: 6, 6-2).',
+        S.GUIDE,
+        '선택지와 추천은 결정 단계에서 제시한 최종본이다. 처음 검토 때와 추천이 달라진 패턴은 "검토 경위"에 있다.',
+        '결정 원문(답변, 결정 과정, 이어진 결정)은 <code>docs/pdf/결정/상품결정/</code>에 패턴마다 한 파일로 있다.'])]
+    b.append(S.toc([(g, [(d['no'], d['title'], ch(d)) for d in ds]) for g, ds in groups]))
+    b.append(S.review([
+        ('패턴 수가 늘어난 과정', ['처음 17개로 설명했다가 판매 조건·운영 흐름·법정 표시·고객 기능 패턴을 더해 42개로 늘렸다.',
+                              '외부 검토 자료와 대조해 기존 16개를 보완하고 11개(43~53번, G 분야)를 더해 53개가 되었다.']),
+        ('추천이 바뀐 패턴', ['6 상품 속성: A → C (상세 표시 속성까지 고정 컬럼으로 두면 NULL 컬럼이 크게 늘어남)',
+                         '15 세트·묶음 상품: C → D (묶어 생산하는 상품은 원래 SKU 하나)',
+                         '20 브랜드 구조: B → C (10번 시즌 마스터와 일관)',
+                         '21 컬러 체계: C → D (SKU 코드에 컬러 코드가 들어가 통일 필요)',
+                         '24 소재·혼용률: B → D (같은 원단 = 같은 소재 정보)',
+                         '39 판매·인기 집계: B → D (사이즈별 판매 비율이 리오더에 쓰임)',
+                         '46 세탁·취급 표시: 선택지 수정 (라벨은 완제품 단위)']),
+    ]))
+    for g, ds in groups:
+        b.append(S.group(g))
+        for d in ds:
+            b.append('<div class="pat">' + S.pat_head(d['no'], d['title'], d['intro']))
+            for s in subs(d):
+                if s['id'] != str(d['no']):
+                    b.append(f'<h4>{t(s["id"])}. {t(s["t"])}</h4>')
+                if s.get('intro'):
+                    b.append(f'<p>{t(s["intro"])}</p>')
+                b.append(S.opt_table(s['opts'], s['rec'], s['chosen']))
+                b.append(S.rec_line(s['rec'], s['why']))
+                m = next(o[1] for o in s['opts'] if o[0] == s['chosen'])
+                b.append(S.dec_box(s['chosen'], m))
+            b.append('</div>')
+    return S.page('상품 도메인 설계 패턴', ''.join(b))
 
 os.makedirs(os.path.join(OUT, 'dec'), exist_ok=True)
 names = []

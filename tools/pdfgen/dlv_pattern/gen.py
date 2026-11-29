@@ -205,55 +205,58 @@ LAWS = [
 
 
 def main(out):
+    # 2026-11-29 형식 통일(C안): 세부 81개를 패턴 하나씩 (설명 → 선택지 표 → 추천 → 결정) 싣는다.
+    # 세부와 결정의 연결은 axes/dlv.py와 같다: 결정 기록(dlv/col_review.py)에 번호가 같거나 "세부 n"으로 적힌 결정 → 수동 연결 → 정책명세 근거.
+    sys.path[:0] = [os.path.join(HERE, '..'), os.path.join(HERE, '..', 'ord_decision'), os.path.join(HERE, '..', 'axes')]
+    import pattern_shell as S, md, dlv as AX
     n = sum(len(rows) for ax in D.values() for _, rows in ax)
     assert n == 81, n
-    b = ['<h1>배송 도메인 설계 패턴 (5개 축, 세부 81개)</h1>',
-         f'<div class="meta">2026-11-26 · 패턴 검토 단계 (결정 전) · 외부 정리본(축 4개, 세부 74개)과 법률 검토, 주문·결제에서 넘어온 결정을 대조해 정리</div>',
-         '<div class="box"><p>이 문서는 결정 기록이 아니다. 축마다 "이 몰에 맞는 안"은 참고용이고, 결정은 결정 단계에서 사용자가 고른다.</p></div>']
-    b.append('<h2>목차</h2><div class="toc">')
-    for no, name, *_ in AXES:
-        b.append(f'<h4>축 {no}. {t(name)} ({sum(len(r) for _, r in D[no])}개)</h4>')
-        for g, rows in D[no]:
-            if g: b.append(f'<div><b>{t(g)}</b></div>')
-            b.append('<div>' + ', '.join(f'{r[0]} {t(r[1])}' for r in rows) + '</div>')
-    b.append('</div>')
-    b.append('<h2>외부 정리본에서 바로잡은 점</h2><ol>' + ''.join(f'<li>{t(x)}</li>' for x in FIXES) + '</ol>')
-    b.append('<h2>이미 정해져 있어 다시 묻지 않는 것</h2><table><tr><th>결정</th><th>내용</th></tr>')
-    b += [f'<tr><td class="ti">{t(k)}</td><td>{t(v)}</td></tr>' for k, v in DECIDED]
-    b.append('</table>')
-    b.append('<h2>큰 틀: 5개 축</h2>')
-    for no, name, desc, pats, field, fit in AXES:
-        b.append(f'<div class="pat"><h3>축 {no}. {t(name)}</h3><p>{t(desc)}</p>')
-        b.append('<table><tr><th>패턴</th><th>구조</th><th>장점</th><th>단점</th></tr>')
-        b += [f'<tr><td class="ti"><b>{t(p)}</b></td><td>{t(s)}</td><td>{t(a)}</td><td>{t(c)}</td></tr>' for p, s, a, c in pats]
-        b.append('</table>')
-        if field: b.append(f'<p class="note"><b>현업:</b> {t(field)}</p>')
-        b.append(f'<p class="rec"><b>이 몰에 맞는 안:</b> {t(fit)}</p></div>')
-    b.append('<h3>다섯 축을 합친 그림</h3><table><tr><th>축</th><th>맞는 안</th><th>그 결과로 생기는 핵심 단위</th></tr>'
-             '<tr><td>1</td><td>C. 출고 요청 → 출고 → 패키지</td><td>출고 요청, 요청 상품, 출고, 출고 상품, 패키지</td></tr>'
-             '<tr><td>2</td><td>B. 방향 코드</td><td>위 단위를 회수에도 같이 씀</td></tr>'
-             '<tr><td>3</td><td>A. 자체 WMS, DLV·WMS 경계</td><td>WMS 작업 지시는 출고 요청을 참조 (WMS 도메인에서 설계)</td></tr>'
-             '<tr><td>4</td><td>B. 이벤트 이력</td><td>추적 이벤트, 택배사 코드 대응</td></tr>'
-             '<tr><td>5</td><td>B. 값 참조 + 자체 파티션</td><td>주문·클레임 ID 검증 배치</td></tr></table>'
-             '<p>그 위에 붙는 것: 배송 사고(패키지 1 : N), 택배사 연동 로그, 도서산간 기준표.</p>')
-    b.append('<h2>세부 81개</h2>')
-    for no, name, *_ in AXES:
-        b.append(f'<h3>축 {no}. {t(name)}</h3>')
-        for g, rows in D[no]:
-            if g: b.append(f'<h4>{t(g)}</h4>')
-            b.append('<table><tr><th>No</th><th>세부</th><th>설계할 내용</th><th>근거·이미 정한 것</th></tr>')
-            b += [f'<tr><td class="no">{r[0]}</td><td class="ti">{t(r[1])}</td><td>{t(r[2])}</td><td class="bs">{t(r[3])}</td></tr>' for r in rows]
-            b.append('</table>')
-    b.append('<h2>정리본 74개와의 차이</h2><h4>뺀 것</h4><ul>' + ''.join(f'<li>{t(x)}</li>' for x in REMOVED) + '</ul>')
-    b.append(f'<h4>새로 넣은 것</h4><p>{t(ADDED)}</p><h4>설계만으로 정할 수 없는 것</h4><p>{t(CONFIRM)}</p>')
-    b.append('<h2>반영한 법령</h2><table><tr><th>법령</th><th>배송 설계에 쓰인 내용</th></tr>')
-    b += [f'<tr><td class="ti">{t(k)}</td><td>{t(v)}</td></tr>' for k, v in LAWS]
-    b.append('</table>')
-    b.append('<h2>진행 순서 제안</h2><ol><li>축 3: 전제(자체 WMS)만 확인한다.</li><li>축 1: 정해지면 기한, 배송지, 사고, 운임을 둘 위치가 한꺼번에 정해진다.</li>'
-             '<li>축 2와 축 5: 서로 묶여 있다 (방향 코드를 쓰면 부모가 둘이 되어 참조 파티션을 쓸 수 없음).</li><li>축 4: 다른 축에 미치는 영향이 가장 작다.</li>'
-             '<li>세부 81개를 테이블에 배치해 테이블 후보를 만든다.</li></ol>')
-    doc = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>배송 도메인 설계 패턴</title><style>{CSS}</style></head><body>{"".join(b)}</body></html>'
-    open(out, 'w', encoding='utf-8').write(doc)
+    C = AX._C.C
+    hits = lambda no: [x for x in C if x[0] == no or re.search(r'세부[^)]*?(?<![\d-])' + re.escape(no) + r'(?![\d])', x[2])]
+    rows = [(ax, g, r) for ax, groups in D.items() for g, rs in groups for r in rs]
+    b = [S.head('배송', len(AXES), '축', n, '패턴 검토 2026-11-26 · 결정 2026-11-26~27 · 테이블 이름은 모두 후보', [
+        '배송 도메인 설계 패턴 81개(5개 축)다. 외부 정리본(축 4개, 세부 74개)과 법률 검토, 주문·결제에서 넘어온 결정을 대조해 정리했다.',
+        S.GUIDE,
+        '축마다 첫머리에 검토 단계의 패턴 비교 표를 두었다. 세부 패턴의 선택지 표·추천·결정은 결정 기록(전제·축, T-n, DC-n)의 원문이다. 결정 하나가 세부 여럿에 걸치면 처음 나온 곳에 표를 싣고 뒤에서는 그곳을 가리킨다.',
+        '결정 표가 없는 세부(앞선 결정이나 설계로 함께 정해진 것)는 점선 상자에 근거를 적었다.',
+        '결정 원문은 <code>docs/pdf/결정/배송결정/</code>에 있다. "패키지"는 2026-11-27 DC-61~DC-63으로 "운송장"이 되었고, 검토 당시 문구는 그대로 두었다.'])]
+    b.append(S.toc([(f'축 {a[0]}. {a[1]}', [(r[0], r[1], AX.DEC[r[0]][1]) for ax, g, r in rows if ax == int(a[0])]) for a in AXES]))
+    b.append(S.review([
+        ('외부 정리본에서 바로잡은 점', FIXES),
+        ('이미 정해져 있어 다시 묻지 않은 것', [f'{k}: {v}' for k, v in DECIDED]),
+        ('정리본 74개와의 차이', ['뺀 것: ' + ' / '.join(REMOVED), '새로 넣은 것: ' + ADDED, '설계만으로 정할 수 없는 것: ' + CONFIRM]),
+        ('반영한 법령', [f'{k}: {v}' for k, v in LAWS]),
+    ]))
+    shown = {}
+    # 결정 기록의 이유 칸 일부(1-1, 4-2, DC-7, DC-16, DC-22)에는 답을 받은 뒤의 대화가 이어 붙어 있어, 추천 이유만 남긴다.
+    cut = lambda r: re.split(r'\s*(?:[^.]*개에 답해 주시면|#{3,}|[^.]*추천안대로 기록했습니다| - (?:DC-|T-)?\d+(?:-\d+)? [A-D]: )', r, 1)[0]
+    for a in AXES:
+        ax = int(a[0])
+        b.append(S.group(f'축 {a[0]}. {a[1]}', a[2]))
+        b.append('<h3>검토 단계 패턴 비교</h3>')
+        b.append(S.opt_table([(p[0][0], p[0][3:]) + tuple(p[1:]) for p in a[3]], a[5][:1], AX._SEL[ax], ('패턴', '구조', '장점', '단점')))
+        b.append(f'<p class="note">현업: {t(a[4])}</p>' + S.rec_line(a[5][:1], a[5][3:]) + S.dec_box(AX._SEL[ax], '축 결정의 고른 안. 근거는 아래 세부의 결정이다.'))
+        for g, rs in D[ax]:
+            b.append(f'<h3 style="color:#2a6099">{t(g)}</h3>')
+            for r in rs:
+                no = r[0]
+                b.append('<div class="pat">' + S.pat_head(no, r[1], r[2]) + (f'<p class="note">근거: {t(r[3])}</p>' if len(r) > 3 and r[3] else ''))
+                hs = hits(no)
+                if hs:
+                    for x in hs:
+                        if x[0] in shown:
+                            b.append(S.dec_box(x[7], f'{x[0]} {x[1]} — 표는 {shown[x[0]]}에 실었다. ' + AX._txt(x)))
+                            continue
+                        shown[x[0]] = no
+                        b.append(f'<div style="break-inside:avoid"><h4>{t(x[0])}. {t(x[1])}</h4><p class="note">대상: {t(x[2])}</p>'
+                                 + S.opt_table(x[4], x[5], x[7]) + '</div>' + S.rec_line(x[5], cut(x[6])))
+                        b.append(S.dec_box(x[7], AX._txt(x), AX._C.CHANGED.get(x[0], '').replace('아래 본문은 당시 기록이다.', '').strip()))
+                else:
+                    _, by, txt = AX.DEC[no]
+                    head = '따로 묻지 않음 (미정).' if by.startswith('미정') else f'따로 묻지 않음 — {t(by)}로 정해짐.'
+                    b.append(f'<div class="settled"><b>{head}</b> {t(txt)}</div>')
+                b.append('</div>')
+    open(out, 'w', encoding='utf-8').write(S.page('배송 도메인 설계 패턴', ''.join(b)))
     print(out, n)
 
 
