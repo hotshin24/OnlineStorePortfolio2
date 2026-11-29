@@ -163,7 +163,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
   fk('STOCK_ID','현재고 식별 번호','Stock on Hand Identifier','INV_STOCK','N','',
      '창고와 품목은 현재고 행에서 읽는다 (1-6 A). 수불 조회는 현재고와 조인 한 번이다.'),
   cd('STOCK_LEDGER_REASON_CD','수불 사유 코드','Stock Ledger Reason Code',
-     desc='사용 20개 + 자리만 남긴 창고 이동 2개 (7-1 A, 1-7 A, 기초 재고 IC-82 A, 반송 입고·검수 IC-94 A, 불량 해제 IC-98 A, 고객 직접 반품 입고 IC-107 A). 값마다 1차에 쓸 수 있는지 차수 칸에 표시한다(원천이 1차에 없는 사유는 2차, IC-96 A). 포장재 사용·수선 사용은 운영자재 원장으로 옮겼다 (IC-46 A). 사유마다 채울 원천 컬럼과 버킷별 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1` (7-8 A).'),
+     desc='사용 20개 + 자리만 남긴 창고 이동 2개 (7-1 A, 1-7 A, 기초 재고 IC-82 A, 반송 입고·검수 IC-94 A, 불량 해제 IC-98 A, 고객 직접 반품 입고 IC-107 A). 값마다 1차에 쓸 수 있는지 차수 칸에 표시한다(원천이 1차에 없는 사유는 2차, IC-96 A). 포장재 사용·수선 사용은 운영자재 원장으로 옮겼다 (IC-46 A). 사유마다 채울 원천 컬럼과 버킷별 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1` (7-8 A). 가마감 달에 넣을 수 있는지는 `ATTR2`(Y/N, IC-264 A)이고, 값별 Y/N은 다시 물을 것(`CONFIRM`).'),
   ref('REVERSED_STOCK_LEDGER_ID','정정 대상 원래 원장 식별 번호','Reversed Original Stock Ledger Identifier',
       desc='NOT NULL이면 정정 행이다. 원래 행과 같은 사유를 쓰고 증감은 모두 반대다 (T-6 B). 한 행은 한 번만 정정한다 (UK, 전역 인덱스, IC-92 A). 원장 파티션 제거를 막지 않도록 FK 없이 둔다. '
            '원래 행과 같은 현재고·사유인지는 애플리케이션이 검사한다. 마감한 달의 행을 정정하면 정정 행의 업무 일자는 미마감 달이나 마감 수정한 달이다 (8-2 C). '
@@ -182,7 +182,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '④ 정정 `REVERSAL:{원래 원장 ID}`, 재기록 `REPOST:{원래 원장 ID}`(IC-88 A), 기초 재고 `OPENING:{현재고 ID}`(IC-82 A). '
    '같은 키로 두 번 넣으면 UK 위반으로 처리 전체가 되돌아간다. 파티션 테이블의 UK라 전역 인덱스이고, 파티션 제거 때 `UPDATE GLOBAL INDEXES`를 쓴다 (IC-92 A).'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키',
-   '수불부·특정 날짜 수량·내부 대사 ①이 쓰는 날짜 (8-2 C). 처리 일시(`CREATED_AT`)보다 늦을 수 없다 (CK). 미마감 달(또는 승인받아 마감 수정한 달)만 넣을 수 있고 애플리케이션이 월 마감 테이블로 검사한다.'),
+   '수불부·특정 날짜 수량·내부 대사 ①이 쓰는 날짜 (8-2 C). 처리 일시(`CREATED_AT`)보다 늦을 수 없다 (CK). 미마감 달(또는 승인받아 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 넣을 수 있다(IC-264 A). 애플리케이션이 월 마감 테이블로 검사한다.'),
  ]),
  ('실물 증감', [
   dqty('NORMAL_DELTA_QTY','정상 수량 증감','Normal Quantity Delta','부호 있음. 사유별 방향은 CK (예: 판매 출고는 <= 0).'),
@@ -679,7 +679,7 @@ table(t='INV_STOCK_SNAPSHOT', ko='재고 스냅샷 (판매 상품 일별·월말
 # =========================================================== 6. 재고 월 마감
 table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Closing',
  desc='한 달에 1행 (회사 단위, T-11 A). 판매 상품 수불 원장, 사은품 원장, 운영자재 원장 3개를 함께 막는다 (IC-47 B). 마감한 달에는 원장 업무 일자를 넣을 수 없고, 승인을 받아 마감 수정하면(수정 입력 허용) 넣을 수 있다 (8-2 C, IC-260 B). 수정 입력 허용 달을 재마감하면 그 달 이후 스냅샷(사은품·운영자재 월말 스냅샷 포함)을 다시 계산한다. '
-      '행은 매월 말일 배치가 다음 달 행을 미마감으로 미리 만들고, 행이 없는 달은 원장을 넣을 수 없다 (IC-250 A). 원장 입력과 마감·수정 입력 허용의 경합은 테이블 잠금 규칙으로 막는다 (IC-249 A). 마감은 앞 달부터, 마감 수정은 가장 최근 마감 달만 한다 (IC-257 A). '
+      '행은 매월 말일 배치가 다음 달 행을 미마감으로 미리 만들고, 행이 없는 달은 원장을 넣을 수 없다 (IC-250 A). 원장 입력과 마감·수정 입력 허용의 경합은 테이블 잠금 규칙으로 막는다 (IC-249 A). 마감은 앞 달부터, 마감 수정은 가장 최근 마감 달만 한다 (IC-257 A). 늦은 처리를 거르는 가마감(IC-264 A, 거칠지는 선택, IC-267 A)과, 회계 결산이 끝나 되돌리지 않는 결산 확정(IC-265 A)이 있다. '
       '상태가 바뀔 때마다 `SYS_STATUS_HIST`에 1행을 남긴다 (IC-256 A, 선행 6). 회계 마감과 맞추는 일은 정산 넘김 사항이다.',
  basis='8-2 C, T-10 A, T-11 A, IC-47 B, IC-249 A~IC-259 B',
  pk='대리 PK `SEQ_INV_MONTHLY_CLOSING` + 마감 연월 UK', cache=20,
@@ -691,15 +691,15 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
   ('CLOSING_YM','마감 연월','Closing Year-Month','VARCHAR2(6)','N','','UK, CK (YYYYMM)','예: `202612`. 회사 단위라 창고 컬럼이 없다 (T-11 A). 행은 매월 말일 배치가 다음 달 것을 미마감으로 만들고, 첫 달은 기초 재고를 넣을 때 만든다. 행이 없는 달은 원장을 넣을 수 없다 (IC-250 A). 배치가 실패하면 알린다.'),
  ]),
  ('상태', [
-  cd('MONTHLY_CLOSING_STATUS_CD','월 마감 상태 코드','Monthly Closing Status Code',desc='미마감, 마감, 수정 입력 허용 (8-2 C, IC-262 A). 수정 입력 허용 달을 재마감하면 마감으로 돌아간다. 원장은 "행이 있고 미마감·수정 입력 허용"인 달만 넣고, 판정은 원장 3개가 같은 공통 조회로 한다(입력 가능 여부 가상 컬럼은 두지 않음, IC-259 B).'),
+  cd('MONTHLY_CLOSING_STATUS_CD','월 마감 상태 코드','Monthly Closing Status Code',desc='미마감, 가마감, 마감, 수정 입력 허용, 결산 확정 (8-2 C, IC-262 A, IC-264 A, IC-265 A). 전이: 미마감 → 가마감·마감, 가마감 → 마감·미마감(가마감 취소), 마감 → 수정 입력 허용·결산 확정, 수정 입력 허용 → 마감, 결산 확정은 끝 (IC-267 A). 원장은 "행이 있고 미마감·수정 입력 허용"인 달은 모든 사유, 가마감 달은 원장 사유 코드의 `ATTR2`가 Y(가마감 입력 가능)인 사유만 넣고, 판정은 원장 3개가 같은 공통 조회로 한다(입력 가능 여부 가상 컬럼은 두지 않음, IC-259 B).'),
  ]),
  ('마감', [
-  ('CLOSED_AT','마감 일시','Closed At',TS,'Y','','','마지막으로 마감한 시각. 마감·수정 입력 허용이면 NOT NULL, 미마감이면 NULL (CK, IC-252 A).'),
+  ('CLOSED_AT','마감 일시','Closed At',TS,'Y','','','마지막으로 마감한 시각. 마감·수정 입력 허용·결산 확정이면 NOT NULL, 미마감·가마감이면 NULL (CK, IC-252 A).'),
   ('FIRST_CLOSED_AT','최초 마감 일시','First Closed At',TS,'Y','','',
-   '처음 마감한 시각. 처음 마감할 때 채우고 고치지 않는다. 마감 지연 지표("익월 N영업일 안에 마감했나")와 회계에 넘긴 기준 시점은 이 값으로 본다. 마감·수정 입력 허용이면 NOT NULL이고 마감 일시 이하, 미마감이면 NULL (CK, IC-252 A, T-9 A의 최초 예정일과 같은 방식).'),
-  ref('CLOSED_ADMIN_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc='마지막으로 마감한 관리자. 마감·수정 입력 허용이면 NOT NULL (CK, IC-252 A). ' + ADM),
+   '처음 마감한 시각. 처음 마감할 때 채우고 고치지 않는다. 마감 지연 지표("익월 N영업일 안에 마감했나")와 회계에 넘긴 기준 시점은 이 값으로 본다. 마감·수정 입력 허용·결산 확정이면 NOT NULL이고 마감 일시 이하, 미마감·가마감이면 NULL (CK, IC-252 A, T-9 A의 최초 예정일과 같은 방식).'),
+  ref('CLOSED_ADMIN_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc='마지막으로 마감한 관리자. 마감·수정 입력 허용·결산 확정이면 NOT NULL (CK, IC-252 A). ' + ADM),
   qty('CLOSED_LEDGER_ROW_CNT','마감 대조 원장 행 수','Closed Ledger Row Count',
-      '마감할 때 센 그 달 업무 일자의 판매 상품 수불 원장 행 수 (IC-253 A). 재마감하면 새로 센다. 마감·수정 입력 허용이면 NOT NULL, 미마감이면 NULL (CK). 마감한 달의 행은 정상이라면 바뀌지 않으므로(정정은 미마감 달 업무 일자) 일 배치(Oracle 스케줄러)가 다시 세어 다르면 1차는 배치 실행 이력과 알림, 2차부터는 재고 예외로 남긴다. 원장이 업무 일자 월 파티션이라 세는 비용이 작다.',
+      '마감할 때 센 그 달 업무 일자의 판매 상품 수불 원장 행 수 (IC-253 A). 재마감하면 새로 센다. 마감·수정 입력 허용·결산 확정이면 NOT NULL, 미마감·가마감이면 NULL (CK). 마감한 달의 행은 정상이라면 바뀌지 않으므로(정정은 미마감 달 업무 일자) 일 배치(Oracle 스케줄러)가 마감·결산 확정 달을 다시 세어 다르면 1차는 배치 실행 이력과 알림, 2차부터는 재고 예외로 남긴다. 원장이 업무 일자 월 파티션이라 세는 비용이 작다.',
       d='', null='Y', ck='CK (>= 0)', t='NUMBER(10)'),
   qty('CLOSED_LEDGER_NET_QTY','마감 대조 원장 실물 증감 합계','Closed Ledger Net Physical Quantity',
       '같은 행들의 실물 4칸 증감 합계(정상 + 검수 대기 + 불량 + 보류, 부호 있음) (IC-253 A). NULL 조건과 대조 방식은 행 수와 같다. 사은품·운영자재 원장은 월말 스냅샷이 사유별 수불을 남겨 두지 않는다.',
@@ -709,10 +709,16 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
       d='', null='Y', ck='CK (>= 0)', t='NUMBER(5)'),
   ('CLOSING_NOTE_CN','마감 메모','Closing Note','VARCHAR2(1000)','Y','','',
    '미해결 차이를 안고 마감한 근거 등 (IC-254 A). 확인 중 재고 예외 수가 0보다 크면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL` (CK, 예외 수가 NULL이면 통과). 재마감하면 새 메모로 덮어쓴다(이전 메모는 상태 이력).'),
+  ('PRE_CLOSED_AT','가마감 일시','Pre-Closed At',TS,'Y','','','마지막으로 가마감한 시각 (IC-264 A). 가마감이면 NOT NULL, 미마감이면 NULL(가마감 취소 때 비움, 경위는 상태 이력). 마감한 뒤에는 마지막 가마감 값을 남긴다 (CK). 가마감을 거치지 않고 마감한 달은 NULL (IC-267 A).'),
+  ref('PRE_CLOSED_ADMIN_ID','가마감 관리자 식별 번호','Pre-Closing Administrator Identifier',desc='마지막으로 가마감한 관리자 (IC-264 A). NULL 조건은 가마감 일시와 같다 (CK). ' + ADM),
+ ]),
+ ('결산 확정', [
+  ('FINALIZED_AT','결산 확정 일시','Finalized At',TS,'Y','','','회계 결산(법인세 신고·감사)이 끝나 이 달을 잠근 시각 (IC-265 A). 결산 확정이면 NOT NULL이고 마감 일시보다 뒤, 아니면 NULL (CK). 되돌리지 않으며, 그 뒤 찾은 오류는 미마감 달의 조정으로 넣는다. 앞 달이 결산 확정이어야 확정할 수 있다.'),
+  ref('FINALIZED_ADMIN_ID','결산 확정 관리자 식별 번호','Finalizing Administrator Identifier',desc='결산 확정한 관리자 (IC-265 A). 결산 확정이면 NOT NULL, 아니면 NULL (CK). 누가 언제 확정을 요청하는지는 정산 넘김. ' + ADM),
  ]),
  ('마감 수정', [
   qty('CLOSING_REVISION_CNT','마감 수정 횟수','Closing Revision Count',
-      '이 달을 마감 수정한 횟수 (IC-252 A). 마감 수정을 승인할 때 `CLOSING_REVISION_CNT + 1`(상대값). 관리자 작업 로그(3년)가 지워진 뒤에도 10년 남는다. 미마감이면 0, 수정 입력 허용이면 1 이상, 0이면 수정 입력 허용 일시 NULL (CK). 확정본 버전은 두지 않는다(마감 상태에서 마감 수정 횟수 + 1과 같음).',
+      '이 달을 마감 수정한 횟수 (IC-252 A). 마감 수정을 승인할 때 `CLOSING_REVISION_CNT + 1`(상대값). 관리자 작업 로그(3년)가 지워진 뒤에도 10년 남는다. 미마감·가마감이면 0, 수정 입력 허용이면 1 이상, 0이면 수정 입력 허용 일시 NULL (CK). 확정본 버전은 두지 않는다(마감 상태에서 마감 수정 횟수 + 1과 같음).',
       d='0', null='N', ck='CK (>= 0)', t='NUMBER(3)'),
   ('CLOSING_REVISION_REASON_CN','마감 수정 사유','Closing Revision Reason','VARCHAR2(1000)','Y','','','상태가 수정 입력 허용이면 NOT NULL (CK). 재마감해도 마지막 마감 수정 사유를 남긴다. 이전 마감 수정 사유는 상태 이력(`SYS_STATUS_HIST`)으로 본다 (IC-256 A).'),
   ref('CLOSING_REVISION_REQUESTED_ADMIN_ID','마감 수정 요청 관리자 식별 번호','Closing Revision Requesting Administrator Identifier',
@@ -724,13 +730,15 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
  ]),
  ('동시 갱신', [rowver()]),
  ],
- check=['미마감이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY`, `REVISION_ALLOWED_AT` 모두 NULL이고 `CLOSING_REVISION_CNT = 0` (한 번도 마감하지 않음, IC-252 A)',
-        '마감·수정 입력 허용이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY` NOT NULL이고 `FIRST_CLOSED_AT <= CLOSED_AT` (IC-252 A, IC-253 A)',
+ check=['미마감·가마감이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY`, `REVISION_ALLOWED_AT` 모두 NULL이고 `CLOSING_REVISION_CNT = 0` (한 번도 마감하지 않음, IC-252 A)',
+        '마감·수정 입력 허용·결산 확정이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY` NOT NULL이고 `FIRST_CLOSED_AT <= CLOSED_AT` (IC-252 A, IC-253 A)',
         '수정 입력 허용이면 `CLOSING_REVISION_REASON_CN`, `CLOSING_REVISION_REQUESTED_ADMIN_ID`, `CLOSING_REVISION_APPROVED_ADMIN_ID`, `REVISION_ALLOWED_AT` NOT NULL이고 `CLOSING_REVISION_CNT >= 1`, `REVISION_ALLOWED_AT > CLOSED_AT` (마감한 적이 있어야 마감 수정, IC-251 A, IC-252 A)',
-        '마감이고 `REVISION_ALLOWED_AT`이 NOT NULL이면 `CLOSED_AT > REVISION_ALLOWED_AT` (수정 입력 허용 뒤 재마감, IC-252 A)',
+        '마감·결산 확정이고 `REVISION_ALLOWED_AT`이 NOT NULL이면 `CLOSED_AT > REVISION_ALLOWED_AT` (수정 입력 허용 뒤 재마감, IC-252 A)',
         '`CLOSING_REVISION_CNT = 0`이면 `REVISION_ALLOWED_AT`, `SNAPSHOT_RECALCULATED_AT` NULL, `CLOSING_REVISION_CNT > 0`이면 `REVISION_ALLOWED_AT` NOT NULL (IC-252 A, IC-255 A)',
         '`CLOSING_REVISION_REQUESTED_ADMIN_ID IS NULL OR CLOSING_REVISION_APPROVED_ADMIN_ID IS NULL OR CLOSING_REVISION_REQUESTED_ADMIN_ID <> CLOSING_REVISION_APPROVED_ADMIN_ID` (자기 승인 금지, IC-251 A)',
-        '`OPEN_EXCEPTION_CNT > 0`이면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL`. 예외 수가 NULL이거나 0이면 통과 (IC-254 A)'])
+        '`OPEN_EXCEPTION_CNT > 0`이면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL`. 예외 수가 NULL이거나 0이면 통과 (IC-254 A)',
+        '가마감이면 `PRE_CLOSED_AT`, `PRE_CLOSED_ADMIN_ID` NOT NULL, 미마감이면 둘 다 NULL (IC-264 A)',
+        '결산 확정이면 `FINALIZED_AT`, `FINALIZED_ADMIN_ID` NOT NULL이고 `FINALIZED_AT > CLOSED_AT`, 결산 확정이 아니면 둘 다 NULL (IC-265 A)'])
 
 # =========================================================== 7. 재고 예외
 table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)', en='Stock Exception',
@@ -895,10 +903,10 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   ('FREEBIE_LEDGER_ID','사은품 원장 고유 식별 번호','Free Gift Ledger Unique Identifier',ID,'N','','PK',''),
   fk('FREEBIE_STOCK_ID','사은품 현재고 식별 번호','Free Gift Stock Identifier','INV_FREEBIE_STOCK','N','','창고와 사은품은 현재고 행에서 읽는다.'),
   cd('FREEBIE_LEDGER_REASON_CD','사은품 수불 사유 코드','Free Gift Ledger Reason Code',
-     desc='8개 (IC-46 A). 사유마다 채울 원천 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`.'),
+     desc='8개 (IC-46 A). 사유마다 채울 원천 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A).'),
   ('LEDGER_KEY_VAL','원장 중복 방지 키','Free Gift Ledger Idempotency Key Value','VARCHAR2(100)','N','','UK',
    '사유별 형식: `SHIP:{출고 ID}:{사은품 현재고 ID}` 등 (2-5 A와 같은 방식). 파티션 테이블의 전역 UK.'),
-  ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키','미마감 달(또는 마감 수정한 달)만 넣을 수 있다 (8-2 C, IC-47 B).'),
+  ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
  ('실물 증감', [
   dqty('NORMAL_DELTA_QTY','정상 수량 증감','Normal Quantity Delta','부호 있음. 예: 구매 입고 +1,000, 주문 출고 −1.'),
@@ -1007,10 +1015,10 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
   ('SUPPLY_LEDGER_ID','운영자재 원장 고유 식별 번호','Operating Supply Ledger Unique Identifier',ID,'N','','PK',''),
   fk('SUPPLY_STOCK_ID','운영자재 현재고 식별 번호','Operating Supply Stock Identifier','INV_SUPPLY_STOCK','N','','창고와 자재는 현재고 행에서 읽는다.'),
   cd('SUPPLY_LEDGER_REASON_CD','운영자재 수불 사유 코드','Operating Supply Ledger Reason Code',
-     desc='5개 (IC-46 A). 사유마다 채울 원천 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`.'),
+     desc='5개 (IC-46 A). 사유마다 채울 원천 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A).'),
   ('LEDGER_KEY_VAL','원장 중복 방지 키','Operating Supply Ledger Idempotency Key Value','VARCHAR2(100)','N','','UK',
    '사유별 형식: `PACK:{포장재 사용 집계 ID}:{운영자재 현재고 ID}`, `REPAIR:{수선 ID}:{운영자재 현재고 ID}` 등. 파티션 테이블의 전역 UK.'),
-  ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키','미마감 달(또는 마감 수정한 달)만 넣을 수 있다 (8-2 C, IC-47 B).'),
+  ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
  ('실물 증감', [
   dqty('NORMAL_DELTA_QTY','정상 수량 증감','Normal Quantity Delta','부호 있음. 예: 포장재 사용 −380, 수선 사용 −2.'),
@@ -1217,8 +1225,10 @@ CODES = {
    ('OTHER','기타','Other','')),
  'MONTHLY_CLOSING_STATUS_CD': vals(
    ('OPEN','미마감','Not Closed','아직 마감하지 않은 달. 업무 일자를 넣을 수 있다 (IC-262 A)'),
+   ('PRE_CLOSED','가마감','Pre-Closed','월말 뒤 늦은 처리만 받는 단계. 원장 사유 코드의 `ATTR2`가 Y인 사유만 넣을 수 있다. 거치지 않고 바로 마감해도 되고, 가마감 취소로 미마감에 돌아갈 수 있다 (IC-264 A, IC-267 A)'),
    ('CLOSED','마감','Closed','업무 일자를 넣을 수 없다 (8-2 C)'),
-   ('REVISION_ALLOWED','수정 입력 허용','Revision Allowed','마감한 달을 마감 수정 승인으로 다시 열어 업무 일자를 넣을 수 있다 (IC-260 B, IC-262 A). 재마감하면 마감으로 돌아가고 그 달 이후 스냅샷을 다시 계산한다')),
+   ('REVISION_ALLOWED','수정 입력 허용','Revision Allowed','마감한 달을 마감 수정 승인으로 다시 열어 업무 일자를 넣을 수 있다 (IC-260 B, IC-262 A). 재마감하면 마감으로 돌아가고 그 달 이후 스냅샷을 다시 계산한다'),
+   ('FINALIZED','결산 확정','Finalized','회계 결산이 끝나 잠근 달. 업무 일자를 넣을 수 없고 마감 수정도 할 수 없으며 되돌리지 않는다. 오류는 미마감 달의 조정으로 넣는다 (IC-265 A)')),
  'STOCK_EXCEPTION_TYPE_CD': vals(
    ('INV_WMS_RECONCILIATION','INV·WMS 대사 차이','INV-WMS Reconciliation Difference','대사. 대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 매일 INV 실물 합계와 WMS 선반 합계 비교 (1-8 A)'),
    ('INTERNAL_RECON_PHYSICAL','내부 대사 ① 실물','Internal Reconciliation (Physical)','대사. 대상 현재고. 실물 = 전날 스냅샷 + 당일 원장 (8-3 A)'),
@@ -1333,11 +1343,12 @@ CODE_PHASE.update({('STOCK_COMMITMENT_STATUS_CD', 'WAITING_INBOUND'): '2차', ('
                    ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'WAIT_EXTEND'): '2차', ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'EARLY_ON_HAND'): '2차', ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'STOCK_REASSIGN'): '자리만'})
 CODE_PHASE.update({('RELEASE_REASON_CD', v): '2차' for v in ('SUPPLY_UNAVAILABLE', 'ORDER_CANCELED', 'OPTION_CHANGED', 'GIFT_OPTION_CHANGED', 'GIFT_REJECTED', 'GIFT_TIMEOUT')})
 PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 컬럼': '1차',
-           '수량 타입': '1차', '운영 DB 에디션': '1차'}
+           '수량 타입': '1차', '운영 DB 에디션': '1차', '가마감 입력 가능 사유': '1차'}
 # 다른 도메인 문서에서 오는 값. 재고는 외부 업체 값이 없다.
 EXTERNAL_SOURCED = set()
 
 CONFIRM = [
+ ('가마감 입력 가능 사유', '원장 사유 코드의 `ATTR2` 값별 Y/N (IC-264 A 예시: 늦은 출고 확정, 반품 입고, 실사 조정은 Y, 생산 입고 같은 새 입고는 N). 정정·재기록 행은 원래 사유를 따른다.', '`STOCK_LEDGER_REASON_CD`, `FREEBIE_LEDGER_REASON_CD`, `SUPPLY_LEDGER_REASON_CD`'),
  ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 포장재 사용 집계, 실사), 클레임(검수 결과, 수선), SCM(발주 라인), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고·사은품·운영자재는 FK 예정 (1-6 A, IC-40 B).', '원천·참조 컬럼'),
  ('보류 건·안전 재고 이력 컬럼', 'IC-52 C~IC-60 A로 더한 2개 테이블의 컬럼은 결정한 구성을 바탕으로 한 제안이다 (보류 수량을 만든 뒤 바꾸지 않음, 담당 관리자, 메모 조건 등). 이름 2개도 후보.', '`INV_STOCK_HOLD`, `INV_SAFETY_STOCK_HIST`'),
  ('대사 실행 컬럼', 'IC-63 B~IC-69 A로 더한 `INV_RECONCILIATION_RUN`의 컬럼과 CHECK는 결정한 구성을 바탕으로 한 제안이다 (대사 유형은 재고 예외 유형 값을 재사용하고 대사 6개만 CK, 대상 종류 코드 4개, 실패 때 건수 NULL 허용). 이름도 후보.', '`INV_RECONCILIATION_RUN`'),
