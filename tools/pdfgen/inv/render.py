@@ -92,7 +92,7 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-28 · 재고 도메인 결정(축 8개 결정 %d개, 테이블 T-1~T-%d, 컬럼 IC-1~IC-%d) 기준' % (NAX, NT, NIC)
 body = ('<h1>재고 도메인 테이블 이름 (검토용)</h1>'
         f'<div class="meta">{META} · 물리명 7개는 T-10 A에서 고른 안, 나머지는 후보, 논리명·설명은 제안</div>'
-        f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (모두 <code>INV_</code>). 물리명 7개(현재고, 수불 원장, 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX
+        f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (모두 <code>INV_</code>). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (공통 컬럼 포함)</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          f'<li>모든 이름은 128바이트 이내. 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}바이트)' for t in longest) + '.</li>'

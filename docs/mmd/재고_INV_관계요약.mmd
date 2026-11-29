@@ -1,7 +1,7 @@
 ---
 title: 재고 도메인 (INV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py (2026-11-28). 컬럼 없이 테이블과 관계만 그렸다. 테이블 물리명 7개는 T-10 A에서 고른 안이고 나머지 10개는 후보다. 확정은 현재고 1개. FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py (2026-11-29). 컬럼 없이 테이블과 관계만 그렸다. 테이블 물리명 7개는 T-10 A에서 고른 안이고 나머지 10개는 후보다. 확정은 현재고 1개. FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 상품·창고 (창고는 후보)
 erDiagram
@@ -15,9 +15,9 @@ erDiagram
     INV_SAFETY_STOCK_HIST["INV_SAFETY_STOCK_HIST 안전 재고 변경 이력"] {
     }
     %% ---- 확보·입고 예정
-    INV_STOCK_COMMITMENT["INV_STOCK_COMMITMENT 재고 확보"] {
+    INV_STOCK_COMMITMENT["INV_STOCK_COMMITMENT 출고용 재고 확보"] {
     }
-    INV_STOCK_COMMITMENT_EVENT["INV_STOCK_COMMITMENT_EVENT 재고 확보 처리 이력"] {
+    INV_STOCK_COMMITMENT_EVENT["INV_STOCK_COMMITMENT_EVENT 출고용 재고 확보 처리 이력"] {
     }
     INV_INBOUND_PLAN["INV_INBOUND_PLAN 입고 예정"] {
     }
