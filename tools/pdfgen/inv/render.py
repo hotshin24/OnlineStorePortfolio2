@@ -2,7 +2,7 @@
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import UNCONFIRMED_COLS, UNCONFIRMED_X
+from data import UNCONFIRMED_COLS, UNCONFIRMED_X, UNCONFIRMED_VALS
 from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, EXTERNAL_SOURCED as PG_SOURCED, POLICY, NAME_CONFIRMED, PHASE, PHASE_COL, PHASE_ORDER, PHASE_Q, CODE_PHASE
 JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -143,18 +143,16 @@ for i, t in enumerate(T, 1):
             if p in FIRST and FIRST[p] != t['t']: same = (FIRST[p], p)
             else: FIRST.setdefault(p, t['t'])
         if same:
-            rt, rc = same; nv = len(vals); vals = []
+            nv = len(vals); vlist = ' · '.join(f'<code>{v[0]}</code> {html.escape(v[1])}' for v in vals); vals = []
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
             reuse_row = (f'<tr class="rv"><td class="n">{i}-{k}-↺</td><td class="p">↺ 같은 컬럼의 값 목록</td>'
-                         f'<td colspan="6">같은 이름 컬럼의 값 목록 (값 {nv}개) · 값 행은 <b>{POS[(rt, rc)]} ({rt})</b> <code>{rc}</code> 아래에 있다 (지시 규칙 4, 결제 PYC-86 A).</td>'
+                         f'<td colspan="6">같은 이름 컬럼의 값 목록 (값 {nv}개): {vlist}</td>'
                          + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if p in REUSE_NO_ROWS:
-            rt, rc = REUSE_NO_ROWS[p]; nv = len(vals); vals = []
+            nv = len(vals); vlist = ' · '.join(f'<code>{v[0]}</code> {html.escape(v[1])}' for v in vals); vals = []
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
-            where = POS[(rt, rc)] + (' (이 테이블)' if rt == t['t'] else f' ({rt})')
             reuse_row = (f'<tr class="rv"><td class="n">{i}-{k}-↺</td><td class="p">↺ 값 목록 재사용</td>'
-                         f'<td colspan="6">공통코드 그룹 <code>{REUSE[p]}</code> (값 {nv}개) · 값 행은 <b>{where}</b> <code>{rc}</code> 아래에 있다. '
-                         f'값을 더하면 두 컬럼의 값 목록 CK를 함께 고친다.</td>' + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
+                         f'<td colspan="6">공통코드 그룹 <code>{REUSE[p]}</code> (값 {nv}개): {vlist}</td>' + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
@@ -166,7 +164,7 @@ for i, t in enumerate(T, 1):
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on) + phcell(CODE_PHASE.get((p, v[0]), ph)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(CODE_PHASE.get((p, v[0]), ph)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
