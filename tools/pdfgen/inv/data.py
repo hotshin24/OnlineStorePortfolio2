@@ -742,7 +742,7 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
         '가마감이면 `PRE_CLOSED_AT`, `PRE_CLOSED_ADMIN_ID` NOT NULL, 미마감이면 둘 다 NULL (IC-264 A). 상태와 상관없이 `(PRE_CLOSED_AT IS NULL AND PRE_CLOSED_ADMIN_ID IS NULL) OR (PRE_CLOSED_AT IS NOT NULL AND PRE_CLOSED_ADMIN_ID IS NOT NULL)` (마감 뒤에 남긴 값도 짝, IC-281 A)',
         '결산 확정이면 `FINALIZED_AT`, `FINALIZED_ADMIN_ID` NOT NULL이고 `FINALIZED_AT > CLOSED_AT`, 결산 확정이 아니면 둘 다 NULL (IC-265 A)',
         '`PRE_CLOSED_AT IS NULL OR FIRST_CLOSED_AT IS NULL OR PRE_CLOSED_AT < FIRST_CLOSED_AT`. 둘 중 하나가 NULL이면 통과 (가마감은 미마감에서만 들어가 늘 최초 마감보다 앞, IC-269 A)',
-        "`MONTHLY_CLOSING_STATUS_CD <> 'FINALIZED' OR CLOSING_REVISION_CNT = 0 OR SNAPSHOT_RECALCULATED_AT >= CLOSED_AT`. 재계산 완료 일시가 NULL이면 비교가 참이 아니라 막힌다 (재계산 대기면 결산 확정 불가, IC-271 A, IC-283 A)"],
+        "`MONTHLY_CLOSING_STATUS_CD <> 'FINALIZED' OR CLOSING_REVISION_CNT = 0 OR (SNAPSHOT_RECALCULATED_AT IS NOT NULL AND SNAPSHOT_RECALCULATED_AT >= CLOSED_AT)`. 재계산 완료 일시가 NULL이면 `IS NOT NULL`에서 거짓이라 막힌다(비교만 두면 UNKNOWN이라 통과하므로 따로 적음). 마감 일시는 결산 확정이면 CHECK 2가 NOT NULL로 묶는다 (재계산 대기면 결산 확정 불가, IC-271 A, IC-283 A, IC-283 재확인 A)"],
  idx=['UK `UK_INV_MONTHLY_CLOSING_CLOSING_YM` (`CLOSING_YM`) (달마다 1행, 행 생성 배치의 중복을 막음, IC-276 A)'])
 # 1년에 12행이라 관리자 컬럼에 인덱스를 두지 않는다 (원장·해제·전환 이력과 같은 표기)
 T[-1]['cols'] = [(g, [c[:6] + ('FK 없음 (인덱스 없음)',) + c[7:] if c[6] == 'IX (FK 없음)' and c[0].endswith('_ADMIN_ID') else c for c in cs]) for g, cs in T[-1]['cols']]
@@ -1310,7 +1310,7 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_MONTHLY_CLOSING'}
 # 확정 테이블에 나중에 더해 아직 확정하지 않은 컬럼과, 인덱스·제약 행을 고르는 표시 문자열 (IC-129 재확인 A)
 UNCONFIRMED_COLS = set()  # IC-129 B 수동 안전 재고 종료일, IC-199 A 입고 예정 컬럼 3개는 2026-11-29 사용자 확정 지시로 확정
-UNCONFIRMED_X = {('INV_MONTHLY_CLOSING', 'IC-281 A'), ('INV_MONTHLY_CLOSING', 'IC-282 A'), ('INV_MONTHLY_CLOSING', 'IC-283 A'), ('INV_SAFETY_STOCK_HIST', 'IC-288 B')}  # 2026-11-29 확정 테이블에 더하거나 고친 CHECK·UK (확정 전)
+UNCONFIRMED_X = set()  # IC-281~IC-283 A·IC-288 B로 고친 CHECK·UK는 2026-11-29 IC-290 A로 확정
 # IC-240 A 확보 CK는 IC-248 A로, IC-129 B 현재고 CK는 2026-11-29 사용자 확정 지시로 확정했다
 # 확정 뒤 뜻(설명)이 바뀐 코드 값: 확정 칸을 비운다 (IC-241 A, 용어만 바뀐 값은 넣지 않음)
 UNCONFIRMED_VALS = set()  # IC-241 A로 비웠던 공급 곤란·관리자 정정은 IC-248 A로 확정
