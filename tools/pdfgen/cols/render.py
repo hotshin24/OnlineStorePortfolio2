@@ -2,7 +2,10 @@ import sys, os, re, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, CONFIRM, TS
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
-from order import TABLE_GROUPS, COL_GROUPS, REF_BEFORE, CONFIRMED_GROUPS
+from order import TABLE_GROUPS, COL_GROUPS, REF_BEFORE, CONFIRMED_GROUPS, PHASE, PHASE_COL
+P1 = '--phase1' in sys.argv[2:]  # 1차 테이블만 담은 판 (재고와 같은 방식, 2026-11-29 사용자 지시)
+SUF = ' 1차' if P1 else ''
+FS = '_p1' if P1 else ''
 _by = {t['t']: t for t in T}
 _order = [n for g, ns in TABLE_GROUPS for n in ns]
 assert sorted(_order) == sorted(_by), set(_by) ^ set(_order)
@@ -16,17 +19,29 @@ for t in T:
     t['grp_of'] = {n: g for g, ns in COL_GROUPS[t['t']] for n in ns}
     t['cols'] = [cm[n] for n in names]
 T[:] = [_by[n] for n in _order]
+def tphase(t): return PHASE.get(t, '2차')
+def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+for _k in PHASE_COL: assert any(t['t'] == _k[0] and any(c[0] == _k[1] for c in t['cols']) for t in T), _k
+_ALLT = list(T)
+if P1:
+    T[:] = [t for t in T if tphase(t['t']) == '1차']
+    TABLE_GROUPS = [(g, [n for n in ns if tphase(n) == '1차']) for g, ns in TABLE_GROUPS]
+    TABLE_GROUPS = [(g, ns) for g, ns in TABLE_GROUPS if ns]
+    TGRP = {n: g for g, ns in TABLE_GROUPS for n in ns}
+    GNO = {g: k for k, (g, ns) in enumerate(TABLE_GROUPS, 1)}
+    GFIRST = {ns[0] for g, ns in TABLE_GROUPS}
 CODE_MAP = {}
 CODE_KEY = {}
 for key, vals in CODES.items():
     k = key.split(' (')[0]
     cols = [c.strip() for c in k.split('/')]
     hit = 0
-    for t in T:
+    for t in _ALLT:
         for c in t['cols']:
             if c[0] in cols:
                 CODE_MAP[(t['t'], c[0])] = vals; CODE_KEY[(t['t'], c[0])] = key; hit += 1
     assert hit, key
+CODE_MAP = {k: v for k, v in CODE_MAP.items() if k[0] in {t['t'] for t in T}}
 _missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and (t['t'], c[0]) not in CODE_MAP]
 print('CK 값 목록인데 값 없음:', _missing)
 print('값 목록 매핑 컬럼 수:', len(CODE_MAP), '/ 코드 그룹 수:', len(CODES))
@@ -46,6 +61,7 @@ th, td { border:1px solid #bbb; padding:2px 4px; vertical-align:top; text-align:
 th { background:#eef2f7; font-weight:600; }
 td.n { text-align:center; color:#666; white-space:nowrap; }
 td.p { font-family: Menlo, monospace; font-size:7.6pt; overflow-wrap:anywhere; }
+td.ph{text-align:center;font-size:7pt;color:#777;white-space:nowrap}td.ph.p1{color:#0b5;font-weight:700}
 .en { color:#555; } .ok { color:#1a7f37; font-weight:600; } td.ck.on { color:#1a7f37; }
 td.ty { font-family: Menlo, monospace; font-size:7.6pt; white-space:nowrap; }
 td.wr { overflow-wrap:anywhere; }
@@ -82,6 +98,7 @@ def il(s):
     return re.sub(r'\[(확인 필요[^\]]*|제안: 결정 항목 아님)\]', r'<span class="warn">[\1]</span>', s)
 
 BOX = '☐'
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
 # CMM_CODE 가상 CODE_ID (공통코드 PDF와 같은 값): 값 목록이 같은 코드 그룹을 찾아 연결
 import json as _json
 _IDS = _json.load(open(os.path.join(OUT, 'code_ids.json'), encoding='utf-8'))  # cmm/cmm.py가 먼저 만든다
@@ -129,18 +146,18 @@ def full_cols(t):
 
 # ---------------- 1. 테이블 이름 PDF
 rows = ''
-NHEAD = '<table style="table-layout:fixed"><colgroup><col style="width:3%"><col style="width:20%"><col style="width:22%"><col style="width:36.5%"><col style="width:4%"><col style="width:3.5%"><col style="width:11%"></colgroup><tr><th>No</th><th>물리명 (확정)</th><th>논리명 (제안)</th><th>설명 (제안)</th><th>컬럼 수</th><th>확정</th><th>메모</th></tr>'
+NHEAD = '<table style="table-layout:fixed"><colgroup><col style="width:3%"><col style="width:20%"><col style="width:22%"><col style="width:33%"><col style="width:4%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:11%"></colgroup><tr><th>No</th><th>물리명 (확정)</th><th>논리명 (제안)</th><th>설명 (제안)</th><th>컬럼 수</th><th>확정</th><th>차수</th><th>메모</th></tr>'
 for i, t in enumerate(T, 1):
     if t['t'] in GFIRST:
         g = TGRP[t['t']]
         rows += ('</table>' if i > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + NHEAD
     rows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
-             f'<td>{il(t["desc"])}</td><td class="n">{len(full_cols(t))}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>')
+             f'<td>{il(t["desc"])}</td><td class="n">{len(full_cols(t))}</td><td class="ck">{BOX}</td>' + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
 total = sum(len(full_cols(t)) for t in T)
-body = ('<h1>회원 도메인 테이블 이름 (확정)</h1>'
+body = (f'<h1>회원 도메인 테이블 이름 (확정){SUF}</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 (법률 검토·컬럼 검토 반영) · 물리명은 B-1~B-14 결정과 이후 추가 결정으로 확정 · 논리명과 설명은 제안 (확인 칸으로 검토)</div>'
-        f'<div class="box">물리명 {len(T)}개 중 {len(T)-1}개는 확정했다. 2026-11-24 상품 도메인에서 추가한 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 이름이 후보다. 논리명(한글, 괄호에 영문)과 설명은 이 문서에서 처음 제안하는 것이라 아직 후보다. '
-        '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다.</div>'
+        f'<div class="box">' + (f'1차 판: 회원 테이블 {len(_ALLT)}개 중 차수가 1차인 {len(T)}개만 담았다 (1차 범위, 2026-11-28). 전체는 <code>회원_테이블이름_확정.pdf</code>.<br>' if P1 else '') + f'물리명 {len(_ALLT)}개 중 {len(_ALLT)-1}개는 확정했다. 2026-11-24 상품 도메인에서 추가한 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 이름이 후보다. 논리명(한글, 괄호에 영문)과 설명은 이 문서에서 처음 제안하는 것이라 아직 후보다. '
+        '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블은 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개</b></p>')
 B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','MBR_DELIVERY_ADDRESS'),('B-3','위시리스트','B','MBR_WISHLIST_ITEM'),
      ('B-4','최근 본 상품','B','MBR_RECENTLY_VIEWED_ITEM'),('B-5','저장 결제수단','B','MBR_SAVED_PAYMENT_METHOD'),('B-6','제재','A','MBR_SANCTION'),
@@ -157,24 +174,29 @@ body += '<h2>이름 결정 기록</h2><table><tr><th>질문</th><th>대상</th><
     f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td class="p">{d}</td></tr>' for a, b, c, d in B) + '</table>'
 body += ('<h2>공통 사항</h2><ul><li>모든 이름은 128바이트 이내. 가장 긴 것은 <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code>(34바이트), <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>(35바이트).</li>'
          '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_WISHLIST_ITEM</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21)은 시퀀스 없음.</li>'
-         '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹은 업무 흐름 순, 그룹 안은 중요도 순 (그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li><li>B-7 C는 PK 컬럼 이름에 약어 <code>AD</code>가 들어가 재확인했고, 풀어 쓴 C로 확정.</li></ul>')
-open(os.path.join(OUT, 'names.html'), 'w').write(page('회원 도메인 테이블 이름', body))
+         '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹도 그룹 안도 중요도 순이다 (8-C A, 2026-11-30 C-122 A로 다시 정렬, 그룹 구성과 순서는 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li><li>B-7 C는 PK 컬럼 이름에 약어 <code>AD</code>가 들어가 재확인했고, 풀어 쓴 C로 확정.</li></ul>')
+open(os.path.join(OUT, f'names{FS}.html'), 'w').write(page('회원 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의 PDF
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값(숫자)을 미리 적어 두었다.<br>'
+        '· 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값(숫자)을 미리 적어 두었다. 확정 칸은 사용자가 컬럼 검토에서 직접 확정한 컬럼만 ☑이고, 코드 값 행은 그 컬럼이 확정된 것만 ☑이다 (2026-11-30 C-124 A로 근거 없는 표시 20개를 비움, 이번 결정으로 바뀐 2개는 C-123 A로 비움).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 회원 1차 테이블: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안의 컬럼 차수는 세 가지다: "1차"는 1차 흐름이 채우는 컬럼, "1차 생성 (2차 사용)"은 1차에 만들고 NOT NULL·기본값·CHECK도 1차에 확정하지만 1차 흐름에서는 채우지 않는 컬럼(C-121 A 72개 + 직권 탈퇴 2개 C-131 A + 휴면 해제 일시 C-136 A = 75개), "1차 (FK 2차)"는 부모가 2차 이후 테이블인 FK 컬럼이다(컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수, 1차-6 A). 원클릭 카드 컬럼은 "1차 생성 (2차 사용, FK 2차)"다. 탈퇴는 1차, 휴면은 2차다(C-120 A). 코드 값의 차수는 그 컬럼을 따르고, 인덱스·제약 행은 FK 2차 컬럼의 인덱스만 그 컬럼 차수이고 나머지는 테이블 차수다.<br>'
         '· 노란 행: 결정 항목에 없던 제안 컬럼이거나 확인이 필요한 컬럼 (설명에 빨간 표시).<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개, 개인정보 보유 4개). 선행 결정으로 정해져 있다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 선행 결정 7에 따라 NULL 허용.<br>'
-        '· 코드 컬럼은 바로 아래 └ 행에 값 목록(코드, 논리명, 정렬, 설명)을 둔다. 번호는 컬럼 번호 뒤에 붙는다 (예: 1-3-1). 코드 컬럼에는 코드 문자열을 저장한다 (사용자 결정 A, 2026-11-21).<br>'
-        '· 정렬은 지시 규칙 8을 따른다: 테이블·컬럼을 관련 그룹으로 모으고 (테이블 그룹은 남색 제목, 컬럼 그룹은 표 안의 초록 줄, 코드 값은 파란 └ 행), 그룹은 업무 흐름 순, 그룹 안은 중요도 순이다. PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
+        '· 코드 컬럼은 바로 아래 └ 행에 값 목록(코드, 논리명, 정렬, 설명)을 둔다. 번호는 컬럼 번호 뒤에 붙는다 (예: 1-3-1). 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 접고 ↺ 참조 행으로 처음 나온 컬럼을 가리킨다 (결제 PYC-86 A를 회원에 적용). 코드 컬럼에는 코드 문자열을 저장한다 (사용자 결정 A, 2026-11-21).<br>'
+        '· 정렬은 지시 규칙 8을 따른다: 테이블·컬럼을 관련 그룹으로 모으고 (테이블 그룹은 남색 제목, 컬럼 그룹은 표 안의 초록 줄, 코드 값은 파란 └ 행), 그룹도 그룹 안도 중요도 순이고 합칠 수 있는 그룹은 합쳤다 (8-C A, C-122 A). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
-THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:38%"><col style="width:8%"><col style="width:8%"><col style="width:8%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th></tr>'
+THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
 # 상태값별 관련 정보 위치 (회원 계정 상태)
 _NUM = {}
 for _i, _t in enumerate(T, 1):
     for _k, ((_p, *_), _kind) in enumerate(full_cols(_t), 1):
         _NUM[(_t['t'], _p)] = f'{_i}-{_k}'
+if P1:  # 1차 판: 2차 테이블 컬럼은 번호 대신 차수로 가리킨다
+    for _t in _ALLT:
+        if _t not in T:
+            for (_p, *_), _kind in full_cols(_t): _NUM[(_t['t'], _p)] = tphase(_t['t'])
 _TNO = {_t['t']: _i for _i, _t in enumerate(T, 1)}
 def _ref(tb, c): return f'`{c}` ({_NUM[(tb, c)]})'
 _M = 'MBR_MEMBER'
@@ -188,43 +210,53 @@ def _related(tb, col, code):
     return '<div class="rel"><div class="rh">관련 정보</div><ul>' + ''.join(f'<li>{il(x)}</li>' for x in xs) + '</ul></div>'
 secs = ''
 tot_b = tot_s = 0
+FOLD_FIRST = {}  # 같은 이름 코드 컬럼의 처음 위치 (PYC-86 A)
 for i, t in enumerate(T, 1):
     fc = full_cols(t); nb = len(t['cols']); ns = len(fc) - nb; tot_b += nb; tot_s += ns
     if t['t'] in GFIRST:
         g = TGRP[t['t']]
         toc += ('</table>' if i > 1 else '') + f'<h3>{GNO[g]}. {g}</h3>' + THEAD
         secs += f'<h2 class="g pb">{GNO[g]}. {g}</h2>'
-    toc += f'<tr><td class="n">{i}</td><td class="p">{t["t"]}</td><td>{ln1(t["ko"], t["en"])}</td><td class="n">{nb}</td><td class="n">{ns}</td><td class="n">{nb+ns}</td></tr>'
+    toc += f'<tr><td class="n">{i}</td><td class="p">{t["t"]}</td><td>{ln1(t["ko"], t["en"])}</td><td class="n">{nb}</td><td class="n">{ns}</td><td class="n">{nb+ns}</td>' + phcell(tphase(t['t'])) + '</tr>'
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
-        ('설명', t['desc']), ('근거 결정', t['basis']),
+        ('설명', t['desc']), ('근거 결정', t['basis']), ('차수', tphase(t['t']) + ''.join(f' · {lb}: ' + ', '.join(f'`{c}`' for (tt, c), v in PHASE_COL.items() if tt == t['t'] and v == lb) for lb in dict.fromkeys(v for (tt, c), v in PHASE_COL.items() if tt == t['t']))),
         ('PK·시퀀스', f"{t['pk']} · CACHE {t['cache']}"), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
-    secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:34%"><col style="width:3%"><col style="width:6%"></colgroup>'
+    secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th>'
-             '<th>확정</th><th>메모</th></tr>')
+             '<th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
     for k, ((p, ko, en, ty, nl, df, ck, ds), kind) in enumerate(fc, 1):
         g = t['grp_of'].get(p, '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논리 삭제)') if kind == 'b' else '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논리 삭제)'
         if g != prev:
-            secs += f'<tr class="grp"><td colspan="10">{il(g)}</td></tr>'; prev = g
+            secs += f'<tr class="grp"><td colspan="11">{il(g)}</td></tr>'; prev = g
         if (t['t'], p) in REF_BEFORE:
             _rt, _rl = REF_BEFORE[(t['t'], p)]
             _sub = lambda s_: re.sub(r'\{([A-Z_]+)\.([A-Z_]+)\}', lambda m: _fmt(m.group(1), m.group(2), t['t']), s_)
-            secs += (f'<tr class="ref"><td class="n">참고</td><td colspan="9"><b>{il(_sub(_rt))}</b><ul>' + ''.join(f'<li>{il(_sub(x))}</li>' for x in _rl) + '</ul></td></tr>')
-        if (t['t'], p) in CODE_MAP: ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
+            secs += (f'<tr class="ref"><td class="n">참고</td><td colspan="10"><b>{il(_sub(_rt))}</b><ul>' + ''.join(f'<li>{il(_sub(x))}</li>' for x in _rl) + '</ul></td></tr>')
+        _fold = None
+        if (t['t'], p) in CODE_MAP:
+            ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
+            if p in FOLD_FIRST and FOLD_FIRST[p][0] != t['t'] and CODE_KEY[(t['t'], p)] == CODE_KEY[FOLD_FIRST[p][0], p]: _fold = FOLD_FIRST[p]
+            else: FOLD_FIRST.setdefault(p, (t['t'], f'{i}-{k}'))
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if re.search(r'\[(확인 필요|제안: 결정)', ds + ck + en) or '[확인' in ck else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + (f'<td class="ck on">☑</td>' if '[확정' in ds or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + '<td class="memo"></td></tr>')
-        for vi, v in enumerate(CODE_MAP.get((t['t'], p), []), 1):
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + (f'<td class="ck on">☑</td>' if '[확정' in ds or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+        if _fold:
+            secs += (f'<tr class="cv first last"><td class="n">{i}-{k}-↺</td><td class="p">↺ 같은 컬럼의 값 목록</td>'
+                     f'<td colspan="6">같은 이름 컬럼의 값 목록 (값 {len(CODE_MAP[(t["t"], p)])}개) · 값 행은 <b>{_fold[1]} ({_fold[0]})</b> <code>{p}</code> 아래에 있다 (PYC-86 A).</td>'
+                     + (f'<td class="ck on">☑</td>' if kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
+        for vi, v in enumerate([] if _fold else CODE_MAP.get((t['t'], p), []), 1):
             _vals = CODE_MAP.get((t['t'], p), [])
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(_vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + _related(t['t'], p, v[0]) + '</td>' + ('<td class="ck on">☑</td>' if '[확정' in v[3] or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + f'<td class="memo">{_code_id(_vals, v[0])}</td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + _related(t['t'], p, v[0]) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p)) + f'<td class="memo">{_code_id(_vals, v[0])}</td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
-        secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>메모</th></tr>'
+        secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
+        _c2 = {c: v for (tt, c), v in PHASE_COL.items() if tt == t['t'] and 'FK 2차' in v}
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
-            secs += f'<tr><td class="n">{i}-X{k}</td><td>{il(x)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+            secs += f'<tr><td class="n">{i}-X{k}</td><td>{il(x)}</td><td class="ck">{BOX}</td>' + phcell(next((v for c, v in _c2.items() if c in x), tphase(t['t'])) if tphase(t['t']) == '1차' and x.startswith('IX') else tphase(t['t'])) + '<td class="memo"></td></tr>'
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 
@@ -234,14 +266,14 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
 conf += '</table>'
 
 codes = '<h2 class="t">코드 값 목록 (제안)</h2><p>CHECK 제약을 거는 코드와 <code>CMM_CODE</code>에 담을 값. 정렬은 표시 순서.</p>'
-for k, (col, vals) in enumerate(CODES.items(), 1):
+for k, (col, vals) in enumerate([(c_, v_) for c_, v_ in CODES.items() if not P1 or c_ in set(CODE_KEY[k_] for k_ in CODE_MAP)], 1):
     codes += f'<h3>C{k}. {il(col)}</h3><table><tr><th>코드</th><th>한글명</th><th>영문명</th><th>설명</th><th>정렬</th><th>확정</th><th>메모</th></tr>'
     for v in vals:
         codes += f'<tr><td class="p">{v[0]}</td><td>{il(v[1])}</td><td>{il(v[2])}</td><td>{il(v[3])}</td><td class="n">{v[4]}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
     codes += '</table>'
 
-body = ('<h1>회원 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 (법률 검토 L1~L12, 컬럼 검토 C-1~C-99 반영), 2026-11-24 재입고 알림 신청 추가 (상품 컬럼 검토 R-1~R-9) · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름은 확정, 컬럼은 그룹별 검토 중 (확정한 그룹은 확정 칸 ☑, 나머지는 제안)</div>'
+body = (f'<h1>회원 도메인 컬럼 정의서 (제안){SUF}</h1>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 (법률 검토 L1~L12, 컬럼 검토 C-1~C-99 반영), 2026-11-24 재입고 알림 신청 추가 (상품 컬럼 검토 R-1~R-9) · 테이블 {len(T)}개{" (1차, 전체 " + str(len(_ALLT)) + "개)" if P1 else ""} · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름은 확정, 컬럼은 그룹별 검토 중 (확정한 그룹은 확정 칸 ☑, 나머지는 제안)</div>'
         + NOTE + toc + conf + secs)
-open(os.path.join(OUT, 'columns.html'), 'w').write(page('회원 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
+open(os.path.join(OUT, f'columns{FS}.html'), 'w').write(page('회원 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(tot_b, tot_s, tot_b + tot_s)

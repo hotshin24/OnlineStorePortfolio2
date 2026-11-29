@@ -1,7 +1,7 @@
 ---
 title: 회원 도메인 (MBR) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-11-28). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
+%% 생성: tools/pdfgen/erd/erd.py (2026-11-30). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK). 선 이름은 FK 컬럼
 erDiagram
     %% ---- 가입·계정
@@ -46,6 +46,11 @@ erDiagram
     }
     MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT["MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT 임직원 연도별 할인 한도 및 사용액"] {
     }
+    %% ---- 제재·계정 정리
+    MBR_SANCTION["MBR_SANCTION 회원 기능별 제재"] {
+    }
+    MBR_ACCOUNT_MERGE_HIST["MBR_ACCOUNT_MERGE_HIST 회원 계정 병합 이력"] {
+    }
     %% ---- 분류·마케팅
     MBR_JOIN_ATTRIBUTION["MBR_JOIN_ATTRIBUTION 회원 가입 유입 경로"] {
     }
@@ -54,11 +59,6 @@ erDiagram
     MBR_MEMBER_TAG["MBR_MEMBER_TAG 회원과 마케팅 태그 연결"] {
     }
     MBR_ADVERTISING_PLATFORM_SHARE_HIST["MBR_ADVERTISING_PLATFORM_SHARE_HIST 외부 광고 플랫폼 회원 정보 제공 이력"] {
-    }
-    %% ---- 제재·계정 정리
-    MBR_SANCTION["MBR_SANCTION 회원 기능별 제재"] {
-    }
-    MBR_ACCOUNT_MERGE_HIST["MBR_ACCOUNT_MERGE_HIST 회원 계정 병합 이력"] {
     }
     %% ---- 다른 도메인 (후보)
     ADM_USER["ADM_USER (관리자 도메인, 후보)"] {
@@ -77,8 +77,9 @@ erDiagram
     PRM_DISCOUNT_POLICY |o--o{ MBR_GRADE : "GRADE_COUPON_POLICY_ID"
     PRM_DISCOUNT_POLICY |o--o{ MBR_GRADE : "BIRTHDAY_COUPON_POLICY_ID"
     MBR_DELIVERY_ADDRESS |o--o{ MBR_MEMBER : "DEFAULT_DELIVERY_ADDRESS_ID"
-    ADM_USER |o--o{ MBR_MEMBER : "QUALIFICATION_APPROVER_ADMIN_USER_ID"
+    ADM_USER |o--o{ MBR_MEMBER : "WITHDRAWAL_ADMIN_USER_ID"
     MBR_GRADE ||--o{ MBR_MEMBER : "GRADE_ID"
+    ADM_USER |o--o{ MBR_MEMBER : "QUALIFICATION_APPROVER_ADMIN_USER_ID"
     MBR_SAVED_PAYMENT_METHOD |o--o{ MBR_MEMBER : "LAST_SAVED_PAYMENT_METHOD_ID"
     MBR_MEMBER ||--o| MBR_JOIN_ATTRIBUTION : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_LOGIN_ACCOUNT : "MEMBER_ID"

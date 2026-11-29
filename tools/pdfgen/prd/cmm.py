@@ -37,7 +37,8 @@ assert len({x[0] for x in G}) == len(G)
 assert not ({x[0] for x in G} & set(MBR_IDS)), {x[0] for x in G} & set(MBR_IDS)
 # 가상 ID: 회원 도메인 마지막 번호 다음 CACHE 20 블록부터 (V4 마이그레이션 가정)
 def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
-MG = max(v['gid'] for v in MBR_IDS.values()); MC = max(max(v['codes'].values()) for v in MBR_IDS.values() if v['codes'])
+# 회원 V5(2026-11-30 C-131·C-135, 그룹 1121~·값 101041~)는 상품 뒤에 넣었으므로 상품 시작값 계산에서 뺀다
+MG = max(v['gid'] for v in MBR_IDS.values() if v['gid'] < 1081); MC = max(x for v in MBR_IDS.values() for x in v['codes'].values() if x < 100601)
 g, c = nxt_block(MG, 1001), nxt_block(MC, 100001)
 G0, C0 = g, c
 GID, CODEID, FSTART = {}, {}, {}

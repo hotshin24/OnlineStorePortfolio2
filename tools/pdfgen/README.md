@@ -13,12 +13,12 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 
 | 폴더 | 파일 | 만드는 문서 |
 |---|---|---|
-| `cols/` | `data.py` 테이블·컬럼·코드 값 (단일 출처)<br>`order.py` 테이블·컬럼 그룹 순서 (규칙 8)<br>`related.py` 코드 값별 관련 정보<br>`render.py` 렌더러 | `회원_테이블이름_확정.pdf`, `회원_컬럼정의서_검토용.pdf` |
+| `cols/` | `data.py` 테이블·컬럼·코드 값 (단일 출처)<br>`order.py` 테이블·컬럼 그룹 순서 (규칙 8)<br>`related.py` 코드 값별 관련 정보<br>`render.py` 렌더러 (`--phase1`이면 1차 테이블만 담은 판, `order.py`의 `PHASE`·`PHASE_COL`이 차수 칸을 정함: 1차 테이블 안의 컬럼은 "1차", "1차 생성 (2차 사용)"(C-121 A, 72개, assert로 개수 검사), "1차 (FK 2차)". 같은 이름 코드 컬럼은 정의서 순서로 처음 나온 곳에 값 행을 두고 뒤에는 ↺ 참조 행(PYC-86 A, `FOLD_FIRST`). 코드 값 행 ☑는 그 컬럼이 확정됐을 때만(C-124 A)) | `회원_테이블이름_확정.pdf`, `회원_컬럼정의서_검토용.pdf`, `회원_테이블이름_확정_1차.pdf`, `회원_컬럼정의서_검토용_1차.pdf` |
 | `cmm/` | `cmm.py` (`cols/data.py`의 코드를 읽음) | `공통코드_CMM_CODE_회원도메인.pdf` (그룹 48개, 값 322개), `code_ids.json` (가상 CODE_ID) |
-| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-99 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
+| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-136 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
 | `rules/` | `rules.py` 지시 규칙 1~8 (정렬 예시는 `cols/order.py`에서 읽음) | `DB설계_지시규칙_1-8.pdf` |
 | `policy/` | `content.py` 조문 내용<br>`render.py` 렌더러<br>`prd_content.py`, `ord_content.py`, `pay_content.py`, `dlv_content.py`, `inv_content.py`와 렌더러 `render_domain.py` (상품·주문·결제·배송·재고) | `회원도메인_정책명세.pdf`, `상품도메인_정책명세.pdf`, `주문도메인_정책명세.pdf`, `결제도메인_정책명세.pdf`, `배송도메인_정책명세.pdf`, `재고도메인_정책명세.pdf` |
-| `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·8·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번, 선행결정 3·5·14번의 첫 쪽 |
+| `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·4·6·7·8·9·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번, 선행결정 3·5·14번의 첫 쪽 |
 | `erd/` | `erd.py` ERD 생성 (`cols/data.py`·`order.py`를 읽고 `prd/erd_prd.py`, `ord/erd_ord.py`, `pay/erd_pay.py`, `dlv/erd_dlv.py`를 불러 씀, `build.sh`와 별도 실행) | `docs/mmd/*.mmd` 6개, `docs/drawio/전체_ERD.drawio` |
 | `prd/` | `data.py` 상품 테이블·컬럼·코드 값 (단일 출처, 확정 표시 포함)<br>`cmm.py` 공통코드 (회원 `code_ids.json` 뒤에 이어서 발번)<br>`render.py`, `col_review.py`(PC-n), `erd_prd.py` | `상품_테이블이름_검토.pdf`, `상품_컬럼정의서_검토용.pdf`, `상품_컬럼검토_결정.pdf`, `공통코드_CMM_CODE_상품도메인.pdf` |
 | `prd_decision/` | `gen.py`, `data1~3.py` 상품결정 본문과 설계 패턴 (패턴 문서는 `pattern_shell.py` 틀) | `상품결정_NN_*.pdf` 74개, `상품도메인_설계패턴_53.pdf` |
@@ -71,7 +71,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
   - 나중에 바뀐 결정은 `ord_decision/gen.py`·`pay_decision/gen.py`의 `CHANGES`에 변경 안내를 적는다 (결정 PDF 맨 위에 나옴).
 - 배송은 결정을 대화로 했으므로 `dlv/col_review.py` 하나에 질문 원문을 담고, `split.py`가 결정 하나당 PDF로(DC는 두 자리 번호), `col_record.py`가 DC-n만 모은 컬럼 검토 결정 기록을 만든다. 42개 전체 묶음은 두지 않는다 (2026-11-27 사용자 A 선택).
 - 배송 패턴 검토본 `dlv_pattern/gen.py`는 세부 개수를 `assert n == 81`로 검사하므로 항목을 더하면 숫자도 고친다.
-- 축별 설계 패턴(`axes/`)은 결정이 바뀌면 도메인 모듈의 `SHORT`·`CHG`를 고친다. 외부 정리본(`*_N개축.pdf`)은 사용자 파일이라 덮어쓰지 않는다.
+- 축별 설계 패턴(`axes/`)은 결정이 바뀌면 도메인 모듈의 `SHORT`·`CHG`를 고친다. 외부 정리본(`*_N개축.pdf`)은 사용자 파일이라 덮어쓰지 않는다. 예외는 `--compact`로 만드는 재고·회원 8개축 요약판이다(회원은 2026-11-30 사용자 지시로 바꿈, `axes/mbr.py`의 `COMPACT`).
 
 ### 재고 (`inv/`)
 - `inv/decision.py` 튜플은 11개 항목이다: (번호, 제목, 대상(축), 무엇을 정하나, 설명·예시, 선택지, 추천, 이유, 선택, 답변, 반영). 배송과 달리 "무엇을 정하나"와 "설명·예시"가 따로 있고, 본문은 간단한 마크다운(문단, `- ` 목록, `1. ` 목록, `**굵게**`)으로 렌더링한다. 문자열은 Python 3.9 긴 줄 오류를 피하려고 120자 조각으로 나눠 적었으니 손으로 더할 때도 나눈다. 새 결정은 `C` 끝에 붙인다.
@@ -133,13 +133,13 @@ python3 tools/pdfgen/policy/render_domain.py inv_content $OUT/inv_policy.html
 
 ## 회원결정 변경 안내 쪽
 
-`docs/pdf/결정/회원결정/`의 3·8·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번에는 변경 안내 쪽이 이미 붙어 있다 (3·8·10·12·13·20·21·22·25·26·27·30·32·35·43은 컬럼 검토, 나머지는 법률 검토이고 28번에는 컬럼 검토 보완 행도 있다). 다시 만들 때는 원본(커밋 `77b85b7`의 PDF)에 붙인다. 선행결정 3·5·14번(`chgS03.pdf` 컬럼 검토 C-70·C-76, `chgS05.pdf` C-25·C-39·C-49·C-70·C-72, `chgS14.pdf` C-85)의 원본은 커밋 `2cb6480`의 `docs/pdf/선행결정/`의 해당 PDF다. 원본 커밋 당시 경로는 `docs/pdf/회원결정/`, `docs/pdf/선행결정/`이고, 2026-11-25에 `docs/pdf/결정/` 아래로 옮겼다.
+`docs/pdf/결정/회원결정/`의 3·4·6·7·8·9·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번에는 변경 안내 쪽이 이미 붙어 있다 (3·4·6·7·8·9·10·12·13·20·21·22·25·26·27·30·32·35·43은 컬럼 검토, 나머지는 법률 검토이고 17·28번에는 컬럼 검토 보완·변경 행도 있다. 4·6·7·9번은 2026-11-30 C-100~C-124로 새로 붙였다). 다시 만들 때는 원본(커밋 `77b85b7`의 PDF)에 붙인다. 선행결정 3·5·14번(`chgS03.pdf` 컬럼 검토 C-70·C-76, `chgS05.pdf` C-25·C-39·C-49·C-70·C-72, `chgS14.pdf` C-85, 주문 OC-83 A)의 원본은 커밋 `2cb6480`의 `docs/pdf/선행결정/`의 해당 PDF다. 원본 커밋 당시 경로는 `docs/pdf/회원결정/`, `docs/pdf/선행결정/`이고, 2026-11-25에 `docs/pdf/결정/` 아래로 옮겼다.
 
 `build.sh --install`은 변경 안내 쪽을 붙이지 않는다. 회원 빌드 뒤 매번 아래를 실행한다 (`$OUT`은 빌드 출력 폴더, `chg*.pdf`가 있어야 함):
 
 ```bash
 M=tools/pdfgen/decision_change/merge.swift
-for n in 03 08 10 12 13 17 20 21 22 25 26 27 28 30 31 32 35 39 43 47; do
+for n in 03 04 06 07 08 09 10 12 13 17 20 21 22 25 26 27 28 30 31 32 35 39 43 47; do
   f=$(git -c core.quotepath=off ls-tree --name-only 77b85b7 "docs/pdf/회원결정/" | grep "회원결정_${n}_")
   git show 77b85b7:"$f" > $OUT/orig.pdf
   swift $M $OUT/chg$n.pdf $OUT/orig.pdf $OUT/new.pdf >/dev/null && cp $OUT/new.pdf "docs/pdf/결정/${f#docs/pdf/}" || echo FAIL $n
