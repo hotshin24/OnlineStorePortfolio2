@@ -127,7 +127,7 @@ add('WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRA
      ('SERVICE_DISSATISFACTION','서비스·고객센터 불만','Service Dissatisfaction','',[]),('PRIVACY_CONCERN','개인정보 우려','Privacy Concern','',[]),('TOO_MANY_NOTIFICATIONS','알림이 너무 많음','Too Many Notifications','',[]),
      ('REJOIN_PLANNED','재가입 예정','Rejoin Planned','',[]),('OTHER','기타','Other','기타 내용 필수 입력, 탈퇴 확정 때 내용 파기 (C-132 A)',[]),
      ('ADMIN_TERMS_VIOLATION','직권: 약관 중대 위반','Administrative: Serious Terms Violation','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_FRAUD','직권: 부정 이용 확정','Administrative: Confirmed Fraud','직권 탈퇴 전용 (C-131 A)',[])],'본인 사유 8개는 [제안: 값은 결정 항목 아님], 컬럼과 직권 사유 2개는 컬럼 검토 C-131~C-133')
-add('WITHDRAWAL_TYPE','탈퇴 구분','Withdrawal Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A')
+add('WITHDRAWAL_TYPE','탈퇴 구분','Withdrawal Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A, C-142 A')
 add('ANALYTICS_DATA_DELETION_STATUS','외부 분석 데이터 삭제 처리 상태','External Analytics Data Deletion Status','`MBR_MEMBER.ANALYTICS_DATA_DELETION_STATUS_CD`','Y',[],from_codes('ANALYTICS_DATA_DELETION_STATUS_CD'),'컬럼 검토 C-135 A, 법률 L1-3')
 add('SAVED_PAYMENT_METHOD_STATUS','저장 결제수단 상태','Saved Payment Method Status','`MBR_SAVED_PAYMENT_METHOD.SAVED_PAYMENT_METHOD_STATUS_CD`','Y',[],from_codes('SAVED_PAYMENT_METHOD_STATUS_CD'),'47-1')
 add('BANK','은행 (금융결제원 표준 코드)','Bank (KFTC Standard Code)','`MBR_MEMBER.REFUND_BANK_CD`','N',[],
