@@ -219,7 +219,8 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
       desc='실사 조정에서 실물을 센 WMS 실사 (1-3 A). 원천은 재고 예외 ID(필수)이고 이 컬럼은 선택이라 "원천은 정확히 하나" CK에 넣지 않는다. '
            '실사가 없는 예외(대사 차이, 현장 발견)의 조정이면 NULL. 실사 조정이 아니면 NULL (CK, IC-91 A). 인덱스는 두지 않는다: 실사에서 원장으로는 재고 예외 FK 인덱스로 찾는다 (IC-116 A).'),
   fk('INBOUND_PLAN_ID','근거 입고 예정 식별 번호','Basis Inbound Plan Identifier','INV_INBOUND_PLAN','Y','',
-     '사유가 생산 입고 또는 입고 검수이면 NOT NULL, 다른 사유이면 NULL (CK, T-5 A, IC-6 A로 입고 검수 추가). 입고 검수 원장은 이 차수의 검수 누계를 함께 고친다. 원가 경로 "입고 원장 → 입고 예정 → SCM 발주 라인" (6-5 A). 예정 없이 들어온 물건은 관리자가 입고 예정을 먼저 등록한다 (6-1 A). 한 입고에 같은 SKU가 입고 예정 여러 개로 들어오면 입고 예정마다 원장 1행이고 키 끝에 이 ID를 붙인다 (IC-105 A).'),
+     '사유가 생산 입고 또는 입고 검수이면 NOT NULL, 다른 사유이면 NULL (CK, T-5 A, IC-6 A로 입고 검수 추가). 입고 검수 원장은 이 차수의 검수 누계를 함께 고친다. 원가 경로 "입고 원장 → 입고 예정 → SCM 발주 라인" (6-5 A). 예정 없이 들어온 물건은 관리자가 입고 예정을 먼저 등록한다 (6-1 A). 한 입고에 같은 SKU가 입고 예정 여러 개로 들어오면 입고 예정마다 원장 1행이고 키 끝에 이 ID를 붙인다 (IC-105 A). '
+     'FK는 복합 (`INBOUND_PLAN_ID`, `STOCK_ID`) → 입고 예정 UK (`INBOUND_PLAN_ID`, `STOCK_ID`)로 걸어 다른 SKU의 입고 예정을 근거로 적지 못하게 한다. 이 값이 NULL이면 복합 FK는 검사하지 않는다 (IC-199 A).'),
  ]),
  ('세부 사유·승인', [
   cd('ADJUSTMENT_DETAIL_REASON_CD','실사 조정 세부 사유 코드','Stocktake Adjustment Detail Reason Code','Y',
@@ -405,10 +406,12 @@ table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출�
   fk('INBOUND_PLAN_ID','걸린 입고 예정 식별 번호','Hung Inbound Plan Identifier','INV_INBOUND_PLAN','Y','',
      '실물이 아직 없어 입고 예정에 걸린 확보 (6-2 A). 예약 판매의 결제 대기(입고 예정 예약, IC-176 B)와 결제 완료(입고 대기), 출고 때 실물이 모자라 옮긴 확보(4-8 B). 차수 배정 대기는 걸 차수가 없어 NULL이다 (IC-181 A). '
      'NOT NULL인 확보는 현재고의 예약·할당에 넣지 않는다. 일부 출고된 확보도 걸 수 있고, 그때는 남은 수량 전부를 건다 (IC-9 A). 다음 차수로 옮기면 값을 바꾼다 (5-9 A). 실물로 옮기면(할당·예약) NULL로 비우고, 종결이면 NULL이다 (CK, IC-153 A). '
-     '걸기·옮기기와 걸린 채 해제된 차수는 확보 처리 이력에 남는다 (IC-10 B, IC-153 A).'),
+     '걸기·옮기기와 걸린 채 해제된 차수는 확보 처리 이력에 남는다 (IC-10 B, IC-153 A). '
+     'FK는 복합 (`INBOUND_PLAN_ID`, `STOCK_ID`) → 입고 예정 UK (`INBOUND_PLAN_ID`, `STOCK_ID`)로 걸어 다른 SKU의 입고 예정에 걸리지 않게 한다(처음 걸기, 차수 이동 모두). 이 값이 NULL이면 복합 FK는 검사하지 않는다 (IC-199 A).'),
   fk('INITIAL_INBOUND_PLAN_ID','최초 확보 입고 예정 식별 번호','Initial Inbound Plan Identifier','INV_INBOUND_PLAN','Y','',
      '행을 만들 때 걸었던 입고 예정 (예약 판매). 행을 만들 때 `INBOUND_PLAN_ID`와 같은 값으로 채우고 바꾸지 않는다(다른 시점 값이라 CHECK가 아니라 애플리케이션이 지킴). '
-     '실물로 옮기거나 종결해 `INBOUND_PLAN_ID`가 비어도, 처음부터 실물을 잡은 확보와 입고분을 잡았던 확보를 가를 수 있게 남긴다 (IC-167 B, IC-172 A).'),
+     '실물로 옮기거나 종결해 `INBOUND_PLAN_ID`가 비어도, 처음부터 실물을 잡은 확보와 입고분을 잡았던 확보를 가를 수 있게 남긴다 (IC-167 B, IC-172 A). '
+     'FK는 `INBOUND_PLAN_ID`와 같이 복합 (`INITIAL_INBOUND_PLAN_ID`, `STOCK_ID`) → 입고 예정 UK (IC-199 A).'),
  ]),
  ('수량·해제', [
   qty('COMMITTED_QTY','확보 수량','Committed Quantity','처음 잡은 수량.',d='',ck='CK (>= 1)'),
@@ -579,6 +582,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
  ]),
  ],
  idx=['UK 함수 기반 3개: (`STOCK_ID`, `INBOUND_ROUND_NO`), (`FREEBIE_STOCK_ID`, `INBOUND_ROUND_NO`), (`SUPPLY_STOCK_ID`, `INBOUND_ROUND_NO`)를 대상 ID가 NOT NULL일 때만 (Oracle 복합 UK는 일부만 NULL인 행끼리도 중복으로 막기 때문, IC-49 C)',
+      'UK (`INBOUND_PLAN_ID`, `STOCK_ID`): 판매 상품 확보와 수불 원장의 복합 FK가 가리키는 키. 입고 예정 ID가 PK라 중복은 생기지 않고, 다른 SKU의 입고 예정에 걸거나 근거로 적는 것을 DB가 막는다 (IC-199 A)',
       'IX `FREEBIE_STOCK_ID`, `SUPPLY_STOCK_ID` (FK)',
       'IX `PURCHASE_ORDER_LINE_ID` (값 참조)',
       'IX (`INBOUND_PLAN_STATUS_CD`, `PLANNED_DT`) (예정일 지난 미입고 감시, 신호 4)'],
@@ -1127,7 +1131,8 @@ CODES = {
    ('SUPPLY_UNAVAILABLE','공급 곤란','Supply Unavailable','예약 판매의 다음 차수가 없거나 차수가 취소됨. 결제를 마친 확보는 고객이 차수 배정 대기에 동의하지 않을 때 (5-9 A, IC-179 A). 차수 취소인지 입고 수량 부족인지는 해제 이력의 처리 전 입고 예정 상태로 본다 (IC-187 A)'),
    ('INBOUND_PLAN_WAIT_EXPIRED','차수 배정 대기 만료','Inbound Plan Wait Expired','차수 배정 대기 기한까지 입고 예정이 생기지 않음. 일 배치가 해제하고 환급 (IC-180 A)'),
    ('ADMIN_CORRECTION','관리자 정정','Administrator Correction','내부 대사 ②③이나 원천 대조에서 찾은 잘못 남은 확보를 관리자가 정리함 (8-3 A). 처리 키는 `RECON:{재고 예외 ID}:`로 시작한다 (IC-185 A). '
-    '내부 대사 차이면 확보 행·처리 이력만 고치고, 원천 대조(주문·출고 요청 상태와 확보가 어긋남)면 보통 해제처럼 현재고 또는 입고 예정 확보 수량도 줄인다 (IC-194 B). 대사·재고 예외와 함께 2차 사용 (IC-195 A)')),
+    '정정하는 트랜잭션에서 현재고 행을 잠그고 현재고 칸(또는 입고 예정 확보 수량)을 "이 행을 뺀 진행 중 확보 합계"와 비교한다: 이 행을 포함한 합계와 같으면 둘 다 줄이고, 뺀 합계와 같으면 확보 행만 고치고, 둘 다 아니면 정정하지 않고 재고 예외로 남긴다. '
+    '대사 종류는 처리 키에 근거로만 남긴다 (IC-194 B, IC-200 A). 대사·재고 예외와 함께 2차 사용 (IC-195 A)')),
  'INBOUND_PLAN_STATUS_CD': vals(
    ('PLANNED','예정','Planned',''),
    ('PARTIALLY_RECEIVED','일부 입고','Partially Received','도착 수량이 예정보다 적음. 남은 수량은 다음 차수에 합치거나 취소 (6-3 B, 5-9 A)'),
@@ -1208,11 +1213,12 @@ POLICY = [
 
 # 확정 칸은 컬럼 검토에서 사용자가 확정한 것만 넣는다. T-10 A의 선택(7개)은 결정 기록에 있다 (2026-11-28 사용자 지시)
 # INV_STOCK: 2026-11-28 IC-80 뒤 사용자가 "현재고 테이블 확정 체크 해"로 이름·컬럼 전체를 확정
-NAME_CONFIRMED = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST'}  # 수불 원장: 2026-11-28, 안전 재고 변경 이력: 2026-11-29 사용자 확정 지시
+NAME_CONFIRMED = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_COMMITMENT'}  # 수불 원장: 2026-11-28, 안전 재고 변경 이력·출고용 재고 확보: 2026-11-29 사용자 확정 지시
 CONFIRMED_GROUPS = set()
-CONFIRMED_TABLES = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST'}
+CONFIRMED_TABLES = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_COMMITMENT'}
 # 확정 테이블에 나중에 더해 아직 확정하지 않은 컬럼과, 인덱스·제약 행을 고르는 표시 문자열 (IC-129 재확인 A)
-UNCONFIRMED_COLS = {('INV_STOCK', 'SAFETY_STOCK_MANUAL_END_DT')}
+UNCONFIRMED_COLS = {('INV_STOCK', 'SAFETY_STOCK_MANUAL_END_DT'), ('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'),
+                    ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_ID'), ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID')}  # IC-199 A로 FK를 복합으로 바꿈 (확정 전)
 UNCONFIRMED_X = {('INV_STOCK', 'IC-129 B')}
 # 차수 (2026-11-28 1차 범위, 진행메모 "1차 범위"). 테이블 차수는 사용자 결정(1차-1~4 A)에서 나온 것이고,
 # 1차 테이블 안의 컬럼 차수는 1차-4 A 기준을 적용한 제안이다(컬럼 검토에서 확정). 확정 칸과 따로 표시한다.
