@@ -678,32 +678,59 @@ table(t='INV_STOCK_SNAPSHOT', ko='재고 스냅샷 (판매 상품 일별·월말
 
 # =========================================================== 6. 재고 월 마감
 table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Closing',
- desc='한 달에 1행 (회사 단위, T-11 A). 판매 상품 수불 원장, 사은품 원장, 운영자재 원장 3개를 함께 막는다 (IC-47 B). 마감한 달에는 원장 업무 일자를 넣을 수 없고, 승인을 받아 재개하면 넣을 수 있다 (8-2 C). 재개하면 그 달 이후 스냅샷(사은품·운영자재 월말 스냅샷 포함)을 다시 계산한다. 회계 마감과 맞추는 일은 정산 넘김 사항이다.',
- basis='8-2 C, T-10 A, T-11 A, IC-47 B',
+ desc='한 달에 1행 (회사 단위, T-11 A). 판매 상품 수불 원장, 사은품 원장, 운영자재 원장 3개를 함께 막는다 (IC-47 B). 마감한 달에는 원장 업무 일자를 넣을 수 없고, 승인을 받아 재개하면 넣을 수 있다 (8-2 C). 재개한 달을 다시 마감하면 그 달 이후 스냅샷(사은품·운영자재 월말 스냅샷 포함)을 다시 계산한다. '
+      '행은 매월 말일 배치가 다음 달 행을 열림으로 미리 만들고, 행이 없는 달은 원장을 넣을 수 없다 (IC-250 A). 원장 입력과 마감·재개의 경합은 테이블 잠금 규칙으로 막는다 (IC-249 A). 마감은 앞 달부터, 재개는 가장 최근 마감 달만 한다 (IC-257 A). '
+      '상태가 바뀔 때마다 `SYS_STATUS_HIST`에 1행을 남긴다 (IC-256 A, 선행 6). 회계 마감과 맞추는 일은 정산 넘김 사항이다.',
+ basis='8-2 C, T-10 A, T-11 A, IC-47 B, IC-249 A~IC-259 B',
  pk='대리 PK `SEQ_INV_MONTHLY_CLOSING` + 마감 연월 UK', cache=20,
- delete='삭제하지 않는다 (상태로 처리)', part='없음 (1년에 12행)',
- keep='[확인 필요: 보존 기간. 월말 스냅샷과 같이 10년 제안]',
+ delete='삭제하지 않는다 (상태로 처리). 보존 기간이 지난 행은 일 배치가 지운다', part='없음 (1년에 12행)',
+ keep='마감 연월 말일 + 10년 (IC-258 A, 월말 스냅샷 8-6 C·IC-47 B와 같음) [확인 필요: 상법 33조 장부 10년 적용 여부, 월말 스냅샷과 같이]',
  cols=[
  ('식별', [
   ('MONTHLY_CLOSING_ID','재고 월 마감 고유 식별 번호','Inventory Monthly Closing Unique Identifier',ID,'N','','PK',''),
-  ('CLOSING_YM','마감 연월','Closing Year-Month','VARCHAR2(6)','N','','UK, CK (YYYYMM)','예: `202612`. 회사 단위라 창고 컬럼이 없다 (T-11 A).'),
+  ('CLOSING_YM','마감 연월','Closing Year-Month','VARCHAR2(6)','N','','UK, CK (YYYYMM)','예: `202612`. 회사 단위라 창고 컬럼이 없다 (T-11 A). 행은 매월 말일 배치가 다음 달 것을 열림으로 만들고, 첫 달은 기초 재고를 넣을 때 만든다. 행이 없는 달은 원장을 넣을 수 없다 (IC-250 A). 배치가 실패하면 알린다.'),
  ]),
  ('상태', [
-  cd('MONTHLY_CLOSING_STATUS_CD','월 마감 상태 코드','Monthly Closing Status Code',desc='열림, 마감, 재개 (8-2 C). 재개한 달을 다시 마감하면 마감으로 돌아간다.'),
+  cd('MONTHLY_CLOSING_STATUS_CD','월 마감 상태 코드','Monthly Closing Status Code',desc='열림, 마감, 재개 (8-2 C). 재개한 달을 다시 마감하면 마감으로 돌아간다. 원장은 "행이 있고 열림·재개"인 달만 넣고, 판정은 원장 3개가 같은 공통 조회로 한다(입력 가능 여부 가상 컬럼은 두지 않음, IC-259 B).'),
  ]),
  ('마감', [
-  ('CLOSED_AT','마감 일시','Closed At',TS,'Y','','','마지막으로 마감한 시각. 상태가 마감이면 NOT NULL (CK).'),
-  ref('CLOSED_ADMIN_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc=ADM),
+  ('CLOSED_AT','마감 일시','Closed At',TS,'Y','','','마지막으로 마감한 시각. 마감·재개이면 NOT NULL, 열림이면 NULL (CK, IC-252 A).'),
+  ('FIRST_CLOSED_AT','최초 마감 일시','First Closed At',TS,'Y','','',
+   '처음 마감한 시각. 처음 마감할 때 채우고 고치지 않는다. 마감 지연 지표("익월 N영업일 안에 마감했나")와 회계에 넘긴 기준 시점은 이 값으로 본다. 마감·재개이면 NOT NULL이고 마감 일시 이하, 열림이면 NULL (CK, IC-252 A, T-9 A의 최초 예정일과 같은 방식).'),
+  ref('CLOSED_ADMIN_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc='마지막으로 마감한 관리자. 마감·재개이면 NOT NULL (CK, IC-252 A). ' + ADM),
+  qty('CLOSED_LEDGER_ROW_CNT','마감 대조 원장 행 수','Closed Ledger Row Count',
+      '마감할 때 센 그 달 업무 일자의 판매 상품 수불 원장 행 수 (IC-253 A). 다시 마감하면 새로 센다. 마감·재개이면 NOT NULL, 열림이면 NULL (CK). 마감한 달의 행은 정상이라면 바뀌지 않으므로(정정은 열린 달 업무 일자) 일 배치(Oracle 스케줄러)가 다시 세어 다르면 1차는 배치 실행 이력과 알림, 2차부터는 재고 예외로 남긴다. 원장이 업무 일자 월 파티션이라 세는 비용이 작다.',
+      d='', null='Y', ck='CK (>= 0)', t='NUMBER(10)'),
+  qty('CLOSED_LEDGER_NET_QTY','마감 대조 원장 실물 증감 합계','Closed Ledger Net Physical Quantity',
+      '같은 행들의 실물 4칸 증감 합계(정상 + 검수 대기 + 불량 + 보류, 부호 있음) (IC-253 A). NULL 조건과 대조 방식은 행 수와 같다. 사은품·운영자재 원장은 월말 스냅샷이 사유별 수불을 남겨 두지 않는다.',
+      d='', null='Y', ck='', t='NUMBER(12)'),
+  qty('OPEN_EXCEPTION_CNT','마감 때 확인 중 재고 예외 수','Open Stock Exception Count at Closing',
+      '마감할 때 그 달까지 감지되어 확인 중인 재고 예외 수 (IC-254 A). 1차 생성 (2차 사용, 재고 예외가 2차). 1차는 NULL. 0보다 크면 마감 메모 필수 (CK). 확인 중 예외가 있어도 마감은 막지 않는다.',
+      d='', null='Y', ck='CK (>= 0)', t='NUMBER(5)'),
+  ('CLOSING_NOTE_CN','마감 메모','Closing Note','VARCHAR2(1000)','Y','','',
+   '미해결 차이를 안고 마감한 근거 등 (IC-254 A). 확인 중 재고 예외 수가 0보다 크면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL` (CK, 예외 수가 NULL이면 통과). 다시 마감하면 새 메모로 덮어쓴다(이전 메모는 상태 이력).'),
  ]),
  ('재개', [
-  ('REOPEN_REASON_CN','재개 사유','Reopen Reason','VARCHAR2(1000)','Y','','','상태가 재개이면 NOT NULL (CK). 다시 마감해도 마지막 재개 사유를 남긴다. 이전 재개 경위는 관리자 작업 로그로 본다.'),
-  ref('REOPEN_APPROVED_ADMIN_ID','재개 승인 관리자 식별 번호','Reopen Approving Administrator Identifier',desc='상태가 재개이면 NOT NULL (CK). ' + ADM),
-  ('REOPENED_AT','재개 일시','Reopened At',TS,'Y','','','상태가 재개이면 NOT NULL (CK).'),
+  qty('REOPEN_CNT','재개 횟수','Reopen Count',
+      '이 달을 다시 연 횟수 (IC-252 A). 재개할 때 `REOPEN_CNT + 1`(상대값). 관리자 작업 로그(3년)가 지워진 뒤에도 10년 남는다. 열림이면 0, 재개이면 1 이상, 0이면 재개 일시 NULL (CK). 확정본 버전은 두지 않는다(마감 상태에서 재개 횟수 + 1과 같음).',
+      d='0', null='N', ck='CK (>= 0)', t='NUMBER(3)'),
+  ('REOPEN_REASON_CN','재개 사유','Reopen Reason','VARCHAR2(1000)','Y','','','상태가 재개이면 NOT NULL (CK). 다시 마감해도 마지막 재개 사유를 남긴다. 이전 재개 사유는 상태 이력(`SYS_STATUS_HIST`)으로 본다 (IC-256 A).'),
+  ref('REOPEN_REQUESTED_ADMIN_ID','재개 요청 관리자 식별 번호','Reopen Requesting Administrator Identifier',
+      desc='재개를 요청한 관리자 (IC-251 A). 재개이면 NOT NULL이고 승인 관리자와 같을 수 없다 (자기 승인 금지 CK, 원장 실사 조정 IC-110 A와 같은 방식). 승인과 재개는 한 트랜잭션이라 요청 일시는 두지 않는다(관리자 작업 로그). ' + ADM),
+  ref('REOPEN_APPROVED_ADMIN_ID','재개 승인 관리자 식별 번호','Reopen Approving Administrator Identifier',desc='상태가 재개이면 NOT NULL (CK). 요청 관리자와 같을 수 없다 (IC-251 A). ' + ADM),
+  ('REOPENED_AT','재개 일시','Reopened At',TS,'Y','','','마지막으로 재개한 시각. 상태가 재개이면 NOT NULL이고 마감 일시보다 뒤, 다시 마감하면 마감 일시가 이 값보다 뒤 (CK, IC-252 A). 재개 횟수가 0이면 NULL.'),
+  ('SNAPSHOT_RECALCULATED_AT','스냅샷 재계산 완료 일시','Snapshot Recalculated At',TS,'Y','','',
+   '다시 마감한 뒤 그 달 이후 스냅샷 재계산 배치가 끝난 시각 (IC-255 A). 1차 생성 (2차 사용, 스냅샷이 2차). 재개 횟수가 0이면 NULL (CK). 마감 상태이고 재개 횟수 1 이상이며 이 값이 NULL이거나 마감 일시보다 앞이면 "재계산 대기"로 보고, 내부 대사 ①④는 그 달부터 건너뛴다.'),
  ]),
  ('동시 갱신', [rowver()]),
  ],
- check=['마감이면 `CLOSED_AT`, `CLOSED_ADMIN_ID` NOT NULL',
-        '재개이면 `REOPEN_REASON_CN`, `REOPEN_APPROVED_ADMIN_ID`, `REOPENED_AT` NOT NULL'])
+ check=['열림이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY`, `REOPENED_AT` 모두 NULL이고 `REOPEN_CNT = 0` (한 번도 마감하지 않음, IC-252 A)',
+        '마감·재개이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY` NOT NULL이고 `FIRST_CLOSED_AT <= CLOSED_AT` (IC-252 A, IC-253 A)',
+        '재개이면 `REOPEN_REASON_CN`, `REOPEN_REQUESTED_ADMIN_ID`, `REOPEN_APPROVED_ADMIN_ID`, `REOPENED_AT` NOT NULL이고 `REOPEN_CNT >= 1`, `REOPENED_AT > CLOSED_AT` (마감한 적이 있어야 재개, IC-251 A, IC-252 A)',
+        '마감이고 `REOPENED_AT`이 NOT NULL이면 `CLOSED_AT > REOPENED_AT` (재개 뒤 다시 마감, IC-252 A)',
+        '`REOPEN_CNT = 0`이면 `REOPENED_AT`, `SNAPSHOT_RECALCULATED_AT` NULL, `REOPEN_CNT > 0`이면 `REOPENED_AT` NOT NULL (IC-252 A, IC-255 A)',
+        '`REOPEN_REQUESTED_ADMIN_ID IS NULL OR REOPEN_APPROVED_ADMIN_ID IS NULL OR REOPEN_REQUESTED_ADMIN_ID <> REOPEN_APPROVED_ADMIN_ID` (자기 승인 금지, IC-251 A)',
+        '`OPEN_EXCEPTION_CNT > 0`이면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL`. 예외 수가 NULL이거나 0이면 통과 (IC-254 A)'])
 
 # =========================================================== 7. 재고 예외
 table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)', en='Stock Exception',
@@ -1286,6 +1313,7 @@ PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차 생성 (2차 사용,
              ('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_ID'): '1차 생성 (2차 사용)',
              ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'APPROVAL_THRESHOLD_QTY'): '1차 생성 (2차 사용)', ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_ID'): '1차 (FK 2차)',
              ('INV_STOCK_COMMITMENT_EVENT', 'FROM_INBOUND_PLAN_ID'): '1차 (FK 2차)', ('INV_STOCK_COMMITMENT_EVENT', 'TO_INBOUND_PLAN_ID'): '1차 (FK 2차)'}
+PHASE_COL.update({('INV_MONTHLY_CLOSING', c): '1차 생성 (2차 사용)' for c in ('OPEN_EXCEPTION_CNT', 'SNAPSHOT_RECALCULATED_AT')})  # IC-254·255 A
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
 # 1차 컬럼 검토 순서 (현재고는 확정)
 PHASE_ORDER = ['INV_STOCK_LEDGER', 'INV_MONTHLY_CLOSING', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_SAFETY_STOCK_HIST']
@@ -1324,7 +1352,6 @@ CONFIRM = [
  ('예정보다 많은 입고', '검수 누계가 예정을 넘으면 확보 상한을 0으로 보는 CK 식 (IC-8 A).', '`INV_INBOUND_PLAN`'),
  ('입고 차수 번호', 'INV 입고 차수와 WMS 입고 차수(로트, 1-4 A)를 같은 번호로 맞출지.', '`INV_INBOUND_PLAN.INBOUND_ROUND_NO`'),
  ('대사 수량의 모양', '대사 비교 수량 구분 코드 + 장부·비교 수량 + 차이(가상) 제안 (8-8 후속 B가 컬럼 검토로 넘김).', '`INV_STOCK_EXCEPTION`'),
- ('월 마감 보존 기간', '월말 스냅샷과 같이 10년 제안.', '`INV_MONTHLY_CLOSING`'),
  ('수량 타입', '수량·증감은 `NUMBER(7)` 제안 (배송은 `NUMBER(5)`). 포장재 하루 사용량(2만 개 이상)을 담는다.', '수량 컬럼 전체'),
  ('운영 DB 에디션', 'XE 데이터 12GB 한도. 원장만 5년이면 넘는다는 추정 (8-6 C) [가정].', '전체'),
 ]
