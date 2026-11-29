@@ -164,7 +164,8 @@ for i, t in enumerate(T, 1):
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(CODE_PHASE.get((p, v[0]), ph)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS and CODE_PHASE.get((p, v[0]), ph) == '1차') + phcell(CODE_PHASE.get((p, v[0]), ph))  # IC-280 B: 차수가 1차인 값만 확정 칸 체크
+                     + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
