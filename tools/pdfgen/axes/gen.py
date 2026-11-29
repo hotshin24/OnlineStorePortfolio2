@@ -19,6 +19,7 @@ HEAVY = [
     ('주문', '금액 모델과 상태 모델', '무엇을 얼마에 샀고 지금 어디까지 왔는가'),
     ('결제', '결제 결과를 무엇으로 확정하는가', '돈이 실제로 움직였는가'),
     ('배송', '배송 데이터의 중심 단위', '무엇이 언제 어떤 상자로 나갔는가'),
+    ('재고', '수량을 어디에 어떤 단위로 묶는가 (현재고 버킷과 확보 건)', '지금 몇 개를 팔 수 있고, 그 수는 어디서 왔는가'),
 ]
 
 
@@ -98,5 +99,37 @@ def main(dom, out):
     print(out, len(nums))
 
 
+def compact(dom, out):
+    """축 요약판 (`*_N개축.pdf` 형식): 구성, 축마다 패턴 비교·현업·고른 안·세부 표(번호, 패턴, 고른 안, 이 축과의 관계)만 둔다.
+    외부 정리본이 없는 재고 도메인용으로 2026-11-29에 더했다 (사용자 지시 "다른 도메인들처럼 3개 pdf")."""
+    m = importlib.import_module(dom)
+    dec = m.DEC if hasattr(m, 'DEC') else src.LOAD[dom]()
+    cnt = {no: sum(len(r) for _, r in m.D[no]) for no, *_ in m.AXES}
+    title = m.TITLE.split(' (')[0]
+    b = [f'<h1>{t(title)} — {len(m.AXES)}개 축</h1>',
+         f'<div class="meta">{t(getattr(m, "COMPACT_META", m.META))}</div>',
+         '<div class="box"><b>구성</b> ' + ' · '.join(f'축 {no} {t(name)} ({cnt[no]})' for no, name, *_ in m.AXES) + f' = {m.N}개</div>']
+    for no, name, desc, pats, sel, field, fit in m.AXES:
+        b.append(f'<div class="pat"><h3>축 {no}. {t(name)} ({cnt[no]}개)</h3><p>{t(desc)}</p>')
+        b.append('<table><tr><th>패턴</th><th>구조</th><th>장점</th><th>단점</th></tr>')
+        for p_, s_, a_, c_ in pats:
+            cls = ' class="sel"' if p_[:1] == sel else ''
+            b.append(f'<tr{cls}><td class="ti"><b>{t(p_)}</b></td><td>{t(s_)}</td><td>{t(a_)}</td><td>{t(c_)}</td></tr>')
+        b.append('</table>')
+        if field: b.append(f'<p class="note"><b>현업:</b> {t(field)}</p>')
+        b.append(f'<p class="rec"><b>현재:</b> {t(fit)}</p></div>')
+        rows = [r for _, rs in m.D[no] for r in rs]
+        b.append('<table class="dt"><tr><th>번호</th><th>패턴</th><th>고른 안</th><th>이 축과의 관계</th></tr>'
+                 + ''.join(f'<tr><td class="no">{t(n)}</td><td class="ti">{t(dec[n][0])}</td><td class="ch">{t(dec[n][1])}</td><td>{t(rel)}</td></tr>'
+                           for n, rel in rows) + '</table>')
+    doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(title)}</title>'
+           f'<style>{CSS} body {{ font-size: 12px; }}</style></head><body>{"".join(b)}</body></html>')
+    open(out, 'w', encoding='utf-8').write(doc)
+    print(out, sum(cnt.values()))
+
+
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    if sys.argv[1] == '--compact':
+        compact(sys.argv[2], sys.argv[3])
+    else:
+        main(sys.argv[1], sys.argv[2])

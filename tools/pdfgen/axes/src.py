@@ -90,3 +90,15 @@ def prd():
 
 
 LOAD = {'pay': pay, 'ord': ord_, 'prd': prd}
+
+
+def inv():
+    """재고: inv/decision.py의 축 결정 54개 (IC-n, T-n 제외). 결정 내용은 반영 칸 원문이다."""
+    sys.path.insert(0, os.path.join(ROOT, 'inv'))
+    import decision
+    out = {x[0]: (x[1], x[8], x[10]) for x in decision.C if not x[0].startswith(('IC-', 'T-'))}
+    assert len(out) == 54, len(out)
+    return out
+
+
+LOAD['inv'] = inv

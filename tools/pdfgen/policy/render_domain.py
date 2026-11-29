@@ -20,6 +20,7 @@ table { border-collapse: collapse; width:100%; margin:4px 0 8px; } tr { page-bre
 th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:left; } th { background:#eef2f7; }
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .toc td { border:none; padding:1px 6px; }
+.p1 { color:#1a7f37; } .p1 .b { color:#5f9e72; }
 """
 
 CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮'
@@ -31,17 +32,18 @@ for ci, (ch, arts) in enumerate(m.P, 1):
     for title, cls in arts:
         art += 1
         sec += f'<h3>제{art}조 ({il(title)})</h3>'
+        on = set(getattr(m, 'P1', {}).get((ci, title), []))  # 1차 표시 (inv_content의 P1)
         if len(cls) == 1:
-            t, b = cls[0]; sec += f'<p>{il(t)}{b_(b)}</p>'
+            t, b = cls[0]; sec += f'<p{" class=p1" if 1 in on else ""}>{il(t)}{b_(b)}</p>'
         else:
-            sec += '<ol class="c" style="list-style:none;padding-left:4px">' + ''.join(f'<li>{CIRC[k]} {il(t)}{b_(b)}</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
+            sec += '<ol class="c" style="list-style:none;padding-left:4px">' + ''.join(f'<li{" class=p1" if k + 1 in on else ""}>{CIRC[k]} {il(t)}{b_(b)}</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
     toc += f'<tr><td>제{ci}장</td><td>{il(ch)}</td><td>제{first}조 ~ 제{art}조</td></tr>'
     body += sec
 dom = m.TITLE.split()[0]
 body += f'<h2>부칙</h2><h3>제1조 (다른 도메인으로 넘기는 사항)</h3><p>아래 사항은 {dom} 도메인에서 정한 기준이며, 상세 구조는 해당 도메인에서 정한다.</p><table><tr><th>도메인</th><th>내용</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(b)}</td></tr>' for a, b in m.HANDOFF) + '</table>'
 body += '<h3>제2조 (아직 정하지 않은 사항)</h3><p>아래 사항은 이 명세에 포함하지 않았으며, 정해지면 이 명세를 개정한다.</p><ol class="c">' + ''.join(f'<li>{il(x)}</li>' for x in m.OPEN) + '</ol>'
 body += f'<h3>제3조 (시행)</h3><p>{il(m.EFFECT)}</p>'
-head = (f'<h1>{il(m.TITLE)}</h1><div class="meta">{il(m.META)}</div><div class="box">{il(m.INTRO)}</div>'
+head = (f'<h1>{il(m.TITLE)}</h1><div class="meta">{il(m.META)}</div><div class="box">{il(m.INTRO)}</div>' + (f'<div class="box p1">{il(m.P1_NOTE)}</div>' if hasattr(m, 'P1_NOTE') else '') +
         f'<h3>목차</h3><table class="toc">{toc}<tr><td>부칙</td><td>다른 도메인으로 넘기는 사항, 미정 사항, 시행</td><td></td></tr></table>')
 open(sys.argv[2], 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(m.TITLE)}</title><style>{CSS}</style></head><body>{head}{body}</body></html>')
 print('articles', art)

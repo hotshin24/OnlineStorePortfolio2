@@ -1,5 +1,5 @@
 # 재고 도메인 테이블 이름·컬럼 정의서 HTML (dlv/render.py에서 가져옴). 공통코드 CODE_ID는 아직 매기지 않는다.
-# 사용: python3 render.py <출력폴더>
+# 사용: python3 render.py <출력폴더> [--phase1]  (--phase1: 1차 테이블만 담은 판, 제목 뒤에 "1차")
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import UNCONFIRMED_COLS, UNCONFIRMED_X, UNCONFIRMED_VALS
@@ -11,12 +11,19 @@ NT = sum(1 for c in _DC if c[0].startswith('T-'))
 NAX = len(_DC) - NT - sum(1 for c in _DC if c[0].startswith('IC-'))
 NIC = sum(1 for c in _DC if c[0].startswith('IC-'))
 OUT = sys.argv[1]
+P1 = '--phase1' in sys.argv[2:]
+SUF = ' 1차' if P1 else ''
 _by = {t['t']: t for t in T}
 _order = [n for g, ns in TABLE_GROUPS for n in ns]
 assert sorted(_order) == sorted(_by), set(_by) ^ set(_order)
 T[:] = [_by[n] for n in _order]
-TGRP = {n: g for g, ns in TABLE_GROUPS for n in ns}
+NUM = {t['t']: k for k, t in enumerate(T, 1)}  # 테이블 번호와 그룹 번호는 1차 판에서도 전체판과 같다
 GNO = {g: k for k, (g, ns) in enumerate(TABLE_GROUPS, 1)}
+if P1:  # 1차 테이블만 (1차 범위, 2026-11-28 사용자 결정)
+    T[:] = [t for t in T if PHASE.get(t['t']) == '1차']
+    TABLE_GROUPS = [(g, [n for n in ns if PHASE.get(n) == '1차']) for g, ns in TABLE_GROUPS]
+    TABLE_GROUPS = [(g, ns) for g, ns in TABLE_GROUPS if ns]
+TGRP = {n: g for g, ns in TABLE_GROUPS for n in ns}
 GFIRST = {ns[0] for g, ns in TABLE_GROUPS}
 for t in T:
     t['grp_of'] = {c[0]: g for g, cs in t['cols'] for c in cs}
@@ -75,10 +82,11 @@ CMN = '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논�
 # ---------------- 1. 테이블 이름 (후보)
 rows = ''
 NHEAD = '<table style="table-layout:fixed"><colgroup><col style="width:3%"><col style="width:20%"><col style="width:22%"><col style="width:33%"><col style="width:4%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:11%"></colgroup><tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>설명 (제안)</th><th>컬럼 수</th><th>확정</th><th>차수</th><th>메모</th></tr>'
-for i, t in enumerate(T, 1):
+for _k, t in enumerate(T, 1):
+    i = NUM[t['t']]
     if t['t'] in GFIRST:
         g = TGRP[t['t']]
-        rows += ('</table>' if i > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + NHEAD
+        rows += ('</table>' if _k > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + NHEAD
     rows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
              f'<td>{il(t["desc"])}<br><span class="en">근거: 재고 결정 {il(t["basis"])}</span></td><td class="n">{len(full_cols(t))}</td>' + ckcell(t['t'] in NAME_CONFIRMED) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
 _KO = {t['t']: t['ko'].split(' (')[0] for t in T}
@@ -90,7 +98,7 @@ PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
 total = sum(len(full_cols(t)) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-28 · 재고 도메인 결정(축 8개 결정 %d개, 테이블 T-1~T-%d, 컬럼 IC-1~IC-%d) 기준' % (NAX, NT, NIC)
-body = ('<h1>재고 도메인 테이블 이름 (검토용)</h1>'
+body = (f'<h1>재고 도메인 테이블 이름 (검토용){SUF}</h1>'
         f'<div class="meta">{META} · 물리명 7개는 T-10 A에서 고른 안, 나머지는 후보, 논리명·설명은 제안</div>'
         f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (모두 <code>INV_</code>). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (공통 컬럼 포함)</b></p>')
@@ -103,7 +111,7 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>다른 도메인 ID(주문 상품·사은품, 배송 출고·운송장·출고 요청 상품, 클레임, WMS 작업, SCM 발주 라인, 관리자)는 FK 없이 인덱스만 둔다 (2-4 A). FK는 재고 테이블끼리와 상품 SKU에만 건다. 창고·사은품·운영자재 마스터(WMS)는 FK 예정이다.</li>'
          '<li>개인정보는 없다. 논리 삭제 테이블도 없다.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
-open(os.path.join(OUT, 'names.html'), 'w').write(page('재고 도메인 테이블 이름', body))
+open(os.path.join(OUT, 'names.html'), 'w').write(page('재고 도메인 테이블 이름' + SUF, body))
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
@@ -116,11 +124,12 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:31%"><col style="width:36%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
 secs = ''; tot_b = tot_s = 0; POS = {}; FIRST = {}
-for i, t in enumerate(T, 1):
+for _k, t in enumerate(T, 1):
+    i = NUM[t['t']]
     fc = full_cols(t); nb = len(t['cols']); ns = len(fc) - nb; tot_b += nb; tot_s += ns
     if t['t'] in GFIRST:
         g = TGRP[t['t']]
-        toc += ('</table>' if i > 1 else '') + f'<h3>{GNO[g]}. {g}</h3>' + THEAD
+        toc += ('</table>' if _k > 1 else '') + f'<h3>{GNO[g]}. {g}</h3>' + THEAD
         secs += f'<h2 class="g pb">{GNO[g]}. {g}</h2>'
     toc += f'<tr><td class="n">{i}</td><td class="p">{t["t"]}</td><td>{ln1(t["ko"], t["en"])}</td><td class="n">{nb}</td><td class="n">{ns}</td><td class="n">{nb+ns}</td>' + phcell(tphase(t['t'])) + '</tr>'
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
@@ -175,12 +184,12 @@ for i, t in enumerate(T, 1):
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><p>차수 칸이 1차인 항목을 1차 컬럼 검토 때 먼저 묻는다.</p><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>차수</th><th>메모</th></tr>'
-for k, (a, b, c) in enumerate(CONFIRM, 1):
+for k, (a, b, c) in enumerate([q for q in CONFIRM if not P1 or PHASE_Q.get(q[0], '2차').startswith('1차')], 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td>' + phcell(PHASE_Q.get(a, '2차')) + '<td class="memo"></td></tr>'
 conf += '</table>'
 conf += '<h2 class="t">공통코드에 둘 정책값</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>근거</th></tr>' + ''.join(f'<tr><td class="n">P{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td></tr>' for k, (a, b, c) in enumerate(POLICY, 1)) + '</table>'
-body = ('<h1>재고 도메인 컬럼 정의서 (제안)</h1>'
+body = (f'<h1>재고 도메인 컬럼 정의서 (제안){SUF}</h1>'
         f'<div class="meta">{META} · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 컬럼은 모두 제안</div>'
         + NOTE + PBOX.replace('<div class="box">', '<div class="box">', 1) + toc + conf + secs)
-open(os.path.join(OUT, 'columns.html'), 'w').write(page('재고 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
+open(os.path.join(OUT, 'columns.html'), 'w').write(page('재고 도메인 컬럼 정의서' + SUF, '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

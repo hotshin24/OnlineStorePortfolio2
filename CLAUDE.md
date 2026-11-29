@@ -20,14 +20,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 도메인마다 단계, 숫자, 다음 할 일만 적는다. 숫자(테이블·컬럼·코드 수)는 이 절에만 적는다. 세부 기록(용어 변경, 외부 검토 대조, 계약 확인 항목, 다시 열 때 꺼낼 것의 상세)은 `docs/진행메모.md`, 결정 경위는 결정 PDF(`docs/pdf/결정/`), 다른 도메인으로 넘긴 일은 정책명세의 넘김 사항(`policy/*_content.py`의 `HANDOFF`)에 있다.
 
-- **공통:** 선행 결정 17개와 공통 결정 확정. 법률 검토는 도메인별 PDF 5개 (`docs/pdf/법률검토/`, 로컬 전용).
+- **공통:** 선행 결정 17개와 공통 결정 확정. 법률 검토는 도메인별 PDF 6개 (`docs/pdf/법률검토/`, 로컬 전용).
 - **1차 범위 (2026-11-28):** 코드로 처음 구현할 범위부터 컬럼을 확정한다. 1차 테이블 49개(회원 10, 상품 11, 주문 4, 결제 8, 재고 6, 배송 10, 1차-5 A로 보충) + 공통·관리자 최소 설계. 고객 취소·반품·교환과 입고 예정은 2차. 1차 흐름이 쓰는 컬럼과 바꾸기 비싼 것(키, 파티션 키, NOT NULL·기본값, 상태 코드, 여러 컬럼 CHECK, 암호화·해시)만 1차에 확정하고, 정의서에는 확정 칸 옆에 차수 칸을 따로 둔다(각 도메인 정의서를 고칠 때 넣음). 부모가 2차 이후 테이블인 FK는 컬럼 1차, FK 제약은 그 차수(1차-6 A). 1차분을 마치면 가상 데이터로 채운다(포트폴리오라 실제 데이터 없음). 테이블 목록, 질문 4개 답, 남은 일은 `docs/진행메모.md` "1차 범위".
 - **회원 (MBR):** 결정 1~47, 컬럼 검토 C-1~C-99. 테이블 25개(물리명 확정), 컬럼 494개. 컬럼 그룹 확정 중 (3개 그룹 확정, `MBR_CONSENT`·`MBR_CONSENT_HIST`는 보류).
 - **상품 (PRD):** 결정 1~53, 컬럼 검토 PC-1~PC-86·R-1~R-9. 테이블 18개(이름 후보), 컬럼 398개, 코드 그룹 40개(값 435개). `PRD_STYLE` 일부와 가격 테이블 2개만 확정.
 - **주문 (ORD):** 결정 80개(10개 분야), 컬럼 검토 OC-1~OC-122 (OC-1~OC-9, OC-11~OC-14 13개는 답변 전). 테이블 10개(이름 후보), 컬럼 302개, 코드 그룹 24개(값 124개), `CODE_ID` 미발번. 확정: `ORD_CART` 전체, `ORD_ORDER`의 식별부터 법정 확인·고지까지.
 - **결제 (PAY):** 결정 76개(12개 분야), 컬럼 검토 PYC-1~PYC-86 (새 질문은 PYC-87부터). 테이블 21개(이름 후보), 컬럼 593개(업무 431 + 공통 162), 코드 그룹 67개(값 314개, 재사용 그룹 `REUSE` 3개는 세지 않음), `CODE_ID` 미발번. 확정: `PAY_PAYMENT`의 식별부터 PG·가맹점 그룹까지. 다음: `PAY_PAYMENT`의 나머지 12개 그룹과 20개 테이블. 컬럼 검토 때 다시 물을 것: `pay/data.py`의 `CONFIRM` 21개.
 - **배송 (DLV):** "패키지"는 "운송장"(`DLV_WAYBILL`, `DLV_WAYBILL_ITEM`, `DLV_WAYBILL_ACCIDENT`)으로 바꿨다 (DC-61~63, 결정 원문의 "패키지"·`PARCEL`은 당시 기록). 결정 77개(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-63, 추천과 다른 결정 11개는 `docs/진행메모.md`). 테이블 11개(이름 후보), 컬럼 248개(업무 172 + 공통 76), 코드 그룹 27개(값 138개), `CODE_ID` 미발번. 확정: `DLV_SHIPMENT_REQUEST`의 식별·상태 그룹. 다음: `DLV_SHIPMENT_REQUEST`의 나머지 그룹과 10개 테이블. 컬럼 검토 때 다시 물을 것: `dlv/data.py`의 `CONFIRM` 12개.
-- **재고 (INV):** 결정 355개(축 결정 54개, 테이블 T-1~T-11, 컬럼 검토 IC-1~IC-290). 테이블 17개(7개는 T-10 A에서 고른 물리명, 10개는 후보), 컬럼 379개(업무 277 + 공통 102), 코드 그룹 22개(값 150개, 재사용 그룹 5개는 세지 않음), `CODE_ID` 미발번. 변경 안내 84개. 확정: `INV_STOCK`, 수불 원장 `INV_STOCK_LEDGER`(2026-11-28 사용자 확정, IC-82~IC-122 반영) 이름과 컬럼 전체. 현재고에 IC-129 B로 더한 `SAFETY_STOCK_MANUAL_END_DT`와 그 CK, IC-199 A로 FK를 복합으로 바꾼 입고 예정 컬럼 3개도 2026-11-29 사용자 지시로 확정. 안전 재고 변경 이력 `INV_SAFETY_STOCK_HIST`(2026-11-29 사용자 확정, IC-123~IC-149 반영) 이름과 컬럼 전체도 확정. 출고용 재고 확보 `INV_STOCK_COMMITMENT`(2026-11-29 사용자 확정, IC-150~IC-160, IC-164~IC-200 반영, 업무 컬럼 22개, CHECK 18개, 상태 6개, 해제 사유 13개) 이름과 컬럼 전체도 확정. 한글 논리명은 IC-162 재확인으로 "출고용 재고 확보"(확보 처리 이력은 IC-233 A로 "출고용 재고 확보 해제·전환 이력"). 출고용 재고 확보 해제·전환 이력 `INV_STOCK_COMMITMENT_EVENT`(2026-11-29 사용자 확정 IC-248 A, IC-201~IC-247 반영, 업무 컬럼 16개, 그룹 4개, CHECK 19개, 인덱스 3개, 해제·전환 유형 9개(1개는 자리만)) 이름과 컬럼 전체도 확정. 이때 확보 테이블에서 확정 뒤 바뀐 5개(IC-240 A CK, IC-241 A 해제 사유 값 2개, IC-243 A 마지막 출고 일시, IC-244 A 확보 수량)도 함께 확정. 월 마감 `INV_MONTHLY_CLOSING`은 IC-249~IC-259로 컬럼 보강(업무 9 → 17, CHECK 2 → 7, 보존 10년), IC-260~IC-263으로 "재개"를 "마감 수정"(상태 미마감 / 마감 / 수정 입력 허용, 물리명 `CLOSING_REVISION_*`·`REVISION_ALLOWED`)으로 바꿈, IC-264~IC-267로 상태 5개(가마감 `PRE_CLOSED`, 결산 확정 `FINALIZED` 추가, 업무 21, CHECK 9), IC-249 재확인·IC-268~IC-277로 규칙 보강(상태 변경 잠금 SHARE ROW EXCLUSIVE, 첫 달 예외, 가마감 사유 판매 상품 Y 9개 등, CHECK 10), IC-271 재확인·IC-278로 1차 재계산 완료 일시는 재마감 때 바로 채움·`ROW_VER` 삭제(업무 20). 월 마감 이름과 컬럼 전체도 확정(2026-11-29 IC-279 A, 재고 1차 테이블 6개 확정 완료). 코드 값은 차수가 1차인 값만 확정 칸 체크(IC-280 B, 2차·자리만 값 40개는 그 차수에 확정). IC-281~IC-289로 6개 테이블 대조 보강(월 마감 CHECK 11, 안전 재고 작업 키 UK, 출고 되돌림 원래 확보는 배송 넘김 등). 이때 고친 CHECK 3개와 UK 1개도 IC-283 재확인 A(CHECK 11에 `IS NOT NULL`)·IC-290 A로 확정, 재고 1차 테이블 6개는 미확정 행 없음. 새 질문은 IC-291부터. 다음: 사용자가 정하는 다음 테이블. 컬럼 검토 때 다시 물을 것: `inv/data.py`의 `CONFIRM` 17개.
+- **재고 (INV):** 결정 358개(축 결정 54개, 테이블 T-1~T-11, 컬럼 검토 IC-1~IC-293). 테이블 17개(7개는 T-10 A에서 고른 물리명, 10개는 후보), 컬럼 379개(업무 277 + 공통 102), 코드 그룹 22개(값 150개, 재사용 그룹 5개는 세지 않음), `CODE_ID` 미발번. 변경 안내 87개. 확정: 1차 테이블 6개(`INV_STOCK`, `INV_STOCK_LEDGER`, `INV_SAFETY_STOCK_HIST`, `INV_STOCK_COMMITMENT`, `INV_STOCK_COMMITMENT_EVENT`, `INV_MONTHLY_CLOSING`)의 이름과 컬럼 전체, 미확정 행 없음 (2026-11-29). 코드 값은 차수가 1차인 값만 확정했고 2차·자리만 값은 그 차수에 확정한다 (IC-280 B). 테이블별 확정 경위는 `docs/진행메모.md` 재고 절. 새 질문은 IC-294부터. 다음: 사용자가 정하는 다음 테이블. 컬럼 검토 때 다시 물을 것: `inv/data.py`의 `CONFIRM` 17개.
 - 그다음은 나머지 8개 도메인이다.
 - 도메인을 다시 열 때 먼저 꺼낼 것 (사용자 지시로 지금은 메모만, 상세는 `docs/진행메모.md`):
   - 상품: 단품·세트 구분(스타일 구성 유형, 세트 구성품별 소재·실측) 결정 (2026-11-28 메모, 질문안은 `docs/진행메모.md`).
@@ -54,8 +54,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - drawio는 생성기 출력이 기준이다. draw.io 앱에서 저장하면 형식만 바뀌어 수천 줄 diff가 생기고, 앱에서 옮긴 위치는 다시 생성하면 사라진다. 남길 배치는 `POS`·`ROUTE`에 적는다.
 - 지시 규칙: `python3 tools/pdfgen/rules/rules.py <출력.html>` → `docs/pdf/지시규칙/DB설계_지시규칙_1-8.pdf`. 공통 규칙이 바뀌면 `docs/db/00_conventions.md`와 함께 고친다.
 - 배송 결정을 하나 더하면 숫자·범위(DC-1~DC-n)를 함께 고칠 곳: 이 파일의 진행 상황 줄, README 두 곳, `overview/gen.py`, `docs/진행메모.md`, `policy/dlv_content.py`의 `META`·`EFFECT`, `screen/admin_delivery.html` 쪽 메타, `dlv/data.py` 머리 주석과 해당 테이블 `basis`. 결정 수·컬럼 수·코드 값 수는 `render.py` 출력과 `CODES` 합계로 확인한다.
-- 재고 결정을 하나 더하면: 결정 원문을 `python3 tools/pdfgen/inv/add_decision.py <결정.txt> [<변경안내.txt>]`로 `inv/decision.py`에 더한다 (입력 형식은 스크립트 머리 주석). 함께 고칠 곳: 이 파일의 진행 상황 줄, README의 `inv/` 행, `overview/gen.py`(결정 수와 IC 범위 두 곳, 컬럼 수), `policy/inv_content.py`의 `META`·`EFFECT`(IC-1~IC-n 두 곳), `docs/진행메모.md` 재고 절(결정 수, 추천과 다른 결정, 변경 안내 목록, IC 기록 한 줄), `inv/decision.py` 머리 주석. 그 뒤 `python3 tools/pdfgen/inv/split.py <폴더>` → Chrome PDF → `docs/pdf/결정/재고결정/` (바뀐 결정만 옛 PDF를 NFC 접두어 `재고결정_<번호>_`로 지우고 다시 출력).
-- 컬럼을 고치면 함께 다시 돌릴 것: ERD, 테스트 데이터(`python3 tools/pdfgen/testdata/gen.py docs/테스트데이터`, 재고 엑셀은 만들지 않으므로 재고 컬럼만 고쳤으면 돌리지 않는다. 돌렸으면 다른 도메인 xlsx를 HEAD로 되돌린다), 회원 C-n이 법률 결정과 같으면 법률검토(`bash docs/pdf/법률검토/_src/build.sh <작업폴더>`). 도메인 결정이나 진행 숫자가 바뀌면 전체 개요(`overview/gen.py`)와 축별 설계 패턴(`axes/`)도 고친다.
+- 재고 결정을 하나 더하면: 결정 원문을 `python3 tools/pdfgen/inv/add_decision.py <결정.txt> [<변경안내.txt>]`로 `inv/decision.py`에 더한다 (입력 형식은 스크립트 머리 주석). 함께 고칠 곳: 이 파일의 진행 상황 줄, README의 `inv/` 행, `overview/gen.py`(결정 수와 IC 범위 두 곳, 컬럼 수), `policy/inv_content.py`의 `META`·`EFFECT`(IC-1~IC-n 두 곳), `docs/진행메모.md` 재고 절(결정 수, 추천과 다른 결정, 변경 안내 목록, IC 기록 한 줄), `inv/decision.py` 머리 주석. 그 뒤 아래 재고 재빌드를 돌린다.
+- 재고 재빌드 (결정·컬럼·정책을 고친 뒤, 저장소 루트에서): `python3 tools/pdfgen/inv/build.py <작업폴더> [<결정 번호> ...]`.
+  - 순서: 정의서 전체판(`inv/render.py`)과 1차 판(`--phase1`) → 결정별 HTML(`inv/split.py`) → 컬럼 검토 결정 기록(`inv/col_record.py`) → 정책명세(`policy/render_domain.py inv_content`) → 전체 개요(`overview/gen.py`) → Chrome PDF → 저장소 경로.
+  - 결정 PDF는 인자로 준 번호(예: `IC-283 IC-290`, 바뀐 결정과 변경 안내를 붙인 결정)만 옛 PDF를 NFC 접두어 `재고결정_<번호>_`로 지우고 다시 출력한다.
+  - 내용이 바뀌지 않은 PDF도 다시 출력되어 바이너리가 바뀐다. 커밋 전에 바뀌지 않은 문서는 HEAD로 되돌린다.
+- 컬럼을 고치면 함께 다시 돌릴 것: 재고는 정의서 전체판과 1차 판(`재고_테이블이름_검토_1차.pdf`, `재고_컬럼정의서_검토용_1차.pdf`, `inv/render.py <폴더> --phase1`, 위 재고 재빌드가 함께 만든다), ERD, 테스트 데이터(`python3 tools/pdfgen/testdata/gen.py docs/테스트데이터`, 재고 엑셀은 만들지 않으므로 재고 컬럼만 고쳤으면 돌리지 않는다. 돌렸으면 다른 도메인 xlsx를 HEAD로 되돌린다), 회원 C-n이 법률 결정과 같으면 법률검토(`bash docs/pdf/법률검토/_src/build.sh <작업폴더>`). 도메인 결정이나 진행 숫자가 바뀌면 전체 개요(`overview/gen.py`)와 축별 설계 패턴(`axes/`)도 고친다.
 - 용어·물리명을 바꿀 때 (2026-11-27 배송 운송장 변경 방식): 현재 문서(단일 출처, 정책명세, 화면, 개요, 용어집, ERD)만 바꾸고, 결정 원문(결정 PDF, 패턴 검토본, 다른 도메인 결정 기록)은 당시 기록이라 그대로 두며 바뀐 사실은 새 결정 번호로 남긴다. 받침이 달라지면 조사를 고치고(패키지가 → 운송장이), 같은 글자가 든 상관없는 값(`PARCEL_LOCKER`)은 뺀다.
 
 ## 문서 생성 구조
@@ -71,13 +75,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | 재고 | `inv/data.py` (결정은 `inv/decision.py`) | `inv/decision.py` (축, T-n, IC-n 모두, 새 결정은 `C` 끝) → `split.py`(결정별), `col_record.py`(IC-n 기록) | 자동 (`render.py`가 `decision.py`의 `C`를 셈) | `policy/inv_content.py` | `inv/erd_inv.py` | 없음 | 결정 `inv/split.py` (테이블 단계는 `재고결정_T-NN_제목`), 패턴 `inv_pattern/` |
 | 배송 | `dlv/data.py` | `dlv/col_review.py` (전제·축, T-n, DC-n 모두, 새 결정은 `C` 끝) → `split.py`(결정별), `col_record.py`(DC-n 기록) | 자동 (`render.py`가 DC 수를 셈) | `policy/dlv_content.py` | `dlv/erd_dlv.py` | 없음 | 패턴만 `dlv_pattern/` |
 
-- 도메인을 가로지르는 문서: `axes/`(4개 도메인 축별 설계 패턴), `overview/`(전체 개요), `glossary/`(DB·업무 용어집), `rules/`(지시 규칙), `decision_change/`(회원·선행 결정 변경 안내 쪽), `screen/`(화면 와이어프레임, HTML 원본을 직접 고침).
+- 도메인을 가로지르는 문서: `axes/`(5개 도메인 축별 설계 패턴, 재고는 축 요약판 `--compact`도), `overview/`(전체 개요), `glossary/`(DB·업무 용어집), `rules/`(지시 규칙), `decision_change/`(회원·선행 결정 변경 안내 쪽), `screen/`(화면 와이어프레임, HTML 원본을 직접 고침).
 - 빠뜨리기 쉬운 것:
   - `erd_*.py`는 상자 위치 `POS`와 꺾는 선 `ROUTE`를 직접 적는다. 테이블을 추가하면 `POS`에 넣는다 (없으면 assert 오류).
     - 1:1은 PK가 그 FK 컬럼 하나뿐일 때(공유 PK)만 그린다. 복합 PK의 한 컬럼은 1:N이다 (배송 운송장 상품, 결제 차감 기록에서 잘못 그려졌던 원인, 2026-11-27 수정).
     - 배송·결제 `ROUTE`: 키에 컬럼을 넣으면(자식, 부모, 컬럼) 같은 쌍의 FK를 합치지 않고 따로 그린다. 값의 세 번째 항목은 선 이름 위치(숫자 = 선에서 떨어진 거리, (x, y) = 선 위 위치와 거리). 방향이 반대인 FK 두 개나 같은 쌍의 FK 두 개는 위아래로 나눠야 까마귀발이 이름에 가리지 않는다.
   - 결제·배송은 파티션 제거(ORA-02266)를 막지 않도록 다른 도메인 ID를 `ref()`(FK 없이 인덱스만)로 두고, ERD는 이를 그리지 않는다.
   - 정책명세 조문 본문에 조 번호를 직접 쓰지 않는다 (조를 더하면 번호가 밀림).
+  - 재고 정책명세의 1차 항은 초록 글자다. `policy/inv_content.py`의 `P1`(키: (장 번호, 조 제목), 값: 항 번호)이 정하므로, 재고 조·항을 더하거나 순서를 바꾸면 `P1`도 고친다 (2026-11-29 사용자 지시).
   - 회원 코드 값을 중간에 넣으면 뒤 CODE_ID가 밀린다. `cmm.py`의 `LATE` 목록에 넣는다.
   - 결정 기록(`*/col_review.py`):
     - 나중에 바뀐 결정은 배송이면 `dlv/col_review.py`의 `CHANGED`에 번호와 문구를 넣는다. `one()`이 첫 쪽에 빨간 변경 안내 상자를 그린다.
@@ -132,6 +137,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
    - 값은 `CMM_CODE`(`ATTR1`~`ATTR5` 포함)나 마스터 테이블에 담는다.
    - 상태처럼 로직이 걸린 코드는 CHECK 제약도 건다.
    - NULL 허용 컬럼을 비교하는 CHECK는 NULL일 때 막는지 통과시키는지 문장에 적는다. 일괄 NVL은 쓰지 않는다 (2026-11-26 결제 PYC-80 A).
+   - 비교식은 NULL이면 UNKNOWN이라 CHECK를 통과한다. NULL일 때 막아야 하면 `컬럼 IS NOT NULL AND 비교`로 쓴다 (2026-11-29 재고 IC-283 재확인 A, `OR … >= …`만 두어 NULL이 통과한 사례).
    - 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 정의서에서 두 번째부터 값 행을 접고 참조 행으로 가리킨다 (2026-11-26 결제 PYC-86 A, 회원·주문·상품은 다시 열 때 적용).
 5. **테이블 최소화**: 테이블보다 컬럼을 늘린다.
    - 테이블은 1:N 반복, M:N 관계, 거래·원장일 때만 만든다.
@@ -319,10 +325,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `docs/pdf/결정/`: 결정 하나당 PDF 하나. `차수결정/`은 1차 범위 질문 8개(`tools/pdfgen/scope/build.py`, 원문 `scope/decision.txt`) (당시 선택지·장단점 표, 고른 안은 파란 행, 사용자 답변, 충돌 확인·변경 과정). `선행결정/`, `회원결정/`, `상품결정/`, `주문결정/`·`결제결정/`(`*_NN-NN_제목.pdf`, 분야-순번), `배송결정/`(`배송결정_<번호>_제목.pdf`, DC는 두 자리), `재고결정/`(`재고결정_NN-NN_제목.pdf`, 테이블 단계 `재고결정_T-NN_제목.pdf`, 컬럼 검토 `재고결정_IC-NN_제목.pdf`). 개수는 진행 상황 절에 있다.
   - 나중에 바뀐 결정은 첫 쪽에 변경 안내가 있다: 회원결정 20개와 선행결정 3·5·14번(원본 커밋 PDF 앞에 붙임), 주문결정 5-5, 9-2, 3-9, 4-6, 결제결정 4-3, 10-1, 배송결정 DC-27, DC-29, DC-30, DC-49, DC-51, DC-59, 재고결정(`inv/decision.py`의 `CHANGED`).
-- `docs/pdf/설계패턴/`: 도메인별 설계 패턴 검토본, 축별 정리본 4개(`axes/`), 전체 개요(`overview/`). `*_N개축.pdf`는 사용자가 받은 외부 정리본이라 덮어쓰지 않는다. 재고 패턴 검토(축 8개, 세부 66개)는 2026-11-29 사용자 지시로 11-27 대화 원문을 `inv_pattern/gen.py`에 옮겨 `재고도메인_설계패턴_66.pdf`로 만들었다 (세부 표의 "결정" 칸은 `inv/decision.py`에서 읽음).
+- `docs/pdf/설계패턴/`: 도메인별 설계 패턴 검토본, 축별 정리본 5개(`axes/`), 전체 개요(`overview/`). `*_N개축.pdf`는 사용자가 받은 외부 정리본이라 덮어쓰지 않는다 (2026-11-29 사용자 지시로 저장소에 올림). 예외: `재고도메인_설계패턴_8개축.pdf`는 외부 정리본이 없어 2026-11-29 사용자 지시("다른 도메인들처럼 3개 pdf")로 `axes/gen.py --compact inv`가 만든 요약판이다. 재고 축별 정리본은 `재고도메인_설계패턴_축별_54.pdf`(축 결정 54개, 결정 뒤 변경은 `inv/decision.py`의 `CHANGED`를 읽음). 재고 패턴 검토(축 8개, 세부 66개)는 2026-11-29 사용자 지시로 11-27 대화 원문을 `inv_pattern/gen.py`에 옮겨 `재고도메인_설계패턴_66.pdf`로 만들었다 (세부 표의 "결정" 칸은 `inv/decision.py`에서 읽음).
 - `docs/pdf/테이블_컬럼/`: 도메인별 테이블 이름 검토본(회원은 확정본), 컬럼정의서 검토본, 컬럼 검토 결정 기록. `공통/`은 공통코드 `CMM_CODE`(회원, 상품).
 - `docs/pdf/정책명세/`(조문 형식), `docs/pdf/화면/`(와이어프레임), `docs/pdf/지시규칙/`, `docs/pdf/용어집/`(DB 용어집, 업무 용어집), `docs/pdf/후보테이블/`(2026-11-21 기준 89개, 설계한 도메인은 `테이블_컬럼/`이 기준).
-- `docs/pdf/법률/`(법령·고시 원문), `docs/pdf/법률검토/`(도메인 하나당 PDF 하나, `_src/`에 생성 스크립트): **로컬 전용, 커밋하지 않는다.** 결제·배송 법률검토는 따로 낸 검토 문서가 없어 2026-11-27에 결정 기록의 법령 근거를 모아 정리했다 (기록에 없는 판단은 더하지 않음).
+- `docs/pdf/법률/`(법령·고시 원문), `docs/pdf/법률검토/`(도메인 하나당 PDF 하나, `_src/`에 생성 스크립트): **로컬 전용, 커밋하지 않는다.** 결제·배송 법률검토는 따로 낸 검토 문서가 없어 2026-11-27에 결정 기록의 법령 근거를 모아 정리했다 (기록에 없는 판단은 더하지 않음). 재고 법률검토는 2026-11-29에 결정 기록의 법령 근거와 법령 원문 대조로 만들었다 (`_src/inv_gen.py`, 대조로 바뀐 결정은 IC-291~IC-293).
 - `docs/db/`: 공통 설계 규칙(`00_conventions.md`)과 ERD 개요(`01_erd_overview.md`).
 - `docs/진행메모.md`: 도메인별 진행 세부 기록.
 - `docs/테스트데이터/`: 컬럼 검토용 엑셀 (`testdata/`가 만든다).
@@ -358,5 +364,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 사용자가 요청할 때만 커밋한다.
 - `/export`로 저장한 대화 기록 `.txt`는 `대화기록/`에 두고 커밋하지 않는다(`.gitignore`에 등록, 2026-11-29 사용자 지시). `/export`는 저장소 루트에 저장되므로, 루트에 새 export 파일(`YYYY-MM-DD-HHMMSS-….txt`)이 생기면 그 폴더로 옮긴다. 사용자 확인 없이 올리지 않는다.
 - `docs/pdf/법률/`, `docs/pdf/법률검토/`는 절대 커밋하지 않는다 (사용자 지시). 이 폴더와 txt가 추적되지 않은 채 있으므로 스테이징은 `git add -u`로 한다 (새 파일은 경로를 지정해 따로 추가).
+  - 새 한글 PDF는 Python에서 `os.listdir`로 실제(NFD) 이름을 골라 `git ls-files` 결과와 NFC로 비교해 추적되지 않은 것만 `git add --`에 넘긴다.
+  - 커밋 전에 올리면 안 되는 파일이 스테이징됐는지 확인한다 (출력이 없어야 한다):
+    ```bash
+    git -c core.quotepath=off diff --cached --name-only | grep -E "법률|chatgpt|참고이미지|\.bkp|\.zip|대화기록|\.txt$|/\._"
+    ```
 - 푸시: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`
 - 커밋 메시지는 한국어로 쓰고 끝에 `Co-Authored-By` 줄을 붙인다.

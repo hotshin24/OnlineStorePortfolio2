@@ -126,7 +126,7 @@ h += '<h4>코드 저장 방식 [2026-11-22]</h4>' + table(['구분', '방식'], 
 h += '<h4>CHECK 문장의 NULL 처리 [2026-11-26]</h4>' + ul([
   'Oracle CHECK는 조건 결과가 UNKNOWN이면 통과합니다. 비교하는 컬럼이 NULL이면 결과가 UNKNOWN입니다.',
   'NULL 허용 컬럼을 `=`, `⇔`, `IN`으로 비교하는 CHECK는 NULL일 때 막는지 통과시키는지 문장에 적습니다. 예: "`MID_PURPOSE_CD` = `BILLING` ⇔ `PAYMENT_METHOD_CD` = `ONE_CLICK`. 수단이 NULL이면 `BILLING`일 수 없다", "사유 = `AMOUNT_MISMATCH` (사유 NULL 포함)".',
-  '일괄 `NVL`은 쓰지 않습니다. NULL을 통과시켜야 하는 CHECK의 뜻이 바뀌기 때문입니다 (결제 PYC-80 A).'])
+  '일괄 `NVL`은 쓰지 않습니다. NULL을 통과시켜야 하는 CHECK의 뜻이 바뀌기 때문입니다 (결제 PYC-80 A). NULL일 때 막아야 하는 비교는 `컬럼 IS NOT NULL AND 비교`로 씁니다. 비교만 두면 NULL이 UNKNOWN으로 통과합니다 (재고 IC-283 재확인 A).'])
 h += '<h4>정의서의 값 목록 표기 [2026-11-22]</h4>'
 h += ('<table><tr><th>No</th><th>물리명 / 코드</th><th>논리명</th><th>설명</th><th>메모</th></tr>'
       '<tr><td class="n">1-3</td><td><code>MEMBER_STATUS_CD</code></td><td>' + ln('회원 계정 상태 코드', 'Member Account Status Code') + '</td><td>회원 상태. 값만 CHECK로 제한 (10-1, 10-3).</td><td></td></tr>'
