@@ -380,7 +380,7 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
 table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출고 요청 상품별 판매 상품 확보 건과 상태)', en='Stock Commitment',
  desc='판매 상품의 주문 상품 1개, 주문 없는 출고 요청 상품 1개마다 1행 (4-2 A, 4-10 A). 사은품 확보는 사은품 현재고의 예약 수량과 주문 사은품 행으로 한다 (IC-45 C). 예약 → 할당 → 종결로 진행하고, 실물이 없으면 입고 예정에 걸린다 (6-2 A, 4-8 B). '
       '현재고의 예약·할당 수량의 근거다 (2-3 C). 이름은 예약·할당 두 상태를 모두 담아 COMMITMENT(약속한 재고)로 했다 (T-10 A).',
- basis='1-2 A, 1-6 A, 2-3 C, 4-2 A, 4-3 A, 4-5 A, 4-7 A~4-10 A, 4-12 A, 5-9 A, 6-2 A, 6-4 B, 8-3 A, 8-9 B, 8-9 후속 A, T-1 A, T-10 A, IC-9 A, IC-10 B, IC-45 C, IC-150 A~IC-160 A, IC-164 A~IC-181 A',
+ basis='1-2 A, 1-6 A, 2-3 C, 4-2 A, 4-3 A, 4-5 A, 4-7 A~4-10 A, 4-12 A, 5-9 A, 6-2 A, 6-4 B, 8-3 A, 8-9 B, 8-9 후속 A, T-1 A, T-10 A, IC-9 A, IC-10 B, IC-45 C, IC-150 A~IC-160 A, IC-164 A~IC-188 A',
  pk='대리 PK `SEQ_INV_STOCK_COMMITMENT`', cache=100,
  delete='삭제하지 않는다 (상태로 처리). 확보 일시 기준 5년이 지난 파티션을 제거한다. 제거 전에 진행 중(종결이 아닌) 행이 0인지 검사한다 (8-9 후속 A). 검사는 제거할 한 달 파티션만 읽어 인덱스가 필요 없고, 제거 때 `UPDATE GLOBAL INDEXES`를 쓴다 (IC-156 A)',
  part='확보 일시(`COMMITTED_AT`) 월 INTERVAL 파티션 (8-9 후속 A). 재고 예외는 이 테이블을 FK 없이 가리켜 파티션 제거가 막히지 않는다 (T-1 A)',
@@ -423,7 +423,7 @@ table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출�
    '예: 3개 확보 뒤 2개 출고, 1개 해제하면 0이고 같은 UPDATE에서 종결해야 한다(빠뜨리면 CK에 걸림).'),
 
   cd('RELEASE_REASON_CD','마지막 해제 사유 코드','Last Release Reason Code','Y',
-     desc='해제 수량이 0보다 크면 NOT NULL (CK, 4-3 A, 5-9 A). 해제가 여러 번이면 마지막 사유이고(이름은 IC-170 A), 건별 수량과 사유는 확보 처리 이력에 있다 (IC-10 B).'),
+     desc='해제 수량이 0보다 크면 NOT NULL (CK, 4-3 A, 5-9 A). 사유마다 쓸 수 있는 대상(주문 상품 / 출고 요청 상품)을 CK로 맞춘다 (IC-188 A). 해제가 여러 번이면 마지막 사유이고(이름은 IC-170 A), 건별 수량과 사유는 확보 처리 이력에 있다 (IC-10 B).'),
  ]),
  ('일시', [
   ('COMMITTED_AT','확보 일시','Committed At',TS,'N','SYSTIMESTAMP','파티션 키',
@@ -462,6 +462,7 @@ table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출�
         '차수 배정 대기이면 `INBOUND_PLAN_WAIT_AT`, `INBOUND_PLAN_WAIT_DUE_DT` NOT NULL. 다른 상태는 값이 있어도 통과 (IC-180 A, IC-181 A)',
         '할당이면 `ALLOCATED_AT` NOT NULL. 종결이면 `CLOSED_AT` NOT NULL, 아니면 NULL',
         '`RELEASED_QTY > 0`이면 `RELEASE_REASON_CD` NOT NULL',
+        '사유별 대상 (IC-188 A): 결제 만료·결제 실패·새 주문으로 대체·주문 취소·선물 옵션 변경·출고 전 옵션 변경·선물 거절·선물 입력 기한 경과·공급 곤란·차수 배정 대기 만료이면 `ORDER_ITEM_ID` NOT NULL, 출고 요청 취소이면 `SHIPMENT_REQUEST_ITEM_ID` NOT NULL, 결품·관리자 정정은 둘 다. `RELEASE_REASON_CD`가 NULL이면 통과',
         '`RELEASED_QTY > 0` ⇔ `LAST_RELEASED_AT` NOT NULL. `SHIPPED_QTY > 0` ⇔ `LAST_SHIPPED_AT` NOT NULL (IC-172 A)',
         '`ALLOCATED_AT`이 NOT NULL이면 `FIRST_ALLOCATED_AT` NOT NULL이고 `FIRST_ALLOCATED_AT <= ALLOCATED_AT`. `ALLOCATED_AT`이 NULL이면 `FIRST_ALLOCATED_AT`도 NULL (IC-172 A)',
         '입고 대기이면 `WAITING_INBOUND_AT` NOT NULL. 다른 상태는 NULL이어도 값이 남아 있어도 통과 (IC-171 A)',
@@ -487,7 +488,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 처리 이력 
   ('EVENT_KEY_VAL','처리 키','Event Idempotency Key','VARCHAR2(100)','N','','UK (`STOCK_COMMITMENT_ID`, `EVENT_KEY_VAL`)',
    '요청한 쪽이 만든 키 (예: `CLM:클레임 ID:처리 차수`, `PAY:결제 만료 배치 실행 ID`). 같은 키로 다시 오면 UK 위반으로 확보 행 갱신까지 함께 롤백한다. '
    '상태가 할당 그대로인 부분 해제의 재시도를 상태 비교로는 가를 수 없어서 둔다 (IC-10 B). '
-   '입고 대기 전환은 접두어로 원인을 가른다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:차수`, 실사 부족 `WMS_COUNT:실사 ID:차수`. 집계는 접두어로 하고(이관 `MIGRATION:`과 같은 방식, IC-147 B), 접두어 값은 WMS·배송 설계 때 그 도메인 ID 이름에 맞춘다 (IC-175 A).'),
+   '입고 대기 전환과 결품 해제는 접두어로 원인을 가른다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:차수`, 실사 부족 `WMS_COUNT:실사 ID:차수` (IC-187 A로 해제에도). 관리자 정정은 `RECON:{재고 예외 ID}:` (IC-185 A). 집계는 접두어로 하고(이관 `MIGRATION:`과 같은 방식, IC-147 B), 접두어 값은 WMS·배송 설계 때 그 도메인 ID 이름에 맞춘다 (IC-175 A).'),
  ]),
  ('수량과 사유', [
   qty('EVENT_QTY','처리 수량','Event Quantity','해제 수량, 또는 입고 대기로 옮기거나 다른 차수로 옮긴 남은 수량 (IC-9 A).',d='',ck='CK (>= 1)'),
@@ -502,7 +503,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 처리 이력 
  ]),
  ('대체 확보', [
   ref('REPLACEMENT_STOCK_COMMITMENT_ID','대체 재고 확보 식별 번호','Replacement Stock Commitment Identifier',
-      desc='해제 사유가 선물 옵션 변경이면 NOT NULL (CK, 4-9 A). 새로 만든 확보 행. 같은 테이블 다른 파티션이라 FK 없이 둔다.'),
+      desc='해제 사유가 선물 옵션 변경·출고 전 옵션 변경이면 NOT NULL (CK, 4-9 A, IC-182 A). 새로 만든 확보 행. 같은 테이블 다른 파티션이라 FK 없이 둔다.'),
  ]),
  ('일시', [
   ('OCCURRED_AT','처리 일시','Event Occurred At',TS,'N','SYSTIMESTAMP','','확보 행을 고친 트랜잭션 시각.'),
@@ -515,7 +516,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 처리 이력 
         '입고 대기 전환이면 `FROM_INBOUND_PLAN_ID` NULL, `TO_INBOUND_PLAN_ID` NOT NULL',
         '입고 차수 이동이면 둘 다 NOT NULL이고 서로 다름',
         '차수 배정 대기 전환이면 `TO_INBOUND_PLAN_ID` NULL (입고 대기에서 오면 `FROM_INBOUND_PLAN_ID`는 그 차수, IC-181 A)',
-        '`RELEASE_REASON_CD = GIFT_OPTION_CHANGED`이면 `REPLACEMENT_STOCK_COMMITMENT_ID` NOT NULL, 아니면 NULL'])
+        '`RELEASE_REASON_CD`가 `GIFT_OPTION_CHANGED`, `OPTION_CHANGED`이면 `REPLACEMENT_STOCK_COMMITMENT_ID` NOT NULL, 아니면 NULL (4-9 A, IC-182 A)'])
 
 # =========================================================== 4. 입고 예정
 table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='Inbound Plan',
@@ -1105,12 +1106,18 @@ CODES = {
    ('TO_WAITING_INBOUND_PLAN','차수 배정 대기 전환','Move to Waiting for Inbound Plan','할당·입고 대기 확보를 차수 배정 대기로 옮김. 기다릴 입고 예정이 없고 고객이 동의함 (IC-179 A, IC-181 A). 원인은 처리 키 접두어로 가른다 (IC-175 A)')),
  'RELEASE_REASON_CD': vals(
    ('PAYMENT_EXPIRED','결제 만료','Payment Expired','주문 3-4 A'),
-   ('PAYMENT_FAILED','결제 실패','Payment Failed',''),
+   ('PAYMENT_FAILED','결제 실패','Payment Failed','PG 승인 실패·결제 취소 (주문 `PAYMENT_FAILED`)'),
+   ('REPLACED_BY_NEW_ORDER','새 주문으로 대체','Replaced by New Order','같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문이 만료됨 (주문 `REPLACED_BY_NEW_ORDER`, OC-69 B, IC-183 A)'),
    ('ORDER_CANCELED','주문 취소','Order Canceled','작업 중 취소는 WMS 작업 취소 확인 뒤 해제 (4-7 A)'),
    ('GIFT_OPTION_CHANGED','선물 옵션 변경','Gift Option Changed','선물 수락 때 옵션 변경. 새 SKU 현재고를 먼저 잡고, 원래 행을 종결한 뒤 새 확보 행을 만든다(진행 중 확보 UK 때문, 4-9 A, IC-151 A)'),
-   ('OUT_OF_STOCK','결품','Out of Stock','출고 때 실물이 모자라고 기다릴 입고 예정이 없으며, 결제 대기이거나 고객이 차수 배정 대기에 동의하지 않음(1차는 늘 결품) (4-8 B, IC-179 A, IC-180 A)'),
-   ('SUPPLY_UNAVAILABLE','공급 곤란','Supply Unavailable','예약 판매의 다음 차수가 없거나 차수가 취소됨. 결제를 마친 확보는 고객이 차수 배정 대기에 동의하지 않을 때 (5-9 A, IC-179 A)'),
-   ('INBOUND_PLAN_WAIT_EXPIRED','차수 배정 대기 만료','Inbound Plan Wait Expired','차수 배정 대기 기한까지 입고 예정이 생기지 않음. 일 배치가 해제하고 환급 (IC-180 A)')),
+   ('OPTION_CHANGED','출고 전 옵션 변경','Option Changed Before Shipment','출고 요청 전에 같은 가격의 다른 옵션으로 바꿈 (주문 OC-21 A). 선물 옵션 변경과 같은 순서: 새 SKU 현재고를 먼저 잡고, 원래 행을 종결한 뒤 새 확보 행을 만든다. 처리 이력에 대체 확보 필수 (IC-182 A)'),
+   ('GIFT_REJECTED','선물 거절','Gift Rejected','받는 사람이 선물을 거절해 주문이 취소됨 (주문 `GIFT_REJECTED`, IC-186 B)'),
+   ('GIFT_TIMEOUT','선물 입력 기한 경과','Gift Timeout','받는 사람이 기한까지 배송지를 입력하지 않아 주문이 취소됨 (주문 `GIFT_TIMEOUT`, IC-186 B)'),
+   ('OUT_OF_STOCK','결품','Out of Stock','출고 때 실물이 모자라고 기다릴 입고 예정이 없으며, 결제 대기이거나 고객이 차수 배정 대기에 동의하지 않음(1차는 늘 결품). 피킹 결품·실사 결품은 처리 키 접두어 `DLV_PICK:`, `WMS_COUNT:`로 가른다 (4-8 B, IC-179 A, IC-180 A, IC-187 A)'),
+   ('SHIPMENT_REQUEST_CANCELED','출고 요청 취소','Shipment Request Canceled','주문 없는 출고 요청(교환·사고·반송·출고 누락 재발송, 비주문 출고)이 출고 전에 취소됨. 교환 철회인지 협찬 취소인지는 출고 요청 원인 코드로 본다 (4-10 A, IC-184 A)'),
+   ('SUPPLY_UNAVAILABLE','공급 곤란','Supply Unavailable','예약 판매의 다음 차수가 없거나 차수가 취소됨. 결제를 마친 확보는 고객이 차수 배정 대기에 동의하지 않을 때 (5-9 A, IC-179 A). 차수 취소인지 입고 수량 부족인지는 해제 이력의 처리 전 입고 예정 상태로 본다 (IC-187 A)'),
+   ('INBOUND_PLAN_WAIT_EXPIRED','차수 배정 대기 만료','Inbound Plan Wait Expired','차수 배정 대기 기한까지 입고 예정이 생기지 않음. 일 배치가 해제하고 환급 (IC-180 A)'),
+   ('ADMIN_CORRECTION','관리자 정정','Administrator Correction','내부 대사 ②③이나 원천 대조에서 찾은 잘못 남은 확보를 관리자가 정리함 (8-3 A). 처리 키는 `RECON:{재고 예외 ID}:`로 시작한다 (IC-185 A)')),
  'INBOUND_PLAN_STATUS_CD': vals(
    ('PLANNED','예정','Planned',''),
    ('PARTIALLY_RECEIVED','일부 입고','Partially Received','도착 수량이 예정보다 적음. 남은 수량은 다음 차수에 합치거나 취소 (6-3 B, 5-9 A)'),
@@ -1225,7 +1232,7 @@ CODE_PHASE.update({('STOCK_LEDGER_REASON_CD', 'DEFECT_TRANSFER'): '1차 (보류�
                    ('STOCK_COMMITMENT_STATUS_CD', 'RESERVED_INBOUND'): '2차', ('STOCK_COMMITMENT_STATUS_CD', 'WAITING_INBOUND_PLAN'): '2차',
                    ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'TO_WAITING_INBOUND_PLAN'): '2차', ('RELEASE_REASON_CD', 'INBOUND_PLAN_WAIT_EXPIRED'): '2차'})
 PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 컬럼': '1차',
-           '확보 처리 이력 파티션': '1차',
+           '확보 처리 이력 파티션': '1차', '확보 처리 이력 메모': '1차',
            '수량 타입': '1차', '운영 DB 에디션': '1차'}
 # 다른 도메인 문서에서 오는 값. 재고는 외부 업체 값이 없다.
 EXTERNAL_SOURCED = set()
@@ -1237,6 +1244,7 @@ CONFIRM = [
  ('예외 다시 찾기와 행 버전', '배치가 확인 중 예외를 다시 찾아 마지막 실행 ID·수량을 고칠 때도 `ROW_VER`를 1 늘린다는 제안. 그 사이 관리자가 같은 행을 처리하면 관리자 쪽이 다시 읽는다 (IC-66 C, IC-68 C).', '`INV_STOCK_EXCEPTION`'),
  ('기초 재고 사유 (사은품·운영자재)', '판매 상품 원장의 기초 재고는 IC-82 A~IC-84 A로 정했다(`OPENING_STOCK`). 사은품·운영자재 원장에도 같은 사유를 둘지는 각 원장 검토 때 정한다.', '`INV_FREEBIE_LEDGER`, `INV_SUPPLY_LEDGER`'),
  ('보류 건 갱신 순서', '보류 설정·해제는 현재고 행을 먼저 UPDATE하고 보류 건 행을 고친다는 제안(여러 품목 잠금 순서 4-12 A와 맞춤).', '`INV_STOCK_HOLD`'),
+ ('확보 처리 이력 메모', '관리자 정정(IC-185 A)은 사람이 판단한 해제라 메모가 필요한데 확보 처리 이력에 메모 컬럼이 없다. 확보 처리 이력을 검토할 때 메모 컬럼과 필수 조건을 정한다.', '`INV_STOCK_COMMITMENT_EVENT`'),
  ('확보 처리 이력 파티션', 'INTERVAL 참조 파티션(12c부터)으로 확보 파티션과 함께 제거한다는 제안. 전역 UK(처리 키)는 제거 때 `UPDATE GLOBAL INDEXES` (IC-10 B).', '`INV_STOCK_COMMITMENT_EVENT`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
  ('사은품 확보와 잠금 순서', '주문 트랜잭션에서 판매 상품 현재고 행(ID 오름차순, 4-12 A)을 모두 고친 뒤 사은품 현재고를 고친다는 제안. 사은품은 0행이어도 되돌리지 않는다 (5-6 A).', '`INV_FREEBIE_STOCK`'),
