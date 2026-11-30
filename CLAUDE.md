@@ -55,10 +55,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - ERD: `python3 tools/pdfgen/erd/erd.py` (mmd 7개와 drawio 1개를 한 번에 만든다). 생성 날짜가 모든 파일에 찍혀 다른 도메인 파일도 날짜 줄이 바뀐다. FK·테이블이 바뀌지 않아 날짜 줄만 바뀌었으면(`git diff -U0`로 확인) 커밋하지 않고 HEAD로 되돌린다 (한글 파일 되돌리는 방법은 아래 "PDF 출력과 작업 환경").
   - 다른 세션이 다른 도메인 ERD를 고치고 있을 때 (2026-12-01): mmd 전체와 drawio를 저장 → `erd.py` 실행 → 내 도메인의 `<diagram id="…-summary">`만 저장본에 끼워 넣음 → 내 도메인 mmd만 남기고 나머지 mmd를 되돌린다.
   - `erd.py`와 `overview/counts.py`는 6개 도메인 `data.py`를 모두 읽으므로 다른 세션이 고치는 파일의 문법 오류로 멈출 수 있다(2026-12-01 `prd/data.py`). 그 파일은 고치지 않는다. FK와 상자 위치가 그대로이고 이름만 바뀌었으면 내 도메인 mmd와 drawio 페이지에서 이름만 바꾸고, 생성기가 다시 돌 때 확인한다.
+  - 다른 도메인에 새 테이블이 생겼는데 그 `erd_*.py`의 `POS`가 아직 없어도 assert로 멈춘다 (2026-12-01 상품 `PRD_STYLE_CONTENT`). 그동안 다른 도메인의 drawio 쪽은 다시 만들 수 없으니 기존 판을 그대로 둔다.
 - 검증: `swift tools/pdfgen/util/pdf2txt.swift <pdf> <txt>`(출력 경로 필수)로 이전 PDF와 텍스트를 비교하고, `swift tools/pdfgen/util/pg.swift <pdf> [<쪽> <png>]`로 쪽수와 쪽 모양을 본다. 합친 PDF(`merge.swift` 결과)는 한글이 추출되지 않으니 합치기 전 PDF로 비교한다. `pg.swift`에 없는 쪽 번호를 주면 프로그램이 멈추지만 해는 없다.
 - drawio 확인: `/Applications/draw.io.app/Contents/MacOS/draw.io -x -f png -p <쪽> -s 1 -o <png> docs/drawio/전체_ERD.drawio`로 쪽 이미지를 뽑아 까마귀발과 선 겹침을 본다 (쪽 번호는 1부터, 5 결제, 6 배송, 7 재고). mmd 텍스트로는 겹침을 알 수 없다.
 - drawio는 생성기 출력이 기준이다. draw.io 앱에서 저장하면 형식만 바뀌어 수천 줄 diff가 생기고, 앱에서 옮긴 위치는 다시 생성하면 사라진다. 남길 배치는 `POS`·`ROUTE`에 적는다.
 - 지시 규칙: `python3 tools/pdfgen/rules/rules.py <출력.html>` → `docs/pdf/지시규칙/DB설계_지시규칙_1-8.pdf`. 공통 규칙이 바뀌면 `docs/db/00_conventions.md`와 함께 고친다.
+- 상품 재빌드 (컬럼·결정·정책을 고친 뒤): 회원 `cmm/cmm.py`(→ `code_ids.json`) → `prd/cmm.py <출력> <code_ids.json>` → `prd/render.py <폴더>` → `prd/col_review.py` → `policy/render_domain.py prd_content` → `axes/gen.py prd` → `overview/gen.py` → `overview/counts.py` → 테스트 데이터. 1차 판 PDF는 없다.
 - 테이블·컬럼 수 요약표: `python3 tools/pdfgen/overview/counts.py <출력.html>` → `docs/pdf/테이블_컬럼/6개도메인_테이블_컬럼_수.pdf`. 숫자는 각 도메인 `data.py`와 차수 목록(`PHASE`)에서 세므로, 테이블·컬럼·차수가 바뀌면 다시 돌린다.
 - 배송 결정을 하나 더하면 숫자·범위(DC-1~DC-n)를 함께 고칠 곳: 이 파일의 진행 상황 줄, README 두 곳, `overview/gen.py`, `docs/진행메모.md`, `policy/dlv_content.py`의 `META`·`EFFECT`, `screen/admin_delivery.html` 쪽 메타, `dlv/data.py` 머리 주석과 해당 테이블 `basis`. 결정 수·컬럼 수·코드 값 수는 `render.py` 출력과 `CODES` 합계로 확인한다.
 - 재고 결정을 하나 더하면: 결정 원문을 `python3 tools/pdfgen/inv/add_decision.py <결정.txt> [<변경안내.txt>]`로 `inv/decision.py`에 더한다 (입력 형식은 스크립트 머리 주석). 함께 고칠 곳: 이 파일의 진행 상황 줄, README의 `inv/` 행, `overview/gen.py`(결정 수와 IC 범위 두 곳, 컬럼 수), `policy/inv_content.py`의 `META`·`EFFECT`(IC-1~IC-n 두 곳), `docs/진행메모.md` 재고 절(결정 수, 추천과 다른 결정, 변경 안내 목록, IC 기록 한 줄), `inv/decision.py` 머리 주석. 그 뒤 아래 재고 재빌드를 돌린다.
@@ -85,7 +87,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 도메인을 가로지르는 문서: `axes/`(6개 도메인 축별 설계 패턴, 재고는 축 요약판 `--compact`도), `overview/`(전체 개요), `glossary/`(DB·업무 용어집), `rules/`(지시 규칙), `decision_change/`(회원·선행 결정 변경 안내 쪽), `screen/`(화면 와이어프레임, HTML 원본을 직접 고침).
 - 빠뜨리기 쉬운 것:
   - `erd_*.py`는 상자 위치 `POS`와 꺾는 선 `ROUTE`를 직접 적는다. 테이블을 추가하면 `POS`에 넣는다 (없으면 assert 오류).
-    - 1:1은 PK가 그 FK 컬럼 하나뿐일 때(공유 PK)만 그린다. 복합 PK의 한 컬럼은 1:N이다 (배송 운송장 상품, 결제 차감 기록에서 잘못 그려졌던 원인, 2026-11-27 수정).
+    - 1:1은 PK가 그 FK 컬럼 하나뿐일 때(공유 PK)만 그린다. 복합 PK의 한 컬럼은 1:N이다 (배송 운송장 상품, 결제 차감 기록에서 잘못 그려졌던 원인, 2026-11-27 수정). 주문 `erd_ord.py`와 상품 `erd_prd.py`(`ONE`, 2026-12-01)도 같은 기준으로 1:1을 그린다.
     - 배송·결제 `ROUTE`: 키에 컬럼을 넣으면(자식, 부모, 컬럼) 같은 쌍의 FK를 합치지 않고 따로 그린다. 값의 세 번째 항목은 선 이름 위치(숫자 = 선에서 떨어진 거리, (x, y) = 선 위 위치와 거리). 방향이 반대인 FK 두 개나 같은 쌍의 FK 두 개는 위아래로 나눠야 까마귀발이 이름에 가리지 않는다.
   - 결제·배송은 파티션 제거(ORA-02266)를 막지 않도록 다른 도메인 ID를 `ref()`(FK 없이 인덱스만)로 두고, ERD는 이를 그리지 않는다.
   - 정책명세 조문 본문에 조 번호를 직접 쓰지 않는다 (조를 더하면 번호가 밀림).
@@ -94,6 +96,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 회원 정의서의 코드 값 행: CHECK 없이 `cmm/cmm.py`에만 값이 있는 컬럼은 `cmm.py`가 함께 쓰는 `code_values.json`을 `cols/render.py`가 읽어 그린다. 은행·카드사·시도·시군구(`CMM_BIG`)는 참조 행 한 줄. 그래서 `cols/render.py`보다 `cmm.py`를 먼저 돌린다 (2026-11-30).
   - 상품 관리 분류 값(대·중·소)은 `prd/data.py`의 `CATEGORY_TREE`·`CATEGORY_SEED`가 단일 출처다. 정의서 13-3~13-5 값 행과 테스트 데이터(`testdata/rows.py`)가 함께 읽으므로 고치면 둘 다 다시 만든다 (PC-87~PC-92).
   - 확정 그룹에 나중에 더한 컬럼은 `UNCONFIRMED_COLS`에 넣어 확정 칸을 비운다 (재고, 주문 OC-124 C).
+  - 테이블을 1:1로 나눌 때 (2026-12-01 회원 C-168, 상품 PC-93, 주문 OC-130 정리):
+    - 규칙 5 예외는 네 곳에 적는다: 이 파일 규칙 5, `rules/rules.py`의 변경 사항 상자와 예외 문장, `glossary/gen.py`의 "공유 PK" 항목. 주문 분리 때 `rules.py`를 빠뜨렸다.
+    - `testdata/gen.py`는 테이블에 없는 키를 오류 없이 버린다. 옮긴 컬럼 값은 `rows.py`에서 `r.pop(k)`로 새 테이블 행을 만들어 옮긴다 (`_ELIG`·`_SETG`·`_CONTENT`). 안 하면 값이 조용히 사라진다.
+    - 옮긴 컬럼을 `원래테이블.컬럼`으로 가리키는 설명을 `tools`, `docs/db`, 진행메모, 이 파일 전체에서 찾아 고친다 (상품 분리 뒤 4곳이 남았었다). 결정 원문(`col_review.py`, `*_decision/`)은 당시 기록이라 고치지 않는다.
   - 주문 `ord/data.py`의 `CODES`는 컬럼 이름이 키라 같은 이름의 코드 컬럼(`SALES_CHANNEL_CD` 등)은 테이블이 달라도 값 목록 하나를 함께 쓴다. 뜻이 다른 코드 컬럼은 이름을 다르게 짓는다 (상태 이력 `STATUS_CHANGE_REASON_CD`와 주문 처리 기록 `CHANGE_REASON_CD`).
   - 렌더러 f 문자열 안에 중괄호를 두 번 쓰면(`{{len(PHASE)}}`) 값 대신 글자가 그대로 찍힌다 (2026-11-30 주문·결제 정의서 사례).
   - 1차 판(`--phase1`)은 2차 테이블을 빼고 그리므로 확정 목록 검사(assert)는 전체 테이블 기준으로 한다. 확정한 테이블이 2차가 되면 실패한다 (2026-11-30 재고 1차-9 B 사례).
@@ -342,7 +348,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 저장소 구조
 
 - `docs/pdf/결정/`: 결정 하나당 PDF 하나. `차수결정/`은 1차 범위 질문 8개(`tools/pdfgen/scope/build.py`, 원문 `scope/decision.txt`) (당시 선택지·장단점 표, 고른 안은 파란 행, 사용자 답변, 충돌 확인·변경 과정). `선행결정/`, `회원결정/`, `상품결정/`, `주문결정/`·`결제결정/`(`*_NN-NN_제목.pdf`, 분야-순번), `배송결정/`(`배송결정_<번호>_제목.pdf`, DC는 두 자리), `재고결정/`(`재고결정_NN-NN_제목.pdf`, 테이블 단계 `재고결정_T-NN_제목.pdf`, 컬럼 검토 `재고결정_IC-NN_제목.pdf`). 개수는 진행 상황 절에 있다.
-  - 나중에 바뀐 결정은 첫 쪽에 변경 안내가 있다: 회원결정 26개와 선행결정 3·5·14·15번(원본 커밋 PDF 앞에 붙임), 주문결정 5-5, 9-2, 3-6, 4-4, 6-4, 7-3, 3-9, 4-6, 결제결정 4-3, 10-1, 배송결정 DC-27, DC-29, DC-30, DC-49, DC-51, DC-59, 재고결정(`inv/decision.py`의 `CHANGED`).
+  - 나중에 바뀐 결정은 첫 쪽에 변경 안내가 있다: 회원결정 26개와 선행결정 3·5·14·15번(원본 커밋 PDF 앞에 붙임), 주문결정 5-5, 9-2, 3-6, 4-4, 6-4, 7-3, 3-9, 4-6, 결제결정 4-3, 10-1, 배송결정 DC-27, DC-29, DC-30, DC-49, DC-51, DC-59, 재고결정(`inv/decision.py`의 `CHANGED`). 상품결정은 변경 안내 장치가 없다(`prd_decision/`). M-n·PC-n으로 바뀐 것은 축별 문서(`axes/prd.py`의 `CHG`)에만 남는다.
 - `docs/pdf/설계패턴/`: 전체 개요(`overview/`)와 하위 폴더 3개(2026-11-29 사용자가 나눔): `설계패턴/`(도메인별 설계 패턴 검토본 6개, 2026-11-29 사용자 지시로 형식 통일: 모두 `pattern_shell.py` 틀로 패턴마다 설명·선택지 표·추천·결정, 파일 이름은 `{도메인}도메인_설계패턴_{패턴 수}.pdf`), `설계패턴_축별/`(축별 정리본 6개, `axes/`), `축별/`(`*_N개축.pdf`). `*_N개축.pdf`는 사용자가 받은 외부 정리본이라 덮어쓰지 않는다 (2026-11-29 사용자 지시로 저장소에 올림). 예외: `재고도메인_설계패턴_8개축.pdf`는 외부 정리본이 없어 2026-11-29 사용자 지시("다른 도메인들처럼 3개 pdf")로 `axes/gen.py --compact inv`가 만든 요약판이다. `회원도메인_설계패턴_8개축.pdf`도 2026-11-30 사용자 지시("회원 8개축 pdf도 바꿔")로 외부 정리본(확정 전 추천안 기준)을 `axes/gen.py --compact mbr` 요약판으로 바꿨다(`axes/mbr.py`의 `COMPACT`, 결정이 바뀌면 함께 고침). 재고 축별 정리본은 `재고도메인_설계패턴_축별_69.pdf`(세부 69개 = 축 결정 54 + 다른 결정으로 정해진 15, 결정 뒤 변경은 `inv/decision.py`의 `CHANGED`를 읽음). 세 파일(검토본, 축별, 8개축)의 개수는 같게 둔다. 재고 패턴 검토(축 8개, 세부 66개)는 2026-11-29 사용자 지시로 11-27 대화 원문을 `inv_pattern/gen.py`에 옮겨 `재고도메인_설계패턴_69.pdf`로 만들었다(2026-11-29 사용자 지시로 결정 단계에서 더한 8-9·후속 2개를 세부 표에 넣어 축별 문서와 같은 69개로 맞춤) (세부 표의 "결정" 칸은 `inv/decision.py`에서 읽음).
 - `docs/pdf/테이블_컬럼/`: 도메인별 테이블 이름 검토본(회원은 확정본), 컬럼정의서 검토본, 컬럼 검토 결정 기록. `공통/`은 공통코드 `CMM_CODE`(회원, 상품).
 - `docs/pdf/정책명세/`(조문 형식), `docs/pdf/화면/`(와이어프레임, 고객 화면은 `회원/`, 관리자 화면은 `관리자/`), `docs/pdf/지시규칙/`, `docs/pdf/용어집/`(DB 용어집, 업무 용어집), `docs/pdf/후보테이블/`(2026-11-21 기준 89개, 설계한 도메인은 `테이블_컬럼/`이 기준).
@@ -392,6 +398,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     예외: 저장소에서 관리하는 `tools/pdfgen/scope/decision.txt`(1차 범위 결정 원문)는 걸려도 올린다.
 - 두 계정이 같은 작업 폴더를 쓴다 (2026-11-30): 두 번째 계정은 `wyffashion` 별칭(`CLAUDE_CONFIG_DIR=~/.claude-account2 claude`)으로 실행하고, 이 프로젝트의 대화 기록·메모리 폴더는 `~/.claude/projects/` 쪽으로 링크해 공유한다.
   - 다른 세션이 고치는 파일은 건드리지 않는다. 시작할 때와 커밋 전에 `git status`로 내가 고치지 않은 변경을 확인한다.
+  - 다른 계정 작업을 이어받을 때: 두 계정이 같은 세션 ID를 이어 쓰면 대화가 같은 `~/.claude/projects/<프로젝트>/<세션>.jsonl`에 섞인다(파일 이력은 `~/.claude-account2/file-history/<세션>/`). jsonl에서 시각 순으로 그 작업의 마지막 사용자 지시와 마지막 도구 호출을 찾아 어디서 멈췄는지 본다 (2026-12-01 상품 PC-93~PC-104는 ERD `POS` 단계에서 멈춤).
   - "이 계정에서 한 것만 커밋": 내 파일만 경로를 지정해 `git add`한다. 한 파일에 두 세션 변경이 섞였으면 내 부분만 남긴 내용을 `git hash-object -w --stdin`으로 만들고 `git update-index --cacheinfo 100644 <해시> <경로>`로 스테이징한다(작업 폴더 파일은 그대로). 다른 세션이 파일을 옮겼으면 HEAD의 README가 가리키는 경로에 넣는다.
 - 푸시: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`
 - 커밋 메시지는 한국어로 쓰고 끝에 `Co-Authored-By` 줄을 붙인다.
