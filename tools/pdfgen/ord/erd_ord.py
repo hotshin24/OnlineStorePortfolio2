@@ -22,9 +22,10 @@ def _cols(t): return [c for g, x in t['cols'] for c in x]
 # 관계: (자식, FK 컬럼, 부모, 필수 여부, 1:1 여부)
 RELS = []
 for t in O.T:
+    pks = [c[0] for c in _cols(t) if re.search(r'(^|, *)PK\b', c[6])]
     for c in _cols(t):
         p = _fk(c)
-        if p: RELS.append((t['t'], c[0], p, c[4] == 'N', 'PK' in c[6]))
+        if p: RELS.append((t['t'], c[0], p, c[4] == 'N', pks == [c[0]]))  # 1:1은 PK가 그 FK 컬럼 하나뿐일 때만 (공유 PK)
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
 REF = [('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_HIST_ID', 'PRD_DISPLAY_CONTENT_HIST'),
        ('ORD_ORDER_ITEM_STATUS_HIST', 'CLAIM_ID', 'CLM_CLAIM'),
@@ -122,7 +123,8 @@ def summary_cells():
         cells.append(f'<mxCell id="{vid[n]}" value="{esc(label)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
     merged = {}
     for ch, col, p, req, one in RELS:
-        m = merged.setdefault((ch, p), [[], False, False]); m[0].append(col); m[1] = m[1] or req; m[2] = m[2] or one
+        m = merged.setdefault((ch, p), [[], req, one]); m[0].append(col)
+        assert (m[1], m[2]) == (req, one), ('필수·1:1 여부가 다른 FK를 한 선에 합치지 않는다', ch, p)
     base = 'endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;'
     for (ch, p), (cols, req, one) in merged.items():
         end = 'ERmandOne' if req else 'ERzeroToOne'

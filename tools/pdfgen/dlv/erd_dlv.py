@@ -135,7 +135,8 @@ def summary_cells():
     merged = {}
     for ch, col, p, req, one in RELS:  # 같은 (자식, 부모) FK는 선 하나로 합친다. ROUTE에 (자식, 부모, 컬럼) 키가 있으면 따로 그린다.
         k = (ch, p, col) if (ch, p, col) in ROUTE else (ch, p, None)
-        m = merged.setdefault(k, [[], False, False]); m[0].append(col); m[1] = m[1] or req; m[2] = m[2] or one
+        m = merged.setdefault(k, [[], req, one]); m[0].append(col)
+        assert (m[1], m[2]) == (req, one), ('필수·1:1 여부가 다른 FK를 한 선에 합치지 않는다. ROUTE에 (자식, 부모, 컬럼)으로 따로 적는다', k)
     base = 'endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;'
     for (ch, p, kc), (cols, req, one) in merged.items():
         end = 'ERmandOne' if req else 'ERzeroToOne'

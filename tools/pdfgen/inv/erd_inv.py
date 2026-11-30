@@ -107,10 +107,10 @@ ROUTE = {
     ('INV_STOCK', 'WMS_WAREHOUSE'): ([(200, 545), (200, 429)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.5;'),
     ('INV_FREEBIE_STOCK', 'WMS_FREEBIE_ITEM'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     ('INV_SUPPLY_STOCK', 'WMS_SUPPLY_ITEM'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
-    ('INV_STOCK_EXCEPTION', 'INV_FREEBIE_STOCK'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('INV_STOCK_EXCEPTION', 'INV_FREEBIE_STOCK'): ([], 'exitX=1;exitY=0.4;entryX=0;entryY=0.4;'),
     ('INV_STOCK_EXCEPTION', 'INV_SUPPLY_STOCK'): ([(2060, 406), (2060, 580)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.75;'),
     ('INV_INBOUND_PLAN', 'INV_SUPPLY_STOCK'): ([], 'exitX=1;exitY=0.2;entryX=0;entryY=0.2;'),
-    ('INV_INBOUND_PLAN', 'INV_FREEBIE_STOCK'): ([(1788, 470), (2120, 470), (2120, 395)], 'exitX=0.9;exitY=0;entryX=0;entryY=0.6;'),
+    ('INV_INBOUND_PLAN', 'INV_FREEBIE_STOCK'): ([(1788, 470), (2120, 470), (2120, 409)], 'exitX=0.9;exitY=0;entryX=0;entryY=0.85;'),
     ('INV_FREEBIE_LEDGER', 'INV_FREEBIE_STOCK'): ([(2610, 329), (2610, 374)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.25;'),
     ('INV_FREEBIE_MONTHLY_SNAPSHOT', 'INV_FREEBIE_STOCK'): ([(2630, 449), (2630, 404)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.75;'),
     ('INV_SUPPLY_LEDGER', 'INV_SUPPLY_STOCK'): ([(2610, 525), (2610, 550)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.25;'),
@@ -141,7 +141,7 @@ def summary_cells():
     cells.append(f'<mxCell id="ptitle" value="{esc("재고 도메인 (INV) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {len(BY)}개, 물리명 7개는 T-10 A에서 고른 안, 나머지 10개는 후보, 확정은 현재고 1개 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 예정 참조 (WMS 테이블이 정해지면 FK)')
-    cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="2200" height="30" as="geometry"/></mxCell>')
+    cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1960" height="40" as="geometry"/></mxCell>')
     lx = -260
     for gi, (g, ns) in enumerate(GROUPS):
         fill, stroke = GRP_COLOR[gi % len(GRP_COLOR)].split('|')
@@ -163,7 +163,8 @@ def summary_cells():
     merged = {}
     for ch, col, p, req, one in RELS:  # 같은 (자식, 부모) FK는 선 하나로 합친다. ROUTE에 (자식, 부모, 컬럼) 키가 있으면 따로 그린다.
         k = (ch, p, col) if (ch, p, col) in ROUTE else (ch, p, None)
-        m = merged.setdefault(k, [[], False, False]); m[0].append(col); m[1] = m[1] or req; m[2] = m[2] or one
+        m = merged.setdefault(k, [[], req, one]); m[0].append(col)
+        assert (m[1], m[2]) == (req, one), ('필수·1:1 여부가 다른 FK를 한 선에 합치지 않는다. ROUTE에 (자식, 부모, 컬럼)으로 따로 적는다', k)
     base = 'endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;'
     for (ch, p, kc), (cols, req, one) in merged.items():
         end = 'ERmandOne' if req else 'ERzeroToOne'

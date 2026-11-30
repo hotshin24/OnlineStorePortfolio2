@@ -198,6 +198,12 @@ def mmd_summary():
     return '\n'.join(L) + '\n'
 
 SW, SH = 290, 58
+# 필수 여부가 다른 FK를 나란히 그릴 위치: (자식, 부모, 필수 여부) → (나가고 들어가는 위치, 선 이름 위치 -1~1)
+SPLIT = {
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_GRADE', True): ('exitX=0.3;exitY=0;entryX=0.3;entryY=1;', 0),
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_GRADE', False): ('exitX=0.7;exitY=0;entryX=0.7;entryY=1;', 0),
+}
+
 def summary_positions():
     grp = {n: gi for gi, (g, ns) in enumerate(TABLE_GROUPS) for n in ns}
     left = [n for n in TABLE_GROUPS[0][1] if n != 'MBR_MEMBER'] + TABLE_GROUPS[1][1]
@@ -241,14 +247,13 @@ def drawio_summary_page():
             st = 'rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#555555;fontSize=12;'
         cells.append(f'<mxCell id="{vid[n]}" value="{esc(label)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
     # 같은 (자식, 부모) FK는 선 하나로 합치고, 반대 방향 쌍은 휘어서 겹치지 않게 한다
+    # 같은 (자식, 부모) FK는 선 하나로 합친다. 필수 여부가 다르면 합치지 않고 SPLIT 위치로 나란히 그린다 (2026-11-30)
     merged = {}
     for ch, col, p, req, o2o in RELS:
-        k = (ch, p)
-        if k in merged:
-            m = merged[k]; m[0].append(col); m[1] = m[1] or req
-        else:
-            merged[k] = [[col], req, o2o]
-    for (ch, p), (cols, req, o2o) in merged.items():
+        m = merged.setdefault((ch, p, req), [[], o2o]); m[0].append(col)
+    pairs = {}
+    for ch, p, req in merged: pairs.setdefault((ch, p), []).append(req)
+    for (ch, p, req), (cols, o2o) in merged.items():
         start = 'ERzeroToOne' if o2o else 'ERmany'
         end = 'ERmandOne' if req else 'ERzeroToOne'
         dash = '' if req else 'dashed=1;'
@@ -257,12 +262,18 @@ def drawio_summary_page():
             x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
             pts = f'<Array as="points"><mxPoint x="{x1 + w1 / 2:.0f}" y="{y1 + h1 + 60:.0f}"/><mxPoint x="{x2 + w2 / 2:.0f}" y="{y1 + h1 + 60:.0f}"/></Array>'
             dash += 'edgeStyle=orthogonalEdgeStyle;'
-        elif (p, ch) in merged and ch == 'MBR_MEMBER':  # 회원이 참조하는 쪽(기본 배송지, 최근 결제수단)을 휘게
+        elif len(pairs[(ch, p)]) > 1:
+            assert (ch, p, req) in SPLIT, ('필수 여부가 다른 FK는 SPLIT에 위치를 적는다', ch, p, req)
+            extra, lx = SPLIT[(ch, p, req)]
+            dash += extra
+            pts = ''
+        elif any((p, ch, r) in merged for r in (True, False)) and ch == 'MBR_MEMBER':  # 회원이 참조하는 쪽(기본 배송지, 최근 결제수단)을 휘게
             x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
             cx, cy = (x1 + w1 / 2 + x2 + w2 / 2) / 2, (y1 + h1 / 2 + y2 + h2 / 2) / 2
             pts = f'<Array as="points"><mxPoint x="{cx:.0f}" y="{cy - 70:.0f}"/></Array>'
             dash += 'curved=1;'
-        cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow={start};endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;{dash}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
+        lab = f' x="{SPLIT[(ch, p, req)][1]}"' if (ch, p, req) in SPLIT else ''
+        cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow={start};endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;{dash}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1"{lab} as="geometry">{pts}</mxGeometry></mxCell>')
     return cells
 
 def drawio():

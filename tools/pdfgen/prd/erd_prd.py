@@ -71,18 +71,30 @@ GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#e1d5e7|#
 POS = {
     'PRD_STYLE': (1100, 560, 340, 90), 'PRD_STYLE_COLOR': (1120, 860, SW, SH), 'PRD_SKU': (1120, 1120, SW, SH),
     'PRD_BRAND': (450, 380, SW, SH), 'PRD_SEASON': (450, 520, SW, SH), 'PRD_CATEGORY': (450, 660, SW, SH), 'PRD_COLOR': (450, 860, SW, SH),
-    'PRD_STYLE_FABRIC': (1850, 180, SW, SH), 'PRD_STYLE_FUNCTIONAL_CLAIM': (1850, 320, SW, SH), 'PRD_PRICE_HIST': (1850, 460, SW, SH), 'PRD_PRICE_CHANGE_REQUEST': (2450, 460, SW, SH),
+    'PRD_STYLE_FABRIC': (1850, 180, SW, SH), 'PRD_STYLE_FUNCTIONAL_CLAIM': (1850, 320, SW, SH), 'PRD_PRICE_HIST': (1850, 460, SW, SH), 'PRD_PRICE_CHANGE_REQUEST': (2550, 460, SW, SH),
     'PRD_STYLE_RELATION': (1850, 600, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (1850, 740, SW, SH), 'PRD_STYLE_MEDIA': (1850, 900, SW, SH),
     'PRD_FABRIC': (2450, 180, SW, SH), 'PRD_SALES_DAILY_STAT': (1850, 1120, SW, SH), 'PRD_SEARCH_INDEX_OUTBOX': (1850, 1300, SW, 70),
-    'ADM_USER': (2450, 320, SW, SH), 'MBR_PREFERENCE': (-150, 660, SW, SH),
+    'ADM_USER': (2550, 320, SW, SH), 'MBR_PREFERENCE': (-150, 660, SW, SH),
     'MBR_WISHLIST_ITEM': (450, 1010, SW, SH), 'MBR_RECENTLY_VIEWED_ITEM': (450, 1150, SW, SH),
     'MBR_RESTOCK_NOTIFICATION_REQUEST': (450, 1290, SW, SH)
 }
 
-# 다른 선을 가로지르지 않게 꺾어 그리는 관계: (자식, 부모) → (꺾는 점, 추가 스타일)
+# 다른 선을 가로지르지 않게 꺾어 그리는 관계: (자식, 부모[, 필수 여부]) → (꺾는 점, 추가 스타일[, 선 이름 위치 (선 위 위치 -1~1, 거리)])
+# 필수 여부가 다른 FK는 한 선으로 합치지 않는다 (2026-11-30, 필수 FK와 NULL 허용 FK를 한 선에 그리면 모두 필수로 읽힘). 키에 필수 여부를 넣어 따로 배치한다.
 ROUTE = {
-    ('PRD_STYLE', 'ADM_USER'): ([(1270, 100), (2820, 100), (2820, 349)], 'exitX=0.5;exitY=0;entryX=1;entryY=0.5;'),
-    ('PRD_PRICE_HIST', 'PRD_SKU'): ([(2300, 489), (2300, 1060), (1380, 1060)], 'exitX=1;exitY=0.5;entryX=0.867;entryY=0;'),
+    ('PRD_STYLE', 'ADM_USER'): ([(1270, 100), (2920, 100), (2920, 349)], 'exitX=0.5;exitY=0;entryX=1;entryY=0.5;'),
+    ('PRD_PRICE_HIST', 'PRD_SKU'): ([(2250, 515), (2250, 1060), (1380, 1060)], 'exitX=1;exitY=0.95;entryX=0.867;entryY=0;'),
+    ('PRD_PRICE_HIST', 'ADM_USER'): ([(2400, 466), (2400, 349)], 'exitX=1;exitY=0.1;entryX=0;entryY=0.5;', (0.4, 0)),
+    ('PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST', True): ([], 'exitX=1;exitY=0.45;entryX=0;entryY=0.45;', (-0.45, 0)),
+    ('PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST', False): ([], 'exitX=1;exitY=0.75;entryX=0;entryY=0.75;', (0.45, 0)),
+    ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),
+    ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
+    ('PRD_PRICE_HIST', 'PRD_STYLE_COLOR'): ([], '', (0.5, 0)),
+}
+# 자기 참조 고리: 테이블 → (꺾는 점, 나가고 들어가는 위치)
+SELF = {
+    'PRD_STYLE': ([(1134, 710), (1202, 710)], 'exitX=0.1;exitY=1;entryX=0.3;entryY=1;'),
+    'PRD_PRICE_HIST': ([(1940, 425), (2060, 425)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
 }
 
 def summary_cells():
@@ -115,24 +127,29 @@ def summary_cells():
             st = 'rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#555555;fontSize=12;'
         cells.append(f'<mxCell id="{vid[n]}" value="{esc(label)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
     merged = {}
-    for ch, col, p, req in RELS:
-        m = merged.setdefault((ch, p), [[], False]); m[0].append(col); m[1] = m[1] or req
-    for (ch, p), (cols, req) in merged.items():
+    for ch, col, p, req in RELS:  # 같은 (자식, 부모)라도 필수 여부가 다르면 따로 그린다
+        merged.setdefault((ch, p, req), []).append(col)
+    pairs = {}
+    for ch, p, req in merged: pairs.setdefault((ch, p), []).append(req)
+    for (ch, p, req), cols in merged.items():
+        if len(pairs[(ch, p)]) > 1: assert (ch, p, req) in ROUTE, ('필수 여부가 다른 FK는 ROUTE에 따로 적는다', ch, p, req)
         end = 'ERmandOne' if req else 'ERzeroToOne'
         st = '' if req else 'dashed=1;'
-        pts = ''
-        if ch == p:  # 자기 참조 (첫 세대 스타일)
-            x, y, w, h = POS[ch]
-            pts = f'<Array as="points"><mxPoint x="{x + w + 60}" y="{y + h / 2:.0f}"/><mxPoint x="{x + w + 60}" y="{y - 50}"/><mxPoint x="{x + w - 60}" y="{y - 50}"/></Array>'
-            st += 'edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0.8;entryY=0;'
-        elif (ch, p) in ROUTE:
-            ps, extra = ROUTE[(ch, p)]
+        pts, lab = '', ''
+        r = ROUTE.get((ch, p, req)) or ROUTE.get((ch, p))
+        if ch == p:  # 자기 참조
+            ps, extra = SELF[ch]
             pts = '<Array as="points">' + ''.join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in ps) + '</Array>'
+            st += 'edgeStyle=orthogonalEdgeStyle;' + extra
+        elif r:
+            ps, extra = r[0], r[1]
+            if ps: pts = '<Array as="points">' + ''.join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in ps) + '</Array>'
             st += extra
-        elif (p, ch) in merged and ch in ('PRD_STYLE', 'PRD_STYLE_COLOR'):  # 스타일이 참조하는 쪽(현재 적용 가격 행)은 휘게
+            if len(r) > 2: lab = f' x="{r[2][0]}" y="{r[2][1]}"'
+        elif (p, ch, True) in merged or (p, ch, False) in merged and ch in ('PRD_STYLE', 'PRD_STYLE_COLOR'):  # 스타일이 참조하는 쪽(현재 적용 가격 행)은 휘게
             x1, y1, w1, h1 = POS[ch]; x2, y2, w2, h2 = POS[p]
             cx, cy = (x1 + w1 / 2 + x2 + w2 / 2) / 2, (y1 + h1 / 2 + y2 + h2 / 2) / 2
             pts = f'<Array as="points"><mxPoint x="{cx:.0f}" y="{cy - 70:.0f}"/></Array>'
             st += 'curved=1;'
-        cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow=ERmany;endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;{st}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
+        cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow=ERmany;endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;{st}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1"{lab} as="geometry">{pts}</mxGeometry></mxCell>')
     return cells
