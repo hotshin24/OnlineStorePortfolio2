@@ -22,7 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **공통:** 선행 결정 17개와 공통 결정 확정. 법률 검토는 도메인별 PDF 6개 (`docs/pdf/법률검토/`, 로컬 전용).
 - **1차 범위 (2026-11-28):** 코드로 처음 구현할 범위부터 컬럼을 확정한다. 1차 테이블 38개, 컬럼 1,286개(회원 8, 상품 11, 주문 3, 결제 6, 재고 4, 배송 6, 2026-11-30 1차-9 B로 49개에서 11개를 2차로, 주문 OC-124 C로 컬럼 +2) + 공통·관리자 최소 설계. 고객 취소·반품·교환과 입고 예정, 장바구니, 회원 배송지, 배송 추적은 2차. 1차 흐름이 쓰는 컬럼과 바꾸기 비싼 것(키, 파티션 키, NOT NULL·기본값, 상태 코드, 여러 컬럼 CHECK, 암호화·해시)만 1차에 확정하고, 정의서에는 확정 칸 옆에 차수 칸을 따로 둔다(2026-11-30 6개 도메인 모두 넣음. 차수는 각 `data.py`(회원은 `cols/order.py`)의 `PHASE`·`PHASE_COL`이 정하고, 1차 테이블만 모은 1차 판 PDF는 회원·재고만 있다). 부모가 2차 이후 테이블인 FK는 컬럼 1차, FK 제약은 그 차수(1차-6 A). 1차분을 마치면 가상 데이터로 채운다(포트폴리오라 실제 데이터 없음). 테이블 목록, 질문 4개 답, 남은 일은 `docs/진행메모.md` "1차 범위".
-- **회원 (MBR):** 결정 1~47, 컬럼 검토 C-1~C-157 (새 질문은 C-158부터). 테이블 25개(물리명 확정), 컬럼 506개, 코드 그룹 34개. 1차 테이블 8개(1차-9 B), 1차 판 253개 컬럼(그중 "1차 생성 (2차 사용)" 75개). 탈퇴 1차, 휴면 2차(C-120 A). 다음: 휴면·탈퇴 그룹 확정 (C-157 B로 사용자가 정의서를 본 뒤 지시), 1차 테이블 10개 확정 검토 (사용자가 테이블·그룹을 정함, 확정 근거로 쓴 사용자 지시는 `col_decision.py` C-124). 회차별 경위(C-100~C-124, 휴면·탈퇴 C-125~C-144)는 `docs/진행메모.md` 회원 절.
+- **회원 (MBR):** 결정 1~47, 컬럼 검토 C-1~C-157 (새 질문은 C-158부터). 테이블 25개(물리명 확정), 컬럼 506개, 코드 그룹 34개. 1차 테이블 8개(1차-9 B), 1차 판 253개 컬럼(그중 "1차 생성 (2차 사용)" 75개). 탈퇴 1차, 휴면 2차(C-120 A). 다음: 휴면·탈퇴 그룹 확정 (C-157 B로 사용자가 정의서를 본 뒤 지시), 1차 테이블 8개 확정 검토 (사용자가 테이블·그룹을 정함, 확정 근거로 쓴 사용자 지시는 `col_decision.py` C-124). 회차별 경위(C-100~C-124, 휴면·탈퇴 C-125~C-144)는 `docs/진행메모.md` 회원 절.
 - **상품 (PRD):** 결정 1~53, 컬럼 검토 PC-1~PC-92·R-1~R-9 (새 질문은 PC-93부터). 테이블 18개(이름 후보), 컬럼 398개, 코드 그룹 40개(값 435개), 관리 분류 기준 데이터 88행(대 7, 중 24, 소 57, PC-87~PC-92 A, `prd/data.py`의 `CATEGORY_SEED`). `PRD_STYLE` 일부와 가격 테이블 2개만 확정. 차수 칸(2026-11-30): 1차 테이블 11개는 1차, 나머지 7개는 2차, 1차 테이블 안 컬럼별 차수(`prd/data.py`의 `PHASE_COL`)는 확정 검토 때 정함.
 - **주문 (ORD):** 결정 80개(10개 분야), 컬럼 검토 OC-1~OC-124 (OC-1~OC-9, OC-11~OC-14 13개는 답변 전). 테이블 10개(이름 후보), 컬럼 304개, 코드 그룹 25개(값 128개), `CODE_ID` 미발번. 확정: `ORD_CART` 전체, `ORD_ORDER`의 식별부터 법정 확인·고지까지. 차수 칸(2026-11-30): 1차 테이블 3개는 1차, 나머지 7개는 2차, 법정대리인 동의 FK는 "1차 (FK 2차)", 컬럼별 차수는 확정 검토 때 정함.
 - **결제 (PAY):** 결정 76개(12개 분야), 컬럼 검토 PYC-1~PYC-86 (새 질문은 PYC-87부터). 테이블 21개(이름 후보), 컬럼 593개(업무 431 + 공통 162), 코드 그룹 67개(값 314개, 재사용 그룹 `REUSE` 3개는 세지 않음), `CODE_ID` 미발번. 확정: `PAY_PAYMENT`의 식별부터 PG·가맹점 그룹까지. 차수 칸(2026-11-30): 1차 테이블 6개는 1차, 나머지 15개는 2차, 주문 변경 이력·차지백 FK 4개는 "1차 (FK 2차)", 컬럼별 차수는 확정 검토 때 정함. 다음: `PAY_PAYMENT`의 나머지 12개 그룹과 20개 테이블. 컬럼 검토 때 다시 물을 것: `pay/data.py`의 `CONFIRM` 21개.
@@ -51,10 +51,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   ```
 - 상품 공통코드(`prd/cmm.py`)는 회원 빌드의 `code_ids.json` 뒤에 CODE_ID를 매긴다. 회원 빌드를 먼저 한다. 예외: 상품 뒤에 더한 회원 코드(V5, 2026-11-30 C-131·C-135)는 상품 범위 뒤 번호이고 상품 시작값 계산에서 뺀다(`cmm/cmm.py`의 `PRD_LAST_G`·`PRD_LAST_C`, 상품 코드 범위가 바뀌면 고침).
 - ERD: `python3 tools/pdfgen/erd/erd.py` (mmd 7개와 drawio 1개를 한 번에 만든다). 생성 날짜가 모든 파일에 찍혀 다른 도메인 파일도 날짜 줄이 바뀐다. FK·테이블이 바뀌지 않아 날짜 줄만 바뀌었으면(`git diff -U0`로 확인) 커밋하지 않고 HEAD로 되돌린다 (한글 파일 되돌리는 방법은 아래 "PDF 출력과 작업 환경").
-- 검증: `swift tools/pdfgen/util/pdf2txt.swift <pdf> <txt>`(출력 경로 필수)로 이전 PDF와 텍스트를 비교하고, `swift tools/pdfgen/util/pg.swift <pdf> [<쪽> <png>]`로 쪽수와 쪽 모양을 본다. 합친 PDF(`merge.swift` 결과)는 한글이 추출되지 않으니 합치기 전 PDF로 비교한다.
+- 검증: `swift tools/pdfgen/util/pdf2txt.swift <pdf> <txt>`(출력 경로 필수)로 이전 PDF와 텍스트를 비교하고, `swift tools/pdfgen/util/pg.swift <pdf> [<쪽> <png>]`로 쪽수와 쪽 모양을 본다. 합친 PDF(`merge.swift` 결과)는 한글이 추출되지 않으니 합치기 전 PDF로 비교한다. `pg.swift`에 없는 쪽 번호를 주면 프로그램이 멈추지만 해는 없다.
 - drawio 확인: `/Applications/draw.io.app/Contents/MacOS/draw.io -x -f png -p <쪽> -s 1 -o <png> docs/drawio/전체_ERD.drawio`로 쪽 이미지를 뽑아 까마귀발과 선 겹침을 본다 (쪽 번호는 1부터, 5 결제, 6 배송, 7 재고). mmd 텍스트로는 겹침을 알 수 없다.
 - drawio는 생성기 출력이 기준이다. draw.io 앱에서 저장하면 형식만 바뀌어 수천 줄 diff가 생기고, 앱에서 옮긴 위치는 다시 생성하면 사라진다. 남길 배치는 `POS`·`ROUTE`에 적는다.
 - 지시 규칙: `python3 tools/pdfgen/rules/rules.py <출력.html>` → `docs/pdf/지시규칙/DB설계_지시규칙_1-8.pdf`. 공통 규칙이 바뀌면 `docs/db/00_conventions.md`와 함께 고친다.
+- 테이블·컬럼 수 요약표: `python3 tools/pdfgen/overview/counts.py <출력.html>` → `docs/pdf/테이블_컬럼/6개도메인_테이블_컬럼_수.pdf`. 숫자는 각 도메인 `data.py`와 차수 목록(`PHASE`)에서 세므로, 테이블·컬럼·차수가 바뀌면 다시 돌린다.
 - 배송 결정을 하나 더하면 숫자·범위(DC-1~DC-n)를 함께 고칠 곳: 이 파일의 진행 상황 줄, README 두 곳, `overview/gen.py`, `docs/진행메모.md`, `policy/dlv_content.py`의 `META`·`EFFECT`, `screen/admin_delivery.html` 쪽 메타, `dlv/data.py` 머리 주석과 해당 테이블 `basis`. 결정 수·컬럼 수·코드 값 수는 `render.py` 출력과 `CODES` 합계로 확인한다.
 - 재고 결정을 하나 더하면: 결정 원문을 `python3 tools/pdfgen/inv/add_decision.py <결정.txt> [<변경안내.txt>]`로 `inv/decision.py`에 더한다 (입력 형식은 스크립트 머리 주석). 함께 고칠 곳: 이 파일의 진행 상황 줄, README의 `inv/` 행, `overview/gen.py`(결정 수와 IC 범위 두 곳, 컬럼 수), `policy/inv_content.py`의 `META`·`EFFECT`(IC-1~IC-n 두 곳), `docs/진행메모.md` 재고 절(결정 수, 추천과 다른 결정, 변경 안내 목록, IC 기록 한 줄), `inv/decision.py` 머리 주석. 그 뒤 아래 재고 재빌드를 돌린다.
 - 재고 재빌드 (결정·컬럼·정책을 고친 뒤, 저장소 루트에서): `python3 tools/pdfgen/inv/build.py <작업폴더> [<결정 번호> ...]`.
@@ -102,6 +103,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 재고 생성기(`inv/`)를 고치기 전에 README "재고 (`inv/`)" 절을 읽는다 (결정 튜플 구성, `day()` 날짜 규칙, ERD 상자 배치).
   - `screen/admin_delivery.html`은 5쪽을 넘기지 않는다. 고친 뒤 `pg.swift`로 쪽수를 확인한다.
   - 사용자가 화면을 그려 달라고 하면 `screen/admin_order.html` 형식의 PDF로 만든다 (2026-11-26 사용자 지시). 대화창 텍스트 그림으로 대신하지 않는다.
+  - 화면 작업 순서: `screen/*.html` 원본을 고침 → Chrome 출력(멈춤 방지로 `perl -e 'alarm 120; exec @ARGV' <Chrome 명령>`) → `pg.swift`로 쪽수와 쪽 이미지를 확인 → 고객 화면은 `docs/pdf/화면/회원/`, 관리자 화면은 `docs/pdf/화면/관리자/`에 둔다. 2차 기능은 `<span class="b2">2차</span>` 표지를 붙인다.
+    - 오른쪽 표가 넘치면 `table-layout:fixed` + colgroup 너비(예: 5/15/63/17%)와 `overflow-wrap:anywhere`를 쓰고, 그래도 넘치면 메모를 와이어프레임 아래로 옮긴다(감싸는 요소에 너비를 꼭 준다).
+    - 그린 뒤 `<code>` 안의 이름을 6개 도메인 `data.py`(테이블·컬럼·코드 값)와 대조한다. 남는 것은 아직 설계 전인 `SYS_*` 등 테이블과 접두어뿐이어야 한다.
 
 ## 작업 방식 (반드시 지킬 것)
 
