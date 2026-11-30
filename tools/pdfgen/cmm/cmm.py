@@ -123,10 +123,20 @@ add('PREFERENCE_BEHAVIOR_WEIGHT','선호 추론 행동 가중치','Preference Be
     [('VIEW','조회','View','',['1']),('WISHLIST','위시 추가','Wishlist','',['3']),('CART','장바구니 담기','Cart','',['4']),('PURCHASE_CONFIRMED','구매 확정','Purchase Confirmed','',['10']),('RETURN','반품 (사이즈 외 사유)','Return','점수는 0 아래로 내려가지 않음 (38-4)',['-5'])],'38-3. 가중치는 결정 당시 예시 값')
 add('PROFILE_IMAGE_INSPECTION_STATUS','프로필 이미지 검수 상태','Profile Image Inspection Status','`MBR_PROFILE_IMAGE.INSPECTION_STATUS_CD`','Y',[],from_codes('INSPECTION_STATUS_CD'),'37-3')
 add('WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRAWAL_REASON_CD`','N',[],
-    [('LOW_USAGE','이용 빈도 낮음','Low Usage','',[]),('PRODUCT_DISSATISFACTION','상품 불만','Product Dissatisfaction','',[]),('DELIVERY_DISSATISFACTION','배송 불만','Delivery Dissatisfaction','',[]),
-     ('SERVICE_DISSATISFACTION','서비스·고객센터 불만','Service Dissatisfaction','',[]),('PRIVACY_CONCERN','개인정보 우려','Privacy Concern','',[]),('TOO_MANY_NOTIFICATIONS','알림이 너무 많음','Too Many Notifications','',[]),
+    [('LOW_USAGE','이용 빈도 낮음','Low Usage','',[]),
+     ('PRICE_BENEFIT_DISSATISFACTION','가격·혜택 불만','Price and Benefit Dissatisfaction','가격이 높거나 할인·쿠폰·적립 혜택이 부족함 (C-153 B)',[]),
+     ('PRODUCT_DISSATISFACTION','상품 품질 불만','Product Quality Dissatisfaction','소재·마감·내구성 등 품질 (C-153 B로 이름을 좁힘, 사이즈·핏은 따로)',[]),
+     ('SIZE_FIT_DISSATISFACTION','사이즈·핏 불만','Size and Fit Dissatisfaction','맞는 사이즈가 없거나 착용감이 기대와 다름 (C-153 B)',[]),
+     ('PRODUCT_ASSORTMENT_LACK','원하는 상품 없음','Lack of Desired Products','찾는 스타일·복종이 없음 (C-153 B)',[]),
+     ('DELIVERY_DISSATISFACTION','배송 불만','Delivery Dissatisfaction','',[]),
+     ('RETURN_REFUND_DISSATISFACTION','교환·반품·환불 불만','Exchange, Return and Refund Dissatisfaction','회수·교환 처리, 환불 지연 등 (C-153 B)',[]),
+     ('SERVICE_DISSATISFACTION','고객센터 불만','Customer Service Dissatisfaction','상담 응대 (C-153 B로 이름을 좁힘)',[]),
+     ('APP_WEB_INCONVENIENCE','앱·사이트 이용 불편','App and Website Inconvenience','검색·탐색, 화면 오류·속도, 주문서·결제 과정의 불편 (C-153 B)',[]),
+     ('SWITCH_TO_OTHER_MALL','다른 쇼핑몰 이용','Switched to Another Store','(C-153 B)',[]),
+     ('PRIVACY_CONCERN','개인정보 우려','Privacy Concern','',[]),('TOO_MANY_NOTIFICATIONS','알림이 너무 많음','Too Many Notifications','',[]),
      ('REJOIN_PLANNED','재가입 예정','Rejoin Planned','',[]),('OTHER','기타','Other','기타 내용 필수 입력, 탈퇴 확정 때 내용 파기 (C-132 A)',[]),
-     ('ADMIN_TERMS_VIOLATION','직권: 약관 중대 위반','Administrative: Serious Terms Violation','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_FRAUD','직권: 부정 이용 확정','Administrative: Confirmed Fraud','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_IDENTITY_MISUSE','직권: 명의도용 확인','Administrative: Confirmed Identity Misuse','직권 탈퇴 전용. 피해자의 CI라 재가입 판별 해시를 남기지 않고 재가입 제한 없음 (C-150 A)',[])],'본인 사유 8개는 [제안: 값은 결정 항목 아님], 컬럼과 직권 사유 3개는 컬럼 검토 C-131~C-133, C-150')
+     ('ADMIN_TERMS_VIOLATION','직권: 약관 중대 위반','Administrative: Serious Terms Violation','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_FRAUD','직권: 부정 이용 확정','Administrative: Confirmed Fraud','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_IDENTITY_MISUSE','직권: 명의도용 확인','Administrative: Confirmed Identity Misuse','직권 탈퇴 전용. 피해자의 CI라 재가입 판별 해시를 남기지 않고 재가입 제한 없음 (C-150 A)',[])],
+    '본인 사유 14개는 컬럼 검토 C-153 B(정렬은 표 순서), 컬럼과 직권 사유 3개는 C-131~C-133, C-150. 직권 사유 세분은 2차 제재 때(C-155 A). 값 목록은 CHECK에 열거하지 않는다(C-156 A)')
 add('WITHDRAWAL_TYPE','탈퇴 개시 구분','Withdrawal Initiation Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A, C-142 A, C-149 A, C-151 A')
 add('ANALYTICS_DATA_DELETION_STATUS','외부 분석 데이터 삭제 처리 상태','External Analytics Data Deletion Status','`MBR_MEMBER.ANALYTICS_DATA_DELETION_STATUS_CD`','Y',[],from_codes('ANALYTICS_DATA_DELETION_STATUS_CD'),'컬럼 검토 C-135 A, 법률 L1-3')
 add('SAVED_PAYMENT_METHOD_STATUS','저장 결제수단 상태','Saved Payment Method Status','`MBR_SAVED_PAYMENT_METHOD.SAVED_PAYMENT_METHOD_STATUS_CD`','Y',[],from_codes('SAVED_PAYMENT_METHOD_STATUS_CD'),'47-1')
@@ -267,7 +277,10 @@ LATE_FINAL3 = [('WITHDRAWAL_REASON', 'ADMIN_TERMS_VIOLATION'), ('WITHDRAWAL_REAS
 LATE_GROUPS5 = ['WITHDRAWAL_TYPE', 'ANALYTICS_DATA_DELETION_STATUS']
 # 2026-11-30 컬럼 검토 C-149 A·C-150 A: V5 뒤 번호 (V5 값을 밀지 않음)
 LATE_FINAL4 = [('WITHDRAWAL_TYPE', 'DECEASED'), ('WITHDRAWAL_REASON', 'ADMIN_IDENTITY_MISUSE')]
-LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4
+# 2026-11-30 컬럼 검토 C-153 B: 본인 탈퇴 사유 6개, LATE_FINAL4 뒤 번호. 정렬은 목록 순서라 처음 V2 값 8개의 ID 순서는 ID_ORDER로 지킨다
+LATE_FINAL5 = [('WITHDRAWAL_REASON', k) for k in ('PRICE_BENEFIT_DISSATISFACTION', 'SIZE_FIT_DISSATISFACTION', 'PRODUCT_ASSORTMENT_LACK', 'RETURN_REFUND_DISSATISFACTION', 'APP_WEB_INCONVENIENCE', 'SWITCH_TO_OTHER_MALL')]
+ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
+LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT'}  # 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5]
@@ -277,7 +290,7 @@ for k, x in enumerate(order):
     GID[x[0]] = g; g += 1
     CID[x[0]] = c
     if x[0] == 'SIGUNGU': c += 250; continue
-    for v in x[6]:
+    for v in (sorted(x[6], key=lambda v: ID_ORDER[x[0]].index(v[0]) if v[0] in ID_ORDER[x[0]] else 99) if x[0] in ID_ORDER else x[6]):
         if (x[0], v[0]) in LATE: continue
         CODEID[(x[0], v[0])] = c; c += 1
     c += len([r for r in RETIRED if r[0] == x[0]])
@@ -285,7 +298,7 @@ V3_START = nxt_block(c - 1, 100001)
 c = V3_START
 LATE_AFTER_GROUPS = [('QUALIFICATION_APPROVAL_STATUS', 'REVOKED'), ('QUALIFICATION_APPROVAL_STATUS', 'CANCELED')]  # C-43: C-40 그룹보다 나중에 추가
 for key in LATE:
-    if key in LATE_AFTER_GROUPS or key in LATE_LAST or key in LATE_FINAL or key in LATE_FINAL2 or key in LATE_FINAL3 or key in LATE_FINAL4: continue
+    if key in LATE_AFTER_GROUPS or key in LATE_LAST or key in LATE_FINAL or key in LATE_FINAL2 or key in LATE_FINAL3 or key in LATE_FINAL4 or key in LATE_FINAL5: continue
     CODEID[key] = c; c += 1
 for x in G:
     if x[0] not in LATE_GROUPS: continue
@@ -329,7 +342,7 @@ for gc5 in LATE_GROUPS5:
     for v in x[6]:
         if (x[0], v[0]) in LATE_FINAL4: continue
         CODEID[(x[0], v[0])] = c; c += 1
-for key in LATE_FINAL4:
+for key in LATE_FINAL4 + LATE_FINAL5:
     CODEID[key] = c; c += 1
 LAST_G, LAST_C = g - 1, c - 1
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
@@ -339,7 +352,9 @@ body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">
   '· 적재 순서: Flyway V1이 여러 도메인 공통 그룹(<code>OWNER_DOMAIN_CD = CMM</code>) 7개를 먼저 넣고, V2가 회원 그룹 34개를 넣는다. 그래서 ID 순서는 문서 순서(규칙 8)와 다르다.<br>'
   f'· V1과 V2 사이에 DB를 재시작해 캐시 20개가 버려졌다고 가정해 번호가 건너뛴다 (그룹 {GID["PII_RETENTION_REASON"]} → {min(v for k, v in GID.items() if k not in CMM_OWNED)}). 시군구 약 250개도 V1에서 <code>CODE_ID</code>를 차지한다.<br>'
   f'· 법률 검토(2026-11-22)와 컬럼 검토 C-14·C-17·C-43·C-64·C-69·C-85·C-87·C-89(2026-11-23)로 추가한 코드 {len(LATE)}개는 V3 마이그레이션으로 나중에 넣었다고 가정해, 기존 ID를 밀지 않고 {V3_START}부터 받는다: ' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE) + '. 컬럼 검토 C-40으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in sorted(LATE_GROUPS)) + '도 V3로 넣어 그 뒤 번호를 받는다. 컬럼 검토 C-52·C-60으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS2) + '는 C-43 값 뒤 번호를 받는다. C-41로 지운 값 ' + ', '.join(f'<code>{r[0]}.{r[1]}</code>' for r in sorted(RETIRED)) + '의 번호는 비워 둔다. 컬럼 검토 C-64·C-69·C-85·C-87·C-89로 추가한 값(' + ', '.join(f'<code>{k[1]}</code>' for k in LATE_LAST) + ')은 그 그룹들 뒤 번호를, 컬럼 검토 C-87·C-88로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS3) + '는 맨 끝 번호를 받는다.<br>'
-  f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받는다. 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>CMM</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
+  f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받고,'
+  f' 컬럼 검토 C-153(2026-11-30)의 본인 탈퇴 사유 6개는 다시 그 뒤 번호(' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE_FINAL5) + f')를 받는다. 탈퇴 사유의 정렬 순서는 ID 순서와 다르다.'
+  f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>CMM</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:24%"><col style="width:4%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')

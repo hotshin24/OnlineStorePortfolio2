@@ -19,7 +19,7 @@ th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .toc td { border:none; padding:1px 6px; }
 """
-CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮'
+CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'
 art = 0; body = ''; toc = ''
 for ci, (ch, arts) in enumerate(P, 1):
     first = art + 1
