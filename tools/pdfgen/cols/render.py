@@ -2,7 +2,7 @@ import sys, os, re, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, CONFIRM, TS
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
-from order import TABLE_GROUPS, COL_GROUPS, REF_BEFORE, CONFIRMED_GROUPS, PHASE, PHASE_COL
+from order import TABLE_GROUPS, COL_GROUPS, REF_BEFORE, CONFIRMED_GROUPS, PHASE, PHASE_COL, PHASE_VAL
 P1 = '--phase1' in sys.argv[2:]  # 1차 테이블만 담은 판 (재고와 같은 방식, 2026-11-29 사용자 지시)
 SUF = ' 1차' if P1 else ''
 FS = '_p1' if P1 else ''
@@ -21,6 +21,8 @@ for t in T:
 T[:] = [_by[n] for n in _order]
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))
+for _k in PHASE_VAL: assert any(x[0] == _k[2] for x in CODES[_k[1]]), _k
 for _k in PHASE_COL: assert any(t['t'] == _k[0] and any(c[0] == _k[1] for c in t['cols']) for t in T), _k
 _ALLT = list(T)
 if P1:
@@ -250,7 +252,7 @@ for i, t in enumerate(T, 1):
             _vals = CODE_MAP.get((t['t'], p), [])
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(_vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + _related(t['t'], p, v[0]) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p)) + f'<td class="memo">{_code_id(_vals, v[0])}</td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + _related(t['t'], p, v[0]) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(vphase(t['t'], p, v[0])) + f'<td class="memo">{_code_id(_vals, v[0])}</td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
