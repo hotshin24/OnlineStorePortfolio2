@@ -1316,8 +1316,8 @@ UNCONFIRMED_X = set()  # IC-281~IC-283 A·IC-288 B로 고친 CHECK·UK는 2026-1
 UNCONFIRMED_VALS = set()  # IC-241 A로 비웠던 공급 곤란·관리자 정정은 IC-248 A로 확정
 # 차수 (2026-11-28 1차 범위, 진행메모 "1차 범위"). 테이블 차수는 사용자 결정(1차-1~4 A)에서 나온 것이고,
 # 1차 테이블 안의 컬럼 차수는 1차-4 A 기준을 적용한 제안이다(컬럼 검토에서 확정). 확정 칸과 따로 표시한다.
-PHASE = {'INV_STOCK': '1차', 'INV_STOCK_LEDGER': '1차', 'INV_STOCK_COMMITMENT': '1차', 'INV_STOCK_COMMITMENT_EVENT': '1차',
-         'INV_SAFETY_STOCK_HIST': '1차', 'INV_MONTHLY_CLOSING': '1차'}  # 나머지는 2차 (안전 재고 이력·월 마감은 1차-5 A로 더함)
+PHASE = {'INV_STOCK': '1차', 'INV_STOCK_LEDGER': '1차', 'INV_STOCK_COMMITMENT': '1차', 'INV_STOCK_COMMITMENT_EVENT': '1차'}
+# 나머지는 2차. 안전 재고 변경 이력·월 마감은 1차-5 A로 1차에 더했다가 2026-11-30 1차-9 B로 2차로 옮김 (확정 표시는 그대로)
 # 1차 테이블에서 부모가 2차 테이블인 FK 컬럼: 컬럼은 1차에 만들고 FK 제약은 부모를 만드는 차수에 ALTER로 건다 (1차-6 A)
 PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차 생성 (2차 사용, FK 2차)', ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_WAIT_AT'): '1차 생성 (2차 사용)',
              ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_WAIT_DUE_DT'): '1차 생성 (2차 사용)', ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID'): '1차 생성 (2차 사용, FK 2차)',
@@ -1330,10 +1330,9 @@ PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차 생성 (2차 사용,
              ('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_ID'): '1차 생성 (2차 사용)',
              ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'APPROVAL_THRESHOLD_QTY'): '1차 생성 (2차 사용)', ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_ID'): '1차 생성 (2차 사용, FK 2차)',
              ('INV_STOCK_COMMITMENT_EVENT', 'FROM_INBOUND_PLAN_ID'): '1차 생성 (2차 사용, FK 2차)', ('INV_STOCK_COMMITMENT_EVENT', 'TO_INBOUND_PLAN_ID'): '1차 생성 (2차 사용, FK 2차)'}  # IC-284 A (1차에는 입고 예정이 없어 늘 NULL)
-PHASE_COL.update({('INV_MONTHLY_CLOSING', c): '1차 생성 (2차 사용)' for c in ('OPEN_EXCEPTION_CNT',)})  # IC-254 A (재계산 완료 일시는 IC-271 재확인 A로 1차)
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
 # 1차 컬럼 검토 순서 (현재고는 확정)
-PHASE_ORDER = ['INV_STOCK_LEDGER', 'INV_MONTHLY_CLOSING', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_SAFETY_STOCK_HIST']
+PHASE_ORDER = ['INV_STOCK_LEDGER', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT']  # 1차-9 B로 월 마감·안전 재고 변경 이력 뺌
 # 다시 물을 것(CONFIRM)의 차수. 제목으로 찾는다. 없는 제목은 2차.
 # 수불 사유 값별 차수 (IC-96 A): 원천이 1차에 없는 사유(WMS, 클레임, 입고 예정, 보류 건, 재고 예외)는 2차
 CODE_PHASE = {('STOCK_LEDGER_REASON_CD', v): '2차' for v in ('PRODUCTION_INBOUND', 'INBOUND_INSPECTION', 'RETURN_INBOUND', 'RETURN_INSPECTION',

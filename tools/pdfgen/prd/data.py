@@ -707,6 +707,13 @@ assert len(set(_ck)) == len(_ck) and all(len(x or '') <= 10 for k in _ck for x i
 _ab = [r['STYLE_NO_ITEM_CD'] for r in CATEGORY_SEED if r['CATEGORY_LEVEL_VAL'] == 2]
 assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서 겹치면 안 된다
 
+# 차수 (1차 범위, 2026-11-28 사용자 결정. 정의서 차수 칸은 확정 칸 옆, 회원·재고와 같은 형식). 차수 표시는 확정이 아니다.
+# 1차 테이블 11개. 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
+PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_COLOR', 'PRD_SKU',
+                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_DISPLAY_CONTENT_HIST')}
+# 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준으로 컬럼 검토 때 정한다. 아직 없음.
+PHASE_COL = {}
+
 CONFIRM = [
  ('테이블 이름', '18개 모두 후보. 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('컬럼 검토 질문', '착용 계절감, 모델 신체 수치, 품번 약어 단계, 보관 기간 등은 `상품_컬럼검토_결정.pdf`의 PC 질문으로 정한다.', 'PC 질문'),

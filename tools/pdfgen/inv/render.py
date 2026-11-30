@@ -60,8 +60,9 @@ def xphase(t, x, c2):
     if tphase(t) == '1차' and x.startswith('IX') and any(c in x for c in c2): return '1차 (FK 2차)'
     return tphase(t)
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
-assert CONFIRMED_TABLES <= {t['t'] for t in T}
+# 1차 판은 2차 테이블을 빼므로 확정 목록 검사는 전체 테이블(_by) 기준 (1차-9 B로 확정한 안전 재고 변경 이력·월 마감이 2차가 됨)
+for _t, _g in CONFIRMED_GROUPS: assert _t not in {t['t'] for t in T} or any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
+assert CONFIRMED_TABLES <= set(_by)
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
  ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
@@ -91,8 +92,8 @@ for _k, t in enumerate(T, 1):
              f'<td>{il(t["desc"])}<br><span class="en">근거: 재고 결정 {il(t["basis"])}</span></td><td class="n">{len(full_cols(t))}</td>' + ckcell(t['t'] in NAME_CONFIRMED) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
 _KO = {t['t']: t['ko'].split(' (')[0] for t in T}
 PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
-        '· 코드로 처음 구현할 범위부터 확정한다. 재고 1차 테이블: ' + ', '.join(f'{_KO[x]}' for x in PHASE if PHASE[x] == '1차') + ' (안전 재고 변경 이력과 월 마감은 1차-5 A로 더함).<br>'
-        '· 1차에 먼저 결정할 순서: 현재고(확정) → ' + ' → '.join(f'{_KO[x]}' + ('(확정)' if x in CONFIRMED_TABLES else '') for x in PHASE_ORDER) + '. 나머지 테이블은 2차(보류, 입고 예정, 스냅샷, 예외·대사, 사은품·운영자재).<br>'
+        '· 코드로 처음 구현할 범위부터 확정한다. 재고 1차 테이블: ' + ', '.join(f'{_KO[x]}' for x in PHASE if PHASE[x] == '1차') + ' (안전 재고 변경 이력과 월 마감은 1차-5 A로 더했다가 2026-11-30 1차-9 B로 2차로 옮김. 1차에는 안전 재고를 새 행 값 그대로 두고 바꾸지 않으며, 업무 일자의 마감 검사도 하지 않는다).<br>'
+        '· 1차에 먼저 결정할 순서: 현재고(확정) → ' + ' → '.join(f'{_KO[x]}' + ('(확정)' if x in CONFIRMED_TABLES else '') for x in PHASE_ORDER) + '. 나머지 테이블은 2차(안전 재고 변경 이력, 월 마감, 보류, 입고 예정, 스냅샷, 예외·대사, 사은품·운영자재).<br>'
         '· 1차는 기초 재고로 시작하고 입고 예정·생산 입고는 2차(1차-2 A), 고객 취소·반품은 2차(1차-1 A)다. 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼은 "1차 (FK 2차)"다: 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A). 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.</div>')
 total = sum(len(full_cols(t)) for t in T)

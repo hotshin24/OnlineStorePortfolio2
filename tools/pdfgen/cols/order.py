@@ -136,9 +136,9 @@ CONFIRMED_GROUPS = {
     ('MBR_MEMBER', '회원 유형·특수 자격'),  # 2026-11-23
 }
 
-# 차수 (1차 범위, 2026-11-28 사용자 결정): 1차 테이블 10개. 나머지는 2차. 차수 칸은 확정 칸과 따로다 (차수 표시는 확정이 아님).
-PHASE = {t: '1차' for t in ('MBR_MEMBER', 'MBR_JOIN_ATTRIBUTION', 'MBR_LOGIN_ACCOUNT', 'MBR_IDENTITY_VERIFICATION_LOG', 'MBR_GRADE',
-                            'MBR_DEVICE', 'MBR_REFRESH_TOKEN', 'MBR_CONSENT', 'MBR_CONSENT_HIST', 'MBR_DELIVERY_ADDRESS')}
+# 차수 (1차 범위, 2026-11-28 사용자 결정): 1차 테이블 8개 (2026-11-30 1차-9 B로 가입 유입 경로·배송지를 2차로, 10 → 8). 나머지는 2차. 차수 칸은 확정 칸과 따로다 (차수 표시는 확정이 아님).
+PHASE = {t: '1차' for t in ('MBR_MEMBER', 'MBR_LOGIN_ACCOUNT', 'MBR_IDENTITY_VERIFICATION_LOG', 'MBR_GRADE',
+                            'MBR_DEVICE', 'MBR_REFRESH_TOKEN', 'MBR_CONSENT', 'MBR_CONSENT_HIST')}
 # 1차-6 A: 부모가 2차 이후 테이블인 FK는 컬럼·CHECK는 1차, FK 제약은 부모를 만드는 차수에 건다
 L2 = '1차 생성 (2차 사용)'  # C-121 A: 1차에 만들고(NOT NULL·기본값·CHECK도 1차 확정, 1차-4 A) 1차 흐름에서는 채우지 않는 컬럼
 _MBR2 = (['MANUAL_VIP_REASON_DESC', 'MANUAL_VIP_END_DT', 'EMPLOYEE_YN', 'EMPLOYEE_VERIFIED_AT', 'EMPLOYEE_COMPANY_EMAIL_HASH', 'EMPLOYEE_REVERIFICATION_DUE_DT',
@@ -160,9 +160,10 @@ PHASE_COL.update({('MBR_DEVICE', c): L2 for c in ('PUSH_TOKEN_VAL', 'OS_NOTIFICA
 PHASE_COL[('MBR_CONSENT', 'NOTICE_SENT_AT')] = L2  # 연 1회 통지·2년 재확인 배치
 # 1차-6 A: 부모가 2차 이후 테이블인 FK는 컬럼·CHECK는 1차, FK 제약은 부모를 만드는 차수에 건다
 PHASE_COL[('MBR_MEMBER', 'LAST_SAVED_PAYMENT_METHOD_ID')] = '1차 생성 (2차 사용, FK 2차)'
+PHASE_COL[('MBR_MEMBER', 'DEFAULT_DELIVERY_ADDRESS_ID')] = '1차 생성 (2차 사용, FK 2차)'  # 1차-9 B: 배송지 테이블이 2차
 PHASE_COL[('MBR_GRADE', 'BIRTHDAY_COUPON_POLICY_ID')] = '1차 (FK 2차)'
 PHASE_COL[('MBR_GRADE', 'GRADE_COUPON_POLICY_ID')] = '1차 (FK 2차)'
-assert sum(1 for v in PHASE_COL.values() if v.startswith('1차 생성')) == 74  # C-121 A 72 + C-131 A 1 (C-142 A로 구분 코드는 1차) + C-136 A 1
+assert sum(1 for v in PHASE_COL.values() if v.startswith('1차 생성')) == 75  # 기본 배송지 1 (1차-9 B) + C-121 A 72 + C-131 A 1 (C-142 A로 구분 코드는 1차) + C-136 A 1
 # 코드 값 차수: 컬럼과 차수가 다른 값만 적는다 (없으면 컬럼 차수). 값 목록·CHECK는 컬럼 차수에 만들고, 값을 쓰기 시작하는 차수를 적는다 (C-147 A, 재고 IC-280 B와 같은 방식)
 PHASE_VAL = {('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'ADMIN'): '2차', ('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'DECEASED'): '2차',
              **{('MBR_MEMBER', 'WITHDRAWAL_REASON_CD', r): '2차' for r in ('ADMIN_TERMS_VIOLATION', 'ADMIN_FRAUD', 'ADMIN_IDENTITY_MISUSE')}}  # 직권 탈퇴는 제재와 함께 2차 (C-131 A, C-142 A), 사망 탈퇴는 2차 (C-149 A), 직권 사유는 2차 (C-142 A, C-150 A)

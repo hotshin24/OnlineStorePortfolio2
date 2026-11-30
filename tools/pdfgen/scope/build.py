@@ -8,6 +8,12 @@ sys.path.insert(0, os.path.join(H, '..', 'inv'))
 from decision import CSS, EXTRA_CSS, il, one
 
 DAY = '2026-11-28'
+DAYS = {'1차-9': '2026-11-30'}  # 다른 날 결정한 것
+# 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자
+CHANGED = {
+ '1차-3': '2026-11-30 1차-9 B로 바뀌었다. 회원 배송지(`MBR_DELIVERY_ADDRESS`)는 2차다. 1차에는 주문마다 주소를 입력하고 주문 스냅샷에만 남기며, 회원 `DEFAULT_DELIVERY_ADDRESS_ID`는 "1차 생성 (2차 사용, FK 2차)"이다.',
+ '1차-5': '2026-11-30 1차-9 B로 바뀌었다. 이때 더한 6개 중 가입 유입 경로, PG 코드 대응, 안전 재고 변경 이력, 월 마감, 운임표 5개는 2차로 옮겼다(카드사 가맹점 계약만 1차에 남음). DB 제약으로 막히지 않음을 다시 확인했다: 운임 4개는 모두 NULL이면 통과, 결제는 PG 원래 값으로 CHECK 통과, 나머지는 애플리케이션 규칙이다. 1차 테이블은 38개다.',
+}
 
 
 def load():
@@ -36,10 +42,12 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     for c in load():
         no, ti, tg = c[0], c[1], c[2]
-        meta = f'자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 차수(1차 범위) 결정 · {tg.replace("`", "")} · {DAY} 대화로 결정'
+        day = DAYS.get(no, DAY)
+        meta = f'자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 차수(1차 범위) 결정 · {tg.replace("`", "")} · {day} 대화로 결정'
         body = (f'<h1>차수 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'
                 '<div class="box">질문, 설명·예시, 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
-                '굵은 기호가 추천안, 파란 행이 고른 안이다. 2026-11-28 사용자 요청으로 대화 원문을 옮겨 적었다.</div>' + one(c))
+                '굵은 기호가 추천안, 파란 행이 고른 안이다. 2026-11-28 사용자 요청으로 대화 원문을 옮겨 적었다.</div>'
+                + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + one(c))
         n = f"차수결정_{no}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(
             f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>차수 결정 {no}. {il(ti)}</title>'
