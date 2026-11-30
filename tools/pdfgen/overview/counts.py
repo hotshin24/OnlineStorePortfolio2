@@ -1,0 +1,107 @@
+# 6개 도메인 테이블 수·컬럼 수 요약표 HTML (2026-11-30 사용자 지시).
+# 숫자는 손으로 적지 않고 각 도메인 단일 출처(data.py)와 차수 목록에서 센다.
+# 사용: python3 tools/pdfgen/overview/counts.py <출력.html>
+import sys, os, html, importlib.util, datetime
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def load(d, f='data.py'):
+    p = os.path.join(HERE, d)
+    sys.path.insert(0, p)
+    spec = importlib.util.spec_from_file_location(f'{d}_{f[:-3]}', os.path.join(p, f))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    sys.path.pop(0)
+    return m
+
+def nbiz(t):
+    c = t['cols']
+    return sum(len(x[1]) for x in c) if c and isinstance(c[0], tuple) and isinstance(c[0][1], list) else len(c)
+def nsys(t):  # 공통 컬럼: 개인정보 보유 4, 시스템 6, 논리 삭제 3 (규칙 1, 8-A)
+    return 6 + (4 if t['pii'] else 0) + (3 if t['ldel'] else 0)
+
+DOM = [  # (도메인, 접두어, 폴더, 이름 상태)
+    ('회원', 'MBR', 'cols', '물리명 확정'),
+    ('상품', 'PRD', 'prd', '후보'),
+    ('주문', 'ORD', 'ord', '후보'),
+    ('결제', 'PAY', 'pay', '후보'),
+    ('재고', 'INV', 'inv', '7개 T-10 A에서 고름, 10개 후보'),
+    ('배송', 'DLV', 'dlv', '후보'),
+]
+rows = []; seen = {}; dup = []
+for ko, pre, d, st in DOM:
+    m = load(d)
+    ph = load('cols', 'order.py').PHASE if d == 'cols' else getattr(m, 'PHASE', None)
+    p1 = [k for k, v in ph.items() if str(v).startswith('1차')]
+    names = {t['t'] for t in m.T}
+    tg = getattr(load('cols', 'order.py') if d == 'cols' else m, 'TABLE_GROUPS', None)  # 정의서 순서 (규칙 8)
+    order = [x for g, ns in tg for x in ns] if tg else [t['t'] for t in m.T]
+    assert sorted(order) == sorted(names), d
+    T = sorted(m.T, key=lambda t: order.index(t['t']))
+    assert set(p1) <= names, (d, set(p1) - names)
+    ts = []
+    for t in T:
+        b, s = nbiz(t), nsys(t)
+        ts.append((t['t'], t['ko'], b, s, t['t'] in p1))
+        if t['t'] in seen: dup.append((t['t'], seen[t['t']], ko, b + s))
+        else: seen[t['t']] = ko
+    rows.append((ko, pre, st, ts))
+assert len(rows[0][3]) == 25  # 회원 정의서 테이블 수
+
+def tot(ts, only=None):
+    x = [t for t in ts if only is None or t[4] == only]
+    return len(x), sum(t[2] for t in x), sum(t[3] for t in x)
+
+def n(v): return f'{v:,}'
+CSS = '''@page { size: A4 landscape; margin: 11mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 16pt; color: #1f4e79; margin: 0 0 2px; } h2 { font-size: 12pt; color: #1f4e79; margin: 14px 0 5px; border-bottom: 2px solid #1f4e79; padding-bottom: 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 10px; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #c9ced6; padding: 3px 6px; vertical-align: middle; }
+th { background: #edf0f4; font-size: 8.5pt; } td.r, th.r { text-align: right; } td.c { text-align: center; }
+.big td { font-size: 10pt; } .big td.r { font-weight: 600; } tr.sum td { background: #f6f7f9; font-weight: 700; } tr.sum2 td { background: #fbfbfc; color: #555; }
+td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-family: Menlo, monospace; font-size: 7.6pt; }
+.note { font-size: 8pt; color: #444; margin-top: 6px; line-height: 1.5; }
+.grid { display: flex; gap: 12px; align-items: flex-start; } .grid table { flex: 1; font-size: 7pt; table-layout: fixed; } .grid th, .grid td { padding: 0 3px; line-height: 1.25; } .grid .muted { font-size: 6.6pt; } .grid code { font-size: 6.8pt; }
+.grid caption { text-align: left; font-weight: 700; color: #1f4e79; font-size: 9pt; padding: 2px 0; }
+.pg { break-before: page; }'''
+
+body = ['<h1>6개 도메인 테이블 수·컬럼 수</h1>',
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · {datetime.date.today().isoformat()} · 각 도메인 단일 출처(<code>data.py</code>)에서 센 값 · '
+        '컬럼 수는 공통 컬럼 포함 (개인정보 보유 4, 시스템 6, 논리 삭제 3) · 1차 = 코드로 처음 구현할 범위 (1차 범위 2026-11-28, 1차-9 B 2026-11-30)</div>']
+h = ('<tr><th rowspan="2">도메인</th><th rowspan="2">접두어</th><th colspan="3">테이블 수</th><th colspan="3">컬럼 수 (전체)</th>'
+     '<th colspan="2">1차 테이블의 컬럼 수</th><th rowspan="2">테이블 이름</th></tr>'
+     '<tr><th class="r">전체</th><th class="r">1차</th><th class="r">2차</th><th class="r">합계</th><th class="r">업무</th><th class="r">공통</th>'
+     '<th class="r">합계</th><th class="r">업무</th></tr>')
+t1 = '<table class="big">' + h
+G = [0] * 8
+for ko, pre, st, ts in rows:
+    a, b, s = tot(ts); a1, b1, s1 = tot(ts, True)
+    v = [a, a1, a - a1, b + s, b, s, b1 + s1, b1]
+    G = [x + y for x, y in zip(G, v)]
+    t1 += (f'<tr><td>{ko}</td><td><code>{pre}</code></td>' + ''.join(f'<td class="r{" p1" if i in (1, 6, 7) else ""}">{n(x)}</td>' for i, x in enumerate(v))
+           + f'<td class="muted">{st}</td></tr>')
+t1 += '<tr class="sum"><td colspan="2">6개 도메인 합계 (문서 기준)</td>' + ''.join(f'<td class="r">{n(x)}</td>' for x in G) + '<td></td></tr>'
+if dup:
+    dn = sum(x[3] for x in dup)
+    t1 += (f'<tr class="sum2"><td colspan="2">중복 뺀 실제 테이블</td><td class="r">{n(G[0] - len(dup))}</td><td class="r">{n(G[1])}</td><td class="r">{n(G[2] - len(dup))}</td>'
+           f'<td class="r">{n(G[3] - dn)}</td><td colspan="5" class="muted">'
+           + ', '.join(f'<code>{x[0]}</code>({x[3]}컬럼)은 {x[1]}·{x[2]} 정의서에 모두 있어 한 번만 셈' for x in dup) + '</td></tr>')
+t1 += '</table>'
+body.append(t1)
+body.append('<div class="note">'
+            '· <b>업무</b> = 도메인이 정한 컬럼, <b>공통</b> = 규칙 1의 공통 컬럼(시스템 6은 모든 테이블, 개인정보 보유 4는 행 단위로 파기하는 테이블, 논리 삭제 3은 논리 삭제 테이블).<br>'
+            '· <b>1차 테이블의 컬럼 수</b>는 1차 테이블에 든 컬럼 전부다. 그중 "1차 생성 (2차 사용)"처럼 2차에 쓰는 컬럼도 1차에 만들므로 함께 센다(회원 C-121 A, 재고 IC-121 A).<br>'
+            '· 1차 테이블은 각 도메인 정의서 차수 칸과 같은 목록(<code>PHASE</code>)이다.<br>'
+            '· 확정 여부는 이 표에 넣지 않았다. 확정 상태는 각 도메인 정의서의 확정 칸과 CLAUDE.md 진행 상황에 있다. 공통·관리자 테이블(<code>SYS</code>, <code>CMM</code>, <code>ADM</code> 등)은 아직 설계 전이라 빠져 있다.</div>')
+# 테이블별
+for k, part in enumerate((rows[:3], rows[3:]), 1):
+  body.append(f'<div class="pg"></div><h1>도메인별 테이블 목록 ({k}/2)</h1><div class="meta">정의서 순서 · 초록 = 1차 테이블 · 계 = 업무 + 공통</div><div class="grid">')
+  for ko, pre, st, ts in part:
+      a, b, s = tot(ts)
+      x = f'<table><caption>{ko} ({pre}) · {a}개 · 컬럼 {n(b + s)}</caption><colgroup><col><col style="width:30px"><col style="width:30px"><col style="width:30px"><col style="width:30px"></colgroup><tr><th>테이블</th><th class="r">업무</th><th class="r">공통</th><th class="r">계</th><th>차수</th></tr>'
+      for tn, tk, tb, tsys, p in ts:
+          x += (f'<tr><td{" class=p1" if p else ""}><code>{tn}</code><br><span class="muted">{html.escape(tk)}</span></td><td class="r">{tb}</td><td class="r">{tsys}</td><td class="r">{tb + tsys}</td>'
+                f'<td class="c{" p1" if p else ""}">{"1차" if p else "2차"}</td></tr>')
+      body.append(x + '</table>')
+  body.append('</div>')
+open(sys.argv[1], 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>6개 도메인 테이블·컬럼 수</title><style>{CSS}</style></head><body>' + ''.join(body) + '</body></html>')
+print('합계', G, '중복', dup)

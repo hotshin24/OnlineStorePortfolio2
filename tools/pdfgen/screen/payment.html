@@ -1,0 +1,123 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>결제 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Menlo, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style><style>
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; }
+.mini { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; }
+.mini h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.ext { background: #f1f3f5; border: 1px dashed #868e96; }
+.ok { color: #2b8a3e; font-weight: 700; } .ng { color: #c92a2a; font-weight: 700; } .wait { color: #e67700; font-weight: 700; }
+.arrow { text-align: center; color: #888; font-size: 8pt; }
+.btn2 { border: 1px solid #1f4e79; color: #1f4e79; text-align: center; padding: 4px; border-radius: 4px; font-weight: 700; font-size: 8.5pt; margin-top: 4px; }
+.box2 { border: 1px dashed #adb5bd; border-radius: 4px; padding: 5px 7px; margin-top: 6px; background: #fcfcfd; }
+.map td { font-size: 7.2pt; } .m1 td { font-size: 6.8pt; padding: 1px 3px; } .m1 .note { font-size: 7.3pt; } .map td, .map code { overflow-wrap: anywhere; }
+table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
+</style></head><body>
+<h1>결제 화면 ① 결제 진행·결과 (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 결제 도메인 컬럼 정의서(제안, PYC-1~PYC-86) 기준 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원 기준</div>
+<div class="wrap"><div style="width:51%"><div class="screen" style="width:auto"><div class="bar"><span>OUR BRAND</span><span class="steps">상품 상세 &gt; 주문서 &gt; <b>결제</b> &gt; 결과</span></div>
+<div class="grid2">
+ <div class="mini"><h3><span class="n">1</span>결제 수단 (주문서 아래쪽)</h3>
+  <div class="chk">◉ 신용·체크카드 &nbsp;○ 간편결제</div>
+  <div class="chk" style="padding-left:12px">간편결제 <span class="n">2</span> ○ 네이버페이 ○ 카카오페이 ○ 토스페이 ○ 페이코 ○ 삼성페이 ○ 애플페이</div>
+  <div class="chk muted">○ 가상계좌 <span class="b2">2차</span> ○ 계좌이체 <span class="b2">2차</span> ○ 휴대폰 <span class="b2">2차</span> ○ 저장 카드 원클릭 <span class="b2">2차</span></div>
+  <div class="row" style="margin-top:4px"><span>결제 금액</span><b>324,500원</b></div>
+  <div class="btn"><span class="n">3</span>324,500원 결제하기</div>
+  <div class="muted">결제 기한: 11-24 21:33까지 <span class="n">4</span></div>
+ </div>
+ <div class="mini ext"><h3><span class="n">5</span>PG 결제창 (외부 화면)</h3>
+  <div class="muted">카드사 선택 → 할부 선택 → 앱카드·안심클릭 인증</div>
+  <div class="in">신한카드 · 3개월 (무이자) · 앱카드</div>
+  <div class="muted">카드사 즉시 할인 −5,000원 (카드사 행사)</div>
+  <div class="arrow">인증을 마치면 우리 몰로 돌아옴 ↓</div>
+  <div class="box2"><span class="n">6</span><b>결제 처리 중입니다</b><div class="muted">창을 닫거나 새로 고치지 마세요. 금액 확인 → 승인 요청</div></div>
+ </div>
+ <div class="mini"><h3><span class="n">7</span><span class="ok">결제가 완료되었습니다</span></h3>
+  <div class="row"><span>주문번호</span><span>20261124-K3F8QZ</span></div>
+  <div class="row"><span>결제 수단</span><span>신한카드 9410-****-****-1234 · 3개월 무이자</span></div>
+  <div class="row"><span>주문 금액</span><span>324,500원</span></div>
+  <div class="row"><span>카드사 즉시 할인</span><span>−5,000원</span></div>
+  <div class="row"><b>실제 결제 금액</b><b>319,500원</b></div>
+  <div class="row muted"><span>승인 일시 11-24 21:04</span><span><span class="n">8</span>[매출전표 보기]</span></div>
+  <div class="muted"><span class="n">9</span>주문 상세 · 쇼핑 계속하기</div>
+ </div>
+ <div class="mini"><h3><span class="n">10</span><span class="ng">결제에 실패했습니다</span></h3>
+  <div>카드사에서 승인을 거절했습니다. (한도 초과)</div>
+  <div class="muted">사유 그룹별 안내 문구 · 카드사 원래 메시지 함께 표시</div>
+  <div class="btn2"><span class="n">11</span>다시 결제하기 (같은 주문)</div>
+  <div class="muted">결제 기한 11-24 21:33까지 · 남은 시도 4회 <span class="n">12</span></div>
+  <div class="box2"><span class="n">13</span><span class="wait">결제 결과를 확인하고 있습니다</span><div class="muted">카드사 응답이 늦어지고 있어요. 다시 결제하지 마시고 잠시 뒤 주문 상세에서 확인해 주세요. 결과가 나오면 알림으로 알려 드립니다.</div></div>
+ </div>
+</div>
+<div style="padding:0 10px 10px"><div class="mini muted"><span class="n">14</span><span class="b2">2차</span> <b>가상계좌 입금 안내</b>: 국민은행 123-456-78901234 (이 주문 전용) · 입금 기한 11-26 23:59 · 324,500원 · [은행 바꾸기] · 현금영수증 신청</div></div>
+</div><div class="note"><b>재고:</b> 주문을 만들 때 재고를 예약하고, 결제 완료면 할당으로 넘어가며, 결제 만료면 예약을 풉니다(재고 IC-210 A). 결제 실패 때 예약을 바로 풀지는 위 ⑪의 주문 결정을 따릅니다.<br>
+<b>결제 결과를 정하는 곳은 하나:</b> 결제창 복귀·동기 응답·웹훅 뒤 조회·PG 조회 모두 같은 적용 함수로 상태를 바꾸고(3-5 C), 웹훅은 <code>PAY_PG_WEBHOOK_INBOX</code>에 먼저 저장합니다(7-2 A). 고객 화면은 결과를 기다려 보여 줄 뿐 상태를 바꾸지 않습니다.</div></div><div class="map m1" style="width:49%"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr><tr><td class="k">1</td><td>결제 수단 선택</td><td><code>PAY_PAYMENT.PAYMENT_METHOD_CD</code>. 주문서에서 고른 수단이면 결제 행을 만들 때 채움. PG 통합 결제창 안에서 고르면 결과 응답으로 채움. <span class="p1n">1차:</span> 카드·간편결제, PG 1곳. 가상계좌·계좌이체·휴대폰·원클릭은 2차 [차수: 컬럼별 차수는 확정 검토 때]</td><td>1-4 A, PYC-79, 1차 범위</td></tr><tr><td class="k">2</td><td>간편결제사</td><td><code>EASY_PAY_PROVIDER_CD</code>. 주문서에서 고르면 행을 만들 때 채우고, 간편결제 바로 호출이면 행을 만들 때부터 필수. PG가 준 원래 값은 <code>PG_EASY_PAY_PROVIDER_RAW_VAL</code>. <span class="p1n">1차:</span> PG 코드 대응 테이블이 2차라 원래 값만 채움</td><td>PYC-60 A, PYC-63 A, PYC-83 A, 1차-9 B</td></tr><tr><td class="k">3</td><td>결제하기</td><td>결제 행 1개 생성: <code>PAYMENT_NO</code>(주문번호 + 시도 차수 3자리), <code>PAYMENT_SN</code>, <code>PAYMENT_PURPOSE_CD</code> = 주문 결제, <code>REQUEST_AMT</code> = 주문 결제 금액, <code>PAYMENT_STATUS_CD</code> = 준비, 결제창 호출 방식 <code>PAYMENT_WINDOW_TYPE_CD</code>, 두 번 눌러도 1행 <code>PAYMENT_REQUEST_KEY_VAL</code>. 요청 환경(채널·OS·IP), 미성년 한도 <code>MINOR_LIMIT_APPLIED_YN</code>. 부정 결제 판정 <code>FDS_*</code>가 차단이면 PG를 부르지 않고 실패</td><td>2-1 A, 2-8 B, 3-4 A, PYC-66 A, 9-1 A, 9-4 A</td></tr><tr><td class="k">4</td><td>결제 기한</td><td>주문 <code>ORD_ORDER.PAYMENT_DUE_AT</code> (주문 일시 + 수단별 정책값). 지나면 배치가 주문을 결제 만료로 바꾸고 재고 예약을 풂</td><td>주문 3-4 A, 재고 IC-210 A</td></tr><tr><td class="k">5</td><td>PG 결제창</td><td>화면은 PG 것. 돌아오면 <code>AUTHENTICATED_AT</code>, <code>AUTHENTICATED_AMT</code>, 상태 인증 완료. 할부·무이자·카드는 승인 응답으로 저장: <code>INSTALLMENT_MONTHS_CNT</code>, <code>INTEREST_FREE_TYPE_CD</code>·<code>_FUNDER_CD</code>, 본인 확인 <code>IDENTITY_VERIFIER_CD</code>·<code>IDENTITY_VERIFICATION_METHOD_CD</code></td><td>3-2 C, 10-2 A, 9-5 A</td></tr><tr><td class="k">6</td><td>처리 중</td><td>인증 금액과 요청 금액을 비교해 다르면 승인을 부르지 않고 실패(<code>AMOUNT_MISMATCH</code>). 같으면 <code>APPROVAL_REQUESTED_AT</code>을 조건부 UPDATE로 먼저 채워 승인 요청을 한 번만 보냄</td><td>3-3 A, 3-4 A</td></tr><tr><td class="k">7</td><td>결제 완료</td><td>상태 승인 <code>APPROVED</code>, <code>APPROVED_AT</code>, <code>APPROVED_AMT</code> = 요청 금액 − 즉시 할인 3종(<code>CARD_ISSUER_INSTANT_DISCOUNT_AMT</code> 등). 카드 <code>MASKED_CARD_NUMBER_VAL</code>(PG가 준 마스킹 값), <code>CARD_COMPANY_CD</code>, <code>PG_TRANSACTION_NO</code>, <code>PG_APPROVAL_TRANSACTION_NO</code>. 같은 트랜잭션에서 주문 결제 완료 <code>PAYMENT_COMPLETED_AT</code></td><td>PYC-69 A, 10-1 A, 2-4 A, PYC-74 A</td></tr><tr><td class="k">8</td><td>매출전표</td><td><code>PG_RECEIPT_URL</code>(전표는 저장하지 않음). 명세서 가맹점명 문의는 <code>MERCHANT_DISPLAY_NM</code>(결제 당시 사본)</td><td>6-7 A, PYC-78 A</td></tr><tr><td class="k">9</td><td>완료 뒤</td><td>주문 상태 결제 완료 → 할당·출고 요청. 주문이 이미 만료된 뒤 승인이 확인되면 이 화면 대신 자동 취소(이상 승인, 2쪽)</td><td>3-8 A</td></tr><tr><td class="k">10</td><td>결제 실패</td><td>상태 <code>FAILED</code>, <code>FAILED_AT</code>, 사유 <code>PAYMENT_FAILURE_REASON_CD</code> 19개 중 하나. 안내 문구는 사유의 공통코드 그룹(<code>ATTR2</code>: 고객 행동, PG 거절, 우리 규칙, 기한, 오류)별로 고름 [제안: 화면 문구]. PG 원래 코드·메시지 <code>PG_RESULT_CD</code>·<code>PG_RESULT_MESSAGE_CN</code>. 결제창을 닫으면 고객 중단 <code>USER_ABORTED</code></td><td>PYC-16 A, PYC-26 A, PYC-42 A, 3-5 C</td></tr><tr><td class="k">11</td><td>다시 결제</td><td>같은 주문에 새 결제 행(<code>PAYMENT_SN</code> + 1). 남은 준비·인증 완료 행은 만료(<code>REPLACED_BY_NEW_ATTEMPT</code>). <b>[주문 도메인에서 정할 것]</b> 결제는 "실패해도 주문은 결제 대기, 같은 주문에서 다시 결제"(PYC-33 A), 주문은 "승인 실패가 확인되면 주문 즉시 만료"(OC-69 B)로 다름</td><td>2-1 A, PYC-33 A, OC-69 B</td></tr><tr><td class="k">12</td><td>시도 한도</td><td>주문당 시도 상한과 회원·카드·IP별 실패 횟수(정책값). 넘으면 PG를 부르지 않고 실패(<code>ATTEMPT_LIMIT_EXCEEDED</code>)</td><td>9-2 A</td></tr><tr><td class="k">13</td><td>확인 중</td><td>PG 응답이 없으면 실패가 아니라 결과 불명 <code>UNKNOWN</code>(표시 상태 <code>CHECKING</code>), <code>UNKNOWN_OCCURRED_AT</code>. 배치가 <code>NEXT_INQUIRY_AT</code>마다 PG에 조회(<code>INQUIRY_CNT</code>, <code>LAST_INQUIRY_AT</code>)하고, 정책값 횟수를 넘으면 예외 수동 처리로 올림. 확정 경로 <code>RESULT_CONFIRM_ROUTE_CD</code> = PG 조회</td><td>3-7 A, PYC-31 A, PYC-32 A</td></tr><tr><td class="k">14</td><td>가상계좌 <span class="b2">2차</span></td><td><code>VIRTUAL_ACCOUNT_BANK_CD</code>, <code>VIRTUAL_ACCOUNT_NUMBER_VAL</code>(결제 행마다 일회용), <code>DEPOSIT_DUE_AT</code>, 상태 입금 대기. 은행을 바꾸면 옛 계좌 발급 취소 뒤 새 결제 행</td><td>4-1 A, 4-2 A, PYC-35 A</td></tr></table></div></div>
+<div class="pg"></div><h1>결제 화면 ② 마이페이지 결제 정보·환불 내역 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 결제 도메인 컬럼 정의서(제안, PYC-1~PYC-86) 기준 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원 기준</div>
+<div class="wrap"><div class="screen"><div class="bar"><span>OUR BRAND</span><span class="steps">마이페이지 &gt; 주문 내역 &gt; <b>주문 상세</b></span></div>
+<div class="cols"><div class="left">
+ <div class="sec"><h3><span class="n">1</span>결제 정보 <span class="muted" style="font-weight:400">20261124-K3F8QZ</span> <span class="tag">결제 완료</span></h3>
+  <div class="row"><span>결제 수단</span><span>신한카드 (신용) 9410-****-****-1234</span></div>
+  <div class="row"><span>할부</span><span>3개월 · 무이자 (카드사 부담)</span></div>
+  <div class="row"><span>승인 일시</span><span>2026-11-24 21:04</span></div>
+  <div class="row"><span><span class="n">2</span>주문 금액</span><span>324,500원</span></div>
+  <div class="row"><span>카드사 즉시 할인</span><span>−5,000원</span></div>
+  <div class="row"><b>실제 결제 금액</b><b>319,500원</b></div>
+  <div class="row muted"><span><span class="n">3</span>[매출전표 보기]</span><span>명세서 표시 이름: OURBRAND</span></div>
+ </div>
+ <div class="sec"><h3><span class="n">4</span>간편결제였다면</h3>
+  <div class="row"><span>카카오페이</span><span>89,000원</span></div>
+  <div class="row muted"><span>└ 카카오페이머니</span><span>50,000원</span></div>
+  <div class="row muted"><span>└ 카카오페이에 등록한 국민카드</span><span>39,000원</span></div>
+ </div>
+ <div class="sec"><h3><span class="n">5</span>현금영수증</h3>
+  <div class="muted">카드 결제는 대상이 아닙니다. (위 카카오페이 예시는 머니 50,000원이 대상)</div>
+  <div class="in">소득공제 · 010-****-1234 &nbsp; [신청] (발급 기한 11-29까지)</div>
+  <div class="muted"><span class="n">6</span><span class="b2">2차</span> 발급 결과·승인번호 조회</div>
+ </div>
+</div><div class="right">
+ <div class="sec"><h3><span class="n">7</span>취소·환불 내역</h3>
+  <div class="muted">20261127-P2LM8D · 토스페이 89,000원</div>
+  <table class="in2"><tr><th>일시</th><th>내용</th><th>금액</th></tr>
+  <tr><td>11-27 15:20</td><td>자동 취소<br><span class="muted">결제 확인이 결제 기한 뒤에 도착</span></td><td>89,000</td></tr></table>
+  <div class="row"><span>환불 방법</span><span>결제 취소 (토스페이)</span></div>
+  <div class="row"><span>처리 상태</span><span class="ok">완료 11-27 15:21</span></div>
+  <div class="row"><span><span class="n">8</span>환급 기한</span><span>12-02</span></div>
+  <div class="muted"><span class="n">9</span>[취소 전표 보기]</div>
+ </div>
+ <div class="sec muted"><h3><span class="n">10</span><span class="b2">2차</span> 주문 취소·반품 신청</h3>버튼은 클레임 도메인과 함께 2차에 엽니다.</div>
+ <div class="sec muted"><h3><span class="n">11</span><span class="b2">2차</span> 적립금·예치금</h3>사용·복원 내역</div>
+ <div class="sec"><h3><span class="n">12</span>결제 시도</h3><div class="muted">실패·만료된 시도는 보이지 않고, 결제 완료(또는 마지막) 시도만 보입니다.</div></div>
+</div></div></div><div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr><tr><td class="k">1</td><td>결제 정보</td><td>주문의 결제 행 중 승인 행 하나(<code>ORDER_ID</code> + 상태 승인). 표시 상태 <code>PAYMENT_DISPLAY_STATUS_CD</code>(결제 완료, 부분 취소, 전체 취소, 취소 처리 중). 카드 <code>CARD_COMPANY_CD</code>(1차는 PG 원래 값 <code>PG_CARD_COMPANY_RAW_VAL</code>로 표시), <code>CARD_TYPE_CD</code>, <code>MASKED_CARD_NUMBER_VAL</code>, 할부·무이자, <code>APPROVED_AT</code></td><td>PYC-32 A, 2-4 A, 10-2 A, 1차-9 B</td></tr><tr><td class="k">2</td><td>금액</td><td><code>REQUEST_AMT</code>, 즉시 할인 3종(카드사·간편결제사·PG 부담), <code>APPROVED_AMT</code>. 카드사 할인은 우리 매출 할인이 아니라 결제 수단 혜택</td><td>10-1 A, PYC-69 A</td></tr><tr><td class="k">3</td><td>전표·가맹점명</td><td><code>PG_RECEIPT_URL</code>, <code>MERCHANT_DISPLAY_NM</code></td><td>6-7 A, PYC-78 A</td></tr><tr><td class="k">4</td><td>간편결제 안의 수단</td><td><code>EASY_PAY_PROVIDER_CD</code>, 앱 안 수단 <code>EASY_PAY_INNER_METHOD_CD</code>, 카드 몫 <code>EASY_PAY_INNER_CARD_AMT</code> + 현금성 몫 <code>EASY_PAY_INNER_CASH_AMT</code> = 승인 금액 (CK)</td><td>2-5 A, PYC-61 A, PYC-65 A, PYC-67 A</td></tr><tr><td class="k">5</td><td>현금영수증 신청</td><td>결제 행 신청 그룹: <code>CASH_RECEIPT_REQUESTED_YN</code>, <code>CASH_RECEIPT_PURPOSE_CD</code>, <code>CASH_RECEIPT_IDENTIFIER_TYPE_CD</code>, 식별 번호 암호문·마스킹, <code>CASH_RECEIPT_REQUESTED_AT</code>, 기한 <code>CASH_RECEIPT_DUE_DT</code>. 대상 금액 <code>CASH_RECEIPT_TARGET_AMT</code>(카드 0, 간편결제는 현금성 몫 이하). 주문서 또는 결제 뒤 마이페이지에서 신청, 신청이 없으면 기한 뒤 무기명 자진 발급</td><td>4-5 A, 6-1 C, 6-2 A, 6-3 C</td></tr><tr><td class="k">6</td><td>발급 결과 <span class="b2">2차</span></td><td>발급·취소 행은 <code>PAY_CASH_RECEIPT</code>(2차 테이블). [차수: 1차에 신청 컬럼만 받을지는 확정 검토 때]</td><td>6-1 C, 1차 범위</td></tr><tr><td class="k">7</td><td>취소·환불 내역</td><td><code>PAY_PAYMENT_CANCEL</code> 행: <code>CANCEL_AMT</code>, <code>REFUND_METHOD_CD</code>, <code>CANCEL_PROCESS_STATUS_CD</code>, <code>COMPLETED_AT</code>, 사유 <code>PAYMENT_CANCEL_REASON_CD</code>(고객 문구는 사유별, [제안: 화면 문구]). 근거는 환불 요청 <code>PAY_REFUND_REQUEST</code>(결제 자체 사유 <code>PAYMENT_REFUND_REASON_CD</code>). <span class="p1n">1차:</span> 결제 자체 사유의 자동 취소만: 만료 뒤 승인(이상 승인 자동 취소), 금액 불일치 자동 취소</td><td>1-3 A, 5-1 B, 3-8 A, 3-3 A, 1차-1 A</td></tr><tr><td class="k">8</td><td>환급 기한</td><td><code>REFUND_BASE_DT</code>, 법정 3영업일 <code>REFUND_DUE_DT</code>(영업일 달력), 이행 <code>REFUND_FULFILLED_AT</code></td><td>5-8 A, 전자상거래법 18조</td></tr><tr><td class="k">9</td><td>취소 전표</td><td><code>PG_CANCEL_RECEIPT_URL</code></td><td>6-7 A</td></tr><tr><td class="k">10</td><td>고객 취소·반품 <span class="b2">2차</span></td><td>환불 요청 근거가 클레임 ID·주문 변경 이력·결제 자체 사유 중 정확히 하나여야 해서(CK) 클레임 도메인과 함께 엶</td><td>1-3 A, 1차-1 A</td></tr><tr><td class="k">11</td><td>적립금·예치금 <span class="b2">2차</span></td><td><code>PAY_POINT_LEDGER</code>, <code>PAY_DEPOSIT_LEDGER</code>(2차). 1차 주문은 사용 0</td><td>선행 15, 1차-4 A</td></tr><tr><td class="k">12</td><td>결제 시도</td><td>결제 행은 시도마다 1행((<code>ORDER_ID</code>, <code>PAYMENT_SN</code>) UK). 고객에게는 승인 행만 보이고, 실패 시도는 고객센터·관리자 화면에서 봄 [제안: 화면 규칙]</td><td>2-1 A, PYC-21 A</td></tr></table><div class="note"><b>고객 화면에서 저장하는 것:</b> 현금영수증 신청(⑤)뿐입니다. 나머지는 PG 응답과 배치가 채운 값을 읽기만 합니다.<br>
+<b>개인정보:</b> 카드 번호는 PG가 준 마스킹 값만 저장하고(8-1 A), 현금영수증 식별 번호는 암호문과 마스킹 값을 함께 둡니다(선행 5). 마스킹은 애플리케이션이 합니다.</div></div></div>
+</body></html>

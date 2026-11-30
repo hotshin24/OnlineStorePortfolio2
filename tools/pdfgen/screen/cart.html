@@ -32,10 +32,12 @@ code { font-family: Menlo, monospace; font-size: 6.9pt; }
 td.k { width: 18px; text-align: center; }
 .note { font-size: 7.8pt; color: #444; margin-top: 6px; }
 .pg { break-before: page; }
+.map table { table-layout: fixed; } .map td, .map code { overflow-wrap: anywhere; } .map td { font-size: 6.9pt; padding: 1px 3px; } .map .note { font-size: 7.2pt; }
+.badge { display:inline-block; font-size:7pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; }
 </style></head><body>
-<h1>장바구니 화면 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-25 · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 회원 장바구니 기준 (비회원은 표 아래 참고)</div>
-<div class="wrap">
+<h1>장바구니 화면 ① 회원 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-25 (2026-11-30 보완) · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 회원 장바구니 기준 (비회원은 2쪽) · <span class="badge">2차</span> 장바구니 테이블은 2차다(1차-9 B: 1차는 상품 상세의 바로 구매만)</div>
+<div class="wrap" style="zoom:.84">
 <div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps"><b>장바구니</b> &gt; 주문서 &gt; 주문 완료</span></div>
  <div class="cols">
@@ -64,14 +66,13 @@ td.k { width: 18px; text-align: center; }
     <div class="muted">블루 / L · 수량 1</div>
     <div class="warn"><span class="n">11</span>품절 · <span class="in" style="display:inline"><span class="n">12</span>재입고 알림 신청됨 ✓</span></div>
    </div></div>
-   <div style="background:#f6f7f9;border-radius:3px;padding:4px 6px;margin-top:2px"><b style="font-size:8.5pt"><span class="n">17</span>품절되어 아쉽다면</b><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>옥스퍼드 셔츠 스카이</div><div><span class="warn"></span> <b>59,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>코튼 버튼다운 셔츠</div><div><span class="warn">10%</span> <b>53,100원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>린넨 블렌드 셔츠</div><div><span class="warn"></span> <b>65,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>스트라이프 셔츠</div><div><span class="warn">15%</span> <b>50,150원</b></div></div></div></div>
+   <div style="background:#f6f7f9;border-radius:3px;padding:4px 6px;margin-top:2px"><b style="font-size:8.5pt"><span class="n">17</span>품절되어 아쉽다면</b><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>옥스퍼드 셔츠 스카이</div><div><span class="warn"></span> <b>59,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>코튼 버튼다운 셔츠</div><div><span class="warn">10%</span> <b>53,100원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>린넨 블렌드 셔츠</div><div><span class="warn"></span> <b>65,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>스트라이프 셔츠</div><div><span class="warn">15%</span> <b>50,150원</b></div></div></div></div>
   </div>
   <div class="sec"><h3><span class="n">13</span>주문 쿠폰</h3>
    <div class="muted">2만 원 할인 (30만 원 이상) 사용 가능 · 주문서에서 선택하세요</div>
   </div>
-  <div class="sec"><h3><span class="n">18</span>함께 보면 좋을 상품 <span class="muted" style="float:right">MD 추천</span></h3><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>레더 벨트</div><div><span class="warn"></span> <b>49,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>울 머플러</div><div><span class="warn">20%</span> <b>47,200원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>더비 슈즈</div><div><span class="warn"></span> <b>159,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>코튼 셔츠</div><div><span class="warn"></span> <b>59,000원</b></div></div></div></div>
-  <div class="sec"><h3><span class="n">19</span>내가 전에 보고 놓쳤던 상품 다시보기</h3><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>캐시미어 코트</div><div><span class="warn">30%</span> <b>349,300원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>덕다운 패딩</div><div><span class="warn">15%</span> <b>212,500원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>코듀로이 팬츠</div><div><span class="warn"></span> <b>79,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND</div><div>라운드 니트</div><div><span class="warn">10%</span> <b>80,100원</b></div></div></div></div>
-  <div class="sec"><h3><span class="n">20</span>캐주얼 스타일 브랜드 아이템 추천</h3><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND 데일리</div><div>하프 집업 스웨트</div><div><span class="warn">25%</span> <b>66,750원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND 데일리</div><div>유틸리티 파카</div><div><span class="warn"></span> <b>119,500원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND 진</div><div>로고 후디 집업</div><div><span class="warn">30%</span> <b>69,300원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:42px">상품</div><div class="muted">OUR BRAND 데일리</div><div>스웨트 팬츠</div><div><span class="warn"></span> <b>45,000원</b></div></div></div></div>
+  <div class="sec"><h3><span class="n">18</span>함께 보면 좋을 상품 <span class="muted" style="float:right">MD 추천</span></h3><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>레더 벨트</div><div><span class="warn"></span> <b>49,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>울 머플러</div><div><span class="warn">20%</span> <b>47,200원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>더비 슈즈</div><div><span class="warn"></span> <b>159,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>코튼 셔츠</div><div><span class="warn"></span> <b>59,000원</b></div></div></div></div>
+  <div class="sec"><h3><span class="n">19</span>내가 전에 보고 놓쳤던 상품 다시보기</h3><div style="display:flex;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>캐시미어 코트</div><div><span class="warn">30%</span> <b>349,300원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>덕다운 패딩</div><div><span class="warn">15%</span> <b>212,500원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>코듀로이 팬츠</div><div><span class="warn"></span> <b>79,000원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND</div><div>라운드 니트</div><div><span class="warn">10%</span> <b>80,100원</b></div></div></div></div>
  </div>
  <div class="right">
   <div class="sec"><h3><span class="n">14</span>결제 예정 금액 (선택 3개)</h3>
@@ -85,20 +86,21 @@ td.k { width: 18px; text-align: center; }
   <div class="btn"><span class="n">15</span>3개 상품 주문하기</div>
   <div class="muted" style="margin-top:6px">체크한 행 ID를 주문서로 넘깁니다. 장바구니 행은 결제가 완료될 때 지웁니다.</div>
   <div class="sec" style="margin-top:8px"><h3><span class="n">16</span>(비회원일 때)</h3>
-   <div class="muted">로그인하면 장바구니를 합쳐 드려요. 쿠폰·재입고 알림은 로그인 뒤 쓸 수 있습니다. [로그인]</div>
+   <div class="muted">2쪽 비회원 장바구니 화면</div>
   </div>
+  <div class="sec"><h3><span class="n">20</span>캐주얼 스타일 브랜드 아이템 추천</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px"><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND 데일리</div><div>하프 집업 스웨트</div><div><span class="warn">25%</span> <b>66,750원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND 데일리</div><div>유틸리티 파카</div><div><span class="warn"></span> <b>119,500원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND 진</div><div>로고 후디 집업</div><div><span class="warn">30%</span> <b>69,300원</b></div></div><div style="flex:1;font-size:7.5pt"><div class="thumb" style="width:100%;height:22px">상품</div><div class="muted">OUR BRAND 데일리</div><div>스웨트 팬츠</div><div><span class="warn"></span> <b>45,000원</b></div></div></div></div>
  </div>
  </div>
 </div>
 <div class="map">
-<table>
-<tr><th style="width:16px">No</th><th style="width:62px">화면 요소</th><th>저장 위치 (<code>ORD_CART</code>)</th><th style="width:48px">근거</th></tr>
+<table><colgroup><col style="width:5%"><col style="width:15%"><col style="width:64%"><col style="width:16%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치 (<code>ORD_CART</code>)</th><th>근거</th></tr>
 <tr><td class="k">1</td><td>장바구니 행</td><td>1행 = SKU 1개. <code>CART_ID</code>, <code>MEMBER_ID</code> 또는 <code>GUEST_CART_KEY_HASH</code>(정확히 하나), <code>SKU_ID</code>. UK (회원, 키 해시, SKU). 담은 순서 정렬은 <code>CREATED_AT</code></td><td>2-1 A, OC-15 B</td></tr>
 <tr><td class="k">2</td><td>체크·선택 삭제</td><td>체크는 저장하지 않음 (화면 상태). 삭제는 행 물리 삭제</td><td>OC-30 B, 선행 4</td></tr>
 <tr><td class="k">3</td><td>썸네일</td><td><code>ADDED_THUMBNAIL_URL</code> (담을 때 컬러 썸네일)</td><td>OC-47 B</td></tr>
 <tr><td class="k">4</td><td>상품명·옵션·옵션 변경</td><td>이름은 열 때 상품에서 읽음. 옵션 변경은 <code>SKU_ID</code> UPDATE (같은 SKU가 있으면 수량 합침), 가격·썸네일·예정일도 새 값으로</td><td>2-7 A, OC-48 A</td></tr>
 <tr><td class="k">5</td><td>수량</td><td><code>ITEM_QTY</code> (1~99 CHECK). 바꾸면 <code>LAST_CART_ACTIVITY_AT</code> 갱신</td><td>2-5 A, 2-4 A</td></tr>
-<tr><td class="k">6</td><td>담았을 때보다 n% 할인</td><td>현재 가격과 <code>ADDED_DISPLAY_PRICE_AMT</code>(즉시 할인 반영)를 비교. 판매가는 <code>ADDED_SALE_PRICE_AMT</code></td><td>2-3 B, OC-37 B</td></tr>
+<tr><td class="k">6</td><td>담았을 때보다 n% 할인</td><td>현재 표시 가격과 <code>ADDED_DISPLAY_PRICE_AMT</code>(담을 때 표시 가격)를 비교. 담을 때 판매가 <code>ADDED_SALE_PRICE_AMT</code>는 상품 가격 자체가 내렸는지 따로 봄. 예(화면 재킷): 담을 때 판매가 189,000, 타임특가 −12,000 → 담을 때 표시 가격 177,000. 지금 타임특가 −30,000 → 표시 159,000이라 177,000 대비 약 10% 내림(18,000 ÷ 177,000). 판매가는 189,000 그대로라 상품 가격 인하는 아님. 화면 문구 "n% 할인"의 계산식은 화면 규칙. 쿠폰·등급·임직원 할인과 적립금은 두 값 모두 넣지 않음(⑦ 쿠폰은 따로). 옵션 변경·같은 SKU 다시 담기 때 두 값을 함께 새 가격으로 바꿈. 둘 다 안내용이고 주문 가격은 주문 때 다시 계산</td><td>2-3 B, OC-37 B, OC-41 B</td></tr>
 <tr><td class="k">7</td><td>상품 쿠폰 사용</td><td><code>SELECTED_MEMBER_COUPON_ID</code> (한 쿠폰은 한 행에만 UK, 비회원 NULL)</td><td>OC-38 B</td></tr>
 <tr><td class="k">8</td><td>셋업 할인 안내</td><td>저장하지 않음. 짝이 맞으면 주문서에서 할인하고 <code>SET_GROUP_SN</code>을 매김</td><td>OC-33 A</td></tr>
 <tr><td class="k">9</td><td>발송 예정일 지연 안내</td><td><code>ADDED_SHIPMENT_EXPECTED_DT</code>, <code>ADDED_SHIPMENT_EXPECTED_END_DT</code>를 현재 예정일과 비교 (화면 안내만)</td><td>OC-55 B, OC-56 B</td></tr>
@@ -108,15 +110,42 @@ td.k { width: 18px; text-align: center; }
 <tr><td class="k">13</td><td>주문 쿠폰</td><td>저장하지 않음. 주문서에서 선택</td><td>OC-39 A</td></tr>
 <tr><td class="k">14</td><td>결제 예정 금액</td><td>저장하지 않음. 현재 가격·쿠폰·배송 정책으로 계산</td><td>-</td></tr>
 <tr><td class="k">15</td><td>주문하기</td><td>선택 행 ID를 주문서로 넘김. 결제 완료 때 주문한 SKU 행 삭제 (회원 ID + SKU, 비회원은 주문에 복사한 키 해시 + SKU)</td><td>OC-30 B, 2-8 A, OC-31 B</td></tr>
-<tr><td class="k">16</td><td>비회원 로그인 안내</td><td>로그인하면 비회원 행을 회원 행으로 옮기고 같은 SKU는 수량 합침. 재입고 버튼은 로그인 안내</td><td>2-2 A, OC-50 A</td></tr>
+<tr><td class="k">16</td><td>비회원일 때</td><td>비회원 화면과 로그인 병합은 2쪽</td><td>2-2 A</td></tr>
 <tr><td class="k">17</td><td>품절되어 아쉽다면</td><td>저장하지 않음. 품절 행의 스타일로 상품 <code>PRD_STYLE_RELATION</code>의 <code>SUBSTITUTE</code>(품절 시 대체) 관계를 읽고, 없으면 같은 소분류 <code>CATEGORY_ID</code>의 판매 중 상품으로 채움</td><td>상품 14 B</td></tr>
 <tr><td class="k">18</td><td>함께 보면 좋을 상품</td><td>저장하지 않음. 자체 브랜드몰이라 외부 광고가 아닌 MD 편성 영역. 영역·상품 편성은 전시 도메인(<code>DSP</code>), 편성이 없으면 장바구니 상품의 <code>COORDINATION</code>(코디 추천) 관계</td><td>전시 도메인에서 정함, 상품 14 B</td></tr>
 <tr><td class="k">19</td><td>보고 놓쳤던 상품</td><td>저장하지 않음. 회원 <code>MBR_RECENTLY_VIEWED_ITEM</code>(스타일 × 컬러)에서 주문한 상품을 빼고 최근 본 순. 비회원은 표시 안 함</td><td>회원 결정</td></tr>
-<tr><td class="k">20</td><td>스타일 브랜드 추천</td><td>저장하지 않음. 장바구니 상품의 스타일 분류와 같은 분류의 상품. 분류 컬럼은 상품 도메인에 추가 예정: 브랜드 기본값 <code>PRD_BRAND.BRAND_STYLE_CD</code> + 상품별 <code>PRD_STYLE.STYLE_MOOD_CD</code> (이름은 후보, 2026-11-25 C 선택, 상품 도메인 진행 때 반영)</td><td>상품 도메인에서 반영</td></tr>
+<tr><td class="k">20</td><td>스타일 브랜드 추천</td><td>저장하지 않음. 장바구니 상품의 스타일 분류와 같은 분류의 상품. 스타일 분류 컬럼(브랜드 기본값 + 상품별)은 2026-11-25에 방식만 골랐고, 컬럼 이름과 자리는 상품 도메인을 다시 열 때 정함 (아직 상품 정의서에 없음)</td><td>상품 도메인 다시 열 때</td></tr>
 </table>
 <div class="note"><b>화면에 안 보이지만 행에 있는 것:</b> 담은 경로 <code>ADDED_SOURCE_TYPE_CD</code>·<code>EXHIBITION_ID</code>·<code>DISPLAY_CONTENT_ID</code>·<code>AFFILIATE_ID</code>(다시 담으면 마지막 경로, 주문 상품에 복사, OC-34·OC-44), 보관 기간 기준 <code>LAST_CART_ACTIVITY_AT</code>(2-4 A), 가격 인하 알림 기록 <code>PRICE_DROP_NOTIFIED_AT</code>·<code>PRICE_DROP_NOTIFIED_PRICE_AMT</code>(OC-32 B). 리마인드 알림은 알림 도메인 발송 기록으로 판단(OC-29 B).<br>
-<b>비회원이면:</b> 행은 <code>GUEST_CART_KEY_HASH</code>로 찾고, 쿠폰 선택은 NULL, 재입고 신청 여부는 N, 행 수 상한은 비회원 키별 정책값(OC-40 A).<br>
 <b>추천 영역 17~20</b>은 장바구니 컬럼을 쓰지 않고 다른 도메인 데이터로 만듭니다.<br><b>업무 컬럼 19개</b> 중 화면에 직접 보이는 값은 수량·썸네일·담은 가격 비교·쿠폰·예정일 비교·재입고 신청 여부이고, 나머지는 식별·정리·알림·정산용입니다.</div>
 </div>
 </div>
+<div class="pg"></div><h1>장바구니 화면 ② 비회원 · 로그인 병합 (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="badge">2차</span> 장바구니 테이블은 2차(1차-9 B)</div>
+<div class="wrap"><div class="screen"><div class="bar"><span>OUR BRAND</span><span class="steps"><b>장바구니</b> &gt; 본인인증 &gt; 주문서 &gt; 주문 완료</span></div><div class="cols"><div class="left">
+<div class="sec" style="background:#f6f7f9"><span class="n">9</span>로그인하면 장바구니를 합쳐 드려요. 쿠폰·재입고 알림·관심 상품은 로그인 뒤 쓸 수 있어요. <span class="tag">로그인</span></div>
+<div class="sec"><h3><span class="n">1</span>장바구니 3 <span class="muted" style="float:right">☑ 전체 선택 · 선택 삭제</span></h3>
+<div class="item"><div style="width:14px">☑</div><div class="thumb">썸네일</div><div style="flex:1"><div><b><span class="n">2</span>울 블렌드 싱글 재킷</b> <span class="tag">셋업</span> <span style="float:right">✕</span></div><div class="muted">차콜 / M · [옵션 변경] · 수량 − 1 +</div><div><span class="strike">189,000원</span> <b>159,000원</b> <span class="warn">담았을 때보다 할인</span></div><div class="muted"><span class="n">3</span>쿠폰은 로그인 뒤 쓸 수 있어요 <span class="n">4</span>(♡ 없음)</div></div></div>
+<div class="item"><div style="width:14px">☑</div><div class="thumb">썸네일</div><div style="flex:1"><div><b>울 블렌드 와이드 슬랙스</b> <span class="tag">셋업</span> <span style="float:right">✕</span></div><div class="muted">차콜 / 30 · [옵션 변경] · 수량 − 1 +</div><div><b>99,000원</b></div><div class="muted">재킷과 함께 사면 셋업 할인 10,000원 (주문서에서 자동 적용)</div></div></div>
+<div class="item"><div style="width:14px">☐</div><div class="thumb">품절</div><div style="flex:1"><div><b>옥스퍼드 버튼다운 셔츠</b> <span style="float:right">✕</span></div><div class="muted">블루 / L · 수량 1</div><div class="warn">품절</div><div class="muted"><span class="n">5</span>[로그인하고 재입고 알림 받기]</div></div></div>
+</div>
+<div class="sec"><h3><span class="n">9</span>로그인하면 이렇게 합쳐요 (예)</h3>
+<table><tr><th></th><th>비회원 장바구니</th><th>회원 장바구니 (전에 담은 것)</th><th>합친 뒤 (회원)</th></tr>
+<tr><td>재킷 차콜/M</td><td>1</td><td>1</td><td>2 (수량 합침)</td></tr>
+<tr><td>슬랙스 차콜/30</td><td>1</td><td>-</td><td>1 (회원 행으로 옮김)</td></tr>
+<tr><td>셔츠 블루/L</td><td>1</td><td>-</td><td>1 (재입고 알림 신청 가능)</td></tr>
+<tr><td>코튼 셔츠 화이트/M</td><td>-</td><td>2</td><td>2</td></tr></table>
+<div class="muted">옮긴 비회원 행은 지웁니다. 1회 주문 한도·행 수 상한을 넘는 수량은 합치지 않습니다.</div></div>
+</div><div class="right">
+<div class="sec"><h3><span class="n">6</span>결제 예정 금액 (선택 2개)</h3>
+<div class="row"><span>상품 금액</span><span>258,000원</span></div><div class="row"><span>셋업 할인 (예상)</span><span>−10,000원</span></div><div class="row"><span>배송비</span><span>0원</span></div>
+<hr><div class="row"><b>결제 예정 금액</b><span class="total">248,000원</span></div><div class="muted">비회원은 등급 할인·적립금·예치금 없음</div></div>
+<div class="btn"><span class="n">7</span>2개 상품 비회원 주문하기</div>
+<div class="muted" style="margin-top:4px">주문 전에 휴대폰 본인인증을 합니다. 만 19세 미만은 회원 가입으로 안내합니다.</div>
+<div class="sec" style="margin-top:8px"><h3><span class="n">8</span>결제 완료 뒤</h3><div class="muted">주문한 재킷·슬랙스 행을 지우고, 품절 셔츠 행은 남습니다.</div></div>
+<div class="sec"><h3><span class="n">10</span>결제 대기 중 로그인</h3><div class="muted">드물게 산 상품이 회원 장바구니에 남을 수 있음</div></div>
+<div class="sec"><h3><span class="n">11</span>보관 기간</h3><div class="muted">마지막으로 담거나 바꾼 날부터 n일 (정책값)</div></div>
+<div class="sec"><h3><span class="n">12</span>알림</h3><div class="muted">비회원에게는 장바구니 알림을 보내지 않음</div></div>
+</div></div></div>
+<div class="map"><table><colgroup><col style="width:5%"><col style="width:15%"><col style="width:64%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr><tr><td class="k">1</td><td>비회원 장바구니 찾기</td><td>브라우저·앱 쿠키의 무작위 키(UUID)를 SHA-256 해시해 <code>GUEST_CART_KEY_HASH</code>로 조회 (<code>IX_ORD_CART_GUEST_CART_KEY_HASH</code>). DB에는 해시만 있어 키 원문이 없으면(쿠키 삭제, 다른 기기) 찾을 수 없음. 행마다 <code>MEMBER_ID</code>와 키 해시 중 정확히 하나 (CK)</td><td>OC-15 B, 선행 5, 선행 14</td></tr><tr><td class="k">2</td><td>상품 행</td><td>회원과 같은 컬럼: 수량, 썸네일, 담을 때 판매가·표시 가격 비교, 발송 예정일 비교, 옵션 변경</td><td>2-1 A, OC-37 B, OC-41 B</td></tr><tr><td class="k">3</td><td>쿠폰 없음</td><td>비회원 행은 <code>SELECTED_MEMBER_COUPON_ID</code> NULL (CK). 버튼 대신 로그인 안내</td><td>OC-38 B</td></tr><tr><td class="k">4</td><td>하트 없음</td><td>관심 상품 <code>MBR_WISHLIST_ITEM</code>은 회원 테이블이라 비회원에게 보이지 않음 [제안: 화면 규칙]</td><td>-</td></tr><tr><td class="k">5</td><td>재입고 알림</td><td>비회원 행은 <code>RESTOCK_REQUESTED_YN</code> = N (CK). 누르면 로그인 → 병합 → 회원 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>에 신청</td><td>OC-49 B, OC-50 A</td></tr><tr><td class="k">6</td><td>결제 예정 금액</td><td>저장하지 않음. 비회원 주문은 등급·임직원 할인과 적립금·예치금 사용이 0 (주문 CK)</td><td>OC-98 A</td></tr><tr><td class="k">7</td><td>주문하기</td><td>주문 전에 휴대폰 본인인증(목적 <code>GUEST_ORDER_CHECKOUT</code>). 만 19세 미만이면 비회원 주문을 받지 않고 가입 안내. 인증 업체 코드·거래번호·완료 일시를 주문에 복사, 회원 연결은 CI 해시 기준</td><td>회원 C-85 B, 9-1 A, OC-83 A</td></tr><tr><td class="k">8</td><td>결제 완료 정리</td><td>주문 <code>ORD_ORDER.GUEST_CART_KEY_HASH</code>에 키 해시를 복사해 두고, PG 웹훅으로 결제가 완료되면 (해시 + 주문한 SKU)로 장바구니 행을 지운 뒤 주문 쪽 값을 NULL로. 결제 만료 때도 NULL. 바로 구매 주문은 채우지 않음</td><td>2-8 A, OC-31 B, OC-91 A</td></tr><tr><td class="k">9</td><td>로그인 병합</td><td>로그인하면 비회원 행을 회원 행으로 옮기고 같은 SKU는 수량을 더함(1회 주문 한도·행 수 상한까지). 옮긴 비회원 행은 지움. UK (<code>MEMBER_ID</code>, <code>GUEST_CART_KEY_HASH</code>, <code>SKU_ID</code>)</td><td>2-2 A, 2-1 A</td></tr><tr><td class="k">10</td><td>결제 대기 중 로그인</td><td>결제 대기 중 로그인해 회원으로 옮겨지면 결제가 완료돼도 산 상품이 회원 장바구니에 남을 수 있음. 드문 경우라 감수</td><td>OC-43 A</td></tr><tr><td class="k">11</td><td>보관·상한</td><td>마지막으로 담거나 바꾼 일시 <code>LAST_CART_ACTIVITY_AT</code>(열어 보기만 한 것은 넣지 않음)부터 비회원 보관 기간(정책값)이 지나면 배치가 나눠서 물리 삭제. 행 수 상한도 비회원 키별 정책값(애플리케이션 검사)</td><td>2-4 A, 2-5 A, OC-40 A, 선행 11</td></tr><tr><td class="k">12</td><td>알림 없음</td><td>장바구니 리마인드·가격 인하 알림은 광고성이라 수신 동의 회원에게만. 비회원 행의 <code>PRICE_DROP_NOTIFIED_*</code>는 채우지 않음</td><td>정보통신망법 50조, OC-29 B, OC-32 B</td></tr></table>
+<div class="note"><b>금액 예:</b> 재킷 159,000 + 슬랙스 99,000 = 258,000, 셋업 할인 −10,000 → 248,000 (1쪽 회원 화면과 같은 상품, 쿠폰 −15,900은 비회원에게 없음).<br><b>회원과 같은 컬럼을 쓰는 이유:</b> 비회원 장바구니도 같은 <code>ORD_CART</code> 행이고, 소유자만 키 해시로 다릅니다. 회원 전용 값(쿠폰 선택, 재입고 신청 여부, 가격 인하 알림 기록)은 비회원 행에서 비어 있거나 N입니다.</div></div></div>
 </body></html>

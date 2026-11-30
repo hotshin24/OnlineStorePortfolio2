@@ -1,0 +1,128 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 회원 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Menlo, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+
+.screen.wide { width: 58%; }
+.grid { width:100%; border-collapse: collapse; font-size: 7.6pt; }
+.grid th, .grid td { border: 1px solid #d5d9df; padding: 2px 4px; }
+.grid th { background: #f1f3f5; }
+.flt { display:flex; flex-wrap:wrap; gap:4px; font-size:8pt; margin-bottom:6px; }
+.flt .in { margin:0; }
+.badge { display:inline-block; font-size:7pt; padding:0 3px; border-radius:2px; background:#e7f5ff; color:#1864ab; }
+.badge.red { background:#fff5f5; color:#c92a2a; }
+.badge.gray { background:#f1f3f5; color:#495057; }
+.tabs { font-size:8pt; border-bottom:1px solid #ccc; margin-bottom:4px; } .tabs b { border-bottom:2px solid #1f4e79; }
+.btn2 { display:inline-block; border:1px solid #1f4e79; color:#1f4e79; font-size:7.5pt; padding:0 5px; border-radius:3px; }
+.map td, .map code { overflow-wrap: anywhere; } .map td { font-size: 6.85pt; padding: 1px 3px; } .map .note { font-size: 7.4pt; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<style>
+.kv { display: grid; grid-template-columns: 22% 28% 22% 28%; font-size: 7.8pt; border-top: 1px solid #e3e6ea; } .kv div { padding: 2px 4px; border-bottom: 1px solid #e3e6ea; } .kv .h { background: #f8f9fa; color: #555; }
+.dim { color: #aaa; }
+</style>
+<h1>관리자 회원 화면 ① 회원 목록·검색 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서(물리명 확정, C-1~C-157) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 관리자 권한(누가 어느 메뉴를 보는지)과 개인정보 접속 기록은 관리자·시스템 도메인을 설계할 때 정함</div>
+<div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">회원 관리 &gt; <b>회원 목록</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">1</span>검색</h3>
+<div class="flt"><span class="in"><span class="n">2</span>이름 홍길</span><span class="in"><span class="n">3</span>이메일 / 휴대폰 (전체 입력)</span><span class="in"><span class="n">4</span>회원번호 M4829103756</span><span class="in dim">휴면 회원: 이름 + 생년월일 / 휴대폰 뒤 4자리 <span class="b2">2차</span></span></div>
+<div class="flt"><span class="in"><span class="n">5</span>상태 ▾ 정상, 탈퇴 유예</span><span class="in">등급 ▾ 전체</span><span class="in dim">혜택 유형 ▾ <span class="b2">2차</span></span><span class="in">가입일 2026-11-01 ~ 2026-11-30</span><span class="in"><span class="n">6</span>☐ 테스트 계정 포함</span><span class="btn2">검색</span></div>
+</div>
+<div class="sec"><h3><span class="n">7</span>목록 (3건) <span class="muted" style="float:right"><span class="n">8</span>[엑셀 다운로드] (사유 입력)</span></h3>
+<table class="grid"><tr><th>회원번호</th><th>이름</th><th>이메일</th><th>휴대폰</th><th>상태</th><th>등급</th><th>가입일</th><th>최근 로그인</th></tr>
+<tr><td>M4829103756</td><td>홍*동</td><td>h****@example.com</td><td>010-****-5678</td><td><span class="badge red">탈퇴 유예</span></td><td>GOLD</td><td>2026-03-02</td><td>11-30 22:05 앱</td></tr>
+<tr><td>M1093847562</td><td>홍*희</td><td>s****@example.net</td><td>010-****-2231</td><td><span class="badge">정상</span></td><td>BRONZE</td><td>2026-11-12</td><td>11-29 13:40 PC</td></tr>
+<tr><td>M7720415938</td><td>홍*진</td><td>j****@example.org</td><td>010-****-9014</td><td><span class="badge red">로그인 잠금</span></td><td>BRONZE</td><td>2026-11-20</td><td>11-21 08:02 모바일 웹</td></tr>
+</table></div>
+<div class="sec"><h3><span class="n">9</span>처리 대기 목록</h3>
+<div class="flt"><span class="in">탈퇴 유예 12명 (확정 예정 순)</span><span class="in">외부 분석 데이터 삭제 최종 실패 1건 → [수동 처리 완료]</span><span class="in dim">특수 자격 신청 <span class="b2">2차</span></span><span class="in dim">프로필 사진 검수 <span class="b2">2차</span></span><span class="in dim">반품 남용 검토 대상 <span class="b2">2차</span></span></div></div>
+</div></div><div class="map" style="width:42%"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>검색 조건</td><td>입력 칸마다 다른 인덱스를 씀(아래 2~4). 조건 없이 전체 조회는 막음 [제안: 화면 규칙]</td><td>-</td></tr>
+<tr><td class="k">2</td><td>이름</td><td><code>MBR_MEMBER.MEMBER_NM</code>(평문 + TDE) 부분 검색, 단독 IX. 휴면 회원은 이름이 <code>SYS_PII_ARCHIVE</code>로 옮겨져 조합 해시(<code>MEMBER_NAME_BIRTH_DATE_HASH</code>, <code>MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH</code>)로만 찾음 <span class="b2">2차</span></td><td>C-72, C-77, 27-3</td></tr>
+<tr><td class="k">3</td><td>이메일·휴대폰</td><td>입력값을 정규화해 HMAC으로 바꾼 뒤 <code>EMAIL_HASH</code>·<code>MOBILE_PHONE_NUMBER_HASH</code>(UK)와 일치 검색. 부분 검색은 안 됨. 키 교체 중에는 두 키 값으로 모두 조회(<code>HASH_KEY_VER</code>)</td><td>선행 5, C-25</td></tr>
+<tr><td class="k">4</td><td>회원번호</td><td><code>MEMBER_NO</code>(UK). 고객센터가 고객에게 받는 번호</td><td>5-2</td></tr>
+<tr><td class="k">5</td><td>상태·등급·가입일</td><td><code>MEMBER_STATUS_CD</code> 6개(정상, 휴면, 탈퇴 유예, 탈퇴, 병합됨, 정지. 1차에 실제로 생기는 값은 정상·탈퇴 유예·탈퇴), <code>GRADE_ID</code> → <code>MBR_GRADE</code>, <code>JOINED_AT</code>. 혜택 유형 <code>MEMBER_TYPE_CD</code>는 특수 자격과 함께 <span class="b2">2차</span></td><td>10-1, C-120 A</td></tr>
+<tr><td class="k">6</td><td>테스트 계정</td><td><code>TEST_ACCOUNT_YN</code>. 기본은 빼고 봄. Y는 통계·등급 산정·쿠폰 자동 발급·외부 전송에서 빠짐</td><td>C-23</td></tr>
+<tr><td class="k">7</td><td>목록</td><td>이름·이메일·휴대폰은 애플리케이션이 마스킹(이메일·휴대폰은 암호문을 복호화한 뒤 가림). 최근 로그인은 <code>LAST_LOGIN_AT</code>, <code>LAST_LOGIN_CHANNEL_CD</code>. "로그인 잠금" 표시는 이메일 로그인 행의 <code>LOGIN_LOCKED_AT</code></td><td>선행 5</td></tr>
+<tr><td class="k">8</td><td>엑셀 다운로드</td><td>사유를 받고 개인정보 접속 기록에 남김(감사 로그는 용도별 테이블, 시스템·관리자 도메인 설계 전). 관리자 주문 화면과 같은 방식</td><td>선행 6</td></tr>
+<tr><td class="k">9</td><td>처리 대기</td><td><b>탈퇴 유예:</b> 상태 <code>WITHDRAWAL_PENDING</code>, <code>WITHDRAWAL_SCHEDULED_AT</code> 순.<br><b>외부 분석 삭제 실패:</b> <code>ANALYTICS_DATA_DELETION_STATUS_CD</code> = <code>FAILED</code>(시도 한도 초과). 운영자가 업체 화면에서 지운 뒤 [수동 처리 완료]를 누르면 <code>CONFIRMED</code>, <code>ANALYTICS_DATA_DELETION_CONFIRMED_AT</code>, 분석 식별값 NULL.<br>특수 자격·사진 검수·반품 남용 검토(<code>SANCTION_REVIEW_TARGET_YN</code>)는 <span class="b2">2차</span></td><td>C-135 A, C-141 A</td></tr>
+</table></div></div>
+
+<div class="pg"></div><h1>관리자 회원 화면 ② 회원 상세 · 기본 정보 (와이어프레임) · 화면 요소별 조회·저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서 기준 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> = 2차 테이블·기능 · 예시: 탈퇴 유예 중인 회원 홍길동</div>
+<div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">회원 관리 &gt; 회원 목록 &gt; <b>회원 상세</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">10</span>M4829103756 · 주말산책 <span class="badge red">탈퇴 유예 · 12-07 22:10 확정</span> <span class="badge">GOLD</span> <span class="badge gray">테스트 아님</span></h3>
+<div class="tabs"><b>기본 정보</b> · 주문 · 계정 처리 · <span class="dim">제재 <span class="b2">2차</span> · 쇼핑 정보 <span class="b2">2차</span> · 마케팅 <span class="b2">2차</span></span></div></div>
+<div class="sec"><h3><span class="n">11</span>회원 정보 <span class="muted" style="float:right"><span class="n">12</span>[개인정보 보기] (사유 입력)</span></h3>
+<div class="kv"><div class="h">이름</div><div>홍*동</div><div class="h">회원번호</div><div>M4829103756</div><div class="h">이메일</div><div>h****@example.com ✔인증</div><div class="h">휴대폰</div><div>010-****-5678 (SKT)</div><div class="h">생년월일·성별</div><div>1994-**-** · 남성</div><div class="h">외국인</div><div>아니오</div><div class="h">가입</div><div>2026-03-02 · 앱 · 이메일 <span class="b2">2차</span></div><div class="h">최근 본인인증</div><div>2026-03-02 · 재인증 요구 없음</div></div></div>
+<div class="sec"><h3><span class="n">13</span>로그인 수단</h3>
+<table class="grid"><tr><th>수단</th><th>최근 로그인</th><th>비밀번호 변경</th><th>연속 실패</th><th>잠금</th></tr><tr><td>이메일</td><td>11-30 22:05</td><td>2026-09-14 (다음 안내 12-13)</td><td>0</td><td>없음</td></tr><tr class="dim"><td>카카오 <span class="b2">2차</span></td><td colspan="4">소셜 연결·해제 로그</td></tr></table></div>
+<div class="sec"><h3><span class="n">14</span>기기·로그인 세션 <span class="muted" style="float:right">[이 기기 로그아웃] [모두 로그아웃]</span></h3>
+<table class="grid"><tr><th>채널</th><th>OS</th><th>앱 버전</th><th>최근 접속</th><th>유효 토큰</th></tr><tr><td>앱</td><td>iOS 18.1</td><td>3.4.0</td><td>11-30 22:05</td><td>1</td></tr><tr><td>PC</td><td>Windows</td><td>-</td><td>11-28 21:40</td><td>1</td></tr></table></div>
+<div class="sec"><h3><span class="n">15</span>동의 현황 <span class="muted" style="float:right"><span class="n">16</span>[이력 보기] [대리 변경]</span></h3>
+<div class="flt"><span class="in">이용약관 v3.2 Y</span><span class="in">통지 받음 Y</span><span class="in">마케팅 수집 Y</span><span class="in">SMS N (11-30 21:58)</span><span class="in">이메일 Y</span><span class="in">푸시 Y · 야간 N</span><span class="in">제3자 제공 N</span><span class="in">국외 이전 N</span></div></div>
+<div class="sec"><h3><span class="n">17</span>본인인증 이력</h3>
+<table class="grid"><tr><th>요청 일시</th><th>목적</th><th>수단</th><th>결과</th><th>사용</th></tr><tr><td>2026-03-02 14:20</td><td>가입</td><td>휴대폰</td><td>성공</td><td>14:21</td></tr></table></div>
+</div></div><div class="map" style="width:42%"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+<tr><td class="k">10</td><td>머리</td><td><code>MEMBER_NO</code>, <code>NICKNAME_NM</code>, <code>MEMBER_STATUS_CD</code>(탈퇴 유예면 <code>WITHDRAWAL_SCHEDULED_AT</code>), 등급 이름, <code>TEST_ACCOUNT_YN</code>(관리자가 지정). 주문 탭은 <code>ORD_ORDER.MEMBER_ID</code>로 관리자 주문 화면을 거름</td><td>C-23, C-127 A</td></tr>
+<tr><td class="k">11</td><td>회원 정보</td><td><code>MEMBER_NM</code>, 이메일·휴대폰 암호문(복호화 뒤 마스킹), <code>EMAIL_VERIFIED_YN</code>, <code>MOBILE_CARRIER_CD</code>, <code>BIRTH_DT</code>, <code>GENDER_CD</code>, <code>FOREIGNER_YN</code>, <code>JOINED_AT</code>, <code>LAST_IDENTITY_VERIFIED_AT</code>, <code>IDENTITY_REVERIFICATION_REQUIRED_YN</code>. <code>CI_HASH</code>·결제 비밀번호 해시는 화면에 보이지 않음. 가입 채널·수단(<code>MBR_JOIN_ATTRIBUTION</code>) <span class="b2">2차</span>. 관리자가 이름·휴대폰을 직접 고치는 칸은 두지 않음(본인인증으로만 바뀜)</td><td>C-14, C-27, 1차-9 B</td></tr>
+<tr><td class="k">12</td><td>개인정보 보기</td><td>마스킹을 풀어 보면 사유와 함께 개인정보 접속 기록을 남김(시스템·관리자 도메인 설계 전). 휴면 회원은 분리 보관(<code>SYS_PII_ARCHIVE</code>)이라 보이지 않음 <span class="b2">2차</span></td><td>선행 6, 27-3</td></tr>
+<tr><td class="k">13</td><td>로그인 수단</td><td><code>MBR_LOGIN_ACCOUNT</code>: <code>LAST_LOGIN_AT</code>, <code>PASSWORD_CHANGED_AT</code>, <code>PASSWORD_CHANGE_NEXT_NOTICE_DT</code>, <code>CONSECUTIVE_LOGIN_FAIL_CNT</code>, <code>LOGIN_LOCKED_AT</code>. 잠금은 회원 본인인증으로만 풀리므로 관리자 해제 버튼을 두지 않음. 소셜(<code>MBR_SOCIAL_LOGIN_LOG</code>) <span class="b2">2차</span></td><td>6-1 B, 8-1 B, 30-3 B</td></tr>
+<tr><td class="k">14</td><td>기기·세션</td><td><code>MBR_DEVICE</code>(<code>CHANNEL_CD</code>, <code>OS_CD</code>·<code>OS_VER</code>, <code>APP_VER</code>, <code>LAST_ACCESSED_AT</code>) + 기기별 유효 <code>MBR_REFRESH_TOKEN</code>(폐기·만료 전). 강제 로그아웃 → <code>REVOKED_AT</code>, <code>REVOCATION_REASON_CD</code> = <code>ADMIN</code>. 토큰 해시·IP는 보이지 않음 [제안]</td><td>회원 코드 값</td></tr>
+<tr><td class="k">15</td><td>동의 현황</td><td><code>MBR_CONSENT</code> 행별 <code>AGREED_YN</code>, <code>TERMS_VER</code>, <code>CONSENT_CHANGED_AT</code></td><td>17-1 C</td></tr>
+<tr><td class="k">16</td><td>이력·대리 변경</td><td>이력은 <code>MBR_CONSENT_HIST</code>(경로, 채널, IP, 결과 통지 일시). 고객센터가 전화로 받은 철회는 <code>CONSENT_PATH_CD</code> = <code>ADMIN_PROXY</code>, 행위자 <code>ADMIN</code> + 실제 처리 관리자로 현재 상태·이력을 함께 바꿈</td><td>선행 8, C-116 A</td></tr>
+<tr><td class="k">17</td><td>본인인증 이력</td><td><code>MBR_IDENTITY_VERIFICATION_LOG</code>: <code>REQUESTED_AT</code>, <code>VERIFICATION_PURPOSE_CD</code>, <code>VERIFICATION_METHOD_CD</code>, <code>VERIFICATION_RESULT_CD</code>, <code>FAIL_REASON_DESC</code>, <code>USED_AT</code>. 업체 거래 번호는 문의 대응용으로만 [제안]</td><td>C-107 A</td></tr>
+</table></div></div>
+
+<div class="pg"></div><h1>관리자 회원 화면 ③ 회원 상세 · 계정 처리와 2차 탭 (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서 기준 (휴면·탈퇴 그룹 C-125~C-157) · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> = 2차 테이블·기능 · 1차 관리자 처리는 탈퇴 대리 접수와 외부 분석 삭제 수동 처리, 테스트 계정 지정, 강제 로그아웃, 동의 대리 변경</div>
+<div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">회원 상세 &gt; <b>계정 처리</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">18</span>탈퇴</h3>
+<div class="kv"><div class="h">구분</div><div>본인 신청</div><div class="h">사유</div><div>사이즈·핏 불만</div><div class="h">신청</div><div>11-30 22:10</div><div class="h">확정 예정</div><div>12-07 22:10</div><div class="h">철회 안내</div><div>아직 없음 (신청 뒤 로그인 없음)</div><div class="h">철회</div><div>-</div></div>
+<div class="flt" style="margin-top:4px"><span class="btn2"><span class="n">19</span>고객센터 대리 접수 (본인 신청)</span><span class="btn2 dim"><span class="n">20</span>직권 탈퇴 <span class="b2">2차</span></span><span class="btn2 dim">사망 탈퇴 <span class="b2">2차</span></span><span class="btn2"><span class="n">21</span>테스트 계정 지정</span></div></div>
+<div class="sec"><h3><span class="n">22</span>탈퇴 확정 뒤 남는 정보 (다른 회원 예시)</h3>
+<div class="kv"><div class="h">회원번호</div><div>M3018847265</div><div class="h">상태</div><div>탈퇴 (2026-10-02 03:00 확정)</div><div class="h">이름·연락처</div><div>(파기)</div><div class="h">재가입 혜택 제한</div><div>2027-04-02까지</div><div class="h">외부 분석 삭제</div><div>완료 10-03</div><div class="h">사유</div><div>이용 빈도 낮음</div></div></div>
+<div class="sec dim"><h3><span class="n">23</span>등급 <span class="b2">2차</span></h3><div style="font-size:8pt">현재 GOLD (2026-11-01 적용) · [수동 지정] 사유·만료일 · 등급 변경 이력 (산정 연월, 산정 금액, 사유)</div></div>
+<div class="sec dim"><h3><span class="n">24</span>제재 <span class="b2">2차</span></h3><div style="font-size:8pt">기능별 제재 (주문, 결제, 쿠폰·적립금, 리뷰, 문의, 전체 정지) · 시작·종료·사유·조기 해제</div></div>
+<div class="sec dim"><h3><span class="n">25</span>특수 자격 · 임직원 · VIP <span class="b2">2차</span></h3><div style="font-size:8pt">인플루언서 신청 승인·반려·해제 · 임직원 인증·연간 할인 한도 · 수동 VIP 지정</div></div>
+<div class="sec dim"><h3><span class="n">26</span>쇼핑 정보 · 마케팅 · 계정 정리 <span class="b2">2차</span></h3><div style="font-size:8pt">배송지 · 저장 결제수단 · 찜 · 재입고 알림 · 맞춤 정보 · 태그 · 광고 플랫폼 제공 이력 · 법정대리인 동의 · 계정 병합</div></div>
+</div></div><div class="map" style="width:42%"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+<tr><td class="k">18</td><td>탈퇴 정보</td><td><code>WITHDRAWAL_TYPE_CD</code>, <code>WITHDRAWAL_REASON_CD</code>(기타면 <code>WITHDRAWAL_REASON_DESC</code>, 유예 동안만), <code>WITHDRAWAL_REQUESTED_AT</code>, <code>WITHDRAWAL_SCHEDULED_AT</code>, <code>WITHDRAWAL_REVOCATION_PROMPTED_AT</code>, <code>WITHDRAWAL_REVOKED_AT</code>. 관리자는 철회를 대신하지 않음(회원이 로그인해 철회) [제안]</td><td>C-126 A, C-129 A, C-132 A</td></tr>
+<tr><td class="k">19</td><td>대리 접수</td><td>고객센터·대리인 요청도 회원 화면 ㊴와 같은 값(<code>SELF</code>, 7일 유예). 상담원은 <code>SYS_STATUS_HIST</code>의 행위자로 남고, 대리인 증빙은 상담 기록</td><td>C-151 A</td></tr>
+<tr><td class="k">20</td><td>직권·사망 탈퇴</td><td><code>ADMIN</code>(직권 사유 3개 필수), <code>DECEASED</code>(사유 NULL), 유예 없이 바로 확정, 처리 관리자 <code>WITHDRAWAL_ADMIN_USER_ID</code> 필수 <span class="b2">2차</span>(제재와 함께 엶)</td><td>C-131 A, C-142 A, C-149 A, C-150 A</td></tr>
+<tr><td class="k">21</td><td>테스트 계정</td><td><code>TEST_ACCOUNT_YN</code> = Y. 혜택 유형과 따로 둔 컬럼</td><td>C-23</td></tr>
+<tr><td class="k">22</td><td>탈퇴 확정 뒤</td><td>남는 값: <code>MEMBER_NO</code>(재사용 금지), <code>WITHDRAWN_AT</code>, 구분·사유 코드, <code>REJOIN_BENEFIT_RESTRICTION_END_DT</code>(확정일 + 6개월, 탈퇴이면 NOT NULL), <code>ANALYTICS_DATA_DELETION_STATUS_CD</code>. 이름·연락처·생년월일·닉네임은 NULL. 재가입 판별 해시는 화면에 보이지 않음</td><td>28-1, 39-1 C, C-133 A, C-135 A</td></tr>
+<tr><td class="k">23</td><td>등급</td><td><code>GRADE_ID</code>, <code>GRADE_APPLIED_AT</code>는 1차(가입 때만 채움). 수동 지정(<code>MANUAL_GRADE_YN</code>·사유·만료일)과 <code>MBR_MEMBER_GRADE_CHANGE_HIST</code> <span class="b2">2차</span></td><td>14-1, C-102 A, C-121 A</td></tr>
+<tr><td class="k">24</td><td>제재</td><td><code>MBR_SANCTION</code> 행 + 회원 테이블 제재 캐시 YN 5개, 전체 정지면 상태 <code>SUSPENDED</code> <span class="b2">2차</span></td><td>C-121 A</td></tr>
+<tr><td class="k">25</td><td>특수 자격 등</td><td><code>QUALIFICATION_*</code>, <code>INFLUENCER_*</code>, <code>EMPLOYEE_*</code>, <code>MANUAL_VIP_*</code>, <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code> <span class="b2">2차</span></td><td>C-36~C-43, C-121 A</td></tr>
+<tr><td class="k">26</td><td>그 밖의 2차</td><td><code>MBR_DELIVERY_ADDRESS</code>, <code>MBR_SAVED_PAYMENT_METHOD</code>, <code>MBR_WISHLIST_ITEM</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_PREFERENCE</code>, <code>MBR_MEMBER_TAG</code>, <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>, <code>MBR_LEGAL_GUARDIAN_CONSENT</code>, <code>MBR_ACCOUNT_MERGE_HIST</code> <span class="b2">2차</span></td><td>회원 차수 칸</td></tr>
+</table>
+<div class="note">· 날짜 확인: 2026-10-02 확정 + 6개월 = 2027-04-02. 11-30 22:10 신청 + 7×24시간 = 12-07 22:10.<br>· 이 화면의 1차 저장: ⑭ 강제 로그아웃, ⑯ 동의 대리 변경, ⑲ 탈퇴 대리 접수, ㉑ 테스트 계정 지정, ①쪽 ⑨ 외부 분석 삭제 수동 처리 완료.</div></div></div>
+</body></html>
