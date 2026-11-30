@@ -15,7 +15,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 |---|---|---|
 | `cols/` | `data.py` 테이블·컬럼·코드 값 (단일 출처)<br>`order.py` 테이블·컬럼 그룹 순서 (규칙 8)<br>`related.py` 코드 값별 관련 정보<br>`render.py` 렌더러 (`--phase1`이면 1차 테이블만 담은 판, `order.py`의 `PHASE`·`PHASE_COL`이 차수 칸을 정함: 1차 테이블 안의 컬럼은 "1차", "1차 생성 (2차 사용)"(C-121 A, 72개, assert로 개수 검사), "1차 (FK 2차)". 같은 이름 코드 컬럼은 정의서 순서로 처음 나온 곳에 값 행을 두고 뒤에는 ↺ 참조 행(PYC-86 A, `FOLD_FIRST`). 코드 값 행 ☑는 그 컬럼이 확정됐을 때만(C-124 A)) | `회원_테이블이름_확정.pdf`, `회원_컬럼정의서_검토용.pdf`, `회원_테이블이름_확정_1차.pdf`, `회원_컬럼정의서_검토용_1차.pdf` |
 | `cmm/` | `cmm.py` (`cols/data.py`의 코드를 읽음) | `공통코드_CMM_CODE_회원도메인.pdf` (그룹 48개, 값 322개), `code_ids.json` (가상 CODE_ID) |
-| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-148 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
+| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-152 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
 | `rules/` | `rules.py` 지시 규칙 1~8 (정렬 예시는 `cols/order.py`에서 읽음) | `DB설계_지시규칙_1-8.pdf` |
 | `policy/` | `content.py` 조문 내용<br>`render.py` 렌더러<br>`prd_content.py`, `ord_content.py`, `pay_content.py`, `dlv_content.py`, `inv_content.py`와 렌더러 `render_domain.py` (상품·주문·결제·배송·재고) | `회원도메인_정책명세.pdf`, `상품도메인_정책명세.pdf`, `주문도메인_정책명세.pdf`, `결제도메인_정책명세.pdf`, `배송도메인_정책명세.pdf`, `재고도메인_정책명세.pdf` |
 | `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·4·6·7·8·9·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번, 선행결정 3·5·14번의 첫 쪽 |
@@ -49,6 +49,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 - `col_decision/col_decision.py`를 결정 기록 PDF와 법률검토 L10~L12 생성 스크립트(`docs/pdf/법률검토/_src/`)가 함께 읽는다.
 - `cols/data.py` 컬럼 설명 끝의 `[확정 YYYY-MM-DD]`는 정의서에서 ☑ 확정 표시로 렌더링된다 (문구는 출력되지 않음). 그룹을 통째로 확정할 때는 설명에 표시를 달지 않고 `cols/order.py`의 `CONFIRMED_GROUPS`에 (테이블, 그룹명)을 넣는다 (2026-11-23 사용자 지시).
 - 코드 값 행은 컬럼 이름으로 연결된다(CODE_MAP). 같은 `_CD` 컬럼을 가진 모든 테이블에 값 행이 나온다.
+- 값을 `CMM_CODE`에만 둔 컬럼(`cols/data.py`의 `CODES`에 없고 `cmm/cmm.py` 그룹의 쓰는 컬럼 칸에 `` `MBR_테이블.컬럼` ``으로 적힌 것)은 `cmm.py`가 함께 쓰는 `code_values.json`에서 값을 읽어 값 행을 그린다. 큰 표준 목록(`CMM_BIG`: 은행, 카드사, 시도, 시군구)은 참조 행 한 줄이다 (2026-11-30, 지시 규칙 4). 값마다 차수가 다르면 `cols/order.py`의 `PHASE_VAL`에 적는다.
 - `cols/related.py`의 코드 값별 관련 정보는 `{TABLE.COLUMN}` 자리표시자로 쓴다. 없는 컬럼이면 생성 때 오류가 난다.
 - 컬럼이 아닌 안내 줄(참고 행)은 `cols/order.py`의 `REF_BEFORE`에 넣으면 지정한 컬럼 바로 앞에 나온다. 번호와 컬럼 수에는 들어가지 않는다. 지금은 쓰는 곳이 없다.
 - 테이블 그룹·컬럼 그룹 순서(규칙 8)는 `cols/order.py`에서 정한다. 테이블 수는 `len(T)`로 계산되므로 숫자를 직접 쓰지 않는다.

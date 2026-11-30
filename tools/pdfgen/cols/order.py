@@ -164,4 +164,5 @@ PHASE_COL[('MBR_GRADE', 'BIRTHDAY_COUPON_POLICY_ID')] = '1차 (FK 2차)'
 PHASE_COL[('MBR_GRADE', 'GRADE_COUPON_POLICY_ID')] = '1차 (FK 2차)'
 assert sum(1 for v in PHASE_COL.values() if v.startswith('1차 생성')) == 74  # C-121 A 72 + C-131 A 1 (C-142 A로 구분 코드는 1차) + C-136 A 1
 # 코드 값 차수: 컬럼과 차수가 다른 값만 적는다 (없으면 컬럼 차수). 값 목록·CHECK는 컬럼 차수에 만들고, 값을 쓰기 시작하는 차수를 적는다 (C-147 A, 재고 IC-280 B와 같은 방식)
-PHASE_VAL = {('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'ADMIN'): '2차'}  # 직권 탈퇴는 제재와 함께 2차 (C-131 A, C-142 A)
+PHASE_VAL = {('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'ADMIN'): '2차', ('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'DECEASED'): '2차',
+             **{('MBR_MEMBER', 'WITHDRAWAL_REASON_CD', r): '2차' for r in ('ADMIN_TERMS_VIOLATION', 'ADMIN_FRAUD', 'ADMIN_IDENTITY_MISUSE')}}  # 직권 탈퇴는 제재와 함께 2차 (C-131 A, C-142 A), 사망 탈퇴는 2차 (C-149 A), 직권 사유는 2차 (C-142 A, C-150 A)

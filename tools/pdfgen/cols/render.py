@@ -22,7 +22,6 @@ T[:] = [_by[n] for n in _order]
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))
-for _k in PHASE_VAL: assert any(x[0] == _k[2] for x in CODES[_k[1]]), _k
 for _k in PHASE_COL: assert any(t['t'] == _k[0] and any(c[0] == _k[1] for c in t['cols']) for t in T), _k
 _ALLT = list(T)
 if P1:
@@ -43,7 +42,27 @@ for key, vals in CODES.items():
             if c[0] in cols:
                 CODE_MAP[(t['t'], c[0])] = vals; CODE_KEY[(t['t'], c[0])] = key; hit += 1
     assert hit, key
+# 값을 CMM_CODE에만 둔 컬럼(CHECK 없는 그룹)도 정의서에 값 행을 그린다 (지시 규칙 4, 2026-11-30). 값 출처는 cmm/cmm.py 하나(code_values.json).
+# 큰 표준 목록(은행, 카드사, 시도, 시군구)은 값 행 대신 참조 행 한 줄 (C-153 A).
+import json as _json0
+_CV = _json0.load(open(os.path.join(OUT, 'code_values.json'), encoding='utf-8'))
+CMM_BIG = {'BANK', 'CARD_COMPANY', 'SIDO', 'SIGUNGU'}
+CMM_REF = {}
+_cmm_hits = {}
+for _gc, _g in _CV.items():
+    for _tb, _col in re.findall(r'`(MBR_[A-Z_]+)\.([A-Z_]+)`', _g['cols']):
+        if (_tb, _col) in CODE_MAP: continue
+        _cmm_hits.setdefault((_tb, _col), []).append(_gc)
+for (_tb, _col), _gcs in _cmm_hits.items():
+    if any(g in CMM_BIG for g in _gcs):
+        CMM_REF[(_tb, _col)] = [(g, _CV[g]['ko'], len(_CV[g]['vals'])) for g in _gcs]; continue
+    _vals = []
+    for g in _gcs:  # 한 컬럼이 여러 그룹을 쓰면(선호 대상 코드) 그룹 이름을 설명 앞에 붙인다
+        for n, v in enumerate(_CV[g]['vals'], 1):
+            _vals.append((v[0], v[1], v[2], (f'{g} · ' if len(_gcs) > 1 else '') + v[3], n, g))
+    CODE_MAP[(_tb, _col)] = _vals; CODE_KEY[(_tb, _col)] = 'CMM:' + '/'.join(_gcs)
 CODE_MAP = {k: v for k, v in CODE_MAP.items() if k[0] in {t['t'] for t in T}}
+for _k in PHASE_VAL: assert any(x[0] == _k[2] for x in CODE_MAP.get(_k[:2], [])), _k
 _missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and (t['t'], c[0]) not in CODE_MAP]
 print('CK 값 목록인데 값 없음:', _missing)
 print('값 목록 매핑 컬럼 수:', len(CODE_MAP), '/ 코드 그룹 수:', len(CODES))
@@ -104,6 +123,8 @@ def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p
 # CMM_CODE 가상 CODE_ID (공통코드 PDF와 같은 값): 값 목록이 같은 코드 그룹을 찾아 연결
 import json as _json
 _IDS = _json.load(open(os.path.join(OUT, 'code_ids.json'), encoding='utf-8'))  # cmm/cmm.py가 먼저 만든다
+def _cid(vals, v):  # 공통코드에서 온 값은 그룹을 알고 있다
+    return f'<span class="ty">{_IDS[v[5]]["codes"][v[0]]}</span>' if len(v) > 5 else _code_id(vals, v[0])
 def _code_id(vals, code):
     keys = [v[0] for v in vals]
     for g in _IDS.values():
@@ -237,13 +258,19 @@ for i, t in enumerate(T, 1):
             _sub = lambda s_: re.sub(r'\{([A-Z_]+)\.([A-Z_]+)\}', lambda m: _fmt(m.group(1), m.group(2), t['t']), s_)
             secs += (f'<tr class="ref"><td class="n">참고</td><td colspan="10"><b>{il(_sub(_rt))}</b><ul>' + ''.join(f'<li>{il(_sub(x))}</li>' for x in _rl) + '</ul></td></tr>')
         _fold = None
-        if (t['t'], p) in CODE_MAP:
+        if (t['t'], p) in CODE_MAP or (t['t'], p) in CMM_REF:
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
-            if p in FOLD_FIRST and FOLD_FIRST[p][0] != t['t'] and CODE_KEY[(t['t'], p)] == CODE_KEY[FOLD_FIRST[p][0], p]: _fold = FOLD_FIRST[p]
+            if (t['t'], p) not in CODE_MAP: pass
+            elif p in FOLD_FIRST and FOLD_FIRST[p][0] != t['t'] and CODE_KEY[(t['t'], p)] == CODE_KEY.get((FOLD_FIRST[p][0], p)): _fold = FOLD_FIRST[p]
             else: FOLD_FIRST.setdefault(p, (t['t'], f'{i}-{k}'))
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if re.search(r'\[(확인 필요|제안: 결정)', ds + ck + en) or '[확인' in ck else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + (f'<td class="ck on">☑</td>' if '[확정' in ds or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+        if (t['t'], p) in CMM_REF:
+            secs += (f'<tr class="cv first last"><td class="n">{i}-{k}-↺</td><td class="p">↺ 공통코드 값 목록</td>'
+                     '<td colspan="6">값 목록은 공통코드 ' + ', '.join(f'<code>{g}</code> 그룹({il(ko2)}, ' + (f'값 {n}개' if n else '값은 시드 파일로 적재') + ')' for g, ko2, n in CMM_REF[(t['t'], p)])
+                     + '에 있다. 표준 목록이라 값 행을 늘어놓지 않고 공통코드 PDF(<code>공통코드_CMM_CODE_회원도메인.pdf</code>)에 둔다.</td>'
+                     + (f'<td class="ck on">☑</td>' if kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if _fold:
             secs += (f'<tr class="cv first last"><td class="n">{i}-{k}-↺</td><td class="p">↺ 같은 컬럼의 값 목록</td>'
                      f'<td colspan="6">같은 이름 컬럼의 값 목록 (값 {len(CODE_MAP[(t["t"], p)])}개) · 값 행은 <b>{_fold[1]} ({_fold[0]})</b> <code>{p}</code> 아래에 있다 (PYC-86 A).</td>'
@@ -252,7 +279,7 @@ for i, t in enumerate(T, 1):
             _vals = CODE_MAP.get((t['t'], p), [])
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(_vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + _related(t['t'], p, v[0]) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(vphase(t['t'], p, v[0])) + f'<td class="memo">{_code_id(_vals, v[0])}</td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + _related(t['t'], p, v[0]) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) else f'<td class="ck">{BOX}</td>') + phcell(vphase(t['t'], p, v[0])) + f'<td class="memo">{_cid(_vals, v)}</td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
