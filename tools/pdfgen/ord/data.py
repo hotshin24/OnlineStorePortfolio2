@@ -97,7 +97,9 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   ('HOLD_YN','주문 보류 여부 (현재)','Order Hold Flag (Current)','CHAR(1)','N','','가상 컬럼','`GENERATED ALWAYS AS (CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN \'Y\' ELSE \'N\' END) VIRTUAL`. 애플리케이션은 값을 쓰지 않는다 (OC-73 B). Y이면 출고하지 않는다. 상태와 따로 둔다 (7-6 A). 보류 컬럼은 마지막 보류를 남기고, 걸고 푼 기록은 모두 `ORD_ORDER_CHANGE_HIST`에 남는다 (OC-16 A, OC-72 A).'),
   ('HOLD_REASON_CD','주문 보류 사유 코드 (마지막 보류)','Order Hold Reason Code (Last Hold)','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','풀어도 지우지 않는다 (OC-72 A).'),
   ('HOLD_AT','주문 보류 일시 (마지막 보류)','Order Hold At (Last Hold)',TS,'Y','','CK (테이블 수준)','풀어도 지우지 않는다. 다시 보류하면 새 일시로 바꾼다 (OC-72 A). 보류는 출고 전 상품이 남은 주문에만 걸 수 있고, 거는 순간 애플리케이션이 검사한다 (OC-74 B).'),
-  ('HOLD_RELEASED_AT','주문 보류 해제 일시 (마지막 보류)','Order Hold Released At (Last Hold)',TS,'Y','','CK (테이블 수준)','풀면 채우고, 다시 보류하면 NULL로 돌린다 (OC-72 A). 보류 중에 주문 상태가 끝 상태(완료, 전체 취소, 전체 반품, 취소·반품 종료)가 되면 같은 트랜잭션에서 자동으로 채우고 변경 이력에 사유 `ORDER_CLOSED`로 남긴다 (OC-79 A).'),
+  ('HOLD_RELEASED_AT','주문 보류 해제 일시 (마지막 보류)','Order Hold Released At (Last Hold)',TS,'Y','','CK (테이블 수준)','풀면 채우고, 다시 보류하면 NULL로 돌린다 (OC-72 A). 보류 중에 주문 상태가 끝 상태(완료, 전체 취소, 전체 반품, 취소·반품 종료)가 되면 같은 트랜잭션에서 자동으로 채우고 해제 사유 `ORDER_CLOSED`를 넣는다(변경 이력에도 같은 사유, OC-79 A, OC-124 C).'),
+  ('HOLD_RELEASE_REASON_CD','주문 보류 해제 사유 코드 (마지막 보류)','Order Hold Release Reason Code (Last Hold)','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','보류를 푼 이유. 해제 일시와 함께 채우고, 다시 보류하면 함께 NULL로 돌린다 (OC-124 C). 1차에는 주문 변경 이력 테이블이 2차라 해제 이유가 이 컬럼에만 남는다.'),
+  fk('HOLD_RELEASED_ADMIN_ID','주문 보류 해제 관리자 식별 번호 (마지막 보류)','Order Hold Releasing Administrator Identifier (Last Hold)','ADM_USER','Y','','보류를 푼 관리자 (관리자 테이블 이름은 후보, 관리자 도메인에서 확정). 주문 종료로 자동 해제(`ORDER_CLOSED`)되면 NULL. 다시 보류하면 NULL로 돌린다. 관리자가 아닌 주체(고객 등)가 푸는 경로를 둘지는 보류 화면을 정할 때 본다 [확인 필요] (OC-124 C).'),
  ]),
  ('주문자', [
   fk('MEMBER_ID','주문 회원 식별 번호','Ordering Member Identifier','MBR_MEMBER','Y','IX','비회원 주문은 NULL (선행 14). 비회원 주문을 회원에 연결하면 채운다 (9-2 A). 잘못 연결된 주문은 연결 일시·방식과 함께 NULL로 되돌리고 변경 이력에 `MEMBER_UNLINK`로 남긴다. 연결된 주문에는 적립금과 등급 실적을 주지 않는다 (OC-89 A).'),
@@ -236,6 +238,8 @@ table(t='ORD_ORDER', ko='주문', en='Order',
         '`PG_TAXABLE_AMT + PG_TAX_EXEMPT_AMT = PAYMENT_AMT` (6-7 A, OC-19 A)',
         '`PG_VAT_AMT = TRUNC(PG_TAXABLE_AMT / 11)` (10/110, 원 미만 버림, 6-7 A, OC-98 A)',
         '`HOLD_AT` NOT NULL ⇔ `HOLD_REASON_CD` NOT NULL (마지막 보류 기록, 7-6 A, OC-72 A)',
+        '`HOLD_RELEASED_AT` NOT NULL ⇔ `HOLD_RELEASE_REASON_CD` NOT NULL (마지막 해제 기록, OC-124 C)',
+        '`HOLD_RELEASED_AT`이 NULL이면 `HOLD_RELEASED_ADMIN_ID` NULL. `HOLD_RELEASE_REASON_CD` = ORDER_CLOSED이면 `HOLD_RELEASED_ADMIN_ID` NULL (자동 해제, OC-124 C). 사유가 NULL(해제 전)이면 두 번째 조건은 통과한다',
         '`HOLD_RELEASED_AT` NOT NULL이면 `HOLD_AT` NOT NULL이고 `HOLD_RELEASED_AT >= HOLD_AT` (OC-72 A). 보류 중(`HOLD_YN` = Y)이면 사유·보류 일시가 있고 해제 일시는 없다는 조건은 가상 컬럼 정의와 이 두 CHECK로 성립한다',
         '`ORDER_STATUS_CD` = \'PAYMENT_EXPIRED\' ⇔ `PAYMENT_EXPIRED_AT` NOT NULL (OC-68 A)',
         '`ORDER_STATUS_CD`가 결제 대기·결제 만료가 아니면 ⇔ `PAYMENT_COMPLETED_AT` NOT NULL (OC-68 A). 두 조건으로 결제 완료·만료 일시가 함께 채워지지 않는다',
@@ -528,6 +532,7 @@ CODES = {
  'REMOTE_AREA_CD': vals(('NONE','해당 없음','None',''),('JEJU','제주','Jeju',''),('ISLAND_MOUNTAIN','도서산간 (제주 외)','Island or Mountain Area','')),
  'DELIVERY_PLACE_CD': vals(('DOOR','문 앞','Front Door','회원 코드 그룹'),('SECURITY_OFFICE','경비실','Security Office',''),('PARCEL_LOCKER','택배함','Parcel Locker',''),('IN_PERSON','직접 수령','In Person',''),('OTHER','기타','Other','배송 요청 사항 필수')),
  'HOLD_REASON_CD': vals(('RESALE_SUSPECTED','재판매 의심','Resale Suspected','8-3 A'),('PAYMENT_REVIEW','결제 확인 필요','Payment Review','PG FDS 판정 등'),('ADDRESS_CHECK','배송지 확인 필요','Address Check',''),('CUSTOMER_REQUEST','고객 요청','Customer Request',''),('OTHER','기타','Other','')),
+ 'HOLD_RELEASE_REASON_CD': vals(('REVIEW_CLEARED','확인 완료','Review Cleared','보류 사유가 해소됨 (재판매 아님, 결제 확인됨, 배송지 확인됨)'),('CUSTOMER_WITHDRAWN','고객 요청 철회','Customer Withdrawn','고객이 요청한 보류를 고객 요청으로 풂'),('ORDER_CLOSED','주문 종료로 자동 해제','Order Closed','주문이 끝 상태가 되어 같은 트랜잭션에서 자동 해제 (OC-79 A)'),('OTHER','기타','Other','')),
  'SALES_CHANNEL_CD': vals(('PC','PC','PC',''),('MOBILE_WEB','모바일 웹','Mobile Web',''),('APP','앱','App','')),
  'ADDED_SOURCE_TYPE_CD': vals(('EXHIBITION','기획전','Exhibition','기획전 페이지에서 담음'),('CONTENT','스냅·코디 콘텐츠','Styling Content','전시 콘텐츠에서 담음'),('AFFILIATE','크리에이터·제휴 링크','Affiliate Link','수수료 정산 대상'),('DIRECT','직접','Direct','상품 목록·상세·검색·추천 등 나머지. 경로 분석은 외부 분석 도구 (선행 12)')),
  'LOOKUP_FAIL_REASON_CD': vals(('ORDER_NOT_FOUND','주문 없음','Order Not Found','입력한 주문번호의 비회원 주문이 없음'),('PASSWORD_MISMATCH','비밀번호 불일치','Password Mismatch',''),('LOOKUP_LOCKED','조회 잠김','Lookup Locked','주문별 잠금 중 시도 (OC-23 A)')),
@@ -549,6 +554,8 @@ REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'TAXATION_TYPE_CD': 'TAXATION_TY
 
 CONFIRMED_GROUPS = {('ORD_CART', g) for g in ('식별·소유자', '담은 상품', '담은 경로', '쿠폰 선택', '보관 기간', '가격 인하 알림', '재입고 알림')} | {('ORD_ORDER', '식별'), ('ORD_ORDER', '상태·보류'), ('ORD_ORDER', '주문자'), ('ORD_ORDER', '금액·세금계산서'), ('ORD_ORDER', '배송지'), ('ORD_ORDER', '선물하기'), ('ORD_ORDER', '법정 확인·고지')}  # 2026-11-25 사용자 지시: 장바구니 컬럼 확정, 주문 식별·상태·보류·주문자·금액·세금계산서·배송지·선물하기·법정 확인·고지 그룹 확정
 CONFIRMED_TABLES = set()
+# 확정 그룹에 나중에 더한 컬럼: 확정 칸을 비운다 (확정 칸은 사용자가 직접 확정한 것만, 2026-11-28 지시)
+UNCONFIRMED_COLS = {('ORD_ORDER', 'HOLD_RELEASE_REASON_CD'), ('ORD_ORDER', 'HOLD_RELEASED_ADMIN_ID')}  # OC-124 C
 
 CONFIRM = [
  ('테이블 이름', '10개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
