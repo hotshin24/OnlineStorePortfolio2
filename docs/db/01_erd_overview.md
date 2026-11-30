@@ -74,8 +74,9 @@ erDiagram
     PRM_DISCOUNT_POLICY ||--o{ PRM_MEMBER_COUPON : "발급"
     MBR_MEMBER ||--o{ PRM_MEMBER_COUPON : ""
     PRM_MEMBER_COUPON ||--o{ PRM_COUPON_USAGE_HIST : "사용·복원"
-    ORD_ORDER_ITEM ||--o{ ORD_ORDER_ITEM_DISCOUNT : "할인 출처별 배분"
 ```
+
+- 할인 출처별 배분은 주문 상품의 출처별 컬럼이다 (2026-12-01 주문 OC-152 A, 배분 테이블 `ORD_ORDER_ITEM_DISCOUNT` 없앰). 쿠폰은 주문 상품의 상품 쿠폰·장바구니 쿠폰 ID로 가리킨다.
 
 - 원장은 수정·삭제하지 않고 반대 금액 행으로 정정한다.
 - 예치금 테이블의 접두어(`PRM` 또는 `PAY`)는 미확정이다.

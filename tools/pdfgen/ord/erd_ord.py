@@ -26,13 +26,14 @@ for t in O.T:
     for c in _cols(t):
         p = _fk(c)
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', pks == [c[0]]))  # 1:1은 PK가 그 FK 컬럼 하나뿐일 때만 (공유 PK)
-# FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
+# FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보). 상태 이력의 원인 컬럼은 FK 없는 값 참조라 그리지 않는다 (OC-163 A)
 REF = [('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_HIST_ID', 'PRD_DISPLAY_CONTENT_HIST'),
-       ('ORD_ORDER_ITEM_STATUS_HIST', 'CLAIM_ID', 'CLM_CLAIM'),
-       ('ORD_ORDER_FREEBIE', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM'),
-       ('ORD_ORDER_FREEBIE', 'PROMOTION_ID', 'PRM_PROMOTION'),
-       ('ORD_ORDER_ITEM_DISCOUNT', 'PROMOTION_ID', 'PRM_PROMOTION'),
-       ('ORD_ORDER_ITEM_DISCOUNT', 'MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
+       ('ORD_ORDER_SUPPLEMENT', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM'),  # 사은품 (OC-139 A)
+       ('ORD_ORDER_SUPPLEMENT', 'PROMOTION_ID', 'PRM_PROMOTION'),
+       ('ORD_ORDER_ITEM', 'PROMOTION_ID', 'PRM_PROMOTION'),
+       ('ORD_ORDER_ITEM', 'PAYMENT_METHOD_PROMOTION_ID', 'PRM_PROMOTION'),
+       ('ORD_ORDER_ITEM', 'PRODUCT_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
+       ('ORD_ORDER_ITEM', 'CART_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
        ('ORD_CART', 'SELECTED_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
        ('ORD_CART', 'DISPLAY_CONTENT_ID', 'DSP_DISPLAY_CONTENT'),
        ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_ID', 'DSP_DISPLAY_CONTENT')]
@@ -41,7 +42,7 @@ for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'MBR_MEMBER', 'MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'}
-DOM = {'MBR': '회원 도메인', 'PRD': '상품 도메인', 'CLM': '클레임 도메인', 'WMS': '창고 도메인', 'PRM': '프로모션 도메인', 'DSP': '전시 도메인'}
+DOM = {'MBR': '회원 도메인', 'PRD': '상품 도메인', 'CLM': '클레임 도메인', 'WMS': '창고 도메인', 'PRM': '프로모션 도메인', 'DSP': '전시 도메인', 'ADM': '관리자 도메인'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -74,16 +75,18 @@ SW, SH = 320, 58
 GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#e1d5e7|#9673a6']
 POS = {
     'ORD_ORDER': (1000, 500, 360, 90), 'ORD_ORDER_ITEM': (1000, 820, 360, 90),
-    'ORD_GUEST_LOOKUP_FAIL_LOG': (1560, 160, SW, SH), 'ORD_ORDER_ATTRIBUTION': (1560, 280, SW, SH), 'ORD_ORDER_ADMIN_MEMO': (1560, 400, SW, SH), 'ORD_ORDER_FREEBIE': (1560, 520, SW, SH),
-    'ORD_ORDER_CHANGE_HIST': (1560, 660, SW, SH), 'ORD_ORDER_ITEM_DISCOUNT': (1560, 840, SW, SH), 'ORD_ORDER_ITEM_STATUS_HIST': (1560, 1000, SW, SH),
+    'ORD_ORDER_SUPPLEMENT': (1000, 340, 360, SH), 'ORD_ORDER_DETAIL': (660, 660, SW, SH), 'ADM_USER': (660, 440, SW, SH),
+    'ORD_GUEST_LOOKUP_ATTEMPT_LOG': (1560, 160, SW, SH), 'ORD_ORDER_RECORD': (1560, 660, SW, SH),
+    'ORD_ORDER_ITEM_STATUS_HIST': (1560, 1000, SW, SH),
     'ORD_CART': (-260, 760, SW, SH),
     'MBR_LEGAL_GUARDIAN_CONSENT': (300, 360, SW, SH), 'MBR_MEMBER': (300, 520, SW, SH),
     'PRD_STYLE': (300, 820, SW, SH), 'PRD_SKU': (300, 1000, SW, SH), 'PRD_PRICE_HIST': (300, 1140, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (300, 1280, SW, SH), 'DSP_DISPLAY_CONTENT': (1000, 1440, SW, SH),
-    'WMS_FREEBIE_ITEM': (2180, 440, SW, SH), 'PRM_PROMOTION': (2180, 600, SW, SH),
-    'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT': (2180, 760, SW, SH), 'PRM_MEMBER_COUPON': (2180, 900, SW, SH), 'CLM_CLAIM': (2180, 1040, SW, SH),
+    'WMS_FREEBIE_ITEM': (1020, 236, SW, SH), 'PRM_PROMOTION': (2180, 600, SW, SH),
+    'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT': (2180, 760, SW, SH), 'PRM_MEMBER_COUPON': (2180, 900, SW, SH),
 }
 # 꺾는 선: (자식, 부모) → (꺾는 점, 나가고 들어가는 위치). 장바구니의 FK 미정 참조 2개는 그림 아래로 돌려 다른 상자·선을 지나지 않게 한다.
 ROUTE = {
+    ('ORD_ORDER_SUPPLEMENT', 'PRM_PROMOTION'): ([(2340, 369)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),  # 사은품 근거 프로모션: 주문 기록 상자 사이로 지나 위에서 들어감
     ('ORD_CART', 'DSP_DISPLAY_CONTENT'): ([(-164, 1469)], 'exitX=0.3;exitY=1;entryX=0;entryY=0.5;'),
     ('ORD_CART', 'PRM_MEMBER_COUPON'): ([(-36, 1540), (2560, 1540), (2560, 929)], 'exitX=0.7;exitY=1;entryX=1;entryY=0.5;'),
 }
@@ -132,7 +135,10 @@ def summary_cells():
         st = '' if req else 'dashed=1;'
         pt, extra = pts(ch, p)
         cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow={start};{base}strokeColor=#666666;{st}{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1" as="geometry">{pt}</mxGeometry></mxCell>')
+    rmerged = {}  # 같은 쌍의 FK 미정 참조는 한 선에 합친다 (주문 상품 → 프로모션·회원 쿠폰 각 2개, OC-152 A)
     for ch, col, p in REF:
+        rmerged.setdefault((ch, p), []).append(col)
+    for (ch, p), cols in rmerged.items():
         pt, extra = pts(ch, p)
-        cells.append(f'<mxCell id="{new("r")}" value="{esc(col + " (FK 미정)")}" style="endArrow=ERzeroToOne;startArrow=ERmany;{base}strokeColor=#aaaaaa;dashed=1;dashPattern=2 4;{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1" as="geometry">{pt}</mxGeometry></mxCell>')
+        cells.append(f'<mxCell id="{new("r")}" value="{esc(" / ".join(cols) + " (FK 미정)")}" style="endArrow=ERzeroToOne;startArrow=ERmany;{base}strokeColor=#aaaaaa;dashed=1;dashPattern=2 4;{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1" as="geometry">{pt}</mxGeometry></mxCell>')
     return cells

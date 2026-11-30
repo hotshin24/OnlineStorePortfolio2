@@ -95,14 +95,14 @@ h += '<h3>2. 테이블명·컬럼명 표기</h3>' + ul([
   '물리명은 공통 결정의 네이밍 규칙(접두어 19개, 분류어 23개, 본체는 풀 영단어, 128바이트 이내)을 따릅니다.',
   '[2026-11-22] 정의서에서는 "논리명" 한 칸에 `한글 논리명 (영문 논리명)`으로 적습니다. 한 줄에 들어가면 한 줄로, 넘치면 영문을 한글 아래 줄에 괄호로 둡니다.'])
 h += '<h4>테이블 표기 예시</h4>' + table(['물리명', '논리명'], [
-  ['<code>ORD_ORDER_ITEM_DISCOUNT</code>', ln('주문 상품별 할인 배분 내역 (주문 상품 1건 × 할인 출처 1건)', 'Order Item Discount Allocation per Order Item and Discount Source')]], raw=True)
+  ['<code>ORD_ORDER_ITEM_STATUS_HIST</code>', ln('주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행)', 'Order Item Status Change History per Status Transition')]], raw=True)
 h += '<h4>컬럼 표기 예시</h4>' + table(['물리명', '논리명', '타입', '제약'], [
   ['<code>ORDER_ITEM_DISCOUNT_ID</code>', ln('주문 상품 할인 배분 고유 식별 번호', 'Order Item Discount Allocation Unique Identifier'), '<code>NUMBER(19,0)</code>', 'PK'],
   ['<code>DISCOUNT_ALLOCATION_AMT</code>', ln('이 할인 출처에서 주문 상품에 배분된 할인 금액 (원화)', 'Allocated Discount Amount from This Source in KRW'), '<code>NUMBER(15)</code>', 'NOT NULL'],
   ['<code>CREATED_BY_TYPE_CD</code>', ln('데이터 최초 생성 행위자 유형', 'Record Creator Actor Type Code'), '<code>VARCHAR2(20)</code>', 'NOT NULL, CHECK']], raw=True)
 h += '<p><b>DDL 반영 방식</b>: <code>COMMENT</code>에 <code>한글 논리명 | 영문 논리명 | 설명</code> 형식으로 넣습니다 (정의서 표기와 달리 구분자로 나눕니다). Oracle <code>COMMENT</code>는 최대 4,000바이트입니다.</p>'
-h += ('<pre>COMMENT ON TABLE ORD_ORDER_ITEM_DISCOUNT IS \'주문 상품별 할인 배분 내역 (주문 상품 1건 × 할인 출처 1건) | Order Item Discount Allocation per Order Item and Discount Source\';\n'
-      'COMMENT ON COLUMN ORD_ORDER_ITEM_DISCOUNT.DISCOUNT_ALLOCATION_AMT IS \'이 할인 출처에서 주문 상품에 배분된 할인 금액 (원화) | Allocated Discount Amount from This Source in KRW | 설명...\';</pre>')
+h += ('<pre>COMMENT ON TABLE ORD_ORDER_ITEM_STATUS_HIST IS \'주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행) | Order Item Status Change History per Status Transition\';\n'
+      'COMMENT ON COLUMN ORD_ORDER_ITEM_STATUS_HIST.STATUS_CHANGED_AT IS \'주문 상품 상태가 바뀐 일시 (DB 서버 시각) | Order Item Status Changed At in DB Server Time | 설명...\';</pre>')
 # 3
 h += '<h3>3. 컬럼 설명</h3><p>컬럼마다 논리명과 별도로 설명을 한글로 씁니다. 논리명은 "무엇인지", 설명은 "어떻게 쓰는지"를 적습니다. 해당하는 항목을 아래 순서로 씁니다.</p>'
 h += table(['항목', '내용'], [['업무 의미', '언제, 왜 채워지는 값인지'], ['값 규칙', '형식, 범위, 단위, NULL이 허용되는 경우'],
