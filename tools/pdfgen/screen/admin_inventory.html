@@ -1,0 +1,84 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 재고 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Menlo, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+
+.screen.wide { width: 58%; }
+.grid { width:100%; border-collapse: collapse; font-size: 7.6pt; }
+.grid th, .grid td { border: 1px solid #d5d9df; padding: 2px 4px; }
+.grid th { background: #f1f3f5; }
+.flt { display:flex; flex-wrap:wrap; gap:4px; font-size:8pt; margin-bottom:6px; }
+.flt .in { margin:0; }
+.badge { display:inline-block; font-size:7pt; padding:0 3px; border-radius:2px; background:#e7f5ff; color:#1864ab; }
+.badge.red { background:#fff5f5; color:#c92a2a; }
+.badge.gray { background:#f1f3f5; color:#495057; }
+.tabs { font-size:8pt; border-bottom:1px solid #ccc; margin-bottom:4px; } .tabs b { border-bottom:2px solid #1f4e79; }
+.btn2 { display:inline-block; border:1px solid #1f4e79; color:#1f4e79; font-size:7.5pt; padding:0 5px; border-radius:3px; }
+.map table { table-layout: fixed; } .map td, .map code { overflow-wrap: anywhere; } .map td { font-size: 6.9pt; padding: 1px 3px; } .map .note { font-size: 7.2pt; }
+</style><body>
+<h1>관리자 재고 목록 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 재고 도메인 컬럼 정의서(1차 확정 6개 테이블)와 상품 정의서(제안) 기준 · 관리자(백오피스) 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="badge gray">2차</span> = 2차 테이블을 읽는 요소(1차 화면에는 없음)</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">재고 관리 &gt; <b>재고 목록</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">1</span>검색</h3>
+<div class="flt"><span class="in"><span class="n">2</span>창고 ▾ 본사 물류센터 (1곳)</span><span class="in"><span class="n">3</span>브랜드 ▾ 모노웨이브</span><span class="in">시즌 ▾ 26FW</span><span class="in">관리 분류 ▾ 아우터 &gt; 코트 &gt; 전체</span><span class="in"><span class="n">4</span>품번 / SKU 번호 / 바코드 (스캔)</span></div>
+<div class="flt"><span class="in"><span class="n">5</span>판매 상태 ▾ 판매 중, 일시 품절</span><span class="in"><span class="n">6</span>등급 ☑A ☑B ☑C ☐미산정</span><span class="in">구성 ▾ 전체 (단품·세트)</span></div>
+<div class="flt"><span class="in"><span class="n">7</span>☐ 일반 주문 품절 ☐ 판매 가능 0 ☐ 안전 재고 수동 지정 ☐ 검수 대기 있음 ☐ 불량 있음 ☐ 보류 있음</span><span class="in"><span class="n">8</span>☐ 미처리 재고 예외 <span class="badge gray">2차</span></span><span class="btn2">검색</span></div>
+</div>
+<div class="sec"><h3><span class="n">9</span>목록 (SKU 486건) <span class="muted" style="float:right"><span class="n">10</span>정렬 ▾ 일반 주문 가능 적은 순 · <span class="n">11</span>[엑셀 다운로드] · <span class="n">12</span>[선택 SKU 안전 재고 변경]</span></h3>
+<table class="grid"><tr><th>☐</th><th>상품 (SKU 번호)</th><th>등급</th><th>판매 가능</th><th>일반 주문</th><th>안전</th><th>정상</th><th>예약</th><th>할당</th><th>검수</th><th>불량</th><th>보류</th><th>실물</th><th>표시</th></tr>
+<tr><td>☐</td><td>캐시미어 라운드 니트 블랙/XL<br><span class="muted">MW26FWKN002-BK-XL</span></td><td>C</td><td>2</td><td><b style="color:#c92a2a">0</b></td><td>2</td><td>3</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>3</td><td><span class="badge red">품절 10일</span> <span class="badge gray"><span class="n">13</span>입고 예정 12-12 · 60</span></td></tr>
+<tr><td>☐</td><td>와이드 데님 인디고/30<br><span class="muted">MW26FWDP005-IN-30</span></td><td>B</td><td>0</td><td><b style="color:#c92a2a">0</b></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td><td>2</td><td><span class="badge red">품절 4일</span> <span class="badge gray">불량 2</span></td></tr>
+<tr><td>☐</td><td>울 블렌드 싱글 코트 차콜/S<br><span class="muted">MW26FWCT001-CH-S</span></td><td>A</td><td>9</td><td><b style="color:#c92a2a">0</b></td><td>10</td><td>12</td><td>1</td><td>2</td><td>20</td><td>0</td><td>0</td><td>32</td><td><span class="badge red">품절 2일</span> <span class="badge">검수 대기 20</span></td></tr>
+<tr><td>☐</td><td>캐시미어 라운드 니트 아이보리/L<br><span class="muted">MW26FWKN002-IV-L</span></td><td>A</td><td>26</td><td>21</td><td>5<sup>수동</sup></td><td>30</td><td>0</td><td>4</td><td>0</td><td>0</td><td>20</td><td>50</td><td><span class="badge gray">수동 ~12-15</span> <span class="badge gray"><span class="n">14</span>보류 1건: 품질 확인</span></td></tr>
+<tr><td>☐</td><td>울 블렌드 싱글 코트 차콜/M<br><span class="muted">MW26FWCT001-CH-M</span></td><td>A</td><td>34</td><td>24</td><td>10</td><td>42</td><td>3</td><td>5</td><td>0</td><td>1</td><td>0</td><td>43</td><td></td></tr>
+<tr style="background:#f8f9fa"><td></td><td><b><span class="n">15</span>조회 결과 합계</b></td><td></td><td>71</td><td>45</td><td>27</td><td>87</td><td>4</td><td>12</td><td>20</td><td>3</td><td>20</td><td>130</td><td></td></tr>
+</table>
+<div class="muted" style="margin-top:4px"><span class="n">16</span>행을 누르면 재고 상세(수량 변동 원장, 확보 내역, 안전 재고 변경 이력, 보류 건, 입고 예정)로 갑니다. 개인정보가 없는 화면이라 마스킹·접속 기록 대상이 아닙니다.</div>
+<div class="muted">검증: 판매 가능 = 정상 − 예약 − 할당, 일반 주문 = max(판매 가능 − 안전, 0), 실물 = 정상 + 검수 + 불량 + 보류 (예: 아이보리/L 30 − 0 − 4 = 26, 26 − 5 = 21, 30 + 0 + 0 + 20 = 50)</div>
+</div></div></div><div class="map"><table><colgroup><col style="width:5%"><col style="width:15%"><col style="width:64%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>검색 진입</td><td>상품 쪽 조건으로 SKU를 먼저 좁히고 <code>UK_INV_STOCK_SKU_WAREHOUSE</code>(<code>SKU_ID</code>, <code>WAREHOUSE_ID</code>)로 현재고 행을 찾음. 현재고에는 이 UK 말고 목록용 인덱스가 없음</td><td>IC-42 B, IC-74 A</td></tr>
+<tr><td class="k">2</td><td>창고</td><td><code>INV_STOCK.WAREHOUSE_ID</code>. 지금 1곳이라 고정 값. 창고 마스터는 WMS 설계 뒤 FK</td><td>1-6 A</td></tr>
+<tr><td class="k">3</td><td>브랜드·시즌·관리 분류</td><td><code>PRD_STYLE.BRAND_ID</code>·<code>SEASON_ID</code>·<code>CATEGORY_ID</code> IX → <code>PRD_STYLE_COLOR</code> → <code>PRD_SKU</code>. 대·중분류를 고르면 그 아래 소분류 행 ID 목록으로 바꿔 찾음</td><td>상품 4 A, PC-87 A</td></tr>
+<tr><td class="k">4</td><td>품번·SKU 번호·바코드</td><td><code>PRD_STYLE.STYLE_NO</code>, <code>PRD_SKU.SKU_NO</code> UK, <code>BARCODE_NO</code> UK (스캐너 입력은 바코드로 한 건)</td><td>상품 2 C</td></tr>
+<tr><td class="k">5</td><td>판매 상태</td><td><code>PRD_SKU.SALE_STATUS_CD</code> (상품의 판매 상태). 재고상 품절(7)과 별개</td><td>IC-80 A</td></tr>
+<tr><td class="k">6</td><td>등급·구성</td><td><code>STOCK_GRADE_CD</code>(A/B/C, NULL이면 판매 이력 없음), 미산정은 <code>STOCK_GRADE_EVAL_YM</code> NULL. 구성 <code>STOCK_COMPOSITION_TYPE_CD</code></td><td>IC-4 A, IC-25 A, IC-41 A</td></tr>
+<tr><td class="k">7</td><td>재고 조건</td><td>일반 주문 품절 = <code>SOLD_OUT_AT</code> NOT NULL. 판매 가능 0 = <code>AVAILABLE_QTY</code> = 0. 수동 지정 = <code>SAFETY_STOCK_MANUAL_YN</code>. 검수·불량·보류 = 각 수량 &gt; 0. 모두 1번에서 좁힌 행 안에서 거름 [참고: 조건만으로 전 SKU를 찾는 인덱스는 없음. 창고 1곳이라 행 수 = SKU 수]</td><td>IC-1 A, IC-71 A, IC-19 A</td></tr>
+<tr><td class="k">8</td><td>미처리 재고 예외 <span class="badge gray">2차</span></td><td><code>INV_STOCK_EXCEPTION</code> 상태 확인 중인 행(<code>STOCK_ID</code> IX). 유형 13개(리오더 기준 도달, 오래된 보류 등)</td><td>8-8 B, T-8 A</td></tr>
+<tr><td class="k">9</td><td>목록 열</td><td>수량 7개 <code>NORMAL_QTY</code>, <code>RESERVED_QTY</code>, <code>ALLOCATED_QTY</code>, <code>INSPECTION_PENDING_QTY</code>, <code>DEFECTIVE_QTY</code>, <code>HOLD_QTY</code>, <code>SAFETY_STOCK_QTY</code>와 가상 컬럼 3개 <code>AVAILABLE_QTY</code>, <code>GENERAL_ORDERABLE_QTY</code>, <code>PHYSICAL_TOTAL_QTY</code>. 상품명·컬러·사이즈는 상품 테이블 조인</td><td>3-1 A, 3-3 A, IC-23 A, IC-50 A</td></tr>
+<tr><td class="k">10</td><td>정렬</td><td><code>GENERAL_ORDERABLE_QTY</code>, <code>SOLD_OUT_AT</code>(품절 오래된 순), <code>LAST_INBOUND_AT</code>·<code>LAST_OUTBOUND_AT</code>(장기 미출고). 1번에서 좁힌 결과 안에서 정렬</td><td>IC-1 A, IC-75 A</td></tr>
+<tr><td class="k">11</td><td>엑셀 다운로드</td><td>위 컬럼 그대로. 개인정보가 없어 사유 입력·접속 기록 대상 아님 [제안: 화면 규칙]</td><td>-</td></tr>
+<tr><td class="k">12</td><td>안전 재고 일괄 변경</td><td>SKU마다 <code>SAFETY_STOCK_QTY</code>·<code>SAFETY_STOCK_MANUAL_YN</code>=Y·<code>SAFETY_STOCK_MANUAL_END_DT</code> UPDATE와 <code>INV_SAFETY_STOCK_HIST</code> 1행을 같은 트랜잭션에. 품절 시작 일시도 같은 UPDATE에서 다시 판정. 여러 행은 <code>STOCK_ID</code> 오름차순으로 UPDATE</td><td>IC-19 A, IC-129 B, IC-17 A, 4-12 A</td></tr>
+<tr><td class="k">13</td><td>입고 예정 <span class="badge gray">2차</span></td><td><code>INV_INBOUND_PLAN</code> 진행 중 차수의 <code>PLANNED_DT</code>와 남은 수량(예정 − 입고). 늦어지면 <code>FIRST_PLANNED_DT</code>와 비교해 지연 표시</td><td>6-1 A, T-9 A</td></tr>
+<tr><td class="k">14</td><td>보류 건 <span class="badge gray">2차</span></td><td><code>INV_STOCK_HOLD</code> 진행 중 건(<code>STOCK_ID</code> IX)의 <code>HOLD_REASON_CD</code>, <code>EXPECTED_RELEASE_DT</code>. 1차에는 현재고 <code>HOLD_QTY</code> 숫자만</td><td>IC-52 C, IC-56 A</td></tr>
+<tr><td class="k">15</td><td>합계</td><td>조회 결과 행의 SUM (집계 테이블 없음)</td><td>-</td></tr>
+<tr><td class="k">16</td><td>재고 상세</td><td><code>INV_STOCK_LEDGER</code>(수불 원장), <code>INV_STOCK_COMMITMENT</code>(예약·할당 건), <code>INV_SAFETY_STOCK_HIST</code>를 <code>STOCK_ID</code>로 조회 (1차). 보류 건·입고 예정은 2차</td><td>1-6 A, T-4 A</td></tr>
+</table><div class="note"><b>화면에서 고치지 않는 값:</b> 수량 컬럼은 입고·출고·확보·보류 같은 업무 처리의 원장 행과 함께 "지금 값 ± 증감" UPDATE로만 바뀝니다(2-6 A). 목록에서 숫자를 직접 고치는 입력은 두지 않고, 실물 차이는 재고 예외와 실사 조정 원장으로 맞춥니다(7-7 A).<br><b>품절 표시 두 가지:</b> "일반 주문 품절"(<code>SOLD_OUT_AT</code>)은 안전 재고를 뺀 기준이라, 판매 가능이 남아 있어도(예: 블랙/XL 판매 가능 2) 고객 주문은 막히고 재발송·결품 대체만 쓸 수 있습니다(5-1 B).</div></div></div>
+</body></html>

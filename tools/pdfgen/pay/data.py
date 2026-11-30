@@ -1099,3 +1099,11 @@ CONFIRM = [
  ('PG 통합 결제창의 PG 선택', '수단을 PG 창 안에서 고르면 PG를 수단보다 먼저 정해야 한다. 결제 수단별 PG 설정에 수단 없는(통합 결제창용) 설정 행을 둘지, 그때 결제 행의 MID·정산 방식은 언제 정할지. 그 테이블을 검토할 때 묻는다 (PYC-79 B).', '`PAY_PAYMENT_METHOD_PG_SETTING`'),
  ('휴대폰 결제의 현금영수증 대상', '휴대폰 결제(통신 요금 청구)는 현금영수증 대상이 아닌 것으로 보고 대상 금액 0 CHECK를 걸었다 (PYC-84 A). 세무 확인 결과가 다르면 CHECK에서 휴대폰을 뺀다.', '`PAY_PAYMENT.CASH_RECEIPT_TARGET_AMT`'),
 ]
+
+# 차수 (1차 범위, 2026-11-28 사용자 결정, 1차-9 B 2026-11-30 반영. 정의서 차수 칸은 확정 칸 옆, 회원·상품·재고와 같은 형식). 차수 표시는 확정이 아니다.
+# 1차 테이블 6개. PG 코드 대응·PG 호출 요약 로그는 1차-9 B로 2차, 나머지도 2차.
+# 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 "1차 (FK 2차)" (주문 변경 이력 3, 차지백 1).
+PHASE = {t: '1차' for t in ('PAY_PAYMENT', 'PAY_PAYMENT_METHOD_PG_SETTING', 'PAY_CARD_MERCHANT_CONTRACT', 'PAY_PG_WEBHOOK_INBOX', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
+PHASE_COL = {(t, 'ORDER_CHANGE_HIST_ID'): '1차 (FK 2차)' for t in ('PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
+PHASE_COL[('PAY_PAYMENT_CANCEL', 'CHARGEBACK_ID')] = '1차 (FK 2차)'
+# 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).

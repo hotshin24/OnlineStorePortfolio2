@@ -1,0 +1,88 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 재고 입고 입력 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Menlo, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+
+.screen.wide { width: 58%; }
+.grid { width:100%; border-collapse: collapse; font-size: 7.6pt; }
+.grid th, .grid td { border: 1px solid #d5d9df; padding: 2px 4px; }
+.grid th { background: #f1f3f5; }
+.flt { display:flex; flex-wrap:wrap; gap:4px; font-size:8pt; margin-bottom:6px; }
+.flt .in { margin:0; }
+.badge { display:inline-block; font-size:7pt; padding:0 3px; border-radius:2px; background:#e7f5ff; color:#1864ab; }
+.badge.red { background:#fff5f5; color:#c92a2a; }
+.badge.gray { background:#f1f3f5; color:#495057; }
+.tabs { font-size:8pt; border-bottom:1px solid #ccc; margin-bottom:4px; } .tabs b { border-bottom:2px solid #1f4e79; }
+.btn2 { display:inline-block; border:1px solid #1f4e79; color:#1f4e79; font-size:7.5pt; padding:0 5px; border-radius:3px; }
+.map table { table-layout: fixed; } .map td, .map code { overflow-wrap: anywhere; } .map td { font-size: 6.9pt; padding: 1px 3px; } .map .note { font-size: 7.2pt; }
+</style><body>
+<h1>재고 입고 입력 ① 기초 재고 (1차) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 재고 도메인 컬럼 정의서(1차 확정 6개 테이블) 기준 · 관리자(백오피스) 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 1차에는 입고 예정·생산 입고가 없어 재고는 기초 재고로만 들어온다(1차-2 A, IC-79 A). 생산 입고는 2쪽(2차)</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">재고 관리 &gt; <b>기초 재고 입력</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">1</span>대상 SKU</h3>
+<div class="flt"><span class="in">품번 / SKU 번호 / 바코드 (스캔) MW26FWCT001-NV</span><span class="in">창고 ▾ 본사 물류센터</span><span class="btn2">찾기</span></div>
+<table class="grid"><tr><th>☐</th><th>SKU</th><th>구성</th><th>현재 정상</th><th>현재 불량</th><th>안전</th><th><span class="n">2</span>기초 재고</th></tr>
+<tr><td>☑</td><td>울 블렌드 싱글 코트 네이비/L<br><span class="muted">MW26FWCT001-NV-L</span></td><td>단품</td><td>0</td><td>0</td><td>3</td><td><span class="badge">입력 가능</span></td></tr>
+<tr><td>☑</td><td>울 블렌드 싱글 코트 네이비/M<br><span class="muted">MW26FWCT001-NV-M</span></td><td>단품</td><td>0</td><td>0</td><td>3</td><td><span class="badge">입력 가능</span></td></tr>
+<tr><td style="color:#bbb">☐</td><td>울 블렌드 싱글 코트 네이비/S<br><span class="muted">MW26FWCT001-NV-S</span></td><td>단품</td><td>28</td><td>0</td><td>3</td><td><span class="badge gray">입력됨 11-29</span></td></tr>
+</table></div>
+<div class="sec"><h3><span class="n">3</span>수량 입력</h3>
+<div class="row" style="font-size:8pt"><span><span class="n">4</span>업무 일자 <span class="in" style="display:inline-block">2026-11-30</span> <span class="muted">(오늘 이전, 마감하지 않은 달)</span></span></div>
+<table class="grid"><tr><th>SKU</th><th><span class="n">5</span>정상 수량</th><th>불량 수량</th><th>입력 뒤 판매 가능</th><th>입력 뒤 일반 주문</th></tr>
+<tr><td>네이비/L</td><td><span class="in">40</span></td><td><span class="in">0</span></td><td>40</td><td>37</td></tr>
+<tr><td>네이비/M</td><td><span class="in">35</span></td><td><span class="in">1</span></td><td>35</td><td>32</td></tr></table>
+<div class="in" style="margin-top:4px"><span class="n">6</span>사유 설명 (선택) 신규 SKU 첫 입고분, 거래명세서 No.1128</div>
+<div class="row" style="margin-top:5px"><span class="btn2"><span class="n">7</span>엑셀로 일괄 등록</span><span class="btn" style="font-size:9pt;padding:4px 14px"><span class="n">8</span>기초 재고 등록 (2건)</span></div>
+<div class="muted warn">정상·불량이 모두 0인 SKU는 원장을 만들지 않습니다. 재고 0인 SKU는 등록하지 않아도 됩니다.</div></div>
+<div class="sec"><h3><span class="n">9</span>등록한 기초 재고 (오늘)</h3>
+<table class="grid"><tr><th>원장 ID</th><th>SKU</th><th>업무 일자</th><th>정상</th><th>불량</th><th>등록자</th><th></th></tr>
+<tr><td>9012</td><td>네이비/L</td><td>11-30</td><td>+40</td><td>0</td><td>admin kim</td><td><span class="btn2"><span class="n">10</span>정정</span></td></tr>
+<tr><td>9011</td><td>네이비/M</td><td>11-30</td><td>+35</td><td>+1</td><td>admin kim</td><td><span class="btn2">정정</span></td></tr>
+</table>
+<div class="muted"><span class="n">11</span>정정: 9012를 −40으로 되돌리는 정정 행과, 올바른 값(예: +38)의 재기록 행을 한 번에 넣습니다. 정정 이유 필수. 원래 행은 지우지 않습니다.</div></div>
+</div></div><div class="map"><table><colgroup><col style="width:5%"><col style="width:15%"><col style="width:64%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr><tr><td class="k">1</td><td>대상 SKU</td><td><code>INV_STOCK</code> (<code>SKU_ID</code>, <code>WAREHOUSE_ID</code>) UK로 행을 찾음. 현재고 행은 SKU를 등록할 때 수량 0으로 이미 만들어져 있음. 구성은 <code>STOCK_COMPOSITION_TYPE_CD</code></td><td>2-2 A, IC-41 A, IC-74 A</td></tr><tr><td class="k">2</td><td>입력 가능 여부</td><td>그 현재고 행(<code>STOCK_ID</code>)의 원장이 한 건도 없을 때만 입력 가능. 현재고 행을 잠근 뒤 애플리케이션이 검사. 한 건이라도 있으면 "입력됨" (같은 SKU 재입고는 2차 생산 입고)</td><td>1차-8 A, IC-82 A</td></tr><tr><td class="k">3</td><td>수량 입력</td><td><code>INV_STOCK_LEDGER</code> 사유 <code>OPENING_STOCK</code> SKU마다 1행. 원천 8개와 <code>INBOUND_PLAN_ID</code> 모두 NULL</td><td>IC-79 A, IC-82 A</td></tr><tr><td class="k">4</td><td>업무 일자</td><td><code>BUSINESS_DT</code> (파티션 키). <code>BUSINESS_DT &lt;= TRUNC(CREATED_AT)</code> CK. 마감한 달은 막음(월 마감 테이블 <code>INV_MONTHLY_CLOSING</code>으로 애플리케이션 검사)</td><td>8-2 C, IC-264 A</td></tr><tr><td class="k">5</td><td>정상·불량 수량</td><td><code>NORMAL_DELTA_QTY</code>, <code>DEFECTIVE_DELTA_QTY</code> 각 &gt;= 0, 검수 대기·보류 증감 0 (방향 CK). 증감 4개가 모두 0이면 CK가 막음. 보류할 물건도 정상으로 넣고 2차에 보류 건으로 옮김. 입력 뒤 값은 가상 컬럼 <code>AVAILABLE_QTY</code>, <code>GENERAL_ORDERABLE_QTY</code>로 미리 계산해 보여 줌</td><td>IC-82 A, 3-3 A, IC-23 A</td></tr><tr><td class="k">6</td><td>사유 설명</td><td><code>REASON_NOTE_CN</code>. 기초 재고는 선택 (정정 행은 필수)</td><td>IC-5 A</td></tr><tr><td class="k">7</td><td>엑셀 일괄 등록</td><td>시스템 오픈 때 품목 전체와 가상 데이터 적재에 씀. 행마다 위 2~5와 같은 검사. 이전 시스템의 마지막 생산 입고 일시는 <code>LAST_INBOUND_AT</code>, 이전 판매 개시일은 <code>FIRST_SELLABLE_AT</code>로 옮김. 재고 0이고 판매 이력이 있는 품목은 원장 없이 <code>SOLD_OUT_AT</code>만 채움</td><td>IC-79 A, IC-83 A</td></tr><tr><td class="k">8</td><td>등록</td><td>SKU마다 한 트랜잭션: 원장 INSERT(키 <code>LEDGER_KEY_VAL</code> = <code>OPENING:{현재고 ID}</code>, UK라 두 번 누르면 막힘) + 현재고 "지금 값 ± 증감" UPDATE. 같은 UPDATE에서 <code>STOCK_QUANTITY_CHANGED_AT</code>, 처음 양수가 되면 <code>FIRST_SELLABLE_AT</code>, 품절이면 <code>SOLD_OUT_AT</code> 판정. 여러 SKU는 <code>STOCK_ID</code> 오름차순</td><td>2-1 A, 2-5 A, 2-6 A, IC-24 A, IC-71 A, 4-12 A</td></tr><tr><td class="k">9</td><td>등록 목록</td><td><code>INV_STOCK_LEDGER</code> 사유 <code>OPENING_STOCK</code>, <code>IX (STOCK_ID, BUSINESS_DT)</code>. 등록자는 <code>CREATED_BY_TYPE_CD</code>·<code>CREATED_BY</code></td><td>선행 8</td></tr><tr><td class="k">10</td><td>정정</td><td>정정 행: 같은 사유, 증감 모두 반대, <code>REVERSED_STOCK_LEDGER_ID</code> = 9012(UK라 한 번만), 키 <code>REVERSAL:9012</code></td><td>T-6 B, IC-92 A</td></tr><tr><td class="k">11</td><td>재기록</td><td>재기록 행: <code>REPOSTED_FROM_STOCK_LEDGER_ID</code> = 9012, 키 <code>REPOST:9012</code>. 정정 행과 같은 트랜잭션. 정정 이유는 <code>REASON_NOTE_CN</code> 필수</td><td>IC-88 A, IC-16 A, IC-117 A</td></tr></table><div class="note"><b>마지막 생산 입고 일시:</b> 기초 재고는 생산 입고가 아니라 <code>LAST_INBOUND_AT</code>을 고치지 않습니다. 오픈 뒤 등록한 SKU는 2차 첫 생산 입고 전까지 NULL입니다.<br><b>입력 뒤 일반 주문 예:</b> 네이비/L 정상 40 − 예약 0 − 할당 0 = 판매 가능 40, 40 − 안전 3 = 37.</div></div></div><div class="pg"></div><h1>재고 입고 입력 ② 생산 입고·입고 검수 (2차) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 재고 도메인 컬럼 정의서(1차 확정 6개 테이블) 기준 · 관리자(백오피스) 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 2차(SCM과 함께) 화면 · 입고·검수 작업 자체는 WMS 기록이고(WMS 미설계, 원천 ID 이름 미확정) 이 화면은 재고 쪽에 남는 값을 보임</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">재고 관리 &gt; <b>생산 입고</b> <span class="badge gray">2차</span></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">1</span>입고 예정 선택</h3>
+<div class="flt"><span class="in">상태 ▾ 예정, 일부 입고</span><span class="in">예정일 12-01 ~ 12-15</span><span class="in">SCM 발주 번호 / 품번</span><span class="btn2">검색</span></div>
+<table class="grid"><tr><th>☐</th><th>SKU · 차수</th><th><span class="n">2</span>예정일</th><th>예정</th><th>입고</th><th>양품/불량</th><th><span class="n">3</span>확보</th><th>상태</th></tr>
+<tr><td>☑</td><td>울 블렌드 싱글 코트 차콜/S · 2차수</td><td>12-12 <span class="muted">(최초 12-05, 지연 7일: 원단 입고 지연)</span></td><td>60</td><td>0</td><td>0 / 0</td><td>18</td><td><span class="badge">예정</span></td></tr>
+<tr><td>☐</td><td>캐시미어 라운드 니트 블랙/XL · 1차수</td><td>12-12</td><td>60</td><td>0</td><td>0 / 0</td><td>4</td><td><span class="badge">예정</span></td></tr>
+</table></div>
+<div class="sec"><h3><span class="n">4</span>도착 (WMS 입고 #R-3307)</h3>
+<table class="grid"><tr><th>SKU · 차수</th><th>예정</th><th><span class="n">5</span>도착 수량</th><th>결과</th></tr>
+<tr><td>차콜/S · 2차수</td><td>60</td><td><span class="in">60</span></td><td>검수 대기 +60 · 입고 누계 60/60</td></tr></table>
+<div class="muted">도착이 예정보다 적으면 "일부 입고"가 되고, 남은 수량은 다음 차수에 합치거나 취소합니다.</div></div>
+<div class="sec"><h3><span class="n">6</span>입고 검수 (WMS 검수 #I-5120)</h3>
+<table class="grid"><tr><th>SKU · 차수</th><th>검수 대기</th><th><span class="n">7</span>양품</th><th>불량</th><th>불량 내역</th></tr>
+<tr><td>차콜/S · 2차수</td><td>60</td><td><span class="in">57</span></td><td><span class="in">3</span></td><td class="muted">봉제 2, 원단 1 (WMS 검수 기록)</td></tr></table>
+<div class="row" style="font-size:8pt;margin-top:3px"><span><span class="n">8</span>걸린 확보 18개: 입고 대기 → 할당 18 (실물 전환)</span><span class="btn" style="font-size:9pt;padding:3px 12px">검수 반영</span></div>
+<div class="muted">검수 뒤 현재고 차콜/S: 정상 12 → 69, 불량 0 → 3, 할당 2 → 20, 판매 가능 9 → 48, 일반 주문 0 → 38 (품절 해제)</div>
+<div class="muted warn"><span class="n">9</span>양품이 걸린 확보보다 적으면 모자란 확보는 다음 차수로 옮기고 고객에게 지연 통지·동의를 받습니다.</div></div>
+</div></div><div class="map"><table><colgroup><col style="width:5%"><col style="width:15%"><col style="width:64%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr><tr><td class="k">1</td><td>입고 예정 <span class="badge gray">2차</span></td><td><code>INV_INBOUND_PLAN</code> (<code>STOCK_ID</code>, <code>INBOUND_ROUND_NO</code>) 함수 기반 UK, 상태·예정일 IX. SCM 발주에서 만들면 <code>PURCHASE_ORDER_LINE_ID</code>. 예정 없이 온 물건은 관리자가 입고 예정을 먼저 등록</td><td>6-1 A, T-5 A</td></tr><tr><td class="k">2</td><td>예정일·지연</td><td><code>PLANNED_DT</code>(현재), <code>FIRST_PLANNED_DT</code>(최초, 고치지 않음), 늦으면 <code>DELAY_REASON_CD</code> NOT NULL (CK). 지연 일수 = 현재 − 최초</td><td>T-9 A, 5-9 A</td></tr><tr><td class="k">3</td><td>확보 수량</td><td><code>COMMITTED_QTY</code> = 이 차수에 걸린 진행 중 확보(<code>INV_STOCK_COMMITMENT.INBOUND_PLAN_ID</code>)의 남은 수량 합계 (예약 판매·입고 대기)</td><td>6-2 A, 4-8 B</td></tr><tr><td class="k">4</td><td>도착</td><td>원장 사유 <code>PRODUCTION_INBOUND</code>: 원천 <code>RECEIPT_ID</code>(WMS 입고), 근거 <code>INBOUND_PLAN_ID</code> 필수(복합 FK로 같은 SKU의 예정만). 입고 예정마다 1행, 키 <code>PRODUCTION_INBOUND:{입고 ID}:{현재고 ID}:{입고 예정 ID}</code></td><td>6-3 B, IC-105 A, IC-199 A</td></tr><tr><td class="k">5</td><td>도착 수량</td><td>원장 <code>INSPECTION_PENDING_DELTA_QTY</code> +60. 같은 트랜잭션에서 현재고 <code>INSPECTION_PENDING_QTY</code> +60, <code>LAST_INBOUND_AT</code>, 입고 예정 <code>RECEIVED_QTY</code> +60과 상태(<code>PARTIALLY_RECEIVED</code>/<code>COMPLETED</code>)</td><td>6-3 B, IC-1 A</td></tr><tr><td class="k">6</td><td>입고 검수</td><td>원장 사유 <code>INBOUND_INSPECTION</code>: 원천 <code>RECEIPT_INSPECTION_ID</code>(WMS 검수), 근거 <code>INBOUND_PLAN_ID</code> 필수. 실물 합계 증감 0(상태 이동)</td><td>6-3 B, IC-6 A, IC-87 A</td></tr><tr><td class="k">7</td><td>양품·불량</td><td>원장 검수 대기 −60, 정상 +57, 불량 +3 한 행. 입고 예정 <code>INSPECTED_NORMAL_QTY</code>·<code>INSPECTED_DEFECTIVE_QTY</code> 누계. 불량 원인별 내역은 WMS 검수가 같은 <code>DEFECT_REASON_CD</code> 그룹으로 남김(원장의 불량 사유는 불량 전환만)</td><td>IC-6 A, IC-114 A</td></tr><tr><td class="k">8</td><td>실물 전환</td><td>확보 이벤트 <code>TO_ON_HAND</code>: 입고 대기 → 할당(현재고 <code>ALLOCATED_QTY</code> +18), 입고 예정 예약 → 예약. 확보 행의 <code>INBOUND_PLAN_ID</code>를 비우고 어느 차수로 채웠는지는 이벤트에 남김. 요청 키 <code>WMS_INSPECT:{검수 ID}:</code></td><td>6-4 B, IC-205 A</td></tr><tr><td class="k">9</td><td>양품 부족</td><td>확보 이벤트 <code>INBOUND_PLAN_MOVE</code>로 다음 차수에 옮김. 결제를 마친 확보는 새 약정 공급일에 고객 동의, 거절·무응답이면 공급 곤란 해제</td><td>5-9 A, IC-8 A, IC-293 A</td></tr></table><div class="note"><b>검수 뒤 숫자 예 (차콜/S, 재고 목록 화면과 같은 행):</b> 정상 12 + 57 = 69, 할당 2 + 18 = 20, 판매 가능 69 − 1 − 20 = 48, 일반 주문 48 − 10 = 38. 일반 주문 가능이 양수가 되어 같은 UPDATE에서 <code>SOLD_OUT_AT</code>을 비웁니다(IC-1 A). 검수 대기는 20 → 80 → 20 (기존 20은 다른 입고분).<br><b>2차에 정할 것:</b> WMS 입고·검수 테이블 이름, 검수 1건이 입고분 여러 건에 걸칠 때의 연결(IC-82~93 때 2차로 미룸).</div></div></div></body></html>
