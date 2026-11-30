@@ -73,13 +73,13 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  check=['`SEASON_START_DT <= SEASON_END_DT`'])
 
 table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)', en='Product Management Category (Fixed Three Levels)',
- desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터로 이 테이블 아래 표에 두고 Flyway 시드로 적재한다 (컬럼 검토 PC-87 A, PC-89~PC-91 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C).',
+ desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C).',
  basis='4 A(재선택), 5 C, 3 B, 7 C', pk='대리 PK `SEQ_PRD_CATEGORY`', cache=20, delete='논리 삭제 (마스터). 하위 분류나 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('CATEGORY_ID','상품 관리 분류 고유 식별 번호','Product Category Unique Identifier',ID,'N','','PK','회원 선호 FK가 참조한다 (회원 결정 38-6 B).'),
   ('CATEGORY_LEVEL_VAL','관리 분류 단계 (1 대, 2 중, 3 소)','Category Level Value','NUMBER(1)','N','','CK (1~3)',''),
-  ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR2(10)','N','','UK1','영문 단어 대문자 snake_case, 10자 이내 (PC-88 A). 예: `OUTER`, `TOP`. 값은 아래 기준 데이터.'),
+  ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR2(10)','N','','UK1','영문 단어 대문자 snake_case, 10자 이내 (PC-88 A). 예: `OUTER`, `TOP`.'),
   ('MIDDLE_CATEGORY_CD','중분류 코드','Middle Category Code','VARCHAR2(10)','Y','','UK1','대분류 행은 NULL. 표기는 대분류와 같다 (PC-88 A). 예: `COAT`.'),
   ('SMALL_CATEGORY_CD','소분류 코드','Small Category Code','VARCHAR2(10)','Y','','UK1','대·중분류 행은 NULL. 같은 코드가 다른 중분류 아래에 다시 나올 수 있다 (UK는 세 코드 조합, 예: 스커트·원피스의 `MINI`).'),
   ('CATEGORY_NM','관리 분류 한글 이름','Category Korean Name','VARCHAR2(100)','N','','',''),
