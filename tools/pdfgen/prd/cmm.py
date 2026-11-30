@@ -42,12 +42,20 @@ MG = max(v['gid'] for v in MBR_IDS.values() if v['gid'] < 1081); MC = max(x for 
 g, c = nxt_block(MG, 1001), nxt_block(MC, 100001)
 G0, C0 = g, c
 GID, CODEID, FSTART = {}, {}, {}
+# 나중에 더한 상품 그룹: 기존 상품 ID와 회원 V5(그룹 1121~1122, 값 101041~101058)를 밀지 않게 회원 마지막 번호 뒤 블록에서 받는다 (2026-11-30 PC-95 B)
+PRD_LATE = ['STYLE_COMPOSITION_TYPE']
 for x in G:
+    if x[0] in PRD_LATE: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
     for v in x[6]: CODEID[(x[0], v[0])] = c; c += 1
 LG, LC = g - 1, c - 1
+lg = nxt_block(max(max(v['gid'] for v in MBR_IDS.values()), LG), 1001); lc = nxt_block(max(max(x for v in MBR_IDS.values() for x in v['codes'].values()), LC), 100001)
+NLATE = 0
+for gc0 in PRD_LATE:
+    x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
+    for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
 
@@ -70,8 +78,8 @@ CONFIRM = [
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-92, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
-        f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-104, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
         '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다.</div>')
@@ -94,7 +102,7 @@ body += '<div style="page-break-inside:avoid"><h2>2. 회원 도메인 그룹 재
 for gname, cols in REUSED:
     body += f'<tr class="cf"><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{gname}</td><td>{il(", ".join(f"`PRD_STYLE.{c}`" for c in cols))}</td><td>소유 도메인 <code>CMM</code>, CHECK 적용 Y (PC-14 A, 2026-11-24 회원 공통코드 문서에 반영)</td>{CKS}</tr>'
 for gname in SIZE_REUSE:
-    body += f'<tr class="cf"><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{gname}</td><td>사이즈 체계 <code>{gname}</code>인 분류의 <code>PRD_SKU.SIZE_CD</code>, <code>PRD_STYLE_COLOR.FITTING_SIZE_CD</code>, <code>PRD_STYLE.SIZE_MEASUREMENT_JSON</code>의 사이즈 키</td><td>소유 도메인 <code>CMM</code>, 그룹 이름에서 “평소” 삭제 (PC-14 A). 값을 넓히고(상의·하의 XXS·3XL, 허리 41~44인치, 신발 210·215·305·310mm) “회원 선택 가능 여부” 속성(상의·하의 ATTR1, 허리·신발 ATTR2)으로 회원 화면 노출을 구분 (R-7 C). 2026-11-24 회원 공통코드 문서에 반영</td>{CKS}</tr>'
+    body += f'<tr class="cf"><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{gname}</td><td>사이즈 체계 <code>{gname}</code>인 분류의 <code>PRD_SKU.SIZE_CD</code>, <code>PRD_STYLE_COLOR.FITTING_SIZE_CD</code>, <code>PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON</code>의 사이즈 키</td><td>소유 도메인 <code>CMM</code>, 그룹 이름에서 “평소” 삭제 (PC-14 A). 값을 넓히고(상의·하의 XXS·3XL, 허리 41~44인치, 신발 210·215·305·310mm) “회원 선택 가능 여부” 속성(상의·하의 ATTR1, 허리·신발 ATTR2)으로 회원 화면 노출을 구분 (R-7 C). 2026-11-24 회원 공통코드 문서에 반영</td>{CKS}</tr>'
 body += '</table></div>'
 # 3. 값
 body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
@@ -117,4 +125,4 @@ ids = {gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals}} f
 for gname, _ in REUSED: ids[gname] = MBR_IDS[gname]
 json.dump({'groups': ids, 'col_group': {col: (REUSE.get(col) or GROUP_NAME.get(col, col[:-3])) for col in CODES}},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_prd.json'), 'w'), ensure_ascii=False)
-print('groups', len(G), 'values', LC - C0 + 1, 'gid', G0, LG, 'cid', C0, LC)
+print('groups', len(G), 'values', LC - C0 + 1 + NLATE, 'gid', G0, LG, 'cid', C0, LC, 'late', {k: GID[k] for k in PRD_LATE})

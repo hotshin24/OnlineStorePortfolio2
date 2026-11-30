@@ -15,10 +15,10 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 |---|---|---|
 | `cols/` | `data.py` 테이블·컬럼·코드 값 (단일 출처)<br>`order.py` 테이블·컬럼 그룹 순서 (규칙 8)<br>`related.py` 코드 값별 관련 정보<br>`render.py` 렌더러 (`--phase1`이면 1차 테이블만 담은 판, `order.py`의 `PHASE`·`PHASE_COL`이 차수 칸을 정함: 1차 테이블 안의 컬럼은 "1차", "1차 생성 (2차 사용)"(C-121 A, 72개, assert로 개수 검사), "1차 (FK 2차)". 같은 이름 코드 컬럼은 정의서 순서로 처음 나온 곳에 값 행을 두고 뒤에는 ↺ 참조 행(PYC-86 A, `FOLD_FIRST`). 코드 값 행 ☑는 그 컬럼이 확정됐을 때만(C-124 A)) | `회원_테이블이름_확정.pdf`, `회원_컬럼정의서_검토용.pdf`, `회원_테이블이름_확정_1차.pdf`, `회원_컬럼정의서_검토용_1차.pdf` |
 | `cmm/` | `cmm.py` (`cols/data.py`의 코드를 읽음) | `공통코드_CMM_CODE_회원도메인.pdf` (그룹 48개, 값 322개), `code_ids.json` (가상 CODE_ID) |
-| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-167 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
+| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-173 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
 | `rules/` | `rules.py` 지시 규칙 1~8 (정렬 예시는 `cols/order.py`에서 읽음) | `DB설계_지시규칙_1-8.pdf` |
 | `policy/` | `content.py` 조문 내용<br>`render.py` 렌더러<br>`prd_content.py`, `ord_content.py`, `pay_content.py`, `dlv_content.py`, `inv_content.py`와 렌더러 `render_domain.py` (상품·주문·결제·배송·재고) | `회원도메인_정책명세.pdf`, `상품도메인_정책명세.pdf`, `주문도메인_정책명세.pdf`, `결제도메인_정책명세.pdf`, `배송도메인_정책명세.pdf`, `재고도메인_정책명세.pdf` |
-| `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·4·6·7·8·9·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번, 선행결정 3·5·14번의 첫 쪽 |
+| `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·4·6·7·8·9·10·12·13·15·17·18·20·21·22·24·25·26·27·28·30·31·32·35·39·41·43·44·46·47번, 선행결정 3·5·14·15번의 첫 쪽 |
 | `erd/` | `erd.py` ERD 생성 (`cols/data.py`·`order.py`를 읽고 `prd/erd_prd.py`, `ord/erd_ord.py`, `pay/erd_pay.py`, `dlv/erd_dlv.py`를 불러 씀, `build.sh`와 별도 실행) | `docs/mmd/*.mmd` 6개, `docs/drawio/전체_ERD.drawio` |
 | `prd/` | `data.py` 상품 테이블·컬럼·코드 값 (단일 출처, 확정 표시 포함)<br>`cmm.py` 공통코드 (회원 `code_ids.json` 뒤에 이어서 발번)<br>`render.py`, `col_review.py`(PC-n), `erd_prd.py` | `상품_테이블이름_검토.pdf`, `상품_컬럼정의서_검토용.pdf`, `상품_컬럼검토_결정.pdf`, `공통코드_CMM_CODE_상품도메인.pdf` |
 | `prd_decision/` | `gen.py`, `data1~3.py` 상품결정 본문과 설계 패턴 (패턴 문서는 `pattern_shell.py` 틀) | `상품결정_NN_*.pdf` 74개, `상품도메인_설계패턴_53.pdf` |
@@ -134,18 +134,18 @@ python3 tools/pdfgen/policy/render_domain.py inv_content $OUT/inv_policy.html
 
 ## 회원결정 변경 안내 쪽
 
-`docs/pdf/결정/회원결정/`의 3·4·6·7·8·9·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번에는 변경 안내 쪽이 이미 붙어 있다 (3·4·6·7·8·9·10·12·13·20·21·22·25·26·27·30·32·35·43은 컬럼 검토, 나머지는 법률 검토이고 17·28번에는 컬럼 검토 보완·변경 행도 있다. 4·6·7·9번은 2026-11-30 C-100~C-124로 새로 붙였다). 다시 만들 때는 원본(커밋 `77b85b7`의 PDF)에 붙인다. 선행결정 3·5·14번(`chgS03.pdf` 컬럼 검토 C-70·C-76, `chgS05.pdf` C-25·C-39·C-49·C-70·C-72, `chgS14.pdf` C-85, 주문 OC-83 A)의 원본은 커밋 `2cb6480`의 `docs/pdf/선행결정/`의 해당 PDF다. 원본 커밋 당시 경로는 `docs/pdf/회원결정/`, `docs/pdf/선행결정/`이고, 2026-11-25에 `docs/pdf/결정/` 아래로 옮겼다.
+`docs/pdf/결정/회원결정/`의 3·4·6·7·8·9·10·12·13·15·17·18·20·21·22·24·25·26·27·28·30·31·32·35·39·41·43·44·46·47번에는 변경 안내 쪽이 이미 붙어 있다 (3·4·6·7·8·9·10·12·13·15·18·20·21·22·24·25·26·27·30·32·35·41·43·44·46은 컬럼 검토, 나머지는 법률 검토이고 17·28번에는 컬럼 검토 보완·변경 행도 있다. 4·6·7·9번은 2026-11-30 C-100~C-124로, 15·18·24·41·44·46번은 같은 날 C-168 C(회원 테이블 분리)로 새로 붙였다). 다시 만들 때는 원본(커밋 `77b85b7`의 PDF)에 붙인다. 선행결정 3·5·14·15번(`chgS03.pdf` 컬럼 검토 C-70·C-76, `chgS05.pdf` C-25·C-39·C-49·C-70·C-72, `chgS14.pdf` C-85, 주문 OC-83 A, `chgS15.pdf` C-168 C)의 원본은 커밋 `2cb6480`의 `docs/pdf/선행결정/`의 해당 PDF다. 원본 커밋 당시 경로는 `docs/pdf/회원결정/`, `docs/pdf/선행결정/`이고, 2026-11-25에 `docs/pdf/결정/` 아래로 옮겼다.
 
 `build.sh --install`은 변경 안내 쪽을 붙이지 않는다. 회원 빌드 뒤 매번 아래를 실행한다 (`$OUT`은 빌드 출력 폴더, `chg*.pdf`가 있어야 함):
 
 ```bash
 M=tools/pdfgen/decision_change/merge.swift
-for n in 03 04 06 07 08 09 10 12 13 17 20 21 22 25 26 27 28 30 31 32 35 39 43 47; do
+for n in 03 04 06 07 08 09 10 12 13 15 17 18 20 21 22 24 25 26 27 28 30 31 32 35 39 41 43 44 46 47; do
   f=$(git -c core.quotepath=off ls-tree --name-only 77b85b7 "docs/pdf/회원결정/" | grep "회원결정_${n}_")
   git show 77b85b7:"$f" > $OUT/orig.pdf
   swift $M $OUT/chg$n.pdf $OUT/orig.pdf $OUT/new.pdf >/dev/null && cp $OUT/new.pdf "docs/pdf/결정/${f#docs/pdf/}" || echo FAIL $n
 done
-for n in 03_네이밍규칙 05_개인정보암호화해시 14_비회원주문; do
+for n in 03_네이밍규칙 05_개인정보암호화해시 14_비회원주문 15_적립금쿠폰원장구조; do
   f="docs/pdf/선행결정/선행결정_$n.pdf"; git show 2cb6480:"$f" > $OUT/orig.pdf
   swift $M $OUT/chgS${n:0:2}.pdf $OUT/orig.pdf $OUT/new.pdf >/dev/null && cp $OUT/new.pdf "docs/pdf/결정/${f#docs/pdf/}" || echo FAIL $n
 done

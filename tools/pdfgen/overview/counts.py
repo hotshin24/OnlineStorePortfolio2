@@ -44,7 +44,7 @@ for ko, pre, d, st in DOM:
         if t['t'] in seen: dup.append((t['t'], seen[t['t']], ko, b + s))
         else: seen[t['t']] = ko
     rows.append((ko, pre, st, ts))
-assert len(rows[0][3]) == 25  # 회원 정의서 테이블 수
+assert len(rows[0][3]) == 27  # 회원 정의서 테이블 수 (C-168 C로 25 → 27)
 
 def tot(ts, only=None):
     x = [t for t in ts if only is None or t[4] == only]
@@ -60,7 +60,7 @@ th { background: #edf0f4; font-size: 8.5pt; } td.r, th.r { text-align: right; } 
 .big td { font-size: 10pt; } .big td.r { font-weight: 600; } tr.sum td { background: #f6f7f9; font-weight: 700; } tr.sum2 td { background: #fbfbfc; color: #555; }
 td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-family: Menlo, monospace; font-size: 7.6pt; }
 .note { font-size: 8pt; color: #444; margin-top: 6px; line-height: 1.5; }
-.grid { display: flex; gap: 12px; align-items: flex-start; } .grid table { flex: 1; font-size: 7pt; table-layout: fixed; } .grid th, .grid td { padding: 0 3px; line-height: 1.25; } .grid .muted { font-size: 6.6pt; } .grid code { font-size: 6.8pt; }
+.grid { display: flex; gap: 12px; align-items: flex-start; } .grid table { flex: 1; font-size: 7pt; table-layout: fixed; } .grid th, .grid td { padding: 0 3px; line-height: 1.12; } .grid .muted { font-size: 6.6pt; } .grid code { font-size: 6.8pt; }
 .grid caption { text-align: left; font-weight: 700; color: #1f4e79; font-size: 9pt; padding: 2px 0; }
 .pg { break-before: page; }'''
 

@@ -54,6 +54,11 @@ h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracl
       '2026-11-26 기준 (선행 결정, 회원 도메인 컬럼 검토, 법률 검토, 주문 컬럼 검토 OC-57·OC-58, 결제 컬럼 검토 PYC-80·PYC-86 반영)</div>')
 h += '<h2>제목</h2><ol>' + ''.join(f'<li>{il(t)}</li>' for t in TITLES) + '</ol>'
 
+h += '<div class="box"><b class="t">2026-12-01 변경 사항</b>' + ul([
+  '규칙 5: 예외에 주문 상세 `ORD_ORDER_DETAIL`, 주문 부가 정보 `ORD_ORDER_SUPPLEMENT` 추가 (주문과 1:1, `ORDER_ID` 공유 PK, 주문 테이블 컬럼 100개 넘음을 나눔, 주문 컬럼 검토 OC-129 A·OC-130 B). 테이블 간 조건은 애플리케이션 검사 + 매일 검증 배치 (OC-131 A).']) + '</div>'
+h += '<div class="box"><b class="t">2026-11-30 변경 사항</b>' + ul([
+  '규칙 5: 예외에 회원 자격·실적 `MBR_MEMBER_ELIGIBILITY`, 회원 개인 설정 `MBR_MEMBER_SETTING` 추가 (회원과 1:1, `MEMBER_ID` 공유 PK, 회원 테이블 업무 컬럼 114개를 나눔, 컬럼 검토 C-168 C).',
+  '규칙 5: 예외에 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` 추가 (스타일과 1:1, `STYLE_ID` 공유 PK, 스타일 업무 컬럼 88개에서 고시·속성·상세 문구를 떼어 냄, 상품 컬럼 검토 PC-93 A).']) + '</div>'
 h += '<div class="box"><b class="t">2026-11-26 변경 사항</b>' + ul([
   '규칙 4: NULL 허용 컬럼을 비교하는 CHECK는 NULL일 때 막는지 통과시키는지 적는다 (결제 컬럼 검토 PYC-80 A). 모든 도메인에 적용한다. 회원·상품·주문 CHECK는 다시 볼 때 점검한다.',
   '규칙 4: 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 펼치지 않고 참조 행(↺)으로 처음 나온 곳을 가리킨다 (결제 컬럼 검토 PYC-86 A). 결제 정의서부터 적용했고, 회원·상품·주문 정의서는 다시 볼 때 바꾼다.']) + '</div>'
@@ -97,8 +102,8 @@ h += '<h3>2. 테이블명·컬럼명 표기</h3>' + ul([
 h += '<h4>테이블 표기 예시</h4>' + table(['물리명', '논리명'], [
   ['<code>ORD_ORDER_ITEM_STATUS_HIST</code>', ln('주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행)', 'Order Item Status Change History per Status Transition')]], raw=True)
 h += '<h4>컬럼 표기 예시</h4>' + table(['물리명', '논리명', '타입', '제약'], [
-  ['<code>ORDER_ITEM_DISCOUNT_ID</code>', ln('주문 상품 할인 배분 고유 식별 번호', 'Order Item Discount Allocation Unique Identifier'), '<code>NUMBER(19,0)</code>', 'PK'],
-  ['<code>DISCOUNT_ALLOCATION_AMT</code>', ln('이 할인 출처에서 주문 상품에 배분된 할인 금액 (원화)', 'Allocated Discount Amount from This Source in KRW'), '<code>NUMBER(15)</code>', 'NOT NULL'],
+  ['<code>ORDER_ITEM_STATUS_HIST_ID</code>', ln('주문 상품 상태 이력 고유 식별 번호', 'Order Item Status History Unique Identifier'), '<code>NUMBER(19,0)</code>', 'PK'],
+  ['<code>STATUS_CHANGED_AT</code>', ln('주문 상품 상태가 바뀐 일시 (DB 서버 시각)', 'Order Item Status Changed At in DB Server Time'), '<code>TIMESTAMP</code>', 'NOT NULL'],
   ['<code>CREATED_BY_TYPE_CD</code>', ln('데이터 최초 생성 행위자 유형', 'Record Creator Actor Type Code'), '<code>VARCHAR2(20)</code>', 'NOT NULL, CHECK']], raw=True)
 h += '<p><b>DDL 반영 방식</b>: <code>COMMENT</code>에 <code>한글 논리명 | 영문 논리명 | 설명</code> 형식으로 넣습니다 (정의서 표기와 달리 구분자로 나눕니다). Oracle <code>COMMENT</code>는 최대 4,000바이트입니다.</p>'
 h += ('<pre>COMMENT ON TABLE ORD_ORDER_ITEM_STATUS_HIST IS \'주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행) | Order Item Status Change History per Status Transition\';\n'
@@ -142,7 +147,7 @@ h += '<ol><li>한 행에 같은 종류의 데이터가 여러 개 달리는 경�
 h += ul(['1:1 관계, 횟수가 정해진 정보, 작은 마스터는 컬럼이나 `CMM_CODE`로 흡수합니다.',
          '범용 테이블은 `SYS_STATUS_HIST`(대량 도메인 외 상태 이력), `SYS_PII_ARCHIVE`(개인정보 분리 보관), `SYS_RESERVED_KEY`(재사용 금지 값)만 둡니다. 대상별 FK 컬럼을 두고 정확히 하나만 채우도록 CHECK를 겁니다.',
          '파일·이미지, 감사 로그, 외부 연동 로그는 범용 통합 대신 도메인·용도별 테이블로 둡니다 (선행 결정 6번).',
-         '**예외:** 외부 업체 마스터 테이블 (13-6, 사용자 결정). 가입 유입 경로 `MBR_JOIN_ATTRIBUTION` (회원과 1:1, 가입 때 한 번 쓰고 분석에만 읽는 값, 2026-11-23 컬럼 검토 C-20).',
+         '**예외:** 외부 업체 마스터 테이블 (13-6, 사용자 결정). 가입 유입 경로 `MBR_JOIN_ATTRIBUTION` (회원과 1:1, 가입 때 한 번 쓰고 분석에만 읽는 값, 2026-11-23 컬럼 검토 C-20). 회원 자격·실적 `MBR_MEMBER_ELIGIBILITY`·회원 개인 설정 `MBR_MEMBER_SETTING` (회원과 1:1, 고치는 주체별로 회원 테이블을 나눔, 2026-11-30 컬럼 검토 C-168 C). 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` (스타일과 1:1, 2026-11-30 상품 컬럼 검토 PC-93 A). 주문 상세 `ORD_ORDER_DETAIL`·주문 부가 정보 `ORD_ORDER_SUPPLEMENT` (주문과 1:1, 2026-12-01 주문 컬럼 검토 OC-130 B).',
          '회원 × 항목처럼 반복되는 현재 상태는 1:N 테이블로 둡니다. 예: 동의 현재 상태 `MBR_CONSENT` (회원 × 동의 항목 1행, 법률 L9 후속 3).'])
 # 6
 h += '<h3>6. 산출물 형식</h3>' + table(['파일', '내용'], [

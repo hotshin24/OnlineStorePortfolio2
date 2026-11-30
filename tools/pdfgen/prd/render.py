@@ -3,7 +3,7 @@
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import CATEGORY_SEED, PHASE, PHASE_COL
-from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, JSON_CODES, CONFIRMED_GROUPS, CONFIRMED_TABLES
+from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, JSON_CODES, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
 _order = [n for g, ns in TABLE_GROUPS for n in ns]
@@ -50,7 +50,7 @@ def cat_vals(col):  # 관리 분류 기준 데이터를 코드 컬럼 아래 값
     return out
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
-assert len(PHASE) == 11  # 1차 범위 상품 11
+assert len(PHASE) == 12  # 1차 범위 상품 11 + PC-93 A 콘텐츠 1
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
@@ -86,7 +86,7 @@ for i, t in enumerate(T, 1):
 total = sum(len(full_cols(t)) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>상품 도메인 테이블 이름 (검토용)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-92, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-104, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">상품 도메인 결정 1~53에서 나온 테이블 {len(T)}개다 (<code>PRD_</code> {nprd}개, 회원 도메인에 둘 <code>MBR_</code> {nmbr}개). '
         '회원 도메인과 달리 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
@@ -98,7 +98,7 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>고빈도 시퀀스(CACHE 100) 후보는 <code>PRD_SEARCH_INDEX_OUTBOX</code> 하나. 나머지는 CACHE 20.</li>'
          '<li>관리 분류(상품 결정 4), 브랜드(20), 시즌(10), 컬러(21), 원단(24)은 스타일이 1:N으로 참조하는 내부 기준 정보라 테이블로 둔다 (컬러·시즌은 컬럼 검토 M-10 A, M-11 A로 유지).</li>'
          '<li><code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 상품 결정 36-1에서 회원 도메인에 두기로 했다. 회원 테이블 이름 문서·컬럼정의서·ERD·정책명세에는 보완 지시가 있을 때 반영한다.</li>'
-         '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹은 업무 흐름 순, 그룹 안은 중요도 순 (그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
+         '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹 안은 중요도 순. 그룹 순서는 스타일·상세 콘텐츠만 중요도 순(8-C A, PC-100 A)이고 나머지는 업무 흐름 순이다(각 테이블 확정 검토 때 재정렬). 그룹 구성은 제안. DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
 open(os.path.join(OUT, 'names.html'), 'w').write(page('상품 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서
@@ -109,7 +109,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 판매 등록 전에 채우면 되는 컬럼은 NULL 허용으로 두고 단계 전환 때 애플리케이션이 검증한다.<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다 (코드 저장 방식 A, 2026-11-22).<br>'
         f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 상품 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안에서 2차에 쓰는 컬럼은 1차-4 A 기준으로 컬럼 검토 때 정하고, 지금은 모두 테이블 차수로 표시했다.<br>'
-        '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄, 그룹은 업무 흐름 순, 그룹 안은 중요도 순). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
+        '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄, 그룹 안은 중요도 순, 그룹 순서는 스타일·상세 콘텐츠만 중요도 순(PC-100 A)이고 나머지는 업무 흐름 순). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
 secs = ''; tot_b = tot_s = 0
@@ -134,7 +134,7 @@ for i, t in enumerate(T, 1):
         vals = CODES.get(p, []) if '값 목록' in ck else CODES.get(JSON_CODES.get(p), [])
         if t['t'] == 'PRD_CATEGORY' and p in CAT_LEVEL: vals = cat_vals(p)  # 마스터 행 값 (PC-87 A, 표시 위치 PC-92 A)
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (회원 도메인 그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
-        on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
+        on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) and (t['t'], p) not in UNCONFIRMED_COLS  # 확정 그룹에 나중에 더한 컬럼은 비움 (PC-95 B)
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
@@ -154,7 +154,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>상품 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-92, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-104, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('상품 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

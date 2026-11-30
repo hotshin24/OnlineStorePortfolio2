@@ -41,6 +41,7 @@ table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
  ('브랜드관 기본 정보', [
   ('BRAND_LOGO_URL','브랜드 로고 이미지 경로','Brand Logo Image Path','VARCHAR2(500)','Y','','','저장소 상대 경로 (선행 결정 6: 전용 테이블 대신 경로 컬럼).'),
   ('BRAND_INTRODUCTION_CN','브랜드 소개 문구','Brand Introduction Content','VARCHAR2(2000)','Y','','',''),
+  ('DEFAULT_STYLE_MOOD_CD','브랜드 기본 스타일 무드 코드','Brand Default Style Mood Code','VARCHAR2(30)','Y','','CK (값 목록)','스타일 주 무드(`PRD_STYLE_CONTENT.STYLE_MOOD_CD`)가 비어 있는 스타일의 추천·필터에 쓰는 기본값 (PC-98 A). 2026-11-25 사용자 선택 C의 브랜드 쪽이고, 그때 후보 이름은 `BRAND_STYLE_CD`였다 [제안: 이름].'),
   sort_sn('브랜드', 'Brand'),
   use_yn('브랜드'),
  ]),
@@ -131,7 +132,7 @@ table(t='PRD_FABRIC', ko='원단 마스터', en='Fabric Master',
   ('FABRIC_WEIGHT_VAL','원단 중량 (g/㎡)','Fabric Weight in Grams per Square Meter','NUMBER(5)','Y','','CK (> 0)',''),
   ('THICKNESS_CD','원단 두께감 코드','Fabric Thickness Code','VARCHAR2(10)','Y','','CK (값 목록)','스타일 두께감의 기본값 제안에 쓴다. 스타일 값과 같은 그룹.'),
   ('STRETCH_CD','원단 신축성 코드','Fabric Stretch Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
-  ('RECOMMENDED_CARE_SYMBOL_JSON','원단 권장 세탁 기호 목록','Recommended Care Symbol List','JSON','Y','','','세탁 기호 코드 배열. 스타일 등록 때 `PRD_STYLE.CARE_SYMBOL_JSON`의 기본값 제안용 (상품 결정 46 B). 코드 검사는 애플리케이션 (컬럼 검토 PC-11 A).'),
+  ('RECOMMENDED_CARE_SYMBOL_JSON','원단 권장 세탁 기호 목록','Recommended Care Symbol List','JSON','Y','','','세탁 기호 코드 배열. 스타일 등록 때 `PRD_STYLE_CONTENT.CARE_SYMBOL_JSON`의 기본값 제안용 (상품 결정 46 B). 코드 검사는 애플리케이션 (컬럼 검토 PC-11 A).'),
   ('FABRIC_DESC','원단 설명','Fabric Description','VARCHAR2(1000)','Y','','',''),
   use_yn('원단'),
  ]),
@@ -139,8 +140,9 @@ table(t='PRD_FABRIC', ko='원단 마스터', en='Fabric Master',
 
 # =========================================================== 3. 상품 계층
 table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style (Design Unit)',
- desc='기획부터 판매까지 한 행으로 추적하는 상품의 기본 단위 (상품 결정 1 B, 18 C). 품번은 기획 단계에서 발번한다. 발번 뒤에는 브랜드·시즌을 바꿀 수 없고, 관리 분류는 같은 중분류(같은 품번 복종 약어) 안의 소분류로만 옮길 수 있다 (애플리케이션 검사, 컬럼 검토 PC-22 A). 원가·생산 차수는 생산 도메인에 둔다 (17 C). 세탁 기호, 안전 인증, 사이즈별 실측, 구매 수량 제한, 태그를 별도 테이블 대신 이 행에 둔다 (컬럼 검토 M-2·M-3·M-4·M-6·M-7).',
- basis='컬럼 검토 PC-20~PC-30, 1 B, 2 C, 6 C, 7 C, 8 B, 9 B, 12 C, 13 B(M-4로 변경), 17 C, 18 C, 19 C(M-5로 변경), 25 A, 27 C(M-3으로 변경), 28 B, 29 C(M-6으로 변경), 30 B, 31 C, 33 B, 34 B, 35 A(재선택), 38 B(M-7로 변경), 39 D, 40 B, 41 C, 42 B, 43 B(M-9로 변경), 46 B(M-2로 변경), 53 B',
+ desc=('기획부터 판매까지 한 행으로 추적하는 상품의 기본 단위 (상품 결정 1 B, 18 C). 품번은 기획 단계에서 발번한다. 발번 뒤에는 브랜드·시즌을 바꿀 수 없고, 관리 분류는 같은 중분류(같은 품번 복종 약어) 안의 소분류로만 옮길 수 있다 (애플리케이션 검사, 컬럼 검토 PC-22 A). 원가·생산 차수는 생산 도메인에 둔다 (17 C). 구매 수량 제한은 별도 테이블 대신 이 행에 둔다 (M-6). 세탁 기호, 안전 인증, 사이즈별 실측, 태그와 상품 속성·고시·상세 문구는 스타일 PK를 공유하는 1:1 콘텐츠 테이블 `PRD_STYLE_CONTENT`에 둔다 (컬럼 검토 M-2·M-3·M-4·M-7, PC-93 A). '
+      '스타일 구성 유형(단품·묶음·세트)을 둔다 (PC-95 B). 그룹은 중요도 순으로 다시 짰다 (규칙 8-C A, PC-100 A, 순서는 제안).'),
+ basis='컬럼 검토 PC-20~PC-30, PC-93~PC-104, 1 B, 2 C, 6 C, 7 C, 8 B, 9 B, 12 C, 13 B(M-4로 변경), 17 C, 18 C, 19 C(M-5로 변경), 25 A, 27 C(M-3으로 변경), 28 B, 29 C(M-6으로 변경), 30 B, 31 C, 33 B, 34 B, 35 A(재선택), 38 B(M-7로 변경), 39 D, 40 B, 41 C, 42 B, 43 B(M-9로 변경), 46 B(M-2로 변경), 53 B',
  pk='대리 PK `SEQ_PRD_STYLE`', cache=20, delete='상태 코드로 처리 (단종). 승인 전이고 참조가 없는 행만 물리 삭제 (상품 결정 42 B)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별·분류', [  # 2026-11-24 사용자 지시: 식별과 분류 그룹을 하나로
@@ -153,12 +155,14 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('TARGET_GENDER_CD','상품 대상 성별 코드','Target Gender Code','VARCHAR2(10)','N','','CK (값 목록)','상품 결정 25 A.'),
   ('STYLE_OPERATION_TYPE_CD','스타일 운영 구분 코드','Style Operation Type Code','VARCHAR2(20)','N',"'SEASONAL'",'CK (값 목록)','상시, 시즌, 한정, 협업. 리오더 대상, 시즌오프 할인 대상, 재고 소진 목표, 생산 계획을 이 값으로 나눈다 (컬럼 검토 PC-20 A).'),
   fk('ORIGINAL_STYLE_ID','캐리오버 첫 세대 스타일 식별 번호','Original Style Identifier (First Carry-over Generation)','PRD_STYLE',null='Y',desc='시즌을 넘는 캐리오버로 새로 만든 스타일이면 첫 세대 스타일 ID, 첫 세대 자신이면 NULL (자기 참조). 바로 앞 세대는 연관 상품 `SUCCESSOR`가 기록하고, 이 컬럼은 전 세대를 한 번에 묶는 데 쓴다. 후속 상품 연결을 기록할 때 애플리케이션이 앞 세대의 값(NULL이면 앞 세대 ID)을 함께 넣는다 (컬럼 검토 PC-21 B, 상품 결정 23 C).'),
+  ('STYLE_COMPOSITION_TYPE_CD','스타일 구성 유형 코드','Style Composition Type Code','VARCHAR2(20)','N',"'SINGLE'",'CK (값 목록), CK (테이블 수준)','단품, 같은 물건 묶음(2팩 등), 다른 물건 세트(상의+하의를 한 SKU로 생산·입고). 상품 결정 15 D의 등록 기준이다. 따로 고르는 셋업은 세트가 아니라 각각 단품으로 등록하고 프로모션의 함께 구매 할인을 붙인다 (컬럼 검토 PC-95 B).'),
+  ('PIECE_QTY','구성품 수','Piece Quantity','NUMBER(2)','N','1','CK (테이블 수준)','단품이면 1, 묶음·세트면 2 이상 (PC-95 B). 묶음은 개당 가격 표시, 세트는 구성품별 소재·실측 고시(원단 구성품 순번, PC-96 A)에 쓴다.'),
  ]),
  ('단계·상태', [
   ('STYLE_STAGE_CD','스타일 단계 코드','Style Stage Code','VARCHAR2(30)','N',"'PLANNING'",'CK (값 목록)','기획 → 생산 → 판매 등록, 또는 최초 승인 전에 출시 전 취소로 끝난다 (상품 결정 18 C, 컬럼 검토 PC-24 A, PC-62 A). 판매 등록은 “판매 등록 작업을 시작함”을 뜻하고 생산 완료 여부와 관계없다. 그래서 생산 중인 예약 판매 상품도 판매 등록 단계다. 생산 완료는 생산 도메인의 생산 차수로 판단한다 (PC-26 A). 판매 화면은 판매 등록 단계만 조회. 단계는 앞으로만 가고 출시 전 취소는 되돌릴 수 없다 (애플리케이션, PC-27 A). 출시 전 취소 때 가격 처리: 미반영 가격 행은 철회(사유 `PLAN_CHANGED`, 취소한 관리자)하고, 작성 중·결재 대기인 가격 변경 요청은 요청 전체를 철회한다. 이미 반영된 행은 실제 종료 일시를 취소 시각으로 채우고, 가격 캐시는 마지막 가격 기록으로 그대로 둔다 (컬럼 검토 PC-78 A).'),
   ('REGISTRATION_STATUS_CD','판매 등록 검수 상태 코드','Registration Inspection Status Code','VARCHAR2(30)','N',"'DRAFT'",'CK (값 목록)','상품 결정 19 C. 검수 요청·반려·승인 기록과 반려 사유는 `SYS_STATUS_HIST`에만 남긴다 (컬럼 검토 M-5 C). `SYS_STATUS_HIST`에 사유 컬럼이 필요하다 (SYS 도메인에서 설계). 최초 승인 뒤에는 승인과 수정 검수 요청만 오가며, 수정 검수 중에도 기존 승인 내용으로 계속 판매한다 (PC-25 A).'),
   ('SALE_STATUS_CD','스타일 판매 상태 코드','Style Sale Status Code','VARCHAR2(20)','N',"'READY'",'CK (값 목록)','품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 `SYS_STATUS_HIST`의 사유에 둔다 (PC-29 B).'),
-  ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행에 반영하고 이전 내용은 `PRD_DISPLAY_CONTENT_HIST`에 남긴 뒤 NULL. 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
+  ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행과 콘텐츠 행(`PRD_STYLE_CONTENT`)에 반영하고 이전 내용은 `PRD_DISPLAY_CONTENT_HIST`에 남긴 뒤 NULL. 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
   ('FIRST_REGISTRATION_APPROVED_AT','최초 판매 등록 승인 일시','First Registration Approved At',TS,'Y','','','처음 승인될 때 한 번 채우고 바꾸지 않는다. NULL이면 판매 준비만 허용 (PC-25 A, PC-28 A). 승인 전에 최초 가격(`INITIAL`) 요청이 승인·반영되어 가격 캐시가 채워져 있어야 한다 (테이블 CHECK와 애플리케이션 검사). 사전 예약과 판매는 모두 최초 승인 뒤라서, 공개·예약·판매 어느 시점에도 반영된 가격이 있다 (컬럼 검토 PC-75 A).'),
   ('FIRST_SALE_STARTED_AT','최초 판매 개시 일시 (출시일)','First Sale Started At',TS,'Y','','','처음 판매 중이 된 시각. 예약 오픈 일시(`SALE_START_AT`)와 달리 고정. 신상품 기준, 출시 후 N일 판매율, 리오더 판단에 쓴다 (PC-28 A).'),
   ('DISCONTINUED_AT','단종 일시','Discontinued At',TS,'Y','','','판매 상태가 단종일 때만 채운다 (PC-28 A).'),
@@ -180,11 +184,6 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('TAXATION_TYPE_CD','과세 구분 코드','Taxation Type Code','VARCHAR2(20)','N',"'TAXABLE'",'CK (값 목록)','PG·현금영수증·정산 연동용. 의류는 과세 (PC-38 B).'),
   ('PRICE_CACHE_UPDATED_AT','가격 캐시 갱신 일시','Price Cache Updated At',TS,'Y','','','스타일 정가·판매가·할인율·최저가·다음 예약 캐시를 마지막으로 갱신한 트랜잭션의 시각. 같은 적용 시작의 가격 행은 한 트랜잭션에서 반영하고 캐시를 마지막에 한 번 갱신하므로 반영 한 번에 한 번 바뀐다 (PC-77 A). 적용 시작이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (컬럼 검토 PC-82 A).'),
  ]),
- ('판매 기간·공개', [
-  ('SALE_START_AT','판매 시작 일시','Sale Start At',TS,'Y','','','발매일 예약 오픈 (상품 결정 28 B). 이 시각에 스케줄러가 판매 상태를 판매 준비 → 판매 중으로 바꾸고, 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (컬럼 검토 PC-45 A).'),
-  ('SALE_END_AT','판매 종료 일시','Sale End At',TS,'Y','','','지나도 판매 상태는 바꾸지 않는다. 구매 가능 여부는 기간으로 계산해 “판매 종료”로 표시하고, 상품 페이지·리뷰·검색은 유지한다 (PC-45 A).'),
-  ('DISPLAY_START_AT','상품 페이지 공개 시작 일시','Product Page Display Start At',TS,'Y','','','발매 전 “Coming Soon” 공개. NULL이면 판매 시작 일시와 같다. 상세 URL 접근 제어 기준이고, 메뉴·기획전 편성은 전시 도메인 (PC-43 A).'),
- ]),
  ('구매 조건·혜택 제외', [
   ('PURCHASE_TARGET_CD','구매 대상 코드','Purchase Target Code','VARCHAR2(20)','N',"'ALL'",'CK (값 목록)','상품 결정 30 B. 임직원 전용은 일반 목록에서 이 값으로 거른다.'),
   ('MIN_PURCHASE_GRADE_CD','구매 가능 최소 회원 등급 코드','Minimum Purchase Grade Code','VARCHAR2(30)','Y','','','`MBR_GRADE.GRADE_CD` 문자열. 비교할 때 현재 적용 버전의 등급 서열을 조회한다. FK가 없어 코드 존재는 애플리케이션이 검사 (컬럼 검토 PC-1 B, 상품 결정 30 B의 “최소 등급 FK” 변경: `MBR_GRADE`가 적용 기간별 버전 행이라).'),
@@ -197,7 +196,10 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   yn('EMPLOYEE_DISCOUNT_EXCLUDED_YN','임직원 할인 제외 여부','Employee Discount Excluded Flag','N','Y면 `MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT` 계산에서도 뺀다.'),
   yn('GRADE_DISCOUNT_EXCLUDED_YN','등급 할인 제외 여부','Grade Discount Excluded Flag','N',''),
  ]),
- ('채널 노출', [
+ ('판매 기간·노출', [  # PC-100 A: 판매 기간·공개와 채널 노출을 합침
+  ('SALE_START_AT','판매 시작 일시','Sale Start At',TS,'Y','','','발매일 예약 오픈 (상품 결정 28 B). 이 시각에 스케줄러가 판매 상태를 판매 준비 → 판매 중으로 바꾸고, 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (컬럼 검토 PC-45 A).'),
+  ('SALE_END_AT','판매 종료 일시','Sale End At',TS,'Y','','','지나도 판매 상태는 바꾸지 않는다. 구매 가능 여부는 기간으로 계산해 “판매 종료”로 표시하고, 상품 페이지·리뷰·검색은 유지한다 (PC-45 A).'),
+  ('DISPLAY_START_AT','상품 페이지 공개 시작 일시','Product Page Display Start At',TS,'Y','','','발매 전 “Coming Soon” 공개. NULL이면 판매 시작 일시와 같다. 상세 URL 접근 제어 기준이고, 메뉴·기획전 편성은 전시 도메인 (PC-43 A).'),
   yn('PC_EXPOSURE_YN','PC 노출 여부','PC Exposure Flag','Y','상품 결정 35 A(재선택). 가격·혜택은 모든 채널 공통.'),
   yn('MOBILE_WEB_EXPOSURE_YN','모바일 웹 노출 여부','Mobile Web Exposure Flag','Y',''),
   yn('APP_EXPOSURE_YN','앱 노출 여부','App Exposure Flag','Y',''),
@@ -211,40 +213,6 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부','Bundle Delivery Allowed Flag','Y',''),
   ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR2(20)','Y','','CK (값 목록)','실측 무게·치수는 창고 도메인.'),
  ]),
- ('상품 속성 (필터)', [
-  ('FIT_CD','핏 코드','Fit Code','VARCHAR2(30)','Y','','CK (값 목록)','회원 선호 핏과 같은 공통코드 그룹 `FIT` (상품 결정 6 C).'),
-  ('THICKNESS_CD','두께감 코드','Thickness Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
-  ('STRETCH_CD','신축성 코드','Stretch Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
-  ('SHEERNESS_CD','비침 코드','Sheerness Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
-  ('LINING_CD','안감 코드','Lining Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
-  yn('SPRING_FALL_WEARING_YN','봄·가을 착용 여부','Spring and Fall Wearing Flag','N','계절별 Y/N로 여러 계절을 함께 표시한다 (컬럼 검토 PC-6 B). 셋 다 Y면 사계절.'),
-  yn('SUMMER_WEARING_YN','여름 착용 여부','Summer Wearing Flag','N',''),
-  yn('WINTER_WEARING_YN','겨울 착용 여부','Winter Wearing Flag','N',''),
-  ('DETAIL_ATTRIBUTE_JSON','상세 표시 속성 (복종별)','Detail Attribute JSON','JSON','Y','','','넥라인, 포켓 수, 단추 종류 등. 값 목록 검증은 애플리케이션 (상품 결정 6 C).'),
- ]),
- ('상품정보제공고시·표시 정보', [
-  ('MANUFACTURER_NM','제조자 이름','Manufacturer Name','VARCHAR2(200)','Y','','','판매 등록 전 필수 (애플리케이션 검증).'),
-  ('IMPORTER_NM','수입자 이름','Importer Name','VARCHAR2(200)','Y','','','고시 (1)~(4) “수입품의 경우 수입자를 함께 표기”. 제조국에 `KR`이 아닌 나라가 있으면 필수 (애플리케이션 검사, 법률 검토 L14 B).'),
-  ('MANUFACTURING_COUNTRY_JSON','제조국 목록 (ISO 3166-1 alpha-2)','Manufacturing Country List JSON','JSON','Y','','','예: `["CN","VN"]`. 생산 차수마다 제조국이 다를 수 있어 목록으로 두고 화면에는 “중국, 베트남 (입고 시기에 따라 다름)”처럼 표시 (대외무역법 33조④1호 오인 표시 금지, 법률 검토 L13 B). 값은 공통코드 `COUNTRY`(소유 `CMM`, 파일 적재, 컬럼 검토 PC-15 A). 코드 검사는 애플리케이션. 판매 등록 전 필수.'),
-  ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR2(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 재고 입고 차수의 제조연월에서 배치로 계산 (법률 검토 L15 B). 입고 차수별 제조연월은 재고·창고 도메인에서 설계.'),
-  ('ITEM_NOTICE_JSON','고시 항목 값','Product Information Notice Item JSON','JSON','Y','','','품목군(관리 분류)별 항목. 소재는 원단, 세탁 방법은 세탁 기호에서 만들 수 있다 (상품 결정 7 C).'),
-  ('CARE_SYMBOL_JSON','세탁·취급 표시 기호 목록','Care Label Symbol List JSON','JSON','Y','','','세탁 기호 코드 배열, 배열 순서가 표시 순서. 코드는 공통코드 `CARE_SYMBOL` (컬럼 검토 M-2 B, 상품 결정 46 B 변경). 판매 등록 전 필수.'),
-  ('SIZE_MEASUREMENT_JSON','사이즈별 실측 (cm)','Size Measurement JSON','JSON','Y','','','예: `{"M":{"TOTAL_LENGTH":70,"CHEST_WIDTH":56},…}`. 키는 사이즈 코드와 측정 부위 코드 (공통코드 `MEASUREMENT_PART`). 사이즈 추천은 회원 체형과 이 값으로 화면에서 계산 (컬럼 검토 M-4 B·M-13 B, 상품 결정 13 B·51 B 변경).'),
-  ('CERTIFICATION_TYPE_CD','안전 인증 유형 코드','Safety Certification Type Code','VARCHAR2(30)','Y','','CK (값 목록)','인증 대상이 아니면 NULL. 인증은 스타일당 1개 (컬럼 검토 M-3 B, 상품 결정 27 C 변경).'),
-  ('CERTIFICATION_NO','안전 인증 번호','Safety Certification Number','VARCHAR2(50)','Y','','',''),
-  ('CERTIFICATION_VALID_END_DT','안전 인증 유효 종료 일자','Safety Certification Valid End Date','DATE','Y','','','공급자적합성확인처럼 기간이 없으면 NULL.'),
- ]),
- ('상세 문구·검색 노출', [
-  ('SUMMARY_DESC','상품 요약 설명','Style Summary Description','VARCHAR2(1000)','Y','','','상품 결정 12 C.'),
-  ('DESIGNER_NOTE_CN','디자이너 노트','Designer Note Content','VARCHAR2(2000)','Y','','',''),
-  ('STYLING_TIP_CN','스타일링 팁','Styling Tip Content','VARCHAR2(2000)','Y','','',''),
-  ('TAG_JSON','상품 태그 목록','Style Tag List JSON','JSON','Y','','','태그 이름 배열 (`#` 없이). 태그 검색·모아 보기는 검색 엔진, 표기 통일은 관리 화면 자동 완성 (컬럼 검토 M-7 C, 상품 결정 38 B 변경).'),
-  ('META_TITLE_NM','검색 노출 제목 (덮어쓰기)','Meta Title Override','VARCHAR2(200)','Y','','','NULL이면 상품명으로 자동 생성 (상품 결정 40 B).'),
-  ('META_DESC','검색 노출 설명 (덮어쓰기)','Meta Description Override','VARCHAR2(500)','Y','','','NULL이면 요약 설명으로 자동 생성.'),
- ]),
- ('담당', [
-  ('RESPONSIBLE_MD_ADMIN_ID','담당 MD 관리자 식별 번호','Responsible MD Administrator Identifier',ID,'Y','',f'FK → {ADM}','책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).'),
- ]),
  ('판매·고객 반응 캐시', [
   ('RECENT_7_DAY_SALES_QTY','최근 7일 판매 수량 캐시','Recent 7-Day Sales Quantity Cache','NUMBER(9)','N','0','CK (>= 0)','`PRD_SALES_DAILY_STAT`에서 배치 계산 (상품 결정 39 D).'),
   ('RECENT_30_DAY_SALES_QTY','최근 30일 판매 수량 캐시','Recent 30-Day Sales Quantity Cache','NUMBER(9)','N','0','CK (>= 0)',''),
@@ -256,9 +224,11 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('VIEW_CNT','조회수 캐시 (외부 분석 도구)','View Count Cache','NUMBER(12)','N','0','CK (>= 0)','외부 도구에서 일 배치로 받는다 (선행 결정 12).'),
   ('CACHE_UPDATED_AT','캐시 컬럼 갱신 일시','Cache Updated At',TS,'Y','','','판매·고객 반응 캐시 배치의 마지막 실행.'),
  ]),
- ('동시 수정 감지', [
-  ('ROW_VERSION_NO','스타일 행 수정 버전 번호','Style Row Version Number','NUMBER(10)','N','0','CK (>= 0)','MD, 검수자, 가격 배치가 같은 행을 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).'),
+ ('관리', [  # PC-100 A: 담당과 동시 수정 감지를 합침
+  ('RESPONSIBLE_MD_ADMIN_ID','담당 MD 관리자 식별 번호','Responsible MD Administrator Identifier',ID,'Y','',f'FK → {ADM}','책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).'),
+  ('ROW_VERSION_NO','스타일 행 수정 버전 번호','Style Row Version Number','NUMBER(10)','N','0','CK (>= 0)','MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블은 자기 행 버전을 따로 둔다 (PC-102 A). 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).'),
  ]),
+
  ],
  check=['`ORIGINAL_STYLE_ID <> STYLE_ID` (자기 자신을 첫 세대로 가리키지 않음, PC-21 B)', '`CURRENT_SALE_PRICE_AMT <= LIST_PRICE_AMT` (PC-39 A, PC-5 A와 같은 규칙)', '`LOWEST_SALE_PRICE_AMT <= LIST_PRICE_AMT` (컬러 판매가는 스타일 전체 판매가보다 높을 수 있어 현재 판매가가 아니라 정가와 비교, PC-80 A로 PC-76 A의 CHECK 변경)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `LIST_PRICE_AMT`, `CURRENT_SALE_PRICE_AMT`, `CURRENT_DISCOUNT_RT`, `LOWEST_SALE_PRICE_AMT`, `LOWEST_PRICE_DISCOUNT_RT` NOT NULL (PC-75 A, PC-59 A의 “판매 등록 단계이면”에서 변경. 판매 등록 단계로 바뀌는 순간에는 아직 가격 행이 없어 단계를 바꿀 수 없었다)', '`MOD(LIST_PRICE_AMT, 10) = 0`, `MOD(CURRENT_SALE_PRICE_AMT, 10) = 0`, `MOD(NEXT_SALE_PRICE_AMT, 10) = 0`, `MOD(LOWEST_SALE_PRICE_AMT, 10) = 0` (10원 단위, PC-39 A, PC-76 A)', '`NEXT_SALE_PRICE_AMT`와 `NEXT_PRICE_APPLY_START_AT`은 함께 NULL이거나 함께 NOT NULL (PC-36 A)', '`FIRST_REGISTRATION_APPROVED_AT IS NULL`이면 `SALE_STATUS_CD = \'READY\'` (최초 승인 전 판매 불가, PC-25 A로 변경)', '`STYLE_STAGE_CD IN (\'PLANNING\', \'PRODUCTION\')`이면 `REGISTRATION_STATUS_CD = \'DRAFT\'`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-27 A)', '`STYLE_STAGE_CD = \'DROPPED\'`이면 `REGISTRATION_STATUS_CD IN (\'DRAFT\', \'INSPECTION_REQUESTED\', \'REJECTED\')`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-62 A)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `REGISTRATION_STATUS_CD IN (\'APPROVED\', \'MODIFICATION_REQUESTED\')`, NULL이면 `REGISTRATION_STATUS_CD <> \'MODIFICATION_REQUESTED\'` (PC-27 A)', '`SALE_STATUS_CD IN (\'ON_SALE\', \'SUSPENDED\')`이면 `FIRST_SALE_STARTED_AT` NOT NULL (PC-28 A)', '`REGISTRATION_STATUS_CD = \'MODIFICATION_REQUESTED\'` ⇔ `PENDING_REVISION_JSON` NOT NULL (PC-25-1 B)', '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT`, `DISCONTINUATION_REASON_CD` NOT NULL (PC-29 B)', '`STYLE_STAGE_CD = \'DROPPED\'` ⇔ `PRE_LAUNCH_DROPPED_AT`, `PRE_LAUNCH_DROP_REASON_CD` NOT NULL (PC-29 B)',
         '`PURCHASE_TARGET_CD = \'GRADE_OR_ABOVE\'` ⇔ `MIN_PURCHASE_GRADE_CD` NOT NULL',
@@ -266,8 +236,57 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
         '`WITHDRAWAL_RESTRICTION_CD <> \'NONE\'`이면 고지 문구 NOT NULL',
         '`SALE_START_AT <= SALE_END_AT`, `DISPLAY_START_AT <= SALE_START_AT` (PC-46 A)',
         '`PER_MEMBER_TOTAL_LIMIT_QTY` NOT NULL이면 `PURCHASE_TARGET_CD <> \'ALL\'` (1인 누적 한도는 회원 전용, 상품 결정 29)',
-        '`CERTIFICATION_TYPE_CD`와 `CERTIFICATION_NO`는 함께 NULL이거나 함께 NOT NULL'],
+        '`STYLE_COMPOSITION_TYPE_CD = SINGLE`이면 `PIECE_QTY = 1`, 아니면 `PIECE_QTY >= 2` (PC-95 B). 두 컬럼 모두 NOT NULL이라 NULL로 통과하지 않는다'],
  idx=['IX `IX_PRD_STYLE_BRAND_ID`, `IX_PRD_STYLE_SEASON_ID`, `IX_PRD_STYLE_CATEGORY_ID`, `IX_PRD_STYLE_ORIGINAL_STYLE_ID` (FK)', '목록 정렬 인덱스는 두지 않는다. 고객 목록은 검색 엔진, 관리자 목록 인덱스는 조회 패턴이 생기면 추가 (컬럼 검토 PC-12 B)'])
+
+table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과 1:1)', en='Product Style Detail Content (1:1 with Style)',
+ desc=('스타일 1개당 1행. 상세 페이지·검색 색인이 읽는 콘텐츠: 상품정보제공고시·표시 정보, 상품 속성(필터), 상세 문구·검색 노출. 장바구니·주문이 매번 읽는 스타일 행에서 큰 JSON·문장을 빼려고 떼어 냈다 (컬럼 검토 PC-93 A, 지시 규칙 5 예외, 스타일 PK 공유). '
+       '스타일 행을 만들 때 같은 트랜잭션에서 함께 만든다 (PC-104 A). 판매 중 상품의 수정안은 스타일 행의 `PENDING_REVISION_JSON`에 두고 승인되면 이 행에 반영한다 (PC-103 A). 이전 문구는 `PRD_DISPLAY_CONTENT_HIST`에 남긴다 (44 B).'),
+ basis='컬럼 검토 PC-93~PC-104, 6 C, 7 C, 12 C, 13 B(M-4로 변경), 27 C(M-3으로 변경), 38 B(M-7로 변경), 40 B, 44 B, 46 B(M-2로 변경)', pk='스타일 PK 공유 (`STYLE_ID`가 PK 겸 FK, 시퀀스 없음, PC-93 A)', cache='-',
+ delete='스타일 행과 함께 (스타일을 물리 삭제할 수 있는 승인 전·참조 없는 경우에만 함께 지운다, 상품 결정 42 B)', part='없음', keep='-', ldel=False,
+ cols=[
+ ('식별', [
+  fk('STYLE_ID','콘텐츠 대상 스타일 식별 번호','Style Identifier','PRD_STYLE',extra='PK',desc='스타일 PK를 그대로 PK로 쓴다. 스타일 1개당 1행이 구조로 보장된다 (PC-93 A, PC-104 A).'),
+ ]),
+ ('상품정보제공고시·표시 정보', [
+  ('MANUFACTURER_NM','제조자 이름','Manufacturer Name','VARCHAR2(200)','Y','','','판매 등록 전 필수 (애플리케이션 검증).'),
+  ('IMPORTER_NM','수입자 이름','Importer Name','VARCHAR2(200)','Y','','','고시 (1)~(4) “수입품의 경우 수입자를 함께 표기”. 제조국에 `KR`이 아닌 나라가 있으면 필수 (애플리케이션 검사, 법률 검토 L14 B).'),
+  ('MANUFACTURING_COUNTRY_JSON','제조국 목록 (ISO 3166-1 alpha-2)','Manufacturing Country List JSON','JSON','Y','','','예: `["CN","VN"]`. 생산 차수마다 제조국이 다를 수 있어 목록으로 두고 화면에는 “중국, 베트남 (입고 시기에 따라 다름)”처럼 표시 (대외무역법 33조④1호 오인 표시 금지, 법률 검토 L13 B). 값은 공통코드 `COUNTRY`(소유 `CMM`, 파일 적재, 컬럼 검토 PC-15 A). 코드 검사는 애플리케이션. 판매 등록 전 필수.'),
+  ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR2(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 재고 입고 차수의 제조연월에서 배치로 계산 (법률 검토 L15 B). 입고 차수별 제조연월은 재고·창고 도메인에서 설계.'),
+  ('ITEM_NOTICE_JSON','고시 항목 값','Product Information Notice Item JSON','JSON','Y','','','품목군(관리 분류)별 항목. 소재는 원단, 세탁 방법은 세탁 기호에서 만들 수 있다 (상품 결정 7 C).'),
+  ('CARE_SYMBOL_JSON','세탁·취급 표시 기호 목록','Care Label Symbol List JSON','JSON','Y','','','세탁 기호 코드 배열, 배열 순서가 표시 순서. 코드는 공통코드 `CARE_SYMBOL` (컬럼 검토 M-2 B, 상품 결정 46 B 변경). 판매 등록 전 필수.'),
+  ('SIZE_MEASUREMENT_JSON','사이즈별 실측 (cm)','Size Measurement JSON','JSON','Y','','','예: `{"M":{"TOTAL_LENGTH":70,"CHEST_WIDTH":56},…}`. 키는 사이즈 코드와 측정 부위 코드 (공통코드 `MEASUREMENT_PART`). 사이즈 추천은 회원 체형과 이 값으로 화면에서 계산 (컬럼 검토 M-4 B·M-13 B, 상품 결정 13 B·51 B 변경). 다른 물건 세트는 맨 바깥 키를 구성품 순번(원단 `PIECE_SN`)으로 둔다. 예: `{"1":{"M":{…}},"2":{"M":{…}}}` (PC-96 A).'),
+  ('CERTIFICATION_TYPE_CD','안전 인증 유형 코드','Safety Certification Type Code','VARCHAR2(30)','Y','','CK (값 목록)','인증 대상이 아니면 NULL. 인증은 스타일당 1개 (컬럼 검토 M-3 B, 상품 결정 27 C 변경).'),
+  ('CERTIFICATION_NO','안전 인증 번호','Safety Certification Number','VARCHAR2(50)','Y','','',''),
+  ('CERTIFICATION_VALID_END_DT','안전 인증 유효 종료 일자','Safety Certification Valid End Date','DATE','Y','','','공급자적합성확인처럼 기간이 없으면 NULL.'),
+ ]),
+ ('상품 속성 (필터)', [
+  ('FIT_CD','핏 코드','Fit Code','VARCHAR2(30)','Y','','CK (값 목록)','회원 선호 핏과 같은 공통코드 그룹 `FIT` (상품 결정 6 C).'),
+  ('STYLE_MOOD_CD','주 스타일 무드 코드','Primary Style Mood Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','회원 선호 스타일 무드와 같은 공통코드 그룹 `STYLE_MOOD`(회원·상품 공용, 6개, PC-99 A). NULL이면 추천·필터에서 브랜드 기본 무드(`PRD_BRAND.DEFAULT_STYLE_MOOD_CD`)를 쓰고, 값이 있으면 스타일 값만 쓴다 (PC-98 A). 2026-11-25 사용자 선택 C(브랜드 기본값 + 스타일별 값)의 스타일 쪽이다 (PC-97 B).'),
+  ('SECONDARY_STYLE_MOOD_CD','보조 스타일 무드 코드','Secondary Style Mood Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','클래식이면서 오피스처럼 겹치는 상품의 둘째 무드 (PC-97 B). 주 무드가 있을 때만 두고 주 무드와 같으면 안 된다.'),
+  ('THICKNESS_CD','두께감 코드','Thickness Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
+  ('STRETCH_CD','신축성 코드','Stretch Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
+  ('SHEERNESS_CD','비침 코드','Sheerness Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
+  ('LINING_CD','안감 코드','Lining Code','VARCHAR2(10)','Y','','CK (값 목록)',''),
+  yn('SPRING_FALL_WEARING_YN','봄·가을 착용 여부','Spring and Fall Wearing Flag','N','계절별 Y/N로 여러 계절을 함께 표시한다 (컬럼 검토 PC-6 B). 셋 다 Y면 사계절.'),
+  yn('SUMMER_WEARING_YN','여름 착용 여부','Summer Wearing Flag','N',''),
+  yn('WINTER_WEARING_YN','겨울 착용 여부','Winter Wearing Flag','N',''),
+  ('DETAIL_ATTRIBUTE_JSON','상세 표시 속성 (복종별)','Detail Attribute JSON','JSON','Y','','','넥라인, 포켓 수, 단추 종류 등. 값 목록 검증은 애플리케이션 (상품 결정 6 C).'),
+ ]),
+ ('상세 문구·검색 노출', [
+  ('SUMMARY_DESC','상품 요약 설명','Style Summary Description','VARCHAR2(1000)','Y','','','상품 결정 12 C.'),
+  ('DESIGNER_NOTE_CN','디자이너 노트','Designer Note Content','VARCHAR2(2000)','Y','','',''),
+  ('STYLING_TIP_CN','스타일링 팁','Styling Tip Content','VARCHAR2(2000)','Y','','',''),
+  ('TAG_JSON','상품 태그 목록','Style Tag List JSON','JSON','Y','','','태그 이름 배열 (`#` 없이). 태그 검색·모아 보기는 검색 엔진, 표기 통일은 관리 화면 자동 완성 (컬럼 검토 M-7 C, 상품 결정 38 B 변경).'),
+  ('META_TITLE_NM','검색 노출 제목 (덮어쓰기)','Meta Title Override','VARCHAR2(200)','Y','','','NULL이면 상품명으로 자동 생성 (상품 결정 40 B).'),
+  ('META_DESC','검색 노출 설명 (덮어쓰기)','Meta Description Override','VARCHAR2(500)','Y','','','NULL이면 요약 설명으로 자동 생성.'),
+ ]),
+ ('관리', [
+  ('ROW_VERSION_NO','콘텐츠 행 수정 버전 번호','Style Content Row Version Number','NUMBER(10)','N','0','CK (>= 0)','MD·검수자가 콘텐츠를 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 스타일 행 버전과 따로라 가격 배치와 부딪히지 않는다 (PC-102 A).'),
+ ]),
+ ],
+ check=['`CERTIFICATION_TYPE_CD`와 `CERTIFICATION_NO`는 함께 NULL이거나 함께 NOT NULL',
+        '`SECONDARY_STYLE_MOOD_CD` NOT NULL이면 `STYLE_MOOD_CD IS NOT NULL AND SECONDARY_STYLE_MOOD_CD <> STYLE_MOOD_CD` (PC-97 B). 보조 무드가 NULL이면 통과'])
 
 table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color',
  desc='스타일 × 컬러. 컬러별 사진·판매 상태·착용 정보의 단위이고, 회원 위시리스트·최근 본 상품이 이 행을 참조한다 (상품 결정 1 B).',
@@ -333,11 +352,12 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
 
 # =========================================================== 4. 상품 구성 정보
 table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage',
- desc='스타일 × 부위 × 원단 (상품 결정 24 D).',
- basis='24 D', pk='복합 PK (STYLE_ID, FABRIC_PART_CD, FABRIC_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
+ desc='스타일 × 구성품 × 부위 × 원단 (상품 결정 24 D, 컬럼 검토 PC-96 A). 다른 물건 세트(상의+하의)는 구성품 순번으로 원단을 나눠 고시 소재를 구성품별로 만든다 (7 C).',
+ basis='24 D, PC-96 A', pk='복합 PK (STYLE_ID, PIECE_SN, FABRIC_PART_CD, FABRIC_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',extra='PK'),
+  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','NUMBER(2)','N','1','PK, CK (>= 1)','다른 물건 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)의 구성품 순번. 단품·묶음은 1 (PC-96 A). 스타일 구성품 수(`PIECE_QTY`) 이하인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다.'),
   ('FABRIC_PART_CD','원단 사용 부위 코드','Fabric Part Code','VARCHAR2(20)','N','','PK, CK (값 목록)',''),
   fk('FABRIC_ID','원단 식별 번호','Fabric Identifier','PRD_FABRIC',extra='PK'),
  ]),
@@ -576,7 +596,7 @@ table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sal
 
 # =========================================================== 10. 회원 도메인 추가 예정
 table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (SKU 단위)', en='Member Restock Notification Request (SKU Level)',
- desc='회원 × SKU 신청 (상품 결정 36 B, 36-1 `MBR`). 회원 소유 목록: 회원 취소, 단종, 휴면 전환(R-6 A), 탈퇴 확정 때 물리 삭제하고, 발송한 행은 발송 뒤 30일(R-1 B), 발송하지 않은 행은 신청 뒤 90일(R-3 B)이 지나면 매일 배치로 물리 삭제한다. 발송은 `MBR_MEMBER.RESTOCK_NOTIFICATION_YN` = Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (R-2 B). 입고 수량 × 5배까지 신청 순서대로 보내고 나머지는 다음 입고 때 이어서 보낸다 (R-5 B). 회원당 신청은 50개까지 (애플리케이션 검사, R-4 B). 일수·상한·배수는 공통코드 정책값이다 (R-9 B). 회원 도메인 문서(컬럼정의서, ERD, 정책명세)에 2026-11-24 반영했다. 사이즈 추천 결과 테이블은 두지 않는다 (컬럼 검토 M-13 B).',
+ desc='회원 × SKU 신청 (상품 결정 36 B, 36-1 `MBR`). 회원 소유 목록: 회원 취소, 단종, 휴면 전환(R-6 A), 탈퇴 확정 때 물리 삭제하고, 발송한 행은 발송 뒤 30일(R-1 B), 발송하지 않은 행은 신청 뒤 90일(R-3 B)이 지나면 매일 배치로 물리 삭제한다. 발송은 `MBR_MEMBER_SETTING.RESTOCK_NOTIFICATION_YN` = Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (R-2 B). 입고 수량 × 5배까지 신청 순서대로 보내고 나머지는 다음 입고 때 이어서 보낸다 (R-5 B). 회원당 신청은 50개까지 (애플리케이션 검사, R-4 B). 일수·상한·배수는 공통코드 정책값이다 (R-9 B). 회원 도메인 문서(컬럼정의서, ERD, 정책명세)에 2026-11-24 반영했다. 사이즈 추천 결과 테이블은 두지 않는다 (컬럼 검토 M-13 B).',
  basis='상품 36 B, 36-1, 42 세부 B, 컬럼 검토 R-1~R-9', pk='복합 PK (MEMBER_ID, SKU_ID)', cache='-', delete='물리 삭제 (회원 소유 목록)', part='없음', keep='발송 뒤 30일, 미발송 신청은 신청 뒤 90일 (R-1 B, R-3 B)', ldel=False,
  cols=[
  ('식별', [
@@ -591,7 +611,7 @@ table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (
  idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'])
 
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
- ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_COLOR', 'PRD_SKU']),
+ ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤
  ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
  ('가격', ['PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST']),
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
@@ -607,6 +627,7 @@ def vals(*xs):
 
 LEVEL3 = lambda a, b, c: vals(*a)
 CODES = {
+ 'STYLE_COMPOSITION_TYPE_CD': vals(('SINGLE','단품','Single','구성품 수 1'),('MULTI_PACK','같은 물건 묶음','Multi Pack','2팩 등. 구성품 수 2 이상, 개당 가격 표시'),('SET','다른 물건 세트','Set','상의+하의를 한 SKU로 생산·입고. 구성품 수 2 이상, 구성품별 소재·실측 고시 (PC-96 A)')),  # PC-95 B
  'SEASON_TYPE_CD': vals(('SS','봄여름','Spring/Summer',''),('FW','가을겨울','Fall/Winter','')),
  'ITEM_NOTICE_GROUP_CD': vals(('CLOTHING','의류','Clothing','고시 품목 1'),('SHOES','구두·신발','Shoes',''),('BAG','가방','Bag',''),('FASHION_ACCESSORY','패션잡화 (모자, 벨트, 액세서리)','Fashion Accessory','')),
  'SIZE_SYSTEM_CD': vals(('TOP_SIZE','상의 알파벳 사이즈','Top Alpha Size','회원 그룹 `TOP_SIZE` 값 사용'),('BOTTOM_SIZE','하의 알파벳 사이즈','Bottom Alpha Size','회원 그룹 `BOTTOM_SIZE`'),('WAIST_SIZE','허리 인치 사이즈','Waist Inch Size','회원 그룹 `WAIST_SIZE`'),('SHOE_SIZE','신발 mm 사이즈','Shoe Millimeter Size','회원 그룹 `SHOE_SIZE`'),('FREE_SIZE','프리 사이즈','Free Size','새 그룹 `FREE_SIZE` (값 `FREE`, 상품 결정 47 A)')),
@@ -646,12 +667,13 @@ CODES = {
  'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B)')),
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
-REUSE = {'FIT_CD': 'FIT'}
+REUSE = {'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
 # 새 그룹 이름 (컬럼 → CMM_CODE_GROUP 코드). 지정이 없으면 컬럼 이름에서 `_CD`를 뺀 이름.
 GROUP_NAME = {'THICKNESS_CD': 'THICKNESS', 'STRETCH_CD': 'STRETCH', 'SALE_STATUS_CD': 'PRODUCT_SALE_STATUS'}
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
+UNCONFIRMED_COLS = {('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY')}  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 
@@ -709,13 +731,13 @@ assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정. 정의서 차수 칸은 확정 칸 옆, 회원·재고와 같은 형식). 차수 표시는 확정이 아니다.
 # 1차 테이블 11개. 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
-PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_COLOR', 'PRD_SKU',
+PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU',
                            'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_DISPLAY_CONTENT_HIST')}
 # 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준으로 컬럼 검토 때 정한다. 아직 없음.
 PHASE_COL = {}
 
 CONFIRM = [
- ('테이블 이름', '18개 모두 후보. 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
+ ('테이블 이름', '19개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('컬럼 검토 질문', '착용 계절감, 모델 신체 수치, 품번 약어 단계, 보관 기간 등은 `상품_컬럼검토_결정.pdf`의 PC 질문으로 정한다.', 'PC 질문'),
  ('`SYS_STATUS_HIST` 사유 컬럼', '검수 반려 사유를 상태 이력에만 남기기로 해서(M-5 C) 상태 이력에 사유 컬럼이 필요하다. SYS 도메인에서 설계한다.', '`SYS_STATUS_HIST`'),
  ('비판매 품목', '사은품·포장재·부자재는 재고·창고(WMS) 도메인에서 설계한다 (M-12 C). 재고가 SKU와 비판매 품목을 함께 참조하는 방식도 그때 정한다.', 'WMS 도메인'),
@@ -733,6 +755,7 @@ CONFIRM = [
 
 # 회원 도메인 그룹 값 (재사용). 코드 ID는 회원 code_ids.json에서 읽는다.
 REUSE_VALS = {
+ 'STYLE_MOOD': vals(('MINIMAL','미니멀','Minimal',''),('CASUAL','캐주얼','Casual',''),('STREET','스트릿','Street',''),('OFFICE','오피스','Office',''),('CLASSIC','클래식','Classic',''),('SPORTY','스포티','Sporty','')),  # 회원 그룹, PC-99 A로 6개 확정
  'FIT': vals(('TOP_SLIM','상의 슬림','Top Slim','ATTR1 부위 TOP'),('TOP_REGULAR','상의 레귤러','Top Regular',''),('TOP_OVERSIZED','상의 오버','Top Oversized',''),
              ('BOTTOM_SLIM','하의 슬림','Bottom Slim','ATTR1 부위 BOTTOM'),('BOTTOM_REGULAR','하의 레귤러','Bottom Regular',''),('BOTTOM_WIDE','하의 와이드','Bottom Wide','')),
 }

@@ -192,11 +192,12 @@ B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','
      ('C-20','가입 유입 경로 (2026-11-23 회원 테이블에서 분리)','A (후보 이름 그대로)','MBR_JOIN_ATTRIBUTION'),
      ('C-52','소셜 로그인 연결·해제·실패 로그 (2026-11-23 추가)','B (선택지에 적은 이름)','MBR_SOCIAL_LOGIN_LOG'),
      ('C-88','미성년 회원 법정대리인 구매 동의 (2026-11-23 추가)','B (선택지에 적은 이름)','MBR_LEGAL_GUARDIAN_CONSENT'),
-     ('상품 결정 36-1','재입고 알림 신청 (2026-11-24 상품 도메인에서 추가)','이름 후보 (이름 결정 질문 전)','MBR_RESTOCK_NOTIFICATION_REQUEST')]
+     ('상품 결정 36-1','재입고 알림 신청 (2026-11-24 상품 도메인에서 추가)','이름 후보 (이름 결정 질문 전)','MBR_RESTOCK_NOTIFICATION_REQUEST'),
+     ('C-170','회원 자격·실적, 회원 개인 설정 (2026-11-30 회원 테이블에서 분리, C-168 C)','A','MBR_MEMBER_ELIGIBILITY, MBR_MEMBER_SETTING')]
 body += '<h2>이름 결정 기록</h2><table><tr><th>질문</th><th>대상</th><th>선택</th><th>확정 이름</th></tr>' + ''.join(
     f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td class="p">{d}</td></tr>' for a, b, c, d in B) + '</table>'
 body += ('<h2>공통 사항</h2><ul><li>모든 이름은 128바이트 이내. 가장 긴 것은 <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code>(34바이트), <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>(35바이트).</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_WISHLIST_ITEM</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21)은 시퀀스 없음.</li>'
+         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_WISHLIST_ITEM</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C)은 시퀀스 없음.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹도 그룹 안도 중요도 순이다 (8-C A, 2026-11-30 C-122 A로 다시 정렬, 그룹 구성과 순서는 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li><li>B-7 C는 PK 컬럼 이름에 약어 <code>AD</code>가 들어가 재확인했고, 풀어 쓴 C로 확정.</li></ul>')
 open(os.path.join(OUT, f'names{FS}.html'), 'w').write(page('회원 도메인 테이블 이름', body))
 

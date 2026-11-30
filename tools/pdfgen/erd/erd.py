@@ -207,14 +207,14 @@ SPLIT = {
 def summary_positions():
     grp = {n: gi for gi, (g, ns) in enumerate(TABLE_GROUPS) for n in ns}
     left = [n for n in TABLE_GROUPS[0][1] if n != 'MBR_MEMBER'] + TABLE_GROUPS[1][1]
-    right = TABLE_GROUPS[2][1] + TABLE_GROUPS[3][1]
-    bottom = TABLE_GROUPS[4][1] + TABLE_GROUPS[5][1]
+    right = TABLE_GROUPS[2][1]  # C-168 C로 테이블이 늘어 등급·혜택은 아래 줄 끝으로 옮김 (2026-11-30)
+    bottom = TABLE_GROUPS[4][1] + TABLE_GROUPS[5][1] + TABLE_GROUPS[3][1]
     pos = {'MBR_MEMBER': (1150, 600, 340, 90)}
     for i, n in enumerate(left): pos[n] = (150, 120 + i * 120, SW, SH)
     for i, n in enumerate(right): pos[n] = (2150, 120 + i * 120, SW, SH)
     for i, n in enumerate(bottom): pos[n] = (150 + i * 370, 1360, SW, SH)
     ext = {'ADM_USER': (1175, 120), 'PRD_STYLE_COLOR': (2780, 340), 'PRD_SKU': (2780, 480), 'PRD_CATEGORY': (2780, 640),
-           'PRM_DISCOUNT_POLICY': (2780, 840), 'SYS_EXTERNAL_VENDOR': (-330, 240)}
+           'PRM_DISCOUNT_POLICY': (2780, 840), 'PRM_COUPON_PACK': (2780, 1000), 'SYS_EXTERNAL_VENDOR': (-330, 240)}
     for e in EXT:
         x, y = ext.get(e, (2780, 1100 + 120 * EXT.index(e)))
         pos[e] = (x, y, SW, SH)

@@ -14,9 +14,9 @@ python3 "$HERE/cols/render.py" "$OUT" --phase1      # names_p1.html, columns_p1.
 python3 "$HERE/policy/render.py" "$OUT/policy.html"
 python3 "$HERE/col_decision/col_decision.py" "$OUT/coldec.html"
 python3 "$HERE/rules/rules.py" "$OUT/rules.html"
-python3 "$HERE/decision_change/chg.py" "$OUT"       # chg03/04/06/07/08/09/10/12/13/17/20/21/22/25/26/27/28/30/31/32/35/39/43/47.html, chgS03/05/14.html (선행 결정 3·5·14)
+python3 "$HERE/decision_change/chg.py" "$OUT"       # chg03/04/06/07/08/09/10/12/13/15/17/18/20/21/22/24/25/26/27/28/30/31/32/35/39/41/43/44/46/47.html, chgS03/05/14/15.html (선행 결정 3·5·14·15)
 
-for n in cmm names columns names_p1 columns_p1 coldec rules policy chg03 chg04 chg06 chg07 chg08 chg09 chg10 chg12 chg13 chg17 chg20 chg21 chg22 chg25 chg26 chg27 chg28 chg30 chg31 chg32 chg35 chg39 chg43 chg47 chgS03 chgS05 chgS14; do
+for n in cmm names columns names_p1 columns_p1 coldec rules policy chg03 chg04 chg06 chg07 chg08 chg09 chg10 chg12 chg13 chg15 chg17 chg18 chg20 chg21 chg22 chg24 chg25 chg26 chg27 chg28 chg30 chg31 chg32 chg35 chg39 chg41 chg43 chg44 chg46 chg47 chgS03 chgS05 chgS14 chgS15; do
   "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --user-data-dir="$OUT/chrome-profile" \
     --print-to-pdf="$OUT/$n.pdf" "file://$OUT/$n.html" >/dev/null 2>&1
   echo "$n.pdf $(grep -a -E -c '/Type /Page($|[^s])' "$OUT/$n.pdf")쪽"

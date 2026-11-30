@@ -87,9 +87,9 @@ add('TOKEN_REVOCATION_REASON','리프레시 토큰 폐기 사유','Refresh Token
 add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_IDENTITY_VERIFICATION_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
 add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_IDENTITY_VERIFICATION_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
 add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_IDENTITY_VERIFICATION_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
-add('QUALIFICATION_TYPE','특수 자격 유형','Special Qualification Type','`MBR_MEMBER.QUALIFICATION_APPLICATION_TYPE_CD`','Y',[],from_codes('QUALIFICATION_APPLICATION_TYPE_CD'),'32-2')
-add('INFLUENCER_SNS_CHANNEL','인플루언서 SNS 채널','Influencer SNS Channel','`MBR_MEMBER.INFLUENCER_SNS_CHANNEL_CD`','Y',[],from_codes('INFLUENCER_SNS_CHANNEL_CD'),'컬럼 검토 C-40')
-add('QUALIFICATION_APPROVAL_STATUS','특수 자격 승인 상태','Special Qualification Approval Status','`MBR_MEMBER.QUALIFICATION_APPROVAL_STATUS_CD`','Y',[],from_codes('QUALIFICATION_APPROVAL_STATUS_CD'),'32-2')
+add('QUALIFICATION_TYPE','특수 자격 유형','Special Qualification Type','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPLICATION_TYPE_CD`','Y',[],from_codes('QUALIFICATION_APPLICATION_TYPE_CD'),'32-2')
+add('INFLUENCER_SNS_CHANNEL','인플루언서 SNS 채널','Influencer SNS Channel','`MBR_MEMBER_ELIGIBILITY.INFLUENCER_SNS_CHANNEL_CD`','Y',[],from_codes('INFLUENCER_SNS_CHANNEL_CD'),'컬럼 검토 C-40')
+add('QUALIFICATION_APPROVAL_STATUS','특수 자격 승인 상태','Special Qualification Approval Status','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPROVAL_STATUS_CD`','Y',[],from_codes('QUALIFICATION_APPROVAL_STATUS_CD'),'32-2')
 add('GRADE_CHANGE_REASON','등급 변경 사유','Grade Change Reason','`MBR_MEMBER_GRADE_CHANGE_HIST.CHANGE_REASON_CD`','Y',[],from_codes('CHANGE_REASON_CD (등급 이력)'),'35-4, 35-5')
 add('SANCTION_RESTRICTION_TYPE','제재 제한 기능','Sanction Restricted Function','`MBR_SANCTION.RESTRICTION_TYPE_CD`','Y',['회원 캐시 컬럼'],
     [(c,k,e,d,[col]) for (c,k,e,d,_),col in zip(from_codes('RESTRICTION_TYPE_CD'),['ORDER_RESTRICTED_YN','COUPON_POINT_RESTRICTED_YN','REVIEW_RESTRICTED_YN','PAYMENT_RESTRICTED_YN','INQUIRY_RESTRICTED_YN','MEMBER_STATUS_CD'])],'12-2 (반품·교환 제외). 전체 정지 추가 [확정 2026-11-22]')
@@ -100,17 +100,17 @@ add('SANCTION_REASON','제재 사유','Sanction Reason','`MBR_SANCTION.SANCTION_
 add('CONSENT_ITEM','동의 항목','Consent Item','`MBR_CONSENT.CONSENT_ITEM_CD`, `MBR_CONSENT_HIST.CONSENT_ITEM_CD`','Y',['필수 여부'],
     [(c,k,e,d,['Y' if d.split('\x1e')[0]=='필수' else 'N']) for c,k,e,d,_ in from_codes('CONSENT_ITEM_CD')],'17-3, 38-10, 43-3, 법률 L7-1, L9-1, L9 후속')
 add('CONSENT_PATH','동의 경로','Consent Path','`MBR_CONSENT_HIST.CONSENT_PATH_CD`','Y',[],from_codes('CONSENT_PATH_CD'),'17-2')
-add('BODY_REVIEW_DISCLOSURE','리뷰 체형 공개 범위','Review Body Information Disclosure','`MBR_MEMBER.BODY_REVIEW_DISCLOSURE_CD`','Y',[],from_codes('BODY_REVIEW_DISCLOSURE_CD'),'24-8')
-add('TOP_SIZE','상의 사이즈','Top Size','`MBR_MEMBER.USUAL_TOP_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 TOP_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
-add('BOTTOM_SIZE','하의 사이즈','Bottom Size','`MBR_MEMBER.USUAL_BOTTOM_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 BOTTOM_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
-add('WAIST_SIZE','허리 사이즈 (인치)','Waist Size (Inch)','`MBR_MEMBER.USUAL_WAIST_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 WAIST_SIZE)','N',['인치 값','회원 선택 가능 여부'],[(f'W{n}',f'{n}인치',f'{n} Inch','' if n<=40 else '상품 전용 (R-7 C)',[str(n),'Y' if n<=40 else 'N']) for n in range(24,45)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
-add('SHOE_SIZE','신발 사이즈 (mm)','Shoe Size (Millimeter)','`MBR_MEMBER.USUAL_SHOE_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 SHOE_SIZE)','N',['mm 값','회원 선택 가능 여부'],[(f'S{n}',f'{n}mm',f'{n} mm','' if 220<=n<=300 else '상품 전용 (R-7 C)',[str(n),'Y' if 220<=n<=300 else 'N']) for n in range(210,311,5)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
+add('BODY_REVIEW_DISCLOSURE','리뷰 체형 공개 범위','Review Body Information Disclosure','`MBR_MEMBER_SETTING.BODY_REVIEW_DISCLOSURE_CD`','Y',[],from_codes('BODY_REVIEW_DISCLOSURE_CD'),'24-8')
+add('TOP_SIZE','상의 사이즈','Top Size','`MBR_MEMBER_SETTING.USUAL_TOP_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 TOP_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
+add('BOTTOM_SIZE','하의 사이즈','Bottom Size','`MBR_MEMBER_SETTING.USUAL_BOTTOM_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 BOTTOM_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
+add('WAIST_SIZE','허리 사이즈 (인치)','Waist Size (Inch)','`MBR_MEMBER_SETTING.USUAL_WAIST_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 WAIST_SIZE)','N',['인치 값','회원 선택 가능 여부'],[(f'W{n}',f'{n}인치',f'{n} Inch','' if n<=40 else '상품 전용 (R-7 C)',[str(n),'Y' if n<=40 else 'N']) for n in range(24,45)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
+add('SHOE_SIZE','신발 사이즈 (mm)','Shoe Size (Millimeter)','`MBR_MEMBER_SETTING.USUAL_SHOE_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 SHOE_SIZE)','N',['mm 값','회원 선택 가능 여부'],[(f'S{n}',f'{n}mm',f'{n} mm','' if 220<=n<=300 else '상품 전용 (R-7 C)',[str(n),'Y' if 220<=n<=300 else 'N']) for n in range(210,311,5)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
 add('PREFERENCE_DIMENSION','취향 차원','Preference Dimension','`MBR_PREFERENCE.PREFERENCE_DIMENSION_CD`','Y',['대상 코드 그룹'],
     [('CATEGORY','카테고리','Category','`CATEGORY_ID` 사용',['']),('STYLE_MOOD','스타일 무드','Style Mood','',['STYLE_MOOD']),('FIT','핏','Fit','',['FIT']),('PRICE_RANGE','가격대','Price Range','',['PRICE_RANGE'])],'38-1, 38-6')
 G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_DIMENSION_CD', v[0], v[3]), v[4]) for v in G[-1][6]],) + G[-1][7:]
-add('STYLE_MOOD','스타일 무드','Style Mood','`MBR_PREFERENCE.TARGET_CD` (차원 STYLE_MOOD)','N',[],
-    [('MINIMAL','미니멀','Minimal','',[]),('CASUAL','캐주얼','Casual','',[]),('STREET','스트릿','Street','',[]),('OFFICE','오피스','Office','',[]),('CLASSIC','클래식','Classic','',[]),('SPORTY','스포티','Sporty','',[])],'38-1 예시 값 기반. 상품 도메인과 함께 확정')
-add('FIT','핏','Fit','`MBR_PREFERENCE.TARGET_CD` (차원 FIT), 상품 `PRD_STYLE.FIT_CD` (CHECK)','Y',['부위'],
+add('STYLE_MOOD','스타일 무드','Style Mood','`MBR_PREFERENCE.TARGET_CD` (차원 STYLE_MOOD), 상품 `PRD_STYLE_CONTENT.STYLE_MOOD_CD`·`SECONDARY_STYLE_MOOD_CD`, `PRD_BRAND.DEFAULT_STYLE_MOOD_CD` (CHECK)','N',[],
+    [('MINIMAL','미니멀','Minimal','',[]),('CASUAL','캐주얼','Casual','',[]),('STREET','스트릿','Street','',[]),('OFFICE','오피스','Office','',[]),('CLASSIC','클래식','Classic','',[]),('SPORTY','스포티','Sporty','',[])],'38-1 예시 값 기반. 회원·상품 공용, 상품 컬럼 검토 PC-99 A로 6개 확정')
+add('FIT','핏','Fit','`MBR_PREFERENCE.TARGET_CD` (차원 FIT), 상품 `PRD_STYLE_CONTENT.FIT_CD` (CHECK)','Y',['부위'],
     [('TOP_SLIM','상의 슬림','Top Slim','',['TOP']),('TOP_REGULAR','상의 레귤러','Top Regular','',['TOP']),('TOP_OVERSIZED','상의 오버','Top Oversized','',['TOP']),
      ('BOTTOM_SLIM','하의 슬림','Bottom Slim','',['BOTTOM']),('BOTTOM_REGULAR','하의 레귤러','Bottom Regular','',['BOTTOM']),('BOTTOM_WIDE','하의 와이드','Bottom Wide','',['BOTTOM'])],'38-1 (상의·하의 따로)')
 add('PRICE_RANGE','가격대','Price Range','`MBR_PREFERENCE.TARGET_CD` (차원 PRICE_RANGE)','N',['최소 금액','최대 금액'],
@@ -140,7 +140,7 @@ add('WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRA
 add('WITHDRAWAL_TYPE','탈퇴 개시 구분','Withdrawal Initiation Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A, C-142 A, C-149 A, C-151 A')
 add('ANALYTICS_DATA_DELETION_STATUS','외부 분석 데이터 삭제 처리 상태','External Analytics Data Deletion Status','`MBR_MEMBER.ANALYTICS_DATA_DELETION_STATUS_CD`','Y',[],from_codes('ANALYTICS_DATA_DELETION_STATUS_CD'),'컬럼 검토 C-135 A, 법률 L1-3')
 add('SAVED_PAYMENT_METHOD_STATUS','저장 결제수단 상태','Saved Payment Method Status','`MBR_SAVED_PAYMENT_METHOD.SAVED_PAYMENT_METHOD_STATUS_CD`','Y',[],from_codes('SAVED_PAYMENT_METHOD_STATUS_CD'),'47-1')
-add('BANK','은행 (금융결제원 표준 코드)','Bank (KFTC Standard Code)','`MBR_MEMBER.REFUND_BANK_CD`','N',[],
+add('BANK','은행 (금융결제원 표준 코드)','Bank (KFTC Standard Code)','`MBR_MEMBER_SETTING.REFUND_BANK_CD`','N',[],
     [(c,k,e,'',[]) for c,k,e in [('002','KDB산업은행','KDB'),('003','IBK기업은행','IBK'),('004','KB국민은행','KB Kookmin'),('007','수협은행','Suhyup'),('011','NH농협은행','NH Nonghyup'),
      ('020','우리은행','Woori'),('023','SC제일은행','SC First'),('027','한국씨티은행','Citibank Korea'),('031','iM뱅크','iM Bank'),('032','부산은행','Busan'),('034','광주은행','Gwangju'),
      ('035','제주은행','Jeju'),('037','전북은행','Jeonbuk'),('039','경남은행','Kyongnam'),('045','새마을금고','MG Saemaul'),('048','신협','Shinhyup'),('071','우체국','Korea Post'),
@@ -148,9 +148,9 @@ add('BANK','은행 (금융결제원 표준 코드)','Bank (KFTC Standard Code)',
 add('CARD_COMPANY','카드사','Card Company','`MBR_SAVED_PAYMENT_METHOD.CARD_COMPANY_CD`','N',['PG별 카드사 코드 매핑'],
     [(c,k,e,'',['']) for c,k,e in [('SHINHAN','신한카드','Shinhan Card'),('SAMSUNG','삼성카드','Samsung Card'),('KB_KOOKMIN','KB국민카드','KB Kookmin Card'),('HYUNDAI','현대카드','Hyundai Card'),
      ('LOTTE','롯데카드','Lotte Card'),('HANA','하나카드','Hana Card'),('WOORI','우리카드','Woori Card'),('BC','BC카드','BC Card'),('NH_NONGHYUP','NH농협카드','NH Nonghyup Card'),('OTHER','기타','Other')]],'40-2. 카드사 코드는 PG마다 달라 자체 코드 + 매핑 [확인 필요: 매핑 위치는 결제 도메인]')
-add('REFUND_ACCOUNT_VERIFICATION_RESULT','환불 계좌 인증 결과','Refund Account Verification Result','`MBR_MEMBER.REFUND_ACCOUNT_VERIFICATION_RESULT_CD`','Y',[],from_codes('REFUND_ACCOUNT_VERIFICATION_RESULT_CD'),'43-2')
-add('CASH_RECEIPT_PURPOSE','현금영수증 발급 용도','Cash Receipt Purpose','`MBR_MEMBER.CASH_RECEIPT_PURPOSE_CD`','Y',[],from_codes('CASH_RECEIPT_PURPOSE_CD'),'44-1')
-add('CASH_RECEIPT_IDENTIFIER_TYPE','현금영수증 식별번호 유형','Cash Receipt Identifier Type','`MBR_MEMBER.CASH_RECEIPT_IDENTIFIER_TYPE_CD`','Y',[],from_codes('CASH_RECEIPT_IDENTIFIER_TYPE_CD'),'44-1')
+add('REFUND_ACCOUNT_VERIFICATION_RESULT','환불 계좌 인증 결과','Refund Account Verification Result','`MBR_MEMBER_SETTING.REFUND_ACCOUNT_VERIFICATION_RESULT_CD`','Y',[],from_codes('REFUND_ACCOUNT_VERIFICATION_RESULT_CD'),'43-2')
+add('CASH_RECEIPT_PURPOSE','현금영수증 발급 용도','Cash Receipt Purpose','`MBR_MEMBER_SETTING.CASH_RECEIPT_PURPOSE_CD`','Y',[],from_codes('CASH_RECEIPT_PURPOSE_CD'),'44-1')
+add('CASH_RECEIPT_IDENTIFIER_TYPE','현금영수증 식별번호 유형','Cash Receipt Identifier Type','`MBR_MEMBER_SETTING.CASH_RECEIPT_IDENTIFIER_TYPE_CD`','Y',[],from_codes('CASH_RECEIPT_IDENTIFIER_TYPE_CD'),'44-1')
 add('SIDO','시도 (행정표준코드)','Province (Administrative Standard Code)','`MBR_DELIVERY_ADDRESS.SIDO_CD`','N',[],
     [(c,k,e,'',[]) for c,k,e in [('11','서울특별시','Seoul'),('26','부산광역시','Busan'),('27','대구광역시','Daegu'),('28','인천광역시','Incheon'),('29','광주광역시','Gwangju'),('30','대전광역시','Daejeon'),
      ('31','울산광역시','Ulsan'),('36','세종특별자치시','Sejong'),('41','경기도','Gyeonggi'),('43','충청북도','Chungbuk'),('44','충청남도','Chungnam'),('46','전라남도','Jeonnam'),
@@ -281,7 +281,7 @@ LATE_FINAL4 = [('WITHDRAWAL_TYPE', 'DECEASED'), ('WITHDRAWAL_REASON', 'ADMIN_IDE
 LATE_FINAL5 = [('WITHDRAWAL_REASON', k) for k in ('PRICE_BENEFIT_DISSATISFACTION', 'SIZE_FIT_DISSATISFACTION', 'PRODUCT_ASSORTMENT_LACK', 'RETURN_REFUND_DISSATISFACTION', 'APP_WEB_INCONVENIENCE', 'SWITCH_TO_OTHER_MALL')]
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5
-CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT'}  # 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
+CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD'}  # 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5]
 for k, x in enumerate(order):
@@ -332,6 +332,7 @@ for gc4 in LATE_GROUPS4:
 # C-131·C-135 값은 상품 도메인 코드(V4, 그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그 뒤 캐시 블록에서 번호를 받는다.
 # 상품 시작값(prd/cmm.py)이 밀리지 않게 하려는 것이다. 상품 코드 범위가 바뀌면 PRD_LAST_G·PRD_LAST_C를 함께 고친다.
 PRD_LAST_G, PRD_LAST_C = 1120, 101035
+# 상품이 나중에 더한 그룹(PC-95 B `STYLE_COMPOSITION_TYPE`)은 회원 V5 뒤 블록(그룹 1141~, 값 101061~)을 쓴다 (prd/cmm.py `PRD_LATE`). 회원 코드를 더 넣을 때는 이 블록과 겹치지 않게 한다.
 g, c = nxt_block(PRD_LAST_G, 1001), nxt_block(PRD_LAST_C, 100001)
 V5_G, V5_C = g, c
 for key in LATE_FINAL3:

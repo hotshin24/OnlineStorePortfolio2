@@ -71,7 +71,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 .sub { background: #222; color: #fff; font-size: 7.6pt; padding: 3px 8px; margin: 8px -10px 6px; }
 .tabs2 { font-size: 8pt; display: flex; gap: 10px; border-bottom: 1px solid #ddd; margin-bottom: 5px; } .tabs2 b { border-bottom: 2px solid #222; }
 </style>
-<h1>회원 계정 화면 ① 마이 (홈) (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서(물리명 확정, C-1~C-167) 기준 · 참고 이미지(타사 마이·설정·맞춤 정보)의 배치만 빌리고 값은 이 몰의 컬럼으로 바꿈 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 (1차 회원 테이블은 8개) · 회원 홍길동이 오늘 11-30에 보는 화면</div>
+<h1>회원 계정 화면 ① 마이 (홈) (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서(물리명 확정, C-1~C-173) 기준 · 참고 이미지(타사 마이·설정·맞춤 정보)의 배치만 빌리고 값은 이 몰의 컬럼으로 바꿈 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 (1차 회원 테이블은 8개) · 회원 홍길동이 오늘 11-30에 보는 화면</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps"><b>마이</b> <span class="n">9</span>⚙ 설정</span></div><div class="pbody">
 <div class="row"><span><span class="n">1</span><span class="av"></span><b>주말산책</b> &gt;</span><span class="muted">회원번호 M4829103756</span></div>
 <div class="grade"><span class="n">2</span>BLACK · 할인 3% · 적립 3% &gt;</div>
@@ -105,7 +105,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 </table>
 <div class="note">· 참고 이미지에서 뺀 것: 스냅 프로필, 머니 충전·제휴카드·간편결제 관리, 중고 거래, 이벤트·체험단·래플, 크리에이터 메뉴, 광고 배너, 알림 종 아이콘(알림 도메인 <code>NTF</code> 설계 전). 이 몰 범위(자사몰 판매만)에 없거나 다른 도메인이 정할 것이다.<br>· 이 화면은 조회만 하고, 저장은 ⑩ 로그아웃 하나다.</div></div></div>
 
-<div class="pg"></div><h1>회원 계정 화면 ② 설정 (회원 정보 관리) (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서(물리명 확정, C-1~C-167) 기준 · 참고 이미지(타사 설정)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> = 2차 테이블·기능 · 각 메뉴를 누르면 열리는 화면의 저장 컬럼까지 적음</div>
+<div class="pg"></div><h1>회원 계정 화면 ② 설정 (회원 정보 관리) (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 회원 정의서(물리명 확정, C-1~C-173) 기준 · 참고 이미지(타사 설정)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> = 2차 테이블·기능 · 각 메뉴를 누르면 열리는 화면의 저장 컬럼까지 적음</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps">마이 &gt; <b>설정</b></span></div><div class="pbody">
 <div class="row"><span><span class="n">11</span><span class="av" style="width:34px;height:34px;border-radius:17px"></span><b>주말산책</b></span><span class="muted">회원번호 M4829103756</span></div>
 <div class="bts"><div class="bt dim"><span class="n">12</span>프로필 사진 변경 <span class="b2">2차</span></div><div class="bt"><span class="n">13</span>닉네임 변경</div></div>
@@ -132,9 +132,9 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <tr><td class="k">16</td><td>보안 및 로그인</td><td><b>로그인 수단:</b> <code>MBR_LOGIN_ACCOUNT</code> 행 목록(<code>LOGIN_TYPE_CD</code>, <code>LAST_LOGIN_AT</code>). 소셜 연결·해제(<code>MBR_SOCIAL_LOGIN_LOG</code>)는 <span class="b2">2차</span>.<br><b>기기:</b> <code>MBR_DEVICE</code>의 <code>CHANNEL_CD</code>, <code>OS_CD</code>·<code>OS_VER</code>, <code>LAST_ACCESSED_AT</code>. 생체 인증·푸시는 <span class="b2">2차</span>.<br><b>다른 기기 모두 로그아웃:</b> 이 기기를 뺀 유효 토큰에 <code>REVOKED_AT</code>, 사유 <code>LOGOUT_ALL</code></td><td>회원 코드 값, 회원 차수 칸</td></tr>
 <tr><td class="k">17</td><td>개인정보 관리</td><td>④쪽 (동의 현황·광고 수신 설정)</td><td>-</td></tr>
 <tr><td class="k">18</td><td>배송지 관리</td><td><code>MBR_DELIVERY_ADDRESS</code>, 기본 배송지 <code>MBR_MEMBER.DEFAULT_DELIVERY_ADDRESS_ID</code>(1차 생성, 2차 사용) <span class="b2">2차</span>. 1차 주문서는 주소를 직접 입력</td><td>1차-9 B, C-47</td></tr>
-<tr><td class="k">19</td><td>환불 계좌</td><td><code>REFUND_BANK_CD</code>, <code>REFUND_ACCOUNT_NUMBER_ENC</code>, 예금주, 1원 인증 결과·일시, 동의 항목 <code>REFUND_ACCOUNT_STORAGE</code> <span class="b2">2차</span>(1차 환불은 결제 취소로만)</td><td>C-17, C-121 A</td></tr>
-<tr><td class="k">20</td><td>알림 설정</td><td>정보성 알림 여부 5개(<code>RESTOCK_NOTIFICATION_YN</code>, <code>PRICE_DROP_NOTIFICATION_YN</code>, <code>REVIEW_REQUEST_NOTIFICATION_YN</code>, <code>POINT_EXPIRATION_NOTIFICATION_YN</code>, <code>GRADE_CHANGE_NOTIFICATION_YN</code>) <span class="b2">2차</span>. 광고성 수신은 알림 설정이 아니라 동의(④)로 1차</td><td>18-2, C-121 A</td></tr>
-<tr><td class="k">21</td><td>결제 설정</td><td><code>PAYMENT_PIN_HASH</code>·실패 횟수·잠금, 현금영수증 기본 용도·식별 번호 <span class="b2">2차</span>. 참고 이미지의 "브랜드 멤버십 연동" 자리(이 몰에 없음)</td><td>C-121 A</td></tr>
+<tr><td class="k">19</td><td>환불 계좌</td><td><code>MBR_MEMBER_SETTING</code>의 <code>REFUND_BANK_CD</code>, <code>REFUND_ACCOUNT_NUMBER_ENC</code>, 예금주, 1원 인증 결과·일시, 동의 항목 <code>REFUND_ACCOUNT_STORAGE</code> <span class="b2">2차</span>(1차 환불은 결제 취소로만)</td><td>C-17, C-121 A</td></tr>
+<tr><td class="k">20</td><td>알림 설정</td><td><code>MBR_MEMBER_SETTING</code>의 정보성 알림 여부 5개(<code>RESTOCK_NOTIFICATION_YN</code>, <code>PRICE_DROP_NOTIFICATION_YN</code>, <code>REVIEW_REQUEST_NOTIFICATION_YN</code>, <code>POINT_EXPIRATION_NOTIFICATION_YN</code>, <code>GRADE_CHANGE_NOTIFICATION_YN</code>) <span class="b2">2차</span>. 광고성 수신은 알림 설정이 아니라 동의(④)로 1차</td><td>18-2, C-121 A</td></tr>
+<tr><td class="k">21</td><td>결제 설정</td><td><code>MBR_MEMBER_SETTING</code>의 <code>PAYMENT_PIN_HASH</code>·실패 횟수·잠금, 현금영수증 기본 용도·식별 번호 <span class="b2">2차</span>. 참고 이미지의 "브랜드 멤버십 연동" 자리(이 몰에 없음)</td><td>C-121 A</td></tr>
 <tr><td class="k">22</td><td>회원 탈퇴</td><td>④쪽 (탈퇴 신청 화면)</td><td>-</td></tr>
 </table></div></div>
 
@@ -158,15 +158,15 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <div class="row" style="font-size:8pt"><span>상의</span><span class="in" style="width:55%">L ▾</span></div><div class="row" style="font-size:8pt"><span>하의</span><span class="in" style="width:55%">L ▾ · 허리 32 ▾</span></div><div class="row" style="font-size:8pt"><span>신발</span><span class="in" style="width:55%">270 ▾</span></div>
 <div class="muted"><span class="n">32</span>구매 후기의 사이즈 의견으로 추천을 맞춰요 (상의 한 사이즈 작게)</div>
 </div></div><div class="mapw"><table style="table-layout:fixed" class="m1"><colgroup><col style="width:4%"><col style="width:14%"><col style="width:66%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
-<tr><td class="k">23</td><td>키·몸무게</td><td><code>MBR_MEMBER.HEIGHT_CM_VAL</code>, <code>WEIGHT_KG_VAL</code>(정수, 정확한 수치). 저장하려면 ㉚ 체형 정보 동의가 Y여야 함</td><td>24-3 A</td></tr>
+<tr><td class="k">23</td><td>키·몸무게</td><td><code>MBR_MEMBER_SETTING.HEIGHT_CM_VAL</code>, <code>WEIGHT_KG_VAL</code>(정수, 정확한 수치). 저장하려면 ㉚ 체형 정보 동의가 Y여야 함</td><td>24-3 A</td></tr>
 <tr><td class="k">24</td><td>후기 체형 공개</td><td><code>BODY_REVIEW_DISCLOSURE_CD</code>: <code>PUBLIC</code> 정확한 수치 / <code>RANGE</code> 구간(기본값) / <code>PRIVATE</code> 비공개. 리뷰에는 작성 당시 체형을 스냅샷으로 저장(선행 17)</td><td>24-8 B, 선행 17</td></tr>
 <tr><td class="k">25</td><td>스타일</td><td><code>MBR_PREFERENCE</code> 행: <code>PREFERENCE_DIMENSION_CD</code> = <code>STYLE_MOOD</code>, <code>TARGET_CD</code> = 고른 값, <code>PREFERENCE_SOURCE_CD</code> = <code>EXPLICIT</code>(고정 점수 80). 스타일 값 목록은 상품 스타일 분류 컬럼과 함께 상품 도메인을 다시 열 때 정함(그림의 값은 예시)</td><td>38-4 B, 38-5 C, 진행메모 상품 메모</td></tr>
 <tr><td class="k">26</td><td>관심 카테고리</td><td>같은 테이블, 차원 <code>CATEGORY</code>, <code>CATEGORY_ID</code>(상품 카테고리 FK, 이름은 상품 도메인에서 확정)</td><td>38-4 B, 회원 CONFIRM</td></tr>
 <tr><td class="k">27</td><td>핏·가격대</td><td>같은 테이블, 차원 <code>FIT</code>(상의·하의 구분은 코드 값으로), <code>PRICE_RANGE</code>. 행동으로 추론한 점수는 출처 <code>INFERRED</code>로 따로 쌓고 화면에 보이지 않음</td><td>38-4 B, 38-5 C</td></tr>
-<tr><td class="k">28</td><td>추천 받기</td><td><code>PERSONALIZATION_REJECTED_YN</code>(켜짐 = N). Y면 선호 추론·개인화 정렬·외부 광고 전송에서 뺌</td><td>38-10-2</td></tr>
+<tr><td class="k">28</td><td>추천 받기</td><td><code>MBR_MEMBER_SETTING</code>의 <code>PERSONALIZATION_REJECTED_YN</code>(켜짐 = N). Y면 선호 추론·개인화 정렬·외부 광고 전송에서 뺌</td><td>38-10-2</td></tr>
 <tr><td class="k">29</td><td>정보 삭제</td><td>키·몸무게 NULL(체형 동의 철회·탈퇴 때와 같음). 고른 취향(<code>EXPLICIT</code> 행) 삭제 [제안: 결정 항목 아님]</td><td>24-7 C</td></tr>
 <tr><td class="k">30</td><td>체형 정보 동의</td><td><code>MBR_CONSENT</code>의 <code>BODY_INFORMATION</code> 행(Y일 때 <code>TERMS_VER</code> 필수) + <code>MBR_CONSENT_HIST</code> 1행(경로 <code>MY_PAGE</code>). 철회하면 ㉓ NULL</td><td>C-117 A, 24-7 C</td></tr>
-<tr><td class="k">31</td><td>평소 사이즈</td><td><code>USUAL_TOP_SIZE_CD</code>·<code>USUAL_BOTTOM_SIZE_CD</code>(XS~XXL, 상품과 같은 사이즈 그룹), <code>USUAL_WAIST_SIZE_CD</code>(인치), <code>USUAL_SHOE_SIZE_CD</code>(mm)</td><td>24-9-3 B, PC-14 A</td></tr>
+<tr><td class="k">31</td><td>평소 사이즈</td><td><code>MBR_MEMBER_SETTING</code>의 <code>USUAL_TOP_SIZE_CD</code>·<code>USUAL_BOTTOM_SIZE_CD</code>(XS~XXL, 상품과 같은 사이즈 그룹), <code>USUAL_WAIST_SIZE_CD</code>(인치), <code>USUAL_SHOE_SIZE_CD</code>(mm)</td><td>24-9-3 B, PC-14 A</td></tr>
 <tr><td class="k">32</td><td>추천 보정</td><td><code>TOP_SIZE_ADJUSTMENT_VAL</code>, <code>BOTTOM_SIZE_ADJUSTMENT_VAL</code>(사이즈 단계, −1 = 한 사이즈 작게). 후기 사이즈 의견으로 시스템이 계산하고 회원은 보기만 함</td><td>24-11-3</td></tr>
 </table>
 <div class="note">· <b>참고 이미지와 다른 점:</b> 참고 이미지의 "내 사이즈"는 복종별 실측(가슴단면·총장 등)을 직접 넣거나 구매 내역 상품의 실측을 고르는 방식이다. 회원 정의서에는 실측을 저장할 컬럼·테이블이 없고 평소 사이즈 코드와 보정 값만 있어서 그 방식으로 그리지 않았다. 실측 방식을 쓰려면 회원 도메인을 다시 열 때 정해야 한다.<br>· 뷰티·아이(자녀) 탭, 스포츠 종목 선택은 이 몰 범위에 없어 뺐다.</div></div></div>
