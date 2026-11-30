@@ -15,7 +15,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 |---|---|---|
 | `cols/` | `data.py` 테이블·컬럼·코드 값 (단일 출처)<br>`order.py` 테이블·컬럼 그룹 순서 (규칙 8)<br>`related.py` 코드 값별 관련 정보<br>`render.py` 렌더러 (`--phase1`이면 1차 테이블만 담은 판, `order.py`의 `PHASE`·`PHASE_COL`이 차수 칸을 정함: 1차 테이블 안의 컬럼은 "1차", "1차 생성 (2차 사용)"(C-121 A, 72개, assert로 개수 검사), "1차 (FK 2차)". 같은 이름 코드 컬럼은 정의서 순서로 처음 나온 곳에 값 행을 두고 뒤에는 ↺ 참조 행(PYC-86 A, `FOLD_FIRST`). 코드 값 행 ☑는 그 컬럼이 확정됐을 때만(C-124 A)) | `회원_테이블이름_확정.pdf`, `회원_컬럼정의서_검토용.pdf`, `회원_테이블이름_확정_1차.pdf`, `회원_컬럼정의서_검토용_1차.pdf` |
 | `cmm/` | `cmm.py` (`cols/data.py`의 코드를 읽음) | `공통코드_CMM_CODE_회원도메인.pdf` (그룹 48개, 값 322개), `code_ids.json` (가상 CODE_ID) |
-| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-157 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
+| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-167 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
 | `rules/` | `rules.py` 지시 규칙 1~8 (정렬 예시는 `cols/order.py`에서 읽음) | `DB설계_지시규칙_1-8.pdf` |
 | `policy/` | `content.py` 조문 내용<br>`render.py` 렌더러<br>`prd_content.py`, `ord_content.py`, `pay_content.py`, `dlv_content.py`, `inv_content.py`와 렌더러 `render_domain.py` (상품·주문·결제·배송·재고) | `회원도메인_정책명세.pdf`, `상품도메인_정책명세.pdf`, `주문도메인_정책명세.pdf`, `결제도메인_정책명세.pdf`, `배송도메인_정책명세.pdf`, `재고도메인_정책명세.pdf` |
 | `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·4·6·7·8·9·10·12·13·17·20·21·22·25·26·27·28·30·31·32·35·39·43·47번, 선행결정 3·5·14번의 첫 쪽 |

@@ -1,6 +1,6 @@
 import sys, os, re, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, CONFIRM, TS
+from data import T, CODES, CONFIRM, TS, SEED
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 from order import TABLE_GROUPS, COL_GROUPS, REF_BEFORE, CONFIRMED_GROUPS, PHASE, PHASE_COL, PHASE_VAL
 P1 = '--phase1' in sys.argv[2:]  # 1차 테이블만 담은 판 (재고와 같은 방식, 2026-11-29 사용자 지시)
@@ -287,6 +287,10 @@ for i, t in enumerate(T, 1):
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
             secs += f'<tr><td class="n">{i}-X{k}</td><td>{il(x)}</td><td class="ck">{BOX}</td>' + phcell(next((v for c, v in _c2.items() if c in x), tphase(t['t'])) if tphase(t['t']) == '1차' and x.startswith('IX') else tphase(t['t'])) + '<td class="memo"></td></tr>'
         secs += '</table>'
+    if t['t'] in SEED:  # 초기 데이터 (C-163 A)
+        _cap, _hd, _rows = SEED[t['t']]
+        secs += (f'<h3>초기 데이터 (제안 값)</h3><p>{il(_cap)}</p><table><tr>' + ''.join(f'<th>{pn(x) if x.isupper() else il(x)}</th>' for x in _hd) + '</tr>'
+                 + ''.join('<tr>' + ''.join(f'<td>{il(v)}</td>' for v in r) + '</tr>' for r in _rows) + '</table>')
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'

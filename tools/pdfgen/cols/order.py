@@ -97,7 +97,7 @@ COL_GROUPS = {
   ('식별', ['GRADE_ID', 'GRADE_CD', 'GRADE_NM', 'GRADE_ORDER_SN']),
   ('적용 기간·사용', ['APPLY_START_DT', 'APPLY_END_DT', 'USE_YN']),  # C-122 A: 가입 첫 등급 선택(C-102 A)에 쓰여 앞으로, 운영 그룹의 사용 여부를 합침
   ('산정 기준', ['MIN_PURCHASE_CONFIRMED_AMT', 'EVALUATION_PERIOD_MONTH_CNT']),
-  ('혜택', ['DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'GRADE_COUPON_POLICY_ID', 'BIRTHDAY_COUPON_POLICY_ID', 'GRADE_DESC']),
+  ('혜택', ['DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN', 'GRADE_COUPON_PACK_ID', 'BIRTHDAY_COUPON_POLICY_ID', 'GRADE_DESC']),
  ],
  'MBR_MEMBER_GRADE_CHANGE_HIST': [
   ('식별', ['MEMBER_GRADE_CHANGE_HIST_ID', 'MEMBER_ID']),
@@ -162,8 +162,9 @@ PHASE_COL[('MBR_CONSENT', 'NOTICE_SENT_AT')] = L2  # 연 1회 통지·2년 재�
 PHASE_COL[('MBR_MEMBER', 'LAST_SAVED_PAYMENT_METHOD_ID')] = '1차 생성 (2차 사용, FK 2차)'
 PHASE_COL[('MBR_MEMBER', 'DEFAULT_DELIVERY_ADDRESS_ID')] = '1차 생성 (2차 사용, FK 2차)'  # 1차-9 B: 배송지 테이블이 2차
 PHASE_COL[('MBR_GRADE', 'BIRTHDAY_COUPON_POLICY_ID')] = '1차 (FK 2차)'
-PHASE_COL[('MBR_GRADE', 'GRADE_COUPON_POLICY_ID')] = '1차 (FK 2차)'
-assert sum(1 for v in PHASE_COL.values() if v.startswith('1차 생성')) == 75  # 기본 배송지 1 (1차-9 B) + C-121 A 72 + C-131 A 1 (C-142 A로 구분 코드는 1차) + C-136 A 1
+PHASE_COL[('MBR_GRADE', 'GRADE_COUPON_PACK_ID')] = '1차 (FK 2차)'  # C-160 A로 이름 바꿈
+PHASE_COL.update({('MBR_GRADE', c): L2 for c in ('MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN')})  # C-161 A, C-162 A: 클레임·선구매는 2차 (C-121 A 방식)
+assert sum(1 for v in PHASE_COL.values() if v.startswith('1차 생성')) == 77  # 기본 배송지 1 (1차-9 B) + C-121 A 72 + C-131 A 1 (C-142 A로 구분 코드는 1차) + C-136 A 1 + 등급 혜택 2 (C-161 A, C-162 A)
 # 코드 값 차수: 컬럼과 차수가 다른 값만 적는다 (없으면 컬럼 차수). 값 목록·CHECK는 컬럼 차수에 만들고, 값을 쓰기 시작하는 차수를 적는다 (C-147 A, 재고 IC-280 B와 같은 방식)
 PHASE_VAL = {('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'ADMIN'): '2차', ('MBR_MEMBER', 'WITHDRAWAL_TYPE_CD', 'DECEASED'): '2차',
              **{('MBR_MEMBER', 'WITHDRAWAL_REASON_CD', r): '2차' for r in ('ADMIN_TERMS_VIOLATION', 'ADMIN_FRAUD', 'ADMIN_IDENTITY_MISUSE')}}  # 직권 탈퇴는 제재와 함께 2차 (C-131 A, C-142 A), 사망 탈퇴는 2차 (C-149 A), 직권 사유는 2차 (C-142 A, C-150 A)

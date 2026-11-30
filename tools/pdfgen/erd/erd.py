@@ -27,7 +27,7 @@ for t in T:  # 컬럼정의서와 같은 순서 (규칙 8)
     t['cols'] = [cm[n] for g, ns in COL_GROUPS[t['t']] for n in ns]
 
 EXT_NOTE = {'ADM_USER': '관리자 도메인', 'SYS_EXTERNAL_VENDOR': '시스템 도메인 (외부 업체 마스터)',
-            'PRD_STYLE_COLOR': '상품 도메인', 'PRD_SKU': '상품 도메인', 'PRD_CATEGORY': '상품 도메인', 'PRM_DISCOUNT_POLICY': '프로모션 도메인'}
+            'PRD_STYLE_COLOR': '상품 도메인', 'PRD_SKU': '상품 도메인', 'PRD_CATEGORY': '상품 도메인', 'PRM_DISCOUNT_POLICY': '프로모션 도메인', 'PRM_COUPON_PACK': '프로모션 도메인'}
 
 def keys(t, c):
     ck = c[6]
