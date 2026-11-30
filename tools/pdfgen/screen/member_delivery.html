@@ -1,0 +1,144 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>회원 배송 조회 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Menlo, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tight td { padding:1px 3px; }
+
+.screen.wide { width: 58%; }
+.grid { width:100%; border-collapse: collapse; font-size: 7.6pt; }
+.grid th, .grid td { border: 1px solid #d5d9df; padding: 2px 4px; }
+.grid th { background: #f1f3f5; }
+.flt { display:flex; flex-wrap:wrap; gap:4px; font-size:8pt; margin-bottom:6px; }
+.flt .in { margin:0; }
+.badge { display:inline-block; font-size:7pt; padding:0 3px; border-radius:2px; background:#e7f5ff; color:#1864ab; }
+.badge.red { background:#fff5f5; color:#c92a2a; }
+.badge.gray { background:#f1f3f5; color:#495057; }
+.tabs { font-size:8pt; border-bottom:1px solid #ccc; margin-bottom:4px; } .tabs b { border-bottom:2px solid #1f4e79; }
+.btn2 { display:inline-block; border:1px solid #1f4e79; color:#1f4e79; font-size:7.5pt; padding:0 5px; border-radius:3px; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; }
+.p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; }
+.p1n { color:#0b5; font-weight:700; }
+</style>
+<style>
+.web { border: 2px solid #333; border-radius: 6px; background: #fff; overflow: hidden; }
+.nav { background: #1b1b1b; color: #fff; padding: 6px 12px; font-size: 8.5pt; font-weight: 700; display: flex; justify-content: space-between; }
+.nav span.r { font-weight: 400; color: #ddd; font-size: 7.5pt; }
+.col { width: 76%; margin: 0 auto; }
+.ttl { background: #f3f3f3; padding: 6px 10px; font-weight: 700; font-size: 9.5pt; }
+.hd { font-size: 11pt; font-weight: 700; margin: 8px 0 6px; } .hd .d { color: #2f6fed; }
+.prog { display: flex; gap: 4px; } .prog div { flex: 1; border-top: 3px solid #2f6fed; font-size: 7.2pt; color: #aaa; padding-top: 2px; } .prog div.on { color: #222; } .prog div.off { border-top-color: #dee2e6; }
+.hr { border-top: 1px solid #e9ecef; margin: 8px 0; }
+.od { display: flex; justify-content: space-between; font-weight: 700; } .od a { font-weight: 400; font-size: 7.5pt; color: #555; text-decoration: underline; }
+.prd { display: flex; gap: 8px; margin: 6px 0; } .prd .thumb { width: 44px; height: 52px; }
+.kv { display: flex; justify-content: space-between; font-size: 8pt; margin: 3px 0; } .kv u { color: #222; }
+.wbtn { border: 1px solid #ced4da; text-align: center; padding: 4px; border-radius: 3px; font-size: 8pt; font-weight: 700; margin: 5px 0; }
+.tl2 { margin: 4px 0 2px 4px; border-left: 2px solid #dee2e6; padding-left: 8px; font-size: 7.8pt; }
+.tl2 div { margin-bottom: 4px; color: #999; } .tl2 div.now { color: #222; font-weight: 700; } .tl2 div span { display: block; font-weight: 400; }
+.faq { display: flex; justify-content: space-between; font-size: 8pt; font-weight: 700; padding: 3px 0; border-bottom: 1px solid #f1f3f5; }
+.tabs2 { display: flex; gap: 4px; font-size: 7.5pt; margin: 4px 0; } .tabs2 span { border: 1px solid #ced4da; border-radius: 10px; padding: 0 6px; } .tabs2 span.on { border-color: #222; font-weight: 700; }
+.box2 { border: 1px dashed #adb5bd; border-radius: 4px; padding: 4px 6px; margin-top: 5px; background: #fcfcfd; font-size: 8pt; }
+.wait { color: #e67700; font-weight: 700; }
+.m1 td { font-size: 7.1pt; } .m1 code { font-size: 6.4pt; } .map td, .map code { overflow-wrap: anywhere; }
+</style></head><body>
+<h1>회원 배송 조회 ① 배송 완료 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 배송 컬럼 정의서(제안, DC-1~DC-63)·주문 정의서(제안) 기준 · 회원 화면(PC 웹, 주문 상품의 [배송 조회]) · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용(사용자 제공 참고 이미지의 구성을 따름) · <span class="b2">2차</span> = 2차 테이블·기능 (1차-9 B)</div>
+<div class="wrap"><div style="width:44%">
+<div class="web"><div class="nav"><span>OUR BRAND</span><span class="r">검색 · 좋아요 · 마이 · 장바구니</span></div>
+<div class="col"><div class="ttl">배송 조회</div>
+ <div class="hd"><span class="n">1</span><span class="d">11.27(금)</span> 상품 배송이 완료되었습니다</div>
+ <div class="prog"><span class="n">2</span><div>배송 시작</div><div>배송 중</div><div class="on">배송 완료</div></div>
+ <div class="hr"></div>
+ <div class="od"><span><span class="n">3</span>26.11.24(화)</span><a>주문 상세</a></div>
+ <div class="prd"><div class="thumb">니트</div><div><span class="n">4</span><b>OUR BRAND</b><div>울 블렌드 라운드 니트</div><div class="muted">블랙 / M · 1개</div><b>109,000원</b></div></div>
+ <div class="hr"></div>
+ <div class="kv"><span><span class="n">5</span>택배사</span><span>CJ대한통운</span></div>
+ <div class="kv"><span><span class="n">6</span>송장 번호</span><u>601234567890 ⧉</u></div>
+ <div class="wbtn"><span class="n">7</span>CJ대한통운 전화하기</div>
+ <div><span class="n">8</span><span class="b2">2차</span></div>
+ <div class="tl2"><div class="now">강남 영업소 · 배송 완료<span>11/27(금) 14:05</span></div><div>강남 영업소 · 배송 출발<span>11/27(금) 08:10</span></div><div>옥천 터미널 · 간선 하차<span>11/26(목) 23:55</span></div><div>성남 영업소 · 집화 완료<span>11/26(목) 19:02</span></div></div>
+ <div class="muted"><span class="n">9</span>· 배송 추적 서비스에서 받은 정보라 실제 배송 현황과 다를 수 있습니다.</div>
+ <div class="wbtn"><span class="n">10</span>더보기 ∧</div>
+ <div class="hr"></div>
+ <div class="faq"><span><span class="n">11</span>일반 배송 상품은 언제 배송되나요?</span><span>∨</span></div>
+ <div class="faq"><span>배송 완료 상품을 받지 못했어요.</span><span>∨</span></div>
+ <div class="faq"><span>배송 조회는 어떻게 하나요?</span><span>∨</span></div>
+ <div class="faq"><span>예약 상품은 언제 배송되나요?</span><span>∨</span></div>
+ <div style="height:6px"></div>
+</div></div>
+<div class="note"><b>한 화면 = 택배 1개:</b> 주문 상품의 [배송 조회]를 누르면 그 상품이 담긴 운송장 하나를 보여 줍니다. 한 상품이 여러 택배로 나뉘었으면(DC-24 B) 다음 쪽처럼 위에 택배 선택이 생깁니다.</div>
+</div><div class="map m1" style="width:56%"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:64%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>안내 문구</td><td>상태는 <code>DLV_WAYBILL.WAYBILL_STATUS_CD</code>, 날짜는 배송 완료면 <code>DELIVERED_AT</code>(상태가 배송 완료면 NOT NULL, CK), 배송 중이면 도착 예정 <code>EXPECTED_DELIVERY_DT</code>(집화 + 일반 2일·도서산간 3일). 도착 보장 주문은 약속한 날 <code>DLV_SHIPMENT_REQUEST.GUARANTEED_ARRIVAL_DT</code></td><td>DC-9 A, DC-26 A, DC-4 A</td></tr>
+<tr><td class="k">2</td><td>진행 3단계</td><td><code>WAYBILL_STATUS_CD</code>를 3단계로 묶어 보임: 배송 시작 = 송장 발번·집화, 배송 중 = 이동 중·배송 출발, 배송 완료 = 배송 완료. 배송 실패·반송·분실은 단계 대신 안내 문구(다음 쪽 ⑯). 묶는 방법은 화면 제안</td><td>운송장 상태 값 11개</td></tr>
+<tr><td class="k">3</td><td>주문일·주문 상세</td><td><code>ORD_ORDER.ORDERED_AT</code>, 링크는 <code>ORDER_NO</code>로 주문 상세</td><td>주문 정의서</td></tr>
+<tr><td class="k">4</td><td>상품</td><td>주문 상품 스냅샷 <code>ORD_ORDER_ITEM.BRAND_NM</code>, <code>STYLE_NM</code>, <code>COLOR_DISPLAY_NM</code>, <code>SIZE_NM</code>, <code>PRODUCT_IMAGE_URL</code>, 수량은 이 택배에 담긴 수 <code>DLV_WAYBILL_ITEM.PACKED_QTY</code>(주문 수량 <code>ORDER_QTY</code>와 다를 수 있음), 금액 <code>ITEM_PAYMENT_AMT</code>. 담긴 상품 찾기: 운송장 상품 → 출고 요청 상품 <code>ORDER_ITEM_ID</code></td><td>주문 스냅샷, DC-5 A</td></tr>
+<tr><td class="k">5</td><td>택배사</td><td><code>DLV_WAYBILL.EXTERNAL_VENDOR_ID</code> → <code>SYS_EXTERNAL_VENDOR</code>의 업체 이름 (공통 테이블, 1차 전에 최소 설계)</td><td>선행 13, 13-6</td></tr>
+<tr><td class="k">6</td><td>송장 번호·복사</td><td><code>DLV_WAYBILL.TRACKING_NO</code>(단독 UK). 송장 취소(<code>INVOICE_CANCELED</code>)·재발번 전 운송장은 보이지 않고 새 운송장을 보임(화면 제안, 재발번 연결은 <code>REISSUED_FROM_WAYBILL_ID</code>)</td><td>선행 13, DC-8 A</td></tr>
+<tr><td class="k">7</td><td>택배사 전화하기</td><td>택배사 고객센터 번호는 <code>SYS_EXTERNAL_VENDOR</code>에 둘 값 <span class="warn">[확인 필요: 공통 설계 때 업체 마스터 컬럼]</span></td><td>공통 최소 설계</td></tr>
+<tr><td class="k">8</td><td>배송 기록 <span class="b2">2차</span></td><td><code>DLV_TRACKING_EVENT</code>: <code>LOCATION_NM</code>, <code>EVENT_OCCURRED_AT</code>. 이벤트 이름(간선 하차 등)은 택배사 코드 <code>COURIER_EVENT_CD</code>를 택배사 코드 대응 공통코드 값의 이름으로 보임(대응 그룹 하나에 택배사 코드를 값으로, <code>ATTR1</code>에 우리 상태). 맨 위(굵게)는 <code>STATUS_APPLIED_YN</code> = Y인 가장 최근 이벤트. 관리자 정정으로 대체된 이벤트는 숨김(화면 제안). 12개월 뒤 파티션 제거 → 그 뒤에는 운송장 일시만</td><td>4-2 B, T-1 C, T-2 B, DC-13 A, DC-14 B, DC-20 B</td></tr>
+<tr><td class="k">9</td><td>안내 문구</td><td>고정 문구 (저장 없음)</td><td>-</td></tr>
+<tr><td class="k">10</td><td>더보기</td><td>이벤트 목록을 <code>EVENT_OCCURRED_AT</code> 역순으로 나눠 읽음 (<code>WAYBILL_ID</code> 인덱스)</td><td>DC-19 A</td></tr>
+<tr><td class="k">11</td><td>자주 묻는 질문</td><td>고객센터(CS) 도메인의 FAQ 내용 (미설계). 배송 테이블과 관계없음</td><td>-</td></tr>
+</table></div></div>
+<h1 class="pg">회원 배송 조회 ② 1차 화면 · 배송 전과 진행 중 안내 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 · 배송 컬럼 정의서(제안, DC-1~DC-63)·주문 정의서(제안) 기준 · 회원 화면(PC 웹) · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능 (1차-9 B)</div>
+<div class="wrap"><div style="width:44%">
+<div class="web"><div class="nav"><span>OUR BRAND</span><span class="r">검색 · 좋아요 · 마이 · 장바구니</span></div>
+<div class="col"><div class="ttl">배송 조회</div>
+ <div class="tabs2"><span class="n">12</span><span class="on">택배 1 · 배송 중</span><span>택배 2 · 송장 발번</span></div>
+ <div class="hd"><span class="d">11.28(토)</span> 도착 예정입니다</div>
+ <div class="prog"><div>배송 시작</div><div class="on">배송 중</div><div class="off">배송 완료</div></div>
+ <div class="hr"></div>
+ <div class="kv"><span>택배사</span><span>CJ대한통운</span></div>
+ <div class="kv"><span>송장 번호</span><u>601234567890 ⧉</u></div>
+ <div class="wbtn"><span class="n">13</span>택배사에서 배송 조회하기</div>
+ <div class="tl2"><span class="n">14</span><div class="now">배송 출발<span>11/27(금) 08:10</span></div><div>집화<span>11/26(목) 19:02</span></div><div>창고 출발<span>11/26(목) 17:40</span></div></div>
+ <div class="hr"></div>
+ <div class="od"><span>26.11.24(화)</span><a>주문 상세</a></div>
+ <div class="prd"><div class="thumb">니트</div><div><b>OUR BRAND</b><div>울 블렌드 라운드 니트</div><div class="muted">블랙 / M · 1개 (이 택배)</div></div></div>
+ <div class="hr"></div>
+ <div class="od"><span>같은 주문의 아직 출고 전인 상품</span></div>
+ <div class="prd"><div class="thumb">코트</div><div><b>OUR BRAND</b><div>울 블렌드 싱글 코트</div><div class="muted">그레이 / L · 1개</div><span class="wait">출고 준비 중</span></div></div>
+ <div class="box2"><span class="n">15</span><b>재고 부족으로 보내 드리기 어렵습니다</b><div class="muted">11-26 09:12 안내 · 환불·교환은 고객센터</div></div>
+ <div class="box2"><span class="n">16</span><span class="wait">출고가 예정보다 늦어지고 있어요</span><div class="muted">11-25 안내</div></div>
+ <div class="box2 muted"><span class="n">17</span>배송 실패·반송 안내 <span class="b2">2차</span> · 부재로 배송하지 못했어요 / 택배가 창고로 돌아가고 있어요</div>
+ <div style="height:6px"></div>
+</div></div>
+<div class="note"><b>1차에는 추적 이벤트가 없습니다</b>(1차-9 B). 1차 화면은 ①의 배송 기록 대신 운송장에 남는 일시만 보여 주고, 자세한 위치는 택배사 조회 화면으로 넘깁니다. 아직 출고 전인 상품은 택배 카드 없이 주문 상품의 상태와 안내만 보입니다.</div>
+</div><div class="map m1" style="width:56%"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:64%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
+<tr><td class="k">12</td><td>택배 선택</td><td>같은 주문의 유효 운송장 목록: <code>DLV_WAYBILL</code>(출고 <code>SHIPMENT_ID</code>로 묶임) ← <code>DLV_SHIPMENT</code> ← 운송장 상품 → 출고 요청 상품 → 주문 상품. 출고 요청 1건이 출고 N건, 출고 1건이 운송장 N개가 될 수 있음</td><td>1-1 B, DC-24 B</td></tr>
+<tr><td class="k">13</td><td>택배사에서 조회</td><td><span class="p1n">1차:</span> 송장번호 <code>TRACKING_NO</code>로 택배사 조회 화면을 엶. 2차에는 ①의 배송 기록을 직접 보임</td><td>1차-9 B</td></tr>
+<tr><td class="k">14</td><td>운송장 일시</td><td><span class="p1n">1차:</span> 운송장의 <code>OUT_FOR_DELIVERY_AT</code>, <code>PICKED_UP_AT</code>, <code>INVOICE_ISSUED_AT</code>와 출고 <code>DLV_SHIPMENT.SHIPPED_AT</code>만 보임. 추적 이벤트 없이 이 일시와 상태를 누가 언제 채우는지(관리자 변경 등)는 배송 확정 검토 때 <span class="warn">[확인 필요]</span></td><td>1차-9 B, 세부 4-11</td></tr>
+<tr><td class="k">15</td><td>공급 곤란 안내</td><td><code>ORD_ORDER_ITEM.SUPPLY_DIFFICULTY_NOTIFIED_AT</code>, <code>SUPPLY_DIFFICULTY_REASON_CD</code>(재고 부족·생산 지연·품질 문제·기타). 결품 수량은 <code>DLV_SHIPMENT_REQUEST_ITEM.OUT_OF_STOCK_QTY</code>. 상품 상태는 <code>ORDER_ITEM_STATUS_CD</code>(고객 문구 "출고 준비 중"은 화면 문구). 통지 발송은 알림, 환급은 클레임. <span class="p1n">1차:</span> 결품 뒤 환불 근거는 주문·결제에서 정할 일 <span class="warn">[확인 필요: 진행메모 1차 범위]</span></td><td>전자상거래법 15조 2항, 재고 IC-219 A</td></tr>
+<tr><td class="k">16</td><td>지연 안내</td><td><code>DLV_SHIPMENT_REQUEST.DELAY_NOTICED_AT</code>(적용 기한을 넘길 것 같아 진행 상황을 알린 마지막 시각). 문구와 발송 기록은 알림 도메인</td><td>DC-25 A, 전자상거래법 15조 3항</td></tr>
+<tr><td class="k">17</td><td>배송 실패·반송 <span class="b2">2차</span></td><td>운송장 상태 <code>DELIVERY_FAILED</code>, <code>RETURNING</code>, <code>RETURNED</code>와 출고 상태 반송 중·반송 완료. 1차 가상 데이터에는 반송 상태를 만들지 않음. 분실·훼손은 배송 사고(2차), 교환·반품은 클레임(2차, 1차-1 A)</td><td>세부 2-8, 재고 IC-96 A, DC-15 A</td></tr>
+</table></div></div>
+</body></html>

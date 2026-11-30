@@ -736,3 +736,13 @@ CONFIRM = [
  ('다른 도메인 FK', '창고·비판매 품목 마스터(WMS), 클레임·클레임 상품(CLM)은 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 클레임은 값 참조(5-1 B).', '`WAREHOUSE_ID`, `FREEBIE_ITEM_ID`, `CLAIM_ID`, `CLAIM_ITEM_ID`'),
  ('택배 집화 가능 여부', '영업일 달력(시스템 도메인)에 컬럼을 더한다 (DC-26 A). 달력 소속(`SYS` / `CMM`)은 주문 1-8 A에서 미정.', '도착 예정일 계산'),
 ]
+
+# 차수 (1차 범위 2026-11-28, 1차-9 B 2026-11-30. 정의서 차수 칸은 확정 칸 옆, 회원·상품·주문·결제·재고와 같은 형식). 차수 표시는 확정이 아니다.
+# 1차 테이블 6개. 1차-9 B로 운임표·택배사 연동 로그·도서산간 기준표·배송 추적 이벤트를 2차로 옮김. 배송 사고도 2차.
+PHASE = {t: '1차' for t in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'DLV_WAYBILL_ITEM', 'DLV_STATUS_HIST')}
+# 1차 테이블 안에서 부모가 2차 이후인 FK: 1차-6 A대로 컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수.
+# 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서 늘 NULL이라(운임 4개 모두 NULL, 도서산간 주문은 막음) "1차 생성 (2차 사용, FK 2차)".
+# 창고 FK(WMS)는 "FK 예정"이라 따로 표시하지 않는다. 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
+PHASE_COL = {('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',
+             ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차 생성 (2차 사용, FK 2차)',
+             ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차 생성 (2차 사용, FK 2차)'}
