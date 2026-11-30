@@ -2,6 +2,7 @@
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from data import CATEGORY_SEED
 from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, JSON_CODES, CONFIRMED_GROUPS, CONFIRMED_TABLES
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
@@ -67,7 +68,7 @@ for i, t in enumerate(T, 1):
 total = sum(len(full_cols(t)) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>상품 도메인 테이블 이름 (검토용)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-86, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-91, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">상품 도메인 결정 1~53에서 나온 테이블 {len(T)}개다 (<code>PRD_</code> {nprd}개, 회원 도메인에 둘 <code>MBR_</code> {nmbr}개). '
         '회원 도메인과 달리 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (공통 컬럼 포함)</b></p>')
@@ -126,13 +127,28 @@ for i, t in enumerate(T, 1):
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
             secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + '<td class="memo"></td></tr>'
         secs += '</table>'
+    if t['t'] == 'PRD_CATEGORY':  # 기준 데이터 (PC-87 A)
+        _n = {lv: sum(1 for r in CATEGORY_SEED if r['CATEGORY_LEVEL_VAL'] == lv) for lv in (1, 2, 3)}
+        _cv = lambda col, v: next((x[1] for x in CODES[col] if x[0] == v), v) if v else ''
+        secs += (f'<h3>기준 데이터 (Flyway 시드, PC-87~PC-91 A) · 대분류 {_n[1]} · 중분류 {_n[2]} · 소분류 {_n[3]} · {len(CATEGORY_SEED)}행</h3>'
+                 '<p>코드는 영문 단어 대문자 snake_case(PC-88 A). 품번 약어는 중분류 행, 고시 품목군과 사이즈 체계는 소분류 행에만 둔다. 확정 칸은 컬럼 검토에서 사용자가 확정하면 체크한다.</p>'
+                 '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:25%"><col style="width:6%"><col style="width:11%"><col style="width:11%"><col style="width:4%"><col style="width:3%"><col style="width:3%"></colgroup>'
+                 '<tr><th>No</th><th>대분류 코드</th><th>중분류 코드</th><th>소분류 코드</th><th>이름</th><th>품번 약어</th><th>고시 품목군</th><th>사이즈 체계</th><th>정렬</th><th>확정</th><th>메모</th></tr>')
+        for k, r in enumerate(CATEGORY_SEED, 1):
+            lv = r['CATEGORY_LEVEL_VAL']
+            _cls = ' class="grp"' if lv == 1 else (' class="cv first"' if lv == 2 else ' class="cv"')
+            secs += (f'<tr{_cls}><td class="n">{i}-S{k}</td>' + ''.join(f'<td class="p">{pn(r.get(c) or "")}</td>' for c in ('LARGE_CATEGORY_CD', 'MIDDLE_CATEGORY_CD', 'SMALL_CATEGORY_CD'))
+                     + f'<td style="padding-left:{(lv-1)*12+4}px">{ln1(r["CATEGORY_NM"], r["CATEGORY_ENGLISH_NM"])}</td><td class="p">{r.get("STYLE_NO_ITEM_CD") or ""}</td>'
+                     f'<td>{il(_cv("ITEM_NOTICE_GROUP_CD", r.get("ITEM_NOTICE_GROUP_CD")))}</td><td>{il(_cv("SIZE_SYSTEM_CD", r.get("SIZE_SYSTEM_CD")))}</td><td class="n">{r["SORT_SN"]}</td>'
+                     + ckcell(False) + '<td class="memo"></td></tr>')
+        secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
 for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>상품 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-86, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-91, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('상품 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

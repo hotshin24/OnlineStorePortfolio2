@@ -73,15 +73,15 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  check=['`SEASON_START_DT <= SEASON_END_DT`'])
 
 table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)', en='Product Management Category (Fixed Three Levels)',
- desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C).',
+ desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터로 이 테이블 아래 표에 두고 Flyway 시드로 적재한다 (컬럼 검토 PC-87 A, PC-89~PC-91 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C).',
  basis='4 A(재선택), 5 C, 3 B, 7 C', pk='대리 PK `SEQ_PRD_CATEGORY`', cache=20, delete='논리 삭제 (마스터). 하위 분류나 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('CATEGORY_ID','상품 관리 분류 고유 식별 번호','Product Category Unique Identifier',ID,'N','','PK','회원 선호 FK가 참조한다 (회원 결정 38-6 B).'),
   ('CATEGORY_LEVEL_VAL','관리 분류 단계 (1 대, 2 중, 3 소)','Category Level Value','NUMBER(1)','N','','CK (1~3)',''),
-  ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR2(10)','N','','UK1','예: `TOP`.'),
-  ('MIDDLE_CATEGORY_CD','중분류 코드','Middle Category Code','VARCHAR2(10)','Y','','UK1','대분류 행은 NULL.'),
-  ('SMALL_CATEGORY_CD','소분류 코드','Small Category Code','VARCHAR2(10)','Y','','UK1','대·중분류 행은 NULL.'),
+  ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR2(10)','N','','UK1','영문 단어 대문자 snake_case, 10자 이내 (PC-88 A). 예: `OUTER`, `TOP`. 값은 아래 기준 데이터.'),
+  ('MIDDLE_CATEGORY_CD','중분류 코드','Middle Category Code','VARCHAR2(10)','Y','','UK1','대분류 행은 NULL. 표기는 대분류와 같다 (PC-88 A). 예: `COAT`.'),
+  ('SMALL_CATEGORY_CD','소분류 코드','Small Category Code','VARCHAR2(10)','Y','','UK1','대·중분류 행은 NULL. 같은 코드가 다른 중분류 아래에 다시 나올 수 있다 (UK는 세 코드 조합, 예: 스커트·원피스의 `MINI`).'),
   ('CATEGORY_NM','관리 분류 한글 이름','Category Korean Name','VARCHAR2(100)','N','','',''),
   ('CATEGORY_ENGLISH_NM','관리 분류 영문 이름','Category English Name','VARCHAR2(200)','N','','',''),
  ]),
@@ -654,6 +654,58 @@ NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 �
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
+
+# 관리 분류 기준 데이터 (Flyway 시드). PC-87 A(정의서에 기준 데이터로 둠), PC-88 A(코드 = 영문 단어 대문자 snake_case, 10자 이내),
+# PC-89 A(대분류 7개), PC-90 A(의류 중·소분류), PC-91 A(신발·가방·패션잡화 중·소분류). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다.
+# 구조: (대 코드, 한글, 영문, 고시 품목군, [(중 코드, 한글, 영문, 품번 약어, 사이즈 체계, [(소 코드, 한글, 영문), ...]), ...])
+CATEGORY_TREE = [
+ ('OUTER', '아우터', 'Outer', 'CLOTHING', [
+  ('COAT', '코트', 'Coat', 'CT', 'TOP_SIZE', [('TRENCH', '트렌치', 'Trench Coat'), ('SINGLE', '싱글 코트', 'Single-Breasted Coat'), ('DOUBLE', '더블 코트', 'Double-Breasted Coat')]),
+  ('JACKET', '재킷', 'Jacket', 'JK', 'TOP_SIZE', [('BLAZER', '블레이저', 'Blazer'), ('LEATHER', '레더 재킷', 'Leather Jacket'), ('DENIM_JK', '데님 재킷', 'Denim Jacket'), ('BLOUSON', '블루종', 'Blouson')]),
+  ('JUMPER', '점퍼·패딩', 'Jumper & Padding', 'JP', 'TOP_SIZE', [('PADDING', '패딩', 'Padded Jacket'), ('PARKA', '파카·야상', 'Parka'), ('ANORAK', '아노락·바람막이', 'Anorak & Windbreaker')]),
+  ('VEST', '베스트', 'Vest', 'VT', 'TOP_SIZE', [('VEST', '베스트', 'Vest')])]),
+ ('TOP', '상의', 'Top', 'CLOTHING', [
+  ('TSHIRT', '티셔츠', 'T-Shirt', 'TS', 'TOP_SIZE', [('SHORT_SLV', '반소매', 'Short-Sleeve T-Shirt'), ('LONG_SLV', '긴소매', 'Long-Sleeve T-Shirt'), ('SLEEVELESS', '민소매', 'Sleeveless Top')]),
+  ('SHIRT', '셔츠·블라우스', 'Shirt & Blouse', 'SH', 'TOP_SIZE', [('SHIRT', '셔츠', 'Shirt'), ('BLOUSE', '블라우스', 'Blouse')]),
+  ('KNIT', '니트', 'Knitwear', 'KN', 'TOP_SIZE', [('PULLOVER', '풀오버', 'Pullover'), ('CARDIGAN', '카디건', 'Cardigan'), ('KNIT_VEST', '니트 베스트', 'Knit Vest')]),
+  ('SWEAT', '스웨트', 'Sweatwear', 'SW', 'TOP_SIZE', [('SWEATSHIRT', '맨투맨', 'Sweatshirt'), ('HOODIE', '후드', 'Hoodie')])]),
+ ('BOTTOM', '하의', 'Bottom', 'CLOTHING', [
+  ('PANTS', '팬츠', 'Pants', 'PT', 'BOTTOM_SIZE', [('SLACKS', '슬랙스', 'Slacks'), ('WIDE_PANTS', '와이드 팬츠', 'Wide Pants'), ('JOGGER', '조거', 'Jogger Pants'), ('SHORTS', '반바지', 'Shorts')]),
+  ('DENIM', '데님', 'Denim Pants', 'DP', 'WAIST_SIZE', [('STRAIGHT', '스트레이트', 'Straight Denim'), ('WIDE_DENIM', '와이드 데님', 'Wide Denim'), ('SKINNY', '스키니', 'Skinny Denim')]),
+  ('SKIRT', '스커트', 'Skirt', 'SK', 'BOTTOM_SIZE', [('MINI', '미니', 'Mini Skirt'), ('MIDI', '미디', 'Midi Skirt'), ('LONG', '롱', 'Long Skirt')])]),
+ ('DRESS', '원피스·점프슈트', 'Dress & Jumpsuit', 'CLOTHING', [
+  ('ONEPIECE', '원피스', 'Dress', 'OP', 'TOP_SIZE', [('MINI', '미니', 'Mini Dress'), ('MIDI', '미디', 'Midi Dress'), ('LONG', '롱', 'Long Dress')]),
+  ('JUMPSUIT', '점프슈트', 'Jumpsuit', 'JS', 'TOP_SIZE', [('JUMPSUIT', '점프슈트', 'Jumpsuit')])]),
+ ('SHOES', '신발', 'Shoes', 'SHOES', [
+  ('SNEAKERS', '스니커즈', 'Sneakers', 'SN', 'SHOE_SIZE', [('LOW_TOP', '로우탑', 'Low-Top Sneakers'), ('HIGH_TOP', '하이탑', 'High-Top Sneakers'), ('RUNNING', '러닝화', 'Running Shoes')]),
+  ('FORMAL', '구두·로퍼', 'Dress Shoes & Loafers', 'FS', 'SHOE_SIZE', [('LOAFER', '로퍼', 'Loafers'), ('DERBY', '더비·옥스퍼드', 'Derby & Oxford'), ('PUMPS', '펌프스', 'Pumps')]),
+  ('BOOTS', '부츠', 'Boots', 'BT', 'SHOE_SIZE', [('ANKLE', '앵클 부츠', 'Ankle Boots'), ('LONG', '롱 부츠', 'Long Boots')]),
+  ('SANDALS', '샌들·슬리퍼', 'Sandals & Slippers', 'SD', 'SHOE_SIZE', [('SANDAL', '샌들', 'Sandals'), ('SLIPPER', '슬리퍼', 'Slippers'), ('MULE', '뮬', 'Mules')])]),
+ ('BAG', '가방', 'Bag', 'BAG', [
+  ('SHOULDER', '숄더·크로스', 'Shoulder & Crossbody Bag', 'SB', 'FREE_SIZE', [('SHOULDER', '숄더백', 'Shoulder Bag'), ('CROSS', '크로스백', 'Crossbody Bag')]),
+  ('TOTE', '토트', 'Tote Bag', 'TB', 'FREE_SIZE', [('TOTE', '토트백', 'Tote Bag')]),
+  ('BACKPACK', '백팩', 'Backpack', 'BP', 'FREE_SIZE', [('BACKPACK', '백팩', 'Backpack')])]),
+ ('ACC', '패션잡화', 'Fashion Accessories', 'FASHION_ACCESSORY', [
+  ('HAT', '모자', 'Hat', 'HT', 'FREE_SIZE', [('BALL_CAP', '볼캡', 'Ball Cap'), ('BUCKET', '버킷햇', 'Bucket Hat'), ('BEANIE', '비니', 'Beanie')]),
+  ('BELT', '벨트', 'Belt', 'BL', 'FREE_SIZE', [('BELT', '벨트', 'Belt')]),
+  ('SCARF', '머플러·스카프', 'Muffler & Scarf', 'MF', 'FREE_SIZE', [('MUFFLER', '머플러', 'Muffler'), ('SCARF', '스카프', 'Scarf')]),
+  ('GLOVES', '장갑', 'Gloves', 'GL', 'FREE_SIZE', [('GLOVES', '장갑', 'Gloves')])]),
+]
+# 행 목록 (트리 순서, 정렬 순서는 형제 안 순번). 테스트 데이터와 정의서가 함께 읽는다.
+CATEGORY_SEED = []
+for _li, (_l, _lk, _le, _nt, _ms) in enumerate(CATEGORY_TREE, 1):
+    CATEGORY_SEED.append(dict(CATEGORY_LEVEL_VAL=1, LARGE_CATEGORY_CD=_l, CATEGORY_NM=_lk, CATEGORY_ENGLISH_NM=_le, SORT_SN=_li))
+    for _mi, (_m, _mk, _me, _ab, _sz, _ss) in enumerate(_ms, 1):
+        CATEGORY_SEED.append(dict(CATEGORY_LEVEL_VAL=2, LARGE_CATEGORY_CD=_l, MIDDLE_CATEGORY_CD=_m, CATEGORY_NM=_mk, CATEGORY_ENGLISH_NM=_me, STYLE_NO_ITEM_CD=_ab, SORT_SN=_mi))
+        for _si, (_s, _sk, _se) in enumerate(_ss, 1):
+            CATEGORY_SEED.append(dict(CATEGORY_LEVEL_VAL=3, LARGE_CATEGORY_CD=_l, MIDDLE_CATEGORY_CD=_m, SMALL_CATEGORY_CD=_s, CATEGORY_NM=_sk, CATEGORY_ENGLISH_NM=_se,
+                                      ITEM_NOTICE_GROUP_CD=_nt, SIZE_SYSTEM_CD=_sz, SORT_SN=_si))
+def category_id(l, m=None, s=None):  # 시드 순서대로 1부터 매긴 가상 ID (테스트 데이터용)
+    return 1 + next(i for i, r in enumerate(CATEGORY_SEED) if (r['LARGE_CATEGORY_CD'], r.get('MIDDLE_CATEGORY_CD'), r.get('SMALL_CATEGORY_CD')) == (l, m, s))
+_ck = [(r['LARGE_CATEGORY_CD'], r.get('MIDDLE_CATEGORY_CD'), r.get('SMALL_CATEGORY_CD')) for r in CATEGORY_SEED]
+assert len(set(_ck)) == len(_ck) and all(len(x or '') <= 10 for k in _ck for x in k)
+_ab = [r['STYLE_NO_ITEM_CD'] for r in CATEGORY_SEED if r['CATEGORY_LEVEL_VAL'] == 2]
+assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서 겹치면 안 된다
 
 CONFIRM = [
  ('테이블 이름', '18개 모두 후보. 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
