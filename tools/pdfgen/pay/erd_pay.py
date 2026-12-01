@@ -28,7 +28,7 @@ for t in O.T:
         pks = [x for x in _cols(t) if re.search(r'\bPK\d*\b', x[6])]
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
-REF = [('PAY_PAYMENT', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_REFUND_REQUEST', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_PAYMENT_CANCEL', 'CLAIM_ID', 'CLM_CLAIM')]
+REF = [('PAY_PAYMENT_SUPPLEMENT', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_REFUND_REQUEST', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_PAYMENT_CANCEL', 'CLAIM_ID', 'CLM_CLAIM')]
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
@@ -69,12 +69,14 @@ POS = {
     'ORD_ORDER': (-260, 420, SW, SH), 'ORD_ORDER_CHANGE_HIST': (-260, 620, SW, SH), 'CLM_CLAIM': (-260, 820, SW, SH),
     'MBR_MEMBER': (-260, 1180, SW, SH), 'ADM_USER': (2540, 720, SW, SH),
     # 결제·환불, 증빙, 분쟁
-    'PAY_TAX_INVOICE': (300, 250, SW, SH), 'PAY_PAYMENT': (300, 420, 360, 90), 'PAY_REFUND_REQUEST': (300, 720, SW, SH),
+    'PAY_TAX_INVOICE': (300, 250, SW, SH), 'PAY_PAYMENT': (300, 420, 360, 90), 'PAY_REFUND_REQUEST': (300, 900, SW, SH),
+    # 결제와 1:1 (PYC-87 B): 결제 바로 아래
+    'PAY_PAYMENT_METHOD_DETAIL': (300, 570, SW, SH), 'PAY_PAYMENT_SUPPLEMENT': (300, 690, SW, SH),
     'PAY_CASH_RECEIPT': (860, 250, SW, SH), 'PAY_PAYMENT_CANCEL': (860, 560, 360, 90),
     'PAY_CHARGEBACK_EVIDENCE_FILE': (1420, 250, SW, SH), 'PAY_CHARGEBACK': (1420, 420, SW, SH),
     # 적립금·예치금
-    'PAY_POINT_LEDGER': (300, 1060, SW, SH), 'PAY_POINT_DEDUCTION': (860, 1060, SW, SH),
-    'PAY_DEPOSIT_LEDGER': (300, 1260, SW, SH), 'PAY_DEPOSIT_DEDUCTION': (860, 1260, SW, SH), 'PAY_DEPOSIT_WITHDRAWAL_REQUEST': (300, 1440, SW, SH),
+    'PAY_POINT_LEDGER': (300, 1060, SW, SH),
+    'PAY_DEPOSIT_LEDGER': (300, 1260, SW, SH), 'PAY_DEPOSIT_WITHDRAWAL_REQUEST': (300, 1440, SW, SH),
     # 연동·대사·감시
     'PAY_PG_INCIDENT': (1980, 720, SW, SH), 'PAY_RECONCILIATION_MISMATCH': (1980, 880, SW, SH), 'PAY_RECONCILIATION_RUN': (1980, 1040, SW, SH),
     'PAY_PG_API_LOG': (1420, 880, SW, SH), 'PAY_PG_WEBHOOK_INBOX': (1420, 1040, SW, SH), 'PAY_PG_METRIC_5MIN': (1420, 1200, SW, SH),
@@ -85,15 +87,16 @@ POS = {
 ROUTE = {
     ('PAY_POINT_LEDGER', 'PAY_POINT_LEDGER'): ([(396, 1025), (524, 1025)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     ('PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_LEDGER'): ([(396, 1225), (524, 1225)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
-    # 차감 기록은 원장 두 행(차감한 원장, 차감된 적립·입금 건)을 잇는 교차 테이블이라 FK 선 두 개를 위아래로 나눠 그린다 (합치면 선이 짧아 까마귀발이 이름에 가린다)
-    ('PAY_POINT_DEDUCTION', 'PAY_POINT_LEDGER', 'DEDUCTING_POINT_LEDGER_ID'): ([], 'exitX=0;exitY=0.3;entryX=1;entryY=0.3;', -10),
-    ('PAY_POINT_DEDUCTION', 'PAY_POINT_LEDGER', 'ACCRUAL_POINT_LEDGER_ID'): ([], 'exitX=0;exitY=0.7;entryX=1;entryY=0.7;', 10),
-    ('PAY_DEPOSIT_DEDUCTION', 'PAY_DEPOSIT_LEDGER', 'DEDUCTING_DEPOSIT_LEDGER_ID'): ([], 'exitX=0;exitY=0.3;entryX=1;entryY=0.3;', -10),
-    ('PAY_DEPOSIT_DEDUCTION', 'PAY_DEPOSIT_LEDGER', 'CREDIT_DEPOSIT_LEDGER_ID'): ([], 'exitX=0;exitY=0.7;entryX=1;entryY=0.7;', 10),
     ('PAY_PAYMENT_CANCEL', 'CLM_CLAIM'): ([(1040, 870)], 'exitX=0.5;exitY=1;entryX=1;entryY=0.85;'),
     ('PAY_CASH_RECEIPT', 'PAY_CASH_RECEIPT'): ([(1110, 220), (1220, 220), (1220, 279)], 'exitX=0.78;exitY=0;entryX=1;entryY=0.5;'),
     ('PAY_TAX_INVOICE', 'PAY_TAX_INVOICE'): ([(550, 220), (660, 220), (660, 279)], 'exitX=0.78;exitY=0;entryX=1;entryY=0.5;'),
     ('PAY_CHARGEBACK', 'ADM_USER'): ([(1900, 449), (1900, 700), (2700, 700)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),
+    ('PAY_PAYMENT_METHOD_DETAIL', 'PAY_PAYMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.444;entryY=1;'),
+    ('PAY_PAYMENT_SUPPLEMENT', 'PAY_PAYMENT'): ([(640, 719)], 'exitX=1;exitY=0.5;entryX=0.944;entryY=1;'),
+    ('PAY_REFUND_REQUEST', 'ORD_ORDER'): ([(240, 944), (240, 470)], 'exitX=0;exitY=0.75;entryX=1;entryY=0.86;', (0.75, -10)),
+    ('PAY_REFUND_REQUEST', 'ORD_ORDER_CHANGE_HIST'): ([(110, 914), (110, 670)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.86;', (-0.6, 0)),
+    ('PAY_PAYMENT_SUPPLEMENT', 'ORD_ORDER_CHANGE_HIST'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.62;', (0.2, -10)),
+    ('PAY_PAYMENT_CANCEL', 'ORD_ORDER_CHANGE_HIST'): ([(700, 646), (700, 640)], 'exitX=0;exitY=0.95;entryX=1;entryY=0.35;', (0.6, -8)),
     ('PAY_PAYMENT', 'ADM_USER'): ([(606, 395), (2800, 395)], 'exitX=0.85;exitY=0;entryX=0.8125;entryY=0;'),
     ('PAY_PAYMENT_CANCEL', 'ADM_USER'): ([(2600, 627)], 'exitX=1;exitY=0.75;entryX=0.1875;entryY=0;'),
 }

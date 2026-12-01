@@ -380,10 +380,10 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
 
 # =========================================================== 2. 적립금·예치금
 table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en='Point Ledger',
- desc='적립금 증감 1건당 1행. 적립 행이 곧 적립 건이고 남은 금액과 유효기한을 가진다. 잔액 컬럼은 두지 않고 남은 금액 합계로 계산한다 (12-5 C).',
- basis='선행 15, 1-2 A, 7-4 A, 12-1 A, 12-3 A, 12-4 A(질문 2), 12-5 C, 주문 1-4 A·6-8 A·OC-26 A',
+ desc='적립금 증감 1건당 1행. 적립 행이 곧 적립 건이고 남은 금액과 유효기한을 가진다. 잔액 컬럼은 두지 않고 남은 금액 합계로 계산한다 (12-5 C). 차감 행은 어느 적립 건에서 뺐는지를 차감 내역 JSON에 담는다 (PYC-94 C).',
+ basis='선행 15, 1-2 A, 7-4 A, 12-1 A, 12-3 A, 12-4 A(질문 2), 12-5 C, 주문 1-4 A·6-8 A·OC-26 A, 컬럼 검토 PYC-94 C',
  pk='대리 PK `SEQ_PAY_POINT_LEDGER`', cache='[확인 필요: 컬럼 검토 질문, 11-3 목록에 없음]',
- delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 5년이 지난 건을 차감 기록과 함께 나눠서 DELETE (12-4 A)',
+ delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 5년이 지난 건을 나눠서 DELETE. 사용 행은 차감 내역의 건이 모두 지워질 때 함께 지운다 (12-4 A, PYC-94 C) [제안]',
  part='없음 (행별 기한, 12-4 A)', keep='마지막 변동 + 5년 (정책값). 개인정보 없음',
  cols=[
  ('식별', [
@@ -394,7 +394,7 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
   cd('POINT_TRANSACTION_TYPE_CD','적립금 거래 유형 코드','Point Transaction Type Code',desc='유형별 부호를 CHECK로 검사한다 (12-1 A, 12-3 A).',n=30),
   cd('POINT_LEDGER_STATUS_CD','적립금 원장 상태 코드','Point Ledger Status Code',desc='예정·확정·취소 (선행 15).'),
   amt('POINT_AMT','적립금 증감 금액 (부호 있음)','Signed Point Amount',ck='CK (유형별 부호)',d='',desc='적립·복원은 +, 사용·소멸·회수는 −.'),
-  cd('POINT_KIND_CD','적립금 종류 코드','Point Kind Code','Y','구매 적립(자기적립마일리지) / 기타. 적립 행은 NOT NULL, 차감 행은 차감 기록으로 안다 (주문 OC-26 A).'),
+  cd('POINT_KIND_CD','적립금 종류 코드','Point Kind Code','Y','구매 적립(자기적립마일리지) / 기타. 적립 행은 NOT NULL, 차감 행은 차감 내역 JSON의 적립 건으로 안다 (주문 OC-26 A).'),
   cd('POINT_ACCRUAL_REASON_CD','적립 사유 코드','Point Accrual Reason Code','Y','적립 행만. [확인 필요: 프로모션 도메인 적립 정책과 맞춤]',30),
   ('TRANSACTION_DESC','고객 표시 거래 내용','Customer-Facing Transaction Description','VARCHAR2(200)','Y','','','적립금 내역 화면 문구.'),
  ]),
@@ -406,6 +406,13 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
   ('CONFIRMED_AT','확정 일시','Confirmed At',TS,'Y','','','예정 적립이 구매 확정으로 확정된 일시 (주문 6-8 A).'),
   ('CANCELED_AT','취소 일시','Canceled At',TS,'Y','','',''),
  ]),
+ ('차감 내역', [
+  ('POINT_DEDUCTION_JSON','적립금 차감 내역 (적립 건별)','Point Deduction Detail by Accrual','JSON','Y','','CK (차감 행만 NOT NULL)',
+   '사용·소멸·확정 적립 회수·이동 보냄 행이 어느 적립 건에서 얼마를 뺐는지. 항목 = 적립 건 원장 ID, 차감 금액, 복원 금액 '
+   '(`[{"accrualLedgerId": 101, "deductedAmt": 2000, "restoredAmt": 0}]`, 키 이름은 제안). 차감 기록 테이블 대신 둔다 (PYC-94 C, 12-1 A 변경). '
+   '반품 복원은 해당 항목의 복원 금액을 늘리고 원래 적립 건의 남은 금액을 같은 트랜잭션에서 늘린다 (12-3 A). '
+   '건 ID가 같은 회원의 적립 행인지, 차감 금액 > 0, 0 ≤ 복원 ≤ 차감, 차감 합 = −`POINT_AMT`는 애플리케이션 검사 + 매일 대사 (7-4 A, PYC-94 재확인 A).'),
+ ]),
  ('원인', [
   ref('ORDER_ID','관련 주문 식별 번호','Related Order Identifier',desc='주문 파티션 제거를 막지 않게 FK를 걸지 않는다 (11-1 A).'),
   ref('ORDER_ITEM_ID','관련 주문 상품 식별 번호','Related Order Item Identifier',desc='상품별 적립·사용 배분과 맞춘다 (7-4 A).'),
@@ -415,29 +422,15 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
  ],
  idx=['IX `IX_PAY_POINT_LEDGER_MEMBER_ID_EXPIRES_DT` (함수 기반: 확정이고 남은 금액 > 0인 적립 행만, 차감·소멸·잔액 계산, 12-1 A, 12-5 C)',
       'IX `IX_PAY_POINT_LEDGER_MEMBER_ID` (FK, 내역 조회 `MEMBER_ID, CREATED_AT`), `IX_PAY_POINT_LEDGER_ORDER_ID`, `IX_PAY_POINT_LEDGER_ORDER_ITEM_ID`, `IX_PAY_POINT_LEDGER_CLAIM_ID`',
-      'IX 삭제 대상 (함수 기반: 남은 금액 0인 적립 행만 `UPDATED_AT`, 12-4 A)'],
+      'IX 삭제 대상 (함수 기반: 남은 금액 0인 적립 행만 `UPDATED_AT`, 12-4 A)',
+      'IX `IX_PAY_POINT_LEDGER_DEDUCTION_ACCRUAL` 멀티밸류 (`POINT_DEDUCTION_JSON`의 `accrualLedgerId`): 이 적립 건을 차감한 행 찾기 (반품 복원, 건별 대사, 삭제 대상, PYC-94 C, `CREATE MULTIVALUE INDEX`, 21c. [확인 필요: 21c XE에서 JSON 타입 컬럼의 멀티밸류 인덱스 시험]) [제안]'],
  check=['적립 행(`ACCRUAL`, `RESTORE_REISSUE`, `MOVE_IN`)만 `REMAINING_AMT`, `EXPIRES_DT`, `POINT_KIND_CD` NOT NULL. 나머지는 NULL',
-        '유형별 부호: 적립·복원·이동 받음 > 0, 사용·소멸·적립 취소·회수·이동 보냄 < 0. 조정은 0이 아님'])
-
-table(t='PAY_POINT_DEDUCTION', ko='적립금 차감 기록 (차감 행 × 적립 건)', en='Point Deduction Allocation',
- desc='사용·소멸·회수 행이 어느 적립 건에서 얼마를 뺐는지. 반품 복원은 이 기록을 따라 원래 적립 건으로 되돌린다 (12-3 A).',
- basis='선행 15, 12-1 A, 12-3 A', pk='복합 PK (`DEDUCTING_POINT_LEDGER_ID`, `ACCRUAL_POINT_LEDGER_ID`)', cache='없음 (시퀀스 없음)',
- delete='원장 행과 함께 나눠서 DELETE (12-4 A)', part='없음', keep='원장과 같음',
- cols=[
- ('식별', [
-  fk('DEDUCTING_POINT_LEDGER_ID','차감한 원장 식별 번호','Deducting Ledger Identifier','PAY_POINT_LEDGER','N','PK',''),
-  fk('ACCRUAL_POINT_LEDGER_ID','차감된 적립 건 식별 번호','Deducted Accrual Ledger Identifier','PAY_POINT_LEDGER','N','PK',''),
- ]),
- ('금액', [
-  amt('DEDUCTED_AMT','차감 금액','Deducted Amount',ck='CK (> 0)',d=''),
-  amt('RESTORED_AMT','복원 금액','Restored Amount',ck='CK (0 ~ DEDUCTED_AMT)',desc='반품으로 원래 적립 건에 되돌린 금액. [확인 필요: 컬럼 검토 질문, 복원을 이 컬럼으로 할지 음수 행으로 할지 (12-3 A)]'),
- ]),
- ],
- idx=['IX `IX_PAY_POINT_DEDUCTION_ACCRUAL_POINT_LEDGER_ID` (FK, 적립 건별 차감 합계 대사)'])
+        '유형별 부호: 적립·복원·이동 받음 > 0, 사용·소멸·적립 취소·회수·이동 보냄 < 0. 조정은 0이 아님',
+        '`POINT_DEDUCTION_JSON` NOT NULL ⇔ 유형이 `USE`, `EXPIRATION`, `ACCRUAL_CLAWBACK`, `MOVE_OUT` (PYC-94 C. 회수·이동 보냄과 음수 조정의 포함 여부는 [제안])'])
 
 table(t='PAY_DEPOSIT_LEDGER', ko='예치금 원장 (입금 행 = 입금 건)', en='Deposit Ledger',
- desc='예치금 증감 1건당 1행. 입금 행이 곧 입금 건이고 출처와 남은 금액을 가진다. 출금은 현금성 입금 건에서만, 사용은 카드성부터 차감한다 (12-2 A).',
- basis='선행 15, 1-2 A, 4-4 A, 5-5 A, 5-7 A, 7-4 A, 12-2 A, 12-4 A, 12-5 C',
+ desc='예치금 증감 1건당 1행. 입금 행이 곧 입금 건이고 출처와 남은 금액을 가진다. 출금은 현금성 입금 건에서만, 사용은 카드성부터 차감한다 (12-2 A). 차감 행은 어느 입금 건에서 뺐는지를 차감 내역 JSON에 담는다 (PYC-94 C).',
+ basis='선행 15, 1-2 A, 4-4 A, 5-5 A, 5-7 A, 7-4 A, 12-2 A, 12-4 A, 12-5 C, 컬럼 검토 PYC-94 C',
  pk='대리 PK `SEQ_PAY_DEPOSIT_LEDGER`', cache='[확인 필요: 컬럼 검토 질문, 11-3 목록에 없음]',
  delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 5년이 지난 건만 나눠서 DELETE (12-4 A)',
  part='없음 (예치금은 유효기한이 없음, 12-4 A)', keep='마지막 변동 + 5년 (정책값). 개인정보 없음',
@@ -457,6 +450,11 @@ table(t='PAY_DEPOSIT_LEDGER', ko='예치금 원장 (입금 행 = 입금 건)', e
   amt('REMAINING_AMT','입금 건 남은 금액','Credit Remaining Amount',null='Y',d='',ck='CK (0 ~ DEPOSIT_AMT)',desc='입금 행만.'),
   fk('ORIGINAL_DEPOSIT_LEDGER_ID','취소 대상 원장 식별 번호','Original Ledger Identifier for Cancellation','PAY_DEPOSIT_LEDGER','Y','',''),
  ]),
+ ('차감 내역', [
+  ('DEPOSIT_DEDUCTION_JSON','예치금 차감 내역 (입금 건별)','Deposit Deduction Detail by Credit','JSON','Y','','CK (차감 행만 NOT NULL)',
+   '사용·출금·과다 환불 회수·이동 보냄 행이 어느 입금 건에서 얼마를 뺐는지. 항목 구조는 적립금 원장과 같다(`creditLedgerId`, `deductedAmt`, `restoredAmt`, 키 이름은 제안). '
+   '차감 기록 테이블 대신 둔다 (PYC-94 C). 출금 실패·사용 취소는 이 내역을 따라 같은 입금 건으로 되돌린다 (12-4 A). 출금 항목의 건은 현금성 입금 건이어야 한다(애플리케이션 검사, 12-2 A).'),
+ ]),
  ('원인', [
   ref('PAYMENT_ID','관련 결제 식별 번호','Related Payment Identifier',desc='결제 파티션 제거를 막지 않게 FK 없음 (11-1 A).'),
   ref('PAYMENT_CANCEL_ID','입금 원인 결제 취소 식별 번호','Credit Source Payment Cancellation Identifier',desc='예치금 환불(5-5 A), 과다 환불 회수(5-7 A). FK 없음.'),
@@ -468,29 +466,15 @@ table(t='PAY_DEPOSIT_LEDGER', ko='예치금 원장 (입금 행 = 입금 건)', e
  ]),
  ],
  idx=['IX `IX_PAY_DEPOSIT_LEDGER_MEMBER_ID_SOURCE` (함수 기반: 남은 금액 > 0인 입금 행만 (`MEMBER_ID`, `DEPOSIT_SOURCE_TYPE_CD`), 12-5 C)',
-      'IX `IX_PAY_DEPOSIT_LEDGER_MEMBER_ID` (FK), `IX_PAY_DEPOSIT_LEDGER_PAYMENT_CANCEL_ID`, `IX_PAY_DEPOSIT_LEDGER_ORDER_ID`, `IX_PAY_DEPOSIT_LEDGER_DEPOSIT_WITHDRAWAL_REQUEST_ID` (FK)'],
+      'IX `IX_PAY_DEPOSIT_LEDGER_MEMBER_ID` (FK), `IX_PAY_DEPOSIT_LEDGER_PAYMENT_CANCEL_ID`, `IX_PAY_DEPOSIT_LEDGER_ORDER_ID`, `IX_PAY_DEPOSIT_LEDGER_DEPOSIT_WITHDRAWAL_REQUEST_ID` (FK)',
+      'IX `IX_PAY_DEPOSIT_LEDGER_DEDUCTION_CREDIT` 멀티밸류 (`DEPOSIT_DEDUCTION_JSON`의 `creditLedgerId`): 이 입금 건을 차감한 행 찾기 (출금 실패 복원, 건별 대사, PYC-94 C, `CREATE MULTIVALUE INDEX`, 21c. [확인 필요: 21c XE에서 JSON 타입 컬럼의 멀티밸류 인덱스 시험]) [제안]'],
  check=['입금 행(`CREDIT`, `MOVE_IN`)만 `REMAINING_AMT`, `DEPOSIT_SOURCE_TYPE_CD`, `DEPOSIT_CREDIT_REASON_CD` NOT NULL',
-        '`WITHDRAWAL`, `WITHDRAWAL_CANCEL`이면 `DEPOSIT_WITHDRAWAL_REQUEST_ID` NOT NULL', '유형별 부호 (적립금 원장과 같은 방식)'])
-
-table(t='PAY_DEPOSIT_DEDUCTION', ko='예치금 차감 기록 (차감 행 × 입금 건)', en='Deposit Deduction Allocation',
- desc='사용·출금 행이 어느 입금 건에서 얼마를 뺐는지. 출금 실패·사용 취소는 이 기록을 따라 같은 입금 건으로 되돌린다 (12-4 A).',
- basis='선행 15, 12-2 A, 12-4 A', pk='복합 PK (`DEDUCTING_DEPOSIT_LEDGER_ID`, `CREDIT_DEPOSIT_LEDGER_ID`)', cache='없음 (시퀀스 없음)',
- delete='원장 행과 함께 나눠서 DELETE', part='없음', keep='원장과 같음',
- cols=[
- ('식별', [
-  fk('DEDUCTING_DEPOSIT_LEDGER_ID','차감한 원장 식별 번호','Deducting Ledger Identifier','PAY_DEPOSIT_LEDGER','N','PK',''),
-  fk('CREDIT_DEPOSIT_LEDGER_ID','차감된 입금 건 식별 번호','Deducted Credit Ledger Identifier','PAY_DEPOSIT_LEDGER','N','PK',''),
- ]),
- ('금액', [
-  amt('DEDUCTED_AMT','차감 금액','Deducted Amount',ck='CK (> 0)',d=''),
-  amt('RESTORED_AMT','복원 금액','Restored Amount',ck='CK (0 ~ DEDUCTED_AMT)',desc='적립금 차감 기록과 같은 방식.'),
- ]),
- ],
- idx=['IX `IX_PAY_DEPOSIT_DEDUCTION_CREDIT_DEPOSIT_LEDGER_ID` (FK)'])
+        '`WITHDRAWAL`, `WITHDRAWAL_CANCEL`이면 `DEPOSIT_WITHDRAWAL_REQUEST_ID` NOT NULL', '유형별 부호 (적립금 원장과 같은 방식)',
+        '`DEPOSIT_DEDUCTION_JSON` NOT NULL ⇔ 유형이 `USE`, `WITHDRAWAL`, `OVER_REFUND_RECOVERY`, `MOVE_OUT` (PYC-94 C. 회수·이동 보냄의 포함 여부는 [제안])'])
 
 table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Deposit Withdrawal Request',
- desc='예치금을 계좌로 돌려받는 요청 1건당 1행. 요청 순간 원장에서 차감하고, 실패하면 출금 취소 행으로 되돌린다 (12-4 A). 이체 실행과 회사 계좌 내역은 정산 도메인.',
- basis='선행 15, 12-2 A, 12-4 A, 8-3 B, 8-6 A, 회원 28-7·43-2 C', pk='대리 PK `SEQ_PAY_DEPOSIT_WITHDRAWAL_REQUEST`', cache=20,
+ desc='예치금을 계좌로 돌려받는 요청 1건당 1행. 요청 순간 원장에서 차감하고, 최종 실패·취소 때만 출금 취소 행으로 되돌린다 (12-4 A). 일시 오류의 재시도와 결과 미확정 조회는 차감을 유지한 채 요청·이체 중 상태에서 한다 (PYC-95 A). 이체 실행과 회사 계좌 내역은 정산 도메인.',
+ basis='선행 15, 12-2 A, 12-4 A, 8-3 B, 8-6 A, 회원 28-7·43-2 C, 컬럼 검토 PYC-95 A', pk='대리 PK `SEQ_PAY_DEPOSIT_WITHDRAWAL_REQUEST`', cache=20,
  delete='삭제하지 않음 (거래). 개인정보는 파기 예정일에 NULL, 행은 원장 보관과 같은 기준으로 삭제', part='없음',
  keep='개인정보: 완료일 + 5년 (8-6 A)', pii=True,
  cols=[
@@ -505,9 +489,9 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('REQUESTED_AT','출금 요청 일시','Withdrawal Requested At',TS,'N','SYSTIMESTAMP','',''),
   ('TRANSFER_STARTED_AT','이체 시작 일시','Transfer Started At',TS,'Y','','',''),
   ('COMPLETED_AT','출금 완료 일시','Withdrawal Completed At',TS,'Y','','',''),
-  ('FAILED_AT','출금 실패 일시','Withdrawal Failed At',TS,'Y','','',''),
-  ('FAILURE_REASON_CN','출금 실패 사유','Withdrawal Failure Reason','VARCHAR2(500)','Y','','',''),
-  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','NUMBER(3)','N','0','CK (>= 0)',''),
+  ('FAILED_AT','출금 최종 실패 일시','Withdrawal Final Failure At',TS,'Y','','','최종 실패로 끝날 때만 (PYC-95 A).'),
+  ('FAILURE_REASON_CN','출금 실패 사유','Withdrawal Failure Reason','VARCHAR2(500)','Y','','','마지막 실패 사유. 일시 오류로 재시도할 때도 덮어쓴다 [제안].'),
+  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','NUMBER(3)','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
   ('TRANSFER_REFERENCE_NO','이체 참조 번호 (정산 도메인)','Transfer Reference Number (Settlement Domain)','VARCHAR2(50)','Y','','','출금 내역 대사(7-4 A)에 쓴다.'),
  ]),
  ('출금 계좌', [
@@ -518,8 +502,9 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('ACCOUNT_VERIFIED_AT','계좌 1원 인증 확인 일시 (복사)','Account One-Won Verification At (Copied)',TS,'Y','','','회원의 인증 완료 일시를 복사 (회원 43-2 C).'),
  ]),
  ],
- idx=['IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_MEMBER_ID` (FK)', 'IX 처리 대상 (함수 기반: 상태 `REQUESTED`·`FAILED`인 행만)', 'IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_PII_RETENTION_END_DT`'],
- check=['상태 `COMPLETED`이면 `COMPLETED_AT` NOT NULL, `FAILED`이면 `FAILED_AT` NOT NULL'])
+ idx=['IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_MEMBER_ID` (FK)', 'IX 처리 대상 (함수 기반: 상태 `REQUESTED`·`TRANSFERRING`인 행만. 최종 실패는 재처리하지 않는다, PYC-95 A)', 'IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_PII_RETENTION_END_DT`'],
+ check=['상태 `COMPLETED`이면 `COMPLETED_AT` NOT NULL, `FAILED`이면 `FAILED_AT` NOT NULL',
+        '애플리케이션 검사 + 매일 대사: 상태 `FAILED`·`CANCELED`이면 같은 요청을 가리키는 출금 취소 원장 행이 있고, `REQUESTED`·`TRANSFERRING`·`COMPLETED`이면 없다 (출금 취소 뒤 다시 송금하는 이중 출금 방지, PYC-95 A)'])
 
 # =========================================================== 3. 증빙
 table(t='PAY_CASH_RECEIPT', ko='현금영수증 발급·취소', en='Cash Receipt Issuance',
@@ -905,7 +890,7 @@ table(t='PAY_PG_METRIC_5MIN', ko='PG 성능 5분 집계', en='PG Performance 5-M
 
 TABLE_GROUPS = [
  ('결제·환불', ['PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL']),
- ('적립금·예치금', ['PAY_POINT_LEDGER', 'PAY_POINT_DEDUCTION', 'PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_DEDUCTION', 'PAY_DEPOSIT_WITHDRAWAL_REQUEST']),
+ ('적립금·예치금', ['PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_WITHDRAWAL_REQUEST']),
  ('증빙', ['PAY_CASH_RECEIPT', 'PAY_TAX_INVOICE']),
  ('분쟁', ['PAY_CHARGEBACK', 'PAY_CHARGEBACK_EVIDENCE_FILE']),
  ('설정', ['PAY_PAYMENT_METHOD_PG_SETTING', 'PAY_CARD_MERCHANT_CONTRACT', 'PAY_PG_CODE_MAPPING']),
@@ -1013,7 +998,7 @@ CODES = {
  'DEPOSIT_CREDIT_REASON_CD': vals(('REFUND_CREDIT','환불 예치금 적립','Refund Credit','5-5 A'),('VIRTUAL_ACCOUNT_OVERPAYMENT','가상계좌 과오입금','Virtual Account Overpayment','4-4 A'),('ADMIN_ADJUSTMENT','운영자 조정','Admin Adjustment',''),('MEMBER_MERGE','계정 통합','Member Merge','')),
  'DEPOSIT_SOURCE_TYPE_CD': vals(('CARD_LIKE','카드성','Card-Like','카드, 원클릭, 간편결제 앱에서 고른 카드, 휴대폰 결제. 출금 불가 (12-2 A)'),('CASH_LIKE','현금성','Cash-Like','가상계좌, 계좌이체, 간편결제 앱에서 고른 머니·계좌'),('OTHER','기타','Other','운영자 조정 등')),
  'WITHDRAWAL_REQUEST_TYPE_CD': vals(('CUSTOMER_REQUEST','고객 요청','Customer Request',''),('MEMBER_WITHDRAWAL_AUTO','탈퇴 자동 출금','Member Withdrawal Auto','회원 28-7')),
- 'WITHDRAWAL_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('TRANSFERRING','이체 중','Transferring',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','출금 취소 행으로 복원'),('CANCELED','취소','Canceled','')),
+ 'WITHDRAWAL_STATUS_CD': vals(('REQUESTED','요청','Requested','일시 오류 뒤 재시도 대기 포함. 차감 유지 (PYC-95 A)'),('TRANSFERRING','이체 중','Transferring','결과 미확정이면 차감을 유지한 채 이체 결과부터 조회 (PYC-95 A)'),('COMPLETED','완료','Completed',''),('FAILED','최종 실패','Final Failure','출금 취소 행으로 복원. 재시도하지 않음 (PYC-95 A)'),('CANCELED','취소','Canceled','출금 취소 행으로 복원')),
  'CASH_RECEIPT_ACTION_CD': vals(('ISSUE','발급','Issue',''),('CANCEL','전액 취소','Cancel',''),('PARTIAL_CANCEL','부분 취소','Partial Cancel','PG가 지원할 때 (6-4 A)')),
  'CASH_RECEIPT_ISSUE_TYPE_CD': vals(('CUSTOMER_REQUESTED','고객 신청','Customer Requested',''),('SELF_ISSUED','무기명 자진 발급','Self-Issued','6-3 C')),
  'CASH_RECEIPT_PROCESS_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('ISSUED','완료','Issued',''),('FAILED','실패','Failed','재시도')),
@@ -1083,7 +1068,7 @@ CONFIRM = [
  ('환불 요청 파티션', '1-3 A의 환불 요청 테이블은 11-1 A 파티션 목록에 없었다. 주문 참조 파티션을 제안한다.', '`PAY_REFUND_REQUEST`'),
  ('취소 행 원인 FK와 환불 요청 근거', '5-2 A는 취소 행에 원인 FK를, 1-3 A는 환불 요청에 근거를 둔다. 둘 다 둘지, 취소 행은 환불 요청만 가리킬지.', '`PAY_PAYMENT_CANCEL`'),
  ('PG 원래 코드 보관', '대응이 없는 PG 카드사 코드를 원래 값으로 남길지 (PYC-2 후속).', '`PG_CARD_COMPANY_RAW_VAL`'),
- ('적립금 복원 방식', '반품 복원을 차감 기록의 복원 금액으로 할지, 음수 차감 행으로 할지 (12-3 A).', '`RESTORED_AMT`'),
+ ('적립금 복원 방식', '반품 복원을 차감 내역 JSON 항목의 복원 금액으로 할지(제안), 음수 항목을 더할지 (12-3 A, PYC-94 C).', '`POINT_DEDUCTION_JSON`, `DEPOSIT_DEDUCTION_JSON`'),
  ('환불 차감 내역', '환불에서 뺀 금액이 여러 사유일 때 취소 행 한 칸으로 둘지, 클레임 쪽 내역으로 둘지 (5-10 A, 12-3 A).', '`REFUND_DEDUCTION_AMT`'),
  ('FDS 검토 뒤 취소 사유', 'FDS 검토 판정 뒤 운영자가 취소할 때 전용 사유 코드를 둘지 (9-1 A).', '`PAYMENT_CANCEL_REASON_CD`'),
  ('추가 결제의 미성년 한도 복사', '추가 결제 행에 적용 한도와 결제 전 사용액을 복사하고 CHECK를 걸지 (9-4 A).', '`PAY_PAYMENT`'),
@@ -1107,3 +1092,97 @@ PHASE = {t: '1차' for t in ('PAY_PAYMENT', 'PAY_PAYMENT_METHOD_PG_SETTING', 'PA
 PHASE_COL = {(t, 'ORDER_CHANGE_HIST_ID'): '1차 (FK 2차)' for t in ('PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
 PHASE_COL[('PAY_PAYMENT_CANCEL', 'CHARGEBACK_ID')] = '1차 (FK 2차)'
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
+
+# =========================================================== 결제 테이블 분리 (PYC-87~PYC-93, 2026-12-01)
+# 사용자 지시 "결제 도메인 1 결제 테이블이 컬럼 122개로 너무 무거워. 3~4개 테이블로 나눌 방안 검토해서 제안해."
+# 기본 `PAY_PAYMENT` 67 + 1:1 결제 수단 상세 26(1차) + 1:1 결제 부가 정보 29(2차). 옮긴 컬럼 정의는 위 결제 테이블 자리에 두고 여기서 옮긴다.
+_P = next(x for x in T if x['t'] == 'PAY_PAYMENT')
+_G = dict(_P['cols'])
+_KEEP = ['식별', '상태·결과', '결제 수단', '금액', 'PG·가맹점', '단계별 일시', '결과 불명 조회']
+_ENV = {c[0]: c for c in _G['미성년·요청 환경']}
+# PYC-92 재확인 B: 1차에 쓰는 판매 채널·요청 IP(9-2 A IP별 실패 집계)는 기본에 남긴다
+_P['cols'] = [(g, _G[g]) for g in _KEEP] + [('요청 환경', [_ENV['SALES_CHANNEL_CD'], _ENV['PAYMENT_REQUEST_IP']])]
+_DETAIL_G = ['카드', '본인 확인', '가상계좌', '계좌이체·휴대폰']
+_SUPP_G = [('현금영수증 신청', _G['현금영수증 신청']), ('결제대금예치', _G['결제대금예치']), ('추가 결제 원인', _G['추가 결제 원인']),
+           ('부정 결제 판정', _G['부정 결제 판정']), ('미성년 한도·기기', [_ENV['MINOR_LIMIT_APPLIED_YN'], _ENV['OS_CD']]), ('결제 혜택', _G['결제 혜택'])]
+_DETAIL_C = {c[0] for g in _DETAIL_G for c in _G[g]}
+_SUPP_C = {c[0] for g, cs in _SUPP_G for c in cs}
+
+_P['desc'] = ('PG 결제 시도 1건당 1행. PG를 부르기 전에 "준비" 상태로 만들고, 실패·만료도 남긴다. '
+              '수단별 상세(카드, 본인 확인, 가상계좌, 계좌이체·휴대폰)는 1:1 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`, '
+              '현금영수증 신청·결제대금예치·추가 결제 원인·부정 결제 판정·결제 혜택은 1:1 결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT`(2차)에 둔다 (PYC-87 B, 2-4 A 변경). '
+              '적립금·예치금 사용분은 담지 않는다 (주문 할인 배분).')
+_P['basis'] += ', 컬럼 검토 PYC-87~PYC-93'
+_P['keep'] = KEEP5 + '. 결제 수단 상세·결제 부가 정보의 개인정보도 이 행의 파기 예정일로 같은 트랜잭션에서 함께 파기한다 (PYC-91 A)'
+
+def _rep(lst, old, new):
+    i = [k for k, x in enumerate(lst) if old in x]; assert len(i) == 1, old[:60]
+    if new is None: return lst.pop(i[0])
+    lst[i[0]] = lst[i[0]].replace(old, new); return lst[i[0]]
+
+# 인덱스: 옮긴 컬럼의 인덱스는 새 테이블로
+_rep(_P['idx'], ', `IX_PAY_PAYMENT_DEPOSIT_DUE_AT` (함수 기반: 상태 `WAITING_DEPOSIT`인 행만, 4-2 A)', '')
+_rep(_P['idx'], ', (`PG_CARD_IDENTIFIER_VAL`, `CREATED_AT`) (9-2 A)', ' (9-2 A, 카드 식별 값 인덱스는 결제 수단 상세로)')
+_rep(_P['idx'], ', `IX_PAY_PAYMENT_ORDER_CHANGE_HIST_ID` (FK)', '')
+
+# CHECK: 테이블 안 조건만 남기고, 옮긴 컬럼과 걸친 조건은 새 테이블의 애플리케이션 검사로 (PYC-89 A)
+_rep(_P['check'], ', `IDENTITY_VERIFIER_CD` = `MERCHANT`, `IDENTITY_VERIFICATION_METHOD_CD` = `PAYMENT_PIN` (1-4 A, 8-2 B, 9-5 A)',
+     ' (1-4 A, 8-2 B). 본인 확인 부분은 결제 수단 상세의 애플리케이션 검사 (PYC-89 A)')
+_rep(_P['check'], '`EASY_PAY_INNER_METHOD_CD` NOT NULL이고 `IDENTITY_VERIFIER_CD` = `EASY_PAY_PROVIDER`.', '`EASY_PAY_INNER_METHOD_CD` NOT NULL (본인 확인 주체는 결제 수단 상세의 애플리케이션 검사, PYC-89 A).')
+_CK = {k: _rep(_P['check'], k, None) for k in [
+    '승인이고 (`PAYMENT_METHOD_CD` IN (`CARD`, `ONE_CLICK`)이거나',
+    '`PAYMENT_METHOD_CD` IN (`CARD`, `ONE_CLICK`)이고 승인이면 `IDENTITY_VERIFICATION_METHOD_CD`',
+    '`PAYMENT_METHOD_CD`가 `VIRTUAL_ACCOUNT`가 아니면(NULL 포함) 가상계좌 컬럼',
+    '`INSTALLMENT_MONTHS_CNT` = 0이면',
+    '`PAYMENT_PURPOSE_CD` = `ADDITIONAL`이면',
+    '`CASH_RECEIPT_REQUESTED_YN` = Y이면',
+    '`ESCROW_APPLIED_YN` = Y이면']}
+_APP = '애플리케이션 검사 + 매일 검증 배치 (테이블을 넘는 조건, PYC-89 A, 주문 OC-131 A와 같은 방식). 어긋난 행은 결제 예외 수동 처리로 올린다: '
+
+table(t='PAY_PAYMENT_METHOD_DETAIL', ko='결제 수단 상세 (결제와 1:1)', en='Payment Method Detail (1:1 with Payment)',
+ desc=('결제 1건의 수단별 상세: 카드, 본인 확인, 가상계좌, 계좌이체·휴대폰. PG 응답에 수단 정보가 처음 올 때(승인, 카드 정보가 실린 실패 응답, 가상계좌 발급) 만든다 (PYC-90 B). '
+       '이탈·결제창 닫음처럼 수단 정보가 없는 결제에는 행이 없으므로 외부 조인으로 읽는다. 결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유, 결제 결정 2-4 A 변경).'),
+ basis='결제 컬럼 검토 PYC-87~PYC-93, 2-4 A(PYC-87 B로 변경), 2-5 A, 4-1 A, 4-2 A, 8-1 A, 8-3 B, 9-2 A, 9-5 A, 10-2 A',
+ pk='결제 PK 공유 (`PAYMENT_ID`가 PK 겸 FK, 시퀀스 없음, PYC-87 B)', cache='-',
+ delete='결제와 함께 지운다 (결제 만료 주문을 지울 때와 주문 파티션 제거 때)',
+ part='`PAY_PAYMENT` 참조 파티션 (주문 → 결제 → 이 테이블 3단. 11-1 A의 21c XE 시험 대상에 더함, PYC-87 B)',
+ keep='행: 결제와 같음. 개인정보(입금자명, 휴대폰 번호)는 결제 행의 보유 컬럼이 정한 파기 예정일에 파기 배치가 NULL로 바꾼다 (PYC-91 A, 8-6 A). 보유 공통 컬럼은 두지 않는다',
+ cols=[('식별', [fk('PAYMENT_ID', '결제 식별 번호', 'Payment Identifier', 'PAY_PAYMENT', extra='PK',
+                   desc='결제 PK를 그대로 PK로 쓴다. 결제 1건당 최대 1행이 구조로 보장된다 (PYC-87 B). PG 응답에 수단 정보가 처음 올 때 만들고 뒤 응답은 UPDATE (PYC-90 B).')])]
+      + [(g, _G[g]) for g in _DETAIL_G],
+ idx=['IX LOCAL (`PG_CARD_IDENTIFIER_VAL`, `CREATED_AT`) (카드별 실패 집계 9-2 A, 결제 테이블에서 옮김, PYC-88 C)',
+      'IX `IX_PAY_PAYMENT_METHOD_DETAIL_DEPOSIT_DUE_AT` LOCAL (`DEPOSIT_DUE_AT`). 입금 만료 배치는 최근 기한 범위와 결제 상태 `WAITING_DEPOSIT`을 조인해 찾는다 (4-2 A, 결제 테이블의 함수 기반 인덱스를 대신함, PYC-88 C) [제안]'],
+ check=[_CK['`INSTALLMENT_MONTHS_CNT` = 0이면'],
+        _APP + _CK['승인이고 (`PAYMENT_METHOD_CD` IN (`CARD`, `ONE_CLICK`)이거나'],
+        _APP + _CK['`PAYMENT_METHOD_CD` IN (`CARD`, `ONE_CLICK`)이고 승인이면 `IDENTITY_VERIFICATION_METHOD_CD`'],
+        _APP + _CK['`PAYMENT_METHOD_CD`가 `VIRTUAL_ACCOUNT`가 아니면(NULL 포함) 가상계좌 컬럼'],
+        _APP + '`PAYMENT_METHOD_CD` = `ONE_CLICK`이면 `IDENTITY_VERIFIER_CD` = `MERCHANT`, `IDENTITY_VERIFICATION_METHOD_CD` = `PAYMENT_PIN` (1-4 A, 9-5 A)',
+        _APP + '`PAYMENT_METHOD_CD` = `EASY_PAY`이고 승인이면 `IDENTITY_VERIFIER_CD` = `EASY_PAY_PROVIDER` (2-5 A, 9-5 A)'])
+
+table(t='PAY_PAYMENT_SUPPLEMENT', ko='결제 부가 정보 (결제와 1:1)', en='Payment Supplementary Information (1:1 with Payment)',
+ desc=('결제 1건의 부가 정보: 현금영수증 신청, 결제대금예치, 추가 결제 원인, 부정 결제 판정, 미성년 한도·기기, 결제 혜택. '
+       '2차부터 결제 행과 같은 트랜잭션에서 항상 만든다 (PYC-90 B). 2차를 열 때 1차 결제 몫 행을 한 번에 만든다: 현금영수증 신청·결제대금예치 적용·미성년 한도 적용 여부는 N, 나머지는 NULL (PYC-92 재확인 B). '
+       '결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유).'),
+ basis='결제 컬럼 검토 PYC-87~PYC-93, 5-10 A, 6-1 C, 6-3 C, 6-9 A, 8-3 B, 9-1 A, 9-4 A, 10-1 A, 10-3 B',
+ pk='결제 PK 공유 (`PAYMENT_ID`가 PK 겸 FK, 시퀀스 없음, PYC-87 B)', cache='-',
+ delete='결제와 함께 지운다 (결제 만료 주문을 지울 때와 주문 파티션 제거 때)',
+ part='`PAY_PAYMENT` 참조 파티션 (주문 → 결제 → 이 테이블 3단. 11-1 A의 21c XE 시험 대상에 더함, PYC-87 B)',
+ keep='행: 결제와 같음. 개인정보(현금영수증 식별 번호)는 결제 행의 보유 컬럼이 정한 파기 예정일에 파기 배치가 NULL로 바꾼다 (PYC-91 A, 8-6 A). 보유 공통 컬럼은 두지 않는다',
+ cols=[('식별', [fk('PAYMENT_ID', '결제 식별 번호', 'Payment Identifier', 'PAY_PAYMENT', extra='PK',
+                   desc='결제 PK를 그대로 PK로 쓴다. 결제 1건당 1행이 구조로 보장된다 (PYC-87 B). 2차부터 결제 행과 같은 트랜잭션에서 만든다 (PYC-90 B).')])] + _SUPP_G,
+ idx=['IX `IX_PAY_PAYMENT_SUPPLEMENT_ORDER_CHANGE_HIST_ID` (FK), `IX_PAY_PAYMENT_SUPPLEMENT_CASH_RECEIPT_DUE_DT` (미발급 감시 배치, 6-3 C)',
+      '미성년 월 사용액 합산(9-4 A)은 결제의 (`MEMBER_ID`, `APPROVED_AT`) 인덱스로 고른 행을 이 테이블과 조인해 `MINOR_LIMIT_APPLIED_YN` = Y만 센다 (PYC-88 C)'],
+ check=['`CASH_RECEIPT_REQUESTED_YN` = Y이면 용도·식별 번호 유형·신청 일시 NOT NULL (6-1 C)',
+        '`ESCROW_APPLIED_YN` = Y이면 두 상태 코드 NOT NULL. N이면 결제대금예치 컬럼 모두 NULL (6-9 A, PYC-80 A)',
+        _APP + '승인 뒤 `CASH_RECEIPT_DUE_DT` <= 결제 승인일 + 5일 (6-3 C)',
+        _APP + '`ESCROW_APPLIED_YN` = Y이면 결제 수단은 `VIRTUAL_ACCOUNT` 또는 `ACCOUNT_TRANSFER`(수단 NULL이면 막음) (6-9 A)',
+        _APP + _CK['`PAYMENT_PURPOSE_CD` = `ADDITIONAL`이면']])
+assert len(_CK['`CASH_RECEIPT_REQUESTED_YN` = Y이면']) and len(_CK['`ESCROW_APPLIED_YN` = Y이면'])  # 위에서 두 문장으로 나눠 다시 씀
+
+# 표 순서: 결제 바로 뒤 (TABLE_GROUPS 순서가 정의서 순서)
+TABLE_GROUPS[0] = (TABLE_GROUPS[0][0], ['PAY_PAYMENT', 'PAY_PAYMENT_METHOD_DETAIL', 'PAY_PAYMENT_SUPPLEMENT'] + TABLE_GROUPS[0][1][1:])
+PG_SOURCED = {(('PAY_PAYMENT_METHOD_DETAIL' if c in _DETAIL_C else 'PAY_PAYMENT_SUPPLEMENT' if c in _SUPP_C else t) if t == 'PAY_PAYMENT' else t, c) for t, c in PG_SOURCED}
+PHASE['PAY_PAYMENT_METHOD_DETAIL'] = '1차'  # PYC-92: 수단 상세 1차, 부가 정보 2차 (재확인 B)
+del PHASE_COL[('PAY_PAYMENT', 'ORDER_CHANGE_HIST_ID')]  # 추가 결제 원인이 2차 테이블로 가서 FK도 그 테이블과 함께 2차
+CONFIRM[[k for k, x in enumerate(CONFIRM) if x[0] == '추가 결제의 미성년 한도 복사'][0]] = ('추가 결제의 미성년 한도 복사', '추가 결제 행에 적용 한도와 결제 전 사용액을 복사하고 CHECK를 걸지 (9-4 A).', '`PAY_PAYMENT_SUPPLEMENT`')
+REUSE_NO_ROWS['CARD_ACQUIRER_CD'] = ('PAY_PAYMENT_METHOD_DETAIL', 'CARD_COMPANY_CD')  # 카드 그룹이 결제 수단 상세로 감 (PYC-87 B)
