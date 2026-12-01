@@ -412,7 +412,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     git -c core.quotepath=off diff --cached --name-only | grep -E "법률|chatgpt|참고이미지|\.bkp|\.zip|대화기록|\.txt$|/\._"
     ```
     예외: 저장소에서 관리하는 `tools/pdfgen/scope/decision.txt`(1차 범위 결정 원문)는 걸려도 올린다.
-- 세 계정이 같은 작업 폴더를 쓴다 (2026-11-30, 세 번째는 2026-12-02): 두 번째 계정은 `wyffashion` 별칭(`CLAUDE_CONFIG_DIR=~/.claude-account2 claude`), 세 번째 계정은 `ddh096200` 별칭(`CLAUDE_CONFIG_DIR=~/.claude-account3 claude`, `~/.zshrc`)으로 실행하고, 이 프로젝트의 대화 기록·메모리 폴더는 `~/.claude/projects/` 쪽으로 링크해 공유한다.
+- 세 계정이 같은 작업 폴더를 쓴다 (2026-11-30, 세 번째는 2026-12-02): 첫 번째 계정은 `bellashoes24`(기본 `claude`, 설정 `~/.claude`, 2026-12-02 사용자 지시로 이름을 붙임), 두 번째 계정은 `wyffashion` 별칭(`CLAUDE_CONFIG_DIR=~/.claude-account2 claude`), 세 번째 계정은 `ddh096200` 별칭(`CLAUDE_CONFIG_DIR=~/.claude-account3 claude`, `~/.zshrc`)으로 실행하고, 이 프로젝트의 대화 기록·메모리 폴더는 `~/.claude/projects/` 쪽으로 링크해 공유한다.
   - 다른 세션이 고치는 파일은 건드리지 않는다. 시작할 때와 커밋 전에 `git status`로 내가 고치지 않은 변경을 확인한다.
   - 다른 계정 작업을 이어받을 때: 여러 계정이 같은 세션 ID를 이어 쓰면 대화가 같은 `~/.claude/projects/<프로젝트>/<세션>.jsonl`에 섞인다(파일 이력은 `~/.claude-account2/file-history/<세션>/`, 세 번째 계정은 `~/.claude-account3/file-history/<세션>/`). jsonl에서 시각 순으로 그 작업의 마지막 사용자 지시와 마지막 도구 호출을 찾아 어디서 멈췄는지 본다 (2026-12-01 상품 PC-93~PC-104는 ERD `POS` 단계에서 멈춤).
   - "이 계정에서 한 것만 커밋": 내 파일만 경로를 지정해 `git add`한다. 한 파일에 두 세션 변경이 섞였으면 내 부분만 남긴 내용을 `git hash-object -w --stdin`으로 만들고 `git update-index --cacheinfo 100644 <해시> <경로>`로 스테이징한다(작업 폴더 파일은 그대로). 다른 세션이 파일을 옮겼으면 HEAD의 README가 가리키는 경로에 넣는다.
