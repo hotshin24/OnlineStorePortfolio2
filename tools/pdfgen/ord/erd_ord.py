@@ -53,7 +53,7 @@ def esc(s): return html.escape(s, quote=True)
 def mmd_summary():
     L = ['---', 'title: 주문 도메인 (ORD) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보',
-         '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행, 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼',
+         '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도. 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행, 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼',
          '%% 다른 도메인 상자: 회원(확정 이름), 상품·관리자·창고·프로모션·전시(이름 후보)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -77,7 +77,9 @@ SW, SH = 320, 58
 GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#e1d5e7|#9673a6']
 POS = {
     'ORD_ORDER': (1000, 500, 360, 90), 'ORD_ORDER_ITEM': (1000, 820, 360, 90),
-    'ORD_ORDER_SUPPLEMENT': (1000, 340, 360, SH), 'ORD_ORDER_DETAIL': (660, 660, SW, SH), 'ADM_USER': (660, 440, SW, SH),
+    'ORD_ORDER_SUPPLEMENT': (1000, 340, 360, SH), 'ORD_ORDER_DETAIL': (660, 660, SW, SH),
+    'ORD_MEMBER_ORDER_DETAIL': (1560, 500, SW, SH), 'ORD_GUEST_ORDER_DETAIL': (1560, 340, SW, SH),  # OC-228 C
+    'ADM_USER': (660, 440, SW, SH),
     'ORD_GUEST_LOOKUP_ATTEMPT_LOG': (1560, 160, SW, SH), 'ORD_ORDER_RECORD': (1560, 660, SW, SH),
     'ORD_ORDER_ITEM_STATUS_HIST': (1560, 1000, SW, SH),
     'ORD_CART': (-260, 760, SW, SH),
@@ -88,7 +90,7 @@ POS = {
 }
 # 꺾는 선: (자식, 부모) → (꺾는 점, 나가고 들어가는 위치). 장바구니의 FK 미정 참조 2개는 그림 아래로 돌려 다른 상자·선을 지나지 않게 한다.
 ROUTE = {
-    ('ORD_ORDER_SUPPLEMENT', 'PRM_PROMOTION'): ([(2340, 369)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),  # 사은품 근거 프로모션: 주문 기록 상자 사이로 지나 위에서 들어감
+    ('ORD_ORDER_SUPPLEMENT', 'PRM_PROMOTION'): ([(1300, 316), (2340, 316)], 'exitX=0.833;exitY=0;entryX=0.5;entryY=0;'),  # 사은품 근거 프로모션: 사은품 상자와 부가 정보 사이로 나가 비회원 주문 상세 위를 지나 위에서 들어감 (OC-228 C)
     ('ORD_CART', 'DSP_DISPLAY_CONTENT'): ([(-164, 1469)], 'exitX=0.3;exitY=1;entryX=0;entryY=0.5;'),
     ('ORD_CART', 'PRM_MEMBER_COUPON'): ([(-36, 1540), (2560, 1540), (2560, 929)], 'exitX=0.7;exitY=1;entryX=1;entryY=0.5;'),
 }
@@ -106,8 +108,8 @@ def summary_cells():
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="otitle" value="{esc("주문 도메인 (ORD) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → ord/erd_ord.py ({TODAY}) · 주문 테이블 {len(BY)}개, 이름은 모두 후보 · 컬럼 없이 테이블과 관계만 표시 · 상자 색 = 테이블 그룹 · '
-            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 1:1에서 자식 쪽 ‖ = 모든 부모에 1행(주문 상세), ○| = 있을 수도 없을 수도(주문 부가 정보) · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 미정 참조 (다른 도메인 테이블이 정해지면 FK)')
-    cells.append(f'<mxCell id="onote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="2760" height="30" as="geometry"/></mxCell>')
+            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 1:1에서 자식 쪽 ‖ = 모든 부모에 1행(주문 상세), ○| = 있을 수도 없을 수도(주문 부가 정보, 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A) · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 미정 참조 (다른 도메인 테이블이 정해지면 FK)')
+    cells.append(f'<mxCell id="onote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1780" height="44" as="geometry"/></mxCell>')
     lx = -260
     for gi, (g, ns) in enumerate(GROUPS):
         fill, stroke = GRP_COLOR[gi % len(GRP_COLOR)].split('|')

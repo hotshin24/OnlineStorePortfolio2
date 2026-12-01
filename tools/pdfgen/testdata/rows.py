@@ -390,6 +390,27 @@ R['ORD_ORDER_ITEM_STATUS_HIST'] = [
  dict(ORDER_ITEM_ID=4, PREVIOUS_STATUS_CD='PAID', NEW_STATUS_CD='CANCELED', STATUS_CHANGED_AT='2026-11-12 19:02:00', STATUS_CHANGE_REASON_CD='CLAIM_COMPLETED', CLAIM_ID=2),
 ]
 R['ORD_ORDER_FREEBIE'] = [dict(ORDER_ID=1, FREEBIE_ITEM_ID=901, FREEBIE_QTY=1, PROMOTION_ID=301)]
+# 주문 1:1 테이블 (2026-12-01 OC-130 B, OC-136 A, OC-139 A, OC-228 C): 위 주문 행에 적은 값을 주문 상세·회원 주문 상세·비회원 주문 상세·주문 부가 정보 행으로 옮긴다.
+# 유입 정보(OC-136 A)와 사은품(OC-139 A)은 먼저 주문 행에 합친 뒤 나눈다. 회원·비회원 상세는 GUEST_ORDER_YN으로 한쪽만 만든다 (OC-229 A)
+_so = _ilu.spec_from_file_location('ord_data_rows', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'ord', 'data.py'))
+_od = _ilu.module_from_spec(_so); _so.loader.exec_module(_od)
+for _x in R.pop('ORD_ORDER_ATTRIBUTION') + R.pop('ORD_ORDER_FREEBIE'):
+    R['ORD_ORDER'][_x['ORDER_ID'] - 1].update({k: v for k, v in _x.items() if k != 'ORDER_ID'})
+def _ocols(t): return [c[0] for x in _od.T if x['t'] == t for g, cs in x['cols'] for c in cs if c[0] != 'ORDER_ID']
+_own = set(_ocols('ORD_ORDER'))
+def _osplit(t, keep):
+    out = []
+    for i, r in enumerate(R['ORD_ORDER'], 1):
+        d = {k: r.pop(k) for k in _ocols(t) if k in r and k not in _own}
+        if keep(r, d): out.append(dict(ORDER_ID=i, **d))
+    return out
+_guest = lambda r: r.get('GUEST_ORDER_YN') == 'Y'
+R['ORD_ORDER_DETAIL'] = _osplit('ORD_ORDER_DETAIL', lambda r, d: True)
+for _r, _d in zip(R['ORD_ORDER'], R['ORD_ORDER_DETAIL']):  # 개인정보 보유 공통 컬럼은 주문 상세에 있다 (OC-133 B)
+    _d.update({k: _r.pop(k) for k in list(_r) if k.startswith('PII_')})
+R['ORD_MEMBER_ORDER_DETAIL'] = _osplit('ORD_MEMBER_ORDER_DETAIL', lambda r, d: not _guest(r))
+R['ORD_GUEST_ORDER_DETAIL'] = _osplit('ORD_GUEST_ORDER_DETAIL', lambda r, d: _guest(r))
+R['ORD_ORDER_SUPPLEMENT'] = _osplit('ORD_ORDER_SUPPLEMENT', lambda r, d: r.get('GIFT_ORDER_YN') == 'Y' or r.get('MINOR_ORDER_YN') == 'Y' or d.get('FREEBIE_ITEM_ID'))
 R['ORD_ORDER_RECORD'] = [
  dict(ORDER_ID=1, ORDER_CHANGE_TYPE_CD='DELIVERY_ADDRESS', RECORDED_AT='2026-11-10 14:20:00',
       BEFORE_VALUE_JSON=J({'POSTAL_CODE_VAL': '04524', 'ROAD_ADDR': '서울특별시 중구 세종대로 110'}),

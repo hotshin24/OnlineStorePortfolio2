@@ -250,7 +250,8 @@ T.append(dict(
 # ---------------------------------------------------------------- 4 MBR_LOGIN_ACCOUNT
 T.append(dict(
  t='MBR_LOGIN_ACCOUNT', ko='회원 로그인 수단 계정 (이메일·소셜)', en='Member Login Method Account (Email and Social)',
- desc='회원 1명이 가진 로그인 수단마다 1행 (1번 B). 이메일 행에만 비밀번호·재설정 토큰·로그인 실패 정보가 있고, 소셜 행에만 제공자 응답 원문·리프레시 토큰이 있다 (3-3, 6-3, 8-1, C-48, C-51). 탈퇴 확정 시 물리 삭제 (28-3). 소셜 행은 제공자 토큰 폐기를 총 3회까지 시도한 뒤 지운다 (C-54). 폐기 대기 중 같은 소셜 계정으로 재가입하면 폐기하지 않고 옛 행만 지운다 (C-69).',
+ desc='회원 1명이 가진 로그인 수단마다 1행 (1번 B). 이메일 행에만 비밀번호·재설정 토큰·로그인 실패 정보가 있고, 소셜 행에만 제공자 응답 원문·리프레시 토큰이 있다 (3-3, 6-3, 8-1, C-48, C-51). 탈퇴 확정 시 물리 삭제 (28-3). 소셜 행은 제공자 토큰 폐기를 총 3회까지 시도한 뒤 지운다 (C-54). 폐기 대기 중 같은 소셜 계정으로 재가입하면 폐기하지 않고 옛 행만 지운다 (C-69). '
+  '계정 병합 때 흡수된 계정의 행을 옮긴다. 이메일 행은 C-176 B로 고른 이메일 쪽을 남기고, 같은 소셜 수단이 둘이면 회원이 고르며(관리자 처리는 최근 로그인한 쪽) 지우는 소셜 행은 제공자 토큰을 폐기한다 (C-179 B).',
  basis='1, 2, 3, 6, 8, 28-3, 29, 30', pk='대리 PK `SEQ_MBR_LOGIN_ACCOUNT`', cache=20, delete='물리 삭제 (회원 소유 목록)', part='없음', keep='-', ldel=False, pii=False,
  cols=[
  ('LOGIN_ACCOUNT_ID','로그인 수단 계정 고유 식별 번호','Login Method Account Unique Identifier',ID,'N','','PK',''),
@@ -400,7 +401,7 @@ T.append(dict(
 # ---------------------------------------------------------------- 10
 T.append(dict(
  t='MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', ko='임직원 연도별 할인 한도 및 사용액', en='Employee Annual Discount Limit and Usage',
- desc='임직원 회원의 연도별 할인 한도와 사용액 (11-4 C). 연도마다 1행.',
+ desc='임직원 회원의 연도별 할인 한도와 사용액 (11-4 C). 연도마다 1행. 계정 병합 때 흡수된 계정의 같은 연도 사용액을 남는 계정 행에 더해 한도를 두 번 쓰지 못하게 한다 (C-180 B).',
  basis='11-4', pk='대리 PK `SEQ_MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT` + UK', cache=20, delete='[확인 필요: 결정 항목 없음]', part='없음', keep='[확인 필요]', ldel=False, pii=False,
  cols=[
  ('EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID','임직원 연도별 할인 한도 고유 식별 번호','Employee Annual Discount Limit Unique Identifier',ID,'N','','PK',''),
@@ -464,7 +465,7 @@ T.append(dict(
  ('CONSENT_ITEM_CD','동의 항목 코드','Consent Item Code','VARCHAR2(40)','N','','CK (값 목록)','17-3의 12개 항목: 필수 동의 1, 고지 확인 1, 통지 설정 1, 선택 동의 9 (법률 L7-1, L9-1, L9 후속).'),
  ('AGREED_YN','동의 여부 (Y 동의, N 철회)','Agreed Flag (Y Agree, N Withdraw)',YN,'N','','CK (Y/N)','고지 확인 행(`PRIVACY_NOTICE`)은 항상 Y (법률 L9-1). 이용·제공 내역 통지 행(`PRIVACY_USAGE_NOTICE`)은 Y = 통지 받음, N = 거부 (법률 L9 후속).'),
  ('TERMS_VER','동의 당시 약관·안내 문서 버전','Terms or Notice Version at Consent','VARCHAR2(20)','Y','','CK (테이블 수준)','현재 상태 테이블과 같은 규칙: 이용약관·고지 확인 행은 언제나 필수, 개인정보 동의 5개는 Y일 때 필수. 5년 남는 증빙이라 현재 상태보다 약하면 안 된다 (28-13, C-117 A).'),
- ('CONSENT_PATH_CD','동의 경로 코드','Consent Path Code','VARCHAR2(30)','N','','CK (값 목록)','가입, 마이페이지, 이벤트, 2년 재확인, 결제수단·계좌 등록, 관리자 대리.'),
+ ('CONSENT_PATH_CD','동의 경로 코드','Consent Path Code','VARCHAR2(30)','N','','CK (값 목록)','가입, 마이페이지, 이벤트, 2년 재확인, 결제수단·계좌 등록, 관리자 대리, 탈퇴 처리, 계정 병합(C-178 C).'),
  ('CHANNEL_CD','동의 판매 채널 코드','Consent Sales Channel Code','VARCHAR2(20)','Y','','CK (PC/MOBILE_WEB/APP)',''),
  ('CONSENT_CHANGED_AT','동의 또는 철회 일시','Consent Changed At',TS,'N','SYSTIMESTAMP','',''),
  ('RESULT_NOTICE_SENT_AT','광고 수신 동의·철회 처리 결과 통지 발송 일시','Advertising Consent Result Notice Sent At',TS,'Y','','CK (테이블 수준)','광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`) 행만 채운다. 의사 표시일부터 14일 안에 전송자, 동의·거부·철회 사실과 날짜, 처리 결과를 알리고 발송 시각을 기록한다. 일 배치가 14일 안 미발송 행을 찾는다 (법률 L9-2, 정보통신망법 50조 7항, 시행령 62조의2). 가입 때 체크하지 않은 광고 항목(N)도 거부 의사 표시로 보고 통지한다. 가입 직후 4개 항목의 처리 결과를 한 메시지로 보내고 4행 모두에 같은 시각을 쓴다 (C-116 A).'),
@@ -648,12 +649,16 @@ T.append(dict(
 # ---------------------------------------------------------------- 20
 T.append(dict(
  t='MBR_ACCOUNT_MERGE_HIST', ko='회원 계정 병합 이력', en='Member Account Merge History',
- desc='중복 계정을 병합할 때마다 1행 (29-4 B). 흡수된 계정과 남는 계정, 옮긴 금액·건수를 남긴다. 처리자는 생성자 컬럼.',
- basis='29', pk='대리 PK `SEQ_MBR_ACCOUNT_MERGE_HIST`', cache=20, delete='이력: 삭제하지 않음 ([확인 필요] 보유 기간)', part='없음', keep='[확인 필요]', ldel=False, pii=False,
+ desc='중복 계정을 병합할 때마다 1행 (29-4 B). 흡수된 계정과 남는 계정, 옮긴 금액·건수를 남긴다. 처리자는 생성자 컬럼: 회원이 신청하면 `MEMBER`, 관리자가 처리하면 `ADMIN` (C-175 C). '
+  '병합 규칙 (C-174~C-180): 남는 계정은 본인인증 뒤 회원이 고르고 CI는 같은 트랜잭션에서 남는 계정으로 옮긴다. 정지·탈퇴 유예·탈퇴·병합됨 계정은 병합할 수 없고 휴면은 해제 뒤 병합한다. '
+  '이름·생년월일·휴대폰은 병합 때 받은 본인인증 결과(관리자 처리는 CI 있는 계정 값), 이메일은 두 계정 중 인증된 주소를 회원이 고르고, 흡수된 계정의 개인정보는 병합 때 NULL. '
+  '실적 캐시는 합치고 등급은 두 계정 중 높은 쪽(수동 등급이면 수동 여부·사유·만료일도), 등급 변경 이력에 사유 `MERGE` 행. 선택 동의는 회원 신청이면 병합 화면에서 다시 받고 관리자 처리면 하나라도 철회했으면 철회, 동의 이력 경로 `MERGE`. '
+  '로그인 수단·배송지·위시리스트·재입고 알림은 옮기고(겹치는 행은 하나, 기본값은 남는 계정 것), 기기·리프레시 토큰·저장 결제수단(PG 해지 뒤)·최근 본 상품·취향 점수·프로필 이미지·태그는 지우며, 임직원 할인 한도는 같은 연도 사용액을 합친다.',
+ basis='29, C-174~C-181', pk='대리 PK `SEQ_MBR_ACCOUNT_MERGE_HIST`', cache=20, delete='이력: 병합 뒤 10년이 지나면 물리 삭제 (C-181 B)', part='없음', keep='병합 뒤 10년 (C-181 B, 주문 10년 경과 삭제 28-9와 맞춤)', ldel=False, pii=False,
  cols=[
  ('ACCOUNT_MERGE_HIST_ID','계정 병합 이력 고유 식별 번호','Account Merge History Unique Identifier',ID,'N','','PK',''),
- ('SOURCE_MEMBER_ID','흡수되는 회원 식별 번호','Source (Absorbed) Member Identifier',ID,'N','','FK → `MBR_MEMBER`','병합 후 상태 `MERGED`.'),
- ('TARGET_MEMBER_ID','남는 회원 식별 번호','Target (Surviving) Member Identifier',ID,'N','','FK → `MBR_MEMBER`',''),
+ ('SOURCE_MEMBER_ID','흡수되는 회원 식별 번호','Source (Absorbed) Member Identifier',ID,'N','','FK → `MBR_MEMBER`','병합 후 상태 `MERGED`. 이메일·휴대폰·이름·생년월일·CI 등 개인정보는 병합 때 NULL (C-100 C, C-176 B).'),
+ ('TARGET_MEMBER_ID','남는 회원 식별 번호','Target (Surviving) Member Identifier',ID,'N','','FK → `MBR_MEMBER`','본인인증 뒤 회원이 고른 계정 (C-174 C). 관리자 처리는 고객이 고른 계정.'),
  ('MERGED_AT','계정 병합 일시','Account Merged At',TS,'N','SYSTIMESTAMP','',''),
  ('MOVED_POINT_AMT','이전한 적립금 (원화)','Moved Point Amount (KRW)','NUMBER(15)','N','0','CK (>= 0)','원장 이동 거래 합계 (29-2 A).'),
  ('MOVED_DEPOSIT_AMT','이전한 예치금 (원화)','Moved Deposit Amount (KRW)','NUMBER(15)','N','0','CK (>= 0)',''),
@@ -735,7 +740,7 @@ CODES = {
  'CHANGE_REASON_CD (등급 이력)': [('JOIN','가입 첫 등급','Join','',1),('BATCH','월 배치 승급','Batch','',2),('MANUAL','관리자 수동 지정','Manual','',3),('MANUAL_EXPIRED','수동 등급 만료 복귀','Manual Expired','',4),('MERGE','계정 병합','Merge','',5)],
  'RESTRICTION_TYPE_CD': [('ORDER','주문','Order','',1),('COUPON_POINT','쿠폰·적립금 사용','Coupon and Point','',2),('REVIEW','리뷰 작성','Review','',3),('PAYMENT','결제','Payment','',4),('INQUIRY','문의 작성','Inquiry','',5),('ACCOUNT_SUSPENSION','전체 정지','Account Suspension','모든 기능 정지. 기간·사유는 이 제재 행에 두고, 회원 상태 `SUSPENDED`로 반영',6)],
  'CONSENT_ITEM_CD': [('TERMS_OF_SERVICE','이용약관','Terms of Service','필수',1),('PRIVACY_NOTICE','개인정보 수집·이용 고지 확인','Personal Information Collection Notice Confirmation','고지 확인 (동의 아님). 계약 이행 근거라 철회 대상이 아니며 동의 여부는 항상 Y. 결정 때 코드는 `PRIVACY_COLLECTION` (법률 L9-1)',2),('PRIVACY_USAGE_NOTICE','개인정보 이용·제공 내역 통지','Personal Information Usage Notice','통지 설정 (동의 아님). 동의 여부 N = 통지 거부. 개인정보 보호법 20조의2 (법률 L9 후속)',3)] + [(p, ko, en, '선택', i+4) for i, (p, ko, en) in enumerate(CONSENT)],
- 'CONSENT_PATH_CD': [('JOIN','가입','Join','',1),('MY_PAGE','마이페이지','My Page','',2),('EVENT','이벤트','Event','',3),('RECONFIRMATION','2년 재확인','Reconfirmation','',4),('REGISTRATION','계좌·결제수단 등록','Registration','',5),('ADMIN_PROXY','관리자 대리','Admin Proxy','',6),('WITHDRAWAL','탈퇴 처리','Withdrawal','',7)],
+ 'CONSENT_PATH_CD': [('JOIN','가입','Join','',1),('MY_PAGE','마이페이지','My Page','',2),('EVENT','이벤트','Event','',3),('RECONFIRMATION','2년 재확인','Reconfirmation','',4),('REGISTRATION','계좌·결제수단 등록','Registration','',5),('ADMIN_PROXY','관리자 대리','Admin Proxy','',6),('WITHDRAWAL','탈퇴 처리','Withdrawal','',7),('MERGE','계정 병합','Account Merge','병합 화면에서 다시 받은 선택 동의, 또는 관리자 처리에서 철회 우선 규칙으로 바뀐 항목 (C-178 C)',8)],
  'PREFERENCE_DIMENSION_CD': [('CATEGORY','카테고리','Category','`CATEGORY_ID` 사용',1),('STYLE_MOOD','스타일 무드','Style Mood','',2),('FIT','핏','Fit','상의·하의 구분은 코드값으로',3),('PRICE_RANGE','가격대','Price Range','',4)],
  'PREFERENCE_SOURCE_CD': [('EXPLICIT','고객 선택','Explicit','고정 점수 80',1),('INFERRED','행동 추론','Inferred','',2)],
  'INSPECTION_STATUS_CD': [('PENDING','검수 대기','Pending','',1),('APPROVED','승인','Approved','',2),('REJECTED','반려','Rejected','',3)],
@@ -752,7 +757,7 @@ CONFIRM = [
  ('회원 ↔ 배송지 순환 FK (C-47)', '회원이 기본 배송지를, 배송지가 회원을 참조한다. 회원 행을 먼저 만들고(기본 배송지 NULL) 배송지를 등록한 뒤 기본 배송지를 채운다. 배송지를 지울 때는 회원 쪽 값을 먼저 바꾼다 (복합 FK라 ON DELETE SET NULL을 쓸 수 없음). DDL 순서 (C-56): ① `MBR_MEMBER`를 이 FK 없이 생성 ② `MBR_DELIVERY_ADDRESS` 생성(UK 포함) ③ `ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_DEFAULT_DELIVERY_ADDRESS_ID`.', '`MBR_MEMBER.DEFAULT_DELIVERY_ADDRESS_ID`'),
  ('회원 ↔ 저장 결제수단 순환 FK (C-67, C-168 C로 해소)', '최근 저장 결제수단 ID가 회원 설정 테이블(`MBR_MEMBER_SETTING`)로 옮겨져 순환이 없어졌다 (C-168 C). 설정 테이블은 회원과 저장 결제수단 테이블 뒤에 만들고 FK를 함께 건다. 회원 ↔ 배송지 순환(C-47)은 기본 배송지 ID가 회원 테이블에 남아(C-169 A) 그대로다.', '`MBR_MEMBER_SETTING.LAST_SAVED_PAYMENT_METHOD_ID`'),
  ('탈퇴 시 처리 미결정 테이블', '28-4 목록(즉시 물리 삭제)은 프로필 이미지·선호 정보·임직원 할인 한도·광고 제공 이력·제재·병합 이력이 정해지기 전이었다. 등급 이력은 C-167 B로 정했다 (탈퇴 확정 즉시 삭제).', '`MBR_PROFILE_IMAGE`, `MBR_PREFERENCE` 외 4개'),
- ('보유 기간 미결정 테이블', '제재, 병합 이력, 광고 제공 이력, 임직원 할인 한도의 보유 기간은 결정 항목이 없었다. 등급 이력은 C-167 B로 3년.', '해당 테이블'),
+ ('보유 기간 미결정 테이블', '제재, 광고 제공 이력, 임직원 할인 한도의 보유 기간은 결정 항목이 없었다. 등급 이력은 C-167 B로 3년, 병합 이력은 C-181 B로 10년.', '해당 테이블'),
  ('결정에 없던 제안 컬럼', '정의서를 만들며 필요해 보여 추가한 컬럼. 각 컬럼 설명에 [제안: 결정 항목 아님] 표시.', '`PURCHASE_STATISTICS_CALCULATED_AT`, `WISHLISTED_SALE_PRICE_AMT`, `VIEW_CNT` (`WITHDRAWAL_REASON_CD`는 2026-11-30 C-131~C-133으로 정해 뺐다)'),
  ('결정 때와 이름을 바꾼 컬럼', '`PERSONALIZATION_YN` → `PERSONALIZATION_REJECTED_YN` (뜻 명확화), `TARGET_ID` → `CATEGORY_ID` (FK 이름 규칙), `REJOIN_BLOCK_UNTIL` → `REJOIN_BENEFIT_RESTRICTION_END_DT` (분류어 규칙, 39-1 C 반영).', '`MBR_MEMBER`, `MBR_PREFERENCE`'),
  ('다른 도메인 FK 이름', '`ADM_USER`, `PRD_STYLE_COLOR`, `PRD_CATEGORY`, `PRM_DISCOUNT_POLICY`, `SYS_EXTERNAL_VENDOR`의 PK 이름은 해당 도메인에서 확정한다. 지금 FK 이름은 임시다.', '여러 테이블'),
