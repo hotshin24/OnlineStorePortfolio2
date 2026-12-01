@@ -55,6 +55,9 @@ h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracl
       '2026-11-26 기준 (선행 결정, 회원 도메인 컬럼 검토, 법률 검토, 주문 컬럼 검토 OC-57·OC-58, 결제 컬럼 검토 PYC-80·PYC-86 반영)</div>')
 h += '<h2>제목</h2><ol>' + ''.join(f'<li>{il(t)}</li>' for t in TITLES) + '</ol>'
 
+h += '<div class="box"><b class="t">2026-12-02 변경 사항</b>' + ul([
+  '규칙 5: 예외에 결제 처리 정보 `PAY_PAYMENT_PROCESSING` 추가 (결제와 1:1, `PAYMENT_ID` 공유 PK, 결제 테이블 업무 컬럼 67개를 다시 나눔, 결제 컬럼 검토 PYC-109 B·PYC-112 B). 테이블 간 조건은 PYC-89 A와 같은 방식.',
+  '규칙 5: 예외에 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` 추가 (결제 취소와 1:1, `PAYMENT_CANCEL_ID` 공유 PK, 결제 취소 업무 컬럼 53개를 나눔, 결제 컬럼 검토 PYC-122 A·PYC-126 A). 테이블 간 조건은 PYC-89 A와 같은 방식 (PYC-125 A).']) + '</div>'
 h += '<div class="box"><b class="t">2026-12-01 변경 사항</b>' + ul([
   '규칙 5: 예외에 주문 상세 `ORD_ORDER_DETAIL`, 주문 부가 정보 `ORD_ORDER_SUPPLEMENT` 추가 (주문과 1:1, `ORDER_ID` 공유 PK, 주문 테이블 컬럼 100개 넘음을 나눔, 주문 컬럼 검토 OC-129 A·OC-130 B). 테이블 간 조건은 애플리케이션 검사 + 매일 검증 배치 (OC-131 A).',
   '규칙 5: 예외에 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`, 결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` 추가 (결제와 1:1, `PAYMENT_ID` 공유 PK, 결제 테이블 업무 컬럼 122개를 나눔, 결제 컬럼 검토 PYC-87 B·PYC-93 A). 테이블 간 조건은 주문과 같은 방식 (PYC-89 A).']) + '</div>'
@@ -149,7 +152,7 @@ h += '<ol><li>한 행에 같은 종류의 데이터가 여러 개 달리는 경�
 h += ul(['1:1 관계, 횟수가 정해진 정보, 작은 마스터는 컬럼이나 `CMM_CODE`로 흡수합니다.',
          '범용 테이블은 `SYS_STATUS_HIST`(대량 도메인 외 상태 이력), `SYS_PII_ARCHIVE`(개인정보 분리 보관), `SYS_RESERVED_KEY`(재사용 금지 값)만 둡니다. 대상별 FK 컬럼을 두고 정확히 하나만 채우도록 CHECK를 겁니다.',
          '파일·이미지, 감사 로그, 외부 연동 로그는 범용 통합 대신 도메인·용도별 테이블로 둡니다 (선행 결정 6번).',
-         '**예외:** 외부 업체 마스터 테이블 (13-6, 사용자 결정). 가입 유입 경로 `MBR_JOIN_ATTRIBUTION` (회원과 1:1, 가입 때 한 번 쓰고 분석에만 읽는 값, 2026-11-23 컬럼 검토 C-20). 회원 자격·실적 `MBR_MEMBER_ELIGIBILITY`·회원 개인 설정 `MBR_MEMBER_SETTING` (회원과 1:1, 고치는 주체별로 회원 테이블을 나눔, 2026-11-30 컬럼 검토 C-168 C). 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` (스타일과 1:1, 2026-11-30 상품 컬럼 검토 PC-93 A). 주문 상세 `ORD_ORDER_DETAIL`·주문 부가 정보 `ORD_ORDER_SUPPLEMENT` (주문과 1:1, 2026-12-01 주문 컬럼 검토 OC-130 B). 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`·결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` (결제와 1:1, 2026-12-01 결제 컬럼 검토 PYC-87 B).',
+         '**예외:** 외부 업체 마스터 테이블 (13-6, 사용자 결정). 가입 유입 경로 `MBR_JOIN_ATTRIBUTION` (회원과 1:1, 가입 때 한 번 쓰고 분석에만 읽는 값, 2026-11-23 컬럼 검토 C-20). 회원 자격·실적 `MBR_MEMBER_ELIGIBILITY`·회원 개인 설정 `MBR_MEMBER_SETTING` (회원과 1:1, 고치는 주체별로 회원 테이블을 나눔, 2026-11-30 컬럼 검토 C-168 C). 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` (스타일과 1:1, 2026-11-30 상품 컬럼 검토 PC-93 A). 주문 상세 `ORD_ORDER_DETAIL`·주문 부가 정보 `ORD_ORDER_SUPPLEMENT` (주문과 1:1, 2026-12-01 주문 컬럼 검토 OC-130 B). 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`·결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` (결제와 1:1, 2026-12-01 결제 컬럼 검토 PYC-87 B), 결제 처리 정보 `PAY_PAYMENT_PROCESSING` (결제와 1:1, 2026-12-02 결제 컬럼 검토 PYC-109 B), 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` (결제 취소와 1:1, 2026-12-02 결제 컬럼 검토 PYC-122 A).',
          '회원 × 항목처럼 반복되는 현재 상태는 1:N 테이블로 둡니다. 예: 동의 현재 상태 `MBR_CONSENT` (회원 × 동의 항목 1행, 법률 L9 후속 3).'])
 # 6
 h += '<h3>6. 산출물 형식</h3>' + table(['파일', '내용'], [

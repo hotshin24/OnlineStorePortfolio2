@@ -72,7 +72,9 @@ POS = {
     'PAY_TAX_INVOICE': (300, 250, SW, SH), 'PAY_PAYMENT': (300, 420, 360, 90), 'PAY_REFUND_REQUEST': (300, 900, SW, SH),
     # 결제와 1:1 (PYC-87 B): 결제 바로 아래
     'PAY_PAYMENT_METHOD_DETAIL': (300, 570, SW, SH), 'PAY_PAYMENT_SUPPLEMENT': (300, 690, SW, SH),
+    'PAY_PAYMENT_PROCESSING': (300, 780, SW, SH),  # 결제와 1:1 (PYC-109 B)
     'PAY_CASH_RECEIPT': (860, 250, SW, SH), 'PAY_PAYMENT_CANCEL': (860, 560, 360, 90),
+    'PAY_PAYMENT_CANCEL_DETAIL': (860, 720, SW, SH),  # 결제 취소와 1:1 (PYC-122 A)
     'PAY_CHARGEBACK': (1420, 420, SW, SH),
     # 적립금·예치금
     'PAY_POINT_LEDGER': (300, 1060, SW, SH),
@@ -87,18 +89,21 @@ POS = {
 ROUTE = {
     ('PAY_POINT_LEDGER', 'PAY_POINT_LEDGER'): ([(396, 1025), (524, 1025)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     ('PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_LEDGER'): ([(396, 1225), (524, 1225)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
-    ('PAY_PAYMENT_CANCEL', 'CLM_CLAIM'): ([(1040, 870)], 'exitX=0.5;exitY=1;entryX=1;entryY=0.85;'),
+    ('PAY_PAYMENT_CANCEL', 'CLM_CLAIM'): ([(1202, 870)], 'exitX=0.95;exitY=1;entryX=1;entryY=0.85;'),
+    ('PAY_PAYMENT_CANCEL_DETAIL', 'PAY_PAYMENT_CANCEL'): ([], 'exitX=0.5;exitY=0;entryX=0.444;entryY=1;'),
+    ('PAY_PAYMENT_CANCEL_DETAIL', 'ADM_USER'): ([(1300, 734), (1300, 685), (2600, 685)], 'exitX=1;exitY=0.25;entryX=0.1875;entryY=0;'),
     ('PAY_CASH_RECEIPT', 'PAY_CASH_RECEIPT'): ([(1110, 220), (1220, 220), (1220, 279)], 'exitX=0.78;exitY=0;entryX=1;entryY=0.5;'),
     ('PAY_TAX_INVOICE', 'PAY_TAX_INVOICE'): ([(550, 220), (660, 220), (660, 279)], 'exitX=0.78;exitY=0;entryX=1;entryY=0.5;'),
     ('PAY_CHARGEBACK', 'ADM_USER'): ([(1900, 449), (1900, 700), (2700, 700)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),
     ('PAY_PAYMENT_METHOD_DETAIL', 'PAY_PAYMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.444;entryY=1;'),
-    ('PAY_PAYMENT_SUPPLEMENT', 'PAY_PAYMENT'): ([(640, 719)], 'exitX=1;exitY=0.5;entryX=0.944;entryY=1;'),
+    ('PAY_PAYMENT_SUPPLEMENT', 'PAY_PAYMENT'): ([(624, 719)], 'exitX=1;exitY=0.5;entryX=0.9;entryY=1;'),
+    ('PAY_PAYMENT_PROCESSING', 'PAY_PAYMENT'): ([(650, 795)], 'exitX=1;exitY=0.25;entryX=0.972;entryY=1;'),
+    ('PAY_PG_WEBHOOK_INBOX', 'ADM_USER'): ([(1860, 1054), (1860, 858), (2636, 858)], 'exitX=1;exitY=0.25;entryX=0.3;entryY=1;'),
+    ('PAY_PAYMENT_PROCESSING', 'ADM_USER'): ([(2780, 829)], 'exitX=1;exitY=0.85;entryX=0.75;entryY=1;'),
     ('PAY_REFUND_REQUEST', 'ORD_ORDER'): ([(240, 944), (240, 470)], 'exitX=0;exitY=0.75;entryX=1;entryY=0.86;', (0.75, -10)),
     ('PAY_REFUND_REQUEST', 'ORD_ORDER_CHANGE_HIST'): ([(110, 914), (110, 670)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.86;', (-0.6, 0)),
     ('PAY_PAYMENT_SUPPLEMENT', 'ORD_ORDER_CHANGE_HIST'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.62;', (0.2, -10)),
     ('PAY_PAYMENT_CANCEL', 'ORD_ORDER_CHANGE_HIST'): ([(700, 646), (700, 640)], 'exitX=0;exitY=0.95;entryX=1;entryY=0.35;', (0.6, -8)),
-    ('PAY_PAYMENT', 'ADM_USER'): ([(606, 395), (2800, 395)], 'exitX=0.85;exitY=0;entryX=0.8125;entryY=0;'),
-    ('PAY_PAYMENT_CANCEL', 'ADM_USER'): ([(2600, 627)], 'exitX=1;exitY=0.75;entryX=0.1875;entryY=0;'),
 }
 def pts(ch, p, col=None):
     """꺾는 점, 나가고 들어가는 위치, 선 이름 위치. ROUTE 값 3번째 항목은 선 이름 거리(px, 위 -, 아래 +) 또는 (선 위 위치, 거리)."""
