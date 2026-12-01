@@ -127,7 +127,8 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
  ]),
  ('단계별 일시', [
   ('AUTHENTICATED_AT','인증 완료 일시','Authenticated At',TS,'Y','','','3-2 C.'),
-  ('APPROVAL_REQUESTED_AT','승인 요청 선점 일시','Approval Request Claimed At',TS,'Y','','','승인 요청을 보내기 전 `WHERE APPROVAL_REQUESTED_AT IS NULL` 조건부 UPDATE로 채워 한 번만 보낸다 (3-4 A).'),
+  ('APPROVAL_REQUESTED_AT','승인 요청 선점 일시','Approval Request Claimed At',TS,'Y','','','승인 요청을 보내기 전 `WHERE APPROVAL_REQUESTED_AT IS NULL` 조건부 UPDATE로 채워 한 번만 보낸다 (3-4 A). '
+   '이 값이 있는 인증 완료 행은 PG가 돈을 잡았을 수 있는 시도라, 주문당 진행 중 결제 UK에 들어가고 새 시도로 대체·주문 만료가 건너뛴다. 정책값 시간이 지나면 결과 불명으로 바꿔 조회한다 (PYC-102 B, 3-7 A).'),
   ('APPROVED_AT','승인 일시','Approved At',TS,'Y','','','가상계좌는 입금 확인 일시. 미성년 월 한도는 이 일시의 월로 센다 (9-4 A).'),
   ('FAILED_AT','실패 일시','Failed At',TS,'Y','','',''),
   ('EXPIRED_AT','만료 일시','Expired At',TS,'Y','','',''),
@@ -219,7 +220,8 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
  ],
  idx=['UK `UK_PAY_PAYMENT_ORDER_ID_PAYMENT_SN` (`ORDER_ID`, `PAYMENT_SN`) LOCAL, `UK_PAY_PAYMENT_PAYMENT_NO` GLOBAL, `UK_PAY_PAYMENT_PAYMENT_REQUEST_KEY_VAL` GLOBAL (11-1 A)',
       'UK `UK_PAY_PAYMENT_PG_TRANSACTION_NO` (함수 기반, GLOBAL): `(CASE WHEN PG_TRANSACTION_NO IS NOT NULL THEN PG_CD END, PG_TRANSACTION_NO)` (2-8 B)',
-      'UK `UK_PAY_PAYMENT_ORDER_ACTIVE` (함수 기반, LOCAL): `CASE WHEN PAYMENT_PURPOSE_CD = \'ORDER\' AND PAYMENT_STATUS_CD IN (\'APPROVED\', \'UNKNOWN\', \'WAITING_DEPOSIT\') AND ABNORMAL_APPROVAL_YN = \'N\' THEN ORDER_ID END` (2-2 C, 3-7 A, 3-8 A, 4-1 A)',
+      'UK `UK_PAY_PAYMENT_ORDER_ACTIVE` (함수 기반, LOCAL): `CASE WHEN PAYMENT_PURPOSE_CD = \'ORDER\' AND ABNORMAL_APPROVAL_YN = \'N\' AND (PAYMENT_STATUS_CD IN (\'APPROVED\', \'UNKNOWN\', \'WAITING_DEPOSIT\') '
+      'OR (PAYMENT_STATUS_CD = \'AUTHENTICATED\' AND APPROVAL_REQUESTED_AT IS NOT NULL)) THEN ORDER_ID END`. 승인 요청을 보낸 인증 완료 행도 넣어, 같은 주문의 두 번째 승인 요청 선점이 UK에 걸린다 (2-2 C, 3-7 A, 3-8 A, 4-1 A, PYC-102 B)',
       'IX `IX_PAY_PAYMENT_NEXT_INQUIRY_AT` (함수 기반: 상태 `UNKNOWN`인 행만, 3-7 A), `IX_PAY_PAYMENT_DEPOSIT_DUE_AT` (함수 기반: 상태 `WAITING_DEPOSIT`인 행만, 4-2 A)',
       'IX `IX_PAY_PAYMENT_MANUAL_CHECK_OPEN` (함수 기반: `CASE WHEN MANUAL_CHECK_REQUIRED_YN = \'Y\' AND MANUAL_CHECK_RESOLVED_AT IS NULL THEN CREATED_AT END`, 미처리 예외 목록, PYC-19 A), `IX_PAY_PAYMENT_MANUAL_CHECK_RESOLVER_ADMIN_USER_ID` (FK)',
       'IX `IX_PAY_PAYMENT_ADDITIONAL_PENDING` (함수 기반: `CASE WHEN PAYMENT_PURPOSE_CD = \'ADDITIONAL\' AND PAYMENT_STATUS_CD IN (\'READY\', \'AUTHENTICATED\') THEN CREATED_AT END`, 추가 결제 만료 배치, PYC-17 B)',
@@ -261,8 +263,8 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
         '`AUTHENTICATED_AMT` NOT NULL이고 `AUTHENTICATED_AMT` ≠ `REQUEST_AMT`이면 `PAYMENT_FAILURE_REASON_CD` = `AMOUNT_MISMATCH` (사유 NULL 포함: 금액이 다른 인증 행은 인증 상태로 둘 수 없고 실패나 이상 승인으로만 저장한다. 실패 행과 이상 승인 행, 3-3 A, PYC-70 A, PYC-82 A)'])
 
 table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
- desc='환불 1건당 1행. 클레임 도메인이 수단별 금액을 정해 요청하고, 결제 도메인이 결제 취소 행과 원장 복원 행을 만든다. 각 행은 이 요청을 가리킨다. 클레임 없는 환불(주문 변경, 자동 취소 등)도 같은 길로 처리한다 (1-3 A).',
- basis='1-3 A, 5-3 A, 선행 6', pk='대리 PK `SEQ_PAY_REFUND_REQUEST`', cache='[확인 필요: 컬럼 검토 질문, 11-3 목록에 없음]',
+ desc='환불 1건당 1행. 클레임 도메인이 수단별 금액을 정해 요청하고, 결제 도메인이 결제 취소 행과 원장 복원 행을 만든다. 각 행은 이 요청을 가리킨다. 클레임 없는 환불(주문 변경, 자동 취소, 1차 피킹 결품 등)도 같은 길로 처리한다 (1-3 A, PYC-103 B).',
+ basis='1-3 A, 5-3 A, 선행 6, 컬럼 검토 PYC-103 B', pk='대리 PK `SEQ_PAY_REFUND_REQUEST`', cache='[확인 필요: 컬럼 검토 질문, 11-3 목록에 없음]',
  delete='삭제하지 않음 (거래). 주문 파티션과 함께 제거',
  part='`ORD_ORDER` 참조 파티션 제안 [확인 필요: 컬럼 검토 질문, 11-1 A 목록에 없음]', keep='주문과 같음. 개인정보 없음',
  cols=[
@@ -273,7 +275,10 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ('근거', [
   ('CLAIM_ID','근거 클레임 식별 번호','Source Claim Identifier',ID,'Y','','','[확인 필요: 클레임 도메인 테이블이 정해지면 FK]'),
   fk('ORDER_CHANGE_HIST_ID','근거 주문 변경 이력 식별 번호','Source Order Change History Identifier','ORD_ORDER_CHANGE_HIST','Y',''),
-  cd('PAYMENT_REFUND_REASON_CD','결제 자체 환불 사유 코드','Payment-Originated Refund Reason Code','Y','클레임·주문 변경이 아닌 환불 (자동 취소, 만료 뒤 입금, 차지백, PG 관리자 화면 취소 들여오기, 운영자 조정).',30),
+  cd('PAYMENT_REFUND_REASON_CD','결제 자체 환불 사유 코드','Payment-Originated Refund Reason Code','Y','클레임·주문 변경이 아닌 환불 (자동 취소, 만료 뒤 입금, 차지백, PG 관리자 화면 취소 들여오기, 피킹 결품, 운영자 조정).',30),
+  ref('SHIPMENT_REQUEST_ITEM_ID','근거 출고 요청 상품 식별 번호 (피킹 결품)','Source Shipment Request Item Identifier (Picking Shortage)',
+      desc='사유가 피킹 결품 환불(`OUT_OF_STOCK_REFUND`)이면 NOT NULL, 아니면 NULL (CHECK). 결품을 판정한 출고 요청 상품 하나당 환불 요청 하나다. '
+           '주문 상품 상태 이력의 결품 취소 원인(주문 OC-191 B)과 재고 결품 해제가 같은 ID를 쓴다. 배송 파티션 제거를 막지 않게 FK 없이 값만 둔다 (PYC-103 B, 주문 OC-193 B, 재고 IC-219 A).'),
  ]),
  ('금액·상태', [
   amt('REFUND_TOTAL_AMT','환불 총액','Refund Total Amount',ck='CK (> 0)',d=''),
@@ -286,8 +291,10 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ]),
  ],
  idx=['IX `IX_PAY_REFUND_REQUEST_ORDER_ID` (FK, LOCAL), `IX_PAY_REFUND_REQUEST_CLAIM_ID`, `IX_PAY_REFUND_REQUEST_ORDER_CHANGE_HIST_ID` (FK)',
+      'UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID` GLOBAL. 단일 컬럼 UK는 NULL 행을 색인하지 않아 결품 환불 행에만 걸린다. 같은 결품 통지가 다시 오면 UK 위반으로 알고 기존 요청을 쓴다 (PYC-103 B)',
       'IX 처리 대상 (함수 기반: 상태 `REQUESTED`·`PROCESSING`·`PARTIALLY_FAILED`인 행만)'],
  check=['근거는 `CLAIM_ID`, `ORDER_CHANGE_HIST_ID`, `PAYMENT_REFUND_REASON_CD` 중 정확히 하나 (1-3 A, 선행 6)',
+        '사유 피킹 결품 환불 ⇔ 근거 출고 요청 상품 있음: `(PAYMENT_REFUND_REASON_CD = \'OUT_OF_STOCK_REFUND\' AND SHIPMENT_REQUEST_ITEM_ID IS NOT NULL) OR (SHIPMENT_REQUEST_ITEM_ID IS NULL AND (PAYMENT_REFUND_REASON_CD IS NULL OR PAYMENT_REFUND_REASON_CD <> \'OUT_OF_STOCK_REFUND\'))`. 사유가 NULL(클레임·주문 변경 근거)이면 출고 요청 상품도 NULL이어야 통과한다 (PYC-103 B)',
         '`PG_REFUND_AMT + POINT_RESTORE_AMT + DEPOSIT_RESTORE_AMT = REFUND_TOTAL_AMT` (5-3 A)',
         '상태 `COMPLETED`이면 `COMPLETED_AT` NOT NULL'])
 
@@ -641,7 +648,7 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
        '카드사 가맹점 계약(카드사마다 정산 방식·가맹점번호·적용 기간, 승인 응답의 카드사로 찾음), PG 코드 대응(PG마다 다른 카드사·은행·통신사·간편결제사 코드 ↔ 표준 코드). '
        '세 테이블(결제 수단별 PG 설정, 카드사 가맹점 계약, PG 코드 대응)을 합쳤다 (PYC-99 B). 결제 행은 이 행을 FK로 가리키지 않고 값을 복사하므로(2-6 A) 이 테이블을 가리키는 FK가 없다. '
        '유형마다 읽는 시점과 조회 키가 달라 장애 전환은 라우팅 행만, 계약 갱신은 계약 행만 고친다.'),
- basis='1-5 A, 1-7 C, 2-4 A, 2-6 A, 7-5 A, PYC-1 B, PYC-2 B, PYC-79 B, 컬럼 검토 PYC-99 B·PYC-100 A·PYC-101 A, 여신전문금융업법 19조 5항·7항', pk='대리 PK `SEQ_PAY_PG_SETTING`', cache=20,
+ basis='1-5 A, 1-7 C, 2-4 A, 2-6 A, 7-5 A, PYC-1 B, PYC-2 B, PYC-79 B, 컬럼 검토 PYC-99 B·PYC-100 A·PYC-101 A·PYC-104 A·PYC-105 A, 여신전문금융업법 19조 5항·7항', pk='대리 PK `SEQ_PAY_PG_SETTING`', cache=20,
  delete='논리 삭제 (설정)', part='없음', keep='개인정보 없음', ldel=True,
  cols=[
  ('식별', [
@@ -660,7 +667,7 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
   cd('EASY_PAY_PROVIDER_CD','간편결제사 코드','Easy Pay Provider Code','Y','수단이 간편결제일 때만.'),
   ('PG_MID_VAL','PG 상점 아이디 (MID)','PG Merchant ID','VARCHAR2(50)','Y','','','라우팅 행만 NOT NULL. 이 회사 명의만 (19조 5항).'),
   cd('MID_PURPOSE_CD','MID 용도 코드','MID Purpose Code','Y','라우팅 행만 NOT NULL.'),
-  ('PRIORITY_SN','우선순위','Priority Sequence','NUMBER(3)','Y','','','라우팅 행만 NOT NULL, 1 이상. 같은 범위·수단·간편결제사에서 작은 값이 먼저. 같은 기간에 사용 중인 행끼리 같은 값은 애플리케이션 검사(같은 키 행을 잠그고) [제안].'),
+  ('PRIORITY_SN','우선순위','Priority Sequence','NUMBER(3)','Y','','','라우팅 행만 NOT NULL, 1 이상. 같은 범위·수단·간편결제사에서 작은 값이 먼저. 같은 기간에 사용 중인 행끼리 같은 값은 애플리케이션 검사. 아직 행이 없는 경로도 막도록 업무 키 이름 잠금(`DBMS_LOCK.REQUEST`)을 잡고 검사한다 (PYC-105 A).'),
   ('MERCHANT_DISPLAY_NM','카드 명세서 표시 가맹점명','Merchant Display Name','VARCHAR2(100)','Y','','','라우팅 행만. PG 계약 정보. CS용 (19조 7항).'),
  ]),
  ('카드사 계약', [
@@ -687,9 +694,13 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
         '`PG_SETTING_TYPE_CD` = `CODE_MAPPING`이면 `PG_CD`, `PG_CODE_GROUP_CD`, `PG_CODE_VAL`, `STANDARD_CODE_VAL`, `OUTBOUND_USE_YN` NOT NULL, 적용 기간과 라우팅·카드사 계약 컬럼은 모두 NULL (PYC-99 B, PYC-2 B)',
         '`ROUTING_SCOPE_CD` = `PAYMENT_METHOD`이면 `PAYMENT_METHOD_CD` NOT NULL. `PG_WINDOW`이면 `PAYMENT_METHOD_CD`, `EASY_PAY_PROVIDER_CD` NULL이고 `MID_PURPOSE_CD` = `GENERAL` (PYC-100 A)',
         '`PAYMENT_METHOD_CD` = `EASY_PAY` ⇔ `EASY_PAY_PROVIDER_CD` NOT NULL (수단 NULL이면 간편결제사도 NULL)',
+        '라우팅 행이면 `PAYMENT_METHOD_CD` = `ONE_CLICK` ⇔ `MID_PURPOSE_CD` = `BILLING`. 수단이 NULL(통합 결제창)이면 `BILLING`일 수 없다. 결제 행의 같은 CHECK와 짝이다 (PYC-104 A, 2-6 A)',
         '`SETTLEMENT_METHOD_CD` = `CARD_DIRECT` ⇔ `CARD_MERCHANT_NO` NOT NULL',
         '`EFFECTIVE_END_AT` IS NULL OR `EFFECTIVE_END_AT` > `EFFECTIVE_START_AT` (종료 NULL이면 통과)',
-        '같은 카드사의 계약 기간은 겹치지 않음 (애플리케이션 검사, 같은 카드사 행을 잠그고)'])
+        '같은 카드사의 계약 기간은 겹치지 않음 (애플리케이션 검사)',
+        '라우팅 우선순위 중복과 카드사 계약 기간 겹침은 행이 아직 없는 키에서도 두 등록이 함께 통과하지 않도록, 등록·수정 트랜잭션이 업무 키 이름 잠금 '
+        '`DBMS_LOCK.REQUEST`(이름 `PAY_PG_SETTING:ROUTING:{범위}:{수단}:{간편결제사}` 또는 `PAY_PG_SETTING:CARD_CONTRACT:{카드사}`, 커밋 때 해제)을 잡은 뒤 검사하고 저장한다. '
+        '실행 계정의 `DBMS_LOCK` 실행 권한은 [확인 필요: 21c XE 시험] (PYC-105 A)'])
 
 # =========================================================== 6. 연동·대사·감시
 table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary Log',
@@ -911,8 +922,8 @@ CODES = {
    ('DEPOSIT_DEADLINE_PASSED','입금 기한 경과','Deposit Deadline Passed','가상계좌 입금 기한이 지나 PG 조회로 입금이 없음을 확인 (4-2 A) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
    ('APPROVAL_TIME_LIMIT_PASSED','승인 제한 시간 경과','Approval Time Limit Passed','인증 뒤 PG 승인 제한 시간이 지나 PG를 부르지 않고 만료 (PYC-17 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
    ('ADDITIONAL_PAYMENT_TIMEOUT','추가 결제 미완료 만료','Additional Payment Timeout','생성 + 정책값 시간이 지난 추가 결제 행 (PYC-17 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
-   ('ORDER_EXPIRED','주문 만료','Order Expired','주문이 만료(기한 경과, 새 주문으로 대체)되어 결제 행도 함께 만료 (2-1 A, PYC-26 A) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
-   ('REPLACED_BY_NEW_ATTEMPT','새 시도로 대체','Replaced by New Attempt','같은 주문에 새 결제 행을 만들 때 준비·인증 완료 행을 만료. 입금 대기는 PG 발급 취소가 성공한 뒤 (가상계좌 은행 변경 포함, 4-1 A, PYC-34 A, PYC-35 A) · `ATTR1` EXPIRED · `ATTR2` REPLACEMENT'),
+   ('ORDER_EXPIRED','주문 만료','Order Expired','주문이 만료(기한 경과, 새 주문으로 대체)되어 결제 행도 함께 만료. 승인 요청 일시가 있는 인증 완료 행이 있는 주문은 만료 배치가 건너뜀 (2-1 A, PYC-26 A, PYC-102 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
+   ('REPLACED_BY_NEW_ATTEMPT','새 시도로 대체','Replaced by New Attempt','같은 주문에 새 결제 행을 만들 때 준비·인증 완료 행을 만료(승인 요청 일시가 있는 인증 완료 행이 있으면 새 시도를 거절, PYC-102 B). 입금 대기는 PG 발급 취소가 성공한 뒤 (가상계좌 은행 변경 포함, 4-1 A, PYC-34 A, PYC-35 A) · `ATTR1` EXPIRED · `ATTR2` REPLACEMENT'),
    ('ADDITIONAL_PAYMENT_CAUSE_WITHDRAWN','추가 결제 원인 철회','Additional Payment Cause Withdrawn','클레임 철회나 주문 변경 취소로 추가 결제가 필요 없어져 준비·인증 완료 행을 바로 만료 (5-10 A, PYC-38 A) · `ATTR1` EXPIRED · `ATTR2` REPLACEMENT'),
    ('PG_ERROR','PG 오류','PG Error','PG 장애·오류 응답 (응답이 아예 없으면 실패가 아니라 결과 불명) · `ATTR1` FAILED · `ATTR2` ERROR_OTHER'),
    ('OTHER','기타','Other','다른 값에 맞지 않음. 세부 원인은 PG 실패 코드·메시지에 남김. 비율을 감시해 반복되면 새 값으로 올림 (PYC-43 A) · `ATTR1` ALL · `ATTR2` ERROR_OTHER')),
@@ -952,13 +963,15 @@ CODES = {
  'ESCROW_CONFIRM_STATUS_CD': vals(('WAITING','확정 대기','Waiting',''),('CONFIRMED','구매 확정','Confirmed',''),('REJECTED','구매 거절','Rejected',''),('AUTO_CONFIRMED','자동 확정','Auto Confirmed','PG 기한 경과')),
  'ACCOUNT_HOLDER_VERIFY_RESULT_CD': vals(('MATCHED','일치','Matched','송금 가능'),('MISMATCHED','불일치','Mismatched','계좌 다시 받음'),('ERROR','조회 오류','Error','다시 조회')),
  'CASH_RECEIPT_ISSUE_ROUTE_CD': vals(('PG_AGENT','PG 대행 발급','PG Agent',''),('MERCHANT_DIRECT','자사 직접 발급','Merchant Direct','')),
- 'PAYMENT_REFUND_REASON_CD': vals(('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A. 가상계좌 금액 불일치 입금의 환불도 이 값 (PYC-71 A)'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('CHARGEBACK','차지백 인용','Chargeback Accepted','9-3 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
+ 'PAYMENT_REFUND_REASON_CD': vals(('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A. 가상계좌 금액 불일치 입금의 환불도 이 값 (PYC-71 A)'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('CHARGEBACK','차지백 인용','Chargeback Accepted','9-3 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),
+   ('OUT_OF_STOCK_REFUND','피킹 결품 환불','Picking Shortage Refund','결품 출고 요청 상품 하나당 하나. `SHIPMENT_REQUEST_ITEM_ID` 필수 (PYC-103 B, 주문 OC-193 B)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
  'REFUND_REQUEST_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('PROCESSING','처리 중','Processing',''),('COMPLETED','완료','Completed',''),('PARTIALLY_FAILED','일부 실패','Partially Failed','예외 수동 처리')),
  'ADDITIONAL_PAYMENT_REASON_CD': vals(('EXCHANGE_SHIPPING_FEE','교환 배송비','Exchange Shipping Fee',''),('REMOTE_AREA_FEE','도서산간 추가 배송비','Remote Area Fee',''),('OVER_REFUND_RECOVERY','과다 환불 회수','Over-Refund Recovery','5-7 A')),
  'PAYMENT_CANCEL_REASON_CD': vals(('CLAIM_REFUND','클레임 환불','Claim Refund','CLAIM_ID 필수'),('ORDER_CHANGE_ADJUSTMENT','주문 변경 차액','Order Change Adjustment','ORDER_CHANGE_HIST_ID 필수'),
    ('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),
    ('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),
-   ('CHARGEBACK','차지백 인용','Chargeback Accepted','CHARGEBACK_ID 필수 (9-3 A)'),('FDS_REVIEW_CANCEL','FDS 검토 뒤 취소','Fraud Review Cancel','[확인 필요: 컬럼 검토 질문, 9-1 A]'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
+   ('CHARGEBACK','차지백 인용','Chargeback Accepted','CHARGEBACK_ID 필수 (9-3 A)'),
+   ('OUT_OF_STOCK_CANCEL','피킹 결품 취소','Picking Shortage Cancel','환불 요청의 사유 피킹 결품 환불. 원인 FK는 모두 NULL (PYC-103 B)'),('FDS_REVIEW_CANCEL','FDS 검토 뒤 취소','Fraud Review Cancel','[확인 필요: 컬럼 검토 질문, 9-1 A]'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
  'CANCEL_PROCESS_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','재시도 대상'),('UNKNOWN','결과 불명','Unknown','같은 취소번호로 조회 (5-9 A)')),
  'REFUND_METHOD_CD': vals(('PG_CANCEL','PG 취소','PG Cancel',''),('BANK_TRANSFER','계좌 송금','Bank Transfer','5-4 A'),('DEPOSIT_CREDIT','예치금 적립','Deposit Credit','동의 필요 (5-5 A)'),('CHARGEBACK','차지백 회수','Chargeback','9-3 A')),
  'REFUND_DEDUCTION_REASON_CD': vals(('EXCHANGE_SHIPPING_FEE','교환 배송비','Exchange Shipping Fee',''),('REMOTE_AREA_FEE','도서산간 추가 배송비','Remote Area Fee',''),('POINT_CLAWBACK_SHORTFALL','적립금 회수 부족분','Point Clawback Shortfall','12-3 A')),
