@@ -600,9 +600,9 @@ table(t='PAY_TAX_INVOICE', ko='세금계산서 발급', en='Tax Invoice Issuance
 
 # =========================================================== 4. 분쟁
 table(t='PAY_CHARGEBACK', ko='차지백 사건', en='Chargeback Case',
- desc='카드사 이의 제기 1건당 1행 (결제 1 : 사건 N). 인용되면 결제 취소 행(사유 `CHARGEBACK`)을 만들어 잔액을 줄인다 (9-3 A).',
- basis='9-3 A, 9-5 A, 여신전문금융업법 16조', pk='대리 PK `SEQ_PAY_CHARGEBACK`', cache=20,
- delete='삭제하지 않음 (사건). 결제와 함께 파티션 제거', part='`PAY_PAYMENT` 참조 파티션 (11-1 A)', keep='결제와 같음',
+ desc='카드사 이의 제기 1건당 1행 (결제 1 : 사건 N). 인용되면 결제 취소 행(사유 `CHARGEBACK`)을 만들어 잔액을 줄인다 (9-3 A). 소명 때 낸 파일은 소명 제출 내역 JSON에 차수별로 둔다 (PYC-96 B, 소명 자료 파일 테이블을 합침).',
+ basis='9-3 A, 9-5 A, 여신전문금융업법 16조, 선행 6, 컬럼 검토 PYC-5 A(PYC-96 B로 변경)·PYC-96 B·PYC-97 A·PYC-98 A', pk='대리 PK `SEQ_PAY_CHARGEBACK`', cache=20,
+ delete='삭제하지 않음 (사건). 결제와 함께 파티션 제거', part='`PAY_PAYMENT` 참조 파티션 (11-1 A)', keep='행: 결제와 같음. 개인정보(소명 파일과 그 저장 경로·원본 파일명)는 결제 행의 파기 예정일에 파기 배치가 파일을 지우고 항목의 경로·원본 파일명을 NULL로 바꾼다. 보유 공통 컬럼은 두지 않는다 (PYC-96 B, PYC-91 A와 같은 방식, PYC-98 A)',
  cols=[
  ('식별', [
   ('CHARGEBACK_ID','차지백 사건 고유 식별 번호','Chargeback Case Unique Identifier',ID,'N','','PK',''),
@@ -615,39 +615,25 @@ table(t='PAY_CHARGEBACK', ko='차지백 사건', en='Chargeback Case',
   cd('CHARGEBACK_RESULT_CD','차지백 결과 코드','Chargeback Result Code'),
   amt('RECOVERED_AMT','회수 금액','Recovered Amount',desc='인용·일부 인용일 때. 정산 차감은 정산 도메인.'),
   ('RECEIVED_AT','접수 일시','Received At',TS,'N','','',''),
-  ('RESPONSE_DUE_AT','소명 기한 일시','Response Due At',TS,'Y','','','감시 대상 (7-6 B).'),
-  ('RESPONSE_SUBMITTED_AT','소명 제출 일시 (최초)','First Response Submitted At',TS,'Y','','','차수별 제출은 소명 파일 행 (PYC-5 A).'),
+  ('RESPONSE_DUE_AT','소명 기한 일시 (현재)','Current Response Due At',TS,'Y','','','지금 지켜야 하는 소명 기한. PG가 보완 자료를 요구하면 결과를 소명 대기로 돌리고 새 기한으로 덮어쓴다 (PYC-97 A). 감시 대상 (7-6 B).'),
+  ('RESPONSE_SUBMITTED_AT','소명 제출 일시 (최초)','First Response Submitted At',TS,'Y','','','차수별 제출 일시는 소명 제출 내역 JSON (PYC-96 B).'),
   ('RESULT_AT','결과 일시','Result At',TS,'Y','','',''),
+ ]),
+ ('소명 제출', [
+  ('EVIDENCE_SUBMISSION_JSON','소명 제출 내역 (차수별 파일 목록)','Evidence Submission Detail by Round','JSON','Y','','',
+   '사건 행을 만들 때 NULL, PG 제출이 확인될 때 차수를 더한다. 차수 = 제출 차수·제출 일시·파일 목록, 파일 = 종류(`EVIDENCE_FILE_TYPE_CD` 값 목록: `PAYMENT_SUMMARY` 결제·인증 요약, `DELIVERY_PROOF` 배송 증빙, `CONSULTATION_RECORD` 상담 기록, `OTHER` 기타)·저장 경로 키·원본 파일명·크기(바이트)·SHA-256·파기 일시 '
+   '(`[{"submissionSn": 1, "submittedAt": "…", "files": [{"fileTypeCd": "DELIVERY_PROOF", "storageKey": "…", "originalFileNm": "…", "sizeVal": 284112, "sha256": "…", "purgedAt": null}]}]`, 키 이름은 제안). '
+   '보완 제출과 파기가 겹치지 않게 사건 행을 잠그고 최신 값에 대상 항목만 반영하며, 같은 제출 결과가 다시 와도 차수를 중복으로 더하지 않는다. 파일 종류·SHA-256 필수는 애플리케이션 검사 (PYC-96 B). '
+   '파기 때 파일을 지운 항목만 경로·원본 파일명을 NULL로 바꾸고 파기 일시를 채운다. 파기 일시가 빈 항목이 재시도 대상 (PYC-98 A). 소명 자료 파일 테이블(PYC-5 A)을 합쳤다.'),
  ]),
  ('담당', [
   fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','ADM_USER','Y','','PK 이름은 관리자 도메인에서 확정.'),
   ('MEMO_CN','처리 메모','Handling Memo','VARCHAR2(4000)','Y','','',''),
  ]),
  ],
- idx=['IX `IX_PAY_CHARGEBACK_PAYMENT_ID` (FK, LOCAL)', 'IX 소명 기한 (함수 기반: 결과 `IN_PROGRESS`인 행만 `RESPONSE_DUE_AT`, 9-3 A)', 'IX `IX_PAY_CHARGEBACK_HANDLER_ADMIN_USER_ID` (FK)'],
- check=['결과가 인용·일부 인용이면 `RECOVERED_AMT` > 0이고 `RESULT_AT` NOT NULL', '`RECOVERED_AMT <= DISPUTED_AMT`'])
-
-table(t='PAY_CHARGEBACK_EVIDENCE_FILE', ko='차지백 소명 자료 파일', en='Chargeback Evidence File',
- desc='차지백 소명 때 PG에 낸 파일 1개당 1행 (사건 1 : 파일 N). 파일은 저장소에 두고 메타데이터만 둔다 (PYC-5 A).',
- basis='9-3 A, PYC-5 A, 선행 6', pk='대리 PK `SEQ_PAY_CHARGEBACK_EVIDENCE_FILE`', cache=20,
- delete='개인정보 기한에 파일을 지우고 경로를 NULL. 행은 차지백과 함께 파티션 제거', part='`PAY_CHARGEBACK` 참조 파티션 (11-1 A 체인)',
- keep='개인정보: 결제 행 파기 예정일과 같음', pii=True,
- cols=[
- ('식별', [
-  ('CHARGEBACK_EVIDENCE_FILE_ID','차지백 소명 파일 고유 식별 번호','Chargeback Evidence File Unique Identifier',ID,'N','','PK',''),
-  fk('CHARGEBACK_ID','차지백 사건 식별 번호','Chargeback Case Identifier','PAY_CHARGEBACK','N','','참조 파티션 키.'),
-  ('SUBMISSION_SN','제출 차수','Submission Sequence','NUMBER(2)','N','1','CK (>= 1)','보완 제출이면 2 이상.'),
-  cd('EVIDENCE_FILE_TYPE_CD','소명 파일 종류 코드','Evidence File Type Code'),
- ]),
- ('파일', [
-  ('EVIDENCE_FILE_URL','소명 파일 저장 경로','Evidence File Storage Path','VARCHAR2(500)','Y','','','파기하면 NULL.'),
-  ('ORIGINAL_FILE_NM','원본 파일명','Original File Name','VARCHAR2(255)','Y','','',''),
-  ('EVIDENCE_FILE_SIZE_VAL','파일 크기 (바이트)','File Size in Bytes','NUMBER(10)','Y','','',''),
-  ('EVIDENCE_FILE_HASH','파일 해시 (SHA-256)','File Hash (SHA-256)','RAW(32)','N','','','제출한 파일이 바뀌지 않았음을 보이는 값.'),
-  ('SUBMITTED_AT','제출 일시','Submitted At',TS,'N','','',''),
- ]),
- ],
- idx=['IX `IX_PAY_CHARGEBACK_EVIDENCE_FILE_CHARGEBACK_ID` (FK, LOCAL)', 'IX `IX_PAY_CHARGEBACK_EVIDENCE_FILE_PII_RETENTION_END_DT`'])
+ idx=['IX `IX_PAY_CHARGEBACK_PAYMENT_ID` (FK, LOCAL)', 'IX 소명 기한 (함수 기반: 결과 `RESPONSE_PENDING`인 행만 `RESPONSE_DUE_AT`, 지금 제출해야 하는 사건, 9-3 A, PYC-97 A)', 'IX `IX_PAY_CHARGEBACK_HANDLER_ADMIN_USER_ID` (FK)'],
+ check=['결과가 인용·일부 인용이면 `RECOVERED_AMT` > 0이고 `RESULT_AT` NOT NULL', '`RECOVERED_AMT <= DISPUTED_AMT`',
+        '결과가 소명 대기이면 `RESPONSE_DUE_AT` NOT NULL. 결과 대기이면 `RESPONSE_SUBMITTED_AT` NOT NULL (PYC-97 A, 반영하며 정함 [제안])'])
 
 # =========================================================== 5. 설정
 table(t='PAY_PAYMENT_METHOD_PG_SETTING', ko='결제 수단별 PG 설정', en='Payment Method PG Routing Setting',
@@ -892,7 +878,7 @@ TABLE_GROUPS = [
  ('결제·환불', ['PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL']),
  ('적립금·예치금', ['PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_WITHDRAWAL_REQUEST']),
  ('증빙', ['PAY_CASH_RECEIPT', 'PAY_TAX_INVOICE']),
- ('분쟁', ['PAY_CHARGEBACK', 'PAY_CHARGEBACK_EVIDENCE_FILE']),
+ ('분쟁', ['PAY_CHARGEBACK']),
  ('설정', ['PAY_PAYMENT_METHOD_PG_SETTING', 'PAY_CARD_MERCHANT_CONTRACT', 'PAY_PG_CODE_MAPPING']),
  ('연동·대사·감시', ['PAY_PG_API_LOG', 'PAY_PG_WEBHOOK_INBOX', 'PAY_RECONCILIATION_RUN', 'PAY_RECONCILIATION_MISMATCH', 'PAY_PG_INCIDENT', 'PAY_PG_METRIC_5MIN']),
 ]
@@ -1008,7 +994,7 @@ CODES = {
  'TAX_INVOICE_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('ISSUED','발급','Issued',''),('TRANSMITTED','국세청 전송','Transmitted',''),('FAILED','실패','Failed','')),
  'CHARGEBACK_REASON_CD': vals(('UNAUTHORIZED_USE','본인 미사용','Unauthorized Use','여신전문금융업법 16조'),('NOT_RECEIVED','상품 미수령','Not Received',''),('NOT_AS_DESCRIBED','상품 상이','Not as Described',''),
    ('DUPLICATE_BILLING','중복 청구','Duplicate Billing',''),('CANCELED_NOT_REFUNDED','취소 미환불','Canceled not Refunded',''),('OTHER','기타','Other','')),
- 'CHARGEBACK_RESULT_CD': vals(('IN_PROGRESS','진행','In Progress',''),('REJECTED','기각','Rejected','변동 없음'),('ACCEPTED','인용','Accepted','취소 행 생성'),('PARTIALLY_ACCEPTED','일부 인용','Partially Accepted','')),
+ 'CHARGEBACK_RESULT_CD': vals(('RESPONSE_PENDING','소명 대기','Response Pending','접수 뒤, PG 보완 요구 뒤. 소명 기한 감시 대상 (PYC-97 A)'),('AWAITING_RESULT','결과 대기','Awaiting Result','소명 제출 뒤 (PYC-97 A)'),('REJECTED','기각','Rejected','변동 없음'),('ACCEPTED','인용','Accepted','취소 행 생성'),('PARTIALLY_ACCEPTED','일부 인용','Partially Accepted','')),
  'EVIDENCE_FILE_TYPE_CD': vals(('PAYMENT_SUMMARY','결제·인증 요약','Payment Summary',''),('DELIVERY_PROOF','배송 증빙','Delivery Proof',''),('CONSULTATION_RECORD','상담 기록','Consultation Record',''),('OTHER','기타','Other','')),
  'PG_CODE_GROUP_CD': vals(('CARD_COMPANY','카드사','Card Company',''),('BANK','은행','Bank',''),('MOBILE_CARRIER','통신사','Mobile Carrier',''),('EASY_PAY_PROVIDER','간편결제사','Easy Pay Provider',''),('PAYMENT_FAILURE_REASON','결제 실패 사유','Payment Failure Reason','PG 실패 코드 → 실패·만료 사유 코드. 저장 카드 사용 불가 판단에 쓴다 (PYC-37 A)')),
  'PG_API_TYPE_CD': API,
