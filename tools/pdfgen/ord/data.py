@@ -336,7 +336,7 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (비회원·선물·미
 # =========================================================== 주문 상품
 table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  desc='주문 안의 상품. SKU당 1행과 주문 수량. 상태의 원천이고, 상품·가격 스냅샷, 결제 분담액, 클레임 수량, 공급·배송·구매 확정 시각을 둔다.',
- basis='4-2 A, 4-3 B, 1-5 A, 1-6 A, 1-7 A, 5-1 A, 5-2 C, 5-3 A, 5-9 A, 6-1 A, 6-8 A, 7-1 A, 7-2 C, 7-5 A, 7-7 A, 8-4 A, 10-7 A, 컬럼 검토 OC-18 A, OC-21 A',
+ basis='4-2 A, 4-3 B, 1-5 A, 1-6 A, 1-7 A, 5-1 A, 5-2 C, 5-3 A, 5-9 A, 6-1 A, 6-8 A, 7-1 A, 7-2 C, 7-5 A, 7-7 A, 8-4 A, 10-7 A, 컬럼 검토 OC-18 A, OC-21 A, OC-192 A, OC-195 B',
  pk='대리 PK `SEQ_ORD_ORDER_ITEM`', cache=100, delete='상태 코드로 처리. 주문과 함께 삭제·파티션 제거', part='`ORD_ORDER` 참조 파티션 (10-3 A)', keep='주문과 같음',
  cols=[
  ('식별', [
@@ -412,7 +412,8 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   amt('EXPECTED_POINT_AMT','적립 예정 금액','Expected Point Amount','결제 완료 때 원장에 "예정" 행을 만든다 (6-8 A).'),
  ]),
  ('클레임 수량', [
-  ('CANCELED_QTY','취소 수량','Canceled Quantity','NUMBER(2)','N','0','CK (>= 0)','클레임 처리 트랜잭션에서 증감 (1-6 A).'),
+  ('CANCELED_QTY','취소 수량','Canceled Quantity','NUMBER(2)','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 피킹 결품을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A). '
+   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다.')),
   ('RETURNED_QTY','반품 수량','Returned Quantity','NUMBER(2)','N','0','CK (>= 0)','청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).'),
  ]),
  ('상태', [
@@ -431,7 +432,7 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ]),
  ('구매 확정', [
   ('PURCHASE_CONFIRMED_AT','구매 확정 일시','Purchase Confirmed At',TS,'Y','','',''),
-  ('PURCHASE_CONFIRMATION_METHOD_CD','구매 확정 방식 코드','Purchase Confirmation Method Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','고객 / 자동(배송 완료 + N일, 7일 이상) / 관리자 (7-5 A).'),
+  ('PURCHASE_CONFIRMATION_METHOD_CD','구매 확정 방식 코드','Purchase Confirmation Method Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','고객 / 자동(배송 완료 + N일, 7일 이상, 하한은 CHECK, OC-195 B) / 관리자 (7-5 A).'),
  ]),
  ('동시 수정 감지', [
   ('ROW_VERSION_NO','행 버전 번호','Row Version Number','NUMBER(10)','N','0','','10-7 A.'),
@@ -451,14 +452,17 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
          ' 금액은 NOT NULL이라 ID가 NULL이면 금액 0만 통과한다 (OC-155 A)'),
         '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
         '`PURCHASE_CONFIRMED_AT`과 `PURCHASE_CONFIRMATION_METHOD_CD`는 함께 NULL이거나 함께 NOT NULL (7-5 A)',
+        ('확정 방식이 `AUTO`이면 `DELIVERED_AT IS NOT NULL AND PURCHASE_CONFIRMED_AT >= TRUNC(DELIVERED_AT) + 8` (받은 날 다음 날부터 7일이 지난 0시). '
+         '배송 완료 일시가 NULL이면 막는다. 정책값 N이 7보다 작게 잘못 바뀌어도 자동 확정을 거절한다 (7-5 A, 전자상거래법 17조 1항, OC-195 B) [확인 필요: 법률 검토, 초일 불산입 기산]'),
         '`EMPLOYEE_PURCHASE_MARKET_PRICE_AMT` NOT NULL이면 `EMPLOYEE_PURCHASE_MARKET_PRICE_AMT >= ITEM_PAYMENT_AMT` (OC-28 A)',
         '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)'])
 
 table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Order Item Status History',
  desc=('주문 상품 상태가 바뀔 때마다 1행. 주문 상태 이력은 따로 두지 않는다 (7-3 C). 고치거나 지우지 않는다 (결제 만료 주문 삭제 때만 함께 삭제). '
   '첫 행은 주문 상품을 만드는 트랜잭션에서 쓰는 "NULL → 결제 대기"다. 상태는 조건부 갱신(`WHERE 현재 상태 = 이전 상태`)으로 바꿔 같은 요청이 두 번 와도 한 번만 반영되고, 0행이 바뀌면 이력도 쓰지 않는다 (OC-162 B). '
-  '잘못 바꾼 상태는 사유 `CORRECTION` 행으로 직전 행을 되돌린다 (OC-166 B). 2026-12-01 컬럼 검토로 행 버전, 원인 컬럼 4개를 더했다 (OC-160~OC-173).'),
- basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173', pk='대리 PK `SEQ_ORD_ORDER_ITEM_STATUS_HIST`', cache=100, delete='삭제하지 않음 (이력)', part='`ORD_ORDER_ITEM` 참조 파티션 (10-3 A)', keep='주문과 같음',
+  '잘못 바꾼 상태는 사유 `CORRECTION` 행으로 직전 행을 되돌린다 (OC-166 B). 2026-12-01 컬럼 검토로 행 버전, 원인 컬럼 4개를 더했다 (OC-160~OC-173). '
+  '같은 날 결품 취소 사유와 원인 출고 요청 상품·배치 실행 컬럼을 더했다 (OC-191 B, OC-194 A).'),
+ basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197', pk='대리 PK `SEQ_ORD_ORDER_ITEM_STATUS_HIST`', cache=100, delete='삭제하지 않음 (이력)', part='`ORD_ORDER_ITEM` 참조 파티션 (10-3 A)', keep='주문과 같음',
  cols=[
  ('식별', [
   ('ORDER_ITEM_STATUS_HIST_ID','주문 상품 상태 이력 고유 식별 번호','Order Item Status History Unique Identifier',ID,'N','','PK',''),
@@ -467,67 +471,136 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
    '상태를 바꾼 `UPDATE … RETURNING`으로 얻은 주문 상품 `ROW_VERSION_NO` (10-7 A). 같은 주문 상품 안의 이력 순서이고, 같은 변경이 두 번 들어가면 UK가 막는다. 상태 외 갱신에도 버전이 올라 번호는 이어지지 않는다 (OC-161 B).'),
  ]),
  ('상태 변경', [
-  ('PREVIOUS_STATUS_CD','이전 주문 상품 상태 코드','Previous Order Item Status Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','첫 행만 NULL (OC-168 A). ' + ITEM_STATUS + '.'),
-  ('NEW_STATUS_CD','다음 주문 상품 상태 코드','New Order Item Status Code','VARCHAR2(30)','N','','CK (값 목록), CK (테이블 수준)','허용되지 않은 전이는 매일 검증 배치가 찾는다 (7-4 B). 검증은 행 버전 순서로 직전 행의 다음 상태 = 이번 행의 이전 상태인지도 본다.'),
+  ('PREVIOUS_STATUS_CD','변경 전 주문 상품 상태 코드','Order Item Status Code Before Change','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','첫 행만 NULL (OC-168 A). ' + ITEM_STATUS + '.'),
+  ('NEW_STATUS_CD','변경 후 주문 상품 상태 코드','Order Item Status Code After Change','VARCHAR2(30)','N','','CK (값 목록), CK (테이블 수준)','허용되지 않은 전이는 매일 검증 배치가 찾는다 (7-4 B). 검증은 행 버전 순서로 직전 행의 다음 상태 = 이번 행의 이전 상태인지도 본다.'),
   ('STATUS_CHANGED_AT','상태 변경 업무 발생 일시','Status Change Business Occurred At',TS,'N','','',
    '업무가 실제로 일어난 시각. 호출하는 쪽이 원천 시각(결제 승인 일시, 출고 일시, 배송 완료 일시)을 넣고, 원천 시각이 없으면(기한 경과, 자동 구매 확정, 관리자 처리) 처리 시각을 넣는다. 기본값 없음. 기록 시각은 `CREATED_AT`. 늦게 입력한 행은 앞 행보다 이를 수 있고 순서는 행 버전으로 본다 (OC-164 A).'),
  ]),
  ('사유', [
   ('STATUS_CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR2(30)','N','','CK (값 목록), CK (테이블 수준)',
    '모든 행에 둔다 (OC-167 A). 고객 주문 내역의 안내 문구는 이 값의 공통코드 `ATTR`에 둔다 (OC-170 B).'),
-  ('STATUS_CHANGE_REASON_CN','상태 변경 상세 사유 (내부)','Status Change Reason Content (Internal)','VARCHAR2(1000)','Y','','CK (테이블 수준)','내부 기록이고 고객에게 보이지 않는다 (OC-170 B). 사유가 `OTHER`·`CORRECTION`이면 필수 (OC-166 B, OC-167 A).'),
+  ('STATUS_CHANGE_REASON_CN','상태 변경 상세 사유 (고객 비노출)','Status Change Reason Content (Not Shown to Customer)','VARCHAR2(1000)','Y','','CK (테이블 수준)',('내부 기록이고 고객에게 보이지 않는다 (OC-170 B, 논리명 OC-198 A). 사유가 `OTHER`·`CORRECTION`이면 필수 (OC-166 B, OC-167 A). '
+   '관리자가 배송 상태를 반영한 행이면 무엇을 보고 시각을 넣었는지 필수 (예: "CJ 조회 11/4 18:20 배달 완료", OC-196 C).')),
  ]),
  ('원인', [  # OC-163 A: FK 없는 값 참조 (결제·배송 파티션 제거, 결제 11-1 A, OC-77 B)
   ('PAYMENT_ID','원인 결제 식별 번호','Causing Payment Identifier',ID,'Y','','CK (테이블 수준)','사유가 결제 승인·결제 실패이면 필수, 그 밖에는 NULL. 결제 재시도 중 어느 건인지 가리킨다. FK 없는 값 참조 (OC-163 A).'),
-  ('SHIPMENT_REQUEST_ID','원인 출고 요청 식별 번호','Causing Shipment Request Identifier',ID,'Y','','CK (테이블 수준)','사유가 출고 요청 생성이면 필수, 그 밖에는 NULL. FK 없는 값 참조 (OC-163 A).'),
+  ('SHIPMENT_REQUEST_ID','원인 출고 요청 식별 번호','Causing Shipment Request Identifier',ID,'Y','','CK (테이블 수준)','사유가 출고 요청 생성·결품 취소이면 필수, 그 밖에는 NULL. FK 없는 값 참조 (OC-163 A, OC-191 B).'),
+  ('SHIPMENT_REQUEST_ITEM_ID','원인 출고 요청 상품 식별 번호','Causing Shipment Request Item Identifier',ID,'Y','','CK (테이블 수준)',
+   ('사유가 결품 취소이면 필수, 그 밖에는 NULL. 결품을 판정한 배송 출고 요청 상품이고, 재고 해제 키(`DLV_PICK:출고 요청 상품 ID:차수`)와 같은 ID로 대사한다. '
+    'FK 없는 값 참조 (OC-163 A, OC-191 B).')),
   ('SHIPMENT_ID','원인 출고 식별 번호','Causing Shipment Identifier',ID,'Y','','CK (테이블 수준)','사유가 배송 상태 반영(출고, 배송 완료, 1차 관리자 배송 완료 포함)이면 필수, 그 밖에는 NULL. 운송장이 여러 장이면 출고의 배송 완료 일시가 마지막 운송장 기준이다 (배송 세부 4-8). FK 없는 값 참조 (OC-163 A).'),
   ('CLAIM_ID','원인 클레임 식별 번호','Causing Claim Identifier',ID,'Y','','CK (테이블 수준)','사유가 클레임 완료(취소·반품 완료)이면 필수, 그 밖에는 NULL. FK 없는 값 참조 (OC-163 A).'),
   ('REPLACEMENT_ORDER_ID','대체 주문 식별 번호','Replacement Order Identifier',ID,'Y','','CK (테이블 수준)','사유가 새 주문으로 대체이면 그 새 주문, 그 밖에는 NULL. 주문 파티션 제거를 막지 않게 FK 없이 둔다 (OC-171 A, OC-77 B).'),
+  ('BATCH_RUN_ID','원인 배치 실행 식별 번호','Causing Batch Run Identifier',ID,'Y','','CK (테이블 수준)',
+   ('사유가 결제 기한 경과·자동 구매 확정·선물 입력 기한 경과이면 필수, 그 밖에는 NULL. 잘못 돈 실행 하나가 만든 행만 골라 정정한다. '
+    '재고 결제 만료 해제 키와 같은 실행 ID. FK 없는 값 참조 (OC-194 A) [확인 필요: `BAT` 실행 이력 설계 때 ID 형식]')),
  ]),
  ],
  idx=['UK `UK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ROW_VER` (`ORDER_ITEM_ID`, `ORDER_ITEM_ROW_VER`) LOCAL, 주문 상품 FK 인덱스를 겸함 (OC-161 B) [확인 필요: 21c 참조 파티션 테이블의 LOCAL UK]'],
  check=['`PREVIOUS_STATUS_CD IS NULL` ⇔ `NEW_STATUS_CD = PAYMENT_PENDING` (첫 행만, 결제 대기로 돌아가는 전이는 없음, OC-168 A)',
         '`PREVIOUS_STATUS_CD <> NEW_STATUS_CD`. 이전 상태가 NULL이면 UNKNOWN이라 통과하고, 이는 첫 행에 맞다 (OC-168 A)',
         '사유가 `OTHER`·`CORRECTION`이면 `STATUS_CHANGE_REASON_CN` NOT NULL (OC-166 B, OC-167 A)',
-        ('사유와 원인 짝 (OC-167 A, OC-171 A): `ORDER_CREATED` ⇔ `PREVIOUS_STATUS_CD IS NULL`, `PAYMENT_ID` NOT NULL ⇔ 사유 `PAYMENT_APPROVED`·`PAYMENT_FAILED`, '
-         '`SHIPMENT_REQUEST_ID` NOT NULL ⇔ `SHIPMENT_REQUESTED`, `SHIPMENT_ID` NOT NULL ⇔ `DELIVERY_UPDATE`, `CLAIM_ID` NOT NULL ⇔ `CLAIM_COMPLETED`, `REPLACEMENT_ORDER_ID` NOT NULL ⇔ `REPLACED_BY_NEW_ORDER`. '
-         '나머지 사유는 원인 5개가 모두 NULL'),
+        '사유가 `DELIVERY_UPDATE`이고 `CREATED_BY_TYPE_CD = ADMIN`이면 `STATUS_CHANGE_REASON_CN` NOT NULL (관리자 입력 시각의 근거, OC-196 C)',
+        ('사유와 원인 짝 (OC-167 A, OC-171 A, OC-191 B, OC-194 A): `ORDER_CREATED` ⇔ `PREVIOUS_STATUS_CD IS NULL`, `PAYMENT_ID` NOT NULL ⇔ 사유 `PAYMENT_APPROVED`·`PAYMENT_FAILED`, '
+         '`SHIPMENT_REQUEST_ID` NOT NULL ⇔ `SHIPMENT_REQUESTED`·`OUT_OF_STOCK_CANCELED`, `SHIPMENT_REQUEST_ITEM_ID` NOT NULL ⇔ `OUT_OF_STOCK_CANCELED`, '
+         '`SHIPMENT_ID` NOT NULL ⇔ `DELIVERY_UPDATE`, `CLAIM_ID` NOT NULL ⇔ `CLAIM_COMPLETED`, `REPLACEMENT_ORDER_ID` NOT NULL ⇔ `REPLACED_BY_NEW_ORDER`, '
+         '`BATCH_RUN_ID` NOT NULL ⇔ `PAYMENT_TIMEOUT`·`AUTO_CONFIRMATION`·`GIFT_TIMEOUT` (OC-191 B, OC-194 A). '
+         '나머지 사유는 원인 7개가 모두 NULL'),
         '여러 행 규칙 (매일 검증, 7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태, `CORRECTION` 행은 직전 행을 정확히 되돌린 전이(이전·다음 상태가 직전 행과 반대)만 허용 (OC-166 B)'])
 
 # =========================================================== 주문 기록
 table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 메모)', en='Order Record (Change History and Admin Memo)',
- desc='주문에 생긴 일을 시간순으로 쌓는다. 주문이나 주문 상품의 상태가 아닌 값이 바뀔 때(배송지·보류·선물·회원 연결·옵션) 변경 행 1행, 상담원·MD·창고 담당자가 내부 메모를 쓸 때 메모 행 1행 (변경 유형 `ADMIN_MEMO`). '
-  '상태 변경은 주문 상품 상태 이력에 남긴다. 메모는 고객에게 보이지 않는다. 고치거나 지우지 않고 새 행으로 덧붙인다 (결제 만료 주문 삭제 때만 함께 삭제). '
-  '2026-12-01 주문 변경 이력(OC-16 A)과 주문 관리자 메모(OC-17 A)를 합쳤다 (OC-144 A, OC-145 B). 결제의 추가 결제·환불 요청·결제 취소는 가상 컬럼 `ORDER_CHANGE_HIST_ID`(변경 행만 값)의 UK를 가리켜 메모 행을 근거로 쓸 수 없다.',
- basis='컬럼 검토 OC-16 A (5-5 A 변경), OC-17 A, OC-21 A, 7-6 A, 통합 OC-144 A~OC-151 B', pk='대리 PK `SEQ_ORD_ORDER_RECORD`', cache=20, delete='삭제하지 않음 (기록). 개인정보(바꾸기 전 배송지 암호문, 메모 내용)는 주문과 같은 기한에 NULL', part='`ORD_ORDER` 참조 파티션 (10-3 A)', keep='개인정보: 주문과 같음, 행: 주문과 같음', pii=True,
+ desc=('주문에 생긴 일을 시간순으로 쌓는다. 주문이나 주문 상품의 상태가 아닌 값이 바뀔 때(배송지·보류·선물·회원 연결·옵션) 변경 행 1행, 상담원·MD·창고 담당자가 내부 메모를 쓰거나 정정·고정 해제·철회·후속 완료할 때 메모 행 1행. 변경 행은 변경 유형, 메모 행은 메모 처리 코드에 값이 있고 정확히 하나만 채운다 (OC-217 A, OC-225 B). '
+  '상태 변경은 주문 상품 상태 이력에 남긴다. 메모는 고객에게 보이지 않는다. 새 행으로 덧붙이고 지우지 않는다 (결제 만료 주문 삭제 때만 함께 삭제). '
+  '고치는 예외는 셋: 개인정보 파기, 잘못 쓴 메모 철회 때 원래 메모의 본문 NULL·철회 일시(OC-220 A), 고객 안내 발송 뒤 발송 일시(OC-223 A). '
+  '2026-12-01 주문 변경 이력(OC-16 A)과 주문 관리자 메모(OC-17 A)를 합쳤고 (OC-144 A, OC-145 B), 같은 날 요청자·본인 확인·결제 조정·메모 운영 컬럼을 더했다 (OC-199~OC-224). '
+  '결제의 추가 결제·환불 요청·결제 취소는 가상 컬럼 `ORDER_CHANGE_HIST_ID`(배송지 변경 행만 값, OC-199 C)의 UK를 가리킨다.'),
+ basis='컬럼 검토 OC-16 A (5-5 A 변경), OC-17 A, OC-21 A, 7-6 A, 통합 OC-144 A~OC-151 B, 보강 OC-199~OC-224', pk='대리 PK `SEQ_ORD_ORDER_RECORD`', cache=20,
+ delete=('새 행으로 덧붙이고 지우지 않음 (기록). 개인정보(바꾸기 전 배송지 암호문, 메모 내용)는 주문과 같은 기한에 NULL, 요청 IP·기기 식별 값은 기록 일시 3개월 뒤 NULL (OC-92 C와 같은 배치, OC-210 A, OC-211 A)'),
+ part='`ORD_ORDER` 참조 파티션 (10-3 A)', keep='개인정보: 주문과 같음 (요청 IP·기기는 3개월), 행: 주문과 같음', pii=True,
  cols=[
  ('식별', [
   ('ORDER_RECORD_ID','주문 처리 기록 고유 식별 번호','Order Record Unique Identifier',ID,'N','','PK','변경 행과 메모 행이 함께 쓰는 번호 (OC-145 B).'),
-  ('ORDER_CHANGE_HIST_ID','주문 변경 이력 식별 번호 (변경 행만, 가상)','Order Change History Identifier (Change Rows Only, Virtual)',ID,'Y','','가상 컬럼, UK',
-   '`GENERATED ALWAYS AS (CASE WHEN ORDER_CHANGE_TYPE_CD <> \'ADMIN_MEMO\' THEN ORDER_RECORD_ID END) VIRTUAL`. 변경 행이면 PK와 같은 값, 메모 행이면 NULL. 결제 `PAY_PAYMENT`, `PAY_REFUND_REQUEST`, `PAY_PAYMENT_CANCEL`의 `ORDER_CHANGE_HIST_ID` FK가 이 UK를 가리켜 메모 행 번호를 거절한다 (OC-145 B, OC-146 A, OC-149 A). 단일 컬럼 UK라 NULL인 메모 행은 여러 개여도 된다.'),
+  ('ORDER_CHANGE_HIST_ID','주문 변경 이력 식별 번호 (배송지 변경 행만, 가상)','Order Change History Identifier (Delivery Address Change Rows Only, Virtual)',ID,'Y','','가상 컬럼, UK',
+   ('`GENERATED ALWAYS AS (CASE WHEN ORDER_CHANGE_TYPE_CD = \'DELIVERY_ADDRESS\' THEN ORDER_RECORD_ID END) VIRTUAL`. 돈이 걸리는 변경은 배송지 변경(도서산간 차액, OC-107 A)뿐이라 그 행만 값이 있다 (OC-199 C). '
+    '결제 `PAY_PAYMENT`, `PAY_REFUND_REQUEST`, `PAY_PAYMENT_CANCEL`의 `ORDER_CHANGE_HIST_ID` FK가 이 UK를 가리켜 보류 해제·메모 등 다른 행 번호를 거절한다 (OC-145 B, OC-149 A). 결제 행과 근거 기록의 주문이 같은지는 결제 도메인에서 정한다 (넘김).')),
   fk('ORDER_ID','주문 식별 번호','Order Identifier','ORD_ORDER','N','IX',''),
-  fk('ORDER_ITEM_ID','대상 주문 상품 식별 번호','Target Order Item Identifier','ORD_ORDER_ITEM','Y','IX, CK (테이블 수준)','옵션 변경일 때만 (OC-21 A).'),
+  fk('ORDER_ITEM_ID','대상 주문 상품 식별 번호','Target Order Item Identifier','ORD_ORDER_ITEM','Y','IX, CK (테이블 수준)','옵션 변경이면 필수 (OC-21 A), 메모 행은 상품을 지정할 때만 (OC-218 A), 그 밖에는 NULL. 주문과 소속 일치는 검사하지 않는다 (OC-203 C).'),
  ]),
  ('변경 내용', [
-  ('ORDER_CHANGE_TYPE_CD','주문 변경 유형 코드','Order Change Type Code','VARCHAR2(30)','N','','CK (값 목록), CK (테이블 수준)','`ADMIN_MEMO`이면 메모 행, 그 밖은 변경 행 (OC-146 A).'),
-  ('RECORDED_AT','기록 일시','Recorded At',TS,'N','SYSTIMESTAMP','','변경 행은 변경이 반영된 시각, 메모 행은 작성 시각. 주문 화면의 처리 기록을 이 값 순서로 보여 준다 (OC-151 B, 이전 이름 `CHANGED_AT`).'),
-  ('BEFORE_VALUE_JSON','변경 전 값 (개인정보 제외)','Before Value JSON (Excluding Personal Information)','JSON','Y','','CK (테이블 수준)','보류 사유 코드, 이전 SKU·사이즈·컬러 스냅샷, 연결 방식 등 개인정보가 아닌 값. 메모 행은 NULL (OC-150 A).'),
-  ('AFTER_VALUE_JSON','변경 후 값 (개인정보 제외)','After Value JSON (Excluding Personal Information)','JSON','Y','','CK (테이블 수준)','메모 행은 NULL (OC-150 A).'),
-  ('BEFORE_PERSONAL_VALUE_ENC','변경 전 개인정보 값 암호문','Before Personal Information Value Ciphertext','RAW(1029)','Y','','CK (테이블 수준)','배송지 변경 때 바꾸기 전 수령인·연락처·주소·배송 요청을 JSON으로 묶어 암호화 (평문 최대 1,000바이트). 다음 값은 주문 상세 행에 있다. 파기·분리 보관 때 NULL (10-1 A, 10-11 A). 메모 행은 NULL (OC-150 A).'),
+  ('ORDER_CHANGE_TYPE_CD','주문 변경 유형 코드','Order Change Type Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','변경 행이면 NOT NULL, 메모 행은 NULL. 메모는 변경이 아니라 유형 값을 두지 않고 메모 처리 코드로 구분한다 (OC-146 A를 OC-225 B로 변경).'),
+  ('RECORDED_AT','기록 일시','Recorded At',TS,'N','SYSTIMESTAMP','','변경 행은 변경이 반영된 시각, 메모 행은 작성 시각. 주문 화면의 처리 기록을 이 값 순서로 보여 준다 (OC-151 B). 행 버전은 두지 않는다 (OC-216 C).'),
+  ('BEFORE_VALUE_JSON','변경 전 값 (개인정보 제외)','Before Value JSON (Excluding Personal Information)','JSON','Y','','CK (테이블 수준)',
+   '보류 사유 코드, 이전 SKU·사이즈·컬러 스냅샷, 연결 방식 등 개인정보가 아닌 값. 잠금 해제 행은 해제 직전의 `GUEST_LOOKUP_LOCKED_UNTIL_AT`이 필수 속성이다 (애플리케이션 검사, OC-209 B). 메모 행은 NULL (OC-150 A).'),
+  ('AFTER_VALUE_JSON','변경 후 값 (개인정보 제외)','After Value JSON (Excluding Personal Information)','JSON','Y','','CK (테이블 수준)','메모 행은 NULL (OC-150 A). 잠금 해제 수단과 인증 로그 ID는 컬럼으로 옮겨 넣지 않는다 (OC-207 C, OC-208 C).'),
+  ('BEFORE_PERSONAL_VALUE_ENC','변경 전 개인정보 값 암호문','Before Personal Information Value Ciphertext','RAW(1279)','Y','','CK (테이블 수준)',
+   ('배송지 변경 때 바꾸기 전 수령인 이름·휴대폰, 우편번호, 도로명·지번·상세 주소, 수령 장소를 JSON으로 묶어 암호화 (평문 최대 1,250바이트 = 값 995 + 키·따옴표). '
+    '공동현관 출입 방법과 배송 요청은 주문에서 일찍 지우는 값이라 넣지 않는다 (5-8 B, OC-105 A, OC-202 C). 다음 값은 주문 상세 행에 있다. 파기·분리 보관 때 NULL (10-1 A, 10-11 A). 메모 행은 NULL (OC-150 A).')),
+ ]),
+ ('배송지 변경 결제 조정', [
+  ('SUPERSEDED_ORDER_RECORD_ID','대체한 이전 배송지 변경 기록 식별 번호','Superseded Order Record Identifier',ID,'Y','','CK (테이블 수준)',
+   ('이 배송지 변경으로 효력을 잃은 같은 주문의 이전 배송지 변경 행. 그 행을 근거로 한 준비·인증 완료 추가 결제를 원인 철회로 만료한다 (결제 PYC-38 A). '
+    '자기 참조 FK는 파티션 제거를 막아 FK 없는 값 참조 (OC-77 B). 배송지 변경 행만, 같은 주문인지는 애플리케이션 검사 + 매일 검증 (OC-200 A).')),
+  ('PAYMENT_ADJUSTMENT_AMT','배송지 변경에 따른 결제 조정 금액','Payment Adjustment Amount by Address Change','NUMBER(15)','Y','','CK (테이블 수준)',
+   '+ 추가 청구, − 환불, 0 조정 없음(아직 받지 않은 추가비 철회 포함). 배송지 변경 행이면 NOT NULL, 그 밖에는 NULL. 결제·환불 금액과 매일 대사한다 (6-10 A, OC-201 B).'),
+  ('BEFORE_REMOTE_AREA_CD','변경 전 도서산간 구분 코드','Remote Area Type Code Before Change','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','바꾸기 전 배송지의 판단. 배송지 변경 행이면 NOT NULL (OC-201 B). `REMOTE_AREA_CD`와 같은 값 목록.'),
+  ('AFTER_REMOTE_AREA_CD','변경 후 도서산간 구분 코드','Remote Area Type Code After Change','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','새 배송지의 판단 (OC-107 A, OC-201 B). 주문의 `REMOTE_AREA_CD`는 주문 때 값으로 고정한다.'),
+ ]),
+ ('원인·대상', [
+  ('TARGET_ORDER_RECORD_ID','대상 기록 식별 번호','Target Order Record Identifier',ID,'Y','','IX, CK (테이블 수준)',
+   ('이 행이 되돌리거나 이어 받는 같은 주문의 원래 행: 보류 해제 → 보류, 회원 연결 취소 → 회원 연결, 메모 정정·고정 해제·철회·후속 완료 → 원래 메모(작성·정정 행). '
+    '그 밖에는 NULL (CHECK). FK 없는 값 참조, 대상 유형·같은 주문은 애플리케이션 검사 + 매일 검증 (OC-213 A).')),
+  ('PAYMENT_ID','원인 결제 식별 번호','Causing Payment Identifier',ID,'Y','','CK (테이블 수준)','보류 행이고 사유가 결제 확인(`PAYMENT_REVIEW`, FDS 검토 판정, 결제 9-1 A)이면 필수, 그 밖에는 NULL. FK 없는 값 참조 (상태 이력 OC-163 A와 같음, OC-212 A).'),
+ ]),
+ ('요청자·본인 확인', [
+  ('REQUESTER_TYPE_CD','요청자 유형 코드','Requester Type Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','변경을 요청한 사람. 처리한 사람은 시스템 컬럼 `CREATED_BY`. 변경 행이면 NOT NULL, 메모 행은 NULL (OC-204 A).'),
+  ('REQUEST_CHANNEL_CD','접수 경로 코드','Request Channel Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','변경 행이면 NOT NULL, 메모 행은 NULL. 상담 문의 ID 연결은 고객센터 도메인 설계 때 (OC-205 A).'),
+  ('IDENTITY_CHECK_METHOD_CD','본인 확인 방법 코드','Identity Check Method Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)',
+   '배송지 변경·회원 연결·조회 잠금 해제·선물 수락이면 NOT NULL, 그 밖에는 NULL (OC-206 A). 잠금 해제 수단은 이 값으로 본다: 휴대폰 본인인증 = 인증 해제, 없음 + 행위자 `ADMIN` = 관리자 해제 (OC-208 C).'),
+  ('IDENTITY_VERIFICATION_LOG_ID','근거 본인인증 로그 식별 번호','Source Identity Verification Log Identifier',ID,'Y','','IX, CK (테이블 수준)',
+   '`MBR_IDENTITY_VERIFICATION_LOG`의 행. 본인 확인 방법이 휴대폰 본인인증이면 NOT NULL, 그 밖에는 NULL. FK 없는 값 참조이고 로그는 1년 보관이다. 1회 사용은 로그의 `USED_AT`이 막는다 (C-107 A, OC-207 C).'),
+  ('VERIFICATION_CODE_ID','근거 인증번호 식별 번호','Source Verification Code Identifier',ID,'Y','','CK (테이블 수준)','`SYS_VERIFICATION_CODE`의 행(선물 수락 본인 확인, OC-111 A). 본인 확인 방법이 인증번호 문자이면 NOT NULL. FK 없는 값 참조 (`SYS` 미설계, OC-207 C).'),
+  ('REQUEST_IP','변경 요청 IP 주소','Change Request IP Address','VARCHAR2(45)','Y','','CK (테이블 수준)','접수 경로가 고객 화면인 행만 채운다 (배송지 가로채기 조사). 주문 요청 IP와 같은 배치로 기록 일시 3개월 뒤 NULL (OC-92 C, OC-210 A).'),
+  ('REQUEST_DEVICE_IDENTIFIER_VAL','변경 요청 기기 식별 값','Change Request Device Identifier Value','VARCHAR2(100)','Y','','CK (테이블 수준)',
+   '앱 설치 ID 또는 브라우저 쿠키 ID (조회 시도 로그·회원 기기와 같은 방식). 고객 화면 행만, 3개월 뒤 NULL. 주문에는 주문 때 기기 값이 없어 회원 기기 목록·조회 시도 로그와 비교한다 (OC-211 A).'),
  ]),
  ('사유', [
   ('CHANGE_REASON_CD','변경 사유 코드','Change Reason Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','메모 행은 NULL (OC-150 A).'),
-  ('CHANGE_REASON_CN','변경 상세 사유','Change Reason Content','VARCHAR2(1000)','Y','','CK (테이블 수준)','메모 행은 NULL (OC-150 A).'),
+  ('CHANGE_REASON_CN','변경 상세 사유','Change Reason Content','VARCHAR2(1000)','Y','','CK (테이블 수준)','메모 행은 NULL (OC-150 A). 메모 철회 사유는 철회 행의 메모 내용에 쓴다 (OC-220 재확인 A).'),
+ ]),
+ ('고객 안내', [
+  ('CUSTOMER_NOTIFIED_AT','고객 안내 발송 일시','Customer Notified At',TS,'Y','','CK (테이블 수준)','배송지 변경 확인·보류 안내처럼 고객에게 알린 변경 행. 알림 발송이 성공한 뒤 이 행을 UPDATE한다 (기록을 고치는 예외, OC-223 A). 메모 행은 NULL. 발송 내용은 알림(`NTF`).'),
  ]),
  ('메모', [  # OC-148 A: 맨 끝
-  ('MEMO_CN','메모 내용','Memo Content','VARCHAR2(2000)','Y','','CK (테이블 수준)','메모 행에만 쓴다. 고객 개인정보가 들어갈 수 있어 주문 개인정보와 같은 기한에 NULL (OC-17 A). 파기 때 NULL이 되므로 필수 여부는 CHECK가 아니라 애플리케이션이 검사한다 (OC-147 A). 작성자는 시스템 컬럼 `CREATED_BY`.'),
-  ('IMPORTANT_YN','중요 메모 여부','Important Memo Flag','CHAR(1)','N',"'N'",'CK (Y/N), CK (테이블 수준)','Y이면 주문 화면 위에 고정한다. 메모 행에만 Y가 될 수 있다 (OC-147 A).'),
+  ('MEMO_ACTION_CD','메모 처리 코드','Memo Action Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','값이 있으면 메모 행이고 변경 유형은 NULL (OC-225 B). 작성 / 정정 / 고정 해제 / 철회 / 후속 완료 (OC-217 A, OC-220·OC-222 재확인 A).'),
+  ('MEMO_CATEGORY_CD','메모 분류 코드','Memo Category Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','작성·정정 행이면 NOT NULL, 그 밖에는 NULL (OC-219 A).'),
+  ('MEMO_AUDIENCE_CD','메모 공개 대상 코드','Memo Audience Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','작성·정정 행이면 NOT NULL. 관리자 역할(RBAC, 선행 16)과의 대응은 관리자 도메인에서 정한다 (OC-221 A).'),
+  ('MEMO_CN','메모 내용','Memo Content','VARCHAR2(2000)','Y','','CK (테이블 수준)',
+   ('메모 행에만 쓴다. 철회 행은 철회 사유를 쓴다 (OC-220 재확인 A). 고객 개인정보가 들어갈 수 있어 주문 개인정보와 같은 기한에 NULL (OC-17 A). '
+    '철회되면 원래 메모의 이 값을 즉시 NULL로 바꾼다 (OC-220 A). 파기·철회 때 NULL이 되므로 필수 여부는 애플리케이션이 검사한다 (OC-147 A). 작성자는 시스템 컬럼 `CREATED_BY`.')),
+  ('IMPORTANT_YN','중요 메모 여부','Important Memo Flag','CHAR(1)','N',"'N'",'CK (Y/N), CK (테이블 수준)','Y이면 주문 화면 위에 고정한다. 작성·정정 행에만 Y가 될 수 있고, 고정 해제·철회 행이 그 메모를 가리키면 화면에서 내린다 (OC-147 A, OC-217 A).'),
+  ('MEMO_FOLLOW_UP_DUE_AT','메모 후속 조치 예정 일시','Memo Follow-Up Due At',TS,'Y','','IX, CK (테이블 수준)','"11/5 14:00 재연락" 같은 약속. 작성·정정 행만(선택). 완료는 후속 완료 행(대상 기록 ID)으로 남긴다 (OC-222 A).'),
+  ('MEMO_RETRACTED_AT','메모 철회 일시','Memo Retracted At',TS,'Y','','CK (테이블 수준)','잘못 쓴 메모를 철회할 때 원래 메모(작성·정정 행)에 채우고 같은 트랜잭션에서 메모 내용을 NULL로 바꾼다. 누가·왜는 철회 행 (기록을 고치는 예외, OC-220 A).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_RECORD_ORDER_CHANGE_HIST_ID` (가상 컬럼, GLOBAL, 결제 FK 3개가 가리킴, OC-145 B). [확인 필요: 21c XE에서 가상 컬럼 UK를 가리키는 FK와 주문 파티션 제거(OC-77 B) 시험]'],
- check=['`ORDER_CHANGE_TYPE_CD` = `OPTION_CHANGE` ⇔ `ORDER_ITEM_ID` NOT NULL (OC-21 A)',
-        '`ORDER_CHANGE_TYPE_CD` = `ADMIN_MEMO`이면 `ORDER_ITEM_ID`, `BEFORE_VALUE_JSON`, `AFTER_VALUE_JSON`, `BEFORE_PERSONAL_VALUE_ENC`, `CHANGE_REASON_CD`, `CHANGE_REASON_CN` IS NULL (OC-150 A)',
-        '`ORDER_CHANGE_TYPE_CD` <> `ADMIN_MEMO`이면 `MEMO_CN` IS NULL이고 `IMPORTANT_YN` = N (OC-147 A, OC-150 A)'])
+ idx=['UK `UK_ORD_ORDER_RECORD_ORDER_CHANGE_HIST_ID` (가상 컬럼, GLOBAL, 결제 FK 3개가 가리킴, OC-145 B). [확인 필요: 21c XE에서 가상 컬럼 UK를 가리키는 FK와 주문 파티션 제거(OC-77 B) 시험]',
+      'IX `IX_ORD_ORDER_RECORD_TARGET_ORDER_RECORD_ID` (LOCAL, OC-213 A), `IX_ORD_ORDER_RECORD_IDENTITY_VERIFICATION_LOG_ID` (인증 결과로 바뀐 기록 찾기, GLOBAL, OC-207 C)',
+      'IX `IX_ORD_ORDER_RECORD_MEMO_FOLLOW_UP_DUE_AT` (함수 기반: 예정 일시가 있는 행만, 미처리 후속 목록, GLOBAL, OC-222 A)'],
+ check=['`ORDER_CHANGE_TYPE_CD` = `OPTION_CHANGE`이면 `ORDER_ITEM_ID` NOT NULL. `ORDER_ITEM_ID` NOT NULL이면 유형이 `OPTION_CHANGE`이거나 메모 행 (OC-21 A, OC-218 A)',
+        '(`ORDER_CHANGE_TYPE_CD` IS NULL AND `MEMO_ACTION_CD` IS NOT NULL) OR (`ORDER_CHANGE_TYPE_CD` IS NOT NULL AND `MEMO_ACTION_CD` IS NULL): 둘 다 NULL이거나 둘 다 값이면 막는다 (OC-225 B)',
+        ('메모 행(`MEMO_ACTION_CD` NOT NULL): 변경 전·후 JSON, 변경 전 개인정보 암호문, 사유 2개, 결제 조정 4개, 원인 결제 ID, 요청자·본인 확인 7개, 고객 안내 발송 일시 IS NULL (OC-150 A 확장)'),
+        ('변경 행(`ORDER_CHANGE_TYPE_CD` NOT NULL): 메모 7개(`MEMO_ACTION_CD`~`MEMO_RETRACTED_AT`, `IMPORTANT_YN` 제외) IS NULL이고 `IMPORTANT_YN` = N, `REQUESTER_TYPE_CD`·`REQUEST_CHANNEL_CD` NOT NULL (OC-147 A, OC-204 A, OC-205 A)'),
+        '`ORDER_CHANGE_TYPE_CD` = `DELIVERY_ADDRESS` ⇔ `PAYMENT_ADJUSTMENT_AMT`, `BEFORE_REMOTE_AREA_CD`, `AFTER_REMOTE_AREA_CD` NOT NULL. `SUPERSEDED_ORDER_RECORD_ID` NOT NULL이면 유형 `DELIVERY_ADDRESS` (OC-200 A, OC-201 B)',
+        '`IDENTITY_CHECK_METHOD_CD` NOT NULL ⇔ 유형 `DELIVERY_ADDRESS`·`MEMBER_LINK`·`GUEST_LOOKUP_UNLOCK`·`GIFT_ACCEPT` (OC-206 A)',
+        ('`IDENTITY_VERIFICATION_LOG_ID` NOT NULL ⇔ 본인 확인 방법 `MOBILE_IDENTITY_VERIFICATION`, `VERIFICATION_CODE_ID` NOT NULL ⇔ `VERIFICATION_CODE` (OC-207 C). '
+         '유형 `GUEST_LOOKUP_UNLOCK`이면 방법은 `MOBILE_IDENTITY_VERIFICATION` 또는 `NONE`이고, `NONE`이면 `CREATED_BY_TYPE_CD` = `ADMIN` (OC-208 C)'),
+        '`REQUEST_IP`·`REQUEST_DEVICE_IDENTIFIER_VAL` NOT NULL이면 `REQUEST_CHANNEL_CD` = `CUSTOMER_SCREEN` (3개월 뒤 NULL이라 반대 방향은 걸지 않음, OC-210 A, OC-211 A)',
+        '`PAYMENT_ID` NOT NULL ⇔ 유형 `HOLD`이고 `CHANGE_REASON_CD` = `PAYMENT_REVIEW` (OC-212 A)',
+        '`TARGET_ORDER_RECORD_ID` NOT NULL ⇔ (유형 `HOLD_RELEASE`·`MEMBER_UNLINK` 또는 `MEMO_ACTION_CD` IN (`CORRECT`, `UNPIN`, `RETRACT`, `FOLLOW_UP_DONE`)) (OC-213 A)',
+        ('`MEMO_ACTION_CD` IN (`CREATE`, `CORRECT`) ⇔ `MEMO_CATEGORY_CD`·`MEMO_AUDIENCE_CD` NOT NULL. `IMPORTANT_YN` = Y, `MEMO_FOLLOW_UP_DUE_AT`·`MEMO_RETRACTED_AT` NOT NULL이면 처리 코드 `CREATE`·`CORRECT` '
+         '(OC-217 A, OC-219 A, OC-220 A, OC-221 A, OC-222 A)'),
+        ('여러 행 규칙 (애플리케이션 + 매일 검증, OC-131 A): 대상 기록·대체한 기록은 같은 주문의 앞선 행이고 유형이 맞음(보류 해제 → 보류, 연결 취소 → 연결, 메모 후속 → 작성·정정 메모, 대체 → 배송지 변경). '
+         '철회 행이 가리키는 메모는 `MEMO_RETRACTED_AT` NOT NULL이고 `MEMO_CN` NULL')])
 
 table(t='ORD_GUEST_LOOKUP_ATTEMPT_LOG', ko='비회원 주문 조회 시도 로그', en='Guest Order Lookup Attempt Log',
  desc=('비회원 주문 비밀번호 조회(주문번호 + 비밀번호)를 시도할 때마다 성공·실패 모두 1행 (OC-174 A, 2026-12-01 실패 로그 `ORD_GUEST_LOOKUP_FAIL_LOG`에서 이름을 바꿈). '
@@ -609,7 +682,7 @@ ITEM_STATUS_VALS = vals(
  ('SHIPPED','출고','Shipped','배송 도메인이 바꿈 (1-7 A)'),
  ('DELIVERED','배송 완료','Delivered',''),
  ('PURCHASE_CONFIRMED','구매 확정','Purchase Confirmed','끝 상태 (7-5 A). 단, 확정 뒤 표시·광고와 다른 상품의 반품(17조 3항)으로 수량이 모두 소진되면 반품 완료로 바뀐다. 품질보증 하자 환급은 상태를 바꾸지 않는다 (OC-63 C, OC-64 A)'),
- ('CANCELED','취소 완료','Canceled','끝 상태. 취소 수량 = 주문 수량 (7-2 C). 선물 거절·기한 만료 포함'),
+ ('CANCELED','취소 완료','Canceled','끝 상태. 취소 수량 = 주문 수량 (7-2 C). 선물 거절·기한 만료, 1차 피킹 전량 결품 포함 (OC-191 B, OC-192 A)'),
  ('RETURNED','반품 완료','Returned','끝 상태. 취소 + 반품 수량 = 주문 수량이고 반품이 있으면 (7-2 C)'))
 CODES = {
  'MEMBER_LINK_METHOD_CD': vals(('CUSTOMER_ACCEPTED','고객 수락','Customer Accepted','본인인증 CI 해시가 같은 주문 목록을 보고 수락 (9-2 A, OC-83 A)')),
@@ -645,17 +718,26 @@ CODES = {
  'WITHDRAWAL_RESTRICTION_CD': vals(('VALUE_DECREASE_BY_USE','사용·착용으로 가치 감소','Value Decrease by Use','상품 코드 그룹. 제한 없음(`NONE`)은 NULL로 저장')),
  'SUPPLY_DIFFICULTY_REASON_CD': vals(('OUT_OF_STOCK','재고 부족','Out of Stock',''),('PRODUCTION_DELAY','생산 지연','Production Delay','예약 상품'),('QUALITY_ISSUE','품질 문제','Quality Issue',''),('OTHER','기타','Other','')),
  'PURCHASE_CONFIRMATION_METHOD_CD': vals(('CUSTOMER','고객 확정','Customer',''),('AUTO','자동 확정','Automatic','배송 완료 + N일 (7-5 A)'),('ADMIN','관리자 확정','Admin','')),
- 'STATUS_CHANGE_REASON_CD': vals(('ORDER_CREATED','주문 생성','Order Created','첫 행, NULL → 결제 대기 (OC-167 A, OC-168 A)'),('PAYMENT_APPROVED','결제 승인','Payment Approved','결제 ID 필수 (OC-167 A)'),('PAYMENT_TIMEOUT','결제 기한 경과','Payment Timeout',''),('PAYMENT_FAILED','결제 실패·취소','Payment Failed or Canceled','PG 승인 실패·결제 취소 확인 즉시 만료 (OC-69 B). 결제 ID 필수'),
-   ('REPLACED_BY_NEW_ORDER','새 주문으로 대체','Replaced by New Order','같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문 만료 (OC-69 B). 대체 주문 ID 필수 (OC-171 A)'),('GIFT_ACCEPTED','선물 수락','Gift Accepted','선물 수락 대기 → 결제 완료 (4-6 B, OC-167 A)'),('GIFT_TIMEOUT','선물 입력 기한 경과','Gift Input Timeout',''),('GIFT_REJECTED','선물 거절','Gift Rejected',''),
-   ('SHIPMENT_REQUESTED','출고 요청 생성','Shipment Requested','결제 완료 → 출고 요청. 출고 요청 ID 필수 (OC-167 A)'),('DELIVERY_UPDATE','배송 상태 반영','Delivery Update','출고, 배송 완료 (1차 관리자 배송 완료 포함). 출고 ID 필수'),('CUSTOMER_ACTION','고객 처리','Customer Action','고객 구매 확정 등'),('AUTO_CONFIRMATION','자동 구매 확정','Automatic Confirmation',''),
+ 'STATUS_CHANGE_REASON_CD': vals(('ORDER_CREATED','주문 생성','Order Created','첫 행, NULL → 결제 대기 (OC-167 A, OC-168 A)'),('PAYMENT_APPROVED','결제 승인','Payment Approved','결제 ID 필수 (OC-167 A)'),('PAYMENT_TIMEOUT','결제 기한 경과','Payment Timeout','배치 실행 ID 필수 (OC-194 A)'),('PAYMENT_FAILED','결제 실패·취소','Payment Failed or Canceled','PG 승인 실패·결제 취소 확인 즉시 만료 (OC-69 B). 결제 ID 필수'),
+   ('REPLACED_BY_NEW_ORDER','새 주문으로 대체','Replaced by New Order','같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문 만료 (OC-69 B). 대체 주문 ID 필수 (OC-171 A)'),('GIFT_ACCEPTED','선물 수락','Gift Accepted','선물 수락 대기 → 결제 완료 (4-6 B, OC-167 A)'),('GIFT_TIMEOUT','선물 입력 기한 경과','Gift Input Timeout','배치 실행 ID 필수 (OC-194 A)'),('GIFT_REJECTED','선물 거절','Gift Rejected',''),
+   ('SHIPMENT_REQUESTED','출고 요청 생성','Shipment Requested','결제 완료 → 출고 요청. 출고 요청 ID 필수 (OC-167 A)'),
+   ('OUT_OF_STOCK_CANCELED','결품 취소','Out-of-Stock Canceled','피킹 전량 결품으로 출고 요청 → 취소 완료. 출고 요청 ID·출고 요청 상품 ID 필수. 환불 근거는 결제 쪽 (OC-191 B, OC-193 B, 15조 2항)'),('DELIVERY_UPDATE','배송 상태 반영','Delivery Update','출고, 배송 완료 (1차 관리자 배송 완료 포함). 출고 ID 필수. 관리자이면 상세 사유 필수 (OC-196 C)'),('CUSTOMER_ACTION','고객 처리','Customer Action','고객 구매 확정 등'),('AUTO_CONFIRMATION','자동 구매 확정','Automatic Confirmation','배치 실행 ID 필수 (OC-194 A)'),
    ('CLAIM_COMPLETED','클레임 완료','Claim Completed','클레임 ID 필수'),('CORRECTION','정정','Correction','직전 행을 정확히 되돌림. 상세 사유 필수 (OC-166 B)'),('ADMIN_ACTION','관리자 처리','Admin Action','업무 사유가 따로 없을 때만'),('OTHER','기타','Other','상세 사유 필수')),
- 'ORDER_CHANGE_TYPE_CD': vals(('DELIVERY_ADDRESS','배송지 변경','Delivery Address Change','출고 요청 전. 바꾸기 전 값은 암호문'),('HOLD','보류','Hold','7-6 A'),('HOLD_RELEASE','보류 해제','Hold Release',''),('GIFT_ACCEPT','선물 수락','Gift Accept','받는 사람 배송지 입력'),('GIFT_REJECT','선물 거절','Gift Reject',''),('MEMBER_LINK','비회원 주문 회원 연결','Member Link','9-2 A'),('MEMBER_UNLINK','비회원 주문 회원 연결 취소','Member Unlink','잘못 연결된 주문을 되돌림 (OC-89 A)'),
-   ('GUEST_LOOKUP_UNLOCK','비회원 조회 잠금 해제','Guest Lookup Unlock','잠금 해제 일시 전에 휴대폰 인증이나 관리자가 풂. 변경 후 값에 해제 수단(휴대폰 인증 / 관리자)과 본인인증 로그 ID (OC-175 A, OC-189 B)'),
-   ('OPTION_CHANGE','옵션 변경','Option Change','출고 전, 같은 가격 (OC-21 A)'),('ADMIN_MEMO','관리자 메모','Admin Memo','변경이 아닌 내부 메모 행. 변경 컬럼은 NULL, 결제 근거가 될 수 없음 (OC-146 A, OC-150 A)')),
+ 'ORDER_CHANGE_TYPE_CD': vals(('DELIVERY_ADDRESS','배송지 변경','Delivery Address Change','출고 전. 출고 요청 뒤면 관리자만 (OC-224 C). 바꾸기 전 값은 암호문. 결제 근거가 되는 유일한 유형 (OC-199 C)'),('HOLD','보류','Hold','7-6 A'),('HOLD_RELEASE','보류 해제','Hold Release',''),('GIFT_ACCEPT','선물 수락','Gift Accept','받는 사람 배송지 입력'),('GIFT_REJECT','선물 거절','Gift Reject',''),('MEMBER_LINK','비회원 주문 회원 연결','Member Link','9-2 A'),('MEMBER_UNLINK','비회원 주문 회원 연결 취소','Member Unlink','잘못 연결된 주문을 되돌림 (OC-89 A)'),
+   ('GUEST_LOOKUP_UNLOCK','비회원 조회 잠금 해제','Guest Lookup Unlock','잠금 해제 일시 전에 휴대폰 인증이나 관리자가 풂. 해제 수단은 본인 확인 방법, 인증 로그는 근거 본인인증 로그 ID 컬럼 (OC-175 A, OC-189 B, OC-207 C, OC-208 C)'),
+   ('OPTION_CHANGE','옵션 변경','Option Change','출고 전, 같은 가격 (OC-21 A)')),
+ 'REQUESTER_TYPE_CD': vals(('ORDERER','주문자','Orderer',''),('RECIPIENT','수령인','Recipient','주문자와 다른 수령인이 요청'),('GIFT_RECIPIENT','선물 받는 사람','Gift Recipient',''),('ADMIN','관리자 판단','Admin Decision','재판매 의심·결제 확인 보류 등'),('SYSTEM','시스템','System','자동 해제 등')),
+ 'REQUEST_CHANNEL_CD': vals(('CUSTOMER_SCREEN','고객 화면','Customer Screen','고객이 직접. 요청 IP·기기를 남김'),('PHONE','전화','Phone',''),('INQUIRY','1:1 문의','One-to-One Inquiry',''),('CHAT','채팅','Chat',''),('INTERNAL','내부','Internal','관리자 판단·시스템')),
+ 'IDENTITY_CHECK_METHOD_CD': vals(('LOGIN_SESSION','로그인 세션','Login Session',''),('MOBILE_IDENTITY_VERIFICATION','휴대폰 본인인증','Mobile Identity Verification','근거 본인인증 로그 ID 필수'),('VERIFICATION_CODE','인증번호 문자','Verification Code','근거 인증번호 ID 필수'),
+   ('ORDER_INFO_MATCH','주문 정보 대조','Order Information Match','전화 상담에서 주문번호·이름·휴대폰 뒤 4자리 등 대조'),('NONE','없음','None','관리자 판단·시스템. 잠금 해제면 관리자 해제 (OC-208 C)')),
+ 'MEMO_ACTION_CD': vals(('CREATE','작성','Create',''),('CORRECT','정정','Correct','대상 메모를 새 본문으로 바꿈'),('UNPIN','고정 해제','Unpin','본문 없이 대상 메모를 화면 위에서 내림'),('RETRACT','철회','Retract','본문에 철회 사유. 원래 메모 본문 NULL (OC-220 A)'),('FOLLOW_UP_DONE','후속 완료','Follow-Up Done','대상 메모의 후속 조치를 마침 (OC-222 A)')),
+ 'MEMO_CATEGORY_CD': vals(('DELIVERY','배송','Delivery',''),('PAYMENT_REFUND','결제·환불','Payment and Refund',''),('PRODUCT_INQUIRY','상품 문의','Product Inquiry',''),('COMPLAINT','불만','Complaint',''),('SHIPPING_INSTRUCTION','출고 지시','Shipping Instruction','창고 작업 지시'),('OTHER','기타','Other','')),
+ 'MEMO_AUDIENCE_CD': vals(('ALL','전체','All',''),('CS','고객센터','Customer Service',''),('WAREHOUSE','창고','Warehouse',''),('MD','MD','Merchandiser','')),
  'CHANGE_REASON_CD': vals(('CUSTOMER_REQUEST','고객 요청','Customer Request',''),('RESALE_SUSPECTED','재판매 의심','Resale Suspected',''),('PAYMENT_REVIEW','결제 확인','Payment Review',''),('ADDRESS_CHECK','배송지 확인','Address Check',''),('ADMIN_ACTION','관리자 처리','Admin Action',''),('OTHER','기타','Other',''),('ORDER_CLOSED','주문 종료로 자동 해제','Released on Order Close','보류 중 주문이 끝 상태가 되어 자동 해제 (OC-79 A)')),
  'PII_RETENTION_REASON_CD': vals(('ORDER_TRANSACTION','거래 기록 5년','Order Transaction Record','전자상거래법 시행령 6조 1항 2·3호, 기산일 = 거래 종료일 (10-9 B)'),('MINOR_ORDER','미성년 주문','Minor Order','10-2 A 계산식'),('EXPIRED_ORDER','결제 만료 주문','Expired Order','정책값 일수 (3-5 A)')),
 }
-REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'TAXATION_TYPE_CD': 'TAXATION_TYPE (상품)', 'WITHDRAWAL_RESTRICTION_CD': 'WITHDRAWAL_RESTRICTION (상품)'}
+CODES['BEFORE_REMOTE_AREA_CD'] = CODES['AFTER_REMOTE_AREA_CD'] = CODES['REMOTE_AREA_CD']  # OC-201 B
+REUSE = {'BEFORE_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'AFTER_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'TAXATION_TYPE_CD': 'TAXATION_TYPE (상품)', 'WITHDRAWAL_RESTRICTION_CD': 'WITHDRAWAL_RESTRICTION (상품)'}
 
 CONFIRMED_GROUPS = {('ORD_CART', g) for g in ('식별·소유자', '담은 상품', '담은 경로', '쿠폰 선택', '보관 기간', '가격 인하 알림', '재입고 알림')} | {('ORD_ORDER', '식별'), ('ORD_ORDER', '상태·보류'), ('ORD_ORDER', '주문자·주문 구분'), ('ORD_ORDER', '금액·세금계산서'), ('ORD_ORDER_DETAIL', '주문자 연락처'), ('ORD_ORDER_DETAIL', '배송지'), ('ORD_ORDER_DETAIL', '법정 확인·고지'), ('ORD_ORDER_SUPPLEMENT', '비회원 주문'), ('ORD_ORDER_SUPPLEMENT', '선물하기'), ('ORD_ORDER_SUPPLEMENT', '미성년 주문')}  # 2026-11-25 사용자 지시: 장바구니 컬럼 확정, 주문 식별·상태·보류·주문자·금액·세금계산서·배송지·선물하기·법정 확인·고지 그룹 확정. 2026-12-01 주문을 셋으로 나눈 뒤 옮긴 컬럼은 확정 유지, 새로 생긴 PK·키 버전·파기 일시는 미확정 (OC-132 C)
 CONFIRMED_TABLES = set()
