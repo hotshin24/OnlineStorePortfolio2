@@ -216,7 +216,8 @@ def ln(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">
 def pn(p): return html.escape(p).replace('_', '_<wbr>')
 B = '☐'; CKS = f'<td class="ck">{B}</td><td class="memo"></td>'
 CSS = """@page { size: A4 landscape; margin: 12mm 10mm; }
-body { font-family: 'Apple SD Gothic Neo', sans-serif; font-size: 8.4pt; color:#222; line-height:1.4; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 8.4pt; color:#222; line-height:1.4; }
 h1 { font-size: 16pt; margin:0 0 4px; border-bottom: 3px solid #1f4e79; padding-bottom:6px; color:#1f4e79; }
 .meta { color:#666; font-size:8pt; margin-bottom:10px; }
 h2 { font-size: 12pt; margin:14px 0 4px; color:#1f4e79; page-break-after: avoid; } h2.t { page-break-before: always; }
@@ -224,11 +225,11 @@ h2.g { font-size:14pt; color:#fff; background:#1f4e79; padding:4px 8px; margin:1
 h3 { font-size: 10pt; margin:10px 0 4px; page-break-after: avoid; }
 table { border-collapse: collapse; width:100%; margin:3px 0 8px; } tr { page-break-inside: avoid; }
 th, td { border:1px solid #bbb; padding:2px 4px; vertical-align:top; text-align:left; } th { background:#eef2f7; font-weight:600; }
-td.n { text-align:center; color:#666; white-space:nowrap; } td.p { font-family: Menlo, monospace; font-size:7.6pt; overflow-wrap:anywhere; }
-td.ty { font-family: Menlo, monospace; font-size:7.6pt; white-space:nowrap; } td.ck { text-align:center; font-size:11pt; color:#888; }
-tr.sys td { background:#f6f6f6; color:#555; } .ok { color:#1a7f37; font-weight:600; } td.ck.on { color:#1a7f37; } tr.cf td { background:#fff6e0; } .en { color:#555; } th .en { font-weight:400; font-size:7.4pt; } .pc { font-family: Menlo, monospace; font-size:7.4pt; }
+td.n { text-align:center; color:#666; white-space:nowrap; } td.p { font-family: Monaco, monospace; font-size:7.6pt; overflow-wrap:anywhere; }
+td.ty { font-family: Monaco, monospace; font-size:7.6pt; white-space:nowrap; } td.ck { text-align:center; font-size:11pt; color:#888; }
+tr.sys td { background:#f6f6f6; color:#555; } .ok { color:#1a7f37; font-weight:600; } td.ck.on { color:#1a7f37; } tr.cf td { background:#fff6e0; } .en { color:#555; } th .en { font-weight:400; font-size:7.4pt; } .pc { font-family: Monaco, monospace; font-size:7.4pt; }
 .info td:first-child { width:110px; background:#f3f6fa; font-weight:600; }
-code { font-family: Menlo, monospace; font-size:7.6pt; background:#f1f1f1; padding:0 2px; }
+code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padding:0 2px; }
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; } .warn { color:#b03a00; font-weight:600; }
 .gi td { background:#f3f6fa; }
 .rel { margin-top:4px; border:1px solid #c5d6ea; border-left:4px solid #3d6fa8; background:#f2f7fc; border-radius:2px; padding:3px 6px 3px 7px; }

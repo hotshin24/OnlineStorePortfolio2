@@ -52,13 +52,14 @@ def tot(ts, only=None):
 
 def n(v): return f'{v:,}'
 CSS = '''@page { size: A4 landscape; margin: 11mm; }
-body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
 h1 { font-size: 16pt; color: #1f4e79; margin: 0 0 2px; } h2 { font-size: 12pt; color: #1f4e79; margin: 14px 0 5px; border-bottom: 2px solid #1f4e79; padding-bottom: 2px; }
 .meta { color: #666; font-size: 8pt; margin-bottom: 10px; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #c9ced6; padding: 3px 6px; vertical-align: middle; }
 th { background: #edf0f4; font-size: 8.5pt; } td.r, th.r { text-align: right; } td.c { text-align: center; }
 .big td { font-size: 10pt; } .big td.r { font-weight: 600; } tr.sum td { background: #f6f7f9; font-weight: 700; } tr.sum2 td { background: #fbfbfc; color: #555; }
-td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-family: Menlo, monospace; font-size: 7.6pt; }
+td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-family: Monaco, monospace; font-size: 7.6pt; }
 .note { font-size: 8pt; color: #444; margin-top: 6px; line-height: 1.5; }
 .grid { display: flex; gap: 12px; align-items: flex-start; } .grid table { flex: 1; font-size: 7pt; table-layout: fixed; } .grid th, .grid td { padding: 0 3px; line-height: 1.12; } .grid .muted { font-size: 6.6pt; } .grid code { font-size: 6.8pt; }
 .grid caption { text-align: left; font-weight: 700; color: #1f4e79; font-size: 9pt; padding: 2px 0; }

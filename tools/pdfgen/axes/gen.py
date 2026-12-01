@@ -101,7 +101,8 @@ def main(dom, out):
 
 CCSS = """
 @page { size: A4; margin: 22mm 19mm 20mm 19mm; }
-body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; font-size: 10.2pt; line-height: 1.75; color: #222; margin: 0; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 10.2pt; line-height: 1.75; color: #222; margin: 0; }
 h1 { font-size: 19pt; font-weight: 700; margin: 0 0 4pt; letter-spacing: -0.3pt; }
 .sub { color: #6b6b6b; font-size: 9.6pt; margin-bottom: 16pt; }
 .mix { background: #f8efeb; border-left: 4pt solid #b5472a; padding: 9pt 13pt; margin: 0 0 18pt; }
@@ -113,7 +114,7 @@ th { background: #ebe9e4; text-align: left; font-weight: 700; padding: 6pt 8pt; 
 td { padding: 6pt 8pt; border: 0.7pt solid #d8d4cc; vertical-align: top; }
 td.cur { color: #b5472a; font-weight: 700; }
 b.self { color: #b5472a; }
-code { font-family: 'Noto Sans Mono', 'Menlo', monospace; font-size: 8.6pt; background: #f1f0ec; padding: 1pt 3pt; border-radius: 2pt; }
+code { font-family: Monaco, monospace; font-size: 8.6pt; background: #f1f0ec; padding: 1pt 3pt; border-radius: 2pt; }
 .field { margin: 3pt 0 9pt; }
 .now { background: #eef1f6; border-left: 4pt solid #2c4a7a; padding: 8pt 13pt; margin: 6pt 0 9pt; break-inside: avoid; }
 .now div { margin: 0; }

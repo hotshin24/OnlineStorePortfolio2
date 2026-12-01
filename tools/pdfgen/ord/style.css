@@ -1,6 +1,7 @@
 
 @page { size: A4 landscape; margin: 12mm 10mm; }
-body { font-family: 'Apple SD Gothic Neo', sans-serif; font-size: 8.4pt; color:#222; line-height:1.4; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 8.4pt; color:#222; line-height:1.4; }
 h1 { font-size: 16pt; margin:0 0 4px; border-bottom: 3px solid #1f4e79; padding-bottom:6px; color:#1f4e79; }
 .meta { color:#666; font-size:8pt; margin-bottom:10px; }
 h2 { font-size: 12pt; margin:14px 0 4px; color:#1f4e79; page-break-after: avoid; }
@@ -11,9 +12,9 @@ tr { page-break-inside: avoid; }
 th, td { border:1px solid #bbb; padding:2px 4px; vertical-align:top; text-align:left; }
 th { background:#eef2f7; font-weight:600; }
 td.n { text-align:center; color:#666; white-space:nowrap; }
-td.p { font-family: Menlo, monospace; font-size:7.6pt; overflow-wrap:anywhere; }
+td.p { font-family: Monaco, monospace; font-size:7.6pt; overflow-wrap:anywhere; }
 .en { color:#555; } .ok { color:#1a7f37; font-weight:600; } td.ck.on { color:#1a7f37; }
-td.ty { font-family: Menlo, monospace; font-size:7.6pt; white-space:nowrap; }
+td.ty { font-family: Monaco, monospace; font-size:7.6pt; white-space:nowrap; }
 td.wr { overflow-wrap:anywhere; }
 td.ck { text-align:center; width:26px; font-size:11pt; color:#888; }
 td.memo { width:90px; } .colspec td.memo { white-space:nowrap; }
@@ -35,8 +36,8 @@ tr.ref td { background:#f7f5ee; font-size:7.8pt; border-top:2px dashed #a08a3c; 
 tr.ref td:first-child { border-left:4px solid #a08a3c; color:#7a6420; font-weight:700; }
 tr.ref ul { margin:2px 0 0; padding-left:14px; } tr.ref li { margin:1px 0; }
 .info td:first-child { width:110px; background:#f3f6fa; font-weight:600; }
-code { font-family: Menlo, monospace; font-size:7.6pt; background:#f1f1f1; padding:0 2px; }
+code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padding:0 2px; }
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .warn { color:#b03a00; font-weight:600; }
 
-.gi td { background:#f3f6fa; } th .en { font-weight:400; font-size:7.4pt; } .pc { font-family: Menlo, monospace; font-size:7.4pt; }
+.gi td { background:#f3f6fa; } th .en { font-weight:400; font-size:7.4pt; } .pc { font-family: Monaco, monospace; font-size:7.4pt; }

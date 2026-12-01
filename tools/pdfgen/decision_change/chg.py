@@ -3,7 +3,8 @@ import sys, os
 import html, re
 CSS = """
 @page { size: A4; margin: 16mm 14mm; }
-body { font-family: 'Apple SD Gothic Neo', sans-serif; font-size: 9.4pt; color:#222; line-height:1.5; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 9.4pt; color:#222; line-height:1.5; }
 h1 { font-size: 17pt; margin:0 0 4px; border-bottom: 3px solid #1f4e79; padding-bottom:6px; color:#1f4e79; }
 .meta { color:#666; font-size:8.6pt; margin-bottom:12px; }
 h2 { font-size: 12.5pt; margin:18px 0 6px; color:#1f4e79; page-break-after: avoid; }
@@ -20,7 +21,7 @@ ul { margin:3px 0 6px 0; padding-left:18px; } li { margin:1px 0; }
 .law { border-left:4px solid #8a6d00; background:#fbf8ec; padding:4px 10px; margin:6px 0; font-size:8.9pt; }
 .ans { border-left:4px solid #1f4e79; background:#f3f6fa; padding:4px 10px; margin:8px 0 4px; font-weight:600; }
 .chg { color:#b03a00; font-weight:600; }
-code { font-family: Menlo, monospace; font-size:8.6pt; background:#f1f1f1; padding:0 2px; }
+code { font-family: Monaco, monospace; font-size:8.6pt; background:#f1f1f1; padding:0 2px; }
 .risk-h { color:#b00020; font-weight:700; } .risk-m { color:#b05a00; font-weight:700; } .risk-l { color:#5a6b00; font-weight:700; }
 """
 def il(s):

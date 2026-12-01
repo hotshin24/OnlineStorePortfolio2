@@ -27,15 +27,15 @@ for t in O.T:
         p = _fk(c)
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', pks == [c[0]]))  # 1:1은 PK가 그 FK 컬럼 하나뿐일 때만 (공유 PK)
 # 1:1 중 자식 행이 모든 부모에 반드시 있는 것: 주문 상세는 모든 주문에 1행 (OC-130 B). DB가 강제하지 않고 애플리케이션 검사 + 매일 검증 (OC-131 A). 양 끝을 ||로 그린다 (OC-226 A)
-MAND_ONE = {('ORD_ORDER_DETAIL', 'ORDER_ID')}
+MAND_ONE = {('ORD_ORDER_DETAIL', 'ORDER_ID'), ('ORD_ORDER_ITEM_DETAIL', 'ORDER_ITEM_ID')}  # 주문 상품 상세는 모든 주문 상품에 1행 (OC-231 A)
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보). 상태 이력의 원인 컬럼은 FK 없는 값 참조라 그리지 않는다 (OC-163 A)
 REF = [('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_HIST_ID', 'PRD_DISPLAY_CONTENT_HIST'),
        ('ORD_ORDER_SUPPLEMENT', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM'),  # 사은품 (OC-139 A)
        ('ORD_ORDER_SUPPLEMENT', 'PROMOTION_ID', 'PRM_PROMOTION'),
-       ('ORD_ORDER_ITEM', 'PROMOTION_ID', 'PRM_PROMOTION'),
-       ('ORD_ORDER_ITEM', 'PAYMENT_METHOD_PROMOTION_ID', 'PRM_PROMOTION'),
-       ('ORD_ORDER_ITEM', 'PRODUCT_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
-       ('ORD_ORDER_ITEM', 'CART_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
+       ('ORD_ORDER_ITEM_DETAIL', 'PROMOTION_ID', 'PRM_PROMOTION'),
+       ('ORD_ORDER_ITEM_DETAIL', 'PAYMENT_METHOD_PROMOTION_ID', 'PRM_PROMOTION'),
+       ('ORD_ORDER_ITEM_DETAIL', 'PRODUCT_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
+       ('ORD_ORDER_ITEM_DETAIL', 'CART_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
        ('ORD_CART', 'SELECTED_MEMBER_COUPON_ID', 'PRM_MEMBER_COUPON'),
        ('ORD_CART', 'DISPLAY_CONTENT_ID', 'DSP_DISPLAY_CONTENT'),
        ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_ID', 'DSP_DISPLAY_CONTENT')]
@@ -53,7 +53,7 @@ def esc(s): return html.escape(s, quote=True)
 def mmd_summary():
     L = ['---', 'title: 주문 도메인 (ORD) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보',
-         '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도. 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행, 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼',
+         '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도. 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행(주문 상세, 주문 상품 상세), 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼',
          '%% 다른 도메인 상자: 회원(확정 이름), 상품·관리자·창고·프로모션·전시(이름 후보)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -81,7 +81,7 @@ POS = {
     'ORD_MEMBER_ORDER_DETAIL': (1560, 500, SW, SH), 'ORD_GUEST_ORDER_DETAIL': (1560, 340, SW, SH),  # OC-228 C
     'ADM_USER': (660, 440, SW, SH),
     'ORD_GUEST_LOOKUP_ATTEMPT_LOG': (1560, 160, SW, SH), 'ORD_ORDER_RECORD': (1560, 660, SW, SH),
-    'ORD_ORDER_ITEM_STATUS_HIST': (1560, 1000, SW, SH),
+    'ORD_ORDER_ITEM_STATUS_HIST': (1560, 1000, SW, SH), 'ORD_ORDER_ITEM_DETAIL': (1560, 830, SW, SH),  # OC-231 A
     'ORD_CART': (-260, 760, SW, SH),
     'MBR_LEGAL_GUARDIAN_CONSENT': (300, 360, SW, SH), 'MBR_MEMBER': (300, 520, SW, SH),
     'PRD_STYLE': (300, 820, SW, SH), 'PRD_SKU': (300, 1000, SW, SH), 'PRD_PRICE_HIST': (300, 1140, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (300, 1280, SW, SH), 'DSP_DISPLAY_CONTENT': (1000, 1440, SW, SH),
@@ -108,7 +108,7 @@ def summary_cells():
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="otitle" value="{esc("주문 도메인 (ORD) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → ord/erd_ord.py ({TODAY}) · 주문 테이블 {len(BY)}개, 이름은 모두 후보 · 컬럼 없이 테이블과 관계만 표시 · 상자 색 = 테이블 그룹 · '
-            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 1:1에서 자식 쪽 ‖ = 모든 부모에 1행(주문 상세), ○| = 있을 수도 없을 수도(주문 부가 정보, 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A) · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 미정 참조 (다른 도메인 테이블이 정해지면 FK)')
+            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 1:1에서 자식 쪽 ‖ = 모든 부모에 1행(주문 상세, 주문 상품 상세), ○| = 있을 수도 없을 수도(주문 부가 정보, 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A) · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 미정 참조 (다른 도메인 테이블이 정해지면 FK)')
     cells.append(f'<mxCell id="onote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1780" height="44" as="geometry"/></mxCell>')
     lx = -260
     for gi, (g, ns) in enumerate(GROUPS):
@@ -139,7 +139,7 @@ def summary_cells():
         st = '' if req else 'dashed=1;'
         pt, extra = pts(ch, p)
         cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow={start};{base}strokeColor=#666666;{st}{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1" as="geometry">{pt}</mxGeometry></mxCell>')
-    rmerged = {}  # 같은 쌍의 FK 미정 참조는 한 선에 합친다 (주문 상품 → 프로모션·회원 쿠폰 각 2개, OC-152 A)
+    rmerged = {}  # 같은 쌍의 FK 미정 참조는 한 선에 합친다 (주문 상품 상세 → 프로모션·회원 쿠폰 각 2개, OC-152 A, OC-231 A)
     for ch, col, p in REF:
         rmerged.setdefault((ch, p), []).append(col)
     for (ch, p), cols in rmerged.items():

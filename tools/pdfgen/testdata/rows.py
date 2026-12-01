@@ -411,6 +411,9 @@ for _r, _d in zip(R['ORD_ORDER'], R['ORD_ORDER_DETAIL']):  # 개인정보 보유
 R['ORD_MEMBER_ORDER_DETAIL'] = _osplit('ORD_MEMBER_ORDER_DETAIL', lambda r, d: not _guest(r))
 R['ORD_GUEST_ORDER_DETAIL'] = _osplit('ORD_GUEST_ORDER_DETAIL', lambda r, d: _guest(r))
 R['ORD_ORDER_SUPPLEMENT'] = _osplit('ORD_ORDER_SUPPLEMENT', lambda r, d: r.get('GIFT_ORDER_YN') == 'Y' or r.get('MINOR_ORDER_YN') == 'Y' or d.get('FREEBIE_ITEM_ID'))
+# 주문 상품 상세 (2026-12-01 OC-231 A): 위 주문 상품 행의 할인·적립·상태·클레임 수량·배송·구매 확정·행 버전을 옮기고, 주문 수량은 사본을 둔다 (OC-232 B)
+_idet = [c for c in _ocols('ORD_ORDER_ITEM_DETAIL') if c not in ('ORDER_ITEM_ID', 'ORDER_QTY')]
+R['ORD_ORDER_ITEM_DETAIL'] = [dict(ORDER_ITEM_ID=i, ORDER_QTY=r['ORDER_QTY'], **{k: r.pop(k) for k in _idet if k in r}) for i, r in enumerate(R['ORD_ORDER_ITEM'], 1)]
 R['ORD_ORDER_RECORD'] = [
  dict(ORDER_ID=1, ORDER_CHANGE_TYPE_CD='DELIVERY_ADDRESS', RECORDED_AT='2026-11-10 14:20:00',
       BEFORE_VALUE_JSON=J({'POSTAL_CODE_VAL': '04524', 'ROAD_ADDR': '서울특별시 중구 세종대로 110'}),

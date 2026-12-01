@@ -365,8 +365,9 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
 
 # =========================================================== 주문 상품
 table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
- desc='주문 안의 상품. SKU당 1행과 주문 수량. 상태의 원천이고, 상품·가격 스냅샷, 결제 분담액, 클레임 수량, 공급·배송·구매 확정 시각을 둔다.',
- basis='4-2 A, 4-3 B, 1-5 A, 1-6 A, 1-7 A, 5-1 A, 5-2 C, 5-3 A, 5-9 A, 6-1 A, 6-8 A, 7-1 A, 7-2 C, 7-5 A, 7-7 A, 8-4 A, 10-7 A, 컬럼 검토 OC-18 A, OC-21 A, OC-192 A, OC-195 B',
+ desc='주문 안의 상품. SKU당 1행과 주문 수량. 무엇을(상품 참조·상품 스냅샷·청약철회 제한 고지), 어디서 담아(담은 경로), 몇 개, 얼마에(가격 스냅샷, 수량·금액, 결제 분담액) 샀는지를 둔다. '
+  '할인·사용 출처, 적립 예정, 상태, 클레임 수량, 공급·배송, 구매 확정, 행 버전은 1:1 주문 상품 상세 `ORD_ORDER_ITEM_DETAIL`에 둔다 (2026-12-01 OC-231 A, OC-233 B, 사용자 지시로 규칙 5 예외). 다른 도메인은 이 테이블의 `ORDER_ITEM_ID`를 가리킨다.',
+ basis='4-2 A, 4-3 B, 1-5 A, 1-6 A, 1-7 A, 5-1 A, 5-2 C, 5-3 A, 5-9 A, 6-1 A, 6-8 A, 7-7 A, 컬럼 검토 OC-18 A, OC-21 A, OC-28 A, OC-34 B, 분리 OC-231 A·OC-233 B',
  pk='대리 PK `SEQ_ORD_ORDER_ITEM`', cache=100, delete='상태 코드로 처리. 주문과 함께 삭제·파티션 제거', part='`ORD_ORDER` 참조 파티션 (10-3 A)', keep='주문과 같음',
  cols=[
  ('식별', [
@@ -378,6 +379,19 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ('상품 참조', [
   fk('SKU_ID','주문 SKU 식별 번호','Ordered SKU Identifier','PRD_SKU','N','UK1','출고 요청 전에 가격이 같은 옵션으로만 바꿀 수 있다. 바꾸면 상품 스냅샷도 함께 바꾸고 바꾸기 전 값은 `ORD_ORDER_RECORD`에 남긴다. 가격이 다르거나 바꿀 SKU가 이미 이 주문에 있으면 부분 취소 뒤 새로 주문한다 (OC-21 A).'),
   fk('STYLE_ID','주문 스타일 식별 번호','Ordered Style Identifier','PRD_STYLE','N','IX','리뷰·판매 집계용.'),
+ ]),
+ ('수량·금액', [
+  ('ORDER_QTY','주문 수량','Order Quantity','NUMBER(2)','N','','CK (1~99)',''),
+  amt('PRODUCT_AMT','상품 금액','Product Amount','단가 × 수량.', d=''),
+  amt('ITEM_PAYMENT_AMT','상품 결제 분담액','Item Payment Share','부분 환불 근거. 결제 뒤 바꾸지 않는다 (6-1 A, 6-2 A).', d=''),
+  amt('EMPLOYEE_PURCHASE_MARKET_PRICE_AMT','임직원 구매 시가 합계','Employee Purchase Market Price Amount','임직원 할인액이 있는 상품만 주문 때 정해 저장한다. 연말 비과세 한도 = max(그해 합계 × 20%, 240만 원)이고, 취소·반품 수량만큼 빼서 계산한다 (소득세법 20조 1항 6호, 12조 3호 처목, 시행령 17조의5·38조 4항, OC-28 A). 시가는 일반 고객과의 거래 가격(법인세법 52조 2항)이다. 일반 고객도 받는 세일·프로모션을 시가에서 뺄지는 [확인 필요: 세무].', null='Y', d=''),
+ ]),
+ ('가격 스냅샷', [
+  amt('LIST_PRICE_AMT','주문 당시 정가','List Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
+  amt('SALE_PRICE_AMT','주문 당시 판매가','Sale Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
+  amt('SKU_EXTRA_PRICE_AMT','주문 당시 SKU 추가 금액','SKU Extra Price at Order', ck='CK (>= 0, 10원 단위)'),
+  fk('PRICE_HIST_ID','적용 판매가 이력 행 식별 번호','Applied Sale Price History Identifier','PRD_PRICE_HIST','N','','가격 이력은 삭제하지 않는다 (5-2 C, 상품 PC-16 A).'),
+  amt('UNIT_PRICE_AMT','주문 단가','Order Unit Price','판매가 + SKU 추가 금액.', d='', ck='CK (테이블 수준)'),
  ]),
  ('세트 묶음', [
   ('SET_GROUP_SN','세트 묶음 순번','Set Group Sequence Number','NUMBER(3)','Y','','CK (>= 1)','함께 구매 할인(상품 결정 15 D)으로 산 셋업 상품끼리 같은 번호를 준다. 같은 셋업을 2벌 사면 1, 2로 나눈다. 한 벌 단위 교환·환급(소비자분쟁해결기준 별표 2 의복류: 상하 일착은 한쪽만 이상이 있어도 일착으로 처리)과 한쪽만 반품할 때 세트 할인 환원 판단에 쓴다. 같은 번호가 2개 행 이상인지는 애플리케이션에서 검사한다 (OC-27 A).'),
@@ -405,18 +419,38 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   ('WITHDRAWAL_RESTRICTION_CD','청약철회 제한 사유 코드','Withdrawal Restriction Reason Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','제한이 있는 상품만 (5-9 A, 상품 33 B). 상품 코드 그룹을 함께 쓴다.'),
   ('WITHDRAWAL_RESTRICTION_NOTICE_CN','청약철회 제한 고지 문구 (주문 당시 전문)','Withdrawal Restriction Notice Content at Order','VARCHAR2(2000)','Y','','CK (테이블 수준)','전자상거래법 17조 6항.'),
  ]),
- ('가격 스냅샷', [
-  amt('LIST_PRICE_AMT','주문 당시 정가','List Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
-  amt('SALE_PRICE_AMT','주문 당시 판매가','Sale Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
-  amt('SKU_EXTRA_PRICE_AMT','주문 당시 SKU 추가 금액','SKU Extra Price at Order', ck='CK (>= 0, 10원 단위)'),
-  fk('PRICE_HIST_ID','적용 판매가 이력 행 식별 번호','Applied Sale Price History Identifier','PRD_PRICE_HIST','N','','가격 이력은 삭제하지 않는다 (5-2 C, 상품 PC-16 A).'),
-  amt('UNIT_PRICE_AMT','주문 단가','Order Unit Price','판매가 + SKU 추가 금액.', d='', ck='CK (테이블 수준)'),
+ ],
+ idx=['UK `UK_ORD_ORDER_ITEM_ORDER_ID_SKU_ID` (4-2 A)', 'UK `UK_ORD_ORDER_ITEM_ORDER_ID_ORDER_ITEM_SN`', 'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_NO` (GLOBAL)',
+      'IX `IX_ORD_ORDER_ITEM_SKU_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_STYLE_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_PRICE_HIST_ID` (FK)',
+      'IX `IX_ORD_ORDER_ITEM_EXHIBITION_ID`, `IX_ORD_ORDER_ITEM_DISPLAY_CONTENT_ID`, `IX_ORD_ORDER_ITEM_AFFILIATE_ID` (경로별 매출·수수료 정산, FK 연결 뒤)',
+      ('테이블 간 조건 (OC-131 A, OC-231 A): `ITEM_PAYMENT_AMT = PRODUCT_AMT − ORD_ORDER_ITEM_DETAIL의 (ITEM_DISCOUNT_AMT + ITEM_PURCHASE_POINT_USED_AMT + ITEM_OTHER_POINT_USED_AMT + ITEM_DEPOSIT_USED_AMT)`'
+       '. 할인 배분과 결제 분담액은 주문을 만드는 트랜잭션에서 함께 쓰고 결제 요청 전에 두 행을 함께 읽어 검사하며, 매일 검증 배치가 어긋난 행을 찾는다 (6-1 A, OC-157 A)'),
+      '테이블 간 조건 (OC-131 A, OC-231 A): 모든 주문 상품에 `ORD_ORDER_ITEM_DETAIL` 행이 하나 있다. 주문 상품과 같은 트랜잭션에서 만든다'],
+ check=['`UNIT_PRICE_AMT = SALE_PRICE_AMT + SKU_EXTRA_PRICE_AMT`, `SALE_PRICE_AMT <= LIST_PRICE_AMT` (5-2 C)',
+        '`PRODUCT_AMT = UNIT_PRICE_AMT × ORDER_QTY`', '`ITEM_PAYMENT_AMT >= 0` (6-1 A. 결제 분담액 식은 테이블 간 조건, OC-231 A)',
+        '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
+        '`EMPLOYEE_PURCHASE_MARKET_PRICE_AMT` NOT NULL이면 `EMPLOYEE_PURCHASE_MARKET_PRICE_AMT >= ITEM_PAYMENT_AMT` (OC-28 A)',
+        '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)'])
+
+table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상태·클레임 수량·공급·배송·구매 확정, 주문 상품과 1:1)', en='Order Item Detail',
+ desc='주문 상품의 할인·사용 출처 배분, 적립 예정, 상태, 주문·클레임 수량, 공급·배송 시각, 구매 확정, 행 버전. 모든 주문 상품에 1행이고 주문 상품과 같은 트랜잭션에서 만든다 (2026-12-01 OC-231 A, OC-235 C, 사용자 지시로 규칙 5 예외). '
+  '상품 정보(상품명·옵션)는 주문 상품의 상품 스냅샷에 있다. 상태의 원천이다 (7-1 A). 주문 뒤 바뀌는 값을 고치는 트랜잭션과 옵션 변경은 이 행을 잠그고 행 버전을 올린다 (OC-234 A). '
+  '주문 상품과 걸친 조건은 "테이블 간 조건" 행으로 적었다. DB CHECK가 아니고, 애플리케이션이 같은 트랜잭션에서 검사하고 매일 검증 배치가 어긋난 행을 찾는다 (OC-131 A).',
+ basis='OC-231 A(주문 상품에서 나눔), OC-232 B, OC-234 A, OC-235 C. 컬럼 근거는 1-5 A, 1-6 A, 1-7 A, 6-4 A, 6-8 A, 6-9 A, 7-1 A, 7-2 C, 7-5 A, 8-4 A, 10-7 A, OC-26 A, OC-152 A~OC-158 A, OC-192 A, OC-195 B',
+ pk='`ORDER_ITEM_ID` 공유 PK (시퀀스 없음)', cache='-', delete='주문 상품과 함께 처리 (주문과 함께 삭제·파티션 제거)', part='`ORD_ORDER_ITEM` 참조 파티션 (주문 → 주문 상품 → 주문 상품 상세 3단, 주문 상품 상태 이력과 같은 구조, 10-3 A)', keep='주문과 같음',
+ cols=[
+ ('식별', [
+  fk('ORDER_ITEM_ID','주문 상품 식별 번호','Order Item Identifier','ORD_ORDER_ITEM','N','PK','주문 상품과 1:1. 모든 주문 상품에 만든다 (OC-231 A).'),
  ]),
- ('수량·금액', [
-  ('ORDER_QTY','주문 수량','Order Quantity','NUMBER(2)','N','','CK (1~99)',''),
-  amt('PRODUCT_AMT','상품 금액','Product Amount','단가 × 수량.', d=''),
-  amt('ITEM_PAYMENT_AMT','상품 결제 분담액','Item Payment Share','부분 환불 근거. 결제 뒤 바꾸지 않는다 (6-1 A, 6-2 A).', d=''),
-  amt('EMPLOYEE_PURCHASE_MARKET_PRICE_AMT','임직원 구매 시가 합계','Employee Purchase Market Price Amount','임직원 할인액이 있는 상품만 주문 때 정해 저장한다. 연말 비과세 한도 = max(그해 합계 × 20%, 240만 원)이고, 취소·반품 수량만큼 빼서 계산한다 (소득세법 20조 1항 6호, 12조 3호 처목, 시행령 17조의5·38조 4항, OC-28 A). 시가는 일반 고객과의 거래 가격(법인세법 52조 2항)이다. 일반 고객도 받는 세일·프로모션을 시가에서 뺄지는 [확인 필요: 세무].', null='Y', d=''),
+ ('상태', [
+  ('ORDER_ITEM_STATUS_CD','주문 상품 상태 코드','Order Item Status Code','VARCHAR2(30)','N',"'PAYMENT_PENDING'",'CK (값 목록)','정상 흐름만 둔다. 수량을 모두 채우면 끝 상태로 바꾼다 (7-2 C). [확인 필요: 값 목록 (결정 단계)]'),
+  ('FINAL_STATUS_AT','끝 상태 도달 일시','Final Status Reached At',TS,'Y','','','구매 확정·취소 완료·반품 완료가 된 시각. 거래 종료일 계산 (10-9 B).'),
+ ]),
+ ('주문·클레임 수량', [
+  ('ORDER_QTY','주문 수량 (사본)','Order Quantity (Copy)','NUMBER(2)','N','','CK (1~99), CK (테이블 수준)','`ORD_ORDER_ITEM.ORDER_QTY`를 주문 때 복사하고 바꾸지 않는다. 취소·반품 수량 CHECK를 이 행에서 DB가 막게 하려고 둔다. 두 값이 같은지는 테이블 간 조건 (OC-232 B).'),
+  ('CANCELED_QTY','취소 수량','Canceled Quantity','NUMBER(2)','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 피킹 결품을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A). '
+   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다.')),
+  ('RETURNED_QTY','반품 수량','Returned Quantity','NUMBER(2)','N','0','CK (>= 0)','청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).'),
  ]),
  ('할인·사용 출처', [  # OC-152 A, OC-154 B: 출처마다 주문 상품당 최대 1개 (OC-153 A)
   ('ITEM_DISCOUNT_AMT','상품 할인 합계 (가상)','Item Discount Total (Virtual)',AMT,'N','','가상 컬럼',
@@ -441,15 +475,6 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   ('POINT_ACCUMULATION_RT','적용 적립률 (퍼센트)','Applied Point Accumulation Rate','NUMBER(5,2)','N','0','CK (0~100)','등급 기본 + 상품별 추가 (6-8 A).'),
   amt('EXPECTED_POINT_AMT','적립 예정 금액','Expected Point Amount','결제 완료 때 원장에 "예정" 행을 만든다 (6-8 A).'),
  ]),
- ('클레임 수량', [
-  ('CANCELED_QTY','취소 수량','Canceled Quantity','NUMBER(2)','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 피킹 결품을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A). '
-   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다.')),
-  ('RETURNED_QTY','반품 수량','Returned Quantity','NUMBER(2)','N','0','CK (>= 0)','청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).'),
- ]),
- ('상태', [
-  ('ORDER_ITEM_STATUS_CD','주문 상품 상태 코드','Order Item Status Code','VARCHAR2(30)','N',"'PAYMENT_PENDING'",'CK (값 목록)','정상 흐름만 둔다. 수량을 모두 채우면 끝 상태로 바꾼다 (7-2 C). [확인 필요: 값 목록 (결정 단계)]'),
-  ('FINAL_STATUS_AT','끝 상태 도달 일시','Final Status Reached At',TS,'Y','','','구매 확정·취소 완료·반품 완료가 된 시각. 거래 종료일 계산 (10-9 B).'),
- ]),
  ('공급·배송', [  # 시간 순 (OC-125 B, OC-127 A)
   ('INITIAL_PROMISED_SUPPLY_DT','최초 약정 공급 예정 일자 (예약 상품)','Initial Promised Supply Date','DATE','Y','','','예약 판매 상품만 (상품 PC-42 B).'),
   ('SUPPLY_ACTION_DUE_DT','공급 조치 기한 일자','Supply Action Due Date','DATE','Y','','IX','결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항).'),
@@ -465,27 +490,20 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   ('PURCHASE_CONFIRMATION_METHOD_CD','구매 확정 방식 코드','Purchase Confirmation Method Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','고객 / 자동(배송 완료 + N일, 7일 이상, 하한은 CHECK, OC-195 B) / 관리자 (7-5 A).'),
  ]),
  ('동시 수정 감지', [
-  ('ROW_VERSION_NO','행 버전 번호','Row Version Number','NUMBER(10)','N','0','','10-7 A.'),
+  ('ROW_VERSION_NO','행 버전 번호','Row Version Number','NUMBER(10)','N','0','','주문 상품 상세에만 둔다. 상태·클레임 수량·공급·배송·구매 확정을 바꿀 때는 물론, 옵션 변경(주문 상품의 SKU·상품 스냅샷 수정)도 이 행을 `SELECT … FOR UPDATE`로 잠그고 버전을 올린다. 상태 이력의 행 버전은 이 값이다 (10-7 A, OC-161 B, OC-234 A).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_ITEM_ORDER_ID_SKU_ID` (4-2 A)', 'UK `UK_ORD_ORDER_ITEM_ORDER_ID_ORDER_ITEM_SN`', 'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_NO` (GLOBAL)',
-      'IX `IX_ORD_ORDER_ITEM_SUPPLY_ACTION_DUE_DT` (공급 기한 감시, 8-4 A)', 'IX `IX_ORD_ORDER_ITEM_ORDER_ITEM_STATUS_CD_DELIVERED_AT` (자동 구매 확정)',
-      'IX `IX_ORD_ORDER_ITEM_SKU_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_STYLE_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_PRICE_HIST_ID` (FK)',
-      'IX `IX_ORD_ORDER_ITEM_EXHIBITION_ID`, `IX_ORD_ORDER_ITEM_DISPLAY_CONTENT_ID`, `IX_ORD_ORDER_ITEM_AFFILIATE_ID` (경로별 매출·수수료 정산, FK 연결 뒤)',
-      ('IX `IX_ORD_ORDER_ITEM_PRODUCT_MEMBER_COUPON_ID`, `IX_ORD_ORDER_ITEM_CART_MEMBER_COUPON_ID`, `IX_ORD_ORDER_ITEM_PROMOTION_ID`, `IX_ORD_ORDER_ITEM_PAYMENT_METHOD_PROMOTION_ID`,'
-       ' `IX_ORD_ORDER_ITEM_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID` (반품 때 쿠폰 복원, 행사별 정산, OC-152 A)'),
-      '행 간 조건 (OC-153 A): 한 주문의 `CART_MEMBER_COUPON_ID`는 모두 같은 값이거나 NULL (애플리케이션 검사 + 매일 검증 배치)'],
- check=['`CANCELED_QTY + RETURNED_QTY <= ORDER_QTY` (1-6 A)', '`UNIT_PRICE_AMT = SALE_PRICE_AMT + SKU_EXTRA_PRICE_AMT`, `SALE_PRICE_AMT <= LIST_PRICE_AMT` (5-2 C)',
-        '`PRODUCT_AMT = UNIT_PRICE_AMT × ORDER_QTY`', ('`ITEM_PAYMENT_AMT = PRODUCT_AMT − ITEM_PRODUCT_COUPON_DISCOUNT_AMT − ITEM_CART_COUPON_DISCOUNT_AMT − ITEM_PROMOTION_DISCOUNT_AMT − ITEM_PAYMENT_METHOD_DISCOUNT_AMT'
-         ' − ITEM_GRADE_DISCOUNT_AMT − ITEM_EMPLOYEE_DISCOUNT_AMT − ITEM_PURCHASE_POINT_USED_AMT − ITEM_OTHER_POINT_USED_AMT − ITEM_DEPOSIT_USED_AMT`, `ITEM_PAYMENT_AMT >= 0` (6-1 A, OC-157 A)'),
+ idx=['IX `IX_ORD_ORDER_ITEM_DETAIL_SUPPLY_ACTION_DUE_DT` (공급 기한 감시, 8-4 A)', 'IX `IX_ORD_ORDER_ITEM_DETAIL_ORDER_ITEM_STATUS_CD_DELIVERED_AT` (자동 구매 확정)',
+      ('IX `IX_ORD_ORDER_ITEM_DETAIL_PRODUCT_MEMBER_COUPON_ID`, `IX_ORD_ORDER_ITEM_DETAIL_CART_MEMBER_COUPON_ID`, `IX_ORD_ORDER_ITEM_DETAIL_PROMOTION_ID`, `IX_ORD_ORDER_ITEM_DETAIL_PAYMENT_METHOD_PROMOTION_ID`,'
+       ' `IX_ORD_ORDER_ITEM_DETAIL_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID` (반품 때 쿠폰 복원, 행사별 정산, OC-152 A)'),
+      '행 간 조건 (OC-153 A): 한 주문(`ORD_ORDER_ITEM.ORDER_ID`로 묶음)의 `CART_MEMBER_COUPON_ID`는 모두 같은 값이거나 NULL (애플리케이션 검사 + 매일 검증 배치)',
+      '테이블 간 조건 (OC-131 A, OC-232 B): `ORDER_QTY` = `ORD_ORDER_ITEM.ORDER_QTY`. 주문 상품 행과 같은 트랜잭션에서 복사하고 두 값 모두 바꾸지 않는다'],
+ check=['`CANCELED_QTY + RETURNED_QTY <= ORDER_QTY` (1-6 A. 주문 수량 사본으로 이 행에서 막는다, OC-232 B)',
         ('출처 ID와 할인액 짝 (5개: 상품 쿠폰, 장바구니 쿠폰, 프로모션, 결제 수단 행사, 임직원): `(ID IS NULL AND 금액 = 0) OR (ID IS NOT NULL AND 금액 > 0)`.'
          ' 금액은 NOT NULL이라 ID가 NULL이면 금액 0만 통과한다 (OC-155 A)'),
-        '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
         '`PURCHASE_CONFIRMED_AT`과 `PURCHASE_CONFIRMATION_METHOD_CD`는 함께 NULL이거나 함께 NOT NULL (7-5 A)',
         ('확정 방식이 `AUTO`이면 `DELIVERED_AT IS NOT NULL AND PURCHASE_CONFIRMED_AT >= TRUNC(DELIVERED_AT) + 8` (받은 날 다음 날부터 7일이 지난 0시). '
-         '배송 완료 일시가 NULL이면 막는다. 정책값 N이 7보다 작게 잘못 바뀌어도 자동 확정을 거절한다 (7-5 A, 전자상거래법 17조 1항, OC-195 B) [확인 필요: 법률 검토, 초일 불산입 기산]'),
-        '`EMPLOYEE_PURCHASE_MARKET_PRICE_AMT` NOT NULL이면 `EMPLOYEE_PURCHASE_MARKET_PRICE_AMT >= ITEM_PAYMENT_AMT` (OC-28 A)',
-        '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)'])
+         '배송 완료 일시가 NULL이면 막는다. 정책값 N이 7보다 작게 잘못 바뀌어도 자동 확정을 거절한다 (7-5 A, 전자상거래법 17조 1항, OC-195 B) [확인 필요: 법률 검토, 초일 불산입 기산]')])
 
 table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Order Item Status History',
  desc=('주문 상품 상태가 바뀔 때마다 1행. 주문 상태 이력은 따로 두지 않는다 (7-3 C). 고치거나 지우지 않는다 (결제 만료 주문 삭제 때만 함께 삭제). '
@@ -498,7 +516,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('ORDER_ITEM_STATUS_HIST_ID','주문 상품 상태 이력 고유 식별 번호','Order Item Status History Unique Identifier',ID,'N','','PK',''),
   fk('ORDER_ITEM_ID','주문 상품 식별 번호','Order Item Identifier','ORD_ORDER_ITEM','N','UK1','주문 단위 조회는 주문 상품과 조인한다 (주문 ID 복사 안 함, OC-160 B).'),
   ('ORDER_ITEM_ROW_VER','변경 직후 주문 상품 행 버전','Order Item Row Version After Change','NUMBER(10)','N','','UK1',
-   '상태를 바꾼 `UPDATE … RETURNING`으로 얻은 주문 상품 `ROW_VERSION_NO` (10-7 A). 같은 주문 상품 안의 이력 순서이고, 같은 변경이 두 번 들어가면 UK가 막는다. 상태 외 갱신에도 버전이 올라 번호는 이어지지 않는다 (OC-161 B).'),
+   '상태를 바꾼 `UPDATE … RETURNING`으로 얻은 주문 상품 상세 `ORD_ORDER_ITEM_DETAIL.ROW_VERSION_NO` (10-7 A, 2026-12-01 OC-234 A로 행 버전은 상세에만 있다). 같은 주문 상품 안의 이력 순서이고, 같은 변경이 두 번 들어가면 UK가 막는다. 상태 외 갱신에도 버전이 올라 번호는 이어지지 않는다 (OC-161 B).'),
  ]),
  ('상태 변경', [
   ('PREVIOUS_STATUS_CD','변경 전 주문 상품 상태 코드','Order Item Status Code Before Change','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','첫 행만 NULL (OC-168 A). ' + ITEM_STATUS + '.'),
@@ -698,7 +716,7 @@ table(t='ORD_GUEST_LOOKUP_ATTEMPT_LOG', ko='비회원 주문 조회 시도 로�
 TABLE_GROUPS = [
  ('장바구니', ['ORD_CART']),
  ('주문', ['ORD_ORDER', 'ORD_ORDER_DETAIL', 'ORD_MEMBER_ORDER_DETAIL', 'ORD_GUEST_ORDER_DETAIL', 'ORD_ORDER_SUPPLEMENT']),
- ('주문 상품', ['ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_STATUS_HIST']),
+ ('주문 상품', ['ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_DETAIL', 'ORD_ORDER_ITEM_STATUS_HIST']),
  ('주문 기록', ['ORD_ORDER_RECORD', 'ORD_GUEST_LOOKUP_ATTEMPT_LOG']),
 ]
 
@@ -777,13 +795,13 @@ UNCONFIRMED_COLS = {('ORD_ORDER', 'HOLD_RELEASE_REASON_CD'), ('ORD_ORDER', 'HOLD
                     ('ORD_ORDER_DETAIL', 'HASH_KEY_VER'), ('ORD_ORDER_SUPPLEMENT', 'HASH_KEY_VER')}  # OC-132 C: 대상 해시가 바뀐 키 버전(OC-135 A)
 
 CONFIRM = [
- ('테이블 이름', '10개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
+ ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('결정 단계 미정 사항', '선물하기 세부(한정판 제외, 공급 시기 약정, 철회·교환 주체), 표시 내용 이력 FK, 배송 요청 문구 파기 시점, 체형 동의 철회, 상태 값 목록, 반품 수량 한도 포함 여부 등은 `주문_컬럼검토_결정.pdf`의 OC 질문으로 정한다.', 'OC 질문'),
  ('영업일 달력', '"3영업일" 계산용 영업일 달력 테이블(1-8 A)은 주문 도메인 테이블이 아니다. 소속(`SYS` / `CMM`)을 정한 뒤 그 도메인에 둔다.', 'SYS 또는 CMM'),
  ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, `PROMOTION_ID`(주문 부가 정보의 사은품, 주문 상품), 주문 상품 `PRODUCT_MEMBER_COUPON_ID`·`CART_MEMBER_COUPON_ID`·`PAYMENT_METHOD_PROMOTION_ID`, 주문 `DELIVERY_FEE_MEMBER_COUPON_ID`, 장바구니 `SELECTED_MEMBER_COUPON_ID`, 장바구니·주문 상품의 `EXHIBITION_ID`·`DISPLAY_CONTENT_ID`·`AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다. 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, PRM, DSP'),
  ('기획전·제휴처 소속', '기획전 테이블의 소속(DSP / PRM)은 전시·프로모션 도메인을 설계할 때 정한다 (OC-45 C). 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보 항목·보유 기간·원천징수(세무 확인)는 정산 도메인을 설계할 때 정한다 (OC-46 C).', 'DSP, PRM, SYS, STL'),
  ('회원 배송지 다시 열 때', '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 가상 컬럼으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
- ('도착 보장 배송', '주문 상품에 배송 서비스 유형 코드(일반 / 도착 보장)를 둔다 (OC-106 A). 주문 상품 그룹을 검토할 때 컬럼으로 정하고, 택배사 도착 보장 약정과 지연 보상은 배송 도메인에서 정한다.', '`ORD_ORDER_ITEM`, 배송 `DLV`'),
+ ('도착 보장 배송', '주문 상품(또는 주문 상품 상세, OC-231 A)에 배송 서비스 유형 코드(일반 / 도착 보장)를 둔다 (OC-106 A). 주문 상품 그룹을 검토할 때 컬럼으로 정하고, 택배사 도착 보장 약정과 지연 보상은 배송 도메인에서 정한다.', '`ORD_ORDER_ITEM`, 배송 `DLV`'),
  ('재입고 알림 신청 경로', '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),
  ('세트 할인 조건', '장바구니는 세트로 담았는지 기억하지 않는다 (OC-33 A). 함께 구매 할인을 "짝이 맞으면 자동 할인"으로 정한다는 전제다. 프로모션 도메인에서 "세트로 담아야 할인"으로 정하면 OC-33을 다시 연다.', '프로모션 PRM'),
  ('`SYS_PII_ARCHIVE` 주문 대상 FK', '탈퇴 회원 주문 개인정보를 옮길 때 주문을 가리키는 대상 FK가 필요하다 (10-11 A). 시스템 도메인에서 설계한다. '
@@ -804,14 +822,14 @@ CONFIRM = [
 ]
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정, 1차-9 B 2026-11-30 반영. 정의서 차수 칸은 확정 칸 옆, 회원·상품·재고와 같은 형식). 차수 표시는 확정이 아니다.
-# 1차 테이블 5개(주문 상세는 2026-12-01 OC-130 B로, 회원 주문 상세는 OC-228 C로 더함, 주문 부가 정보는 OC-134 C로 2차). 장바구니는 1차-9 B로 2차. 주문 유입 정보는 OC-136 A로 없앰. 나머지(주문 처리 기록, 비회원 조회 시도 로그)는 2차. 주문 변경 이력·관리자 메모는 OC-144 A로 주문 처리 기록에 합침. 주문 사은품은 OC-139 A로 주문 부가 정보(2차)에 합침. 할인 배분은 OC-152 A로 주문 상품의 할인·사용 출처 그룹에 합침.
+# 1차 테이블 6개(주문 상세는 2026-12-01 OC-130 B로, 회원 주문 상세는 OC-228 C로, 주문 상품 상세는 OC-231 A로 더함, 주문 부가 정보는 OC-134 C로 2차). 장바구니는 1차-9 B로 2차. 주문 유입 정보는 OC-136 A로 없앰. 나머지(주문 처리 기록, 비회원 조회 시도 로그)는 2차. 주문 변경 이력·관리자 메모는 OC-144 A로 주문 처리 기록에 합침. 주문 사은품은 OC-139 A로 주문 부가 정보(2차)에 합침. 할인 배분은 OC-152 A로 주문 상품의 할인·사용 출처 그룹에 합침.
 # 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 "1차 (FK 2차)". 법정대리인 동의 FK는 2차 테이블 `ORD_ORDER_SUPPLEMENT`로 옮겨 해당 없음 (OC-134 C).
 # 2026-12-01 OC-228 C: 회원 주문 상세는 1차(회원 스냅샷이 1차 주문 상세에 있었음), 비회원 주문 상세는 2차(비회원 그룹이 2차 부가 정보에 있었음).
-PHASE = {t: '1차' for t in ('ORD_ORDER', 'ORD_ORDER_DETAIL', 'ORD_MEMBER_ORDER_DETAIL', 'ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_STATUS_HIST')}
+PHASE = {t: '1차' for t in ('ORD_ORDER', 'ORD_ORDER_DETAIL', 'ORD_MEMBER_ORDER_DETAIL', 'ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_DETAIL', 'ORD_ORDER_ITEM_STATUS_HIST')}  # 주문 상품 상세 OC-231 A
 PHASE_COL = {('ORD_ORDER_DETAIL', c): '1차 생성 (2차 사용)' for c in ('UTM_SOURCE_VAL', 'UTM_MEDIUM_VAL', 'UTM_CAMPAIGN_VAL', 'REFERRER_DOMAIN_VAL')}  # OC-137 B
 # 할인 출처 ID(OC-152 A): 1차에는 쿠폰·프로모션·임직원 할인이 없어 2차에 쓴다. 금액 컬럼은 결제 분담액 CHECK에 들어가 1차 (1차-4 A).
-PHASE_COL.update({('ORD_ORDER_ITEM', c): '1차 생성 (2차 사용)' for c in ('PRODUCT_MEMBER_COUPON_ID', 'CART_MEMBER_COUPON_ID', 'PROMOTION_ID', 'PAYMENT_METHOD_PROMOTION_ID')})
-PHASE_COL[('ORD_ORDER_ITEM', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차 생성 (2차 사용, FK 2차)'
+PHASE_COL.update({('ORD_ORDER_ITEM_DETAIL', c): '1차 생성 (2차 사용)' for c in ('PRODUCT_MEMBER_COUPON_ID', 'CART_MEMBER_COUPON_ID', 'PROMOTION_ID', 'PAYMENT_METHOD_PROMOTION_ID')})
+PHASE_COL[('ORD_ORDER_ITEM_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차 생성 (2차 사용, FK 2차)'
 # 상태 이력 원인 (OC-163 A, OC-171 A): 클레임·대체 주문은 2차(클레임, 장바구니)에 쓴다.
 PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차 생성 (2차 사용)' for c in ('CLAIM_ID', 'REPLACEMENT_ORDER_ID')})
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).

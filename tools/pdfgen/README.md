@@ -1,6 +1,6 @@
 # PDF 생성 스크립트
 
-회원·상품·주문·결제·배송 도메인 문서 PDF를 만드는 스크립트다. `build.sh`는 회원 도메인만 만들고, 상품·주문·결제·배송은 아래 "상품·주문·결제 도메인"의 명령으로 따로 만든다. HTML을 만든 뒤 Chrome headless로 A4 PDF를 출력한다 (폰트 Apple SD Gothic Neo).
+회원·상품·주문·결제·배송 도메인 문서 PDF를 만드는 스크립트다. `build.sh`는 회원 도메인만 만들고, 상품·주문·결제·배송은 아래 "상품·주문·결제 도메인"의 명령으로 따로 만든다. HTML을 만든 뒤 Chrome headless로 A4 PDF를 출력한다 (글꼴 한글 AppleGothic, 코드 Monaco. Apple SD Gothic Neo·Menlo·Pretendard는 Chrome이 Type3 조각 글꼴로 넣어 PDF 텍스트 검색이 안 되어 2026-12-01에 바꿈. 새 글꼴은 일반 TTF만 쓴다).
 
 ## 실행
 
