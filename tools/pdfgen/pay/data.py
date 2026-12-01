@@ -118,7 +118,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   pgcd(desc='실제로 쓴 PG. 설정 행을 FK로 가리키지 않고 값을 복사한다 (2-6 A).'),
   ('PG_MID_VAL','PG 상점 아이디 (MID)','PG Merchant Identifier (MID)','VARCHAR2(50)','N','','','결제 시점에 설정에서 복사 (2-6 A). 반드시 이 회사 명의 (여신전문금융업법 19조 5항).'),
   cd('MID_PURPOSE_CD','MID 용도 코드','MID Purpose Code',desc='일반 / 빌링. 원클릭이면 빌링 (2-6 A).'),
-  cd('SETTLEMENT_METHOD_CD','정산 방식 코드','Settlement Method Code','Y','카드 결제는 승인 응답의 카드사로 `PAY_CARD_MERCHANT_CONTRACT`에서 복사한다. 카드가 아니면 PG 정산 (1-7 C, PYC-1 B).'),
+  cd('SETTLEMENT_METHOD_CD','정산 방식 코드','Settlement Method Code','Y','카드 결제는 승인 응답의 카드사로 PG 설정 `PAY_PG_SETTING`의 카드사 계약 행에서 복사한다(1차는 PG 정산, PYC-101 A). 카드가 아니면 PG 정산 (1-7 C, PYC-1 B).'),
   ('CARD_MERCHANT_NO','카드사 가맹점번호','Card Issuer Merchant Number','VARCHAR2(20)','Y','','','직가맹일 때만 (1-7 C, CHECK PYC-76 A).'),
   ('MERCHANT_DISPLAY_NM','카드 명세서 표시 가맹점명 (결제 당시 사본)','Merchant Name Shown on Card Statement (Snapshot)','VARCHAR2(100)','Y','','','결제 시점에 결제 수단별 PG 설정의 같은 이름 컬럼에서 복사한다. 고객이 명세서의 가맹점명을 문의할 때 고객센터가 결제 당시 이름으로 답한다 (여신전문금융업법 19조 7항, PYC-78 A).'),
   ('PG_TRANSACTION_NO','PG 결제 키 (결제 단위 거래번호)','PG Payment Key (Payment-Level Transaction Number)','VARCHAR2(200)','Y','','UK (함수 기반)','승인과 모든 취소가 함께 쓰는 키 (토스 `paymentKey`). 승인 1번의 키는 승인 거래 번호, 취소 1번의 키는 취소 행의 취소 거래 번호 (PYC-75 A). 인증·승인 결과로 받는다. UK: `(CASE WHEN PG_TRANSACTION_NO IS NOT NULL THEN PG_CD END, PG_TRANSACTION_NO)` (2-8 B, 선행 13). 길이는 토스 `paymentKey` 최대 200자에 맞춘다 (PYC-6 A).'),
@@ -140,7 +140,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   ('LAST_INQUIRY_AT','마지막 조회 일시','Last Inquiry At',TS,'Y','','',''),
  ]),
  ('카드', [
-  cd('CARD_COMPANY_CD','카드 발급사 코드','Card Issuer Code','Y','PG 코드를 `PAY_PG_CODE_MAPPING`으로 바꿔 저장 (2-4 A, PYC-2 B). 카드 그룹에는 간편결제 앱에서 고른 카드도 담는다 (2-5 A, PYC-62 A).'),
+  cd('CARD_COMPANY_CD','카드 발급사 코드','Card Issuer Code','Y','PG 코드를 PG 설정 `PAY_PG_SETTING`의 코드 대응 행으로 바꿔 저장 (2-4 A, PYC-2 B, PYC-99 B). 카드 그룹에는 간편결제 앱에서 고른 카드도 담는다 (2-5 A, PYC-62 A).'),
   cd('CARD_ACQUIRER_CD','카드 매입사 코드','Card Acquirer Code','Y',''),
   ('PG_CARD_COMPANY_RAW_VAL','PG가 준 카드사 코드 원래 값','PG Raw Card Issuer Code','VARCHAR2(20)','Y','','','대응이 없으면 우리 코드는 NULL, 이 값만 남는다. [확인 필요: 컬럼 검토 질문, PYC-2 후속]'),
   ('MASKED_CARD_NUMBER_VAL','PG가 준 마스킹 카드 번호','PG-Provided Masked Card Number','VARCHAR2(30)','Y','','CK (`*` 포함)','`REGEXP_LIKE(MASKED_CARD_NUMBER_VAL, \'\\*\')` (8-1 A). 원클릭은 저장 결제수단의 값을 복사 (8-2 B). 회원 도메인과 같은 이름.'),
@@ -636,71 +636,60 @@ table(t='PAY_CHARGEBACK', ko='차지백 사건', en='Chargeback Case',
         '결과가 소명 대기이면 `RESPONSE_DUE_AT` NOT NULL. 결과 대기이면 `RESPONSE_SUBMITTED_AT` NOT NULL (PYC-97 A, 반영하며 정함 [제안])'])
 
 # =========================================================== 5. 설정
-table(t='PAY_PAYMENT_METHOD_PG_SETTING', ko='결제 수단별 PG 설정', en='Payment Method PG Routing Setting',
- desc='결제 수단(간편결제는 제공사까지)마다 쓸 PG와 MID, 우선순위, 적용 기간. 장애 때 관리자가 바꾼다 (1-5 A, 7-5 A).',
- basis='1-5 A, 2-6 A, 7-5 A, 여신전문금융업법 19조 5항·7항', pk='대리 PK `SEQ_PAY_PAYMENT_METHOD_PG_SETTING`', cache=20,
- delete='논리 삭제 (설정)', part='없음', keep='논리 삭제 뒤 1년', ldel=True,
+table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대응)', en='PG Setting (Routing, Card Issuer Contract, Code Mapping)',
+ desc=('결제에 쓰는 PG 설정 1건당 1행. 설정 유형으로 세 가지를 나눈다: PG 라우팅(결제 수단·간편결제사 또는 통합 결제창마다 쓸 PG·MID 후보, 우선순위, 적용 기간, 장애 때 관리자가 끔), '
+       '카드사 가맹점 계약(카드사마다 정산 방식·가맹점번호·적용 기간, 승인 응답의 카드사로 찾음), PG 코드 대응(PG마다 다른 카드사·은행·통신사·간편결제사 코드 ↔ 표준 코드). '
+       '세 테이블(결제 수단별 PG 설정, 카드사 가맹점 계약, PG 코드 대응)을 합쳤다 (PYC-99 B). 결제 행은 이 행을 FK로 가리키지 않고 값을 복사하므로(2-6 A) 이 테이블을 가리키는 FK가 없다. '
+       '유형마다 읽는 시점과 조회 키가 달라 장애 전환은 라우팅 행만, 계약 갱신은 계약 행만 고친다.'),
+ basis='1-5 A, 1-7 C, 2-4 A, 2-6 A, 7-5 A, PYC-1 B, PYC-2 B, PYC-79 B, 컬럼 검토 PYC-99 B·PYC-100 A·PYC-101 A, 여신전문금융업법 19조 5항·7항', pk='대리 PK `SEQ_PAY_PG_SETTING`', cache=20,
+ delete='논리 삭제 (설정)', part='없음', keep='개인정보 없음', ldel=True,
  cols=[
  ('식별', [
-  ('PAYMENT_METHOD_PG_SETTING_ID','결제 수단별 PG 설정 고유 식별 번호','Payment Method PG Setting Unique Identifier',ID,'N','','PK',''),
-  cd('PAYMENT_METHOD_CD','결제 수단 코드','Payment Method Code'),
-  cd('EASY_PAY_PROVIDER_CD','간편결제사 코드','Easy Pay Provider Code','Y','수단이 간편결제일 때만.'),
-  pgcd(),
+  ('PG_SETTING_ID','PG 설정 고유 식별 번호','PG Setting Unique Identifier',ID,'N','','PK','세 테이블의 대리 PK를 대신한다 (PYC-99 B).'),
+  cd('PG_SETTING_TYPE_CD','PG 설정 유형 코드','PG Setting Type Code',n=30,desc='라우팅 / 카드사 계약 / 코드 대응. 행을 만들 때 정하고 바꾸지 않는다(바꾸려면 새 행) (PYC-99 B).'),
+  pgcd(null='Y',desc='라우팅·코드 대응 행은 NOT NULL, 카드사 계약 행은 NULL(계약은 카드사 기준, PYC-1 B).'),
+ ]),
+ ('적용·사용', [
+  yn('USE_YN','사용 여부','Use Flag','Y','장애 때 라우팅 행을 끈다 (7-5 A). 다른 유형 행은 그대로 둔다.'),
+  ('EFFECTIVE_START_AT','적용 시작 일시','Effective Start At',TS,'Y','','','라우팅·카드사 계약 행은 NOT NULL, 코드 대응 행은 NULL. 시작 포함 (PYC-99 B).'),
+  ('EFFECTIVE_END_AT','적용 종료 일시','Effective End At',TS,'Y','','','NULL이면 계속. 종료 미포함 (PYC-99 B).'),
  ]),
  ('라우팅', [
-  ('PG_MID_VAL','PG 상점 아이디 (MID)','PG Merchant Identifier (MID)','VARCHAR2(50)','N','','','이 회사 명의만 (19조 5항).'),
-  cd('MID_PURPOSE_CD','MID 용도 코드','MID Purpose Code'),
-  ('PRIORITY_SN','우선순위','Priority','NUMBER(3)','N','1','CK (>= 1)','같은 수단에서 작은 값이 먼저.'),
-  yn('USE_YN','사용 여부','Use Flag','Y','장애 때 끔 (7-5 A).'),
-  ('EFFECTIVE_START_AT','적용 시작 일시','Effective Start At',TS,'N','','',''),
-  ('EFFECTIVE_END_AT','적용 종료 일시','Effective End At',TS,'Y','','','NULL이면 계속.'),
-  ('MERCHANT_DISPLAY_NM','카드 명세서 표시 가맹점명','Merchant Name Shown on Card Statement','VARCHAR2(100)','Y','','','PG 계약 정보. CS용 (19조 7항).'),
-  ('CHANGE_REASON_CN','변경 사유','Change Reason','VARCHAR2(500)','Y','','','관리자 작업 로그에도 남는다.'),
+  cd('ROUTING_SCOPE_CD','PG 라우팅 적용 범위 코드','PG Routing Scope Code','Y','라우팅 행만 NOT NULL. 수단 지정(주문서에서 고른 수단) / 통합 결제창(PG 창 안에서 수단을 고름, 수단·간편결제사 NULL, MID 용도 일반) (PYC-100 A, PYC-79 B).'),
+  cd('PAYMENT_METHOD_CD','결제 수단 코드','Payment Method Code','Y','범위가 수단 지정인 라우팅 행만 NOT NULL.'),
+  cd('EASY_PAY_PROVIDER_CD','간편결제사 코드','Easy Pay Provider Code','Y','수단이 간편결제일 때만.'),
+  ('PG_MID_VAL','PG 상점 아이디 (MID)','PG Merchant ID','VARCHAR2(50)','Y','','','라우팅 행만 NOT NULL. 이 회사 명의만 (19조 5항).'),
+  cd('MID_PURPOSE_CD','MID 용도 코드','MID Purpose Code','Y','라우팅 행만 NOT NULL.'),
+  ('PRIORITY_SN','우선순위','Priority Sequence','NUMBER(3)','Y','','','라우팅 행만 NOT NULL, 1 이상. 같은 범위·수단·간편결제사에서 작은 값이 먼저. 같은 기간에 사용 중인 행끼리 같은 값은 애플리케이션 검사(같은 키 행을 잠그고) [제안].'),
+  ('MERCHANT_DISPLAY_NM','카드 명세서 표시 가맹점명','Merchant Display Name','VARCHAR2(100)','Y','','','라우팅 행만. PG 계약 정보. CS용 (19조 7항).'),
  ]),
- ],
- idx=['IX (`PAYMENT_METHOD_CD`, `EASY_PAY_PROVIDER_CD`, `PRIORITY_SN`) (삭제되지 않고 사용 중인 행 조회)'],
- check=['`EFFECTIVE_END_AT` IS NULL OR `EFFECTIVE_END_AT` > `EFFECTIVE_START_AT`', '`PAYMENT_METHOD_CD` = `EASY_PAY` ⇔ `EASY_PAY_PROVIDER_CD` NOT NULL'])
-
-table(t='PAY_CARD_MERCHANT_CONTRACT', ko='카드사 가맹점 계약', en='Card Issuer Merchant Contract',
- desc='카드사마다 직가맹인지(정산 방식), 가맹점번호, 적용 기간. 승인 응답의 카드사로 찾아 결제 행에 복사한다 (PYC-1 B).',
- basis='1-7 C, PYC-1 B', pk='대리 PK `SEQ_PAY_CARD_MERCHANT_CONTRACT`', cache=20,
- delete='논리 삭제 (설정)', part='없음', keep='논리 삭제 뒤 1년', ldel=True,
- cols=[
- ('식별', [
-  ('CARD_MERCHANT_CONTRACT_ID','카드사 가맹점 계약 고유 식별 번호','Card Merchant Contract Unique Identifier',ID,'N','','PK',''),
-  cd('CARD_COMPANY_CD','카드 발급사 코드','Card Issuer Code',desc='외부 업체 마스터 FK는 [확인 필요: 컬럼 검토 질문, 2-6].'),
- ]),
- ('계약', [
-  cd('SETTLEMENT_METHOD_CD','정산 방식 코드','Settlement Method Code'),
+ ('카드사 계약', [
+  cd('CARD_COMPANY_CD','카드 발급사 코드','Card Issuer Code','Y','카드사 계약 행만 NOT NULL. 외부 업체 마스터 FK는 [확인 필요: 컬럼 검토 질문, 2-6].'),
+  cd('SETTLEMENT_METHOD_CD','정산 방식 코드','Settlement Method Code','Y','카드사 계약 행만 NOT NULL (1-7 C). 1차는 PG 코드 대응이 없어 결제 행에 PG 정산을 채우고 이 행을 읽지 않는다 (PYC-101 A).'),
   ('CARD_MERCHANT_NO','카드사 가맹점번호','Card Issuer Merchant Number','VARCHAR2(20)','Y','','','직가맹이면 NOT NULL.'),
-  ('EFFECTIVE_START_AT','적용 시작 일시','Effective Start At',TS,'N','','',''),
-  ('EFFECTIVE_END_AT','적용 종료 일시','Effective End At',TS,'Y','','',''),
-  yn('USE_YN','사용 여부','Use Flag','Y',''),
-  ('MEMO_CN','메모','Memo','VARCHAR2(1000)','Y','','',''),
+ ]),
+ ('코드 대응', [
+  cd('PG_CODE_GROUP_CD','대응 코드 그룹 코드','Mapped Code Group Code','Y','코드 대응 행만 NOT NULL.'),
+  ('PG_CODE_VAL','PG 쪽 코드 값','PG-Side Code Value','VARCHAR2(20)','Y','','','코드 대응 행만 NOT NULL.'),
+  ('STANDARD_CODE_VAL','표준 코드 값','Standard Code Value','VARCHAR2(30)','Y','','','코드 대응 행만 NOT NULL. 그룹에 맞는 `CMM_CODE` 값.'),
+  ('OUTBOUND_USE_YN','보낼 때 쓰는 값 여부','Outbound Use Flag',YN,'Y','','CK (Y/N)','코드 대응 행만 NOT NULL(등록할 때 채움). 같은 (PG, 그룹, 표준 코드)에서 하나만 Y.'),
+ ]),
+ ('메모', [
+  ('SETTING_MEMO_CN','설정 메모 (변경 사유 포함)','Setting Memo Including Change Reason','VARCHAR2(1000)','Y','','','라우팅 변경 사유와 계약 메모를 합쳤다 (PYC-99 B). 관리자 작업 로그에도 남는다.'),
  ]),
  ],
- idx=['IX (`CARD_COMPANY_CD`, `EFFECTIVE_START_AT`)'],
- check=['`SETTLEMENT_METHOD_CD` = `CARD_DIRECT` ⇔ `CARD_MERCHANT_NO` NOT NULL', '같은 카드사의 적용 기간은 겹치지 않음 (애플리케이션 검사)'])
-
-table(t='PAY_PG_CODE_MAPPING', ko='PG 코드 대응', en='PG Code Mapping',
- desc='PG마다 다른 카드사·은행·통신사·간편결제사 코드를 우리 표준 코드로 바꾸는 표. 받는 방향은 (PG, 그룹, PG 코드)로, 보내는 방향은 보낼 때 쓰는 값으로 하나로 정한다 (PYC-2 B).',
- basis='2-4 A, PYC-2 B', pk='대리 PK `SEQ_PAY_PG_CODE_MAPPING`', cache=20,
- delete='논리 삭제 (설정)', part='없음', keep='논리 삭제 뒤 1년', ldel=True,
- cols=[
- ('식별', [
-  ('PG_CODE_MAPPING_ID','PG 코드 대응 고유 식별 번호','PG Code Mapping Unique Identifier',ID,'N','','PK',''),
-  pgcd(),
-  cd('PG_CODE_GROUP_CD','대응 코드 그룹 코드','Mapped Code Group Code'),
-  ('PG_CODE_VAL','PG 쪽 코드 값','PG-Side Code Value','VARCHAR2(20)','N','','',''),
- ]),
- ('대응', [
-  ('STANDARD_CODE_VAL','우리 표준 코드 값','Standard Code Value','VARCHAR2(30)','N','','','그룹에 맞는 `CMM_CODE` 값.'),
-  yn('OUTBOUND_USE_YN','보낼 때 쓰는 값 여부','Outbound Use Flag','Y','같은 (PG, 그룹, 표준 코드)에서 하나만 Y.'),
-  yn('USE_YN','사용 여부','Use Flag','Y',''),
- ]),
- ],
- idx=['UK (`PG_CD`, `PG_CODE_GROUP_CD`, `PG_CODE_VAL`) (함수 기반: 삭제되지 않은 행만)',
-      'UK 보내는 방향 (함수 기반: `OUTBOUND_USE_YN` = Y이고 삭제되지 않은 행만 (`PG_CD`, `PG_CODE_GROUP_CD`, `STANDARD_CODE_VAL`))'])
+ idx=['IX 라우팅 조회 (함수 기반: 라우팅이고 사용 중이며 삭제되지 않은 행만 (`ROUTING_SCOPE_CD`, `PAYMENT_METHOD_CD`, `EASY_PAY_PROVIDER_CD`, `PRIORITY_SN`), PYC-99 B)',
+      'IX 카드사 계약 조회 (함수 기반: 카드사 계약 행만 (`CARD_COMPANY_CD`, `EFFECTIVE_START_AT`))',
+      'UK 받는 방향 (함수 기반: 코드 대응이고 삭제되지 않은 행만 (`PG_CD`, `PG_CODE_GROUP_CD`, `PG_CODE_VAL`), PYC-2 B)',
+      'UK 보내는 방향 (함수 기반: 코드 대응이고 `OUTBOUND_USE_YN` = Y이며 삭제되지 않은 행만 (`PG_CD`, `PG_CODE_GROUP_CD`, `STANDARD_CODE_VAL`), PYC-2 B)'],
+ check=['`PG_SETTING_TYPE_CD` = `ROUTING`이면 `PG_CD`, `ROUTING_SCOPE_CD`, `PG_MID_VAL`, `MID_PURPOSE_CD`, `PRIORITY_SN`, `EFFECTIVE_START_AT` NOT NULL이고 `PRIORITY_SN` >= 1, 카드사 계약·코드 대응 컬럼은 모두 NULL (PYC-99 B)',
+        '`PG_SETTING_TYPE_CD` = `CARD_CONTRACT`이면 `CARD_COMPANY_CD`, `SETTLEMENT_METHOD_CD`, `EFFECTIVE_START_AT` NOT NULL, `PG_CD`와 라우팅·코드 대응 컬럼은 모두 NULL (PYC-99 B, PYC-1 B)',
+        '`PG_SETTING_TYPE_CD` = `CODE_MAPPING`이면 `PG_CD`, `PG_CODE_GROUP_CD`, `PG_CODE_VAL`, `STANDARD_CODE_VAL`, `OUTBOUND_USE_YN` NOT NULL, 적용 기간과 라우팅·카드사 계약 컬럼은 모두 NULL (PYC-99 B, PYC-2 B)',
+        '`ROUTING_SCOPE_CD` = `PAYMENT_METHOD`이면 `PAYMENT_METHOD_CD` NOT NULL. `PG_WINDOW`이면 `PAYMENT_METHOD_CD`, `EASY_PAY_PROVIDER_CD` NULL이고 `MID_PURPOSE_CD` = `GENERAL` (PYC-100 A)',
+        '`PAYMENT_METHOD_CD` = `EASY_PAY` ⇔ `EASY_PAY_PROVIDER_CD` NOT NULL (수단 NULL이면 간편결제사도 NULL)',
+        '`SETTLEMENT_METHOD_CD` = `CARD_DIRECT` ⇔ `CARD_MERCHANT_NO` NOT NULL',
+        '`EFFECTIVE_END_AT` IS NULL OR `EFFECTIVE_END_AT` > `EFFECTIVE_START_AT` (종료 NULL이면 통과)',
+        '같은 카드사의 계약 기간은 겹치지 않음 (애플리케이션 검사, 같은 카드사 행을 잠그고)'])
 
 # =========================================================== 6. 연동·대사·감시
 table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary Log',
@@ -879,7 +868,7 @@ TABLE_GROUPS = [
  ('적립금·예치금', ['PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_WITHDRAWAL_REQUEST']),
  ('증빙', ['PAY_CASH_RECEIPT', 'PAY_TAX_INVOICE']),
  ('분쟁', ['PAY_CHARGEBACK']),
- ('설정', ['PAY_PAYMENT_METHOD_PG_SETTING', 'PAY_CARD_MERCHANT_CONTRACT', 'PAY_PG_CODE_MAPPING']),
+ ('설정', ['PAY_PG_SETTING']),
  ('연동·대사·감시', ['PAY_PG_API_LOG', 'PAY_PG_WEBHOOK_INBOX', 'PAY_RECONCILIATION_RUN', 'PAY_RECONCILIATION_MISMATCH', 'PAY_PG_INCIDENT', 'PAY_PG_METRIC_5MIN']),
 ]
 
@@ -911,7 +900,7 @@ CODES = {
    ('USER_ABORTED','고객 중단','User Aborted','고객이 결제창을 닫거나 결제를 그만둠 (PG가 중단 결과를 줌) · `ATTR1` FAILED · `ATTR2` CUSTOMER_ACTION'),
    ('PG_DECLINED','PG·카드사 거절','Declined','PG·카드사가 승인을 거절 (한도 초과, 잔액 부족, 정지 카드 등) · `ATTR1` FAILED · `ATTR2` PG_DECLINE'),
    ('AUTHENTICATION_FAILED','인증 실패','Authentication Failed','카드 비밀번호·본인 인증 실패 · `ATTR1` FAILED · `ATTR2` PG_DECLINE'),
-   ('SAVED_CARD_INVALID','저장 카드 사용 불가','Saved Card Invalid','원클릭(빌링) 승인이 카드 해지·유효기간 만료로 거절됨. PG 실패 코드를 `PAY_PG_CODE_MAPPING`으로 바꿔 판단 (8-2 B, PYC-37 A) · `ATTR1` FAILED · `ATTR2` PG_DECLINE'),
+   ('SAVED_CARD_INVALID','저장 카드 사용 불가','Saved Card Invalid','원클릭(빌링) 승인이 카드 해지·유효기간 만료로 거절됨. PG 실패 코드를 PG 설정 `PAY_PG_SETTING`의 코드 대응 행으로 바꿔 판단 (8-2 B, PYC-37 A) · `ATTR1` FAILED · `ATTR2` PG_DECLINE'),
    ('CARRIER_LIMIT_EXCEEDED','통신사 한도 초과','Carrier Limit Exceeded','휴대폰 결제가 통신사 한도를 넘어 거절됨 (9-4 A) · `ATTR1` FAILED · `ATTR2` PG_DECLINE'),
    ('AMOUNT_MISMATCH','금액 불일치','Amount Mismatch','인증 금액이 요청 금액과 달라 승인을 부르지 않음 (3-3 A) · `ATTR1` FAILED · `ATTR2` MERCHANT_RULE'),
    ('FDS_BLOCKED','부정 결제 차단','Fraud Blocked','우리 부정 결제 판정이 차단이라 PG를 부르지 않음 (9-1 A) · `ATTR1` FAILED · `ATTR2` MERCHANT_RULE'),
@@ -996,6 +985,8 @@ CODES = {
    ('DUPLICATE_BILLING','중복 청구','Duplicate Billing',''),('CANCELED_NOT_REFUNDED','취소 미환불','Canceled not Refunded',''),('OTHER','기타','Other','')),
  'CHARGEBACK_RESULT_CD': vals(('RESPONSE_PENDING','소명 대기','Response Pending','접수 뒤, PG 보완 요구 뒤. 소명 기한 감시 대상 (PYC-97 A)'),('AWAITING_RESULT','결과 대기','Awaiting Result','소명 제출 뒤 (PYC-97 A)'),('REJECTED','기각','Rejected','변동 없음'),('ACCEPTED','인용','Accepted','취소 행 생성'),('PARTIALLY_ACCEPTED','일부 인용','Partially Accepted','')),
  'EVIDENCE_FILE_TYPE_CD': vals(('PAYMENT_SUMMARY','결제·인증 요약','Payment Summary',''),('DELIVERY_PROOF','배송 증빙','Delivery Proof',''),('CONSULTATION_RECORD','상담 기록','Consultation Record',''),('OTHER','기타','Other','')),
+ 'PG_SETTING_TYPE_CD': vals(('ROUTING','PG 라우팅','PG Routing','결제 수단·간편결제사 또는 통합 결제창의 PG·MID 후보 (1-5 A)'),('CARD_CONTRACT','카드사 가맹점 계약','Card Issuer Merchant Contract','카드사별 정산 방식·가맹점번호 (PYC-1 B)'),('CODE_MAPPING','PG 코드 대응','PG Code Mapping','PG 코드 ↔ 표준 코드 (PYC-2 B)')),
+ 'ROUTING_SCOPE_CD': vals(('PAYMENT_METHOD','수단 지정','Payment Method','주문서에서 고른 수단으로 PG를 고름'),('PG_WINDOW','통합 결제창','PG Integrated Window','PG 창 안에서 수단을 고름. 수단·간편결제사 NULL, 일반 MID (PYC-100 A)')),
  'PG_CODE_GROUP_CD': vals(('CARD_COMPANY','카드사','Card Company',''),('BANK','은행','Bank',''),('MOBILE_CARRIER','통신사','Mobile Carrier',''),('EASY_PAY_PROVIDER','간편결제사','Easy Pay Provider',''),('PAYMENT_FAILURE_REASON','결제 실패 사유','Payment Failure Reason','PG 실패 코드 → 실패·만료 사유 코드. 저장 카드 사용 불가 판단에 쓴다 (PYC-37 A)')),
  'PG_API_TYPE_CD': API,
  'API_CALL_RESULT_CD': vals(('SUCCESS','성공','Success',''),('FAILURE','실패 응답','Failure',''),('TIMEOUT','시간 초과','Timeout',''),('NETWORK_ERROR','통신 오류','Network Error','')),
@@ -1042,13 +1033,11 @@ PG_SOURCED = {(t, c) for t, cs in [
     ('PAY_PG_API_LOG', 'PG_RESULT_CD PG_RESULT_MESSAGE_CN HTTP_STATUS_VAL RESPONDED_AT'),
     ('PAY_PG_WEBHOOK_INBOX', 'DEDUPLICATION_KEY_VAL WEBHOOK_EVENT_TYPE_VAL PAYMENT_NO PG_TRANSACTION_NO SENDER_IP'),
     ('PAY_RECONCILIATION_RUN', 'SOURCE_FILE_NM PG_TRANSACTION_CNT PG_APPROVED_TOTAL_AMT PG_CANCELED_TOTAL_AMT'),
-    ('PAY_PAYMENT_METHOD_PG_SETTING', 'PG_MID_VAL MERCHANT_DISPLAY_NM'),
-    ('PAY_CARD_MERCHANT_CONTRACT', 'CARD_MERCHANT_NO'),
-    ('PAY_PG_CODE_MAPPING', 'PG_CODE_VAL'),
+    ('PAY_PG_SETTING', 'PG_MID_VAL MERCHANT_DISPLAY_NM CARD_MERCHANT_NO PG_CODE_VAL'),
 ] for c in cs.split()}
 
 CONFIRM = [
- ('테이블 이름', '21개 모두 후보. 주문 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
+ ('테이블 이름', '18개 모두 후보. 주문 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('PG·카드사 코드의 외부 업체 마스터 FK', 'PG 업체 코드(`PG_CD`)와 카드사 코드에 `SYS` 외부 업체 마스터 FK를 걸지 (2-6 A, PYC-1 B에서 넘김).', '`PG_CD` 전체'),
  ('원장·환불 요청 시퀀스 CACHE', '적립금·예치금 원장과 환불 요청은 11-3 목록에 없었다. 적립금 원장은 결제와 같은 속도로 늘어난다.', '`PAY_POINT_LEDGER`, `PAY_DEPOSIT_LEDGER`, `PAY_REFUND_REQUEST`'),
  ('환불 요청 파티션', '1-3 A의 환불 요청 테이블은 11-1 A 파티션 목록에 없었다. 주문 참조 파티션을 제안한다.', '`PAY_REFUND_REQUEST`'),
@@ -1067,16 +1056,18 @@ CONFIRM = [
  ('즉시 할인의 세금 처리', '카드사·간편결제사가 보전하는 즉시 할인이 공급가액에 포함되는지, 우리 부담이 섞인 PG 즉시 할인이 에누리인지. 결과에 따라 요청할 때 보내는 세금 금액 계산이 바뀔 수 있다 (PYC-68 A).', '`TAXABLE_SUPPLY_AMT`, `VAT_AMT`'),
  ('PG 총액과 남은 금액의 뜻', '계약 PG의 총액(토스 `totalAmount`)과 남은 금액(`balanceAmount`)이 즉시 할인 전 금액인지. 승인 금액을 넣는 방법과 남은 금액 비교식이 이것으로 정해진다 (PYC-69 A, PYC-72 A).', '`APPROVED_AMT`, `PG_BALANCE_AMT`'),
  ('간편결제 안의 카드 정산 방식', '계약 PG가 간편결제 안의 카드 결제를 카드사 직정산으로 처리하는지. 그렇다면 직정산 ⇒ 카드·원클릭 CHECK를 넓힌다 (PYC-76 A).', '`SETTLEMENT_METHOD_CD`'),
- ('PG 통합 결제창의 PG 선택', '수단을 PG 창 안에서 고르면 PG를 수단보다 먼저 정해야 한다. 결제 수단별 PG 설정에 수단 없는(통합 결제창용) 설정 행을 둘지, 그때 결제 행의 MID·정산 방식은 언제 정할지. 그 테이블을 검토할 때 묻는다 (PYC-79 B).', '`PAY_PAYMENT_METHOD_PG_SETTING`'),
+ ('1차 직가맹 계약 여부', '1차는 PG 코드 대응 없이 모든 카드를 PG 정산으로 채운다 (PYC-101 A). 실제 오픈 범위에 카드사 직가맹 계약이 있으면 1차에 카드사 그룹 코드 대응 행을 넣어(PYC-101 B) 직정산을 쓴다 [확인 필요: 계약 PG·카드사].', '`PAY_PAYMENT.SETTLEMENT_METHOD_CD`'),
  ('휴대폰 결제의 현금영수증 대상', '휴대폰 결제(통신 요금 청구)는 현금영수증 대상이 아닌 것으로 보고 대상 금액 0 CHECK를 걸었다 (PYC-84 A). 세무 확인 결과가 다르면 CHECK에서 휴대폰을 뺀다.', '`PAY_PAYMENT.CASH_RECEIPT_TARGET_AMT`'),
 ]
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정, 1차-9 B 2026-11-30 반영. 정의서 차수 칸은 확정 칸 옆, 회원·상품·재고와 같은 형식). 차수 표시는 확정이 아니다.
 # 1차 테이블 6개. PG 코드 대응·PG 호출 요약 로그는 1차-9 B로 2차, 나머지도 2차.
 # 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 "1차 (FK 2차)" (주문 변경 이력 3, 차지백 1).
-PHASE = {t: '1차' for t in ('PAY_PAYMENT', 'PAY_PAYMENT_METHOD_PG_SETTING', 'PAY_CARD_MERCHANT_CONTRACT', 'PAY_PG_WEBHOOK_INBOX', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
+PHASE = {t: '1차' for t in ('PAY_PAYMENT', 'PAY_PG_SETTING', 'PAY_PG_WEBHOOK_INBOX', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
 PHASE_COL = {(t, 'ORDER_CHANGE_HIST_ID'): '1차 (FK 2차)' for t in ('PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
 PHASE_COL[('PAY_PAYMENT_CANCEL', 'CHARGEBACK_ID')] = '1차 (FK 2차)'
+# PG 설정의 코드 대응 컬럼: 테이블은 1차(라우팅·계약), 코드 대응 행은 2차부터 쓴다 (PYC-99 B, 1차-9 B)
+for _c in ('PG_CODE_GROUP_CD', 'PG_CODE_VAL', 'STANDARD_CODE_VAL', 'OUTBOUND_USE_YN'): PHASE_COL[('PAY_PG_SETTING', _c)] = '1차 생성 (2차 사용)'
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
 
 # =========================================================== 결제 테이블 분리 (PYC-87~PYC-93, 2026-12-01)
