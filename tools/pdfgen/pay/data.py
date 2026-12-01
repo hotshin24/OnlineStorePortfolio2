@@ -705,13 +705,16 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
 # =========================================================== 6. 연동·대사·감시
 table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary Log',
  desc='우리가 PG API를 부른 1회당 1행. 원문은 두지 않고 외부 로그 도구 추적 값으로 찾아간다 (7-1 C). 결제·취소 ID는 FK 없이 둔다.',
- basis='7-1 C, 7-6 B, 8-4 A, 11-2 A, PYC-3 A', pk='대리 PK `SEQ_PAY_PG_API_LOG`', cache=100,
+ basis='7-1 C, 7-6 B, 8-4 A, 11-2 A, PYC-3 A, PYC-108 A', pk='대리 PK `SEQ_PAY_PG_API_LOG`', cache=100,
  delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)', part='`REQUESTED_AT` 월 단위 INTERVAL 파티션', keep='12개월 (정책값, 11-2 A)',
  cols=[
  ('식별', [
   ('PG_API_LOG_ID','PG 호출 로그 고유 식별 번호','PG API Log Unique Identifier',ID,'N','','PK',''),
   pgcd(),
   cd('PG_API_TYPE_CD','PG API 종류 코드','PG API Type Code',n=30),
+  cd('PAYMENT_METHOD_SCOPE_CD','호출 시점 결제 수단 범위 코드','Payment Method Scope Code at Call Time',
+     desc='호출한 순간의 결제 수단(6개), 수단과 무관한 API면 `ALL`, 수단이 아직 정해지지 않은 결제의 호출(통합 결제창에서 수단 선택 전 준비 행 조회 등)이면 `UNDETERMINED`. '
+          '5분 집계는 이 값으로 그대로 묶어, 다시 집계해도 결과가 같다 (PYC-108 A, 7-6 B).'),
  ]),
  ('결과', [
   cd('API_CALL_RESULT_CD','호출 결과 코드','API Call Result Code'),
@@ -737,13 +740,13 @@ table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary 
 
 table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
  desc='PG 웹훅 1건당 1행. 받으면 먼저 저장(커밋)하고 응답한 뒤, 처리기가 PG에 조회해 반영한다 (7-2 A, 3-5 C).',
- basis='3-5 C, 7-2 A, 11-2 A', pk='대리 PK `SEQ_PAY_PG_WEBHOOK_INBOX`', cache=100,
+ basis='3-5 C, 7-2 A, 11-2 A, PYC-106 A, PYC-107 A', pk='대리 PK `SEQ_PAY_PG_WEBHOOK_INBOX`', cache=100,
  delete='삭제하지 않음 (로그). 파티션 단위로 제거. 미처리 행이 있으면 제거를 미루고 알린다 (11-2 A)', part='`RECEIVED_AT` 월 단위 INTERVAL 파티션', keep='12개월 (정책값)',
  cols=[
  ('식별', [
   ('PG_WEBHOOK_INBOX_ID','웹훅 수신 고유 식별 번호','PG Webhook Inbox Unique Identifier',ID,'N','','PK',''),
   pgcd(),
-  ('DEDUPLICATION_KEY_VAL','중복 방지 키','Deduplication Key','VARCHAR2(200)','N','','UK1','PG 이벤트 ID, 없으면 (PG, 종류, 거래번호, 상태, PG 시각)의 해시 (7-2 A).'),
+  ('DEDUPLICATION_KEY_VAL','중복 방지 키','Deduplication Key','VARCHAR2(200)','N','','UK (함수 기반)','PG 이벤트 ID, 없으면 (PG, 종류, 거래번호, 상태, PG 시각)의 해시 (7-2 A). 서명 불일치 행도 값을 지우지 않고 남기되, 중복 방지 UK에서는 빠진다 (PYC-106 A).'),
   ('WEBHOOK_EVENT_TYPE_VAL','웹훅 이벤트 종류 (PG 원래 값)','Webhook Event Type (Raw)','VARCHAR2(50)','N','','',''),
   ('RECEIVED_AT','수신 일시','Received At',TS,'N','SYSTIMESTAMP','','파티션 키.'),
  ]),
@@ -752,7 +755,7 @@ table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
   cd('SIGNATURE_VERIFICATION_RESULT_CD','서명 검증 결과 코드','Signature Verification Result Code'),
   ('PROCESSED_AT','처리 일시','Processed At',TS,'Y','','',''),
   ('RETRY_CNT','처리 재시도 횟수','Processing Retry Count','NUMBER(3)','N','0','CK (>= 0)',''),
-  ('NEXT_RETRY_AT','다음 처리 예정 일시','Next Processing Scheduled At',TS,'Y','','',''),
+  ('NEXT_RETRY_AT','다음 처리 예정 일시','Next Processing Scheduled At',TS,'Y','','','첫 처리도 포함한다: 수신할 때 수신 일시로 채우고, 조회 실패면 정책값 간격 뒤로 미루며, 적용·무시·서명 불일치로 끝나면 비운다 (PYC-107 A).'),
  ]),
  ('대상', [
   ('PAYMENT_NO','웹훅에 실린 결제번호','Payment Number in Webhook','VARCHAR2(18)','Y','','',''),
@@ -762,8 +765,10 @@ table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
   ('EXTERNAL_LOG_TRACE_VAL','외부 로그 추적 값','External Log Trace Value','VARCHAR2(100)','Y','','','원문은 외부 로그 도구.'),
  ]),
  ],
- idx=['UK `UK_PAY_PG_WEBHOOK_INBOX_DEDUPLICATION` (`PG_CD`, `DEDUPLICATION_KEY_VAL`) GLOBAL. 파티션 제거 때 `UPDATE GLOBAL INDEXES` (11-2 A)',
-      'IX 처리 대상 (함수 기반: 상태 `RECEIVED`·`INQUIRY_FAILED`인 행만 `NEXT_RETRY_AT`)', 'IX LOCAL: `MATCHED_PAYMENT_ID`'])
+ idx=['UK `UK_PAY_PG_WEBHOOK_INBOX_DEDUPLICATION` (함수 기반, GLOBAL): `(CASE WHEN WEBHOOK_PROCESSING_STATUS_CD <> \'SIGNATURE_INVALID\' THEN PG_CD END, CASE WHEN WEBHOOK_PROCESSING_STATUS_CD <> \'SIGNATURE_INVALID\' THEN DEDUPLICATION_KEY_VAL END)`. '
+      '서명 불일치 행은 키를 차지하지 않아, 같은 이벤트 ID의 진짜 웹훅이 뒤에 와도 저장된다. 처리 단계에서 검증하는 웹훅(가상계좌 입금, PYC-7 A)은 불일치로 판정되는 순간 UK에서 빠진다. 파티션 제거 때 `UPDATE GLOBAL INDEXES` (11-2 A, PYC-106 A)',
+      'IX 처리 대상 (함수 기반: 상태 `RECEIVED`·`INQUIRY_FAILED`인 행만 `NEXT_RETRY_AT`). 새로 받은 행도 `NEXT_RETRY_AT`이 있어 이 인덱스에 든다 (PYC-107 A)', 'IX LOCAL: `MATCHED_PAYMENT_ID`'],
+ check=['`WEBHOOK_PROCESSING_STATUS_CD` IN (`RECEIVED`, `INQUIRY_FAILED`) ⇔ `NEXT_RETRY_AT` NOT NULL. 상태는 NOT NULL이라 NULL 비교가 없다 (PYC-107 A)'])
 
 table(t='PAY_RECONCILIATION_RUN', ko='대사 실행', en='Reconciliation Run',
  desc='대상(PG / 적립금 / 예치금) × 업체 × 거래일 × 차수당 1행. 배치 실행 이력(`BAT`)과 별개의 업무 기록이다 (7-3 B, 7-4 A).',
@@ -860,7 +865,7 @@ table(t='PAY_PG_METRIC_5MIN', ko='PG 성능 5분 집계', en='PG Performance 5-M
  cols=[
  ('식별', [
   pgcd(),
-  cd('PAYMENT_METHOD_SCOPE_CD','집계 결제 수단 범위 코드','Aggregated Payment Method Scope Code',desc='결제 수단 6개 + 수단과 무관한 API용 `ALL`.'),
+  cd('PAYMENT_METHOD_SCOPE_CD','집계 결제 수단 범위 코드','Aggregated Payment Method Scope Code',desc='결제 수단 6개 + 수단과 무관한 API용 `ALL` + 수단 확정 전 `UNDETERMINED`. 호출 로그의 같은 컬럼 값으로 묶는다 (PYC-108 A).'),
   cd('PG_API_TYPE_CD','PG API 종류 코드','PG API Type Code',n=30),
   ('AGGREGATION_START_AT','집계 시작 일시','Aggregation Start At',TS,'N','','PK','5분 단위.'),
  ]),
@@ -941,7 +946,8 @@ CODES = {
  'RESULT_CONFIRM_ROUTE_CD': CONFIRM_ROUTE,
  'ABNORMAL_PREV_CONFIRM_ROUTE_CD': CONFIRM_ROUTE,
  'PAYMENT_METHOD_CD': METHOD,
- 'PAYMENT_METHOD_SCOPE_CD': vals(*[(v[0], v[1], v[2], v[3]) for v in METHOD], ('ALL','전체 (수단 무관)','All','현금영수증 발급 등')),
+ 'PAYMENT_METHOD_SCOPE_CD': vals(*[(v[0], v[1], v[2], v[3]) for v in METHOD], ('ALL','전체 (수단 무관)','All','현금영수증 발급 등'),
+   ('UNDETERMINED','수단 확정 전','Undetermined','결제 행의 수단이 아직 없을 때의 호출 (PYC-108 A)')),
  'EASY_PAY_PROVIDER_CD': vals(('NAVER_PAY','네이버페이','Naver Pay',''),('KAKAO_PAY','카카오페이','Kakao Pay',''),('TOSS_PAY','토스페이','Toss Pay',''),('PAYCO','페이코','PAYCO',''),('SAMSUNG_PAY','삼성페이','Samsung Pay','[확인 필요: 계약]'),('APPLE_PAY','애플페이','Apple Pay','PG가 카드로 돌려주면 수단은 `CARD`로 두고 이 값은 PG가 알려 줄 때만 (2-5 A, PYC-64 A) [확인 필요: 계약 PG 지원]')),
  'PAYMENT_WINDOW_TYPE_CD': vals(('PG_INTEGRATED','PG 통합 결제창','PG Integrated Window','주문서에서 고른 수단으로 PG 결제창을 열거나, PG 창(결제 위젯 등) 안에서 수단을 고름. 안에서 고르면 결제 수단은 결과 응답으로 채운다 (PYC-79 B). 가상계좌·계좌이체·휴대폰 결제 포함'),('DIRECT_CARD','카드사 바로 호출','Direct Card Issuer Call','주문서의 카드사 버튼으로 카드사 결제 앱을 바로 엶. 수단 `CARD`'),
    ('DIRECT_EASY_PAY','간편결제 바로 호출','Direct Easy Pay Call','주문서의 간편결제사 버튼으로 바로 엶. 수단 `EASY_PAY`'),('BILLING','빌링 (창 없음)','Billing (No Window)','원클릭. 저장한 빌링키로 서버가 승인 (8-2 B)')),
