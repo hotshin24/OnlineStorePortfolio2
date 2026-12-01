@@ -95,7 +95,9 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   ('ORDERED_AT','주문 일시','Ordered At',TS,'N','SYSTIMESTAMP','','결제 대기 주문을 만든 시각. 파티션 키 (10-3 A). 임직원 할인 연도와 구매 한도 하루의 기준 (6-9 A, 8-1 A).'),
   ('PAYMENT_DUE_AT','결제 만료 일시','Payment Due At',TS,'N','','CK (테이블 수준)','주문 일시 + 결제 수단별 기한(정책값). 가상계좌는 PG 입금 기한에 맞춘다 (3-4 A). 수단을 정하지 않고 연 통합 결제창 주문은 공통 기한(정책값)으로 채우고, 창에서 가상계좌가 발급되면 그 트랜잭션에서 PG 입금 기한으로 고친다. 만료 배치는 주문 행을 잠근 뒤 이 값을 다시 읽는다 (OC-241 A).'),
   ('PAYMENT_COMPLETED_AT','결제 완료 일시','Payment Completed At',TS,'Y','','',''),
-  ('PAYMENT_EXPIRED_AT','결제 만료 처리 일시','Payment Expired At',TS,'Y','','','결제 만료 처리 일시. 기한 경과(배치), 결제 시도 상한 도달, 같은 회원·장바구니로 새 주문을 만든 경우(이전 결제 대기 주문) 즉시 만료시킨 시각이다. PG 승인 실패·결제창 이탈은 만료하지 않고 결제 대기로 두어 기한 안에서 같은 주문으로 다시 결제한다(예약 유지, OC-240 A, 결제 PYC-33 A). 가상계좌는 실패가 확인되지 않아 기한을 기다린다. 가상계좌 주문을 새 주문으로 대체할 때는 PG에 계좌 발급 취소를 먼저 요청해 성공하면 즉시 만료시키고, 실패하면 기한까지 결제 대기로 둔다 (기한 뒤 입금은 3-4 A대로 환불, OC-80 C). 사유는 주문 상품 상태 이력의 사유 코드로 남긴다 (OC-69 B 변경, OC-240 A, 3-5 A). 결제 만료 주문의 보존 기산일 (10-9 B).'),
+  ('PAYMENT_EXPIRED_AT','결제 만료 처리 일시','Payment Expired At',TS,'Y','','','결제 만료 처리 일시. 기한 경과(배치), 결제 시도 상한 도달, 같은 회원·장바구니로 새 주문을 만든 경우(이전 결제 대기 주문) 즉시 만료시킨 시각이다. PG 승인 실패·결제창 이탈은 만료하지 않고 결제 대기로 두어 기한 안에서 같은 주문으로 다시 결제한다(예약 유지, OC-240 A, 결제 PYC-33 A). 시도 상한 만료는 마지막 허용 시도가 최종 실패·만료로 끝나는 트랜잭션에서 한다. 승인 요청을 보낸 인증 완료·결과 불명 결제가 있는 '
+    '주문은 기한 경과·시도 상한·새 주문 대체 어느 경로로도 만료하지 않고, 주문 행을 잠근 뒤 다시 확인한다 (OC-246 A). 가상계좌는 실패가 확인되지 않아 기한을 기다린다. 가상계좌 주문을 새 주문으로 대체할 때는 PG에 계좌 발급 취소를 먼저 요청해 성공하면 즉시 만료시키고, 실패하면 기한까지 결제 대기로 둔다 (기한 뒤 입금은 3-4 A대로 환불, OC-80 C). 사유는 주문 상품 상태 이력의 사유 코드로 남긴다 (OC-69 B 변경, '
+    'OC-240 A, 3-5 A). 결제 만료 주문의 보존 기산일 (10-9 B).'),
   ('HOLD_YN','주문 보류 여부 (현재)','Order Hold Flag (Current)','CHAR(1)','N','','가상 컬럼','`GENERATED ALWAYS AS (CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN \'Y\' ELSE \'N\' END) VIRTUAL`. 애플리케이션은 값을 쓰지 않는다 (OC-73 B). Y이면 출고하지 않는다. 상태와 따로 둔다 (7-6 A). 보류 컬럼은 마지막 보류를 남기고, 걸고 푼 기록은 모두 `ORD_ORDER_RECORD`에 남는다 (OC-16 A, OC-72 A, OC-144 A).'),
   ('HOLD_REASON_CD','주문 보류 사유 코드 (마지막 보류)','Order Hold Reason Code (Last Hold)','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','풀어도 지우지 않는다 (OC-72 A).'),
   ('HOLD_AT','주문 보류 일시 (마지막 보류)','Order Hold At (Last Hold)',TS,'Y','','CK (테이블 수준)','풀어도 지우지 않는다. 다시 보류하면 새 일시로 바꾼다 (OC-72 A). 보류는 출고 전 상품이 남은 주문에만 걸 수 있고, 거는 순간 애플리케이션이 검사한다 (OC-74 B).'),
@@ -452,7 +454,7 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
  ('주문·클레임 수량', [
   ('ORDER_QTY','주문 수량 (사본)','Order Quantity (Copy)','NUMBER(2)','N','','CK (1~99), CK (테이블 수준), 복합 FK','`ORD_ORDER_ITEM.ORDER_QTY`를 주문 때 복사하고 바꾸지 않는다. 취소·반품 수량 CHECK를 이 행에서 DB가 막게 하려고 둔다 (OC-232 B). 두 값이 같은지는 원본 UK(`ORDER_ITEM_ID`, `ORDER_QTY`)를 가리키는 복합 FK가 막는다 (OC-243 A).'),
   ('CANCELED_QTY','취소 수량','Canceled Quantity','NUMBER(2)','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 피킹 결품을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A). '
-   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 `DLV_PICK:출고 요청 상품 ID:차수`)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A).')),
+   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 `DLV_PICK:출고 요청 상품 ID:차수`)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A). 같은 트랜잭션에서 결제 환불 요청 행(사유 결품 환불, 근거 출고 요청 상품 ID)도 저장한다 (OC-248 A).')),
   ('RETURNED_QTY','반품 수량','Returned Quantity','NUMBER(2)','N','0','CK (>= 0)','청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).'),
  ]),
  ('할인·사용 출처', [  # OC-152 A, OC-154 B: 출처마다 주문 상품당 최대 1개 (OC-153 A)
@@ -480,7 +482,7 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
  ]),
  ('공급·배송', [  # 시간 순 (OC-125 B, OC-127 A)
   ('INITIAL_PROMISED_SUPPLY_DT','최초 약정 공급 예정 일자 (예약 상품)','Initial Promised Supply Date','DATE','Y','','','예약 판매 상품만 (상품 PC-42 B).'),
-  ('SUPPLY_ACTION_DUE_DT','공급 조치 기한 일자','Supply Action Due Date','DATE','Y','','IX','결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 `GIFT_SUPPLY_TERMS_CONFIRMED_AT`, OC-238 B).'),
+  ('SUPPLY_ACTION_DUE_DT','공급 조치 기한 일자','Supply Action Due Date','DATE','Y','','IX','결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 `GIFT_SUPPLY_TERMS_CONFIRMED_AT`, OC-238 B). 기한이 지났는데 출고되지 않은(`SHIPPED_AT` 없음, 끝 상태 아님) 상품을 매일 찾고, 배송 출고 요청을 조인해 차단 사유를 함께 보인다 (OC-247 A).'),
   ('CURRENT_PROMISED_SUPPLY_DT','현재 약정 공급 예정 일자 (예약 상품)','Current Promised Supply Date','DATE','Y','','',''),
   ('SUPPLY_DIFFICULTY_NOTIFIED_AT','공급 곤란 통지 일시','Supply Difficulty Notified At',TS,'Y','','','전자상거래법 15조 2항. 통지 발송은 `NTF`, 환급은 클레임.'),
   ('SUPPLY_DIFFICULTY_REASON_CD','공급 곤란 사유 코드','Supply Difficulty Reason Code','VARCHAR2(30)','Y','','CK (값 목록)',''),
@@ -772,7 +774,7 @@ CODES = {
  'WITHDRAWAL_RESTRICTION_CD': vals(('VALUE_DECREASE_BY_USE','사용·착용으로 가치 감소','Value Decrease by Use','상품 코드 그룹. 제한 없음(`NONE`)은 NULL로 저장')),
  'SUPPLY_DIFFICULTY_REASON_CD': vals(('OUT_OF_STOCK','재고 부족','Out of Stock',''),('PRODUCTION_DELAY','생산 지연','Production Delay','예약 상품'),('QUALITY_ISSUE','품질 문제','Quality Issue',''),('OTHER','기타','Other','')),
  'PURCHASE_CONFIRMATION_METHOD_CD': vals(('CUSTOMER','고객 확정','Customer',''),('AUTO','자동 확정','Automatic','배송 완료 + N일 (7-5 A)'),('ADMIN','관리자 확정','Admin','')),
- 'STATUS_CHANGE_REASON_CD': vals(('ORDER_CREATED','주문 생성','Order Created','첫 행, NULL → 결제 대기 (OC-167 A, OC-168 A)'),('PAYMENT_APPROVED','결제 승인','Payment Approved','결제 ID 필수 (OC-167 A)'),('PAYMENT_TIMEOUT','결제 기한 경과','Payment Timeout','배치 실행 ID 필수 (OC-194 A)'),('PAYMENT_FAILED','결제 시도 상한 도달','Payment Attempt Limit Reached','같은 주문의 결제 시도가 상한에 닿아 즉시 만료. PG 승인 실패·결제창 이탈만으로는 만료하지 않는다 (OC-240 A, OC-69 B 변경, 결제 PYC-33 A). 결제 ID(마지막 시도) 필수'),
+ 'STATUS_CHANGE_REASON_CD': vals(('ORDER_CREATED','주문 생성','Order Created','첫 행, NULL → 결제 대기 (OC-167 A, OC-168 A)'),('PAYMENT_APPROVED','결제 승인','Payment Approved','결제 ID 필수 (OC-167 A)'),('PAYMENT_TIMEOUT','결제 기한 경과','Payment Timeout','배치 실행 ID 필수 (OC-194 A)'),('PAYMENT_FAILED','결제 시도 상한 도달','Payment Attempt Limit Reached','같은 주문의 마지막 허용 시도(결제 시도 상한)가 최종 실패·만료로 끝나 만료. PG 승인 실패·결제창 이탈만으로는 만료하지 않는다 (OC-240 A, OC-246 A, OC-69 B 변경, 결제 PYC-33 A). 결제 ID(마지막 허용 시도) 필수'),
    ('REPLACED_BY_NEW_ORDER','새 주문으로 대체','Replaced by New Order','같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문 만료 (OC-69 B). 대체 주문 ID 필수 (OC-171 A)'),('GIFT_ACCEPTED','선물 수락','Gift Accepted','선물 수락 대기 → 결제 완료 (4-6 B, OC-167 A)'),('GIFT_TIMEOUT','선물 입력 기한 경과','Gift Input Timeout','배치 실행 ID 필수 (OC-194 A)'),('GIFT_REJECTED','선물 거절','Gift Rejected',''),
    ('SHIPMENT_REQUESTED','출고 요청 생성','Shipment Requested','결제 완료 → 출고 요청. 출고 요청 ID 필수 (OC-167 A)'),
    ('OUT_OF_STOCK_CANCELED','결품 취소','Out-of-Stock Canceled','피킹 전량 결품으로 출고 요청 → 취소 완료. 출고 요청 ID·출고 요청 상품 ID 필수. 환불 근거는 결제 쪽 (OC-191 B, OC-193 B, 15조 2항)'),('DELIVERY_UPDATE','배송 상태 반영','Delivery Update','출고, 배송 완료 (1차 관리자 배송 완료 포함). 출고 ID 필수. 관리자이면 상세 사유 필수 (OC-196 C)'),('CUSTOMER_ACTION','고객 처리','Customer Action','고객 구매 확정 등'),('AUTO_CONFIRMATION','자동 구매 확정','Automatic Confirmation','배치 실행 ID 필수 (OC-194 A)'),
