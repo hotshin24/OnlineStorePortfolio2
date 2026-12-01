@@ -43,7 +43,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 배송·재고 (2026-12-01 주문 OC-139 A, OC-142 A): 주문 사은품 테이블이 없어져 배송 출고 요청 상품의 `ORDER_FREEBIE_ID`와 재고 IC-45 C(주문 사은품 행이 사은품 확보 기록)가 가리킬 행이 없다. 사은품 대상을 주문 부가 정보의 `ORDER_ID`로 가리킬지, 컬럼 이름·대상 CHECK를 그 도메인에서 정한다.
   - 주문·배송: "비판매 품목" 문구를 "사은품"으로 고침(물리명 `FREEBIE_ITEM_ID`는 2026-11-28 재고 IC-38 A로 이미 바꿈, IC-37 A로 문구는 다시 열 때). 배송은 출고 요청 상품에 운영자재(`SUPPLY_ITEM_ID`)를 더할지 확인 (IC-40 B). 비주문 출고의 출고·요청·운송장 상품 행을 1년에 개인정보만 지우고 행은 5년 보존할지 (재고 IC-108 A, DC-28 A·DC-41 A 변경). 택배사 연동 요약 로그의 "관련 출고 요청"을 재고처럼 "근거"로 맞출지 (재고 IC-109 A). 출고 요청 보류에 해제 사유(와 해제 관리자)를 둘지 (주문 OC-124 C와 같은 구조, 2026-11-30 사용자 지시로 메모). 1차 관리자 배송 완료 때 운송장 배송 완료 근거 컬럼을 채우는 방식, 피킹 전량 결품 때 출고 요청 상품 ID와 결품 수량을 주문에 넘김, 2차 추적은 반영한 사건만 넘김 (2026-12-01 주문 OC-191 B, OC-192 A, OC-196 C, OC-197 B).
   - 나머지 도메인: 결제·배송·재고 정책명세의 넘김 사항.
-  - 주문 상품 분리 후속 (2026-12-01 OC-231 A, 다른 세션 파일이라 미룸): 규칙 5 예외에 주문 상품 상세 `ORD_ORDER_ITEM_DETAIL`을 지시 규칙 `rules/rules.py`(변경 사항 상자와 예외 문장)와 용어집 `glossary/gen.py`("공유 PK" 항목)에 더한다. 화면 와이어프레임의 주문 상품 컬럼 위치(할인·상태·배송 시각은 상세)도 고친다.
+  - 주문 상품 분리 후속 (2026-12-01 OC-231 A, 다른 세션 파일이라 미룸): 규칙 5 예외에 주문 상품 상세 `ORD_ORDER_ITEM_DETAIL`을 지시 규칙 `rules/rules.py`(변경 사항 상자와 예외 문장)와 용어집 `glossary/gen.py`("공유 PK" 항목)에 더한다.
   - PDF 글꼴 후속 (2026-12-01): 용어집 `glossary/gen.py`는 다른 세션이 고치던 중이라 아직 Apple SD Gothic Neo·Menlo다(한 줄씩 AppleGothic·Monaco로 바꾸고 `h1~h4` 보통 굵기 규칙을 더함). 화면 PDF를 다시 뽑을 때 `screen/admin_delivery.html`이 5쪽을 넘지 않는지 확인한다.
   - 상품·주문·결제·배송: 정의서·테이블 이름 PDF의 확정 칸에 사용자가 직접 확정하지 않은 체크(결정 단계 선택을 옮긴 것 등)가 있는지 확인한다 (2026-11-28 재고 확정 체크 지적 후속, 그 도메인을 진행할 때. 회원은 2026-11-30 C-124 A로 점검).
 
@@ -111,7 +111,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     - 재확인 결정은 `pay/col_review.py`에 번호 뒤 공백을 넣어(`'PYC-92 재확인'`) 남긴다. `render.py`와 `col_review.py`의 범위·완료 수는 공백 없는 번호만 센다.
   - 테이블을 1:1로 나눌 때 (2026-12-01 회원 C-168, 상품 PC-93, 주문 OC-130 정리):
     - 규칙 5 예외는 네 곳에 적는다: 이 파일 규칙 5, `rules/rules.py`의 변경 사항 상자와 예외 문장, `glossary/gen.py`의 "공유 PK" 항목. 주문 분리 때 `rules.py`를 빠뜨렸다.
-    - `testdata/gen.py`는 테이블에 없는 키를 오류 없이 버린다. 옮긴 컬럼 값은 `rows.py`에서 `r.pop(k)`로 새 테이블 행을 만들어 옮긴다 (`_ELIG`·`_SETG`·`_CONTENT`). 안 하면 값이 조용히 사라진다. 테이블을 합치거나 이름을 바꾼 뒤 `rows.py`의 `R['옛 테이블']`도 고친다. 주문 처리 기록은 2026-12-01에 고쳤고(옛 `ORD_ORDER_CHANGE_HIST`·`ORD_ORDER_ADMIN_MEMO`), `ORD_ORDER_FREEBIE`·`ORD_GUEST_LOOKUP_FAIL_LOG` 행은 아직 옛 이름이라 엑셀에 나오지 않는다.
+    - `testdata/gen.py`는 테이블에 없는 키를 오류 없이 버린다. 옮긴 컬럼 값은 `rows.py`에서 `r.pop(k)`로 새 테이블 행을 만들어 옮긴다 (`_ELIG`·`_SETG`·`_CONTENT`). 안 하면 값이 조용히 사라진다. 테이블을 합치거나 이름을 바꾼 뒤 `rows.py`의 `R['옛 테이블']`도 고친다. 주문 처리 기록은 2026-12-01에(옛 `ORD_ORDER_CHANGE_HIST`·`ORD_ORDER_ADMIN_MEMO`), 할인 배분(옛 `ORD_ORDER_ITEM_DISCOUNT` → 주문 상품 상세 출처별 컬럼)·상태 이력·비회원 조회 시도 로그(옛 `ORD_GUEST_LOOKUP_FAIL_LOG`)는 2026-12-02에 고쳤다.
     - 옮긴 컬럼을 `원래테이블.컬럼`으로 가리키는 설명을 `tools`, `docs/db`, 진행메모, 이 파일 전체에서 찾아 고친다 (상품 분리 뒤 4곳이 남았었다). 결정 원문(`col_review.py`, `*_decision/`)은 당시 기록이라 고치지 않는다.
   - 주문 `ord/data.py`의 `CODES`는 컬럼 이름이 키라 같은 이름의 코드 컬럼(`SALES_CHANNEL_CD` 등)은 테이블이 달라도 값 목록 하나를 함께 쓴다. 뜻이 다른 코드 컬럼은 이름을 다르게 짓는다 (상태 이력 `STATUS_CHANGE_REASON_CD`와 주문 처리 기록 `CHANGE_REASON_CD`). 이름이 다른 컬럼이 같은 값 목록을 쓰면 `CODES`에 같은 목록을 넣고 `REUSE`에 원래 그룹을 적는다(처리 기록 `BEFORE_REMOTE_AREA_CD`·`AFTER_REMOTE_AREA_CD` → `REMOTE_AREA_CD`, OC-201 B). 진행 상황 줄의 코드 그룹·값 수는 `REUSE`를 세지 않는다.
   - 렌더러 f 문자열 안에 중괄호를 두 번 쓰면(`{{len(PHASE)}}`) 값 대신 글자가 그대로 찍힌다 (2026-11-30 주문·결제 정의서 사례).
