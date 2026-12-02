@@ -29,8 +29,8 @@ for t in O.T:
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
 # 창고·로케이션 마스터는 IC-381 A로 WMS 도메인에서 정의한다. 재고 컬럼의 FK(IC-352 B)는 그대로라 다른 도메인 상자로 FK 선을 그린다.
-# 사은품·운영자재 현재고의 창고 FK는 선이 겹쳐 drawio에 그리지 않는다 (NODRAW, mmd에는 있음).
-NODRAW = {('INV_FREEBIE_STOCK', 'WMS_WAREHOUSE'), ('INV_SUPPLY_STOCK', 'WMS_WAREHOUSE')}
+# 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK(IC-389 A)는 선이 겹쳐 drawio에 그리지 않는다 (NODRAW, mmd에는 있음).
+NODRAW = {('INV_FREEBIE_STOCK', 'WMS_WAREHOUSE'), ('INV_SUPPLY_STOCK', 'WMS_WAREHOUSE'), ('INV_FREEBIE_STOCK', 'WMS_LOCATION')}
 REF = [('INV_FREEBIE_STOCK', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM'), ('INV_SUPPLY_STOCK', 'SUPPLY_ITEM_ID', 'WMS_SUPPLY_ITEM')]
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
@@ -150,7 +150,7 @@ def summary_cells():
     assert not missing, missing
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="ptitle" value="{esc("재고 도메인 (INV) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {sum(1 for n in BY if n.startswith("INV_"))}개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개) · 창고·로케이션 마스터는 WMS 도메인 상자(IC-381 A) · 사은품·운영자재 현재고의 창고 FK는 선이 겹쳐 그리지 않음 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {sum(1 for n in BY if n.startswith("INV_"))}개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개) · 창고·로케이션 마스터는 WMS 도메인 상자(IC-381 A) · 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK는 선이 겹쳐 그리지 않음 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 예정 참조 (WMS 테이블이 정해지면 FK)')
     cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1960" height="40" as="geometry"/></mxCell>')
     lx = -260

@@ -446,7 +446,7 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
 
 # =========================================================== 3. 출고용 재고 확보
 table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출고 요청 상품별 판매 상품 확보 건과 상태)', en='Stock Commitment',
- desc='판매 상품의 주문 상품 1개, 주문 없는 출고 요청 상품 1개마다 1행 (4-2 A, 4-10 A). 사은품 확보는 사은품 현재고의 예약 수량과 주문 사은품 행으로 한다 (IC-45 C). 실물을 잡으면 예약 → 할당 → 종결, 예약 판매는 입고 예정 예약 → 입고 대기 → 할당 → 종결로 진행한다. 출고 때 실물이 모자라면 입고 대기나(고객 동의 시) 차수 배정 대기로 옮긴다. 주문 없는 출고 요청은 할당으로 시작한다 (6-2 A, 4-8 B, 4-10 A, IC-176 B, IC-177 B, IC-189 A). '
+ desc='판매 상품의 주문 상품 1개, 주문 없는 출고 요청 상품 1개마다 1행 (4-2 A, 4-10 A). 사은품 확보는 사은품 현재고의 예약 수량과 주문 부가 정보의 사은품 컬럼으로 한다 (IC-45 C, 주문 OC-139 A, IC-395 A). 실물을 잡으면 예약 → 할당 → 종결, 예약 판매는 입고 예정 예약 → 입고 대기 → 할당 → 종결로 진행한다. 출고 때 실물이 모자라면 입고 대기나(고객 동의 시) 차수 배정 대기로 옮긴다. 주문 없는 출고 요청은 할당으로 시작한다 (6-2 A, 4-8 B, 4-10 A, IC-176 B, IC-177 B, IC-189 A). '
       '현재고의 예약·할당 수량의 근거다 (2-3 C). 이름은 결제 대기와 결제 완료의 확보를 모두 담아 COMMITMENT(약속한 재고)로 했다 (T-10 A, IC-189 A).',
  basis='1-2 A, 1-6 A, 2-3 C, 4-2 A, 4-3 A, 4-5 A, 4-7 A~4-10 A, 4-12 A, 5-9 A, 6-2 A, 6-4 B, 8-3 A, 8-9 B, 8-9 후속 A, T-1 A, T-10 A, IC-9 A, IC-10 B, IC-45 C, IC-150 A~IC-160 A, IC-164 A~IC-198 A',
  pk='대리 PK `SEQ_INV_STOCK_COMMITMENT`', cache=100,
@@ -1015,40 +1015,99 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
 # =========================================================== 8. 사은품 현재고
 table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량)', en='Free Gift Stock',
  desc='(창고, 사은품)마다 1행 (IC-42 B, IC-43 B). 주문 사은품으로 주는 품목(예: 에코백)을 센다. 판매 상품 현재고와 같이 "지금 값 ± 증감" UPDATE 한 문장으로만 바꾼다 (2-6 A). '
-      '주문이 사은품을 잡으면 `정상 − 예약 >= 수량`을 조건으로 예약을 늘리고, 0행이면 주문 사은품 행을 만들지 않고 주문을 진행한다 (5-6 A, IC-45 C). 확보 기록은 주문 사은품 행이 맡는다.',
- basis='1-1 A, 2-6 A, 5-6 A, IC-42 B~IC-45 C, IC-48 A, IC-49 C, IC-62 C',
+      '주문이 사은품을 잡으면 `GENERAL_ISSUABLE_QTY >= 수량`을 조건으로 예약을 늘리고(IC-383 A), 0행이면 주문에 사은품을 채우지 않고 주문을 진행한다 (5-6 A, IC-45 C). '
+      '확보 기록은 주문 부가 정보(`ORD_ORDER_SUPPLEMENT`)의 사은품 컬럼이 맡는다 (주문 OC-139 A, IC-395 A). '
+      '증정 운영 상태, 안전 재고, 소진·입출고 시각, 대표 로케이션은 판매 상품 현재고와 같은 이름과 갱신 규칙을 쓴다 (IC-382 A~IC-389 A).',
+ basis='1-1 A, 2-6 A, 5-6 A, IC-42 B~IC-45 C, IC-48 A, IC-49 C, IC-62 C, IC-382 A~IC-395 A',
  pk='대리 PK `SEQ_INV_FREEBIE_STOCK`', cache=20,
- delete='지우지 않는다. 쓰지 않는 사은품도 수량 0 행으로 남긴다 (T-4 A와 같은 재고 수량 행, IC-62 C)',
+ delete='지우지 않는다. 쓰지 않는 사은품도 수량 0 행으로 남긴다 (T-4 A와 같은 재고 수량 행, IC-62 C). 운영을 끝낸 사은품은 증정 종료 상태로 둔다 (IC-382 A, IC-394 B)',
  part='없음', keep='보존 기간 없음 (지우지 않음)',
  cols=[
  ('식별', [
   ('FREEBIE_STOCK_ID','사은품 현재고 고유 식별 번호','Free Gift Stock Unique Identifier',ID,'N','','PK',
    '사은품 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
   fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 도메인에서 정의 (IC-381 A)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 도메인에서 정한다 (IC-381 A).'),
+  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','WMS_LOCATION','Y','WMS 도메인에서 정의 (IC-381 A)',
+     '**이 사은품을 집어 올 기본 선반 1곳.** 이 (창고, 사은품)의 기본 보관·피킹 선반 (IC-389 A, 판매 상품 IC-353 재확인 A와 같은 방식). '
+     '같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치). '
+     '선반별 수량은 담지 않는다. 지정 전이면 NULL. FK 제약은 이 테이블과 같은 2차에 만든다. 예: 이천 에코백은 `A-01-03`.'),
   ('FREEBIE_ITEM_ID','사은품 식별 번호','Free Gift Item Identifier',ID,'N','',FRB,
    '사은품 마스터는 WMS가 갖는다 (상품 M-12 C, IC-40 B). 판매 상품을 사은품으로 주는 일은 없다 (주문 4-4 A).'),
  ]),
- ('증정 가능', [
+ ('증정 가능·소진', [
+  ('GENERAL_ISSUABLE_QTY','신규 증정 가능 수량 (가상 컬럼)','General Issuable Quantity (Virtual)',QTY,'N','','가상 컬럼',
+   '**새 주문이 지금 잡을 수 있는 사은품 수 = 증정 중이면 정상 − 예약 − 안전 재고(최소 0), 일시 중지·종료면 0. 예: 정상 120, 예약 20, 안전 재고 10이면 90.**\n'
+   '`GENERATED ALWAYS AS (CASE WHEN FREEBIE_ISSUE_STATUS_CD = ACTIVE THEN GREATEST(NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY, 0) ELSE 0 END) VIRTUAL` (DDL에서는 값에 따옴표, IC-383 A). '
+   '가상 컬럼은 다른 가상 컬럼을 가리킬 수 없어 원래 컬럼으로 쓴다 (공통 2). 주문 예약 UPDATE의 조건이다 (`GENERAL_ISSUABLE_QTY >= 수량`).'),
   ('AVAILABLE_QTY','증정 가능 수량 (가상 컬럼)','Available Quantity (Virtual)',QTY,'N','','가상 컬럼, CK (>= 0)',
-   '`GENERATED ALWAYS AS (NORMAL_QTY - RESERVED_QTY) VIRTUAL`. 주문 사은품 확보 조건이다 (IC-45 C). 예: 정상 500, 예약 20이면 480.'),
+   '**정상 중 아직 예약되지 않은 수. 안전 재고와 증정 운영 상태는 보지 않는다. 예: 정상 120, 예약 20이면 100.**\n'
+   '`GENERATED ALWAYS AS (NORMAL_QTY - RESERVED_QTY) VIRTUAL`. 누락 재발송 조건(`AVAILABLE_QTY >= 수량`, 안전 재고까지 쓴다, IC-383 A)과 리오더 판정(IC-49 C)에 쓴다.'),
+  ('DEPLETED_AT','소진 시작 일시','Depleted Since',TS,'Y','','CK (테이블 수준)',
+   '**신규 증정에 쓸 수량이 바닥난 시각.** 최초 증정 가능 일시가 채워진 뒤 정상 − 예약 − 안전 재고가 0 이하가 되는 UPDATE에서 채우고, 양수가 되면 비운다. 소진인 채로 수량만 바뀌면 처음 시각을 유지한다 '
+   '(IC-386 A, 판매 상품 `SOLD_OUT_AT`과 같은 방식). 증정 운영 상태는 보지 않는다: 일시 중지는 소진이 아니고 `ISSUE_STATUS_CHANGED_AT`으로 본다. 예: 4/10 15:00에 마지막 1개가 예약되면 그 시각.'),
+  ('FIRST_ISSUABLE_AT','최초 증정 가능 일시','First Issuable At',TS,'Y','','CK (테이블 수준)',
+   '정상 − 예약 − 안전 재고가 처음 양수가 되는 UPDATE에서 한 번만 채우고 바꾸지 않는다 (IC-386 A, 판매 상품 `FIRST_SELLABLE_AT`과 같은 방식). '
+   '소진 시작 일시의 기준이라 첫 입고 전 행을 소진으로 세지 않는다. 예: 3/2 10:00 첫 구매 입고.'),
  ]),
- ('수량', [
+ ('증정 운영 상태', [
+  ('FREEBIE_ISSUE_STATUS_CD','사은품 증정 운영 상태 코드','Free Gift Issue Status Code','VARCHAR2(20)','N',"'ACTIVE'",'CK (값 목록)',
+   '**이 창고에서 이 사은품을 새 주문에 줄지.** 증정 중 / 일시 중지 / 증정 종료 (IC-382 A). 중지·종료면 신규 증정 가능 수량이 0이다. '
+   '중지해도 기존 예약은 자동으로 풀지 않고, 출고할지 해제할지 운영자가 처리한다. 상태 이력은 `SYS_STATUS_HIST`에 남긴다 (공통 결정 6). 새 행은 증정 중. '
+   '예: 오염 신고로 품질 확인하는 3일 동안 일시 중지.'),
+  cd('ISSUE_STOP_REASON_CD','사은품 증정 중지 사유 코드','Free Gift Issue Stop Reason Code',null='Y',
+     desc='실사 중 / 품질 확인 / 창고 작업 중단 / 품목 운영 종료 / 기타 (IC-382 A). 일시 중지·종료면 NOT NULL, 증정 중이면 NULL (CK). 예: 부산 실사 중이라 일시 중지.'),
+  ('ISSUE_STOP_REASON_DESC','사은품 증정 중지 사유 설명','Free Gift Issue Stop Reason Description','VARCHAR2(500)','Y','','CK (테이블 수준)',
+   '사유가 기타면 NOT NULL (CK). 다른 사유에도 적을 수 있다 (IC-382 A). 예: "협력사 봉제 불량 회신 대기".'),
+  ('ISSUE_STATUS_CHANGED_AT','증정 운영 상태 변경 일시','Issue Status Changed At',TS,'N','SYSTIMESTAMP','',
+   '행을 만들 때와 증정 운영 상태가 바뀔 때만 고친다 (IC-382 A). 예: 10:00에 중지했으면 그 전에 잡힌 예약이 출고 확인 대상이다.'),
+ ]),
+ ('실물 수량', [
+  ('PHYSICAL_TOTAL_QTY','실물 합계 수량 (가상 컬럼)','Physical Total Quantity (Virtual)','NUMBER(8)','N','','가상 컬럼',
+   '**창고에 실제로 있는 사은품 수 = 정상 + 불량. 예약분도 창고 안에 있으므로 포함한다. 예: 정상 120, 불량 3이면 123.**\n'
+   '`GENERATED ALWAYS AS (NORMAL_QTY + DEFECTIVE_QTY) VIRTUAL` (IC-384 A, 판매 상품 IC-50 A와 같은 이름). INV·WMS 대사의 사은품 실물 범위(IC-48 A)가 이 값이다.'),
   qty('NORMAL_QTY','정상 수량','Normal Quantity','줄 수 있는 실물 (IC-44 B). 예약은 이 안에서 잡는다.'),
-  qty('DEFECTIVE_QTY','불량 수량','Defective Quantity','반품으로 돌아온 오염품 등. 폐기·업체 반품 전까지 센다 (IC-44 B).'),
-  qty('RESERVED_QTY','예약 수량','Reserved Quantity',
-      '주문이 잡았지만 아직 출고하지 않은 수 (IC-45 C). 주문 때 +, 출고 때 정상과 함께 −, 취소·결제 만료 때 −. 진행 중 주문 사은품 행의 수량 합계와 같다 [확인 필요: 주문 사은품 행의 상태(주문 넘김 사항)].'),
+  qty('DEFECTIVE_QTY','불량 수량','Defective Quantity','반품으로 돌아온 오염품 등. 폐기·업체 반품 전까지 센다 (IC-44 B). '
+      '검수 대기·보류 수량은 두지 않는다: 반품은 받을 때 정상·불량으로 판정하고, 의심분은 일시 중지(IC-382 A)나 불량 전환으로 처리한다 (IC-385 A).'),
+  ('DEFECTIVE_SINCE_AT','불량 보관 시작 일시','Defective Since',TS,'Y','','CK (테이블 수준)',
+   '불량이 0에서 양수가 되는 UPDATE에서 채우고, 0이 되면 비운다. 불량이 남아 있는 동안 더 들어오거나 일부 처분돼도 처음 시각을 유지한다 (IC-387 A). '
+   '개별 불량품의 나이가 아니라 불량이 끊이지 않은 기간이다. 오래된 불량의 처분 누락을 찾는다. 예: 1/5 반품으로 불량 3개가 생겨 4월까지 폐기하지 않았다면 1/5.'),
  ]),
- ('리오더', [
+ ('예약 수량', [
+  qty('RESERVED_QTY','예약 수량','Reserved Quantity',
+      '주문이 잡았지만 아직 출고하지 않은 수 (IC-45 C). 주문 때 +, 출고 때 정상과 함께 −, 취소·결제 만료 때 −. 확보 기록은 주문 부가 정보의 사은품 컬럼이다 (주문 OC-139 A). '
+      '같은 주문의 만료 통지가 두 번 와도 한 번만 줄이려면 주문 쪽에 사은품 현재고와 예약 상태가 있어야 한다 [확인 필요: 주문 넘김 사항 (IC-395 A)].'),
+  ('STOCK_QUANTITY_CHANGED_AT','재고 수량 변경 일시','Stock Quantity Changed At',TS,'N','SYSTIMESTAMP','',
+   '정상·불량·예약·안전 재고 중 하나라도 바꾸는 UPDATE에서 같은 문장으로 고친다 (IC-386 A, 판매 상품 IC-24 A와 같은 방식). '
+   '예약 변화는 원장에 남지 않으므로(IC-45 C) 수량이 마지막으로 움직인 때는 이 값으로 본다. 리오더 기준·증정 운영 상태만 바꾸면 고치지 않는다. 예: 결제 만료로 예약 1개가 풀린 시각.'),
+ ]),
+ ('재고 관리 기준', [
+  qty('SAFETY_STOCK_QTY','안전 재고 수량','Safety Stock Quantity',
+      '**신규 증정에 열지 않고 남겨 두는 수량.** 누락 재발송은 이 수량까지 쓸 수 있다 (IC-383 A, 판매 상품 5-1 B와 같은 방식). '
+      '실물을 따로 빼 두는 것이 아니라 숫자로만 남긴다. 새 행은 0. 예: 10이면 정상 120, 예약 20 중 90만 신규 주문에 열린다.'),
   ('REORDER_POINT_QTY','리오더 기준 수량','Reorder Point Quantity',QTY,'Y','','CK (>= 0)',
-   'NULL이면 감시하지 않는다. 증정 가능 + Σ 입고 기간 안 진행 중 입고 예정의 남은 수량(예정 − 입고, 음수면 0) <= 이 값이면 `LOW_STOCK` 예외 (IC-49 C, IC-20 B). 예: 정상 120, 예약 20, 기준 200이면 경보.'),
+   'NULL이면 감시하지 않는다. 증정 가능 + Σ 입고 기간 안 진행 중 입고 예정의 남은 수량(예정 − 입고, 음수면 0) <= 이 값이면 `LOW_STOCK` 예외 (IC-49 C, IC-20 B). '
+   '입고 기간은 정책값이고(IC-390 A), 발주 수량은 SCM이 정한다(IC-391 A). 예: 정상 120, 예약 20, 기준 200이면 경보.'),
+ ]),
+ ('입출고 이력', [
+  ('LAST_INBOUND_AT','마지막 구매 입고 일시','Last Purchase Inbound At',TS,'Y','','',
+   '구매 입고 원장과 같은 트랜잭션에서 고친다. 반품 입고는 넣지 않는다 (IC-388 B, 판매 상품 IC-1 A와 같은 방식). 재발주 주기를 본다. 예: 2/20.'),
+  ('LAST_OUTBOUND_AT','마지막 증정 출고 일시','Last Gift Outbound At',TS,'Y','','',
+   '주문 출고 원장과 같은 트랜잭션에서 고친다. 폐기·업체 반품은 넣지 않는다 (IC-388 B). 예약은 쌓이는데 이 값이 오래된 행은 출고가 막힌 것이다. '
+   '반품 회수 시각은 배송의 회수 운송장에서 본다.'),
  ]),
  ],
- idx=['UK `UK_INV_FREEBIE_STOCK_WAREHOUSE_FREEBIE_ITEM` (`WAREHOUSE_ID`, `FREEBIE_ITEM_ID`)'],
- check=['`AVAILABLE_QTY >= 0` (정상 >= 예약, IC-45 C). 수량 3개는 각각 >= 0'])
+ idx=['UK `UK_INV_FREEBIE_STOCK_WAREHOUSE_FREEBIE_ITEM` (`WAREHOUSE_ID`, `FREEBIE_ITEM_ID`)',
+      'IX `LOCATION_ID` (FK, 로케이션을 지우거나 사용 중지하기 전 검사, IC-389 A)'],
+ check=['`AVAILABLE_QTY >= 0` (정상 >= 예약, IC-45 C). 수량 4개(정상, 불량, 예약, 안전 재고)는 각각 >= 0. 가상 컬럼 3개는 세지 않는다',
+        '`FREEBIE_ISSUE_STATUS_CD` = ACTIVE이면 `ISSUE_STOP_REASON_CD` NULL, 아니면 NOT NULL (IC-382 A)',
+        '`ISSUE_STOP_REASON_CD` = ETC이면 `ISSUE_STOP_REASON_DESC` NOT NULL. 사유가 NULL이면 조건이 거짓이라 설명은 NULL이어도 통과한다 (IC-382 A)',
+        '`FIRST_ISSUABLE_AT IS NOT NULL AND NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY <= 0`이면 `DEPLETED_AT` NOT NULL, 아니면 NULL. `FIRST_ISSUABLE_AT`이 NULL이면 조건이 거짓이라 `DEPLETED_AT`은 NULL이어야 한다 (IC-386 A, 판매 상품과 같은 CK)',
+        '`NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY > 0`이면 `FIRST_ISSUABLE_AT` NOT NULL (한 번 채우면 비우지 않음, IC-386 A)',
+        '`DEFECTIVE_QTY > 0`이면 `DEFECTIVE_SINCE_AT` NOT NULL, 0이면 NULL (IC-387 A)'])
 
 # =========================================================== 9. 사은품 원장
 table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건)', en='Free Gift Ledger',
- desc='사은품 현재고의 정상·불량이 바뀐 사건 1건에 1행 (IC-43 B, IC-46 A). 예약 변화는 남기지 않는다(주문 사은품 행이 기록, IC-45 C). 현재고 UPDATE와 같은 트랜잭션에서 넣고, 고치거나 지우지 않는다. '
+ desc='사은품 현재고의 정상·불량이 바뀐 사건 1건에 1행 (IC-43 B, IC-46 A). 예약 변화는 남기지 않는다(주문 부가 정보의 사은품 컬럼이 기록, IC-45 C, IC-395 A). 현재고 UPDATE와 같은 트랜잭션에서 넣고, 고치거나 지우지 않는다. '
       '규칙은 판매 상품 수불 원장과 같다: 업무 일자, 같은 사유의 반대 행 정정, 월 마감 (8-2 C, T-6 B, IC-46 A).',
  basis='2-1 A, 2-5 A, 7-7 A, 8-2 C, 8-6 C, T-6 B, IC-43 B, IC-44 B, IC-46 A, IC-48 A, IC-49 C, IC-291 A',
  pk='대리 PK `SEQ_INV_FREEBIE_LEDGER`', cache=20,
@@ -1316,6 +1375,16 @@ CODES = {
    ('SINGLE','단품','Single','한 개 (IC-41 A). 셋업 재킷·팬츠도 각자 단품. 세트를 풀어 생긴 낱개 상의·하의도 단품 (상품 PC-106 A)'),
    ('MULTI_PACK','같은 물건 묶음','Multi Pack','같은 물건을 묶어 생산·입고. 티셔츠 2팩. 풀지 않는다 (IC-379 A, 상품 PC-95 B)'),
    ('SET','다른 물건 세트','Set','다른 물건을 한 SKU로 생산·입고. 파자마 상하의 세트. 세트 풀기·되묶기 대상 (IC-379 A, IC-373 A, IC-377 B)')),
+ 'FREEBIE_ISSUE_STATUS_CD': vals(
+   ('ACTIVE','증정 중','Active','새 주문에 준다. 신규 증정 가능 수량 = 정상 − 예약 − 안전 재고, 최소 0 (IC-382 A, IC-383 A)'),
+   ('PAUSED','일시 중지','Paused','잠시 멈춘다. 다시 증정 중으로 돌린다. 사유 필수. 예: 실사 중, 품질 확인 (IC-382 A)'),
+   ('ENDED','증정 종료','Ended','이 창고에서 이 사은품을 더 주지 않는다. 사유 필수. 남은 정상 수량은 처분 대상이다. 증정 기간은 프로모션이 갖는다 (IC-382 A, IC-394 B)')),
+ 'ISSUE_STOP_REASON_CD': vals(
+   ('STOCKTAKE','실사 중','Stocktake','선반 전수 확인 동안 (IC-382 A)'),
+   ('QUALITY_CHECK','품질 확인','Quality Check','오염·불량 신고를 확인하는 동안. 기존 예약분의 출고·해제는 운영자가 따로 처리 (IC-382 A)'),
+   ('WAREHOUSE_STOP','창고 작업 중단','Warehouse Operation Stop','창고 작업을 잠시 멈춤 (IC-382 A)'),
+   ('ITEM_END','품목 운영 종료','Item End','이 창고에서 이 사은품 운영을 끝냄. 잔량 처분 (IC-382 A, IC-394 B)'),
+   ('ETC','기타','Other','사유 설명 필수 (CK, IC-382 A)')),
  'FREEBIE_LEDGER_REASON_CD': vals(
    ('PURCHASE_INBOUND','구매 입고','Purchase Inbound','정상 +. 재고를 바꾼 처리 WMS 입고, 속한 입고 예정 필수 (IC-49 C)'),
    ('ORDER_SHIPMENT','주문 출고','Order Shipment','정상 −. 재고를 바꾼 처리 배송 출고. 예약도 함께 − (IC-45 C). `ATTR1` [확인 필요: 판촉비 등]'),
@@ -1632,7 +1701,7 @@ CONFIRM = [
  ('보류 건 갱신 순서', '보류 설정·해제는 현재고 행을 먼저 UPDATE하고 보류 건 행을 고친다는 제안(여러 품목 잠금 순서 4-12 A와 맞춤).', '`INV_STOCK_HOLD`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
  ('사은품 확보와 잠금 순서', '주문 트랜잭션에서 판매 상품 현재고 행(ID 오름차순, 4-12 A)을 모두 고친 뒤 사은품 현재고를 고친다는 제안. 사은품은 0행이어도 되돌리지 않는다 (5-6 A).', '`INV_FREEBIE_STOCK`'),
- ('사은품 예약 대사', '사은품 예약 수량 = 진행 중 주문 사은품 행의 수량 합계를 맞춰 볼지(내부 대사 ②와 같은 방식). 주문 사은품 행에 상태가 있어야 한다 (주문 넘김 사항).', '`INV_FREEBIE_STOCK.RESERVED_QTY`'),
+ ('사은품 예약 대사', '사은품 예약 수량 = 주문 부가 정보에서 예약 중인 사은품 수량의 사은품 현재고별 합계를 맞춰 볼지(내부 대사 ②와 같은 방식). 주문 쪽에 사은품 현재고 식별 번호와 예약 상태가 있어야 한다 (주문 넘김 사항, IC-395 A).', '`INV_FREEBIE_STOCK.RESERVED_QTY`'),
  ('구매 입고의 입고 예정', '사은품·운영자재 원장의 구매 입고도 입고 예정을 필수로 가리킨다는 제안 (T-5 A와 같은 방식, IC-49 C). 구매 입고는 검수 단계 없이 바로 정상.', '`INV_FREEBIE_LEDGER`, `INV_SUPPLY_LEDGER`, `INV_INBOUND_PLAN`'),
  ('운영자재 마지막 사용 일시', 'IC-22 A의 "포장재·수선 사용도 마지막 출고 일시에 넣는다"를 운영자재 현재고의 마지막 사용 일시로 옮긴다는 제안.', '`INV_SUPPLY_STOCK.LAST_USED_AT`'),
  ('예정보다 많은 입고', '검수 누계가 예정을 넘으면 확보 상한을 0으로 보는 CK 식 (IC-8 A).', '`INV_INBOUND_PLAN`'),
