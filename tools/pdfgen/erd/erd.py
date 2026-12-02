@@ -266,6 +266,10 @@ def drawio_summary_page():
             x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
             pts = f'<Array as="points"><mxPoint x="{x1 + w1 / 2:.0f}" y="{y1 - 28:.0f}"/><mxPoint x="{x2 + w2 / 2:.0f}" y="{y1 - 28:.0f}"/></Array>'
             dash += 'edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;entryX=0.5;entryY=0;'
+        elif ch == p:  # C-205 A: 자기 참조(토큰 행 → 같은 테이블의 기기 행)는 상자 왼쪽 바깥으로 도는 고리 (2026-12-02)
+            x1, y1, w1, h1 = pos[ch]
+            pts = f'<Array as="points"><mxPoint x="{x1 - 36:.0f}" y="{y1 + h1 * 0.25:.0f}"/><mxPoint x="{x1 - 36:.0f}" y="{y1 + h1 * 0.75:.0f}"/></Array><mxPoint x="-95" y="0" as="offset"/>'
+            dash += 'edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.25;entryX=0;entryY=0.75;'
         elif len(pairs[(ch, p)]) > 1:
             assert (ch, p, req) in SPLIT, ('필수 여부가 다른 FK는 SPLIT에 위치를 적는다', ch, p, req)
             extra, lx = SPLIT[(ch, p, req)]

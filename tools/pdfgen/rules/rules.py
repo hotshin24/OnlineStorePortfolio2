@@ -60,7 +60,8 @@ h += '<div class="box"><b class="t">2026-12-02 변경 사항</b>' + ul([
   '규칙 5: 예외에 결제 처리 정보 `PAY_PAYMENT_PROCESSING` 추가 (결제와 1:1, `PAYMENT_ID` 공유 PK, 결제 테이블 업무 컬럼 67개를 다시 나눔, 결제 컬럼 검토 PYC-109 B·PYC-112 B). 테이블 간 조건은 PYC-89 A와 같은 방식.',
   '규칙 5: 예외에 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` 추가 (결제 취소와 1:1, `PAYMENT_CANCEL_ID` 공유 PK, 결제 취소 업무 컬럼 53개를 나눔, 결제 컬럼 검토 PYC-122 A·PYC-126 A). 테이블 간 조건은 PYC-89 A와 같은 방식 (PYC-125 A).',
   '규칙 5: 예외에 회원 상세 `MBR_MEMBER_DETAIL` 추가 (회원과 1:1, `MEMBER_ID` 공유 PK, 회원 테이블 업무 컬럼 58개에서 연락처·프로필·로그인 기록을 나눔, 컬럼 검토 C-188 B·C-191 A). 탈퇴 회원에게 상세 행이 없다는 조건은 애플리케이션 검사 + 매일 검증 배치 (C-190 A).',
-  '규칙 5: 회원 동의 현재 상태 `MBR_CONSENT`와 동의 이력 `MBR_CONSENT_HIST`를 `MBR_CONSENT` 하나로 합침 (변경마다 1행, 회원 × 항목의 현재 행만 `CURRENT_YN` = Y, 현재 행 함수 기반 UK, 컬럼 검토 C-198 A·C-199 A). 규칙 5 예시 문장을 고침.']) + '</div>'
+  '규칙 5: 회원 동의 현재 상태 `MBR_CONSENT`와 동의 이력 `MBR_CONSENT_HIST`를 `MBR_CONSENT` 하나로 합침 (변경마다 1행, 회원 × 항목의 현재 행만 `CURRENT_YN` = Y, 현재 행 함수 기반 UK, 컬럼 검토 C-198 A·C-199 A). 규칙 5 예시 문장을 고침.',
+  '규칙 5: 회원 리프레시 토큰 `MBR_REFRESH_TOKEN`과 로그인 기기 `MBR_DEVICE`를 `MBR_DEVICE_SESSION` 하나로 합침 (행 유형 기기·토큰, 토큰 행은 같은 테이블의 같은 회원 기기 행을 자기 참조 복합 FK로 가리킴, 컬럼 검토 C-205 A·C-207 A).']) + '</div>'
 h += '<div class="box"><b class="t">2026-12-01 변경 사항</b>' + ul([
   '규칙 5: 예외에 주문 상세 `ORD_ORDER_DETAIL`, 주문 부가 정보 `ORD_ORDER_SUPPLEMENT` 추가 (주문과 1:1, `ORDER_ID` 공유 PK, 주문 테이블 컬럼 100개 넘음을 나눔, 주문 컬럼 검토 OC-129 A·OC-130 B). 테이블 간 조건은 애플리케이션 검사 + 매일 검증 배치 (OC-131 A).',
   '규칙 5: 예외에 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`, 결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` 추가 (결제와 1:1, `PAYMENT_ID` 공유 PK, 결제 테이블 업무 컬럼 122개를 나눔, 결제 컬럼 검토 PYC-87 B·PYC-93 A). 테이블 간 조건은 주문과 같은 방식 (PYC-89 A).']) + '</div>'

@@ -44,7 +44,7 @@ for ko, pre, d, st in DOM:
         if t['t'] in seen: dup.append((t['t'], seen[t['t']], ko, b + s))
         else: seen[t['t']] = ko
     rows.append((ko, pre, st, ts))
-assert len(rows[0][3]) == 26  # 회원 정의서 테이블 수 (C-168 C로 25 → 27, C-188 B +1, C-193 B −1, C-198 A −1)
+assert len(rows[0][3]) == 25  # 회원 정의서 테이블 수 (C-168 C로 25 → 27, C-188 B +1, C-193 B −1, C-198 A −1, C-205 A −1)
 
 def tot(ts, only=None):
     x = [t for t in ts if only is None or t[4] == only]

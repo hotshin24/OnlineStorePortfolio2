@@ -2,7 +2,7 @@
 title: 회원 도메인 (MBR) ERD
 ---
 %% 생성: tools/pdfgen/erd/erd.py (2026-12-02). 단일 출처는 tools/pdfgen/cols/data.py
-%% 테이블 26개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
+%% 테이블 25개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
 %% 다른 도메인 테이블(ADM_USER, PRD_CATEGORY, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
 erDiagram
@@ -137,31 +137,29 @@ erDiagram
         VARCHAR2(45) REQUEST_IP "법정대리인 동의 요청 IP 주소 · NULL 허용"
     }
     %% ---- 로그인·기기
-    MBR_REFRESH_TOKEN["MBR_REFRESH_TOKEN 회원 기기별 리프레시 토큰"] {
-        NUMBER(19) REFRESH_TOKEN_ID PK "리프레시 토큰 고유 식별 번호"
-        NUMBER(19) MEMBER_ID FK "토큰 소유 회원 식별 번호"
-        NUMBER(19) DEVICE_ID FK "토큰 발급 기기 식별 번호"
-        RAW(32) TOKEN_HASH UK "리프레시 토큰 해시"
-        VARCHAR2(36) TOKEN_FAMILY_IDENTIFIER_VAL "토큰 순환 계열 식별 값"
-        TIMESTAMP ISSUED_AT "토큰 발급 일시"
-        TIMESTAMP TOKEN_EXPIRES_AT "토큰 만료 일시"
+    MBR_DEVICE_SESSION["MBR_DEVICE_SESSION 회원 로그인 기기 및 세션 토큰"] {
+        NUMBER(19) DEVICE_SESSION_ID PK, UK "회원 기기·세션 행 고유 식별 번호"
+        VARCHAR2(20) DEVICE_SESSION_TYPE_CD UK "기기·세션 행 유형 코드"
+        NUMBER(19) MEMBER_ID FK, UK "기기·토큰 소유 회원 식별 번호"
+        NUMBER(19) PARENT_DEVICE_SESSION_ID FK "토큰 발급 기기 행 식별 번호 · NULL 허용"
+        VARCHAR2(20) PARENT_DEVICE_SESSION_TYPE_CD "토큰 발급 기기 행 유형 코드 · NULL 허용"
+        VARCHAR2(100) DEVICE_IDENTIFIER_VAL UK "기기 또는 브라우저 고유 식별 값 · NULL 허용"
+        VARCHAR2(20) CHANNEL_CD "기기 판매 채널 코드 · NULL 허용"
+        RAW(32) TOKEN_HASH UK "리프레시 토큰 해시 · NULL 허용"
+        VARCHAR2(36) TOKEN_FAMILY_IDENTIFIER_VAL "토큰 순환 계열 식별 값 · NULL 허용"
+        TIMESTAMP ISSUED_AT "토큰 발급 일시 · NULL 허용"
+        TIMESTAMP TOKEN_EXPIRES_AT "토큰 만료 일시 · NULL 허용"
         VARCHAR2(45) ISSUED_IP "토큰 발급 요청 IP 주소 · NULL 허용"
         TIMESTAMP ROTATED_AT "토큰 재발급(사용) 처리 일시 · NULL 허용"
         TIMESTAMP REVOKED_AT "토큰 폐기 일시 · NULL 허용"
         VARCHAR2(30) REVOCATION_REASON_CD "토큰 폐기 사유 코드 · NULL 허용"
-    }
-    MBR_DEVICE["MBR_DEVICE 회원 로그인 기기 및 브라우저"] {
-        NUMBER(19) DEVICE_ID PK "회원 기기 고유 식별 번호"
-        NUMBER(19) MEMBER_ID FK "기기 소유 회원 식별 번호"
-        VARCHAR2(100) DEVICE_IDENTIFIER_VAL UK "기기 또는 브라우저 고유 식별 값"
-        VARCHAR2(20) CHANNEL_CD "기기 판매 채널 코드"
-        TIMESTAMP LAST_ACCESSED_AT "기기 최근 접속 일시"
+        TIMESTAMP LAST_ACCESSED_AT "기기 최근 접속 일시 · NULL 허용"
         VARCHAR2(20) OS_CD "기기 운영체제 코드 · NULL 허용"
         VARCHAR2(30) OS_VER "기기 운영체제 버전 · NULL 허용"
         VARCHAR2(30) APP_VER "설치된 앱 버전 · NULL 허용"
         VARCHAR2(500) PUSH_TOKEN_VAL "앱 푸시 발송 토큰 · NULL 허용"
-        CHAR(1) OS_NOTIFICATION_ALLOWED_YN "기기 운영체제 알림 허용 여부"
-        CHAR(1) BIOMETRIC_REGISTERED_YN "앱 생체 인증 등록 여부"
+        CHAR(1) OS_NOTIFICATION_ALLOWED_YN "기기 운영체제 알림 허용 여부 · NULL 허용"
+        CHAR(1) BIOMETRIC_REGISTERED_YN "앱 생체 인증 등록 여부 · NULL 허용"
         VARCHAR2(2000) BIOMETRIC_PUBLIC_KEY_VAL "앱 생체 인증 기기 공개 키 · NULL 허용"
         TIMESTAMP BIOMETRIC_REGISTERED_AT "앱 생체 인증 등록 일시 · NULL 허용"
     }
@@ -427,9 +425,8 @@ erDiagram
     MBR_DELIVERY_ADDRESS |o--o{ MBR_MEMBER_DETAIL : "DEFAULT_DELIVERY_ADDRESS_ID"
     MBR_MEMBER ||--o| MBR_JOIN_ATTRIBUTION : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_LOGIN_ACCOUNT : "MEMBER_ID"
-    MBR_MEMBER ||--o{ MBR_REFRESH_TOKEN : "MEMBER_ID"
-    MBR_DEVICE ||--o{ MBR_REFRESH_TOKEN : "DEVICE_ID"
-    MBR_MEMBER ||--o{ MBR_DEVICE : "MEMBER_ID"
+    MBR_MEMBER ||--o{ MBR_DEVICE_SESSION : "MEMBER_ID"
+    MBR_DEVICE_SESSION |o--o{ MBR_DEVICE_SESSION : "PARENT_DEVICE_SESSION_ID"
     MBR_MEMBER |o--o{ MBR_EXTERNAL_AUTHENTICATION_LOG : "MEMBER_ID"
     SYS_EXTERNAL_VENDOR |o--o{ MBR_EXTERNAL_AUTHENTICATION_LOG : "EXTERNAL_VENDOR_ID"
     MBR_MEMBER ||--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "MEMBER_ID"

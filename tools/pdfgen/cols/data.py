@@ -808,6 +808,72 @@ _la['check'].append('`PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT BETWEEN 0 AND 3`, `LOGIN
 _la['desc'] = _la['desc'].replace('소셜 행은 제공자 토큰 폐기를 총 3회까지 시도한 뒤 지운다 (C-54).', '소셜 행은 제공자 토큰 폐기를 총 3회까지 시도한 뒤 지운다 (C-54). 시도 횟수는 이 행이 센다 (C-194 A).')
 assert 'C-194 A' in _la['desc']
 
+# C-205 A (2026-12-02): 리프레시 토큰과 로그인 기기를 한 테이블(행 유형 DEVICE / REFRESH_TOKEN)로 합침. 원래 정의는 위 자리에 두고 여기서 옮긴다.
+_rt = next(t for t in T if t['t'] == 'MBR_REFRESH_TOKEN'); _dv = next(t for t in T if t['t'] == 'MBR_DEVICE')
+_rtc = {c[0]: c for c in _rt['cols']}; _dvc = {c[0]: c for c in _dv['cols']}
+_DVR = '기기 행은 필수, 토큰 행은 NULL (유형 CHECK, C-208 A).'
+_TKR = '토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).'
+_DVO = '토큰 행은 NULL (유형 CHECK).'
+_TKO = '기기 행은 NULL (유형 CHECK).'
+_DS = dict(
+ t='MBR_DEVICE_SESSION', ko='회원 로그인 기기 및 세션 토큰', en='Member Login Device and Session Token',
+ desc=('앱·PC·모바일 웹으로 로그인한 기기마다 기기 행(`DEVICE`) 1행을 두고, 그 기기에서 최초 발급하거나 순환 재발급한 리프레시 토큰마다 토큰 행(`REFRESH_TOKEN`) 1행을 둔다 (7-1 B, 7-2 A, 9-1 B, 9-2 B). '
+       '토큰 행은 같은 테이블의 같은 회원 기기 행을 자기 참조 복합 FK로 가리킨다 (C-110 A를 C-207 A로 옮김). 기기 행에는 앱 푸시 토큰, OS 알림 허용 여부, 앱 생체 인증 공개 키를 담는다. '
+       '재발급마다 새 토큰 행을 만들고 이전 행은 사용 처리하며, 이미 쓴 토큰이 다시 오면 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). '
+       '탈퇴를 신청하면 같은 트랜잭션에서 신청한 기기를 뺀 다른 기기의 토큰 계열을 모두 폐기하고(사유 `WITHDRAWAL_REQUESTED`), 재발급 때 회원 상태를 읽어 탈퇴 유예이면 탈퇴 처리 상태 조회·철회 권한만 준다 (C-184 A). '
+       '2026-12-02 이전에는 리프레시 토큰 `MBR_REFRESH_TOKEN`과 기기 `MBR_DEVICE`의 두 테이블이었다 (C-205 A).'),
+ basis='7, 9, 41-3, 선행 결정 9·10, 컬럼 검토 C-110~C-113, C-119, C-184, C-205~C-209', pk='대리 PK `SEQ_MBR_DEVICE_SESSION`', cache=100,
+ delete=('토큰 행: 계열 단위로 나눠 DELETE. 계열의 모든 행이 만료되거나 폐기된 뒤 정책값(`REFRESH_TOKEN_FAMILY_RETENTION_PERIOD`, 일)이 지나면 그 계열을 함께 지운다 (선행 결정 11-5, C-113 A). '
+         '기기 행: 물리 삭제(회원 소유 목록). 오래 접속하지 않은 웹 기기 행은 남은 토큰 행이 없을 때만 배치로 지운다. 탈퇴 때는 토큰 행을 먼저, 기기 행을 나중에 지운다(자기 참조 FK에 ON DELETE 없음, 28-4, C-119 C)'),
+ part='없음', keep='토큰 행은 계열 전체가 끝난 뒤 정책값 일수 (C-113 A), 기기 행은 -', ldel=False, pii=False,
+ cols=[
+  ('DEVICE_SESSION_ID', '회원 기기·세션 행 고유 식별 번호', 'Member Device Session Row Unique Identifier', ID, 'N', '', 'PK, 복합 UK',
+   '기기 행 1개 또는 토큰 행 1개를 식별하는 대리 키 (C-206 A, 옛 `DEVICE_ID`·`REFRESH_TOKEN_ID`).'),
+  ('DEVICE_SESSION_TYPE_CD', '기기·세션 행 유형 코드', 'Device Session Row Type Code', 'VARCHAR2(20)', 'N', '', 'CK (값 목록), CK (테이블 수준), 복합 UK',
+   '행이 로그인 기기(`DEVICE`)인지 리프레시 토큰(`REFRESH_TOKEN`)인지. 유형마다 쓰는 컬럼이 정해져 있고 다른 유형의 컬럼은 NULL이다 (C-205 A, C-208 A).'),
+  _md(('MEMBER_ID', '기기·토큰 소유 회원 식별 번호') + _rtc['MEMBER_ID'][2:], ck='FK → `MBR_MEMBER`, 복합 UK, 복합 FK', add='기기 행과 토큰 행 모두 필수. 토큰 행의 회원은 부모 기기 행의 회원과 같아야 한다(자기 참조 복합 FK, C-110 A, C-207 A).'),
+  ('PARENT_DEVICE_SESSION_ID', '토큰 발급 기기 행 식별 번호', 'Issuing Device Row Identifier', ID, 'Y', '', 'FK → `MBR_DEVICE_SESSION` (자기 참조 복합 FK), CK (테이블 수준)',
+   '토큰 행이 발급된 기기 행. 기기별 로그아웃에 쓴다. (`PARENT_DEVICE_SESSION_ID`, `MEMBER_ID`, `PARENT_DEVICE_SESSION_TYPE_CD`)로 같은 테이블의 (행 번호, 회원 ID, 행 유형) UK를 참조해, 다른 회원의 기기나 다른 토큰 행을 부모로 가리키는 것을 DB가 막는다 (C-110 A, C-207 A). '
+   'ON DELETE는 걸지 않는다. 기기 행은 남은 토큰 행이 없을 때만 지운다 (C-119 C). ' + _TKR + ' 기기 행은 FK 컬럼이 NULL이라 FK 검사를 받지 않는다. 옛 `MBR_REFRESH_TOKEN.DEVICE_ID`.'),
+  ('PARENT_DEVICE_SESSION_TYPE_CD', '토큰 발급 기기 행 유형 코드', 'Issuing Device Row Type Code', 'VARCHAR2(20)', 'Y', '', 'CK (= DEVICE), CK (테이블 수준), 복합 FK',
+   '자기 참조 복합 FK가 부모를 기기 행으로만 고르게 하는 값. 토큰 행은 언제나 `DEVICE`, 기기 행은 NULL (C-207 A). 값 목록은 행 유형 코드 `DEVICE_SESSION_TYPE_CD`와 같은 그룹이고, 값 목록 CK를 함께 고친다.'),
+  _md(_dvc['DEVICE_IDENTIFIER_VAL'], nl='Y', ck='함수 기반 UK (회원별, 기기 행만), CK (테이블 수준)', add=_DVR),
+  _md(_dvc['CHANNEL_CD'], nl='Y', ck='CK (PC/MOBILE_WEB/APP), CK (테이블 수준)', add=_DVR),
+  _md(_rtc['TOKEN_HASH'], nl='Y', ck='UK, CK (테이블 수준)', add=_TKR + ' 단일 컬럼 UK라 기기 행의 NULL끼리는 부딪히지 않는다.'),
+  _md(_rtc['TOKEN_FAMILY_IDENTIFIER_VAL'], nl='Y', ck='CK (테이블 수준)', add=_TKR),
+  _md(_rtc['ISSUED_AT'], nl='Y', df='', ck='CK (테이블 수준)', add=_TKR + ' 기본값 `SYSTIMESTAMP`는 기기 행에도 들어가므로 두지 않고 애플리케이션이 발급 때 넣는다 (C-208 A).'),
+  _md(_rtc['TOKEN_EXPIRES_AT'], nl='Y', ck='CK (테이블 수준)', add=_TKR),
+  _md(_rtc['ISSUED_IP'], add=_TKO),
+  _md(_rtc['ROTATED_AT'], ck='CK (테이블 수준)', add=_TKO),
+  _md(_rtc['REVOKED_AT'], ck='CK (테이블 수준)', add=_TKO),
+  _md(_rtc['REVOCATION_REASON_CD'], ck='CK (값 목록), CK (테이블 수준)', add=_TKO),
+  _md(_dvc['LAST_ACCESSED_AT'], nl='Y', df='', ck='CK (테이블 수준)', add=_DVR + ' 기본값 `SYSTIMESTAMP`는 토큰 행에도 들어가므로 두지 않고 애플리케이션이 넣는다 (C-208 A).'),
+  _md(_dvc['OS_CD'], add=_DVO), _md(_dvc['OS_VER'], add=_DVO), _md(_dvc['APP_VER'], add=_DVO),
+  _md(_dvc['PUSH_TOKEN_VAL'], add=_DVO),
+  _md(_dvc['OS_NOTIFICATION_ALLOWED_YN'], nl='Y', df='', ck='CK (Y/N), CK (테이블 수준)', add=_DVR + ' 기본값 N은 토큰 행에도 들어가므로 두지 않고 애플리케이션이 기기 행을 만들 때 넣는다 (C-208 A).'),
+  _md(_dvc['BIOMETRIC_REGISTERED_YN'], nl='Y', df='', ck='CK (Y/N), CK (테이블 수준)', add=_DVR + ' 기본값 N은 두지 않는다 (C-208 A).'),
+  _md(_dvc['BIOMETRIC_PUBLIC_KEY_VAL'], add=_DVO), _md(_dvc['BIOMETRIC_REGISTERED_AT'], add=_DVO),
+ ],
+ idx=['UK `UK_MBR_DEVICE_SESSION_DEVICE_SESSION_ID_MEMBER_ID_DEVICE_SESSION_TYPE_CD` (`DEVICE_SESSION_ID`, `MEMBER_ID`, `DEVICE_SESSION_TYPE_CD`): 자기 참조 복합 FK의 참조 대상 (C-110 A, C-207 A)',
+      'FK `FK_MBR_DEVICE_SESSION_PARENT_DEVICE_SESSION_ID` (`PARENT_DEVICE_SESSION_ID`, `MEMBER_ID`, `PARENT_DEVICE_SESSION_TYPE_CD`) → `MBR_DEVICE_SESSION` (`DEVICE_SESSION_ID`, `MEMBER_ID`, `DEVICE_SESSION_TYPE_CD`), ON DELETE 없음. IX `IX_MBR_DEVICE_SESSION_PARENT_DEVICE_SESSION_ID`: 복합 FK 컬럼 전체 (기기별 로그아웃)',
+      ('함수 기반 UK `UK_MBR_DEVICE_SESSION_MEMBER_ID_DEVICE_IDENTIFIER_VAL` (`CASE WHEN DEVICE_SESSION_TYPE_CD = \'DEVICE\' THEN MEMBER_ID END`, `CASE WHEN DEVICE_SESSION_TYPE_CD = \'DEVICE\' THEN DEVICE_IDENTIFIER_VAL END`): 회원별 기기 식별 값은 기기 행에서만 유일. '
+       '일반 복합 UK면 토큰 행의 (회원 ID, NULL)끼리 중복으로 걸린다 (C-205 A)'),
+      'UK `UK_MBR_DEVICE_SESSION_TOKEN_HASH`', 'IX `IX_MBR_DEVICE_SESSION_TOKEN_FAMILY_IDENTIFIER_VAL` (재사용 감지 일괄 폐기, 계열 단위 정리 배치, C-113 A)',
+      'IX `IX_MBR_DEVICE_SESSION_MEMBER_ID`', 'IX `IX_MBR_DEVICE_SESSION_TOKEN_EXPIRES_AT` (토큰 정리 배치)', 'IX `IX_MBR_DEVICE_SESSION_LAST_ACCESSED_AT` (기기 정리 배치)'],
+ check=[('`DEVICE_SESSION_TYPE_CD = DEVICE`이면 `DEVICE_IDENTIFIER_VAL`, `CHANNEL_CD`, `LAST_ACCESSED_AT`, `OS_NOTIFICATION_ALLOWED_YN`, `BIOMETRIC_REGISTERED_YN` NOT NULL이고 '
+         '`PARENT_DEVICE_SESSION_ID`, `PARENT_DEVICE_SESSION_TYPE_CD`, `TOKEN_HASH`, `TOKEN_FAMILY_IDENTIFIER_VAL`, `ISSUED_AT`, `TOKEN_EXPIRES_AT`, `ISSUED_IP`, `ROTATED_AT`, `REVOKED_AT`, `REVOCATION_REASON_CD` NULL (C-205 A, C-208 A). 유형 코드는 NOT NULL이라 NULL로 통과하지 않는다'),
+        ('`DEVICE_SESSION_TYPE_CD = REFRESH_TOKEN`이면 `PARENT_DEVICE_SESSION_ID`, `PARENT_DEVICE_SESSION_TYPE_CD`, `TOKEN_HASH`, `TOKEN_FAMILY_IDENTIFIER_VAL`, `ISSUED_AT`, `TOKEN_EXPIRES_AT` NOT NULL이고 '
+         '`DEVICE_IDENTIFIER_VAL`, `CHANNEL_CD`, `LAST_ACCESSED_AT`, `OS_CD`, `OS_VER`, `APP_VER`, `PUSH_TOKEN_VAL`, `OS_NOTIFICATION_ALLOWED_YN`, `BIOMETRIC_REGISTERED_YN`, `BIOMETRIC_PUBLIC_KEY_VAL`, `BIOMETRIC_REGISTERED_AT` NULL (C-205 A, C-208 A)'),
+        '`PARENT_DEVICE_SESSION_TYPE_CD`는 NULL이거나 `DEVICE` (C-207 A)',
+        '`REVOKED_AT`이 있으면 `REVOCATION_REASON_CD` 필수 (`REVOKED_AT`이 NULL이면 통과)',
+        ('`TOKEN_EXPIRES_AT > ISSUED_AT` (C-112 A). 합친 뒤 두 컬럼이 NULL 허용이라 기기 행(둘 다 NULL)은 UNKNOWN으로 통과하고, 토큰 행은 유형 CHECK가 두 값을 필수로 막는다 (규칙 4)'),
+        '`ROTATED_AT IS NULL OR ROTATED_AT >= ISSUED_AT` (회전 전 NULL은 통과, C-112 A)',
+        '`BIOMETRIC_REGISTERED_YN = Y`이면 공개 키 필수 (N이거나 NULL인 토큰 행은 통과)'],
+)
+assert len(_DS['cols']) == 24
+T[T.index(_rt)] = _DS
+T.remove(_dv)
+
 # 초기 데이터 (C-163 A, 값은 운영 정책 [가정], 2026-11-23 등급 정책 초안 PDF): 표 아래에 그린다
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',
   ['GRADE_CD', 'GRADE_NM', 'GRADE_ORDER_SN', 'MIN_PURCHASE_CONFIRMED_AMT', 'DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN', '월 쿠폰팩 구성 (참고)'],
@@ -838,6 +904,7 @@ CODES = {
  'DELIVERY_PLACE_CD': [('DOOR','문 앞','Front Door','',1),('SECURITY_OFFICE','경비실','Security Office','',2),('PARCEL_LOCKER','택배함','Parcel Locker','',3),('IN_PERSON','직접 수령','In Person','',4),('OTHER','기타','Other','배송 요청 사항 필수 (C-60)',5)],
  'SOCIAL_LOGIN_EVENT_TYPE_CD': [('LINK','연결','Link','소셜 계정을 회원에 연결 (가입 포함)',1),('UNLINK','연결 해제','Unlink','회원 요청, 탈퇴 확정, 제공자 쪽 해제 통보',2),('TOKEN_REVOKE','제공자 토큰 폐기','Provider Token Revoke','{MBR_LOGIN_ACCOUNT.PROVIDER_REFRESH_TOKEN_ENC}로 제공자 연결 폐기 (C-51)',3),('LOGIN','로그인','Login','실패만 기록',4),('TOKEN_REVOKE_CANCEL','제공자 토큰 폐기 취소','Provider Token Revoke Cancel','폐기 대기 중 같은 소셜 계정으로 재가입해 옛 행을 폐기 없이 지움. 회원 ID는 옛 회원 (C-69)',5)],
  'SOCIAL_LOGIN_EVENT_RESULT_CD': [('SUCCESS','성공','Success','',1),('FAIL','실패','Fail','',2)],
+ 'DEVICE_SESSION_TYPE_CD': [('DEVICE','로그인 기기','Login Device','앱 설치 하나 또는 브라우저 하나 (9-1 B). 기기 정보·앱 푸시·생체 인증 값을 담는다 (C-205 A)',1),('REFRESH_TOKEN','리프레시 토큰','Refresh Token','최초 발급이나 순환 재발급으로 만든 토큰 하나. 부모 기기 행을 가리킨다 (7-1 B, 7-3 B, C-205 A)',2)],
  'EXTERNAL_AUTHENTICATION_TYPE_CD': [('IDENTITY_VERIFICATION','본인인증','Identity Verification','휴대폰 본인확인·간편인증 업체 요청·결과 (C-193 B)',1),('SOCIAL_LOGIN_EVENT','소셜 로그인 이벤트','Social Login Event','소셜 연결·해제·제공자 토큰 폐기·폐기 취소·로그인 실패. 2차에 씀 (C-193 B)',2)],
  'VERIFICATION_RESULT_CD': [('REQUESTED','요청','Requested','',1),('SUCCESS','성공','Success','',2),('FAIL','실패','Fail','',3),('CANCELED','고객 취소','Canceled','',4)],
  'CHANGE_REASON_CD (등급 이력)': [('JOIN','가입 첫 등급','Join','',1),('BATCH','월 배치 승급','Batch','',2),('MANUAL','관리자 수동 지정','Manual','',3),('MANUAL_EXPIRED','수동 등급 만료 복귀','Manual Expired','',4),('MERGE','계정 병합','Merge','',5)],
