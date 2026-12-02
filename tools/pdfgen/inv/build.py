@@ -29,7 +29,11 @@ def pdf(html, out):
 
 def wkpdf(html, out):
     # 정의서·테이블 이름은 WebKit으로 출력한다: Chrome 출력은 "입고 예정"처럼 "ㅗ" 글자 뒤 공백이 끊겨 검색이 안 된다 (2026-12-02, util/wkpdf.swift)
-    if os.path.exists(out): os.remove(out)
+    if os.path.exists(out):
+        try:
+            os.remove(out)
+        except FileNotFoundError:  # exFAT에서 NFD 경로로 못 지울 때 NFC 이름으로 지운다 (아래 결정 PDF와 같음)
+            os.remove(u.normalize('NFC', out))
     subprocess.run(['swift', G + '/util/wkpdf.swift', html, out], check=True, capture_output=True, timeout=400)
 
 def target(d, nfc):
