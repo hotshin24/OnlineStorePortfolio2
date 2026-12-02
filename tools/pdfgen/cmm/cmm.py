@@ -66,27 +66,28 @@ G = []
 def add(gc, ko, en, cols, ck, attrs, vals, note=''): G.append((gc, ko, en, cols, ck, attrs, vals, note))
 add('MEMBER_STATUS','회원 계정 상태','Member Account Status','`MBR_MEMBER.MEMBER_STATUS_CD`','Y',[],from_codes('MEMBER_STATUS_CD'),'10-1, 10-2')
 add('MEMBER_TYPE','회원 혜택 유형','Member Benefit Type','`MBR_MEMBER.MEMBER_TYPE_CD`','Y',[],from_codes('MEMBER_TYPE_CD'),'11-3')
-add('GENDER','성별','Gender','`MBR_MEMBER.GENDER_CD`','Y',[],from_codes('GENDER_CD'),'37-4')
-add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER.MOBILE_CARRIER_CD`','N',['모회선 통신사'],
+add('GENDER','성별','Gender','`MBR_MEMBER_DETAIL.GENDER_CD`','Y',[],from_codes('GENDER_CD'),'37-4')
+add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER_DETAIL.MOBILE_CARRIER_CD`','N',['모회선 통신사'],
     [(c0,k,e,dd,[{'SKT_MVNO':'SKT','KT_MVNO':'KT','LG_UPLUS_MVNO':'LG_UPLUS'}.get(c0,'')]) for c0,k,e,dd,_ in from_codes('MOBILE_CARRIER_CD')],
     '2026-11-22 컬럼 추가 결정. 본인인증 업체 결과 기준')
 add('AGE_GROUP','5년 단위 연령대','Five-Year Age Group','`MBR_JOIN_ATTRIBUTION.JOIN_AGE_GROUP_CD`','N',['최소 나이','최대 나이'],
     [(c0,k,e,dd,[c0.split('_')[1], '' if c0.endswith('OVER') else c0.split('_')[2]]) for c0,k,e,dd,_ in from_codes('JOIN_AGE_GROUP_CD')],'25-2 변경, C-81. 가입 때 한 번 계산 (갱신 없음)')
-add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE.CHANNEL_CD`, `MBR_CONSENT_HIST.CHANNEL_CD`','Y',[],
+add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER_DETAIL.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE.CHANNEL_CD`, `MBR_CONSENT_HIST.CHANNEL_CD`','Y',[],
     from_codes('LAST_LOGIN_CHANNEL_CD / JOIN_CHANNEL_CD / CHANNEL_CD'),'선행 10. 여러 도메인 공통 (소유 `CMM`)')
 add('OPERATING_SYSTEM','기기 운영체제','Device Operating System','`MBR_JOIN_ATTRIBUTION.JOIN_OS_CD`, `MBR_DEVICE.OS_CD`','N',[],
     [('IOS','iOS','iOS','',[]),('ANDROID','안드로이드','Android','',[]),('WINDOWS','윈도우','Windows','',[]),('MACOS','macOS','macOS','',[]),('OTHER','기타','Other','리눅스 등',[])],'선행 10. 여러 도메인 공통 (소유 `CMM`)')
-add('LOGIN_TYPE','로그인 수단 유형','Login Method Type','`MBR_LOGIN_ACCOUNT.LOGIN_TYPE_CD`, `MBR_SOCIAL_LOGIN_LOG.LOGIN_TYPE_CD`, `MBR_JOIN_ATTRIBUTION.JOIN_LOGIN_TYPE_CD`','Y',[],from_codes('LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD'),'2, 3-2')
+add('LOGIN_TYPE','로그인 수단 유형','Login Method Type','`MBR_LOGIN_ACCOUNT.LOGIN_TYPE_CD`, `MBR_EXTERNAL_AUTHENTICATION_LOG.LOGIN_TYPE_CD`, `MBR_JOIN_ATTRIBUTION.JOIN_LOGIN_TYPE_CD`','Y',[],from_codes('LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD'),'2, 3-2')
 add('DELIVERY_PLACE','수령 장소','Delivery Place','`MBR_DELIVERY_ADDRESS.DELIVERY_PLACE_CD`','Y',[],from_codes('DELIVERY_PLACE_CD'),'컬럼 검토 C-60')
 add('ENTRANCE_ACCESS_METHOD','공동현관 출입 방법','Building Entrance Access Method','`MBR_DELIVERY_ADDRESS.ENTRANCE_ACCESS_METHOD_CD`','Y',[],from_codes('ENTRANCE_ACCESS_METHOD_CD'),'컬럼 검토 C-114 A (주문 OC-100 A와 같은 값)')
-add('SOCIAL_LOGIN_EVENT_TYPE','소셜 로그인 이벤트 유형','Social Login Event Type','`MBR_SOCIAL_LOGIN_LOG.SOCIAL_LOGIN_EVENT_TYPE_CD`','Y',[],from_codes('SOCIAL_LOGIN_EVENT_TYPE_CD'),'컬럼 검토 C-52')
+add('SOCIAL_LOGIN_EVENT_TYPE','소셜 로그인 이벤트 유형','Social Login Event Type','`MBR_EXTERNAL_AUTHENTICATION_LOG.SOCIAL_LOGIN_EVENT_TYPE_CD`','Y',[],from_codes('SOCIAL_LOGIN_EVENT_TYPE_CD'),'컬럼 검토 C-52')
 add('LEGAL_GUARDIAN_RELATION','법정대리인 관계','Legal Guardian Relation','`MBR_LEGAL_GUARDIAN_CONSENT.LEGAL_GUARDIAN_RELATION_CD`','Y',[],from_codes('LEGAL_GUARDIAN_RELATION_CD'),'컬럼 검토 C-87')
 add('LEGAL_GUARDIAN_CONSENT_END_REASON','법정대리인 동의 종료 사유','Legal Guardian Consent End Reason','`MBR_LEGAL_GUARDIAN_CONSENT.CONSENT_END_REASON_CD`','Y',[],from_codes('CONSENT_END_REASON_CD'),'컬럼 검토 C-88')
-add('SOCIAL_LOGIN_EVENT_RESULT','소셜 로그인 이벤트 결과','Social Login Event Result','`MBR_SOCIAL_LOGIN_LOG.SOCIAL_LOGIN_EVENT_RESULT_CD`','Y',[],from_codes('SOCIAL_LOGIN_EVENT_RESULT_CD'),'컬럼 검토 C-52')
+add('SOCIAL_LOGIN_EVENT_RESULT','소셜 로그인 이벤트 결과','Social Login Event Result','`MBR_EXTERNAL_AUTHENTICATION_LOG.SOCIAL_LOGIN_EVENT_RESULT_CD`','Y',[],from_codes('SOCIAL_LOGIN_EVENT_RESULT_CD'),'컬럼 검토 C-52')
 add('TOKEN_REVOCATION_REASON','리프레시 토큰 폐기 사유','Refresh Token Revocation Reason','`MBR_REFRESH_TOKEN.REVOCATION_REASON_CD`','Y',[],from_codes('REVOCATION_REASON_CD'),'7-3')
-add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_IDENTITY_VERIFICATION_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
-add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_IDENTITY_VERIFICATION_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
-add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_IDENTITY_VERIFICATION_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
+add('EXTERNAL_AUTHENTICATION_TYPE','외부 인증 연동 유형','External Authentication Type','`MBR_EXTERNAL_AUTHENTICATION_LOG.EXTERNAL_AUTHENTICATION_TYPE_CD`','Y',[],from_codes('EXTERNAL_AUTHENTICATION_TYPE_CD'),'컬럼 검토 C-193 B, C-197 A')
+add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
+add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
+add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
 add('QUALIFICATION_TYPE','특수 자격 유형','Special Qualification Type','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPLICATION_TYPE_CD`','Y',[],from_codes('QUALIFICATION_APPLICATION_TYPE_CD'),'32-2')
 add('INFLUENCER_SNS_CHANNEL','인플루언서 SNS 채널','Influencer SNS Channel','`MBR_MEMBER_ELIGIBILITY.INFLUENCER_SNS_CHANNEL_CD`','Y',[],from_codes('INFLUENCER_SNS_CHANNEL_CD'),'컬럼 검토 C-40')
 add('QUALIFICATION_APPROVAL_STATUS','특수 자격 승인 상태','Special Qualification Approval Status','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPROVAL_STATUS_CD`','Y',[],from_codes('QUALIFICATION_APPROVAL_STATUS_CD'),'32-2')
@@ -190,7 +191,7 @@ NOT_CMM = [
  ('`MBR_GRADE.GRADE_CD`', '등급은 마스터 테이블 `MBR_GRADE`에서 관리 (35-1)'),
  ('`MBR_TAG.TAG_CD`', '태그는 마스터 테이블 `MBR_TAG`에서 관리 (11-5)'),
  ('`MBR_ADVERTISING_PLATFORM_SHARE_HIST.SEGMENT_CD`', '마케팅 세그먼트 관리 위치 미정 (프로모션·마케팅 도메인)'),
- ('`MBR_MEMBER.LAST_PAYMENT_METHOD_TYPE_CD`, `MBR_SAVED_PAYMENT_METHOD.PAYMENT_METHOD_TYPE_CD`', '결제수단 유형 코드 그룹은 결제 도메인에서 정의'),
+ ('`MBR_MEMBER_DETAIL.LAST_PAYMENT_METHOD_TYPE_CD`, `MBR_SAVED_PAYMENT_METHOD.PAYMENT_METHOD_TYPE_CD`', '결제수단 유형 코드 그룹은 결제 도메인에서 정의'),
  ('`MBR_SAVED_PAYMENT_METHOD.PAYMENT_AGENCY_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
 ]
 CONFIRM = [
@@ -284,11 +285,13 @@ LATE_FINAL5 = [('WITHDRAWAL_REASON', k) for k in ('PRICE_BENEFIT_DISSATISFACTION
 LATE_FINAL6 = [('CONSENT_PATH', 'MERGE')]
 # 2026-12-02 컬럼 검토 C-184 A: 토큰 폐기 사유 탈퇴 신청, LATE_FINAL6 뒤 번호 (상품 PRD_LATE 블록 101061~ 앞)
 LATE_FINAL7 = [('TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
+# 2026-12-02 컬럼 검토 C-193 B: 외부 인증 연동 유형 그룹, LATE_FINAL7 뒤 번호 (V5 값 블록이 다 차서 상품 PRD_LATE 뒤 V6 블록)
+LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE']
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD'}  # 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -351,6 +354,16 @@ for gc5 in LATE_GROUPS5:
 for key in LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7:
     CODEID[key] = c; c += 1
 assert c - 1 < 101061, '회원 V5 뒤 값이 상품 PRD_LATE 블록과 겹침'
+# 2026-12-02 C-193 B: V5 값 블록(101041~101060)이 다 차서, 상품 PRD_LATE 블록(그룹 1141, 값 101061~101063) 뒤 블록(V6)에서 번호를 받는다.
+# 상품 prd/cmm.py는 PRD_LATE 시작값을 계산할 때 이 V6 번호(그룹 1141 이상, 값 101061 이상)를 뺀다. 상품이 늦은 그룹을 더하면 PRD_LATE_LAST_G·PRD_LATE_LAST_C를 함께 고친다.
+PRD_LATE_LAST_G, PRD_LATE_LAST_C = 1141, 101063
+g, c = nxt_block(PRD_LATE_LAST_G, 1001), nxt_block(PRD_LATE_LAST_C, 100001)
+V6_G, V6_C = g, c
+for gc6 in LATE_GROUPS6:
+    x = next(y for y in G if y[0] == gc6)
+    GID[x[0]] = g; g += 1; CID[x[0]] = c
+    for v in x[6]:
+        CODEID[(x[0], v[0])] = c; c += 1
 LAST_G, LAST_C = g - 1, c - 1
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
@@ -361,6 +374,7 @@ body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">
   f'· 법률 검토(2026-11-22)와 컬럼 검토 C-14·C-17·C-43·C-64·C-69·C-85·C-87·C-89(2026-11-23)로 추가한 코드 {len(LATE)}개는 V3 마이그레이션으로 나중에 넣었다고 가정해, 기존 ID를 밀지 않고 {V3_START}부터 받는다: ' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE) + '. 컬럼 검토 C-40으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in sorted(LATE_GROUPS)) + '도 V3로 넣어 그 뒤 번호를 받는다. 컬럼 검토 C-52·C-60으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS2) + '는 C-43 값 뒤 번호를 받는다. C-41로 지운 값 ' + ', '.join(f'<code>{r[0]}.{r[1]}</code>' for r in sorted(RETIRED)) + '의 번호는 비워 둔다. 컬럼 검토 C-64·C-69·C-85·C-87·C-89로 추가한 값(' + ', '.join(f'<code>{k[1]}</code>' for k in LATE_LAST) + ')은 그 그룹들 뒤 번호를, 컬럼 검토 C-87·C-88로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS3) + '는 맨 끝 번호를 받는다.<br>'
   f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받고,'
   f' 컬럼 검토 C-153(2026-11-30)의 본인 탈퇴 사유 6개는 다시 그 뒤 번호(' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE_FINAL5) + f')를 받는다. 탈퇴 사유의 정렬 순서는 ID 순서와 다르다. 컬럼 검토 C-178(2026-12-01)의 동의 경로 <code>MERGE</code> {CODEID[("CONSENT_PATH", "MERGE")]}는 그 뒤 번호를, 컬럼 검토 C-184(2026-12-02)의 토큰 폐기 사유 <code>WITHDRAWAL_REQUESTED</code> {CODEID[("TOKEN_REVOCATION_REASON", "WITHDRAWAL_REQUESTED")]}는 다시 그 뒤 번호를 받는다.'
+  f' 컬럼 검토 C-193(2026-12-02)의 외부 인증 연동 유형 그룹 <code>EXTERNAL_AUTHENTICATION_TYPE</code>(그룹 {GID["EXTERNAL_AUTHENTICATION_TYPE"]}, 값 {CID["EXTERNAL_AUTHENTICATION_TYPE"]}~)은 V5 값 블록이 다 차서 상품이 나중에 더한 그룹(그룹 1141, 값 101061~101063) 뒤 블록(V6)에서 받는다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>CMM</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:24%"><col style="width:4%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'

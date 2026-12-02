@@ -74,30 +74,30 @@ M += [
 ]
 M += [
  ('MEMBER_NM','회원 실명','Member Legal Name','VARCHAR2(150)','Y','','IX, CK (테이블 수준)','본인인증으로 받은 실명. 평문이다 (암호화 범위 변경 C-72, 이름 C-80). 정상·정지·탈퇴 유예 회원은 NOT NULL (C-101 A). 활동 회원의 이름 부분 검색에 단독 IX를 쓴다 (C-77). 휴면 중에는 `SYS_PII_ARCHIVE`로 옮기고 NULL (27-3). 휴면 회원은 조합 해시로 검색한다. 탈퇴 시 NULL. 개명해 재인증하면 새 이름으로 바꾼다. 평문이어도 변경 사실만 `SYS_DATA_CHANGE_LOG`에 남기고 이전 이름은 남기지 않는다 (C-16). 환불 계좌 인증은 재인증 필요로 바뀐다 (C-17). [확정 2026-11-23]'),
- ('EMAIL_ENC','회원 이메일 주소 암호문','Member Email Address Ciphertext','RAW(283)','Y','','','로그인 ID 겸 연락 수단 (2번). 평문 최대 254바이트. 탈퇴 시 NULL. 이메일을 바꿀 때 새 주소는 `SYS_VERIFICATION_CODE`에서 인증이 끝난 뒤 교체한다 (C-8). [확정 2026-11-22]'),
- ('EMAIL_HASH','회원 이메일 주소 검색용 해시','Member Email Address Search Hash','RAW(32)','Y','','UK','소문자·공백 제거로 정규화한 이메일의 HMAC-SHA256. 로그인과 중복 검사에 쓴다. 탈퇴 확정 시 NULL (선행 결정 4). 이메일 변경 인증이 끝나 교체할 때 다시 계산한다 (C-8). [확정 2026-11-22]'),
- ('MOBILE_PHONE_NUMBER_ENC','회원 휴대폰 번호 암호문','Member Mobile Phone Number Ciphertext','RAW(49)','Y','','','본인인증으로 받은 휴대폰 번호. 숫자만 저장 (평문 최대 20바이트). 휴면 중 이동, 탈퇴 시 NULL. 번호를 바꿔 재인증하면 새 번호로 바꾼다. 같은 번호를 가진 다른 회원이 있으면 본인인증한 쪽이 우선이고, 그 회원의 휴대폰 값 4개(이 컬럼, 해시, 통신사, 실명·뒤 4자리 해시)를 NULL로 바꾼다 (C-15). 그 회원이 휴면 중이면 `SYS_PII_ARCHIVE`에 옮겨 둔 휴대폰 번호도 함께 NULL로 바꾼다 (C-19). [확정 2026-11-22]'),
- ('MOBILE_PHONE_NUMBER_HASH','회원 휴대폰 번호 검색용 해시','Member Mobile Phone Number Search Hash','RAW(32)','Y','','UK','숫자만 남긴 휴대폰 번호의 HMAC-SHA256. 비회원 주문 연결(14-6)과 중복 검사에 쓴다. 탈퇴 확정 시 NULL. 번호 재할당으로 UK가 겹치면 C-15에 따라 이전 보유 회원 쪽을 NULL로 바꾼다. 정상 회원인데 이 값이 NULL이면 다음 로그인 때 휴대폰 본인인증을 요구한다 (C-15). 번호를 바꿔 재인증하면 다시 계산한다 (C-14). [확정 2026-11-22]'),
- ('MOBILE_CARRIER_CD','휴대폰 통신사 코드','Mobile Carrier Code','VARCHAR2(20)','Y','','','본인인증 결과의 통신사. 값은 `CMM_CODE`(통신사 그룹, 알뜰폰 구분 포함). 업체 결과 값과 다르면 애플리케이션이 매핑한다. 휴대폰 번호를 바꿔 재인증하면 갱신. 탈퇴 시 NULL. [확정 2026-11-22]'),
+ ('EMAIL_ENC','회원 이메일 주소 암호문','Member Email Address Ciphertext','RAW(283)','Y','','','로그인 ID 겸 연락 수단 (2번). 평문 최대 254바이트. 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 이메일을 바꿀 때 새 주소는 `SYS_VERIFICATION_CODE`에서 인증이 끝난 뒤 교체한다 (C-8). [확정 2026-11-22]'),
+ ('EMAIL_HASH','회원 이메일 주소 검색용 해시','Member Email Address Search Hash','RAW(32)','Y','','UK','소문자·공백 제거로 정규화한 이메일의 HMAC-SHA256. 로그인과 중복 검사에 쓴다. 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 탈퇴 회원에게 이 값이 남지 않는 것은 상세 행이 없는 것으로 지키고, 애플리케이션 처리와 매일 검증 배치가 맡는다 (선행 결정 4, C-190 A). 이메일 변경 인증이 끝나 교체할 때 다시 계산한다 (C-8). [확정 2026-11-22]'),
+ ('MOBILE_PHONE_NUMBER_ENC','회원 휴대폰 번호 암호문','Member Mobile Phone Number Ciphertext','RAW(49)','Y','','','본인인증으로 받은 휴대폰 번호. 숫자만 저장 (평문 최대 20바이트). 휴면 중 이동, 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 번호를 바꿔 재인증하면 새 번호로 바꾼다. 같은 번호를 가진 다른 회원이 있으면 본인인증한 쪽이 우선이고, 그 회원의 휴대폰 값 4개(이 컬럼, 해시, 통신사, 실명·뒤 4자리 해시)를 NULL로 바꾼다 (C-15). 그 회원이 휴면 중이면 `SYS_PII_ARCHIVE`에 옮겨 둔 휴대폰 번호도 함께 NULL로 바꾼다 (C-19). [확정 2026-11-22]'),
+ ('MOBILE_PHONE_NUMBER_HASH','회원 휴대폰 번호 검색용 해시','Member Mobile Phone Number Search Hash','RAW(32)','Y','','UK','숫자만 남긴 휴대폰 번호의 HMAC-SHA256. 비회원 주문 연결(14-6)과 중복 검사에 쓴다. 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 탈퇴 회원에게 이 값이 남지 않는 것은 상세 행이 없는 것으로 지키고, 애플리케이션 처리와 매일 검증 배치가 맡는다 (C-190 A). 번호 재할당으로 UK가 겹치면 C-15에 따라 이전 보유 회원 쪽을 NULL로 바꾼다. 정상 회원인데 이 값이 NULL이면 다음 로그인 때 휴대폰 본인인증을 요구한다 (C-15). 번호를 바꿔 재인증하면 다시 계산한다 (C-14). [확정 2026-11-22]'),
+ ('MOBILE_CARRIER_CD','휴대폰 통신사 코드','Mobile Carrier Code','VARCHAR2(20)','Y','','','본인인증 결과의 통신사. 값은 `CMM_CODE`(통신사 그룹, 알뜰폰 구분 포함). 업체 결과 값과 다르면 애플리케이션이 매핑한다. 휴대폰 번호를 바꿔 재인증하면 갱신. 탈퇴 확정 때 상세 행째 지운다 (C-189 B). [확정 2026-11-22]'),
  ('BIRTH_DT','회원 생년월일','Member Birth Date','DATE','Y','','CK (테이블 수준)','본인인증 결과. 평문 `DATE`다 (C-72, C-75). 정상·정지·탈퇴 유예·휴면 회원은 NOT NULL이라 미성년 주문 차단(1차-7 A)이 빈 값으로 통과하지 않는다 (C-101 A). 탈퇴 시 NULL. 재인증 결과의 생년월일이 다르면(정정 등) 새 값으로 바꾸고, 실명·생년월일 조합 해시, 생일 월일, 가입 당시 연령대를 함께 다시 계산한다 (C-18). 생일 월일 파생 컬럼은 평문화 뒤에도 그대로 둔다 (C-79). 연령대는 가입 유입 경로 테이블의 가입 당시 값만 두고, 현재 연령대는 이 컬럼으로 계산한다 (C-81). [확정 2026-11-23]'),
- ('MEMBER_NAME_BIRTH_DATE_HASH','회원 실명·생년월일 조합 검색용 해시','Member Legal Name and Birth Date Search Hash','RAW(32)','Y','','IX','관리자 회원 검색용. 공백을 없앤 실명 + `YYYYMMDD` 생년월일을 합쳐 HMAC-SHA256. 정확히 일치할 때만 검색된다. 생일이 같은 동명이인이 있을 수 있어 UK는 걸지 않는다. 휴면 중에도 그대로 두어 휴면 회원도 검색된다 (이름 원문만 분리 보관). 탈퇴 시 NULL. 개명이나 생년월일 정정으로 재인증하면 다시 계산한다 (C-14, C-18). [확정 2026-11-22]'),
- ('MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH','회원 실명·휴대폰 번호 뒤 4자리 조합 검색용 해시','Member Legal Name and Mobile Phone Last Four Digits Search Hash','RAW(32)','Y','','IX','고객센터의 "이름 + 휴대폰 뒤 4자리" 검색용. 공백을 없앤 실명 + 휴대폰 번호 뒤 4자리를 합쳐 HMAC-SHA256. 뒤 4자리만으로는 값이 1만 개뿐이라 실명과 조합해서만 둔다. 동명이인이 같은 뒤 4자리를 쓸 수 있어 UK는 걸지 않는다. 개명이나 휴대폰 번호를 바꿔 재인증하면 다시 계산한다. 휴면 중에도 그대로 두고(실명·생년월일 조합 해시와 같음), 탈퇴 시 NULL (컬럼 검토 C-12).'),
- ('BIRTH_MONTH_DAY_VAL','생일 쿠폰 대상 추출용 생일 월일 (평문)','Birth Month and Day for Birthday Coupon (Plaintext)','VARCHAR2(4)','Y','','CK (`MMDD` 형식)','생일 쿠폰 대상을 SQL로 뽑으려고 평문으로 둔 월일 (25-2 D). 생년월일이 평문이 된 뒤에도 일반 인덱스로 쓰려고 유지한다 (C-79). 탈퇴 시 NULL. 재인증으로 생년월일이 바뀌면 다시 계산한다. 이미 발급한 생일 쿠폰은 그대로 둔다 (C-18). [확정 2026-11-22]'),
- ('GENDER_CD','회원 성별 코드','Member Gender Code','VARCHAR2(10)','Y','','CK (값 목록)','본인인증 결과의 성별 (37-4 A). 탈퇴 시 NULL. 재인증 결과가 다르면(정정) 새 값으로 바꾸고 변경 사실만 기록한다 (C-18). [확정 2026-11-22]'),
- ('FOREIGNER_YN','외국인 여부','Foreigner Flag','CHAR(1)','Y','','CK (Y/N)','본인인증 결과의 내외국인 구분. Y = 외국인. 파기 대상이라 NULL 허용 (선행 결정 7). 탈퇴 시 NULL. 재인증 결과가 다르면(귀화 등) 새 값으로 바꾸고 변경 사실만 기록한다 (C-18). [확정 2026-11-22]'),
+ ('MEMBER_NAME_BIRTH_DATE_HASH','회원 실명·생년월일 조합 검색용 해시','Member Legal Name and Birth Date Search Hash','RAW(32)','Y','','IX','관리자 회원 검색용. 공백을 없앤 실명 + `YYYYMMDD` 생년월일을 합쳐 HMAC-SHA256. 정확히 일치할 때만 검색된다. 생일이 같은 동명이인이 있을 수 있어 UK는 걸지 않는다. 휴면 중에도 그대로 두어 휴면 회원도 검색된다 (이름 원문만 분리 보관). 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 개명이나 생년월일 정정으로 재인증하면 다시 계산한다 (C-14, C-18). [확정 2026-11-22]'),
+ ('MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH','회원 실명·휴대폰 번호 뒤 4자리 조합 검색용 해시','Member Legal Name and Mobile Phone Last Four Digits Search Hash','RAW(32)','Y','','IX','고객센터의 "이름 + 휴대폰 뒤 4자리" 검색용. 공백을 없앤 실명 + 휴대폰 번호 뒤 4자리를 합쳐 HMAC-SHA256. 뒤 4자리만으로는 값이 1만 개뿐이라 실명과 조합해서만 둔다. 동명이인이 같은 뒤 4자리를 쓸 수 있어 UK는 걸지 않는다. 개명이나 휴대폰 번호를 바꿔 재인증하면 다시 계산한다. 휴면 중에도 그대로 두고(실명·생년월일 조합 해시와 같음), 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (컬럼 검토 C-12).'),
+ ('BIRTH_MONTH_DAY_VAL','생일 쿠폰 대상 추출용 생일 월일 (평문)','Birth Month and Day for Birthday Coupon (Plaintext)','VARCHAR2(4)','Y','','CK (`MMDD` 형식)','생일 쿠폰 대상을 SQL로 뽑으려고 평문으로 둔 월일 (25-2 D). 생년월일이 평문이 된 뒤에도 일반 인덱스로 쓰려고 유지한다 (C-79). 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 재인증으로 생년월일이 바뀌면 다시 계산한다. 이미 발급한 생일 쿠폰은 그대로 둔다 (C-18). [확정 2026-11-22]'),
+ ('GENDER_CD','회원 성별 코드','Member Gender Code','VARCHAR2(10)','Y','','CK (값 목록)','본인인증 결과의 성별 (37-4 A). 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 재인증 결과가 다르면(정정) 새 값으로 바꾸고 변경 사실만 기록한다 (C-18). [확정 2026-11-22]'),
+ ('FOREIGNER_YN','외국인 여부','Foreigner Flag','CHAR(1)','Y','','CK (Y/N)','본인인증 결과의 내외국인 구분. Y = 외국인. 파기 대상이라 NULL 허용 (선행 결정 7). 탈퇴 확정 때 상세 행째 지운다 (C-189 B). 재인증 결과가 다르면(귀화 등) 새 값으로 바꾸고 변경 사실만 기록한다 (C-18). [확정 2026-11-22]'),
  ('CI_HASH','본인인증 연계 정보 해시','Identity Verification Connecting Information Hash','RAW(32)','Y','','UK, CK (테이블 수준)','본인인증 CI의 HMAC-SHA256. 1인 1계정 보장 (4-1). 원문은 저장하지 않음 (4-3). CI 전용 HMAC 키를 쓰고 교체하지 않는다. 키가 유출되면 재인증으로 다시 받는다 (C-25). 정상·정지·탈퇴 유예·휴면 회원은 NOT NULL (C-101 A). 탈퇴 유예 중에는 철회할 수 있어 그대로 둔다. 탈퇴 확정 때 값을 `REJOIN_CHECK_CI_HASH`로 옮기고 NULL로 바꿔, 같은 사람이 일반 UK에 막히지 않고 바로 재가입할 수 있게 한다 (39-1, 28-2 변경, C-100 C). 병합으로 흡수된 계정도 병합 때 NULL로 바꾼다 (C-100 C). 휴대폰 번호 변경·개명 재인증(`UPDATE_IDENTITY_INFO`) 때 인증 결과의 CI 해시가 이 값과 같아야 갱신한다 (C-14).'),
- ('DEFAULT_DELIVERY_ADDRESS_ID','기본 배송지 식별 번호','Default Delivery Address Identifier',ID,'Y','','FK → `MBR_DELIVERY_ADDRESS` (복합 FK: 기본 배송지 ID + 회원 ID)','회원의 기본 배송지. 배송지 데이터는 `MBR_DELIVERY_ADDRESS`에만 있고 여기는 가리키기만 한다. 기본 배송지의 기준은 이 컬럼 하나다 (21-2 변경, C-47). (기본 배송지 ID, `MEMBER_ID`)로 배송지의 (배송지 ID, 회원 ID) UK를 참조해 다른 회원의 배송지는 DB가 막는다. 배송지가 없으면 NULL이고 NULL이면 FK 검사를 하지 않는다. ON DELETE SET NULL은 `MEMBER_ID`까지 NULL로 바꾸려다 실패하므로 걸지 않는다. 첫 배송지를 등록하면 자동으로 그 배송지를 가리킨다. 회원이 기본 배송지를 지우면 애플리케이션이 먼저 이 값을 남은 배송지 중 최근 사용 일시가 가장 늦은 것(사용 기록이 없으면 최근 등록한 것)으로 바꾸고, 남은 배송지가 없으면 NULL로 바꾼 뒤 지운다 (C-58 A). 탈퇴 확정 때는 NULL로 바꾼 뒤 배송지를 모두 물리 삭제한다 (28-4). 휴면 전환 때는 이 값을 `SYS_PII_ARCHIVE`에 적고 NULL로 바꾸며, 해제 때 되돌린다 (C-62).'),
- ('NICKNAME_NM','회원 닉네임','Member Nickname','VARCHAR2(60)','Y','','UK','리뷰·Q&A에 평문으로 보이는 이름 (37-2 B). 탈퇴 시 NULL이 되어 다른 회원이 바로 쓸 수 있다 (39-6). 변경 횟수는 제한하지 않고, 바꾸면 이전·이후 값을 `SYS_DATA_CHANGE_LOG`에 기록한다 (C-26). [확정 2026-11-22]'),
- ('HASH_KEY_VER','검색용 해시 계산 HMAC 키 버전','Search Hash HMAC Key Version','VARCHAR2(10)','N',"'1'",'','이메일·휴대폰 해시와 조합 해시 2개(실명·생년월일, 실명·휴대폰 뒤 4자리)를 계산한 HMAC 키 버전. 키를 바꾸면 배치가 행마다 암호문(휴면 회원은 `SYS_PII_ARCHIVE` 원문)을 복호화해 새 키로 다시 계산하고 이 값을 바꾼다. 교체 기간에는 로그인·중복 검사·관리자 검색을 두 키로 계산한 값으로 모두 조회한다. `CI_HASH`는 원문이 없어 다시 계산할 수 없으므로 대상이 아니다 (C-25). `EMPLOYEE_COMPANY_EMAIL_HASH`도 같은 이유로 대상이 아니고 재인증 때 새 키로 바뀐다 (C-39).'),
+ ('DEFAULT_DELIVERY_ADDRESS_ID','기본 배송지 식별 번호','Default Delivery Address Identifier',ID,'Y','','FK → `MBR_DELIVERY_ADDRESS` (복합 FK: 기본 배송지 ID + 회원 ID)','회원의 기본 배송지. 배송지 데이터는 `MBR_DELIVERY_ADDRESS`에만 있고 여기는 가리키기만 한다. 기본 배송지의 기준은 이 컬럼 하나다 (21-2 변경, C-47). (기본 배송지 ID, `MEMBER_ID`)로 배송지의 (배송지 ID, 회원 ID) UK를 참조해 다른 회원의 배송지는 DB가 막는다. 배송지가 없으면 NULL이고 NULL이면 FK 검사를 하지 않는다. ON DELETE SET NULL은 `MEMBER_ID`까지 NULL로 바꾸려다 실패하므로 걸지 않는다. 첫 배송지를 등록하면 자동으로 그 배송지를 가리킨다. 회원이 기본 배송지를 지우면 애플리케이션이 먼저 이 값을 남은 배송지 중 최근 사용 일시가 가장 늦은 것(사용 기록이 없으면 최근 등록한 것)으로 바꾸고, 남은 배송지가 없으면 NULL로 바꾼 뒤 지운다 (C-58 A). 탈퇴 확정 때는 상세 행을 지운 뒤 배송지를 모두 물리 삭제한다 (28-4, C-189 B). 휴면 전환 때는 이 값을 `SYS_PII_ARCHIVE`에 적고 NULL로 바꾸며, 해제 때 되돌린다 (C-62).'),
+ ('NICKNAME_NM','회원 닉네임','Member Nickname','VARCHAR2(60)','Y','','UK','리뷰·Q&A에 평문으로 보이는 이름 (37-2 B). 탈퇴 확정 때 상세 행째 지워져 다른 회원이 바로 쓸 수 있다 (39-6, C-189 B). 변경 횟수는 제한하지 않고, 바꾸면 이전·이후 값을 `SYS_DATA_CHANGE_LOG`에 기록한다 (C-26). [확정 2026-11-22]'),
+ ('HASH_KEY_VER','검색용 해시 계산 HMAC 키 버전','Search Hash HMAC Key Version','VARCHAR2(10)','N',"'1'",'','이메일·휴대폰 해시와 조합 해시 2개(실명·생년월일, 실명·휴대폰 뒤 4자리)를 계산한 HMAC 키 버전. 키를 바꾸면 배치가 행마다 암호문(휴면 회원은 `SYS_PII_ARCHIVE` 원문)을 복호화해 새 키로 다시 계산하고 이 값을 바꾼다. 교체 기간에는 로그인·중복 검사·관리자 검색을 두 키로 계산한 값으로 모두 조회한다. `CI_HASH`는 원문이 없어 다시 계산할 수 없으므로 대상이 아니다 (C-25). `EMPLOYEE_COMPANY_EMAIL_HASH`도 같은 이유로 대상이 아니고 재인증 때 새 키로 바뀐다 (C-39). 탈퇴 확정 때 해시와 함께 상세 행째 지운다 (C-189 B, C-185 A 보완: 탈퇴 뒤 남기기로 한 7개 중 이 값만 빠짐).'),
 ]
 M += [
- ('EMAIL_VERIFIED_YN','이메일 소유 인증 완료 여부','Email Ownership Verified Flag',YN,'N',"'N'",'CK (Y/N), CK (테이블 수준)','이메일 인증 링크를 확인했는지 (30-7). Y이면 `EMAIL_VERIFIED_AT`이 있어야 한다. 이메일을 바꿀 때는 인증을 마친 새 주소만 들어오므로(C-8) Y로 두고 인증 일시를 새로 기록한다 (C-29). 소셜 가입은 제공자가 응답에 이메일 인증 여부를 주면 그 값을 따르고(Y이면 인증 일시 = 가입 시각), 주지 않으면 N이다 (C-31). 탈퇴 확정 시 N (28-1, C-32). [확정 2026-11-23]'),
- ('EMAIL_VERIFIED_AT','이메일 소유 인증 완료 일시','Email Ownership Verified At',TS,'Y','','','이메일 인증을 마친 시각. 이메일을 바꾸면 새 주소의 인증 완료 시각으로 바꾼다 (C-8, C-29). 탈퇴 확정 시 NULL (28-1, C-32). [확정 2026-11-23]'),
- ('LAST_IDENTITY_VERIFIED_AT','최근 본인인증 완료 일시','Last Identity Verification Completed At',TS,'Y','','','가입·복구·잠금 해제 등에서 마지막으로 본인인증한 시각 (30-7). 탈퇴 확정 시 NULL (28-1, C-32). [확정 2026-11-23]'),
- yn('IDENTITY_REVERIFICATION_REQUIRED_YN','본인인증 재요구 여부','Identity Reverification Required Flag','N','Y이면 다음 로그인 때 휴대폰 본인인증을 요구하고, 인증을 마치면 N으로 되돌린다. 번호 재할당으로 휴대폰 값을 잃은 이전 보유 회원(C-15)에게 Y로 바꾼다. 사유는 `SYS_DATA_CHANGE_LOG` 기록으로 확인한다 (C-27). 탈퇴 확정 시 N (28-1, C-32). [확정 2026-11-23]'),
+ ('EMAIL_VERIFIED_YN','이메일 소유 인증 완료 여부','Email Ownership Verified Flag',YN,'N',"'N'",'CK (Y/N), CK (테이블 수준)','이메일 인증 링크를 확인했는지 (30-7). Y이면 `EMAIL_VERIFIED_AT`이 있어야 한다. 이메일을 바꿀 때는 인증을 마친 새 주소만 들어오므로(C-8) Y로 두고 인증 일시를 새로 기록한다 (C-29). 소셜 가입은 제공자가 응답에 이메일 인증 여부를 주면 그 값을 따르고(Y이면 인증 일시 = 가입 시각), 주지 않으면 N이다 (C-31). 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (28-1, C-32). [확정 2026-11-23]'),
+ ('EMAIL_VERIFIED_AT','이메일 소유 인증 완료 일시','Email Ownership Verified At',TS,'Y','','','이메일 인증을 마친 시각. 이메일을 바꾸면 새 주소의 인증 완료 시각으로 바꾼다 (C-8, C-29). 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (28-1, C-32). [확정 2026-11-23]'),
+ ('LAST_IDENTITY_VERIFIED_AT','최근 본인인증 완료 일시','Last Identity Verification Completed At',TS,'Y','','','가입·복구·잠금 해제 등에서 마지막으로 본인인증한 시각 (30-7). 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (28-1, C-32). [확정 2026-11-23]'),
+ yn('IDENTITY_REVERIFICATION_REQUIRED_YN','본인인증 재요구 여부','Identity Reverification Required Flag','N','Y이면 다음 로그인 때 휴대폰 본인인증을 요구하고, 인증을 마치면 N으로 되돌린다. 번호 재할당으로 휴대폰 값을 잃은 이전 보유 회원(C-15)에게 Y로 바꾼다. 사유는 `SYS_DATA_CHANGE_LOG` 기록으로 확인한다 (C-27). 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (28-1, C-32). [확정 2026-11-23]'),
  ('LAST_ACTIVITY_AT','최근 서비스 이용 일시','Last Service Activity At',TS,'Y','SYSTIMESTAMP','','로그인과 로그인 유지 토큰 재발급(7-3) 때 갱신한다. 같은 날 이미 갱신했으면 UPDATE를 생략해 하루 1회만 쓴다. 가입 때 가입 시각으로 채운다. 휴면 판정(27-2, 1년)과 휴면 사전 안내(27-4)의 기준이다. 자동 로그인으로 계속 쓰는 회원이 휴면으로 바뀌지 않게 둔다 (C-30). 휴면 회원의 로그인은 이 값을 갱신하지 않고, 휴면 해제 때 상태·해제 일시와 한 UPDATE로 바꾼다(휴면이면 안내 일시 ≥ 이 값 CHECK, C-145 A). 탈퇴 확정 시 NULL (28-1, C-32). 그래서 NULL 허용. [확정 2026-11-23]'),
- ('LAST_LOGIN_AT','최근 로그인 일시 (전체 로그인 수단 기준)','Last Login At (All Login Methods)',TS,'Y','','','어떤 수단으로든 실제로 로그인하면 갱신 (8-2 C). 토큰 재발급으로는 바뀌지 않는다. 휴면 판정은 `LAST_ACTIVITY_AT`으로 한다 (C-30). 탈퇴 확정 시 NULL (28-1, C-32). [확정 2026-11-23]'),
- ('LAST_LOGIN_CHANNEL_CD','최근 로그인 판매 채널 코드','Last Login Sales Channel Code','VARCHAR2(20)','Y','','CK (PC/MOBILE_WEB/APP)','최근 로그인 채널 (선행 결정 10-1). 탈퇴 확정 시 NULL (28-1, C-32). [확정 2026-11-23]'),
+ ('LAST_LOGIN_AT','최근 로그인 일시 (전체 로그인 수단 기준)','Last Login At (All Login Methods)',TS,'Y','','','어떤 수단으로든 실제로 로그인하면 갱신 (8-2 C). 토큰 재발급으로는 바뀌지 않는다. 휴면 판정은 `LAST_ACTIVITY_AT`으로 한다 (C-30). 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (28-1, C-32). [확정 2026-11-23]'),
+ ('LAST_LOGIN_CHANNEL_CD','최근 로그인 판매 채널 코드','Last Login Sales Channel Code','VARCHAR2(20)','Y','','CK (PC/MOBILE_WEB/APP)','최근 로그인 채널 (선행 결정 10-1). 탈퇴 확정 때 상세 행째 지운다 (C-189 B) (28-1, C-32). [확정 2026-11-23]'),
 ]
 M += [
  ('MEMBER_TYPE_CD','회원 혜택 유형 코드','Member Benefit Type Code','VARCHAR2(30)','N',"'GENERAL'",'CK (값 목록)','혜택이 걸린 회원 유형 (11-1 보충 B, 11-3). 마케팅 분류는 태그로 따로 관리. `VIP_MANUAL`은 등급과 다른 혜택 체계를 받는 별도 회원군(셀럽, 주요 거래처 등)에 쓴다. 같은 등급 체계 안에서 일시적으로 올려 줄 때(보상, 프로모션)는 수동 등급(`MANUAL_GRADE_YN`)을 쓴다 (35-4, C-36).'),
@@ -201,7 +201,7 @@ M += [
  ('PAYMENT_PIN_HASH','결제 비밀번호 해시 (Argon2id)','Payment PIN Hash (Argon2id)','VARCHAR2(255)','Y','','','6자리 PIN의 Argon2id 결과 문자열 (41-1 D). 탈퇴 신청 즉시 NULL (47-2 B). 비밀번호·PIN용 Argon2id 해시라 `_HASH`이지만 `VARCHAR2(255)`다 (C-70 A).'),
  ('PAYMENT_PIN_FAIL_CNT','결제 비밀번호 연속 실패 횟수','Payment PIN Consecutive Failure Count','NUMBER(2)','N','0','CK (>= 0)','5회면 잠금 (41-2 A). 성공하면 0.'),
  ('PAYMENT_PIN_LOCKED_AT','결제 비밀번호 잠금 일시','Payment PIN Locked At',TS,'Y','','','본인인증으로만 해제.'),
- ('LAST_PAYMENT_METHOD_TYPE_CD','최근 사용 결제수단 유형 코드','Last Used Payment Method Type Code','VARCHAR2(30)','Y','','','주문서 미리 선택용 (42-2 B). 값 목록은 결제 도메인. 탈퇴 신청 즉시 NULL.'),
+ ('LAST_PAYMENT_METHOD_TYPE_CD','최근 사용 결제수단 유형 코드','Last Used Payment Method Type Code','VARCHAR2(30)','Y','','','주문서 미리 선택용 (42-2 B). 값 목록은 결제 도메인. 탈퇴 신청 즉시 NULL (47-2), 탈퇴 확정 때 상세 행째 지운다 (C-189 B).'),
  ('LAST_SAVED_PAYMENT_METHOD_ID','최근 사용 저장 결제수단 식별 번호','Last Used Saved Payment Method Identifier',ID,'Y','','FK → `MBR_SAVED_PAYMENT_METHOD` (ON DELETE SET NULL)','원클릭 카드로 결제했을 때만 시스템이 채운다. 단일 컬럼 FK에 ON DELETE SET NULL을 걸어, 결제수단을 물리 삭제하면(47-1) DB가 NULL로 바꾼다. 회원이 입력하는 값이 아니라 본인 결제수단 여부는 복합 FK로 막지 않는다 (C-67 A). 회원 설정 테이블로 옮겨(C-168 C) 회원과의 순환 FK가 없어졌으므로 테이블을 만들 때 FK를 함께 건다 (C-56의 `ALTER TABLE` 순서는 필요 없음).'),
  ('CONSECUTIVE_PAYMENT_FAIL_CNT','연속 결제 실패 횟수','Consecutive Payment Failure Count','NUMBER(3)','N','0','CK (>= 0)','기준을 넘으면 자동 결제 제한 (46-1, 46-2). 성공하면 0.'),
  ('LAST_PAYMENT_FAILED_AT','최근 결제 실패 일시','Last Payment Failed At',TS,'Y','','',''),
@@ -710,6 +710,111 @@ T.append(dict(
  check=[],
 ))
 
+# ---------------------------------------------------------------- C-188 B (2026-12-02): 회원 테이블을 기본·상세 2개로 나눔
+# 연락처·프로필 13, 로그인·인증 기록 6, 최근 결제수단 1을 상세로 옮긴다. 정의는 위 MBR_MEMBER 자리에 두고 여기서 옮긴다. 확정 표시는 비운다 (C-192 B).
+_DETL = ['MEMBER_NAME_BIRTH_DATE_HASH', 'BIRTH_MONTH_DAY_VAL', 'MOBILE_PHONE_NUMBER_ENC', 'MOBILE_PHONE_NUMBER_HASH', 'MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH',
+         'MOBILE_CARRIER_CD', 'EMAIL_ENC', 'EMAIL_HASH', 'DEFAULT_DELIVERY_ADDRESS_ID', 'GENDER_CD', 'FOREIGNER_YN', 'NICKNAME_NM', 'HASH_KEY_VER',
+         'LAST_LOGIN_AT', 'LAST_LOGIN_CHANNEL_CD', 'EMAIL_VERIFIED_YN', 'EMAIL_VERIFIED_AT', 'LAST_IDENTITY_VERIFIED_AT', 'IDENTITY_REVERIFICATION_REQUIRED_YN',
+         'LAST_PAYMENT_METHOD_TYPE_CD']
+_by = {c[0]: c for c in _m['cols']}
+_m['cols'] = [c for c in _m['cols'] if c[0] not in _DETL]
+assert len(_DETL) == 20 and len(_m['cols']) == 38
+_m['desc'] = ('회원 1명당 1행. 계정 상태, 본인인증 결과(CI 해시·실명·생년월일), 최근 이용 일시, 휴면·탈퇴, 등급, 회원 유형을 담는다. 탈퇴하면 행은 남기고 개인정보를 NULL로 바꾼다 (27-5). '
+              '특수 자격·제재 캐시·구매 실적은 `MBR_MEMBER_ELIGIBILITY`, 결제 설정·환불 계좌·알림·체형은 `MBR_MEMBER_SETTING`(둘 다 회원과 1:1, 2차)으로 나눴다 (C-168 C, 업무 컬럼 114 → 58). '
+              '연락처·프로필, 로그인·인증 기록, 최근 결제수단 유형은 `MBR_MEMBER_DETAIL`(회원과 1:1, 1차)로 나눴다 (C-188 B, 업무 컬럼 58 → 38). 상태별 CHECK가 쓰는 실명·생년월일·CI 해시·최근 이용 일시는 이 테이블에 남았다.')
+_m['delete'] = '상태 코드 (`WITHDRAWN`) + 개인정보 NULL. 물리 삭제 없음. 같은 트랜잭션에서 상세 행(`MBR_MEMBER_DETAIL`)을 지운다 (C-189 B)'
+_m['keep'] = _m['keep'].replace('개인정보는 탈퇴 시 NULL,', '개인정보는 탈퇴 시 NULL(연락처·프로필은 상세 행째 삭제, C-189 B),', 1)
+assert 'C-189 B' in _m['keep']
+_m['idx'] = ['UK `UK_MBR_MEMBER_MEMBER_NO`, `UK_MBR_MEMBER_CI_HASH`, `UK_MBR_MEMBER_ANALYTICS_IDENTIFIER_VAL` (이메일·휴대폰·닉네임 UK는 상세로 옮김, C-188 B)',
+             'IX `IX_MBR_MEMBER_MEMBER_NM` (활동 회원 이름 부분 검색, C-77)', 'IX `IX_MBR_MEMBER_REJOIN_CHECK_CI_HASH` (재가입 신규 혜택 제한 판정, C-100 C)',
+             'IX `IX_MBR_MEMBER_GRADE_ID`, `IX_MBR_MEMBER_LAST_ACTIVITY_AT` (휴면 배치, C-30), `IX_MBR_MEMBER_MEMBER_STATUS_CD`, `IX_MBR_MEMBER_WITHDRAWAL_SCHEDULED_AT` (탈퇴 확정 배치, C-127 A)',
+             'IX `IX_MBR_MEMBER_WITHDRAWAL_ADMIN_USER_ID` (FK 인덱스, C-131 A)']
+_old = '상태가 `WITHDRAWN`이면 `EMAIL_HASH`, `MOBILE_PHONE_NUMBER_HASH`, `CI_HASH`는 NULL (`CI_HASH`는 C-100 C). 조건 컬럼인 상태 코드가 NOT NULL이라 NULL로 통과하지 않는다'
+_ev = '`EMAIL_VERIFIED_YN = Y`이면 `EMAIL_VERIFIED_AT` NOT NULL (C-29)'
+assert _m['check'].count(_old) == 1 and _m['check'].count(_ev) == 1
+_m['check'] = [('상태가 `WITHDRAWN`이면 `CI_HASH` NULL (C-100 C). 조건 컬럼인 상태 코드가 NOT NULL이라 NULL로 통과하지 않는다. '
+                '이메일·휴대폰 해시는 C-188 B로 `MBR_MEMBER_DETAIL`로 옮겨 이 CHECK에서 뺐다. 탈퇴 회원에게 상세 행이 없다는 조건은 탈퇴 확정 트랜잭션과 매일 검증 배치가 지킨다 (C-190 A)')
+               if x == _old else x for x in _m['check'] if x != _ev]
+T.insert(T.index(_m) + 1, dict(
+ t='MBR_MEMBER_DETAIL', ko='회원 연락처·로그인 상세 (회원과 1:1)', en='Member Contact and Login Details (1:1 with Member)',
+ desc=('회원의 연락처·프로필(이메일·휴대폰 암호문과 검색용 해시, 조합 검색 해시 2개, 생일 월일, 통신사, 성별, 내외국인, 닉네임, 기본 배송지, 해시 키 버전), 로그인·인증 기록, 최근 결제수단 유형. '
+       '회원 테이블이 무거워 사람을 알아볼 값과 로그인 기록을 떼어 냈다 (C-188 B, 지시 규칙 5 예외). 상태별 CHECK가 쓰는 실명·생년월일·CI 해시와 등급·회원 유형은 회원 테이블에 남았다. '
+       '행은 가입할 때 회원 행과 같은 트랜잭션에서 만들어 탈퇴 확정 전 회원에게는 항상 있다 (C-171 A와 같은 방식). 이메일 로그인은 이 테이블의 `EMAIL_HASH`로 회원을 찾고 회원 테이블에서 상태를 확인한다. '
+       '기본 배송지 FK가 이 테이블에서 배송지를 가리키므로 회원 ↔ 배송지 순환 FK(C-47)가 없어졌다.'),
+ basis='2, 4, 8, 21, 25, 30, 37, 42, C-188~C-192', pk='회원 PK 공유 (`MEMBER_ID`가 PK 겸 FK, 시퀀스 없음, C-188 B)', cache='-',
+ delete=('탈퇴 신청 즉시 최근 결제수단 유형을 NULL로 바꾸고(47-2), 탈퇴 확정 트랜잭션에서 행을 물리 삭제한다 (C-189 B). 휴면 전환 때는 분리 보관 대상 값을 `SYS_PII_ARCHIVE`로 옮기고 행은 남긴다 (27-3). '
+         '탈퇴 회원에게 행이 없다는 조건은 애플리케이션 처리와 매일 검증 배치가 지킨다 (C-190 A)'),
+ part='없음', keep='탈퇴 확정 때 행 삭제 (C-189 B). 개인정보 보유 공통 컬럼은 두지 않고 회원 행을 따른다 (C-172 A와 같은 방식)', ldel=False, pii=False,
+ cols=[('MEMBER_ID', '상세 소유 회원 식별 번호', 'Member Identifier', ID, 'N', '', 'PK, FK → `MBR_MEMBER`',
+        '회원 PK를 그대로 PK로 쓴다. 회원 1명당 1행이 구조로 보장된다 (C-188 B). 가입할 때 회원 행과 같은 트랜잭션에서 만들고, 탈퇴 확정 때 지운다 (C-189 B).')]
+      + [_un(_by[c]) for c in _DETL],
+ idx=['UK `UK_MBR_MEMBER_DETAIL_EMAIL_HASH`, `UK_MBR_MEMBER_DETAIL_MOBILE_PHONE_NUMBER_HASH`, `UK_MBR_MEMBER_DETAIL_NICKNAME_NM` (회원 테이블에서 옮김, C-188 B)',
+      'IX `IX_MBR_MEMBER_DETAIL_MEMBER_NAME_BIRTH_DATE_HASH` (관리자 이름·생년월일 검색, 휴면 회원 포함)',
+      'IX `IX_MBR_MEMBER_DETAIL_MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH` (고객센터 이름·휴대폰 뒤 4자리 검색)', 'IX `IX_MBR_MEMBER_DETAIL_BIRTH_MONTH_DAY_VAL` (생일 쿠폰)',
+      ('FK `FK_MBR_MEMBER_DETAIL_DEFAULT_DELIVERY_ADDRESS_ID` (`DEFAULT_DELIVERY_ADDRESS_ID`, `MEMBER_ID`) → `MBR_DELIVERY_ADDRESS` (`DELIVERY_ADDRESS_ID`, `MEMBER_ID`), ON DELETE 없음. '
+       'IX `IX_MBR_MEMBER_DETAIL_DEFAULT_DELIVERY_ADDRESS_ID` (`DEFAULT_DELIVERY_ADDRESS_ID`, `MEMBER_ID`): 복합 FK 컬럼 전체를 앞쪽에 두어 배송지 삭제 때 상세 테이블 잠금을 피한다 (C-47, C-55)')],
+ check=[_ev],
+))
+
+# ---------------------------------------------------------------- C-193 B (2026-12-02): 본인인증 로그와 소셜 로그를 외부 인증 연동 로그 하나로 합침
+# 이름 C-196 A, 공용 컬럼 C-197 A. 원래 두 테이블 정의는 위에 두고 여기서 합친다. 두 테이블에 확정 표시가 없어 비울 것이 없다.
+_iv = next(t for t in T if t['t'] == 'MBR_IDENTITY_VERIFICATION_LOG'); _sl = next(t for t in T if t['t'] == 'MBR_SOCIAL_LOGIN_LOG')
+_ivc = {c[0]: c for c in _iv['cols']}; _slc = {c[0]: c for c in _sl['cols']}
+def _md(c, nl=None, df=None, ck=None, add=''):
+    return (c[0], c[1], c[2], c[3], c[4] if nl is None else nl, c[5] if df is None else df, c[6] if ck is None else ck, (c[7] + ' ' + add).strip())
+_IVR = '본인인증 행은 필수, 소셜 행은 NULL (유형 CHECK, C-197 A).'
+_SLR = '소셜 행은 필수, 본인인증 행은 NULL (유형 CHECK, C-197 A).'
+_EA = dict(
+ t='MBR_EXTERNAL_AUTHENTICATION_LOG', ko='회원 외부 인증 연동 로그 (본인인증·소셜)', en='Member External Authentication Log (Identity Verification and Social Login)',
+ desc=('외부 업체와 주고받은 인증 기록. 휴대폰 본인확인·간편인증 업체의 요청·결과(행 유형 `IDENTITY_VERIFICATION`, 선행 결정 13-2)와 소셜 계정 연결, 연결 해제, 제공자 토큰 폐기, 폐기 취소, 소셜 로그인 실패(행 유형 `SOCIAL_LOGIN_EVENT`, C-52 B)를 담는다. '
+       '두 로그는 쓰고 나면 바뀌지 않고 월 파티션·1년 보관이 같아 한 테이블로 합쳤다 (C-193 B, 선행 결정 6-5 B의 업체별 전용 로그를 회원 도메인의 인증 연동 로그 하나로 넓게 적용). '
+       '성공한 일반 로그인은 기록하지 않는다 (8-2 C). 가입 전·비회원 요청과 가입 전 소셜 로그인 실패는 회원 ID가 비어 있을 수 있다. 제공자 토큰 폐기 시도 횟수는 로그인 계정 행의 `PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT`로 센다 (C-194 A). 소셜 이벤트 행은 2차에 쓴다.'),
+ basis='선행 6-5, 13-2, 4-2, 8-2, 28-15, C-52, C-53, C-107~C-109, C-182, C-183, C-193~C-197', pk='대리 PK `SEQ_MBR_EXTERNAL_AUTHENTICATION_LOG`', cache=100,
+ delete='로그: 파티션 제거', part='월 단위 INTERVAL 파티션 (요청·발생 일시 `OCCURRED_AT`)', keep='1년 (28-15, 소셜 이벤트도 같음 C-53 A)', ldel=False, pii=False,
+ cols=[
+  ('EXTERNAL_AUTHENTICATION_LOG_ID', '외부 인증 연동 로그 고유 식별 번호', 'External Authentication Log Unique Identifier', ID, 'N', '', 'PK',
+   '본인인증 요청 1건 또는 소셜 이벤트 1건을 식별하는 대리 키. 가입 진행 쿠키(C-183 A)와 주문 처리 기록의 본인인증 근거(주문 OC-207 C, 값 참조)가 이 값을 가리킨다 (C-193 B, 옛 `IDENTITY_VERIFICATION_LOG_ID`·`SOCIAL_LOGIN_LOG_ID`).'),
+  ('EXTERNAL_AUTHENTICATION_TYPE_CD', '외부 인증 연동 유형 코드', 'External Authentication Type Code', 'VARCHAR2(30)', 'N', '', 'CK (값 목록), CK (테이블 수준)',
+   '행이 본인인증 요청(`IDENTITY_VERIFICATION`)인지 소셜 연결·해제·토큰 폐기·폐기 취소·로그인 실패 이벤트(`SOCIAL_LOGIN_EVENT`)인지. 유형마다 쓰는 컬럼이 정해져 있고 다른 유형의 컬럼은 NULL이다 (C-193 B, C-197 A).'),
+  ('MEMBER_ID', '대상 회원 식별 번호', 'Target Member Identifier') + _md(_ivc['MEMBER_ID'], add='소셜 이벤트는 가입 전 소셜 로그인 실패처럼 회원을 특정할 수 없으면 NULL이고, 제공자 토큰 폐기 취소(C-69)는 옛 회원 ID다.')[3:],
+  ('OCCURRED_AT', '요청·발생 일시', 'Requested or Occurred At', TS, 'N', 'SYSTIMESTAMP', '', '본인인증은 업체에 요청한 시각(옛 `REQUESTED_AT`), 소셜 이벤트는 발생 시각. 파티션 키 (C-197 A).'),
+  ('REQUEST_IP', '요청 IP 주소', 'Request IP Address', 'VARCHAR2(45)', 'Y', '', '', '회원·고객이 요청하면 그 IP. 탈퇴 배치의 제공자 토큰 폐기처럼 서버가 요청하면 NULL (C-197 A).'),
+  ('FAIL_REASON_DESC', '실패 사유', 'Failure Reason Description', 'VARCHAR2(500)', 'Y', '', '', '본인인증은 업체가 준 실패 코드와 메시지(개인정보는 마스킹), 소셜 이벤트는 제공자 메시지나 우리 쪽 실패 사유(개인정보는 넣지 않음) (C-197 A).'),
+  _md(_ivc['VERIFICATION_PURPOSE_CD'], nl='Y', add=_IVR), _md(_ivc['VERIFICATION_METHOD_CD'], nl='Y', add=_IVR), _md(_ivc['EXTERNAL_VENDOR_ID'], nl='Y', add=_IVR),
+  _md(_ivc['VERIFICATION_RESULT_CD'], nl='Y', df='', add=_IVR + ' 기본값 `REQUESTED`는 소셜 행에도 들어가므로 두지 않고 애플리케이션이 요청 때 넣는다.'),
+  _md(_ivc['CI_HASH']), _md(_ivc['COMPLETED_AT']),
+  _md(_ivc['USED_AT'], add='소셜 행은 결과 코드가 NULL이라 이 조건에 걸리지 않는다 (C-197 A).'),
+  _md(_ivc['VENDOR_TRANSACTION_NO'], add='소셜 행은 NULL.'),
+  _md(_slc['LOGIN_TYPE_CD'], nl='Y', add=_SLR), _md(_slc['EXTERNAL_ACCOUNT_IDENTIFIER_VAL'], add='본인인증 행은 NULL.'),
+  _md(_slc['SOCIAL_LOGIN_EVENT_TYPE_CD'], nl='Y', add=_SLR), _md(_slc['SOCIAL_LOGIN_EVENT_RESULT_CD'], nl='Y', add=_SLR), _md(_slc['PROVIDER_ERROR_CD'], add='본인인증 행은 NULL.'),
+ ],
+ idx=['IX `IX_MBR_EXTERNAL_AUTHENTICATION_LOG_MEMBER_ID` (LOCAL)', 'IX `IX_MBR_EXTERNAL_AUTHENTICATION_LOG_VENDOR_TRANSACTION_NO` (LOCAL)',
+      'IX `IX_MBR_EXTERNAL_AUTHENTICATION_LOG_EXTERNAL_ACCOUNT_IDENTIFIER_VAL` (LOCAL, `LOGIN_TYPE_CD` 포함 복합)'],
+ check=[('`EXTERNAL_AUTHENTICATION_TYPE_CD = IDENTITY_VERIFICATION`이면 `VERIFICATION_PURPOSE_CD`, `VERIFICATION_METHOD_CD`, `EXTERNAL_VENDOR_ID`, `VERIFICATION_RESULT_CD` NOT NULL이고 '
+         '`LOGIN_TYPE_CD`, `EXTERNAL_ACCOUNT_IDENTIFIER_VAL`, `SOCIAL_LOGIN_EVENT_TYPE_CD`, `SOCIAL_LOGIN_EVENT_RESULT_CD`, `PROVIDER_ERROR_CD` NULL (C-193 B, C-197 A). 유형 코드는 NOT NULL이라 NULL로 통과하지 않는다'),
+        ('`EXTERNAL_AUTHENTICATION_TYPE_CD = SOCIAL_LOGIN_EVENT`이면 `LOGIN_TYPE_CD`, `SOCIAL_LOGIN_EVENT_TYPE_CD`, `SOCIAL_LOGIN_EVENT_RESULT_CD` NOT NULL이고 '
+         '`VERIFICATION_PURPOSE_CD`, `VERIFICATION_METHOD_CD`, `EXTERNAL_VENDOR_ID`, `VENDOR_TRANSACTION_NO`, `VERIFICATION_RESULT_CD`, `CI_HASH`, `COMPLETED_AT`, `USED_AT` NULL (C-193 B, C-197 A)'),
+        '`VERIFICATION_RESULT_CD = SUCCESS`이면 `CI_HASH`, `COMPLETED_AT` NOT NULL (C-109 A)',
+        '`VERIFICATION_RESULT_CD`가 `FAIL`, `CANCELED`이면 `COMPLETED_AT` NOT NULL, `CI_HASH` NULL (C-109 A)',
+        ('`VERIFICATION_RESULT_CD = REQUESTED`이면 `CI_HASH`, `COMPLETED_AT` NULL (C-109 A). 결과 코드가 NULL인 소셜 행은 위 세 CHECK를 통과하고, 본인인증 행의 결과 코드 필수는 유형 CHECK가 맡는다'),
+        ('`USED_AT` NOT NULL이면 `VERIFICATION_RESULT_CD IS NOT NULL AND VERIFICATION_RESULT_CD = SUCCESS` (C-107 A). 합친 뒤 결과 코드가 NULL일 수 있어 `IS NOT NULL AND`로 고쳐 썼다 (C-197 A, 규칙 4). `USED_AT`이 NULL이면 통과'),
+        '`LOGIN_TYPE_CD`는 `EMAIL`이 아님 (NULL인 본인인증 행은 통과)',
+        '`SOCIAL_LOGIN_EVENT_TYPE_CD = LOGIN`이면 `SOCIAL_LOGIN_EVENT_RESULT_CD = FAIL` (성공한 로그인은 기록하지 않음). 이벤트 유형이 NULL인 본인인증 행은 통과',
+        '`SOCIAL_LOGIN_EVENT_RESULT_CD = FAIL`이면 `PROVIDER_ERROR_CD`와 `FAIL_REASON_DESC` 중 하나 이상 NOT NULL (결과가 NULL인 본인인증 행은 통과)'],
+)
+assert len(_EA['cols']) == 19
+T[T.index(_iv)] = _EA
+T.remove(_sl)
+# C-194 A: 제공자 토큰 폐기 시도 횟수는 로그인 계정 행에서 센다
+_la = next(t for t in T if t['t'] == 'MBR_LOGIN_ACCOUNT')
+_k = [c[0] for c in _la['cols']].index('PROVIDER_REFRESH_TOKEN_ENC') + 1
+_la['cols'].insert(_k, ('PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT', '제공자 토큰 폐기 시도 횟수', 'Provider Token Revocation Attempt Count', 'NUMBER(1)', 'N', '0', 'CK (0~3, 이메일 행은 0)',
+  '탈퇴 확정·소셜 연결 해제로 시작한 제공자 토큰 폐기를 시도한 횟수. 시도할 때마다(성공·실패 모두) 1 늘리고, 성공하거나 3이 되면 결과와 관계없이 행을 지운다 (C-54 B). '
+  '재연결하면 새 행이라 앞 작업의 시도가 섞이지 않는다 (C-194 A). 시도마다 결과는 외부 인증 연동 로그의 소셜 이벤트 행에도 남긴다. 연결 중인 행과 이메일 행은 0.'))
+_la['check'].append('`PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT BETWEEN 0 AND 3`, `LOGIN_TYPE_CD = EMAIL`이면 `PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT = 0` (C-194 A). 시도 횟수는 NOT NULL이라 NULL로 통과하지 않는다')
+_la['desc'] = _la['desc'].replace('소셜 행은 제공자 토큰 폐기를 총 3회까지 시도한 뒤 지운다 (C-54).', '소셜 행은 제공자 토큰 폐기를 총 3회까지 시도한 뒤 지운다 (C-54). 시도 횟수는 이 행이 센다 (C-194 A).')
+assert 'C-194 A' in _la['desc']
+
 # 초기 데이터 (C-163 A, 값은 운영 정책 [가정], 2026-11-23 등급 정책 초안 PDF): 표 아래에 그린다
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',
   ['GRADE_CD', 'GRADE_NM', 'GRADE_ORDER_SN', 'MIN_PURCHASE_CONFIRMED_AMT', 'DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN', '월 쿠폰팩 구성 (참고)'],
@@ -740,6 +845,7 @@ CODES = {
  'DELIVERY_PLACE_CD': [('DOOR','문 앞','Front Door','',1),('SECURITY_OFFICE','경비실','Security Office','',2),('PARCEL_LOCKER','택배함','Parcel Locker','',3),('IN_PERSON','직접 수령','In Person','',4),('OTHER','기타','Other','배송 요청 사항 필수 (C-60)',5)],
  'SOCIAL_LOGIN_EVENT_TYPE_CD': [('LINK','연결','Link','소셜 계정을 회원에 연결 (가입 포함)',1),('UNLINK','연결 해제','Unlink','회원 요청, 탈퇴 확정, 제공자 쪽 해제 통보',2),('TOKEN_REVOKE','제공자 토큰 폐기','Provider Token Revoke','{MBR_LOGIN_ACCOUNT.PROVIDER_REFRESH_TOKEN_ENC}로 제공자 연결 폐기 (C-51)',3),('LOGIN','로그인','Login','실패만 기록',4),('TOKEN_REVOKE_CANCEL','제공자 토큰 폐기 취소','Provider Token Revoke Cancel','폐기 대기 중 같은 소셜 계정으로 재가입해 옛 행을 폐기 없이 지움. 회원 ID는 옛 회원 (C-69)',5)],
  'SOCIAL_LOGIN_EVENT_RESULT_CD': [('SUCCESS','성공','Success','',1),('FAIL','실패','Fail','',2)],
+ 'EXTERNAL_AUTHENTICATION_TYPE_CD': [('IDENTITY_VERIFICATION','본인인증','Identity Verification','휴대폰 본인확인·간편인증 업체 요청·결과 (C-193 B)',1),('SOCIAL_LOGIN_EVENT','소셜 로그인 이벤트','Social Login Event','소셜 연결·해제·제공자 토큰 폐기·폐기 취소·로그인 실패. 2차에 씀 (C-193 B)',2)],
  'VERIFICATION_RESULT_CD': [('REQUESTED','요청','Requested','',1),('SUCCESS','성공','Success','',2),('FAIL','실패','Fail','',3),('CANCELED','고객 취소','Canceled','',4)],
  'CHANGE_REASON_CD (등급 이력)': [('JOIN','가입 첫 등급','Join','',1),('BATCH','월 배치 승급','Batch','',2),('MANUAL','관리자 수동 지정','Manual','',3),('MANUAL_EXPIRED','수동 등급 만료 복귀','Manual Expired','',4),('MERGE','계정 병합','Merge','',5)],
  'RESTRICTION_TYPE_CD': [('ORDER','주문','Order','',1),('COUPON_POINT','쿠폰·적립금 사용','Coupon and Point','',2),('REVIEW','리뷰 작성','Review','',3),('PAYMENT','결제','Payment','',4),('INQUIRY','문의 작성','Inquiry','',5),('ACCOUNT_SUSPENSION','전체 정지','Account Suspension','모든 기능 정지. 기간·사유는 이 제재 행에 두고, 회원 상태 `SUSPENDED`로 반영',6)],

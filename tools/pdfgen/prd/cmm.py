@@ -51,7 +51,8 @@ for x in G:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
     for v in x[6]: CODEID[(x[0], v[0])] = c; c += 1
 LG, LC = g - 1, c - 1
-lg = nxt_block(max(max(v['gid'] for v in MBR_IDS.values()), LG), 1001); lc = nxt_block(max(max(x for v in MBR_IDS.values() for x in v['codes'].values()), LC), 100001)
+# 회원 V6(2026-12-02 C-193 B, 그룹 1161~·값 101081~)는 이 블록 뒤에 넣었으므로 계산에서 뺀다 (cmm/cmm.py PRD_LATE_LAST_G·PRD_LATE_LAST_C)
+lg = nxt_block(max(max(v['gid'] for v in MBR_IDS.values() if v['gid'] < 1141), LG), 1001); lc = nxt_block(max(max(x for v in MBR_IDS.values() for x in v['codes'].values() if x < 101061), LC), 100001)
 NLATE = 0
 for gc0 in PRD_LATE:
     x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1

@@ -262,6 +262,10 @@ def drawio_summary_page():
             x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
             pts = f'<Array as="points"><mxPoint x="{x1 + w1 / 2:.0f}" y="{y1 + h1 + 60:.0f}"/><mxPoint x="{x2 + w2 / 2:.0f}" y="{y1 + h1 + 60:.0f}"/></Array>'
             dash += 'edgeStyle=orthogonalEdgeStyle;'
+        elif (ch, p) == ('MBR_MEMBER_DETAIL', 'MBR_DELIVERY_ADDRESS'):  # C-188 B: 왼쪽 위에서 오른쪽 위로 가는 선은 ADM_USER 상자 위로 돌아간다 (2026-12-02)
+            x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
+            pts = f'<Array as="points"><mxPoint x="{x1 + w1 / 2:.0f}" y="{y1 - 28:.0f}"/><mxPoint x="{x2 + w2 / 2:.0f}" y="{y1 - 28:.0f}"/></Array>'
+            dash += 'edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;entryX=0.5;entryY=0;'
         elif len(pairs[(ch, p)]) > 1:
             assert (ch, p, req) in SPLIT, ('필수 여부가 다른 FK는 SPLIT에 위치를 적는다', ch, p, req)
             extra, lx = SPLIT[(ch, p, req)]
