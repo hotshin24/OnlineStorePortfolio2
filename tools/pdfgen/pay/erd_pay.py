@@ -100,6 +100,7 @@ ROUTE = {
     ('PAY_PAYMENT_PROCESSING', 'PAY_PAYMENT'): ([(650, 795)], 'exitX=1;exitY=0.25;entryX=0.972;entryY=1;'),
     ('PAY_PG_WEBHOOK_INBOX', 'ADM_USER'): ([(1860, 1054), (1860, 858), (2636, 858)], 'exitX=1;exitY=0.25;entryX=0.3;entryY=1;'),
     ('PAY_PAYMENT_PROCESSING', 'ADM_USER'): ([(2780, 829)], 'exitX=1;exitY=0.85;entryX=0.75;entryY=1;'),
+    ('PAY_REFUND_REQUEST', 'PAY_PAYMENT'): ([(272, 930), (272, 498)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.87;', (-0.5, 0)),  # 환불 대상 결제 (PYC-139 A)
     ('PAY_REFUND_REQUEST', 'ORD_ORDER'): ([(240, 944), (240, 470)], 'exitX=0;exitY=0.75;entryX=1;entryY=0.86;', (0.75, -10)),
     ('PAY_REFUND_REQUEST', 'ORD_ORDER_CHANGE_HIST'): ([(110, 914), (110, 670)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.86;', (-0.6, 0)),
     ('PAY_PAYMENT_SUPPLEMENT', 'ORD_ORDER_CHANGE_HIST'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.62;', (0.2, -10)),

@@ -271,6 +271,14 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ('식별', [
   ('REFUND_REQUEST_ID','환불 요청 고유 식별 번호','Refund Request Unique Identifier',ID,'N','','PK',''),
   fk('ORDER_ID','환불 대상 주문 식별 번호','Refunded Order Identifier','ORD_ORDER','N','','참조 파티션 키.'),
+  ('REFUND_REQUEST_KEY_VAL','환불 요청 중복 방지 키','Refund Request Idempotency Key','VARCHAR2(64)','N','','UK',
+   '요청하는 쪽(클레임, 주문 변경, 결제 자동 취소, 운영자 조정)이 원천 업무 키로 만든다. 같은 키로 다시 오면 기존 요청을 돌려주고, '
+   '같은 키인데 주문·대상 결제·수단별 금액이 다르면 충돌 오류를 낸다. 길이는 결제·취소 요청 키와 같다 (PYC-138 A).'),
+  fk('TARGET_PAYMENT_ID','원결제 환불 대상 결제 식별 번호','Target Payment Identifier for Original Payment Refund','PAY_PAYMENT','Y','IX',
+     '원결제 환불 지시 금액이 0보다 크면 NOT NULL, 0이면(적립금·예치금 복원만) NULL (CHECK). 환불 요청 1건은 대상 결제 1건이다. '
+     '원결제와 추가 결제를 함께 환불하면 결제마다 요청을 나눠 만든다. 정상 승인과 이상 승인이 함께 있는 주문도 이 값으로 환불할 결제를 고정한다. '
+     '이 요청의 취소 행 `PAYMENT_ID`는 이 값과 같고, 대상 결제의 주문은 이 요청의 주문과 같다 (애플리케이션 검사 + 매일 검증 배치, PYC-139 A). '
+     '결제와 환불 요청은 모두 주문 참조 파티션이라 FK를 건다 [확인 필요: 21c XE에서 주문 파티션 제거 시험].'),
  ]),
  ('근거', [
   ('CLAIM_ID','근거 클레임 식별 번호','Source Claim Identifier',ID,'Y','','','[확인 필요: 클레임 도메인 테이블이 정해지면 FK]'),
@@ -282,21 +290,58 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ]),
  ('금액·상태', [
   amt('REFUND_TOTAL_AMT','환불 총액','Refund Total Amount',ck='CK (> 0)',d=''),
-  amt('PG_REFUND_AMT','PG 결제 환불 지시 금액','PG Payment Refund Amount',desc='취소 행(PG 취소·계좌 송금·예치금 적립) 합계와 같아야 한다 (5-3 A).'),
+  amt('PG_REFUND_AMT','원결제 환불 지시 금액','Original Payment Refund Instruction Amount',desc='대상 결제에서 돌려줄 금액. PG 취소뿐 아니라 계좌 송금과 예치금 적립 환불도 포함하며, 이 요청의 취소 행 합계와 같아야 한다 (5-3 A). '
+      '주문 때 쓴 예치금을 되돌리는 예치금 복원 지시 금액과는 다르다. 물리명은 그대로 두고 논리명만 바꿨다 (PYC-145 A).'),
   amt('POINT_RESTORE_AMT','적립금 복원 지시 금액','Point Restore Amount'),
   amt('DEPOSIT_RESTORE_AMT','예치금 복원 지시 금액','Deposit Restore Amount'),
-  cd('REFUND_REQUEST_STATUS_CD','환불 요청 상태 코드','Refund Request Status Code',desc='요청 → 처리 중 → 완료 / 일부 실패 (1-3 A).'),
+  cd('REFUND_REQUEST_STATUS_CD','환불 요청 상태 코드','Refund Request Status Code',desc='요청 → 처리 중 → 완료 / 실패 / 일부 실패, 어느 단계에서든 보류로 갈 수 있다 (1-3 A, PYC-140 A).'),
+  amt('PAYMENT_REFUND_COMPLETED_AMT','원결제 환불 완료 누계','Original Payment Refund Completed Amount',ck='CK (0 ~ 원결제 환불 지시 금액)',
+      desc='이 요청의 취소 행이 완료될 때 같은 트랜잭션에서 더한다 (취소 행 완료 전이 때만 더하므로 같은 응답을 다시 받아도 늘지 않는다). 결과 불명 금액은 넣지 않는다 (PYC-143 A).'),
+  amt('POINT_RESTORE_COMPLETED_AMT','적립금 복원 완료 누계','Point Restore Completed Amount',ck='CK (0 ~ 적립금 복원 지시 금액)',
+      desc='이 요청을 가리키는 적립금 원장 복원이 확정될 때 같은 트랜잭션에서 더한다. 구매 적립 회수는 넣지 않는다 (PYC-143 A).'),
+  amt('DEPOSIT_RESTORE_COMPLETED_AMT','예치금 복원 완료 누계','Deposit Restore Completed Amount',ck='CK (0 ~ 예치금 복원 지시 금액)',
+      desc='주문 때 쓴 예치금의 복원이 확정될 때 더한다. 원결제를 예치금으로 받은 환불은 원결제 환불 완료 누계에만 넣는다 (PYC-143 A).'),
+  ('REFUND_STATUS_CHANGED_AT','환불 요청 상태 변경 일시','Refund Request Status Changed At',TS,'N','SYSTIMESTAMP','',
+   '생성과 상태가 바뀔 때만 고친다. 메모 수정 등으로 바뀌는 `UPDATED_AT`과 달리 한 상태에 머문 시간을 잰다 (PYC-146 A).'),
   ('REQUESTED_AT','환불 요청 일시','Refund Requested At',TS,'N','SYSTIMESTAMP','',''),
   ('COMPLETED_AT','환불 완료 일시','Refund Completed At',TS,'Y','','',''),
  ]),
+ ('처리 일정·보류', [
+  ('NEXT_PROCESS_AT','환불 요청 다음 처리 예정 일시','Refund Request Next Process At',TS,'Y','','IX (함수 기반)',
+   '접수 때 접수 시각으로 채운다. 처리기가 요청을 잡을 때 선점 기한(지금 + 정책값)으로 미뤄, 취소 행을 만들기 전에 멈춘 요청을 다시 찾는다. '
+   '취소 행이 생긴 뒤의 재시도 일정은 취소 행의 다음 재시도 일시가 맡는다. 보류·완료·실패·일부 실패면 NULL, 요청이면 NOT NULL (CHECK, PYC-142 A, PYC-129 B와 같은 방식).'),
+  ('PROCESS_STARTED_AT','환불 최초 처리 시작 일시','Refund First Process Started At',TS,'Y','','',
+   '처리기가 처음 잡은 시각. 다시 처리해도 처음 값을 남겨 접수 대기 시간을 잰다. 시작 전이면 NULL (PYC-142 A).'),
+  cd('REFUND_HOLD_REASON_CD','환불 요청 보류 사유 코드','Refund Request Hold Reason Code','Y','상태가 보류이면 NOT NULL, 아니면 NULL (CHECK). 보류를 풀면 비운다 (PYC-141 A).',30),
+  ('REFUND_HOLD_STARTED_AT','현재 환불 보류 시작 일시','Current Refund Hold Started At',TS,'Y','','',
+   '상태가 보류이면 NOT NULL, 아니면 NULL (CHECK). 같은 보류를 다시 점검해도 처음 시각을 유지한다. 계좌 요청 뒤 경과 일수로 재안내 대상을 고른다 (PYC-141 A).'),
+ ]),
+ ('환급 기한', [
+  ('REFUND_BASE_DT','환불 요청 환급 기산 일자','Refund Request Refund Base Date','DATE','Y','','',
+   '법정 환급 기한의 기산일. 이 요청이 원본이고 취소 상세는 만들 때 복사한다. 기산일을 모르면 계산해 채우지 않고 NULL + 보류 사유 기산일 미확정으로 둔다 '
+   '(5-8 A 변경, PYC-144 A). 결품 환불의 기산일은 [확인 필요: 법무, 결제일과 결품 확인일 중 무엇인지].'),
+  ('REFUND_DUE_DT','환불 요청 법정 환급 기한 일자','Refund Request Statutory Refund Due Date','DATE','Y','','IX (함수 기반)',
+   '기산일에서 영업일 달력으로 계산한다 (주문 1-8 A). 기산일이 없으면 NULL, 있으면 기한 >= 기산일 (CHECK). 취소 행을 만들기 전에 채워, 계좌를 기다리는 요청도 기한 임박 목록에 나오게 한다 (PYC-144 A).'),
+ ]),
  ],
- idx=['IX `IX_PAY_REFUND_REQUEST_ORDER_ID` (FK, LOCAL), `IX_PAY_REFUND_REQUEST_CLAIM_ID`, `IX_PAY_REFUND_REQUEST_ORDER_CHANGE_HIST_ID` (FK)',
+ idx=['IX `IX_PAY_REFUND_REQUEST_ORDER_ID` (FK, LOCAL), `IX_PAY_REFUND_REQUEST_CLAIM_ID`, `IX_PAY_REFUND_REQUEST_ORDER_CHANGE_HIST_ID` (FK), `IX_PAY_REFUND_REQUEST_TARGET_PAYMENT_ID` (FK, LOCAL)',
+      'UK `UK_PAY_REFUND_REQUEST_REFUND_REQUEST_KEY_VAL` GLOBAL (PYC-138 A)',
       'UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID` GLOBAL. 단일 컬럼 UK는 NULL 행을 색인하지 않아 결품 환불 행에만 걸린다. 같은 결품 통지가 다시 오면 UK 위반으로 알고 기존 요청을 쓴다 (PYC-103 B)',
-      'IX 처리 대상 (함수 기반: 상태 `REQUESTED`·`PROCESSING`·`PARTIALLY_FAILED`인 행만)'],
+      'IX `IX_PAY_REFUND_REQUEST_NEXT_PROCESS_AT` (함수 기반: `NEXT_PROCESS_AT`이 있는 행만). 처리기는 이 값이 지난 행을 잠그고 선점 기한으로 미룬다 (PYC-142 A, 상태 기준 처리 대상 인덱스를 바꿈)',
+      'IX `IX_PAY_REFUND_REQUEST_HOLD_REASON_CD` (함수 기반: 보류 행만, 사유별 운영 목록, PYC-141 A), `IX_PAY_REFUND_REQUEST_REFUND_DUE_DT` (함수 기반: 완료·실패가 아닌 행만, 기한 임박 감시, PYC-144 A)',
+      'IX 예외 수동 처리 (함수 기반: 상태 `PARTIALLY_FAILED`인 행만)'],
  check=['근거는 `CLAIM_ID`, `ORDER_CHANGE_HIST_ID`, `PAYMENT_REFUND_REASON_CD` 중 정확히 하나 (1-3 A, 선행 6)',
         '사유 피킹 결품 환불 ⇔ 근거 출고 요청 상품 있음: `(PAYMENT_REFUND_REASON_CD = \'OUT_OF_STOCK_REFUND\' AND SHIPMENT_REQUEST_ITEM_ID IS NOT NULL) OR (SHIPMENT_REQUEST_ITEM_ID IS NULL AND (PAYMENT_REFUND_REASON_CD IS NULL OR PAYMENT_REFUND_REASON_CD <> \'OUT_OF_STOCK_REFUND\'))`. 사유가 NULL(클레임·주문 변경 근거)이면 출고 요청 상품도 NULL이어야 통과한다 (PYC-103 B)',
         '`PG_REFUND_AMT + POINT_RESTORE_AMT + DEPOSIT_RESTORE_AMT = REFUND_TOTAL_AMT` (5-3 A)',
-        '상태 `COMPLETED`이면 `COMPLETED_AT` NOT NULL'])
+        '원결제 환불 지시 금액 > 0 ⇔ 대상 결제 있음: `(PG_REFUND_AMT > 0 AND TARGET_PAYMENT_ID IS NOT NULL) OR (PG_REFUND_AMT = 0 AND TARGET_PAYMENT_ID IS NULL)`. 금액은 NOT NULL이라 NULL 비교가 없다 (PYC-139 A)',
+        '완료 누계는 0 이상 각 지시 금액 이하: `PAYMENT_REFUND_COMPLETED_AMT BETWEEN 0 AND PG_REFUND_AMT AND POINT_RESTORE_COMPLETED_AMT BETWEEN 0 AND POINT_RESTORE_AMT AND DEPOSIT_RESTORE_COMPLETED_AMT BETWEEN 0 AND DEPOSIT_RESTORE_AMT` (모두 NOT NULL, PYC-143 A)',
+        '완료 ⇔ 세 수단 모두 지시 = 완료: `(REFUND_REQUEST_STATUS_CD = \'COMPLETED\' AND COMPLETED_AT IS NOT NULL AND PAYMENT_REFUND_COMPLETED_AMT = PG_REFUND_AMT AND POINT_RESTORE_COMPLETED_AMT = POINT_RESTORE_AMT AND DEPOSIT_RESTORE_COMPLETED_AMT = DEPOSIT_RESTORE_AMT) '
+        'OR (REFUND_REQUEST_STATUS_CD <> \'COMPLETED\' AND COMPLETED_AT IS NULL AND PAYMENT_REFUND_COMPLETED_AMT + POINT_RESTORE_COMPLETED_AMT + DEPOSIT_RESTORE_COMPLETED_AMT < REFUND_TOTAL_AMT)`. '
+        '세 누계가 다 차면 같은 문장에서 완료로 바꾼다. 원천과 누계가 어긋나면 누계를 원천 기준으로 고친 뒤 보류(금액 대사 필요)로 둔다 (PYC-143 A, 1-3 A의 "완료이면 완료 일시" CHECK를 넓힘)',
+        '실패이면 완료 누계 3개가 모두 0 (PYC-140 A)',
+        '보류 ⇔ 보류 사유와 보류 시작 일시가 모두 있음: `(REFUND_REQUEST_STATUS_CD = \'ON_HOLD\' AND REFUND_HOLD_REASON_CD IS NOT NULL AND REFUND_HOLD_STARTED_AT IS NOT NULL) OR (REFUND_REQUEST_STATUS_CD <> \'ON_HOLD\' AND REFUND_HOLD_REASON_CD IS NULL AND REFUND_HOLD_STARTED_AT IS NULL)` (PYC-141 A)',
+        '다음 처리 예정 일시: 상태 `REQUESTED`이면 NOT NULL, `ON_HOLD`·`COMPLETED`·`FAILED`·`PARTIALLY_FAILED`이면 NULL, `PROCESSING`은 둘 다 허용 (취소 행 결과를 기다리는 중이면 NULL) (PYC-142 A)',
+        '환급 기한: `REFUND_DUE_DT IS NULL OR (REFUND_BASE_DT IS NOT NULL AND REFUND_DUE_DT >= REFUND_BASE_DT)`. 기한이 NULL이면 통과, 기한이 있는데 기산일이 NULL이면 막는다 (PYC-144 A)'])
 
 table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·차지백 포함)', en='Payment Cancellation',
  desc='결제 1건의 취소·환불 1회당 1행. PG 취소뿐 아니라 계좌 송금, 예치금 적립, PG 관리자 화면 취소 들여오기, 차지백 인용도 같은 행으로 남긴다.',
@@ -363,8 +408,8 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   ('DEPOSIT_CREDIT_CONSENTED_AT','예치금 환불 동의 일시','Deposit Credit Consent At',TS,'Y','','','환불 방법이 예치금이면 NOT NULL (5-5 A, 4-4 A).'),
  ]),
  ('환불 기한', [
-  ('REFUND_BASE_DT','환급 기산 일자','Refund Base Date','DATE','Y','','','법정 3영업일의 기산일 (5-8 A, 전자상거래법 18조).'),
-  ('REFUND_DUE_DT','법정 환급 기한 일자','Statutory Refund Due Date','DATE','Y','','','영업일 달력으로 계산 (주문 1-8 A).'),
+  ('REFUND_BASE_DT','환급 기산 일자','Refund Base Date','DATE','Y','','','법정 3영업일의 기산일 (5-8 A, 전자상거래법 18조). 취소 행을 만들 때 환불 요청의 환급 기산 일자를 복사한다 (PYC-144 A).'),
+  ('REFUND_DUE_DT','법정 환급 기한 일자','Statutory Refund Due Date','DATE','Y','','','영업일 달력으로 계산 (주문 1-8 A). 취소 행을 만들 때 환불 요청의 기한을 복사한다 (PYC-144 A).'),
   ('REFUND_FULFILLED_AT','환급 이행 일시','Refund Fulfilled At',TS,'Y','','',''),
   ('REFUND_DELAY_DAYS_CNT','환급 지연 일수','Refund Delay Days Count','NUMBER(5)','Y','','CK (>= 0)','이행할 때 기록. 지연배상금은 클레임 도메인이 계산한다 (5-8 A).'),
   yn('CUSTOMER_CAUSED_DELAY_YN','고객 사유 지연 여부','Customer-Caused Delay Flag','N','[확인 필요: 법무, 고객 사유 지연의 범위]'),
@@ -1051,7 +1096,14 @@ CODES = {
  'CASH_RECEIPT_ISSUE_ROUTE_CD': vals(('PG_AGENT','PG 대행 발급','PG Agent',''),('MERCHANT_DIRECT','자사 직접 발급','Merchant Direct','')),
  'PAYMENT_REFUND_REASON_CD': vals(('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A. 가상계좌 금액 불일치 입금의 환불도 이 값 (PYC-71 A)'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('CHARGEBACK','차지백 인용','Chargeback Accepted','9-3 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),
    ('OUT_OF_STOCK_REFUND','피킹 결품 환불','Picking Shortage Refund','결품 출고 요청 상품 하나당 하나. `SHIPMENT_REQUEST_ITEM_ID` 필수 (PYC-103 B, 주문 OC-193 B)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
- 'REFUND_REQUEST_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('PROCESSING','처리 중','Processing',''),('COMPLETED','완료','Completed',''),('PARTIALLY_FAILED','일부 실패','Partially Failed','예외 수동 처리')),
+ 'REFUND_REQUEST_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('PROCESSING','처리 중','Processing',''),('COMPLETED','완료','Completed','세 수단 모두 지시 금액 = 완료 누계 (PYC-143 A)'),
+   ('PARTIALLY_FAILED','일부 실패','Partially Failed','일부 이행이 확인됐고 남은 지급 경로가 실패해 사람이 처리해야 함. 예외 수동 처리 (PYC-140 A로 뜻을 좁힘)'),
+   ('ON_HOLD','보류','On Hold','계좌 미확보, 실행 결과 미확정 등으로 다음 조치를 진행할 수 없음. 보류 사유·시작 일시 필수 (PYC-140 A)'),
+   ('FAILED','실패','Failed','완료된 환불·복원 금액이 0이고 실행 결과를 확인한 뒤 최종 실패로 닫음. 일시 오류·결과 불명은 넣지 않음 (PYC-140 A)')),
+ 'REFUND_HOLD_REASON_CD': vals(('ACCOUNT_REQUIRED','환불 계좌 필요','Refund Account Required','PG 취소가 안 되고 송금할 계좌가 아직 없음'),
+   ('EXECUTION_UNKNOWN','실행 결과 확인 대기','Execution Result Unknown','PG 취소나 송금의 실행 여부가 미확정. 새로 보내지 않고 기존 실행 결과를 먼저 조회'),
+   ('DUE_BASE_UNCONFIRMED','환급 기산일 미확정','Refund Base Date Unconfirmed','기한 적용 대상인데 기산일을 정하지 못해 운영 확인 필요 (PYC-144 A)'),
+   ('RECONCILIATION_REQUIRED','금액 대사 필요','Reconciliation Required','취소 행·원장 원천과 완료 누계가 맞지 않아 추가 실행을 멈춤 (PYC-143 A)')),
  'ADDITIONAL_PAYMENT_REASON_CD': vals(('EXCHANGE_SHIPPING_FEE','교환 배송비','Exchange Shipping Fee',''),('REMOTE_AREA_FEE','도서산간 추가 배송비','Remote Area Fee',''),('OVER_REFUND_RECOVERY','과다 환불 회수','Over-Refund Recovery','5-7 A')),
  'PAYMENT_CANCEL_REASON_CD': vals(('CLAIM_REFUND','클레임 환불','Claim Refund','CLAIM_ID 필수'),('ORDER_CHANGE_ADJUSTMENT','주문 변경 차액','Order Change Adjustment','ORDER_CHANGE_HIST_ID 필수'),
    ('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),
@@ -1414,3 +1466,10 @@ TABLE_GROUPS[0] = (TABLE_GROUPS[0][0], [x for x in TABLE_GROUPS[0][1] if x != 'P
 _tg = TABLE_GROUPS[0][1]; _tg.insert(_tg.index('PAY_PAYMENT_CANCEL') + 1, 'PAY_PAYMENT_CANCEL_DETAIL')
 PG_SOURCED = {(('PAY_PAYMENT_CANCEL_DETAIL' if c in _CANCEL_DC else t) if t == 'PAY_PAYMENT_CANCEL' else t, c) for t, c in PG_SOURCED}
 PHASE['PAY_PAYMENT_CANCEL_DETAIL'] = '1차'
+
+# =========================================================== 값 행 펼치기 (PYC-137 B, 2026-12-02)
+# 값 목록 재사용 컬럼(PYC-51 A)과 같은 이름 코드 컬럼(PYC-86 A)도 참조 행으로 접지 않고 값 행을 펼친다.
+# 재사용 그룹 표시(`REUSE`)는 그대로 두어 코드 그룹 수에서 빼고, 설명에 원래 컬럼과 값 목록 CK를 함께 고친다고 적는다.
+REUSE_ORIGIN = dict(REUSE_NO_ROWS)
+REUSE_NO_ROWS = {}
+SAME_NAME_FOLD = False
