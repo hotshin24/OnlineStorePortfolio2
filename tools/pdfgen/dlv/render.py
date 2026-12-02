@@ -87,7 +87,7 @@ for i, t in enumerate(T, 1):
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
-META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-27 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-%d) 기준' % NDC
+META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-12-02 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-%d) 기준' % NDC
 body = ('<h1>배송 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'

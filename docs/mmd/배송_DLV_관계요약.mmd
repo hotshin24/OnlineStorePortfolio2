@@ -1,7 +1,7 @@
 ---
 title: 배송 도메인 (DLV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-11-28). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 정정 대상)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-02). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 정정 대상)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 상품·시스템·창고 (모두 후보)
 erDiagram
@@ -45,10 +45,12 @@ erDiagram
     DLV_WAYBILL_ACCIDENT |o--o{ DLV_SHIPMENT_REQUEST : "SOURCE_WAYBILL_ACCIDENT_ID"
     DLV_WAYBILL |o--o{ DLV_SHIPMENT_REQUEST : "SOURCE_WAYBILL_ID"
     DLV_SHIPMENT_REQUEST |o--o{ DLV_SHIPMENT_REQUEST : "PRECEDING_PICKUP_REQUEST_ID"
+    WMS_WAREHOUSE ||--o{ DLV_SHIPMENT_REQUEST : "WAREHOUSE_ID"
     DLV_SHIPMENT_REQUEST ||--o{ DLV_SHIPMENT_REQUEST_ITEM : "SHIPMENT_REQUEST_ID"
     DLV_WAYBILL_ITEM |o--o{ DLV_SHIPMENT_REQUEST_ITEM : "ORIGINAL_WAYBILL_ID"
     PRD_SKU |o--o{ DLV_SHIPMENT_REQUEST_ITEM : "SKU_ID"
     DLV_REMOTE_AREA_POSTCODE |o--o{ DLV_SHIPMENT : "REMOTE_AREA_POSTCODE_ID"
+    WMS_WAREHOUSE ||--o{ DLV_SHIPMENT : "WAREHOUSE_ID"
     DLV_SHIPMENT ||--o{ DLV_WAYBILL : "SHIPMENT_ID"
     SYS_EXTERNAL_VENDOR ||--o{ DLV_WAYBILL : "EXTERNAL_VENDOR_ID"
     DLV_WAYBILL |o--o{ DLV_WAYBILL : "REISSUED_FROM_WAYBILL_ID"
@@ -61,6 +63,4 @@ erDiagram
     DLV_SHIPMENT |o--o{ DLV_STATUS_HIST : "SHIPMENT_ID"
     SYS_EXTERNAL_VENDOR ||--o{ DLV_COURIER_RATE : "EXTERNAL_VENDOR_ID"
     %% ---- FK 예정 참조
-    WMS_WAREHOUSE |o..o{ DLV_SHIPMENT_REQUEST : "WAREHOUSE_ID (FK 예정)"
-    WMS_WAREHOUSE |o..o{ DLV_SHIPMENT : "WAREHOUSE_ID (FK 예정)"
     WMS_FREEBIE_ITEM |o..o{ DLV_SHIPMENT_REQUEST_ITEM : "FREEBIE_ITEM_ID (FK 예정)"

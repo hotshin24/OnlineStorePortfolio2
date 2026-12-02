@@ -28,7 +28,7 @@ for t in O.T:
         pks = [x for x in _cols(t) if re.search(r'\bPK\d*\b', x[6])]
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
-REF = [('DLV_SHIPMENT_REQUEST', 'WAREHOUSE_ID', 'WMS_WAREHOUSE'), ('DLV_SHIPMENT', 'WAREHOUSE_ID', 'WMS_WAREHOUSE'), ('DLV_SHIPMENT_REQUEST_ITEM', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM')]
+REF = [('DLV_SHIPMENT_REQUEST_ITEM', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM')]  # 창고는 DC-66 A로 FK (WMS_WAREHOUSE 1차)
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
