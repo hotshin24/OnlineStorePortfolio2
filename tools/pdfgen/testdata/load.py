@@ -1,4 +1,4 @@
-# 회원·상품·주문·결제 data.py를 읽어 테이블별 전체 컬럼(업무 + 공통) 목록과 코드 값을 만든다.
+# 회원·상품·주문·결제·재고 data.py를 읽어 테이블별 전체 컬럼(업무 + 공통) 목록과 코드 값을 만든다.
 # 정의서와 같은 순서: 규칙 8 그룹 순서 → 개인정보 보유 4 → 시스템 6 → 논리 삭제 3.
 import os, sys, importlib.util
 
@@ -11,7 +11,7 @@ DEL = [('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'VARCHAR2(20)', 
        ('DELETED_AT', '논리 삭제 일시', TS, 'Y', '', '')]
 PII = [('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'VARCHAR2(30)', 'Y', '', ''), ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'DATE', 'Y', '', ''),
        ('PII_RETENTION_END_DT', '개인정보 파기 예정 일자', 'DATE', 'Y', '', ''), ('PII_PURGED_AT', '개인정보 파기 완료 일시', TS, 'Y', '', '')]
-DOMAINS = [('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay')]
+DOMAINS = [('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('재고', 'inv')]  # 재고는 2026-12-02 사용자 지시로 추가
 
 
 def _mod(d, name):
