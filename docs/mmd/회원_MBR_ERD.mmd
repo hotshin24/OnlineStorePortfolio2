@@ -3,7 +3,7 @@ title: 회원 도메인 (MBR) ERD
 ---
 %% 생성: tools/pdfgen/erd/erd.py (2026-12-02). 단일 출처는 tools/pdfgen/cols/data.py
 %% 테이블 25개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
-%% 다른 도메인 테이블(ADM_USER, PRD_CATEGORY, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
+%% 다른 도메인 테이블(ADM_USER, PRD_CATEGORY, PRD_PRICE_HIST, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
 erDiagram
     %% ---- 가입·계정
@@ -232,9 +232,38 @@ erDiagram
         NUMBER(2) BOTTOM_SIZE_ADJUSTMENT_VAL "하의 사이즈 추천 보정 값 (사이즈 단계)"
     }
     MBR_WISHLIST_ITEM["MBR_WISHLIST_ITEM 회원 위시리스트 상품"] {
-        NUMBER(19) MEMBER_ID PK, FK "위시리스트 소유 회원 식별 번호"
-        NUMBER(19) STYLE_COLOR_ID PK, FK "찜한 스타일 컬러 식별 번호"
+        NUMBER(19) WISHLIST_ITEM_ID PK "위시리스트 찜 건 고유 식별 번호"
+        NUMBER(19) MEMBER_ID FK, UK "위시리스트 소유 회원 식별 번호"
+        NUMBER(19) STYLE_COLOR_ID FK, UK "찜한 스타일 컬러 식별 번호"
+        TIMESTAMP WISHLISTED_AT "찜한 일시"
+        VARCHAR2(30) WISHLIST_SOURCE_CD "찜 등록 화면 코드"
+        VARCHAR2(20) WISHLIST_CHANNEL_CD "찜 등록 판매 채널 코드 · NULL 허용"
+        CHAR(1) GUEST_IMPORTED_YN "비회원 찜 이관 여부"
+        NUMBER(19) SOURCE_EXHIBITION_ID "찜한 기획전 식별 번호 · NULL 허용"
+        NUMBER(19) PREFERRED_SKU_ID FK "관심 사이즈 SKU 식별 번호 · NULL 허용"
         NUMBER(15) WISHLISTED_SALE_PRICE_AMT "찜할 당시 판매 가격 (원화) · NULL 허용"
+        NUMBER(19) WISHLISTED_PRICE_HIST_ID FK "찜할 당시 적용 판매가 이력 식별 번호 · NULL 허용"
+        NUMBER(15) TARGET_PRICE_AMT "구매 희망 판매가 (원화) · NULL 허용"
+        CHAR(1) PRICE_DROP_NOTIFICATION_YN "이 상품 가격 인하 알림 수신 여부"
+        TIMESTAMP PRICE_DROP_NOTIFIED_AT "가격 인하 알림 최근 발송 일시 · NULL 허용"
+        NUMBER(15) PRICE_DROP_NOTIFIED_PRICE_AMT "가격 인하 알림에 보여 준 판매가 (원화) · NULL 허용"
+        TIMESTAMP PRICE_DROP_NOTICE_CLICKED_AT "가격 인하 알림 클릭 일시 · NULL 허용"
+        NUMBER(9) POST_WISHLIST_VIEW_30D_CNT "찜 이후 최근 30일 상품 조회 수 · NULL 허용"
+        NUMBER(2) POST_WISHLIST_VIEW_DAY_30D_CNT "찜 이후 최근 30일 조회한 날짜 수 · NULL 허용"
+        TIMESTAMP POST_WISHLIST_LAST_VIEWED_AT "찜 이후 마지막 상품 조회 일시 · NULL 허용"
+        NUMBER(9) POST_WISHLIST_CART_ADD_30D_CNT "찜 이후 최근 30일 장바구니 담기 횟수 · NULL 허용"
+        TIMESTAMP POST_WISHLIST_LAST_CART_ADDED_AT "찜 이후 마지막 장바구니 담기 일시 · NULL 허용"
+        TIMESTAMP POST_WISHLIST_LAST_ORDERED_AT "찜 이후 같은 상품 마지막 결제 일시 · NULL 허용"
+        TIMESTAMP FEATURE_WINDOW_START_AT "행동 관측 시작 일시 · NULL 허용"
+        TIMESTAMP FEATURE_WINDOW_END_AT "예측 입력 기준 일시 · NULL 허용"
+        VARCHAR2(30) FEATURE_DEFINITION_VER "예측 입력 집계 규칙 버전 · NULL 허용"
+        NUMBER(15) FEATURE_SALE_PRICE_AMT "예측 기준 시점 판매가 (원화) · NULL 허용"
+        NUMBER(7) FEATURE_ORDERABLE_SKU_CNT "예측 기준 시점 주문 가능 사이즈 수 · NULL 허용"
+        NUMBER(8) FEATURE_PREFERRED_SKU_ORDERABLE_QTY "예측 기준 시점 관심 사이즈 주문 가능 수량 · NULL 허용"
+        NUMBER PURCHASE_PROBABILITY_30D_RT "향후 30일 구매 확률 (퍼센트) · NUMBER(5,2) · NULL 허용"
+        VARCHAR2(50) PREDICTION_MODEL_VER "구매 예측 모델 버전 · NULL 허용"
+        TIMESTAMP PREDICTION_CALCULATED_AT "구매 예측 계산 일시 · NULL 허용"
+        NUMBER(19) PREDICTION_BATCH_RUN_ID "구매 예측 배치 실행 식별 번호 · NULL 허용"
     }
     MBR_RESTOCK_NOTIFICATION_REQUEST["MBR_RESTOCK_NOTIFICATION_REQUEST 회원 재입고 알림 신청"] {
         NUMBER(19) MEMBER_ID PK, FK "신청 회원 식별 번호"
@@ -406,6 +435,8 @@ erDiagram
     }
     PRD_CATEGORY["PRD_CATEGORY (상품 도메인, 후보)"] {
     }
+    PRD_PRICE_HIST["PRD_PRICE_HIST (상품 도메인, 후보)"] {
+    }
     PRD_SKU["PRD_SKU (상품 도메인, 후보)"] {
     }
     PRD_STYLE_COLOR["PRD_STYLE_COLOR (상품 도메인, 후보)"] {
@@ -443,6 +474,8 @@ erDiagram
     MBR_MEMBER ||--o{ MBR_DELIVERY_ADDRESS : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_WISHLIST_ITEM : "MEMBER_ID"
     PRD_STYLE_COLOR ||--o{ MBR_WISHLIST_ITEM : "STYLE_COLOR_ID"
+    PRD_SKU |o--o{ MBR_WISHLIST_ITEM : "PREFERRED_SKU_ID"
+    PRD_PRICE_HIST |o--o{ MBR_WISHLIST_ITEM : "WISHLISTED_PRICE_HIST_ID"
     MBR_MEMBER ||--o{ MBR_RESTOCK_NOTIFICATION_REQUEST : "MEMBER_ID"
     PRD_SKU ||--o{ MBR_RESTOCK_NOTIFICATION_REQUEST : "SKU_ID"
     MBR_MEMBER ||--o{ MBR_RECENTLY_VIEWED_ITEM : "MEMBER_ID"

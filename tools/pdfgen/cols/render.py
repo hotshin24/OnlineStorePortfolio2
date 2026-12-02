@@ -193,7 +193,7 @@ body = (f'<h1>회원 도메인 테이블 이름 (확정){SUF}</h1>'
         f'<div class="box">' + (f'1차 판: 회원 테이블 {len(_ALLT)}개 중 차수가 1차인 {len(T)}개만 담았다 (1차 범위, 2026-11-28). 전체는 <code>회원_테이블이름_확정.pdf</code>.<br>' if P1 else '') + f'물리명 {len(_ALLT)}개 중 {len(_ALLT)-4}개는 확정했다. 2026-11-24 상품 도메인에서 추가한 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, 2026-12-02 회원 테이블에서 나눈 <code>MBR_MEMBER_DETAIL</code>(C-188 B, C-191 A), 본인인증 로그와 소셜 로그를 합친 <code>MBR_EXTERNAL_AUTHENTICATION_LOG</code>(C-193 B, C-196 A), 리프레시 토큰과 기기를 합친 <code>MBR_DEVICE_SESSION</code>(C-205 A, C-206 A)은 이름이 후보다. 논리명(한글, 괄호에 영문)과 설명은 이 문서에서 처음 제안하는 것이라 아직 후보다. '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블은 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
-B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','MBR_DELIVERY_ADDRESS'),('B-3','위시리스트','B','MBR_WISHLIST_ITEM'),
+B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','MBR_DELIVERY_ADDRESS'),('B-3','위시리스트 (2026-12-02 C-212 A로 대리 PK)','B','MBR_WISHLIST_ITEM'),
      ('B-4','최근 본 상품','B','MBR_RECENTLY_VIEWED_ITEM'),('B-5','저장 결제수단','B','MBR_SAVED_PAYMENT_METHOD'),('B-6','제재','A','MBR_SANCTION'),
      ('B-7','외부 광고 전송 이력','C (재확인 C)','MBR_ADVERTISING_PLATFORM_SHARE_HIST'),('B-8','회원-태그 매핑','A','MBR_MEMBER_TAG'),
      ('B-9','임직원 할인 한도','B','MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),('B-10','등급 이력','B','MBR_MEMBER_GRADE_CHANGE_HIST'),
@@ -212,7 +212,7 @@ B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','
 body += '<h2>이름 결정 기록</h2><table><tr><th>질문</th><th>대상</th><th>선택</th><th>확정 이름</th></tr>' + ''.join(
     f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td class="p">{d}</td></tr>' for a, b, c, d in B) + '</table>'
 body += ('<h2>공통 사항</h2><ul><li>모든 이름은 128바이트 이내. 가장 긴 것은 <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code>(34바이트), <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>(35바이트).</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_WISHLIST_ITEM</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C), <code>MBR_MEMBER_DETAIL</code>(C-188 B)은 시퀀스 없음.</li>'
+         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C), <code>MBR_MEMBER_DETAIL</code>(C-188 B)은 시퀀스 없음.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹도 그룹 안도 중요도 순이다 (8-C A, 2026-11-30 C-122 A로 다시 정렬, 그룹 구성과 순서는 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li><li>B-7 C는 PK 컬럼 이름에 약어 <code>AD</code>가 들어가 재확인했고, 풀어 쓴 C로 확정.</li></ul>')
 open(os.path.join(OUT, f'names{FS}.html'), 'w').write(page('회원 도메인 테이블 이름', body))
 

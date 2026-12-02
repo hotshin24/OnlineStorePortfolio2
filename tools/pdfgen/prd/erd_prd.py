@@ -95,6 +95,7 @@ ROUTE = {
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
     ('PRD_PRICE_HIST', 'PRD_STYLE_COLOR'): ([], '', (0.5, 0)),
+    ('MBR_WISHLIST_ITEM', 'PRD_PRICE_HIST'): ([(1650, 1027), (1650, 500)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.69;', (0, 0)),  # 회원 C-214 A: 찜 당시 가격 이력, 가운데 열을 피해 오른쪽 통로로 (2026-12-02)
 }
 # 자기 참조 고리: 테이블 → (꺾는 점, 나가고 들어가는 위치)
 SELF = {
