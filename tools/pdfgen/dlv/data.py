@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-71, DC-64~DC-71은 2026-12-02)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-83, DC-64~DC-83은 2026-12-02)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -297,7 +297,7 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
 table(t='DLV_WAYBILL', ko='운송장 (택배 박스 1개에 붙인 송장 1장)', en='Waybill',
  desc='출고 안의 택배 박스 1개에 붙인 운송장 1장. 운송장 번호(송장번호) 1개를 갖고, 택배사 추적 이벤트가 상태를 바꾼다 (T-1 C). 송장을 다시 받으면 새 행을 만든다 (DC-8 A). '
       '배송 완료의 근거와 핵심 일시를 복사해 두어, 추적 이벤트(1년)를 지운 뒤에도 공급 기록이 남는다 (DC-9 A, DC-14 B).',
- basis='1-1 B, 3-9 C, T-1 C, T-5 A, T-6 A, DC-8 A~DC-12 B, DC-14 B, DC-25 A, DC-61 A, DC-62 B, DC-68 A, DC-70 A, 주문 OC-196 C, 선행 13, 택배 표준약관 12·14·15·20조',
+ basis='1-1 B, 3-9 C, T-1 C, T-5 A, T-6 A, DC-8 A~DC-12 B, DC-14 B, DC-25 A, DC-61 A, DC-62 B, DC-68 A, DC-70 A, DC-77 B, DC-80 B, DC-83 A, 주문 OC-196 C, 선행 13, 택배 표준약관 12·14·15·20조',
  pk='대리 PK `SEQ_DLV_WAYBILL`', cache=100,
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 출고와 함께 지운다. 사고 행이 있으면 사고를 먼저 지운다',
  cols=[
@@ -346,7 +346,16 @@ table(t='DLV_WAYBILL', ko='운송장 (택배 박스 1개에 붙인 송장 1장)'
   ('WEIGHT_GRAM_VAL','실측 무게 (그램)','Measured Weight (Grams)','NUMBER(7)','Y','','CK (> 0)','창고가 포장할 때 잰다. NULL이면 통과.'),
   amt('DECLARED_VALUE_AMT','신고 가액','Declared Value',
       '담긴 상품의 판매가 합계가 기준 금액(정책값, 지금 50만 원)을 넘는 박스만 채운다. 비우면 택배사 기본 한도(50만 원)로 배상받는다 (DC-10 B, 택배 표준약관 22조). '
-      '300만 원을 넘으면 택배사가 수탁을 거절할 수 있어 포장을 나눈다 (약관 12조, 세부 1-7). [확인 필요: 신고 가액 할증 기준, 택배사 계약]', null='Y', d='', ck='CK (> 0)'),
+      '300만 원을 넘으면 택배사가 수탁을 거절할 수 있어 포장을 나눈다 (약관 12조, 세부 1-7). [확인 필요: 신고 가액 할증 기준, 택배사 계약] '
+      '줄별 금액은 두지 않는다: 주문 줄은 주문 상품 판매가 스냅샷 × 담은 수량, 비주문 줄은 송장 발번 일시 기준 상품 가격 이력(`PRD_PRICE_HIST`) × 담은 수량으로 계산한다 (DC-80 B).', null='Y', d='', ck='CK (> 0)'),
+ ]),
+ ('포장 확인', [
+  ('PACK_VERIFIED_AT','박스 포장 확인 일시','Box Packing Verified At',TS,'Y','','',
+   '박스를 닫으며 담긴 상품과 수량을 확인한 시각. 구분이 출고이면 출발 전에 채운다 (애플리케이션). 박스 단위 결과만 두고, 줄별 스캔 내역은 WMS 몫이다 (DC-77 B, 3-1 A). 포장 확인 3개는 모두 NULL이거나 모두 NOT NULL (CK).'),
+  ('PACK_VERIFIED_ADMIN_ID','박스 포장 확인 작업자 식별 번호','Box Packing Verifier Administrator Identifier',ID,'Y','','',
+   '확인한 창고 작업자. 자체 창고 인력은 관리자 계정(창고 역할 RBAC)이다 (DC-83 A, 선행 16). FK 없는 값. 미수령 확정(DC-73 B)의 근거로 읽는다.'),
+  cd('PACK_VERIFICATION_METHOD_CD','박스 포장 확인 방식 코드','Box Packing Verification Method Code','Y',
+     desc='바코드 검수 / 수기 실물 확인. 박스 안 줄 중 하나라도 수기로 셌으면 수기 (DC-77 B).'),
  ]),
  ('운임', [
   fk('COURIER_RATE_ID','적용 택배사 운임표 식별 번호','Applied Courier Rate Identifier','DLV_COURIER_RATE','Y','',
@@ -371,12 +380,14 @@ table(t='DLV_WAYBILL', ko='운송장 (택배 박스 1개에 붙인 송장 1장)'
         '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL (DC-70 A)',
         '`COURIER_RATE_ID`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`는 모두 NULL이거나 모두 NOT NULL (포장 전에는 NULL)',
         '`REISSUED_FROM_WAYBILL_ID <> WAYBILL_ID` (NULL이면 통과)',
+        '`PACK_VERIFIED_AT`, `PACK_VERIFIED_ADMIN_ID`, `PACK_VERIFICATION_METHOD_CD`는 모두 NULL이거나 모두 NOT NULL (DC-77 B)',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
 # =========================================================== 5. 운송장 상품
 table(t='DLV_WAYBILL_ITEM', ko='운송장 상품 (어느 박스에 무엇을 몇 개)', en='Waybill Item',
- desc='박스 1개에 담은 요청 상품과 수량. 합포장이면 여러 요청의 상품이 한 박스에 들어가고, 주문별 구분은 이 행으로 남는다 (DC-24 B). 단순 연결 관계라 복합 PK다 (DC-15 A, 선행 1).',
- basis='1-1 B, DC-8 A, DC-15 A, DC-24 B, DC-64 A, DC-68 A, 선행 1',
+ desc='박스 1개에 담은 요청 상품과 수량. 합포장이면 여러 요청의 상품이 한 박스에 들어가고, 주문별 구분은 이 행으로 남는다 (DC-24 B). 키는 단순 연결처럼 복합 PK다 (DC-15 A, 선행 1). '
+      '박스 × 상품 줄에서만 생기는 사실(고객이 받지 못한 수량, 출고에 쓴 재고 확보)을 함께 둔다 (DC-72 A, DC-73 B, DC-75 A). 상품명·옵션은 주문 상품 스냅샷, 명세서 순서는 요청 상품 식별 번호 순이다 (DC-79 C).',
+ basis='1-1 B, DC-8 A, DC-15 A, DC-24 B, DC-64 A, DC-68 A, DC-72 A, DC-73 B, DC-75 A, DC-76 B, DC-78 B, DC-79 C, DC-82 A, 재고 IC-285 A, 선행 1',
  pk='복합 PK (`WAYBILL_ID`, `SHIPMENT_REQUEST_ITEM_ID`), 시퀀스 없음', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 운송장과 함께 지운다',
  cols=[
@@ -386,10 +397,38 @@ table(t='DLV_WAYBILL_ITEM', ko='운송장 상품 (어느 박스에 무엇을 몇
      '한 박스에 같은 요청 상품은 한 행이다.'),
  ]),
  ('수량', [
-  qty('PACKED_QTY','담은 수량','Packed Quantity','요청 상품 `SHIPPED_QTY`는 출발한 출고의 유효 운송장의 이 값 합계다 (DC-64 A). 주문 상품 배송 완료 판정의 수량이다 (DC-68 A).',d='',ck='CK (>= 1)'),
+  qty('PACKED_QTY','담은 수량','Packed Quantity',
+      '요청 상품 `SHIPPED_QTY`는 출발한 출고의 유효 운송장의 이 값 합계다 (DC-64 A). 출발 대기 중 정정은 작업 중 값을 고치는 것이라 이력 컬럼을 두지 않고 관리자 작업 로그에 남긴다 (DC-78 B). '
+      '출발 뒤에는 고치지 않는다. 받지 못한 수량은 확정 미수령 수량으로 따로 둔다 (DC-37 A).',d='',ck='CK (>= 1)'),
+  ('NET_DELIVERED_QTY','실제 인도 수량 (가상 컬럼)','Net Delivered Quantity (Virtual)','NUMBER(5)','Y','','가상 컬럼',
+   '`GENERATED ALWAYS AS (PACKED_QTY - CONFIRMED_SHORTAGE_QTY) VIRTUAL`. 주문 상품 배송 완료 판정은 배송 완료 운송장의 이 값 합계다. 재발송 박스도 그대로 세고, 훼손 수량은 빼지 않는다 (DC-72 A, DC-68 A 변경).'),
  ]),
+ ('미수령·훼손 확정', [
+  qty('CONFIRMED_SHORTAGE_QTY','확정 미수령 수량','Confirmed Shortage Quantity',
+      '창고 포장 누락이나 운송 중 일부 분실로 고객이 이 박스에서 받지 못한 것으로 확정한 수량. 확정 전과 누락 없음은 0. 접수나 재발송 요청만으로는 바꾸지 않는다 (DC-73 B, DC-72 A). 고객 신고 접수(일시·신고 수량)는 고객센터 문의 기록에 둔다.'),
+  qty('DAMAGED_QTY','확정 훼손 수량','Confirmed Damaged Quantity',
+      '받았지만 훼손으로 쓸 수 없다고 확정한 수량. 배송 완료 판정에서는 빼지 않는다 (받은 날 기준). 사고 배상 청구와 재발송 수량의 근거 (DC-73 B).'),
+  ('SHORTAGE_CONFIRMED_AT','미수령·훼손 확정 일시','Shortage / Damage Confirmed At',TS,'Y','','',
+   '조사 결과를 확정한 시각. 0개(누락 없음)로 종결해도 채운다. 확정 4개(일시, 관리자, 원인, 근거)는 모두 NULL이거나 모두 NOT NULL (CK) (DC-73 B).'),
+  ('SHORTAGE_CONFIRMED_ADMIN_ID','미수령·훼손 확정 관리자 식별 번호','Shortage / Damage Confirming Administrator Identifier',ID,'Y','','',
+   '조사 결과를 확정한 관리자 (FK 없는 값). 다시 확정하면 덮어쓰고 경위는 관리자 작업 로그에 남긴다 (DC-73 B).'),
+  cd('SHORTAGE_CAUSE_CD','미수령·훼손 원인 코드','Shortage / Damage Cause Code','Y',n=30,
+     desc='창고 포장 누락 / 운송 중 일부 분실 / 운송 중 훼손 / 누락 없음 (DC-73 B). 누락 없음이면 두 수량이 0 (CK).'),
+  ('SHORTAGE_CONFIRM_BASIS_DESC','미수령·훼손 확정 근거','Shortage / Damage Confirmation Basis','VARCHAR2(500)','Y','','',
+   '예: "박스 포장 확인 기록(바코드 검수)과 실측 무게 2,350g 대조로 니트 1벌 누락". 운송장 행과 함께 5년 보존되어 공급 증명에 쓴다 (DC-73 B, 전자상거래법 17조 5항).'),
+ ]),
+ ('재고 확보', [
+  ('STOCK_COMMITMENT_ID','출고에 쓴 재고 확보 식별 번호','Stock Commitment Used for Shipment Identifier',ID,'Y','','IX (FK 없음)',
+   '창고 출발 트랜잭션에서 실제로 출고 수량을 줄인 재고 확보 (`INV_STOCK_COMMITMENT`, 월 파티션이라 FK 없는 값). 출고 되돌림이 원래 확보를 이 값으로 찾는다 (재고 IC-285 A 넘김의 답). '
+   '실물이 SKU인 출고 행만 채우고, 사은품(확보 행 없음, 재고 IC-45 C)과 회수 행은 NULL. 출고 요청 상품에는 두지 않는다 (재고 IC-169 A 넘김의 답). 출발 전에는 재고가 출고 요청 원인으로 확보를 찾는다 (DC-75 A). '
+   '출발 때 확보 → 현재고를 조인해 창고 = 출고 창고, SKU = 요청 상품 SKU인지 애플리케이션이 확인하고, 다르면 출발을 막고 예외로 남긴다. 현재고 ID는 따로 두지 않는다 (DC-76 B, 재고 IC-174 A).'),
+ ]),
+ ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)'])
+ idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)'],
+ check=['`CONFIRMED_SHORTAGE_QTY >= 0`, `DAMAGED_QTY >= 0`, `CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY <= PACKED_QTY` (DC-73 B)',
+        '`SHORTAGE_CONFIRMED_AT`, `SHORTAGE_CONFIRMED_ADMIN_ID`, `SHORTAGE_CAUSE_CD`, `SHORTAGE_CONFIRM_BASIS_DESC`는 모두 NULL이거나 모두 NOT NULL. 모두 NULL이면 두 수량은 0 (DC-73 B)',
+        '`SHORTAGE_CAUSE_CD = NO_SHORTAGE`이면 두 수량은 0 (NULL이면 통과)'])
 
 # =========================================================== 6. 추적 이벤트
 table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (운송장 상태 이력)', en='Tracking Event',
@@ -695,6 +734,12 @@ CODES = {
    ('COURIER_INTERFACE_FAILED','택배사 연동 실패','Courier Interface Failed','운송 중지·조회 재시도 한도 초과' + EXC_DESC + 'EXTERNAL_SYNC'),
    ('COURIER_RECONCILIATION_MISMATCH','택배사 대사 불일치','Courier Reconciliation Mismatch','청구 대사는 정산 (세부 1-32)' + EXC_DESC + 'EXTERNAL_SYNC'),
    ('OTHER','기타','Other','' + EXC_DESC + 'OTHER')),
+ 'PACK_VERIFICATION_METHOD_CD': vals(('BARCODE_SCAN','바코드 검수','Barcode Scan','박스 안 모든 줄을 스캔으로 확인 (DC-77 B)'),
+   ('MANUAL_COUNT','수기 실물 확인','Manual Count','바코드가 없는 사은품 등 한 줄이라도 눈으로 세었음')),
+ 'SHORTAGE_CAUSE_CD': vals(('WAREHOUSE_OMISSION','창고 포장 누락','Warehouse Omission','창고가 박스에 빠뜨림. 출고 누락 재발송 (DC-37 A, DC-73 B)'),
+   ('COURIER_PARTIAL_LOSS','운송 중 일부 분실','Courier Partial Loss','택배사 사고 (일부 멸실). 사고 재발송'),
+   ('COURIER_DAMAGE','운송 중 훼손','Courier Damage','택배사 사고 (훼손). 훼손 수량'),
+   ('NO_SHORTAGE','누락 없음','No Shortage','조사 결과 두 수량 0으로 종결')),
  'EVENT_SOURCE_CD': vals(('COURIER','택배사','Courier','웹훅·주기 조회 (DC-20 B)'),('ADMIN_CORRECTION','관리자 정정','Admin Correction','정정 대상·사유 필수 (세부 4-9)'),('SYSTEM','시스템','System','송장 발번·취소 등')),
  'ACCIDENT_TYPE_CD': vals(('TOTAL_LOSS','전부 멸실','Total Loss',''),('PARTIAL_LOSS','일부 멸실','Partial Loss','14일 통지 기한'),('DAMAGE','훼손','Damage','14일 통지 기한'),
    ('DELAY','연착','Delay',''),('MISDELIVERY','오배송','Misdelivery','택배사가 다른 곳에 배달. 창고가 다른 상품을 넣은 오출고는 사고가 아니라 클레임 교환(판매자 귀책) (DC-38 A)')),
