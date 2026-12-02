@@ -2,7 +2,7 @@
 title: 회원 도메인 (MBR) ERD
 ---
 %% 생성: tools/pdfgen/erd/erd.py (2026-12-02). 단일 출처는 tools/pdfgen/cols/data.py
-%% 테이블 27개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
+%% 테이블 26개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
 %% 다른 도메인 테이블(ADM_USER, PRD_CATEGORY, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
 erDiagram
@@ -109,26 +109,19 @@ erDiagram
         VARCHAR2(20) SOCIAL_LOGIN_EVENT_RESULT_CD "소셜 로그인 이벤트 결과 코드 · NULL 허용"
         VARCHAR2(100) PROVIDER_ERROR_CD "제공자 오류 코드 · NULL 허용"
     }
-    MBR_CONSENT["MBR_CONSENT 회원 약관·개인정보·광고 동의 현재 상태"] {
-        NUMBER(19) CONSENT_ID PK "회원 동의 고유 식별 번호"
+    MBR_CONSENT["MBR_CONSENT 회원 약관·개인정보·광고 동의 및 변경 기록"] {
+        NUMBER(19) CONSENT_ID PK "회원 동의 기록 고유 식별 번호"
         NUMBER(19) MEMBER_ID FK, UK "동의 주체 회원 식별 번호"
         VARCHAR2(40) CONSENT_ITEM_CD UK "동의 항목 코드"
-        CHAR(1) AGREED_YN "현재 동의 여부"
-        VARCHAR2(20) TERMS_VER "현재 동의·확인한 약관·안내 문서 버전 · NULL 허용"
-        TIMESTAMP CONSENT_CHANGED_AT "동의 상태 최종 변경 일시"
-        TIMESTAMP NOTICE_SENT_AT "안내·통지 최근 발송 일시 · NULL 허용"
-    }
-    MBR_CONSENT_HIST["MBR_CONSENT_HIST 회원 약관·개인정보·광고 동의 및 철회 이력"] {
-        NUMBER(19) CONSENT_HIST_ID PK "동의 이력 고유 식별 번호"
-        NUMBER(19) MEMBER_ID FK "동의한 회원 식별 번호"
-        VARCHAR2(40) CONSENT_ITEM_CD "동의 항목 코드"
-        CHAR(1) AGREED_YN "동의 여부 (Y 동의, N 철회)"
-        VARCHAR2(20) TERMS_VER "동의 당시 약관·안내 문서 버전 · NULL 허용"
-        TIMESTAMP CONSENT_CHANGED_AT "동의 또는 철회 일시"
+        CHAR(1) CURRENT_YN "현재 적용 행 여부"
+        CHAR(1) AGREED_YN "동의 여부 (Y 동의, N 거부·철회)"
+        VARCHAR2(20) TERMS_VER "동의·확인한 약관·안내 문서 버전 · NULL 허용"
+        TIMESTAMP CONSENT_CHANGED_AT "동의·거부·철회·재확인 일시"
         VARCHAR2(30) CONSENT_PATH_CD "동의 경로 코드"
         VARCHAR2(20) CHANNEL_CD "동의 판매 채널 코드 · NULL 허용"
         VARCHAR2(45) REQUEST_IP "동의 요청 IP 주소 · NULL 허용"
         TIMESTAMP RESULT_NOTICE_SENT_AT "광고 수신 동의·철회 처리 결과 통지 발송 일시 · NULL 허용"
+        TIMESTAMP NOTICE_SENT_AT "안내·통지 최근 발송 일시 · NULL 허용"
     }
     MBR_LEGAL_GUARDIAN_CONSENT["MBR_LEGAL_GUARDIAN_CONSENT 미성년 회원 법정대리인 구매 동의"] {
         NUMBER(19) LEGAL_GUARDIAN_CONSENT_ID PK "법정대리인 동의 고유 식별 번호"
@@ -447,7 +440,6 @@ erDiagram
     MBR_MEMBER ||--o{ MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_SANCTION : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_CONSENT : "MEMBER_ID"
-    MBR_MEMBER ||--o{ MBR_CONSENT_HIST : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_LEGAL_GUARDIAN_CONSENT : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_ADVERTISING_PLATFORM_SHARE_HIST : "MEMBER_ID"
     SYS_EXTERNAL_VENDOR ||--o{ MBR_ADVERTISING_PLATFORM_SHARE_HIST : "EXTERNAL_VENDOR_ID"

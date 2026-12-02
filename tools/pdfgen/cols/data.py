@@ -437,44 +437,37 @@ T.append(dict(
  idx=['IX `IX_MBR_SANCTION_MEMBER_ID_SANCTION_END_AT`', 'IX `IX_MBR_SANCTION_SANCTION_END_AT` (종료 캐시 갱신 배치)'], check=['`RELEASED_AT`이 있으면 `RELEASE_REASON_DESC` 필수', '`RELEASED_AT`, `RELEASED_BY_TYPE_CD`, `RELEASED_BY`는 모두 채우거나 모두 NULL [확정 2026-11-22]'],
 ))
 
-# ---------------------------------------------------------------- 12-0 MBR_CONSENT (법률 L9 후속 3)
+# ---------------------------------------------------------------- 12 MBR_CONSENT (법률 L9 후속 3, 2026-12-02 C-198 A로 동의 이력을 합침)
 T.append(dict(
- t='MBR_CONSENT', ko='회원 약관·개인정보·광고 동의 현재 상태', en='Member Current Consent Status',
- desc='회원 × 동의 항목마다 1행. 가입할 때 12개 항목 행을 모두 만든다. 바뀔 때마다 같은 트랜잭션에서 `MBR_CONSENT_HIST`에 1행을 남긴다 (17-1 변경, 법률 L9 후속 3 C).',
- basis='17-1 변경, 17-2, 법률 L9 후속 3', pk='대리 PK `SEQ_MBR_CONSENT` + UK', cache=20, delete='물리 삭제. 탈퇴 확정 때 12행 삭제 (증빙은 `MBR_CONSENT_HIST`에 5년)', part='없음', keep='-', ldel=False, pii=False,
+ t='MBR_CONSENT', ko='회원 약관·개인정보·광고 동의 및 변경 기록', en='Member Consent and Change Record',
+ desc=('회원이 한 항목에 동의·거부·철회·재확인할 때마다 1행을 쌓고, 회원 × 항목마다 지금 적용되는 행 하나만 `CURRENT_YN` = Y로 둔다 (C-198 A). '
+       '가입할 때 12개 항목 행을 모두 만든다(모두 현재 행). 바꿀 때는 회원 행을 `SELECT … FOR UPDATE`로 잠근 뒤 현재 행을 다시 읽고, 같은 트랜잭션에서 이전 현재 행을 N으로 바꾸고 새 행을 Y로 넣는다 (C-203 A). '
+       '2026-12-02 이전에는 현재 상태(이 테이블)와 동의 이력 `MBR_CONSENT_HIST`의 두 테이블이었다 (17-1 변경, 17-2 B, 법률 L9 후속 3 C).'),
+ basis='17-1 변경, 17-2, 28-13, 법률 L9 후속 3, 컬럼 검토 C-198~C-204', pk='대리 PK `SEQ_MBR_CONSENT` + 현재 행 함수 기반 UK', cache=100,
+ delete=('탈퇴 확정 때 모든 행의 현재 표시를 N으로 바꾸고 `NOTICE_SENT_AT`과 `REQUEST_IP`를 NULL로 바꾼다(새 행은 넣지 않음, C-200 A). '
+         '일 배치가 탈퇴 확정 + 5년이 지난 회원의 행을 회원 단위로 나눠 DELETE한다. IX (`MEMBER_ID`, `CONSENT_ITEM_CD`)를 쓴다 (28-13 C, 선행 결정 11-5, C-118 A)'),
+ part='없음 (회원마다 기한이 달라 파티션 제거 대상이 아님, C-118 A)', keep='탈퇴 후 5년. 요청 IP는 탈퇴 확정 시 NULL (법률 L4)', ldel=False, pii=False,
  cols=[
- ('CONSENT_ID','회원 동의 고유 식별 번호','Member Consent Unique Identifier',ID,'N','','PK',''),
- ('MEMBER_ID','동의 주체 회원 식별 번호','Consenting Member Identifier',ID,'N','','FK → `MBR_MEMBER`, UK',''),
- ('CONSENT_ITEM_CD','동의 항목 코드','Consent Item Code','VARCHAR2(40)','N','','CK (값 목록), UK','12개 항목: 필수 동의 1, 고지 확인 1, 통지 설정 1, 선택 동의 9.'),
- ('AGREED_YN','현재 동의 여부','Current Agreed Flag',YN,'N','','CK (Y/N), CK (테이블 수준)','동의하지 않은 선택 항목은 N. 가입 화면에서 체크하지 않은 광고 수신 항목의 N도 거부 의사 표시로 보고 처리 결과를 통지한다 (C-116 A). 이용약관·수집·이용 고지 행은 항상 Y. 이용·제공 내역 통지 행은 Y = 통지 받음(가입 때 기본값), N = 거부 (개인정보 보호법 20조의2, 시행령 15조의3 2항 1호).'),
- ('TERMS_VER','현재 동의·확인한 약관·안내 문서 버전','Currently Agreed Terms or Notice Version','VARCHAR2(20)','Y','','CK (테이블 수준)','이용약관·수집·이용 고지 행은 필수. 개인정보 동의 5개(마케팅 목적 수집·이용, 체형 정보, 맞춤형 광고 제3자 제공, 행동 분석 국외 이전, 환불 계좌 보관)는 Y일 때 필수다. 동의할 때 보여 준 문구(항목·목적·보유 기간)의 버전이 증빙이 된다 (개인정보 보호법 15조 2항, 17조 2항, C-117 A). 광고 수신 4개와 통지 설정은 버전을 두지 않아도 된다. 문서가 바뀌어 다시 동의·확인하면 갱신 (17-1 C, 법률 L9-1).'),
- ('CONSENT_CHANGED_AT','동의 상태 최종 변경 일시','Consent Status Last Changed At',TS,'N','SYSTIMESTAMP','','마지막으로 동의·철회·재확인한 시각. 광고 수신 4개 항목의 2년 재확인 기한은 이 값으로 계산한다 (정보통신망법 50조 8항).'),
- ('NOTICE_SENT_AT','안내·통지 최근 발송 일시','Notice Last Sent At',TS,'Y','','CK (테이블 수준)','이용·제공 내역 통지 행: 연 1회 통지 발송 시각. 거부하지 않았고 이 값이 1년이 지난 행을 배치가 통지 대상으로 뽑는다 (법률 L9 후속, 시행령 15조의3). 광고 수신 4개 행: 2년 재확인 안내 발송 시각. 채널별 기한 중 가장 이른 기한 전에 한 번에 안내하고 4행에 같은 시각을 쓴다 (법률 L9-3, 시행령 62조의3). 다른 항목은 NULL.'),
- ],
- idx=['UK `UK_MBR_CONSENT_MEMBER_ID_CONSENT_ITEM_CD` (MEMBER_ID, CONSENT_ITEM_CD)', 'IX `IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN` (광고 발송·통지 대상 추출)'],
- check=['`CK_MBR_CONSENT_AGREED_YN`: `TERMS_OF_SERVICE`, `PRIVACY_NOTICE` 행은 `AGREED_YN` = Y이고 `TERMS_VER` NOT NULL',
-        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 5개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A)',
-        '`CK_MBR_CONSENT_NOTICE_SENT_AT`: `PRIVACY_USAGE_NOTICE`와 광고 수신 4개 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니면 `NOTICE_SENT_AT`은 NULL'],
-))
-
-# ---------------------------------------------------------------- 12 MBR_CONSENT_HIST
-T.append(dict(
- t='MBR_CONSENT_HIST', ko='회원 약관·개인정보·광고 동의 및 철회 이력', en='Member Consent and Withdrawal History',
- desc='동의·철회할 때마다 1행 (17-2 B). 현재 상태는 `MBR_CONSENT`에 있다 (법률 L9 후속 3).',
- basis='17, 28-13', pk='대리 PK `SEQ_MBR_CONSENT_HIST`', cache=100, delete='이력: 일 배치가 탈퇴 확정 + 5년이 지난 회원의 이력을 회원 단위로 나눠 DELETE한다. 기존 IX (`MEMBER_ID`, `CONSENT_ITEM_CD`)를 쓴다 (28-13 C, 선행 결정 11-5, C-118 A)', part='없음 (회원마다 기한이 달라 파티션 제거 대상이 아님, C-118 A)', keep='탈퇴 후 5년. 요청 IP는 탈퇴 확정 시 NULL (법률 L4)', ldel=False, pii=False,
- cols=[
- ('CONSENT_HIST_ID','동의 이력 고유 식별 번호','Consent History Unique Identifier',ID,'N','','PK',''),
- ('MEMBER_ID','동의한 회원 식별 번호','Consenting Member Identifier',ID,'N','','FK → `MBR_MEMBER`',''),
- ('CONSENT_ITEM_CD','동의 항목 코드','Consent Item Code','VARCHAR2(40)','N','','CK (값 목록)','17-3의 12개 항목: 필수 동의 1, 고지 확인 1, 통지 설정 1, 선택 동의 9 (법률 L7-1, L9-1, L9 후속).'),
- ('AGREED_YN','동의 여부 (Y 동의, N 철회)','Agreed Flag (Y Agree, N Withdraw)',YN,'N','','CK (Y/N)','고지 확인 행(`PRIVACY_NOTICE`)은 항상 Y (법률 L9-1). 이용·제공 내역 통지 행(`PRIVACY_USAGE_NOTICE`)은 Y = 통지 받음, N = 거부 (법률 L9 후속).'),
- ('TERMS_VER','동의 당시 약관·안내 문서 버전','Terms or Notice Version at Consent','VARCHAR2(20)','Y','','CK (테이블 수준)','현재 상태 테이블과 같은 규칙: 이용약관·고지 확인 행은 언제나 필수, 개인정보 동의 5개는 Y일 때 필수. 5년 남는 증빙이라 현재 상태보다 약하면 안 된다 (28-13, C-117 A).'),
- ('CONSENT_PATH_CD','동의 경로 코드','Consent Path Code','VARCHAR2(30)','N','','CK (값 목록)','가입, 마이페이지, 이벤트, 2년 재확인, 결제수단·계좌 등록, 관리자 대리, 탈퇴 처리, 계정 병합(C-178 C).'),
+ ('CONSENT_ID','회원 동의 기록 고유 식별 번호','Member Consent Record Unique Identifier',ID,'N','','PK',''),
+ ('MEMBER_ID','동의 주체 회원 식별 번호','Consenting Member Identifier',ID,'N','','FK → `MBR_MEMBER`, 함수 기반 UK, IX',''),
+ ('CONSENT_ITEM_CD','동의 항목 코드','Consent Item Code','VARCHAR2(40)','N','','CK (값 목록), 함수 기반 UK, IX','17-3의 12개 항목: 필수 동의 1, 고지 확인 1, 통지 설정 1, 선택 동의 9 (법률 L7-1, L9-1, L9 후속).'),
+ yn('CURRENT_YN','현재 적용 행 여부','Current Applied Row Flag','Y','Y = 회원 × 항목에서 지금 적용되는 행(회원 × 항목마다 최대 1행, 함수 기반 UK). 새 행은 Y로 넣고, 같은 트랜잭션에서 이전 현재 행을 N으로 바꾼다. 탈퇴 확정 때 모두 N (C-198 A, C-200 A).'),
+ ('AGREED_YN','동의 여부 (Y 동의, N 거부·철회)','Agreed Flag (Y Agree, N Refuse or Withdraw)',YN,'N','','CK (Y/N), CK (테이블 수준)','동의하지 않은 선택 항목은 N. 가입 화면에서 체크하지 않은 광고 수신 항목의 N도 거부 의사 표시로 보고 처리 결과를 통지한다 (C-116 A). 이용약관·수집·이용 고지 행은 항상 Y(고지 확인은 철회 대상 아님, 법률 L9-1). 이용·제공 내역 통지 행은 Y = 통지 받음(가입 때 기본값), N = 거부 (개인정보 보호법 20조의2, 시행령 15조의3 2항 1호, 법률 L9 후속).'),
+ ('TERMS_VER','동의·확인한 약관·안내 문서 버전','Agreed Terms or Notice Version','VARCHAR2(20)','Y','','CK (테이블 수준)','이용약관·수집·이용 고지 행은 언제나 필수. 개인정보 동의 5개(마케팅 목적 수집·이용, 체형 정보, 맞춤형 광고 제3자 제공, 행동 분석 국외 이전, 환불 계좌 보관)는 Y일 때 필수다. 동의할 때 보여 준 문구(항목·목적·보유 기간)의 버전이 증빙이 되고, 5년 남는 증빙이다 (개인정보 보호법 15조 2항, 17조 2항, 28-13, C-117 A). 광고 수신 4개와 통지 설정은 버전을 두지 않아도 된다. 문서가 바뀌어 다시 동의·확인하면 새 행 (17-1 C, 법률 L9-1).'),
+ ('CONSENT_CHANGED_AT','동의·거부·철회·재확인 일시','Consent Changed At',TS,'N','SYSTIMESTAMP','','이 행의 의사 표시 시각. 현재 행의 값이 그 항목의 최종 변경 일시이고, 광고 수신 4개 항목의 2년 재확인 기한은 현재 행의 이 값으로 계산한다 (정보통신망법 50조 8항).'),
+ ('CONSENT_PATH_CD','동의 경로 코드','Consent Path Code','VARCHAR2(30)','N','','CK (값 목록)','가입, 마이페이지, 이벤트, 2년 재확인, 결제수단·계좌 등록, 관리자 대리, 탈퇴 처리, 계정 병합(C-178 C). 탈퇴 처리 값은 C-200 A로 탈퇴 확정 때 행을 넣지 않아 지금 쓰는 곳이 없다.'),
  ('CHANNEL_CD','동의 판매 채널 코드','Consent Sales Channel Code','VARCHAR2(20)','Y','','CK (PC/MOBILE_WEB/APP)',''),
- ('CONSENT_CHANGED_AT','동의 또는 철회 일시','Consent Changed At',TS,'N','SYSTIMESTAMP','',''),
- ('RESULT_NOTICE_SENT_AT','광고 수신 동의·철회 처리 결과 통지 발송 일시','Advertising Consent Result Notice Sent At',TS,'Y','','CK (테이블 수준)','광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`) 행만 채운다. 의사 표시일부터 14일 안에 전송자, 동의·거부·철회 사실과 날짜, 처리 결과를 알리고 발송 시각을 기록한다. 일 배치가 14일 안 미발송 행을 찾는다 (법률 L9-2, 정보통신망법 50조 7항, 시행령 62조의2). 가입 때 체크하지 않은 광고 항목(N)도 거부 의사 표시로 보고 통지한다. 가입 직후 4개 항목의 처리 결과를 한 메시지로 보내고 4행 모두에 같은 시각을 쓴다 (C-116 A).'),
- ('REQUEST_IP','동의 요청 IP 주소','Consent Request IP Address','VARCHAR2(45)','Y','','','증빙용. 탈퇴 확정 시 NULL로 바꾸고, 동의·철회 사실은 5년 유지한다 (법률 L4).'),
+ ('REQUEST_IP','동의 요청 IP 주소','Consent Request IP Address','VARCHAR2(45)','Y','','','증빙용. 탈퇴 확정 시 모든 행을 NULL로 바꾸고, 동의·철회 사실은 5년 유지한다 (법률 L4, C-200 A).'),
+ ('RESULT_NOTICE_SENT_AT','광고 수신 동의·철회 처리 결과 통지 발송 일시','Advertising Consent Result Notice Sent At',TS,'Y','','CK (테이블 수준)','광고 수신 항목 행만 채운다. 의사 표시일부터 14일 안에 전송자, 동의·거부·철회 사실과 날짜, 처리 결과를 알리고 이 행에 발송 시각을 기록한다. 일 배치가 14일 안 미발송 행을 현재 표시와 관계없이 찾는다(통지 전에 다시 바뀌어 과거 행이 된 건도 통지, C-198 A) (법률 L9-2, 정보통신망법 50조 7항, 시행령 62조의2). 가입 때 체크하지 않은 광고 항목(N)도 거부 의사 표시로 보고 통지한다. 가입 직후 4개 항목의 처리 결과를 한 메시지로 보내고 4행 모두에 같은 시각을 쓴다 (C-116 A).'),
+ ('NOTICE_SENT_AT','안내·통지 최근 발송 일시','Notice Last Sent At',TS,'Y','','CK (테이블 수준)','현재 행에만 둔다. 현재 행이 바뀌면 이전 값을 새 현재 행으로 옮기고 이전 행은 NULL로 바꾼다 (C-201 A). 이용·제공 내역 통지 행: 연 1회 통지 발송 시각. 거부하지 않았고 이 값이 1년이 지난 현재 행을 배치가 통지 대상으로 뽑는다 (법률 L9 후속, 시행령 15조의3). 광고 수신 4개 행: 2년 재확인 안내 발송 시각. 채널별 기한 중 가장 이른 기한 전에 한 번에 안내하고 4행에 같은 시각을 쓴다 (법률 L9-3, 시행령 62조의3). 다른 항목은 NULL.'),
  ],
- idx=['IX `IX_MBR_CONSENT_HIST_MEMBER_ID_CONSENT_ITEM_CD`'], check=['`CK_MBR_CONSENT_HIST_AGREED_YN`: `TERMS_OF_SERVICE`, `PRIVACY_NOTICE` 행은 `AGREED_YN` = Y이고 `TERMS_VER` NOT NULL (현재 상태 테이블과 같음, C-117 A)', '`CK_MBR_CONSENT_HIST_TERMS_VER`: 개인정보 동의 5개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A)', '`CK_MBR_CONSENT_HIST_RESULT_NOTICE_SENT_AT`: 광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니면 `RESULT_NOTICE_SENT_AT`은 NULL (법률 L9-2)'],
+ idx=['함수 기반 UK `UK_MBR_CONSENT_MEMBER_ID_CONSENT_ITEM_CD` (`CASE WHEN CURRENT_YN = \'Y\' THEN MEMBER_ID END`, `CASE WHEN CURRENT_YN = \'Y\' THEN CONSENT_ITEM_CD END`): 회원 × 항목마다 현재 행 최대 1개. 과거 행은 두 식이 모두 NULL이라 인덱스에 들어가지 않는다 (C-198 A)',
+      'IX `IX_MBR_CONSENT_MEMBER_ID_CONSENT_ITEM_CD` (`MEMBER_ID`, `CONSENT_ITEM_CD`): FK 인덱스, 회원별 기록 조회, 회원 단위 DELETE (C-118 A)',
+      '함수 기반 IX `IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN` (`CASE WHEN CURRENT_YN = \'Y\' THEN CONSENT_ITEM_CD END`, `CASE WHEN CURRENT_YN = \'Y\' THEN AGREED_YN END`): 광고 발송·통지 대상 추출. 현재 행만 담기므로 조회 SQL은 같은 식을 쓴다 (C-202 A)'],
+ check=['`CK_MBR_CONSENT_AGREED_YN`: `TERMS_OF_SERVICE`, `PRIVACY_NOTICE` 행은 `AGREED_YN` = Y이고 `TERMS_VER` NOT NULL (C-117 A)',
+        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 5개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A)',
+        '`CK_MBR_CONSENT_RESULT_NOTICE_SENT_AT`: 광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니면 `RESULT_NOTICE_SENT_AT`은 NULL (법률 L9-2)',
+        '`CK_MBR_CONSENT_NOTICE_SENT_AT`: `PRIVACY_USAGE_NOTICE`와 광고 수신 4개 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니거나 `CURRENT_YN` = N이면 `NOTICE_SENT_AT`은 NULL. 조건 컬럼이 NOT NULL이라 NULL로 통과하지 않는다 (C-201 A)'],
 ))
 
 # ---------------------------------------------------------------- 13
@@ -489,11 +482,11 @@ T.append(dict(
  ('LEGAL_GUARDIAN_NM','법정대리인 실명','Legal Guardian Legal Name','VARCHAR2(150)','Y','','','법정대리인 휴대폰 본인인증 결과의 실명. 평문 (C-72). 회원이 휴면이 되면 회원 이름과 함께 `SYS_PII_ARCHIVE`로 옮기고 NULL로 바꾸며, 휴면을 해제하면 되돌린다 (27-3, C-92). 휴면 중 성년이 되거나 직권·사망 탈퇴되면 옮겨 둔 이름도 지운다(본인 탈퇴는 휴면 해제 뒤 신청, C-143 A, C-149 A). 성년 도달·탈퇴 때 NULL (C-89).'),
  ('LEGAL_GUARDIAN_CI_HASH','법정대리인 본인인증 연계 정보 해시','Legal Guardian CI Hash','RAW(32)','N','','','법정대리인 CI의 HMAC-SHA256. 회원 CI 해시와 같은 CI 전용 키를 쓰고 교체하지 않는다 (C-25). 동의한 사람이 같은 사람인지 대조하는 증빙이다. 본인인증 결과 만 19세 이상이어야 동의할 수 있다 (애플리케이션 검사). 회원 본인의 CI 해시와 같으면 거부한다 (애플리케이션 검사, C-94). 보관 기간은 테이블 보관 기준을 따른다 (C-89, C-96).'),
  ('MONTHLY_PURCHASE_LIMIT_AMT','법정대리인 지정 월 구매 한도 금액','Legal Guardian Monthly Purchase Limit Amount','NUMBER(15)','Y','','CK','법정대리인이 동의할 때 정하는 달력 월 기준 구매 한도(원). NULL이면 한도 없음. 그 달 주문 결제 금액 합계(취소·반품 환불분 제외)가 한도를 넘는 주문은 막는다 (검사는 주문 도메인). 한도를 바꾸려면 법정대리인이 다시 동의하고 이전 동의는 새 동의로 대체(`REPLACED`)로 끝낸다 (C-95, 민법 6조).'),
- ('TERMS_VER','동의 당시 법정대리인 동의 안내문 버전','Legal Guardian Consent Notice Version at Consent','VARCHAR2(20)','N','','','법정대리인이 동의한 화면 안내문(미성년자 취소권 안내 포함) 버전. 약관 버전 관리 방식(`MBR_CONSENT_HIST.TERMS_VER`)과 같다 (C-93).'),
+ ('TERMS_VER','동의 당시 법정대리인 동의 안내문 버전','Legal Guardian Consent Notice Version at Consent','VARCHAR2(20)','N','','','법정대리인이 동의한 화면 안내문(미성년자 취소권 안내 포함) 버전. 약관 버전 관리 방식(`MBR_CONSENT.TERMS_VER`)과 같다 (C-93).'),
  ('CONSENTED_AT','법정대리인 동의 일시','Legal Guardian Consented At',TS,'N','SYSTIMESTAMP','',''),
  ('CONSENT_ENDED_AT','법정대리인 동의 종료 일시','Legal Guardian Consent Ended At',TS,'Y','','CK (테이블 수준)','NULL이면 유효한 동의. 성년 도달은 일 배치가 채운다.'),
  ('CONSENT_END_REASON_CD','법정대리인 동의 종료 사유 코드','Legal Guardian Consent End Reason Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','법정대리인 철회, 성년 도달, 회원 탈퇴, 새 동의로 대체. 철회하면 다음 주문부터 막는다.'),
- ('REQUEST_IP','법정대리인 동의 요청 IP 주소','Legal Guardian Consent Request IP Address','VARCHAR2(45)','Y','','','증빙용. `MBR_CONSENT_HIST.REQUEST_IP`와 같은 구조다. 성년 도달·탈퇴 때 이름과 함께 NULL (C-93).'),
+ ('REQUEST_IP','법정대리인 동의 요청 IP 주소','Legal Guardian Consent Request IP Address','VARCHAR2(45)','Y','','','증빙용. `MBR_CONSENT.REQUEST_IP`와 같은 구조다. 성년 도달·탈퇴 때 이름과 함께 NULL (C-93).'),
  ],
  idx=['함수 기반 UK `UK_MBR_LEGAL_GUARDIAN_CONSENT_MEMBER_ID` (`CASE WHEN CONSENT_ENDED_AT IS NULL THEN MEMBER_ID END`): 회원당 유효한 동의 1개', 'IX `IX_MBR_LEGAL_GUARDIAN_CONSENT_MEMBER_ID` (FK 인덱스)'],
  check=['`CONSENT_ENDED_AT`과 `CONSENT_END_REASON_CD`는 함께 NULL이거나 함께 NOT NULL', '`MONTHLY_PURCHASE_LIMIT_AMT`는 NULL이거나 0보다 크다 (C-95)'],

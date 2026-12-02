@@ -72,7 +72,7 @@ add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER_DETAIL.
     '2026-11-22 컬럼 추가 결정. 본인인증 업체 결과 기준')
 add('AGE_GROUP','5년 단위 연령대','Five-Year Age Group','`MBR_JOIN_ATTRIBUTION.JOIN_AGE_GROUP_CD`','N',['최소 나이','최대 나이'],
     [(c0,k,e,dd,[c0.split('_')[1], '' if c0.endswith('OVER') else c0.split('_')[2]]) for c0,k,e,dd,_ in from_codes('JOIN_AGE_GROUP_CD')],'25-2 변경, C-81. 가입 때 한 번 계산 (갱신 없음)')
-add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER_DETAIL.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE.CHANNEL_CD`, `MBR_CONSENT_HIST.CHANNEL_CD`','Y',[],
+add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER_DETAIL.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE.CHANNEL_CD`, `MBR_CONSENT.CHANNEL_CD`','Y',[],
     from_codes('LAST_LOGIN_CHANNEL_CD / JOIN_CHANNEL_CD / CHANNEL_CD'),'선행 10. 여러 도메인 공통 (소유 `CMM`)')
 add('OPERATING_SYSTEM','기기 운영체제','Device Operating System','`MBR_JOIN_ATTRIBUTION.JOIN_OS_CD`, `MBR_DEVICE.OS_CD`','N',[],
     [('IOS','iOS','iOS','',[]),('ANDROID','안드로이드','Android','',[]),('WINDOWS','윈도우','Windows','',[]),('MACOS','macOS','macOS','',[]),('OTHER','기타','Other','리눅스 등',[])],'선행 10. 여러 도메인 공통 (소유 `CMM`)')
@@ -98,9 +98,9 @@ add('SANCTION_REASON','제재 사유','Sanction Reason','`MBR_SANCTION.SANCTION_
     [('RETURN_ABUSE','반품 남용','Return Abuse','12-4 후보 확정',[]),('PAYMENT_FAILURE_REPEATED','결제 연속 실패','Repeated Payment Failure','46-2 자동 제한 (처리자 SYSTEM)',[]),
      ('PAYMENT_FRAUD','부정 결제','Payment Fraud','',[]),('COUPON_POINT_ABUSE','쿠폰·적립금 부정 사용','Coupon and Point Abuse','',[]),
      ('REVIEW_ABUSE','리뷰 부정 작성','Review Abuse','광고성·허위 리뷰',[]),('ABUSIVE_INQUIRY','고객센터 악성 문의','Abusive Inquiry','',[]),('OTHER','기타','Other','메모 필수',[])],'[제안: 값은 결정 항목 아님]')
-add('CONSENT_ITEM','동의 항목','Consent Item','`MBR_CONSENT.CONSENT_ITEM_CD`, `MBR_CONSENT_HIST.CONSENT_ITEM_CD`','Y',['필수 여부'],
+add('CONSENT_ITEM','동의 항목','Consent Item','`MBR_CONSENT.CONSENT_ITEM_CD`','Y',['필수 여부'],
     [(c,k,e,d,['Y' if d.split('\x1e')[0]=='필수' else 'N']) for c,k,e,d,_ in from_codes('CONSENT_ITEM_CD')],'17-3, 38-10, 43-3, 법률 L7-1, L9-1, L9 후속')
-add('CONSENT_PATH','동의 경로','Consent Path','`MBR_CONSENT_HIST.CONSENT_PATH_CD`','Y',[],from_codes('CONSENT_PATH_CD'),'17-2')
+add('CONSENT_PATH','동의 경로','Consent Path','`MBR_CONSENT.CONSENT_PATH_CD`','Y',[],from_codes('CONSENT_PATH_CD'),'17-2')
 add('BODY_REVIEW_DISCLOSURE','리뷰 체형 공개 범위','Review Body Information Disclosure','`MBR_MEMBER_SETTING.BODY_REVIEW_DISCLOSURE_CD`','Y',[],from_codes('BODY_REVIEW_DISCLOSURE_CD'),'24-8')
 add('TOP_SIZE','상의 사이즈','Top Size','`MBR_MEMBER_SETTING.USUAL_TOP_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 TOP_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
 add('BOTTOM_SIZE','하의 사이즈','Bottom Size','`MBR_MEMBER_SETTING.USUAL_BOTTOM_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 BOTTOM_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')

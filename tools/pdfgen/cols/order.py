@@ -1,7 +1,7 @@
 # 규칙 8: 그룹도 중요도 순, 합칠 수 있는 그룹은 합침 (8-C A, 주문 OC-58 A). 회원은 2026-11-30 C-122 A로 다시 정렬했다 (순서는 제안, 1차 확정 검토 때 확인).
 # 그룹 안 = 중요도 순, PK 첫 컬럼 (8-B A), 공통 컬럼 끝 (8-A A)
 TABLE_GROUPS = [
- ('가입·계정', ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_EXTERNAL_AUTHENTICATION_LOG', 'MBR_CONSENT', 'MBR_CONSENT_HIST', 'MBR_LEGAL_GUARDIAN_CONSENT']),
+ ('가입·계정', ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_EXTERNAL_AUTHENTICATION_LOG', 'MBR_CONSENT', 'MBR_LEGAL_GUARDIAN_CONSENT']),
  ('로그인·기기', ['MBR_REFRESH_TOKEN', 'MBR_DEVICE']),
  ('쇼핑 이용', ['MBR_DELIVERY_ADDRESS', 'MBR_SAVED_PAYMENT_METHOD', 'MBR_MEMBER_SETTING', 'MBR_WISHLIST_ITEM', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_RECENTLY_VIEWED_ITEM', 'MBR_PREFERENCE', 'MBR_PROFILE_IMAGE']),
  ('등급·혜택', ['MBR_GRADE', 'MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_MEMBER_ELIGIBILITY', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT']),
@@ -52,10 +52,11 @@ COL_GROUPS = {
   ('본인인증 결과', ['VERIFICATION_RESULT_CD', 'CI_HASH', 'COMPLETED_AT', 'USED_AT', 'VENDOR_TRANSACTION_NO']),
   ('소셜 이벤트', ['LOGIN_TYPE_CD', 'EXTERNAL_ACCOUNT_IDENTIFIER_VAL', 'SOCIAL_LOGIN_EVENT_TYPE_CD', 'SOCIAL_LOGIN_EVENT_RESULT_CD', 'PROVIDER_ERROR_CD']),  # 2차에 씀
  ],
- 'MBR_CONSENT': [
-  ('식별', ['CONSENT_ID', 'MEMBER_ID', 'CONSENT_ITEM_CD']),
-  ('현재 상태', ['AGREED_YN', 'TERMS_VER', 'CONSENT_CHANGED_AT']),
-  ('안내·통지', ['NOTICE_SENT_AT']),
+ 'MBR_CONSENT': [  # C-198 A: 동의 이력을 합침 (그룹은 제안)
+  ('식별', ['CONSENT_ID', 'MEMBER_ID', 'CONSENT_ITEM_CD', 'CURRENT_YN']),
+  ('동의 내용', ['AGREED_YN', 'TERMS_VER', 'CONSENT_CHANGED_AT']),
+  ('증빙', ['CONSENT_PATH_CD', 'CHANNEL_CD', 'REQUEST_IP']),
+  ('안내·통지', ['RESULT_NOTICE_SENT_AT', 'NOTICE_SENT_AT']),
  ],
  'MBR_LEGAL_GUARDIAN_CONSENT': [
   ('식별', ['LEGAL_GUARDIAN_CONSENT_ID', 'MEMBER_ID']),
@@ -63,11 +64,6 @@ COL_GROUPS = {
   ('동의 내용', ['MONTHLY_PURCHASE_LIMIT_AMT', 'TERMS_VER']),
   ('동의 기간', ['CONSENTED_AT', 'CONSENT_ENDED_AT', 'CONSENT_END_REASON_CD']),
   ('증빙', ['REQUEST_IP']),
- ],
- 'MBR_CONSENT_HIST': [
-  ('식별', ['CONSENT_HIST_ID', 'MEMBER_ID']),
-  ('동의 내용', ['CONSENT_ITEM_CD', 'AGREED_YN', 'TERMS_VER', 'CONSENT_CHANGED_AT']),
-  ('증빙', ['CONSENT_PATH_CD', 'CHANNEL_CD', 'REQUEST_IP', 'RESULT_NOTICE_SENT_AT']),
  ],
  'MBR_REFRESH_TOKEN': [
   ('식별', ['REFRESH_TOKEN_ID', 'MEMBER_ID', 'DEVICE_ID', 'TOKEN_HASH', 'TOKEN_FAMILY_IDENTIFIER_VAL']),
@@ -147,9 +143,9 @@ CONFIRMED_GROUPS = {
     ('MBR_MEMBER', '회원 유형'),  # 2026-11-23 확정. C-168 C로 옮긴 15개는 확정을 비움 (C-173 B), 남은 3개(유형 코드, VIP 사유·만료일)는 유지
 }
 
-# 차수 (1차 범위, 2026-11-28 사용자 결정): 1차 테이블 9개 (2026-11-30 1차-9 B로 가입 유입 경로·배송지를 2차로, 10 → 8. 2026-12-02 C-188 B로 회원 상세를 더해 9). 나머지는 2차. 차수 칸은 확정 칸과 따로다 (차수 표시는 확정이 아님).
+# 차수 (1차 범위, 2026-11-28 사용자 결정): 1차 테이블 9개 (2026-11-30 1차-9 B로 가입 유입 경로·배송지를 2차로, 10 → 8. 2026-12-02 C-188 B로 회원 상세를 더해 9, C-198 A로 동의 이력을 동의에 합쳐 8). 나머지는 2차. 차수 칸은 확정 칸과 따로다 (차수 표시는 확정이 아님).
 PHASE = {t: '1차' for t in ('MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_EXTERNAL_AUTHENTICATION_LOG', 'MBR_GRADE',
-                            'MBR_DEVICE', 'MBR_REFRESH_TOKEN', 'MBR_CONSENT', 'MBR_CONSENT_HIST')}
+                            'MBR_DEVICE', 'MBR_REFRESH_TOKEN', 'MBR_CONSENT')}
 # 1차-6 A: 부모가 2차 이후 테이블인 FK는 컬럼·CHECK는 1차, FK 제약은 부모를 만드는 차수에 건다
 L2 = '1차 생성 (2차 사용)'  # C-121 A: 1차에 만들고(NOT NULL·기본값·CHECK도 1차 확정, 1차-4 A) 1차 흐름에서는 채우지 않는 컬럼
 _MBR2 = (['MANUAL_VIP_REASON_DESC', 'MANUAL_VIP_END_DT', 'EMPLOYEE_YN', 'EMPLOYEE_VERIFIED_AT', 'EMPLOYEE_COMPANY_EMAIL_HASH', 'EMPLOYEE_REVERIFICATION_DUE_DT',

@@ -226,7 +226,7 @@ DB = [
  ('이력', '변경 이력', 'History',
   '값이나 상태가 바뀔 때마다 남기는 기록. 삭제하지 않는다.',
   '테이블 이름 끝에 `_HIST` (예외 약어, 선행 6). 대량 도메인은 전용 이력, 나머지는 `SYS_STATUS_HIST`다.',
-  '`MBR_CONSENT_HIST`, `ORD_ORDER_ITEM_STATUS_HIST`'),
+  '`MBR_MEMBER_GRADE_CHANGE_HIST`, `ORD_ORDER_ITEM_STATUS_HIST`'),
  ('로그', '로그', 'Log',
   '외부 연동·접속 등 발생 사실을 시간순으로 쌓는 기록. 보유 기간이 지나면 파티션 단위로 제거한다.',
   '테이블 이름 끝에 `_LOG` (선행 4, 6). PG 연동은 호출 1회당 요약 행만 DB에 두고 원문은 외부 로그 도구에 둔다 (결제 7-1 C).',
