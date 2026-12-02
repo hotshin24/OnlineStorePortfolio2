@@ -796,16 +796,7 @@ R['INV_STOCK_GRADE_STANDARD'] = [
  dict(STANDARD_GRADE_CD='NONE', GRADE_NM='등급 없음 (판매 이력 없음)', SORT_SN=4, APPLY_START_DT='2026-11-01', USE_YN='Y', DEFAULT_SAFETY_STOCK_QTY=2, DEFAULT_REORDER_POINT_QTY=3),
 ]
 for _r in R['INV_STOCK_GRADE_STANDARD']: _r.update(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-30 10:00:00')
-R['WMS_WAREHOUSE'] = [  # IC-351 B, IC-352 B
- dict(WAREHOUSE_CD='ICN01', WAREHOUSE_NM='이천 물류센터', WAREHOUSE_ROLE_CD='FULFILLMENT', CUSTOMER_SHIPMENT_YN='Y', USE_YN='Y'),
- dict(WAREHOUSE_CD='BSN01', WAREHOUSE_NM='부산 보관센터', WAREHOUSE_ROLE_CD='STORAGE', CUSTOMER_SHIPMENT_YN='N', USE_YN='Y'),
-]
-_LOC = [(1, 'A-01-01', 'STORAGE_PICKING'), (1, 'A-01-02', 'STORAGE_PICKING'), (1, 'A-01-03', 'STORAGE_PICKING'), (1, 'A-01-04', 'STORAGE_PICKING'),
-        (1, 'A-01-05', 'STORAGE_PICKING'), (1, 'Q-01-01', 'INSPECTION_PENDING'), (1, 'H-01-01', 'HOLD'), (1, 'D-01-01', 'DEFECTIVE'),
-        (1, 'R-01-01', 'RETURN_RECEIVING'), (2, 'R-10-01', 'STORAGE_PICKING'),
-        (1, 'A-01-06', 'STORAGE_PICKING'), (1, 'A-01-07', 'STORAGE_PICKING'), (1, 'A-01-08', 'STORAGE_PICKING')]  # 11~13 = 파자마 세트·상의·하의
-R['WMS_LOCATION'] = [dict(WAREHOUSE_ID=w, LOCATION_CD=c, LOCATION_USAGE_CD=u, USE_YN='Y') for w, c, u in _LOC]  # IC-354 A: 로케이션 1~13
-for _r in R['WMS_WAREHOUSE'] + R['WMS_LOCATION']: _r.update(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-30 09:00:00')
+# 창고 1 = 이천 출고 센터, 2 = 부산 보관 센터, 로케이션 1~13 (이천 A-01-01~A-01-08 등, 부산 R-10-01). 창고·로케이션 행은 WMS 도메인에서 정의한 뒤 넣는다 (IC-381 A).
 def _st(sku, normal, safety, changed, reserved=0, allocated=0, pending=0, defective=0, hold=0, wh=1, comp='SINGLE', **kw):
     avail = normal - reserved - allocated
     return dict(WAREHOUSE_ID=wh, SKU_ID=sku, STOCK_COMPOSITION_TYPE_CD=comp, AVAILABLE_QTY=avail, GENERAL_ORDERABLE_QTY=max(avail - safety, 0),
@@ -967,7 +958,7 @@ R['INV_SUPPLY_LEDGER'] = [
 ]
 R['INV_SUPPLY_MONTHLY_SNAPSHOT'] = [dict(SUPPLY_STOCK_ID=1, SNAPSHOT_YM='202610', NORMAL_QTY=500, MONTH_INBOUND_QTY=500, MONTH_USE_QTY=0, MONTH_DISPOSAL_QTY=0,
      MONTH_ADJUST_QTY=0, CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_SNAPSHOT', CREATED_AT='2026-11-01 00:10:00')]
-SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1~5, 부산 보관 센터 현재고 6~10, 로케이션 1~13): 2026-11-01 기초 재고 이천 코트 BK-M 20·BK-L 15·CM-M 10, 니트 NV-M 12·NV-L 8, 부산 코트 BK-M 10. '
+SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1~5, 부산 보관 센터 현재고 6~10, 로케이션 ID 1~13은 WMS 도메인 행): 2026-11-01 기초 재고 이천 코트 BK-M 20·BK-L 15·CM-M 10, 니트 NV-M 12·NV-L 8, 부산 코트 BK-M 10. '
                 '니트 NV-M 생산 입고 20 → 검수 양품 19·불량 1. 주문 1·2 출고로 정상 −1씩, 주문 3 취소로 확보 해제, 주문 4 예약 1. '
                 '크림 코트 M 1장 촬영 보류, 니트 반품 입고·검수로 정상 +1. 11-19 대사에서 반품 입고 시차 1건(실물 합계 32 대 선반 31, 차이 −1, 조정 없음), 내부 대사 ③은 진행 중 입고 예정이 없어 비교 대상 없음, '
                 '사은품 대사는 결과 저장 실패 뒤 관리자가 재실행해 일치. 11-21 부산 → 이천 코트 BK-M 5개 이동(입고 예정 5), 11-22 4개 도착, 내부 대사 ⑥ 차이 −1 → 11-23 이동 중 분실 정리(이동 입고 +1, 실사 조정 −1)로 이천 23·부산 5. '

@@ -1,9 +1,9 @@
 ---
 title: 재고 도메인 (INV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py (2026-12-02). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개)와 창고·로케이션 WMS 최소 설계 2개(IC-352 B, IC-354 A, 이름 후보). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py (2026-12-02). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개). 창고·로케이션 마스터는 WMS 도메인 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
-%% 다른 도메인 상자: 상품, WMS 사은품·운영자재 품목 (후보)
+%% 다른 도메인 상자: 상품, WMS 창고·로케이션, WMS 사은품·운영자재 품목 (후보)
 erDiagram
     %% ---- 수량·원장
     INV_STOCK["INV_STOCK 현재고"] {
@@ -46,17 +46,16 @@ erDiagram
     }
     INV_SUPPLY_MONTHLY_SNAPSHOT["INV_SUPPLY_MONTHLY_SNAPSHOT 운영자재 월말 스냅샷"] {
     }
-    %% ---- 창고·로케이션 (WMS 최소 설계)
-    WMS_WAREHOUSE["WMS_WAREHOUSE 창고"] {
-    }
-    WMS_LOCATION["WMS_LOCATION 로케이션"] {
-    }
     %% ---- 다른 도메인
     PRD_SKU["PRD_SKU (상품 도메인)"] {
     }
     WMS_FREEBIE_ITEM["WMS_FREEBIE_ITEM (창고 도메인, 이름 후보)"] {
     }
+    WMS_LOCATION["WMS_LOCATION (창고 도메인, 이름 후보)"] {
+    }
     WMS_SUPPLY_ITEM["WMS_SUPPLY_ITEM (창고 도메인, 이름 후보)"] {
+    }
+    WMS_WAREHOUSE["WMS_WAREHOUSE (창고 도메인, 이름 후보)"] {
     }
     %% ---- 관계
     WMS_WAREHOUSE ||--o{ INV_STOCK : "WAREHOUSE_ID"
@@ -97,7 +96,6 @@ erDiagram
     INV_STOCK_EXCEPTION |o--o{ INV_SUPPLY_LEDGER : "STOCK_EXCEPTION_ID"
     INV_INBOUND_PLAN |o--o{ INV_SUPPLY_LEDGER : "INBOUND_PLAN_ID"
     INV_SUPPLY_STOCK ||--o{ INV_SUPPLY_MONTHLY_SNAPSHOT : "SUPPLY_STOCK_ID"
-    WMS_WAREHOUSE ||--o{ WMS_LOCATION : "WAREHOUSE_ID"
     %% ---- FK 예정 참조
     WMS_FREEBIE_ITEM |o..o{ INV_FREEBIE_STOCK : "FREEBIE_ITEM_ID (FK 예정)"
     WMS_SUPPLY_ITEM |o..o{ INV_SUPPLY_STOCK : "SUPPLY_ITEM_ID (FK 예정)"

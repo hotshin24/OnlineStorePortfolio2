@@ -58,10 +58,10 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
  ('식별', [
   ('STOCK_ID','현재고 고유 식별 번호','Stock on Hand Unique Identifier',ID,'N','','PK',
    '원장·확보·입고 예정·스냅샷·예외가 이 ID를 FK로 가리킨다 (1-6 A). 한 트랜잭션에서 여러 행을 고칠 때는 이 ID 오름차순으로 UPDATE한다 (4-12 A).'),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','',
-     'NOT NULL (1-6 A). 창고는 2곳이다: 출고 센터 1곳, 보관 센터 1곳 (IC-351 B). 창고 마스터 `WMS_WAREHOUSE`(WMS 최소 설계)를 만들어 FK를 건다 (IC-352 B). '
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 도메인에서 정의 (IC-381 A)',
+     'NOT NULL (1-6 A). 창고는 2곳이다: 출고 센터 1곳, 보관 센터 1곳 (IC-351 B). 창고 마스터 `WMS_WAREHOUSE`에 FK를 건다 (IC-352 B). 창고 마스터는 WMS 도메인 1차 테이블이고 정의는 WMS 도메인에서 정한다 (IC-381 A). '
      '두 창고 행 모두 판매에 쓴다: 남은 수량·품절은 SKU의 모든 창고 행 합계로 보고, 확보는 출고 센터 행부터 본다 (IC-355 B, IC-356 A). FK 인덱스는 UK (`SKU_ID`, `WAREHOUSE_ID`)가 맡지 못하므로 창고별 조회가 생기면 더한다.'),
-  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','WMS_LOCATION','Y','',
+  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','WMS_LOCATION','Y','WMS 도메인에서 정의 (IC-381 A)',
      '이 (창고, SKU)의 기본 보관·피킹 선반 1곳 (IC-353 재확인 A). 같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치, IC-354 A). '
      '선반별 수량은 담지 않는다: 한 SKU가 두 선반에 나뉘어 있어도 이 행은 대표 1곳만 가리키고, 선반별 수량은 WMS 설계 때 WMS가 갖는다 (1-1 A 유지). 지정 전이면 NULL. '
      '바꾸면 공통 데이터 변경 로그(`SYS_DATA_CHANGE_LOG`)의 지정 항목으로 이전·이후 값, 행위자, 일시를 남긴다 (IC-357 C). 예: 이천 니트 L은 `A-01-03`, 부산 니트 L은 `R-10-01`.'),
@@ -1024,7 +1024,7 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
  ('식별', [
   ('FREEBIE_STOCK_ID','사은품 현재고 고유 식별 번호','Free Gift Stock Unique Identifier',ID,'N','','PK',
    '사은품 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','','창고는 2곳이다 (IC-351 B). 창고 마스터를 만들어 FK를 건다 (IC-352 B).'),
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 도메인에서 정의 (IC-381 A)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 도메인에서 정한다 (IC-381 A).'),
   ('FREEBIE_ITEM_ID','사은품 식별 번호','Free Gift Item Identifier',ID,'N','',FRB,
    '사은품 마스터는 WMS가 갖는다 (상품 M-12 C, IC-40 B). 판매 상품을 사은품으로 주는 일은 없다 (주문 4-4 A).'),
  ]),
@@ -1140,7 +1140,7 @@ table(t='INV_SUPPLY_STOCK', ko='운영자재 현재고 (창고별 포장재·수
  ('식별', [
   ('SUPPLY_STOCK_ID','운영자재 현재고 고유 식별 번호','Operating Supply Stock Unique Identifier',ID,'N','','PK',
    '운영자재 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','','창고는 2곳이다 (IC-351 B). 창고 마스터를 만들어 FK를 건다 (IC-352 B).'),
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 도메인에서 정의 (IC-381 A)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 도메인에서 정한다 (IC-381 A).'),
   ('SUPPLY_ITEM_ID','운영자재 식별 번호','Operating Supply Item Identifier',ID,'N','',SUP,'운영자재 마스터는 WMS가 갖는다 (IC-40 B).'),
  ]),
  ('수량', [
@@ -1273,58 +1273,12 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
  check=['`APPLY_END_DT >= APPLY_START_DT` (종료일이 NULL이면 통과)',
         '`STANDARD_GRADE_CD = NONE` ⇔ `SALES_TOP_CUMULATIVE_RT` IS NULL (IC-312 A)'])
 
-# =========================================================== 8. 창고·로케이션 (WMS 최소 설계, IC-352 B, IC-354 A)
-table(t='WMS_WAREHOUSE', ko='창고 (WMS 최소 설계)', en='Warehouse',
- desc='창고마다 1행 (IC-352 B). 창고 2곳의 역할(출고 센터, 보관 센터)을 DB가 알게 해 판매·확보·이동 규칙의 근거로 쓴다 (IC-351 B). 현재고·사은품 현재고·운영자재 현재고의 창고 ID가 FK로 가리킨다 (1-6 A). '
-      'WMS 도메인 테이블을 재고 설계 범위에서 최소 컬럼으로 먼저 만든 것이다. 주소, 운영 시간, 택배 집하 정보는 WMS 설계 때 보강한다. 예: 이천 센터 `ICN01` 출고 센터, 부산 센터 `BSN01` 보관 센터.',
- basis='1-6 A, IC-351 B, IC-352 B, IC-363 재확인 A, 선행 4(마스터 논리 삭제)',
- pk='대리 PK `SEQ_WMS_WAREHOUSE`', cache=20,
- delete='논리 삭제 (마스터, 선행 4). 현재고가 가리키는 창고는 지우지 않고 사용 여부 N으로 멈춘다',
- part='없음 (2행)', keep='-', ldel=True,
- cols=[
- ('식별', [
-  ('WAREHOUSE_ID','창고 고유 식별 번호','Warehouse Unique Identifier',ID,'N','','PK',''),
-  ('WAREHOUSE_CD','창고 코드','Warehouse Code','VARCHAR2(20)','N','','UK','업무에서 부르는 창고 코드. 재사용하지 않는다 (선행 4). 예: `ICN01`.'),
-  ('WAREHOUSE_NM','창고 이름','Warehouse Name','VARCHAR2(100)','N','','','예: 이천 물류센터.'),
- ]),
- ('역할·사용', [
-  cd('WAREHOUSE_ROLE_CD','창고 역할 코드','Warehouse Role Code',desc='출고 센터 / 보관 센터 (IC-351 B). 사용 중인 출고 센터는 1곳 (함수 기반 UK, IC-368 A). 확보는 출고 센터 행부터 보므로(IC-356 A) 출고 센터를 늘리려면 이 UK와 확보 순서를 다시 정한다.', n=20),
-  yn('CUSTOMER_SHIPMENT_YN','고객 출고 가능 여부','Customer Shipment Allowed Flag','N','Y이면 이 창고에서 고객 출고 요청을 처리한다. 보관 센터는 N (CK, IC-351 B).'),
-  yn('USE_YN','사용 여부','Use Flag','Y','N이면 새 현재고·이동 대상으로 쓰지 않는다 (선행 4).'),
- ]),
- ],
- idx=['UK `UK_WMS_WAREHOUSE_WAREHOUSE_CD` (`WAREHOUSE_CD`)',
-      'UK 함수 기반: `(CASE WHEN WAREHOUSE_ROLE_CD = \'FULFILLMENT\' AND USE_YN = \'Y\' AND DELETED_AT IS NULL THEN 1 END)` (사용 중인 출고 센터 1곳, IC-351 B, IC-368 A)'],
- check=['창고 역할이 보관 센터이면 `CUSTOMER_SHIPMENT_YN = \'N\'` (IC-351 B)'])
-
-table(t='WMS_LOCATION', ko='로케이션 (창고 안 선반 위치, WMS 최소 설계)', en='Warehouse Location',
- desc='(창고, 로케이션 코드)마다 1행 (IC-354 A). 재고 쪽이 로케이션에서 쓰는 것은 "어느 창고의, 어떤 용도 선반인가"뿐이라 최소 컬럼만 둔다. 현재고의 대표 로케이션이 FK로 가리킨다 (IC-353 재확인 A). '
-      '구역·열·단 구조, 피킹 동선, (로케이션, 품목, 입고 차수)별 수량은 WMS 설계 때 정한다. 용도는 대사 때 INV 수량 구분(정상·검수 대기·보류·불량)과 짝을 맞추는 데도 쓴다. 예: 이천 `A-01-03` 보관·피킹, `Q-01-01` 검수 대기, `H-01-01` 보류.',
- basis='1-1 A, IC-353 재확인 A, IC-354 A, IC-363 재확인 A, 선행 4(마스터 논리 삭제)',
- pk='대리 PK `SEQ_WMS_LOCATION`', cache=20,
- delete='논리 삭제 (마스터, 선행 4). 현재고 대표 로케이션이 가리키는 로케이션은 지우지 않고 사용 여부 N으로 멈춘다',
- part='없음', keep='-', ldel=True,
- cols=[
- ('식별', [
-  ('LOCATION_ID','로케이션 고유 식별 번호','Location Unique Identifier',ID,'N','','PK',''),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','UK',''),
-  ('LOCATION_CD','로케이션 코드','Location Code','VARCHAR2(30)','N','','UK','창고 안에서 고유. 구역·열·단을 한 문자열로 쓴다 (IC-354 A). 예: `A-01-03`.'),
- ]),
- ('용도·사용', [
-  cd('LOCATION_USAGE_CD','로케이션 용도 코드','Location Usage Code',desc='보관·피킹, 검수 대기, 보류, 불량, 반품 입고 (IC-354 A). 현재고 대표 로케이션은 보관·피킹만 (애플리케이션 검사 + 매일 검증).', n=20),
-  yn('USE_YN','사용 여부','Use Flag','Y','N이면 대표 로케이션으로 새로 지정하지 않는다 (선행 4).'),
- ]),
- ],
- idx=['UK `UK_WMS_LOCATION_WAREHOUSE_LOCATION` (`WAREHOUSE_ID`, `LOCATION_CD`) (창고 FK 인덱스를 겸함, IC-354 A)',
-      '여러 행 조건 (애플리케이션 검사 + 매일 검증 배치): 현재고 대표 로케이션은 그 현재고와 같은 창고의, 보관·피킹 용도의, 사용 중이고 지우지 않은 로케이션 (IC-354 A)'])
-
 TABLE_GROUPS = [
  ('수량·원장', ['INV_STOCK', 'INV_STOCK_LEDGER', 'INV_STOCK_HOLD', 'INV_SAFETY_STOCK_HIST']),
  ('확보·입고 예정', ['INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN']),
  ('마감·대사', ['INV_STOCK_SNAPSHOT', 'INV_MONTHLY_CLOSING', 'INV_STOCK_EXCEPTION', 'INV_RECONCILIATION_RUN']),
  ('기준', ['INV_STOCK_GRADE_STANDARD']),  # IC-309 A
  ('사은품·운영자재', ['INV_FREEBIE_STOCK', 'INV_FREEBIE_LEDGER', 'INV_FREEBIE_MONTHLY_SNAPSHOT', 'INV_SUPPLY_STOCK', 'INV_SUPPLY_LEDGER', 'INV_SUPPLY_MONTHLY_SNAPSHOT']),  # 2026-12-02 사용자 지시: 기준 뒤로
- ('창고·로케이션 (WMS 최소 설계)', ['WMS_WAREHOUSE', 'WMS_LOCATION']),  # IC-352 B, IC-354 A. 재고 테이블 수와 따로 센다
 ]
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
@@ -1505,15 +1459,6 @@ CODES = {
    ('LONG_HOLD','오래된 보류','Long Hold','신호 6. 대상 현재고. 진행 중 보류 건의 해제 예정일이 지났거나, 해제 예정일이 없고 시작 일시 + 기준 일수가 지남 (IC-56 A)'),
    ('RESTOCK_DEMAND','재입고 수요','Restock Demand','신호 7. 대상 현재고. 살 수 있는 수가 0인데 재입고 신청이 기준 수 이상 (생산 판단 참고)'),
    ('LOW_STOCK','리오더 기준 도달','Reorder Point Reached','신호 9. 대상 현재고. 판매 가능 + 입고 기간 안 진행 중 입고 예정의 남은 수량(예정 − 검수 양품 − 검수 불량 − 확보, 음수면 0) <= `REORDER_POINT_QTY`. 사은품은 증정 가능, 운영자재는 정상에 남은 수량(예정 − 입고)을 더한다. 대상 판매 상품·사은품·운영자재 현재고 (IC-3 A, IC-8 A, IC-20 B, IC-49 C)')),
- 'WAREHOUSE_ROLE_CD': vals(
-   ('FULFILLMENT','출고 센터','Fulfillment Center','고객 출고·반품 입고를 맡는 창고. 사용 중인 출고 센터는 1곳 (IC-351 B)'),
-   ('STORAGE','보관 센터','Storage Center','생산 입고분·시즌 오프 재고를 보관하고 출고 센터로 이동만 함. 고객 출고 없음 (IC-351 B)')),
- 'LOCATION_USAGE_CD': vals(
-   ('STORAGE_PICKING','보관·피킹','Storage and Picking','정상품 보관·피킹 선반. 현재고 대표 로케이션은 이 용도만 (IC-354 A). INV 정상'),
-   ('INSPECTION_PENDING','검수 대기','Inspection Pending','입고 검수 대기 구역. INV 검수 대기'),
-   ('HOLD','보류','Hold','품질 확인 보류 구역. INV 보류'),
-   ('DEFECTIVE','불량','Defective','불량품 구역. INV 불량'),
-   ('RETURN_RECEIVING','반품 입고','Return Receiving','반품 회수품을 받는 구역. INV 검수 대기')),
  'STANDARD_GRADE_CD': vals(
    ('A','A 등급','Grade A','판매 상위 (IC-312 A)'),
    ('B','B 등급','Grade B','중간'),
@@ -1634,7 +1579,7 @@ UNCONFIRMED_VALS = {('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', '
 # 차수 (2026-11-28 1차 범위, 진행메모 "1차 범위"). 테이블 차수는 사용자 결정(1차-1~4 A)에서 나온 것이고,
 # 1차 테이블 안의 컬럼 차수는 1차-4 A 기준을 적용한 제안이다(컬럼 검토에서 확정). 확정 칸과 따로 표시한다.
 PHASE = {'INV_STOCK': '1차', 'INV_STOCK_LEDGER': '1차', 'INV_STOCK_COMMITMENT': '1차', 'INV_STOCK_COMMITMENT_EVENT': '1차', 'INV_STOCK_GRADE_STANDARD': '1차',  # IC-317 A: 1차 새 행 기본값(등급 없음 행)
-         'INV_INBOUND_PLAN': '1차', 'INV_STOCK_EXCEPTION': '1차', 'INV_RECONCILIATION_RUN': '1차', 'WMS_WAREHOUSE': '1차', 'WMS_LOCATION': '1차'}  # IC-363 재확인 A: 창고 2곳으로 1차 시작 (입고 예정은 창고 이동 유형만)
+         'INV_INBOUND_PLAN': '1차', 'INV_STOCK_EXCEPTION': '1차', 'INV_RECONCILIATION_RUN': '1차'}  # IC-363 재확인 A: 창고 2곳으로 1차 시작 (창고·로케이션 2개는 IC-381 A로 WMS 도메인 1차) (입고 예정은 창고 이동 유형만)
 # 나머지는 2차. 안전 재고 변경 이력·월 마감은 1차-5 A로 1차에 더했다가 2026-11-30 1차-9 B로 2차로 옮김 (확정 표시는 그대로)
 # 1차 테이블에서 부모가 2차 테이블인 FK 컬럼: 컬럼은 1차에 만들고 FK 제약은 부모를 만드는 차수에 ALTER로 건다 (1차-6 A)
 PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차', ('INV_STOCK_LEDGER', 'TRANSFER_INBOUND_PLAN_ID'): '1차', ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_WAIT_AT'): '1차 생성 (2차 사용)',
@@ -1655,7 +1600,7 @@ PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용, FK 2차)' 
 PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
 # 1차 컬럼 검토 순서 (현재고는 확정)
-PHASE_ORDER = ['INV_STOCK_LEDGER', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'INV_STOCK_EXCEPTION', 'INV_RECONCILIATION_RUN', 'WMS_WAREHOUSE', 'WMS_LOCATION']  # 1차-9 B로 월 마감·안전 재고 변경 이력 뺌, IC-363 재확인 A로 5개 더함
+PHASE_ORDER = ['INV_STOCK_LEDGER', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'INV_STOCK_EXCEPTION', 'INV_RECONCILIATION_RUN']  # 1차-9 B로 월 마감·안전 재고 변경 이력 뺌, IC-363 재확인 A로 5개 더함
 # 다시 물을 것(CONFIRM)의 차수. 제목으로 찾는다. 없는 제목은 2차.
 # 수불 사유 값별 차수 (IC-96 A): 원천이 1차에 없는 사유(WMS, 클레임, 입고 예정, 보류 건, 재고 예외)는 2차
 CODE_PHASE = {('STOCK_LEDGER_REASON_CD', v): '2차' for v in ('PRODUCTION_INBOUND', 'INBOUND_INSPECTION', 'RETURN_INBOUND', 'RETURN_INSPECTION',
