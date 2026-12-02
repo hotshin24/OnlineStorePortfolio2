@@ -42,6 +42,7 @@ class P(HTMLParser):
 
 src=open(sys.argv[1],encoding='utf-8').read()
 src=src[src.index('<body>'):]
+src=re.sub(r'<span class="ps">[^<]*</span>', '', src)  # 물리명 검색용 투명 사본(렌더러 pn, 2026-12-03)은 엑셀에 넣지 않는다
 p=P(); p.feed(src)
 
 # 스타일: 0 기본(줄바꿈, 위 정렬) 1 머리행 2 제목 3 컬럼 그룹 4 코드 값 5 공통 컬럼 6 확인 필요 7 테이블 그룹 8 부제 9 정보 키

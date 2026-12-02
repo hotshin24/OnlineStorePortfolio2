@@ -1,6 +1,18 @@
 import sys, os, html, re
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cols'))
-from data import CODES, TS, ID
+from data import CODES, TS, ID, SEED, SEED_EN
+from order import PHASE, PHASE_COL, PHASE_VAL
+_PH_RANK = {'1차': 0, '1차 (FK 2차)': 1, '1차 생성 (2차 사용)': 2, '1차 생성 (2차 사용, FK 2차)': 3, '2차': 4}
+def vphase_all(cols, code):  # 코드 값의 자세한 차수: 그 값을 쓰는 회원 컬럼들의 차수 (C-226, 정의서 차수 칸은 1차·2차만)
+    ps = {}
+    for t, c in re.findall(r'`(MBR_[A-Z_]+)\.([A-Z_]+)`', cols):
+        ps.setdefault(PHASE_VAL.get((t, c, code)) or PHASE_COL.get((t, c)) or PHASE.get(t, '2차'), []).append(t)
+    if not ps:  # 컬럼 대신 테이블만 적은 그룹(개인정보 보유 사유 = 회원 테이블)은 테이블 차수
+        for t in re.findall(r'`(MBR_[A-Z_]+)`', cols): ps.setdefault(PHASE.get(t, '2차'), []).append(t)
+    if not ps: return '-'
+    ks = sorted(ps, key=lambda x: _PH_RANK.get(x, 9))
+    if len(ks) == 1: return ks[0]
+    return '<br>'.join(f'{k}: ' + ', '.join(pn(t) for t in dict.fromkeys(ps[k])) for k in ks)  # 차수가 여럿이면 테이블을 함께 적는다
 OUT = sys.argv[1]
 
 def yn(p, ko, en, d, desc): return (p, ko, en, 'CHAR(1)', 'N', f"'{d}'", 'CK (Y/N)', desc)
@@ -64,8 +76,12 @@ def _withrel(key, code, d):
 def from_codes(key): return [(v[0], v[1], v[2], _withrel(key, v[0], v[3]), []) for v in CODES[key]]
 G = []
 def add(gc, ko, en, cols, ck, attrs, vals, note=''): G.append((gc, ko, en, cols, ck, attrs, vals, note))
+def from_seed(t, cc, cn, note):  # 마스터 테이블 초기 데이터에서 값을 읽는다 (C-224 재확인 A, 값 출처는 마스터 1곳)
+    h = SEED[t][1]; ix = {x: n for n, x in enumerate(h)}
+    return [(r[ix[cc]], r[ix[cn]], SEED_EN.get(t, {}).get(r[ix[cc]], r[ix[cc]].capitalize()), note if n == 0 else '', []) for n, r in enumerate(SEED[t][2])]
 add('MEMBER_STATUS','회원 계정 상태','Member Account Status','`MBR_MEMBER.MEMBER_STATUS_CD`','Y',[],from_codes('MEMBER_STATUS_CD'),'10-1, 10-2')
 add('MEMBER_TYPE','회원 혜택 유형','Member Benefit Type','`MBR_MEMBER.MEMBER_TYPE_CD`','Y',[],from_codes('MEMBER_TYPE_CD'),'11-3')
+add('MEMBER_TAG','회원 마케팅 태그','Member Marketing Tag','`MBR_TAG.TAG_CD`','N',[],from_seed('MBR_TAG', 'TAG_CD', 'TAG_NM', '마스터 `MBR_TAG` 초기 데이터와 같은 값. 태그 행을 더하거나 바꾸면 애플리케이션이 같은 트랜잭션에서 고치고 매일 검증 배치가 대조한다 (C-224 재확인 A).'),'11-5 B, C-223 A, C-224 재확인 A')
 add('GENDER','성별','Gender','`MBR_MEMBER_DETAIL.GENDER_CD`','Y',[],from_codes('GENDER_CD'),'37-4')
 add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER_DETAIL.MOBILE_CARRIER_CD`','N',['모회선 통신사'],
     [(c0,k,e,dd,[{'SKT_MVNO':'SKT','KT_MVNO':'KT','LG_UPLUS_MVNO':'LG_UPLUS'}.get(c0,'')]) for c0,k,e,dd,_ in from_codes('MOBILE_CARRIER_CD')],
@@ -93,6 +109,7 @@ add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification 
 add('QUALIFICATION_TYPE','특수 자격 유형','Special Qualification Type','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPLICATION_TYPE_CD`','Y',[],from_codes('QUALIFICATION_APPLICATION_TYPE_CD'),'32-2')
 add('INFLUENCER_SNS_CHANNEL','인플루언서 SNS 채널','Influencer SNS Channel','`MBR_MEMBER_ELIGIBILITY.INFLUENCER_SNS_CHANNEL_CD`','Y',[],from_codes('INFLUENCER_SNS_CHANNEL_CD'),'컬럼 검토 C-40')
 add('QUALIFICATION_APPROVAL_STATUS','특수 자격 승인 상태','Special Qualification Approval Status','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPROVAL_STATUS_CD`','Y',[],from_codes('QUALIFICATION_APPROVAL_STATUS_CD'),'32-2')
+add('MEMBER_GRADE','회원 등급','Member Grade','`MBR_GRADE.GRADE_CD`','N',[],from_seed('MBR_GRADE', 'GRADE_CD', 'GRADE_NM', '마스터 `MBR_GRADE` 초기 데이터와 같은 값. 등급 행을 더하거나 바꾸면 애플리케이션이 같은 트랜잭션에서 고치고 매일 검증 배치가 대조한다 (C-224 재확인 A).'),'35-1, C-221 A, C-224 재확인 A')
 add('GRADE_CHANGE_REASON','등급 변경 사유','Grade Change Reason','`MBR_MEMBER_GRADE_CHANGE_HIST.CHANGE_REASON_CD`','Y',[],from_codes('CHANGE_REASON_CD (등급 이력)'),'35-4, 35-5')
 add('SANCTION_RESTRICTION_TYPE','제재 제한 기능','Sanction Restricted Function','`MBR_SANCTION.RESTRICTION_TYPE_CD`','Y',['회원 캐시 컬럼'],
     [(c,k,e,d,[col]) for (c,k,e,d,_),col in zip(from_codes('RESTRICTION_TYPE_CD'),['ORDER_RESTRICTED_YN','COUPON_POINT_RESTRICTED_YN','REVIEW_RESTRICTED_YN','PAYMENT_RESTRICTED_YN','INQUIRY_RESTRICTED_YN','MEMBER_STATUS_CD'])],'12-2 (반품·교환 제외). 전체 정지 추가 [확정 2026-11-22]')
@@ -142,6 +159,7 @@ add('WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRA
     '본인 사유 14개는 컬럼 검토 C-153 B(정렬은 표 순서), 컬럼과 직권 사유 3개는 C-131~C-133, C-150. 직권 사유 세분은 2차 제재 때(C-155 A). 값 목록은 CHECK에 열거하지 않는다(C-156 A)')
 add('WITHDRAWAL_TYPE','탈퇴 개시 구분','Withdrawal Initiation Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A, C-142 A, C-149 A, C-151 A')
 add('ANALYTICS_DATA_DELETION_STATUS','외부 분석 데이터 삭제 처리 상태','External Analytics Data Deletion Status','`MBR_MEMBER.ANALYTICS_DATA_DELETION_STATUS_CD`','Y',[],from_codes('ANALYTICS_DATA_DELETION_STATUS_CD'),'컬럼 검토 C-135 A, 법률 L1-3')
+add('PAYMENT_METHOD','결제 수단','Payment Method','`MBR_MEMBER_DETAIL.LAST_PAYMENT_METHOD_TYPE_CD`, `MBR_SAVED_PAYMENT_METHOD.PAYMENT_METHOD_TYPE_CD`. 값 목록은 결제 `PAY_PAYMENT.PAYMENT_METHOD_CD`(결제결정 1-4 A)와 같고, 결제 도메인이 이 그룹을 재사용한다 (C-225 B)','Y',[],from_codes('LAST_PAYMENT_METHOD_TYPE_CD / PAYMENT_METHOD_TYPE_CD'),'결제결정 1-4 A, C-220 A, C-225 B')
 add('SAVED_PAYMENT_METHOD_STATUS','저장 결제수단 상태','Saved Payment Method Status','`MBR_SAVED_PAYMENT_METHOD.SAVED_PAYMENT_METHOD_STATUS_CD`','Y',[],from_codes('SAVED_PAYMENT_METHOD_STATUS_CD'),'47-1')
 add('BANK','은행 (금융결제원 표준 코드)','Bank (KFTC Standard Code)','`MBR_MEMBER_SETTING.REFUND_BANK_CD`','N',[],
     [(c,k,e,'',[]) for c,k,e in [('002','KDB산업은행','KDB'),('003','IBK기업은행','IBK'),('004','KB국민은행','KB Kookmin'),('007','수협은행','Suhyup'),('011','NH농협은행','NH Nonghyup'),
@@ -159,7 +177,8 @@ add('SIDO','시도 (행정표준코드)','Province (Administrative Standard Code
      ('31','울산광역시','Ulsan'),('36','세종특별자치시','Sejong'),('41','경기도','Gyeonggi'),('43','충청북도','Chungbuk'),('44','충청남도','Chungnam'),('46','전라남도','Jeonnam'),
      ('47','경상북도','Gyeongbuk'),('48','경상남도','Gyeongnam'),('50','제주특별자치도','Jeju'),('51','강원특별자치도','Gangwon'),('52','전북특별자치도','Jeonbuk')]],'22-3. 법정동 코드 앞 2자리 [확인 필요: 최신 행정표준코드 대조]')
 add('SIGUNGU','시군구 (행정표준코드)','District (Administrative Standard Code)','`MBR_DELIVERY_ADDRESS.SIGUNGU_CD`','N',['시도 코드'],[],'22-3. 약 250개. 행정안전부 행정표준코드 파일을 Flyway 시드로 적재하고 ATTR1에 시도 코드. 값은 이 문서에 나열하지 않음')
-add('PII_RETENTION_REASON','개인정보 보유 사유','Personal Information Retention Reason','모든 테이블의 `PII_RETENTION_REASON_CD` (회원은 `MBR_MEMBER`)','N',['보유 개월 수','기산 기준'],
+add('ACTOR_TYPE','행위자 유형','Actor Type','모든 테이블의 `CREATED_BY_TYPE_CD`, `UPDATED_BY_TYPE_CD`, 논리 삭제 테이블의 `DELETED_BY_TYPE_CD`, 제재 테이블의 `RELEASED_BY_TYPE_CD` (회원 1차 테이블 `MBR_MEMBER`부터 쓴다). 여러 도메인 공통','Y',[],from_codes('CREATED_BY_TYPE_CD / UPDATED_BY_TYPE_CD / DELETED_BY_TYPE_CD / RELEASED_BY_TYPE_CD'),'선행 결정 8, C-227 A')
+add('PII_RETENTION_REASON','개인정보 보유 사유','Personal Information Retention Reason','모든 도메인의 개인정보 보유 테이블 `PII_RETENTION_REASON_CD`. 회원은 `MBR_MEMBER.PII_RETENTION_REASON_CD`, `MBR_LEGAL_GUARDIAN_CONSENT.PII_RETENTION_REASON_CD`','N',['보유 개월 수','기산 기준'],
     [('REJOIN_BENEFIT_RESTRICTION','재가입 혜택 제한','Rejoin Benefit Restriction','CI 해시',['6','탈퇴 확정일']),
      ('ORDERER_INFORMATION','주문자·수령인 정보','Orderer Information','전자상거래법',['60','주문일']),('ORDER_RECORD','주문 금액·상품·수량','Order Record','',['120','주문일']),
      ('PAYMENT_RECORD','결제 정보','Payment Record','전자상거래법 시행령 6조. 탈퇴하면 `SYS_PII_ARCHIVE`로 분리 (법률 L3)',['60','결제일']),('INQUIRY_RECORD','문의·상품 Q&A','Inquiry Record','전자상거래법 시행령 6조. 탈퇴하면 `SYS_PII_ARCHIVE`로 분리 (법률 L3)',['36','작성일']),
@@ -190,10 +209,8 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일'])],
     '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135')
 NOT_CMM = [
- ('`MBR_GRADE.GRADE_CD`', '등급은 마스터 테이블 `MBR_GRADE`에서 관리 (35-1)'),
- ('`MBR_TAG.TAG_CD`', '태그는 마스터 테이블 `MBR_TAG`에서 관리 (11-5)'),
  ('`MBR_ADVERTISING_PLATFORM_SHARE_HIST.SEGMENT_CD`', '마케팅 세그먼트 관리 위치 미정 (프로모션·마케팅 도메인)'),
- ('`MBR_MEMBER_DETAIL.LAST_PAYMENT_METHOD_TYPE_CD`, `MBR_SAVED_PAYMENT_METHOD.PAYMENT_METHOD_TYPE_CD`', '결제수단 유형 코드 그룹은 결제 도메인에서 정의'),
+ ('`MBR_DELIVERY_ADDRESS.LEGAL_DONG_CD`', '행정표준코드 법정동 코드(외부 표준, 약 2만 건)를 주소 검색 결과에서 그대로 저장하고 DB가 목록으로 검사하지 않음 (C-228 B)'),
  ('`MBR_SAVED_PAYMENT_METHOD.PAYMENT_AGENCY_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
 ]
 CONFIRM = [
@@ -219,6 +236,7 @@ def ln(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">
 def pn(p): return html.escape(p).replace('_', '_<wbr>')
 B = '☐'; CKS = f'<td class="ck">{B}</td><td class="memo"></td>'
 CSS = """@page { size: A4 landscape; margin: 12mm 10mm; }
+td.ph { font-size:7pt; color:#555; overflow-wrap:anywhere; }
 h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
 body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 8.4pt; color:#222; line-height:1.4; }
 h1 { font-size: 16pt; margin:0 0 4px; border-bottom: 3px solid #1f4e79; padding-bottom:6px; color:#1f4e79; }
@@ -241,6 +259,7 @@ code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padd
 body = ('<h1>공통코드 (CMM_CODE) — 회원 도메인 코드 (제안)</h1>'
         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 · 테이블 이름 <code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>는 확정, 구조와 값은 모두 제안</div>'
         '<div class="box"><b>검토 방법</b><br>· 모든 행에 확정 칸과 메모 칸이 있다. 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1장은 T 번호, 2장은 <code>CODE_GROUP_ID</code>, 3장은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
+        '· 3장 코드 값의 <b>차수</b> 칸은 그 값을 쓰는 회원 컬럼의 차수를 자세히 적는다: "1차"는 1차 흐름이 채움, "1차 (FK 2차)"는 컬럼·CHECK는 1차이고 FK 제약은 2차, "1차 생성 (2차 사용)"은 1차에 만들지만 1차 흐름에서는 채우지 않음, "2차"는 2차 테이블·컬럼. 여러 컬럼이 쓰고 차수가 다르면 차수마다 그 테이블을 함께 적는다. "-"는 컬럼 없이 배치·애플리케이션 로직이 읽는 값(정책값, 선호 가중치)이다. 컬럼정의서의 차수 칸은 "1차"·"2차"만 적는다 (C-226, 2026-12-03).<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 <code>CMM_CODE.CODE_CD</code> 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용 그룹(CK=Y)은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
         '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 정렬은 지시 규칙 8 (관련 그룹 → 중요도 순).</div>')
 conf = '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
@@ -288,12 +307,14 @@ LATE_FINAL6 = [('CONSENT_PATH', 'MERGE')]
 # 2026-12-02 컬럼 검토 C-184 A: 토큰 폐기 사유 탈퇴 신청, LATE_FINAL6 뒤 번호 (상품 PRD_LATE 블록 101061~ 앞)
 LATE_FINAL7 = [('TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
 # 2026-12-02 컬럼 검토 C-193 B: 외부 인증 연동 유형 그룹, LATE_FINAL7 뒤 번호 (V5 값 블록이 다 차서 상품 PRD_LATE 뒤 V6 블록)
-LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE']  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
+LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
+LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7
-CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD'}  # 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
+CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
+# 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -366,6 +387,14 @@ for gc6 in LATE_GROUPS6:
     GID[x[0]] = g; g += 1; CID[x[0]] = c
     for v in x[6]:
         CODEID[(x[0], v[0])] = c; c += 1
+assert c - 1 <= V6_C + 19, '회원 V6 값 블록(20개)을 넘음'
+g, c = nxt_block(g - 1, 1001), nxt_block(c - 1, 100001)
+V7_G, V7_C = g, c
+for gc7 in LATE_GROUPS7:
+    x = next(y for y in G if y[0] == gc7)
+    GID[x[0]] = g; g += 1; CID[x[0]] = c
+    for v in x[6]:
+        CODEID[(x[0], v[0])] = c; c += 1
 LAST_G, LAST_C = g - 1, c - 1
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
@@ -377,6 +406,9 @@ body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">
   f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받고,'
   f' 컬럼 검토 C-153(2026-11-30)의 본인 탈퇴 사유 6개는 다시 그 뒤 번호(' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE_FINAL5) + f')를 받는다. 탈퇴 사유의 정렬 순서는 ID 순서와 다르다. 컬럼 검토 C-178(2026-12-01)의 동의 경로 <code>MERGE</code> {CODEID[("CONSENT_PATH", "MERGE")]}는 그 뒤 번호를, 컬럼 검토 C-184(2026-12-02)의 토큰 폐기 사유 <code>WITHDRAWAL_REQUESTED</code> {CODEID[("TOKEN_REVOCATION_REASON", "WITHDRAWAL_REQUESTED")]}는 다시 그 뒤 번호를 받는다.'
   f' 컬럼 검토 C-193(2026-12-02)의 외부 인증 연동 유형 그룹 <code>EXTERNAL_AUTHENTICATION_TYPE</code>(그룹 {GID["EXTERNAL_AUTHENTICATION_TYPE"]}, 값 {CID["EXTERNAL_AUTHENTICATION_TYPE"]}~)은 V5 값 블록이 다 차서 상품이 나중에 더한 그룹(그룹 1141, 값 101061~101063) 뒤 블록(V6)에서 받고, 컬럼 검토 C-205(2026-12-02)의 기기·세션 행 유형 그룹 <code>DEVICE_SESSION_TYPE</code>(그룹 {GID["DEVICE_SESSION_TYPE"]}, 값 {CID["DEVICE_SESSION_TYPE"]}~)은 같은 V6 블록에서 그 뒤 번호를 받는다. 컬럼 검토 C-214(2026-12-02)의 찜 등록 화면 그룹 <code>WISHLIST_SOURCE</code>(그룹 {GID["WISHLIST_SOURCE"]}, 값 {CID["WISHLIST_SOURCE"]}~)도 같은 V6 블록에서 다시 그 뒤 번호를 받는다.'
+  f' 컬럼 검토 C-225(2026-12-03)의 결제 수단 그룹 <code>PAYMENT_METHOD</code>(그룹 {GID["PAYMENT_METHOD"]}, 값 {CID["PAYMENT_METHOD"]}~)은 같은 V6 블록 끝 번호를 받는다. 값 목록 주인은 결제이고 결제 도메인이 이 그룹을 재사용한다.'
+  f' 컬럼 검토 C-227(2026-12-03)의 행위자 유형 그룹 <code>ACTOR_TYPE</code>(그룹 {GID["ACTOR_TYPE"]}, 값 {CID["ACTOR_TYPE"]}~)도 V7 블록에서 받는다. 여러 도메인이 함께 쓴다.'
+  f' 컬럼 검토 C-224(2026-12-03)의 회원 등급 <code>MEMBER_GRADE</code>(그룹 {GID["MEMBER_GRADE"]}, 값 {CID["MEMBER_GRADE"]}~)과 회원 마케팅 태그 <code>MEMBER_TAG</code>(그룹 {GID["MEMBER_TAG"]}, 값 {CID["MEMBER_TAG"]}~)는 V6 값 블록이 다 차서 그 뒤 블록(V7)에서 받는다. 두 그룹의 값은 마스터 테이블 초기 데이터와 같고, 마스터 행이 바뀌면 함께 고친다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>CMM</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:24%"><col style="width:4%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
@@ -393,19 +425,20 @@ body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
 nv = 0
 for gi, (gc, ko, en, cols, ck, attrs, vals, note) in enumerate(G, 1):
     nA = len(attrs)
-    w = 37 - 8 * nA
+    phw = 13 if nA < 2 else 7  # 차수 칸 (C-226): 추가 속성이 많은 표는 좁게
+    w = 37 - 8 * nA - phw
     body += f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {GID[gc]} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck} · 근거 {il(note)}</span></h3>'
     if not vals:
         body += f'<p>{il(note)} · <code>CODE_ID</code> {CID[gc]}~{CID[gc]+249} 차지 (가정)</p></div>'; continue
     body += ('<table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:16%"><col style="width:18%">' + f'<col style="width:{w}%">' + ''.join('<col style="width:8%">' for _ in attrs) +
-             '<col style="width:5%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><tr>'
+             '<col style="width:5%"><col style="width:4%"><col style="width:' + str(phw) + '%"><col style="width:3%"><col style="width:4%"></colgroup><tr>'
              + th('CODE_ID','코드 ID') + th('CODE_GROUP_ID','그룹 ID') + th('CODE_CD','코드 값') + th('CODE_NM','한글 이름 (영문 이름)') + th('CODE_DESC','설명')
-             + ''.join(th(f'ATTR{i+1}_VAL', a) for i, a in enumerate(attrs)) + th('SORT_SN','정렬') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+             + ''.join(th(f'ATTR{i+1}_VAL', a) for i, a in enumerate(attrs)) + th('SORT_SN','정렬') + th('USE_YN','사용') + '<th>차수</th><th>확정</th><th>메모</th></tr>')
     for vi, (c, k, e, d, av) in enumerate(vals, 1):
         nv += 1
         cf = ' class="cf"' if '[' in note and ('제안' in note or '확인' in note) else ''
         body += (f'<tr{cf}><td class="n">{CODEID[(gc, c)]}</td><td class="n">{GID[gc]}</td><td class="p">{pn(c)}</td><td>{ln(k, e)}</td><td>{desc_html(d)}</td>'
-                 + ''.join(f'<td class="p">{pn(a)}</td>' if re.fullmatch(r'[A-Z_]+', a or '') else f'<td>{il(a)}</td>' for a in (av + [""] * nA)[:nA]) + f'<td class="n">{vi}</td><td class="n">Y</td>' + (f'<td class="ck on">☑</td><td class="memo"></td>' if '[확정' in d else CKS) + '</tr>')
+                 + ''.join(f'<td class="p">{pn(a)}</td>' if re.fullmatch(r'[A-Z_]+', a or '') else f'<td>{il(a)}</td>' for a in (av + [""] * nA)[:nA]) + f'<td class="n">{vi}</td><td class="n">Y</td><td class="ph">{vphase_all(cols, c)}</td>' + (f'<td class="ck on">☑</td><td class="memo"></td>' if '[확정' in d else CKS) + '</tr>')
     body += '</table></div>'
 body = body.replace('<div class="box"><b>검토 방법</b>', f'<div class="box">코드 그룹 {len(G)}개 · 코드 값 {{NV}}개 (시군구 제외)</div><div class="box"><b>검토 방법</b>', 1).replace('{NV}', str(nv))
 open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 회원 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')

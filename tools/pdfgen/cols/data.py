@@ -17,7 +17,7 @@ T.append(dict(
  basis='14, 35-1, 35-2, 35-6, C-158~C-164', pk='대리 PK `SEQ_MBR_GRADE`', cache=20, delete='논리 삭제 (마스터). 자식(회원, 등급 이력)이 있으면 삭제 불가, `USE_YN`으로 중지', part='없음', keep='-', ldel=True, pii=False,
  cols=[
  ('GRADE_ID','회원 등급 기준 버전 고유 식별 번호','Member Grade Version Unique Identifier',ID,'N','','PK','등급 기준 한 버전(등급 코드 × 적용 기간)을 식별하는 대리 키. 회원 테이블과 등급 이력이 이 값을 FK로 참조한다.'),
- ('GRADE_CD','회원 등급 코드','Member Grade Code','VARCHAR2(30)','N','','UK1','같은 등급의 여러 버전이 공유하는 코드. `WELCOME`, `SILVER`, `GOLD`, `PLATINUM`, `BLACK` 5개 (C-158 A). 값 목록은 운영 정책으로 정하고 `CMM_CODE`(등급 코드 그룹)에 둔다.'),
+ ('GRADE_CD','회원 등급 코드','Member Grade Code','VARCHAR2(30)','N','','UK1','같은 등급의 여러 버전이 공유하는 코드. `WELCOME`, `SILVER`, `GOLD`, `PLATINUM`, `BLACK` 5개 (C-158 A). 값은 이 테이블의 행이고(35-1), 같은 값을 공통코드 `MEMBER_GRADE` 그룹에도 둔다. 등급 행을 더하거나 바꾸면 애플리케이션이 공통코드 행을 같은 트랜잭션에서 고치고, 매일 검증 배치가 두 곳을 대조한다. CK는 없다 (C-224 재확인 A). 초기 5행은 아래 값 행과 표 아래 초기 데이터 표 (C-221 A).'),
  ('GRADE_NM','회원 등급 화면 표시 이름','Member Grade Display Name','VARCHAR2(100)','N','','','고객 화면과 안내 메시지에 보이는 등급 이름. 예: 골드.'),
  ('GRADE_ORDER_SN','회원 등급 서열 순서 번호 (높을수록 상위 등급)','Member Grade Rank Order Sequence Number','NUMBER(3)','N','','CK (>= 1)','등급 비교와 승급 판정에 쓰는 순서. 값이 클수록 상위 등급. 강등이 없으므로(35-3) 승급 판정 때 현재 등급보다 큰 값만 적용한다. 가입할 때 넣는 첫 등급은 가입일에 적용 중이고(시작 일자 ≤ 가입일, 종료 일자가 NULL이거나 가입일 이후) 사용 중(`USE_YN = Y`)인 버전 중 이 값이 가장 작은 행이다 (C-102 A).'),
  ('EVALUATION_PERIOD_MONTH_CNT','등급 산정 대상 기간 개월 수','Grade Evaluation Period Month Count','NUMBER(3)','N','12','CK (1~60)','최근 몇 개월의 구매 확정 금액으로 산정할지. 결정 14-3에 따라 12.'),
@@ -49,7 +49,7 @@ T.append(dict(
  basis='11-1 보충 B, 11-5 B', pk='대리 PK `SEQ_MBR_TAG`', cache=20, delete='논리 삭제 (마스터). 회원 매핑이 있으면 삭제 불가, `USE_YN`으로 중지', part='없음', keep='-', ldel=True, pii=False,
  cols=[
  ('TAG_ID','회원 태그 고유 식별 번호','Member Tag Unique Identifier',ID,'N','','PK','태그를 식별하는 대리 키.'),
- ('TAG_CD','회원 태그 업무 코드','Member Tag Business Code','VARCHAR2(50)','N','','UK','태그를 구분하는 영문 코드. 예: `OUTDOOR_LOVER`. 재사용 금지 값 (선행 결정 4).'),
+ ('TAG_CD','회원 태그 업무 코드','Member Tag Business Code','VARCHAR2(50)','N','','UK','태그를 구분하는 영문 코드. 재사용 금지 값 (선행 결정 4). 값은 이 테이블의 행이고 운영 중 관리자가 더한다 (11-5 B). 같은 값을 공통코드 `MEMBER_TAG` 그룹에도 두고, 태그 행을 더하거나 바꾸면 애플리케이션이 공통코드 행을 같은 트랜잭션에서 고치며, 매일 검증 배치가 두 곳을 대조한다. CK는 없다 (C-224 재확인 A). 오픈 때 넣는 초기 8행은 아래 값 행과 표 아래 초기 데이터 표 (C-222 B, C-223 A).'),
  ('TAG_NM','회원 태그 이름','Member Tag Name','VARCHAR2(100)','N','','','관리자 화면에 보이는 이름.'),
  ('TAG_DESC','회원 태그 용도 설명','Member Tag Purpose Description','VARCHAR2(500)','Y','','','태그를 붙이는 기준과 쓰는 곳.'),
  yn('USE_YN','태그 사용 여부','Tag In-Use Flag','Y','N이면 새로 붙일 수 없다.'),
@@ -201,7 +201,7 @@ M += [
  ('PAYMENT_PIN_HASH','결제 비밀번호 해시 (Argon2id)','Payment PIN Hash (Argon2id)','VARCHAR2(255)','Y','','','6자리 PIN의 Argon2id 결과 문자열 (41-1 D). 탈퇴 신청 즉시 NULL (47-2 B). 비밀번호·PIN용 Argon2id 해시라 `_HASH`이지만 `VARCHAR2(255)`다 (C-70 A).'),
  ('PAYMENT_PIN_FAIL_CNT','결제 비밀번호 연속 실패 횟수','Payment PIN Consecutive Failure Count','NUMBER(2)','N','0','CK (>= 0)','5회면 잠금 (41-2 A). 성공하면 0.'),
  ('PAYMENT_PIN_LOCKED_AT','결제 비밀번호 잠금 일시','Payment PIN Locked At',TS,'Y','','','본인인증으로만 해제.'),
- ('LAST_PAYMENT_METHOD_TYPE_CD','최근 사용 결제수단 유형 코드','Last Used Payment Method Type Code','VARCHAR2(30)','Y','','','주문서 미리 선택용 (42-2 B). 값 목록은 결제 도메인. 탈퇴 신청 즉시 NULL (47-2), 탈퇴 확정 때 상세 행째 지운다 (C-189 B).'),
+ ('LAST_PAYMENT_METHOD_TYPE_CD','최근 사용 결제수단 유형 코드','Last Used Payment Method Type Code','VARCHAR2(30)','Y','','CK (값 목록)','주문서 미리 선택용 (42-2 B). 값 목록은 결제 `PAY_PAYMENT.PAYMENT_METHOD_CD`(결제결정 1-4 A)를 재사용하고, 값 목록 CK를 함께 고친다 (C-220 A). 공통코드는 `PAYMENT_METHOD` 그룹(결제가 재사용, C-225 B). 탈퇴 신청 즉시 NULL (47-2), 탈퇴 확정 때 상세 행째 지운다 (C-189 B).'),
  ('LAST_SAVED_PAYMENT_METHOD_ID','최근 사용 저장 결제수단 식별 번호','Last Used Saved Payment Method Identifier',ID,'Y','','FK → `MBR_SAVED_PAYMENT_METHOD` (ON DELETE SET NULL)','원클릭 카드로 결제했을 때만 시스템이 채운다. 단일 컬럼 FK에 ON DELETE SET NULL을 걸어, 결제수단을 물리 삭제하면(47-1) DB가 NULL로 바꾼다. 회원이 입력하는 값이 아니라 본인 결제수단 여부는 복합 FK로 막지 않는다 (C-67 A). 회원 설정 테이블로 옮겨(C-168 C) 회원과의 순환 FK가 없어졌으므로 테이블을 만들 때 FK를 함께 건다 (C-56의 `ALTER TABLE` 순서는 필요 없음).'),
  ('CONSECUTIVE_PAYMENT_FAIL_CNT','연속 결제 실패 횟수','Consecutive Payment Failure Count','NUMBER(3)','N','0','CK (>= 0)','기준을 넘으면 자동 결제 제한 (46-1, 46-2). 성공하면 0.'),
  ('LAST_PAYMENT_FAILED_AT','최근 결제 실패 일시','Last Payment Failed At',TS,'Y','','',''),
@@ -529,7 +529,7 @@ T.append(dict(
  ('DETAIL_ADDRESS_ENC','상세 주소 암호문','Detail Address Ciphertext','RAW(229)','Y','','','평문 최대 200바이트.'),
  ('SIDO_CD','시도 코드 (가상)','Province Code (Virtual)','VARCHAR2(2)','Y','','가상 컬럼','`GENERATED ALWAYS AS (SUBSTR(LEGAL_DONG_CD, 1, 2)) VIRTUAL`. 법정동 코드 앞 2자리라 따로 저장하지 않아 법정동 코드와 어긋날 수 없다. 법정동 코드가 NOT NULL이라 값은 항상 있다. 지역 분석용. 주문 배송지와 같은 방식이라 주문에 복사할 때 법정동 코드만 넘기면 된다 (22-3 A 변경, 주문 OC-102 A, C-115 A).'),
  ('SIGUNGU_CD','시군구 코드 (가상)','District Code (Virtual)','VARCHAR2(5)','Y','','가상 컬럼','`GENERATED ALWAYS AS (SUBSTR(LEGAL_DONG_CD, 1, 5)) VIRTUAL`. 시도 코드와 같은 방식 (22-3 A 변경, 주문 OC-102 A, C-115 A).'),
- ('LEGAL_DONG_CD','법정동 코드 (평문)','Legal Dong Code (Plaintext)','VARCHAR2(10)','N','','CK (숫자 10자리)','주소 검색 API가 주소를 고를 때 함께 주는 법정동 코드. 여러 가구를 묶는 단위라 시도·시군구 코드(22-3)처럼 평문으로 두고 동 단위 지역 분석에 쓴다. 건물관리번호는 저장하지 않는다 (C-61 A).'),
+ ('LEGAL_DONG_CD','법정동 코드 (평문)','Legal Dong Code (Plaintext)','VARCHAR2(10)','N','','CK (숫자 10자리)','주소 검색 API가 주소를 고를 때 함께 주는 법정동 코드. 여러 가구를 묶는 단위라 시도·시군구 코드(22-3)처럼 평문으로 두고 동 단위 지역 분석에 쓴다. 건물관리번호는 저장하지 않는다 (C-61 A). 값 목록은 행정표준코드 법정동 코드(외부 표준)이고 DB가 목록으로 검사하지 않아 공통코드에 두지 않는다 (C-228 B).'),
  ('DELIVERY_PLACE_CD','수령 장소 코드','Delivery Place Code','VARCHAR2(20)','N','','CK (값 목록), CK (테이블 수준)','문 앞, 경비실, 택배함, 직접 수령, 기타. 값은 `CMM_CODE`(수령 장소 그룹). 택배사 연동과 배송 통계에 쓴다. 필수이고 기본값은 없다. 기타이면 배송 요청 사항이 필수이고, 다른 값이면 요청 사항은 선택이다 (C-60 A, 후속).'),
  ('DELIVERY_REQUEST_ENC','배송 요청 사항 암호문','Delivery Request Note Ciphertext','RAW(329)','Y','','CK (테이블 수준)','평문 최대 300바이트. 수령 장소가 기타이면 필수, 다른 값이면 선택 (예: 문 앞 + 벨 누르지 마세요) (C-60). 고객이 비밀번호·연락처를 적을 수 있어 통째로 암호화한다 (C-59 C).'),
  ('ENTRANCE_ACCESS_METHOD_CD','공동현관 출입 방법 코드','Building Entrance Access Method Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','공동현관 비밀번호 / 경비실 호출 / 자유 출입 / 기타. NULL이면 입력하지 않음(단독주택 등). 비밀이 아닌 출입 방법은 암호화하지 않는다. 주문 `ORD_ORDER`의 같은 이름 컬럼과 값이 같아 주문할 때 그대로 복사한다 (주문 OC-100 A, C-114 A).'),
@@ -671,7 +671,7 @@ T.append(dict(
  ('SAVED_PAYMENT_METHOD_ID','저장 결제수단 고유 식별 번호','Saved Payment Method Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','결제수단 소유 회원 식별 번호','Owner Member Identifier',ID,'N','','FK → `MBR_MEMBER`',''),
  ('PAYMENT_AGENCY_CD','빌링키 발급 결제 대행사 코드','Billing Key Issuing Payment Agency Code','VARCHAR2(30)','N','','','복수 PG (선행 결정 13-1). 값 목록은 결제 도메인.'),
- ('PAYMENT_METHOD_TYPE_CD','저장 결제수단 유형 코드','Saved Payment Method Type Code','VARCHAR2(30)','N','','','예: 신용카드, 체크카드. 값 목록은 결제 도메인.'),
+ ('PAYMENT_METHOD_TYPE_CD','저장 결제수단 유형 코드','Saved Payment Method Type Code','VARCHAR2(30)','N','','CK (값 목록)','저장한 결제수단의 결제 수단. 값 목록은 결제 `PAY_PAYMENT.PAYMENT_METHOD_CD`(결제결정 1-4 A)를 재사용하고, 값 목록 CK를 함께 고친다. 공통코드는 `PAYMENT_METHOD` 그룹(결제가 재사용, C-225 B). 저장할 수 없는 값(가상계좌, 계좌이체 등)은 애플리케이션이 막는다 (C-220 A). 신용·체크 구분은 이 컬럼이 아니다.'),
  ('BILLING_KEY_ENC','PG 빌링키 암호문','PG Billing Key Ciphertext','RAW(229)','N','','','평문 최대 200바이트 (25-1 A).'),
  ('CARD_COMPANY_CD','카드사 코드','Card Company Code','VARCHAR2(10)','Y','','','`CMM_CODE`(카드사 그룹).'),
  ('MASKED_CARD_NUMBER_VAL','PG가 준 마스킹 카드 번호','PG-Provided Masked Card Number','VARCHAR2(30)','Y','','','외부에서 받은 마스킹 값을 그대로 저장 (선행 결정 5).'),
@@ -923,7 +923,20 @@ SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이�
    ['SILVER', '실버', '2', '100000', '0.00', '1.00', 'N', '0', 'N', '5% 2장'],
    ['GOLD', '골드', '3', '300000', '1.00', '1.50', 'N', '1', 'N', '5% 2장, 7% 1장'],
    ['PLATINUM', '플래티넘', '4', '700000', '2.00', '2.00', 'Y', '2', 'N', '5% 2장, 7% 1장, 10% 1장'],
-   ['BLACK', '블랙', '5', '1500000', '3.00', '3.00', 'Y', 'NULL (무제한)', 'Y', '5% 2장, 7% 2장, 10% 1장']])}
+   ['BLACK', '블랙', '5', '1500000', '3.00', '3.00', 'Y', 'NULL (무제한)', 'Y', '5% 2장, 7% 2장, 10% 1장']]),
+ 'MBR_TAG': ('초기 데이터 8행 (C-222 B, C-223 A). 붙이는 기준의 숫자는 운영 정책이라 [가정]이고 마케팅과 맞춰 바꾼다. 기준 문장은 `TAG_DESC`에 넣는다. 운영 중 태그 추가는 관리자 화면에서 한다 (11-5 B).',
+  ['TAG_CD', 'TAG_NM', 'TAG_DESC', '쓰는 곳 (참고)'],
+  [['OUTER_LOVER', '아우터 선호', '최근 12개월 아우터 구매 확정 2회 이상', '시즌 아우터 신상 알림'],
+   ['SALE_HUNTER', '할인 반응', '최근 12개월 구매 확정 3건 이상, 그중 할인 상품 금액 비율 70% 이상', '시즌오프·쿠폰 알림'],
+   ['NEW_ARRIVAL_FAN', '신상 반응', '최근 12개월 출시 14일 안 상품 구매 3회 이상', '신상 선공개 알림'],
+   ['HIGH_RETURN', '반품 잦음', '최근 12개월 주문 상품 5개 이상, 반품률 50% 이상', '무료 반품 프로모션 대상에서 빼기'],
+   ['CHURN_RISK', '이탈 위험', '이전 12개월 구매 2회 이상인데 마지막 구매 뒤 180일 경과', '재방문 쿠폰'],
+   ['COORDI_BUYER', '코디 구매', '한 주문에 상의·하의를 함께 산 주문 2건 이상', '코디 기획전 알림'],
+   ['GRADE_UP_NEAR', '승급 임박', '다음 등급 기준 금액까지 10% 이내', '승급 유도 쿠폰'],
+   ['APP_MAIN', '앱 주 사용', '최근 90일 주문의 70% 이상이 앱', '앱 푸시 우선 발송']])}
+# 마스터 행 값의 영문명 (정의서 └ 값 행에 쓴다, C-221 A·C-223 A)
+SEED_EN = {'MBR_TAG': {'OUTER_LOVER': 'Outerwear Lover', 'SALE_HUNTER': 'Sale Responsive', 'NEW_ARRIVAL_FAN': 'New Arrival Fan', 'HIGH_RETURN': 'Frequent Returner',
+                       'CHURN_RISK': 'Churn Risk', 'COORDI_BUYER': 'Coordinated Set Buyer', 'GRADE_UP_NEAR': 'Near Grade Upgrade', 'APP_MAIN': 'App-Primary Shopper'}}
 
 CODES = {
  'JOIN_AGE_GROUP_CD': [('AGE_14_19','14~19세','Age 14 to 19','만 14세 미만은 가입 불가 (13) [확정 2026-11-22]',1),('AGE_20_24','20~24세','Age 20 to 24','[확정 2026-11-22]',2),('AGE_25_29','25~29세','Age 25 to 29','[확정 2026-11-22]',3),('AGE_30_34','30~34세','Age 30 to 34','[확정 2026-11-22]',4),('AGE_35_39','35~39세','Age 35 to 39','[확정 2026-11-22]',5),('AGE_40_44','40~44세','Age 40 to 44','[확정 2026-11-22]',6),('AGE_45_49','45~49세','Age 45 to 49','[확정 2026-11-22]',7),('AGE_50_54','50~54세','Age 50 to 54','[확정 2026-11-22]',8),('AGE_55_59','55~59세','Age 55 to 59','[확정 2026-11-22]',9),('AGE_60_64','60~64세','Age 60 to 64','[확정 2026-11-22]',10),('AGE_65_OVER','65세 이상','Age 65 and Over','[확정 2026-11-22]',11)],
@@ -962,7 +975,9 @@ CODES = {
  'WITHDRAWAL_TYPE_CD': [('SELF','본인 신청','Self-Requested','회원 측이 시작한 탈퇴. 앱·웹 신청, 고객센터 대리 접수(상담원은 상태 이력), 대리인 요청(개인정보 보호법 38조, 증빙은 상담 기록) 모두 (C-151 A). 7일 유예 뒤 확정, 유예 중 철회 가능 (39-3)',1),('ADMIN','운영자 직권','Administrative','약관 중대 위반·부정 이용·명의도용 확인으로 이용 계약 해지. 유예 없이 바로 확정 (C-131 A, C-150 A). 2차에 씀 (C-142 A)',2),('DECEASED','사망','Deceased','유족이 사망 사실을 알려 와 고객센터가 확인한 뒤 정리. 유예 없이 바로 확정, 처리 관리자 필수, 사유 NULL. 증빙(가족관계증명서 등)은 고객센터 상담 기록. 2차에 씀 (C-149 A)',3)],
  'ANALYTICS_DATA_DELETION_STATUS_CD': [('NOT_TRANSFERRED','외부 전송 없음','Not Transferred','국외 이전 동의가 한 번도 없어 외부로 보낸 적 없음. 식별값 바로 NULL',1),('PENDING','요청 대기','Pending','탈퇴 확정 직후 또는 재시도 대기',2),('REQUESTED','요청함','Requested','삭제 API 호출 성공, 완료 확인 전',3),('CONFIRMED','완료','Confirmed','업체 쪽 삭제 완료 확인. 식별값 NULL',4),('FAILED','최종 실패','Failed','시도 한도 초과. 운영자 수동 처리를 마치면 `CONFIRMED`로 바꿈 (C-141 A). 이 상태로 남은 행이 미처리 목록',5)],
  'ENTRANCE_ACCESS_METHOD_CD': [('PASSWORD','공동현관 비밀번호','Entrance Password','암호문 필수 입력',1),('CALL_SECURITY','경비실 호출','Call Security Office','',2),('FREE_ACCESS','자유 출입','Free Access','',3),('OTHER','기타','Other','암호문에 방법 입력',4)],  # C-114 A: 주문 OC-100 A와 같은 값
+ 'CREATED_BY_TYPE_CD / UPDATED_BY_TYPE_CD / DELETED_BY_TYPE_CD / RELEASED_BY_TYPE_CD': [('MEMBER','회원','Member','회원 본인 작업. 식별자는 회원 ID (선행 결정 8, C-227 A)',1),('ADMIN','관리자','Administrator','관리자 작업. 대리 작업도 실제 작업한 관리자 ID',2),('SYSTEM','시스템','System','애플리케이션 자동 처리',3),('BATCH','배치','Batch','배치 작업. Oracle 스케줄러 배치는 PL/SQL에서 직접 채운다',4),('EXTERNAL','외부 연동','External','외부 업체 연동. 식별자는 업체 코드',5),('GUEST','비회원','Guest','비회원 작업. 식별자는 비회원 주문번호',6)],
  'SAVED_PAYMENT_METHOD_STATUS_CD': [('ACTIVE','사용 중','Active','',1),('DELETION_PENDING','삭제 대기','Deletion Pending','PG API 재시도 중',2)],
+ 'LAST_PAYMENT_METHOD_TYPE_CD / PAYMENT_METHOD_TYPE_CD': [('CARD','카드','Card','결제 `PAY_PAYMENT.PAYMENT_METHOD_CD` 값 목록 재사용 (C-220 A)',1),('ONE_CLICK','원클릭 (저장 카드)','One-Click Saved Card','',2),('EASY_PAY','간편결제','Easy Pay','',3),('VIRTUAL_ACCOUNT','가상계좌','Virtual Account','',4),('ACCOUNT_TRANSFER','계좌이체','Account Transfer','',5),('MOBILE_PHONE','휴대폰 결제','Mobile Phone Payment','',6)],
 }
 
 CONFIRM = [

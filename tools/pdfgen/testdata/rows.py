@@ -251,8 +251,8 @@ R['MBR_JOIN_ATTRIBUTION'] = [
  dict(MEMBER_ID=M2, JOIN_CHANNEL_CD='MOBILE_WEB', JOIN_LOGIN_TYPE_CD='KAKAO', JOIN_AGE_GROUP_CD='AGE_14_19', REFERRER_DOMAIN_VAL='search.naver.com', JOIN_OS_CD='ANDROID'),
  dict(MEMBER_ID=M3, JOIN_CHANNEL_CD='PC', JOIN_LOGIN_TYPE_CD='NAVER', JOIN_AGE_GROUP_CD='AGE_35_39', JOIN_OS_CD='WINDOWS'),
 ]
-R['MBR_TAG'] = [dict(TAG_CD='OUTER_LOVER', TAG_NM='아우터 선호', TAG_DESC='최근 1년 아우터 구매 2회 이상'),
-                dict(TAG_CD='SALE_HUNTER', TAG_NM='할인 반응', TAG_DESC='할인 상품 구매 비율 70% 이상')]
+R['MBR_TAG'] = [dict(TAG_CD='OUTER_LOVER', TAG_NM='아우터 선호', TAG_DESC='최근 12개월 아우터 구매 확정 2회 이상'),  # 초기 데이터 (C-223 A) 앞 2행
+                dict(TAG_CD='SALE_HUNTER', TAG_NM='할인 반응', TAG_DESC='최근 12개월 구매 확정 3건 이상, 그중 할인 상품 금액 비율 70% 이상')]
 R['MBR_MEMBER_TAG'] = [dict(MEMBER_ID=M1, TAG_ID=1), dict(MEMBER_ID=M1, TAG_ID=2)]
 R['MBR_ADVERTISING_PLATFORM_SHARE_HIST'] = [dict(MEMBER_ID=M1, EXTERNAL_VENDOR_ID=31, SEGMENT_CD='GOLD_OUTER_BUYER',
                                                  FIRST_SHARED_AT='2026-10-01 04:00:00', LAST_SHARED_AT='2026-11-20 04:00:00')]
