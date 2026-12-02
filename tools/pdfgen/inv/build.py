@@ -1,11 +1,12 @@
 # 재고 도메인 문서를 한 번에 다시 만든다 (저장소 루트에서 실행).
-# 사용: python3 tools/pdfgen/inv/build.py <작업폴더> [결정 번호 ...]
+# 사용: python3 tools/pdfgen/inv/build.py <작업폴더> [--phase1] [결정 번호 ...]
 #   예: python3 tools/pdfgen/inv/build.py $SCRATCH/inv_build IC-283 IC-290
-# 순서: 정의서(전체판, 1차 판) → 결정별 HTML → 컬럼 검토 결정 기록 → 정책명세 → 전체 개요 → Chrome PDF → 저장소 경로.
+# 순서: 정의서(전체판, --phase1이면 1차 판도) → 결정별 HTML → 컬럼 검토 결정 기록 → 정책명세 → 전체 개요 → Chrome PDF → 저장소 경로.
+# 1차 판 PDF(재고_*_1차.pdf)는 --phase1을 줄 때만 만든다 (2026-12-03 사용자 지시 "_1차 pdf는 내가 만들라고 할 때까지 만들지마.").
 # 결정 PDF는 인자로 준 번호만 다시 출력한다 (바뀐 결정과 변경 안내를 붙인 결정). 같은 번호의 옛 PDF는 NFC 접두어로 찾아 지운다.
 import os, sys, subprocess, unicodedata as u
 
-W = os.path.abspath(sys.argv[1]); WANT = sys.argv[2:]
+W = os.path.abspath(sys.argv[1]); P1 = '--phase1' in sys.argv[2:]; WANT = [a for a in sys.argv[2:] if a != '--phase1']
 G = 'tools/pdfgen'
 CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 for d in ('inv', 'inv1', 'inv_dec'):
@@ -17,7 +18,8 @@ def run(args, cwd=None):
     print(' '.join(args[1:2]), '→', out[-1] if out else '')
 
 run(['python3', G + '/inv/render.py', W + '/inv'])
-run(['python3', G + '/inv/render.py', W + '/inv1', '--phase1'])
+if P1:
+    run(['python3', G + '/inv/render.py', W + '/inv1', '--phase1'])
 run(['python3', G + '/inv/split.py', W + '/inv_dec'])
 run(['python3', G + '/inv/col_record.py', W + '/inv/review.html'])
 run(['python3', 'render_domain.py', 'inv_content', W + '/inv_policy.html'], cwd=G + '/policy')
@@ -50,9 +52,10 @@ def real_dir(path):
     return cur
 
 T = real_dir('docs/pdf/테이블_컬럼/재고')
-for h, n in [('inv/names.html', '재고_테이블이름_검토.pdf'), ('inv/columns.html', '재고_컬럼정의서_검토용.pdf'),
-             ('inv1/names.html', '재고_테이블이름_검토_1차.pdf'), ('inv1/columns.html', '재고_컬럼정의서_검토용_1차.pdf'),
-             ('inv/review.html', '재고_컬럼검토_결정.pdf')]:
+DOCS = [('inv/names.html', '재고_테이블이름_검토.pdf'), ('inv/columns.html', '재고_컬럼정의서_검토용.pdf')]
+if P1:
+    DOCS += [('inv1/names.html', '재고_테이블이름_검토_1차.pdf'), ('inv1/columns.html', '재고_컬럼정의서_검토용_1차.pdf')]
+for h, n in DOCS + [('inv/review.html', '재고_컬럼검토_결정.pdf')]:
     (wkpdf if h.endswith(('names.html', 'columns.html')) else pdf)(W + '/' + h, target(T, n))
 pdf(W + '/inv_policy.html', target(real_dir('docs/pdf/정책명세'), '재고도메인_정책명세.pdf'))
 pdf(W + '/overview.html', target(real_dir('docs/pdf/설계패턴'), '전체도메인_설계패턴_개요.pdf'))
@@ -73,4 +76,4 @@ for w in WANT:
                 os.remove(os.path.join(D, u.normalize('NFC', f)))
     pdf(W + '/inv_dec/' + htmls[n], os.path.join(D, u.normalize('NFD', n) + '.pdf'))
     done += 1
-print('PDF: 정의서 4, 결정 기록, 정책명세, 개요, 결정', done)
+print('PDF: 정의서', 4 if P1 else 2, '결정 기록, 정책명세, 개요, 결정', done)
