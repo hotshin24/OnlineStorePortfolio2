@@ -105,19 +105,20 @@ M += [
  ('MANUAL_VIP_END_DT','수동 지정 VIP 만료 일자','Manual VIP Expiration Date','DATE','Y','','CK (테이블 수준)','지나면 일 배치가 사유와 함께 NULL로 바꾸고 유형을 되돌린다. 유효한 인플루언서 승인(승인 상태 `APPROVED`, 만료일 전)이 있으면 `INFLUENCER`로, 없으면 `GENERAL`로 되돌린다 (특수 자격 만료 32-4와 같은 배치, C-42). 유형이 `VIP_MANUAL`이 아니면 NULL (C-37). `VIP_MANUAL`이면 필수다. 무기한 지정은 허용하지 않으므로 계속 대우하려면 만료 전에 관리자가 연장한다 (C-38).'),
  yn('EMPLOYEE_YN','임직원 여부','Employee Flag','N','다른 유형과 겹칠 수 있어 따로 둔다 (11-2 B). Y면 임직원 할인 한도 테이블 사용. 회사 이메일 인증을 마치면 관리자 승인 없이 바로 Y가 된다. 특수 자격 신청 컬럼은 쓰지 않는다 (C-41).'),
  ('EMPLOYEE_VERIFIED_AT','임직원 회사 이메일 인증 완료 일시','Employee Company Email Verified At',TS,'Y','','CK (테이블 수준)','회사 도메인 메일 인증 시각. 회사 메일 주소는 저장하지 않음 (32-3 A). `EMPLOYEE_YN = Y`이면 필수 (C-44).'),
- ('EMPLOYEE_COMPANY_EMAIL_HASH','임직원 인증 회사 이메일 주소 중복 검사용 해시','Employee Verification Company Email Duplicate Check Hash','RAW(32)','Y','','UK, CK (테이블 수준)','임직원 인증에 쓴 회사 이메일(소문자·공백 제거로 정규화)의 HMAC-SHA256. 원문은 저장하지 않는다 (32-3). 회사 이메일 하나로 여러 계정을 인증해 할인 한도가 늘어나는 것을 막으려고 UK를 건다. 재인증(32-4) 때 다시 계산한다. 자격이 해제되거나 탈퇴하면 NULL로 바꿔 다른 계정이 쓸 수 있게 한다. `EMPLOYEE_YN = Y`이면 필수, N이면 NULL (C-44). 원문이 없어 배치로 다시 계산할 수 없으므로 `HASH_KEY_VER` 대상이 아니다. HMAC 키를 바꾸면 다음 재인증 때 새 키로 바뀌고, 그 기간(최대 1년)에는 두 키로 모두 중복 검사한다 (C-39). [확정 2026-11-23]'),
+ ('EMPLOYEE_COMPANY_EMAIL_HASH','임직원 인증 회사 이메일 주소 중복 검사용 해시','Employee Verification Company Email Duplicate Check Hash','RAW(32)','Y','','UK, CK (테이블 수준)','임직원 인증에 쓴 회사 이메일(소문자·공백 제거로 정규화)의 HMAC-SHA256. 원문은 저장하지 않는다 (32-3). 회사 이메일 하나로 여러 계정을 인증해 할인 한도가 늘어나는 것을 막으려고 UK를 건다. 재인증(32-4) 때 다시 계산한다. 자격이 해제되거나 탈퇴하면 NULL로 바꿔 다른 계정이 쓸 수 있게 한다'
+   '(탈퇴 확정 때는 `EMPLOYEE_YN`을 N으로 바꾸고 인증 일시·재인증 기한과 함께 비운다, C-186 A). `EMPLOYEE_YN = Y`이면 필수, N이면 NULL (C-44). 원문이 없어 배치로 다시 계산할 수 없으므로 `HASH_KEY_VER` 대상이 아니다. HMAC 키를 바꾸면 다음 재인증 때 새 키로 바뀌고, 그 기간(최대 1년)에는 두 키로 모두 중복 검사한다 (C-39). [확정 2026-11-23]'),
  ('EMPLOYEE_REVERIFICATION_DUE_DT','임직원 자격 재인증 기한 일자','Employee Qualification Reverification Due Date','DATE','Y','','CK (테이블 수준)','인증일 + 1년. 지나면 일 배치가 임직원 자격을 해제 (32-4 B). `EMPLOYEE_YN = Y`이면 필수 (C-44).'),
  ('QUALIFICATION_APPLICATION_TYPE_CD','특수 자격 신청 유형 코드','Special Qualification Application Type Code','VARCHAR2(30)','Y','','CK (값 목록), CK (테이블 수준)','진행 중이거나 마지막으로 신청한 특수 자격 (32-2 A). 지금은 인플루언서 전용이다. 임직원은 신청 흐름 없이 회사 이메일 인증으로 자격을 받는다 (C-41). 승인 상태·신청 일시와 함께 NULL이거나 함께 NOT NULL이다. 신청한 적이 없는 회원은 셋 다 NULL (C-99).'),
  ('QUALIFICATION_APPLIED_AT','특수 자격 신청 일시','Special Qualification Applied At',TS,'Y','','CK (테이블 수준)','신청 유형·승인 상태와 함께 채운다 (C-99). 재신청하면 덮어쓴다.'),
- ('INFLUENCER_SNS_CHANNEL_CD','인플루언서 자격 신청 SNS 채널 코드','Influencer Application SNS Channel Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','심사한 SNS 채널. 값은 `CMM_CODE`(인플루언서 SNS 채널 그룹). 신청 유형이 `INFLUENCER`일 때만 값을 둔다. 신청 때 받은 값의 스냅샷이고 재신청하면 덮어쓴다 (32-2 A). 승인되면 자격이 유지되는 동안 보관하고, 승인 상태가 만료(`EXPIRED`)·해제(`REVOKED`)·반려(`REJECTED`)·신청 취소(`CANCELED`)가 되면 즉시 NULL. 탈퇴 시 NULL (C-40, C-43). [확정 2026-11-23]'),
- ('INFLUENCER_SNS_ACCOUNT_URL','인플루언서 자격 신청 SNS 계정 주소','Influencer Application SNS Account URL','VARCHAR2(500)','Y','','CK (테이블 수준)','심사한 SNS 계정 주소. 평문이다 (C-72). 검색하지 않으므로 인덱스는 두지 않는다. 신청 유형이 `INFLUENCER`일 때만 값을 둔다. 신청 때 받은 값의 스냅샷이고 재신청하면 덮어쓴다 (32-2 A). 승인되면 자격이 유지되는 동안 보관하고, 승인 상태가 만료(`EXPIRED`)·해제(`REVOKED`)·반려(`REJECTED`)·신청 취소(`CANCELED`)가 되면 즉시 NULL. 탈퇴 시 NULL (C-40, C-43). [확정 2026-11-23]'),
- ('INFLUENCER_FOLLOWER_CNT','인플루언서 자격 신청 당시 팔로워 수','Influencer Follower Count at Application','NUMBER(10)','Y','','CK (테이블 수준)','신청 때 확인한 팔로워·구독자 수. 신청 유형이 `INFLUENCER`일 때만 값을 둔다. 신청 때 받은 값의 스냅샷이고 재신청하면 덮어쓴다 (32-2 A). 승인되면 자격이 유지되는 동안 보관하고, 승인 상태가 만료(`EXPIRED`)·해제(`REVOKED`)·반려(`REJECTED`)·신청 취소(`CANCELED`)가 되면 즉시 NULL. 탈퇴 시 NULL (C-40, C-43). [확정 2026-11-23]'),
+ ('INFLUENCER_SNS_CHANNEL_CD','인플루언서 자격 신청 SNS 채널 코드','Influencer Application SNS Channel Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','심사한 SNS 채널. 값은 `CMM_CODE`(인플루언서 SNS 채널 그룹). 신청 유형이 `INFLUENCER`일 때만 값을 둔다. 신청 때 받은 값의 스냅샷이고 재신청하면 덮어쓴다 (32-2 A). 승인되면 자격이 유지되는 동안 보관하고, 승인 상태가 만료(`EXPIRED`)·해제(`REVOKED`)·반려(`REJECTED`)·신청 취소(`CANCELED`)가 되면 즉시 NULL. 탈퇴 확정 때 신청 유형·승인 상태·신청 일시 등 특수 자격 값과 함께 NULL (C-40, C-43, C-186 A). [확정 2026-11-23]'),
+ ('INFLUENCER_SNS_ACCOUNT_URL','인플루언서 자격 신청 SNS 계정 주소','Influencer Application SNS Account URL','VARCHAR2(500)','Y','','CK (테이블 수준)','심사한 SNS 계정 주소. 평문이다 (C-72). 검색하지 않으므로 인덱스는 두지 않는다. 신청 유형이 `INFLUENCER`일 때만 값을 둔다. 신청 때 받은 값의 스냅샷이고 재신청하면 덮어쓴다 (32-2 A). 승인되면 자격이 유지되는 동안 보관하고, 승인 상태가 만료(`EXPIRED`)·해제(`REVOKED`)·반려(`REJECTED`)·신청 취소(`CANCELED`)가 되면 즉시 NULL. 탈퇴 확정 때 신청 유형·승인 상태·신청 일시 등 특수 자격 값과 함께 NULL (C-40, C-43, C-186 A). [확정 2026-11-23]'),
+ ('INFLUENCER_FOLLOWER_CNT','인플루언서 자격 신청 당시 팔로워 수','Influencer Follower Count at Application','NUMBER(10)','Y','','CK (테이블 수준)','신청 때 확인한 팔로워·구독자 수. 신청 유형이 `INFLUENCER`일 때만 값을 둔다. 신청 때 받은 값의 스냅샷이고 재신청하면 덮어쓴다 (32-2 A). 승인되면 자격이 유지되는 동안 보관하고, 승인 상태가 만료(`EXPIRED`)·해제(`REVOKED`)·반려(`REJECTED`)·신청 취소(`CANCELED`)가 되면 즉시 NULL. 탈퇴 확정 때 신청 유형·승인 상태·신청 일시 등 특수 자격 값과 함께 NULL (C-40, C-43, C-186 A). [확정 2026-11-23]'),
  ('QUALIFICATION_APPROVAL_STATUS_CD','특수 자격 승인 상태 코드','Special Qualification Approval Status Code','VARCHAR2(20)','Y','','CK (값 목록), CK (테이블 수준)','신청·승인·반려·만료·해제·신청 취소 (C-43). 변경 이력은 `SYS_STATUS_HIST`. 승인(`APPROVED`)하면 회원 유형을 `INFLUENCER`로 바꾼다. 현재 유형이 `VIP_MANUAL`이면 그대로 두고, VIP가 끝날 때 C-42에 따라 `INFLUENCER`로 돌아온다 (C-97). 해제(`REVOKED`)하면 만료와 같이 현재 유형이 `INFLUENCER`일 때만 `GENERAL`로 되돌린다 (C-98).'),
  ('QUALIFICATION_APPROVER_ADMIN_USER_ID','특수 자격 승인 관리자 식별 번호','Special Qualification Approver Administrator Identifier',ID,'Y','','FK → `ADM_USER` (PK 이름은 관리자 도메인에서 확정), CK (테이블 수준)','승인·반려한 관리자. 승인 상태가 `APPROVED`이면 필수 (C-44).'),
  ('QUALIFICATION_APPROVED_AT','특수 자격 승인 또는 반려 처리 일시','Special Qualification Decision At',TS,'Y','','CK (테이블 수준)','승인 상태가 `APPROVED`이면 필수 (C-44).'),
  ('QUALIFICATION_END_DT','특수 자격 만료 일자','Special Qualification Expiration Date','DATE','Y','','CK (테이블 수준)','지나면 일 배치가 승인 상태를 `EXPIRED`로 바꾸고, 현재 유형이 `INFLUENCER`일 때만 `GENERAL`로 되돌린다. 수동 지정 VIP로 바뀐 회원은 유형을 그대로 둔다 (32-4 B, C-42). 승인 상태가 `APPROVED`이면 필수이며 무기한 승인은 허용하지 않는다 (C-44).'),
- ('QUALIFICATION_REJECTION_REASON_DESC','특수 자격 반려 사유','Special Qualification Rejection Reason Description','VARCHAR2(1000)','Y','','CK (테이블 수준)','승인 상태가 `REJECTED`이면 필수 (C-44).'),
- ('QUALIFICATION_REVOCATION_REASON_DESC','특수 자격 해제 사유','Special Qualification Revocation Reason Description','VARCHAR2(1000)','Y','','CK (테이블 수준)','승인 뒤 만료일 전에 관리자가 계약을 끊은 이유. 승인 상태가 `REVOKED`이면 필수. 다시 신청하면 NULL로 지운다. 해제한 관리자와 시각은 `SYS_STATUS_HIST`의 상태 변경 기록으로 남고, 승인자·승인 일시 컬럼은 승인 기록으로 그대로 둔다 (C-46). [확정 2026-11-23]'),
+ ('QUALIFICATION_REJECTION_REASON_DESC','특수 자격 반려 사유','Special Qualification Rejection Reason Description','VARCHAR2(1000)','Y','','CK (테이블 수준)','승인 상태가 `REJECTED`이면 필수 (C-44). 탈퇴 확정 때 승인 상태와 함께 NULL (C-186 A).'),
+ ('QUALIFICATION_REVOCATION_REASON_DESC','특수 자격 해제 사유','Special Qualification Revocation Reason Description','VARCHAR2(1000)','Y','','CK (테이블 수준)','승인 뒤 만료일 전에 관리자가 계약을 끊은 이유. 승인 상태가 `REVOKED`이면 필수. 다시 신청하면 NULL로 지운다. 해제한 관리자와 시각은 `SYS_STATUS_HIST`의 상태 변경 기록으로 남고, 승인자·승인 일시 컬럼은 승인 기록으로 그대로 둔다 (C-46). 탈퇴 확정 때 승인 상태와 함께 NULL (C-186 A). [확정 2026-11-23]'),
 ]
 M += [
  yn('ORDER_RESTRICTED_YN','주문 제한 중 여부 (제재 캐시)','Order Restricted Flag (Sanction Cache)','N','`MBR_SANCTION`에서 현재 유효한 주문 제한이 있으면 Y. 제재 등록·종료 때와 배치로 갱신 (12번 보충 B).'),
@@ -128,10 +129,10 @@ M += [
  yn('SANCTION_REVIEW_TARGET_YN','반품 남용 제재 검토 대상 여부','Return Abuse Sanction Review Target Flag','N','반품률이 기준을 넘으면 배치가 Y로 표시하고 관리자가 확인 (12-4 B).'),
 ]
 M += [
- ('GRADE_ID','현재 회원 등급 기준 버전 식별 번호','Current Member Grade Version Identifier',ID,'N','','FK → `MBR_GRADE`','현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). '
+ ('GRADE_ID','현재 회원 등급 기준 버전 식별 번호','Current Member Grade Version Identifier',ID,'N','','FK → `MBR_GRADE`','현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A). '
   '등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). '
   '같은 등급 안의 버전 이동이라 `GRADE_APPLIED_AT`과 등급 변경 이력은 바꾸지 않는다 [제안: 결정 항목 아님].'),
- ('GRADE_APPLIED_AT','현재 회원 등급 적용 일시','Current Member Grade Applied At',TS,'N','SYSTIMESTAMP','','현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 등급 변경 이력(2차)이 없는 1차에도 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 2차부터는 등급 변경 이력 최신 행과 같은 값을 갖는 캐시다 (C-104 A).'),
+ ('GRADE_APPLIED_AT','현재 회원 등급 적용 일시','Current Member Grade Applied At',TS,'N','SYSTIMESTAMP','','현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 등급 변경 이력(2차)이 없는 1차에도 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 2차부터는 등급 변경 이력 최신 행과 같은 값을 갖는 캐시다 (C-104 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).'),
  yn('MANUAL_GRADE_YN','관리자 수동 지정 등급 여부','Manually Assigned Grade Flag','N','Y면 월 배치가 등급을 바꾸지 않는다 (35-4 B). 같은 등급 체계 안의 일시 승급(보상, 프로모션)용이다. 등급과 다른 혜택 체계를 받는 별도 회원군은 유형 `VIP_MANUAL`로 지정한다 (35-4, C-36).'),
  ('MANUAL_GRADE_REASON_DESC','수동 등급 지정 사유','Manual Grade Assignment Reason Description','VARCHAR2(500)','Y','','CK (테이블 수준)','`MANUAL_GRADE_YN = Y`이면 필수 (C-44), N이면 NULL (C-166 A). 수동 등급이 끝나면 지정 사유는 등급 변경 이력 메모에 남는다.'),
  ('MANUAL_GRADE_END_DT','수동 등급 만료 일자','Manual Grade Expiration Date','DATE','Y','','CK (테이블 수준)','`MANUAL_GRADE_YN = Y`이면 필수, N이면 NULL (C-38, C-166 A). 무기한 수동 등급은 허용하지 않는다. '
@@ -278,7 +279,7 @@ T.append(dict(
 # ---------------------------------------------------------------- 5 MBR_REFRESH_TOKEN
 T.append(dict(
  t='MBR_REFRESH_TOKEN', ko='회원 기기별 리프레시 토큰 (순환 발급)', en='Member Per-Device Refresh Token (Rotating)',
- desc='로그인 세션(기기)마다 리프레시 토큰을 저장한다 (7-1 B, 7-2 A). 재발급마다 새 행을 만들고 이전 행은 사용 처리하며, 이미 쓴 토큰이 다시 오면 같은 계열을 모두 폐기한다 (7-3 B).',
+ desc='로그인 세션(기기)마다 리프레시 토큰을 저장한다 (7-1 B, 7-2 A). 탈퇴를 신청하면 같은 트랜잭션에서 신청한 기기를 뺀 다른 기기의 토큰 계열을 모두 폐기하고(사유 `WITHDRAWAL_REQUESTED`), 재발급 때 회원 상태를 읽어 탈퇴 유예이면 탈퇴 처리 상태 조회·철회 권한만 준다 (C-184 A). 재발급마다 새 행을 만들고 이전 행은 사용 처리하며, 이미 쓴 토큰이 다시 오면 같은 계열을 모두 폐기한다 (7-3 B).',
  basis='7, 선행 결정 9', pk='대리 PK `SEQ_MBR_REFRESH_TOKEN`', cache=100, delete='계열 단위로 나눠 DELETE: 계열의 모든 행이 만료되거나 폐기된 뒤 정책값(`REFRESH_TOKEN_FAMILY_RETENTION_PERIOD`, 일)이 지나면 그 계열을 함께 지운다. 계열이 살아 있는 동안 옛 토큰을 모두 기억해 재사용 감지(7-3 B)가 끝까지 된다 (선행 결정 11-5, C-113 A). 탈퇴 시 즉시 삭제 (28-4)', part='없음', keep='계열 전체가 끝난 뒤 정책값 일수 (C-113 A)', ldel=False, pii=False,
  cols=[
  ('REFRESH_TOKEN_ID','리프레시 토큰 고유 식별 번호','Refresh Token Unique Identifier',ID,'N','','PK',''),
@@ -349,7 +350,8 @@ T.append(dict(
  basis='선행 결정 6-5, 13-2, 28-15', pk='대리 PK `SEQ_MBR_IDENTITY_VERIFICATION_LOG`', cache=100, delete='로그: 파티션 제거', part='월 단위 INTERVAL 파티션 (요청 일시)', keep='1년 (28-15)', ldel=False, pii=False,
  cols=[
  ('IDENTITY_VERIFICATION_LOG_ID','본인인증 로그 고유 식별 번호','Identity Verification Log Unique Identifier',ID,'N','','PK',''),
- ('MEMBER_ID','본인인증 대상 회원 식별 번호','Target Member Identifier',ID,'Y','','FK → `MBR_MEMBER`','가입 전·비회원 요청은 NULL. 가입 인증 결과를 쓸 때 사용 일시와 함께 조건부 UPDATE로 가입한 회원 ID를 채운다 (`NVL(MEMBER_ID, :member_id)`, C-107 A).'),
+ ('MEMBER_ID','본인인증 대상 회원 식별 번호','Target Member Identifier',ID,'Y','','FK → `MBR_MEMBER`','가입 전·비회원 요청은 NULL. 가입 인증 결과를 쓸 때 사용 일시와 함께 조건부 UPDATE로 가입한 회원 ID를 채운다 (`NVL(MEMBER_ID, :member_id)`, C-107 A). '
+   '로그인한 회원이 요청하는 목적(본인 정보 변경, 결제 비밀번호 잠금 해제, 법정대리인 동의)은 요청 때 채우고 소비 조건에 `MEMBER_ID = :회원`을 넣는다. 계정을 모르고 시작하는 목적(아이디 찾기, 비밀번호 재설정, 로그인 잠금 해제, 휴면 해제, 소셜 계정 복구)은 결과 CI 해시로 찾은 회원에게만 쓰고 소비할 때 그 회원 ID를 채운다 (C-182 A).'),
  ('VERIFICATION_PURPOSE_CD','본인인증 요청 목적 코드','Verification Purpose Code','VARCHAR2(30)','N','','CK (값 목록)','본인인증을 요청한 목적. 휴대폰 번호 변경·개명으로 본인 정보를 갱신하는 인증은 `UPDATE_IDENTITY_INFO` (C-14).'),
  ('VERIFICATION_METHOD_CD','본인인증 수단 코드','Verification Method Code','VARCHAR2(30)','N','','CK (값 목록)','휴대폰 본인확인, 간편인증 (13-2 B).'),
  ('EXTERNAL_VENDOR_ID','본인인증 업체 식별 번호','Verification Vendor Identifier',ID,'N','','FK → `SYS_EXTERNAL_VENDOR` (후보)',''),
@@ -359,7 +361,8 @@ T.append(dict(
  ('CI_HASH','인증 결과 연계 정보 해시','Verified Connecting Information Hash','RAW(32)','Y','','CK (테이블 수준)','성공 시 CI의 HMAC (회원 `CI_HASH`와 같은 CI 전용 키, C-25). 가입 중복 검사와 회원 대조에 쓴다. 성공이면 필수, 그 밖의 결과면 NULL (C-109 A).'),
  ('REQUESTED_AT','본인인증 요청 일시','Verification Requested At',TS,'N','SYSTIMESTAMP','','파티션 키.'),
  ('COMPLETED_AT','본인인증 완료 일시','Verification Completed At',TS,'Y','','CK (테이블 수준)','성공·실패·고객 취소면 필수, 요청이면 NULL (C-109 A). 결과 유효 시간은 이 값 + 정책값으로 판정하므로 만료 일시 컬럼은 두지 않는다 (C-108 A).'),
- ('USED_AT','본인인증 결과 사용 일시','Verification Result Used At',TS,'Y','','CK (테이블 수준)','성공 결과를 가입·비밀번호 재설정·잠금 해제 등에 쓴 시각. 결과를 쓰는 트랜잭션에서 결과 `SUCCESS`, `USED_AT IS NULL`, `COMPLETED_AT >= SYSTIMESTAMP - 정책값`(`IDENTITY_VERIFICATION_RESULT_VALID_PERIOD`, 분) 조건으로 UPDATE하고, 0행이면 재사용이나 만료로 거부한다. 가입이 롤백되면 사용 처리도 함께 롤백된다 (C-107 A, C-108 A). 쓰지 않은 결과는 NULL.'),
+ ('USED_AT','본인인증 결과 사용 일시','Verification Result Used At',TS,'Y','','CK (테이블 수준)','성공 결과를 가입·비밀번호 재설정·잠금 해제 등에 쓴 시각. 결과를 쓰는 트랜잭션에서 결과 `SUCCESS`, `USED_AT IS NULL`, `COMPLETED_AT >= SYSTIMESTAMP - 정책값`(`IDENTITY_VERIFICATION_RESULT_VALID_PERIOD`, 분) 조건으로 UPDATE하고, 0행이면 재사용이나 만료로 거부한다. 가입이 롤백되면 사용 처리도 함께 롤백된다 (C-107 A, C-108 A). 쓰지 않은 결과는 NULL. '
+   '소비 조건에는 `VERIFICATION_PURPOSE_CD = :이 기능의 목적`과 대상 회원 조건(회원 ID 설명)도 넣어, 다른 기능·다른 회원에게 쓸 수 없게 한다 (C-182 A). 가입은 인증을 끝낸 서버가 로그 ID를 서명·암호화한 가입 진행 쿠키(HttpOnly, 수명은 유효 시간)로만 화면에 넘기고, 가입 때 그 쿠키의 ID로 `목적 = JOIN AND MEMBER_ID IS NULL` 조건을 더해 소비한다 (C-183 A). 비회원 주문 두 목적의 소비 조건은 주문 도메인이 정한다.'),
  ('REQUEST_IP','본인인증 요청 IP 주소','Verification Request IP Address','VARCHAR2(45)','Y','','',''),
  ],
  idx=['IX `IX_MBR_IDENTITY_VERIFICATION_LOG_MEMBER_ID` (LOCAL)', 'IX `IX_MBR_IDENTITY_VERIFICATION_LOG_VENDOR_TRANSACTION_NO` (LOCAL)'],
@@ -688,7 +691,8 @@ T.append(dict(
  desc=('관리자·배치가 고치는 회원 단위 값: 임직원·인플루언서 특수 자격, 기능별 제재 캐시, 구매 실적 캐시. 로그인이 고치는 회원 행과 잠금이 겹치지 않게 회원 테이블에서 떼어 냈다 (C-168 C, 지시 규칙 5 예외). '
        '행은 회원마다 항상 있다 (C-171 A). 회원 유형 코드와 수동 지정 VIP 사유·만료일은 짝 CHECK 때문에 회원 테이블에 남겼다 (C-169 재확인 A).'),
  basis='11, 12, 15, 32, C-168~C-173', pk='회원 PK 공유 (`MEMBER_ID`가 PK 겸 FK, 시퀀스 없음, C-168 C)', cache='-',
- delete='물리 삭제 없음. 탈퇴 확정 때 특수 자격의 개인 식별 값(임직원 회사 이메일 해시, 인플루언서 SNS 채널·주소·팔로워 수, 반려·해제 사유)을 NULL로 바꾸고 제재·실적 캐시는 통계용으로 남긴다 (C-172 A, 28-1)',
+ delete='물리 삭제 없음. 탈퇴 확정 때 특수 자격의 개인 식별 값(임직원 회사 이메일 해시, 인플루언서 SNS 채널·주소·팔로워 수, 반려·해제 사유)을 NULL로 바꾸고 제재·실적 캐시는 통계용으로 남긴다 (C-172 A, 28-1). '
+        'CHECK에 걸리지 않게 자격을 그룹째 정리한다: 임직원은 `EMPLOYEE_YN`을 N으로 바꾸고 인증 일시·재인증 기한·회사 이메일 해시를 비우며, 특수 자격은 신청 유형·승인 상태·신청 일시와 승인·반려·해제 값, SNS 값을 함께 비운다(C-99의 함께 NULL). CHECK는 그대로 (C-186 A)',
  part='없음', keep='회원 행과 함께 유지 (개인 식별 값은 탈퇴 확정 때 NULL, C-172 A). 개인정보 보유 공통 컬럼은 두지 않는다 (C-172 A)', ldel=False, pii=False,
  cols=[_pk('자격·실적 대상 회원 식별 번호', 'Member Identifier')] + [_un(_by[c]) for c in _ELIG],
  idx=['UK `UK_MBR_MEMBER_ELIGIBILITY_EMPLOYEE_COMPANY_EMAIL_HASH` (C-39)', 'IX `IX_MBR_MEMBER_ELIGIBILITY_QUALIFICATION_APPROVER_ADMIN_USER_ID` (FK 인덱스, C-45)'],
@@ -730,7 +734,7 @@ CODES = {
  'CASH_RECEIPT_PURPOSE_CD': [('INCOME_DEDUCTION','소득공제','Income Deduction','',1),('EXPENSE_PROOF','지출증빙','Expense Proof','',2)],
  'CASH_RECEIPT_IDENTIFIER_TYPE_CD': [('MOBILE_PHONE','휴대폰 번호','Mobile Phone','',1),('CASH_RECEIPT_CARD','현금영수증 카드','Cash Receipt Card','',2),('BUSINESS_REGISTRATION','사업자등록번호','Business Registration','',3)],
  'LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD': [('EMAIL','이메일','Email','',1),('KAKAO','카카오','Kakao','',2),('NAVER','네이버','Naver','',3),('GOOGLE','구글','Google','',4),('APPLE','애플','Apple','',5)],
- 'REVOCATION_REASON_CD': [('LOGOUT','로그아웃','Logout','',1),('LOGOUT_ALL','다른 기기 모두 로그아웃','Logout All','',2),('REUSE_DETECTED','재사용 감지','Reuse Detected','계열 전체 폐기',3),('PASSWORD_CHANGED','비밀번호 변경','Password Changed','',4),('WITHDRAWN','탈퇴','Withdrawn','',5),('ADMIN','관리자 강제','Admin','',6)],
+ 'REVOCATION_REASON_CD': [('LOGOUT','로그아웃','Logout','',1),('LOGOUT_ALL','다른 기기 모두 로그아웃','Logout All','',2),('REUSE_DETECTED','재사용 감지','Reuse Detected','계열 전체 폐기',3),('PASSWORD_CHANGED','비밀번호 변경','Password Changed','',4),('WITHDRAWN','탈퇴','Withdrawn','',5),('ADMIN','관리자 강제','Admin','',6),('WITHDRAWAL_REQUESTED','탈퇴 신청','Withdrawal Requested','탈퇴 신청 때 신청한 기기를 뺀 다른 기기의 토큰 계열 폐기 (C-184 A)',7)],
  'VERIFICATION_PURPOSE_CD': [('JOIN','가입','Join','',1),('FIND_EMAIL','아이디 찾기','Find Email','',2),('RESET_PASSWORD','비밀번호 재설정','Reset Password','',3),('UNLOCK_LOGIN','로그인 잠금 해제','Unlock Login','',4),('RELEASE_DORMANT','휴면 해제','Release Dormant','',5),('RECOVER_SOCIAL','소셜 계정 복구','Recover Social','',6),('UNLOCK_PAYMENT_PIN','결제 비밀번호 잠금 해제','Unlock Payment PIN','',7),('GUEST_ORDER','비회원 주문 조회','Guest Order','선행 결정 14-3',8),('UPDATE_IDENTITY_INFO','본인 정보 변경','Update Identity Info','휴대폰 번호 변경·개명 재인증. 실명·휴대폰·통신사와 조합 해시를 갱신 (C-14) [확정 2026-11-23]',9),('LEGAL_GUARDIAN_CONSENT','법정대리인 동의','Legal Guardian Consent','미성년 회원의 법정대리인 본인인증 (C-87). 회원 ID는 미성년 회원',10),('GUEST_ORDER_CHECKOUT','비회원 주문 연령 확인','Guest Order Checkout Age Check','비회원 주문 전 본인인증. 만 19세 미만이면 회원 가입으로 안내 (C-85)',11)],
  'VERIFICATION_METHOD_CD': [('MOBILE_PHONE','휴대폰 본인확인','Mobile Phone','',1),('SIMPLE_AUTHENTICATION','간편인증','Simple Authentication','',2)],
  'DELIVERY_PLACE_CD': [('DOOR','문 앞','Front Door','',1),('SECURITY_OFFICE','경비실','Security Office','',2),('PARCEL_LOCKER','택배함','Parcel Locker','',3),('IN_PERSON','직접 수령','In Person','',4),('OTHER','기타','Other','배송 요청 사항 필수 (C-60)',5)],
