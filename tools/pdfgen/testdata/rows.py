@@ -12,7 +12,8 @@ SCENARIO = [
  '회원 3명: ① 김지은(일반, GOLD, 이메일 가입, 저장 카드 있음) ② 이도윤(만 16세 미성년, 카카오 가입, 법정대리인 동의) '
  '③ 박서연(임직원, SILVER, 네이버 가입).',
  '상품: 브랜드 1(모노웨이브), 시즌 26FW, 스타일 2개(울 블렌드 싱글 코트 359,000원 / 캐시미어 라운드 니트 정가 129,000원 → '
- '판매가 109,000원 1차 할인), 컬러 3, SKU 5.',
+ '판매가 109,000원 1차 할인), 컬러 3, SKU 5. '
+ '세트 풀기(PC-105~PC-109): 코튼 파자마 세트 69,000원(스타일 3, SKU 6)은 낱개 상의 39,000원(SKU 7)·하의 29,000원(SKU 8)으로 풀린다(세트 구성 2행). 주문 행은 없고 재고 풀기·되묶기 행은 재고 절에 있다.',
  '주문 1 (김지은): 코트 + 니트 468,000원, 쿠폰 20,000원·적립금 5,000원 사용, 결제 443,000원. '
  '첫 결제 시도는 카드 한도 초과로 실패(결제 1), 두 번째 신한카드 3개월 할부 승인(결제 2). 코트는 구매 확정, 니트는 반품 → 부분 취소 109,000원.',
  '주문 2 (비회원): 니트 109,000원, 가상계좌 입금 → 승인, 소득공제 현금영수증 발급, 배송 중. 비회원 조회 비밀번호 1번 틀림.',
@@ -318,6 +319,29 @@ R['PRD_STYLE_MEDIA'] = [
  dict(STYLE_ID=2, STYLE_COLOR_ID=3, MEDIA_TYPE_CD='THUMBNAIL', MEDIA_URL='https://cdn.example.com/p/MW26FWKN002/nv_thumb.jpg', SORT_SN=1),
 ]
 R['PRD_STYLE_FABRIC'] = [dict(STYLE_ID=1, FABRIC_PART_CD='SHELL', FABRIC_ID=1), dict(STYLE_ID=2, FABRIC_PART_CD='SHELL', FABRIC_ID=2)]
+# 세트 풀기 (2026-12-02 PC-105~PC-109 A): 코튼 파자마 세트(스타일 3, 한 SKU로 입고) → 낱개 상의(스타일 4)·하의(스타일 5), 각각 단품 스타일 (PC-106 A).
+# 세트 스타일의 관리 분류는 예시 값이다 (세트 분류 위치는 아직 정하지 않음, 진행메모 상품 절). 풀기·되묶기 원장 행은 재고 절에 있다 (IC-373~IC-380).
+CAT_LONG_SLV = _pd.category_id('TOP', 'TSHIRT', 'LONG_SLV')
+CAT_JOGGER = _pd.category_id('BOTTOM', 'PANTS', 'JOGGER')
+_pj = dict({k: v for k, v in _style_common.items() if k not in ('SPRING_FALL_WEARING_YN', 'WINTER_WEARING_YN', 'MANUFACTURER_NM')}, MAX_DISCOUNT_RT=30, BOX_SIZE_CD='SMALL',
+           FIRST_REGISTRATION_APPROVED_AT='2026-10-20 11:00:00', FIRST_SALE_STARTED_AT='2026-11-01 10:00:00', DISPLAY_START_AT='2026-11-01 10:00:00',
+           SALE_START_AT='2026-11-01 10:00:00', PRICE_CACHE_UPDATED_AT='2026-11-01 10:00:00', CURRENT_DISCOUNT_RT=0, LOWEST_PRICE_DISCOUNT_RT=0)
+for _no, _nm, _cat, _ty, _pq, _amt in (('MW26FWPJ001', '코튼 파자마 세트', CAT_LONG_SLV, 'SET', 2, 69000),
+                                        ('MW26FWTS003', '코튼 파자마 상의', CAT_LONG_SLV, 'SINGLE', 1, 39000),
+                                        ('MW26FWPT004', '코튼 파자마 하의', CAT_JOGGER, 'SINGLE', 1, 29000)):
+    R['PRD_STYLE'].append(dict(_pj, STYLE_NO=_no, STYLE_NM=_nm, CATEGORY_ID=_cat, STYLE_COMPOSITION_TYPE_CD=_ty, PIECE_QTY=_pq,
+                               LIST_PRICE_AMT=_amt, CURRENT_SALE_PRICE_AMT=_amt, LOWEST_SALE_PRICE_AMT=_amt, ROW_VERSION_NO=1))
+    R['PRD_STYLE_CONTENT'].append(dict(STYLE_ID=len(R['PRD_STYLE']), FIT_CD='TOP_REGULAR' if _ty != 'SINGLE' or 'TS' in _no else 'BOTTOM_REGULAR',
+                                       MANUFACTURER_NM='(주)모노웨이브', MANUFACTURING_COUNTRY_JSON=J(['대한민국']), SPRING_FALL_WEARING_YN='Y', ROW_VERSION_NO=1))
+    R['PRD_STYLE_COLOR'].append(dict(STYLE_ID=len(R['PRD_STYLE']), COLOR_ID=3, COLOR_DISPLAY_NM='네이비', SALE_STATUS_CD='ON_SALE', SORT_SN=1, CURRENT_SALE_PRICE_AMT=_amt))
+    R['PRD_SKU'].append(dict(STYLE_COLOR_ID=len(R['PRD_STYLE_COLOR']), SIZE_CD='M', SKU_NO=f'{_no}-NV-M', SALE_STATUS_CD='ON_SALE', SORT_SN=1))
+R['PRD_STYLE_CONTENT'][2].update(ITEM_NOTICE_JSON=J({'소재': '상의 면 100% / 하의 면 95% 폴리우레탄 5%', '색상': '네이비'}),
+                                 SIZE_MEASUREMENT_JSON=J({'1': {'M': {'총장': 70}}, '2': {'M': {'총장': 98}}}))  # 세트 실측은 구성품 키 (PC-96 A)
+R['PRD_STYLE_FABRIC'] += [dict(STYLE_ID=3, PIECE_SN=1, FABRIC_PART_CD='SHELL', FABRIC_ID=3), dict(STYLE_ID=3, PIECE_SN=2, FABRIC_PART_CD='SHELL', FABRIC_ID=4)]
+R['PRD_FABRIC'] += [dict(FABRIC_CD='CT100', FABRIC_NM='면 100 저지', COMPOSITION_JSON=J({'면': 100}), FABRIC_WEIGHT_VAL=180, THICKNESS_CD='THIN', STRETCH_CD='LOW'),
+                    dict(FABRIC_CD='CT95PU5', FABRIC_NM='면 95 폴리우레탄 5 저지', COMPOSITION_JSON=J({'면': 95, '폴리우레탄': 5}), FABRIC_WEIGHT_VAL=200, THICKNESS_CD='THIN', STRETCH_CD='HIGH')]
+R['PRD_SET_COMPONENT'] = [dict(SET_SKU_ID=6, COMPONENT_SKU_ID=7, COMPONENT_QTY=1, PIECE_SN=1),   # 세트 NV-M → 상의 NV-M × 1
+                          dict(SET_SKU_ID=6, COMPONENT_SKU_ID=8, COMPONENT_QTY=1, PIECE_SN=2)]   # 세트 NV-M → 하의 NV-M × 1
 R['PRD_STYLE_FUNCTIONAL_CLAIM'] = [dict(STYLE_ID=1, FUNCTIONAL_CLAIM_CD='HEAT_RETENTION', CLAIM_TEXT_CN='보온성 우수 (KS K 0466 시험)',
                                         TEST_REPORT_FILE_URL='https://files.example.com/claim/ct001_heat.pdf', TEST_AGENCY_NM='FITI시험연구원',
                                         TEST_REPORT_NO='F-26-07-1182', TEST_ISSUED_DT='2026-07-20', TEST_TARGET_CD='FABRIC')]
@@ -757,13 +781,14 @@ R['PAY_PG_METRIC_5MIN'] = [
 ]
 
 # ---------------------------------------------------------------- 재고 (2026-12-02 사용자 지시 "재고 도메인 테스트데이터 엑셀 생성해줘.")
-# 창고 2곳(IC-351 B): 1 이천 출고 센터, 2 부산 보관 센터. 현재고 1~5 = 이천 SKU 1~5, 6~10 = 부산 SKU 1~5. 2026-11-01 기초 재고로 시작하고 주문 1~4의 출고·취소·반품, 니트 네이비 M 생산 입고, 크림 코트 촬영 보류를 담는다.
+# 창고 2곳(IC-351 B): 1 이천 출고 센터, 2 부산 보관 센터. 현재고 1~5 = 이천 SKU 1~5, 6~10 = 부산 SKU 1~5, 11~13 = 이천 SKU 6~8(파자마 세트·상의·하의), 14~16 = 부산 SKU 6~8. 2026-11-01 기초 재고로 시작하고 주문 1~4의 출고·취소·반품, 니트 네이비 M 생산 입고, 크림 코트 촬영 보류를 담는다.
 # 배송·WMS·클레임·SCM 행(출고, 운송장, 입고, 검수, 발주)은 이 엑셀에 없어 FK 없는 값 참조 번호만 넣는다.
 def _sl(stock, reason, key, bdt, at, by_type, by, n=0, p=0, d=0, h=0, **kw):
     return dict(STOCK_ID=stock, STOCK_LEDGER_REASON_CD=reason, LEDGER_KEY_VAL=key, BUSINESS_DT=bdt, NORMAL_DELTA_QTY=n, INSPECTION_PENDING_DELTA_QTY=p,
                 DEFECTIVE_DELTA_QTY=d, HOLD_DELTA_QTY=h, PHYSICAL_TOTAL_DELTA_QTY=n + p + d + h, CREATED_AT=at, CREATED_BY_TYPE_CD=by_type, CREATED_BY=by, **kw)
 _OPEN_AT = '2026-11-01 00:00:00'
-_OPEN = {1: 20, 2: 15, 3: 10, 4: 12, 5: 8, 6: 10}  # 6 = 부산 코트 BK-M (IC-351 B)
+_BRK, _ASM = '3c9e1f20-7a4b-4d18-b6e2-5f0a8c1d2e47', '8b2d4e61-0c3f-4a97-9e15-2a7b6c4d8f03'  # 풀기·되묶기 요청 키 (IC-374 A)
+_OPEN = {1: 20, 2: 15, 3: 10, 4: 12, 5: 8, 6: 10, 11: 20}  # 6 = 부산 코트 BK-M (IC-351 B), 11 = 이천 파자마 세트 NV-M
 R['INV_STOCK_GRADE_STANDARD'] = [
  dict(STANDARD_GRADE_CD='A', GRADE_NM='A 등급 (상위 판매)', SORT_SN=1, APPLY_START_DT='2026-11-01', USE_YN='Y', SALES_TOP_CUMULATIVE_RT=20, DEFAULT_SAFETY_STOCK_QTY=5, DEFAULT_REORDER_POINT_QTY=10),
  dict(STANDARD_GRADE_CD='B', GRADE_NM='B 등급 (중위 판매)', SORT_SN=2, APPLY_START_DT='2026-11-01', USE_YN='Y', SALES_TOP_CUMULATIVE_RT=50, DEFAULT_SAFETY_STOCK_QTY=3, DEFAULT_REORDER_POINT_QTY=5),
@@ -777,12 +802,13 @@ R['WMS_WAREHOUSE'] = [  # IC-351 B, IC-352 B
 ]
 _LOC = [(1, 'A-01-01', 'STORAGE_PICKING'), (1, 'A-01-02', 'STORAGE_PICKING'), (1, 'A-01-03', 'STORAGE_PICKING'), (1, 'A-01-04', 'STORAGE_PICKING'),
         (1, 'A-01-05', 'STORAGE_PICKING'), (1, 'Q-01-01', 'INSPECTION_PENDING'), (1, 'H-01-01', 'HOLD'), (1, 'D-01-01', 'DEFECTIVE'),
-        (1, 'R-01-01', 'RETURN_RECEIVING'), (2, 'R-10-01', 'STORAGE_PICKING')]
-R['WMS_LOCATION'] = [dict(WAREHOUSE_ID=w, LOCATION_CD=c, LOCATION_USAGE_CD=u, USE_YN='Y') for w, c, u in _LOC]  # IC-354 A: 로케이션 1~10
+        (1, 'R-01-01', 'RETURN_RECEIVING'), (2, 'R-10-01', 'STORAGE_PICKING'),
+        (1, 'A-01-06', 'STORAGE_PICKING'), (1, 'A-01-07', 'STORAGE_PICKING'), (1, 'A-01-08', 'STORAGE_PICKING')]  # 11~13 = 파자마 세트·상의·하의
+R['WMS_LOCATION'] = [dict(WAREHOUSE_ID=w, LOCATION_CD=c, LOCATION_USAGE_CD=u, USE_YN='Y') for w, c, u in _LOC]  # IC-354 A: 로케이션 1~13
 for _r in R['WMS_WAREHOUSE'] + R['WMS_LOCATION']: _r.update(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-30 09:00:00')
-def _st(sku, normal, safety, changed, reserved=0, allocated=0, pending=0, defective=0, hold=0, wh=1, **kw):
+def _st(sku, normal, safety, changed, reserved=0, allocated=0, pending=0, defective=0, hold=0, wh=1, comp='SINGLE', **kw):
     avail = normal - reserved - allocated
-    return dict(WAREHOUSE_ID=wh, SKU_ID=sku, STOCK_COMPOSITION_TYPE_CD='SINGLE', AVAILABLE_QTY=avail, GENERAL_ORDERABLE_QTY=max(avail - safety, 0),
+    return dict(WAREHOUSE_ID=wh, SKU_ID=sku, STOCK_COMPOSITION_TYPE_CD=comp, AVAILABLE_QTY=avail, GENERAL_ORDERABLE_QTY=max(avail - safety, 0),
                 FIRST_SELLABLE_AT=_OPEN_AT, PHYSICAL_TOTAL_QTY=normal + pending + defective + hold, NORMAL_QTY=normal, INSPECTION_PENDING_QTY=pending,
                 DEFECTIVE_QTY=defective, HOLD_QTY=hold, RESERVED_QTY=reserved, ALLOCATED_QTY=allocated, STOCK_QUANTITY_CHANGED_AT=changed,
                 SAFETY_STOCK_QTY=safety, SAFETY_STOCK_MANUAL_YN='N', REORDER_POINT_MANUAL_YN='N', CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_OPENING', CREATED_AT='2026-10-31 23:50:00', **kw)
@@ -795,8 +821,14 @@ R['INV_STOCK'] = [
  _st(5, 7, 2, '2026-11-13 16:00:00', REORDER_POINT_QTY=3, LAST_OUTBOUND_AT='2026-11-13 16:00:00', LOCATION_ID=5),
  # 부산 보관 센터 (IC-351 B): 코트 BK-M만 기초 재고 10, 11-21 이천으로 5개 이동(IC-358 C). 나머지 SKU는 수량 0 행 (2-2 A)
  _st(1, 5, 2, '2026-11-21 10:00:00', wh=2, REORDER_POINT_QTY=3, LOCATION_ID=10),
-] + [_st(k, 0, 2, '2026-10-31 23:50:00', wh=2, REORDER_POINT_QTY=3) for k in (2, 3, 4, 5)]
-for _r in R['INV_STOCK'][6:]: _r['FIRST_SELLABLE_AT'] = None  # 한 번도 판매 가능한 적 없음
+] + [_st(k, 0, 2, '2026-10-31 23:50:00', wh=2, REORDER_POINT_QTY=3) for k in (2, 3, 4, 5)] + [
+ # 세트 풀기·되묶기 (IC-373~IC-380): 11 이천 세트 NV-M(SKU 6, 스타일 값 SET 복사, IC-379 A), 12·13 이천 상의·하의(SKU 7·8), 14~16 부산 같은 SKU 수량 0 행 (2-2 A)
+ _st(6, 18, 2, '2026-11-24 10:00:00', comp='SET', REORDER_POINT_QTY=3, LOCATION_ID=11),
+ _st(7, 2, 2, '2026-11-24 10:00:00', REORDER_POINT_QTY=3, LOCATION_ID=12),
+ _st(8, 2, 2, '2026-11-24 10:00:00', REORDER_POINT_QTY=3, LOCATION_ID=13),
+] + [_st(k, 0, 2, '2026-10-31 23:50:00', wh=2, comp='SET' if k == 6 else 'SINGLE', REORDER_POINT_QTY=3) for k in (6, 7, 8)]
+for _i in list(range(6, 10)) + [13, 14, 15]: R['INV_STOCK'][_i]['FIRST_SELLABLE_AT'] = None  # 한 번도 판매 가능한 적 없음
+for _i in (11, 12): R['INV_STOCK'][_i]['FIRST_SELLABLE_AT'] = '2026-11-20 14:00:00'  # 풀기로 처음 판매 가능
 R['INV_STOCK_LEDGER'] = [_sl(s, 'OPENING_STOCK', f'OPENING_STOCK:{s}', '2026-11-01', _OPEN_AT, 'BATCH', 'INV_OPENING', n=q) for s, q in _OPEN.items()] + [
  _sl(4, 'PRODUCTION_INBOUND', 'PRODUCTION_INBOUND:501:4', '2026-11-05', '2026-11-05 10:00:00', 'SYSTEM', 'WMS', p=20, RECEIPT_ID=501, INBOUND_PLAN_ID=1),
  _sl(4, 'INBOUND_INSPECTION', 'INBOUND_INSPECTION:601:4', '2026-11-06', '2026-11-06 15:00:00', 'SYSTEM', 'WMS', p=-20, n=19, d=1, RECEIPT_INSPECTION_ID=601, INBOUND_PLAN_ID=1),
@@ -812,6 +844,14 @@ R['INV_STOCK_LEDGER'] = [_sl(s, 'OPENING_STOCK', f'OPENING_STOCK:{s}', '2026-11-
  _sl(1, 'TRANSFER_IN', 'TRANSFER_IN:EXC:2:1', '2026-11-23', '2026-11-23 11:00:00', 'ADMIN', '7', n=1, INBOUND_PLAN_ID=5, STOCK_EXCEPTION_ID=2),
  _sl(1, 'STOCKTAKE_ADJUSTMENT', 'STOCKTAKE_ADJUSTMENT:EXC:2:1', '2026-11-23', '2026-11-23 11:00:00', 'ADMIN', '7', n=-1, STOCK_EXCEPTION_ID=2,
      ADJUSTMENT_DETAIL_REASON_CD='TRANSFER_LOSS', REQUESTED_ADMIN_ID=7, APPROVAL_THRESHOLD_QTY=10, REASON_NOTE_CN='운송사 확인 결과 부산→이천 이동 중 1장 분실'),
+ # 세트 풀기 (IC-373 A~IC-376 A): 11-20 이천 세트 3개 → 상의·하의 +3. 세 행이 같은 요청 키 (IC-374 A)
+ _sl(11, 'SET_BREAKDOWN_OUT', f'SET_BREAKDOWN_OUT:{_BRK}:11', '2026-11-20', '2026-11-20 14:00:00', 'ADMIN', '7', n=-3),
+ _sl(12, 'SET_BREAKDOWN_IN', f'SET_BREAKDOWN_IN:{_BRK}:12', '2026-11-20', '2026-11-20 14:00:00', 'ADMIN', '7', n=3),
+ _sl(13, 'SET_BREAKDOWN_IN', f'SET_BREAKDOWN_IN:{_BRK}:13', '2026-11-20', '2026-11-20 14:00:00', 'ADMIN', '7', n=3),
+ # 되묶기 (IC-377 B): 11-24 상의·하의 1벌을 다시 세트 1개로
+ _sl(12, 'SET_ASSEMBLY_OUT', f'SET_ASSEMBLY_OUT:{_ASM}:12', '2026-11-24', '2026-11-24 10:00:00', 'ADMIN', '7', n=-1),
+ _sl(13, 'SET_ASSEMBLY_OUT', f'SET_ASSEMBLY_OUT:{_ASM}:13', '2026-11-24', '2026-11-24 10:00:00', 'ADMIN', '7', n=-1),
+ _sl(11, 'SET_ASSEMBLY_IN', f'SET_ASSEMBLY_IN:{_ASM}:11', '2026-11-24', '2026-11-24 10:00:00', 'ADMIN', '7', n=1),
 ]
 R['INV_STOCK_HOLD'] = [dict(STOCK_ID=3, HOLD_REASON_CD='PHOTO_SHOOT', HOLD_ORIGIN_TYPE_CD='PHOTO_REQUEST', HOLD_STATUS_CD='OPEN', REMAINING_HOLD_QTY=1, HOLD_QTY=1,
      RELEASED_NORMAL_QTY=0, DEFECT_TRANSFERRED_QTY=0, HOLD_STARTED_AT='2026-11-14 10:00:00', EXPECTED_RELEASE_DT='2026-11-25', INITIAL_EXPECTED_RELEASE_DT='2026-11-25',
@@ -822,7 +862,7 @@ def _ssh(stock, reason, key, at, by_type, by, after, policy, avail, before=None,
     return dict(STOCK_ID=stock, SAFETY_STOCK_CHANGE_REASON_CD=reason, CHANGE_OPERATION_KEY_VAL=key, BEFORE_SAFETY_STOCK_QTY=before, AFTER_SAFETY_STOCK_QTY=after,
                 AVAILABLE_QTY_AT_CHANGE=avail, BEFORE_MANUAL_YN=None if before is None else 'N', AFTER_MANUAL_YN='N', POLICY_DEFAULT_SAFETY_STOCK_QTY=policy,
                 CREATED_BY_TYPE_CD=by_type, CREATED_BY=by, CREATED_AT=at, **kw)
-R['INV_SAFETY_STOCK_HIST'] = [_ssh(s, 'NEW_ROW_DEFAULT', 'OPENING:20261031', '2026-10-31 23:50:00', 'BATCH', 'INV_OPENING', 2, 2, 0) for s in list(_OPEN) + [7, 8, 9, 10]] + [
+R['INV_SAFETY_STOCK_HIST'] = [_ssh(s, 'NEW_ROW_DEFAULT', 'OPENING:20261031', '2026-10-31 23:50:00', 'BATCH', 'INV_OPENING', 2, 2, 0) for s in list(_OPEN) + [7, 8, 9, 10, 12, 13, 14, 15, 16]] + [
  _ssh(1, 'GRADE_DEFAULT', 'GRADE_BATCH:202611:1', '2026-11-15 03:00:00', 'BATCH', 'INV_GRADE', 5, 5, 19, before=2, APPLIED_STOCK_GRADE_CD='A')]
 def _cm(stock, item, status, at, **kw):
     return dict(STOCK_ID=stock, ORDER_ITEM_ID=item, STOCK_COMMITMENT_STATUS_CD=status, COMMITTED_QTY=1, SAFETY_STOCK_USED_QTY=0, COMMITTED_AT=at,
@@ -862,7 +902,8 @@ R['INV_INBOUND_PLAN'] = [
 def _ss(stock, normal, safety, pending=0, defective=0, hold=0, inb=0, outb=0):
     return dict(STOCK_ID=stock, SNAPSHOT_DT='2026-11-19', MONTH_END_YN='N', CAPTURED_AT='2026-11-20 00:10:00', NORMAL_QTY=normal, INSPECTION_PENDING_QTY=pending,
                 DEFECTIVE_QTY=defective, HOLD_QTY=hold, RESERVED_QTY=0, ALLOCATED_QTY=0, SAFETY_STOCK_QTY=safety, MTD_INBOUND_QTY=inb, MTD_OUTBOUND_QTY=outb,
-                MTD_DISPOSAL_QTY=0, MTD_ADJUST_QTY=0, CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_SNAPSHOT', CREATED_AT='2026-11-20 00:10:00')
+                MTD_DISPOSAL_QTY=0, MTD_ADJUST_QTY=0, MTD_TRANSFER_NET_QTY=0, MTD_SET_CONVERSION_NET_QTY=0,
+                CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_SNAPSHOT', CREATED_AT='2026-11-20 00:10:00')
 R['INV_STOCK_SNAPSHOT'] = [_ss(1, 19, 5, outb=1), _ss(2, 15, 2), _ss(3, 9, 2, hold=1), _ss(4, 30, 2, pending=1, defective=1, inb=21, outb=1), _ss(5, 7, 2, outb=1)]
 R['INV_MONTHLY_CLOSING'] = [dict(CLOSING_YM='202611', MONTHLY_CLOSING_STATUS_CD='OPEN', CLOSING_REVISION_CNT=0, CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_CLOSING', CREATED_AT='2026-11-01 00:00:00')]
 _RUN = dict(RECONCILIATION_SCOPE_CD='ALL', COMPARISON_RULE_VER='2026.11-1', CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_RECON')
@@ -926,11 +967,13 @@ R['INV_SUPPLY_LEDGER'] = [
 ]
 R['INV_SUPPLY_MONTHLY_SNAPSHOT'] = [dict(SUPPLY_STOCK_ID=1, SNAPSHOT_YM='202610', NORMAL_QTY=500, MONTH_INBOUND_QTY=500, MONTH_USE_QTY=0, MONTH_DISPOSAL_QTY=0,
      MONTH_ADJUST_QTY=0, CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_SNAPSHOT', CREATED_AT='2026-11-01 00:10:00')]
-SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1~5, 부산 보관 센터 현재고 6~10, 로케이션 1~10): 2026-11-01 기초 재고 이천 코트 BK-M 20·BK-L 15·CM-M 10, 니트 NV-M 12·NV-L 8, 부산 코트 BK-M 10. '
+SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1~5, 부산 보관 센터 현재고 6~10, 로케이션 1~13): 2026-11-01 기초 재고 이천 코트 BK-M 20·BK-L 15·CM-M 10, 니트 NV-M 12·NV-L 8, 부산 코트 BK-M 10. '
                 '니트 NV-M 생산 입고 20 → 검수 양품 19·불량 1. 주문 1·2 출고로 정상 −1씩, 주문 3 취소로 확보 해제, 주문 4 예약 1. '
                 '크림 코트 M 1장 촬영 보류, 니트 반품 입고·검수로 정상 +1. 11-19 대사에서 반품 입고 시차 1건(실물 합계 32 대 선반 31, 차이 −1, 조정 없음), 내부 대사 ③은 진행 중 입고 예정이 없어 비교 대상 없음, '
                 '사은품 대사는 결과 저장 실패 뒤 관리자가 재실행해 일치. 11-21 부산 → 이천 코트 BK-M 5개 이동(입고 예정 5), 11-22 4개 도착, 내부 대사 ⑥ 차이 −1 → 11-23 이동 중 분실 정리(이동 입고 +1, 실사 조정 −1)로 이천 23·부산 5. '
-                '보관 센터 확보를 이동 때 넘기는 창고 이동 전환(IC-359 A)은 행으로 넣지 않았다. 사은품 901 100개, 택배 박스 701 500개.')
+                '보관 센터 확보를 이동 때 넘기는 창고 이동 전환(IC-359 A)은 행으로 넣지 않았다. '
+                '세트 풀기(IC-373~IC-380, 현재고 11~16 = 이천·부산 파자마 세트·상의·하의): 이천 세트 기초 재고 20, 11-20 3개를 풀어 상의·하의 +3(세 행이 같은 요청 키), '
+                '11-24 상의·하의 1벌을 다시 세트로 묶어 세트 18·상의 2·하의 2. 부산 세 행은 수량 0. 사은품 901 100개, 택배 박스 701 500개.')
 
 # ---------------------------------------------------------------- 배송 (2026-12-02 사용자 지시 "배송 테스트데이터 생성해줘.")
 # 출고 요청 1 = 주문 1(코트 BK-M·니트 NV-M·사은품 901, 11-11 출고, 11-12 배송 완료), 2 = 주문 2(니트 NV-L, 11-13 출고, 추적 멈춤·지연 사고),

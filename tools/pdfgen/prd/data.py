@@ -155,8 +155,8 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('TARGET_GENDER_CD','상품 대상 성별 코드','Target Gender Code','VARCHAR2(10)','N','','CK (값 목록)','상품 결정 25 A.'),
   ('STYLE_OPERATION_TYPE_CD','스타일 운영 구분 코드','Style Operation Type Code','VARCHAR2(20)','N',"'SEASONAL'",'CK (값 목록)','상시, 시즌, 한정, 협업. 리오더 대상, 시즌오프 할인 대상, 재고 소진 목표, 생산 계획을 이 값으로 나눈다 (컬럼 검토 PC-20 A).'),
   fk('ORIGINAL_STYLE_ID','캐리오버 첫 세대 스타일 식별 번호','Original Style Identifier (First Carry-over Generation)','PRD_STYLE',null='Y',desc='시즌을 넘는 캐리오버로 새로 만든 스타일이면 첫 세대 스타일 ID, 첫 세대 자신이면 NULL (자기 참조). 바로 앞 세대는 연관 상품 `SUCCESSOR`가 기록하고, 이 컬럼은 전 세대를 한 번에 묶는 데 쓴다. 후속 상품 연결을 기록할 때 애플리케이션이 앞 세대의 값(NULL이면 앞 세대 ID)을 함께 넣는다 (컬럼 검토 PC-21 B, 상품 결정 23 C).'),
-  ('STYLE_COMPOSITION_TYPE_CD','스타일 구성 유형 코드','Style Composition Type Code','VARCHAR2(20)','N',"'SINGLE'",'CK (값 목록), CK (테이블 수준)','단품, 같은 물건 묶음(2팩 등), 다른 물건 세트(상의+하의를 한 SKU로 생산·입고). 상품 결정 15 D의 등록 기준이다. 따로 고르는 셋업은 세트가 아니라 각각 단품으로 등록하고 프로모션의 함께 구매 할인을 붙인다 (컬럼 검토 PC-95 B).'),
-  ('PIECE_QTY','구성품 수','Piece Quantity','NUMBER(2)','N','1','CK (테이블 수준)','단품이면 1, 묶음·세트면 2 이상 (PC-95 B). 묶음은 개당 가격 표시, 세트는 구성품별 소재·실측 고시(원단 구성품 순번, PC-96 A)에 쓴다.'),
+  ('STYLE_COMPOSITION_TYPE_CD','스타일 구성 유형 코드','Style Composition Type Code','VARCHAR2(20)','N',"'SINGLE'",'CK (값 목록), CK (테이블 수준)','단품, 같은 물건 묶음(2팩 등), 다른 물건 세트(상의+하의를 한 SKU로 생산·입고). 상품 결정 15 D의 등록 기준이다. 따로 고르는 셋업은 세트가 아니라 각각 단품으로 등록하고 프로모션의 함께 구매 할인을 붙인다 (컬럼 검토 PC-95 B). 재고 현재고의 재고 구성 유형이 같은 값을 복사해 쓰므로 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다 (재고 IC-379 A).'),
+  ('PIECE_QTY','구성품 수','Piece Quantity','NUMBER(2)','N','1','CK (테이블 수준)','단품이면 1, 묶음·세트면 2 이상 (PC-95 B). 묶음은 개당 가격 표시, 세트는 구성품별 소재·실측 고시(원단 구성품 순번, PC-96 A)에 쓴다. 세트를 낱개로 풀어 팔면 낱개 SKU는 세트 구성 `PRD_SET_COMPONENT`에 둔다 (PC-105 A).'),
  ]),
  ('단계·상태', [
   ('STYLE_STAGE_CD','스타일 단계 코드','Style Stage Code','VARCHAR2(30)','N',"'PLANNING'",'CK (값 목록)','기획 → 생산 → 판매 등록, 또는 최초 승인 전에 출시 전 취소로 끝난다 (상품 결정 18 C, 컬럼 검토 PC-24 A, PC-62 A). 판매 등록은 “판매 등록 작업을 시작함”을 뜻하고 생산 완료 여부와 관계없다. 그래서 생산 중인 예약 판매 상품도 판매 등록 단계다. 생산 완료는 생산 도메인의 생산 차수로 판단한다 (PC-26 A). 판매 화면은 판매 등록 단계만 조회. 단계는 앞으로만 가고 출시 전 취소는 되돌릴 수 없다 (애플리케이션, PC-27 A). 출시 전 취소 때 가격 처리: 미반영 가격 행은 철회(사유 `PLAN_CHANGED`, 취소한 관리자)하고, 작성 중·결재 대기인 가격 변경 요청은 요청 전체를 철회한다. 이미 반영된 행은 실제 종료 일시를 취소 시각으로 채우고, 가격 캐시는 마지막 가격 기록으로 그대로 둔다 (컬럼 검토 PC-78 A).'),
@@ -357,7 +357,7 @@ table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage
  cols=[
  ('식별', [
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',extra='PK'),
-  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','NUMBER(2)','N','1','PK, CK (>= 1)','다른 물건 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)의 구성품 순번. 단품·묶음은 1 (PC-96 A). 스타일 구성품 수(`PIECE_QTY`) 이하인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다.'),
+  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','NUMBER(2)','N','1','PK, CK (>= 1)','다른 물건 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)의 구성품 순번. 단품·묶음은 1 (PC-96 A). 스타일 구성품 수(`PIECE_QTY`) 이하인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다. 세트를 낱개로 풀 때 세트 구성 `PRD_SET_COMPONENT.PIECE_SN`이 같은 번호로 낱개 SKU를 가리킨다 (PC-105 A).'),
   ('FABRIC_PART_CD','원단 사용 부위 코드','Fabric Part Code','VARCHAR2(20)','N','','PK, CK (값 목록)',''),
   fk('FABRIC_ID','원단 식별 번호','Fabric Identifier','PRD_FABRIC',extra='PK'),
  ]),
@@ -521,6 +521,27 @@ table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증�
  ],
  idx=['UK `UK_PRD_STYLE_FUNCTIONAL_CLAIM_STYLE_ID_FUNCTIONAL_CLAIM_CD`'])
 
+table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU, 세트 풀기 기준)', en='Set Component (Set SKU to Single Component SKU, Set Breakdown Basis)',
+ desc='한 SKU로 생산·입고한 다른 물건 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적는다 (컬럼 검토 PC-105 A). '
+      '세트는 여전히 SKU 하나로 입고·판매·재고 집계하고(상품 결정 15 D 유지), 운영자가 푼 수량만큼 한 거래에서 세트 SKU 재고를 줄이고 구성 SKU 재고를 늘린다(재고 원장 세트 풀기 출고·입고, 재고 IC-373 A). 풀어 둔 낱개 짝을 다시 세트로 묶는 되묶기도 이 행으로 수량을 맞춘다(재고 IC-377 B). '
+      '풀기·되묶기 원장에 한 번이라도 쓴 행은 고치거나 지우지 못한다(애플리케이션, 재고 IC-378 C). 구성이 바뀌면 새 세트 SKU를 만든다. '
+      '구성 SKU는 별도 단품 스타일(`SINGLE`)의 SKU다 (PC-106 A). 예: 코튼 파자마 세트 네이비 M → 상의 네이비 M × 1, 하의 네이비 M × 1. '
+      '세트 페이지의 낱개 구매 링크와 낱개 페이지의 세트 구매 링크도 이 행에서 찾는다 (PC-109 A, 연관 상품 관계 유형을 더하지 않음). 따로 생산하는 셋업은 대상이 아니다(단품 + 함께 구매 할인, 15 D).',
+ basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
+ cols=[
+ ('식별', [
+  ('SET_SKU_ID','세트 SKU 식별 번호','Set SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','풀리는 세트 SKU. 역할 이름 FK (같은 테이블 두 번 참조). 그 스타일의 구성 유형이 `SET`인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다 (PC-107 A).'),
+  ('COMPONENT_SKU_ID','구성 낱개 SKU 식별 번호','Component SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','세트를 풀면 늘어나는 낱개 SKU. 구성 유형 `SINGLE` 스타일의 SKU여야 한다 (PC-106 A, 애플리케이션 검사). 세트 사이즈와 다른 사이즈도 담는다 (예: 세트 FREE → 하의 M).'),
+ ]),
+ ('구성', [
+  ('COMPONENT_QTY','세트 1개당 구성 수량','Component Quantity per Set','NUMBER(3)','N','1','CK (>= 1)','세트 1개를 풀 때 늘어나는 이 낱개 SKU 수량. 예: 상의 1, 하의 1.'),
+  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','NUMBER(2)','N','','CK (>= 1), UK1','이 낱개가 세트의 몇 번째 구성품인지. 원단 매핑 `PRD_STYLE_FABRIC.PIECE_SN`과 같은 번호다 (1 = 상의, PC-96 A, PC-107 A). 세트 스타일 구성품 수(`PIECE_QTY`) 이하인지는 애플리케이션이 검사한다. 원단 매핑은 2차라 1차에는 번호만 맞춰 둔다.'),
+ ]),
+ ],
+ check=['`SET_SKU_ID <> COMPONENT_SKU_ID`'],
+ idx=['IX `IX_PRD_SET_COMPONENT_COMPONENT_SKU_ID` (역방향 조회: 낱개 페이지의 세트 구매 링크, PC-109 A)',
+      'UK `UK_PRD_SET_COMPONENT_SET_SKU_ID_PIECE_SN` (한 세트 안 구성품 순번 중복 방지, 제안, 반영 때 더함)'])
+
 table(t='PRD_STYLE_RELATION', ko='스타일 연관 상품', en='Style Relation',
  desc='스타일 ↔ 스타일 관계 (코디, 셋업 짝, 대체, 후속). 관계 유형별 양방향 노출 규칙은 공통코드 `ATTR1` (상품 결정 14 B, 23 C).',
  basis='14 B, 23 C', pk='복합 PK (STYLE_ID, RELATED_STYLE_ID, RELATION_TYPE_CD)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
@@ -611,7 +632,7 @@ table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (
  idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'])
 
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
- ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤
+ ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
  ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
  ('가격', ['PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST']),
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
@@ -730,14 +751,14 @@ _ab = [r['STYLE_NO_ITEM_CD'] for r in CATEGORY_SEED if r['CATEGORY_LEVEL_VAL'] =
 assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서 겹치면 안 된다
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정. 정의서 차수 칸은 확정 칸 옆, 회원·재고와 같은 형식). 차수 표시는 확정이 아니다.
-# 1차 테이블 11개. 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
+# 1차 테이블 13개 (세트 구성 PC-108 A). 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
 PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU',
-                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_DISPLAY_CONTENT_HIST')}
+                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT')}
 # 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준으로 컬럼 검토 때 정한다. 아직 없음.
 PHASE_COL = {}
 
 CONFIRM = [
- ('테이블 이름', '19개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
+ ('테이블 이름', '20개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('컬럼 검토 질문', '착용 계절감, 모델 신체 수치, 품번 약어 단계, 보관 기간 등은 `상품_컬럼검토_결정.pdf`의 PC 질문으로 정한다.', 'PC 질문'),
  ('`SYS_STATUS_HIST` 사유 컬럼', '검수 반려 사유를 상태 이력에만 남기기로 해서(M-5 C) 상태 이력에 사유 컬럼이 필요하다. SYS 도메인에서 설계한다.', '`SYS_STATUS_HIST`'),
  ('비판매 품목', '사은품·포장재·부자재는 재고·창고(WMS) 도메인에서 설계한다 (M-12 C). 재고가 SKU와 비판매 품목을 함께 참조하는 방식도 그때 정한다.', 'WMS 도메인'),

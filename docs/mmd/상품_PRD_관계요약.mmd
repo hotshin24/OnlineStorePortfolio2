@@ -1,7 +1,7 @@
 ---
 title: 상품 도메인 (PRD) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prd/erd_prd.py (2026-12-01). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prd/erd_prd.py (2026-12-02). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK). 선 이름은 FK 컬럼
 %% 다른 도메인 상자: 상품을 참조하는 회원 테이블(확정 이름, 재입고 알림 신청은 후보)과 관리자 도메인(후보)
 erDiagram
@@ -13,6 +13,8 @@ erDiagram
     PRD_STYLE_COLOR["PRD_STYLE_COLOR 상품 스타일 컬러"] {
     }
     PRD_SKU["PRD_SKU 상품 SKU"] {
+    }
+    PRD_SET_COMPONENT["PRD_SET_COMPONENT 세트 구성"] {
     }
     %% ---- 상품 상세 정보
     PRD_STYLE_MEDIA["PRD_STYLE_MEDIA 스타일 이미지·영상"] {
@@ -87,6 +89,8 @@ erDiagram
     ADM_USER |o--o{ PRD_PRICE_HIST : "WITHDRAWN_BY_ADMIN_ID"
     PRD_PRICE_HIST |o--o{ PRD_PRICE_HIST : "SUPERSEDED_BY_PRICE_HIST_ID"
     PRD_STYLE ||--o{ PRD_STYLE_FUNCTIONAL_CLAIM : "STYLE_ID"
+    PRD_SKU ||--o{ PRD_SET_COMPONENT : "SET_SKU_ID"
+    PRD_SKU ||--o{ PRD_SET_COMPONENT : "COMPONENT_SKU_ID"
     PRD_STYLE ||--o{ PRD_STYLE_RELATION : "STYLE_ID"
     PRD_STYLE ||--o{ PRD_STYLE_RELATION : "RELATED_STYLE_ID"
     PRD_STYLE ||--o{ PRD_DISPLAY_CONTENT_HIST : "STYLE_ID"
