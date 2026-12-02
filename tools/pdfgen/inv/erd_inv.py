@@ -42,7 +42,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 재고 도메인 (INV) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 테이블 물리명 7개는 T-10 A에서 고른 안이고 나머지 10개는 후보다. 확정은 현재고 1개. FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 테이블 물리명 7개는 T-10 A에서 고른 안이고 나머지 11개는 후보다. 확정은 현재고 1개. FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼',
          '%% 다른 도메인 상자: 상품·창고 (창고는 후보)',
          'erDiagram']
@@ -83,6 +83,8 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'INV_MONTHLY_CLOSING': (1500, 760, SW, SH),
     # 예외 왼쪽 위: 재고 대사 실행 (IC-63 B)
     'INV_RECONCILIATION_RUN': (1000, 20, SW, SH),
+    # 왼쪽 아래: 재고 등급 기준 (IC-309 A, FK 없음, 현재고가 등급 코드 값으로 읽음)
+    'INV_STOCK_GRADE_STANDARD': (-260, 560, SW, SH),
 }.items()}
 # 꺾는 선 (좌표는 Y0를 더한 절대 좌표): (자식, 부모[, 컬럼]) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 거리]).
 ROUTE = {
@@ -139,7 +141,7 @@ def summary_cells():
     assert not missing, missing
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="ptitle" value="{esc("재고 도메인 (INV) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {len(BY)}개, 물리명 7개는 T-10 A에서 고른 안, 나머지 10개는 후보, 확정은 현재고 1개 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {len(BY)}개, 물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정은 현재고 1개 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 예정 참조 (WMS 테이블이 정해지면 FK)')
     cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1960" height="40" as="geometry"/></mxCell>')
     lx = -260

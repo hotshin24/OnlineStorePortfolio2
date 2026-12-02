@@ -27,6 +27,11 @@ def pdf(html, out):
     subprocess.run([CH, '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--user-data-dir=' + W + '/chrome-profile',
                     '--print-to-pdf=' + out, 'file://' + html], check=True, capture_output=True)
 
+def wkpdf(html, out):
+    # 정의서·테이블 이름은 WebKit으로 출력한다: Chrome 출력은 "입고 예정"처럼 "ㅗ" 글자 뒤 공백이 끊겨 검색이 안 된다 (2026-12-02, util/wkpdf.swift)
+    if os.path.exists(out): os.remove(out)
+    subprocess.run(['swift', G + '/util/wkpdf.swift', html, out], check=True, capture_output=True, timeout=400)
+
 def target(d, nfc):
     # 한글 파일 이름은 NFD로 저장되어 있다. 있으면 그 이름에, 없으면 NFD로 새로 쓴다.
     for f in os.listdir(d):
@@ -44,7 +49,7 @@ T = real_dir('docs/pdf/테이블_컬럼/재고')
 for h, n in [('inv/names.html', '재고_테이블이름_검토.pdf'), ('inv/columns.html', '재고_컬럼정의서_검토용.pdf'),
              ('inv1/names.html', '재고_테이블이름_검토_1차.pdf'), ('inv1/columns.html', '재고_컬럼정의서_검토용_1차.pdf'),
              ('inv/review.html', '재고_컬럼검토_결정.pdf')]:
-    pdf(W + '/' + h, target(T, n))
+    (wkpdf if h.endswith(('names.html', 'columns.html')) else pdf)(W + '/' + h, target(T, n))
 pdf(W + '/inv_policy.html', target(real_dir('docs/pdf/정책명세'), '재고도메인_정책명세.pdf'))
 pdf(W + '/overview.html', target(real_dir('docs/pdf/설계패턴'), '전체도메인_설계패턴_개요.pdf'))
 
