@@ -20,7 +20,7 @@ def main(out):
         no, ti, tg = c[0], c[1], c[2]
         stage = next(g for g, f in STAGE if f(no))
         n_ = int(no[3:]) if no.startswith('DC-') else 0
-        day = '2026-12-02' if n_ >= 64 else '2026-11-27' if n_ >= 29 else '2026-11-26'  # DC-29부터 11-27, DC-64부터 12-02 결정
+        day = '2026-12-03' if n_ >= 84 else '2026-12-02' if n_ >= 64 else '2026-11-27' if n_ >= 29 else '2026-11-26'  # DC-29부터 11-27, DC-64부터 12-02, DC-84부터 12-03 결정
         meta = (f'자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 배송 도메인 결정 · {stage} · '
                 f'{day} 대화로 결정')
         body = (f'<h1>배송 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'

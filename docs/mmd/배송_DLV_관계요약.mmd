@@ -1,7 +1,7 @@
 ---
 title: 배송 도메인 (DLV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-02). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 정정 대상)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-03). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 정정 대상)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 상품·시스템·창고 (모두 후보)
 erDiagram
@@ -12,17 +12,35 @@ erDiagram
     }
     DLV_SHIPMENT["DLV_SHIPMENT 출고"] {
     }
-    %% ---- 운송장·추적·사고
-    DLV_WAYBILL["DLV_WAYBILL 운송장"] {
+    %% ---- 출고 운송장·추적·사고
+    DLV_WAYBILL["DLV_WAYBILL 출고 운송장"] {
     }
-    DLV_WAYBILL_ITEM["DLV_WAYBILL_ITEM 운송장 상품"] {
+    DLV_WAYBILL_ITEM["DLV_WAYBILL_ITEM 출고 운송장 상품"] {
     }
     DLV_TRACKING_EVENT["DLV_TRACKING_EVENT 배송 추적 이벤트"] {
     }
     DLV_WAYBILL_ACCIDENT["DLV_WAYBILL_ACCIDENT 배송 사고"] {
     }
+    %% ---- 회수 요청·회수 접수
+    DLV_PICKUP_REQUEST["DLV_PICKUP_REQUEST 회수 요청"] {
+    }
+    DLV_PICKUP_REQUEST_ITEM["DLV_PICKUP_REQUEST_ITEM 회수 요청 상품"] {
+    }
+    DLV_PICKUP["DLV_PICKUP 회수 접수"] {
+    }
+    %% ---- 회수 운송장·추적·사고
+    DLV_PICKUP_WAYBILL["DLV_PICKUP_WAYBILL 회수 운송장"] {
+    }
+    DLV_PICKUP_WAYBILL_ITEM["DLV_PICKUP_WAYBILL_ITEM 회수 운송장 상품"] {
+    }
+    DLV_PICKUP_TRACKING_EVENT["DLV_PICKUP_TRACKING_EVENT 회수 추적 이벤트"] {
+    }
+    DLV_PICKUP_WAYBILL_ACCIDENT["DLV_PICKUP_WAYBILL_ACCIDENT 회수 배송 사고"] {
+    }
     %% ---- 이력
     DLV_STATUS_HIST["DLV_STATUS_HIST 출고 요청·출고 상태 이력"] {
+    }
+    DLV_PICKUP_STATUS_HIST["DLV_PICKUP_STATUS_HIST 회수 요청·회수 접수 상태 이력"] {
     }
     %% ---- 기준 데이터
     DLV_COURIER_RATE["DLV_COURIER_RATE 택배사 운임표"] {
@@ -44,7 +62,7 @@ erDiagram
     %% ---- 관계
     DLV_WAYBILL_ACCIDENT |o--o{ DLV_SHIPMENT_REQUEST : "SOURCE_WAYBILL_ACCIDENT_ID"
     DLV_WAYBILL |o--o{ DLV_SHIPMENT_REQUEST : "SOURCE_WAYBILL_ID"
-    DLV_SHIPMENT_REQUEST |o--o{ DLV_SHIPMENT_REQUEST : "PRECEDING_PICKUP_REQUEST_ID"
+    DLV_PICKUP_REQUEST |o--o{ DLV_SHIPMENT_REQUEST : "PRECEDING_PICKUP_REQUEST_ID"
     WMS_WAREHOUSE ||--o{ DLV_SHIPMENT_REQUEST : "WAREHOUSE_ID"
     DLV_SHIPMENT_REQUEST ||--o{ DLV_SHIPMENT_REQUEST_ITEM : "SHIPMENT_REQUEST_ID"
     DLV_WAYBILL_ITEM |o--o{ DLV_SHIPMENT_REQUEST_ITEM : "ORIGINAL_WAYBILL_ID"
@@ -61,6 +79,21 @@ erDiagram
     DLV_WAYBILL ||--o{ DLV_WAYBILL_ACCIDENT : "WAYBILL_ID"
     DLV_SHIPMENT_REQUEST |o--o{ DLV_STATUS_HIST : "SHIPMENT_REQUEST_ID"
     DLV_SHIPMENT |o--o{ DLV_STATUS_HIST : "SHIPMENT_ID"
+    WMS_WAREHOUSE ||--o{ DLV_PICKUP_REQUEST : "WAREHOUSE_ID"
+    DLV_PICKUP_REQUEST ||--o{ DLV_PICKUP_REQUEST_ITEM : "PICKUP_REQUEST_ID"
+    PRD_SKU |o--o{ DLV_PICKUP_REQUEST_ITEM : "SKU_ID"
+    DLV_REMOTE_AREA_POSTCODE |o--o{ DLV_PICKUP : "REMOTE_AREA_POSTCODE_ID"
+    WMS_WAREHOUSE ||--o{ DLV_PICKUP : "WAREHOUSE_ID"
+    DLV_PICKUP ||--o{ DLV_PICKUP_WAYBILL : "PICKUP_ID"
+    SYS_EXTERNAL_VENDOR ||--o{ DLV_PICKUP_WAYBILL : "EXTERNAL_VENDOR_ID"
+    DLV_PICKUP_WAYBILL |o--o{ DLV_PICKUP_WAYBILL : "REISSUED_FROM_PICKUP_WAYBILL_ID"
+    DLV_COURIER_RATE |o--o{ DLV_PICKUP_WAYBILL : "COURIER_RATE_ID"
+    DLV_PICKUP_WAYBILL ||--o{ DLV_PICKUP_WAYBILL_ITEM : "PICKUP_WAYBILL_ID"
+    DLV_PICKUP_REQUEST_ITEM ||--o{ DLV_PICKUP_WAYBILL_ITEM : "PICKUP_REQUEST_ITEM_ID"
+    DLV_PICKUP_WAYBILL ||--o{ DLV_PICKUP_TRACKING_EVENT : "PICKUP_WAYBILL_ID"
+    DLV_PICKUP_WAYBILL ||--o{ DLV_PICKUP_WAYBILL_ACCIDENT : "PICKUP_WAYBILL_ID"
+    DLV_PICKUP_REQUEST |o--o{ DLV_PICKUP_STATUS_HIST : "PICKUP_REQUEST_ID"
+    DLV_PICKUP |o--o{ DLV_PICKUP_STATUS_HIST : "PICKUP_ID"
     SYS_EXTERNAL_VENDOR ||--o{ DLV_COURIER_RATE : "EXTERNAL_VENDOR_ID"
     %% ---- FK 예정 참조
     WMS_FREEBIE_ITEM |o..o{ DLV_SHIPMENT_REQUEST_ITEM : "FREEBIE_ITEM_ID (FK 예정)"

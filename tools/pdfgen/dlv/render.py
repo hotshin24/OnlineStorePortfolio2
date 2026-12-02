@@ -2,7 +2,7 @@
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, EXTERNAL_SOURCED as PG_SOURCED, POLICY, PHASE, PHASE_COL
+from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, EXTERNAL_SOURCED as PG_SOURCED, POLICY, PHASE, PHASE_COL
 JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C as _DC
@@ -50,6 +50,7 @@ def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p
 assert set(PHASE) <= {t['t'] for t in T} and all(any(c[0] == k[1] for g, cs in _by[k[0]]['cols'] for c in cs) if isinstance(_by[k[0]]['cols'][0], tuple) and len(_by[k[0]]['cols'][0]) == 2 else any(c[0] == k[1] for c in _by[k[0]]['cols']) for k in PHASE_COL)
 for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
 assert CONFIRMED_TABLES <= {t['t'] for t in T}
+assert all(any(c[0] == k[1] for c in _by[k[0]]['cols']) for k in UNCONFIRMED_COLS), UNCONFIRMED_COLS
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
  ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
@@ -91,7 +92,7 @@ for i, t in enumerate(T, 1):
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
-META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-12-02 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-%d) 기준' % NDC
+META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-12-03 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-%d) 기준' % NDC
 body = ('<h1>배송 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
@@ -102,10 +103,11 @@ body = ('<h1>배송 도메인 테이블 이름 (검토용)</h1>'
 body += ('<h2>공통 사항</h2><ul>'
          f'<li>모든 이름은 128바이트 이내. 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}바이트)' for t in longest) + '.</li>'
          '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 운송장 상품은 시퀀스 없음. CACHE는 제안(고빈도 100, 기준 데이터·사고 20)이고 정의서 "확인이 필요한 사항"에서 정한다.</li>'
-         '<li>테이블 11개: 결정으로 정해진 8개(1-1 B의 5개, 4-2 B 추적 이벤트, 선행 6 연동 로그, 주문 5-7 A 도서산간 기준표) + 상태 이력(T-1 C), 배송 사고(T-3 A), 운임표(T-5 A). 출고와 회수가 같은 테이블을 쓴다 (2-1 B).</li>'
-         '<li>파티션 (DC-28 A): 핵심 6개(출고 요청, 요청 상품, 출고, 운송장, 운송장 상품, 사고)는 파티션 없이 보존 기간이 지난 행을 나눠서 DELETE. 추적 이벤트·상태 이력·연동 로그만 월 INTERVAL 파티션. 기준 데이터 2개는 마스터라 논리 삭제.</li>'
+         '<li>테이블 19개: 결정으로 정해진 8개(1-1 B의 5개, 4-2 B 추적 이벤트, 선행 6 연동 로그, 주문 5-7 A 도서산간 기준표) + 상태 이력(T-1 C), 배송 사고(T-3 A), 운임표(T-5 A) + 회수 8개. '
+         '2026-12-03 DC-84 재확인 B로 출고와 회수를 나눴다(2-1 B 변경): 회수 요청·회수 요청 상품·회수 접수·회수 운송장·회수 운송장 상품(DC-85 A), 회수 추적 이벤트·회수 배송 사고(DC-89 B), 회수 상태 이력(DC-90 A). 모두 2차 (DC-86 A).</li>'
+         '<li>파티션 (DC-28 A): 핵심 6개(출고 요청, 요청 상품, 출고, 운송장, 운송장 상품, 사고)와 회수 쪽 같은 6개는 파티션 없이 보존 기간이 지난 행을 나눠서 DELETE. 추적 이벤트·상태 이력(출고·회수)·연동 로그만 월 INTERVAL 파티션. 기준 데이터 2개는 마스터라 논리 삭제.</li>'
          '<li>주문·클레임 ID는 FK 없이 값으로 두고 매일 검증한다 (5-1 B). FK는 배송 테이블끼리와 마스터(상품 SKU, 외부 업체)에만 건다. 창고·비판매 품목 마스터(WMS)는 FK 예정이다.</li>'
-         '<li>개인정보는 출고 한 테이블에만 있다 (DC-6 A). 공동현관 출입 방법은 두지 않는다 (DC-7 A).</li>'
+         '<li>개인정보는 출고와 회수 접수 두 테이블에만 있다 (DC-6 A, DC-85 A). 공동현관 출입 방법은 두지 않는다 (DC-7 A).</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
 open(os.path.join(OUT, 'names.html'), 'w').write(page('배송 도메인 테이블 이름', body))
 
@@ -113,7 +115,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('배송 도메인 테이�
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 공통코드 <code>CODE_ID</code>는 아직 매기지 않았다.<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"에 있고, 지금까지의 결정은 <code>docs/pdf/결정/배송결정/</code>에 결정 하나당 PDF로 있다.<br>'
-        '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 개인정보 보유는 출고만, 논리 삭제는 기준 데이터 2개만이다.<br>'
+        '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 개인정보 보유는 출고와 회수 접수만, 논리 삭제는 기준 데이터 2개만이다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 노란 참조 행(↺)으로 처음 나온 곳을 가리킨다 (지시 규칙 4).<br>'
         f'· <b>굵은 번호</b>: 택배사에서 오는 값 ({len(PG_SOURCED)}개). 택배사 API 응답·추적 웹훅으로 받거나 운임 계약서에서 옮겨 적는 값이다.<br>'
@@ -142,7 +144,7 @@ for i, t in enumerate(T, 1):
         if g != prev:
             secs += f'<tr class="grp"><td colspan="11">{il(g)}</td></tr>'; prev = g
         vals = CODES.get(p, []) if ('값 목록' in ck) else []
-        on_ = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
+        on_ = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         POS[(t['t'], p)] = f'{i}-{k}'
         reuse_row = ''
         same = None
@@ -163,7 +165,7 @@ for i, t in enumerate(T, 1):
                          f'<td colspan="6">공통코드 그룹 <code>{REUSE[p]}</code> (값 {nv}개) · 값 행은 <b>{where}</b> <code>{rc}</code> 아래에 있다. '
                          f'값을 더하면 두 컬럼의 값 목록 CK를 함께 고친다.</td>' + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
-        on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
+        on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS  # DC-91 A 반영
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
         secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'

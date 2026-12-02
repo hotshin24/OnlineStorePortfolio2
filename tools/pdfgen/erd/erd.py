@@ -297,7 +297,7 @@ def drawio():
             + diagram('prd-summary', '상품 (PRD) 관계 요약', PRD.summary_cells(), 3200, 1600)
             + diagram('ord-summary', '주문 (ORD) 관계 요약', ORD.summary_cells(), 3200, 1600)
             + diagram('pay-summary', '결제 (PAY) 관계 요약', PAY.summary_cells(), 3200, 1700)
-            + diagram('dlv-summary', '배송 (DLV) 관계 요약', DLV.summary_cells(), 2600, 1500)
+            + diagram('dlv-summary', '배송 (DLV) 관계 요약', DLV.summary_cells(), 3200, 2100)
             + diagram('inv-summary', '재고 (INV) 관계 요약', INV.summary_cells(), 2400, 1300)
             + '</mxfile>\n')
 

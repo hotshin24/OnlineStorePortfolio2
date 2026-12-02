@@ -77,20 +77,37 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'DLV_TRACKING_EVENT': (1980, 600, SW, SH), 'DLV_WAYBILL_ACCIDENT': (1980, 760, SW, SH),
     'DLV_REMOTE_AREA_POSTCODE': (1980, 120, SW, SH), 'DLV_COURIER_RATE': (1980, 316, SW, SH),
     'DLV_COURIER_INTERFACE_LOG': (2540, 600, SW, SH),
+    # 회수 (DC-84 재확인 B~DC-90 A, 2026-12-03): 출고 띠 아래에 같은 배치로 둔다
+    'DLV_PICKUP_STATUS_HIST': (860, 1040, SW, SH), 'DLV_PICKUP_REQUEST': (300, 1220, 360, 90), 'DLV_PICKUP': (1440, 1236, SW, SH),
+    'DLV_PICKUP_REQUEST_ITEM': (320, 1440, SW, SH), 'DLV_PICKUP_WAYBILL_ITEM': (860, 1440, SW, SH), 'DLV_PICKUP_WAYBILL': (1420, 1424, 360, 90),
+    'DLV_PICKUP_TRACKING_EVENT': (1980, 1520, SW, SH), 'DLV_PICKUP_WAYBILL_ACCIDENT': (1980, 1680, SW, SH),
 }.items()}
 # 꺾는 선 (좌표는 Y0를 더한 절대 좌표): (자식, 부모[, 컬럼]) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 거리]).
 # 출고 요청 상품 ↔ 운송장 상품은 방향이 반대인 FK 두 개라 위아래로 나눠 겹치지 않게 한다. 자기 참조는 고리로 그린다.
+# 출고 요청의 선행 회수 요청 자기 참조는 DC-92 A로 회수 요청 FK가 되어 고리 대신 왼쪽 여백 선으로 그린다.
 ROUTE = {
     ('DLV_WAYBILL_ITEM', 'DLV_SHIPMENT_REQUEST_ITEM'): ([], 'exitX=0;exitY=0.3;entryX=1;entryY=0.3;', -10),
     ('DLV_SHIPMENT_REQUEST_ITEM', 'DLV_WAYBILL_ITEM'): ([], 'exitX=1;exitY=0.7;entryX=0;entryY=0.7;', 10),
     ('DLV_WAYBILL_ITEM', 'DLV_WAYBILL'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT_REQUEST'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     ('DLV_WAYBILL', 'DLV_SHIPMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
-    ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST'): ([(354, 465), (250, 465), (250, 522)], 'exitX=0.15;exitY=0;entryX=0;entryY=0.25;'),
     ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'): ([(270, 572), (270, 1080), (2140, 1080)], 'exitX=0;exitY=0.8;entryX=0.5;entryY=1;'),
     ('DLV_WAYBILL', 'DLV_WAYBILL'): ([(1708, 664), (1840, 664), (1840, 731)], 'exitX=0.8;exitY=0;entryX=1;entryY=0.3;'),
     ('DLV_SHIPMENT', 'WMS_WAREHOUSE'): ([(1600, 430), (-100, 430)], 'exitX=0.5;exitY=0;entryX=0.5;entryY=0;', (-0.75, 0)),
     ('DLV_SHIPMENT_REQUEST', 'WMS_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
+    # 회수 띠 (2026-12-03): 출고 띠와 같은 꺾임. 위쪽 마스터(창고, SKU, 도서산간, 운임표, 택배사)로 가는 선은 바깥 여백으로 돌린다
+    ('DLV_PICKUP_WAYBILL_ITEM', 'DLV_PICKUP_REQUEST_ITEM'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
+    ('DLV_PICKUP_WAYBILL_ITEM', 'DLV_PICKUP_WAYBILL'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP_REQUEST'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('DLV_PICKUP_WAYBILL', 'DLV_PICKUP'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL'): ([(1708, 1760), (1820, 1760), (1820, 1700)], 'exitX=0.8;exitY=1;entryX=1;entryY=0.85;'),
+    ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'): ([(240, 527), (240, 1447)], 'exitX=0;exitY=0.3;entryX=0;entryY=0.3;', (0.3, -12)),
+    ('DLV_PICKUP_REQUEST', 'WMS_WAREHOUSE'): ([(-340, 1483), (-340, 530)], 'exitX=0;exitY=0.7;entryX=0;entryY=0.25;'),
+    ('DLV_PICKUP', 'WMS_WAREHOUSE'): ([(1600, 1380), (-320, 1380), (-320, 551)], 'exitX=0.5;exitY=0;entryX=0;entryY=0.6;', (-0.5, -10)),
+    ('DLV_PICKUP_REQUEST_ITEM', 'PRD_SKU'): ([(-380, 1669), (-380, 749)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('DLV_PICKUP', 'DLV_REMOTE_AREA_POSTCODE'): ([(1900, 1465), (1900, 349)], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('DLV_PICKUP_WAYBILL', 'DLV_COURIER_RATE'): ([(1880, 1642), (1880, 560)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.75;'),
+    ('DLV_PICKUP_WAYBILL', 'SYS_EXTERNAL_VENDOR'): ([(1860, 1660), (1860, 1120), (2900, 1120), (2900, 545)], 'exitX=1;exitY=0.4;entryX=1;entryY=0.5;'),
 }
 def pts(ch, p, col=None):
     """꺾는 점, 나가고 들어가는 위치, 선 이름 위치. ROUTE 값 3번째 항목은 선 이름 거리(px, 위 -, 아래 +) 또는 (선 위 위치, 거리)."""
@@ -117,7 +134,7 @@ def summary_cells():
     lx = -260
     for gi, (g, ns) in enumerate(GROUPS):
         fill, stroke = GRP_COLOR[gi % len(GRP_COLOR)].split('|')
-        cells.append(f'<mxCell id="{new("l")}" value="{esc(g)}" style="rounded=1;html=1;fontSize=11;fillColor={fill};strokeColor={stroke};" vertex="1" parent="1"><mxGeometry x="{lx}" y="1360" width="150" height="28" as="geometry"/></mxCell>')
+        cells.append(f'<mxCell id="{new("l")}" value="{esc(g)}" style="rounded=1;html=1;fontSize=11;fillColor={fill};strokeColor={stroke};" vertex="1" parent="1"><mxGeometry x="{lx}" y="2000" width="150" height="28" as="geometry"/></mxCell>')
         lx += 170
     vid = {}
     for n in list(BY) + EXT:
