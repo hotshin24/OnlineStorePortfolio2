@@ -66,7 +66,7 @@ SW, SH = 320, 58
 GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#f8cecc|#b85450', '#e1d5e7|#9673a6', '#ffe6cc|#d79b00']
 POS = {
     # 다른 도메인 (왼쪽·오른쪽)
-    'ORD_ORDER': (-260, 420, SW, SH), 'ORD_ORDER_CHANGE_HIST': (-260, 620, SW, SH), 'CLM_CLAIM': (-260, 820, SW, SH),
+    'ORD_ORDER': (-260, 420, SW, SH), 'ORD_ORDER_RECORD': (-260, 620, SW, SH), 'CLM_CLAIM': (-260, 820, SW, SH),
     'MBR_MEMBER': (-260, 1180, SW, SH), 'ADM_USER': (2540, 720, SW, SH),
     # 결제·환불, 증빙, 분쟁
     'PAY_TAX_INVOICE': (300, 250, SW, SH), 'PAY_PAYMENT': (300, 420, 360, 90), 'PAY_REFUND_REQUEST': (300, 900, SW, SH),
@@ -102,9 +102,9 @@ ROUTE = {
     ('PAY_PAYMENT_PROCESSING', 'ADM_USER'): ([(2780, 829)], 'exitX=1;exitY=0.85;entryX=0.75;entryY=1;'),
     ('PAY_REFUND_REQUEST', 'PAY_PAYMENT'): ([(272, 930), (272, 498)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.87;', (-0.5, 0)),  # 환불 대상 결제 (PYC-139 A)
     ('PAY_REFUND_REQUEST', 'ORD_ORDER'): ([(240, 944), (240, 470)], 'exitX=0;exitY=0.75;entryX=1;entryY=0.86;', (0.75, -10)),
-    ('PAY_REFUND_REQUEST', 'ORD_ORDER_CHANGE_HIST'): ([(110, 914), (110, 670)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.86;', (-0.6, 0)),
-    ('PAY_PAYMENT_SUPPLEMENT', 'ORD_ORDER_CHANGE_HIST'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.62;', (0.2, -10)),
-    ('PAY_PAYMENT_CANCEL', 'ORD_ORDER_CHANGE_HIST'): ([(700, 646), (700, 640)], 'exitX=0;exitY=0.95;entryX=1;entryY=0.35;', (0.6, -8)),
+    ('PAY_REFUND_REQUEST', 'ORD_ORDER_RECORD'): ([(110, 914), (110, 670)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.86;', (-0.6, 0)),
+    ('PAY_PAYMENT_SUPPLEMENT', 'ORD_ORDER_RECORD'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.62;', (0.2, -10)),
+    ('PAY_PAYMENT_CANCEL', 'ORD_ORDER_RECORD'): ([(700, 646), (700, 640)], 'exitX=0;exitY=0.95;entryX=1;entryY=0.35;', (0.6, -8)),
 }
 def pts(ch, p, col=None):
     """꺾는 점, 나가고 들어가는 위치, 선 이름 위치. ROUTE 값 3번째 항목은 선 이름 거리(px, 위 -, 아래 +) 또는 (선 위 위치, 거리)."""
