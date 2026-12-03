@@ -91,6 +91,8 @@ ROUTE = {
     ('DLV_WAYBILL_ITEM', 'DLV_WAYBILL'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT_REQUEST'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     ('DLV_WAYBILL', 'DLV_SHIPMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    # 운송장 상품 → 배송 사고 (DC-105 A): 운송장 → 사고 사선과 겹치지 않게 아래로 내려 사고 왼쪽으로 들어간다
+    ('DLV_WAYBILL_ITEM', 'DLV_WAYBILL_ACCIDENT'): ([(1020, 989)], 'exitX=0.5;exitY=1;entryX=0;entryY=0.5;', (0.3, -10)),
     ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'): ([(270, 572), (270, 1080), (2140, 1080)], 'exitX=0;exitY=0.8;entryX=0.5;entryY=1;'),
     ('DLV_WAYBILL', 'DLV_WAYBILL'): ([(1708, 664), (1840, 664), (1840, 731)], 'exitX=0.8;exitY=0;entryX=1;entryY=0.3;'),
     ('DLV_SHIPMENT', 'WMS_WAREHOUSE'): ([(1600, 430), (-100, 430)], 'exitX=0.5;exitY=0;entryX=0.5;entryY=0;', (-0.75, 0)),

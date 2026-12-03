@@ -1,7 +1,8 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-96, DC-64~DC-83은 2026-12-02, DC-84~DC-96은 2026-12-03)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-105, DC-64~DC-83은 2026-12-02, DC-84~DC-105는 2026-12-03)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
+# 2026-12-03 DC-103 C·재확인 B, DC-104 A, DC-105 A: 출고 운송장 상품에 재발송 수량 캐시 2개, 반송 입고 수량, 미수령·훼손 원인 사고 FK를 더했다.
 # 2026-12-03 DC-97~DC-102 (DB 전환 MySQL 배송 적용): 한글 컬럼 23개 ÷ 3, 상태 이력 파티션 없앰(FK 유지), 추적 이벤트 파티션 키를 발생 일시로·운송장 FK 제거·함수 UK, 파티션 테이블 복합 PK.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -202,7 +203,7 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
    '사고·반송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 원래 요청 상품과 함께 복합 FK로 운송장 상품 PK를 가리켜, 그 상품이 그 박스에 실제로 담겨 있었음을 DB가 보장한다 (DC-47 B). '
    '부모 요청의 `SOURCE_WAYBILL_ID`(반송·출고 누락)나 사고의 운송장과 같은 값인지는 애플리케이션이 검사한다.'),
   ('ORIGINAL_SHIPMENT_REQUEST_ITEM_ID','원래 출고 요청 상품 식별 번호','Original Shipment Request Item Identifier',ID,'Y','','복합 FK 2 → `DLV_WAYBILL_ITEM`',
-   '재발송하는 원래 상품 행. 원래 행과 같은 대상인지, 같은 원래 행의 재발송 요청 수량 합계가 원래 담긴 수량을 넘지 않는지는 애플리케이션이 검사한다 (DC-47 B). 창고 오류율을 상품 행 단위로 센다.'),
+   '재발송하는 원래 상품 행. 원래 행과 같은 대상인지, 재발송 수량 합계는 원래 운송장 상품의 재발송 수량 캐시 2개(`SHORTAGE_RESHIPPED_QTY`, `WHOLE_BOX_RESHIPPED_QTY`)와 그 CK가 막는다 (DC-47 B, DC-103 C·재확인 B). 창고 오류율을 상품 행 단위로 센다.'),
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.'),
@@ -375,8 +376,8 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
 # =========================================================== 5. 운송장 상품
 table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇을 몇 개)', en='Shipment Waybill Item',
  desc='박스 1개에 담은 요청 상품과 수량. 합포장이면 여러 요청의 상품이 한 박스에 들어가고, 주문별 구분은 이 행으로 남는다 (DC-24 B). 키는 단순 연결처럼 복합 PK다 (DC-15 A, 선행 1). '
-      '박스 × 상품 줄에서만 생기는 사실(고객이 받지 못한 수량, 출고에 쓴 재고 확보)을 함께 둔다 (DC-72 A, DC-73 B, DC-75 A). 상품명·옵션은 주문 상품 스냅샷, 명세서 순서는 요청 상품 식별 번호 순이다 (DC-79 C).',
- basis='1-1 B, DC-8 A, DC-15 A, DC-24 B, DC-64 A, DC-68 A, DC-72 A, DC-73 B, DC-75 A, DC-76 B, DC-78 B, DC-79 C, DC-82 A, 재고 IC-285 A, 선행 1',
+      '박스 × 상품 줄에서만 생기는 사실(고객이 받지 못한 수량, 출고에 쓴 재고 확보, 이미 다시 보낸 수량, 반송으로 돌아온 수량)을 함께 둔다 (DC-72 A, DC-73 B, DC-75 A, DC-103 C, DC-104 A). 상품명·옵션은 주문 상품 스냅샷, 명세서 순서는 요청 상품 식별 번호 순이다 (DC-79 C).',
+ basis='1-1 B, DC-8 A, DC-15 A, DC-24 B, DC-64 A, DC-68 A, DC-72 A, DC-73 B, DC-75 A, DC-76 B, DC-78 B, DC-79 C, DC-82 A, DC-103 C·재확인 B, DC-104 A, DC-105 A, 재고 IC-285 A, 선행 1',
  pk='복합 PK (`WAYBILL_ID`, `SHIPMENT_REQUEST_ITEM_ID`), `AUTO_INCREMENT` 없음', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 운송장과 함께 지운다',
  cols=[
@@ -403,8 +404,25 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
    '조사 결과를 확정한 관리자 (FK 없는 값). 다시 확정하면 덮어쓰고 경위는 관리자 작업 로그에 남긴다 (DC-73 B).'),
   cd('SHORTAGE_CAUSE_CD','미수령·훼손 원인 코드','Shortage / Damage Cause Code','Y',n=30,
      desc='창고 포장 누락 / 운송 중 일부 분실 / 운송 중 훼손 / 누락 없음 (DC-73 B). 누락 없음이면 두 수량이 0 (CK).'),
+  fk('WAYBILL_ACCIDENT_ID','미수령·훼손 원인 배송 사고 식별 번호','Shortage / Damage Source Delivery Accident Identifier','DLV_WAYBILL_ACCIDENT','Y','',
+     '원인이 운송 중 일부 분실·운송 중 훼손일 때 이 줄을 배상 청구 대상으로 삼는 배송 사고. 원인이 창고 포장 누락·누락 없음이면 NULL (CK, 원인이 NULL이면 통과). '
+     '운송 중 원인일 때 NOT NULL인지는 사고 행을 만든 뒤 애플리케이션이 검사한다(미수령 확정이 사고 접수보다 먼저 될 수 있음). 같은 운송장의 사고인지도 애플리케이션이 검사한다. '
+     '한 줄에 사고 1건만 연결한다. 사고 테이블이 2차라 컬럼은 1차, FK 제약은 2차 (DC-105 A, 1차-6 A).'),
   ('SHORTAGE_CONFIRM_BASIS_DESC','미수령·훼손 확정 근거','Shortage / Damage Confirmation Basis','VARCHAR(167)','Y','','',
    '예: "박스 포장 확인 기록(바코드 검수)과 실측 무게 2,350g 대조로 니트 1벌 누락". 운송장 행과 함께 5년 보존되어 공급 증명에 쓴다 (DC-73 B, 전자상거래법 17조 5항).'),
+ ]),
+ ('재발송·반송', [
+  qty('SHORTAGE_RESHIPPED_QTY','미수령·훼손 재발송 수량','Shortage / Damage Reshipped Quantity',
+      '이 줄을 원래 행으로 가리키는 출고 누락 재발송과 일부 분실·훼손 사고 재발송 요청 상품의 수량 합계 캐시. 재발송 요청 상품을 만들거나 취소하는 트랜잭션에서 이 행을 `ROW_VER`로 잠그고 늘리거나 줄인다. '
+      'CK `<= CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY`로 확정한 미수령·훼손보다 많이 보내는 것을 막는다 (DC-103 C).'),
+  qty('WHOLE_BOX_RESHIPPED_QTY','박스 전체 재발송 수량','Whole Box Reshipped Quantity',
+      '반송 재발송과 박스 전체 분실 사고 재발송 요청 상품의 수량 합계 캐시. 박스 전체 분실은 운송장 상태(분실)와 사고 행으로 정해져 줄별 미수령 확정을 하지 않는다. '
+      '어느 캐시에 셀지는 애플리케이션이 원래 운송장 상태를 보고 정한다: 반송 완료·분실이면 이 컬럼, 그 밖의 사고·출고 누락 재발송은 미수령·훼손 재발송 수량. '
+      'CK `<= PACKED_QTY`, 두 캐시의 합 `<= PACKED_QTY` (DC-103 재확인 B).'),
+  ('RETURNED_QTY','반송 입고 수량','Returned-to-Warehouse Quantity',QTY,'Y','','CK (>= 0, <= `PACKED_QTY`)',
+   '반송 완료된 박스에서 이 줄의 상품이 창고로 돌아온 수량. 반송이 아니면 NULL. 반송 완료 처리 때 담은 수량으로 채우고, WMS가 센 결과가 다르면 정정한다(정정 경위는 관리자 작업 로그). '
+   '합포장 박스에 같은 SKU가 두 주문으로 들어 있어도 주문 상품 줄별로 남아, 반송 재발송을 하지 않을 때의 취소·환급 수량과 반송 재발송 수량의 근거가 된다 (DC-104 A, DC-33 A). '
+   '재고 원장의 반송 입고는 운송장 + SKU 단위다 (재고 IC-94 A).'),
  ]),
  ('재고 확보', [
   ('STOCK_COMMITMENT_ID','출고에 쓴 재고 확보 식별 번호','Stock Commitment Used for Shipment Identifier',ID,'Y','','IX (FK 없음)',
@@ -414,10 +432,14 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)'],
+ idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)'],
  check=['`CONFIRMED_SHORTAGE_QTY >= 0`, `DAMAGED_QTY >= 0`, `CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY <= PACKED_QTY` (DC-73 B)',
         '`SHORTAGE_CONFIRMED_AT`, `SHORTAGE_CONFIRMED_ADMIN_ID`, `SHORTAGE_CAUSE_CD`, `SHORTAGE_CONFIRM_BASIS_DESC`는 모두 NULL이거나 모두 NOT NULL. 모두 NULL이면 두 수량은 0 (DC-73 B)',
-        '`SHORTAGE_CAUSE_CD = NO_SHORTAGE`이면 두 수량은 0 (NULL이면 통과)'])
+        '`SHORTAGE_CAUSE_CD = NO_SHORTAGE`이면 두 수량은 0 (NULL이면 통과)',
+        '`SHORTAGE_RESHIPPED_QTY >= 0`, `SHORTAGE_RESHIPPED_QTY <= CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY` (세 컬럼 모두 NOT NULL, DC-103 C)',
+        '`WHOLE_BOX_RESHIPPED_QTY >= 0`, `WHOLE_BOX_RESHIPPED_QTY <= PACKED_QTY`, `SHORTAGE_RESHIPPED_QTY + WHOLE_BOX_RESHIPPED_QTY <= PACKED_QTY` (DC-103 재확인 B)',
+        '`RETURNED_QTY >= 0 AND RETURNED_QTY <= PACKED_QTY` (NULL이면 통과, 반송이 아닌 줄, DC-104 A)',
+        '`SHORTAGE_CAUSE_CD`가 `WAREHOUSE_OMISSION`·`NO_SHORTAGE`이면 `WAYBILL_ACCIDENT_ID IS NULL` (원인이 NULL이면 통과, DC-105 A)'])
 
 # =========================================================== 6. 추적 이벤트
 table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상태 이력)', en='Tracking Event',
@@ -463,7 +485,7 @@ table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상�
 # =========================================================== 7. 배송 사고
 table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사 배상 청구)', en='Delivery Accident per Waybill',
  desc='출고 박스 1개에 생긴 사고 1건 (운송장 1 : 사고 N). 택배사와의 배상 청구 과정을 담는다. 고객 보상과 상품 단위 처리는 클레임이 맡는다 (T-3 A, DC-15 A, 세부 1-29). 배상 상계는 정산. 회수 박스 사고는 회수 배송 사고 `DLV_PICKUP_WAYBILL_ACCIDENT` (DC-89 B).',
- basis='T-3 A, DC-15 A, DC-63 A, DC-89 B, 택배 표준약관 18·19·22·25조',
+ basis='T-3 A, DC-15 A, DC-63 A, DC-89 B, DC-105 A, 택배 표준약관 18·19·22·25조',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 운송장과 함께 지운다. 재발송 요청이 가리키면 그 요청을 먼저 지운다',
  cols=[
@@ -496,7 +518,7 @@ table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사
  ]),
  ('고객 쪽 연결', [
   ref('CLAIM_ID','고객 보상 클레임 식별 번호','Customer Compensation Claim Identifier',
-      desc='고객 보상은 클레임이 맡는다 (세부 1-29). 재발송은 출고 요청의 `SOURCE_WAYBILL_ACCIDENT_ID`가 이 행을 가리킨다.'),
+      desc='고객 보상은 클레임이 맡는다 (세부 1-29). 재발송은 출고 요청의 `SOURCE_WAYBILL_ACCIDENT_ID`가, 일부 분실·훼손으로 확정한 상품 줄은 운송장 상품의 `WAYBILL_ACCIDENT_ID`가 이 행을 가리킨다 (DC-105 A).'),
  ]),
  ],
  idx=['IX `WAYBILL_ID` (FK), `CLAIM_ID` (값 참조), (`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시)'],
@@ -1163,4 +1185,6 @@ PHASE = {t: '1차' for t in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM'
 PHASE_COL = {('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',
              ('DLV_SHIPMENT_REQUEST', 'PRECEDING_PICKUP_REQUEST_ID'): '1차 (FK 2차)',  # DC-92 A
              ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차 생성 (2차 사용, FK 2차)',
-             ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차 생성 (2차 사용, FK 2차)'}
+             ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차 생성 (2차 사용, FK 2차)',
+             ('DLV_WAYBILL_ITEM', 'WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',  # DC-105 A
+             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY'): '1차 생성 (2차 사용)'}  # DC-104 A
