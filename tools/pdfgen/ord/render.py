@@ -91,19 +91,19 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>주문 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-248 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-255 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">주문 도메인 결정 1-1~10-11과 컬럼 검토에서 나온 테이블 {len(T)}개다 (모두 <code>ORD_</code>). 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
-         f'<li>모든 이름은 128바이트 이내. 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}바이트)' for t in longest) + '.</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. <code>ORD_ORDER_DETAIL</code>, <code>ORD_ORDER_SUPPLEMENT</code>는 주문 ID 공유 PK라 시퀀스 없음 (10-4 A, OC-129 A, OC-130 B).</li>'
-         '<li>고빈도 시퀀스(CACHE 100): 장바구니, 주문, 주문 상품, 상태 이력, 비회원 주문 조회 시도 로그(공격 때 몰림). 주문 처리 기록은 CACHE 20 (10-4 A, 컬럼 검토 OC-16·OC-17, OC-144 A). <code>ORD_ORDER_RECORD</code>는 주문 변경 이력과 주문 관리자 메모를 합친 것이다.</li>'
+         f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
+         '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A). 주문 ID·주문 상품 ID를 공유하는 1:1 테이블 5개는 <code>AUTO_INCREMENT</code> 없음 (10-4 A, OC-129 A, OC-130 B). 비회원 조회 시도 로그는 파티션 키를 넣은 복합 PK (로그 ID, 시도 일시)다 (OC-255 A).</li>'
+         '<li><code>ORD_ORDER_RECORD</code>는 주문 변경 이력과 주문 관리자 메모를 합친 것이다 (OC-144 A).</li>'
          '<li>2026-11-25 컬럼 검토로 7개에서 9개가 되었다: 주문 변경 이력(OC-16 A, 5-5 A의 "이전 값은 감사 로그"를 바꿈), 주문 관리자 메모(OC-17 A). 같은 날 비회원 주문 조회 실패 로그(OC-87 B)를 더해 10개가 되었다'
          '(2026-12-01 성공도 남기는 시도 로그 `ORD_GUEST_LOOKUP_ATTEMPT_LOG`로 바꾸고 '
          '업무 컬럼을 7개에서 24개로 늘림, OC-174~OC-190). 2026-12-01 주문(업무 컬럼 110개)을 주문(44), 주문 상세(36, 모든 주문), 주문 부가 정보(31, 비회원·선물·미성년 주문만)로 나눠 12개가 되었고, 같은 날 주문 유입 정보를 없애고 컬럼을 주문(판매 채널·진입 경로·OS)과 주문 상세(요청 IP·UTM·유입 도메인)로 옮겨 11개가 되었다 (OC-129 A, OC-130 B, OC-136 A). 이어 주문 사은품(4-4 A)을 없애고 사은품 1종을 주문 부가 정보 컬럼으로 옮겨 10개가 되었다 (OC-139 A, 할인 배분·상태 이력은 1:N이라 유지, OC-140 A). 같은 날 주문 변경 이력과 주문 관리자 메모를 주문 처리 기록(<code>ORD_ORDER_RECORD</code>)으로 합쳐 9개가 되었다 (OC-144 A, OC-145 B. 비회원 조회 실패 로그는 주문이 없는 행과 3개월 파티션 제거 때문에 유지).'
          ' 이어 주문 상품 할인 출처별 배분을 주문 상품의 할인·사용 출처 그룹(출처마다 최대 1개)으로 합쳐 8개가 되었다 (OC-152 A, OC-153 A). 이어 주문 상세에서 회원 주문 상세(회원 스냅샷, 회원 주문만)와 비회원 주문 상세(주문자 연락처·비회원 주문, 비회원 주문만)를 나눠 10개가 되었다 (OC-227 B, OC-228 C). 이어 주문 상품(업무 컬럼 65개)을 주문 상품(33, 무엇을·어디서·몇 개·얼마에)과 주문 상품 상세(34, 할인·적립·상태·클레임 수량·공급·배송·구매 확정·행 버전)로 나눠 11개가 되었다 (OC-231 A, OC-233 B, OC-235 C). 한 주문을 여러 배송지로 보내는 기능은 운영하지 않는다 (OC-24 A).</li>'
-         '<li>주문은 주문 일시 월 단위 INTERVAL 파티션, 자식 테이블은 참조 파티션. 장바구니는 파티션 없음 (10-3 A).</li>'
+         '<li>주문 계열 9개 테이블과 장바구니는 파티션 없이 FK로 묶는다. MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수 없어서다 (OC-254 A, 10-3 A 변경). 10년이 지난 주문은 매달 배치가 자식부터 나눠 지운다. 파티션은 비회원 조회 시도 로그 하나다 (월 단위 <code>RANGE COLUMNS</code>, Event Scheduler가 3개월 앞서 추가, <code>MAXVALUE</code>, OC-255 A).</li>'
          '<li>주문 상세·회원 주문 상세·비회원 주문 상세·주문 부가 정보(주문과 1:1), 주문 상품 상세(주문 상품과 1:1)는 사용자 지시로 나눈 규칙 5 예외다 (OC-129 A, OC-130 B, OC-228 C, OC-231 A). 3-6 B의 주문 유입 정보(1:1)는 OC-136 A로 없앴다. 주문 사은품(1:N)은 주문당 1종으로 정해 부가 정보에 합쳤다 (OC-139 A). 할인 배분(1:N)은 출처마다 주문 상품당 최대 1개로 정해 주문 상품 컬럼으로 펼쳤다 (OC-152 A, OC-153 A).</li>'
          '<li>영업일 달력(1-8 A)은 주문 도메인 테이블이 아니어서 넣지 않았다. 소속(<code>SYS</code> / <code>CMM</code>)은 결정 단계에서 정한다.</li>'
          '<li>주문 상태 이력은 두지 않고 주문 상품 상태 이력만 둔다 (7-3 C). 2026-12-01 이력에 행 버전(순서·중복 방지)과 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문, FK 없는 값 참조)을 더했고 (OC-160~OC-173), 같은 날 결품 취소 사유와 원인 출고 요청 상품·배치 실행 컬럼을 더했다 (OC-191 B, OC-194 A). 상태가 아닌 값(배송지, 보류, 선물, 회원 연결, 옵션)의 변경은 주문 처리 기록의 변경 행에 남긴다.</li>'
@@ -115,6 +115,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 공통코드 <code>CODE_ID</code>는 아직 매기지 않았다.<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 <code>주문_컬럼검토_결정.pdf</code>의 OC 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개). 선행 결정으로 정해져 있다. 주문 도메인 테이블은 논리 삭제 테이블이 없다.<br>'
+        '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, OC-249 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다.<br>'
         f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 주문 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. 1차 테이블 안에서 부모가 2차 이후인 FK는 "1차 (FK 2차)"로 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A). 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
@@ -133,7 +134,7 @@ for i, t in enumerate(T, 1):
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
         ('설명', t['desc']), ('근거 결정', '주문 결정 ' + t['basis']),
-        ('PK·시퀀스', f"{t['pk']} · CACHE {t['cache']}"), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
+        ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
@@ -163,7 +164,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>주문 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-248 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-255 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('주문 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)
