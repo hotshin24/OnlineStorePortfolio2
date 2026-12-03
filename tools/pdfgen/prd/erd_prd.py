@@ -95,6 +95,7 @@ ROUTE = {
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
     ('PRD_PRICE_HIST', 'PRD_STYLE_COLOR'): ([], '', (0.5, 0)),
+    ('PRD_SET_COMPONENT', 'ADM_USER'): ([(1360, 1420), (2450, 1420), (2450, 369)], 'exitX=0.8;exitY=1;entryX=0;entryY=0.85;', (0.6, 0)),  # PC-154 A: 구성 확인 관리자, 미디어 열과 아웃박스 아래 통로로 (2026-12-04)
     ('MBR_WISHLIST_ITEM', 'PRD_PRICE_HIST'): ([(1650, 1027), (1650, 500)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.69;', (0, 0)),  # 회원 C-214 A: 찜 당시 가격 이력, 가운데 열을 피해 오른쪽 통로로 (2026-12-02)
 }
 # 자기 참조 고리: 테이블 → (꺾는 점, 나가고 들어가는 위치)

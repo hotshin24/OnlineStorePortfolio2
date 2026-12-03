@@ -396,6 +396,9 @@ for gc7 in LATE_GROUPS7:
     for v in x[6]:
         CODEID[(x[0], v[0])] = c; c += 1
 LAST_G, LAST_C = g - 1, c - 1
+# 상품 두 번째 늦은 블록 (2026-12-04 PC-153~PC-165, prd/cmm.py PRD_LATE2): 그룹 1201~1203, 값 101121~101134. 회원이 새 블록(V8)을 더하면 이 뒤 블록에서 받는다.
+PRD_LATE2_FIRST_G, PRD_LATE2_FIRST_C = 1201, 101121
+assert LAST_G < PRD_LATE2_FIRST_G and LAST_C < PRD_LATE2_FIRST_C, '회원 V7 뒤 번호가 상품 두 번째 늦은 블록과 겹침'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'

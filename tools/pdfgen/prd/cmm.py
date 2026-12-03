@@ -45,13 +45,17 @@ GID, CODEID, FSTART = {}, {}, {}
 # 나중에 더한 상품 그룹: 기존 상품 ID와 회원 V5(그룹 1121~1122, 값 101041~101058)를 밀지 않게 회원 마지막 번호 뒤 블록에서 받는다 (2026-11-30 PC-95 B)
 PRD_LATE = ['STYLE_COMPOSITION_TYPE', 'PREORDER_SUSPEND_REASON']  # PC-130 A 그룹도 늦은 블록 (2026-12-04)
 PRD_LATE_VALS = [('MEDIA_TYPE', 'SWATCH')]  # 기존 그룹에 나중에 더한 값: 뒤 값 ID를 밀지 않게 늦은 블록에서 받는다 (PC-134 A)
+# 두 번째 늦은 블록 (2026-12-04 PC-153~PC-165): 첫 늦은 블록의 값 자리(101061~101080)가 회원 V6(101081~) 앞에서 모자라 회원 V7(그룹 1181~1183, 값 101101~101119) 뒤 블록에서 받는다.
+# 회원이 V8 블록을 더하면 이 블록(그룹 1201~, 값 101121~) 뒤에서 받는다 (cmm/cmm.py PRD_LATE2_FIRST_G·PRD_LATE2_FIRST_C)
+PRD_LATE2 = ['COMPONENT_ROLE', 'BREAKDOWN_LABEL_ACTION', 'REPACK_LABEL_ACTION']
+PRD_LATE2_VALS = [('PRICE_CHANGE_REASON', 'EXTRA_PRICE_CHANGE')]
 for x in G:
-    if x[0] in PRD_LATE: continue
+    if x[0] in PRD_LATE or x[0] in PRD_LATE2: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
     for v in x[6]:
-        if (x[0], v[0]) in PRD_LATE_VALS: continue
+        if (x[0], v[0]) in PRD_LATE_VALS or (x[0], v[0]) in PRD_LATE2_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
 LG, LC = g - 1, c - 1
 # 회원 V6(2026-12-02 C-193 B, 그룹 1161~·값 101081~)는 이 블록 뒤에 넣었으므로 계산에서 뺀다 (cmm/cmm.py PRD_LATE_LAST_G·PRD_LATE_LAST_C)
@@ -61,6 +65,13 @@ for gc0 in PRD_LATE:
     x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
     for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
 for gc0, v0 in PRD_LATE_VALS:
+    CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
+assert lc - 1 < 101081, '상품 첫 늦은 블록이 회원 V6 값과 겹침'
+lg = nxt_block(max(v['gid'] for v in MBR_IDS.values() if v['gid'] < 1201), 1001); lc = nxt_block(max(x for v in MBR_IDS.values() for x in v['codes'].values() if x < 101121), 100001)
+for gc0 in PRD_LATE2:
+    x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
+    for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
+for gc0, v0 in PRD_LATE2_VALS:
     CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
@@ -84,7 +95,7 @@ CONFIRM = [
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-152, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-166, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -131,4 +142,4 @@ ids = {gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals}} f
 for gname, _ in REUSED: ids[gname] = MBR_IDS[gname]
 json.dump({'groups': ids, 'col_group': {col: (REUSE.get(col) or GROUP_NAME.get(col, col[:-3])) for col in CODES}},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_prd.json'), 'w'), ensure_ascii=False)
-print('groups', len(G), 'values', LC - C0 + 1 + NLATE, 'gid', G0, LG, 'cid', C0, LC, 'late', {k: GID[k] for k in PRD_LATE})
+print('groups', len(G), 'values', LC - C0 + 1 + NLATE, 'gid', G0, LG, 'cid', C0, LC, 'late', {k: GID[k] for k in PRD_LATE + PRD_LATE2}, {k: CODEID[k] for k in PRD_LATE_VALS + PRD_LATE2_VALS})

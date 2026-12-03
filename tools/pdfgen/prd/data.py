@@ -626,6 +626,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
  ],
  check=['행 종류 (PC-47 A, PC-60 재확인 A): `LIST_PRICE`이면 `LIST_PRICE_AMT`만 NOT NULL이고 `SKU_ID`, `APPLY_END_AT` NULL. `SALE_PRICE`이면 `SALE_PRICE_AMT`만 NOT NULL이고 `SKU_ID` NULL. `STYLE_COLOR_ID`는 `SALE_PRICE` 행에서만 NOT NULL 가능 (PC-65 A). `SKU_EXTRA_PRICE`이면 `SKU_ID`, `EXTRA_PRICE_AMT`만 NOT NULL (나머지 금액 NULL)',
         '사유 `MARKDOWN`, `RESTORE`는 `SALE_PRICE` 행에만',
+        '사유 `EXTRA_PRICE_CHANGE`는 `SKU_EXTRA_PRICE` 행에만 (PC-165 A)',
         '`APPLY_START_AT < APPLY_END_AT`. 판매가 ≤ 정가는 행이 달라 애플리케이션 검사 (PC-5 A 변경, PC-60 재확인 A)',
         '`MOD(LIST_PRICE_AMT, 10) = 0`, `MOD(SALE_PRICE_AMT, 10) = 0`, `MOD(EXTRA_PRICE_AMT, 10) = 0` (PC-39 A)',
         '`PRICE_CHANGE_REASON_CD = \'MARKDOWN\'`이면 `MARKDOWN_ROUND_SN >= 1` (PC-37 B)',
@@ -696,25 +697,71 @@ table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증�
 table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU, 세트 풀기 기준)', en='Set Component (Set SKU to Single Component SKU, Set Breakdown Basis)',
  desc='한 SKU로 생산·입고한 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적는다 (컬럼 검토 PC-105 A). '
       '세트는 여전히 SKU 하나로 입고·판매·재고 집계하고(상품 결정 15 D 유지), 운영자가 푼 수량만큼 한 거래에서 세트 SKU 재고를 줄이고 구성 SKU 재고를 늘린다(재고 원장 세트 풀기 출고·입고, 재고 IC-373 A). 풀어 둔 낱개 짝을 다시 세트로 묶는 되묶기도 이 행으로 수량을 맞춘다(재고 IC-377 B). '
-      '풀기·되묶기 원장에 한 번이라도 쓴 행은 고치거나 지우지 못한다(애플리케이션, 재고 IC-378 C). 구성이 바뀌면 새 세트 SKU를 만든다. '
       '구성 SKU는 별도 단품 스타일(`SINGLE`)의 SKU다 (PC-106 A). 예: 코튼 파자마 세트 네이비 M → 상의 네이비 M × 1, 하의 네이비 M × 1. '
-      '구성이 다 등록됐는지: 풀기·되묶기 트랜잭션은 먼저 세트 SKU 행(`PRD_SKU`)을 `SELECT … FOR UPDATE`로 잠그고, 그 세트의 구성 행에 구성품 순번 1~`PIECE_QTY`가 모두 있는지 확인해 하나라도 없으면 거부한다. '
+      '구성 기준(구성 SKU, 수량, 순번, 역할)에 확인·사용 기록, 풀기·되묶기 작업 기준(라벨, 순서, 지시 문구), 세트 상세 표시·구매 링크를 함께 둔다 (PC-153~PC-161). '
+      '처음 쓰기 전 확인: 등록자와 다른 관리자가 구성을 확인해야(`VERIFIED_AT`) 첫 풀기·되묶기를 할 수 있다. 확인 뒤 구성 컬럼을 고치면 확인을 비운다 (PC-154 A). '
+      '사용 뒤 잠금: 풀기·되묶기에 한 번이라도 쓴 행(`FIRST_USED_AT` NOT NULL)은 수량을 정하는 구성 컬럼(세트 SKU, 구성 SKU, 구성 수량, 구성품 순번)을 고치지 못하고 행을 지우지 못한다. '
+      '재고 IC-378 C의 "원장에 쓴 행은 고치거나 지우지 못한다"를 판단 근거는 원장 존재에서 사용 일시로(원장이 보존 기간 뒤 지워져도 남음, PC-155 A), 잠금 범위는 행 전체에서 구성 컬럼으로(PC-156 A) 바꿨다. '
+      '역할·표시·작업 기준 컬럼은 사용 뒤에도 고칠 수 있고, 판매 중에 고치면 데이터 변경 로그 대상이다 (상품 결정 16 B). 구성이 바뀌면 새 세트 SKU를 만든다. '
+      '구성이 다 등록됐는지: 풀기·되묶기 트랜잭션은 먼저 세트 SKU 행(`PRD_SKU`)을 `SELECT … FOR UPDATE`로 잠그고, 그 세트의 구성 행에 구성품 순번 1~`PIECE_QTY`가 모두 있고 모두 확인됐는지 검사해 하나라도 어긋나면 거부한다. '
+      '같은 트랜잭션에서 구성 행의 사용 일시와 누적 수량을 갱신한다 (PC-155 A). '
       '구성 행을 넣거나 고칠 때도 같은 세트 SKU 행을 먼저 잠근다. 매일 검증 배치가 구성이 덜 된 세트 SKU를 목록으로 낸다 (PC-121 A). 구성 수량 합계가 아니라 순번으로 보는 것은 같은 구성품이 2개인 세트(상의 1 + 레깅스 2)가 있어서다. '
-      '세트 페이지의 낱개 구매 링크와 낱개 페이지의 세트 구매 링크도 이 행에서 찾는다 (PC-109 A, 연관 상품 관계 유형을 더하지 않음). 따로 생산하는 셋업은 대상이 아니다(단품 + 함께 구매 할인, 15 D).',
- basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A, PC-121 A', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
+      '세트 페이지의 낱개 구매 링크와 낱개 페이지의 세트 구매 링크도 이 행에서 찾고, 운영자가 행마다 켜고 끈다 (PC-109 A, PC-157 A). 따로 생산하는 셋업은 대상이 아니다(단품 + 함께 구매 할인, 15 D). '
+      '라벨 서식, 포장 사양, 검수 기준, 스캔 필수, 생산 묶음 짝맞춤은 창고(WMS) 설계 때 정한다 (PC-162 A). 세트 원가의 구성품 배분은 생산·소싱, 일부 반품 환불 배분은 주문·클레임에서 정한다 (PC-163 A).',
+ basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A, PC-121 A, PC-153~PC-164', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID). 사용 뒤 잠기는 업무 키라 바뀌지 않는다. 창고(WMS) 작업 기록이 가리키게 되면 복합 FK로 가리킨다 (PC-164 A)', cache='-',
+ delete='사용 전(`FIRST_USED_AT` NULL)에만 물리 삭제. 한 번 쓴 행은 지우지 못한다 (PC-156 A, PC-164 A). 구성 기준 + 사용 기록이라 단순 매핑은 아니지만, 이 행을 가리키는 테이블이 없어 복합 PK를 유지한다', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
-  ('SET_SKU_ID','세트 SKU 식별 번호','Set SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','풀리는 세트 SKU. 역할 이름 FK (같은 테이블 두 번 참조). 그 스타일의 구성 유형이 `SET`인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다 (PC-107 A).'),
-  ('COMPONENT_SKU_ID','구성 낱개 SKU 식별 번호','Component SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','세트를 풀면 늘어나는 낱개 SKU. 구성 유형 `SINGLE` 스타일의 SKU여야 한다 (PC-106 A, 애플리케이션 검사). 세트 사이즈와 다른 사이즈도 담는다 (예: 세트 FREE → 하의 M).'),
+  ('SET_SKU_ID','세트 SKU 식별 번호','Set SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','풀리는 세트 SKU. 역할 이름 FK (같은 테이블 두 번 참조). 그 스타일의 구성 유형이 `SET`인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다 (PC-107 A). 사용 뒤 잠긴다 (PC-156 A).'),
+  ('COMPONENT_SKU_ID','구성 낱개 SKU 식별 번호','Component SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','세트를 풀면 늘어나는 낱개 SKU. 구성 유형 `SINGLE` 스타일의 SKU여야 한다 (PC-106 A, 애플리케이션 검사). 세트 사이즈와 다른 사이즈도 담는다 (예: 세트 FREE → 하의 M). 사용 뒤 잠긴다 (PC-156 A).'),
  ]),
  ('구성', [
-  ('COMPONENT_QTY','세트 1개당 구성 수량','Component Quantity per Set','INT','N','1','CK (>= 1)','세트 1개를 풀 때 늘어나는 이 낱개 SKU 수량. 예: 상의 1, 하의 1.'),
-  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','INT','N','','CK (>= 1), UK1','이 낱개가 세트의 몇 번째 구성품인지. 원단 매핑 `PRD_STYLE_FABRIC.PIECE_SN`과 같은 번호다 (1 = 상의, PC-96 A, PC-107 A). 세트 스타일 구성품 수(`PIECE_QTY`) 이하인지는 애플리케이션이 검사한다. 풀기·되묶기 전에는 1~`PIECE_QTY`가 빠짐없이 있어야 한다 (PC-121 A). 원단 매핑은 2차라 1차에는 번호만 맞춰 둔다.'),
+  ('COMPONENT_QTY','세트 1개당 구성 수량','Component Quantity per Set','INT','N','1','CK (>= 1)','세트 1개를 풀 때 늘어나는 이 낱개 SKU 수량. 예: 상의 1, 하의 1. 사용 뒤 잠긴다 (PC-156 A).'),
+  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','INT','N','','CK (>= 1), UK1','이 낱개가 세트의 몇 번째 구성품인지. 원단 매핑 `PRD_STYLE_FABRIC.PIECE_SN`과 같은 번호다 (1 = 상의, PC-96 A, PC-107 A). 세트 스타일 구성품 수(`PIECE_QTY`) 이하인지는 애플리케이션이 검사한다. '
+   '풀기·되묶기 전에는 1~`PIECE_QTY`가 빠짐없이 있어야 한다 (PC-121 A). 원단 매핑은 2차라 1차에는 번호만 맞춰 둔다. 사용 뒤 잠기므로 화면 표시 순서와 작업 순서는 따로 둔다 (PC-156 A, PC-157 A, PC-161 A).'),
+  ('COMPONENT_ROLE_CD','세트 구성품 역할 코드','Set Component Role Code','VARCHAR(20)','N','','CK (값 목록)','이 낱개가 이 세트 안에서 맡는 역할. 순번의 뜻을 데이터로 남기고, 세트 상세의 "구성: 상의 1, 하의 1" 표시, 풀기·되묶기 체크리스트, 라벨 기준이 함께 쓴다. '
+   '세트 안에서의 쓰임이라 관리 분류(복종)와 따로 고른다: 같은 상의 SKU가 레이어드 세트에서는 이너 (PC-153 A). 사용 뒤에도 고칠 수 있다 (PC-156 A).'),
+ ]),
+ ('구성 확인·사용 기록', [
+  ('VERIFIED_AT','세트 구성 확인 일시','Set Component Verified At',TS,'Y','','','등록자와 다른 관리자가 구성(구성 SKU, 수량, 순번)을 실물·라벨과 대조해 확인한 시각. 세트의 모든 구성 행이 확인돼야 첫 풀기·되묶기를 할 수 있다. '
+   '확인 뒤 구성 컬럼을 고치면 확인자와 함께 NULL로 되돌린다 (PC-154 A). 예: MD가 세트 네이비 M의 하의를 네이비 L로 잘못 골랐으면 확인 단계에서 잡힌다.'),
+  ('VERIFIED_BY_ADMIN_ID','세트 구성 확인 관리자 식별 번호','Set Component Verifying Administrator Identifier',ID,'Y','',f'FK → {ADM}','구성을 확인한 관리자. 확인 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 등록자(`CREATED_BY`)와 다른지는 애플리케이션이 검사한다 (PC-154 A).'),
+  ('FIRST_USED_AT','세트 구성 최초 사용 일시','Set Component First Used At',TS,'Y','','','이 구성 행으로 처음 풀기·되묶기를 반영한 시각. 한 번만 쓴다. NOT NULL이면 구성 컬럼이 잠기고 행을 지우지 못한다. '
+   '수불 원장이 보존 기간(사업연도 신고기한 + 5년, 재고 IC-291 A) 뒤 지워져도 잠금 근거로 남는다 (PC-155 A, 재고 IC-378 C의 판단 근거를 바꿈). 예: 파자마 세트를 11-20 14시에 처음 3개 풀었다.'),
+  ('LAST_USED_AT','세트 구성 최근 사용 일시','Set Component Last Used At',TS,'Y','','','마지막으로 풀기·되묶기를 반영한 시각. 최초 사용 일시와 함께 NULL이거나 함께 값이 있고 최초 이후다(CHECK) (PC-155 A).'),
+  ('BREAKDOWN_COMPONENT_TOTAL_QTY','세트 풀기 누적 구성품 수량','Set Breakdown Cumulative Component Quantity','INT','N','0','CK (>= 0)','세트 풀기로 늘어난 이 낱개 SKU의 누적 수량(푼 세트 수 × 구성 수량). 풀기 트랜잭션이 같은 트랜잭션에서 더한다. '
+   '원장을 지운 뒤에도 이 구성으로 몇 벌을 풀었는지 답한다 (PC-155 A). 구성 행마다 수량이 달라도(레깅스 × 2) 정확하다. 예: 세트 3개를 풀면 상의 3.'),
+  ('REPACK_COMPONENT_TOTAL_QTY','세트 되묶기 누적 구성품 수량','Set Repack Cumulative Component Quantity','INT','N','0','CK (>= 0)','되묶기로 줄어든 이 낱개 SKU의 누적 수량. 되묶기 트랜잭션이 같은 트랜잭션에서 더한다 (PC-155 A). 예: 1벌을 다시 묶으면 상의 1.'),
+ ]),
+ ('풀기·되묶기 작업 기준', [
+  ('BREAKDOWN_LABEL_ACTION_CD','세트 풀기 라벨 처리 코드','Set Breakdown Label Action Code','VARCHAR(30)','N',"'KEEP_LABEL'",'CK (값 목록)','세트를 풀 때 이 낱개의 라벨 처리. 관리자 풀기 화면이 구성품별 체크리스트로 보여 준다. '
+   '실제로 했는지(출력, 스캔, 작업자)는 창고(WMS) 작업 기록에 남긴다 (PC-159 A, PC-162 A). 예: 상의는 낱개 행택이 이미 있어 유지, 하의는 세트 봉투에만 바코드가 있어 낱개 라벨 부착.'),
+  ('BREAKDOWN_LABEL_POSITION_CN','세트 풀기 라벨 부착 위치','Set Breakdown Label Position','VARCHAR(167)','Y','','','풀기 라벨을 붙이는 위치. 풀기 라벨 처리가 부착·교체일 때만 쓸 수 있다(CHECK). NULL이면 기본 위치 (PC-159 A). 예: 낱개 봉투 오른쪽 아래 (원단에 직접 붙이지 않음).'),
+  ('REPACK_LABEL_ACTION_CD','세트 되묶기 라벨 처리 코드','Set Repack Label Action Code','VARCHAR(30)','N',"'KEEP_LABEL'",'CK (값 목록)','다시 세트로 묶을 때 이 낱개의 라벨 처리. 낱개 바코드가 겉으로 보이면 출고 스캔에서 세트 대신 낱개가 찍히므로 가리거나 뗀다 (PC-159 A). '
+   '예: 상의는 낱개 바코드 가림, 하의는 낱개 라벨 제거.'),
+  ('BREAKDOWN_WORK_SORT_SN','세트 풀기 작업 순서','Set Breakdown Work Sort Sequence Number','INT','Y','','CK (>= 1)','풀기 체크리스트에서 이 구성품을 다루는 순서. NULL이면 구성품 순번. 사용 뒤 잠기는 구성품 순번과 따로 둔다 (PC-161 A). 예: 재킷 + 이너 세트는 재킷을 먼저 꺼내야 이너 라벨이 보여 재킷 → 이너.'),
+  ('REPACK_WORK_SORT_SN','세트 되묶기 작업 순서','Set Repack Work Sort Sequence Number','INT','Y','','CK (>= 1)','되묶기 체크리스트에서 이 구성품을 다루는 순서. NULL이면 구성품 순번. 풀기의 역순이 아닐 수 있다 (PC-161 A). 예: 이너를 먼저 접어 봉투 바닥에 넣고 재킷을 위에 올려 이너 → 재킷.'),
+  ('BREAKDOWN_WORK_INSTRUCTION_CN','세트 풀기 작업 지시 문구','Set Breakdown Work Instruction','VARCHAR(334)','Y','','','풀기 때 이 구성품에서 주의할 손작업. NULL이면 공통 작업 기준만 적용한다 (PC-160 A). 예: 벨트는 연결끈의 매듭을 풀어 분리. 가위로 자르지 말 것(상품 고리까지 잘림).'),
+  ('REPACK_WORK_INSTRUCTION_CN','세트 되묶기 작업 지시 문구','Set Repack Work Instruction','VARCHAR(334)','Y','','','되묶기 때 이 구성품에서 주의할 손작업. NULL이면 공통 작업 기준만 적용한다 (PC-160 A). 예: 상의는 단추가 안쪽으로 가게 3단 접기. 하의 위에 올려 단추 눌림 방지.'),
+ ]),
+ ('세트 상세 표시·구매 링크', [
+  ('COMPONENT_DISPLAY_NM','세트 구성품 표시 이름','Set Component Display Name','VARCHAR(34)','Y','','','세트 상세에서 이 구성품을 부르는 이름. NULL이면 낱개 스타일명 (PC-153 A). 예: 코튼 파자마 상의 → 긴팔 상의.'),
+  ('COMPONENT_DISPLAY_SORT_SN','세트 구성품 표시 순서','Set Component Display Sort Sequence Number','INT','Y','','CK (>= 1)','세트 상세의 구성품 표시 순서. NULL이면 구성품 순번. 원단·고시 순서인 구성품 순번은 사용 뒤 잠기므로 따로 둔다 (PC-157 A). 예: 고객이 많이 찾는 하의를 먼저.'),
+  yn('COMPONENT_PURCHASE_LINK_YN','구성품 낱개 구매 링크 노출 여부','Component Purchase Link Display Flag','Y','세트 페이지에 "이 구성품만 구매" 링크를 보일지. 판매 상태·재고 0 화면 규칙과 둘 다 만족해야 보인다. 운영자가 행마다 켜고 끈다 (PC-157 A, PC-109 A 보완). 예: 기프트 세트의 파우치는 낱개로 팔지 않아 N.'),
+  yn('SET_PURCHASE_LINK_YN','세트 구매 링크 노출 여부','Set Purchase Link Display Flag','Y','낱개 페이지에 "세트로 구매" 링크를 보일지. 화면 규칙과 둘 다 만족해야 보인다 (PC-157 A). 예: 상의 S-701 페이지에는 상시 파자마 세트 링크만 보이고 연말 한정 기프트 세트 링크는 N.'),
+  fk('COMPONENT_PREVIEW_MEDIA_ID','구성품 미리보기 미디어 식별 번호','Component Preview Media Identifier','PRD_STYLE_MEDIA',null='Y',desc='세트 상세의 "구성품 보기"에 보일 사진. NULL이면 낱개 스타일 대표 이미지. 세트 스타일의 미디어인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다. '
+     '미디어가 논리 삭제되면 화면이 NULL처럼 처리한다 (PC-158 A). 예: 파자마 세트 하의는 세트 촬영 때 찍은 밴딩 확대 컷.'),
  ]),
  ],
- check=['`SET_SKU_ID <> COMPONENT_SKU_ID`'],
+ check=['`SET_SKU_ID <> COMPONENT_SKU_ID`',
+        '`VERIFIED_AT`과 `VERIFIED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-154 A)',
+        '`FIRST_USED_AT` NOT NULL이면 `VERIFIED_AT` NOT NULL (확인 전 사용 불가, PC-154 A)',
+        '`FIRST_USED_AT`과 `LAST_USED_AT`은 함께 NULL이거나 함께 NOT NULL이고, NOT NULL이면 `FIRST_USED_AT <= LAST_USED_AT`. `FIRST_USED_AT` NULL이면 `BREAKDOWN_COMPONENT_TOTAL_QTY = 0`, `REPACK_COMPONENT_TOTAL_QTY = 0` (PC-155 A, 제안, 반영 때 더함)',
+        '`BREAKDOWN_LABEL_POSITION_CN` NOT NULL이면 `BREAKDOWN_LABEL_ACTION_CD IN (\'APPLY_UNIT_LABEL\', \'REPLACE_LABEL\')`. 위치가 NULL이면 통과 (PC-159 A)'],
  idx=['IX `IX_PRD_SET_COMPONENT_COMPONENT_SKU_ID` (역방향 조회: 낱개 페이지의 세트 구매 링크, PC-109 A)',
-      'UK `UK_PRD_SET_COMPONENT_SET_SKU_ID_PIECE_SN` (한 세트 안 구성품 순번 중복 방지, 제안, 반영 때 더함)'])
+      'UK `UK_PRD_SET_COMPONENT_SET_SKU_ID_PIECE_SN` (한 세트 안 구성품 순번 중복 방지, 제안, 반영 때 더함)',
+      'IX `IX_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_ID` (FK 인덱스, PC-154 A)',
+      'IX `IX_PRD_SET_COMPONENT_COMPONENT_PREVIEW_MEDIA_ID` (FK 인덱스, 미디어를 지울 때 가리키는 구성 행 확인, PC-158 A)'])
 
 table(t='PRD_STYLE_RELATION', ko='스타일 연관 상품', en='Style Relation',
  desc='스타일 ↔ 스타일 관계 (코디, 셋업 짝, 대체, 후속). 관계 유형별 양방향 노출 규칙은 공통코드 `ATTR1` (상품 결정 14 B, 23 C).',
@@ -867,7 +914,10 @@ CODES = {
  'MEASUREMENT_PART_CD': vals(('TOTAL_LENGTH','총장','Total Length',''),('SHOULDER_WIDTH','어깨너비','Shoulder Width',''),('CHEST_WIDTH','가슴단면','Chest Width',''),('SLEEVE_LENGTH','소매길이','Sleeve Length',''),('WAIST_WIDTH','허리단면','Waist Width',''),('HIP_WIDTH','엉덩이단면','Hip Width',''),('THIGH_WIDTH','허벅지단면','Thigh Width',''),('RISE','밑위','Rise',''),('HEM_WIDTH','밑단단면','Hem Width',''),('FOOT_LENGTH','발길이','Foot Length','신발'),('HEEL_HEIGHT','굽 높이','Heel Height','신발')),
  'PREORDER_SUSPEND_REASON_CD': vals(('INBOUND_DELAY','입고 지연','Inbound Delay','납품일이 밀려 새 날짜가 확정되지 않음'),('QUALITY_CHECK','품질 확인 중','Quality Check','입고분 품질 확인(이염·봉제 불량 의심)이 끝나지 않음'),('OTHER','기타 운영 판단','Other','상세는 `SYS_STATUS_HIST` 사유 상세 (PC-130 A)')),
  'MEDIA_TYPE_CD': vals(('THUMBNAIL','썸네일','Thumbnail',''),('MAIN','메인','Main',''),('WEARING','착용','Wearing',''),('DETAIL','상세','Detail','이미지형 상세 (상품 결정 12 C)'),('FABRIC_CLOSEUP','소재 확대','Fabric Close-up',''),('VIDEO','영상','Video',''),('SWATCH','컬러칩','Color Swatch','옵션 선택용 원단 패턴 이미지. 컬러당 1개 (PC-134 A)')),
- 'PRICE_CHANGE_REASON_CD': vals(('INITIAL','최초 등록','Initial',''),('MARKDOWN','마크다운','Markdown','시즌오프 등'),('PRICE_INCREASE','가격 인상','Price Increase','정가·판매가'),('LIST_PRICE_DECREASE','정가 인하','List Price Decrease','정가 행. 할인(마크다운)과 구분 (PC-60 재확인 A)'),('RESTORE','이전 가격 복귀','Restore',''),('CORRECTION','오류 정정','Correction','')),
+ 'PRICE_CHANGE_REASON_CD': vals(('INITIAL','최초 등록','Initial',''),('MARKDOWN','마크다운','Markdown','시즌오프 등'),('PRICE_INCREASE','가격 인상','Price Increase','정가·판매가'),('LIST_PRICE_DECREASE','정가 인하','List Price Decrease','정가 행. 할인(마크다운)과 구분 (PC-60 재확인 A)'),('RESTORE','이전 가격 복귀','Restore',''),('CORRECTION','오류 정정','Correction',''),('EXTRA_PRICE_CHANGE','SKU 추가 금액 변경','SKU Extra Price Change','SKU 추가 금액 행에만 (CHECK). 올림·내림 모두 쓰고 방향은 이전 행 금액과 비교해 안다 (PC-165 A)')),
+ 'COMPONENT_ROLE_CD': vals(('TOP','상의','Top',''),('BOTTOM','하의','Bottom',''),('OUTER','아우터','Outer',''),('INNER','이너','Inner','레이어드 세트의 안에 입는 옷'),('ONE_PIECE','원피스','One Piece',''),('ACCESSORY','부속품','Accessory','벨트, 파우치 등'),('OTHER','기타','Other','')),  # PC-153 A
+ 'BREAKDOWN_LABEL_ACTION_CD': vals(('KEEP_LABEL','기존 라벨 유지','Keep Label','낱개 행택이 이미 달려 있음'),('APPLY_UNIT_LABEL','낱개 라벨 새로 부착','Apply Unit Label','세트 봉투에만 바코드가 있을 때. 위치는 부착 위치 컬럼'),('REPLACE_LABEL','라벨 교체','Replace Label','세트용 라벨을 떼고 낱개 라벨을 붙임')),  # PC-159 A
+ 'REPACK_LABEL_ACTION_CD': vals(('KEEP_LABEL','기존 라벨 유지','Keep Label',''),('COVER_UNIT_BARCODE','낱개 바코드 가림','Cover Unit Barcode','출고 스캔에서 세트 대신 낱개가 찍히지 않게'),('REMOVE_UNIT_LABEL','낱개 라벨 제거','Remove Unit Label','')),  # PC-159 A
  'RELATION_TYPE_CD': vals(('COORDINATION','코디 추천','Coordination',''),('SETUP_PAIR','셋업 짝','Setup Pair','양방향'),('SUBSTITUTE','품절 시 대체','Substitute',''),('SUCCESSOR','후속 상품','Successor','캐리오버 연결 (상품 결정 23 C)')),
  'SEARCH_INDEX_EVENT_TYPE_CD': vals(('UPSERT','등록·수정','Upsert',''),('DELETE','삭제','Delete','')),
  'OUTBOX_PROCESS_STATUS_CD': vals(('PENDING','대기','Pending',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','재시도 대상')),
@@ -886,6 +936,8 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'P
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT')}  # CK 0~100 (PC-123 A)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
+UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CHANGE')}  # 확정 테이블에 나중에 더한 코드 값: 그 값 행만 확정 칸을 비움 (PC-165 A)
+UNCONFIRMED_X = ['PC-165 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
 
 # 관리 분류 기준 데이터 (Flyway 시드). PC-87 A(정의서에 기준 데이터로 둠), PC-88 A(코드 = 영문 단어 대문자 snake_case, 10자 이내),
 # PC-89 A(대분류 7개), PC-90 A(의류 중·소분류), PC-91 A(신발·가방·패션잡화 중·소분류). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다.
