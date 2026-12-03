@@ -203,9 +203,9 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   yn('GRADE_DISCOUNT_EXCLUDED_YN','등급 할인 제외 여부','Grade Discount Excluded Flag','N',''),
  ]),
  ('판매 기간·노출', [  # PC-100 A: 판매 기간·공개와 채널 노출을 합침
-  ('SALE_START_AT','판매 시작 일시','Sale Start At',TS,'Y','','','발매일 예약 오픈 (상품 결정 28 B). 이 시각에 스케줄러가 판매 상태를 판매 준비 → 판매 중으로 바꾸고, 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (컬럼 검토 PC-45 A).'),
+  ('SALE_START_AT','판매 시작 일시','Sale Start At',TS,'Y','','','발매일 예약 오픈 (상품 결정 28 B). 컬러별 예외 일정은 `PRD_STYLE_COLOR.SALE_START_AT`·`SALE_END_AT` (NULL이면 이 값, PC-126 A). 이 시각에 스케줄러가 판매 상태를 판매 준비 → 판매 중으로 바꾸고, 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (컬럼 검토 PC-45 A).'),
   ('SALE_END_AT','판매 종료 일시','Sale End At',TS,'Y','','','지나도 판매 상태는 바꾸지 않는다. 구매 가능 여부는 기간으로 계산해 “판매 종료”로 표시하고, 상품 페이지·리뷰·검색은 유지한다 (PC-45 A).'),
-  ('DISPLAY_START_AT','상품 페이지 공개 시작 일시','Product Page Display Start At',TS,'Y','','','발매 전 “Coming Soon” 공개. NULL이면 판매 시작 일시와 같다. 상세 URL 접근 제어 기준이고, 메뉴·기획전 편성은 전시 도메인 (PC-43 A).'),
+  ('DISPLAY_START_AT','상품 페이지 공개 시작 일시','Product Page Display Start At',TS,'Y','','','발매 전 “Coming Soon” 공개. NULL이면 판매 시작 일시와 같다. 컬러별 공개 예외는 `PRD_STYLE_COLOR.DISPLAY_START_AT`·`DISPLAY_END_AT`·`DISPLAY_YN` (PC-127 A). 상세 URL 접근 제어 기준이고, 메뉴·기획전 편성은 전시 도메인 (PC-43 A).'),
   yn('PC_EXPOSURE_YN','PC 노출 여부','PC Exposure Flag','Y','상품 결정 35 A(재선택). 가격·혜택은 모든 채널 공통.'),
   yn('MOBILE_WEB_EXPOSURE_YN','모바일 웹 노출 여부','Mobile Web Exposure Flag','Y',''),
   yn('APP_EXPOSURE_YN','앱 노출 여부','App Exposure Flag','Y',''),
@@ -295,8 +295,10 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
         '`SECONDARY_STYLE_MOOD_CD` NOT NULL이면 `STYLE_MOOD_CD IS NOT NULL AND SECONDARY_STYLE_MOOD_CD <> STYLE_MOOD_CD` (PC-97 B). 보조 무드가 NULL이면 통과'])
 
 table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color',
- desc='스타일 × 컬러. 컬러별 사진·판매 상태·착용 정보의 단위이고, 회원 위시리스트·최근 본 상품이 이 행을 참조한다 (상품 결정 1 B).',
- basis='1 B, 9 B, 21 D, 26 B, 53 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종). 단종 때 위시리스트 행 물리 삭제 (상품 결정 42 세부 B)', part='없음', keep='-', ldel=False,
+ desc='스타일 × 컬러. 컬러별 사진·판매 상태·착용 정보의 단위이고, 회원 위시리스트·최근 본 상품이 이 행을 참조한다 (상품 결정 1 B). '
+      '판매·공개 일정은 스타일이 기본이고 컬러는 예외만 가진다(NULL이면 스타일을 따름, PC-126 A, PC-127 A, 상품 결정 28 B·PC-43 A 변경). 구매 가능 여부는 스타일 기간 ∩ 컬러 기간 ∩ 컬러 공개로 판단한다. '
+      '예: 울 니트 블랙은 12-01 10시, 네이비는 원단 입고가 늦어 12-05 10시에 열고, 기간 한정 크림은 12-31 23:59에 닫는다.',
+ basis='1 B, 9 B, 21 D, 26 B, 28 B(PC-126 A로 변경), 53 B, PC-126~PC-136', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종, 단종 일시·사유를 함께 기록, PC-129 A). 단종 때 위시리스트 행 물리 삭제 (상품 결정 42 세부 B)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   ('STYLE_COLOR_ID','상품 스타일 컬러 고유 식별 번호','Product Style Color Unique Identifier',ID,'N','','PK','회원 도메인 FK 대상 (`MBR_WISHLIST_ITEM`, `MBR_RECENTLY_VIEWED_ITEM`).'),
@@ -304,34 +306,82 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   fk('COLOR_ID','컬러 식별 번호','Color Identifier','PRD_COLOR',extra='UK1'),
   ('COLOR_DISPLAY_NM','컬러 화면 표시 이름','Color Display Name','VARCHAR(34)','N','','','예: 차콜 멜란지. 리뷰 스냅샷의 컬러명 (선행 결정 17).'),
  ]),
- ('상태·표시', [
-  ('SALE_STATUS_CD','컬러 판매 상태 코드','Color Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','상위(스타일)가 중지면 판매하지 않는다.'),
+ ('상태', [
+  ('SALE_STATUS_CD','컬러 판매 상태 코드','Color Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','상위(스타일)가 중지면 판매하지 않는다. 컬러 판매 시작 일시(`SALE_START_AT`)가 있으면 그 시각에 스케줄러가 판매 준비 → 판매 중으로 바꾸고, 판매 종료 뒤에도 상태는 그대로 둔다 (스타일 PC-45 A와 같은 규칙, PC-126 A).'),
+  ('FIRST_APPROVED_AT','컬러 최초 승인 일시','Color First Approved At',TS,'Y','','','이 컬러의 사진·표시명 검수를 처음 승인한 시각. 스타일 최초 승인 때 함께 등록된 컬러는 같은 시각을 넣고, 판매 중인 스타일에 나중에 더한 컬러는 그 컬러 검수 승인 때 넣는다. '
+   'NULL이면 판매 상태는 판매 준비만 가능하고(CHECK), 공개·예약·판매 판단에서 뺀다(애플리케이션, PC-61 A 보완). 승인·반려 이력과 반려 사유는 `SYS_STATUS_HIST` (M-5 C). '
+   '예: 판매 중인 울 니트에 01-05 버건디를 더하면 승인 전까지 01-10 예약 시작이 되어도 열리지 않는다 (PC-135 A).'),
+  ('SALE_STATUS_CHANGED_AT','컬러 판매 상태 변경 일시','Color Sale Status Changed At',TS,'N','','','등록 때와 이 컬러의 `SALE_STATUS_CD`가 바뀔 때마다 기록한다. 상위 스타일 상태가 바뀌어도 바꾸지 않는다. 전이 이력과 사유의 원본은 `SYS_STATUS_HIST`이고 이 값은 판매 중지 목록 정렬·필터용 캐시다 (PC-27 A, PC-128 A). '
+   '예: 12-10 10시 판매 중지 뒤 11시에 표시명을 고쳐도 10시가 남는다.'),
+  ('FIRST_SALE_STARTED_AT','컬러 최초 판매 개시 일시 (컬러 출시일)','Color First Sale Started At',TS,'Y','','','이 컬러가 처음 판매 중이 된 시각. 한 번만 쓰고, 사전 예약으로 앞당기지 않는다(스타일 PC-28 A와 같음). 컬러별 출시 후 N일 판매율과 리오더 판단에 쓴다. '
+   '예: 스타일 출시일은 12-01이고 네이비는 12-05 (PC-128 A).'),
+  ('DISCONTINUED_AT','컬러 단종 일시','Color Discontinued At',TS,'Y','','','컬러 판매 상태가 단종일 때만 채운다(CHECK). 스타일은 계속 팔고 이 컬러만 단종하는 경우다 (PC-129 A).'),
+  ('DISCONTINUATION_REASON_CD','컬러 단종 사유 코드','Color Discontinuation Reason Code','VARCHAR(30)','Y','','CK (값 목록)','컬러 판매 상태가 단종일 때만 채운다(CHECK). 값 목록은 스타일 `PRD_STYLE.DISCONTINUATION_REASON_CD`와 같은 그룹이고 값 목록 CK를 함께 고친다. '
+   '후속 상품 대체(`REPLACED`)는 스타일끼리의 연결이라 컬러에는 쓸 수 없다(CHECK). 예: 크림은 원단 공급처의 색상 생산 중단으로 `MATERIAL_UNAVAILABLE` (PC-129 A).'),
+ ]),
+ ('판매 기간·공개', [
+  ('SALE_START_AT','컬러 일반 판매 시작 일시','Color Sale Start At',TS,'Y','','','NULL이면 스타일 판매 시작 일시를 따른다. 스타일 판매 기간 안이어야 한다(테이블이 달라 애플리케이션 검사). 이 시각에 스케줄러가 컬러를 판매 중으로 바꾸고 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (PC-126 A, 상품 결정 28 B 변경).'),
+  ('SALE_END_AT','컬러 일반 판매 종료 일시','Color Sale End At',TS,'Y','','','NULL이면 스타일 판매 종료 일시를 따른다. 지나도 판매 상태는 바꾸지 않고 구매 가능 여부를 기간으로 계산한다. 상품 페이지·리뷰는 유지한다 (PC-126 A, PC-45 A).'),
+  yn('DISPLAY_YN','컬러 공개 사용 여부','Color Display Flag','Y','N이면 이 컬러 옵션을 공개 일정과 상관없이 바로 숨긴다. 숨긴 동안 옵션이 보이지 않아 구매·예약도 할 수 없다. 기존 주문, 위시리스트, 리뷰의 컬러명은 그대로 보인다. '
+     '예: 네이비 사진에 블랙 사진이 잘못 올라간 것을 발견하면 일정을 건드리지 않고 숨긴다. 숨김·복구는 판매 중지(`SUSPENDED`)와 다른 운영 행위라 상태 이력에 섞지 않는다 (PC-127 A).'),
+  ('DISPLAY_START_AT','컬러 공개 시작 일시','Color Display Start At',TS,'Y','','','이 컬러 옵션과 컬러 사진을 보이기 시작하는 시각. NULL이면 스타일 공개 기준(`PRD_STYLE.DISPLAY_START_AT`)을 따른다. 사전 예약의 "예약 시작 ≥ 공개 시작" 비교는 이 값이 있으면 이 값으로 한다 (PC-61 A 보완, PC-127 A). 예: 네이비 티저 12-04 18시, 판매 12-05 10시.'),
+  ('DISPLAY_END_AT','컬러 공개 종료 일시','Color Display End At',TS,'Y','','','이 시각부터 옵션 선택 화면에서 내린다. NULL이면 내리지 않는다. 과거 주문의 컬러명은 계속 조회된다. 예: 크림은 12-31 판매 종료 뒤 01-02 00시에 내린다 (PC-127 A).'),
   sort_sn('컬러', 'Color'),
+  ('COLOR_SWATCH_HEX_VAL','스타일별 컬러칩 HEX 값','Style-specific Color Swatch Hex Value','VARCHAR(7)','Y','','CK (`#` + 16진수 6자리)','이 스타일에서만 컬러 마스터 HEX(`PRD_COLOR.COLOR_HEX_VAL`)와 다르게 보여 줄 때 넣는다. 컬러 필터는 마스터 코드를 그대로 쓴다. '
+   '옵션 컬러칩 표시 순서: 컬러칩 이미지(`PRD_STYLE_MEDIA`의 유형 `SWATCH`) → 이 값 → 마스터 HEX. 예: 같은 네이비라도 워싱 데님 재킷은 `#3B4A6B` (PC-134 A).'),
  ]),
  ('예약 판매', [
-  yn('PREORDER_YN','예약 판매 여부','Preorder Flag','N','컬러 단위 예약 판매 (컬럼 검토 PC-40 B). 예약 중인 컬러라도 재고가 있는 사이즈는 일반 판매로 처리한다 (주문 로직). 예약 한도는 상품에 두지 않고 재고 도메인에서 SKU별 “입고 예정 수량 − 예약 주문 수량”으로 계산한다 (PC-41 C). 판매 시작 전 사전 예약: 스타일이 판매 준비 상태라도 최초 승인되었고 컬러가 예약 판매 기간 안이면 구매할 수 있다. 출시일(`FIRST_SALE_STARTED_AT`)은 판매 시작 일시 기준으로 두어 사전 예약 때문에 앞당기지 않는다. 예약 시작은 공개 시작 이후여야 한다 (테이블이 달라 애플리케이션 검사, 컬럼 검토 PC-61 A).'),
+  yn('PREORDER_YN','예약 판매 여부','Preorder Flag','N','컬러 단위 예약 판매 (컬럼 검토 PC-40 B). 예약 중인 컬러라도 재고가 있는 사이즈는 일반 판매로 처리한다 (주문 로직). 예약 한도는 상품에 두지 않고 재고 도메인에서 SKU별 “입고 예정 수량 − 예약 주문 수량”으로 계산한다 (PC-41 C). '
+     '판매 시작 전 사전 예약: 스타일이 판매 준비 상태라도 최초 승인되었고 컬러도 최초 승인되었고(`FIRST_APPROVED_AT`, PC-135 A) 컬러가 예약 판매 기간 안이면 구매할 수 있다. 출시일(스타일·컬러의 `FIRST_SALE_STARTED_AT`)은 판매 시작 일시 기준으로 두어 사전 예약 때문에 앞당기지 않는다. '
+     '예약 시작은 공개 시작(컬러 공개 시작이 있으면 그 값) 이후여야 한다 (테이블이 다르면 애플리케이션 검사, 컬럼 검토 PC-61 A, PC-127 A).'),
   ('PREORDER_START_AT','예약 판매 시작 일시','Preorder Start At',TS,'Y','','','판매 시작 일시보다 앞서도 된다 (발매 전 사전 예약, PC-46 A).'),
   ('PREORDER_END_AT','예약 판매 종료 일시','Preorder End At',TS,'Y','','','출고 예정일과의 순서는 제한하지 않는다 (순차 출고, PC-46 A).'),
-  ('SHIPMENT_EXPECTED_DT','출고 예정 시작 일자','Shipment Expected Start Date','DATE','Y','','','전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`)에 남긴다. 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B).'),
+  ('PREORDER_SUSPENDED_AT','신규 예약 접수 중지 일시','New Preorder Suspended At',TS,'Y','','','이미 받은 예약은 그대로 두고 새 예약만 막은 시각. 다시 열면 NULL. 예약 판매(`PREORDER_YN = Y`)일 때만 값을 둘 수 있다(CHECK). 주문 확정 때 중지 여부를 다시 검사한다. '
+   '재고 있는 사이즈의 일반 판매는 계속한다. 고지한 예약 기간(시작·종료)은 바꾸지 않는다. 중지·재개 이력은 `SYS_STATUS_HIST`. 사이즈별 수량 부족은 재고 도메인 예약 한도(PC-41 C)가 맡는다 (PC-130 A). '
+   '예: 12-08 납품 1주 지연 연락, 새 날짜 미정 → 중지, 기존 예약 85건 유지, 12-11 새 날짜 확정 뒤 출고 예정일을 고치고 재개.'),
+  ('PREORDER_SUSPEND_REASON_CD','신규 예약 접수 중지 사유 코드','New Preorder Suspend Reason Code','VARCHAR(30)','Y','','CK (값 목록)','중지 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 일반 판매까지 막는 판매 중지(`SUSPENDED`)의 사유는 `SYS_STATUS_HIST` (PC-29 B, PC-130 A).'),
+  ('SHIPMENT_EXPECTED_DT','출고 예정 시작 일자','Shipment Expected Start Date','DATE','Y','','','전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`)에 남긴다. 그 이력 행의 표시 시작은 `SHIPMENT_SCHEDULE_DISPLAY_START_AT`이다 (PC-131 A). 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B).'),
   ('SHIPMENT_EXPECTED_END_DT','출고 예정 마지막 일자','Shipment Expected End Date','DATE','Y','','','“12월 2주 차부터 순차 출고” 같은 범위 고지. NULL이거나 시작 일자와 같으면 하루 (PC-44 A).'),
+  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','지금 출고 예정 고지 시작 일시','Current Shipment Schedule Display Start At',TS,'Y','','','지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 출고 예정 시작 일자를 처음 넣거나 바꿀 때 기록한다. '
+   '바꿀 때는 한 트랜잭션에서 이전 범위와 표시 기간 [이 값 ~ 지금]을 표시 내용 이력에 넣고 이 값을 지금 시각으로 바꾼다. 출고 예정 시작 일자에 값이 있으면 NOT NULL (CHECK). '
+   '예: 12-18~12-20을 12-01 10시부터 보이다 12-11 15시에 12-26~12-28로 바꾸면 이력에 "12-01 10:00 ~ 12-11 15:00"이 남는다 (PC-131 A).'),
  ]),
  ('가격 캐시', [
   ('CURRENT_SALE_PRICE_AMT','컬러 현재 판매가 캐시 (원화)','Color Current Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','이 컬러에 실제 적용되는 판매가. 컬러 판매가 행이 있으면 그 값, 없으면 스타일 전체 판매가. 기획·생산 단계에서는 NULL. 주문 가격 = 이 값 + SKU 추가 금액 (컬럼 검토 PC-65 A). 컬러 판매가 행이 끝나면 스케줄러가 종료 시각에 그 시각의 스타일 전체 판매가로 바꾼다 (PC-119 A). 컬러 중 최저값은 `PRD_STYLE.LOWEST_SALE_PRICE_AMT`로 캐시한다 (PC-76 A).'),
   fk('CURRENT_PRICE_HIST_ID','컬러 현재 적용 판매가 이력 식별 번호','Color Current Applied Price History Identifier','PRD_PRICE_HIST',null='Y',desc='이 컬러에 지금 적용되는 판매가 행 (컬러 행 또는 스타일 전체 행). 컬러별 마크다운 차수(PC-37 B)를 이 행으로 읽는다. 컬러와 이력이 서로 참조해 DDL에서 이 FK는 두 테이블을 만든 뒤 추가한다 (PC-65 A).'),
+  ('NEXT_SALE_PRICE_AMT','컬러 다음 예약 판매가 캐시 (원화)','Color Next Reserved Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','철회되지 않았고 작성 중·결재 대기가 아닌 요청의 가장 가까운 미래 판매가 행의 판매가. 그 컬러 판매가 행이 없으면 스타일 전체 판매가 행을 본다. '
+   '요청 완료, 승인, 철회, 반영, 종료 변경 때 스타일 캐시(`PRD_STYLE.NEXT_SALE_PRICE_AMT`)와 같은 트랜잭션에서 다시 계산한다 (PC-133 A, PC-63 A, PC-69 A). 예: 네이비 다음 특가 12-20 00:00부터 44,000원.'),
+  ('NEXT_PRICE_APPLY_START_AT','컬러 다음 예약 적용 시작 일시 캐시','Color Next Reserved Price Apply Start At Cache',TS,'Y','','','예약이 없으면 NULL. 다음 예약 판매가와 함께 NULL이거나 함께 값이 있다 (CHECK, PC-133 A).'),
+  ('PRICE_CACHE_UPDATED_AT','컬러 가격 캐시 갱신 일시','Color Price Cache Updated At',TS,'Y','','','현재 판매가·현재 적용 이력·다음 예약 캐시를 마지막으로 갱신한 트랜잭션의 시각. 적용 시작이나 종료 시각이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (스타일 PC-82 A와 같음, PC-133 A). '
+   '예: 네이비 특가가 12-08 00:00에 끝나야 하는데 09:00에도 39,000원이 보이면 이 값이 12-07 이전이라 잡힌다.'),
  ]),
  ('모델 착용 정보', [
   ('FITTING_MODEL_HEIGHT_CM_VAL','착용 모델 키 (cm)','Fitting Model Height in Centimeters','INT','Y','','CK (100~230)','모델 개인은 식별하지 않는다 (상품 결정 26 B).'),
   ('FITTING_MODEL_WEIGHT_KG_VAL','착용 모델 몸무게 (kg)','Fitting Model Weight in Kilograms','INT','Y','','CK (20~200)','신체 수치는 키·몸무게·착용 사이즈만 둔다 (컬럼 검토 PC-7 A).'),
   ('FITTING_SIZE_CD','모델 착용 사이즈 코드','Fitting Size Code','VARCHAR(20)','Y','','','스타일 관리 분류의 사이즈 체계 그룹 값.'),
  ]),
- ('고객 반응 캐시', [
+ ('판매·고객 반응 캐시', [
+  ('RECENT_7_DAY_SALES_QTY','컬러 최근 7일 판매 수량 캐시','Color Recent 7 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','SKU 일별 판매 집계(`PRD_SALES_DAILY_STAT`)를 컬러로 합친 값. 스타일 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신하고, 갱신 시각은 `PRD_STYLE.CACHE_UPDATED_AT`을 함께 쓴다. '
+   '판매가 많은 컬러를 상세의 첫 컬러로 보여 준다. 예: 블랙 140, 네이비 35, 크림 12 (PC-136 A).'),
+  ('RECENT_30_DAY_SALES_QTY','컬러 최근 30일 판매 수량 캐시','Color Recent 30 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','갱신 방식은 7일 캐시와 같다. 컬러별 리오더 판단에 쓴다 (PC-136 A).'),
   ('WISHLIST_CNT','찜 수 캐시','Wishlist Count Cache','INT','N','0','CK (>= 0)','`MBR_WISHLIST_ITEM`에서 배치 갱신 (상품 결정 53 B).'),
+ ]),
+ ('관리', [
+  ('ROW_VERSION_NO','컬러 행 수정 버전 번호','Style Color Row Version Number','BIGINT','N','0','CK (>= 0)','관리자가 화면에서 고치는 컬럼끼리의 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. '
+   '스케줄러·배치만 쓰는 컬럼은 바꿔도 올리지 않는다: 가격 캐시 그룹 전체(`CURRENT_SALE_PRICE_AMT`, `CURRENT_PRICE_HIST_ID`, `NEXT_SALE_PRICE_AMT`, `NEXT_PRICE_APPLY_START_AT`, `PRICE_CACHE_UPDATED_AT`), 판매·고객 반응 캐시 그룹 전체, 판매 시작 스케줄러의 판매 상태 전이(`SALE_STATUS_CD`, `SALE_STATUS_CHANGED_AT`, `FIRST_SALE_STARTED_AT`). '
+   '스타일 행 버전(모든 변경이 올림, PC-102 A)과 규칙이 다르다. 예: MD 둘이 같은 컬러의 공개 시작과 예약 종료를 동시에 고치면 뒤 저장이 실패하지만, 그사이 특가 종료 반영은 실패를 만들지 않는다 (PC-132 B).'),
  ]),
  ],
  check=['`PREORDER_YN = \'Y\'`이면 예약 시작·종료 일시와 `SHIPMENT_EXPECTED_DT` NOT NULL',
         '`PREORDER_START_AT <= PREORDER_END_AT`, `SHIPMENT_EXPECTED_DT <= SHIPMENT_EXPECTED_END_DT` (PC-46 A)',
         '`SHIPMENT_EXPECTED_END_DT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL',
-        '스타일 판매 기간과의 비교는 테이블이 달라 애플리케이션이 검사한다 (PC-46 A)'],
+        '`SHIPMENT_EXPECTED_DT` NOT NULL이면 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL (PC-131 A)',
+        '`SALE_START_AT <= SALE_END_AT`, `DISPLAY_START_AT <= DISPLAY_END_AT`, `DISPLAY_START_AT <= SALE_START_AT` (한쪽이 NULL이면 통과, PC-126 A, PC-127 A)',
+        '`FIRST_APPROVED_AT` IS NULL이면 `SALE_STATUS_CD = \'READY\'` (PC-135 A)',
+        '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT` NOT NULL AND `DISCONTINUATION_REASON_CD` NOT NULL, `DISCONTINUATION_REASON_CD <> \'REPLACED\'` (NULL이면 통과, PC-129 A)',
+        '`PREORDER_SUSPENDED_AT`과 `PREORDER_SUSPEND_REASON_CD`는 함께 NULL이거나 함께 NOT NULL, `PREORDER_SUSPENDED_AT` NOT NULL이면 `PREORDER_YN = \'Y\'` (PC-130 A)',
+        '`NEXT_SALE_PRICE_AMT`와 `NEXT_PRICE_APPLY_START_AT`는 함께 NULL이거나 함께 NOT NULL (PC-133 A)',
+        '스타일 판매 기간·공개 기준과의 비교는 테이블이 달라 애플리케이션이 검사한다 (PC-46 A, PC-126 A)'],
  idx=['UK `UK_PRD_STYLE_COLOR_STYLE_ID_COLOR_ID`', 'IX `IX_PRD_STYLE_COLOR_COLOR_ID` (FK)'])
 
 table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Product SKU (Color by Size, Stock Unit)',
@@ -373,13 +423,13 @@ table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage
 
 table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and Video Media',
  desc='스타일 단위 미디어. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 `DETAIL` (12 C).',
- basis='11 C, 12 C, 44 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (설정). 파일 원본은 6개월 안에 지우지 않는다 (상품 결정 44 B)', part='없음', keep='-', ldel=True,
+ basis='11 C, 12 C, 44 B, PC-134 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (설정). 파일 원본은 6개월 안에 지우지 않는다 (상품 결정 44 B)', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('STYLE_MEDIA_ID','스타일 미디어 고유 식별 번호','Style Media Unique Identifier',ID,'N','','PK',''),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE'),
   fk('STYLE_COLOR_ID','컬러 식별 번호 (NULL = 공통)','Style Color Identifier','PRD_STYLE_COLOR',null='Y',desc='같은 스타일의 컬러여야 한다 (애플리케이션 검증).'),
-  ('MEDIA_TYPE_CD','미디어 유형 코드','Media Type Code','VARCHAR(20)','N','','CK (값 목록)',''),
+  ('MEDIA_TYPE_CD','미디어 유형 코드','Media Type Code','VARCHAR(20)','N','','CK (값 목록)','컬러칩 이미지(`SWATCH`)는 컬러 FK가 있어야 하고(CHECK), 삭제되지 않은 행이 컬러당 1개다(함수 UK). 옵션 컬러칩은 이 이미지 → 컬러의 스타일별 HEX → 컬러 마스터 HEX 순으로 쓴다 (PC-134 A).'),
  ]),
  ('파일', [
   ('MEDIA_URL','미디어 파일 경로','Media File Path','VARCHAR(500)','N','','','저장소 상대 경로.'),
@@ -389,8 +439,9 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
   sort_sn('미디어', 'Media'),
  ]),
  ],
- check=['`MEDIA_TYPE_CD = \'VIDEO\'` ⇔ `VIDEO_PLAY_SECOND_VAL` NOT NULL'],
- idx=['IX `IX_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID_SORT_SN` (상세 조회)'])
+ check=['`MEDIA_TYPE_CD = \'VIDEO\'` ⇔ `VIDEO_PLAY_SECOND_VAL` NOT NULL', '`MEDIA_TYPE_CD = \'SWATCH\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-134 A)'],
+ idx=['IX `IX_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID_SORT_SN` (상세 조회)',
+      'UK `UK_PRD_STYLE_MEDIA_SWATCH_STYLE_COLOR_ID` 함수 UK `UNIQUE ((CASE WHEN MEDIA_TYPE_CD = \'SWATCH\' AND DELETED_AT IS NULL THEN STYLE_COLOR_ID END))` (삭제되지 않은 컬러칩 이미지는 컬러당 1개, 바꿀 때는 옛 행을 논리 삭제, PC-134 A)'])
 
 # =========================================================== 6. 가격·판매 조건
 table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)', en='Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal)',
@@ -638,7 +689,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
  ]),
  ('이전 버전', [
   ('CONTENT_JSON','이전 표시 내용','Previous Display Content JSON','JSON','N','','','유형별 구조. 이미지는 경로만.'),
-  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','',''),
+  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','유형 `SHIPMENT_SCHEDULE`은 바꾸기 전 컬러 행의 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` 값 (PC-131 A).'),
   ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'N','','','매일 삭제 배치의 기준 (표시 종료 후 6개월, PC-114 B).'),
  ]),
  ],
@@ -733,7 +784,8 @@ CODES = {
  'CARE_SYMBOL_CD': vals(('WASH_30','물세탁 30도','Wash 30',''),('WASH_40','물세탁 40도','Wash 40',''),('HAND_WASH','손세탁','Hand Wash',''),('DO_NOT_WASH','물세탁 불가','Do Not Wash',''),('BLEACH_ALLOWED','표백 가능','Bleach Allowed',''),('DO_NOT_BLEACH','표백 불가','Do Not Bleach',''),('TUMBLE_DRY_LOW','기계 건조 저온','Tumble Dry Low',''),('DO_NOT_TUMBLE_DRY','기계 건조 불가','Do Not Tumble Dry',''),('LINE_DRY','옷걸이 건조','Line Dry',''),('FLAT_DRY','뉘어서 건조','Flat Dry',''),('IRON_LOW','다림질 저온','Iron Low',''),('IRON_MEDIUM','다림질 중온','Iron Medium',''),('DO_NOT_IRON','다림질 불가','Do Not Iron',''),('DRY_CLEAN','드라이클리닝','Dry Clean',''),('DO_NOT_DRY_CLEAN','드라이클리닝 불가','Do Not Dry Clean','전체 목록은 KS K ISO 3758에서 확정 [확인 필요]')),
  'CERTIFICATION_TYPE_CD': vals(('SAFETY_CERTIFICATION','안전인증','Safety Certification',''),('SAFETY_CONFIRMATION','안전확인','Safety Confirmation',''),('SUPPLIER_CONFORMITY','공급자적합성확인','Supplier Conformity','')),
  'MEASUREMENT_PART_CD': vals(('TOTAL_LENGTH','총장','Total Length',''),('SHOULDER_WIDTH','어깨너비','Shoulder Width',''),('CHEST_WIDTH','가슴단면','Chest Width',''),('SLEEVE_LENGTH','소매길이','Sleeve Length',''),('WAIST_WIDTH','허리단면','Waist Width',''),('HIP_WIDTH','엉덩이단면','Hip Width',''),('THIGH_WIDTH','허벅지단면','Thigh Width',''),('RISE','밑위','Rise',''),('HEM_WIDTH','밑단단면','Hem Width',''),('FOOT_LENGTH','발길이','Foot Length','신발'),('HEEL_HEIGHT','굽 높이','Heel Height','신발')),
- 'MEDIA_TYPE_CD': vals(('THUMBNAIL','썸네일','Thumbnail',''),('MAIN','메인','Main',''),('WEARING','착용','Wearing',''),('DETAIL','상세','Detail','이미지형 상세 (상품 결정 12 C)'),('FABRIC_CLOSEUP','소재 확대','Fabric Close-up',''),('VIDEO','영상','Video','')),
+ 'PREORDER_SUSPEND_REASON_CD': vals(('INBOUND_DELAY','입고 지연','Inbound Delay','납품일이 밀려 새 날짜가 확정되지 않음'),('QUALITY_CHECK','품질 확인 중','Quality Check','입고분 품질 확인(이염·봉제 불량 의심)이 끝나지 않음'),('OTHER','기타 운영 판단','Other','상세는 `SYS_STATUS_HIST` 사유 상세 (PC-130 A)')),
+ 'MEDIA_TYPE_CD': vals(('THUMBNAIL','썸네일','Thumbnail',''),('MAIN','메인','Main',''),('WEARING','착용','Wearing',''),('DETAIL','상세','Detail','이미지형 상세 (상품 결정 12 C)'),('FABRIC_CLOSEUP','소재 확대','Fabric Close-up',''),('VIDEO','영상','Video',''),('SWATCH','컬러칩','Color Swatch','옵션 선택용 원단 패턴 이미지. 컬러당 1개 (PC-134 A)')),
  'PRICE_CHANGE_REASON_CD': vals(('INITIAL','최초 등록','Initial',''),('MARKDOWN','마크다운','Markdown','시즌오프 등'),('PRICE_INCREASE','가격 인상','Price Increase','정가·판매가'),('LIST_PRICE_DECREASE','정가 인하','List Price Decrease','정가 행. 할인(마크다운)과 구분 (PC-60 재확인 A)'),('RESTORE','이전 가격 복귀','Restore',''),('CORRECTION','오류 정정','Correction','')),
  'RELATION_TYPE_CD': vals(('COORDINATION','코디 추천','Coordination',''),('SETUP_PAIR','셋업 짝','Setup Pair','양방향'),('SUBSTITUTE','품절 시 대체','Substitute',''),('SUCCESSOR','후속 상품','Successor','캐리오버 연결 (상품 결정 23 C)')),
  'SEARCH_INDEX_EVENT_TYPE_CD': vals(('UPSERT','등록·수정','Upsert',''),('DELETE','삭제','Delete','')),

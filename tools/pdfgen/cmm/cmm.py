@@ -379,7 +379,7 @@ for key in LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7:
 assert c - 1 < 101061, '회원 V5 뒤 값이 상품 PRD_LATE 블록과 겹침'
 # 2026-12-02 C-193 B: V5 값 블록(101041~101060)이 다 차서, 상품 PRD_LATE 블록(그룹 1141, 값 101061~101063) 뒤 블록(V6)에서 번호를 받는다.
 # 상품 prd/cmm.py는 PRD_LATE 시작값을 계산할 때 이 V6 번호(그룹 1141 이상, 값 101061 이상)를 뺀다. 상품이 늦은 그룹을 더하면 PRD_LATE_LAST_G·PRD_LATE_LAST_C를 함께 고친다.
-PRD_LATE_LAST_G, PRD_LATE_LAST_C = 1141, 101063
+PRD_LATE_LAST_G, PRD_LATE_LAST_C = 1142, 101067  # 2026-12-04 상품 PC-130 A 그룹 1142·값 101064~101066, PC-134 A 값 101067
 g, c = nxt_block(PRD_LATE_LAST_G, 1001), nxt_block(PRD_LATE_LAST_C, 100001)
 V6_G, V6_C = g, c
 for gc6 in LATE_GROUPS6:
