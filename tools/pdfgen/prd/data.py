@@ -1,5 +1,6 @@
 # 상품 도메인 테이블·컬럼 정의 (제안, 확정 전)
 # 근거: 상품 도메인 결정 1~53 (docs/pdf/결정/상품결정/). 테이블 이름은 모두 후보다.
+# 2026-12-03 DB 전환(MySQL 8.4 LTS) 상품 적용 PC-110~PC-116: 한글 컬럼 29개 ÷ 3, 관리 분류·가격 이력 함수 UK, 표시 내용 이력·판매 집계 파티션 없앰(FK 유지), 아웃박스 복합 PK·Event Scheduler.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다.
 ID = 'BIGINT'
@@ -30,36 +31,36 @@ def table(**kw):
 # =========================================================== 1. 기준 정보
 table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
  desc='브랜드·라인 마스터. 품번의 브랜드 약어와 브랜드관 화면용 기본 정보를 담는다. 브랜드관 화면 편성은 전시 도메인이 맡는다.',
- basis='20 C, 2 C, 법률 검토 L16 B', pk='대리 PK `SEQ_PRD_BRAND`', cache=20, delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가, `USE_YN`으로 중지', part='없음', keep='-', ldel=True,
+ basis='20 C, 2 C, 법률 검토 L16 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가, `USE_YN`으로 중지', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('BRAND_ID','상품 브랜드 고유 식별 번호','Product Brand Unique Identifier',ID,'N','','PK',''),
   ('BRAND_CD','품번용 브랜드 약어 코드','Brand Abbreviation Code for Style Number','VARCHAR(5)','N','','UK, CK (영문 대문자·숫자)','품번 맨 앞에 붙는 약어. 예: `MS`. 한 번 쓴 값은 바꾸거나 재사용하지 않는다 (선행 결정 4, 상품 결정 2 C).'),
-  ('BRAND_NM','브랜드 한글 이름','Brand Korean Name','VARCHAR(100)','N','','',''),
+  ('BRAND_NM','브랜드 한글 이름','Brand Korean Name','VARCHAR(34)','N','','',''),
   ('BRAND_ENGLISH_NM','브랜드 영문 이름','Brand English Name','VARCHAR(200)','N','','',''),
  ]),
  ('브랜드관 기본 정보', [
   ('BRAND_LOGO_URL','브랜드 로고 이미지 경로','Brand Logo Image Path','VARCHAR(500)','Y','','','저장소 상대 경로 (선행 결정 6: 전용 테이블 대신 경로 컬럼).'),
-  ('BRAND_INTRODUCTION_CN','브랜드 소개 문구','Brand Introduction Content','VARCHAR(2000)','Y','','',''),
+  ('BRAND_INTRODUCTION_CN','브랜드 소개 문구','Brand Introduction Content','VARCHAR(667)','Y','','',''),
   ('DEFAULT_STYLE_MOOD_CD','브랜드 기본 스타일 무드 코드','Brand Default Style Mood Code','VARCHAR(30)','Y','','CK (값 목록)','스타일 주 무드(`PRD_STYLE_CONTENT.STYLE_MOOD_CD`)가 비어 있는 스타일의 추천·필터에 쓰는 기본값 (PC-98 A). 2026-11-25 사용자 선택 C의 브랜드 쪽이고, 그때 후보 이름은 `BRAND_STYLE_CD`였다 [제안: 이름].'),
   sort_sn('브랜드', 'Brand'),
   use_yn('브랜드'),
  ]),
  ('상품정보제공고시 기본값', [
-  ('QUALITY_ASSURANCE_STANDARD_CN','품질보증기준 문구','Quality Assurance Standard Content','VARCHAR(2000)','Y','','','고시 (1)~(4) “품질보증기준”, 고시 Ⅱ-5 (보상 규정 명시). 브랜드 상품 모두에 적용하고, 스타일 고시 JSON에 값이 있으면 그 값을 우선 (법률 검토 L16 B). 바꾸면 이전 문구는 표시 내용 이력에 남긴다.'),
-  ('AFTER_SERVICE_MANAGER_NM','A/S 책임자 (부서) 이름','After-Service Manager Name','VARCHAR(100)','Y','','','고시 “A/S 책임자와 전화번호”. 개인 이름이 아닌 부서·창구 이름을 권장 (L16 B).'),
+  ('QUALITY_ASSURANCE_STANDARD_CN','품질보증기준 문구','Quality Assurance Standard Content','VARCHAR(667)','Y','','','고시 (1)~(4) “품질보증기준”, 고시 Ⅱ-5 (보상 규정 명시). 브랜드 상품 모두에 적용하고, 스타일 고시 JSON에 값이 있으면 그 값을 우선 (법률 검토 L16 B). 바꾸면 이전 문구는 표시 내용 이력에 남긴다.'),
+  ('AFTER_SERVICE_MANAGER_NM','A/S 책임자 (부서) 이름','After-Service Manager Name','VARCHAR(34)','Y','','','고시 “A/S 책임자와 전화번호”. 개인 이름이 아닌 부서·창구 이름을 권장 (L16 B).'),
   ('AFTER_SERVICE_PHONE_NO','A/S 전화번호','After-Service Phone Number','VARCHAR(20)','Y','','','회사 대표·고객센터 번호 (개인정보 아님, 평문).'),
  ]),
  ])
 
 table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  desc='26SS 같은 시즌 마스터. 품번의 시즌 약어, 시즌 기간, 시즌오프 일정, 출시 계획을 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠근다 (컬럼 검토 M-9 B).',
- basis='10 B, 2 C, 43 B(M-9로 변경)', pk='대리 PK `SEQ_PRD_SEASON`', cache=20, delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
+ basis='10 B, 2 C, 43 B(M-9로 변경)', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('SEASON_ID','상품 시즌 고유 식별 번호','Product Season Unique Identifier',ID,'N','','PK',''),
   ('SEASON_CD','품번용 시즌 약어 코드','Season Abbreviation Code for Style Number','VARCHAR(6)','N','','UK','예: `26SS`, `26FW`. 품번에 들어가는 값이라 재사용 금지.'),
-  ('SEASON_NM','시즌 한글 이름','Season Korean Name','VARCHAR(100)','N','','','예: 2026 봄여름.'),
+  ('SEASON_NM','시즌 한글 이름','Season Korean Name','VARCHAR(34)','N','','','예: 2026 봄여름.'),
   ('SEASON_YEAR_VAL','시즌 연도','Season Year Value','INT','N','','CK (2020~2099)','회사 런칭 2020년.'),
   ('SEASON_TYPE_CD','시즌 구분 코드','Season Type Code','VARCHAR(10)','N','','CK (값 목록)',''),
  ]),
@@ -67,7 +68,7 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
   ('SEASON_START_DT','시즌 시작 일자','Season Start Date','DATE','N','','',''),
   ('SEASON_END_DT','시즌 종료 일자','Season End Date','DATE','N','','',''),
   ('SEASON_OFF_START_DT','시즌오프 시작 예정 일자','Season-Off Start Planned Date','DATE','Y','','','안내용 일정. 실제 가격 인하는 가격 이력의 예약 행으로 처리한다 (상품 결정 8 B, 32 B).'),
-  ('RELEASE_PLAN_CN','시즌 출시 계획 메모','Season Release Plan Content','VARCHAR(2000)','Y','','','생산 계획과 겹치는 정보는 생산 도메인 차례에 나눈다 [확인 필요].'),
+  ('RELEASE_PLAN_CN','시즌 출시 계획 메모','Season Release Plan Content','VARCHAR(667)','Y','','','생산 계획과 겹치는 정보는 생산 도메인 차례에 나눈다 [확인 필요].'),
   use_yn('시즌'),
  ]),
  ],
@@ -75,7 +76,7 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
 
 table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)', en='Product Management Category (Fixed Three Levels)',
  desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C).',
- basis='4 A(재선택), 5 C, 3 B, 7 C', pk='대리 PK `SEQ_PRD_CATEGORY`', cache=20, delete='논리 삭제 (마스터). 하위 분류나 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
+ basis='4 A(재선택), 5 C, 3 B, 7 C', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 하위 분류나 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('CATEGORY_ID','상품 관리 분류 고유 식별 번호','Product Category Unique Identifier',ID,'N','','PK','회원 선호 FK가 참조한다 (회원 결정 38-6 B).'),
@@ -83,7 +84,7 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
   ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR(10)','N','','UK1','영문 단어 대문자 snake_case, 10자 이내 (PC-88 A). 예: `OUTER`, `TOP`.'),
   ('MIDDLE_CATEGORY_CD','중분류 코드','Middle Category Code','VARCHAR(10)','Y','','UK1','대분류 행은 NULL. 표기는 대분류와 같다 (PC-88 A). 예: `COAT`.'),
   ('SMALL_CATEGORY_CD','소분류 코드','Small Category Code','VARCHAR(10)','Y','','UK1','대·중분류 행은 NULL. 같은 코드가 다른 중분류 아래에 다시 나올 수 있다 (UK는 세 코드 조합, 예: 스커트·원피스의 `MINI`).'),
-  ('CATEGORY_NM','관리 분류 한글 이름','Category Korean Name','VARCHAR(100)','N','','',''),
+  ('CATEGORY_NM','관리 분류 한글 이름','Category Korean Name','VARCHAR(34)','N','','',''),
   ('CATEGORY_ENGLISH_NM','관리 분류 영문 이름','Category English Name','VARCHAR(200)','N','','',''),
  ]),
  ('분류가 정하는 기준', [
@@ -95,16 +96,19 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
  ]),
  ],
  check=['단계 1이면 중·소 코드 NULL, 단계 2면 중 코드 NOT NULL·소 코드 NULL, 단계 3이면 셋 다 NOT NULL', '`STYLE_NO_ITEM_CD`는 단계 2(중분류) 행에서만 NOT NULL (PC-8 A)'],
- idx=['UK `UK_PRD_CATEGORY_LRG_CAT_CD_MID_CAT_CD_SML_CAT_CD` (원래 이름 `UK_PRD_CATEGORY_LARGE_CATEGORY_CD_MIDDLE_CATEGORY_CD_SMALL_CATEGORY_CD`, MY-6 A)'])
+ idx=['UK `UK_PRD_CATEGORY_LRG_CAT_CD_MID_CAT_CD_SML_CAT_CD` (원래 이름 `UK_PRD_CATEGORY_LARGE_CATEGORY_CD_MIDDLE_CATEGORY_CD_SMALL_CATEGORY_CD`, MY-6 A): '
+      "함수 UK (`LARGE_CATEGORY_CD`, `(COALESCE(MIDDLE_CATEGORY_CD, ''))`, `(COALESCE(SMALL_CATEGORY_CD, ''))`). "
+      '대·중분류 행은 중·소 코드가 NULL이라 MySQL 일반 UK에서 빠지므로 빈 문자열로 바꿔 비교한다. 대분류 `OUTER`나 중분류 `OUTER`·`COAT`를 두 번 넣으면 막는다 '
+      '(PC-112 A, MY-8 A, 회원 C-233 A·배송 DC-101 A와 같은 방식)'])
 
 table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
  desc='브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 `NONE` 행을 둔다 (상품 결정 47 A).',
- basis='21 D, 47 A', pk='대리 PK `SEQ_PRD_COLOR`', cache=20, delete='논리 삭제 (마스터)', part='없음', keep='-', ldel=True,
+ basis='21 D, 47 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터)', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('COLOR_ID','상품 컬러 고유 식별 번호','Product Color Unique Identifier',ID,'N','','PK',''),
   ('COLOR_CD','브랜드 컬러 코드','Brand Color Code','VARCHAR(10)','N','','UK','SKU 코드에 들어가는 값. 예: `BK`. 재사용 금지.'),
-  ('COLOR_NM','컬러 표준 한글 이름','Color Standard Korean Name','VARCHAR(100)','N','','','예: 블랙. 스타일별 화면 표시명은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM`.'),
+  ('COLOR_NM','컬러 표준 한글 이름','Color Standard Korean Name','VARCHAR(34)','N','','','예: 블랙. 스타일별 화면 표시명은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM`.'),
   ('COLOR_ENGLISH_NM','컬러 표준 영문 이름','Color Standard English Name','VARCHAR(200)','N','','',''),
  ]),
  ('필터·표시', [
@@ -118,12 +122,12 @@ table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
 # =========================================================== 2. 원단
 table(t='PRD_FABRIC', ko='원단 마스터', en='Fabric Master',
  desc='판매 표시 정보의 원천인 원단 마스터 (상품 결정 24 D, 24-1 A). 혼용률은 JSON 컬럼에 둔다 (컬럼 검토 M-1 B). 원단 단가·공급처는 생산 도메인이 같은 원단 ID를 참조해 따로 둔다.',
- basis='24 D(M-1로 변경), 24-1 A, 46 B', pk='대리 PK `SEQ_PRD_FABRIC`', cache=20, delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
+ basis='24 D(M-1로 변경), 24-1 A, 46 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('FABRIC_ID','원단 고유 식별 번호','Fabric Unique Identifier',ID,'N','','PK',''),
   ('FABRIC_CD','원단 코드','Fabric Code','VARCHAR(20)','N','','UK','재사용 금지.'),
-  ('FABRIC_NM','원단 이름','Fabric Name','VARCHAR(200)','N','','','예: 울 캐시미어 멜턴.'),
+  ('FABRIC_NM','원단 이름','Fabric Name','VARCHAR(67)','N','','','예: 울 캐시미어 멜턴.'),
  ]),
  ('혼용률', [
   ('COMPOSITION_JSON','원단 혼용률 (소재 × 비율)','Fabric Fiber Composition JSON','JSON','N','','','예: `[{"fiber":"WOOL","rate":70},{"fiber":"NYLON","rate":30}]`. 소재 코드는 공통코드 `FIBER`, 비율 합계 100과 코드 검사는 애플리케이션 (컬럼 검토 M-1 B, 상품 결정 24 D 변경). 고시 소재 문구의 원천. 소재 필터는 검색 엔진.'),
@@ -133,7 +137,7 @@ table(t='PRD_FABRIC', ko='원단 마스터', en='Fabric Master',
   ('THICKNESS_CD','원단 두께감 코드','Fabric Thickness Code','VARCHAR(10)','Y','','CK (값 목록)','스타일 두께감의 기본값 제안에 쓴다. 스타일 값과 같은 그룹.'),
   ('STRETCH_CD','원단 신축성 코드','Fabric Stretch Code','VARCHAR(10)','Y','','CK (값 목록)',''),
   ('RECOMMENDED_CARE_SYMBOL_JSON','원단 권장 세탁 기호 목록','Recommended Care Symbol List','JSON','Y','','','세탁 기호 코드 배열. 스타일 등록 때 `PRD_STYLE_CONTENT.CARE_SYMBOL_JSON`의 기본값 제안용 (상품 결정 46 B). 코드 검사는 애플리케이션 (컬럼 검토 PC-11 A).'),
-  ('FABRIC_DESC','원단 설명','Fabric Description','VARCHAR(1000)','Y','','',''),
+  ('FABRIC_DESC','원단 설명','Fabric Description','VARCHAR(334)','Y','','',''),
   use_yn('원단'),
  ]),
  ])
@@ -143,12 +147,12 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  desc=('기획부터 판매까지 한 행으로 추적하는 상품의 기본 단위 (상품 결정 1 B, 18 C). 품번은 기획 단계에서 발번한다. 발번 뒤에는 브랜드·시즌을 바꿀 수 없고, 관리 분류는 같은 중분류(같은 품번 복종 약어) 안의 소분류로만 옮길 수 있다 (애플리케이션 검사, 컬럼 검토 PC-22 A). 원가·생산 차수는 생산 도메인에 둔다 (17 C). 구매 수량 제한은 별도 테이블 대신 이 행에 둔다 (M-6). 세탁 기호, 안전 인증, 사이즈별 실측, 태그와 상품 속성·고시·상세 문구는 스타일 PK를 공유하는 1:1 콘텐츠 테이블 `PRD_STYLE_CONTENT`에 둔다 (컬럼 검토 M-2·M-3·M-4·M-7, PC-93 A). '
       '스타일 구성 유형(단품·묶음·세트)을 둔다 (PC-95 B). 그룹은 중요도 순으로 다시 짰다 (규칙 8-C A, PC-100 A, 순서는 제안).'),
  basis='컬럼 검토 PC-20~PC-30, PC-93~PC-104, 1 B, 2 C, 6 C, 7 C, 8 B, 9 B, 12 C, 13 B(M-4로 변경), 17 C, 18 C, 19 C(M-5로 변경), 25 A, 27 C(M-3으로 변경), 28 B, 29 C(M-6으로 변경), 30 B, 31 C, 33 B, 34 B, 35 A(재선택), 38 B(M-7로 변경), 39 D, 40 B, 41 C, 42 B, 43 B(M-9로 변경), 46 B(M-2로 변경), 53 B',
- pk='대리 PK `SEQ_PRD_STYLE`', cache=20, delete='상태 코드로 처리 (단종). 승인 전이고 참조가 없는 행만 물리 삭제 (상품 결정 42 B)', part='없음', keep='-', ldel=False,
+ pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종). 승인 전이고 참조가 없는 행만 물리 삭제 (상품 결정 42 B)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별·분류', [  # 2026-11-24 사용자 지시: 식별과 분류 그룹을 하나로
   ('STYLE_ID','상품 스타일 고유 식별 번호','Product Style Unique Identifier',ID,'N','','PK',''),
   ('STYLE_NO','품번 (브랜드 + 시즌 + 복종 + 일련)','Style Number','VARCHAR(20)','N','','UK','예: `MS26STS001`. 시즌 행을 잠그고 같은 접두어의 최대 일련번호 + 1로 발번 (컬럼 검토 M-9 B, 상품 결정 43 B 변경). UK가 중복을 최종 차단. URL에도 쓴다 (40 B). 재사용 금지.'),
-  ('STYLE_NM','스타일 상품명 (고객 화면 표시용)','Style Product Display Name','VARCHAR(200)','N','','','고객 화면에 보이는 상품 이름. 컬러별 표시 이름은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM` (컬럼 검토 PC-23 A).'),
+  ('STYLE_NM','스타일 상품명 (고객 화면 표시용)','Style Product Display Name','VARCHAR(67)','N','','','고객 화면에 보이는 상품 이름. 컬러별 표시 이름은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM` (컬럼 검토 PC-23 A).'),
   fk('BRAND_ID','브랜드 식별 번호','Brand Identifier','PRD_BRAND'),
   fk('SEASON_ID','시즌 식별 번호','Season Identifier','PRD_SEASON'),
   fk('CATEGORY_ID','관리 분류(소분류) 식별 번호','Small Category Identifier','PRD_CATEGORY',desc='소분류 행만 참조 (애플리케이션 검증).'),
@@ -206,7 +210,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  ]),
  ('청약철회 제한', [
   ('WITHDRAWAL_RESTRICTION_CD','청약철회 제한 사유 코드','Withdrawal Restriction Reason Code','VARCHAR(30)','N',"'NONE'",'CK (값 목록)','전자상거래법 17조 2항 사유 (상품 결정 33 B). 주문 때 스냅샷.'),
-  ('WITHDRAWAL_RESTRICTION_NOTICE_CN','청약철회 제한 고지 문구','Withdrawal Restriction Notice Content','VARCHAR(1000)','Y','','','17조 6항 사전 고지. 바뀌면 이전 문구는 `PRD_DISPLAY_CONTENT_HIST` (44 B).'),
+  ('WITHDRAWAL_RESTRICTION_NOTICE_CN','청약철회 제한 고지 문구','Withdrawal Restriction Notice Content','VARCHAR(334)','Y','','','17조 6항 사전 고지. 바뀌면 이전 문구는 `PRD_DISPLAY_CONTENT_HIST` (44 B).'),
  ]),
  ('배송', [
   ('DELIVERY_TYPE_CD','배송 유형 코드','Delivery Type Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','상품 결정 34 B.'),
@@ -242,15 +246,15 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
 table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과 1:1)', en='Product Style Detail Content (1:1 with Style)',
  desc=('스타일 1개당 1행. 상세 페이지·검색 색인이 읽는 콘텐츠: 상품정보제공고시·표시 정보, 상품 속성(필터), 상세 문구·검색 노출. 장바구니·주문이 매번 읽는 스타일 행에서 큰 JSON·문장을 빼려고 떼어 냈다 (컬럼 검토 PC-93 A, 지시 규칙 5 예외, 스타일 PK 공유). '
        '스타일 행을 만들 때 같은 트랜잭션에서 함께 만든다 (PC-104 A). 판매 중 상품의 수정안은 스타일 행의 `PENDING_REVISION_JSON`에 두고 승인되면 이 행에 반영한다 (PC-103 A). 이전 문구는 `PRD_DISPLAY_CONTENT_HIST`에 남긴다 (44 B).'),
- basis='컬럼 검토 PC-93~PC-104, 6 C, 7 C, 12 C, 13 B(M-4로 변경), 27 C(M-3으로 변경), 38 B(M-7로 변경), 40 B, 44 B, 46 B(M-2로 변경)', pk='스타일 PK 공유 (`STYLE_ID`가 PK 겸 FK, 시퀀스 없음, PC-93 A)', cache='-',
+ basis='컬럼 검토 PC-93~PC-104, 6 C, 7 C, 12 C, 13 B(M-4로 변경), 27 C(M-3으로 변경), 38 B(M-7로 변경), 40 B, 44 B, 46 B(M-2로 변경)', pk='스타일 PK 공유 (`STYLE_ID`가 PK 겸 FK, `AUTO_INCREMENT` 없음, PC-93 A)', cache='-',
  delete='스타일 행과 함께 (스타일을 물리 삭제할 수 있는 승인 전·참조 없는 경우에만 함께 지운다, 상품 결정 42 B)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   fk('STYLE_ID','콘텐츠 대상 스타일 식별 번호','Style Identifier','PRD_STYLE',extra='PK',desc='스타일 PK를 그대로 PK로 쓴다. 스타일 1개당 1행이 구조로 보장된다 (PC-93 A, PC-104 A).'),
  ]),
  ('상품정보제공고시·표시 정보', [
-  ('MANUFACTURER_NM','제조자 이름','Manufacturer Name','VARCHAR(200)','Y','','','판매 등록 전 필수 (애플리케이션 검증).'),
-  ('IMPORTER_NM','수입자 이름','Importer Name','VARCHAR(200)','Y','','','고시 (1)~(4) “수입품의 경우 수입자를 함께 표기”. 제조국에 `KR`이 아닌 나라가 있으면 필수 (애플리케이션 검사, 법률 검토 L14 B).'),
+  ('MANUFACTURER_NM','제조자 이름','Manufacturer Name','VARCHAR(67)','Y','','','판매 등록 전 필수 (애플리케이션 검증).'),
+  ('IMPORTER_NM','수입자 이름','Importer Name','VARCHAR(67)','Y','','','고시 (1)~(4) “수입품의 경우 수입자를 함께 표기”. 제조국에 `KR`이 아닌 나라가 있으면 필수 (애플리케이션 검사, 법률 검토 L14 B).'),
   ('MANUFACTURING_COUNTRY_JSON','제조국 목록 (ISO 3166-1 alpha-2)','Manufacturing Country List JSON','JSON','Y','','','예: `["CN","VN"]`. 생산 차수마다 제조국이 다를 수 있어 목록으로 두고 화면에는 “중국, 베트남 (입고 시기에 따라 다름)”처럼 표시 (대외무역법 33조④1호 오인 표시 금지, 법률 검토 L13 B). 값은 공통코드 `COUNTRY`(소유 `CMM`, 파일 적재, 컬럼 검토 PC-15 A). 코드 검사는 애플리케이션. 판매 등록 전 필수.'),
   ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 재고 입고 차수의 제조연월에서 배치로 계산 (법률 검토 L15 B). 입고 차수별 제조연월은 재고·창고 도메인에서 설계.'),
   ('ITEM_NOTICE_JSON','고시 항목 값','Product Information Notice Item JSON','JSON','Y','','','품목군(관리 분류)별 항목. 소재는 원단, 세탁 방법은 세탁 기호에서 만들 수 있다 (상품 결정 7 C).'),
@@ -274,12 +278,12 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
   ('DETAIL_ATTRIBUTE_JSON','상세 표시 속성 (복종별)','Detail Attribute JSON','JSON','Y','','','넥라인, 포켓 수, 단추 종류 등. 값 목록 검증은 애플리케이션 (상품 결정 6 C).'),
  ]),
  ('상세 문구·검색 노출', [
-  ('SUMMARY_DESC','상품 요약 설명','Style Summary Description','VARCHAR(1000)','Y','','','상품 결정 12 C.'),
-  ('DESIGNER_NOTE_CN','디자이너 노트','Designer Note Content','VARCHAR(2000)','Y','','',''),
-  ('STYLING_TIP_CN','스타일링 팁','Styling Tip Content','VARCHAR(2000)','Y','','',''),
+  ('SUMMARY_DESC','상품 요약 설명','Style Summary Description','VARCHAR(334)','Y','','','상품 결정 12 C.'),
+  ('DESIGNER_NOTE_CN','디자이너 노트','Designer Note Content','VARCHAR(667)','Y','','',''),
+  ('STYLING_TIP_CN','스타일링 팁','Styling Tip Content','VARCHAR(667)','Y','','',''),
   ('TAG_JSON','상품 태그 목록','Style Tag List JSON','JSON','Y','','','태그 이름 배열 (`#` 없이). 태그 검색·모아 보기는 검색 엔진, 표기 통일은 관리 화면 자동 완성 (컬럼 검토 M-7 C, 상품 결정 38 B 변경).'),
-  ('META_TITLE_NM','검색 노출 제목 (덮어쓰기)','Meta Title Override','VARCHAR(200)','Y','','','NULL이면 상품명으로 자동 생성 (상품 결정 40 B).'),
-  ('META_DESC','검색 노출 설명 (덮어쓰기)','Meta Description Override','VARCHAR(500)','Y','','','NULL이면 요약 설명으로 자동 생성.'),
+  ('META_TITLE_NM','검색 노출 제목 (덮어쓰기)','Meta Title Override','VARCHAR(67)','Y','','','NULL이면 상품명으로 자동 생성 (상품 결정 40 B).'),
+  ('META_DESC','검색 노출 설명 (덮어쓰기)','Meta Description Override','VARCHAR(167)','Y','','','NULL이면 요약 설명으로 자동 생성.'),
  ]),
  ('관리', [
   ('ROW_VERSION_NO','콘텐츠 행 수정 버전 번호','Style Content Row Version Number','BIGINT','N','0','CK (>= 0)','MD·검수자가 콘텐츠를 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 스타일 행 버전과 따로라 가격 배치와 부딪히지 않는다 (PC-102 A).'),
@@ -290,13 +294,13 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
 
 table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color',
  desc='스타일 × 컬러. 컬러별 사진·판매 상태·착용 정보의 단위이고, 회원 위시리스트·최근 본 상품이 이 행을 참조한다 (상품 결정 1 B).',
- basis='1 B, 9 B, 21 D, 26 B, 53 B', pk='대리 PK `SEQ_PRD_STYLE_COLOR`', cache=20, delete='상태 코드로 처리 (단종). 단종 때 위시리스트 행 물리 삭제 (상품 결정 42 세부 B)', part='없음', keep='-', ldel=False,
+ basis='1 B, 9 B, 21 D, 26 B, 53 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종). 단종 때 위시리스트 행 물리 삭제 (상품 결정 42 세부 B)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   ('STYLE_COLOR_ID','상품 스타일 컬러 고유 식별 번호','Product Style Color Unique Identifier',ID,'N','','PK','회원 도메인 FK 대상 (`MBR_WISHLIST_ITEM`, `MBR_RECENTLY_VIEWED_ITEM`).'),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',extra='UK1'),
   fk('COLOR_ID','컬러 식별 번호','Color Identifier','PRD_COLOR',extra='UK1'),
-  ('COLOR_DISPLAY_NM','컬러 화면 표시 이름','Color Display Name','VARCHAR(100)','N','','','예: 차콜 멜란지. 리뷰 스냅샷의 컬러명 (선행 결정 17).'),
+  ('COLOR_DISPLAY_NM','컬러 화면 표시 이름','Color Display Name','VARCHAR(34)','N','','','예: 차콜 멜란지. 리뷰 스냅샷의 컬러명 (선행 결정 17).'),
  ]),
  ('상태·표시', [
   ('SALE_STATUS_CD','컬러 판매 상태 코드','Color Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','상위(스타일)가 중지면 판매하지 않는다.'),
@@ -330,7 +334,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
 
 table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Product SKU (Color by Size, Stock Unit)',
  desc='재고 단위. 실제 생산하는 조합만 만든다 (상품 결정 22 B). 사이즈가 없는 상품은 `FREE` (47 A). 판매 상품만 담는다. 사은품·포장재·부자재는 재고·창고(WMS) 도메인에 둔다 (컬럼 검토 M-12 C).',
- basis='1 B, 2 C, 3 B, 8 B, 9 B, 22 B, 47 A, 52 C', pk='대리 PK `SEQ_PRD_SKU`', cache=20, delete='상태 코드로 처리. 단종 때 재입고 알림 신청 물리 삭제 (상품 결정 42)', part='없음', keep='-', ldel=False,
+ basis='1 B, 2 C, 3 B, 8 B, 9 B, 22 B, 47 A, 52 C', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리. 단종 때 재입고 알림 신청 물리 삭제 (상품 결정 42)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   ('SKU_ID','상품 SKU 고유 식별 번호','Product SKU Unique Identifier',ID,'N','','PK',''),
@@ -367,7 +371,7 @@ table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage
 
 table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and Video Media',
  desc='스타일 단위 미디어. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 `DETAIL` (12 C).',
- basis='11 C, 12 C, 44 B', pk='대리 PK `SEQ_PRD_STYLE_MEDIA`', cache=20, delete='논리 삭제 (설정). 파일 원본은 6개월 안에 지우지 않는다 (상품 결정 44 B)', part='없음', keep='-', ldel=True,
+ basis='11 C, 12 C, 44 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (설정). 파일 원본은 6개월 안에 지우지 않는다 (상품 결정 44 B)', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('STYLE_MEDIA_ID','스타일 미디어 고유 식별 번호','Style Media Unique Identifier',ID,'N','','PK',''),
@@ -377,7 +381,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
  ]),
  ('파일', [
   ('MEDIA_URL','미디어 파일 경로','Media File Path','VARCHAR(500)','N','','','저장소 상대 경로.'),
-  ('ALTERNATIVE_TEXT_CN','대체 텍스트','Alternative Text Content','VARCHAR(500)','Y','','','이미지형 상세는 필수 (애플리케이션 검증, 상품 결정 12 C).'),
+  ('ALTERNATIVE_TEXT_CN','대체 텍스트','Alternative Text Content','VARCHAR(167)','Y','','','이미지형 상세는 필수 (애플리케이션 검증, 상품 결정 12 C).'),
   ('VIDEO_PLAY_SECOND_VAL','영상 재생 시간 (초)','Video Play Time in Seconds','INT','Y','','CK (> 0)','영상만.'),
   ('VIDEO_THUMBNAIL_URL','영상 썸네일 경로','Video Thumbnail Path','VARCHAR(500)','Y','','','영상만.'),
   sort_sn('미디어', 'Media'),
@@ -389,15 +393,15 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
 # =========================================================== 6. 가격·판매 조건
 table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)', en='Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal)',
  desc='가격 변경 요청 1건 = 1행. 스타일 1개짜리 단건 변경이든 340개짜리 대량 변경이든 모두 요청 1건이고, 요청으로 생긴 가격 행은 `PRD_PRICE_HIST`에 있다 (요청은 이 테이블, 가격은 가격 이력). 단건·대량 여부는 대상 스타일 수(`TARGET_STYLE_CNT`)로 안다 (컬럼 검토 PC-55 재확인 A, PC-83 A). 예: “24 FW 시즌오프 1차 마크다운, 스타일 340개” 1행, “스타일 A 오류 정정” 1행. 최대 할인율을 넘는 행이 있는 요청만 결재를 거치고, 승인 전에는 스케줄러가 반영하지 않는다 (PC-48 재확인 A). 신규 스타일의 최초 가격(`INITIAL`)도 요청 1건이고 판매 등록 검수 승인과 별개다. 출시 할인으로 한도를 넘으면 결재 대상이다 (컬럼 검토 PC-74 A). 최초 가격 요청은 판매 등록 검수 승인 전에 승인·반영되어야 한다 (PC-75 A). 요청한 뒤에는 가격 행의 금액·시작 시각을 고칠 수 없고 철회만 할 수 있다. 바꾸려면 철회하고 새 요청을 만든다. 종료 시각 변경도 새 요청으로 하며, 새 종료 기준으로 한도를 다시 검사해 넘으면 결재를 받는다 (PC-71 A).',
- basis='32 B, 컬럼 검토 PC-48 B·재확인 A', pk='대리 PK `SEQ_PRD_PRICE_CHANGE_REQUEST`', cache=20, delete='삭제하지 않음 (원장 헤더). 요청 전체 철회는 철회 일시로 표시', part='없음', keep='삭제하지 않음 (가격 이력과 같음, PC-16 A)', ldel=False,
+ basis='32 B, 컬럼 검토 PC-48 B·재확인 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (원장 헤더). 요청 전체 철회는 철회 일시로 표시', part='없음', keep='삭제하지 않음 (가격 이력과 같음, PC-16 A)', ldel=False,
  cols=[
  ('식별', [
   ('PRICE_CHANGE_REQUEST_ID','가격 변경 요청 고유 식별 번호','Price Change Request Unique Identifier',ID,'N','','PK',''),
   ('PRICE_CHANGE_REQUEST_NO','가격 변경 요청 번호','Price Change Request Number','VARCHAR(30)','N','','UK','업무 키. 화면·문의에서 쓰는 번호 (상품 결정 32 B).'),
  ]),
  ('변경 내용', [
-  ('PRICE_CHANGE_TITLE_NM','가격 변경 요청 제목','Price Change Request Title','VARCHAR(200)','N','','','예: 24 FW 시즌오프 1차.'),
-  ('PRICE_CHANGE_DESC','가격 변경 요청 설명','Price Change Request Description','VARCHAR(2000)','Y','','','맥락 설명 (재고 소진 특가, 기획전 연계 등). 변경 사유는 헤더에 두지 않고 이력 행에만 둔다. 요청 목록을 사유로 거를 때는 이력 행을 조회한다 (컬럼 검토 PC-54 A).'),
+  ('PRICE_CHANGE_TITLE_NM','가격 변경 요청 제목','Price Change Request Title','VARCHAR(67)','N','','','예: 24 FW 시즌오프 1차.'),
+  ('PRICE_CHANGE_DESC','가격 변경 요청 설명','Price Change Request Description','VARCHAR(667)','Y','','','맥락 설명 (재고 소진 특가, 기획전 연계 등). 변경 사유는 헤더에 두지 않고 이력 행에만 둔다. 요청 목록을 사유로 거를 때는 이력 행을 조회한다 (컬럼 검토 PC-54 A).'),
   ('TARGET_STYLE_CNT','가격 변경 요청 대상 스타일 수','Price Change Request Target Style Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행에 들어 있는 서로 다른 스타일 수. 1이면 단건, 2 이상이면 대량 변경이다. 요청 목록의 단건·대량 필터와 결재 화면의 영향 규모 표시에 쓴다. 작성 중에는 저장 때마다 다시 계산하고 요청 완료 때 확정한다 (컬럼 검토 PC-83 A).'),
   ('TARGET_PRICE_ROW_CNT','가격 변경 요청 대상 가격 이력 행 수','Price Change Request Target Price History Row Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 `TARGET_STYLE_CNT`와 같다 (PC-83 A로 `TARGET_CNT`에서 이름 변경).'),
  ]),
@@ -416,7 +420,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   ('PRICE_CHANGE_APPROVAL_STATUS_CD','가격 변경 요청 결재 상태 코드','Price Change Request Approval Status Code','VARCHAR(20)','N',"'NOT_REQUIRED'",'CK (값 목록)','결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 `APPROVAL_REJECTED`, 철회 관리자 = 결재자). 결재 대기 중 가장 이른 적용 시작이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(`EXPIRED`)로 바꾸고 행을 철회한다 (사유 `APPROVAL_EXPIRED`, 철회 관리자 NULL) (컬럼 검토 PC-63 A).'),
   ('APPROVED_BY_ADMIN_ID','가격 변경 요청 결재 관리자 식별 번호','Price Change Request Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.'),
   ('APPROVAL_DECIDED_AT','가격 변경 요청 결재 처리 일시','Price Change Request Approval Decided At',TS,'Y','','',''),
-  ('APPROVAL_COMMENT_CN','가격 변경 요청 결재 의견','Price Change Request Approval Comment','VARCHAR(1000)','Y','','','반려면 필수(반려 사유), 승인이면 선택(조건부 승인 의견 등) (컬럼 검토 PC-72 A).'),
+  ('APPROVAL_COMMENT_CN','가격 변경 요청 결재 의견','Price Change Request Approval Comment','VARCHAR(334)','Y','','','반려면 필수(반려 사유), 승인이면 선택(조건부 승인 의견 등) (컬럼 검토 PC-72 A).'),
  ]),
  ('업로드 원본', [
   ('UPLOAD_FILE_URL','엑셀 업로드 원본 파일 경로','Upload Source File Path','VARCHAR(500)','Y','','','엑셀로 올린 요청이면 원본 파일의 저장소 상대 경로. NULL이면 화면 입력 또는 시스템. 오입력 사고 때 원본 확인용 (컬럼 검토 PC-73 A). 상품 미디어(`PRD_STYLE_MEDIA.MEDIA_URL`)와 같은 파일 저장소에 두고 분류어도 맞췄다 (PC-84 A로 `UPLOAD_FILE_PATH_VAL`에서 이름 변경). 파일은 가격 이력처럼 지우지 않는다. 개인정보가 없어 파기 의무가 없고, 가격 이력 행이 어떻게 만들어졌는지 보여 주는 보조 증빙이다 (PC-85 A).'),
@@ -426,7 +430,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   ('WITHDRAWN_AT','가격 변경 요청 전체 적용 전 철회 일시','Price Change Request Withdrawn Before Application At',TS,'Y','','','요청 전체를 거둬들인 사실. 아직 반영되지 않은 행만 철회되고, 각 행에 같은 철회 정보를 복사한다. 일부 행만 철회하면 이 컬럼은 바뀌지 않는다 (컬럼 검토 PC-57 D). “예약 취소”는 고객 예약 판매와 헷갈려 “적용 전 철회”로 바꿨다 (PC-57-1 A).'),
   ('WITHDRAWN_BY_ADMIN_ID','가격 변경 요청 전체 철회 관리자 식별 번호','Price Change Request Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}',''),
   ('PRICE_WITHDRAWAL_REASON_CD','가격 변경 요청 전체 철회 사유 코드','Price Change Request Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)','회원 탈퇴 사유(`WITHDRAWAL_REASON`)와 구분하려고 `PRICE_`를 붙였다.'),
-  ('PRICE_WITHDRAWAL_REASON_CN','가격 변경 요청 전체 철회 상세 사유','Price Change Request Withdrawal Reason Detail','VARCHAR(1000)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
+  ('PRICE_WITHDRAWAL_REASON_CN','가격 변경 요청 전체 철회 상세 사유','Price Change Request Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
  ]),
  ],
  check=['`APPROVAL_REQUIRED_YN = \'N\'` ⇔ `PRICE_CHANGE_APPROVAL_STATUS_CD = \'NOT_REQUIRED\'`',
@@ -442,7 +446,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
 
 table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추가 금액, 예약 포함)', en='Product Price History (List, Sale and SKU Extra Price, Including Reservations)',
  desc='가격 원장. 정가 행, 판매가 행, SKU 추가 금액 행 세 종류를 `PRICE_ROW_TYPE_CD`로 나눠 담는다 (컬럼 검토 PC-47 A, PC-60 D·재확인 A). 시점 가격은 실제 반영 시각(`APPLIED_AT`~`ENDED_AT`) 기준이다 (PC-67 C). 정가와 판매가를 다른 행으로 둬서, 따로 잡은 예약이 예약 당시의 정가를 복사해 나중에 정가를 되돌리는 일이 없다. 미래 적용 시작 일시로 예약하고, 시작 시각에 스케줄러가 스타일(정가, 판매가, 할인율, 최저가, 다음 예약)·컬러·SKU 캐시를 갱신한다 (상품 결정 8 B, 32 B, 컬럼 검토 PC-65 A, PC-76 A, PC-82 A). 할인 전 가격 표시와 표시·광고 기록의 근거라 모든 시점의 가격이 행으로 남도록 기간 공백을 두지 않는다 (PC-49 A). 같은 스타일에서 같은 적용 시작인 행(정가, 판매가, 컬러, SKU 추가 금액, 복귀 행)은 한 트랜잭션에서 함께 반영하고, 스타일·컬러·SKU 캐시는 마지막에 한 번 갱신한다. 따로 반영하면 중간에 “판매가 ≤ 정가” CHECK에 걸린다 (컬럼 검토 PC-77 A). 스타일을 출시 전 취소하면 미반영 행은 철회(사유 `PLAN_CHANGED`, 취소한 관리자)하고 이미 반영된 행은 `ENDED_AT`을 취소 시각으로 채운다 (PC-78 A).',
- basis='8 B, 32 B, 44 B, 컬럼 검토 PC-47~PC-53', pk='대리 PK `SEQ_PRD_PRICE_HIST`', cache=20, delete='삭제하지 않음 (원장). 시작 전 예약은 취소 일시로 표시', part='없음', keep='삭제하지 않음 (컬럼 검토 PC-16 A)', ldel=False,
+ basis='8 B, 32 B, 44 B, 컬럼 검토 PC-47~PC-53', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (원장). 시작 전 예약은 취소 일시로 표시', part='없음', keep='삭제하지 않음 (컬럼 검토 PC-16 A)', ldel=False,
  cols=[
  ('식별', [
   ('PRICE_HIST_ID','가격 이력 고유 식별 번호','Price History Unique Identifier',ID,'N','','PK',''),
@@ -474,7 +478,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
   ('WITHDRAWN_AT','적용 전 철회 일시','Withdrawn Before Application At',TS,'Y','','','관리자가 반영 전에 이 행을 거둬들인 시각 (입력 오류, 계획 변경, 할인 연장 때 복귀 행만 철회 등). 원장이라 지우지 않고 표시한다. 가격 변경 요청 전체 철회면 그 요청의 철회 정보를 복사한다 (PC-57 D, PC-57-1 A).'),
   ('WITHDRAWN_BY_ADMIN_ID','철회 관리자 식별 번호','Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).'),
   ('PRICE_WITHDRAWAL_REASON_CD','철회 사유 코드','Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)',''),
-  ('PRICE_WITHDRAWAL_REASON_CN','철회 상세 사유','Withdrawal Reason Detail','VARCHAR(1000)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
+  ('PRICE_WITHDRAWAL_REASON_CN','철회 상세 사유','Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
   fk('SUPERSEDED_BY_PRICE_HIST_ID','대체한 가격 이력 식별 번호','Superseding Price History Identifier','PRD_PRICE_HIST',null='Y',desc='다른 요청과 기간이 겹쳐 “기존 예약 철회”를 골랐을 때, 이 행을 대체한 새 행. 저장 전에 겹치는 스타일 목록을 보여 주고 MD가 스타일마다 “이번 요청에서 제외” 또는 “기존 예약 철회”를 고른다. 겹침 검사에는 결재 대기 행도 포함한다 (PC-58 A).'),
  ]),
  ],
@@ -491,7 +495,9 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
         '`APPLIED_AT`과 `WITHDRAWN_AT`은 동시에 NOT NULL일 수 없다 (반영된 행은 철회 불가)',
         '`ENDED_AT` NOT NULL이면 `APPLIED_AT` NOT NULL이고 `APPLIED_AT <= ENDED_AT` (PC-67 C)',
         '`APPLY_END_CHANGE_REQUEST_ID`와 `APPLY_END_CHANGED_AT`은 함께 NULL이거나 함께 NOT NULL (PC-71-1 A). `APPLY_END_CHANGE_REQUEST_ID` NOT NULL이면 `PRICE_ROW_TYPE_CD = \'SALE_PRICE\'`. `ORIGINAL_APPLY_END_AT` NOT NULL이면 `APPLY_END_CHANGE_REQUEST_ID` NOT NULL (처음에 종료 없이 고지했다가 종료를 정하면 처음 값이 NULL이라 한 방향만, PC-66 A, PC-71 A)'],
- idx=['UK `UK_PRD_PRICE_HIST_PCR_ID_STY_ID_SC_ID_SKU_ID_PRT_CD_APL_ST_AT` (원래 이름 `UK_PRD_PRICE_HIST_PRICE_CHANGE_REQUEST_ID_STYLE_ID_STYLE_COLOR_ID_SKU_ID_PRICE_ROW_TYPE_CD_APPLY_START_AT`, MY-6 A) (같은 건 안 중복 차단. 정가 행과 판매가 행이 같은 시각에 함께 생기므로 행 종류 포함 (PC-60 재확인 A). 같은 저장에서 만드는 복귀 행이 있어 적용 시작 일시를 포함, PC-53 A·PC-49 A)',
+ idx=['UK `UK_PRD_PRICE_HIST_PCR_ID_STY_ID_SC_ID_SKU_ID_PRT_CD_APL_ST_AT` (원래 이름 `UK_PRD_PRICE_HIST_PRICE_CHANGE_REQUEST_ID_STYLE_ID_STYLE_COLOR_ID_SKU_ID_PRICE_ROW_TYPE_CD_APPLY_START_AT`, MY-6 A): 함수 UK (`PRICE_CHANGE_REQUEST_ID`, `STYLE_ID`, `(COALESCE(STYLE_COLOR_ID, 0))`, `(COALESCE(SKU_ID, 0))`, `PRICE_ROW_TYPE_CD`, `APPLY_START_AT`). '
+      '모든 행에 컬러나 SKU 중 NULL인 칸이 있어 MySQL 일반 UK로는 아무 중복도 막지 못하므로 NULL을 0으로 바꿔 비교한다. ID는 `AUTO_INCREMENT`라 1부터여서 0과 겹치지 않는다 (PC-113 A, MY-8 A). '
+      '(같은 건 안 중복 차단. 정가 행과 판매가 행이 같은 시각에 함께 생기므로 행 종류 포함 (PC-60 재확인 A). 같은 저장에서 만드는 복귀 행이 있어 적용 시작 일시를 포함, PC-53 A·PC-49 A)',
       'IX `IX_PRD_PRICE_HIST_APPLY_START_AT_APPLIED_AT` (스케줄러가 전체에서 반영할 행 조회, PC-53 A)',
       'IX `IX_PRD_PRICE_HIST_STYLE_ID_PRICE_ROW_TYPE_CD_APPLIED_AT_ENDED_AT` (시점 가격 조회, PC-67 C)', 'IX `IX_PRD_PRICE_HIST_APPLY_END_CHANGE_REQUEST_ID` (FK)',
       'IX `IX_PRD_PRICE_HIST_STYLE_ID_PRICE_ROW_TYPE_CD_APPLY_START_AT`, `IX_PRD_PRICE_HIST_STYLE_COLOR_ID_APPLY_START_AT`, `IX_PRD_PRICE_HIST_SKU_ID_APPLY_START_AT` (종류별 기간 조회·겹침 검사, “그 시점 정가·판매가” 조회)',
@@ -500,7 +506,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
 # =========================================================== 7. 관계·검색
 table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증자료', en='Style Functional Claim and Substantiation',
  desc='“방수”, “냉감”처럼 사실에 관한 기능성 표시와 그 실증자료(시험성적서). 표시광고법 5조(실증 책임, 요청 시 제출), 고시 (1) 의류 1번 “기능성인 경우 성적서 또는 허가서” (법률 검토 L18 C). 성적서 파일은 상세 화면에 게시한다.',
- basis='법률 검토 L18 C', pk='대리 PK `SEQ_PRD_STYLE_FUNCTIONAL_CLAIM`', cache=20, delete='논리 삭제 (설정). 표시를 내려도 실증 근거로 행을 남긴다', part='없음', keep='[확인 필요: 실증자료 보관 기간]', ldel=True,
+ basis='법률 검토 L18 C', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (설정). 표시를 내려도 실증 근거로 행을 남긴다', part='없음', keep='[확인 필요: 실증자료 보관 기간]', ldel=True,
  cols=[
  ('식별', [
   ('STYLE_FUNCTIONAL_CLAIM_ID','스타일 기능성 표시 고유 식별 번호','Style Functional Claim Unique Identifier',ID,'N','','PK',''),
@@ -508,12 +514,12 @@ table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증�
   ('FUNCTIONAL_CLAIM_CD','기능성 표시 유형 코드','Functional Claim Type Code','VARCHAR(30)','N','','UK1, CK (값 목록)',''),
  ]),
  ('표시', [
-  ('CLAIM_TEXT_CN','기능성 표시 문구','Functional Claim Text Content','VARCHAR(500)','N','','','화면에 보이는 문구. 바꾸면 이전 문구는 표시 내용 이력에 남긴다 (상품 결정 44 B).'),
+  ('CLAIM_TEXT_CN','기능성 표시 문구','Functional Claim Text Content','VARCHAR(167)','N','','','화면에 보이는 문구. 바꾸면 이전 문구는 표시 내용 이력에 남긴다 (상품 결정 44 B).'),
   sort_sn('기능성 표시', 'Functional Claim'),
  ]),
  ('실증자료', [
   ('TEST_REPORT_FILE_URL','시험성적서 파일 경로','Test Report File Path','VARCHAR(500)','N','','','저장소 상대 경로. 고시 Ⅳ-2에 따라 문자로 읽을 수 있는 파일을 게시.'),
-  ('TEST_AGENCY_NM','시험 기관 이름','Test Agency Name','VARCHAR(200)','N','','','표시광고법 시행령 4조 (객관적 시험 방법).'),
+  ('TEST_AGENCY_NM','시험 기관 이름','Test Agency Name','VARCHAR(67)','N','','','표시광고법 시행령 4조 (객관적 시험 방법).'),
   ('TEST_REPORT_NO','시험성적서 번호','Test Report Number','VARCHAR(50)','Y','','',''),
   ('TEST_ISSUED_DT','시험성적서 발급 일자','Test Report Issued Date','DATE','N','','',''),
   ('TEST_TARGET_CD','시험 대상 구분 코드','Test Target Code','VARCHAR(20)','N',"'FINISHED_GOODS'",'CK (값 목록)','완제품 시험인지 원단 시험인지.'),
@@ -558,10 +564,14 @@ table(t='PRD_STYLE_RELATION', ko='스타일 연관 상품', en='Style Relation',
 
 table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='Product Search Index Outbox',
  desc='상품 변경 이벤트를 쌓고 배치가 외부 검색 엔진에 반영한다 (상품 결정 37 D, 37-1 A). 승인 전 스타일의 물리 삭제도 이벤트로 남긴다. 태그는 스타일 행의 JSON이라 스타일 수정 이벤트로 반영된다 (M-7 C). 동의어는 검색 엔진이 직접 관리한다 (M-8 B).',
- basis='37 D, 37-1 A, 37-2 B(M-8로 변경)', pk='대리 PK `SEQ_PRD_SEARCH_INDEX_OUTBOX`', cache=100, delete='로그: 파티션 제거 (선행 결정 4)', part='`CREATED_AT` 월 단위 INTERVAL', keep='처리 완료 후 3개월 (컬럼 검토 PC-19 C)', ldel=False,
+ basis='37 D, 37-1 A, 37-2 B(M-8로 변경)', pk='복합 PK (`SEARCH_INDEX_OUTBOX_ID` `AUTO_INCREMENT`, `CREATED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (PC-116 A, 회원 C-236 A)', cache='-',
+ delete='로그: 파티션 제거 (선행 결정 4)',
+ part=('월 단위 `RANGE COLUMNS` 파티션 (행 생성 일시 `CREATED_AT`). '
+        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고, 모든 행이 처리 완료 후 3개월이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PC-116 A, 회원 C-237 A·배송 DC-102 A와 같음)'),
+ keep='처리 완료 후 3개월 (컬럼 검토 PC-19 C)', ldel=False,
  cols=[
  ('식별', [
-  ('SEARCH_INDEX_OUTBOX_ID','검색 색인 이벤트 고유 식별 번호','Search Index Outbox Unique Identifier',ID,'N','','PK',''),
+  ('SEARCH_INDEX_OUTBOX_ID','검색 색인 이벤트 고유 식별 번호','Search Index Outbox Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`. PK 2번째 컬럼은 공통 컬럼 `CREATED_AT`(파티션 키)이다 (PC-116 A).'),
   ('STYLE_ID','대상 스타일 식별 번호','Target Style Identifier',ID,'N','','','FK 없음: 물리 삭제된 스타일의 삭제 이벤트도 남겨야 한다.'),
   ('SEARCH_INDEX_EVENT_TYPE_CD','색인 이벤트 유형 코드','Search Index Event Type Code','VARCHAR(10)','N','','CK (값 목록)',''),
  ]),
@@ -569,7 +579,7 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
   ('OUTBOX_PROCESS_STATUS_CD','아웃박스 처리 상태 코드','Outbox Process Status Code','VARCHAR(20)','N',"'PENDING'",'CK (값 목록)',''),
   ('RETRY_CNT','재시도 횟수','Retry Count','INT','N','0','CK (>= 0)',''),
   ('PROCESSED_AT','처리 완료 일시','Processed At',TS,'Y','','',''),
-  ('LAST_ERROR_CN','마지막 오류 내용','Last Error Content','VARCHAR(2000)','Y','','',''),
+  ('LAST_ERROR_CN','마지막 오류 내용','Last Error Content','VARCHAR(667)','Y','','',''),
  ]),
  ],
  idx=['IX `IX_PRD_SEARCH_INDEX_OUTBOX_OUTBOX_PROCESS_STATUS_CD_CREATED_AT` (미처리 추출)'])
@@ -577,7 +587,9 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
 # =========================================================== 8. 표시 기록·집계
 table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표시·광고 기록)', en='Product Display Content Version History',
  desc='전자상거래법 6조·시행령 6조의 표시·광고 기록 6개월 보존. 상세 문구, 고시, 철회 제한 고지, 대표 이미지 경로를 바꿀 때 이전 버전을 남긴다 (상품 결정 44 B). 공용 변경 로그에는 변경 사실만 남긴다 (16 B).',
- basis='44 B, 16 B', pk='대리 PK `SEQ_PRD_DISPLAY_CONTENT_HIST`', cache=20, delete='로그: 파티션 제거', part='`DISPLAY_END_AT` 월 단위 INTERVAL', keep='표시 종료 후 6개월', ldel=False,
+ basis='44 B, 16 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='행 단위 삭제: 매일 배치가 표시 종료 후 6개월이 지난 행을 나눠서 DELETE한다 (PC-114 B)',
+ part=('없음 (PC-114 B). MySQL 파티션 테이블은 FK를 걸 수 없어 스타일 FK를 지키려고 파티션을 두지 않는다. '
+       '행이 연 수만 건 수준이라 행 단위 삭제로 충분하다 (MY-7 A 예외, 회원 C-235 B·배송 DC-99 B와 같음)'), keep='표시 종료 후 6개월', ldel=False,
  cols=[
  ('식별', [
   ('DISPLAY_CONTENT_HIST_ID','표시 내용 이력 고유 식별 번호','Display Content History Unique Identifier',ID,'N','','PK',''),
@@ -588,14 +600,16 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
  ('이전 버전', [
   ('CONTENT_JSON','이전 표시 내용','Previous Display Content JSON','JSON','N','','','유형별 구조. 이미지는 경로만.'),
   ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','',''),
-  ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'N','','','파티션 키.'),
+  ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'N','','','매일 삭제 배치의 기준 (표시 종료 후 6개월, PC-114 B).'),
  ]),
  ],
- idx=['IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (LOCAL)'])
+ idx=['IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_DISPLAY_END_AT` (매일 삭제 배치, PC-114 B)'])
 
 table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sales Statistics',
- desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). Oracle 스케줄러가 채운다.',
- basis='39 D, 39-1 A', pk='복합 PK (SALES_DT, SKU_ID)', cache='-', delete='삭제하지 않음 (집계)', part='`SALES_DT` 월 단위 INTERVAL (조회 성능용)', keep='삭제하지 않음 (컬럼 검토 PC-18 C)', ldel=False,
+ desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). DB 배치(MySQL Event Scheduler)가 채운다 (MY-12 A).',
+ basis='39 D, 39-1 A', pk='복합 PK (SALES_DT, SKU_ID)', cache='-', delete='삭제하지 않음 (집계)', part=('없음 (PC-115 B). 지우지 않는 집계라 파티션 제거의 이점이 없고, PK (`SALES_DT`, `SKU_ID`)가 날짜 순이라 날짜 구간 조회는 PK 범위만 읽는다. '
+       'MySQL 파티션 테이블은 FK를 걸 수 없어 SKU FK를 지키려고 파티션을 두지 않는다 (MY-7 A 예외)'),
+ keep='삭제하지 않음 (컬럼 검토 PC-18 C)', ldel=False,
  cols=[
  ('식별', [
   ('SALES_DT','판매 일자','Sales Date','DATE','N','','PK',''),
@@ -613,7 +627,7 @@ table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sal
   ('AGGREGATED_AT','집계 일시','Aggregated At',TS,'N','','',''),
  ]),
  ],
- idx=['IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_SALES_DT` (LOCAL)'])
+ idx=['IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_SALES_DT`', 'IX `IX_PRD_SALES_DAILY_STAT_SKU_ID` (FK, PK가 `SALES_DT`로 시작해 SKU FK에 따로 둔다)'])
 
 # =========================================================== 10. 회원 도메인 추가 예정
 table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (SKU 단위)', en='Member Restock Notification Request (SKU Level)',

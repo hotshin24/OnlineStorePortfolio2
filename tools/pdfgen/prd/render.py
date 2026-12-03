@@ -103,16 +103,16 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>상품 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-109, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-117, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">상품 도메인 결정 1~53에서 나온 테이블 {len(T)}개다 (<code>PRD_</code> {nprd}개, 회원 도메인에 둘 <code>MBR_</code> {nmbr}개). '
         '회원 도메인과 달리 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
-         f'<li>모든 이름은 128바이트 이내. 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}바이트)' for t in longest) + '.</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK 테이블(스타일 사용 원단, 연관 상품, 일별 판매 집계, 회원 재입고 알림)은 시퀀스 없음.</li>'
+         f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
+         '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A). 복합 PK 테이블(스타일 사용 원단, 세트 구성, 연관 상품, 일별 판매 집계, 회원 재입고 알림)과 스타일 PK를 공유하는 상세 콘텐츠는 <code>AUTO_INCREMENT</code> 없음. 검색 색인 아웃박스는 파티션 키를 넣은 복합 PK (이벤트 ID, 생성 일시)다 (PC-116 A).</li>'
          '<li>2026-11-24 컬럼 검토(G-1, M-1~M-13)로 28개에서 16개로 줄였고, 법률 검토 L18 C로 기능성 표시 테이블을 더해 17개다. 혼용률·세탁 기호·실측·태그는 JSON 컬럼, 안전 인증·구매 수량 제한은 스타일 컬럼으로 합쳤고, 검수 결과는 <code>SYS_STATUS_HIST</code>, 검색 동의어는 검색 엔진, 비판매 품목은 재고·창고 도메인으로 옮겼으며, 품번 채번 테이블과 사이즈 추천 결과 테이블은 두지 않는다. 기록은 <code>상품_컬럼검토_결정.pdf</code>.</li>'
-         '<li>고빈도 시퀀스(CACHE 100) 후보는 <code>PRD_SEARCH_INDEX_OUTBOX</code> 하나. 나머지는 CACHE 20.</li>'
+         '<li>파티션은 검색 색인 아웃박스 하나만 둔다 (월 단위 <code>RANGE COLUMNS</code>, Event Scheduler가 3개월 앞서 추가, <code>MAXVALUE</code> 안전 파티션, PC-116 A). MySQL 파티션 테이블은 FK를 걸 수 없어 표시 내용 이력(PC-114 B)과 일별 판매 집계(PC-115 B)는 파티션을 없애고 FK를 지킨다 (MY-7 A).</li>'
          '<li>관리 분류(상품 결정 4), 브랜드(20), 시즌(10), 컬러(21), 원단(24)은 스타일이 1:N으로 참조하는 내부 기준 정보라 테이블로 둔다 (컬러·시즌은 컬럼 검토 M-10 A, M-11 A로 유지).</li>'
          '<li><code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 상품 결정 36-1에서 회원 도메인에 두기로 했다. 회원 테이블 이름 문서·컬럼정의서·ERD·정책명세에는 보완 지시가 있을 때 반영한다.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹 안은 중요도 순. 그룹 순서는 스타일·상세 콘텐츠만 중요도 순(8-C A, PC-100 A)이고 나머지는 업무 흐름 순이다(각 테이블 확정 검토 때 재정렬). 그룹 구성은 제안. DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
@@ -123,6 +123,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값을 미리 적어 두었다 (<code>공통코드_CMM_CODE_상품도메인.pdf</code>, 회원 그룹 재사용 값은 회원 문서의 ID).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시).<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 상품 도메인에는 행 단위로 파기하는 개인정보가 없어 개인정보 보유 4개 컬럼은 없다.<br>'
+        '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, PC-110 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), NULL이 들어가는 복합 UK는 <code>COALESCE</code> 함수 UK다(PC-112 A, PC-113 A).<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 판매 등록 전에 채우면 되는 컬럼은 NULL 허용으로 두고 단계 전환 때 애플리케이션이 검증한다.<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다 (코드 저장 방식 A, 2026-11-22).<br>'
         f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 상품 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안에서 2차에 쓰는 컬럼은 1차-4 A 기준으로 컬럼 검토 때 정하고, 지금은 모두 테이블 차수로 표시했다.<br>'
@@ -140,7 +141,7 @@ for i, t in enumerate(T, 1):
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
         ('설명', t['desc']), ('근거 결정', '상품 결정 ' + t['basis']),
-        ('PK·시퀀스', f"{t['pk']} · CACHE {t['cache']}"), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
+        ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
@@ -171,7 +172,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>상품 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-109, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-117, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('상품 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)
