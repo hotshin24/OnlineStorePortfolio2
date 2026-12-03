@@ -1,7 +1,9 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-105, DC-64~DC-83은 2026-12-02, DC-84~DC-105는 2026-12-03)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-122, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-122는 2026-12-04)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
+# 2026-12-04 DC-115~DC-122: 출고에 출발 전 취소(상태·요청·확정·사유), 종결 일시와 분실·혼합 종결 상태, 운송장 결과 수 캐시 4개, 배송지 버전(운송장 송장 배송지 버전), 출고 확정 무효, 예외 수동 처리, 상태 변경 일시를 더했다.
+# 2026-12-03 DC-106~DC-114: 출고 요청 상품에 재발송 근거, 포장 수량 합계, 결품 횟수·최근 결품, 취소 대기, 최근 줄 취소, 행 버전, 남은 출고 수량(가상)과 중복 줄 함수 UK 3개를 더했다.
 # 2026-12-03 DC-103 C·재확인 B, DC-104 A, DC-105 A: 출고 운송장 상품에 재발송 수량 캐시 2개, 반송 입고 수량, 미수령·훼손 원인 사고 FK를 더했다.
 # 2026-12-03 DC-97~DC-102 (DB 전환 MySQL 배송 적용): 한글 컬럼 23개 ÷ 3, 상태 이력 파티션 없앰(FK 유지), 추적 이벤트 파티션 키를 발생 일시로·운송장 FK 제거·함수 UK, 파티션 테이블 복합 PK.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
@@ -178,7 +180,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
 # =========================================================== 2. 출고 요청 상품
 table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대상과 수량)', en='Shipment Request Item',
  desc='출고 요청 1건 안의 대상 1개. 주문 상품, 주문 사은품, 클레임 상품(교환·수선 재발송) 중 하나를 가리키고, 실물은 SKU나 비판매 품목 중 하나다 (DC-5 A). 주문 1-5 A의 "주문 상품 단위"는 이 행으로 지켜진다.',
- basis='1-1 B, DC-5 A, DC-15 A, DC-23 A, 주문 1-5 A, 주문 4-4 A, 상품 M-12 C, DC-46 A~DC-48 B, DC-64 A, DC-67 A, DC-71 A, 주문 OC-139 A',
+ basis='1-1 B, DC-5 A, DC-15 A, DC-23 A, 주문 1-5 A, 주문 4-4 A, 상품 M-12 C, DC-46 A~DC-48 B, DC-64 A, DC-67 A, DC-71 A, DC-106 A~DC-114 재확인 A, 주문 OC-139 A',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 출고 요청과 함께 지운다',
  cols=[
@@ -204,6 +206,10 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
    '부모 요청의 `SOURCE_WAYBILL_ID`(반송·출고 누락)나 사고의 운송장과 같은 값인지는 애플리케이션이 검사한다.'),
   ('ORIGINAL_SHIPMENT_REQUEST_ITEM_ID','원래 출고 요청 상품 식별 번호','Original Shipment Request Item Identifier',ID,'Y','','복합 FK 2 → `DLV_WAYBILL_ITEM`',
    '재발송하는 원래 상품 행. 원래 행과 같은 대상인지, 재발송 수량 합계는 원래 운송장 상품의 재발송 수량 캐시 2개(`SHORTAGE_RESHIPPED_QTY`, `WHOLE_BOX_RESHIPPED_QTY`)와 그 CK가 막는다 (DC-47 B, DC-103 C·재확인 B). 창고 오류율을 상품 행 단위로 센다.'),
+  cd('RESHIP_BASIS_CD','재발송 근거 코드','Reshipment Basis Code','Y',n=30,
+     desc='이 재발송이 원래 박스의 무엇을 메우는지 등록할 때 고정한다: 미수령 보충 / 훼손 대체 / 박스 전체. 미수령 보충·훼손 대체는 원래 운송장 상품의 미수령·훼손 재발송 수량, 박스 전체는 박스 전체 재발송 수량 캐시를 늘리고, 재발송을 취소하면 같은 캐시를 줄인다. '
+          '등록 뒤 원래 운송장 상태가 바뀌어도 캐시를 정확히 되돌린다. 주문 상품 배송 완료 집계에서는 훼손 대체 줄만 뺀다 (DC-106 A). '
+          'CK: 출고 누락 재발송 = 미수령 보충, 반송 재발송 = 박스 전체, 사고 재발송 = 셋 중 하나(NOT NULL), 다른 원인 = NULL.'),
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.'),
@@ -212,17 +218,50 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
  ]),
  ('수량', [
   qty('REQUEST_QTY','요청 수량','Requested Quantity',d='',ck='CK (>= 1)'),
+  qty('PACKED_TOTAL_QTY','포장 수량 합계','Packed Total Quantity',
+      '송장이 취소되지 않은 운송장(출발 대기 포함)의 운송장 상품 `PACKED_QTY` 합계의 캐시. 운송장 상품 저장, 송장 취소, 출고 되돌림 트랜잭션에서 고친다. '
+      'CK 포장 수량 합계 + 결품 + 취소 + 취소 대기 <= 요청으로, 마지막 1벌을 두 박스에 담는 것을 박스를 저장할 때 막는다 (DC-111 A).'),
   qty('SHIPPED_QTY','출고 수량','Shipped Quantity',
       '출발한 출고(상태가 출발 대기가 아닌 출고)의 운송장 상품 `PACKED_QTY` 합계의 캐시. 출발 대기 출고의 수량은 창고 출발 트랜잭션에서 더한다 (DC-64 A). 송장이 취소된 운송장의 수량은 뺀다.'),
   qty('OUT_OF_STOCK_QTY','결품 수량','Out-of-Stock Quantity','공급 곤란 통지 대상 (전자상거래법 15조 2항).'),
+  qty('CANCEL_PENDING_QTY','창고 확인 대기 취소 수량','Cancellation Pending Warehouse Confirmation Quantity',
+      '창고 작업 중에 받은 줄 취소 중 WMS 작업 취소(선반 되돌림) 확인을 기다리는 수량. 확인되면 취소 수량으로 옮기고, 실패(이미 출발 등)하면 0으로 되돌린다. 이 수량은 박스에 담지 못한다 (DC-109 A, 재고 4-7 A).'),
   qty('CANCELED_QTY','취소 수량','Canceled Quantity','출고 전 취소된 수량.'),
+  ('REMAINING_SHIP_QTY','남은 출고 수량 (가상 컬럼)','Remaining Quantity to Ship (Virtual)','INT','Y','','가상 컬럼',
+   '`GENERATED ALWAYS AS (REQUEST_QTY - SHIPPED_QTY - OUT_OF_STOCK_QTY - CANCELED_QTY - CANCEL_PENDING_QTY) VIRTUAL`. 창고 화면 필터와 출고 완료 판정에 쓴다. 줄 처리 상태는 화면이 수량으로 계산한다 (DC-113 B).'),
  ]),
+ ('결품', [
+  qty('OUT_OF_STOCK_EVENT_CNT','결품 처리 횟수','Out-of-Stock Event Count',
+      '이 줄에서 결품을 확정한 횟수. 결품마다 결품 처리 키가 다르다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족·입고 무산은 재고가 쓰는 키(`WMS_COUNT:`, `PLAN_CANCEL:`). '
+      '같은 통지 재시도는 같은 키라 재고 해제 UK 위반으로 함께 롤백된다. 결제 환불 요청은 결품 처리 키마다 하나 (DC-107 A·재확인 A, 재고 IC-175 A·IC-187 A).'),
+  ('LAST_OUT_OF_STOCK_AT','최근 결품 확정 일시','Last Out-of-Stock Confirmed At',TS,'Y','','',
+   '이 줄에서 마지막으로 결품을 확정한 시각. 공급 곤란을 지체 없이 알렸는지 요청의 `SUPPLY_DIFFICULTY_NOTIFIED_AT`과 비교한다(전자상거래법 15조 2항). 결품 수량이 0이면 NULL, 1 이상이면 NOT NULL (CK) (DC-108 A).'),
+  cd('LAST_OUT_OF_STOCK_REASON_CD','최근 결품 사유 코드','Last Out-of-Stock Reason Code','Y',n=30,
+     desc='피킹 결품 / 실사 부족 / 입고 무산. 고객 안내 사유. 결품할 때마다 덮어쓰고 이전 값은 결품 처리 키별 재고 해제 이력에 남는다. 일시와 함께 NULL / NOT NULL (CK) (DC-108 A).'),
+ ]),
+ ('취소', [
+  ('CANCEL_PENDING_SINCE_AT','취소 대기 시작 일시','Cancellation Pending Since',TS,'Y','','',
+   '취소 대기 수량이 0에서 1 이상이 된 시각. 대기가 0이면 NULL, 1 이상이면 NOT NULL (CK). WMS 응답이 늦은 줄을 예외 수동 처리로 올리는 기준 (DC-109 A).'),
+  ('LAST_CANCELED_AT','최근 줄 취소 확정 일시','Last Item Cancellation Confirmed At',TS,'Y','','',
+   '이 줄의 취소 수량이 마지막으로 늘어난 시각. 취소 수량이 0이면 NULL, 1 이상이면 NOT NULL (CK). 요청 전체 취소 일시는 부모의 `CANCELED_AT` (DC-110 B).'),
+  cd('LAST_CANCEL_REASON_CD','최근 줄 취소 사유 코드','Last Item Cancellation Reason Code','Y',n=30,ck='CK (값 목록, 결품 제외)',
+     desc='부모 출고 요청 취소 사유 `SHIPMENT_REQUEST_CANCEL_REASON_CD`의 값 목록을 재사용한다(값 목록 CK를 함께 고친다). 결품은 줄에서는 결품 수량으로 남으므로 CK로 막는다. 일시와 함께 NULL / NOT NULL (CK) (DC-110 B).'),
+ ]),
+ ('동시 갱신', [rowver()]),
  ],
  idx=['FK `FK_DLV_SHIPMENT_REQUEST_ITEM_REQUEST_REASON` (`SHIPMENT_REQUEST_ID`, `REQUEST_REASON_CD`) → `DLV_SHIPMENT_REQUEST` UK (부모 값과 같게 보장, DC-5 A 후속 A)',
-      'FK `FK_DLV_SHIPMENT_REQUEST_ITEM_ORIGINAL` (`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`) → `DLV_WAYBILL_ITEM` PK (DC-47 B)', 'IX `SHIPMENT_REQUEST_ID` (FK), `SKU_ID` (FK), `ORDER_ITEM_ID`, `FREEBIE_ORDER_ID`, `CLAIM_ITEM_ID` (값 참조), (`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`) (FK)'],
+      'FK `FK_DLV_SHIPMENT_REQUEST_ITEM_ORIGINAL` (`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`) → `DLV_WAYBILL_ITEM` PK (DC-47 B)',
+      'UK 함수 인덱스 3개 (같은 요청 안 같은 대상·같은 원래 줄 중복 방지, DC-114 A·재확인 A): (`SHIPMENT_REQUEST_ID`, `ORDER_ITEM_ID`, `(COALESCE(ORIGINAL_SHIPMENT_REQUEST_ITEM_ID, 0))`), '
+      '(`SHIPMENT_REQUEST_ID`, `FREEBIE_ORDER_ID`, `(COALESCE(ORIGINAL_SHIPMENT_REQUEST_ITEM_ID, 0))`), (`SHIPMENT_REQUEST_ID`, `CLAIM_ITEM_ID`, `(COALESCE(ORIGINAL_SHIPMENT_REQUEST_ITEM_ID, 0))`). '
+      '대상이 NULL인 행은 걸리지 않는다. 원래 줄이 없으면 0이라 같은 대상 두 줄을 막고, 재발송은 원래 줄마다 한 줄을 허용한다(합포장 박스 전체 재발송)',
+      'IX `SHIPMENT_REQUEST_ID` (FK), `SKU_ID` (FK), `ORDER_ITEM_ID`, `FREEBIE_ORDER_ID`, `CLAIM_ITEM_ID` (값 참조), (`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`) (FK)'],
  check=['대상 3개(`ORDER_ITEM_ID`, `FREEBIE_ORDER_ID`, `CLAIM_ITEM_ID`): 원인이 비주문 출고이면 셋 다 NULL, 다른 원인이면 정확히 하나만 NOT NULL (선행 6, DC-40 A)',
         '실물 2개(`SKU_ID`, `FREEBIE_ITEM_ID`) 중 정확히 하나만 NOT NULL. `FREEBIE_ORDER_ID`가 NOT NULL이면 `FREEBIE_ITEM_ID` NOT NULL, `ORDER_ITEM_ID`가 NOT NULL이면 `SKU_ID` NOT NULL (DC-67 A)',
-        '`SHIPPED_QTY + OUT_OF_STOCK_QTY + CANCELED_QTY <= REQUEST_QTY`',
+        '`PACKED_TOTAL_QTY + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY <= REQUEST_QTY`, `SHIPPED_QTY <= PACKED_TOTAL_QTY` (DC-111 A, DC-109 A. 출고 수량은 포장 수량 합계에 들어 있어 따로 더하지 않는다)',
+        '`RESHIP_BASIS_CD`: 원인이 출고 누락 재발송이면 `SHORTAGE`, 반송 재발송이면 `WHOLE_BOX`, 사고 재발송이면 NOT NULL(값 셋 중 하나), 다른 원인이면 NULL (DC-106 A)',
+        '`OUT_OF_STOCK_QTY = 0`이면 `OUT_OF_STOCK_EVENT_CNT = 0`이고 `LAST_OUT_OF_STOCK_AT`, `LAST_OUT_OF_STOCK_REASON_CD`가 NULL. 1 이상이면 횟수 >= 1이고 두 컬럼 NOT NULL (DC-107 A, DC-108 A)',
+        '`CANCEL_PENDING_QTY = 0`이면 `CANCEL_PENDING_SINCE_AT` NULL, 1 이상이면 NOT NULL (DC-109 A)',
+        '`CANCELED_QTY = 0`이면 `LAST_CANCELED_AT`, `LAST_CANCEL_REASON_CD`가 NULL, 1 이상이면 둘 다 NOT NULL. `LAST_CANCEL_REASON_CD <> OUT_OF_STOCK` (NULL이면 통과) (DC-110 B)',
         '원인 × 대상 구분 `TARGET_TYPE_CD` (DC-5 A 후속 A, DC-48 B): 주문·출고 누락 재발송 = `ORDER_ITEM`·`ORDER_FREEBIE` / 교환·수선 재발송 = `CLAIM_ITEM` / 비주문 출고 = `NONE` / 사고·반송 재발송 = `NONE`이 아님 (원래 행과 같은 구분인지는 애플리케이션이 `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`로 검사)',
         '`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`: 둘 다 NULL이거나 둘 다 NOT NULL. 원인이 사고·반송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (DC-47 B)'])
 
@@ -230,8 +269,8 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
 table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en='Shipment',
  desc='창고에서 실제로 나간 단위 1건. 송장을 발급할 때 "출발 대기"로 만들고, 박스가 창고를 떠날 때 출고가 된다 (DC-64 A). 보낸 곳(받는 사람, 주소)과 일시를 한 번만 둔다 (1-1 B). 요청 1건이 출고 N건으로 나뉘거나(분할), '
       '수령인·주소·서비스 유형이 같은 요청 N건이 출고 1건으로 합쳐질 수 있다(합포장, DC-24 B). 요청과의 관계는 운송장 상품 → 요청 상품으로 이어지므로 요청 ID를 직접 두지 않는다. '
-      '회수는 회수 접수 `DLV_PICKUP`에 따로 둔다 (DC-84 재확인 B).',
- basis='1-1 B, 2-1 B(DC-84로 변경), DC-1 B, DC-6 A, DC-7 A, DC-24 B, DC-27 B, DC-28 A, DC-41 A, DC-64 A, DC-66 A, DC-68 A, DC-84 재확인 B, DC-91 A, 주문 OC-107 A, 전자상거래법 시행령 6조',
+      '회수는 회수 접수 `DLV_PICKUP`에 따로 둔다 (DC-84 재확인 B). 출발 전 취소·출고 확정 무효도 행을 지우지 않고 상태로 닫는다 (DC-115 A, DC-119 A).',
+ basis='1-1 B, 2-1 B(DC-84로 변경), DC-1 B, DC-6 A, DC-7 A, DC-24 B, DC-27 B, DC-28 A, DC-41 A, DC-64 A, DC-66 A, DC-68 A, DC-84 재확인 B, DC-91 A, DC-115 A~DC-122 A, 주문 OC-107 A, 주문 OC-224 C, 전자상거래법 시행령 6조',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, pii=True,
  keep=('개인정보: 주문(재발송이면 원래 주문)의 보유 사유·기산일·파기 예정일을 복사해 주문과 같은 날 NULL로 바꾼다. 주문 파기 예정일이 바뀌면 같은 트랜잭션에서 고친다. '
@@ -244,12 +283,42 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
  ]),
  ('상태·일시', [
   cd('SHIPMENT_STATUS_CD','출고 상태 코드 (운송장 상태 요약)','Shipment Status Code (Waybill Status Summary)',n=30,
-     desc='운송장 상태로부터 정한다. 다만 출발 대기 → 출고는 운송장이 아니라 창고 출발 확인이 바꾼다 (DC-64 A). 바뀔 때마다 상태 이력에 남긴다 (T-1 C). 회수 값은 회수 접수 상태 `PICKUP_STATUS_CD`로 옮겼다 (DC-91 A).'),
+     desc='운송장 결과 수 캐시로부터 정한다(DC-117 A): 유효 운송장이 모두 배송 완료면 배송 완료, 모두 반송 완료면 반송 완료, 모두 분실이면 분실, 모두 최종 결과인데 섞이면 혼합 종결 (DC-116 A). '
+          '다만 출발 대기 → 출고는 운송장이 아니라 창고 출발 확인이, 출발 전 취소·출고 확정 무효는 그 처리 트랜잭션이 바꾼다 (DC-64 A, DC-115 A, DC-119 A). 바뀔 때마다 상태 이력에 남긴다 (T-1 C). 회수 값은 회수 접수 상태 `PICKUP_STATUS_CD`로 옮겼다 (DC-91 A).'),
+  ('STATUS_CHANGED_AT','출고 상태 변경 일시','Shipment Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
+   '행을 만들 때와 상태가 바뀔 때마다 고친다. 출발 대기·일부 배송 완료 정체 목록과 예외 대상(출발 대기 정체)을 찾는 배치가 쓴다 (DC-121 A).'),
   ('SHIPPED_AT','출고 일시 (창고 출발)','Shipped At (Left Warehouse)',TS,'Y','','',
-   '상태가 출발 대기이면 NULL, 다른 상태이면 NOT NULL (CK, DC-64 A). 박스가 실제로 창고를 떠난 출발 트랜잭션에서 채우고, '
+   '상태가 출발 대기·출발 전 취소이면 NULL, 다른 상태이면 NOT NULL (CK, DC-64 A, DC-115 A). 출고 확정 무효이면 잘못 기록된 값을 그대로 남긴다 (DC-119 A). 박스가 실제로 창고를 떠난 출발 트랜잭션에서 채우고, '
    '같은 트랜잭션에서 요청 상품 출고 수량, 재고 확보 출고·현재고·원장 (재고 1-5 A), 주문 상품 `SHIPPED_AT` (주문 1-7 A)을 반영한다. 송장 발급 시각은 운송장 `INVOICE_ISSUED_AT`이다.'),
   ('DELIVERED_AT','배송 완료 일시 (마지막 운송장)','Delivered At (Last Waybill)',TS,'Y','','',
-   '출고의 모든 유효 운송장이 완료된 때. 출고 단위의 완료이고, 주문 상품의 배송 완료는 이 값이 아니라 주문 상품별 배송 완료 수량으로 정한다 (DC-68 A, 세부 4-8 변경).'),
+   '출고의 모든 유효 운송장이 완료된 때. 출고 단위의 완료이고, 주문 상품의 배송 완료는 이 값이 아니라 주문 상품별 배송 완료 수량으로 정한다 (DC-68 A, 세부 4-8 변경). 반송·분실이 섞여 종결되면 NULL이다 (DC-116 A).'),
+  ('CLOSED_AT','출고 종결 일시','Shipment Closed At',TS,'Y','','',
+   '유효 운송장이 모두 최종 결과(배송 완료·반송 완료·분실)가 된 때, 또는 출발 전 취소·출고 확정 무효가 확정된 때. 종결 상태(배송 완료, 반송 완료, 분실, 혼합 종결, 출발 전 취소, 출고 확정 무효)이면 NOT NULL, 다른 상태이면 NULL (CK). '
+   '사고 조사로 분실이 배송 완료로 정정되면 상태만 다시 계산하고 종결은 유지한다 (DC-116 A).'),
+ ]),
+ ('운송장 결과 수', [
+  ('VALID_WAYBILL_CNT','유효 운송장 수','Valid Waybill Count','INT','N','0','CK (>= 0)',
+   '송장이 취소되지 않은 운송장 수의 캐시. 운송장을 만들거나 송장을 취소하는 트랜잭션이 `수 = 수 ± 1`로 고친다. 출발 때 박스 수 대조에도 쓴다 (DC-117 A).'),
+  ('DELIVERED_WAYBILL_CNT','배송 완료 운송장 수','Delivered Waybill Count','INT','N','0','CK (>= 0)',
+   '유효 운송장 중 배송 완료 수의 캐시. 운송장 상태를 바꾸는 트랜잭션이 출고 행을 같은 트랜잭션에서 고쳐, 동시 이벤트도 행 잠금 순서로 맞는다 (DC-117 A).'),
+  ('RETURNED_WAYBILL_CNT','반송 완료 운송장 수','Returned Waybill Count','INT','N','0','CK (>= 0)','유효 운송장 중 반송 완료 수의 캐시 (DC-117 A).'),
+  ('LOST_WAYBILL_CNT','분실 운송장 수','Lost Waybill Count','INT','N','0','CK (>= 0)',
+   '유효 운송장 중 분실 수의 캐시. 사고 조사로 분실이 배송 완료로 정정되면 이 수 −1, 배송 완료 수 +1 (DC-117 A).'),
+ ]),
+ ('출발 전 취소', [
+  ('CANCEL_REQUESTED_AT','출발 전 취소 요청 일시','Pre-Dispatch Cancellation Requested At',TS,'Y','','',
+   '출발 대기 출고의 취소를 요청한 시각. NOT NULL이면 출발 확정을 막는다(출고 이후 상태이면 NULL, CK). 창고가 박스를 풀고 송장을 취소하면 취소를 확정하고, 이미 떠나 실패하면 비운다 (DC-115 A).'),
+  ('CANCELED_AT','출발 전 취소 확정 일시','Pre-Dispatch Cancellation Confirmed At',TS,'Y','','',
+   '유효 운송장이 모두 송장 취소된 뒤(애플리케이션 검사) 출고를 닫은 시각. 상태가 출발 전 취소이면 NOT NULL, 다른 상태이면 NULL (CK, DC-115 A).'),
+  cd('SHIPMENT_CANCEL_REASON_CD','출발 전 취소 사유 코드','Pre-Dispatch Cancellation Reason Code','Y',n=30,
+     desc='주문 취소 / 배송지 변경(합포장 출고에서 일부 주문만 바뀜, DC-122 A) / 출고 재구성 / 기타. 취소 요청 때 채우고, 요청 일시와 함께 NULL / NOT NULL (CK, DC-115 A).'),
+ ]),
+ ('출고 확정 무효', [
+  ('DISPATCH_VOIDED_AT','출고 확정 무효 일시','Dispatch Voided At',TS,'Y','','',
+   '출발로 확정했으나 박스가 하나도 나가지 않았고 그 박스로 보내지 않을 때 무효로 한 시각. 한 트랜잭션에서 운송장 송장 취소, 재고 출고 되돌림(`LEDGER_REV:`), 요청 상품 출고 수량·포장 수량 합계 −n, 주문 상품 출고 일시 정정, 종결 일시를 함께 처리한다. '
+   '택배사 집화 이벤트가 있으면 무효로 할 수 없다(애플리케이션 검사). 일부 박스만 남았으면 그 운송장만 같은 방식으로 되돌리고 출고 상태는 유지한다. 다음 집화에 그대로 떠나면 무효가 아니라 `SHIPPED_AT` 정정이다 (DC-119 A, 재고 IC-286 A).'),
+  cd('DISPATCH_VOID_REASON_CD','출고 확정 무효 사유 코드','Dispatch Void Reason Code','Y',n=30,
+     desc='상차 누락 / 잘못 확정 / 기타. 상태가 출고 확정 무효이면 무효 일시와 함께 NOT NULL, 다른 상태이면 둘 다 NULL (CK, DC-119 A).'),
  ]),
  ('고객 쪽 주소', [
   ('RECIPIENT_NM','수령인 이름','Recipient Name','VARCHAR(50)','Y','','',
@@ -261,6 +330,9 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
   ('LOT_NUMBER_ADDR','배송지 지번 주소','Delivery Lot Number Address','VARCHAR(100)','Y','','',''),
   ('DETAIL_ADDRESS_ENC','배송지 상세 주소 암호문','Delivery Detail Address Ciphertext','VARBINARY(229)','Y','','','평문 최대 200바이트.'),
   cd('DELIVERY_PLACE_CD','수령 장소 코드','Delivery Place Code','Y',desc='회원 코드 그룹을 함께 쓴다 (주문 5-6 A).'),
+  ('DELIVERY_ADDRESS_VER','출고 배송지 버전','Shipment Delivery Address Version','INT','N','1','CK (>= 1)',
+   '출발 전에 묶인 주문이 모두 같은 새 배송지로 바뀌면 수령인·연락처·주소를 덮어쓰고 1 올린다. 송장 배송지 버전(운송장 `LABEL_ADDRESS_VER`)이 이 값과 다른 유효 운송장이 있으면 출발을 막고 송장을 다시 받는다(DC-8 A 재발번) (DC-118 B). '
+   '합포장 출고에서 일부 주문만 바뀌면 덮어쓰지 않고 출발 전 취소(사유 배송지 변경) 뒤 주문별로 새 출고를 만든다 (DC-122 A).'),
   ('DELIVERY_REQUEST_ENC','배송 요청 사항 암호문','Delivery Request Note Ciphertext','VARBINARY(329)','Y','','',
    '평문 최대 300바이트. 주문 규칙(5-8 B)과 같은 시점(주문 상품이 모두 구매 확정되고 회수가 없을 때)에 NULL로 바꾼다 (DC-27 B). '
    '공동현관 출입 방법은 두지 않고, 택배사에 보낼 때 주문 값을 읽어 넘긴다 (DC-7 A).'),
@@ -275,12 +347,27 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
   fk('WAREHOUSE_ID','출고 창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','',
      '묶인 요청과 같다. 출고 센터만 쓴다 (DC-66 A).'),
  ]),
+ ('예외 수동 처리', [
+  cd('SHIPMENT_MANUAL_CHECK_REASON_CD','출고 예외 수동 처리 사유 코드','Shipment Exception Manual Handling Reason Code','Y',n=30,
+     desc='출발을 막았거나 오래 멈춘 출고 (DC-120 A, DC-76 B). 재고 창고·SKU 불일치 / 묶인 요청 보류 / 송장 배송지 버전 불일치 / 포장 확인 누락 / 출발 대기 정체 / 취소 확인 지연 / 기타. 다시 대상이 되면 덮어쓰고 이전 처리는 관리자 작업 로그에 남는다.'),
+  ('MANUAL_CHECK_FLAGGED_AT','예외 수동 처리 대상 표시 일시','Exception Manual Handling Flagged At',TS,'Y','','','사유 코드와 함께 채운다 (CK).'),
+  ('MANUAL_CHECK_RESOLVED_AT','예외 수동 처리 완료 일시','Exception Manual Handling Resolved At',TS,'Y','','',
+   'NULL이면 미처리 (표시 일시가 있을 때). 처리한 관리자와 내용은 관리자 작업 로그에 남긴다.'),
+ ]),
  ('동시 갱신', [rowver()]),
  ],
  idx=['IX `REMOTE_AREA_POSTCODE_ID`, `WAREHOUSE_ID` (FK, DC-66 A), (`SHIPMENT_STATUS_CD`, `SHIPPED_AT`)',
+      'IX (`SHIPMENT_STATUS_CD`, `STATUS_CHANGED_AT`) (정체 목록, DC-121 A)',
+      'IX `IX_DLV_SHIPMENT_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식, DC-120 A)',
       'IX `PII_RETENTION_END_DT` (파기 배치, 선행 7)'],
- check=['상태가 출발 대기이면 `SHIPPED_AT` NULL, 다른 상태이면 `SHIPPED_AT` NOT NULL (DC-64 A)',
+ check=['상태가 출발 대기·출발 전 취소이면 `SHIPPED_AT` NULL, 다른 상태이면 `SHIPPED_AT` NOT NULL (DC-64 A, DC-115 A)',
         '상태가 배송 완료이면 `DELIVERED_AT` NOT NULL',
+        '`CLOSED_AT`: 상태가 배송 완료·반송 완료·분실·혼합 종결·출발 전 취소·출고 확정 무효이면 NOT NULL, 다른 상태이면 NULL (DC-116 A)',
+        '운송장 결과 수: `DELIVERED_WAYBILL_CNT + RETURNED_WAYBILL_CNT + LOST_WAYBILL_CNT <= VALID_WAYBILL_CNT`. 상태가 배송 완료이면 배송 수 = 유효 수 > 0, 반송 완료이면 반송 수 = 유효 수 > 0, 분실이면 분실 수 = 유효 수 > 0, '
+        '혼합 종결이면 세 수 합 = 유효 수 > 0이고 셋 중 어느 것도 유효 수와 같지 않음, 출고·배송 중·일부 배송 완료·반송 중이면 세 수 합 < 유효 수 (DC-117 A, DC-116 A)',
+        '`CANCEL_REQUESTED_AT`, `SHIPMENT_CANCEL_REASON_CD`는 둘 다 NULL이거나 둘 다 NOT NULL. 상태가 출발 대기·출발 전 취소가 아니면 둘 다 NULL. 상태가 출발 전 취소이면 둘 다 NOT NULL이고 `CANCELED_AT` NOT NULL, 다른 상태이면 `CANCELED_AT` NULL (DC-115 A)',
+        '`DISPATCH_VOIDED_AT`, `DISPATCH_VOID_REASON_CD`: 상태가 출고 확정 무효이면 둘 다 NOT NULL, 다른 상태이면 둘 다 NULL (DC-119 A)',
+        '예외 수동 처리: 출고 요청과 같은 규칙 (DC-120 A)',
         '`REMOTE_AREA_CD = NONE`이면 `REMOTE_AREA_POSTCODE_ID` NULL, 다른 값이면 NOT NULL'])
 
 # =========================================================== 4. 운송장
@@ -294,6 +381,8 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
  ('식별', [
   ('WAYBILL_ID','운송장 고유 식별 번호','Waybill Unique Identifier',ID,'N','','PK',''),
   fk('SHIPMENT_ID','출고 식별 번호','Shipment Identifier','DLV_SHIPMENT'),
+  ('LABEL_ADDRESS_VER','송장 배송지 버전','Label Delivery Address Version','INT','N','','CK (>= 1)',
+   '송장을 발급할 때 출고 `DELIVERY_ADDRESS_VER`를 복사한다. 출발 때 유효 운송장이 모두 출고 버전과 같아야 한다. 다르면 출발을 막고(예외 사유 송장 배송지 버전 불일치) 재발번으로 새 버전 송장을 붙인다 (DC-118 B, DC-8 A).'),
   ('TRACKING_NO','운송장 번호 (송장번호)','Waybill Tracking Number','VARCHAR(30)','N','','UK',
    '단독 UK (선행 13). 포장할 때 택배사 API로 받는다 (T-6 A). 회수 송장은 회수 운송장의 단독 UK이고, 두 테이블 사이 중복은 애플리케이션이 발번 때 두 테이블을 조회해 막고 매일 검증 배치가 다시 본다 (DC-88 A). 택배사가 보존 기간(5년) 안에 번호를 다시 쓰지 않는다는 전제다 [확인 필요: 택배사 계약, 3-9 C].'),
   fk('EXTERNAL_VENDOR_ID','택배사 외부 업체 식별 번호','Courier External Vendor Identifier',VENDOR,'N','',
@@ -388,10 +477,10 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
  ]),
  ('수량', [
   qty('PACKED_QTY','담은 수량','Packed Quantity',
-      '요청 상품 `SHIPPED_QTY`는 출발한 출고의 유효 운송장의 이 값 합계다 (DC-64 A). 출발 대기 중 정정은 작업 중 값을 고치는 것이라 이력 컬럼을 두지 않고 관리자 작업 로그에 남긴다 (DC-78 B). '
+      '요청 상품 `SHIPPED_QTY`는 출발한 출고의 유효 운송장의 이 값 합계, `PACKED_TOTAL_QTY`는 출발 대기를 포함한 유효 운송장의 이 값 합계다 (DC-64 A, DC-111 A). 출발 대기 중 정정은 작업 중 값을 고치는 것이라 이력 컬럼을 두지 않고 관리자 작업 로그에 남긴다 (DC-78 B). '
       '출발 뒤에는 고치지 않는다. 받지 못한 수량은 확정 미수령 수량으로 따로 둔다 (DC-37 A).',d='',ck='CK (>= 1)'),
   ('NET_DELIVERED_QTY','실제 인도 수량 (가상 컬럼)','Net Delivered Quantity (Virtual)','INT','Y','','가상 컬럼',
-   '`GENERATED ALWAYS AS (PACKED_QTY - CONFIRMED_SHORTAGE_QTY) VIRTUAL`. 주문 상품 배송 완료 판정은 배송 완료 운송장의 이 값 합계다. 재발송 박스도 그대로 세고, 훼손 수량은 빼지 않는다 (DC-72 A, DC-68 A 변경).'),
+   '`GENERATED ALWAYS AS (PACKED_QTY - CONFIRMED_SHORTAGE_QTY) VIRTUAL`. 주문 상품 배송 완료 판정은 배송 완료 운송장의 이 값 합계다. 재발송 박스도 세되 재발송 근거가 훼손 대체인 줄은 빼고, 훼손 수량은 빼지 않는다 (DC-72 A, DC-106 A, DC-68 A 변경).'),
  ]),
  ('미수령·훼손 확정', [
   qty('CONFIRMED_SHORTAGE_QTY','확정 미수령 수량','Confirmed Shortage Quantity',
@@ -417,7 +506,7 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
       'CK `<= CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY`로 확정한 미수령·훼손보다 많이 보내는 것을 막는다 (DC-103 C).'),
   qty('WHOLE_BOX_RESHIPPED_QTY','박스 전체 재발송 수량','Whole Box Reshipped Quantity',
       '반송 재발송과 박스 전체 분실 사고 재발송 요청 상품의 수량 합계 캐시. 박스 전체 분실은 운송장 상태(분실)와 사고 행으로 정해져 줄별 미수령 확정을 하지 않는다. '
-      '어느 캐시에 셀지는 애플리케이션이 원래 운송장 상태를 보고 정한다: 반송 완료·분실이면 이 컬럼, 그 밖의 사고·출고 누락 재발송은 미수령·훼손 재발송 수량. '
+      '어느 캐시에 셀지는 재발송 요청 상품의 재발송 근거 코드가 정한다: 박스 전체이면 이 컬럼, 미수령 보충·훼손 대체이면 미수령·훼손 재발송 수량 (DC-106 A, DC-103 재확인 B를 바꿈). '
       'CK `<= PACKED_QTY`, 두 캐시의 합 `<= PACKED_QTY` (DC-103 재확인 B).'),
   ('RETURNED_QTY','반송 입고 수량','Returned-to-Warehouse Quantity',QTY,'Y','','CK (>= 0, <= `PACKED_QTY`)',
    '반송 완료된 박스에서 이 줄의 상품이 창고로 돌아온 수량. 반송이 아니면 NULL. 반송 완료 처리 때 담은 수량으로 채우고, WMS가 센 결과가 다르면 정정한다(정정 경위는 관리자 작업 로그). '
@@ -1044,7 +1133,8 @@ CODES = {
    ('OTHER','기타','Other','변경 사유 필수')),
  'SHIPMENT_REQUEST_CANCEL_REASON_CD': vals(
    ('ORDER_CANCELED','주문 취소','Order Canceled',''),('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn','교환·수선 재발송'),
-   ('OUT_OF_STOCK','결품','Out of Stock','공급 곤란 통지 (15조 2항). 요청 전량이 결품이면 이 사유로 요청을 취소한다 (DC-50 A)'),('OTHER','기타','Other','')),
+   ('OUT_OF_STOCK','결품','Out of Stock','공급 곤란 통지 (15조 2항). 요청 전량이 결품이면 이 사유로 요청을 취소한다 (DC-50 A). 요청 상품의 최근 줄 취소 사유에는 쓰지 않는다 (CK, DC-110 B)'),
+   ('RESHIP_WITHDRAWN','재발송 철회','Reshipment Withdrawn','고객이 상품을 찾는 등으로 사고·반송·출고 누락 재발송을 철회 (DC-110 B)'),('OTHER','기타','Other','')),
  'PICKUP_REQUEST_CANCEL_REASON_CD': vals(
    ('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn','고객이 반품·교환·수선을 철회'),('OTHER','기타','Other','내용은 관리자 작업 로그')),
  'LAST_PICKUP_FAIL_REASON_CD': vals(
@@ -1070,7 +1160,11 @@ CODES = {
    ('PARTIALLY_DELIVERED','일부 배송 완료','Partially Delivered','박스 여러 개 중 일부'),
    ('DELIVERED','배송 완료','Delivered',''),
    ('RETURNING','반송 중','Returning','수령 거절·주소 불명 (세부 2-8)'),
-   ('RETURNED','반송 완료','Returned','')),
+   ('RETURNED','반송 완료','Returned','유효 운송장이 모두 반송 완료 (DC-116 A)'),
+   ('LOST','분실','Lost','유효 운송장이 모두 분실 확정 (DC-116 A)'),
+   ('CLOSED_MIXED','혼합 종결','Closed with Mixed Results','유효 운송장이 모두 최종 결과(배송 완료·반송 완료·분실)인데 섞임. 예: 박스 A 배송 완료, 박스 B 반송 완료 (DC-116 A)'),
+   ('CANCELED_BEFORE_DISPATCH','출발 전 취소','Canceled before Dispatch','송장을 발급했으나 창고를 떠나기 전에 닫음. `SHIPPED_AT` NULL (DC-115 A)'),
+   ('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출발로 확정했으나 박스가 하나도 나가지 않음. 재고·요청·주문 출고 반영을 함께 되돌림 (DC-119 A)')),
  'PICKUP_STATUS_CD': vals(
    ('PICKUP_REQUESTED','회수 접수','Pickup Requested','출고 상태에서 옮김 (DC-91 A)'),
    ('PICKUP_FAILED','회수 실패','Pickup Failed','재접수는 새 회수 접수 (DC-22 A)'),
@@ -1127,8 +1221,26 @@ CODES = {
    ('NON_ORDER_DELIVERY','비주문 출고 (배송 완료 + 1년)','Non-Order Shipment Delivery','판매 거래가 아니라 공급 기록 5년 의무가 없다는 해석. 택배사 책임 1년에 맞춤 (DC-41 A) [확인 필요: 법무]')),
 }
 CODES['PICKUP_PLACE_CD'] = CODES['DELIVERY_PLACE_CD']  # 회수 장소: 회원 수령 장소 그룹 재사용 (DC-85 A)
+CODES['SHIPMENT_CANCEL_REASON_CD'] = vals(('ORDER_CANCELED','주문 취소','Order Canceled','묶인 주문 상품이 모두 취소됨 (DC-115 A)'),
+   ('ADDRESS_CHANGED','배송지 변경','Delivery Address Changed','합포장 출고에서 일부 주문만 배송지가 바뀜. 주문별로 새 출고 (DC-122 A). 모두 같은 새 주소면 취소하지 않고 배송지 버전을 올림 (DC-118 B)'),
+   ('SHIPMENT_REBUILT','출고 재구성','Shipment Rebuilt','합포장 해체, 박스 재구성 등 (DC-115 A)'),('OTHER','기타','Other',''))
+CODES['DISPATCH_VOID_REASON_CD'] = vals(('NOT_LOADED','상차 누락','Not Loaded','확정했으나 박스가 집화 차량에 실리지 않음 (DC-119 A)'),
+   ('WRONG_CONFIRM','잘못 확정','Wrong Confirmation','다른 출고를 잘못 확정함'),('OTHER','기타','Other',''))
+CODES['SHIPMENT_MANUAL_CHECK_REASON_CD'] = vals(('STOCK_MISMATCH','재고 창고·SKU 불일치','Stock Warehouse or SKU Mismatch','출발 전 확보 현재고 확인 실패 (DC-76 B)'),
+   ('REQUEST_HELD','묶인 요청 보류','Bundled Request on Hold','출발 트랜잭션이 묶인 출고 요청의 보류를 다시 확인해 막음 (DC-118 B)'),
+   ('LABEL_ADDRESS_MISMATCH','송장 배송지 버전 불일치','Label Address Version Mismatch','유효 운송장의 송장 배송지 버전이 출고와 다름 (DC-118 B)'),
+   ('PACK_NOT_VERIFIED','포장 확인 누락','Pack Not Verified','포장 확인을 채우지 않은 유효 운송장이 있음 (DC-77 B)'),
+   ('DISPATCH_STALLED','출발 대기 정체','Dispatch Stalled','출발 대기가 정책값 시간을 넘김 (DC-121 A)'),
+   ('CANCEL_STALLED','취소 확인 지연','Cancellation Confirmation Stalled','출발 전 취소 요청 뒤 창고 확인이 늦음 (DC-115 A)'),('OTHER','기타','Other',''))
+CODES['LAST_CANCEL_REASON_CD'] = CODES['SHIPMENT_REQUEST_CANCEL_REASON_CD']  # 최근 줄 취소 사유: 출고 요청 취소 사유 재사용 (DC-110 B)
+CODES['RESHIP_BASIS_CD'] = vals(('SHORTAGE','미수령 보충','Shortage Recovery','출고 누락·운송 중 일부 분실로 받지 못한 수량을 채움. 미수령·훼손 재발송 수량 캐시. 배송 완료 집계에 넣는다 (DC-106 A)'),
+   ('DAMAGE_REPLACEMENT','훼손 대체','Damage Replacement','받았지만 훼손된 상품을 대체. 미수령·훼손 재발송 수량 캐시. 이미 받은 수량이라 배송 완료 집계에서 뺀다 (DC-106 A)'),
+   ('WHOLE_BOX','박스 전체','Whole Box','반송 재발송, 박스 전체 분실 사고 재발송. 박스 전체 재발송 수량 캐시. 배송 완료 집계에 넣는다 (DC-106 A, DC-103 재확인 B)'))
+CODES['LAST_OUT_OF_STOCK_REASON_CD'] = vals(('PICKING_SHORTAGE','피킹 결품','Picking Shortage','피킹 때 실물이 없거나 불량. 결품 처리 키 `DLV_PICK:요청 상품 ID:WMS 결품 통지 번호` (DC-107 재확인 A)'),
+   ('STOCKTAKE_SHORTAGE','실사 부족','Stocktake Shortage','재고 실사로 부족이 확정됨. 결품 처리 키는 재고의 `WMS_COUNT:` 키 (재고 IC-187 A)'),
+   ('INBOUND_FAILED','입고 무산','Inbound Failed','기다리던 입고 예정이 취소·지연되어 기한 안에 공급할 수 없음 (DC-52 B). 결품 처리 키는 재고의 `PLAN_CANCEL:` 키'))
 # 다른 도메인의 코드 그룹을 그대로 쓰는 컬럼 (값 행 옆에 그룹을 적는다)
-REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)'}
+REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'LAST_CANCEL_REASON_CD': 'SHIPMENT_REQUEST_CANCEL_REASON_CD (배송)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)'}
 REUSE_NO_ROWS = {}
 # 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 접고 참조 행을 둔다 (결제 PYC-86 A, 지시 규칙 4). 재사용 그룹도 접는다.
 SAME_NAME_FOLD = True
