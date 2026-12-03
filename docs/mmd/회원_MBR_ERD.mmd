@@ -1,7 +1,7 @@
 ---
 title: 회원 도메인 (MBR) ERD
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-03). 단일 출처는 tools/pdfgen/cols/data.py
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-04). 단일 출처는 tools/pdfgen/cols/data.py
 %% 테이블 25개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
 %% 다른 도메인 테이블(ADM_USER, PRD_CATEGORY, PRD_PRICE_HIST, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
@@ -177,8 +177,8 @@ erDiagram
         VARCHAR(100) ROAD_ADDR "도로명 주소"
         VARBINARY(229) DETAIL_ADDRESS_ENC "상세 주소 암호문 · NULL 허용"
         VARCHAR(100) LOT_NUMBER_ADDR "지번 주소 · NULL 허용"
-        VARCHAR(2) SIDO_CD "시도 코드 (가상) · NULL 허용"
-        VARCHAR(5) SIGUNGU_CD "시군구 코드 (가상) · NULL 허용"
+        VARCHAR(2) SIDO_CD "시도 코드 (생성 컬럼) · NULL 허용"
+        VARCHAR(5) SIGUNGU_CD "시군구 코드 (생성 컬럼) · NULL 허용"
         VARCHAR(10) LEGAL_DONG_CD "법정동 코드 (평문)"
         VARCHAR(20) DELIVERY_PLACE_CD "수령 장소 코드"
         VARBINARY(329) DELIVERY_REQUEST_ENC "배송 요청 사항 암호문 · NULL 허용"

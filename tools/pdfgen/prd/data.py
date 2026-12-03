@@ -147,11 +147,12 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  desc=('기획부터 판매까지 한 행으로 추적하는 상품의 기본 단위 (상품 결정 1 B, 18 C). 품번은 기획 단계에서 발번한다. 발번 뒤에는 브랜드·시즌을 바꿀 수 없고, 관리 분류는 같은 중분류(같은 품번 복종 약어) 안의 소분류로만 옮길 수 있다 (애플리케이션 검사, 컬럼 검토 PC-22 A). 원가·생산 차수는 생산 도메인에 둔다 (17 C). 구매 수량 제한은 별도 테이블 대신 이 행에 둔다 (M-6). 세탁 기호, 안전 인증, 사이즈별 실측, 태그와 상품 속성·고시·상세 문구는 스타일 PK를 공유하는 1:1 콘텐츠 테이블 `PRD_STYLE_CONTENT`에 둔다 (컬럼 검토 M-2·M-3·M-4·M-7, PC-93 A). '
       '스타일 구성 유형(단품·묶음·세트)을 둔다 (PC-95 B). 그룹은 중요도 순으로 다시 짰다 (규칙 8-C A, PC-100 A, 순서는 제안).'),
  basis='컬럼 검토 PC-20~PC-30, PC-93~PC-104, 1 B, 2 C, 6 C, 7 C, 8 B, 9 B, 12 C, 13 B(M-4로 변경), 17 C, 18 C, 19 C(M-5로 변경), 25 A, 27 C(M-3으로 변경), 28 B, 29 C(M-6으로 변경), 30 B, 31 C, 33 B, 34 B, 35 A(재선택), 38 B(M-7로 변경), 39 D, 40 B, 41 C, 42 B, 43 B(M-9로 변경), 46 B(M-2로 변경), 53 B',
- pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종). 승인 전이고 참조가 없는 행만 물리 삭제 (상품 결정 42 B)', part='없음', keep='-', ldel=False,
+ pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종). 승인 전이고 참조가 없는 행만 물리 삭제 (상품 결정 42 B). 지우기 전에 품번을 `SYS_RESERVED_KEY`로 옮긴다 (PC-122 A)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별·분류', [  # 2026-11-24 사용자 지시: 식별과 분류 그룹을 하나로
   ('STYLE_ID','상품 스타일 고유 식별 번호','Product Style Unique Identifier',ID,'N','','PK',''),
-  ('STYLE_NO','품번 (브랜드 + 시즌 + 복종 + 일련)','Style Number','VARCHAR(20)','N','','UK','예: `MS26STS001`. 시즌 행을 잠그고 같은 접두어의 최대 일련번호 + 1로 발번 (컬럼 검토 M-9 B, 상품 결정 43 B 변경). UK가 중복을 최종 차단. URL에도 쓴다 (40 B). 재사용 금지.'),
+  ('STYLE_NO','품번 (브랜드 + 시즌 + 복종 + 일련)','Style Number','VARCHAR(20)','N','','UK','예: `MS26STS001`. 시즌 행을 잠그고 같은 접두어의 현재 스타일 품번과 `SYS_RESERVED_KEY`에 보관된 품번 중 최대 일련번호 + 1로 발번 (컬럼 검토 M-9 B, 상품 결정 43 B 변경, PC-122 A). UK가 중복을 최종 차단. URL에도 쓴다 (40 B). '
+   '재사용 금지: 승인 전 물리 삭제(상품 결정 42 B) 때 지우기 전에 품번을 `SYS_RESERVED_KEY`로 옮긴다 (선행 결정 4, PC-122 A).'),
   ('STYLE_NM','스타일 상품명 (고객 화면 표시용)','Style Product Display Name','VARCHAR(67)','N','','','고객 화면에 보이는 상품 이름. 컬러별 표시 이름은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM` (컬럼 검토 PC-23 A).'),
   fk('BRAND_ID','브랜드 식별 번호','Brand Identifier','PRD_BRAND'),
   fk('SEASON_ID','시즌 식별 번호','Season Identifier','PRD_SEASON'),
@@ -160,7 +161,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('STYLE_OPERATION_TYPE_CD','스타일 운영 구분 코드','Style Operation Type Code','VARCHAR(20)','N',"'SEASONAL'",'CK (값 목록)','상시, 시즌, 한정, 협업. 리오더 대상, 시즌오프 할인 대상, 재고 소진 목표, 생산 계획을 이 값으로 나눈다 (컬럼 검토 PC-20 A).'),
   fk('ORIGINAL_STYLE_ID','캐리오버 첫 세대 스타일 식별 번호','Original Style Identifier (First Carry-over Generation)','PRD_STYLE',null='Y',desc='시즌을 넘는 캐리오버로 새로 만든 스타일이면 첫 세대 스타일 ID, 첫 세대 자신이면 NULL (자기 참조). 바로 앞 세대는 연관 상품 `SUCCESSOR`가 기록하고, 이 컬럼은 전 세대를 한 번에 묶는 데 쓴다. 후속 상품 연결을 기록할 때 애플리케이션이 앞 세대의 값(NULL이면 앞 세대 ID)을 함께 넣는다 (컬럼 검토 PC-21 B, 상품 결정 23 C).'
        ' 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).'),
-  ('STYLE_COMPOSITION_TYPE_CD','스타일 구성 유형 코드','Style Composition Type Code','VARCHAR(20)','N',"'SINGLE'",'CK (값 목록), CK (테이블 수준)','단품, 같은 물건 묶음(2팩 등), 다른 물건 세트(상의+하의를 한 SKU로 생산·입고). 상품 결정 15 D의 등록 기준이다. 따로 고르는 셋업은 세트가 아니라 각각 단품으로 등록하고 프로모션의 함께 구매 할인을 붙인다 (컬럼 검토 PC-95 B). 재고 현재고의 재고 구성 유형이 같은 값을 복사해 쓰므로 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다 (재고 IC-379 A).'),
+  ('STYLE_COMPOSITION_TYPE_CD','스타일 구성 유형 코드','Style Composition Type Code','VARCHAR(20)','N',"'SINGLE'",'CK (값 목록), CK (테이블 수준)','단품, 멀티팩(같은 상품 여러 개, 2팩 등), 세트(서로 다른 구성품, 상의+하의를 한 SKU로 생산·입고). 상품 결정 15 D의 등록 기준이다. 따로 고르는 셋업은 세트가 아니라 각각 단품으로 등록하고 프로모션의 함께 구매 할인을 붙인다 (컬럼 검토 PC-95 B). 재고 현재고의 재고 구성 유형이 같은 값을 복사해 쓰므로 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다 (재고 IC-379 A).'),
   ('PIECE_QTY','구성품 수','Piece Quantity','INT','N','1','CK (테이블 수준)','단품이면 1, 묶음·세트면 2 이상 (PC-95 B). 묶음은 개당 가격 표시, 세트는 구성품별 소재·실측 고시(원단 구성품 순번, PC-96 A)에 쓴다. 세트를 낱개로 풀어 팔면 낱개 SKU는 세트 구성 `PRD_SET_COMPONENT`에 둔다 (PC-105 A).'),
  ]),
  ('단계·상태', [
@@ -260,7 +261,7 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
   ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 재고 입고 차수의 제조연월에서 배치로 계산 (법률 검토 L15 B). 입고 차수별 제조연월은 재고·창고 도메인에서 설계.'),
   ('ITEM_NOTICE_JSON','고시 항목 값','Product Information Notice Item JSON','JSON','Y','','','품목군(관리 분류)별 항목. 소재는 원단, 세탁 방법은 세탁 기호에서 만들 수 있다 (상품 결정 7 C).'),
   ('CARE_SYMBOL_JSON','세탁·취급 표시 기호 목록','Care Label Symbol List JSON','JSON','Y','','','세탁 기호 코드 배열, 배열 순서가 표시 순서. 코드는 공통코드 `CARE_SYMBOL` (컬럼 검토 M-2 B, 상품 결정 46 B 변경). 판매 등록 전 필수.'),
-  ('SIZE_MEASUREMENT_JSON','사이즈별 실측 (cm)','Size Measurement JSON','JSON','Y','','','예: `{"M":{"TOTAL_LENGTH":70,"CHEST_WIDTH":56},…}`. 키는 사이즈 코드와 측정 부위 코드 (공통코드 `MEASUREMENT_PART`). 사이즈 추천은 회원 체형과 이 값으로 화면에서 계산 (컬럼 검토 M-4 B·M-13 B, 상품 결정 13 B·51 B 변경). 다른 물건 세트는 맨 바깥 키를 구성품 순번(원단 `PIECE_SN`)으로 둔다. 예: `{"1":{"M":{…}},"2":{"M":{…}}}` (PC-96 A).'),
+  ('SIZE_MEASUREMENT_JSON','사이즈별 실측 (cm)','Size Measurement JSON','JSON','Y','','','예: `{"M":{"TOTAL_LENGTH":70,"CHEST_WIDTH":56},…}`. 키는 사이즈 코드와 측정 부위 코드 (공통코드 `MEASUREMENT_PART`). 사이즈 추천은 회원 체형과 이 값으로 화면에서 계산 (컬럼 검토 M-4 B·M-13 B, 상품 결정 13 B·51 B 변경). 세트는 맨 바깥 키를 구성품 순번(원단 `PIECE_SN`)으로 둔다. 예: `{"1":{"M":{…}},"2":{"M":{…}}}` (PC-96 A).'),
   ('CERTIFICATION_TYPE_CD','안전 인증 유형 코드','Safety Certification Type Code','VARCHAR(30)','Y','','CK (값 목록)','인증 대상이 아니면 NULL. 인증은 스타일당 1개 (컬럼 검토 M-3 B, 상품 결정 27 C 변경).'),
   ('CERTIFICATION_NO','안전 인증 번호','Safety Certification Number','VARCHAR(50)','Y','','',''),
   ('CERTIFICATION_VALID_END_DT','안전 인증 유효 종료 일자','Safety Certification Valid End Date','DATE','Y','','','공급자적합성확인처럼 기간이 없으면 NULL.'),
@@ -315,7 +316,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('SHIPMENT_EXPECTED_END_DT','출고 예정 마지막 일자','Shipment Expected End Date','DATE','Y','','','“12월 2주 차부터 순차 출고” 같은 범위 고지. NULL이거나 시작 일자와 같으면 하루 (PC-44 A).'),
  ]),
  ('가격 캐시', [
-  ('CURRENT_SALE_PRICE_AMT','컬러 현재 판매가 캐시 (원화)','Color Current Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','이 컬러에 실제 적용되는 판매가. 컬러 판매가 행이 있으면 그 값, 없으면 스타일 전체 판매가. 기획·생산 단계에서는 NULL. 주문 가격 = 이 값 + SKU 추가 금액 (컬럼 검토 PC-65 A). 컬러 중 최저값은 `PRD_STYLE.LOWEST_SALE_PRICE_AMT`로 캐시한다 (PC-76 A).'),
+  ('CURRENT_SALE_PRICE_AMT','컬러 현재 판매가 캐시 (원화)','Color Current Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','이 컬러에 실제 적용되는 판매가. 컬러 판매가 행이 있으면 그 값, 없으면 스타일 전체 판매가. 기획·생산 단계에서는 NULL. 주문 가격 = 이 값 + SKU 추가 금액 (컬럼 검토 PC-65 A). 컬러 판매가 행이 끝나면 스케줄러가 종료 시각에 그 시각의 스타일 전체 판매가로 바꾼다 (PC-119 A). 컬러 중 최저값은 `PRD_STYLE.LOWEST_SALE_PRICE_AMT`로 캐시한다 (PC-76 A).'),
   fk('CURRENT_PRICE_HIST_ID','컬러 현재 적용 판매가 이력 식별 번호','Color Current Applied Price History Identifier','PRD_PRICE_HIST',null='Y',desc='이 컬러에 지금 적용되는 판매가 행 (컬러 행 또는 스타일 전체 행). 컬러별 마크다운 차수(PC-37 B)를 이 행으로 읽는다. 컬러와 이력이 서로 참조해 DDL에서 이 FK는 두 테이블을 만든 뒤 추가한다 (PC-65 A).'),
  ]),
  ('모델 착용 정보', [
@@ -357,12 +358,12 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
 
 # =========================================================== 4. 상품 구성 정보
 table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage',
- desc='스타일 × 구성품 × 부위 × 원단 (상품 결정 24 D, 컬럼 검토 PC-96 A). 다른 물건 세트(상의+하의)는 구성품 순번으로 원단을 나눠 고시 소재를 구성품별로 만든다 (7 C).',
+ desc='스타일 × 구성품 × 부위 × 원단 (상품 결정 24 D, 컬럼 검토 PC-96 A). 세트(상의+하의)는 구성품 순번으로 원단을 나눠 고시 소재를 구성품별로 만든다 (7 C).',
  basis='24 D, PC-96 A', pk='복합 PK (STYLE_ID, PIECE_SN, FABRIC_PART_CD, FABRIC_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',extra='PK'),
-  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','INT','N','1','PK, CK (>= 1)','다른 물건 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)의 구성품 순번. 단품·묶음은 1 (PC-96 A). 스타일 구성품 수(`PIECE_QTY`) 이하인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다. 세트를 낱개로 풀 때 세트 구성 `PRD_SET_COMPONENT.PIECE_SN`이 같은 번호로 낱개 SKU를 가리킨다 (PC-105 A).'),
+  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','INT','N','1','PK, CK (>= 1)','세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)의 구성품 순번. 단품·묶음은 1 (PC-96 A). 스타일 구성품 수(`PIECE_QTY`) 이하인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다. 세트를 낱개로 풀 때 세트 구성 `PRD_SET_COMPONENT.PIECE_SN`이 같은 번호로 낱개 SKU를 가리킨다 (PC-105 A).'),
   ('FABRIC_PART_CD','원단 사용 부위 코드','Fabric Part Code','VARCHAR(20)','N','','PK, CK (값 목록)',''),
   fk('FABRIC_ID','원단 식별 번호','Fabric Identifier','PRD_FABRIC',extra='PK'),
  ]),
@@ -393,7 +394,8 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
 
 # =========================================================== 6. 가격·판매 조건
 table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)', en='Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal)',
- desc='가격 변경 요청 1건 = 1행. 스타일 1개짜리 단건 변경이든 340개짜리 대량 변경이든 모두 요청 1건이고, 요청으로 생긴 가격 행은 `PRD_PRICE_HIST`에 있다 (요청은 이 테이블, 가격은 가격 이력). 단건·대량 여부는 대상 스타일 수(`TARGET_STYLE_CNT`)로 안다 (컬럼 검토 PC-55 재확인 A, PC-83 A). 예: “24 FW 시즌오프 1차 마크다운, 스타일 340개” 1행, “스타일 A 오류 정정” 1행. 최대 할인율을 넘는 행이 있는 요청만 결재를 거치고, 승인 전에는 스케줄러가 반영하지 않는다 (PC-48 재확인 A). 신규 스타일의 최초 가격(`INITIAL`)도 요청 1건이고 판매 등록 검수 승인과 별개다. 출시 할인으로 한도를 넘으면 결재 대상이다 (컬럼 검토 PC-74 A). 최초 가격 요청은 판매 등록 검수 승인 전에 승인·반영되어야 한다 (PC-75 A). 요청한 뒤에는 가격 행의 금액·시작 시각을 고칠 수 없고 철회만 할 수 있다. 바꾸려면 철회하고 새 요청을 만든다. 종료 시각 변경도 새 요청으로 하며, 새 종료 기준으로 한도를 다시 검사해 넘으면 결재를 받는다 (PC-71 A).',
+ desc='가격 변경 요청 1건 = 1행. 스타일 1개짜리 단건 변경이든 340개짜리 대량 변경이든 모두 요청 1건이고, 요청으로 생긴 가격 행은 `PRD_PRICE_HIST`에 있다 (요청은 이 테이블, 가격은 가격 이력). 단건·대량 여부는 대상 스타일 수(`TARGET_STYLE_CNT`)로 안다 (컬럼 검토 PC-55 재확인 A, PC-83 A). 예: “24 FW 시즌오프 1차 마크다운, 스타일 340개” 1행, “스타일 A 오류 정정” 1행. 최대 할인율을 넘는 행이 있는 요청만 결재를 거치고, 승인 전에는 스케줄러가 반영하지 않는다 (PC-48 재확인 A). 신규 스타일의 최초 가격(`INITIAL`)도 요청 1건이고 판매 등록 검수 승인과 별개다. 출시 할인으로 한도를 넘으면 결재 대상이다 (컬럼 검토 PC-74 A). 최초 가격 요청은 판매 등록 검수 승인 전에 승인·반영되어야 한다 (PC-75 A). 요청한 뒤에는 가격 행의 금액·시작 시각을 고칠 수 없고 철회만 할 수 있다. 바꾸려면 철회하고 새 요청을 만든다. 종료 시각 변경도 새 요청으로 하며, 새 종료 기준으로 한도를 다시 검사해 넘으면 결재를 받는다 (PC-71 A). '
+      '복귀 행이 없는 컬러 판매가 행의 종료 변경은 하위 테이블 `PRD_PRICE_END_CHANGE`에 둔다 (PC-120 A).',
  basis='32 B, 컬럼 검토 PC-48 B·재확인 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (원장 헤더). 요청 전체 철회는 철회 일시로 표시', part='없음', keep='삭제하지 않음 (가격 이력과 같음, PC-16 A)', ldel=False,
  cols=[
  ('식별', [
@@ -403,8 +405,8 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
  ('변경 내용', [
   ('PRICE_CHANGE_TITLE_NM','가격 변경 요청 제목','Price Change Request Title','VARCHAR(67)','N','','','예: 24 FW 시즌오프 1차.'),
   ('PRICE_CHANGE_DESC','가격 변경 요청 설명','Price Change Request Description','VARCHAR(667)','Y','','','맥락 설명 (재고 소진 특가, 기획전 연계 등). 변경 사유는 헤더에 두지 않고 이력 행에만 둔다. 요청 목록을 사유로 거를 때는 이력 행을 조회한다 (컬럼 검토 PC-54 A).'),
-  ('TARGET_STYLE_CNT','가격 변경 요청 대상 스타일 수','Price Change Request Target Style Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행에 들어 있는 서로 다른 스타일 수. 1이면 단건, 2 이상이면 대량 변경이다. 요청 목록의 단건·대량 필터와 결재 화면의 영향 규모 표시에 쓴다. 작성 중에는 저장 때마다 다시 계산하고 요청 완료 때 확정한다 (컬럼 검토 PC-83 A).'),
-  ('TARGET_PRICE_ROW_CNT','가격 변경 요청 대상 가격 이력 행 수','Price Change Request Target Price History Row Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 `TARGET_STYLE_CNT`와 같다 (PC-83 A로 `TARGET_CNT`에서 이름 변경).'),
+  ('TARGET_STYLE_CNT','가격 변경 요청 대상 스타일 수','Price Change Request Target Style Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행과 종료 변경 행(`PRD_PRICE_END_CHANGE`, PC-120 A)에 들어 있는 서로 다른 스타일 수. 1이면 단건, 2 이상이면 대량 변경이다. 요청 목록의 단건·대량 필터와 결재 화면의 영향 규모 표시에 쓴다. 작성 중에는 저장 때마다 다시 계산하고 요청 완료 때 확정한다 (컬럼 검토 PC-83 A).'),
+  ('TARGET_PRICE_ROW_CNT','가격 변경 요청 대상 가격 이력 행 수','Price Change Request Target Price History Row Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두)와 종료 변경 행(`PRD_PRICE_END_CHANGE`) 수의 합. 컬러 특가 연장만 있는 요청도 0이 아니다 (PC-120 A). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 `TARGET_STYLE_CNT`와 같다 (PC-83 A로 `TARGET_CNT`에서 이름 변경).'),
  ]),
  ('요청', [
   ('REQUESTED_BY_ADMIN_ID','가격 변경 요청 관리자 식별 번호','Price Change Requesting Administrator Identifier',ID,'N','',f'FK → {ADM}',''),
@@ -412,7 +414,8 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   ('REQUESTED_AT','가격 변경 요청 일시','Price Change Request Requested At',TS,'Y','','','요청 완료로 바꾼 시각. 작성 중이면 NULL (PC-69 A).'),
  ]),
  ('결재 근거', [
-  ('MAX_REQUESTED_DISCOUNT_RT','요청 안 최대 할인율 (%)','Maximum Requested Discount Rate','INT','Y','','CK (0~99)','요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율 (컬럼 검토 PC-70 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A).'),
+  ('MAX_REQUESTED_DISCOUNT_RT','요청 안 최대 할인율 (%)','Maximum Requested Discount Rate','INT','Y','','CK (0~100)','요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율 (컬럼 검토 PC-70 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A). '
+   '판매가가 정가의 1% 미만이면(정가 100,000원, 판매가 500원 = 99.5%) 올림 값이 100이라 이 컬럼만 0~100이다. 정책 한도(`MAX_DISCOUNT_RT`, 0~99)와 결재 판단식은 그대로다 (PC-123 A).'),
   ('OVER_LIMIT_STYLE_CNT','할인 한도 초과 스타일 수','Discount Limit Exceeded Style Count','INT','Y','','CK (>= 0)','요청 완료 때 계산. 이 요청의 판매가 행(스타일 전체, 컬러) 중 하나라도 스타일별 할인 한도(없으면 기본 한도)를 넘는 스타일 수. 대상 스타일 수(`TARGET_STYLE_CNT`)와 단위가 같아 결재 화면에 “340개 중 12개 한도 초과”처럼 보인다. 한 스타일 안에서 몇 개 컬러가 넘었는지는 가격 이력 행을 조회한다 (PC-70 A, 컬럼 검토 PC-86 A로 `OVER_LIMIT_ROW_CNT` 판매가 행 수에서 변경). 초과 판단은 정확한 값 기준 (`PRD_STYLE.MAX_DISCOUNT_RT` 설명, PC-81 A).'),
   ('REQUEST_DEFAULT_MAX_DISCOUNT_RT','요청 당시 기본 최대 할인율 (%)','Default Maximum Discount Rate at Request','INT','Y','','CK (0~99)','요청 완료 때 정책값 `PRODUCT_POLICY.MAX_DISCOUNT_RATE_DEFAULT`를 복사. 한도가 나중에 바뀌어도 결재가 필요했던 근거가 남는다 (PC-70 A).'),
  ]),
@@ -462,9 +465,15 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
   ('SALE_PRICE_AMT','판매가 (원화)','Sale Price Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','판매가 행에서만 필수 (CHECK). “판매가 ≤ 그 시점 정가”는 행이 달라 CHECK로 걸 수 없어 저장 때 애플리케이션이 검사한다. 정가를 내리는 예약을 저장할 때도 그 뒤 판매가 행이 새 정가보다 높으면 거부한다 (PC-5 A 변경, PC-60 재확인 A).'),
   ('EXTRA_PRICE_AMT','SKU 추가 금액 (원화)','SKU Extra Price Amount (KRW)',AMT,'Y','','CK (>= 0, 10원 단위)','SKU 추가 금액 행에서만 필수 (CHECK). 적용 시각에 `PRD_SKU.EXTRA_PRICE_AMT` 캐시를 갱신한다 (PC-47 A).'),
   ('APPLY_START_AT','적용 시작 일시','Apply Start At',TS,'N','','UK1','미래 값이면 예약.'),
-  ('APPLY_END_AT','적용 종료 일시','Apply End At',TS,'Y','','','NULL이면 같은 종류의 다음 행까지. 판매가 행에만 넣을 수 있다 (정가 행은 기간 한정이 없다, CHECK). 값을 넣으면 그 시각부터 시작하는 판매가 복귀 행(사유 `RESTORE`)을 같은 저장에서 함께 만들고, 공백이 생기면 저장을 거부한다 (PC-49 A). 기간 겹침과 공백은 행 종류별로, 대상 단위(스타일 전체, 컬러, SKU)마다 스타일 행을 잠그고 검사한다. 컬러 판매가 행은 종료 뒤 스타일 전체 판매가로 돌아가므로 공백 검사 대상이 아니다 (PC-65 A) (인덱스로는 막을 수 없음, PC-60 재확인 A). 아직 끝나지 않은 판매가 행은 이 값만 바꿀 수 있다 (할인 연장·조기 종료, 컬러 예외 조기 종료). 원장 원칙의 유일한 예외이고, 처음 고지한 값은 `ORIGINAL_APPLY_END_AT`에, 변경 요청은 `APPLY_END_CHANGE_REQUEST_ID`에 남긴다. 변경은 새 가격 변경 요청으로 하고 한도를 넘으면 결재를 받는다 (PC-71 A). 복귀 행은 기존 것을 철회하고 새 종료 시각으로 같은 저장에서 다시 만든다 (PC-66 A).'),
+  ('APPLY_END_AT','적용 종료 일시','Apply End At',TS,'Y','','','NULL이면 같은 종류의 다음 행까지. 판매가 행에만 넣을 수 있다 (정가 행은 기간 한정이 없다, CHECK). 스타일 전체 판매가 행에 값을 넣으면 그 시각부터 시작하는 판매가 복귀 행(사유 `RESTORE`)을 같은 저장에서 함께 만들고, 공백이 생기면 저장을 거부한다 (PC-49 A). '
+    '컬러 판매가 행에는 복귀 행을 만들지 않는다. 종료 시각이 되면 스케줄러가 한 트랜잭션에서 이 행의 `ENDED_AT`을 채우고, 컬러 가격 캐시(`PRD_STYLE_COLOR`의 `CURRENT_SALE_PRICE_AMT`, `CURRENT_PRICE_HIST_ID`)를 그 시각에 유효한 스타일 전체 판매가 행으로 바꾸며, 스타일 최저가 캐시를 다시 계산한다. '
+    '그 사이 스타일 판매가가 바뀌었으면 바뀐 값을 따른다 (PC-119 A, PC-65 A). '
+    '기간 겹침과 공백은 행 종류별로, 대상 단위(스타일 전체, 컬러, SKU)마다 스타일 행을 잠그고 검사한다. 컬러 판매가 행은 종료 뒤 스타일 전체 판매가로 돌아가므로 공백 검사 대상이 아니다 (PC-65 A) (인덱스로는 막을 수 없음, PC-60 재확인 A). 아직 끝나지 않은 판매가 행은 이 값만 바꿀 수 있다 (할인 연장·조기 종료, 컬러 예외 조기 종료). 원장 원칙의 유일한 예외이고, 처음 고지한 값은 `ORIGINAL_APPLY_END_AT`에, 변경 요청은 `APPLY_END_CHANGE_REQUEST_ID`에 남긴다. '
+    '변경은 새 가격 변경 요청으로 하고 한도를 넘으면 결재를 받는다 (PC-71 A). 스타일 전체 판매가 행의 복귀 행은 기존 것을 철회하고 새 종료 시각으로 같은 저장에서 다시 만든다 (PC-66 A). '
+    '컬러 판매가 행은 복귀 행이 없어, 요청의 종료 변경 행(`PRD_PRICE_END_CHANGE`)에 대상 행과 변경 전·후 종료 일시를 두고 승인 뒤 반영한다 (PC-120 A).'),
   ('ORIGINAL_APPLY_END_AT','처음 고지한 적용 종료 일시','Originally Announced Apply End At',TS,'Y','','','종료 시각을 처음 바꿀 때 바꾸기 전 값을 복사한다. 여러 번 바꿔도 처음 값만 둔다 (중간 값은 데이터 변경 감사 로그). NULL이면 처음에는 종료 없이 고지했거나 바꾼 적이 없다. “12/7까지 고지 → 12/14로 연장” 같은 표시·광고 증빙 (PC-66 A).'),
-  fk('APPLY_END_CHANGE_REQUEST_ID','종료 변경 근거 가격 변경 요청 식별 번호','Apply End Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',null='Y',desc='마지막으로 종료 시각을 바꾼 요청. 변경 일시·요청자·결재는 그 요청에 있다. 그 요청이 만든 새 복귀 행도 같은 요청에 속한다. 결재가 필요한 종료 변경은 승인 뒤에 이 행에 반영한다 (컬럼 검토 PC-71 A, PC-66 A의 변경 일시·변경 관리자 컬럼을 대체).'),
+  fk('APPLY_END_CHANGE_REQUEST_ID','종료 변경 근거 가격 변경 요청 식별 번호','Apply End Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',null='Y',desc='마지막으로 종료 시각을 바꾼 요청. 변경 일시·요청자·결재는 그 요청에 있다. 그 요청이 만든 새 복귀 행도 같은 요청에 속한다. 결재가 필요한 종료 변경은 승인 뒤에 이 행에 반영한다 (컬럼 검토 PC-71 A, PC-66 A의 변경 일시·변경 관리자 컬럼을 대체). '
+       '컬러 판매가 행은 그 요청의 종료 변경 행(`PRD_PRICE_END_CHANGE`)이 어느 시각으로 바꾸는지 가진다 (PC-120 A).'),
   ('APPLY_END_CHANGED_AT','적용 종료 일시 변경 일시','Apply End Changed At',TS,'Y','','','종료 시각을 실제로 바꾼 시각 (결재가 필요하면 승인 뒤 반영한 시각). 여러 번 바꾸면 마지막 값. 변경 관리자는 근거 요청의 요청 관리자로 읽는다 (컬럼 검토 PC-71-1 A).'),
  ]),
  ('변경 정보', [
@@ -477,7 +486,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
  ]),
  ('반영·종료·철회', [
   ('APPLIED_AT','캐시 반영 일시','Cache Applied At',TS,'Y','','','스케줄러가 실제로 캐시에 반영한 시각. 적용 시작이 지났는데 NULL이고 철회되지 않았으며 작성 중·결재 대기가 아닌 요청의 행은 반영 실패로 감시한다 (PC-63 A, PC-69 A, 문구 PC-82 A). 실제 화면 반영 시각 증빙 (PC-50 A). 시점 가격은 예정 시각이 아니라 이 실제 반영 시각 기준이다 (PC-67).'),
-  ('ENDED_AT','실제 종료 일시','Actually Ended At',TS,'Y','','','이 행이 실제로 끝난 시각. 같은 대상·같은 종류의 다음 행이 반영될 때 그 반영 시각으로 채운다. 컬러 판매가 행이 종료 시각에 이르러 스타일 전체 판매가로 돌아갈 때는 스케줄러가 그 시각에 채운다. NULL이면 아직 적용 중이거나 반영 전. 시점 가격 조회: `APPLIED_AT <= t AND (ENDED_AT IS NULL OR t < ENDED_AT)` (컬럼 검토 PC-67 C).'),
+  ('ENDED_AT','실제 종료 일시','Actually Ended At',TS,'Y','','','이 행이 실제로 끝난 시각. 같은 대상·같은 종류의 다음 행이 반영될 때 그 반영 시각으로 채운다. 컬러 판매가 행이 종료 시각에 이르러 스타일 전체 판매가로 돌아갈 때는 스케줄러가 그 시각에 채우고, 같은 트랜잭션에서 컬러 가격 캐시를 바꾼다 (PC-119 A). NULL이면 아직 적용 중이거나 반영 전. 시점 가격 조회: `APPLIED_AT <= t AND (ENDED_AT IS NULL OR t < ENDED_AT)` (컬럼 검토 PC-67 C).'),
   ('WITHDRAWN_AT','적용 전 철회 일시','Withdrawn Before Application At',TS,'Y','','','관리자가 반영 전에 이 행을 거둬들인 시각 (입력 오류, 계획 변경, 할인 연장 때 복귀 행만 철회 등). 원장이라 지우지 않고 표시한다. 가격 변경 요청 전체 철회면 그 요청의 철회 정보를 복사한다 (PC-57 D, PC-57-1 A).'),
   ('WITHDRAWN_BY_ADMIN_ID','철회 관리자 식별 번호','Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).'),
   ('PRICE_WITHDRAWAL_REASON_CD','철회 사유 코드','Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)',''),
@@ -506,6 +515,31 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
       'IX `IX_PRD_PRICE_HIST_STYLE_ID_PRICE_ROW_TYPE_CD_APPLY_START_AT`, `IX_PRD_PRICE_HIST_STYLE_COLOR_ID_APPLY_START_AT`, `IX_PRD_PRICE_HIST_SKU_ID_APPLY_START_AT` (종류별 기간 조회·겹침 검사, “그 시점 정가·판매가” 조회)',
       'IX `IX_PRD_PRICE_HIST_CORRECTED_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_PREVIOUS_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_ID`, `IX_PRD_PRICE_HIST_SUPERSEDED_BY_PRICE_HIST_ID` (FK)'])
 
+table(t='PRD_PRICE_END_CHANGE', ko='가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상)', en='Price Apply End Change (Color Special Price Extension and Early End)',
+ desc='가격 변경 요청 안에서 컬러 판매가 행의 종료 일시를 바꾸는 행 1개 = 1행 (컬럼 검토 PC-120 A). 스타일 전체 판매가 행은 새 복귀 행(적용 시작 = 새 종료 일시)이 변경 내용을 가지지만, 컬러 판매가 행은 복귀 행이 없어(PC-119 A) 결재 대기 중 "어느 행을 언제로" 바꾸는지 여기에 둔다. '
+      '예: 네이비 특가(11-07 종료)를 11-14로 연장하는 요청이 한도를 넘어 결재 대기면 이 행이 대상 행과 11-07 → 11-14를 가진다. 컬러 30개를 함께 연장하면 요청 1건에 이 행 30개다. '
+      '반영(결재 불필요면 요청 완료 때, 결재가 필요하면 승인 뒤)은 스타일 행을 잠근 뒤 한 트랜잭션에서 대상 행의 지금 종료 일시가 변경 전 값과 같은지(`<=>`, NULL끼리 같음) 확인하고, 다르거나 대상 행이 이미 끝났거나 철회됐으면 반영하지 않는다(늦게 승인된 요청이 앞서 반영된 변경을 덮어쓰지 않게). '
+      '같으면 대상 행의 `APPLY_END_AT`, `ORIGINAL_APPLY_END_AT`(처음 바꿀 때만), `APPLY_END_CHANGE_REQUEST_ID`, `APPLY_END_CHANGED_AT`과 이 행의 반영 일시를 함께 쓴다 (PC-71 A, PC-66 A). '
+      '반영하지 못한 행을 관리자에게 어떻게 알리고 요청을 어떻게 끝낼지는 [제안: 관리자 알림 뒤 요청 철회, 새 요청으로 다시].',
+ basis='32 B, 컬럼 검토 PC-65 A, PC-66 A, PC-71 A, PC-119 A, PC-120 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (가격 변경 요청의 하위 행, 원장과 같음)', part='없음', keep='삭제하지 않음 (가격 이력과 같음, PC-16 A)', ldel=False,
+ cols=[
+ ('식별', [
+  ('PRICE_END_CHANGE_ID','가격 종료 변경 고유 식별 번호','Price Apply End Change Unique Identifier',ID,'N','','PK','`AUTO_INCREMENT`.'),
+  fk('PRICE_CHANGE_REQUEST_ID','가격 변경 요청 식별 번호','Price Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',extra='UK1',desc='이 종료 변경을 담은 요청. 철회·반려·결재 기한 경과는 요청 행이 가진다 (PC-57-1 A, PC-63 A).'),
+  fk('PRICE_HIST_ID','대상 가격 이력 식별 번호','Target Price History Identifier','PRD_PRICE_HIST',extra='UK1',desc='종료 일시를 바꿀 컬러 판매가 행(`PRICE_ROW_TYPE_CD = SALE_PRICE`, `STYLE_COLOR_ID` NOT NULL). 끝나지 않았고 철회되지 않은 행이어야 한다. 테이블을 넘는 조건이라 애플리케이션이 요청 완료 때와 반영 때 검사한다 (PC-120 A).'),
+ ]),
+ ('변경 내용', [
+  ('BEFORE_APPLY_END_AT','변경 전 적용 종료 일시','Apply End At Before Change',TS,'Y','','','요청 완료 때 대상 행의 `APPLY_END_AT`을 복사한다. NULL이면 처음에 종료 없이 고지한 행이다. 반영 때 대상 행의 지금 값과 다르면 반영하지 않는다 (PC-120 A).'),
+  ('AFTER_APPLY_END_AT','변경 후 적용 종료 일시','Apply End At After Change',TS,'N','','','연장이면 변경 전보다 늦고, 조기 종료면 이르다. 한도 검사는 이 값 기준으로 다시 한다 (PC-71 A).'),
+ ]),
+ ('반영', [
+  ('APPLIED_AT','종료 변경 반영 일시','Apply End Change Applied At',TS,'Y','','','대상 행에 반영한 시각. 대상 행의 `APPLY_END_CHANGED_AT`과 같은 값이다. NULL이면 반영 전이거나, 변경 전 값이 달라 반영하지 않았다.'),
+ ]),
+ ],
+ check=['`BEFORE_APPLY_END_AT <> AFTER_APPLY_END_AT` (`BEFORE_APPLY_END_AT`가 NULL이면 통과)'],
+ idx=['UK `UK_PRD_PRICE_END_CHANGE_PRICE_CHANGE_REQUEST_ID_PRICE_HIST_ID` (한 요청 안에서 같은 행을 두 번 바꾸지 않음)',
+      'IX `IX_PRD_PRICE_END_CHANGE_PRICE_HIST_ID` (FK, 대상 행의 종료 변경 이력 조회)'])
+
 # =========================================================== 7. 관계·검색
 table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증자료', en='Style Functional Claim and Substantiation',
  desc='“방수”, “냉감”처럼 사실에 관한 기능성 표시와 그 실증자료(시험성적서). 표시광고법 5조(실증 책임, 요청 시 제출), 고시 (1) 의류 1번 “기능성인 경우 성적서 또는 허가서” (법률 검토 L18 C). 성적서 파일은 상세 화면에 게시한다.',
@@ -531,12 +565,14 @@ table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증�
  idx=['UK `UK_PRD_STYLE_FUNCTIONAL_CLAIM_STYLE_ID_FUNCTIONAL_CLAIM_CD`'])
 
 table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU, 세트 풀기 기준)', en='Set Component (Set SKU to Single Component SKU, Set Breakdown Basis)',
- desc='한 SKU로 생산·입고한 다른 물건 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적는다 (컬럼 검토 PC-105 A). '
+ desc='한 SKU로 생산·입고한 세트(`PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET`)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적는다 (컬럼 검토 PC-105 A). '
       '세트는 여전히 SKU 하나로 입고·판매·재고 집계하고(상품 결정 15 D 유지), 운영자가 푼 수량만큼 한 거래에서 세트 SKU 재고를 줄이고 구성 SKU 재고를 늘린다(재고 원장 세트 풀기 출고·입고, 재고 IC-373 A). 풀어 둔 낱개 짝을 다시 세트로 묶는 되묶기도 이 행으로 수량을 맞춘다(재고 IC-377 B). '
       '풀기·되묶기 원장에 한 번이라도 쓴 행은 고치거나 지우지 못한다(애플리케이션, 재고 IC-378 C). 구성이 바뀌면 새 세트 SKU를 만든다. '
       '구성 SKU는 별도 단품 스타일(`SINGLE`)의 SKU다 (PC-106 A). 예: 코튼 파자마 세트 네이비 M → 상의 네이비 M × 1, 하의 네이비 M × 1. '
+      '구성이 다 등록됐는지: 풀기·되묶기 트랜잭션은 먼저 세트 SKU 행(`PRD_SKU`)을 `SELECT … FOR UPDATE`로 잠그고, 그 세트의 구성 행에 구성품 순번 1~`PIECE_QTY`가 모두 있는지 확인해 하나라도 없으면 거부한다. '
+      '구성 행을 넣거나 고칠 때도 같은 세트 SKU 행을 먼저 잠근다. 매일 검증 배치가 구성이 덜 된 세트 SKU를 목록으로 낸다 (PC-121 A). 구성 수량 합계가 아니라 순번으로 보는 것은 같은 구성품이 2개인 세트(상의 1 + 레깅스 2)가 있어서다. '
       '세트 페이지의 낱개 구매 링크와 낱개 페이지의 세트 구매 링크도 이 행에서 찾는다 (PC-109 A, 연관 상품 관계 유형을 더하지 않음). 따로 생산하는 셋업은 대상이 아니다(단품 + 함께 구매 할인, 15 D).',
- basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
+ basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A, PC-121 A', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID)', cache='-', delete='물리 삭제 (단순 매핑)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   ('SET_SKU_ID','세트 SKU 식별 번호','Set SKU Identifier',ID,'N','','PK, FK → `PRD_SKU`','풀리는 세트 SKU. 역할 이름 FK (같은 테이블 두 번 참조). 그 스타일의 구성 유형이 `SET`인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다 (PC-107 A).'),
@@ -544,7 +580,7 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
  ]),
  ('구성', [
   ('COMPONENT_QTY','세트 1개당 구성 수량','Component Quantity per Set','INT','N','1','CK (>= 1)','세트 1개를 풀 때 늘어나는 이 낱개 SKU 수량. 예: 상의 1, 하의 1.'),
-  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','INT','N','','CK (>= 1), UK1','이 낱개가 세트의 몇 번째 구성품인지. 원단 매핑 `PRD_STYLE_FABRIC.PIECE_SN`과 같은 번호다 (1 = 상의, PC-96 A, PC-107 A). 세트 스타일 구성품 수(`PIECE_QTY`) 이하인지는 애플리케이션이 검사한다. 원단 매핑은 2차라 1차에는 번호만 맞춰 둔다.'),
+  ('PIECE_SN','세트 구성품 순번','Set Piece Sequence Number','INT','N','','CK (>= 1), UK1','이 낱개가 세트의 몇 번째 구성품인지. 원단 매핑 `PRD_STYLE_FABRIC.PIECE_SN`과 같은 번호다 (1 = 상의, PC-96 A, PC-107 A). 세트 스타일 구성품 수(`PIECE_QTY`) 이하인지는 애플리케이션이 검사한다. 풀기·되묶기 전에는 1~`PIECE_QTY`가 빠짐없이 있어야 한다 (PC-121 A). 원단 매핑은 2차라 1차에는 번호만 맞춰 둔다.'),
  ]),
  ],
  check=['`SET_SKU_ID <> COMPONENT_SKU_ID`'],
@@ -651,7 +687,7 @@ table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
  ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
- ('가격', ['PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST']),
+ ('가격', ['PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_END_CHANGE']),  # PC-120 A: 종료 변경 행은 요청 뒤
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
  ('표시 기록·집계', ['PRD_DISPLAY_CONTENT_HIST', 'PRD_SALES_DAILY_STAT']),
  ('기준 정보', ['PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'PRD_FABRIC']),
@@ -665,7 +701,7 @@ def vals(*xs):
 
 LEVEL3 = lambda a, b, c: vals(*a)
 CODES = {
- 'STYLE_COMPOSITION_TYPE_CD': vals(('SINGLE','단품','Single','구성품 수 1'),('MULTI_PACK','같은 물건 묶음','Multi Pack','2팩 등. 구성품 수 2 이상, 개당 가격 표시'),('SET','다른 물건 세트','Set','상의+하의를 한 SKU로 생산·입고. 구성품 수 2 이상, 구성품별 소재·실측 고시 (PC-96 A)')),  # PC-95 B
+ 'STYLE_COMPOSITION_TYPE_CD': vals(('SINGLE','단품','Single','구성품 수 1'),('MULTI_PACK','멀티팩','Multi Pack','같은 상품 여러 개. 2팩 등. 구성품 수 2 이상, 개당 가격 표시 (이름 PC-125 A)'),('SET','세트','Set','서로 다른 구성품 (이름 PC-125 A). 상의+하의를 한 SKU로 생산·입고. 구성품 수 2 이상, 구성품별 소재·실측 고시 (PC-96 A)')),  # PC-95 B
  'SEASON_TYPE_CD': vals(('SS','봄여름','Spring/Summer',''),('FW','가을겨울','Fall/Winter','')),
  'ITEM_NOTICE_GROUP_CD': vals(('CLOTHING','의류','Clothing','고시 품목 1'),('SHOES','구두·신발','Shoes',''),('BAG','가방','Bag',''),('FASHION_ACCESSORY','패션잡화 (모자, 벨트, 액세서리)','Fashion Accessory','')),
  'SIZE_SYSTEM_CD': vals(('TOP_SIZE','상의 알파벳 사이즈','Top Alpha Size','회원 그룹 `TOP_SIZE` 값 사용'),('BOTTOM_SIZE','하의 알파벳 사이즈','Bottom Alpha Size','회원 그룹 `BOTTOM_SIZE`'),('WAIST_SIZE','허리 인치 사이즈','Waist Inch Size','회원 그룹 `WAIST_SIZE`'),('SHOE_SIZE','신발 mm 사이즈','Shoe Millimeter Size','회원 그룹 `SHOE_SIZE`'),('FREE_SIZE','프리 사이즈','Free Size','새 그룹 `FREE_SIZE` (값 `FREE`, 상품 결정 47 A)')),
@@ -711,7 +747,10 @@ GROUP_NAME = {'THICKNESS_CD': 'THICKNESS', 'STRETCH_CD': 'STRETCH', 'SALE_STATUS
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
-UNCONFIRMED_COLS = {('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY')}  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
+UNCONFIRMED_COLS = {('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY'),  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
+                    ('PRD_STYLE', 'STYLE_NO'),  # 확정 뒤 발번 규칙이 바뀜 (PC-122 A)
+                    ('PRD_PRICE_CHANGE_REQUEST', 'TARGET_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'TARGET_PRICE_ROW_CNT'),  # 종료 변경 행도 셈 (PC-120 A)
+                    ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT')}  # CK 0~100 (PC-123 A)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 
@@ -770,7 +809,7 @@ assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서
 # 차수 (1차 범위, 2026-11-28 사용자 결정. 정의서 차수 칸은 확정 칸 옆, 회원·재고와 같은 형식). 차수 표시는 확정이 아니다.
 # 1차 테이블 13개 (세트 구성 PC-108 A). 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
 PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU',
-                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT')}
+                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_PRICE_END_CHANGE', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT')}
 # 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준으로 컬럼 검토 때 정한다. 아직 없음.
 PHASE_COL = {}
 
