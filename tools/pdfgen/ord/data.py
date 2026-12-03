@@ -131,7 +131,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   amt('BASE_DELIVERY_FEE_AMT','기본 배송비','Base Delivery Fee','',),
   amt('REMOTE_AREA_DELIVERY_FEE_AMT','도서산간 추가 배송비','Remote Area Additional Delivery Fee'),
   amt('DELIVERY_FEE_DISCOUNT_AMT','배송비 할인 금액','Delivery Fee Discount','상품에 나누지 않는다 (6-6 A). 무료배송 기준을 넘으면 기본 배송비는 정책 금액 그대로 두고 같은 금액을 여기에 사유 `FREE_THRESHOLD`로 기록한다. 부분 반품으로 기준이 깨지면 청구할 금액이 기본 배송비에 남는다 (OC-96 A).'),
-  ('DELIVERY_FEE_DISCOUNT_REASON_CD','배송비 할인 사유 코드','Delivery Fee Discount Reason Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','배송비 할인이 있으면 필수. 주문 하나에 출처는 하나이고, 무료배송 기준을 넘은 주문에는 무료배송 쿠폰을 쓰지 않게 애플리케이션이 막는다. 전체 취소 때 돌려줄 쿠폰, 부분 반품 때 배송비 청구 여부, 정산 부담 주체를 이 값으로 판단한다 (OC-93 A).'),
+  ('DELIVERY_FEE_DISCOUNT_REASON_CD','배송비 할인 사유 코드','Delivery Fee Discount Reason Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','배송비 할인이 있으면 필수. 주문 하나에 출처는 하나이고, 무료배송 기준을 넘은 주문에는 무료배송 쿠폰을 쓰지 않게 애플리케이션이 막는다. 전체 취소 때 돌려줄 쿠폰, 부분 반품 때 배송비 청구 여부, 정산 부담 주체를 이 값으로 판단한다 (OC-93 A). 등급 무료배송 회원은 기준을 넘어도 `GRADE_BENEFIT`로 기록한다 (OC-267 A).'),
   ('DELIVERY_FEE_MEMBER_COUPON_ID','배송비 할인 회원 쿠폰 식별 번호','Delivery Fee Discount Member Coupon Identifier',ID,'Y','','CK (테이블 수준)','사유가 `COUPON`일 때만. FK는 프로모션 도메인 테이블이 정해지면 건다 (OC-10, OC-93 A).'),
   amt('FREE_DELIVERY_THRESHOLD_AMT','주문 당시 무료배송 기준 금액','Free Delivery Threshold at Order','주문 당시 무료배송 기준 (6-6 A). NULL이면 주문 당시 기준이 없었다. 비교 금액은 상품 금액 − 상품 할인(쿠폰·프로모션·등급·임직원)이고, 적립금·예치금은 결제 수단이라 빼지 않는다. 부분 반품 때도 남은 상품으로 같은 식을 쓴다 (OC-97 A).', null='Y', d=''),
   amt('RETURN_DELIVERY_FEE_AMT','주문 당시 반품 배송비 (편도)','Return Delivery Fee at Order (One Way)','주문 전에 표시한 단순 변심 반품 비용 (전자상거래법 13조, 18조 9항). 교환은 편도 × 2. 도서산간이면 `REMOTE_AREA_DELIVERY_FEE_AMT`를 더한다 [가정: 반품도 같은 추가비]. 클레임이 청구 기준으로 쓴다 (OC-94 A).'),
@@ -148,7 +148,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   ('ROW_VERSION_NO','행 버전 번호','Row Version Number','BIGINT','N','0','','바꿀 때마다 1 증가, `WHERE ROW_VERSION_NO = ?` 조건 (10-7 A).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_ORDER_NO`', 'IX `IX_ORD_ORDER_ORDERED_AT` (10년 삭제 배치, OC-254 A, 반영 때 더한 제안)',
+ idx=['UK `UK_ORD_ORDER_ORDER_NO`', '테이블 간 조건 (OC-267 A): 회원 주문 상세 `ORDER_GRADE_FREE_SHIPPING_YN` = Y이고 배송비 할인이 있으면 사유는 `GRADE_BENEFIT`, 사유가 `GRADE_BENEFIT`이면 그 값이 Y (애플리케이션 검사 + 매일 검증 배치)', 'IX `IX_ORD_ORDER_ORDERED_AT` (10년 삭제 배치, OC-254 A, 반영 때 더한 제안)',
       'UK `UK_ORD_ORDER_ORDER_REQUEST_KEY_VAL`',
       'IX `IX_ORD_ORDER_MEMBER_ID_ORDERED_AT` (회원 주문 목록. 고객 주문 목록은 기간 선택 필수: 기본 최근 3개월, 최대 기간은 정책값, OC-90 A)',
       'IX `IX_ORD_ORDER_PAYMENT_PENDING_DUE_AT` (만료 배치, 함수 인덱스 `((CASE WHEN ORDER_STATUS_CD = \'PAYMENT_PENDING\' THEN PAYMENT_DUE_AT END))`, 결제 대기 행만 값, OC-70 A, OC-78 A)',
@@ -238,28 +238,96 @@ table(t='ORD_ORDER_DETAIL', ko='주문 상세 (주문과 1:1)', en='Order Detail
         '`ENTRANCE_ACCESS_ENC` NOT NULL이면 `ENTRANCE_ACCESS_METHOD_CD` IN (\'PASSWORD\', \'OTHER\') (파기 뒤에는 암호문만 NULL, OC-100 A)'])
 
 table(t='ORD_MEMBER_ORDER_DETAIL', ko='회원 주문 상세 (주문 당시 회원 스냅샷, 주문과 1:1)', en='Member Order Detail (Member Snapshot at Order)',
- desc='회원 주문(`ORD_ORDER.GUEST_ORDER_YN` = N)에만 1행. 주문 때 회원의 등급·혜택 유형·적립률과 체형을 복사해 둔다. 회원 정보 자체(이름·연락처)는 두지 않고 `MBR_MEMBER`를 읽는다 (OC-227 B). 주문과 같은 트랜잭션에서 만든다 (OC-228 C, 사용자 지시로 규칙 5 예외). '
+ desc='회원 주문(`ORD_ORDER.GUEST_ORDER_YN` = N)에만 1행. 주문 때 회원의 등급 기준 버전·등급 혜택, 회원 구분·자격, 등급·임직원 할인 판정 근거, 체형을 복사해 둔다. 회원 정보 자체(이름·연락처)는 두지 않고 `MBR_MEMBER`를 읽는다 (OC-227 B). 주문과 같은 트랜잭션에서 만든다 (OC-228 C, 사용자 지시로 규칙 5 예외). '
+  '주문 생성은 회원 행(`MBR_MEMBER`)을 먼저 `SELECT … FOR UPDATE`로 잠그고 값을 읽어, 같은 회원의 체형 동의 철회·탈퇴와 차례로 처리된다 (OC-268 A). '
   '비회원 주문을 나중에 회원에 연결해도 만들지 않는다 (OC-230 A). 주문과 걸친 조건은 "테이블 간 조건" 행으로 적었다. DB CHECK가 아니고, 애플리케이션이 같은 트랜잭션에서 검사하고 매일 검증 배치가 어긋난 행을 찾는다 (OC-131 A, OC-229 A).',
- basis='OC-228 C(주문 상세에서 나눔). 컬럼 근거는 5-4 B, 5-10 A, OC-9 A, 회원 28-5', pk='`ORDER_ID` 공유 PK (`AUTO_INCREMENT` 없음)', cache='-',
- delete='주문과 함께 처리 (결제 만료 주문 삭제, 10년 삭제 배치). 체형은 체형 동의 철회·탈퇴 때 NULL', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='행: 주문과 같음. 체형은 체형 동의 철회·회원 탈퇴 때 NULL (OC-9 A, 회원 24-7 C, 28-5)', pii=False,
+ basis='OC-228 C(주문 상세에서 나눔). 컬럼 근거는 5-4 B, 5-10 A, OC-9 A, 회원 28-5, OC-261 A~OC-268 A(2026-12-04 사용자 지시 "컬럼이 10개 인게 말이 되냐? … 컬럼 20개 이상 제안해", 업무 10 → 34개)', pk='`ORDER_ID` 공유 PK (`AUTO_INCREMENT` 없음)', cache='-',
+ delete='주문과 함께 처리 (결제 만료 주문 삭제, 10년 삭제 배치). 체형과 확인한 동의 행 번호는 체형 동의 철회·탈퇴 때 NULL (OC-268 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='행: 주문과 같음. 체형은 체형 동의 철회·회원 탈퇴 때 NULL (OC-9 A, 회원 24-7 C, 28-5)', pii=False,
  cols=[
  ('식별', [
   fk('ORDER_ID','주문 식별 번호','Order Identifier','ORD_ORDER','N','PK','주문과 1:1. 회원 주문에만 만든다 (OC-228 C, OC-229 A).'),
  ]),
- ('주문 당시 회원 스냅샷', [
-  ('ORDER_GRADE_CD','주문 당시 회원 등급 코드','Member Grade Code at Order','VARCHAR(30)','Y','','','회원 주문에만 행이 있어 "회원 ID가 NULL이면 NULL"(5-4 B) 조건은 필요 없어졌다 (OC-228 C). 비회원 주문을 나중에 회원에 연결해도 이 행을 만들지 않는다 (OC-230 A).'),
-  ('ORDER_MEMBER_TYPE_CD','주문 당시 회원 혜택 유형 코드','Member Benefit Type Code at Order','VARCHAR(30)','Y','','',''),
-  ('ORDER_GRADE_POINT_ACCUMULATION_RT','주문 당시 등급 기본 적립률 (퍼센트)','Grade Base Point Accumulation Rate at Order','DECIMAL(5,2)','Y','','CK (0~100)',''),
-  ('HEIGHT_CM_VAL','주문 당시 키 (센티미터)','Height at Order in Centimeters','INT','Y','','CK (100~230)','회원 체형을 주문 때 복사 (5-10 A). 회원이 체형 동의를 철회하거나 탈퇴하면 그 회원의 모든 주문에서 체형 스냅샷(키, 몸무게, 평소 사이즈 4개)을 NULL로 바꾼다 (OC-9 A, 회원 24-7 C, 28-5).'),
-  ('WEIGHT_KG_VAL','주문 당시 몸무게 (킬로그램)','Weight at Order in Kilograms','INT','Y','','CK (25~250)',''),
-  ('USUAL_TOP_SIZE_CD','주문 당시 평소 상의 사이즈 코드','Usual Top Size Code at Order','VARCHAR(20)','Y','','','공통코드 `TOP_SIZE` (회원·상품 공용).'),
-  ('USUAL_BOTTOM_SIZE_CD','주문 당시 평소 하의 사이즈 코드','Usual Bottom Size Code at Order','VARCHAR(20)','Y','','','공통코드 `BOTTOM_SIZE`.'),
-  ('USUAL_WAIST_SIZE_CD','주문 당시 평소 허리 사이즈 코드','Usual Waist Size Code at Order','VARCHAR(20)','Y','','','공통코드 `WAIST_SIZE`.'),
-  ('USUAL_SHOE_SIZE_CD','주문 당시 평소 신발 사이즈 코드','Usual Shoe Size Code at Order','VARCHAR(20)','Y','','','공통코드 `SHOE_SIZE`.'),
+ ('주문 당시 등급·혜택', [
+  fk('ORDER_GRADE_ID','주문 당시 등급 기준 버전 식별 번호','Member Grade Version Identifier at Order','MBR_GRADE','N','IX',
+     '주문이 실제로 쓴 등급 기준 버전(적용 기간별 행). 아래 등급 코드·혜택 사본은 이 행에서 한 번에 읽어 채운다. 주문이 남는 동안 이 버전 행은 물리 삭제할 수 없다(마스터 1년 삭제 규칙의 예외, 회원 넘김) (OC-261 A).'),
+  ('ORDER_GRADE_CD','주문 당시 회원 등급 코드','Member Grade Code at Order','VARCHAR(30)','N','','',
+   '등급 기준 버전 행의 `GRADE_CD` 사본. 회원 주문에만 행이 있어 "회원 ID가 NULL이면 NULL"(5-4 B) 조건은 필요 없어졌고 NOT NULL이다 (OC-228 C, OC-261 A). 비회원 주문을 나중에 회원에 연결해도 이 행을 만들지 않는다 (OC-230 A).'),
+  ('ORDER_MEMBER_TYPE_CD','주문 당시 회원 혜택 유형 코드','Member Benefit Type Code at Order','VARCHAR(30)','N','','CK (테이블 수준)','`MBR_MEMBER.MEMBER_TYPE_CD` 사본 (GENERAL, INFLUENCER, VIP_MANUAL) (OC-261 A).'),
+  ('ORDER_GRADE_DISCOUNT_RT','주문 당시 등급 상품 할인율 (퍼센트)','Grade Product Discount Rate at Order','DECIMAL(5,2)','N','','CK (0~100), CK (테이블 수준)','등급 기준 `DISCOUNT_RT` 사본. 주문 상품 등급 할인액의 근거 (OC-262 A).'),
+  ('ORDER_GRADE_POINT_ACCUMULATION_RT','주문 당시 등급 기본 적립률 (퍼센트)','Grade Base Point Accumulation Rate at Order','DECIMAL(5,2)','N','','CK (0~100), CK (테이블 수준)','등급 기준 `POINT_ACCUMULATION_RT` 사본 (5-4 B, OC-261 A).'),
+  yn('ORDER_GRADE_FREE_SHIPPING_YN','주문 당시 등급 무료 배송 혜택 여부','Grade Free Shipping Benefit Flag at Order','N',
+     '등급 기준 `FREE_SHIPPING_YN` 사본. 기본값은 두지 않고 애플리케이션이 복사한다. Y이면 무료배송 기준을 넘어도 주문 배송비 할인 사유를 `GRADE_BENEFIT`로 기록하고 부분 반품 때 배송비를 다시 청구하지 않는다 (OC-262 A, OC-267 A, 재확인 B로 판정 결과 컬럼은 두지 않음).'),
+  ('ORDER_MONTHLY_FREE_RETURN_EXCHANGE_CNT','주문 당시 등급 월 무료 교환·반품 횟수','Grade Monthly Free Return and Exchange Count at Order','INT','Y','','CK (>= 0)',
+   '등급 기준 `MONTHLY_FREE_RETURN_EXCHANGE_CNT` 사본. 0은 없음, NULL은 무제한(회원 C-161 A와 같은 뜻). 1차부터 등급 행 값을 복사하고, 클레임에서 주문 당시 기준으로 보장할지는 클레임 도메인에서 정한다 (OC-262 A).'),
+  yn('ORDER_EARLY_ACCESS_YN','주문 당시 신상품 선구매·응모 우선 여부','New Product Early Access Flag at Order','N','등급 기준 `EARLY_ACCESS_YN` 사본. 기본값은 두지 않고 애플리케이션이 복사한다 (OC-262 A, 회원 C-162 A).'),
+ ]),
+ ('등급 혜택 판정', [
+  ('GRADE_DISCOUNT_RESULT_CD','등급 할인 판정 결과 코드','Grade Discount Decision Result Code','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)',
+   '주문 단위 판정 결과. 상품 쪽 등급 할인 제외 여부(`PRD_STYLE.GRADE_DISCOUNT_EXCLUDED_YN`)는 현재 값이라 당시 결과를 여기에 남긴다 (OC-266 A).'),
+  amt('GRADE_DISCOUNT_BASE_AMT','등급 할인 대상 상품 금액 합계','Grade Discount Base Amount',
+      '등급 할인 제외 상품을 뺀 상품 금액 합계. 주문 등급 할인 합계 = 이 금액 × 할인율인지는 테이블이 달라 애플리케이션 검사와 매일 검증 배치로 본다 (OC-266 A, 6-10 A).', d='', ck='CK (>= 0), CK (테이블 수준)'),
+  ('GRADE_POINT_RESULT_CD','등급 기본 적립 판정 결과 코드','Grade Base Point Decision Result Code','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)',
+   '주문 단위 판정 결과. 상품별 적용 적립률과 적립 예정액은 주문 상품 상세에 있다 (OC-266 A, 6-8 A). `RESTRICTED`는 제재 사본이 2차라 2차부터 쓴다.'),
+  amt('GRADE_POINT_BASE_AMT','등급 기본 적립 대상 금액 합계','Grade Base Point Base Amount','등급 기본 적립률을 곱한 대상 금액 합계 (OC-266 A).', d='', ck='CK (>= 0), CK (테이블 수준)'),
+ ]),
+ ('주문 당시 회원 구분·자격', [
+  yn('ORDER_TEST_ACCOUNT_YN','주문 당시 테스트·내부 운영 계정 여부','Test or Internal Operation Account Flag at Order','N',
+     '`MBR_MEMBER.TEST_ACCOUNT_YN` 사본. 기본값은 두지 않고 애플리케이션이 복사한다. Y인 주문은 매출·등급 실적 집계에서 뺀다. 회원 분류가 나중에 바뀌어도 이 값을 쓴다 (OC-263 A).'),
+  yn('ORDER_MANUAL_GRADE_YN','주문 당시 관리자 수동 지정 등급 여부','Manually Assigned Grade Flag at Order','N','`MBR_MEMBER.MANUAL_GRADE_YN` 사본. 기본값은 두지 않고 애플리케이션이 복사한다 (OC-264 A).'),
+  ('ORDER_MANUAL_GRADE_END_DT','주문 당시 수동 등급 만료 일자','Manual Grade Expiration Date at Order','DATE','Y','','CK (테이블 수준)',
+   '`MBR_MEMBER.MANUAL_GRADE_END_DT` 사본. 등급 변경 이력(3년 보관, 회원 C-167 B)보다 주문(10년)이 오래 남아 주문에 둔다 (OC-264 A).'),
+  ('ORDER_MANUAL_VIP_END_DT','주문 당시 수동 지정 VIP 만료 일자','Manual VIP Expiration Date at Order','DATE','Y','','CK (테이블 수준)','`MBR_MEMBER.MANUAL_VIP_END_DT` 사본 (OC-264 A).'),
+  ('ORDER_INFLUENCER_QUALIFICATION_END_DT','주문 당시 인플루언서 자격 만료 일자','Influencer Qualification Expiration Date at Order','DATE','Y','','CK (테이블 수준)',
+   '`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_END_DT` 사본. 원본 테이블이 2차라 2차 전 주문은 NULL (OC-264 A).'),
+  ('ORDER_EMPLOYEE_YN','주문 당시 임직원 여부','Employee Flag at Order','CHAR(1)','Y','','CK (Y/N), CK (테이블 수준)',
+   '`MBR_MEMBER_ELIGIBILITY.EMPLOYEE_YN` 사본. NULL은 판정 안 함(2차 전 주문), N은 임직원 아님. CHECK 비교는 NULL이면 통과하지 않게 `IS NOT NULL AND`로 쓴다 (OC-264 A, 규칙 4).'),
+  ('ORDER_EMPLOYEE_REVERIFICATION_DUE_DT','주문 당시 임직원 재인증 기한','Employee Reverification Due Date at Order','DATE','Y','','CK (테이블 수준)','`MBR_MEMBER_ELIGIBILITY.EMPLOYEE_REVERIFICATION_DUE_DT` 사본 (OC-264 A).'),
+  ('ORDER_COUPON_POINT_RESTRICTED_YN','주문 당시 쿠폰·적립금 사용 제한 여부','Coupon and Point Usage Restricted Flag at Order','CHAR(1)','Y','','CK (Y/N), CK (테이블 수준)',
+   '`MBR_MEMBER_ELIGIBILITY.COUPON_POINT_RESTRICTED_YN`(제재 캐시) 사본. 2차 전 주문은 NULL (OC-264 A).'),
+  amt('ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT','주문 당시 최근 12개월 구매 확정 금액 (원화)','Recent Twelve Month Purchase Confirmed Amount at Order',
+      '`MBR_MEMBER_ELIGIBILITY` 실적 캐시 사본. 등급 근거 설명용. 2차 전 주문은 NULL (OC-264 A).', null='Y', d='', ck='CK (>= 0), CK (테이블 수준)'),
+ ]),
+ ('임직원 할인 한도 판정', [
+  fk('EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID','판정에 쓴 임직원 연도별 할인 한도 식별 번호','Employee Annual Discount Limit Identifier Used','MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT','Y','IX, CK (테이블 수준)',
+     '한도가 다 차 할인이 0원이어도 남는다(주문 상품 상세의 같은 컬럼은 할인이 있는 상품에만). 부모가 2차 테이블이라 FK 제약은 2차 (1차-6 A, OC-265 A).'),
+  amt('ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT','주문 당시 연간 임직원 할인 한도 금액','Annual Employee Discount Limit Amount at Order',
+      '한도 행을 잠근 트랜잭션에서 사용액을 더하기 직전에 복사한다 (6-9 A, OC-265 A).', null='Y', d='', ck='CK (>= 0), CK (테이블 수준)'),
+  amt('EMPLOYEE_USED_BEFORE_ORDER_AMT','이번 주문 직전 임직원 할인 사용 금액','Employee Discount Used Before This Order',
+      '같은 시점에 복사한다. 반품 반환·한도 조정 뒤에도 당시 남은 한도를 설명한다 (OC-265 A).', null='Y', d='', ck='CK (0 ~ 한도), CK (테이블 수준)'),
+  ('EMPLOYEE_DISCOUNT_RESULT_CD','임직원 할인 판정 결과 코드','Employee Discount Decision Result Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','임직원 주문만 (OC-265 A).'),
+ ]),
+ ('주문 당시 체형', [
+  ('HEIGHT_CM_VAL','주문 당시 키 (센티미터)','Height at Order in Centimeters','INT','Y','','CK (100~230), CK (테이블 수준)','회원 체형을 주문 때 복사 (5-10 A). 회원이 체형 동의를 철회하거나 탈퇴하면 그 회원의 모든 주문에서 체형 스냅샷(키, 몸무게, 평소 사이즈 4개)을 NULL로 바꾼다 (OC-9 A, 회원 24-7 C, 28-5).'),
+  ('WEIGHT_KG_VAL','주문 당시 몸무게 (킬로그램)','Weight at Order in Kilograms','INT','Y','','CK (25~250), CK (테이블 수준)',''),
+  ('USUAL_TOP_SIZE_CD','주문 당시 평소 상의 사이즈 코드','Usual Top Size Code at Order','VARCHAR(20)','Y','','CK (테이블 수준)','공통코드 `TOP_SIZE` (회원·상품 공용).'),
+  ('USUAL_BOTTOM_SIZE_CD','주문 당시 평소 하의 사이즈 코드','Usual Bottom Size Code at Order','VARCHAR(20)','Y','','CK (테이블 수준)','공통코드 `BOTTOM_SIZE`.'),
+  ('USUAL_WAIST_SIZE_CD','주문 당시 평소 허리 사이즈 코드','Usual Waist Size Code at Order','VARCHAR(20)','Y','','CK (테이블 수준)','공통코드 `WAIST_SIZE`.'),
+  ('USUAL_SHOE_SIZE_CD','주문 당시 평소 신발 사이즈 코드','Usual Shoe Size Code at Order','VARCHAR(20)','Y','','CK (테이블 수준)','공통코드 `SHOE_SIZE`.'),
+  fk('ORDER_BODY_CONSENT_ID','체형 복사 때 확인한 동의 기록 식별 번호','Body Information Consent Identifier Checked at Copy','MBR_CONSENT','Y','IX, CK (테이블 수준)',
+     '항목 `BODY_INFORMATION`의 현재 동의 행. 철회·탈퇴 때 체형과 함께 NULL로 바꾸므로 FK가 동의 행 정리를 막지 않는다 (OC-268 A).'),
+  ('BODY_SNAPSHOT_PURGED_AT','주문 체형 사본 파기 일시','Body Snapshot Purged At',TS,'Y','','CK (테이블 수준)',
+   '체형 동의 철회·탈퇴로 체형을 비운 시각. 체형이 있던 주문만 채운다. 처음부터 체형이 없던 주문과 구분한다 (OC-268 A).'),
  ]),
  ],
- idx=['테이블 간 조건 (OC-131 A, OC-229 A): `ORD_ORDER.GUEST_ORDER_YN` = N ⇔ 이 행이 있다. 비회원 주문에는 이 행이 없다 (나중에 회원에 연결해도, OC-230 A)'],
- check=[])
+ idx=['IX `IX_ORD_MEMBER_ORDER_DETAIL_ORDER_GRADE_ID` (등급 기준 FK, OC-261 A)',
+      'IX `IX_ORD_MEMBER_ORDER_DETAIL_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID` (임직원 한도 FK, OC-265 A)',
+      'IX `IX_ORD_MEMBER_ORDER_DETAIL_ORDER_BODY_CONSENT_ID` (동의 FK, 철회 때 대상 주문 찾기, OC-268 A)',
+      '테이블 간 조건 (OC-131 A, OC-229 A): `ORD_ORDER.GUEST_ORDER_YN` = N ⇔ 이 행이 있다. 비회원 주문에는 이 행이 없다 (나중에 회원에 연결해도, OC-230 A)',
+      '테이블 간 조건 (OC-266 A): 주문 `GRADE_DISCOUNT_AMT` = 주문 상품 등급 할인 합, 등급 할인 대상 금액·할인율과 맞음 (애플리케이션 검사 + 매일 검증 배치)'],
+ check=['`ORDER_MANUAL_GRADE_YN` = Y ⇔ `ORDER_MANUAL_GRADE_END_DT` NOT NULL (OC-264 A)',
+        '`ORDER_MEMBER_TYPE_CD` = VIP_MANUAL ⇔ `ORDER_MANUAL_VIP_END_DT` NOT NULL (OC-264 A)',
+        '`ORDER_INFLUENCER_QUALIFICATION_END_DT` NOT NULL이면 `ORDER_MEMBER_TYPE_CD` = INFLUENCER (OC-264 A)',
+        '`ORDER_EMPLOYEE_YN`, `ORDER_COUPON_POINT_RESTRICTED_YN`, `ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT`는 모두 NULL이거나 모두 NOT NULL (같은 2차 테이블에서 함께 복사, OC-264 A, 반영 때 더한 제안)',
+        '`ORDER_EMPLOYEE_REVERIFICATION_DUE_DT` NOT NULL ⇔ (`ORDER_EMPLOYEE_YN` IS NOT NULL AND `ORDER_EMPLOYEE_YN` = Y). 임직원 여부가 NULL이면 기한도 NULL (OC-264 A)',
+        '(`ORDER_EMPLOYEE_YN` IS NOT NULL AND `ORDER_EMPLOYEE_YN` = Y) ⇔ `EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID`, `ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT`, `EMPLOYEE_USED_BEFORE_ORDER_AMT`, `EMPLOYEE_DISCOUNT_RESULT_CD` 모두 NOT NULL. 아니면(N 또는 NULL) 4개 모두 NULL (OC-265 A)',
+        '`EMPLOYEE_USED_BEFORE_ORDER_AMT` IS NULL OR (`ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT` IS NOT NULL AND `EMPLOYEE_USED_BEFORE_ORDER_AMT` <= `ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT`) (OC-265 A)',
+        '`GRADE_DISCOUNT_RESULT_CD` = ALL_EXCLUDED이면 `GRADE_DISCOUNT_BASE_AMT` = 0, IN (APPLIED, PARTIALLY_EXCLUDED)이면 `GRADE_DISCOUNT_BASE_AMT` > 0 (OC-266 A)',
+        '`GRADE_DISCOUNT_RESULT_CD` = NO_GRADE_BENEFIT이면 `ORDER_GRADE_DISCOUNT_RT` = 0 (OC-266 A, 반영 때 더한 제안)',
+        '`GRADE_POINT_RESULT_CD` = NO_BASE_AMOUNT이면 `GRADE_POINT_BASE_AMT` = 0 (OC-266 A)',
+        '`GRADE_POINT_RESULT_CD` = NO_GRADE_BENEFIT이면 `ORDER_GRADE_POINT_ACCUMULATION_RT` = 0 (OC-266 A, 반영 때 더한 제안)',
+        '`GRADE_POINT_RESULT_CD` = RESTRICTED이면 `ORDER_COUPON_POINT_RESTRICTED_YN` IS NOT NULL AND `ORDER_COUPON_POINT_RESTRICTED_YN` = Y (OC-266 A, 반영 때 더한 제안)',
+        '체형 6개 중 하나라도 NOT NULL이면 `ORDER_BODY_CONSENT_ID` NOT NULL (OC-268 A)',
+        '`BODY_SNAPSHOT_PURGED_AT` NOT NULL이면 체형 6개와 `ORDER_BODY_CONSENT_ID` 모두 NULL (OC-268 A)'])
 
 table(t='ORD_GUEST_ORDER_DETAIL', ko='비회원 주문 상세 (주문자 연락처, 본인인증, 조회 비밀번호, 주문과 1:1)', en='Guest Order Detail',
  desc='비회원 주문(`ORD_ORDER.GUEST_ORDER_YN` = Y)에만 1행. 회원 계정이 없어 주문자 연락처를 여기에만 둔다 (OC-227 B). 비회원 본인인증, 조회 비밀번호·실패·잠금, 회원 연결, 처리 고지를 함께 둔다 (OC-228 C, 사용자 지시로 규칙 5 예외). 주문과 같은 트랜잭션에서 만든다. '
@@ -780,7 +848,10 @@ CODES = {
    ('ORDER_NO_MISSING','주문번호 미입력','Order Number Missing','집계 제외 (OC-183 A)'),('ORDER_NO_INVALID_FORMAT','주문번호 형식 오류','Order Number Invalid Format','집계 제외 (OC-182 A, OC-183 A)'),('ORDER_NOT_FOUND','주문 없음','Order Not Found','형식은 맞지만 그 번호의 주문이 없음. 집계 대상 (`ATTR1` = Y)'),
    ('MEMBER_ORDER','회원 주문','Member Order','회원 주문의 번호를 입력. 집계 대상 (`ATTR1` = Y, OC-183 A)'),('LOOKUP_LOCKED','조회 잠김','Lookup Locked','주문별 잠금 중 시도 (OC-23 A). 집계 제외'),('PASSWORD_MISMATCH','비밀번호 불일치','Password Mismatch','집계 대상 (`ATTR1` = Y)')),
  'CHALLENGE_RESULT_CD': vals(('NOT_REQUIRED','요구 안 함','Not Required',''),('PASSED','통과','Passed',''),('FAILED','실패','Failed','비밀번호 검사 없이 거절, 사유 `CHALLENGE_FAILED`')),
- 'DELIVERY_FEE_DISCOUNT_REASON_CD': vals(('FREE_THRESHOLD','무료배송 기준 충족','Free Delivery Threshold Met','기본 배송비와 같은 금액 (OC-96 A)'),('COUPON','무료배송 쿠폰','Free Delivery Coupon','쿠폰 ID 필수'),('PROMOTION','프로모션','Promotion','등급 무료배송 혜택은 프로모션 도메인에서 정하면 값 추가 (OC-93 A)')),
+ 'DELIVERY_FEE_DISCOUNT_REASON_CD': vals(('FREE_THRESHOLD','무료배송 기준 충족','Free Delivery Threshold Met','기본 배송비와 같은 금액 (OC-96 A)'),('COUPON','무료배송 쿠폰','Free Delivery Coupon','쿠폰 ID 필수'),('PROMOTION','프로모션','Promotion','프로모션 할인 (OC-93 A)'),('GRADE_BENEFIT','등급 무료배송','Grade Free Shipping Benefit','등급 무료배송 회원은 기준을 넘어도 이 값. 부분 반품 때 배송비를 다시 청구하지 않는다 (OC-267 A)')),
+ 'GRADE_DISCOUNT_RESULT_CD': vals(('APPLIED','모든 상품 적용','Applied to All',''),('PARTIALLY_EXCLUDED','일부 상품 제외','Partially Excluded','등급 할인 제외 상품이 있음'),('ALL_EXCLUDED','모든 상품 제외','All Excluded','대상 금액 0'),('NO_GRADE_BENEFIT','등급 할인 없음','No Grade Benefit','등급 할인율 0')),
+ 'GRADE_POINT_RESULT_CD': vals(('APPLIED','적립 예정','Applied',''),('NO_GRADE_BENEFIT','등급 적립 없음','No Grade Benefit','적립률 0'),('RESTRICTED','쿠폰·적립금 제재','Restricted','2차'),('NO_BASE_AMOUNT','대상 금액 없음','No Base Amount','대상 금액 0'),('ROUNDED_TO_ZERO','절사로 0','Rounded to Zero','원 미만 절사')),
+ 'EMPLOYEE_DISCOUNT_RESULT_CD': vals(('APPLIED','전부 적용','Applied',''),('LIMIT_PARTIAL','한도로 일부만','Partially Applied by Limit',''),('LIMIT_EXHAUSTED','남은 한도 없음','Limit Exhausted','할인 0원'),('ITEMS_EXCLUDED','대상 상품 없음','Items Excluded','상품 임직원 할인 제외')),
  'ENTRANCE_ACCESS_METHOD_CD': vals(('PASSWORD','공동현관 비밀번호','Entrance Password','암호문 필수 입력'),('CALL_SECURITY','경비실 호출','Call Security Office',''),('FREE_ACCESS','자유 출입','Free Access',''),('OTHER','기타','Other','암호문에 방법 입력')),
  'CONTRACT_DOCUMENT_CHANNEL_CD': vals(('ALIMTALK','알림톡','KakaoTalk Notification','기본 수단'),('SMS','문자','SMS / LMS','알림톡 실패 때'),('EMAIL','이메일','Email','알림톡 실패 때')),
  'ORDER_ENTRY_PATH_CD': vals(('CART','장바구니 주문','Cart',''),('BUY_NOW','바로 구매','Buy Now','장바구니를 거치지 않음 (2-9 A)')),
@@ -816,6 +887,8 @@ CONFIRMED_TABLES = set()
 UNCONFIRMED_COLS = {('ORD_ORDER', 'HOLD_RELEASE_REASON_CD'), ('ORD_ORDER', 'HOLD_RELEASED_ADMIN_ID'),  # OC-124 C
                     ('ORD_ORDER_DETAIL', 'HASH_KEY_VER'), ('ORD_ORDER_SUPPLEMENT', 'HASH_KEY_VER'),  # OC-132 C: 대상 해시가 바뀐 키 버전(OC-135 A)
                     ('ORD_ORDER_SUPPLEMENT', 'GIFT_SUPPLY_TERMS_CONFIRMED_AT')}  # OC-238 B: 확정한 선물하기 그룹에 나중에 더함
+# 확정 그룹 컬럼에 나중에 더한 코드 값: 값 행의 확정 칸만 비운다 (OC-267 A)
+UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENEFIT')}
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
@@ -853,6 +926,11 @@ PHASE_COL = {('ORD_ORDER_DETAIL', c): '1차 생성 (2차 사용)' for c in ('UTM
 # 할인 출처 ID(OC-152 A): 1차에는 쿠폰·프로모션·임직원 할인이 없어 2차에 쓴다. 금액 컬럼은 결제 분담액 CHECK에 들어가 1차 (1차-4 A).
 PHASE_COL.update({('ORD_ORDER_ITEM_DETAIL', c): '1차 생성 (2차 사용)' for c in ('PRODUCT_MEMBER_COUPON_ID', 'CART_MEMBER_COUPON_ID', 'PROMOTION_ID', 'PAYMENT_METHOD_PROMOTION_ID')})
 PHASE_COL[('ORD_ORDER_ITEM_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차 생성 (2차 사용, FK 2차)'
+# 회원 주문 상세 (OC-262 A·OC-264 A·OC-265 A·OC-268 A): 원본이 2차(회원 자격·실적, 개인 설정)이거나 쓰임이 2차(클레임, 선구매)인 컬럼
+PHASE_COL.update({('ORD_MEMBER_ORDER_DETAIL', c): '1차 생성 (2차 사용)' for c in ('ORDER_MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'ORDER_EARLY_ACCESS_YN',
+    'ORDER_INFLUENCER_QUALIFICATION_END_DT', 'ORDER_EMPLOYEE_YN', 'ORDER_EMPLOYEE_REVERIFICATION_DUE_DT', 'ORDER_COUPON_POINT_RESTRICTED_YN', 'ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT',
+    'ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT', 'EMPLOYEE_USED_BEFORE_ORDER_AMT', 'EMPLOYEE_DISCOUNT_RESULT_CD', 'ORDER_BODY_CONSENT_ID', 'BODY_SNAPSHOT_PURGED_AT')})
+PHASE_COL[('ORD_MEMBER_ORDER_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차 생성 (2차 사용, FK 2차)'
 # 상태 이력 원인 (OC-163 A, OC-171 A): 클레임·대체 주문은 2차(클레임, 장바구니)에 쓴다.
 PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차 생성 (2차 사용)' for c in ('CLAIM_ID', 'REPLACEMENT_ORDER_ID')})
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).

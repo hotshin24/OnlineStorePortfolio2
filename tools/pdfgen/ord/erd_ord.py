@@ -87,10 +87,11 @@ POS = {
     'PRD_STYLE': (300, 820, SW, SH), 'PRD_SKU': (300, 1000, SW, SH), 'PRD_PRICE_HIST': (300, 1140, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (300, 1280, SW, SH), 'DSP_DISPLAY_CONTENT': (1000, 1440, SW, SH),
     'WMS_FREEBIE_ITEM': (1020, 236, SW, SH), 'PRM_PROMOTION': (2180, 600, SW, SH),
     'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT': (2180, 760, SW, SH), 'PRM_MEMBER_COUPON': (2180, 900, SW, SH),
+    'MBR_CONSENT': (2180, 360, SW, SH), 'MBR_GRADE': (2180, 460, SW, SH),  # 회원 주문 상세 FK (OC-261 A, OC-268 A)
 }
 # 꺾는 선: (자식, 부모) → (꺾는 점, 나가고 들어가는 위치). 장바구니의 FK 미정 참조 2개는 그림 아래로 돌려 다른 상자·선을 지나지 않게 한다.
 ROUTE = {
-    ('ORD_ORDER_SUPPLEMENT', 'PRM_PROMOTION'): ([(1300, 316), (2340, 316)], 'exitX=0.833;exitY=0;entryX=0.5;entryY=0;'),  # 사은품 근거 프로모션: 사은품 상자와 부가 정보 사이로 나가 비회원 주문 상세 위를 지나 위에서 들어감 (OC-228 C)
+    ('ORD_ORDER_SUPPLEMENT', 'PRM_PROMOTION'): ([(1300, 316), (2600, 316), (2600, 629)], 'exitX=0.833;exitY=0;entryX=1;entryY=0.5;'),  # 사은품 근거 프로모션: 사은품 상자와 부가 정보 사이로 나가 비회원 주문 상세 위를 지나 오른쪽에서 들어감 (OC-228 C, OC-261 A로 등급·동의 상자를 피함)
     ('ORD_CART', 'DSP_DISPLAY_CONTENT'): ([(-164, 1469)], 'exitX=0.3;exitY=1;entryX=0;entryY=0.5;'),
     ('ORD_CART', 'PRM_MEMBER_COUPON'): ([(-36, 1540), (2560, 1540), (2560, 929)], 'exitX=0.7;exitY=1;entryX=1;entryY=0.5;'),
 }

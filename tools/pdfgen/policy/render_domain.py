@@ -24,7 +24,7 @@ th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:
 .p1 { color:#1a7f37; } .p1 .b { color:#5f9e72; }
 """
 
-CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮'
+CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'
 art = 0; body = ''; toc = ''
 def b_(b): return f' <span class="b">[{il(b)}]</span>' if b else ''
 for ci, (ch, arts) in enumerate(m.P, 1):
