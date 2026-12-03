@@ -1,0 +1,463 @@
+@@전제-1
+#title MySQL 버전
+#target 공통 (6개 도메인, 선행 결정 2)
+#what
+경위: 2026-12-03 사용자 지시 "db를 오라클이 아니라 mysql로 진행하라네". 지금 설계는 Oracle 전제가 깊다(6개 도메인 `data.py`: `VARCHAR2` 510곳, `NUMBER` 192, `RAW` 55, 파티션 182, 함수 기반 인덱스 81, 가상 컬럼 59, 시퀀스 116, 64자 넘는 제약 이름 11개).
+
+MySQL 어느 버전 기준으로 설계할까요? (무엇을 정하나: 쓸 수 있는 문법 범위. 예: 함수 인덱스·CHECK 강제는 8.0.16 이상, 8.4는 2032년까지 지원되는 LTS)
+#ex
+#opt A
+8.4 LTS
+장기 지원판. 8.0 기능(CHECK 강제, 함수 인덱스, JSON, 윈도 함수) 모두 사용. 8.0은 2026-04 지원 종료라 새 프로젝트에 맞음
+-
+#opt B
+8.0
+자료·호스팅이 가장 많음
+이미 지원 종료된 버전
+#opt C
+9.x Innovation
+최신 기능이 있음
+분기마다 바뀌는 단기 지원판이라 포트폴리오 설계 기준으로는 불안정
+#rec A
+#reason
+(대화에서는 선택지 설명에 추천 이유를 함께 적었다.)
+#choice A
+#answer A. 8.4 LTS (Recommended)
+#apply
+선행 결정 2(Oracle 문법 기준)를 MySQL 8.4 LTS 문법 기준으로 바꿨다. 선행결정 2번 PDF에 변경 안내를 붙였다.
+@@전제-2
+#title 전환 작업 진행 방식
+#target 공통 (6개 도메인)
+#what
+Oracle에서 MySQL로 바꾸는 작업을 어떻게 진행할까요? (무엇을 정하나: 지금까지 6개 도메인 결정·정의서를 언제 어떻게 고칠지. 예: VARCHAR2(100)→VARCHAR(100) 같은 기계적 변환과, '파티션 테이블에는 FK를 못 건다'처럼 설계가 바뀌는 항목이 섞여 있음)
+#ex
+#opt A
+공통 먼저+일괄 변환: ① 선행 결정 중 Oracle 전제(1 PK 시퀀스, 2 문법, 3 타입·이름 길이, 5 TDE, 11 스케줄러)를 MySQL 기준 질문으로 다시 정함 ② 타입·이름 같은 기계적 변환은 6개 도메인 생성기에 한 번에 적용 ③ 파티션+FK, 부분 UK 등 설계가 바뀌는 항목은 도메인별 질문
+문서가 바로 MySQL 기준
+작업량 큼
+#opt B
+공통 먼저+도메인 열 때: ①은 같고, 각 도메인 변환은 그 도메인을 다시 열 때 함
+지금 작업량 작음
+그동안 도메인마다 Oracle·MySQL 문서가 섞임
+#opt C
+설계는 유지, DDL 때 변환: 설계 문서는 Oracle 표기로 두고 DDL을 만들 때 MySQL로 옮김
+지금 할 일 없음
+파티션 FK·시퀀스 등 설계가 실제로 안 맞는 채 남음
+#rec A
+#reason
+(대화에서는 선택지 설명에 장점·단점을 함께 적었다.)
+#choice A
+#answer A. 공통 먼저+일괄 변환 (Recommended)
+#apply
+MY-1~MY-14를 세 그룹으로 물었다. 결정 수가 바뀐 선행 결정 1·2·3·5·8·11번에 변경 안내를 붙이고, 기계적 변환은 6개 도메인 생성기에 적용했다. 설계가 바뀌는 항목(MY-3 B 한글 컬럼 목록, MY-7 A 파티션 분류, MY-8 A 되돌릴 UK)은 목록을 보인 뒤 도메인별로 반영한다.
+@@MY-1
+#title PK 채번 방식
+#target 공통 (선행 결정 1·8)
+#what
+MySQL에는 SEQUENCE가 없습니다. 선행 결정 1(테이블별 `SEQ_{테이블}`, CACHE 100/20)을 무엇으로 바꿀지 정합니다. 걸리는 규칙: 선행 결정 8은 회원 가입 때 `MEMBER_ID`를 먼저 받아 `CREATED_BY`에 본인 ID로 적습니다.
+
+(질문 앞에 보인 전체 질문 목록 14개: MY-1 PK 채번 방식, MY-2 숫자·이진·Y/N 타입 대응, MY-3 문자 길이 단위 (바이트 → 글자), MY-4 시각 타입 / MY-5 문자셋·정렬 규칙, MY-6 64자를 넘는 이름 줄이기, MY-7 파티션 테이블과 FK·UK, MY-8 부분 UNIQUE (지금의 함수 기반 UK) / MY-9 CHECK 제약 제한, MY-10 생성(가상) 컬럼, MY-11 저장 암호화 (TDE 대체), MY-12 배치 실행 수단 (Oracle 스케줄러 대체), MY-13 COMMENT 길이, MY-14 DB와 무관한 규칙 유지 확인. 번호는 상품의 M-n과 겹치지 않게 MY-n으로 썼다.)
+#ex
+**예시:** 회원 가입 1건(`MBR_MEMBER` INSERT)
+- A: INSERT하면 `MEMBER_ID = 10234`가 생기고, 같은 트랜잭션에서 `CREATED_BY = '10234'`로 UPDATE합니다.
+- B: 채번 테이블에서 10234를 먼저 받아 두 컬럼에 함께 넣습니다.
+#opt A
+`AUTO_INCREMENT`. ID를 미리 받아야 하는 곳(회원 가입 행위자)은 INSERT 직후 같은 트랜잭션에서 `LAST_INSERT_ID()`로 채웁니다. CACHE 규칙은 없앱니다.
+MySQL 표준입니다. InnoDB는 PK 순서로 행을 저장해 늘어나는 키가 가장 빠릅니다. 관리할 객체가 없습니다.
+ID를 INSERT 전에 받을 수 없습니다. 가입 때 UPDATE가 1번 더 듭니다.
+#opt B
+채번 테이블 `SYS_SEQUENCE`(테이블 이름, 다음 값)를 둡니다. `UPDATE … SET 값 = LAST_INSERT_ID(값 + n)`으로 블록 단위로 받습니다. 지금의 `SEQ_` 이름과 CACHE 100/20을 옮깁니다.
+지금 설계와 결정 기록을 거의 그대로 둡니다. ID를 미리 받을 수 있습니다.
+채번 행에 잠금 경합이 생깁니다. 블록 할당 코드를 직접 관리해야 합니다.
+#opt C
+애플리케이션 채번(Snowflake 방식, 시각 + 서버 번호 + 순번의 64비트 값)을 씁니다.
+DB를 거치지 않고 미리 받습니다. 서버를 늘리기 쉽습니다.
+서버 시계에 의존합니다. 값이 커서 읽기 어렵습니다. 포트폴리오 설명 부담이 큽니다.
+#rec A
+#reason
+ID를 미리 받아야 하는 곳은 회원 가입 하나뿐이고, UPDATE 한 번으로 해결됩니다. MySQL에서 시퀀스를 흉내 내면 경합과 관리 비용만 늘어납니다.
+#choice A
+#answer a, a, b, a
+#apply
+모든 대리 PK는 `BIGINT AUTO_INCREMENT`다. `SEQ_{테이블}`과 CACHE 100/20(고빈도 대상 정하기)은 없앴다. 선행 결정 8의 회원 가입 행위자는 INSERT 직후 같은 트랜잭션에서 `CREATED_BY`·`UPDATED_BY`를 `LAST_INSERT_ID()`로 채운다. 선행결정 1·8번 PDF에 변경 안내를 붙였다. 정의서 설명 안의 "시퀀스" 문장은 각 도메인을 다시 열 때 고친다.
+@@MY-2
+#title 숫자·이진·Y/N 타입 대응
+#target 공통 (선행 결정 1·3·5, 6개 도메인 정의서)
+#what
+Oracle 타입을 MySQL 타입으로 옮기는 대응표를 정합니다. 6개 도메인 정의서에 일괄 적용합니다.
+
+대응표 (원문은 지금 → A / B / C 열의 표):
+- PK·FK `NUMBER(19,0)`: A `BIGINT` / B `BIGINT UNSIGNED` / C `BIGINT`
+- 원화 `NUMBER(15)`: A `DECIMAL(15,0)` / B `BIGINT` / C `DECIMAL(15,0)`
+- 외화 `NUMBER(18,4)`, 비율: A `DECIMAL(18,4)` 등 같은 자리수 / B 같음 / C 같음
+- 수량·횟수 `NUMBER(n)`: A `INT`(10자리 이상은 `BIGINT`) / B 같음 / C 같음
+- Y/N `CHAR(1)` + CHECK: A `CHAR(1)` + CHECK 유지 / B 유지 / C `TINYINT(1)`(0/1)
+- 해시 `RAW(32)`, 암호문 `RAW(n)`: A `BINARY(32)`, `VARBINARY(n)` / B 같음 / C 같음
+- `BLOB`, `CLOB`, `JSON`: A `LONGBLOB`, `LONGTEXT`, `JSON` / B 같음 / C 같음
+#ex
+**예시:** `ORDER_ID NUMBER(19,0)` → `BIGINT`. 결제 금액 `NUMBER(15)` → A는 `DECIMAL(15,0)`, B는 `BIGINT`. 휴대폰 해시 `RAW(32)` → `BINARY(32)`.
+#opt A
+위 대응표 A 열
+금액이 정확한 십진수임이 타입에 드러납니다. Y/N과 코드 값 규칙을 지금 문서 그대로 씁니다. Java `long`과 맞습니다.
+`DECIMAL`은 `BIGINT`보다 조금 무겁습니다.
+#opt B
+위 대응표 B 열
+정수 연산이 가장 가볍습니다. ID 범위가 두 배입니다.
+Java에는 unsigned long이 없습니다. 음수 정정 금액(반대 금액 행)과 타입을 섞어 쓰기 쉽습니다.
+#opt C
+위 대응표 C 열
+MySQL 관례(BOOLEAN = TINYINT(1))입니다.
+Y/N 컬럼 수백 개의 설명·CHECK·테스트 데이터를 모두 바꿔야 합니다.
+#rec A
+#reason
+금액은 `DECIMAL`로 의미를 분명히 하고, Y/N 규칙은 그대로 두어 바꿀 곳을 줄입니다.
+#choice A
+#answer a, a, b, a
+#apply
+정의서 타입은 공통 변환(`util/mysql.py`의 `to_mysql_type`)이 바꾼다: `NUMBER(19,0)` → `BIGINT`, `_AMT` 정수 → `DECIMAL(p,0)`, 소수 → `DECIMAL(p,s)`, 그 밖의 정수 `NUMBER(n)` → `INT`(n ≤ 9) / `BIGINT`(10~18), `RAW(32)`인 `_HASH` → `BINARY(32)`, 그 밖의 `RAW(n)` → `VARBINARY(n)`, `BLOB` → `LONGBLOB`, `CLOB` → `LONGTEXT`, `CHAR`·`JSON`·`DATE`는 그대로. 선행결정 3·5번 변경 안내에 행을 더했다.
+@@MY-3
+#title 문자 길이 단위 (바이트 → 글자)
+#target 공통 (선행 결정 3, 주문 OC-115 공통 확인)
+#what
+Oracle `VARCHAR2(n)`은 바이트 단위였고, MySQL `VARCHAR(n)`은 글자 단위입니다. 지금 숫자를 어떻게 옮길지 정합니다. 주문 OC-115에서 공통 확인으로 남겨 둔 "길이 단위" 문제도 함께 닫힙니다.
+#ex
+**예시:** 상품명 `VARCHAR2(300)`(한글 100자를 생각한 바이트 수) → A: `VARCHAR(300)` → 한글 300자까지 들어갑니다. B: `VARCHAR(100)` → 한글 100자입니다. 결제 원문 `VARCHAR2(4000)` → A: `VARCHAR(4000)` → 최대 16,000바이트로, 한 행의 VARCHAR 합계 한도(65,535바이트)에 가까워집니다.
+#opt A
+숫자를 그대로 둡니다(`VARCHAR2(n)` → `VARCHAR(n)`).
+기계적 변환이라 바로 됩니다. 값이 넘칠 일이 없습니다.
+한글 컬럼 길이가 3배 느슨해집니다. 큰 컬럼이 많은 테이블은 행 크기 한도를 검사해야 합니다.
+#opt B
+한글이 들어가는 컬럼은 바이트 수 ÷ 3(올림)으로, 영문·코드·숫자만 들어가는 컬럼(`_CD`, `_NO`, URL, 토큰 등)은 숫자 그대로 둡니다. 1,000 이상인 긴 글 컬럼(39개)은 `TEXT`로 바꿀지 도메인별 질문에서 봅니다.
+원래 의도한 글자 수와 맞습니다. 행 크기에 여유가 있습니다.
+컬럼마다 한글 여부를 판단해야 합니다(설명·논리명 기준으로 목록을 뽑아 보여 드림).
+#opt C
+모든 문자 컬럼의 업무 최대 글자 수를 도메인별 컬럼 검토에서 다시 정합니다.
+가장 정확합니다.
+문자 컬럼 510개를 다시 검토해야 합니다.
+#rec B
+#reason
+지금 숫자는 "한글 n자 × 3바이트"로 잡은 것이 많아 ÷ 3이 원래 의도에 맞습니다. 영문 전용 컬럼은 손댈 필요가 없습니다. 판단 목록은 반영 전에 보여 드리겠습니다.
+#choice B
+#answer a, a, b, a
+#apply
+판단 규칙(`util/mysql.py`의 `korean_text`)으로 6개 도메인 문자 컬럼을 한글·영문으로 나눈 목록을 만들어 보인다. 목록을 사용자가 확인하기 전까지 정의서의 `VARCHAR(n)` 숫자는 Oracle 바이트 수 그대로다(타입 이름만 `VARCHAR`). 주문 선물 메시지의 `VARCHAR2(n CHAR)`는 이미 글자 단위라 `VARCHAR(n)`. OC-115 공통 확인은 이 결정으로 닫는다(글자 단위).
+@@MY-4
+#title 시각 타입
+#target 공통 (선행 결정 3-6)
+#what
+`_AT` 컬럼(지금 Oracle `TIMESTAMP`)과 기본값 `SYSTIMESTAMP`를 MySQL에서 무엇으로 할지 정합니다. 선행 결정 3은 `_AT` = 시각, `_DT` = 일자입니다.
+#ex
+**예시:** 주문 시각 `ORDERED_AT` → A: `DATETIME(6)` 기본값 `CURRENT_TIMESTAMP(6)`에 `2026-12-03 14:05:31.123456`이 저장되고, 세션 시간대를 바꿔도 그대로입니다. B: `TIMESTAMP(6)`은 UTC로 저장했다가 세션 시간대로 바꿔 보여 주고, 2038-01-19 이후 값은 넣지 못합니다(예: 개인정보 파기 예정일 같은 먼 미래 시각이 막힘).
+#opt A
+`_AT`는 `DATETIME(6)`, 기본값은 `CURRENT_TIMESTAMP(6)`. 시간대는 한국 시간(KST) 고정이고, 서버·세션 `time_zone = '+09:00'`을 공통 규칙에 적습니다. `_DT`는 `DATE` 그대로입니다.
+2038년 한계가 없습니다. 저장한 값이 그대로 보입니다. 원화·국내 판매만 하는 범위와 맞습니다.
+시간대 정보가 값에 없어 KST 규칙을 문서로 지켜야 합니다.
+#opt B
+`_AT`는 `TIMESTAMP(6)`
+시간대를 자동으로 바꿔 줍니다.
+2038년 한계가 있습니다. 세션 설정에 따라 보이는 값이 달라집니다.
+#opt C
+`_AT`는 `DATETIME(6)`이고 UTC로 저장하며, 화면에서 KST로 바꿉니다.
+나중에 해외로 넓힐 때 유리합니다.
+해외 판매는 범위 밖입니다. 일 마감·월 마감 계산에 매번 변환이 들어갑니다.
+#rec A
+#reason
+국내 판매만 하므로 KST 고정이 가장 단순합니다. 보유 기간·만료 시각처럼 2038년을 넘는 값도 막히지 않습니다.
+#choice A
+#answer a, a, b, a
+#apply
+정의서의 `TIMESTAMP` → `DATETIME(6)`, 기본값 `SYSTIMESTAMP` → `CURRENT_TIMESTAMP(6)`, `SYSDATE` → `(CURRENT_DATE)`. `time_zone = '+09:00'`을 공통 규칙에 적었다. 선행결정 3번 변경 안내에 행을 더했다.
+@@MY-5
+#title 문자셋·정렬 규칙
+#target 공통
+#what
+테이블 문자셋과 문자 비교 규칙(collation)을 정합니다. MySQL 8.4의 기본 정렬 `utf8mb4_0900_ai_ci`는 대소문자와 악센트를 구분하지 않습니다.
+
+(2그룹을 낼 때 알린 말: 2그룹을 내기 전에 지금 설계를 확인해 보니, MySQL 차이가 가장 크게 걸리는 곳은 파티션(MY-7)입니다. 결제 테이블은 Oracle 참조 파티션(`ORDER_ID`, `PAYMENT_ID`)을 쓰고, 주문 `ORD_ORDER`도 주문 일시로 파티션되어 있습니다.)
+#ex
+**예시:** 소셜 외부 계정 식별자 UK(`LOGIN_TYPE_CD`, `EXTERNAL_ACCOUNT_IDENTIFIER_VAL`) — `ai_ci`에서는 `aBc123`과 `ABC123`이 같은 값으로 보여 두 번째 계정이 UK 위반으로 막힙니다. `bin`에서는 서로 다른 값입니다. 상품명 검색 "Coat" / "coat"는 `ai_ci`면 함께 찾아집니다.
+#opt A
+기본은 `utf8mb4` + `utf8mb4_0900_ai_ci`입니다. 정확히 비교해야 하는 컬럼(외부 식별자·토큰·거래번호·송장번호·코드 값 `_CD`·업무 키 `_NO`)은 컬럼에 `utf8mb4_bin`을 지정하고, 정의서 타입 칸에 표시합니다.
+한글·영문 검색은 편합니다. 키 값은 정확히 비교합니다.
+컬럼마다 정렬 지정 여부를 판단해야 합니다(규칙: 분류어로 자동, 예외만 표시).
+#opt B
+모든 컬럼에 `utf8mb4_bin`을 씁니다.
+비교 결과가 Oracle과 같습니다(Oracle도 기본은 대소문자 구분). 판단할 것이 없습니다.
+이름·상품명 검색에서 대소문자를 앱이 맞춰야 합니다.
+#opt C
+모든 컬럼에 `utf8mb4_0900_as_cs`(대소문자·악센트 구분)를 씁니다.
+B와 비슷하고 언어 규칙으로 정렬합니다.
+B와 같은 검색 문제가 있습니다. 덜 쓰이는 설정입니다.
+#rec A
+#reason
+키 값은 정확 비교가 필요하고, 사람이 읽는 글은 대소문자를 무시하는 것이 검색에 편합니다. 분류어(`_CD`, `_NO`, `_VAL` 중 식별자, 토큰)로 대부분 자동으로 정할 수 있습니다.
+#choice A
+#answer a, a, a, a
+#apply
+공통 규칙: 스키마 기본 `utf8mb4` / `utf8mb4_0900_ai_ci`. 문자 컬럼 중 분류어가 `_CD`, `_NO`, `_URL`, `_IP`, `_VER`, `_YM`이거나 이름에 `IDENTIFIER`·`TOKEN`·`KEY`·`TRANSACTION`·`WAYBILL`이 든 컬럼은 `utf8mb4_bin`이고, 정의서 타입 칸에 `VARCHAR(n) BIN`으로 표시한다(`util/mysql.py`의 `binary_collation`).
+@@MY-6
+#title 64자를 넘는 이름 줄이기
+#target 공통 (선행 결정 3-7·3-8)
+#what
+MySQL 식별자는 64자까지입니다(Oracle은 128바이트). 지금 제약 이름 중 11개가 넘습니다. 테이블·컬럼 이름은 모두 64자 이내입니다.
+
+넘는 11개 (글자 수):
+- 65 `UK_MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_MEMBER_ID_DISCOUNT_YEAR_VAL`
+- 66 `IX_MBR_EXTERNAL_AUTHENTICATION_LOG_EXTERNAL_ACCOUNT_IDENTIFIER_VAL`
+- 66 `UK_MBR_LOGIN_ACCOUNT_LOGIN_TYPE_CD_EXTERNAL_ACCOUNT_IDENTIFIER_VAL`
+- 66 `IX_ORD_GUEST_LOOKUP_ATTEMPT_LOG_REQUEST_IP_PREFIX_VAL_ATTEMPTED_AT`
+- 66 `IX_ORD_GUEST_LOOKUP_ATTEMPT_LOG_DEVICE_IDENTIFIER_VAL_ATTEMPTED_AT`
+- 67 `IX_MBR_MEMBER_DETAIL_MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH`
+- 70 `UK_PRD_CATEGORY_LARGE_CATEGORY_CD_MIDDLE_CATEGORY_CD_SMALL_CATEGORY_CD`
+- 72 `UK_MBR_DEVICE_SESSION_DEVICE_SESSION_ID_MEMBER_ID_DEVICE_SESSION_TYPE_CD`
+- 78 `UK_MBR_ADVERTISING_PLATFORM_SHARE_HIST_MEMBER_ID_EXTERNAL_VENDOR_ID_SEGMENT_CD`
+- 94 `UK_MBR_PREFERENCE_MEMBER_ID_PREFERENCE_DIMENSION_CD_TARGET_CD_CATEGORY_ID_PREFERENCE_SOURCE_CD`
+- 105 `UK_PRD_PRICE_HIST_PRICE_CHANGE_REQUEST_ID_STYLE_ID_STYLE_COLOR_ID_SKU_ID_PRICE_ROW_TYPE_CD_APPLY_START_AT`
+#ex
+**예시:** 94자 이름 → A: `UK_MBR_PREFERENCE_MBR_ID_PREF_DIM_CD_TGT_CD_CAT_ID_PREF_SRC_CD` / B: `UK_MBR_PREFERENCE_1`
+#opt A
+64자를 넘을 때만 컬럼 부분을 약어 사전(`IDENTIFIER` → `IDNT`, `AUTHENTICATION` → `AUTH` 등, 공통 규칙에 표로 둠)으로 줄입니다.
+이름만 보고 컬럼을 알 수 있습니다.
+약어 사전을 만들고 지켜야 합니다. 사전으로도 넘는 이름이 생길 수 있습니다.
+#opt B
+64자를 넘을 때만 컬럼 부분을 그 테이블의 같은 종류 순번으로 바꿉니다(`UK_{T}_1`, `IX_{T}_2`). 정의서 인덱스 행에 어떤 컬럼인지 그대로 적습니다.
+규칙이 단순하고 항상 64자 안에 들어갑니다.
+이 11개는 이름만으로 컬럼을 모릅니다.
+#opt C
+모든 제약 이름을 순번 방식으로 바꿉니다.
+일관됩니다.
+이미 정한 수백 개 이름이 바뀝니다.
+#rec B
+#reason
+넘는 것은 11개뿐이고, 오류 메시지에 테이블 이름이 남아 정의서에서 바로 찾을 수 있습니다. 약어 사전은 관리 비용에 비해 얻는 것이 작습니다.
+#choice A
+#answer a, a, a, a → 14개 정리표에서 이 답을 B 내용(순번 이름)으로 잘못 적고 "모두 추천안"이라고 써서, 반영 지시 뒤 다시 물었다(A 약어 사전 / B 순번 이름 / C 모든 이름 순번). 재확인 답: "A. 약어 사전 (처음 답)"
+#apply
+추천(B)과 다른 A다. 공통 규칙에 약어 사전을 두고(`util/mysql.py`의 `ABBR`, `docs/db/00_conventions.md` 표), 64자를 넘는 이름만 컬럼 부분의 단어를 사전으로 줄인다(`short_name`). 단어 약어로도 넘은 1개(`UK_PRD_PRICE_HIST_…`, 84자)는 여러 단어 컬럼 이름 4개에 구 약어(`ABBR_PHRASE`: `PRICE_CHANGE_REQUEST_ID` → `PCR_ID`, `STYLE_COLOR_ID` → `SC_ID`, `PRICE_ROW_TYPE_CD` → `PRT_CD`, `APPLY_START_AT` → `APL_ST_AT`)를 더해 61자로 줄였다. 그래도 넘으면 생성기가 오류로 멈추고 사전에 더한다. 11개를 단일 출처에서 바꿨고(`util/to_mysql.py`), 정의서 인덱스·제약 행에는 줄인 이름 뒤에 원래 이름을 괄호로 남겼다.
+@@MY-7
+#title 파티션 테이블과 FK·UK
+#target 공통 (선행 결정 4·11, 6개 도메인 파티션 테이블)
+#what
+MySQL InnoDB 파티션 테이블은 FK를 걸 수도 없고, 다른 테이블이 FK로 가리킬 수도 없습니다. 모든 UK·PK에 파티션 키가 들어가야 합니다(Oracle의 GLOBAL 인덱스가 없습니다). 참조 파티션(결제가 주문을 따라 나뉘는 방식)이 없습니다. 지금 설계에서 파티션을 거는 테이블을 어떻게 할지 정합니다.
+#ex
+**예시:**
+- 주문 `ORD_ORDER`는 `ORDERED_AT`으로 파티션되어 있습니다. 그대로 두면 주문 상품·결제·배송 요청이 `ORDER_ID`로 FK를 걸 수 없고, PK도 (`ORDER_ID`, `ORDERED_AT`)이 되어야 합니다.
+- 배송 추적 이벤트(`RECEIVED_AT` 파티션)는 아무도 가리키지 않는 로그라, FK만 빼면 파티션을 그대로 둘 수 있습니다. 다만 중복 방지 UK(운송장, 이벤트 코드, 발생 시각)가 GLOBAL이었는데, MySQL에서는 파티션 키 `RECEIVED_AT`을 넣어야 해서 중복 방지가 같은 파티션 안으로 좁아집니다.
+#opt A
+테이블 성격으로 나눕니다. 다른 테이블이 가리키는 거래 테이블(주문, 주문 상품, 결제, 결제 취소, 재고 확보·원장 등)은 파티션 없이 FK를 유지하고, 보관 기간이 지난 행은 나눠서 DELETE합니다. 아무도 가리키지 않는 로그·이력(상태 이력, 외부 연동 로그, 추적 이벤트, 조회 시도 로그, 웹훅 수신 등)만 파티션을 유지하고, 그 테이블의 FK는 인덱스로 바꿔 앱 검사와 매일 검증 배치로 지킵니다. UK에 파티션 키를 넣어야 해서 뜻이 바뀌는 곳은 도메인별 질문으로 넘깁니다.
+핵심 정합성은 DB FK로 지킵니다. 대량 로그는 파티션으로 빨리 지웁니다.
+테이블마다 분류가 필요합니다(목록을 뽑아 도메인별로 보여 드림). 거래 테이블 정리는 DELETE 배치로 바뀝니다.
+#opt B
+지금 파티션 테이블을 모두 유지하고, 관련 FK는 모두 빼 앱 검사 + 매일 검증 배치로 바꿉니다. PK·UK에 파티션 키를 넣습니다.
+대량 삭제 설계를 그대로 둡니다.
+주문·결제 같은 핵심 관계를 DB가 지키지 못합니다. 복합 PK가 되어 자식 FK 컬럼도 늘어납니다.
+#opt C
+파티션을 모두 없애고 FK를 모두 유지합니다. 보관 정리는 전부 나눠서 DELETE합니다.
+가장 단순합니다. 무결성을 DB가 모두 지킵니다.
+대량 로그 정리가 느려지고 테이블이 커집니다(외부 연동 로그 등). 지금 결정 수십 개(11-1 A 등)가 바뀝니다.
+#rec A
+#reason
+MySQL에서는 "FK"와 "파티션"을 같은 테이블에 함께 쓸 수 없습니다. 무결성이 중요한 거래 테이블은 FK를, 쌓이기만 하는 로그는 파티션을 고르는 것이 현업에서 흔한 방식입니다.
+#choice A
+#answer a, a, a, a
+#apply
+공통 규칙에 적었다. 테이블별 분류(파티션 유지 / 파티션 제거)와 UK 뜻이 바뀌는 곳은 목록을 뽑아 도메인별 질문으로 정한다. 그때까지 각 도메인 정의서의 파티션·`ref()` 문장은 그대로다.
+@@MY-8
+#title 부분 UNIQUE (지금의 함수 기반 UK)
+#target 공통 (회원 C-193·C-198·C-205 등 함수 기반 UK)
+#what
+지금은 Oracle 함수 기반 UK(`CASE WHEN 유형 = … THEN 컬럼 END`)로 "특정 행에만 UNIQUE"를 겁니다(회원 C-193·C-205의 행 유형별 UK, C-198의 현재 행 UK 등). MySQL에서 어떻게 옮길지 정합니다.
+
+알아 둘 차이: Oracle은 복합 UK 일부 컬럼이 NULL이어도 나머지가 같으면 중복으로 봤습니다(그래서 함수 기반으로 바꾼 곳이 있음). MySQL은 컬럼 하나라도 NULL이면 중복으로 보지 않습니다.
+#ex
+**예시:**
+- 동의 `MBR_CONSENT`의 "회원·동의 항목마다 현재 행 1개" UK: 지금 (`MEMBER_ID`, `CONSENT_ITEM_CD`, `CASE WHEN CURRENT_YN = 'Y' THEN 'Y' END`) → MySQL에서도 같은 식의 함수 인덱스(8.0.13+)로 그대로 옮길 수 있습니다.
+- C-193에서 "한 유형에만 거는 복합 UK"를 함수 기반으로 바꾼 곳 → MySQL에서는 다른 유형 행의 컬럼이 NULL이면 원래 중복으로 보지 않아, 일반 복합 UK로 되돌려도 같은 효과가 납니다.
+#opt A
+MySQL NULL 규칙으로 일반 복합 UK와 효과가 같은 곳은 일반 UK로 되돌리고, 나머지(현재 행 `Y`만 등)는 함수 인덱스 `UNIQUE ((CASE … END))`로 옮깁니다. 바뀌는 UK 목록은 반영 전에 보여 드립니다.
+가능한 곳은 단순한 일반 UK가 됩니다. 나머지도 DB가 지킵니다.
+UK마다 효과가 같은지 확인해야 합니다.
+#opt B
+모두 함수 인덱스로 그대로 옮깁니다.
+판단할 것이 없고 지금 설명과 같습니다.
+불필요하게 복잡한 UK가 남습니다.
+#opt C
+모두 생성 컬럼(예: `CURRENT_KEY_VAL`)을 정의서에 보이게 만들고, 그 컬럼에 일반 UK를 겁니다.
+정의서에서 키 값이 눈에 보입니다.
+컬럼이 늘어납니다(규칙 5와 어긋나지는 않지만 숫자가 바뀜).
+#rec A
+#reason
+MySQL의 NULL 규칙이 Oracle보다 이 용도에 잘 맞아, 일부는 오히려 단순해집니다. 나머지는 함수 인덱스로 같은 뜻을 지킬 수 있습니다.
+#choice A
+#answer a, a, a, a
+#apply
+공통 규칙에 적었다. 되돌릴 UK 목록을 뽑아 보이고, 도메인별로 반영한다. 그때까지 각 정의서의 함수 기반 UK 문장은 그대로다.
+@@MY-9
+#title CHECK 제약 제한
+#target 공통 (지시 규칙 4)
+#what
+MySQL 8.4는 CHECK를 실제로 검사하지만, ① `ON DELETE SET NULL`·`CASCADE` 같은 동작이 걸린 FK 컬럼, ② `AUTO_INCREMENT` 컬럼, ③ 현재 시각 같은 비결정 함수(`NOW()`, `CURRENT_TIMESTAMP`)·서브쿼리는 CHECK에 쓸 수 없습니다. 이 제한에 걸리는 CHECK의 처리 규칙을 정합니다.
+
+지금 설계에서 걸리는 것:
+- 회원 `LAST_SAVED_PAYMENT_METHOD_ID`가 `ON DELETE SET NULL`입니다. 이 컬럼을 쓰는 CHECK가 있으면 MySQL이 테이블 생성을 거부합니다.
+- 재고 등 "현재 시각보다 이전" 같은 조건은 지금도 CHECK가 아니라 갱신 경로(앱)가 지킵니다.
+- MY-1 A로 PK가 `AUTO_INCREMENT`가 되므로, PK를 쓰는 CHECK가 있으면 걸립니다.
+
+(3그룹을 낼 때: 답이 5개만 와서 MY-14만 답이 없는 것인지 되물었고, 다시 6개 답을 받았다.)
+#ex
+**예시:** 회원 테이블 CHECK "`LAST_SAVED_PAYMENT_METHOD_ID`가 있으면 `LAST_PAYMENT_METHOD_TYPE_CD`도 있어야 한다" → A: FK의 `ON DELETE SET NULL`을 빼고, 저장 결제수단을 지울 때 앱이 같은 트랜잭션에서 회원 컬럼을 NULL로 바꿉니다. B: CHECK를 빼고 앱 검사 + 검증 배치로 지킵니다.
+#opt A
+CHECK를 유지하고 FK 동작(`SET NULL`·`CASCADE`)을 뺍니다. 지우는 쪽 처리는 앱이 같은 트랜잭션에서 합니다. 시각·서브쿼리 조건은 지금처럼 앱 검사입니다.
+DB가 지키는 규칙(CHECK)이 줄지 않습니다.
+FK 동작에 기대던 곳(회원 3곳 정도)의 앱 처리가 늘어납니다.
+#opt B
+FK 동작을 유지하고, 걸리는 CHECK만 빼서 앱 검사 + 매일 검증 배치로 옮깁니다.
+FK 동작이 그대로입니다.
+DB가 막던 잘못된 조합을 배치가 나중에 찾게 됩니다.
+#opt C
+걸리는 곳마다 도메인별 질문으로 정합니다.
+경우마다 맞는 쪽을 고릅니다.
+질문 수가 늘어납니다.
+#rec A
+#reason
+`SET NULL`은 앱이 한 줄로 대신할 수 있지만, CHECK가 막던 잘못된 값은 배치로 찾으면 이미 늦습니다.
+#choice A
+#answer 처음 답 "a, a, a, a, a"(5개) → 되물은 뒤 "a, a, a, a, a, a"
+#apply
+공통 규칙에 적었다. FK 동작이 걸린 회원 컬럼은 회원 도메인을 다시 열 때 FK 동작을 빼고 설명을 고친다.
+@@MY-10
+#title 생성(가상) 컬럼
+#target 공통 (선행 결정 2, 재고 IC-23 A)
+#what
+Oracle 가상 컬럼(재고 31곳, 결제·주문·배송 등 약 60곳)을 MySQL `GENERATED ALWAYS AS (식)`으로 옮길 때 `VIRTUAL`과 `STORED` 중 무엇을 쓸지 정합니다. MySQL은 앞에 정의한 생성 컬럼을 식에서 가리킬 수 있습니다(Oracle은 안 돼서 재고 IC-23 A에서 원래 컬럼으로 풀어 씀). `VIRTUAL`은 읽을 때 계산(저장 안 함, 보조 인덱스 가능, FK 대상 불가), `STORED`는 쓸 때 계산해 저장(FK·PK 가능)합니다.
+#ex
+**예시:** 재고 `GENERAL_ORDERABLE_QTY`(일반 주문 가능 수량 = 가용 − 안전 재고 − …) → A: 인덱스·FK에 쓰지 않으면 `VIRTUAL`, 인덱스로 자주 조회하면 `STORED`. 식은 지금 그대로 둡니다. B: 모두 `STORED`.
+#opt A
+기본은 `VIRTUAL`입니다. 인덱스·UK·FK·파티션 키에 쓰는 생성 컬럼만 `STORED`로 하고 정의서 타입 칸에 표시합니다. 식은 지금 것을 옮기고, 다른 생성 컬럼을 가리키도록 바꾸는 것은 하지 않습니다.
+저장 공간을 아끼고, 필요한 곳만 저장합니다. 결정 기록(IC-23 A)과 식이 같습니다.
+생성 컬럼마다 쓰임을 확인해야 합니다(인덱스 행에서 자동으로 판단).
+#opt B
+모두 `STORED`로 합니다.
+판단할 것이 없습니다. 읽기가 빠릅니다.
+쓰기·저장 공간이 늘어납니다(재고 원장처럼 큰 테이블).
+#opt C
+A와 같되, 다른 생성 컬럼을 가리키면 짧아지는 식은 바꿉니다.
+식이 읽기 쉬워집니다.
+식이 결정 기록과 달라지고, 기준 컬럼이 바뀌면 연쇄로 바뀝니다.
+#rec A
+#reason
+Oracle 가상 컬럼과 가장 가까운 동작이고, 인덱스가 걸리는 곳만 저장하면 됩니다.
+#choice A
+#answer a, a, a, a, a, a
+#apply
+선행 결정 2의 "가상 컬럼은 다른 가상 컬럼을 가리킬 수 없다"를 MySQL 규칙(앞에 정의한 생성 컬럼은 가리킬 수 있으나 식은 그대로 둔다)으로 바꿨다. `VIRTUAL`/`STORED` 표시는 각 도메인 정의서를 다시 열 때 적는다.
+@@MY-11
+#title 저장 암호화 (TDE 대체)
+#target 공통 (선행 결정 5, 회원 C-72·C-73)
+#what
+선행 결정 5는 "앱 컬럼 암호화(AES-256-GCM) + Oracle TDE"입니다. MySQL에서 TDE 자리를 무엇으로 할지 정합니다. 이름·생년월일·도로명 주소는 평문 + TDE로 두었기 때문에(C-72·C-73) 이 답이 그 근거가 됩니다.
+#ex
+**예시:** 회원 실명 `MEMBER_NM`(평문) → A: 데이터 파일이 암호화되어, 디스크나 백업 파일을 가져가도 읽을 수 없습니다. C: 실명도 앱 컬럼 암호화(`_ENC`)로 바꿉니다.
+#opt A
+InnoDB 저장 암호화(테이블스페이스 + redo·undo 로그 + binlog 암호화, 키는 keyring 컴포넌트). 개인정보 테이블이 아니라 전체에 적용. 앱 컬럼 암호화(`_ENC`)·검색 해시(`_HASH`)는 그대로.
+TDE와 같은 역할이라 C-72·C-73 범위를 그대로 둡니다. MySQL 8.4 Community에서도 됩니다.
+keyring 키 파일·백업을 운영해야 합니다(포트폴리오에서는 설정 문서로 대신).
+#opt B
+개인정보가 있는 테이블만 InnoDB 암호화를 합니다.
+암호화 범위가 작습니다.
+로그·binlog로 새는 평문을 막기 어렵습니다. 테이블마다 관리해야 합니다.
+#opt C
+DB 저장 암호화 없이, C-72·C-73에서 평문으로 둔 이름·생년월일·주소를 다시 앱 컬럼 암호화로 바꿉니다.
+DB 설정에 기대지 않습니다.
+검색·정렬이 어려워집니다. 회원·주문·배송의 컬럼 수십 개와 C-72·C-73 결정이 바뀝니다.
+#rec A
+#reason
+TDE를 1:1로 대신하므로, 지금까지 정한 암호화 범위를 바꾸지 않아도 됩니다.
+#choice A
+#answer a, a, a, a, a, a
+#apply
+선행결정 5번 변경 안내에 행을 더했다. 정의서·정책명세의 "TDE" 문구는 "InnoDB 저장 암호화"로 읽는다(각 도메인을 다시 열 때 문장을 고친다).
+@@MY-12
+#title 배치 실행 수단 (Oracle 스케줄러 대체)
+#target 공통 (선행 결정 8·11)
+#what
+선행 결정 11은 파기·정리·파티션 제거·집계를 Oracle 스케줄러(PL/SQL)로, 복호화 알림·외부 대사를 앱 배치로 나눴습니다. MySQL에서 DB 쪽 배치를 어떻게 할지 정합니다. 걸리는 규칙: 선행 8의 "Oracle 스케줄러 배치는 PL/SQL에서 행위자 컬럼을 직접 채운다". 배치 실행 이력·잠금 테이블(`BAT`)은 그대로입니다.
+#ex
+**예시:** 매일 새벽 개인정보 파기 예정일이 지난 회원 행 파기 → A: MySQL 이벤트가 저장 프로시저를 불러 `UPDATED_BY_TYPE_CD = BATCH`로 처리하고, `BAT` 실행 이력에 남깁니다. B: Spring 배치가 같은 SQL을 실행합니다.
+#opt A
+지금 나눈 그대로 두고, Oracle 스케줄러만 MySQL Event Scheduler + 저장 프로시저로 바꿉니다. 행위자 규칙은 "이벤트 배치는 프로시저에서 직접 채운다"로 고칩니다.
+선행 11의 나눔이 그대로입니다. DB 안에서 끝나는 정리는 DB가 합니다.
+이벤트는 재시도·알림 기능이 약해 실행 이력 테이블로 보완해야 합니다.
+#opt B
+모든 배치를 앱 배치(Spring Batch 등 앱 계층)로 옮기고, DB 이벤트는 쓰지 않습니다.
+실행·재시도·감시를 한곳에서 합니다. MySQL 프로시저 코드가 없습니다.
+선행 11이 크게 바뀝니다. 앱이 멈추면 DB 정리도 멈춥니다.
+#opt C
+파티션 제거만 Event Scheduler로 하고, 나머지(파기·집계·정리)는 앱 배치로 합니다.
+행 단위 작업은 앱 로직과 같은 코드를 씁니다.
+기준이 둘이라 설명이 복잡해집니다.
+#rec A
+#reason
+지금 결정을 가장 적게 바꾸고, Oracle 스케줄러가 하던 일을 MySQL에서 그대로 할 수 있습니다.
+#choice A
+#answer a, a, a, a, a, a
+#apply
+선행결정 8·11번 변경 안내에 행을 더했다.
+@@MY-13
+#title COMMENT 길이
+#target 공통 (지시 규칙 2)
+#what
+지시 규칙 2의 DDL `COMMENT` 형식 `'한글 논리명 | 영문 논리명 | 설명'`은 유지합니다. MySQL은 컬럼 COMMENT 1,024자, 테이블 COMMENT 2,048자가 한도입니다(Oracle은 4,000바이트). 넘는 설명을 어떻게 할지 정합니다.
+#ex
+**예시:** 개인정보 보유 사유 컬럼처럼 설명이 긴 컬럼 — 대략 확인한 바로는 지금 넘는 컬럼은 없습니다(가장 긴 것이 약 615자). 정확한 수는 반영 때 셉니다. 앞으로 넘는 것이 생기면 아래 규칙으로 처리합니다.
+#opt A
+형식은 그대로 두고, 한도를 넘으면 설명을 첫 문장까지만 넣고 끝에 "(정의서 참조)"를 붙입니다. 생성기가 자동으로 자르고 정의서에 표시합니다.
+DDL이 항상 만들어집니다. 전체 설명은 정의서에 있습니다.
+DB 안의 설명이 일부 짧아집니다.
+#opt B
+한도를 넘으면 정의서의 설명을 1,024자 안으로 줄여 씁니다.
+DB와 정의서가 같습니다.
+긴 설명을 사람이 다시 써야 합니다.
+#opt C
+COMMENT에는 논리명 두 개만 넣고 설명은 넣지 않습니다.
+길이 문제가 없습니다.
+지시 규칙 2가 바뀝니다.
+#rec A
+#reason
+지금은 넘는 것이 없어 실제로 바뀌는 것이 없고, 앞으로 넘어도 DDL이 멈추지 않습니다.
+#choice A
+#answer a, a, a, a, a, a
+#apply
+지시 규칙 2와 공통 규칙에 적었다. 반영 때 센 결과는 `util/mysql.py`의 `comment_over` 검사(정의서 HTML 기준)로 확인한다.
+@@MY-14
+#title DB와 무관한 규칙 유지 확인
+#target 공통 (선행 결정 3·4·6·7·8·9·13~17, 지시 규칙 1~8)
+#what
+아래 규칙은 DB 종류와 상관없어 그대로 두려 합니다. 맞는지 확인합니다.
+- 테이블 접두어 19개, 단수형·대문자 snake_case, 분류어 23개
+- 대리 PK 기본·매핑 PK 혼합, 업무 키 UK
+- 논리 삭제·정정 방식(반대 금액 행), `USE_YN`
+- 행위자 컬럼 6종, 개인정보 보유 컬럼 4개, 공통 컬럼 순서(규칙 1·8)
+- 앱 컬럼 암호화·HMAC 해시·Argon2id
+- Redis 미사용, 범용 테이블 규칙, 코드 값의 `CMM_CODE`·CHECK 이중 관리
+#ex
+**예시:** `ORD_ORDER`, `ORDER_NO` UK, `CREATED_BY_TYPE_CD` 등 이름과 공통 컬럼은 MySQL에서도 그대로입니다. 타입만 MY-2~MY-4대로 바뀝니다.
+#opt A
+위 규칙은 모두 그대로 둡니다. 대문자 이름은 MySQL이 대소문자를 구분하는 OS(리눅스)에서도 맞도록 `lower_case_table_names` 설정을 공통 규칙에 적습니다.
+지금 문서·결정이 그대로입니다.
+없음
+#opt B
+MySQL 관례대로 테이블·컬럼 이름을 소문자 snake_case로 바꿉니다.
+MySQL 자료·도구에서 흔한 모양입니다.
+모든 문서·ERD·테스트 데이터의 이름이 바뀝니다.
+#opt C
+바꿀 규칙을 사용자가 따로 짚습니다.
+-
+-
+#rec A
+#reason
+이름 대소문자는 설정으로 해결되고, 나머지는 DB 종류와 관계없습니다.
+#choice A
+#answer a, a, a, a, a, a
+#apply
+공통 규칙에 `lower_case_table_names = 0`(리눅스, 대소문자 그대로 저장·비교)과 "SQL에서도 대문자 이름을 그대로 쓴다"를 적었다.

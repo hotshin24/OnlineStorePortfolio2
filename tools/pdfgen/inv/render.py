@@ -7,6 +7,9 @@ from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME
 JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from decision import C as _DC
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
+def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
 NT = sum(1 for c in _DC if c[0].startswith('T-'))
 NAX = len(_DC) - NT - sum(1 for c in _DC if c[0].startswith('IC-'))
 NIC = sum(1 for c in _DC if c[0].startswith('IC-'))
@@ -65,16 +68,16 @@ def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck
 for _t, _g in CONFIRMED_GROUPS: assert _t not in {t['t'] for t in T} or any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
 assert CONFIRMED_TABLES <= set(_by)
 SYS = [
- ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
- ('CREATED_AT','행 생성 일시','Created At',TS,'N','SYSTIMESTAMP','',''),
- ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR2(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
+ ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+ ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
- ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR2(100)','Y','','',''),
+ ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
+ ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = []  # 재고에는 개인정보 보유 테이블이 없다
@@ -109,7 +112,7 @@ PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
-META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-28 · 재고 도메인 결정(축 8개 결정 %d개, 테이블 T-1~T-%d, 컬럼 IC-1~IC-%d) 기준' % (NAX, NT, NIC)
+META = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-28 · 재고 도메인 결정(축 8개 결정 %d개, 테이블 T-1~T-%d, 컬럼 IC-1~IC-%d) 기준' % (NAX, NT, NIC)
 INTRO = (f'<div class="meta">{META} · 물리명 7개는 T-10 A에서 고른 안, 나머지는 후보, 논리명·설명은 제안</div>'
         f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (창고·로케이션 마스터 `WMS_WAREHOUSE`·`WMS_LOCATION`은 IC-381 A로 WMS 도메인에서 정의해 여기에 싣지 않는다. 재고 컬럼은 이 둘에 FK를 건다). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX)
 body = (f'<h1>재고 도메인 테이블 이름 (검토용){SUF}</h1>'
@@ -181,7 +184,7 @@ for _k, t in enumerate(T, 1):
         ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
-        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
+        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(ph) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):

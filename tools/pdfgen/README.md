@@ -15,7 +15,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 |---|---|---|
 | `cols/` | `data.py` 테이블·컬럼·코드 값 (단일 출처)<br>`order.py` 테이블·컬럼 그룹 순서 (규칙 8)<br>`related.py` 코드 값별 관련 정보<br>`render.py` 렌더러 (`--phase1`이면 1차 테이블만 담은 판, `order.py`의 `PHASE`·`PHASE_COL`이 차수 칸을 정함: 1차 테이블 안의 컬럼은 "1차", "1차 생성 (2차 사용)"(C-121 A, 72개, assert로 개수 검사), "1차 (FK 2차)". 같은 이름 코드 컬럼은 정의서 순서로 처음 나온 곳에 값 행을 두고 뒤에는 ↺ 참조 행(PYC-86 A, `FOLD_FIRST`). 코드 값 행 ☑는 그 컬럼이 확정됐을 때만(C-124 A)) | `회원_테이블이름_확정.pdf`, `회원_컬럼정의서_검토용.pdf`, `회원_테이블이름_확정_1차.pdf`, `회원_컬럼정의서_검토용_1차.pdf` |
 | `cmm/` | `cmm.py` (`cols/data.py`의 코드를 읽음) | `공통코드_CMM_CODE_회원도메인.pdf` (그룹 48개, 값 322개), `code_ids.json` (가상 CODE_ID) |
-| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-219 (선택지·답변) | `회원_컬럼검토_결정.pdf` |
+| `col_decision/` | `col_decision.py` 컬럼 검토 결정 C-1~C-239 (선택지·답변, C-229~C-239는 DB 전환 회원 적용) | `회원_컬럼검토_결정.pdf` |
 | `rules/` | `rules.py` 지시 규칙 1~8 (정렬 예시는 `cols/order.py`에서 읽음) | `DB설계_지시규칙_1-8.pdf` |
 | `policy/` | `content.py` 조문 내용<br>`render.py` 렌더러<br>`prd_content.py`, `ord_content.py`, `pay_content.py`, `dlv_content.py`, `inv_content.py`와 렌더러 `render_domain.py` (상품·주문·결제·배송·재고) | `회원도메인_정책명세.pdf`, `상품도메인_정책명세.pdf`, `주문도메인_정책명세.pdf`, `결제도메인_정책명세.pdf`, `배송도메인_정책명세.pdf`, `재고도메인_정책명세.pdf` |
 | `decision_change/` | `chg.py` 변경 안내 쪽<br>`merge.swift` PDF 앞에 쪽 붙이기 | 회원결정 3·4·6·7·8·9·10·12·13·15·17·18·20·21·22·23·24·25·26·27·28·30·31·32·35·37·39·41·42·43·44·46·47번, 선행결정 3·5·6·14·15번의 첫 쪽 |
@@ -26,7 +26,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 | `pay/` | `data.py` 결제 테이블·컬럼·코드 값 (단일 출처, 확정 표시·`CONFIRM`·차수 `PHASE`·`PHASE_COL` 포함, 원장·로그·대사의 FK 없는 값 참조는 `ref()`)<br>`render.py`(`ord/style.css`를 함께 씀, `col_review.py`의 `C`를 읽어 PYC 범위 계산), `col_review.py`(PYC-n, 새 결정은 `C` 끝에), `erd_pay.py` | `결제_테이블이름_검토.pdf`, `결제_컬럼정의서_검토용.pdf`, `결제_컬럼검토_결정.pdf` (공통코드 PDF는 아직 없음, `CODE_ID` 미발번) |
 | `ord_decision/` | `gen.py`, `d1~3.py`, `md.py`, `orig/`(결정 당시 원문) 주문결정 본문과 설계 패턴. 나중에 바뀐 결정은 `gen.py`의 `CHANGES`에 변경 안내를 적는다 (지금 5-5, 9-2, 3-6, 4-4, 6-4, 7-3, 3-9, 4-6, 8-3, 5-4) | `주문결정_NN-NN_*.pdf` 80개, `주문도메인_설계패턴_80.pdf` |
 | `pay_decision/` | `gen.py`, `fields.py`(12개 분야 이름·소개·패턴 수), `orig/`(2026-11-25 대화 원문, 패턴마다 질문과 답변, `history_1~4.md` 부록). `ord_decision/`의 `md.py`·`style.css`를 함께 쓴다. 선택지·추천·답은 원문에서 읽고, 답이 한 글자가 아니었던 2-1·7-1·12-4는 `CHOSEN`, 결정 단계 기록은 `NOTE`, 나중에 바뀐 결정의 변경 안내는 `CHANGES`(지금 4-3, 10-1)에 적는다 | `결제결정_NN-NN_*.pdf` 76개, `결제도메인_설계패턴_76.pdf` |
-| `dlv/` | `data.py` 배송 테이블·컬럼·코드 값 (단일 출처, `CONFIRM`·`POLICY`·`EXTERNAL_SOURCED` 포함, 주문·클레임 ID는 `ref()`)<br>`render.py`(`pay/render.py`에서 가져옴), `col_review.py`(전제·축, T-n, DC-n 결정 110개를 대화 원문 그대로, 새 결정은 `C` 끝에), `split.py <폴더>`(결정 하나당 HTML, `names.txt`에 파일 이름), `col_record.py <출력.html>`(DC-n만 모은 컬럼 검토 결정 기록), `erd_dlv.py` | `배송_테이블이름_검토.pdf`, `배송_컬럼정의서_검토용.pdf`, `docs/pdf/결정/배송결정/배송결정_<번호>_<제목>.pdf` 110개 (공통코드 PDF는 아직 없음) |
+| `dlv/` | `data.py` 배송 테이블·컬럼·코드 값 (단일 출처, `CONFIRM`·`POLICY`·`EXTERNAL_SOURCED` 포함, 주문·클레임 ID는 `ref()`)<br>`render.py`(`pay/render.py`에서 가져옴), `col_review.py`(전제·축, T-n, DC-n 결정 116개를 대화 원문 그대로, 새 결정은 `C` 끝에), `split.py <폴더>`(결정 하나당 HTML, `names.txt`에 파일 이름), `col_record.py <출력.html>`(DC-n만 모은 컬럼 검토 결정 기록), `erd_dlv.py` | `배송_테이블이름_검토.pdf`, `배송_컬럼정의서_검토용.pdf`, `docs/pdf/결정/배송결정/배송결정_<번호>_<제목>.pdf` 116개 (공통코드 PDF는 아직 없음) |
 | `inv/` | `decision.py` 재고 결정 461개(축 8개 결정 52개 + 후속 2개 + 테이블 T-1~T-11 + 컬럼 IC-1~IC-396, 재확인 질문 `RECONFIRM`)를 대화 원문 그대로 (튜플에 "무엇을 정하나"와 "설명·예시"가 따로 있음, 변경 안내 `CHANGED`, 다른 결정으로 정해진 세부 `SETTLED`), `split.py <폴더>`(결정 하나당 HTML, `names.txt`). `add_decision.py <결정.txt> [<변경안내.txt>]`(결정 원문 추가). `data.py` 테이블 7개·컬럼·코드 단일 출처(`CONFIRM`, `POLICY`, 이름 확정 `NAME_CONFIRMED`), `render.py <폴더>`(names.html, columns.html), `col_record.py <출력.html>`(IC-n 기록 → `재고_컬럼검토_결정.pdf`), `erd_inv.py`(`erd/erd.py`가 부름) | `docs/pdf/결정/재고결정/` 105개(`재고결정_<NN-NN>_<제목>.pdf`, `재고결정_T-<NN>_<제목>.pdf`, `재고결정_IC-<NN>_<제목>.pdf`), `docs/pdf/테이블_컬럼/재고/` |
 | `pattern_shell.py` | 설계 패턴 검토본 6개가 함께 쓰는 틀 (2026-11-29 형식 통일 C안): 제목 "{도메인} 도메인 설계 패턴 (N개 분야/축, 패턴 N개)", 메타 줄, "이 문서" 상자, 목차(번호 제목 — 고른 안), 검토 경위, 분야마다 새 쪽, 패턴마다 설명 → 선택지 표(굵은 기호 추천, 파란 행 고른 안) → 추천 → 결정 상자(결정 뒤 변경은 붉은 글씨), 따로 묻지 않은 세부는 점선 상자. CSS는 `ord_decision/style.css` | - |
 | `mbr_pattern/` | `gen.py <출력.html>` 회원 도메인 설계 패턴 검토본 (9개 분야, 패턴 47개). 본문은 `patterns.md`(2026-11-20 검토본 원문을 2026-11-29 원래 PDF에서 옮김, `#` 분야, `##` 패턴, `###` 세부 패턴), 부록은 `appendix.md`, 결정 상자는 `axes/mbr.py`의 `DEC`·`CHG`에서 읽는다 | `회원도메인_설계패턴_47.pdf` |
@@ -37,7 +37,8 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 | `screen/` | `cart.html`, `order.html`, `payment.html`, `order_detail.html`, `member_delivery.html`, `member_account.html`, `admin_order.html`, `admin_payment.html`, `admin_delivery.html`, `admin_inventory.html`, `admin_inventory_inbound.html`, `admin_cart.html`, `admin_member.html` 화면 와이어프레임 (HTML 원본을 직접 고침) | `docs/pdf/화면/회원/`: `장바구니_화면.pdf`, `주문서_화면.pdf`, `결제_화면.pdf`, `주문상세_화면.pdf`, `배송조회_화면.pdf`, `회원계정_화면.pdf`<br>`docs/pdf/화면/관리자/`: `관리자_주문_화면.pdf`, `관리자_결제_화면.pdf`, `관리자_배송_화면.pdf`, `관리자_재고_화면.pdf`, `관리자_재고_입고_화면.pdf`, `관리자_장바구니_화면.pdf`, `관리자_회원_화면.pdf` |
 | `glossary/` | `gen.py <db\|biz> <출력.html>` 용어집 (항목 데이터가 스크립트 안의 `DB`·`BIZ`에 있음, A4 가로) | `docs/pdf/용어집/DB용어집.pdf`, `업무용어집.pdf` |
 | `testdata/` | `gen.py <폴더>` 테스트 데이터 엑셀. `load.py`가 네 도메인 `data.py`(회원은 `cols/order.py` 순서)에서 컬럼을 읽고, 시나리오 값은 `rows.py` | `docs/테스트데이터/테스트데이터_{회원\|상품\|주문\|결제}.xlsx` |
-| `util/` | `pdf2txt.swift` PDF 텍스트 추출 (검증용)<br>`pg.swift` 쪽수 확인·쪽 PNG | |
+| `util/` | `pdf2txt.swift` PDF 텍스트 추출 (검증용)<br>`pg.swift` 쪽수 확인·쪽 PNG<br>`mysql.py` MySQL 변환 규칙(타입 `to_mysql_type`, `utf8mb4_bin` 판정 `binary_collation`, 64자 이름 줄임 `short_name`·`ABBR`, 한글 컬럼 판정 `korean_text`, DB 전환 MY-1~MY-14)<br>`to_mysql.py` 한 번 쓴 변환기(2026-12-03, 단일 출처의 Oracle 타입·기본값·긴 이름을 바꿈. 다시 돌리지 않는다) | |
+| `dbms/` | `build.py <폴더>` DB 전환 결정 HTML (원문 `decision.txt`, 형식은 `scope/`와 같음) | `docs/pdf/결정/DB전환결정/DB전환결정_<번호>_제목.pdf` (번호 두 자리, `MY-01`) |
 
 - 실행 순서가 중요하다. `cmm.py`가 만든 `code_ids.json`을 `cols/render.py`가 읽는다.
 - 코드 값을 추가하면 가상 CODE_ID가 밀릴 수 있다. 생성 후 `code_ids.json`을 이전 것과 비교한다.
@@ -64,7 +65,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 - 결제·배송:
   - `render.py`·`col_review.py`는 `ord/style.css`를 함께 쓴다. 배송 `render.py`는 `pay/render.py`에서 가져온다.
   - 파티션 제거(ORA-02266)를 막지 않도록 원장·로그·대사 테이블의 주문·결제 ID(배송은 주문·클레임 ID)는 `ref()`(FK 없이 인덱스만)로 둔다. ERD는 이 값 참조를 그리지 않는다.
-  - Oracle 가상 컬럼은 다른 가상 컬럼을 참조할 수 없다 (결제 취소 상태는 원래 금액 컬럼으로 계산).
+  - Oracle 가상 컬럼은 다른 가상 컬럼을 참조할 수 없다 (결제 취소 상태는 원래 금액 컬럼으로 계산). MySQL 생성 컬럼은 참조할 수 있지만 식은 그대로 둔다 (DB 전환 MY-10 A).
   - 값 행 접기: 이름이 다른 컬럼이 값 목록을 재사용하면 `REUSE`·`REUSE_NO_ROWS`(PYC-51 A), 같은 이름 코드 컬럼이 다른 테이블에 다시 나오면 `SAME_NAME_FOLD`(PYC-86 A, `render.py`가 정의서 순서로 처음 나온 곳을 `FIRST`에 기억). 둘 다 값 행 대신 노란 참조 행(`n-n-↺`)을 둔다. 배송은 다른 도메인 그룹을 재사용하는 컬럼(`REUSE`)에도 적용한다.
   - 외부에서 오는 컬럼은 번호를 굵게 표시한다: 결제 `PG_SOURCED`, 배송 `EXTERNAL_SOURCED`. 배송 공통코드 정책값은 `POLICY`.
 - 결정 PDF 생성기(`prd_decision/`, `ord_decision/`, `pay_decision/`)는 컬럼 생성기와 독립이다.
@@ -134,7 +135,7 @@ python3 tools/pdfgen/policy/render_domain.py inv_content $OUT/inv_policy.html
 
 ## 회원결정 변경 안내 쪽
 
-`docs/pdf/결정/회원결정/`의 3·4·6·7·8·9·10·12·13·15·17·18·20·21·22·23·24·25·26·27·28·30·31·32·35·37·39·41·42·43·44·46·47번에는 변경 안내 쪽이 이미 붙어 있다 (3·4·6·7·8·9·10·12·13·15·18·20·21·22·23·24·25·26·27·30·32·35·37·41·42·43·44·46은 컬럼 검토, 나머지는 법률 검토이고 17·28번에는 컬럼 검토 보완·변경 행도 있다. 4·6·7·9번은 2026-11-30 C-100~C-124로, 15·18·24·41·44·46번은 같은 날 C-168 C(회원 테이블 분리)로, 23·37·42번은 2026-12-02 C-188 B(회원 상세 분리)·C-210~C-219(위시리스트)로 새로 붙였고, 같은 날 7·8·9·17·21·28·30번에 C-188 B·C-193 B·C-198 A·C-205 A 행을 더했다. 컬럼 검토 쪽의 머리 상자 범위는 C-1~C-219). 다시 만들 때는 원본(커밋 `77b85b7`의 PDF)에 붙인다. 선행결정 3·5·6·14·15번(`chgS03.pdf` 컬럼 검토 C-70·C-76, `chgS05.pdf` C-25·C-39·C-49·C-70·C-72, `chgS06.pdf` C-193 B, `chgS14.pdf` C-85, 주문 OC-83 A, `chgS15.pdf` C-168 C)의 원본은 커밋 `2cb6480`의 `docs/pdf/선행결정/`의 해당 PDF다. 원본 커밋 당시 경로는 `docs/pdf/회원결정/`, `docs/pdf/선행결정/`이고, 2026-11-25에 `docs/pdf/결정/` 아래로 옮겼다.
+`docs/pdf/결정/회원결정/`의 3·4·6·7·8·9·10·12·13·15·17·18·20·21·22·23·24·25·26·27·28·30·31·32·35·37·39·41·42·43·44·46·47번에는 변경 안내 쪽이 이미 붙어 있다 (3·4·6·7·8·9·10·12·13·15·18·20·21·22·23·24·25·26·27·30·32·35·37·41·42·43·44·46은 컬럼 검토, 나머지는 법률 검토이고 17·28번에는 컬럼 검토 보완·변경 행도 있다. 4·6·7·9번은 2026-11-30 C-100~C-124로, 15·18·24·41·44·46번은 같은 날 C-168 C(회원 테이블 분리)로, 23·37·42번은 2026-12-02 C-188 B(회원 상세 분리)·C-210~C-219(위시리스트)로 새로 붙였고, 같은 날 7·8·9·17·21·28·30번에 C-188 B·C-193 B·C-198 A·C-205 A 행을 더했다. 2026-12-03 31번에 C-238 A(DB 직접 조회 기록 수단) 행을 더했다(31번은 법률 검토 쪽이라 머리 상자 범위가 없음). 컬럼 검토 쪽의 머리 상자 범위는 C-1~C-219). 다시 만들 때는 원본(커밋 `77b85b7`의 PDF)에 붙인다. 선행결정 3·5·6·14·15번(`chgS03.pdf` 컬럼 검토 C-70·C-76, `chgS05.pdf` C-25·C-39·C-49·C-70·C-72, `chgS06.pdf` C-193 B, `chgS14.pdf` C-85, 주문 OC-83 A, `chgS15.pdf` C-168 C)의 원본은 커밋 `2cb6480`의 `docs/pdf/선행결정/`의 해당 PDF다. 원본 커밋 당시 경로는 `docs/pdf/회원결정/`, `docs/pdf/선행결정/`이고, 2026-11-25에 `docs/pdf/결정/` 아래로 옮겼다.
 
 `build.sh --install`은 변경 안내 쪽을 붙이지 않는다. 회원 빌드 뒤 매번 아래를 실행한다 (`$OUT`은 빌드 출력 폴더, `chg*.pdf`가 있어야 함):
 

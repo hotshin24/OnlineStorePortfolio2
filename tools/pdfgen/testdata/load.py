@@ -3,13 +3,13 @@
 import os, sys, importlib.util
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TS = 'TIMESTAMP'
-SYS = [('CREATED_BY_TYPE_CD', '생성 행위자 유형 코드', 'VARCHAR2(20)', 'N', '', ''), ('CREATED_BY', '생성 행위자 식별자', 'VARCHAR2(100)', 'N', '', ''),
-       ('CREATED_AT', '행 생성 일시', TS, 'N', 'SYSTIMESTAMP', ''), ('UPDATED_BY_TYPE_CD', '최종 수정 행위자 유형 코드', 'VARCHAR2(20)', 'Y', '', ''),
-       ('UPDATED_BY', '최종 수정 행위자 식별자', 'VARCHAR2(100)', 'Y', '', ''), ('UPDATED_AT', '행 최종 수정 일시', TS, 'Y', '', '')]
-DEL = [('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'VARCHAR2(20)', 'Y', '', ''), ('DELETED_BY', '삭제 행위자 식별자', 'VARCHAR2(100)', 'Y', '', ''),
+TS = 'DATETIME(6)'
+SYS = [('CREATED_BY_TYPE_CD', '생성 행위자 유형 코드', 'VARCHAR(20)', 'N', '', ''), ('CREATED_BY', '생성 행위자 식별자', 'VARCHAR(100)', 'N', '', ''),
+       ('CREATED_AT', '행 생성 일시', TS, 'N', 'CURRENT_TIMESTAMP(6)', ''), ('UPDATED_BY_TYPE_CD', '최종 수정 행위자 유형 코드', 'VARCHAR(20)', 'Y', '', ''),
+       ('UPDATED_BY', '최종 수정 행위자 식별자', 'VARCHAR(100)', 'Y', '', ''), ('UPDATED_AT', '행 최종 수정 일시', TS, 'Y', '', '')]
+DEL = [('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'VARCHAR(20)', 'Y', '', ''), ('DELETED_BY', '삭제 행위자 식별자', 'VARCHAR(100)', 'Y', '', ''),
        ('DELETED_AT', '논리 삭제 일시', TS, 'Y', '', '')]
-PII = [('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'VARCHAR2(30)', 'Y', '', ''), ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'DATE', 'Y', '', ''),
+PII = [('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'VARCHAR(30)', 'Y', '', ''), ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'DATE', 'Y', '', ''),
        ('PII_RETENTION_END_DT', '개인정보 파기 예정 일자', 'DATE', 'Y', '', ''), ('PII_PURGED_AT', '개인정보 파기 완료 일시', TS, 'Y', '', '')]
 DOMAINS = [('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv')]  # 재고·배송은 2026-12-02 사용자 지시로 추가
 

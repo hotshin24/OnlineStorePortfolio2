@@ -65,8 +65,6 @@ def common_note(t):
 
 # ---------------------------------------------------------------- Mermaid
 def mtype(ty):
-    m = re.match(r'NUMBER\((\d+),0\)$', ty)
-    if m: return f'NUMBER({m.group(1)})'      # NUMBER(19,0) = NUMBER(19)
     if ',' in ty: return ty.split('(')[0]      # 쉼표는 Mermaid 타입에 못 씀. 전체 타입은 설명에 적는다
     return ty
 
@@ -85,7 +83,7 @@ def mmd():
             for c in t['cols']:
                 k = keys(t, c)
                 cm = c[1].replace('"', "'")
-                if ',' in c[3] and not re.match(r'NUMBER\(\d+,0\)$', c[3]): cm += f' · {c[3]}'
+                if ',' in c[3]: cm += f' · {c[3]}'
                 if c[4] == 'Y': cm += ' · NULL 허용'
                 L.append(f'        {mtype(c[3])} {c[0]}' + (f' {", ".join(k)}' if k else '') + f' "{cm}"')
             L.append('    }')

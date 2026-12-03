@@ -3,6 +3,9 @@
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, CONFIRMED_GROUPS, CONFIRMED_TABLES, PHASE, PHASE_COL, UNCONFIRMED_COLS
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
+def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
 JSON_CODES = {}
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
@@ -45,20 +48,20 @@ assert set(PHASE) <= {t['t'] for t in T} and all(any(c[0] == k[1] for c in _by[k
 for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
 assert CONFIRMED_TABLES <= {t['t'] for t in T}
 SYS = [
- ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
- ('CREATED_AT','행 생성 일시','Created At',TS,'N','SYSTIMESTAMP','',''),
- ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR2(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
+ ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+ ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
- ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR2(100)','Y','','',''),
+ ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
+ ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR2(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7).'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7).'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','거래 종료일 (주문 상품이 모두 끝 상태이고 진행 중 클레임이 없는 날). 결제 만료 주문은 만료일. 확정 뒤 클레임이 들어오면 비웠다가 다시 채운다 (10-9 B). 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','기산일 + 5년. 미성년 주문은 max(기산일 + 5년, min(성년 도달일 + 3년, 주문일 + 10년)) (10-2 A). 지나면 일 배치가 개인정보 컬럼만 NULL (10-1 A).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','',''),
@@ -88,7 +91,7 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>주문 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-248 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-248 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">주문 도메인 결정 1-1~10-11과 컬럼 검토에서 나온 테이블 {len(T)}개다 (모두 <code>ORD_</code>). 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -142,7 +145,7 @@ for i, t in enumerate(T, 1):
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
-        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
+        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
@@ -160,7 +163,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>주문 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-248 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-248 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('주문 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

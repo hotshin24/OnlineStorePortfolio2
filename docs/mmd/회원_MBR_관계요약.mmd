@@ -1,7 +1,7 @@
 ---
 title: 회원 도메인 (MBR) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-02). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-03). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK). 선 이름은 FK 컬럼
 erDiagram
     %% ---- 가입·계정
@@ -88,8 +88,6 @@ erDiagram
     MBR_MEMBER ||--o{ MBR_LOGIN_ACCOUNT : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_DEVICE_SESSION : "MEMBER_ID"
     MBR_DEVICE_SESSION |o--o{ MBR_DEVICE_SESSION : "PARENT_DEVICE_SESSION_ID"
-    MBR_MEMBER |o--o{ MBR_EXTERNAL_AUTHENTICATION_LOG : "MEMBER_ID"
-    SYS_EXTERNAL_VENDOR |o--o{ MBR_EXTERNAL_AUTHENTICATION_LOG : "EXTERNAL_VENDOR_ID"
     MBR_MEMBER ||--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "MEMBER_ID"
     MBR_GRADE ||--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "NEW_GRADE_ID"
     MBR_GRADE |o--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "PREVIOUS_GRADE_ID"

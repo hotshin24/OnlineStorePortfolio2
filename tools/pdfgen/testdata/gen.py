@@ -11,7 +11,7 @@ BASE_AT = '2026-11-20 00:00:00'
 def default_of(col, row):
     name, ko, typ, null, dflt, ck = col[:6]
     d = (dflt or '').strip()
-    if d == 'SYSTIMESTAMP' or d == 'SYSDATE':
+    if d in ('CURRENT_TIMESTAMP(6)', '(CURRENT_DATE)'):  # MySQL 기본값 (DB 전환 MY-4 A)
         ats = sorted(v for k, v in row.items() if k.endswith('_AT') and isinstance(v, str) and v[:2] == '20')
         return ats[0] if ats else BASE_AT
     if d.startswith("'") and d.endswith("'"): return d[1:-1]
@@ -27,9 +27,10 @@ def auto(col, row, codes):
     if name == 'CREATED_BY': return str(row['MEMBER_ID']) if row.get('MEMBER_ID') else '7'
     if name.endswith('_YN'): return 'N'
     if name in codes: return codes[name][0][0]
-    if name.endswith('_SN') or name.endswith('_VER') and typ.startswith('NUMBER'): return 1
-    if typ.startswith('NUMBER'): return 0
-    if name.endswith('_AT') or typ.startswith('TIMESTAMP'): return BASE_AT
+    num = typ.startswith(('INT', 'BIGINT', 'DECIMAL'))
+    if name.endswith('_SN') or name.endswith('_VER') and num: return 1
+    if num: return 0
+    if name.endswith('_AT') or typ.startswith('DATETIME'): return BASE_AT
     if name.endswith('_DT') or typ == 'DATE': return BASE_AT[:10]
     if name.endswith('_ENC'): return 'ENC(…)'
     if name.endswith('_HASH'): return 'HMAC(…)'
@@ -50,7 +51,7 @@ def build():
             for k in r:
                 if k not in cn: warn.append(f"{t['t']}: 없는 컬럼 {k}")
             row, autos = {}, set()
-            if pk and pk not in r and cols[0][2].startswith('NUMBER'): row[pk] = i
+            if pk and pk not in r and cols[0][2].startswith(('INT', 'BIGINT', 'DECIMAL')): row[pk] = i
             for c in cols:
                 n = c[0]
                 if n in row: continue

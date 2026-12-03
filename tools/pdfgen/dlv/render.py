@@ -6,6 +6,9 @@ from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME
 JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C as _DC
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
+def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
 NDC = sum(1 for c in _DC if c[0].startswith('DC-'))
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
@@ -52,20 +55,20 @@ for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].va
 assert CONFIRMED_TABLES <= {t['t'] for t in T}
 assert all(any(c[0] == k[1] for c in _by[k[0]]['cols']) for k in UNCONFIRMED_COLS), UNCONFIRMED_COLS
 SYS = [
- ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
- ('CREATED_AT','행 생성 일시','Created At',TS,'N','SYSTIMESTAMP','',''),
- ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR2(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
+ ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+ ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
- ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR2(100)','Y','','',''),
+ ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
+ ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR2(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7). 주문 값 복사 (DC-27 B). 비주문 출고는 `NON_ORDER_DELIVERY` (DC-41 A).'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7). 주문 값 복사 (DC-27 B). 비주문 출고는 `NON_ORDER_DELIVERY` (DC-41 A).'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','주문의 기산일(거래 종료일)을 복사한다 (DC-27 B). 비주문 출고는 배송 완료(반송이면 반송 완료) 일자 (DC-41 A). 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','주문(회수·교환이면 원래 주문)의 파기 예정일을 복사한다. 비주문 출고는 기산일 + 1년 (DC-41 A). 합포장이면 가장 늦은 날. 지나면 일 배치가 개인정보 컬럼을 NULL로 바꾸고 행을 지운다 (DC-27 B, DC-28 A).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','',''),
@@ -92,7 +95,7 @@ for i, t in enumerate(T, 1):
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
-META = '자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-12-03 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-%d) 기준' % NDC
+META = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-03 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-%d) 기준' % NDC
 body = ('<h1>배송 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
@@ -101,11 +104,12 @@ body = ('<h1>배송 도메인 테이블 이름 (검토용)</h1>'
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
-         f'<li>모든 이름은 128바이트 이내. 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}바이트)' for t in longest) + '.</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 운송장 상품은 시퀀스 없음. CACHE는 제안(고빈도 100, 기준 데이터·사고 20)이고 정의서 "확인이 필요한 사항"에서 정한다.</li>'
+         f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
+         '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A, 시퀀스와 CACHE는 없앰). 복합 PK인 운송장 상품 2개는 <code>AUTO_INCREMENT</code> 없음. 파티션 테이블 3개(추적 이벤트 출고·회수, 연동 로그)는 PK가 (ID, 파티션 키)다 (DC-102 A).</li>'
          '<li>테이블 19개: 결정으로 정해진 8개(1-1 B의 5개, 4-2 B 추적 이벤트, 선행 6 연동 로그, 주문 5-7 A 도서산간 기준표) + 상태 이력(T-1 C), 배송 사고(T-3 A), 운임표(T-5 A) + 회수 8개. '
          '2026-12-03 DC-84 재확인 B로 출고와 회수를 나눴다(2-1 B 변경): 회수 요청·회수 요청 상품·회수 접수·회수 운송장·회수 운송장 상품(DC-85 A), 회수 추적 이벤트·회수 배송 사고(DC-89 B), 회수 상태 이력(DC-90 A). 모두 2차 (DC-86 A).</li>'
-         '<li>파티션 (DC-28 A): 핵심 6개(출고 요청, 요청 상품, 출고, 운송장, 운송장 상품, 사고)와 회수 쪽 같은 6개는 파티션 없이 보존 기간이 지난 행을 나눠서 DELETE. 추적 이벤트·상태 이력(출고·회수)·연동 로그만 월 INTERVAL 파티션. 기준 데이터 2개는 마스터라 논리 삭제.</li>'
+         '<li>파티션 (DC-28 A): 핵심 6개(출고 요청, 요청 상품, 출고, 운송장, 운송장 상품, 사고)와 회수 쪽 같은 6개는 파티션 없이 보존 기간이 지난 행을 나눠서 DELETE. 추적 이벤트(출고·회수)·연동 로그만 월 <code>RANGE COLUMNS</code> 파티션이고, Event Scheduler가 3개월 앞서 파티션을 더한다 (DC-102 A). '
+         '상태 이력(출고·회수)은 FK를 지키려고 파티션을 두지 않는다 (DC-99 B). 추적 이벤트의 파티션 키는 이벤트 발생 일시이고 운송장 FK는 인덱스 + 앱 검사 + 매일 검증 배치다 (DC-100 A). 기준 데이터 2개는 마스터라 논리 삭제.</li>'
          '<li>주문·클레임 ID는 FK 없이 값으로 두고 매일 검증한다 (5-1 B). FK는 배송 테이블끼리와 마스터(상품 SKU, 외부 업체)에만 건다. 창고·비판매 품목 마스터(WMS)는 FK 예정이다.</li>'
          '<li>개인정보는 출고와 회수 접수 두 테이블에만 있다 (DC-6 A, DC-85 A). 공동현관 출입 방법은 두지 않는다 (DC-7 A).</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
@@ -121,6 +125,8 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         f'· <b>굵은 번호</b>: 택배사에서 오는 값 ({len(PG_SOURCED)}개). 택배사 API 응답·추적 웹훅으로 받거나 운임 계약서에서 옮겨 적는 값이다.<br>'
         f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 배송 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. '
         '"1차 (FK 2차)"는 부모가 2차 이후인 FK로 컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수다(1차-6 A). "1차 생성 (2차 사용, FK 2차)"는 1차-9 B로 부모가 2차가 되어 1차 흐름에서는 늘 NULL인 FK다(운임표: 1차에는 운송장 운임 4개를 모두 비움, 도서산간 기준표: 1차에는 도서산간 주문을 막음). 그 밖의 1차 테이블 안 컬럼 차수는 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
+        '· MySQL 8.4 표기 (2026-12-03 DB 전환): 문자 길이 <code>VARCHAR(n)</code>은 글자 수다. 한글이 들어가는 컬럼 23개는 Oracle 바이트 수를 3으로 나눠(올림) 줄였고, 영문·숫자만 들어가는 컬럼은 숫자 그대로다 (MY-3 B, DC-97 A·DC-98 A). '
+        '타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬 (MY-5 A). <b>함수 UK·함수 인덱스</b>는 MySQL 함수 인덱스(<code>UNIQUE ((식))</code>)로 만들고, 조회 SQL은 인덱스와 같은 식을 써야 인덱스를 탄다 (MY-8 A, DC-101 A).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
@@ -135,7 +141,7 @@ for i, t in enumerate(T, 1):
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
         ('설명', t['desc']), ('근거 결정', '배송 결정 ' + t['basis']),
-        ('PK·시퀀스', f"{t['pk']} · CACHE {t['cache']}"), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
+        ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
@@ -168,7 +174,7 @@ for i, t in enumerate(T, 1):
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS  # DC-91 A 반영
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
-        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
+        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):

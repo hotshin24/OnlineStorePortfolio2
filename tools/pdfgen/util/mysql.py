@@ -1,0 +1,77 @@
+# Oracle 21c → MySQL 8.4 LTS 공통 변환 규칙 (DB 전환 결정 MY-1~MY-14, 2026-12-03)
+# 단일 출처(각 도메인 data.py 등)는 util/to_mysql.py가 이 규칙으로 한 번 바꿨다. 새 컬럼을 더할 때도 이 규칙을 따른다.
+# check_all()은 6개 도메인 정의서 원본에서 Oracle 타입·64자 넘는 이름이 남았는지 검사한다.
+import math, re
+
+# MY-2 A, MY-4 A: 타입 대응
+def to_mysql_type(name, typ):
+    t = typ.strip()
+    m = re.fullmatch(r'NUMBER\((\d+)(?:,\s*(\d+))?\)', t)
+    if m:
+        p, s = int(m.group(1)), int(m.group(2) or 0)
+        if s > 0: return f'DECIMAL({p},{s})'
+        if name.endswith('_AMT'): return f'DECIMAL({p},0)'            # 원화 금액 (MY-2 A)
+        if p >= 19 or name.endswith('_ID'): return 'BIGINT'            # PK·FK (MY-1 A, MY-2 A)
+        if p <= 9: return 'INT'
+        if p <= 18: return 'BIGINT'
+        return f'DECIMAL({p},0)'
+    if t == 'NUMBER': return 'DECIMAL(38,10)'
+    m = re.fullmatch(r'VARCHAR2\((\d+)(?:\s+(BYTE|CHAR))?\)', t)
+    if m: return f'VARCHAR({m.group(1)})'                              # 글자 수 조정은 MY-3 B 목록 확인 뒤
+    m = re.fullmatch(r'RAW\((\d+)\)', t)
+    if m:
+        n = int(m.group(1))
+        return f'BINARY({n})' if n == 32 and name.endswith('_HASH') else f'VARBINARY({n})'
+    return {'TIMESTAMP': 'DATETIME(6)', 'BLOB': 'LONGBLOB', 'CLOB': 'LONGTEXT'}.get(t, t)
+
+# MY-4 A: 기본값
+DEFAULTS = {'SYSTIMESTAMP': 'CURRENT_TIMESTAMP(6)', 'SYSDATE': '(CURRENT_DATE)'}
+
+# MY-5 A: 정확히 비교해야 하는 문자 컬럼은 utf8mb4_bin (정의서 타입 칸에 " BIN")
+BIN_SUFFIX = ('_CD', '_NO', '_URL', '_IP', '_VER', '_YM')
+BIN_WORDS = ('IDENTIFIER', 'TOKEN', 'KEY', 'TRANSACTION', 'WAYBILL')
+def binary_collation(name, mysql_type):
+    if not mysql_type.startswith(('VARCHAR', 'CHAR(')) or mysql_type.startswith('CHAR(1)'): return False
+    return name.endswith(BIN_SUFFIX) or any(w in name for w in BIN_WORDS)
+
+# MY-6 A: 64자를 넘는 제약·인덱스 이름만 컬럼 부분 단어를 약어 사전으로 줄인다 (테이블 부분은 그대로)
+ABBR = {
+ 'IDENTIFIER': 'IDNT', 'AUTHENTICATION': 'AUTH', 'EXTERNAL': 'EXT', 'ACCOUNT': 'ACCT', 'MEMBER': 'MBR',
+ 'PREFERENCE': 'PREF', 'DIMENSION': 'DIM', 'CATEGORY': 'CAT', 'SOURCE': 'SRC', 'TARGET': 'TGT',
+ 'DISCOUNT': 'DSCNT', 'ATTEMPTED': 'ATMPT', 'PREFIX': 'PFX', 'DEVICE': 'DVC', 'MOBILE': 'MOB',
+ 'PHONE': 'PHN', 'DIGITS': 'DGT', 'LARGE': 'LRG', 'MIDDLE': 'MID', 'SMALL': 'SML', 'SESSION': 'SESS',
+ 'VENDOR': 'VND', 'SEGMENT': 'SEG', 'PRICE': 'PRC', 'CHANGE': 'CHG', 'REQUEST': 'REQ', 'STYLE': 'STY',
+ 'COLOR': 'CLR', 'START': 'STRT', 'APPLY': 'APLY', 'TYPE': 'TP', 'YEAR': 'YR', 'LOGIN': 'LGN',
+ 'NAME': 'NM', 'LAST': 'LST', 'FOUR': '4',
+}
+# 단어 약어로도 넘으면 여러 단어 컬럼 이름 전체를 줄이는 구 약어 (먼저 적용)
+ABBR_PHRASE = {'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT'}
+MAXLEN = 64
+def short_name(full, table):
+    if len(full) <= MAXLEN: return full
+    pre = full[:3]; assert full[3:].startswith(table + '_'), (full, table)
+    part = full[3 + len(table) + 1:]
+    s = pre + table + '_' + '_'.join(ABBR.get(w, w) for w in part.split('_'))
+    if len(s) > MAXLEN:
+        for k, v in ABBR_PHRASE.items(): part = re.sub(rf'(^|_){k}(?=_|$)', rf'\g<1>{v}', part)
+        s = pre + table + '_' + '_'.join(ABBR.get(w, w) for w in part.split('_'))
+    assert len(s) <= MAXLEN, f'약어 사전으로도 64자를 넘음 (ABBR에 단어를 더한다): {s} ({len(s)})'
+    return s
+
+# MY-3 B: 한글이 들어가는 문자 컬럼 판단 (도메인별 목록 확인용. 회원은 C-229 A로 확정해 반영함)
+# 회원 C-229 A·C-230 A(2026-12-03)로 더함: 행위자 식별자 `_BY`, UTM 값, 도메인, 마스킹 카드 번호, 월일 숫자
+EN_SUFFIX = ('_CD', '_NO', '_URL', '_IP', '_VER', '_YM', '_YN', '_ENC', '_HASH', '_ID', '_JSON', '_BY')
+EN_WORDS = ('IDENTIFIER', 'TOKEN', 'KEY', 'TRANSACTION', 'WAYBILL', 'EMAIL', 'ENGLISH', 'CODE', 'HASH', 'VERSION', 'AGENT',
+            'UTM_', 'DOMAIN', 'MASKED_CARD', 'MONTH_DAY')
+def korean_text(name, ko=''):
+    if name.endswith(EN_SUFFIX) or any(w in name for w in EN_WORDS): return False
+    if '영문' in ko: return False
+    return True
+def char_len(byte_len): return math.ceil(byte_len / 3)
+
+# MY-13 A: COMMENT 한도
+COMMENT_COL, COMMENT_TABLE = 1024, 2048
+def comment_over(ko, en, desc, limit=COMMENT_COL):
+    return len(f'{ko} | {en} | {desc}') > limit
+
+ORACLE_TYPE = re.compile(r"^(VARCHAR2|NUMBER|RAW|TIMESTAMP$|BLOB$|CLOB$)")

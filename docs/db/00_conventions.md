@@ -1,8 +1,8 @@
 # 00. DB 공통 설계 규칙
 
 > 대상: 자체 브랜드 패션 온라인몰 (2020년 런칭, 연매출 4,700억 원, 국내·해외 생산)
-> DB: Oracle 21c Express Edition / Spring Boot + Flyway / **JPA 사용 안 함**
-> 기준일: 2026-11-21. 사용자가 확정한 공통 결정(선행 결정 1~17번)을 반영했다. 항목별 선택지와 결정 과정은 `docs/pdf/결정/선행결정/`에 있다.
+> DB: **MySQL 8.4 LTS** (2026-12-03 Oracle 21c Express Edition에서 전환, DB 전환 결정 전제-1·2, MY-1~MY-14) / Spring Boot + Flyway / **JPA 사용 안 함**
+> 기준일: 2026-11-21, DB 전환 반영 2026-12-03. 사용자가 확정한 공통 결정(선행 결정 1~17번)과 DB 전환 결정(`docs/pdf/결정/DB전환결정/`)을 반영했다. 항목별 선택지와 결정 과정은 `docs/pdf/결정/선행결정/`에 있다.
 > 표기: **[확정]** 사용자 결정 / **[후보]** 제안 단계 (각 도메인에서 확정) / **[가정]** 규모 추정
 
 ## 1. 규모 가정 [가정]
@@ -17,16 +17,24 @@
 | SKU | 누적 약 30만 개 | 스타일당 컬러 3개 × 사이즈 6개 | 재고는 창고 × SKU 단위 |
 | 생산 발주 | 연 약 3,000건 | 국내 40%, 해외 60% | 외화, 환율, 통관 관리 |
 
-- 21c XE는 사용자 데이터 12GB, 메모리 2GB, CPU 2스레드 제한이 있다. 테스트 데이터는 줄여서 넣는다.
+- (2026-12-03 전까지) 21c XE의 용량 제한(사용자 데이터 12GB 등)으로 테스트 데이터를 줄여 넣기로 했다. MySQL 8.4 Community는 용량 제한이 없다.
 
-## 2. Oracle 문법 기준 [확정]
+## 2. MySQL 문법 기준 [확정, 2026-12-03 DB 전환]
 
-- 21c 기능까지 사용한다 (네이티브 `JSON` 타입 등). 19c 이식성은 보장하지 않는다 (2번).
-- SQL `BOOLEAN`이 없으므로 Y/N 값은 `CHAR(1)` + `CHECK (X IN ('Y','N'))`로 처리한다.
-- Oracle CHECK는 조건 결과가 UNKNOWN이면 통과한다. NULL 허용 컬럼을 `=`, `⇔`, `IN`으로 비교하는 CHECK는 NULL일 때 막는지 통과시키는지를 문장에 적는다 (예: "(NULL 포함)", "수단이 NULL이면 막는다"). 일괄 `NVL`은 쓰지 않는다. 뜻이 바뀌는 CHECK가 있기 때문이다. [확정, 2026-11-26 결제 컬럼 검토 PYC-80 A. 회원·상품·주문 CHECK는 각 도메인을 다시 열 때 점검]
+- MySQL 8.4 LTS 기능까지 사용한다 (`JSON`, CHECK 강제, 함수 인덱스, 생성 컬럼, 윈도 함수) (전제-1 A, 선행 결정 2 변경).
+- Y/N 값은 `CHAR(1)` + `CHECK (X IN ('Y','N'))`로 처리한다 (`TINYINT(1)`·`BOOLEAN`은 쓰지 않는다, MY-2 A).
+- 문자셋은 `utf8mb4`, 기본 정렬은 `utf8mb4_0900_ai_ci`다. 정확히 비교해야 하는 문자 컬럼(분류어 `_CD`, `_NO`, `_URL`, `_IP`, `_VER`, `_YM`이거나 이름에 `IDENTIFIER`·`TOKEN`·`KEY`·`TRANSACTION`·`WAYBILL`이 든 컬럼)은 `utf8mb4_bin`이고, 정의서 타입 칸에 `BIN`으로 표시한다 (MY-5 A, `tools/pdfgen/util/mysql.py`의 `binary_collation`).
+- 시간대는 한국 시간 고정: 서버·세션 `time_zone = '+09:00'` (MY-4 A).
+- 테이블 이름 대소문자: `lower_case_table_names = 0`(리눅스), SQL에서도 대문자 이름을 그대로 쓴다 (MY-14 A).
+- CHECK는 결과가 UNKNOWN이면 통과한다(Oracle과 같음). NULL 허용 컬럼을 `=`, `⇔`, `IN`으로 비교하는 CHECK는 NULL일 때 막는지 통과시키는지를 문장에 적는다 (예: "(NULL 포함)", "수단이 NULL이면 막는다"). 일괄 `NVL`(MySQL은 `IFNULL`/`COALESCE`)은 쓰지 않는다. 뜻이 바뀌는 CHECK가 있기 때문이다. [확정, 2026-11-26 결제 컬럼 검토 PYC-80 A. 회원·상품·주문 CHECK는 각 도메인을 다시 열 때 점검]
 - NULL일 때 막아야 하는 비교는 `컬럼 IS NOT NULL AND 비교`로 쓴다. `… OR 컬럼 >= 값`만 두면 NULL이 UNKNOWN으로 통과한다. [확정, 2026-11-29 재고 컬럼 검토 IC-283 재확인 A]
-- TDE 사용 가능 (`V$OPTION` 확인 완료).
-- 문자셋, 스키마 이름은 미확정이다.
+- MySQL CHECK에 쓸 수 없는 것: `ON DELETE`/`ON UPDATE` 동작(`SET NULL`·`CASCADE`)이 걸린 FK 컬럼, `AUTO_INCREMENT` 컬럼, 비결정 함수(`NOW()`, `CURRENT_TIMESTAMP`), 서브쿼리. CHECK를 유지하고 FK 동작을 빼서 앱이 같은 트랜잭션에서 처리한다. 시각·서브쿼리 조건은 앱 검사다 (MY-9 A).
+- 생성 컬럼(`GENERATED ALWAYS AS`)은 기본 `VIRTUAL`, 인덱스·UK·FK·파티션 키에 쓰는 것만 `STORED`. 식은 Oracle 때 것을 그대로 두고 다른 생성 컬럼을 가리키게 바꾸지 않는다 (MY-10 A).
+- 부분 UNIQUE: MySQL은 복합 UK에 NULL이 하나라도 있으면 중복으로 보지 않는다. 일반 복합 UK와 효과가 같은 곳은 일반 UK로, 나머지는 함수 인덱스 `UNIQUE ((CASE … END))`로 둔다 (MY-8 A, 테이블별 목록은 도메인별 반영).
+- 파티션: InnoDB 파티션 테이블은 FK를 걸 수도 받을 수도 없고, 모든 PK·UK에 파티션 키가 들어가야 한다(GLOBAL 인덱스·참조 파티션 없음). 다른 테이블이 가리키는 거래 테이블은 파티션 없이 FK를 유지하고, 아무도 가리키지 않는 로그·이력만 파티션을 둔다(그 FK는 인덱스 + 앱 검사 + 매일 검증 배치) (MY-7 A, 테이블별 분류는 도메인별 질문).
+- 저장 암호화: InnoDB 저장 암호화(테이블스페이스·redo·undo·binlog, keyring 컴포넌트)를 모든 테이블에 쓴다. Oracle TDE 자리다 (MY-11 A).
+- `COMMENT`: 컬럼 1,024자, 테이블 2,048자 한도. 넘으면 설명을 첫 문장 + "(정의서 참조)"로 줄인다 (MY-13 A).
+- 스키마 이름은 미확정이다.
 
 ## 3. 네이밍 규칙 [확정]
 
@@ -37,13 +45,38 @@
 | PK 컬럼 | `{엔티티}_ID`, FK도 같은 이름 | `ORDER_ID` |
 | 업무 키 | `_NO` | `ORDER_NO` |
 | 컬럼 | 본체는 풀 영단어 + 약어 분류어 | `MEMBER_NM`, `ORDER_STATUS_CD` |
-| 이름 길이 | 128바이트 이내 | |
-| 시퀀스 | `SEQ_{T}` | `SEQ_MBR_MEMBER` |
+| 이름 길이 | 64자 이내 (MySQL 식별자 한도, MY-6 A). 넘는 제약·인덱스 이름은 아래 약어 사전으로 컬럼 부분만 줄인다 | |
 | PK | `PK_{T}` | `PK_MBR_MEMBER` |
 | FK | `FK_{T}_{FK컬럼}` | `FK_ORD_ORDER_MEMBER_ID` |
 | UK | `UK_{T}_{컬럼}` | `UK_MBR_MEMBER_LOGIN_ID` |
 | 인덱스 | `IX_{T}_{컬럼}` | `IX_ORD_ORDER_MEMBER_ID_ORDERED_AT` |
 | CHECK | `CK_{T}_{컬럼}` | `CK_MBR_MEMBER_STATUS_CD` |
+
+### 64자를 넘는 이름의 약어 사전 (MY-6 A)
+
+64자를 넘는 제약·인덱스 이름만 컬럼 부분의 단어를 아래처럼 줄인다. 테이블 부분은 줄이지 않는다. 단어 약어로도 넘으면 구 약어를 먼저 쓴다. 그래도 넘으면 사전에 더한다 (`tools/pdfgen/util/mysql.py`의 `ABBR`, `ABBR_PHRASE`, `short_name`). 2026-12-03 기준 11개를 줄였고, 정의서 인덱스·제약 행에 원래 이름을 괄호로 남겼다.
+
+| 단어 | 약어 | 단어 | 약어 | 단어 | 약어 |
+|---|---|---|---|---|---|
+| `IDENTIFIER` | `IDNT` | `AUTHENTICATION` | `AUTH` | `EXTERNAL` | `EXT` |
+| `ACCOUNT` | `ACCT` | `MEMBER` | `MBR` | `PREFERENCE` | `PREF` |
+| `DIMENSION` | `DIM` | `CATEGORY` | `CAT` | `SOURCE` | `SRC` |
+| `TARGET` | `TGT` | `DISCOUNT` | `DSCNT` | `ATTEMPTED` | `ATMPT` |
+| `PREFIX` | `PFX` | `DEVICE` | `DVC` | `MOBILE` | `MOB` |
+| `PHONE` | `PHN` | `DIGITS` | `DGT` | `LARGE` | `LRG` |
+| `MIDDLE` | `MID` | `SMALL` | `SML` | `SESSION` | `SESS` |
+| `VENDOR` | `VND` | `SEGMENT` | `SEG` | `PRICE` | `PRC` |
+| `CHANGE` | `CHG` | `REQUEST` | `REQ` | `STYLE` | `STY` |
+| `COLOR` | `CLR` | `START` | `STRT` | `APPLY` | `APLY` |
+| `TYPE` | `TP` | `YEAR` | `YR` | `LOGIN` | `LGN` |
+| `NAME` | `NM` | `LAST` | `LST` | `FOUR` | `4` |
+
+| 구 (여러 단어 컬럼 이름) | 약어 |
+|---|---|
+| `PRICE_CHANGE_REQUEST_ID` | `PCR_ID` |
+| `STYLE_COLOR_ID` | `SC_ID` |
+| `PRICE_ROW_TYPE_CD` | `PRT_CD` |
+| `APPLY_START_AT` | `APL_ST_AT` |
 
 ### 도메인 접두어 (19개)
 
@@ -64,35 +97,36 @@
 
 | 분류어 | 의미 | 타입 |
 |---|---|---|
-| `_ID` | 대리 키 | `NUMBER(19,0)` |
-| `_NO` | 업무 번호 | `VARCHAR2` |
-| `_CD` | 코드 | `VARCHAR2` |
-| `_NM` | 이름 | `VARCHAR2` |
+| `_ID` | 대리 키 | `BIGINT` (PK는 `AUTO_INCREMENT`) |
+| `_NO` | 업무 번호 | `VARCHAR` (`utf8mb4_bin`) |
+| `_CD` | 코드 | `VARCHAR` (`utf8mb4_bin`) |
+| `_NM` | 이름 | `VARCHAR` |
 | `_YN` | 여부 | `CHAR(1)` + CHECK |
-| `_AMT` | 원화 금액 | `NUMBER(15)` |
-| `_QTY` | 수량 | `NUMBER` |
-| `_CNT` | 횟수·건수 | `NUMBER` |
-| `_RT` | 비율 | `NUMBER(5,2)` 등 |
-| `_AT` | 시각 | `TIMESTAMP` |
+| `_AMT` | 원화 금액 | `DECIMAL(15,0)` |
+| `_QTY` | 수량 | `INT` (10자리 이상 `BIGINT`) |
+| `_CNT` | 횟수·건수 | `INT` |
+| `_RT` | 비율 | `DECIMAL(5,2)` 등 |
+| `_AT` | 시각 | `DATETIME(6)` (KST) |
 | `_DT` | 일자 (시각 부분 0) | `DATE` |
-| `_CN` | 긴 내용 | `VARCHAR2(4000)` / `CLOB` |
-| `_URL` | 주소 | `VARCHAR2` |
-| `_ENC` | 암호문 | `RAW`. 예외: 평문이 RAW 한도(2000바이트)를 넘을 수 있으면 `BLOB` (C-49) |
-| `_HASH` | 해시 값 | 검색용 HMAC·토큰 해시는 `RAW(32)`, 비밀번호·PIN용 Argon2id는 `VARCHAR2(255)` (솔트·파라미터 포함 문자열, C-70) |
-| `_SN` | 순번·정렬 순서 | `NUMBER` |
-| `_VAL` | 단위가 있는 수치 | `NUMBER` |
-| `_VER` | 버전 | `VARCHAR2` |
-| `_YM` | 연월 | `VARCHAR2(6)` |
-| `_JSON` | JSON 값 | 네이티브 `JSON` |
-| `_IP` | IP 주소 | `VARCHAR2` |
-| `_DESC` | 짧은 설명 | `VARCHAR2` |
-| `_ADDR` | 주소 (평문 도로명·지번 주소) | `VARCHAR2` (2026-11-23 컬럼 검토 C-76 추가) |
+| `_CN` | 긴 내용 | `VARCHAR` / `LONGTEXT` (1,000 이상인 긴 글은 `TEXT` 여부를 도메인별로, MY-3 B) |
+| `_URL` | 주소 | `VARCHAR` (`utf8mb4_bin`) |
+| `_ENC` | 암호문 | `VARBINARY(n)`. 예외: 소셜 응답 원문은 `LONGBLOB` (C-49, MY-2 A) |
+| `_HASH` | 해시 값 | 검색용 HMAC·토큰 해시는 `BINARY(32)`, 비밀번호·PIN용 Argon2id는 `VARCHAR(255)` (솔트·파라미터 포함 문자열, C-70) |
+| `_SN` | 순번·정렬 순서 | `INT` |
+| `_VAL` | 단위가 있는 수치 | `INT` / `DECIMAL` |
+| `_VER` | 버전 | `VARCHAR` (`utf8mb4_bin`) |
+| `_YM` | 연월 | `VARCHAR(6)` |
+| `_JSON` | JSON 값 | `JSON` |
+| `_IP` | IP 주소 | `VARCHAR` (`utf8mb4_bin`) |
+| `_DESC` | 짧은 설명 | `VARCHAR` |
+| `_ADDR` | 주소 (평문 도로명·지번 주소) | `VARCHAR` (2026-11-23 컬럼 검토 C-76 추가) |
+
+- `VARCHAR(n)`의 n은 글자 수다(Oracle `VARCHAR2(n)`은 바이트). 2026-12-03 변환에서는 숫자를 그대로 옮겼고, 한글이 들어가는 컬럼은 바이트 수 ÷ 3(올림)으로 줄인다(MY-3 B, 한글 컬럼 목록 확인 뒤 반영).
 
 ## 4. 키 전략 [확정]
 
-- PK는 테이블별 SEQUENCE로 만든다. `INCREMENT BY 1`.
-  - `CACHE`: 고빈도 거래 테이블 100, 저빈도 테이블 20. 대상 테이블은 각 도메인에서 확정한다.
-- PK·FK 타입은 `NUMBER(19,0)`이다.
+- PK는 `BIGINT AUTO_INCREMENT`다 (MY-1 A, 선행 결정 1 변경). 시퀀스·CACHE 규칙은 없다.
+- PK·FK 타입은 `BIGINT`(부호 있음)다 (MY-2 A).
 - 매핑 테이블: 단순 연결은 복합 PK, 참조되거나 이력·상태·차수가 있으면 대리 PK + 복합 UK.
 - 대리 PK가 기본이고, 업무상 식별 가치가 있는 테이블에만 업무 키 UNIQUE를 둔다. 업무 키 형식·발번 방식은 각 도메인에서 정한다.
 - 외부 분석 도구에는 `MEMBER_ID` 대신 회원 테이블의 분석용 무작위 식별자를 보낸다 (12-4).
@@ -103,25 +137,25 @@
 
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
-| `CREATED_BY_TYPE_CD` | `VARCHAR2(20)` | 생성 행위자 유형 |
-| `CREATED_BY` | `VARCHAR2(100)` | 생성 행위자 식별자 |
-| `CREATED_AT` | `TIMESTAMP` | 생성 시각 |
-| `UPDATED_BY_TYPE_CD` | `VARCHAR2(20)` | 수정 행위자 유형 |
-| `UPDATED_BY` | `VARCHAR2(100)` | 수정 행위자 식별자 |
-| `UPDATED_AT` | `TIMESTAMP` | 수정 시각 |
+| `CREATED_BY_TYPE_CD` | `VARCHAR(20)` | 생성 행위자 유형 |
+| `CREATED_BY` | `VARCHAR(100)` | 생성 행위자 식별자 |
+| `CREATED_AT` | `DATETIME(6)` 기본값 `CURRENT_TIMESTAMP(6)` | 생성 시각 |
+| `UPDATED_BY_TYPE_CD` | `VARCHAR(20)` | 수정 행위자 유형 |
+| `UPDATED_BY` | `VARCHAR(100)` | 수정 행위자 식별자 |
+| `UPDATED_AT` | `DATETIME(6)` | 수정 시각 |
 
 - 논리 삭제 테이블은 `DELETED_BY_TYPE_CD`, `DELETED_BY`, `DELETED_AT`을 추가한다.
 - 행위자 유형: `MEMBER`, `ADMIN`, `SYSTEM`, `BATCH`, `EXTERNAL`, `GUEST`. 모든 테이블에 유형 CHECK를 건다.
 - 식별자: 회원·관리자 ID, 처리 이름, 배치 작업명, 업체 코드(`EXTERNAL`), 비회원 주문번호(`GUEST`).
-- 회원 가입은 시퀀스로 `MEMBER_ID`를 먼저 받아 본인 ID로 기록한다. 관리자 대리 작업은 실제 작업자를 기록한다.
-- 값은 애플리케이션 공통 코드가 채운다. Oracle 스케줄러 배치는 PL/SQL에서 직접 채운다.
+- 회원 가입은 INSERT 직후 같은 트랜잭션에서 `CREATED_BY`·`UPDATED_BY`를 `LAST_INSERT_ID()`(새 `MEMBER_ID`)로 채운다 (MY-1 A). 관리자 대리 작업은 실제 작업자를 기록한다.
+- 값은 애플리케이션 공통 코드가 채운다. DB 이벤트 배치(Event Scheduler)는 저장 프로시저에서 직접 채운다 (MY-12 A).
 
 ## 6. 삭제·이력 정책 [확정]
 
 | 테이블 유형 | 처리 |
 |---|---|
 | 거래·원장·이력 | 삭제·수정하지 않는다. 반대 금액 행으로 정정한다. |
-| 로그 | 보관 기간이 지나면 파티션 단위로 제거한다. |
+| 로그 | 보관 기간이 지나면 파티션 단위로 제거한다 (파티션을 유지하는 로그·이력만, MY-7 A). |
 | 상태가 있는 엔티티 (회원, 상품, 발주, 관리자) | 상태 코드로 처리한다. |
 | 마스터·설정 | 논리 삭제 (`DELETED_*`). `USE_YN`(사용 중지)과 별도. |
 | 회원 소유 목록·단순 매핑 (장바구니, 위시리스트, 배송지) | 물리 삭제한다. |
@@ -135,8 +169,8 @@
 
 ## 7. 금액·통화 [확정]
 
-- 원화 `_AMT`는 `NUMBER(15)`이다.
-- 외화(생산·소싱만)는 `NUMBER(18,4)`에 통화 코드와 환율 컬럼을 함께 둔다.
+- 원화 `_AMT`는 `DECIMAL(15,0)`이다 (MY-2 A).
+- 외화(생산·소싱만)는 `DECIMAL(18,4)`에 통화 코드와 환율 컬럼을 함께 둔다.
 - 할인 배분은 주문 상품 × 할인 출처 배분 테이블에 둔다 (15-5 B). 끝수 처리 규칙은 주문 도메인에서 정한다.
   - 2026-12-01 주문 컬럼 검토 OC-152 A로 변경: 배분 테이블 대신 주문 상품의 출처별 컬럼(상품 쿠폰, 장바구니 쿠폰, 프로모션, 결제 수단 행사, 등급, 임직원, 적립금 구매·기타, 예치금)에 둔다. 출처마다 주문 상품당 최대 1개다 (OC-153 A). 끝수는 금액이 가장 큰 행에 더한다 (주문 6-5 A).
 
@@ -151,11 +185,11 @@
 
 | 항목 | 방식 |
 |---|---|
-| 암호화 대상 | 법정 필수 항목(고유식별정보, 생체정보, 계좌번호, 카드 관련 값, 인증정보) + 휴대폰, 이메일, 상세 주소. 비밀번호는 일방향 해시. 이름, 생년월일, 도로명·지번 주소는 평문 + TDE (2026-11-23 컬럼 검토 C-72·C-73, 모든 도메인). 체형은 대상 아님 |
-| 암호화 | 애플리케이션 AES-256-GCM + KMS 봉투 암호화, TDE 병행 |
-| 저장 형식 | `_ENC` `RAW` (키 버전 1 + IV 12 + 태그 16 + 데이터 = 평문 + 29바이트). 예외: 평문이 RAW 한도(2000바이트)를 넘을 수 있으면 `BLOB`에 같은 구성으로 저장한다. 현재 대상은 소셜 제공자 사용자 정보 응답 원문 `MBR_LOGIN_ACCOUNT.PROVIDER_PROFILE_JSON_ENC` 1개 (2026-11-23 컬럼 검토 C-49) |
-| 검색용 해시 | HMAC-SHA256 + 정규화, `_HASH` `RAW(32)` |
-| 비밀번호 | Argon2id (회원, 관리자, 비회원 주문 비밀번호, 결제 PIN). 결과는 `_HASH` `VARCHAR2(255)` (2026-11-23 컬럼 검토 C-70) |
+| 암호화 대상 | 법정 필수 항목(고유식별정보, 생체정보, 계좌번호, 카드 관련 값, 인증정보) + 휴대폰, 이메일, 상세 주소. 비밀번호는 일방향 해시. 이름, 생년월일, 도로명·지번 주소는 평문 + 저장 암호화 (2026-11-23 컬럼 검토 C-72·C-73, 모든 도메인). 체형은 대상 아님 |
+| 암호화 | 애플리케이션 AES-256-GCM + KMS 봉투 암호화, InnoDB 저장 암호화 병행 (Oracle 때는 TDE, MY-11 A) |
+| 저장 형식 | `_ENC` `VARBINARY(n)` (키 버전 1 + IV 12 + 태그 16 + 데이터 = 평문 + 29바이트). 예외: Oracle `RAW` 한도(2000바이트)를 넘을 수 있어 `BLOB`으로 두었던 값은 `LONGBLOB`에 같은 구성으로 저장한다. 현재 대상은 소셜 제공자 사용자 정보 응답 원문 `MBR_LOGIN_ACCOUNT.PROVIDER_PROFILE_JSON_ENC` 1개 (2026-11-23 컬럼 검토 C-49) |
+| 검색용 해시 | HMAC-SHA256 + 정규화, `_HASH` `BINARY(32)` |
+| 비밀번호 | Argon2id (회원, 관리자, 비회원 주문 비밀번호, 결제 PIN). 결과는 `_HASH` `VARCHAR(255)` (2026-11-23 컬럼 검토 C-70) |
 | 마스킹 | 애플리케이션에서. 외부에서 받은 마스킹 값만 그대로 저장 |
 | 분리 보관 | `SYS_PII_ARCHIVE` |
 | 감사 로그 | 용도별 분리 (개인정보 접속 기록, 관리자 작업, 데이터 변경). 원문 대신 마스킹 값 |
@@ -170,19 +204,21 @@
 
 ## 10. 배치·대량 삭제 [확정]
 
-- Oracle 스케줄러: 파기, 만료 행 정리, 파티션 제거, 집계.
+- MySQL Event Scheduler + 저장 프로시저: 파기, 만료 행 정리, 파티션 제거, 집계 (MY-12 A, Oracle 때는 스케줄러 + PL/SQL).
 - 애플리케이션 배치: 복호화가 필요한 알림 발송, 외부 대사(택배사, PG).
 - 실행 이력 테이블과 애플리케이션 배치용 잠금 테이블을 둔다 (`BAT`).
-- 대량 삭제: 시간순 일괄 만료 테이블(로그, 인증번호, 토큰)은 파티션 제거, 행별 기한 테이블은 나눠서 DELETE.
+- 대량 삭제: 파티션을 유지하는 시간순 만료 로그·이력은 파티션 제거, 그 밖(파티션 없는 거래 테이블, 행별 기한 테이블)은 나눠서 DELETE (MY-7 A).
 - Redis는 쓰지 않는다. 토큰, 인증번호, 로그인 실패 횟수, 최근 본 상품, 중복 요청 키는 DB에 둔다.
 
 ## 11. 파티셔닝·인덱스 [후보]
 
 아래는 제안 단계이며 각 도메인에서 확정한다.
 
-- 대용량 거래·로그 테이블은 월 단위(로그성 만료 테이블은 일 단위) `INTERVAL` 파티션을 검토한다.
+- 파티션은 아무도 FK로 가리키지 않는 로그·이력 테이블에만 둔다(MY-7 A). MySQL에는 `INTERVAL` 파티션이 없어 월·일 `RANGE` 파티션을 배치가 미리 더한다.
+  - 회원 적용 (2026-12-03): 파티션 테이블 PK는 (대리 ID `AUTO_INCREMENT`, 파티션 키) 복합 PK (C-236 A). 새 달 파티션은 Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 것을 더하고 끝에 `MAXVALUE` 안전 파티션을 둔다 (C-237 A). 참조받지 않아도 건수가 적고 FK가 중요한 이력은 파티션 없이 FK를 지킬 수 있다 (회원 등급 변경 이력, C-235 B). 다른 도메인은 그 도메인 질문에서 정한다.
+  - 배송 적용 (2026-12-03): 상태 이력(출고·회수)은 파티션 없이 FK 유지 (DC-99 B). 추적 이벤트(출고·회수)는 중복 수신 방지 UK에 파티션 키가 들어가도록 파티션 키를 이벤트 발생 일시로 바꾸고 운송장 FK를 뺀다 (DC-100 A), UK는 `COALESCE` 함수 UK (DC-101 A). 파티션 테이블 3개의 PK와 파티션 생성은 회원과 같다 (DC-102 A).
   - 확정된 것: 검색어 로그 일 단위 파티션(12-2), 알림 발송 이력 월 단위 파티션(13-4).
-- 모든 FK 컬럼에 인덱스를 만든다. Oracle은 FK에 인덱스가 없으면 부모 테이블 DML 때 잠금 범위가 커진다.
+- 모든 FK 컬럼에 인덱스를 만든다. InnoDB는 FK 컬럼에 인덱스가 없으면 자동으로 만든다. 정의서에는 이름을 붙여 적는다.
 - 복합 인덱스는 동등 조건 → 범위 조건 순서로 만든다.
 
 ## 12. 마이그레이션
@@ -198,8 +234,8 @@
 |---|---|
 | 키와 제약조건 | PK(기본 키), FK(외래 키), UK(고유 키), CK(체크 제약), 복합 PK, 대리 PK, 업무 키 |
 | 인덱스 | IX(인덱스), 함수 기반 UNIQUE 인덱스, LOCAL 인덱스 |
-| 채번과 저장 구조 | 시퀀스, CACHE, 파티션, INTERVAL 파티션 |
+| 채번과 저장 구조 | `AUTO_INCREMENT`, 파티션 (Oracle 때: 시퀀스, CACHE, INTERVAL 파티션) |
 | 삭제와 보존 | 논리 삭제, 물리 삭제, 사용 중지(`USE_YN`), 비식별화, 파기 |
 | 개인정보 | 암호문(`_ENC`), 검색 해시(`_HASH`), 마스킹 |
 | 설계 패턴 | 스냅샷, 캐시 컬럼, 원장, 이력(`_HIST`), 로그(`_LOG`) |
-| 주문 도메인 추가 (2026-11-25) | GLOBAL 인덱스, 함수 기반 인덱스, 가상 컬럼, 파티션 제거 |
+| 주문 도메인 추가 (2026-11-25) | GLOBAL 인덱스(Oracle 전용, MySQL에는 없음), 함수 기반 인덱스(MySQL 함수 인덱스), 가상 컬럼(MySQL 생성 컬럼), 파티션 제거 |

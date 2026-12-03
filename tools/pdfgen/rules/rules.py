@@ -51,12 +51,13 @@ TITLES = ['시스템 컬럼', '테이블명·컬럼명 표기 (물리명, 논리
           '산출물 형식', '도메인별 진행 방식', '정렬 (관련 그룹, 중요도 순)']
 
 h = '<h1>DB 설계 지시 규칙 (1~8)</h1>'
-h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE / Spring Boot + Flyway (JPA 사용 안 함) · '
+h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) / Spring Boot + Flyway (JPA 사용 안 함) · '
       '2026-11-26 기준 (선행 결정, 회원 도메인 컬럼 검토, 법률 검토, 주문 컬럼 검토 OC-57·OC-58, 결제 컬럼 검토 PYC-80·PYC-86 반영)</div>')
 h += '<h2>제목</h2><ol>' + ''.join(f'<li>{il(t)}</li>' for t in TITLES) + '</ol>'
 
 h += '<div class="box"><b class="t">2026-12-03 변경 사항</b>' + ul([
-  '규칙 5: "코드 대신 테이블로 나눈 사례" 줄을 새로 둠. 배송 회수 테이블 8개 `DLV_PICKUP_*` (출고와 같은 모양의 행을 출고·회수 구분 코드 대신 회수 전용 테이블로 나눔, 배송 컬럼 검토 DC-84 재확인 B~DC-90 A, DC-96 C).']) + '</div>'
+  '규칙 5: "코드 대신 테이블로 나눈 사례" 줄을 새로 둠. 배송 회수 테이블 8개 `DLV_PICKUP_*` (출고와 같은 모양의 행을 출고·회수 구분 코드 대신 회수 전용 테이블로 나눔, 배송 컬럼 검토 DC-84 재확인 B~DC-90 A, DC-96 C).',
+  'DB를 Oracle 21c XE에서 MySQL 8.4 LTS로 바꿈 (DB 전환 결정 전제-1·2, MY-1~MY-14, `docs/pdf/결정/DB전환결정/`). 규칙 1 시스템 컬럼 타입: `VARCHAR(20)`·`VARCHAR(100)`·`DATETIME(6)` 기본값 `CURRENT_TIMESTAMP(6)`, 회원 가입 행위자는 `LAST_INSERT_ID()`, DB 배치는 Event Scheduler + 저장 프로시저. 규칙 2 이름 길이 64자(약어 사전), 예시 타입, `COMMENT` 한도 1,024자. 규칙 4 `CMM_CODE` PK `AUTO_INCREMENT`, NULL 비교 CHECK 문장.']) + '</div>'
 h += '<div class="box"><b class="t">2026-12-02 변경 사항</b>' + ul([
   '규칙 4: 같은 이름 코드 컬럼과 값 목록을 재사용하는 컬럼도 참조 행으로 접지 않고 값 행을 펼친다 (결제 컬럼 검토 PYC-137 B, 2026-11-26 PYC-86 A·PYC-51 A의 접기를 되돌림). 결제 정의서부터 적용했고, 접어 둔 회원·배송·재고 정의서는 다시 볼 때 펼친다.',
   '규칙 5: 예외에 결제 처리 정보 `PAY_PAYMENT_PROCESSING` 추가 (결제와 1:1, `PAYMENT_ID` 공유 PK, 결제 테이블 업무 컬럼 67개를 다시 나눔, 결제 컬럼 검토 PYC-109 B·PYC-112 B). 테이블 간 조건은 PYC-89 A와 같은 방식.',
@@ -94,29 +95,29 @@ h += '<h2>상세</h2>'
 # 1
 h += '<h3>1. 시스템 컬럼</h3><p>모든 테이블 끝에 아래 6개 컬럼을 이 순서로 넣습니다. 원장, 상태 이력, 로그 테이블도 예외가 없습니다.</p>'
 h += table(['컬럼', '타입', '제약', '값'], [
-  ['`CREATED_BY_TYPE_CD`', '`VARCHAR2(20)`', 'NOT NULL + CHECK', '행위자 유형: `MEMBER`, `ADMIN`, `SYSTEM`, `BATCH`, `EXTERNAL`, `GUEST`'],
-  ['`CREATED_BY`', '`VARCHAR2(100)`', 'NOT NULL', '행위자 식별자: 회원·관리자 ID, 처리 이름, 배치 작업명, 업체 코드, 비회원 주문번호'],
-  ['`CREATED_AT`', '`TIMESTAMP`', '`DEFAULT SYSTIMESTAMP NOT NULL`', '생성 시각'],
-  ['`UPDATED_BY_TYPE_CD`', '`VARCHAR2(20)`', 'NULL 허용 + CHECK', '수정 행위자 유형. 수정 전에는 NULL'],
-  ['`UPDATED_BY`', '`VARCHAR2(100)`', 'NULL 허용', '수정 행위자 식별자. 수정 전에는 NULL'],
-  ['`UPDATED_AT`', '`TIMESTAMP`', 'NULL 허용', '수정 시각. 수정 전에는 NULL']])
+  ['`CREATED_BY_TYPE_CD`', '`VARCHAR(20)`', 'NOT NULL + CHECK', '행위자 유형: `MEMBER`, `ADMIN`, `SYSTEM`, `BATCH`, `EXTERNAL`, `GUEST`'],
+  ['`CREATED_BY`', '`VARCHAR(100)`', 'NOT NULL', '행위자 식별자: 회원·관리자 ID, 처리 이름, 배치 작업명, 업체 코드, 비회원 주문번호'],
+  ['`CREATED_AT`', '`DATETIME(6)`', '`DEFAULT CURRENT_TIMESTAMP(6) NOT NULL`', '생성 시각'],
+  ['`UPDATED_BY_TYPE_CD`', '`VARCHAR(20)`', 'NULL 허용 + CHECK', '수정 행위자 유형. 수정 전에는 NULL'],
+  ['`UPDATED_BY`', '`VARCHAR(100)`', 'NULL 허용', '수정 행위자 식별자. 수정 전에는 NULL'],
+  ['`UPDATED_AT`', '`DATETIME(6)`', 'NULL 허용', '수정 시각. 수정 전에는 NULL']])
 h += ul(['논리 삭제 테이블은 `DELETED_BY_TYPE_CD`, `DELETED_BY`, `DELETED_AT`을 추가합니다.',
-         '회원 가입은 시퀀스로 `MEMBER_ID`를 먼저 받아 본인 ID로 기록합니다. 관리자 대리 작업은 실제 작업자를 기록합니다.',
-         '값은 애플리케이션 공통 코드가 채웁니다. Oracle 스케줄러 배치는 PL/SQL에서 직접 채웁니다.',
+         '회원 가입은 INSERT 직후 같은 트랜잭션에서 `LAST_INSERT_ID()`(새 `MEMBER_ID`)로 본인 ID를 기록합니다 (DB 전환 MY-1 A). 관리자 대리 작업은 실제 작업자를 기록합니다.',
+         '값은 애플리케이션 공통 코드가 채웁니다. DB 이벤트 배치(MySQL Event Scheduler)는 저장 프로시저에서 직접 채웁니다 (MY-12 A).',
          '업무상 다른 행위자를 따로 남겨야 하면 같은 형식(유형 + 식별자)의 업무 컬럼을 둡니다. 예: 제재 조기 해제자 `RELEASED_BY_TYPE_CD`, `RELEASED_BY` (컬럼 검토 C-6).'])
 # 2
 h += '<h3>2. 테이블명·컬럼명 표기</h3>' + ul([
   '테이블과 컬럼 모두 물리명(영문), 한글 논리명, 영문 논리명을 함께 적습니다.',
   '논리명은 줄여 쓰지 않습니다. 무엇을, 어떤 기준으로, 어떤 단위로 담는지까지 알 수 있게 최대한 자세히 씁니다.',
-  '물리명은 공통 결정의 네이밍 규칙(접두어 19개, 분류어 23개, 본체는 풀 영단어, 128바이트 이내)을 따릅니다.',
+  '물리명은 공통 결정의 네이밍 규칙(접두어 19개, 분류어 23개, 본체는 풀 영단어, 64자 이내. 넘는 제약·인덱스 이름은 약어 사전으로 줄임, DB 전환 MY-6 A)을 따릅니다.',
   '[2026-11-22] 정의서에서는 "논리명" 한 칸에 `한글 논리명 (영문 논리명)`으로 적습니다. 한 줄에 들어가면 한 줄로, 넘치면 영문을 한글 아래 줄에 괄호로 둡니다.'])
 h += '<h4>테이블 표기 예시</h4>' + table(['물리명', '논리명'], [
   ['<code>ORD_ORDER_ITEM_STATUS_HIST</code>', ln('주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행)', 'Order Item Status Change History per Status Transition')]], raw=True)
 h += '<h4>컬럼 표기 예시</h4>' + table(['물리명', '논리명', '타입', '제약'], [
-  ['<code>ORDER_ITEM_STATUS_HIST_ID</code>', ln('주문 상품 상태 이력 고유 식별 번호', 'Order Item Status History Unique Identifier'), '<code>NUMBER(19,0)</code>', 'PK'],
-  ['<code>STATUS_CHANGED_AT</code>', ln('주문 상품 상태가 바뀐 일시 (DB 서버 시각)', 'Order Item Status Changed At in DB Server Time'), '<code>TIMESTAMP</code>', 'NOT NULL'],
-  ['<code>CREATED_BY_TYPE_CD</code>', ln('데이터 최초 생성 행위자 유형', 'Record Creator Actor Type Code'), '<code>VARCHAR2(20)</code>', 'NOT NULL, CHECK']], raw=True)
-h += '<p><b>DDL 반영 방식</b>: <code>COMMENT</code>에 <code>한글 논리명 | 영문 논리명 | 설명</code> 형식으로 넣습니다 (정의서 표기와 달리 구분자로 나눕니다). Oracle <code>COMMENT</code>는 최대 4,000바이트입니다.</p>'
+  ['<code>ORDER_ITEM_STATUS_HIST_ID</code>', ln('주문 상품 상태 이력 고유 식별 번호', 'Order Item Status History Unique Identifier'), '<code>BIGINT</code>', 'PK'],
+  ['<code>STATUS_CHANGED_AT</code>', ln('주문 상품 상태가 바뀐 일시 (DB 서버 시각)', 'Order Item Status Changed At in DB Server Time'), '<code>DATETIME(6)</code>', 'NOT NULL'],
+  ['<code>CREATED_BY_TYPE_CD</code>', ln('데이터 최초 생성 행위자 유형', 'Record Creator Actor Type Code'), '<code>VARCHAR(20)</code>', 'NOT NULL, CHECK']], raw=True)
+h += '<p><b>DDL 반영 방식</b>: <code>COMMENT</code>에 <code>한글 논리명 | 영문 논리명 | 설명</code> 형식으로 넣습니다 (정의서 표기와 달리 구분자로 나눕니다). MySQL <code>COMMENT</code>는 컬럼 1,024자, 테이블 2,048자까지이고, 넘으면 설명을 첫 문장 + "(정의서 참조)"로 줄입니다 (DB 전환 MY-13 A).</p>'
 h += ('<pre>COMMENT ON TABLE ORD_ORDER_ITEM_STATUS_HIST IS \'주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행) | Order Item Status Change History per Status Transition\';\n'
       'COMMENT ON COLUMN ORD_ORDER_ITEM_STATUS_HIST.STATUS_CHANGED_AT IS \'주문 상품 상태가 바뀐 일시 (DB 서버 시각) | Order Item Status Changed At in DB Server Time | 설명...\';</pre>')
 # 3
@@ -137,12 +138,12 @@ h += '<h4>값을 담는 위치</h4>' + table(['구분', '저장 위치', '예시
   ['FK로 참조해야 하는 업무 마스터', '전용 마스터 테이블', '회원 등급, 사이즈, 카테고리, 창고, 생산 협력사, 외부 업체(13-6)']])
 h += '<h4>코드 저장 방식 [2026-11-22]</h4>' + table(['구분', '방식'], [
   ['업무 테이블의 코드 컬럼', '코드 문자열(`CODE_CD`)을 그대로 저장한다 (예: `MEMBER_STATUS_CD` = `ACTIVE`). `CMM_CODE`로 FK는 걸지 않는다.'],
-  ['`CMM_CODE`', '대리 PK `CODE_ID` (`SEQ_CMM_CODE`, 선행 결정 1) + UK (`CODE_GROUP_ID`, `CODE_CD`). `CODE_ID`는 코드 행 관리용이며 업무 테이블은 참조하지 않는다.'],
+  ['`CMM_CODE`', '대리 PK `CODE_ID` (`AUTO_INCREMENT`, 선행 결정 1·DB 전환 MY-1 A) + UK (`CODE_GROUP_ID`, `CODE_CD`). `CODE_ID`는 코드 행 관리용이며 업무 테이블은 참조하지 않는다.'],
   ['로직이 걸린 코드', '상태처럼 로직이 걸린 코드는 CHECK 제약으로 값을 제한하고, 운영자가 임의로 값을 추가하지 못하게 한다. 공통코드 값도 Flyway로 함께 배포해 CHECK 값과 어긋나지 않게 한다.']])
 h += '<h4>CHECK 문장의 NULL 처리 [2026-11-26]</h4>' + ul([
-  'Oracle CHECK는 조건 결과가 UNKNOWN이면 통과합니다. 비교하는 컬럼이 NULL이면 결과가 UNKNOWN입니다.',
+  'CHECK는 조건 결과가 UNKNOWN이면 통과합니다(MySQL도 Oracle과 같음). 비교하는 컬럼이 NULL이면 결과가 UNKNOWN입니다.',
   'NULL 허용 컬럼을 `=`, `⇔`, `IN`으로 비교하는 CHECK는 NULL일 때 막는지 통과시키는지 문장에 적습니다. 예: "`MID_PURPOSE_CD` = `BILLING` ⇔ `PAYMENT_METHOD_CD` = `ONE_CLICK`. 수단이 NULL이면 `BILLING`일 수 없다", "사유 = `AMOUNT_MISMATCH` (사유 NULL 포함)".',
-  '일괄 `NVL`은 쓰지 않습니다. NULL을 통과시켜야 하는 CHECK의 뜻이 바뀌기 때문입니다 (결제 PYC-80 A). NULL일 때 막아야 하는 비교는 `컬럼 IS NOT NULL AND 비교`로 씁니다. 비교만 두면 NULL이 UNKNOWN으로 통과합니다 (재고 IC-283 재확인 A).'])
+  '일괄 `NVL`(MySQL은 `IFNULL`·`COALESCE`)은 쓰지 않습니다. NULL을 통과시켜야 하는 CHECK의 뜻이 바뀌기 때문입니다 (결제 PYC-80 A). NULL일 때 막아야 하는 비교는 `컬럼 IS NOT NULL AND 비교`로 씁니다. 비교만 두면 NULL이 UNKNOWN으로 통과합니다 (재고 IC-283 재확인 A).'])
 h += '<h4>정의서의 값 목록 표기 [2026-11-22]</h4>'
 h += ('<table><tr><th>No</th><th>물리명 / 코드</th><th>논리명</th><th>설명</th><th>메모</th></tr>'
       '<tr><td class="n">1-3</td><td><code>MEMBER_STATUS_CD</code></td><td>' + ln('회원 계정 상태 코드', 'Member Account Status Code') + '</td><td>회원 상태. 값만 CHECK로 제한 (10-1, 10-3).</td><td></td></tr>'

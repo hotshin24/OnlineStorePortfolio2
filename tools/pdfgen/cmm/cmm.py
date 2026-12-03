@@ -17,14 +17,14 @@ OUT = sys.argv[1]
 
 def yn(p, ko, en, d, desc): return (p, ko, en, 'CHAR(1)', 'N', f"'{d}'", 'CK (Y/N)', desc)
 SYS = [
- ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','규칙 1, 선행 결정 8.'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','Flyway 시드는 `BATCH` + 마이그레이션 버전 등 [확인 필요].'),
- ('CREATED_AT','행 생성 일시','Created At',TS,'N','SYSTIMESTAMP','',''),
- ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR2(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','규칙 1, 선행 결정 8.'),
+ ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','Flyway 시드는 `BATCH` + 마이그레이션 버전 등 [확인 필요].'),
+ ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+ ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
- ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','마스터 테이블이라 논리 삭제 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR2(100)','Y','','',''),
+ ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','마스터 테이블이라 논리 삭제 (선행 결정 4).'),
+ ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행.'),
 ]
 TABLES = [
@@ -32,17 +32,17 @@ TABLES = [
   desc='코드의 종류(그룹)를 정의하는 마스터. 그룹마다 1행. 그룹별로 ATTR1~5에 무엇을 담는지도 여기서 정의한다.',
   cols=[
    ('CODE_GROUP_ID','공통코드 그룹 고유 식별 번호','Common Code Group Unique Identifier',ID,'N','','PK','대리 PK `SEQ_CMM_CODE_GROUP` (선행 결정 1).'),
-   ('CODE_GROUP_CD','공통코드 그룹 코드','Common Code Group Code','VARCHAR2(50)','N','','UK','그룹을 구분하는 영문 코드. 예: `MEMBER_STATUS`. 재사용 금지 값 (선행 결정 4).'),
-   ('CODE_GROUP_NM','공통코드 그룹 한글 이름','Common Code Group Korean Name','VARCHAR2(100)','N','','','예: 회원 계정 상태.'),
-   ('CODE_GROUP_ENGLISH_NM','공통코드 그룹 영문 이름','Common Code Group English Name','VARCHAR2(200)','N','','','예: Member Account Status.'),
-   ('OWNER_DOMAIN_CD','공통코드 그룹 소유 도메인 접두어','Owner Domain Prefix Code','VARCHAR2(10)','N','','CK (도메인 접두어 19개)','이 그룹을 주로 쓰는 도메인. 예: `MBR`. 여러 도메인이 함께 쓰면 `CMM`.'),
+   ('CODE_GROUP_CD','공통코드 그룹 코드','Common Code Group Code','VARCHAR(50)','N','','UK','그룹을 구분하는 영문 코드. 예: `MEMBER_STATUS`. 재사용 금지 값 (선행 결정 4).'),
+   ('CODE_GROUP_NM','공통코드 그룹 한글 이름','Common Code Group Korean Name','VARCHAR(100)','N','','','예: 회원 계정 상태.'),
+   ('CODE_GROUP_ENGLISH_NM','공통코드 그룹 영문 이름','Common Code Group English Name','VARCHAR(200)','N','','','예: Member Account Status.'),
+   ('OWNER_DOMAIN_CD','공통코드 그룹 소유 도메인 접두어','Owner Domain Prefix Code','VARCHAR(10)','N','','CK (도메인 접두어 19개)','이 그룹을 주로 쓰는 도메인. 예: `MBR`. 여러 도메인이 함께 쓰면 `CMM`.'),
    yn('CHECK_CONSTRAINT_YN','업무 컬럼 CHECK 제약 적용 여부','Business Column Check Constraint Flag','N','Y면 이 그룹의 값을 업무 컬럼 CHECK 제약에도 나열한다 (규칙 4). 값을 추가하면 CHECK도 함께 바꿔야 한다.'),
-   ('ATTR1_NM','추가 속성 1 의미','Additional Attribute 1 Meaning','VARCHAR2(100)','Y','','','이 그룹에서 `CMM_CODE.ATTR1_VAL`이 뜻하는 것. 예: 최소 나이. NULL이면 쓰지 않음.'),
-   ('ATTR2_NM','추가 속성 2 의미','Additional Attribute 2 Meaning','VARCHAR2(100)','Y','','',''),
-   ('ATTR3_NM','추가 속성 3 의미','Additional Attribute 3 Meaning','VARCHAR2(100)','Y','','',''),
-   ('ATTR4_NM','추가 속성 4 의미','Additional Attribute 4 Meaning','VARCHAR2(100)','Y','','',''),
-   ('ATTR5_NM','추가 속성 5 의미','Additional Attribute 5 Meaning','VARCHAR2(100)','Y','','',''),
-   ('CODE_GROUP_DESC','공통코드 그룹 설명','Common Code Group Description','VARCHAR2(1000)','Y','','','용도와 쓰는 컬럼.'),
+   ('ATTR1_NM','추가 속성 1 의미','Additional Attribute 1 Meaning','VARCHAR(100)','Y','','','이 그룹에서 `CMM_CODE.ATTR1_VAL`이 뜻하는 것. 예: 최소 나이. NULL이면 쓰지 않음.'),
+   ('ATTR2_NM','추가 속성 2 의미','Additional Attribute 2 Meaning','VARCHAR(100)','Y','','',''),
+   ('ATTR3_NM','추가 속성 3 의미','Additional Attribute 3 Meaning','VARCHAR(100)','Y','','',''),
+   ('ATTR4_NM','추가 속성 4 의미','Additional Attribute 4 Meaning','VARCHAR(100)','Y','','',''),
+   ('ATTR5_NM','추가 속성 5 의미','Additional Attribute 5 Meaning','VARCHAR(100)','Y','','',''),
+   ('CODE_GROUP_DESC','공통코드 그룹 설명','Common Code Group Description','VARCHAR(1000)','Y','','','용도와 쓰는 컬럼.'),
    yn('USE_YN','공통코드 그룹 사용 여부','Common Code Group In-Use Flag','Y','삭제와 별개 (선행 결정 4).'),
   ] + SYS,
   idx=['UK `UK_CMM_CODE_GROUP_CODE_GROUP_CD` (CODE_GROUP_CD)']),
@@ -51,17 +51,17 @@ TABLES = [
   cols=[
    ('CODE_ID','공통코드 값 고유 식별 번호','Common Code Value Unique Identifier',ID,'N','','PK','대리 PK `SEQ_CMM_CODE` (선행 결정 1). 업무 테이블은 이 값을 참조하지 않는다.'),
    ('CODE_GROUP_ID','소속 공통코드 그룹 식별 번호','Owning Common Code Group Identifier',ID,'N','','FK → `CMM_CODE_GROUP`, UK1',''),
-   ('CODE_GROUP_CD','소속 공통코드 그룹 코드 (중복 저장)','Owning Common Code Group Code (Denormalized)','VARCHAR2(50)','N','','','그룹 조인 없이 `WHERE CODE_GROUP_CD = ...`로 조회하려고 중복 저장. [확인 필요]'),
-   ('CODE_CD','공통코드 값','Common Code Value','VARCHAR2(50)','N','','UK1','업무 컬럼에 저장되는 문자열. 예: `ACTIVE`. 한 번 쓴 값은 바꾸거나 재사용하지 않는다 (코드 저장 방식 A의 단점 대응).'),
-   ('CODE_NM','공통코드 한글 이름','Common Code Korean Name','VARCHAR2(100)','N','','','화면 표시 이름. 예: 정상.'),
-   ('CODE_ENGLISH_NM','공통코드 영문 이름','Common Code English Name','VARCHAR2(200)','N','','','예: Active.'),
-   ('CODE_DESC','공통코드 설명','Common Code Description','VARCHAR2(1000)','Y','','',''),
-   ('SORT_SN','공통코드 표시 정렬 순서','Common Code Display Sort Order','NUMBER(5)','N','','CK (>= 1)','그룹 안에서의 표시 순서.'),
-   ('ATTR1_VAL','공통코드 추가 속성 1 값','Common Code Additional Attribute 1 Value','VARCHAR2(200)','Y','','','의미는 그룹의 `ATTR1_NM`. 숫자도 문자로 저장. 결정 때 이름은 `ATTR1`이었으나 분류어 규칙(선행 결정 3)에 맞춰 `_VAL` 제안.'),
-   ('ATTR2_VAL','공통코드 추가 속성 2 값','Common Code Additional Attribute 2 Value','VARCHAR2(200)','Y','','',''),
-   ('ATTR3_VAL','공통코드 추가 속성 3 값','Common Code Additional Attribute 3 Value','VARCHAR2(200)','Y','','',''),
-   ('ATTR4_VAL','공통코드 추가 속성 4 값','Common Code Additional Attribute 4 Value','VARCHAR2(200)','Y','','',''),
-   ('ATTR5_VAL','공통코드 추가 속성 5 값','Common Code Additional Attribute 5 Value','VARCHAR2(200)','Y','','',''),
+   ('CODE_GROUP_CD','소속 공통코드 그룹 코드 (중복 저장)','Owning Common Code Group Code (Denormalized)','VARCHAR(50)','N','','','그룹 조인 없이 `WHERE CODE_GROUP_CD = ...`로 조회하려고 중복 저장. [확인 필요]'),
+   ('CODE_CD','공통코드 값','Common Code Value','VARCHAR(50)','N','','UK1','업무 컬럼에 저장되는 문자열. 예: `ACTIVE`. 한 번 쓴 값은 바꾸거나 재사용하지 않는다 (코드 저장 방식 A의 단점 대응).'),
+   ('CODE_NM','공통코드 한글 이름','Common Code Korean Name','VARCHAR(100)','N','','','화면 표시 이름. 예: 정상.'),
+   ('CODE_ENGLISH_NM','공통코드 영문 이름','Common Code English Name','VARCHAR(200)','N','','','예: Active.'),
+   ('CODE_DESC','공통코드 설명','Common Code Description','VARCHAR(1000)','Y','','',''),
+   ('SORT_SN','공통코드 표시 정렬 순서','Common Code Display Sort Order','INT','N','','CK (>= 1)','그룹 안에서의 표시 순서.'),
+   ('ATTR1_VAL','공통코드 추가 속성 1 값','Common Code Additional Attribute 1 Value','VARCHAR(200)','Y','','','의미는 그룹의 `ATTR1_NM`. 숫자도 문자로 저장. 결정 때 이름은 `ATTR1`이었으나 분류어 규칙(선행 결정 3)에 맞춰 `_VAL` 제안.'),
+   ('ATTR2_VAL','공통코드 추가 속성 2 값','Common Code Additional Attribute 2 Value','VARCHAR(200)','Y','','',''),
+   ('ATTR3_VAL','공통코드 추가 속성 3 값','Common Code Additional Attribute 3 Value','VARCHAR(200)','Y','','',''),
+   ('ATTR4_VAL','공통코드 추가 속성 4 값','Common Code Additional Attribute 4 Value','VARCHAR(200)','Y','','',''),
+   ('ATTR5_VAL','공통코드 추가 속성 5 값','Common Code Additional Attribute 5 Value','VARCHAR(200)','Y','','',''),
    yn('USE_YN','공통코드 사용 여부','Common Code In-Use Flag','Y','N이면 새로 고를 수 없지만, 이미 저장된 데이터는 그대로 표시한다.'),
   ] + SYS,
   idx=['UK `UK_CMM_CODE_CODE_GROUP_ID_CODE_CD` (CODE_GROUP_ID, CODE_CD)', 'IX `IX_CMM_CODE_CODE_GROUP_CD_SORT_SN` (CODE_GROUP_CD, SORT_SN)', 'CK (테이블 수준): `CODE_GROUP_CD`는 `CODE_GROUP_ID`의 그룹 코드와 같아야 함 (애플리케이션·Flyway 시드에서 보장) [확인 필요]']),
@@ -257,7 +257,7 @@ code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padd
 .rel .rh { font-size:7.4pt; font-weight:700; color:#3d6fa8; letter-spacing:0.5px; margin-bottom:1px; }
 .rel ul { margin:0; padding-left:12px; } .rel li { margin:0; font-size:7.8pt; color:#333; }"""
 body = ('<h1>공통코드 (CMM_CODE) — 회원 도메인 코드 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 · 테이블 이름 <code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>는 확정, 구조와 값은 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 · 테이블 이름 <code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>는 확정, 구조와 값은 모두 제안</div>'
         '<div class="box"><b>검토 방법</b><br>· 모든 행에 확정 칸과 메모 칸이 있다. 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1장은 T 번호, 2장은 <code>CODE_GROUP_ID</code>, 3장은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 3장 코드 값의 <b>차수</b> 칸은 그 값을 쓰는 회원 컬럼의 차수를 자세히 적는다: "1차"는 1차 흐름이 채움, "1차 (FK 2차)"는 컬럼·CHECK는 1차이고 FK 제약은 2차, "1차 생성 (2차 사용)"은 1차에 만들지만 1차 흐름에서는 채우지 않음, "2차"는 2차 테이블·컬럼. 여러 컬럼이 쓰고 차수가 다르면 차수마다 그 테이블을 함께 적는다. "-"는 컬럼 없이 배치·애플리케이션 로직이 읽는 값(정책값, 선호 가중치)이다. 컬럼정의서의 차수 칸은 "1차"·"2차"만 적는다 (C-226, 2026-12-03).<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 <code>CMM_CODE.CODE_CD</code> 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용 그룹(CK=Y)은 값을 업무 컬럼 CHECK에도 나열한다.<br>'

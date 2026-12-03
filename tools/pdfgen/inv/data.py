@@ -3,10 +3,10 @@
 # 테이블 물리명 7개는 T-10 A에서 골랐고 나머지는 후보다. 확정 칸 체크는 컬럼 검토에서 사용자가 확정한 것만 한다 (2026-11-28 사용자 지시). 컬럼은 모두 제안이고 컬럼 검토(IC-n)에서 정한다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
-ID = 'NUMBER(19,0)'
+ID = 'BIGINT'
 YN = 'CHAR(1)'
-TS = 'TIMESTAMP'
-QTY = 'NUMBER(7)'
+TS = 'DATETIME(6)'
+QTY = 'INT'
 
 def yn(p, ko, en, d, desc):
     return (p, ko, en, YN, 'N', f"'{d}'", 'CK (Y/N)', desc)
@@ -30,10 +30,10 @@ def dqty(p, ko, en, desc=''):
     return (p, ko, en, QTY, 'N', '0', '', desc)
 
 def cd(p, ko, en, null='N', desc='', n=30, ck='CK (값 목록)'):
-    return (p, ko, en, f'VARCHAR2({n})', null, '', ck, desc)
+    return (p, ko, en, f'VARCHAR({n})', null, '', ck, desc)
 
 def rowver():
-    return ('ROW_VER','행 버전 (낙관적 잠금)','Row Version (Optimistic Lock)','NUMBER(10)','N','0','CK (>= 0)',
+    return ('ROW_VER','행 버전 (낙관적 잠금)','Row Version (Optimistic Lock)','BIGINT','N','0','CK (>= 0)',
             '갱신할 때마다 1 늘린다. `WHERE ROW_VER = :읽은 값`으로 갱신해 0건이면 다시 읽는다. 관리자가 상태를 바꾸는 테이블에만 둔다 (제안).')
 
 T = []
@@ -67,7 +67,7 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
      '바꾸면 공통 데이터 변경 로그(`SYS_DATA_CHANGE_LOG`)의 지정 항목으로 이전·이후 값, 행위자, 일시를 남긴다 (IC-357 C). 예: 이천 니트 L은 `A-01-03`, 부산 니트 L은 `R-10-01`.'),
   fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU','N','',
      '판매 상품 (IC-42 B). 상품 마스터라 FK를 건다. 사은품·운영자재는 이 테이블에 없다 (IC-43 B).'),
-  ('STOCK_COMPOSITION_TYPE_CD','재고 구성 유형 코드','Stock Composition Type Code','VARCHAR2(20)','N','','CK (값 목록)',
+  ('STOCK_COMPOSITION_TYPE_CD','재고 구성 유형 코드','Stock Composition Type Code','VARCHAR(20)','N','','CK (값 목록)',
    '단품 / 멀티팩 / 세트 (IC-41 A, IC-379 A, 한글 이름 IC-396 B). 기본값을 두지 않아 행을 만들 때 반드시 넘긴다. 빠뜨리면 NOT NULL 위반으로 드러난다 (IC-76 A). 묶어서 생산·입고한 상품(티셔츠 2팩, 파자마 상하의 세트)도 SKU 1개를 수량 1로 센다 (상품 15 D). '
    '2026-12-02 IC-379 A로 상품 스타일 구성 유형(PC-95 B)과 같은 값 3개로 맞췄다: 2팩은 멀티팩(같은 상품 여러 개), 파자마 세트는 세트(서로 다른 구성품)다. 2026-12-03 IC-396 B로 한글 이름을 멀티팩·세트로 바꿨다(상품 쪽 이름은 상품 도메인 때 맞춤). '
    '현재고 행을 만들 때(2-2 A) 스타일 값을 복사하고, 스타일 값을 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다(애플리케이션). 세트 풀기·되묶기 대상은 `SET` 행뿐이다 (IC-373 A, IC-377 B).'),
@@ -92,7 +92,7 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
    '예: 12/1 첫 생산 입고(검수 대기)에는 NULL, 12/3 검수 합격으로 정상 98이 되면 12/3. 첫 입고 전 예약 판매 기간은 NULL이다.'),
  ]),
  ('실물 수량', [
-  ('PHYSICAL_TOTAL_QTY','실물 합계 수량 (가상 컬럼)','Physical Total Quantity (Virtual)','NUMBER(8)','N','','가상 컬럼',
+  ('PHYSICAL_TOTAL_QTY','실물 합계 수량 (가상 컬럼)','Physical Total Quantity (Virtual)','INT','N','','가상 컬럼',
    '**창고에 실제로 있는 이 SKU의 총량 = 정상 + 검수 대기 + 불량 + 보류. 판매할 수 있는지와 관계없이 센다. 예: 10 + 3 + 1 + 2 = 16개.**\n'
    '`GENERATED ALWAYS AS (NORMAL_QTY + INSPECTION_PENDING_QTY + DEFECTIVE_QTY + HOLD_QTY) VIRTUAL` (IC-50 A, IC-51 A). 창고에 있는 판매 상품 전부다(보유 수량). INV·WMS 대사(1-8 A, IC-12 A)와 내부 대사 ④(IC-7 A)가 이 값을 쓴다. '
    '구성 4개가 각각 `NUMBER(7)`이라 합이 7자리를 넘을 수 있어 8자리로 둔다. 구성 4개가 각각 CHECK >= 0이라 따로 CK를 두지 않는다. 예: 정상 10, 검수 대기 3, 불량 1, 보류 2이면 16.'),
@@ -110,7 +110,7 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
   qty('ALLOCATED_QTY','할당 수량','Allocated Quantity',
       '**정상 재고 중 결제가 끝난 주문이나 비주문 출고 요청에 배정된 수량. 실제로 출고하면 정상과 할당이 함께 줄어든다. 예: 3개.**\n'
       '결제를 마쳤거나 주문 없이 출고 요청이 잡은 정상 재고 (4-5 A, 4-10 A). 출고하면 정상과 함께 줄어든다 (1-5 A). 할당 상태 확보 행의 남은 수량 합계와 같다.'),
-  ('STOCK_QUANTITY_CHANGED_AT','재고 수량 변경 일시','Stock Quantity Changed At',TS,'N','SYSTIMESTAMP','',
+  ('STOCK_QUANTITY_CHANGED_AT','재고 수량 변경 일시','Stock Quantity Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '**실물 수량 4개(정상, 검수 대기, 불량, 보류), 예약, 할당, 안전 재고 중 하나라도 바뀔 때 갱신하는 시각. 결제 완료로 예약이 할당으로 옮겨 갈 때도 갱신된다. 예: 결제 완료 시각.**\n'
    '수량 7개(실물 4, 예약, 할당, 안전 재고) 중 하나라도 바꾸는 UPDATE에서 같은 문장으로 고친다 (IC-24 A). 일 스냅샷 대상은 그날 원장 변화가 있었거나 이 값이 그날 안인 행이다. '
    '등급·리오더 기준·수동 지정 여부만 바꾼 UPDATE는 고치지 않는다. 예: 등급 배치가 3만 행의 등급만 바꾼 날에는 스냅샷이 늘지 않는다. '
@@ -138,7 +138,7 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
      desc='월 마감 배치가 상품 `PRD_SALES_DAILY_STAT`의 지난 3개월 판매로 다시 매긴다 (IC-4 A). 판매 이력이 없는 새 행은 NULL. '
           '등급별 안전 재고·리오더 기준 기본값은 재고 등급 기준 `INV_STOCK_GRADE_STANDARD`의 오늘 유효한 행에서 가져와(IC-309 A), 새 행과, 등급이 바뀐 행 중 수동 지정 여부가 N인 값에 적용한다 (5-1 B, IC-19 A). 등급이 NULL이면 등급 없음(`NONE`) 행을 쓴다 (IC-312 A). 처분 후보 추출에 쓰고, 순환 실사는 WMS가 이 등급과 WMS 실사 기록으로 뽑는다 (IC-21 B). '
           '등급이 NULL(판매 이력 없음)로 바뀌면 수동 지정 여부가 N인 안전 재고는 등급 없는 행의 공통 기본값으로 바꾸고 이력 사유는 등급 없음 기본값이다 (IC-77 B).'),
-  ('STOCK_GRADE_EVAL_YM','재고 등급 산정 연월','Stock Grade Evaluation Year-Month','VARCHAR2(6)','Y','','CK (YYYYMM)',
+  ('STOCK_GRADE_EVAL_YM','재고 등급 산정 연월','Stock Grade Evaluation Year-Month','VARCHAR(6)','Y','','CK (YYYYMM)',
    '등급 배치가 이 행을 산정한 연월 (IC-25 A). 산정 연월이 있는데 등급이 NULL이면 판매 이력 없음, 산정 연월이 NULL이면 아직 매기지 않은 새 행이다. 다른 행보다 오래됐으면 배치가 빠뜨린 것이다. 예: `202611`.'),
  ]),
  ('입출고·사용 이력', [
@@ -192,7 +192,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '재기록 행 −95(키 `REPOST:9001`)가 9001을 가리킨다. 키 UK로 잘못 넣은 행 하나에 재기록은 한 번이다. 원래 행에서 재기록 행을 찾을 때는 키 UK를 쓰므로 인덱스를 두지 않는다. '
    '이 행이 취소하는 잘못 입력 원장 ID(`REVERSED_STOCK_LEDGER_ID`)와 함께 채울 수 없다 (CK, IC-117 A). 원래 행이 이미 정정됐는지, 같은 현재고·사유인지는 애플리케이션이 검사한다. 재고를 바꾼 처리 컬럼은 원래 행과 같다. 정정 행과 같은 트랜잭션에서 넣고 현재고에는 두 행의 순증감을 한 번 반영한다 (IC-89 A). 출고 사유면 확보도 같은 순차이로 한 번 고친다: 덜 나갔으면 출고 되돌림(요청 키 `LEDGER_REV:{정정 원장 ID}:`), 더 나갔으면 진행 중 확보에서 출고 차감, 0이면 그대로 (IC-286 A). '
    '원장 파티션 제거를 막지 않도록 FK 없이 둔다.'),
-  ('LEDGER_KEY_VAL','원장 중복 방지 키','Stock Ledger Idempotency Key Value','VARCHAR2(100)','N','','UK',
+  ('LEDGER_KEY_VAL','원장 중복 방지 키','Stock Ledger Idempotency Key Value','VARCHAR(100)','N','','UK',
    '형식 (2-5 A): ① 처리 기록이 있는 사유는 `{사유 코드}:{처리 ID}:{현재고 ID}` (IC-102 A). 출고 3사유는 출고 요청마다 1행이라 `{사유 코드}:{출고 ID}:{출고 요청 ID}:{현재고 ID}` (IC-106 A, 최대 78자). '
    '예: 주문 티셔츠와 교환 재발송 티셔츠를 한 박스(출고 5501)로 합포장하면 `SALES_SHIPMENT:5501:7001:1001`과 `RESHIP_SHIPMENT:5501:7002:1001`로 갈린다(배송 DC-24 B). '
    '② 생산 입고·입고 검수는 끝에 입고 예정 ID를 붙여 입고 예정마다 1행이다: `{사유 코드}:{처리 ID}:{현재고 ID}:{입고 예정 ID}` (IC-105 A, 최대 78자. 모든 형식 중 가장 긴 키도 78자, IC-115 A). '
@@ -209,7 +209,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
   dqty('INSPECTION_PENDING_DELTA_QTY','검수 대기 수량 증감','Inspection Pending Quantity Delta','생산 입고·반품 입고·고객 직접 반품 입고·반송 입고는 +, 입고 검수·반품 검수·반송 검수는 − (6-3 B, 7-2 A, IC-94 A).'),
   dqty('DEFECTIVE_DELTA_QTY','불량 수량 증감','Defective Quantity Delta','검수·불량 전환은 +, 수선 복귀·불량 해제·처분은 − (7-4 A, IC-98 A). 처분은 정상 ≤ 0, 불량 ≤ 0, 하나 이상 < 0 (IC-97 A, IC-104 A).'),
   dqty('HOLD_DELTA_QTY','보류 수량 증감','Hold Quantity Delta','보류 설정은 +, 보류 해제는 − (3-6 A).'),
-  ('PHYSICAL_TOTAL_DELTA_QTY','실물 합계 증감 (가상 컬럼)','Physical Total Quantity Delta (Virtual)','NUMBER(8)','N','','가상 컬럼',
+  ('PHYSICAL_TOTAL_DELTA_QTY','실물 합계 증감 (가상 컬럼)','Physical Total Quantity Delta (Virtual)','INT','N','','가상 컬럼',
    '`GENERATED ALWAYS AS (NORMAL_DELTA_QTY + INSPECTION_PENDING_DELTA_QTY + DEFECTIVE_DELTA_QTY + HOLD_DELTA_QTY) VIRTUAL` (IC-87 A). 현재고 `PHYSICAL_TOTAL_QTY`의 짝이고, 증감 4개가 각각 `NUMBER(7)`이라 8자리다. '
    '상태 이동 사유(입고 검수, 반품 검수, 반송 검수, 보류 설정, 보류 해제, 불량 전환, 불량 해제, 수선 복귀)는 0이어야 한다 (CK). 예: 입고 검수에서 검수 대기 −95, 정상 +93, 불량 +1이면 −1이라 막힌다. '
    '내부 대사 ④, 스냅샷 월 누계, 수불부의 사유별 실물 합계가 이 값을 쓴다.'),
@@ -259,8 +259,8 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
       desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수 (7-7 A). 기준을 행에 복사해 CHECK가 검사한다 (IC-111 A). 요청 관리자와 같을 수 없다 (IC-110 A). 실사 조정이 아니면 NULL (CK, IC-118 A). 인덱스는 두지 않는다 (IC-116 A). 승인과 원장 반영이 같은 트랜잭션이라 승인 시각은 `CREATED_AT`이다 (IC-112 A). ' + ADM),
   qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity',
       '원장을 넣는 순간의 실사 조정 승인 기준 수량(공통코드 정책값)을 복사하고 고치지 않는다. 사유가 실사 조정이면 NOT NULL, 아니면 NULL (CK, IC-111 A). 정책값이 10개에서 20개로 바뀌어도 당시 기준이 남는다. '
-      '비교 수량(늘어난 수량 합과 줄어든 수량 합의 절대값 중 큰 값)이 이 값을 넘으면 승인 관리자 NOT NULL (CK). 예: 정상 −15, 불량 +15면 비교 수량 15, 기준 10이면 승인 필수. 금액 기준은 원가가 없어 쓰지 않는다(6-5 A). 정정 행은 원래 행과 같은 값.',d='',null='Y',t='NUMBER(7)'),
-  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR2(500)','Y','','',
+      '비교 수량(늘어난 수량 합과 줄어든 수량 합의 절대값 중 큰 값)이 이 값을 넘으면 승인 관리자 NOT NULL (CK). 예: 정상 −15, 불량 +15면 비교 수량 15, 기준 10이면 승인 필수. 금액 기준은 원가가 없어 쓰지 않는다(6-5 A). 정정 행은 원래 행과 같은 값.',d='',null='Y',t='INT'),
+  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(500)','Y','','',
    '관리자가 처리하는 사유(보류 설정, 보류 해제, 불량 전환, 불량 해제)와 정정 행이면 NOT NULL (CK, IC-5 A, IC-16 A, IC-98 A). 보류 사유 "기타"의 메모는 보류 건으로 옮겼다 (IC-55 A). 정정 행에는 정정 이유를 적는다(예: "수량 입력 오류, 송장 기준 95개"). 다른 사유는 선택. 예: "고객 불만 3건으로 보풀 확인", "B-11 선반에서 오염 발견". '
    '실사 조정은 재고 예외의 처리 내용이 같은 역할이라 필수가 아니다. 길이는 바이트 기준(한글 약 160자)이고 단위는 공통 규칙(주문 OC-115)을 따른다.'),
  ]),
@@ -331,7 +331,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
    '지나면 오래된 보류(신호 6)로 본다. NULL이면 시작 일시 + 기준 일수(정책값)로 본다 (IC-56 A). 예: 촬영 대기 12/20. 바꿀 때마다 변경 횟수를 1 올린다 (IC-303 A).'),
   ('INITIAL_EXPECTED_RELEASE_DT','최초 해제 예정일','Initial Expected Release Date','DATE','Y','','',
    '등록 때 해제 예정일을 복사하고 바꾸지 않는다. 등록 때 미정이었으면 NULL이고 나중에 일정을 잡아도 NULL이다 (IC-303 A). 예: 처음 12/4, 지금 12/20.'),
-  qty('EXPECTED_RELEASE_CHANGE_CNT','해제 예정일 변경 횟수','Expected Release Date Change Count','등록 뒤 해제 예정일을 바꾼 횟수. 미정에서 일정을 잡은 것도 센다 (IC-303 A). 예: 12/4 → 12/10 → 12/20이면 2.', t='NUMBER(3)'),
+  qty('EXPECTED_RELEASE_CHANGE_CNT','해제 예정일 변경 횟수','Expected Release Date Change Count','등록 뒤 해제 예정일을 바꾼 횟수. 미정에서 일정을 잡은 것도 센다 (IC-303 A). 예: 12/4 → 12/10 → 12/20이면 2.', t='INT'),
   ('CLOSED_AT','종결 일시','Closed At',TS,'Y','','','상태가 종결이면 NOT NULL (CK). 시작 일시보다 이를 수 없다 (CK, IC-296 A). 보존 기간의 기준이다 (IC-57 A).'),
  ]),
  ('담당·검토', [
@@ -340,19 +340,19 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
    '지금 담당이 배정된 시각. 담당을 바꿀 때마다 갱신한다. 담당 관리자와 함께 NULL이거나 함께 NOT NULL (CK, IC-304 A). 예: 12/1 시작 건을 12/5 10:00에 넘겨받음.'),
   ('NEXT_REVIEW_AT','다음 검토 예정 일시','Next Review Due At',TS,'Y','','IX',
    '담당자가 다시 볼 시각. 등록·검토 때 잡는다. 해제 예정일이 미정이어도 검토 대기열에 올린다 (IC-305 A). 예: 세탁 시험 결과 확인 12/6 10:00.'),
-  ('HOLD_PRIORITY_CD','보류 처리 우선순위 코드','Hold Priority Code','VARCHAR2(20)','N',"'NORMAL'",'CK (값 목록)','일반 / 긴급 (IC-305 A). 예: 여러 주문에서 같은 이염 신고가 들어온 건은 긴급.'),
+  ('HOLD_PRIORITY_CD','보류 처리 우선순위 코드','Hold Priority Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','일반 / 긴급 (IC-305 A). 예: 여러 주문에서 같은 이염 신고가 들어온 건은 긴급.'),
   ('LAST_REVIEWED_AT','마지막 검토 일시','Last Reviewed At',TS,'Y','','',
    '담당자가 검토 결과를 저장한 시각. 수량이 바뀌지 않는 "계속 보류" 판단을 남긴다(원장에는 남지 않음). 마지막 검토 관리자와 함께 NULL이거나 함께 NOT NULL (CK, IC-306 B).'),
   ref('LAST_REVIEWED_ADMIN_ID','마지막 검토 관리자 식별 번호','Last Reviewed Administrator Identifier',desc='마지막으로 검토한 관리자. 지금 담당과 다를 수 있다 (IC-306 B). ' + ADM),
-  ('LAST_REVIEW_NOTE_CN','마지막 검토 메모','Last Review Note','VARCHAR2(500)','Y','','',
+  ('LAST_REVIEW_NOTE_CN','마지막 검토 메모','Last Review Note','VARCHAR(500)','Y','','',
    '마지막 검토에서 보류를 이어간 이유 (IC-306 B). 예: "세탁 후 이염 재확인 필요".'),
-  ('RELEASE_CRITERIA_CN','해제 판단 기준','Release Criteria','VARCHAR2(500)','Y','','',
+  ('RELEASE_CRITERIA_CN','해제 판단 기준','Release Criteria','VARCHAR(500)','Y','','',
    '무엇을 확인하면 해제하는지. 담당이 바뀌어도 인수인계된다 (IC-306 B). 예: "샘플 3개 세탁 후 이염 없음 확인".'),
-  ('HOLD_NOTE_CN','보류 메모','Hold Note','VARCHAR2(500)','N','','',
+  ('HOLD_NOTE_CN','보류 메모','Hold Note','VARCHAR(500)','N','','',
    '모든 보류 건에 적는다(목록에서 건을 구분하는 제목 역할, IC-302 A, IC-5 A의 "기타이면 필수"를 넓힘). 해제 때의 설명은 원장의 사유 설명에 적는다. 예: "고객 불만 3건으로 보풀 확인".'),
  ]),
  ('동시 수정 감지', [
-  ('ROW_VER','행 버전','Row Version','NUMBER(10)','N','0','',
+  ('ROW_VER','행 버전','Row Version','BIGINT','N','0','',
    '관리자 화면 수정(담당, 해제 예정일, 다음 검토, 우선순위, 검토 기록)은 `WHERE ROW_VER = 읽은 값`으로 저장하고 1 올린다. 수량 갱신도 1 올린다 (IC-308 A).'),
  ]),
  ],
@@ -384,7 +384,7 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
   fk('STOCK_ID','현재고 식별 번호','Stock on Hand Identifier','INV_STOCK'),
   cd('SAFETY_STOCK_CHANGE_REASON_CD','안전 재고 변경 사유 코드','Safety Stock Change Reason Code',
      desc='신규 행 기본값, 등급 기본값 적용, 등급 없음 기본값, 기본값 변경 적용, 관리자 수정, 기본값 복귀, 수동 지정 만료 복귀, 작업 원복 8개 (IC-59 A, IC-77 B, IC-128 A, IC-133 A, IC-134 A).'),
-  ('CHANGE_OPERATION_KEY_VAL','변경 작업 키','Change Operation Key','VARCHAR2(50)','N','','',
+  ('CHANGE_OPERATION_KEY_VAL','변경 작업 키','Change Operation Key','VARCHAR(50)','N','','',
    '한 번의 작업이 만든 행은 같은 값이다 (IC-124 A). 관리자 요청(단건, 일괄 수정, 기본값 변경)은 화면이 요청마다 발급하는 UUID(36자, 원장 요청 키와 같은 방식). 등급 배치는 `GRADE_BATCH:{실행 연월}:{실행 순번}`, 수동 지정 종료 배치는 `MANUAL_END_BATCH:{실행 일자}:{실행 순번}`, 신규 행 기본값은 `NEW_ROW:{SKU ID}`. '
    '예: 12/1 겨울 행사 대비 300건 일괄 상향은 모두 같은 UUID라, 같은 시간대의 단건 수정과 갈리고 그 300건만 되돌릴 수 있다. 되돌릴 때는 그 작업 뒤(생성 일시) 다른 변경 이력이 없는 현재고만 되돌린다(예: 12/5 따로 25로 고친 패딩 L은 건너뜀, IC-132 A). 원복 작업도 요청 하나가 UUID 하나이고, 되돌린 작업의 키는 원복 대상 작업 키에 남는다 (IC-133 A). 이관할 수동 값이 있으면 신규 행 기본값 + 관리자 수정 두 행으로 넣고, 관리자 수정 행의 키는 `MIGRATION:{실행 일자}`로 한다 (IC-137 A).'
    ' 같은 현재고에 같은 작업 키는 한 번만이다(UK GLOBAL (`STOCK_ID`, 이 값), IC-288 B). 늦게 다시 온 같은 요청은 UK 위반을 받아 기존 처리로 응답하므로, 그사이 다른 관리자가 고친 값을 덮어쓰지 않는다. 작업 단위 조회도 이 UK를 쓴다. 배치 키 형식은 배치 실행 이력(`BAT`)을 설계할 때 실행 ID로 바꿀 수 있다.'),
@@ -418,11 +418,11 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
      desc='관리자가 왜 바꿨나를 고르는 업무 사유 (IC-136 B). 관리자 수정·작업 원복·기본값 복귀이면 NOT NULL, 다른 사유이면 NULL (CK, IC-146 A). 메모는 관리자 수정·작업 원복에서 필수이고, 기본값 복귀는 기타를 골랐을 때만 필수다 (CK, IC-149 A). 작업 원복 행은 원래 작업의 이유가 아니라 되돌리는 이유를 고른다 (IC-145 A). '
           '예: 12/1 기획전 대비 상향 → 기획전 대비, 12/5 기획전 취소로 원복 → 운영 계획 철회, 12/3 생산 지연으로 상향 → 입고 차질 대비, 5를 50으로 잘못 넣은 것을 고침 → 입력 오류 정정, 이관 → 기타(집계 때 작업 키 `MIGRATION:`으로 뺀다, IC-147 B). 분기 말 "기획전 때문에 올린 건"을 바로 센다. '
           '특정 실물을 빼 두는 품질 확인·촬영 대기는 안전 재고가 아니라 보류(보류 사유 품질 확인, 촬영 대기)로 처리한다 (IC-148 A).'),
-  ('REVERTED_OPERATION_KEY_VAL','원복 대상 작업 키','Reverted Operation Key','VARCHAR2(50)','Y','','',
+  ('REVERTED_OPERATION_KEY_VAL','원복 대상 작업 키','Reverted Operation Key','VARCHAR(50)','Y','','',
    '작업 원복이 되돌린 작업의 변경 작업 키 (IC-133 A). 작업 원복이면 NOT NULL, 아니면 NULL (CK). 인덱스는 두지 않는다. 대상은 관리자 작업(관리자 수정, 기본값 복귀)만이고 자동 작업은 되돌리지 않는다(애플리케이션 검사). '
    '되돌리는 값은 대상 행의 이전 수동 지정 여부로 정한다: Y였으면 이전 값과 이전 종료일, N이었으면 지금 기본값·N·종료일 NULL. 그 작업 뒤 다른 변경이 있거나 옛 종료일이 이미 지난 현재고는 건너뛴다. '
    '예: 12/1 일괄 상향(UUID a1…)을 12/10 원복하면 패딩 L(5 → 20, N → Y)은 20 → 8(그사이 바뀐 기본값), Y → N이고 이 컬럼은 a1…이다. 니트 M(7 → 15, Y → Y)은 15 → 7, Y 유지.'),
-  ('CHANGE_NOTE_CN','변경 메모','Change Note','VARCHAR2(500)','Y','','','관리자 수정·작업 원복이면 NOT NULL (CK, IC-59 A, IC-133 A). 예: "겨울 행사 대비 상향", 종료일만 바꾸면 "행사 연장, 1/15까지" (IC-130 A), 원복이면 "12/1 일괄 상향 취소".'),
+  ('CHANGE_NOTE_CN','변경 메모','Change Note','VARCHAR(500)','Y','','','관리자 수정·작업 원복이면 NOT NULL (CK, IC-59 A, IC-133 A). 예: "겨울 행사 대비 상향", 종료일만 바꾸면 "행사 연장, 1/15까지" (IC-130 A), 원복이면 "12/1 일괄 상향 취소".'),
  ]),
  ],
  idx=['UK GLOBAL `UK_INV_SAFETY_STOCK_HIST_STOCK_ID_CHANGE_OPERATION_KEY_VAL` (`STOCK_ID`, `CHANGE_OPERATION_KEY_VAL`) (같은 작업의 재요청 막기, 전역 인덱스, IC-288 B)', 'IX LOCAL (`STOCK_ID`, `CREATED_AT`) (현재고별 변경 경위 조회)'],
@@ -497,7 +497,7 @@ table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출�
      desc='해제 수량이 0보다 크면 NOT NULL (CK, 4-3 A, 5-9 A). 사유마다 쓸 수 있는 대상(주문 상품 / 출고 요청 상품)을 CK로 맞춘다 (IC-188 A). 해제가 여러 번이면 마지막 사유이고(이름은 IC-170 A), 건별 수량과 사유는 확보 해제·전환 이력에 있다 (IC-10 B).'),
  ]),
  ('일시', [
-  ('COMMITTED_AT','확보 일시','Committed At',TS,'N','SYSTIMESTAMP','파티션 키',
+  ('COMMITTED_AT','확보 일시','Committed At',TS,'N','CURRENT_TIMESTAMP(6)','파티션 키',
    '행을 만든 시각 (8-9 후속 A). 입고 대기 확보를 할당할 때 출고 기한이 같으면 이 순서로 고른다 (6-4 B). 옵션 변경(선물 옵션 변경, 출고 전 옵션 변경)으로 만든 새 행은 순서가 새로 매겨진다 (IC-197 A).'),
   ('FIRST_ALLOCATED_AT','최초 할당 일시','First Allocated At',TS,'Y','','',
    '처음 할당 상태가 된 시각 (IC-166 B). `NVL(FIRST_ALLOCATED_AT, SYSTIMESTAMP)`로 한 번만 채운다. 마지막 할당 일시가 있으면 NOT NULL이고 그보다 늦지 않다 (CK, IC-172 A). 예: 12/1 할당, 12/3 입고 대기, 12/8 재할당이면 12/1.'),
@@ -565,7 +565,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
      '처리한 확보 행. 참조 파티션이라 확보 파티션과 함께 제거되어 ORA-02266에 걸리지 않는다.'),
   cd('STOCK_COMMITMENT_EVENT_TYPE_CD','해제·전환 유형 코드','Release/Transition Type Code',
      desc='해제, 출고 되돌림, 입고 대기 전환, 입고 차수 이동, 차수 배정 대기 전환, 차수 배정 대기 기한 연장, 실물 전환, 실물 조기 할당, 현재고 재배정(자리만) (IC-10 B, IC-181 A, IC-205 A, IC-235 A~IC-238 A).'),
-  ('EVENT_KEY_VAL','해제·전환 요청 키 (재시도 중복 방지)','Release/Transition Request Key (Retry Deduplication)','VARCHAR2(100)','N','','UK (`STOCK_COMMITMENT_ID`, `EVENT_KEY_VAL`)',
+  ('EVENT_KEY_VAL','해제·전환 요청 키 (재시도 중복 방지)','Release/Transition Request Key (Retry Deduplication)','VARCHAR(100)','N','','UK (`STOCK_COMMITMENT_ID`, `EVENT_KEY_VAL`)',
    '요청한 쪽이 만든 키 (예: `CLM:클레임 ID:처리 차수`). 주문에서 시작한 해제(결제 만료·실패, 새 주문으로 대체 등)는 같은 트랜잭션에서 만든 주문 상품 상태 이력 행을 가리킨다: `ORD_HIST:{주문 상품 상태 이력 ID}:` (IC-220 B, 배치 실행 ID만으로는 어느 주문 상태 변경과 짝인지 못 찾음). '
    '차수 배정 대기 전환은 주문 쪽 동의 기록을 가리킨다: `ORD_CONSENT:{주문 동의 ID}:` (IC-224 A, 동의 기한은 그 기록에 있다, IC-217 B). 두 접두어 이름은 주문 설계 때 맞춘다 (IC-175 A). 같은 키로 다시 오면 UK 위반으로 확보 행 갱신까지 함께 롤백한다. '
    '상태가 할당 그대로인 부분 해제의 재시도를 상태 비교로는 가를 수 없어서 둔다 (IC-10 B). '
@@ -604,7 +604,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
   refn('APPROVED_ADMIN_ID','정정 승인 관리자 식별 번호','Correction Approving Administrator Identifier',
        desc='관리자 정정이 현재고(또는 입고 예정 확보 수량)를 줄이면(반영 Y) 판매 가능 수량이 늘어나므로 다른 관리자의 승인을 받는다 (IC-214 A, 원장 실사 조정 7-7 A와 같은 목적). '
             '관리자 정정이고 반영 Y이면 NOT NULL, 관리자 정정이 아니면 NULL (CK). 정정과 승인이 같은 트랜잭션이라 정정한 관리자가 생성 행위자(`CREATED_BY`)이고, 원장처럼 요청 관리자 컬럼을 두지 않고 생성 행위자와 비교해 자기 승인을 CK로 막는다 (IC-247 A, 원장은 요청 관리자와 비교, IC-110 A). 관리자의 `CREATED_BY`는 관리자 ID 숫자 문자열 그대로다(선행 결정 8). 1차 생성 (2차 사용). ' + ADM),
-  ('EVENT_NOTE_CN','해제·전환 메모 (관리자 정정 때 필수)','Release/Transition Note (Required for Administrator Correction)','VARCHAR2(500)','Y','','',
+  ('EVENT_NOTE_CN','해제·전환 메모 (관리자 정정 때 필수)','Release/Transition Note (Required for Administrator Correction)','VARCHAR(500)','Y','','',
    '관리자 정정의 판단 근거 (IC-203 A). 해제 사유가 관리자 정정이면 `TRIM(EVENT_NOTE_CN) IS NOT NULL` (CK), 다른 해제·전환은 선택. 1차 생성 (2차 사용).'),
  ]),
  ],
@@ -660,7 +660,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
      '사은품 구매 입고 (IC-49 C).'),
   fk('SUPPLY_STOCK_ID','운영자재 현재고 식별 번호','Operating Supply Stock Identifier','INV_SUPPLY_STOCK','Y','',
      '포장재·수선 부자재 구매 입고 (IC-49 C).'),
-  ('INBOUND_ROUND_NO','입고 차수','Inbound Round Number','NUMBER(3)','N','','CK (>= 1)',
+  ('INBOUND_ROUND_NO','입고 차수','Inbound Round Number','INT','N','','CK (>= 1)',
    '같은 대상 현재고 행 안에서 1부터 매긴다. 대상마다 함수 기반 UK (대상 ID, 차수). WMS의 입고 차수(로트, 1-4 A)와는 다른 번호다 [확인 필요: WMS 입고 차수와 맞출지].'),
   ref('PURCHASE_ORDER_LINE_ID','SCM 발주 라인 식별 번호','SCM Purchase Order Line Identifier',
       desc='SCM 발주에서 만들면 채운다 (6-1 A). 관리자가 직접 등록하거나 창고 이동이면 NULL (창고 이동은 CK, IC-358 C). SCM 설계 뒤 이름 확정. 매입 단가는 이 경로로 SCM에서 읽는다 (6-5 A).'),
@@ -726,7 +726,7 @@ table(t='INV_STOCK_SNAPSHOT', ko='재고 스냅샷 (판매 상품 일별·월말
   fk('STOCK_ID','현재고 식별 번호','Stock on Hand Identifier','INV_STOCK'),
   ('SNAPSHOT_DT','스냅샷 일자','Snapshot Date','DATE','N','','파티션 키','마감 시각 기준 하루 (마감 시각은 공통코드 정책값). (`STOCK_ID`, `SNAPSHOT_DT`) UK.'),
   yn('MONTH_END_YN','월말 스냅샷 여부','Month-End Snapshot Flag','N','Y면 모든 현재고 행을 남긴 월말 행이고 결산 확정 + 10년 보존한다 (8-6 C, IC-292 A).'),
-  ('CAPTURED_AT','읽은 일시','Captured At',TS,'N','SYSTIMESTAMP','',
+  ('CAPTURED_AT','읽은 일시','Captured At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '배치가 현재고를 실제로 읽은 시각 (IC-78 A). 예약·할당·안전 재고는 이 시각의 값이다. 예: 마감 0시, 배치 00:05이면 00:05. 실물 4개는 원장으로 마감 시각 값으로 되돌려 이 값과 상관없다.'),
  ]),
  ('실물 수량', [
@@ -771,7 +771,7 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
  cols=[
  ('식별', [
   ('MONTHLY_CLOSING_ID','재고 월 마감 고유 식별 번호','Inventory Monthly Closing Unique Identifier',ID,'N','','PK',''),
-  ('CLOSING_YM','마감 연월','Closing Year-Month','VARCHAR2(6)','N','','UK, CK (YYYYMM)','예: `202612`. 회사 단위라 창고 컬럼이 없다 (T-11 A). 행은 매월 20일부터 말일까지 매일 배치가 다음 달 행이 없으면 미마감으로 만들고(있으면 UK에 걸려 아무것도 하지 않음), 말일 배치까지 실패하면 알린다 (IC-250 A, IC-276 A). 첫 달은 기초 재고를 넣을 때 만들고, 테이블에서 가장 이른 달이 첫 달이다. 첫 달보다 앞 달의 행은 만들 수 없다 (IC-272 A). 행이 없는 달은 원장을 넣을 수 없다.'),
+  ('CLOSING_YM','마감 연월','Closing Year-Month','VARCHAR(6)','N','','UK, CK (YYYYMM)','예: `202612`. 회사 단위라 창고 컬럼이 없다 (T-11 A). 행은 매월 20일부터 말일까지 매일 배치가 다음 달 행이 없으면 미마감으로 만들고(있으면 UK에 걸려 아무것도 하지 않음), 말일 배치까지 실패하면 알린다 (IC-250 A, IC-276 A). 첫 달은 기초 재고를 넣을 때 만들고, 테이블에서 가장 이른 달이 첫 달이다. 첫 달보다 앞 달의 행은 만들 수 없다 (IC-272 A). 행이 없는 달은 원장을 넣을 수 없다.'),
  ]),
  ('상태', [
   cd('MONTHLY_CLOSING_STATUS_CD','월 마감 상태 코드','Monthly Closing Status Code',desc='미마감, 가마감, 마감, 수정 입력 허용, 결산 확정 (8-2 C, IC-262 A, IC-264 A, IC-265 A). 전이: 미마감 → 가마감·마감, 가마감 → 마감·미마감(가마감 취소), 마감 → 수정 입력 허용·결산 확정, 수정 입력 허용 → 마감, 결산 확정은 끝 (IC-267 A). 원장은 "행이 있고 미마감·수정 입력 허용"인 달은 모든 사유, 가마감 달은 원장 사유 코드의 `ATTR2`가 Y(가마감 입력 가능)인 사유만 넣고, 판정은 원장 3개가 같은 공통 조회로 한다(입력 가능 여부 가상 컬럼은 두지 않음, IC-259 B).'),
@@ -783,14 +783,14 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
   ref('CLOSED_ADMIN_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc='마지막으로 마감한 관리자. 마감·수정 입력 허용·결산 확정이면 NOT NULL (CK, IC-252 A). ' + ADM),
   qty('CLOSED_LEDGER_ROW_CNT','마감 대조 원장 행 수','Closed Ledger Row Count',
       '마감할 때 `COUNT`로 센 그 달 업무 일자의 판매 상품 수불 원장 행 수 (IC-253 A). 거래가 없는 달은 0 (IC-274 A). 재마감하면 새로 센다. 마감·수정 입력 허용·결산 확정이면 NOT NULL, 미마감·가마감이면 NULL (CK). 마감한 달의 행은 정상이라면 바뀌지 않으므로(정정은 미마감 달 업무 일자) 일 배치(Oracle 스케줄러)가 마감·결산 확정 달을 다시 세어 다르면 재고 예외를 열기 전에는 배치 실행 이력과 알림, 연 뒤에는 재고 예외로 남긴다 (IC-329 A). 원장이 업무 일자 월 파티션이라 세는 비용이 작다. 원장 파티션이 남아 있는 달(IC-291 A의 보존 기간 이내)만 다시 세고, 대조값은 10년 남겨 월 수불부의 근거로 쓴다 (IC-274 A).',
-      d='', null='Y', ck='CK (>= 0)', t='NUMBER(10)'),
+      d='', null='Y', ck='CK (>= 0)', t='BIGINT'),
   qty('CLOSED_LEDGER_NET_QTY','마감 대조 원장 실물 증감 합계','Closed Ledger Net Physical Quantity',
       '같은 행들의 실물 4칸 증감 합계(정상 + 검수 대기 + 불량 + 보류, 부호 있음) (IC-253 A). `NVL(SUM(...), 0)`으로 세어 거래가 없는 달은 0 (계산식이라 CHECK의 일괄 NVL 금지와 무관, IC-274 A). NULL 조건과 대조 방식은 행 수와 같다. 사은품·운영자재 원장은 월말 스냅샷이 사유별 수불을 남기므로 대조값을 두지 않는다.',
-      d='', null='Y', ck='', t='NUMBER(12)'),
+      d='', null='Y', ck='', t='BIGINT'),
   qty('OPEN_EXCEPTION_CNT','마감 때 확인 중 재고 예외 수','Open Stock Exception Count at Closing',
       '마감할 때 그 달까지 감지되어 확인 중인 재고 예외 수 (IC-254 A). 재고 예외를 열기 전에는 NULL (IC-329 A). 0보다 크면 마감 메모 필수 (CK). 미마감·가마감이면 NULL (CK, IC-275 A). 확인 중 예외가 있어도 마감은 막지 않는다.',
-      d='', null='Y', ck='CK (>= 0)', t='NUMBER(5)'),
-  ('CLOSING_NOTE_CN','마감 메모','Closing Note','VARCHAR2(1000)','Y','','',
+      d='', null='Y', ck='CK (>= 0)', t='INT'),
+  ('CLOSING_NOTE_CN','마감 메모','Closing Note','VARCHAR(1000)','Y','','',
    '미해결 차이를 안고 마감한 근거 등 (IC-254 A). 확인 중 재고 예외 수가 0보다 크면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL` (CK, 예외 수가 NULL이면 통과). 미마감·가마감이면 NULL (CK, IC-275 A, 가마감 중 미결 사항은 상태 이력이나 관리자 작업 로그). 재마감하면 새 메모로 덮어쓴다(이전 메모는 상태 이력).'),
   ('PRE_CLOSED_AT','가마감 일시','Pre-Closed At',TS,'Y','','','마지막으로 가마감한 시각 (IC-264 A). 가마감이면 NOT NULL, 미마감이면 NULL(가마감 취소 때 비움, 경위는 상태 이력). 마감한 뒤에는 마지막 가마감 값을 남긴다 (CK). 최초 마감 일시보다 앞이어야 한다(둘 중 하나가 NULL이면 통과, CK, IC-269 A). 가마감을 거치지 않고 마감한 달은 NULL (IC-267 A).'),
   ref('PRE_CLOSED_ADMIN_ID','가마감 관리자 식별 번호','Pre-Closing Administrator Identifier',desc='마지막으로 가마감한 관리자 (IC-264 A). NULL 조건은 가마감 일시와 같다: 상태와 상관없이 둘 다 있거나 둘 다 없다 (CK, IC-281 A). ' + ADM),
@@ -802,8 +802,8 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
  ('마감 수정', [
   qty('CLOSING_REVISION_CNT','마감 수정 횟수','Closing Revision Count',
       '이 달을 마감 수정한 횟수 (IC-252 A). 마감 수정을 승인할 때 `CLOSING_REVISION_CNT + 1`(상대값). 관리자 작업 로그(3년)가 지워진 뒤에도 10년 남는다. 미마감·가마감이면 0, 수정 입력 허용이면 1 이상, 0이면 수정 입력 허용 일시 NULL (CK). 확정본 버전은 두지 않는다(마감 상태에서 마감 수정 횟수 + 1과 같음).',
-      d='0', null='N', ck='CK (>= 0)', t='NUMBER(3)'),
-  ('CLOSING_REVISION_REASON_CN','마감 수정 사유','Closing Revision Reason','VARCHAR2(1000)','Y','','','상태가 수정 입력 허용이면 NOT NULL (CK). 재마감해도 마지막 마감 수정 사유를 남긴다. 이전 마감 수정 사유는 상태 이력(`SYS_STATUS_HIST`)으로 본다 (IC-256 A).'),
+      d='0', null='N', ck='CK (>= 0)', t='INT'),
+  ('CLOSING_REVISION_REASON_CN','마감 수정 사유','Closing Revision Reason','VARCHAR(1000)','Y','','','상태가 수정 입력 허용이면 NOT NULL (CK). 재마감해도 마지막 마감 수정 사유를 남긴다. 이전 마감 수정 사유는 상태 이력(`SYS_STATUS_HIST`)으로 본다 (IC-256 A).'),
   ref('CLOSING_REVISION_REQUESTED_ADMIN_ID','마감 수정 요청 관리자 식별 번호','Closing Revision Requesting Administrator Identifier',
       desc='마감 수정을 요청한 관리자 (IC-251 A). 수정 입력 허용이면 NOT NULL이고 승인 관리자와 같을 수 없다 (자기 승인 금지 CK, 원장 실사 조정 IC-110 A와 같은 방식). 승인과 수정 입력 허용은 한 트랜잭션이라 요청 일시는 두지 않는다(관리자 작업 로그). ' + ADM),
   ref('CLOSING_REVISION_APPROVED_ADMIN_ID','마감 수정 승인 관리자 식별 번호','Closing Revision Approving Administrator Identifier',desc='상태가 수정 입력 허용이면 NOT NULL (CK). 요청 관리자와 같을 수 없다 (IC-251 A). ' + ADM),
@@ -863,7 +863,7 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
  ('상태', [
   cd('STOCK_EXCEPTION_STATUS_CD','재고 예외 상태 코드','Stock Exception Status Code',
      desc='확인 중 → 조정 완료 / 조정 없음 (대사·현장 발견, 7-7 A), 확인 중 → 처리 완료 (감시 신호).'),
-  ('DETECTED_AT','감지 일시','Detected At',TS,'N','SYSTIMESTAMP','','배치가 찾은 시각 (현장 발견이면 등록 시각).'),
+  ('DETECTED_AT','감지 일시','Detected At',TS,'N','CURRENT_TIMESTAMP(6)','','배치가 찾은 시각 (현장 발견이면 등록 시각).'),
  ]),
  ('대사 실행', [
   fk('FIRST_RECONCILIATION_RUN_ID','처음 찾은 재고 대사 실행 식별 번호','First Detecting Reconciliation Run Identifier','INV_RECONCILIATION_RUN','Y','',
@@ -878,14 +878,14 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
      '⑤는 보류 건별로 보류 설정·정상 해제·불량 전환도 비교한다 (IC-298 B, IC-349 A). ⑥은 이동 입고 예정마다 이동 출고·이동 입고 (IC-361 B). 같은 대상의 버킷별 차이는 행이 따로다 (IC-11 A).'),
   ('RECONCILIATION_DT','대사 기준일','Reconciliation Base Date','DATE','Y','','',
    '비교한 재고의 날짜(업무 일자). 대사 유형만 NOT NULL (CK, IC-13 A). 장부 수량은 이 날짜 기준 값이다. 마감 수정 뒤 지난 날짜를 다시 대사하면 기준일과 감지 일시가 다르다(예: 기준일 11/30, 감지 12/1). UK에는 넣지 않는다. 처음 찾은 대사 실행의 기준일과 같은 값으로 넣고 바꾸지 않는다 (같은지는 애플리케이션이 지킴, IC-67 A).'),
-  qty('BOOK_QTY','INV 장부 수량','INV Book Quantity','처음 찾았을 때 현재고(또는 입고 예정) 행의 값. 대사 유형만 NOT NULL (CK). 다시 찾아도 바꾸지 않는다 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='NUMBER(8)'),
+  qty('BOOK_QTY','INV 장부 수량','INV Book Quantity','처음 찾았을 때 현재고(또는 입고 예정) 행의 값. 대사 유형만 NOT NULL (CK). 다시 찾아도 바꾸지 않는다 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='INT'),
   qty('COMPARED_QTY','비교 수량','Compared Quantity',
-      '처음 찾았을 때의 비교 값. INV·WMS 대사는 WMS 선반 합계, 내부 대사는 스냅샷 + 원장 또는 확보 행 합계로 다시 계산한 값. 대사 유형만 NOT NULL (CK). 다시 찾아도 바꾸지 않는다 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='NUMBER(8)'),
-  ('DIFFERENCE_QTY','차이 수량 (가상 컬럼)','Difference Quantity (Virtual)','NUMBER(8)','Y','','가상 컬럼',
+      '처음 찾았을 때의 비교 값. INV·WMS 대사는 WMS 선반 합계, 내부 대사는 스냅샷 + 원장 또는 확보 행 합계로 다시 계산한 값. 대사 유형만 NOT NULL (CK). 다시 찾아도 바꾸지 않는다 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='INT'),
+  ('DIFFERENCE_QTY','차이 수량 (가상 컬럼)','Difference Quantity (Virtual)','INT','Y','','가상 컬럼',
    '`COMPARED_QTY - BOOK_QTY`. 처음 찾았을 때의 차이. 실사 조정 원장은 이 값을 보고 담당자가 실제로 센 차이로 넣는다 (2-6 A, 7-7 A). 대사 유형이 아니면 NULL.'),
-  qty('LAST_BOOK_QTY','마지막 INV 장부 수량','Last INV Book Quantity','마지막으로 찾은 대사 실행 때의 장부 수량. 대사 유형만 NOT NULL (CK). 처음에는 `BOOK_QTY`와 같고, 다시 찾을 때마다 고친다 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='NUMBER(8)'),
-  qty('LAST_COMPARED_QTY','마지막 비교 수량','Last Compared Quantity','마지막으로 찾은 대사 실행 때의 비교 수량. 대사 유형만 NOT NULL (CK). 예: 11/28 처음 INV 10·WMS 9, 11/29 다시 찾아 INV 15·WMS 13이면 이 값은 13 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='NUMBER(8)'),
-  ('LAST_DIFFERENCE_QTY','마지막 차이 수량 (가상 컬럼)','Last Difference Quantity (Virtual)','NUMBER(8)','Y','','가상 컬럼',
+  qty('LAST_BOOK_QTY','마지막 INV 장부 수량','Last INV Book Quantity','마지막으로 찾은 대사 실행 때의 장부 수량. 대사 유형만 NOT NULL (CK). 처음에는 `BOOK_QTY`와 같고, 다시 찾을 때마다 고친다 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='INT'),
+  qty('LAST_COMPARED_QTY','마지막 비교 수량','Last Compared Quantity','마지막으로 찾은 대사 실행 때의 비교 수량. 대사 유형만 NOT NULL (CK). 예: 11/28 처음 INV 10·WMS 9, 11/29 다시 찾아 INV 15·WMS 13이면 이 값은 13 (IC-68 C).',d='',ck='CK (>= 0)',null='Y',t='INT'),
+  ('LAST_DIFFERENCE_QTY','마지막 차이 수량 (가상 컬럼)','Last Difference Quantity (Virtual)','INT','Y','','가상 컬럼',
    '`LAST_COMPARED_QTY - LAST_BOOK_QTY`. 위 예에서 −2 (처음 차이는 −1). 대사 유형이 아니면 NULL (IC-68 C).'),
   ('WMS_LOCATION_QTY_JSON','처음 찾았을 때의 선반별 수량','Per-Location Quantities at First Detection','JSON','Y','','CK',
    'INV·WMS 대사 유형만 채우고 다른 유형은 NULL (CK, IC-360 B). WMS가 준 그때의 로케이션별 수량. 처음 값만 남기고 다시 찾아도 바꾸지 않는다 (IC-68 C와 같은 방식). '
@@ -894,7 +894,7 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
  ('처리', [
   ref('HANDLED_ADMIN_ID','처리 관리자 식별 번호','Handling Administrator Identifier',desc='처리 완료·조정 완료·조정 없음이면 NOT NULL (CK). ' + ADM),
   ('HANDLED_AT','처리 일시','Handled At',TS,'Y','','','처리를 마친 시각. 확인 중이 아니면 NOT NULL (CK). 보존 기간의 기산점 (T-2 A).'),
-  ('HANDLING_CN','처리 내용','Handling Content','VARCHAR2(2000)','Y','','','확인 결과와 조치. 조정 없음이면 이유를 적는다 (7-7 A).'),
+  ('HANDLING_CN','처리 내용','Handling Content','VARCHAR(2000)','Y','','','확인 결과와 조치. 조정 없음이면 이유를 적는다 (7-7 A).'),
  ]),
  ('동시 갱신', [rowver()]),
  ],
@@ -933,50 +933,50 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
    '비교한 재고의 날짜(업무 일자, IC-13 A와 같은 뜻). 마감 수정 뒤 지난 날짜를 다시 대사하면 실행 일시와 다르다. UK에 넣지 않는다 (같은 날 다시 돌린 실행은 행이 따로).'),
   cd('RECONCILIATION_SCOPE_CD','대사 비교 범위 코드','Reconciliation Scope Code',
      desc='전체 / SKU 지정 / 스타일 지정 / 창고 지정 (IC-339 A, 창고 지정 IC-369 A). 일부 대사(예: 차이 난 SKU 3개만 실사 뒤 재대사, 부산 실사 뒤 부산만 재대사)는 전체 대사의 최근 결과를 대신하지 않는다 (IC-344 A). 창고 + SKU를 함께 지정하지는 않는다. 동시 실행 UK가 범위 코드 단위라 두 창고 지정 실행은 같은 때 돌지 못한다 (IC-369 A).', n=20),
-  ('RECONCILIATION_RUN_KEY_VAL','대사 실행 요청 중복 방지 키','Reconciliation Run Request Idempotency Key','VARCHAR2(100)','N','','UK',
+  ('RECONCILIATION_RUN_KEY_VAL','대사 실행 요청 중복 방지 키','Reconciliation Run Request Idempotency Key','VARCHAR(100)','N','','UK',
    '실행을 요청할 때 정하는 키 (IC-336 A). 정기 `SCHED:유형:대상:기준일`, 수동 `MANUAL:관리자 ID:요청 시각`, 재실행 `RETRY:재실행 대상 ID:요청 시각`, 재마감 뒤 재대사 `RECLOSE:마감 연월:마감 수정 횟수:유형:대상`. '
    '응답을 못 받은 스케줄러가 같은 요청을 다시 보내면 UK 위반으로 기존 행을 찾아 돌려준다. 의도한 재실행은 새 키를 쓴다.'),
  ]),
  ('실행 상태', [
   cd('RECONCILIATION_RUN_STATUS_CD','대사 실행 상태 코드','Reconciliation Run Status Code',
      desc='실행 중 → 완료 / 실패 (IC-65 B). 끝난 행은 바꾸지 않는다. 완료는 재고 예외 등록·갱신과 한 트랜잭션에서 커밋하므로 "완료 = 결과 반영됨"이다 (IC-343 A).', n=20),
-  ('RUN_OUTCOME_CD','대사 결과 판정 코드 (가상 컬럼)','Reconciliation Run Outcome Code (Virtual)','VARCHAR2(20)','Y','','가상 컬럼 (값 목록)',
+  ('RUN_OUTCOME_CD','대사 결과 판정 코드 (가상 컬럼)','Reconciliation Run Outcome Code (Virtual)','VARCHAR(20)','Y','','가상 컬럼 (값 목록)',
    '완료일 때 예정 0 → `NO_TARGET`, 미비교 > 0 → `PARTIAL`, 차이 > 0 → `DIFFERENCE_FOUND`, 그 밖 → `MATCHED`. 실행 중·실패면 NULL (IC-335 A). '
    '식: `CASE WHEN RECONCILIATION_RUN_STATUS_CD = COMPLETED THEN CASE WHEN EXPECTED_COMPARISON_CNT = 0 THEN NO_TARGET WHEN SKIPPED_COMPARISON_CNT > 0 THEN PARTIAL WHEN DIFFERENCE_CNT > 0 THEN DIFFERENCE_FOUND ELSE MATCHED END END`. '
    '예: 사은품이 없는 날의 사은품 INV·WMS 대사는 `NO_TARGET`, 예정 1,000·비교 980이면 `PARTIAL`.'),
-  ('STARTED_AT','시작 일시','Started At',TS,'N','SYSTIMESTAMP','','대사를 시작한 시각.'),
+  ('STARTED_AT','시작 일시','Started At',TS,'N','CURRENT_TIMESTAMP(6)','','대사를 시작한 시각.'),
   ('COMPARISON_CUTOFF_AT','대사 수량 비교 기준 시각','Reconciliation Comparison Cutoff At',TS,'Y','','',
    '장부와 비교 값을 읽기 시작한 시각 (IC-340 A). INV와 WMS는 같은 DB라 한 번의 읽기로 같은 시점 값을 읽는다. 한 번 읽은 값을 넣는다. 완료면 NOT NULL, 시작 일시보다 이를 수 없다 (CK, NULL이면 통과). '
    '예: 01:00 시작, 01:04:30 비교. 차이를 다시 맞춰 볼 때 원장을 이 시각까지로 자른다.'),
   ('ENDED_AT','종료 일시','Ended At',TS,'Y','','','완료·실패이면 NOT NULL (CK). 예: 21:00:00 시작, 21:03:10 종료.'),
  ]),
  ('결과 건수', [
-  ('EXPECTED_COMPARISON_CNT','예정 비교 건수','Expected Comparison Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('EXPECTED_COMPARISON_CNT','예정 비교 건수','Expected Comparison Count','INT','Y','','CK (>= 0)',
    '비교해야 했던 (대상, 수량 구분) 건수 (IC-333 A). INV 장부 쪽 목록(현재고 행 × 수량 구분, 범위 안)에서 센다. 비교 상대에 실제로 있는 행에서 세면 빠진 것을 잡지 못한다. 완료이면 NOT NULL (CK). '
    '예: 판매 상품 1,000 SKU의 INV·WMS 대사는 1,000.'),
-  ('COMPARED_CNT','비교 건수','Compared Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('COMPARED_CNT','비교 건수','Compared Count','INT','Y','','CK (>= 0)',
    '실제로 비교한 (대상, 수량 구분) 건수 (IC-332 A). 차이 건수와 단위가 같다. 예: 판매 상품 1,000개의 내부 대사 ①은 4,000(실물 4개 수량 구분), ②는 2,000(예약·할당). 완료이면 NOT NULL (CK).'),
-  ('SKIPPED_COMPARISON_CNT','미비교 건수','Skipped Comparison Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('SKIPPED_COMPARISON_CNT','미비교 건수','Skipped Comparison Count','INT','Y','','CK (>= 0)',
    '예정 중 비교하지 못한 건수 (IC-333 A). 완료이면 NOT NULL이고 예정 = 비교 + 미비교 (CK). 예: SKU 매핑이 확인되지 않은 신상품 20개 → 예정 1,000, 비교 980, 미비교 20.'),
-  ('DIFFERENCE_CNT','차이 건수','Difference Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('DIFFERENCE_CNT','차이 건수','Difference Count','INT','Y','','CK (>= 0)',
    '차이가 난 (대상, 수량 구분) 수. 새 예외와 다시 찾은 확인 중 예외를 모두 센다. 완료이면 NOT NULL (CK), 비교 건수 이하.'),
-  ('NEW_EXCEPTION_CNT','새 예외 건수','New Exception Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('NEW_EXCEPTION_CNT','새 예외 건수','New Exception Count','INT','Y','','CK (>= 0)',
    '차이 중 재고 예외 행을 새로 만든 수. 완료이면 NOT NULL (CK), 차이 건수 이하. 다시 찾은 건수는 차이 건수 − 새 예외 건수이고, 이 식은 완료에만 쓴다. 예: 차이 3, 새 예외 1이면 2건은 확인 중 예외를 다시 찾은 것 (IC-65 B). '
    '실패면 반영된 예외가 없으므로 반드시 NULL (CK, IC-346 A).'),
-  ('COUNTERPART_ONLY_CNT','비교 상대에만 있는 대상 수','Counterpart Only Target Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('COUNTERPART_ONLY_CNT','비교 상대에만 있는 대상 수','Counterpart Only Target Count','INT','Y','','CK (>= 0)',
    'WMS 선반에는 있는데 INV 현재고 행이 없는 대상 수 (IC-334 A). 매핑 오류·등록 누락이다. INV에만 있는 경우는 WMS 선반 합계 0인 차이라 차이 건수로 센다(현재고 행은 SKU 등록 때 창고마다 생김, 2-2 A). '
    'INV·WMS 대사 완료면 NOT NULL, 내부 대사는 늘 NULL (CK). 예: 선반에 사은품 902번 5개, 사은품 현재고에 902번 행 없음 → 1.'),
-  ('MAX_ABS_DIFFERENCE_QTY','최대 절대 차이 수량','Maximum Absolute Difference Quantity','NUMBER(10)','Y','','CK (>= 0)',
+  ('MAX_ABS_DIFFERENCE_QTY','최대 절대 차이 수량','Maximum Absolute Difference Quantity','BIGINT','Y','','CK (>= 0)',
    '차이 난 (대상, 수량 구분) 중 |비교 − 장부|의 최댓값 (IC-347 A). 완료면 NOT NULL (차이 0이면 0), 합계 이하 (CK). 예: 니트 L −1, 패딩 M −40이면 40.'),
-  ('TOTAL_ABS_DIFFERENCE_QTY','절대 차이 수량 합계','Total Absolute Difference Quantity','NUMBER(10)','Y','','CK (>= 0)',
+  ('TOTAL_ABS_DIFFERENCE_QTY','절대 차이 수량 합계','Total Absolute Difference Quantity','BIGINT','Y','','CK (>= 0)',
    '차이의 절댓값 합계 (IC-347 A). 수량 구분이 다른 차이를 더하는 값이라 추세를 보는 참고용이다. 완료면 NOT NULL (차이 0이면 0). 위 예에서 41.'),
  ]),
  ('비교 조건', [
-  ('COMPARISON_RULE_VER','대사 비교 규칙 버전','Reconciliation Comparison Rule Version','VARCHAR2(30)','N','','',
+  ('COMPARISON_RULE_VER','대사 비교 규칙 버전','Reconciliation Comparison Rule Version','VARCHAR(30)','N','','',
    '이 실행이 쓴 비교 규칙 판 (IC-342 A). 애플리케이션 상수를 실행 시작 때 넣는다 (예: `2027.03-1`). 규칙을 바꾸면 버전을 올린다. 예: 보류 건별 대사(IC-298 B)를 배포한 뒤 ⑤의 비교 건수가 300 → 1,200으로 늘어난 이유를 가른다.'),
   ('SCOPE_FILTER_JSON','일부 대사 대상 조건','Partial Reconciliation Scope Filter','JSON','Y','','',
    '범위가 `ALL`이면 NULL, 아니면 NOT NULL (CK, IC-339 A). 예: `{"sku_ids":[4,7,9]}`, `{"style_ids":[12]}`, `{"warehouse_id":2}`(창고 지정, IC-369 A). 내용은 애플리케이션이 검사한다.'),
-  ('OPEN_WMS_TASK_CNT','진행 중 WMS 작업 수','Open WMS Task Count at Cutoff','NUMBER(9)','Y','','CK (>= 0)',
+  ('OPEN_WMS_TASK_CNT','진행 중 WMS 작업 수','Open WMS Task Count at Cutoff','INT','Y','','CK (>= 0)',
    '비교 기준 시각에 진행 중이던 WMS 작업 수 (IC-341 A). 선반은 먼저 바뀌고 원장은 작업이 끝날 때 쌓여(피킹 완료 → 출고 확정, 입고 검수 중) 생기는 시차의 단서다. '
    'INV·WMS 대사 완료면 NOT NULL, 내부 대사는 늘 NULL (CK). "진행 중 작업"의 정의는 WMS 설계 때 정한다. 예: 니트 L 차이 −1, 그 시각 피킹 1건 출고 확정 전.'),
  ]),
@@ -985,7 +985,7 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
      desc='정기 / 수동 / 실패 재실행 / 재마감 뒤 재대사 (IC-337 A). 예: 11/28 사은품 대사 실패를 11/29에 다시 돌리면 `RETRY`, 11월 재마감 뒤 11/30 기준 ④를 다시 돌리면 `AFTER_RECLOSE`.', n=20),
   ref('RETRY_OF_RECONCILIATION_RUN_ID','재실행 대상 대사 실행 식별 번호','Retried Reconciliation Run Identifier',
       desc='계기가 실패 재실행이면 다시 돌린 실행, 아니면 NULL (CK, IC-337 A). FK를 걸지 않는다: 재실행이 이어질 때마다 앞 실행을 지울 수 없게 되기 때문이다 (IC-69 A).'),
-  ('APPLIED_CLOSING_REVISION_CNT','대사에 적용한 월 마감 수정 횟수','Applied Monthly Closing Revision Count','NUMBER(9)','Y','','CK (>= 0)',
+  ('APPLIED_CLOSING_REVISION_CNT','대사에 적용한 월 마감 수정 횟수','Applied Monthly Closing Revision Count','INT','Y','','CK (>= 0)',
    '기준일이 속한 달의 월 마감 행이 마감·결산 확정이면 그 행의 마감 수정 횟수, 그 밖에는 NULL (IC-338 A). 다른 테이블 값이라 애플리케이션이 실행 시작 때 채운다. '
    '예: 11월 첫 마감 뒤 12/1의 11/30 기준 ④는 0, 12/5 재마감 뒤 12/6의 ④는 1.'),
   ref('BATCH_EXECUTION_ID','배치 실행 이력 식별 번호','Batch Execution Identifier',
@@ -994,7 +994,7 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
  ('실패', [
   cd('FAILURE_REASON_CD','대사 실패 사유 코드','Reconciliation Failure Reason Code','Y',
      desc='실패면 NOT NULL, 아니면 NULL (CK, IC-345 A). 원인별로 세고 재실행할 건을 고른다. 단계는 배치 실행 이력의 오류 위치가 맡는다.'),
-  ('FAILURE_CN','실패 내용','Failure Content','VARCHAR2(2000)','Y','','','실패이면 NOT NULL (CK). 구체적 상황을 적는다. 예: "예외 저장 중 ORA-00060으로 롤백". 오류 스택은 배치 실행 이력에 둔다.'),
+  ('FAILURE_CN','실패 내용','Failure Content','VARCHAR(2000)','Y','','','실패이면 NOT NULL (CK). 구체적 상황을 적는다. 예: "예외 저장 중 ORA-00060으로 롤백". 오류 스택은 배치 실행 이력에 둔다.'),
  ]),
  ],
  idx=['IX (`RECONCILIATION_DT`, `RECONCILIATION_TYPE_CD`, `RECONCILIATION_TARGET_CD`) (기준일별 실행 조회, 최근 실행 찾기, IC-344 A)',
@@ -1050,19 +1050,19 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
    '소진 시작 일시의 기준이라 첫 입고 전 행을 소진으로 세지 않는다. 예: 3/2 10:00 첫 구매 입고.'),
  ]),
  ('증정 운영 상태', [
-  ('FREEBIE_ISSUE_STATUS_CD','사은품 증정 운영 상태 코드','Free Gift Issue Status Code','VARCHAR2(20)','N',"'ACTIVE'",'CK (값 목록)',
+  ('FREEBIE_ISSUE_STATUS_CD','사은품 증정 운영 상태 코드','Free Gift Issue Status Code','VARCHAR(20)','N',"'ACTIVE'",'CK (값 목록)',
    '**이 창고에서 이 사은품을 새 주문에 줄지.** 증정 중 / 일시 중지 / 증정 종료 (IC-382 A). 중지·종료면 신규 증정 가능 수량이 0이다. '
    '중지해도 기존 예약은 자동으로 풀지 않고, 출고할지 해제할지 운영자가 처리한다. 상태 이력은 `SYS_STATUS_HIST`에 남긴다 (공통 결정 6). 새 행은 증정 중. '
    '예: 오염 신고로 품질 확인하는 3일 동안 일시 중지.'),
   cd('ISSUE_STOP_REASON_CD','사은품 증정 중지 사유 코드','Free Gift Issue Stop Reason Code',null='Y',
      desc='실사 중 / 품질 확인 / 창고 작업 중단 / 품목 운영 종료 / 기타 (IC-382 A). 일시 중지·종료면 NOT NULL, 증정 중이면 NULL (CK). 예: 부산 실사 중이라 일시 중지.'),
-  ('ISSUE_STOP_REASON_DESC','사은품 증정 중지 사유 설명','Free Gift Issue Stop Reason Description','VARCHAR2(500)','Y','','CK (테이블 수준)',
+  ('ISSUE_STOP_REASON_DESC','사은품 증정 중지 사유 설명','Free Gift Issue Stop Reason Description','VARCHAR(500)','Y','','CK (테이블 수준)',
    '사유가 기타면 NOT NULL (CK). 다른 사유에도 적을 수 있다 (IC-382 A). 예: "협력사 봉제 불량 회신 대기".'),
-  ('ISSUE_STATUS_CHANGED_AT','증정 운영 상태 변경 일시','Issue Status Changed At',TS,'N','SYSTIMESTAMP','',
+  ('ISSUE_STATUS_CHANGED_AT','증정 운영 상태 변경 일시','Issue Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '행을 만들 때와 증정 운영 상태가 바뀔 때만 고친다 (IC-382 A). 예: 10:00에 중지했으면 그 전에 잡힌 예약이 출고 확인 대상이다.'),
  ]),
  ('실물 수량', [
-  ('PHYSICAL_TOTAL_QTY','실물 합계 수량 (가상 컬럼)','Physical Total Quantity (Virtual)','NUMBER(8)','N','','가상 컬럼',
+  ('PHYSICAL_TOTAL_QTY','실물 합계 수량 (가상 컬럼)','Physical Total Quantity (Virtual)','INT','N','','가상 컬럼',
    '**창고에 실제로 있는 사은품 수 = 정상 + 불량. 예약분도 창고 안에 있으므로 포함한다. 예: 정상 120, 불량 3이면 123.**\n'
    '`GENERATED ALWAYS AS (NORMAL_QTY + DEFECTIVE_QTY) VIRTUAL` (IC-384 A, 판매 상품 IC-50 A와 같은 이름). INV·WMS 대사의 사은품 실물 범위(IC-48 A)가 이 값이다.'),
   qty('NORMAL_QTY','정상 수량','Normal Quantity','줄 수 있는 실물 (IC-44 B). 예약은 이 안에서 잡는다.'),
@@ -1076,7 +1076,7 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
   qty('RESERVED_QTY','예약 수량','Reserved Quantity',
       '주문이 잡았지만 아직 출고하지 않은 수 (IC-45 C). 주문 때 +, 출고 때 정상과 함께 −, 취소·결제 만료 때 −. 확보 기록은 주문 부가 정보의 사은품 컬럼이다 (주문 OC-139 A). '
       '같은 주문의 만료 통지가 두 번 와도 한 번만 줄이려면 주문 쪽에 사은품 현재고와 예약 상태가 있어야 한다 [확인 필요: 주문 넘김 사항 (IC-395 A)].'),
-  ('STOCK_QUANTITY_CHANGED_AT','재고 수량 변경 일시','Stock Quantity Changed At',TS,'N','SYSTIMESTAMP','',
+  ('STOCK_QUANTITY_CHANGED_AT','재고 수량 변경 일시','Stock Quantity Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '정상·불량·예약·안전 재고 중 하나라도 바꾸는 UPDATE에서 같은 문장으로 고친다 (IC-386 A, 판매 상품 IC-24 A와 같은 방식). '
    '예약 변화는 원장에 남지 않으므로(IC-45 C) 수량이 마지막으로 움직인 때는 이 값으로 본다. 리오더 기준·증정 운영 상태만 바꾸면 고치지 않는다. 예: 결제 만료로 예약 1개가 풀린 시각.'),
  ]),
@@ -1120,7 +1120,7 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   fk('FREEBIE_STOCK_ID','사은품 현재고 식별 번호','Free Gift Stock Identifier','INV_FREEBIE_STOCK','N','','창고와 사은품은 현재고 행에서 읽는다.'),
   cd('FREEBIE_LEDGER_REASON_CD','사은품 수불 사유 코드','Free Gift Ledger Reason Code',
      desc='8개 (IC-46 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A).'),
-  ('LEDGER_KEY_VAL','원장 중복 방지 키','Free Gift Ledger Idempotency Key Value','VARCHAR2(100)','N','','UK',
+  ('LEDGER_KEY_VAL','원장 중복 방지 키','Free Gift Ledger Idempotency Key Value','VARCHAR(100)','N','','UK',
    '사유별 형식: `SHIP:{출고 ID}:{사은품 현재고 ID}` 등 (2-5 A와 같은 방식). 파티션 테이블의 전역 UK.'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
@@ -1148,8 +1148,8 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   cd('DEFECT_REASON_CD','불량 사유 코드','Defect Reason Code','Y',desc='불량 전환이면 NOT NULL (CK, IC-114 A, 판매 상품 원장과 같은 방식).'),
   refn('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
   refn('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
-  qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='NUMBER(7)'),
-  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR2(500)','Y','','','불량 전환과 정정 행이면 NOT NULL (CK, IC-5 A·IC-16 A와 같은 방식).'),
+  qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='INT'),
+  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(500)','Y','','','불량 전환과 정정 행이면 NOT NULL (CK, IC-5 A·IC-16 A와 같은 방식).'),
  ]),
  ],
  idx=['IX LOCAL `FREEBIE_STOCK_ID`, `BUSINESS_DT`', 'IX `INBOUND_PLAN_ID`, `STOCK_EXCEPTION_ID` (FK)', 'IX 재고를 바꾼 처리 컬럼 4개 (값 참조)',
@@ -1171,7 +1171,7 @@ table(t='INV_FREEBIE_MONTHLY_SNAPSHOT', ko='사은품 월말 스냅샷 (월말 �
  ('식별', [
   ('FREEBIE_MONTHLY_SNAPSHOT_ID','사은품 월말 스냅샷 고유 식별 번호','Free Gift Month-End Snapshot Unique Identifier',ID,'N','','PK',''),
   fk('FREEBIE_STOCK_ID','사은품 현재고 식별 번호','Free Gift Stock Identifier','INV_FREEBIE_STOCK'),
-  ('SNAPSHOT_YM','스냅샷 연월','Snapshot Year-Month','VARCHAR2(6)','N','','CK (YYYYMM)','마감한 달. (`FREEBIE_STOCK_ID`, `SNAPSHOT_YM`) UK.'),
+  ('SNAPSHOT_YM','스냅샷 연월','Snapshot Year-Month','VARCHAR(6)','N','','CK (YYYYMM)','마감한 달. (`FREEBIE_STOCK_ID`, `SNAPSHOT_YM`) UK.'),
  ]),
  ('월말 수량', [
   qty('NORMAL_QTY','정상 수량','Normal Quantity'),
@@ -1232,7 +1232,7 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
   fk('SUPPLY_STOCK_ID','운영자재 현재고 식별 번호','Operating Supply Stock Identifier','INV_SUPPLY_STOCK','N','','창고와 자재는 현재고 행에서 읽는다.'),
   cd('SUPPLY_LEDGER_REASON_CD','운영자재 수불 사유 코드','Operating Supply Ledger Reason Code',
      desc='5개 (IC-46 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A).'),
-  ('LEDGER_KEY_VAL','원장 중복 방지 키','Operating Supply Ledger Idempotency Key Value','VARCHAR2(100)','N','','UK',
+  ('LEDGER_KEY_VAL','원장 중복 방지 키','Operating Supply Ledger Idempotency Key Value','VARCHAR(100)','N','','UK',
    '사유별 형식: `PACK:{포장재 사용 집계 ID}:{운영자재 현재고 ID}`, `REPAIR:{수선 ID}:{운영자재 현재고 ID}` 등. 파티션 테이블의 전역 UK.'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','파티션 키','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
@@ -1258,8 +1258,8 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
   cd('ADJUSTMENT_DETAIL_REASON_CD','실사 조정 세부 사유 코드','Stocktake Adjustment Detail Reason Code','Y',desc='사유가 실사 조정이면 NOT NULL (CK, 7-7 A).'),
   refn('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
   refn('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
-  qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='NUMBER(7)'),
-  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR2(500)','Y','','','정정 행이면 NOT NULL (CK, IC-16 A와 같은 방식).'),
+  qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='INT'),
+  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(500)','Y','','','정정 행이면 NOT NULL (CK, IC-16 A와 같은 방식).'),
  ]),
  ],
  idx=['IX LOCAL `SUPPLY_STOCK_ID`, `BUSINESS_DT`', 'IX `INBOUND_PLAN_ID`, `STOCK_EXCEPTION_ID` (FK)', 'IX 재고를 바꾼 처리 컬럼 4개 (값 참조)',
@@ -1280,7 +1280,7 @@ table(t='INV_SUPPLY_MONTHLY_SNAPSHOT', ko='운영자재 월말 스냅샷 (월말
  ('식별', [
   ('SUPPLY_MONTHLY_SNAPSHOT_ID','운영자재 월말 스냅샷 고유 식별 번호','Operating Supply Month-End Snapshot Unique Identifier',ID,'N','','PK',''),
   fk('SUPPLY_STOCK_ID','운영자재 현재고 식별 번호','Operating Supply Stock Identifier','INV_SUPPLY_STOCK'),
-  ('SNAPSHOT_YM','스냅샷 연월','Snapshot Year-Month','VARCHAR2(6)','N','','CK (YYYYMM)','마감한 달. (`SUPPLY_STOCK_ID`, `SNAPSHOT_YM`) UK.'),
+  ('SNAPSHOT_YM','스냅샷 연월','Snapshot Year-Month','VARCHAR(6)','N','','CK (YYYYMM)','마감한 달. (`SUPPLY_STOCK_ID`, `SNAPSHOT_YM`) UK.'),
  ]),
  ('월말 수량', [
   qty('NORMAL_QTY','정상 수량','Normal Quantity'),
@@ -1308,10 +1308,10 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
  cols=[
  ('식별', [
   ('STOCK_GRADE_STANDARD_ID','재고 등급 기준 고유 식별 번호','Stock Grade Standard Unique Identifier',ID,'N','','PK',''),
-  ('STANDARD_GRADE_CD','기준 등급 코드','Standard Grade Code','VARCHAR2(10)','N','','CK (값 목록), UK1',
+  ('STANDARD_GRADE_CD','기준 등급 코드','Standard Grade Code','VARCHAR(10)','N','','CK (값 목록), UK1',
    'A, B, C와 등급 없음(`NONE`). 현재고·안전 재고 변경 이력의 등급 컬럼은 A·B·C와 NULL(판매 이력 없음)을 쓰고, 기본값을 찾을 때만 NULL을 `NONE`으로 읽는다 (IC-312 A). 같은 등급의 여러 버전이 공유한다.'),
-  ('GRADE_NM','등급 이름','Grade Name','VARCHAR2(100)','N','','','화면 표시용. 예: "A 등급 (상위 판매)".'),
-  ('SORT_SN','정렬 순서','Sort Sequence','NUMBER(3)','N','','CK (>= 1)','A 1, B 2, C 3, 등급 없음 4.'),
+  ('GRADE_NM','등급 이름','Grade Name','VARCHAR(100)','N','','','화면 표시용. 예: "A 등급 (상위 판매)".'),
+  ('SORT_SN','정렬 순서','Sort Sequence','INT','N','','CK (>= 1)','A 1, B 2, C 3, 등급 없음 4.'),
  ]),
  ('적용 기간·사용', [
   ('APPLY_START_DT','적용 시작일','Apply Start Date','DATE','N','','UK1','이 버전이 유효해지는 날. 미래 날짜로 미리 등록할 수 있다 (IC-315 A).'),
@@ -1319,7 +1319,7 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
   yn('USE_YN','사용 여부','Use Flag','Y','N이면 기본값 적용·등급 판정에 쓰지 않는다 (선행 4).'),
  ]),
  ('기준값', [
-  ('SALES_TOP_CUMULATIVE_RT','판매 상위 누적 비율 상한 (퍼센트)','Sales Top Cumulative Rate Upper Bound (Percent)','NUMBER(5,2)','Y','','CK (0~100)',
+  ('SALES_TOP_CUMULATIVE_RT','판매 상위 누적 비율 상한 (퍼센트)','Sales Top Cumulative Rate Upper Bound (Percent)','DECIMAL(5,2)','Y','','CK (0~100)',
    '지난 3개월 판매 순위의 누적 비율이 이 값 이하이면 이 등급 (IC-4 A). 예: A 20, B 50, C 100. 등급 없음이면 NULL, A·B·C면 NOT NULL (CK).'),
   ('DEFAULT_SAFETY_STOCK_QTY','기본 안전 재고 수량','Default Safety Stock Quantity',QTY,'N','0','CK (>= 0)',
    '새 현재고 행과, 등급이 바뀐 행·기준이 바뀐 행 중 안전 재고 수동 지정 N인 행에 넣는 값 (5-1 B, IC-19 A).'),

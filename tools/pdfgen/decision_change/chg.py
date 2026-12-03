@@ -178,6 +178,8 @@ D = {
    ('17-1', '(위 L9 후속 3 변경에 이어) 현재 상태와 이력을 두 테이블로', '[변경] 동의 현재 상태와 동의 이력을 `MBR_CONSENT` 한 테이블로 합쳤다. 동의·거부·철회·재확인마다 1행을 쌓고 회원 × 항목의 현재 행만 `CURRENT_YN` = Y로 둔다(현재 행 함수 기반 UK). 바꿀 때 회원 행을 잠그고 이전 현재 행의 표시를 해제한 뒤 새 행을 넣는다. 탈퇴 확정 때는 행을 지우지 않고 현재 표시를 해제하며 안내 발송 일시와 요청 IP를 비운다. 연 1회 통지·2년 재확인 안내 발송 일시는 현재 행에만 둔다 (2026-12-02).', '컬럼 검토 C-198 A, C-200 A, C-201 A, C-203 A', '—'),
  ]),
  '31': ('개인정보 접근 감사', [
+   ('31-1', 'B. 애플리케이션 AOP + DB 직접 접근은 Oracle Unified Auditing', '[변경] 애플리케이션 AOP 기록은 그대로. DB를 MySQL 8.4 Community로 바꿔(DB 전환 전제-1 A) Unified Auditing을 쓸 수 없으므로, DB 직접 접근은 DB 접근제어 도구로 기록한다. '
+    '운영자 계정은 이 도구를 거쳐서만 DB에 접속하고, 도구가 접속과 실행한 SQL을 남긴다. 도구 제품(상용·오픈소스)은 운영 준비 때 정한다 (2026-12-03).', '컬럼 검토 C-238 A', '안전성 확보조치 기준 8조'),
    ('31-4', 'C. 단건이면 회원 ID, 대량이면 조건 + 건수', '단건은 그대로. 대량 조회는 조회 조건 원문과 조회 기준 시각을 더 남긴다. 엑셀 다운로드는 대상 회원 ID를 모두 상세 행으로 남긴다 (SYS 도메인 상세 테이블, 월 파티션 3년).', 'L5 B+C', '안전성 확보조치 기준 2조 (접속기록 정의)'),
  ]),
  '39': ('탈퇴 후 재가입 정책', [
@@ -262,3 +264,49 @@ for no, (title, rows) in SD.items():
     css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
     open(os.path.join(OUT, f'chgS{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내</title><style>{css}</style></head><body>{h}</body></html>')
 print('ok')
+# DB 전환 변경 안내 (2026-12-03 Oracle 21c XE → MySQL 8.4 LTS, DB 전환 결정 전제-1·2, MY-1~MY-14).
+# 원본(2cb6480)을 pdf2txt로 풀어 "결정 당시"를 옮겼다. 기존 변경 안내가 있는 3·5번은 이 쪽을 그 앞에 붙인다(chgMNN.html).
+SM = {
+ '01': ('PK 생성 방식', [
+   ('1-1 (생성 방식)', 'B. SEQUENCE', '[변경] `AUTO_INCREMENT`. MySQL에는 SEQUENCE가 없다.', 'MY-1 A'),
+   ('1-2 (시퀀스 단위)', '테이블별. 이름은 `SEQ_{테이블}` (3-8에서 확정)', '[변경] 시퀀스 객체가 없다. 테이블마다 PK 컬럼의 `AUTO_INCREMENT`가 번호를 매긴다.', 'MY-1 A'),
+   ('1-3 (증가값·CACHE)', 'INCREMENT BY 1. CACHE: 고빈도 거래 테이블 100, 저빈도 테이블 20', '[변경] CACHE 규칙과 고빈도 대상 정하기는 없앤다. 증가값은 1(`auto_increment_increment` 기본값).', 'MY-1 A'),
+   ('1-4 (PK 타입)', '`NUMBER(19,0)`. FK도 같은 타입 (Java Long 범위)', '[변경] `BIGINT`(부호 있음). FK도 같은 타입. Java `long`과 같다.', 'MY-2 A'),
+ ]),
+ '02': ('Oracle 문법 기준', [
+   ('2 (문법 기준)', 'B. 21c 기능까지 사용 (네이티브 JSON 타입 등). 19c 이식성은 보장하지 않음', '[변경] DB를 MySQL 8.4 LTS로 바꾼다 (2026-12-03 사용자 지시 "db를 오라클이 아니라 mysql로 진행하라네"). 8.4 기능까지 쓴다(`JSON`, CHECK 강제, 함수 인덱스, 생성 컬럼, 윈도 함수). Y/N은 `CHAR(1)` + CHECK 그대로다.', '전제-1 A, 전제-2 A'),
+   ('2 (가상 컬럼, 나중에 더한 규칙)', '가상 컬럼의 식은 다른 가상 컬럼을 가리킬 수 없다 (재고 IC-23 A, 결정 원문 밖)', '[변경] MySQL 생성 컬럼(`GENERATED ALWAYS AS`)은 앞에 정의한 생성 컬럼을 가리킬 수 있지만, 식은 지금 것을 그대로 둔다. 기본은 `VIRTUAL`, 인덱스·UK·FK·파티션 키에 쓰는 것만 `STORED`.', 'MY-10 A'),
+   ('2 (파티션·FK, 나중에 더한 규칙)', '파티션 테이블과 FK를 함께 쓴다 (참조 파티션, GLOBAL 인덱스)', '[변경] InnoDB 파티션 테이블은 FK를 걸 수도 받을 수도 없고 UK에 파티션 키가 들어가야 한다. 다른 테이블이 가리키는 거래 테이블은 파티션 없이 FK를 유지하고, 아무도 가리키지 않는 로그·이력만 파티션을 둔다(그 FK는 인덱스 + 앱 검사 + 매일 검증 배치). 테이블별 분류는 도메인별 질문으로 정한다.', 'MY-7 A'),
+   ('2 (부분 UNIQUE·CHECK, 나중에 더한 규칙)', '함수 기반 UK(`CASE … END`)로 특정 행에만 UNIQUE', '[변경] MySQL은 복합 UK에 NULL이 하나라도 있으면 중복으로 보지 않는다. 일반 복합 UK와 효과가 같은 곳은 일반 UK로 되돌리고, 나머지는 함수 인덱스 `UNIQUE ((CASE … END))`. CHECK는 유지하고, CHECK와 함께 쓸 수 없는 FK 동작(`SET NULL`·`CASCADE`)은 빼고 앱이 같은 트랜잭션에서 처리한다.', 'MY-8 A, MY-9 A'),
+ ]),
+ '03': ('네이밍 규칙', [
+   ('3-1 (대소문자·따옴표)', 'A. 따옴표 없는 대문자 snake_case (Oracle 표준. SQL을 소문자로 써도 대문자로 인식)', '[보완] 그대로. MySQL은 리눅스에서 테이블 이름 대소문자를 구분하므로 `lower_case_table_names = 0`으로 두고 SQL에서도 대문자 이름을 그대로 쓴다.', 'MY-14 A'),
+   ('3-6 (날짜·시각)', 'A. `_AT` = `TIMESTAMP` 시각, `_DT` = `DATE` 일자', '[변경] `_AT` = `DATETIME(6)`, 기본값 `CURRENT_TIMESTAMP(6)`, 한국 시간(KST, `time_zone = \'+09:00\'`) 고정. `_DT` = `DATE` 그대로.', 'MY-4 A'),
+   ('3-7 (이름 길이)', 'B. 128바이트 이내 (12.2 이후 허용)', '[변경] 64자 이내(MySQL 식별자 한도). 넘는 제약·인덱스 이름만 컬럼 부분 단어를 약어 사전으로 줄인다(`IDENTIFIER` → `IDNT` 등, `docs/db/00_conventions.md` 표). 2026-12-03 기준 11개를 줄였다.', 'MY-6 A'),
+   ('3 (타입, 나중에 더한 규칙)', '원화 `_AMT` `NUMBER(15)`, 외화 `NUMBER(18,4)`, 문자 `VARCHAR2(n)`(바이트), 해시 `RAW(32)`', '[변경] 원화 `DECIMAL(15,0)`, 외화 `DECIMAL(18,4)`, 수량 `INT`(10자리 이상 `BIGINT`), 해시 `BINARY(32)`, 암호문 `VARBINARY(n)`, `BLOB` → `LONGBLOB`. 문자 `VARCHAR(n)`은 글자 단위이고, 한글이 들어가는 컬럼은 바이트 수 ÷ 3(올림)으로 줄인다(목록 확인 뒤 반영). 문자셋 `utf8mb4` / `utf8mb4_0900_ai_ci`, 키 값 컬럼(`_CD`, `_NO`, 외부 식별자·토큰 등)은 `utf8mb4_bin`.', 'MY-2 A, MY-3 B, MY-5 A'),
+ ]),
+ '05': ('개인정보 암호화·해시 방식', [
+   ('5-2 (암호화 위치)', 'A + C (나) 애플리케이션 컬럼 암호화 + TDE 병행', '[변경] 애플리케이션 컬럼 암호화 + InnoDB 저장 암호화(테이블스페이스·redo·undo·binlog, keyring 컴포넌트, 전체 테이블). TDE를 같은 역할로 바꾼 것이라 C-72·C-73의 평문 + 저장 암호화 범위는 그대로다.', 'MY-11 A'),
+   ('5-7 (저장 형식)', 'B. `RAW` (키 버전 1 + IV 12 + 태그 16 + 암호문), 해시는 `RAW(32)`', '[변경] 암호문 `VARBINARY(n)`, 해시 `BINARY(32)`, 소셜 응답 원문은 `LONGBLOB`. 바이트 구성은 그대로다.', 'MY-2 A'),
+ ]),
+ '08': ('CREATED_BY 값 형식 (행위자 컬럼)', [
+   ('8-3 (행위자가 없는 상황)', 'B. 회원 가입은 `MEMBER_ID`를 시퀀스로 먼저 받아 본인 ID 기록. 외부는 `EXTERNAL` + 업체 코드, 비회원은 `GUEST` + 비회원 주문번호', '[변경] 회원 가입은 INSERT 직후 같은 트랜잭션에서 `CREATED_BY`·`UPDATED_BY`를 `LAST_INSERT_ID()`로 채운다(시퀀스가 없음). 나머지는 그대로.', 'MY-1 A'),
+   ('8-5 (값 채우는 방법)', 'A (원칙만). 애플리케이션 공통 코드가 채움 (11-1: Oracle 스케줄러가 바꾼 행은 PL/SQL에서 직접 넣는다)', '[변경] DB 이벤트 배치는 MySQL Event Scheduler가 부르는 저장 프로시저에서 직접 채운다.', 'MY-12 A'),
+   ('8-7 (타입·길이)', 'B. 식별자 `VARCHAR2(100)`, 유형 `VARCHAR2(20)`', '[변경] 식별자 `VARCHAR(100)`, 유형 `VARCHAR(20)` (`utf8mb4_bin`).', 'MY-2 A, MY-5 A'),
+ ]),
+ '11': ('배치 방식', [
+   ('11-1 (실행 수단)', 'C. 혼합. DB만 쓰는 작업은 Oracle 스케줄러, 복호화·외부 연동 작업은 애플리케이션 배치', '[변경] 나눔은 그대로이고 Oracle 스케줄러를 MySQL Event Scheduler + 저장 프로시저로 바꾼다. 파티션 제거는 파티션을 유지하는 로그·이력 테이블에만 쓰고(MY-7 A), 파티션 없는 거래 테이블의 보관 정리는 나눠서 DELETE한다.', 'MY-12 A, MY-7 A'),
+   ('11-2 (실행 이력)', 'A. 전용 실행 이력 테이블 1개 (두 실행 수단 공통)', '[보완] 그대로. 이벤트는 재시도·알림 기능이 약해 이 테이블로 실행 결과를 남긴다.', 'MY-12 A'),
+ ]),
+}
+for no, (title, rows) in SM.items():
+    h = f'<h1>선행 결정 {int(no)}. {il(title)} — 변경 안내 (DB 전환)</h1>'
+    h += '<div class="meta">2026-12-03 DB 전환(Oracle 21c XE → MySQL 8.4 LTS) 결정 반영 · 다음 쪽부터는 그전 변경 안내와 결정 당시 기록 그대로다 · 상세는 <code>docs/pdf/결정/DB전환결정/</code></div>'
+    h += '<div class="box">2026-12-03 사용자 지시 "db를 오라클이 아니라 mysql로 진행하라네"로 DB를 MySQL 8.4 LTS로 바꿨다(전제-1 A). 이 결정의 아래 항목은 DB 전환 결정(MY-1~MY-14)에서 사용자가 골라 바뀌거나 보완됐다. 다음 쪽부터의 기록과 다르면 이 쪽이 우선한다.</div>'
+    h += '<table><tr><th>항목</th><th>결정 당시</th><th>변경 후</th><th>DB 전환 결정</th></tr>'
+    for a, bfr, aft, l in rows:
+        h += f'<tr><td class="d">{il(a)}</td><td>{il(bfr)}</td><td class="chosen-cell">{il(aft)}</td><td>{il(l)}</td></tr>'
+    h += '</table>'
+    css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
+    open(os.path.join(OUT, f'chgM{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (DB 전환)</title><style>{css}</style></head><body>{h}</body></html>')
+print('ok M')

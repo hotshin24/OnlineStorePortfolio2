@@ -49,6 +49,9 @@ for key, vals in CODES.items():
 # 값을 CMM_CODE에만 둔 컬럼(CHECK 없는 그룹)도 정의서에 값 행을 그린다 (지시 규칙 4, 2026-11-30). 값 출처는 cmm/cmm.py 하나(code_values.json).
 # 큰 표준 목록(은행, 카드사, 시도, 시군구)은 값 행 대신 참조 행 한 줄 (C-153 A).
 import json as _json0
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
+def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
 _CV = _json0.load(open(os.path.join(OUT, 'code_values.json'), encoding='utf-8'))
 CMM_BIG = {'BANK', 'CARD_COMPANY', 'SIDO', 'SIGUNGU'}
 CMM_REF = {}
@@ -150,20 +153,20 @@ def page(title, body):
     return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 
 SYS = [
- ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR2(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR2(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드, 비회원 주문번호 등.'),
- ('CREATED_AT','행 생성 일시','Created At',TS,'N','SYSTIMESTAMP','',''),
- ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR2(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
+ ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드, 비회원 주문번호 등.'),
+ ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+ ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
- ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR2(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR2(100)','Y','','',''),
+ ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
+ ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR2(30)','Y','','','`CMM_CODE` 보유 기간 코드 (선행 결정 7).'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','','`CMM_CODE` 보유 기간 코드 (선행 결정 7).'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','탈퇴 확정일 등. 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','지나면 일 배치가 파기 (선행 결정 7, 11-3).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','',''),
@@ -203,7 +206,7 @@ totb = sum(len(t["cols"]) for t in T)
 body = (f'<h1>회원 도메인 테이블 이름 (확정){SUF}</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 (법률 검토·컬럼 검토 반영) · 물리명은 B-1~B-14 결정과 이후 추가 결정으로 확정 · 논리명과 설명은 제안 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 (법률 검토·컬럼 검토 반영) · 물리명은 B-1~B-14 결정과 이후 추가 결정으로 확정 · 논리명과 설명은 제안 (확인 칸으로 검토)</div>'
         f'<div class="box">' + (f'1차 판: 회원 테이블 {len(_ALLT)}개 중 차수가 1차인 {len(T)}개만 담았다 (1차 범위, 2026-11-28). 전체는 <code>회원_테이블이름_확정.pdf</code>.<br>' if P1 else '') + f'물리명 {len(_ALLT)}개 중 {len(_ALLT)-4}개는 확정했다. 2026-11-24 상품 도메인에서 추가한 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, 2026-12-02 회원 테이블에서 나눈 <code>MBR_MEMBER_DETAIL</code>(C-188 B, C-191 A), 본인인증 로그와 소셜 로그를 합친 <code>MBR_EXTERNAL_AUTHENTICATION_LOG</code>(C-193 B, C-196 A), 리프레시 토큰과 기기를 합친 <code>MBR_DEVICE_SESSION</code>(C-205 A, C-206 A)은 이름이 후보다. 논리명(한글, 괄호에 영문)과 설명은 이 문서에서 처음 제안하는 것이라 아직 후보다. '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블은 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -225,15 +228,16 @@ B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','
      ('C-206','회원 로그인 기기 및 세션 토큰 (2026-12-02 리프레시 토큰과 기기를 합침, C-205 A)','A (이름 후보)','MBR_DEVICE_SESSION')]
 body += '<h2>이름 결정 기록</h2><table><tr><th>질문</th><th>대상</th><th>선택</th><th>확정 이름</th></tr>' + ''.join(
     f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td class="p">{d}</td></tr>' for a, b, c, d in B) + '</table>'
-body += ('<h2>공통 사항</h2><ul><li>모든 이름은 128바이트 이내. 가장 긴 것은 <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code>(34바이트), <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>(35바이트).</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C), <code>MBR_MEMBER_DETAIL</code>(C-188 B)은 시퀀스 없음.</li>'
+body += ('<h2>공통 사항</h2><ul><li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code>(34자), <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>(35자).</li>'
+         '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A). 외부 인증 연동 로그는 파티션 키를 넣은 복합 PK (로그 ID, 발생 일시)다 (C-236 A). 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C), <code>MBR_MEMBER_DETAIL</code>(C-188 B)은 <code>AUTO_INCREMENT</code> 없음.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹도 그룹 안도 중요도 순이다 (8-C A, 2026-11-30 C-122 A로 다시 정렬, 그룹 구성과 순서는 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li><li>B-7 C는 PK 컬럼 이름에 약어 <code>AD</code>가 들어가 재확인했고, 풀어 쓴 C로 확정.</li></ul>')
 open(os.path.join(OUT, f'names{FS}.html'), 'w').write(page('회원 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의 PDF
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값(숫자)을 미리 적어 두었다. 확정 칸은 사용자가 컬럼 검토에서 직접 확정한 컬럼만 ☑이고, 코드 값 행은 그 컬럼이 확정된 것만 ☑이다 (2026-11-30 C-124 A로 근거 없는 표시 20개를 비움, 이번 결정으로 바뀐 2개는 C-123 A로 비움). 2026-12-03 사용자 지시 "1차 확정 체크해."로 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차 생성 (2차 사용)·FK 2차 포함)을 모두 ☑로 바꿨다. 2차 테이블과 차수가 2차인 코드 값은 비워 둔다.<br>'
+        '· 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값(숫자)을 미리 적어 두었다. 확정 칸은 사용자가 컬럼 검토에서 직접 확정한 컬럼만 ☑이고, 코드 값 행은 그 컬럼이 확정된 것만 ☑이다 (2026-11-30 C-124 A로 근거 없는 표시 20개를 비움, 이번 결정으로 바뀐 2개는 C-123 A로 비움). 2026-12-03 사용자 지시 "1차 확정 체크해."로 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차 생성 (2차 사용)·FK 2차 포함)을 모두 ☑로 바꿨다. 2차 테이블과 차수가 2차인 코드 값은 비워 둔다. 같은 날 DB 전환 회원 적용(C-229~C-237)으로 내용이 바뀐 1차 행 16개(길이를 줄인 컬럼 8개, 외부 인증 연동 로그 PK·FK 4개, 로그인 수단·기기 세션 UK와 그 컬럼 4개)도 확정을 유지한다 (C-239 B).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 회원 1차 테이블: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안의 컬럼 차수는 세 가지다: "1차"는 1차 흐름이 채우는 컬럼, "1차 생성 (2차 사용)"은 1차에 만들고 NOT NULL·기본값·CHECK도 1차에 확정하지만 1차 흐름에서는 채우지 않는 컬럼(C-121 A 72개 + 직권 탈퇴 처리 관리자 C-131 A + 휴면 해제 일시 C-136 A = 74개, 탈퇴 구분 코드는 C-142 A로 1차), "1차 (FK 2차)"는 부모가 2차 이후 테이블인 FK 컬럼이다(컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수, 1차-6 A). 원클릭 카드 컬럼과 기본 배송지 컬럼(1차-9 B, 2026-11-30 배송지 테이블을 2차로 옮김)은 "1차 생성 (2차 사용, FK 2차)"다. 탈퇴는 1차, 휴면은 2차다(C-120 A). 코드 값의 차수는 그 컬럼을 따르고, 인덱스·제약 행은 FK 2차 컬럼의 인덱스만 그 컬럼 차수이고 나머지는 테이블 차수다. 표의 차수 칸에는 "1차"·"2차"만 적고, 1차 안의 구분은 테이블 정보 표의 차수 줄(컬럼 목록)과 공통코드 PDF(<code>공통코드_CMM_CODE_회원도메인.pdf</code>) 코드 값의 차수 칸에 적는다 (C-226, 2026-12-03).<br>'
+        '· MySQL 8.4 표기 (2026-12-03 DB 전환): 문자 길이 <code>VARCHAR(n)</code>은 글자 수다. 한글이 들어가는 컬럼 24개는 Oracle 바이트 수를 3으로 나눠(올림) 줄였고, 영문·숫자만 들어가는 컬럼은 숫자 그대로다 (MY-3 B, C-229 A~C-231 A). 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬 (MY-5 A). <b>함수 UK·함수 IX</b>는 MySQL 함수 인덱스(<code>UNIQUE ((식))</code>)로 만들고, 조회 SQL은 인덱스와 같은 식을 써야 인덱스를 탄다 (MY-8 A, C-232 A).<br>'
         '· 노란 행: 결정 항목에 없던 제안 컬럼이거나 확인이 필요한 컬럼 (설명에 빨간 표시).<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개, 개인정보 보유 4개). 선행 결정으로 정해져 있다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 선행 결정 7에 따라 NULL 허용.<br>'
@@ -275,7 +279,7 @@ for i, t in enumerate(T, 1):
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
         ('설명', t['desc']), ('근거 결정', t['basis']), ('차수', tphase(t['t']) + ''.join(f' · {lb}: ' + ', '.join(f'`{c}`' for (tt, c), v in PHASE_COL.items() if tt == t['t'] and v == lb) for lb in dict.fromkeys(v for (tt, c), v in PHASE_COL.items() if tt == t['t']))),
-        ('PK·시퀀스', f"{t['pk']} · CACHE {t['cache']}"), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
+        ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th>'
              '<th>확정</th><th>차수</th><th>메모</th></tr>')
@@ -299,7 +303,7 @@ for i, t in enumerate(T, 1):
                 else: ds = ds[:-len('값 목록은 아래 행.')] + f'값 목록은 {FOLD_FIRST[p][1]} `{FOLD_FIRST[p][0]}.{p}`와 같고, 값 목록 CK를 함께 고친다. 값 목록은 아래 행.'
             else: FOLD_FIRST.setdefault(p, (t['t'], f'{i}-{k}'))
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if re.search(r'\[(확인 필요|제안: 결정)', ds + ck + en) or '[확인' in ck else '')
-        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(ty)}</td>'
+        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + (f'<td class="ck on">☑</td>' if '[확정' in ds or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         if (t['t'], p) in CMM_REF:
             secs += (f'<tr class="cv first last"><td class="n">{i}-{k}-↺</td><td class="p">↺ 공통코드 값 목록</td>'
@@ -342,7 +346,7 @@ for k, (col, vals) in enumerate([(c_, v_) for c_, v_ in CODES.items() if not P1 
     codes += '</table>'
 
 body = (f'<h1>회원 도메인 컬럼 정의서 (제안){SUF}</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 2026-11-23 (법률 검토 L1~L12, 컬럼 검토 C-1~C-99 반영), 2026-11-24 재입고 알림 신청 추가 (상품 컬럼 검토 R-1~R-9) · 테이블 {len(T)}개{" (1차, 전체 " + str(len(_ALLT)) + "개)" if P1 else ""} · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름은 확정, 컬럼은 그룹별 검토 중 (확정한 그룹은 확정 칸 ☑, 나머지는 제안)</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 (법률 검토 L1~L12, 컬럼 검토 C-1~C-99 반영), 2026-11-24 재입고 알림 신청 추가 (상품 컬럼 검토 R-1~R-9) · 테이블 {len(T)}개{" (1차, 전체 " + str(len(_ALLT)) + "개)" if P1 else ""} · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름은 확정, 컬럼은 그룹별 검토 중 (확정한 그룹은 확정 칸 ☑, 나머지는 제안)</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, f'columns{FS}.html'), 'w').write(page('회원 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(tot_b, tot_s, tot_b + tot_s)

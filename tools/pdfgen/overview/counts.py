@@ -66,7 +66,7 @@ td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-famil
 .pg { break-before: page; }'''
 
 body = ['<h1>6개 도메인 테이블 수·컬럼 수</h1>',
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · {datetime.date.today().isoformat()} · 각 도메인 단일 출처(<code>data.py</code>)에서 센 값 · '
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · {datetime.date.today().isoformat()} · 각 도메인 단일 출처(<code>data.py</code>)에서 센 값 · '
         '컬럼 수는 공통 컬럼 포함 (개인정보 보유 4, 시스템 6, 논리 삭제 3) · 1차 = 코드로 처음 구현할 범위 (1차 범위 2026-11-28, 1차-9 B 2026-11-30)</div>']
 h = ('<tr><th rowspan="2">도메인</th><th rowspan="2">접두어</th><th colspan="3">테이블 수</th><th colspan="3">컬럼 수 (전체)</th>'
      '<th colspan="2">1차 테이블의 컬럼 수</th><th rowspan="2">테이블 이름</th></tr>'
