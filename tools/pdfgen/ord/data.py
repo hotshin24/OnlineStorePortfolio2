@@ -590,10 +590,10 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   '첫 행은 주문 상품을 만드는 트랜잭션에서 쓰는 "NULL → 결제 대기"다. 상태는 조건부 갱신(`WHERE 현재 상태 = 이전 상태`)으로 바꿔 같은 요청이 두 번 와도 한 번만 반영되고, 0행이 바뀌면 이력도 쓰지 않는다 (OC-162 B). '
   '잘못 바꾼 상태는 사유 `CORRECTION` 행으로 직전 행을 되돌린다 (OC-166 B). 2026-12-01 컬럼 검토로 행 버전, 원인 컬럼 4개를 더했다 (OC-160~OC-173). '
   '같은 날 결품 취소 사유와 원인 출고 요청 상품·배치 실행 컬럼을 더했다 (OC-191 B, OC-194 A). '
-  '2026-12-04 컬럼 검토로 배송 완료 판정 근거 4개, 원인 결품 처리 키, 정정 유형을 더했다 (OC-270~OC-281). '
+  '2026-12-04 컬럼 검토로 배송 완료 판정 근거 4개, 원인 결품 처리 키, 정정 유형을 더했다 (OC-270~OC-281). 같은 날 다시 연 질문으로 이번 취소 수량과 자동 확정 기준 배송 완료 일시를 더하고, 업무 발생 일시의 출처는 사유 코드 값 속성에 두었다 (OC-282 A, OC-283 C, OC-284 C). '
   '상태가 바뀌지 않고 첫 출고 일시·배송 완료 일시만 고치는 정정은 이력이 아니라 주문 처리 기록 변경 유형 `FULFILLMENT_TIME_CORRECTION`에 남긴다 (OC-277 B, 2차부터). '
   '처리 기록이 2차라 1차에는 관리자 배송 완료 시각 오입력을 정정 행과 다시 배송 완료 행(이력 2행)으로 고치고, 박스 일부 무효의 고치기 전 출고 일시는 배송 출고 기록에서 읽는다 (OC-277 재확인 B).'),
- basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197, OC-270~OC-281', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (이력). 주문과 함께만 지운다 (결제 만료 주문 삭제, 10년 삭제 배치, OC-254 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
+ basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197, OC-270~OC-284', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (이력). 주문과 함께만 지운다 (결제 만료 주문 삭제, 10년 삭제 배치, OC-254 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
  cols=[
  ('식별', [
   ('ORDER_ITEM_STATUS_HIST_ID','주문 상품 상태 이력 고유 식별 번호','Order Item Status History Unique Identifier',ID,'N','','PK',''),
@@ -606,7 +606,8 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('PREVIOUS_STATUS_CD','변경 전 주문 상품 상태 코드','Order Item Status Code Before Change','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','첫 행만 NULL (OC-168 A). ' + ITEM_STATUS + '.'),
   ('NEW_STATUS_CD','변경 후 주문 상품 상태 코드','Order Item Status Code After Change','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)','허용되지 않은 전이는 매일 검증 배치가 찾는다 (7-4 B). 검증은 행 버전 순서로 직전 행의 다음 상태 = 이번 행의 이전 상태인지도 본다.'),
   ('STATUS_CHANGED_AT','상태 변경 업무 발생 일시','Status Change Business Occurred At',TS,'N','','',
-   '업무가 실제로 일어난 시각. 호출하는 쪽이 원천 시각(결제 승인 일시, 출고 일시, 배송 완료 일시)을 넣고, 원천 시각이 없으면(기한 경과, 자동 구매 확정, 관리자 처리) 처리 시각을 넣는다. 기본값 없음. 기록 시각은 `CREATED_AT`. 늦게 입력한 행은 앞 행보다 이를 수 있고 순서는 행 버전으로 본다 (OC-164 A).'),
+   '업무가 실제로 일어난 시각. 호출하는 쪽이 원천 시각(결제 승인 일시, 출고 일시, 배송 완료 일시)을 넣고, 원천 시각이 없으면(기한 경과, 자동 구매 확정, 관리자 처리) 처리 시각을 넣는다. 기본값 없음. 기록 시각은 `CREATED_AT`. 늦게 입력한 행은 앞 행보다 이를 수 있고 순서는 행 버전으로 본다 (OC-164 A). '
+   '이 값이 원천 시각(`SOURCE_EVENT`)·처리 시각(`PROCESSING_TIME`)·관리자 입력(`ADMIN_ENTERED`) 중 무엇인지는 사유 코드 값의 공통코드 속성(`ATTR`)에 두고, 배송 상태 반영은 판정 계기 `ADMIN_ENTRY`이면 관리자 입력이다. 컬럼은 두지 않는다 (OC-284 C, OC-279 B 변경).'),
  ]),
  ('사유', [
   ('STATUS_CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)',
@@ -626,7 +627,10 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('OUT_OF_STOCK_PROCESS_KEY_VAL','원인 결품 처리 키','Causing Out-of-Stock Process Key Value','VARCHAR(100)','Y','','CK (테이블 수준)',
    ('결품이 상태를 바꾼 행(사유 결품 취소, 결품으로 다시 판정한 배송 완료)이면 필수, 그 밖에는 NULL (OC-273 A). 배송이 넘긴 값을 그대로 쓰고, 재고 확보 해제의 요청 키·결제 환불 요청의 결품 처리 키와 같다. '
     '접두어로 원인을 가린다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족 `WMS_COUNT:`, 입고 무산 `PLAN_CANCEL:` (배송 DC-107 재확인 A, 재고 IC-175 A·IC-187 A). '
-    '이번에 취소된 수량은 따로 두지 않고 이 키로 재고 확보 해제 행에서 읽는다 (OC-274 B). 예: 니트 3벌 중 W-501 통지 1벌 결품(상태 그대로, 이력 없음) 뒤 W-502 통지 1벌 결품으로 배송 완료를 다시 판정하면 `DLV_PICK:41:W-502`.')),
+    '이번에 취소된 수량은 `CHANGE_CANCELED_QTY`에 두고, 같은 키의 재고 확보 해제 수량과 같은지 매일 검증한다 (OC-282 A, OC-274 B 변경). 예: 니트 3벌 중 W-501 통지 1벌 결품(상태 그대로, 이력 없음) 뒤 W-502 통지 1벌 결품으로 배송 완료를 다시 판정하면 `DLV_PICK:41:W-502`.')),
+  ('CHANGE_CANCELED_QTY','이번 변경 취소 수량','Canceled Quantity in This Change','INT','Y','','CK (테이블 수준)',
+   ('사유가 결품 취소이거나 판정 계기가 `CANCEL_QTY_INCREASED`인 행이면 필수(1 이상), 그 밖에는 NULL (OC-282 A, OC-274 B 변경). 이 상태 변경을 일으킨 결품·취소로 이번에 늘어난 주문 상품 취소 수량이고, 누계는 주문 상품 상세에서 본다 (OC-165 B). '
+    '같은 트랜잭션에서 쓰는 재고 확보 해제 수량(결품) 또는 클레임 상품 취소 수량(2차)과 같은지는 매일 검증 배치가 본다. 예: 니트 3벌 중 W-501 1벌 결품 뒤 W-502 1벌 결품으로 다시 판정하면 1 (누계 2).')),
   ('SHIPMENT_ID','원인 출고 식별 번호','Causing Shipment Identifier',ID,'Y','','CK (테이블 수준)',('사유가 배송 상태 반영(출고, 배송 완료, 1차 관리자 배송 완료, 결품으로 다시 판정한 배송 완료 포함)이면 필수, 그 밖에는 NULL. 배송 완료 행은 판정 근거 운송장(`DELIVERY_BASIS_WAYBILL_ID`)이 속한 출고다 (OC-256 A, OC-271 A). '
     '주문 상품의 배송 완료 일시는 출고의 배송 완료가 아니라 판정에 든 운송장의 배송 완료 일시다 (배송 DC-68 A·DC-72 A). FK 없는 값 참조 (OC-163 A).')),
   ('CLAIM_ID','원인 클레임 식별 번호','Causing Claim Identifier',ID,'Y','','CK (테이블 수준)',('사유가 클레임 완료(취소·반품 완료)이거나, 2차 고객 취소로 취소 수량이 늘어 배송 완료를 다시 판정한 행이면 필수, 그 밖에는 NULL (OC-273 A). '
@@ -650,6 +654,11 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('JUDGMENT_REQUIRED_QTY','배송 완료 판정 필요 수량','Delivery Judgment Required Quantity','INT','Y','','CK (테이블 수준)',
    '판정 계기와 같은 행에서 필수, 그 밖에는 NULL (OC-272 A). 판정 때의 주문 수량 − 취소 수량. 예: 니트 3벌 중 1벌 결품이면 2이고, 실제 인도 2 ≥ 2라 배송 완료다.'),
  ]),
+ ('자동 구매 확정 기준', [  # OC-283 C
+  ('AUTO_CONFIRM_BASIS_DELIVERED_AT','자동 구매 확정 기준 배송 완료 일시','Auto Purchase Confirmation Basis Delivered At',TS,'Y','','CK (테이블 수준)',
+   ('사유가 자동 구매 확정이면 필수, 그 밖에는 NULL (OC-283 C, OC-278 B 변경). 배치가 확정할 때 잠근 주문 상품 상세의 `DELIVERED_AT`을 그대로 넣는다. 뒤에 배송 완료 일시를 정정해도 어느 시각을 기준으로 확정했는지 이 행에 남는다. '
+    '확정 가능 일시는 따로 두지 않고 이 값의 날짜 + 8일 0시(받은 날 다음 날부터 7일, OC-195 B의 CHECK 식)로 계산하며, 정책 일수 N은 남기지 않는다(OC-195 B). 예: 11-04 18:20이 기준이면 가능 일시는 11-12 00:00.')),
+ ]),
  ],
  idx=['UK `UK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ROW_VER` (`ORDER_ITEM_ID`, `ORDER_ITEM_ROW_VER`), 주문 상품 FK 인덱스를 겸함 (OC-161 B)'],
  check=['`PREVIOUS_STATUS_CD IS NULL` ⇔ `NEW_STATUS_CD = PAYMENT_PENDING` (첫 행만, 결제 대기로 돌아가는 전이는 없음, OC-168 A)',
@@ -664,12 +673,16 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
         ('결품 원인 (OC-273 A): `OUT_OF_STOCK_PROCESS_KEY_VAL` IS NULL ⇔ `SHIPMENT_REQUEST_ITEM_ID` IS NULL. 사유 `OUT_OF_STOCK_CANCELED`이면 키 NOT NULL. '
          '판정 계기 `CANCEL_QTY_INCREASED`이면 (키 IS NOT NULL AND `CLAIM_ID` IS NULL) OR (키 IS NULL AND `CLAIM_ID` IS NOT NULL). 그 밖의 행은 키 NULL'),
         '(`STATUS_CHANGE_REASON_CD` = `CORRECTION`) ⇔ `STATUS_CORRECTION_TYPE_CD` IS NOT NULL (OC-275 A)',
+        ('이번 변경 취소 수량 (OC-282 A): (`STATUS_CHANGE_REASON_CD` = `OUT_OF_STOCK_CANCELED` OR (`DELIVERY_JUDGMENT_TRIGGER_CD` IS NOT NULL AND `DELIVERY_JUDGMENT_TRIGGER_CD` = `CANCEL_QTY_INCREASED`))이면 '
+         '`CHANGE_CANCELED_QTY IS NOT NULL AND CHANGE_CANCELED_QTY >= 1`, 아니면 `CHANGE_CANCELED_QTY` IS NULL. 판정 계기 비교에 IS NOT NULL을 함께 써서, 판정 계기가 NULL인 행에서 조건이 UNKNOWN이 되어 잘못 채운 수량이 통과하지 않게 한다 (지시 규칙 4)'),
+        '(`STATUS_CHANGE_REASON_CD` = `AUTO_CONFIRMATION`) ⇔ `AUTO_CONFIRM_BASIS_DELIVERED_AT` IS NOT NULL (OC-283 C)',
         ('배송 완료 판정 짝 (OC-270 A, OC-271 A, OC-272 A): (`STATUS_CHANGE_REASON_CD` = `DELIVERY_UPDATE` AND `NEW_STATUS_CD` = `DELIVERED`)이면 `DELIVERY_JUDGMENT_TRIGGER_CD`, `DELIVERY_BASIS_WAYBILL_ID`, '
          '`JUDGMENT_DELIVERED_QTY`, `JUDGMENT_REQUIRED_QTY` 4개 모두 NOT NULL, 아니면 4개 모두 NULL'),
         ('`JUDGMENT_REQUIRED_QTY` IS NULL OR (`JUDGMENT_REQUIRED_QTY` >= 1 AND `JUDGMENT_DELIVERED_QTY` IS NOT NULL AND `JUDGMENT_DELIVERED_QTY` >= `JUDGMENT_REQUIRED_QTY`). '
          '필요 수량이 NULL인 행은 위 짝 CHECK가 인도 수량도 NULL로 막는다 (OC-272 A, 지시 규칙 4)'),
         ('여러 행 규칙 (매일 검증, 7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태, `CORRECTION` 행은 직전 행을 정확히 되돌린 전이(이전·다음 상태가 직전 행과 반대)만 허용 (OC-166 B). '
-         '정정 유형 `DISPATCH_VOIDED`이면 직전 행의 원인 출고에 배송 쪽 출고 확정 무효 기록이 있다 (OC-275 A). 근거 운송장은 원인 출고에 속하고 이 주문 상품을 담았다 (OC-271 A)'),
+         '정정 유형 `DISPATCH_VOIDED`이면 직전 행의 원인 출고에 배송 쪽 출고 확정 무효 기록이 있다 (OC-275 A). 근거 운송장은 원인 출고에 속하고 이 주문 상품을 담았다 (OC-271 A). '
+         '이번 변경 취소 수량 = 같은 결품 처리 키의 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A)'),
         '현재 상태 규칙 (매일 검증, OC-245 A): 모든 주문 상품에 첫 행(`ORDER_CREATED`)이 있고, 주문 상품 상세의 현재 상태 = 행 버전이 가장 큰 이력 행의 다음 상태. 상태 외 갱신에도 행 버전이 오르므로 현재 행 버전과 마지막 이력 버전이 같을 필요는 없다'])
 
 # =========================================================== 주문 기록
@@ -917,6 +930,13 @@ CODES = {
 }
 CODES['BEFORE_REMOTE_AREA_CD'] = CODES['AFTER_REMOTE_AREA_CD'] = CODES['REMOTE_AREA_CD']  # OC-201 B
 REUSE = {'BEFORE_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'AFTER_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'TAXATION_TYPE_CD': 'TAXATION_TYPE (상품)', 'WITHDRAWAL_RESTRICTION_CD': 'WITHDRAWAL_RESTRICTION (상품)'}
+
+# OC-284 C: 업무 발생 일시 출처는 사유 코드 값 속성(ATTR)에 둔다. 정의서 값 설명 끝에 붙여 보인다.
+_SRC_EV = {'PAYMENT_APPROVED', 'PAYMENT_FAILED'}
+def _src(v):
+    if v == 'DELIVERY_UPDATE': return '원천 시각 `SOURCE_EVENT`(배송의 출고·배송 완료 일시), 판정 계기 `ADMIN_ENTRY`이면 관리자 입력 `ADMIN_ENTERED`'
+    return '원천 시각 `SOURCE_EVENT`(결제 쪽 시각)' if v in _SRC_EV else '처리 시각 `PROCESSING_TIME`'
+CODES['STATUS_CHANGE_REASON_CD'] = [(a, b, c, (d + '. ' if d else '') + '업무 발생 일시 출처(ATTR): ' + _src(a) + ' (OC-284 C)', i) for a, b, c, d, i in CODES['STATUS_CHANGE_REASON_CD']]
 
 CONFIRMED_GROUPS = {('ORD_CART', g) for g in ('식별·소유자', '담은 상품', '담은 경로', '쿠폰 선택', '보관 기간', '가격 인하 알림', '재입고 알림')} | {('ORD_ORDER', '식별'), ('ORD_ORDER', '상태·보류'), ('ORD_ORDER', '주문자·주문 구분'), ('ORD_ORDER', '금액·세금계산서'), ('ORD_ORDER_DETAIL', '배송지'), ('ORD_ORDER_DETAIL', '법정 확인·고지'), ('ORD_GUEST_ORDER_DETAIL', '비회원 주문'), ('ORD_ORDER_SUPPLEMENT', '선물하기'), ('ORD_ORDER_SUPPLEMENT', '미성년 주문')}
 # 2026-11-25 사용자 지시: 장바구니 컬럼 확정, 주문 식별·상태·보류·주문자·금액·세금계산서·배송지·선물하기·법정 확인·고지 그룹 확정. 2026-12-01 주문을 셋으로 나눈 뒤 옮긴 컬럼은 확정 유지, 새로 생긴 PK·키 버전·파기 일시는 미확정 (OC-132 C). 비회원 주문 그룹은 비회원 주문 상세로 옮겨도 확정 유지, 주문자 연락처는 비회원 전용으로 바뀌어 확정을 비움 (OC-227 B, OC-228 C)
