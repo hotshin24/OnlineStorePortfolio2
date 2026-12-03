@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-129, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-129는 2026-12-04)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-131, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-129는 2026-12-04)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-123~DC-129: 운송장 상품의 재발송 캐시를 근거별 3개로(훼손 대체 재발송 수량), 캐시는 결품·취소를 뺀 살아 있는 수량, 훼손 원인 코드 분리, 창고에서 찾은 포장 누락분 출고 되돌림, 반송 수량 확정 4개, 재발송 대신 취소 수량, 보류 사유 원래 박스 인도 확인.
@@ -199,9 +199,9 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
            '부모 요청의 `ORDER_ID`와 같은지, 실물 `FREEBIE_ITEM_ID`·요청 수량이 부가 정보의 `FREEBIE_ITEM_ID`·`FREEBIE_QTY`와 맞는지는 애플리케이션이 검사한다 (DC-71 A). 실물은 비판매 품목.'),
   ref('CLAIM_ITEM_ID','대상 클레임 상품 식별 번호','Target Claim Item Identifier',
       desc='교환·수선 재발송. 원래 주문 상품은 클레임이 가리킨다. 회수 대상 클레임 상품(반품 때 돌려받는 사은품 포함, DC-46 A)은 회수 요청 상품 `DLV_PICKUP_REQUEST_ITEM`이 가리킨다 (DC-84 재확인 B). 컬럼 이름은 클레임 설계 뒤 확정 [확인 필요: 클레임 상품 테이블 이름].'),
-  ('TARGET_TYPE_CD','대상 구분 코드 (가상 컬럼)','Target Type Code (Virtual)','VARCHAR(20)','Y','','가상 컬럼',
+  ('TARGET_TYPE_CD','대상 구분 코드 (생성 컬럼)','Target Type Code (Generated)','VARCHAR(20)','Y','','생성 컬럼 (VIRTUAL)',
    "`GENERATED ALWAYS AS (CASE WHEN ORDER_ITEM_ID IS NOT NULL THEN 'ORDER_ITEM' WHEN FREEBIE_ORDER_ID IS NOT NULL THEN 'ORDER_FREEBIE' "
-   "WHEN CLAIM_ITEM_ID IS NOT NULL THEN 'CLAIM_ITEM' ELSE 'NONE' END) VIRTUAL`. 원인별 대상 CK를 원인 × 대상 구분으로 쓰고, 창고 화면 필터에 쓴다 (DC-48 B)."),
+   "WHEN CLAIM_ITEM_ID IS NOT NULL THEN 'CLAIM_ITEM' ELSE 'NONE' END) VIRTUAL`. 원인별 대상 CK를 원인 × 대상 구분으로 쓰고, 창고 화면 필터에 쓴다 (DC-48 B). 이름은 MySQL 용어로 바꿈 (DC-131 A, 전에는 가상 컬럼)."),
   ('ORIGINAL_WAYBILL_ID','원래 운송장 식별 번호 (재발송 대상이 들어 있던 박스)','Original Waybill Identifier',ID,'Y','','FK → `DLV_WAYBILL_ITEM` (복합 1)',
    '사고·반송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 원래 요청 상품과 함께 복합 FK로 운송장 상품 PK를 가리켜, 그 상품이 그 박스에 실제로 담겨 있었음을 DB가 보장한다 (DC-47 B). '
    '부모 요청의 `SOURCE_WAYBILL_ID`(반송·출고 누락)나 사고의 운송장과 같은 값인지는 애플리케이션이 검사한다.'),
@@ -228,7 +228,7 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
   qty('CANCEL_PENDING_QTY','창고 확인 대기 취소 수량','Cancellation Pending Warehouse Confirmation Quantity',
       '창고 작업 중에 받은 줄 취소 중 WMS 작업 취소(선반 되돌림) 확인을 기다리는 수량. 확인되면 취소 수량으로 옮기고, 실패(이미 출발 등)하면 0으로 되돌린다. 이 수량은 박스에 담지 못한다 (DC-109 A, 재고 4-7 A).'),
   qty('CANCELED_QTY','취소 수량','Canceled Quantity','출고 전 취소된 수량.'),
-  ('REMAINING_SHIP_QTY','남은 출고 수량 (가상 컬럼)','Remaining Quantity to Ship (Virtual)','INT','Y','','가상 컬럼',
+  ('REMAINING_SHIP_QTY','남은 출고 수량 (생성 컬럼)','Remaining Quantity to Ship (Generated)','INT','Y','','생성 컬럼 (VIRTUAL)',
    '`GENERATED ALWAYS AS (REQUEST_QTY - SHIPPED_QTY - OUT_OF_STOCK_QTY - CANCELED_QTY - CANCEL_PENDING_QTY) VIRTUAL`. 창고 화면 필터와 출고 완료 판정에 쓴다. 줄 처리 상태는 화면이 수량으로 계산한다 (DC-113 B).'),
  ]),
  ('결품', [
@@ -395,7 +395,8 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
   ('STATUS_EVENT_OCCURRED_AT','현재 상태 근거 이벤트 발생 일시','Current Status Event Occurred At',TS,'Y','','',
    '늦게 온 이벤트의 발생 일시가 이 값보다 앞서면 이벤트만 쌓고 상태는 바꾸지 않는다 (DC-13 A). 추적 멈춤 감지에도 쓴다 (세부 4-10).'),
   fk('REISSUED_FROM_WAYBILL_ID','재발번 전 운송장 식별 번호','Reissued From Waybill Identifier','DLV_WAYBILL','Y','UK',
-     '송장을 다시 받으면 새 행이 이전 행을 가리키고, 이전 행은 "송장 취소" 상태가 된다. 운송장 상품도 새 행으로 옮긴다 (DC-8 A). 이전 행 하나에 새 행은 하나 (UK).'),
+     '송장을 다시 받으면 새 행이 이전 행을 가리키고, 이전 행은 "송장 취소" 상태가 된다. 운송장 상품도 새 행으로 옮긴다 (DC-8 A). 이전 행 하나에 새 행은 하나 (UK).'
+      ' 자기 행을 가리키지 않는지는 애플리케이션이 재발번할 때 검사하고 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (DC-130 A, 주문 OC-253 A·상품 PC-118 A와 같음).'),
  ]),
  ('배송 완료', [
   ('DELIVERED_AT','배송 완료 일시','Delivered At',TS,'Y','','',
@@ -459,7 +460,6 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드·위치·수령 방법도 NULL',
         '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL (DC-70 A)',
         '`COURIER_RATE_ID`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`는 모두 NULL이거나 모두 NOT NULL (포장 전에는 NULL)',
-        '`REISSUED_FROM_WAYBILL_ID <> WAYBILL_ID` (NULL이면 통과)',
         '`PACK_VERIFIED_AT`, `PACK_VERIFIED_ADMIN_ID`, `PACK_VERIFICATION_METHOD_CD`는 모두 NULL이거나 모두 NOT NULL (DC-77 B)',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
@@ -480,9 +480,9 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
   qty('PACKED_QTY','담은 수량','Packed Quantity',
       '요청 상품 `SHIPPED_QTY`는 출발한 출고의 유효 운송장의 이 값 합계, `PACKED_TOTAL_QTY`는 출발 대기를 포함한 유효 운송장의 이 값 합계다 (DC-64 A, DC-111 A). 출발 대기 중 정정은 작업 중 값을 고치는 것이라 이력 컬럼을 두지 않고 관리자 작업 로그에 남긴다 (DC-78 B). '
       '출발 뒤에는 고치지 않는다. 받지 못한 수량은 확정 미수령 수량으로 따로 둔다 (DC-37 A).',d='',ck='CK (>= 1)'),
-  ('NET_DELIVERED_QTY','실제 인도 수량 (가상 컬럼)','Net Delivered Quantity (Virtual)','INT','Y','','가상 컬럼',
+  ('NET_DELIVERED_QTY','실제 인도 수량 (생성 컬럼)','Net Delivered Quantity (Generated)','INT','Y','','생성 컬럼 (VIRTUAL)',
    '`GENERATED ALWAYS AS (PACKED_QTY - CONFIRMED_SHORTAGE_QTY) VIRTUAL`. 주문 상품 배송 완료 판정은 배송 완료 운송장의 이 값 합계다. 재발송 박스도 세되 재발송 근거가 훼손 대체인 줄은 빼고, 훼손 수량은 빼지 않는다 (DC-72 A, DC-106 A, DC-68 A 변경).'),
-  ('NET_SHIPPED_QTY','실제 출발 수량 (가상 컬럼)','Net Shipped Quantity (Virtual)','INT','Y','','가상 컬럼',
+  ('NET_SHIPPED_QTY','실제 출발 수량 (생성 컬럼)','Net Shipped Quantity (Generated)','INT','Y','','생성 컬럼 (VIRTUAL)',
    '`GENERATED ALWAYS AS (PACKED_QTY - SHIPMENT_REVERSED_QTY) VIRTUAL`. 박스에 실제로 실려 떠난 수량. 담은 수량과 요청 상품 출고 수량은 박스 기록이라 고치지 않는다 (DC-126 A, DC-37 A).'),
  ]),
  ('미수령·훼손 확정', [
@@ -838,7 +838,8 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
      desc='회수 추적 이벤트가 바꾼다. 이력은 회수 추적 이벤트다 (T-1 C와 같은 방식, DC-89 B).'),
   ('STATUS_EVENT_OCCURRED_AT','현재 상태 근거 이벤트 발생 일시','Current Status Event Occurred At',TS,'Y','','','늦게 온 이벤트는 상태를 바꾸지 않는다 (DC-13 A와 같은 방식).'),
   fk('REISSUED_FROM_PICKUP_WAYBILL_ID','재발번 전 회수 운송장 식별 번호','Reissued From Pickup Waybill Identifier','DLV_PICKUP_WAYBILL','Y','UK',
-     '송장을 다시 받으면 새 행이 이전 행을 가리키고 이전 행은 송장 취소가 된다. 이전 행 하나에 새 행은 하나 (UK).'),
+     '송장을 다시 받으면 새 행이 이전 행을 가리키고 이전 행은 송장 취소가 된다. 이전 행 하나에 새 행은 하나 (UK).'
+      ' 자기 행을 가리키지 않는지는 애플리케이션이 재발번할 때 검사하고 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (DC-130 A, 주문 OC-253 A·상품 PC-118 A와 같음).'),
  ]),
  ('창고 도착', [
   ('DELIVERED_AT','창고 도착 일시 (반환받은 날)','Arrived at Warehouse At (Return Received)',TS,'Y','','',
@@ -879,7 +880,6 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드도 NULL',
         '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL',
         '`COURIER_RATE_ID`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`는 모두 NULL이거나 모두 NOT NULL',
-        '`REISSUED_FROM_PICKUP_WAYBILL_ID <> PICKUP_WAYBILL_ID` (NULL이면 통과)',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
 table(t='DLV_PICKUP_WAYBILL_ITEM', ko='회수 운송장 상품 (어느 회수 박스에 무엇을 몇 개)', en='Pickup Waybill Item',
@@ -1145,7 +1145,7 @@ CODES = {
    ('COMPENSATION','보상품','Compensation Item','클레임 보상으로 보내는 물건. `CLAIM_ID` 필수 (CK)'),
    ('OTHER','기타','Other','사유는 관리자 작업 로그')),
  'TARGET_TYPE_CD': vals(
-   ('ORDER_ITEM','주문 상품','Order Item','가상 컬럼 계산값 (DC-48 B)'),
+   ('ORDER_ITEM','주문 상품','Order Item','생성 컬럼 계산값 (DC-48 B, 표기 DC-131 A)'),
    ('ORDER_FREEBIE','주문 사은품','Order Freebie',''),
    ('CLAIM_ITEM','클레임 상품','Claim Item','사은품 반환 행 포함 (DC-46 A)'),
    ('NONE','대상 없음','None','비주문 출고 (DC-40 A)')),

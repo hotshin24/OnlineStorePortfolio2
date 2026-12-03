@@ -75,3 +75,70 @@ def comment_over(ko, en, desc, limit=COMMENT_COL):
     return len(f'{ko} | {en} | {desc}') > limit
 
 ORACLE_TYPE = re.compile(r"^(VARCHAR2|NUMBER|RAW|TIMESTAMP$|BLOB$|CLOB$)")
+
+# 2026-12-04 사용자 결정 도구-1 A: 정의서를 만들 때 MySQL에서 만들 수 없는 설계를 경고로 찍는다(빌드는 멈추지 않음).
+# 6개 도메인 data.py의 T(테이블 dict 목록)를 그대로 받는다. 컬럼은 그룹 튜플 목록(상품·주문·결제·배송·재고)이나 컬럼 튜플 목록(회원).
+# 검사: ① 이름 64자 ② Oracle 타입 ③ CHECK가 자기 AUTO_INCREMENT 컬럼을 씀 ④ 파티션 테이블의 FK(걸기·받기)
+#       ⑤ 파티션 테이블 PK에 파티션 키 ⑥ FK 컬럼 인덱스(PK·UK·IX 문구에 컬럼 이름이 있는지로 본다)
+# 정의서의 CHECK·인덱스 칸은 문장이라 문구로 판단한다. 경고가 사실과 다르면 이 함수를 고친다.
+_NAME = re.compile(r'`((?:PK|FK|UK|IX|CK)_[A-Z0-9_]+)`')
+_WORD = lambda w: re.compile(r'(?<![A-Z0-9_])' + re.escape(w) + r'(?![A-Z0-9_])')
+def _cols(t):
+    out = []
+    for g in t['cols']:
+        if isinstance(g, tuple) and len(g) == 2 and isinstance(g[1], list): out += [c for c in g[1] if isinstance(c, tuple)]
+        elif isinstance(g, tuple): out.append(g)
+    return out
+def _parted(t): return not str(t.get('part', '없음')).startswith(('없음', '-', '')) or ('RANGE' in str(t.get('part', '')) and not str(t.get('part', '')).startswith('없음'))
+def _fk(c):
+    k = str(c[6]) if len(c) > 6 else ''
+    return 'FK' in k and 'FK 없음' not in k and '복합 FK' not in k and 'FK 예정' not in k
+def check_tables(domain, T, out=None):
+    w = []
+    parted = {t['t'] for t in T if _parted(t)}
+    for t in T:
+        tn, cs = t['t'], _cols(t)
+        texts = [str(x) for x in (t.get('idx') or [])]
+        chk = [str(x) for x in (t.get('check') or [])]
+        for n in [tn] + [c[0] for c in cs] + _NAME.findall(re.sub(r'원래 이름 `[^`]*`', '', ' '.join(texts + chk))):
+            if len(n) > MAXLEN: w.append(f'{tn}: 이름 {len(n)}자 `{n}` (64자 한도, MY-6 A)')
+        for c in cs:
+            if ORACLE_TYPE.match(str(c[3])): w.append(f'{tn}.{c[0]}: Oracle 타입 `{c[3]}` (MY-2 A)')
+        pk = str(t.get('pk', ''))
+        if 'AUTO_INCREMENT' in pk and cs:
+            ai = cs[0][0]; rx = _WORD(ai)
+            for s in chk:
+                for code in re.findall(r'`([^`]*)`', s):
+                    if rx.search(code) and re.search(r'<>|!=|[<>]=?|=', code):
+                        w.append(f'{tn}: CHECK가 AUTO_INCREMENT 컬럼 {ai}를 씀 `{code}` (MySQL에서 만들 수 없음)')
+        if tn in parted:
+            for c in cs:
+                if _fk(c): w.append(f'{tn}.{c[0]}: 파티션 테이블이 FK를 검 (MY-7 A)')
+            keys = [c[0] for c in cs if '파티션 키' in str(c[6] if len(c) > 6 else '')]
+            for k in keys:
+                if not _WORD(k).search(pk): w.append(f'{tn}: PK에 파티션 키 {k}가 없음 (MY-7 A)')
+        for c in cs:
+            k = str(c[6]) if len(c) > 6 else ''
+            if _fk(c):
+                for p in re.findall(r'FK[^`]*`([A-Z][A-Z0-9_]+)`', k):
+                    if p in parted: w.append(f'{tn}.{c[0]}: 파티션 테이블 {p}를 FK로 가리킴 (MY-7 A)')
+                if c is not cs[0] and 'PK' not in k and 'UK' not in k and c[0] not in ' '.join(texts) + pk:
+                    w.append(f'{tn}.{c[0]}: FK 컬럼 인덱스가 정의서에 없음 (MySQL은 FK에 인덱스가 필요)')
+    for x in w: print(f'[MySQL 검사 {domain}] {x}', file=out)
+    return w
+
+def check_all():
+    import importlib, os, sys
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    n = 0
+    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv')):
+        sys.path.insert(0, os.path.join(here, d)); sys.modules.pop('data', None)
+        try:
+            n += len(check_tables(dom, importlib.import_module('data').T))
+        finally:
+            sys.path.pop(0); sys.modules.pop('data', None)
+    print(f'MySQL 검사: 경고 {n}개')
+    return n
+
+if __name__ == '__main__':  # python3 tools/pdfgen/util/mysql.py
+    check_all()

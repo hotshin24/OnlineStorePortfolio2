@@ -1,6 +1,6 @@
 # 용어집 생성기 (2026-11-27). DB 용어집과 업무 용어집을 따로 만든다 (사용자 결정 1 C, 2 A).
 # 2026-11-21 원본 1~6장과 2026-11-25 추가 7장(스크립트 없음)의 31개를 이 파일로 옮기고 주제별로 다시 묶었다.
-# 사용: python3 gen.py <db|biz> <출력.html>  → Chrome headless로 PDF (A4 가로)
+# 사용: python3 gen.py <db|biz> <출력.html>  → swift tools/pdfgen/util/wkpdf.swift <html> <pdf>로 PDF (A4 가로, 2026-12-04 도구-2 A: AppleGothic·Monaco + WebKit 출력으로 한글 검색)
 #   db  → docs/pdf/용어집/DB용어집.pdf,  biz → docs/pdf/용어집/업무용어집.pdf
 # 항목: (용어, 한글명, 영문명, 뜻, 이 프로젝트 규칙, 예시). 근거 번호는 도메인 이름을 붙인다 (숫자만 있으면 회원 결정).
 import sys, re, html
@@ -602,7 +602,8 @@ DOCS = {
 }
 
 CSS = """@page { size: A4 landscape; margin: 12mm 12mm; }
-body { font-family: 'Apple SD Gothic Neo', sans-serif; font-size: 8.6pt; color: #222; line-height: 1.5; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 흉내 굵기 제목은 검색이 끊김 */
+body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 8.6pt; color: #222; line-height: 1.5; }
 h1 { font-size: 17pt; color: #1f4e79; border-bottom: 3px solid #1f4e79; padding-bottom: 5px; margin: 0 0 4px; }
 .meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
 .box { border: 1px solid #c9d6e6; background: #f6f9fc; padding: 5px 9px; margin: 6px 0 10px; }
@@ -613,7 +614,7 @@ th, td { border: 1px solid #c4c4c4; padding: 3px 5px; vertical-align: top; text-
 th { background: #eef2f7; }
 td.t { color: #1f4e79; font-weight: 700; width: 9%; }
 td.k { width: 8%; } td.e { width: 9%; } td.m { width: 26%; } td.r { width: 30%; } td.x { width: 18%; }
-code { font-family: Menlo, monospace; font-size: 7.6pt; background: #f1f1f1; padding: 0 2px; word-break: break-all; }
+code { font-family: Monaco, Menlo, monospace; font-size: 7.6pt; background: #f1f1f1; padding: 0 2px; word-break: break-all; }
 .toc { columns: 2; margin: 0 0 6px; } .toc div { break-inside: avoid; }"""
 
 

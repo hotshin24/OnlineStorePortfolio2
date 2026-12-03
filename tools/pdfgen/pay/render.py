@@ -7,6 +7,7 @@ JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C as _PYC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+from mysql import check_tables as _mysql_check; _mysql_check('결제', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (2026-12-04 도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
 def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
 NPYC = len([c for c in _PYC if ' ' not in c[0]])  # 재확인 항목(PYC-92 재확인)은 세지 않는다

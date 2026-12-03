@@ -6,6 +6,7 @@
 // WebKit 출력은 같은 HTML에서 검색이 모두 된다. 배경색은 shouldPrintBackgrounds로 켠다.
 import WebKit
 import AppKit
+import Foundation
 
 let args = CommandLine.arguments
 let inURL = URL(fileURLWithPath: args[1]); let outURL = URL(fileURLWithPath: args[2])
@@ -26,7 +27,15 @@ class Delegate: NSObject, WKNavigationDelegate {
         let op = w.printOperation(with: info); op.showsPrintPanel = false; op.showsProgressPanel = false
         op.view?.frame = NSRect(x: 0, y: 0, width: pw - 2 * mh, height: ph - 2 * mv)
         op.runModal(for: NSWindow(), delegate: nil, didRun: nil, contextInfo: nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { exit(FileManager.default.fileExists(atPath: outURL.path) ? 0 : 2) }
+        // 2026-12-04 도구-3 A: 5초 뒤 무조건 끝내면 컴퓨터가 바쁠 때 큰 PDF가 잘린 채 나왔다(2026-12-02 회원 정의서).
+        // 파일 크기가 4초 동안 변하지 않으면 끝낸다. 전체 한도 300초(아래)는 그대로다.
+        var last: Int = -1; var same = 0
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            let sz = ((try? FileManager.default.attributesOfItem(atPath: outURL.path))?[.size] as? Int) ?? -1
+            if sz > 0 && sz == last { same += 1 } else { same = 0 }
+            last = sz
+            if same >= 4 { exit(0) }
+        }
     }
 }
 let app = NSApplication.shared
