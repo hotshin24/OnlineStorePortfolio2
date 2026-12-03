@@ -1,5 +1,5 @@
 # 재고 도메인 관계 요약 ERD (컬럼 없이 테이블과 관계만, dlv/erd_dlv.py와 같은 구조). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
-# 단일 출처: tools/pdfgen/inv/data.py (재고 테이블·FK). FK 예정 참조(WMS 마스터)는 REF, FK 없이 둔 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않는다.
+# 단일 출처: tools/pdfgen/inv/data.py (재고 테이블·FK). FK 예정 참조(WMS 마스터)는 REF, FK 없이 둔 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B, 재고 스냅샷의 현재고 ID IC-404 A)는 그리지 않는다.
 import os, re, html, importlib.util
 from datetime import date
 
@@ -94,7 +94,7 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
 ROUTE = {
     ('INV_STOCK_LEDGER', 'INV_STOCK'): ([(800, 389), (800, 545)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.25;'),
     ('INV_STOCK_COMMITMENT', 'INV_STOCK'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
-    ('INV_STOCK_SNAPSHOT', 'INV_STOCK'): ([(800, 989), (800, 590)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.75;'),
+    # 재고 스냅샷 → 현재고 선은 IC-404 A(2026-12-03, 스냅샷은 MySQL 파티션 테이블이라 FK 없음)로 없앴다.
     ('INV_STOCK_LEDGER', 'INV_STOCK_EXCEPTION'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('INV_STOCK_HOLD', 'INV_STOCK'): ([], 'exitX=0.85;exitY=1;entryX=0.2;entryY=0;'),
     ('INV_SAFETY_STOCK_HIST', 'INV_STOCK'): ([], 'exitX=0.85;exitY=0;entryX=0.2;entryY=1;'),

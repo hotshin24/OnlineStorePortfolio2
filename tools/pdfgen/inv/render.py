@@ -34,7 +34,7 @@ for t in T:
     assert len({c[0] for c in t['cols']}) == len(t['cols']), t['t']
     for c in t['cols']:
         assert len(c) == 8, (t['t'], c[0])
-        assert len(c[0].encode()) <= 128
+        assert len(c[0]) <= 64  # MY-6 A
 _pgm = PG_SOURCED - {(t['t'], c[0]) for t in T for c in t['cols']}
 assert not _pgm, _pgm
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
@@ -50,7 +50,11 @@ def il(s):
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s).replace('\n', '<br>')  # 설명 첫 줄 굵게 (2026-12-02 사용자 지시)
     return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
 def ln1(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">({il(en)})</span>'
-def pn(p): return html.escape(p).replace('_', '_<wbr>')
+def pn(p):  # 물리명·코드 값: 보이는 글자는 _ 뒤에서 줄을 바꾸고, 줄바꿈 없는 투명 사본을 겹쳐 PDF 검색이 되게 한다 (2026-12-03, 다른 5개 도메인과 같음)
+    e = html.escape(p)
+    if '_' not in p: return e
+    return f'<span class="pw"><span class="ps">{e}</span>' + e.replace('_', '_<wbr>') + '</span>'
+CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; white-space:nowrap; font-size:2px; line-height:1; color:rgba(255,255,255,0.01); }')
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}{RV_CSS}</style></head><body>{body}</body></html>'
 BOX = '☐'
 ON = '☑'
@@ -120,11 +124,11 @@ body = (f'<h1>재고 도메인 테이블 이름 (검토용){SUF}</h1>'
         + '<h2 class="t">테이블 설명</h2>' + drows + '</table>'
         + '<h2 class="t">문서 안내</h2>' + INTRO)
 body += ('<h2>공통 사항</h2><ul>'
-         f'<li>모든 이름은 128바이트 이내. 가장 긴 것은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}바이트)' for t in longest) + '.</li>'
-         '<li>시퀀스는 <code>SEQ_{테이블}</code>. CACHE 100: 수불 원장, 재고 확보, 재고 스냅샷. CACHE 20: 현재고, 입고 예정, 월 마감, 재고 예외 (2-7 A, 4-2 A, T-11 A).</li>'
+         f'<li>모든 이름은 64자 이내 (MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
+         '<li>PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A, 전에는 테이블별 시퀀스와 CACHE 100/20). 재고 스냅샷만 파티션 키를 넣은 복합 PK (ID, 스냅샷 일자)다 (IC-405 A).</li>'
          '<li>테이블 7개: 현재고·수불 원장(1-1 A), 재고 확보(4-2 A), 입고 예정(6-1 A), 재고 스냅샷(8-1 A), 월 마감(8-2 C), 재고 예외(8-8 B, 대사 차이를 합침 8-8 후속 B).</li>'
-         '<li>파티션: 수불 원장(업무 일자), 재고 확보(확보 일시), 재고 스냅샷(스냅샷 일자)만 월 INTERVAL 파티션. 이 세 테이블은 다른 테이블이 FK로 가리키지 않는다(재고 예외의 확보 ID, 정정의 원래 원장 ID는 FK 없음, T-1 A, T-6 B). '
-         '입고 예정·재고 예외는 원장·확보가 가리키는 부모라 파티션 없이 기한이 지난 행을 나눠서 DELETE한다 (T-2 A, T-3 A). 현재고는 지우지 않는다 (T-4 A).</li>'
+         '<li>파티션: 재고 스냅샷만 스냅샷 일자 월 <code>RANGE COLUMNS</code> 파티션이고 현재고 FK를 걸지 않는다 (IC-404 A, IC-405 A). MySQL은 파티션 테이블에 FK를 걸 수도 받을 수도 없고 UK에 파티션 키가 들어가야 해서(MY-7 A), '
+         '수불 원장 3개·안전 재고 변경 이력·재고 확보·확보 해제·전환 이력은 파티션 없이 FK와 UK를 지키고 기한이 지난 행을 매일 나눠서 DELETE한다 (IC-400 A~IC-403 A). 입고 예정·재고 예외도 기한이 지난 행을 나눠서 DELETE한다 (T-2 A, T-3 A). 현재고는 지우지 않는다 (T-4 A).</li>'
          '<li>다른 도메인 ID(주문 상품·사은품, 배송 출고·운송장·출고 요청 상품, 클레임, WMS 작업, SCM 발주 라인, 관리자)는 FK 없이 인덱스만 둔다 (2-4 A). FK는 재고 테이블끼리, 상품 SKU, 창고·로케이션 마스터(WMS 도메인 1차 테이블, IC-352 B·IC-381 A)에 건다. 사은품·운영자재 마스터(WMS)는 FK 예정이다.</li>'
          '<li>개인정보는 없다. 논리 삭제 테이블도 없다.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
@@ -137,6 +141,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 재고에는 개인정보 보유·논리 삭제 테이블이 없어 시스템 6개만 붙는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오거나 값 목록을 재사용해도 값 행을 펼치고, 설명에 원래 컬럼을 적는다 (지시 규칙 4).<br>'
+        '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, IC-397 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다(MY-8 A).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:31%"><col style="width:36%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
@@ -152,7 +157,7 @@ for _k, t in enumerate(T, 1):
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
         ('설명', t['desc']), ('근거 결정', '재고 결정 ' + t['basis']),
-        ('차수', tphase(t['t']) + (' (FK 제약만 2차: ' + ', '.join(f'`{c}`' for (tt, c) in PHASE_COL if tt == t['t'] and 'FK 2차' in PHASE_COL[(tt, c)]) + ')' if any(tt == t['t'] and 'FK 2차' in v for (tt, c), v in PHASE_COL.items()) else '') + (' (2차 사유만 채우는 컬럼은 1차에 만들고 2차부터 사용: ' + str(sum(1 for (tt, c), v in PHASE_COL.items() if tt == t['t'] and '2차 사용' in v)) + '개, IC-121 A)' if any(tt == t['t'] and '2차 사용' in v for (tt, c), v in PHASE_COL.items()) else '')), ('PK·시퀀스', f"{t['pk']} · CACHE {t['cache']}"), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
+        ('차수', tphase(t['t']) + (' (FK 제약만 2차: ' + ', '.join(f'`{c}`' for (tt, c) in PHASE_COL if tt == t['t'] and 'FK 2차' in PHASE_COL[(tt, c)]) + ')' if any(tt == t['t'] and 'FK 2차' in v for (tt, c), v in PHASE_COL.items()) else '') + (' (2차 사유만 채우는 컬럼은 1차에 만들고 2차부터 사용: ' + str(sum(1 for (tt, c), v in PHASE_COL.items() if tt == t['t'] and '2차 사용' in v)) + '개, IC-121 A)' if any(tt == t['t'] and '2차 사용' in v for (tt, c), v in PHASE_COL.items()) else '')), ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3%"><col style="width:6%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
