@@ -1,7 +1,8 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-139, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-139는 2026-12-04)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-147, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-147은 2026-12-04)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
+# 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
 # 2026-12-04 DC-132~DC-139: 출고·회수 추적 이벤트에 중복 방지 키(UK 바꿈)·수신 경로·중복 수신, 상태 반영 판정, 정정 대상 구분·조치·무효 표시, 배송(회수) 실패 사유·차수·재배송 일자, 위치 코드, 수령 방법·인도 증빙(운송장에 증빙 복사)을 더했다.
 # 2026-12-04 DC-123~DC-129: 운송장 상품의 재발송 캐시를 근거별 3개로(훼손 대체 재발송 수량), 캐시는 결품·취소를 뺀 살아 있는 수량, 훼손 원인 코드 분리, 창고에서 찾은 포장 누락분 출고 되돌림, 반송 수량 확정 4개, 재발송 대신 취소 수량, 보류 사유 원래 박스 인도 확인.
 # 2026-12-04 DC-115~DC-122: 출고에 출발 전 취소(상태·요청·확정·사유), 종결 일시와 분실·혼합 종결 상태, 운송장 결과 수 캐시 4개, 배송지 버전(운송장 송장 배송지 버전), 출고 확정 무효, 예외 수동 처리, 상태 변경 일시를 더했다.
@@ -134,9 +135,13 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
  ]),
  ('보류·취소', [
   cd('SHIPMENT_HOLD_REASON_CD','출고 보류 사유 코드 (마지막 보류)','Shipment Hold Reason Code (Last Hold)','Y',n=30,
-     desc='요청을 만든 뒤 생긴 보류 (T-4 A). 풀어도 지우지 않고, 두 사유가 겹치면 마지막 값만 남는다 (이력에는 둘 다).'),
+     desc='요청을 만든 뒤 생긴 보류 (T-4 A). 풀어도 지우지 않고, 두 사유가 겹치면 마지막 값만 남는다. 보류마다 상태 이력에 적용 행 1개, 해제 행 1개가 남는다 (DC-142 A).'),
   ('HELD_AT','출고 보류 일시 (마지막 보류)','Held At (Last Hold)',TS,'Y','','','15조 기한을 넘긴 사유를 증명한다 (T-4 A).'),
-  ('HOLD_RELEASED_AT','출고 보류 해제 일시','Hold Released At',TS,'Y','','','NULL이면 보류 중 (보류 일시가 있을 때).'),
+  ('HOLD_RELEASED_AT','출고 보류 해제 일시 (남은 보류가 0이 된 때)','Hold Released At (No Active Hold)',TS,'Y','','',
+   'NULL이면 보류 중 (보류 일시가 있을 때). 보류가 여러 개 겹치면 마지막 보류를 풀어 `ACTIVE_HOLD_CNT`가 0이 된 시각이다 (DC-142 A, T-4 A 변경).'),
+  ('ACTIVE_HOLD_CNT','남은 보류 수','Active Hold Count','INT','N','0','CK (>= 0)',
+   ('걸려 있는 보류 수의 캐시. 보류 적용·해제 이력 행을 쓰는 트랜잭션에서 늘리고 줄인다. 출발 트랜잭션은 묶인 요청의 이 값이 모두 0인지 확인한다. '
+    '같은 사유가 이미 걸려 있으면 다시 걸지 않는다 (애플리케이션 검사). 걸려 있는 보류 목록은 상태 이력의 보류 적용 행 중 해제 행이 가리키지 않은 것이다 (DC-142 A).')),
   ('CANCELED_AT','출고 요청 취소 일시','Shipment Request Canceled At',TS,'Y','','','상태가 취소이면 NOT NULL (CK).'),
   cd('SHIPMENT_REQUEST_CANCEL_REASON_CD','출고 요청 취소 사유 코드','Shipment Request Cancel Reason Code','Y',n=30,
      desc='상태가 취소이면 NOT NULL (CK).'),
@@ -173,6 +178,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
         '`INTERNAL_SHIP_TARGET_DT`: 원인이 주문이면 NULL, 다른 원인이면 NOT NULL (DC-54 A)',
         '`ORIGINAL_AGREED_SUPPLY_DT`, `AGREED_SUPPLY_BASIS_CD`: `AGREED_SUPPLY_DT`가 NOT NULL이면 둘 다 NOT NULL, NULL이면 둘 다 NULL (DC-56 A, DC-57 A)',
         '`HOLD_RELEASED_AT`이 NOT NULL이면 `HELD_AT` NOT NULL이고 해제 >= 보류. `HELD_AT`이 NULL이면 `SHIPMENT_HOLD_REASON_CD`도 NULL',
+        '`ACTIVE_HOLD_CNT` > 0이면 `HELD_AT` NOT NULL이고 `HOLD_RELEASED_AT` NULL. `HOLD_RELEASED_AT`이 NOT NULL이면 `ACTIVE_HOLD_CNT` = 0 (DC-142 A)',
         '상태가 취소이면 `CANCELED_AT`, 취소 사유 NOT NULL. 다른 상태이면 둘 다 NULL',
         '`REQUEST_COMPLETED_AT`: 상태가 출고 완료이면 NOT NULL이고 >= `REQUESTED_AT`, 다른 상태이면 NULL (DC-49 A)',
         '`WAREHOUSE_RELEASED_AT`: 상태가 창고 작업 중·일부 출고·출고 완료이면 NOT NULL (다른 상태는 NULL이어도 통과) (DC-49 A)',
@@ -700,10 +706,15 @@ table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사
 
 # =========================================================== 8. 상태 이력
 table(t='DLV_STATUS_HIST', ko='출고 요청·출고 상태 이력', en='Shipment Request and Shipment Status History',
- desc='출고 요청과 출고의 상태가 바뀔 때마다 1행. 운송장 상태는 추적 이벤트가 이력이라 여기 두지 않는다 (T-1 C). 회수 요청·회수 접수의 이력은 회수 상태 이력 `DLV_PICKUP_STATUS_HIST`에 둔다 (DC-90 A). 누가 바꿨는지는 시스템 컬럼 `CREATED_BY_TYPE_CD`·`CREATED_BY`에 남는다 (택배사는 `EXTERNAL` + 업체 코드, 선행 8).',
- basis='T-1 C, T-4 A, DC-28 A, DC-90 A, 선행 6, 선행 8',
+ desc=('출고 요청과 출고의 상태 전이, 보류 적용·해제, 출발 전 취소 요청·철회, 정정마다 1행 (DC-140 A). 운송장 상태는 추적 이벤트가 이력이라 여기 두지 않는다 (T-1 C). '
+       '회수 요청·회수 접수의 이력은 회수 상태 이력 `DLV_PICKUP_STATUS_HIST`에 둔다 (DC-90 A). 누가 바꿨는지는 시스템 컬럼 `CREATED_BY_TYPE_CD`·`CREATED_BY`에 남는다 '
+       '(택배사는 `EXTERNAL` + 업체 코드, 선행 8). 이력은 대상 행을 고치는 UPDATE와 같은 트랜잭션에서 쓰고, 그 UPDATE가 올린 행 버전을 남긴다 (DC-141 A). '
+       '`CHANGED_AT`은 실제 업무 시각, `CREATED_AT`은 DB 기록 시각이다 (DC-144 A).'),
+ basis='T-1 C, T-4 A, DC-28 A, DC-90 A, DC-140 A~DC-146 A, 선행 6, 선행 8',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete='삭제하지 않음 (이력). 대상 행을 지우는 배치가 먼저 이 행들을 지운다', part='없음 (DC-99 B, DC-28 A 변경). 대상 행을 지우는 배치가 먼저 이 행들을 행 단위로 지우므로 파티션 이득이 없고, '
+ delete=('삭제하지 않음 (이력). 대상 행을 지우는 배치가 먼저 이 행들을 지운다. 출고·운송장·출고 요청 상품·배송 사고를 지우기 전에 그 행을 원인으로 가리키는 '
+         '이력 행(원인 FK, DC-143 A)도 먼저 지운다'),
+ part='없음 (DC-99 B, DC-28 A 변경). 대상 행을 지우는 배치가 먼저 이 행들을 행 단위로 지우므로 파티션 이득이 없고, '
        'MySQL 파티션 테이블은 FK를 걸 수 없어 FK를 지키려고 파티션을 두지 않는다 (MY-7 A 예외, 회원 C-235 B와 같음)',
  keep='대상 출고 요청·출고와 같다 (DC-28 A)',
  cols=[
@@ -711,20 +722,84 @@ table(t='DLV_STATUS_HIST', ko='출고 요청·출고 상태 이력', en='Shipmen
   ('STATUS_HIST_ID','상태 이력 고유 식별 번호','Status History Unique Identifier',ID,'N','','PK',''),
  ]),
  ('대상', [
-  fk('SHIPMENT_REQUEST_ID','대상 출고 요청 식별 번호','Target Shipment Request Identifier','DLV_SHIPMENT_REQUEST','Y','','대상 둘 중 정확히 하나 (CK, 선행 6).'),
-  fk('SHIPMENT_ID','대상 출고 식별 번호','Target Shipment Identifier','DLV_SHIPMENT','Y'),
+  fk('SHIPMENT_REQUEST_ID','대상 출고 요청 식별 번호','Target Shipment Request Identifier','DLV_SHIPMENT_REQUEST','Y','UK1','대상 둘 중 정확히 하나 (CK, 선행 6).'),
+  fk('SHIPMENT_ID','대상 출고 식별 번호','Target Shipment Identifier','DLV_SHIPMENT','Y','UK2'),
+  ('TARGET_ROW_VER','반영 직후 대상 행 버전','Target Row Version After Change','BIGINT','N','','UK1, UK2, CK (>= 0)',
+   ('이 이력과 같은 트랜잭션에서 대상 출고 요청 또는 출고의 `ROW_VER`를 올린 직후 값. 최초 생성 행은 0. (대상, 이 값) UK 2개로 같은 변경의 이력이 두 번 생기지 않는다 '
+    '(대상 컬럼이 NULL인 행은 MySQL UK 검사에서 빠진다). 다시 온 통지는 조건부 UPDATE가 0행이라 이력을 쓰지 않는다. 반영 순서는 이 값으로 본다 (DC-141 A, 주문 `ORDER_ITEM_ROW_VER`와 같음).')),
  ]),
  ('변경', [
-  ('BEFORE_STATUS_CD','바뀌기 전 상태 코드','Before Status Code','VARCHAR(30)','Y','','CK (테이블 수준)','처음 생성이면 NULL. 대상이 요청이면 출고 요청 상태, 출고이면 출고 상태의 값이다.'),
-  ('AFTER_STATUS_CD','바뀐 뒤 상태 코드','After Status Code','VARCHAR(30)','N','','CK (테이블 수준)',''),
-  cd('SHIPMENT_HOLD_REASON_CD','출고 보류 사유 코드','Shipment Hold Reason Code','Y',n=30,desc='보류를 걸 때만 (T-4 A). 대상이 출고이면 NULL (CK).'),
-  ('CHANGED_AT','상태 변경 일시','Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+  cd('HISTORY_EVENT_TYPE_CD','이력 사건 유형 코드','History Event Type Code',n=30,
+     desc='최초 생성, 상태 전이, 보류 적용·해제(요청 대상만), 출발 전 취소 요청·철회(출고 대상만), 정정 (DC-140 A). 전·후 상태와의 관계는 CK.'),
+  ('BEFORE_STATUS_CD','바뀌기 전 상태 코드','Before Status Code','VARCHAR(30)','Y','','CK (테이블 수준)','최초 생성이면 NULL. 대상이 요청이면 출고 요청 상태, 출고이면 출고 상태의 값이다.'),
+  ('AFTER_STATUS_CD','바뀐 뒤 상태 코드','After Status Code','VARCHAR(30)','N','','CK (테이블 수준)','보류·출발 전 취소 요청 사건과 시각만 고친 정정은 전 상태와 같다.'),
+  cd('STATUS_CHANGE_REASON_CD','상태 처리 사유 코드','Status Change Reason Code',n=30,
+     desc='이 행이 생긴 이유 (DC-140 A). 기타·관리자 처리이면 `CHANGE_REASON_DESC` 필수 (애플리케이션 검사).'),
+  ('CHANGED_AT','상태 변경 일시 (실제 업무 시각)','Status Changed At (Business Time)',TS,'N','CURRENT_TIMESTAMP(6)','',
+   '실제로 일이 일어난 시각. 늦게 입력하거나 정정한 행도 업무 시각을 넣고, 기록 시각은 `CREATED_AT`이다 (DC-144 A, DC-135 A와 같음).'),
   ('CHANGE_REASON_DESC','상태 변경 사유','Status Change Reason','VARCHAR(167)','Y','','','관리자가 바꾸면 필수 (애플리케이션 검사).'),
  ]),
+ ('보류', [
+  cd('SHIPMENT_HOLD_REASON_CD','출고 보류 사유 코드','Shipment Hold Reason Code','Y',n=30,desc='보류 적용 행에서만 NOT NULL (CK, T-4 A, DC-142 A). 이 행이 보류 1건이다.'),
+  fk('RELEASED_STATUS_HIST_ID','해제한 보류 적용 이력 식별 번호','Released Hold Status History Identifier','DLV_STATUS_HIST','Y','UK3',
+     '보류 해제 행이 가리키는 같은 요청의 보류 적용 행 (자기 참조). UK로 한 보류를 두 번 풀지 못한다. 같은 요청의 보류 적용 행인지는 애플리케이션이 검사한다 (DC-142 A).'),
+  cd('HOLD_RELEASE_REASON_CD','보류 해제 사유 코드','Hold Release Reason Code','Y',n=30,
+     desc='보류 해제 행에서만 NOT NULL (CK). 값은 주문 보류 해제 사유와 같다 (주문 OC-124 C). 해제한 관리자는 이 행의 `CREATED_BY`다 (DC-142 A).'),
+  ('AFTER_ACTIVE_HOLD_CNT','처리 직후 남은 보류 수','Active Hold Count After Change','INT','Y','','CK (>= 0)',
+   '보류 적용·해제 행에서만 NOT NULL (CK). 출고 요청 `ACTIVE_HOLD_CNT`를 같은 트랜잭션에서 고친 뒤의 값 (DC-142 A).'),
+ ]),
+ ('원인', [
+  fk('SOURCE_SHIPMENT_ID','원인 출고 식별 번호','Causing Shipment Identifier','DLV_SHIPMENT','Y','',
+     '요청 대상 행에서 그 요청을 바꾼 출고 (예: 합포장 출고 1건 출발로 요청 여러 건이 출고 완료). 출고 대상 행이면 NULL (CK, DC-143 A).'),
+  fk('SOURCE_WAYBILL_ID','원인 출고 운송장 식별 번호','Causing Waybill Identifier','DLV_WAYBILL','Y','',
+     '판정의 계기가 된 운송장 (예: 혼합 종결을 만든 마지막 반송 박스, 원래 박스 인도 확인 보류의 원래 운송장) (DC-143 A).'),
+  ref('SOURCE_TRACKING_EVENT_ID','원인 추적 이벤트 식별 번호','Causing Tracking Event Identifier',
+      desc=('값 참조. 추적 이벤트는 파티션 테이블이라 FK를 걸 수 없고(MY-7) 12개월 뒤 지워진다. ID가 PK 첫 컬럼이라 발생 일시 없이 찾는다. '
+            'NOT NULL이면 `SOURCE_WAYBILL_ID` NOT NULL (CK, DC-143 A).')),
+  fk('SOURCE_SHIPMENT_REQUEST_ITEM_ID','원인 출고 요청 상품 식별 번호','Causing Shipment Request Item Identifier','DLV_SHIPMENT_REQUEST_ITEM','Y','',
+     '요청 전체의 전이를 일으킨 상품 줄 (예: 마지막 줄의 전량 결품으로 요청 취소) (DC-143 A).'),
+  ('OUT_OF_STOCK_PROCESS_KEY_VAL','원인 결품 처리 키','Causing Out-of-Stock Process Key','VARCHAR(100)','Y','','',
+   '결품으로 바뀐 행. 재고 해제·결제 환불 요청·주문 상태 이력과 같은 키 (`DLV_PICK:` 등, DC-107 A). NOT NULL이면 `SOURCE_SHIPMENT_REQUEST_ITEM_ID` NOT NULL (CK, DC-143 A).'),
+  fk('SOURCE_WAYBILL_ACCIDENT_ID','원인 배송 사고 식별 번호','Causing Waybill Accident Identifier','DLV_WAYBILL_ACCIDENT','Y','',
+     '사고 조사 결과로 바뀐 행 (예: 분실 확정에 따른 출고 종결). 배송 사고는 2차라 FK도 2차 (DC-143 A).'),
+  ref('SOURCE_ORDER_RECORD_ID','원인 주문 처리 기록 식별 번호','Causing Order Record Identifier',
+      desc='값 참조 (다른 도메인, 5-1 B). 주문 배송지 변경 등 주문 처리 기록 `ORD_ORDER_RECORD`(2차) 때문에 보류·재구성된 행. 주소 값은 복사하지 않는다 (DC-143 A).'),
+  ref('BATCH_RUN_ID','원인 배치 실행 식별 번호','Causing Batch Run Identifier',
+      desc='값 참조 (BAT). 배치가 바꾼 행 (예: 출고 가능일 도래로 출고 대기). 주문 상품 상태 이력과 같다 (DC-143 A).'),
+ ]),
+ ('정정', [
+  fk('CORRECTED_STATUS_HIST_ID','정정 대상 상태 이력 식별 번호','Corrected Status History Identifier','DLV_STATUS_HIST','Y','',
+     ('정정 행이 가리키는 원래 이력 행 (자기 참조, `ON DELETE` 없음 MY-9). 원래 행은 고치지 않는다. 같은 대상의 행인지는 애플리케이션이 검사한다. '
+      '예: 17:20 출발로 확정했으나 17:45에 떠난 출고는 출고 → 출고, `CHANGED_AT` 17:45인 정정 행이 17:20 행을 가리킨다 (DC-144 A, DC-119 A).')),
+  cd('STATUS_CORRECTION_TYPE_CD','정정 유형 코드','Status Correction Type Code','Y',n=30,
+     desc='정정 행에서만 NOT NULL (CK). 출고 확정 무효는 출고 상태 전이라 정정 유형이 아니다 (DC-144 A).'),
+ ]),
+ ('판정 수량', [
+  ('AFTER_REQUEST_SHIPPED_QTY','판정 직후 요청 출고 수량 합계','Request Shipped Quantity After Change','INT','Y','','CK (>= 0)',
+   '요청 대상 상태 전이·정정 행에서 요청 상품 `SHIPPED_QTY` 합계를 복사 (DC-146 A). 출고 대상 행이면 NULL (CK).'),
+  ('AFTER_REQUEST_REMAINING_QTY','판정 직후 요청 남은 출고 수량 합계','Request Remaining Quantity After Change','INT','Y','','CK (>= 0)',
+   '요청 상품 `REMAINING_SHIP_QTY`(DC-113 B) 합계 (DC-146 A). 출고 대상 행이면 NULL (CK).'),
+  ('AFTER_VALID_WAYBILL_CNT','판정 당시 유효 운송장 수','Valid Waybill Count at Judgment','INT','Y','','CK (>= 0)',
+   '출고 대상 상태 전이·정정 행에서 출고의 운송장 결과 수 4개(DC-117 A)를 복사. 나중에 다시 계산돼도 그때의 판정이 남는다 (DC-146 A). 요청 대상 행이면 NULL (CK).'),
+  ('AFTER_DELIVERED_WAYBILL_CNT','판정 당시 배송 완료 운송장 수','Delivered Waybill Count at Judgment','INT','Y','','CK (>= 0)',''),
+  ('AFTER_RETURNED_WAYBILL_CNT','판정 당시 반송 완료 운송장 수','Returned Waybill Count at Judgment','INT','Y','','CK (>= 0)',''),
+  ('AFTER_LOST_WAYBILL_CNT','판정 당시 분실 운송장 수','Lost Waybill Count at Judgment','INT','Y','','CK (>= 0)',''),
+ ]),
  ],
- idx=['IX (`SHIPMENT_REQUEST_ID`, `CHANGED_AT`), (`SHIPMENT_ID`, `CHANGED_AT`) (FK)'],
+ idx=['UK1 (`SHIPMENT_REQUEST_ID`, `TARGET_ROW_VER`), UK2 (`SHIPMENT_ID`, `TARGET_ROW_VER`) (DC-141 A), UK3 `RELEASED_STATUS_HIST_ID` (DC-142 A)',
+      'IX (`SHIPMENT_REQUEST_ID`, `CHANGED_AT`), (`SHIPMENT_ID`, `CHANGED_AT`) (FK)',
+      'IX `SOURCE_SHIPMENT_ID`, `SOURCE_WAYBILL_ID`, `SOURCE_SHIPMENT_REQUEST_ITEM_ID`, `SOURCE_WAYBILL_ACCIDENT_ID`, `CORRECTED_STATUS_HIST_ID` (FK), `SOURCE_TRACKING_EVENT_ID`, `SOURCE_ORDER_RECORD_ID`, `BATCH_RUN_ID` (값 참조) (DC-143 A, DC-144 A)'],
  check=['`SHIPMENT_REQUEST_ID`와 `SHIPMENT_ID` 중 정확히 하나만 NOT NULL (선행 6)',
-        '전·후 상태 값: 요청 대상이면 출고 요청 상태 값, 출고 대상이면 출고 상태 값 (`BEFORE_STATUS_CD`가 NULL이면 통과)'])
+        '전·후 상태 값: 요청 대상이면 출고 요청 상태 값, 출고 대상이면 출고 상태 값 (`BEFORE_STATUS_CD`가 NULL이면 통과)',
+        ('사건 유형 (DC-140 A): 최초 생성 ⇔ `BEFORE_STATUS_CD` NULL. 상태 전이이면 전 상태 NOT NULL이고 전 ≠ 후. 보류 적용·해제, 출발 전 취소 요청·철회이면 전 = 후 (NULL이면 막음). '
+         '보류 사건은 `SHIPMENT_REQUEST_ID` NOT NULL, 출발 전 취소 사건은 `SHIPMENT_ID` NOT NULL'),
+        ('보류 (DC-142 A): 보류 적용 ⇔ `SHIPMENT_HOLD_REASON_CD` NOT NULL. 보류 해제 ⇔ `RELEASED_STATUS_HIST_ID`, `HOLD_RELEASE_REASON_CD` 둘 다 NOT NULL. '
+         '보류 적용·해제 ⇔ `AFTER_ACTIVE_HOLD_CNT` NOT NULL'),
+        '정정 (DC-144 A): 정정 ⇔ `CORRECTED_STATUS_HIST_ID`, `STATUS_CORRECTION_TYPE_CD` 둘 다 NOT NULL',
+        ('원인 (DC-143 A): 출고 대상이면 `SOURCE_SHIPMENT_ID` NULL. `SOURCE_TRACKING_EVENT_ID`가 NOT NULL이면 `SOURCE_WAYBILL_ID` NOT NULL. '
+         '`OUT_OF_STOCK_PROCESS_KEY_VAL`이 NOT NULL이면 `SOURCE_SHIPMENT_REQUEST_ITEM_ID` NOT NULL'),
+        ('판정 수량 (DC-146 A): 출고 대상이면 요청 수량 2개 NULL, 요청 대상이면 운송장 수 4개 NULL. 운송장 수 4개는 모두 NULL이거나 모두 NOT NULL이고, '
+         '배송 완료 + 반송 완료 + 분실 <= 유효')])
 
 # =========================================================== 회수 (DC-84 재확인 B~DC-95 A, 2026-12-03, 모두 2차)
 # 2-1 B(출고·회수를 같은 테이블에 구분 코드로)를 DC-84 재확인 B로 바꿔 회수를 따로 둔다. 출고 쪽과 같은 모양 5단계(DC-85 A)에
@@ -1074,10 +1149,12 @@ table(t='DLV_PICKUP_WAYBILL_ACCIDENT', ko='회수 배송 사고 (회수 운송�
  check=['출고 배송 사고와 같은 4개: 일부 멸실·훼손이면 통지 기한 NOT NULL, 서류 제출 일시가 있으면 우선 배상 기한 NOT NULL, 받은 금액·일시는 함께, 배상 거절이면 거절 사유 NOT NULL'])
 
 table(t='DLV_PICKUP_STATUS_HIST', ko='회수 요청·회수 접수 상태 이력', en='Pickup Request and Pickup Status History',
- desc='회수 요청과 회수 접수의 상태가 바뀔 때마다 1행. 출고 쪽 상태 이력(1차)을 고치지 않고 회수 쪽을 따로 둔다 (DC-90 A). 회수 운송장 상태는 회수 추적 이벤트가 이력이다.',
- basis='T-1 C, DC-28 A, DC-90 A, 선행 6, 선행 8',
+ desc=('회수 요청과 회수 접수의 상태 전이와 정정마다 1행. 출고 쪽 상태 이력(1차)을 고치지 않고 회수 쪽을 따로 둔다 (DC-90 A). 회수 운송장 상태는 회수 추적 이벤트가 이력이다. '
+       '출고 쪽과 같은 모양이고 보류와 판정 수량 사본만 없다 (회수에 없는 개념, DC-147 A). `CHANGED_AT`은 실제 업무 시각, `CREATED_AT`은 DB 기록 시각이다.'),
+ basis='T-1 C, DC-28 A, DC-90 A, DC-147 A, 선행 6, 선행 8',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete='삭제하지 않음 (이력). 대상 행을 지우는 배치가 먼저 이 행들을 지운다', part='없음 (DC-99 B, DC-28 A 변경). 대상 행을 지우는 배치가 먼저 이 행들을 행 단위로 지우므로 파티션 이득이 없고, '
+ delete=('삭제하지 않음 (이력). 대상 행을 지우는 배치가 먼저 이 행들을 지운다. 회수 접수·회수 운송장·회수 배송 사고를 지우기 전에 그 행을 원인으로 가리키는 이력 행도 먼저 지운다'),
+ part='없음 (DC-99 B, DC-28 A 변경). 대상 행을 지우는 배치가 먼저 이 행들을 행 단위로 지우므로 파티션 이득이 없고, '
        'MySQL 파티션 테이블은 FK를 걸 수 없어 FK를 지키려고 파티션을 두지 않는다 (MY-7 A 예외, 회원 C-235 B와 같음)',
  keep='대상 회수 요청·회수 접수와 같다',
  cols=[
@@ -1085,19 +1162,45 @@ table(t='DLV_PICKUP_STATUS_HIST', ko='회수 요청·회수 접수 상태 이력
   ('PICKUP_STATUS_HIST_ID','회수 상태 이력 고유 식별 번호','Pickup Status History Unique Identifier',ID,'N','','PK',''),
  ]),
  ('대상', [
-  fk('PICKUP_REQUEST_ID','대상 회수 요청 식별 번호','Target Pickup Request Identifier','DLV_PICKUP_REQUEST','Y','','대상 둘 중 정확히 하나 (CK, 선행 6).'),
-  fk('PICKUP_ID','대상 회수 접수 식별 번호','Target Pickup Identifier','DLV_PICKUP','Y'),
+  fk('PICKUP_REQUEST_ID','대상 회수 요청 식별 번호','Target Pickup Request Identifier','DLV_PICKUP_REQUEST','Y','UK1','대상 둘 중 정확히 하나 (CK, 선행 6).'),
+  fk('PICKUP_ID','대상 회수 접수 식별 번호','Target Pickup Identifier','DLV_PICKUP','Y','UK2'),
+  ('TARGET_ROW_VER','반영 직후 대상 행 버전','Target Row Version After Change','BIGINT','N','','UK1, UK2, CK (>= 0)',
+   '대상 회수 요청 또는 회수 접수의 `ROW_VER`를 같은 트랜잭션에서 올린 직후 값. 최초 생성 행은 0 (DC-147 A, DC-141 A와 같음).'),
  ]),
  ('변경', [
-  ('BEFORE_STATUS_CD','바뀌기 전 상태 코드','Before Status Code','VARCHAR(30)','Y','','CK (테이블 수준)','처음 생성이면 NULL. 대상이 요청이면 회수 요청 상태, 접수이면 회수 접수 상태의 값이다.'),
-  ('AFTER_STATUS_CD','바뀐 뒤 상태 코드','After Status Code','VARCHAR(30)','N','','CK (테이블 수준)',''),
-  ('CHANGED_AT','상태 변경 일시','Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+  cd('HISTORY_EVENT_TYPE_CD','이력 사건 유형 코드','History Event Type Code',n=30,
+     desc='출고 쪽 값 목록을 함께 쓰고 최초 생성, 상태 전이, 정정 3값만 허용한다 (CK, DC-147 A).'),
+  ('BEFORE_STATUS_CD','바뀌기 전 상태 코드','Before Status Code','VARCHAR(30)','Y','','CK (테이블 수준)','최초 생성이면 NULL. 대상이 요청이면 회수 요청 상태, 접수이면 회수 접수 상태의 값이다.'),
+  ('AFTER_STATUS_CD','바뀐 뒤 상태 코드','After Status Code','VARCHAR(30)','N','','CK (테이블 수준)','시각만 고친 정정은 전 상태와 같다.'),
+  cd('PICKUP_STATUS_CHANGE_REASON_CD','회수 상태 처리 사유 코드','Pickup Status Change Reason Code',n=30,
+     desc='이 행이 생긴 이유 (DC-147 A). 기타·관리자 처리이면 `CHANGE_REASON_DESC` 필수 (애플리케이션 검사).'),
+  ('CHANGED_AT','상태 변경 일시 (실제 업무 시각)','Status Changed At (Business Time)',TS,'N','CURRENT_TIMESTAMP(6)','',
+   '실제로 일이 일어난 시각. 기록 시각은 `CREATED_AT`이다 (DC-147 A, DC-144 A와 같음).'),
   ('CHANGE_REASON_DESC','상태 변경 사유','Status Change Reason','VARCHAR(167)','Y','','','관리자가 바꾸면 필수 (애플리케이션 검사).'),
  ]),
+ ('원인', [
+  fk('SOURCE_PICKUP_ID','원인 회수 접수 식별 번호','Causing Pickup Identifier','DLV_PICKUP','Y','',
+     '요청 대상 행에서 그 요청을 바꾼 회수 접수 (예: 창고 도착으로 회수 완료). 접수 대상 행이면 NULL (CK, DC-147 A).'),
+  fk('SOURCE_PICKUP_WAYBILL_ID','원인 회수 운송장 식별 번호','Causing Pickup Waybill Identifier','DLV_PICKUP_WAYBILL','Y','',''),
+  ref('SOURCE_PICKUP_TRACKING_EVENT_ID','원인 회수 추적 이벤트 식별 번호','Causing Pickup Tracking Event Identifier',
+      desc='값 참조 (파티션 테이블, MY-7). NOT NULL이면 `SOURCE_PICKUP_WAYBILL_ID` NOT NULL (CK, DC-147 A).'),
+  fk('SOURCE_PICKUP_WAYBILL_ACCIDENT_ID','원인 회수 배송 사고 식별 번호','Causing Pickup Waybill Accident Identifier','DLV_PICKUP_WAYBILL_ACCIDENT','Y','',''),
+  ref('BATCH_RUN_ID','원인 배치 실행 식별 번호','Causing Batch Run Identifier',desc='값 참조 (BAT) (DC-147 A).'),
+ ]),
+ ('정정', [
+  fk('CORRECTED_PICKUP_STATUS_HIST_ID','정정 대상 회수 상태 이력 식별 번호','Corrected Pickup Status History Identifier','DLV_PICKUP_STATUS_HIST','Y','',
+     '정정 행이 가리키는 원래 이력 행 (자기 참조, `ON DELETE` 없음). 원래 행은 고치지 않는다 (DC-147 A).'),
+  cd('STATUS_CORRECTION_TYPE_CD','정정 유형 코드','Status Correction Type Code','Y',n=30,desc='정정 행에서만 NOT NULL (CK). 출고 쪽과 같은 값 목록 (DC-147 A).'),
+ ]),
  ],
- idx=['IX (`PICKUP_REQUEST_ID`, `CHANGED_AT`), (`PICKUP_ID`, `CHANGED_AT`) (FK)'],
+ idx=['UK1 (`PICKUP_REQUEST_ID`, `TARGET_ROW_VER`), UK2 (`PICKUP_ID`, `TARGET_ROW_VER`) (DC-147 A)',
+      'IX (`PICKUP_REQUEST_ID`, `CHANGED_AT`), (`PICKUP_ID`, `CHANGED_AT`) (FK)',
+      'IX `SOURCE_PICKUP_ID`, `SOURCE_PICKUP_WAYBILL_ID`, `SOURCE_PICKUP_WAYBILL_ACCIDENT_ID`, `CORRECTED_PICKUP_STATUS_HIST_ID` (FK), `SOURCE_PICKUP_TRACKING_EVENT_ID`, `BATCH_RUN_ID` (값 참조)'],
  check=['`PICKUP_REQUEST_ID`와 `PICKUP_ID` 중 정확히 하나만 NOT NULL (선행 6)',
-        '전·후 상태 값: 요청 대상이면 회수 요청 상태 값, 접수 대상이면 회수 접수 상태 값 (`BEFORE_STATUS_CD`가 NULL이면 통과)'])
+        '전·후 상태 값: 요청 대상이면 회수 요청 상태 값, 접수 대상이면 회수 접수 상태 값 (`BEFORE_STATUS_CD`가 NULL이면 통과)',
+        ('사건 유형 (DC-147 A): 최초 생성·상태 전이·정정만. 최초 생성 ⇔ `BEFORE_STATUS_CD` NULL. 상태 전이이면 전 상태 NOT NULL이고 전 ≠ 후. '
+         '정정 ⇔ `CORRECTED_PICKUP_STATUS_HIST_ID`, `STATUS_CORRECTION_TYPE_CD` 둘 다 NOT NULL'),
+        ('원인: 접수 대상이면 `SOURCE_PICKUP_ID` NULL. `SOURCE_PICKUP_TRACKING_EVENT_ID`가 NOT NULL이면 `SOURCE_PICKUP_WAYBILL_ID` NOT NULL')])
 
 # =========================================================== 9. 운임표
 table(t='DLV_COURIER_RATE', ko='택배사 운임표 (택배사에 내는 계약 단가)', en='Courier Rate',
@@ -1254,6 +1357,56 @@ CODES = {
    ('PRE_ORDER','예약 상품','Pre-Order','출고 예정일 (상품 PC-42 B)'),
    ('GIFT','선물 수락','Gift Acceptance','수락일 + 3영업일 (주문 8-4 A)'),
    ('OTHER','기타','Other','')),
+ 'HISTORY_EVENT_TYPE_CD': vals(
+   ('CREATED','최초 생성','Created','전 상태 NULL'),
+   ('STATUS_CHANGED','상태 전이','Status Changed','전 ≠ 후'),
+   ('HOLD_APPLIED','보류 적용','Hold Applied','출고 요청 대상만. 이 행이 보류 1건 (DC-142 A)'),
+   ('HOLD_RELEASED','보류 해제','Hold Released','출고 요청 대상만. 해제한 보류 적용 행을 가리킨다'),
+   ('DISPATCH_CANCEL_REQUESTED','출발 전 취소 요청','Dispatch Cancel Requested','출고 대상만. 확정은 상태 전이(출발 전 취소) (DC-115 A)'),
+   ('DISPATCH_CANCEL_WITHDRAWN','출발 전 취소 요청 철회','Dispatch Cancel Withdrawn','출고 대상만. 이미 떠나 취소하지 못해 요청을 비움'),
+   ('CORRECTION','정정','Correction','원래 이력 행을 가리킨다. 회수 상태 이력은 최초 생성·상태 전이·정정만 (DC-147 A)')),
+ 'STATUS_CHANGE_REASON_CD': vals(
+   ('REQUEST_CREATED','요청 생성','Request Created','출고 요청'),
+   ('AVAILABLE_DATE_REACHED','출고 가능일 도래','Available Date Reached','출고 요청'),
+   ('PICKUP_ARRIVED','선행 회수 도착','Preceding Pickup Arrived','출고 요청 (DC-58 A)'),
+   ('STOCK_SECURED','재고 확보','Stock Secured','출고 요청'),
+   ('WAREHOUSE_RELEASED','창고 작업 지시','Warehouse Released','출고 요청'),
+   ('SHIPPED','출고','Shipped','출고 요청. 묶인 출고가 창고를 출발해 일부 출고·출고 완료'),
+   ('OUT_OF_STOCK','결품','Out of Stock','출고 요청 (DC-50 A, DC-107 A)'),
+   ('ORDER_CANCELED','주문 취소','Order Canceled','출고 요청'),
+   ('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn','출고 요청'),
+   ('RESHIP_WITHDRAWN','재발송 철회','Reshipment Withdrawn','출고 요청 (DC-110 B)'),
+   ('INVOICE_ISSUED','송장 발급','Invoice Issued','출고 (출발 대기로 생성)'),
+   ('DISPATCHED','창고 출발','Dispatched','출고'),
+   ('COURIER_EVENT_APPLIED','택배사 이벤트 반영','Courier Event Applied','출고'),
+   ('DISPATCH_CANCELED','출발 전 취소','Dispatch Canceled','출고. 취소 요청·철회·확정 행 (DC-115 A)'),
+   ('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출고 (DC-119 A)'),
+   ('ACCIDENT_RESULT','사고 조사 결과','Accident Result','출고'),
+   ('HOLD_CHANGED','보류 변경','Hold Changed','출고 요청. 보류 적용·해제 행. 사유는 보류 사유·해제 사유 컬럼 (반영 때 보충)'),
+   ('ADMIN_ACTION','관리자 처리','Admin Action','설명 필수'),
+   ('CORRECTION','정정','Correction',''),
+   ('OTHER','기타','Other','설명 필수')),
+ 'HOLD_RELEASE_REASON_CD': vals(
+   ('REVIEW_CLEARED','확인 완료','Review Cleared','주문 보류 해제 사유와 같다 (주문 OC-124 C)'),
+   ('CUSTOMER_WITHDRAWN','고객 요청 철회','Customer Withdrawn',''),
+   ('ORDER_CLOSED','주문 종료로 자동 해제','Order Closed',''),
+   ('OTHER','기타','Other','설명 필수')),
+ 'STATUS_CORRECTION_TYPE_CD': vals(
+   ('ADMIN_ENTRY_ERROR','관리자 입력 오류','Admin Entry Error',''),
+   ('SYSTEM_ERROR','시스템·연동 오반영','System Error',''),
+   ('OTHER','기타','Other','설명 필수')),
+ 'PICKUP_STATUS_CHANGE_REASON_CD': vals(
+   ('PICKUP_REQUEST_CREATED','요청 생성','Pickup Request Created','회수 요청'),
+   ('PICKUP_BOOKED','회수 접수','Pickup Booked',''),
+   ('VISIT_FAILED','방문 실패','Visit Failed',''),
+   ('PICKUP_REBOOKED','재접수','Pickup Rebooked','DC-22 A'),
+   ('PICKUP_DEPARTED','회수 출발','Pickup Departed','집화'),
+   ('WAREHOUSE_ARRIVED','창고 도착','Warehouse Arrived','반환받은 날 (DC-21 A)'),
+   ('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn',''),
+   ('ACCIDENT_RESULT','사고 조사 결과','Accident Result',''),
+   ('ADMIN_ACTION','관리자 처리','Admin Action','설명 필수'),
+   ('CORRECTION','정정','Correction',''),
+   ('OTHER','기타','Other','설명 필수')),
  'SHIPMENT_HOLD_REASON_CD': vals(
    ('PAYMENT_EXCEPTION','결제 예외','Payment Exception','결제 예외 수동 처리 대상 (결제 PYC-58)'),
    ('CANCEL_REQUESTED','취소 접수','Cancel Requested','고객 취소 요청 처리 중'),
@@ -1392,7 +1545,7 @@ CODES['DELIVERY_FAILURE_REASON_CD'] = vals(('RECIPIENT_ABSENT','수령인 부재
    ('ADDRESS_UNCLEAR','주소 확인 필요','Address Unclear','운송장 예외 수동 처리(배송지 확인 필요)로 올림'),('ACCESS_UNAVAILABLE','출입 불가','Access Unavailable','공동현관 출입 방법 확인'),
    ('RECIPIENT_REFUSED','수령 거절','Recipient Refused','반송으로 이어질 수 있음'),('OTHER','기타','Other',''))
 CODES['PICKUP_FAIL_REASON_CD'] = CODES['LAST_PICKUP_FAIL_REASON_CD']  # 회수 추적 이벤트 실패 사유: 회수 접수 마지막 실패 사유 재사용 (DC-139 A)
-REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'LAST_CANCEL_REASON_CD': 'SHIPMENT_REQUEST_CANCEL_REASON_CD (배송)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)', 'PREVIOUS_WAYBILL_STATUS_CD': 'WAYBILL_STATUS_CD (배송)', 'PREVIOUS_PICKUP_WAYBILL_STATUS_CD': 'PICKUP_WAYBILL_STATUS_CD (배송)', 'PICKUP_FAIL_REASON_CD': 'LAST_PICKUP_FAIL_REASON_CD (배송)'}
+REUSE = {'HOLD_RELEASE_REASON_CD': 'HOLD_RELEASE_REASON_CD (주문)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'LAST_CANCEL_REASON_CD': 'SHIPMENT_REQUEST_CANCEL_REASON_CD (배송)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)', 'PREVIOUS_WAYBILL_STATUS_CD': 'WAYBILL_STATUS_CD (배송)', 'PREVIOUS_PICKUP_WAYBILL_STATUS_CD': 'PICKUP_WAYBILL_STATUS_CD (배송)', 'PICKUP_FAIL_REASON_CD': 'LAST_PICKUP_FAIL_REASON_CD (배송)'}
 REUSE_NO_ROWS = {}
 # 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 접고 참조 행을 둔다 (결제 PYC-86 A, 지시 규칙 4). 재사용 그룹도 접는다.
 SAME_NAME_FOLD = True
@@ -1446,7 +1599,7 @@ PHASE = {t: '1차' for t in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM'
 # 1차 테이블 안에서 부모가 2차 이후인 FK: 1차-6 A대로 컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수.
 # 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서 늘 NULL이라(운임 4개 모두 NULL, 도서산간 주문은 막음) "1차 생성 (2차 사용, FK 2차)".
 # 창고 FK는 `WMS_WAREHOUSE`가 1차라 FK도 1차다 (DC-66 A). 비판매 품목 FK(WMS)는 "FK 예정"이라 따로 표시하지 않는다. 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
-PHASE_COL = {('DLV_WAYBILL', 'DELIVERY_EVIDENCE_PROOF_REF_VAL'): '1차 생성 (2차 사용)', ('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',
+PHASE_COL = {('DLV_STATUS_HIST', 'SOURCE_TRACKING_EVENT_ID'): '1차 생성 (2차 사용)', ('DLV_STATUS_HIST', 'SOURCE_ORDER_RECORD_ID'): '1차 생성 (2차 사용)', ('DLV_STATUS_HIST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 생성 (2차 사용, FK 2차)', ('DLV_WAYBILL', 'DELIVERY_EVIDENCE_PROOF_REF_VAL'): '1차 생성 (2차 사용)', ('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',
              ('DLV_SHIPMENT_REQUEST', 'PRECEDING_PICKUP_REQUEST_ID'): '1차 (FK 2차)',  # DC-92 A
              ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차 생성 (2차 사용, FK 2차)',
              ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차 생성 (2차 사용, FK 2차)',

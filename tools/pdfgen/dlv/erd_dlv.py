@@ -109,6 +109,12 @@ ROUTE = {
     ('DLV_PICKUP_REQUEST_ITEM', 'PRD_SKU'): ([(-380, 1669), (-380, 749)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_PICKUP', 'DLV_REMOTE_AREA_POSTCODE'): ([(1900, 1465), (1900, 349)], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_PICKUP_WAYBILL', 'DLV_COURIER_RATE'): ([(1880, 1642), (1880, 560)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.75;'),
+    # 상태 이력 원인·자기 참조 (DC-142~DC-147, 2026-12-04): 요청 상품은 출고 요청 상자 아래로 돌고, 사고는 운송장 오른쪽 여백으로 내려간다. 자기 참조는 위 고리
+    ('DLV_STATUS_HIST', 'DLV_SHIPMENT_REQUEST_ITEM'): ([(892, 650), (592, 650)], 'exitX=0.1;exitY=1;entryX=0.85;entryY=0;', (0.2, -10)),
+    ('DLV_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'): ([(1920, 366), (1920, 975)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
+    ('DLV_STATUS_HIST', 'DLV_STATUS_HIST'): ([(1148, 290), (1230, 290), (1230, 349)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
+    ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([(1920, 1286), (1920, 1894)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
+    ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST'): ([(1148, 1210), (1230, 1210), (1230, 1269)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     ('DLV_PICKUP_WAYBILL', 'SYS_EXTERNAL_VENDOR'): ([(1860, 1660), (1860, 1120), (2900, 1120), (2900, 545)], 'exitX=1;exitY=0.4;entryX=1;entryY=0.5;'),
 }
 def pts(ch, p, col=None):

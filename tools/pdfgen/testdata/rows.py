@@ -1094,10 +1094,11 @@ def _dsr(**kw):
 R['DLV_SHIPMENT_REQUEST'] = [
  _dsr(REQUEST_REASON_CD='ORDER', SHIPMENT_REQUEST_KEY_VAL='ORDER:1:1', ORDER_ID=1, SHIPMENT_REQUEST_STATUS_CD='SHIPPED',
       REQUESTED_AT='2026-11-10 15:00:00', STATUS_CHANGED_AT='2026-11-11 17:20:00', WAREHOUSE_RELEASED_AT='2026-11-11 09:00:00', REQUEST_COMPLETED_AT='2026-11-11 17:20:00',
-      DEADLINE_BASE_DT='2026-11-10', LEGAL_SHIP_DEADLINE_DT='2026-11-13', SHIP_DUE_DT='2026-11-13', ROW_VER=2, CREATED_AT='2026-11-10 15:00:00'),
+      DEADLINE_BASE_DT='2026-11-10', LEGAL_SHIP_DEADLINE_DT='2026-11-13', SHIP_DUE_DT='2026-11-13', ACTIVE_HOLD_CNT=0, ROW_VER=2, CREATED_AT='2026-11-10 15:00:00'),
  _dsr(REQUEST_REASON_CD='ORDER', SHIPMENT_REQUEST_KEY_VAL='ORDER:2:1', ORDER_ID=2, SHIPMENT_REQUEST_STATUS_CD='SHIPPED',
       REQUESTED_AT='2026-11-12 18:30:00', STATUS_CHANGED_AT='2026-11-13 16:00:00', WAREHOUSE_RELEASED_AT='2026-11-13 09:00:00', REQUEST_COMPLETED_AT='2026-11-13 16:00:00',
-      DEADLINE_BASE_DT='2026-11-12', LEGAL_SHIP_DEADLINE_DT='2026-11-17', SHIP_DUE_DT='2026-11-17', ROW_VER=2, CREATED_AT='2026-11-12 18:30:00'),
+      DEADLINE_BASE_DT='2026-11-12', LEGAL_SHIP_DEADLINE_DT='2026-11-17', SHIP_DUE_DT='2026-11-17',
+      SHIPMENT_HOLD_REASON_CD='ADDRESS_CHECK', HELD_AT='2026-11-12 19:00:00', HOLD_RELEASED_AT='2026-11-13 08:30:00', ACTIVE_HOLD_CNT=0, ROW_VER=4, CREATED_AT='2026-11-12 18:30:00'),
 ]
 R['DLV_SHIPMENT_REQUEST_ITEM'] = [
  dict(SHIPMENT_REQUEST_ID=1, REQUEST_REASON_CD='ORDER', ORDER_ITEM_ID=1, TARGET_TYPE_CD='ORDER_ITEM', SKU_ID=1, REQUEST_QTY=1, SHIPPED_QTY=1, OUT_OF_STOCK_QTY=0, CANCELED_QTY=0),
@@ -1112,12 +1113,12 @@ _d_addr1 = dict(RECIPIENT_NM='김지은', RECIPIENT_MOBILE_PHONE_NUMBER_ENC=E('0
                 LOT_NUMBER_ADDR='서울특별시 강남구 역삼동 737', DETAIL_ADDRESS_ENC=E('1203동 801호'), DELIVERY_PLACE_CD='DOOR', REMOTE_AREA_CD='NONE')
 R['DLV_SHIPMENT'] = [
  dict(_d_addr1, SHIPMENT_NO='20261111-000001', SHIPMENT_STATUS_CD='DELIVERED', SHIPPED_AT='2026-11-11 17:20:00',
-      DELIVERED_AT='2026-11-12 13:40:00', DELIVERY_REQUEST_ENC=E('부재 시 문 앞에 놓아 주세요'), WAREHOUSE_ID=1, ROW_VER=2,
+      DELIVERED_AT='2026-11-12 13:40:00', DELIVERY_REQUEST_ENC=E('부재 시 문 앞에 놓아 주세요'), WAREHOUSE_ID=1, ROW_VER=3,
       PII_RETENTION_REASON_CD='ORDER_TRANSACTION', PII_RETENTION_BASE_DT='2026-11-20', PII_RETENTION_END_DT='2031-11-20',
       CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='WMS', CREATED_AT='2026-11-11 16:50:00'),
  dict(SHIPMENT_NO='20261113-000001', SHIPMENT_STATUS_CD='IN_TRANSIT', SHIPPED_AT='2026-11-13 16:00:00',
       RECIPIENT_NM='최민호', RECIPIENT_MOBILE_PHONE_NUMBER_ENC=E('010-3030-7070'), POSTAL_CODE_VAL='48058', ROAD_ADDR='부산광역시 해운대구 센텀중앙로 79',
-      DETAIL_ADDRESS_ENC=E('202호'), DELIVERY_PLACE_CD='PARCEL_LOCKER', REMOTE_AREA_CD='NONE', WAREHOUSE_ID=1, ROW_VER=1,
+      DETAIL_ADDRESS_ENC=E('202호'), DELIVERY_PLACE_CD='PARCEL_LOCKER', REMOTE_AREA_CD='NONE', WAREHOUSE_ID=1, ROW_VER=2,
       PII_RETENTION_REASON_CD='ORDER_TRANSACTION', CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='WMS', CREATED_AT='2026-11-13 15:40:00'),
 ]
 for _r, _st, _cl, _dv in zip(R['DLV_SHIPMENT'], ['2026-11-12 13:40:00', '2026-11-14 03:00:00'], ['2026-11-12 13:40:00', None], [1, 0]):  # DC-115~DC-121
@@ -1173,23 +1174,34 @@ R['DLV_TRACKING_EVENT'] = [
 R['DLV_WAYBILL_ACCIDENT'] = [dict(WAYBILL_ID=2, ACCIDENT_TYPE_CD='DELAY', ACCIDENT_STATUS_CD='COURIER_NOTIFIED', DETECTED_BY_CD='CUSTOMER_REPORT',
      DETECTED_AT='2026-11-18 10:00:00', ACCIDENT_DESC='11-14 옥천 허브 간선 하차 뒤 추적이 멈춤. 고객센터 문의로 확인', COURIER_NOTIFIED_AT='2026-11-18 11:00:00',
      LIABILITY_EXPIRY_DT='2027-11-16', CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-11-18 10:00:00')]
-def _dh(req=None, ship=None, before=None, after=None, at=None, by_type='SYSTEM', by='DLV', **kw):
-    return dict(SHIPMENT_REQUEST_ID=req, SHIPMENT_ID=ship, BEFORE_STATUS_CD=before, AFTER_STATUS_CD=after, CHANGED_AT=at,
-                CREATED_BY_TYPE_CD=by_type, CREATED_BY=by, CREATED_AT=at, **kw)
+def _dh(req=None, ship=None, before=None, after=None, at=None, by_type='SYSTEM', by='DLV', ev='STATUS_CHANGED', why=None, ver=0, qty=None, cnt=None, **kw):
+    d = dict(SHIPMENT_REQUEST_ID=req, SHIPMENT_ID=ship, TARGET_ROW_VER=ver, HISTORY_EVENT_TYPE_CD=ev, BEFORE_STATUS_CD=before, AFTER_STATUS_CD=after,
+             STATUS_CHANGE_REASON_CD=why, CHANGED_AT=at, CREATED_BY_TYPE_CD=by_type, CREATED_BY=by, CREATED_AT=at, **kw)
+    if qty: d.update(AFTER_REQUEST_SHIPPED_QTY=qty[0], AFTER_REQUEST_REMAINING_QTY=qty[1])  # DC-146 A
+    if cnt: d.update(zip(('AFTER_VALID_WAYBILL_CNT', 'AFTER_DELIVERED_WAYBILL_CNT', 'AFTER_RETURNED_WAYBILL_CNT', 'AFTER_LOST_WAYBILL_CNT'), cnt))
+    return d
+# DC-140~DC-146: 사건 유형·처리 사유, 반영 직후 행 버전, 원인, 판정 수량. 요청 2는 배송지 확인 보류 적용(ID 9)·해제(ID 10) 예시 (DC-142 A)
 R['DLV_STATUS_HIST'] = [
- _dh(req=1, after='READY', at='2026-11-10 15:00:00', by_type='BATCH', by='DLV_REQUEST'),
- _dh(req=1, before='READY', after='WAREHOUSE_WORKING', at='2026-11-11 09:00:00', by='WMS'),
- _dh(req=1, before='WAREHOUSE_WORKING', after='SHIPPED', at='2026-11-11 17:20:00', by='WMS'),
- _dh(ship=1, after='AWAITING_DISPATCH', at='2026-11-11 16:50:00', by='WMS'),
- _dh(ship=1, before='AWAITING_DISPATCH', after='SHIPPED', at='2026-11-11 17:20:00', by='WMS'),
- _dh(ship=1, before='SHIPPED', after='IN_TRANSIT', at='2026-11-11 18:00:40', by='DLV_TRACKING'),
- _dh(ship=1, before='IN_TRANSIT', after='DELIVERED', at='2026-11-12 13:40:50', by='DLV_TRACKING'),
- _dh(req=2, after='READY', at='2026-11-12 18:30:00', by_type='BATCH', by='DLV_REQUEST'),
- _dh(req=2, before='READY', after='WAREHOUSE_WORKING', at='2026-11-13 09:00:00', by='WMS'),
- _dh(req=2, before='WAREHOUSE_WORKING', after='SHIPPED', at='2026-11-13 16:00:00', by='WMS'),
- _dh(ship=2, after='AWAITING_DISPATCH', at='2026-11-13 15:40:00', by='WMS'),
- _dh(ship=2, before='AWAITING_DISPATCH', after='SHIPPED', at='2026-11-13 16:00:00', by='WMS'),
- _dh(ship=2, before='SHIPPED', after='IN_TRANSIT', at='2026-11-13 18:00:35', by='DLV_TRACKING'),
+ _dh(req=1, after='READY', at='2026-11-10 15:00:00', by_type='BATCH', by='DLV_REQUEST', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 3)),
+ _dh(req=1, before='READY', after='WAREHOUSE_WORKING', at='2026-11-11 09:00:00', by='WMS', why='WAREHOUSE_RELEASED', ver=1, qty=(0, 3)),
+ _dh(req=1, before='WAREHOUSE_WORKING', after='SHIPPED', at='2026-11-11 17:20:00', by='WMS', why='SHIPPED', ver=2, qty=(3, 0), SOURCE_SHIPMENT_ID=1),
+ _dh(ship=1, after='AWAITING_DISPATCH', at='2026-11-11 16:50:00', by='WMS', ev='CREATED', why='INVOICE_ISSUED', ver=0, cnt=(1, 0, 0, 0)),
+ _dh(ship=1, before='AWAITING_DISPATCH', after='SHIPPED', at='2026-11-11 17:20:00', by='WMS', why='DISPATCHED', ver=1, cnt=(1, 0, 0, 0)),
+ _dh(ship=1, before='SHIPPED', after='IN_TRANSIT', at='2026-11-11 18:00:40', by='DLV_TRACKING', why='COURIER_EVENT_APPLIED', ver=2, cnt=(1, 0, 0, 0),
+     SOURCE_WAYBILL_ID=1, SOURCE_TRACKING_EVENT_ID=1),
+ _dh(ship=1, before='IN_TRANSIT', after='DELIVERED', at='2026-11-12 13:40:50', by='DLV_TRACKING', why='COURIER_EVENT_APPLIED', ver=3, cnt=(1, 1, 0, 0),
+     SOURCE_WAYBILL_ID=1, SOURCE_TRACKING_EVENT_ID=4),
+ _dh(req=2, after='READY', at='2026-11-12 18:30:00', by_type='BATCH', by='DLV_REQUEST', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 1)),
+ _dh(req=2, before='READY', after='READY', at='2026-11-12 19:00:00', by_type='ADMIN', by='7', ev='HOLD_APPLIED', why='HOLD_CHANGED', ver=1,
+     SHIPMENT_HOLD_REASON_CD='ADDRESS_CHECK', AFTER_ACTIVE_HOLD_CNT=1, CHANGE_REASON_DESC='상세 주소 동·호수 누락 의심, 고객 확인 요청'),
+ _dh(req=2, before='READY', after='READY', at='2026-11-13 08:30:00', by_type='ADMIN', by='7', ev='HOLD_RELEASED', why='HOLD_CHANGED', ver=2,
+     RELEASED_STATUS_HIST_ID=9, HOLD_RELEASE_REASON_CD='REVIEW_CLEARED', AFTER_ACTIVE_HOLD_CNT=0, CHANGE_REASON_DESC='고객 통화로 주소 확인'),
+ _dh(req=2, before='READY', after='WAREHOUSE_WORKING', at='2026-11-13 09:00:00', by='WMS', why='WAREHOUSE_RELEASED', ver=3, qty=(0, 1)),
+ _dh(req=2, before='WAREHOUSE_WORKING', after='SHIPPED', at='2026-11-13 16:00:00', by='WMS', why='SHIPPED', ver=4, qty=(1, 0), SOURCE_SHIPMENT_ID=2),
+ _dh(ship=2, after='AWAITING_DISPATCH', at='2026-11-13 15:40:00', by='WMS', ev='CREATED', why='INVOICE_ISSUED', ver=0, cnt=(1, 0, 0, 0)),
+ _dh(ship=2, before='AWAITING_DISPATCH', after='SHIPPED', at='2026-11-13 16:00:00', by='WMS', why='DISPATCHED', ver=1, cnt=(1, 0, 0, 0)),
+ _dh(ship=2, before='SHIPPED', after='IN_TRANSIT', at='2026-11-13 18:00:35', by='DLV_TRACKING', why='COURIER_EVENT_APPLIED', ver=2, cnt=(1, 0, 0, 0),
+     SOURCE_WAYBILL_ID=2, SOURCE_TRACKING_EVENT_ID=5),
 ]
 def _cl(api, result, at, ms, **kw):
     return dict(EXTERNAL_VENDOR_ID=_COURIER, COURIER_API_TYPE_CD=api, API_CALL_RESULT_CD=result, REQUESTED_AT=at, ELAPSED_MILLISECOND_CNT=ms,
@@ -1226,16 +1238,19 @@ R['DLV_PICKUP_TRACKING_EVENT'] = [dict(PICKUP_WAYBILL_ID=1, EVENT_DEDUP_KEY_VAL=
  for c, st, at, loc, rv, pv, lc in [('11', 'PICKED_UP', '2026-11-17 11:00:00', '강남역삼 영업소', '2026-11-17 11:00:40', 'INVOICE_ISSUED', 'B0105'),
                            ('41', 'IN_TRANSIT', '2026-11-18 03:00:00', '옥천 허브', '2026-11-18 03:00:30', 'PICKED_UP', 'H0301'),
                            ('91', 'DELIVERED', '2026-11-19 14:00:00', '이천물류센터', '2026-11-19 14:00:45', 'IN_TRANSIT', 'B1201')]]
-def _ph(req=None, pk=None, before=None, after=None, at=None, by='DLV'):
-    return dict(PICKUP_REQUEST_ID=req, PICKUP_ID=pk, BEFORE_STATUS_CD=before, AFTER_STATUS_CD=after, CHANGED_AT=at, CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY=by, CREATED_AT=at)
-R['DLV_PICKUP_STATUS_HIST'] = [
- _ph(req=1, after='PICKUP_READY', at='2026-11-16 10:00:00', by='CLM_RETURN'),
- _ph(req=1, before='PICKUP_READY', after='PICKUP_BOOKED', at='2026-11-16 10:05:00', by='DLV_COURIER'),
- _ph(pk=1, after='PICKUP_REQUESTED', at='2026-11-16 10:05:00', by='DLV_COURIER'),
- _ph(pk=1, before='PICKUP_REQUESTED', after='IN_TRANSIT', at='2026-11-17 11:00:40', by='DLV_TRACKING'),
- _ph(pk=1, before='IN_TRANSIT', after='DELIVERED', at='2026-11-19 14:00:45', by='DLV_TRACKING'),
- _ph(req=1, before='PICKUP_BOOKED', after='PICKUP_COMPLETED', at='2026-11-19 14:00:45', by='DLV_TRACKING'),
+def _ph(req=None, pk=None, before=None, after=None, at=None, by='DLV', ev='STATUS_CHANGED', why=None, ver=0, **kw):
+    return dict(PICKUP_REQUEST_ID=req, PICKUP_ID=pk, TARGET_ROW_VER=ver, HISTORY_EVENT_TYPE_CD=ev, BEFORE_STATUS_CD=before, AFTER_STATUS_CD=after,
+                PICKUP_STATUS_CHANGE_REASON_CD=why, CHANGED_AT=at, CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY=by, CREATED_AT=at, **kw)
+R['DLV_PICKUP_STATUS_HIST'] = [  # DC-147 A
+ _ph(req=1, after='PICKUP_READY', at='2026-11-16 10:00:00', by='CLM_RETURN', ev='CREATED', why='PICKUP_REQUEST_CREATED', ver=0),
+ _ph(req=1, before='PICKUP_READY', after='PICKUP_BOOKED', at='2026-11-16 10:05:00', by='DLV_COURIER', why='PICKUP_BOOKED', ver=1, SOURCE_PICKUP_ID=1),
+ _ph(pk=1, after='PICKUP_REQUESTED', at='2026-11-16 10:05:00', by='DLV_COURIER', ev='CREATED', why='PICKUP_BOOKED', ver=0),
+ _ph(pk=1, before='PICKUP_REQUESTED', after='IN_TRANSIT', at='2026-11-17 11:00:40', by='DLV_TRACKING', why='PICKUP_DEPARTED', ver=1,
+     SOURCE_PICKUP_WAYBILL_ID=1, SOURCE_PICKUP_TRACKING_EVENT_ID=1),
+ _ph(pk=1, before='IN_TRANSIT', after='DELIVERED', at='2026-11-19 14:00:45', by='DLV_TRACKING', why='WAREHOUSE_ARRIVED', ver=2,
+     SOURCE_PICKUP_WAYBILL_ID=1, SOURCE_PICKUP_TRACKING_EVENT_ID=3),
+ _ph(req=1, before='PICKUP_BOOKED', after='PICKUP_COMPLETED', at='2026-11-19 14:00:45', by='DLV_TRACKING', why='WAREHOUSE_ARRIVED', ver=2, SOURCE_PICKUP_ID=1),
 ]
 SCENARIO.append('배송 (택배사 41, 창고 1): 출고 요청 1 = 주문 1(코트·니트·사은품 901, 11-11 16:50 송장 발급·출발 대기 → 17:20 출고 → 11-12 배송 완료), 2 = 주문 2(니트 NV-L, 11-13 출고, '
-                '11-14 허브 뒤 추적 멈춤 → 11-17 예외 수동 처리, 11-18 지연 사고 접수), 회수 요청 1 = 주문 상품 2 반품 회수(클레임 1, 11-16 접수 → 11-19 창고 도착 = 재고 반품 입고, 회수 테이블 2차, DC-84 재확인 B). '
+                '11-12 배송지 확인 보류 → 11-13 08:30 해제, 11-14 허브 뒤 추적 멈춤 → 11-17 예외 수동 처리, 11-18 지연 사고 접수), 회수 요청 1 = 주문 상품 2 반품 회수(클레임 1, 11-16 접수 → 11-19 창고 도착 = 재고 반품 입고, 회수 테이블 2차, DC-84 재확인 B). '
                 '주문 3은 출고 요청 전 취소. 운임표 4행, 도서산간 기준표 2행, 연동 로그 4행(성공·웹훅·시간 초과·회수 접수).')
