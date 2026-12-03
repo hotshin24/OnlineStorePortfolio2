@@ -209,7 +209,8 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
  ('추가 결제 원인', [
   cd('ADDITIONAL_PAYMENT_REASON_CD','추가 결제 사유 코드','Additional Payment Reason Code','Y','용도가 추가 결제일 때만 (5-10 A).',30),
   ('CLAIM_ID','추가 결제 원인 클레임 식별 번호','Additional Payment Source Claim Identifier',ID,'Y','','','[확인 필요: 클레임 도메인 테이블이 정해지면 FK]'),
-  fk('ORDER_CHANGE_HIST_ID','추가 결제 원인 주문 변경 이력 식별 번호','Additional Payment Source Order Change History Identifier','ORD_ORDER_RECORD','Y','','배송지 변경으로 도서산간 차액이 생긴 경우 등 (5-10 A). 주문 처리 기록 `ORD_ORDER_RECORD`의 UK `ORDER_CHANGE_HIST_ID`(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A).'),
+  fk('ORDER_CHANGE_HIST_ID','추가 결제 원인 주문 변경 이력 식별 번호','Additional Payment Source Order Change History Identifier','ORD_ORDER_RECORD','Y','','배송지 변경으로 도서산간 차액이 생긴 경우 등 (5-10 A). 주문 처리 기록 `ORD_ORDER_RECORD`의 UK `ORDER_CHANGE_HIST_ID`(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A). '
+   '처리 기록의 주문이 부모 결제의 `ORDER_ID`와 같은지는 저장할 때 애플리케이션이 검사하고 매일 검증 배치가 다시 본다 (주문 OC-260 A).'),
  ]),
  ('미성년·요청 환경', [
   yn('MINOR_LIMIT_APPLIED_YN','미성년 월 한도 적용 여부','Minor Monthly Limit Applied Flag','N','주문의 미성년 주문 여부를 복사. 월 사용액 합산 대상 (9-4 A).'),
@@ -282,7 +283,8 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ]),
  ('근거', [
   ('CLAIM_ID','근거 클레임 식별 번호','Source Claim Identifier',ID,'Y','','','[확인 필요: 클레임 도메인 테이블이 정해지면 FK]'),
-  fk('ORDER_CHANGE_HIST_ID','근거 주문 변경 이력 식별 번호','Source Order Change History Identifier','ORD_ORDER_RECORD','Y','','주문 처리 기록 `ORD_ORDER_RECORD`의 UK `ORDER_CHANGE_HIST_ID`(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A).'),
+  fk('ORDER_CHANGE_HIST_ID','근거 주문 변경 이력 식별 번호','Source Order Change History Identifier','ORD_ORDER_RECORD','Y','복합 FK (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`)','주문 처리 기록 `ORD_ORDER_RECORD`의 배송지 변경 행을 가리킨다 (주문 OC-145 B, OC-252 A). '
+   '환불 대상 주문 `ORDER_ID`와 함께 복합 FK `FK_PAY_REFUND_REQUEST_ORDER_ID_ORDER_CHANGE_HIST_ID`로 처리 기록의 UK (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`)를 가리켜, 다른 주문의 처리 기록을 근거로 쓰지 못하게 DB가 막는다. 이 컬럼이 NULL이면 FK를 검사하지 않는다 (주문 OC-260 A).'),
   cd('PAYMENT_REFUND_REASON_CD','결제 자체 환불 사유 코드','Payment-Originated Refund Reason Code','Y','클레임·주문 변경이 아닌 환불 (자동 취소, 만료 뒤 입금, 차지백, PG 관리자 화면 취소 들여오기, 피킹 결품, 운영자 조정).',30),
   ref('SHIPMENT_REQUEST_ITEM_ID','근거 출고 요청 상품 식별 번호 (피킹 결품)','Source Shipment Request Item Identifier (Picking Shortage)',
       desc='사유가 피킹 결품 환불(`OUT_OF_STOCK_REFUND`)이면 NOT NULL, 아니면 NULL (CHECK). 결품을 판정한 출고 요청 상품 하나당 환불 요청 하나다. '
@@ -324,9 +326,10 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
    '기산일에서 영업일 달력으로 계산한다 (주문 1-8 A). 기산일이 없으면 NULL, 있으면 기한 >= 기산일 (CHECK). 취소 행을 만들기 전에 채워, 계좌를 기다리는 요청도 기한 임박 목록에 나오게 한다 (PYC-144 A).'),
  ]),
  ],
- idx=['IX `IX_PAY_REFUND_REQUEST_ORDER_ID` (FK), `IX_PAY_REFUND_REQUEST_CLAIM_ID`, `IX_PAY_REFUND_REQUEST_ORDER_CHANGE_HIST_ID` (FK), `IX_PAY_REFUND_REQUEST_TARGET_PAYMENT_ID` (FK)',
+ idx=['IX `IX_PAY_REFUND_REQUEST_ORDER_ID_ORDER_CHANGE_HIST_ID` (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`) (주문 FK와 처리 기록 복합 FK를 겸함, 주문 OC-260 A로 주문 ID 단일 인덱스·변경 이력 단일 인덱스를 합침), `IX_PAY_REFUND_REQUEST_CLAIM_ID`, `IX_PAY_REFUND_REQUEST_TARGET_PAYMENT_ID` (FK)',
       'UK `UK_PAY_REFUND_REQUEST_REFUND_REQUEST_KEY_VAL` (PYC-138 A)',
-      'UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID`. 단일 컬럼 UK는 NULL 행을 색인하지 않아 결품 환불 행에만 걸린다. 같은 결품 통지가 다시 오면 UK 위반으로 알고 기존 요청을 쓴다 (PYC-103 B)',
+      'UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID`. 단일 컬럼 UK는 NULL 행을 색인하지 않아 결품 환불 행에만 걸린다. 환불 요청은 배송 결품 확정·재고 해제·주문 취소 수량 증가와 같은 트랜잭션에서 저장하므로, '
+      '같은 결품 통지가 다시 오면 재고 해제 요청 키 UK 위반으로 함께 롤백되어 새 요청이 생기지 않는다. 이 UK는 그 밖의 경로로 두 번 만드는 것을 막는다 (PYC-103 B, 주문 OC-248 A)',
       'IX `IX_PAY_REFUND_REQUEST_NEXT_PROCESS_AT` (함수 인덱스: `NEXT_PROCESS_AT`이 있는 행만). 처리기는 이 값이 지난 행을 잠그고 선점 기한으로 미룬다 (PYC-142 A, 상태 기준 처리 대상 인덱스를 바꿈)',
       'IX `IX_PAY_REFUND_REQUEST_HOLD_REASON_CD` (함수 인덱스: 보류 행만, 사유별 운영 목록, PYC-141 A), `IX_PAY_REFUND_REQUEST_REFUND_DUE_DT` (함수 인덱스: 완료·실패가 아닌 행만, 기한 임박 감시, PYC-144 A)',
       'IX 예외 수동 처리 (함수 인덱스: 상태 `PARTIALLY_FAILED`인 행만)'],
@@ -362,7 +365,8 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   cd('PAYMENT_CANCEL_REASON_CD','결제 취소 사유 코드','Payment Cancellation Reason Code',desc='사유에 따라 아래 원인 FK 중 필수인 것이 정해진다 (5-2 A).',n=30),
   ('MANUAL_CANCEL_MEMO_CN','운영자 수동 취소 사유 메모','Manual Cancellation Memo','VARCHAR(334)','Y','','','사유가 운영자 조정이면 필수 (5-2 A).'),
   ('CLAIM_ID','취소 원인 클레임 식별 번호','Cancellation Source Claim Identifier',ID,'Y','','','클레임 환불. [확인 필요: 클레임 도메인 테이블이 정해지면 FK]'),
-  fk('ORDER_CHANGE_HIST_ID','취소 원인 주문 변경 이력 식별 번호','Cancellation Source Order Change History Identifier','ORD_ORDER_RECORD','Y','','주문 변경 차액 환불 (5-2 A). 주문 처리 기록 `ORD_ORDER_RECORD`의 UK `ORDER_CHANGE_HIST_ID`(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A).'),
+  fk('ORDER_CHANGE_HIST_ID','취소 원인 주문 변경 이력 식별 번호','Cancellation Source Order Change History Identifier','ORD_ORDER_RECORD','Y','','주문 변경 차액 환불 (5-2 A). 주문 처리 기록 `ORD_ORDER_RECORD`의 UK `ORDER_CHANGE_HIST_ID`(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A). '
+   '처리 기록의 주문이 이 취소의 결제(`PAYMENT_ID`)의 주문과 같은지, 연결된 환불 요청의 처리 기록과 같은지는 애플리케이션 검사 + 매일 검증 배치가 본다 (주문 OC-260 A).'),
   fk('CHARGEBACK_ID','취소 원인 차지백 식별 번호','Cancellation Source Chargeback Identifier','PAY_CHARGEBACK','Y','','차지백 인용 (9-3 A).'),
  ]),
  ('처리 상태', [
