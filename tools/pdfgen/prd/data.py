@@ -193,7 +193,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  ('구매 조건·혜택 제외', [
   ('PURCHASE_TARGET_CD','구매 대상 코드','Purchase Target Code','VARCHAR(20)','N',"'ALL'",'CK (값 목록)','상품 결정 30 B. 임직원 전용은 일반 목록에서 이 값으로 거른다.'),
   ('MIN_PURCHASE_GRADE_CD','구매 가능 최소 회원 등급 코드','Minimum Purchase Grade Code','VARCHAR(30)','Y','','','`MBR_GRADE.GRADE_CD` 문자열. 비교할 때 현재 적용 버전의 등급 서열을 조회한다. FK가 없어 코드 존재는 애플리케이션이 검사 (컬럼 검토 PC-1 B, 상품 결정 30 B의 “최소 등급 FK” 변경: `MBR_GRADE`가 적용 기간별 버전 행이라).'),
-  ('PER_ORDER_LIMIT_QTY','1회 주문 구매 한도 수량','Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','NULL이면 제한 없음. 스타일 단위 (컬럼 검토 M-6 B, 상품 결정 29 C 변경).'),
+  ('PER_ORDER_LIMIT_QTY','1회 주문 구매 한도 수량','Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','NULL이면 제한 없음. 스타일 단위 (컬럼 검토 M-6 B, 상품 결정 29 C 변경). 사이즈별로 더 낮은 한도는 `PRD_SKU.PER_ORDER_LIMIT_QTY` (PC-143 A).'),
   ('DAILY_LIMIT_QTY','1인 1일 구매 한도 수량','Per-Member Daily Purchase Limit Quantity','INT','Y','','CK (>= 1)','검사는 주문 도메인.'),
   ('PER_MEMBER_TOTAL_LIMIT_QTY','1인 누적 구매 한도 수량','Per-Member Total Purchase Limit Quantity','INT','Y','','CK (>= 1)','판매 기간 전체 누적. 회원 전용 상품만 (테이블 CHECK).'),
   yn('COUPON_EXCLUDED_YN','쿠폰 적용 제외 여부','Coupon Excluded Flag','N','Y면 어떤 쿠폰 설정보다 우선한다 (상품 결정 31 C).'),
@@ -217,7 +217,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  ('배송', [
   ('DELIVERY_TYPE_CD','배송 유형 코드','Delivery Type Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','상품 결정 34 B.'),
   yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부','Bundle Delivery Allowed Flag','Y',''),
-  ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','실측 무게·치수는 창고 도메인.'),
+  ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','실측 무게·치수는 창고 도메인. 사이즈별 예외는 `PRD_SKU.BOX_SIZE_CD` (NULL이면 이 값, PC-149 B).'),
  ]),
  ('판매·고객 반응 캐시', [
   ('RECENT_7_DAY_SALES_QTY','최근 7일 판매 수량 캐시','Recent 7-Day Sales Quantity Cache','INT','N','0','CK (>= 0)','`PRD_SALES_DAILY_STAT`에서 배치 계산 (상품 결정 39 D).'),
@@ -385,26 +385,104 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
  idx=['UK `UK_PRD_STYLE_COLOR_STYLE_ID_COLOR_ID`', 'IX `IX_PRD_STYLE_COLOR_COLOR_ID` (FK)'])
 
 table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Product SKU (Color by Size, Stock Unit)',
- desc='재고 단위. 실제 생산하는 조합만 만든다 (상품 결정 22 B). 사이즈가 없는 상품은 `FREE` (47 A). 판매 상품만 담는다. 사은품·포장재·부자재는 재고·창고(WMS) 도메인에 둔다 (컬럼 검토 M-12 C).',
- basis='1 B, 2 C, 3 B, 8 B, 9 B, 22 B, 47 A, 52 C', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리. 단종 때 재입고 알림 신청 물리 삭제 (상품 결정 42)', part='없음', keep='-', ldel=False,
+ desc='재고 단위. 실제 생산하는 조합만 만든다 (상품 결정 22 B). 사이즈가 없는 상품은 `FREE` (47 A). 판매 상품만 담는다. 사은품·포장재·부자재는 재고·창고(WMS) 도메인에 둔다 (컬럼 검토 M-12 C). '
+      '판매·공개 일정, 신규 예약 중지, 출고 예정일은 스타일 → 컬러 → SKU 순으로 상위가 기본이고 SKU는 예외만 가진다(NULL이면 컬러를 따름, PC-139 A, PC-141 A, PC-142 A). '
+      '예: 울 코트 블랙 XXL은 입고 뒤 사이즈표 검수가 끝나는 12-05 10시에 열고, 니트 네이비 L은 추가 생산분 납품 지연으로 신규 예약만 막는다.',
+ basis='1 B, 2 C, 3 B, 8 B, 9 B, 22 B, 47 A, 52 C, PC-138~PC-150', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종, 단종 일시·사유를 함께 기록, PC-138 A). 단종 때 재입고 알림 신청 물리 삭제 (상품 결정 42)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
   ('SKU_ID','상품 SKU 고유 식별 번호','Product SKU Unique Identifier',ID,'N','','PK',''),
   fk('STYLE_COLOR_ID','스타일 컬러 식별 번호','Style Color Identifier','PRD_STYLE_COLOR',extra='UK1'),
-  ('SIZE_CD','사이즈 코드','Size Code','VARCHAR(20)','N','','UK1','관리 분류의 사이즈 체계 공통코드 그룹 값 (상품 결정 3 B). 그룹이 분류마다 달라 CHECK 대신 애플리케이션이 검증.'),
+  ('SIZE_CD','사이즈 코드','Size Code','VARCHAR(20)','N','','UK1','관리 분류의 사이즈 체계 공통코드 그룹 값 (상품 결정 3 B). 그룹이 분류마다 달라 CHECK 대신 애플리케이션이 검증. '
+   '고객에게 보이는 사이즈 표기(예: `L (66~77)`)는 사이즈 체계 값의 속성이라 공통코드 `ATTR`에 두고 SKU에 두지 않는다 (PC-151 A, 회원·공통코드 넘김).'),
   ('SKU_NO','SKU 코드 (품번-컬러-사이즈)','SKU Code','VARCHAR(40)','N','','UK','예: `MS26STS001-BK-L`. 재사용 금지.'),
   ('BARCODE_NO','GS1 바코드 (EAN-13)','GS1 Barcode (EAN-13)','VARCHAR(13)','Y','','UK, CK (숫자 13자리)','상품 결정 2 C. 업체 코드 발급 전에는 NULL.'),
+  ('BARCODE_ASSIGNED_AT','SKU 바코드 배정 일시','SKU Barcode Assigned At',TS,'Y','','','이 SKU에 바코드 번호를 배정한 시각. 바코드 번호가 있으면 필수(CHECK). 협력사에 라벨 제작 파일을 다시 보낼 때 "이 시각 이후 배정분"을 고른다. '
+   '실물 라벨 스캔 검증(결과, 일시, 입고 로트, 실패 수량)은 라벨이 입고 로트마다 다시 찍히므로 창고(WMS) 입고 검수 기록에 둔다 (PC-147 A, WMS 넘김). 예: XXL SKU는 11-20에 만들고 바코드는 11-27에 배정.'),
  ]),
- ('가격·상태', [
-  ('EXTRA_PRICE_AMT','SKU 추가 금액 (원화)','SKU Extra Price Amount (KRW)',AMT,'N','0','CK (>= 0, 10원 단위)','빅사이즈 추가 금액 캐시. 원천은 `PRD_PRICE_HIST`의 SKU 추가 금액 행이고 적용 시각에 스케줄러가 갱신한다 (PC-47 A). 최종가 = 컬러 현재 판매가 + 이 값 (상품 결정 8 B, PC-65 A). 10원 단위 (`MOD(EXTRA_PRICE_AMT, 10) = 0`, PC-39 A).'),
-  ('SALE_STATUS_CD','SKU 판매 상태 코드','SKU Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','사이즈 단위 수동 판매 중지 (상품 결정 9 B).'),
+ ('상태', [
+  ('SALE_STATUS_CD','SKU 판매 상태 코드','SKU Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','사이즈 단위 수동 판매 중지 (상품 결정 9 B). 상위(스타일, 컬러)가 중지면 판매하지 않는다. '
+   'SKU 판매 시작 일시(`SALE_START_AT`)가 있으면 그 시각에 스케줄러가 판매 준비 → 판매 중으로 바꾸고, 판매 종료 뒤에도 상태는 그대로 둔다 (스타일 PC-45 A, 컬러 PC-126 A와 같은 규칙, PC-139 A).'),
+  ('SALE_STATUS_CHANGED_AT','SKU 판매 상태 변경 일시','SKU Sale Status Changed At',TS,'N','','','등록 때와 이 SKU의 `SALE_STATUS_CD`가 바뀔 때마다 기록한다. 상위 스타일·컬러 상태가 바뀌어도 바꾸지 않는다. '
+   '전이 이력과 판매 중지 사유의 원본은 `SYS_STATUS_HIST`이고 이 값은 판매 중지 목록 정렬·필터용 캐시다 (컬러 PC-128 A와 같음, PC-138 A). 예: 12-03 10시에 L을 판매 중지하고 11시에 정렬 순서를 고쳐도 10시가 남는다.'),
+  ('FIRST_SALE_STARTED_AT','SKU 최초 판매 개시 일시 (사이즈 출시일)','SKU First Sale Started At',TS,'Y','','','이 SKU가 처음 판매 중이 된 시각. 한 번만 쓰고 사전 예약으로 앞당기지 않는다. 사이즈별 출시 후 N일 판매율과 리오더 판단의 기준이다 (PC-138 A). '
+   '예: 니트 네이비 XXL은 원사 입고가 늦어 다른 사이즈보다 9일 늦은 09-10.'),
+  ('DISCONTINUED_AT','SKU 단종 일시','SKU Discontinued At',TS,'Y','','','SKU 판매 상태가 단종일 때만 채운다(CHECK). 컬러는 계속 팔고 이 사이즈만 단종하는 경우다. 단종 때 재입고 알림 신청이 물리 삭제되므로(상품 결정 42) 고객 문의에 답할 근거로 남긴다 (PC-138 A).'),
+  ('DISCONTINUATION_REASON_CD','SKU 단종 사유 코드','SKU Discontinuation Reason Code','VARCHAR(30)','Y','','CK (값 목록)','SKU 판매 상태가 단종일 때만 채운다(CHECK). 값 목록은 스타일 `PRD_STYLE.DISCONTINUATION_REASON_CD`와 같은 그룹이고 값 목록 CK를 함께 고친다. '
+   '후속 상품 대체(`REPLACED`)는 스타일끼리의 연결이라 SKU에는 쓸 수 없다(CHECK, 컬러 PC-129 A와 같음). 예: 울 코트 크림 XS는 판매 부진으로 `LOW_SALES` (PC-138 A).'),
+ ]),
+ ('판매 기간·공개', [
+  ('SALE_START_AT','SKU 일반 판매 시작 일시','SKU Sale Start At',TS,'Y','','','NULL이면 컬러 → 스타일 판매 시작 일시를 따른다. 상위 판매 기간 안이어야 한다(테이블이 달라 애플리케이션 검사). '
+   '재고가 있어도 이 시각 전에는 팔지 않는다. 이 시각에 스케줄러가 SKU를 판매 중으로 바꾸고 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (PC-139 A). 예: 울 코트 블랙 XXL은 12-03 입고, 사이즈표 검수 뒤 12-05 10시에 연다.'),
+  ('SALE_END_AT','SKU 일반 판매 종료 일시','SKU Sale End At',TS,'Y','','','NULL이면 컬러 → 스타일 판매 종료 일시를 따른다. 지나도 판매 상태는 바꾸지 않고 구매 가능 여부를 기간으로 계산한다. '
+   '구매 가능 여부는 스타일 기간 ∩ 컬러 기간 ∩ SKU 기간이다 (PC-139 A). 예: 시즌오프 전 01-31 23:59에 XS만 마감하고 남은 3벌은 아울렛으로 보낸다.'),
+  yn('DISPLAY_YN','SKU 옵션 노출 여부','SKU Option Display Flag','Y','N이면 이 사이즈를 옵션 목록에서 뺀다. 숨긴 동안 구매·예약·재입고 알림 신청을 할 수 없다. 과거 주문·재고 조회의 사이즈 표기는 그대로다. '
+     '판매 중지(`SUSPENDED`)는 "일시 품절"로 보여 재입고 알림을 받고, 숨김은 아예 보이지 않는다. 숨김·복구는 판매 상태 이력에 섞지 않는다 (컬러 PC-127 A와 같음, PC-140 A). '
+     '예: 생산 여부가 미정인 XXL, 실제로 만들지 않는 조합을 잘못 만든 SKU.'),
   sort_sn('사이즈', 'Size'),
+ ]),
+ ('예약 판매', [
+  ('PREORDER_SUSPENDED_AT','SKU 신규 예약 접수 중지 일시','SKU New Preorder Suspended At',TS,'Y','','','이 사이즈의 새 예약만 막은 시각. 다시 열면 NULL. 컬러가 예약 판매(`PRD_STYLE_COLOR.PREORDER_YN = Y`)일 때만 값을 둘 수 있다(테이블이 달라 애플리케이션 검사). '
+   '컬러 중지(PC-130 A)나 SKU 중지 중 하나라도 있으면 그 SKU의 신규 예약을 받지 않는다. 이미 받은 예약과 재고 있는 수량의 일반 판매는 그대로이고, 주문 확정 때 다시 검사한다. 중지·재개 이력은 `SYS_STATUS_HIST` (PC-141 A). '
+   '예: 니트 네이비 L의 추가 생산분 납품이 1주 밀리면 L만 중지하고 M 예약은 계속 받는다. 남은 실물 2장은 일반 판매한다.'),
+  ('PREORDER_SUSPEND_REASON_CD','SKU 신규 예약 접수 중지 사유 코드','SKU New Preorder Suspend Reason Code','VARCHAR(30)','Y','','CK (값 목록)','중지 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 값 목록은 컬러 `PRD_STYLE_COLOR.PREORDER_SUSPEND_REASON_CD`와 같은 그룹이고 값 목록 CK를 함께 고친다 (PC-141 A).'),
+  ('SHIPMENT_EXPECTED_DT','SKU 출고 예정 시작 일자','SKU Shipment Expected Start Date','DATE','Y','','','이 사이즈만 컬러와 다른 날짜에 출고할 때 넣는다. NULL이면 컬러 출고 예정일을 따른다. 전자상거래법 15조 1항 단서의 공급 시기 약정이다. '
+   '바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`, `SKU_ID`에 이 SKU)에 남긴다. 주문은 고객이 고른 SKU의 일정(없으면 컬러 일정)을 약속 출고일로 복사하므로 상품 일정을 바꿔도 받은 예약의 약속은 바뀌지 않는다 (PC-142 A). '
+   '예: 니트 네이비 M은 컬러 일정 12-18~12-20, 추가 생산분 L은 12-25~12-27.'),
+  ('SHIPMENT_EXPECTED_END_DT','SKU 출고 예정 마지막 일자','SKU Shipment Expected End Date','DATE','Y','','','범위 고지. NULL이거나 시작 일자와 같으면 하루 (컬러 PC-44 A와 같음, PC-142 A).'),
+  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','SKU 지금 출고 예정 고지 시작 일시','SKU Current Shipment Schedule Display Start At',TS,'Y','','','이 SKU의 지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. SKU 출고 예정 시작 일자를 처음 넣거나 바꿀 때 기록한다. '
+   '바꿀 때 한 트랜잭션에서 이전 범위와 표시 기간(이 값 ~ 지금)을 표시 내용 이력에 넣고 이 값을 지금으로 바꾼다 (컬러 PC-131 A와 같음, PC-142 A). 예: L 12-25~12-27을 12-01 10시부터 보이다 12-10 15시에 12-28~12-30으로 바꾸면 이력에 "12-01 10:00 ~ 12-10 15:00".'),
+ ]),
+ ('가격 캐시', [
+  ('EXTRA_PRICE_AMT','SKU 추가 금액 (원화)','SKU Extra Price Amount (KRW)',AMT,'N','0','CK (>= 0, 10원 단위)','빅사이즈 추가 금액 캐시. 원천은 `PRD_PRICE_HIST`의 SKU 추가 금액 행이고 적용 시각에 스케줄러가 갱신한다 (PC-47 A). 최종가 = 컬러 현재 판매가 + 이 값 (상품 결정 8 B, PC-65 A). 10원 단위 (`MOD(EXTRA_PRICE_AMT, 10) = 0`, PC-39 A).'),
+  fk('CURRENT_EXTRA_PRICE_HIST_ID','SKU 현재 적용 추가 금액 이력 식별 번호','SKU Current Applied Extra Price History Identifier','PRD_PRICE_HIST',null='Y',desc='지금 추가 금액 캐시의 근거인 가격 이력 행(이 SKU의 SKU 추가 금액 행). NULL이면 이력 없이 처음부터 0원이다. '
+     '추가 금액 반영 스케줄러가 금액, 이 FK, 캐시 갱신 일시를 한 트랜잭션에서 쓴다. 같은 SKU의 SKU 추가 금액 행인지는 애플리케이션이 검사하고 매일 검증 배치가 확인한다. SKU와 이력이 서로 참조해 DDL에서 이 FK는 두 테이블을 만든 뒤 추가한다 (컬러 PC-65 A와 같음, PC-144 A). '
+     '예: 3,000원에서 0원으로 내린 XL은 0원 이력 행을 가리켜, 처음부터 추가금이 없던 L(NULL)과 구분된다.'),
+  ('NEXT_EXTRA_PRICE_AMT','SKU 다음 예약 추가 금액 캐시 (원화)','SKU Next Reserved Extra Price Cache Amount (KRW)',AMT,'Y','','CK (>= 0, 10원 단위)','철회되지 않았고 작성 중·결재 대기가 아닌 요청의 가장 가까운 미래 SKU 추가 금액 행의 금액. 0원으로 내리는 예약은 0. '
+   '요청 완료, 승인, 철회, 반영 때 같은 트랜잭션에서 다시 계산한다 (스타일 PC-63 A, 컬러 PC-133 A와 같음, PC-145 A). 예: 코트 블랙 XXL 지금 5,000원, 03-01 00:00부터 3,000원.'),
+  ('NEXT_EXTRA_PRICE_APPLY_START_AT','SKU 다음 예약 추가 금액 적용 시작 일시 캐시','SKU Next Reserved Extra Price Apply Start At Cache',TS,'Y','','','예약이 없으면 NULL. 다음 예약 추가 금액과 함께 NULL이거나 함께 값이 있다 (CHECK, PC-145 A).'),
+  ('EXTRA_PRICE_CACHE_UPDATED_AT','SKU 추가 금액 캐시 갱신 일시','SKU Extra Price Cache Updated At',TS,'Y','','','추가 금액·현재 적용 이력·다음 예약 캐시를 마지막으로 갱신한 트랜잭션의 시각. 이력 반영 전에는 NULL. '
+   '적용 시작 시각이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (컬러 PC-133 A와 같음, PC-144 A). 예: XL 추가금이 12-01 00:00에 0원이 되어야 하는데 09:00에도 3,000원이 보이면 이 값이 11월이라 잡힌다.'),
+ ]),
+ ('구매 제한', [
+  ('PER_ORDER_LIMIT_QTY','SKU 1회 주문 구매 한도 수량','SKU Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','적게 생산한 사이즈를 공정하게 나누려고 스타일 1회 한도(`PRD_STYLE.PER_ORDER_LIMIT_QTY`)보다 낮게 둔다. NULL이면 스타일 한도만 적용한다. '
+   '주문은 스타일 한도와 SKU 한도를 모두 검사한다(작은 값이 효력). 스타일 한도 이하인지는 애플리케이션이 검사한다. 1인 1일·누적 한도는 스타일에만 둔다(M-6 B) (PC-143 A). 예: 코트 스타일은 1회 3벌, 12벌만 만든 XXL은 1벌.'),
+ ]),
+ ('사이즈 안내', [
+  ('SIZE_NOTICE_CN','SKU 사이즈 안내 문구','SKU Size Notice Content','VARCHAR(167)','Y','','','이 사이즈 옵션에만 보여 주는 안내. NULL이면 보이지 않는다. 판매 중에 바꾸면 데이터 변경 로그(`SYS_DATA_CHANGE_LOG`, 상품 결정 16 B) 대상이다 (PC-148 A). '
+   '예: 와이드 팬츠 롱 기장 옵션 "기본 기장보다 5cm 깁니다. 키 170cm 이상 추천".'),
+  ('SIZE_MEASUREMENT_OVERRIDE_JSON','SKU 실측 예외 (cm)','SKU Size Measurement Override JSON','JSON','Y','','','이 SKU에서 스타일 실측표(`PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON`)와 다른 측정 부위만 담는다. NULL이면 스타일 실측을 쓴다. 사이즈표 화면은 SKU 예외 → 스타일 실측 순으로 쓴다. '
+   '측정 부위 코드는 애플리케이션이 검사한다(M-4 B와 같음). 판매 중에 바꾸면 데이터 변경 로그 대상이다 (PC-148 A). 예: 스톤 워싱한 데님 재킷 라이트블루 L은 총장이 2cm 짧아 `{"TOTAL_LENGTH": 66}` (스타일 실측 68).'),
+ ]),
+ ('배송 속성', [
+  ('BOX_SIZE_CD','SKU 박스 규격 코드','SKU Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','이 사이즈만 스타일과 다른 박스를 쓸 때 넣는다. NULL이면 스타일 박스 규격(`PRD_STYLE.BOX_SIZE_CD`)을 따른다. 스타일과 같은 이름이라 값 목록을 함께 쓰고 값 목록 CK를 함께 고친다. '
+   '배송 유형(단독 배송)은 스타일 단위 그대로다(상품 결정 34 B). 실측 무게·치수는 창고, 실제로 쓴 박스는 배송 운송장에 남는다 (PC-149 B). 예: 첼시 부츠 스타일은 중 박스, 270~290 사이즈만 대 박스.'),
  ]),
  ('외부 코드', [
   ('ADVERTISING_FEED_ITEM_NO','광고·가격비교 피드 상품 번호','Advertising Feed Item Number','VARCHAR(50)','Y','','','광고·가격비교 피드에 보내는 상품 식별 번호 (상품 결정 52 C, 컬럼 검토 PC-4 C). 생산 협력사 품번은 생산·소싱 도메인에 둔다.'),
  ]),
+ ('판매·수요 캐시', [
+  ('RECENT_7_DAY_SALES_QTY','SKU 최근 7일 판매 수량 캐시','SKU Recent 7 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','SKU 일별 판매 집계(`PRD_SALES_DAILY_STAT`)에서 스타일·컬러 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신한다. 갱신 시각은 `PRD_STYLE.CACHE_UPDATED_AT`을 함께 쓴다 (컬러 PC-136 A와 같음, PC-150 A).'),
+  ('RECENT_30_DAY_SALES_QTY','SKU 최근 30일 판매 수량 캐시','SKU Recent 30 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','갱신 방식은 7일 캐시와 같다. 사이즈별 리오더 수량 배분에 쓴다 (PC-150 A). 예: 니트 네이비 M 210, L 150, XL 30.'),
+  ('RESTOCK_REQUEST_CNT','SKU 재입고 알림 대기 수 캐시','SKU Pending Restock Notification Request Count Cache','INT','N','0','CK (>= 0)','이 SKU의 발송 전 재입고 알림 신청 수(`MBR_RESTOCK_NOTIFICATION_REQUEST`). 같은 배치가 갱신한다. '
+   '품절이라 못 판 수요를 리오더 배분에 더하고, 품절 옵션 옆에 "64명이 재입고를 기다려요"로 보여 준다 (PC-150 A).'),
+  ('WISHLIST_PREFERRED_CNT','SKU 관심 사이즈 위시리스트 수 캐시','SKU Wishlist Preferred Size Count Cache','INT','N','0','CK (>= 0)','이 SKU를 관심 사이즈로 고른 위시리스트 행 수(`MBR_WISHLIST_ITEM.PREFERRED_SKU_ID`). 같은 배치가 갱신한다 (PC-150 A).'),
+ ]),
+ ('관리', [
+  ('ROW_VERSION_NO','SKU 행 수정 버전 번호','SKU Row Version Number','BIGINT','N','0','CK (>= 0)','관리자가 화면에서 고치는 컬럼끼리의 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. '
+   '스케줄러·배치만 쓰는 컬럼은 바꿔도 올리지 않는다: 가격 캐시 그룹 전체(`EXTRA_PRICE_AMT`, `CURRENT_EXTRA_PRICE_HIST_ID`, `NEXT_EXTRA_PRICE_AMT`, `NEXT_EXTRA_PRICE_APPLY_START_AT`, `EXTRA_PRICE_CACHE_UPDATED_AT`), 판매·수요 캐시 그룹 전체, '
+   'SKU 판매 시작 스케줄러의 판매 상태 전이(`SALE_STATUS_CD`, `SALE_STATUS_CHANGED_AT`, `FIRST_SALE_STARTED_AT`). 컬러 행 버전(PC-132 B)과 같은 규칙이다 (PC-146 B). '
+   '예: MD 둘이 같은 L의 판매 종료와 1회 한도를 동시에 고치면 뒤 저장이 실패하지만, 그사이 추가금 반영은 실패를 만들지 않는다.'),
+ ]),
  ],
- idx=['UK `UK_PRD_SKU_STYLE_COLOR_ID_SIZE_CD`', 'UK `UK_PRD_SKU_SKU_NO`', 'UK `UK_PRD_SKU_BARCODE_NO`'])
+ check=['`SALE_START_AT <= SALE_END_AT` (한쪽이 NULL이면 통과, PC-139 A)',
+        '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT` NOT NULL AND `DISCONTINUATION_REASON_CD` NOT NULL, `DISCONTINUATION_REASON_CD <> \'REPLACED\'` (NULL이면 통과, PC-138 A)',
+        '`PREORDER_SUSPENDED_AT`과 `PREORDER_SUSPEND_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-141 A)',
+        '`SHIPMENT_EXPECTED_DT <= SHIPMENT_EXPECTED_END_DT`, `SHIPMENT_EXPECTED_END_DT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL, `SHIPMENT_EXPECTED_DT` NOT NULL이면 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL (PC-142 A)',
+        '`NEXT_EXTRA_PRICE_AMT`와 `NEXT_EXTRA_PRICE_APPLY_START_AT`는 함께 NULL이거나 함께 NOT NULL, `MOD(NEXT_EXTRA_PRICE_AMT, 10) = 0` (PC-145 A)',
+        '`BARCODE_NO` NOT NULL이면 `BARCODE_ASSIGNED_AT` NOT NULL (PC-147 A)',
+        '상위(컬러·스타일) 판매 기간 안인지, 컬러가 예약 판매일 때만 SKU 예약 중지, SKU 1회 한도 ≤ 스타일 1회 한도, 현재 추가 금액 이력이 같은 SKU의 SKU 추가 금액 행인지는 테이블이 달라 애플리케이션이 검사한다 (PC-139 A, PC-141 A, PC-143 A, PC-144 A)'],
+ idx=['UK `UK_PRD_SKU_STYLE_COLOR_ID_SIZE_CD`', 'UK `UK_PRD_SKU_SKU_NO`', 'UK `UK_PRD_SKU_BARCODE_NO`', 'IX `IX_PRD_SKU_CURRENT_EXTRA_PRICE_HIST_ID` (FK, PC-144 A)'])
 
 # =========================================================== 4. 상품 구성 정보
 table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage',
@@ -677,14 +755,16 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
 # =========================================================== 8. 표시 기록·집계
 table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표시·광고 기록)', en='Product Display Content Version History',
  desc='전자상거래법 6조·시행령 6조의 표시·광고 기록 6개월 보존. 상세 문구, 고시, 철회 제한 고지, 대표 이미지 경로를 바꿀 때 이전 버전을 남긴다 (상품 결정 44 B). 공용 변경 로그에는 변경 사실만 남긴다 (16 B).',
- basis='44 B, 16 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='행 단위 삭제: 매일 배치가 표시 종료 후 6개월이 지난 행을 나눠서 DELETE한다 (PC-114 B)',
+ basis='44 B, 16 B, PC-131 A, PC-142 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='행 단위 삭제: 매일 배치가 표시 종료 후 6개월이 지난 행을 나눠서 DELETE한다 (PC-114 B)',
  part=('없음 (PC-114 B). MySQL 파티션 테이블은 FK를 걸 수 없어 스타일 FK를 지키려고 파티션을 두지 않는다. '
        '행이 연 수만 건 수준이라 행 단위 삭제로 충분하다 (MY-7 A 예외, 회원 C-235 B·배송 DC-99 B와 같음)'), keep='표시 종료 후 6개월', ldel=False,
  cols=[
  ('식별', [
   ('DISPLAY_CONTENT_HIST_ID','표시 내용 이력 고유 식별 번호','Display Content History Unique Identifier',ID,'N','','PK',''),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',desc='컬럼 검토 PC-9 A. 승인 전 물리 삭제 스타일은 표시된 적이 없어 이력이 없으므로 FK와 충돌하지 않는다.'),
-  ('STYLE_COLOR_ID','컬러 식별 번호','Style Color Identifier',ID,'Y','','','대표 이미지가 컬러별일 때.'),
+  ('STYLE_COLOR_ID','컬러 식별 번호','Style Color Identifier',ID,'Y','','','대표 이미지가 컬러별일 때. 출고 예정일 이력이면 그 컬러.'),
+  fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',null='Y',desc='SKU별 출고 예정일(`PRD_SKU.SHIPMENT_EXPECTED_DT`)의 이전 고지일 때만 채운다. NULL이면 컬러 출고 예정일 이력이다. '
+     '값이 있으면 유형이 `SHIPMENT_SCHEDULE`이고 `STYLE_COLOR_ID`도 채운다(CHECK). 그 SKU의 컬러인지는 애플리케이션이 검사한다. 이력 행의 표시 시작은 바꾸기 전 SKU 행의 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` 값 (PC-142 A).'),
   ('DISPLAY_CONTENT_TYPE_CD','표시 내용 유형 코드','Display Content Type Code','VARCHAR(30)','N','','CK (값 목록)',''),
  ]),
  ('이전 버전', [
@@ -693,7 +773,8 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
   ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'N','','','매일 삭제 배치의 기준 (표시 종료 후 6개월, PC-114 B).'),
  ]),
  ],
- idx=['IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_DISPLAY_END_AT` (매일 삭제 배치, PC-114 B)'])
+ idx=['IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_DISPLAY_END_AT` (매일 삭제 배치, PC-114 B)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_SKU_ID` (FK, PC-142 A)'],
+ check=['`SKU_ID` NOT NULL이면 `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'` AND `STYLE_COLOR_ID` NOT NULL (PC-142 A)'])
 
 table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sales Statistics',
  desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). DB 배치(MySQL Event Scheduler)가 채운다 (MY-12 A).',
@@ -790,7 +871,7 @@ CODES = {
  'RELATION_TYPE_CD': vals(('COORDINATION','코디 추천','Coordination',''),('SETUP_PAIR','셋업 짝','Setup Pair','양방향'),('SUBSTITUTE','품절 시 대체','Substitute',''),('SUCCESSOR','후속 상품','Successor','캐리오버 연결 (상품 결정 23 C)')),
  'SEARCH_INDEX_EVENT_TYPE_CD': vals(('UPSERT','등록·수정','Upsert',''),('DELETE','삭제','Delete','')),
  'OUTBOX_PROCESS_STATUS_CD': vals(('PENDING','대기','Pending',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','재시도 대상')),
- 'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B)')),
+ 'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B). SKU별 출고 예정일이면 `SKU_ID`를 채운다 (PC-142 A)')),
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
 REUSE = {'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
