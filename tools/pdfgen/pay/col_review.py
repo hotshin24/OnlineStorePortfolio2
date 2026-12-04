@@ -1284,9 +1284,42 @@ C = [
  'A','PYC-105 A의 뜻과 이름 규칙을 그대로 옮길 수 있고, 교착도 생기지 않습니다. 해제는 설정 저장 처리 한 곳의 `finally`에서 하면 됩니다. 설정 등록은 드물어 잠금이 오래 남는 일도 적습니다.',
  'A','"155 a"',
  "`PRIORITY_SN` 설명, PG 설정 CHECK 설명, 정책명세의 `DBMS_LOCK.REQUEST`를 `GET_LOCK('이름', 대기 초)`로 바꾸고, 64자 넘는 이름의 줄임 규칙과 커밋·롤백 뒤 `finally`에서 `RELEASE_LOCK`을 부르는 규칙을 적었다. [확인 필요: 21c XE 시험] 실행 권한 표시를 지웠다."),
+('PYC-156','환불 요청에 결품 처리 키를 담는 방법 (2026-12-04)','`PAY_REFUND_REQUEST` `OUT_OF_STOCK_PROCESS_KEY_VAL` (새 컬럼)',
+ ('경위: 주문 무결성 재검토(외부 검토 `2d0b594` 기준, 사용자 지시 "다시 검토해. 똑바로 좀 해라.")에서 결품 환불 UK를 지금 결제에 반영할지 물어 주문 OC-310 A(주문 반영 뒤 결제를 이 한 건만 열어 묻는다)로 정한 뒤 물었다. 외부 검토 지적: 결제 정의서는 여전히 `SHIPMENT_REQUEST_ITEM_ID` 단독 UK라 같은 요청 상품에 서로 다른 결품 통지 두 건이 오면 두 번째 '
+  '환불 요청이 거절되고 같은 트랜잭션의 취소 수량 갱신과 재고 해제도 롤백된다. 질문 때 답(요약 없이): 결제 질문 (OC-310 A, PYC-156~PYC-158, 한 그룹) 지금 결제 `PAY_REFUND_REQUEST`(1차)의 피킹 결품 환불은 이렇게 되어 있습니다. 근거 출고 요청 상품 `SHIPMENT_REQUEST_ITEM_ID`에 단독 UK가 걸려 있습니다(PYC-103 B). 결품 처리 키 '
+  '컬럼은 없습니다. 주문 상태 이력·배송·재고 확보 해제는 이미 같은 결품 처리 키(`DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족 `WMS_COUNT:`, 입고 무산 `PLAN_CANCEL:`)를 씁니다. | 번호 | 제목 | |---|---| | PYC-156 | 환불 요청에 결품 처리 키를 담는 방법 | | PYC-157 | 결품 환불 중복 방지 UK | | PYC-158 | '
+  '결품 환불 사유와 근거 컬럼의 CHECK | 무엇을 정하나: 결품 환불 요청 행이 어느 결품 통지에서 생겼는지를 어떤 컬럼에 담을지 정합니다. 예시: 출고 요청 상품 41(니트 3벌)에서 결품이 두 번 확정됩니다. 11-10 통지 W-501로 1벌 결품, 키 `DLV_PICK:41:W-501` 11-11 통지 W-502로 1벌 결품, 키 `DLV_PICK:41:W-502` 환불 요청은 2건(각 '
+  '59,000원)이어야 하고, 각 행이 자기 키를 가져야 합니다.'),
+ [('A', ('새 컬럼 `OUT_OF_STOCK_PROCESS_KEY_VAL` `VARCHAR(100)`(`utf8mb4_bin`, NULL 허용)을 근거 그룹의 `SHIPMENT_REQUEST_ITEM_ID` 바로 뒤에 둡니다. 주문 상태 이력·배송과 같은 이름과 길이이고, FK 없는 값입니다. 차수는 1차입니다.'), ('주문·배송·재고와 같은 값으로 바로 대조합니다. 매일 검증 쿼리가 단순합니다.'), ('컬럼이 1개 늘어납니다(결제 610 → 611개).')),
+  ('B', ('컬럼을 더하지 않고 기존 요청 키 `REFUND_REQUEST_KEY_VAL`(UK, 64자)을 `OOS:` + 결품 처리 키로 만듭니다.'), ('컬럼이 늘지 않고, 기존 UK가 중복을 막습니다.'), ('결품 키가 최대 100자라 64자에 들어가지 않을 수 있습니다. 요청 키의 원래 뜻(중복 요청 방지, PYC-138 A)이 섞이고, 대조할 때 문자열을 잘라야 합니다.')),
+  ('C', ('결품 처리 키를 담지 않고 같은 출고 요청 상품의 결품 차수(1, 2, …)만 둡니다.'), ('값이 짧습니다.'), ('주문·배송·재고의 키와 바로 맞출 수 없어 어느 통지의 환불인지 다시 찾아야 합니다.'))],
+ 'A',('같은 결품을 네 도메인이 같은 키로 가리키게 됩니다. 길이 제한과 뜻이 섞이는 문제도 없습니다.'),
+ 'A','"a, a, a"',
+ ('근거 그룹의 `SHIPMENT_REQUEST_ITEM_ID` 뒤에 `OUT_OF_STOCK_PROCESS_KEY_VAL` `VARCHAR(100)`(NULL 허용, FK 없는 값, 1차)을 더했다. 설명에 주문·배송·재고와 같은 키, 접두어 3종, 매일 검증, 예시를 적었다. 결제 업무 컬럼 464 → 465개, 전체 610 → 611개. `utf8mb4_bin`은 이름의 KEY로 정의서 규칙이 정한다(MY-5 '
+  'A).')),
+('PYC-157','결품 환불 중복 방지 UK (2026-12-04)','`PAY_REFUND_REQUEST` 결품 환불 UK, PYC-103 B',
+ ('(경위·질문 목록은 PYC-156) 무엇을 정하나: PYC-103 B의 단독 UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID`를 무엇으로 바꿀지 정합니다. 예시: 위 W-502 환불이 지금은 단독 UK에 막힙니다. 그러면 같은 트랜잭션의 주문 취소 수량 +1, 재고 확보 해제, 배송 결품 확정이 모두 롤백됩니다. 반대로 W-501 통지가 다시 오면 막혀야 합니다.'),
+ [('A', ('단독 UK를 지우고 UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID_OUT_OF_STOCK_PROCESS_KEY_VAL` (`SHIPMENT_REQUEST_ITEM_ID`, `OUT_OF_STOCK_PROCESS_KEY_VAL`)를 겁니다. 이름이 64자를 넘으면 약어 사전으로 줄이고 원래 이름을 괄호로 남깁니다(MY-6 A). 두 컬럼 중 하나라도 NULL인 '
+   '행(클레임·주문 변경 근거)은 MySQL이 중복으로 보지 않아 결품 환불 행에만 걸립니다. 값 목록 `OUT_OF_STOCK_REFUND` 설명의 "결품 출고 요청 상품 하나당 하나"를 "결품 처리 키 하나당 하나"로 고칩니다. PYC-103 B를 바꿉니다.'), ('다른 통지는 받고 같은 통지는 막습니다. 배송 DC-107 재확인 A·주문 OC-273 A와 같습니다. 단독 인덱스 `IX_..._SHIPMENT_REQUEST_ITEM_ID`는 UK의 앞 컬럼이 겸하므로 뺄 수 있습니다.'), ('UK 이름이 길어 약어가 하나 늘 수 있습니다.')),
+  ('B', ('UK를 결품 처리 키 하나에만 겁니다.'), ('UK가 짧습니다.'), ('실사 부족(`WMS_COUNT:`)·입고 무산(`PLAN_CANCEL:`) 키에는 출고 요청 상품 ID가 없습니다. 한 번의 실사 부족이 출고 요청 상품 여러 개를 결품시키면 두 번째 상품의 환불이 막힙니다.')),
+  ('C', ('단독 UK를 지우고 인덱스만 두어 애플리케이션 검사 + 매일 검증으로 중복을 찾습니다.'), ('구조가 단순합니다.'), ('같은 통지가 다른 경로로 두 번 들어오면 이중 환불이 다음 날까지 남습니다.'))],
+ 'A',('결품 하나는 (출고 요청 상품, 결품 처리 키)로 정해집니다. 실사 부족처럼 여러 상품에 걸친 키도 상품마다 한 건씩 받을 수 있습니다.'),
+ 'A','"a, a, a"',
+ ('단독 UK를 `UK_PAY_REFUND_REQUEST_SHIPMENT_REQ_ITEM_ID_OOS_PROCESS_KEY_VAL` (`SHIPMENT_REQUEST_ITEM_ID`, `OUT_OF_STOCK_PROCESS_KEY_VAL`)로 바꿨다. 원래 이름이 75자라 약어 사전에 `OUT_OF_STOCK_PROCESS_KEY_VAL` → `OOS_PROCESS_KEY_VAL`을 '
+  '더했다(`util/mysql.py` `ABBR_PHRASE`, `docs/db/00_conventions.md`, MY-6 A). 출고 요청 상품 컬럼의 제약 칸을 "UK (앞 컬럼, FK 없음)"로 바꿔 인덱스를 UK가 겸하게 했다. 값 목록 `OUT_OF_STOCK_REFUND` 설명과 정책명세 결품 환불 항, 축별 문서 1-3을 고쳤다.')),
+('PYC-158','결품 환불 사유와 근거 컬럼의 CHECK (2026-12-04)','`PAY_REFUND_REQUEST` 사유 ⇔ 근거 CHECK, PYC-103 B',
+ ('(경위·질문 목록은 PYC-156) 무엇을 정하나: 지금 CHECK(사유 피킹 결품 환불 ⇔ 출고 요청 상품 있음)에 결품 처리 키를 어떻게 넣을지 정합니다. 지시 규칙 4에 따라 NULL일 때도 막히도록 씁니다. 예시: 사유가 피킹 결품 환불인데 키가 빠지면 어느 통지의 환불인지 모릅니다. 클레임 환불(사유 NULL)에 키가 들어가도 잘못입니다.'),
+ [('A', ("기존 CHECK를 `(PAYMENT_REFUND_REASON_CD IS NOT NULL AND PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND' AND SHIPMENT_REQUEST_ITEM_ID IS NOT NULL AND OUT_OF_STOCK_PROCESS_KEY_VAL IS NOT NULL) OR (SHIPMENT_REQUEST_ITEM_ID IS NULL AND "
+   "OUT_OF_STOCK_PROCESS_KEY_VAL IS NULL AND (PAYMENT_REFUND_REASON_CD IS NULL OR PAYMENT_REFUND_REASON_CD <> 'OUT_OF_STOCK_REFUND'))`로 넓힙니다. 사유가 NULL이면 두 컬럼 모두 NULL이어야 통과한다고 문장에 적습니다. 키가 주문 상태 이력·재고 확보 해제의 같은 키와 같은지는 매일 검증합니다."), ('세 값이 늘 함께 있거나 함께 없습니다. UK가 결품 행에서 반드시 작동합니다.'), ('CHECK 문장이 길어집니다.')),
+  ('B', ('기존 CHECK는 두고 "키 IS NOT NULL ⇔ 출고 요청 상품 IS NOT NULL" CHECK를 따로 하나 더합니다.'), ('CHECK마다 짧습니다.'), ('같은 조건이 두 CHECK에 나뉘어 읽기 어렵습니다.')),
+  ('C', ('DB CHECK는 그대로 두고 키 필수는 애플리케이션 검사로 합니다.'), ('정의서 변경이 적습니다.'), ('키가 빠진 행은 UK에 걸리지 않아(NULL) 중복 방지가 뚫립니다.'))],
+ 'A',('키가 NULL이면 PYC-157 UK가 작동하지 않으므로 DB가 키를 강제해야 합니다. 한 CHECK에 함께 적으면 세 컬럼의 관계를 한 번에 읽을 수 있습니다.'),
+ 'A','"a, a, a"',
+ ('기존 CHECK를 사유 `IS NOT NULL AND =`와 두 근거 컬럼 NOT NULL / 두 근거 컬럼 NULL의 두 갈래로 넓혔다. 사유가 NULL이면 두 컬럼 모두 NULL이어야 통과한다고 문장에 적었다. 주문 정책명세 결제 넘김 사항을 [반영함]으로 닫았다.')),
 ]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
+    CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)
     def il(s):
         s = html.escape(str(s)); p = s.split('`')
         s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
@@ -1311,6 +1344,7 @@ if __name__ == '__main__':
          'PYC-137은 정의서에서 참조 행으로 접어 둔 값 목록(재사용 4곳, 같은 이름 7곳)을 다시 펼친 결정이다 (2026-12-02, PYC-51 A·PYC-86 A 변경). '
          'PYC-138~PYC-146은 외부 검토(`64d0ecd` 기준)의 환불 요청 컬럼 추가안을 검토해 환불 요청을 13개에서 25개로 늘린 결정이다 (2026-12-02). '
          'PYC-147~PYC-155는 DB를 Oracle 21c XE에서 MySQL 8.4 LTS로 바꾼 것(DB 전환 MY-1~MY-14)을 결제에 적용한 결정이다: 한글 길이, NULL이 든 UK, 파티션과 FK, 이름 잠금 (2026-12-03). '
+         'PYC-156~PYC-158은 주문 무결성 재검토(주문 OC-310 A)로 결제를 이 한 건만 열어 물은 결품 환불 키·UK·CHECK다 (2026-12-04). '
          '굵은 글씨가 추천안이고, 추천은 참고용이다. 답을 받으면 선택(파란 행), 답변, 반영 내용을 채우고 정의서를 고친다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:

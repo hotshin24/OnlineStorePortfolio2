@@ -504,9 +504,10 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
        '. 할인 배분과 결제 분담액은 주문을 만드는 트랜잭션에서 함께 쓰고 결제 요청 전에 두 행을 함께 읽어 검사하며, 매일 검증 배치가 어긋난 행을 찾는다 (6-1 A, OC-157 A)'),
       '테이블 간 조건 (OC-131 A, OC-231 A): 모든 주문 상품에 `ORD_ORDER_ITEM_DETAIL` 행이 하나 있다. 주문 상품과 같은 트랜잭션에서 만든다',
       ('테이블 간 조건 (OC-303 A): 상품·가격 소속. 주문 생성·옵션 변경(OC-21 A) 트랜잭션과 결제 요청 전에 애플리케이션이 검사하고 매일 검증 배치가 찾는다. '
-       '① `SKU_ID`의 스타일 컬러의 스타일 = `STYLE_ID` ② `PRICE_HIST_ID` 행은 같은 스타일의 판매가 행(`PRICE_ROW_TYPE_CD` = `SALE_PRICE`)이고, 스타일 컬러가 지정된 행(컬러 특가)이면 SKU의 스타일 컬러와 같으며 SKU는 지정되지 않은 행 '
+       '① `SKU_ID`의 스타일 컬러의 스타일 = `STYLE_ID` ② `PRICE_HIST_ID` 행은 같은 스타일의 판매가 행(`PRICE_ROW_TYPE_CD` = `SALE_PRICE`, SKU 미지정)이고, 주문 일시에 SKU의 스타일 컬러로 지정된 판매가 행이 유효하면 반드시 그 행, 없을 때만 컬러 지정 없는 스타일 판매가 행 '
+       '(상품 PC-65 A의 컬러 판매가 우선과 같은 규칙, OC-308 A. 검사와 매일 검증이 이 순서로 행을 직접 골라 ID와 금액을 비교한다) '
        '③ 주문 일시가 그 행의 적용 시작~종료 안 ④ `SALE_PRICE_AMT` = 그 행 판매가, `LIST_PRICE_AMT` = 같은 시각 유효한 정가 행, `SKU_EXTRA_PRICE_AMT` = 같은 시각 그 SKU의 추가 금액 행(없으면 0). '
-       '예: 블랙 M SKU에 네이비 컬러 특가 행을 붙이면 ②에서 거절')],
+       '예: 블랙 M SKU에 네이비 컬러 특가 행을 붙이면 ②에서 거절. 블랙 특가 8만 원과 스타일 판매가 10만 원이 함께 유효한데 10만 원 행을 붙여도 거절 (OC-308 A)')],
  check=['`UNIT_PRICE_AMT = SALE_PRICE_AMT + SKU_EXTRA_PRICE_AMT`, `SALE_PRICE_AMT <= LIST_PRICE_AMT` (5-2 C)',
         '`PRODUCT_AMT = UNIT_PRICE_AMT × ORDER_QTY`', '`ITEM_PAYMENT_AMT >= 0` (6-1 A. 결제 분담액 식은 테이블 간 조건, OC-231 A)',
         '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
@@ -713,13 +714,14 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
     '같은 주문 상품 안의 행만 가리키도록 복합 FK `FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID`(원래 이름 `FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_AUTO_CONFIRM_BASIS_STATUS_HIST_ID`, MY-6 A)가 '
     'UK (`ORDER_ITEM_ID`, `ORDER_ITEM_STATUS_HIST_ID`)를 가리킨다. 기준 일시는 값, 이 컬럼은 그 값을 가져온 행이다. '
     '배치는 잠근 뒤 기준을 직접 고른다: 상태 이력은 사슬(바로 앞 행의 다음 상태 = 이번 행의 이전 상태, OC-245 A)이라 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이 지금 유효한 배송 완료 행이다. '
-    '그 행 뒤에 같은 주문 상품의 시각 정정 처리 기록이 있으면 처리 기록 쪽을 고른다. 매일 검증도 "가리킨 행 = 자동 확정 행 바로 앞 이력 행"과 시각 일치를 본다. 정정으로 효력을 잃은 행(아래 예의 501)은 거절된다 (OC-302 A). '
+    '그 행 뒤에 같은 주문 상품의 시각 정정 처리 기록 중 변경 후 값에 배송 완료 일시가 있는 기록이 있으면 처리 기록 쪽을 고른다 (OC-309 A). 매일 검증도 "가리킨 행 = 자동 확정 행 바로 앞 이력 행"과 시각 일치를 본다. 정정으로 효력을 잃은 행(아래 예의 501)은 거절된다 (OC-302 A). '
     '예: 11-04 18:20 배송 완료(이력 501) → 정정(502) → 같은 시각으로 다시 배송 완료(503)이면 503.')),
   fk('AUTO_CONFIRM_BASIS_ORDER_RECORD_ID','자동 구매 확정 기준 처리 기록 식별 번호','Auto Purchase Confirmation Basis Order Record Identifier','ORD_ORDER_RECORD','Y','CK (테이블 수준)',
    ('사유가 자동 구매 확정이고 기준 배송 완료 일시를 주문 처리 기록의 출고·배송 완료 일시 정정 행(변경 유형 `FULFILLMENT_TIME_CORRECTION`, OC-277 B)에서 가져왔으면 그 행, 그 밖에는 NULL (OC-293 A). '
     '처리 기록이 2차라 1차에는 늘 NULL이다. 자동 확정 행은 이 컬럼과 기준 배송 완료 이력 중 정확히 하나를 채운다 (CHECK). '
-    '고르는 기록은 자동 확정 행 바로 앞 이력 행(배송 완료)보다 뒤의 출고·배송 완료 일시 정정 기록 중 가장 늦은 것이고, 같은 주문, 같은 주문 상품, 변경 후 배송 완료 일시 = 기준 일시여야 한다 (애플리케이션 검사 + 매일 검증, OC-302 A). '
-    '예: 상담원이 상태 그대로 배송 완료 시각만 11-05 09:00으로 고친 처리 기록 9001이 기준이면 9001.')),
+    '고르는 기록은 자동 확정 행 바로 앞 이력 행(배송 완료)보다 뒤의 같은 주문·같은 주문 상품 출고·배송 완료 일시 정정 기록 중 변경 후 JSON에 `DELIVERED_AT`이 있는 것의 가장 늦은 행(기록 일시, 같으면 ID 순)이고, '
+    '변경 후 배송 완료 일시 = 기준 일시여야 한다. 그런 기록이 없으면 이력 행이 기준이다 (애플리케이션 검사 + 매일 검증, OC-302 A, OC-309 A). 첫 출고 일시만 고친 기록은 후보가 아니다. '
+    '예: 배송 완료 시각을 11-05 09:00으로 고친 9001 뒤에 첫 출고 일시만 고친 9002가 있으면 기준은 9001.')),
  ]),
  ],
  idx=['UK `UK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ROW_VER` (`ORDER_ITEM_ID`, `ORDER_ITEM_ROW_VER`), 주문 상품 FK 인덱스를 겸함 (OC-161 B)',
@@ -770,7 +772,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
          '이번 변경 취소 수량 = 같은 결품 처리 키의 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A). '
          '이번 변경 출고 수량 = 원인 출고 운송장 상품 중 이 주문 상품 줄의 포장 수량 합계 (OC-288 A). '
          '판정 추가 수량은 판정 행이 생긴 다음 날 검증에서 운송장 상품의 확정 미수령 수량·재발송 근거별 인도 수량과 대조하고, 그 뒤 배송 쪽 값이 바뀐 것은 대조하지 않는다 (OC-289 A~OC-291 A). '
-         '자동 확정 기준 이력 행은 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이고 업무 발생 일시 = 기준 배송 완료 일시, 기준 처리 기록 행은 그 뒤 같은 주문·같은 주문 상품의 가장 늦은 `FULFILLMENT_TIME_CORRECTION` 행이고 변경 후 배송 완료 일시 = 기준 일시 (OC-293 A, OC-302 A). '
+         '자동 확정 기준 이력 행은 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이고 업무 발생 일시 = 기준 배송 완료 일시, 기준 처리 기록 행은 그 뒤 같은 주문·같은 주문 상품의 `FULFILLMENT_TIME_CORRECTION` 행 중 변경 후 JSON에 `DELIVERED_AT`이 있는 가장 늦은 행이고 변경 후 배송 완료 일시 = 기준 일시 (OC-293 A, OC-302 A, OC-309 A). '
          '미수령 확정 정정 행의 되돌림 증가 수량 = 근거 운송장 상품의 확정 미수령 증가 (OC-300 A). '
          '이번 변경 반품 수량 = 클레임 상품 반품 수량 (2차, OC-294 A)'),
         '현재 상태 규칙 (매일 검증, OC-245 A): 모든 주문 상품에 첫 행(`ORDER_CREATED`)이 있고, 주문 상품 상세의 현재 상태 = 행 버전이 가장 큰 이력 행의 다음 상태. 상태 외 갱신에도 행 버전이 오르므로 현재 행 버전과 마지막 이력 버전이 같을 필요는 없다'])
@@ -869,7 +871,8 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
         '(`ORDER_CHANGE_TYPE_CD` IS NULL AND `MEMO_ACTION_CD` IS NOT NULL) OR (`ORDER_CHANGE_TYPE_CD` IS NOT NULL AND `MEMO_ACTION_CD` IS NULL): 둘 다 NULL이거나 둘 다 값이면 막는다 (OC-225 B)',
         ('메모 행(`MEMO_ACTION_CD` NOT NULL): 변경 전·후 JSON, 변경 전 개인정보 암호문, 사유 2개, 결제 조정 4개, 원인 결제 ID, 요청자·본인 확인 7개, 고객 안내 발송 일시 IS NULL (OC-150 A 확장)'),
         ('변경 행(`ORDER_CHANGE_TYPE_CD` NOT NULL): 메모 7개(`MEMO_ACTION_CD`~`MEMO_RETRACTED_AT`, `IMPORTANT_YN` 제외) IS NULL이고 `IMPORTANT_YN` = N, `REQUESTER_TYPE_CD`·`REQUEST_CHANNEL_CD` NOT NULL (OC-147 A, OC-204 A, OC-205 A)'),
-        '`ORDER_CHANGE_TYPE_CD` = `DELIVERY_ADDRESS` ⇔ `PAYMENT_ADJUSTMENT_AMT`, `BEFORE_REMOTE_AREA_CD`, `AFTER_REMOTE_AREA_CD` NOT NULL. `SUPERSEDED_ORDER_RECORD_ID` NOT NULL이면 유형 `DELIVERY_ADDRESS` (OC-200 A, OC-201 B)',
+        ('(`ORDER_CHANGE_TYPE_CD` IS NOT NULL AND `ORDER_CHANGE_TYPE_CD` = `DELIVERY_ADDRESS`) ⇔ `PAYMENT_ADJUSTMENT_AMT`, `BEFORE_REMOTE_AREA_CD`, `AFTER_REMOTE_AREA_CD` NOT NULL. '
+         '유형이 NULL인 메모 행은 왼쪽이 거짓이라 결제 조정 3개도 NULL이어야 한다. `SUPERSEDED_ORDER_RECORD_ID` NOT NULL이면 유형 `DELIVERY_ADDRESS` (OC-200 A, OC-201 B, OC-311 A, 지시 규칙 4)'),
         '`IDENTITY_CHECK_METHOD_CD` NOT NULL ⇔ 유형 `DELIVERY_ADDRESS`·`MEMBER_LINK`·`GUEST_LOOKUP_UNLOCK`·`GIFT_ACCEPT` (OC-206 A)',
         ('`IDENTITY_VERIFICATION_LOG_ID` NOT NULL ⇔ 본인 확인 방법 `MOBILE_IDENTITY_VERIFICATION`, `VERIFICATION_CODE_ID` NOT NULL ⇔ `VERIFICATION_CODE` (OC-207 C). '
          '유형 `GUEST_LOOKUP_UNLOCK`이면 방법은 `MOBILE_IDENTITY_VERIFICATION` 또는 `NONE`이고, `NONE`이면 `CREATED_BY_TYPE_CD` = `ADMIN` (OC-208 C)'),

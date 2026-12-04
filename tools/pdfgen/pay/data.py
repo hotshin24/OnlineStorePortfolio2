@@ -265,7 +265,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
 
 table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  desc='환불 1건당 1행. 클레임 도메인이 수단별 금액을 정해 요청하고, 결제 도메인이 결제 취소 행과 원장 복원 행을 만든다. 각 행은 이 요청을 가리킨다. 클레임 없는 환불(주문 변경, 자동 취소, 1차 피킹 결품 등)도 같은 길로 처리한다 (1-3 A, PYC-103 B).',
- basis='1-3 A, 5-3 A, 선행 6, 컬럼 검토 PYC-103 B', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ basis='1-3 A, 5-3 A, 선행 6, 컬럼 검토 PYC-103 B, PYC-156~PYC-158', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='삭제하지 않음 (거래). 주문 10년 삭제 배치와 결제 만료 주문 삭제가 자식부터 함께 지운다 (PYC-151 A)',
  part='없음 (PYC-151 A, 11-1 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 결제 거래 테이블 10개는 파티션 없이 FK를 지킨다 (MY-7 A, 주문 OC-254 A와 같음)', keep='주문과 같음. 개인정보 없음',
  cols=[
@@ -286,9 +286,14 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
   fk('ORDER_CHANGE_HIST_ID','근거 주문 변경 이력 식별 번호','Source Order Change History Identifier','ORD_ORDER_RECORD','Y','복합 FK (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`)','주문 처리 기록 `ORD_ORDER_RECORD`의 배송지 변경 행을 가리킨다 (주문 OC-145 B, OC-252 A). '
    '환불 대상 주문 `ORDER_ID`와 함께 복합 FK `FK_PAY_REFUND_REQUEST_ORDER_ID_ORDER_CHANGE_HIST_ID`로 처리 기록의 UK (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`)를 가리켜, 다른 주문의 처리 기록을 근거로 쓰지 못하게 DB가 막는다. 이 컬럼이 NULL이면 FK를 검사하지 않는다 (주문 OC-260 A).'),
   cd('PAYMENT_REFUND_REASON_CD','결제 자체 환불 사유 코드','Payment-Originated Refund Reason Code','Y','클레임·주문 변경이 아닌 환불 (자동 취소, 만료 뒤 입금, 차지백, PG 관리자 화면 취소 들여오기, 피킹 결품, 운영자 조정).',30),
-  ref('SHIPMENT_REQUEST_ITEM_ID','근거 출고 요청 상품 식별 번호 (피킹 결품)','Source Shipment Request Item Identifier (Picking Shortage)',
-      desc='사유가 피킹 결품 환불(`OUT_OF_STOCK_REFUND`)이면 NOT NULL, 아니면 NULL (CHECK). 결품을 판정한 출고 요청 상품 하나당 환불 요청 하나다. '
+  ('SHIPMENT_REQUEST_ITEM_ID','근거 출고 요청 상품 식별 번호 (피킹 결품)','Source Shipment Request Item Identifier (Picking Shortage)',ID,'Y','','UK (앞 컬럼, FK 없음), CK (테이블 수준)',
+      '사유가 피킹 결품 환불(`OUT_OF_STOCK_REFUND`)이면 NOT NULL, 아니면 NULL (CHECK). 환불 요청은 (출고 요청 상품, 결품 처리 키)마다 하나다 (PYC-157 A, PYC-103 B의 출고 요청 상품 하나당 하나를 바꿈). '
+      '같은 출고 요청 상품에서 결품이 두 번 확정되면 환불 요청도 두 건이다. 이 컬럼의 인덱스는 UK의 앞 컬럼이 겸한다. '
            '주문 상품 상태 이력의 결품 취소 원인(주문 OC-191 B)과 재고 결품 해제가 같은 ID를 쓴다. 배송 도메인 행이라 지우는 시점이 서로 달라 FK 없이 값만 둔다 (PYC-154 A로 이유를 고침, 처음 이유는 배송 파티션 제거) (PYC-103 B, 주문 OC-193 B, 재고 IC-219 A).'),
+  ('OUT_OF_STOCK_PROCESS_KEY_VAL','근거 결품 처리 키','Source Out-of-Stock Process Key Value','VARCHAR(100)','Y','','UK (뒤 컬럼), CK (테이블 수준)',
+   ('사유가 피킹 결품 환불이면 필수, 그 밖에는 NULL (CHECK, PYC-156 A, PYC-158 A). 이 환불을 만든 결품 통지의 키이고, 주문 상품 상태 이력·배송·재고 확보 해제의 결품 처리 키와 같은 값이다 '
+    '(피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족 `WMS_COUNT:`, 입고 무산 `PLAN_CANCEL:`, 배송 DC-107 재확인 A, 주문 OC-273 A). FK 없는 값이다. 같은 키의 주문 이력 행·재고 해제 행이 있는지는 매일 검증한다. '
+    '예: 출고 요청 상품 41에서 W-501, W-502 통지로 1벌씩 결품이면 환불 요청 2건, 키는 `DLV_PICK:41:W-501`과 `DLV_PICK:41:W-502`.')),
  ]),
  ('금액·상태', [
   amt('REFUND_TOTAL_AMT','환불 총액','Refund Total Amount',ck='CK (> 0)',d=''),
@@ -328,13 +333,15 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ],
  idx=['IX `IX_PAY_REFUND_REQUEST_ORDER_ID_ORDER_CHANGE_HIST_ID` (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`) (주문 FK와 처리 기록 복합 FK를 겸함, 주문 OC-260 A로 주문 ID 단일 인덱스·변경 이력 단일 인덱스를 합침), `IX_PAY_REFUND_REQUEST_CLAIM_ID`, `IX_PAY_REFUND_REQUEST_TARGET_PAYMENT_ID` (FK)',
       'UK `UK_PAY_REFUND_REQUEST_REFUND_REQUEST_KEY_VAL` (PYC-138 A)',
-      'UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID`. 단일 컬럼 UK는 NULL 행을 색인하지 않아 결품 환불 행에만 걸린다. 환불 요청은 배송 결품 확정·재고 해제·주문 취소 수량 증가와 같은 트랜잭션에서 저장하므로, '
-      '같은 결품 통지가 다시 오면 재고 해제 요청 키 UK 위반으로 함께 롤백되어 새 요청이 생기지 않는다. 이 UK는 그 밖의 경로로 두 번 만드는 것을 막는다 (PYC-103 B, 주문 OC-248 A)',
+      ('UK `UK_PAY_REFUND_REQUEST_SHIPMENT_REQ_ITEM_ID_OOS_PROCESS_KEY_VAL` (`SHIPMENT_REQUEST_ITEM_ID`, `OUT_OF_STOCK_PROCESS_KEY_VAL`) (원래 이름 `UK_PAY_REFUND_REQUEST_SHIPMENT_REQUEST_ITEM_ID_OUT_OF_STOCK_PROCESS_KEY_VAL`, MY-6 A). '
+       '두 컬럼 중 하나라도 NULL인 행(클레임·주문 변경 근거)은 MySQL이 중복으로 보지 않아 결품 환불 행에만 걸린다. 같은 출고 요청 상품의 다른 결품 통지는 받고, 같은 통지는 막는다 (PYC-157 A, PYC-103 B의 단독 UK를 바꿈). '
+       '환불 요청은 배송 결품 확정·재고 해제·주문 취소 수량 증가와 같은 트랜잭션에서 저장하므로, 같은 결품 통지가 다시 오면 재고 해제 요청 키 UK 위반으로 함께 롤백되어 새 요청이 생기지 않는다. 이 UK는 그 밖의 경로로 두 번 만드는 것을 막는다 (주문 OC-248 A)'),
       'IX `IX_PAY_REFUND_REQUEST_NEXT_PROCESS_AT` (함수 인덱스: `NEXT_PROCESS_AT`이 있는 행만). 처리기는 이 값이 지난 행을 잠그고 선점 기한으로 미룬다 (PYC-142 A, 상태 기준 처리 대상 인덱스를 바꿈)',
       'IX `IX_PAY_REFUND_REQUEST_HOLD_REASON_CD` (함수 인덱스: 보류 행만, 사유별 운영 목록, PYC-141 A), `IX_PAY_REFUND_REQUEST_REFUND_DUE_DT` (함수 인덱스: 완료·실패가 아닌 행만, 기한 임박 감시, PYC-144 A)',
       'IX 예외 수동 처리 (함수 인덱스: 상태 `PARTIALLY_FAILED`인 행만)'],
  check=['근거는 `CLAIM_ID`, `ORDER_CHANGE_HIST_ID`, `PAYMENT_REFUND_REASON_CD` 중 정확히 하나 (1-3 A, 선행 6)',
-        '사유 피킹 결품 환불 ⇔ 근거 출고 요청 상품 있음: `(PAYMENT_REFUND_REASON_CD = \'OUT_OF_STOCK_REFUND\' AND SHIPMENT_REQUEST_ITEM_ID IS NOT NULL) OR (SHIPMENT_REQUEST_ITEM_ID IS NULL AND (PAYMENT_REFUND_REASON_CD IS NULL OR PAYMENT_REFUND_REASON_CD <> \'OUT_OF_STOCK_REFUND\'))`. 사유가 NULL(클레임·주문 변경 근거)이면 출고 요청 상품도 NULL이어야 통과한다 (PYC-103 B)',
+        '사유 피킹 결품 환불 ⇔ 근거 출고 요청 상품과 결품 처리 키 있음 (PYC-158 A): `(PAYMENT_REFUND_REASON_CD IS NOT NULL AND PAYMENT_REFUND_REASON_CD = \'OUT_OF_STOCK_REFUND\' AND SHIPMENT_REQUEST_ITEM_ID IS NOT NULL AND OUT_OF_STOCK_PROCESS_KEY_VAL IS NOT NULL) '
+        'OR (SHIPMENT_REQUEST_ITEM_ID IS NULL AND OUT_OF_STOCK_PROCESS_KEY_VAL IS NULL AND (PAYMENT_REFUND_REASON_CD IS NULL OR PAYMENT_REFUND_REASON_CD <> \'OUT_OF_STOCK_REFUND\'))`. 결품 처리 키도 함께 비어야 한다. 사유가 NULL(클레임·주문 변경 근거)이면 출고 요청 상품도 NULL이어야 통과한다 (PYC-103 B)',
         '`PG_REFUND_AMT + POINT_RESTORE_AMT + DEPOSIT_RESTORE_AMT = REFUND_TOTAL_AMT` (5-3 A)',
         '원결제 환불 지시 금액 > 0 ⇔ 대상 결제 있음: `(PG_REFUND_AMT > 0 AND TARGET_PAYMENT_ID IS NOT NULL) OR (PG_REFUND_AMT = 0 AND TARGET_PAYMENT_ID IS NULL)`. 금액은 NOT NULL이라 NULL 비교가 없다 (PYC-139 A)',
         '완료 누계는 0 이상 각 지시 금액 이하: `PAYMENT_REFUND_COMPLETED_AMT BETWEEN 0 AND PG_REFUND_AMT AND POINT_RESTORE_COMPLETED_AMT BETWEEN 0 AND POINT_RESTORE_AMT AND DEPOSIT_RESTORE_COMPLETED_AMT BETWEEN 0 AND DEPOSIT_RESTORE_AMT` (모두 NOT NULL, PYC-143 A)',
@@ -1099,7 +1106,7 @@ CODES = {
  'ACCOUNT_HOLDER_VERIFY_RESULT_CD': vals(('MATCHED','일치','Matched','송금 가능'),('MISMATCHED','불일치','Mismatched','계좌 다시 받음'),('ERROR','조회 오류','Error','다시 조회')),
  'CASH_RECEIPT_ISSUE_ROUTE_CD': vals(('PG_AGENT','PG 대행 발급','PG Agent',''),('MERCHANT_DIRECT','자사 직접 발급','Merchant Direct','')),
  'PAYMENT_REFUND_REASON_CD': vals(('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A. 가상계좌 금액 불일치 입금의 환불도 이 값 (PYC-71 A)'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('CHARGEBACK','차지백 인용','Chargeback Accepted','9-3 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),
-   ('OUT_OF_STOCK_REFUND','피킹 결품 환불','Picking Shortage Refund','결품 출고 요청 상품 하나당 하나. `SHIPMENT_REQUEST_ITEM_ID` 필수 (PYC-103 B, 주문 OC-193 B)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
+   ('OUT_OF_STOCK_REFUND','피킹 결품 환불','Picking Shortage Refund','(출고 요청 상품, 결품 처리 키) 하나당 하나. `SHIPMENT_REQUEST_ITEM_ID`·`OUT_OF_STOCK_PROCESS_KEY_VAL` 필수 (PYC-103 B, PYC-157 A, PYC-158 A, 주문 OC-193 B)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
  'REFUND_REQUEST_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('PROCESSING','처리 중','Processing',''),('COMPLETED','완료','Completed','세 수단 모두 지시 금액 = 완료 누계 (PYC-143 A)'),
    ('PARTIALLY_FAILED','일부 실패','Partially Failed','일부 이행이 확인됐고 남은 지급 경로가 실패해 사람이 처리해야 함. 예외 수동 처리 (PYC-140 A로 뜻을 좁힘)'),
    ('ON_HOLD','보류','On Hold','계좌 미확보, 실행 결과 미확정 등으로 다음 조치를 진행할 수 없음. 보류 사유·시작 일시 필수 (PYC-140 A)'),
