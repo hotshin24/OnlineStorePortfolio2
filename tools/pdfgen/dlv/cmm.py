@@ -1,0 +1,145 @@
+# 배송 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_dlv.json을 만든다 (2026-12-04 사용자 답 "a, b, b": 번호는 상품 마지막 블록 뒤, 다른 도메인 재사용은 원래 번호, 공통코드 PDF도 만듦).
+# 사용: python3 cmm.py <출력.html> <회원 code_ids.json> <상품 code_ids_prd.json>
+# code_ids_dlv.json은 출력 HTML과 같은 폴더에 쓴다. dlv/render.py가 같은 폴더(정의서 출력 폴더)에서 읽으므로 같은 폴더에 둔다.
+import sys, os, re, html, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from data import T, CODES, REUSE, TABLE_GROUPS, PHASE, PHASE_COL
+OUT = sys.argv[1]
+MBR_IDS = json.load(open(sys.argv[2], encoding='utf-8'))
+PRD_IDS = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
+
+_by = {t['t']: t for t in T}
+ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
+def tphase(t): return PHASE.get(t, '2차')
+def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+USES = {}
+for t in ORDER:
+    for g, cs in t['cols']:
+        for c in cs:
+            if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
+# 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(선행 7: 보유 기간은 CMM_CODE 하나, 법정 보유 코드는 도메인마다 추가)에 값을 더한다.
+# 주문 값 복사(DC-27 B) 값 2개는 주문 도메인 값이라 주문이 번호를 매길 때 채우고(답 2 B), 배송 값 `NON_ORDER_DELIVERY`(DC-41 A)만 배송 블록에서 받는다.
+PII_COL, PII_GROUP = 'PII_RETENTION_REASON_CD', 'PII_RETENTION_REASON'
+PII_ORDER_VALS = {'ORDER_TRANSACTION', 'MINOR_ORDER'}
+PII_TABLES = [t['t'] for t in ORDER if t['pii']]
+# 다른 도메인 그룹 재사용 (data.py REUSE의 "그룹 (도메인)")
+def src(col):
+    g = REUSE[col]; m = re.match(r'(\S+) \((\S+)\)$', g); return m.group(1), m.group(2)
+MBR_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '회원'}
+PRD_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '상품'}
+ORD_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '주문'}
+DLV_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '배송'}
+assert set(REUSE) == set(MBR_REUSE) | set(PRD_REUSE) | set(ORD_REUSE) | set(DLV_REUSE), REUSE
+for c, g in MBR_REUSE.items(): assert list(MBR_IDS[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
+for c, g in PRD_REUSE.items(): assert list(PRD_IDS[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
+for c, g in DLV_REUSE.items(): assert [v[0] for v in CODES[g]] == [v[0] for v in CODES[c]], (c, g)
+assert {v[0] for v in CODES[PII_COL]} - PII_ORDER_VALS == {'NON_ORDER_DELIVERY'}
+
+# 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서). 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것
+G = []
+for col, uses in USES.items():
+    if col in REUSE or col == PII_COL: continue
+    gc = col[:-3]
+    ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
+    ucols = uses + [(t, c) for rc, g in DLV_REUSE.items() if g == col for t, c in USES[rc]]
+    ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
+    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in ucols), ck, ph, [(v[0], v[1], v[2], v[3]) for v in CODES[col]]))
+assert len({x[0] for x in G}) == len(G)
+_clash = {x[0] for x in G} & (set(MBR_IDS) | set(PRD_IDS))
+assert not _clash, _clash
+# 가상 ID: 회원·상품의 마지막 번호 다음 CACHE 20 블록부터 (회원 cmm/cmm.py, 상품 prd/cmm.py와 같은 방식)
+def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
+MG = max(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()))
+MC = max(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values())
+g, c = nxt_block(MG, 1001), nxt_block(MC, 100001)
+G0, C0 = g, c
+GID, CODEID = {}, {}
+for x in G:
+    GID[x[0]] = g; g += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+CODEID[(PII_GROUP, 'NON_ORDER_DELIVERY')] = c; c += 1
+LG, LC = g - 1, c - 1
+assert not (set(range(G0, LG + 1)) & {v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values())})
+
+# 컬럼 → 값 → CODE_ID (없으면 None: 주문 그룹 값, 주문 값 복사)
+COLMAP = {}
+for x in G: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+for col, gname in MBR_REUSE.items(): COLMAP[col] = dict(MBR_IDS[gname]['codes'])
+for col, gname in PRD_REUSE.items(): COLMAP[col] = dict(PRD_IDS[gname]['codes'])
+for col, gname in DLV_REUSE.items(): COLMAP[col] = dict(COLMAP[gname])
+for col in ORD_REUSE: COLMAP[col] = {v[0]: None for v in CODES[col]}
+COLMAP[PII_COL] = {v[0]: (None if v[0] in PII_ORDER_VALS else CODEID[(PII_GROUP, v[0])]) for v in CODES[PII_COL]}
+assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
+
+def il(s):
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x.replace("_", "_<wbr>").replace(".", ".<wbr>")}</code>' if i % 2 else x for i, x in enumerate(p))
+    return re.sub(r'\[(확인 필요[^\]]*|제안[^\]]*|미정|가정)\]', r'<span class="warn">[\1]</span>', s)
+def ln(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">({il(en)})</span>'
+def pn(p): return html.escape(p).replace('_', '_<wbr>')
+def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
+CKS = '<td class="ck">☐</td><td class="memo"></td>'
+CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
+NV = LC - C0 + 1
+CONFIRM = [
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 회원·상품 그룹 이름과 겹치지 않는다(생성기가 검사).'),
+ ('주문 그룹 값의 번호', '주문 그룹을 다시 쓰는 `HOLD_RELEASE_REASON_CD`, `REMOTE_AREA_CD`와 개인정보 보유 사유의 주문 값 복사 2개(`ORDER_TRANSACTION`, `MINOR_ORDER`)는 주문 도메인이 번호를 매길 때 채운다 (2026-12-04 답 2 B).'),
+ ('개인정보 보유 사유 값', '배송 값 `NON_ORDER_DELIVERY`는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 배송 블록 끝에서 번호를 받았다. 회원 공통코드 문서에도 그룹 설명에 배송 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),
+ ('2차 테이블 코드', '회수 테이블 등 2차 테이블에만 쓰는 그룹도 지금 번호를 받았다. 2차 확정 검토 때 값이 바뀌면 뒤 번호가 밀리지 않게 늦은 블록에서 받는다.'),
+]
+body = ('<h1>공통코드 (CMM_CODE) — 배송 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 (회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 1개 포함) · 다른 그룹 재사용 컬럼 {len(REUSE)}개 (회원 {len(MBR_REUSE)}, 상품 {len(PRD_REUSE)}, 주문 {len(ORD_REUSE)}, 배송 안 {len(DLV_REUSE)})</div>'
+        '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
+        '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
+        '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 차수는 그 그룹을 쓰는 컬럼 중 가장 빠른 차수다.<br>'
+        '· 확정 칸은 이 문서에서 따로 확정하지 않았다. 컬럼정의서의 1차 확정(2026-12-04)은 정의서 값 행에 표시되어 있다.</div>')
+body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
+    f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
+body += '<h2 class="g t">1. 배송 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+         f'· 회원·상품 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC})를 넣은 뒤, 배송 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (2026-12-04 답 1 A).<br>'
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
+body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:3%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
+         + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
+         + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+for gc, col, ko, en, cols, ck, ph, vals in G:
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">DLV</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+             f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
+body += '</table>'
+# 2. 재사용
+body += ('<div style="page-break-inside:avoid"><h2>2. 다른 그룹 재사용 (새 그룹 행 없음)</h2><table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:8%"><col style="width:35%"><col style="width:20%"><col style="width:4%"><col style="width:6%"></colgroup>'
+         '<tr><th>그룹 ID</th><th>그룹 코드</th><th>소유</th><th>배송 도메인에서 쓰는 곳</th><th>값 번호</th><th>확정</th><th>메모</th></tr>')
+def _where(col): return ', '.join(f'`{t}.{c[0]}`' for t, c in USES[col])
+for col, gname in MBR_REUSE.items():
+    body += f'<tr><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>회원</td><td>{il(_where(col))}</td><td>회원 공통코드 문서의 번호</td>{CKS}</tr>'
+for col, gname in PRD_REUSE.items():
+    body += f'<tr><td class="n">{PRD_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>상품</td><td>{il(_where(col))}</td><td>상품 공통코드 문서의 번호</td>{CKS}</tr>'
+for col, gname in ORD_REUSE.items():
+    body += f'<tr class="cf"><td class="n">-</td><td class="p">{pn(gname)}</td><td>주문</td><td>{il(_where(col))}</td><td>주문이 번호를 매길 때 채움 (답 2 B)</td>{CKS}</tr>'
+for col, gname in DLV_REUSE.items():
+    body += f'<tr><td class="n">{GID[gname[:-3]]}</td><td class="p">{pn(gname[:-3])}</td><td>배송</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'
+body += (f'<tr class="cf"><td class="n">{MBR_IDS[PII_GROUP]["gid"]}</td><td class="p">{pn(PII_GROUP)}</td><td>회원 (공통)</td><td>{il(", ".join(f"`{t}.{PII_COL}`" for t in PII_TABLES))}</td>'
+         f'<td>주문 값 복사 2개는 주문이 채움, <code>NON_ORDER_DELIVERY</code>는 {CODEID[(PII_GROUP, "NON_ORDER_DELIVERY")]} (배송 블록 끝)</td>{CKS}</tr>')
+body += '</table></div>'
+# 3. 값
+body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
+def vtable(gid, gc, ko, ck, rows):
+    s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
+    s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:20%"><col style="width:22%"><col style="width:33%"><col style="width:4%"><col style="width:3%"><col style="width:3%"><col style="width:4%"></colgroup><tr>'
+          + th('CODE_ID','코드 ID') + th('CODE_GROUP_ID','그룹 ID') + th('CODE_CD','코드 값') + th('CODE_NM','한글 이름 (영문 이름)') + th('CODE_DESC','설명')
+          + th('SORT_SN','정렬') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+    for vi, (cid, cd, k, e, d) in enumerate(rows, 1):
+        cf = ' class="cf"' if '[확인' in d else ''
+        s += (f'<tr{cf}><td class="n">{cid}</td><td class="n">{gid}</td><td class="p">{pn(cd)}</td><td>{ln(k, e)}</td><td>{il(d)}</td>'
+              f'<td class="n">{vi}</td><td class="n">Y</td>{CKS}</tr>')
+    return s + '</table></div>'
+for gc, col, ko, en, cols, ck, ph, vals in G:
+    body += vtable(GID[gc], gc, ko, ck, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3]) for v in vals])
+_v = next(v for v in CODES[PII_COL] if v[0] == 'NON_ORDER_DELIVERY')
+body += vtable(MBR_IDS[PII_GROUP]['gid'], PII_GROUP, '개인정보 보유 사유 (회원 그룹에 더하는 배송 값만)', 'Y', [(CODEID[(PII_GROUP, _v[0])], _v[0], _v[1], _v[2], _v[3])])
+open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 배송 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
+          open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_dlv.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)

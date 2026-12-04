@@ -1,4 +1,4 @@
-# 배송 도메인 테이블 이름·컬럼 정의서 HTML (pay/render.py에서 가져옴). 공통코드 CODE_ID는 아직 매기지 않는다.
+# 배송 도메인 테이블 이름·컬럼 정의서 HTML (pay/render.py에서 가져옴). 공통코드 CODE_ID는 dlv/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_dlv.json에서 읽는다 (2026-12-04).
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +30,10 @@ _pgm = PG_SOURCED - {(t['t'], c[0]) for t in T for c in t['cols']}
 assert not _pgm, _pgm
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
 assert not missing, missing
-def code_id(col, code): return ''
+# CMM_CODE 가상 CODE_ID (2026-12-04 답 "a, b, b"): dlv/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_dlv.json을 읽는다. 주문 그룹 값은 None이라 비운다 (답 2 B)
+_IDS = json.load(open(os.path.join(OUT, 'code_ids_dlv.json'), encoding='utf-8'))['col_codes']
+assert set(_IDS) == set(CODES), set(_IDS) ^ set(CODES)
+def code_id(col, code): x = _IDS[col][code]; return '주문 발번 후' if x is None else str(x)  # 비운 값은 이유를 적는다 (2026-12-05 답 A)
 
 RV_CSS = 'tr.rv td{background:#fff4d6;font-size:8pt;border-top:1px solid #d9a521;border-bottom:2px solid #d9a521;color:#5a4300} tr.rv td:first-child{border-left:4px solid #d9a521} tr.rv td.p{padding-left:14px;font-weight:700}'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read() + 'td.ph{text-align:center;font-size:7pt;color:#777;white-space:nowrap}td.ph.p1{color:#0b5;font-weight:700}'
@@ -50,6 +53,10 @@ ON = '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+# 1차 확정 (2026-12-04 사용자 지시 "일단 배송 도메인 1차 확정 체크해."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약)은 확정 칸을 체크한다.
+# FK 2차 컬럼도 1차다(회원 `cols/render.py`의 `P1_CONFIRMED`와 같은 기준). `UNCONFIRMED_COLS`(DC-91 A로 비운 7개)도 다시 체크된다. 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
+P1_CONFIRMED = True
+def c1(t, ph): return P1_CONFIRMED and tphase(t) == '1차' and ph.startswith('1차')
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
 assert set(PHASE) <= {t['t'] for t in T} and all(any(c[0] == k[1] for g, cs in _by[k[0]]['cols'] for c in cs) if isinstance(_by[k[0]]['cols'][0], tuple) and len(_by[k[0]]['cols'][0]) == 2 else any(c[0] == k[1] for c in _by[k[0]]['cols']) for k in PHASE_COL)
 for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
@@ -118,14 +125,15 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('배송 도메인 테이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 공통코드 <code>CODE_ID</code>는 아직 매기지 않았다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_배송도메인.pdf</code>, 2026-12-04). 주문 그룹을 다시 쓰는 값과 개인정보 보유 사유의 주문 값 복사는 주문이 번호를 매길 때 채우고, 그때까지 메모 칸에 "주문 발번 후"라고 적는다.<br>'
+        '· <b>1차 확정</b> (2026-12-04 사용자 지시 "일단 배송 도메인 1차 확정 체크해."): 1차 테이블 6개에서 차수가 1차인 행 475개(컬럼·공통 컬럼·코드 값·인덱스·제약, 부모가 2차인 FK 포함)를 체크했다. DC-91 A로 비웠던 출고 요청 7개 컬럼도 함께 체크했다. 테이블 이름(후보)과 2차 테이블 13개, 확인이 필요한 사항은 체크하지 않았다.<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"에 있고, 지금까지의 결정은 <code>docs/pdf/결정/배송결정/</code>에 결정 하나당 PDF로 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 개인정보 보유는 출고와 회수 접수만, 논리 삭제는 기준 데이터 2개만이다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
-        '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 노란 참조 행(↺)으로 처음 나온 곳을 가리킨다 (지시 규칙 4).<br>'
+        '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼이 다른 테이블에 다시 나와도 값 행을 다시 펼치고, 설명에 처음 나온 컬럼과 "값 목록 CK를 함께 고친다"를 적는다 (지시 규칙 4, 2026-12-05).<br>'
         f'· <b>굵은 번호</b>: 택배사에서 오는 값 ({len(PG_SOURCED)}개). 택배사 API 응답·추적 웹훅으로 받거나 운임 계약서에서 옮겨 적는 값이다.<br>'
         f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 배송 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. '
-        '"1차 (FK 2차)"는 부모가 2차 이후인 FK로 컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수다(1차-6 A). "1차 생성 (2차 사용, FK 2차)"는 1차-9 B로 부모가 2차가 되어 1차 흐름에서는 늘 NULL인 FK다(운임표: 1차에는 운송장 운임 4개를 모두 비움, 도서산간 기준표: 1차에는 도서산간 주문을 막음). 그 밖의 1차 테이블 안 컬럼 차수는 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
+        '1차 테이블 안에서 부모가 2차 테이블인 FK 6개(배송 사고 3, 회수 요청 1, 도서산간 기준표 1, 운임표 1)도 차수는 "1차"로 적는다. 컬럼과 CHECK는 1차에 만들고, FK 제약은 부모 테이블을 만드는 2차에 건다(1차-6 A). 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서는 늘 NULL이다(운임표: 1차에는 운송장 운임 4개를 모두 비움, 도서산간 기준표: 1차에는 도서산간 주문을 막음). 1차에 만들고 2차부터 쓰는 컬럼도 차수는 "1차"로 적는다(2026-12-04·12-05 사용자 지시, 전에는 "1차 생성 (2차 사용)", "1차 (FK 2차)"). 그 밖의 1차 테이블 안 컬럼 차수는 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 문자 길이 <code>VARCHAR(n)</code>은 글자 수다. 한글이 들어가는 컬럼 23개는 Oracle 바이트 수를 3으로 나눠(올림) 줄였고, 영문·숫자만 들어가는 컬럼은 숫자 그대로다 (MY-3 B, DC-97 A·DC-98 A). '
         '타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬 (MY-5 A). <b>함수 UK·함수 인덱스</b>는 MySQL 함수 인덱스(<code>UNIQUE ((식))</code>)로 만들고, 조회 SQL은 인덱스와 같은 식을 써야 인덱스를 탄다 (MY-8 A, DC-101 A).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
@@ -158,35 +166,39 @@ for i, t in enumerate(T, 1):
         if SAME_NAME_FOLD and vals and kind == 'b':
             if p in FIRST and FIRST[p] != t['t']: same = (FIRST[p], p)
             else: FIRST.setdefault(p, t['t'])
+        if not SAME_NAME_FOLD and vals and kind == 'b':  # 펼친 같은 이름 컬럼: 처음 나온 컬럼을 설명에 적는다 (2026-12-05)
+            if p in FIRST and FIRST[p] != t['t'] and 'CK를 함께 고친다' not in ds:
+                ds = (ds + ' ' if ds else '') + f'값 목록은 `{FIRST[p]}.{p}`와 같다. 값 목록 CK를 함께 고친다.'
+            else: FIRST.setdefault(p, t['t'])
         if same:
             rt, rc = same; nv = len(vals); vals = []
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
             reuse_row = (f'<tr class="rv"><td class="n">{i}-{k}-↺</td><td class="p">↺ 같은 컬럼의 값 목록</td>'
                          f'<td colspan="6">같은 이름 컬럼의 값 목록 (값 {nv}개) · 값 행은 <b>{POS[(rt, rc)]} ({rt})</b> <code>{rc}</code> 아래에 있다 (지시 규칙 4, 결제 PYC-86 A).</td>'
-                         + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
+                         + ckcell(on_ or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if p in REUSE_NO_ROWS:
             rt, rc = REUSE_NO_ROWS[p]; nv = len(vals); vals = []
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
             where = POS[(rt, rc)] + (' (이 테이블)' if rt == t['t'] else f' ({rt})')
             reuse_row = (f'<tr class="rv"><td class="n">{i}-{k}-↺</td><td class="p">↺ 값 목록 재사용</td>'
                          f'<td colspan="6">공통코드 그룹 <code>{REUSE[p]}</code> (값 {nv}개) · 값 행은 <b>{where}</b> <code>{rc}</code> 아래에 있다. '
-                         f'값을 더하면 두 컬럼의 값 목록 CK를 함께 고친다.</td>' + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
+                         f'값을 더하면 두 컬럼의 값 목록 CK를 함께 고친다.</td>' + ckcell(on_ or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS  # DC-91 A 반영
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
         secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
-            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
+            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES or c1(t['t'], tphase(t['t']))) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'

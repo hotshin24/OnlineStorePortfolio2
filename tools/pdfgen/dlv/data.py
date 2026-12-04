@@ -1565,8 +1565,9 @@ CODES['DELIVERY_FAILURE_REASON_CD'] = vals(('RECIPIENT_ABSENT','수령인 부재
 CODES['PICKUP_FAIL_REASON_CD'] = CODES['LAST_PICKUP_FAIL_REASON_CD']  # 회수 추적 이벤트 실패 사유: 회수 접수 마지막 실패 사유 재사용 (DC-139 A)
 REUSE = {'HOLD_RELEASE_REASON_CD': 'HOLD_RELEASE_REASON_CD (주문)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'LAST_CANCEL_REASON_CD': 'SHIPMENT_REQUEST_CANCEL_REASON_CD (배송)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)', 'PREVIOUS_WAYBILL_STATUS_CD': 'WAYBILL_STATUS_CD (배송)', 'PREVIOUS_PICKUP_WAYBILL_STATUS_CD': 'PICKUP_WAYBILL_STATUS_CD (배송)', 'PICKUP_FAIL_REASON_CD': 'LAST_PICKUP_FAIL_REASON_CD (배송)'}
 REUSE_NO_ROWS = {}
-# 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 접고 참조 행을 둔다 (결제 PYC-86 A, 지시 규칙 4). 재사용 그룹도 접는다.
-SAME_NAME_FOLD = True
+# 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 접고 참조 행을 두던 것(결제 PYC-86 A)을 2026-12-05 사용자 지시 "2-3 처럼 같은 컬럼의 값 목록은 원래 코드값을 다시 넣어줘."로 펼친다 (결제 PYC-137 B, 재고와 같음, 지시 규칙 4).
+# 두 번째부터는 설명 끝에 처음 나온 컬럼과 "값 목록 CK를 함께 고친다"를 render.py가 붙인다.
+SAME_NAME_FOLD = False
 
 # 공통코드에 둘 정책값 (컬럼이 아니라 `CMM_CODE` 값·`ATTR`)
 POLICY = [
@@ -1617,11 +1618,13 @@ CONFIRM = [
 PHASE = {t: '1차' for t in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'DLV_WAYBILL_ITEM', 'DLV_STATUS_HIST')}
 # 1차 테이블 안에서 부모가 2차 이후인 FK: 1차-6 A대로 컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수.
 # 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서 늘 NULL이라(운임 4개 모두 NULL, 도서산간 주문은 막음) "1차 생성 (2차 사용, FK 2차)".
+# 2026-12-04 사용자 지시 "1차 생성 (2차 사용)은 '1차' 라고 변경해줘.": 차수 칸의 "1차 생성 (2차 사용)"은 "1차", "1차 생성 (2차 사용, FK 2차)"는 "1차 (FK 2차)"로 적는다. 2차에 쓰기 시작한다는 사정은 각 결정 기록(DC-n)에 남아 있다. 키는 그대로 두어 어느 컬럼이었는지 남긴다.
+# 2026-12-05 사용자 지시 "(FK 2차)조 삭제": "1차 (FK 2차)" 6개도 "1차"로 적는다. FK 제약을 부모 테이블(2차)을 만들 때 거는 것(1차-6 A)은 그대로이고 정의서 검토 방법 상자에 적는다.
 # 창고 FK는 `WMS_WAREHOUSE`가 1차라 FK도 1차다 (DC-66 A). 비판매 품목 FK(WMS)는 "FK 예정"이라 따로 표시하지 않는다. 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
-PHASE_COL = {('DLV_STATUS_HIST', 'SOURCE_TRACKING_EVENT_ID'): '1차 생성 (2차 사용)', ('DLV_STATUS_HIST', 'SOURCE_ORDER_RECORD_ID'): '1차 생성 (2차 사용)', ('DLV_STATUS_HIST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 생성 (2차 사용, FK 2차)', ('DLV_WAYBILL', 'DELIVERY_EVIDENCE_PROOF_REF_VAL'): '1차 생성 (2차 사용)', ('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',
-             ('DLV_SHIPMENT_REQUEST', 'PRECEDING_PICKUP_REQUEST_ID'): '1차 (FK 2차)',  # DC-92 A
-             ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차 생성 (2차 사용, FK 2차)',
-             ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차 생성 (2차 사용, FK 2차)',
-             ('DLV_WAYBILL_ITEM', 'WAYBILL_ACCIDENT_ID'): '1차 (FK 2차)',  # DC-105 A
-             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY'): '1차 생성 (2차 사용)', ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_STATUS_CD'): '1차 생성 (2차 사용)', ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_AT'): '1차 생성 (2차 사용)',
-             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID'): '1차 생성 (2차 사용)', ('DLV_WAYBILL_ITEM', 'RETURN_ALLOCATION_BASIS_CD'): '1차 생성 (2차 사용)'}  # DC-104 A
+PHASE_COL = {('DLV_STATUS_HIST', 'SOURCE_TRACKING_EVENT_ID'): '1차', ('DLV_STATUS_HIST', 'SOURCE_ORDER_RECORD_ID'): '1차', ('DLV_STATUS_HIST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차', ('DLV_WAYBILL', 'DELIVERY_EVIDENCE_PROOF_REF_VAL'): '1차', ('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차',
+             ('DLV_SHIPMENT_REQUEST', 'PRECEDING_PICKUP_REQUEST_ID'): '1차',  # DC-92 A
+             ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차',
+             ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차',
+             ('DLV_WAYBILL_ITEM', 'WAYBILL_ACCIDENT_ID'): '1차',  # DC-105 A
+             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY'): '1차', ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_STATUS_CD'): '1차', ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_AT'): '1차',
+             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID'): '1차', ('DLV_WAYBILL_ITEM', 'RETURN_ALLOCATION_BASIS_CD'): '1차'}  # DC-104 A
