@@ -1240,12 +1240,12 @@ CONFIRM = [
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정, 1차-9 B 2026-11-30 반영. 정의서 차수 칸은 확정 칸 옆, 회원·상품·재고와 같은 형식). 차수 표시는 확정이 아니다.
 # 1차 테이블 6개. PG 코드 대응·PG 호출 요약 로그는 1차-9 B로 2차, 나머지도 2차.
-# 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 "1차 (FK 2차)" (주문 변경 이력 3, 차지백 1).
+# 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 컬럼은 1차, FK 제약은 부모 차수. 차수 칸은 "1차"로 적는다(2026-12-05 사용자 지시 "(FK 2차) 삭제해줘.", 전에는 "1차 (FK 2차)", FK 2차 설명은 정의서 검토 방법 상자). 주문 변경 이력·차지백.
 PHASE = {t: '1차' for t in ('PAY_PAYMENT', 'PAY_PG_SETTING', 'PAY_PG_WEBHOOK_INBOX', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
-PHASE_COL = {(t, 'ORDER_CHANGE_HIST_ID'): '1차 (FK 2차)' for t in ('PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
-PHASE_COL[('PAY_PAYMENT_CANCEL', 'CHARGEBACK_ID')] = '1차 (FK 2차)'
-# PG 설정의 코드 대응 컬럼: 테이블은 1차(라우팅·계약), 코드 대응 행은 2차부터 쓴다 (PYC-99 B, 1차-9 B)
-for _c in ('PG_CODE_GROUP_CD', 'PG_CODE_VAL', 'STANDARD_CODE_VAL', 'OUTBOUND_USE_YN'): PHASE_COL[('PAY_PG_SETTING', _c)] = '1차 생성 (2차 사용)'
+PHASE_COL = {(t, 'ORDER_CHANGE_HIST_ID'): '1차' for t in ('PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'PAY_PAYMENT_CANCEL')}
+PHASE_COL[('PAY_PAYMENT_CANCEL', 'CHARGEBACK_ID')] = '1차'
+# PG 설정의 코드 대응 컬럼: 테이블은 1차(라우팅·계약), 코드 대응 행은 2차부터 쓴다 (PYC-99 B, 1차-9 B). 차수 칸은 "1차"(2026-12-05 사용자 지시 "1차 생성(2차 사용)도 1차 로 변경해줘.", 전에는 "1차 생성 (2차 사용)", 2차부터 쓴다는 설명은 정의서 검토 방법 상자)
+for _c in ('PG_CODE_GROUP_CD', 'PG_CODE_VAL', 'STANDARD_CODE_VAL', 'OUTBOUND_USE_YN'): PHASE_COL[('PAY_PG_SETTING', _c)] = '1차'
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
 
 # =========================================================== 결제 테이블 분리 (PYC-87~PYC-93, 2026-12-01)
@@ -1489,6 +1489,6 @@ REUSE_ORIGIN = dict(REUSE_NO_ROWS)
 for _t, _c in [('PAY_PAYMENT_CANCEL', 'REFUND_REQUEST_ID'), ('PAY_POINT_LEDGER', 'RESTORED_FROM_POINT_LEDGER_ID'), ('PAY_POINT_LEDGER', 'ORIGINAL_POINT_LEDGER_ID'),
                ('PAY_DEPOSIT_LEDGER', 'ORIGINAL_DEPOSIT_LEDGER_ID'), ('PAY_CASH_RECEIPT', 'PREVIOUS_CASH_RECEIPT_ID'), ('PAY_TAX_INVOICE', 'ORIGINAL_TAX_INVOICE_ID')]:
     next(x for x in T if x['t'] == _t)['idx'].append(f'IX `IX_{_t}_{_c}` (FK, PYC-165 B)')
-UNCONFIRMED_X = {'PYC-165 B'}
+UNCONFIRMED_X = set()  # 2026-12-05 사용자 지시 "1차 확정 체크 안 된거 해주고.. 2차 확정 체크 되어있는건 빈칸으로 변경해줘."로 PYC-165 B 행도 확정 (전에는 {'PYC-165 B'})
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False
