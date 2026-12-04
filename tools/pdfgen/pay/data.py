@@ -103,7 +103,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   amt('EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT','간편결제사 부담 즉시 할인 금액','Easy Pay Provider-Funded Instant Discount Amount',desc='PG 승인 응답의 간편결제사 즉시 할인 (토스 `easyPay.discountAmount`). 카드사 할인과 함께 올 수 있다 (PYC-11 A).'),
   amt('PG_INSTANT_DISCOUNT_AMT','PG 부담 즉시 할인 금액','PG-Funded Instant Discount Amount',desc='PG가 비용을 대는 즉시 할인 (예: 계좌이체 즉시 할인) [확인 필요: 계약 PG]. 10-1 A의 부담 주체 PG를 담는다 (PYC-15 A).'),
   amt('CANCELED_AMT','PG 취소 누계','Cumulative PG Canceled Amount',desc='완료된 PG 취소 행 금액의 합 (2-7 A, 5-1 B). 취소 행과 같은 트랜잭션에서 바꾼다.'),
-  amt('CANCEL_PENDING_AMT','취소 처리 중 금액','Cancellation Pending Amount',desc='요청했으나 결과가 나지 않은 취소 금액 (5-1 B).'),
+  amt('CANCEL_PENDING_AMT','취소 처리 중 금액','Cancellation Pending Amount',desc='요청했으나 끝나지 않은 취소 금액 (5-1 B). 결과 불명과 재시도 예정인 명확한 실패도 그대로 잡아 두고, 완료되거나 재시도를 끝낼 때(한도를 넘어 실패로 두고 예외 수동 처리로 넘길 때) 같은 트랜잭션에서 뺀다. 재시도는 금액을 다시 확보하지 않는다 (PYC-161 B).'),
   amt('OUTSIDE_PG_REFUNDED_AMT','PG 밖 환불 누계','Cumulative Refunded Amount outside PG',desc='계좌 송금, 예치금 적립, 차지백 인용으로 돌려준 금액 (5-4 A, 9-3 A).'),
   ('CANCELABLE_AMT','취소 가능 잔액 (계산)','Cancelable Remaining Amount (Derived)',AMT,'N','','생성 컬럼 (VIRTUAL), CK (>= 0)','`GENERATED ALWAYS AS (APPROVED_AMT - CANCELED_AMT - CANCEL_PENDING_AMT - OUTSIDE_PG_REFUNDED_AMT) VIRTUAL` (2-7 A, 5-1 B). CK로 과다 환불을 막는다.'),
   ('PG_BALANCE_AMT','PG가 알려 준 남은 결제 금액','PG-Reported Remaining Balance Amount',AMT,'Y','','CK (>= 0)','PG가 준 취소 가능 잔액 (토스 `balanceAmount`). 승인 응답, 취소 응답, 조회 때마다 덮어쓴다. 승인 전에는 NULL (PYC-72 A). '
@@ -141,7 +141,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   ('LAST_INQUIRY_AT','마지막 조회 일시','Last Inquiry At',TS,'Y','','',''),
  ]),
  ('카드', [
-  cd('CARD_COMPANY_CD','카드 발급사 코드','Card Issuer Code','Y','PG 코드를 PG 설정 `PAY_PG_SETTING`의 코드 대응 행으로 바꿔 저장 (2-4 A, PYC-2 B, PYC-99 B). 카드 그룹에는 간편결제 앱에서 고른 카드도 담는다 (2-5 A, PYC-62 A).'),
+  cd('CARD_COMPANY_CD','카드 발급사 코드','Card Issuer Code','Y','PG 코드를 PG 설정 `PAY_PG_SETTING`의 코드 대응 행으로 바꿔 저장 (2-4 A, PYC-2 B, PYC-99 B). 카드 그룹에는 간편결제 앱에서 고른 카드도 담는다 (2-5 A, PYC-62 A). 값 목록은 회원 공통코드 그룹 `CARD_COMPANY`(회원 `MBR_SAVED_PAYMENT_METHOD.CARD_COMPANY_CD`)와 같다 (2026-12-05 답 2 A).'),
   cd('CARD_ACQUIRER_CD','카드 매입사 코드','Card Acquirer Code','Y',''),
   ('PG_CARD_COMPANY_RAW_VAL','PG가 준 카드사 코드 원래 값','PG Raw Card Issuer Code','VARCHAR(20)','Y','','','대응이 없으면 우리 코드는 NULL, 이 값만 남는다. [확인 필요: 컬럼 검토 질문, PYC-2 후속]'),
   ('MASKED_CARD_NUMBER_VAL','PG가 준 마스킹 카드 번호','PG-Provided Masked Card Number','VARCHAR(30)','Y','','CK (`*` 포함)','`REGEXP_LIKE(MASKED_CARD_NUMBER_VAL, \'\\*\')` (8-1 A). 원클릭은 저장 결제수단의 값을 복사 (8-2 B). 회원 도메인과 같은 이름.'),
@@ -170,7 +170,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
  ('계좌이체·휴대폰', [
   cd('TRANSFER_BANK_CD','계좌이체 은행 코드','Account Transfer Bank Code','Y','`CMM_CODE` 은행 그룹 재사용.',ck=''),
   ('MASKED_TRANSFER_ACCOUNT_NUMBER_VAL','PG가 준 마스킹 출금 계좌번호','PG-Provided Masked Transfer Account Number','VARCHAR(30)','Y','','','2-4 A.'),
-  cd('MOBILE_CARRIER_CD','휴대폰 결제 통신사 코드','Mobile Payment Carrier Code','Y',''),
+  cd('MOBILE_CARRIER_CD','휴대폰 결제 통신사 코드','Mobile Payment Carrier Code','Y','값 목록은 회원 공통코드 그룹 `MOBILE_CARRIER`(회원 `MBR_MEMBER_DETAIL.MOBILE_CARRIER_CD`)와 같다. PG 코드는 애플리케이션이 바꿔 넣는다 (2026-12-05 답 2 A).'),
   ('MOBILE_PHONE_NUMBER_ENC','휴대폰 결제 번호 암호문','Mobile Payment Phone Number Ciphertext','VARBINARY(49)','Y','','','평문 최대 20바이트 + 29 (선행 5, 8-3 B). 파기 대상.'),
   ('MASKED_MOBILE_PHONE_NUMBER_VAL','마스킹 휴대폰 결제 번호','Masked Mobile Payment Phone Number','VARCHAR(20)','Y','','','파기 대상.'),
  ]),
@@ -465,7 +465,7 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
  ('적립 건', [
   ('EXPIRES_DT','유효기한 일자','Expiration Date','DATE','Y','','','적립 행만 NOT NULL. 이 날까지 쓸 수 있다 (12-5 C: 조회 조건 `EXPIRES_DT >= 오늘`).'),
   amt('REMAINING_AMT','적립 건 남은 금액','Accrual Remaining Amount',null='Y',d='',ck='CK (0 ~ POINT_AMT)',desc='적립 행만. 차감·복원 때 같은 트랜잭션에서 바꾼다 (12-1 A). 매일 대사로 검증 (7-4 A).'),
-  fk('RESTORED_FROM_POINT_LEDGER_ID','유예 복원 원래 적립 건 식별 번호','Restored-From Accrual Ledger Identifier','PAY_POINT_LEDGER','Y','','기한이 지난 건을 유예 기한으로 다시 준 행(`RESTORE_REISSUE`)만. 종류를 따라간다 (12-3 A).'),
+  fk('RESTORED_FROM_POINT_LEDGER_ID','유예 복원 원래 적립 건 식별 번호','Restored-From Accrual Ledger Identifier','PAY_POINT_LEDGER','Y','','기한이 지난 건을 유예 기한으로 다시 준 행(`RESTORE_REISSUE`)만. 종류를 따라간다 (12-3 A). 이 행의 금액은 원래 사용 행 차감 내역의 복원 금액에 넣지 않고, 대사는 이 컬럼과 `REFUND_REQUEST_ID`로 복원 지시 금액에 더한다 (PYC-164 A).'),
   fk('ORIGINAL_POINT_LEDGER_ID','취소·회수 대상 원장 식별 번호','Original Ledger Identifier for Cancellation','PAY_POINT_LEDGER','Y','','적립 취소·회수 행이 가리키는 적립 행.'),
   ('CONFIRMED_AT','확정 일시','Confirmed At',TS,'Y','','','예정 적립이 구매 확정으로 확정된 일시 (주문 6-8 A).'),
   ('CANCELED_AT','취소 일시','Canceled At',TS,'Y','','',''),
@@ -473,7 +473,7 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
  ('차감 내역', [
   ('POINT_DEDUCTION_JSON','적립금 차감 내역 (적립 건별)','Point Deduction Detail by Accrual','JSON','Y','','CK (차감 행만 NOT NULL)',
    '사용·소멸·확정 적립 회수·이동 보냄 행이 어느 적립 건에서 얼마를 뺐는지. 항목 = 적립 건 원장 ID, 차감 금액, 복원 금액 '
-   '(`[{"accrualLedgerId": 101, "deductedAmt": 2000, "restoredAmt": 0}]`, 키 이름은 제안). 차감 기록 테이블 대신 둔다 (PYC-94 C, 12-1 A 변경). '
+   '(`[{"accrualLedgerId": 101, "deductedAmt": 2000, "restoredAmt": 0}]`, 키 이름은 제안). 복원 금액은 원래 적립 건에 되돌린 금액만 센다. 유예 기한을 준 새 적립 행으로 준 금액은 넣지 않는다 (PYC-164 A). 차감 기록 테이블 대신 둔다 (PYC-94 C, 12-1 A 변경). '
    '반품 복원은 해당 항목의 복원 금액을 늘리고 원래 적립 건의 남은 금액을 같은 트랜잭션에서 늘린다 (12-3 A). '
    '건 ID가 같은 회원의 적립 행인지, 차감 금액 > 0, 0 ≤ 복원 ≤ 차감, 차감 합 = −`POINT_AMT`는 애플리케이션 검사 + 매일 대사 (7-4 A, PYC-94 재확인 A).'),
  ]),
@@ -1028,9 +1028,10 @@ TABLE_GROUPS = [
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
 METHOD = vals(('CARD','카드','Card','PG 결제창'),('ONE_CLICK','원클릭 (저장 카드)','One-Click Saved Card','빌링키 결제'),('EASY_PAY','간편결제','Easy Pay','제공사 코드 필수'),
               ('VIRTUAL_ACCOUNT','가상계좌','Virtual Account',''),('ACCOUNT_TRANSFER','계좌이체','Account Transfer',''),('MOBILE_PHONE','휴대폰 결제','Mobile Phone Payment','1-4 A'))
-CARD_CO = vals(('SHINHAN','신한카드','Shinhan Card',''),('SAMSUNG','삼성카드','Samsung Card',''),('HYUNDAI','현대카드','Hyundai Card',''),('KB','KB국민카드','KB Kookmin Card',''),
-               ('LOTTE','롯데카드','Lotte Card',''),('HANA','하나카드','Hana Card',''),('WOORI','우리카드','Woori Card',''),('BC','비씨카드','BC Card',''),('NH','NH농협카드','NH Nonghyup Card',''),
-               ('OTHER','기타 (해외 등)','Other','[확인 필요: 계약 PG]'))
+# 카드사·휴대폰 통신사는 회원 공통코드 그룹(`CARD_COMPANY` 1004, `MOBILE_CARRIER` 1024)을 그대로 쓴다: 값·순서·이름을 회원에 맞춤 (2026-12-05 사용자 답 2 A, 전에는 `KB`·`NH`·`LGU`·`MVNO`)
+CARD_CO = vals(('SHINHAN','신한카드','Shinhan Card',''),('SAMSUNG','삼성카드','Samsung Card',''),('KB_KOOKMIN','KB국민카드','KB Kookmin Card',''),('HYUNDAI','현대카드','Hyundai Card',''),
+               ('LOTTE','롯데카드','Lotte Card',''),('HANA','하나카드','Hana Card',''),('WOORI','우리카드','Woori Card',''),('BC','BC카드','BC Card',''),('NH_NONGHYUP','NH농협카드','NH Nonghyup Card',''),
+               ('OTHER','기타','Other','해외 카드 등 [확인 필요: 계약 PG]'))
 API = vals(('AUTHENTICATE','인증','Authenticate',''),('APPROVE','승인','Approve',''),('BILLING_APPROVE','빌링 승인','Billing Approve','원클릭'),('INQUIRY','조회','Inquiry','3-5 C, 3-7 A'),
            ('CANCEL','취소','Cancel',''),('VIRTUAL_ACCOUNT_ISSUE','가상계좌 발급','Virtual Account Issue',''),('CASH_RECEIPT_ISSUE','현금영수증 발급','Cash Receipt Issue',''),
            ('CASH_RECEIPT_CANCEL','현금영수증 취소','Cash Receipt Cancel',''),('ESCROW_SHIPMENT_REGISTER','에스크로 배송 등록','Escrow Shipment Register','6-9 A'),('BILLING_KEY_DELETE','빌링키 삭제','Billing Key Delete','회원 47-1 A'))
@@ -1100,7 +1101,10 @@ CODES = {
  'IDENTITY_VERIFIER_CD': vals(('ISSUER','카드사·PG','Card Issuer or PG',''),('EASY_PAY_PROVIDER','간편결제사','Easy Pay Provider',''),('MERCHANT','우리 몰','Merchant','결제 비밀번호')),
  'IDENTITY_VERIFICATION_METHOD_CD': vals(('APP_CARD','앱카드','App Card',''),('ISP','ISP','ISP',''),('SAFE_CLICK','안심클릭','Safe Click',''),('EASY_PAY_AUTH','간편결제사 인증','Easy Pay Authentication',''),
    ('PAYMENT_PIN','결제 비밀번호','Payment PIN','원클릭 (회원 41-1 D)'),('NONE','비인증','None','[확인 필요: 계약 PG, 없으면 값에서 뺌]')),
- 'MOBILE_CARRIER_CD': vals(('SKT','SK텔레콤','SK Telecom',''),('KT','KT','KT',''),('LGU','LG유플러스','LG U+',''),('MVNO','알뜰폰','MVNO','[확인 필요: 계약 PG]')),
+ 'MOBILE_CARRIER_CD': vals(('SKT','SK텔레콤','SK Telecom',''),('KT','KT','KT',''),('LG_UPLUS','LG유플러스','LG U+',''),
+                          ('SKT_MVNO','SKT 알뜰폰','SKT MVNO','SKT 망을 빌려 쓰는 알뜰폰 [확인 필요: 계약 PG가 알뜰폰 망을 구분해 주는지]'),
+                          ('KT_MVNO','KT 알뜰폰','KT MVNO','KT 망을 빌려 쓰는 알뜰폰 [확인 필요: 계약 PG가 알뜰폰 망을 구분해 주는지]'),
+                          ('LG_UPLUS_MVNO','LG유플러스 알뜰폰','LG U+ MVNO','LG유플러스 망을 빌려 쓰는 알뜰폰 [확인 필요: 계약 PG가 알뜰폰 망을 구분해 주는지]')),
  'FDS_DECISION_CD': vals(('PASS','통과','Pass',''),('REVIEW','검토','Review','승인 뒤 주문 보류 `PAYMENT_REVIEW`'),('BLOCK','차단','Block','PG 호출 안 함')),
  'ESCROW_DELIVERY_REGISTER_STATUS_CD': vals(('PENDING','등록 대기','Pending','마지막 출고 전'),('REGISTERED','등록 완료','Registered',''),('FAILED','등록 실패','Failed','재시도 대상')),
  'ESCROW_CONFIRM_STATUS_CD': vals(('WAITING','확정 대기','Waiting',''),('CONFIRMED','구매 확정','Confirmed',''),('REJECTED','구매 거절','Rejected',''),('AUTO_CONFIRMED','자동 확정','Auto Confirmed','PG 기한 경과')),
@@ -1481,5 +1485,10 @@ PHASE['PAY_PAYMENT_CANCEL_DETAIL'] = '1차'
 # 값 목록 재사용 컬럼(PYC-51 A)과 같은 이름 코드 컬럼(PYC-86 A)도 참조 행으로 접지 않고 값 행을 펼친다.
 # 재사용 그룹 표시(`REUSE`)는 그대로 두어 코드 그룹 수에서 빼고, 설명에 원래 컬럼과 값 목록 CK를 함께 고친다고 적는다.
 REUSE_ORIGIN = dict(REUSE_NO_ROWS)
+# FK 인덱스 (2026-12-05 PYC-165 B): MySQL이 FK에 자동으로 만드는 인덱스를 정의서에 적는다(주문 OC-306 A와 같음). 1차 테이블에 생기는 행은 사용자가 확정하지 않았으므로 확정 칸을 비운다(`UNCONFIRMED_X`, 행 문구의 표시 문자열).
+for _t, _c in [('PAY_PAYMENT_CANCEL', 'REFUND_REQUEST_ID'), ('PAY_POINT_LEDGER', 'RESTORED_FROM_POINT_LEDGER_ID'), ('PAY_POINT_LEDGER', 'ORIGINAL_POINT_LEDGER_ID'),
+               ('PAY_DEPOSIT_LEDGER', 'ORIGINAL_DEPOSIT_LEDGER_ID'), ('PAY_CASH_RECEIPT', 'PREVIOUS_CASH_RECEIPT_ID'), ('PAY_TAX_INVOICE', 'ORIGINAL_TAX_INVOICE_ID')]:
+    next(x for x in T if x['t'] == _t)['idx'].append(f'IX `IX_{_t}_{_c}` (FK, PYC-165 B)')
+UNCONFIRMED_X = {'PYC-165 B'}
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False

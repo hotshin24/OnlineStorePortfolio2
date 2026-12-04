@@ -106,12 +106,13 @@ python3 tools/pdfgen/ord/cmm.py $OUT/ord <회원 빌드 출력폴더>/code_ids.j
 python3 tools/pdfgen/ord/render.py $OUT/ord; python3 tools/pdfgen/ord/col_review.py $OUT/ord/review.html
 python3 tools/pdfgen/policy/render_domain.py ord_content $OUT/ord_policy.html
 python3 tools/pdfgen/ord_decision/gen.py $OUT/ord_dec      # dec/*.html, patterns.html
-# 결제
+# 결제 (pay/cmm.py가 정의서 폴더에 cmm.html과 code_ids_pay.json을 먼저 만든다. 회원·상품·배송·주문 cmm.py 뒤에 돌린다)
+python3 tools/pdfgen/pay/cmm.py $OUT/pay <회원 빌드 출력폴더>/code_ids.json $OUT/prd/code_ids_prd.json $OUT/dlv/code_ids_dlv.json $OUT/ord/code_ids_ord.json
 python3 tools/pdfgen/pay/render.py $OUT/pay; python3 tools/pdfgen/pay/col_review.py $OUT/pay/review.html
 python3 tools/pdfgen/policy/render_domain.py pay_content $OUT/pay_policy.html
 python3 tools/pdfgen/pay_decision/gen.py $OUT/pay_dec      # dec/*.html, patterns.html, names.txt
 # 배송 (dlv/cmm.py가 정의서 폴더에 code_ids_dlv.json을 먼저 만든다. 회원 cmm/cmm.py → 상품 prd/cmm.py 뒤에 돌린다)
-python3 tools/pdfgen/dlv/cmm.py $OUT/dlv/cmm.html <회원 빌드 출력폴더>/code_ids.json $OUT/prd/code_ids_prd.json
+python3 tools/pdfgen/dlv/cmm.py $OUT/dlv/cmm.html <회원 빌드 출력폴더>/code_ids.json $OUT/prd/code_ids_prd.json [$OUT/ord/code_ids_ord.json]  # 주문 json을 주면 주문 그룹 재사용 값 번호를 채움
 python3 tools/pdfgen/dlv/render.py $OUT/dlv; python3 tools/pdfgen/dlv/split.py $OUT/dlv_dec      # 결정별 HTML, names.txt
 python3 tools/pdfgen/dlv/col_record.py $OUT/dlv/review.html   # DC-n 컬럼 검토 결정 기록
 python3 tools/pdfgen/policy/render_domain.py dlv_content $OUT/dlv_policy.html
@@ -128,7 +129,7 @@ python3 tools/pdfgen/policy/render_domain.py inv_content $OUT/inv_policy.html
 - PDF 복사 위치 (names → `*_테이블이름_검토`, columns → `*_컬럼정의서_검토용`, review → `*_컬럼검토_결정`):
   - 상품: `docs/pdf/테이블_컬럼/상품/`, 공통코드(cmm) → `docs/pdf/테이블_컬럼/공통/공통코드_CMM_CODE_상품도메인.pdf`, 결정·설계 패턴 → `docs/pdf/결정/상품결정/`, `docs/pdf/설계패턴/설계패턴/상품도메인_설계패턴_53.pdf`.
   - 주문: `docs/pdf/테이블_컬럼/주문/`, 정책명세 → `docs/pdf/정책명세/주문도메인_정책명세.pdf`, 결정 → `docs/pdf/결정/주문결정/`, 설계 패턴 → `docs/pdf/설계패턴/설계패턴/주문도메인_설계패턴_80.pdf`.
-  - 결제: `docs/pdf/테이블_컬럼/결제/`, 정책명세 → `docs/pdf/정책명세/결제도메인_정책명세.pdf`, 결정 → `docs/pdf/결정/결제결정/`, 설계 패턴 → `docs/pdf/설계패턴/설계패턴/결제도메인_설계패턴_76.pdf`.
+  - 결제: `docs/pdf/테이블_컬럼/결제/`, 공통코드(cmm, Chrome) → `docs/pdf/테이블_컬럼/공통/공통코드_CMM_CODE_결제도메인.pdf`, 정책명세 → `docs/pdf/정책명세/결제도메인_정책명세.pdf`, 결정 → `docs/pdf/결정/결제결정/`, 설계 패턴 → `docs/pdf/설계패턴/설계패턴/결제도메인_설계패턴_76.pdf`.
   - 재고: `docs/pdf/테이블_컬럼/재고/` (names, columns, review → `재고_컬럼검토_결정`), 결정 → `docs/pdf/결정/재고결정/` (결정 하나당 PDF), 정책명세 → `docs/pdf/정책명세/재고도메인_정책명세.pdf`, 설계 패턴 → `docs/pdf/설계패턴/설계패턴/재고도메인_설계패턴_69.pdf`.
   - 회원 설계 패턴: `python3 tools/pdfgen/mbr_pattern/gen.py <출력.html>` → `docs/pdf/설계패턴/설계패턴/회원도메인_설계패턴_47.pdf`.
   - 배송: `docs/pdf/테이블_컬럼/배송/` (names, columns, review → `배송_컬럼검토_결정`), 공통코드(cmm, Chrome) → `docs/pdf/테이블_컬럼/공통/공통코드_CMM_CODE_배송도메인.pdf`, 결정 → `docs/pdf/결정/배송결정/` (결정 하나당 PDF), 정책명세 → `docs/pdf/정책명세/배송도메인_정책명세.pdf`, 설계 패턴 → `docs/pdf/설계패턴/설계패턴/배송도메인_설계패턴_81.pdf` (`python3 tools/pdfgen/dlv_pattern/gen.py <출력.html>` 뒤 Chrome으로 PDF).

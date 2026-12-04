@@ -1,5 +1,6 @@
 # 배송 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_dlv.json을 만든다 (2026-12-04 사용자 답 "a, b, b": 번호는 상품 마지막 블록 뒤, 다른 도메인 재사용은 원래 번호, 공통코드 PDF도 만듦).
-# 사용: python3 cmm.py <출력.html> <회원 code_ids.json> <상품 code_ids_prd.json>
+# 사용: python3 cmm.py <출력.html> <회원 code_ids.json> <상품 code_ids_prd.json> [<주문 code_ids_ord.json>]
+# 주문 번호 파일을 주면 주문 그룹 재사용 값과 주문 값 복사의 번호를 채운다 (2026-12-05: 주문이 번호를 매겨 답 2 B대로 채움). 주문 ord/cmm.py는 이 파일의 code_ids_dlv.json을 겹침 검사에만 읽는다.
 # code_ids_dlv.json은 출력 HTML과 같은 폴더에 쓴다. dlv/render.py가 같은 폴더(정의서 출력 폴더)에서 읽으므로 같은 폴더에 둔다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -7,6 +8,10 @@ from data import T, CODES, REUSE, TABLE_GROUPS, PHASE, PHASE_COL
 OUT = sys.argv[1]
 MBR_IDS = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD_IDS = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
+_ORDJ = json.load(open(sys.argv[4], encoding='utf-8')) if len(sys.argv) > 4 else None
+ORD_IDS = _ORDJ['groups'] if _ORDJ else {}
+ORD_PII = _ORDJ['pii_values']['codes'] if _ORDJ else {}
+SHARED_CMM = {'API_CALL_RESULT': '결제가 같은 그룹을 씀', 'SIGNATURE_VERIFICATION_RESULT': '결제가 같은 그룹을 쓰고 검증 대기 `PENDING`을 더함 (배송 CHECK에는 없음, 번호는 결제 공통코드 문서)'}  # 결제 답 3 A (2026-12-05)
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
@@ -27,7 +32,7 @@ def src(col):
     g = REUSE[col]; m = re.match(r'(\S+) \((\S+)\)$', g); return m.group(1), m.group(2)
 MBR_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '회원'}
 PRD_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '상품'}
-ORD_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '주문'}
+ORD_REUSE = {c: re.sub(r'_CD$', '', src(c)[0]) for c in REUSE if src(c)[1] == '주문'}  # 주문 그룹 이름 (`HOLD_RELEASE_REASON_CD (주문)` → `HOLD_RELEASE_REASON`)
 DLV_REUSE = {c: src(c)[0] for c in REUSE if src(c)[1] == '배송'}
 assert set(REUSE) == set(MBR_REUSE) | set(PRD_REUSE) | set(ORD_REUSE) | set(DLV_REUSE), REUSE
 for c, g in MBR_REUSE.items(): assert list(MBR_IDS[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
@@ -52,7 +57,10 @@ assert not _clash, _clash
 def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
 MG = max(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()))
 MC = max(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values())
-g, c = nxt_block(MG, 1001), nxt_block(MC, 100001)
+# 배송 블록 시작 번호는 고정한다 (2026-12-05 사용자 답 A: 상품 브랜드 그룹 PC-222·PC-226이 101221~101222를 받아 배송과 겹친 일).
+# 처음 계산값(회원·상품 최대 번호 다음 블록)과 같다. 회원·상품이 코드를 더하면 이 블록 뒤 빈 블록에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
+DLV_FIRST_G, DLV_FIRST_C = 1241, 101221
+g, c = DLV_FIRST_G, DLV_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 for x in G:
@@ -60,7 +68,9 @@ for x in G:
     for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
 CODEID[(PII_GROUP, 'NON_ORDER_DELIVERY')] = c; c += 1
 LG, LC = g - 1, c - 1
-assert not (set(range(G0, LG + 1)) & {v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values())})
+_og = sorted(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) if G0 <= v['gid'] <= LG)
+_oc = sorted(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values() if C0 <= x <= LC)
+assert not _og and not _oc, f'회원·상품 번호가 배송 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 회원·상품 생성기에서 배송 블록 뒤 번호를 받게 고친다'
 
 # 컬럼 → 값 → CODE_ID (없으면 None: 주문 그룹 값, 주문 값 복사)
 COLMAP = {}
@@ -68,8 +78,11 @@ for x in G: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
 for col, gname in MBR_REUSE.items(): COLMAP[col] = dict(MBR_IDS[gname]['codes'])
 for col, gname in PRD_REUSE.items(): COLMAP[col] = dict(PRD_IDS[gname]['codes'])
 for col, gname in DLV_REUSE.items(): COLMAP[col] = dict(COLMAP[gname])
-for col in ORD_REUSE: COLMAP[col] = {v[0]: None for v in CODES[col]}
-COLMAP[PII_COL] = {v[0]: (None if v[0] in PII_ORDER_VALS else CODEID[(PII_GROUP, v[0])]) for v in CODES[PII_COL]}
+for col, gname in ORD_REUSE.items(): COLMAP[col] = {v[0]: ORD_IDS.get(gname, {}).get('codes', {}).get(v[0]) for v in CODES[col]}
+COLMAP[PII_COL] = {v[0]: (ORD_PII.get(v[0]) if v[0] in PII_ORDER_VALS else CODEID[(PII_GROUP, v[0])]) for v in CODES[PII_COL]}
+if _ORDJ:  # 주문 그룹 값이 주문 번호 파일과 같은지
+    for col, gname in ORD_REUSE.items(): assert list(ORD_IDS[gname]['codes']) == [v[0] for v in CODES[col]], (col, gname)
+    assert PII_ORDER_VALS <= set(ORD_PII), ORD_PII
 assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
 
 def il(s):
@@ -84,7 +97,7 @@ CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd',
 NV = LC - C0 + 1
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 회원·상품 그룹 이름과 겹치지 않는다(생성기가 검사).'),
- ('주문 그룹 값의 번호', '주문 그룹을 다시 쓰는 `HOLD_RELEASE_REASON_CD`, `REMOTE_AREA_CD`와 개인정보 보유 사유의 주문 값 복사 2개(`ORDER_TRANSACTION`, `MINOR_ORDER`)는 주문 도메인이 번호를 매길 때 채운다 (2026-12-04 답 2 B).'),
+ ('주문 그룹 값의 번호', '주문 그룹을 다시 쓰는 `HOLD_RELEASE_REASON_CD`, `REMOTE_AREA_CD`와 개인정보 보유 사유의 주문 값 복사 2개(`ORDER_TRANSACTION`, `MINOR_ORDER`)는 주문 공통코드 번호를 적는다 (2026-12-04 답 2 B, 2026-12-05 주문 번호를 받아 채움)'),
  ('개인정보 보유 사유 값', '배송 값 `NON_ORDER_DELIVERY`는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 배송 블록 끝에서 번호를 받았다. 회원 공통코드 문서에도 그룹 설명에 배송 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),
  ('2차 테이블 코드', '회수 테이블 등 2차 테이블에만 쓰는 그룹도 지금 번호를 받았다. 2차 확정 검토 때 값이 바뀌면 뒤 번호가 밀리지 않게 늦은 블록에서 받는다.'),
 ]
@@ -99,14 +112,14 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
 body += '<h2 class="g t">1. 배송 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
-         f'· 회원·상품 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC})를 넣은 뒤, 배송 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (2026-12-04 답 1 A).<br>'
+         f'· 회원·상품 도메인 코드(당시 마지막 그룹 1221, 마지막 값 101215)를 넣은 뒤, 배송 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (2026-12-04 답 1 A). 시작 번호는 고정이고, 뒤에 더한 상품·주문·결제 코드는 이 블록 뒤에서 받는다 (2026-12-05 답 A).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:3%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
 for gc, col, ko, en, cols, ck, ph, vals in G:
-    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">DLV</td><td class="n">{ck}</td><td class="n">{ph}</td>'
-             f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"CMM" if gc in SHARED_CMM else "DLV"}</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+             f'<td>{il(cols + (" · " + SHARED_CMM[gc] if gc in SHARED_CMM else ""))}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 # 2. 재사용
 body += ('<div style="page-break-inside:avoid"><h2>2. 다른 그룹 재사용 (새 그룹 행 없음)</h2><table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:8%"><col style="width:35%"><col style="width:20%"><col style="width:4%"><col style="width:6%"></colgroup>'
@@ -117,11 +130,12 @@ for col, gname in MBR_REUSE.items():
 for col, gname in PRD_REUSE.items():
     body += f'<tr><td class="n">{PRD_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>상품</td><td>{il(_where(col))}</td><td>상품 공통코드 문서의 번호</td>{CKS}</tr>'
 for col, gname in ORD_REUSE.items():
-    body += f'<tr class="cf"><td class="n">-</td><td class="p">{pn(gname)}</td><td>주문</td><td>{il(_where(col))}</td><td>주문이 번호를 매길 때 채움 (답 2 B)</td>{CKS}</tr>'
+    _gid = ORD_IDS[gname]['gid'] if gname in ORD_IDS else '-'
+    body += f'<tr{"" if gname in ORD_IDS else " class=cf"}><td class="n">{_gid}</td><td class="p">{pn(gname)}</td><td>주문</td><td>{il(_where(col))}</td><td>{"주문 공통코드 번호" if gname in ORD_IDS else "주문이 번호를 매길 때 채움 (답 2 B)"}</td>{CKS}</tr>'
 for col, gname in DLV_REUSE.items():
     body += f'<tr><td class="n">{GID[gname[:-3]]}</td><td class="p">{pn(gname[:-3])}</td><td>배송</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'
 body += (f'<tr class="cf"><td class="n">{MBR_IDS[PII_GROUP]["gid"]}</td><td class="p">{pn(PII_GROUP)}</td><td>회원 (공통)</td><td>{il(", ".join(f"`{t}.{PII_COL}`" for t in PII_TABLES))}</td>'
-         f'<td>주문 값 복사 2개는 주문이 채움, <code>NON_ORDER_DELIVERY</code>는 {CODEID[(PII_GROUP, "NON_ORDER_DELIVERY")]} (배송 블록 끝)</td>{CKS}</tr>')
+         f'<td>주문 값 복사 2개는 {"주문 번호 " + ", ".join(str(ORD_PII[v]) for v in sorted(PII_ORDER_VALS, reverse=True)) if ORD_PII else "주문이 채움"}, <code>NON_ORDER_DELIVERY</code>는 {CODEID[(PII_GROUP, "NON_ORDER_DELIVERY")]} (배송 블록 끝)</td>{CKS}</tr>')
 body += '</table></div>'
 # 3. 값
 body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
