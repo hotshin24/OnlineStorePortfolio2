@@ -141,12 +141,12 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
           '등급은 SKU 단위로 매기고 같은 SKU의 창고 행에 같은 값을 넣는다. 산정 규칙(계산 기준, 관측 개월, 판매 수량 기준, 비교 범위, 동점, 최소 SKU 수, 신상품 유예)은 재고 등급 기준의 그 달 유효한 A·B·C 묶음 값 (IC-453 C~IC-457 A). '
           '바로 바꾸지 않고 후보가 상향·하향 연속 개월 수만큼 이어져야 바꾼다 (IC-458 A). 보관 센터 행은 보관 센터 기본값을 쓴다 (IC-459 A).'),
   ('STOCK_GRADE_EVAL_YM','재고 등급 산정 연월','Stock Grade Evaluation Year-Month','VARCHAR(6)','Y','','CK (YYYYMM)',
-   '등급 배치가 이 행을 산정한 연월 (IC-25 A). 산정 연월이 있는데 등급이 NULL이면 판매 이력 없음, 산정 연월이 NULL이면 아직 매기지 않은 새 행이다(신상품 산정 유예로 뺀 행 포함, IC-457 A). 다른 행보다 오래됐으면 배치가 빠뜨린 것이다. 예: `202611`.'),
+   '등급 배치가 이 행을 산정한 연월 (IC-25 A). 산정 연월이 있는데 등급이 NULL이면 판매 이력 없음, 산정 연월이 NULL이면 아직 매기지 않은 새 행이다(신상품 산정 유예로 뺀 행 포함, IC-457 A). 다른 행보다 오래됐으면 배치가 빠뜨린 것이다. 월 배치는 이 값이 산정할 달인 행을 건너뛰어 재실행해도 다시 세지 않고, 빠진 달이 있으면 마지막 산정 연월 다음 달부터 한 달씩 차례로 돈다 (IC-469 A). 예: `202611`.'),
   cd('STOCK_GRADE_CANDIDATE_CD','재고 등급 후보 코드','Stock Grade Candidate Code','Y',n=10,
      desc='월 등급 배치가 산정한 등급이 지금 등급과 다를 때 그 후보 (IC-458 A). 판매 이력 없음 후보는 `NONE`. 후보가 지금 등급(NULL이면 `NONE`)과 같아지거나 확정되면 NULL. '
           '값 목록은 재고 등급 기준 `STANDARD_GRADE_CD`(A, B, C, 등급 없음)를 다시 쓴다(값을 고치면 이 CK도 함께). 예: B 니트가 11월 A 후보 → A, 연속 1.'),
   ('STOCK_GRADE_CANDIDATE_MONTH_CNT','재고 등급 후보 연속 개월 수','Stock Grade Candidate Consecutive Month Count','INT','Y','','CK (>= 1)',
-   '같은 후보가 이어진 달 수. 후보와 함께 채우거나 비운다 (CK). 이 값이 상향·하향 확정 개월 수(재고 등급 기준)에 이르면 등급을 바꾸고 둘 다 NULL로 (IC-458 A). 다른 후보가 나오면 1부터.'),
+   '같은 후보가 이어진 달 수. 후보와 함께 채우거나 비운다 (CK). 직전 달 산정에서도 같은 후보였을 때만 1을 더하고, 같은 달 재실행은 세지 않는다 (IC-469 A). 이 값이 상향·하향 확정 개월 수(재고 등급 기준)에 이르면 등급을 바꾸고 둘 다 NULL로 (IC-458 A). 다른 후보가 나오면 1부터.'),
  ]),
  ('입출고·사용 이력', [
   ('LAST_INBOUND_AT','마지막 생산 입고 일시','Last Production Inbound At',TS,'Y','','',
@@ -663,7 +663,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
   cd('RELEASE_REASON_CD','해제 사유 코드','Release Reason Code','Y',
      desc='해제이면 NOT NULL, 아니면 NULL (CK). 확보 행에는 마지막 사유만 남고 건별 사유는 이 행에 남는다 (IC-10 B).'),
   ref('REPLACEMENT_STOCK_COMMITMENT_ID','관련 재고 확보 식별 번호 (옵션 변경의 대체 확보, 종결 행 되돌림의 원래 확보)','Related Stock Commitment Identifier (Replacement or Original)',
-      desc='해제 사유가 선물 옵션 변경·출고 전 옵션 변경이면 NOT NULL이고 새로 만든 대체 확보 행 (CK, 4-9 A, IC-182 A). 출고 되돌림이면 종결된 확보의 출고를 되돌릴 때만 채우고 그 원래 종결 행이다: NOT NULL이면 종결 행 되돌림(이 행의 확보 수량 +n), NULL이면 이 행 안의 되돌림(출고 −n) (IC-244 A). '
+      desc='해제 사유가 선물 옵션 변경·출고 전 옵션 변경·창고 이동 전환이면 NOT NULL이고 새로 만든 대체 확보 행 (CK, 4-9 A, IC-182 A, IC-359 A). 창고 이동 전환이면 저장 때 두 확보가 같은 주문 상품(또는 출고 요청 상품)을 가리키는지, 원래 확보의 현재고가 이동의 출발 현재고이고 대체 확보의 현재고·차수가 이동의 도착 현재고·입고 예정인지 애플리케이션이 검사하고 매일 검증이 다시 본다(IC-468 A). 그 이동은 대체 확보의 지금 차수, 비었으면 대체 확보의 첫 해제·전환 이력의 해제·전환 전 차수로 찾는다(IC-467 A). 출고 되돌림이면 종결된 확보의 출고를 되돌릴 때만 채우고 그 원래 종결 행이다: NOT NULL이면 종결 행 되돌림(이 행의 확보 수량 +n), NULL이면 이 행 안의 되돌림(출고 −n) (IC-244 A). '
            '원래 행은 되돌린 운송장 상품 줄(`REVERSED_WAYBILL_ID`, `REVERSED_SHIPMENT_REQUEST_ITEM_ID`)의 출고에 쓴 재고 확보 ID(배송 `DLV_WAYBILL_ITEM.STOCK_COMMITMENT_ID`, DC-75 A, IC-285 A 넘김의 답)다 (IC-430 A, 가장 최근 종결 행으로 찾던 임시 규칙은 없앴다). 그 밖의 유형·사유는 NULL (CK). '
            'FK 없이 값 참조로 둔다: 출고 되돌림은 더 늦게 만든 확보의 이력이 더 이른 확보를 가리켜, FK를 걸면 이른 확보의 5년 삭제가 막힌다 (IC-431 A, IC-408 C와 같은 이유, IC-403 A로 파티션은 없어졌다). 없는 확보를 가리키는지는 매일 검증이 본다.'),
   ('REVERSED_WAYBILL_ID','되돌린 출고 운송장 식별 번호','Reversed Shipment Waybill Identifier',ID,'Y','','IX (FK 없음, 다음 컬럼과 복합)',
@@ -742,7 +742,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       'SCM 발주가 확정되면 만들고, SCM 설계 전까지는 관리자가 직접 등록한다. 생산 입고 원장이 이 행을 가리켜 원가 경로가 이어진다 (T-5 A, 6-5 A). 예약 판매 확보와 입고 검수 누계는 판매 상품 행에만 쓴다 (CK). '
       '사은품·운영자재 행은 리오더 판정에서 오는 중인 물량을 빼는 데 쓴다 (IC-49 C). '
       '차수를 닫을 때(완료·취소) 원인을 종료 사유로, 미입고 잔량의 처분(취소·다음 차수로 이월·이동 중 분실)과 그 정리를 마친 시각을 따로 남긴다. 접수를 닫은 뒤 분실을 정리하는 창고 이동처럼 종료와 정리 시각이 다를 수 있다 (IC-435 A, IC-436 A).',
- basis='4-8 B, 5-9 A, 6-1 A~6-5 A, 8-3 A, T-3 A, T-5 A, T-9 A, T-10 A, T-11 A, IC-6 A, IC-8 A, IC-49 C, IC-358 C, IC-359 A, IC-363 재확인 A, IC-365 B, IC-366 A, IC-371 A, IC-434 A~IC-436 A, IC-437 B, IC-438 B, IC-439 A, IC-440 B, IC-441 A~IC-448 A',
+ basis='4-8 B, 5-9 A, 6-1 A~6-5 A, 8-3 A, T-3 A, T-5 A, T-9 A, T-10 A, T-11 A, IC-6 A, IC-8 A, IC-49 C, IC-358 C, IC-359 A, IC-363 재확인 A, IC-365 B, IC-366 A, IC-371 A, IC-434 A~IC-436 A, IC-437 B, IC-438 B, IC-439 A, IC-440 B, IC-441 A~IC-448 A, IC-466 B',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='삭제하지 않는다 (상태로 처리). 완료·취소 + 5년이 지나고 가리키는 확보·원장·확보 해제·전환 이력·안전 재고 변경 이력이 없는 행을 일 배치가 나눠서 DELETE한다 (T-3 A, 선행 11, 안전 재고 변경 이력은 IC-415 A). 다른 입고 예정이 잔량을 넘긴 차수로 가리키는 행은 가리키는 행을 먼저 지운다(복합 자기 FK, IC-437 B)',
  part='없음 (T-3 A). 확보·원장이 FK로 가리키는 부모라 파티션을 둘 수 없다 (MY-7 A, 당시 이유는 파티션 제거의 ORA-02266)',
@@ -796,7 +796,11 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       '입고 수량 ≤ 예정 (CK, IC-444 A). 예: 100장 예정에 103장이 오면 예정을 103으로 늘린 뒤 받는다.',d='',ck='CK (>= 1)'),
   qty('INITIAL_PLANNED_QTY','최초 입고 예정 수량','Initial Planned Inbound Quantity',
       '만들 때 예정 수량과 같은 값을 넣고 고치지 않는다 (IC-434 A, T-9 A 최초 예정일과 같은 방식). 공장 납품 충족률과 감소량(최초 − 현재)을 본다. 중간 경로는 작업 로그. 예: 100장 등록 → 공장 원단 부족으로 80장 → 최초 100, 현재 80, 입고 70.',d='',ck='CK (>= 1)'),
-  qty('RECEIVED_QTY','입고 수량','Received Quantity','도착 때 늘린다 (6-3 B, 생산 입고 원장과 같은 트랜잭션).'),
+  qty('RECEIVED_QTY','입고 수량','Received Quantity','도착 때 늘린다 (6-3 B, 생산 입고 원장과 같은 트랜잭션). 창고 이동이면 출발 수량 − 분실 확정 수량을 넘지 못한다 (CK, IC-466 B).'),
+  qty('TRANSFER_SHIPPED_QTY','창고 이동 출발 수량','Warehouse Transfer Shipped Quantity',
+      '창고 이동에서 출발 창고가 실제로 내보낸 수량 (IC-466 B). 창고 이동 출고 원장(`TRANSFER_INBOUND_PLAN_ID`가 이 행, 정정 행 포함)의 합계를 같은 트랜잭션에서 고친 캐시다: 출발과 출발 정정 트랜잭션이 이 행을 잠그고 늘리거나 줄인다(출발은 도착 확인 기한도 이 행에 넣음, IC-438 B). 생산·구매 입고는 0 (CK). '
+      '도착 트랜잭션은 이 행을 잠근 뒤 입고를 늘려, 입고 + 분실 확정 ≤ 출발 수량 CK가 원장·현재고·확보를 고치기 전에 초과 입고를 막는다. 정리하면 입고 + 분실 = 출발 수량, 취소 = 예정 − 출발 수량 (CK). 원장 합계와 같은지는 내부 대사 ⑥이 본다. '
+      '예: 니트 10장 이동에 부산 8장 출발 → 8. 이천에서 9장을 넣으면 9 > 8이라 막힌다.'),
   qty('COMMITTED_QTY','확보 수량','Committed Quantity',
       '판매 상품 행만 쓴다(사은품·운영자재 행은 0, CK). 이 차수에 배정된 진행 중 확보(`INBOUND_PLAN_ID`가 이 행)의 남은 수량(확보 − 출고 − 해제) 합계 (6-2 A, 내부 대사 ③, IC-9 A). 현재고처럼 증감 UPDATE 한 문장으로만 바꾼다. '
       '새 예약 판매 한도는 GREATEST(LEAST(COALESCE(예약 판매 허용 수량, 예정), 예정) − 입고 − 확보, 0)이고(IC-443 A, 허용 수량이 NULL이면 IC-8 A 식과 같음) 차수 신규 예약 중지가 있으면 0이며, 애플리케이션이 차수 행을 잠그고 검사한다(IC-442 A). 도착했지만 검수 전인 수량은 기존 확보만 받치고 새 예약에는 열지 않는다 (IC-8 A).'),
@@ -814,7 +818,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       '잔량 정리 때 다음 차수로 넘긴 수량 (IC-436 A). 정리 전 NULL. 받은 차수의 예정 수량을 같은 수량만큼 늘리는 것과 같은 트랜잭션이고, 재시도로 두 번 더하지 않게 이 행을 잠그고 NULL일 때만 채운다. '
       '창고 이동과 사은품·운영자재 행은 0 (CK, IC-437 B). 1차 창고 이동은 늘 0.',d='',null='Y'),
   qty('TRANSFER_LOST_QTY','이동 중 분실 확정 수량','Confirmed In-Transit Lost Quantity',
-      '창고 이동에서 출발했지만 도착하지 않아 분실로 정리한 수량 (IC-436 A, IC-362 B). 정리 전 NULL, 생산·구매 입고는 0 (CK). 분실 정리 원장(`TRANSFER_IN:EXC:{재고 예외 ID}:{현재고 ID}`) 합계와 같은지, 출발 원장 합계 − 입고 이하인지 매일 검증. '
+      '창고 이동에서 출발했지만 도착하지 않아 분실로 정리한 수량 (IC-436 A, IC-362 B). 정리 전 NULL, 생산·구매 입고는 0 (CK). 분실 정리 원장(`TRANSFER_IN:EXC:{재고 예외 ID}:{현재고 ID}`) 합계와 같은지, 입고 + 이 값 ≤ 출발 수량은 CK, 정리하면 같다 (IC-466 B). '
       '분실 정리 행은 입고·검수 누계를 고치지 않는다. 예: 부산 5장 출발, 이천 4장 도착 → 1.',d='',null='Y'),
   ('QTY_SETTLED_AT','입고 차수 수량 정리 완료 일시','Inbound Round Quantity Settled At',TS,'Y','','',
    '미입고 잔량의 처분(취소·이월·분실)과 원장 대조를 마친 시각 (IC-436 A). 차이를 조사 중이면 NULL. 수량 3개와 함께 채우거나 비우고, 종료 일시 이후이며, 정리하면 예정 − 입고 = 취소 + 이월 + 분실이다 (CK). '
@@ -868,6 +872,8 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
         '`PLANNED_DT > FIRST_PLANNED_DT`이면 `DELAY_REASON_CD` NOT NULL (T-9 A)',
         '`INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY <= RECEIVED_QTY` (IC-6 A)',
         '완료·취소이면 `CLOSED_AT` NOT NULL, 아니면 NULL. 취소·완료이면 `COMMITTED_QTY = 0` (배정된 확보를 다음 차수로 옮기거나 해제한 뒤, 5-9 A)',
+        '창고 이동이 아니면 `TRANSFER_SHIPPED_QTY = 0`. 창고 이동이면 `TRANSFER_SHIPPED_QTY <= PLANNED_QTY`이고 `RECEIVED_QTY + COALESCE(TRANSFER_LOST_QTY, 0) <= TRANSFER_SHIPPED_QTY` (실제 출발보다 많이 입고하지 못함, 분실 정리 전 NULL은 0으로 봄, IC-466 B)',
+        '창고 이동이고 `QTY_SETTLED_AT`이 NOT NULL이면 `RECEIVED_QTY + TRANSFER_LOST_QTY = TRANSFER_SHIPPED_QTY`이고 `UNRECEIVED_CANCELED_QTY = PLANNED_QTY - TRANSFER_SHIPPED_QTY` (출발하지 않은 수량만 취소, 정리 전 NULL은 통과, IC-466 B)',
         '`RECEIVED_QTY <= PLANNED_QTY`: 초과분은 받기 전에 예정 수량을 늘린다 (IC-444 A, 확인 사항 "예정보다 많은 입고"를 닫음)',
         '완료·취소이면 `INBOUND_CLOSE_REASON_CD` NOT NULL, 아니면 NULL. 취소이면 사유 `PLAN_WITHDRAWN`·`OTHER`, 완료이면 그 밖. `FULL_RECEIPT`이면 `RECEIVED_QTY = PLANNED_QTY`, `PLAN_WITHDRAWN`이면 `RECEIVED_QTY = 0`, `SUPPLY_SHORTAGE`는 생산·구매 입고, `TRANSFER_SHORTAGE`는 창고 이동 (사유가 NULL이면 조합 검사는 통과, IC-435 A)',
         '잔량 정리 4개(`UNRECEIVED_CANCELED_QTY`, `ROLLED_OVER_QTY`, `TRANSFER_LOST_QTY`, `QTY_SETTLED_AT`)는 모두 NULL이거나 모두 NOT NULL. `QTY_SETTLED_AT`이 NOT NULL이면 `CLOSED_AT IS NOT NULL AND QTY_SETTLED_AT >= CLOSED_AT AND PLANNED_QTY - RECEIVED_QTY = UNRECEIVED_CANCELED_QTY + ROLLED_OVER_QTY + TRANSFER_LOST_QTY`. 생산·구매 입고이면 분실 0, 창고 이동이면 이월 0 (정리 전 NULL은 통과, IC-436 A)',
@@ -1791,7 +1797,7 @@ CODES = {
    ('INTERNAL_RECON_COMMITMENT','내부 대사 ② 확보','Internal Reconciliation (Commitment)','대사. 대상 현재고. 예약·할당 = 확보 행 남은 수량 합계'),
    ('INTERNAL_RECON_INBOUND_PLAN','내부 대사 ③ 입고 예정','Internal Reconciliation (Inbound Plan)','대사. 대상 입고 예정. 확보 수량 = 배정된 확보 합계'),
    ('INTERNAL_RECON_HOLD','내부 대사 ⑤ 보류','Internal Reconciliation (Hold)','대사. 대상 현재고. 보류 = 진행 중 보류 건의 남은 수량 합계 (IC-52 C). 보류 건별로 보류 설정·정상 해제·불량 전환도 맞춘다 (IC-298 B, 대상 보류 건 IC-349 A)'),
-   ('INTERNAL_RECON_TRANSFER','내부 대사 ⑥ 창고 이동','Internal Reconciliation (Warehouse Transfer)','대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 ≤ 예정 수량, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B)'),
+   ('INTERNAL_RECON_TRANSFER','내부 대사 ⑥ 창고 이동','Internal Reconciliation (Warehouse Transfer)','대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 = 출발 수량 캐시 ≤ 예정 수량이고 도착 원장 합계 ≤ 출발 원장 합계, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B, IC-466 B)'),
    ('INTERNAL_RECON_MONTHLY','내부 대사 ④ 월 수불','Internal Reconciliation (Monthly Movement)','대사. 대상 현재고. 비교 구분 실물 합계. 전월말 실물 + 월 누계 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 당월말 실물 (월 마감 때, IC-7 A, IC-380 A)'),
    ('FIELD_DISCOVERY','현장 발견','Field Discovery','대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A)'),
    ('EXPIRED_RESERVATION','만료 지난 예약','Expired Reservation Remaining','신호 1. 대상 확보. 만료 배치 실패'),
@@ -1863,7 +1869,7 @@ CODES = {
    ('HOLD_SET','보류 설정','Hold Set','내부 대사 ⑤ 보류 건별. 보류 설정 원장 순합계 = 보류 건의 보류 수량 (IC-298 B, IC-349 A)'),
    ('HOLD_RELEASE','정상 해제','Hold Released to Normal','내부 대사 ⑤ 보류 건별. 보류 해제 원장 합계 = 정상 해제 수량 (IC-298 B, IC-349 A)'),
    ('HOLD_TO_DEFECT','불량 전환','Hold Moved to Defective','내부 대사 ⑤ 보류 건별. 보류에서의 불량 전환 원장 합계 = 불량 전환 수량 (IC-298 B, IC-349 A)'),
-   ('TRANSFER_SHIPPED','이동 출고','Transfer Shipped','내부 대사 ⑥ 진행 중 이동. 장부 = 예정 수량, 비교 = 출발 원장 합계. 출발이 예정보다 많을 때만 차이 (IC-361 B)'),
+   ('TRANSFER_SHIPPED','이동 출고','Transfer Shipped','내부 대사 ⑥ 진행 중 이동. 장부 = 입고 예정의 출발 수량 캐시, 비교 = 출발 원장 합계. 다르거나 예정보다 많을 때 차이 (IC-361 B, IC-466 B)'),
    ('TRANSFER_RECEIVED','이동 입고','Transfer Received','내부 대사 ⑥ 종결된 이동. 장부 = 출발 원장 합계, 비교 = 도착 원장 합계(이동 중 분실 정리 행 포함) (IC-361 B, IC-362 B)')),
  'RUN_OUTCOME_CD': vals(
    ('MATCHED','일치','Matched','예정 대상을 모두 비교했고 차이 0 (IC-335 A)'),
