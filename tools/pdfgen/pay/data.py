@@ -385,7 +385,7 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   ('RETRY_CNT','취소 재시도 횟수','Cancellation Retry Count','INT','N','0','CK (>= 0)','정책값 횟수를 넘으면 예외 수동 처리 (5-9 A).'),
   ('NEXT_RETRY_AT','다음 재시도 예정 일시','Next Retry Scheduled At',TS,'Y','','',''),
   ('INQUIRY_CNT','PG 취소 조회 횟수','PG Cancellation Inquiry Count','INT','N','0','CK (>= 0)','응답이 없을 때 같은 취소번호로 PG 취소 내역을 조회한다 (5-9 A).'),
-  ('NEXT_INQUIRY_AT','다음 조회 예정 일시','Next Inquiry Scheduled At',TS,'Y','','',''),
+  ('NEXT_INQUIRY_AT','다음 조회 예정 일시','Next Inquiry Scheduled At',TS,'Y','','','모든 취소 전송(처음 요청, 자동 재시도, 운영자 재전송)은 PG를 부르기 전 커밋하는 트랜잭션에서 지금 + 정책값(응답 대기 한도)으로 채우고, 결과를 반영하면 비운다. PG를 부르기 전에 서버가 멈춘 행도 기한이 지나면 조회 배치가 같은 취소번호로 먼저 조회한다(처리됐으면 완료, 거래 없음이면 같은 번호로 다시 요청, PYC-172 A, 5-9 A).'),
   ('LAST_INQUIRY_AT','마지막 조회 일시','Last Inquiry At',TS,'Y','','',''),
   yn('MANUAL_CHECK_REQUIRED_YN','취소 예외 수동 처리 필요 여부','Cancellation Exception Manual Handling Required Flag','N','예외 = 재시도로 끝내지 못했거나 기한 안에 이행하기 어려운 취소·환불 (PYC-59 A). 켜는 경로는 사유 코드의 값 목록 (4-4 A, 5-9 A). 처리가 끝나도 Y로 남긴다 (PYC-20 A).'),
   cd('CANCEL_MANUAL_CHECK_REASON_CD','취소 예외 수동 처리 사유 코드','Cancellation Exception Manual Handling Reason Code','Y','처리 필요가 Y일 때만, 그때 NOT NULL (PYC-20 A). 결제 행과 값 목록이 달라 이름을 나눴다 (코드 그룹 이름 = 컬럼 이름).',30),
