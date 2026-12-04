@@ -602,8 +602,8 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   '처리 기록이 2차라 1차에는 관리자 배송 완료 시각 오입력을 정정 행과 다시 배송 완료 행(이력 2행)으로 고치고, 박스 일부 무효의 고치기 전 출고 일시는 배송 출고 기록에서 읽는다 (OC-277 재확인 B). '
   '2026-12-04 외부 검토(`0cd72a9` 기준)로 결제 기한 경과 처리 계기(승인 직전 만료와 배치 실행 ID 필수 조건의 충돌을 풂), 이번 변경 출고·반품 수량, 배송 완료 판정 추가 수량 4개, '
   '자동 확정 기준 행 2개, 근거 고객 문의를 더했다 (OC-285~OC-298). 같은 날 주문 무결성 검토로 배송 완료 뒤 미수령 확정 정정(유형 미수령 확정, 배송 DC-152 A)과 되돌림 근거 2개를 더하고, '
-  '자동 확정 기준 행은 자동 확정 행 바로 앞 이력 행으로 고른다 (OC-299~OC-302).'),
- basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197, OC-270~OC-284, OC-285~OC-298, OC-299~OC-302', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (이력). 주문과 함께만 지운다 (결제 만료 주문 삭제, 10년 삭제 배치, OC-254 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
+  '자동 확정 기준 행은 자동 확정 행 바로 앞 이력 행으로 고른다 (OC-299~OC-302). 재검토로 미수령 감소로 다시 판정한 계기를 더하고 미수령 재확정 근거를 운송장 상품 줄과 확정 일시까지 4개로 넓혔다 (OC-312~OC-314).'),
+ basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197, OC-270~OC-284, OC-285~OC-298, OC-299~OC-302, OC-312~OC-314', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (이력). 주문과 함께만 지운다 (결제 만료 주문 삭제, 10년 삭제 배치, OC-254 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
  cols=[
  ('식별', [
   ('ORDER_ITEM_STATUS_HIST_ID','주문 상품 상태 이력 고유 식별 번호','Order Item Status History Unique Identifier',ID,'N','','PK',''),
@@ -671,7 +671,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
  ]),
  ('배송 완료 판정', [  # OC-270 A, OC-271 A, OC-272 A
   ('DELIVERY_JUDGMENT_TRIGGER_CD','배송 완료 판정 계기 코드','Delivery Completion Judgment Trigger Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)',
-   ('사유가 배송 상태 반영이고 다음 상태가 배송 완료인 행이면 필수, 그 밖에는 NULL (OC-270 A). 운송장 배송 완료 반영, 1차 관리자 배송 완료 입력, 취소 수량 증가로 다시 판정(OC-256 A)을 가린다. '
+   ('사유가 배송 상태 반영이고 다음 상태가 배송 완료인 행이면 필수, 그 밖에는 NULL (OC-270 A). 운송장 배송 완료 반영, 1차 관리자 배송 완료 입력, 취소 수량 증가로 다시 판정(OC-256 A), 미수령 감소로 다시 판정(배송 DC-160 A, OC-312 A)을 가린다. '
     '다시 판정한 행은 업무 발생 일시가 판정에 든 운송장의 배송 완료 일시라 기록 일시보다 이르다. 업무 발생 일시의 출처(원천 시각·처리 시각·관리자 입력)는 사유와 이 값으로 정해진다 (OC-279 B, 정책명세 상태 이력 조).')),
   ('DELIVERY_BASIS_WAYBILL_ID','배송 완료 판정 근거 운송장 식별 번호','Delivery Completion Basis Waybill Identifier',ID,'Y','','CK (테이블 수준)',
    ('판정 계기와 같은 행에서 필수, 그 밖에는 NULL (OC-271 A). 배송 완료 수량을 주문 수량 − 취소 수량에 닿게 한, 판정에 든 마지막 운송장이고 그 배송 완료 일시가 주문 상품 상세 `DELIVERED_AT`이다 (배송 DC-68 A·DC-72 A). '
@@ -696,13 +696,19 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
    ('판정 계기와 같은 행에서 필수(없으면 0, 0 이상), 그 밖에는 NULL (OC-291 A). 판정 시점에 배송 완료된 재발송 근거 `DAMAGE_REPLACEMENT`(훼손 대체) 줄의 인도 수량이다. '
     '이미 받은 수량이라 판정에서 뺀다 (배송 DC-106 A). 예: 원출고 3벌을 다 받았는데 1벌이 훼손되어 대체품 1벌(W4)을 받았으면 고객은 4벌을 받았지만 판정 인도 3, 이 값 1.')),
  ]),
- ('미수령 되돌림', [
-  ('DELIVERY_REOPEN_BASIS_WAYBILL_ID','배송 완료 되돌림 근거 운송장 식별 번호','Delivery Reopen Basis Waybill Identifier',ID,'Y','','CK (테이블 수준)',
-   ('정정 유형이 미수령 확정(`RECEIPT_SHORTAGE`)인 행이면 필수, 그 밖에는 NULL (OC-300 A, OC-295 B에서 미룬 것). 미수령이 확정되어 판정을 깨뜨린 운송장이다. 판정 근거 운송장(마지막 박스)과 다를 수 있다. '
-    '정정 행은 원인 컬럼을 비우는 규칙(OC-276 C)의 예외로 이 유형만 근거를 남긴다. FK 없는 값 참조 (OC-163 A). 예: 니트 3벌을 W1 2벌, W2 1벌로 받아 판정 근거가 W2인데 W1에서 1벌 미수령이 확정되면 W1.')),
-  ('DELIVERY_REOPEN_SHORTAGE_DELTA_QTY','배송 완료 되돌림 미수령 증가 수량','Delivery Reopen Shortage Increase Quantity','INT','Y','','CK (테이블 수준)',
-   ('근거 운송장과 같은 행에서 필수(1 이상), 그 밖에는 NULL (OC-300 A). 이번에 늘어난 확정 미수령 수량이다. 운송장 상품의 확정 미수령 증가와 같은지는 매일 검증한다. '
-    '뒤에 미수령 확정이 다시 바뀌어도 당시 값이 남는다. 예: W1에서 1벌 추가 확정이면 1.')),
+ ('미수령 재확정 근거', [  # OC-300 A, OC-313 A (그룹 이름·컬럼 이름 변경, 2026-12-04)
+  ('SHORTAGE_RECONFIRM_WAYBILL_ID','미수령 재확정 근거 운송장 식별 번호','Shortage Reconfirmation Basis Waybill Identifier',ID,'Y','','CK (테이블 수준)',
+   ('미수령 되돌림 행(정정 유형 `RECEIPT_SHORTAGE`)과 미수령 감소로 다시 판정한 행(판정 계기 `SHORTAGE_QTY_DECREASED`)이면 필수, 그 밖에는 NULL (OC-300 A, OC-313 A). 미수령을 다시 확정한 운송장이고, 판정 근거 운송장(마지막 박스)과 다를 수 있다. '
+    '정정 행은 원인 컬럼을 비우는 규칙(OC-276 C)의 예외로 되돌림 행만 근거를 남긴다. FK 없는 값 참조 (OC-163 A). 이름은 OC-313 A로 `DELIVERY_REOPEN_BASIS_WAYBILL_ID`에서 바꿈. 예: 니트 3벌을 W1 2벌, W2 1벌로 받아 판정 근거가 W2인데 W1에서 1벌 미수령이 확정되면 W1.')),
+  ('SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID','미수령 재확정 근거 출고 요청 상품 식별 번호','Shortage Reconfirmation Basis Shipment Request Item Identifier',ID,'Y','','CK (테이블 수준)',
+   ('근거 운송장과 함께 필수, 그 밖에는 NULL (OC-313 A). 배송 운송장 상품은 복합 PK (`WAYBILL_ID`, `SHIPMENT_REQUEST_ITEM_ID`)라 운송장만으로는 줄이 정해지지 않는다(재발송 줄이 같은 박스에 들 수 있음). '
+    '두 값이 미수령을 다시 확정한 운송장 상품 줄 하나를 가리킨다. 결품 원인의 `SHIPMENT_REQUEST_ITEM_ID`와 다른 컬럼이다. FK 없는 값 참조. 예: W1 줄 (W1, 41).')),
+  ('SHORTAGE_RECONFIRMED_AT','미수령 재확정 근거 확정 일시','Shortage Reconfirmation Basis Confirmed At',TS,'Y','','CK (테이블 수준)',
+   ('근거 운송장과 함께 필수, 그 밖에는 NULL (OC-313 A). 그 운송장 상품 줄의 배송 `SHORTAGE_CONFIRMED_AT`을 같은 트랜잭션에서 복사한 값이다. 업무 발생 일시(`STATUS_CHANGED_AT`)는 되돌림 행은 처리 시각, 복귀 행은 마지막 운송장 배송 완료 일시라 확정 일시와 다르므로 대조 기준으로 쓰지 않는다. '
+    '매일 검증은 그 줄의 `SHORTAGE_CONFIRMED_AT`이 이 값과 같으면 확정 미수령 − 직전 확정 미수령(배송 DC-162 A) = 증감 수량을 대조하고, 다르면(그 뒤 다시 확정) 대조 불가로 집계한다. 예: 12-09 14:00.')),
+  ('SHORTAGE_DELTA_QTY','미수령 재확정 증감 수량','Shortage Reconfirmation Change Quantity','INT','Y','','CK (테이블 수준)',
+   ('근거 운송장과 함께 필수, 그 밖에는 NULL. 되돌림 행은 1 이상(늘어난 확정 미수령), 미수령 감소로 다시 판정한 행은 −1 이하(줄어든 수량, 음수) (OC-300 A, OC-313 A). 이름은 OC-313 A로 `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY`에서 바꿈. '
+    '뒤에 미수령 확정이 다시 바뀌어도 당시 값이 남는다. 예: W1에서 1벌 추가 확정이면 1, 그 1벌을 찾아 0으로 다시 확정하면 −1.')),
  ]),
  ('자동 구매 확정 기준', [  # OC-283 C
   ('AUTO_CONFIRM_BASIS_DELIVERED_AT','자동 구매 확정 기준 배송 완료 일시','Auto Purchase Confirmation Basis Delivered At',TS,'Y','','CK (테이블 수준)',
@@ -756,9 +762,10 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
         ('자동 구매 확정 기준 행 (OC-293 A): 사유 `AUTO_CONFIRMATION`이면 (`AUTO_CONFIRM_BASIS_STATUS_HIST_ID` IS NULL) <> (`AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` IS NULL) (정확히 하나), '
          '아니면 `AUTO_CONFIRM_BASIS_STATUS_HIST_ID` IS NULL AND `AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` IS NULL'),
         '근거 고객 문의 (OC-297 A): `CS_INQUIRY_ID` IS NULL OR `CREATED_BY_TYPE_CD` = `ADMIN`',
-        ('미수령 되돌림 (OC-299 A, OC-300 A): (`STATUS_CORRECTION_TYPE_CD` IS NOT NULL AND `STATUS_CORRECTION_TYPE_CD` = `RECEIPT_SHORTAGE`)이면 '
-         '`PREVIOUS_STATUS_CD` = `DELIVERED` AND `NEW_STATUS_CD` = `SHIPPED` AND `DELIVERY_REOPEN_BASIS_WAYBILL_ID` IS NOT NULL AND `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY` IS NOT NULL AND `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY` >= 1, '
-         '아니면 `DELIVERY_REOPEN_BASIS_WAYBILL_ID` IS NULL AND `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY` IS NULL'),
+        ('미수령 재확정 근거 (OC-299 A, OC-300 A, OC-312 A, OC-313 A): ① (`STATUS_CORRECTION_TYPE_CD` IS NOT NULL AND `STATUS_CORRECTION_TYPE_CD` = `RECEIPT_SHORTAGE`)이면 '
+         '`PREVIOUS_STATUS_CD` = `DELIVERED` AND `NEW_STATUS_CD` = `SHIPPED` AND 근거 4개(`SHORTAGE_RECONFIRM_WAYBILL_ID`, `SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID`, `SHORTAGE_RECONFIRMED_AT`, `SHORTAGE_DELTA_QTY`) IS NOT NULL AND `SHORTAGE_DELTA_QTY` >= 1 '
+         '② (`DELIVERY_JUDGMENT_TRIGGER_CD` IS NOT NULL AND `DELIVERY_JUDGMENT_TRIGGER_CD` = `SHORTAGE_QTY_DECREASED`)이면 `PREVIOUS_STATUS_CD` = `SHIPPED` AND 근거 4개 IS NOT NULL AND `SHORTAGE_DELTA_QTY` <= −1 '
+         '③ 그 밖에는 근거 4개 IS NULL. 유형·계기가 NULL인 행은 ①·② 왼쪽이 거짓이라 ③으로 간다 (지시 규칙 4)'),
         ('배송 완료 판정 짝 (OC-270 A, OC-271 A, OC-272 A, OC-289 A~OC-291 A): (`STATUS_CHANGE_REASON_CD` = `DELIVERY_UPDATE` AND `NEW_STATUS_CD` = `DELIVERED`)이면 `DELIVERY_JUDGMENT_TRIGGER_CD`, `DELIVERY_BASIS_WAYBILL_ID`, '
          '`JUDGMENT_DELIVERED_QTY`, `JUDGMENT_REQUIRED_QTY`, `JUDGMENT_CONTRIBUTING_WAYBILL_CNT`, `JUDGMENT_CONFIRMED_SHORTAGE_QTY`, `JUDGMENT_RESHIP_DELIVERED_QTY`, `JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY` '
          '8개 모두 NOT NULL, 아니면 8개 모두 NULL'),
@@ -771,9 +778,10 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
          '정정 유형 `DISPATCH_VOIDED`이면 직전 행의 원인 출고에 배송 쪽 출고 확정 무효 기록이 있다 (OC-275 A). 근거 운송장은 원인 출고에 속하고 이 주문 상품을 담았다 (OC-271 A). '
          '이번 변경 취소 수량 = 같은 결품 처리 키의 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A). '
          '이번 변경 출고 수량 = 원인 출고 운송장 상품 중 이 주문 상품 줄의 포장 수량 합계 (OC-288 A). '
-         '판정 추가 수량은 판정 행이 생긴 다음 날 검증에서 운송장 상품의 확정 미수령 수량·재발송 근거별 인도 수량과 대조하고, 그 뒤 배송 쪽 값이 바뀐 것은 대조하지 않는다 (OC-289 A~OC-291 A). '
+         '판정 추가 수량은 판정 행이 생긴 다음 날 검증에서 운송장 상품의 확정 미수령 수량·재발송 근거별 인도 수량과 대조한다 (OC-289 A~OC-291 A). '
+         '판정 대상 운송장 상품 줄 중 하나라도 확정 일시(`SHORTAGE_CONFIRMED_AT`)나 배송 완료 반영이 판정 행의 `CREATED_AT`보다 뒤면 그 판정 행은 대조 불가로 집계한다 (OC-314 A). '
          '자동 확정 기준 이력 행은 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이고 업무 발생 일시 = 기준 배송 완료 일시, 기준 처리 기록 행은 그 뒤 같은 주문·같은 주문 상품의 `FULFILLMENT_TIME_CORRECTION` 행 중 변경 후 JSON에 `DELIVERED_AT`이 있는 가장 늦은 행이고 변경 후 배송 완료 일시 = 기준 일시 (OC-293 A, OC-302 A, OC-309 A). '
-         '미수령 확정 정정 행의 되돌림 증가 수량 = 근거 운송장 상품의 확정 미수령 증가 (OC-300 A). '
+         '미수령 재확정 근거가 있는 행: (근거 운송장, 근거 출고 요청 상품) 줄의 `SHORTAGE_CONFIRMED_AT` = `SHORTAGE_RECONFIRMED_AT`이면 확정 미수령 − 직전 확정 미수령 = `SHORTAGE_DELTA_QTY`, 다르면 대조 불가로 집계 (OC-300 A, OC-313 A, 배송 DC-162 A). '
          '이번 변경 반품 수량 = 클레임 상품 반품 수량 (2차, OC-294 A)'),
         '현재 상태 규칙 (매일 검증, OC-245 A): 모든 주문 상품에 첫 행(`ORDER_CREATED`)이 있고, 주문 상품 상세의 현재 상태 = 행 버전이 가장 큰 이력 행의 다음 상태. 상태 외 갱신에도 행 버전이 오르므로 현재 행 버전과 마지막 이력 버전이 같을 필요는 없다'])
 
@@ -1011,7 +1019,8 @@ CODES = {
    ('SHIPMENT_REQUESTED','출고 요청 생성','Shipment Requested','결제 완료 → 출고 요청. 출고 요청 ID 필수 (OC-167 A)'),
    ('OUT_OF_STOCK_CANCELED','결품 취소','Out-of-Stock Canceled','피킹 전량 결품으로 출고 요청 → 취소 완료. 출고 요청 ID·출고 요청 상품 ID 필수. 환불 근거는 결제 쪽 (OC-191 B, OC-193 B, 15조 2항)'),('DELIVERY_UPDATE','배송 상태 반영','Delivery Update','출고, 배송 완료 (1차 관리자 배송 완료 포함). 출고 ID 필수. 관리자이면 상세 사유 필수 (OC-196 C)'),('CUSTOMER_ACTION','고객 처리','Customer Action','고객 구매 확정 등'),('AUTO_CONFIRMATION','자동 구매 확정','Automatic Confirmation','배치 실행 ID 필수 (OC-194 A)'),
    ('CLAIM_COMPLETED','클레임 완료','Claim Completed','클레임 ID 필수'),('CORRECTION','정정','Correction','직전 행을 정확히 되돌림. 상세 사유·정정 유형 필수 (OC-166 B, OC-275 A)'),('ADMIN_ACTION','관리자 처리','Admin Action','업무 사유가 따로 없을 때만'),('OTHER','기타','Other','상세 사유 필수')),
- 'DELIVERY_JUDGMENT_TRIGGER_CD': vals(('WAYBILL_DELIVERED','운송장 배송 완료 반영','Waybill Delivered','운송장이 배송 완료가 되어 판정 (2차 택배 사건 포함, 배송 DC-68 A·DC-72 A)'),('ADMIN_ENTRY','관리자 배송 완료 입력','Admin Entry','1차 관리자가 운송장 배송 완료를 직접 입력 (배송 DC-70 A, OC-196 C)'),('CANCEL_QTY_INCREASED','취소 수량 증가로 다시 판정','Cancel Quantity Increased','결품(1차)·고객 취소(2차)로 남은 수량이 취소되어 판정 (OC-256 A). 결품이면 결품 처리 키·출고 요청 상품, 고객 취소면 클레임 ID 필수 (OC-273 A)')),
+ 'DELIVERY_JUDGMENT_TRIGGER_CD': vals(('WAYBILL_DELIVERED','운송장 배송 완료 반영','Waybill Delivered','운송장이 배송 완료가 되어 판정 (2차 택배 사건 포함, 배송 DC-68 A·DC-72 A)'),('ADMIN_ENTRY','관리자 배송 완료 입력','Admin Entry','1차 관리자가 운송장 배송 완료를 직접 입력 (배송 DC-70 A, OC-196 C)'),('CANCEL_QTY_INCREASED','취소 수량 증가로 다시 판정','Cancel Quantity Increased','결품(1차)·고객 취소(2차)로 남은 수량이 취소되어 판정 (OC-256 A). 결품이면 결품 처리 키·출고 요청 상품, 고객 취소면 클레임 ID 필수 (OC-273 A)'),
+   ('SHORTAGE_QTY_DECREASED','미수령 감소로 다시 판정','Shortage Quantity Decreased','미수령 되돌림 뒤 미수령을 다시 확정해 수량이 줄어 필요 수량을 채우면 출고 → 배송 완료 (배송 DC-160 A). 미수령 재확정 근거 4개 필수, 증감 수량 −1 이하 (OC-312 A, OC-313 A)')),
  'PAYMENT_EXPIRY_TRIGGER_CD': vals(('EXPIRY_BATCH','만료 배치','Expiry Batch','결제 만료 배치가 기한이 지난 주문을 만료. 배치 실행 ID 필수 (OC-285 A, OC-194 A)'),('APPROVAL_GATE','승인 직전 기한 확인','Approval Gate','결제 승인 선점이 주문 행을 잠근 뒤 기한이 지난 것을 보고 PG를 부르지 않고 그 자리에서 만료. 배치 실행 ID NULL (OC-285 A, OC-258 A)')),
  'STATUS_CORRECTION_TYPE_CD': vals(('ADMIN_ENTRY_ERROR','관리자 입력 오류','Admin Entry Error','예: 배송 완료를 잘못 입력'),('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출발 확정한 박스가 떠나지 않아 출고 → 출고 요청 (배송 DC-119 A). 매일 검증이 배송 쪽 무효 기록과 대조'),('RECEIPT_SHORTAGE','미수령 확정','Receipt Shortage Confirmed','배송 완료 뒤 미수령이 확정되어 실제 인도 수량이 필요 수량에 못 미쳐 배송 완료 → 출고 (배송 DC-152 A). 구매 확정 전만, 배송 완료 일시를 비움. 되돌림 근거 운송장·미수령 증가분 필수, 매일 검증이 운송장 상품 확정 미수령과 대조 (OC-299 A, OC-300 A)'),('SYSTEM_ERROR','시스템·연동 오반영','System Error',''),('OTHER','기타','Other','')),
  'ORDER_CHANGE_TYPE_CD': vals(('DELIVERY_ADDRESS','배송지 변경','Delivery Address Change','출고 전. 출고 요청 뒤면 관리자만 (OC-224 C). 바꾸기 전 값은 암호문. 결제 근거가 되는 유일한 유형 (OC-199 C)'),('HOLD','보류','Hold','7-6 A'),('HOLD_RELEASE','보류 해제','Hold Release',''),('GIFT_ACCEPT','선물 수락','Gift Accept','받는 사람 배송지 입력'),('GIFT_REJECT','선물 거절','Gift Reject',''),('MEMBER_LINK','비회원 주문 회원 연결','Member Link','9-2 A'),('MEMBER_UNLINK','비회원 주문 회원 연결 취소','Member Unlink','잘못 연결된 주문을 되돌림 (OC-89 A)'),
