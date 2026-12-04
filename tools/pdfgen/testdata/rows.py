@@ -14,6 +14,7 @@ SCENARIO = [
  '상품: 브랜드 1(모노웨이브), 시즌 26FW, 스타일 2개(울 블렌드 싱글 코트 359,000원 / 캐시미어 라운드 니트 정가 129,000원 → '
  '판매가 109,000원 1차 할인), 컬러 3, SKU 5. '
  '세트 풀기(PC-105~PC-109): 코튼 파자마 세트 69,000원(스타일 3, SKU 6)은 낱개 상의 39,000원(SKU 7)·하의 29,000원(SKU 8)으로 풀린다(세트 구성 2행). 주문 행은 없고 재고 풀기·되묶기 행은 재고 절에 있다.'
+ ' 관리 분류(PC-209~PC-221): 시드 88행은 모두 사용 중이고, 아우터 니트 베스트는 니트 > 니트 베스트로 통합해 중지했으며(다른 중분류라 기존 스타일은 옮기지 않음), 발마칸 코트는 미리 넣어 두고 아직 열지 않았고, 크롭 재킷은 오분류 점검으로 잠시 멈췄다.'
  ' 표시 내용 이력(PC-194~PC-208): 코트 고시는 9-01 최초 게시(소재 울 60% 오기, 11-10 주문이 이 버전을 가리킴)를 11-20 정정했고 옛 버전은 소비자원 조사로 보존을 늘렸다. 니트 상세 문구는 잘못 올린 버전을 1시간 뒤 첫 버전 내용으로 되살렸다.'
  ' 컬러 특가 종료 변경(PC-181~PC-193): 니트 네이비 특가 69,000원(11-07~11-14)은 요청 6으로 11-21까지 연장해 반영, 코트 크림 특가 239,000원(11-07~11-20)의 연장은 그사이 요청 7이 11-18로 앞당겨 반영하지 않았고(기준값 변경), 재요청(요청 8)은 반려됐다.'
  ' 미디어(PC-167~PC-180): 블랙 코트 정면 원본(미디어 1)에서 모바일 세로 상세 컷 6, 연말 광고 배너 7(12-20 09:00 가격 문구 오류로 전체 사용 중지·논리 삭제, 최소 보존 2027-06-20), 교체본 8, 인스타그램 세로 컷 9(모델 계약 2027-04-30까지)를 만들었다. '
@@ -274,7 +275,29 @@ R['PRD_SEASON'] = [dict(SEASON_CD='26FW', SEASON_NM='2026 가을겨울', SEASON_
 import importlib.util as _ilu, os as _os
 _sp = _ilu.spec_from_file_location('prd_data_seed', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'prd', 'data.py'))
 _pd = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_pd)
-R['PRD_CATEGORY'] = [dict(r) for r in _pd.CATEGORY_SEED]
+def _cat_row(r):  # 경로 키 생성 컬럼 값과 JSON 컬럼 (PC-209 A, PC-219 A)
+    r = dict(r); k = [r['LARGE_CATEGORY_CD'], r.get('MIDDLE_CATEGORY_CD'), r.get('SMALL_CATEGORY_CD')]
+    r['CATEGORY_PATH_KEY_VAL'] = '/'.join(x for x in k if x)
+    r['PARENT_CATEGORY_PATH_KEY_VAL'] = {1: None, 2: k[0], 3: f'{k[0]}/{k[1]}'}[r['CATEGORY_LEVEL_VAL']]
+    for c in ('SIZE_MEASUREMENT_PART_JSON', 'REQUIRED_DETAIL_ATTRIBUTE_JSON'):
+        if r.get(c) is not None: r[c] = J(r[c])
+    return {c: v for c, v in r.items() if v is not None}
+R['PRD_CATEGORY'] = [_cat_row(r) for r in _pd.CATEGORY_SEED]
+# 사례 3행 (테스트 데이터에만, 시드에는 넣지 않음, PC-221 A): ID 89 통합, 90 사용 시작 전, 91 기준 점검 중
+_cat_top4 = ['TOTAL_LENGTH', 'SHOULDER_WIDTH', 'CHEST_WIDTH', 'SLEEVE_LENGTH']
+R['PRD_CATEGORY'] += [_cat_row(r) for r in [
+ dict(CATEGORY_LEVEL_VAL=3, LARGE_CATEGORY_CD='OUTER', MIDDLE_CATEGORY_CD='VEST', SMALL_CATEGORY_CD='KNIT_VEST', CATEGORY_NM='니트 베스트 (아우터)', CATEGORY_ENGLISH_NM='Knit Vest (Outer)',
+      ITEM_NOTICE_GROUP_CD='CLOTHING', SIZE_SYSTEM_CD='TOP_SIZE', SIZE_MEASUREMENT_PART_JSON=_cat_top4[:3], DEFAULT_BOX_SIZE_CD='MEDIUM', SORT_SN=2,
+      USE_YN='N', USE_STATUS_CHANGED_AT='2026-11-25 10:00:00', CATEGORY_STOP_REASON_CD='MERGED', CATEGORY_STOP_REASON_CN='니트 > 니트 베스트와 기준이 겹쳐 통합. 다른 중분류라 기존 스타일은 옮기지 않음',
+      SUCCESSOR_CATEGORY_ID=_pd.category_id('TOP', 'KNIT', 'KNIT_VEST')),
+ dict(CATEGORY_LEVEL_VAL=3, LARGE_CATEGORY_CD='OUTER', MIDDLE_CATEGORY_CD='COAT', SMALL_CATEGORY_CD='BALMACAAN', CATEGORY_NM='발마칸 코트', CATEGORY_ENGLISH_NM='Balmacaan Coat',
+      ITEM_NOTICE_GROUP_CD='CLOTHING', SIZE_SYSTEM_CD='TOP_SIZE', SIZE_MEASUREMENT_PART_JSON=_cat_top4, DEFAULT_BOX_SIZE_CD='LARGE', SORT_SN=4,
+      CLASSIFICATION_CRITERIA_CN='래글런 소매, 작은 칼라의 박스형 코트.', USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-03 10:00:00', CATEGORY_STOP_REASON_CD='PREPARING',
+      CATEGORY_STOP_REASON_CN='26SS 등록 시작일 2027-01-05에 엶'),
+ dict(CATEGORY_LEVEL_VAL=3, LARGE_CATEGORY_CD='OUTER', MIDDLE_CATEGORY_CD='JACKET', SMALL_CATEGORY_CD='CROPPED', CATEGORY_NM='크롭 재킷', CATEGORY_ENGLISH_NM='Cropped Jacket',
+      ITEM_NOTICE_GROUP_CD='CLOTHING', SIZE_SYSTEM_CD='TOP_SIZE', SIZE_MEASUREMENT_PART_JSON=_cat_top4, DEFAULT_BOX_SIZE_CD='MEDIUM', SORT_SN=5,
+      USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-02 15:00:00', CATEGORY_STOP_REASON_CD='TEMPORARY_REVIEW', CATEGORY_STOP_REASON_CN='블루종과 기준이 겹쳐 오분류 점검 중'),
+]]
 CAT_COAT = _pd.category_id('OUTER', 'COAT')                    # 회원 선호 (중분류)
 assert CAT_COAT == 2  # 회원 선호 행(위)의 CATEGORY_ID=2가 아우터 > 코트를 가리킨다
 CAT_SINGLE_COAT = _pd.category_id('OUTER', 'COAT', 'SINGLE')   # 스타일은 소분류

@@ -75,31 +75,70 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  check=['`SEASON_START_DT <= SEASON_END_DT`'])
 
 table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)', en='Product Management Category (Fixed Three Levels)',
- desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C).',
- basis='4 A(재선택), 5 C, 3 B, 7 C', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 하위 분류나 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
+ desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. '
+      '행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 바로 위 분류 행은 부모 ID 없이 경로 키 자기 FK로 보장한다 (PC-209 A). 스타일은 소분류 행을, 회원 선호(`MBR_PREFERENCE.CATEGORY_ID`)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C). '
+      '행 추가와 분류 코드·품번 약어·고시 품목군·사이즈 체계는 Flyway 시드로만 바꾸고(코드는 바꾸지 않음), 사용 여부·중지 사유·후속 분류·기준 문구·담당자·검토 기록은 관리자 화면에서 고친다 (PC-211 A). 실측 부위·필수 속성 목록과 기본 박스 규격을 고치는 경로는 정하지 않았다 [확인 필요].',
+ basis='4 A(재선택), 5 C, 3 B, 7 C, PC-209~PC-221', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete='논리 삭제 (마스터). 하위 분류(상위 경로 FK)나 스타일·회원 선호(FK)가 참조하면 물리 삭제 불가. 쓰지 않게 할 때는 사용 중지(사유)로 한다', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('CATEGORY_ID','상품 관리 분류 고유 식별 번호','Product Category Unique Identifier',ID,'N','','PK','회원 선호 FK가 참조한다 (회원 결정 38-6 B).'),
   ('CATEGORY_LEVEL_VAL','관리 분류 단계 (1 대, 2 중, 3 소)','Category Level Value','INT','N','','CK (1~3)',''),
-  ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR(10)','N','','UK1','영문 단어 대문자 snake_case, 10자 이내 (PC-88 A). 예: `OUTER`, `TOP`.'),
-  ('MIDDLE_CATEGORY_CD','중분류 코드','Middle Category Code','VARCHAR(10)','Y','','UK1','대분류 행은 NULL. 표기는 대분류와 같다 (PC-88 A). 예: `COAT`.'),
-  ('SMALL_CATEGORY_CD','소분류 코드','Small Category Code','VARCHAR(10)','Y','','UK1','대·중분류 행은 NULL. 같은 코드가 다른 중분류 아래에 다시 나올 수 있다 (UK는 세 코드 조합, 예: 스커트·원피스의 `MINI`).'),
+  ('LARGE_CATEGORY_CD','대분류 코드','Large Category Code','VARCHAR(10)','N','','','영문 단어 대문자 snake_case, 10자 이내 (PC-88 A). 예: `OUTER`, `TOP`.'),
+  ('MIDDLE_CATEGORY_CD','중분류 코드','Middle Category Code','VARCHAR(10)','Y','','','대분류 행은 NULL. 표기는 대분류와 같다 (PC-88 A). 예: `COAT`.'),
+  ('SMALL_CATEGORY_CD','소분류 코드','Small Category Code','VARCHAR(10)','Y','','','대·중분류 행은 NULL. 같은 코드가 다른 중분류 아래에 다시 나올 수 있다 (예: 스커트·원피스의 `MINI`).'),
+  ('CATEGORY_PATH_KEY_VAL','관리 분류 경로 키 (생성 컬럼)','Category Path Key (Generated)','VARCHAR(32)','N','','생성 컬럼 (STORED), UK',
+   "`CONCAT_WS('/', LARGE_CATEGORY_CD, MIDDLE_CATEGORY_CD, SMALL_CATEGORY_CD)`(NULL은 건너뜀). 예: `OUTER`, `OUTER/COAT`, `OUTER/COAT/TRENCH`. 일반 UK가 같은 대·중·소 조합의 중복을 막고(PC-112 A의 함수 UK를 대신함), 하위 행의 상위 경로 FK가 가리키므로 `STORED` (MY-10 A, PC-209 A)."),
+  ('PARENT_CATEGORY_PATH_KEY_VAL','상위 관리 분류 경로 키 (생성 컬럼)','Parent Category Path Key (Generated)','VARCHAR(21)','Y','','생성 컬럼 (STORED), FK → `PRD_CATEGORY` (`CATEGORY_PATH_KEY_VAL`)',
+   "`CASE CATEGORY_LEVEL_VAL WHEN 2 THEN LARGE_CATEGORY_CD WHEN 3 THEN CONCAT(LARGE_CATEGORY_CD, '/', MIDDLE_CATEGORY_CD) END`. 대분류는 NULL(FK 검사 안 함). 바로 위 분류 행이 있어야 넣을 수 있고 하위가 있는 행은 물리 삭제할 수 없다. "
+   '부모 ID 컬럼은 두지 않는다(상품 결정 4 충돌 재선택 A 유지). 시드는 대 → 중 → 소 순서로 넣는다 (PC-209 A).'),
   ('CATEGORY_NM','관리 분류 한글 이름','Category Korean Name','VARCHAR(34)','N','','',''),
   ('CATEGORY_ENGLISH_NM','관리 분류 영문 이름','Category English Name','VARCHAR(200)','N','','',''),
  ]),
  ('분류가 정하는 기준', [
-  ('STYLE_NO_ITEM_CD','품번용 복종 약어','Item Abbreviation for Style Number','VARCHAR(5)','Y','','','품번의 복종 부분. 중분류 행에만 둔다 (컬럼 검토 PC-8 A). 예: 티셔츠 `TS`, 팬츠 `PT`. 품번 일련번호는 이 중분류 단위로 센다.'),
-  ('ITEM_NOTICE_GROUP_CD','상품정보제공고시 품목군 코드','Product Information Notice Item Group Code','VARCHAR(30)','Y','','CK (값 목록)','소분류 행에서 필수 (애플리케이션 검증). 스타일의 고시 JSON 항목을 정한다 (상품 결정 7 C).'),
-  ('SIZE_SYSTEM_CD','사이즈 체계 코드','Size System Code','VARCHAR(30)','Y','','CK (값 목록)','소분류 행에서 필수. 사이즈 값은 이 체계의 공통코드 그룹에서 고른다 (상품 결정 3 B).'),
+  ('STYLE_NO_ITEM_CD','품번용 복종 약어','Item Abbreviation for Style Number','VARCHAR(5)','Y','','UK','품번의 복종 부분. 중분류 행에만 둔다 (컬럼 검토 PC-8 A). 예: 티셔츠 `TS`, 팬츠 `PT`. 품번 일련번호는 이 중분류 단위로 센다. 대·소분류 행은 NULL이라 UK에서 빠지고, 사용 중지·논리 삭제 뒤에도 행이 남아 다시 쓸 수 없다 (PC-210 A, 선행 4).'),
+  ('ITEM_NOTICE_GROUP_CD','상품정보제공고시 품목군 코드','Product Information Notice Item Group Code','VARCHAR(30)','Y','','CK (값 목록)','소분류 행에서 필수 (CHECK, PC-210 A). 스타일의 고시 JSON 항목을 정한다 (상품 결정 7 C).'),
+  ('SIZE_SYSTEM_CD','사이즈 체계 코드','Size System Code','VARCHAR(30)','Y','','CK (값 목록)','소분류 행에서 필수 (CHECK, PC-210 A). 사이즈 값은 이 체계의 공통코드 그룹에서 고른다 (상품 결정 3 B).'),
+  ('SIZE_MEASUREMENT_PART_JSON','소분류 실측 부위 목록','Small Category Measurement Part List JSON','JSON','Y','','','소분류 행에만 (CHECK). 예: 긴소매 `["TOTAL_LENGTH", "SHOULDER_WIDTH", "CHEST_WIDTH", "SLEEVE_LENGTH"]`, 민소매는 소매길이를 뺀다. 값은 측정 부위 코드이고 그 사이즈 체계(`ATTR`)의 부위만 넣는다(애플리케이션). '
+   'NULL이면 사이즈 체계의 부위를 모두 받는다. 스타일 등록과 수정 검수 때 실측표(`PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON`) 입력 항목과 검사 기준이 된다. 바꿔도 이미 게시한 스타일의 실측은 고치지 않는다 (PC-219 A).'),
+  ('REQUIRED_DETAIL_ATTRIBUTE_JSON','소분류 필수 상세 속성 키 목록','Small Category Required Detail Attribute Keys JSON','JSON','Y','','','소분류 행에만 (CHECK). 예: 카디건 `["CLOSURE_TYPE"]`. 스타일 상세 속성(`PRD_STYLE_CONTENT.DETAIL_ATTRIBUTE_JSON`)에 이 키가 모두 있어야 등록·수정 검수를 통과한다(애플리케이션, 상품 결정 6 C). NULL = 필수 없음. 바꿔도 이미 게시한 스타일은 고치지 않는다 (PC-219 A).'),
+  ('DEFAULT_BOX_SIZE_CD','소분류 기본 박스 규격 코드','Small Category Default Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','소분류 행에만 (CHECK). 스타일을 등록할 때 스타일 박스 규격(`PRD_STYLE.BOX_SIZE_CD`)에 복사해 채우고 MD가 바꿀 수 있다. 출고 때 이 값을 대신 쓰지 않으며, 바꿔도 기존 스타일은 그대로다 (PC-220 A). '
+   '값 목록은 `PRD_STYLE.BOX_SIZE_CD`와 같다(값 목록 CK를 함께 고친다).'),
   sort_sn('관리 분류', 'Category'),
-  use_yn('관리 분류'),
+ ]),
+ ('사용 상태', [
+  yn('USE_YN', '관리 분류 사용 여부', 'In-Use Flag', 'Y', 'N이면 새 스타일 배정, 소분류 이동 대상, 회원의 새 선호 선택에서 뺀다. 기존 스타일 판매와 기존 선호는 그대로다. 하위 분류가 하나라도 Y면 N으로 바꿀 수 없다(하위부터 중지, 애플리케이션 + 매일 검증 배치, PC-212 C). '
+     '배정할 때는 자기 행의 이 값만 본다. 삭제와 별개 (선행 결정 4).'),
+  ('USE_STATUS_CHANGED_AT','관리 분류 사용 상태 변경 일시','Category Use Status Changed At',TS,'N','','','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 기준 문구만 고쳐 `UPDATED_AT`이 바뀌어도 그대로다. 지난 중지·재개는 데이터 변경 감사 로그에서 찾는다 (PC-213 A).'),
+  ('CATEGORY_STOP_REASON_CD','관리 분류 사용 중지 사유 코드','Category Stop Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`USE_YN = N`일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다. 미리 넣고 아직 열지 않은 분류는 `PREPARING` (PC-213 A, PC-215 C).'),
+  ('CATEGORY_STOP_REASON_CN','관리 분류 사용 중지 상세 사유','Category Stop Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다 (PC-213 A). 예: 블루종과 기준이 겹쳐 오분류 점검 중.'),
+  ('SUCCESSOR_CATEGORY_ID','후속 관리 분류 식별 번호','Successor Category Identifier',ID,'Y','','FK → `PRD_CATEGORY`','사유가 `MERGED`일 때만 값 (CHECK). 자기 자신이 아닐 것, 같은 단계일 것, 후속 분류가 사용 중일 것은 애플리케이션 (`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음). '
+   '기존 스타일과 회원 선호는 자동으로 옮기지 않는다. 같은 중분류 안이면 관리자가 PC-22 A대로 하나씩 옮기고, 다른 중분류면 옮기지 않는다(품번 약어가 바뀜) (PC-214 A).'),
+ ]),
+ ('분류 적용 기준·담당', [
+  ('CLASSIFICATION_CRITERIA_CN','분류 포함 기준','Classification Criteria Content','VARCHAR(667)','Y','','','이 분류에 넣는 상품의 기준. 모든 단계. 스타일 등록 화면에서 소분류를 고를 때 보여 준다 (PC-216 A). 예: 트렌치는 개버딘·면 혼방, 벨트·견장이 있는 봄가을 코트.'),
+  ('CLASSIFICATION_EXCLUSION_CN','분류 제외·혼동 분류 안내','Classification Exclusion Guide Content','VARCHAR(334)','Y','','','이 분류에 넣지 않는 상품과 대신 고를 분류 (PC-216 A). 예: 벨트 없는 면 싱글 코트는 코트 > 싱글 코트.'),
+  ('RESPONSIBLE_ADMIN_ID','관리 분류 담당 관리자 식별 번호','Category Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','분류 기준을 책임지고 신규 소분류 요청·오분류 점검·검토 알림을 받는다. 소분류가 NULL이면 중분류, 중분류도 NULL이면 대분류 담당을 따른다(애플리케이션). 변경 기록은 감사 로그 (PC-217 A).'),
+ ]),
+ ('기준 검토', [
+  ('LAST_REVIEWED_AT','마지막 분류 기준 검토 일시','Last Classification Review At',TS,'Y','','','문구를 고치지 않고 검토만 해도 기록한다. 검토 관리자와 함께 NULL이거나 함께 값 (CHECK, PC-218 A).'),
+  ('LAST_REVIEWED_BY_ADMIN_ID','마지막 분류 기준 검토 관리자 식별 번호','Last Classification Reviewer Administrator Identifier',ID,'Y','',f'FK → {ADM}','(PC-218 A)'),
+  ('NEXT_REVIEW_DUE_DT','다음 분류 기준 검토 예정 일자','Next Classification Review Due Date','DATE','Y','','','NULL = 정기 검토 안 함. 관리 화면에서 예정일이 지난 분류를 찾는다. 행이 적어 인덱스는 두지 않는다 (PC-218 A).'),
  ]),
  ],
- check=['단계 1이면 중·소 코드 NULL, 단계 2면 중 코드 NOT NULL·소 코드 NULL, 단계 3이면 셋 다 NOT NULL', '`STYLE_NO_ITEM_CD`는 단계 2(중분류) 행에서만 NOT NULL (PC-8 A)'],
- idx=['UK `UK_PRD_CATEGORY_LRG_CAT_CD_MID_CAT_CD_SML_CAT_CD` (원래 이름 `UK_PRD_CATEGORY_LARGE_CATEGORY_CD_MIDDLE_CATEGORY_CD_SMALL_CATEGORY_CD`, MY-6 A): '
-      "함수 UK (`LARGE_CATEGORY_CD`, `(COALESCE(MIDDLE_CATEGORY_CD, ''))`, `(COALESCE(SMALL_CATEGORY_CD, ''))`). "
-      '대·중분류 행은 중·소 코드가 NULL이라 MySQL 일반 UK에서 빠지므로 빈 문자열로 바꿔 비교한다. 대분류 `OUTER`나 중분류 `OUTER`·`COAT`를 두 번 넣으면 막는다 '
-      '(PC-112 A, MY-8 A, 회원 C-233 A·배송 DC-101 A와 같은 방식)'])
+ check=['단계 1이면 중·소 코드 NULL, 단계 2면 중 코드 NOT NULL·소 코드 NULL, 단계 3이면 셋 다 NOT NULL', '`STYLE_NO_ITEM_CD`는 단계 2(중분류) 행에서만 NOT NULL (PC-8 A)',
+        '단계 3이면 `ITEM_NOTICE_GROUP_CD`, `SIZE_SYSTEM_CD` NOT NULL (PC-210 A)',
+        '단계 3이 아니면 `SIZE_MEASUREMENT_PART_JSON`, `REQUIRED_DETAIL_ATTRIBUTE_JSON`, `DEFAULT_BOX_SIZE_CD` NULL (PC-219 A, PC-220 A)',
+        '`USE_YN = N`이면 `CATEGORY_STOP_REASON_CD` NOT NULL, `USE_YN = Y`이면 `CATEGORY_STOP_REASON_CD`, `CATEGORY_STOP_REASON_CN`, `SUCCESSOR_CATEGORY_ID` NULL (PC-213 A)',
+        '`CATEGORY_STOP_REASON_CD = OTHER`이면 `CATEGORY_STOP_REASON_CN` NOT NULL (사유가 NULL이면 통과)',
+        '`CATEGORY_STOP_REASON_CD = MERGED`이면 `SUCCESSOR_CATEGORY_ID` NOT NULL, 다른 사유나 NULL이면 `SUCCESSOR_CATEGORY_ID` NULL (PC-214 A)',
+        '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-218 A)'],
+ idx=['UK `UK_PRD_CATEGORY_CATEGORY_PATH_KEY_VAL` (`CATEGORY_PATH_KEY_VAL`): 같은 대·중·소 코드 조합은 한 번만. 대분류 `OUTER`나 중분류 `OUTER/COAT`를 두 번 넣으면 막는다. '
+      'PC-112 A의 함수 UK `UK_PRD_CATEGORY_LRG_CAT_CD_MID_CAT_CD_SML_CAT_CD`를 대신한다 (PC-209 A)',
+      'UK `UK_PRD_CATEGORY_STYLE_NO_ITEM_CD` (`STYLE_NO_ITEM_CD`): 중분류 행만 값이고 NULL 행은 빠진다 (PC-210 A)',
+      'IX `IX_PRD_CATEGORY_PARENT_CATEGORY_PATH_KEY_VAL` (`PARENT_CATEGORY_PATH_KEY_VAL`, FK, 하위 분류 조회)',
+      'IX `IX_PRD_CATEGORY_SUCCESSOR_CATEGORY_ID` (`SUCCESSOR_CATEGORY_ID`, FK)',
+      'IX `IX_PRD_CATEGORY_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK), `IX_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_ID` (`LAST_REVIEWED_BY_ADMIN_ID`, FK)'])
 
 table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
  desc='브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 `NONE` 행을 둔다 (상품 결정 47 A).',
@@ -1163,6 +1202,7 @@ CODES = {
  'DISPLAY_SCOPE_CD': vals(('STYLE','스타일 공통','Style',''),('COLOR','컬러','Color',''),('SKU','SKU','SKU','출고 예정일 고지만')),  # PC-197 A, 생성 컬럼
  'DISPLAY_CHANGE_REASON_CD': vals(('INITIAL_PUBLICATION','최초 게시','Initial Publication',''),('REVISION_APPROVED','수정 검수 승인','Revision Approved',''),('CORRECTION','오기 정정','Correction','상세 사유 필수'),('SOURCE_VALUE_CHANGED','원천 값 변경','Source Value Changed','브랜드 기본값·제조연월 캐시·SKU 실측 예외 등이 바뀌어 최종 값이 달라짐'),('SCHEDULE_CHANGED','출고 예정일 변경','Shipment Schedule Changed',''),('RESTORED_VERSION','이전 내용 복원','Restored Version','되살린 원래 버전 필수'),('REPUBLISHED','내렸다 다시 게시','Republished',''),('OTHER','기타','Other','상세 사유 필수')),  # PC-199 A
  'DISPLAY_END_REASON_CD': vals(('REPLACED','새 버전으로 교체','Replaced','다음 버전 필수'),('UNPUBLISHED','화면에서 내림','Unpublished','숨김·판매 중지'),('DISCONTINUED','단종','Discontinued',''),('SCHEDULE_ENDED','예약 판매 종료','Preorder Schedule Ended','출고 예정일 고지가 끝남')),  # PC-200 A
+ 'CATEGORY_STOP_REASON_CD': vals(('TEMPORARY_REVIEW','분류 기준 점검 중','Temporary Review','오분류 점검 등 다시 쓸 예정'),('MERGED','다른 분류로 통합','Merged','후속 분류 필수'),('RETIRED','취급 종료','Retired','이 상품군 신규 등록 종료'),('PREPARING','사용 시작 전','Preparing','미리 시드하고 아직 열지 않음 (PC-215 C)'),('OTHER','기타','Other','상세 사유 필수')),  # PC-213 A
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
 REUSE = {'MALL_DISPLAY_CHANNEL_CD': 'SALES_CHANNEL', 'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
@@ -1234,6 +1274,38 @@ for _li, (_l, _lk, _le, _nt, _ms) in enumerate(CATEGORY_TREE, 1):
                                       ITEM_NOTICE_GROUP_CD=_nt, SIZE_SYSTEM_CD=_sz, SORT_SN=_si))
 def category_id(l, m=None, s=None):  # 시드 순서대로 1부터 매긴 가상 ID (테스트 데이터용)
     return 1 + next(i for i, r in enumerate(CATEGORY_SEED) if (r['LARGE_CATEGORY_CD'], r.get('MIDDLE_CATEGORY_CD'), r.get('SMALL_CATEGORY_CD')) == (l, m, s))
+# 시드의 운영 컬럼 (PC-221 A): 사용 상태 변경 일시는 첫 시드 적재 시각, 소분류 기본 박스 규격·실측 부위는 57개 모두, 기준 문구·필수 속성은 코트·니트 소분류 6개, 담당은 코트·니트 중분류, 검토 기록은 코트 중분류.
+_TOP4 = ['TOTAL_LENGTH', 'SHOULDER_WIDTH', 'CHEST_WIDTH', 'SLEEVE_LENGTH']
+_PANTS = ['TOTAL_LENGTH', 'WAIST_WIDTH', 'HIP_WIDTH', 'THIGH_WIDTH', 'RISE', 'HEM_WIDTH']
+_PARTS = {'TOP_SIZE': _TOP4, 'BOTTOM_SIZE': _PANTS, 'WAIST_SIZE': _PANTS, 'SHOE_SIZE': ['FOOT_LENGTH', 'HEEL_HEIGHT'], 'FREE_SIZE': None}
+_PARTS_SMALL = {('TOP', 'TSHIRT', 'SLEEVELESS'): _TOP4[:3], ('OUTER', 'VEST', 'VEST'): _TOP4[:3], ('TOP', 'KNIT', 'KNIT_VEST'): _TOP4[:3],
+                ('BOTTOM', 'SKIRT', 'MINI'): ['TOTAL_LENGTH', 'WAIST_WIDTH', 'HIP_WIDTH', 'HEM_WIDTH'], ('BOTTOM', 'SKIRT', 'MIDI'): ['TOTAL_LENGTH', 'WAIST_WIDTH', 'HIP_WIDTH', 'HEM_WIDTH'],
+                ('BOTTOM', 'SKIRT', 'LONG'): ['TOTAL_LENGTH', 'WAIST_WIDTH', 'HIP_WIDTH', 'HEM_WIDTH']}
+_BOX_MID = {'COAT': 'LARGE', 'JACKET': 'MEDIUM', 'JUMPER': 'LARGE', 'VEST': 'MEDIUM', 'TSHIRT': 'SMALL', 'SHIRT': 'SMALL', 'KNIT': 'SMALL', 'SWEAT': 'MEDIUM',
+            'PANTS': 'SMALL', 'DENIM': 'MEDIUM', 'SKIRT': 'SMALL', 'ONEPIECE': 'SMALL', 'JUMPSUIT': 'MEDIUM', 'SNEAKERS': 'MEDIUM', 'FORMAL': 'MEDIUM', 'BOOTS': 'MEDIUM',
+            'SANDALS': 'SMALL', 'SHOULDER': 'MEDIUM', 'TOTE': 'LARGE', 'BACKPACK': 'LARGE', 'HAT': 'SMALL', 'BELT': 'SMALL', 'SCARF': 'SMALL', 'GLOVES': 'SMALL'}
+_BOX_SMALL = {('OUTER', 'JUMPER', 'ANORAK'): 'MEDIUM', ('SHOES', 'BOOTS', 'LONG'): 'LARGE'}
+_GUIDE = {  # (포함 기준, 제외·혼동 안내, 필수 상세 속성 키) — 문구와 속성 키는 예시 (PC-221 A)
+ ('OUTER', 'COAT', 'TRENCH'): ('개버딘·면 혼방, 벨트·견장이 있는 봄가을 코트.', '벨트 없는 면 싱글 코트는 코트 > 싱글 코트, 방수 소재 후드 제품은 점퍼·패딩 > 아노락·바람막이.', ['BELT_YN', 'EPAULET_YN']),
+ ('OUTER', 'COAT', 'SINGLE'): ('앞여밈이 한 줄 단추인 코트.', '단추가 두 줄이면 코트 > 더블 코트, 벨트·견장이 있으면 트렌치.', ['BUTTON_TYPE']),
+ ('OUTER', 'COAT', 'DOUBLE'): ('앞여밈이 두 줄 단추인 코트.', '두 줄 단추라도 엉덩이 위 길이면 재킷 > 블레이저.', ['BUTTON_TYPE']),
+ ('TOP', 'KNIT', 'PULLOVER'): ('앞여밈 없이 머리로 입는 니트.', '앞여밈이 있으면 니트 > 카디건, 소매가 없으면 니트 베스트.', ['NECKLINE']),
+ ('TOP', 'KNIT', 'CARDIGAN'): ('단추·지퍼로 앞을 여미는 니트.', '두께가 코트 수준이고 안감이 있으면 아우터 > 코트.', ['CLOSURE_TYPE']),
+ ('TOP', 'KNIT', 'KNIT_VEST'): ('소매가 없는 니트.', '니트가 아닌 원단의 조끼는 아우터 > 베스트.', ['NECKLINE']),
+}
+for _r in CATEGORY_SEED:
+    _r['USE_STATUS_CHANGED_AT'] = '2026-07-01 09:00:00'
+    _k = (_r['LARGE_CATEGORY_CD'], _r.get('MIDDLE_CATEGORY_CD'), _r.get('SMALL_CATEGORY_CD'))
+    if _r['CATEGORY_LEVEL_VAL'] == 3:
+        _r['DEFAULT_BOX_SIZE_CD'] = _BOX_SMALL.get(_k, _BOX_MID[_k[1]])
+        _pp = _PARTS_SMALL.get(_k, _PARTS[_r['SIZE_SYSTEM_CD']])
+        if _pp: _r['SIZE_MEASUREMENT_PART_JSON'] = _pp
+        if _k in _GUIDE:
+            _r['CLASSIFICATION_CRITERIA_CN'], _r['CLASSIFICATION_EXCLUSION_CN'], _r['REQUIRED_DETAIL_ATTRIBUTE_JSON'] = _GUIDE[_k]
+    if _r['CATEGORY_LEVEL_VAL'] == 2 and _k[1] in ('COAT', 'KNIT'):
+        _r['RESPONSIBLE_ADMIN_ID'] = 7
+    if _k == ('OUTER', 'COAT', None):
+        _r.update(LAST_REVIEWED_AT='2026-08-20 10:00:00', LAST_REVIEWED_BY_ADMIN_ID=7, NEXT_REVIEW_DUE_DT='2027-02-15')
 _ck = [(r['LARGE_CATEGORY_CD'], r.get('MIDDLE_CATEGORY_CD'), r.get('SMALL_CATEGORY_CD')) for r in CATEGORY_SEED]
 assert len(set(_ck)) == len(_ck) and all(len(x or '') <= 10 for k in _ck for x in k)
 _ab = [r['STYLE_NO_ITEM_CD'] for r in CATEGORY_SEED if r['CATEGORY_LEVEL_VAL'] == 2]
@@ -1259,7 +1331,7 @@ CONFIRM = [
  ('발매 알림 신청', '발매 전 공개 상품의 알림 신청 테이블(재입고 알림 신청과 같은 방식)은 회원 도메인에서 정한다 (PC-43 A).', '회원 도메인'),
  ('수정 검수 반려 기록', '수정 검수가 반려되면 검수 상태가 승인으로 돌아가 상태 이력에 “수정 검수 요청 → 승인”으로 찍힌다. 승인된 수정과 구분하려면 `SYS_STATUS_HIST`에 결과 구분(승인·반려)을 두거나 반려를 두 단계로 기록해야 한다 (2026-11-24 외부 검토).', '`SYS_STATUS_HIST`'),
  ('가격 행 동시 반영', '같은 스타일·같은 적용 시작의 가격 행을 한 트랜잭션에서 반영하고 캐시를 마지막에 한 번 갱신하는 배치 구현 (PC-77 A).', '배치 도메인 (`BAT`), `PRD_PRICE_HIST`'),
- ('JSON 코드 검사', '혼용률, 세탁 기호, 실측 JSON 안의 코드 값은 애플리케이션이 검사한다 (M-1·M-2·M-4).', '`COMPOSITION_JSON`, `CARE_SYMBOL_JSON`, `SIZE_MEASUREMENT_JSON`'),
+ ('JSON 코드 검사', '혼용률, 세탁 기호, 실측 JSON 안의 코드 값은 애플리케이션이 검사한다 (M-1·M-2·M-4).', '`COMPOSITION_JSON`, `CARE_SYMBOL_JSON`, `SIZE_MEASUREMENT_JSON`, `PRD_CATEGORY.SIZE_MEASUREMENT_PART_JSON`'),
  ('회원 도메인 반영', '`MBR_RESTOCK_NOTIFICATION_REQUEST`는 2026-11-24 회원 컬럼정의서·ERD·정책명세에 반영했다. 이 문서의 정의는 참고용이고 기준은 회원 컬럼정의서다. 테이블 이름은 후보.', '`MBR_RESTOCK_NOTIFICATION_REQUEST`'),
 ]
 
@@ -1272,6 +1344,8 @@ REUSE_VALS = {
 }
 for _c, _g in REUSE.items():
     CODES[_c] = REUSE_VALS[_g]
+CODES['DEFAULT_BOX_SIZE_CD'] = CODES['BOX_SIZE_CD']  # 소분류 기본 박스 규격은 스타일 박스 규격 값 목록을 함께 쓴다 (같은 그룹 BOX_SIZE, PC-220 A)
+GROUP_NAME['DEFAULT_BOX_SIZE_CD'] = 'BOX_SIZE'
 # 그룹별 추가 속성 (ATTR 의미, {코드: [값...]}) — 모두 제안
 ATTRS = {
  'SIZE_SYSTEM_CD': (['값 공통코드 그룹'], {c: [c] for c in ['TOP_SIZE','BOTTOM_SIZE','WAIST_SIZE','SHOE_SIZE','FREE_SIZE']}),
@@ -1282,7 +1356,7 @@ ATTRS = {
 }
 
 # JSON 안에 들어가는 코드 값 (CHECK 없음, 애플리케이션 검사). JSON 컬럼 → 코드 키
-JSON_CODES = {'COMPOSITION_JSON': 'FIBER_CD', 'CARE_SYMBOL_JSON': 'CARE_SYMBOL_CD', 'SIZE_MEASUREMENT_JSON': 'MEASUREMENT_PART_CD'}
+JSON_CODES = {'COMPOSITION_JSON': 'FIBER_CD', 'CARE_SYMBOL_JSON': 'CARE_SYMBOL_CD', 'SIZE_MEASUREMENT_JSON': 'MEASUREMENT_PART_CD', 'SIZE_MEASUREMENT_PART_JSON': 'MEASUREMENT_PART_CD'}  # 소분류 실측 부위 목록 PC-219 A
 # 파일로 적재하는 공통코드 그룹 (값을 문서에 나열하지 않음). 컬럼 → (그룹 코드, 한글, 영문, 예상 값 수, 소유 도메인)
 # 컬럼 없는 정책값 그룹 (그룹 코드, 한글, 영문, 쓰는 곳, ATTR 의미, 값)
 POLICY_GROUPS = [('PRODUCT_POLICY', '상품 정책 기준값', 'Product Policy Threshold', '애플리케이션 판단 로직 (컬럼 없음)', ['기준값', '단위'],
