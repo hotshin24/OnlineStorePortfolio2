@@ -137,9 +137,16 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
   cd('STOCK_GRADE_CD','재고 등급 코드 (ABC)','Stock Grade Code (ABC)','Y',n=10,
      desc='월 마감 배치가 상품 `PRD_SALES_DAILY_STAT`의 지난 3개월 판매로 다시 매긴다 (IC-4 A). 판매 이력이 없는 새 행은 NULL. '
           '등급별 안전 재고·리오더 기준 기본값은 재고 등급 기준 `INV_STOCK_GRADE_STANDARD`의 오늘 유효한 행에서 가져와(IC-309 A), 새 행과, 등급이 바뀐 행 중 수동 지정 여부가 N인 값에 적용한다 (5-1 B, IC-19 A). 등급이 NULL이면 등급 없음(`NONE`) 행을 쓴다 (IC-312 A). 처분 후보 추출에 쓰고, 순환 실사는 WMS가 이 등급과 WMS 실사 기록으로 뽑는다 (IC-21 B). '
-          '등급이 NULL(판매 이력 없음)로 바뀌면 수동 지정 여부가 N인 안전 재고는 등급 없는 행의 공통 기본값으로 바꾸고 이력 사유는 등급 없음 기본값이다 (IC-77 B).'),
+          '등급이 NULL(판매 이력 없음)로 바뀌면 수동 지정 여부가 N인 안전 재고는 등급 없는 행의 공통 기본값으로 바꾸고 이력 사유는 등급 없음 기본값이다 (IC-77 B). '
+          '등급은 SKU 단위로 매기고 같은 SKU의 창고 행에 같은 값을 넣는다. 산정 규칙(계산 기준, 관측 개월, 판매 수량 기준, 비교 범위, 동점, 최소 SKU 수, 신상품 유예)은 재고 등급 기준의 그 달 유효한 A·B·C 묶음 값 (IC-453 C~IC-457 A). '
+          '바로 바꾸지 않고 후보가 상향·하향 연속 개월 수만큼 이어져야 바꾼다 (IC-458 A). 보관 센터 행은 보관 센터 기본값을 쓴다 (IC-459 A).'),
   ('STOCK_GRADE_EVAL_YM','재고 등급 산정 연월','Stock Grade Evaluation Year-Month','VARCHAR(6)','Y','','CK (YYYYMM)',
-   '등급 배치가 이 행을 산정한 연월 (IC-25 A). 산정 연월이 있는데 등급이 NULL이면 판매 이력 없음, 산정 연월이 NULL이면 아직 매기지 않은 새 행이다. 다른 행보다 오래됐으면 배치가 빠뜨린 것이다. 예: `202611`.'),
+   '등급 배치가 이 행을 산정한 연월 (IC-25 A). 산정 연월이 있는데 등급이 NULL이면 판매 이력 없음, 산정 연월이 NULL이면 아직 매기지 않은 새 행이다(신상품 산정 유예로 뺀 행 포함, IC-457 A). 다른 행보다 오래됐으면 배치가 빠뜨린 것이다. 예: `202611`.'),
+  cd('STOCK_GRADE_CANDIDATE_CD','재고 등급 후보 코드','Stock Grade Candidate Code','Y',n=10,
+     desc='월 등급 배치가 산정한 등급이 지금 등급과 다를 때 그 후보 (IC-458 A). 판매 이력 없음 후보는 `NONE`. 후보가 지금 등급(NULL이면 `NONE`)과 같아지거나 확정되면 NULL. '
+          '값 목록은 재고 등급 기준 `STANDARD_GRADE_CD`(A, B, C, 등급 없음)를 다시 쓴다(값을 고치면 이 CK도 함께). 예: B 니트가 11월 A 후보 → A, 연속 1.'),
+  ('STOCK_GRADE_CANDIDATE_MONTH_CNT','재고 등급 후보 연속 개월 수','Stock Grade Candidate Consecutive Month Count','INT','Y','','CK (>= 1)',
+   '같은 후보가 이어진 달 수. 후보와 함께 채우거나 비운다 (CK). 이 값이 상향·하향 확정 개월 수(재고 등급 기준)에 이르면 등급을 바꾸고 둘 다 NULL로 (IC-458 A). 다른 후보가 나오면 1부터.'),
  ]),
  ('입출고·사용 이력', [
   ('LAST_INBOUND_AT','마지막 생산 입고 일시','Last Production Inbound At',TS,'Y','','',
@@ -147,7 +154,7 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
   ('LAST_OUTBOUND_AT','마지막 출고 일시','Last Outbound At',TS,'Y','','',
    '마지막으로 실물이 나간 일시. 판매·재발송·비주문 출고 원장과 같은 트랜잭션에서 갱신한다 (IC-1 A). 포장재 사용·수선 사용은 운영자재로 옮겨 넣지 않는다 (IC-22 A → IC-42 B). 처분(폐기, 업체 반품, 매각)은 넣지 않는다. '
    '장기 체류·장기 미사용 추출, 이월·처분 판단에 쓴다. 원장(사업연도 신고기한 + 5년)이 지워져도 남는다. 예: 3개월 동안 팔리지 않은 니트는 이 값이 3개월 전이다. '
-   '출고마다 바뀌는 값이라 인덱스를 두지 않고, 월 추출 배치가 테이블 전체를 읽는다 (IC-75 A). 시스템 오픈 때 기초 재고는 이전 시스템 값을 옮기고, 없으면 NULL이다 (IC-79 A).'),
+   '출고마다 바뀌는 값이라 인덱스를 두지 않고, 월 추출 배치가 테이블 전체를 읽는다 (IC-75 A). 장기 재고 검토 목록은 등급별 장기 무출고 검토 기준 일수(재고 등급 기준)로 뽑는다 (IC-462 A). 시스템 오픈 때 기초 재고는 이전 시스템 값을 옮기고, 없으면 NULL이다 (IC-79 A).'),
  ]),
  ],
  idx=['UK `UK_INV_STOCK_SKU_WAREHOUSE` (`SKU_ID`, `WAREHOUSE_ID`) (IC-42 B로 SKU만 남아 일반 UK). SKU만으로 찾는 조회(상품 상세의 창고 합계)와 `PRD_SKU` FK 인덱스를 이 UK가 맡는다 (IC-74 A)',
@@ -158,7 +165,8 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
         '`FIRST_SELLABLE_AT IS NOT NULL AND GENERAL_ORDERABLE_QTY = 0`이면 `SOLD_OUT_AT` NOT NULL, 아니면 NULL (IC-1 A, IC-17 A, IC-71 A). `FIRST_SELLABLE_AT`이 NULL이면 조건이 거짓이라 `SOLD_OUT_AT`은 NULL이어야 한다. '
         '이 CK를 건다: 수량·안전 재고를 바꾸는 모든 UPDATE가 같은 문장에서 `SOLD_OUT_AT`, `FIRST_SELLABLE_AT`, `STOCK_QUANTITY_CHANGED_AT`을 고친다. 어디서 모아 고칠지는 백엔드 설계 때 정한다 (IC-73 A, 넘김 사항)',
         '`GENERAL_ORDERABLE_QTY > 0`이면 `FIRST_SELLABLE_AT` NOT NULL (한 번 채우면 비우지 않음, IC-71 A)',
-        '`SAFETY_STOCK_MANUAL_YN = \'Y\' OR SAFETY_STOCK_MANUAL_END_DT IS NULL` (수동 지정 N이면 종료일 NULL, IC-129 B)'])
+        '`SAFETY_STOCK_MANUAL_YN = \'Y\' OR SAFETY_STOCK_MANUAL_END_DT IS NULL` (수동 지정 N이면 종료일 NULL, IC-129 B)',
+        '`STOCK_GRADE_CANDIDATE_CD`와 `STOCK_GRADE_CANDIDATE_MONTH_CNT`는 둘 다 NULL이거나 둘 다 NOT NULL. 후보는 `COALESCE(STOCK_GRADE_CD, NONE)`과 달라야 한다 (IC-458 A)'])
 
 # =========================================================== 2. 수불 원장
 table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='Stock Ledger',
@@ -499,7 +507,8 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
         '신규 행 기본값이면 `AFTER_MANUAL_YN = \'N\'` (IC-125 A)',
         '기본값 변경 적용이면 이전·새 수동 지정 여부가 모두 N (IC-128 A)',
         '관리자 수정이 아니고 새 수동 지정 여부가 Y인 작업 원복도 아니면 `POLICY_DEFAULT_SAFETY_STOCK_QTY = AFTER_SAFETY_STOCK_QTY` (IC-127 B, IC-133 A: 수동 지정 N으로 되돌린 원복은 지금 기본값이어야 한다)',
-        '등급 기본값 적용·등급 없음 기본값이 아니면 `BEFORE_STOCK_GRADE_CD` NULL (IC-126 C)'])
+        '등급 기본값 적용·등급 없음 기본값·계산값 적용이 아니면 `BEFORE_STOCK_GRADE_CD` NULL (IC-126 C, 계산값 적용은 IC-460 A)',
+        '계산값 적용이면 이전·새 수동 지정 여부가 모두 N이고 `APPLIED_STOCK_GRADE_CD` NOT NULL, `CREATED_BY_TYPE_CD = \'BATCH\'` (IC-460 A)'])
 
 # =========================================================== 3. 출고용 재고 확보
 table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출고 요청 상품별 판매 상품 확보 건과 상태)', en='Stock Commitment',
@@ -1461,8 +1470,10 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
  desc='재고 등급(A·B·C)과 등급 없음마다, 적용 기간마다 1행 (IC-309 A, IC-310 A). 등급을 매기는 판매 상위 누적 비율과, 현재고 새 행·등급이 바뀐 행에 넣는 안전 재고·리오더 기준 기본값을 이름 있는 컬럼으로 둔다. 공통코드 `ATTR1`~`ATTR3`에 두던 값을 옮겼고 공통코드 그룹 `STOCK_GRADE_CD`는 두지 않는다 (IC-313 B). '
       '값을 바꾸면 기존 행의 적용 종료일을 새 시작일 전날로 채우고 새 행을 만든다. 지난 버전 행은 고치지 않는다(안전 재고 변경 이력이 적용 등급과 변경 일시로 그때 유효한 행을 찾기 때문, IC-314 B). 같은 등급의 적용 기간은 겹치지 않는다(애플리케이션 검사 + 매일 검증). '
       '적용 시작일이 오늘이면 등록 작업이, 미래면 그날 일 배치가 수동 지정 N인 현재고에 새 기본값을 적용한다(사유 기본값 변경 적용, 작업 키 `GRADE_STD:{기준 ID}:`, IC-315 A). '
-      '1차에는 등급 없음 행만 새 현재고 행 기본값에 쓰고, A·B·C 행은 2차 월 등급 배치부터 쓴다 (IC-317 A). 예: A 상위 20%·안전 재고 10·리오더 30, 등급 없음 안전 재고 0·리오더 NULL(값은 정책값 [가정]).',
- basis='IC-4 A 변경, IC-309 A~IC-317 A, 5-1 B, IC-19 A, IC-77 B, IC-128 A, 규칙 4(마스터 테이블), 회원 `MBR_GRADE`와 같은 구조',
+      '1차에는 등급 없음 행만 새 현재고 행 기본값에 쓰고, A·B·C 행은 2차 월 등급 배치부터 쓴다 (IC-317 A). 예: A 상위 20%·안전 재고 10·리오더 30, 등급 없음 안전 재고 0·리오더 NULL(값은 정책값 [가정]). '
+      'A·B·C는 늘 같은 적용 시작일로 한 트랜잭션에서 함께 발행하고(A 값만 바꿔도 B·C를 같은 값으로 새 버전), 같은 시작일의 A·B·C가 한 산정 규칙 묶음이다. 등급 산정 규칙 값은 세 행에 같은 값으로 둔다. 등급 없음은 따로 버전을 낸다 (IC-453 C). '
+      '개정마다 직전 버전·사유·승인·재검토 예정일을 남기고(IC-449 A~IC-452 A), 기본값을 현재고에 다 적용하면 적용 완료 일시·바꾼 행 수를 채운다(지난 버전 행 수정 금지의 예외, IC-463 A).',
+ basis='IC-4 A 변경, IC-309 A~IC-317 A, 5-1 B, IC-19 A, IC-77 B, IC-128 A, IC-449 A~IC-452 A, IC-453 C, IC-454 A~IC-465 A, 규칙 4(마스터 테이블), 회원 `MBR_GRADE`와 같은 구조',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='논리 삭제 (마스터, 선행 4). 버전 행은 지우지 않고 적용 종료일·사용 여부로 끝낸다',
  part='없음 (등급 4개 × 버전)', keep='-', ldel=True,
@@ -1481,17 +1492,96 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
  ]),
  ('기준값', [
   ('SALES_TOP_CUMULATIVE_RT','판매 상위 누적 비율 상한 (퍼센트)','Sales Top Cumulative Rate Upper Bound (Percent)','DECIMAL(5,2)','Y','','CK (0~100)',
-   '지난 3개월 판매 순위의 누적 비율이 이 값 이하이면 이 등급 (IC-4 A). 예: A 20, B 50, C 100. 등급 없음이면 NULL, A·B·C면 NOT NULL (CK).'),
+   '이 등급 구간의 상한. 비율은 계산 기준(`GRADE_BAND_BASIS_CD`)대로 SKU 순위 비율이나 판매 수량 누계 비율이고, 판매 수량 누계면 경계 규칙(포함 전 누계 < 상한, 포함 후 누계 ≤ 상한)으로 비교한다 (IC-454 A). 위 등급 상한을 넘고 이 값 안이면 이 등급. '
+   '예: A 20, B 50, C 100, 판매량 60·20·10·7·3장을 판매 수량 누계 포함 전으로 보면 60장 SKU만 A. 등급 없음이면 NULL, A·B·C면 NOT NULL (CK). 같은 묶음 안 0 < A < B < C = 100은 발행 때 앱 검사 + 매일 검증 (IC-453 C). '
+   '지금까지의 설명 "누적 비율이 이 값 이하"는 판매 수량 누계로 읽으면 판매 1위가 C가 되어 고쳤다(IC-454 A).'),
   ('DEFAULT_SAFETY_STOCK_QTY','기본 안전 재고 수량','Default Safety Stock Quantity',QTY,'N','0','CK (>= 0)',
-   '새 현재고 행과, 등급이 바뀐 행·기준이 바뀐 행 중 안전 재고 수동 지정 N인 행에 넣는 값 (5-1 B, IC-19 A).'),
+   '출고 센터의 새 현재고 행과, 등급이 바뀐 행·기준이 바뀐 행 중 안전 재고 수동 지정 N인 행에 넣는 값 (5-1 B, IC-19 A). 보관 센터 행은 보관 센터 기본값을 쓴다 (IC-459 A). '
+   '안전 재고 산정 방식이 판매 일수 기준이면 관측 기간 판매가 0인 SKU에 넣는 값이다 (IC-460 A).'),
   ('DEFAULT_REORDER_POINT_QTY','기본 리오더 기준 수량','Default Reorder Point Quantity',QTY,'Y','','CK (>= 0)',
-   '새 현재고 행과, 리오더 기준 수동 지정 N인 행에 넣는 값. NULL이면 감시하지 않는다 (IC-3 A, IC-19 A).'),
+   '출고 센터의 새 현재고 행과, 리오더 기준 수동 지정 N인 행에 넣는 값. NULL이면 감시하지 않는다 (IC-3 A, IC-19 A). 보관 센터 행은 보관 센터 기본값 (IC-459 A). 산정 방식이 조달 소요 기준이면 쓰지 않는다 (IC-461 A).'),
+  qty('STORAGE_DEFAULT_SAFETY_STOCK_QTY','보관 센터 기본 안전 재고 수량','Storage Center Default Safety Stock Quantity',
+      '보관 센터(고객 출고를 하지 않는 창고, IC-351 B)의 새 현재고 행과 수동 지정 N인 행에 넣는 안전 재고 (IC-459 A). 창고 역할은 창고 마스터에서 읽는다. 남은 수량·품절은 두 창고 일반 주문 가능 합계로 보므로, 0이면 교환 대비분이 출고 센터에만 남는다. '
+      '예: 코트 BK-M A 등급, 이천 정상 20·부산 10, 출고 센터 기본 5·보관 센터 0이면 15 + 10 = 25가 일반 주문에 열린다. 안전 재고 계산값(IC-460 A)은 보관 센터 행에 넣지 않는다.'),
+  qty('STORAGE_DEFAULT_REORDER_POINT_QTY','보관 센터 기본 리오더 기준 수량','Storage Center Default Reorder Point Quantity',
+      '보관 센터의 새 현재고 행과 리오더 기준 수동 지정 N인 행에 넣는 값. NULL이면 감시하지 않아, 리오더 경보를 출고 센터 행 하나로 모은다 (IC-459 A). 리오더 계산값(IC-461 A)은 넣지 않는다.',d='',null='Y'),
+  ('NO_OUTBOUND_REVIEW_DAY_CNT','장기 무출고 검토 기준 일수','No-Outbound Review Day Count','INT','Y','','CK (>= 1)',
+   '마지막 출고(`INV_STOCK.LAST_OUTBOUND_AT`, 출고가 없던 행은 `FIRST_SELLABLE_AT`) 뒤 이 일수가 지난 이 등급 행을 월 추출 배치(IC-75 A)가 장기 재고 검토(정리 판매·처분 후보) 목록에 올린다. NULL이면 뽑지 않는다 (IC-462 A, IC-311 A 변경). '
+   '등급마다 다른 값이고 등급 없음 행도 쓸 수 있다. 예: C 90, B 120, A NULL → 마지막 출고 8/20인 C 코트 CM-M은 11/18 목록에 오른다.'),
+ ]),
+ ('등급 산정 규칙 (A·B·C 공통, IC-453 C)', [
+  cd('GRADE_BAND_BASIS_CD','등급 구간 비율 계산 기준 코드','Grade Band Basis Code','Y',
+     desc='상한 비율을 SKU 순위 비율로 셀지 판매 수량 누계 비율로 셀지 (IC-454 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 판매량 60·20·10·7·3장이면 SKU 순위 비율은 20·40·60·80·100%.'),
+  cd('CUMULATIVE_BOUNDARY_RULE_CD','누계 경계 비교 규칙 코드','Cumulative Boundary Rule Code','Y',
+     desc='판매 수량 누계 비율일 때만 NOT NULL (CK, IC-454 A). 포함 전 누계 < 상한이면 그 등급(1위 60장은 포함 전 0%라 A), 포함 후 누계 ≤ 상한이면 그 등급(1위가 60%라 C).'),
+  ('SALES_LOOKBACK_MONTH_CNT','판매 실적 관측 개월 수','Sales Lookback Month Count','INT','Y','','CK (1~24)',
+   '산정 연월을 포함한 직전 N개 달력월의 판매로 산정한다 (IC-455 A, IC-4 A의 "지난 3개월"). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 산정 연월 202611, 3이면 2026-09-01~11-30.'),
+  cd('SALES_MEASURE_CD','등급 산정 판매 수량 기준 코드','Sales Measure Code','Y',
+     desc='판매 집계 `PRD_SALES_DAILY_STAT`의 주문 수량으로 볼지, 주문 − 취소 − 반품인 순판매 수량으로 볼지 (IC-455 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 주문 100, 취소 20, 반품 15 → 100 또는 65. 취소·반품이 어느 날짜에 잡히는지는 상품 넘김 [확인 필요].'),
+  cd('GRADE_COHORT_SCOPE_CD','등급 비교 대상 범위 코드','Grade Cohort Scope Code','Y',
+     desc='전체 판매 SKU를 한 집단으로 비교할지 관리 분류 중분류마다 따로 비교할지 (IC-456 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 등급은 SKU 단위로 매기고 같은 SKU의 창고 행에 같은 등급을 넣는다. 예: 3개월 40장 코트는 전체에서는 C, 아우터 중분류에서는 A.'),
+  cd('SALES_TIE_RULE_CD','판매 수량 동점 처리 규칙 코드','Sales Tie Rule Code','Y',
+     desc='구간 경계에서 판매량이 같은 SKU의 처리 (IC-456 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 동점 동일 등급이면 같은 판매량은 같은 순위·누계, SKU 번호순이면 번호가 작은 SKU가 앞. 예: 니트 NV-M·NV-L 둘 다 40장.'),
+  ('MIN_COHORT_SKU_CNT','최소 비교 SKU 수','Minimum Cohort SKU Count','INT','Y','','CK (>= 2)',
+   '중분류 비교일 때 판매 SKU가 이보다 적은 중분류는 전체 SKU 집단에 넣어 계산한다 (IC-457 A). NULL이면 제한 없음. 전체 SKU 비교이거나 등급 없음이면 NULL (CK). 예: 5이고 니트 베스트 중분류가 2개면 전체 집단으로.'),
+  ('NEW_SKU_GRACE_DAY_CNT','신상품 산정 유예 일수','New SKU Grade Grace Day Count','INT','Y','','CK (>= 1)',
+   '그 SKU의 창고 행 중 가장 이른 최초 판매 가능 일시(`FIRST_SELLABLE_AT`)부터 산정 연월 말일까지 이 일수가 안 되면 이번 달 산정에서 뺀다. 그 행은 산정 연월·등급을 비운 채(아직 매기지 않은 행, IC-25 A) 등급 없음 기본값을 쓴다 (IC-457 A). '
+   'NULL이면 유예 없음, 등급 없음 NULL (CK). 외부 검토 이름 `MIN_DAYS_SINCE_FIRST_SELLABLE`은 분류어 규칙(끝에 `_CNT`)으로 바꿨다. 예: 30일, 11/28 판매 시작한 코트 CM-L은 11월 산정에서 빠짐.'),
+  ('GRADE_UP_CONFIRM_MONTH_CNT','상향 확정 연속 개월 수','Grade Upgrade Confirm Month Count','INT','Y','','CK (>= 1)',
+   '더 높은 등급 후보가 이 개월 수만큼 이어져야 올린다 (IC-458 A). 1이면 즉시. A·B·C NOT NULL, 등급 없음 NULL (CK). 등급이 없던 행이 처음 등급을 받을 때는 바로 정한다. 후보와 연속 개월은 현재고 `STOCK_GRADE_CANDIDATE_CD`·`STOCK_GRADE_CANDIDATE_MONTH_CNT`. '
+   '예: 2이고 B 니트가 11월 행사로 A 후보, 12월 B 후보면 B 유지.'),
+  ('GRADE_DOWN_CONFIRM_MONTH_CNT','하향 확정 연속 개월 수','Grade Downgrade Confirm Month Count','INT','Y','','CK (>= 1)',
+   '더 낮은 등급(판매 이력 없음 포함) 후보가 이 개월 수만큼 이어져야 내린다 (IC-458 A). 1이면 즉시. A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 2이고 A 코트가 11월 품절로 판매 0이면 11월에는 A 유지, 안전 재고도 그대로.'),
+ ]),
+ ('안전 재고·리오더 자동 계산', [
+  ('SAFETY_STOCK_METHOD_CD','안전 재고 산정 방식 코드','Safety Stock Method Code','VARCHAR(30)','N',"'FIXED_QTY'",'CK (값 목록)',
+     '고정 수량(기본 안전 재고 그대로)이나 판매 일수 기준(일평균 판매 × 목표 일수, 올림) (IC-460 A). 기본 고정 수량, 등급 없음은 고정 수량만 (CK). 판매 일수 기준이면 월 등급 배치가 수동 지정 N인 출고 센터 행에 SKU별 계산값을 넣고 이력 사유는 계산값 적용이다. '
+          '일평균은 관측 개월 수·판매 수량 기준(IC-455 A)으로 낸다.'),
+  ('SAFETY_STOCK_COVER_DAY_VAL','안전 재고 목표 판매 일수','Safety Stock Cover Days Value','DECIMAL(5,2)','Y','','CK (> 0)',
+   '판매 일수 기준이면 NOT NULL, 고정 수량이면 NULL (CK, IC-460 A). 일수라 소수가 있어 `_CNT` 대신 `_VAL`. 예: 2.5일, 일평균 4장 → 10.'),
+  qty('SAFETY_STOCK_MIN_QTY','자동 산정 안전 재고 최소 수량','Calculated Safety Stock Minimum Quantity','판매 일수 기준일 때만 값(고정 수량이면 NULL, CK). 계산값이 이보다 작으면 이 값. NULL이면 하한 없음 (IC-460 A). 예: 2이면 계산값 1 → 2.',d='',null='Y'),
+  qty('SAFETY_STOCK_MAX_QTY','자동 산정 안전 재고 최대 수량','Calculated Safety Stock Maximum Quantity','판매 일수 기준일 때만 값(CK). 계산값이 이보다 크면 이 값. 최소 ≤ 최대 (CK, 어느 한쪽이 NULL이면 통과, IC-460 A). 예: 20이면 행사로 계산값 100 → 20.',d='',null='Y'),
+  ('REORDER_POINT_METHOD_CD','리오더 기준 산정 방식 코드','Reorder Point Method Code','VARCHAR(30)','N',"'FIXED_QTY'",'CK (값 목록)',
+     '고정 수량(기본 리오더 기준 그대로, NULL이면 감시 안 함)이나 조달 소요 기준(올림(일평균 판매 × 조달 일수) + 그 행 안전 재고) (IC-461 A). 기본 고정 수량, 등급 없음은 고정 수량만 (CK). 감시 안 함 값은 두지 않는다(기본 리오더 NULL이 이미 그 뜻, IC-3 A). '
+          '계산값은 수동 지정 N인 출고 센터 행에 넣는다. 경보 판정의 입고 기간은 IC-20 B 정책값 그대로.'),
+  ('REORDER_CALC_LEAD_DAY_CNT','리오더 산정 표준 조달 일수','Reorder Calculation Lead Day Count','INT','Y','','CK (>= 1)',
+   '조달 소요 기준이면 NOT NULL, 아니면 NULL (CK, IC-461 A). 등급별 고정 입력값이고 품목별 실제 리드타임(IC-20 B, SCM)과 별개다. 예: 일평균 3장, 14일, 안전 재고 6 → 48.'),
+ ]),
+ ('개정·승인', [
+  ('PREVIOUS_GRADE_STANDARD_ID','직전 등급 기준 식별 번호','Previous Grade Standard Identifier',ID,'Y','','복합 FK (아래 제약 행)',
+   '이 버전이 대체한 같은 등급의 버전 (IC-449 A). 최초 등록이면 NULL, 아니면 NOT NULL (CK, 개정 사유와 짝). 복합 자기 FK (`PREVIOUS_GRADE_STANDARD_ID`, `STANDARD_GRADE_CD`) → UK2 (`STOCK_GRADE_STANDARD_ID`, `STANDARD_GRADE_CD`)로 다른 등급을 가리키지 못한다. '
+   '자기 행이 아닌지는 앱 검사 + 매일 검증(MySQL은 `AUTO_INCREMENT` 컬럼을 CHECK에 쓸 수 없다). 시작 전 미래 버전을 정정하면 정정 버전이 그 미래 버전을 가리킨다. 예: A 5 → 8(ID 5)이 ID 1을 가리킴.'),
+  cd('GRADE_STANDARD_CHANGE_REASON_CD','등급 기준 개정 사유 코드','Grade Standard Change Reason Code',
+     desc='이 버전을 만든 주된 사유 (IC-450 A). 최초 등록, 등급 구간 변경, 기본 수량 조정, 산정 방식 변경, 입력 오류 정정, 기타. 여러 가지를 함께 바꾸면 주된 것 하나를 고르고 나머지는 상세에. 묶음 발행(IC-453 C)의 A·B·C 세 행은 같은 사유. 외부 검토 이름 `CHANGE_REASON_CD`에 테이블 뜻을 붙였다.'),
+  ('GRADE_STANDARD_CHANGE_REASON_CN','등급 기준 개정 상세 사유','Grade Standard Change Reason Content','VARCHAR(334)','Y','','',
+   '사유가 기타·입력 오류 정정이면 NOT NULL (CK, IC-450 A). 예: "옵션 교환 증가로 A 안전 재고 5 → 8, 한 달 시험".'),
+  ref('APPROVED_ADMIN_ID','승인 관리자 식별 번호','Approved Administrator Identifier',desc='등록자와 다른 관리자가 승인한 버전만 행으로 만든다(승인 전은 화면의 결재 요청) (IC-451 A). 최초 등록이 아니면 NOT NULL (CK). 승인자 ≠ 등록자(`CREATED_BY`)는 앱 검사. ' + ADM),
+  ('APPROVED_AT','승인 일시','Approved At',TS,'Y','','','승인 관리자와 함께 채우거나 비운다 (CK, IC-451 A). 예: 2/21 승인, 3/1 적용.'),
+  ('REVIEW_DUE_DT','재검토 예정일','Review Due Date','DATE','Y','','',
+   '시험 운영하는 기준을 다시 볼 날 (IC-452 A). 적용 시작일 이후 (CK, NULL이면 통과). 지나도 같은 버전이 유효하면 관리자 화면 "재검토 지난 기준"에 나온다. 예: 겨울 C 안전 재고 1 → 3, 2027-02-28 재검토.'),
+ ]),
+ ('기본값 적용 완료', [
+  ('DEFAULTS_APPLIED_AT','기본값 적용 완료 일시','Defaults Applied At',TS,'Y','','',
+   '이 버전의 기본값을 수동 지정 N인 현재고에 다 적용한 트랜잭션에서 채운다 (IC-463 A). 일 배치는 시작일 ≤ 오늘이고 이 값이 NULL인 버전을 적용하므로, 빠진 날은 다음 배치가 잡고 다시 돌아도 두 번 적용하지 않는다. '
+   '지난 버전 행 수정 금지(IC-314 B)의 예외(이 컬럼과 바꾼 행 수만). 생성 일시 이후 (CK). 예: 3/1 배치가 돌지 않아 3/2 02:10에 적용.'),
+  ('DEFAULTS_APPLIED_STOCK_CNT','기본값 적용으로 바꾼 현재고 행 수','Defaults Applied Stock Row Count','INT','Y','','CK (>= 0)',
+   '적용으로 실제 값이 바뀐 현재고 행 수 (IC-463 A). 적용 완료 일시와 함께 채우거나 비운다 (CK). 0이면 "적용했지만 바뀐 행 없음". 안전 재고 변경 이력이 없는 1차에도 결과가 남는다. 예: 214.'),
  ]),
  ],
  idx=['UK1 (`STANDARD_GRADE_CD`, `APPLY_START_DT`) (같은 등급의 같은 시작일 버전은 하나)',
+      'UK2 (`STOCK_GRADE_STANDARD_ID`, `STANDARD_GRADE_CD`): 복합 자기 FK가 가리키는 키 (IC-449 A)',
+      '복합 자기 FK (`PREVIOUS_GRADE_STANDARD_ID`, `STANDARD_GRADE_CD`) → UK2: 직전 버전은 같은 등급만 (IC-449 A). NULL이면 검사하지 않는다. MySQL이 요구하는 FK 인덱스 IX (`PREVIOUS_GRADE_STANDARD_ID`, `STANDARD_GRADE_CD`)를 둔다',
+      '여러 행 조건 (발행 때 앱 검사 + 매일 검증, IC-453 C): A·B·C는 같은 적용 시작일로 함께 있고, 같은 시작일 세 행의 등급 산정 규칙 10개 값이 같으며, 0 < A 상한 < B 상한 < C 상한 = 100. 직전 버전은 자기 행이 아니다 (IC-449 A)',
       '여러 행 조건 (애플리케이션 검사 + 매일 검증): 같은 등급의 적용 기간(시작일 ~ 종료일, 종료일 NULL은 계속)은 겹치지 않는다. 지난 버전 행(종료일이 오늘보다 이른 행)은 고치지 않는다 (IC-314 B)'],
  check=['`APPLY_END_DT >= APPLY_START_DT` (종료일이 NULL이면 통과)',
-        '`STANDARD_GRADE_CD = NONE` ⇔ `SALES_TOP_CUMULATIVE_RT` IS NULL (IC-312 A)'])
+        '`STANDARD_GRADE_CD = NONE` ⇔ `SALES_TOP_CUMULATIVE_RT` IS NULL (IC-312 A)',
+        '`GRADE_STANDARD_CHANGE_REASON_CD = INITIAL` ⇔ `PREVIOUS_GRADE_STANDARD_ID` IS NULL. 사유가 기타·입력 오류 정정이면 `GRADE_STANDARD_CHANGE_REASON_CN` NOT NULL (IC-449 A, IC-450 A)',
+        '`APPROVED_ADMIN_ID`와 `APPROVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. 사유가 최초 등록이 아니면 NOT NULL (IC-451 A)',
+        '`REVIEW_DUE_DT >= APPLY_START_DT` (NULL이면 통과, IC-452 A)',
+        '등급 없음이면 등급 산정 규칙 10개 NULL. A·B·C이면 계산 기준·관측 개월·판매 수량 기준·비교 범위·동점 규칙·상향·하향 개월 NOT NULL. `CUMULATIVE_BOUNDARY_RULE_CD` NOT NULL ⇔ `GRADE_BAND_BASIS_CD = SALES_QTY_SHARE`. `MIN_COHORT_SKU_CNT`는 `GRADE_COHORT_SCOPE_CD = MID_CATEGORY`일 때만 값 (IC-454 A~IC-458 A)',
+        '등급 없음이면 두 산정 방식은 고정 수량. 안전 재고가 판매 일수 기준 ⇔ `SAFETY_STOCK_COVER_DAY_VAL` NOT NULL, 고정 수량이면 최소·최대 NULL, `SAFETY_STOCK_MIN_QTY <= SAFETY_STOCK_MAX_QTY` (어느 한쪽이 NULL이면 통과) (IC-460 A)',
+        '리오더가 조달 소요 기준 ⇔ `REORDER_CALC_LEAD_DAY_CNT` NOT NULL (IC-461 A)',
+        '`DEFAULTS_APPLIED_AT`과 `DEFAULTS_APPLIED_STOCK_CNT`는 둘 다 NULL이거나 둘 다 NOT NULL, `DEFAULTS_APPLIED_AT >= CREATED_AT` (IC-463 A)'])
 
 TABLE_GROUPS = [
  ('수량·원장', ['INV_STOCK', 'INV_STOCK_LEDGER', 'INV_STOCK_HOLD', 'INV_SAFETY_STOCK_HIST']),
@@ -1567,6 +1657,7 @@ CODES = {
  'SAFETY_STOCK_CHANGE_REASON_CD': vals(
    ('NEW_ROW_DEFAULT','신규 행 기본값','New Row Default','SKU 등록 때 현재고 행을 만들며 재고 등급 기준의 기본값(새 행은 보통 등급 없음 행)을 채움 (2-2 A, IC-4 A, IC-309 A)'),
    ('GRADE_DEFAULT','등급 기본값 적용','Grade Default Applied','월 등급 배치(행위자 `BATCH`, CK)가 수동 지정 N인 행에 새 등급 기본값을 적용 (IC-19 A)'),
+   ('CALCULATED_SAFETY_STOCK','계산값 적용','Calculated Safety Stock Applied','월 등급 배치(행위자 `BATCH`, CK)가 안전 재고 산정 방식이 판매 일수 기준인 등급의 수동 지정 N인 출고 센터 행에 SKU별 계산값(최소·최대 적용)을 넣음. 등급이 함께 바뀌면 이전 등급도 남긴다 (IC-460 A)'),
    ('NO_GRADE_DEFAULT','등급 없음 기본값','No-Grade Default Applied','월 등급 배치(행위자 `BATCH`, CK)에서 등급이 NULL(판매 이력 없음)이 된 수동 지정 N인 행에 재고 등급 기준의 등급 없음(`NONE`) 행 기본값을 적용. 적용 등급 NULL (IC-77 B, IC-312 A)'),
    ('POLICY_DEFAULT_CHANGE','기본값 변경 적용','Policy Default Change Applied','재고 등급 기준에 새 버전 행을 만들면 그 등급(등급 없음이면 등급 NULL)이고 수동 지정 N인 행에 새 값을 적용. 적용 시작일이 오늘이면 등록 작업(행위자 `ADMIN`), 미래면 그날 일 배치(행위자 `BATCH`)가 적용하고, 작업 키는 `GRADE_STD:{기준 ID}:`. 실제로 바뀐 행만 남긴다 (IC-128 A, IC-315 A)'),
    ('ADMIN_EDIT','관리자 수정','Administrator Edit','관리자가 값이나 수동 지정 종료일을 직접 고침(종료일만 고쳐도 해당, 원복은 작업 원복, IC-130 A). 수동 지정 Y, 메모·관리자 변경 사유 필수 (IC-136 B). 특정 실물을 빼 두는 품질 확인·촬영 대기는 이 값이 아니라 보류로 (IC-148 A)'),
@@ -1714,6 +1805,34 @@ CODES = {
    ('B','B 등급','Grade B','중간'),
    ('C','C 등급','Grade C','하위·장기 체류'),
    ('NONE','등급 없음','No Grade','판매 이력 없음. 현재고·이력의 등급 NULL을 기본값 찾을 때 이 값으로 읽는다. 판매 상위 누적 비율은 NULL (IC-312 A)')),
+ 'GRADE_STANDARD_CHANGE_REASON_CD': vals(  # IC-450 A
+   ('INITIAL','최초 등록','Initial','처음 넣는 버전. 직전 버전·승인 없음 (CK)'),
+   ('BAND_CHANGE','등급 구간 변경','Band Change','상한 비율을 바꿈. 예: A 20 → 25%'),
+   ('DEFAULT_QTY_CHANGE','기본 수량 조정','Default Quantity Change','기본 안전 재고·리오더 기준·보관 센터 기본값을 바꿈. 예: A 안전 재고 5 → 8'),
+   ('CALC_RULE_CHANGE','산정 방식 변경','Calculation Rule Change','등급 산정 규칙·자동 계산 방식을 바꿈. 예: 관측 3 → 6개월'),
+   ('CORRECTION','입력 오류 정정','Correction','잘못 넣은 버전을 새 버전으로 바꿈. 상세 필수 (CK)'),
+   ('OTHER','기타','Other','상세 필수 (CK)')),
+ 'GRADE_BAND_BASIS_CD': vals(  # IC-454 A
+   ('SKU_COUNT_SHARE','SKU 순위 비율','SKU Count Share','판매 순위 / SKU 수. 5종 중 1위는 20%'),
+   ('SALES_QTY_SHARE','판매 수량 누계 비율','Sales Quantity Share','판매 수량 누계 / 전체 판매 수량. 경계 규칙 필수 (CK)')),
+ 'CUMULATIVE_BOUNDARY_RULE_CD': vals(  # IC-454 A
+   ('BEFORE_ACCUMULATION','포함 전 누계 기준','Before Accumulation','그 SKU를 넣기 전 누계 < 상한이면 그 등급. 1위는 0%라 늘 A'),
+   ('AFTER_ACCUMULATION','포함 후 누계 기준','After Accumulation','그 SKU를 넣은 뒤 누계 ≤ 상한이면 그 등급. 1위가 60%면 C')),
+ 'SALES_MEASURE_CD': vals(  # IC-455 A
+   ('ORDER_QTY','주문 수량','Order Quantity','판매 집계 주문 수량'),
+   ('NET_QTY','순판매 수량','Net Quantity','주문 − 취소 − 반품')),
+ 'GRADE_COHORT_SCOPE_CD': vals(  # IC-456 A
+   ('ALL_SKU','전체 판매 SKU','All SKUs','모든 판매 SKU를 한 집단으로'),
+   ('MID_CATEGORY','관리 중분류별 SKU','By Middle Category','관리 분류 중분류마다 따로. 최소 비교 SKU 수 미만 중분류는 전체 집단으로 (IC-457 A)')),
+ 'SALES_TIE_RULE_CD': vals(  # IC-456 A
+   ('SAME_SCORE_GROUP','동점 동일 등급','Same Score Group','같은 판매량은 같은 순위·누계로 보아 같은 등급'),
+   ('SKU_ID_ASC','SKU 번호순','SKU ID Ascending','같은 판매량은 SKU 번호가 작은 쪽이 앞')),
+ 'SAFETY_STOCK_METHOD_CD': vals(  # IC-460 A
+   ('FIXED_QTY','고정 수량','Fixed Quantity','기본 안전 재고 수량을 그대로 (지금 방식)'),
+   ('SALES_COVER_DAYS','판매 일수 기준','Sales Cover Days','올림(일평균 판매 × 목표 일수)에 최소·최대 적용')),
+ 'REORDER_POINT_METHOD_CD': vals(  # IC-461 A
+   ('FIXED_QTY','고정 수량','Fixed Quantity','기본 리오더 기준을 그대로. NULL이면 감시 안 함'),
+   ('LEAD_TIME_DEMAND','조달 소요 기준','Lead Time Demand','올림(일평균 판매 × 표준 조달 일수) + 그 행 안전 재고')),
  'STOCK_GRADE_CD': vals(
    ('A','A 등급 (상위 판매)','Grade A (Top Sellers)','지난 3개월 판매 상위. 기준 비율과 등급별 안전 재고·리오더 기준 기본값은 재고 등급 기준 `INV_STOCK_GRADE_STANDARD`에 있다 (IC-309 A). 값 목록의 원천도 그 테이블이고 공통코드 그룹은 두지 않는다 (IC-313 B)'),
    ('B','B 등급 (중간)','Grade B (Mid Sellers)',''),
@@ -1770,11 +1889,12 @@ CODES = {
 }
 # 같은 등급 값을 쓰는 컬럼은 값 행을 다시 펼치지 않고 원래 컬럼을 가리킨다 (결제 PYC-86 A 방식)
 CODES['APPLIED_STOCK_GRADE_CD'] = CODES['STOCK_GRADE_CD']
+CODES['STOCK_GRADE_CANDIDATE_CD'] = CODES['STANDARD_GRADE_CD']  # IC-458 A
 CODES['BEFORE_STOCK_GRADE_CD'] = CODES['STOCK_GRADE_CD']
 CODES['RECONCILIATION_TYPE_CD'] = CODES['STOCK_EXCEPTION_TYPE_CD']  # 대사 7개만 CK로 씀
 CODES['BEFORE_STATUS_CD'] = CODES['AFTER_STATUS_CD'] = CODES['STOCK_COMMITMENT_STATUS_CD']  # 확보 해제·전환 이력 해제·전환 전·후 상태 (IC-201 A)
 REUSE = {'APPLIED_STOCK_GRADE_CD': 'STOCK_GRADE', 'BEFORE_STOCK_GRADE_CD': 'STOCK_GRADE', 'RECONCILIATION_TYPE_CD': 'STOCK_EXCEPTION_TYPE',
-         'BEFORE_STATUS_CD': 'STOCK_COMMITMENT_STATUS', 'AFTER_STATUS_CD': 'STOCK_COMMITMENT_STATUS', 'PREORDER_SUSPEND_REASON_CD': 'PREORDER_SUSPEND_REASON'}  # 마지막: IC-442 A 상품 그룹
+         'BEFORE_STATUS_CD': 'STOCK_COMMITMENT_STATUS', 'AFTER_STATUS_CD': 'STOCK_COMMITMENT_STATUS', 'PREORDER_SUSPEND_REASON_CD': 'PREORDER_SUSPEND_REASON', 'STOCK_GRADE_CANDIDATE_CD': 'STANDARD_GRADE'}  # IC-442 A 상품 그룹, IC-458 A
 # 2026-12-02 사용자 지시 "어떤 코드이건 값 목록 재사용으로 표기한 행들은 원래 코드값 표기하는 것처럼 수정해줘" (결제 PYC-137 B와 같은 방식):
 # 값 목록 재사용·같은 이름 컬럼도 값 행을 펼친다. 대신 재사용 컬럼 설명에 원래 컬럼과 "값 목록 CK를 함께 고친다"를 적는다 (지시 규칙 4).
 REUSE_NO_ROWS = {}
@@ -1785,7 +1905,8 @@ _SAME_LIST = {  # (테이블, 컬럼) → 값 목록이 같은 원래 컬럼
  ('INV_STOCK_COMMITMENT_EVENT', 'RELEASE_REASON_CD'): 'INV_STOCK_COMMITMENT.RELEASE_REASON_CD', ('INV_RECONCILIATION_RUN', 'RECONCILIATION_TYPE_CD'): 'INV_STOCK_EXCEPTION.STOCK_EXCEPTION_TYPE_CD',
  ('INV_FREEBIE_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD'): 'INV_STOCK_LEDGER.ADJUSTMENT_DETAIL_REASON_CD', ('INV_FREEBIE_LEDGER', 'DEFECT_REASON_CD'): 'INV_STOCK_LEDGER.DEFECT_REASON_CD',
  ('INV_SUPPLY_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD'): 'INV_STOCK_LEDGER.ADJUSTMENT_DETAIL_REASON_CD',
- ('INV_INBOUND_PLAN', 'PREORDER_SUSPEND_REASON_CD'): 'PRD_STYLE_COLOR.PREORDER_SUSPEND_REASON_CD'}  # IC-442 A
+ ('INV_INBOUND_PLAN', 'PREORDER_SUSPEND_REASON_CD'): 'PRD_STYLE_COLOR.PREORDER_SUSPEND_REASON_CD',  # IC-442 A
+ ('INV_STOCK', 'STOCK_GRADE_CANDIDATE_CD'): 'INV_STOCK_GRADE_STANDARD.STANDARD_GRADE_CD'}  # IC-458 A
 for _t in T:
     for _g, _cs in _t['cols']:
         for _k, _c in enumerate(_cs):
@@ -1810,7 +1931,8 @@ NAME_CONFIRMED = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST', 'INV
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = {'INV_STOCK', 'INV_STOCK_LEDGER', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_MONTHLY_CLOSING'}
 # 확정 테이블에 나중에 더해 아직 확정하지 않은 컬럼과, 인덱스·제약 행을 고르는 표시 문자열 (IC-129 재확인 A)
-UNCONFIRMED_COLS = {  # 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2026-12-05)
+UNCONFIRMED_COLS = {  # 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2026-12-05), 맨 앞 2개: IC-458 A
+                    ('INV_STOCK', 'STOCK_GRADE_CANDIDATE_CD'), ('INV_STOCK', 'STOCK_GRADE_CANDIDATE_MONTH_CNT'),
                     ('INV_STOCK_COMMITMENT_EVENT', 'BEFORE_REMAINING_COMMITTED_QTY'), ('INV_STOCK_COMMITMENT_EVENT', 'AFTER_REMAINING_COMMITTED_QTY'), ('INV_STOCK_COMMITMENT_EVENT', 'REVERSED_WAYBILL_ID'),
                     ('INV_STOCK_COMMITMENT_EVENT', 'REVERSED_SHIPMENT_REQUEST_ITEM_ID'), ('INV_STOCK_COMMITMENT_EVENT', 'INBOUND_PLAN_MOVE_REASON_CD'), ('INV_STOCK_COMMITMENT_EVENT', 'INSPECTION_NORMAL_QTY_LEFT_AT_DECISION'),
                     ('INV_STOCK_COMMITMENT_EVENT', 'BLOCKING_STOCK_COMMITMENT_ID'), ('INV_STOCK_COMMITMENT_EVENT', 'GENERAL_ORDERABLE_QTY_BEFORE_EARLY_ALLOC'),
@@ -1820,12 +1942,13 @@ UNCONFIRMED_COLS = {  # 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 
                     ('INV_SAFETY_STOCK_HIST', 'INBOUND_PLANNED_DT_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'INBOUND_UNRECEIVED_QTY_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_AT'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_QTY'),
                     ('INV_SAFETY_STOCK_HIST', 'RELATED_STOCK_EXCEPTION_ID'),
                     ('INV_STOCK', 'STOCK_COMPOSITION_TYPE_CD'), ('INV_STOCK_LEDGER', 'STOCK_HOLD_ID'), ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD'), ('INV_STOCK_LEDGER', 'STOCK_EXCEPTION_ID'), ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'TRANSFER_INBOUND_PLAN_ID'), ('INV_STOCK', 'WAREHOUSE_ID'), ('INV_STOCK', 'LOCATION_ID')}  # IC-352 B 창고 FK, IC-353 재확인 A 대표 로케이션 (2026-12-02)  # IC-297 A: 보류 건 복합 FK로 바뀜 (2026-12-02). IC-129 B 수동 안전 재고 종료일, IC-199 A 입고 예정 컬럼 3개는 2026-11-29 사용자 확정 지시로 확정
-UNCONFIRMED_X = {('INV_STOCK_COMMITMENT_EVENT', 'IC-422 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-423 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-426 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-427 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-428 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-429 A'),  # IC-422~IC-429 (2026-12-05)
+UNCONFIRMED_X = {('INV_STOCK', 'IC-458 A'), ('INV_SAFETY_STOCK_HIST', 'IC-460 A'),  # IC-458 A·IC-460 A (2026-12-05)
+                 ('INV_STOCK_COMMITMENT_EVENT', 'IC-422 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-423 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-426 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-427 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-428 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-429 A'),  # IC-422~IC-429 (2026-12-05)
                  ('INV_SAFETY_STOCK_HIST', 'IC-410 A'), ('INV_SAFETY_STOCK_HIST', 'IC-414 A'), ('INV_SAFETY_STOCK_HIST', 'IC-415 A'), ('INV_SAFETY_STOCK_HIST', 'IC-417 A'), ('INV_SAFETY_STOCK_HIST', 'IC-418 A'), ('INV_SAFETY_STOCK_HIST', 'IC-419 A'),  # IC-410~IC-419 (2026-12-05)
                  ('INV_STOCK_LEDGER', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'MySQL은 FK 컬럼을 앞에 둔'), ('INV_STOCK_LEDGER', 'IC-373 A'), ('INV_STOCK', 'IC-353 재확인 A'), ('INV_STOCK', 'IC-366 A'), ('INV_STOCK_LEDGER', 'IC-365 B'), ('INV_STOCK_LEDGER', 'IC-367 A'), ('INV_STOCK_LEDGER', 'IC-358 C'), ('INV_STOCK_LEDGER', 'IC-362 B'), ('INV_STOCK_COMMITMENT', 'IC-359 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-359 A')}  # 2026-12-02 창고 2곳으로 고친 확정 테이블의 인덱스·CHECK 행  # IC-281~IC-283 A·IC-288 B로 고친 CHECK·UK는 2026-11-29 IC-290 A로 확정
 # IC-240 A 확보 CK는 IC-248 A로, IC-129 B 현재고 CK는 2026-11-29 사용자 확정 지시로 확정했다
 # 확정 뒤 뜻(설명)이 바뀐 코드 값: 확정 칸을 비운다 (IC-241 A, 용어만 바뀐 값은 넣지 않음)
-UNCONFIRMED_VALS = {('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'POLICY_DEFAULT_CHANGE'),
+UNCONFIRMED_VALS = {('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'POLICY_DEFAULT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'CALCULATED_SAFETY_STOCK'),  # 둘째: IC-460 A 새 값
                     # IC-414 A·IC-415 A·IC-417 A·IC-418 A (2026-12-05): 관리자 변경 사유 4개에 근거 컬럼 필수·연결이 붙어 뜻이 넓어짐
                     ('INV_SAFETY_STOCK_HIST', 'ADMIN_CHANGE_REASON_CD', 'CS_RESERVE_ADJUSTMENT'), ('INV_SAFETY_STOCK_HIST', 'ADMIN_CHANGE_REASON_CD', 'STAGED_RELEASE'),
                     ('INV_SAFETY_STOCK_HIST', 'ADMIN_CHANGE_REASON_CD', 'REPLENISHMENT_DISRUPTION'), ('INV_SAFETY_STOCK_HIST', 'ADMIN_CHANGE_REASON_CD', 'STOCK_DISCREPANCY_BUFFER'),
@@ -1865,6 +1988,8 @@ PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용, FK 2차)' 
 PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용)' for c in ('ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'WMS_INBOUND_ORDER_ID')})  # IC-437 B, IC-442 A, IC-443 A, IC-447 A (생산 입고·WMS는 2차)
+PHASE_COL.update({('INV_STOCK_GRADE_STANDARD', c): '1차 생성 (2차 사용)' for c in ('GRADE_BAND_BASIS_CD', 'CUMULATIVE_BOUNDARY_RULE_CD', 'SALES_LOOKBACK_MONTH_CNT', 'SALES_MEASURE_CD', 'GRADE_COHORT_SCOPE_CD', 'SALES_TIE_RULE_CD', 'MIN_COHORT_SKU_CNT', 'NEW_SKU_GRACE_DAY_CNT', 'GRADE_UP_CONFIRM_MONTH_CNT', 'GRADE_DOWN_CONFIRM_MONTH_CNT', 'SAFETY_STOCK_METHOD_CD', 'SAFETY_STOCK_COVER_DAY_VAL', 'SAFETY_STOCK_MIN_QTY', 'SAFETY_STOCK_MAX_QTY', 'REORDER_POINT_METHOD_CD', 'REORDER_CALC_LEAD_DAY_CNT', 'NO_OUTBOUND_REVIEW_DAY_CNT')})  # IC-464 A: A·B·C 월 배치·자동 계산·장기 재고 추출은 2차
+PHASE_COL.update({('INV_STOCK', c): '1차 생성 (2차 사용)' for c in ('STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})  # IC-464 A
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('INBOUND_PLAN_MOVE_REASON_CD', 'INSPECTION_NORMAL_QTY_LEFT_AT_DECISION', 'BLOCKING_STOCK_COMMITMENT_ID', 'GENERAL_ORDERABLE_QTY_BEFORE_EARLY_ALLOC')})  # IC-426 A~IC-429 A
 # 1차 컬럼 검토 순서 (현재고는 확정)
 PHASE_ORDER = ['INV_STOCK_LEDGER', 'INV_STOCK_COMMITMENT', 'INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'INV_STOCK_EXCEPTION', 'INV_RECONCILIATION_RUN']  # 1차-9 B로 월 마감·안전 재고 변경 이력 뺌, IC-363 재확인 A로 5개 더함
@@ -1884,7 +2009,11 @@ CODE_PHASE.update({('STOCK_COMMITMENT_STATUS_CD', 'WAITING_INBOUND'): '2차', ('
                    ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'WAIT_EXTEND'): '2차', ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'EARLY_ON_HAND'): '2차', ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'STOCK_REASSIGN'): '자리만'})
 CODE_PHASE.update({('RELEASE_REASON_CD', v): '2차' for v in ('SUPPLY_UNAVAILABLE', 'ORDER_CANCELED', 'OPTION_CHANGED', 'GIFT_OPTION_CHANGED', 'GIFT_REJECTED', 'GIFT_TIMEOUT')})
 CODE_PHASE.update({('STANDARD_GRADE_CD', v): '2차' for v in ('A', 'B', 'C')})
-CODE_PHASE.update({('INBOUND_CLOSE_REASON_CD', 'SUPPLY_SHORTAGE'): '2차'})  # IC-435 A: 생산·구매 입고는 2차  # IC-317 A: 1차는 등급 없음 행만
+CODE_PHASE.update({('INBOUND_CLOSE_REASON_CD', 'SUPPLY_SHORTAGE'): '2차'})
+CODE_PHASE.update({(c, v): '2차' for c, vs in (('GRADE_BAND_BASIS_CD', ('SKU_COUNT_SHARE', 'SALES_QTY_SHARE')), ('CUMULATIVE_BOUNDARY_RULE_CD', ('BEFORE_ACCUMULATION', 'AFTER_ACCUMULATION')),
+    ('SALES_MEASURE_CD', ('ORDER_QTY', 'NET_QTY')), ('GRADE_COHORT_SCOPE_CD', ('ALL_SKU', 'MID_CATEGORY')), ('SALES_TIE_RULE_CD', ('SAME_SCORE_GROUP', 'SKU_ID_ASC')),
+    ('SAFETY_STOCK_METHOD_CD', ('SALES_COVER_DAYS',)), ('REORDER_POINT_METHOD_CD', ('LEAD_TIME_DEMAND',)), ('STOCK_GRADE_CANDIDATE_CD', ('A', 'B', 'C', 'NONE')),
+    ('SAFETY_STOCK_CHANGE_REASON_CD', ('CALCULATED_SAFETY_STOCK',))) for v in vs})  # IC-464 A: 방식 기본값 FIXED_QTY와 개정 사유는 1차  # IC-435 A: 생산·구매 입고는 2차  # IC-317 A: 1차는 등급 없음 행만
 PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 컬럼': '1차',
            '수량 타입': '1차'}
 # 다른 도메인 문서에서 오는 값. 재고는 외부 업체 값이 없다.
