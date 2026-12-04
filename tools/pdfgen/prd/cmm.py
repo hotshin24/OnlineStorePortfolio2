@@ -73,13 +73,15 @@ PRD_LATE5_FIRST_G, PRD_LATE5_FIRST_C = 1301, 101481
 # 결제 블록(그룹 1361~1429, 값 101661~101984, pay/cmm.py PAY_FIRST_G·C) 다음 20 단위 블록(그룹 1441~1460, 값은 24개라 두 블록 102001~102040)에서 받는다. 결제가 이 번호까지 자라면 pay/cmm.py 겹침 검사로 멈춘다
 PRD_LATE6 = ['COLOR_PALETTE_TYPE', 'COLOR_LIGHTNESS_BAND', 'COLOR_SATURATION_BAND', 'COLOR_UNDERTONE', 'COLOR_STOP_REASON', 'EXTERNAL_COLOR_STANDARD', 'COLOR_MEASUREMENT_CONDITION']
 PRD_LATE6_FIRST_G, PRD_LATE6_FIRST_C = 1441, 102001
+# PC-267 A (2026-12-05): 기존 그룹에 더한 할인 근거 변경 값 2개. 같은 블록에서 컬러 값 뒤(102025~)에 받는다
+PRD_LATE6_VALS = [('PRICE_WITHDRAWAL_REASON', 'DISCOUNT_BASIS_CHANGED'), ('PRICE_END_CHANGE_FAILURE_REASON', 'DISCOUNT_BASIS_CHANGED')]
 for x in G:
     if x[0] in PRD_LATE or x[0] in PRD_LATE2 or x[0] in PRD_LATE3 or x[0] in PRD_LATE4 or x[0] in PRD_LATE5 or x[0] in PRD_LATE6: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
     for v in x[6]:
-        if (x[0], v[0]) in PRD_LATE_VALS or (x[0], v[0]) in PRD_LATE2_VALS or (x[0], v[0]) in PRD_LATE3_VALS: continue
+        if (x[0], v[0]) in PRD_LATE_VALS or (x[0], v[0]) in PRD_LATE2_VALS or (x[0], v[0]) in PRD_LATE3_VALS or (x[0], v[0]) in PRD_LATE6_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
 LG, LC = g - 1, c - 1
 # 회원 V6(2026-12-02 C-193 B, 그룹 1161~·값 101081~)는 이 블록 뒤에 넣었으므로 계산에서 뺀다 (cmm/cmm.py PRD_LATE_LAST_G·PRD_LATE_LAST_C)
@@ -115,6 +117,8 @@ lg, lc = PRD_LATE6_FIRST_G, PRD_LATE6_FIRST_C
 for gc0 in PRD_LATE6:
     x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
     for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
+for gc0, v0 in PRD_LATE6_VALS:
+    CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
 assert lg - 1 < 1461 and lc - 1 < 102041, '상품 PRD_LATE6 블록이 그룹 1441~1460·값 102001~102040을 넘음'
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
@@ -138,7 +142,7 @@ CONFIRM = [
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-264, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-274, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
