@@ -11,7 +11,7 @@ def J(o): return json.dumps(o, ensure_ascii=False)
 SCENARIO = [
  '회원 3명: ① 김지은(일반, GOLD, 이메일 가입, 저장 카드 있음) ② 이도윤(만 16세 미성년, 카카오 가입, 법정대리인 동의) '
  '③ 박서연(임직원, SILVER, 네이버 가입).',
- '상품: 브랜드 1(모노웨이브), 시즌 26FW, 스타일 2개(울 블렌드 싱글 코트 359,000원 / 캐시미어 라운드 니트 정가 129,000원 → '
+ '상품: 브랜드 1(모노웨이브, 라인 2 스튜디오 사용 중, 라인 3 아틀리에는 12-01 브랜드 개편으로 중지하고 후속 라인 4로 안내, 라인 4 랩은 사용 시작 전, 고시 기본값 개정 2, PC-222~PC-234), 시즌 26FW, 스타일 2개(울 블렌드 싱글 코트 359,000원 / 캐시미어 라운드 니트 정가 129,000원 → '
  '판매가 109,000원 1차 할인), 컬러 3, SKU 5. '
  '세트 풀기(PC-105~PC-109): 코튼 파자마 세트 69,000원(스타일 3, SKU 6)은 낱개 상의 39,000원(SKU 7)·하의 29,000원(SKU 8)으로 풀린다(세트 구성 2행). 주문 행은 없고 재고 풀기·되묶기 행은 재고 절에 있다.'
  ' 관리 분류(PC-209~PC-221): 시드 88행은 모두 사용 중이고, 아우터 니트 베스트는 니트 > 니트 베스트로 통합해 중지했으며(다른 중분류라 기존 스타일은 옮기지 않음), 발마칸 코트는 미리 넣어 두고 아직 열지 않았고, 크롭 재킷은 오분류 점검으로 잠시 멈췄다.'
@@ -267,8 +267,24 @@ R['MBR_ACCOUNT_MERGE_HIST'] = [dict(SOURCE_MEMBER_ID=M2, TARGET_MEMBER_ID=M1, ME
                                     MERGE_REASON_DESC='(예시 행) 구조 확인용. 실제 시나리오와 무관', CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7')]
 
 # ------------------------------------------------------------------ 상품
-R['PRD_BRAND'] = [dict(BRAND_CD='MW', BRAND_NM='모노웨이브', BRAND_ENGLISH_NM='MONOWAVE', BRAND_LOGO_URL='https://cdn.example.com/brand/mw.svg',
-                       QUALITY_ASSURANCE_STANDARD_CN='소비자분쟁해결기준(고시)에 따름', AFTER_SERVICE_MANAGER_NM='고객센터', AFTER_SERVICE_PHONE_NO='1588-0000')]
+# 브랜드·라인 (PC-222~PC-234 A): 1 브랜드, 2~4 라인. 기존 스타일은 모두 브랜드 1을 가리킨다
+_AS = dict(AFTER_SERVICE_EMAIL_VAL='as@monowave.example', AFTER_SERVICE_HOURS_CN='평일 10:00~17:00, 점심시간 12:00~13:00 제외',
+           AFTER_SERVICE_REQUEST_URL='/cs/repair?brand=mw', AFTER_SERVICE_ACCEPTANCE_GUIDE_CN='주문번호와 수선 부위 사진을 함께 보내 주세요',
+           QUALITY_ASSURANCE_POLICY_URL='/cs/quality-assurance')
+R['PRD_BRAND'] = [
+    dict(BRAND_ID=1, BRAND_CD='MW', BRAND_KIND_CD='BRAND', BRAND_NM='모노웨이브', BRAND_ENGLISH_NM='MONOWAVE', BRAND_SHORT_NM='MW',
+         USE_YN='Y', USE_STATUS_CHANGED_AT='2020-03-02 09:00:00', RESPONSIBLE_ADMIN_ID=7,
+         QUALITY_ASSURANCE_STANDARD_CN='소비자분쟁해결기준(고시)에 따름', AFTER_SERVICE_MANAGER_NM='고객센터', AFTER_SERVICE_PHONE_NO='1588-0000',
+         NOTICE_DEFAULT_VERSION_NO=2, NOTICE_DEFAULT_CHANGED_AT='2026-08-20 10:00:00', **_AS,
+         BRAND_SLUG_VAL='monowave', BRAND_TAGLINE_CN='매일 입는 단정한 옷', BRAND_LOGO_URL='https://cdn.example.com/brand/mw.svg',
+         BRAND_DARK_BG_LOGO_URL='https://cdn.example.com/brand/mw_dark.svg', BRAND_SQUARE_LOGO_URL='https://cdn.example.com/brand/mw_square.svg',
+         BRAND_PRIMARY_COLOR_HEX_VAL='#1F3A5F', BRAND_LAUNCH_DT='2020-03-02', SORT_SN=1),
+    dict(BRAND_ID=2, BRAND_CD='MWS', BRAND_KIND_CD='LINE', PARENT_BRAND_ID=1, PARENT_BRAND_KIND_CD='BRAND', BRAND_NM='모노웨이브 스튜디오', BRAND_ENGLISH_NM='MONOWAVE STUDIO',
+         BRAND_SHORT_NM='MW 스튜디오', USE_YN='Y', USE_STATUS_CHANGED_AT='2024-09-01 09:00:00', BRAND_LAUNCH_DT='2024-09-01', SORT_SN=2),
+    dict(BRAND_ID=3, BRAND_CD='MWA', BRAND_KIND_CD='LINE', PARENT_BRAND_ID=1, PARENT_BRAND_KIND_CD='BRAND', BRAND_NM='MW 아틀리에', BRAND_ENGLISH_NM='MW ATELIER',
+         USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-01 10:00:00', BRAND_STOP_REASON_CD='REBRANDING', SUCCESSOR_BRAND_ID=4, SORT_SN=3),
+    dict(BRAND_ID=4, BRAND_CD='MWL', BRAND_KIND_CD='LINE', PARENT_BRAND_ID=1, PARENT_BRAND_KIND_CD='BRAND', BRAND_NM='MW 랩', BRAND_ENGLISH_NM='MW LAB',
+         USE_YN='N', USE_STATUS_CHANGED_AT='2026-11-25 14:00:00', BRAND_STOP_REASON_CD='PREPARING', SORT_SN=4)]
 R['PRD_SEASON'] = [dict(SEASON_CD='26FW', SEASON_NM='2026 가을겨울', SEASON_YEAR_VAL=2026, SEASON_TYPE_CD='FW', SEASON_START_DT='2026-08-01',
                         SEASON_END_DT='2027-01-31', SEASON_OFF_START_DT='2027-01-01')]
 # 관리 분류는 정의서의 기준 데이터(시드) 그대로 (상품 PC-87~PC-91 A)
@@ -599,7 +615,7 @@ R['PRD_STYLE_RELATION'] = [dict(STYLE_ID=1, RELATED_STYLE_ID=2, RELATION_TYPE_CD
 R['PRD_SEARCH_INDEX_OUTBOX'] = [dict(STYLE_ID=2, SEARCH_INDEX_EVENT_TYPE_CD='UPSERT', OUTBOX_PROCESS_STATUS_CD='COMPLETED', PROCESSED_AT='2026-11-01 00:00:03')]
 # 표시 내용 버전 이력 (PC-194~PC-208 A, PC-208 A): 게시할 때마다 1행, 진행 중은 종료 NULL. ID 1 = 코트 고시 v1 (주문 상품의 고시 참조, 주문 11-10 14:00)
 _NOTICE = {'품목군': '의류', '제조자': '(주)예시패션', '제조국': '대한민국', '제조연월': '2026-08', '품질보증기준': '구입 후 1년 (브랜드 기본값)', 'A/S 책임자와 전화번호': '고객센터 1588-0000 (브랜드 기본값)'}
-_SRC = J({'PRD_STYLE_CONTENT.ROW_VERSION_NO': 3, 'BRAND.UPDATED_AT': '2026-08-20 10:00:00', 'EARLIEST_STOCK_MANUFACTURED_YM': '202608'})
+_SRC = J({'PRD_STYLE_CONTENT.ROW_VERSION_NO': 3, 'PRD_BRAND.NOTICE_DEFAULT_VERSION_NO': 2, 'EARLIEST_STOCK_MANUFACTURED_YM': '202608'})
 _D = dict(CONTENT_SCHEMA_VER=1)
 R['PRD_DISPLAY_CONTENT_HIST'] = [
  # 1·2 코트 고시: v1 소재 오기(울 60%) → v2 정정. v1은 소비자원 조사로 보존 연장
@@ -611,7 +627,7 @@ R['PRD_DISPLAY_CONTENT_HIST'] = [
  dict(STYLE_ID=1, DISPLAY_CONTENT_TYPE_CD='ITEM_NOTICE', DISPLAY_SCOPE_CD='STYLE', CONTENT_VERSION_NO=2, CONTENT_JSON=J(dict(_NOTICE, 소재='겉감 울 70% 폴리아미드 30%')), CONTENT_HASH='SHA256(coat_notice_v2)',
       DISPLAY_START_AT='2026-11-20 14:00:00', DISPLAY_CHANGE_REASON_CD='CORRECTION', DISPLAY_CHANGE_REASON_CN='소재 겉감 울 60%를 70%로 정정, 시험성적서 재확인',
       CHANGED_ITEM_KEYS_JSON=J(['소재.겉감']), CONTENT_AUTHOR_ADMIN_ID=7, APPROVED_BY_ADMIN_ID=9, APPROVAL_STATUS_HIST_ID=158,
-      ITEM_NOTICE_GROUP_CD='CLOTHING', NOTICE_REGULATION_REVISION_DT='2023-12-29', SOURCE_VERSION_REFS_JSON=J({'PRD_STYLE_CONTENT.ROW_VERSION_NO': 4, 'BRAND.UPDATED_AT': '2026-08-20 10:00:00', 'EARLIEST_STOCK_MANUFACTURED_YM': '202608'}),
+      ITEM_NOTICE_GROUP_CD='CLOTHING', NOTICE_REGULATION_REVISION_DT='2023-12-29', SOURCE_VERSION_REFS_JSON=J({'PRD_STYLE_CONTENT.ROW_VERSION_NO': 4, 'PRD_BRAND.NOTICE_DEFAULT_VERSION_NO': 2, 'EARLIEST_STOCK_MANUFACTURED_YM': '202608'}),
       RENDER_TEMPLATE_VER='PDP-2026.08', CAPTURE_FILE_URL='evidence/pdp/MW26FWCT001/notice_v2.png', CAPTURE_FILE_SHA256_HASH='SHA256(notice_v2.png)', **_D),
  # 3 코트 기능성 표시: 생활방수, 성적서 갱신 전 내림
  dict(STYLE_ID=1, DISPLAY_CONTENT_TYPE_CD='FUNCTIONAL_CLAIM', DISPLAY_SCOPE_CD='STYLE', CONTENT_VERSION_NO=1, CONTENT_JSON=J([{'표시': '생활방수', '성적서': 'KTR-2026-0815', '시험기관': 'KTR'}]), CONTENT_HASH='SHA256(coat_claim_v1)',

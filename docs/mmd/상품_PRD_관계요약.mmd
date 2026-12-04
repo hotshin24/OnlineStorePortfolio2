@@ -1,7 +1,7 @@
 ---
 title: 상품 도메인 (PRD) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prd/erd_prd.py (2026-12-04). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prd/erd_prd.py (2026-12-05). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK). 선 이름은 FK 컬럼
 %% 다른 도메인 상자: 상품을 참조하는 회원 테이블(확정 이름, 재입고 알림 신청은 후보)과 관리자 도메인(후보)
 erDiagram
@@ -65,6 +65,9 @@ erDiagram
     MBR_WISHLIST_ITEM["MBR_WISHLIST_ITEM (회원 도메인)"] {
     }
     %% ---- 관계
+    PRD_BRAND |o--o{ PRD_BRAND : "PARENT_BRAND_ID"
+    PRD_BRAND |o--o{ PRD_BRAND : "SUCCESSOR_BRAND_ID"
+    ADM_USER |o--o{ PRD_BRAND : "RESPONSIBLE_ADMIN_ID"
     PRD_CATEGORY |o--o{ PRD_CATEGORY : "PARENT_CATEGORY_PATH_KEY_VAL"
     PRD_CATEGORY |o--o{ PRD_CATEGORY : "SUCCESSOR_CATEGORY_ID"
     ADM_USER |o--o{ PRD_CATEGORY : "RESPONSIBLE_ADMIN_ID"

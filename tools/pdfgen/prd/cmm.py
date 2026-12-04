@@ -63,8 +63,12 @@ PRD_LATE3 = ['MEDIA_KIND', 'MEDIA_FILE_REVIEW_STATUS', 'MEDIA_USAGE_STOP_REASON'
 PRD_LATE3_VALS = [('DISPLAY_CONTENT_TYPE', 'FUNCTIONAL_CLAIM'), ('DISPLAY_CONTENT_TYPE', 'PRODUCT_NAME'), ('DISPLAY_CONTENT_TYPE', 'MEDIA_GALLERY'), ('DISPLAY_CONTENT_TYPE', 'SIZE_GUIDE')]
 # 같은 블록에서 위 값 뒤에 이어 받는 그룹 (2026-12-04 PC-213 A 관리 분류 사용 중지 사유, 그룹 1221, 값 101211~). PRD_LATE3에 넣으면 위 값 ID가 밀린다.
 PRD_LATE4 = ['CATEGORY_STOP_REASON']
+# PC-222·PC-226 A (2026-12-05): 브랜드 행 구분, 브랜드 사용 중지 사유. PRD_LATE4 뒤 값 자리(101216~101220)가 5개뿐이고 101221부터는 배송 블록(그룹 1241~1289, 값 101221~101466)이라
+# 배송 블록 다음 20 단위 블록(그룹 1301~, 값 101481~)에서 받는다. 배송 블록 시작은 dlv/cmm.py가 고정한다(DLV_FIRST_G·DLV_FIRST_C), 겹치면 그쪽 assert로 멈춘다
+PRD_LATE5 = ['BRAND_KIND', 'BRAND_STOP_REASON']
+PRD_LATE5_FIRST_G, PRD_LATE5_FIRST_C = 1301, 101481
 for x in G:
-    if x[0] in PRD_LATE or x[0] in PRD_LATE2 or x[0] in PRD_LATE3 or x[0] in PRD_LATE4: continue
+    if x[0] in PRD_LATE or x[0] in PRD_LATE2 or x[0] in PRD_LATE3 or x[0] in PRD_LATE4 or x[0] in PRD_LATE5: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
@@ -95,6 +99,11 @@ for gc0, v0 in PRD_LATE3_VALS:
 for gc0 in PRD_LATE4:
     x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
     for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
+assert lg - 1 < 1241 and lc - 1 < 101221, '상품 두 번째 늦은 블록이 배송 블록과 겹침'
+lg, lc = PRD_LATE5_FIRST_G, PRD_LATE5_FIRST_C
+for gc0 in PRD_LATE5:
+    x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
+    for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
 
@@ -117,7 +126,7 @@ CONFIRM = [
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-221, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-234, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'

@@ -30,28 +30,75 @@ def table(**kw):
 
 # =========================================================== 1. 기준 정보
 table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
- desc='브랜드·라인 마스터. 품번의 브랜드 약어와 브랜드관 화면용 기본 정보를 담는다. 브랜드관 화면 편성은 전시 도메인이 맡는다.',
- basis='20 C, 2 C, 법률 검토 L16 B', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가, `USE_YN`으로 중지', part='없음', keep='-', ldel=True,
+ desc='브랜드·라인 마스터. 한 행은 브랜드(`BRAND`)나 그 아래 상품 라인(`LINE`) 하나이고, 라인은 상위 브랜드를 가리킨다(2단 고정, PC-222 A). 품번의 브랜드 약어, 고시 기본값(품질보증기준·A/S), 고객 A/S 안내, 브랜드관 화면용 기본 정보를 담는다. '
+      '브랜드관 화면 편성·기획전 배색·옛 주소 안내는 전시 도메인이 맡는다 (상품 결정 20 C). 상위 브랜드를 가리켜도 고시 기본값·A/S 안내는 물려받지 않는다.',
+ basis='20 C, 2 C, 법률 검토 L16 B, 컬럼 검토 PC-98 A, PC-222~PC-233', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete='논리 삭제 (마스터). 스타일·하위 라인·후속 브랜드 FK가 참조하면 물리 삭제 불가, 사용 중지(사유)로 한다. 지우기 전에 브랜드 약어와 브랜드관 경로 키를 `SYS_RESERVED_KEY`로 옮긴다 (선행 4, PC-223 A)', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('BRAND_ID','상품 브랜드 고유 식별 번호','Product Brand Unique Identifier',ID,'N','','PK',''),
-  ('BRAND_CD','품번용 브랜드 약어 코드','Brand Abbreviation Code for Style Number','VARCHAR(5)','N','','UK, CK (영문 대문자·숫자)','품번 맨 앞에 붙는 약어. 예: `MS`. 한 번 쓴 값은 바꾸거나 재사용하지 않는다 (선행 결정 4, 상품 결정 2 C).'),
-  ('BRAND_NM','브랜드 한글 이름','Brand Korean Name','VARCHAR(34)','N','','',''),
+  ('BRAND_CD','품번용 브랜드 약어 코드','Brand Abbreviation Code for Style Number','VARCHAR(5)','N','','UK, CK (영문 대문자·숫자)','품번 맨 앞에 붙는 약어. 예: `MW`, 라인 `MWS`. 라인도 자기 약어를 가지고 라인 스타일의 품번은 라인 약어로 시작한다 (PC-222 A). 한 번 쓴 값은 바꾸거나 재사용하지 않는다 (선행 결정 4, 상품 결정 2 C).'),
+  ('BRAND_KIND_CD','브랜드 마스터 행 구분 코드','Brand Master Row Kind Code','VARCHAR(20)','N','','CK (값 목록)','`BRAND` 브랜드, `LINE` 상위 브랜드 아래 상품 라인. 라인이면 상위 브랜드 필수, 브랜드면 NULL (CHECK, PC-222 A).'),
+  ('PARENT_BRAND_ID','라인의 상위 브랜드 식별 번호','Parent Brand Identifier of Line',ID,'Y','','복합 FK → `PRD_BRAND` (`BRAND_ID`, `BRAND_KIND_CD`)',
+   '라인 행만 값. (`PARENT_BRAND_ID`, `PARENT_BRAND_KIND_CD`) → UK (`BRAND_ID`, `BRAND_KIND_CD`) 복합 FK라 상위가 브랜드 행일 때만 넣을 수 있다. 라인 아래 라인은 만들 수 없다 (PC-222 A, 관리 분류 PC-209 A와 같은 방식). 참조 동작은 기본(RESTRICT)이다.'),
+  ('PARENT_BRAND_KIND_CD','상위 브랜드 행 구분 코드 (생성 컬럼)','Parent Brand Kind Code (Generated)','VARCHAR(20)','Y','','생성 컬럼 (STORED), 복합 FK 일부',
+   "`CASE WHEN PARENT_BRAND_ID IS NOT NULL THEN 'BRAND' END`. 복합 FK가 쓰므로 `STORED` (MY-10 A). 브랜드 행은 NULL이라 FK 검사를 하지 않는다 (PC-222 A). 값 목록은 `BRAND_KIND_CD`와 같다(값 목록 CK를 함께 고친다)."),
+  ('BRAND_NM','브랜드 한글 이름','Brand Korean Name','VARCHAR(34)','N','','','정식 표시명. 주문 상품의 브랜드명 사본은 이 값이다(라인 스타일이면 라인 이름, 주문 넘김).'),
   ('BRAND_ENGLISH_NM','브랜드 영문 이름','Brand English Name','VARCHAR(200)','N','','',''),
+  ('BRAND_SHORT_NM','브랜드 짧은 표시명','Brand Short Display Name','VARCHAR(34)','Y','','','상품 카드 같은 좁은 칸에 쓴다. NULL이면 `BRAND_NM`. 주문 사본은 `BRAND_NM` 그대로다 (PC-224 A). 예: "MW 스튜디오".'),
  ]),
- ('브랜드관 기본 정보', [
-  ('BRAND_LOGO_URL','브랜드 로고 이미지 경로','Brand Logo Image Path','VARCHAR(500)','Y','','','저장소 상대 경로 (선행 결정 6: 전용 테이블 대신 경로 컬럼).'),
-  ('BRAND_INTRODUCTION_CN','브랜드 소개 문구','Brand Introduction Content','VARCHAR(667)','Y','','',''),
-  ('DEFAULT_STYLE_MOOD_CD','브랜드 기본 스타일 무드 코드','Brand Default Style Mood Code','VARCHAR(30)','Y','','CK (값 목록)','스타일 주 무드(`PRD_STYLE_CONTENT.STYLE_MOOD_CD`)가 비어 있는 스타일의 추천·필터에 쓰는 기본값 (PC-98 A). 2026-11-25 사용자 선택 C의 브랜드 쪽이고, 그때 후보 이름은 `BRAND_STYLE_CD`였다 [제안: 이름].'),
-  sort_sn('브랜드', 'Brand'),
-  use_yn('브랜드'),
+ ('사용 상태·담당', [
+  yn('USE_YN', '브랜드 사용 여부', 'In-Use Flag', 'Y', 'N이면 새 스타일 등록(품번 발급)과 라인의 새 상위 지정에서 뺀다. 기존 스타일 판매·주문·배송·A/S는 그대로이고, 브랜드관 노출은 전시 도메인이 정한다. 신규 품번 발급 여부 컬럼은 따로 두지 않는다. '
+     '사용 중인 라인이 하나라도 있으면 상위 브랜드를 N으로 바꿀 수 없다(하위부터 중지, 애플리케이션 + 매일 검증 배치). 발번 트랜잭션은 시즌 행 `FOR UPDATE`(M-9 B) 뒤 브랜드 행을 `FOR SHARE`로 읽어 Y를 확인하고, 중지 트랜잭션은 브랜드 행을 `FOR UPDATE`로 잠근다 (PC-225 A). 삭제와 별개 (선행 결정 4).'),
+  ('USE_STATUS_CHANGED_AT','브랜드 사용 상태 변경 일시','Brand Use Status Changed At',TS,'N','','','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 로고·문구만 고쳐 `UPDATED_AT`이 바뀌어도 그대로다. 지난 중지·재개는 데이터 변경 감사 로그에서 찾는다 (PC-226 A).'),
+  ('BRAND_STOP_REASON_CD','브랜드 사용 중지 사유 코드','Brand Stop Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`USE_YN = N`일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다. 미리 등록하고 아직 열지 않은 라인은 `PREPARING`이고, 시작할 때 관리자가 Y로 바꾼다. 발급 시작·마감 일시 컬럼은 두지 않는다 (PC-226 A, PC-227 A).'),
+  ('BRAND_STOP_REASON_CN','브랜드 사용 중지 상세 사유','Brand Stop Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다 (PC-226 A). 예: 26FW로 신규 운영 종료, 기존 상품 문의는 통합 고객센터에서 접수.'),
+  ('SUCCESSOR_BRAND_ID','후속 브랜드 식별 번호','Successor Brand Identifier',ID,'Y','','FK → `PRD_BRAND`','사유가 `REBRANDING`·`OPERATION_ENDED`일 때만 값 (CHECK). 자기 자신이 아닐 것은 애플리케이션 검사 + 매일 검증 배치 (`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). '
+   '기존 스타일의 브랜드 FK와 품번은 바꾸지 않고, 옛 브랜드관에서 새 브랜드를 안내하는 일은 전시가 맡는다 (PC-228 A).'),
+  ('RESPONSIBLE_ADMIN_ID','브랜드 운영 담당 관리자 식별 번호','Brand Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','로고·고시 기본값·안내 문구 수정을 책임진다. NULL이면 공용 관리. 관리 분류와 같은 이름 (PC-229 A, PC-217 A). 변경 기록은 감사 로그.'),
  ]),
  ('상품정보제공고시 기본값', [
-  ('QUALITY_ASSURANCE_STANDARD_CN','품질보증기준 문구','Quality Assurance Standard Content','VARCHAR(667)','Y','','','고시 (1)~(4) “품질보증기준”, 고시 Ⅱ-5 (보상 규정 명시). 브랜드 상품 모두에 적용하고, 스타일 고시 JSON에 값이 있으면 그 값을 우선 (법률 검토 L16 B). 바꾸면 이전 문구는 표시 내용 이력에 남긴다.'),
+  ('QUALITY_ASSURANCE_STANDARD_CN','품질보증기준 문구','Quality Assurance Standard Content','VARCHAR(667)','Y','','','고시 (1)~(4) “품질보증기준”, 고시 Ⅱ-5 (보상 규정 명시). 브랜드 상품 모두에 적용하고, 스타일 고시 JSON에 값이 있으면 그 값을 우선 (법률 검토 L16 B). 바꾸면 고시 개정 번호를 올린다 (PC-230 A).'),
   ('AFTER_SERVICE_MANAGER_NM','A/S 책임자 (부서) 이름','After-Service Manager Name','VARCHAR(34)','Y','','','고시 “A/S 책임자와 전화번호”. 개인 이름이 아닌 부서·창구 이름을 권장 (L16 B).'),
   ('AFTER_SERVICE_PHONE_NO','A/S 전화번호','After-Service Phone Number','VARCHAR(20)','Y','','','회사 대표·고객센터 번호 (개인정보 아님, 평문).'),
+  ('NOTICE_DEFAULT_VERSION_NO','브랜드 고시 기본값 개정 번호','Brand Notice Default Version Number','INT','N','1','CK (1 이상)','위 3개 중 하나라도 바뀌는 UPDATE에서 같은 문장으로 +1 (조건부 갱신, 애플리케이션). 로고·정렬·안내 문구만 바꾸면 그대로다. '
+   '표시 내용 이력의 원천 버전 목록(`PRD_DISPLAY_CONTENT_HIST.SOURCE_VERSION_REFS_JSON`)은 브랜드를 이 번호로 남긴다 (PC-230 A). 예: A/S 번호를 `1588-0000`에서 `1660-0000`으로 바꾸면 3 → 4.'),
+  ('NOTICE_DEFAULT_CHANGED_AT','브랜드 고시 기본값 적용 일시','Brand Notice Default Changed At',TS,'Y','','','위 3개가 처음 채워지거나 바뀐 시각. 3개가 모두 NULL이면 NULL (CHECK, PC-230 A). 각 상품에 실제로 게시된 시각은 표시 내용 이력에서 본다.'),
  ]),
- ])
+ ('A/S·품질보증 안내', [
+  ('AFTER_SERVICE_EMAIL_VAL','A/S 접수 공용 이메일','After-Service Acceptance Email Value','VARCHAR(254)','Y','','CK (`@` 포함)','회사 공용 메일이라 평문 (개인정보 아님). 분류어 `_ADDR`는 주소라서 `_VAL`을 쓴다 (PC-231 A). 예: `as@monowave.example`.'),
+  ('AFTER_SERVICE_HOURS_CN','A/S 접수 운영시간 안내','After-Service Hours Content','VARCHAR(167)','Y','','','예: 평일 10:00~17:00, 점심시간 12:00~13:00 제외 (PC-231 A).'),
+  ('AFTER_SERVICE_REQUEST_URL','온라인 A/S 접수 화면 경로','Online After-Service Request Path','VARCHAR(500)','Y','','','예: `/cs/repair?brand=mw`. 접수 건 처리는 고객센터 도메인 (PC-231 A).'),
+  ('AFTER_SERVICE_ACCEPTANCE_GUIDE_CN','A/S 접수 안내 문구','After-Service Acceptance Guide Content','VARCHAR(334)','Y','','','예: 주문번호와 수선 부위 사진을 함께 보내 주세요 (PC-231 A).'),
+  ('QUALITY_ASSURANCE_POLICY_URL','품질보증 상세 안내 경로','Quality Assurance Policy Detail Path','VARCHAR(500)','Y','','','고시에는 품질보증기준 문구를 보이고, 고객은 이 화면에서 접수 절차를 본다. '
+   '이 그룹 5개는 고시 항목이 아니라 고시 개정 번호를 올리지 않고 표시 내용 이력 대상도 아니다 (PC-231 A).'),
+ ]),
+ ('브랜드관 기본 정보', [
+  ('BRAND_SLUG_VAL','브랜드관 공개 경로 키','Brand Hall Public URL Slug Value','VARCHAR(100)','Y','','UK, CK (영문 소문자·숫자·하이픈)','예: `/brands/monowave`의 `monowave`. 브랜드관이 없는 행은 NULL. 한 번 공개한 값은 바꾸거나 재사용하지 않는다(새 경로가 필요하면 후속 브랜드 행). 이름을 바꿔도 링크는 그대로다 (PC-223 A).'),
+  ('BRAND_TAGLINE_CN','브랜드 한 줄 소개','Brand Tagline Content','VARCHAR(167)','Y','','','브랜드관 상단 한 줄. 긴 소개는 `BRAND_INTRODUCTION_CN` (PC-224 A). 예: 매일 입는 단정한 옷.'),
+  ('BRAND_INTRODUCTION_CN','브랜드 소개 문구','Brand Introduction Content','VARCHAR(667)','Y','','',''),
+  ('BRAND_LOGO_URL','브랜드 로고 이미지 경로','Brand Logo Image Path','VARCHAR(500)','Y','','','저장소 상대 경로 (선행 결정 6: 전용 테이블 대신 경로 컬럼).'),
+  ('BRAND_DARK_BG_LOGO_URL','어두운 배경용 브랜드 로고 경로','Brand Logo Path for Dark Background','VARCHAR(500)','Y','','','NULL이면 기본 로고 (PC-232 A).'),
+  ('BRAND_SQUARE_LOGO_URL','정방형 브랜드 로고 경로','Brand Square Logo Path','VARCHAR(500)','Y','','','앱 브랜드 카드 등 정사각형 칸. NULL이면 기본 로고 (PC-232 A).'),
+  ('BRAND_PRIMARY_COLOR_HEX_VAL','브랜드 대표 색상 HEX 값','Brand Primary Color Hex Value','VARCHAR(7)','Y','','CK (`#` + 16진수 6자리)','브랜드관 기본 강조색. 기획전 배색은 전시 (PC-232 A). 예: `#1F3A5F`.'),
+  ('BRAND_LAUNCH_DT','브랜드·라인 최초 공개 일자','Brand or Line Launch Date','DATE','Y','','','확인할 수 없으면 NULL (PC-224 A). 창설 국가·공식 외부 사이트 컬럼은 두지 않는다 (PC-233 A).'),
+  ('DEFAULT_STYLE_MOOD_CD','브랜드 기본 스타일 무드 코드','Brand Default Style Mood Code','VARCHAR(30)','Y','','CK (값 목록)','스타일 주 무드(`PRD_STYLE_CONTENT.STYLE_MOOD_CD`)가 비어 있는 스타일의 추천·필터에 쓰는 기본값 (PC-98 A). 2026-11-25 사용자 선택 C의 브랜드 쪽이고, 그때 후보 이름은 `BRAND_STYLE_CD`였다 [제안: 이름].'),
+  sort_sn('브랜드', 'Brand'),
+ ]),
+ ],
+ check=['`BRAND_KIND_CD = LINE`이면 `PARENT_BRAND_ID` NOT NULL, `BRAND`이면 NULL (PC-222 A)',
+        '`USE_YN = N`이면 `BRAND_STOP_REASON_CD` NOT NULL, `USE_YN = Y`이면 `BRAND_STOP_REASON_CD`, `BRAND_STOP_REASON_CN`, `SUCCESSOR_BRAND_ID` NULL (PC-226 A)',
+        '`BRAND_STOP_REASON_CD = OTHER`이면 `BRAND_STOP_REASON_CN` NOT NULL (사유가 NULL이면 통과)',
+        '`SUCCESSOR_BRAND_ID`가 NOT NULL이면 `BRAND_STOP_REASON_CD IN (REBRANDING, OPERATION_ENDED)` (PC-228 A)',
+        '`NOTICE_DEFAULT_VERSION_NO >= 1`',
+        '`QUALITY_ASSURANCE_STANDARD_CN`, `AFTER_SERVICE_MANAGER_NM`, `AFTER_SERVICE_PHONE_NO`가 모두 NULL이면 `NOTICE_DEFAULT_CHANGED_AT` NULL, 하나라도 값이 있으면 NOT NULL (PC-230 A)',
+        "`BRAND_SLUG_VAL REGEXP '^[a-z0-9]+(-[a-z0-9]+)*$'` (NULL이면 통과, PC-223 A)",
+        "`AFTER_SERVICE_EMAIL_VAL LIKE '%_@_%'` (NULL이면 통과, PC-231 A)",
+        "`BRAND_PRIMARY_COLOR_HEX_VAL REGEXP '^#[0-9A-Fa-f]{6}$'` (NULL이면 통과, PC-232 A)"],
+ idx=['UK `UK_PRD_BRAND_BRAND_ID_BRAND_KIND_CD` (`BRAND_ID`, `BRAND_KIND_CD`): 라인의 상위 브랜드 복합 FK가 가리킨다 (PC-222 A)',
+      'FK `FK_PRD_BRAND_PARENT_BRAND_ID` (`PARENT_BRAND_ID`, `PARENT_BRAND_KIND_CD`) → `PRD_BRAND` (`BRAND_ID`, `BRAND_KIND_CD`), IX `IX_PRD_BRAND_PARENT_BRAND_ID_PARENT_BRAND_KIND_CD` (FK, 하위 라인 조회)',
+      'IX `IX_PRD_BRAND_SUCCESSOR_BRAND_ID` (`SUCCESSOR_BRAND_ID`, FK)',
+      'IX `IX_PRD_BRAND_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'])
 
 table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  desc='26SS 같은 시즌 마스터. 품번의 시즌 약어, 시즌 기간, 시즌오프 일정, 출시 계획을 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠근다 (컬럼 검토 M-9 B).',
@@ -1054,7 +1101,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
   ('NOTICE_REGULATION_REVISION_DT','적용 상품정보제공고시 개정 시행일','Applied Item Notice Regulation Revision Date','DATE','Y','','',
    '고시 항목 목록이 따른 「전자상거래 등에서의 상품 등의 정보제공에 관한 고시」 개정 시행일. 개정 시행일 목록은 공통코드 정책값. 유형 `ITEM_NOTICE`이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).'),
   ('SOURCE_VERSION_REFS_JSON','표시 내용 구성 원천 버전 목록','Display Content Source Version References JSON','JSON','Y','','',
-   '최종 값을 합친 원천과 그 시점. 예: `{"PRD_STYLE_CONTENT.ROW_VERSION_NO": 3, "BRAND.UPDATED_AT": "2026-08-20 10:00", "EARLIEST_STOCK_MANUFACTURED_YM": "202608"}`. 원천을 합치지 않는 유형은 NULL (PC-202 A).'),
+   '최종 값을 합친 원천과 그 시점. 예: `{"PRD_STYLE_CONTENT.ROW_VERSION_NO": 3, "PRD_BRAND.NOTICE_DEFAULT_VERSION_NO": 2, "EARLIEST_STOCK_MANUFACTURED_YM": "202608"}`. 원천을 합치지 않는 유형은 NULL (PC-202 A). 브랜드 고시 기본값은 시각 대신 개정 번호로 남긴다 (PC-230 A).'),
  ]),
  ('화면 증빙', [
   ('RENDER_TEMPLATE_VER','상세 화면 템플릿 버전','Detail Page Render Template Version','VARCHAR(30)','Y','','','이 유형을 그린 상세 화면 템플릿 버전. 같은 JSON도 개편 전후 배치가 다르다. NULL = 템플릿 버전 관리 전 (PC-207 A).'),
@@ -1203,6 +1250,8 @@ CODES = {
  'DISPLAY_CHANGE_REASON_CD': vals(('INITIAL_PUBLICATION','최초 게시','Initial Publication',''),('REVISION_APPROVED','수정 검수 승인','Revision Approved',''),('CORRECTION','오기 정정','Correction','상세 사유 필수'),('SOURCE_VALUE_CHANGED','원천 값 변경','Source Value Changed','브랜드 기본값·제조연월 캐시·SKU 실측 예외 등이 바뀌어 최종 값이 달라짐'),('SCHEDULE_CHANGED','출고 예정일 변경','Shipment Schedule Changed',''),('RESTORED_VERSION','이전 내용 복원','Restored Version','되살린 원래 버전 필수'),('REPUBLISHED','내렸다 다시 게시','Republished',''),('OTHER','기타','Other','상세 사유 필수')),  # PC-199 A
  'DISPLAY_END_REASON_CD': vals(('REPLACED','새 버전으로 교체','Replaced','다음 버전 필수'),('UNPUBLISHED','화면에서 내림','Unpublished','숨김·판매 중지'),('DISCONTINUED','단종','Discontinued',''),('SCHEDULE_ENDED','예약 판매 종료','Preorder Schedule Ended','출고 예정일 고지가 끝남')),  # PC-200 A
  'CATEGORY_STOP_REASON_CD': vals(('TEMPORARY_REVIEW','분류 기준 점검 중','Temporary Review','오분류 점검 등 다시 쓸 예정'),('MERGED','다른 분류로 통합','Merged','후속 분류 필수'),('RETIRED','취급 종료','Retired','이 상품군 신규 등록 종료'),('PREPARING','사용 시작 전','Preparing','미리 시드하고 아직 열지 않음 (PC-215 C)'),('OTHER','기타','Other','상세 사유 필수')),  # PC-213 A
+ 'BRAND_KIND_CD': vals(('BRAND','브랜드','Brand','독립 운영 단위'),('LINE','상품 라인','Line','상위 브랜드 필수 (PC-222 A)')),  # PC-222 A
+ 'BRAND_STOP_REASON_CD': vals(('TEMPORARY_HOLD','일시 중지','Temporary Hold','운영 기준 점검 등 다시 쓸 예정'),('REBRANDING','브랜드 개편','Rebranding','새 브랜드로 안내 전환, 후속 브랜드 허용'),('OPERATION_ENDED','운영 종료','Operation Ended','신규 운영 종료, 후속 브랜드 허용'),('PREPARING','사용 시작 전','Preparing','미리 등록하고 아직 열지 않음 (PC-227 A)'),('OTHER','기타','Other','상세 사유 필수')),  # PC-226 A
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
 REUSE = {'MALL_DISPLAY_CHANNEL_CD': 'SALES_CHANNEL', 'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
@@ -1346,6 +1395,8 @@ for _c, _g in REUSE.items():
     CODES[_c] = REUSE_VALS[_g]
 CODES['DEFAULT_BOX_SIZE_CD'] = CODES['BOX_SIZE_CD']  # 소분류 기본 박스 규격은 스타일 박스 규격 값 목록을 함께 쓴다 (같은 그룹 BOX_SIZE, PC-220 A)
 GROUP_NAME['DEFAULT_BOX_SIZE_CD'] = 'BOX_SIZE'
+CODES['PARENT_BRAND_KIND_CD'] = CODES['BRAND_KIND_CD']  # 상위 브랜드 행 구분(생성 컬럼)은 행 구분 값 목록을 함께 쓴다 (같은 그룹 BRAND_KIND, PC-222 A)
+GROUP_NAME['PARENT_BRAND_KIND_CD'] = 'BRAND_KIND'
 # 그룹별 추가 속성 (ATTR 의미, {코드: [값...]}) — 모두 제안
 ATTRS = {
  'SIZE_SYSTEM_CD': (['값 공통코드 그룹'], {c: [c] for c in ['TOP_SIZE','BOTTOM_SIZE','WAIST_SIZE','SHOE_SIZE','FREE_SIZE']}),
