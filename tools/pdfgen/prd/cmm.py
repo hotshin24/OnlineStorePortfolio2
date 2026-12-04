@@ -49,8 +49,11 @@ PRD_LATE_VALS = [('MEDIA_TYPE', 'SWATCH')]  # 기존 그룹에 나중에 더한 
 # 회원이 V8 블록을 더하면 이 블록(그룹 1201~, 값 101121~) 뒤에서 받는다 (cmm/cmm.py PRD_LATE2_FIRST_G·PRD_LATE2_FIRST_C)
 PRD_LATE2 = ['COMPONENT_ROLE', 'BREAKDOWN_LABEL_ACTION', 'REPACK_LABEL_ACTION']
 PRD_LATE2_VALS = [('PRICE_CHANGE_REASON', 'EXTRA_PRICE_CHANGE')]
+# 같은 블록에서 위 값 뒤에 이어 받는 그룹 (2026-12-04 PC-167~PC-178 A, 미디어 종류·검수·중지·계보, 외부 게시 건): 그룹 1204~, 값 101135~. 위 두 목록 뒤에 붙여 기존 ID를 밀지 않는다.
+PRD_LATE3 = ['MEDIA_KIND', 'MEDIA_FILE_REVIEW_STATUS', 'MEDIA_USAGE_STOP_REASON', 'MEDIA_DERIVATIVE_TYPE',
+             'MEDIA_USAGE_PURPOSE', 'MEDIA_USAGE_CHANNEL', 'MEDIA_USAGE_PLACEMENT', 'MEDIA_USAGE_STATUS', 'MEDIA_TAKEDOWN_REASON']
 for x in G:
-    if x[0] in PRD_LATE or x[0] in PRD_LATE2: continue
+    if x[0] in PRD_LATE or x[0] in PRD_LATE2 or x[0] in PRD_LATE3: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
@@ -73,6 +76,9 @@ for gc0 in PRD_LATE2:
     for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
 for gc0, v0 in PRD_LATE2_VALS:
     CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
+for gc0 in PRD_LATE3:
+    x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
+    for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
 
@@ -95,7 +101,7 @@ CONFIRM = [
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-166, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-180, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -142,4 +148,4 @@ ids = {gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals}} f
 for gname, _ in REUSED: ids[gname] = MBR_IDS[gname]
 json.dump({'groups': ids, 'col_group': {col: (REUSE.get(col) or GROUP_NAME.get(col, col[:-3])) for col in CODES}},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_prd.json'), 'w'), ensure_ascii=False)
-print('groups', len(G), 'values', LC - C0 + 1 + NLATE, 'gid', G0, LG, 'cid', C0, LC, 'late', {k: GID[k] for k in PRD_LATE + PRD_LATE2}, {k: CODEID[k] for k in PRD_LATE_VALS + PRD_LATE2_VALS})
+print('groups', len(G), 'values', LC - C0 + 1 + NLATE, 'gid', G0, LG, 'cid', C0, LC, 'late', {k: GID[k] for k in PRD_LATE + PRD_LATE2 + PRD_LATE3}, {k: CODEID[k] for k in PRD_LATE_VALS + PRD_LATE2_VALS})

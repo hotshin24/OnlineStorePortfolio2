@@ -500,26 +500,136 @@ table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage
  idx=['IX `IX_PRD_STYLE_FABRIC_FABRIC_ID` (원단별 스타일 조회)'])
 
 table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and Video Media',
- desc='스타일 단위 미디어. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 `DETAIL` (12 C).',
- basis='11 C, 12 C, 44 B, PC-134 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (설정). 파일 원본은 6개월 안에 지우지 않는다 (상품 결정 44 B)', part='없음', keep='-', ldel=True,
+ desc=('스타일 단위 미디어 파일 1개 = 1행. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 `DETAIL` (12 C). '
+       '파일 종류(이미지·영상)는 `MEDIA_KIND_CD`, 쇼핑몰 배치 역할은 `MEDIA_TYPE_CD`이고 유형이 NULL이면 쇼핑몰에 놓지 않는 광고·SNS 전용 파일이다 (PC-167 A, 상품 결정 11 C 변경). '
+       '파일 컬럼은 등록 뒤 고치지 않고, 파일을 바꾸면 교체 대상을 채운 새 행을 만든다 (PC-171 A). 쇼핑몰 밖 게시 건은 `PRD_STYLE_MEDIA_USAGE` (PC-176 A).'),
+ basis='11 C, 12 C, 44 B, PC-134 A, PC-167~PC-176 A, PC-179 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete=('논리 삭제 (설정). 다시 쓸 수 있는 중지는 `USAGE_STOPPED_AT`, 다시 쓰지 않으면 논리 삭제 (PC-173 A). 파일 원본과 행의 물리 삭제는 최소 보존 일시(`FILE_RETAIN_UNTIL_AT`)가 지났고 진행 중 게시 건이 없을 때만 한다. '
+         '편집본·교체본이 가리키는 원천 행은 물리 삭제하지 않는다 (상품 결정 44 B를 외부 게시까지 넓힘, PC-179 A)'), part='없음',
+ keep='쇼핑몰 표시 종료와 외부 게시 실제 내림 중 늦은 시각 + 6개월 (`FILE_RETAIN_UNTIL_AT`, 전자상거래법 시행령 6조 1항 1호, PC-179 A)', ldel=True,
  cols=[
  ('식별', [
   ('STYLE_MEDIA_ID','스타일 미디어 고유 식별 번호','Style Media Unique Identifier',ID,'N','','PK',''),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE'),
   fk('STYLE_COLOR_ID','컬러 식별 번호 (NULL = 공통)','Style Color Identifier','PRD_STYLE_COLOR',null='Y',desc='같은 스타일의 컬러여야 한다 (애플리케이션 검증).'),
-  ('MEDIA_TYPE_CD','미디어 유형 코드','Media Type Code','VARCHAR(20)','N','','CK (값 목록)','컬러칩 이미지(`SWATCH`)는 컬러 FK가 있어야 하고(CHECK), 삭제되지 않은 행이 컬러당 1개다(함수 UK). 옵션 컬러칩은 이 이미지 → 컬러의 스타일별 HEX → 컬러 마스터 HEX 순으로 쓴다 (PC-134 A).'),
+  ('MEDIA_KIND_CD','미디어 파일 종류 코드','Media File Kind Code','VARCHAR(20)','N','','CK (값 목록)','이미지·영상. 쇼핑몰 배치(`MEDIA_TYPE_CD`)와 따로 고른다. 영상이면 재생 시간이 필수다(CHECK) (PC-167 A).'),
+  ('MEDIA_TITLE_NM','미디어 관리 제목','Media Management Title','VARCHAR(100)','N','','','관리자 검색·선택용 이름. 고객에게 보이지 않는다(고객용은 대체 텍스트). 예: "블랙 코트 세로 광고 문구 포함" (PC-169 A).'),
  ]),
- ('파일', [
-  ('MEDIA_URL','미디어 파일 경로','Media File Path','VARCHAR(500)','N','','','저장소 상대 경로.'),
+ ('쇼핑몰 배치', [
+  ('MEDIA_TYPE_CD','미디어 유형 코드 (쇼핑몰 배치 역할)','Media Type Code for Mall Placement','VARCHAR(20)','Y','','CK (값 목록)','쇼핑몰 상품 화면의 자리. NULL이면 쇼핑몰에 놓지 않는 광고·SNS 전용 파일이다 (PC-167 A). 상세 영상 자리(`VIDEO_GALLERY`)는 종류가 영상이어야 한다(CHECK). '
+     '컬러칩 이미지(`SWATCH`)는 컬러 FK가 있어야 하고(CHECK), 삭제되지 않은 행이 컬러당 1개다(함수 UK). 옵션 컬러칩은 이 이미지 → 컬러의 스타일별 HEX → 컬러 마스터 HEX 순으로 쓴다 (PC-134 A).'),
+  ('MALL_DISPLAY_CHANNEL_CD','쇼핑몰 노출 채널 코드 (NULL = 모든 채널)','Mall Display Channel Code','VARCHAR(20)','Y','','CK (값 목록)','모바일 전용 세로 상세 컷처럼 한 채널에서만 보일 때. 유형이 NULL이면 채울 수 없다(CHECK). '
+     '회원 `SALES_CHANNEL`(선행 10, 소유 `CMM`) 값 목록을 재사용하므로 그 그룹 값이 바뀌면 이 값 목록 CK를 함께 고친다 (PC-176 A).'),
   ('ALTERNATIVE_TEXT_CN','대체 텍스트','Alternative Text Content','VARCHAR(167)','Y','','','이미지형 상세는 필수 (애플리케이션 검증, 상품 결정 12 C).'),
-  ('VIDEO_PLAY_SECOND_VAL','영상 재생 시간 (초)','Video Play Time in Seconds','INT','Y','','CK (> 0)','영상만.'),
-  ('VIDEO_THUMBNAIL_URL','영상 썸네일 경로','Video Thumbnail Path','VARCHAR(500)','Y','','','영상만.'),
   sort_sn('미디어', 'Media'),
  ]),
+ ('파일', [
+  ('MEDIA_URL','미디어 파일 경로','Media File Path','VARCHAR(500)','N','','','저장소 상대 경로. 등록 뒤 고치지 않는다(애플리케이션 검사). 파일을 바꾸면 새 행 (PC-171 A).'),
+  ('VIDEO_THUMBNAIL_URL','영상 썸네일 경로','Video Thumbnail Path','VARCHAR(500)','Y','','','영상만 (종류가 이미지이면 NULL, CHECK).'),
+  ('ORIGINAL_FILE_NM','업로드 원래 파일명','Original Uploaded File Name','VARCHAR(255)','Y','','','촬영팀 파일과 대조용. 고객에게 보이지 않는다. 시스템 생성본·원래 이름 없는 이관본은 NULL (PC-168 A).'),
+  ('MIME_TYPE_VAL','미디어 파일 MIME 유형','Media File MIME Type','VARCHAR(100)','Y','','','파일 내용을 판독한 실제 형식(확장자가 `.jpg`여도 WebP면 `image/webp`). 판독 전·실패면 NULL (PC-168 A).'),
+  ('FILE_BYTE_SIZE_VAL','미디어 파일 크기 (바이트)','Media File Size in Bytes','BIGINT','Y','','CK (> 0)','저장 확정 때 기록. 저장 전은 NULL (PC-168 A).'),
+  ('FILE_SHA256_HASH','미디어 파일 SHA-256 해시','Media File SHA-256 Hash','BINARY(32)','Y','','','파일 내용 해시. 이름만 바꾼 같은 파일 찾기, 게시 때 파일과 지금 파일이 같은지 확인. 같은 파일을 다른 스타일에 일부러 쓸 수 있어 UK가 아니라 일반 인덱스 (PC-168 A).'),
+  ('PIXEL_WIDTH_VAL','미디어 가로 픽셀 수','Media Pixel Width','INT','Y','','CK (> 0)','판독 전·실패면 NULL. 세로 픽셀과 함께 NULL이거나 함께 값(CHECK) (PC-168 A).'),
+  ('PIXEL_HEIGHT_VAL','미디어 세로 픽셀 수','Media Pixel Height','INT','Y','','CK (> 0)','피드 1080×1350과 스토리 1080×1920을 구분한다 (PC-168 A).'),
+  ('STORAGE_OBJECT_VERSION_VAL','저장소 파일 버전 값','Storage Object Version Value','VARCHAR(128)','Y','','','버전 관리 저장소를 쓸 때 저장 성공 때 기록. 파일마다 고유 경로를 쓰면 NULL (PC-168 A).'),
+  ('CAPTURED_AT','원본 촬영 일시','Original Captured At',TS,'Y','','','확인될 때만. 지난 시즌 촬영본과 재촬영본을 구분한다 (PC-169 A).'),
+ ]),
+ ('검수·사용 상태', [
+  ('FILE_REVIEW_STATUS_CD','미디어 파일 검수 상태 코드','Media File Review Status Code','VARCHAR(20)','N',"'PENDING'",'CK (값 목록)','등록 때 대기. 쇼핑몰 노출과 게시 건 생성은 통과(`PASSED`)만 한다(애플리케이션 검사). 반려된 파일은 교체본(새 행)으로 다시 올리므로 한 행이 통과 ↔ 반려를 오가지 않는다 (PC-172 A).'),
+  ('FILE_REVIEWED_AT','미디어 파일 최종 검수 일시','Media File Reviewed At',TS,'Y','','','대기가 아니면 필수(CHECK) (PC-172 A).'),
+  ('FILE_REVIEWED_BY_ADMIN_ID','미디어 파일 검수 관리자 식별 번호','Media File Reviewing Administrator Identifier',ID,'Y','',f'FK → {ADM}','관리자가 통과·반려를 확정했을 때. 자동 검수만이면 NULL. 값이 있으면 대기가 아니다(CHECK) (PC-172 A).'),
+  ('FILE_REVIEW_FAILURE_CN','미디어 파일 검수 반려 사유','Media File Review Failure Reason Content','VARCHAR(334)','Y','','','반려(`FAILED`)이면 필수, 아니면 NULL(CHECK). 예: "네이비 상품에 블랙 착용 사진 등록" (PC-172 A).'),
+  ('USAGE_STOPPED_AT','미디어 전체 사용 중지 일시','Media Usage Stopped At',TS,'Y','','','쇼핑몰·외부 게시를 모두 내릴 때. 다시 쓸 수 있으면 해제하며 NULL로 되돌린다(다시 쓰지 않으면 논리 삭제). 중지하면 진행 중 게시 건을 내림 요청으로 바꾸고 파생 파일(원천이 이 행)도 함께 본다. 중지·해제 사실은 공용 변경 로그 (16 B, PC-173 A).'),
+  ('USAGE_STOP_REASON_CD','미디어 전체 사용 중지 사유 코드','Media Usage Stop Reason Code','VARCHAR(30)','Y','','CK (값 목록)','중지 일시와 함께 NULL이거나 함께 값(CHECK). 내용 오류는 교체, 권한 철회는 파생 파일 전체 중지, 파일 결함은 다시 변환 (PC-173 A).'),
+ ]),
+ ('사용 허용·보존', [
+  ('USAGE_ALLOWED_FROM_AT','파일 사용 허용 시작 일시','File Usage Allowed From',TS,'Y','','','NULL = 제한 없음. 캠페인 공개 전 등록한 파일. 게시 건의 시작이 이 뒤인지는 애플리케이션 검사 (PC-174 A).'),
+  ('USAGE_ALLOWED_UNTIL_AT','파일 사용 허용 종료 일시','File Usage Allowed Until',TS,'Y','','','NULL = 제한 없음. 모델 계약 종료 등. 파생 파일의 종료는 원천보다 늦을 수 없다(애플리케이션 검사). 매일 배치가 종료가 지난 파일의 진행 중 게시 건을 내림 요청(사유 `ALLOWED_PERIOD_END`)으로 바꾼다 (PC-174 A).'),
+  ('USAGE_RIGHTS_NOTE_CN','미디어 사용 조건 메모','Media Usage Rights Note Content','VARCHAR(334)','Y','','','예: "유료 광고 불가, 모델 계약 2027-04-30". 게시 때 관리자가 읽는다. 계약 조건의 구조화(사용 조건 버전 테이블)는 계약을 다루는 도메인 설계 때 정한다 (PC-174 A, 정책명세 넘김).'),
+  ('FILE_RETAIN_UNTIL_AT','미디어 파일 최소 보존 일시','Media File Retain Until',TS,'Y','','','쇼핑몰 표시 종료(표시 내용 이력 종료 일시)와 게시 건 실제 내림 일시 중 가장 늦은 시각 + 6개월. 더 늦을 때만 늘린다(애플리케이션). NULL = 아직 보존 기준 없음. '
+     '물리 삭제 배치는 이 값이 지났고 진행 중 게시 건이 없을 때만 지운다. 매일 검증 배치가 표시 이력·게시 건과 대조한다 (PC-179 A, 전자상거래법 시행령 6조 1항 1호).'),
+ ]),
+ ('원천·편집 계보', [
+  fk('SOURCE_STYLE_MEDIA_ID','편집본의 원천 미디어 식별 번호','Source Style Media Identifier','PRD_STYLE_MEDIA',null='Y',desc='이 파일을 편집해 만든 원본. NULL = 독립 원본. 편집 유형과 함께 NULL이거나 함께 값(CHECK). 자기 자신이 아닌지는 애플리케이션 검사 + 매일 검증 배치(`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A) (PC-170 A).'),
+  ('DERIVATIVE_TYPE_CD','미디어 편집 유형 코드','Media Derivative Type Code','VARCHAR(20)','Y','','CK (값 목록)','원천이 있으면 필수 (PC-170 A).'),
+  fk('REPLACES_STYLE_MEDIA_ID','교체 대상 미디어 식별 번호','Replaced Style Media Identifier','PRD_STYLE_MEDIA',null='Y',desc='파일을 바꾸려고 새 행을 만들 때 옛 행 (PC-171 A). NULL = 새 소재. 옛 행은 논리 삭제한다. 자기 자신이 아닌지는 애플리케이션 검사 (PC-170 A).'),
+ ]),
+ ('영상·크롭', [
+  ('VIDEO_PLAY_SECOND_VAL','영상 재생 시간 (초)','Video Play Time in Seconds','INT','Y','','CK (> 0)','종류가 영상이면 필수, 이미지면 NULL (CHECK, PC-167 A).'),
+  ('VIDEO_FRAME_RATE_VAL','영상 초당 프레임 수','Video Frame Rate','DECIMAL(7,3)','Y','','CK (> 0)','영상 분석 뒤. 이미지면 NULL (PC-175 A).'),
+  ('VIDEO_HAS_AUDIO_YN','영상 오디오 트랙 포함 여부','Video Has Audio Track Flag',YN,'Y','','CK (Y/N)','영상 분석 뒤. 자사몰 자동 재생은 N만 쓴다(애플리케이션). 이미지·분석 전은 NULL (PC-175 A).'),
+  ('VIDEO_CAPTION_URL','영상 기본 자막 파일 경로','Video Default Caption File Path','VARCHAR(500)','Y','','','채널별 자막은 게시 건의 `CHANNEL_CAPTION_URL` (PC-175 A).'),
+  ('FOCAL_X_RT','이미지 크롭 기준 가로 위치 비율','Image Crop Focal Point X Ratio','DECIMAL(5,4)','Y','','CK (0~1)','세로 비율과 함께 NULL이거나 함께 값(CHECK). NULL이면 가운데 (PC-175 A).'),
+  ('FOCAL_Y_RT','이미지 크롭 기준 세로 위치 비율','Image Crop Focal Point Y Ratio','DECIMAL(5,4)','Y','','CK (0~1)','(PC-175 A)'),
+ ]),
  ],
- check=['`MEDIA_TYPE_CD = \'VIDEO\'` ⇔ `VIDEO_PLAY_SECOND_VAL` NOT NULL', '`MEDIA_TYPE_CD = \'SWATCH\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-134 A)'],
+ check=['`MEDIA_KIND_CD = \'VIDEO\'` ⇔ `VIDEO_PLAY_SECOND_VAL` NOT NULL (PC-167 A, 유형 기준에서 종류 기준으로)',
+        '`MEDIA_KIND_CD = \'IMAGE\'`이면 `VIDEO_THUMBNAIL_URL`, `VIDEO_FRAME_RATE_VAL`, `VIDEO_HAS_AUDIO_YN`, `VIDEO_CAPTION_URL` 모두 NULL (PC-175 A)',
+        '`MEDIA_TYPE_CD` NOT NULL이면 (`MEDIA_TYPE_CD = \'VIDEO_GALLERY\'`) = (`MEDIA_KIND_CD = \'VIDEO\'`). 유형이 NULL이면 통과 (PC-167 A)',
+        '`MEDIA_TYPE_CD = \'SWATCH\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-134 A)',
+        '`MALL_DISPLAY_CHANNEL_CD` NOT NULL이면 `MEDIA_TYPE_CD` NOT NULL (PC-176 A)',
+        '`PIXEL_WIDTH_VAL`과 `PIXEL_HEIGHT_VAL`은 함께 NULL이거나 함께 NOT NULL (PC-168 A)',
+        '`FILE_REVIEW_STATUS_CD = \'PENDING\'` ⇔ `FILE_REVIEWED_AT` IS NULL, `FILE_REVIEWED_BY_ADMIN_ID` NOT NULL이면 `FILE_REVIEW_STATUS_CD <> \'PENDING\'` (PC-172 A)',
+        '`FILE_REVIEW_STATUS_CD = \'FAILED\'` ⇔ `FILE_REVIEW_FAILURE_CN` NOT NULL (PC-172 A)',
+        '`USAGE_STOPPED_AT`과 `USAGE_STOP_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-173 A)',
+        '`USAGE_ALLOWED_FROM_AT`과 `USAGE_ALLOWED_UNTIL_AT`이 모두 NOT NULL이면 시작 < 종료. 한쪽이라도 NULL이면 통과 (PC-174 A)',
+        '`SOURCE_STYLE_MEDIA_ID`와 `DERIVATIVE_TYPE_CD`는 함께 NULL이거나 함께 NOT NULL (PC-170 A)',
+        '`FOCAL_X_RT`와 `FOCAL_Y_RT`는 함께 NULL이거나 함께 NOT NULL (PC-175 A)'],
  idx=['IX `IX_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID_SORT_SN` (상세 조회)',
-      'UK `UK_PRD_STYLE_MEDIA_SWATCH_STYLE_COLOR_ID` 함수 UK `UNIQUE ((CASE WHEN MEDIA_TYPE_CD = \'SWATCH\' AND DELETED_AT IS NULL THEN STYLE_COLOR_ID END))` (삭제되지 않은 컬러칩 이미지는 컬러당 1개, 바꿀 때는 옛 행을 논리 삭제, PC-134 A)'])
+      'UK `UK_PRD_STYLE_MEDIA_SWATCH_STYLE_COLOR_ID` 함수 UK `UNIQUE ((CASE WHEN MEDIA_TYPE_CD = \'SWATCH\' AND DELETED_AT IS NULL THEN STYLE_COLOR_ID END))` (삭제되지 않은 컬러칩 이미지는 컬러당 1개, 바꿀 때는 옛 행을 논리 삭제, PC-134 A)',
+      'IX `IX_PRD_STYLE_MEDIA_FILE_SHA256_HASH` (같은 파일 찾기, PC-168 A)',
+      'IX `IX_PRD_STYLE_MEDIA_SOURCE_STYLE_MEDIA_ID` (FK, 파생 파일 찾기, PC-170 A)', 'IX `IX_PRD_STYLE_MEDIA_REPLACES_STYLE_MEDIA_ID` (FK, PC-170 A)',
+      'IX `IX_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_ID` (FK, PC-172 A)', 'IX `IX_PRD_STYLE_MEDIA_FILE_RETAIN_UNTIL_AT` (물리 삭제 배치, PC-179 A)'])
+
+table(t='PRD_STYLE_MEDIA_USAGE', ko='스타일 미디어 외부 게시 건 (광고·SNS·알림·외부 매체)', en='Style Media External Usage Posting',
+ desc=('쇼핑몰 밖 게시 1건 = 1행 (PC-176 A). 같은 파일을 다시 게시하면 새 행이고, 광고만 먼저 내리는 것처럼 게시 건마다 따로 내린다. 쇼핑몰 배치는 미디어 행의 유형·노출 채널·정렬 순서다. '
+       '게시 문구와 파일은 표시·광고 기록이라 실제 내림 뒤 6개월 보존한다 (전자상거래법 시행령 6조 1항 1호, PC-179 A). 캠페인은 프로모션(`PRM`) 설계 때 FK를 검토하고 지금은 이름 문자열이다 (PC-177 A).'),
+ basis='PC-176 A, PC-177 A, PC-178 A, PC-179 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete='행 단위 삭제: 매일 배치가 실제 내림 후 6개월이 지난 행을 나눠서 DELETE한다. 게시되지 않고 취소된 행은 1년 뒤 (선행 4) (PC-179 A)',
+ part='없음. 미디어 FK를 지키려고 파티션을 두지 않는다. 행이 연 수천 건 수준이라 행 단위 삭제로 충분하다 (MY-7 A 예외, PC-114 B와 같음)',
+ keep='실제 내림 후 6개월 (전자상거래법 시행령 6조 1항 1호)', ldel=False,
+ cols=[
+ ('식별', [
+  ('STYLE_MEDIA_USAGE_ID','스타일 미디어 게시 건 고유 식별 번호','Style Media Usage Unique Identifier',ID,'N','','PK',''),
+  fk('STYLE_MEDIA_ID','스타일 미디어 식별 번호','Style Media Identifier','PRD_STYLE_MEDIA',desc='게시한 파일. 파일을 바꾸면 새 미디어 행이라(PC-171 A) 이 값만으로 그때 게시한 파일이 정확히 남는다. 검수 통과·중지 아님·사용 허용 기간 안인지는 게시 건을 만들 때 애플리케이션이 검사한다.'),
+ ]),
+ ('게시처', [
+  ('USAGE_PURPOSE_CD','게시 용도 코드','Usage Purpose Code','VARCHAR(20)','N','','CK (값 목록)','유료 광고, 자사 SNS, 알림·이메일, 외부 매체·보도 (PC-178 A).'),
+  ('USAGE_CHANNEL_CD','게시 채널 코드','Usage Channel Code','VARCHAR(20)','N','','CK (값 목록)',''),
+  ('PLACEMENT_CD','노출 위치 코드','Placement Code','VARCHAR(20)','N','','CK (값 목록)','피드, 스토리, 릴스, 배너, 검색, 메시지.'),
+  ('CAMPAIGN_NM','캠페인 이름','Campaign Name','VARCHAR(100)','Y','','','예: "26 연말 아우터". 프로모션(`PRM`) 설계 때 캠페인 FK로 바꿀지 검토 (PC-177 A, 정책명세 넘김).'),
+ ]),
+ ('상태·일정', [
+  ('USAGE_STATUS_CD','게시 상태 코드','Usage Status Code','VARCHAR(20)','N',"'PLANNED'",'CK (값 목록)','예정 → 게시 중 → 내림 요청 → 종료, 게시 전 취소 (PC-178 A).'),
+  ('PLANNED_START_AT','게시 예정 시작 일시','Planned Start At',TS,'N','','','파일 사용 허용 기간 안이어야 한다(애플리케이션).'),
+  ('PLANNED_END_AT','게시 예정 종료 일시','Planned End At',TS,'Y','','','NULL = 종료 미정. 매일 배치가 지난 게시 건을 내림 요청(사유 `SCHEDULE_END`)으로 바꾼다.'),
+  ('POSTED_AT','실제 게시 일시','Posted At',TS,'Y','','','게시 중 이후 상태면 필수(CHECK).'),
+  ('TAKEDOWN_REQUESTED_AT','내림 요청 일시','Takedown Requested At',TS,'Y','','','자사가 내리기로 한 시각. 외부 플랫폼에서 실제로 내려간 시각과 다를 수 있다 (PC-178 A).'),
+  ('TAKEN_DOWN_AT','실제 내림 일시','Taken Down At',TS,'Y','','','외부에서 실제로 사라진 시각. 6개월 보존의 기산점이고 미디어 최소 보존 일시를 갱신한다 (PC-179 A).'),
+  ('TAKEDOWN_REASON_CD','내림 사유 코드','Takedown Reason Code','VARCHAR(30)','Y','','CK (값 목록)','정상 종료와 미디어 전체 중지 사유 3개, 사용 기한 만료. 내림 요청이나 실제 내림이 있으면 필수(CHECK).'),
+ ]),
+ ('외부 게시물', [
+  ('EXTERNAL_POST_IDENTIFIER','외부 게시물 식별 값','External Post Identifier','VARCHAR(100)','Y','','UK (채널과 함께)','플랫폼의 게시물·광고 ID. 같은 게시물을 두 번 기록하지 않는다. 게시 전 예정 행은 NULL.'),
+  ('EXTERNAL_POST_URL','외부 게시물 URL','External Post URL','VARCHAR(500)','Y','','',''),
+ ]),
+ ('게시 내용', [
+  ('POST_CAPTION_CN','게시 문구','Post Caption Content','VARCHAR(734)','Y','','','광고 문구·SNS 본문. 파일과 함께 표시·광고 기록이다 (전자상거래법 시행령 6조 1항 1호, PC-178 A).'),
+  ('CHANNEL_CAPTION_URL','채널별 영상 자막 파일 경로','Channel Caption File Path','VARCHAR(500)','Y','','','미디어의 기본 자막과 다를 때만 (PC-175 A).'),
+ ]),
+ ('관리', [
+  ('REGISTERED_BY_ADMIN_ID','게시 건 등록 관리자 식별 번호','Registering Administrator Identifier',ID,'N','',f'FK → {ADM}',''),
+ ]),
+ ],
+ check=['`USAGE_STATUS_CD IN (\'POSTED\', \'TAKEDOWN_REQUESTED\', \'ENDED\')`이면 `POSTED_AT` NOT NULL, `USAGE_STATUS_CD IN (\'PLANNED\', \'CANCELLED\')`이면 `POSTED_AT` IS NULL',
+        '`USAGE_STATUS_CD = \'TAKEDOWN_REQUESTED\'`이면 `TAKEDOWN_REQUESTED_AT` NOT NULL',
+        '`USAGE_STATUS_CD = \'ENDED\'` ⇔ `TAKEN_DOWN_AT` NOT NULL',
+        '`TAKEDOWN_REQUESTED_AT` 또는 `TAKEN_DOWN_AT`이 NOT NULL이면 `TAKEDOWN_REASON_CD` NOT NULL',
+        '`PLANNED_END_AT` IS NULL OR `PLANNED_START_AT < PLANNED_END_AT` (종료가 NULL이면 통과)',
+        '`TAKEN_DOWN_AT` IS NULL OR (`POSTED_AT` IS NOT NULL AND `TAKEN_DOWN_AT >= POSTED_AT`)'],
+ idx=['UK `UK_PRD_STYLE_MEDIA_USAGE_USAGE_CHANNEL_CD_EXT_POST_IDNT` (원래 이름 `UK_PRD_STYLE_MEDIA_USAGE_USAGE_CHANNEL_CD_EXTERNAL_POST_IDENTIFIER`, MY-6 A) (`USAGE_CHANNEL_CD`, `EXTERNAL_POST_IDENTIFIER`) (일반 UK. 게시 전 행은 ID가 NULL이라 MySQL이 UK 비교에서 뺀다, MY-8 A)',
+      'IX `IX_PRD_STYLE_MEDIA_USAGE_STYLE_MEDIA_ID` (FK, 파일별 게시 조회)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_USAGE_STATUS_CD_PLANNED_END_AT` (매일 종료 배치)',
+      'IX `IX_PRD_STYLE_MEDIA_USAGE_TAKEN_DOWN_AT` (보존 기한 삭제 배치)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_REGISTERED_BY_ADMIN_ID` (FK)'])
 
 # =========================================================== 6. 가격·판매 조건
 table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)', en='Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal)',
@@ -865,7 +975,7 @@ table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (
 
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
- ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
+ ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_MEDIA_USAGE', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
  ('가격', ['PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_END_CHANGE']),  # PC-120 A: 종료 변경 행은 요청 뒤
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
  ('표시 기록·집계', ['PRD_DISPLAY_CONTENT_HIST', 'PRD_SALES_DAILY_STAT']),
@@ -913,7 +1023,16 @@ CODES = {
  'CERTIFICATION_TYPE_CD': vals(('SAFETY_CERTIFICATION','안전인증','Safety Certification',''),('SAFETY_CONFIRMATION','안전확인','Safety Confirmation',''),('SUPPLIER_CONFORMITY','공급자적합성확인','Supplier Conformity','')),
  'MEASUREMENT_PART_CD': vals(('TOTAL_LENGTH','총장','Total Length',''),('SHOULDER_WIDTH','어깨너비','Shoulder Width',''),('CHEST_WIDTH','가슴단면','Chest Width',''),('SLEEVE_LENGTH','소매길이','Sleeve Length',''),('WAIST_WIDTH','허리단면','Waist Width',''),('HIP_WIDTH','엉덩이단면','Hip Width',''),('THIGH_WIDTH','허벅지단면','Thigh Width',''),('RISE','밑위','Rise',''),('HEM_WIDTH','밑단단면','Hem Width',''),('FOOT_LENGTH','발길이','Foot Length','신발'),('HEEL_HEIGHT','굽 높이','Heel Height','신발')),
  'PREORDER_SUSPEND_REASON_CD': vals(('INBOUND_DELAY','입고 지연','Inbound Delay','납품일이 밀려 새 날짜가 확정되지 않음'),('QUALITY_CHECK','품질 확인 중','Quality Check','입고분 품질 확인(이염·봉제 불량 의심)이 끝나지 않음'),('OTHER','기타 운영 판단','Other','상세는 `SYS_STATUS_HIST` 사유 상세 (PC-130 A)')),
- 'MEDIA_TYPE_CD': vals(('THUMBNAIL','썸네일','Thumbnail',''),('MAIN','메인','Main',''),('WEARING','착용','Wearing',''),('DETAIL','상세','Detail','이미지형 상세 (상품 결정 12 C)'),('FABRIC_CLOSEUP','소재 확대','Fabric Close-up',''),('VIDEO','영상','Video',''),('SWATCH','컬러칩','Color Swatch','옵션 선택용 원단 패턴 이미지. 컬러당 1개 (PC-134 A)')),
+ 'MEDIA_TYPE_CD': vals(('THUMBNAIL','썸네일','Thumbnail',''),('MAIN','메인','Main',''),('WEARING','착용','Wearing',''),('DETAIL','상세','Detail','이미지형 상세 (상품 결정 12 C)'),('FABRIC_CLOSEUP','소재 확대','Fabric Close-up',''),('VIDEO_GALLERY','상세 영상','Video Gallery','쇼핑몰 상세의 영상 자리. 종류가 영상이어야 한다 (PC-167 A, 전에는 값 `VIDEO`)'),('SWATCH','컬러칩','Color Swatch','옵션 선택용 원단 패턴 이미지. 컬러당 1개 (PC-134 A)')),
+ 'MEDIA_KIND_CD': vals(('IMAGE','이미지','Image',''),('VIDEO','영상','Video','재생 시간 필수')),  # PC-167 A
+ 'FILE_REVIEW_STATUS_CD': vals(('PENDING','검수 대기','Pending',''),('PASSED','검수 통과','Passed','쇼핑몰 노출·게시 건 생성 가능'),('FAILED','검수 반려','Failed','반려 사유 필수. 교체본은 새 행')),  # PC-172 A
+ 'USAGE_STOP_REASON_CD': vals(('WRONG_CONTENT','내용 오류','Wrong Content','잘못된 가격 문구·다른 상품 사진. 교체본으로'),('RIGHTS_WITHDRAWN','사용 권한 철회','Rights Withdrawn','모델·제휴 조건 변경. 파생 파일도 함께 중지'),('FILE_DEFECT','파일 결함','File Defect','재생 깨짐 등. 다시 변환')),  # PC-173 A
+ 'DERIVATIVE_TYPE_CD': vals(('CROP','영역 자르기','Crop','세로 스토리 컷 등'),('RESIZE','크기 조정','Resize','목록용 축소본'),('TRANSCODE','영상 변환','Transcode','무음 변환본 등'),('GRAPHIC_EDIT','그래픽 편집','Graphic Edit','할인 문구 삽입 등')),  # PC-170 A
+ 'USAGE_PURPOSE_CD': vals(('PAID_AD','유료 광고','Paid Advertisement',''),('OWNED_SNS','자사 SNS 게시','Owned SNS Post',''),('CRM_MESSAGE','알림·이메일','CRM Message','알림톡·이메일 본문 이미지'),('EXTERNAL_MEDIA','외부 매체·보도','External Media','')),  # PC-178 A
+ 'USAGE_CHANNEL_CD': vals(('INSTAGRAM','인스타그램','Instagram',''),('YOUTUBE','유튜브','YouTube',''),('KAKAO','카카오','Kakao',''),('NAVER','네이버','Naver',''),('META_ADS','메타 광고','Meta Ads',''),('GOOGLE_ADS','구글 광고','Google Ads',''),('OTHER','기타','Other','')),  # PC-178 A
+ 'PLACEMENT_CD': vals(('FEED','피드','Feed',''),('STORY','스토리','Story',''),('REELS','릴스·쇼츠','Reels & Shorts',''),('BANNER','배너','Banner',''),('SEARCH','검색','Search',''),('MESSAGE','메시지','Message','')),  # PC-178 A
+ 'USAGE_STATUS_CD': vals(('PLANNED','게시 예정','Planned',''),('POSTED','게시 중','Posted',''),('TAKEDOWN_REQUESTED','내림 요청','Takedown Requested','자사는 내리기로 했고 외부 반영 대기'),('ENDED','종료','Ended','실제 내림 일시 필수'),('CANCELLED','취소','Cancelled','게시 전 취소')),  # PC-178 A
+ 'TAKEDOWN_REASON_CD': vals(('SCHEDULE_END','예정 종료','Schedule End',''),('WRONG_CONTENT','내용 오류','Wrong Content',''),('RIGHTS_WITHDRAWN','사용 권한 철회','Rights Withdrawn',''),('FILE_DEFECT','파일 결함','File Defect',''),('ALLOWED_PERIOD_END','사용 기한 만료','Allowed Period End','파일 사용 허용 종료 일시가 지남')),  # PC-178 A
  'PRICE_CHANGE_REASON_CD': vals(('INITIAL','최초 등록','Initial',''),('MARKDOWN','마크다운','Markdown','시즌오프 등'),('PRICE_INCREASE','가격 인상','Price Increase','정가·판매가'),('LIST_PRICE_DECREASE','정가 인하','List Price Decrease','정가 행. 할인(마크다운)과 구분 (PC-60 재확인 A)'),('RESTORE','이전 가격 복귀','Restore',''),('CORRECTION','오류 정정','Correction',''),('EXTRA_PRICE_CHANGE','SKU 추가 금액 변경','SKU Extra Price Change','SKU 추가 금액 행에만 (CHECK). 올림·내림 모두 쓰고 방향은 이전 행 금액과 비교해 안다 (PC-165 A)')),
  'COMPONENT_ROLE_CD': vals(('TOP','상의','Top',''),('BOTTOM','하의','Bottom',''),('OUTER','아우터','Outer',''),('INNER','이너','Inner','레이어드 세트의 안에 입는 옷'),('ONE_PIECE','원피스','One Piece',''),('ACCESSORY','부속품','Accessory','벨트, 파우치 등'),('OTHER','기타','Other','')),  # PC-153 A
  'BREAKDOWN_LABEL_ACTION_CD': vals(('KEEP_LABEL','기존 라벨 유지','Keep Label','낱개 행택이 이미 달려 있음'),('APPLY_UNIT_LABEL','낱개 라벨 새로 부착','Apply Unit Label','세트 봉투에만 바코드가 있을 때. 위치는 부착 위치 컬럼'),('REPLACE_LABEL','라벨 교체','Replace Label','세트용 라벨을 떼고 낱개 라벨을 붙임')),  # PC-159 A
@@ -924,9 +1043,11 @@ CODES = {
  'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B). SKU별 출고 예정일이면 `SKU_ID`를 채운다 (PC-142 A)')),
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
-REUSE = {'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
+REUSE = {'MALL_DISPLAY_CHANNEL_CD': 'SALES_CHANNEL', 'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
 # 새 그룹 이름 (컬럼 → CMM_CODE_GROUP 코드). 지정이 없으면 컬럼 이름에서 `_CD`를 뺀 이름.
-GROUP_NAME = {'THICKNESS_CD': 'THICKNESS', 'STRETCH_CD': 'STRETCH', 'SALE_STATUS_CD': 'PRODUCT_SALE_STATUS'}
+GROUP_NAME = {'DERIVATIVE_TYPE_CD': 'MEDIA_DERIVATIVE_TYPE', 'FILE_REVIEW_STATUS_CD': 'MEDIA_FILE_REVIEW_STATUS', 'USAGE_STOP_REASON_CD': 'MEDIA_USAGE_STOP_REASON',  # PC-170~PC-178 A
+              'USAGE_PURPOSE_CD': 'MEDIA_USAGE_PURPOSE', 'USAGE_CHANNEL_CD': 'MEDIA_USAGE_CHANNEL', 'PLACEMENT_CD': 'MEDIA_USAGE_PLACEMENT', 'USAGE_STATUS_CD': 'MEDIA_USAGE_STATUS', 'TAKEDOWN_REASON_CD': 'MEDIA_TAKEDOWN_REASON',
+              'THICKNESS_CD': 'THICKNESS', 'STRETCH_CD': 'STRETCH', 'SALE_STATUS_CD': 'PRODUCT_SALE_STATUS'}
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
@@ -1018,6 +1139,7 @@ CONFIRM = [
 # 회원 도메인 그룹 값 (재사용). 코드 ID는 회원 code_ids.json에서 읽는다.
 REUSE_VALS = {
  'STYLE_MOOD': vals(('MINIMAL','미니멀','Minimal',''),('CASUAL','캐주얼','Casual',''),('STREET','스트릿','Street',''),('OFFICE','오피스','Office',''),('CLASSIC','클래식','Classic',''),('SPORTY','스포티','Sporty','')),  # 회원 그룹, PC-99 A로 6개 확정
+ 'SALES_CHANNEL': vals(('PC','PC','PC',''),('MOBILE_WEB','모바일 웹','Mobile Web',''),('APP','앱','App','')),  # 회원·공통 그룹 (선행 10, 소유 CMM), PC-176 A
  'FIT': vals(('TOP_SLIM','상의 슬림','Top Slim','ATTR1 부위 TOP'),('TOP_REGULAR','상의 레귤러','Top Regular',''),('TOP_OVERSIZED','상의 오버','Top Oversized',''),
              ('BOTTOM_SLIM','하의 슬림','Bottom Slim','ATTR1 부위 BOTTOM'),('BOTTOM_REGULAR','하의 레귤러','Bottom Regular',''),('BOTTOM_WIDE','하의 와이드','Bottom Wide','')),
 }

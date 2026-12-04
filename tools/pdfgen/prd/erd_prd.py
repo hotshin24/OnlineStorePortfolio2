@@ -76,7 +76,7 @@ POS = {
     'PRD_STYLE': (1100, 560, 340, 90), 'PRD_STYLE_CONTENT': (1110, 380, 280, SH), 'PRD_STYLE_COLOR': (1120, 860, SW, SH), 'PRD_SKU': (1120, 1120, SW, SH), 'PRD_SET_COMPONENT': (1120, 1300, SW, SH),
     'PRD_BRAND': (450, 380, SW, SH), 'PRD_SEASON': (450, 520, SW, SH), 'PRD_CATEGORY': (450, 660, SW, SH), 'PRD_COLOR': (450, 860, SW, SH),
     'PRD_STYLE_FABRIC': (1850, 180, SW, SH), 'PRD_STYLE_FUNCTIONAL_CLAIM': (1850, 320, SW, SH), 'PRD_PRICE_HIST': (1850, 460, SW, SH), 'PRD_PRICE_CHANGE_REQUEST': (2550, 460, SW, SH), 'PRD_PRICE_END_CHANGE': (2550, 640, SW, SH),
-    'PRD_STYLE_RELATION': (1850, 600, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (1850, 740, SW, SH), 'PRD_STYLE_MEDIA': (1850, 900, SW, SH),
+    'PRD_STYLE_RELATION': (1850, 600, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (1850, 740, SW, SH), 'PRD_STYLE_MEDIA': (1850, 900, SW, SH), 'PRD_STYLE_MEDIA_USAGE': (2550, 1000, SW, SH),
     'PRD_FABRIC': (2450, 180, SW, SH), 'PRD_SALES_DAILY_STAT': (1850, 1120, SW, SH), 'PRD_SEARCH_INDEX_OUTBOX': (1850, 1300, SW, 70),
     'ADM_USER': (2550, 320, SW, SH), 'MBR_PREFERENCE': (-150, 660, SW, SH),
     'MBR_WISHLIST_ITEM': (450, 1010, SW, SH), 'MBR_RECENTLY_VIEWED_ITEM': (450, 1150, SW, SH),
@@ -96,12 +96,15 @@ ROUTE = {
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
     ('PRD_PRICE_HIST', 'PRD_STYLE_COLOR'): ([], '', (0.5, 0)),
     ('PRD_SET_COMPONENT', 'ADM_USER'): ([(1360, 1420), (2450, 1420), (2450, 369)], 'exitX=0.8;exitY=1;entryX=0;entryY=0.85;', (0.6, 0)),  # PC-154 A: 구성 확인 관리자, 미디어 열과 아웃박스 아래 통로로 (2026-12-04)
+    ('PRD_STYLE_MEDIA', 'ADM_USER'): ([(2500, 912), (2500, 337)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.3;', (0.6, 0)),  # PC-172 A: 미디어 검수 관리자 (2026-12-04)
+    ('PRD_STYLE_MEDIA_USAGE', 'ADM_USER'): ([(2890, 1029), (2890, 366)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.8;', (0.6, 0)),  # PC-178 A: 게시 건 등록 관리자 (2026-12-04)
     ('MBR_WISHLIST_ITEM', 'PRD_PRICE_HIST'): ([(1650, 1027), (1650, 500)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.69;', (0, 0)),  # 회원 C-214 A: 찜 당시 가격 이력, 가운데 열을 피해 오른쪽 통로로 (2026-12-02)
 }
 # 자기 참조 고리: 테이블 → (꺾는 점, 나가고 들어가는 위치)
 SELF = {
     'PRD_STYLE': ([(1134, 710), (1202, 710)], 'exitX=0.1;exitY=1;entryX=0.3;entryY=1;'),
     'PRD_PRICE_HIST': ([(1940, 425), (2060, 425)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
+    'PRD_STYLE_MEDIA': ([(1940, 870), (2060, 870)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),  # PC-170 A 원천·교체 대상
 }
 
 def summary_cells():

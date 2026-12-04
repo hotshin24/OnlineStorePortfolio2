@@ -13,7 +13,9 @@ SCENARIO = [
  '③ 박서연(임직원, SILVER, 네이버 가입).',
  '상품: 브랜드 1(모노웨이브), 시즌 26FW, 스타일 2개(울 블렌드 싱글 코트 359,000원 / 캐시미어 라운드 니트 정가 129,000원 → '
  '판매가 109,000원 1차 할인), 컬러 3, SKU 5. '
- '세트 풀기(PC-105~PC-109): 코튼 파자마 세트 69,000원(스타일 3, SKU 6)은 낱개 상의 39,000원(SKU 7)·하의 29,000원(SKU 8)으로 풀린다(세트 구성 2행). 주문 행은 없고 재고 풀기·되묶기 행은 재고 절에 있다.',
+ '세트 풀기(PC-105~PC-109): 코튼 파자마 세트 69,000원(스타일 3, SKU 6)은 낱개 상의 39,000원(SKU 7)·하의 29,000원(SKU 8)으로 풀린다(세트 구성 2행). 주문 행은 없고 재고 풀기·되묶기 행은 재고 절에 있다.'
+ ' 미디어(PC-167~PC-180): 블랙 코트 정면 원본(미디어 1)에서 모바일 세로 상세 컷 6, 연말 광고 배너 7(12-20 09:00 가격 문구 오류로 전체 사용 중지·논리 삭제, 최소 보존 2027-06-20), 교체본 8, 인스타그램 세로 컷 9(모델 계약 2027-04-30까지)를 만들었다. '
+ '외부 게시 건 4행: 배너 7 메타 광고 12-20 09:12 실제 내림, 교체본 8 메타 광고 게시 중, 세로 컷 9 인스타그램 12-03~12-10 게시 뒤 재게시. 미디어 10은 검수 반려(네이비 니트에 블랙 사진).',
  '주문 1 (김지은): 코트 + 니트 468,000원, 쿠폰 20,000원·적립금 5,000원 사용, 결제 443,000원. '
  '첫 결제 시도는 카드 한도 초과로 실패(결제 1), 두 번째 신한카드 3개월 할부 승인(결제 2). 코트는 구매 확정, 니트는 반품 → 부분 취소 109,000원.',
  '주문 2 (비회원): 니트 109,000원, 가상계좌 입금 → 승인, 소득공제 현금영수증 발급, 배송 중. 비회원 조회 비밀번호 1번 틀림.',
@@ -353,7 +355,7 @@ R['PRD_SKU'] = [
 ]
 R['PRD_STYLE_MEDIA'] = [
  dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_TYPE_CD='THUMBNAIL', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_thumb.jpg', ALTERNATIVE_TEXT_CN='블랙 싱글 코트 정면', SORT_SN=1),
- dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_TYPE_CD='VIDEO', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_walk.mp4', VIDEO_PLAY_SECOND_VAL=15,
+ dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_TYPE_CD='VIDEO_GALLERY', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_walk.mp4', VIDEO_PLAY_SECOND_VAL=15,
       VIDEO_THUMBNAIL_URL='https://cdn.example.com/p/MW26FWCT001/bk_walk.jpg', SORT_SN=2),
  dict(STYLE_ID=2, STYLE_COLOR_ID=3, MEDIA_TYPE_CD='THUMBNAIL', MEDIA_URL='https://cdn.example.com/p/MW26FWKN002/nv_thumb.jpg', SORT_SN=1),
 ]
@@ -415,6 +417,59 @@ R['PRD_FABRIC'] += [dict(FABRIC_CD='CT100', FABRIC_NM='면 100 저지', COMPOSIT
 # 하의 미리보기는 세트 스타일의 밴딩 확대 컷 (스타일 미디어 5, PC-158 A)
 R['PRD_STYLE_MEDIA'].append(dict(STYLE_ID=3, STYLE_COLOR_ID=4, MEDIA_TYPE_CD='DETAIL', MEDIA_URL='https://cdn.example.com/p/MW26FWPJ001/nv_pants_band.jpg',
                                  ALTERNATIVE_TEXT_CN='파자마 세트 하의 밴딩 확대', SORT_SN=1))
+# 미디어 보강 사례 (PC-167~PC-180 A, PC-180 A): 기존 5행에 종류·관리 제목·검수·파일 정보. 검수 관리자 9 (PC-172 A)
+_mrev = dict(FILE_REVIEW_STATUS_CD='PASSED', FILE_REVIEWED_AT='2026-08-28 15:00:00', FILE_REVIEWED_BY_ADMIN_ID=9)
+for _i, _u in enumerate([
+    dict(MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='블랙 코트 정면 원본', ORIGINAL_FILE_NM='coat_bk_front_final.jpg', MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=5242880,
+         FILE_SHA256_HASH='SHA256(bk_thumb.jpg)', PIXEL_WIDTH_VAL=3000, PIXEL_HEIGHT_VAL=3750, CAPTURED_AT='2026-08-12 14:00:00', FOCAL_X_RT=0.5, FOCAL_Y_RT=0.38),
+    dict(MEDIA_KIND_CD='VIDEO', MEDIA_TITLE_NM='블랙 코트 워킹 영상 무음', ORIGINAL_FILE_NM='coat_bk_walk.mov', MIME_TYPE_VAL='video/mp4', FILE_BYTE_SIZE_VAL=18874368,
+         FILE_SHA256_HASH='SHA256(bk_walk.mp4)', PIXEL_WIDTH_VAL=1080, PIXEL_HEIGHT_VAL=1350, VIDEO_FRAME_RATE_VAL=29.97, VIDEO_HAS_AUDIO_YN='N'),
+    dict(MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='네이비 니트 정면 원본', MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=4194304, FILE_SHA256_HASH='SHA256(nv_thumb.jpg)',
+         PIXEL_WIDTH_VAL=3000, PIXEL_HEIGHT_VAL=3750),
+    dict(MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='블랙 멜톤 컬러칩', MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=81920, FILE_SHA256_HASH='SHA256(bk_swatch.jpg)',
+         PIXEL_WIDTH_VAL=200, PIXEL_HEIGHT_VAL=200),
+    dict(MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='파자마 세트 하의 밴딩 확대', MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=2097152, FILE_SHA256_HASH='SHA256(nv_pants_band.jpg)',
+         PIXEL_WIDTH_VAL=2000, PIXEL_HEIGHT_VAL=2000)]):
+    R['PRD_STYLE_MEDIA'][_i].update(_u, **_mrev)
+# 블랙 코트 파생 파일 4행 (미디어 6~9): 모바일 전용 세로 상세 컷, 연말 광고 배너(12-20 내용 오류로 중지·논리 삭제), 배너 교체본, 인스타그램 세로 컷 (PC-170·PC-171·PC-173·PC-174·PC-176 A)
+R['PRD_STYLE_MEDIA'] += [
+ dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='블랙 코트 모바일 세로 상세 컷', MEDIA_TYPE_CD='DETAIL', MALL_DISPLAY_CHANNEL_CD='MOBILE_WEB', SORT_SN=4,
+      ALTERNATIVE_TEXT_CN='블랙 싱글 코트 세로 상세', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_detail_m.jpg', MIME_TYPE_VAL='image/webp', FILE_BYTE_SIZE_VAL=614400,
+      FILE_SHA256_HASH='SHA256(bk_detail_m.jpg)', PIXEL_WIDTH_VAL=1080, PIXEL_HEIGHT_VAL=1920, SOURCE_STYLE_MEDIA_ID=1, DERIVATIVE_TYPE_CD='CROP', **_mrev),
+ dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='블랙 코트 연말 할인 배너 30%', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_xmas_banner_v1.jpg',
+      MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=409600, FILE_SHA256_HASH='SHA256(bk_xmas_banner_v1.jpg)', PIXEL_WIDTH_VAL=1200, PIXEL_HEIGHT_VAL=628,
+      SOURCE_STYLE_MEDIA_ID=1, DERIVATIVE_TYPE_CD='GRAPHIC_EDIT', FILE_REVIEW_STATUS_CD='PASSED', FILE_REVIEWED_AT='2026-11-28 11:00:00', FILE_REVIEWED_BY_ADMIN_ID=9,
+      USAGE_STOPPED_AT='2026-12-20 09:00:00', USAGE_STOP_REASON_CD='WRONG_CONTENT', FILE_RETAIN_UNTIL_AT='2027-06-20 09:12:00',
+      DELETED_BY_TYPE_CD='ADMIN', DELETED_BY='7', DELETED_AT='2026-12-20 10:00:00'),
+ dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='블랙 코트 연말 할인 배너 20% 수정본', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_xmas_banner_v2.jpg',
+      MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=409600, FILE_SHA256_HASH='SHA256(bk_xmas_banner_v2.jpg)', PIXEL_WIDTH_VAL=1200, PIXEL_HEIGHT_VAL=628,
+      SOURCE_STYLE_MEDIA_ID=1, DERIVATIVE_TYPE_CD='GRAPHIC_EDIT', REPLACES_STYLE_MEDIA_ID=7, FILE_REVIEW_STATUS_CD='PASSED', FILE_REVIEWED_AT='2026-12-20 09:40:00', FILE_REVIEWED_BY_ADMIN_ID=9),
+ dict(STYLE_ID=1, STYLE_COLOR_ID=1, MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='블랙 코트 인스타그램 세로 컷 모델', MEDIA_URL='https://cdn.example.com/p/MW26FWCT001/bk_insta_4x5.jpg',
+      MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=512000, FILE_SHA256_HASH='SHA256(bk_insta_4x5.jpg)', PIXEL_WIDTH_VAL=1080, PIXEL_HEIGHT_VAL=1350,
+      SOURCE_STYLE_MEDIA_ID=1, DERIVATIVE_TYPE_CD='CROP', USAGE_ALLOWED_UNTIL_AT='2027-04-30 23:59:59', USAGE_RIGHTS_NOTE_CN='자사몰·자사 SNS 허용, 유료 광고 불가, 모델 계약 2027-04-30',
+      FILE_REVIEW_STATUS_CD='PASSED', FILE_REVIEWED_AT='2026-12-02 17:00:00', FILE_REVIEWED_BY_ADMIN_ID=9),
+ # 검수 반려 예시 (미디어 10, PC-172 A): 네이비 니트 상세에 블랙 착용 사진
+ dict(STYLE_ID=2, STYLE_COLOR_ID=3, MEDIA_KIND_CD='IMAGE', MEDIA_TITLE_NM='네이비 니트 착용 컷 2', MEDIA_TYPE_CD='WEARING', SORT_SN=2,
+      MEDIA_URL='https://cdn.example.com/p/MW26FWKN002/nv_wear_2.jpg', MIME_TYPE_VAL='image/jpeg', FILE_BYTE_SIZE_VAL=3145728, FILE_SHA256_HASH='SHA256(nv_wear_2.jpg)',
+      PIXEL_WIDTH_VAL=3000, PIXEL_HEIGHT_VAL=3750, FILE_REVIEW_STATUS_CD='FAILED', FILE_REVIEWED_AT='2026-11-20 15:00:00', FILE_REVIEWED_BY_ADMIN_ID=9,
+      FILE_REVIEW_FAILURE_CN='네이비 니트 상세에 블랙 착용 사진 등록'),
+]
+# 외부 게시 건 4행 (PC-176~PC-179 A): 배너 7 메타 광고 조기 내림, 교체본 8 메타 광고, 세로 컷 9 인스타그램 피드 게시·종료, 같은 컷 재게시
+_mu = dict(USAGE_PURPOSE_CD='PAID_AD', USAGE_CHANNEL_CD='META_ADS', PLACEMENT_CD='FEED', CAMPAIGN_NM='26 연말 아우터', REGISTERED_BY_ADMIN_ID=7)
+R['PRD_STYLE_MEDIA_USAGE'] = [
+ dict(STYLE_MEDIA_ID=7, **_mu, USAGE_STATUS_CD='ENDED', PLANNED_START_AT='2026-12-01 00:00:00', PLANNED_END_AT='2026-12-31 23:59:59', POSTED_AT='2026-12-01 00:05:00',
+      TAKEDOWN_REQUESTED_AT='2026-12-20 09:00:00', TAKEN_DOWN_AT='2026-12-20 09:12:00', TAKEDOWN_REASON_CD='WRONG_CONTENT',
+      EXTERNAL_POST_IDENTIFIER='23847102938475', EXTERNAL_POST_URL='https://www.facebook.com/ads/library/?id=23847102938475', POST_CAPTION_CN='겨울 코트 30% (12/31까지)'),
+ dict(STYLE_MEDIA_ID=8, **_mu, USAGE_STATUS_CD='POSTED', PLANNED_START_AT='2026-12-20 10:00:00', PLANNED_END_AT='2026-12-31 23:59:59', POSTED_AT='2026-12-20 10:05:00',
+      EXTERNAL_POST_IDENTIFIER='23847102999120', EXTERNAL_POST_URL='https://www.facebook.com/ads/library/?id=23847102999120', POST_CAPTION_CN='겨울 코트 20% (12/31까지)'),
+ dict(STYLE_MEDIA_ID=9, USAGE_PURPOSE_CD='OWNED_SNS', USAGE_CHANNEL_CD='INSTAGRAM', PLACEMENT_CD='FEED', CAMPAIGN_NM='26 연말 아우터', REGISTERED_BY_ADMIN_ID=7,
+      USAGE_STATUS_CD='ENDED', PLANNED_START_AT='2026-12-03 18:00:00', PLANNED_END_AT='2026-12-10 18:00:00', POSTED_AT='2026-12-03 18:00:00',
+      TAKEDOWN_REQUESTED_AT='2026-12-10 18:00:00', TAKEN_DOWN_AT='2026-12-10 18:02:00', TAKEDOWN_REASON_CD='SCHEDULE_END',
+      EXTERNAL_POST_IDENTIFIER='C7xYz', EXTERNAL_POST_URL='https://www.instagram.com/p/C7xYz/', POST_CAPTION_CN='한 벌로 끝내는 겨울. 블랙 싱글 코트'),
+ dict(STYLE_MEDIA_ID=9, USAGE_PURPOSE_CD='OWNED_SNS', USAGE_CHANNEL_CD='INSTAGRAM', PLACEMENT_CD='FEED', CAMPAIGN_NM='26 연말 아우터', REGISTERED_BY_ADMIN_ID=7,
+      USAGE_STATUS_CD='POSTED', PLANNED_START_AT='2026-12-10 18:00:00', POSTED_AT='2026-12-10 18:05:00',
+      EXTERNAL_POST_IDENTIFIER='C8aBq', EXTERNAL_POST_URL='https://www.instagram.com/p/C8aBq/', POST_CAPTION_CN='다시 보는 블랙 싱글 코트'),
+]
 _setc = dict(SET_SKU_ID=6, COMPONENT_QTY=1, VERIFIED_AT='2026-11-19 16:00:00', VERIFIED_BY_ADMIN_ID=9, FIRST_USED_AT='2026-11-20 14:00:00', LAST_USED_AT='2026-11-24 10:00:00',
              BREAKDOWN_COMPONENT_TOTAL_QTY=3, REPACK_COMPONENT_TOTAL_QTY=1, COMPONENT_PURCHASE_LINK_YN='Y', SET_PURCHASE_LINK_YN='Y',
              CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-11-19 11:00:00')
