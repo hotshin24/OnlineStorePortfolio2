@@ -46,6 +46,13 @@ def pn(p):  # 물리명·코드 값: 보이는 글자는 _ 뒤에서 줄을 바�
     e = html.escape(p)
     if '_' not in p: return e
     return f'<span class="pw"><span class="ps">{e}</span>' + e.replace('_', '_<wbr>') + '</span>'
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+import related_auto as _RA
+try:
+    from related import REL as _REL  # <도메인>/related.py (손으로 적은 코드 값별 관련 정보)
+except ImportError:
+    _REL = {}
+CSS += _RA.CSS
 CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; white-space:nowrap; font-size:2px; line-height:1; color:rgba(255,255,255,0.01); }')
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}{RV_CSS}</style></head><body>{body}</body></html>'
 BOX = '☐'
@@ -150,6 +157,9 @@ for i, t in enumerate(T, 1):
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
+    if '_NUMG' not in globals():  # 코드 값별 관련 정보의 정의서 번호 (util/related_auto.py, 2026-12-05)
+        _NUMG = {(_t['t'], _c[0][0]): f'{_i}-{_k}' for _i, _t in enumerate(T, 1) for _k, _c in enumerate(full_cols(_t), 1)}
+        _RA.check(_REL, _NUMG, CODES)
     for k, ((p, ko, en, ty, nl, df, ck, ds), kind) in enumerate(fc, 1):
         g = t['grp_of'][p] if kind == 'b' else CMN
         if g != prev:
@@ -185,7 +195,7 @@ for i, t in enumerate(T, 1):
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'

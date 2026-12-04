@@ -46,6 +46,13 @@ def pn(p):  # 물리명·코드 값: 보이는 글자는 _ 뒤에서 줄을 바�
     e = html.escape(p)
     if '_' not in p: return e
     return f'<span class="pw"><span class="ps">{e}</span>' + e.replace('_', '_<wbr>') + '</span>'
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+import related_auto as _RA
+try:
+    from related import REL as _REL  # <도메인>/related.py (손으로 적은 코드 값별 관련 정보)
+except ImportError:
+    _REL = {}
+CSS += _RA.CSS
 CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; white-space:nowrap; font-size:2px; line-height:1; color:rgba(255,255,255,0.01); }')
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}{RV_CSS}</style></head><body>{body}</body></html>'
 BOX = '☐'
@@ -130,7 +137,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"에 있고, 지금까지의 결정은 <code>docs/pdf/결정/배송결정/</code>에 결정 하나당 PDF로 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 개인정보 보유는 출고와 회수 접수만, 논리 삭제는 기준 데이터 2개만이다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
-        '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼이 다른 테이블에 다시 나와도 값 행을 다시 펼치고, 설명에 처음 나온 컬럼과 "값 목록 CK를 함께 고친다"를 적는다 (지시 규칙 4, 2026-12-05).<br>'
+        '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼이 다른 테이블에 다시 나와도 값 행을 다시 펼치고, 설명에 처음 나온 컬럼과 "값 목록 CK를 함께 고친다"를 적는다 (지시 규칙 4, 2026-12-05). 값 행의 <b>관련 정보</b>는 그 값일 때 함께 채우거나 확인하는 컬럼이다 (회원 정의서와 같은 방식, <code>dlv/related.py</code>, 2026-12-05).<br>'
         f'· <b>굵은 번호</b>: 택배사에서 오는 값 ({len(PG_SOURCED)}개). 택배사 API 응답·추적 웹훅으로 받거나 운임 계약서에서 옮겨 적는 값이다.<br>'
         f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 배송 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. '
         '1차 테이블 안에서 부모가 2차 테이블인 FK 6개(배송 사고 3, 회수 요청 1, 도서산간 기준표 1, 운임표 1)도 차수는 "1차"로 적는다. 컬럼과 CHECK는 1차에 만들고, FK 제약은 부모 테이블을 만드는 2차에 건다(1차-6 A). 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서는 늘 NULL이다(운임표: 1차에는 운송장 운임 4개를 모두 비움, 도서산간 기준표: 1차에는 도서산간 주문을 막음). 1차에 만들고 2차부터 쓰는 컬럼도 차수는 "1차"로 적는다(2026-12-04·12-05 사용자 지시, 전에는 "1차 생성 (2차 사용)", "1차 (FK 2차)"). 그 밖의 1차 테이블 안 컬럼 차수는 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
@@ -154,6 +161,9 @@ for i, t in enumerate(T, 1):
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
+    if '_NUMG' not in globals():  # 코드 값별 관련 정보의 정의서 번호 (util/related_auto.py, 2026-12-05)
+        _NUMG = {(_t['t'], _c[0][0]): f'{_i}-{_k}' for _i, _t in enumerate(T, 1) for _k, _c in enumerate(full_cols(_t), 1)}
+        _RA.check(_REL, _NUMG, CODES)
     for k, ((p, ko, en, ty, nl, df, ck, ds), kind) in enumerate(fc, 1):
         g = t['grp_of'][p] if kind == 'b' else CMN
         if g != prev:
@@ -193,7 +203,7 @@ for i, t in enumerate(T, 1):
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell(on or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
