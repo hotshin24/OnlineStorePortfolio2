@@ -448,7 +448,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 전역 git 설정은 다른 계정이라 쓰지 않는다.
 - 사용자가 요청할 때만 커밋한다.
 - `/export`로 저장한 대화 기록 `.txt`는 `대화기록/`에 두고 커밋하지 않는다(`.gitignore`에 등록, 2026-11-29 사용자 지시). `/export`는 저장소 루트에 저장되므로, 루트에 새 export 파일(`YYYY-MM-DD-HHMMSS-….txt`)이 생기면 그 폴더로 옮긴다. 사용자 확인 없이 올리지 않는다.
-- `docs/pdf/법률/`, `docs/pdf/법률검토/`는 절대 커밋하지 않는다 (사용자 지시). 이 폴더와 txt가 추적되지 않은 채 있으므로 스테이징은 `git add -u`로 한다 (새 파일은 경로를 지정해 따로 추가). 다른 세션 변경이 섞여 있을 때 `git add -u`는 Claude Code 자동 모드 검사에 거부될 수 있다(2026-12-04). 그때는 내 파일 목록을 Python `subprocess.run(['git','add','--']+목록)`으로 경로를 지정해 넘긴다.
+- `docs/pdf/법률/`, `docs/pdf/법률검토/`는 절대 커밋하지 않는다 (사용자 지시). 이 폴더와 txt가 추적되지 않은 채 있으므로 스테이징은 `git add -u`로 한다 (새 파일은 경로를 지정해 따로 추가). 다른 세션 변경이 섞여 있을 때 `git add -u`는 Claude Code 자동 모드 검사에 거부될 수 있다(2026-12-04). 그때는 내 파일 목록을 Python `subprocess.run(['git','add','--']+목록)`으로 경로를 지정해 넘긴다. 작업 폴더의 수정 파일이 모두 내 것으로 보여도 `git add -u`를 쓰기 전에 목록을 이 세션이 만든 파일과 하나씩 대조한다(2026-12-05 결제 커밋 `426a343`에 다른 세션의 `6개도메인_테이블_컬럼_수.pdf`가 섞여 `42fcf3c`로 그 파일만 되돌림, 위 검사 패턴은 도메인 이름 없는 공유 PDF를 잡지 못함).
   - 새 한글 PDF는 Python에서 `os.listdir`로 실제(NFD) 이름을 골라 `git ls-files` 결과와 NFC로 비교해 추적되지 않은 것만 `git add --`에 넘긴다.
   - 커밋 전에 올리면 안 되는 파일이 스테이징됐는지 확인한다 (출력이 없어야 한다):
     ```bash
