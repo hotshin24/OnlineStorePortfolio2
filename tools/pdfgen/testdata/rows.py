@@ -686,6 +686,12 @@ for _i, _amt in enumerate((69000, 39000, 29000)):
     R['PRD_STYLE'][2 + _i]['CURRENT_PRICE_HIST_ID'] = len(R['PRD_PRICE_HIST'])
     R['PRD_STYLE_COLOR'][3 + _i]['CURRENT_PRICE_HIST_ID'] = len(R['PRD_PRICE_HIST'])
 assert len(R['PRD_PRICE_HIST']) == 18 and len(R['PRD_PRICE_CHANGE_REQUEST']) == 9
+# 스타일별 결재 근거 (PC-275 A): 요청 완료 때 할인율을 계산한 스타일마다 1원소, 정확한 값(올림 안 함). 추가 금액만 바꾼 요청 3·4와 앞당기기 요청 7은 계산하지 않아 비움
+def _ab(*xs): return J([{'스타일 ID': st, '최대 할인율': rt, '판매가 행 ID': sh, '근거 정가 행 ID': lh, '적용 한도': lim, '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'Y' if rt > lim else 'N'} for st, rt, sh, lh, lim in xs])
+for _n, _v in ((1, _ab((1, 0.00, 1, 5, 30), (2, 0.00, 2, 6, 40))), (2, _ab((2, 15.50, 3, 6, 40))),
+               (5, _ab((2, 46.51, 11, 6, 40), (1, 33.43, 12, 5, 30))), (6, _ab((2, 46.51, 11, 6, 40), (1, 33.43, 12, 5, 30))), (8, _ab((1, 33.43, 12, 5, 30))),
+               (9, J([{'스타일 ID': 3 + _i, '최대 할인율': 0.00, '판매가 행 ID': 14 + 2 * _i, '근거 정가 행 ID': 13 + 2 * _i, '적용 한도': 30, '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'N'} for _i in range(3)]))):
+    R['PRD_PRICE_CHANGE_REQUEST'][_n - 1]['APPROVAL_BASIS_JSON'] = _v
 R['PRD_PRICE_END_CHANGE'] = [
  dict(PRICE_CHANGE_REQUEST_ID=6, PRICE_HIST_ID=11, BEFORE_APPLY_END_AT='2026-11-14 00:00:00', AFTER_APPLY_END_AT='2026-11-21 00:00:00', END_CHANGE_TYPE_CD='EXTEND',
       END_CHANGE_REASON_CD='CAMPAIGN_PLAN', APPLY_DEADLINE_AT='2026-11-14 00:00:00', DISCOUNT_BASIS_LIST_PRICE_HIST_ID=6, DISCOUNT_BASIS_AT='2026-11-14 00:00:00',
