@@ -101,25 +101,68 @@ table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
       'IX `IX_PRD_BRAND_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'])
 
 table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
- desc='26SS 같은 시즌 마스터. 품번의 시즌 약어, 시즌 기간, 시즌오프 일정, 출시 계획을 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠근다 (컬럼 검토 M-9 B).',
- basis='10 B, 2 C, 43 B(M-9로 변경)', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가', part='없음', keep='-', ldel=True,
+ desc='26SS 같은 시즌 마스터. 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). '
+      '일정 컬럼은 관리·안내용이고 판매 상태나 가격을 바꾸지 않는다. 실제 출시는 스타일·컬러·SKU, 실제 할인은 가격 이력이 집행한다 (상품 결정 8 B, 32 B). 매입 예산·리오더 마감·디자인 확정·초도 입고 목표는 생산·소싱 도메인으로 넘겼다 (PC-247 A).',
+ basis='10 B, 2 C, 43 B(M-9로 변경), PC-235~PC-249', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가. 물리 삭제 전에 시즌 약어를 `SYS_RESERVED_KEY`로 옮긴다 (선행 4, PC-237 A)', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('SEASON_ID','상품 시즌 고유 식별 번호','Product Season Unique Identifier',ID,'N','','PK',''),
-  ('SEASON_CD','품번용 시즌 약어 코드','Season Abbreviation Code for Style Number','VARCHAR(6)','N','','UK','예: `26SS`, `26FW`. 품번에 들어가는 값이라 재사용 금지.'),
+  ('SEASON_CD','품번용 시즌 약어 코드','Season Abbreviation Code for Style Number','VARCHAR(6)','N','','UK, CK (연도 끝 2자리 + 구분)','예: `26SS`, `26FW`. 품번에 들어가는 값이라 재사용 금지. 연도 끝 2자리와 구분 코드를 이은 값이어야 한다 (CHECK, PC-237 A). 예: 연도 2026·구분 `FW`면 `26FW`만 넣을 수 있다.'),
   ('SEASON_NM','시즌 한글 이름','Season Korean Name','VARCHAR(34)','N','','','예: 2026 봄여름.'),
-  ('SEASON_YEAR_VAL','시즌 연도','Season Year Value','INT','N','','CK (2020~2099)','회사 런칭 2020년.'),
+  ('SEASON_ENGLISH_NM','시즌 영문 표시명 (예외)','Season English Display Name','VARCHAR(100)','Y','','','규칙과 다른 영문 표기만 넣는다. NULL이면 화면이 구분 코드 영문명 + 연도로 만든다(예: `Fall/Winter 2026`). 예: `SS26 Main Collection` (PC-235 A).'),
+  ('SEASON_YEAR_VAL','시즌 연도','Season Year Value','INT','N','','CK (2020~2099)','회사 런칭 2020년. 실적 비교 기준은 연도 − 1·같은 구분 시즌으로 찾고(20SS·20FW는 비교 없음), 비교 기준 시즌 컬럼은 두지 않는다 (PC-248 A).'),
   ('SEASON_TYPE_CD','시즌 구분 코드','Season Type Code','VARCHAR(10)','N','','CK (값 목록)',''),
+ ]),
+ ('사용 상태·운영 단계', [
+  yn('USE_YN', '시즌 사용 여부', 'In-Use Flag', 'Y', 'N이면 새 스타일 등록(품번 발급)과 새 스타일의 시즌 선택에서 뺀다. 이미 등록된 스타일의 수정·판매·주문·출고는 그대로다. 발급 허용 여부 컬럼은 따로 두지 않는다. '
+     '발번 트랜잭션은 시즌 행을 `FOR UPDATE`로 잠근 뒤(M-9 B) 이 값을 다시 확인한다. 브랜드 PC-225 A, 관리 분류 PC-212 C와 같은 뜻 (PC-238 A). 운영 마감·기획 취소이면 N (CHECK, PC-240 A). 삭제와 별개 (선행 결정 4).'),
+  ('STYLE_NO_ISSUE_UNTIL_DT','신규 품번 발급 마감 일자','New Style Number Issue Until Date','DATE','Y','','','이 날까지(포함) 이 시즌 품번을 발급한다. NULL이면 기한 없음. 발번 트랜잭션이 시즌 행을 잠근 뒤 그 시점의 `CURRENT_DATE`(KST)로 확인하므로 자정을 넘겨 잠금을 얻은 발번은 거부된다. '
+   '마감이 지나도 `USE_YN`은 바꾸지 않는다(배치 없음). 늦게 추가할 스타일이 있으면 관리자가 날짜를 늦춘다. 시즌 종료 일자 이하 (CHECK). 예: 26FW는 2026-10-31 (PC-239 A).'),
+  ('SEASON_STATUS_CD','시즌 운영 상태 코드','Season Operation Status Code','VARCHAR(20)','N',"'PLANNING'",'CK (값 목록)','관리자가 전이한다(날짜로 자동 전이하지 않음). 기획 중 → 운영 중 → 마감 검토 중 → 운영 마감, 또는 기획 중 → 기획 취소로 앞으로만 간다(애플리케이션 검사). '
+   '전이마다 `SYS_STATUS_HIST`에 1행을 남긴다(선행 6, 스타일 PC-27 A와 같음). 기획 취소는 이 시즌을 가리키는 스타일이 없거나 모두 출시 전 취소일 때만 (애플리케이션). 날짜와 상태가 어긋나면 관리 화면에서 경고한다 (PC-240 A).'),
+  ('SEASON_STATUS_CHANGED_AT','시즌 운영 상태 변경 일시','Season Operation Status Changed At',TS,'N','','','등록 때와 상태가 실제로 바뀔 때만 기록한다 (PC-240 A).'),
+  ('SEASON_END_REASON_CD','시즌 마감·취소 사유 코드','Season Close or Cancel Reason Code','VARCHAR(30)','Y','','CK (값 목록)','운영 마감·기획 취소일 때만 값, 그 밖이면 NULL. 취소는 `PLAN_CANCELLED`·`OTHER`, 마감은 `PLANNED_CLOSE`·`EARLY_CLOSE`·`OTHER` (CHECK, PC-241 A).'),
+  ('SEASON_END_REASON_CN','시즌 마감·취소 상세 사유','Season Close or Cancel Reason Content','VARCHAR(334)','Y','','','사유가 `EARLY_CLOSE`·`OTHER`이면 필수 (CHECK). 마감·취소가 아니면 NULL. 예: 원단 입고 지연으로 코트 3종 미출시 (PC-241 A).'),
+  ('RESPONSIBLE_ADMIN_ID','시즌 운영 담당 관리자 식별 번호','Season Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','시즌 일정·출시 지연·마감 검토 알림을 받는다. NULL이면 공용 운영. 관리 분류·브랜드와 같은 이름 (PC-236 A, PC-217 A, PC-229 A). 변경 기록은 감사 로그.'),
  ]),
  ('기간·일정', [
   ('SEASON_START_DT','시즌 시작 일자','Season Start Date','DATE','N','','',''),
   ('SEASON_END_DT','시즌 종료 일자','Season End Date','DATE','N','','',''),
-  ('SEASON_OFF_START_DT','시즌오프 시작 예정 일자','Season-Off Start Planned Date','DATE','Y','','','안내용 일정. 실제 가격 인하는 가격 이력의 예약 행으로 처리한다 (상품 결정 8 B, 32 B).'),
-  ('RELEASE_PLAN_CN','시즌 출시 계획 메모','Season Release Plan Content','VARCHAR(667)','Y','','','생산 계획과 겹치는 정보는 생산 도메인 차례에 나눈다 [확인 필요].'),
-  use_yn('시즌'),
+  ('FIRST_RELEASE_TARGET_DT','시즌 첫 상품 출시 목표 일자','Season First Release Target Date','DATE','Y','','','실적은 이 시즌 스타일의 최초 판매 개시 일시(`PRD_STYLE.FIRST_SALE_STARTED_AT`) 중 가장 이른 값(출시 전 취소 제외)과 비교한다. 예: 26FW 09-01 (PC-243 A).'),
+  ('LAST_RELEASE_TARGET_DT','시즌 마지막 신규 상품 출시 목표 일자','Season Last New Release Target Date','DATE','Y','','','이 날까지 판매를 시작하지 못한 스타일은 이번 시즌 출시와 다음 시즌 새 스타일(상품 결정 23 C)을 검토한다. 첫 출시 목표 이후, 시즌 종료 일자 이하 (CHECK). 예: 26FW 11-15 (PC-243 A).'),
+  ('SEASON_OFF_START_DT','시즌오프 시작 예정 일자','Season-Off Start Planned Date','DATE','Y','','','안내용 일정. 실제 가격 인하는 가격 이력의 예약 행으로 처리한다 (상품 결정 8 B, 32 B). 시즌 시작 일자 이후 (CHECK, PC-237 A).'),
+  ('SEASON_OFF_END_DT','시즌오프 종료 예정 일자','Season-Off End Planned Date','DATE','Y','','','안내용 일정. 시즌 종료 일자를 넘어도 된다. 값이 있으면 시작 예정 일자도 있어야 하고 시작 이후 (CHECK). 실제 할인 종료는 가격 이력의 판매가 행 종료 일시. 예: 26FW 2027-01-01~02-15 (PC-244 A).'),
+  ('POST_SEASON_STOCK_REVIEW_DT','시즌 잔여재고 검토 예정 일자','Post-Season Remaining Stock Review Date','DATE','Y','','','시즌 종료 일자 이후 (CHECK). 검토 완료는 운영 마감 전이(상태 변경 일시, `SYS_STATUS_HIST`)로 본다. 남은 수량은 재고 도메인에서 조회한다. 예: 26FW 2027-03-05 (PC-245 A).'),
+ ]),
+ ('운영 계획 확정', [
+  ('SEASON_PLAN_DUE_DT','시즌 운영 계획 확정 목표 일자','Season Plan Confirmation Due Date','DATE','Y','','','운영 계획 = 출시 목표일, 시즌오프 일정, 잔여재고 검토일, 발급 마감, 출시 계획 메모 (PC-242 A). 예: 26FW 2026-04-30.'),
+  ('SEASON_PLAN_CONFIRMED_AT','시즌 운영 계획 확정 일시','Season Plan Confirmed At',TS,'Y','','','확정 관리자와 함께 NULL이거나 함께 값 (CHECK). 운영 중·마감 검토 중·운영 마감이면 필수 (CHECK, 확정 없이 운영 중으로 못 감). 확정 뒤 계획 항목을 바꾸면 다시 확정해 덮어쓰고, 옛 값은 데이터 변경 감사 로그에 남는다. 계획 개정 번호는 두지 않는다 (PC-242 A).'),
+  ('SEASON_PLAN_CONFIRMED_BY_ADMIN_ID','시즌 운영 계획 확정 관리자 식별 번호','Season Plan Confirmed By Administrator Identifier',ID,'Y','',f'FK → {ADM}','(PC-242 A)'),
+  ('RELEASE_PLAN_CN','시즌 출시 계획 메모','Season Release Plan Content','VARCHAR(667)','Y','','','출시 목표일 외의 자세한 계획. 생산 계획과 겹치는 정보는 생산 도메인 차례에 나눈다 [확인 필요] (PC-247 A).'),
+ ]),
+ ('시즌 목표', [
+  ('TARGET_NET_SALES_AMT','시즌 순매출 목표 금액','Season Target Net Sales Amount',AMT,'Y','','CK (0 이상)','시즌 전체 1개 값. 순매출은 취소·반품을 반영한 매출 (정책명세). 브랜드·라인별 목표가 필요해지면 시즌 ID를 가리키는 하위 테이블을 그때 만든다. 예: 26FW 2,300억 원 (PC-246 A).'),
+  ('TARGET_SELL_THROUGH_RT','시즌 재고 판매율 목표 (%)','Season Target Sell-Through Rate','DECIMAL(5,2)','Y','','CK (0~100)','판매율 = 판매 수량 ÷ 입고 수량 × 100 (정책명세). 목표와 실적은 같은 산식. 예: 75.00 (PC-246 A).'),
+  ('TARGET_GROSS_MARGIN_RT','시즌 매출총이익률 목표 (%)','Season Target Gross Margin Rate','DECIMAL(5,2)','Y','','CK (0~100)','실적은 원가(생산·소싱, 상품 결정 17 C)가 설계된 뒤 계산한다. 예: 58.00 (PC-246 A).'),
  ]),
  ],
- check=['`SEASON_START_DT <= SEASON_END_DT`'])
+ check=['`SEASON_START_DT <= SEASON_END_DT`',
+        "`SEASON_CD = CONCAT(LPAD(SEASON_YEAR_VAL % 100, 2, '0'), SEASON_TYPE_CD)` (PC-237 A)",
+        '`SEASON_OFF_START_DT >= SEASON_START_DT` (시작 예정이 NULL이면 통과, PC-237 A)',
+        '`SEASON_OFF_END_DT`가 NOT NULL이면 `SEASON_OFF_START_DT IS NOT NULL AND SEASON_OFF_START_DT <= SEASON_OFF_END_DT` (PC-244 A)',
+        '`STYLE_NO_ISSUE_UNTIL_DT <= SEASON_END_DT` (NULL이면 통과, PC-239 A)',
+        '`SEASON_STATUS_CD IN (CLOSED, CANCELLED)`이면 `USE_YN = N` (PC-240 A)',
+        '`SEASON_STATUS_CD IN (CLOSED, CANCELLED)`이면 `SEASON_END_REASON_CD` NOT NULL, 그 밖이면 `SEASON_END_REASON_CD`, `SEASON_END_REASON_CN` NULL (PC-241 A)',
+        '`SEASON_STATUS_CD = CANCELLED`이면 `SEASON_END_REASON_CD IN (PLAN_CANCELLED, OTHER)`, `CLOSED`이면 `SEASON_END_REASON_CD IN (PLANNED_CLOSE, EARLY_CLOSE, OTHER)` (PC-241 A)',
+        '`SEASON_END_REASON_CD IN (EARLY_CLOSE, OTHER)`이면 `SEASON_END_REASON_CN` NOT NULL (사유가 NULL이면 통과, PC-241 A)',
+        '`SEASON_PLAN_CONFIRMED_AT`과 `SEASON_PLAN_CONFIRMED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-242 A)',
+        '`SEASON_STATUS_CD IN (OPERATING, CLOSING, CLOSED)`이면 `SEASON_PLAN_CONFIRMED_AT` NOT NULL (PC-242 A)',
+        '`FIRST_RELEASE_TARGET_DT <= LAST_RELEASE_TARGET_DT`, `LAST_RELEASE_TARGET_DT <= SEASON_END_DT` (각각 NULL이면 통과, PC-243 A)',
+        '`POST_SEASON_STOCK_REVIEW_DT >= SEASON_END_DT` (NULL이면 통과, PC-245 A)',
+        '`TARGET_NET_SALES_AMT >= 0`, `TARGET_SELL_THROUGH_RT BETWEEN 0 AND 100`, `TARGET_GROSS_MARGIN_RT BETWEEN 0 AND 100` (각각 NULL이면 통과, PC-246 A)'],
+ idx=['IX `IX_PRD_SEASON_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)',
+      'IX `IX_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_ID` (`SEASON_PLAN_CONFIRMED_BY_ADMIN_ID`, FK)'])
 
 table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)', en='Product Management Category (Fixed Three Levels)',
  desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. '
@@ -1250,6 +1293,8 @@ CODES = {
  'DISPLAY_CHANGE_REASON_CD': vals(('INITIAL_PUBLICATION','최초 게시','Initial Publication',''),('REVISION_APPROVED','수정 검수 승인','Revision Approved',''),('CORRECTION','오기 정정','Correction','상세 사유 필수'),('SOURCE_VALUE_CHANGED','원천 값 변경','Source Value Changed','브랜드 기본값·제조연월 캐시·SKU 실측 예외 등이 바뀌어 최종 값이 달라짐'),('SCHEDULE_CHANGED','출고 예정일 변경','Shipment Schedule Changed',''),('RESTORED_VERSION','이전 내용 복원','Restored Version','되살린 원래 버전 필수'),('REPUBLISHED','내렸다 다시 게시','Republished',''),('OTHER','기타','Other','상세 사유 필수')),  # PC-199 A
  'DISPLAY_END_REASON_CD': vals(('REPLACED','새 버전으로 교체','Replaced','다음 버전 필수'),('UNPUBLISHED','화면에서 내림','Unpublished','숨김·판매 중지'),('DISCONTINUED','단종','Discontinued',''),('SCHEDULE_ENDED','예약 판매 종료','Preorder Schedule Ended','출고 예정일 고지가 끝남')),  # PC-200 A
  'CATEGORY_STOP_REASON_CD': vals(('TEMPORARY_REVIEW','분류 기준 점검 중','Temporary Review','오분류 점검 등 다시 쓸 예정'),('MERGED','다른 분류로 통합','Merged','후속 분류 필수'),('RETIRED','취급 종료','Retired','이 상품군 신규 등록 종료'),('PREPARING','사용 시작 전','Preparing','미리 시드하고 아직 열지 않음 (PC-215 C)'),('OTHER','기타','Other','상세 사유 필수')),  # PC-213 A
+ 'SEASON_STATUS_CD': vals(('PLANNING','기획 중','Planning','일정 준비, 품번 발급 가능'),('OPERATING','운영 중','Operating','출시 진행. 운영 계획 확정 필수'),('CLOSING','마감 검토 중','Closing','잔여재고·시즌오프 검토'),('CLOSED','운영 마감','Closed','검토 종결. 사용 여부 N, 사유 필수'),('CANCELLED','기획 취소','Cancelled','출시 전에 시즌 계획 취소. 사용 여부 N, 사유 필수')),  # PC-240 A
+ 'SEASON_END_REASON_CD': vals(('PLANNED_CLOSE','계획 마감','Planned Close','예정 절차 완료'),('EARLY_CLOSE','조기 마감','Early Close','남은 출시 중단, 상세 사유 필수'),('PLAN_CANCELLED','기획 취소','Plan Cancelled','시즌 미실행'),('OTHER','기타','Other','상세 사유 필수')),  # PC-241 A
  'BRAND_KIND_CD': vals(('BRAND','브랜드','Brand','독립 운영 단위'),('LINE','상품 라인','Line','상위 브랜드 필수 (PC-222 A)')),  # PC-222 A
  'BRAND_STOP_REASON_CD': vals(('TEMPORARY_HOLD','일시 중지','Temporary Hold','운영 기준 점검 등 다시 쓸 예정'),('REBRANDING','브랜드 개편','Rebranding','새 브랜드로 안내 전환, 후속 브랜드 허용'),('OPERATION_ENDED','운영 종료','Operation Ended','신규 운영 종료, 후속 브랜드 허용'),('PREPARING','사용 시작 전','Preparing','미리 등록하고 아직 열지 않음 (PC-227 A)'),('OTHER','기타','Other','상세 사유 필수')),  # PC-226 A
 }

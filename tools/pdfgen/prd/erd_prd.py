@@ -103,8 +103,9 @@ ROUTE = {
     ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_HIST', True): ([(2195, 660), (2195, 565), (2100, 565)], 'exitX=0;exitY=0.35;entryX=0.833;entryY=1;', (-0.2, 0)),  # PC-189 A: 할인 한도 근거 정가 행은 점선, 스타일 연관 상자를 피해 가격 이력 아래 통로로
     ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_HIST', False): ([(2225, 685), (2225, 540), (2135, 540)], 'exitX=0;exitY=0.78;entryX=0.95;entryY=1;', (-0.2, 0)),
     ('PRD_PRICE_END_CHANGE', 'ADM_USER'): ([(2905, 657), (2905, 332)], 'exitX=1;exitY=0.3;entryX=1;entryY=0.2;', (0.3, 0)),  # PC-183 A: 철회 관리자, 게시 건 선 바깥 통로
-    ('PRD_BRAND', 'ADM_USER'): ([(400, 400), (400, 62), (2730, 62)], 'exitX=0;exitY=0.35;entryX=0.6;entryY=0;', (-0.2, 0)),  # PC-229 A: 브랜드 담당 관리자, 관리 분류 선 안쪽 통로 (2026-12-05)
-    ('PRD_CATEGORY', 'ADM_USER'): ([(420, 666), (420, 75), (2700, 75)], 'exitX=0;exitY=0.1;entryX=0.5;entryY=0;', (-0.2, 0)),  # PC-217·PC-218 A: 담당·검토 관리자, 왼쪽 바깥과 맨 위 통로 (2026-12-04)
+    ('PRD_BRAND', 'ADM_USER'): ([(430, 400), (430, 84), (2700, 84)], 'exitX=0;exitY=0.35;entryX=0.5;entryY=0;', (-0.2, 0)),  # PC-229 A: 브랜드 담당 관리자, 관리 분류 선 안쪽 통로 (2026-12-05)
+    ('PRD_SEASON', 'ADM_USER'): ([(405, 540), (405, 74), (2730, 74)], 'exitX=0;exitY=0.35;entryX=0.6;entryY=0;', (-0.2, 0)),  # PC-236·PC-242 A: 시즌 담당·계획 확정 관리자 (2026-12-05). 왼쪽 세 선은 아래 상자일수록 바깥(x 작게, y 위로)·오른쪽 끝도 바깥으로 겹치지 않게
+    ('PRD_CATEGORY', 'ADM_USER'): ([(380, 666), (380, 64), (2760, 64)], 'exitX=0;exitY=0.1;entryX=0.7;entryY=0;', (-0.2, 0)),  # PC-217·PC-218 A: 담당·검토 관리자, 왼쪽 바깥과 맨 위 통로 (2026-12-04)
     ('PRD_DISPLAY_CONTENT_HIST', 'ADM_USER'): ([(2490, 755), (2490, 329)], 'exitX=1;exitY=0.26;entryX=0;entryY=0.15;', (-0.62, 0)),  # PC-201 A: 작성·승인 관리자, 미디어 선 왼쪽 통로 (2026-12-04)
     ('MBR_WISHLIST_ITEM', 'PRD_PRICE_HIST'): ([(1650, 1027), (1650, 500)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.69;', (0, 0)),  # 회원 C-214 A: 찜 당시 가격 이력, 가운데 열을 피해 오른쪽 통로로 (2026-12-02)
 }
