@@ -54,7 +54,7 @@
 
 ### 64자를 넘는 이름의 약어 사전 (MY-6 A)
 
-64자를 넘는 제약·인덱스 이름만 컬럼 부분의 단어를 아래처럼 줄인다. 테이블 부분은 줄이지 않는다. 단어 약어로도 넘으면 구 약어를 먼저 쓴다. 그래도 넘으면 사전에 더한다 (`tools/pdfgen/util/mysql.py`의 `ABBR`, `ABBR_PHRASE`, `short_name`). 2026-12-03 기준 11개를 줄였고, 정의서 인덱스·제약 행에 원래 이름을 괄호로 남겼다.
+64자를 넘는 제약·인덱스 이름만 컬럼 부분의 단어를 아래처럼 줄인다. 테이블 부분은 줄이지 않는다. 단어 약어로도 넘으면 구 약어를 먼저 쓴다. 그래도 넘으면 사전에 더한다 (`tools/pdfgen/util/mysql.py`의 `ABBR`, `ABBR_PHRASE`, `short_name`). 2026-12-03 기준 11개를 줄였고(2026-12-04 주문 OC-293 A로 상태 이력 UK·IX·복합 FK 3개를 더 줄임), 정의서 인덱스·제약 행에 원래 이름을 괄호로 남겼다.
 
 | 단어 | 약어 | 단어 | 약어 | 단어 | 약어 |
 |---|---|---|---|---|---|
@@ -77,6 +77,8 @@
 | `STYLE_COLOR_ID` | `SC_ID` |
 | `PRICE_ROW_TYPE_CD` | `PRT_CD` |
 | `APPLY_START_AT` | `APL_ST_AT` |
+| `ORDER_ITEM_STATUS_HIST_ID` | `OISH_ID` (주문 OC-293 A, 2026-12-04) |
+| `AUTO_CONFIRM_BASIS_STATUS_HIST_ID` | `ACB_SH_ID` (주문 OC-293 A, 2026-12-04) |
 
 ### 도메인 접두어 (19개)
 

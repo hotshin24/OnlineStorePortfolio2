@@ -45,7 +45,8 @@ ABBR = {
  'NAME': 'NM', 'LAST': 'LST', 'FOUR': '4',
 }
 # 단어 약어로도 넘으면 여러 단어 컬럼 이름 전체를 줄이는 구 약어 (먼저 적용)
-ABBR_PHRASE = {'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT'}
+ABBR_PHRASE = {'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT',
+               'ORDER_ITEM_STATUS_HIST_ID': 'OISH_ID', 'AUTO_CONFIRM_BASIS_STATUS_HIST_ID': 'ACB_SH_ID'}  # 주문 OC-293 A (2026-12-04)
 MAXLEN = 64
 def short_name(full, table):
     if len(full) <= MAXLEN: return full

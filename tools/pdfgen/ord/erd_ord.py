@@ -94,6 +94,7 @@ ROUTE = {
     ('ORD_ORDER_SUPPLEMENT', 'PRM_PROMOTION'): ([(1300, 316), (2600, 316), (2600, 629)], 'exitX=0.833;exitY=0;entryX=1;entryY=0.5;'),  # 사은품 근거 프로모션: 사은품 상자와 부가 정보 사이로 나가 비회원 주문 상세 위를 지나 오른쪽에서 들어감 (OC-228 C, OC-261 A로 등급·동의 상자를 피함)
     ('ORD_CART', 'DSP_DISPLAY_CONTENT'): ([(-164, 1469)], 'exitX=0.3;exitY=1;entryX=0;entryY=0.5;'),
     ('ORD_CART', 'PRM_MEMBER_COUPON'): ([(-36, 1540), (2560, 1540), (2560, 929)], 'exitX=0.7;exitY=1;entryX=1;entryY=0.5;'),
+    ('ORD_ORDER_ITEM_STATUS_HIST', 'ORD_ORDER_RECORD'): ([(2060, 1035), (2060, 699)], 'exitX=1;exitY=0.6;entryX=1;entryY=0.67;'),  # 자동 확정 기준 처리 기록 (OC-293 A): 주문 상품 상세 상자를 피해 오른쪽으로 돈다
 }
 def pts(ch, p):
     if (ch, p) not in ROUTE: return '', ''
