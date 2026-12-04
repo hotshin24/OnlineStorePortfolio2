@@ -148,7 +148,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   ('ROW_VERSION_NO','행 버전 번호','Row Version Number','BIGINT','N','0','','바꿀 때마다 1 증가, `WHERE ROW_VERSION_NO = ?` 조건 (10-7 A).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_ORDER_NO`', '테이블 간 조건 (OC-267 A): 회원 주문 상세 `ORDER_GRADE_FREE_SHIPPING_YN` = Y이고 배송비 할인이 있으면 사유는 `GRADE_BENEFIT`, 사유가 `GRADE_BENEFIT`이면 그 값이 Y (애플리케이션 검사 + 매일 검증 배치)', 'IX `IX_ORD_ORDER_ORDERED_AT` (10년 삭제 배치, OC-254 A, 반영 때 더한 제안)',
+ idx=['UK `UK_ORD_ORDER_ORDER_NO`', 'IX `IX_ORD_ORDER_HOLD_RELEASED_ADMIN_ID` (FK, OC-306 A)', '테이블 간 조건 (OC-267 A): 회원 주문 상세 `ORDER_GRADE_FREE_SHIPPING_YN` = Y이고 배송비 할인이 있으면 사유는 `GRADE_BENEFIT`, 사유가 `GRADE_BENEFIT`이면 그 값이 Y (애플리케이션 검사 + 매일 검증 배치)', 'IX `IX_ORD_ORDER_ORDERED_AT` (10년 삭제 배치, OC-254 A, 반영 때 더한 제안)',
       'UK `UK_ORD_ORDER_ORDER_REQUEST_KEY_VAL`',
       'IX `IX_ORD_ORDER_MEMBER_ID_ORDERED_AT` (회원 주문 목록. 고객 주문 목록은 기간 선택 필수: 기본 최근 3개월, 최대 기간은 정책값, OC-90 A)',
       'IX `IX_ORD_ORDER_PAYMENT_PENDING_DUE_AT` (만료 배치, 함수 인덱스 `((CASE WHEN ORDER_STATUS_CD = \'PAYMENT_PENDING\' THEN PAYMENT_DUE_AT END))`, 결제 대기 행만 값, OC-70 A, OC-78 A)',
@@ -163,7 +163,8 @@ table(t='ORD_ORDER', ko='주문', en='Order',
         '`COUPON_DISCOUNT_AMT + PROMOTION_DISCOUNT_AMT + GRADE_DISCOUNT_AMT + EMPLOYEE_DISCOUNT_AMT <= PRODUCT_TOTAL_AMT` (OC-98 A)',
         '`GUEST_ORDER_YN` = Y이면 `GRADE_DISCOUNT_AMT`, `EMPLOYEE_DISCOUNT_AMT`, `POINT_USED_AMT`, `DEPOSIT_USED_AMT` = 0 (주문 당시 기준, 연결과 무관, OC-98 A)',
         '`DELIVERY_FEE_DISCOUNT_AMT` > 0 ⇔ `DELIVERY_FEE_DISCOUNT_REASON_CD` NOT NULL (OC-93 A)',
-        '`DELIVERY_FEE_DISCOUNT_REASON_CD` = \'COUPON\' ⇔ `DELIVERY_FEE_MEMBER_COUPON_ID` NOT NULL (OC-93 A)',
+        ('(`DELIVERY_FEE_DISCOUNT_REASON_CD` IS NOT NULL AND `DELIVERY_FEE_DISCOUNT_REASON_CD` = \'COUPON\') ⇔ `DELIVERY_FEE_MEMBER_COUPON_ID` IS NOT NULL (OC-93 A). '
+         '사유가 NULL(할인 없음)이면 왼쪽이 거짓이라 쿠폰 ID도 NULL이어야 한다. IS NOT NULL을 함께 써서 사유 NULL에서 조건이 UNKNOWN으로 통과하지 않게 한다 (OC-304 A, 지시 규칙 4)'),
         '`DELIVERY_FEE_DISCOUNT_REASON_CD` = \'FREE_THRESHOLD\'이면 `FREE_DELIVERY_THRESHOLD_AMT` NOT NULL (OC-98 A)',
         '`PG_TAXABLE_AMT + PG_TAX_EXEMPT_AMT = PAYMENT_AMT` (6-7 A, OC-19 A)',
         '`PG_VAT_AMT = TRUNCATE(PG_TAXABLE_AMT / 11, 0)` (10/110, 원 미만 버림, 6-7 A, OC-98 A)',
@@ -446,8 +447,8 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리. 주문과 함께 삭제 (결제 만료 주문 삭제, 10년 삭제 배치)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
  cols=[
  ('식별', [
-  ('ORDER_ITEM_ID','주문 상품 고유 식별 번호','Order Item Unique Identifier',ID,'N','','PK, UK3','UK3은 주문 상품 상세 복합 FK의 대상 (OC-243 A).'),
-  fk('ORDER_ID','주문 식별 번호','Order Identifier','ORD_ORDER','N','UK1, UK2',''),
+  ('ORDER_ITEM_ID','주문 상품 고유 식별 번호','Order Item Unique Identifier',ID,'N','','PK, UK3, UK4','UK3은 주문 상품 상세 복합 FK의 대상 (OC-243 A). UK4는 주문 처리 기록 대상 주문 상품 복합 FK의 대상 (OC-305 A).'),
+  fk('ORDER_ID','주문 식별 번호','Order Identifier','ORD_ORDER','N','UK1, UK2, UK4',''),
   ('ORDER_ITEM_SN','주문 안 상품 순번','Order Item Sequence in Order','INT','N','','UK2, CK (>= 1)','만들 때 1부터 매기고 취소돼도 비우지 않는다 (4-3 B).'),
   ('ORDER_ITEM_NO','주문 상품 번호 (업무 키)','Order Item Number (Business Key)','VARCHAR(18)','N','','UK','주문번호 + "-" + 순번 2자리 (예: `20261124-K3F8QZ-02`). 고객센터·창고에서 번호 하나로 찾는다 (4-3 B).'),
  ]),
@@ -465,7 +466,7 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   amt('LIST_PRICE_AMT','주문 당시 정가','List Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
   amt('SALE_PRICE_AMT','주문 당시 판매가','Sale Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
   amt('SKU_EXTRA_PRICE_AMT','주문 당시 SKU 추가 금액','SKU Extra Price at Order', ck='CK (>= 0, 10원 단위)'),
-  fk('PRICE_HIST_ID','적용 판매가 이력 행 식별 번호','Applied Sale Price History Identifier','PRD_PRICE_HIST','N','','가격 이력은 삭제하지 않는다 (5-2 C, 상품 PC-16 A).'),
+  fk('PRICE_HIST_ID','적용 판매가 이력 행 식별 번호','Applied Sale Price History Identifier','PRD_PRICE_HIST','N','','가격 이력은 삭제하지 않는다 (5-2 C, 상품 PC-16 A). 같은 스타일·컬러의 그 시각 유효한 판매가 행인지는 테이블 간 조건으로 검사한다 (OC-303 A).'),
   amt('UNIT_PRICE_AMT','주문 단가','Order Unit Price','판매가 + SKU 추가 금액.', d='', ck='CK (테이블 수준)'),
  ]),
  ('세트 묶음', [
@@ -496,11 +497,16 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ]),
  ],
  idx=['UK `UK_ORD_ORDER_ITEM_ORDER_ID_SKU_ID` (4-2 A)', 'UK `UK_ORD_ORDER_ITEM_ORDER_ID_ORDER_ITEM_SN`', 'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_NO`',
-      'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_ID_ORDER_QTY` (주문 상품 상세 복합 FK의 대상, OC-243 A)', 'IX `IX_ORD_ORDER_ITEM_SKU_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_STYLE_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_PRICE_HIST_ID` (FK)',
+      'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_ID_ORDER_QTY` (주문 상품 상세 복합 FK의 대상, OC-243 A)',
+      'UK `UK_ORD_ORDER_ITEM_ORDER_ID_ORDER_ITEM_ID` (`ORDER_ID`, `ORDER_ITEM_ID`) (주문 처리 기록 대상 주문 상품 복합 FK의 대상, 다른 주문의 상품을 막음, OC-305 A)', 'IX `IX_ORD_ORDER_ITEM_SKU_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_STYLE_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_PRICE_HIST_ID` (FK)',
       'IX `IX_ORD_ORDER_ITEM_EXHIBITION_ID`, `IX_ORD_ORDER_ITEM_DISPLAY_CONTENT_ID`, `IX_ORD_ORDER_ITEM_AFFILIATE_ID` (경로별 매출·수수료 정산, FK 연결 뒤)',
       ('테이블 간 조건 (OC-131 A, OC-231 A): `ITEM_PAYMENT_AMT = PRODUCT_AMT − ORD_ORDER_ITEM_DETAIL의 (ITEM_DISCOUNT_AMT + ITEM_PURCHASE_POINT_USED_AMT + ITEM_OTHER_POINT_USED_AMT + ITEM_DEPOSIT_USED_AMT)`'
        '. 할인 배분과 결제 분담액은 주문을 만드는 트랜잭션에서 함께 쓰고 결제 요청 전에 두 행을 함께 읽어 검사하며, 매일 검증 배치가 어긋난 행을 찾는다 (6-1 A, OC-157 A)'),
-      '테이블 간 조건 (OC-131 A, OC-231 A): 모든 주문 상품에 `ORD_ORDER_ITEM_DETAIL` 행이 하나 있다. 주문 상품과 같은 트랜잭션에서 만든다'],
+      '테이블 간 조건 (OC-131 A, OC-231 A): 모든 주문 상품에 `ORD_ORDER_ITEM_DETAIL` 행이 하나 있다. 주문 상품과 같은 트랜잭션에서 만든다',
+      ('테이블 간 조건 (OC-303 A): 상품·가격 소속. 주문 생성·옵션 변경(OC-21 A) 트랜잭션과 결제 요청 전에 애플리케이션이 검사하고 매일 검증 배치가 찾는다. '
+       '① `SKU_ID`의 스타일 컬러의 스타일 = `STYLE_ID` ② `PRICE_HIST_ID` 행은 같은 스타일의 판매가 행(`PRICE_ROW_TYPE_CD` = `SALE_PRICE`)이고, 스타일 컬러가 지정된 행(컬러 특가)이면 SKU의 스타일 컬러와 같으며 SKU는 지정되지 않은 행 '
+       '③ 주문 일시가 그 행의 적용 시작~종료 안 ④ `SALE_PRICE_AMT` = 그 행 판매가, `LIST_PRICE_AMT` = 같은 시각 유효한 정가 행, `SKU_EXTRA_PRICE_AMT` = 같은 시각 그 SKU의 추가 금액 행(없으면 0). '
+       '예: 블랙 M SKU에 네이비 컬러 특가 행을 붙이면 ②에서 거절')],
  check=['`UNIT_PRICE_AMT = SALE_PRICE_AMT + SKU_EXTRA_PRICE_AMT`, `SALE_PRICE_AMT <= LIST_PRICE_AMT` (5-2 C)',
         '`PRODUCT_AMT = UNIT_PRICE_AMT × ORDER_QTY`', '`ITEM_PAYMENT_AMT >= 0` (6-1 A. 결제 분담액 식은 테이블 간 조건, OC-231 A)',
         '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
@@ -594,8 +600,9 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   '상태가 바뀌지 않고 첫 출고 일시·배송 완료 일시만 고치는 정정은 이력이 아니라 주문 처리 기록 변경 유형 `FULFILLMENT_TIME_CORRECTION`에 남긴다 (OC-277 B, 2차부터). '
   '처리 기록이 2차라 1차에는 관리자 배송 완료 시각 오입력을 정정 행과 다시 배송 완료 행(이력 2행)으로 고치고, 박스 일부 무효의 고치기 전 출고 일시는 배송 출고 기록에서 읽는다 (OC-277 재확인 B). '
   '2026-12-04 외부 검토(`0cd72a9` 기준)로 결제 기한 경과 처리 계기(승인 직전 만료와 배치 실행 ID 필수 조건의 충돌을 풂), 이번 변경 출고·반품 수량, 배송 완료 판정 추가 수량 4개, '
-  '자동 구매 확정 기준 행 2개, 근거 고객 문의를 더했다 (OC-285~OC-298).'),
- basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197, OC-270~OC-284, OC-285~OC-298', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (이력). 주문과 함께만 지운다 (결제 만료 주문 삭제, 10년 삭제 배치, OC-254 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
+  '자동 확정 기준 행 2개, 근거 고객 문의를 더했다 (OC-285~OC-298). 같은 날 주문 무결성 검토로 배송 완료 뒤 미수령 확정 정정(유형 미수령 확정, 배송 DC-152 A)과 되돌림 근거 2개를 더하고, '
+  '자동 확정 기준 행은 자동 확정 행 바로 앞 이력 행으로 고른다 (OC-299~OC-302).'),
+ basis='7-3 C, 7-4 B, 선행 6·8, 컬럼 검토 OC-160~OC-173, OC-191~OC-197, OC-270~OC-284, OC-285~OC-298, OC-299~OC-302', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (이력). 주문과 함께만 지운다 (결제 만료 주문 삭제, 10년 삭제 배치, OC-254 A)', part='없음 (OC-254 A, 10-3 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 주문 계열 9개 테이블은 파티션 없이 FK를 지킨다 (MY-7 A)', keep='주문과 같음',
  cols=[
  ('식별', [
   ('ORDER_ITEM_STATUS_HIST_ID','주문 상품 상태 이력 고유 식별 번호','Order Item Status History Unique Identifier',ID,'N','','PK',''),
@@ -615,7 +622,8 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('STATUS_CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)',
    '모든 행에 둔다 (OC-167 A). 고객 주문 내역의 안내 문구는 이 값의 공통코드 `ATTR`에 둔다 (OC-170 B).'),
   ('STATUS_CORRECTION_TYPE_CD','상태 정정 유형 코드','Status Correction Type Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)',
-   ('사유가 `CORRECTION`이면 필수, 그 밖에는 NULL (OC-275 A). 관리자 입력 오류, 출고 확정 무효(배송 DC-119 A), 시스템·연동 오반영을 가려 유형별로 센다. 경위는 상세 사유에 쓴다 (OC-166 B). '
+   ('사유가 `CORRECTION`이면 필수, 그 밖에는 NULL (OC-275 A). 관리자 입력 오류, 출고 확정 무효(배송 DC-119 A), 미수령 확정(배송 DC-152 A, OC-299 A), 시스템·연동 오반영을 가려 유형별로 센다. 경위는 상세 사유에 쓴다 (OC-166 B). '
+    '출고 확정 무효·미수령 확정 정정은 배송 트랜잭션이 쓰므로 등록 행위자가 `SYSTEM`이다. '
     '정정 행의 원인 컬럼은 모두 NULL이고, 되돌린 행의 원인은 행 버전 순서로 바로 앞 행에서 읽는다 (OC-276 C).')),
   ('STATUS_CHANGE_REASON_CN','상태 변경 상세 사유 (고객 비노출)','Status Change Reason Content (Not Shown to Customer)','VARCHAR(334)','Y','','CK (테이블 수준)',('내부 기록이고 고객에게 보이지 않는다 (OC-170 B, 논리명 OC-198 A). 사유가 `OTHER`·`CORRECTION`이면 필수 (OC-166 B, OC-167 A). '
    '관리자가 배송 상태를 반영한 행이면 무엇을 보고 시각을 넣었는지 필수 (예: "CJ 조회 11/4 18:20 배달 완료", OC-196 C).')),
@@ -687,6 +695,14 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
    ('판정 계기와 같은 행에서 필수(없으면 0, 0 이상), 그 밖에는 NULL (OC-291 A). 판정 시점에 배송 완료된 재발송 근거 `DAMAGE_REPLACEMENT`(훼손 대체) 줄의 인도 수량이다. '
     '이미 받은 수량이라 판정에서 뺀다 (배송 DC-106 A). 예: 원출고 3벌을 다 받았는데 1벌이 훼손되어 대체품 1벌(W4)을 받았으면 고객은 4벌을 받았지만 판정 인도 3, 이 값 1.')),
  ]),
+ ('미수령 되돌림', [
+  ('DELIVERY_REOPEN_BASIS_WAYBILL_ID','배송 완료 되돌림 근거 운송장 식별 번호','Delivery Reopen Basis Waybill Identifier',ID,'Y','','CK (테이블 수준)',
+   ('정정 유형이 미수령 확정(`RECEIPT_SHORTAGE`)인 행이면 필수, 그 밖에는 NULL (OC-300 A, OC-295 B에서 미룬 것). 미수령이 확정되어 판정을 깨뜨린 운송장이다. 판정 근거 운송장(마지막 박스)과 다를 수 있다. '
+    '정정 행은 원인 컬럼을 비우는 규칙(OC-276 C)의 예외로 이 유형만 근거를 남긴다. FK 없는 값 참조 (OC-163 A). 예: 니트 3벌을 W1 2벌, W2 1벌로 받아 판정 근거가 W2인데 W1에서 1벌 미수령이 확정되면 W1.')),
+  ('DELIVERY_REOPEN_SHORTAGE_DELTA_QTY','배송 완료 되돌림 미수령 증가 수량','Delivery Reopen Shortage Increase Quantity','INT','Y','','CK (테이블 수준)',
+   ('근거 운송장과 같은 행에서 필수(1 이상), 그 밖에는 NULL (OC-300 A). 이번에 늘어난 확정 미수령 수량이다. 운송장 상품의 확정 미수령 증가와 같은지는 매일 검증한다. '
+    '뒤에 미수령 확정이 다시 바뀌어도 당시 값이 남는다. 예: W1에서 1벌 추가 확정이면 1.')),
+ ]),
  ('자동 구매 확정 기준', [  # OC-283 C
   ('AUTO_CONFIRM_BASIS_DELIVERED_AT','자동 구매 확정 기준 배송 완료 일시','Auto Purchase Confirmation Basis Delivered At',TS,'Y','','CK (테이블 수준)',
    ('사유가 자동 구매 확정이면 필수, 그 밖에는 NULL (OC-283 C, OC-278 B 변경). 배치가 확정할 때 잠근 주문 상품 상세의 `DELIVERED_AT`을 그대로 넣는다. 뒤에 배송 완료 일시를 정정해도 어느 시각을 기준으로 확정했는지 이 행에 남는다. '
@@ -695,11 +711,14 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
    '복합 FK (`ORDER_ITEM_ID`, 이 컬럼) → 같은 테이블 UK, CK (테이블 수준)',
    ('사유가 자동 구매 확정이고 기준 배송 완료 일시를 배송 완료 이력 행에서 가져왔으면 그 행, 그 밖에는 NULL (OC-293 A). 1차에는 자동 확정 행마다 이 값이 있다(시각 오입력도 정정 행 + 다시 배송 완료 행으로 고침, OC-277 재확인 B). '
     '같은 주문 상품 안의 행만 가리키도록 복합 FK `FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID`(원래 이름 `FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_AUTO_CONFIRM_BASIS_STATUS_HIST_ID`, MY-6 A)가 '
-    'UK (`ORDER_ITEM_ID`, `ORDER_ITEM_STATUS_HIST_ID`)를 가리킨다. 가리킨 행의 다음 상태가 배송 완료이고 업무 발생 일시가 기준 배송 완료 일시와 같은지는 매일 검증한다. 기준 일시는 값, 이 컬럼은 그 값을 가져온 행이다. '
+    'UK (`ORDER_ITEM_ID`, `ORDER_ITEM_STATUS_HIST_ID`)를 가리킨다. 기준 일시는 값, 이 컬럼은 그 값을 가져온 행이다. '
+    '배치는 잠근 뒤 기준을 직접 고른다: 상태 이력은 사슬(바로 앞 행의 다음 상태 = 이번 행의 이전 상태, OC-245 A)이라 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이 지금 유효한 배송 완료 행이다. '
+    '그 행 뒤에 같은 주문 상품의 시각 정정 처리 기록이 있으면 처리 기록 쪽을 고른다. 매일 검증도 "가리킨 행 = 자동 확정 행 바로 앞 이력 행"과 시각 일치를 본다. 정정으로 효력을 잃은 행(아래 예의 501)은 거절된다 (OC-302 A). '
     '예: 11-04 18:20 배송 완료(이력 501) → 정정(502) → 같은 시각으로 다시 배송 완료(503)이면 503.')),
   fk('AUTO_CONFIRM_BASIS_ORDER_RECORD_ID','자동 구매 확정 기준 처리 기록 식별 번호','Auto Purchase Confirmation Basis Order Record Identifier','ORD_ORDER_RECORD','Y','CK (테이블 수준)',
    ('사유가 자동 구매 확정이고 기준 배송 완료 일시를 주문 처리 기록의 출고·배송 완료 일시 정정 행(변경 유형 `FULFILLMENT_TIME_CORRECTION`, OC-277 B)에서 가져왔으면 그 행, 그 밖에는 NULL (OC-293 A). '
-    '처리 기록이 2차라 1차에는 늘 NULL이다. 자동 확정 행은 이 컬럼과 기준 배송 완료 이력 중 정확히 하나를 채운다 (CHECK). 같은 주문의 기록이고 변경 유형이 맞는지는 애플리케이션 검사 + 매일 검증. '
+    '처리 기록이 2차라 1차에는 늘 NULL이다. 자동 확정 행은 이 컬럼과 기준 배송 완료 이력 중 정확히 하나를 채운다 (CHECK). '
+    '고르는 기록은 자동 확정 행 바로 앞 이력 행(배송 완료)보다 뒤의 출고·배송 완료 일시 정정 기록 중 가장 늦은 것이고, 같은 주문, 같은 주문 상품, 변경 후 배송 완료 일시 = 기준 일시여야 한다 (애플리케이션 검사 + 매일 검증, OC-302 A). '
     '예: 상담원이 상태 그대로 배송 완료 시각만 11-05 09:00으로 고친 처리 기록 9001이 기준이면 9001.')),
  ]),
  ],
@@ -735,6 +754,9 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
         ('자동 구매 확정 기준 행 (OC-293 A): 사유 `AUTO_CONFIRMATION`이면 (`AUTO_CONFIRM_BASIS_STATUS_HIST_ID` IS NULL) <> (`AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` IS NULL) (정확히 하나), '
          '아니면 `AUTO_CONFIRM_BASIS_STATUS_HIST_ID` IS NULL AND `AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` IS NULL'),
         '근거 고객 문의 (OC-297 A): `CS_INQUIRY_ID` IS NULL OR `CREATED_BY_TYPE_CD` = `ADMIN`',
+        ('미수령 되돌림 (OC-299 A, OC-300 A): (`STATUS_CORRECTION_TYPE_CD` IS NOT NULL AND `STATUS_CORRECTION_TYPE_CD` = `RECEIPT_SHORTAGE`)이면 '
+         '`PREVIOUS_STATUS_CD` = `DELIVERED` AND `NEW_STATUS_CD` = `SHIPPED` AND `DELIVERY_REOPEN_BASIS_WAYBILL_ID` IS NOT NULL AND `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY` IS NOT NULL AND `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY` >= 1, '
+         '아니면 `DELIVERY_REOPEN_BASIS_WAYBILL_ID` IS NULL AND `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY` IS NULL'),
         ('배송 완료 판정 짝 (OC-270 A, OC-271 A, OC-272 A, OC-289 A~OC-291 A): (`STATUS_CHANGE_REASON_CD` = `DELIVERY_UPDATE` AND `NEW_STATUS_CD` = `DELIVERED`)이면 `DELIVERY_JUDGMENT_TRIGGER_CD`, `DELIVERY_BASIS_WAYBILL_ID`, '
          '`JUDGMENT_DELIVERED_QTY`, `JUDGMENT_REQUIRED_QTY`, `JUDGMENT_CONTRIBUTING_WAYBILL_CNT`, `JUDGMENT_CONFIRMED_SHORTAGE_QTY`, `JUDGMENT_RESHIP_DELIVERED_QTY`, `JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY` '
          '8개 모두 NOT NULL, 아니면 8개 모두 NULL'),
@@ -748,7 +770,8 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
          '이번 변경 취소 수량 = 같은 결품 처리 키의 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A). '
          '이번 변경 출고 수량 = 원인 출고 운송장 상품 중 이 주문 상품 줄의 포장 수량 합계 (OC-288 A). '
          '판정 추가 수량은 판정 행이 생긴 다음 날 검증에서 운송장 상품의 확정 미수령 수량·재발송 근거별 인도 수량과 대조하고, 그 뒤 배송 쪽 값이 바뀐 것은 대조하지 않는다 (OC-289 A~OC-291 A). '
-         '자동 확정 기준 이력 행은 다음 상태가 배송 완료이고 업무 발생 일시 = 기준 배송 완료 일시, 기준 처리 기록 행은 같은 주문의 `FULFILLMENT_TIME_CORRECTION` 행 (OC-293 A). '
+         '자동 확정 기준 이력 행은 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이고 업무 발생 일시 = 기준 배송 완료 일시, 기준 처리 기록 행은 그 뒤 같은 주문·같은 주문 상품의 가장 늦은 `FULFILLMENT_TIME_CORRECTION` 행이고 변경 후 배송 완료 일시 = 기준 일시 (OC-293 A, OC-302 A). '
+         '미수령 확정 정정 행의 되돌림 증가 수량 = 근거 운송장 상품의 확정 미수령 증가 (OC-300 A). '
          '이번 변경 반품 수량 = 클레임 상품 반품 수량 (2차, OC-294 A)'),
         '현재 상태 규칙 (매일 검증, OC-245 A): 모든 주문 상품에 첫 행(`ORDER_CREATED`)이 있고, 주문 상품 상세의 현재 상태 = 행 버전이 가장 큰 이력 행의 다음 상태. 상태 외 갱신에도 행 버전이 오르므로 현재 행 버전과 마지막 이력 버전이 같을 필요는 없다'])
 
@@ -772,7 +795,10 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
     '결제 `PAY_PAYMENT`, `PAY_REFUND_REQUEST`, `PAY_PAYMENT_CANCEL`의 `ORDER_CHANGE_HIST_ID` FK가 이 UK를 가리켜 보류 해제·메모 등 다른 행 번호를 거절한다 (OC-145 B, OC-149 A). '
     '결제 행과 근거 기록의 주문이 같은지: 환불 요청은 (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`) 복합 FK가 UK2를 가리켜 DB가 막고, 결제 취소·결제 부가 정보(추가 결제 원인)는 애플리케이션 검사 + 매일 검증 배치가 본다 (OC-260 A).')),
   fk('ORDER_ID','주문 식별 번호','Order Identifier','ORD_ORDER','N','IX, UK2','UK2는 결제 환불 요청 복합 FK의 대상 (OC-260 A).'),
-  fk('ORDER_ITEM_ID','대상 주문 상품 식별 번호','Target Order Item Identifier','ORD_ORDER_ITEM','Y','IX, CK (테이블 수준)','옵션 변경·출고·배송 완료 일시 정정이면 필수 (OC-21 A, OC-277 B), 메모 행은 상품을 지정할 때만 (OC-218 A), 그 밖에는 NULL. 주문과 소속 일치는 검사하지 않는다 (OC-203 C).'),
+  ('ORDER_ITEM_ID','대상 주문 상품 식별 번호','Target Order Item Identifier',ID,'Y','','FK → `ORD_ORDER_ITEM` (복합 FK (`ORDER_ID`, 이 컬럼) → UK), IX, CK (테이블 수준)',
+   ('옵션 변경·출고·배송 완료 일시 정정이면 필수 (OC-21 A, OC-277 B), 메모 행은 상품을 지정할 때만 (OC-218 A), 그 밖에는 NULL. '
+    '복합 FK (`ORDER_ID`, `ORDER_ITEM_ID`) → 주문 상품 UK (`ORDER_ID`, `ORDER_ITEM_ID`)로 같은 주문의 상품만 가리킨다. 이 컬럼이 NULL이면 MySQL은 복합 FK를 검사하지 않아 상품을 지정하지 않는 행은 그대로다 (OC-305 A, OC-203 C 변경). '
+    '예: 주문 1001의 시각 정정 기록이 주문 1002의 상품을 가리키면 거절.')),
  ]),
  ('변경 내용', [
   ('ORDER_CHANGE_TYPE_CD','주문 변경 유형 코드','Order Change Type Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','변경 행이면 NOT NULL, 메모 행은 NULL. 메모는 변경이 아니라 유형 값을 두지 않고 메모 처리 코드로 구분한다 (OC-146 A를 OC-225 B로 변경).'),
@@ -831,6 +857,7 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
  ]),
  ],
  idx=['UK `UK_ORD_ORDER_RECORD_ORDER_CHANGE_HIST_ID` (결제 FK 3개가 가리킴, OC-145 B, OC-252 A)',
+      'IX `IX_ORD_ORDER_RECORD_ORDER_ID_ORDER_ITEM_ID` (`ORDER_ID`, `ORDER_ITEM_ID`) (대상 주문 상품 복합 FK `FK_ORD_ORDER_RECORD_ORDER_ID_ORDER_ITEM_ID`의 인덱스, OC-305 A, OC-306 A)',
       'UK `UK_ORD_ORDER_RECORD_ORDER_ID_ORDER_CHANGE_HIST_ID` (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`) (결제 환불 요청의 복합 FK가 가리킴. 배송지 변경 행만 두 칸이 다 차서 그 행에만 걸린다, OC-260 A)',
       'IX `IX_ORD_ORDER_RECORD_TARGET_ORDER_RECORD_ID` (OC-213 A), `IX_ORD_ORDER_RECORD_IDENTITY_VERIFICATION_LOG_ID` (인증 결과로 바뀐 기록 찾기, OC-207 C)',
       'IX `IX_ORD_ORDER_RECORD_MEMO_FOLLOW_UP_DUE_AT` (함수 인덱스: 예정 일시가 있는 행만 값, 미처리 후속 목록, OC-222 A)'],
@@ -847,7 +874,8 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
         ('`IDENTITY_VERIFICATION_LOG_ID` NOT NULL ⇔ 본인 확인 방법 `MOBILE_IDENTITY_VERIFICATION`, `VERIFICATION_CODE_ID` NOT NULL ⇔ `VERIFICATION_CODE` (OC-207 C). '
          '유형 `GUEST_LOOKUP_UNLOCK`이면 방법은 `MOBILE_IDENTITY_VERIFICATION` 또는 `NONE`이고, `NONE`이면 `CREATED_BY_TYPE_CD` = `ADMIN` (OC-208 C)'),
         '`REQUEST_IP`·`REQUEST_DEVICE_IDENTIFIER_VAL` NOT NULL이면 `REQUEST_CHANNEL_CD` = `CUSTOMER_SCREEN` (3개월 뒤 NULL이라 반대 방향은 걸지 않음, OC-210 A, OC-211 A)',
-        '`PAYMENT_ID` NOT NULL ⇔ 유형 `HOLD`이고 `CHANGE_REASON_CD` = `PAYMENT_REVIEW` (OC-212 A)',
+        ('`PAYMENT_ID` NOT NULL ⇔ (`ORDER_CHANGE_TYPE_CD` IS NOT NULL AND `ORDER_CHANGE_TYPE_CD` = `HOLD` AND `CHANGE_REASON_CD` IS NOT NULL AND `CHANGE_REASON_CD` = `PAYMENT_REVIEW`) (OC-212 A). '
+         '변경 행의 사유가 NULL일 수 있어 IS NOT NULL을 함께 쓴다 (OC-304 A, 지시 규칙 4)'),
         '`TARGET_ORDER_RECORD_ID` NOT NULL ⇔ (유형 `HOLD_RELEASE`·`MEMBER_UNLINK` 또는 `MEMO_ACTION_CD` IN (`CORRECT`, `UNPIN`, `RETRACT`, `FOLLOW_UP_DONE`)) (OC-213 A)',
         ('`MEMO_ACTION_CD` IN (`CREATE`, `CORRECT`) ⇔ `MEMO_CATEGORY_CD`·`MEMO_AUDIENCE_CD` NOT NULL. `IMPORTANT_YN` = Y, `MEMO_FOLLOW_UP_DUE_AT`·`MEMO_RETRACTED_AT` NOT NULL이면 처리 코드 `CREATE`·`CORRECT` '
          '(OC-217 A, OC-219 A, OC-220 A, OC-221 A, OC-222 A)'),
@@ -934,7 +962,7 @@ ITEM_STATUS_VALS = vals(
  ('PAID','결제 완료','Paid','출고 요청 전'),
  ('SHIPMENT_REQUESTED','출고 요청','Shipment Requested',''),
  ('SHIPPED','출고','Shipped','배송 도메인이 바꿈 (1-7 A)'),
- ('DELIVERED','배송 완료','Delivered',''),
+ ('DELIVERED','배송 완료','Delivered','구매 확정 전에 미수령이 확정되어 인도 수량이 모자라면 정정(유형 미수령 확정)으로 출고로 돌아간다 (배송 DC-152 A, OC-299 A)'),
  ('PURCHASE_CONFIRMED','구매 확정','Purchase Confirmed','끝 상태 (7-5 A). 단, 확정 뒤 표시·광고와 다른 상품의 반품(17조 3항)으로 수량이 모두 소진되면 반품 완료로 바뀐다. 품질보증 하자 환급은 상태를 바꾸지 않는다 (OC-63 C, OC-64 A)'),
  ('CANCELED','취소 완료','Canceled','끝 상태. 취소 수량 = 주문 수량 (7-2 C). 선물 거절·기한 만료, 1차 피킹 전량 결품 포함 (OC-191 B, OC-192 A)'),
  ('RETURNED','반품 완료','Returned','끝 상태. 취소 + 반품 수량 = 주문 수량이고 반품이 있으면 (7-2 C)'))
@@ -982,7 +1010,7 @@ CODES = {
    ('CLAIM_COMPLETED','클레임 완료','Claim Completed','클레임 ID 필수'),('CORRECTION','정정','Correction','직전 행을 정확히 되돌림. 상세 사유·정정 유형 필수 (OC-166 B, OC-275 A)'),('ADMIN_ACTION','관리자 처리','Admin Action','업무 사유가 따로 없을 때만'),('OTHER','기타','Other','상세 사유 필수')),
  'DELIVERY_JUDGMENT_TRIGGER_CD': vals(('WAYBILL_DELIVERED','운송장 배송 완료 반영','Waybill Delivered','운송장이 배송 완료가 되어 판정 (2차 택배 사건 포함, 배송 DC-68 A·DC-72 A)'),('ADMIN_ENTRY','관리자 배송 완료 입력','Admin Entry','1차 관리자가 운송장 배송 완료를 직접 입력 (배송 DC-70 A, OC-196 C)'),('CANCEL_QTY_INCREASED','취소 수량 증가로 다시 판정','Cancel Quantity Increased','결품(1차)·고객 취소(2차)로 남은 수량이 취소되어 판정 (OC-256 A). 결품이면 결품 처리 키·출고 요청 상품, 고객 취소면 클레임 ID 필수 (OC-273 A)')),
  'PAYMENT_EXPIRY_TRIGGER_CD': vals(('EXPIRY_BATCH','만료 배치','Expiry Batch','결제 만료 배치가 기한이 지난 주문을 만료. 배치 실행 ID 필수 (OC-285 A, OC-194 A)'),('APPROVAL_GATE','승인 직전 기한 확인','Approval Gate','결제 승인 선점이 주문 행을 잠근 뒤 기한이 지난 것을 보고 PG를 부르지 않고 그 자리에서 만료. 배치 실행 ID NULL (OC-285 A, OC-258 A)')),
- 'STATUS_CORRECTION_TYPE_CD': vals(('ADMIN_ENTRY_ERROR','관리자 입력 오류','Admin Entry Error','예: 배송 완료를 잘못 입력'),('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출발 확정한 박스가 떠나지 않아 출고 → 출고 요청 (배송 DC-119 A). 매일 검증이 배송 쪽 무효 기록과 대조'),('SYSTEM_ERROR','시스템·연동 오반영','System Error',''),('OTHER','기타','Other','')),
+ 'STATUS_CORRECTION_TYPE_CD': vals(('ADMIN_ENTRY_ERROR','관리자 입력 오류','Admin Entry Error','예: 배송 완료를 잘못 입력'),('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출발 확정한 박스가 떠나지 않아 출고 → 출고 요청 (배송 DC-119 A). 매일 검증이 배송 쪽 무효 기록과 대조'),('RECEIPT_SHORTAGE','미수령 확정','Receipt Shortage Confirmed','배송 완료 뒤 미수령이 확정되어 실제 인도 수량이 필요 수량에 못 미쳐 배송 완료 → 출고 (배송 DC-152 A). 구매 확정 전만, 배송 완료 일시를 비움. 되돌림 근거 운송장·미수령 증가분 필수, 매일 검증이 운송장 상품 확정 미수령과 대조 (OC-299 A, OC-300 A)'),('SYSTEM_ERROR','시스템·연동 오반영','System Error',''),('OTHER','기타','Other','')),
  'ORDER_CHANGE_TYPE_CD': vals(('DELIVERY_ADDRESS','배송지 변경','Delivery Address Change','출고 전. 출고 요청 뒤면 관리자만 (OC-224 C). 바꾸기 전 값은 암호문. 결제 근거가 되는 유일한 유형 (OC-199 C)'),('HOLD','보류','Hold','7-6 A'),('HOLD_RELEASE','보류 해제','Hold Release',''),('GIFT_ACCEPT','선물 수락','Gift Accept','받는 사람 배송지 입력'),('GIFT_REJECT','선물 거절','Gift Reject',''),('MEMBER_LINK','비회원 주문 회원 연결','Member Link','9-2 A'),('MEMBER_UNLINK','비회원 주문 회원 연결 취소','Member Unlink','잘못 연결된 주문을 되돌림 (OC-89 A)'),
    ('GUEST_LOOKUP_UNLOCK','비회원 조회 잠금 해제','Guest Lookup Unlock','잠금 해제 일시 전에 휴대폰 인증이나 관리자가 풂. 해제 수단은 본인 확인 방법, 인증 로그는 근거 본인인증 로그 ID 컬럼 (OC-175 A, OC-189 B, OC-207 C, OC-208 C)'),
    ('FULFILLMENT_TIME_CORRECTION','출고·배송 완료 일시 정정','Fulfillment Time Correction','상태가 바뀌지 않고 주문 상품 상세의 첫 출고 일시·배송 완료 일시만 고칠 때 (예: 박스 일부만 출고 확정 무효, 관리자 배송 완료 시각 오입력). 대상 주문 상품, 변경 전·후 JSON, 상세 사유 필수 (OC-277 B). 처리 기록이 2차라 2차부터 쓴다 (OC-277 재확인 B)'),('OPTION_CHANGE','옵션 변경','Option Change','출고 전, 같은 가격 (OC-21 A)')),
