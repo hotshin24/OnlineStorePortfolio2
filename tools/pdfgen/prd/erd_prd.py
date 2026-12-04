@@ -98,6 +98,11 @@ ROUTE = {
     ('PRD_SET_COMPONENT', 'ADM_USER'): ([(1360, 1420), (2450, 1420), (2450, 369)], 'exitX=0.8;exitY=1;entryX=0;entryY=0.85;', (0.6, 0)),  # PC-154 A: 구성 확인 관리자, 미디어 열과 아웃박스 아래 통로로 (2026-12-04)
     ('PRD_STYLE_MEDIA', 'ADM_USER'): ([(2500, 912), (2500, 337)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.3;', (0.6, 0)),  # PC-172 A: 미디어 검수 관리자 (2026-12-04)
     ('PRD_STYLE_MEDIA_USAGE', 'ADM_USER'): ([(2890, 1029), (2890, 366)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.8;', (0.6, 0)),  # PC-178 A: 게시 건 등록 관리자 (2026-12-04)
+    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_CHANGE_REQUEST', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),  # PC-184 A: 직전·충돌 때 본 요청은 오른쪽 선 (2026-12-04)
+    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_CHANGE_REQUEST', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
+    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_HIST', True): ([(2195, 660), (2195, 565), (2100, 565)], 'exitX=0;exitY=0.35;entryX=0.833;entryY=1;', (-0.2, 0)),  # PC-189 A: 할인 한도 근거 정가 행은 점선, 스타일 연관 상자를 피해 가격 이력 아래 통로로
+    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_HIST', False): ([(2225, 685), (2225, 540), (2135, 540)], 'exitX=0;exitY=0.78;entryX=0.95;entryY=1;', (-0.2, 0)),
+    ('PRD_PRICE_END_CHANGE', 'ADM_USER'): ([(2905, 657), (2905, 332)], 'exitX=1;exitY=0.3;entryX=1;entryY=0.2;', (0.3, 0)),  # PC-183 A: 철회 관리자, 게시 건 선 바깥 통로
     ('MBR_WISHLIST_ITEM', 'PRD_PRICE_HIST'): ([(1650, 1027), (1650, 500)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.69;', (0, 0)),  # 회원 C-214 A: 찜 당시 가격 이력, 가운데 열을 피해 오른쪽 통로로 (2026-12-02)
 }
 # 자기 참조 고리: 테이블 → (꺾는 점, 나가고 들어가는 위치)
@@ -105,6 +110,7 @@ SELF = {
     'PRD_STYLE': ([(1134, 710), (1202, 710)], 'exitX=0.1;exitY=1;entryX=0.3;entryY=1;'),
     'PRD_PRICE_HIST': ([(1940, 425), (2060, 425)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     'PRD_STYLE_MEDIA': ([(1940, 870), (2060, 870)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),  # PC-170 A 원천·교체 대상
+    'PRD_PRICE_END_CHANGE': ([(2640, 740), (2760, 740)], 'exitX=0.3;exitY=1;entryX=0.7;entryY=1;'),  # PC-190 A 재요청의 원래 행
 }
 
 def summary_cells():

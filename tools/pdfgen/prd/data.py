@@ -653,14 +653,14 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   ('REQUESTED_AT','가격 변경 요청 일시','Price Change Request Requested At',TS,'Y','','','요청 완료로 바꾼 시각. 작성 중이면 NULL (PC-69 A).'),
  ]),
  ('결재 근거', [
-  ('MAX_REQUESTED_DISCOUNT_RT','요청 안 최대 할인율 (%)','Maximum Requested Discount Rate','INT','Y','','CK (0~100)','요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율 (컬럼 검토 PC-70 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A). '
+  ('MAX_REQUESTED_DISCOUNT_RT','요청 안 최대 할인율 (%)','Maximum Requested Discount Rate','INT','Y','','CK (0~100)','요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율과 종료 변경 연장 행의 연장 구간 최대 할인율(`PRD_PRICE_END_CHANGE.EXTENDED_MAX_DISCOUNT_RT`) 중 큰 값 (컬럼 검토 PC-70 A, PC-189 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A). '
    '판매가가 정가의 1% 미만이면(정가 100,000원, 판매가 500원 = 99.5%) 올림 값이 100이라 이 컬럼만 0~100이다. 정책 한도(`MAX_DISCOUNT_RT`, 0~99)와 결재 판단식은 그대로다 (PC-123 A).'),
-  ('OVER_LIMIT_STYLE_CNT','할인 한도 초과 스타일 수','Discount Limit Exceeded Style Count','INT','Y','','CK (>= 0)','요청 완료 때 계산. 이 요청의 판매가 행(스타일 전체, 컬러) 중 하나라도 스타일별 할인 한도(없으면 기본 한도)를 넘는 스타일 수. 대상 스타일 수(`TARGET_STYLE_CNT`)와 단위가 같아 결재 화면에 “340개 중 12개 한도 초과”처럼 보인다. 한 스타일 안에서 몇 개 컬러가 넘었는지는 가격 이력 행을 조회한다 (PC-70 A, 컬럼 검토 PC-86 A로 `OVER_LIMIT_ROW_CNT` 판매가 행 수에서 변경). 초과 판단은 정확한 값 기준 (`PRD_STYLE.MAX_DISCOUNT_RT` 설명, PC-81 A).'),
+  ('OVER_LIMIT_STYLE_CNT','할인 한도 초과 스타일 수','Discount Limit Exceeded Style Count','INT','Y','','CK (>= 0)','요청 완료 때 계산. 이 요청의 판매가 행(스타일 전체, 컬러)과 종료 변경 연장 행(`OVER_LIMIT_YN = Y`, PC-189 A) 중 하나라도 스타일별 할인 한도(없으면 기본 한도)를 넘는 스타일 수. 대상 스타일 수(`TARGET_STYLE_CNT`)와 단위가 같아 결재 화면에 “340개 중 12개 한도 초과”처럼 보인다. 한 스타일 안에서 몇 개 컬러가 넘었는지는 가격 이력 행을 조회한다 (PC-70 A, 컬럼 검토 PC-86 A로 `OVER_LIMIT_ROW_CNT` 판매가 행 수에서 변경). 초과 판단은 정확한 값 기준 (`PRD_STYLE.MAX_DISCOUNT_RT` 설명, PC-81 A).'),
   ('REQUEST_DEFAULT_MAX_DISCOUNT_RT','요청 당시 기본 최대 할인율 (%)','Default Maximum Discount Rate at Request','INT','Y','','CK (0~99)','요청 완료 때 정책값 `PRODUCT_POLICY.MAX_DISCOUNT_RATE_DEFAULT`를 복사. 한도가 나중에 바뀌어도 결재가 필요했던 근거가 남는다 (PC-70 A).'),
  ]),
  ('결재', [
-  yn('APPROVAL_REQUIRED_YN','가격 변경 요청 결재 필요 여부','Price Change Request Approval Required Flag','N','이 요청에 최대 허용 할인율(`PRD_STYLE.MAX_DISCOUNT_RT`, NULL이면 정책값)을 넘는 행이 하나라도 있으면 Y. 저장 때 애플리케이션이 계산한다 (PC-48 재확인 A, PC-35 A 변경).'),
-  ('PRICE_CHANGE_APPROVAL_STATUS_CD','가격 변경 요청 결재 상태 코드','Price Change Request Approval Status Code','VARCHAR(20)','N',"'NOT_REQUIRED'",'CK (값 목록)','결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 `APPROVAL_REJECTED`, 철회 관리자 = 결재자). 결재 대기 중 가장 이른 적용 시작이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(`EXPIRED`)로 바꾸고 행을 철회한다 (사유 `APPROVAL_EXPIRED`, 철회 관리자 NULL) (컬럼 검토 PC-63 A).'),
+  yn('APPROVAL_REQUIRED_YN','가격 변경 요청 결재 필요 여부','Price Change Request Approval Required Flag','N','이 요청에 최대 허용 할인율(`PRD_STYLE.MAX_DISCOUNT_RT`, NULL이면 정책값)을 넘는 행(판매가 행, 종료 변경 연장 행)이 하나라도 있으면 Y. 앞당기기·처음 종료 정하기 행은 한도 검사를 하지 않는다 (PC-189 A). 저장 때 애플리케이션이 계산한다 (PC-48 재확인 A, PC-35 A 변경).'),
+  ('PRICE_CHANGE_APPROVAL_STATUS_CD','가격 변경 요청 결재 상태 코드','Price Change Request Approval Status Code','VARCHAR(20)','N',"'NOT_REQUIRED'",'CK (값 목록)','결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 `APPROVAL_REJECTED`, 철회 관리자 = 결재자). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작과 종료 변경 행의 가장 이른 반영 마감 `APPLY_DEADLINE_AT` 중 이른 쪽, PC-185 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(`EXPIRED`)로 바꾸고 행을 철회한다 (사유 `APPROVAL_EXPIRED`, 철회 관리자 NULL) (컬럼 검토 PC-63 A).'),
   ('APPROVED_BY_ADMIN_ID','가격 변경 요청 결재 관리자 식별 번호','Price Change Request Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.'),
   ('APPROVAL_DECIDED_AT','가격 변경 요청 결재 처리 일시','Price Change Request Approval Decided At',TS,'Y','','',''),
   ('APPROVAL_COMMENT_CN','가격 변경 요청 결재 의견','Price Change Request Approval Comment','VARCHAR(334)','Y','','','반려면 필수(반려 사유), 승인이면 선택(조건부 승인 의견 등) (컬럼 검토 PC-72 A).'),
@@ -670,7 +670,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   ('UPLOAD_FILE_HASH','엑셀 업로드 원본 파일 해시','Upload Source File Hash','BINARY(32)','Y','','','SHA-256. 파일 위변조 확인 (PC-73 A).'),
  ]),
  ('철회', [
-  ('WITHDRAWN_AT','가격 변경 요청 전체 적용 전 철회 일시','Price Change Request Withdrawn Before Application At',TS,'Y','','','요청 전체를 거둬들인 사실. 아직 반영되지 않은 행만 철회되고, 각 행에 같은 철회 정보를 복사한다. 일부 행만 철회하면 이 컬럼은 바뀌지 않는다 (컬럼 검토 PC-57 D). “예약 취소”는 고객 예약 판매와 헷갈려 “적용 전 철회”로 바꿨다 (PC-57-1 A).'),
+  ('WITHDRAWN_AT','가격 변경 요청 전체 적용 전 철회 일시','Price Change Request Withdrawn Before Application At',TS,'Y','','','요청 전체를 거둬들인 사실. 아직 반영되지 않은 행만 철회되고, 각 행(가격 이력 행과 종료 변경 행, PC-183 A)에 같은 철회 정보를 복사한다. 일부 행만 철회하면 이 컬럼은 바뀌지 않는다 (컬럼 검토 PC-57 D). “예약 취소”는 고객 예약 판매와 헷갈려 “적용 전 철회”로 바꿨다 (PC-57-1 A).'),
   ('WITHDRAWN_BY_ADMIN_ID','가격 변경 요청 전체 철회 관리자 식별 번호','Price Change Request Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}',''),
   ('PRICE_WITHDRAWAL_REASON_CD','가격 변경 요청 전체 철회 사유 코드','Price Change Request Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)','회원 탈퇴 사유(`WITHDRAWAL_REASON`)와 구분하려고 `PRICE_`를 붙였다.'),
   ('PRICE_WITHDRAWAL_REASON_CN','가격 변경 요청 전체 철회 상세 사유','Price Change Request Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
@@ -756,29 +756,79 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
       'IX `IX_PRD_PRICE_HIST_CORRECTED_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_PREVIOUS_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_ID`, `IX_PRD_PRICE_HIST_SUPERSEDED_BY_PRICE_HIST_ID` (FK)'])
 
 table(t='PRD_PRICE_END_CHANGE', ko='가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상)', en='Price Apply End Change (Color Special Price Extension and Early End)',
- desc='가격 변경 요청 안에서 컬러 판매가 행의 종료 일시를 바꾸는 행 1개 = 1행 (컬럼 검토 PC-120 A). 스타일 전체 판매가 행은 새 복귀 행(적용 시작 = 새 종료 일시)이 변경 내용을 가지지만, 컬러 판매가 행은 복귀 행이 없어(PC-119 A) 결재 대기 중 "어느 행을 언제로" 바꾸는지 여기에 둔다. '
-      '예: 네이비 특가(11-07 종료)를 11-14로 연장하는 요청이 한도를 넘어 결재 대기면 이 행이 대상 행과 11-07 → 11-14를 가진다. 컬러 30개를 함께 연장하면 요청 1건에 이 행 30개다. '
-      '반영(결재 불필요면 요청 완료 때, 결재가 필요하면 승인 뒤)은 스타일 행을 잠근 뒤 한 트랜잭션에서 대상 행의 지금 종료 일시가 변경 전 값과 같은지(`<=>`, NULL끼리 같음) 확인하고, 다르거나 대상 행이 이미 끝났거나 철회됐으면 반영하지 않는다(늦게 승인된 요청이 앞서 반영된 변경을 덮어쓰지 않게). '
-      '같으면 대상 행의 `APPLY_END_AT`, `ORIGINAL_APPLY_END_AT`(처음 바꿀 때만), `APPLY_END_CHANGE_REQUEST_ID`, `APPLY_END_CHANGED_AT`과 이 행의 반영 일시를 함께 쓴다 (PC-71 A, PC-66 A). '
-      '반영하지 못한 행을 관리자에게 어떻게 알리고 요청을 어떻게 끝낼지는 [제안: 관리자 알림 뒤 요청 철회, 새 요청으로 다시].',
- basis='32 B, 컬럼 검토 PC-65 A, PC-66 A, PC-71 A, PC-119 A, PC-120 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (가격 변경 요청의 하위 행, 원장과 같음)', part='없음', keep='삭제하지 않음 (가격 이력과 같음, PC-16 A)', ldel=False,
+ desc=('가격 변경 요청 안에서 컬러 판매가 행의 종료 일시를 바꾸는 행 1개 = 1행 (컬럼 검토 PC-120 A, PC-181 A로 별도 테이블 유지). 스타일 전체 판매가 행은 새 복귀 행(적용 시작 = 새 종료 일시)이 변경 내용을 가지지만, 컬러 판매가 행은 복귀 행이 없어(PC-119 A) 결재 대기 중 "어느 행을 언제로" 바꾸는지 여기에 둔다. '
+       '예: 네이비 특가(11-07 종료)를 11-14로 연장하는 요청이 한도를 넘어 결재 대기면 이 행이 대상 행과 11-07 → 11-14를 가진다. 컬러 30개를 함께 연장하면 요청 1건에 이 행 30개다. '
+       '요청 완료 때 연장 구간(지금 종료 ~ 새 종료)도 기간 겹침 검사(PC-58 A, 결재 대기 행 포함)를 하고, 같은 컬러의 다른 특가 예약과 겹치는 행은 이번 요청에서 뺀다. 연장을 살리려면 MD가 다른 예약을 그 요청에서 먼저 철회한다 (PC-186 A). '
+       '반영(결재 불필요면 요청 완료 때, 결재가 필요하면 승인 트랜잭션 안에서)은 스타일 행을 잠근 뒤 대상 행의 지금 종료 일시와 마지막 종료 변경 요청이 이 행의 변경 전 값·직전 종료 변경 요청과 같은지(`<=>`, NULL끼리 같음) 확인하고(PC-184 A), 반영 마감 전인지, 대상 행이 끝나거나 철회되지 않았는지, 다른 특가와 겹치지 않는지 다시 본다. '
+       '모두 맞으면 대상 행의 `APPLY_END_AT`, `ORIGINAL_APPLY_END_AT`(처음 바꿀 때만), `APPLY_END_CHANGE_REQUEST_ID`, `APPLY_END_CHANGED_AT`과 이 행의 상태 `APPLIED`·반영 일시를 함께 쓴다 (PC-71 A, PC-66 A). '
+       '하나라도 다르면 이 행만 반영하지 않음(`NOT_APPLIED`)으로 끝내고 사유를 남긴다. 자동으로 다시 하지 않고, 새 요청으로 다시 하며 재요청 행이 이 행을 가리킨다 (PC-182 A, PC-190 A, PC-191 A).'),
+ basis='32 B, 컬럼 검토 PC-65 A, PC-66 A, PC-71 A, PC-119 A, PC-120 A, PC-181~PC-190 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (가격 변경 요청의 하위 행, 원장과 같음)', part='없음', keep='삭제하지 않음 (가격 이력과 같음, PC-16 A)', ldel=False,
  cols=[
  ('식별', [
   ('PRICE_END_CHANGE_ID','가격 종료 변경 고유 식별 번호','Price Apply End Change Unique Identifier',ID,'N','','PK','`AUTO_INCREMENT`.'),
-  fk('PRICE_CHANGE_REQUEST_ID','가격 변경 요청 식별 번호','Price Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',extra='UK1',desc='이 종료 변경을 담은 요청. 철회·반려·결재 기한 경과는 요청 행이 가진다 (PC-57-1 A, PC-63 A).'),
+  fk('PRICE_CHANGE_REQUEST_ID','가격 변경 요청 식별 번호','Price Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',extra='UK1',desc='이 종료 변경을 담은 요청. 요청 전체 철회·반려·결재 기한 경과는 이 행의 철회 컬럼에 복사한다 (PC-57-1 A, PC-63 A, PC-183 A).'),
   fk('PRICE_HIST_ID','대상 가격 이력 식별 번호','Target Price History Identifier','PRD_PRICE_HIST',extra='UK1',desc='종료 일시를 바꿀 컬러 판매가 행(`PRICE_ROW_TYPE_CD = SALE_PRICE`, `STYLE_COLOR_ID` NOT NULL). 끝나지 않았고 철회되지 않은 행이어야 한다. 테이블을 넘는 조건이라 애플리케이션이 요청 완료 때와 반영 때 검사한다 (PC-120 A).'),
  ]),
  ('변경 내용', [
   ('BEFORE_APPLY_END_AT','변경 전 적용 종료 일시','Apply End At Before Change',TS,'Y','','','요청 완료 때 대상 행의 `APPLY_END_AT`을 복사한다. NULL이면 처음에 종료 없이 고지한 행이다. 반영 때 대상 행의 지금 값과 다르면 반영하지 않는다 (PC-120 A).'),
-  ('AFTER_APPLY_END_AT','변경 후 적용 종료 일시','Apply End At After Change',TS,'N','','','연장이면 변경 전보다 늦고, 조기 종료면 이르다. 한도 검사는 이 값 기준으로 다시 한다 (PC-71 A).'),
+  ('AFTER_APPLY_END_AT','변경 후 적용 종료 일시','Apply End At After Change',TS,'N','','','연장이면 변경 전보다 늦고, 조기 종료면 이르다. 할인 한도 검사는 연장 행만 이 값까지의 구간으로 한다 (PC-71 A, PC-189 A).'),
+  ('END_CHANGE_TYPE_CD','종료 변경 유형 코드 (생성 컬럼)','Apply End Change Type Code (Generated)','VARCHAR(20)','N','','생성 컬럼 (VIRTUAL)',
+   '`CASE WHEN BEFORE_APPLY_END_AT IS NULL THEN \'SET_END\' WHEN AFTER_APPLY_END_AT > BEFORE_APPLY_END_AT THEN \'EXTEND\' ELSE \'SHORTEN\' END`. 처음 종료 정하기·연장·앞당기기. 변경 전·후 값에서 계산되어 어긋날 수 없다. 인덱스가 없어 `VIRTUAL` (MY-10 A, PC-187 A).'),
+  ('END_CHANGE_REASON_CD','종료 변경 사유 코드','Apply End Change Reason Code','VARCHAR(30)','N','','CK (값 목록)','행마다 다를 수 있다 (가격 이력처럼 사유는 행에, PC-54 A). 입력 오류 정정은 가격 변경 사유 `CORRECTION`과 이름을 맞췄다 (PC-188 A).'),
+  ('END_CHANGE_REASON_CN','종료 변경 상세 사유','Apply End Change Reason Detail','VARCHAR(334)','Y','','','사유가 `CORRECTION`, `OTHER`이면 필수(CHECK). 예: "11-17을 11-27로 잘못 입력" (PC-188 A).'),
  ]),
- ('반영', [
-  ('APPLIED_AT','종료 변경 반영 일시','Apply End Change Applied At',TS,'Y','','','대상 행에 반영한 시각. 대상 행의 `APPLY_END_CHANGED_AT`과 같은 값이다. NULL이면 반영 전이거나, 변경 전 값이 달라 반영하지 않았다.'),
+ ('겹쳐쓰기 판정·반영 마감', [
+  fk('BEFORE_END_CHANGE_REQUEST_ID','직전 종료 변경 요청 식별 번호','Previous Apply End Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',null='Y',
+     desc='요청 완료 때 대상 행의 `APPLY_END_CHANGE_REQUEST_ID`를 복사한다. NULL이면 처음 바꾸는 행이다. 반영 때 변경 전 종료 일시와 함께 `<=>`로 비교해, 종료일이 제자리로 돌아와도(11-20 → 11-18 → 11-20) 그사이 다른 요청이 반영됐으면 막는다 (PC-184 A).'),
+  ('APPLY_DEADLINE_AT','종료 변경 반영 마감 일시 (생성 컬럼)','Apply End Change Deadline (Generated)',TS,'N','','생성 컬럼 (VIRTUAL)',
+   '`LEAST(COALESCE(BEFORE_APPLY_END_AT, AFTER_APPLY_END_AT), AFTER_APPLY_END_AT)`. 연장이면 지금 종료(이미 끝난 특가를 되살리지 않음), 앞당기기·처음 종료 정하기면 새 종료(지난 시각으로 앞당기지 않음). 마감이 지나면 반영하지 않는다(`DEADLINE_PASSED`). '
+   '요청의 결재 기한은 가격 이력 행의 가장 이른 적용 시작과 이 행들의 가장 이른 반영 마감 중 이른 쪽이다 (PC-63 A 보완, PC-185 A).'),
+ ]),
+ ('할인 한도 근거', [
+  fk('DISCOUNT_BASIS_LIST_PRICE_HIST_ID','할인 한도 판정 근거 정가 이력 식별 번호','Discount Limit Basis List Price History Identifier','PRD_PRICE_HIST',null='Y',
+     desc='연장 구간에서 할인율이 가장 높은 시점의 정가 행(`LIST_PRICE`). 연장 행만 요청 완료 때 채운다. 앞당기기·처음 종료 정하기는 할인 노출이 줄어 한도 검사를 하지 않아 NULL (PC-189 A, PC-71 A를 연장으로 좁힘).'),
+  ('DISCOUNT_BASIS_AT','할인 한도 판정 기준 시각','Discount Limit Basis At',TS,'Y','','','연장 구간 중 최대 할인율이 나온 시각. 예: 11-18부터 정가 인상 예약이 있으면 11-18 (PC-189 A).'),
+  ('EXTENDED_MAX_DISCOUNT_RT','연장 구간 최대 할인율 (%)','Maximum Discount Rate in Extended Period','INT','Y','','CK (0~100)','정가 대비 판매가 할인율의 최댓값, 소수점 이하 올림(요청의 최대 할인율과 같은 방식, PC-81 A·PC-123 A). 한도 초과 판단은 정확한 값으로 한다. '
+   '스타일의 한도 컬럼 `PRD_STYLE.MAX_DISCOUNT_RT`와 헷갈리지 않게 이름을 바꿨다 (PC-189 A).'),
+  ('APPLIED_DISCOUNT_LIMIT_RT','요청 당시 적용 할인 한도율 (%)','Applied Discount Limit Rate at Request','INT','Y','','CK (0~99)','요청 완료 때 스타일 한도(`PRD_STYLE.MAX_DISCOUNT_RT`), 없으면 정책 기본값 (PC-189 A).'),
+  ('DISCOUNT_LIMIT_SOURCE_CD','할인 한도 출처 코드','Discount Limit Source Code','VARCHAR(20)','Y','','CK (값 목록)','스타일 지정 한도인지 회사 기본 한도인지 (PC-189 A).'),
+  yn('OVER_LIMIT_YN','연장 할인 한도 초과 여부','Extension Discount Limit Exceeded Flag','Y','Y면 요청의 결재 필요 여부가 Y이고, 이 스타일이 요청의 한도 초과 스타일 수에 들어간다 (PC-189 A).'),
+ ]),
+ ('처리 결과', [
+  ('END_CHANGE_STATUS_CD','종료 변경 처리 상태 코드','Apply End Change Process Status Code','VARCHAR(20)','N',"'PENDING'",'CK (값 목록)','대기 → 반영·반영하지 않음·철회. 반영하지 않은 행은 자동으로 다시 하지 않고 새 요청으로 다시 한다 (PC-182 A, PC-191 A).'),
+  ('APPLIED_AT','종료 변경 반영 일시','Apply End Change Applied At',TS,'Y','','','대상 행에 반영한 시각. 대상 행의 `APPLY_END_CHANGED_AT`과 같은 값이다. 상태가 `APPLIED`일 때만 값이 있다(CHECK) (PC-182 A).'),
+  ('APPLY_FAILED_AT','종료 변경 반영하지 않음 확정 일시','Apply End Change Not Applied At',TS,'Y','','','반영을 시도했지만 조건이 맞지 않아 끝낸 시각. 상태가 `NOT_APPLIED`일 때만 값이 있다(CHECK) (PC-182 A).'),
+  ('APPLY_FAILURE_REASON_CD','종료 변경 반영하지 않은 사유 코드','Apply End Change Not Applied Reason Code','VARCHAR(30)','Y','','CK (값 목록)','기준값 변경, 대상 종료·철회, 반영 마감 경과, 다음 컬러 특가와 겹침. 반영하지 않음 확정 일시와 함께 값이 있다(CHECK) (PC-182 A, PC-185 A, PC-186 A).'),
+  ('APPLY_FAILURE_CN','종료 변경 반영하지 않은 상세','Apply End Change Not Applied Detail','VARCHAR(334)','Y','','','예: "11-21~11-30 블랙프라이데이 네이비 특가 예약과 겹침" (PC-182 A).'),
+  ('OBSERVED_APPLY_END_AT','충돌 때 본 대상 종료 일시','Observed Apply End At on Conflict',TS,'Y','','','사유가 기준값 변경(`BASE_CHANGED`)일 때 반영 시점 대상 행의 `APPLY_END_AT`. 대상 행이 종료 없음이면 NULL일 수 있다. 다른 사유면 NULL(CHECK) (PC-184 A).'),
+  fk('OBSERVED_END_CHANGE_REQUEST_ID','충돌 때 본 직전 종료 변경 요청 식별 번호','Observed Previous Apply End Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',null='Y',
+     desc='사유가 기준값 변경일 때 반영 시점 대상 행의 `APPLY_END_CHANGE_REQUEST_ID`. 결재자가 "요청 때는 11-20(직전 요청 없음), 반영 때는 11-20(요청 C)"을 바로 본다. 다른 사유면 NULL(CHECK) (PC-184 A).'),
+ ]),
+ ('철회', [
+  ('WITHDRAWN_AT','종료 변경 적용 전 철회 일시','Apply End Change Withdrawn At',TS,'Y','','','이 행만 거둬들이거나(30개 중 네이비만), 요청 전체 철회·반려·결재 기한 경과를 복사한 시각. 상태가 `WITHDRAWN`일 때만 값이 있다(CHECK). 반영된 행은 철회할 수 없다 (가격 이력과 같은 방식, PC-183 A).'),
+  ('WITHDRAWN_BY_ADMIN_ID','종료 변경 철회 관리자 식별 번호','Apply End Change Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','결재 기한 경과(`APPROVAL_EXPIRED`)만 NULL. 반려면 결재자 (PC-183 A).'),
+  ('PRICE_WITHDRAWAL_REASON_CD','종료 변경 철회 사유 코드','Apply End Change Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)','가격 이력 `PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD`와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 다른 변경으로 대체(`SUPERSEDED`)와 할인 연장(`DISCOUNT_EXTENDED`)은 가격 행 전용이라 CHECK로 막는다 (PC-183 A).'),
+  ('PRICE_WITHDRAWAL_REASON_CN','종료 변경 철회 상세 사유','Apply End Change Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
+ ]),
+ ('재요청·원본', [
+  fk('RETRY_OF_PRICE_END_CHANGE_ID','재요청의 원래 종료 변경 식별 번호','Original Apply End Change Identifier of Retry','PRD_PRICE_END_CHANGE',null='Y',
+     desc='반영하지 않았거나(`NOT_APPLIED`) 철회된 행을 새 요청으로 다시 올릴 때 원래 행. NULL = 첫 요청. 원래 행의 상태, 다른 요청 소속, 자기 자신이 아닌지는 애플리케이션 검사 + 매일 검증 배치(`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A) (PC-190 A).'),
+  ('UPLOAD_SOURCE_ROW_NO','원본 엑셀 행 번호','Upload Source Row Number','INT','Y','','CK (> 0)','요청의 원본 파일(`PRD_PRICE_CHANGE_REQUEST.UPLOAD_FILE_URL`)에서 이 행이 온 행 번호. 화면 입력이면 NULL. 요청에 원본 파일이 있을 때만 채우는지는 애플리케이션 검사 (PC-190 A).'),
  ]),
  ],
- check=['`BEFORE_APPLY_END_AT <> AFTER_APPLY_END_AT` (`BEFORE_APPLY_END_AT`가 NULL이면 통과)'],
+ check=['`BEFORE_APPLY_END_AT <> AFTER_APPLY_END_AT` (`BEFORE_APPLY_END_AT`가 NULL이면 통과)',
+        '`END_CHANGE_REASON_CD IN (\'CORRECTION\', \'OTHER\')`이면 `END_CHANGE_REASON_CN` NOT NULL (PC-188 A)',
+        '할인 한도 근거 6개(`DISCOUNT_BASIS_LIST_PRICE_HIST_ID`, `DISCOUNT_BASIS_AT`, `EXTENDED_MAX_DISCOUNT_RT`, `APPLIED_DISCOUNT_LIMIT_RT`, `DISCOUNT_LIMIT_SOURCE_CD`, `OVER_LIMIT_YN`)는 함께 NULL이거나 함께 NOT NULL. `END_CHANGE_TYPE_CD <> \'EXTEND\'`이면 6개 모두 NULL (작성 중 연장 행은 NULL, 요청 완료 때 채우는지는 애플리케이션 검사) (PC-189 A)',
+        '`END_CHANGE_STATUS_CD = \'APPLIED\'` ⇔ `APPLIED_AT` NOT NULL, `END_CHANGE_STATUS_CD = \'NOT_APPLIED\'` ⇔ `APPLY_FAILED_AT` NOT NULL, `END_CHANGE_STATUS_CD = \'WITHDRAWN\'` ⇔ `WITHDRAWN_AT` NOT NULL (PC-182 A, PC-183 A)',
+        '`APPLY_FAILED_AT`과 `APPLY_FAILURE_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-182 A)',
+        '`APPLY_FAILURE_REASON_CD` IS NULL OR `APPLY_FAILURE_REASON_CD <> \'BASE_CHANGED\'`이면 `OBSERVED_APPLY_END_AT`, `OBSERVED_END_CHANGE_REQUEST_ID` 모두 NULL (PC-184 A)',
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL. `PRICE_WITHDRAWAL_REASON_CD NOT IN (\'SUPERSEDED\', \'DISCOUNT_EXTENDED\')`. `PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL (PC-183 A)'],
  idx=['UK `UK_PRD_PRICE_END_CHANGE_PRICE_CHANGE_REQUEST_ID_PRICE_HIST_ID` (한 요청 안에서 같은 행을 두 번 바꾸지 않음)',
-      'IX `IX_PRD_PRICE_END_CHANGE_PRICE_HIST_ID` (FK, 대상 행의 종료 변경 이력 조회)'])
+      'IX `IX_PRD_PRICE_END_CHANGE_PRICE_HIST_ID` (FK, 대상 행의 종료 변경 이력 조회)',
+      'IX `IX_PRD_PRICE_END_CHANGE_END_CHANGE_STATUS_CD` (반영하지 않은 행 목록, PC-182 A)',
+      'IX `IX_PRD_PRICE_END_CHANGE_BEFORE_END_CHANGE_REQUEST_ID`, `IX_PRD_PRICE_END_CHANGE_OBSERVED_END_CHANGE_REQUEST_ID` (FK, PC-184 A)',
+      'IX `IX_PRD_PRICE_END_CHANGE_DISCOUNT_BASIS_LIST_PRICE_HIST_ID` (FK, PC-189 A)', 'IX `IX_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_ID` (FK, PC-183 A)',
+      'IX `IX_PRD_PRICE_END_CHANGE_RETRY_OF_PRICE_END_CHANGE_ID` (FK, PC-190 A)'])
 
 # =========================================================== 7. 관계·검색
 table(t='PRD_STYLE_FUNCTIONAL_CLAIM', ko='스타일 기능성 표시와 실증자료', en='Style Functional Claim and Substantiation',
@@ -1005,6 +1055,11 @@ CODES = {
  'PRICE_WITHDRAWAL_REASON_CD': vals(('INPUT_ERROR','입력 오류','Input Error','적용 전에 오입력 발견'),('PLAN_CHANGED','계획 변경','Plan Changed',''),('DISCOUNT_EXTENDED','할인 연장','Discount Extended','복귀 행만 철회'),('SUPERSEDED','다른 변경으로 대체','Superseded','`SUPERSEDED_BY_PRICE_HIST_ID` 필수 (PC-58 A)'),('APPROVAL_REJECTED','결재 반려','Approval Rejected','가격 변경 요청 반려 때 자동 (PC-63 A)'),('APPROVAL_EXPIRED','결재 기한 경과','Approval Expired','배치 처리, 철회 관리자 NULL (PC-63 A)'),('OTHER','기타','Other','상세 사유 필수')),
  'PRICE_ROW_TYPE_CD': vals(('LIST_PRICE','정가 행','List Price Row','`LIST_PRICE_AMT`만, 종료 일시 없음'),('SALE_PRICE','판매가 행','Sale Price Row','`SALE_PRICE_AMT`만. 마크다운·복귀는 이 행'),('SKU_EXTRA_PRICE','SKU 추가 금액 행','SKU Extra Price Row','`SKU_ID`, `EXTRA_PRICE_AMT`만')),
  'PRICE_CHANGE_REQUEST_STATUS_CD': vals(('DRAFT','작성 중','Draft','가격 행은 반영·겹침 검사·캐시에서 제외'),('REQUESTED','요청 완료','Requested','겹침 검사·결재 필요 여부 계산 완료. 결재 상태로 다음 단계 판단')),
+ 'END_CHANGE_TYPE_CD': vals(('SET_END','처음 종료 정하기','Set End','종료 없이 시작한 특가에 종료를 정함'),('EXTEND','연장','Extend','할인 한도 검사 대상'),('SHORTEN','앞당기기','Shorten','')),  # PC-187 A, 생성 컬럼
+ 'END_CHANGE_REASON_CD': vals(('CAMPAIGN_PLAN','행사 계획 변경','Campaign Plan Changed',''),('STOCK_CLEARANCE','재고 소진','Stock Clearance','연장'),('STOCK_SHORTAGE','재고 부족','Stock Shortage','앞당김'),('CORRECTION','입력 오류 정정','Correction','상세 사유 필수'),('OTHER','기타','Other','상세 사유 필수')),  # PC-188 A
+ 'END_CHANGE_STATUS_CD': vals(('PENDING','반영 대기','Pending','요청 완료·결재 대기·승인 직전'),('APPLIED','반영','Applied','반영 일시 필수'),('NOT_APPLIED','반영하지 않음','Not Applied','조건이 맞지 않아 끝냄. 새 요청으로 다시'),('WITHDRAWN','철회','Withdrawn','행 철회, 요청 철회·반려·기한 경과 복사')),  # PC-182 A
+ 'APPLY_FAILURE_REASON_CD': vals(('BASE_CHANGED','기준값 변경','Base Changed','다른 요청이 먼저 종료를 바꿈. 충돌 때 본 값 기록'),('TARGET_CLOSED','대상 종료·철회','Target Closed',''),('DEADLINE_PASSED','반영 마감 경과','Deadline Passed','PC-185 A'),('PERIOD_OVERLAP','다른 특가와 겹침','Period Overlap','PC-186 A')),  # PC-182 A
+ 'DISCOUNT_LIMIT_SOURCE_CD': vals(('STYLE_OVERRIDE','스타일 지정 한도','Style Override','`PRD_STYLE.MAX_DISCOUNT_RT`'),('DEFAULT_POLICY','회사 기본 한도','Default Policy','정책값 `PRODUCT_POLICY.MAX_DISCOUNT_RATE_DEFAULT`')),  # PC-189 A
  'TAXATION_TYPE_CD': vals(('TAXABLE','과세','Taxable','의류·잡화'),('TAX_EXEMPT','면세','Tax Exempt','면세 상품이 생길 때')),
  'TARGET_GENDER_CD': vals(('MALE','남성','Male',''),('FEMALE','여성','Female',''),('UNISEX','공용','Unisex','')),
  'STYLE_STAGE_CD': vals(('PLANNING','기획','Planning','품번 발번'),('PRODUCTION','생산','Production','생산 발주 이후'),('SALES_REGISTRATION','판매 등록','Sales Registration','판매 등록 작업 시작. 판매 화면 조회 대상 (PC-26 A)'),('DROPPED','출시 전 취소','Dropped Before Launch','기획·생산, 또는 최초 승인 전의 판매 등록에서 갈 수 있는 종료 값 (PC-24 A, PC-62 A)')),
@@ -1045,13 +1100,17 @@ CODES = {
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
 REUSE = {'MALL_DISPLAY_CHANNEL_CD': 'SALES_CHANNEL', 'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
 # 새 그룹 이름 (컬럼 → CMM_CODE_GROUP 코드). 지정이 없으면 컬럼 이름에서 `_CD`를 뺀 이름.
-GROUP_NAME = {'DERIVATIVE_TYPE_CD': 'MEDIA_DERIVATIVE_TYPE', 'FILE_REVIEW_STATUS_CD': 'MEDIA_FILE_REVIEW_STATUS', 'USAGE_STOP_REASON_CD': 'MEDIA_USAGE_STOP_REASON',  # PC-170~PC-178 A
+GROUP_NAME = {'END_CHANGE_TYPE_CD': 'PRICE_END_CHANGE_TYPE', 'END_CHANGE_REASON_CD': 'PRICE_END_CHANGE_REASON', 'END_CHANGE_STATUS_CD': 'PRICE_END_CHANGE_STATUS',  # PC-182~PC-189 A
+              'APPLY_FAILURE_REASON_CD': 'PRICE_END_CHANGE_FAILURE_REASON', 'DISCOUNT_LIMIT_SOURCE_CD': 'DISCOUNT_LIMIT_SOURCE',
+              'DERIVATIVE_TYPE_CD': 'MEDIA_DERIVATIVE_TYPE', 'FILE_REVIEW_STATUS_CD': 'MEDIA_FILE_REVIEW_STATUS', 'USAGE_STOP_REASON_CD': 'MEDIA_USAGE_STOP_REASON',  # PC-170~PC-178 A
               'USAGE_PURPOSE_CD': 'MEDIA_USAGE_PURPOSE', 'USAGE_CHANNEL_CD': 'MEDIA_USAGE_CHANNEL', 'PLACEMENT_CD': 'MEDIA_USAGE_PLACEMENT', 'USAGE_STATUS_CD': 'MEDIA_USAGE_STATUS', 'TAKEDOWN_REASON_CD': 'MEDIA_TAKEDOWN_REASON',
               'THICKNESS_CD': 'THICKNESS', 'STRETCH_CD': 'STRETCH', 'SALE_STATUS_CD': 'PRODUCT_SALE_STATUS'}
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
-UNCONFIRMED_COLS = {('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY'),  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
+UNCONFIRMED_COLS = {('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),  # PC-189 A: 연장 행을 결재 집계에
+                    ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'), ('PRD_PRICE_CHANGE_REQUEST', 'WITHDRAWN_AT'),  # PC-185 A 결재 기한, PC-183 A 철회 복사
+                    ('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY'),  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
                     ('PRD_STYLE', 'STYLE_NO'),  # 확정 뒤 발번 규칙이 바뀜 (PC-122 A)
                     ('PRD_PRICE_CHANGE_REQUEST', 'TARGET_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'TARGET_PRICE_ROW_CNT'),  # 종료 변경 행도 셈 (PC-120 A)
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT')}  # CK 0~100 (PC-123 A)
