@@ -1503,6 +1503,48 @@ C = [
  'A','"a, a" (PYC-172~PYC-173)',
  ('기록 주: 반영하며 확인하니 정의서에는 이미 PYC-123 A 문구("상태 `REQUESTED`·`UNKNOWN`·`FAILED`이고 `NEXT_RETRY_AT`이 있는 행만, 예외 수동 처리로 넘길 때 같은 트랜잭션에서 비움")가 나온다. `pay/data.py` 끝 블록의 `_rep()`가 원래 자리 문자열을 이 문구로 바꾸기 때문이다. '
   '질문 때 옛 문구가 남았다고 한 것은 원래 자리(434행 부근, `_rep()`의 찾을 값)만 보고 한 잘못이다. 원래 자리 문자열은 `_rep()`가 찾는 값이라 고치지 않았고, 정의서·확정 체크는 그대로다. 고친 것 없음.')),
+('PYC-174','즉시 할인 금액을 받는 방법 (2026-12-05)','`PAY_PAYMENT` `CARD_ISSUER_INSTANT_DISCOUNT_AMT`·`PG_INSTANT_DISCOUNT_AMT` 설명',
+ (
+  '경위: 사용자가 외부 정리본(토스 API 레퍼런스 기준, 깃 `14bcfc8` 기준)을 붙이고 "이런 정보들이 넘어온다는데 뭘 주요 정보로 저장하고 나머지 정보는 어떻게 처리해?"라고 물었다. 외부 정리본 원문(표는 문장으로): 아닙니다. 승인 응답 Payment 객체만 해도 최상위 필드 41개와 하위 필드 71개, 모두 약 110개입니다. 앞 답에서는 우리 정의서에 매핑된 것만 추렸습니다. 이번에는 토스 API 레퍼런스 원문 기준으로 전부 적었습니다. '
+  '1. 전체 개수: 최상위 필드 41(폐기 예정 3개 포함), 하위 객체 필드 71(13개 객체), 합계 약 112(결제 수단에 따라 상당수는 null로 옵니다). 또 토스는 하위 호환이 되는 필드를 버전 릴리스 없이 추가할 수 있다고 안내합니다. 그래서 응답을 파싱할 때 모르는 필드는 무시하도록 구현해야 안전합니다. '
+  '2. 최상위 필드 41개: 식별 `version`, `paymentKey`, `type`(NORMAL / BILLING / BRANDPAY), `orderId`, `orderName`, `mId`, `lastTransactionKey`, `transactionKey`(폐기 예정) → `PG_TRANSACTION_NO`, `PG_APPROVAL_TRANSACTION_NO`, `PAYMENT_NO`, `PG_MID_VAL` / `type`·`orderName`·`version`은 없음; 상태·일시 `status`(8개 값), `requestedAt`, `approvedAt` → `PG_PAYMENT_STATUS_VAL`, `APPROVED_AT`; '
+  '수단·통화 `method`, `currency`, `country` → 수단은 우리 코드로 변환, 나머지는 없음; 금액 `totalAmount`, `balanceAmount`, `suppliedAmount`, `vat`, `taxFreeAmount`, `taxExemptionAmount` → `APPROVED_AMT`, `PG_BALANCE_AMT`, 과세 분할 컬럼; 플래그 `isPartialCancelable`, `useEscrow`, `cultureExpense` → `PARTIAL_CANCELABLE_YN` / 나머지 둘은 없음; 결제대금예치 `escrowKey` → `ESCROW_KEY_VAL`; 웹훅 검증 `secret`(최대 50자) → `VIRTUAL_ACCOUNT_WEBHOOK_SECRET_HASH`; 폐기 예정 `easyPayAmount`, `easyPayDiscountAmount` → 쓰지 않음; 객체·배열 13개. '
+  '3. 하위 객체: `card`(11) 1차, 없는 것 `amount`, `acquireStatus`; `easyPay`(3) 1차; `discount`(1) 1차, 5절; `cancels[]`(13) 1차(자동 취소), 없는 것 `refundableAmount`, `cancelStatus`, `receiptKey`, `cancelRequestId`; `failure`(2), `receipt`(1) 1차; `checkout`(1) 저장하지 않아도 됨; `metadata` 우리가 넣지 않으면 비어 옴; `virtualAccount`(12), `transfer`(2), `mobilePhone`(3) 2차; `giftCertificate`(2) 판매하지 않음; `cashReceipt`(6), `cashReceipts[]`(14) 2차. '
+  '4. 웹훅 이벤트 11종 중 `PAYMENT_STATUS_CHANGED` 1차, `DEPOSIT_CALLBACK` 2차(가상계좌), `CANCEL_STATUS_CHANGED` 해당 없음(해외 간편결제), 나머지 8종 해당 없음(원클릭을 열면 `BILLING_DELETED`만 다시 봄). '
+  '5. 우리 정의서와 어긋나는 점: ① `discount.amount`는 할인액이 아닙니다. 토스 정의는 즉시 할인을 적용한 뒤의 결제 금액입니다. `CARD_ISSUER_INSTANT_DISCOUNT_AMT` 설명은 "토스 `discount.amount` = 카드사 즉시 할인"으로 적혀 있어 그대로 쓰면 59,000원 결제에 5,000원 할인일 때 할인액 칸에 54,000원이 들어갑니다. 할인액은 `card.amount` − `discount.amount`로 구해야 합니다. '
+  '② `easyPay.discountAmount`는 적립 포인트·쿠폰 등 즉시 할인 금액이라 PYC-65 B의 "적립 포인트 포함 여부 [확인 필요]"는 토스 기준으로 풀립니다. ③ `cancels[].easyPayDiscountAmount`는 간편결제 적립식 수단 취소 금액, `transferDiscountAmount`는 계좌 결제 즉시 할인 취소라 `PG_INSTANT_DISCOUNT_CANCEL_AMT` 해석(PYC-15 A)을 다시 확인해야 합니다. '
+  '④ `PAYMENT_STATUS_CHANGED`에는 본문에 `eventId`가 없어 `PG_EVENT_ID_VAL`은 늘 NULL, 중복 방지 키는 `paymentKey` + 상태 + 마지막 거래 키로. ⑤ `lastTransactionKey`·`escrowKey` 최대 64자라 `ESCROW_KEY_VAL` 길이 [확인 필요]가 풀림(지금 200자). ⑥ `cancels[].cancelStatus`(성공 `DONE`)가 있어 취소 응답이 200이어도 확인해야 하고 저장할 컬럼 후보. 질문으로 정리해 드릴까요? 새 번호는 PYC-137부터입니다. '
+  '대화의 답(토스 원문 `docs.tosspayments.com/reference`·웹훅 이벤트 문서를 직접 대조): 처리 원칙은 이미 정한 결정(2-4 A, 7-1 C, 8-4 A, 11-2 A)대로 DB 컬럼(업무 판단·대사·법정·고객 안내·PG 재조회 키) / DB 호출 요약 로그(추적 값) / 외부 로그 원문(허용 목록 가림, 1년)이고 모르는 필드는 무시, 웹훅은 수신함에 식별 값만 두고 PG를 다시 조회(3-5 C, 7-2 A). '
+  '바로잡을 점: 1. 새 질문 번호는 PYC-174부터(기준 커밋이 오래됨). 2. ① 맞음, 원문 "카드사 및 퀵계좌이체의 즉시 할인 프로모션을 적용한 결제 금액". 다만 `card.amount` 원문이 "카드사에 결제 요청한 금액입니다. 즉시 할인 금액(`discount.amount`)이 포함됩니다"라 관계가 애매해 제안 식은 계약 PG 테스트 확인이 필요하고, `discount`에는 퀵계좌이체 할인도 들어와 카드사 컬럼에만 매핑하면 맞지 않음. '
+  '3. ② 맞음, `discountAmount` "적립 포인트나 쿠폰 등으로 즉시 할인된 금액", `easyPay.amount` "계좌 혹은 현금성 포인트". 4. ③ 우리 매핑은 원문과 맞음. 5. ④ 이미 대비됨: 원문 "`PAYMENT_STATUS_CHANGED`처럼 본문에 `eventId`가 없는 웹훅도 있습니다", 중복 방지 키는 이미 해시 대체(7-2 A), 헤더 `transmission-id`는 원문이 "중복 처리에 쓰지 마세요". '
+  '6. ⑤ 문제 아님, 원문 "64자 이상으로 잡되 더 긴 최대 길이가 있으면 그 길이로", 우리 컬럼은 그 이상. 7. ⑥ 원문 값은 `DONE`뿐. 사용자 지시 "진행해."로 질문 3개를 냄. 질문 목록: PYC-174 즉시 할인 금액을 받는 방법, PYC-175 취소 응답의 `cancelStatus` 처리, PYC-176 PG 응답 필드 처리 문구 정리. '
+  '이 질문: 무엇을 정하나: 토스 `discount.amount`는 할인액이 아니라 "즉시 할인을 적용한 결제 금액"입니다. 이 값에서 할인액을 어떻게 구하고, 어느 컬럼에 넣을지 정합니다. 지금 `CARD_ISSUER_INSTANT_DISCOUNT_AMT` 설명은 "토스 `discount.amount` = 카드사 즉시 할인"으로 잘못 적혀 있습니다. `discount`에는 카드사 할인뿐 아니라 퀵계좌이체 할인도 들어옵니다. '
+  '예시: 셔츠 59,000원을 카드로 결제하고 카드사 즉시 할인 5,000원을 받으면 `discount.amount = 54000`이 옵니다. 지금 설명대로 넣으면 카드사 할인 칸이 54,000원이 됩니다. 그러면 승인 금액 검증("승인 금액 + 즉시 할인 = 요청 금액")이 54,000 + 54,000 ≠ 59,000으로 실패해, 정상 결제가 금액 불일치 실패가 됩니다. 같은 5,000원 할인을 퀵계좌이체로 받았다면 카드사 칸이 아니라 PG 부담 즉시 할인 칸(`PG_INSTANT_DISCOUNT_AMT`, 설명에 "계좌이체 즉시 할인")에 들어가야 합니다.'),
+ [('A', ('할인액 = 우리가 PG에 요청한 금액(주문 PG 결제 금액) − `discount.amount`로 구합니다. 결제 수단으로 컬럼을 나눕니다: 카드 → `CARD_ISSUER_INSTANT_DISCOUNT_AMT`, 퀵계좌이체 → `PG_INSTANT_DISCOUNT_AMT`. `card.amount`와의 관계는 계약 PG 테스트로 확인합니다([확인 필요]). 설명 2개를 고치고 컬럼은 그대로입니다'), ('우리가 이미 아는 요청 금액을 기준으로 해서 토스 필드 해석에 덜 기댑니다. 퀵계좌이체 할인도 제자리에 들어갑니다'), ('테스트 전까지 [확인 필요]가 하나 남습니다')),
+  ('B', ('외부 제안대로 카드사 할인 = `card.amount` − `discount.amount`로 구하고, 퀵계좌이체는 따로 정하지 않습니다'), ('토스 필드만으로 계산합니다'), ('`card.amount` 원문("즉시 할인 금액이 포함됩니다")이 애매합니다. 퀵계좌이체 할인이 빠집니다')),
+  ('C', ('`discount.amount` 원래 값을 새 컬럼(즉시 할인 적용 후 결제 금액)에 저장하고, 할인액은 조회할 때 계산합니다'), ('원래 값이 남습니다'), ('1차 확정 테이블에 컬럼이 늘어납니다. 할인액을 쓰는 곳마다 계산해야 합니다'))],
+ 'A',('금액 검증의 기준이 우리 요청 금액이라 같은 기준으로 할인액을 구하는 것이 가장 안전하고, 컬럼을 늘리지 않습니다.'),
+ 'A','"a, a, a" (PYC-174~PYC-176)',
+ ('`CARD_ISSUER_INSTANT_DISCOUNT_AMT` 설명을 "할인액 = 요청 금액 − `discount.amount`, 카드일 때만, `card.amount` 관계는 [확인 필요: 계약 PG 테스트]"로, `PG_INSTANT_DISCOUNT_AMT` 설명에 퀵계좌이체 할인을 같은 식으로 넣는다를 더했다. 컬럼은 그대로.')),
+('PYC-175','취소 응답의 `cancelStatus` 처리 (2026-12-05)','정책명세 취소 실패와 재시도',
+ ('경위·질문 목록은 PYC-174. 무엇을 정하나: 토스 취소 응답의 `cancels[].cancelStatus`를 어떻게 다룰지 정합니다. 원문에 적힌 값은 `DONE`("결제가 성공적으로 취소된 상태")뿐입니다. 저장 컬럼을 둘지, 처리할 때 확인만 할지입니다. '
+  '예시: 6만 원 부분 취소를 보냈더니 HTTP 200 응답이 왔는데, 그 취소 건의 `cancelStatus`가 `DONE`이 아닌 값입니다. HTTP 200만 보고 완료로 두면 실제로 취소되지 않은 6만 원이 완료 누계에 더해집니다.'),
+ [('A', ('저장하지 않습니다. 응답을 반영할 때 그 취소 건의 `cancelStatus`가 `DONE`일 때만 완료로 둡니다. 다른 값이거나 없으면 결과 불명으로 두고 같은 취소번호로 조회합니다(5-9 A, PYC-172 A의 조회 흐름). 원래 값은 외부 로그 원문에 남습니다'), ('컬럼이 늘지 않습니다. 이미 있는 결과 불명 흐름을 씁니다'), ('PG 문의 때 원래 값을 보려면 외부 로그를 찾아야 합니다')),
+  ('B', ('결제 취소 상세에 PG 취소 상태 원래 값 컬럼(`PG_CANCEL_STATUS_VAL`)을 더하고, 판정은 A와 같게 합니다'), ('결제 행의 PG 상태 원래 값(`PG_PAYMENT_STATUS_VAL`)과 모양이 같습니다'), ('1차 확정 테이블에 컬럼이 하나 늡니다. 값이 사실상 `DONE` 하나라 담는 정보가 적습니다')),
+  ('C', ('확인하지 않고 HTTP 성공이면 완료로 둡니다'), ('가장 단순합니다'), ('위 예시처럼 실제로 취소되지 않은 금액을 완료로 셀 수 있습니다'))],
+ 'A',('위험은 완료로 잘못 세는 것이고, 판정 규칙으로 막을 수 있습니다. 원래 값은 외부 로그 원문으로 충분합니다.'),
+ 'A','"a, a, a" (PYC-174~PYC-176)',
+ ('정책명세 취소 실패와 재시도에 "HTTP 200이어도 PG 취소 상태가 `DONE`일 때만 완료, 아니면 결과 불명으로 두고 같은 번호로 조회, 원래 값은 외부 로그 원문" 항을 더했다. 컬럼은 그대로.')),
+('PYC-176','PG 응답 필드 처리 문구 정리 (2026-12-05)','`PAY_PG_WEBHOOK_INBOX` `PG_EVENT_ID_VAL`·`DEDUPLICATION_KEY_VAL` 설명, `EASY_PAY_INNER_CASH_AMT` 설명과 확인 사항(PYC-65 B), 정책명세 PG 호출 기록',
+ ('경위·질문 목록은 PYC-174. 무엇을 정하나: 토스 원문 대조로 확인한 것을 문서에 어떻게 남길지 정합니다. 대상은 세 가지입니다. 웹훅 중복 방지 설명: 결제 상태 변경 웹훅에는 이벤트 ID가 없고, 헤더 `transmission-id`는 보낼 때마다 새로 붙어 쓰면 안 됨. PYC-65 B [확인 필요] 중 "PG가 포인트와 충전금을 나눠 주는지" 부분: 토스는 적립 포인트를 `easyPay.discountAmount`로 나눠 줌. 현금영수증 대상 여부(세무)는 계속 [확인 필요]. 저장하지 않는 필드와 모르는 필드 무시 규칙. '
+  '예시: 나중에 개발자가 결제 상태 변경 웹훅을 받아 `transmission-id`로 중복을 막으면, 토스가 같은 이벤트를 다시 보낼 때 id가 달라 같은 상태 변경을 두 번 처리합니다. 또 토스가 새 필드를 더했을 때 파서가 모르는 필드에서 오류를 내면 승인 응답 처리 전체가 멈춥니다.'),
+ [('A', ('세 가지를 모두 반영합니다. ① 웹훅 수신함 `PG_EVENT_ID_VAL`·`DEDUPLICATION_KEY_VAL` 설명에 이벤트 ID가 없는 이벤트와 `transmission-id`를 쓰지 않는다는 것을 적습니다. ② PYC-65 B 확인 사항을 토스 기준으로 줄입니다(세무 부분만 남김, 계약 PG가 바뀌면 다시 확인). ③ 정책명세 PG 로그 장에 "PG 응답 필드" 항을 더합니다: 컬럼 저장 / 외부 로그 원문만 / 2차 테이블에서 대조할 필드 목록과 모르는 필드는 무시한다는 규칙'), ('개발 때 다시 찾지 않아도 됩니다. 컬럼은 그대로입니다'), ('정책명세가 한 항 늡니다')),
+  ('B', ('①·②만 반영하고, 필드 목록(③)은 진행메모에만 둡니다'), ('정책명세가 그대로입니다'), ('목록이 공식 문서에 없어 개발 때 진행메모를 찾아야 합니다')),
+  ('C', ('그대로 둡니다'), ('고칠 것이 없습니다'), ('위 예시의 실수를 막는 문장이 없습니다'))],
+ 'A',('모두 확인된 사실을 적는 일이고, 1차 개발에서 바로 쓰는 규칙입니다.'),
+ 'A','"a, a, a" (PYC-174~PYC-176)',
+ ('① `DEDUPLICATION_KEY_VAL`·`PG_EVENT_ID_VAL` 설명에 결제 상태 변경 웹훅은 이벤트 ID가 없어 해시 키, 헤더 `transmission-id`는 쓰지 않음을 적었다. ② `EASY_PAY_INNER_CASH_AMT` 설명과 확인 사항 "간편결제 포인트의 현금영수증 대상 여부"를 토스 기준으로 줄여 세무 부분만 남겼다. '
+  '③ 정책명세 PG 호출 기록에 PG 응답 필드 항(컬럼 저장 / 외부 로그 원문만 / 2차 대조 목록, 모르는 필드 무시)을 더했다. 컬럼은 그대로.')),
 ]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
@@ -1538,6 +1580,7 @@ if __name__ == '__main__':
          'PYC-166~PYC-168은 외부 결제 검토(`6893a73` 기준)에서 나온 운영자 재전송 금액 확보, 환불 요청 새 실행 금액 산식, 대사 완료 때 보류 해제다 (2026-12-05). '
          'PYC-169~PYC-171은 외부 결제 검토(`dcd3748` 기준)에서 나온 수동 재전송 선점, 환불 보류의 미처리 예외 조건, 재전송 행의 예외 완료 시점이다 (2026-12-05). '
          'PYC-172~PYC-173은 외부 결제 검토(`ade681c` 기준)에서 나온 PG 호출 전 중단된 취소 행의 복구와 재시도 인덱스 설명 확인이다 (2026-12-05). '
+         'PYC-174~PYC-176은 토스 API 원문 대조(외부 정리본 검토)에서 나온 즉시 할인 금액 계산, 취소 상태 확인, PG 응답 필드 처리 문구다 (2026-12-05). '
          '굵은 글씨가 추천안이고, 추천은 참고용이다. 답을 받으면 선택(파란 행), 답변, 반영 내용을 채우고 정의서를 고친다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:
