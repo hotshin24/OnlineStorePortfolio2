@@ -168,7 +168,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('STYLE_STAGE_CD','스타일 단계 코드','Style Stage Code','VARCHAR(30)','N',"'PLANNING'",'CK (값 목록)','기획 → 생산 → 판매 등록, 또는 최초 승인 전에 출시 전 취소로 끝난다 (상품 결정 18 C, 컬럼 검토 PC-24 A, PC-62 A). 판매 등록은 “판매 등록 작업을 시작함”을 뜻하고 생산 완료 여부와 관계없다. 그래서 생산 중인 예약 판매 상품도 판매 등록 단계다. 생산 완료는 생산 도메인의 생산 차수로 판단한다 (PC-26 A). 판매 화면은 판매 등록 단계만 조회. 단계는 앞으로만 가고 출시 전 취소는 되돌릴 수 없다 (애플리케이션, PC-27 A). 출시 전 취소 때 가격 처리: 미반영 가격 행은 철회(사유 `PLAN_CHANGED`, 취소한 관리자)하고, 작성 중·결재 대기인 가격 변경 요청은 요청 전체를 철회한다. 이미 반영된 행은 실제 종료 일시를 취소 시각으로 채우고, 가격 캐시는 마지막 가격 기록으로 그대로 둔다 (컬럼 검토 PC-78 A).'),
   ('REGISTRATION_STATUS_CD','판매 등록 검수 상태 코드','Registration Inspection Status Code','VARCHAR(30)','N',"'DRAFT'",'CK (값 목록)','상품 결정 19 C. 검수 요청·반려·승인 기록과 반려 사유는 `SYS_STATUS_HIST`에만 남긴다 (컬럼 검토 M-5 C). `SYS_STATUS_HIST`에 사유 컬럼이 필요하다 (SYS 도메인에서 설계). 최초 승인 뒤에는 승인과 수정 검수 요청만 오가며, 수정 검수 중에도 기존 승인 내용으로 계속 판매한다 (PC-25 A).'),
   ('SALE_STATUS_CD','스타일 판매 상태 코드','Style Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 `SYS_STATUS_HIST`의 사유에 둔다 (PC-29 B).'),
-  ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행과 콘텐츠 행(`PRD_STYLE_CONTENT`)에 반영하고 이전 내용은 `PRD_DISPLAY_CONTENT_HIST`에 남긴 뒤 NULL. 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
+  ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행과 콘텐츠 행(`PRD_STYLE_CONTENT`)에 반영하고, 같은 트랜잭션에서 바뀐 유형마다 표시 내용 이력의 진행 중 행을 끝내고 새 버전 행(작성·승인 관리자 포함)을 넣은 뒤 NULL (PC-194 A, PC-201 A). 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
   ('FIRST_REGISTRATION_APPROVED_AT','최초 판매 등록 승인 일시','First Registration Approved At',TS,'Y','','','처음 승인될 때 한 번 채우고 바꾸지 않는다. NULL이면 판매 준비만 허용 (PC-25 A, PC-28 A). 승인 전에 최초 가격(`INITIAL`) 요청이 승인·반영되어 가격 캐시가 채워져 있어야 한다 (테이블 CHECK와 애플리케이션 검사). 사전 예약과 판매는 모두 최초 승인 뒤라서, 공개·예약·판매 어느 시점에도 반영된 가격이 있다 (컬럼 검토 PC-75 A).'),
   ('FIRST_SALE_STARTED_AT','최초 판매 개시 일시 (출시일)','First Sale Started At',TS,'Y','','','처음 판매 중이 된 시각. 예약 오픈 일시(`SALE_START_AT`)와 달리 고정. 신상품 기준, 출시 후 N일 판매율, 리오더 판단에 쓴다 (PC-28 A).'),
   ('DISCONTINUED_AT','단종 일시','Discontinued At',TS,'Y','','','판매 상태가 단종일 때만 채운다 (PC-28 A).'),
@@ -343,7 +343,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('SHIPMENT_EXPECTED_DT','출고 예정 시작 일자','Shipment Expected Start Date','DATE','Y','','','전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`)에 남긴다. 그 이력 행의 표시 시작은 `SHIPMENT_SCHEDULE_DISPLAY_START_AT`이다 (PC-131 A). 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B).'),
   ('SHIPMENT_EXPECTED_END_DT','출고 예정 마지막 일자','Shipment Expected End Date','DATE','Y','','','“12월 2주 차부터 순차 출고” 같은 범위 고지. NULL이거나 시작 일자와 같으면 하루 (PC-44 A).'),
   ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','지금 출고 예정 고지 시작 일시','Current Shipment Schedule Display Start At',TS,'Y','','','지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 출고 예정 시작 일자를 처음 넣거나 바꿀 때 기록한다. '
-   '바꿀 때는 한 트랜잭션에서 이전 범위와 표시 기간 [이 값 ~ 지금]을 표시 내용 이력에 넣고 이 값을 지금 시각으로 바꾼다. 출고 예정 시작 일자에 값이 있으면 NOT NULL (CHECK). '
+   '바꿀 때는 한 트랜잭션에서 표시 내용 이력의 진행 중 행(시작 = 이 값)을 지금 시각으로 끝내고 새 범위의 행(시작 = 지금)을 넣은 뒤 이 값을 지금 시각으로 바꾼다. 이 값은 진행 중 이력 행의 시작과 같다 (PC-194 A). 출고 예정 시작 일자에 값이 있으면 NOT NULL (CHECK). '
    '예: 12-18~12-20을 12-01 10시부터 보이다 12-11 15시에 12-26~12-28로 바꾸면 이력에 "12-01 10:00 ~ 12-11 15:00"이 남는다 (PC-131 A).'),
  ]),
  ('가격 캐시', [
@@ -431,7 +431,7 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
    '예: 니트 네이비 M은 컬러 일정 12-18~12-20, 추가 생산분 L은 12-25~12-27.'),
   ('SHIPMENT_EXPECTED_END_DT','SKU 출고 예정 마지막 일자','SKU Shipment Expected End Date','DATE','Y','','','범위 고지. NULL이거나 시작 일자와 같으면 하루 (컬러 PC-44 A와 같음, PC-142 A).'),
   ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','SKU 지금 출고 예정 고지 시작 일시','SKU Current Shipment Schedule Display Start At',TS,'Y','','','이 SKU의 지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. SKU 출고 예정 시작 일자를 처음 넣거나 바꿀 때 기록한다. '
-   '바꿀 때 한 트랜잭션에서 이전 범위와 표시 기간(이 값 ~ 지금)을 표시 내용 이력에 넣고 이 값을 지금으로 바꾼다 (컬러 PC-131 A와 같음, PC-142 A). 예: L 12-25~12-27을 12-01 10시부터 보이다 12-10 15시에 12-28~12-30으로 바꾸면 이력에 "12-01 10:00 ~ 12-10 15:00".'),
+   '바꿀 때 한 트랜잭션에서 표시 내용 이력의 진행 중 행을 지금으로 끝내고 새 범위의 행을 넣은 뒤 이 값을 지금으로 바꾼다. 이 값은 진행 중 이력 행의 시작과 같다 (컬러 PC-131 A와 같음, PC-142 A, PC-194 A). 예: L 12-25~12-27을 12-01 10시부터 보이다 12-10 15시에 12-28~12-30으로 바꾸면 이력에 "12-01 10:00 ~ 12-10 15:00".'),
  ]),
  ('가격 캐시', [
   ('EXTRA_PRICE_AMT','SKU 추가 금액 (원화)','SKU Extra Price Amount (KRW)',AMT,'N','0','CK (>= 0, 10원 단위)','빅사이즈 추가 금액 캐시. 원천은 `PRD_PRICE_HIST`의 SKU 추가 금액 행이고 적용 시각에 스케줄러가 갱신한다 (PC-47 A). 최종가 = 컬러 현재 판매가 + 이 값 (상품 결정 8 B, PC-65 A). 10원 단위 (`MOD(EXTRA_PRICE_AMT, 10) = 0`, PC-39 A).'),
@@ -547,7 +547,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
   ('USAGE_ALLOWED_FROM_AT','파일 사용 허용 시작 일시','File Usage Allowed From',TS,'Y','','','NULL = 제한 없음. 캠페인 공개 전 등록한 파일. 게시 건의 시작이 이 뒤인지는 애플리케이션 검사 (PC-174 A).'),
   ('USAGE_ALLOWED_UNTIL_AT','파일 사용 허용 종료 일시','File Usage Allowed Until',TS,'Y','','','NULL = 제한 없음. 모델 계약 종료 등. 파생 파일의 종료는 원천보다 늦을 수 없다(애플리케이션 검사). 매일 배치가 종료가 지난 파일의 진행 중 게시 건을 내림 요청(사유 `ALLOWED_PERIOD_END`)으로 바꾼다 (PC-174 A).'),
   ('USAGE_RIGHTS_NOTE_CN','미디어 사용 조건 메모','Media Usage Rights Note Content','VARCHAR(334)','Y','','','예: "유료 광고 불가, 모델 계약 2027-04-30". 게시 때 관리자가 읽는다. 계약 조건의 구조화(사용 조건 버전 테이블)는 계약을 다루는 도메인 설계 때 정한다 (PC-174 A, 정책명세 넘김).'),
-  ('FILE_RETAIN_UNTIL_AT','미디어 파일 최소 보존 일시','Media File Retain Until',TS,'Y','','','쇼핑몰 표시 종료(표시 내용 이력 종료 일시)와 게시 건 실제 내림 일시 중 가장 늦은 시각 + 6개월. 더 늦을 때만 늘린다(애플리케이션). NULL = 아직 보존 기준 없음. '
+  ('FILE_RETAIN_UNTIL_AT','미디어 파일 최소 보존 일시','Media File Retain Until',TS,'Y','','','쇼핑몰 표시 종료(표시 내용 이력 종료 일시, 그 행의 보존 연장 포함)와 게시 건 실제 내림 일시 중 가장 늦은 시각 + 6개월. 표시 내용 이력 행을 종료하거나 보존을 늘릴 때 그 행의 미디어 증빙 목록에 든 미디어 행을 늘린다 (PC-203 A, PC-204 A). 더 늦을 때만 늘린다(애플리케이션). NULL = 아직 보존 기준 없음. '
      '물리 삭제 배치는 이 값이 지났고 진행 중 게시 건이 없을 때만 지운다. 매일 검증 배치가 표시 이력·게시 건과 대조한다 (PC-179 A, 전자상거래법 시행령 6조 1항 1호).'),
  ]),
  ('원천·편집 계보', [
@@ -961,27 +961,90 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
 
 # =========================================================== 8. 표시 기록·집계
 table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표시·광고 기록)', en='Product Display Content Version History',
- desc='전자상거래법 6조·시행령 6조의 표시·광고 기록 6개월 보존. 상세 문구, 고시, 철회 제한 고지, 대표 이미지 경로를 바꿀 때 이전 버전을 남긴다 (상품 결정 44 B). 공용 변경 로그에는 변경 사실만 남긴다 (16 B).',
- basis='44 B, 16 B, PC-131 A, PC-142 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='행 단위 삭제: 매일 배치가 표시 종료 후 6개월이 지난 행을 나눠서 DELETE한다 (PC-114 B)',
+ desc=('전자상거래법 6조·시행령 6조 1항 1호의 표시·광고 기록. 상세 문구, 고시, 철회 제한 고지, 대표 이미지, 출고 예정일, 기능성 표시, 상품명, 상세 이미지·영상, 실측표를 게시할 때마다 그 버전을 1행으로 남긴다 (상품 결정 44 B, PC-194 A로 "바꿀 때 이전 버전"에서 "게시를 시작할 때 지금 버전"으로 변경). '
+       '진행 중 버전은 종료 일시가 NULL이고, 바꾸거나 내릴 때 같은 트랜잭션에서 이전 행의 종료·종료 사유·다음 버전을 채우고 새 행을 넣는다. 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). '
+       '내용은 원천(상세 콘텐츠, 브랜드 기본값, 제조연월 캐시, SKU 실측 예외)을 합친 고객 화면의 최종 값이고, 최종 값의 해시가 진행 중 버전과 같으면 새 버전을 만들지 않는다 (PC-195 A, PC-198 A). '
+       '"그 시각에 무엇이 보였나"는 스타일·컬러·유형과 시각으로 시작 ≤ 시각 < 종료(종료 NULL은 지금까지)인 행을 찾는다. 주문 상품은 구매 당시 고시 버전만 가리킨다 (PC-196 A, 주문 OC-7 A). '
+       '채널·화면 위치 컬럼은 두지 않는다. 텍스트는 채널 공통이고 미디어 노출 채널은 미디어 증빙 목록 항목에 담는다 (PC-206 A). 공용 변경 로그에는 변경 사실만 남긴다 (16 B).'),
+ basis='44 B, 16 B, PC-131 A, PC-142 A, PC-194~PC-208 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete='행 단위 삭제: 매일 배치가 최소 보존 일시(`RETAIN_UNTIL_AT`)가 지난 행을 오래된 것부터 나눠서 DELETE한다. 보존 연장 중인 행이 다음 버전으로 가리키는 행은 건너뛴다 (PC-114 B, PC-200 A, PC-204 A)',
  part=('없음 (PC-114 B). MySQL 파티션 테이블은 FK를 걸 수 없어 스타일 FK를 지키려고 파티션을 두지 않는다. '
-       '행이 연 수만 건 수준이라 행 단위 삭제로 충분하다 (MY-7 A 예외, 회원 C-235 B·배송 DC-99 B와 같음)'), keep='표시 종료 후 6개월', ldel=False,
+       '행이 연 수만 건 수준이라 행 단위 삭제로 충분하다 (MY-7 A 예외, 회원 C-235 B·배송 DC-99 B와 같음)'), keep='표시 종료 후 6개월 (조사·분쟁 중이면 최소 보존 일시까지 연장, PC-204 A)', ldel=False,
  cols=[
  ('식별', [
-  ('DISPLAY_CONTENT_HIST_ID','표시 내용 이력 고유 식별 번호','Display Content History Unique Identifier',ID,'N','','PK',''),
+  ('DISPLAY_CONTENT_HIST_ID','표시 내용 이력 고유 식별 번호','Display Content History Unique Identifier',ID,'N','','PK','주문 상품이 구매 당시 고시 버전을 값으로 가리킨다 (주문 OC-7 A, PC-196 A).'),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',desc='컬럼 검토 PC-9 A. 승인 전 물리 삭제 스타일은 표시된 적이 없어 이력이 없으므로 FK와 충돌하지 않는다.'),
-  ('STYLE_COLOR_ID','컬러 식별 번호','Style Color Identifier',ID,'Y','','','대표 이미지가 컬러별일 때. 출고 예정일 이력이면 그 컬러.'),
-  fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',null='Y',desc='SKU별 출고 예정일(`PRD_SKU.SHIPMENT_EXPECTED_DT`)의 이전 고지일 때만 채운다. NULL이면 컬러 출고 예정일 이력이다. '
-     '값이 있으면 유형이 `SHIPMENT_SCHEDULE`이고 `STYLE_COLOR_ID`도 채운다(CHECK). 그 SKU의 컬러인지는 애플리케이션이 검사한다. 이력 행의 표시 시작은 바꾸기 전 SKU 행의 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` 값 (PC-142 A).'),
-  ('DISPLAY_CONTENT_TYPE_CD','표시 내용 유형 코드','Display Content Type Code','VARCHAR(30)','N','','CK (값 목록)',''),
+  ('STYLE_COLOR_ID','컬러 식별 번호','Style Color Identifier',ID,'Y','','','컬러 범위 버전(대표 이미지, 상세 이미지·영상, 컬러 표시명, 출고 예정일)일 때. 고시·상세 문구·철회 제한 고지·기능성 표시·실측표는 스타일 범위라 NULL, 출고 예정일은 NOT NULL (CHECK, PC-205 A).'),
+  fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',null='Y',desc='SKU별 출고 예정일(`PRD_SKU.SHIPMENT_EXPECTED_DT`) 고지일 때만 채운다. NULL이면 컬러 출고 예정일이다. '
+     '값이 있으면 유형이 `SHIPMENT_SCHEDULE`이고 `STYLE_COLOR_ID`도 채운다(CHECK). 그 SKU의 컬러인지는 애플리케이션이 검사한다 (PC-142 A).'),
+  ('DISPLAY_CONTENT_TYPE_CD','표시 내용 유형 코드','Display Content Type Code','VARCHAR(30)','N','','CK (값 목록)','유형마다 따로 버전이 바뀐다. 기능성 표시, 상품명, 상세 이미지·영상, 실측표를 더했다 (PC-205 A).'),
+  ('DISPLAY_SCOPE_CD','표시 대상 범위 코드 (생성 컬럼)','Display Scope Code (Generated)','VARCHAR(20)','N','','생성 컬럼 (VIRTUAL)',
+   '`CASE WHEN SKU_ID IS NOT NULL THEN \'SKU\' WHEN STYLE_COLOR_ID IS NOT NULL THEN \'COLOR\' ELSE \'STYLE\' END`. 인덱스가 없어 `VIRTUAL` (MY-10 A, PC-197 A).'),
+  ('CONTENT_VERSION_NO','표시 내용 버전 번호','Display Content Version Number','INT','N','','CK (> 0)','같은 대상(스타일, 컬러, SKU, 유형)에서 1부터. 같은 대상의 최근 행을 잠그고 + 1. 내렸다 다시 게시해도 새 번호 (PC-197 A). 예: 코트 고시 v2.'),
  ]),
- ('이전 버전', [
-  ('CONTENT_JSON','이전 표시 내용','Previous Display Content JSON','JSON','N','','','유형별 구조. 이미지는 경로만.'),
-  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','유형 `SHIPMENT_SCHEDULE`은 바꾸기 전 컬러 행의 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` 값 (PC-131 A).'),
-  ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'N','','','매일 삭제 배치의 기준 (표시 종료 후 6개월, PC-114 B).'),
+ ('표시 내용', [
+  ('CONTENT_JSON','표시 내용 (고객 화면 최종 값)','Displayed Content JSON','JSON','N','','',
+   '유형별 구조(`CONTENT_SCHEMA_VER`). 원천을 합친 고객 화면의 최종 값이다. 예: 고시의 품질보증·A/S는 브랜드 기본값이 들어간 문구, 제조연월은 그때 캐시 값, 실측표는 SKU 예외까지 합친 사이즈별 값. 미디어 유형은 표시 순서와 대체 텍스트 (PC-195 A).'),
+  ('CONTENT_HASH','표시 내용 해시','Displayed Content Hash','BINARY(32)','N','','',
+   '정규화한 `CONTENT_JSON`의 SHA-256. 새 버전을 만들기 전에 진행 중 버전의 해시와 같으면 만들지 않는다(복원·재게시는 같아도 새 버전). 분쟁 때 저장 내용이 바뀌지 않았음을 대조한다. 중복 방지 UK로는 쓰지 않는다 (PC-198 A).'),
+  ('CONTENT_SCHEMA_VER','표시 내용 JSON 구조 버전','Displayed Content JSON Schema Version','INT','N','','CK (> 0)','유형별 1부터, JSON 구조를 바꿀 때만 올린다. 옛 행은 이 버전의 구조로 읽는다 (PC-198 A).'),
+  ('MEDIA_EVIDENCE_JSON','표시 미디어 파일 증빙 목록','Displayed Media File Evidence JSON','JSON','Y','','',
+   '대표 이미지·상세 이미지·영상 유형이면 필수(CHECK), 그 밖에는 NULL. 항목: 미디어 ID, 파일 SHA-256(`PRD_STYLE_MEDIA.FILE_SHA256_HASH`), 저장소 객체 버전, 경로, 표시 순서, 쇼핑몰 노출 채널. 경로가 같은 교체본과 구분한다. '
+   '이 버전을 종료할 때 목록의 미디어 행 최소 보존 일시(`FILE_RETAIN_UNTIL_AT`)를 이 행의 최소 보존 일시보다 늦게 늘린다 (PC-203 A, PC-179 A).'),
+ ]),
+ ('표시 기간', [
+  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','게시를 시작한 시각. 출고 예정일 유형은 컬러·SKU 행의 지금 출고 예정 고지 시작 일시(`SHIPMENT_SCHEDULE_DISPLAY_START_AT`)와 같은 값 (PC-131 A, PC-142 A, PC-194 A).'),
+  ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'Y','','','NULL = 지금 표시 중. 바꾸거나 내릴 때 채운다. 시작보다 늦다(CHECK, NULL이면 통과) (PC-194 A).'),
+  ('DISPLAY_END_REASON_CD','표시 종료 사유 코드','Display End Reason Code','VARCHAR(30)','Y','','CK (값 목록)','종료 일시와 함께 값이 있다(CHECK). 교체인지, 내림·단종·예약 판매 종료로 공백이 생겼는지 구분한다 (PC-200 A).'),
+  fk('REPLACED_BY_DISPLAY_CONTENT_HIST_ID','교체한 다음 버전 식별 번호','Replacing Display Content History Identifier','PRD_DISPLAY_CONTENT_HIST',null='Y',
+     desc='종료 사유가 `REPLACED`일 때만 값이 있다(CHECK). 옛 행이 새 행을 가리키므로 보통 옛 행이 먼저 지워져 FK와 충돌하지 않는다. 보존 연장 중인 행이 가리키는 행은 삭제 배치가 건너뛴다 (PC-200 A).'),
+ ]),
+ ('변경 근거', [
+  ('DISPLAY_CHANGE_REASON_CD','표시 내용 변경 사유 코드','Display Content Change Reason Code','VARCHAR(30)','N','','CK (값 목록)','이 버전이 생긴 이유. 최초 게시도 사유를 둔다. 오기 정정은 가격 변경 사유와 이름을 맞춰 `CORRECTION` (PC-199 A).'),
+  ('DISPLAY_CHANGE_REASON_CN','표시 내용 변경 상세 사유','Display Content Change Reason Detail','VARCHAR(334)','Y','','','사유가 `CORRECTION`, `OTHER`이면 필수(CHECK). 예: "소재 겉감 울 60%를 70%로 정정, 시험성적서 재확인" (PC-199 A).'),
+  ('CHANGED_ITEM_KEYS_JSON','변경된 표시 항목 키 목록','Changed Display Item Keys JSON','JSON','Y','','','직전 버전과 다른 항목 키 배열. 예: `["소재.겉감", "실측.L.TOTAL_LENGTH"]`. 게시 때 앞뒤 JSON을 비교해 한 번 계산한다. 최초 게시나 비교할 직전 버전이 없으면 NULL (PC-199 A).'),
+  ('CONTENT_AUTHOR_ADMIN_ID','수정안 작성 관리자 식별 번호','Content Author Administrator Identifier',ID,'Y','',f'FK → {ADM}','수정안(`PRD_STYLE.PENDING_REVISION_JSON`)이나 최초 등록 내용을 쓴 관리자. 원천 값 변경·출고 예정일 자동 반영이면 NULL. 사유별 필수 여부는 애플리케이션 검사 (PC-201 A).'),
+  ('APPROVED_BY_ADMIN_ID','검수 승인 관리자 식별 번호','Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','판매 등록·수정 검수를 승인한 관리자. 게시자는 시스템 컬럼 `CREATED_BY_*`가 남긴다 (PC-201 A).'),
+  ('APPROVAL_STATUS_HIST_ID','근거 검수 상태 이력 식별 번호','Basis Approval Status History Identifier',ID,'Y','','','이 버전을 승인한 `SYS_STATUS_HIST` 행. 검수 요청·반려·승인은 시스템 상태 이력에만 남기고(M-5 C) `SYS`는 설계 전이라 FK 없이 값만 둔다 (PC-201 A).'),
+  ('RESTORED_FROM_DISPLAY_CONTENT_HIST_ID','되살린 원래 버전 식별 번호','Restored From Display Content History Identifier',ID,'Y','','',
+   '이전 내용을 다시 게시한 버전이면 그 원래 행. 원래 행이 보존 기간 뒤 지워질 수 있어 FK 없이 값만 둔다. 변경 사유 `RESTORED_VERSION` ⇔ NOT NULL (CHECK, PC-201 A).'),
+ ]),
+ ('고시 근거', [
+  ('ITEM_NOTICE_GROUP_CD','게시 당시 상품정보제공고시 품목군 코드','Item Notice Group Code at Publication','VARCHAR(30)','Y','','CK (값 목록)',
+   '관리 분류 `PRD_CATEGORY.ITEM_NOTICE_GROUP_CD`와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 나중에 관리 분류를 바꿔도 당시 품목군이 남는다. 유형 `ITEM_NOTICE`이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).'),
+  ('NOTICE_REGULATION_REVISION_DT','적용 상품정보제공고시 개정 시행일','Applied Item Notice Regulation Revision Date','DATE','Y','','',
+   '고시 항목 목록이 따른 「전자상거래 등에서의 상품 등의 정보제공에 관한 고시」 개정 시행일. 개정 시행일 목록은 공통코드 정책값. 유형 `ITEM_NOTICE`이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).'),
+  ('SOURCE_VERSION_REFS_JSON','표시 내용 구성 원천 버전 목록','Display Content Source Version References JSON','JSON','Y','','',
+   '최종 값을 합친 원천과 그 시점. 예: `{"PRD_STYLE_CONTENT.ROW_VERSION_NO": 3, "BRAND.UPDATED_AT": "2026-08-20 10:00", "EARLIEST_STOCK_MANUFACTURED_YM": "202608"}`. 원천을 합치지 않는 유형은 NULL (PC-202 A).'),
+ ]),
+ ('화면 증빙', [
+  ('RENDER_TEMPLATE_VER','상세 화면 템플릿 버전','Detail Page Render Template Version','VARCHAR(30)','Y','','','이 유형을 그린 상세 화면 템플릿 버전. 같은 JSON도 개편 전후 배치가 다르다. NULL = 템플릿 버전 관리 전 (PC-207 A).'),
+  ('CAPTURE_FILE_URL','게시 화면 캡처 파일 경로','Published Page Capture File URL','VARCHAR(500)','Y','','',
+   '게시 뒤 비동기로 찍은 상세 화면 캡처(이미지 또는 보관용 HTML). 캡처 2개와 종료·보존 컬럼만 행을 넣은 뒤 바꿀 수 있다. 캡처 파일은 이 행의 최소 보존 일시까지 지우지 않는다 (PC-207 A).'),
+  ('CAPTURE_FILE_SHA256_HASH','게시 화면 캡처 파일 해시','Published Page Capture File SHA-256 Hash','BINARY(32)','Y','','','캡처 파일의 SHA-256. 경로와 함께 NULL이거나 함께 값이 있다(CHECK) (PC-207 A).'),
+ ]),
+ ('보존', [
+  ('RETAIN_UNTIL_AT','표시 버전 최소 보존 일시','Display Version Retain Until',TS,'Y','','','종료할 때 종료 + 6개월로 채우고 더 늦을 때만 늘린다. 진행 중이면 NULL. 매일 삭제 배치의 기준 (PC-204 A, PC-114 B 변경).'),
+  ('RETENTION_HOLD_REASON_CN','보존 연장 사유','Retention Hold Reason','VARCHAR(334)','Y','','','6개월보다 늘렸을 때 필수(애플리케이션). 예: "소비자원 소재 표시 조사, 종결 시까지". 늘리면 미디어 증빙 목록의 파일 보존 일시도 같은 값 이상으로 늘린다 (PC-204 A).'),
  ]),
  ],
- idx=['IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_DISPLAY_END_AT` (매일 삭제 배치, PC-114 B)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_SKU_ID` (FK, PC-142 A)'],
- check=['`SKU_ID` NOT NULL이면 `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'` AND `STYLE_COLOR_ID` NOT NULL (PC-142 A)'])
+ idx=['UK `UK_PRD_DISPLAY_CONTENT_HIST_STY_ID_SC_ID_SKU_ID_DCT_CD_CV_NO` (원래 이름 `UK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID_SKU_ID_DISPLAY_CONTENT_TYPE_CD_CONTENT_VERSION_NO`, MY-6 A): '
+      '함수 UK (`STYLE_ID`, `(COALESCE(STYLE_COLOR_ID, 0))`, `(COALESCE(SKU_ID, 0))`, `DISPLAY_CONTENT_TYPE_CD`, `CONTENT_VERSION_NO`). 같은 대상의 버전 번호 중복 방지 (PC-197 A)',
+      'UK `UK_PRD_DISPLAY_CONTENT_HIST_STY_ID_SC_ID_SKU_ID_DCT_CD_DE_AT` (원래 이름 `UK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID_SKU_ID_DISPLAY_CONTENT_TYPE_CD_DISPLAY_END_AT`, MY-6 A): '
+      '함수 UK (`STYLE_ID`, `(COALESCE(STYLE_COLOR_ID, 0))`, `(COALESCE(SKU_ID, 0))`, `DISPLAY_CONTENT_TYPE_CD`, `(CASE WHEN DISPLAY_END_AT IS NULL THEN 1 END)`). 진행 중 버전은 대상마다 하나. 끝난 행은 마지막 값이 NULL이라 겹치지 않는다 (PC-197 A)',
+      'IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력과 시각 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_SKU_ID` (FK, PC-142 A)',
+      'IX `IX_PRD_DISPLAY_CONTENT_HIST_RETAIN_UNTIL_AT` (매일 삭제 배치, PC-204 A. 종료 일시 인덱스를 바꿈)',
+      'IX `IX_PRD_DISPLAY_CONTENT_HIST_REPLACED_BY_DISPLAY_CONTENT_HIST_ID` (FK, PC-200 A)',
+      'IX `IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_ID`, `IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID` (FK, PC-201 A)'],
+ check=['`SKU_ID` NOT NULL이면 `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'` AND `STYLE_COLOR_ID` NOT NULL (PC-142 A)',
+        '`DISPLAY_CONTENT_TYPE_CD IN (\'ITEM_NOTICE\', \'DETAIL_TEXT\', \'WITHDRAWAL_NOTICE\', \'FUNCTIONAL_CLAIM\', \'SIZE_GUIDE\')`이면 `STYLE_COLOR_ID` IS NULL. `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-205 A)',
+        '`DISPLAY_END_AT` IS NULL OR `DISPLAY_END_AT > DISPLAY_START_AT`',
+        '`DISPLAY_END_AT`과 `DISPLAY_END_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. `DISPLAY_END_REASON_CD = \'REPLACED\'` ⇔ `REPLACED_BY_DISPLAY_CONTENT_HIST_ID` NOT NULL (PC-200 A)',
+        '`DISPLAY_CHANGE_REASON_CD IN (\'CORRECTION\', \'OTHER\')`이면 `DISPLAY_CHANGE_REASON_CN` NOT NULL. `DISPLAY_CHANGE_REASON_CD = \'RESTORED_VERSION\'` ⇔ `RESTORED_FROM_DISPLAY_CONTENT_HIST_ID` NOT NULL (PC-199 A, PC-201 A)',
+        '`DISPLAY_CONTENT_TYPE_CD = \'ITEM_NOTICE\'` ⇔ `ITEM_NOTICE_GROUP_CD` NOT NULL, 같은 조건 ⇔ `NOTICE_REGULATION_REVISION_DT` NOT NULL (PC-202 A)',
+        '`DISPLAY_CONTENT_TYPE_CD IN (\'MAIN_IMAGE\', \'MEDIA_GALLERY\')` ⇔ `MEDIA_EVIDENCE_JSON` NOT NULL (PC-203 A)',
+        '`CAPTURE_FILE_URL`과 `CAPTURE_FILE_SHA256_HASH`는 함께 NULL이거나 함께 NOT NULL (PC-207 A)',
+        '`RETAIN_UNTIL_AT` IS NULL OR (`DISPLAY_END_AT` IS NOT NULL AND `RETAIN_UNTIL_AT >= DISPLAY_END_AT + INTERVAL 6 MONTH`). 진행 중 행에는 보존 일시가 없다 (PC-204 A)'])
 
 table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sales Statistics',
  desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). DB 배치(MySQL Event Scheduler)가 채운다 (MY-12 A).',
@@ -1095,7 +1158,11 @@ CODES = {
  'RELATION_TYPE_CD': vals(('COORDINATION','코디 추천','Coordination',''),('SETUP_PAIR','셋업 짝','Setup Pair','양방향'),('SUBSTITUTE','품절 시 대체','Substitute',''),('SUCCESSOR','후속 상품','Successor','캐리오버 연결 (상품 결정 23 C)')),
  'SEARCH_INDEX_EVENT_TYPE_CD': vals(('UPSERT','등록·수정','Upsert',''),('DELETE','삭제','Delete','')),
  'OUTBOX_PROCESS_STATUS_CD': vals(('PENDING','대기','Pending',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','재시도 대상')),
- 'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B). SKU별 출고 예정일이면 `SKU_ID`를 채운다 (PC-142 A)')),
+ 'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B). SKU별 출고 예정일이면 `SKU_ID`를 채운다 (PC-142 A)'),
+   ('FUNCTIONAL_CLAIM','기능성 표시','Functional Claim','표시 문구와 시험성적서 파일·번호·기관. 스타일 범위 (PC-205 A)'),('PRODUCT_NAME','상품명','Product Name','스타일 범위는 상품명, 컬러 범위는 컬러 표시명 (PC-205 A)'),('MEDIA_GALLERY','상세 이미지·영상','Media Gallery','대표 이미지를 뺀 쇼핑몰 배치 미디어. 스타일·컬러 범위, 미디어 증빙 목록 필수 (PC-205 A)'),('SIZE_GUIDE','실측표','Size Guide','SKU 예외까지 합친 사이즈별 최종 실측. 스타일 범위 (PC-205 A)')),
+ 'DISPLAY_SCOPE_CD': vals(('STYLE','스타일 공통','Style',''),('COLOR','컬러','Color',''),('SKU','SKU','SKU','출고 예정일 고지만')),  # PC-197 A, 생성 컬럼
+ 'DISPLAY_CHANGE_REASON_CD': vals(('INITIAL_PUBLICATION','최초 게시','Initial Publication',''),('REVISION_APPROVED','수정 검수 승인','Revision Approved',''),('CORRECTION','오기 정정','Correction','상세 사유 필수'),('SOURCE_VALUE_CHANGED','원천 값 변경','Source Value Changed','브랜드 기본값·제조연월 캐시·SKU 실측 예외 등이 바뀌어 최종 값이 달라짐'),('SCHEDULE_CHANGED','출고 예정일 변경','Shipment Schedule Changed',''),('RESTORED_VERSION','이전 내용 복원','Restored Version','되살린 원래 버전 필수'),('REPUBLISHED','내렸다 다시 게시','Republished',''),('OTHER','기타','Other','상세 사유 필수')),  # PC-199 A
+ 'DISPLAY_END_REASON_CD': vals(('REPLACED','새 버전으로 교체','Replaced','다음 버전 필수'),('UNPUBLISHED','화면에서 내림','Unpublished','숨김·판매 중지'),('DISCONTINUED','단종','Discontinued',''),('SCHEDULE_ENDED','예약 판매 종료','Preorder Schedule Ended','출고 예정일 고지가 끝남')),  # PC-200 A
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
 REUSE = {'MALL_DISPLAY_CHANNEL_CD': 'SALES_CHANNEL', 'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
@@ -1108,7 +1175,8 @@ GROUP_NAME = {'END_CHANGE_TYPE_CD': 'PRICE_END_CHANGE_TYPE', 'END_CHANGE_REASON_
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
-UNCONFIRMED_COLS = {('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),  # PC-189 A: 연장 행을 결재 집계에
+UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'),  # PC-194 A: 승인 때 표시 내용 이력에 새 버전 행
+                    ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),  # PC-189 A: 연장 행을 결재 집계에
                     ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'), ('PRD_PRICE_CHANGE_REQUEST', 'WITHDRAWN_AT'),  # PC-185 A 결재 기한, PC-183 A 철회 복사
                     ('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY'),  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
                     ('PRD_STYLE', 'STYLE_NO'),  # 확정 뒤 발번 규칙이 바뀜 (PC-122 A)
