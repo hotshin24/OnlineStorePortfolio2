@@ -231,22 +231,83 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
       'IX `IX_PRD_CATEGORY_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK), `IX_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_ID` (`LAST_REVIEWED_BY_ADMIN_ID`, FK)'])
 
 table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
- desc='브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 `NONE` 행을 둔다 (상품 결정 47 A).',
- basis='21 D, 47 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터)', part='없음', keep='-', ldel=True,
+ desc='브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 `NONE` 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). '
+      '새 컬러는 사용 시작 전(`USE_YN = N`, 사유 `PREPARING`)으로 등록하고, 담당 관리자가 승인하면 사용한다 (PC-250 A, 관리 분류·브랜드와 같은 장치). 표준색의 기준(HEX, 외부 색 기준 번호, Lab 값·측정 조건, 기준 견본 사진)이 바뀌면 기준 개정 번호를 올리고 옛 값은 데이터 변경 감사 로그에서 찾는다 (PC-254 A). '
+      '원단·로트별 허용 색차, 입고 측정값과 합격 판정, 견본 대장(여러 장·대여·폐기)은 생산·소싱 도메인이 맡는다 (PC-258 A, PC-259 A). 스타일별 화면 표시명·컬러칩은 `PRD_STYLE_COLOR`가 맡는다 (PC-134 A).',
+ basis='21 D, 47 A, PC-250~PC-264', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ delete='논리 삭제 (마스터). 첫 사용(`FIRST_USED_AT`) 뒤에는 물리 삭제와 컬러 코드 수정을 막는다(애플리케이션 검사 + 매일 검증 배치, PC-263 A). 쓰지 않게 할 때는 사용 중지(사유)로 한다. 사용 전 반려한 초안은 물리 삭제하고 컬러 코드는 지우기 전에 `SYS_RESERVED_KEY`로 옮긴다 (PC-250 A, 선행 4)', part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('COLOR_ID','상품 컬러 고유 식별 번호','Product Color Unique Identifier',ID,'N','','PK',''),
-  ('COLOR_CD','브랜드 컬러 코드','Brand Color Code','VARCHAR(10)','N','','UK','SKU 코드에 들어가는 값. 예: `BK`. 재사용 금지.'),
-  ('COLOR_NM','컬러 표준 한글 이름','Color Standard Korean Name','VARCHAR(34)','N','','','예: 블랙. 스타일별 화면 표시명은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM`.'),
+  ('COLOR_CD','브랜드 컬러 코드','Brand Color Code','VARCHAR(10)','N','','UK, CK (형식)','SKU 코드에 들어가는 값. 대문자·숫자 2~4자 (CHECK, 가상 컬러 `NONE` 포함, PC-256 A). 예: `BK`. 재사용 금지. 첫 사용 뒤에는 고칠 수 없다 (PC-263 A). 주문 상품 컬러 코드 사본 길이(`VARCHAR(20)`)를 맞출지는 주문 넘김.'),
+  ('COLOR_NM','컬러 표준 한글 이름','Color Standard Korean Name','VARCHAR(34)','N','','UK','표준 이름은 하나만 둔다 (논리 삭제 행 포함, 지운 이름도 다시 쓰지 않음, PC-256 A). 이름만 다른 중복은 검색 별칭 검사와 승인이 막는다. 예: 블랙. 스타일별 화면 표시명은 `PRD_STYLE_COLOR.COLOR_DISPLAY_NM`.'),
   ('COLOR_ENGLISH_NM','컬러 표준 영문 이름','Color Standard English Name','VARCHAR(200)','N','','',''),
  ]),
- ('필터·표시', [
-  ('COLOR_FAMILY_CD','표준 컬러 계열 코드','Standard Color Family Code','VARCHAR(20)','N','','CK (값 목록)','고객 컬러 필터용.'),
-  ('COLOR_HEX_VAL','컬러칩 HEX 값','Color Chip Hex Value','VARCHAR(7)','Y','','CK (`#` + 16진수 6자리)','예: `#1A1A1A`. 멀티 컬러는 NULL.'),
-  sort_sn('컬러', 'Color'),
-  use_yn('컬러'),
+ ('필터·분류', [
+  ('COLOR_FAMILY_CD','표준 컬러 계열 코드','Standard Color Family Code','VARCHAR(20)','N','','CK (값 목록)','고객 컬러 필터용. `NONE`은 가상 컬러 `NONE` 행 전용 (CHECK, PC-263 A).'),
+  ('COLOR_PALETTE_TYPE_CD','컬러 팔레트 구분 코드','Color Palette Type Code','VARCHAR(20)','N',"'SEASONAL'",'CK (값 목록)','상시 기본색(리오더·다음 시즌 계속), 시즌색(시즌오프 소진·팔레트 정리 검토), 한정색(다시 생산 안 함). 새 컬러는 시즌색이고 지정할 때만 바꾼다. `NONE` 행은 `CORE`. 스타일 운영 구분(`PRD_STYLE.STYLE_OPERATION_TYPE_CD`, PC-20 A)은 스타일 단위라 따로 둔다 (PC-262 A).'),
+  ('COLOR_LIGHTNESS_BAND_CD','표준 컬러 밝기 구간 코드','Color Lightness Band Code','VARCHAR(20)','Y','','CK (값 목록)','내부 팔레트 기획·유사색 검토용. NULL = 미분류. `NONE`·멀티 행은 NULL (CHECK). 고객 화면에 쓰는 것은 전시 넘김 (PC-261 A).'),
+  ('COLOR_SATURATION_BAND_CD','표준 컬러 채도 구간 코드','Color Saturation Band Code','VARCHAR(20)','Y','','CK (값 목록)','예: 탁한 세이지 `LOW`, 선명한 그린 `HIGH`. NULL = 미분류 (PC-261 A).'),
+  ('COLOR_UNDERTONE_CD','표준 컬러 기조 코드','Color Undertone Code','VARCHAR(20)','Y','','CK (값 목록)','웜·쿨·중립. 예: 쿨 그레이 `CG` = `COOL`, 웜 그레이 `WG` = `WARM`. NULL = 판단하지 않음 (PC-261 A).'),
  ]),
- ])
+ ('사용 상태·승인', [
+  use_yn('컬러')[:7] + ('N이면 새 상품에 고를 수 없다. 이미 만든 SKU·주문 사본은 그대로다. 새 컬러는 N(사유 `PREPARING`)으로 등록하고 승인할 때 Y로 바꾼다. Y이면 승인 일시가 있어야 한다 (CHECK, PC-250 A). 삭제와 별개 (선행 결정 4).',),
+  ('USE_STATUS_CHANGED_AT','컬러 사용 상태 변경 일시','Color Use Status Changed At',TS,'N','','','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 별칭·기준 문구만 고쳐 `UPDATED_AT`이 바뀌어도 그대로다. 지난 중지·재개는 데이터 변경 감사 로그에서 찾는다 (PC-251 A).'),
+  ('COLOR_STOP_REASON_CD','컬러 사용 중지 사유 코드','Color Stop Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`USE_YN = N`일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다. 승인 전 초안은 `PREPARING`이고 승인 일시가 NULL이어야 한다 (CHECK, PC-250 A, PC-251 A).'),
+  ('COLOR_STOP_REASON_CN','컬러 사용 중지 상세 사유','Color Stop Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다. 예: 기존 네이비와 이름만 달라 신규 배정 중지, 기존 SKU는 유지 (PC-251 A).'),
+  ('SUCCESSOR_COLOR_ID','후속 표준 컬러 식별 번호','Successor Color Identifier',ID,'Y','','FK → `PRD_COLOR`','중지한 컬러 대신 새 상품에 쓰라고 안내할 컬러. 사유가 `DUPLICATE_MERGED`이면 필수, `DUPLICATE_MERGED`·`PALETTE_RETIRED`일 때만 값 (CHECK). 자기 자신이 아닐 것과 후속이 사용 중일 것은 애플리케이션 검사 + 매일 검증 배치 (`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). '
+   '기존 SKU·스타일 컬러는 자동으로 옮기지 않는다. 예: 딥 네이비 `DN` → 네이비 `NV` (PC-252 A).'),
+  ('COLOR_APPROVED_AT','표준 컬러 승인 일시','Color Approved At',TS,'Y','','','담당 관리자가 표준색으로 승인한 시각. 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 `NONE` 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).'),
+  ('COLOR_APPROVED_BY_ADMIN_ID','표준 컬러 승인 관리자 식별 번호','Color Approved By Administrator Identifier',ID,'Y','',f'FK → {ADM}','값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 `NONE` 시드 행뿐이다 (CHECK, PC-250 A).'),
+  ('FIRST_USED_AT','컬러 첫 사용 일시','Color First Used At',TS,'Y','','','이 컬러로 처음 스타일 컬러 행을 만든 시각. 한 번 채우면 바꾸지 않는다. 값이 있으면 컬러 코드 수정과 물리 삭제를 막는다(애플리케이션 검사 + 매일 검증 배치). 이름·계열·HEX는 고칠 수 있다. 세트 구성 첫 사용 일시(PC-154 A)와 같은 방식. 사용 중인 스타일 수는 조회로 본다 (PC-263 A).'),
+  ('RESPONSIBLE_ADMIN_ID','표준 컬러 담당 관리자 식별 번호','Color Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그.'),
+ ]),
+ ('표준 기준', [
+  ('COLOR_STANDARD_VERSION_NO','표준 컬러 기준 개정 번호','Color Standard Version Number','INT','N','1','CK (1 이상)','기준 컬럼(HEX, 외부 색 기준 체계·번호, Lab 값 3개, 측정 조건, 기준 견본 사진)이 하나라도 바뀌는 UPDATE에서 같은 문장으로 +1 (조건부 갱신, 애플리케이션). 별칭·선택 기준·정렬만 바꾸면 그대로다. 승인 전에도 1. '
+   '협력사 컬러 지시서에는 이 번호를 적고, 옛 기준 값은 데이터 변경 감사 로그에서 찾는다. 브랜드 고시 기본값 개정 번호(PC-230 A)와 같은 방식 (PC-254 A).'),
+  ('COLOR_STANDARD_CHANGED_AT','표준 컬러 기준 적용 일시','Color Standard Changed At',TS,'Y','','','기준 컬럼이 처음 채워지거나 바뀐 시각. 기준 컬럼이 모두 NULL이면 NULL (`NONE` 행 등, PC-254 A).'),
+  ('COLOR_HEX_VAL','컬러칩 HEX 값','Color Chip Hex Value','VARCHAR(7)','Y','','CK (`#` + 16진수 6자리)','화면용 값이라 실물 판정에는 쓰지 않는다. 예: `#1A1A1A`. `NONE`·멀티는 NULL (CHECK, PC-263 A).'),
+  ('EXTERNAL_COLOR_STANDARD_CD','외부 색 기준 체계 코드','External Color Standard System Code','VARCHAR(20)','Y','','CK (값 목록)','협력사 컬러 지시서에 적는 외부 색 체계. 원단은 팬톤 TCX, 종이·인쇄물은 TPG (같은 번호라도 색이 다름). 번호와 함께 NULL이거나 함께 값 (CHECK, PC-257 A).'),
+  ('EXTERNAL_COLOR_REFERENCE_NO','외부 색 기준 번호','External Color Reference Number','VARCHAR(30)','Y','','','예: 네이비 `19-4024 TCX`의 `19-4024`. 발주마다 따로 입력하지 않고 이 값을 지시서에 복사한다 (PC-257 A).'),
+  ('REFERENCE_LAB_L_VAL','기준 견본 CIELAB 명도 값','Reference Swatch CIELAB L Value','DECIMAL(7,3)','Y','','CK (0~100)','브랜드 표준색의 수치 정의. a·b와 함께 NULL이거나 함께 값이고, 값이 있으면 측정 조건 필수 (CHECK). 예: 네이비 22.400 (PC-259 A).'),
+  ('REFERENCE_LAB_A_VAL','기준 견본 CIELAB 적색·녹색 축 값','Reference Swatch CIELAB a Value','DECIMAL(7,3)','Y','','CK (−128~128)','예: 1.800 (PC-259 A).'),
+  ('REFERENCE_LAB_B_VAL','기준 견본 CIELAB 황색·청색 축 값','Reference Swatch CIELAB b Value','DECIMAL(7,3)','Y','','CK (−128~128)','예: −14.600 (PC-259 A).'),
+  ('COLOR_MEASUREMENT_CONDITION_CD','기준 견본 색상 측정 조건 코드','Color Measurement Condition Code','VARCHAR(20)','Y','','CK (값 목록)','광원·관찰자·정반사 처리. Lab 값이 있으면 필수, 없으면 NULL (CHECK). 원단·가공별 허용 색차(ΔE00)와 로트 측정·합격 판정은 생산·소싱 넘김 (PC-259 A).'),
+ ]),
+ ('기준 실물 견본', [
+  ('REFERENCE_SWATCH_IMAGE_URL','표준 컬러 기준 견본 이미지 경로','Reference Swatch Image URL','VARCHAR(500)','Y','','','관리자용 기준 견본 사진. 고객 옵션용 원단 확대 컷은 스타일 미디어 `SWATCH`가 맡는다 (PC-134 A). 바꾸면 기준 개정 번호가 오른다 (PC-258 A).'),
+  ('REFERENCE_SWATCH_STORAGE_LOCATION_CN','기준 실물 견본 보관 위치','Reference Swatch Storage Location Content','VARCHAR(100)','Y','','','예: 원단실 B-3 서랍. 견본 대여·이동 기록은 생산·소싱 넘김 (PC-258 A).'),
+  ('REFERENCE_SWATCH_VERIFIED_AT','기준 실물 견본 최종 확인 일시','Reference Swatch Last Verified At',TS,'Y','','','변색·오염이 없는지 실물을 마지막으로 확인한 시각 (PC-258 A).'),
+  ('REFERENCE_SWATCH_REVIEW_DUE_DT','기준 실물 견본 다음 검토 예정 일자','Reference Swatch Next Review Due Date','DATE','Y','','','다음 시즌 발주 전 재확인할 견본을 추린다. NULL = 정기 검토 안 함. 관리 분류 다음 검토 예정일(PC-218 A)과 같은 방식 (PC-258 A).'),
+ ]),
+ ('중복 방지·선택 안내', [
+  ('COLOR_SEARCH_ALIASES_JSON','내부 컬러 검색 별칭 목록','Color Search Aliases','JSON','Y','','','문자열 배열. 예: 크림 `["미색","에크루"]`. 다른 행의 표준 이름·별칭과 겹치면 저장을 막는다 (애플리케이션 검사, 다값 인덱스로 조회). 고객 검색어 동의어로 쓰는 것은 전시 넘김 (PC-255 A).'),
+  ('COLOR_SELECTION_CRITERIA_CN','표준 컬러 선택 기준','Color Selection Criteria Content','VARCHAR(334)','Y','','','혼동하기 쉬운 유사색 사이에서 이 컬러를 고르는 기준. 예: 아이보리보다 노란기가 강하고 오프화이트 `OW`보다 어둡다. 니트·스웨트는 크림, 셔츠는 오프화이트. 관리 분류 포함 기준(PC-216 A)과 같은 방식 (PC-255 A).'),
+ ]),
+ ('품질 주의', [
+  yn('DYE_TRANSFER_CAUTION_YN','이염 주의 컬러 여부','Dye Transfer Caution Flag','N','진한 인디고·레드처럼 세탁 때 물이 빠지는 색이면 Y. 이 컬러를 고르면 스타일 등록 화면이 세탁 주의 문구를 기본으로 넣는다(등록 때 한 번 복사, 관리 분류 기본 박스 규격 복사 PC-220 A와 같은 방식, PC-260 A).'),
+  yn('METAMERISM_CHECK_YN','광원별 색 차이 확인 필요 여부','Metamerism Check Required Flag','N','촬영 조명과 고객 집 조명처럼 광원에 따라 달라 보이는 색이면 Y. 촬영·검수 때 두 광원에서 확인하고, 실제 확인 결과는 작업 기록에 남긴다 (PC-260 A).'),
+ ]),
+ ('표시', [
+  sort_sn('컬러', 'Color'),
+ ]),
+ ],
+ check=["`COLOR_CD REGEXP '^[A-Z0-9]{2,4}$'` (`utf8mb4_bin`이라 대소문자를 구분, PC-256 A)",
+        '`USE_YN = N`이면 `COLOR_STOP_REASON_CD` NOT NULL, `USE_YN = Y`이면 `COLOR_STOP_REASON_CD`, `COLOR_STOP_REASON_CN` NULL (PC-251 A)',
+        '`COLOR_STOP_REASON_CD = OTHER`이면 `COLOR_STOP_REASON_CN` NOT NULL (사유가 NULL이면 통과, PC-251 A)',
+        '`COLOR_STOP_REASON_CD = DUPLICATE_MERGED`이면 `SUCCESSOR_COLOR_ID` NOT NULL, `SUCCESSOR_COLOR_ID`가 NOT NULL이면 `COLOR_STOP_REASON_CD IN (DUPLICATE_MERGED, PALETTE_RETIRED)` (PC-252 A)',
+        '`USE_YN = Y`이면 `COLOR_APPROVED_AT` NOT NULL, `COLOR_STOP_REASON_CD = PREPARING`이면 `COLOR_APPROVED_AT` NULL (PC-250 A)',
+        "`COLOR_APPROVED_BY_ADMIN_ID`가 NOT NULL이면 `COLOR_APPROVED_AT` NOT NULL, `COLOR_APPROVED_AT`이 NOT NULL이고 `COLOR_APPROVED_BY_ADMIN_ID`가 NULL이면 `COLOR_CD = 'NONE'` (시드 행, PC-250 A, PC-263 A)",
+        '`(COLOR_FAMILY_CD = NONE) = (COLOR_CD = NONE)` (가상 컬러 `NONE` 행만 계열 `NONE`, PC-263 A)',
+        '`COLOR_FAMILY_CD IN (NONE, MULTI)`이면 `COLOR_HEX_VAL`, Lab 값 3개, `COLOR_MEASUREMENT_CONDITION_CD`, `EXTERNAL_COLOR_STANDARD_CD`, `EXTERNAL_COLOR_REFERENCE_NO`, 밝기·채도·기조 코드 NULL (PC-263 A)',
+        '`EXTERNAL_COLOR_STANDARD_CD`와 `EXTERNAL_COLOR_REFERENCE_NO`는 함께 NULL이거나 함께 NOT NULL (PC-257 A)',
+        '`REFERENCE_LAB_L_VAL`, `REFERENCE_LAB_A_VAL`, `REFERENCE_LAB_B_VAL`, `COLOR_MEASUREMENT_CONDITION_CD`는 모두 NULL이거나 모두 NOT NULL (PC-259 A)',
+        '`REFERENCE_LAB_L_VAL BETWEEN 0 AND 100`, `REFERENCE_LAB_A_VAL BETWEEN -128 AND 128`, `REFERENCE_LAB_B_VAL BETWEEN -128 AND 128` (각각 NULL이면 통과, PC-259 A)',
+        '`COLOR_STANDARD_VERSION_NO >= 1` (PC-254 A)'],
+ idx=['IX `IX_PRD_COLOR_SUCCESSOR_COLOR_ID` (`SUCCESSOR_COLOR_ID`, FK)',
+      'IX `IX_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_ID` (`COLOR_APPROVED_BY_ADMIN_ID`, FK), `IX_PRD_COLOR_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)',
+      'IX `IX_PRD_COLOR_COLOR_SEARCH_ALIASES_JSON` 다값 인덱스 `((CAST(COLOR_SEARCH_ALIASES_JSON AS CHAR(34) ARRAY)))` (별칭 중복 검사·검색, PC-255 A)',
+      'IX `IX_PRD_COLOR_REFERENCE_SWATCH_REVIEW_DUE_DT` (`REFERENCE_SWATCH_REVIEW_DUE_DT`, 다음 검토 대상 추출, PC-258 A)'])
 
 # =========================================================== 2. 원단
 table(t='PRD_FABRIC', ko='원단 마스터', en='Fabric Master',
@@ -1237,6 +1298,14 @@ CODES = {
  'ITEM_NOTICE_GROUP_CD': vals(('CLOTHING','의류','Clothing','고시 품목 1'),('SHOES','구두·신발','Shoes',''),('BAG','가방','Bag',''),('FASHION_ACCESSORY','패션잡화 (모자, 벨트, 액세서리)','Fashion Accessory','')),
  'SIZE_SYSTEM_CD': vals(('TOP_SIZE','상의 알파벳 사이즈','Top Alpha Size','회원 그룹 `TOP_SIZE` 값 사용'),('BOTTOM_SIZE','하의 알파벳 사이즈','Bottom Alpha Size','회원 그룹 `BOTTOM_SIZE`'),('WAIST_SIZE','허리 인치 사이즈','Waist Inch Size','회원 그룹 `WAIST_SIZE`'),('SHOE_SIZE','신발 mm 사이즈','Shoe Millimeter Size','회원 그룹 `SHOE_SIZE`'),('FREE_SIZE','프리 사이즈','Free Size','새 그룹 `FREE_SIZE` (값 `FREE`, 상품 결정 47 A)')),
  'COLOR_FAMILY_CD': vals(('BLACK','블랙 계열','Black',''),('WHITE','화이트 계열','White',''),('GRAY','그레이 계열','Gray',''),('BEIGE','베이지 계열','Beige',''),('BROWN','브라운 계열','Brown',''),('NAVY','네이비 계열','Navy',''),('BLUE','블루 계열','Blue',''),('GREEN','그린 계열','Green',''),('KHAKI','카키 계열','Khaki',''),('RED','레드 계열','Red',''),('PINK','핑크 계열','Pink',''),('PURPLE','퍼플 계열','Purple',''),('YELLOW','옐로 계열','Yellow',''),('ORANGE','오렌지 계열','Orange',''),('MULTI','멀티','Multi','패턴·배색'),('NONE','컬러 없음','None','가상 컬러 `NONE` 행 전용 (상품 결정 47 A)')),
+ # PC-251·PC-257·PC-259·PC-261·PC-262 A (2026-12-05): 컬러 마스터 보강
+ 'COLOR_PALETTE_TYPE_CD': vals(('CORE','상시 기본색','Core Color','매 시즌 계속 쓰고 리오더한다. 예: 블랙, 네이비'),('SEASONAL','시즌색','Seasonal Color','한 시즌 유행색. 시즌오프 때 소진하고 다음 팔레트에서 중지를 검토한다'),('LIMITED','한정색','Limited Color','협업·한정. 다시 생산하지 않는다')),
+ 'COLOR_LIGHTNESS_BAND_CD': vals(('LIGHT','밝음','Light','예: 밝은 그레이'),('MEDIUM','중간','Medium','예: 중간 톤 블루'),('DARK','어두움','Dark','예: 딥 네이비')),
+ 'COLOR_SATURATION_BAND_CD': vals(('LOW','낮음','Low','예: 탁한 세이지'),('MEDIUM','중간','Medium','예: 기본 그린'),('HIGH','높음','High','예: 선명한 그린')),
+ 'COLOR_UNDERTONE_CD': vals(('WARM','웜 기조','Warm','예: 베이지빛 그레이'),('COOL','쿨 기조','Cool','예: 푸른빛 그레이'),('NEUTRAL','중립','Neutral','어느 쪽으로도 치우치지 않음')),
+ 'COLOR_STOP_REASON_CD': vals(('DUPLICATE_MERGED','중복 통합','Duplicate Merged','이름만 다른 같은 색. 후속 컬러 필수'),('PALETTE_RETIRED','팔레트 운영 종료','Palette Retired','앞으로 출시하지 않음. 후속 컬러 허용'),('REFERENCE_REVIEW','기준 재검토','Reference Review','견본 분실·변색 등으로 기준을 다시 정할 때까지 중지'),('PREPARING','사용 시작 전','Preparing','승인 전 초안 (PC-250 A)'),('OTHER','기타','Other','상세 사유 필수')),
+ 'EXTERNAL_COLOR_STANDARD_CD': vals(('PANTONE_TCX','팬톤 원단 (TCX)','Pantone TCX','원단 컬러 지시 기본'),('PANTONE_TPG','팬톤 종이 (TPG)','Pantone TPG','라벨·포장 등 인쇄물'),('OTHER','기타','Other','다른 체계. 번호에 체계 이름을 함께 적는다')),
+ 'COLOR_MEASUREMENT_CONDITION_CD': vals(('D65_10_SCI','D65 광원·10° 관찰자·정반사 포함','D65 10 Degree SCI','기본 측정 조건'),('D65_10_SCE','D65 광원·10° 관찰자·정반사 제외','D65 10 Degree SCE','광택 원단 외관 비교'),('TL84_10_SCI','TL84 광원·10° 관찰자·정반사 포함','TL84 10 Degree SCI','형광등 조명 비교'),('OTHER','기타','Other','조건은 기준 견본 기록에 적는다')),
  'THICKNESS_CD': vals(('THIN','얇음','Thin',''),('MEDIUM','보통','Medium',''),('THICK','두꺼움','Thick','')),
  'STRETCH_CD': vals(('NONE','신축성 없음','None',''),('LOW','약간 있음','Low',''),('HIGH','좋음','High','')),
  'FIBER_CD': vals(('COTTON','면','Cotton',''),('LINEN','마 (린넨)','Linen',''),('WOOL','울','Wool',''),('CASHMERE','캐시미어','Cashmere',''),('SILK','실크','Silk',''),('POLYESTER','폴리에스터','Polyester',''),('NYLON','나일론','Nylon',''),('ACRYLIC','아크릴','Acrylic',''),('RAYON','레이온','Rayon',''),('POLYURETHANE','폴리우레탄 (스판덱스)','Polyurethane',''),('LEATHER','천연 가죽','Leather',''),('DOWN','솜털','Down','충전재'),('FEATHER','깃털','Feather','충전재'),('OTHER','기타 섬유','Other','[확인 필요]')),
