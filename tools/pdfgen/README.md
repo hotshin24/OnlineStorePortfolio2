@@ -22,7 +22,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 | `erd/` | `erd.py` ERD 생성 (`cols/data.py`·`order.py`를 읽고 `prd/erd_prd.py`, `ord/erd_ord.py`, `pay/erd_pay.py`, `dlv/erd_dlv.py`를 불러 씀, `build.sh`와 별도 실행) | `docs/mmd/*.mmd` 6개, `docs/drawio/전체_ERD.drawio` |
 | `prd/` | `data.py` 상품 테이블·컬럼·코드 값 (단일 출처, 확정 표시 포함)<br>`cmm.py` 공통코드 (회원 `code_ids.json` 뒤에 이어서 발번)<br>`render.py`, `col_review.py`(PC-n), `erd_prd.py` | `상품_테이블이름_검토.pdf`, `상품_컬럼정의서_검토용.pdf`, `상품_컬럼검토_결정.pdf`, `공통코드_CMM_CODE_상품도메인.pdf` |
 | `prd_decision/` | `gen.py`, `data1~3.py` 상품결정 본문과 설계 패턴 (패턴 문서는 `pattern_shell.py` 틀) | `상품결정_NN_*.pdf` 74개, `상품도메인_설계패턴_53.pdf` |
-| `ord/` | `data.py` 주문 테이블·컬럼·코드 값 (단일 출처, `CONFIRMED_GROUPS` 확정 표시, `PHASE`·`PHASE_COL` 차수 칸)<br>`render.py`, `col_review.py`(OC-n), `erd_ord.py` | `주문_테이블이름_검토.pdf`, `주문_컬럼정의서_검토용.pdf`, `주문_컬럼검토_결정.pdf` (공통코드 PDF는 아직 없음, `CODE_ID` 미발번) |
+| `ord/` | `data.py` 주문 테이블·컬럼·코드 값 (단일 출처, `CONFIRMED_GROUPS` 확정 표시, `PHASE`·`PHASE_COL` 차수 칸)<br>`render.py`, `col_review.py`(OC-n), `erd_ord.py` | `주문_테이블이름_검토.pdf`, `주문_컬럼정의서_검토용.pdf`, `주문_컬럼검토_결정.pdf` (공통코드 PDF는 없음. `cmm.py`가 `code_ids_ord.json`에 가상 `CODE_ID`를 매기고 정의서 메모 칸에 적음, 2026-12-05) |
 | `pay/` | `data.py` 결제 테이블·컬럼·코드 값 (단일 출처, 확정 표시·`CONFIRM`·차수 `PHASE`·`PHASE_COL` 포함, 원장·로그·대사의 FK 없는 값 참조는 `ref()`)<br>`render.py`(`ord/style.css`를 함께 씀, `col_review.py`의 `C`를 읽어 PYC 범위 계산), `col_review.py`(PYC-n, 새 결정은 `C` 끝에), `erd_pay.py` | `결제_테이블이름_검토.pdf`, `결제_컬럼정의서_검토용.pdf`, `결제_컬럼검토_결정.pdf` (공통코드 PDF는 아직 없음, `CODE_ID` 미발번) |
 | `ord_decision/` | `gen.py`, `d1~3.py`, `md.py`, `orig/`(결정 당시 원문) 주문결정 본문과 설계 패턴. 나중에 바뀐 결정은 `gen.py`의 `CHANGES`에 변경 안내를 적는다 (지금 5-5, 9-2, 3-6, 4-4, 6-4, 7-3, 3-9, 4-6, 8-3, 5-4) | `주문결정_NN-NN_*.pdf` 80개, `주문도메인_설계패턴_80.pdf` |
 | `pay_decision/` | `gen.py`, `fields.py`(12개 분야 이름·소개·패턴 수), `orig/`(2026-11-25 대화 원문, 패턴마다 질문과 답변, `history_1~4.md` 부록). `ord_decision/`의 `md.py`·`style.css`를 함께 쓴다. 선택지·추천·답은 원문에서 읽고, 답이 한 글자가 아니었던 2-1·7-1·12-4는 `CHOSEN`, 결정 단계 기록은 `NOTE`, 나중에 바뀐 결정의 변경 안내는 `CHANGES`(지금 4-3, 10-1)에 적는다 | `결제결정_NN-NN_*.pdf` 76개, `결제도메인_설계패턴_76.pdf` |
@@ -102,6 +102,7 @@ python3 tools/pdfgen/prd/cmm.py $OUT/prd/cmm.html <회원 빌드 출력폴더>/c
 python3 tools/pdfgen/prd/render.py $OUT/prd; python3 tools/pdfgen/prd/col_review.py $OUT/prd/review.html
 python3 tools/pdfgen/prd_decision/gen.py $OUT/prd_dec
 # 주문
+python3 tools/pdfgen/ord/cmm.py $OUT/ord <회원 빌드 출력폴더>/code_ids.json $OUT/prd/code_ids_prd.json $OUT/dlv/code_ids_dlv.json  # 주문 CODE_ID (배송 cmm.py 뒤)
 python3 tools/pdfgen/ord/render.py $OUT/ord; python3 tools/pdfgen/ord/col_review.py $OUT/ord/review.html
 python3 tools/pdfgen/policy/render_domain.py ord_content $OUT/ord_policy.html
 python3 tools/pdfgen/ord_decision/gen.py $OUT/ord_dec      # dec/*.html, patterns.html

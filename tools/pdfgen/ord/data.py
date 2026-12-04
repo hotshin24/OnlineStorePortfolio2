@@ -531,7 +531,8 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
  ('주문·클레임 수량', [
   ('ORDER_QTY','주문 수량 (사본)','Order Quantity (Copy)','INT','N','','CK (1~99), CK (테이블 수준), 복합 FK','`ORD_ORDER_ITEM.ORDER_QTY`를 주문 때 복사하고 바꾸지 않는다. 취소·반품 수량 CHECK를 이 행에서 DB가 막게 하려고 둔다 (OC-232 B). 두 값이 같은지는 원본 UK(`ORDER_ITEM_ID`, `ORDER_QTY`)를 가리키는 복합 FK가 막는다 (OC-243 A).'),
   ('CANCELED_QTY','취소 수량','Canceled Quantity','INT','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 피킹 결품을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A). '
-   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 `DLV_PICK:출고 요청 상품 ID:차수`)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A). 같은 트랜잭션에서 결제 환불 요청 행(사유 결품 환불, 근거 출고 요청 상품 ID)도 저장한다 (OC-248 A).')),
+   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 배송 DC-107 재확인 A)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A). '
+   '같은 트랜잭션에서 결제 환불 요청 행(사유 결품 환불, (출고 요청 상품, 결품 처리 키)마다 1건, 결제 PYC-157 A)도 저장한다 (OC-248 A, OC-321 A).')),
   ('RETURNED_QTY','반품 수량','Returned Quantity','INT','N','0','CK (>= 0)','청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).'),
  ]),
  ('할인·사용 출처', [  # OC-152 A, OC-154 B: 출처마다 주문 상품당 최대 1개 (OC-153 A)
@@ -638,7 +639,9 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('SHIPMENT_REQUEST_ID','원인 출고 요청 식별 번호','Causing Shipment Request Identifier',ID,'Y','','CK (테이블 수준)','사유가 출고 요청 생성·결품 취소이면 필수, 그 밖에는 NULL. FK 없는 값 참조 (OC-163 A, OC-191 B).'),
   ('SHIPMENT_REQUEST_ITEM_ID','원인 출고 요청 상품 식별 번호','Causing Shipment Request Item Identifier',ID,'Y','','CK (테이블 수준)',
    ('사유가 결품 취소이거나, 결품으로 취소 수량이 늘어 배송 완료를 다시 판정한 행(판정 계기 `CANCEL_QTY_INCREASED`)이면 필수, 그 밖에는 NULL (OC-191 B, OC-273 A). 결품을 판정한 배송 출고 요청 상품이다. '
-    '실사 부족·입고 무산 결품은 결품 처리 키에 요청 상품 ID가 들어 있지 않아 이 컬럼으로 찾는다. FK 없는 값 참조 (OC-163 A).')),
+    '실사 부족·입고 무산 결품은 결품 처리 키에 요청 상품 ID가 들어 있지 않아 이 컬럼으로 찾는다. FK 없는 값 참조 (OC-163 A). '
+    '이 줄의 대상 주문 상품(배송 출고 요청 상품 `ORDER_ITEM_ID`)이 이 행의 `ORDER_ITEM_ID`와 같은지는 저장 때 애플리케이션이 확인하고 매일 검증이 다시 본다(다르면 오류). '
+    '피킹 결품 키(`DLV_PICK:`)이면 키 가운데의 출고 요청 상품 ID도 이 값과 같아야 한다 (OC-319 A).')),
   ('OUT_OF_STOCK_PROCESS_KEY_VAL','원인 결품 처리 키','Causing Out-of-Stock Process Key Value','VARCHAR(100)','Y','','CK (테이블 수준)',
    ('결품이 상태를 바꾼 행(사유 결품 취소, 결품으로 다시 판정한 배송 완료)이면 필수, 그 밖에는 NULL (OC-273 A). 배송이 넘긴 값을 그대로 쓰고, 재고 확보 해제의 요청 키·결제 환불 요청의 결품 처리 키와 같다. '
     '접두어로 원인을 가린다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족 `WMS_COUNT:`, 입고 무산 `PLAN_CANCEL:` (배송 DC-107 재확인 A, 재고 IC-175 A·IC-187 A). '
@@ -702,10 +705,12 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
     '정정 행은 원인 컬럼을 비우는 규칙(OC-276 C)의 예외로 되돌림 행만 근거를 남긴다. FK 없는 값 참조 (OC-163 A). 이름은 OC-313 A로 `DELIVERY_REOPEN_BASIS_WAYBILL_ID`에서 바꿈. 예: 니트 3벌을 W1 2벌, W2 1벌로 받아 판정 근거가 W2인데 W1에서 1벌 미수령이 확정되면 W1.')),
   ('SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID','미수령 재확정 근거 출고 요청 상품 식별 번호','Shortage Reconfirmation Basis Shipment Request Item Identifier',ID,'Y','','CK (테이블 수준)',
    ('근거 운송장과 함께 필수, 그 밖에는 NULL (OC-313 A). 배송 운송장 상품은 복합 PK (`WAYBILL_ID`, `SHIPMENT_REQUEST_ITEM_ID`)라 운송장만으로는 줄이 정해지지 않는다(재발송 줄이 같은 박스에 들 수 있음). '
-    '두 값이 미수령을 다시 확정한 운송장 상품 줄 하나를 가리킨다. 결품 원인의 `SHIPMENT_REQUEST_ITEM_ID`와 다른 컬럼이다. FK 없는 값 참조. 예: W1 줄 (W1, 41).')),
+    '두 값이 미수령을 다시 확정한 운송장 상품 줄 하나를 가리킨다. 결품 원인의 `SHIPMENT_REQUEST_ITEM_ID`와 다른 컬럼이다. FK 없는 값 참조. 예: W1 줄 (W1, 41). '
+    '이 출고 요청 상품의 대상 주문 상품이 이 행의 `ORDER_ITEM_ID`와 같은지는 저장 때 애플리케이션이 확인하고 매일 검증이 다시 본다(다르면 오류). 예: 한 박스의 셔츠 줄 (W1, 42)을 니트 행이 가리키면 시각·증감이 맞아도 오류 (OC-318 A).')),
   ('SHORTAGE_RECONFIRMED_AT','미수령 재확정 근거 확정 일시','Shortage Reconfirmation Basis Confirmed At',TS,'Y','','CK (테이블 수준)',
    ('근거 운송장과 함께 필수, 그 밖에는 NULL (OC-313 A). 그 운송장 상품 줄의 배송 `SHORTAGE_CONFIRMED_AT`을 같은 트랜잭션에서 복사한 값이다. 업무 발생 일시(`STATUS_CHANGED_AT`)는 되돌림 행은 처리 시각, 복귀 행은 마지막 운송장 배송 완료 일시라 확정 일시와 다르므로 대조 기준으로 쓰지 않는다. '
-    '매일 검증은 그 줄의 `SHORTAGE_CONFIRMED_AT`이 이 값과 같으면 확정 미수령 − 직전 확정 미수령(배송 DC-162 A) = 증감 수량을 대조하고, 다르면(그 뒤 다시 확정) 대조 불가로 집계한다. 예: 12-09 14:00.')),
+    '매일 검증은 근거 줄의 대상 주문 상품이 이 행과 같은지 먼저 보고(다르면 오류, OC-318 A), 같으면 그 줄의 `SHORTAGE_CONFIRMED_AT`이 이 값과 같을 때 확정 미수령 − 직전 확정 미수령(배송 DC-162 A) = 증감 수량을 대조하고, 다르면(그 뒤 다시 확정) 대조 불가로 집계한다. '
+    '미수령 확정 트랜잭션은 같은 처리 시각을 이 행의 `CREATED_AT`에도 넣지만(배송 DC-163 A), 이관·재적재로 기록 일시가 바뀔 수 있어 대조에는 이 사본만 쓴다 (OC-320 A). 예: 12-09 14:00.')),
   ('SHORTAGE_DELTA_QTY','미수령 재확정 증감 수량','Shortage Reconfirmation Change Quantity','INT','Y','','CK (테이블 수준)',
    ('근거 운송장과 함께 필수, 그 밖에는 NULL. 되돌림 행은 1 이상(늘어난 확정 미수령), 미수령 감소로 다시 판정한 행은 −1 이하(줄어든 수량, 음수) (OC-300 A, OC-313 A). 이름은 OC-313 A로 `DELIVERY_REOPEN_SHORTAGE_DELTA_QTY`에서 바꿈. '
     '뒤에 미수령 확정이 다시 바뀌어도 당시 값이 남는다. 예: W1에서 1벌 추가 확정이면 1, 그 1벌을 찾아 0으로 다시 확정하면 −1.')),
@@ -776,12 +781,14 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
          '필요 수량이 NOT NULL이면 위 짝 CHECK로 네 값도 NOT NULL이라 비교가 UNKNOWN이 되지 않는다 (지시 규칙 4)'),
         ('여러 행 규칙 (매일 검증, 7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태, `CORRECTION` 행은 직전 행을 정확히 되돌린 전이(이전·다음 상태가 직전 행과 반대)만 허용 (OC-166 B). '
          '정정 유형 `DISPATCH_VOIDED`이면 직전 행의 원인 출고에 배송 쪽 출고 확정 무효 기록이 있다 (OC-275 A). 근거 운송장은 원인 출고에 속하고 이 주문 상품을 담았다 (OC-271 A). '
+         '결품 원인 출고 요청 상품의 대상 주문 상품 = 이 행의 주문 상품이고, 피킹 결품 키(`DLV_PICK:`)의 가운데 출고 요청 상품 ID = 원인 출고 요청 상품 ID (다르면 오류, OC-319 A). '
          '이번 변경 취소 수량 = 같은 결품 처리 키의 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A). '
          '이번 변경 출고 수량 = 원인 출고 운송장 상품 중 이 주문 상품 줄의 포장 수량 합계 (OC-288 A). '
          '판정 추가 수량은 판정 행이 생긴 다음 날 검증에서 운송장 상품의 확정 미수령 수량·재발송 근거별 인도 수량과 대조한다 (OC-289 A~OC-291 A). '
          '판정 대상 운송장 상품 줄 중 하나라도 확정 일시(`SHORTAGE_CONFIRMED_AT`)나 배송 완료 반영이 판정 행의 `CREATED_AT`보다 뒤면 그 판정 행은 대조 불가로 집계한다 (OC-314 A). '
          '자동 확정 기준 이력 행은 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이고 업무 발생 일시 = 기준 배송 완료 일시, 기준 처리 기록 행은 그 뒤 같은 주문·같은 주문 상품의 `FULFILLMENT_TIME_CORRECTION` 행 중 변경 후 JSON에 `DELIVERED_AT`이 있는 가장 늦은 행이고 변경 후 배송 완료 일시 = 기준 일시 (OC-293 A, OC-302 A, OC-309 A). '
-         '미수령 재확정 근거가 있는 행: (근거 운송장, 근거 출고 요청 상품) 줄의 `SHORTAGE_CONFIRMED_AT` = `SHORTAGE_RECONFIRMED_AT`이면 확정 미수령 − 직전 확정 미수령 = `SHORTAGE_DELTA_QTY`, 다르면 대조 불가로 집계 (OC-300 A, OC-313 A, 배송 DC-162 A). '
+         '미수령 재확정 근거가 있는 행: 근거 출고 요청 상품의 대상 주문 상품 = 이 행의 주문 상품(다르면 오류, OC-318 A). 같으면 (근거 운송장, 근거 출고 요청 상품) 줄의 `SHORTAGE_CONFIRMED_AT` = `SHORTAGE_RECONFIRMED_AT`일 때 확정 미수령 − 직전 확정 미수령 = `SHORTAGE_DELTA_QTY`, 다르면 대조 불가로 집계. '
+         '대조 기준은 사본이고 `CREATED_AT`은 쓰지 않는다 (OC-300 A, OC-313 A, OC-320 A, 배송 DC-162 A). '
          '이번 변경 반품 수량 = 클레임 상품 반품 수량 (2차, OC-294 A)'),
         '현재 상태 규칙 (매일 검증, OC-245 A): 모든 주문 상품에 첫 행(`ORDER_CREATED`)이 있고, 주문 상품 상세의 현재 상태 = 행 버전이 가장 큰 이력 행의 다음 상태. 상태 외 갱신에도 행 버전이 오르므로 현재 행 버전과 마지막 이력 버전이 같을 필요는 없다'])
 
@@ -1088,18 +1095,18 @@ CONFIRM = [
 # 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 "1차 (FK 2차)". 법정대리인 동의 FK는 2차 테이블 `ORD_ORDER_SUPPLEMENT`로 옮겨 해당 없음 (OC-134 C).
 # 2026-12-01 OC-228 C: 회원 주문 상세는 1차(회원 스냅샷이 1차 주문 상세에 있었음), 비회원 주문 상세는 2차(비회원 그룹이 2차 부가 정보에 있었음).
 PHASE = {t: '1차' for t in ('ORD_ORDER', 'ORD_ORDER_DETAIL', 'ORD_MEMBER_ORDER_DETAIL', 'ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_DETAIL', 'ORD_ORDER_ITEM_STATUS_HIST')}  # 주문 상품 상세 OC-231 A
-PHASE_COL = {('ORD_ORDER_DETAIL', c): '1차 생성 (2차 사용)' for c in ('UTM_SOURCE_VAL', 'UTM_MEDIUM_VAL', 'UTM_CAMPAIGN_VAL', 'REFERRER_DOMAIN_VAL')}  # OC-137 B
+PHASE_COL = {('ORD_ORDER_DETAIL', c): '1차' for c in ('UTM_SOURCE_VAL', 'UTM_MEDIUM_VAL', 'UTM_CAMPAIGN_VAL', 'REFERRER_DOMAIN_VAL')}  # OC-137 B
 # 할인 출처 ID(OC-152 A): 1차에는 쿠폰·프로모션·임직원 할인이 없어 2차에 쓴다. 금액 컬럼은 결제 분담액 CHECK에 들어가 1차 (1차-4 A).
-PHASE_COL.update({('ORD_ORDER_ITEM_DETAIL', c): '1차 생성 (2차 사용)' for c in ('PRODUCT_MEMBER_COUPON_ID', 'CART_MEMBER_COUPON_ID', 'PROMOTION_ID', 'PAYMENT_METHOD_PROMOTION_ID')})
-PHASE_COL[('ORD_ORDER_ITEM_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차 생성 (2차 사용, FK 2차)'
+PHASE_COL.update({('ORD_ORDER_ITEM_DETAIL', c): '1차' for c in ('PRODUCT_MEMBER_COUPON_ID', 'CART_MEMBER_COUPON_ID', 'PROMOTION_ID', 'PAYMENT_METHOD_PROMOTION_ID')})
+PHASE_COL[('ORD_ORDER_ITEM_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차'
 # 회원 주문 상세 (OC-262 A·OC-264 A·OC-265 A·OC-268 A): 원본이 2차(회원 자격·실적, 개인 설정)이거나 쓰임이 2차(클레임, 선구매)인 컬럼
-PHASE_COL.update({('ORD_MEMBER_ORDER_DETAIL', c): '1차 생성 (2차 사용)' for c in ('ORDER_MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'ORDER_EARLY_ACCESS_YN',
+PHASE_COL.update({('ORD_MEMBER_ORDER_DETAIL', c): '1차' for c in ('ORDER_MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'ORDER_EARLY_ACCESS_YN',
     'ORDER_INFLUENCER_QUALIFICATION_END_DT', 'ORDER_EMPLOYEE_YN', 'ORDER_EMPLOYEE_REVERIFICATION_DUE_DT', 'ORDER_COUPON_POINT_RESTRICTED_YN', 'ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT',
     'ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT', 'EMPLOYEE_USED_BEFORE_ORDER_AMT', 'EMPLOYEE_DISCOUNT_RESULT_CD', 'ORDER_BODY_CONSENT_ID', 'BODY_SNAPSHOT_PURGED_AT')})
-PHASE_COL[('ORD_MEMBER_ORDER_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차 생성 (2차 사용, FK 2차)'
+PHASE_COL[('ORD_MEMBER_ORDER_DETAIL', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID')] = '1차'
 # 상태 이력 원인 (OC-163 A, OC-171 A): 클레임·대체 주문은 2차(클레임, 장바구니)에 쓴다.
-PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차 생성 (2차 사용)' for c in ('CLAIM_ID', 'REPLACEMENT_ORDER_ID')})
+PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차' for c in ('CLAIM_ID', 'REPLACEMENT_ORDER_ID')})
 # 반품(클레임)·고객센터 문의는 2차, 자동 확정 기준 처리 기록은 처리 기록이 2차 (OC-293 A, OC-294 A, OC-297 A)
-PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차 생성 (2차 사용)' for c in ('CHANGE_RETURNED_QTY', 'CS_INQUIRY_ID')})
-PHASE_COL[('ORD_ORDER_ITEM_STATUS_HIST', 'AUTO_CONFIRM_BASIS_ORDER_RECORD_ID')] = '1차 생성 (2차 사용, FK 2차)'
+PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차' for c in ('CHANGE_RETURNED_QTY', 'CS_INQUIRY_ID')})
+PHASE_COL[('ORD_ORDER_ITEM_STATUS_HIST', 'AUTO_CONFIRM_BASIS_ORDER_RECORD_ID')] = '1차'
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).

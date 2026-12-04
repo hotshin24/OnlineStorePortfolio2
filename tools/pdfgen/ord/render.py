@@ -1,4 +1,4 @@
-# 주문 도메인 테이블 이름·컬럼 정의서 HTML. 공통코드 CODE_ID는 아직 매기지 않는다.
+# 주문 도메인 테이블 이름·컬럼 정의서 HTML. 공통코드 CODE_ID는 ord/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_ord.json에서 읽는다 (2026-12-05).
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +25,9 @@ for t in T:
         assert len(c[0].encode()) <= 128
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
 assert not missing, missing
-def code_id(col, code): return ''
+_IDJ = json.load(open(os.path.join(OUT, 'code_ids_ord.json'), encoding='utf-8')); _IDS = _IDJ['col_codes']  # ord/cmm.py (2026-12-05)
+_G0 = min(v['gid'] for v in _IDJ['groups'].values()); _C0 = min(x for v in _IDJ['groups'].values() for x in v['codes'].values())
+def code_id(col, code): return _IDS[col][code]
 
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read() + 'td.ph{text-align:center;font-size:7pt;color:#777;white-space:nowrap}td.ph.p1{color:#0b5;font-weight:700}'
 def il(s):
@@ -41,6 +43,13 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX = '☐'
 ON = '☑'
+# 1차 확정 (2026-12-05 사용자 지시 "1차는 확정 체크해줘."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약)을 체크한다.
+# 부모가 2차인 FK 컬럼도 1차다(배송 `dlv/render.py`의 `P1_CONFIRMED`와 같은 기준). `UNCONFIRMED_COLS`·`UNCONFIRMED_VALS`도 다시 체크된다. 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
+P1_CONFIRMED = True
+def c1(t, ph): return P1_CONFIRMED and PHASE.get(t, '2차') == '1차' and ph.startswith('1차')
+# 2차 테이블의 확정 체크는 비운다 (2026-12-05 사용자 지시 "2차에 확정 체크 되어 있는건 빈칸으로 바꿔놔."). data.py의 CONFIRMED_GROUPS 기록(장바구니, 비회원 주문 상세, 주문 부가 정보)은 그대로 두고 정의서 표시만 비운다. 끄려면 False
+P2_BLANK = True
+def on2(t, on): return on and not (P2_BLANK and PHASE.get(t, '2차') != '1차')
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
@@ -92,7 +101,7 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>주문 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-315 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-321 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">주문 도메인 결정 1-1~10-11과 컬럼 검토에서 나온 테이블 {len(T)}개다 (모두 <code>ORD_</code>). 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -113,13 +122,16 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('주문 도메인 테이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 공통코드 <code>CODE_ID</code>는 아직 매기지 않았다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>(가상 값)다(2026-12-05, <code>ord/cmm.py</code>). '
+        f'주문 새 그룹은 회원·상품·배송 마지막 번호 다음 20 단위 블록(그룹 {_G0}~, 값 {_C0}~, 상품 브랜드 그룹이 1301~1302를 먼저 받아 그 다음 블록)에서 받고, 회원·상품 그룹을 다시 쓰는 컬럼(배송 장소, 공동현관 출입 방법, 과세 유형, 청약철회 제한 사유)은 원래 번호, 개인정보 보유 사유의 주문 값은 회원 그룹 <code>PII_RETENTION_REASON</code>(1007)에 더하는 값으로 주문 블록 끝 번호다.<br>'
+        '· <b>1차 확정</b> (2026-12-05 사용자 지시 "1차는 확정 체크해줘."): 1차 테이블에서 차수가 1차인 행(컬럼, 공통 컬럼, 코드 값, 인덱스·제약)을 확정으로 체크했다. 테이블 이름(후보), 2차 테이블, 확인 사항은 비워 두었다. 2차 테이블에 전에 확정한 그룹(장바구니, 비회원 주문 상세·주문 부가 정보의 일부 그룹)도 체크를 비웠다(2026-12-05 사용자 지시).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 <code>주문_컬럼검토_결정.pdf</code>의 OC 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개). 선행 결정으로 정해져 있다. 주문 도메인 테이블은 논리 삭제 테이블이 없다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, OC-249 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다.<br>'
-        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 주문 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. 1차 테이블 안에서 부모가 2차 이후인 FK는 "1차 (FK 2차)"로 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A). 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
+        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 주문 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. 1차 테이블 안에서 부모가 2차 이후인 FK 3개(주문 상품 상세·회원 주문 상세 <code>EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID</code>, 상태 이력 <code>AUTO_CONFIRM_BASIS_ORDER_RECORD_ID</code>)도 차수는 "1차"로 적는다. 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차에 만들고 2차부터 쓰는 컬럼도 차수는 "1차"로 적는다(2026-12-05 사용자 지시, 전에는 "1차 생성 (2차 사용)", 결정 기록 원문의 옛 표시는 그대로). '
+        '그 밖의 1차 테이블 안 컬럼 차수는 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
         '· "테이블 간 조건" 행(주문, 주문 상세, 주문 부가 정보)은 DB CHECK가 아니다. 애플리케이션이 같은 트랜잭션에서 검사하고 매일 검증 배치가 어긋난 행을 찾는다 (OC-131 A).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
@@ -148,16 +160,16 @@ for i, t in enumerate(T, 1):
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on2(t['t'], on) or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on2(t['t'], on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
-            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
+            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(on2(t['t'], t['t'] in CONFIRMED_TABLES) or c1(t['t'], tphase(t['t']))) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
@@ -165,7 +177,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>주문 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-315 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-321 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('주문 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)
