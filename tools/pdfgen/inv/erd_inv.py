@@ -98,6 +98,7 @@ ROUTE = {
     ('INV_STOCK_LEDGER', 'INV_STOCK_EXCEPTION'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('INV_STOCK_HOLD', 'INV_STOCK'): ([], 'exitX=0.85;exitY=1;entryX=0.2;entryY=0;'),
     ('INV_SAFETY_STOCK_HIST', 'INV_STOCK'): ([], 'exitX=0.85;exitY=0;entryX=0.2;entryY=1;'),
+    ('INV_SAFETY_STOCK_HIST', 'INV_INBOUND_PLAN'): ([(260, 890), (1460, 890), (1460, 588)], 'exitX=0.5;exitY=1;entryX=0;entryY=0.9;', (0.3, -10)),  # IC-415 A
     ('INV_STOCK_LEDGER', 'INV_STOCK_HOLD'): ([(800, 377), (800, 349)], 'exitX=0;exitY=0.3;entryX=1;entryY=0.5;'),
     ('INV_STOCK_LEDGER', 'INV_INBOUND_PLAN'): ([(1400, 406), (1400, 551)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (0.4, -10)),
     ('INV_STOCK_COMMITMENT', 'INV_INBOUND_PLAN'): ([], 'exitX=1;exitY=0.65;entryX=0;entryY=0.65;', 10),
