@@ -96,6 +96,7 @@ ROUTE = {
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),
     ('PRD_PRICE_CHANGE_REQUEST', 'ADM_USER', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
     ('PRD_PRICE_HIST', 'PRD_STYLE_COLOR'): ([], '', (0.5, 0)),
+    ('PRD_SALES_DAILY_STAT', 'PRD_STYLE_COLOR'): ([], '', (0.72, 0)),  # PC-302 A 복합 FK, 선 이름이 위시리스트 가격 이력 이름과 겹치지 않게
     ('PRD_SET_COMPONENT', 'ADM_USER'): ([(1360, 1420), (2450, 1420), (2450, 369)], 'exitX=0.8;exitY=1;entryX=0;entryY=0.85;', (0.6, 0)),  # PC-154 A: 구성 확인 관리자, 미디어 열과 아웃박스 아래 통로로 (2026-12-04)
     ('PRD_STYLE_MEDIA', 'ADM_USER'): ([(2500, 912), (2500, 337)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.3;', (0.6, 0)),  # PC-172 A: 미디어 검수 관리자 (2026-12-04)
     ('PRD_STYLE_MEDIA_USAGE', 'ADM_USER'): ([(2890, 1029), (2890, 366)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.8;', (0.6, 0)),  # PC-178 A: 게시 건 등록 관리자 (2026-12-04)

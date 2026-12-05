@@ -397,7 +397,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  ]),
 
  ],
- check=['`CURRENT_SALE_PRICE_AMT <= LIST_PRICE_AMT` (PC-39 A, PC-5 A와 같은 규칙)', '`LOWEST_SALE_PRICE_AMT <= LIST_PRICE_AMT` (컬러 판매가는 스타일 전체 판매가보다 높을 수 있어 현재 판매가가 아니라 정가와 비교, PC-80 A로 PC-76 A의 CHECK 변경)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `LIST_PRICE_AMT`, `CURRENT_SALE_PRICE_AMT`, `CURRENT_DISCOUNT_RT`, `LOWEST_SALE_PRICE_AMT`, `LOWEST_PRICE_DISCOUNT_RT` NOT NULL (PC-75 A, PC-59 A의 “판매 등록 단계이면”에서 변경. 판매 등록 단계로 바뀌는 순간에는 아직 가격 행이 없어 단계를 바꿀 수 없었다)', '`MOD(LIST_PRICE_AMT, 10) = 0`, `MOD(CURRENT_SALE_PRICE_AMT, 10) = 0`, `MOD(NEXT_SALE_PRICE_AMT, 10) = 0`, `MOD(LOWEST_SALE_PRICE_AMT, 10) = 0` (10원 단위, PC-39 A, PC-76 A)', '`NEXT_SALE_PRICE_AMT`와 `NEXT_PRICE_APPLY_START_AT`은 함께 NULL이거나 함께 NOT NULL (PC-36 A)', '`FIRST_REGISTRATION_APPROVED_AT IS NULL`이면 `SALE_STATUS_CD = \'READY\'` (최초 승인 전 판매 불가, PC-25 A로 변경)', '`STYLE_STAGE_CD IN (\'PLANNING\', \'PRODUCTION\')`이면 `REGISTRATION_STATUS_CD = \'DRAFT\'`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-27 A)', '`STYLE_STAGE_CD = \'DROPPED\'`이면 `REGISTRATION_STATUS_CD IN (\'DRAFT\', \'INSPECTION_REQUESTED\', \'REJECTED\')`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-62 A)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `REGISTRATION_STATUS_CD IN (\'APPROVED\', \'MODIFICATION_REQUESTED\')`, NULL이면 `REGISTRATION_STATUS_CD <> \'MODIFICATION_REQUESTED\'` (PC-27 A)', '`SALE_STATUS_CD IN (\'ON_SALE\', \'SUSPENDED\')`이면 `FIRST_SALE_STARTED_AT` NOT NULL (PC-28 A)', '`REGISTRATION_STATUS_CD = \'MODIFICATION_REQUESTED\'` ⇔ `PENDING_REVISION_JSON` NOT NULL (PC-25-1 B)', '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT`, `DISCONTINUATION_REASON_CD` NOT NULL (PC-29 B)', '`STYLE_STAGE_CD = \'DROPPED\'` ⇔ `PRE_LAUNCH_DROPPED_AT`, `PRE_LAUNCH_DROP_REASON_CD` NOT NULL (PC-29 B)',
+ check=['`CURRENT_SALE_PRICE_AMT <= LIST_PRICE_AMT` (PC-39 A, PC-5 A와 같은 규칙)', '`LOWEST_SALE_PRICE_AMT <= LIST_PRICE_AMT` (컬러 판매가는 스타일 전체 판매가보다 높을 수 있어 현재 판매가가 아니라 정가와 비교, PC-80 A로 PC-76 A의 CHECK 변경)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `LIST_PRICE_AMT`, `CURRENT_SALE_PRICE_AMT`, `CURRENT_DISCOUNT_RT`, `LOWEST_SALE_PRICE_AMT`, `LOWEST_PRICE_DISCOUNT_RT` NOT NULL (PC-75 A, PC-59 A의 “판매 등록 단계이면”에서 변경. 판매 등록 단계로 바뀌는 순간에는 아직 가격 행이 없어 단계를 바꿀 수 없었다)', '`CURRENT_SALE_PRICE_AMT`와 `CURRENT_PRICE_HIST_ID`는 함께 NULL이거나 함께 NOT NULL. 최초 승인 뒤 가격 NOT NULL CHECK와 이어져 승인 뒤에는 근거 가격 행이 반드시 있다. FK에 `SET NULL`·`CASCADE`가 없어 CHECK에 쓸 수 있다 (PC-299 A)', '`MOD(LIST_PRICE_AMT, 10) = 0`, `MOD(CURRENT_SALE_PRICE_AMT, 10) = 0`, `MOD(NEXT_SALE_PRICE_AMT, 10) = 0`, `MOD(LOWEST_SALE_PRICE_AMT, 10) = 0` (10원 단위, PC-39 A, PC-76 A)', '`NEXT_SALE_PRICE_AMT`와 `NEXT_PRICE_APPLY_START_AT`은 함께 NULL이거나 함께 NOT NULL (PC-36 A)', '`FIRST_REGISTRATION_APPROVED_AT IS NULL`이면 `SALE_STATUS_CD = \'READY\'` (최초 승인 전 판매 불가, PC-25 A로 변경)', '`STYLE_STAGE_CD IN (\'PLANNING\', \'PRODUCTION\')`이면 `REGISTRATION_STATUS_CD = \'DRAFT\'`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-27 A)', '`STYLE_STAGE_CD = \'DROPPED\'`이면 `REGISTRATION_STATUS_CD IN (\'DRAFT\', \'INSPECTION_REQUESTED\', \'REJECTED\')`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-62 A)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `REGISTRATION_STATUS_CD IN (\'APPROVED\', \'MODIFICATION_REQUESTED\')`, NULL이면 `REGISTRATION_STATUS_CD <> \'MODIFICATION_REQUESTED\'` (PC-27 A)', '`SALE_STATUS_CD IN (\'ON_SALE\', \'SUSPENDED\')`이면 `FIRST_SALE_STARTED_AT` NOT NULL (PC-28 A)', '`REGISTRATION_STATUS_CD = \'MODIFICATION_REQUESTED\'` ⇔ `PENDING_REVISION_JSON` NOT NULL (PC-25-1 B)', '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT`, `DISCONTINUATION_REASON_CD` NOT NULL (PC-29 B)', '`STYLE_STAGE_CD = \'DROPPED\'` ⇔ `PRE_LAUNCH_DROPPED_AT`, `PRE_LAUNCH_DROP_REASON_CD` NOT NULL (PC-29 B)',
         '세 채널 노출 여부 중 하나 이상 Y (상품 결정 35)',
         '`SALE_START_AT <= SALE_END_AT`, `DISPLAY_START_AT <= SALE_START_AT` (PC-46 A)',
         '`STYLE_COMPOSITION_TYPE_CD = SINGLE`이면 `PIECE_QTY = 1`, 아니면 `PIECE_QTY >= 2` (PC-95 B). 두 컬럼 모두 NOT NULL이라 NULL로 통과하지 않는다'],
@@ -482,7 +482,7 @@ table(t='PRD_STYLE_SALE_DETAIL', ko='상품 스타일 판매 상세 (스타일�
  ]),
  ('배송', [
   ('DELIVERY_TYPE_CD','배송 유형 코드','Delivery Type Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','상품 결정 34 B.'),
-  yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부','Bundle Delivery Allowed Flag','Y',''),
+  yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부','Bundle Delivery Allowed Flag','Y','N이면 출고 때 다른 상품·주문과 한 박스로 묶지 않는다(일반 배송이어도 N 가능, 예: 유리병 향수). 단독 배송(`SEPARATE`)이면 N이어야 한다(CHECK). 관리자 화면은 단독 배송을 고르면 이 값을 N으로 함께 저장한다 (PC-298 A).'),
   ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','실측 무게·치수는 창고 도메인. 사이즈별 예외는 `PRD_SKU.BOX_SIZE_CD` (NULL이면 이 값, PC-149 B).'),
  ]),
  ('판매·고객 반응 캐시', [
@@ -502,7 +502,8 @@ table(t='PRD_STYLE_SALE_DETAIL', ko='상품 스타일 판매 상세 (스타일�
  ],
  check=['`PURCHASE_TARGET_CD = \'GRADE_OR_ABOVE\'` ⇔ `MIN_PURCHASE_GRADE_CD` NOT NULL',
         '`WITHDRAWAL_RESTRICTION_CD <> \'NONE\'`이면 고지 문구 NOT NULL',
-        '`PER_MEMBER_TOTAL_LIMIT_QTY` NOT NULL이면 `PURCHASE_TARGET_CD <> \'ALL\'` (1인 누적 한도는 회원 전용, 상품 결정 29)'])
+        '`PER_MEMBER_TOTAL_LIMIT_QTY` NOT NULL이면 `PURCHASE_TARGET_CD <> \'ALL\'` (1인 누적 한도는 회원 전용, 상품 결정 29)',
+        '`DELIVERY_TYPE_CD <> \'SEPARATE\' OR BUNDLE_DELIVERY_YN = \'N\'` (단독 배송이면 묶음 불가, 일반 배송은 Y·N 모두 허용. 두 컬럼 모두 NOT NULL이라 NULL로 통과하지 않는다, PC-298 A)'])
 
 table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color',
  desc='스타일 × 컬러. 컬러별 사진·판매 상태·착용 정보의 단위이고, 회원 위시리스트·최근 본 상품이 이 행을 참조한다 (상품 결정 1 B). '
@@ -553,7 +554,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('PREORDER_SUSPEND_REASON_CD','신규 예약 접수 중지 사유 코드','New Preorder Suspend Reason Code','VARCHAR(30)','Y','','CK (값 목록)','중지 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 일반 판매까지 막는 판매 중지(`SUSPENDED`)의 사유는 `SYS_STATUS_HIST` (PC-29 B, PC-130 A).'),
   ('SHIPMENT_EXPECTED_DT','출고 예정 시작 일자','Shipment Expected Start Date','DATE','Y','','','전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`)에 남긴다. 그 이력 행의 표시 시작은 `SHIPMENT_SCHEDULE_DISPLAY_START_AT`이다 (PC-131 A). 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B).'),
   ('SHIPMENT_EXPECTED_END_DT','출고 예정 마지막 일자','Shipment Expected End Date','DATE','Y','','','“12월 2주 차부터 순차 출고” 같은 범위 고지. NULL이거나 시작 일자와 같으면 하루 (PC-44 A).'),
-  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','지금 출고 예정 고지 시작 일시','Current Shipment Schedule Display Start At',TS,'Y','','','지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 출고 예정 시작 일자를 처음 넣거나 바꿀 때 기록한다. '
+  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','지금 출고 예정 고지 시작 일시','Current Shipment Schedule Display Start At',TS,'Y','','','지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 출고 예정일은 공개 전에도 저장하고 이 값은 NULL로 둔다. 컬러가 처음 보이는 시각(스타일·컬러 공개 시작 중 늦은 쪽)에 공개 시작 배치가 그 시각(배치 실행 시각이 아님)으로 이 값과 표시 내용 이력 첫 행을 쓰고, 공개 뒤에 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A, PC-131 A의 "처음 넣을 때 기록"을 바꿈). '
    '바꿀 때는 한 트랜잭션에서 표시 내용 이력의 진행 중 행(시작 = 이 값)을 지금 시각으로 끝내고 새 범위의 행(시작 = 지금)을 넣은 뒤 이 값을 지금 시각으로 바꾼다. 이 값은 진행 중 이력 행의 시작과 같다 (PC-194 A). 출고 예정 시작 일자에 값이 있으면 NOT NULL (CHECK). '
    '예: 12-18~12-20을 12-01 10시부터 보이다 12-11 15시에 12-26~12-28로 바꾸면 이력에 "12-01 10:00 ~ 12-11 15:00"이 남는다 (PC-131 A).'),
  ]),
@@ -561,7 +562,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('CURRENT_SALE_PRICE_AMT','컬러 현재 판매가 캐시 (원화)','Color Current Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','이 컬러에 실제 적용되는 판매가. 컬러 판매가 행이 있으면 그 값, 없으면 스타일 전체 판매가. 기획·생산 단계에서는 NULL. 주문 가격 = 이 값 + SKU 추가 금액 (컬럼 검토 PC-65 A). 컬러 판매가 행이 끝나면 스케줄러가 종료 시각에 그 시각의 스타일 전체 판매가로 바꾼다 (PC-119 A). 컬러 중 최저값은 `PRD_STYLE.LOWEST_SALE_PRICE_AMT`로 캐시한다 (PC-76 A).'),
   ('CURRENT_PRICE_HIST_ID','컬러 현재 적용 판매가 이력 식별 번호','Color Current Applied Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','이 컬러에 지금 적용되는 판매가 행 (컬러 행 또는 스타일 전체 행). 컬러별 마크다운 차수(PC-37 B)를 이 행으로 읽는다. 컬러와 이력이 서로 참조해 DDL에서 이 FK는 두 테이블을 만든 뒤 추가한다 (PC-65 A). '
     '복합 FK `FK_PRD_STYLE_COLOR_CURRENT_PRICE_HIST_ID_STYLE_ID` (`CURRENT_PRICE_HIST_ID`, `STYLE_ID`) → 가격 이력 UK (`PRICE_HIST_ID`, `STYLE_ID`)로 다른 스타일의 가격 행을 막는다. '
-    '근거 행이 이 컬러의 판매가 행이거나 스타일 전체 판매가 행인지, 반영됐는지, 금액이 캐시와 같은지는 캐시를 바꿀 때 대조하고 매일 검증 배치가 다시 본다 (PC-266 A).'),
+    '근거 행이 이 컬러의 판매가 행이거나 스타일 전체 판매가 행인지, 반영됐는지, 금액이 캐시와 같은지는 캐시를 바꿀 때 대조하고 매일 검증 배치가 다시 본다 (PC-266 A). 현재 판매가와 함께 NULL이거나 함께 NOT NULL (CHECK, PC-299 A).'),
   ('NEXT_SALE_PRICE_AMT','컬러 다음 예약 판매가 캐시 (원화)','Color Next Reserved Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','철회되지 않았고 작성 중·결재 대기가 아닌 요청의 가장 가까운 미래 판매가 행의 판매가. 그 컬러 판매가 행이 없으면 스타일 전체 판매가 행을 본다. '
    '요청 완료, 승인, 철회, 반영, 종료 변경 때 스타일 캐시(`PRD_STYLE.NEXT_SALE_PRICE_AMT`)와 같은 트랜잭션에서 다시 계산한다 (PC-133 A, PC-63 A, PC-69 A). 예: 네이비 다음 특가 12-20 00:00부터 44,000원.'),
   ('NEXT_PRICE_APPLY_START_AT','컬러 다음 예약 적용 시작 일시 캐시','Color Next Reserved Price Apply Start At Cache',TS,'Y','','','예약이 없으면 NULL. 다음 예약 판매가와 함께 NULL이거나 함께 값이 있다 (CHECK, PC-133 A).'),
@@ -588,7 +589,8 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
  check=['`PREORDER_YN = \'Y\'`이면 예약 시작·종료 일시와 `SHIPMENT_EXPECTED_DT` NOT NULL',
         '`PREORDER_START_AT <= PREORDER_END_AT`, `SHIPMENT_EXPECTED_DT <= SHIPMENT_EXPECTED_END_DT` (PC-46 A)',
         '`SHIPMENT_EXPECTED_END_DT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL',
-        '`SHIPMENT_EXPECTED_DT` NOT NULL이면 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL (PC-131 A)',
+        '`SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL (고지 시작은 실제 공개 때 기록하므로 공개 전에는 예정일만 있고 고지 시작이 NULL일 수 있다. 공개됐는데 고지 시작이 빈 행은 매일 검증 배치, PC-300 A로 PC-131 A의 방향을 바꿈)',
+        '`CURRENT_SALE_PRICE_AMT`와 `CURRENT_PRICE_HIST_ID`는 함께 NULL이거나 함께 NOT NULL (PC-299 A)',
         '`SALE_START_AT <= SALE_END_AT`, `DISPLAY_START_AT <= DISPLAY_END_AT`, `DISPLAY_START_AT <= SALE_START_AT` (한쪽이 NULL이면 통과, PC-126 A, PC-127 A)',
         '`FIRST_APPROVED_AT` IS NULL이면 `SALE_STATUS_CD = \'READY\'` (PC-135 A)',
         '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT` NOT NULL AND `DISCONTINUATION_REASON_CD` NOT NULL, `DISCONTINUATION_REASON_CD <> \'REPLACED\'` (NULL이면 통과, PC-129 A)',
@@ -645,14 +647,14 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
    '바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`, `SKU_ID`에 이 SKU)에 남긴다. 주문은 고객이 고른 SKU의 일정(없으면 컬러 일정)을 약속 출고일로 복사하므로 상품 일정을 바꿔도 받은 예약의 약속은 바뀌지 않는다 (PC-142 A). '
    '예: 니트 네이비 M은 컬러 일정 12-18~12-20, 추가 생산분 L은 12-25~12-27.'),
   ('SHIPMENT_EXPECTED_END_DT','SKU 출고 예정 마지막 일자','SKU Shipment Expected End Date','DATE','Y','','','범위 고지. NULL이거나 시작 일자와 같으면 하루 (컬러 PC-44 A와 같음, PC-142 A).'),
-  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','SKU 지금 출고 예정 고지 시작 일시','SKU Current Shipment Schedule Display Start At',TS,'Y','','','이 SKU의 지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. SKU 출고 예정 시작 일자를 처음 넣거나 바꿀 때 기록한다. '
+  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','SKU 지금 출고 예정 고지 시작 일시','SKU Current Shipment Schedule Display Start At',TS,'Y','','','이 SKU의 지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 컬러와 같이 공개 전에는 NULL이고 실제 공개 때 공개 시작 배치가, 공개 뒤에는 바꾼 트랜잭션이 기록한다 (PC-300 A). SKU 예외 일정을 지워 컬러 일정으로 돌아가면 같은 트랜잭션에서 SKU 진행 중 이력 행을 닫고 이 값을 NULL로 비운다 (PC-300 A). '
    '바꿀 때 한 트랜잭션에서 표시 내용 이력의 진행 중 행을 지금으로 끝내고 새 범위의 행을 넣은 뒤 이 값을 지금으로 바꾼다. 이 값은 진행 중 이력 행의 시작과 같다 (컬러 PC-131 A와 같음, PC-142 A, PC-194 A). 예: L 12-25~12-27을 12-01 10시부터 보이다 12-10 15시에 12-28~12-30으로 바꾸면 이력에 "12-01 10:00 ~ 12-10 15:00".'),
  ]),
  ('가격 캐시', [
   ('EXTRA_PRICE_AMT','SKU 추가 금액 (원화)','SKU Extra Price Amount (KRW)',AMT,'N','0','CK (>= 0, 10원 단위)','빅사이즈 추가 금액 캐시. 원천은 `PRD_PRICE_HIST`의 SKU 추가 금액 행이고 적용 시각에 스케줄러가 갱신한다 (PC-47 A). 최종가 = 컬러 현재 판매가 + 이 값 (상품 결정 8 B, PC-65 A). 10원 단위 (`MOD(EXTRA_PRICE_AMT, 10) = 0`, PC-39 A).'),
   fk('CURRENT_EXTRA_PRICE_HIST_ID','SKU 현재 적용 추가 금액 이력 식별 번호','SKU Current Applied Extra Price History Identifier','PRD_PRICE_HIST',null='Y',desc='지금 추가 금액 캐시의 근거인 가격 이력 행(이 SKU의 SKU 추가 금액 행). NULL이면 이력 없이 처음부터 0원이다. '
      '추가 금액 반영 스케줄러가 금액, 이 FK, 캐시 갱신 일시를 한 트랜잭션에서 쓴다. 같은 SKU의 SKU 추가 금액 행인지는 애플리케이션이 검사하고 매일 검증 배치가 확인한다. SKU와 이력이 서로 참조해 DDL에서 이 FK는 두 테이블을 만든 뒤 추가한다 (컬러 PC-65 A와 같음, PC-144 A). '
-     '예: 3,000원에서 0원으로 내린 XL은 0원 이력 행을 가리켜, 처음부터 추가금이 없던 L(NULL)과 구분된다.'),
+     '예: 3,000원에서 0원으로 내린 XL은 0원 이력 행을 가리켜, 처음부터 추가금이 없던 L(NULL)과 구분된다. 추가 금액이 0보다 크면 NOT NULL (CHECK, PC-299 A).'),
   ('NEXT_EXTRA_PRICE_AMT','SKU 다음 예약 추가 금액 캐시 (원화)','SKU Next Reserved Extra Price Cache Amount (KRW)',AMT,'Y','','CK (>= 0, 10원 단위)','철회되지 않았고 작성 중·결재 대기가 아닌 요청의 가장 가까운 미래 SKU 추가 금액 행의 금액. 0원으로 내리는 예약은 0. '
    '요청 완료, 승인, 철회, 반영 때 같은 트랜잭션에서 다시 계산한다 (스타일 PC-63 A, 컬러 PC-133 A와 같음, PC-145 A). 예: 코트 블랙 XXL 지금 5,000원, 03-01 00:00부터 3,000원.'),
   ('NEXT_EXTRA_PRICE_APPLY_START_AT','SKU 다음 예약 추가 금액 적용 시작 일시 캐시','SKU Next Reserved Extra Price Apply Start At Cache',TS,'Y','','','예약이 없으면 NULL. 다음 예약 추가 금액과 함께 NULL이거나 함께 값이 있다 (CHECK, PC-145 A).'),
@@ -693,7 +695,8 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
  check=['`SALE_START_AT <= SALE_END_AT` (한쪽이 NULL이면 통과, PC-139 A)',
         '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT` NOT NULL AND `DISCONTINUATION_REASON_CD` NOT NULL, `DISCONTINUATION_REASON_CD <> \'REPLACED\'` (NULL이면 통과, PC-138 A)',
         '`PREORDER_SUSPENDED_AT`과 `PREORDER_SUSPEND_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-141 A)',
-        '`SHIPMENT_EXPECTED_DT <= SHIPMENT_EXPECTED_END_DT`, `SHIPMENT_EXPECTED_END_DT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL, `SHIPMENT_EXPECTED_DT` NOT NULL이면 `SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL (PC-142 A)',
+        '`SHIPMENT_EXPECTED_DT <= SHIPMENT_EXPECTED_END_DT`, `SHIPMENT_EXPECTED_END_DT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL, `SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL (PC-142 A, PC-300 A로 방향을 바꿈. 공개됐는데 고지 시작이 빈 행은 매일 검증 배치)',
+        '`EXTRA_PRICE_AMT > 0`이면 `CURRENT_EXTRA_PRICE_HIST_ID` NOT NULL. 0원 + NULL은 처음부터 추가금 없음, 0원 + ID는 0원으로 내린 이력 (PC-299 A)',
         '`NEXT_EXTRA_PRICE_AMT`와 `NEXT_EXTRA_PRICE_APPLY_START_AT`는 함께 NULL이거나 함께 NOT NULL, `MOD(NEXT_EXTRA_PRICE_AMT, 10) = 0` (PC-145 A)',
         '`BARCODE_NO` NOT NULL이면 `BARCODE_ASSIGNED_AT` NOT NULL (PC-147 A)',
         '상위(컬러·스타일) 판매 기간 안인지, 컬러가 예약 판매일 때만 SKU 예약 중지, SKU 1회 한도 ≤ 스타일 1회 한도, 현재 추가 금액 이력이 같은 SKU의 SKU 추가 금액 행인지는 테이블이 달라 애플리케이션이 검사한다 (PC-139 A, PC-141 A, PC-143 A, PC-144 A)'],
@@ -1211,8 +1214,8 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
 # =========================================================== 8. 표시 기록·집계
 table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표시·광고 기록)', en='Product Display Content Version History',
  desc=('전자상거래법 6조·시행령 6조 1항 1호의 표시·광고 기록. 상세 문구, 고시, 철회 제한 고지, 대표 이미지, 출고 예정일, 기능성 표시, 상품명, 상세 이미지·영상, 실측표를 게시할 때마다 그 버전을 1행으로 남긴다 (상품 결정 44 B, PC-194 A로 "바꿀 때 이전 버전"에서 "게시를 시작할 때 지금 버전"으로 변경). '
-       '진행 중 버전은 종료 일시가 NULL이고, 내릴 때는 그 행의 종료·종료 사유를 채운다. 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). '
-       '새 버전으로 바꿀 때는 스타일 행을 잠근 한 트랜잭션에서 ① 이전 행을 종료 일시 T·사유 `UNPUBLISHED`로 닫고 ② 새 행을 시작 T로 넣은 뒤 ③ 이전 행의 사유를 `REPLACED`로 바꾸고 다음 버전에 새 행 ID를 넣는다. '
+       '진행 중 버전은 종료 일시가 NULL이고, 내릴 때는 그 행의 종료·종료 사유·최소 보존 일시를 한 UPDATE로 채운다(PC-301 A). 처음 공개되는 스타일·컬러의 모든 유형 첫 버전 행은 공개 시작 배치가 공개 시각으로 쓰고(판매 시작 스케줄러 PC-45 A와 같은 방식), 공개 뒤 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A). 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). '
+       '새 버전으로 바꿀 때는 스타일 행을 잠근 한 트랜잭션에서 ① 이전 행을 종료 일시 T·사유 `UNPUBLISHED`·최소 보존 일시(T + 6개월 이상, PC-301 A)로 한 UPDATE에서 닫고 ② 새 행을 시작 T로 넣은 뒤 ③ 이전 행의 사유를 `REPLACED`로 바꾸고 다음 버전에 새 행 ID를 넣는다. '
        '진행 중 1개 UK와 `REPLACED` ⇔ 다음 버전 CHECK·자기 FK를 함께 지키는 순서다(MySQL은 제약 검사를 커밋까지 미루지 않아 새 행을 먼저 넣거나 이전 행을 바로 `REPLACED`로 닫으면 막힌다). '
        '중간에 실패하면 전체를 되돌리고, ①의 임시 사유는 공용 변경 로그에 남기지 않고 최종 값만 남긴다 (PC-265 A). '
        '내용은 원천(상세 콘텐츠, 브랜드 기본값, 제조연월 캐시, SKU 실측 예외)을 합친 고객 화면의 최종 값이고, 최종 값의 해시가 진행 중 버전과 같으면 새 버전을 만들지 않는다 (PC-195 A, PC-198 A). '
@@ -1247,7 +1250,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
    '이 버전을 종료할 때 목록의 미디어 행 최소 보존 일시(`FILE_RETAIN_UNTIL_AT`)를 이 행의 최소 보존 일시보다 늦게 늘린다 (PC-203 A, PC-179 A).'),
  ]),
  ('표시 기간', [
-  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','게시를 시작한 시각. 출고 예정일 유형은 컬러·SKU 행의 지금 출고 예정 고지 시작 일시(`SHIPMENT_SCHEDULE_DISPLAY_START_AT`)와 같은 값 (PC-131 A, PC-142 A, PC-194 A).'),
+  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','게시를 시작한 시각. 첫 버전 행은 대상(스타일·컬러)이 처음 고객에게 보이는 시각에 공개 시작 배치가 그 시각으로 쓴다(배치가 늦게 돌아도 시작은 공개 시각, PC-300 A). 출고 예정일 유형은 컬러·SKU 행의 지금 출고 예정 고지 시작 일시(`SHIPMENT_SCHEDULE_DISPLAY_START_AT`)와 같은 값 (PC-131 A, PC-142 A, PC-194 A).'),
   ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'Y','','','NULL = 지금 표시 중. 바꾸거나 내릴 때 채운다. 시작보다 늦다(CHECK, NULL이면 통과) (PC-194 A).'),
   ('DISPLAY_END_REASON_CD','표시 종료 사유 코드','Display End Reason Code','VARCHAR(30)','Y','','CK (값 목록)','종료 일시와 함께 값이 있다(CHECK). 교체인지, 내림·단종·예약 판매 종료로 공백이 생겼는지 구분한다 (PC-200 A). 교체 트랜잭션 안에서는 잠깐 `UNPUBLISHED`로 닫았다가 새 행을 넣은 뒤 `REPLACED`로 바꾼다 (PC-265 A).'),
   fk('REPLACED_BY_DISPLAY_CONTENT_HIST_ID','교체한 다음 버전 식별 번호','Replacing Display Content History Identifier','PRD_DISPLAY_CONTENT_HIST',null='Y',
@@ -1278,7 +1281,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
   ('CAPTURE_FILE_SHA256_HASH','게시 화면 캡처 파일 해시','Published Page Capture File SHA-256 Hash','BINARY(32)','Y','','','캡처 파일의 SHA-256. 경로와 함께 NULL이거나 함께 값이 있다(CHECK) (PC-207 A).'),
  ]),
  ('보존', [
-  ('RETAIN_UNTIL_AT','표시 버전 최소 보존 일시','Display Version Retain Until',TS,'Y','','','종료할 때 종료 + 6개월로 채우고 더 늦을 때만 늘린다. 진행 중이면 NULL. 매일 삭제 배치의 기준 (PC-204 A, PC-114 B 변경).'),
+  ('RETAIN_UNTIL_AT','표시 버전 최소 보존 일시','Display Version Retain Until',TS,'Y','','','종료할 때 종료 + 6개월로 채우고 더 늦을 때만 늘린다. 진행 중이면 NULL, 종료한 행이면 필수(종료 일시와 같은 UPDATE에서 쓴다, CHECK, PC-301 A). 매일 삭제 배치의 기준 (PC-204 A, PC-114 B 변경).'),
   ('RETENTION_HOLD_REASON_CN','보존 연장 사유','Retention Hold Reason','VARCHAR(334)','Y','','','6개월보다 늘렸을 때 필수(애플리케이션). 예: "소비자원 소재 표시 조사, 종결 시까지". 늘리면 미디어 증빙 목록의 파일 보존 일시도 같은 값 이상으로 늘린다 (PC-204 A).'),
  ]),
  ],
@@ -1299,7 +1302,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
         '`DISPLAY_CONTENT_TYPE_CD = \'ITEM_NOTICE\'` ⇔ `ITEM_NOTICE_GROUP_CD` NOT NULL, 같은 조건 ⇔ `NOTICE_REGULATION_REVISION_DT` NOT NULL (PC-202 A)',
         '`DISPLAY_CONTENT_TYPE_CD IN (\'MAIN_IMAGE\', \'MEDIA_GALLERY\')` ⇔ `MEDIA_EVIDENCE_JSON` NOT NULL (PC-203 A)',
         '`CAPTURE_FILE_URL`과 `CAPTURE_FILE_SHA256_HASH`는 함께 NULL이거나 함께 NOT NULL (PC-207 A)',
-        '`RETAIN_UNTIL_AT` IS NULL OR (`DISPLAY_END_AT` IS NOT NULL AND `RETAIN_UNTIL_AT >= DISPLAY_END_AT + INTERVAL 6 MONTH`). 진행 중 행에는 보존 일시가 없다 (PC-204 A)'])
+        '(`DISPLAY_END_AT` IS NULL AND `RETAIN_UNTIL_AT` IS NULL) OR (`DISPLAY_END_AT` IS NOT NULL AND `RETAIN_UNTIL_AT >= DISPLAY_END_AT + INTERVAL 6 MONTH`). 진행 중 행에는 보존 일시가 없고, 종료한 행에는 반드시 있다 (PC-204 A, PC-301 A로 종료 때 필수)'])
 
 table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sales Statistics',
  desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). DB 배치(MySQL Event Scheduler)가 채운다 (MY-12 A).',
@@ -1311,7 +1314,7 @@ table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sal
   ('SALES_DT','판매 일자','Sales Date','DATE','N','','PK',''),
   fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',extra='PK'),
   ('STYLE_ID','스타일 식별 번호 (중복 저장)','Style Identifier (Denormalized)',ID,'N','','','스타일 단위 집계용.'),
-  ('STYLE_COLOR_ID','컬러 식별 번호 (중복 저장)','Style Color Identifier (Denormalized)',ID,'N','','',''),
+  ('STYLE_COLOR_ID','컬러 식별 번호 (중복 저장)','Style Color Identifier (Denormalized)',ID,'N','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK)','복합 FK `FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, 이 컬럼) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).'),
  ]),
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)',''),
@@ -1323,7 +1326,7 @@ table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sal
   ('AGGREGATED_AT','집계 일시','Aggregated At',TS,'N','','',''),
  ]),
  ],
- idx=['IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_SALES_DT`', 'IX `IX_PRD_SALES_DAILY_STAT_SKU_ID` (FK, PK가 `SALES_DT`로 시작해 SKU FK에 따로 둔다)'])
+ idx=['IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_SALES_DT`', 'IX `IX_PRD_SALES_DAILY_STAT_SKU_ID` (FK, PK가 `SALES_DT`로 시작해 SKU FK에 따로 둔다)', 'IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) (복합 FK, PC-302 A)'])
 
 # =========================================================== 10. 회원 도메인 추가 예정
 table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (SKU 단위)', en='Member Restock Notification Request (SKU Level)',
@@ -1462,7 +1465,7 @@ UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CH
                     ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_CHANGED'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_CHANGED'),
                     ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'),
                    ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'APPLY_PERIOD_EXPIRED'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'APPLY_PERIOD_EXPIRED')}  # PC-267 A  # 확정 테이블에 나중에 더한 코드 값: 그 값 행만 확정 칸을 비움 (PC-165 A)
-UNCONFIRMED_X = ['PC-165 A', 'PC-266 A', 'PC-279 A', 'PC-281 A', 'PC-284 A', 'PC-290 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
+UNCONFIRMED_X = ['PC-165 A', 'PC-266 A', 'PC-279 A', 'PC-281 A', 'PC-284 A', 'PC-290 A', 'PC-299 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
 
 # 관리 분류 기준 데이터 (Flyway 시드). PC-87 A(정의서에 기준 데이터로 둠), PC-88 A(코드 = 영문 단어 대문자 snake_case, 10자 이내),
 # PC-89 A(대분류 7개), PC-90 A(의류 중·소분류), PC-91 A(신발·가방·패션잡화 중·소분류). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다.
