@@ -40,7 +40,10 @@ _pgm = PG_SOURCED - {(t['t'], c[0]) for t in T for c in t['cols']}
 assert not _pgm, _pgm
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
 assert not missing, missing
-def code_id(col, code): return ''
+# CMM_CODE 가상 CODE_ID (2026-12-05 IC-489~IC-492 답 "a, a, b, a"): inv/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_inv.json을 읽는다
+_IDS = json.load(open(os.path.join(OUT, 'code_ids_inv.json'), encoding='utf-8'))['col_codes']
+assert set(_IDS) == set(CODES), set(_IDS) ^ set(CODES)
+def code_id(col, code): return str(_IDS[col][code])
 
 RV_CSS = 'tr.rv td{background:#fff4d6;font-size:8pt;border-top:1px solid #d9a521;border-bottom:2px solid #d9a521;color:#5a4300} tr.rv td:first-child{border-left:4px solid #d9a521} tr.rv td.p{padding-left:14px;font-weight:700}'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read()
@@ -61,7 +64,10 @@ BOX = '☐'
 ON = '☑'
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
-def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else " pq" if p == "확인" else ""}">{p}</td>'
+# 차수 칸은 1차·2차만 적는다 (2026-12-05 사용자 지시 "차수 표기에 1차, 2차만 표기하고 ()들어간건 삭제해").
+# 단일 출처의 자세한 차수(1차 생성 (2차 사용), FK 2차, 코드 값의 "1차 (창고 이동만)" 등)는 그대로 두고 확정·FK 판단에 쓴다. 자리만 남긴 값은 2차로 적는다.
+def phshow(p): return p if p == '확인' else '1차' if p.startswith('1차') else '2차'
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else " pq" if p == "확인" else ""}">{phshow(p)}</td>'
 for _k in PHASE_COL: assert any(t['t'] == _k[0] and any(c[0] == _k[1] for c in t['cols']) for t in T), _k
 for _k in PHASE_Q: assert any(a == _k for a, b, c in CONFIRM), _k
 def xphase(t, x, c2):
@@ -112,7 +118,8 @@ PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
         '· 코드로 처음 구현할 범위부터 확정한다. 재고 1차 테이블: ' + ', '.join(f'{_KO[x]}' for x in PHASE if PHASE[x] == '1차') + ' (안전 재고 변경 이력과 월 마감은 1차-5 A로 더했다가 2026-11-30 1차-9 B로 2차로 옮김. 1차에는 안전 재고를 새 행 값 그대로 두고 바꾸지 않으며, 업무 일자의 마감 검사도 하지 않는다).<br>'
         '· 1차에 먼저 결정할 순서: 현재고(확정) → ' + ' → '.join(f'{_KO[x]}' + ('(확정)' if x in CONFIRMED_TABLES else '') for x in PHASE_ORDER) + '. 나머지 테이블은 2차(안전 재고 변경 이력, 월 마감, 보류, 스냅샷, 사은품·운영자재).<br>'
         '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 2차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈). 1차에는 WMS가 없어 INV·WMS 대사는 2차다. 창고·로케이션 마스터(`WMS_WAREHOUSE`, `WMS_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
-        ' 고객 취소·반품은 2차(1차-1 A)다. 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼은 "1차 (FK 2차)"다: 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A). 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
+        ' 고객 취소·반품은 2차(1차-1 A)다. 차수 칸은 1차·2차만 적는다(2026-12-05 사용자 지시). 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if 'FK 2차' in v)) + '개와 그 FK 인덱스 행도 "1차"로 적는다: 컬럼·CHECK·인덱스는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 테이블 머리 "FK 제약만 2차" 줄에 컬럼 이름).'
+        ' 2차 사유만 채우는 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if '2차 사용' in v)) + '개도 1차에 만들고 2차부터 쓰므로 "1차"로 적는다(IC-121 A, 테이블 머리 "1차 생성 · 2차 사용" 줄에 개수). 코드 값 가운데 1차에 일부 경우만 쓰는 값 ' + str(sum(1 for v in CODE_PHASE.values() if v.startswith('1차 ('))) + '개(창고 이동 전환만, 이동 중 분실만 등)도 "1차", 자리만 남긴 값(현재고 재배정)은 "2차"로 적는다. 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.</div>')
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
@@ -158,7 +165,7 @@ for _k, t in enumerate(T, 1):
     secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
     secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
         ('설명', t['desc']), ('근거 결정', '재고 결정 ' + t['basis']),
-        ('차수', tphase(t['t']) + (' (FK 제약만 2차: ' + ', '.join(f'`{c}`' for (tt, c) in PHASE_COL if tt == t['t'] and 'FK 2차' in PHASE_COL[(tt, c)]) + ')' if any(tt == t['t'] and 'FK 2차' in v for (tt, c), v in PHASE_COL.items()) else '') + (' (2차 사유만 채우는 컬럼은 1차에 만들고 2차부터 사용: ' + str(sum(1 for (tt, c), v in PHASE_COL.items() if tt == t['t'] and '2차 사용' in v)) + '개, IC-121 A)' if any(tt == t['t'] and '2차 사용' in v for (tt, c), v in PHASE_COL.items()) else '')), ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
+        ('차수', tphase(t['t']))] + ([('FK 제약만 2차', ', '.join(f'`{c}`' for (tt, c) in PHASE_COL if tt == t['t'] and 'FK 2차' in PHASE_COL[(tt, c)]) + ' (컬럼은 1차, 1차-6 A)')] if any(tt == t['t'] and 'FK 2차' in v for (tt, c), v in PHASE_COL.items()) else []) + ([('1차 생성 · 2차 사용', str(sum(1 for (tt, c), v in PHASE_COL.items() if tt == t['t'] and '2차 사용' in v)) + '개 (2차 사유만 채우는 컬럼, IC-121 A)')] if any(tt == t['t'] and '2차 사용' in v for (tt, c), v in PHASE_COL.items()) else []) + [('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep'])]) + '</table>'
     secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:8%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:31%"><col style="width:3%"><col style="width:3%"><col style="width:6%"></colgroup>'
              '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
     prev = None
