@@ -1010,13 +1010,15 @@ CODES = {
 
 CONFIRM = [
  ('이메일 변경 인증 대기값 (시스템 도메인)', '이메일 변경 시 새 주소는 인증이 끝날 때까지 `SYS_VERIFICATION_CODE`에 보관하고, 인증 후 회원 테이블 이메일을 교체한다 (2026-11-22 결정 B). 시스템 도메인을 설계할 때 이 테이블에 인증 대상 값(암호문) 컬럼을 넣어야 한다.', '`SYS_VERIFICATION_CODE` (시스템 도메인)'),
- ('회원 ↔ 배송지 순환 FK (C-47)', '회원이 기본 배송지를, 배송지가 회원을 참조한다. 회원 행을 먼저 만들고(기본 배송지 NULL) 배송지를 등록한 뒤 기본 배송지를 채운다. 배송지를 지울 때는 회원 쪽 값을 먼저 바꾼다 (복합 FK라 ON DELETE SET NULL을 쓸 수 없음). DDL 순서 (C-56): ① `MBR_MEMBER`를 이 FK 없이 생성 ② `MBR_DELIVERY_ADDRESS` 생성(UK 포함) ③ `ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_DEFAULT_DELIVERY_ADDRESS_ID`.', '`MBR_MEMBER.DEFAULT_DELIVERY_ADDRESS_ID`'),
+ ('회원 ↔ 배송지 순환 FK (C-47) [닫힘]', '2026-12-05 C-255 A로 닫았다: DDL 생성기(IM-4 A)는 도메인 파일에서 테이블을 모두 만든 뒤 FK를 `ALTER TABLE`로 걸고, 기본 배송지 FK는 C-188 B로 회원 상세 `MBR_MEMBER_DETAIL`에 있으며 부모 배송지가 2차라 1차 DDL에서는 `V10__cross_fk.sql`의 1차 밖 부모 FK 주석 목록에 있고 배송지 테이블을 만드는 2차 Flyway 파일에서 건다. '
+  '처음 기록: 회원 행을 먼저 만들고(기본 배송지 NULL) 배송지를 등록한 뒤 기본 배송지를 채운다. 배송지를 지울 때는 회원 쪽 값을 먼저 바꾼다 (복합 FK라 ON DELETE SET NULL을 쓸 수 없음). DDL 순서 (C-56): ① 회원을 이 FK 없이 생성 ② `MBR_DELIVERY_ADDRESS` 생성(UK 포함) ③ `ALTER TABLE … ADD CONSTRAINT`.', '`MBR_MEMBER_DETAIL.DEFAULT_DELIVERY_ADDRESS_ID`'),
  ('회원 ↔ 저장 결제수단 순환 FK (C-67, C-168 C로 해소)', '최근 저장 결제수단 ID가 회원 설정 테이블(`MBR_MEMBER_SETTING`)로 옮겨져 순환이 없어졌다 (C-168 C). 설정 테이블은 회원과 저장 결제수단 테이블 뒤에 만들고 FK를 함께 건다. 회원 ↔ 배송지 순환(C-47)은 기본 배송지 ID가 회원 테이블에 남아(C-169 A) 그대로다.', '`MBR_MEMBER_SETTING.LAST_SAVED_PAYMENT_METHOD_ID`'),
  ('탈퇴 시 처리 미결정 테이블 [닫힘]', '2026-12-05 C-241~C-245로 모두 정했다: 프로필 이미지·선호 정보는 탈퇴 확정 즉시 삭제(C-241 A, C-242 A), 임직원 할인 한도는 남김(C-243 A), 광고 제공 이력은 삭제 요청 대상으로 표시(C-244 A), 제재는 메모 2개만 NULL(C-245 A). 처음 기록: 28-4 목록(즉시 물리 삭제)은 프로필 이미지·선호 정보·임직원 할인 한도·광고 제공 이력·제재·병합 이력이 정해지기 전이었다. 등급 이력은 C-167 B로 정했다 (탈퇴 확정 즉시 삭제).', '`MBR_PROFILE_IMAGE`, `MBR_PREFERENCE` 외 4개'),
  ('보유 기간 미결정 테이블 [닫힘]', '2026-12-05 정했다: 제재 종료 + 3년(C-245 A), 광고 제공 이력 삭제 확인 + 5년(C-244 A), 임직원 할인 한도 할인 연도 말일 + 10년(C-243 A). 처음 기록: 제재, 광고 제공 이력, 임직원 할인 한도의 보유 기간은 결정 항목이 없었다. 등급 이력은 C-167 B로 3년, 병합 이력은 C-181 B로 10년.', '해당 테이블'),
  ('결정에 없던 제안 컬럼 [닫힘]', '2026-12-05 C-247 A로 3개 모두 두고 [제안] 표시를 지웠다. 처음 기록: 정의서를 만들며 필요해 보여 추가한 컬럼. 각 컬럼 설명에 [제안: 결정 항목 아님] 표시.', '`PURCHASE_STATISTICS_CALCULATED_AT`, `WISHLISTED_SALE_PRICE_AMT`, `VIEW_CNT` (`WITHDRAWAL_REASON_CD`는 2026-11-30 C-131~C-133으로 정해 뺐다)'),
  ('결정 때와 이름을 바꾼 컬럼 [닫힘]', '2026-12-05 C-248 A로 바꾼 이름 그대로 둔다. `PERSONALIZATION_YN` → `PERSONALIZATION_REJECTED_YN` (뜻 명확화), `TARGET_ID` → `CATEGORY_ID` (FK 이름 규칙), `REJOIN_BLOCK_UNTIL` → `REJOIN_BENEFIT_RESTRICTION_END_DT` (분류어 규칙, 39-1 C 반영).', '`MBR_MEMBER`, `MBR_PREFERENCE`'),
  ('다른 도메인 FK 이름', '`ADM_USER`, `PRD_STYLE_COLOR`, `PRD_CATEGORY`, `PRM_DISCOUNT_POLICY`, `SYS_EXTERNAL_VENDOR`의 PK 이름은 해당 도메인에서 확정한다. 지금 FK 이름은 임시다.', '여러 테이블'),
- ('암호문 길이', '`_ENC` 길이는 평문 최대 바이트 + 29로 계산했다. 평문 최대값(이메일 254, 상세 주소 200 등)은 가정이다. 평문으로 바꾼 컬럼의 길이(이름 150, 주소 300, SNS 주소 500, C-72)도 가정이다.', '`_ENC` 컬럼 전체'),
+ ('암호문 길이 [닫힘]', '2026-12-05 C-254 A로 지금 평문 최대값(이메일 254, 상세 주소 200, 배송 요청 300, 휴대폰 20, 환불 계좌 30, 빌링키 200, 소셜 리프레시 토큰 512바이트 등)으로 `_ENC` 길이(평문 + 29)를 확정했다. 화면 입력 최대 길이를 같은 값으로 막고 넘으면 저장 전 거부, 외부 값이 길어지면 `VARBINARY` 길이를 늘리는 마이그레이션. 처음 기록: 평문 최대값은 가정이었다.', '`_ENC` 컬럼 전체'),
+ ('평문 컬럼 길이', '평문으로 바꾼 컬럼의 길이(이름 150, 주소 300, SNS 주소 500, C-72)는 가정이다 (C-254는 암호문만 정함).', '이름·주소·SNS 주소 컬럼'),
  ('고빈도 시퀀스 (CACHE 100) [닫힘]', '리프레시 토큰, 본인인증 로그, 등급 이력, 동의 이력, 선호 정보를 고빈도로 제안했었다. 2026-12-03 DB 전환 MY-1 A로 PK가 `AUTO_INCREMENT`가 되어 시퀀스와 CACHE가 없어졌다.', '해당 테이블'),
 ]

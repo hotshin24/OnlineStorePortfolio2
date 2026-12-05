@@ -10,9 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
 ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
                                 (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_반영방법.md'),
-                                (9, '9_정책값목록.md')]}
+                                (9, '9_정책값목록.md'), (10, '10_구현전점검.md')]}
 # 그룹별 사용자 답 원문
-ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a'}
+ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a', 10: 'a, a, a, a / a, a, a, a'}
 TARGET = {
  'CM-1': '`CMM_CODE_GROUP`, `CMM_CODE`', 'CM-2': '`CMM_CODE` `CODE_GROUP_CD`', 'CM-3': '`CMM_CODE_GROUP` `OWNER_DOMAIN_CD`',
  'CM-4': '`CMM_CODE_GROUP`, `CMM_CODE` 코드·이름·설명 컬럼', 'CM-5': '`CMM_CODE` `SORT_SN`', 'CM-6': '`CMM_CODE` `ATTR1_VAL` (시군구)',
@@ -25,6 +25,7 @@ TARGET = {
  'CM-25': '시스템 컬럼, `ROW_VER`',
  'CM-26': '도메인 정책 그룹 값 행 (값 없는 정책)', 'CM-27': '`ORDER_POLICY` 결제 수단별 결제 기한', 'CM-28': '회원 `MEMBER_POLICY` 결제 실패 3개, `PAYMENT_POLICY`',
  'CM-29': '`STOCK_POLICY` 감시 기준값 3개', 'CM-30': '`POLICY_UNIT` 값',
+ 'CM-31': '`POLICY_UNIT` `PERCENT` 값 표기', 'CM-32': '두 테이블 `AUTO_INCREMENT` 시작값', 'CM-33': '`ATTR_VALUE_TYPE` `TIME`',
 }
 REF = {
  'CM-1': '`common/data.py`에 그룹 `CMM_CODE_GROUP`·값 `CMM_CODE` 두 테이블. 회원 공통코드 생성기(`cmm/cmm.py`) 앞쪽의 Oracle 시절 초안을 옮겨 고쳤다(반영 방법 R-A A).',
@@ -56,6 +57,9 @@ REF = {
  'CM-27': '`ORDER_POLICY`에 결제 수단 6개(회원 1164 `PAYMENT_METHOD` 값: 카드, 원클릭, 간편결제, 가상계좌, 계좌이체, 휴대폰)마다 `PAYMENT_DUE_{수단}` 키. 목록의 한 줄 "(수단별)"이 6행이 되어 주문 30개.',
  'CM-28': '`PAYMENT_FAIL_WINDOW`(1 HOUR)·`PAYMENT_FAIL_LIMIT`(5 COUNT)·`PAYMENT_RESTRICTION_PERIOD`(24 HOUR)를 `PAYMENT_POLICY`에 같은 키·값으로 더함(결제 29개). 회원 `MEMBER_POLICY`의 세 행 삭제는 회원을 다시 열 때(R-B B, 정책명세 넘김 사항).',
  'CM-29': '`INSPECTION_BACKLOG_DAYS`·`STALE_HOLD_DAYS`·`RESTOCK_DEMAND_COUNT`를 `STOCK_POLICY`에. 재고 원본의 "예외 유형 `ATTR`" 문장 고침은 재고를 다시 열 때(정책명세 넘김 사항).',
+ 'CM-31': '`POLICY_UNIT` `PERCENT` 값 설명을 "퍼센트 숫자(30% = `30`, 소수 첫째 자리까지, 0~100), 계산할 때 100으로 나눔"으로, 정책명세 정책 그룹 조 단위 항 끝 문장. `CONFIRM`의 `PERCENT` 항목을 뺌. `PERCENT`를 쓰는 값 2개(결제 기타 실패 사유 비율, 회원 반품 남용 검토 반품률)는 [미정] 그대로.',
+ 'CM-32': '그룹 9001·값 900001 그대로, 그룹 테이블 PK 설명과 정책명세 항 근거에 CM-32 A, `CONFIRM`의 시작값 항목을 뺌. `common/cmm.py`의 설계 블록 assert는 그대로.',
+ 'CM-33': '`ATTR_VALUE_TYPE` `TIME` 유지(`HH:MM`, 24시간), 정책명세 형식 항 끝 문장. `CONFIRM`의 `TIME` 항목과 정책명세 확인 사항의 `TIME` 문장을 뺌.',
  'CM-30': '`POLICY_UNIT`에 `SECOND`(초)를 끝에 더함(기존 번호 그대로). 배송 `WAYBILL_LOCK_WAIT_SECONDS`가 씀, 회원 `REFRESH_TOKEN_REUSE_GRACE_PERIOD`는 회원을 다시 열 때.',
 }
 
@@ -72,13 +76,13 @@ def _opts(body):
         return o
     assert rows[0].startswith('| 기호') or rows[0].startswith('| | 방식'), body[:80]
     o = []
-    for l in rows[2:]:
+    for l in [r for r in rows[1:] if not re.match(r'^\|\s*-', r)]:
         c = [x.strip() for x in l.strip().strip('|').split(' | ')]
         assert len(c) == 4, l
         o.append((c[0].strip('*'), c[1], c[2], c[3]))
     return o
 def _rec(body):
-    m = re.search(r'^\*\*추천: ([A-C])\.\*\*(.*)$', body, re.M)
+    m = re.search(r'^\*\*추천:? ([A-C])\.\*\*(.*)$', body, re.M)
     return m.group(1), m.group(2).strip()
 def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따로)
     b = re.split(r'\n\| 기호|\n\| \| 방식|\n- \*\*A:\*\*', body)[0].strip()
@@ -86,9 +90,10 @@ def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따�
 
 C = []
 _first = {}
-GNAME = {9: '정책값 목록'}
-for g in [1, 2, 3, 4, 5, 6, 7, 9]:
-    md = ORIG[g]; secs = _sections(md); ans = [x.strip().upper() for x in ANS[g].split(',')]
+GNAME = {9: '정책값 목록', 10: '구현 전 점검 3번 그룹 2'}
+for g in [1, 2, 3, 4, 5, 6, 7, 9, 10]:
+    md = ORIG[g]; secs = _sections(md)
+    ans = [x.strip().upper() for x in (ANS[g].split('/')[1].split(',')[:3] if g == 10 else ANS[g].split(','))]
     assert len(secs) == len(ans), (g, len(secs), ans)
     head = md.split('### CM-')[0].strip()
     for k, ((no, ti, body), a) in enumerate(zip(secs, ans)):
@@ -100,6 +105,10 @@ for g in [1, 2, 3, 4, 5, 6, 7, 9]:
                 pre = ('경위: 반영 방법 R-C A대로 테이블 반영(R-A) 뒤 6개 도메인 원본(정의서 단일 출처, 정책명세)의 "정책값" 문장을 모아 목록과 질문을 냈다. '
                        '처음에는 영어로 냈고 사용자 지시 "한국말로 해라"로 같은 내용을 한국어로 다시 냈다. 아래는 다시 낸 한국어 메시지 원문이고, 답 "a, a, b, a, a"는 이 메시지에 받은 것이다.\n\n'
                        f'[질문 메시지 앞부분 원문 (정책값 목록)]\n{head}\n\n[질문 원문]\n')
+            if g == 10:
+                pre = ('경위: 1차 확정 칸 정리(C-253 등) 커밋 뒤 사용자 "다음 작업 제안해" → 제안 A(정하지 않은 DB 항목, 구현 전 점검 3번)·B(범위 표기) → "ab" → 도메인 `CONFIRM`에서 지금 답할 수 있는 1차 DB 질문 8개를 두 그룹으로 냄(reviewelio24 계정, 2026-12-05). '
+                       '처음 답 "a, a, a, a, a, a, a"는 7개라 빠진 질문을 되물었고, 다시 받은 답 "a, a, a, a / a, a, a, a"로 반영했다. 그룹 2의 CM-31~CM-33이 공통코드 결정이고 AD-22는 관리자 결정 기록에 있다.\n\n'
+                       f'[질문 메시지 앞부분 원문]\n{head}\n\n[질문 원문]\n')
             if g == 1:
                 pre = ('경위: 사용자 질문 "커밋 할것도 없나?" → "프론트엔드 백엔드 진행 전에 마무리 안 된거 체크해봐. 다른 계정 진행 중인거 체크해서.." → 남은 일 점검(4번 = 설계 없는 공통·관리자·시스템·배치·알림 테이블) → '
                        '"4번부터 하자" → 공통코드 패턴 검토(아래 원문) → "다음 진행" → 결정 단계 그룹 7개로 질문. 그룹마다 답을 받고, 25개 답을 모두 받은 뒤 반영 방법(R-A~R-C)을 물어 한 번에 반영했다.\n\n'

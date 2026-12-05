@@ -112,7 +112,7 @@ CONFIRM = [
  ('정책값 [미정]', f'관리자 정책 그룹 `ADMIN_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A). 질문 예시의 5회·90일·30분은 예시라 넣지 않았다. 출시 전 내부 관리계획으로 정한다.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 관리자 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 관리자 컬럼 검토 AD-1~AD-21 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>, CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 관리자 컬럼 검토 AD-1~AD-22 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>, CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 관리자 정책 그룹 1개 · 새 코드 값 {NV - NPV}개(회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 1개 포함) + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'

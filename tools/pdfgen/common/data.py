@@ -1,5 +1,5 @@
 # 공통코드(CMM) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 테이블 3개: 공통코드 그룹, 공통코드 값, 공통코드 그룹 사용 컬럼.
-# 근거: 공통코드 컬럼 검토 CM-1~CM-30 (2026-12-05), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
+# 근거: 공통코드 컬럼 검토 CM-1~CM-33 (2026-12-05), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
 # 회원 공통코드 생성기(cmm/cmm.py) 앞쪽에 있던 두 테이블 초안(Oracle 시절)을 이 파일로 옮겨 결정대로 고쳤다 (반영 방법 R-A A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -32,7 +32,7 @@ table(t='CMM_CODE_GROUP', ko='공통코드 그룹', en='Common Code Group',
  desc='코드의 종류(그룹)마다 1행. 그룹 이름, 소유 도메인, 사용 여부와 그룹별 추가 속성(`ATTR1`~`ATTR5`)의 뜻·형식을 정의한다 (CM-1 A, CM-7 A, CM-8 A). '
       '도메인 정책값도 도메인마다 정책 그룹 하나(`MEMBER_POLICY`, `ORDER_POLICY` …)로 이 표에 있다 (CM-15 A). 6개 도메인과 WMS가 매긴 그룹 번호(1001~)를 시드가 그대로 넣는다 (CM-9 A). 예: `MEMBER_STATUS` 회원 계정 상태, `AGE_GROUP` 5년 단위 연령대(`ATTR1` 최소 나이, `ATTR2` 최대 나이).',
  basis='CM-1 A, CM-2 B, CM-3 B, CM-4 A, CM-7 A, CM-8 A, CM-9 A, CM-10 A, CM-15 A, CM-22 A, CM-23 A, CM-24 B, CM-25 A, 규칙 4',
- pk='대리 PK `AUTO_INCREMENT`. 시드는 생성기가 매긴 번호를 직접 넣는다 (CM-9 A). `AUTO_INCREMENT` 시작값은 9001이고, 관리자 화면에서 더한 그룹만 9001부터 받는다. 설계 블록은 9000 아래 (CM-10 A)',
+ pk='대리 PK `AUTO_INCREMENT`. 시드는 생성기가 매긴 번호를 직접 넣는다 (CM-9 A). `AUTO_INCREMENT` 시작값은 9001이고(CM-32 A), 관리자 화면에서 더한 그룹만 9001부터 받는다. 설계 블록은 9000 아래 (CM-10 A)',
  delete='지우지 않는다(논리 삭제·물리 삭제 없음). 더 쓰지 않는 그룹은 `USE_YN = N`만. 행이 남아 UK가 그룹 코드 재사용을 막으므로 `SYS_RESERVED_KEY`로 옮기지 않는다 (CM-22 A, 선행 4의 예외)',
  part='없음 (약 330행)', keep='-',
  cols=[
@@ -152,7 +152,7 @@ _DOMS = [('CMM', '공통', 'Common'), ('MBR', '회원', 'Member'), ('PRD', '상�
          ('ADM', '관리자', 'Administration'), ('SYS', '시스템', 'System'), ('NTF', '알림', 'Notification'), ('BAT', '배치', 'Batch')]
 _TYPES = [('TEXT', '문자', 'Text', '그대로 저장'), ('INTEGER', '정수', 'Integer', '부호 있는 정수 문자열. 예: `12`'),
           ('DECIMAL', '소수', 'Decimal', '소수점 문자열. 예: `0.3`'), ('YN', 'Y/N', 'Yes or No', '`Y` 또는 `N`'),
-          ('DATE', '일자', 'Date', '`YYYY-MM-DD`'), ('TIME', '시각', 'Time of Day', '`HH:MM` (24시간). 예: 출고 마감 시각 `14:00` (CM-17 A 예시)'),
+          ('DATE', '일자', 'Date', '`YYYY-MM-DD`'), ('TIME', '시각', 'Time of Day', '`HH:MM` (24시간). 예: 출고 마감 시각 `14:00` (CM-17 A 예시, CM-33 A로 유지)'),
           ('CODE', '코드', 'Code', '`ATTRn_REF_GROUP_CD` 그룹의 `CODE_CD` (CM-8 A, CM-6 A)')]
 CODES = {
  'OWNER_DOMAIN_CD': [(c, k, e, '도메인 접두어 (선행 3). `CMM`은 두 도메인 이상이 쓰는 그룹과 공통코드 자체 그룹 (CM-3 B)' if c == 'CMM' else '도메인 접두어 (선행 3)', n * 10)
@@ -162,7 +162,7 @@ CODES = {
 for _i in range(2, 6): CODES[f'ATTR{_i}_TYPE_CD'] = CODES['ATTR1_TYPE_CD']
 # 정책값 단위 (CM-17 A): 컬럼이 아니라 정책 그룹의 ATTR2_VAL이 참조하는 그룹이라 common/cmm.py가 따로 만든다.
 POLICY_UNIT = [('DAY', '일', 'Day', ''), ('HOUR', '시간', 'Hour', ''), ('MINUTE', '분', 'Minute', ''), ('MONTH', '개월', 'Month', ''), ('YEAR', '년', 'Year', ''),
-               ('COUNT', '회', 'Count', '횟수'), ('PIECE', '개', 'Piece', '개수'), ('PERCENT', '%', 'Percent', '비율. 값이 0.3이면 30%가 아니라 0.3%이므로 값과 함께 정한다'),
+               ('COUNT', '회', 'Count', '횟수'), ('PIECE', '개', 'Piece', '개수'), ('PERCENT', '%', 'Percent', '비율을 퍼센트 숫자로 적는다. 30%는 `30`, 소수 첫째 자리까지(`12.5`), 0~100. 계산할 때 100으로 나눈다 (CM-31 A, `_RT` 컬럼과 같은 기준)'),
                ('KRW', '원', 'Korean Won', '금액'), ('TIME_OF_DAY', '시각', 'Time of Day', '값 형식 `TIME`과 함께 쓴다'),
                ('SECOND', '초', 'Second', '잠금 대기·동시 요청 허용 간격처럼 1분보다 짧은 값 (CM-30 A, 끝에 더해 기존 번호 그대로)')]
 
@@ -268,11 +268,8 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
 
 CONFIRM = [
- ('값 형식 `TIME`', 'CM-8 A의 형식 목록(문자, 정수, 소수, Y/N, 일자, 코드)에 CM-17 A 예시의 출고 마감 시각(`14:00`)을 담으려고 시각 `TIME`을 더했다. 질문 때 목록에 없던 값이다.', '`ATTR_VALUE_TYPE`'),
- ('정책값 단위 `PERCENT`', '단위 값 목록은 CM-17 A 문장(일, 시간, 분, 개월, 연, 횟수, 개, %, 원, 시각)대로다. CM-30 A로 초 `SECOND`를 더했다. 비율을 0.3(소수)과 30(%) 중 어느 쪽으로 적을지는 `PERCENT`를 쓰는 값(결제 기타 실패 사유 비율, 회원 반품 남용 검토 반품률)이 모두 [미정]이라 값을 정할 때 함께 정한다.', '`POLICY_UNIT`'),
  ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 출시 전에 값을 정한다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
  ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 확정한 값이 아니다.', '정책 그룹'),
- ('`AUTO_INCREMENT` 시작값', '운영 중 화면에서 더하는 그룹·값의 시작값을 9001, 900001로 적었다(CM-10 A 예시 값). 아직 설계하지 않은 8개 도메인이 블록을 받아도 넘지 않는 값이다.', '`CMM_CODE_GROUP`, `CMM_CODE`'),
  ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`CMM_CODE_GROUP_COLUMN`'),
 ]
 
