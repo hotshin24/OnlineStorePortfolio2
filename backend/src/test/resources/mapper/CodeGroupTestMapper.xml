@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 공통 기반 테스트용 매퍼. 도메인 매퍼도 같은 모양으로 쓴다: INSERT는 생성 3개, UPDATE는 수정 3개와 ROW_VER 조건 -->
+<mapper namespace="com.shop.common.CodeGroupTestMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="codeGroupId">
+        INSERT INTO CMM_CODE_GROUP (CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD,
+                                    CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{codeGroupCd}, #{codeGroupNm}, #{codeGroupEnglishNm}, #{ownerDomainCd},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateName">
+        UPDATE CMM_CODE_GROUP
+           SET CODE_GROUP_NM = #{codeGroupNm}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CODE_GROUP_ID = #{codeGroupId} AND ROW_VER = #{rowVer}
+    </update>
+    <select id="find" resultType="com.shop.common.CodeGroupRow">
+        SELECT * FROM CMM_CODE_GROUP WHERE CODE_GROUP_ID = #{codeGroupId}
+    </select>
+</mapper>

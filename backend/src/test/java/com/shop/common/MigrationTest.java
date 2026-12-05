@@ -1,0 +1,43 @@
+package com.shop.common;
+
+import com.shop.TestcontainersConfiguration;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** db/migration V1~V10이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지 (IM-4 A, IM-5 A, MY-4·MY-5·MY-14 A). */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+class MigrationTest {
+
+    @Autowired Flyway flyway;
+    @Autowired JdbcTemplate jdbc;
+
+    @Test
+    @DisplayName("마이그레이션 10개가 모두 적용된다")
+    void appliesAllTenMigrations() {
+        assertThat(flyway.info().applied()).hasSize(10);
+        assertThat(flyway.info().pending()).isEmpty();
+        Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
+        Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
+        assertThat(tables).isEqualTo(63);
+        assertThat(fks).isEqualTo(159);
+    }
+
+    @Test
+    @DisplayName("서버와 연결 설정이 공통 결정과 같다")
+    void serverAndConnectionSettingsMatchDecisions() {
+        var r = jdbc.queryForMap("SELECT @@time_zone tz, @@character_set_server cs, @@collation_server co, @@lower_case_table_names lc, @@character_set_connection cc");
+        assertThat(r.get("tz")).isEqualTo("+09:00");
+        assertThat(r.get("cs")).isEqualTo("utf8mb4");
+        assertThat(r.get("co")).isEqualTo("utf8mb4_0900_ai_ci");
+        assertThat(String.valueOf(r.get("lc"))).isEqualTo("0");
+        assertThat(r.get("cc")).isEqualTo("utf8mb4");
+    }
+}

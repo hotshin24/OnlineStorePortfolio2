@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE beans PUBLIC "-//SPRING//DTD BEAN 2.0//EN" "https://www.springframework.org/dtd/spring-beans-2.0.dtd">
+<!--
+  스프링 JDBC 오류 번호 분류의 MySQL 항목을 덮어쓴다(classpath 최상위 sql-error-codes.xml은 스프링 기본표보다 먼저 읽힌다).
+  스프링 7.1.0 기본값에 MySQL 8.4가 내는 아래 번호가 없어, 그대로 두면 CHECK 위반이 UncategorizedSQLException(500)이 된다(2026-12-06 3단계 테스트로 찾음).
+    1048 NOT NULL 컬럼에 NULL, 1406 값이 컬럼 길이보다 김, 3751 함수 인덱스 값 잘림(IM-15 A), 3819 CHECK 위반
+  나머지는 spring-jdbc 7.1.0 기본값 그대로. 스프링 버전을 올리면 기본표와 비교한다.
+-->
+<beans>
+	<bean id="MySQL" class="org.springframework.jdbc.support.SQLErrorCodes">
+		<property name="databaseProductNames">
+			<list>
+				<value>MySQL</value>
+				<value>MariaDB</value>
+			</list>
+		</property>
+		<property name="badSqlGrammarCodes">
+			<value>1054,1064,1146</value>
+		</property>
+		<property name="duplicateKeyCodes">
+			<value>1062</value>
+		</property>
+		<property name="dataIntegrityViolationCodes">
+			<value>630,839,840,893,1048,1169,1215,1216,1217,1364,1406,1451,1452,1557,3751,3819</value>
+		</property>
+		<property name="dataAccessResourceFailureCodes">
+			<value>1</value>
+		</property>
+		<property name="cannotAcquireLockCodes">
+			<value>1205,3572</value>
+		</property>
+		<property name="deadlockLoserCodes">
+			<value>149,1213</value>
+		</property>
+	</bean>
+</beans>

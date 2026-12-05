@@ -1,0 +1,20 @@
+# 백엔드 설정. 로컬 DB는 저장소 루트 compose.yaml (IM-5 A, docs/pdf/구현/로컬DB_사용법.pdf). 접속 정보는 .env와 같은 이름의 환경 변수로 바꾼다.
+spring:
+  application:
+    name: shop-backend
+  datasource:
+    # 연결 문자셋 utf8mb4 (함수 인덱스 조회식이 맞으려면 필요, IM-15 A), 시간대 KST (MY-4 A, URL에서 + 기호는 공백으로 읽혀 Asia/Seoul로 씀)
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:shop}?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&forceConnectionTimeZoneToSession=false&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:shop_app}
+    password: ${MYSQL_PASSWORD:change-me-app}
+  flyway:
+    # db/migration/ = DDL 생성기 출력 V1~V10 (IM-4 A). 정식 배포 전까지 파일을 다시 생성해 덮어쓰므로, 바뀌면 로컬 DB를 docker compose down -v로 비운다
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 30
+    jdbc-type-for-null: NULL

@@ -1,0 +1,81 @@
+package com.shop.common.web;
+
+import com.shop.common.persistence.RowVersionConflictException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 오류 응답 형식: RFC 9457 Problem Details(application/problem+json)에 code를 더한다.
+ * DB 제약 위반은 제약 이름만 돌려주고 SQL·값은 로그에만 남긴다(개인정보가 든 값이 응답에 나가지 않게).
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final Pattern CONSTRAINT = Pattern.compile("(?:constraint '|CONSTRAINT `|for key '(?:\\w+\\.)?)(\\w+)");
+
+    @ExceptionHandler(RowVersionConflictException.class)
+    public ProblemDetail conflict(RowVersionConflictException e) {
+        return problem(HttpStatus.CONFLICT, ErrorCode.ROW_VERSION_CONFLICT, "다른 사용자가 먼저 수정했습니다. 새로 불러온 뒤 다시 시도하세요.");
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ProblemDetail duplicate(DuplicateKeyException e) {
+        log.warn("UK 중복: {}", e.getMostSpecificCause().getMessage());
+        ProblemDetail p = problem(HttpStatus.CONFLICT, ErrorCode.DUPLICATE, "이미 있는 값입니다.");
+        p.setProperty("constraint", constraintName(e));
+        return p;
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail integrity(DataIntegrityViolationException e) {
+        log.warn("DB 제약 위반: {}", e.getMostSpecificCause().getMessage());
+        ProblemDetail p = problem(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.CONSTRAINT_VIOLATION, "저장할 수 없는 값입니다.");
+        p.setProperty("constraint", constraintName(e));
+        return p;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail invalid(MethodArgumentNotValidException e) {
+        ProblemDetail p = problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "요청 값이 올바르지 않습니다.");
+        p.setProperty("fields", e.getBindingResult().getFieldErrors().stream()
+                .map(f -> java.util.Map.of("field", f.getField(), "message", String.valueOf(f.getDefaultMessage()))).toList());
+        return p;
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail notFound(NoResourceFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "없는 주소입니다.");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail unexpected(Exception e) {
+        log.error("처리하지 못한 오류", e);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR, "처리 중 오류가 났습니다.");
+    }
+
+    private static ProblemDetail problem(HttpStatus status, ErrorCode code, String detail) {
+        ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
+        p.setProperty("code", code.name());
+        return p;
+    }
+
+    static String constraintName(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            Matcher m = CONSTRAINT.matcher(String.valueOf(t.getMessage()));
+            if (m.find()) return m.group(1);
+        }
+        return null;
+    }
+}

@@ -549,3 +549,108 @@ MySQL 문제를 피함. 조회식도 단순함
 #choice A
 #answer "a"
 #apply `ddl/gen.py`가 함수 인덱스 식에서 `THEN`·`ELSE` 바로 뒤의 `DEFAULT CURRENT_TIMESTAMP` 시각 컬럼을 `컬럼 + INTERVAL 0 SECOND`로 감싸고 SQL 주석 `-- [APP]`(조회도 같은 식)을 남긴다. 대응 파일·정의서는 그대로. 5개 인덱스 모두 바뀌었고, 기본값으로 넣는 INSERT 성공과 같은 식 조회의 `EXPLAIN` 인덱스 사용을 확인했다. 함수 인덱스는 연결 문자셋이 `utf8mb4`일 때만 조회식과 맞는다(latin1 클라이언트에서는 인덱스를 타지 않음).
+@@IM-16
+#title 빌드 도구
+#target 백엔드 `backend/` 빌드 설정
+#what
+IM-16~IM-19 (2026-12-06 구현 3단계 백엔드 공통 기반, 사용자 "다음 진행 제안해줘." → 제안 A "a" 뒤 질문 4개 한 그룹, 답 "a, a, a, a")
+
+**무엇을 정하나:** `backend/`를 빌드하고 의존성(Spring Boot, MyBatis, Flyway, Testcontainers, MySQL 드라이버)을 관리할 도구.
+#ex
+**예시:** 테스트 실행 명령이 A·B는 `./gradlew test`, C는 `./mvnw test`. MyBatis 의존성 한 줄은 A에서 `implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:…")`, C에서는 `<dependency>` 블록 5줄.
+#opt A
+Gradle (Kotlin DSL, `build.gradle.kts`)
+Spring Initializr 기본값, 설정 파일에 자동 완성·타입 검사, 빌드 빠름(증분·캐시), 나중에 멀티 모듈로 나누기 쉬움
+문법을 처음 보면 낯섦, 첫 빌드가 느림(Gradle 데몬 시작)
+#opt B
+Gradle (Groovy DSL, `build.gradle`)
+예제·블로그 자료가 가장 많음, 빌드 속도는 A와 같음
+설정 오타를 실행해야 알 수 있음, Spring 공식 예제가 Kotlin DSL로 옮겨 가는 중
+#opt C
+Maven (`pom.xml`)
+구조가 고정돼 읽기 쉬움, 오래된 실무 프로젝트에 많음
+XML이 길어짐, 빌드 단계를 바꾸기 번거로움, 증분 빌드가 약함
+#rec A
+#reason Spring Boot 4 + Java 25에서 공식 기본값이라 버전 문제가 가장 적고, IM-18에서 나중에 모듈을 나눌 때도 그대로 씁니다.
+#choice A
+#answer "a, a, a, a"
+#apply Gradle 9.9.3 wrapper(`backend/gradlew`), `settings.gradle.kts`·`build.gradle.kts`. Spring Boot 4.2.0(2026-12-06 기준 최신 정식, IM-2 A의 [확인 필요] 패치 버전), 의존성 관리 플러그인 1.1.7, MyBatis 스타터 4.1.0. 이 컴퓨터에는 JDK 27만 있어 Gradle toolchain(foojay 1.0.0)이 Java 25(Temurin 25.0.5)를 내려받는다. Flyway 파일은 `processResources`가 `../db/migration`을 `classpath:db/migration`으로 넣는다.
+@@IM-17
+#title 패키지 구조
+#target 백엔드 Java 패키지 (`backend/src/main/java/com/shop/`)
+#what
+**무엇을 정하나:** Java 소스 폴더를 업무 도메인과 계층(컨트롤러·서비스·매퍼) 중 무엇으로 먼저 나눌지.
+#ex
+**예시:** 회원 조회 API 하나의 파일 위치
+- A: `com.shop.member.api.MemberController`, `com.shop.member.service.MemberService`, `com.shop.member.mapper.MemberMapper`
+- B: `com.shop.controller.MemberController`, `com.shop.service.MemberService`, `com.shop.mapper.MemberMapper`
+- C: `com.shop.member.MemberController`, `com.shop.member.MemberService`, `com.shop.member.MemberMapper` (한 폴더에 모두)
+#opt A
+도메인 → 계층 (`member/api`, `member/service`, `member/mapper`, `member/domain`)
+도메인 경계가 DB 접두어(`MBR`, `ORD` …)와 1:1, 다른 도메인 내부를 쓰는지 눈에 보임, 나중에 모듈로 떼기 쉬움
+폴더가 많아짐, 작은 도메인에는 과함
+#opt B
+계층 → 도메인 (`controller/`, `service/`, `mapper/`)
+입문 자료에 가장 흔함, 처음 만들 때 단순
+도메인 9개 × 테이블 63개가 한 폴더에 섞임, 도메인 사이 의존을 알아보기 어려움
+#opt C
+도메인만 (`member/` 안에 모든 클래스)
+파일 찾기 쉬움, 폴더 최소
+주문·결제처럼 클래스가 수십 개인 도메인은 한 폴더가 커짐
+#rec A
+#reason 지금 설계가 도메인 9개로 나뉘어 있고, 백엔드 구현 목록 엑셀도 도메인별입니다. 도메인 사이 조건(앱 검사)을 어느 도메인 서비스가 맡는지도 분명해집니다.
+#choice A
+#answer "a, a, a, a"
+#apply 최상위 패키지 `com.shop`(이름은 Claude가 정함), 공통은 `com.shop.common.{actor, persistence, web}`. 도메인은 4단계에서 `com.shop.{member, product, …}.{api, service, mapper, domain}`으로 만든다.
+@@IM-18
+#title 모듈 구성
+#target 백엔드 `backend/` 프로젝트 구성
+#what
+**무엇을 정하나:** `backend/`를 Gradle(또는 Maven) 프로젝트 하나로 둘지, 공통과 도메인을 별도 모듈로 나눌지.
+#ex
+**예시:**
+- A: `backend/src/main/java/com/shop/{common,member,product,order …}` 한 프로젝트, 실행 파일(jar) 하나
+- B: `backend/common`, `backend/member`, `backend/order` …와 실행 모듈 `backend/app`. `order` 모듈이 `member` 내부 클래스를 쓰려면 의존을 명시해야 컴파일됨
+#opt A
+단일 모듈 (패키지로만 나눔)
+설정 단순, 빌드 빠름, 포트폴리오 규모에 맞음, 나중에 나누기 가능
+도메인 경계를 컴파일러가 막아 주지 않음(규칙으로 지킴)
+#opt B
+공통 + 도메인별 멀티 모듈
+도메인 의존을 빌드가 강제, 실무 대형 프로젝트 모양
+모듈 9개 이상 설정, 순환 의존(주문 ↔ 결제 ↔ 배송) 정리가 먼저 필요, 초기 작업량 큼
+#opt C
+2개 모듈 (`core` 공통·DB, `app` 나머지)
+공통 기반만 분리해 재사용, B보다 가벼움
+도메인 경계는 A와 같이 규칙으로 지킴, 나눈 효과가 작음
+#rec A
+#reason 주문·결제·배송·재고가 서로를 많이 참조해서 지금 모듈로 나누면 의존 정리부터 해야 합니다. IM-17 A로 패키지를 도메인별로 두면 나중에 필요할 때 모듈로 뗄 수 있습니다.
+#choice A
+#answer "a, a, a, a"
+#apply `backend/` 단일 Gradle 프로젝트 `shop-backend`.
+@@IM-19
+#title 3단계 범위
+#target 구현 3단계 백엔드 공통 기반
+#what
+**무엇을 정하나:** 3단계(백엔드 공통 기반)에서 어디까지 만들고 멈출지.
+#ex
+**예시:**
+- A까지: `./gradlew test`가 Testcontainers MySQL에 V1~V10을 적재하고, 공통 테스트 테이블로 행위자 컬럼 채우기·`ROW_VER` 충돌을 검사.
+- B까지: 여기에 더해 `GET /api/admin/members/1`이 회원 1의 회원번호 `M0000000001`, 상태 `ACTIVE`를 돌려줌(테스트 데이터 회원 1).
+#opt A
+공통 기반만: 프로젝트, DB 연결, `db/migration/` V1~V10 + Flyway, 행위자 6개 자동 채우기, `ROW_VER` 조건부 UPDATE, 오류 응답 형식, Testcontainers 적재 테스트
+범위가 작아 빨리 검증, 4단계 도메인 작업의 바탕만 확정
+화면이나 API로 보이는 결과가 없음
+#opt B
+A + 회원 조회 API 하나(MyBatis 매퍼, 서비스, 컨트롤러, 테스트)
+공통 기반이 실제 도메인 코드에서 맞는지 바로 확인, 4단계의 본보기
+인증(IM-7 JWT)이 없어 관리자 API를 열어 두거나 임시로 막아야 함, 범위가 커짐
+#opt C
+B + 인증(IM-7 A 짧은 JWT + DB 리프레시 토큰)까지
+실제 운영 모양
+회원·관리자 로그인 흐름과 토큰 테이블까지 들어가 한 단계가 너무 커짐
+#rec A
+#reason 공통 기반을 먼저 테스트로 고정하고, 회원 API는 4단계 회원 도메인을 시작할 때 인증과 함께 만드는 편이 다시 고치는 일이 적습니다.
+#choice A
+#answer "a, a, a, a"
+#apply `backend/` 공통 기반: `com.shop.common.actor`(행위자 `Actor`·`ActorContext`, 정하지 않으면 `SYSTEM`/`app`), `common.persistence`(시스템 컬럼 6개 바탕 클래스 `Audited`, MyBatis 인터셉터 `AuditInterceptor`가 INSERT는 생성 3개·UPDATE는 수정 3개를 채움, 행 버전 조건부 UPDATE 0행이면 `RowVersionConflictException`), `common.web`(오류 응답은 RFC 9457 Problem Details + `code`, 행 버전 충돌 409·UK 중복 409·DB 제약 위반 422 + 제약 이름, SQL·값은 로그에만), `application.yml`(로컬 DB `compose.yaml`, Flyway `classpath:db/migration`). `db/migration/`에 DDL 생성기 출력 V1~V10. 테스트 10개(Testcontainers MySQL 8.4 + `db/conf/my.cnf`: V1~V10 적용·테이블 63·FK 159, 서버 설정, 행위자 채우기, 행 버전 충돌, 제약 위반 예외 변환, 오류 응답 3개) 통과, 로컬 DB에서 앱 실행·Flyway 10개 적용 확인. 만들며 찾은 것: JDBC URL의 `+09:00`은 `+`가 공백으로 읽혀 `Asia/Seoul`로 씀, 스프링 JDBC 7.1.0 MySQL 오류표에 1048·1406·3751·3819가 없어 CHECK 위반이 500이 되므로 `sql-error-codes.xml`로 더함, 공통코드 그룹 UK는 공통코드 DDL 대응 보류로 V1에 아직 없음, 작업 폴더가 exFAT라 한글 테스트 메서드 이름의 Gradle 보고서 파일을 지우지 못해 메서드는 영문·한글은 `@DisplayName`.

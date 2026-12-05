@@ -1,0 +1,46 @@
+// 백엔드 빌드 (구현 결정 IM-2 A Java 25 + Spring Boot 4.x, IM-3 A MyBatis, IM-5 A Testcontainers, IM-16 A, IM-18 A)
+plugins {
+    java
+    id("org.springframework.boot") version "4.2.0"
+    id("io.spring.dependency-management") version "1.1.7"
+}
+
+group = "com.shop"
+version = "0.0.1-SNAPSHOT"
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.flywaydb:flyway-mysql")
+    implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
+    runtimeOnly("com.mysql:mysql-connector-j")
+
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-mysql")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// Flyway 파일은 저장소의 db/migration/ (DDL 생성기 출력, IM-1 A·IM-4 A)을 classpath:db/migration으로 넣는다
+tasks.processResources {
+    from("../db/migration") { into("db/migration") }
+}
+// 테스트 DB 서버 설정: 로컬 DB와 같은 db/conf/my.cnf. Testcontainers MySQL은 /etc/mysql/conf.d를 통째로 덮으므로 설정 폴더로 넘긴다
+tasks.processTestResources {
+    from("../db/conf") { into("mysql-conf") }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
+    systemProperty("user.timezone", "Asia/Seoul")
+    testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
