@@ -1890,3 +1890,105 @@ R['WMS_LOCATION'] = [
 ]
 SCENARIO.append('창고 (WMS): 창고 1 = 이천 출고 센터 `ICH01`(고객 출고 Y, 택배사 고객 코드 30012345), 2 = 부산 보관 센터 `BSN01`(고객 출고 N). 주소·전화·택배사 코드는 가상 값. '
                 '로케이션 16개: 1~5·11~13 이천 보관·피킹(재고 현재고 1~5·11~13의 대표 로케이션), 6 검수 대기, 7 불량, 8 반품 입고(2차), 9 철거로 사용 중지한 선반, 10·14 부산 보관·피킹(10은 부산 코트 BK-M), 15 칸까지 나눈 선반 B-01-01-1, 16 부산 보류(2차).')
+
+# ---------------------------------------------------------------- 관리자 (ADM, 2026-12-05 AD-1~AD-21, 새 파일 테스트데이터_관리자.xlsx)
+# 관리자 번호는 다른 도메인 테스트 행이 가리키는 번호(3, 7, 9, 12, 21, 22)와 같다. 1은 Flyway 시드 첫 최고 관리자, 14 퇴사·15 잠금·16 대기는 사례 행. 이름·사번·연락처는 가상 값.
+def _au(i, login, emp, nm, phone, email, created, status='ACTIVE', changed=None, last=None, **kw):
+    r = dict(ADMIN_USER_ID=i, LOGIN_ID=login, EMPLOYEE_NO=emp, ADMIN_NM=nm, ADMIN_USER_STATUS_CD=status, STATUS_CHANGED_AT=changed or created,
+             MOBILE_PHONE_NUMBER_ENC=E(phone), MOBILE_PHONE_NUMBER_HASH=H(phone.replace('-', '')), EMAIL_ENC=E(email), EMAIL_HASH=H(email), HASH_KEY_VER='K1',
+             PASSWORD_HASH=A(f'{login}-pw'), PASSWORD_CHANGED_AT=created, LOGIN_FAIL_CNT=0, LAST_LOGIN_AT=last,
+             CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='1', CREATED_AT=created)
+    r.update(kw); return r
+R['ADM_USER'] = [
+ _au(1, 'admin.root', 'E20200001', '최고관리자', '010-9000-0001', 'root@example-mall.com', '2026-10-01 09:00:00', last='2026-12-04 09:10:00',
+     CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY'),
+ _au(3, 'plan.lee', 'E20200012', '이정민', '010-9000-0003', 'jm.lee@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 10:20:00',
+     PREVIOUS_PASSWORD_HASH_JSON='["ARGON2ID(plan.lee-old1)"]', PASSWORD_CHANGED_AT='2026-11-02 09:00:00'),
+ _au(7, 'md.kim', 'E20210034', '김하늘', '010-9000-0007', 'hn.kim@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 13:40:00',
+     LAST_LOGIN_FAIL_AT='2026-12-04 13:38:00'),  # 13:38 실패 뒤 13:40 성공으로 실패 횟수 0 (AD-6 A)
+ _au(9, 'qa.park', 'E20210051', '박서준', '010-9000-0009', 'sj.park@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 11:05:00'),
+ _au(12, 'md.choi', 'E20220008', '최유나', '010-9000-0012', 'yn.choi@example-mall.com', '2026-10-01 10:00:00', last='2026-12-03 17:30:00'),
+ _au(14, 'md.yoon', 'E20220019', '윤가람', '010-9000-0014', 'gr.yoon@example-mall.com', '2026-10-01 10:00:00', status='RETIRED', changed='2026-11-30 18:00:00',
+     last='2026-11-30 17:50:00', PII_RETENTION_REASON_CD='ADMIN_RETIRED', PII_RETENTION_BASE_DT='2026-11-30', PII_RETENTION_END_DT='2029-11-30',
+     UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='1', UPDATED_AT='2026-11-30 18:00:00'),  # 퇴사 (AD-7 A): 역할·범위 회수, 세션 종료, 연락처는 2029-11-30 파기
+ _au(15, 'cs.jang', 'E20230027', '장미소', '010-9000-0015', 'ms.jang@example-mall.com', '2026-10-01 10:00:00', status='LOCKED', changed='2026-12-01 03:00:00',
+     last='2026-10-02 09:30:00', LOCK_REASON_CD='LONG_INACTIVE', UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='ADM_INACTIVE_LOCK', UPDATED_AT='2026-12-01 03:00:00'),
+ _au(16, 'cs.han', 'E20260102', '한별', '010-9000-0016', 'b.han@example-mall.com', '2026-12-04 15:00:00', status='PENDING'),  # 발급 뒤 첫 로그인 전 (AD-4 A, AD-5 A)
+ _au(21, 'wh.ich', 'E20210077', '한도윤', '010-9000-0021', 'dy.han@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 08:05:00'),
+ _au(22, 'wh.bsn', 'E20220090', '오세린', '010-9000-0022', 'sr.oh@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 08:15:00'),
+]
+_AS = dict(CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 09:00:00')
+R['ADM_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=d, USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00') for i, c, n, d in [
+ (1, 'SUPER_ADMIN', '최고 관리자', '모든 메뉴. 계정 정지 해제'), (2, 'ACCOUNT_ADMIN', '계정·권한 관리', '관리자 계정 발급, 역할·범위 부여·회수'),
+ (3, 'MD', 'MD', '상품 등록·수정, 가격 변경 요청'), (4, 'PRICE_APPROVER', '가격 결재', '스타일 승인, 할인 한도 초과 가격 변경 결재'),
+ (5, 'LOGISTICS', '물류', '재고 조회·조정, 출고 처리'), (6, 'PAYMENT_OPERATOR', '결제 운영', '결제 취소 재전송·예외 처리'),
+ (7, 'CUSTOMER_SERVICE', '고객 응대', '주문 조회, 수령인 연락처 마스킹 해제')]]
+R['ADM_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y') for i, m, a, n, s in [
+ (1, 'PRD_STYLE', 'READ', '스타일 관리', 10), (2, 'PRD_STYLE', 'WRITE', '스타일 관리', 10), (3, 'PRD_STYLE', 'APPROVE', '스타일 관리', 10),
+ (4, 'PRD_PRICE_CHANGE', 'APPROVE', '가격 변경 결재', 20), (5, 'ORDER_LIST', 'READ', '주문 목록', 30), (6, 'ORDER_LIST', 'DOWNLOAD', '주문 목록', 30),
+ (7, 'ORDER_DETAIL', 'PII_UNMASK', '주문 상세', 31), (8, 'STOCK', 'READ', '재고 현황', 40), (9, 'STOCK_ADJUST', 'WRITE', '재고 조정', 41),
+ (10, 'SHIPMENT', 'WRITE', '출고 처리', 50), (11, 'PAYMENT_CANCEL', 'WRITE', '결제 취소 처리', 60), (12, 'ADMIN_USER', 'WRITE', '관리자 계정', 90),
+ (13, 'ADMIN_ROLE', 'WRITE', '역할·권한', 91)]]
+R['ADM_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
+ (1, range(1, 14)), (2, [12, 13]), (3, [1, 2]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11]), (7, [5, 7])] for p in ps]
+def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
+    return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
+                REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,
+                CREATED_BY_TYPE_CD='SYSTEM' if by is None else 'ADMIN', CREATED_BY='FLYWAY' if by is None else str(by), CREATED_AT=frm,
+                **(dict(UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY=str(revby), UPDATED_AT=rev) if rev else {}))
+R['ADM_USER_ROLE'] = [
+ _ur(1, 1, 1, '2026-10-01 09:00:00', by=None),  # Flyway 시드 첫 최고 관리자 (부여 관리자 NULL)
+ _ur(2, 3, 3, '2026-10-01 10:00:00'), _ur(3, 3, 4, '2026-10-01 10:00:00'),
+ _ur(4, 7, 3, '2026-10-01 10:00:00'), _ur(5, 7, 7, '2026-10-01 10:00:00'), _ur(6, 7, 6, '2026-10-01 10:00:00'),
+ _ur(7, 9, 4, '2026-10-01 10:00:00'), _ur(8, 12, 3, '2026-10-01 10:00:00'),
+ _ur(9, 12, 4, '2026-11-24 00:00:00', to='2026-11-30 23:59:59'),  # 블랙프라이데이 결재 대행, 기한 지나 효력 없음 (AD-11 A)
+ _ur(10, 14, 3, '2026-10-01 10:00:00', rev='2026-11-30 18:00:00', revby=1, why='RETIRED'),
+ _ur(11, 15, 7, '2026-10-01 10:00:00'), _ur(12, 16, 7, '2026-12-04 15:00:00'),
+ _ur(13, 21, 5, '2026-10-01 10:00:00'), _ur(14, 22, 5, '2026-10-01 10:00:00'),
+]
+def _us(i, u, typ, frm, all_='N', wh=None, br=None, to=None, by=1, rev=None, revby=None, why=None):
+    return dict(ADMIN_USER_SCOPE_ID=i, ADMIN_USER_ID=u, SCOPE_TYPE_CD=typ, ALL_TARGET_YN=all_, WAREHOUSE_ID=wh, BRAND_ID=br, VALID_FROM_AT=frm, VALID_TO_AT=to,
+                GRANTED_BY_ADMIN_USER_ID=by, REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why,
+                CREATED_BY_TYPE_CD='SYSTEM' if by is None else 'ADMIN', CREATED_BY='FLYWAY' if by is None else str(by), CREATED_AT=frm,
+                **(dict(UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY=str(revby), UPDATED_AT=rev) if rev else {}))
+R['ADM_USER_SCOPE'] = [
+ _us(1, 1, 'WAREHOUSE', '2026-10-01 09:00:00', all_='Y', by=None), _us(2, 1, 'BRAND', '2026-10-01 09:00:00', all_='Y', by=None),
+ _us(3, 3, 'BRAND', '2026-10-01 10:00:00', all_='Y'), _us(4, 9, 'BRAND', '2026-10-01 10:00:00', all_='Y'),
+ _us(5, 7, 'BRAND', '2026-10-01 10:00:00', br=1), _us(6, 7, 'BRAND', '2026-10-01 10:00:00', br=2),
+ _us(7, 12, 'BRAND', '2026-10-01 10:00:00', br=3),
+ _us(8, 14, 'BRAND', '2026-10-01 10:00:00', br=4, rev='2026-11-30 18:00:00', revby=1, why='RETIRED'),
+ _us(9, 21, 'WAREHOUSE', '2026-10-01 10:00:00', wh=1), _us(10, 22, 'WAREHOUSE', '2026-10-01 10:00:00', wh=2),
+ _us(11, 22, 'WAREHOUSE', '2026-12-01 00:00:00', wh=1, to='2026-12-05 23:59:59'),  # 월 마감 지원: 부산 담당에게 이천 창고를 5일만 (AD-14 A)
+]
+def _ss(i, u, at, ip, end=None, why=None, mfa=True, last=None):
+    import datetime as _dt
+    exp = (_dt.datetime.fromisoformat(at) + _dt.timedelta(hours=12)).strftime('%Y-%m-%d %H:%M:%S')  # 절대 만료 12시간은 예시 (정책값 [미정])
+    return dict(ADMIN_SESSION_ID=i, ADMIN_USER_ID=u, SESSION_TOKEN_HASH=f'SHA256(session-{i})', ISSUED_AT=at, ABSOLUTE_EXPIRES_AT=exp,
+                LAST_ACTIVITY_AT=last or at, SECOND_FACTOR_VERIFIED_AT=(at[:17] + '40') if mfa else None, LOGIN_IP=ip, USER_AGENT_VAL='Mozilla/5.0 (Macintosh) Chrome/131',
+                ENDED_AT=end, SESSION_END_REASON_CD=why, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY=str(u), CREATED_AT=at)
+R['ADM_SESSION'] = [
+ _ss(1, 7, '2026-12-04 13:40:00', '10.20.1.15', last='2026-12-04 17:55:00'),  # 열린 세션
+ _ss(2, 9, '2026-12-04 11:05:00', '10.20.1.22', end='2026-12-04 11:50:00', why='IDLE_EXPIRED', last='2026-12-04 11:20:00'),
+ _ss(3, 14, '2026-11-30 17:50:00', '10.20.1.31', end='2026-11-30 18:00:00', why='ACCOUNT_DEACTIVATED', last='2026-11-30 17:58:00'),  # 퇴사 트랜잭션이 끊음 (AD-7 A)
+ _ss(4, 21, '2026-12-04 08:05:00', '10.30.2.11', end='2026-12-04 12:00:00', why='LOGOUT', last='2026-12-04 11:59:00'),
+]
+def _ph2(i, typ, at, by=1, why='HIRED', **kw):
+    return dict(PERMISSION_CHANGE_HIST_ID=i, PERMISSION_CHANGE_TYPE_CD=typ, PROCESSED_AT=at, PERMISSION_CHANGE_REASON_CD=why, PROCESSED_BY_ADMIN_USER_ID=by,
+                CREATED_BY_TYPE_CD='ADMIN' if by else 'BATCH', CREATED_BY=str(by) if by else 'ADM_INACTIVE_LOCK', CREATED_AT=at, **kw)
+R['ADM_PERMISSION_CHANGE_HIST'] = [
+ _ph2(1, 'ACCOUNT_CREATED', '2026-10-01 10:00:00', TARGET_ADMIN_USER_ID=7),
+ _ph2(2, 'ROLE_GRANTED', '2026-10-01 10:00:00', TARGET_ADMIN_USER_ID=7, ROLE_ID=3, ADMIN_USER_ROLE_ID=4, AFTER_VALUE_JSON='{"VALID_FROM_AT": "2026-10-01 10:00:00", "VALID_TO_AT": null}'),
+ _ph2(3, 'SCOPE_GRANTED', '2026-10-01 10:00:00', TARGET_ADMIN_USER_ID=7, SCOPE_TYPE_CD='BRAND', ALL_TARGET_YN='N', BRAND_ID=1, ADMIN_USER_SCOPE_ID=5),
+ _ph2(4, 'ROLE_GRANTED', '2026-11-23 17:00:00', why='TEMPORARY_DUTY', TARGET_ADMIN_USER_ID=12, ROLE_ID=4, ADMIN_USER_ROLE_ID=9,
+      AFTER_VALUE_JSON='{"VALID_FROM_AT": "2026-11-24 00:00:00", "VALID_TO_AT": "2026-11-30 23:59:59"}', PERMISSION_CHANGE_REASON_CN='블랙프라이데이 기간 가격 결재 대행'),
+ _ph2(5, 'ACCOUNT_RETIRED', '2026-11-30 18:00:00', why='RETIRED', TARGET_ADMIN_USER_ID=14, BEFORE_VALUE_JSON='{"ADMIN_USER_STATUS_CD": "ACTIVE"}', AFTER_VALUE_JSON='{"ADMIN_USER_STATUS_CD": "RETIRED"}'),
+ _ph2(6, 'ROLE_REVOKED', '2026-11-30 18:00:00', why='RETIRED', TARGET_ADMIN_USER_ID=14, ROLE_ID=3, ADMIN_USER_ROLE_ID=10),
+ _ph2(7, 'SCOPE_REVOKED', '2026-11-30 18:00:00', why='RETIRED', TARGET_ADMIN_USER_ID=14, SCOPE_TYPE_CD='BRAND', ALL_TARGET_YN='N', BRAND_ID=4, ADMIN_USER_SCOPE_ID=8),
+ _ph2(8, 'ACCOUNT_LOCKED', '2026-12-01 03:00:00', by=None, why='LONG_INACTIVE', TARGET_ADMIN_USER_ID=15, AFTER_VALUE_JSON='{"LOCK_REASON_CD": "LONG_INACTIVE"}'),
+ _ph2(9, 'SCOPE_GRANTED', '2026-11-30 16:00:00', why='TEMPORARY_DUTY', TARGET_ADMIN_USER_ID=22, SCOPE_TYPE_CD='WAREHOUSE', ALL_TARGET_YN='N', WAREHOUSE_ID=1, ADMIN_USER_SCOPE_ID=11,
+      AFTER_VALUE_JSON='{"VALID_FROM_AT": "2026-12-01 00:00:00", "VALID_TO_AT": "2026-12-05 23:59:59"}', PERMISSION_CHANGE_REASON_CN='12월 재고 마감 지원'),
+ _ph2(10, 'ROLE_PERMISSION_ADDED', '2026-10-15 11:00:00', why='PERMISSION_STRUCTURE_CHANGED', ROLE_ID=7, PERMISSION_ID=7),
+]
+SCENARIO.append('관리자 (ADM): 관리자 1 = Flyway 시드 최고 관리자, 3 = 상품기획팀장(MD + 가격 결재, 브랜드 전체), 7 = MD(MD + 고객 응대 + 결제 운영, 브랜드 1·2), 9 = 검수·가격 결재(브랜드 전체), '
+                '12 = MD(브랜드 3, 11-24~11-30 가격 결재 대행은 기한이 지나 효력 없음), 21·22 = 이천·부산 물류(22는 12-01~12-05 이천 창고 임시 범위), '
+                '14 = 11-30 퇴사(역할·범위 회수, 세션 종료, 연락처 2029-11-30 파기 예정), 15 = 장기 미사용 잠금(12-01 배치), 16 = 발급 뒤 첫 로그인 전(대기). 역할 시드 7개, 권한 13행은 예시.')
