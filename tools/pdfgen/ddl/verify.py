@@ -2,11 +2,13 @@
 #   ① ddl/gen.py가 만든 V1~V10을 순서대로 실행 (오류 0이어야 함)
 #   ② 테스트 데이터(testdata/gen.py build())를 INSERT로 넣음. FK 순서와 상관없이 넣으려고 FOREIGN_KEY_CHECKS = 0 (오류 0)
 #   ③ 고아 행 검사: DB에 걸린 FK마다 부모 없는 자식 행 수 (모두 0)
-#   ④ 위반 사례: ddl/neg/neg_<접두어>.sql의 사례마다 트랜잭션 안에서 실행하고 되돌림. 모든 사례가 오류로 거부돼야 한다.
-#      거부되지 않으면 "통과됨"(0행이면 대상 행이 없어 시험이 안 된 것)으로 표시하고 종료 코드 1.
-# 위반 사례 파일 형식: "-- 번호 설명" 줄 다음에 SQL 문 한 개 이상(한 줄에 문 하나, ;로 끝남). 앞 사례의 결과에 기대지 않는다.
+#   ④ 위반 사례: ddl/neg/neg_<접두어>.sql의 사례마다 트랜잭션 안에서 실행하고 되돌림. 모든 사례가 기대한 제약 위반으로 거부돼야 한다.
+#      거부되지 않으면 "통과됨"(0행이면 대상 행이 없어 시험이 안 된 것), 다른 제약에 걸리면 "다른 제약에 걸림"으로 표시하고 종료 코드 1.
+# 위반 사례 파일 형식: "-- 번호 설명 [기대 제약 이름]" 줄 다음에 SQL 문 한 개 이상(한 줄에 문 하나, ;로 끝남). 앞 사례의 결과에 기대지 않는다.
+#   기대 제약 이름은 CHECK·UK·FK 이름(NOT NULL이면 컬럼 이름)이고, 실제로 걸린 제약과 다르면 실패다(다른 CHECK에 먼저 걸리면 의도한 제약을 시험하지 못한 것).
+#   --fill: 기대 이름이 없는 사례에 지금 걸린 제약 이름을 적는다(새 사례를 더한 뒤 한 번, 적힌 이름이 설명과 맞는지 눈으로 본다).
 # 컨테이너는 db/conf/my.cnf(로컬 DB와 같은 설정)로 띄우고 끝나면 지운다. --keep이면 남긴다(이름 shop-verify, DB verify).
-# 사용: python3 tools/pdfgen/ddl/verify.py [--keep] [--detail] [--only MBR,PRD]
+# 사용: python3 tools/pdfgen/ddl/verify.py [--keep] [--detail] [--fill] [--only MBR,PRD]
 import os, re, sys, json, time, secrets, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -96,24 +98,45 @@ def neg_cases(pre):
     if not os.path.exists(p): return []
     cases, cur = [], None
     for ln in open(p, encoding='utf-8').read().splitlines():
-        m = re.match(r'--\s*(\d+)\s+(.*)', ln)
-        if m: cur = [m.group(1), m.group(2), []]; cases.append(cur); continue
+        m = re.match(r'--\s*(\d+)\s+(.*?)(?:\s+\[(\w+)\])?\s*$', ln)
+        if m: cur = [m.group(1), m.group(2), [], m.group(3)]; cases.append(cur); continue
         if ln.strip() and not ln.startswith('--'):
             assert cur, f'{p}: 사례 머리 줄 전에 SQL'
             cur[2].append(ln.strip())
     return cases
 
 
+def cname(code, msg):
+    # 오류 문구에서 걸린 제약 이름을 꺼낸다
+    pat = {'3819': r"Check constraint '(\w+)'", '1062': r"for key '(?:\w+\.)?(\w+)'", '1452': r'CONSTRAINT `(\w+)`',
+           '1451': r'CONSTRAINT `(\w+)`', '1048': r"Column '(\w+)'", '1364': r"Field '(\w+)'"}.get(code)
+    mm = re.search(pat, msg) if pat else None
+    return mm.group(1) if mm else None
+
+
+def fill(pre, res):
+    p = os.path.join(NEG, f'neg_{pre}.sql')
+    got = {no: cname(*hit) for no, desc, hit, rc, exp in res if hit and not exp and cname(*hit)}
+    if not got: return 0
+    out = []
+    for ln in open(p, encoding='utf-8').read().split('\n'):
+        m = re.match(r'--\s*(\d+)\s', ln)
+        if m and m.group(1) in got and not re.search(r'\[\w+\]\s*$', ln): ln = ln.rstrip() + f' [{got[m.group(1)]}]'
+        out.append(ln)
+    open(p, 'w', encoding='utf-8').write('\n'.join(out))
+    return len(got)
+
+
 def run_neg(m, pre, cases):
     # 한 세션에서 --force로 모두 실행하고, 오류 줄 번호로 사례를 찾는다
     lines, span = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 1;'], []
-    for no, desc, stmts in cases:
+    for no, desc, stmts, _ in cases:
         a = len(lines) + 1
         lines.append('START TRANSACTION;')
         lines += stmts
         lines.append(f"SELECT CONCAT('#CASE|{no}|', ROW_COUNT());")
         lines.append('ROLLBACK;')
-        span.append((no, desc, a, len(lines)))
+        span.append((no, desc, a, len(lines), _))
     out, err = m.run('\n'.join(lines) + '\n', force=True)
     errs = {}
     for e in err:
@@ -121,15 +144,16 @@ def run_neg(m, pre, cases):
         if mm: errs[int(mm.group(2))] = (mm.group(1), mm.group(3))
     rc = {l.split('|')[1]: l.split('|')[2] for l in out.splitlines() if l.startswith('#CASE')}
     res = []
-    for no, desc, a, b in span:
+    for no, desc, a, b, exp in span:
         hit = [errs[i] for i in range(a, b + 1) if i in errs]
-        res.append((no, desc, hit[0] if hit else None, rc.get(no)))  # hit[0][0]이 CONSTRAINT_ERR 밖이면 사례 SQL 오류
+        res.append((no, desc, hit[0] if hit else None, rc.get(no), exp))  # hit[0][0]이 CONSTRAINT_ERR 밖이면 사례 SQL 오류
     return res
 
 
 def main():
     keep = '--keep' in sys.argv
     detail = '--detail' in sys.argv  # 거부된 사례도 오류 번호·문구를 찍는다
+    do_fill = '--fill' in sys.argv
     only = None
     if '--only' in sys.argv: only = sys.argv[sys.argv.index('--only') + 1].split(',')
     g = Gen()
@@ -170,17 +194,23 @@ def main():
             cases = neg_cases(pre)
             if not cases: continue
             res = run_neg(m, pre, cases)
-            good = [r for r in res if r[2] and r[2][0] in CONSTRAINT_ERR]
+            if do_fill:
+                k = fill(pre, res)
+                if k: print(f'   {pre} 기대 제약 이름 {k}개를 적음 (neg_{pre}.sql)'); cases = neg_cases(pre); res = run_neg(m, pre, cases)
+            good = []
+            for no, desc, hit, rc, exp in res:
+                got = cname(*hit) if hit and hit[0] in CONSTRAINT_ERR else None
+                if got and exp and got == exp: good.append(no)
+                if detail and got: print(f'    {"○" if got == exp else "×"} {no} {desc}: {hit[0]} {got}' + ('' if got == exp else f' (기대 {exp or "없음"})'))
+                if got and got == exp: continue
+                if got: why = f'다른 제약에 걸림 {got} (기대 {exp})' if exp else f'기대 제약 이름 없음 (걸린 제약 {got}, --fill로 적음)'
+                elif hit: why = f'사례 SQL 오류 {hit[0]} {hit[1][:120]}'
+                else: why = '대상 행 없음 (0행)' if rc == '0' else f'통과됨 ({rc}행)'
+                if not detail or not got: print(f'    × {no} {desc}: {why}')
             tot += len(res); ok += len(good)
-            print(f'④ {pre} 위반 사례 {len(good)}/{len(res)} 거부')
-            for no, desc, hit, rc in res:
-                if hit and hit[0] in CONSTRAINT_ERR:
-                    if detail: print(f'    ○ {no} {desc}: {hit[0]} {hit[1][:150]}')
-                    continue
-                why = f'사례 SQL 오류 {hit[0]} {hit[1][:120]}' if hit else '대상 행 없음 (0행)' if rc == '0' else f'통과됨 ({rc}행)'
-                print(f'    × {no} {desc}: {why}')
+            print(f'④ {pre} 위반 사례 {len(good)}/{len(res)} 기대한 제약에서 거부')
         fail += (ok != tot)
-        print(f'합계: 위반 사례 {ok}/{tot} 거부, ' + ('모두 통과' if not fail else f'실패 항목 {fail}'))
+        print(f'합계: 위반 사례 {ok}/{tot} 기대한 제약에서 거부, ' + ('모두 통과' if not fail else f'실패 항목 {fail}'))
     finally:
         if keep: print(f'컨테이너 {NAME} 남김 (DB {DB}). 지우기: docker rm -f {NAME}')
         else: subprocess.run(['docker', 'rm', '-f', NAME], capture_output=True)
