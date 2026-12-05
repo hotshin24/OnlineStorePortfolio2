@@ -66,7 +66,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
      desc='발송 직전 판단으로 보내지 않은 이유 (NT-15 A, NT-24 A). 상태가 발송 안 함이면 필수, 아니면 NULL (CHECK). 예: 휴면 사전 안내를 보낼 연락처가 없으면 수신처 없음 → 회원 휴면 안내 일시의 근거 (회원 27-4).'),
   cd('FAILURE_REASON_CD', '알림 발송 실패 사유 코드', 'Notification Failure Reason Code', 'Y', n=30,
      desc='업체 결과 코드를 우리 분류로 바꾼 값 (NT-8 A). 대체 발송·재시도 판단에 쓴다 (NT-20 A): 수신 채널 사용 불가·수신처 없음은 다음 채널, 일시 오류·업체 오류는 같은 채널 재시도. '
-          '상태가 실패면 필수 (CHECK). 재시도 대기 중인 대기 행은 마지막 일시 오류를 남긴다. 업체 코드 → 이 값 대응은 업체 계약 뒤 공통코드 ATTR [확인 필요: 알림 업체 계약].'),
+          '상태가 실패면 필수 (CHECK). 재시도 대기 중인 대기 행은 마지막 일시 오류를 남긴다. 업체 코드 → 이 값 대응은 업체마다 공통코드 그룹 `NTF_RESULT_` + 업체 코드의 `ATTR1`(시스템 SY-48 A), 대응 값은 [확인 필요: 알림 업체 계약].'),
  ]),
  ('수신 대상', [
   cd('RECIPIENT_TYPE_CD', '알림 수신 대상 유형 코드', 'Notification Recipient Type Code',
@@ -282,7 +282,7 @@ TYPES = [
  ('NTF_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'NTF_SEND', '',
   '`NTF_FINAL_FAILURE_ALERT:{마지막 발송 ID}:{관리자 ID}[:DEADLINE]` (기한 임박 알림은 `:DEADLINE`, NT-36 A)', 'NT-20 A, 주문 OC-118 A, NT-36 A'),
  ('SYS_VERIFICATION_CODE', '인증번호 문자', 'Verification Code Message', '1차', 'N', (_S,), '', 1, None, '회원·주문자·관리자', 'SYS_VERIFICATION_CODE', '',
-  '`SYS_VERIFICATION_CODE:{인증번호 ID}`', 'SYS SY-16 A, 관리자 AD-16, NT-17 A'),
+  '`SYS_VERIFICATION_CODE:{인증번호 ID}`', 'SYS SY-16 A, SY-47 A(대기열 없이 요청이 바로 호출), 관리자 AD-16, NT-17 A'),
  ('MBR_AD_CONSENT_RESULT', '광고 수신 동의·철회 처리 결과 통지', 'Advertising Consent Result Notice', '1차', 'N', (_AT, _L, _E), '', 4, 'INT', '회원', 'MBR_CONSENT',
   '`MBR_CONSENT.RESULT_NOTICE_SENT_AT`', '`MBR_AD_CONSENT_RESULT:{회원 ID}:{처리 일시 YYYYMMDDHHMISS}`', '회원 C-116, 정보통신망법 50조 7항, 시행령 62조의2(14일), NT-34 A, NT-36 A'),
  ('MBR_DORMANT_NOTICE', '휴면 전환 사전 안내', 'Dormant Advance Notice', '2차', 'N', (_E, _L), '', 4, None, '회원', 'MBR_MEMBER',
@@ -393,7 +393,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`NTF_SEND`, `NTF_TEMPLATE`, NT-26 B). 선행 13-4·ERD 개요의 후보 이름 `NTF_SEND_HIST`를 바꿨다. 다른 도메인은 발송 ID를 값으로만 가리킨다.', '테이블 2개'),
- ('알림 업체 계약', '업체 자동 대체 사용 여부(NT-6 A), 콜백 서명 방식(NT-18 A), 업체 결과 코드 → 실패 사유 대응표(NT-8 A, 업체 계약 뒤 공통코드 ATTR)는 업체 계약 때 정한다.', '`VENDOR_AUTO_FALLBACK_YN`, `FAILURE_REASON_CD`'),
+ ('알림 업체 계약', '업체 자동 대체 사용 여부(NT-6 A), 콜백 서명 방식(NT-18 A), 업체 결과 코드 → 실패 사유 대응표의 값(NT-8 A, 그룹 모양은 시스템 SY-48 A로 `NTF_RESULT_` + 업체 코드)은 업체 계약 때 정한다.', '`VENDOR_AUTO_FALLBACK_YN`, `FAILURE_REASON_CD`'),
  ('법정 통지 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호(NT-32 A), 선물 알림은 선물 받는 사람 정보 파기 때까지(NT-33 A), 의무 통지 4종은 의무 이행 증빙 내부 기준 60개월·휴면 안내는 기본 12개월(NT-34 A).', '알림 종류 ATTR5'),
  ('정책값', '발송 잠금 시간, 같은 채널 재시도 횟수·간격, 결과 조회 대기 시간은 값을 정하지 않았다 (질문 예시의 2분·1분·30분은 예시). 출시 전에 정한다 (CM-26 A).', '`NOTIFICATION_POLICY`'),
  ('알림 종류 목록', '정책명세 부록의 알림 종류, 대체 순서, 우선순위, 발송 키 형식, 업무 반영 대상은 넘김 사항에서 모은 제안이다. 알림 종류는 Flyway 시드라 구현 때 코드와 함께 확정한다. 1차·2차 판단도 Claude 판단이라 고칠 수 있다.', '`NOTIFICATION_TYPE` 시드'),

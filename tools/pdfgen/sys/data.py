@@ -1,5 +1,5 @@
 # 시스템(SYS) 도메인 테이블·컬럼 정의 (제안, 확정 전). 13개 테이블: 1차 10개, 2차 3개 (SY-25 A, SY-27 A).
-# 근거: 시스템 컬럼 검토 SY-1~SY-45 (2026-12-05, SY-29~SY-32는 법률 검토, SY-33~SY-35는 2026-12-06 관리자 화면 질문, SY-36~SY-40은 2026-12-06 확인 사항, SY-41~SY-45는 2026-12-06 관리자·배치·알림 법률 검토 넘김), 선행 4·5·6·7·8·9·10·12·13, 회원 26·27·28·31, MY-7 A. 테이블 이름은 후보다.
+# 근거: 시스템 컬럼 검토 SY-1~SY-48 (SY-46~SY-48은 2026-12-06 배치·알림 넘김 남은 것, 2026-12-05, SY-29~SY-32는 법률 검토, SY-33~SY-35는 2026-12-06 관리자 화면 질문, SY-36~SY-40은 2026-12-06 확인 사항, SY-41~SY-45는 2026-12-06 관리자·배치·알림 법률 검토 넘김), 선행 4·5·6·7·8·9·10·12·13, 회원 26·27·28·31, MY-7 A. 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -303,7 +303,8 @@ table(t='SYS_RESERVED_KEY', ko='재사용 금지 값', en='Reserved Key',
 table(t='SYS_VERIFICATION_CODE', ko='인증번호', en='Verification Code',
  desc='우리가 보낸 인증번호 1개마다 1행 (SY-16 A, 선행 9: Redis 대신 DB). 이메일 변경, 환불 계좌 1원 인증, 선물 받는 사람 확인, 관리자 로그인 2차 인증, 비회원 주문 조회 비밀번호 재설정을 목적 코드로 담는다. '
       '외부 업체 본인인증(CI)은 회원 외부 인증 연동 로그가 맡는다. 번호는 HMAC 해시로만 두고, 확인은 조건부 UPDATE로 한 번만 성공한다 (SY-17 A). 대상은 유형 + ID 값 참조 (SY-18 A). '
-      '예: 선물 받는 사람에게 `482913`(유효 3분, 시도 5회) → 두 번 틀리고 세 번째 성공이면 틀린 횟수 2, 사용 일시 기록.',
+      '예: 선물 받는 사람에게 `482913`(유효 3분, 시도 5회) → 두 번 틀리고 세 번째 성공이면 틀린 횟수 2, 사용 일시 기록. '
+      '문자는 알림 대기열을 거치지 않는다: 이 행을 커밋한 같은 요청이 알림 발송 행(알림 종류 `SYS_VERIFICATION_CODE`)을 발송 중으로 넣고 업체를 바로 호출하며, 번호 원문은 그 요청의 메모리에만 있다. 실패해도 재시도·채널 대체 없이 다시 받기로 새 행을 만든다 (SY-47 A).',
  basis='SY-16 A, SY-17 A, SY-18 A, SY-19 A, 선행 5·9·14, 회원 C-8·C-25·43-2 C, 주문 OC-111 A, 관리자 AD-16',
  pk='대리 PK `AUTO_INCREMENT`',
  delete='사용·무효·만료가 된 행은 정책값 일수(예: 7일) 뒤 일 배치가 나눠서 DELETE. 보유 공통 컬럼은 두지 않고 만료 일시가 삭제 기준이다 (SY-19 A, 회원 기기 세션과 같은 방식)',
@@ -561,7 +562,8 @@ CODES = {
                               ('COLOR_CD', '컬러 코드', 'Color Code', '상품 PC-250 A'), ('ORDER_NO', '주문번호', 'Order Number', '주문 3-5 A, 10-10 C'),
                               ('PAYMENT_NO', '결제번호', 'Payment Number', '결제 2-8 B'), ('PAYMENT_CANCEL_NO', '취소번호', 'Payment Cancellation Number', '결제 5-9 A'),
                               ('WAREHOUSE_CD', '창고 코드', 'Warehouse Code', 'WMS WC-1 A'), ('ADMIN_ROLE_CD', '관리자 역할 코드', 'Administrator Role Code', '관리자 역할 논리 삭제 (관리자 도메인)'),
-                              ('EXTERNAL_VENDOR_CD', '외부 업체 코드', 'External Vendor Code', 'SY-20 A (물리 삭제 때)')),
+                              ('EXTERNAL_VENDOR_CD', '외부 업체 코드', 'External Vendor Code', 'SY-20 A (물리 삭제 때)'),
+                              ('BATCH_JOB_CD', '배치 작업 코드', 'Batch Job Code', '배치 BT-9 A, SY-46 A (작업 행 물리 삭제 때)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -648,7 +650,7 @@ LATE_VALS = [('ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS
 # 뺀 값 (SY-39 B): 번호를 다시 쓰지 않도록 sys/cmm.py가 그 그룹 값 뒤에서 번호만 건너뛴다. 그룹 키 → 뺀 값 (그룹의 마지막 값이었던 것만)
 RETIRED_VALS = {'PII_ACCESS_FAILURE_REASON': ['IP_NOT_ALLOWED']}
 # 늦은 블록에 더한 값 (2026-12-06 SY-41 A, SY-42 A, SY-44 A, 번호 위치 SY-45 A): 시스템 값 자리가 차서 sys/cmm.py가 늦은 블록(102801~102820)의 데이터 변경 대상 다음에서 이 순서로 번호를 준다
-LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE')]
+LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE'), ('RESERVED_KEY_TYPE', 'BATCH_JOB_CD')]  # 마지막은 SY-46 A
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',

@@ -128,7 +128,7 @@ HANDOFF = [
  ('배송', '출고·회수 상태 이력 `BATCH_RUN_ID` 설명에 `BAT_RUN` 값 참조를 적음 (BT-21 A)'),
  ('재고', '대사 실행 `BATCH_EXECUTION_ID`를 `BATCH_RUN_ID`로 바꿈, "설계 뒤 이름과 FK 여부를 정한다" 문구와 작업 키 `WAIT_EXPIRE:{배치 실행 ID}:`의 "실행 ID로 바꿀 수 있다" 문구 정리 (BT-20 A, BT-21 A)'),
  ('회원', '위시리스트 `PREDICTION_BATCH_RUN_ID`의 "배치 도메인을 설계하기 전이라" 문구를 `BAT_RUN` 값 참조로 (2차, BT-21 A)'),
- ('시스템', '데이터 변경 이력 추적 값 `BATCH:812`의 812는 `BAT_RUN.BATCH_RUN_ID` (BT-21 A). 작업 코드 재사용 금지 키는 `SYS_RESERVED_KEY` (BT-9 A). 관리자 작업 로그 작업 유형에 파기 결과 확인 `PII_PURGE_REVIEW` (BT-31 A, SY-34 A와 같은 방식). [반영] 시스템 SY-2 A(추적 값 `BATCH:`), SY-42 A(`PII_PURGE_REVIEW`). 남은 것: 재사용 금지 값 유형에 작업 코드가 아직 없음(시스템을 다시 열 때)'),
+ ('시스템', '데이터 변경 이력 추적 값 `BATCH:812`의 812는 `BAT_RUN.BATCH_RUN_ID` (BT-21 A). 작업 코드 재사용 금지 키는 `SYS_RESERVED_KEY` (BT-9 A). 관리자 작업 로그 작업 유형에 파기 결과 확인 `PII_PURGE_REVIEW` (BT-31 A, SY-34 A와 같은 방식). [반영] 시스템 SY-2 A(추적 값 `BATCH:`), SY-42 A(`PII_PURGE_REVIEW`). SY-46 A(재사용 금지 값 유형 `BATCH_JOB_CD`)'),
  ('회원·결제·배송·시스템·상품 (파티션 보관 기간)', '월 파티션 로그(회원 외부 인증 로그, 결제 PG 호출 로그, 배송 추적 이벤트, 시스템 접속 기록·작업 로그·변경 로그·검색어 로그, 상품 아웃박스)의 보관 기간 문구를 "기록한 달의 말일부터"로 맞춤. 주문 비회원 조회 로그는 이미 같음 (BT-30 A). [반영] 회원 C-261, 결제 PYC-197, 배송 DC-191, 시스템 SY-43, 상품 PC-319 (모두 A)'),
  ('알림', '감시 알림(멈춘 실행, 빠진 실행, 연속 실패)을 담당 관리자에게 보내는 채널·템플릿·발송 이력 (BT-16 A). [반영] 알림 NT-17 A·NT-28 A로 알림 종류 `BAT_MONITOR_ALERT`, 알림 작업 4개를 부록 작업 목록에 더함. 법정 기한 감시(NT-36 A)는 작업 `NTF_DEADLINE_MONITOR`로 더함 (BT-36 A)'),
  ('재고·프로모션 (테스트 데이터)', '부록 작업 목록에 없는 배치 행위자 값 `INV_OPENING`(기초 재고 1회 적재), `INV_MANUAL_END`, `INV_CLOSING`(월 마감, 2차), `PRM_EVENT`(2차)는 그 기능의 작업 코드를 정할 때 맞춤. 나머지 행위자 값은 부록 작업 코드와 같음 (BT-22 A)'),
