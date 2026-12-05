@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-168, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168은 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-171, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-171은 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -247,12 +247,12 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
  ]),
  ('결품', [
   qty('OUT_OF_STOCK_EVENT_CNT','결품 처리 횟수','Out-of-Stock Event Count',
-      '이 줄에서 결품을 확정한 횟수. 결품마다 결품 처리 키가 다르다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족·입고 무산은 재고가 쓰는 키(`WMS_COUNT:`, `PLAN_CANCEL:`). '
+      '이 줄에서 결품을 확정한 횟수. 결품마다 결품 처리 키가 다르다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족·입고 무산·검수 양품 부족은 재고가 쓰는 키(`WMS_COUNT:`, `PLAN_CANCEL:`, `INSPECT_SHORT:{입고 예정 ID}:`, DC-169 A). '
       '같은 통지 재시도는 같은 키라 재고 해제 UK 위반으로 함께 롤백된다. 결제 환불 요청은 결품 처리 키마다 하나 (DC-107 A·재확인 A, 재고 IC-175 A·IC-187 A).'),
   ('LAST_OUT_OF_STOCK_AT','최근 결품 확정 일시','Last Out-of-Stock Confirmed At',TS,'Y','','',
    '이 줄에서 마지막으로 결품을 확정한 시각. 공급 곤란을 지체 없이 알렸는지 요청의 `SUPPLY_DIFFICULTY_NOTIFIED_AT`과 비교한다(전자상거래법 15조 2항). 결품 수량이 0이면 NULL, 1 이상이면 NOT NULL (CK) (DC-108 A).'),
   cd('LAST_OUT_OF_STOCK_REASON_CD','최근 결품 사유 코드','Last Out-of-Stock Reason Code','Y',n=30,
-     desc='피킹 결품 / 실사 부족 / 입고 무산. 고객 안내 사유. 결품할 때마다 덮어쓰고 이전 값은 결품 처리 키별 재고 해제 이력에 남는다. 일시와 함께 NULL / NOT NULL (CK) (DC-108 A).'),
+     desc='피킹 결품 / 실사 부족 / 입고 무산 / 검수 양품 부족(DC-169 A). 고객 안내 사유. 결품할 때마다 덮어쓰고 이전 값은 결품 처리 키별 재고 해제 이력에 남는다. 일시와 함께 NULL / NOT NULL (CK) (DC-108 A).'),
  ]),
  ('취소', [
   ('CANCEL_PENDING_SINCE_AT','취소 대기 시작 일시','Cancellation Pending Since',TS,'Y','','',
@@ -776,7 +776,7 @@ table(t='DLV_STATUS_HIST', ko='출고 요청·출고 상태 이력', en='Shipmen
   fk('SOURCE_SHIPMENT_REQUEST_ITEM_ID','원인 출고 요청 상품 식별 번호','Causing Shipment Request Item Identifier','DLV_SHIPMENT_REQUEST_ITEM','Y','',
      '요청 전체의 전이를 일으킨 상품 줄 (예: 마지막 줄의 전량 결품으로 요청 취소) (DC-143 A).'),
   ('OUT_OF_STOCK_PROCESS_KEY_VAL','원인 결품 처리 키','Causing Out-of-Stock Process Key','VARCHAR(100)','Y','','',
-   '결품으로 바뀐 행. 재고 해제·결제 환불 요청·주문 상태 이력과 같은 키 (`DLV_PICK:` 등, DC-107 A). NOT NULL이면 `SOURCE_SHIPMENT_REQUEST_ITEM_ID` NOT NULL (CK, DC-143 A).'),
+   '결품으로 바뀐 행. 재고 해제·결제 환불 요청·주문 상태 이력과 같은 키 (`DLV_PICK:`, `WMS_COUNT:`, `PLAN_CANCEL:`, `INSPECT_SHORT:`, DC-107 A, DC-169 A). NOT NULL이면 `SOURCE_SHIPMENT_REQUEST_ITEM_ID` NOT NULL (CK, DC-143 A).'),
   fk('SOURCE_WAYBILL_ACCIDENT_ID','원인 배송 사고 식별 번호','Causing Waybill Accident Identifier','DLV_WAYBILL_ACCIDENT','Y','',
      '사고 조사 결과로 바뀐 행 (예: 분실 확정에 따른 출고 종결). 배송 사고는 2차라 FK도 2차 (DC-143 A).'),
   ref('SOURCE_ORDER_RECORD_ID','원인 주문 처리 기록 식별 번호','Causing Order Record Identifier',
@@ -1347,7 +1347,8 @@ CODES = {
  'SHIPMENT_REQUEST_STATUS_CD': vals(
    ('WAITING_AVAILABLE_DATE','출고 가능일 대기','Waiting for Available Date','예약 상품. 약정 공급일까지'),
    ('WAITING_PICKUP_ARRIVAL','회수 도착 대기','Waiting for Pickup Arrival','교환 재발송. 선행 회수 요청(`DLV_PICKUP_REQUEST`)이 회수 완료가 될 때까지 (DC-34 A, DC-92 A). 회수 상태와 헷갈리지 않게 `WAITING_PICKUP`에서 이름을 바꿈 (DC-58 A)'),
-   ('WAITING_STOCK','재고 입고 대기','Waiting for Stock','재고 할당에 실패했지만 적용 기한 안에 입고될 예정이라 기다림. 기한이 임박하면 예외 수동 처리(기한 임박)로 올리고, 입고되지 않으면 결품으로 공급 곤란 통지 (DC-52 B). [확인 필요: 진입·해제 조건은 재고(INV) 설계 때]' ' 보관 센터 재고로 확보한 주문도 결제 완료 때 이 상태로 만들고, 이동 입고를 확정해 재고가 할당으로 바꾸면 출고 대기로 바꾼다. 화면은 재고 확보의 창고로 창고 이동과 생산 입고를 나눈다 (DC-65 C)'),
+   ('WAITING_STOCK','재고 입고 대기','Waiting for Stock','재고 할당에 실패했지만 적용 기한 안에 입고될 예정이라 기다림. 기한이 임박하면 예외 수동 처리(기한 임박)로 올리고, 입고되지 않으면 결품으로 공급 곤란 통지 (DC-52 B).'
+   ' 진입은 결제 완료 때 요청 줄 중 하나라도 재고 확보가 입고 대기(입고 예정 배정 또는 보관 센터 확보)인 경우, 해제는 모든 줄의 남은 입고 대기 수량이 재고 실물 전환·할당(`WMS_INSPECT:`)이나 결품 해제(`PLAN_CANCEL:`, `INSPECT_SHORT:`)로 0이 될 때이고 남은 출고 수량이 있으면 출고 대기, 없으면 취소 (DC-170 A).' ' 보관 센터 재고로 확보한 주문도 결제 완료 때 이 상태로 만들고, 이동 입고를 확정해 재고가 할당으로 바꾸면 출고 대기로 바꾼다. 화면은 재고 확보의 창고로 창고 이동과 생산 입고를 나눈다 (DC-65 C)'),
    ('READY','출고 대기','Ready','창고에 작업 지시를 넘기기 전'),
    ('WAREHOUSE_WORKING','창고 작업 중','Warehouse Working','피킹·검수·포장은 WMS (DC-2 A). 고객 취소와 경합하면 WMS 작업 취소를 먼저 요청'),
    ('PARTIALLY_SHIPPED','일부 출고','Partially Shipped','분할 출고'),
@@ -1546,7 +1547,8 @@ CODES['RESHIP_BASIS_CD'] = vals(('SHORTAGE','미수령 보충','Shortage Recover
    ('WHOLE_BOX','박스 전체','Whole Box','반송 재발송, 박스 전체 분실 사고 재발송. 박스 전체 재발송 수량 캐시. 배송 완료 집계에 넣는다 (DC-106 A, DC-103 재확인 B)'))
 CODES['LAST_OUT_OF_STOCK_REASON_CD'] = vals(('PICKING_SHORTAGE','피킹 결품','Picking Shortage','피킹 때 실물이 없거나 불량. 결품 처리 키 `DLV_PICK:요청 상품 ID:WMS 결품 통지 번호` (DC-107 재확인 A)'),
    ('STOCKTAKE_SHORTAGE','실사 부족','Stocktake Shortage','재고 실사로 부족이 확정됨. 결품 처리 키는 재고의 `WMS_COUNT:` 키 (재고 IC-187 A)'),
-   ('INBOUND_FAILED','입고 무산','Inbound Failed','기다리던 입고 예정이 취소·지연되어 기한 안에 공급할 수 없음 (DC-52 B). 결품 처리 키는 재고의 `PLAN_CANCEL:` 키'))
+   ('INBOUND_FAILED','입고 무산','Inbound Failed','기다리던 입고 예정이 취소·지연되어 기한 안에 공급할 수 없음 (DC-52 B). 결품 처리 키는 재고의 `PLAN_CANCEL:` 키'),
+   ('INSPECTION_SHORTAGE','검수 양품 부족','Inspection Shortage','창고 이동 도착 검수에서 양품이 확보보다 적어 재고가 넘는 확보를 공급 곤란으로 해제함(1차는 창고 이동만, 재고 IC-471 A·IC-476 A). 결품 처리 키는 재고의 `INSPECT_SHORT:{입고 예정 ID}:` 키 (DC-169 A)'))
 # 다른 도메인의 코드 그룹을 그대로 쓰는 컬럼 (값 행 옆에 그룹을 적는다)
 CODES['COURIER_INGEST_CHANNEL_CD'] = vals(('WEBHOOK','웹훅','Webhook','택배사가 보낸 웹훅으로 처음 받음 (DC-132 A)'),('POLLING','주기 조회','Polling','주기 조회에서 처음 발견. 웹훅 누락 지표 (DC-132 A, DC-20 B)'))
 CODES['STATUS_DECISION_CD'] = vals(('APPLIED','반영','Applied','운송장 상태와 근거 일시를 바꿈. 반영 여부 Y (DC-134 A)'),
@@ -1585,6 +1587,8 @@ POLICY = [
 
 CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST', '상태')}
 CONFIRMED_TABLES = set()
+# 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
+UNCONFIRMED_VALS = {('DLV_SHIPMENT_REQUEST_ITEM', 'LAST_OUT_OF_STOCK_REASON_CD', 'INSPECTION_SHORTAGE')}  # DC-169 A
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
 UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('REQUEST_REASON_CD', 'CLAIM_ID', 'PRECEDING_PICKUP_REQUEST_ID', 'SHIPMENT_REQUEST_STATUS_CD', 'REQUEST_COMPLETED_AT', 'WAREHOUSE_RELEASED_AT', 'INTERNAL_SHIP_TARGET_DT')}
 # 택배사에서 오는 값 (API 응답·웹훅·운임 계약). 정의서에서 번호를 굵게 표시한다 (결제 `PG_SOURCED`와 같은 방식).

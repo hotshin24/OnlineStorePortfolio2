@@ -63,10 +63,20 @@ DLV_FIRST_G, DLV_FIRST_C = 1241, 101221
 g, c = DLV_FIRST_G, DLV_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
+# 늦은 값 (DC-171 A): 기존 그룹에 나중에 더한 값은 차례 번호 매김에서 빼고 배송 블록 끝(101467~)에서 받아 기존 번호를 밀지 않는다.
+DLV_LATE_VALS = [('LAST_OUT_OF_STOCK_REASON', 'INSPECTION_SHORTAGE')]  # DC-169 A
+DLV_LATE_LIMIT_C = 101480  # 그 뒤는 상품 PRD_LATE5 블록(101481~)
 for x in G:
     GID[x[0]] = g; g += 1
-    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+    for v in x[7]:
+        if (x[0], v[0]) in DLV_LATE_VALS: continue
+        CODEID[(x[0], v[0])] = c; c += 1
 CODEID[(PII_GROUP, 'NON_ORDER_DELIVERY')] = c; c += 1
+assert c == 101467, c  # 늦은 값 전 배송 값은 101466에서 끝남 (기존 번호를 지킴)
+for k in DLV_LATE_VALS:
+    assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[7]) for x in G), k
+    CODEID[k] = c; c += 1
+assert c - 1 <= DLV_LATE_LIMIT_C, f'배송 늦은 값이 {DLV_LATE_LIMIT_C}를 넘음: 다음 빈 블록에서 받게 고친다'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values() if C0 <= x <= LC)
