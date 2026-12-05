@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-174, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-174는 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-178, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-178은 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -194,7 +194,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
 # =========================================================== 2. 출고 요청 상품
 table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대상과 수량)', en='Shipment Request Item',
  desc='출고 요청 1건 안의 대상 1개. 주문 상품, 주문 사은품, 클레임 상품(교환·수선 재발송) 중 하나를 가리키고, 실물은 SKU나 비판매 품목 중 하나다 (DC-5 A). 주문 1-5 A의 "주문 상품 단위"는 이 행으로 지켜진다.',
- basis='1-1 B, DC-5 A, DC-15 A, DC-23 A, 주문 1-5 A, 주문 4-4 A, 상품 M-12 C, DC-46 A~DC-48 B, DC-64 A, DC-67 A, DC-71 A, DC-106 A~DC-114 재확인 A, 주문 OC-139 A',
+ basis='1-1 B, DC-5 A, DC-15 A, DC-23 A, 주문 1-5 A, 주문 4-4 A, 상품 M-12 C, DC-46 A~DC-48 B, DC-64 A, DC-67 A, DC-71 A, DC-106 A~DC-114 재확인 A, 주문 OC-139 A, DC-175 A, DC-176 A',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 출고 요청과 함께 지운다',
  cols=[
@@ -229,6 +229,10 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.'),
   ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `WMS_FREEBIE_ITEM` (후보)',
    '사은품 등 (상품 M-12 C). 품목 마스터는 WMS 도메인에서 만들고 그때 FK를 건다.'),
+  yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부 (요청 때 사본)','Bundle Delivery Allowed Flag (Copied at Request)','Y',
+     '출고 요청을 만들 때 실물 SKU의 상품 판매 상세 `PRD_STYLE_SALE_DETAIL.BUNDLE_DELIVERY_YN`을 복사하고 바꾸지 않는다(단독 배송 `SEPARATE`이면 상품 CHECK로 N). 사은품·비주문 실물 줄은 `Y`. '
+     'N이면 이 줄을 담은 운송장에는 이 줄 하나만 담는다(같은 줄 수량 여러 개는 허용, 출고 합포장은 허용). 포장 판단과 매일 검증은 상품 현재 값이 아니라 이 사본을 본다 (상품 PC-298 A, DC-175 A, DC-176 A). '
+     '예: 유리병 향수(N) 1개와 니트 1벌을 한 주문으로 사면 같은 출고에 운송장 2개.'),
  ]),
  ('수량', [
   qty('REQUEST_QTY','요청 수량','Requested Quantity',d='',ck='CK (>= 1)'),
@@ -391,7 +395,7 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
 table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장 1장)', en='Shipment Waybill',
  desc='출고 안의 택배 박스 1개에 붙인 운송장 1장. 회수 박스는 회수 운송장 `DLV_PICKUP_WAYBILL`이고, 이 테이블 물리명은 그대로 둔다 (DC-87 A). 운송장 번호(송장번호) 1개를 갖고, 택배사 추적 이벤트가 상태를 바꾼다 (T-1 C). 송장을 다시 받으면 새 행을 만든다 (DC-8 A). '
       '배송 완료의 근거와 핵심 일시를 복사해 두어, 추적 이벤트(1년)를 지운 뒤에도 공급 기록이 남는다 (DC-9 A, DC-14 B).',
- basis='1-1 B, 3-9 C, T-1 C, T-5 A, T-6 A, DC-8 A~DC-12 B, DC-14 B, DC-25 A, DC-61 A, DC-62 B, DC-68 A, DC-70 A, DC-77 B, DC-80 B, DC-83 A, DC-87 A, DC-88 A, 주문 OC-196 C, 선행 13, 택배 표준약관 12·14·15·20조',
+ basis='1-1 B, 3-9 C, T-1 C, T-5 A, T-6 A, DC-8 A~DC-12 B, DC-14 B, DC-25 A, DC-61 A, DC-62 B, DC-68 A, DC-70 A, DC-77 B, DC-80 B, DC-83 A, DC-87 A, DC-88 A, 주문 OC-196 C, 선행 13, 택배 표준약관 12·14·15·20조, DC-178 A',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 출고와 함께 지운다. 사고 행이 있으면 사고를 먼저 지운다',
  cols=[
@@ -441,7 +445,8 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
    '집화 일자 + 기본 일수(일반 2일, 도서산간 3일, 택배 표준약관 14조). 택배 집화가 없는 날은 영업일 달력의 택배 집화 가능 여부로 건너뛴다 (DC-26 A). 고객에게 약속한 날은 요청에 있다 (세부 1-24).'),
  ]),
  ('상자', [
-  cd('BOX_SIZE_CD','박스 규격 코드','Box Size Code',desc='상품 코드 그룹을 함께 쓴다 (상품 34 B). 운임표 조회 조건이다.'),
+  cd('BOX_SIZE_CD','박스 규격 코드','Box Size Code',desc='창고가 실제로 쓴 박스다. 포장 때 WMS가 넣고 운임표 조회와 택배사 청구 대사의 근거다. '
+     '상품의 스타일·SKU 박스 규격(`PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`, SKU 예외 `PRD_SKU.BOX_SIZE_CD`)은 창고가 박스를 고를 때 쓰는 추천값이고 여기에 복사하지 않는다. 값 목록은 상품 코드 그룹을 함께 쓴다 (상품 34 B·PC-149 B·PC-220 A, DC-178 A).'),
   ('WEIGHT_GRAM_VAL','실측 무게 (그램)','Measured Weight (Grams)','INT','Y','','CK (> 0)','창고가 포장할 때 잰다. NULL이면 통과.'),
   amt('DECLARED_VALUE_AMT','신고 가액','Declared Value',
       '담긴 상품의 판매가 합계가 기준 금액(정책값, 지금 50만 원)을 넘는 박스만 채운다. 비우면 택배사 기본 한도(50만 원)로 배상받는다 (DC-10 B, 택배 표준약관 22조). '
@@ -485,7 +490,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
 table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇을 몇 개)', en='Shipment Waybill Item',
  desc='박스 1개에 담은 요청 상품과 수량. 합포장이면 여러 요청의 상품이 한 박스에 들어가고, 주문별 구분은 이 행으로 남는다 (DC-24 B). 키는 단순 연결처럼 복합 PK다 (DC-15 A, 선행 1). '
       '박스 × 상품 줄에서만 생기는 사실(고객이 받지 못한 수량과 원인, 출고에 쓴 재고 확보, 다시 보낸 수량, 다시 보내지 않고 취소한 수량, 반송으로 돌아온 수량과 확정, 창고에서 찾아 되돌린 수량)을 함께 둔다 (DC-72 A, DC-73 B, DC-75 A, DC-103 C, DC-104 A, DC-123 A~DC-128 A). 상품명·옵션은 주문 상품 스냅샷, 명세서 순서는 요청 상품 식별 번호 순이다 (DC-79 C).',
- basis='1-1 B, DC-8 A, DC-15 A, DC-24 B, DC-64 A, DC-68 A, DC-72 A, DC-73 B, DC-75 A, DC-76 B, DC-78 B, DC-79 C, DC-82 A, DC-103 C·재확인 B, DC-104 A, DC-105 A, DC-123 A~DC-128 A, 재고 IC-285 A, 재고 IC-286 A, 선행 1',
+ basis='1-1 B, DC-8 A, DC-15 A, DC-24 B, DC-64 A, DC-68 A, DC-72 A, DC-73 B, DC-75 A, DC-76 B, DC-78 B, DC-79 C, DC-82 A, DC-103 C·재확인 B, DC-104 A, DC-105 A, DC-123 A~DC-128 A, 재고 IC-285 A, 재고 IC-286 A, 선행 1, DC-175 A, DC-177 A',
  pk='복합 PK (`WAYBILL_ID`, `SHIPMENT_REQUEST_ITEM_ID`), `AUTO_INCREMENT` 없음', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep='행: 부모 운송장과 함께 지운다',
  cols=[
@@ -575,7 +580,9 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)'],
+ idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)',
+       ('테이블 간 조건 (DC-175 A, DC-177 A): 묶음 불가 줄. 출고 요청 상품 `BUNDLE_DELIVERY_YN` = N인 줄이 든 운송장에는 그 줄 하나만 있다(송장 취소가 아닌 운송장). '
+        '운송장 상품 줄을 더하는 트랜잭션과 포장 확인 트랜잭션에서 애플리케이션이 검사해 거부하고, 매일 검증 배치가 N 줄과 다른 줄이 같은 운송장에 있는 행을 찾는다. 예: 향수(N)와 니트를 한 박스에 담고 포장 확인을 누르면 거부')],
  check=['`CONFIRMED_SHORTAGE_QTY >= 0`, `DAMAGED_QTY >= 0`, `CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY <= PACKED_QTY` (DC-73 B)',
         '`SHORTAGE_CONFIRMED_AT`, `SHORTAGE_CONFIRMED_ADMIN_ID`, `SHORTAGE_CAUSE_CD`, `SHORTAGE_CONFIRM_BASIS_DESC`는 모두 NULL이거나 모두 NOT NULL. 모두 NULL이면 두 수량과 `PREVIOUS_CONFIRMED_SHORTAGE_QTY`는 0 (DC-73 B, DC-162 A)',
         '`SHORTAGE_CAUSE_CD`가 NOT NULL이면: `CONFIRMED_SHORTAGE_QTY = 0`이면 `NO_SHORTAGE`, 1 이상이면 `NO_SHORTAGE`가 아님 (DC-125 A)',
@@ -1591,7 +1598,8 @@ CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST',
 CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
 UNCONFIRMED_VALS = {('DLV_SHIPMENT_REQUEST_ITEM', 'LAST_OUT_OF_STOCK_REASON_CD', 'INSPECTION_SHORTAGE')}  # DC-169 A
-P1_UNCONFIRMED_COLS = {('DLV_SHIPMENT', 'SHIPMENT_NO')}  # DC-172 A: 1차 확정(dlv/render.py P1_CONFIRMED) 뒤 타입·형식이 바뀐 컬럼은 확정 칸을 비운다
+P1_UNCONFIRMED_X = {'DC-175 A'}  # DC-175 A: 1차 확정 뒤 더한 인덱스·제약 행 (행 문구에 든 표시)
+P1_UNCONFIRMED_COLS = {('DLV_SHIPMENT', 'SHIPMENT_NO'), ('DLV_SHIPMENT_REQUEST_ITEM', 'BUNDLE_DELIVERY_YN')}  # DC-172 A: 1차 확정(dlv/render.py P1_CONFIRMED) 뒤 타입·형식이 바뀐 컬럼은 확정 칸을 비운다
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
 UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('REQUEST_REASON_CD', 'CLAIM_ID', 'PRECEDING_PICKUP_REQUEST_ID', 'SHIPMENT_REQUEST_STATUS_CD', 'REQUEST_COMPLETED_AT', 'WAREHOUSE_RELEASED_AT', 'INTERNAL_SHIP_TARGET_DT')}
 # 택배사에서 오는 값 (API 응답·웹훅·운임 계약). 정의서에서 번호를 굵게 표시한다 (결제 `PG_SOURCED`와 같은 방식).
