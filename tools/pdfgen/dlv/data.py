@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-182, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-182는 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-188, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-188은 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -1398,6 +1398,7 @@ CODES = {
    ('PICKUP_ARRIVED','선행 회수 도착','Preceding Pickup Arrived','출고 요청 (DC-58 A)'),
    ('STOCK_SECURED','재고 확보','Stock Secured','출고 요청'),
    ('WAREHOUSE_RELEASED','창고 작업 지시','Warehouse Released','출고 요청'),
+   ('WAREHOUSE_WORK_CANCELED','창고 작업 취소','Warehouse Work Canceled','출고 요청. WMS 작업 전체 취소를 확인해 창고 작업 중 → 출고 대기로 되돌림. 출고 수량 0이고 이 요청을 담은 운송장이 없을 때만 (DC-184 A)'),
    ('SHIPPED','출고','Shipped','출고 요청. 묶인 출고가 창고를 출발해 일부 출고·출고 완료'),
    ('OUT_OF_STOCK','결품','Out of Stock','출고 요청 (DC-50 A, DC-107 A)'),
    ('ORDER_CANCELED','주문 취소','Order Canceled','출고 요청'),
@@ -1407,7 +1408,7 @@ CODES = {
    ('DISPATCHED','창고 출발','Dispatched','출고'),
    ('COURIER_EVENT_APPLIED','택배사 이벤트 반영','Courier Event Applied','출고'),
    ('DISPATCH_CANCELED','출발 전 취소','Dispatch Canceled','출고. 취소 요청·철회·확정 행 (DC-115 A)'),
-   ('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출고 (DC-119 A)'),
+   ('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출고, 그리고 무효로 출고 수량이 줄어 다시 판정한 출고 요청(출고 합계 1 이상 일부 출고, 0이면 창고 작업 중, DC-185 A) (DC-119 A)'),
    ('ACCIDENT_RESULT','사고 조사 결과','Accident Result','출고'),
    ('HOLD_CHANGED','보류 변경','Hold Changed','출고 요청. 보류 적용·해제 행. 사유는 보류 사유·해제 사유 컬럼 (반영 때 보충)'),
    ('ADMIN_ACTION','관리자 처리','Admin Action','설명 필수'),
@@ -1597,7 +1598,7 @@ POLICY = [
 CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST', '상태')}
 CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
-UNCONFIRMED_VALS = set()  # 2026-12-05 DC-179 A로 INSPECTION_SHORTAGE(DC-169 A) 확정 (전 값은 git 이력)
+UNCONFIRMED_VALS = {('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'WAREHOUSE_WORK_CANCELED'), ('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'DISPATCH_VOIDED')}  # DC-184 A 새 값, DC-185 A 뜻 넓힘 (2026-12-05 DC-179 A로 INSPECTION_SHORTAGE 확정, 전 값은 git 이력)
 P1_UNCONFIRMED_X = set()  # 2026-12-05 DC-180 A로 DC-175 A 행 확정 (전 값은 git 이력)
 P1_UNCONFIRMED_COLS = set()  # 2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정 (전 값은 git 이력)
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
@@ -1619,7 +1620,6 @@ CONFIRM = [
  ('택배사 이벤트 ID', '추적 이벤트에 택배사 이벤트 ID가 있으면 UK를 이벤트 ID로 바꾼다 (DC-13 B).', '`DLV_TRACKING_EVENT` · 택배사 API'),
  ('신고 가액 할증', '신고 가액 구간별 할증이 있는지와 기준 금액 (DC-10 B).', '`DLV_WAYBILL.DECLARED_VALUE_AMT` · 택배사 계약'),
  ('웹훅 서명', '택배사가 추적 웹훅에 서명을 주는지.', '`DLV_COURIER_INTERFACE_LOG` · 택배사 API'),
- ('상태별 전이표 [확인 필요] 6칸', 'DC-182 A로 전이표 3개를 정책명세 부록에 [제안]으로 그렸다(기존 결정에서 모음). 결정에 근거가 없는 6칸(출고 가능일 도래 처리, 창고 작업 중 → 출고 대기 되돌림, 출고 확정 무효 뒤 요청 상태, 출고 집화만으로 배송 중, 일부 운송장 반송 중일 때 출고 상태, 운송장 배송 완료 되돌림 범위)은 다시 묻는다. 회수 쪽 전이표는 회수 테이블 확정 검토 때.', '상태 코드 3개 (회수 쪽 포함)'),
  ('시퀀스 CACHE', '[닫힘] MySQL `AUTO_INCREMENT`라 CACHE가 없다 (MY-1 A, 2026-12-03). 당시 제안: 고빈도(100): 출고 요청, 요청 상품, 출고, 운송장, 추적 이벤트(출고·회수), 상태 이력, 연동 로그. 나머지 20 (회수 요청·접수·운송장·상태 이력은 2026-12-03 제안).', '전체'),
  ('다른 도메인 FK', '비판매 품목 마스터(WMS), 클레임·클레임 상품(CLM)은 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 클레임은 값 참조(5-1 B). 창고는 1차 `WMS_WAREHOUSE`에 FK를 건다 (DC-66 A).', '`FREEBIE_ITEM_ID`, `CLAIM_ID`, `CLAIM_ITEM_ID`'),
  ('회수 테이블의 2차 컬럼 상세', '회수 테이블 8개(2차)는 출고 쪽과 같은 모양으로 옮겨 만든 제안이다 (DC-85 A). 회수 운송장의 포장 확인·신고 가액, 회수 운송장 상품의 미수령 확정은 두지 않았다(검수는 클레임·재고). 2차 확정 검토 때 컬럼을 정한다.', '`DLV_PICKUP_*`'),

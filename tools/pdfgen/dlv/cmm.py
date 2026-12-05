@@ -64,7 +64,7 @@ g, c = DLV_FIRST_G, DLV_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 # 늦은 값 (DC-171 A): 기존 그룹에 나중에 더한 값은 차례 번호 매김에서 빼고 배송 블록 끝(101467~)에서 받아 기존 번호를 밀지 않는다.
-DLV_LATE_VALS = [('LAST_OUT_OF_STOCK_REASON', 'INSPECTION_SHORTAGE')]  # DC-169 A
+DLV_LATE_VALS = [('LAST_OUT_OF_STOCK_REASON', 'INSPECTION_SHORTAGE'), ('STATUS_CHANGE_REASON', 'WAREHOUSE_WORK_CANCELED')]  # DC-169 A, DC-184 A
 DLV_LATE_LIMIT_C = 101480  # 그 뒤는 상품 PRD_LATE5 블록(101481~)
 for x in G:
     GID[x[0]] = g; g += 1
