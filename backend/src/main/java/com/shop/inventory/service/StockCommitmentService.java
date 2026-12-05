@@ -1,0 +1,205 @@
+package com.shop.inventory.service;
+
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.inventory.domain.CommitmentChange;
+import com.shop.inventory.domain.CommitmentEventRow;
+import com.shop.inventory.domain.CommitmentRow;
+import com.shop.inventory.domain.StockChange;
+import com.shop.inventory.domain.StockRow;
+import com.shop.inventory.mapper.StockMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+/**
+ * 일반 주문의 재고 확보·결제 전 해제·결제 완료 할당 (IM-38 B). 주문·결제 모듈이 자기 트랜잭션 안에서 부른다(IM-39 A, MANDATORY):
+ * 한 품목이라도 확보하지 못하면 예외로 호출자 트랜잭션 전체가 되돌아간다 (4-12 A).
+ * <ul>
+ *   <li>잠그는 순서: 현재고 행을 ID 오름차순으로 먼저 잠그고(4-12 A), 그다음 확보 행을 상태 조건부로 고친다(IC-158 A).</li>
+ *   <li>창고: 출고 센터 행이 주문 상품 수량 전체를 채우면 거기서, 아니면 보관 센터 행에서 전체를 확보하고 나누지 않는다 (IC-356 A).</li>
+ *   <li>일반 주문 조건: 일반 주문 가능 수량(판매 가능 − 안전 재고) ≥ 수량 (5-1 B). 안전 재고 사용 수량은 늘 0 (IC-190 A).</li>
+ *   <li>같은 주문 상품을 다시 부르면 진행 중 확보가 같은 SKU·수량일 때 그 행을 돌려주고, 다르면 오류 (IM-40 A).</li>
+ * </ul>
+ * 출고 차감(원장, 월 마감 잠금), 입고 예정 예약, 재발송·비주문 확보는 배송 단계 이후 범위다.
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+public class StockCommitmentService {
+
+    public record ReserveLine(long orderItemId, long skuId, int qty) {}
+
+    /** qty가 null이면 남은 확보 수량 전부. eventKey는 해제·전환 이력 요청 키(재시도 이중 반영 방지, 예: ORDER_CANCEL:{주문 ID}:{주문 상품 ID}) */
+    public record ReleaseLine(long orderItemId, Integer qty, String eventKey) {}
+
+    /** 결제 전 해제 사유 (이번 범위). 재고 결정 4-3 A, IC-187 A */
+    public enum ReleaseReason { PAYMENT_EXPIRED, PAYMENT_FAILED, ORDER_CANCELED }
+
+    private static final String FULFILLMENT = "FULFILLMENT";
+    private final StockMapper mapper;
+    private final Clock clock;
+
+    public StockCommitmentService(StockMapper mapper, Clock clock) {
+        this.mapper = mapper;
+        this.clock = clock;
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    // ---------------- 확보 ----------------
+
+    public List<CommitmentRow> reserve(List<ReserveLine> lines) {
+        LocalDateTime now = now();
+        Map<Long, CommitmentRow> result = new LinkedHashMap<>();
+        List<ReserveLine> todo = new ArrayList<>();
+        for (ReserveLine l : lines) {
+            if (l.qty() < 1) throw new BusinessException(ErrorCode.INVALID_REQUEST, "확보 수량은 1 이상이어야 합니다.");
+            if (result.containsKey(l.orderItemId()) || todo.stream().anyMatch(t -> t.orderItemId() == l.orderItemId()))
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "같은 주문 상품이 두 번 있습니다: " + l.orderItemId());
+            CommitmentRow c = mapper.findActiveByOrderItem(l.orderItemId());
+            if (c == null) { todo.add(l); continue; }
+            if (c.skuId != l.skuId() || c.committedQty != l.qty() || c.releasedQty != 0)
+                throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH, "주문 상품 " + l.orderItemId() + "에 다른 확보가 이미 있습니다.");
+            result.put(l.orderItemId(), c);
+        }
+        if (todo.isEmpty()) return List.copyOf(result.values());
+
+        Set<Long> skuIds = todo.stream().map(ReserveLine::skuId).collect(Collectors.toSet());
+        Map<Long, List<StockRow>> bySku = new HashMap<>();
+        Map<Long, Integer> left = new HashMap<>();
+        List<Long> ids = mapper.findCandidateStockIds(skuIds);
+        if (!ids.isEmpty()) {
+            for (StockRow s : mapper.lockStocks(new TreeSet<>(ids))) {
+                bySku.computeIfAbsent(s.skuId, k -> new ArrayList<>()).add(s);
+                left.put(s.stockId, s.generalOrderableQty);
+            }
+        }
+        // 창고 고르기 (IC-356 A): 출고 센터 먼저, 수량 전체를 채우는 행 하나
+        Map<ReserveLine, StockRow> chosen = new LinkedHashMap<>();
+        List<Long> soldOut = new ArrayList<>();
+        for (ReserveLine l : todo) {
+            StockRow pick = bySku.getOrDefault(l.skuId(), List.of()).stream()
+                    .sorted(Comparator.comparing((StockRow s) -> !FULFILLMENT.equals(s.warehouseRoleCd)).thenComparing(s -> s.stockId))
+                    .filter(s -> left.get(s.stockId) >= l.qty())
+                    .findFirst().orElse(null);
+            if (pick == null) { soldOut.add(l.skuId()); continue; }
+            left.merge(pick.stockId, -l.qty(), Integer::sum);
+            chosen.put(l, pick);
+        }
+        if (!soldOut.isEmpty())
+            throw new BusinessException(ErrorCode.OUT_OF_STOCK, "재고가 부족한 상품이 있습니다. SKU " + soldOut);
+
+        // 현재고 UPDATE는 ID 오름차순 (4-12 A), 같은 행의 여러 줄은 합쳐 한 번
+        Map<Long, Integer> qtyByStock = new TreeMap<>();
+        chosen.forEach((l, s) -> qtyByStock.merge(s.stockId, l.qty(), Integer::sum));
+        qtyByStock.forEach((stockId, q) -> {
+            if (mapper.updateStock(new StockChange(stockId, q, 0, q, now)) == 0)
+                throw new BusinessException(ErrorCode.OUT_OF_STOCK, "재고가 부족한 상품이 있습니다. 현재고 " + stockId);
+        });
+        chosen.forEach((l, s) -> {
+            CommitmentRow c = new CommitmentRow();
+            c.stockId = s.stockId;
+            c.skuId = l.skuId();
+            c.orderItemId = l.orderItemId();
+            c.stockCommitmentStatusCd = "RESERVED";
+            c.committedQty = l.qty();
+            c.remainingCommittedQty = l.qty();
+            c.committedAt = now;
+            mapper.insertCommitment(c);
+            result.put(l.orderItemId(), c);
+        });
+        List<CommitmentRow> out = new ArrayList<>();
+        for (ReserveLine l : lines) out.add(result.get(l.orderItemId()));
+        return out;
+    }
+
+    // ---------------- 결제 완료 할당 ----------------
+
+    /** 예약 → 할당 (4-5 A). 이미 할당된 줄은 그대로 둔다(재시도). 진행 중 확보가 없으면 오류. */
+    public void allocate(List<Long> orderItemIds) {
+        LocalDateTime now = now();
+        Map<Long, CommitmentRow> byStock = new TreeMap<>();
+        for (Long id : orderItemIds) {
+            CommitmentRow c = mapper.findActiveByOrderItem(id);
+            if (c == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + id + "의 재고 확보가 없습니다.");
+            if ("ALLOCATED".equals(c.stockCommitmentStatusCd)) continue;
+            if (!"RESERVED".equals(c.stockCommitmentStatusCd))
+                throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH, "주문 상품 " + id + "의 확보 상태가 " + c.stockCommitmentStatusCd + "입니다.");
+            byStock.put(c.stockCommitmentId, c);
+        }
+        List<CommitmentRow> list = byStock.values().stream().sorted(Comparator.comparing((CommitmentRow c) -> c.stockId)).toList();
+        if (list.isEmpty()) return;
+        mapper.lockStocks(new TreeSet<>(list.stream().map(c -> c.stockId).toList()));
+        Map<Long, Integer> qtyByStock = new TreeMap<>();
+        for (CommitmentRow c : list) {
+            if (mapper.allocate(new CommitmentChange(c.stockCommitmentId, "RESERVED", 0, null, now)) == 0)
+                throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            qtyByStock.merge(c.stockId, c.remainingCommittedQty, Integer::sum);
+        }
+        qtyByStock.forEach((stockId, q) -> mapper.updateStock(new StockChange(stockId, -q, q, null, now)));
+    }
+
+    // ---------------- 결제 전 해제 ----------------
+
+    /**
+     * 결제 만료·결제 실패·주문 취소로 확보를 푼다. 결제 만료·실패는 예약 상태만(이력 CHECK REASON_BEFORE), 주문 취소는 예약·할당.
+     * 같은 요청 키로 다시 부르면 아무것도 하지 않는다. 해제 1건마다 해제·전환 이력 1행.
+     */
+    public void release(List<ReleaseLine> lines, ReleaseReason reason) {
+        LocalDateTime now = now();
+        record Work(ReleaseLine line, CommitmentRow c, int qty) {}
+        List<Work> work = new ArrayList<>();
+        for (ReleaseLine l : lines) {
+            if (mapper.existsEvent(l.orderItemId(), l.eventKey())) continue;
+            CommitmentRow c = mapper.findActiveByOrderItem(l.orderItemId());
+            if (c == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + l.orderItemId() + "의 진행 중 재고 확보가 없습니다.");
+            boolean ok = "RESERVED".equals(c.stockCommitmentStatusCd)
+                    || reason == ReleaseReason.ORDER_CANCELED && "ALLOCATED".equals(c.stockCommitmentStatusCd);
+            if (!ok) throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH,
+                    "확보 상태 " + c.stockCommitmentStatusCd + "는 " + reason + "로 풀 수 없습니다.");
+            int q = l.qty() == null ? c.remainingCommittedQty : l.qty();
+            if (q < 1 || q > c.remainingCommittedQty)
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "해제 수량 " + q + "이 남은 확보 수량 " + c.remainingCommittedQty + "을 넘습니다.");
+            work.add(new Work(l, c, q));
+        }
+        if (work.isEmpty()) return;
+        work.sort(Comparator.comparing((Work w) -> w.c().stockId).thenComparing(w -> w.c().stockCommitmentId));
+        mapper.lockStocks(new TreeSet<>(work.stream().map(w -> w.c().stockId).toList()));
+        Map<Long, int[]> deltaByStock = new TreeMap<>(); // [예약, 할당]
+        for (Work w : work) {
+            CommitmentRow c = w.c();
+            if (mapper.release(new CommitmentChange(c.stockCommitmentId, c.stockCommitmentStatusCd, w.qty(), reason.name(), now)) == 0)
+                throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            int after = c.remainingCommittedQty - w.qty();
+            CommitmentEventRow e = new CommitmentEventRow();
+            e.stockCommitmentId = c.stockCommitmentId;
+            e.eventKeyVal = w.line().eventKey();
+            e.beforeStatusCd = c.stockCommitmentStatusCd;
+            e.afterStatusCd = after == 0 ? "CLOSED" : c.stockCommitmentStatusCd;
+            e.eventQty = w.qty();
+            e.beforeRemainingCommittedQty = c.remainingCommittedQty;
+            e.afterRemainingCommittedQty = after;
+            e.releaseReasonCd = reason.name();
+            mapper.insertEvent(e);
+            int[] d = deltaByStock.computeIfAbsent(c.stockId, k -> new int[2]);
+            if ("RESERVED".equals(c.stockCommitmentStatusCd)) d[0] -= w.qty(); else d[1] -= w.qty();
+        }
+        deltaByStock.forEach((stockId, d) -> mapper.updateStock(new StockChange(stockId, d[0], d[1], null, now)));
+    }
+}

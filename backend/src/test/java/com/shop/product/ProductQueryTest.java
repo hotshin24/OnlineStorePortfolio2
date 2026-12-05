@@ -73,7 +73,10 @@ class ProductQueryTest {
         assertThat((List<String>) read(r, "$.colors[0].skus[*].sizeCd")).containsExactly("M", "L", "XXL");
         assertThat((List<String>) read(r, "$.colors[1].skus[*].sizeCd")).containsExactly("M"); // XS는 숨김 (PC-140 A)
         assertThat(((Number) read(r, "$.colors[0].skus[2].salePriceAmt")).intValue()).isEqualTo(359000 + 5000); // XXL 추가 금액
-        assertThat((Boolean) read(r, "$.colors[0].skus[2].purchasable")).isTrue(); // XXL은 12-05 10:00 판매 시작
+        assertThat((String) read(r, "$.colors[0].skus[2].saleState")).isEqualTo("ON_SALE"); // XXL은 12-05 10:00 판매 시작
+        assertThat((Boolean) read(r, "$.colors[0].skus[2].soldOut")).isTrue(); // 현재고 행이 없어 품절 (IM-41 A)
+        assertThat((Boolean) read(r, "$.colors[0].skus[2].purchasable")).isFalse();
+        assertThat((Boolean) read(r, "$.colors[0].skus[0].purchasable")).isTrue(); // M: 이천 16 + 부산 1
         assertThat((String) read(r, "$.colors[0].swatchImageUrl")).endsWith("bk_swatch.jpg");
         // 미디어: 삭제한 썸네일 1, 배치 유형 없는 광고·SNS 7~9, 모바일 웹 전용 6은 빠짐
         assertThat((List<Integer>) read(r, "$.media[*].styleMediaId")).containsExactlyInAnyOrder(2, 4, 11);
@@ -117,6 +120,27 @@ class ProductQueryTest {
         assertThat((Boolean) read(r, "$.colors[0].skus[0].purchasable")).isFalse();
         assertThat((String) read(r, "$.colors[0].skus[1].saleState")).isEqualTo("SUSPENDED");
         assertThat((String) read(r, "$.colors[1].skus[0].saleState")).isEqualTo("ON_SALE");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("재고 표시: 모든 창고 합계로 품절, 임계값 이하일 때만 남은 수량, 컬러·스타일·카드는 묶어서 (IM-41 A)")
+    void stockDisplay() throws Exception {
+        MvcResult r = detail("MW26FWCT001", "PC");
+        assertThat((Object) read(r, "$.colors[0].skus[0].remainingQty")).isNull(); // 블랙 M 합계 17 > 5
+        assertThat((Boolean) read(r, "$.colors[0].soldOut")).isFalse();
+        // 크림 M(현재고 3): 정상 9 − 안전 재고 2 = 7 → 안전 재고 5로 올리면 4개 남음, 9로 올리면 품절
+        jdbc.update("UPDATE INV_STOCK SET SAFETY_STOCK_QTY = 5 WHERE STOCK_ID = 3");
+        r = detail("MW26FWCT001", "PC");
+        assertThat((Integer) read(r, "$.colors[1].skus[0].remainingQty")).isEqualTo(4);
+        jdbc.update("UPDATE INV_STOCK SET SAFETY_STOCK_QTY = 9, SOLD_OUT_AT = '2026-12-06 11:00:00' WHERE STOCK_ID = 3");
+        r = detail("MW26FWCT001", "PC");
+        assertThat((Boolean) read(r, "$.colors[1].skus[0].soldOut")).isTrue();
+        assertThat((Boolean) read(r, "$.colors[1].soldOut")).isTrue(); // 크림은 M 하나뿐
+        assertThat((Boolean) read(r, "$.soldOut")).isFalse(); // 블랙이 남음
+        // 목록 카드: 파자마 상의(SKU 7, 현재고 정상 2 = 안전 재고 2)는 품절, 니트는 판매 중
+        MvcResult list = mvc.perform(get("/api/products?category=TOP").header(CH, "PC")).andReturn();
+        assertThat((List<Boolean>) read(list, "$.items[*].soldOut")).containsExactly(true, false, false);
     }
 
     @Test

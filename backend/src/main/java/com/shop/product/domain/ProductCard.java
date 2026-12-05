@@ -16,6 +16,8 @@ public class ProductCard {
     public Integer discountRt;
     public String thumbnailUrl;
     public LocalDateTime firstDisplayedAt;
+    /** 보이는 컬러의 보이는 사이즈가 모두 품절 (IM-41 A) */
+    public boolean soldOut;
     public List<ColorChip> colors = new ArrayList<>();
 
     public static class ColorChip {

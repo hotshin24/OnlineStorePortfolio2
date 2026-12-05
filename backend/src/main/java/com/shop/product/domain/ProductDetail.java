@@ -51,8 +51,10 @@ public class ProductDetail {
     public String designerNoteCn;
     public String stylingTipCn;
 
-    /** 판매 상태 표시: COMING_SOON(판매 시작 전), ON_SALE, SUSPENDED, ENDED(판매 기간 끝) — 재고 품절은 재고 도메인 구현 뒤 */
+    /** 판매 상태 표시: COMING_SOON(판매 시작 전), ON_SALE, SUSPENDED, ENDED(판매 기간 끝). 재고 품절은 soldOut으로 따로 (IM-41 A) */
     public String saleState;
+    /** 보이는 모든 컬러가 품절 (IM-41 A, 5-3 A) */
+    public boolean soldOut;
     public List<Color> colors = new ArrayList<>();
     public List<Media> media = new ArrayList<>();
 
@@ -68,6 +70,8 @@ public class ProductDetail {
         public String swatchHexVal;
         public String preorderYn;
         public String saleState;
+        /** 보이는 모든 사이즈가 품절 */
+        public boolean soldOut;
         public List<Sku> skus = new ArrayList<>();
     }
 
@@ -84,6 +88,11 @@ public class ProductDetail {
         /** 최종가 = 컬러 판매가 + SKU 추가 금액 (상품 결정 8 B, PC-65 A) */
         public BigDecimal salePriceAmt;
         public String saleState;
+        /** SKU의 모든 창고 일반 주문 가능 수량 합계가 0 (현재고 행이 없어도 품절, 5-3 A, IC-355 B) */
+        public boolean soldOut;
+        /** 남은 수량: 합계가 임계값 이하일 때만, 아니면 NULL (5-4 A, IM-42 A) */
+        public Integer remainingQty;
+        /** 판매 중이고 가격이 있고 품절이 아님 */
         public boolean purchasable;
     }
 

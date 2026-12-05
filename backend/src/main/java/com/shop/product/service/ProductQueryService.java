@@ -3,6 +3,8 @@ package com.shop.product.service;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.inventory.service.StockQueryService;
+import com.shop.inventory.service.StockQueryService.Availability;
 import com.shop.product.domain.ProductCard;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.mapper.ProductMapper;
@@ -32,10 +34,12 @@ public class ProductQueryService {
     private static final int MAX_SIZE = 100;
     private final ProductMapper mapper;
     private final Clock clock;
+    private final StockQueryService stock;
 
-    public ProductQueryService(ProductMapper mapper, Clock clock) {
+    public ProductQueryService(ProductMapper mapper, Clock clock, StockQueryService stock) {
         this.mapper = mapper;
         this.clock = clock;
+        this.stock = stock;
     }
 
     public Page list(SalesChannel channel, String categoryPath, Sort sort, String cursor, int size) {
@@ -49,6 +53,11 @@ public class ProductQueryService {
         if (!items.isEmpty()) {
             Map<Long, ProductCard> byId = items.stream().collect(Collectors.toMap(p -> p.styleId, Function.identity()));
             mapper.findColorChips(now, List.copyOf(byId.keySet())).forEach(ch -> byId.get(ch.styleId).colors.add(ch));
+            // 품절: 보이는 사이즈가 하나도 없거나 모두 품절 (IM-41 A)
+            List<Map<String, Long>> skus = mapper.findCardSkus(now, List.copyOf(byId.keySet()));
+            Map<Long, Availability> av = stock.availability(skus.stream().map(m -> m.get("skuId")).collect(Collectors.toSet()));
+            items.forEach(p -> p.soldOut = true);
+            for (Map<String, Long> m : skus) if (!av.get(m.get("skuId")).soldOut()) byId.get(m.get("styleId")).soldOut = false;
         }
         String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
         return new Page(List.copyOf(items), next);
@@ -60,9 +69,12 @@ public class ProductQueryService {
         if (d == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "상품을 찾을 수 없습니다.");
         d.saleState = state(now, d.styleSaleStatusCd, d.styleSaleStartAt, d.styleSaleEndAt);
         d.colors = mapper.findColors(now, d.styleId);
+        d.soldOut = true;
         if (!d.colors.isEmpty()) {
             Map<Long, ProductDetail.Color> byId = d.colors.stream().collect(Collectors.toMap(x -> x.styleColorId, Function.identity()));
-            for (ProductDetail.Sku k : mapper.findSkus(List.copyOf(byId.keySet()))) {
+            List<ProductDetail.Sku> skus = mapper.findSkus(List.copyOf(byId.keySet()));
+            Map<Long, Availability> av = stock.availability(skus.stream().map(k -> k.skuId).collect(Collectors.toSet()));
+            for (ProductDetail.Sku k : skus) {
                 ProductDetail.Color c = byId.get(k.styleColorId);
                 k.salePriceAmt = c.salePriceAmt == null ? null : c.salePriceAmt.add(k.extraPriceAmt == null ? BigDecimal.ZERO : k.extraPriceAmt);
                 // 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (NULL이면 상위를 따름, PC-126 A, PC-139 A), 상위가 중지면 판매하지 않는다
@@ -70,11 +82,17 @@ public class ProductQueryService {
                 LocalDateTime end = first(k.saleEndAt, c.saleEndAt, d.styleSaleEndAt);
                 String status = worst(d.styleSaleStatusCd, c.saleStatusCd, k.saleStatusCd);
                 k.saleState = state(now, status, start, end);
-                k.purchasable = "ON_SALE".equals(k.saleState) && k.salePriceAmt != null;
+                Availability a = av.get(k.skuId);
+                k.soldOut = a.soldOut();
+                k.remainingQty = a.remainingQty();
+                k.purchasable = "ON_SALE".equals(k.saleState) && k.salePriceAmt != null && !k.soldOut;
                 c.skus.add(k);
             }
-            for (ProductDetail.Color c : d.colors)
+            for (ProductDetail.Color c : d.colors) {
                 c.saleState = state(now, worst(d.styleSaleStatusCd, c.saleStatusCd), first(c.saleStartAt, d.styleSaleStartAt), first(c.saleEndAt, d.styleSaleEndAt));
+                c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
+                if (!c.soldOut) d.soldOut = false;
+            }
         }
         Set<Long> colorIds = d.colors.stream().map(x -> x.styleColorId).collect(Collectors.toSet());
         d.media = mapper.findMedia(now, channel.name(), d.styleId).stream()

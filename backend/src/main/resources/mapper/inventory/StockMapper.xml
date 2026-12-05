@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 재고 확보·해제·할당 (IM-38 B). 수량은 상대값으로 고치고(IC-158 A), 품절 시작·최초 판매 가능·재고 수량 변경 일시는 같은 UPDATE에서 (IC-73 A, IC-71 A, IC-24 A) -->
+<mapper namespace="com.shop.inventory.mapper.StockMapper">
+
+    <!-- 일반 주문 가능 수량. 생성 컬럼과 같은 식을 원래 컬럼으로 쓴다(MY-10 A). 단일 테이블 UPDATE는 SET을 왼쪽부터 바뀐 값으로 계산하므로
+         예약·할당 뒤에 오는 식은 바뀐 수량을 본다 -->
+    <sql id="orderable">NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY - SAFETY_STOCK_QTY</sql>
+
+    <!-- 품절·남은 수량: SKU의 모든 창고 행 합계 (5-3 A, IC-355 B). (SKU, 창고) UK로 읽는다 -->
+    <select id="sumOrderable" resultType="com.shop.inventory.domain.SkuStock">
+        SELECT SKU_ID, CAST(SUM(GENERAL_ORDERABLE_QTY) AS SIGNED) AS ORDERABLE_QTY
+          FROM INV_STOCK
+         WHERE SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         GROUP BY SKU_ID
+    </select>
+
+    <select id="findCandidateStockIds" resultType="long">
+        SELECT st.STOCK_ID
+          FROM INV_STOCK st
+          JOIN WMS_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+         WHERE st.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
+    </select>
+
+    <!-- PK 범위로 읽어 InnoDB가 STOCK_ID 오름차순으로 잠근다 (4-12 A) -->
+    <select id="lockStocks" resultType="com.shop.inventory.domain.StockRow">
+        SELECT st.STOCK_ID, st.SKU_ID, st.WAREHOUSE_ID, w.WAREHOUSE_ROLE_CD, st.GENERAL_ORDERABLE_QTY
+          FROM INV_STOCK st
+          JOIN WMS_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+         WHERE st.STOCK_ID IN <foreach collection="stockIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY st.STOCK_ID
+           FOR UPDATE OF st
+    </select>
+
+    <update id="updateStock">
+        UPDATE INV_STOCK
+           SET RESERVED_QTY = RESERVED_QTY + #{reservedDelta},
+               ALLOCATED_QTY = ALLOCATED_QTY + #{allocatedDelta},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+        <if test="requiredOrderableQty != null">
+           AND GREATEST(<include refid="orderable"/>, 0) &gt;= #{requiredOrderableQty}
+        </if>
+    </update>
+
+    <sql id="commitmentCols">
+        c.STOCK_COMMITMENT_ID, c.STOCK_ID, st.SKU_ID, c.ORDER_ITEM_ID, c.STOCK_COMMITMENT_STATUS_CD,
+        c.COMMITTED_QTY, c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY, c.COMMITTED_AT
+    </sql>
+
+    <!-- 진행 중 확보는 주문 상품당 하나 (UK_INV_STOCK_COMMITMENT_ACTIVE_ORDER_ITEM) -->
+    <select id="findActiveByOrderItem" resultType="com.shop.inventory.domain.CommitmentRow">
+        SELECT <include refid="commitmentCols"/>
+          FROM INV_STOCK_COMMITMENT c JOIN INV_STOCK st ON st.STOCK_ID = c.STOCK_ID
+         WHERE c.ORDER_ITEM_ID = #{orderItemId} AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
+    </select>
+
+    <!-- 확보 일시는 앱이 넣는다(함수 인덱스 시각 컬럼, IM-15 A) -->
+    <insert id="insertCommitment" useGeneratedKeys="true" keyProperty="stockCommitmentId">
+        INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, ORDER_ITEM_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT,
+                                          CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockId}, #{orderItemId}, 'RESERVED', #{committedQty}, 0, 0, 0, #{committedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 결제 완료: 예약 → 할당 (4-5 A). 최초 할당 일시는 한 번만 -->
+    <update id="allocate">
+        UPDATE INV_STOCK_COMMITMENT
+           SET STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED', FIRST_ALLOCATED_AT = COALESCE(FIRST_ALLOCATED_AT, #{now}), ALLOCATED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = 'RESERVED'
+    </update>
+
+    <!-- 해제: 남은 확보 수량은 생성 컬럼(확보 − 출고 − 해제)이라 해제 수량만 더한다. 상태가 읽은 그대로이고 남은 수량이 충분할 때만. 남은 수량이 0이 되면 종결 (CK_INV_STOCK_COMMITMENT_CLOSED_REMAINING) -->
+    <update id="release">
+        UPDATE INV_STOCK_COMMITMENT
+           SET RELEASED_QTY = RELEASED_QTY + #{releaseQty},
+               RELEASE_REASON_CD = #{releaseReasonCd},
+               LAST_RELEASED_AT = #{now},
+               STOCK_COMMITMENT_STATUS_CD = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN 'CLOSED' ELSE STOCK_COMMITMENT_STATUS_CD END,
+               CLOSED_AT = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN #{now} ELSE CLOSED_AT END,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = #{beforeStatusCd}
+           AND REMAINING_COMMITTED_QTY &gt;= #{releaseQty}
+    </update>
+
+    <select id="existsEvent" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID
+                        WHERE c.ORDER_ITEM_ID = #{orderItemId} AND e.EVENT_KEY_VAL = #{eventKeyVal})
+    </select>
+
+    <insert id="insertEvent" useGeneratedKeys="true" keyProperty="stockCommitmentEventId">
+        INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD,
+                                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockCommitmentId}, 'RELEASE', #{eventKeyVal}, #{beforeStatusCd}, #{afterStatusCd},
+                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{releaseReasonCd},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>

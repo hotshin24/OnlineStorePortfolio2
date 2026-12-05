@@ -86,6 +86,16 @@
          ORDER BY c.STYLE_ID, c.SORT_SN, c.STYLE_COLOR_ID
     </select>
 
+    <!-- 카드 품절 판정 (IM-41 A): 보이는 컬러의 숨기지 않은 SKU. 재고 합계는 재고 모듈이 읽는다 -->
+    <select id="findCardSkus" resultType="map">
+        SELECT c.STYLE_ID AS styleId, k.SKU_ID AS skuId
+          FROM PRD_STYLE_COLOR c
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_SKU k ON k.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND k.DISPLAY_YN = 'Y'
+         WHERE c.STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND <include refid="visibleColor"/>
+    </select>
+
     <!-- 상세: 스타일 + 1:1 판매 상세·콘텐츠 두 행을 PK로 읽음 (PC-294 A, PC-93 A) -->
     <select id="findDetail" resultType="com.shop.product.domain.ProductDetail">
         SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, cat.CATEGORY_PATH_KEY_VAL, cat.CATEGORY_NM,
