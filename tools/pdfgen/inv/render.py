@@ -75,6 +75,11 @@ def xphase(t, x, c2):
     if tphase(t) == '1차' and x.startswith('IX') and any(c in x for c in c2): return '1차 (FK 2차)'
     return tphase(t)
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
+# 1차 확정 (2026-12-05 사용자 지시 "재고 1차 확정 체크해. 2차인데 체크되어 있는건 빈칸으로.."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약,
+# 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK·1차에 일부 경우만 쓰는 코드 값, UNCONFIRMED_* 포함)은 체크하고, 차수가 2차인 행(2차 테이블 전체, 2차 값, 자리만 남긴 값)은 확정 테이블·그룹이어도 비운다.
+# 테이블 이름 행은 전에 사용자가 확정한 이름(NAME_CONFIRMED) 중 1차 테이블만 체크하고 나머지 이름은 후보라 비운다. 확인 사항 행은 비운다. 끄려면 False
+P1_CONFIRMED = True
+def cf(on, t, ph): return (tphase(t) == '1차' and ph.startswith('1차')) if P1_CONFIRMED else on
 # 1차 판은 2차 테이블을 빼므로 확정 목록 검사는 전체 테이블(_by) 기준 (1차-9 B로 확정한 안전 재고 변경 이력·월 마감이 2차가 됨)
 for _t, _g in CONFIRMED_GROUPS: assert _t not in {t['t'] for t in T} or any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
 assert CONFIRMED_TABLES <= set(_by)
@@ -110,7 +115,7 @@ for _k, t in enumerate(T, 1):
         rows += ('</table>' if _k > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + NHEAD
         drows += ('</table>' if _k > 1 else '') + f'<h3>{GNO[g]}. {g}</h3>' + DHEAD
     rows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
-             f'<td class="n">{len(t["cols"])}</td><td class="n">{len(full_cols(t)) - len(t["cols"])}</td><td class="n">{len(full_cols(t))}</td>' + ckcell(t['t'] in NAME_CONFIRMED) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
+             f'<td class="n">{len(t["cols"])}</td><td class="n">{len(full_cols(t)) - len(t["cols"])}</td><td class="n">{len(full_cols(t))}</td>' + ckcell(t['t'] in NAME_CONFIRMED and (not P1_CONFIRMED or tphase(t['t']) == '1차')) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
     drows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{il(t["ko"])}</td>'
               f'<td>{il(t["desc"])}<br><span class="en">근거: 재고 결정 {il(t["basis"])}</span></td></tr>')
 _KO = {t['t']: t['ko'].split(' (')[0] for t in T}
@@ -120,7 +125,7 @@ PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
         '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 2차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈). 1차에는 WMS가 없어 INV·WMS 대사는 2차다. 창고·로케이션 마스터(`WMS_WAREHOUSE`, `WMS_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
         ' 고객 취소·반품은 2차(1차-1 A)다. 차수 칸은 1차·2차만 적는다(2026-12-05 사용자 지시). 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if 'FK 2차' in v)) + '개와 그 FK 인덱스 행도 "1차"로 적는다: 컬럼·CHECK·인덱스는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 테이블 머리 "FK 제약만 2차" 줄에 컬럼 이름).'
         ' 2차 사유만 채우는 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if '2차 사용' in v)) + '개도 1차에 만들고 2차부터 쓰므로 "1차"로 적는다(IC-121 A, 테이블 머리 "1차 생성 · 2차 사용" 줄에 개수). 코드 값 가운데 1차에 일부 경우만 쓰는 값 ' + str(sum(1 for v in CODE_PHASE.values() if v.startswith('1차 ('))) + '개(창고 이동 전환만, 이동 중 분실만 등)도 "1차", 자리만 남긴 값(현재고 재배정)은 "2차"로 적는다. 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.</div>')
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.' + ('<br>· <b>1차 확정</b> (2026-12-05 사용자 지시 "재고 1차 확정 체크해. 2차인데 체크되어 있는건 빈칸으로.."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK·1차에 일부 경우만 쓰는 코드 값 포함)을 확정으로 체크했다. 차수가 2차인 행(2차 테이블, 2차 값, 자리만 남긴 값)은 전에 확정한 테이블이어도 비웠다. 테이블 이름은 전에 확정한 이름 중 1차 테이블만 체크하고, 확인 사항은 비웠다.' if P1_CONFIRMED else '') + '</div>')
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
@@ -186,31 +191,31 @@ for _k, t in enumerate(T, 1):
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
             reuse_row = (f'<tr class="rv"><td class="n">{i}-{k}-↺</td><td class="p">↺ 같은 컬럼의 값 목록</td>'
                          f'<td colspan="6">같은 이름 컬럼의 값 목록 (값 {nv}개): {vlist}</td>'
-                         + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
+                         + ckcell(cf(on_, t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if p in REUSE_NO_ROWS:
             nv = len(vals); vlist = ' · '.join(f'<code>{v[0]}</code> {html.escape(v[1])}' for v in vals); vals = []
             ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
             reuse_row = (f'<tr class="rv"><td class="n">{i}-{k}-↺</td><td class="p">↺ 값 목록 재사용</td>'
-                         f'<td colspan="6">공통코드 그룹 <code>{REUSE[p]}</code> (값 {nv}개): {vlist}</td>' + ckcell(on_) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
+                         f'<td colspan="6">공통코드 그룹 <code>{REUSE[p]}</code> (값 {nv}개): {vlist}</td>' + ckcell(cf(on_, t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
         secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(ph) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(cf(on, t['t'], ph)) + phcell(ph) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS and CODE_PHASE.get((p, v[0]), ph) == '1차') + phcell(CODE_PHASE.get((p, v[0]), ph))  # IC-280 B: 차수가 1차인 값만 확정 칸 체크
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(cf(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS and CODE_PHASE.get((p, v[0]), ph) == '1차', t['t'], CODE_PHASE.get((p, v[0]), ph))) + phcell(CODE_PHASE.get((p, v[0]), ph))  # IC-280 B: 차수가 1차인 값만 확정 칸 체크
                      + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
         _c2 = [c for (tt, c), v in PHASE_COL.items() if tt == t['t'] and 'FK 2차' in v]
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
-            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES and not any(tt == t['t'] and m in x for tt, m in UNCONFIRMED_X)) + phcell(xphase(t['t'], x, _c2)) + '<td class="memo"></td></tr>'
+            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(cf(t['t'] in CONFIRMED_TABLES and not any(tt == t['t'] and m in x for tt, m in UNCONFIRMED_X), t['t'], tphase(t['t']))) + phcell(xphase(t['t'], x, _c2)) + '<td class="memo"></td></tr>'
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><p>차수 칸이 1차인 항목을 1차 컬럼 검토 때 먼저 묻는다.</p><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>차수</th><th>메모</th></tr>'
