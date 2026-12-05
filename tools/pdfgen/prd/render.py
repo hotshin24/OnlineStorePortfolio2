@@ -60,6 +60,13 @@ def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 assert len(PHASE) == 15  # 1차 범위 상품 11 + PC-93 A 콘텐츠 1 + PC-108 A 세트 구성 1 + PC-120 A 가격 종료 변경 1 + PC-294 A 판매 상세 1
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
+# 1차 확정 (2026-12-05 사용자 지시 "상품 컬럼정의서 확정 1차 체크, 2차에 체크되어 있는건 빈칸으로 변경"): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약)을 체크한다.
+# `UNCONFIRMED_COLS`·`UNCONFIRMED_VALS`·`UNCONFIRMED_X`도 다시 체크된다(주문 `ord/render.py`의 `P1_CONFIRMED`와 같은 기준). 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
+P1_CONFIRMED = True
+def c1(t, ph): return P1_CONFIRMED and PHASE.get(t, '2차') == '1차' and ph.startswith('1차')
+# 2차 테이블의 확정 체크는 비운다(같은 지시). data.py의 CONFIRMED_TABLES·CONFIRMED_GROUPS 기록은 그대로 두고 정의서 표시만 비운다. 끄려면 False
+P2_BLANK = True
+def on2(t, on): return on and not (P2_BLANK and PHASE.get(t, '2차') != '1차')
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].values() for t in T), (_t, _g)
 assert CONFIRMED_TABLES <= {t['t'] for t in T}
@@ -121,7 +128,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('상품 도메인 테이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값을 미리 적어 두었다 (<code>공통코드_CMM_CODE_상품도메인.pdf</code>, 회원 그룹 재사용 값은 회원 문서의 ID).<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1차 테이블의 1차 행(컬럼·공통 컬럼·코드 값·인덱스·제약)은 모두 확정이고 2차 행은 비워 두었다(2026-12-05 사용자 지시, 테이블 이름과 확인 사항은 비움). 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값을 미리 적어 두었다 (<code>공통코드_CMM_CODE_상품도메인.pdf</code>, 회원 그룹 재사용 값은 회원 문서의 ID).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시).<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 상품 도메인에는 행 단위로 파기하는 개인정보가 없어 개인정보 보유 4개 컬럼은 없다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, PC-110 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), NULL이 들어가는 복합 UK는 <code>COALESCE</code> 함수 UK다(PC-112 A, PC-113 A).<br>'
@@ -156,16 +163,16 @@ for i, t in enumerate(T, 1):
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS  # 확정 그룹에 나중에 더한 컬럼, 확정 뒤 뜻이 바뀐 컬럼은 비움 (PC-95 B, PC-120 A·PC-123 A)
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on2(t['t'], on) or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(cphase(t['t'], p)) + f'<td class="memo">' + ('' if len(v) > 5 else f'<span class="ty">{code_id(p, v[0])}</span>') + '</td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on2(t['t'], on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) or c1(t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo">' + ('' if len(v) > 5 else f'<span class="ty">{code_id(p, v[0])}</span>') + '</td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
-            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES and not any(m in x for m in UNCONFIRMED_X)) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
+            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(on2(t['t'], t['t'] in CONFIRMED_TABLES and not any(m in x for m in UNCONFIRMED_X)) or c1(t['t'], tphase(t['t']))) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
