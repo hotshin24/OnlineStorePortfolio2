@@ -134,7 +134,7 @@ def check_all():
     import importlib, os, sys
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     n = 0
-    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('WMS', 'wms'), ('공통', 'common'), ('관리자', 'adm')):  # WMS는 2026-12-05 WC-1~WC-12, 공통코드는 CM-1~CM-25
+    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('WMS', 'wms'), ('공통', 'common'), ('관리자', 'adm'), ('배치', 'bat')):  # WMS는 2026-12-05 WC-1~WC-12, 공통코드는 CM-1~CM-25, 배치는 BT-1~BT-24
         sys.path.insert(0, os.path.join(here, d)); sys.modules.pop('data', None)
         try:
             n += len(check_tables(dom, importlib.import_module('data').T))

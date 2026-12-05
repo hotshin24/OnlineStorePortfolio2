@@ -1992,3 +1992,56 @@ R['ADM_PERMISSION_CHANGE_HIST'] = [
 SCENARIO.append('관리자 (ADM): 관리자 1 = Flyway 시드 최고 관리자, 3 = 상품기획팀장(MD + 가격 결재, 브랜드 전체), 7 = MD(MD + 고객 응대 + 결제 운영, 브랜드 1·2), 9 = 검수·가격 결재(브랜드 전체), '
                 '12 = MD(브랜드 3, 11-24~11-30 가격 결재 대행은 기한이 지나 효력 없음), 21·22 = 이천·부산 물류(22는 12-01~12-05 이천 창고 임시 범위), '
                 '14 = 11-30 퇴사(역할·범위 회수, 세션 종료, 연락처 2029-11-30 파기 예정), 15 = 장기 미사용 잠금(12-01 배치), 16 = 발급 뒤 첫 로그인 전(대기). 역할 시드 7개, 권한 13행은 예시.')
+
+# ---------------------------------------------------------------- 배치 (BAT, 2026-12-05 BT-1~BT-24, 새 파일 테스트데이터_배치.xlsx)
+# 작업 행은 bat/data.py의 JOBS(정책명세 부록 1차 작업 목록)를 그대로 시드로 넣는다 (BT-12 A). 실행 1·2는 재고 대사 실행의 BATCH_EXECUTION_ID 1·2(값 참조, BT-21 A)와 같은 번호다.
+import importlib.util as _ilu
+_bs = _ilu.spec_from_file_location('bat_data_for_rows', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'bat', 'data.py'))
+_BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
+_BJ = {j[0]: k for k, j in enumerate(_BD.JOBS, 1)}
+R['BAT_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
+                     EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],
+                     AUTO_RETRY_CNT=j[9], AUTO_RETRY_INTERVAL_MINUTE_CNT=j[10], RUN_RETENTION_MONTH_CNT=j[11],
+                     CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 00:00:00') for k, j in enumerate(_BD.JOBS, 1)]
+def _bjob(code, **kw):
+    r = R['BAT_JOB'][_BJ[code] - 1]; r.update(kw, UPDATED_BY_TYPE_CD=kw.pop('_by_type', 'ADMIN'), UPDATED_BY=kw.pop('_by', '9'), UPDATED_AT=kw.get('USE_STATUS_CHANGED_AT') or kw.get('LAST_ALERTED_AT') or '2026-12-05 10:00:00')
+    for k in ('_by_type', '_by'): r.pop(k, None)
+_bjob('ORD_WRITTEN_NOTICE_RESEND', USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-05 08:55:00', STOP_REASON_CN='알림톡 업체 점검 12-05 09:00~12:00', RESPONSIBLE_ADMIN_USER_ID=7)
+_bjob('PRD_DAILY_CHECK', RESPONSIBLE_ADMIN_USER_ID=3, LAST_ALERTED_AT='2026-12-04 05:25:00', LAST_ALERT_REASON_CD='STALLED_RUN', _by_type='BATCH', _by='BATCH_MONITOR')
+_bjob('ORD_PAYMENT_EXPIRY', LOCK_EXPIRES_AT='2026-12-05 10:05:00', LOCK_OWNER_INSTANCE_NM='app-batch-1', CURRENT_BATCH_RUN_ID=15, _by_type='BATCH', _by='ORD_PAYMENT_EXPIRY')
+_bjob('PAY_RECON', RESPONSIBLE_ADMIN_USER_ID=7, LAST_ALERTED_AT='2026-12-04 04:20:05', LAST_ALERT_REASON_CD='CONSECUTIVE_FAILURE', _by_type='BATCH', _by='BATCH_MONITOR')
+def _br(i, code, status, start, end, trig='SCHEDULED', base=None, tgt=0, ok=0, ng=0, skip=0, rerun=None, att=1, admin=None, server=None, **kw):
+    j = _BD.JOBS[_BJ[code] - 1]; ev = j[3] == 'DB_EVENT'
+    r = dict(BATCH_RUN_ID=i, BATCH_JOB_ID=_BJ[code], BATCH_RUN_STATUS_CD=status, STARTED_AT=start, ENDED_AT=end, LAST_PROGRESS_AT=end or start,
+                EXECUTION_TRIGGER_CD=trig, EXECUTED_BY_ADMIN_USER_ID=admin, RERUN_OF_BATCH_RUN_ID=rerun, ATTEMPT_SN=att, BASE_DT=base, ONCE_PER_BASE_DATE_YN=j[8],
+                TARGET_CNT=tgt, SUCCESS_CNT=ok, FAILURE_CNT=ng, SKIP_CNT=skip, EXECUTION_SERVER_NM=server or ('DB_EVENT' if ev else 'app-batch-1'),
+                APPLICATION_VER=None if ev else '2026.11.28-1', LOG_TRACE_KEY_VAL=None if ev else f'trace-{i:06d}',
+                CREATED_BY_TYPE_CD='BATCH', CREATED_BY=code, CREATED_AT=start)
+    r.update(kw); return r
+R['BAT_RUN'] = [
+ _br(1, 'INV_RECON', 'SUCCEEDED', '2026-11-20 01:00:00', '2026-11-20 01:02:10', base='2026-11-19', tgt=3, ok=3, RESULT_SUMMARY_JSON=J({'reconciliation_run_ids': [1, 2, 3], 'exception': 1})),
+ _br(2, 'INV_RECON', 'SUCCEEDED', '2026-11-23 01:00:00', '2026-11-23 01:05:20', base='2026-11-22', tgt=1, ok=1, RESULT_SUMMARY_JSON=J({'reconciliation_run_ids': [4], 'exception': 1})),
+ _br(3, 'INV_SNAPSHOT', 'SUCCEEDED', '2026-11-20 00:10:00', '2026-11-20 00:10:40', base='2026-11-19', tgt=16, ok=16),
+ _br(4, 'PARTITION_MAINTENANCE', 'PARTIAL_FAILED', '2026-12-01 01:00:00', '2026-12-01 01:00:12', base='2026-12-01', tgt=4, ok=3, ng=1,
+     ERROR_SUMMARY_CN='1 테이블 실패: 3526 파티션 이름 중복', FAILED_ITEM_JSON=J([{'key': 'TABLE:ORD_GUEST_LOOKUP_ATTEMPT_LOG', 'error': '1517'}]),
+     RESULT_SUMMARY_JSON=J({'MBR_EXTERNAL_AUTHENTICATION_LOG': {'added': 'p202703', 'dropped': 'p202411', 'rows_dropped_est': 18400}, 'INV_STOCK_SNAPSHOT': {'added': 'p202703', 'dropped': None}})),
+ _br(5, 'ADM_INACTIVE_LOCK', 'SUCCEEDED', '2026-12-01 03:00:00', '2026-12-01 03:00:02', base='2026-12-01', tgt=1, ok=1),
+ _br(6, 'PAY_RECON', 'FAILED', '2026-12-04 04:00:00', '2026-12-04 04:00:31', base='2026-12-03', tgt=0, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
+ _br(7, 'PAY_RECON', 'FAILED', '2026-12-04 04:10:00', '2026-12-04 04:10:30', trig='RERUN', base='2026-12-03', rerun=6, att=2, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
+ _br(8, 'PAY_RECON', 'FAILED', '2026-12-04 04:20:00', '2026-12-04 04:20:30', trig='RERUN', base='2026-12-03', rerun=7, att=3, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
+ _br(9, 'PAY_RECON', 'SUCCEEDED', '2026-12-04 09:30:00', '2026-12-04 09:31:05', trig='RERUN', base='2026-12-03', rerun=8, att=4, admin=7, tgt=212, ok=212,
+     RESULT_SUMMARY_JSON=J({'mismatch': 0})),
+ _br(10, 'PRD_DAILY_CHECK', 'ABORTED', '2026-12-04 05:10:00', '2026-12-04 05:25:00', base='2026-12-03', tgt=2400, ok=600, LAST_PROGRESS_AT='2026-12-04 05:12:00',
+     ERROR_SUMMARY_CN='진행 없음 한도 초과 (감시 작업이 정리)', UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='BATCH_MONITOR', UPDATED_AT='2026-12-04 05:25:00'),
+ _br(11, 'PRD_DAILY_CHECK', 'SUCCEEDED', '2026-12-04 09:00:00', '2026-12-04 09:04:10', trig='RERUN', base='2026-12-03', rerun=10, att=2, admin=3, server='app-batch-2', tgt=2400, ok=2400,
+     RESULT_SUMMARY_JSON=J({'checked': 2400, 'mismatch': 0})),
+ _br(12, 'ORD_PAYMENT_EXPIRY', 'PARTIAL_FAILED', '2026-12-05 02:00:00', '2026-12-05 02:03:00', tgt=120, ok=118, ng=2, ERROR_SUMMARY_CN='잠금 대기 시간 초과 2건',
+     FAILED_ITEM_JSON=J([{'key': 'ORDER:5531', 'error': 'LOCK_WAIT_TIMEOUT'}, {'key': 'ORDER:5540', 'error': 'LOCK_WAIT_TIMEOUT'}])),
+ _br(13, 'ORD_WRITTEN_NOTICE_RESEND', 'SKIPPED', '2026-12-05 09:30:00', '2026-12-05 09:30:00', ERROR_SUMMARY_CN='작업 사용 중지 (USE_YN = N)'),
+ _br(14, 'MBR_PII_PURGE', 'SKIPPED', '2026-12-05 03:30:00', '2026-12-05 03:30:00', base='2026-12-05', ERROR_SUMMARY_CN='GET_LOCK 실패: 앞 실행이 끝나지 않음'),
+ _br(15, 'ORD_PAYMENT_EXPIRY', 'RUNNING', '2026-12-05 10:00:00', None, tgt=35, ok=20, LAST_PROGRESS_AT='2026-12-05 10:00:40'),
+]
+SCENARIO.append('배치 (BAT): 작업 시드는 정책명세 부록 1차 작업 목록 그대로(Flyway, 행위자 SYSTEM). 실행 1·2 = 재고 대사(재고 대사 실행의 배치 실행 번호 1·2), 3 = 재고 일 스냅샷, '
+                '4 = 12-01 파티션 관리 일부 실패(한 테이블 실패), 5 = 관리자 장기 미사용 잠금(관리자 15 잠금 행과 같은 시각), 6~9 = PG 대사가 PG 점검으로 실패하고 자동 재시도 2번(차수 2·3)도 실패해 감시가 연속 실패를 알린 뒤 관리자 7이 재실행(차수 4) 성공, '
+                '10·11 = 상품 매일 검증이 05:12 뒤 진행이 멈춰 감시가 중단 처리하고 관리자 3이 재실행, 12 = 결제 만료 일부 실패(2건 잠금 대기), 13 = 사용 중지한 서면 재발송의 건너뜀, '
+                '14 = 개인정보 파기 이벤트가 GET_LOCK을 못 잡은 건너뜀, 15 = 결제 만료 실행 중(작업 행 잠금 보유). 작업 행 중 서면 재발송은 사용 중지, 결제 만료는 잠금 보유, 상품 매일 검증·PG 대사는 마지막 알림이 있다.')

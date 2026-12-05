@@ -44,7 +44,9 @@ dom = m.TITLE.split()[0]
 body += f'<h2>부칙</h2><h3>제1조 (다른 도메인으로 넘기는 사항)</h3><p>아래 사항은 {dom} 도메인에서 정한 기준이며, 상세 구조는 해당 도메인에서 정한다.</p><table><tr><th>도메인</th><th>내용</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(b)}</td></tr>' for a, b in m.HANDOFF) + '</table>'
 body += '<h3>제2조 (아직 정하지 않은 사항)</h3><p>아래 사항은 이 명세에 포함하지 않았으며, 정해지면 이 명세를 개정한다.</p><ol class="c">' + ''.join(f'<li>{il(x)}</li>' for x in m.OPEN) + '</ol>'
 body += f'<h3>제3조 (시행)</h3><p>{il(m.EFFECT)}</p>'
+for _ti, _hd, _rows, _note in getattr(m, 'APPENDIX', []):  # 부록 표 (배치 1차 작업 목록 BT-12 A, 2026-12-05). 없는 도메인은 그대로
+    body += f'<h2>부록 {il(_ti)}</h2>' + (f'<p>{il(_note)}</p>' if _note else '') + '<style>table.apx{font-size:8pt} table.apx td,table.apx th{padding:2px 4px}</style><table class="apx"><tr>' + ''.join(f'<th>{il(h)}</th>' for h in _hd) + '</tr>' + ''.join('<tr>' + ''.join(f'<td>{il(str(c))}</td>' for c in r) + '</tr>' for r in _rows) + '</table>'
 head = (f'<h1>{il(m.TITLE)}</h1><div class="meta">{il(m.META)}</div><div class="box">{il(m.INTRO)}</div>' + (f'<div class="box p1">{il(m.P1_NOTE)}</div>' if hasattr(m, 'P1_NOTE') else '') +
-        f'<h3>목차</h3><table class="toc">{toc}<tr><td>부칙</td><td>다른 도메인으로 넘기는 사항, 미정 사항, 시행</td><td></td></tr></table>')
+        f'<h3>목차</h3><table class="toc">{toc}<tr><td>부칙</td><td>다른 도메인으로 넘기는 사항, 미정 사항, 시행</td><td></td></tr>' + ''.join(f'<tr><td>부록</td><td>{il(x[0])}</td><td></td></tr>' for x in getattr(m, 'APPENDIX', [])) + '</table>')
 open(sys.argv[2], 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(m.TITLE)}</title><style>{CSS}</style></head><body>{head}{body}</body></html>')
 print('articles', art)

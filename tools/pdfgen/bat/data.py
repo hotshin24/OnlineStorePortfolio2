@@ -1,0 +1,293 @@
+# 배치(BAT) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 전에 하는 배치 최소 설계 (구현 전 점검 4번, 공통코드 → 관리자 → 시스템 → 배치 → 알림).
+# 근거: 선행결정 11(11-1 C 혼합, 11-2 A 공통 실행 이력, 잠금 테이블), 8(행위자), MY-7 A, MY-12 A, 배치 컬럼 검토 BT-1~BT-24 (2026-12-05). 테이블 이름은 후보다.
+# 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
+# 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
+import os, sys, importlib.util
+ID = 'BIGINT'
+YN = 'CHAR(1)'
+TS = 'DATETIME(6)'
+NOW = 'CURRENT_TIMESTAMP(6)'
+
+def yn(p, ko, en, d, desc):
+    return (p, ko, en, YN, 'N', f"'{d}'", 'CK (Y/N)', desc)
+
+def fk(p, ko, en, target, null='N', extra='', desc=''):
+    return (p, ko, en, ID, null, '', f'FK → `{target}`' + (', ' + extra if extra else ''), desc)
+
+def cd(p, ko, en, null='N', desc='', n=20, ck='CK (값 목록)'):
+    return (p, ko, en, f'VARCHAR({n})', null, '', ck, desc)
+
+def cnt(p, ko, en, desc, null='N', df='0', ck='CK (0 이상)'):
+    return (p, ko, en, 'INT', null, df, ck, desc)
+
+T = []
+def table(**kw):
+    kw.setdefault('idx', []); kw.setdefault('check', []); kw.setdefault('pii', False); kw.setdefault('ldel', False)
+    T.append(kw)
+
+# =========================================================== 1. 배치 작업
+table(t='BAT_JOB', ko='배치 작업', en='Batch Job',
+ desc='배치 작업 하나마다 1행 (BT-2 A). 애플리케이션 배치와 MySQL Event Scheduler 이벤트(선행 11-1 C, MY-12 A)가 같은 작업 목록을 쓴다. '
+      '실행 이력 `BAT_RUN`이 이 행을 FK로 가리키므로 오타 난 작업 코드로는 실행을 남길 수 없다. 앱 배치의 동시 실행 방지 잠금도 이 행의 잠금 컬럼이 맡아 '
+      '선행 11의 "잠금 테이블"을 대신한다 (BT-3 A). 작업 행 추가·이름은 Flyway 시드, 운영 컬럼만 관리자 화면에서 고친다 (BT-12 A). '
+      '예: 결제 만료 `ORD_PAYMENT_EXPIRY`(주문, 앱 배치, 5분마다), 파티션 관리 `PARTITION_MAINTENANCE`(배치, DB 이벤트, 매월 1일).',
+ basis='선행 11-1 C, 11-2 A, 11, 8, BT-2 A, BT-3 A, BT-9 A~BT-12 A, BT-14 A~BT-17 A, BT-23 A',
+ pk='대리 PK `BATCH_JOB_ID` `AUTO_INCREMENT` (BT-20 A). 업무 키는 작업 코드 `JOB_CD` UK',
+ delete='논리 삭제 (마스터, 선행 4). 실행 이력이 남아 있는 작업은 사용 중지만 한다. 작업 코드는 재사용 금지라 행을 지우기 전에 `SYS_RESERVED_KEY`로 옮긴다 (BT-9 A)',
+ part='없음', keep='논리 삭제 뒤 1년 (선행 4). 실행 이력이 남아 있으면 지우지 않는다', ldel=True,
+ cols=[
+ ('식별', [
+  ('BATCH_JOB_ID', '배치 작업 고유 식별 번호', 'Batch Job Unique Identifier', ID, 'N', '', 'PK', ''),
+  ('JOB_CD', '배치 작업 코드', 'Batch Job Code', 'VARCHAR(50)', 'N', '', 'UK, CK (형식)',
+   '영문 대문자로 시작하고 영문 대문자·숫자·밑줄 3~50자 (CK `REGEXP_LIKE(JOB_CD, \'^[A-Z][A-Z0-9_]{2,49}$\', \'c\')`, BT-9 A). '
+   '배치가 쓴 행의 행위자 `CREATED_BY`·`UPDATED_BY`에 넣는 값이다 (`BATCH` + 이 코드, 선행 8, BT-22 A). 앱 설정·이벤트 정의·로그가 같은 값을 쓴다. 재사용 금지. 예: `ORD_PAYMENT_EXPIRY`.'),
+  ('JOB_NM', '배치 작업 이름', 'Batch Job Name', 'VARCHAR(67)', 'N', '', '',
+   '관리자 화면에 보이는 한글 이름. 예: 결제 기한 경과 주문 만료.'),
+  ('JOB_DESC', '배치 작업 설명', 'Batch Job Description', 'VARCHAR(334)', 'Y', '', '',
+   '무엇을 처리하는지와 근거 결정. 예: 결제 기한이 지난 결제 대기 주문을 만료하고 재고 확보를 해제한다 (주문 OC-194 A).'),
+  cd('OWNER_DOMAIN_CD', '배치 작업 소유 도메인 접두어 코드', 'Batch Job Owner Domain Prefix Code', n=10,
+     desc='작업이 처리하는 업무의 도메인. 값 목록은 공통코드 그룹 `OWNER_DOMAIN`(공통코드 `CMM_CODE_GROUP.OWNER_DOMAIN_CD`)을 재사용한다 (BT-9 A). 값 목록 CK를 함께 고친다. 화면에서 "주문 작업만 보기"에 쓴다.'),
+  cd('EXECUTION_MEANS_CD', '배치 실행 수단 코드', 'Batch Execution Means Code',
+     desc='DB 이벤트(MySQL Event Scheduler + 저장 프로시저) 또는 애플리케이션 배치 (선행 11-1 C, MY-12 A, BT-9 A). 잠금 방식이 다르다: 앱 배치는 이 행의 잠금 컬럼(BT-3 A), 이벤트는 `GET_LOCK`(BT-4 A).'),
+ ]),
+ ('운영 (사용·한도·담당)', [
+  yn('USE_YN', '배치 작업 사용 여부', 'Batch Job Use Yes or No', 'Y',
+     'N이면 정기 실행이 시작하자마자 건너뜀 `SKIPPED` 실행 행만 남기고 끝난다 (BT-10 A, BT-5 A). 예: 택배사 API 장애 동안 배송 추적 대사만 멈춤. 관리자 화면에서 고친다.'),
+  ('USE_STATUS_CHANGED_AT', '배치 작업 사용 상태 변경 일시', 'Batch Job Use Status Changed At', TS, 'Y', '', '',
+   '사용 여부가 실제로 바뀐 시각 (BT-10 A). 시드 행은 NULL.'),
+  ('STOP_REASON_CN', '배치 작업 사용 중지 사유', 'Batch Job Stop Reason Content', 'VARCHAR(500)', 'Y', '', 'CK (테이블 수준)',
+   '`USE_YN = N`이면 필수, Y면 NULL (CHECK, BT-10 A). 예: 택배사 API 점검 12-05 09:00~18:00.'),
+  ('EXECUTION_LIMIT_MINUTE_CNT', '실행 한도 시간 (분)', 'Execution Limit Minute Count', 'INT', 'N', '', 'CK (1 이상)',
+   '시작 뒤 이 시간이 지나도 끝나지 않으면 감시가 담당자에게 알린다 (BT-10 A, BT-16 A). 작업마다 걸리는 시간이 달라 작업 행에 둔다. 예: 결제 만료 10분, 재고 대사 60분.'),
+  ('NO_PROGRESS_LIMIT_MINUTE_CNT', '진행 없음 한도 시간 (분)', 'No Progress Limit Minute Count', 'INT', 'N', '', 'CK (1 이상)',
+   '실행 중인데 마지막 진행 일시 뒤 이 시간이 지나면 죽은 실행으로 본다 (BT-10 A, BT-17 A). 앱 배치의 잠금 만료 일시도 진행을 갱신할 때 지금 + 이 시간으로 늘린다 (BT-3 A).'),
+  fk('RESPONSIBLE_ADMIN_USER_ID', '배치 담당 관리자 식별 번호', 'Batch Responsible Administrator Identifier', 'ADM_USER', 'Y',
+     desc='실패·감시 알림을 받는 관리자 (BT-10 A, BT-16 A). NULL이면 배치 운영 역할을 가진 관리자 전체에 알린다. FK 제약은 관리자 테이블을 만든 뒤 별도 Flyway 파일에서 건다 (구현결정 IM-8 A).'),
+ ]),
+ ('실행 기준', [
+  ('SCHEDULE_DESC', '실행 주기 설명', 'Execution Schedule Description', 'VARCHAR(67)', 'N', '', '',
+   '표시용. 일정의 원천은 애플리케이션 설정과 이벤트 정의이고 DB 값으로 실행하지 않는다 (BT-11 A). 예: 매일 02:00, 5분마다.'),
+  ('EXPECTED_INTERVAL_MINUTE_CNT', '기대 실행 간격 (분)', 'Expected Execution Interval Minute Count', 'INT', 'N', '', 'CK (1 이상)',
+   '빠진 실행 감시용 (BT-11 A, BT-16 A): 마지막 시작 일시 + 이 간격 + 감시 여유(정책값) < 지금이면 알린다. 예: 매일 1,440, 5분마다 5, 매월 44,640(31일).'),
+  yn('ONCE_PER_BASE_DATE_YN', '기준 일자당 한 번만 실행 여부', 'Once per Base Date Yes or No', 'N',
+     'Y이면 같은 기준 일자로 실행 중·성공·일부 실패 행이 하나만 있을 수 있다 (실행 이력 함수 UK, BT-14 A). 실행 행에 사본을 둔다. 예: 재고 일 스냅샷, 월 마감, 개인정보 파기.'),
+  ('AUTO_RETRY_CNT', '자동 재시도 횟수', 'Automatic Retry Count', 'INT', 'N', '0', 'CK (0~10)',
+   '실패하면 사람 없이 다시 돌리는 횟수 (BT-15 A). 이벤트 작업과 짧은 주기 작업은 0. 예: PG 대사 3.'),
+  ('AUTO_RETRY_INTERVAL_MINUTE_CNT', '자동 재시도 간격 (분)', 'Automatic Retry Interval Minute Count', 'INT', 'Y', '', 'CK (테이블 수준)',
+   '재시도 횟수가 1 이상이면 필수(1 이상), 0이면 NULL (CHECK, BT-15 A). 예: 10.'),
+  ('RUN_RETENTION_MONTH_CNT', '실행 이력 보관 개월 수', 'Run History Retention Month Count', 'INT', 'Y', '', 'CK (1 이상)',
+   'NULL이면 정책값 `DEFAULT_RUN_RETENTION_PERIOD`(12개월). 개인정보 파기·파티션 정리 작업은 시드에서 60 [확인 필요: 법무, 파기 기록 보관 기간] (BT-23 A). '
+   '월 정리 작업이 시작 일시 + 이 기간이 지난 실행 행을 지운다.'),
+ ]),
+ ('동시 실행 잠금 (앱 배치)', [
+  ('LOCK_EXPIRES_AT', '배치 잠금 만료 일시', 'Batch Lock Expires At', TS, 'Y', '', 'CK (테이블 수준)',
+   '앱 배치가 시작할 때 `UPDATE … WHERE JOB_CD = ? AND (LOCK_EXPIRES_AT IS NULL OR LOCK_EXPIRES_AT < NOW(6))`로 잡는다(1행이면 시작, BT-3 A). '
+   '진행을 갱신할 때 지금 + 진행 없음 한도로 늘리고, 끝나면 잠금 컬럼 3개를 함께 비운다. 이벤트 작업은 쓰지 않는다(`GET_LOCK`, BT-4 A). 세 잠금 컬럼은 함께 NULL / NOT NULL (CHECK).'),
+  ('LOCK_OWNER_INSTANCE_NM', '배치 잠금 보유 인스턴스 이름', 'Batch Lock Owner Instance Name', 'VARCHAR(100)', 'Y', '', '',
+   '잠금을 잡은 애플리케이션 서버 인스턴스 이름. 예: `app-batch-1`.'),
+  ('CURRENT_BATCH_RUN_ID', '현재 실행 식별 번호', 'Current Batch Run Identifier', ID, 'Y', '', '값 참조 (FK 없음)',
+   '잠금을 잡은 실행. 다음 실행이 만료된 잠금을 잡을 때 이 실행이 아직 실행 중이면 중단 `ABORTED`로 바꾼 뒤 시작한다 (BT-17 A). '
+   '실행 이력과 서로 가리키는 순환 FK를 피하려고 값으로만 둔다 (실행 행은 작업 행 뒤에 만들어짐).'),
+ ]),
+ ('감시 알림', [
+  ('LAST_ALERTED_AT', '마지막 감시 알림 일시', 'Last Monitor Alerted At', TS, 'Y', '', 'CK (테이블 수준)',
+   '감시 작업 `BATCH_MONITOR`가 이 작업 문제로 알림(NTF)을 넘긴 마지막 시각 (BT-16 A). 같은 사유를 다시 알리는 간격은 정책값. 알림 사유와 함께 NULL / NOT NULL (CHECK).'),
+  cd('LAST_ALERT_REASON_CD', '마지막 감시 알림 사유 코드', 'Last Monitor Alert Reason Code', 'Y',
+     '멈춘 실행, 빠진 실행, 연속 실패 (BT-16 A). 감시 결과 테이블은 두지 않는다(감시 이력은 알림 발송 이력).', n=30),
+ ]),
+ ],
+ idx=['UK `UK_BAT_JOB_JOB_CD` (`JOB_CD`) (재사용 금지, BT-9 A)',
+      'IX `IX_BAT_JOB_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`, FK)',
+      'IX `IX_BAT_JOB_OWNER_DOMAIN_CD` (`OWNER_DOMAIN_CD`) (도메인별 작업 목록 화면)'],
+ check=['`USE_YN = \'N\'`이면 `STOP_REASON_CN IS NOT NULL`, `USE_YN = \'Y\'`이면 `STOP_REASON_CN IS NULL` (BT-10 A)',
+        '`AUTO_RETRY_CNT = 0`이면 `AUTO_RETRY_INTERVAL_MINUTE_CNT IS NULL`, 1 이상이면 `AUTO_RETRY_INTERVAL_MINUTE_CNT IS NOT NULL AND AUTO_RETRY_INTERVAL_MINUTE_CNT >= 1` (BT-15 A, NULL이면 막음)',
+        '잠금 3개(`LOCK_EXPIRES_AT`, `LOCK_OWNER_INSTANCE_NM`, `CURRENT_BATCH_RUN_ID`)는 모두 NULL이거나 모두 NOT NULL (BT-3 A)',
+        '`EXECUTION_MEANS_CD = \'DB_EVENT\'`이면 잠금 3개가 NULL (이벤트는 `GET_LOCK`, BT-4 A)',
+        '`LAST_ALERTED_AT`과 `LAST_ALERT_REASON_CD`는 함께 NULL / NOT NULL (BT-16 A)'])
+
+# =========================================================== 2. 배치 실행 이력
+table(t='BAT_RUN', ko='배치 실행 이력', en='Batch Run',
+ desc='배치가 한 번 돌 때마다 1행 (BT-1 A). 애플리케이션 배치와 DB 이벤트가 같은 테이블에 남긴다 (선행 11-2 A). 처리 건별 행·청크 행은 두지 않고 건수와 실패 건 키(최대 정책값 100개)만 둔다. '
+      '재처리는 업무 테이블의 조건부 UPDATE가 같은 결과를 내므로 같은 작업을 다시 돌린다. 재실행은 새 행이고 원래 실행을 같은 작업 안에서 가리킨다 (BT-13 A). '
+      '다른 도메인(주문·배송 상태 이력 `BATCH_RUN_ID`, 재고 대사 실행, 회원 위시리스트 예측)은 이 PK를 FK 없이 값으로 가리킨다 (BT-21 A). '
+      '예: 결제 만료 실행 812 — 12-05 02:00 정기 시작, 대상 120, 성공 118, 실패 2, 일부 실패.',
+ basis='선행 11-2 A, MY-7 A, MY-12 A, BT-1 A, BT-5 A~BT-8 A, BT-13 A~BT-15 A, BT-17 A~BT-23 A',
+ pk='대리 PK `BATCH_RUN_ID` `AUTO_INCREMENT` (BT-20 A). 다른 도메인 값 참조 이름과 같다(`BATCH_RUN_ID`, 회원 `PREDICTION_BATCH_RUN_ID`). 재고 `BATCH_EXECUTION_ID`는 재고를 다시 열 때 맞춘다',
+ delete='월 정리 작업 `BATCH_RUN_PURGE`가 시작 일시 + 작업의 보관 개월(NULL이면 정책값 12개월)이 지난 행을 나눠서 DELETE한다. 지울 행을 원래 실행으로 가리키는 재실행 행도 함께 지운다(같은 작업이라 보관 기간이 같음, BT-23 A)',
+ part='없음 (재실행 자기 FK를 받으므로 파티션을 둘 수 없음, MY-7 A, BT-23 A). 하루 약 1,500행, 1년 약 55만 행',
+ keep='시작 일시 + 작업의 보관 개월 (기본 12개월, 파기·파티션 작업 60개월 [확인 필요: 법무])',
+ cols=[
+ ('식별', [
+  ('BATCH_RUN_ID', '배치 실행 고유 식별 번호', 'Batch Run Unique Identifier', ID, 'N', '', 'PK',
+   '다른 도메인이 값으로 가리킨다 (BT-21 A). 매일 검증은 보관 기간 안의 실행만 "가리킨 실행이 있는지" 대조한다.'),
+  fk('BATCH_JOB_ID', '배치 작업 식별 번호', 'Batch Job Identifier', 'BAT_JOB', desc='어느 작업의 실행인지. 작업 행이 없으면 실행을 시작할 수 없다 (BT-2 A).'),
+ ]),
+ ('상태', [
+  cd('BATCH_RUN_STATUS_CD', '배치 실행 상태 코드', 'Batch Run Status Code',
+     desc='실행 중, 성공, 일부 실패, 실패, 중단, 건너뜀 (BT-5 A). 상태 전이는 UPDATE 조건에 이전 상태(`RUNNING`)를 넣어 막는다(0행이면 거절). 끝난 행은 다시 바꾸지 않는다(재처리는 재실행 새 행).'),
+  ('STARTED_AT', '배치 실행 시작 일시', 'Batch Run Started At', TS, 'N', NOW, '',
+   '시작 행 INSERT 시각. 실행 기록은 업무 트랜잭션 밖에서 먼저 커밋한다 (BT-18 A). 보관 기간 계산의 기준.'),
+  ('ENDED_AT', '배치 실행 종료 일시', 'Batch Run Ended At', TS, 'Y', '', 'CK (테이블 수준)',
+   '실행 중이면 NULL, 나머지 상태면 NOT NULL (CHECK, BT-5 A). 건너뜀 행은 시작과 같은 시각.'),
+  ('LAST_PROGRESS_AT', '배치 마지막 진행 일시', 'Batch Last Progress At', TS, 'N', NOW, '',
+   '앱 배치는 묶음(청크)마다, 이벤트는 공통 프로시저 `BAT_RUN_PROGRESS`가 갱신한다 (BT-8 A, BT-18 A). 실행 중인데 이 값 + 진행 없음 한도 < 지금이면 죽은 실행이다 (BT-17 A).'),
+ ]),
+ ('실행 계기', [
+  cd('EXECUTION_TRIGGER_CD', '배치 실행 계기 코드', 'Batch Execution Trigger Code',
+     desc='정기, 수동, 재실행 (BT-7 A). 자동 재시도도 재실행이다 (BT-15 A).'),
+  fk('EXECUTED_BY_ADMIN_USER_ID', '배치 실행 관리자 식별 번호', 'Batch Executed By Administrator Identifier', 'ADM_USER', 'Y',
+     extra='CK (테이블 수준)', desc='수동이면 필수, 정기면 NULL, 재실행은 운영자 재실행이면 값·자동 재시도면 NULL (CHECK, BT-7 A를 BT-15 A가 고침). FK 제약은 관리자 테이블 뒤 별도 Flyway 파일 (IM-8 A).'),
+  ('RERUN_OF_BATCH_RUN_ID', '재실행 원래 실행 식별 번호', 'Rerun of Batch Run Identifier', ID, 'Y', '', '복합 FK → 같은 테이블 UK (`BATCH_RUN_ID`, `BATCH_JOB_ID`), CK (테이블 수준)',
+   '재실행이 메우는 원래 실행 (BT-13 A). 복합 자기 FK (`RERUN_OF_BATCH_RUN_ID`, `BATCH_JOB_ID`) → UK (`BATCH_RUN_ID`, `BATCH_JOB_ID`)라 다른 작업의 실행을 가리킬 수 없다. '
+   '계기가 재실행이면 NOT NULL, 아니면 NULL (CHECK). 자기 자신을 가리키지 않는 것은 애플리케이션 검사 + 매일 검증(자기 `AUTO_INCREMENT` 컬럼은 CHECK에 못 씀). 원래 행은 고치지 않는다.'),
+  ('ATTEMPT_SN', '배치 실행 시도 차수', 'Batch Run Attempt Sequence Number', 'INT', 'N', '1', 'CK (테이블 수준)',
+   '첫 실행 1, 재실행은 원래 실행의 차수 + 1 (BT-15 A). 원래 실행이 없으면 1, 있으면 2 이상 (CHECK). 자동 재시도는 작업의 재시도 횟수 + 1까지.'),
+  ('BASE_DT', '배치 처리 기준 일자', 'Batch Processing Base Date', 'DATE', 'Y', '', '',
+   '날짜 단위 작업만 채운다 (BT-7 A). 예: 재고 일 스냅샷 2026-12-04, 월 작업은 그 달 1일. 하루 한 번 UK(BT-14 A)의 키.'),
+  ('PARAMETER_JSON', '배치 실행 파라미터', 'Batch Run Parameter JSON', 'JSON', 'Y', '', '',
+   '창고·범위 등 실행 조건 (BT-7 A). 예: `{"warehouse":"ICH01"}`. 개인정보를 넣지 않는다.'),
+  yn('ONCE_PER_BASE_DATE_YN', '기준 일자당 한 번만 실행 여부 사본', 'Once per Base Date Yes or No Copy', 'N',
+     '시작할 때 작업 행 값을 복사한다 (BT-14 A). 함수 UK가 다른 테이블 값을 쓸 수 없어 사본을 둔다. 작업 행 값이 나중에 바뀌어도 고치지 않는다.'),
+ ]),
+ ('처리 결과', [
+  cnt('TARGET_CNT', '처리 대상 건수', 'Target Count', '처리하려고 읽은 대상 수 (BT-6 A). 예: 120.'),
+  cnt('SUCCESS_CNT', '처리 성공 건수', 'Success Count', '예: 118.'),
+  cnt('FAILURE_CNT', '처리 실패 건수', 'Failure Count', '일부 실패면 1 이상 (CHECK, BT-5 A). 예: 2.'),
+  cnt('SKIP_CNT', '처리 건너뜀 건수', 'Skip Count', '이미 처리됐거나 조건부 UPDATE가 0행인 대상. 끝난 실행은 성공 + 실패 + 건너뜀 ≤ 대상 (CHECK, BT-6 A).'),
+  ('ERROR_SUMMARY_CN', '배치 오류 요약', 'Batch Error Summary Content', 'VARCHAR(1000)', 'Y', '', '',
+   '사람이 읽을 요약 (BT-6 A). 이벤트는 `GET DIAGNOSTICS`로 받은 오류 번호·문구 (BT-18 A). 죽은 실행 정리는 "진행 없음 한도 초과" (BT-17 A). 스택은 애플리케이션 로그에만 둔다. 예: 잠금 대기 시간 초과 2건.'),
+  ('FAILED_ITEM_JSON', '실패 건 목록', 'Failed Item JSON', 'JSON', 'Y', '', '',
+   '실패한 대상의 키와 오류 코드, 최대 정책값 `FAILED_ITEM_MAX_COUNT`(100)개 (BT-6 A). 예: `[{"key":"ORDER:5531","error":"LOCK_WAIT_TIMEOUT"}]`. '
+   '파티션 관리의 실패 테이블은 `TABLE:MBR_EXTERNAL_AUTHENTICATION_LOG` 형식 (BT-19 A). 개인정보를 넣지 않는다(키는 ID).'),
+  ('RESULT_SUMMARY_JSON', '배치 결과 요약', 'Batch Result Summary JSON', 'JSON', 'Y', '', '',
+   '작업별 추가 숫자 (BT-6 A). 예: 매일 검증 `{"checked":54000,"mismatch":3}`, 파티션 관리 테이블별 더한·지운 파티션과 지운 행 수 추정 (BT-19 A).'),
+ ]),
+ ('실행 환경', [
+  ('EXECUTION_SERVER_NM', '배치 실행 서버 이름', 'Batch Execution Server Name', 'VARCHAR(100)', 'N', '', '',
+   '앱 배치는 인스턴스 이름, 이벤트는 `DB_EVENT` (BT-8 A). 예: `app-batch-1`.'),
+  ('APPLICATION_VER', '애플리케이션 버전', 'Application Version', 'VARCHAR(50)', 'Y', '', '',
+   '앱 배치의 배포 버전 (BT-8 A). 이벤트는 NULL. 배포 뒤 생긴 실패를 추적한다. 예: `2026.12.05-1`.'),
+  ('LOG_TRACE_KEY_VAL', '로그 추적 키', 'Log Trace Key Value', 'VARCHAR(100)', 'Y', '', '',
+   '애플리케이션 로그에서 이 실행의 상세(스택)를 찾는 추적 값 (BT-6 A, BT-8 A). 이벤트는 NULL.'),
+ ]),
+ ],
+ idx=['UK `UK_BAT_RUN_BATCH_RUN_ID_BATCH_JOB_ID` (`BATCH_RUN_ID`, `BATCH_JOB_ID`) (재실행 복합 자기 FK 대상, BT-13 A)',
+      'FK `FK_BAT_RUN_RERUN_OF_BATCH_RUN_ID` (`RERUN_OF_BATCH_RUN_ID`, `BATCH_JOB_ID`) → `BAT_RUN` (`BATCH_RUN_ID`, `BATCH_JOB_ID`) (복합 자기 FK, 같은 작업만, BT-13 A)',
+      'IX `IX_BAT_RUN_RERUN_OF_BATCH_RUN_ID` (`RERUN_OF_BATCH_RUN_ID`, `BATCH_JOB_ID`) (FK)',
+      'UK `UK_BAT_RUN_ONCE_PER_BASE_DT` ((CASE WHEN `BATCH_RUN_STATUS_CD` IN (\'RUNNING\', \'SUCCEEDED\', \'PARTIAL_FAILED\') AND `BASE_DT` IS NOT NULL '
+      'AND `ONCE_PER_BASE_DATE_YN` = \'Y\' AND `EXECUTION_TRIGGER_CD` <> \'RERUN\' THEN `BATCH_JOB_ID` END), `BASE_DT`) (함수 UK, 기준 일자당 한 번만, 재실행은 앱 검사, BT-14 A)',
+      'IX `IX_BAT_RUN_BATCH_JOB_ID_STARTED_AT` (`BATCH_JOB_ID`, `STARTED_AT`) (FK, 작업별 최근 실행·빠진 실행·연속 실패 감시, BT-16 A)',
+      'IX `IX_BAT_RUN_STATUS_LAST_PROGRESS_AT` (`BATCH_RUN_STATUS_CD`, `LAST_PROGRESS_AT`) (멈춘 실행 감시, BT-16 A·BT-17 A)',
+      'IX `IX_BAT_RUN_STARTED_AT` (`STARTED_AT`) (보관 기간 정리, BT-23 A)',
+      'IX `IX_BAT_RUN_EXECUTED_BY_ADMIN_USER_ID` (`EXECUTED_BY_ADMIN_USER_ID`, FK)'],
+ check=['`BATCH_RUN_STATUS_CD = \'RUNNING\'`이면 `ENDED_AT IS NULL`, 그 밖의 상태면 `ENDED_AT IS NOT NULL` (BT-5 A)',
+        '`BATCH_RUN_STATUS_CD = \'PARTIAL_FAILED\'`이면 `FAILURE_CNT >= 1` (BT-5 A)',
+        '`BATCH_RUN_STATUS_CD <> \'RUNNING\'`이면 `SUCCESS_CNT + FAILURE_CNT + SKIP_CNT <= TARGET_CNT` (끝난 실행만, 실행 중 갱신을 막지 않음, BT-6 A)',
+        '`EXECUTION_TRIGGER_CD = \'RERUN\'`이면 `RERUN_OF_BATCH_RUN_ID IS NOT NULL`, 그 밖의 계기면 `RERUN_OF_BATCH_RUN_ID IS NULL` (BT-13 A)',
+        '`EXECUTION_TRIGGER_CD = \'MANUAL\'`이면 `EXECUTED_BY_ADMIN_USER_ID IS NOT NULL`, `\'SCHEDULED\'`이면 `EXECUTED_BY_ADMIN_USER_ID IS NULL`, `\'RERUN\'`은 둘 다 (BT-7 A, BT-15 A)',
+        '`RERUN_OF_BATCH_RUN_ID IS NULL`이면 `ATTEMPT_SN = 1`, NOT NULL이면 `ATTEMPT_SN >= 2` (BT-15 A)'])
+
+TABLE_GROUPS = [
+ ('배치 작업', ['BAT_JOB']),
+ ('배치 실행', ['BAT_RUN']),
+]
+
+def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
+
+# 공통코드 그룹 OWNER_DOMAIN 재사용 (BT-9 A): 값은 공통코드 단일 출처에서 읽는다.
+def _load_common():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common', 'data.py')
+    spec = importlib.util.spec_from_file_location('common_data_for_bat', p)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+_CMM = _load_common()
+
+CODES = {
+ 'OWNER_DOMAIN_CD': list(_CMM.CODES['OWNER_DOMAIN_CD']),
+ 'EXECUTION_MEANS_CD': vals(
+   ('DB_EVENT', 'DB 이벤트', 'Database Event', 'MySQL Event Scheduler + 저장 프로시저. DB만 쓰는 파기·정리·파티션·집계 (선행 11-1 C, MY-12 A). 잠금은 `GET_LOCK`'),
+   ('APPLICATION', '애플리케이션 배치', 'Application Batch', '복호화·외부 연동·여러 테이블 업무 로직. 잠금은 작업 행 조건부 UPDATE (BT-3 A)')),
+ 'LAST_ALERT_REASON_CD': vals(
+   ('STALLED_RUN', '멈춘 실행', 'Stalled Run', '실행 중인데 마지막 진행 + 진행 없음 한도 < 지금, 또는 시작 + 실행 한도 < 지금 (BT-16 A)'),
+   ('MISSED_RUN', '빠진 실행', 'Missed Run', '마지막 시작 + 기대 간격 + 감시 여유 < 지금. 건너뜀 행도 시작으로 본다 (BT-16 A)'),
+   ('CONSECUTIVE_FAILURE', '연속 실패', 'Consecutive Failure', '최근 실행이 정책값 횟수만큼 연속 실패·중단 (재시도까지 모두 실패, BT-15 A·BT-16 A)')),
+ 'BATCH_RUN_STATUS_CD': vals(
+   ('RUNNING', '실행 중', 'Running', '시작 행. 종료 일시 NULL (BT-5 A)'),
+   ('SUCCEEDED', '성공', 'Succeeded', '실패 0건으로 끝남'),
+   ('PARTIAL_FAILED', '일부 실패', 'Partially Failed', '끝났고 실패 1건 이상 (CHECK). 파티션 관리에서 한 테이블만 실패한 경우도 (BT-19 A)'),
+   ('FAILED', '실패', 'Failed', '오류로 멈춤. 이벤트는 오류 핸들러가 업무 변경을 되돌린 뒤 기록 (BT-18 A)'),
+   ('ABORTED', '중단', 'Aborted', '죽은 실행 정리(다음 실행·감시) 또는 운영자 중지 (BT-17 A)'),
+   ('SKIPPED', '건너뜀', 'Skipped', '작업 사용 중지(`USE_YN = N`)이거나 이벤트가 `GET_LOCK`을 못 잡음. 빠진 실행과 구분한다 (BT-4 A, BT-5 A)')),
+ 'EXECUTION_TRIGGER_CD': vals(
+   ('SCHEDULED', '정기', 'Scheduled', '앱 스케줄러·이벤트 일정으로 시작. 실행 관리자 NULL'),
+   ('MANUAL', '수동', 'Manual', '운영자가 관리자 화면에서 시작. 실행 관리자 필수 (BT-7 A)'),
+   ('RERUN', '재실행', 'Rerun', '실패·중단·일부 실패 실행을 다시 돌림. 원래 실행 필수, 자동 재시도면 관리자 NULL (BT-13 A, BT-15 A)')),
+}
+CODE_PHASE = {}
+
+# 배치 정책값 (공통코드 정책 그룹 `BATCH_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
+# (코드, 한글, 영문, 값, 단위, 근거, 설명)
+POLICY = [
+ ('FAILED_ITEM_MAX_COUNT', '실패 건 목록 최대 개수', 'Failed Item Max Count', '100', 'COUNT', 'BT-6 A', '실행 행 실패 건 JSON에 담는 최대 개수. 넘는 건은 애플리케이션 로그'),
+ ('CONSECUTIVE_FAILURE_ALERT_COUNT', '연속 실패 알림 기준 횟수', 'Consecutive Failure Alert Count', '', 'COUNT', 'BT-16 A', '이 횟수만큼 연속 실패하면 알림. [미정]'),
+ ('MISSED_RUN_MARGIN', '빠진 실행 감시 여유 시간', 'Missed Run Margin', '', 'MINUTE', 'BT-16 A', '마지막 시작 + 기대 간격 + 이 시간 < 지금이면 빠진 실행. [미정]'),
+ ('ALERT_REPEAT_INTERVAL', '같은 사유 재알림 간격', 'Alert Repeat Interval', '', 'MINUTE', 'BT-16 A', '작업 행의 마지막 알림 일시 + 이 시간 안에는 같은 사유로 다시 알리지 않음. [미정]'),
+ ('DEFAULT_RUN_RETENTION_PERIOD', '실행 이력 기본 보관 기간', 'Default Run Retention Period', '12', 'MONTH', 'BT-23 A', '작업 행 보관 개월 수가 NULL이면 이 값'),
+]
+
+CONFIRMED_GROUPS = set()
+CONFIRMED_TABLES = set()
+
+CONFIRM = [
+ ('테이블 이름', '2개 모두 후보 (`BAT_JOB`, `BAT_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
+ ('파기 기록 보관 기간', '개인정보 파기·파티션 정리 작업의 실행 이력을 60개월 두는 것은 법령 근거를 확인하지 않은 제안값이다 (BT-23 A [확인 필요: 법무]).', '`RUN_RETENTION_MONTH_CNT`'),
+ ('정책값', '연속 실패 알림 기준 횟수, 빠진 실행 감시 여유, 재알림 간격은 값을 정하지 않았다 (질문의 3회·60분은 예시). 출시 전에 정한다 (CM-26 A).', '`BATCH_POLICY`'),
+ ('1차 작업 목록', '정책명세 부록의 작업 코드·주기·기대 간격·한도 시간은 넘김 사항에서 모은 제안이다 (BT-12 A). 작업 행은 Flyway 시드로 넣으므로 구현 때 코드와 함께 확정한다. 차수 판단(1차 작업인지)도 Claude 판단이라 고칠 수 있다.', '`BAT_JOB` 시드'),
+ ('알림 넘김', '감시 결과는 알림(NTF)으로 담당 관리자에게 보낸다 (BT-16 A). 알림 채널·템플릿·발송 이력은 NTF 설계 때 정한다.', 'NTF 도메인'),
+ ('공통 프로시저', '이벤트용 공통 프로시저 3개(`BAT_RUN_START`, `BAT_RUN_PROGRESS`, `BAT_RUN_END`)와 오류 핸들러 SQL은 구현 단계 DDL 작업에서 만든다 (BT-18 A, BT-24 A).', '구현 단계'),
+]
+
+PHASE = {t['t']: '1차' for t in T}
+PHASE_COL = {}
+
+# 1차 작업 목록 (BT-12 A, 정책명세 부록과 테스트 데이터 시드가 읽는다). 넘김 사항에서 모은 제안.
+# 다른 도메인 테스트 데이터가 이미 행위자 값으로 쓰는 이름(INV_SNAPSHOT, INV_RECON, INV_GRADE, PAY_RECON, PAY_METRIC, MBR_GRADE_BATCH, MBR_WITHDRAWAL_BATCH, DLV_REQUEST, ADM_INACTIVE_LOCK)은 그대로 작업 코드로 쓴다 (BT-22 A).
+# (작업 코드, 이름, 도메인, 실행 수단, 주기 설명, 기대 간격(분), 실행 한도(분), 진행 없음 한도(분), 한 번만, 재시도 횟수, 재시도 간격, 보관 개월, 근거)
+_D, _M = 'DB_EVENT', 'APPLICATION'
+JOBS = [
+ ('BATCH_MONITOR', '배치 감시', 'BAT', _M, '5분마다', 5, 3, 3, 'N', 0, None, None, 'BT-16 A'),
+ ('BATCH_RUN_PURGE', '배치 실행 이력 정리', 'BAT', _D, '매월 1일 04:00', 44640, 30, 10, 'Y', 0, None, None, 'BT-23 A'),
+ ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'BAT', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, 60, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A'),
+ ('CMM_CODE_DAILY_CHECK', '공통코드 매일 검증', 'CMM', _M, '매일 05:00', 1440, 30, 10, 'Y', 0, None, None, '공통코드 CM-8 A, CM-12 A, CM-14 A'),
+ ('MBR_GRADE_BATCH', '회원 등급 월 산정', 'MBR', _D, '매월 1일 03:00', 44640, 120, 10, 'Y', 0, None, None, '회원결정 14-1~14-4'),
+ ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B'),
+ ('MBR_PII_PURGE', '회원 개인정보 파기', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, 60, '선행 7, 11, 회원 C-89·C-93·C-96'),
+ ('PRD_PRICE_APPLY', '가격 행 반영·캐시 갱신', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-77 A, PC-285 A, PC-288 B, PC-290 A'),
+ ('PRD_PRICE_APPROVAL_EXPIRY', '가격 결재 기한 경과 정리', 'PRD', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '상품 PC-63 A, PC-293 A'),
+ ('PRD_DISPLAY_START', '상품 공개 시작', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-300 A, PC-304 A, PC-305 A, PC-308 A'),
+ ('PRD_DAILY_CHECK', '상품 매일 검증', 'PRD', _M, '매일 05:10', 1440, 60, 10, 'Y', 0, None, None, '상품 PC-118 A, PC-266 A, PC-297 A'),
+ ('ORD_PAYMENT_EXPIRY', '결제 기한 경과 주문 만료', 'ORD', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '주문 OC-70 A, OC-194 A, OC-285 A'),
+ ('ORD_AUTO_PURCHASE_CONFIRM', '자동 구매 확정', 'ORD', _M, '매일 02:00', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-194 A, OC-301 A, OC-309 A'),
+ ('ORD_GIFT_INPUT_EXPIRY', '선물 입력 기한 경과 처리', 'ORD', _M, '10분마다', 10, 10, 5, 'N', 0, None, None, '주문 OC-194 A'),
+ ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A'),
+ ('ORD_WRITTEN_NOTICE_RESEND', '서면 미교부 주문 다시 보내기', 'ORD', _M, '30분마다', 30, 10, 5, 'N', 0, None, None, '주문 OC-117 A, OC-118 A'),
+ ('ORD_REQUEST_IP_PURGE', '주문 요청 IP 3개월 지움', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, 60, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A'),
+ ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, 60, '주문 10-10 C, OC-254 A'),
+ ('ORD_DAILY_CHECK', '주문 매일 검증', 'ORD', _M, '매일 05:20', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-131 A, OC-253 A, OC-316 A'),
+ ('PAY_RECON', 'PG 대사', 'PAY', _M, '매일 04:00', 1440, 60, 10, 'Y', 3, 10, None, '결제 7-3 B'),
+ ('PAY_CANCEL_INQUIRY', '결과 불명 취소 조회·재시도', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-123 A, PYC-172 A'),
+ ('PAY_METRIC', 'PG 호출 5분 집계', 'PAY', _D, '5분마다', 5, 3, 3, 'N', 0, None, None, '결제 7-6 B, MY-12 A'),
+ ('PAY_WEBHOOK_INBOX_PURGE', '웹훅 수신함 1년 정리', 'PAY', _D, '매일 03:50', 1440, 30, 10, 'Y', 0, None, None, '결제 7-1 C, PYC-153 A'),
+ ('PAY_DAILY_CHECK', '결제 매일 검증', 'PAY', _M, '매일 05:30', 1440, 60, 10, 'Y', 0, None, None, '결제 PYC-89 A, PYC-160 A'),
+ ('DLV_REQUEST', '출고 요청 생성', 'DLV', _M, '5분마다', 5, 5, 3, 'N', 0, None, None, '배송 DC-65 C, DC-176 A, 주문 OC-239 A'),
+ ('DLV_CANCELED_REQUEST_PURGE', '출고 없이 취소된 출고 요청 5년 삭제', 'DLV', _D, '매일 04:10', 1440, 30, 10, 'Y', 0, None, None, '배송 DC-173 A'),
+ ('DLV_DAILY_CHECK', '배송 매일 검증', 'DLV', _M, '매일 05:40', 1440, 60, 10, 'Y', 0, None, None, '배송 DC-88 A, DC-174 A, DC-177 A'),
+ ('INV_SNAPSHOT', '재고 일 스냅샷', 'INV', _D, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '재고 IC-24 A, IC-61 A'),
+ ('INV_DAILY_CLOSING_CHECK', '재고 마감 직후 검사', 'INV', _M, '매일 00:40', 1440, 30, 10, 'Y', 0, None, None, '재고 8-3 A, IC-176 B, IC-298 B'),
+ ('INV_RECON', '재고 대사', 'INV', _M, '매일 01:00', 1440, 60, 10, 'Y', 2, 15, None, '재고 IC-50 A, IC-51 A, IC-337 A, IC-348 A'),
+ ('INV_GRADE', '재고 등급 월 산정', 'INV', _M, '매월 1일 02:30', 44640, 60, 10, 'Y', 0, None, None, '재고 IC-458 A, IC-469 A'),
+ ('INV_COMMITMENT_PURGE', '재고 확보 5년 삭제', 'INV', _D, '매일 04:20', 1440, 30, 10, 'Y', 0, None, None, '재고 IC-209 A, IC-403 A'),
+ ('ADM_INACTIVE_LOCK', '관리자 장기 미사용 잠금', 'ADM', _M, '매일 03:00', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-6 A'),
+ ('ADM_RETENTION_PURGE', '관리자 세션·부여 행·권한 이력 정리', 'ADM', _D, '매일 04:40', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-11 A, AD-14 A, AD-15 A, AD-20 A'),
+ ('ADM_RETIRED_PII_PURGE', '퇴사 관리자 연락처 파기', 'ADM', _D, '매일 03:35', 1440, 10, 5, 'Y', 0, None, 60, '관리자 AD-7 A'),
+]
+assert len({j[0] for j in JOBS}) == len(JOBS)
