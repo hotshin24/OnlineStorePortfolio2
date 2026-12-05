@@ -118,7 +118,7 @@ td.k { width: 18px; text-align: center; }
 <div class="map">
 <table>
 <tr><th style="width:16px">No</th><th style="width:62px">화면 요소</th><th>저장 위치 (주문 때 복사·기록)</th><th style="width:48px">근거</th></tr>
-<tr><td class="k">1</td><td>주문 상품 행</td><td><code>ORD_ORDER_ITEM</code> 1행 = SKU 1개. 상품명·컬러·사이즈·썸네일은 스냅샷 <code>STYLE_NM</code>, <code>COLOR_DISPLAY_NM</code>, <code>SIZE_NM</code>, <code>PRODUCT_IMAGE_URL</code>. 장바구니 행의 담은 경로 4개를 복사 <span class="p1n">1차:</span> 담은 경로 4개는 장바구니가 2차라 바로 구매 기본값.</td><td>4-2 A, 5-1 A, 5-3 A, OC-34</td></tr>
+<tr><td class="k">1</td><td>주문 상품 행</td><td><code>ORD_ORDER_ITEM</code> 1행 = SKU 1개. 상품명·컬러·사이즈·썸네일은 스냅샷 <code>STYLE_NM</code>, <code>COLOR_DISPLAY_NM</code>, <code>SIZE_NM</code>, <code>PRODUCT_IMAGE_URL</code>. 고시 버전 <code>DISPLAY_CONTENT_HIST_ID</code>. 장바구니 행의 담은 경로 4개를 복사 <span class="p1n">1차:</span> 담은 경로 4개는 장바구니가 2차라 바로 구매 기본값.</td><td>4-2 A, 5-1 A, 5-3 A, OC-34, OC-328 A</td></tr>
 <tr><td class="k">2</td><td>셋업 1벌 표시</td><td><code>SET_GROUP_SN</code> (상의·하의 같은 번호). 장바구니는 기억하지 않고 주문서에서 짝을 맞춤</td><td>OC-27 A, OC-33 A</td></tr>
 <tr><td class="k">3</td><td>정가 취소선·판매가</td><td><code>LIST_PRICE_AMT</code>, <code>SALE_PRICE_AMT</code>, <code>SKU_EXTRA_PRICE_AMT</code>, <code>UNIT_PRICE_AMT</code>, <code>PRICE_HIST_ID</code></td><td>5-2 C</td></tr>
 <tr><td class="k">4</td><td>예약판매 출고 예정</td><td><code>ORD_ORDER_ITEM_DETAIL</code>: <code>INITIAL_PROMISED_SUPPLY_DT</code>, <code>CURRENT_PROMISED_SUPPLY_DT</code>, <code>SUPPLY_ACTION_DUE_DT</code></td><td>8-4 A</td></tr>

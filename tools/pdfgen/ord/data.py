@@ -264,7 +264,7 @@ table(t='ORD_MEMBER_ORDER_DETAIL', ko='회원 주문 상세 (주문 당시 회�
  ]),
  ('등급 혜택 판정', [
   ('GRADE_DISCOUNT_RESULT_CD','등급 할인 판정 결과 코드','Grade Discount Decision Result Code','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)',
-   '주문 단위 판정 결과. 상품 쪽 등급 할인 제외 여부(`PRD_STYLE.GRADE_DISCOUNT_EXCLUDED_YN`)는 현재 값이라 당시 결과를 여기에 남긴다 (OC-266 A).'),
+   '주문 단위 판정 결과. 상품 쪽 등급 할인 제외 여부(상품 판매 상세 `PRD_STYLE_SALE_DETAIL.GRADE_DISCOUNT_EXCLUDED_YN`, 상품 PC-294 A, OC-329 A)는 현재 값이라 당시 결과를 여기에 남긴다 (OC-266 A).'),
   amt('GRADE_DISCOUNT_BASE_AMT','등급 할인 대상 상품 금액 합계','Grade Discount Base Amount',
       '등급 할인 제외 상품을 뺀 상품 금액 합계. 주문 등급 할인 합계 = 이 금액 × 할인율인지는 테이블이 달라 애플리케이션 검사와 매일 검증 배치로 본다 (OC-266 A, 6-10 A).', d='', ck='CK (>= 0), CK (테이블 수준)'),
   ('GRADE_POINT_RESULT_CD','등급 기본 적립 판정 결과 코드','Grade Base Point Decision Result Code','VARCHAR(30)','N','','CK (값 목록), CK (테이블 수준)',
@@ -454,7 +454,8 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ]),
  ('상품 참조', [
   fk('SKU_ID','주문 SKU 식별 번호','Ordered SKU Identifier','PRD_SKU','N','UK1','출고 요청 전에 가격이 같은 옵션으로만 바꿀 수 있다. 바꾸면 상품 스냅샷도 함께 바꾸고 바꾸기 전 값은 `ORD_ORDER_RECORD`에 남긴다. 가격이 다르거나 바꿀 SKU가 이미 이 주문에 있으면 부분 취소 뒤 새로 주문한다 (OC-21 A).'),
-  fk('STYLE_ID','주문 스타일 식별 번호','Ordered Style Identifier','PRD_STYLE','N','IX','리뷰·판매 집계용.'),
+  fk('STYLE_ID','주문 스타일 식별 번호','Ordered Style Identifier','PRD_STYLE','N','IX','리뷰·판매 집계용. '
+     '주문은 스타일 행과 판매 조건이 든 판매 상세 행(`PRD_STYLE_SALE_DETAIL`, 스타일과 1:1)을 같은 트랜잭션에서 PK로 일반 읽기로 함께 읽는다(잠금 없음, 판매 조건 변경과의 경합은 결제 요청 전 재확인이 잡음, 상품 PC-294 A, OC-329 A).'),
  ]),
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','','UK3, CK (1~99)','주문 뒤 바꾸지 않는다. 주문 상품 상세의 사본이 복합 FK로 이 값을 가리킨다 (OC-232 B, OC-243 A).'),
@@ -465,7 +466,8 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ('가격 스냅샷', [
   amt('LIST_PRICE_AMT','주문 당시 정가','List Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
   amt('SALE_PRICE_AMT','주문 당시 판매가','Sale Price at Order', ck='CK (>= 0, 10원 단위)', d=''),
-  amt('SKU_EXTRA_PRICE_AMT','주문 당시 SKU 추가 금액','SKU Extra Price at Order', ck='CK (>= 0, 10원 단위)'),
+  amt('SKU_EXTRA_PRICE_AMT','주문 당시 SKU 추가 금액','SKU Extra Price at Order',
+      '적용한 추가 금액 이력 행 ID는 두지 않는다. 가격 이력은 지우지 않고 같은 SKU·같은 시각의 유효 행은 하나라, 주문 일시로 그 SKU의 추가 금액 행을 조회해 대조한다(없으면 0, 상품 PC-144 A 때 외부 지적 검토, OC-334 A).', ck='CK (>= 0, 10원 단위)'),
   fk('PRICE_HIST_ID','적용 판매가 이력 행 식별 번호','Applied Sale Price History Identifier','PRD_PRICE_HIST','N','','가격 이력은 삭제하지 않는다 (5-2 C, 상품 PC-16 A). 같은 스타일·컬러의 그 시각 유효한 판매가 행인지는 테이블 간 조건으로 검사한다 (OC-303 A).'),
   amt('UNIT_PRICE_AMT','주문 단가','Order Unit Price','판매가 + SKU 추가 금액.', d='', ck='CK (테이블 수준)'),
  ]),
@@ -481,18 +483,21 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ('상품 스냅샷', [
   ('STYLE_NO','주문 당시 품번','Style Number at Order','VARCHAR(30)','N','','',''),
   ('STYLE_NM','주문 당시 상품명','Product Name at Order','VARCHAR(67)','N','','',''),
-  ('BRAND_NM','주문 당시 브랜드명','Brand Name at Order','VARCHAR(34)','N','','',''),
-  ('COLOR_CD','주문 당시 컬러 코드','Color Code at Order','VARCHAR(20)','N','','',''),
+  ('BRAND_NM','주문 당시 브랜드명','Brand Name at Order','VARCHAR(34)','N','','','스타일이 가리키는 브랜드 행의 정식 이름 `PRD_BRAND.BRAND_NM`을 복사한다. 라인 스타일이면 라인 이름이고(예: 모노웨이브 스튜디오), 짧은 이름은 쓰지 않는다. 상위 브랜드는 `STYLE_ID`로 찾는다 (상품 PC-222 A·PC-224 A, OC-331 A).'),
+  ('COLOR_CD','주문 당시 컬러 코드','Color Code at Order','VARCHAR(10)','N','','CK (테이블 수준)','상품 컬러 마스터 `PRD_COLOR.COLOR_CD`와 같은 형식(대문자·숫자 2~4자, 가상 컬러 `NONE` 포함)이다. `VARCHAR(20)`에서 줄임 (상품 PC-256 A, OC-330 A).'),
   ('COLOR_DISPLAY_NM','주문 당시 컬러 표시명','Color Display Name at Order','VARCHAR(34)','N','','',''),
   ('SIZE_CD','주문 당시 사이즈 코드','Size Code at Order','VARCHAR(20)','N','','',''),
   ('SIZE_NM','주문 당시 사이즈 표시명','Size Display Name at Order','VARCHAR(17)','N','','',''),
   ('SKU_CD','주문 당시 SKU 코드','SKU Code at Order','VARCHAR(40)','N','','',''),
   ('TAXATION_TYPE_CD','주문 당시 과세 구분 코드','Taxation Type Code at Order','VARCHAR(20)','N','','CK (값 목록)','상품 코드 그룹을 함께 쓴다.'),
   ('PRODUCT_IMAGE_URL','주문 당시 컬러 대표 이미지 경로','Color Representative Image Path at Order','VARCHAR(500)','Y','','','5-3 A. [확인 필요: 이미지 파일 보관 (상품 도메인)]'),
-  ('DISPLAY_CONTENT_HIST_ID','주문 당시 표시 내용 이력 식별 번호','Display Content History Identifier at Order',ID,'Y','','','상세 설명·고시 버전 (5-1 A, 상품 44 B). FK 없이 값만 저장한다. 표시 내용 이력은 표시 종료 6개월 뒤 매일 배치로 지워져(상품 PC-114 B) 그 뒤에는 가리키는 행이 없고, 계약 내용은 주문 상품 스냅샷에 남는다 (OC-7 A).'),
+  ('DISPLAY_CONTENT_HIST_ID','주문 당시 고시 버전 식별 번호','Item Notice Display Content History Identifier at Order',ID,'N','','',
+   '구매 당시 상품정보제공고시(`ITEM_NOTICE`) 버전 행 `PRD_DISPLAY_CONTENT_HIST.DISPLAY_CONTENT_HIST_ID`. 상세 문구·이미지 등 나머지 표시 내용은 주문 일시로 표시 내용 이력을 조회한다 (5-1 A, 상품 PC-196 A). '
+   '같은 스타일의 고시 버전 중 주문 일시에 유효한(시작 ≤ 주문 일시 < 종료) 행이어야 하고, 주문 생성·옵션 변경·결제 요청 전에 애플리케이션이 검사하고 매일 검증 배치가 찾는다. 진행 중 고시 버전이 없으면 주문을 거부하므로 NOT NULL이다 (상품 PC-274 A·PC-304 A, OC-328 A). '
+   'FK 없이 값만 저장한다(OC-7 A). 표시 내용 이력은 최소 보존 일시(`RETAIN_UNTIL_AT`, 상품 PC-204 A)가 지나면 지워져 그 뒤에는 가리키는 행이 없고, 계약 내용은 주문 상품 스냅샷에 남는다.'),
  ]),
  ('청약철회 제한 고지', [
-  ('WITHDRAWAL_RESTRICTION_CD','청약철회 제한 사유 코드','Withdrawal Restriction Reason Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','제한이 있는 상품만 (5-9 A, 상품 33 B). 상품 코드 그룹을 함께 쓴다.'),
+  ('WITHDRAWAL_RESTRICTION_CD','청약철회 제한 사유 코드','Withdrawal Restriction Reason Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','제한이 있는 상품만 (5-9 A, 상품 33 B). 상품 코드 그룹을 함께 쓴다. 원천은 상품 판매 상세 `PRD_STYLE_SALE_DETAIL`의 청약철회 제한 사유·문구다 (상품 PC-294 A, OC-329 A).'),
   ('WITHDRAWAL_RESTRICTION_NOTICE_CN','청약철회 제한 고지 문구 (주문 당시 전문)','Withdrawal Restriction Notice Content at Order','VARCHAR(667)','Y','','CK (테이블 수준)','전자상거래법 17조 6항.'),
  ]),
  ],
@@ -507,10 +512,16 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
        '① `SKU_ID`의 스타일 컬러의 스타일 = `STYLE_ID` ② `PRICE_HIST_ID` 행은 같은 스타일의 판매가 행(`PRICE_ROW_TYPE_CD` = `SALE_PRICE`, SKU 미지정)이고, 주문 일시에 SKU의 스타일 컬러로 지정된 판매가 행이 유효하면 반드시 그 행, 없을 때만 컬러 지정 없는 스타일 판매가 행 '
        '(상품 PC-65 A의 컬러 판매가 우선과 같은 규칙, OC-308 A. 검사와 매일 검증이 이 순서로 행을 직접 골라 ID와 금액을 비교한다) '
        '③ 주문 일시가 그 행의 적용 시작~종료 안 ④ `SALE_PRICE_AMT` = 그 행 판매가, `LIST_PRICE_AMT` = 같은 시각 유효한 정가 행, `SKU_EXTRA_PRICE_AMT` = 같은 시각 그 SKU의 추가 금액 행(없으면 0). '
-       '예: 블랙 M SKU에 네이비 컬러 특가 행을 붙이면 ②에서 거절. 블랙 특가 8만 원과 스타일 판매가 10만 원이 함께 유효한데 10만 원 행을 붙여도 거절 (OC-308 A)')],
+       '예: 블랙 M SKU에 네이비 컬러 특가 행을 붙이면 ②에서 거절. 블랙 특가 8만 원과 스타일 판매가 10만 원이 함께 유효한데 10만 원 행을 붙여도 거절 (OC-308 A)'),
+      ('테이블 간 조건 (OC-327 A, OC-333 A): 상품 판매 조건. 주문 생성·옵션 변경·결제 요청 전에 애플리케이션이 검사한다. '
+       '① 스타일 `FIRST_DISPLAYED_AT` NOT NULL(컬러 옵션이면 스타일 컬러 `FIRST_DISPLAYED_AT`도), 판매 상태, 판매·공개 기간 안 (상품 PC-304 A) '
+       '② 같은 SKU 수량 합 ≤ 스타일 1회 한도와 SKU 1회 한도 `PRD_SKU.PER_ORDER_LIMIT_QTY` 중 작은 값 (상품 PC-143 A) '
+       '③ 예약 판매면 컬러·SKU 신규 예약 접수 중지 `PREORDER_SUSPENDED_AT`가 둘 다 NULL (상품 PC-130 A, PC-141 A). '
+       '매일 검증 배치는 주문 일시가 그 스타일·컬러 최초 공개 일시보다 이른 주문 상품을 찾는다. 예: 공개 배치가 10:05에 커밋한 니트를 10:02에 URL로 주문하면 ①에서 거절')],
  check=['`UNIT_PRICE_AMT = SALE_PRICE_AMT + SKU_EXTRA_PRICE_AMT`, `SALE_PRICE_AMT <= LIST_PRICE_AMT` (5-2 C)',
         '`PRODUCT_AMT = UNIT_PRICE_AMT × ORDER_QTY`', '`ITEM_PAYMENT_AMT >= 0` (6-1 A. 결제 분담액 식은 테이블 간 조건, OC-231 A)',
         '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
+        "`COLOR_CD REGEXP '^[A-Z0-9]{2,4}$'` (`utf8mb4_bin`이라 대소문자를 구분, 상품 `PRD_COLOR` CHECK와 같음, OC-330 A)",
         '`EMPLOYEE_PURCHASE_MARKET_PRICE_AMT` NOT NULL이면 `EMPLOYEE_PURCHASE_MARKET_PRICE_AMT >= ITEM_PAYMENT_AMT` (OC-28 A)',
         '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)'])
 
@@ -564,10 +575,11 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
    '값 목록은 배송 그룹 `DELIVERY_SERVICE_TYPE`을 함께 쓰고, 약정 조건(주문 마감 시각, 약정 일수, 보상 방식)은 그 그룹의 `ATTR`에 있다. 1차 판매는 모두 일반이다 (OC-325 A).'),
   ('GUARANTEED_ARRIVAL_DT','약정 도착 일자 (도착 보장)','Guaranteed Arrival Date','DATE','Y','','CK (테이블 수준)',
    '도착 보장 주문 상품에 고객에게 약속한 도착 일자. 주문 때 그 당시 약정 조건으로 계산해 고정하고, 지연 보상의 근거다. 배송 출고 요청 `GUARANTEED_ARRIVAL_DT`가 이 값을 복사한다. 도착 보장이면 NOT NULL, 일반이면 NULL (CK, OC-325 A).'),
-  ('INITIAL_PROMISED_SUPPLY_DT','최초 약정 공급 예정 일자 (예약 상품)','Initial Promised Supply Date','DATE','Y','','','예약 판매 상품만 (상품 PC-42 B).'),
+  ('INITIAL_PROMISED_SUPPLY_DT','최초 약정 공급 예정 일자 (예약 상품)','Initial Promised Supply Date','DATE','Y','','','예약 판매 상품만 (상품 PC-42 B). 주문 생성 때 고른 SKU에 출고 예정 일정이 있으면 SKU 값, 없으면 스타일 컬러 값의 범위 마지막 일자 `SHIPMENT_EXPECTED_END_DT`(NULL이면 시작 일자 `SHIPMENT_EXPECTED_DT`)를 넣고 바꾸지 않는다. '
+   '예: 네이비 "12-08 ~ 12-12 순차 출고"면 12-12, XXL만 SKU 예외 "12-15 ~ 12-19"면 12-19. 고지 범위 시작 일자는 표시 내용 이력 출고 예정 버전으로 본다 (상품 PC-44 A·PC-142 A·PC-194 A, OC-332 A).'),
   ('SUPPLY_ACTION_DUE_DT','공급 조치 기한 일자','Supply Action Due Date','DATE','Y','','IX','결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 `GIFT_SUPPLY_TERMS_CONFIRMED_AT`, OC-238 B). '
    '기한이 지났는데 다 출고되지 않은(주문 수량 − 취소 수량 − 출고 누계 > 0, 끝 상태 아님) 상품을 매일 찾고, 배송 출고 요청을 조인해 미출고 수량과 차단 사유를 함께 보인다. 출고 누계는 이 주문 상품을 가리키는 주문 원인 출고 요청 상품 `SHIPPED_QTY`의 합계이고 재발송 요청은 뺀다. 일부만 출고되어 `SHIPPED_AT`이 채워진 상품도 남은 수량이 있으면 찾는다 (OC-247 A, OC-257 A).'),
-  ('CURRENT_PROMISED_SUPPLY_DT','현재 약정 공급 예정 일자 (예약 상품)','Current Promised Supply Date','DATE','Y','','',''),
+  ('CURRENT_PROMISED_SUPPLY_DT','현재 약정 공급 예정 일자 (예약 상품)','Current Promised Supply Date','DATE','Y','','','주문 생성 때 최초 약정 공급 예정 일자와 같은 값을 넣고, 상품 출고 예정 일정이 바뀌면 같은 원천·규칙으로 이 값만 고친다(지연 통지는 공급 기한 조, OC-332 A).'),
   ('SUPPLY_DIFFICULTY_NOTIFIED_AT','공급 곤란 통지 일시','Supply Difficulty Notified At',TS,'Y','','','전자상거래법 15조 2항. 통지 발송은 `NTF`, 환급은 클레임. 결품 통지는 `NTF` 발송 결과가 돌아올 때 채운다 (OC-324 A).'),
   ('SUPPLY_DIFFICULTY_REASON_CD','공급 곤란 사유 코드','Supply Difficulty Reason Code','VARCHAR(30)','Y','','CK (값 목록)','배송의 결품을 받는 트랜잭션에서 채운다: 피킹·실사 부족·입고 무산은 `OUT_OF_STOCK`, 창고 이동 검수 양품 부족은 `QUALITY_ISSUE`. 같은 줄에 결품이 다시 오면 마지막 원인으로 덮어쓰고, 경위는 배송 결품 사유·결품 처리 키에서 본다 (OC-324 A).'),
   ('SHIPMENT_REQUESTED_AT','출고 요청 일시','Shipment Requested At',TS,'Y','','','창고에 넘긴 시각. 공급 조치의 기록 (1-5 A).'),
@@ -1070,8 +1082,9 @@ UNCONFIRMED_COLS = {('ORD_ORDER', 'HOLD_RELEASE_REASON_CD'), ('ORD_ORDER', 'HOLD
 # 확정 그룹 컬럼에 나중에 더한 코드 값: 값 행의 확정 칸만 비운다 (OC-267 A)
 UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENEFIT')}
 # 1차 확정(`ord/render.py`의 `P1_CONFIRMED`) 뒤 뜻이 넓어지거나 바뀐 1차 코드 값: 1차 자동 체크보다 앞서 확정 칸을 비운다 (OC-322 A, OC-324 A)
-P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM_DETAIL', 'DELIVERY_SERVICE_TYPE_CD'), ('ORD_ORDER_ITEM_DETAIL', 'GUARANTEED_ARRIVAL_DT')}  # OC-325 A: 1차 확정 뒤 더한 컬럼(값 행 포함)
-P1_UNCONFIRMED_X = {'OC-325 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시)
+P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM_DETAIL', 'DELIVERY_SERVICE_TYPE_CD'), ('ORD_ORDER_ITEM_DETAIL', 'GUARANTEED_ARRIVAL_DT'),
+                       ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_HIST_ID'), ('ORD_ORDER_ITEM', 'COLOR_CD')}  # OC-325 A: 1차 확정 뒤 더한 컬럼(값 행 포함)
+P1_UNCONFIRMED_X = {'OC-325 A', 'OC-327 A', 'OC-330 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시)
 P1_UNCONFIRMED_VALS = {('ORD_ORDER_ITEM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'OUT_OF_STOCK_CANCELED'),
                        ('ORD_ORDER_ITEM_DETAIL', 'SUPPLY_DIFFICULTY_REASON_CD', 'OUT_OF_STOCK'), ('ORD_ORDER_ITEM_DETAIL', 'SUPPLY_DIFFICULTY_REASON_CD', 'QUALITY_ISSUE')}
 
