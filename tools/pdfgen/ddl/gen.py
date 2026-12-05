@@ -120,7 +120,8 @@ class Gen:
             if binary_collation(name, typ): col += ' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin'
             g = next((p for p in parts if p.startswith('생성 컬럼')), None)
             if g:
-                ex = gen_expr(c)
+                # 대응 파일 GEN에 키가 있으면 그 식이 먼저다(설명의 식에 따옴표 없는 코드 값이 든 경우, 재고 RUN_OUTCOME_CD)
+                ex = None if (tn, name) in self.side[pre]['GEN'] else gen_expr(c)
                 if ex is None: ex = self.look(pre, 'GEN', (tn, name), str(desc)[:300])
                 col += f" GENERATED ALWAYS AS ({ex or 'NULL /* TODO */'}) {'STORED' if 'STORED' in g else 'VIRTUAL'}"
                 col += ' NOT NULL' if null == 'N' else ''
@@ -173,6 +174,16 @@ class Gen:
         merged = {}
         for ck, ex in cks: merged[ck] = f'({merged[ck]}) AND ({ex})' if ck in merged and merged[ck] != ex else ex  # 같은 이름은 AND로 합침
         for ck, ex in merged.items(): lines.append(f'  CONSTRAINT {ck} CHECK ({ex})')
+        # MySQL 8.4: 함수 인덱스 CASE 결과가 DEFAULT CURRENT_TIMESTAMP 시각 컬럼이면 INSERT에서 그 컬럼을 빼면 오류 3751.
+        # 그 컬럼을 `+ INTERVAL 0 SECOND`로 감싼다. 조회도 같은 식을 써야 인덱스를 탄다 (구현 결정 IM-15 A).
+        tsdef = [c[0] for c, _ in allc if str(c[5]).startswith('CURRENT_TIMESTAMP')]
+        for i, (kind, n, colsx) in enumerate(ks):
+            if 'CASE' not in colsx: continue
+            nx = colsx
+            for cn in tsdef: nx = re.sub(r'\b(THEN|ELSE)\s+' + cn + r'\b(?!\s*\+)', r'\1 ' + cn + ' + INTERVAL 0 SECOND', nx)
+            if nx != colsx:
+                ks[i] = (kind, n, nx)
+                notes.append(('APP', f'{n}: 시각 컬럼을 + INTERVAL 0 SECOND로 감쌈(MySQL 8.4 기본값 INSERT 오류 3751 회피). 조회도 같은 식을 써야 인덱스를 탐 (IM-15 A)'))
         for kind, n, colsx in ks:
             body = colsx if colsx.startswith('(') and kind != 'IX' and kind != 'UK' else colsx
             lines.append(f"  {'UNIQUE KEY' if kind == 'UK' else 'KEY'} {n} ({body})")
