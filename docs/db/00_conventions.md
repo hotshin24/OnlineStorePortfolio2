@@ -70,6 +70,9 @@
 | `COLOR` | `CLR` | `START` | `STRT` | `APPLY` | `APLY` |
 | `TYPE` | `TP` | `YEAR` | `YR` | `LOGIN` | `LGN` |
 | `NAME` | `NM` | `LAST` | `LST` | `FOUR` | `4` |
+| `NORMALIZED` | `NORM` | `FUNCTION` | `FUNC` | | |
+
+(`NORMALIZED`·`FUNCTION`은 2026-12-05 시스템 SY-1~SY-32 인덱스 때 더함.)
 
 | 구 (여러 단어 컬럼 이름) | 약어 |
 |---|---|
@@ -83,6 +86,8 @@
 | `DISPLAY_CONTENT_TYPE_CD` | `DCT_CD` (상품 PC-197 A, 2026-12-04) |
 | `CONTENT_VERSION_NO` | `CV_NO` (상품 PC-197 A, 2026-12-04) |
 | `DISPLAY_END_AT` | `DE_AT` (상품 PC-197 A, 2026-12-04) |
+| `VERIFICATION_PURPOSE_CD` | `VP_CD` (시스템 SY-17 A, 2026-12-05) |
+| `VERIFICATION_TARGET_TYPE_CD` | `VTT_CD` (시스템 SY-17 A, 2026-12-05) |
 
 ### 도메인 접두어 (19개)
 

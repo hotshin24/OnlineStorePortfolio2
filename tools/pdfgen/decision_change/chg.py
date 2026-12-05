@@ -310,3 +310,21 @@ for no, (title, rows) in SM.items():
     css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
     open(os.path.join(OUT, f'chgM{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (DB 전환)</title><style>{css}</style></head><body>{h}</body></html>')
 print('ok M')
+# 시스템 도메인 변경 안내 (2026-12-05 시스템 컬럼 검토 SY-1~SY-28). 원본(2cb6480)을 pdf2txt로 풀어 "결정 당시"를 옮겼다.
+# 6번은 그전 변경 안내(chgS06)가 있어 이 쪽(chgY06.html)을 그 앞에 붙인다.
+SY = {
+ '06': ('범용 테이블 채택', [
+   ('6-6 (범용 테이블의 대상 참조)', 'C. 대상별 FK 컬럼 여러 개 (`MEMBER_ID`, `STYLE_ID` 등 중 하나만 채움, CHECK). 적용 대상: 범용으로 남은 `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`. 새 대상이 생기면 FK 컬럼과 CHECK를 함께 추가', '[변경] 시스템 테이블(범용 상태 이력, 데이터 변경 로그, 관리자 작업 로그, 개인정보 접속 기록, 분리 보관 등)은 대상을 테이블 물리명 + 행 ID(값 참조)로 가리키고 FK는 걸지 않는다. 대상 테이블 이름은 공통코드 값으로 제한하고, 저장 때 앱이 대상 행을 확인하며 매일 검증 배치가 없는 대상을 찾는다. 대상이 수십 개라 FK 컬럼을 늘리는 안은 쓰지 않는다. 예외: 분리 보관의 정보주체 회원 `MEMBER_ID`는 FK.', 'SY-1 B, SY-4 A, SY-13 A'),
+ ]),
+}
+for no, (title, rows) in SY.items():
+    h = f'<h1>선행 결정 {int(no)}. {il(title)} — 변경 안내 (시스템 도메인)</h1>'
+    h += '<div class="meta">2026-12-05 시스템 컬럼 검토(SY-1~SY-28) 결정 반영 · 다음 쪽부터는 그전 변경 안내와 결정 당시 기록 그대로다 · 상세는 <code>docs/pdf/테이블_컬럼/시스템/시스템_컬럼검토_결정.pdf</code></div>'
+    h += '<div class="box">이 결정의 아래 항목은 시스템 컬럼 검토(SY-1~SY-28)에서 사용자가 골라 바뀌었다. 다음 쪽부터의 기록과 다르면 이 쪽이 우선한다.</div>'
+    h += '<table><tr><th>항목</th><th>결정 당시</th><th>변경 후</th><th>시스템 컬럼 검토 결정</th></tr>'
+    for a, bfr, aft, l in rows:
+        h += f'<tr><td class="d">{il(a)}</td><td>{il(bfr)}</td><td class="chosen-cell">{il(aft)}</td><td>{il(l)}</td></tr>'
+    h += '</table>'
+    css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
+    open(os.path.join(OUT, f'chgY{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (시스템)</title><style>{css}</style></head><body>{h}</body></html>')
+print('ok Y')

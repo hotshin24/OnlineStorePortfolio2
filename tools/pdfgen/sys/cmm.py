@@ -1,0 +1,177 @@
+# 시스템(SYS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-35, SY-33~SY-35는 2026-12-06).
+# 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품> <배송> <주문> <결제> <재고> <WMS> <공통 code_ids_cmm.json> <관리자 code_ids_adm.json>
+# <정의서 출력 폴더>에 cmm.html과 code_ids_sys.json을 쓴다. sys/render.py가 같은 폴더의 code_ids_sys.json을 읽는다.
+# 번호는 관리자 블록(그룹 1561~1580, 값 102461~102520) 다음 블록에서 받고 시작 번호를 고정한다(SY-26 A, 반영 때 다시 고른 A: 값 102521~).
+# 회원 그룹 재사용: 판매 채널 SALES_CHANNEL(1001), 운영체제 OPERATING_SYSTEM(1002), 개인정보 보유 사유 PII_RETENTION_REASON(1007)은 원래 번호.
+# 컬럼 없는 그룹: 데이터 변경 대상 DATA_CHANGE_TARGET과 기록 방식 DATA_CHANGE_RECORD_MODE(SY-6 A), 시스템 정책 SYSTEM_POLICY(CM-15 A 형식).
+import sys, os, re, html, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS
+OUT = sys.argv[1]
+J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[2:11]]
+MBR = J[0]
+OTHERS = [J[0]] + [j['groups'] for j in J[1:]]
+EXTRA = [{'gid': 0, 'codes': J[3]['pii_values']['codes']}, {'gid': 0, 'codes': J[4]['added_values']}, {'gid': 0, 'codes': J[8]['added_values']}]  # 주문·결제·관리자가 회원 그룹에 더한 값
+
+_by = {t['t']: t for t in T}
+ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
+def tphase(t): return PHASE.get(t, '2차')
+def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+USES = {}
+for t in ORDER:
+    for _g, cs in t['cols']:
+        for c in cs:
+            if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
+assert set(CODES) == set(USES), set(CODES) ^ set(USES)
+for c, g in REUSE.items():  # 재사용 값은 회원 그룹 값과 같아야 한다 (APP_OS_CD는 iOS·Android만)
+    assert all(v[0] in MBR[g]['codes'] for v in CODES[c]), (c, g)
+
+def vph(col, code):
+    ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
+    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+
+G = []  # (그룹 코드, 컬럼, 한글, 영문, 쓰는 곳, CHECK, 차수, 값)
+for col in USES:
+    if col in REUSE: continue
+    gc = GROUP_NAME.get(col, col[:-3])
+    uses = USES[col]
+    ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
+    if col == 'TARGET_TABLE_NM': ko, en = '범용 상태 이력 대상 테이블', 'Status History Target Table'
+    ck = 'Y' if any('CK' in c[6] for _, c in uses) else 'N'
+    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in uses) else '2차'
+    G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in uses), ck, ph, list(CODES[col])))
+# 컬럼 없는 그룹 (SY-6 A): 기록 방식, 데이터 변경 대상(코드 = 일련 키 DCT_0001, ATTR1 테이블, ATTR2 컬럼, ATTR3 기록 방식, ATTR4 차수)
+def _dct_phase(tn):  # 대상 테이블 차수
+    return {'MBR_MEMBER': '1차', 'MBR_MEMBER_DETAIL': '1차', 'PRD_SKU': '1차', 'INV_STOCK': '1차', 'CMM_CODE': '1차'}[tn]
+MODE_G = ('DATA_CHANGE_RECORD_MODE', None, '데이터 변경 기록 방식', 'Data Change Record Mode',
+          '`DATA_CHANGE_TARGET` 값 행의 `ATTR3_VAL` (컬럼 없음, SY-6 A)', 'N', '1차', [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(DATA_CHANGE_RECORD_MODE, 1)])
+DCT = [(f'DCT_{n:04d}', tn, cn, ko, en, mode, basis, _dct_phase(tn), n * 10) for n, (tn, cn, ko, en, mode, basis) in enumerate(DATA_CHANGE_TARGET, 1)]
+for r in DCT: assert len(r[0]) <= 50
+assert len({(r[1], r[2]) for r in DCT}) == len(DCT), '같은 (테이블, 컬럼)이 두 번'
+G.append(MODE_G)
+assert len({x[0] for x in G}) == len(G)
+_clash = ({x[0] for x in G} | {'DATA_CHANGE_TARGET', 'SYSTEM_POLICY'}) & set().union(*[set(o) for o in OTHERS])
+assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 이름을 준다)'
+ALL = [v for o in OTHERS for v in o.values()] + EXTRA
+MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
+# 시작 번호 고정: 관리자 값 자리(102520) 다음. 값 자리는 102680까지(20 단위 블록 8개).
+SYS_FIRST_G, SYS_FIRST_C = 1581, 102521
+SYS_LAST_C = 102680
+g, c = SYS_FIRST_G, SYS_FIRST_C
+G0, C0 = g, c
+GID, CODEID = {}, {}
+for x in G:
+    GID[x[0]] = g; g += 1
+    for v in x[7]:
+        if (x[0], v[0]) in LATE_VALS: continue
+        CODEID[(x[0], v[0])] = c; c += 1
+GID['DATA_CHANGE_TARGET'] = g; g += 1
+for r in DCT: CODEID[('DATA_CHANGE_TARGET', r[0])] = c; c += 1
+GID['SYSTEM_POLICY'] = g; g += 1
+for r in POLICY:
+    if ('SYSTEM_POLICY', r[0]) in LATE_VALS: continue
+    CODEID[('SYSTEM_POLICY', r[0])] = c; c += 1
+for k in LATE_VALS:  # 나중에 더한 값 (2026-12-06), 기존 번호 그대로
+    assert k not in CODEID, k
+    CODEID[k] = c; c += 1
+assert all(k in CODEID for k in LATE_VALS)
+assert c - 1 <= SYS_LAST_C, f'시스템 코드 값이 블록 값 자리({SYS_LAST_C})를 넘음'
+assert g - 1 <= 1620, '시스템 그룹 블록(1581~1620)을 넘음'
+LG, LC = g - 1, c - 1
+_og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
+_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= SYS_LAST_C)
+assert not _og and not _oc, f'다른 도메인 번호가 시스템 블록(그룹 {G0}~{LG}, 값 {C0}~{SYS_LAST_C})과 겹침: 그룹 {_og}, 값 {_oc}'
+
+COLMAP = {}
+for x in G:
+    if x[1]: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+for col, gname in REUSE.items(): COLMAP[col] = {v[0]: MBR[gname]['codes'][v[0]] for v in CODES[col]}
+assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
+
+def il(s):
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x.replace("_", "_<wbr>").replace(".", ".<wbr>")}</code>' if i % 2 else x for i, x in enumerate(p))
+    return re.sub(r'\[(확인 필요[^\]]*|제안[^\]]*|미정|가정|예)\]', r'<span class="warn">[\1]</span>', s)
+def ln(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">({il(en)})</span>'
+def pn(p): return html.escape(p).replace('_', '_<wbr>')
+def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
+CKS = '<td class="ck">☐</td><td class="memo"></td>'
+CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
+NV = LC - C0 + 1; NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
+CONFIRM = [
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인과 이름이 겹치는 4개는 이름을 바꿨다: 상태 이력 대상 `STATUS_HIST_TARGET`, 처리 결과 `PROCESS_RESULT`, 접속 실패 사유 `PII_ACCESS_FAILURE_REASON`, 인증번호 무효 사유 `VERIFICATION_INVALID_REASON`(생성기가 겹침을 검사).'),
+ ('재사용 그룹', '판매 채널(1001)·운영체제(1002)는 회원 그룹 번호 그대로 쓴다. 앱 운영체제는 운영체제 값 중 iOS·Android만 CHECK로 허용한다. 분리 보관의 개인정보 보유 사유는 회원 그룹 1007(주문·결제·관리자 값 포함)을 그대로 쓰고 새 값을 더하지 않았다.'),
+ ('데이터 변경 대상 키', f'`DATA_CHANGE_TARGET` 값 코드는 일련 키(`DCT_0001`~)이고 테이블·컬럼은 `ATTR1`·`ATTR2`다(공통코드 코드 값 50자, CM-4 A, 반영 때 다시 물은 질문 답 A). 지금 {len(DCT)}개이고 나머지 지정 항목은 각 도메인을 다시 열 때 더한다.'),
+ ('[제안] 값', '관리자 작업 유형, 조회 사유, 접속 실패 사유, 검색 화면 위치 값은 질문에서 값을 정하지 않아 제안으로 넣었다.'),
+ ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
+]
+body = ('<h1>공통코드 (CMM_CODE) — 시스템 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-35 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
+        '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
+        '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'
+        '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
+body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
+    f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
+body += '<h2 class="g t">1. 시스템 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+         f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 관리자 값 자리는 102520까지) 뒤 블록에서 번호를 받는다 (시작 번호 고정, SY-26 A).<br>'
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지).</div>')
+body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
+         + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
+         + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+def grow(gid, gc, ko, en, ck, ph, cols):
+    return (f'<tr><td class="n">{gid}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">SYS</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+            f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
+for gc, col, ko, en, cols, ck, ph, vals in G: body += grow(GID[gc], gc, ko, en, ck, ph, cols)
+body += grow(GID['DATA_CHANGE_TARGET'], 'DATA_CHANGE_TARGET', '데이터 변경 로그 대상 항목', 'Data Change Log Target Item', 'N', '1차', '컬럼 없음. `SYS_DATA_CHANGE_LOG`를 남길 (테이블, 컬럼) 목록 (SY-6 A). 3장')
+body += grow(GID['SYSTEM_POLICY'], 'SYSTEM_POLICY', '시스템 정책 기준값', 'System Policy Threshold', 'N', '1차', '컬럼 없음 (애플리케이션·배치 판단 로직, CM-15 A). 4장')
+for col, gname in REUSE.items():
+    body += (f'<tr><td class="n">{MBR[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>{il("회원 그룹 재사용")}</td><td class="ty">MBR</td><td class="n">Y</td><td class="n">{vph(col, CODES[col][0][0])}</td>'
+             f'<td>{il(", ".join(f"`{t}.{c[0]}`" for t, c in USES[col]) + " (원래 번호, 값은 회원 공통코드 PDF)")}</td><td class="n">Y</td>{CKS}</tr>')
+body += (f'<tr><td class="n">{MBR["PII_RETENTION_REASON"]["gid"]}</td><td class="p">{pn("PII_RETENTION_REASON")}</td><td>{il("회원 그룹 재사용 (참조)")}</td><td class="ty">MBR</td><td class="n">Y</td><td class="n">1차</td>'
+         f'<td>{il("`SYS_PII_ARCHIVE.PII_RETENTION_REASON_CD` (원래 번호, 새 값 없음)")}</td><td class="n">Y</td>{CKS}</tr>')
+body += '</table>'
+body += '<h2 class="g t">2. 코드 값 (CMM_CODE 행)</h2>'
+def vtable(gid, gc, ko, ck, col, rows):
+    s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
+    s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:19%"><col style="width:21%"><col style="width:31%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
+          + th('CODE_ID','코드 ID') + th('CODE_GROUP_ID','그룹 ID') + th('CODE_CD','코드 값') + th('CODE_NM','한글 이름 (영문 이름)') + th('CODE_DESC','설명')
+          + th('SORT_SN','정렬') + '<th>차수</th>' + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+    for cid, cd, k, e, d, sn, ph in rows:
+        s += (f'<tr><td class="n">{cid}</td><td class="n">{gid}</td><td class="p">{pn(cd)}</td><td>{ln(k, e)}</td><td>{il(d)}</td>'
+              f'<td class="n">{sn}</td><td class="n">{ph}</td><td class="n">Y</td>{CKS}</tr>')
+    return s + '</table></div>'
+for gc, col, ko, en, cols, ck, ph, vals in G:
+    body += vtable(GID[gc], gc, ko, ck, col, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3], v[4], vph(col, v[0]) if col else ph) for v in vals])
+body += '<h2 class="g t">3. 데이터 변경 로그 대상 항목 (SY-6 A)</h2>'
+body += ('<div class="box">· 코드 값은 일련 키다. 공통코드 코드 값이 50자라 (테이블.컬럼)을 그대로 넣을 수 없어(반영 때 다시 물은 질문 답 A), <code>ATTR1_VAL</code> 테이블, <code>ATTR2_VAL</code> 컬럼, <code>ATTR3_VAL</code> 기록 방식(<code>DATA_CHANGE_RECORD_MODE</code>), <code>ATTR4_VAL</code> 차수로 둔다. '
+         '앱은 (<code>ATTR1_VAL</code>, <code>ATTR2_VAL</code>)으로 찾고, 매일 검증 배치가 같은 (테이블, 컬럼)이 두 번 있는지와 그 컬럼이 실제로 있는지 본다.<br>'
+         '· Flyway 시드로 넣고 화면에서 고치지 않는다 (SY-6 A). 각 도메인 정의서의 그 컬럼 설명에도 "데이터 변경 로그 대상"을 적는다(도메인을 다시 열 때).<br>'
+         '· 지금은 각 도메인 원본이 컬럼 이름으로 적은 항목만 넣었다. 회원 26-1·상품 16 B의 나머지 지정 항목은 도메인을 다시 열 때 더한다.</div>')
+body += (f'<h3>CODE_GROUP_ID {GID["DATA_CHANGE_TARGET"]} · DATA_CHANGE_TARGET — 데이터 변경 로그 대상 항목 <span style="font-weight:400;color:#666">· CHECK N · 값 {len(DCT)}개</span></h3>'
+         '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:9%"><col style="width:17%"><col style="width:21%"><col style="width:6%"><col style="width:17%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
+         + th('CODE_ID','코드 ID') + th('CODE_CD','코드 값') + th('ATTR1_VAL','테이블') + th('ATTR2_VAL','컬럼') + th('ATTR3_VAL','기록 방식')
+         + th('CODE_NM','한글 이름 (근거)') + th('SORT_SN','정렬') + th('ATTR4_VAL','차수') + '<th>확정</th><th>메모</th></tr>')
+for cd, tn, cn, ko, en, mode, basis, ph, sn in DCT:
+    body += (f'<tr><td class="n">{CODEID[("DATA_CHANGE_TARGET", cd)]}</td><td class="p">{pn(cd)}</td><td class="p">{pn(tn)}</td><td class="p">{pn(cn)}</td><td class="n">{pn(mode)}</td>'
+             f'<td>{ln(ko, en)}<br>{il(basis)}</td><td class="n">{sn}</td><td class="n">{ph}</td>{CKS}</tr>')
+body += '</table>'
+body += '<h2 class="g t">4. 시스템 정책 그룹 (CM-15 A~CM-17 A, SY-26 A)</h2>'
+body += ('<div class="box">· 추가 속성은 다른 정책 그룹과 같다: <code>ATTR1_VAL</code> 정책값, <code>ATTR2_VAL</code> 단위(<code>POLICY_UNIT</code>), <code>ATTR3_VAL</code> 값 형식 (CM-17 A).<br>'
+         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). [예]는 질문에 예시로 나온 값이다. 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
+body += (f'<h3>CODE_GROUP_ID {GID["SYSTEM_POLICY"]} · SYSTEM_POLICY — 시스템 정책 기준값 <span style="font-weight:400;color:#666">· 소유 SYS · 값 {NPV}개 (그중 [미정] {NPU}개)</span></h3>'
+         '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:18%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:25%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
+         + th('CODE_ID','코드 ID') + th('CODE_CD','정책 키') + th('CODE_NM','한글 이름 (영문 이름)') + th('ATTR1_VAL','값') + th('ATTR2_VAL','단위') + th('ATTR3_VAL','형식')
+         + th('CODE_DESC','설명 (쓰는 테이블, 근거)') + th('SORT_SN','정렬') + '<th>차수</th><th>확정</th><th>메모</th></tr>')
+for n, (k, rko, ren, v, ex, u, ty, tb, basis, desc, ph) in enumerate(POLICY, 1):
+    vv = '[미정]' if v == '' else (v + (' [예]' if ex else ''))
+    body += (f'<tr><td class="n">{CODEID[("SYSTEM_POLICY", k)]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il(vv)}</td>'
+             f'<td class="n">{pn(u)}</td><td class="n">{pn(ty)}</td><td>{il(desc + f". 쓰는 곳: `{tb}` ({basis})")}</td><td class="n">{n * 10}</td><td class="n">{ph}</td>{CKS}</tr>')
+body += '</table>'
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 시스템 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+_grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}
+_grp['DATA_CHANGE_TARGET'] = {'gid': GID['DATA_CHANGE_TARGET'], 'codes': {r[0]: CODEID[('DATA_CHANGE_TARGET', r[0])] for r in DCT}}
+_grp['SYSTEM_POLICY'] = {'gid': GID['SYSTEM_POLICY'], 'codes': {r[0]: CODEID[('SYSTEM_POLICY', r[0])] for r in POLICY}}
+json.dump({'groups': _grp, 'col_codes': COLMAP}, open(os.path.join(OUT, 'code_ids_sys.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+print('groups', len(G) + 2, 'values', NV, 'dct', len(DCT), 'policy', NPV, 'undecided', NPU, 'gid', G0, LG, 'cid', C0, LC)

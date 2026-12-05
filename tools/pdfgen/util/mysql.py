@@ -43,9 +43,11 @@ ABBR = {
  'VENDOR': 'VND', 'SEGMENT': 'SEG', 'PRICE': 'PRC', 'CHANGE': 'CHG', 'REQUEST': 'REQ', 'STYLE': 'STY',
  'COLOR': 'CLR', 'START': 'STRT', 'APPLY': 'APLY', 'TYPE': 'TP', 'YEAR': 'YR', 'LOGIN': 'LGN',
  'NAME': 'NM', 'LAST': 'LST', 'FOUR': '4',
+    # 2026-12-05 시스템 SY-1~SY-32 인덱스 2개
+    'NORMALIZED': 'NORM', 'FUNCTION': 'FUNC',
 }
 # 단어 약어로도 넘으면 여러 단어 컬럼 이름 전체를 줄이는 구 약어 (먼저 적용)
-ABBR_PHRASE = {'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT',
+ABBR_PHRASE = {'VERIFICATION_PURPOSE_CD': 'VP_CD', 'VERIFICATION_TARGET_TYPE_CD': 'VTT_CD', 'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT',
                'ORDER_ITEM_STATUS_HIST_ID': 'OISH_ID', 'AUTO_CONFIRM_BASIS_STATUS_HIST_ID': 'ACB_SH_ID',  # 주문 OC-293 A (2026-12-04)
                'OUT_OF_STOCK_PROCESS_KEY_VAL': 'OOS_PROCESS_KEY_VAL',  # 결제 PYC-157 A
                'DISPLAY_CONTENT_TYPE_CD': 'DCT_CD', 'CONTENT_VERSION_NO': 'CV_NO', 'DISPLAY_END_AT': 'DE_AT'}  # 상품 PC-197 A (2026-12-04)  # 결제 PYC-157 A (2026-12-04)
@@ -134,7 +136,7 @@ def check_all():
     import importlib, os, sys
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     n = 0
-    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('WMS', 'wms'), ('공통', 'common'), ('관리자', 'adm'), ('배치', 'bat')):  # WMS는 2026-12-05 WC-1~WC-12, 공통코드는 CM-1~CM-25, 배치는 BT-1~BT-24
+    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('WMS', 'wms'), ('공통', 'common'), ('관리자', 'adm'), ('시스템', 'sys'), ('배치', 'bat')):  # WMS는 2026-12-05 WC-1~WC-12, 공통코드는 CM-1~CM-25, 배치는 BT-1~BT-24
         sys.path.insert(0, os.path.join(here, d)); sys.modules.pop('data', None)
         try:
             n += len(check_tables(dom, importlib.import_module('data').T))

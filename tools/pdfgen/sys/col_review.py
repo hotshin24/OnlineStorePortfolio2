@@ -1,0 +1,203 @@
+# 시스템(SYS) 컬럼 검토 결정 기록 (SY-n, 2026-12-05). common/col_review.py 방식.
+# 질문 원문은 줄이지 않고 orig/*.md(대화에서 낸 메시지 그대로)에 두고, 이 파일이 그 원문을 질문별로 나눠 결정 튜플을 만든다.
+#   orig/0_패턴검토.md: 패턴 검토 원문 (SY-1 경위에 붙임)
+#   orig/1_그룹1.md ~ 7_그룹7.md: SY-1~SY-26 결정 단계 질문 원문 (그룹마다 한 메시지)
+#   orig/9_겹침비교.md: 두 세션이 SYS 질문을 함께 낸 것을 비교한 메시지 (SY-27 경위에 붙임)
+#   orig/8_그룹8.md: SY-27·SY-28 질문 원문
+#   orig/10_법령대조.md: 시스템 법률 검토(법령 원문 대조) 결과와 SY-29~SY-32 질문 원문
+#   orig/11_화면점검.md: 시스템 관리자 화면 [확인 필요] 3곳 질문 원문 SY-33~SY-35 (2026-12-06)
+# 튜플: (번호, 제목, 대상, 경위(마크다운 원문), 선택지[(기호, 방식, 장점, 단점)], 추천, 이유, 선택, 답변, 반영)
+# 사용: python3 col_review.py <출력.html>  (render.py가 C를 읽어 범위 SY-1~SY-n을 표시한다)
+import sys, os, html, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
+ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
+                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_겹침비교.md'), (10, '10_법령대조.md'), (11, '11_화면점검.md')]}
+ANS = {1: 'b, a, a, a', 2: 'a, a, a, a', 3: 'a, a, a', 4: 'a, a, a, a', 5: 'a, a, a, a', 6: 'a, a, b', 7: 'a, a, a, a', 8: 'a, a', 10: 'a, a, a, a', 11: 'a, a, a'}
+TARGET = {
+ 'SY-1': '`SYS_STATUS_HIST` 대상 컬럼', 'SY-2': '`SYS_STATUS_HIST` 컬럼', 'SY-3': '`SYS_STATUS_HIST` FK·파티션·보관', 'SY-4': '공통코드 `STATUS_HIST_TARGET`',
+ 'SY-5': '`SYS_DATA_CHANGE_LOG`', 'SY-6': '공통코드 `DATA_CHANGE_TARGET`', 'SY-7': '`SYS_ADMIN_ACTION_LOG`', 'SY-8': '`SYS_DATA_CHANGE_LOG`, `SYS_ADMIN_ACTION_LOG` 파티션',
+ 'SY-9': '`SYS_PII_ACCESS_LOG`', 'SY-10': '`SYS_PII_ACCESS_LOG`, `SYS_PII_ACCESS_LOG_SUBJECT`', 'SY-11': '접속 기록 보관 기간',
+ 'SY-12': '`SYS_PII_ARCHIVE` 저장 모양', 'SY-13': '`SYS_PII_ARCHIVE` 참조·사유·해제', 'SY-14': '`SYS_RESERVED_KEY` 구조', 'SY-15': '`SYS_RESERVED_KEY` 원래 행·보관',
+ 'SY-16': '`SYS_VERIFICATION_CODE` 범위', 'SY-17': '`SYS_VERIFICATION_CODE` 코드·시도·만료', 'SY-18': '`SYS_VERIFICATION_CODE` 대상·대기값', 'SY-19': '`SYS_VERIFICATION_CODE` 삭제',
+ 'SY-20': '`SYS_EXTERNAL_VENDOR`', 'SY-21': '`SYS_BUSINESS_CALENDAR`', 'SY-22': '`SYS_APP_VERSION`', 'SY-23': '`SYS_SEARCH_KEYWORD_LOG`',
+ 'SY-24': '중복 요청 키 (선행 9)', 'SY-25': '13개 테이블 차수', 'SY-26': '생성기·공통코드 번호·넘김 사항', 'SY-27': '`SYS_IP_ACCESS_EXCEPTION` (새 테이블)', 'SY-28': '공통 요청 실패 로그',
+ 'SY-29': '`SYS_PII_ACCESS_LOG`, `SYS_PII_ACCESS_LOG_SUBJECT` 위조·변조 방지 (로그 4개)',
+ 'SY-30': '접속 기록 점검 주기, 정책값',
+ 'SY-31': '`SYS_SEARCH_KEYWORD_LOG.MEMBER_ID` 탈퇴 처리',
+ 'SY-32': '`SYS_BUSINESS_CALENDAR.BUSINESS_DAY_YN` 확인 사항',
+ 'SY-33': '`SYS_PII_ACCESS_LOG` 점검·로그 화면 조회',
+ 'SY-34': '`SYS_ADMIN_ACTION_LOG` 작업 유형 `PII_ACCESS_REVIEW`',
+ 'SY-35': '`SYSTEM_POLICY` 점검 기준 정책값 4개',
+}
+REF = {
+ 'SY-1': '`TARGET_TABLE_NM` + `TARGET_ID`(값 참조, FK 없음), IX (테이블, ID, 업무 발생 일시). 저장 때 앱 검사 + 매일 검증. 선행결정 6번 PDF에 변경 안내 쪽을 붙임(`decision_change/chg.py`).',
+ 'SY-2': '상태 컬럼 물리명, 이전(첫 행 NULL)·다음 상태, 사유 코드·상세, 업무 발생 일시, 출처 참조 값. 행위자는 시스템 컬럼. 상태·사유 값은 대상 그룹이 달라 CHECK 없이 앱 검사.',
+ 'SY-3': '파티션 없음, 상품 표시 내용 이력 `APPROVAL_STATUS_HIST_ID`가 FK로 가리킴(상품 넘김). 보관 기간은 `STATUS_HIST_TARGET` 값 행 `ATTR`, 일 배치가 나눠서 DELETE. 회원 대상은 탈퇴 확정 + 3년 [제안](정책값 `STATUS_HIST_MEMBER_RETENTION`).',
+ 'SY-4': '공통코드 그룹 `STATUS_HIST_TARGET`(이름이 겹치지 않게 컬럼명 대신 그룹 이름을 줌) 값 10개: 1차 7개(회원, 시즌, 스타일, 스타일 컬러, SKU, 표시 내용 이력, 입고 예정), 2차 3개(회원 자격, 사은품 현재고, 월 마감).',
+ 'SY-5': '저장 1번 = 1행, 바뀐 컬럼 JSON 배열(다값 인덱스), 이전·이후 값 JSON(변경 사실 항목은 키만 `null`), 변경 경로 코드(화면·배치·API), 관련 관리자 작업 로그 ID(값 참조), 사유.',
+ 'SY-6': '공통코드 그룹 `DATA_CHANGE_TARGET`과 기록 방식 그룹 `DATA_CHANGE_RECORD_MODE`. 반영 때 공통코드 코드 값이 50자(CM-4 A)라 "테이블.컬럼"을 넣을 수 없어 다시 물었고(답 A), 코드는 일련 키 `DCT_0001`~, `ATTR1` 테이블, `ATTR2` 컬럼, `ATTR3` 기록 방식, `ATTR4` 차수. 시드는 원본이 컬럼 이름으로 적은 12개.',
+ 'SY-7': '작업 1번 = 1행: 관리자 ID(값 참조), 작업 유형(값 [제안], CHECK 없음), 화면 기능 코드, 대상 테이블·ID, 사유 코드·상세, IP, 결과, 참고 JSON. 데이터 변경 로그가 작업 로그 ID를 값으로 가리킴.',
+ 'SY-8': '두 로그 모두 기록 일시 월 `RANGE COLUMNS` 파티션, PK (ID, 기록 일시), 받는 FK 없음, 3년 파티션 제거, Event Scheduler가 3개월 앞서 추가. 결제 PYC-146(마지막 작업 로그 ID)은 값 참조(결제 넘김).',
+ 'SY-9': '행위 1번 = 1행. 정보주체 유형·참조 값, 업무 유형 11개(조회~2차 인증 실패), 관리자 ID(로그인 실패면 NULL), 시도한 로그인 ID, 세션 ID, IP, 브라우저, 화면 기능, 사유 코드([제안] 8개)·상세, 결과·실패 사유([제안] 8개), 관련 작업 로그 ID. CHECK 5개.',
+ 'SY-10': '조건 원문·기준 시각·대상 수(대량 조회·다운로드면 필수 CHECK), 상세 테이블 `SYS_PII_ACCESS_LOG_SUBJECT` PK (접속 기록 ID, 회원 ID, 접속 일시), IX (회원 ID, 접속 일시), 같은 달 파티션, FK 없음.',
+ 'SY-11': '3년. 관리자 AD-18 A의 "SYS 접속기록 2년" 문장은 관리자 넘김으로 3년으로 고침(정책명세 넘김 사항). '
+          '[보완] 같은 날 법률 검토에서 위조·변조 방지(SY-29 A)와 점검 주기 근거(SY-30 A)를 더함.',
+ 'SY-12': '원래 행 1개 = 1행, 보관 원문 `ARCHIVED_PAYLOAD_ENC` `LONGBLOB`(JSON 암호화), 키 버전, JSON 구조 버전, 원래 테이블·행 ID, 보관 일시.',
+ 'SY-13': '원래 행은 값 참조, `MEMBER_ID` FK → `MBR_MEMBER`(비회원 NULL), IX (회원, 사유). 사유 6개(문의·미반환 예치금은 2차). 보유 공통 컬럼 4개. 휴면 해제는 같은 트랜잭션에서 되돌리고 행 삭제, 기한 지난 행은 일 배치 DELETE. 주문 넘김 "주문 대상 FK"는 값 참조.',
+ 'SY-14': '유형 코드 + 값 `VARCHAR(100)` BIN, UK (유형, 값), 접두어 범위 검색. 유형 11개: 질문 목록 8개 + 반영 때 창고 코드(WMS WC-1 A), 관리자 역할 코드(관리자 `ADM_ROLE` 삭제 문장), 외부 업체 코드(SY-20 A의 물리 삭제)를 더함.',
+ 'SY-15': '원래 테이블·행 ID·이동 사유(4개)·원래 행 생성 일시, 영구 보관.',
+ 'SY-16': '목적 5개(이메일 변경·관리자 로그인 1차, 1원 인증·선물·비회원 비밀번호 재설정 2차), 채널 3개(1원 입금 적요는 1원 인증만 CHECK). 만료·시도 한도는 정책값 `SYSTEM_POLICY`.',
+ 'SY-17': '`VERIFICATION_CODE_HASH` `BINARY(32)` HMAC + 해시 키 버전, 만료, 시도 한도 사본, 실패 횟수, 사용 일시, 무효 일시·사유(4개). 확인·다시 보내기는 조건부 UPDATE, 발송 수 제한은 행 수로 셈.',
+ 'SY-18': '대상 유형(회원·관리자·주문) + ID 값 참조, 수신처 해시·암호문, 대기값 암호문(이메일 변경이면 필수 CHECK).',
+ 'SY-19': '파티션·FK 없음, 끝난 뒤 정책값 일수(예 7일) 지나면 일 배치 DELETE, 보유 공통 컬럼 없음.',
+ 'SY-20': '업체 1곳 = 1행, `VENDOR_CD` UK·재사용 금지, 업체 유형 9개(반영 때 자동 입력 방지 `CAPTCHA`를 더함, 주문 OC-185 A, SY-27 메시지에서 알림), 사업자등록번호, 계약 기간, 담당 관리자 FK → `ADM_USER`, 사용 여부·중지 사유, 고객센터 전화, 메모. 비밀값 없음, 논리 삭제.',
+ 'SY-21': '자연 PK `CALENDAR_DT`, 법정 영업일·출고 작업일·택배 집화 Y/N, 휴일 이름·구분(6개). 해마다 Flyway, 1차. [확인 필요: 법무, 회사 휴무와 법정 영업일] '
+          '[변경] 같은 날 법률 검토 SY-32 A로 이 확인 사항을 닫음.',
+ 'SY-22': '운영체제마다 1행(회원 그룹 1002의 iOS·Android), 최신·권장·최소 지원 버전. 이력은 데이터 변경 로그. 2차.',
+ 'SY-23': '검색어 원문·정규화, 결과 건수, 필터 JSON, 판매 채널(1001)·운영체제(1002) 재사용, 화면 위치 코드([제안] 4개), 회원 ID 값 참조. 검색 일시 월 파티션, 1년 제거, 2차. '
+          '[보완] 같은 날 법률 검토 SY-31 A로 탈퇴 확정 뒤 일 배치가 그 회원의 `MEMBER_ID`를 NULL로 바꿈.',
+ 'SY-24': '테이블 없음. 정책명세에 선행 9를 각 도메인 업무 키 UK로 지키는 방법을 적음.',
+ 'SY-25': '1차 10개, 2차 2개. SY-27 A로 IP 예외(2차)를 더해 모두 13개.',
+ 'SY-26': '`tools/pdfgen/sys/`(data, render, cmm, col_review, erd_sys), `policy/sys_content.py`, 정책 그룹 `SYSTEM_POLICY`(SYS 생성기 안), 선행결정 6번 변경 안내, 다른 도메인 문장은 정책명세 넘김 사항. 번호: 관리자 세션이 값 102461~102520을 먼저 받아 102501과 겹치므로 반영 전에 다시 물었고(답 "A. 값 102521~ (추천)"), 그룹 1581~1602, 값 102521~102665(값 자리 102680, 그룹 자리 1620까지, 배치가 이 블록 뒤에서 받음).',
+ 'SY-27': '`SYS_IP_ACCESS_EXCEPTION`(2차): 기능 코드, IP/CIDR 원문, 시작·끝 주소 `VARBINARY(16)`, 사유, 적용 시작·종료(종료 필수), 등록 관리자 FK, 사용 여부, 논리 삭제. IP·대역 차단만 건너뛰고 주문별 잠금은 그대로, 즉시 해제는 짧은 기간 예외 행.',
+ 'SY-28': '테이블 없음. 정책명세에 "공통 요청 실패 로그는 두지 않는다"와 각 실패 기록 위치.',
+ 'SY-29': '앱 DB 계정은 접속 기록·대상 상세에 INSERT·SELECT만(UPDATE·DELETE 권한 없음), '
+          '3년 파티션 제거는 Event Scheduler 프로시저 정의자 계정만. 관리자 작업 로그·데이터 변경 로그도 같은 권한 규칙. '
+          '정의서 테이블 설명과 정책명세 "개인정보 접속 기록" 보관과 점검 조에 적음, 컬럼 그대로. DBA 계정 작업은 DB 접근제어 도구 기록(회원 C-238 A).',
+ 'SY-30': '정책값 `PII_ACCESS_LOG_REVIEW_CYCLE`(`SYSTEM_POLICY`, 1개월 [예], 값 번호 102666)을 더하고, '
+          '정책명세 문장을 "내부 관리계획이 정한 주기(정책값)로 점검하고, 다운로드는 사유를 확인한다 [8조 2항]"으로 고침. '
+          '회원 정책명세의 같은 근거는 회원을 다시 열 때(넘김).',
+ 'SY-31': '탈퇴 확정 뒤 일 배치가 그 회원의 검색어 로그 행 `MEMBER_ID`를 NULL로 바꿈(`IX (MEMBER_ID, SEARCHED_AT)` 사용), '
+          '검색어·건수는 남김. SY-23 A 보완. 회원 탈퇴 처리 목록과 배치 작업은 넘김.',
+ 'SY-32': '`BUSINESS_DAY_YN`의 [확인 필요: 법무]를 닫고 설명을 "회사 휴무를 영업일로 세면 기한이 짧아지는 쪽이라 '
+          '해석과 관계없이 법정 기한 안이다. 토요일·일요일·공휴일·대체공휴일(관공서 규정 3조)·노동절은 N"으로 고침. '
+          '`CONFIRM` "법정 영업일과 회사 휴무"와 정책명세 미정 항목을 뺌.',
+ 'SY-33': '접속 기록 점검 화면과 작업·변경 로그 화면의 조회도 접속 기록 1행: 목록은 대량 조회(`BULK_VIEW`, 조건 원문·기준 시각·건수), 상세는 조회(`VIEW`, 정보주체 회원). '
+          '컬럼·값 그대로. 접속 기록 테이블 설명, 정책명세 "개인정보 접속 기록" 보관과 점검 조 새 항, 화면 ①·② 표.',
+ 'SY-34': '관리자 작업 유형에 값 `PII_ACCESS_REVIEW`(접속 기록 점검 완료, 값 번호 102667, 기존 번호를 지키려고 늦은 값 목록 `LATE_VALS`), 대상 NULL, `REFERENCE_JSON`에 점검 기간·유형별 건수·조치 내용. '
+          '테이블 없음. 작업 로그 테이블 설명, 정책명세 새 항, 화면 ⑥.',
+ 'SY-35': '`SYSTEM_POLICY`에 업무 시작·종료 시각(`TIME`), 다량 다운로드 대상 수 기준(명, 단위 `PIECE`), 연속 로그인 실패 표시 기준(회) 4개, 값 [미정](102668~102671, `LATE_VALS`). '
+          '집계 테이블 없이 화면이 기존 인덱스로 셈. 정책값 20 → 24개, 정책명세 새 항, 화면 ④.',
+}
+def _sections(md):  # "### CM-n 제목" 단위로 나눔 (다음 ### 또는 --- 앞까지)
+    out = []
+    for m in re.finditer(r'^### (SY-\d+) ([^\n]+)\n(.*?)(?=^### |^---|\Z)', md, re.S | re.M):
+        out.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
+    return out
+def _opts(body):
+    rows = [l for l in body.split('\n') if l.startswith('| ')]
+    if not rows:  # 표 없는 확인 질문 (CM-30)
+        o = [(m.group(1), m.group(2).strip(), '', '') for m in re.finditer(r'^- \*\*([A-C]):\*\* (.+)$', body, re.M)]
+        assert o, body[:80]
+        return o
+    assert rows[0].startswith('| 기호') or rows[0].startswith('| | 방식') or rows[0].startswith('| 선택지'), body[:80]
+    o = []
+    for l in [r for r in rows[1:] if not re.match(r'^\|\s*-', r)]:
+        c = [x.strip() for x in l.strip().strip('|').split(' | ')]
+        assert len(c) == 4, l
+        o.append((c[0].strip('*'), c[1], c[2], c[3]))
+    return o
+def _rec(body):  # 추천 줄부터 끝까지 원문 (추천 아래 목록·확인 필요 줄 포함)
+    m = re.search(r'^\*\*추천:? ([A-C])\.\*\*(.*)\Z', body, re.M | re.S)
+    return m.group(1), m.group(2).strip()
+def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따로)
+    b = re.split(r'\n\| 기호|\n\| \| 방식|\n\| 선택지|\n- \*\*A:\*\*', body)[0].strip()
+    return b
+
+C = []
+_first = {}
+for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]:
+    md = ORIG[g]; secs = _sections(md); ans = [x.strip().upper() for x in ANS[g].split(',')]
+    assert len(secs) == len(ans), (g, len(secs), ans)
+    head = md.split('### SY-')[0].strip()
+    for k, ((no, ti, body), a) in enumerate(zip(secs, ans)):
+        rec, rs = _rec(body)
+        why = _why(body)
+        if k == 0:
+            pre = f'[그룹 {g} 질문 메시지 앞부분 원문]\n{head}\n\n[질문 원문]\n'
+            if g == 1:
+                pre = ('경위: 구현 전 점검 4번(설계 없는 공통·관리자·시스템·배치·알림 테이블)을 공통코드 → 관리자 다음으로 이어서, 사용자 지시 "다른 2개 계정에서 진행 중인거 체크하고 다음 진행"으로 시스템 패턴 검토(아래 원문) → "다음 진행" → 결정 단계 그룹 7개(SY-1~SY-26)로 질문. '
+                       '같은 시각 다른 계정도 시스템 질문(27개, 8개 그룹)을 내고 있었고, 그 계정은 그룹 5까지 답을 받은 뒤 멈췄다. 두 질문을 비교한 메시지(SY-27 경위)에 사용자가 "A. 이 세션 SY-1~SY-26으로 반영"을 골랐다. 다른 계정 질문은 이 기록에 넣지 않는다.\n\n'
+                       '[패턴 검토 원문 (2026-12-05)]\n' + ORIG[0].strip() + '\n\n' + pre)
+            if g == 11:
+                pre = ('경위: 시스템 관리자 화면(`screen/admin_system.html`, 사용자 "시스템 도매인은 화면 필요 없나?" → 답 A)을 그린 뒤 [확인 필요]로 남긴 세 곳을 알렸고, 사용자 지시 "질문줘"로 물었다 (2026-12-06).\n\n' + pre)
+            if g == 10:
+                pre = ('경위: 사용자 "시스템 도메인 법률검토했나?"에 하지 않았다고 답한 뒤 사용자 지시 "시스템 법률검토 진행. 꼭 필요한 법류이 없으면 요청해. 찾아서 올려줄꼐"로 `docs/pdf/법률/`의 법령 원문과 대조했다(필요한 원문이 모두 있어 요청하지 않음). 대조 결과와 질문은 한 메시지로 냈다(아래 원문). '
+                       '법률 검토 문서는 `docs/pdf/법률검토/시스템도메인_법률검토.pdf`(로컬 전용).\n\n' + pre)
+            if g == 8:
+                pre = ('[두 SYS 질문 비교 메시지 원문 (답 "a")]\n' + ORIG[9].strip() + '\n\n' + pre)
+            why = pre + why
+            _first[g] = no
+        else:
+            why = f'그룹 {g}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
+        gl = f'그룹 {g}' if g < 8 else '추가 질문 (SY-27·SY-28)' if g == 8 else '법률 검토 (SY-29~SY-32)' if g == 10 else '화면 질문 (SY-33~SY-35)'
+        C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{gl} 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
+
+CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
+CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
+def il(s):
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
+    return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
+def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 굵게, 코드)
+    out = []; lines = text.split('\n'); i = 0
+    while i < len(lines):
+        l = lines[i]
+        if l.startswith('|'):
+            rows = []
+            while i < len(lines) and lines[i].startswith('|'):
+                rows.append([x.strip() for x in lines[i].strip().strip('|').split(' | ')]); i += 1
+            t = '<table>' + '<tr>' + ''.join(f'<th>{il(x)}</th>' for x in rows[0]) + '</tr>'
+            t += ''.join('<tr>' + ''.join(f'<td>{il(x)}</td>' for x in r) + '</tr>' for r in rows[2:])
+            out.append(t + '</table>'); continue
+        m = re.match(r'^( *)- (.*)$', l)
+        if m:
+            items = []
+            while i < len(lines):
+                m = re.match(r'^( *)- (.*)$', lines[i])
+                if not m: break
+                items.append((len(m.group(1)) // 2, m.group(2))); i += 1
+            s = ''; d = -1
+            for lv, x in items:
+                while d < lv: s += '<ul>'; d += 1
+                while d > lv: s += '</ul>'; d -= 1
+                s += f'<li>{il(x)}</li>'
+            out.append(s + '</ul>' * (d + 1)); continue
+        m = re.match(r'^(#{1,4}) (.*)$', l)
+        if m: out.append(f'<h4>{il(m.group(2))}</h4>')
+        elif l.strip() == '---': out.append('<hr>')
+        elif l.strip(): out.append(f'<p style="margin:3px 0">{il(l)}</p>')
+        i += 1
+    return '<div class="md">' + ''.join(out) + '</div>'
+def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
+    (no, ti, tg, why, opts, rec, rs, sel, ans, ref) = c
+    b = []
+    b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+    b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
+    for (l, m, p, n) in opts:
+        st = ' style="background:#e3eefb"' if l == sel else ''
+        b.append(f'<tr{st}><td class="n"{" style=font-weight:700" if l == rec else ""}>{l}</td><td>{il(m)}</td><td>{il(p)}</td><td>{il(n)}</td></tr>')
+    b.append(f'</table><p><b>추천: {rec}.</b> {il(rs)}</p>')
+    b.append(f'<table class="info"><tr><td>선택</td><td>{sel or "답변 전"}</td></tr><tr><td>사용자 답변</td><td>{il(ans)}</td></tr><tr><td>반영</td><td>{il(ref)}</td></tr></table>')
+
+    return ''.join(b)
+
+
+if __name__ == '__main__':
+    done = sum(1 for c in C if c[7])
+    b = ['<h1>시스템 (SYS) 컬럼 검토 결정 (SY-1~SY-%d)</h1>' % len(C),
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 (SY-33~SY-35는 2026-12-06) · {done}개 결정, {len(C)-done}개 답변 전 · 모두 추천안 (SY-1·SY-22는 B)</div>',
+         '<div class="box">시스템 도메인 테이블 13개(1차 10, 2차 3)의 결정이다. SY-1~SY-26은 패턴 검토(축 9개) 뒤 결정 단계에서 7개 그룹으로 물은 질문이고, SY-27·SY-28은 다른 계정 질문과 비교한 뒤(SY-27 경위) 더 물은 질문이고, SY-29~SY-32는 법령 원문 대조(법률 검토) 뒤 물은 질문이며 (2026-12-05), SY-33~SY-35는 관리자 화면을 그린 뒤 물은 질문이다 (2026-12-06). '
+         '패턴 검토 원문은 SY-1 경위에 있고, 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. 반영 때 공통코드 번호 겹침(SY-26)과 데이터 변경 대상 코드 길이(SY-6)를 다시 물은 답은 반영 칸에 적었다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
+         '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
+    for c in C:
+        b.append(f'<tr><td class="n">{c[0]}</td><td>{il(c[1])}</td><td>{il(c[2])}</td><td class="n">{c[5]}</td><td class="n">{c[7] or "답변 전"}</td></tr>')
+    b.append('</table>')
+    for c in C:
+        b.append(one(c))
+    html_ = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>시스템 컬럼 검토 결정</title><style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:22px}}</style></head><body>{"".join(b)}</body></html>'
+    open(sys.argv[1], 'w', encoding='utf-8').write(html_)
+    print(len(C))

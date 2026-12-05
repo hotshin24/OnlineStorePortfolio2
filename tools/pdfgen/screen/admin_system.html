@@ -1,0 +1,207 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 시스템 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+</head><body>
+<h1>관리자 시스템 화면 ① 개인정보 접속 기록 점검 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 · 시스템 정의서(이름 후보, SY-1~SY-35) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12월 정기 점검, 마케팅 담당 30번이 VIP 4,812명을 엑셀로 내려받은 건</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>개인정보 접속 기록</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>조회 조건</h3>
+   <div class="in">기간 2026-11-01 ~ 2026-11-30 (최대 3년 전까지)</div>
+   <div class="in">업무 유형 ▾ 다운로드, 대량 조회 · 관리자 ▾ 전체</div>
+   <div class="in">정보주체 ▾ 회원 · 참조 값 ____ · 결과 ▾ 전체</div>
+   <div class="muted">[조회] · 이 조회도 접속 기록 1행</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>접속 기록 목록</h3>
+   <table><tr><th>일시</th><th>관리자</th><th>유형</th><th>화면</th><th>정보주체</th><th>사유</th><th>결과</th></tr>
+   <tr><td>11-28 15:00</td><td>30 이마케팅</td><td>다운로드</td><td>MEMBER_LIST</td><td>-</td><td>마케팅 대상 추출</td><td>성공</td></tr>
+   <tr><td>11-28 10:02</td><td>21 박상담</td><td>조회</td><td>MEMBER_DETAIL</td><td>회원 1001</td><td>고객 문의 응대</td><td>성공</td></tr>
+   <tr><td>11-27 09:10</td><td>(없음)</td><td>로그인 실패</td><td>-</td><td>-</td><td>-</td><td>실패 · 비밀번호 불일치</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>다운로드 상세 (11-28 15:00)</h3>
+   <div class="muted">조건 원문 <code>grade=VIP&amp;ordered_from=2026-11-05</code> · 기준 시각 11-28 14:59:58 · 대상 4,812명</div>
+   <div class="muted">IP 10.20.3.41 · 브라우저 Chrome 131 · 관련 작업 로그 #88213</div>
+   <div class="muted">[대상 회원 목록 보기 (4,812행)]</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">4</span>점검 요약</h3>
+   <div>점검 주기 <b>1개월</b> <span class="muted">(정책값)</span></div>
+   <div class="muted">다운로드 12건 · 사유 "기타" 1건 · 로그인 실패 37건 · 업무 시간 밖 조회 4건</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>회원별 열람 이력</h3>
+   <div class="in">회원 1001</div>
+   <div class="muted">조회 3건, 다운로드 포함 2건 (11월)</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>점검 결과</h3>
+   <div class="muted">점검 완료 처리·조치 내용 [저장]</div>
+   <div class="warn">수정·삭제 버튼 없음</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>조회 조건</td><td><code>SYS_PII_ACCESS_LOG</code> <code>ACCESSED_AT</code>(월 파티션 키, 3년 보관), <code>ACCESS_TYPE_CD</code> 11개, <code>ADMIN_USER_ID</code>, <code>SUBJECT_TYPE_CD</code>·<code>SUBJECT_REF_VAL</code>, <code>RESULT_CD</code>. 인덱스: 관리자별(<code>ADMIN_USER_ID</code>, <code>ACCESSED_AT</code>), 유형별(<code>ACCESS_TYPE_CD</code>, <code>ACCESSED_AT</code>), 정보주체별. 이 화면 조회도 접속 기록 1행(목록 = 대량 조회 <code>BULK_VIEW</code>, 상세 = 조회 <code>VIEW</code>)</td><td>SY-9 A, SY-11 A, SY-33 A, 기준 8조</td></tr>
+<tr><td class="k">2</td><td>목록</td><td><code>ADMIN_USER_ID</code>(값 참조 → <code>ADM_USER</code>), <code>ATTEMPTED_LOGIN_ID_VAL</code>(로그인 계열), <code>SCREEN_FUNCTION_CD</code>(관리자 권한 메뉴 코드), <code>ACCESS_REASON_CD</code>·<code>ACCESS_REASON_DESC</code>(기타면 필수), <code>FAILURE_REASON_CD</code>(실패면 필수). 로그인 실패로 관리자를 모르면 관리자 NULL</td><td>SY-9 A, 관리자 AD-18 A, 회원 31-2</td></tr>
+<tr><td class="k">3</td><td>다운로드 상세</td><td><code>QUERY_CONDITION_CN</code>, <code>QUERY_BASE_AT</code>, <code>SUBJECT_CNT</code>(대량 조회·다운로드면 필수 CK), <code>ACCESS_IP</code>, <code>USER_AGENT_VAL</code>, <code>ADMIN_ACTION_LOG_ID</code>. 대상 회원은 <code>SYS_PII_ACCESS_LOG_SUBJECT</code>(<code>PII_ACCESS_LOG_ID</code>, <code>MEMBER_ID</code>, <code>ACCESSED_AT</code>)</td><td>SY-10 A, 회원 31-4, 법률 L5</td></tr>
+<tr><td class="k">4</td><td>점검 요약</td><td>주기는 정책값 <code>SYSTEM_POLICY</code> <code>PII_ACCESS_LOG_REVIEW_CYCLE</code>(1개월 [예]). 기준도 정책값(값 [미정]): <code>PII_ACCESS_REVIEW_WORK_START_TIME</code>·<code>PII_ACCESS_REVIEW_WORK_END_TIME</code>(업무 시간 밖), <code>PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT</code>(다량 다운로드), <code>PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT</code>(연속 로그인 실패). 집계 테이블 없이 기존 인덱스로 바로 셈</td><td>SY-30 A, SY-35 A, 기준 8조 2항</td></tr>
+<tr><td class="k">5</td><td>회원별 열람 이력</td><td>정보주체별 IX(<code>SUBJECT_TYPE_CD</code>, <code>SUBJECT_REF_VAL</code>, <code>ACCESSED_AT</code>)와 상세 테이블 IX(<code>MEMBER_ID</code>, <code>ACCESSED_AT</code>). 회원 행이 지워진 뒤에도 3년 남음</td><td>SY-9 A, SY-10 A</td></tr>
+<tr><td class="k">6</td><td>점검 결과</td><td>접속 기록은 고치거나 지우지 않음: 앱 DB 계정은 INSERT·SELECT만, 파티션 제거는 프로시저 정의자 계정만. [점검 완료]는 관리자 작업 로그 1행: <code>SYS_ADMIN_ACTION_LOG</code> <code>ACTION_TYPE_CD</code> = <code>PII_ACCESS_REVIEW</code>, 대상 NULL, <code>REFERENCE_JSON</code>에 점검 기간·유형별 건수·조치 내용, <code>ACTION_REASON_DESC</code>에 요약</td><td>SY-29 A, SY-34 A, 시행령 30조 1항 5호</td></tr>
+</table></div>
+</div>
+
+<div class="pg"><h1>관리자 시스템 화면 ② 관리자 작업 로그·데이터 변경 로그 조회</h1>
+<div class="meta">예: 운영자 12번이 결제 3번 예외를 "PG 대사 확인 완료"로 처리한 작업과, 회원 1001 닉네임 <code>봄바람</code> → <code>여름비</code> 변경</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>작업·변경 기록</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">7</span>관리자 작업 로그</h3>
+   <div class="in">기간 12-01 ~ 12-05 · 관리자 ▾ · 작업 유형 ▾ · 대상 테이블 ▾ PAY_PAYMENT · ID 3</div>
+   <table><tr><th>일시</th><th>관리자</th><th>작업</th><th>화면</th><th>대상</th><th>결과</th></tr>
+   <tr><td>12-05 11:20</td><td>12 최운영</td><td>예외 수동 처리</td><td>PAYMENT_EXCEPTION</td><td>PAY_PAYMENT 3</td><td>성공</td></tr>
+   <tr><td>12-04 17:05</td><td>12 최운영</td><td>재전송</td><td>PAYMENT_EXCEPTION</td><td>PAY_PAYMENT 3</td><td>실패</td></tr></table>
+   <div class="muted">사유 PG 대사 확인 완료 · 참고 <code>{"incidentNo":"INC-1205-01"}</code> · IP 10.20.3.12</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>데이터 변경 로그</h3>
+   <div class="in">대상 테이블 ▾ MBR_MEMBER_DETAIL · ID 1001 · 바뀐 컬럼 ▾ NICKNAME_NM</div>
+   <table><tr><th>일시</th><th>경로</th><th>바뀐 컬럼</th><th>변경 전</th><th>변경 후</th></tr>
+   <tr><td>12-03 09:41</td><td>화면</td><td>NICKNAME_NM, MOBILE_PHONE_NUMBER_ENC</td><td>봄바람, (변경 사실)</td><td>여름비, (변경 사실)</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">9</span>연결 보기</h3>
+   <div class="muted">작업 로그 #88213 → 이 작업으로 바뀐 값 2건</div>
+   <div class="muted">변경 로그 → 작업한 관리자·사유</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
+<tr><td class="k">7</td><td>관리자 작업 로그</td><td><code>SYS_ADMIN_ACTION_LOG</code> <code>LOGGED_AT</code>(월 파티션, 3년), <code>ADMIN_USER_ID</code>, <code>ACTION_TYPE_CD</code>(값 [제안] 10개, CHECK 없음), <code>SCREEN_FUNCTION_CD</code>, <code>TARGET_TABLE_NM</code>·<code>TARGET_ID</code>(둘 다 있거나 둘 다 없음 CK), <code>ACTION_REASON_CD</code>·<code>ACTION_REASON_DESC</code>, <code>REQUEST_IP</code>, <code>RESULT_CD</code>, <code>REFERENCE_JSON</code>. 인덱스: 관리자별, 대상 행별</td><td>SY-7 A, SY-8 A</td></tr>
+<tr><td class="k">8</td><td>데이터 변경 로그</td><td><code>SYS_DATA_CHANGE_LOG</code> <code>TARGET_TABLE_NM</code>·<code>TARGET_ID</code>(값 참조), <code>CHANGED_COLUMN_JSON</code>(다값 IX로 컬럼별 검색 <span class="b2">[확인 필요: MySQL 8.4 시험]</span>), <code>BEFORE_VALUE_JSON</code>·<code>AFTER_VALUE_JSON</code>(암호화 항목·실명은 키만, 값 <code>null</code>), <code>CHANGE_CHANNEL_CD</code>(화면, 배치, API), <code>CHANGE_REASON_DESC</code>. 남길 항목은 공통코드 <code>DATA_CHANGE_TARGET</code>(시드 12개)</td><td>SY-5 A, SY-6 A, 회원 26-1</td></tr>
+<tr><td class="k">9</td><td>연결 보기</td><td>데이터 변경 로그 <code>ADMIN_ACTION_LOG_ID</code>(값 참조, IX)로 작업 → 바뀐 값을 찾음. 두 로그 모두 고치거나 지우지 않음(앱 DB 계정 INSERT·SELECT만)</td><td>SY-7 A, SY-29 A</td></tr>
+</table>
+<div class="note">이 화면 조회도 접속 기록 1행이다: 목록은 대량 조회(조건 원문·기준 시각·건수), 변경 전·후 값을 열면 조회(정보주체 회원) (SY-33 A).</div></div>
+</div></div>
+
+<div class="pg"><h1>관리자 시스템 화면 ③ 영업일 달력·외부 업체 관리</h1>
+<div class="meta">예: 2026-12-25 성탄절, 2027-01-04 시무식(회사 휴무), 8월 택배 없는 날, 임시 공휴일 지정 · 외부 업체 토스페이먼츠</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>영업일 달력 · 외부 업체</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">10</span>영업일 달력 (2027년 1월)</h3>
+   <table><tr><th>일자</th><th>법정 영업일</th><th>출고 작업</th><th>택배 집화</th><th>휴일 이름</th><th>구분</th></tr>
+   <tr><td>01-01 (금)</td><td>N</td><td>N</td><td>N</td><td>신정</td><td>공휴일</td></tr>
+   <tr><td>01-02 (토)</td><td>N</td><td>N</td><td>Y</td><td>-</td><td>주말</td></tr>
+   <tr><td>01-04 (월)</td><td>Y</td><td>N</td><td>Y</td><td>시무식</td><td>회사 휴무</td></tr>
+   <tr><td>01-05 (화)</td><td>Y</td><td>Y</td><td>Y</td><td>-</td><td>-</td></tr></table>
+   <div class="muted">다음 해 행은 Flyway로 만듦 · [임시 공휴일 지정] [회사 휴무 지정]</div>
+  </div>
+  <div class="sec"><h3><span class="n">11</span>날짜 수정</h3>
+   <div class="in">01-04 · 구분 ▾ 회사 휴무 · 이름 시무식</div>
+   <div class="warn">회사 휴무는 법정 영업일 Y 고정 · 이미 계산한 기한은 바뀌지 않음</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">12</span>외부 업체</h3>
+   <div class="in">TOSS_PAYMENTS (코드 수정 불가)</div>
+   <div class="in">유형 ▾ 전자지급결제대행</div>
+   <div class="in">토스페이먼츠 · 123-45-67890</div>
+   <div class="in">계약 2026-01-01 ~ (자동 연장)</div>
+   <div class="in">담당 ▾ 12 최운영</div>
+   <div class="in">고객센터 1588-0000</div>
+  </div>
+  <div class="sec"><h3><span class="n">13</span>사용 중지</h3>
+   <div class="chk">☐ 사용 중지 · 사유 ____</div>
+   <div class="muted">메모 (비밀값 쓰지 않음)</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">10</td><td>영업일 달력</td><td><code>SYS_BUSINESS_CALENDAR</code> 자연 PK <code>CALENDAR_DT</code>(날짜마다 1행), <code>BUSINESS_DAY_YN</code>(법정 기한), <code>SHIPPING_WORK_YN</code>(배송 내부 목표일), <code>CARRIER_PICKUP_YN</code>(도착 예정일), <code>HOLIDAY_NM</code>, <code>HOLIDAY_TYPE_CD</code>(6개, 셋 다 Y면 NULL·하나라도 N이면 필수 CK). 다음 해 행은 Flyway, 대체공휴일은 관공서 규정 3조로 계산</td><td>SY-21 A, SY-32 A, 배송 DC-26 A·DC-54 A</td></tr>
+<tr><td class="k">11</td><td>날짜 수정</td><td>임시 공휴일·회사 휴무·택배 휴무만 화면에서 고침. 토·일·공휴일(노동절 포함)·대체공휴일·임시 공휴일은 법정 영업일 N, 회사 휴무는 Y(기한이 짧아지는 쪽). 이미 계산해 저장한 기한은 고치지 않음. 바꾼 기록은 관리자 작업 로그</td><td>SY-21 A, SY-32 A, 배송 DC-3 A</td></tr>
+<tr><td class="k">12</td><td>외부 업체</td><td><code>SYS_EXTERNAL_VENDOR</code> <code>VENDOR_CD</code>(UK, 바꾸거나 재사용하지 않음, 지우면 <code>SYS_RESERVED_KEY</code>), <code>VENDOR_TYPE_CD</code>(9개), <code>VENDOR_NM</code>, <code>BUSINESS_REGISTRATION_NO</code>, <code>CONTRACT_START_DT</code>·<code>CONTRACT_END_DT</code>(시작 ≤ 종료 CK), <code>RESPONSIBLE_ADMIN_USER_ID</code>(FK → <code>ADM_USER</code>), <code>CUSTOMER_SERVICE_PHONE_NO</code>. PG 연동 설정은 결제 <code>PAY_PG_SETTING</code></td><td>SY-20 A, SY-14 A, 선행 13-6</td></tr>
+<tr><td class="k">13</td><td>사용 중지</td><td><code>USE_YN</code>, <code>USE_STOP_REASON_DESC</code>(N이면 필수 CK), <code>MEMO_CN</code>. 중지는 새 연동만 막고 저장된 행은 그대로 가리킴. 삭제는 논리 삭제</td><td>SY-20 A, 선행 4</td></tr>
+</table></div>
+</div></div>
+
+<div class="pg"><h1>관리자 시스템 화면 ④ 접근 차단 IP 예외·앱 버전 <span class="b2">2차</span></h1>
+<div class="meta">예: 고객센터 사무실 <code>203.0.113.10</code>을 비회원 주문 조회 차단에서 12-31까지 제외, iOS 최소 2.0.0·권장 2.2.0·최신 2.3.0</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>IP 예외 · 앱 버전</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">14</span>접근 차단 IP 예외 <span class="b2">2차</span></h3>
+   <table><tr><th>기능</th><th>IP·대역</th><th>사유</th><th>적용 기간</th><th>사용</th></tr>
+   <tr><td>비회원 주문 조회</td><td>203.0.113.10</td><td>고객센터 대리 조회</td><td>12-06 ~ 12-31</td><td>Y</td></tr>
+   <tr><td>비회원 주문 조회</td><td>198.51.100.0/24</td><td>단체 선물 기업 고객</td><td>12-10 ~ 12-12</td><td>Y</td></tr></table>
+   <div class="in">IP 또는 CIDR ____ · 사유 ____ · 종료 일시(필수) ____</div>
+   <div class="muted">등록 관리자 12 최운영 · [등록]</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">15</span>앱 버전 <span class="b2">2차</span></h3>
+   <table><tr><th>OS</th><th>최신</th><th>권장</th><th>최소</th></tr>
+   <tr><td>iOS</td><td>2.3.0</td><td>2.2.0</td><td>2.0.0</td></tr>
+   <tr><td>Android</td><td>2.3.1</td><td>2.2.0</td><td>2.0.0</td></tr></table>
+   <div class="muted">[저장]</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">14</td><td>IP 예외</td><td><code>SYS_IP_ACCESS_EXCEPTION</code> <code>TARGET_FUNCTION_CD</code>(지금은 <code>GUEST_ORDER_LOOKUP</code> 하나), <code>IP_RANGE_VAL</code>(입력 원문), <code>RANGE_START_ADDRESS_VAL</code>·<code>RANGE_END_ADDRESS_VAL</code>(<code>INET6_ATON</code> 이진값, 길이 같고 시작 ≤ 끝 CK), <code>EXCEPTION_REASON_DESC</code>, <code>APPLY_START_AT</code>·<code>APPLY_END_AT</code>(종료 필수, 시작 &lt; 종료 CK), <code>REGISTERED_ADMIN_USER_ID</code>(FK → <code>ADM_USER</code>), <code>USE_YN</code>. 예외면 IP·대역 차단만 건너뛰고 주문별 잠금은 그대로. 즉시 해제는 짧은 종료 일시의 예외 행. 논리 삭제</td><td>SY-27 A, 주문 OC-189 B</td></tr>
+<tr><td class="k">15</td><td>앱 버전</td><td><code>SYS_APP_VERSION</code> <code>APP_OS_CD</code>(UK, iOS·Android), <code>LATEST_APP_VER</code>, <code>RECOMMENDED_APP_VER</code>, <code>MIN_SUPPORTED_APP_VER</code>. 최소 미만이면 강제 업데이트, 권장 미만이면 안내. 최소 ≤ 권장 ≤ 최신은 저장 때 앱 검사. 바꾼 경위는 데이터 변경 로그</td><td>SY-22 B, 선행 10</td></tr>
+</table>
+<div class="note"><b>이 화면 묶음에 없는 시스템 테이블:</b> 상태 이력·분리 보관·재사용 금지 값은 각 도메인 화면과 배치가 쓰고, 인증번호는 로그인·이메일 변경 화면 안에서 쓴다. 검색어 로그(2차)는 쌓기만 한다. 관리자 계정·역할·권한 화면은 관리자(ADM) 화면 때 그린다.</div></div>
+</div></div>
+</body></html>
