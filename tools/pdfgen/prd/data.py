@@ -938,8 +938,11 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
   fk('PREVIOUS_PRICE_HIST_ID','복귀 기준 가격 이력 식별 번호','Previous Price History Identifier','PRD_PRICE_HIST',null='Y',desc='사유가 이전 가격 복귀(`RESTORE`)이면 돌아가는 기준 행. “할인 직전 가격” 증빙 (PC-51 B).'
        ' 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).'),
   ('EXTENDED_SALE_PRICE_HIST_ID','연장 대상 판매가 이력 식별 번호','Extended Sale Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 종료 일시를 늘리는 대상 판매가 행(스타일 전체 판매가 행). 같은 스타일 행만 가리킨다. 요청 완료 때 이 행의 기존 종료 ~ 새 종료 구간 최대 할인율을 결재 근거에 넣는다. '
-     '승인(결재 불필요면 요청 완료) 트랜잭션은 스타일 행을 잠근 뒤 대상 행이 끝나지 않고 철회되지 않았으며 종료 일시가 대체할 복귀 행의 적용 시작과 같은지 확인한다. 예: 니트 58,000원 특가 12-07 종료 → 12-14 연장이면 새 복귀 행(12-14)이 이 특가 행을 가리키고 12-07~12-14의 42%로 결재를 받는다 (PC-281 A).'),
-  ('REPLACED_RESTORE_PRICE_HIST_ID','대체할 기존 복귀 이력 식별 번호','Replaced Restore Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 승인 때 철회(사유 `DISCOUNT_EXTENDED`)할 기존 복귀 행. 승인 트랜잭션에서 그 행이 반영·철회되지 않았는지 확인하고, 하나라도 다르면 승인하지 않는다. 반려·기한 경과면 그 행은 그대로 남아 원래 종료 시각에 복귀한다 (PC-277 A, PC-281 A). 자기 행을 가리키지 않는지는 애플리케이션 검사와 매일 검증 배치 (PC-118 A).'),
+     '승인(결재 불필요면 요청 완료) 트랜잭션은 스타일 행을 잠근 뒤 대상 행이 끝나지 않고 철회되지 않았으며 종료 일시가 대체할 복귀 행의 적용 시작과 같은지 확인한다. '
+     '같은 트랜잭션에서 이 행이 스타일 전체 판매가 행(`SALE_PRICE`, 컬러 NULL, 사유 `RESTORE` 아님)인지 확인하고(요청 저장 때도, 매일 검증 배치도 대조, PC-283 A), 결재가 필요한 요청이면 기존 종료 ~ 새 종료 구간 최대 할인율을 그 시점 정가 행으로 다시 계산해 결재 근거 금액과 정수 곱셈으로 비교하고 커지거나 한도 초과가 새로 생기면 요청 전체를 승인하지 않는다(기존 종료 일시와 기존 복귀 행 유지, PC-282 A). '
+     '예: 니트 58,000원 특가 12-07 종료 → 12-14 연장이면 새 복귀 행(12-14)이 이 특가 행을 가리키고 12-07~12-14의 42%로 결재를 받는다 (PC-281 A).'),
+  ('REPLACED_RESTORE_PRICE_HIST_ID','대체할 기존 복귀 이력 식별 번호','Replaced Restore Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 승인 때 철회(사유 `DISCOUNT_EXTENDED`)할 기존 복귀 행. 승인 트랜잭션에서 그 행이 반영·철회되지 않았는지 확인하고, 하나라도 다르면 승인하지 않는다. 그 행이 스타일 전체 복귀 행(`SALE_PRICE`, 컬러 NULL, 사유 `RESTORE`)이고 적용 시작이 연장 대상 행의 지금 종료 일시와 같은지도 같은 잠금 안에서 확인한다(요청 저장 때도, 매일 검증 배치도 대조, PC-283 A). '
+     '반려·기한 경과면 그 행은 그대로 남아 원래 종료 시각에 복귀한다 (PC-277 A, PC-281 A). 자기 행을 가리키지 않는지는 애플리케이션 검사와 매일 검증 배치 (PC-118 A).'),
  ]),
  ('반영·종료·철회', [
   ('APPLIED_AT','캐시 반영 일시','Cache Applied At',TS,'Y','','','스케줄러가 실제로 캐시에 반영한 시각. 적용 시작이 지났는데 NULL이고 철회되지 않았으며 작성 중·결재 대기가 아닌 요청의 행은 반영 실패로 감시한다 (PC-63 A, PC-69 A, 문구 PC-82 A). 실제 화면 반영 시각 증빙 (PC-50 A). 시점 가격은 예정 시각이 아니라 이 실제 반영 시각 기준이다 (PC-67).'),
@@ -960,7 +963,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
         '`PRICE_CHANGE_REASON_CD = \'MARKDOWN\'`이면 `MARKDOWN_ROUND_SN >= 1` (PC-37 B)',
         '`PRICE_CHANGE_REASON_CD = \'CORRECTION\'` ⇔ `CORRECTED_PRICE_HIST_ID` NOT NULL, `PRICE_CHANGE_REASON_CD = \'RESTORE\'` ⇔ `PREVIOUS_PRICE_HIST_ID` NOT NULL (PC-51 B)',
         '`EXTENDED_SALE_PRICE_HIST_ID`와 `REPLACED_RESTORE_PRICE_HIST_ID`는 함께 NULL이거나 함께 NOT NULL이고, NOT NULL이면 `PRICE_CHANGE_REASON_CD = \'RESTORE\'` (스타일 전체 특가 연장 복귀 행, PC-281 A)',
-        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A). 사유 `DISCOUNT_BASIS_AUTO_WITHDRAWN`이면 `WITHDRAWN_BY_ADMIN_ID` NULL(배치 자동 철회), `DISCOUNT_BASIS_CHANGED`이면 NOT NULL(MD 수동 철회) (PC-279 A로 NULL 허용 사유에 자동 철회 값을 더함)',
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED` 또는 `DISCOUNT_BASIS_AUTO_WITHDRAWN`(배치 자동 철회)일 때 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖의 사유(`DISCOUNT_BASIS_CHANGED` MD 수동 철회 포함)는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A, PC-279 A, 한 문장으로 PC-284 A)',
         '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
         '`PRICE_WITHDRAWAL_REASON_CD = \'SUPERSEDED\'` ⇔ `SUPERSEDED_BY_PRICE_HIST_ID` NOT NULL (PC-58 A)',
         '`APPLIED_AT`과 `WITHDRAWN_AT`은 동시에 NOT NULL일 수 없다 (반영된 행은 철회 불가)',
@@ -1433,7 +1436,7 @@ CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CHANGE'),
                     ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_CHANGED'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_CHANGED'),
                     ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN')}  # PC-267 A  # 확정 테이블에 나중에 더한 코드 값: 그 값 행만 확정 칸을 비움 (PC-165 A)
-UNCONFIRMED_X = ['PC-165 A', 'PC-266 A', 'PC-279 A', 'PC-281 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
+UNCONFIRMED_X = ['PC-165 A', 'PC-266 A', 'PC-279 A', 'PC-281 A', 'PC-284 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
 
 # 관리 분류 기준 데이터 (Flyway 시드). PC-87 A(정의서에 기준 데이터로 둠), PC-88 A(코드 = 영문 단어 대문자 snake_case, 10자 이내),
 # PC-89 A(대분류 7개), PC-90 A(의류 중·소분류), PC-91 A(신발·가방·패션잡화 중·소분류). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다.
