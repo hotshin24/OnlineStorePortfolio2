@@ -806,6 +806,23 @@ for _sid, _cn in ((2, {'소재': '캐시미어 100%', '세탁방법': '울 전�
         SOURCE_VERSION_REFS_JSON=J({'PRD_STYLE_CONTENT.ROW_VERSION_NO': 1, 'PRD_BRAND.NOTICE_DEFAULT_VERSION_NO': 2, 'EARLIEST_STOCK_MANUFACTURED_YM': _cn['제조연월'].replace('-', '')}),
         RENDER_TEMPLATE_VER='PDP-2026.08', **_D))
 assert len(R['PRD_DISPLAY_CONTENT_HIST']) == 19
+# 고시 본문의 제조자·수입자·제조국·제조연월은 원천에서 만든다 (PC-309 A): 제조자·수입자·제조국은 상세 콘텐츠 행, 제조연월은 그 버전의 원천 버전 목록 값. 공통 예시 `_NOTICE`의 (주)예시패션·대한민국을 덮어쓴다
+import json as _json
+_COUNTRY = {'KR': '대한민국', 'CN': '중국'}
+def _notice_src(h):
+    c = R['PRD_STYLE_CONTENT'][h['STYLE_ID'] - 1]
+    ym = _json.loads(h['SOURCE_VERSION_REFS_JSON'])['EARLIEST_STOCK_MANUFACTURED_YM']
+    d = {'제조자': c['MANUFACTURER_NM'], '제조국': ', '.join(_COUNTRY[x] for x in _json.loads(c['MANUFACTURING_COUNTRY_JSON'])), '제조연월': ym[:4] + '-' + ym[4:]}
+    if c.get('IMPORTER_NM'): d['수입자'] = c['IMPORTER_NM']
+    return d
+for _h in R['PRD_DISPLAY_CONTENT_HIST']:
+    if _h['DISPLAY_CONTENT_TYPE_CD'] == 'ITEM_NOTICE':
+        _b = _json.loads(_h['CONTENT_JSON']); _b.update(_notice_src(_h)); _h['CONTENT_JSON'] = J(_b)
+# 대조: 고시 본문의 네 항목이 원천과 같고, 수입자가 없는 스타일은 본문에도 없다 (PC-309 A)
+for _h in R['PRD_DISPLAY_CONTENT_HIST']:
+    if _h['DISPLAY_CONTENT_TYPE_CD'] == 'ITEM_NOTICE':
+        _b, _src = _json.loads(_h['CONTENT_JSON']), _notice_src(_h)
+        assert all(_b.get(k) == v for k, v in _src.items()) and ('수입자' in _b) == ('수입자' in _src), _h['STYLE_ID']
 
 # ------------------------------------------------------------------ 주문
 R['ORD_CART'] = [
