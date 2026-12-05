@@ -60,7 +60,7 @@ def main(dom, out):
         for g, rows in common:
             b.append(f'<div><b>{t(g)}</b> ' + ', '.join(f'{r[0]} {t(dec[r[0]][0])}' for r in rows) + '</div>')
     b.append('</div>')
-    b.append('<h2>외부 정리본에서 바로잡은 점</h2><ol>' + ''.join(f'<li>{t(x)}</li>' for x in m.FIXES) + '</ol>')
+    b.append(f'<h2>{getattr(m, "FIXES_TITLE", "외부 정리본에서 바로잡은 점")}</h2><ol>' + ''.join(f'<li>{t(x)}</li>' for x in m.FIXES) + '</ol>')
     b.append(f'<h2>큰 틀: {len(m.AXES)}개 축</h2>')
     for no, name, desc, pats, sel, field, fit in m.AXES:
         b.append(f'<div class="pat"><h3>축 {no}. {t(name)}</h3><p>{t(desc)}</p>')
@@ -91,7 +91,7 @@ def main(dom, out):
     if getattr(m, 'REMAIN', []):
         b.append('<h2>아직 남은 일</h2><ul>' + ''.join(f'<li>{t(x)}</li>' for x in m.REMAIN) + '</ul>')
     b.append('<h2>도메인별 가장 무거운 축</h2><table><tr><th>도메인</th><th>가장 무거운 축</th><th>답하는 질문</th></tr>')
-    b += [f'<tr><td class="ti">{t(a)}</td><td>{t(x)}</td><td>{t(y)}</td></tr>' for a, x, y in HEAVY]
+    b += [f'<tr><td class="ti">{t(a)}</td><td>{t(x)}</td><td>{t(y)}</td></tr>' for a, x, y in HEAVY + getattr(m, "HEAVY_EXTRA", [])]
     b.append('</table>')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(m.TITLE)}</title>'
            f'<style>{CSS}{getattr(m, "EXTRA_CSS", "")}</style></head><body>{"".join(b)}</body></html>')
