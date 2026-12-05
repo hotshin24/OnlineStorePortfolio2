@@ -281,8 +281,8 @@ TYPES = [
   '`BAT_MONITOR_ALERT:{작업 ID}:{사유}:{알림 일시 YYYYMMDDHHMI}:{관리자 ID}`', '배치 BT-16 A, NT-17 A'),
  ('NTF_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'NTF_SEND', '',
   '`NTF_FINAL_FAILURE_ALERT:{마지막 발송 ID}:{관리자 ID}[:DEADLINE]` (기한 임박 알림은 `:DEADLINE`, NT-36 A)', 'NT-20 A, 주문 OC-118 A, NT-36 A'),
- ('SYS_VERIFICATION_CODE', '인증번호 문자', 'Verification Code Message', '1차', 'N', (_S,), '', 1, None, '회원·주문자·관리자', 'SYS_VERIFICATION_CODE', '',
-  '`SYS_VERIFICATION_CODE:{인증번호 ID}`', 'SYS SY-16 A, SY-47 A(대기열 없이 요청이 바로 호출), 관리자 AD-16, NT-17 A'),
+ ('SYS_VERIFICATION_CODE', '인증번호 문자', 'Verification Code Message', '1차', 'N', (_S, _E), '', 1, None, '회원·주문자·관리자', 'SYS_VERIFICATION_CODE', '',
+  '`SYS_VERIFICATION_CODE:{인증번호 ID}`', 'SYS SY-16 A, SY-47 A(대기열 없이 요청이 바로 호출), SY-49 A(이메일 채널), 관리자 AD-16, NT-17 A'),
  ('MBR_AD_CONSENT_RESULT', '광고 수신 동의·철회 처리 결과 통지', 'Advertising Consent Result Notice', '1차', 'N', (_AT, _L, _E), '', 4, 'INT', '회원', 'MBR_CONSENT',
   '`MBR_CONSENT.RESULT_NOTICE_SENT_AT`', '`MBR_AD_CONSENT_RESULT:{회원 ID}:{처리 일시 YYYYMMDDHHMISS}`', '회원 C-116, 정보통신망법 50조 7항, 시행령 62조의2(14일), NT-34 A, NT-36 A'),
  ('MBR_DORMANT_NOTICE', '휴면 전환 사전 안내', 'Dormant Advance Notice', '2차', 'N', (_E, _L), '', 4, None, '회원', 'MBR_MEMBER',
@@ -316,11 +316,16 @@ def retain_label(v):
     if v == 'INT': return '60개월 (의무 이행 증빙 내부 기준)'
     return f'{v}개월 (전자상거래법 시행령 6조)'
 assert len({x[0] for x in TYPES}) == len(TYPES)
+# 채널을 대체 순서가 아니라 "보낼 수 있는 채널"로 읽는 종류: 인증번호 행의 전달 채널 하나로만 보내고 대체하지 않는다 (시스템 SY-47 A, SY-49 A)
+NO_FALLBACK = {'SYS_VERIFICATION_CODE'}
+def channel_label(x, names=None):
+    ch = [names[c] if names else c for c in x[5]]
+    return (', '.join(ch) + ' (대체 없음, 인증번호 행의 전달 채널 하나)') if x[0] in NO_FALLBACK else ' → '.join(ch)
 for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR'), x[0]
 
 def _tdesc(x):
     retain = retain_label(x[8])
-    s = f'광고성 {x[4]} · 대체 순서 {" → ".join(x[5])} · 우선순위 {x[7]} · 보관 {retain}'
+    s = f'광고성 {x[4]} · {"채널" if x[0] in NO_FALLBACK else "대체 순서"} {channel_label(x)} · 우선순위 {x[7]} · 보관 {retain}'
     if x[6]: s += f' · 수신 설정 주제 `{x[6]}`'
     return s + f' ({x[13]})'
 
