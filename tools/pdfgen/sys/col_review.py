@@ -6,14 +6,15 @@
 #   orig/8_그룹8.md: SY-27·SY-28 질문 원문
 #   orig/10_법령대조.md: 시스템 법률 검토(법령 원문 대조) 결과와 SY-29~SY-32 질문 원문
 #   orig/11_화면점검.md: 시스템 관리자 화면 [확인 필요] 3곳 질문 원문 SY-33~SY-35 (2026-12-06)
+#   orig/12_확인사항.md: 다값 인덱스 MySQL 시험 결과와 [제안] 값 질문 원문 SY-36~SY-40 (2026-12-06)
 # 튜플: (번호, 제목, 대상, 경위(마크다운 원문), 선택지[(기호, 방식, 장점, 단점)], 추천, 이유, 선택, 답변, 반영)
 # 사용: python3 col_review.py <출력.html>  (render.py가 C를 읽어 범위 SY-1~SY-n을 표시한다)
 import sys, os, html, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
 ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
-                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_겹침비교.md'), (10, '10_법령대조.md'), (11, '11_화면점검.md')]}
-ANS = {1: 'b, a, a, a', 2: 'a, a, a, a', 3: 'a, a, a', 4: 'a, a, a, a', 5: 'a, a, a, a', 6: 'a, a, b', 7: 'a, a, a, a', 8: 'a, a', 10: 'a, a, a, a', 11: 'a, a, a'}
+                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_겹침비교.md'), (10, '10_법령대조.md'), (11, '11_화면점검.md'), (12, '12_확인사항.md')]}
+ANS = {1: 'b, a, a, a', 2: 'a, a, a, a', 3: 'a, a, a', 4: 'a, a, a, a', 5: 'a, a, a, a', 6: 'a, a, b', 7: 'a, a, a, a', 8: 'a, a', 10: 'a, a, a, a', 11: 'a, a, a', 12: 'a, b, b, b, b'}
 TARGET = {
  'SY-1': '`SYS_STATUS_HIST` 대상 컬럼', 'SY-2': '`SYS_STATUS_HIST` 컬럼', 'SY-3': '`SYS_STATUS_HIST` FK·파티션·보관', 'SY-4': '공통코드 `STATUS_HIST_TARGET`',
  'SY-5': '`SYS_DATA_CHANGE_LOG`', 'SY-6': '공통코드 `DATA_CHANGE_TARGET`', 'SY-7': '`SYS_ADMIN_ACTION_LOG`', 'SY-8': '`SYS_DATA_CHANGE_LOG`, `SYS_ADMIN_ACTION_LOG` 파티션',
@@ -29,6 +30,11 @@ TARGET = {
  'SY-33': '`SYS_PII_ACCESS_LOG` 점검·로그 화면 조회',
  'SY-34': '`SYS_ADMIN_ACTION_LOG` 작업 유형 `PII_ACCESS_REVIEW`',
  'SY-35': '`SYSTEM_POLICY` 점검 기준 정책값 4개',
+ 'SY-36': '`SYS_DATA_CHANGE_LOG.LOGGED_AT` INSERT',
+ 'SY-37': '`ACTION_TYPE_CD` 값',
+ 'SY-38': '`ACCESS_REASON_CD` 값',
+ 'SY-39': '`FAILURE_REASON_CD` 값',
+ 'SY-40': '`SEARCH_ENTRY_POINT_CD` 값',
 }
 REF = {
  'SY-1': '`TARGET_TABLE_NM` + `TARGET_ID`(값 참조, FK 없음), IX (테이블, ID, 업무 발생 일시). 저장 때 앱 검사 + 매일 검증. 선행결정 6번 PDF에 변경 안내 쪽을 붙임(`decision_change/chg.py`).',
@@ -79,6 +85,12 @@ REF = {
           '테이블 없음. 작업 로그 테이블 설명, 정책명세 새 항, 화면 ⑥.',
  'SY-35': '`SYSTEM_POLICY`에 업무 시작·종료 시각(`TIME`), 다량 다운로드 대상 수 기준(명, 단위 `PIECE`), 연속 로그인 실패 표시 기준(회) 4개, 값 [미정](102668~102671, `LATE_VALS`). '
           '집계 테이블 없이 화면이 기존 인덱스로 셈. 정책값 20 → 24개, 정책명세 새 항, 화면 ④.',
+ 'SY-36': '다값 인덱스·기본값 유지. 데이터 변경 로그 INSERT는 `LOGGED_AT`을 언제나 직접 넣음(처리 시각 또는 `DEFAULT` 키워드), 빼면 MySQL 8.4.13 오류 3903(파티션 키 기본값 + 다값 인덱스). '
+          '`LOGGED_AT`·`CHANGED_COLUMN_JSON` 설명, 테이블 설명, 정책명세 새 항, `CONFIRM` "다값 인덱스와 파티션" 닫음, 화면 ② [확인 필요] 지움. DDL 적재 검증 위반 사례는 `ddl/sql_SYS.py`를 만들 때 넣음.',
+ 'SY-37': '작업 유형에 상태 변경 `STATUS_CHANGE`(102672) 더해 11 → 12개, `UPDATE`는 내용 수정만, 상태와 내용을 함께 바꾸면 `STATUS_CHANGE`. [제안] 표시 지움.',
+ 'SY-38': '조회 사유에 정보주체 권리 요청 처리 `DATA_SUBJECT_REQUEST`(102673, 기타 앞) 더해 8 → 9개, 값 목록 CK. [제안] 표시 지움.',
+ 'SY-39': '접속 실패 사유에서 `IP_NOT_ALLOWED` 빼서 8 → 7개(관리자 AD-17 A). 그 값 번호 102576은 다시 쓰지 않음(`sys/data.py` `RETIRED_VALS`, `sys/cmm.py`가 번호만 건너뜀). [제안] 표시 지움.',
+ 'SY-40': '검색 화면 위치에 연관·추천 검색어 `RELATED_KEYWORD`(102674), 검색어 링크 `TAG_LINK`(102675) 더해 4 → 6개(2차). [제안] 표시 지움. `CONFIRM` "[제안] 값 목록" 닫음.',
 }
 def _sections(md):  # "### CM-n 제목" 단위로 나눔 (다음 ### 또는 --- 앞까지)
     out = []
@@ -107,7 +119,7 @@ def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따�
 
 C = []
 _first = {}
-for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]:
+for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]:
     md = ORIG[g]; secs = _sections(md); ans = [x.strip().upper() for x in ANS[g].split(',')]
     assert len(secs) == len(ans), (g, len(secs), ans)
     head = md.split('### SY-')[0].strip()
@@ -120,6 +132,8 @@ for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]:
                 pre = ('경위: 구현 전 점검 4번(설계 없는 공통·관리자·시스템·배치·알림 테이블)을 공통코드 → 관리자 다음으로 이어서, 사용자 지시 "다른 2개 계정에서 진행 중인거 체크하고 다음 진행"으로 시스템 패턴 검토(아래 원문) → "다음 진행" → 결정 단계 그룹 7개(SY-1~SY-26)로 질문. '
                        '같은 시각 다른 계정도 시스템 질문(27개, 8개 그룹)을 내고 있었고, 그 계정은 그룹 5까지 답을 받은 뒤 멈췄다. 두 질문을 비교한 메시지(SY-27 경위)에 사용자가 "A. 이 세션 SY-1~SY-26으로 반영"을 골랐다. 다른 계정 질문은 이 기록에 넣지 않는다.\n\n'
                        '[패턴 검토 원문 (2026-12-05)]\n' + ORIG[0].strip() + '\n\n' + pre)
+            if g == 12:
+                pre = ('경위: 시스템 작업 커밋 뒤 사용자 "다음 작업 제안해줘." → 제안 A(시스템 확인 사항 2개 닫기) "a". 로컬 MySQL 8.4.13 컨테이너(`syscheck84`)에서 다값 인덱스를 시험한 뒤 결과와 함께 물었다. 답은 "a, b, b, bb"로 네 칸이 와서 SY-39·SY-40을 B, B로 읽어도 되는지 되물었고 사용자 "맞음" (2026-12-06).\n\n' + pre)
             if g == 11:
                 pre = ('경위: 시스템 관리자 화면(`screen/admin_system.html`, 사용자 "시스템 도매인은 화면 필요 없나?" → 답 A)을 그린 뒤 [확인 필요]로 남긴 세 곳을 알렸고, 사용자 지시 "질문줘"로 물었다 (2026-12-06).\n\n' + pre)
             if g == 10:
@@ -131,7 +145,7 @@ for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]:
             _first[g] = no
         else:
             why = f'그룹 {g}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
-        gl = f'그룹 {g}' if g < 8 else '추가 질문 (SY-27·SY-28)' if g == 8 else '법률 검토 (SY-29~SY-32)' if g == 10 else '화면 질문 (SY-33~SY-35)'
+        gl = f'그룹 {g}' if g < 8 else '추가 질문 (SY-27·SY-28)' if g == 8 else '법률 검토 (SY-29~SY-32)' if g == 10 else '화면 질문 (SY-33~SY-35)' if g == 11 else '확인 사항 (SY-36~SY-40)'
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{gl} 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
@@ -189,8 +203,8 @@ def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
 if __name__ == '__main__':
     done = sum(1 for c in C if c[7])
     b = ['<h1>시스템 (SYS) 컬럼 검토 결정 (SY-1~SY-%d)</h1>' % len(C),
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 (SY-33~SY-35는 2026-12-06) · {done}개 결정, {len(C)-done}개 답변 전 · 모두 추천안 (SY-1·SY-22는 B)</div>',
-         '<div class="box">시스템 도메인 테이블 13개(1차 10, 2차 3)의 결정이다. SY-1~SY-26은 패턴 검토(축 9개) 뒤 결정 단계에서 7개 그룹으로 물은 질문이고, SY-27·SY-28은 다른 계정 질문과 비교한 뒤(SY-27 경위) 더 물은 질문이고, SY-29~SY-32는 법령 원문 대조(법률 검토) 뒤 물은 질문이며 (2026-12-05), SY-33~SY-35는 관리자 화면을 그린 뒤 물은 질문이다 (2026-12-06). '
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 (SY-33~SY-40은 2026-12-06) · {done}개 결정, {len(C)-done}개 답변 전 · 모두 추천안 (SY-1·SY-22는 B, SY-36은 A, SY-37~SY-40은 B)</div>',
+         '<div class="box">시스템 도메인 테이블 13개(1차 10, 2차 3)의 결정이다. SY-1~SY-26은 패턴 검토(축 9개) 뒤 결정 단계에서 7개 그룹으로 물은 질문이고, SY-27·SY-28은 다른 계정 질문과 비교한 뒤(SY-27 경위) 더 물은 질문이고, SY-29~SY-32는 법령 원문 대조(법률 검토) 뒤 물은 질문이며 (2026-12-05), SY-33~SY-35는 관리자 화면을 그린 뒤, SY-36~SY-40은 MySQL 시험과 [제안] 값 확정으로 물은 질문이다 (2026-12-06). '
          '패턴 검토 원문은 SY-1 경위에 있고, 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. 반영 때 공통코드 번호 겹침(SY-26)과 데이터 변경 대상 코드 길이(SY-6)를 다시 물은 답은 반영 칸에 적었다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:

@@ -39,7 +39,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </style></head><body>
 </head><body>
 <h1>관리자 시스템 화면 ① 개인정보 접속 기록 점검 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 · 시스템 정의서(이름 후보, SY-1~SY-35) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12월 정기 점검, 마케팅 담당 30번이 VIP 4,812명을 엑셀로 내려받은 건</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 · 시스템 정의서(이름 후보, SY-1~SY-40) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12월 정기 점검, 마케팅 담당 30번이 VIP 4,812명을 엑셀로 내려받은 건</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>개인정보 접속 기록</b></span></div>
@@ -120,8 +120,8 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </div>
 <div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
 <tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
-<tr><td class="k">7</td><td>관리자 작업 로그</td><td><code>SYS_ADMIN_ACTION_LOG</code> <code>LOGGED_AT</code>(월 파티션, 3년), <code>ADMIN_USER_ID</code>, <code>ACTION_TYPE_CD</code>(값 [제안] 10개, CHECK 없음), <code>SCREEN_FUNCTION_CD</code>, <code>TARGET_TABLE_NM</code>·<code>TARGET_ID</code>(둘 다 있거나 둘 다 없음 CK), <code>ACTION_REASON_CD</code>·<code>ACTION_REASON_DESC</code>, <code>REQUEST_IP</code>, <code>RESULT_CD</code>, <code>REFERENCE_JSON</code>. 인덱스: 관리자별, 대상 행별</td><td>SY-7 A, SY-8 A</td></tr>
-<tr><td class="k">8</td><td>데이터 변경 로그</td><td><code>SYS_DATA_CHANGE_LOG</code> <code>TARGET_TABLE_NM</code>·<code>TARGET_ID</code>(값 참조), <code>CHANGED_COLUMN_JSON</code>(다값 IX로 컬럼별 검색 <span class="b2">[확인 필요: MySQL 8.4 시험]</span>), <code>BEFORE_VALUE_JSON</code>·<code>AFTER_VALUE_JSON</code>(암호화 항목·실명은 키만, 값 <code>null</code>), <code>CHANGE_CHANNEL_CD</code>(화면, 배치, API), <code>CHANGE_REASON_DESC</code>. 남길 항목은 공통코드 <code>DATA_CHANGE_TARGET</code>(시드 12개)</td><td>SY-5 A, SY-6 A, 회원 26-1</td></tr>
+<tr><td class="k">7</td><td>관리자 작업 로그</td><td><code>SYS_ADMIN_ACTION_LOG</code> <code>LOGGED_AT</code>(월 파티션, 3년), <code>ADMIN_USER_ID</code>, <code>ACTION_TYPE_CD</code>(값 12개, 상태만 바꾸면 <code>STATUS_CHANGE</code>, CHECK 없음), <code>SCREEN_FUNCTION_CD</code>, <code>TARGET_TABLE_NM</code>·<code>TARGET_ID</code>(둘 다 있거나 둘 다 없음 CK), <code>ACTION_REASON_CD</code>·<code>ACTION_REASON_DESC</code>, <code>REQUEST_IP</code>, <code>RESULT_CD</code>, <code>REFERENCE_JSON</code>. 인덱스: 관리자별, 대상 행별</td><td>SY-7 A, SY-8 A, SY-37 B</td></tr>
+<tr><td class="k">8</td><td>데이터 변경 로그</td><td><code>SYS_DATA_CHANGE_LOG</code> <code>TARGET_TABLE_NM</code>·<code>TARGET_ID</code>(값 참조), <code>CHANGED_COLUMN_JSON</code>(다값 IX로 컬럼별 검색, MySQL 8.4 시험 통과, INSERT는 <code>LOGGED_AT</code>을 직접 넣음), <code>BEFORE_VALUE_JSON</code>·<code>AFTER_VALUE_JSON</code>(암호화 항목·실명은 키만, 값 <code>null</code>), <code>CHANGE_CHANNEL_CD</code>(화면, 배치, API), <code>CHANGE_REASON_DESC</code>. 남길 항목은 공통코드 <code>DATA_CHANGE_TARGET</code>(시드 12개)</td><td>SY-5 A, SY-6 A, SY-36 A, 회원 26-1</td></tr>
 <tr><td class="k">9</td><td>연결 보기</td><td>데이터 변경 로그 <code>ADMIN_ACTION_LOG_ID</code>(값 참조, IX)로 작업 → 바뀐 값을 찾음. 두 로그 모두 고치거나 지우지 않음(앱 DB 계정 INSERT·SELECT만)</td><td>SY-7 A, SY-29 A</td></tr>
 </table>
 <div class="note">이 화면 조회도 접속 기록 1행이다: 목록은 대량 조회(조건 원문·기준 시각·건수), 변경 전·후 값을 열면 조회(정보주체 회원) (SY-33 A).</div></div>
