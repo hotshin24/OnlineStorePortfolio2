@@ -787,6 +787,10 @@ R['PRD_SALES_DAILY_STAT'] = [
  dict(SALES_DT='2026-11-10', SKU_ID=4, STYLE_ID=2, STYLE_COLOR_ID=3, ORDER_QTY=14, ORDER_AMT=1526000, RETURN_QTY=1, RETURN_AMT=109000, AGGREGATED_AT='2026-11-11 02:00:00'),
 ]
 
+# 판매 상세 (PC-294 A~PC-297 A): 스타일 행의 판매 조건·캐시 값을 1:1 판매 상세 행으로 옮긴다. 행 버전은 판매 조건을 고친 횟수 (PC-296 A)
+_SALE_DETAIL = [c[0] for t in _pd.T if t['t'] == 'PRD_STYLE_SALE_DETAIL' for g, cs in t['cols'] for c in cs if c[0] not in ('STYLE_ID', 'ROW_VERSION_NO')]
+R['PRD_STYLE_SALE_DETAIL'] = [dict(STYLE_ID=i, **{k: r.pop(k) for k in _SALE_DETAIL if k in r}, ROW_VERSION_NO=0) for i, r in enumerate(R['PRD_STYLE'], 1)]
+
 # ------------------------------------------------------------------ 주문
 R['ORD_CART'] = [
  dict(MEMBER_ID=M1, SKU_ID=3, ITEM_QTY=1, ADDED_SALE_PRICE_AMT=359000, ADDED_DISPLAY_PRICE_AMT=359000,

@@ -192,8 +192,8 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
   ('SIZE_MEASUREMENT_PART_JSON','소분류 실측 부위 목록','Small Category Measurement Part List JSON','JSON','Y','','','소분류 행에만 (CHECK). 예: 긴소매 `["TOTAL_LENGTH", "SHOULDER_WIDTH", "CHEST_WIDTH", "SLEEVE_LENGTH"]`, 민소매는 소매길이를 뺀다. 값은 측정 부위 코드이고 그 사이즈 체계(`ATTR`)의 부위만 넣는다(애플리케이션). '
    'NULL이면 사이즈 체계의 부위를 모두 받는다. 스타일 등록과 수정 검수 때 실측표(`PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON`) 입력 항목과 검사 기준이 된다. 바꿔도 이미 게시한 스타일의 실측은 고치지 않는다 (PC-219 A).'),
   ('REQUIRED_DETAIL_ATTRIBUTE_JSON','소분류 필수 상세 속성 키 목록','Small Category Required Detail Attribute Keys JSON','JSON','Y','','','소분류 행에만 (CHECK). 예: 카디건 `["CLOSURE_TYPE"]`. 스타일 상세 속성(`PRD_STYLE_CONTENT.DETAIL_ATTRIBUTE_JSON`)에 이 키가 모두 있어야 등록·수정 검수를 통과한다(애플리케이션, 상품 결정 6 C). NULL = 필수 없음. 바꿔도 이미 게시한 스타일은 고치지 않는다 (PC-219 A).'),
-  ('DEFAULT_BOX_SIZE_CD','소분류 기본 박스 규격 코드','Small Category Default Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','소분류 행에만 (CHECK). 스타일을 등록할 때 스타일 박스 규격(`PRD_STYLE.BOX_SIZE_CD`)에 복사해 채우고 MD가 바꿀 수 있다. 출고 때 이 값을 대신 쓰지 않으며, 바꿔도 기존 스타일은 그대로다 (PC-220 A). '
-   '값 목록은 `PRD_STYLE.BOX_SIZE_CD`와 같다(값 목록 CK를 함께 고친다).'),
+  ('DEFAULT_BOX_SIZE_CD','소분류 기본 박스 규격 코드','Small Category Default Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','소분류 행에만 (CHECK). 스타일을 등록할 때 스타일 박스 규격(`PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`)에 복사해 채우고 MD가 바꿀 수 있다. 출고 때 이 값을 대신 쓰지 않으며, 바꿔도 기존 스타일은 그대로다 (PC-220 A). '
+   '값 목록은 `PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`와 같다(값 목록 CK를 함께 고친다).'),
   sort_sn('관리 분류', 'Category'),
  ]),
  ('사용 상태', [
@@ -335,8 +335,9 @@ table(t='PRD_FABRIC', ko='원단 마스터', en='Fabric Master',
 # =========================================================== 3. 상품 계층
 table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style (Design Unit)',
  desc=('기획부터 판매까지 한 행으로 추적하는 상품의 기본 단위 (상품 결정 1 B, 18 C). 품번은 기획 단계에서 발번한다. 발번 뒤에는 브랜드·시즌을 바꿀 수 없고, 관리 분류는 같은 중분류(같은 품번 복종 약어) 안의 소분류로만 옮길 수 있다 (애플리케이션 검사, 컬럼 검토 PC-22 A). 원가·생산 차수는 생산 도메인에 둔다 (17 C). 구매 수량 제한은 별도 테이블 대신 이 행에 둔다 (M-6). 세탁 기호, 안전 인증, 사이즈별 실측, 태그와 상품 속성·고시·상세 문구는 스타일 PK를 공유하는 1:1 콘텐츠 테이블 `PRD_STYLE_CONTENT`에 둔다 (컬럼 검토 M-2·M-3·M-4·M-7, PC-93 A). '
-      '스타일 구성 유형(단품·묶음·세트)을 둔다 (PC-95 B). 그룹은 중요도 순으로 다시 짰다 (규칙 8-C A, PC-100 A, 순서는 제안).'),
- basis='컬럼 검토 PC-20~PC-30, PC-93~PC-104, 1 B, 2 C, 6 C, 7 C, 8 B, 9 B, 12 C, 13 B(M-4로 변경), 17 C, 18 C, 19 C(M-5로 변경), 25 A, 27 C(M-3으로 변경), 28 B, 29 C(M-6으로 변경), 30 B, 31 C, 33 B, 34 B, 35 A(재선택), 38 B(M-7로 변경), 39 D, 40 B, 41 C, 42 B, 43 B(M-9로 변경), 46 B(M-2로 변경), 53 B',
+      '스타일 구성 유형(단품·묶음·세트)을 둔다 (PC-95 B). 그룹은 중요도 순으로 다시 짰다 (규칙 8-C A, PC-100 A, 순서는 제안). '
+      '구매 조건·혜택 제외, 청약철회 제한, 배송, 판매·고객 반응 캐시 24개는 1:1 판매 상세(`PRD_STYLE_SALE_DETAIL`)로 옮겼다. 승인·가격·판매 상태 CHECK가 걸린 컬럼은 이 행에 남긴다 (PC-294 A).'),
+ basis='컬럼 검토 PC-20~PC-30, PC-93~PC-104, PC-294~PC-297, 1 B, 2 C, 6 C, 7 C, 8 B, 9 B, 12 C, 13 B(M-4로 변경), 17 C, 18 C, 19 C(M-5로 변경), 25 A, 27 C(M-3으로 변경), 28 B, 29 C(M-6으로 변경), 30 B, 31 C, 33 B, 34 B, 35 A(재선택), 38 B(M-7로 변경), 39 D, 40 B, 41 C, 42 B, 43 B(M-9로 변경), 46 B(M-2로 변경), 53 B',
  pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='상태 코드로 처리 (단종). 승인 전이고 참조가 없는 행만 물리 삭제 (상품 결정 42 B). 지우기 전에 품번을 `SYS_RESERVED_KEY`로 옮긴다 (PC-122 A)', part='없음', keep='-', ldel=False,
  cols=[
  ('식별·분류', [  # 2026-11-24 사용자 지시: 식별과 분류 그룹을 하나로
@@ -358,7 +359,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('STYLE_STAGE_CD','스타일 단계 코드','Style Stage Code','VARCHAR(30)','N',"'PLANNING'",'CK (값 목록)','기획 → 생산 → 판매 등록, 또는 최초 승인 전에 출시 전 취소로 끝난다 (상품 결정 18 C, 컬럼 검토 PC-24 A, PC-62 A). 판매 등록은 “판매 등록 작업을 시작함”을 뜻하고 생산 완료 여부와 관계없다. 그래서 생산 중인 예약 판매 상품도 판매 등록 단계다. 생산 완료는 생산 도메인의 생산 차수로 판단한다 (PC-26 A). 판매 화면은 판매 등록 단계만 조회. 단계는 앞으로만 가고 출시 전 취소는 되돌릴 수 없다 (애플리케이션, PC-27 A). 출시 전 취소 때 가격 처리: 미반영 가격 행은 철회(사유 `PLAN_CHANGED`, 취소한 관리자)하고, 작성 중·결재 대기인 가격 변경 요청은 요청 전체를 철회한다. 이미 반영된 행은 실제 종료 일시를 취소 시각으로 채우고, 가격 캐시는 마지막 가격 기록으로 그대로 둔다 (컬럼 검토 PC-78 A).'),
   ('REGISTRATION_STATUS_CD','판매 등록 검수 상태 코드','Registration Inspection Status Code','VARCHAR(30)','N',"'DRAFT'",'CK (값 목록)','상품 결정 19 C. 검수 요청·반려·승인 기록과 반려 사유는 `SYS_STATUS_HIST`에만 남긴다 (컬럼 검토 M-5 C). `SYS_STATUS_HIST`에 사유 컬럼이 필요하다 (SYS 도메인에서 설계). 최초 승인 뒤에는 승인과 수정 검수 요청만 오가며, 수정 검수 중에도 기존 승인 내용으로 계속 판매한다 (PC-25 A).'),
   ('SALE_STATUS_CD','스타일 판매 상태 코드','Style Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 `SYS_STATUS_HIST`의 사유에 둔다 (PC-29 B).'),
-  ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행과 콘텐츠 행(`PRD_STYLE_CONTENT`)에 반영하고, 같은 트랜잭션에서 바뀐 유형마다 표시 내용 이력의 진행 중 행을 끝내고 새 버전 행(작성·승인 관리자 포함)을 넣은 뒤 NULL (PC-194 A, PC-201 A). 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
+  ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행과 콘텐츠 행(`PRD_STYLE_CONTENT`), 판매 상세 행(`PRD_STYLE_SALE_DETAIL`, PC-294 A)에 반영하고, 같은 트랜잭션에서 바뀐 유형마다 표시 내용 이력의 진행 중 행을 끝내고 새 버전 행(작성·승인 관리자 포함)을 넣은 뒤 NULL (PC-194 A, PC-201 A). 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
   ('FIRST_REGISTRATION_APPROVED_AT','최초 판매 등록 승인 일시','First Registration Approved At',TS,'Y','','','처음 승인될 때 한 번 채우고 바꾸지 않는다. NULL이면 판매 준비만 허용 (PC-25 A, PC-28 A). 승인 전에 최초 가격(`INITIAL`) 요청이 승인·반영되어 가격 캐시가 채워져 있어야 한다 (테이블 CHECK와 애플리케이션 검사). 사전 예약과 판매는 모두 최초 승인 뒤라서, 공개·예약·판매 어느 시점에도 반영된 가격이 있다 (컬럼 검토 PC-75 A).'),
   ('FIRST_SALE_STARTED_AT','최초 판매 개시 일시 (출시일)','First Sale Started At',TS,'Y','','','처음 판매 중이 된 시각. 예약 오픈 일시(`SALE_START_AT`)와 달리 고정. 신상품 기준, 출시 후 N일 판매율, 리오더 판단에 쓴다 (PC-28 A).'),
   ('DISCONTINUED_AT','단종 일시','Discontinued At',TS,'Y','','','판매 상태가 단종일 때만 채운다 (PC-28 A).'),
@@ -382,18 +383,6 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('TAXATION_TYPE_CD','과세 구분 코드','Taxation Type Code','VARCHAR(20)','N',"'TAXABLE'",'CK (값 목록)','PG·현금영수증·정산 연동용. 의류는 과세 (PC-38 B).'),
   ('PRICE_CACHE_UPDATED_AT','가격 캐시 갱신 일시','Price Cache Updated At',TS,'Y','','','스타일 정가·판매가·할인율·최저가·다음 예약 캐시를 마지막으로 갱신한 트랜잭션의 시각. 같은 적용 시작의 가격 행은 한 트랜잭션에서 반영하고 캐시를 마지막에 한 번 갱신하므로 반영 한 번에 한 번 바뀐다 (PC-77 A). 적용 시작이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (컬럼 검토 PC-82 A).'),
  ]),
- ('구매 조건·혜택 제외', [
-  ('PURCHASE_TARGET_CD','구매 대상 코드','Purchase Target Code','VARCHAR(20)','N',"'ALL'",'CK (값 목록)','상품 결정 30 B. 임직원 전용은 일반 목록에서 이 값으로 거른다.'),
-  ('MIN_PURCHASE_GRADE_CD','구매 가능 최소 회원 등급 코드','Minimum Purchase Grade Code','VARCHAR(30)','Y','','','`MBR_GRADE.GRADE_CD` 문자열. 비교할 때 현재 적용 버전의 등급 서열을 조회한다. FK가 없어 코드 존재는 애플리케이션이 검사 (컬럼 검토 PC-1 B, 상품 결정 30 B의 “최소 등급 FK” 변경: `MBR_GRADE`가 적용 기간별 버전 행이라).'),
-  ('PER_ORDER_LIMIT_QTY','1회 주문 구매 한도 수량','Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','NULL이면 제한 없음. 스타일 단위 (컬럼 검토 M-6 B, 상품 결정 29 C 변경). 사이즈별로 더 낮은 한도는 `PRD_SKU.PER_ORDER_LIMIT_QTY` (PC-143 A).'),
-  ('DAILY_LIMIT_QTY','1인 1일 구매 한도 수량','Per-Member Daily Purchase Limit Quantity','INT','Y','','CK (>= 1)','검사는 주문 도메인.'),
-  ('PER_MEMBER_TOTAL_LIMIT_QTY','1인 누적 구매 한도 수량','Per-Member Total Purchase Limit Quantity','INT','Y','','CK (>= 1)','판매 기간 전체 누적. 회원 전용 상품만 (테이블 CHECK).'),
-  yn('COUPON_EXCLUDED_YN','쿠폰 적용 제외 여부','Coupon Excluded Flag','N','Y면 어떤 쿠폰 설정보다 우선한다 (상품 결정 31 C).'),
-  yn('POINT_USE_EXCLUDED_YN','적립금 사용 제외 여부','Point Use Excluded Flag','N',''),
-  yn('POINT_EARN_EXCLUDED_YN','적립금 적립 제외 여부','Point Earn Excluded Flag','N',''),
-  yn('EMPLOYEE_DISCOUNT_EXCLUDED_YN','임직원 할인 제외 여부','Employee Discount Excluded Flag','N','Y면 `MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT` 계산에서도 뺀다.'),
-  yn('GRADE_DISCOUNT_EXCLUDED_YN','등급 할인 제외 여부','Grade Discount Excluded Flag','N',''),
- ]),
  ('판매 기간·노출', [  # PC-100 A: 판매 기간·공개와 채널 노출을 합침
   ('SALE_START_AT','판매 시작 일시','Sale Start At',TS,'Y','','','발매일 예약 오픈 (상품 결정 28 B). 컬러별 예외 일정은 `PRD_STYLE_COLOR.SALE_START_AT`·`SALE_END_AT` (NULL이면 이 값, PC-126 A). 이 시각에 스케줄러가 판매 상태를 판매 준비 → 판매 중으로 바꾸고, 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (컬럼 검토 PC-45 A).'),
   ('SALE_END_AT','판매 종료 일시','Sale End At',TS,'Y','','','지나도 판매 상태는 바꾸지 않는다. 구매 가능 여부는 기간으로 계산해 “판매 종료”로 표시하고, 상품 페이지·리뷰·검색은 유지한다 (PC-45 A).'),
@@ -402,38 +391,15 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   yn('MOBILE_WEB_EXPOSURE_YN','모바일 웹 노출 여부','Mobile Web Exposure Flag','Y',''),
   yn('APP_EXPOSURE_YN','앱 노출 여부','App Exposure Flag','Y',''),
  ]),
- ('청약철회 제한', [
-  ('WITHDRAWAL_RESTRICTION_CD','청약철회 제한 사유 코드','Withdrawal Restriction Reason Code','VARCHAR(30)','N',"'NONE'",'CK (값 목록)','전자상거래법 17조 2항 사유 (상품 결정 33 B). 주문 때 스냅샷.'),
-  ('WITHDRAWAL_RESTRICTION_NOTICE_CN','청약철회 제한 고지 문구','Withdrawal Restriction Notice Content','VARCHAR(334)','Y','','','17조 6항 사전 고지. 바뀌면 이전 문구는 `PRD_DISPLAY_CONTENT_HIST` (44 B).'),
- ]),
- ('배송', [
-  ('DELIVERY_TYPE_CD','배송 유형 코드','Delivery Type Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','상품 결정 34 B.'),
-  yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부','Bundle Delivery Allowed Flag','Y',''),
-  ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','실측 무게·치수는 창고 도메인. 사이즈별 예외는 `PRD_SKU.BOX_SIZE_CD` (NULL이면 이 값, PC-149 B).'),
- ]),
- ('판매·고객 반응 캐시', [
-  ('RECENT_7_DAY_SALES_QTY','최근 7일 판매 수량 캐시','Recent 7-Day Sales Quantity Cache','INT','N','0','CK (>= 0)','`PRD_SALES_DAILY_STAT`에서 배치 계산 (상품 결정 39 D).'),
-  ('RECENT_30_DAY_SALES_QTY','최근 30일 판매 수량 캐시','Recent 30-Day Sales Quantity Cache','INT','N','0','CK (>= 0)',''),
-  ('REVIEW_CNT','리뷰 수 캐시','Review Count Cache','INT','N','0','CK (>= 0)','리뷰 도메인 원천, 배치 갱신 (상품 결정 53 B).'),
-  ('REVIEW_AVERAGE_RATING_VAL','리뷰 평균 평점 캐시','Review Average Rating Cache','DECIMAL(2,1)','Y','','CK (1.0~5.0)','리뷰가 없으면 NULL.'),
-  ('SIZE_FEEDBACK_SMALL_CNT','사이즈 체감 “작아요” 수','Size Feedback Small Count','INT','N','0','CK (>= 0)','받는 방식은 리뷰 도메인에서 정한다.'),
-  ('SIZE_FEEDBACK_TRUE_CNT','사이즈 체감 “정사이즈” 수','Size Feedback True-to-Size Count','INT','N','0','CK (>= 0)',''),
-  ('SIZE_FEEDBACK_LARGE_CNT','사이즈 체감 “커요” 수','Size Feedback Large Count','INT','N','0','CK (>= 0)',''),
-  ('VIEW_CNT','조회수 캐시 (외부 분석 도구)','View Count Cache','BIGINT','N','0','CK (>= 0)','외부 도구에서 일 배치로 받는다 (선행 결정 12).'),
-  ('CACHE_UPDATED_AT','캐시 컬럼 갱신 일시','Cache Updated At',TS,'Y','','','판매·고객 반응 캐시 배치의 마지막 실행.'),
- ]),
  ('관리', [  # PC-100 A: 담당과 동시 수정 감지를 합침
   ('RESPONSIBLE_MD_ADMIN_ID','담당 MD 관리자 식별 번호','Responsible MD Administrator Identifier',ID,'Y','',f'FK → {ADM}','책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).'),
-  ('ROW_VERSION_NO','스타일 행 수정 버전 번호','Style Row Version Number','BIGINT','N','0','CK (>= 0)','MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블은 자기 행 버전을 따로 둔다 (PC-102 A). 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).'),
+  ('ROW_VERSION_NO','스타일 행 수정 버전 번호','Style Row Version Number','BIGINT','N','0','CK (>= 0)','MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블(PC-102 A)과 판매 상세 테이블(PC-296 A)은 자기 행 버전을 따로 둔다. 판매 조건만 고칠 때는 이 버전을 올리지 않는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).'),
  ]),
 
  ],
  check=['`CURRENT_SALE_PRICE_AMT <= LIST_PRICE_AMT` (PC-39 A, PC-5 A와 같은 규칙)', '`LOWEST_SALE_PRICE_AMT <= LIST_PRICE_AMT` (컬러 판매가는 스타일 전체 판매가보다 높을 수 있어 현재 판매가가 아니라 정가와 비교, PC-80 A로 PC-76 A의 CHECK 변경)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `LIST_PRICE_AMT`, `CURRENT_SALE_PRICE_AMT`, `CURRENT_DISCOUNT_RT`, `LOWEST_SALE_PRICE_AMT`, `LOWEST_PRICE_DISCOUNT_RT` NOT NULL (PC-75 A, PC-59 A의 “판매 등록 단계이면”에서 변경. 판매 등록 단계로 바뀌는 순간에는 아직 가격 행이 없어 단계를 바꿀 수 없었다)', '`MOD(LIST_PRICE_AMT, 10) = 0`, `MOD(CURRENT_SALE_PRICE_AMT, 10) = 0`, `MOD(NEXT_SALE_PRICE_AMT, 10) = 0`, `MOD(LOWEST_SALE_PRICE_AMT, 10) = 0` (10원 단위, PC-39 A, PC-76 A)', '`NEXT_SALE_PRICE_AMT`와 `NEXT_PRICE_APPLY_START_AT`은 함께 NULL이거나 함께 NOT NULL (PC-36 A)', '`FIRST_REGISTRATION_APPROVED_AT IS NULL`이면 `SALE_STATUS_CD = \'READY\'` (최초 승인 전 판매 불가, PC-25 A로 변경)', '`STYLE_STAGE_CD IN (\'PLANNING\', \'PRODUCTION\')`이면 `REGISTRATION_STATUS_CD = \'DRAFT\'`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-27 A)', '`STYLE_STAGE_CD = \'DROPPED\'`이면 `REGISTRATION_STATUS_CD IN (\'DRAFT\', \'INSPECTION_REQUESTED\', \'REJECTED\')`, `SALE_STATUS_CD = \'READY\'`, `FIRST_REGISTRATION_APPROVED_AT IS NULL` (PC-62 A)', '`FIRST_REGISTRATION_APPROVED_AT` NOT NULL이면 `REGISTRATION_STATUS_CD IN (\'APPROVED\', \'MODIFICATION_REQUESTED\')`, NULL이면 `REGISTRATION_STATUS_CD <> \'MODIFICATION_REQUESTED\'` (PC-27 A)', '`SALE_STATUS_CD IN (\'ON_SALE\', \'SUSPENDED\')`이면 `FIRST_SALE_STARTED_AT` NOT NULL (PC-28 A)', '`REGISTRATION_STATUS_CD = \'MODIFICATION_REQUESTED\'` ⇔ `PENDING_REVISION_JSON` NOT NULL (PC-25-1 B)', '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT`, `DISCONTINUATION_REASON_CD` NOT NULL (PC-29 B)', '`STYLE_STAGE_CD = \'DROPPED\'` ⇔ `PRE_LAUNCH_DROPPED_AT`, `PRE_LAUNCH_DROP_REASON_CD` NOT NULL (PC-29 B)',
-        '`PURCHASE_TARGET_CD = \'GRADE_OR_ABOVE\'` ⇔ `MIN_PURCHASE_GRADE_CD` NOT NULL',
         '세 채널 노출 여부 중 하나 이상 Y (상품 결정 35)',
-        '`WITHDRAWAL_RESTRICTION_CD <> \'NONE\'`이면 고지 문구 NOT NULL',
         '`SALE_START_AT <= SALE_END_AT`, `DISPLAY_START_AT <= SALE_START_AT` (PC-46 A)',
-        '`PER_MEMBER_TOTAL_LIMIT_QTY` NOT NULL이면 `PURCHASE_TARGET_CD <> \'ALL\'` (1인 누적 한도는 회원 전용, 상품 결정 29)',
         '`STYLE_COMPOSITION_TYPE_CD = SINGLE`이면 `PIECE_QTY = 1`, 아니면 `PIECE_QTY >= 2` (PC-95 B). 두 컬럼 모두 NOT NULL이라 NULL로 통과하지 않는다'],
  idx=['IX `IX_PRD_STYLE_BRAND_ID`, `IX_PRD_STYLE_SEASON_ID`, `IX_PRD_STYLE_CATEGORY_ID`, `IX_PRD_STYLE_ORIGINAL_STYLE_ID` (FK)',
       'IX `IX_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID` (`CURRENT_PRICE_HIST_ID`, `STYLE_ID`) (현재가 복합 FK `FK_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID`의 인덱스, PC-266 A, PC-272 A)',
@@ -487,6 +453,56 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
  ],
  check=['`CERTIFICATION_TYPE_CD`와 `CERTIFICATION_NO`는 함께 NULL이거나 함께 NOT NULL',
         '`SECONDARY_STYLE_MOOD_CD` NOT NULL이면 `STYLE_MOOD_CD IS NOT NULL AND SECONDARY_STYLE_MOOD_CD <> STYLE_MOOD_CD` (PC-97 B). 보조 무드가 NULL이면 통과'])
+
+table(t='PRD_STYLE_SALE_DETAIL', ko='상품 스타일 판매 상세 (스타일과 1:1)', en='Product Style Sale Detail (1:1 with Style)',
+ desc=('스타일 1개당 1행. 장바구니·주문이 읽는 판매 조건(구매 대상·한도, 혜택 제외, 청약철회 제한 고지, 배송 조건)과 집계 배치가 고치는 판매·고객 반응 캐시를 둔다. 스타일 행이 업무 65개로 무거워 상품 식별·상태·가격·판매 기간과 떼어 냈다 (컬럼 검토 PC-294 A, 지시 규칙 5 예외, 스타일 PK 공유). '
+       '장바구니·주문은 스타일 행과 이 행을 PK로 함께 읽는다(PC-93 A의 “주문이 읽는 행은 스타일 하나”를 바꿈). 스타일 행을 만드는 트랜잭션에서 콘텐츠 행과 함께 만들고, 모든 스타일에 1행이 있는지는 애플리케이션 검사 + 매일 검증 배치로 지킨다(MySQL은 1:1 필수를 강제하지 못함, PC-297 A). '
+       '판매 중 상품의 수정안이 이 행의 컬럼을 바꾸면 스타일 행의 `PRD_STYLE.PENDING_REVISION_JSON`에 두고 승인 트랜잭션에서 이 행에도 반영한다 (PC-103 A, PC-294 A).'),
+ basis='컬럼 검토 PC-294~PC-297 (옮긴 컬럼의 근거: 6 C, 8 B, 29 C(M-6으로 변경), 30 B, 33 B, 34 B, 39 D, PC-1 B, PC-149 B, PC-220 A)', pk='스타일 PK 공유 (`STYLE_ID`가 PK 겸 FK, `AUTO_INCREMENT` 없음, PC-294 A)', cache='-',
+ delete='스타일 행과 함께 (스타일을 물리 삭제할 수 있는 승인 전·참조 없는 경우에 스타일 행보다 먼저 지운다, 상품 결정 42 B, PC-297 A)', part='없음', keep='-', ldel=False,
+ cols=[
+ ('식별', [
+  fk('STYLE_ID','판매 상세 대상 스타일 식별 번호','Style Identifier','PRD_STYLE',extra='PK',desc='스타일 PK를 그대로 PK로 쓴다. 스타일 1개당 최대 1행이 구조로 보장되고, 반드시 1행이 있는지는 애플리케이션 검사 + 매일 검증 배치 (PC-294 A, PC-297 A).'),
+ ]),
+ ('구매 조건·혜택 제외', [
+  ('PURCHASE_TARGET_CD','구매 대상 코드','Purchase Target Code','VARCHAR(20)','N',"'ALL'",'CK (값 목록)','상품 결정 30 B. 임직원 전용은 일반 목록에서 이 값으로 거른다.'),
+  ('MIN_PURCHASE_GRADE_CD','구매 가능 최소 회원 등급 코드','Minimum Purchase Grade Code','VARCHAR(30)','Y','','','`MBR_GRADE.GRADE_CD` 문자열. 비교할 때 현재 적용 버전의 등급 서열을 조회한다. FK가 없어 코드 존재는 애플리케이션이 검사 (컬럼 검토 PC-1 B, 상품 결정 30 B의 “최소 등급 FK” 변경: `MBR_GRADE`가 적용 기간별 버전 행이라).'),
+  ('PER_ORDER_LIMIT_QTY','1회 주문 구매 한도 수량','Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','NULL이면 제한 없음. 스타일 단위 (컬럼 검토 M-6 B, 상품 결정 29 C 변경). 사이즈별로 더 낮은 한도는 `PRD_SKU.PER_ORDER_LIMIT_QTY` (PC-143 A).'),
+  ('DAILY_LIMIT_QTY','1인 1일 구매 한도 수량','Per-Member Daily Purchase Limit Quantity','INT','Y','','CK (>= 1)','검사는 주문 도메인.'),
+  ('PER_MEMBER_TOTAL_LIMIT_QTY','1인 누적 구매 한도 수량','Per-Member Total Purchase Limit Quantity','INT','Y','','CK (>= 1)','판매 기간 전체 누적. 회원 전용 상품만 (테이블 CHECK).'),
+  yn('COUPON_EXCLUDED_YN','쿠폰 적용 제외 여부','Coupon Excluded Flag','N','Y면 어떤 쿠폰 설정보다 우선한다 (상품 결정 31 C).'),
+  yn('POINT_USE_EXCLUDED_YN','적립금 사용 제외 여부','Point Use Excluded Flag','N',''),
+  yn('POINT_EARN_EXCLUDED_YN','적립금 적립 제외 여부','Point Earn Excluded Flag','N',''),
+  yn('EMPLOYEE_DISCOUNT_EXCLUDED_YN','임직원 할인 제외 여부','Employee Discount Excluded Flag','N','Y면 `MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT` 계산에서도 뺀다.'),
+  yn('GRADE_DISCOUNT_EXCLUDED_YN','등급 할인 제외 여부','Grade Discount Excluded Flag','N',''),
+ ]),
+ ('청약철회 제한', [
+  ('WITHDRAWAL_RESTRICTION_CD','청약철회 제한 사유 코드','Withdrawal Restriction Reason Code','VARCHAR(30)','N',"'NONE'",'CK (값 목록)','전자상거래법 17조 2항 사유 (상품 결정 33 B). 주문 때 스냅샷.'),
+  ('WITHDRAWAL_RESTRICTION_NOTICE_CN','청약철회 제한 고지 문구','Withdrawal Restriction Notice Content','VARCHAR(334)','Y','','','17조 6항 사전 고지. 바뀌면 이전 문구는 `PRD_DISPLAY_CONTENT_HIST` (44 B).'),
+ ]),
+ ('배송', [
+  ('DELIVERY_TYPE_CD','배송 유형 코드','Delivery Type Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','상품 결정 34 B.'),
+  yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부','Bundle Delivery Allowed Flag','Y',''),
+  ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','실측 무게·치수는 창고 도메인. 사이즈별 예외는 `PRD_SKU.BOX_SIZE_CD` (NULL이면 이 값, PC-149 B).'),
+ ]),
+ ('판매·고객 반응 캐시', [
+  ('RECENT_7_DAY_SALES_QTY','최근 7일 판매 수량 캐시','Recent 7-Day Sales Quantity Cache','INT','N','0','CK (>= 0)','`PRD_SALES_DAILY_STAT`에서 배치 계산 (상품 결정 39 D).'),
+  ('RECENT_30_DAY_SALES_QTY','최근 30일 판매 수량 캐시','Recent 30-Day Sales Quantity Cache','INT','N','0','CK (>= 0)',''),
+  ('REVIEW_CNT','리뷰 수 캐시','Review Count Cache','INT','N','0','CK (>= 0)','리뷰 도메인 원천, 배치 갱신 (상품 결정 53 B).'),
+  ('REVIEW_AVERAGE_RATING_VAL','리뷰 평균 평점 캐시','Review Average Rating Cache','DECIMAL(2,1)','Y','','CK (1.0~5.0)','리뷰가 없으면 NULL.'),
+  ('SIZE_FEEDBACK_SMALL_CNT','사이즈 체감 “작아요” 수','Size Feedback Small Count','INT','N','0','CK (>= 0)','받는 방식은 리뷰 도메인에서 정한다.'),
+  ('SIZE_FEEDBACK_TRUE_CNT','사이즈 체감 “정사이즈” 수','Size Feedback True-to-Size Count','INT','N','0','CK (>= 0)',''),
+  ('SIZE_FEEDBACK_LARGE_CNT','사이즈 체감 “커요” 수','Size Feedback Large Count','INT','N','0','CK (>= 0)',''),
+  ('VIEW_CNT','조회수 캐시 (외부 분석 도구)','View Count Cache','BIGINT','N','0','CK (>= 0)','외부 도구에서 일 배치로 받는다 (선행 결정 12).'),
+  ('CACHE_UPDATED_AT','캐시 컬럼 갱신 일시','Cache Updated At',TS,'Y','','','판매·고객 반응 캐시 배치의 마지막 실행.'),
+ ]),
+ ('관리', [
+  ('ROW_VERSION_NO','판매 상세 행 수정 버전 번호','Style Sale Detail Row Version Number','BIGINT','N','0','CK (>= 0)','관리자가 판매 조건(구매 조건·혜택 제외, 청약철회 제한, 배송)을 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 집계 배치는 판매·고객 반응 캐시 컬럼만 고치고 올리지 않는다 (SKU PC-145 방식). 스타일·콘텐츠 행 버전과 따로다 (PC-296 A).'),
+ ]),
+ ],
+ check=['`PURCHASE_TARGET_CD = \'GRADE_OR_ABOVE\'` ⇔ `MIN_PURCHASE_GRADE_CD` NOT NULL',
+        '`WITHDRAWAL_RESTRICTION_CD <> \'NONE\'`이면 고지 문구 NOT NULL',
+        '`PER_MEMBER_TOTAL_LIMIT_QTY` NOT NULL이면 `PURCHASE_TARGET_CD <> \'ALL\'` (1인 누적 한도는 회원 전용, 상품 결정 29)'])
 
 table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color',
  desc='스타일 × 컬러. 컬러별 사진·판매 상태·착용 정보의 단위이고, 회원 위시리스트·최근 본 상품이 이 행을 참조한다 (상품 결정 1 B). '
@@ -558,7 +574,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('FITTING_SIZE_CD','모델 착용 사이즈 코드','Fitting Size Code','VARCHAR(20)','Y','','','스타일 관리 분류의 사이즈 체계 그룹 값.'),
  ]),
  ('판매·고객 반응 캐시', [
-  ('RECENT_7_DAY_SALES_QTY','컬러 최근 7일 판매 수량 캐시','Color Recent 7 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','SKU 일별 판매 집계(`PRD_SALES_DAILY_STAT`)를 컬러로 합친 값. 스타일 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신하고, 갱신 시각은 `PRD_STYLE.CACHE_UPDATED_AT`을 함께 쓴다. '
+  ('RECENT_7_DAY_SALES_QTY','컬러 최근 7일 판매 수량 캐시','Color Recent 7 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','SKU 일별 판매 집계(`PRD_SALES_DAILY_STAT`)를 컬러로 합친 값. 스타일 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신하고, 갱신 시각은 `PRD_STYLE_SALE_DETAIL.CACHE_UPDATED_AT`을 함께 쓴다. '
    '판매가 많은 컬러를 상세의 첫 컬러로 보여 준다. 예: 블랙 140, 네이비 35, 크림 12 (PC-136 A).'),
   ('RECENT_30_DAY_SALES_QTY','컬러 최근 30일 판매 수량 캐시','Color Recent 30 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','갱신 방식은 7일 캐시와 같다. 컬러별 리오더 판단에 쓴다 (PC-136 A).'),
   ('WISHLIST_CNT','찜 수 캐시','Wishlist Count Cache','INT','N','0','CK (>= 0)','`MBR_WISHLIST_ITEM`에서 배치 갱신 (상품 결정 53 B).'),
@@ -644,7 +660,7 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
    '적용 시작 시각이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (컬러 PC-133 A와 같음, PC-144 A). 예: XL 추가금이 12-01 00:00에 0원이 되어야 하는데 09:00에도 3,000원이 보이면 이 값이 11월이라 잡힌다.'),
  ]),
  ('구매 제한', [
-  ('PER_ORDER_LIMIT_QTY','SKU 1회 주문 구매 한도 수량','SKU Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','적게 생산한 사이즈를 공정하게 나누려고 스타일 1회 한도(`PRD_STYLE.PER_ORDER_LIMIT_QTY`)보다 낮게 둔다. NULL이면 스타일 한도만 적용한다. '
+  ('PER_ORDER_LIMIT_QTY','SKU 1회 주문 구매 한도 수량','SKU Per-Order Purchase Limit Quantity','INT','Y','','CK (>= 1)','적게 생산한 사이즈를 공정하게 나누려고 스타일 1회 한도(`PRD_STYLE_SALE_DETAIL.PER_ORDER_LIMIT_QTY`)보다 낮게 둔다. NULL이면 스타일 한도만 적용한다. '
    '주문은 스타일 한도와 SKU 한도를 모두 검사한다(작은 값이 효력). 스타일 한도 이하인지는 애플리케이션이 검사한다. 1인 1일·누적 한도는 스타일에만 둔다(M-6 B) (PC-143 A). 예: 코트 스타일은 1회 3벌, 12벌만 만든 XXL은 1벌.'),
  ]),
  ('사이즈 안내', [
@@ -654,14 +670,14 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
    '측정 부위 코드는 애플리케이션이 검사한다(M-4 B와 같음). 판매 중에 바꾸면 데이터 변경 로그 대상이다 (PC-148 A). 예: 스톤 워싱한 데님 재킷 라이트블루 L은 총장이 2cm 짧아 `{"TOTAL_LENGTH": 66}` (스타일 실측 68).'),
  ]),
  ('배송 속성', [
-  ('BOX_SIZE_CD','SKU 박스 규격 코드','SKU Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','이 사이즈만 스타일과 다른 박스를 쓸 때 넣는다. NULL이면 스타일 박스 규격(`PRD_STYLE.BOX_SIZE_CD`)을 따른다. 스타일과 같은 이름이라 값 목록을 함께 쓰고 값 목록 CK를 함께 고친다. '
+  ('BOX_SIZE_CD','SKU 박스 규격 코드','SKU Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','이 사이즈만 스타일과 다른 박스를 쓸 때 넣는다. NULL이면 스타일 박스 규격(`PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`)을 따른다. 스타일과 같은 이름이라 값 목록을 함께 쓰고 값 목록 CK를 함께 고친다. '
    '배송 유형(단독 배송)은 스타일 단위 그대로다(상품 결정 34 B). 실측 무게·치수는 창고, 실제로 쓴 박스는 배송 운송장에 남는다 (PC-149 B). 예: 첼시 부츠 스타일은 중 박스, 270~290 사이즈만 대 박스.'),
  ]),
  ('외부 코드', [
   ('ADVERTISING_FEED_ITEM_NO','광고·가격비교 피드 상품 번호','Advertising Feed Item Number','VARCHAR(50)','Y','','','광고·가격비교 피드에 보내는 상품 식별 번호 (상품 결정 52 C, 컬럼 검토 PC-4 C). 생산 협력사 품번은 생산·소싱 도메인에 둔다.'),
  ]),
  ('판매·수요 캐시', [
-  ('RECENT_7_DAY_SALES_QTY','SKU 최근 7일 판매 수량 캐시','SKU Recent 7 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','SKU 일별 판매 집계(`PRD_SALES_DAILY_STAT`)에서 스타일·컬러 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신한다. 갱신 시각은 `PRD_STYLE.CACHE_UPDATED_AT`을 함께 쓴다 (컬러 PC-136 A와 같음, PC-150 A).'),
+  ('RECENT_7_DAY_SALES_QTY','SKU 최근 7일 판매 수량 캐시','SKU Recent 7 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','SKU 일별 판매 집계(`PRD_SALES_DAILY_STAT`)에서 스타일·컬러 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신한다. 갱신 시각은 `PRD_STYLE_SALE_DETAIL.CACHE_UPDATED_AT`을 함께 쓴다 (컬러 PC-136 A와 같음, PC-150 A).'),
   ('RECENT_30_DAY_SALES_QTY','SKU 최근 30일 판매 수량 캐시','SKU Recent 30 Day Sales Quantity Cache','INT','N','0','CK (>= 0)','갱신 방식은 7일 캐시와 같다. 사이즈별 리오더 수량 배분에 쓴다 (PC-150 A). 예: 니트 네이비 M 210, L 150, XL 30.'),
   ('RESTOCK_REQUEST_CNT','SKU 재입고 알림 대기 수 캐시','SKU Pending Restock Notification Request Count Cache','INT','N','0','CK (>= 0)','이 SKU의 발송 전 재입고 알림 신청 수(`MBR_RESTOCK_NOTIFICATION_REQUEST`). 같은 배치가 갱신한다. '
    '품절이라 못 판 수요를 리오더 배분에 더하고, 품절 옵션 옆에 "64명이 재입고를 기다려요"로 보여 준다 (PC-150 A).'),
@@ -1326,7 +1342,7 @@ table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (
  idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'])
 
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
- ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
+ ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
  ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_MEDIA_USAGE', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
  ('가격', ['PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_END_CHANGE']),  # PC-120 A: 종료 변경 행은 요청 뒤
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
@@ -1534,13 +1550,13 @@ assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정. 정의서 차수 칸은 확정 칸 옆, 회원·재고와 같은 형식). 차수 표시는 확정이 아니다.
 # 1차 테이블 13개 (세트 구성 PC-108 A). 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
-PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_COLOR', 'PRD_SKU',
+PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU',
                            'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_PRICE_END_CHANGE', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT')}
 # 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준으로 컬럼 검토 때 정한다. 아직 없음.
 PHASE_COL = {}
 
 CONFIRM = [
- ('테이블 이름', '20개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
+ ('테이블 이름', '23개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT`, PC-294 A의 `PRD_STYLE_SALE_DETAIL` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('컬럼 검토 질문', '착용 계절감, 모델 신체 수치, 품번 약어 단계, 보관 기간 등은 `상품_컬럼검토_결정.pdf`의 PC 질문으로 정한다.', 'PC 질문'),
  ('`SYS_STATUS_HIST` 사유 컬럼', '검수 반려 사유를 상태 이력에만 남기기로 해서(M-5 C) 상태 이력에 사유 컬럼이 필요하다. SYS 도메인에서 설계한다.', '`SYS_STATUS_HIST`'),
  ('비판매 품목', '사은품·포장재·부자재는 재고·창고(WMS) 도메인에서 설계한다 (M-12 C). 재고가 SKU와 비판매 품목을 함께 참조하는 방식도 그때 정한다.', 'WMS 도메인'),

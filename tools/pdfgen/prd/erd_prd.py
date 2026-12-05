@@ -73,7 +73,7 @@ def mmd_summary():
 SW, SH = 300, 58
 GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#e1d5e7|#9673a6', '#f8cecc|#b85450', '#ffe6cc|#d79b00']
 POS = {
-    'PRD_STYLE': (1100, 560, 340, 90), 'PRD_STYLE_CONTENT': (1110, 380, 280, SH), 'PRD_STYLE_COLOR': (1120, 860, SW, SH), 'PRD_SKU': (1120, 1120, SW, SH), 'PRD_SET_COMPONENT': (1120, 1300, SW, SH),
+    'PRD_STYLE': (1100, 560, 340, 90), 'PRD_STYLE_CONTENT': (1110, 380, 280, SH), 'PRD_STYLE_SALE_DETAIL': (1480, 190, 280, SH), 'PRD_STYLE_COLOR': (1120, 860, SW, SH), 'PRD_SKU': (1120, 1120, SW, SH), 'PRD_SET_COMPONENT': (1120, 1300, SW, SH),
     'PRD_BRAND': (450, 380, SW, SH), 'PRD_SEASON': (450, 520, SW, SH), 'PRD_CATEGORY': (450, 660, SW, SH), 'PRD_COLOR': (450, 860, SW, SH),
     'PRD_STYLE_FABRIC': (1850, 180, SW, SH), 'PRD_STYLE_FUNCTIONAL_CLAIM': (1850, 320, SW, SH), 'PRD_PRICE_HIST': (1850, 460, SW, SH), 'PRD_PRICE_CHANGE_REQUEST': (2550, 460, SW, SH), 'PRD_PRICE_END_CHANGE': (2550, 640, SW, SH),
     'PRD_STYLE_RELATION': (1850, 600, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (1850, 740, SW, SH), 'PRD_STYLE_MEDIA': (1850, 900, SW, SH), 'PRD_STYLE_MEDIA_USAGE': (2550, 1000, SW, SH),
@@ -88,6 +88,7 @@ POS = {
 ROUTE = {
     ('PRD_STYLE', 'ADM_USER'): ([(1420, 100), (2920, 100), (2920, 349)], 'exitX=0.94;exitY=0;entryX=1;entryY=0.5;'),
     ('PRD_STYLE_CONTENT', 'PRD_STYLE'): ([], 'exitX=0.5;exitY=1;entryX=0.44;entryY=0;'),
+    ('PRD_STYLE_SALE_DETAIL', 'PRD_STYLE'): ([(1370, 219)], 'exitX=0;exitY=0.5;entryX=0.79;entryY=0;', (0.75, 0)),  # PC-294 A: 판매 상세 1:1
     ('PRD_PRICE_HIST', 'PRD_SKU'): ([(2250, 515), (2250, 1060), (1380, 1060)], 'exitX=1;exitY=0.95;entryX=0.867;entryY=0;'),
     ('PRD_PRICE_HIST', 'ADM_USER'): ([(2400, 466), (2400, 349)], 'exitX=1;exitY=0.1;entryX=0;entryY=0.5;', (0.4, 0)),
     ('PRD_PRICE_HIST', 'PRD_PRICE_CHANGE_REQUEST', True): ([], 'exitX=1;exitY=0.45;entryX=0;entryY=0.45;', (-0.45, 0)),

@@ -55,6 +55,8 @@ h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL
       '2026-11-26 기준 (선행 결정, 회원 도메인 컬럼 검토, 법률 검토, 주문 컬럼 검토 OC-57·OC-58, 결제 컬럼 검토 PYC-80·PYC-86 반영)</div>')
 h += '<h2>제목</h2><ol>' + ''.join(f'<li>{il(t)}</li>' for t in TITLES) + '</ol>'
 
+h += '<div class="box"><b class="t">2026-12-05 변경 사항</b>' + ul([
+  '규칙 5: 예외에 상품 스타일 판매 상세 `PRD_STYLE_SALE_DETAIL` 추가 (스타일과 1:1, `STYLE_ID` 공유 PK, 스타일 업무 컬럼 65개에서 구매 조건·혜택 제외, 청약철회 제한, 배송, 판매·고객 반응 캐시 24개를 떼어 냄, 상품 컬럼 검토 PC-294 A~PC-297 A).']) + '</div>'
 h += '<div class="box"><b class="t">2026-12-03 변경 사항</b>' + ul([
   '규칙 5: "코드 대신 테이블로 나눈 사례" 줄을 새로 둠. 배송 회수 테이블 8개 `DLV_PICKUP_*` (출고와 같은 모양의 행을 출고·회수 구분 코드 대신 회수 전용 테이블로 나눔, 배송 컬럼 검토 DC-84 재확인 B~DC-90 A, DC-96 C).',
   'DB를 Oracle 21c XE에서 MySQL 8.4 LTS로 바꿈 (DB 전환 결정 전제-1·2, MY-1~MY-14, `docs/pdf/결정/DB전환결정/`). 규칙 1 시스템 컬럼 타입: `VARCHAR(20)`·`VARCHAR(100)`·`DATETIME(6)` 기본값 `CURRENT_TIMESTAMP(6)`, 회원 가입 행위자는 `LAST_INSERT_ID()`, DB 배치는 Event Scheduler + 저장 프로시저. 규칙 2 이름 길이 64자(약어 사전), 예시 타입, `COMMENT` 한도 1,024자. 규칙 4 `CMM_CODE` PK `AUTO_INCREMENT`, NULL 비교 CHECK 문장.']) + '</div>'
@@ -160,7 +162,7 @@ h += ul(['1:1 관계, 횟수가 정해진 정보, 작은 마스터는 컬럼이�
          '범용 테이블은 `SYS_STATUS_HIST`(대량 도메인 외 상태 이력), `SYS_PII_ARCHIVE`(개인정보 분리 보관), `SYS_RESERVED_KEY`(재사용 금지 값)만 둡니다. 대상별 FK 컬럼을 두고 정확히 하나만 채우도록 CHECK를 겁니다.',
          '파일·이미지, 감사 로그, 외부 연동 로그는 범용 통합 대신 도메인·용도별 테이블로 둡니다 (선행 결정 6번).',
          '**예외:** 외부 업체 마스터 테이블 (13-6, 사용자 결정). 가입 유입 경로 `MBR_JOIN_ATTRIBUTION` (회원과 1:1, 가입 때 한 번 쓰고 분석에만 읽는 값, 2026-11-23 컬럼 검토 C-20). 회원 자격·실적 `MBR_MEMBER_ELIGIBILITY`·회원 개인 설정 `MBR_MEMBER_SETTING` (회원과 1:1, 고치는 주체별로 회원 테이블을 나눔, 2026-11-30 컬럼 검토 C-168 C). '
-         '회원 상세 `MBR_MEMBER_DETAIL` (회원과 1:1, 연락처·프로필·로그인 기록, 2026-12-02 컬럼 검토 C-188 B). 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` (스타일과 1:1, 2026-11-30 상품 컬럼 검토 PC-93 A). 주문 상세 `ORD_ORDER_DETAIL`·주문 부가 정보 `ORD_ORDER_SUPPLEMENT` (주문과 1:1, 2026-12-01 주문 컬럼 검토 OC-130 B). 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`·결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` (결제와 1:1, 2026-12-01 결제 컬럼 검토 PYC-87 B), 결제 처리 정보 `PAY_PAYMENT_PROCESSING` (결제와 1:1, 2026-12-02 결제 컬럼 검토 PYC-109 B), 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` (결제 취소와 1:1, 2026-12-02 결제 컬럼 검토 PYC-122 A).',
+         '회원 상세 `MBR_MEMBER_DETAIL` (회원과 1:1, 연락처·프로필·로그인 기록, 2026-12-02 컬럼 검토 C-188 B). 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` (스타일과 1:1, 2026-11-30 상품 컬럼 검토 PC-93 A). 상품 스타일 판매 상세 `PRD_STYLE_SALE_DETAIL` (스타일과 1:1, 2026-12-05 상품 컬럼 검토 PC-294 A, 판매 조건·판매 캐시). 주문 상세 `ORD_ORDER_DETAIL`·주문 부가 정보 `ORD_ORDER_SUPPLEMENT` (주문과 1:1, 2026-12-01 주문 컬럼 검토 OC-130 B). 결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`·결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` (결제와 1:1, 2026-12-01 결제 컬럼 검토 PYC-87 B), 결제 처리 정보 `PAY_PAYMENT_PROCESSING` (결제와 1:1, 2026-12-02 결제 컬럼 검토 PYC-109 B), 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` (결제 취소와 1:1, 2026-12-02 결제 컬럼 검토 PYC-122 A).',
          '**코드 대신 테이블로 나눈 사례:** 배송 회수 테이블 8개 `DLV_PICKUP_REQUEST`, `DLV_PICKUP_REQUEST_ITEM`, `DLV_PICKUP`, `DLV_PICKUP_WAYBILL`, `DLV_PICKUP_WAYBILL_ITEM`, `DLV_PICKUP_TRACKING_EVENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`, `DLV_PICKUP_STATUS_HIST` (모두 2차, 2026-12-03 배송 컬럼 검토 DC-96 C). '
          '출고와 같은 모양의 행을 출고·회수 구분 코드 대신 회수 전용 테이블로 나눴습니다 (DC-84 재확인 B~DC-90 A, 배송 결정 2-1 B 변경). 두 쪽 사이 조건(송장번호 중복 등)은 애플리케이션 검사 + 매일 검증 배치입니다 (DC-88 A).',
          '회원 × 항목처럼 반복되는 현재 상태는 1:N 테이블로 둡니다. 예: 회원 동의 `MBR_CONSENT` (회원 × 동의 항목, 법률 L9 후속 3). 2026-12-02부터 변경마다 1행을 쌓고 현재 행만 표시해 이력 테이블을 따로 두지 않습니다 (컬럼 검토 C-198 A).'])

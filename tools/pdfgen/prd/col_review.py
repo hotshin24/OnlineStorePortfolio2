@@ -3231,6 +3231,72 @@ C = [
    '`PRD_PRICE_CHANGE_REQUEST` `PRICE_CHANGE_APPROVAL_STATUS_CD` 설명, `PRD_PRICE_HIST` `EXTENDED_SALE_PRICE_HIST_ID`·`WITHDRAWN_AT`·`SUPERSEDED_BY_PRICE_HIST_ID` 설명, 정책명세 가격 변경과 예약 조의 철회 항(PC-292 항을 일반 규칙으로)과 가격 결재 조의 반려·기한 경과 항. 확정 테이블에서 설명이 바뀐 `SUPERSEDED_BY_PRICE_HIST_ID`, `PRICE_CHANGE_APPROVAL_STATUS_CD`를 `UNCONFIRMED_COLS`에 넣어 확정 칸을 비움. 컬럼·코드 그대로.',
    '기록 주: 질문 예시 첫 줄에 "12-12~12-10 아닌"이라는 불필요한 말이 들어갔고, 같은 질문 끝에 정정을 알림(사례는 A의 니트 특가 70,000원 12-08 시작·12-10 종료).',
   ], 'PC-291 A·PC-292 A를 경로와 상관없는 한 규칙으로 넓힘, PC-63 A 반려·기한 경과 철회 범위, PC-58 A 대체 철회 범위'),
+ ('PC-294', '분리 범위 (2026-12-05)', '`PRD_STYLE` 업무 65개 분리 범위, 외부 분리안 "기본 41개와 판매 상세 26개"', [
+   '경위: 2026-12-05 사용자가 외부 분리안을 붙이고 "상품 도메인 1 상품 스타일 컬럼이 너무 무거워. 2개로 나눌꺼야. 검토하고 분리안 제안해. 어떤 컬럼을 어디로 옮길지 구체적으로.."를 지시했다.',
+   '외부 분리안 원문(`765c020` 기준, 링크 주소는 뺌): 상품 스타일 1번 `PRD_STYLE`의 업무 컬럼 65개를 기본 41개와 판매 상세 26개로 나누는 안을 추천드립니다. 기존 24개를 새 `PRD_STYLE_SALE_DETAIL`로 옮기고, 공유 키와 행 수정 버전 2개를 추가하는 구성입니다. 최초 판매 승인과 가격을 같은 행에 두면 현재 DB 제약을 유지하면서, 판매량·리뷰 집계 배치를 기본 행에서 분리할 수 있습니다. 상품 스타일 정의서 이번 분리는 정의서 1번의 65개를 대상으로 합니다. PC-93 A에서 이미 분리한 고시·실측·상세 문구의 `PRD_STYLE_CONTENT`까지 포함하면, '
+   '스타일 단위 테이블은 총 3개입니다. 아래 숫자는 업무 컬럼 기준이며, 공통 시스템 컬럼 6개씩을 포함하면 기본 47개, 판매 상세 32개입니다. 기존 콘텐츠 분리 결정 · 공통 컬럼 기준 1. `PRD_STYLE` 상품 스타일 기본 · 41개 MD가 스타일을 만들고 검수자가 판매를 승인하는 기준 행입니다. 품번으로 상품을 찾거나 판매 상태·기간·현재가를 조회할 때 이 테이블을 읽습니다. 그룹 --- · 수 ---: · 남길 컬럼 ---; 그룹 식별·분류 · 수 11 · 남길 컬럼 `STYLE_ID`, `STYLE_NO`, `STYLE_NM`, `BRAND_ID`, `SEASON_ID`, `CATEGORY_ID`, `TARGET_GENDER_CD`, '
+   '`STYLE_OPERATION_TYPE_CD`, `ORIGINAL_STYLE_ID`, `STYLE_COMPOSITION_TYPE_CD`, `PIECE_QTY`; 그룹 단계·상태 · 수 10 · 남길 컬럼 `STYLE_STAGE_CD`, `REGISTRATION_STATUS_CD`, `SALE_STATUS_CD`, `PENDING_REVISION_JSON`, `FIRST_REGISTRATION_APPROVED_AT`, `FIRST_SALE_STARTED_AT`, `DISCONTINUED_AT`, `DISCONTINUATION_REASON_CD`, `PRE_LAUNCH_DROPPED_AT`, `PRE_LAUNCH_DROP_REASON_CD`; 그룹 가격 · 수 12 · 남길 컬럼 `LIST_PRICE_AMT`, `CURRENT_SALE_PRICE_AMT`, `CURRENT_DISCOUNT_RT`, `LOWEST_SALE_PRICE_AMT`, `LOWEST_PRICE_DISCOUNT_RT`, `CURRENT_PRICE_HIST_ID`, `CURRENT_PRICE_APPLY_END_AT`, `NEXT_SALE_PRICE_AMT`, `NEXT_PRICE_APPLY_START_AT`, `MAX_DISCOUNT_RT`, `TAXATION_TYPE_CD`, '
+   '`PRICE_CACHE_UPDATED_AT`; 그룹 판매 기간·노출 · 수 6 · 남길 컬럼 `SALE_START_AT`, `SALE_END_AT`, `DISPLAY_START_AT`, `PC_EXPOSURE_YN`, `MOBILE_WEB_EXPOSURE_YN`, `APP_EXPOSURE_YN`; 그룹 관리 · 수 2 · 남길 컬럼 `RESPONSIBLE_MD_ADMIN_ID`, `ROW_VERSION_NO`; 최초 승인 시각과 가격은 같은 행에 두는 게 중요합니다. 예를 들어 가격 배치가 아직 정가·판매가를 채우지 않았는데 검수자가 승인하면, 현재는 `CHECK`가 그 저장을 막습니다. 수정 검수 상태와 `PENDING_REVISION_JSON`도 같은 행에 두어야 상태만 바뀌고 수정안이 비는 경우를 DB에서 막을 수 있습니다. 스타일 CHECK·가격 FK '
+   '· 수정안 위치 결정 PC-103 A 2. `PRD_STYLE_SALE_DETAIL` 상품 스타일 판매 상세 · 26개 구매 한도, 혜택 제외, 청약철회 고지, 배송 조건은 주문에서 읽습니다. 판매량·리뷰·조회수는 집계 배치가 갱신하고 상품 상세와 검색 색인이 읽습니다. 그룹 --- · 수 ---: · 옮길 컬럼 ---; 그룹 구매 조건·혜택 제외 · 수 10 · 옮길 컬럼 `PURCHASE_TARGET_CD`, `MIN_PURCHASE_GRADE_CD`, `PER_ORDER_LIMIT_QTY`, `DAILY_LIMIT_QTY`, `PER_MEMBER_TOTAL_LIMIT_QTY`, `COUPON_EXCLUDED_YN`, `POINT_USE_EXCLUDED_YN`, `POINT_EARN_EXCLUDED_YN`, `EMPLOYEE_DISCOUNT_EXCLUDED_YN`, `GRADE_DISCOUNT_EXCLUDED_YN`; 그룹 청약철회 제한 · '
+   '수 2 · 옮길 컬럼 `WITHDRAWAL_RESTRICTION_CD`, `WITHDRAWAL_RESTRICTION_NOTICE_CN`; 그룹 배송 · 수 3 · 옮길 컬럼 `DELIVERY_TYPE_CD`, `BUNDLE_DELIVERY_YN`, `BOX_SIZE_CD`; 그룹 판매·고객 반응 캐시 · 수 9 · 옮길 컬럼 `RECENT_7_DAY_SALES_QTY`, `RECENT_30_DAY_SALES_QTY`, `REVIEW_CNT`, `REVIEW_AVERAGE_RATING_VAL`, `SIZE_FEEDBACK_SMALL_CNT`, `SIZE_FEEDBACK_TRUE_CNT`, `SIZE_FEEDBACK_LARGE_CNT`, `VIEW_CNT`, `CACHE_UPDATED_AT`; 추가 컬럼 `STYLE_ID` · 한글명 상품 스타일 식별 번호 · 타입·필수 `BIGINT NOT NULL`, PK 겸 `PRD_STYLE.STYLE_ID` FK · 기록 시점 스타일 생성 시 기본 행의 ID를 복사; 추가 컬럼 `ROW_VERSION_NO` · '
+   '한글명 판매 상세 행 수정 버전 번호 · 타입·필수 `BIGINT NOT NULL DEFAULT 0`, `CHECK (>= 0)` · 기록 시점 생성 시 `0`. 관리자가 판매 조건을 바꿀 때 `+1`. 집계 배치는 캐시 컬럼만 갱신; 스타일을 최초 등록할 때 판매 상세 행도 같은 트랜잭션에서 한 건 생성하는 안입니다. 구매 대상과 최소 등급·누적 한도, 청약철회 사유와 고지 문구는 각각 함께 옮겨 기존 `CHECK`를 유지합니다. 예를 들어 MD가 한정 재킷의 1일 한도를 2개에서 1개로 바꾸면, 주문 확정 시 판매 상세의 현재 한도로 재검사합니다. 이 때문에 장바구니 검증과 주문 확정에 '
+   '`STYLE_ID` 조인 1회가 추가되며, 판매 상세도 1차 구현 대상으로 두는 게 맞습니다. 이동 대상 원본 · 구매·배송 정책 최신 `main` 765c020의 MySQL 8.4 설계 원본을 기준으로, 기존 65개 컬럼이 누락·중복 없이 배정되고 기존 테이블 수준 `CHECK`가 두 행에 걸치지 않는 것까지 확인했습니다. 저장소 반영과 DDL 실행은 하지 않았습니다.',
+   '처음 알린 말: 외부 분리안의 숫자와 배치를 원본(`prd/data.py`, `765c020` 이후 작업 폴더)과 대조했습니다. 컬럼 배정과 CHECK 판단은 맞고, 빠진 점과 정해야 할 점이 있어 아래에 정리했습니다. 원문 대조 결과 맞는 것 `PRD_STYLE`의 업무 컬럼은 65개입니다. 기본에 41개가 남고, 24개를 옮기고 2개를 더하면 판매 상세는 26개입니다. 컬럼 배정에 빠지거나 겹친 것은 없습니다. 스타일 CHECK 19개 가운데 두 테이블에 걸치는 것은 없습니다. 기본에 남는 CHECK: 최초 승인 ⇒ 가격 NOT NULL, 수정 검수 ⇔ `PENDING_REVISION_JSON`, 판매 기간·채널 노출. '
+   '함께 옮기는 CHECK: 구매 대상 ⇔ 최소 등급, 1인 누적 한도 ⇒ 회원 전용, 청약철회 제한 ⇒ 고지 문구. 옮기는 4개 그룹(구매 조건·혜택 제외, 청약철회 제한, 배송, 판매·고객 반응 캐시)은 확정 그룹이 아닙니다. 확정 그룹(식별·분류, 단계·상태, 가격)은 모두 기본에 남아 확정 표시가 바뀌지 않습니다. 바로잡을 점·빠진 점 1. PC-93 A의 분리 이유와 부딪힙니다. PC-93 A는 콘텐츠를 떼면서 "장바구니·주문이 매번 읽는 스타일 행"을 가볍게 하는 것이 이유였습니다. 이번 안은 장바구니·주문이 읽는 구매 한도·혜택 '
+   '제외·청약철회·배송 조건을 판매 상세로 옮깁니다. 그래서 장바구니·주문은 스타일 행과 판매 상세 행 두 행을 읽게 됩니다. PK로 한 번 더 찾는 것이라 비용은 작지만, 결정 기록에 적어야 할 변경입니다. 2. 1:1 필수는 DB가 강제하지 못합니다. 판매 상세 행이 모든 스타일에 반드시 있어야 하는 조건은 FK로 막을 수 없습니다. 주문 상세(OC-131 A)처럼 애플리케이션 검사와 매일 검증 배치로 지켜야 합니다. 3. 옮긴 컬럼을 가리키는 설명이 있습니다. 상품 안 3곳: 소분류 기본 박스 규격(PC-220 A, 스타일에 복사), SKU 박스 규격 '
+   '예외(NULL이면 스타일 값), SKU 1회 한도. 컬러·SKU 캐시 설명이 `PRD_STYLE.CACHE_UPDATED_AT`을 가리킵니다. 주문 `ord/data.py`의 회원 주문 상세가 `PRD_STYLE.GRADE_DISCOUNT_EXCLUDED_YN`을 가리킵니다. 주문은 지금 다른 세션이 고치고 있어 주문 넘김 사항으로 남깁니다. 4. 수정 검수 반영 문장도 바꿔야 합니다. 수정안은 지금 승인 때 스타일 행과 콘텐츠 행에 반영됩니다. 수정 대상이 판매 상세 컬럼이면 같은 승인 트랜잭션에서 판매 상세 행에도 반영한다는 문장이 필요합니다. 5. 기본 행 버전 설명이 바뀝니다. 지금 설명은 "MD, 검수자, 가격 '
+   '배치"가 같은 행을 고친다고 적었습니다. 판매·리뷰 캐시 배치는 원래 행 버전을 올리지 않으므로 이 점은 그대로입니다. 바뀌는 것은 판매 조건 수정이 기본 행 버전 대상에서 빠진다는 점입니다. 6. 함께 고칠 곳이 있습니다. 지시 규칙 5 예외(1:1 공유 PK) 기록 네 곳: CLAUDE.md, `rules.py`, 용어집 "공유 PK", 정의서 ERD 상자 위치(`POS`) 테스트 데이터: 콘텐츠처럼 `rows.py`에서 옮긴 컬럼 값을 새 행으로 옮김 정책명세 구매·배송 조문의 테이블 이름 분리안 (외부 안 기준, 질문 답에 따라 바뀜) 1. `PRD_STYLE` 상품 스타일 기본 (41개, 그대로 '
+   '남김) 그룹 --- · 수 ---: · 컬럼 ---; 그룹 식별·분류 · 수 11 · 컬럼 `STYLE_ID`, `STYLE_NO`, `STYLE_NM`, `BRAND_ID`, `SEASON_ID`, `CATEGORY_ID`, `TARGET_GENDER_CD`, `STYLE_OPERATION_TYPE_CD`, `ORIGINAL_STYLE_ID`, `STYLE_COMPOSITION_TYPE_CD`, `PIECE_QTY`; 그룹 단계·상태 · 수 10 · 컬럼 `STYLE_STAGE_CD`, `REGISTRATION_STATUS_CD`, `SALE_STATUS_CD`, `PENDING_REVISION_JSON`, `FIRST_REGISTRATION_APPROVED_AT`, `FIRST_SALE_STARTED_AT`, `DISCONTINUED_AT`, `DISCONTINUATION_REASON_CD`, `PRE_LAUNCH_DROPPED_AT`, `PRE_LAUNCH_DROP_REASON_CD`; 그룹 가격 · 수 12 · 컬럼 `LIST_PRICE_AMT`, `CURRENT_SALE_PRICE_AMT`, `CURRENT_DISCOUNT_RT`, `LOWEST_SALE_PRICE_AMT`, '
+   '`LOWEST_PRICE_DISCOUNT_RT`, `CURRENT_PRICE_HIST_ID`, `CURRENT_PRICE_APPLY_END_AT`, `NEXT_SALE_PRICE_AMT`, `NEXT_PRICE_APPLY_START_AT`, `MAX_DISCOUNT_RT`, `TAXATION_TYPE_CD`, `PRICE_CACHE_UPDATED_AT`; 그룹 판매 기간·노출 · 수 6 · 컬럼 `SALE_START_AT`, `SALE_END_AT`, `DISPLAY_START_AT`, `PC_EXPOSURE_YN`, `MOBILE_WEB_EXPOSURE_YN`, `APP_EXPOSURE_YN`; 그룹 관리 · 수 2 · 컬럼 `RESPONSIBLE_MD_ADMIN_ID`, `ROW_VERSION_NO`; 2. `PRD_STYLE_SALE_DETAIL` 상품 스타일 판매 상세 (26개, 새 테이블, 1차) 그룹 --- · 수 ---: · 컬럼 ---; 그룹 식별 · 수 1 · 컬럼 `STYLE_ID` (PK 겸 `PRD_STYLE` FK, 새로 더함); 그룹 구매 조건·혜택 제외 · 수 10 · '
+   '컬럼 `PURCHASE_TARGET_CD`, `MIN_PURCHASE_GRADE_CD`, `PER_ORDER_LIMIT_QTY`, `DAILY_LIMIT_QTY`, `PER_MEMBER_TOTAL_LIMIT_QTY`, `COUPON_EXCLUDED_YN`, `POINT_USE_EXCLUDED_YN`, `POINT_EARN_EXCLUDED_YN`, `EMPLOYEE_DISCOUNT_EXCLUDED_YN`, `GRADE_DISCOUNT_EXCLUDED_YN`; 그룹 청약철회 제한 · 수 2 · 컬럼 `WITHDRAWAL_RESTRICTION_CD`, `WITHDRAWAL_RESTRICTION_NOTICE_CN`; 그룹 배송 · 수 3 · 컬럼 `DELIVERY_TYPE_CD`, `BUNDLE_DELIVERY_YN`, `BOX_SIZE_CD`; 그룹 판매·고객 반응 캐시 · 수 9 · 컬럼 `RECENT_7_DAY_SALES_QTY`, `RECENT_30_DAY_SALES_QTY`, `REVIEW_CNT`, `REVIEW_AVERAGE_RATING_VAL`, `SIZE_FEEDBACK_SMALL_CNT`, `SIZE_FEEDBACK_TRUE_CNT`, `SIZE_FEEDBACK_LARGE_CNT`, '
+   '`VIEW_CNT`, `CACHE_UPDATED_AT`; 그룹 관리 · 수 1 · 컬럼 `ROW_VERSION_NO` (새로 더함); 함께 옮기는 CHECK는 4개입니다: 구매 대상 ⇔ 최소 등급, 1인 누적 한도 ⇒ 회원 전용, 청약철회 제한 ⇒ 고지 문구, 각 컬럼의 값 목록·범위 CK. 시스템 컬럼 6개를 더하면 기본 47개, 판매 상세 32개입니다.',
+   '질문 목록: 질문 목록 (4개, 한 그룹) PC-294 어떤 컬럼을 새 테이블로 옮길지 (분리 범위) PC-295 새 테이블 이름 PC-296 새 테이블의 행 버전 PC-297 판매 상세 행을 만드는 시점과 1:1을 지키는 방법',
+   '외부 분리안 검토와 원문 대조.',
+   '무엇을 정하나: 스타일 65개 컬럼 중 어떤 그룹을 새 테이블로 옮길지 정합니다.',
+   '예시: 회원이 한정 재킷 1벌을 장바구니에 담고 주문하는 경우입니다. A안이면 장바구니·주문은 스타일 행에서 가격·판매 상태를 읽고, 판매 상세 행에서 1일 한도 1개와 쿠폰 제외 여부를 읽습니다. 매일 밤 판매·리뷰 집계 배치는 판매 상세 행만 고칩니다.',
+  ], [
+   ('A', '외부 안 그대로: 구매 조건·혜택 제외 10, 청약철회 2, 배송 3, 캐시 9를 판매 상세로 옮김 (기본 41 / 판매 상세 26)', '기본 행이 상품 식별·상태·가격만 남아 가장 가벼워집니다. 승인·가격 CHECK는 한 행에 남습니다. 집계 배치가 기본 행을 건드리지 않습니다.', '장바구니·주문이 두 행을 읽습니다(PK로 한 번 더 찾기). PC-93 A의 "주문이 읽는 행은 스타일 하나" 이유와 다르게 됩니다.'),
+   ('B', '주문이 읽는 조건은 기본에 두고 캐시 9개만 옮김 (기본 56 / 판매 실적 11)', '장바구니·주문은 스타일 한 행만 읽습니다(PC-93 A 이유 유지). 배치 갱신만 떨어집니다.', '기본 행이 56개로 여전히 무겁습니다.'),
+   ('C', '캐시 9개와 판매 기간·노출 6개를 옮김 (기본 50 / 판매 상세 17)', '목록·검색이 읽는 컬럼이 한곳에 모입니다.', '판매 시작 스케줄러가 판매 상세의 시작 일시를 보고 기본의 판매 상태를 바꾸게 되어, 한 업무가 두 행에 걸칩니다. 장바구니도 판매 기간을 보려고 두 행을 읽습니다.'),
+  ], 'A', '무겁다는 문제를 실제로 풀려면 MD가 고치는 판매 조건과 배치가 고치는 캐시를 함께 빼야 합니다. 두 행을 읽는 비용은 PK 조회 한 번이고, 승인·가격 무결성 CHECK가 기본에 그대로 남습니다.', 'A', '"a, a, a, a" (PC-294 A, PC-295 A, PC-296 A, PC-297 A)', [
+   '`PRD_STYLE`에서 구매 조건·혜택 제외 10, 청약철회 제한 2, 배송 3, 판매·고객 반응 캐시 9개(24개)와 테이블 수준 CHECK 3개(구매 대상 ⇔ 최소 등급, 청약철회 제한 ⇒ 고지 문구, 1인 누적 한도 ⇒ 회원 전용)를 새 1:1 테이블로 옮김. 스타일은 업무 65 → 41개(식별·분류, 단계·상태, 가격, 판매 기간·노출, 관리), 확정 그룹 3개는 그대로.',
+   '스타일 설명·기준 결정, `PENDING_REVISION_JSON`(승인 때 판매 상세 행에도 반영), 스타일 `ROW_VERSION_NO`(판매 조건만 고칠 때 올리지 않음), 옮긴 컬럼을 가리키던 상품 설명(소분류 기본 박스 규격, SKU 박스 규격·1회 한도, 컬러·SKU 캐시)의 `PRD_STYLE.` 표기를 `PRD_STYLE_SALE_DETAIL.`로 고침. 정책명세 상품 계층 조에 분리 항, 구매 수량·대상 제한·혜택 제외·청약철회 제한·배송 속성·판매 집계·고객 반응 조의 "스타일에"를 "스타일 판매 상세에"로. 주문 넘김: 장바구니·주문이 두 행을 읽음, 회원 주문 상세 등급 할인 판정 근거 설명(OC-266 A)의 원천 표기.',
+   '지시 규칙 5 예외: `rules/rules.py`(2026-12-05 변경 사항 상자와 예외 문장), 용어집 "공유 PK" 항목. ERD 관계 요약에 판매 상세 상자와 1:1 선(`prd/erd_prd.py` `POS`·`ROUTE`). 테스트 데이터는 스타일 행의 옮긴 값을 판매 상세 5행으로 옮김(`testdata/rows.py`). 컬럼 683 → 691개(업무 530 → 532, 공통 153 → 159), 테이블 22 → 23개. 기록 주: 질문 끝에 알린 "683 → 685개(+2)"는 새 테이블의 시스템 컬럼 6개를 빠뜨린 값이다.',
+  ], 'PC-93 A의 "주문이 읽는 행은 스타일 하나"를 바꿈, 지시 규칙 5 예외 추가'),
+ ('PC-295', '새 테이블 이름 (2026-12-05)', '새 1:1 테이블 이름', [
+   '(경위·질문 목록은 PC-294)',
+   '무엇을 정하나: 새 테이블의 물리명과 한글명을 정합니다. 다른 상품 테이블처럼 후보로 두고, 이름 결정 질문 때 확정합니다.',
+   '예시: 주문 넘김 문장이 "판매 상세(`PRD_STYLE_SALE_DETAIL`)의 1일 한도"처럼 이 이름으로 테이블을 가리키게 됩니다.',
+  ], [
+   ('A', '`PRD_STYLE_SALE_DETAIL` 상품 스타일 판매 상세', '조건과 실적 캐시를 함께 담는 테이블을 넓게 가리킵니다. 콘텐츠 `PRD_STYLE_CONTENT`와 이름 짝이 맞습니다.', '"상세"가 넓은 말이라 무엇이 들었는지 이름만으로는 덜 분명합니다.'),
+   ('B', '`PRD_STYLE_SALE_CONDITION` 상품 스타일 판매 조건', 'MD가 고치는 판매 조건이라는 뜻이 분명합니다.', '판매·리뷰 캐시 9개는 조건이 아니라 이름과 맞지 않습니다.'),
+   ('C', '`PRD_STYLE_COMMERCE` 상품 스타일 판매 운영', '짧습니다.', '업계에서 흔히 쓰지 않는 말이라 뜻이 모호합니다.'),
+  ], 'A', 'PC-294에서 A를 고르면 조건과 실적 캐시가 함께 들어가므로 "판매 상세"가 내용과 맞습니다. B를 고르면 이 질문의 추천은 실적 캐시 테이블 이름(`PRD_STYLE_SALES_STAT` 등)으로 바뀝니다.', 'A', '"a, a, a, a" (PC-294 A, PC-295 A, PC-296 A, PC-297 A)', [
+   '물리명 `PRD_STYLE_SALE_DETAIL`, 한글명 "상품 스타일 판매 상세 (스타일과 1:1)", 영문명 "Product Style Sale Detail (1:1 with Style)". 다른 상품 테이블처럼 이름 후보로 두고 이름 결정 질문 때 확정(`CONFIRM` 테이블 이름 줄 23개).',
+  ], '테이블 이름 후보 1개 추가'),
+ ('PC-296', '새 테이블의 행 버전 (2026-12-05)', '`PRD_STYLE_SALE_DETAIL` `ROW_VERSION_NO`', [
+   '(경위·질문 목록은 PC-294)',
+   '무엇을 정하나: 판매 상세 행의 동시 수정을 어떻게 막을지 정합니다.',
+   '예시: MD가 1일 한도를 2개에서 1개로 바꾸는 사이 밤 집계 배치가 리뷰 수를 120에서 121로 고칩니다. A안이면 배치는 캐시 컬럼만 고치고 버전을 올리지 않습니다. 그래서 MD 저장이 충돌하지 않습니다. 다른 MD가 같은 한도를 먼저 고쳤으면 버전이 달라 뒤 저장이 거부됩니다.',
+  ], [
+   ('A', '판매 상세에 `ROW_VERSION_NO`(`BIGINT`, 기본 0, CK ≥ 0). 관리자가 판매 조건을 고칠 때만 +1, 집계 배치는 캐시 컬럼만 고치고 올리지 않음 (SKU PC-145 "화면 컬럼만" 방식)', '관리자끼리 덮어쓰기를 막고, 배치 때문에 화면 저장이 실패하지 않습니다.', '컬럼이 1개 늘어납니다.'),
+   ('B', '판매 상세에는 행 버전을 두지 않고 기본 행 버전을 함께 올림', '컬럼이 늘지 않습니다.', '판매 조건만 고쳐도 기본 행을 잠그고 고치게 되어 분리 효과가 줄어듭니다.'),
+   ('C', '행 버전을 두고 배치도 매번 올림', '규칙이 단순합니다.', '밤 배치가 돌 때마다 관리자 화면 저장이 충돌합니다.'),
+  ], 'A', '콘텐츠 테이블(PC-102 A)·SKU처럼 테이블마다 자기 버전을 두고, 배치가 고치는 캐시는 버전 대상에서 빼는 기존 방식과 같습니다.', 'A', '"a, a, a, a" (PC-294 A, PC-295 A, PC-296 A, PC-297 A)', [
+   '`PRD_STYLE_SALE_DETAIL.ROW_VERSION_NO`(`BIGINT`, 기본 0, CK ≥ 0, 관리 그룹): 관리자가 판매 조건을 고칠 때만 +1, 집계 배치는 캐시 컬럼만 고치고 올리지 않음. 정책명세 담당자와 동시 수정 조에 항 1개(MD 한도 변경과 밤 리뷰 배치 예시).',
+  ], 'PC-30 A·PC-102 A 행 버전 규칙을 판매 상세로 넓힘'),
+ ('PC-297', '판매 상세 행을 만드는 시점과 1:1을 지키는 방법 (2026-12-05)', '`PRD_STYLE_SALE_DETAIL` 행 생성 시점과 1:1 필수', [
+   '(경위·질문 목록은 PC-294)',
+   '질문 끝에 알린 말: 컬럼 수는 A안 기준 상품 683 → 685개(+2)이고 테이블은 22 → 23개입니다. 답을 모두 받은 뒤 한 번에 반영하겠습니다. 위에 적은 설명 변경과 넘김 사항도 그때 함께 반영합니다.',
+   '무엇을 정하나: 판매 상세 행을 언제 만들지, 모든 스타일에 반드시 한 행이 있는지를 무엇으로 지킬지 정합니다.',
+   '예시: MD가 26FW 니트 스타일을 기획 단계에서 등록합니다. A안이면 같은 트랜잭션에서 판매 상세 행이 기본값으로 생깁니다: 구매 대상 `ALL`, 쿠폰 제외 N, 배송 `NORMAL`, 박스 규격은 소분류 기본값 복사(PC-220 A), 캐시 0. 다음 날 매일 검증 배치는 판매 상세 행이 없는 스타일이 있는지 셉니다.',
+  ], [
+   ('A', '스타일 행을 만드는 트랜잭션에서 콘텐츠 행과 함께 판매 상세 행도 만듦(PC-104 A 방식). 1:1 필수는 애플리케이션 검사 + 매일 검증 배치. 스타일 행 물리 삭제(승인 전, 상품 결정 42 B) 때 판매 상세 행을 먼저 지움', '장바구니·주문이 행이 없는 경우를 따로 다루지 않아도 됩니다. 콘텐츠 테이블과 같은 규칙입니다.', 'DB가 1:1 필수를 강제하지 못합니다(MySQL에 지연 FK가 없음).'),
+   ('B', '판매 등록 단계로 넘어갈 때 처음 만듦', '기획 단계 스타일에 빈 행이 생기지 않습니다.', '기획 단계 스타일은 행이 없어 조회마다 없는 경우를 다뤄야 합니다. 박스 규격 복사 시점도 바뀝니다.'),
+   ('C', '행이 없으면 기본값으로 보는 지연 생성', '행 수가 가장 적습니다.', '주문 확정 때 행이 없으면 기본값으로 판정하게 되어, 한도·제외 판정이 저장 값과 어긋날 수 있습니다.'),
+  ], 'A', '1:1 분리 사례(콘텐츠 PC-104 A, 주문 상세 OC-131 A, 결제 PYC-89 A)와 같은 규칙입니다. 주문 판정에 "행 없음" 경우가 생기지 않습니다.', 'A', '"a, a, a, a" (PC-294 A, PC-295 A, PC-296 A, PC-297 A)', [
+   '판매 상세 테이블 설명·PK 컬럼 설명·삭제 칸: 스타일 행을 만드는 트랜잭션에서 콘텐츠 행과 함께 기본값으로 만들고(박스 규격은 소분류 기본값 복사, PC-220 A), 모든 스타일에 1행이 있는지는 애플리케이션 검사 + 매일 검증 배치, 스타일 물리 삭제 때 판매 상세 행을 먼저 지움. 정책명세 상품 계층 조에 항 1개.',
+  ], 'PC-104 A 생성 규칙을 판매 상세로 넓힘'),
 ]
 
 # 구조 조정 결정 (2026-11-24). 질문 당시 사용자 지시: 아래 ORDER_NOTE
@@ -3416,7 +3482,7 @@ R = [
   'B', '한 달 표시, 한 시즌 유효, 봇 차단 수준의 상한이다.', 'B', RA2, ['회원 정책 기준값 `MEMBER_POLICY`에 4개 추가 (2026-11-24 회원 공통코드 문서 반영).'], '없음'),
 ]
 
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-293, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-297, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')
