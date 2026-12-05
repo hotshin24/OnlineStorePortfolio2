@@ -530,8 +530,8 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
  ]),
  ('주문·클레임 수량', [
   ('ORDER_QTY','주문 수량 (사본)','Order Quantity (Copy)','INT','N','','CK (1~99), CK (테이블 수준), 복합 FK','`ORD_ORDER_ITEM.ORDER_QTY`를 주문 때 복사하고 바꾸지 않는다. 취소·반품 수량 CHECK를 이 행에서 DB가 막게 하려고 둔다 (OC-232 B). 두 값이 같은지는 원본 UK(`ORDER_ITEM_ID`, `ORDER_QTY`)를 가리키는 복합 FK가 막는다 (OC-243 A).'),
-  ('CANCELED_QTY','취소 수량','Canceled Quantity','INT','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 피킹 결품을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A). '
-   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 배송 DC-107 재확인 A)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A). '
+  ('CANCELED_QTY','취소 수량','Canceled Quantity','INT','N','0','CK (>= 0)',('클레임 처리 트랜잭션과, 배송의 결품(피킹, 실사 부족, 입고 무산, 검수 양품 부족)을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A, OC-322 A). '
+   '결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 배송 DC-107 재확인 A)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A). 창고 이동 검수 양품 부족은 재고 해제 요청 키 `INSPECT_SHORT:{입고 예정 ID}:`(재고 IC-476 A·IC-481 A)로 같은 트랜잭션에서 늘린다 (OC-322 A). '
    '같은 트랜잭션에서 결제 환불 요청 행(사유 결품 환불, (출고 요청 상품, 결품 처리 키)마다 1건, 결제 PYC-157 A)도 저장한다 (OC-248 A, OC-321 A).')),
   ('RETURNED_QTY','반품 수량','Returned Quantity','INT','N','0','CK (>= 0)','청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).'),
  ]),
@@ -563,13 +563,13 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
   ('SUPPLY_ACTION_DUE_DT','공급 조치 기한 일자','Supply Action Due Date','DATE','Y','','IX','결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 `GIFT_SUPPLY_TERMS_CONFIRMED_AT`, OC-238 B). '
    '기한이 지났는데 다 출고되지 않은(주문 수량 − 취소 수량 − 출고 누계 > 0, 끝 상태 아님) 상품을 매일 찾고, 배송 출고 요청을 조인해 미출고 수량과 차단 사유를 함께 보인다. 출고 누계는 이 주문 상품을 가리키는 주문 원인 출고 요청 상품 `SHIPPED_QTY`의 합계이고 재발송 요청은 뺀다. 일부만 출고되어 `SHIPPED_AT`이 채워진 상품도 남은 수량이 있으면 찾는다 (OC-247 A, OC-257 A).'),
   ('CURRENT_PROMISED_SUPPLY_DT','현재 약정 공급 예정 일자 (예약 상품)','Current Promised Supply Date','DATE','Y','','',''),
-  ('SUPPLY_DIFFICULTY_NOTIFIED_AT','공급 곤란 통지 일시','Supply Difficulty Notified At',TS,'Y','','','전자상거래법 15조 2항. 통지 발송은 `NTF`, 환급은 클레임.'),
-  ('SUPPLY_DIFFICULTY_REASON_CD','공급 곤란 사유 코드','Supply Difficulty Reason Code','VARCHAR(30)','Y','','CK (값 목록)',''),
+  ('SUPPLY_DIFFICULTY_NOTIFIED_AT','공급 곤란 통지 일시','Supply Difficulty Notified At',TS,'Y','','','전자상거래법 15조 2항. 통지 발송은 `NTF`, 환급은 클레임. 결품 통지는 `NTF` 발송 결과가 돌아올 때 채운다 (OC-324 A).'),
+  ('SUPPLY_DIFFICULTY_REASON_CD','공급 곤란 사유 코드','Supply Difficulty Reason Code','VARCHAR(30)','Y','','CK (값 목록)','배송의 결품을 받는 트랜잭션에서 채운다: 피킹·실사 부족·입고 무산은 `OUT_OF_STOCK`, 창고 이동 검수 양품 부족은 `QUALITY_ISSUE`. 같은 줄에 결품이 다시 오면 마지막 원인으로 덮어쓰고, 경위는 배송 결품 사유·결품 처리 키에서 본다 (OC-324 A).'),
   ('SHIPMENT_REQUESTED_AT','출고 요청 일시','Shipment Requested At',TS,'Y','','','창고에 넘긴 시각. 공급 조치의 기록 (1-5 A).'),
   ('SHIPPED_AT','출고 일시 (첫 출고)','Shipped At (First Shipment)',TS,'Y','','','첫 출고가 창고를 출발한 일시. 나뉘어 출고되면 첫 출고 때만 채우고 바꾸지 않는다. 배송 도메인이 출발 트랜잭션에서 채운다 (1-7 A, OC-257 A). ' 
    '다 출고됐는지는 이 값이 아니라 출고 누계(배송 출고 요청 상품 `SHIPPED_QTY` 합계)로 본다 (공급 기한 감시, OC-257 A).'),
   ('DELIVERED_AT','배송 완료 일시','Delivered At',TS,'Y','','','청약철회 기간·자동 구매 확정 계산 (1-7 A, 7-5 A). 배송 완료 수량(배송 DC-68 A·DC-72 A)이 주문 수량 − 취소 수량에 닿은 운송장의 배송 완료 일시다. ' 
-   '운송장이 배송 완료될 때 판정하고, 취소 수량을 늘리는 트랜잭션(1차는 피킹 결품)도 같은 트랜잭션에서 다시 판정한다. 이미 배송 완료된 운송장만으로 닿으면 판정에 든 마지막 운송장의 배송 완료 일시를 쓴다 (OC-256 A).'),
+   '운송장이 배송 완료될 때 판정하고, 취소 수량을 늘리는 트랜잭션(1차는 결품)도 같은 트랜잭션에서 다시 판정한다. 이미 배송 완료된 운송장만으로 닿으면 판정에 든 마지막 운송장의 배송 완료 일시를 쓴다 (OC-256 A).'),
  ]),
  ('구매 확정', [
   ('PURCHASE_CONFIRMED_AT','구매 확정 일시','Purchase Confirmed At',TS,'Y','','',''),
@@ -639,12 +639,12 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   ('SHIPMENT_REQUEST_ID','원인 출고 요청 식별 번호','Causing Shipment Request Identifier',ID,'Y','','CK (테이블 수준)','사유가 출고 요청 생성·결품 취소이면 필수, 그 밖에는 NULL. FK 없는 값 참조 (OC-163 A, OC-191 B).'),
   ('SHIPMENT_REQUEST_ITEM_ID','원인 출고 요청 상품 식별 번호','Causing Shipment Request Item Identifier',ID,'Y','','CK (테이블 수준)',
    ('사유가 결품 취소이거나, 결품으로 취소 수량이 늘어 배송 완료를 다시 판정한 행(판정 계기 `CANCEL_QTY_INCREASED`)이면 필수, 그 밖에는 NULL (OC-191 B, OC-273 A). 결품을 판정한 배송 출고 요청 상품이다. '
-    '실사 부족·입고 무산 결품은 결품 처리 키에 요청 상품 ID가 들어 있지 않아 이 컬럼으로 찾는다. FK 없는 값 참조 (OC-163 A). '
+    '실사 부족·입고 무산·검수 양품 부족 결품은 결품 처리 키에 요청 상품 ID가 들어 있지 않아 이 컬럼으로 찾는다. FK 없는 값 참조 (OC-163 A). '
     '이 줄의 대상 주문 상품(배송 출고 요청 상품 `ORDER_ITEM_ID`)이 이 행의 `ORDER_ITEM_ID`와 같은지는 저장 때 애플리케이션이 확인하고 매일 검증이 다시 본다(다르면 오류). '
     '피킹 결품 키(`DLV_PICK:`)이면 키 가운데의 출고 요청 상품 ID도 이 값과 같아야 한다 (OC-319 A).')),
   ('OUT_OF_STOCK_PROCESS_KEY_VAL','원인 결품 처리 키','Causing Out-of-Stock Process Key Value','VARCHAR(100)','Y','','CK (테이블 수준)',
    ('결품이 상태를 바꾼 행(사유 결품 취소, 결품으로 다시 판정한 배송 완료)이면 필수, 그 밖에는 NULL (OC-273 A). 배송이 넘긴 값을 그대로 쓰고, 재고 확보 해제의 요청 키·결제 환불 요청의 결품 처리 키와 같다. '
-    '접두어로 원인을 가린다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족 `WMS_COUNT:`, 입고 무산 `PLAN_CANCEL:` (배송 DC-107 재확인 A, 재고 IC-175 A·IC-187 A). '
+    '접두어로 원인을 가린다: 피킹 결품 `DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호`, 실사 부족 `WMS_COUNT:`, 입고 무산 `PLAN_CANCEL:`, 검수 양품 부족 `INSPECT_SHORT:{입고 예정 ID}:` (배송 DC-107 재확인 A·DC-169 A, 재고 IC-175 A·IC-187 A·IC-481 A, OC-322 A). '
     '이번에 취소된 수량은 `CHANGE_CANCELED_QTY`에 두고, 같은 키의 재고 확보 해제 수량과 같은지 매일 검증한다 (OC-282 A, OC-274 B 변경). 예: 니트 3벌 중 W-501 통지 1벌 결품(상태 그대로, 이력 없음) 뒤 W-502 통지 1벌 결품으로 배송 완료를 다시 판정하면 `DLV_PICK:41:W-502`.')),
   ('CHANGE_CANCELED_QTY','이번 변경 취소 수량','Canceled Quantity in This Change','INT','Y','','CK (테이블 수준)',
    ('사유가 결품 취소이거나 판정 계기가 `CANCEL_QTY_INCREASED`인 행이면 필수(1 이상), 그 밖에는 NULL (OC-282 A, OC-274 B 변경). 이 상태 변경을 일으킨 결품·취소로 이번에 늘어난 주문 상품 취소 수량이고, 누계는 주문 상품 상세에서 본다 (OC-165 B). '
@@ -782,7 +782,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
         ('여러 행 규칙 (매일 검증, 7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태, `CORRECTION` 행은 직전 행을 정확히 되돌린 전이(이전·다음 상태가 직전 행과 반대)만 허용 (OC-166 B). '
          '정정 유형 `DISPATCH_VOIDED`이면 직전 행의 원인 출고에 배송 쪽 출고 확정 무효 기록이 있다 (OC-275 A). 근거 운송장은 원인 출고에 속하고 이 주문 상품을 담았다 (OC-271 A). '
          '결품 원인 출고 요청 상품의 대상 주문 상품 = 이 행의 주문 상품이고, 피킹 결품 키(`DLV_PICK:`)의 가운데 출고 요청 상품 ID = 원인 출고 요청 상품 ID (다르면 오류, OC-319 A). '
-         '이번 변경 취소 수량 = 같은 결품 처리 키의 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A). '
+         '이번 변경 취소 수량 = 재고 확보 해제 수량(2차 고객 취소는 클레임 상품 취소 수량) (OC-282 A). 확보는 ① 출고 요청 상품 ID가 원인 출고 요청 상품인 확보, 없으면 ② 이 주문 상품 ID로 잡은 확보 순서로 찾고 그 확보의 같은 결품 처리 키 해제 이력을 더한다(검수 결품 키는 같은 입고 예정의 여러 주문 상품이 함께 씀, 재고 IC-483 A, OC-323 A). '
          '이번 변경 출고 수량 = 원인 출고 운송장 상품 중 이 주문 상품 줄의 포장 수량 합계 (OC-288 A). '
          '판정 추가 수량은 판정 행이 생긴 다음 날 검증에서 운송장 상품의 확정 미수령 수량·재발송 근거별 인도 수량과 대조한다 (OC-289 A~OC-291 A). '
          '판정 대상 운송장 상품 줄 중 하나라도 확정 일시(`SHORTAGE_CONFIRMED_AT`)나 배송 완료 반영이 판정 행의 `CREATED_AT`보다 뒤면 그 판정 행은 대조 불가로 집계한다 (OC-314 A). '
@@ -982,7 +982,7 @@ ITEM_STATUS_VALS = vals(
  ('SHIPPED','출고','Shipped','배송 도메인이 바꿈 (1-7 A)'),
  ('DELIVERED','배송 완료','Delivered','구매 확정 전에 미수령이 확정되어 인도 수량이 모자라면 정정(유형 미수령 확정)으로 출고로 돌아간다 (배송 DC-152 A, OC-299 A)'),
  ('PURCHASE_CONFIRMED','구매 확정','Purchase Confirmed','끝 상태 (7-5 A). 단, 확정 뒤 표시·광고와 다른 상품의 반품(17조 3항)으로 수량이 모두 소진되면 반품 완료로 바뀐다. 품질보증 하자 환급은 상태를 바꾸지 않는다 (OC-63 C, OC-64 A)'),
- ('CANCELED','취소 완료','Canceled','끝 상태. 취소 수량 = 주문 수량 (7-2 C). 선물 거절·기한 만료, 1차 피킹 전량 결품 포함 (OC-191 B, OC-192 A)'),
+ ('CANCELED','취소 완료','Canceled','끝 상태. 취소 수량 = 주문 수량 (7-2 C). 선물 거절·기한 만료, 1차 전량 결품 포함 (OC-191 B, OC-192 A, OC-322 A)'),
  ('RETURNED','반품 완료','Returned','끝 상태. 취소 + 반품 수량 = 주문 수량이고 반품이 있으면 (7-2 C)'))
 CODES = {
  'MEMBER_LINK_METHOD_CD': vals(('CUSTOMER_ACCEPTED','고객 수락','Customer Accepted','본인인증 CI 해시가 같은 주문 목록을 보고 수락 (9-2 A, OC-83 A)')),
@@ -1019,12 +1019,12 @@ CODES = {
  'ORDER_ENTRY_PATH_CD': vals(('CART','장바구니 주문','Cart',''),('BUY_NOW','바로 구매','Buy Now','장바구니를 거치지 않음 (2-9 A)')),
  'TAXATION_TYPE_CD': vals(('TAXABLE','과세','Taxable','상품 코드 그룹'),('TAX_EXEMPT','면세','Tax Exempt','')),
  'WITHDRAWAL_RESTRICTION_CD': vals(('VALUE_DECREASE_BY_USE','사용·착용으로 가치 감소','Value Decrease by Use','상품 코드 그룹. 제한 없음(`NONE`)은 NULL로 저장')),
- 'SUPPLY_DIFFICULTY_REASON_CD': vals(('OUT_OF_STOCK','재고 부족','Out of Stock',''),('PRODUCTION_DELAY','생산 지연','Production Delay','예약 상품'),('QUALITY_ISSUE','품질 문제','Quality Issue',''),('OTHER','기타','Other','')),
+ 'SUPPLY_DIFFICULTY_REASON_CD': vals(('OUT_OF_STOCK','재고 부족','Out of Stock','피킹 결품·실사 부족·입고 무산 (OC-324 A)'),('PRODUCTION_DELAY','생산 지연','Production Delay','예약 상품'),('QUALITY_ISSUE','품질 문제','Quality Issue','창고 이동 도착 검수에서 불량 판정으로 양품이 확보보다 적은 결품(`INSPECT_SHORT:`, 재고 IC-471 A, OC-324 A)'),('OTHER','기타','Other','')),
  'PURCHASE_CONFIRMATION_METHOD_CD': vals(('CUSTOMER','고객 확정','Customer',''),('AUTO','자동 확정','Automatic','배송 완료 + N일 (7-5 A)'),('ADMIN','관리자 확정','Admin','')),
  'STATUS_CHANGE_REASON_CD': vals(('ORDER_CREATED','주문 생성','Order Created','첫 행, NULL → 결제 대기 (OC-167 A, OC-168 A)'),('PAYMENT_APPROVED','결제 승인','Payment Approved','결제 ID 필수 (OC-167 A)'),('PAYMENT_TIMEOUT','결제 기한 경과','Payment Timeout','처리 계기 필수. 만료 배치면 배치 실행 ID 필수, 승인 직전 기한 확인이면 배치 실행 ID NULL (OC-194 A, OC-285 A)'),('PAYMENT_FAILED','결제 시도 상한 도달','Payment Attempt Limit Reached','같은 주문의 마지막 허용 시도(결제 시도 상한)가 최종 실패·만료로 끝나 만료. PG 승인 실패·결제창 이탈만으로는 만료하지 않는다 (OC-240 A, OC-246 A, OC-69 B 변경, 결제 PYC-33 A). 결제 ID(마지막 허용 시도) 필수'),
    ('REPLACED_BY_NEW_ORDER','새 주문으로 대체','Replaced by New Order','같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문 만료 (OC-69 B). 대체 주문 ID 필수 (OC-171 A)'),('GIFT_ACCEPTED','선물 수락','Gift Accepted','선물 수락 대기 → 결제 완료 (4-6 B, OC-167 A)'),('GIFT_TIMEOUT','선물 입력 기한 경과','Gift Input Timeout','배치 실행 ID 필수 (OC-194 A)'),('GIFT_REJECTED','선물 거절','Gift Rejected',''),
    ('SHIPMENT_REQUESTED','출고 요청 생성','Shipment Requested','결제 완료 → 출고 요청. 출고 요청 ID 필수 (OC-167 A)'),
-   ('OUT_OF_STOCK_CANCELED','결품 취소','Out-of-Stock Canceled','피킹 전량 결품으로 출고 요청 → 취소 완료. 출고 요청 ID·출고 요청 상품 ID 필수. 환불 근거는 결제 쪽 (OC-191 B, OC-193 B, 15조 2항)'),('DELIVERY_UPDATE','배송 상태 반영','Delivery Update','출고, 배송 완료 (1차 관리자 배송 완료 포함). 출고 ID 필수. 관리자이면 상세 사유 필수 (OC-196 C)'),('CUSTOMER_ACTION','고객 처리','Customer Action','고객 구매 확정 등'),('AUTO_CONFIRMATION','자동 구매 확정','Automatic Confirmation','배치 실행 ID 필수 (OC-194 A)'),
+   ('OUT_OF_STOCK_CANCELED','결품 취소','Out-of-Stock Canceled','전량 결품(피킹, 실사 부족, 입고 무산, 검수 양품 부족, 원인은 결품 처리 키 접두어, OC-322 A)으로 출고 요청 → 취소 완료. 출고 요청 ID·출고 요청 상품 ID 필수. 환불 근거는 결제 쪽 (OC-191 B, OC-193 B, 15조 2항)'),('DELIVERY_UPDATE','배송 상태 반영','Delivery Update','출고, 배송 완료 (1차 관리자 배송 완료 포함). 출고 ID 필수. 관리자이면 상세 사유 필수 (OC-196 C)'),('CUSTOMER_ACTION','고객 처리','Customer Action','고객 구매 확정 등'),('AUTO_CONFIRMATION','자동 구매 확정','Automatic Confirmation','배치 실행 ID 필수 (OC-194 A)'),
    ('CLAIM_COMPLETED','클레임 완료','Claim Completed','클레임 ID 필수'),('CORRECTION','정정','Correction','직전 행을 정확히 되돌림. 상세 사유·정정 유형 필수 (OC-166 B, OC-275 A)'),('ADMIN_ACTION','관리자 처리','Admin Action','업무 사유가 따로 없을 때만'),('OTHER','기타','Other','상세 사유 필수')),
  'DELIVERY_JUDGMENT_TRIGGER_CD': vals(('WAYBILL_DELIVERED','운송장 배송 완료 반영','Waybill Delivered','운송장이 배송 완료가 되어 판정 (2차 택배 사건 포함, 배송 DC-68 A·DC-72 A)'),('ADMIN_ENTRY','관리자 배송 완료 입력','Admin Entry','1차 관리자가 운송장 배송 완료를 직접 입력 (배송 DC-70 A, OC-196 C)'),('CANCEL_QTY_INCREASED','취소 수량 증가로 다시 판정','Cancel Quantity Increased','결품(1차)·고객 취소(2차)로 남은 수량이 취소되어 판정 (OC-256 A). 결품이면 결품 처리 키·출고 요청 상품, 고객 취소면 클레임 ID 필수 (OC-273 A)'),
    ('SHORTAGE_QTY_DECREASED','미수령 감소로 다시 판정','Shortage Quantity Decreased','미수령 되돌림 뒤 미수령을 다시 확정해 수량이 줄어 필요 수량을 채우면 출고 → 배송 완료 (배송 DC-160 A). 미수령 재확정 근거 4개 필수, 증감 수량 −1 이하 (OC-312 A, OC-313 A)')),
@@ -1062,6 +1062,9 @@ UNCONFIRMED_COLS = {('ORD_ORDER', 'HOLD_RELEASE_REASON_CD'), ('ORD_ORDER', 'HOLD
                     ('ORD_ORDER_SUPPLEMENT', 'GIFT_SUPPLY_TERMS_CONFIRMED_AT')}  # OC-238 B: 확정한 선물하기 그룹에 나중에 더함
 # 확정 그룹 컬럼에 나중에 더한 코드 값: 값 행의 확정 칸만 비운다 (OC-267 A)
 UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENEFIT')}
+# 1차 확정(`ord/render.py`의 `P1_CONFIRMED`) 뒤 뜻이 넓어지거나 바뀐 1차 코드 값: 1차 자동 체크보다 앞서 확정 칸을 비운다 (OC-322 A, OC-324 A)
+P1_UNCONFIRMED_VALS = {('ORD_ORDER_ITEM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'OUT_OF_STOCK_CANCELED'),
+                       ('ORD_ORDER_ITEM_DETAIL', 'SUPPLY_DIFFICULTY_REASON_CD', 'OUT_OF_STOCK'), ('ORD_ORDER_ITEM_DETAIL', 'SUPPLY_DIFFICULTY_REASON_CD', 'QUALITY_ISSUE')}
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
