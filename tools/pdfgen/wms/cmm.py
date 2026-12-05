@@ -1,0 +1,139 @@
+# WMS 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_wms.json을 만든다 (2026-12-05 WMS 창고·로케이션 마스터, WC-1~WC-12).
+# 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json>
+# <정의서 출력 폴더>에 cmm.html과 code_ids_wms.json을 쓴다. wms/render.py가 같은 폴더의 code_ids_wms.json을 읽는다.
+# 번호는 재고 블록(그룹 1461~1502, 값 102041~102280) 다음 20 단위 블록에서 받고 시작 번호를 고정한다(WMS_FIRST_G·C, 재고 IC-489 A와 같은 방식).
+import sys, os, re, html, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE
+OUT = sys.argv[1]
+MBR = json.load(open(sys.argv[2], encoding='utf-8'))
+PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
+DLV = json.load(open(sys.argv[4], encoding='utf-8'))['groups']
+_ORDJ = json.load(open(sys.argv[5], encoding='utf-8'))
+ORD = _ORDJ['groups']
+_PAYJ = json.load(open(sys.argv[6], encoding='utf-8'))
+PAY = _PAYJ['groups']
+INV = json.load(open(sys.argv[7], encoding='utf-8'))['groups']
+REUSE = {}
+
+_by = {t['t']: t for t in T}
+ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
+def tphase(t): return PHASE.get(t, '2차')
+def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+USES = {}
+for t in ORDER:
+    for _g, cs in t['cols']:
+      for c in cs:
+        if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
+assert set(CODES) == set(USES), set(CODES) ^ set(USES)
+# 다른 도메인 그룹 재사용 (원래 번호)
+PRD_REUSE = {}
+WMS_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in PRD_REUSE}  # WMS 안 재사용 (지금 없음)
+GROUP_NAME = {}
+for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
+for c, s in WMS_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
+
+def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수), 표시는 1차·2차만
+    ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
+    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+
+# 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서)
+G = []
+for col in USES:
+    if col in PRD_REUSE or col in WMS_SAME: continue
+    gc = GROUP_NAME.get(col, col[:-3])
+    uses = USES[col]
+    ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
+    ucols = uses + [(t, c) for rc, s in WMS_SAME.items() if s == col for t, c in USES[rc]]
+    ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
+    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
+    G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
+assert len({x[0] for x in G}) == len(G)
+_clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV))
+assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 그룹 이름을 준다)'
+ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + list(INV.values()) + [{'gid': 0, 'codes': _ORDJ['pii_values']['codes']}, {'gid': 0, 'codes': _PAYJ['added_values']}]
+MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
+# 시작 번호 고정: 재고 블록 값 자리(102280) 다음 20 단위 블록. 다른 도메인이 코드를 더하면 이 블록 뒤에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
+WMS_FIRST_G, WMS_FIRST_C = 1521, 102281
+WMS_LATE_VALS = []
+WMS_LATE_LAST_C = 102300
+g, c = WMS_FIRST_G, WMS_FIRST_C
+G0, C0 = g, c
+GID, CODEID = {}, {}
+for x in G:
+    GID[x[0]] = g; g += 1
+    for v in x[7]:
+        if (x[1], v[0]) in WMS_LATE_VALS: continue
+        CODEID[(x[0], v[0])] = c; c += 1
+_GN = {x[1]: x[0] for x in G}
+for col, code in WMS_LATE_VALS:
+    assert any(v[0] == code for v in CODES[col]), (col, code)
+    CODEID[(_GN[col], code)] = c; c += 1
+assert c - 1 <= WMS_LATE_LAST_C, f'WMS 늦은 값이 블록 값 자리({WMS_LATE_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
+LG, LC = g - 1, c - 1
+_og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
+_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= WMS_LATE_LAST_C)
+assert not _og and not _oc, f'다른 도메인 번호가 WMS 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 그 도메인 생성기에서 WMS 블록 뒤 번호를 받게 고친다'
+
+COLMAP = {}
+for x in G: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+for col, gname in PRD_REUSE.items(): COLMAP[col] = dict(PRD[gname]['codes'])
+for col, src in WMS_SAME.items(): COLMAP[col] = dict(COLMAP[src])
+assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
+
+def il(s):
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x.replace("_", "_<wbr>").replace(".", ".<wbr>")}</code>' if i % 2 else x for i, x in enumerate(p))
+    return re.sub(r'\[(확인 필요[^\]]*|제안[^\]]*|미정|가정)\]', r'<span class="warn">[\1]</span>', s)
+def ln(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">({il(en)})</span>'
+def pn(p): return html.escape(p).replace('_', '_<wbr>')
+def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
+CKS = '<td class="ck">☐</td><td class="memo"></td>'
+CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
+NV = LC - C0 + 1
+CONFIRM = [
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다 (`WAREHOUSE_ROLE`, `LOCATION_USAGE`, `LOCATION_STOP_REASON`). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
+ ('로케이션 용도 ATTR1', '`LOCATION_USAGE`의 `ATTR1`에 대응하는 재고 수량 구분(재고 대사 버킷)을 적는다: 보관·피킹 `NORMAL`, 검수 대기 `INSPECTION_PENDING`, 보류 `HOLD`, 불량 `DEFECTIVE`, 반품 입고 `INSPECTION_PENDING` (WC-8 A). 값 설명 끝에 적었다.'),
+ ('값 차수', '보류·반품 입고는 재고 2차 흐름이라 값 차수 2차, 나머지는 1차 (WC-12 A).'),
+]
+def vphase_cell(col, code): return vph(col, code)
+body = ('<h1>공통코드 (CMM_CODE) — WMS 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · WMS 컬럼 검토 WC-1~WC-12 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE.pdf</code>)</div>'
+        f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 · '
+        f'다른 그룹 재사용 없음</div>'
+        '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
+        '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
+        '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 그룹 차수는 그 그룹을 쓰는 컬럼 중 가장 빠른 차수다. 차수는 1차·2차만 적는다.<br>'
+        '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
+body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
+    f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
+body += '<h2 class="g t">1. WMS 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+         f'· 회원·상품·배송·주문·결제·재고 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC}, 재고 블록 값 자리는 102280까지)를 넣은 뒤, WMS 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
+body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
+         + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
+         + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+for gc, col, ko, en, cols, ck, ph, vals in G:
+    cf = ' class="cf"' if col in GROUP_NAME else ''
+    body += (f'<tr{cf}><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">WMS</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+             f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
+body += '</table>'
+body += '<h2 class="g t">2. 코드 값 (CMM_CODE 행)</h2>'
+def vtable(gid, gc, ko, ck, col, rows):
+    s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
+    s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:19%"><col style="width:21%"><col style="width:31%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
+          + th('CODE_ID','코드 ID') + th('CODE_GROUP_ID','그룹 ID') + th('CODE_CD','코드 값') + th('CODE_NM','한글 이름 (영문 이름)') + th('CODE_DESC','설명')
+          + th('SORT_SN','정렬') + '<th>차수</th>' + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+    for cid, cd, k, e, d, sn in rows:
+        cf = ' class="cf"' if '[확인' in d else ''
+        s += (f'<tr{cf}><td class="n">{cid}</td><td class="n">{gid}</td><td class="p">{pn(cd)}</td><td>{ln(k, e)}</td><td>{il(d)}</td>'
+              f'<td class="n">{sn}</td><td class="n">{vph(col, cd)}</td><td class="n">Y</td>{CKS}</tr>')
+    return s + '</table></div>'
+for gc, col, ko, en, cols, ck, ph, vals in G:
+    body += vtable(GID[gc], gc, ko, ck, col, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3], v[4]) for v in vals])
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE WMS 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
+          open(os.path.join(OUT, 'code_ids_wms.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)

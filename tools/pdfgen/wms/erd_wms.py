@@ -1,0 +1,119 @@
+# WMS 도메인 관계 요약 ERD (컬럼 없이 테이블과 관계만, inv/erd_inv.py와 같은 구조). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
+# 단일 출처: tools/pdfgen/wms/data.py (WMS 테이블·FK). 다른 도메인이 WMS를 가리키는 FK(재고 현재고 3종, 배송 출고 요청·출고·회수 요청·회수)는 그 도메인 data.py에서 읽어 함께 그린다.
+import os, re, sys, html, importlib.util
+from datetime import date
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TODAY = date.today().isoformat()
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+O = _load('wms_data_for_erd', os.path.join(HERE, 'data.py'))
+GROUPS = O.TABLE_GROUPS
+BY = {t['t']: t for t in O.T}
+assert sorted(n for g, ns in GROUPS for n in ns) == sorted(BY)
+
+def _fk(c):
+    m = re.search(r'FK → `([A-Z_]+)`', c[6]); return m.group(1) if m else None
+def _cols(t): return [c for g, x in t['cols'] for c in x]
+
+# 관계: (자식, FK 컬럼, 부모, 필수 여부)
+RELS = []
+for t in O.T:
+    for c in _cols(t):
+        p = _fk(c)
+        if p: RELS.append((t['t'], c[0], p, c[4] == 'N'))
+# 다른 도메인에서 WMS를 가리키는 FK (재고·배송 data.py에서 읽음)
+for d in ('inv', 'dlv'):
+    sys.path.insert(0, os.path.join(HERE, '..', d))
+    m = _load(f'{d}_data_for_wms_erd', os.path.join(HERE, '..', d, 'data.py'))
+    sys.path.pop(0)
+    for t in m.T:
+        for c in _cols(t):
+            p = _fk(c)
+            if p in BY: RELS.append((t['t'], c[0], p, c[4] == 'N'))
+EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[0] for r in RELS if r[0] not in BY})
+DOM = {'ADM': '관리자 도메인, 이름 후보', 'INV': '재고 도메인', 'DLV': '배송 도메인'}
+def ext_note(n): return DOM[n.split('_')[0]]
+def short_ko(n): return BY[n]['ko'].split(' (')[0]
+def esc(s): return html.escape(s, quote=True)
+
+def mmd_summary():
+    L = ['---', 'title: WMS 도메인 (WMS) 관계 요약', '---',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. WMS 1차 테이블 {len(BY)}개(창고·로케이션 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자 테이블이다.',
+         '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼',
+         'erDiagram']
+    for g, ns in GROUPS:
+        L.append(f'    %% ---- {g}')
+        for n in ns:
+            L.append(f'    {n}["{n} {short_ko(n)}"] {{'); L.append('    }')
+    L.append('    %% ---- 다른 도메인')
+    for e in EXT:
+        L.append(f'    {e}["{e} ({ext_note(e)})"] {{'); L.append('    }')
+    L.append('    %% ---- 관계')
+    for ch, col, p, req in RELS:
+        L.append(f'    {p} {"||" if req else "|o"}--o{{ {ch} : "{col}"')
+    return '\n'.join(L) + '\n'
+
+SW, SH = 300, 58
+# 위: 배송 4개(창고 FK), 가운데: 창고(넓은 상자), 아래: 재고 3개와 로케이션. 선은 곧게 내리고, 로케이션 FK 2개만 아래로 돌린다.
+POS = {
+    'WMS_WAREHOUSE': (0, 300, 1360, 90), 'WMS_LOCATION': (1060, 600, SW, 80), 'ADM_USER': (1620, 316, SW, SH),
+    'DLV_SHIPMENT_REQUEST': (0, 40, SW, SH), 'DLV_SHIPMENT': (350, 40, SW, SH), 'DLV_PICKUP_REQUEST': (700, 40, SW, SH), 'DLV_PICKUP': (1050, 40, SW, SH),
+    'INV_SUPPLY_STOCK': (0, 600, SW, SH), 'INV_STOCK': (340, 600, SW, SH), 'INV_FREEBIE_STOCK': (680, 600, SW, SH),
+}
+_UP = 'exitX=0.5;exitY=0;entryX={x};entryY=1;'
+_DOWN = 'exitX=0.5;exitY=1;entryX={x};entryY=0;'
+# (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
+ROUTE = {
+    ('WMS_LOCATION', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(1210 / 1360, 3))),
+    ('WMS_WAREHOUSE', 'ADM_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('INV_SUPPLY_STOCK', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(150 / 1360, 3))),
+    ('INV_STOCK', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(490 / 1360, 3))),
+    ('INV_FREEBIE_STOCK', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(830 / 1360, 3))),
+    ('INV_STOCK', 'WMS_LOCATION'): ([(490, 760), (1270, 760)], 'exitX=0.5;exitY=1;entryX=0.7;entryY=1;', (0.3, -8)),
+    ('INV_FREEBIE_STOCK', 'WMS_LOCATION'): ([(830, 730), (1150, 730)], 'exitX=0.5;exitY=1;entryX=0.3;entryY=1;', (0, -8)),
+    ('DLV_SHIPMENT_REQUEST', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(150 / 1360, 3))),
+    ('DLV_SHIPMENT', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(500 / 1360, 3))),
+    ('DLV_PICKUP_REQUEST', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(850 / 1360, 3))),
+    ('DLV_PICKUP', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(1200 / 1360, 3))),
+}
+def pts(ch, p):
+    r = ROUTE.get((ch, p))
+    if not r: return '', '', ''
+    ps, extra = r[0], r[1]
+    lab = ''
+    if len(r) > 2:
+        lx, ly = r[2] if isinstance(r[2], tuple) else (None, r[2])
+        lab = (f' x="{lx}"' if lx is not None else '') + f' y="{ly}"'
+    return ('<Array as="points">' + ''.join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in ps) + '</Array>' if ps else ''), extra, lab
+
+def summary_cells():
+    cells, nid = [], [0]
+    def new(prefix):
+        nid[0] += 1; return f'w{prefix}{nid[0]}'
+    missing = (set(BY) | set(EXT)) - set(POS)
+    assert not missing, missing
+    cells.append(f'<mxCell id="wtitle" value="{esc("WMS 도메인 (WMS) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>')
+    note = (f'생성: tools/pdfgen/erd/erd.py → wms/erd_wms.py ({TODAY}) · WMS 1차 테이블 {len(BY)}개(창고·로케이션 마스터, 이름 후보, WC-1~WC-12) · 회색 점선 상자 = 다른 도메인(WMS를 가리키는 재고·배송 테이블, 관리자) · '
+            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
+    cells.append(f'<mxCell id="wnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-40" width="1800" height="40" as="geometry"/></mxCell>')
+    vid = {}
+    for n in list(BY) + EXT:
+        x, y, w, h = POS[n]; vid[n] = new('t')
+        if n in BY:
+            label = f'<b>{esc(n)}</b><br><span style="font-size:11px">{esc(short_ko(n))}</span>'
+            st = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;strokeWidth=2;'
+        else:
+            label = f'<b>{esc(n)}</b><br><span style="font-size:11px">{esc(ext_note(n))}</span>'
+            st = 'rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#555555;fontSize=12;'
+        cells.append(f'<mxCell id="{vid[n]}" value="{esc(label)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
+    base = 'endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;'
+    for ch, col, p, req in RELS:
+        end = 'ERmandOne' if req else 'ERzeroToOne'
+        st = '' if req else 'dashed=1;'
+        pt, extra, lab = pts(ch, p)
+        cells.append(f'<mxCell id="{new("e")}" value="{esc(col)}" style="endArrow={end};startArrow=ERmany;{base}strokeColor=#666666;{st}{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1"{lab} as="geometry">{pt}</mxGeometry></mxCell>')
+    return cells

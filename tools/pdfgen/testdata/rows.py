@@ -1346,7 +1346,7 @@ R['INV_STOCK_GRADE_STANDARD'] += [
  dict(_GRV, STANDARD_GRADE_CD='C', GRADE_NM='C 등급 (하위 판매)', SORT_SN=3, PREVIOUS_GRADE_STANDARD_ID=3, SALES_TOP_CUMULATIVE_RT=100, DEFAULT_SAFETY_STOCK_QTY=1,
       SAFETY_STOCK_METHOD_CD='FIXED_QTY', REORDER_POINT_METHOD_CD='FIXED_QTY', NO_OUTBOUND_REVIEW_DAY_CNT=90),
 ]
-# 창고 1 = 이천 출고 센터, 2 = 부산 보관 센터, 로케이션 1~13 (이천 A-01-01~A-01-08 등, 부산 R-10-01). 창고·로케이션 행은 WMS 도메인에서 정의한 뒤 넣는다 (IC-381 A).
+# 창고 1 = 이천 출고 센터, 2 = 부산 보관 센터, 로케이션 1~13 (이천 A-01-01~A-01-08, 부산 A-10-01). 창고·로케이션 행은 파일 끝 WMS 절 (IC-381 A, WMS WC-12 A).
 def _st(sku, normal, safety, changed, reserved=0, allocated=0, pending=0, defective=0, hold=0, wh=1, comp='SINGLE', **kw):
     avail = normal - reserved - allocated
     return dict(WAREHOUSE_ID=wh, SKU_ID=sku, STOCK_COMPOSITION_TYPE_CD=comp, AVAILABLE_QTY=avail, GENERAL_ORDERABLE_QTY=max(avail - safety, 0),
@@ -1648,7 +1648,7 @@ R['INV_SUPPLY_LEDGER'] = [
 ]
 R['INV_SUPPLY_MONTHLY_SNAPSHOT'] = [dict(SUPPLY_STOCK_ID=1, SNAPSHOT_YM='202610', NORMAL_QTY=500, MONTH_INBOUND_QTY=500, MONTH_USE_QTY=0, MONTH_DISPOSAL_QTY=0,
      MONTH_ADJUST_QTY=0, CREATED_BY_TYPE_CD='BATCH', CREATED_BY='INV_SNAPSHOT', CREATED_AT='2026-11-01 00:10:00')]
-SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1~5, 부산 보관 센터 현재고 6~10, 로케이션 ID 1~13은 WMS 도메인 행): 2026-11-01 기초 재고 이천 코트 BK-M 20·BK-L 15·CM-M 10, 니트 NV-M 12·NV-L 8, 부산 코트 BK-M 10. '
+SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1~5, 부산 보관 센터 현재고 6~10, 로케이션 ID 1~13은 창고 엑셀(WMS) 행): 2026-11-01 기초 재고 이천 코트 BK-M 20·BK-L 15·CM-M 10, 니트 NV-M 12·NV-L 8, 부산 코트 BK-M 10. '
                 '니트 NV-M 생산 입고 20 → 검수 양품 19·불량 1. 주문 1·2 출고로 정상 −1씩, 주문 3 취소로 확보 해제, 주문 4 예약 1. '
                 '크림 코트 M 1장 촬영 보류, 니트 반품 입고·검수로 정상 +1. 11-19 대사에서 반품 입고 시차 1건(실물 합계 32 대 선반 31, 차이 −1, 조정 없음), 내부 대사 ③은 진행 중 입고 예정이 없어 비교 대상 없음, '
                 '사은품 대사는 결과 저장 실패 뒤 관리자가 재실행해 일치. 11-21 부산 → 이천 코트 BK-M 5개 이동(입고 예정 5), 11-22 4개 도착, 내부 대사 ⑥ 차이 −1 → 11-23 이동 중 분실 정리(이동 입고 +1, 실사 조정 −1)로 이천 23·부산 5. '
@@ -1859,3 +1859,34 @@ R['DLV_PICKUP_STATUS_HIST'] = [  # DC-147 A
 SCENARIO.append('배송 (택배사 41, 창고 1): 출고 요청 1 = 주문 1(코트·니트·사은품 901, 11-11 16:50 송장 발급·출발 대기 → 17:20 출고 → 11-12 배송 완료), 2 = 주문 2(니트 NV-L, 11-13 출고, '
                 '11-12 배송지 확인 보류 → 11-13 08:30 해제, 11-14 허브 뒤 추적 멈춤 → 11-17 예외 수동 처리, 11-18 지연 사고 접수), 회수 요청 1 = 주문 상품 2 반품 회수(클레임 1, 11-16 접수 → 11-19 창고 도착 = 재고 반품 입고, 회수 테이블 2차, DC-84 재확인 B). '
                 '주문 3은 출고 요청 전 취소. 운임표 4행, 도서산간 기준표 2행, 연동 로그 4행(성공·웹훅·시간 초과·회수 접수).')
+
+# ---------------------------------------------------------------- WMS (창고·로케이션 마스터, 2026-12-05 WC-1~WC-12, WC-12 A: 새 파일 테스트데이터_창고.xlsx)
+# 창고 1·2는 Flyway 시드(WC-11 A), 주소·전화·택배사 코드는 가상 값. 로케이션 번호는 재고 현재고의 대표 로케이션 ID와 같다(1~5 이천 SKU 1~5, 10 부산 SKU 1, 11~13 이천 SKU 6~8).
+_WSEED = dict(CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 09:00:00', USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00')
+R['WMS_WAREHOUSE'] = [
+ dict(_WSEED, WAREHOUSE_ID=1, WAREHOUSE_CD='ICH01', WAREHOUSE_NM='이천 출고 센터', WAREHOUSE_ROLE_CD='FULFILLMENT', CUSTOMER_SHIPMENT_YN='Y',
+      WAYBILL_SENDER_NM='예시몰 이천센터', POSTAL_CODE_VAL='17300', ROAD_ADDR='경기도 이천시 예시물류로 12', DETAIL_ADDR='B동 1층',
+      REPRESENTATIVE_PHONE_NUMBER_VAL='031-000-0012', CARRIER_CUSTOMER_CD='30012345', CARRIER_PICKUP_BRANCH_CD='ICH-02', RESPONSIBLE_ADMIN_ID=21),
+ dict(_WSEED, WAREHOUSE_ID=2, WAREHOUSE_CD='BSN01', WAREHOUSE_NM='부산 보관 센터', WAREHOUSE_ROLE_CD='STORAGE', CUSTOMER_SHIPMENT_YN='N',
+      WAYBILL_SENDER_NM='예시몰 부산센터', POSTAL_CODE_VAL='46700', ROAD_ADDR='부산광역시 강서구 예시항만로 34', DETAIL_ADDR=None,
+      REPRESENTATIVE_PHONE_NUMBER_VAL='051-000-0034', CARRIER_CUSTOMER_CD='30012399', CARRIER_PICKUP_BRANCH_CD=None, RESPONSIBLE_ADMIN_ID=22),  # 창고 이동 박스를 택배로 보낼 때 쓰는 코드 (WC-5 A 예시)
+]
+def _loc(i, wh, z, a, l, b=None, usage='STORAGE_PICKING', **kw):
+    r = dict(LOCATION_ID=i, WAREHOUSE_ID=wh, LOCATION_CD='-'.join(x for x in (z, a, l, b) if x), ZONE_CD=z, AISLE_CD=a, LEVEL_CD=l, BIN_CD=b,
+             LOCATION_USAGE_CD=usage, USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-15 10:00:00',
+             CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='21' if wh == 1 else '22', CREATED_AT='2026-10-15 10:00:00')
+    r.update(kw); return r
+R['WMS_LOCATION'] = [
+ _loc(1, 1, 'A', '01', '01'), _loc(2, 1, 'A', '01', '02'), _loc(3, 1, 'A', '01', '03'), _loc(4, 1, 'A', '01', '04'), _loc(5, 1, 'A', '01', '05'),
+ _loc(6, 1, 'Q', '01', '01', usage='INSPECTION_PENDING'),  # 창고 이동 도착분 검수 대기 (재고 1차)
+ _loc(7, 1, 'D', '01', '01', usage='DEFECTIVE'),
+ _loc(8, 1, 'R', '01', '01', usage='RETURN_RECEIVING'),  # 반품 입고 구역 (값 차수 2차, WC-12 A)
+ _loc(9, 1, 'C', '01', '01', USE_YN='N', USE_STATUS_CHANGED_AT='2026-11-25 18:00:00', LOCATION_STOP_REASON_CD='RACK_REMOVED',
+      UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='21', UPDATED_AT='2026-11-25 18:00:00'),  # 철거한 선반. 대표 로케이션으로 쓰는 현재고가 없어 중지할 수 있었다 (WC-10 A)
+ _loc(10, 2, 'A', '10', '01'),
+ _loc(11, 1, 'A', '01', '06'), _loc(12, 1, 'A', '01', '07'), _loc(13, 1, 'A', '01', '08'),
+ _loc(14, 2, 'A', '10', '02'), _loc(15, 2, 'B', '01', '01', '1'),  # 칸까지 나눈 선반 (WC-7 A 예시)
+ _loc(16, 2, 'H', '01', '01', usage='HOLD'),  # 보류 구역 (값 차수 2차)
+]
+SCENARIO.append('창고 (WMS): 창고 1 = 이천 출고 센터 `ICH01`(고객 출고 Y, 택배사 고객 코드 30012345), 2 = 부산 보관 센터 `BSN01`(고객 출고 N). 주소·전화·택배사 코드는 가상 값. '
+                '로케이션 16개: 1~5·11~13 이천 보관·피킹(재고 현재고 1~5·11~13의 대표 로케이션), 6 검수 대기, 7 불량, 8 반품 입고(2차), 9 철거로 사용 중지한 선반, 10·14 부산 보관·피킹(10은 부산 코트 BK-M), 15 칸까지 나눈 선반 B-01-01-1, 16 부산 보류(2차).')

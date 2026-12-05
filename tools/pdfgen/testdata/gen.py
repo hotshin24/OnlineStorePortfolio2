@@ -209,7 +209,7 @@ def write_domain(path, dom, out):
         sheets.append((n, table_sheet(t, data)))
         nauto = sum(len(a) for _, a in data)
         index.append((dom, t['t'], t['ko'], n, len(data), len(t['cols']), nauto))
-    g = [[(f'{dom} 도메인 테스트 데이터 (컬럼 추가·이동 검토용). 시나리오는 회원·상품·주문·결제·배송·재고 파일 공통', 9)], [('기준일 2026-11-20. 정의서 단일 출처(data.py)에서 컬럼 목록을 읽어 만들었다.', 0)], [('', 0)]]
+    g = [[(f'{dom} 도메인 테스트 데이터 (컬럼 추가·이동 검토용). 시나리오는 회원·상품·주문·결제·배송·재고·창고 파일 공통', 9)], [('기준일 2026-11-20. 정의서 단일 출처(data.py)에서 컬럼 목록을 읽어 만들었다.', 0)], [('', 0)]]
     g.append([('시나리오', 10)])
     for i, s in enumerate(rows.SCENARIO, 1): g.append([(i, 5), (s, 11)])
     g += [[('', 0)], [('표기', 10)]]
