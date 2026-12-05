@@ -1,4 +1,4 @@
-# 1차 DDL 생성기 (구현 결정 IM-4 A, IM-8 A, IM-10~IM-14): 9개 단일 출처 → Flyway SQL (db/migration/V{n}__{도메인}.sql + 마지막 역방향 FK 파일)
+# 1차 DDL 생성기 (구현 결정 IM-4 A, IM-8 A, IM-10~IM-15): 9개 단일 출처 → Flyway SQL (db/migration/V{n}__{도메인}.sql + 마지막 역방향 FK 파일)
 # 자동으로 만드는 것: 컬럼(타입, NULL, 기본값, utf8mb4_bin, COMMENT), PK·AUTO_INCREMENT, 공통 컬럼, 단순 FK(`FK → T`),
 #   컬럼 칸의 정형 CHECK(값 목록, Y/N, 범위), 단일 컬럼 UK·IX, 생성 컬럼 식(설명의 백틱 식), 월 RANGE COLUMNS 파티션.
 # 문장으로 된 CHECK·인덱스 행과 정형이 아닌 컬럼 표시는 도메인별 대응 파일 ddl/sql_<접두어>.py에서 읽는다(IM-10 A).
@@ -245,7 +245,7 @@ class Gen:
                     if ref not in self.tables: self.p2fk.append((t['t'], f)); continue
                     (fkl if self.order[ref] <= self.order[t['t']] else cross).append(self.fk_sql(t['t'], f))
             head = (f'-- V{i}__{pre.lower()}.sql: {pre} 1차 테이블 {len(ts)}개 (tools/pdfgen/ddl/gen.py가 {folder} 단일 출처에서 생성, 손으로 고치지 않는다)\n'
-                    f'-- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-14. 정식 배포 전까지 다시 생성해 덮어쓴다.\n\n')
+                    f'-- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.\n\n')
             files.append((f'V{i}__{pre.lower()}.sql', head + '\n'.join(body) + ('\n-- FK (같은 도메인·앞 도메인 부모)\n' + ''.join(fkl) if fkl else '')))
         n = len(files) + 1
         tail = f'-- V{n}__cross_fk.sql: 뒤 도메인을 가리키는 FK (IM-4 A)\n\n' + ''.join(cross)
