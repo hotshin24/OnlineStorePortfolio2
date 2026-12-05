@@ -2,7 +2,7 @@
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, UNCONFIRMED_VALS, EXTERNAL_SOURCED as PG_SOURCED, POLICY, PHASE, PHASE_COL
+from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, UNCONFIRMED_VALS, P1_UNCONFIRMED_COLS, EXTERNAL_SOURCED as PG_SOURCED, POLICY, PHASE, PHASE_COL
 JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C as _DC
@@ -198,7 +198,7 @@ for i, t in enumerate(T, 1):
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
         secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell((on or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) and (t['t'], p) not in P1_UNCONFIRMED_COLS) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
