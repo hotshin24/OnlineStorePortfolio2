@@ -1,2 +1,5 @@
 # /export로 저장한 대화 기록 (커밋하지 않음)
 대화기록/
+
+# 로컬 DB 접속 비밀번호 (compose.yaml, .env.example을 복사해 씀)
+.env

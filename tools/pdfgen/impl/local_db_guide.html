@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- 로컬 DB 사용법 (구현 결정 IM-5 A, 2026-12-06). HTML 원본을 직접 고치고 출력한다:
+     swift tools/pdfgen/util/wkpdf.swift tools/pdfgen/impl/local_db_guide.html docs/pdf/구현/로컬DB_사용법.pdf portrait 14 14
+     compose.yaml, db/conf/my.cnf, .env.example을 바꾸면 함께 고친다. -->
+<html lang="ko"><head><meta charset="utf-8"><title>로컬 DB 사용법</title>
+<style>
+body { font-family: AppleGothic, sans-serif; font-size: 10pt; line-height: 1.55; color: #222; margin: 0; }
+h1, h2, h3 { font-weight: normal; }
+h1 { font-size: 18pt; margin: 0 0 4px; }
+h2 { page-break-after: avoid; break-after: avoid; font-size: 13pt; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #3b6ea5; color: #1f3f66; }
+h3 { page-break-after: avoid; break-after: avoid; font-size: 11pt; margin: 12px 0 4px; color: #1f3f66; }
+.meta { color: #666; font-size: 9pt; margin-bottom: 10px; }
+.box { background: #f3f7fb; border: 1px solid #c9d8e8; padding: 8px 10px; margin: 8px 0; }
+.warn { background: #fff6e5; border: 1px solid #f0d199; padding: 8px 10px; margin: 8px 0; }
+code { font-family: Monaco, monospace; font-size: 8.5pt; background: #f2f2f2; padding: 0 3px; }
+pre { font-family: Monaco, monospace; font-size: 8.3pt; background: #f6f6f6; border: 1px solid #ddd; padding: 7px 9px;
+      white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; page-break-inside: avoid; }
+pre .c { color: #777; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0; table-layout: fixed; page-break-inside: avoid; }
+th, td { border: 1px solid #bbb; padding: 4px 6px; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #e4ecf5; font-weight: bold; text-align: left; }
+ul { margin: 4px 0; padding-left: 20px; }
+li { margin: 2px 0; }
+.sec { page-break-inside: avoid; }
+</style></head><body>
+
+<h1>로컬 DB 사용법</h1>
+<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
+
+<div class="box">
+<b>요약.</b> 저장소 루트의 <code>compose.yaml</code>이 MySQL 8.4 컨테이너 <code>shop-mysql</code> 하나를 띄운다.
+공통 결정대로 문자셋 <code>utf8mb4</code>, 시간대 <code>+09:00</code>, 테이블 이름 대소문자 구분, Event Scheduler가 켜진 채로 뜬다.
+테이블은 만들지 않는다. 스키마는 백엔드의 Flyway가 <code>db/migration/</code> 파일로 만든다(IM-1 A, IM-4 A).
+명령은 모두 저장소 루트에서 실행한다.
+</div>
+<pre>cd "/Volumes/Extreme SSD/fastcampus/OnlineStorePortfolio2"</pre>
+
+<div class="sec"><h2>1. 준비</h2>
+<ul>
+<li><b>Docker Desktop</b>이 켜져 있어야 한다(메뉴 막대의 고래 아이콘).</li>
+<li><b>접속 정보 파일 <code>.env</code></b>: 처음 한 번 예시 파일을 복사한다. <code>.env</code>는 커밋하지 않는다(<code>.gitignore</code>).</li>
+</ul></div>
+<pre>cp .env.example .env</pre>
+<table>
+<colgroup><col style="width:28%"><col style="width:22%"><col style="width:50%"></colgroup>
+<tr><th>항목</th><th>기본값</th><th>뜻</th></tr>
+<tr><td><code>MYSQL_ROOT_PASSWORD</code></td><td><code>change-me-root</code></td><td>관리자(root) 비밀번호</td></tr>
+<tr><td><code>MYSQL_DATABASE</code></td><td><code>shop</code></td><td>만들 DB 이름</td></tr>
+<tr><td><code>MYSQL_USER</code></td><td><code>shop_app</code></td><td>앱이 쓰는 계정 (<code>shop</code> DB에만 권한)</td></tr>
+<tr><td><code>MYSQL_PASSWORD</code></td><td><code>change-me-app</code></td><td>앱 계정 비밀번호</td></tr>
+<tr><td><code>MYSQL_PORT</code></td><td><code>3306</code></td><td>내 컴퓨터에서 접속할 포트</td></tr>
+</table>
+<div class="warn">비밀번호·계정 이름은 <b>처음 띄우기 전에</b> 바꿔야 적용된다. 이미 띄운 뒤 바꾸면 7번 표대로 볼륨을 지우고 다시 띄운다.</div>
+
+<div class="sec"><h2>2. 띄우기·멈추기</h2>
+<table>
+<colgroup><col style="width:30%"><col style="width:42%"><col style="width:28%"></colgroup>
+<tr><th>할 일</th><th>명령</th><th>데이터</th></tr>
+<tr><td>띄우기</td><td><code>docker compose up -d</code></td><td>유지</td></tr>
+<tr><td>상태 보기</td><td><code>docker compose ps</code></td><td>—</td></tr>
+<tr><td>멈추기 (컨테이너만 정지)</td><td><code>docker compose stop</code></td><td>유지</td></tr>
+<tr><td>다시 켜기</td><td><code>docker compose start</code></td><td>유지</td></tr>
+<tr><td>내리기 (컨테이너 삭제)</td><td><code>docker compose down</code></td><td>유지 (볼륨에 남음)</td></tr>
+<tr><td><b>전부 지우고 처음부터</b></td><td><code>docker compose down -v</code></td><td><b>삭제</b></td></tr>
+</table></div>
+<ul>
+<li><code>restart: unless-stopped</code>라 Docker Desktop을 다시 켜면 자동으로 다시 뜬다. <code>stop</code>으로 직접 멈춘 경우는 예외다.</li>
+<li>처음 띄울 때는 초기화에 20~30초 걸린다. <code>docker compose ps</code>의 STATUS가 <code>healthy</code>가 되면 접속할 수 있다.</li>
+</ul>
+<pre><span class="c"># 준비될 때까지 기다리기</span>
+until [ "$(docker inspect -f '{{.State.Health.Status}}' shop-mysql)" = healthy ]; do sleep 2; done; echo 준비됨</pre>
+
+<div class="sec"><h2>3. 접속</h2>
+<div class="sec">
+<h3>3-1. 터미널 (설치할 것 없음)</h3>
+<p>컨테이너 안의 <code>mysql</code> 클라이언트를 쓴다. 나갈 때는 <code>exit</code>.</p>
+<pre><span class="c"># 앱 계정으로 shop DB 접속 (비밀번호 입력: change-me-app)</span>
+docker exec -it shop-mysql mysql -ushop_app -p shop
+
+<span class="c"># 관리자로 접속</span>
+docker exec -it shop-mysql mysql -uroot -p</pre>
+</div></div>
+<div class="sec">
+<h3>3-2. 내 컴퓨터의 DB 도구 (DBeaver, MySQL Workbench, DataGrip 등)</h3>
+<table>
+<colgroup><col style="width:30%"><col style="width:70%"></colgroup>
+<tr><th>항목</th><th>값</th></tr>
+<tr><td>Host</td><td><code>127.0.0.1</code></td></tr>
+<tr><td>Port</td><td><code>3306</code></td></tr>
+<tr><td>Database</td><td><code>shop</code></td></tr>
+<tr><td>User / Password</td><td><code>shop_app</code> / <code>change-me-app</code></td></tr>
+</table>
+<ul>
+<li>드라이버 옵션에 <code>allowPublicKeyRetrieval=true</code>가 필요할 수 있다(MySQL 8 기본 인증 방식).</li>
+<li>포트는 <code>127.0.0.1</code>에만 열려 있어 같은 네트워크의 다른 컴퓨터에서는 접속할 수 없다.</li>
+</ul>
+</div>
+<div class="sec">
+<h3>3-3. 백엔드 (Spring Boot, 3단계에서 사용)</h3>
+<pre>jdbc:mysql://127.0.0.1:3306/shop?characterEncoding=UTF-8&amp;connectionTimeZone=+09:00&amp;allowPublicKeyRetrieval=true&amp;useSSL=false</pre>
+<p>연결 문자셋은 꼭 <code>utf8mb4</code>(<code>characterEncoding=UTF-8</code>)여야 한다. 그래야 함수 인덱스가 조회식과 맞는다(IM-15 A).</p>
+</div>
+
+<div class="sec"><h2>4. 설정이 맞는지 확인</h2>
+<pre>docker exec shop-mysql mysql -ushop_app -pchange-me-app -e "SELECT @@version, @@character_set_server, @@collation_server, @@time_zone, @@lower_case_table_names, @@event_scheduler, NOW();" shop</pre></div>
+<table>
+<colgroup><col style="width:34%"><col style="width:26%"><col style="width:40%"></colgroup>
+<tr><th>값</th><th>기대값</th><th>근거</th></tr>
+<tr><td><code>@@version</code></td><td><code>8.4.x</code></td><td>MySQL 8.4 LTS</td></tr>
+<tr><td><code>@@character_set_server</code></td><td><code>utf8mb4</code></td><td>MY-5 A</td></tr>
+<tr><td><code>@@collation_server</code></td><td><code>utf8mb4_0900_ai_ci</code></td><td>MY-5 A (키 값 컬럼은 DDL이 <code>utf8mb4_bin</code>)</td></tr>
+<tr><td><code>@@time_zone</code></td><td><code>+09:00</code></td><td>MY-4 A</td></tr>
+<tr><td><code>@@lower_case_table_names</code></td><td><code>0</code></td><td>MY-14 A</td></tr>
+<tr><td><code>@@event_scheduler</code></td><td><code>ON</code></td><td>MY-12 A</td></tr>
+<tr><td><code>NOW()</code></td><td>지금 한국 시각</td><td>—</td></tr>
+</table>
+
+<div class="sec"><h2>5. 테이블 만들기 (Flyway 전에 손으로 넣어 볼 때)</h2>
+<p>평소에는 백엔드의 Flyway가 만든다. 그전에 DDL 생성기 결과를 직접 넣어 볼 때 쓴다.</p></div>
+<pre><span class="c"># ① 생성기로 SQL을 만든다 (출력 폴더는 저장소 밖 권장)</span>
+python3 tools/pdfgen/ddl/gen.py /tmp/ddl_out
+
+<span class="c"># ② V1 → V10 순서로 넣는다 (sort -V로 V10이 V2 앞에 오지 않게)</span>
+for f in $(ls /tmp/ddl_out | sort -V); do
+  echo "== $f"
+  docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; /tmp/ddl_out/$f
+done
+
+<span class="c"># ③ 확인: 테이블 63개, FK 159개 (2026-12-06 기준)</span>
+docker exec shop-mysql mysql -ushop_app -pchange-me-app -N -e "
+  SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='shop';
+  SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema='shop';"</pre>
+<div class="warn">
+<ul>
+<li>다시 넣으려면 먼저 <code>docker compose down -v &amp;&amp; docker compose up -d</code>로 비운다. 그대로 다시 넣으면 "테이블이 이미 있음" 오류가 난다.</li>
+<li>Flyway를 쓰기 시작하면 손으로 넣은 테이블과 Flyway 이력이 맞지 않는다. Flyway 전에는 꼭 비운다.</li>
+</ul>
+</div>
+
+<div class="sec"><h2>6. 로그·문제 확인</h2>
+<pre>docker compose logs -f mysql         <span class="c"># 서버 로그 계속 보기 (Ctrl+C로 나옴)</span>
+docker compose logs --tail 50 mysql  <span class="c"># 마지막 50줄</span></pre></div>
+
+<div class="sec"><h2>7. 자주 생기는 문제</h2>
+<table>
+<colgroup><col style="width:32%"><col style="width:30%"><col style="width:38%"></colgroup>
+<tr><th>증상</th><th>원인</th><th>해결</th></tr>
+<tr><td>"MYSQL_ROOT_PASSWORD를 적는다" 오류로 안 뜸</td><td><code>.env</code>가 없음</td><td><code>cp .env.example .env</code></td></tr>
+<tr><td><code>port is already allocated</code></td><td>3306을 다른 MySQL이 씀</td><td><code>.env</code>의 <code>MYSQL_PORT=3307</code>로 바꾸고 <code>up -d</code>, 접속 포트도 3307</td></tr>
+<tr><td><code>.env</code> 비밀번호를 바꿨는데 접속 안 됨</td><td>계정은 볼륨을 처음 만들 때만 생김</td><td><code>docker compose down -v</code> 후 <code>up -d</code> (데이터 삭제)</td></tr>
+<tr><td><code>my.cnf</code>를 고쳤는데 반영 안 됨</td><td>설정은 서버 시작 때 읽음</td><td><code>docker compose restart mysql</code></td></tr>
+<tr><td><code>lower_case_table_names</code>를 바꿨더니 서버가 안 뜸</td><td>데이터 폴더를 처음 만들 때만 정해짐</td><td><code>docker compose down -v</code> 후 <code>up -d</code></td></tr>
+<tr><td>한글 COMMENT를 넣을 때 오류 1629</td><td>클라이언트 문자셋이 utf8mb4가 아님</td><td>컨테이너 안 <code>mysql</code>은 이미 설정됨. 다른 도구면 연결 문자셋을 utf8mb4로</td></tr>
+<tr><td><code>healthy</code>가 안 되고 <code>starting</code>에 머묾</td><td>처음 초기화 중이거나 설정 오류</td><td><code>docker compose logs mysql</code>에서 <code>[ERROR]</code> 줄 확인</td></tr>
+</table></div>
+
+<div class="sec"><h2>8. 파일 구성</h2>
+<table>
+<colgroup><col style="width:28%"><col style="width:72%"></colgroup>
+<tr><th>파일</th><th>내용</th></tr>
+<tr><td><code>compose.yaml</code></td><td>MySQL 8.4 서비스 <code>shop-mysql</code>, 볼륨 <code>mysql-data</code>, 포트 <code>127.0.0.1:3306</code>, 헬스체크, 설정 파일 연결</td></tr>
+<tr><td><code>db/conf/my.cnf</code></td><td>서버 설정: 문자셋·정렬, 시간대, 대소문자, Event Scheduler, <code>sql_mode</code>(엄격 모드), 클라이언트 문자셋</td></tr>
+<tr><td><code>.env.example</code></td><td>접속 정보 예시 (커밋함)</td></tr>
+<tr><td><code>.env</code></td><td>실제 접속 정보 (커밋하지 않음)</td></tr>
+</table></div>
+
+<div class="sec"><h2>9. 다른 DB와의 관계</h2>
+<ul>
+<li>테스트용 DB는 3단계에서 백엔드 테스트(Testcontainers)가 같은 설정으로 따로 띄운다(IM-5 A). 이 로컬 DB와는 별개다.</li>
+<li><code>ddlcheck84</code>: 예전에 DDL 적재 검증용으로 손으로 띄운 컨테이너다. 포트를 열지 않아 <code>shop-mysql</code>과 충돌하지 않는다. 필요 없으면 <code>docker rm -f ddlcheck84</code>.</li>
+</ul></div>
+
+</body></html>
