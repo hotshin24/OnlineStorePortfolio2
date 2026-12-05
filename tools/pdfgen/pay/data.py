@@ -765,7 +765,7 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
 table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary Log',
  desc='우리가 PG API를 부른 1회당 1행. 원문은 두지 않고 외부 로그 도구 추적 값으로 찾아간다 (7-1 C). 결제·취소 ID는 FK 없이 둔다.',
  basis='7-1 C, 7-6 B, 8-4 A, 11-2 A, PYC-3 A, PYC-108 A', pk='복합 PK (`PG_API_LOG_ID` `AUTO_INCREMENT`, `REQUESTED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (PYC-153 A, 주문 OC-255 A)', cache='-',
- delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)', part='월 단위 `RANGE COLUMNS` 파티션 (요청 일시 `REQUESTED_AT`). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음)', keep='12개월 (정책값, 11-2 A)',
+ delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)', part='월 단위 `RANGE COLUMNS` 파티션 (요청 일시 `REQUESTED_AT`). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음). 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (PYC-197 A, 배치 BT-30 A)', keep='기록한 달의 말일부터 12개월 (정책값, 11-2 A, 기산 PYC-197 A)',
  cols=[
  ('식별', [
   ('PG_API_LOG_ID','PG 호출 로그 고유 식별 번호','PG API Log Unique Identifier',ID,'N','','PK',''),
@@ -1002,7 +1002,7 @@ table(t='PAY_PG_INCIDENT', ko='PG 장애 기록', en='PG Incident Record',
 table(t='PAY_PG_METRIC_5MIN', ko='PG 성능 5분 집계', en='PG Performance 5-Minute Metric',
  desc='PG × 수단 × API 종류 × 5분당 1행. DB 배치(MySQL Event Scheduler 저장 프로시저)가 호출 로그에서 집계한다 (MY-12 A). 로그보다 오래 남겨 장기 비교에 쓴다 (7-6 B).',
  basis='7-6 B, 7-5 A, 선행 11', pk='복합 PK (`PG_CD`, `PAYMENT_METHOD_SCOPE_CD`, `PG_API_TYPE_CD`, `AGGREGATION_START_AT`)', cache='-',
- delete='삭제하지 않음 (집계). 파티션 단위로 제거', part='월 단위 `RANGE COLUMNS` 파티션 (집계 시작 일시 `AGGREGATION_START_AT`, PK에 이미 있음). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음)', keep='3년 (정책값)',
+ delete='삭제하지 않음 (집계). 파티션 단위로 제거', part='월 단위 `RANGE COLUMNS` 파티션 (집계 시작 일시 `AGGREGATION_START_AT`, PK에 이미 있음). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음). 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (PYC-197 A, 배치 BT-30 A)', keep='집계한 달의 말일부터 3년 (정책값, 기산 PYC-197 A)',
  cols=[
  ('식별', [
   pgcd(),

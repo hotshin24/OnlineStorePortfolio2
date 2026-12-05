@@ -830,8 +830,8 @@ _EA = dict(
        '두 로그는 쓰고 나면 바뀌지 않고 월 파티션·1년 보관이 같아 한 테이블로 합쳤다 (C-193 B, 선행 결정 6-5 B의 업체별 전용 로그를 회원 도메인의 인증 연동 로그 하나로 넓게 적용). '
        '성공한 일반 로그인은 기록하지 않는다 (8-2 C). 가입 전·비회원 요청과 가입 전 소셜 로그인 실패는 회원 ID가 비어 있을 수 있다. 제공자 토큰 폐기 시도 횟수는 로그인 계정 행의 `PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT`로 센다 (C-194 A). 소셜 이벤트 행은 2차에 쓴다.'),
  basis='선행 6-5, 13-2, 4-2, 8-2, 28-15, C-52, C-53, C-107~C-109, C-182, C-183, C-193~C-197', pk='복합 PK (`EXTERNAL_AUTHENTICATION_LOG_ID` `AUTO_INCREMENT`, `OCCURRED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (C-236 A)', cache='-',
- delete='로그: 파티션 제거', part=('월 단위 `RANGE COLUMNS` 파티션 (요청·발생 일시 `OCCURRED_AT`, C-234 A). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 1년 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (C-237 A). '
-  '파티션 테이블이라 FK를 걸지 않는다: 회원·업체 ID는 인덱스 + 애플리케이션 검사 + 매일 검증 배치 (MY-7 A, C-234 A)'), keep='1년 (28-15, 소셜 이벤트도 같음 C-53 A)', ldel=False, pii=False,
+ delete='로그: 파티션 제거', part=('월 단위 `RANGE COLUMNS` 파티션 (요청·발생 일시 `OCCURRED_AT`, C-234 A). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 기록한 달의 말일부터 1년이 지난 파티션을 지우며(파티션 달 말일 + 1년 < 오늘, C-261 A, 배치 BT-30 A), 끝에 `MAXVALUE` 안전 파티션을 둔다 (C-237 A). '
+  '파티션 테이블이라 FK를 걸지 않는다: 회원·업체 ID는 인덱스 + 애플리케이션 검사 + 매일 검증 배치 (MY-7 A, C-234 A)'), keep='기록한 달의 말일부터 1년 (28-15, 소셜 이벤트도 같음 C-53 A, 기산 C-261 A)', ldel=False, pii=False,
  cols=[
   ('EXTERNAL_AUTHENTICATION_LOG_ID', '외부 인증 연동 로그 고유 식별 번호', 'External Authentication Log Unique Identifier', ID, 'N', '', 'PK (복합 1번째)',
    '본인인증 요청 1건 또는 소셜 이벤트 1건을 식별하는 대리 키. `AUTO_INCREMENT`이고 PK 첫 컬럼이라 ID만으로 한 행을 찾는다 (C-236 A). 가입 진행 쿠키(C-183 A)와 주문 처리 기록의 본인인증 근거(주문 OC-207 C, 값 참조)가 이 값을 가리킨다 (C-193 B, 옛 `IDENTITY_VERIFICATION_LOG_ID`·`SOCIAL_LOGIN_LOG_ID`).'),

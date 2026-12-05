@@ -1203,8 +1203,8 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
  basis='37 D, 37-1 A, 37-2 B(M-8로 변경)', pk='복합 PK (`SEARCH_INDEX_OUTBOX_ID` `AUTO_INCREMENT`, `CREATED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (PC-116 A, 회원 C-236 A)', cache='-',
  delete='로그: 파티션 제거 (선행 결정 4)',
  part=('월 단위 `RANGE COLUMNS` 파티션 (행 생성 일시 `CREATED_AT`). '
-        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고, 모든 행이 처리 완료 후 3개월이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PC-116 A, 회원 C-237 A·배송 DC-102 A와 같음)'),
- keep='처리 완료 후 3개월 (컬럼 검토 PC-19 C)', ldel=False,
+        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고, 생성한 달의 말일부터 3개월이 지나고(파티션 달 말일 + 3개월 < 오늘) 미처리 행이 없는 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다. 미처리 행이 있으면 파티션을 남기고 알린다 (PC-116 A, PC-319 A, 배치 BT-30 A, 회원 C-237 A·배송 DC-102 A와 같음)'),
+ keep='생성한 달의 말일부터 3개월, 미처리 행이 있으면 남김 (컬럼 검토 PC-19 C, 기산 PC-319 A)', ldel=False,
  cols=[
  ('식별', [
   ('SEARCH_INDEX_OUTBOX_ID','검색 색인 이벤트 고유 식별 번호','Search Index Outbox Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`. PK 2번째 컬럼은 공통 컬럼 `CREATED_AT`(파티션 키)이다 (PC-116 A).'),

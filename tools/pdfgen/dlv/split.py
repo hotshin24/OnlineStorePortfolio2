@@ -20,7 +20,7 @@ def main(out):
         no, ti, tg = c[0], c[1], c[2]
         stage = next(g for g, f in STAGE if f(no))
         n_ = int(no[3:]) if no.startswith('DC-') else 0
-        day = '2026-12-05' if n_ >= 168 else '2026-12-04' if n_ >= 115 else '2026-12-03' if n_ >= 84 else '2026-12-02' if n_ >= 64 else '2026-11-27' if n_ >= 29 else '2026-11-26'  # DC-29부터 11-27, DC-64부터 12-02, DC-84부터 12-03, DC-115부터 12-04, DC-168부터 12-05 결정, DC-172~DC-181도 12-05
+        day = '2026-12-06' if n_ >= 191 else '2026-12-05' if n_ >= 168 else '2026-12-04' if n_ >= 115 else '2026-12-03' if n_ >= 84 else '2026-12-02' if n_ >= 64 else '2026-11-27' if n_ >= 29 else '2026-11-26'  # DC-29부터 11-27, DC-64부터 12-02, DC-84부터 12-03, DC-115부터 12-04, DC-168부터 12-05 결정, DC-172~DC-190도 12-05, DC-191부터 12-06
         db = 'MySQL 8.4 LTS' if n_ >= 97 else 'Oracle 21c XE'  # DC-97부터 DB 전환(MY-1~MY-14) 뒤 결정
         meta = (f'자체 브랜드 패션 온라인몰 DB 설계 · {db} · 배송 도메인 결정 · {stage} · '
                 f'{day} 대화로 결정')

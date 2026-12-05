@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-190, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-188은 2026-12-05)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-191, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -605,8 +605,8 @@ table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상�
  pk='복합 PK (`TRACKING_EVENT_ID` `AUTO_INCREMENT`, `EVENT_OCCURRED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (DC-102 A, 회원 C-236 A)', cache='-',
  delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)',
  part=('월 단위 `RANGE COLUMNS` 파티션 (이벤트 발생 일시 `EVENT_OCCURRED_AT`, DC-100 A로 수신 일시에서 바꿈, DC-14 B, DC-28 A). '
-        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 12개월 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'),
- keep='12개월, 이벤트 발생 일시 기준 (DC-14 B, DC-100 A). 배송 사고의 택배사 책임이 1년이면 소멸한다 (택배 표준약관 25조). 공급 기록은 운송장의 일시·근거 컬럼으로 남는다',
+        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 기록한 달(추적 이벤트는 발생한 달)의 말일부터 12개월이 지난 파티션을 지우며(파티션 달 말일 + 12개월 < 오늘, DC-191 A, 배치 BT-30 A), 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'),
+ keep='이벤트가 발생한 달의 말일부터 12개월 (DC-14 B, DC-100 A, 기산 DC-191 A). 배송 사고의 택배사 책임이 1년이면 소멸한다 (택배 표준약관 25조). 공급 기록은 운송장의 일시·근거 컬럼으로 남는다',
  cols=[
  ('식별', [
   ('TRACKING_EVENT_ID','추적 이벤트 고유 식별 번호','Tracking Event Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`.'),
@@ -1062,8 +1062,8 @@ table(t='DLV_PICKUP_TRACKING_EVENT', ko='회수 추적 이벤트 (회수 운송�
  pk='복합 PK (`PICKUP_TRACKING_EVENT_ID` `AUTO_INCREMENT`, `EVENT_OCCURRED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (DC-102 A, 회원 C-236 A)', cache='-',
  delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)',
  part=('월 단위 `RANGE COLUMNS` 파티션 (이벤트 발생 일시 `EVENT_OCCURRED_AT`, DC-100 A로 수신 일시에서 바꿈, DC-14 B, DC-28 A). '
-        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 12개월 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'),
- keep='12개월, 이벤트 발생 일시 기준 (DC-14 B와 같음, DC-100 A). 공급·반환 기록은 회수 운송장의 일시·근거 컬럼으로 남는다',
+        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 기록한 달(추적 이벤트는 발생한 달)의 말일부터 12개월이 지난 파티션을 지우며(파티션 달 말일 + 12개월 < 오늘, DC-191 A, 배치 BT-30 A), 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'),
+ keep='이벤트가 발생한 달의 말일부터 12개월 (DC-14 B와 같음, DC-100 A, 기산 DC-191 A). 공급·반환 기록은 회수 운송장의 일시·근거 컬럼으로 남는다',
  cols=[
  ('식별', [
   ('PICKUP_TRACKING_EVENT_ID','회수 추적 이벤트 고유 식별 번호','Pickup Tracking Event Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`.'),
@@ -1293,7 +1293,7 @@ table(t='DLV_COURIER_INTERFACE_LOG', ko='택배사 연동 요약 로그', en='Co
  pk='복합 PK (`COURIER_INTERFACE_LOG_ID` `AUTO_INCREMENT`, `REQUESTED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (DC-102 A, 회원 C-236 A)', cache='-',
  delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)',
  part=('월 단위 `RANGE COLUMNS` 파티션 (요청 일시 `REQUESTED_AT`, DC-28 A). '
-        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 12개월 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'), keep='12개월 (정책값, 결제와 같음)',
+        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 기록한 달(추적 이벤트는 발생한 달)의 말일부터 12개월이 지난 파티션을 지우며(파티션 달 말일 + 12개월 < 오늘, DC-191 A, 배치 BT-30 A), 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'), keep='기록한 달의 말일부터 12개월 (정책값, 결제와 같음, 기산 DC-191 A)',
  cols=[
  ('식별', [
   ('COURIER_INTERFACE_LOG_ID','택배사 연동 로그 고유 식별 번호','Courier Interface Log Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`.'),
