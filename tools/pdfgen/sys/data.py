@@ -604,6 +604,18 @@ DATA_CHANGE_TARGET = [  # (테이블, 컬럼, 한글, 영문, 기록 방식, 근
  ('PRD_SKU', 'SIZE_NOTICE_CN', 'SKU · 사이즈 안내 문구', 'SKU · Size Notice', 'VALUE', '상품 PC-148 A, 16 B'),
  ('INV_STOCK', 'LOCATION_ID', '현재고 · 대표 로케이션', 'Stock · Representative Location', 'VALUE', '재고 IC-357 C'),
 ] + [('CMM_CODE', f'ATTR{i}_VAL', f'공통코드 값 · 추가 속성 {i}', f'Common Code · Attribute {i}', 'VALUE', '공통 CM-16 A, CM-20 A') for i in range(1, 6)]
+# 회원 26-1의 1차 지정 항목 8개 (2026-12-06 회원 C-257 B·재확인 A): 기존 번호를 지키려고 sys/cmm.py가 알림 블록 뒤 늦은 블록(DCT_LATE_FIRST_C~)에서 번호를 준다
+DCT_LATE = [
+ ('MBR_MEMBER_DETAIL', 'BIRTH_DT', '회원 상세 · 생년월일', 'Member Detail · Birth Date', 'FACT', '26-1, 회원 C-257'),
+ ('MBR_MEMBER_DETAIL', 'GENDER_CD', '회원 상세 · 성별', 'Member Detail · Gender', 'FACT', '26-1, 회원 C-257'),
+ ('MBR_MEMBER_DETAIL', 'FOREIGNER_YN', '회원 상세 · 외국인 여부', 'Member Detail · Foreigner Flag', 'FACT', '26-1, 회원 C-257'),
+ ('MBR_LOGIN_ACCOUNT', 'PASSWORD_HASH', '로그인 계정 · 비밀번호', 'Login Account · Password', 'FACT', '26-1, 회원 C-257'),
+ ('MBR_MEMBER', 'MEMBER_TYPE_CD', '회원 · 혜택 유형', 'Member · Benefit Type', 'VALUE', '26-1, 회원 C-257'),
+ ('MBR_MEMBER', 'MANUAL_GRADE_YN', '회원 · 수동 등급 여부', 'Member · Manual Grade Flag', 'VALUE', '26-1, 회원 C-257'),
+ ('MBR_MEMBER', 'MANUAL_GRADE_END_DT', '회원 · 수동 등급 만료 일자', 'Member · Manual Grade End Date', 'VALUE', '26-1, 회원 C-257'),
+ ('MBR_MEMBER', 'MANUAL_GRADE_REASON_DESC', '회원 · 수동 등급 지정 사유', 'Member · Manual Grade Reason', 'VALUE', '26-1, 회원 C-257'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -645,7 +657,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('상태 이력 대상별 보관 기간', '회원 대상만 탈퇴 확정 + 3년 [제안](SY-3 A)이고, 상품·재고 대상의 보관 기간은 정하지 않았다([미정]). `STATUS_HIST_TARGET` 값 행 `ATTR1`·`ATTR2`에 둔다.', '`STATUS_HIST_TARGET`'),
- ('데이터 변경 대상 목록', '`DATA_CHANGE_TARGET` 시드는 각 도메인 원본이 컬럼 이름으로 적은 12개만 넣었다. 회원 26-1(연락처 외 환불 계좌, 체형, 알림 설정, 유형·임직원, 수동 등급 등)과 상품 16 B(상품명, 고시, 판매 조건, 철회 제한)의 나머지 지정 항목은 각 도메인을 다시 열 때 컬럼 단위로 더한다(SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
+ ('데이터 변경 대상 목록', '`DATA_CHANGE_TARGET` 시드는 각 도메인 원본이 컬럼 이름으로 적은 12개와 회원 26-1의 1차 항목 8개(2026-12-06 회원 C-257 B·재확인 A)다. 회원 2차 항목 13개(환불 계좌, 체형, 알림 설정, 임직원 여부)는 회원 2차 컬럼 검토 때, 상품 16 B(상품명, 고시, 판매 조건, 철회 제한)의 나머지 지정 항목은 상품을 다시 열 때 컬럼 단위로 더한다(SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
  ('관리자 테이블 이름', '`ADM_USER`·`ADM_SESSION`·`ADM_PERMISSION`은 관리자 도메인(AD-1~AD-22)의 후보 이름이다. 이름이 바뀌면 FK 문구를 고친다.', '`SYS_EXTERNAL_VENDOR`, `SYS_IP_ACCESS_EXCEPTION`, 로그 3개'),
  ('보유 사유 값', '분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RESERVED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
