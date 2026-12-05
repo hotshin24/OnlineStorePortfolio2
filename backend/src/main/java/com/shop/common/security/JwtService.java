@@ -1,0 +1,79 @@
+package com.shop.common.security;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Date;
+import java.util.UUID;
+
+/** 액세스 토큰 발급·검증 (IM-21 A: Nimbus JOSE, HS256, 회원 키·관리자 키). */
+@Component
+public class JwtService {
+
+    public static final String TYP = "typ";
+    private final JwtProperties props;
+    private final Clock clock;
+    private final SecretKey memberKey, adminKey;
+
+    public JwtService(JwtProperties props, Clock clock) {
+        this.props = props;
+        this.clock = clock;
+        this.memberKey = key(props.memberKey());
+        this.adminKey = key(props.adminKey());
+    }
+
+    private static SecretKey key(String b64) {
+        if (b64 == null || b64.isBlank()) throw new IllegalStateException("JWT 키 설정이 비어 있음 (shop.jwt, .env 확인)");
+        byte[] raw = Base64.getDecoder().decode(b64.trim());
+        if (raw.length < 32) throw new IllegalStateException("HS256 키는 32바이트 이상: " + raw.length);
+        return new SecretKeySpec(raw, "HmacSHA256");
+    }
+
+    private SecretKey keyOf(TokenAudience aud) {
+        return aud == TokenAudience.MEMBER ? memberKey : adminKey;
+    }
+
+    public IssuedToken issue(TokenAudience aud, long subjectId) {
+        Instant now = clock.instant();
+        Instant exp = now.plus(props.accessTokenTtl());
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer(props.issuer()).subject(Long.toString(subjectId)).claim(TYP, aud.name())
+                .issueTime(Date.from(now)).expirationTime(Date.from(exp)).jwtID(UUID.randomUUID().toString()).build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        try {
+            jwt.sign(new MACSigner(keyOf(aud)));
+        } catch (JOSEException e) {
+            throw new IllegalStateException("JWT 서명 실패", e);
+        }
+        return new IssuedToken(jwt.serialize(), exp);
+    }
+
+    /** 이 종류의 키로 서명됐고, 발급자·만료·typ가 맞는 토큰만 통과시키는 검증기. */
+    public JwtDecoder decoder(TokenAudience aud) {
+        NimbusJwtDecoder d = NimbusJwtDecoder.withSecretKey(keyOf(aud)).macAlgorithm(MacAlgorithm.HS256).build();
+        d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(props.issuer()),
+                jwt -> aud.name().equals(jwt.getClaimAsString(TYP)) ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "토큰 종류가 다름", null))));
+        return d;
+    }
+
+    public record IssuedToken(String value, Instant expiresAt) {}
+}

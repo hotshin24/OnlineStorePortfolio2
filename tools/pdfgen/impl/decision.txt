@@ -654,3 +654,179 @@ B + 인증(IM-7 A 짧은 JWT + DB 리프레시 토큰)까지
 #choice A
 #answer "a, a, a, a"
 #apply `backend/` 공통 기반: `com.shop.common.actor`(행위자 `Actor`·`ActorContext`, 정하지 않으면 `SYSTEM`/`app`), `common.persistence`(시스템 컬럼 6개 바탕 클래스 `Audited`, MyBatis 인터셉터 `AuditInterceptor`가 INSERT는 생성 3개·UPDATE는 수정 3개를 채움, 행 버전 조건부 UPDATE 0행이면 `RowVersionConflictException`), `common.web`(오류 응답은 RFC 9457 Problem Details + `code`, 행 버전 충돌 409·UK 중복 409·DB 제약 위반 422 + 제약 이름, SQL·값은 로그에만), `application.yml`(로컬 DB `compose.yaml`, Flyway `classpath:db/migration`). `db/migration/`에 DDL 생성기 출력 V1~V10. 테스트 10개(Testcontainers MySQL 8.4 + `db/conf/my.cnf`: V1~V10 적용·테이블 63·FK 159, 서버 설정, 행위자 채우기, 행 버전 충돌, 제약 위반 예외 변환, 오류 응답 3개) 통과, 로컬 DB에서 앱 실행·Flyway 10개 적용 확인. 만들며 찾은 것: JDBC URL의 `+09:00`은 `+`가 공백으로 읽혀 `Asia/Seoul`로 씀, 스프링 JDBC 7.1.0 MySQL 오류표에 1048·1406·3751·3819가 없어 CHECK 위반이 500이 되므로 `sql-error-codes.xml`로 더함, 공통코드 그룹 UK는 공통코드 DDL 대응 보류로 V1에 아직 없음, 작업 폴더가 exFAT라 한글 테스트 메서드 이름의 Gradle 보고서 파일을 지우지 못해 메서드는 영문·한글은 `@DisplayName`.
+@@IM-20
+#title 보안 프레임워크
+#target 백엔드 인증 (`com.shop.common.security`)
+#what
+IM-20~IM-26 (2026-12-06 구현 4단계 회원 시작, 사용자 "다음 작업 제안해." → 제안 A(4단계 회원 도메인 백엔드) "a" 뒤 질문 7개 두 그룹, 답 그룹 1 "a, a, a, a", 그룹 2 "a, a, a")
+
+**전체 질문 목록**
+- 그룹 1: IM-20 보안 프레임워크, IM-21 JWT 서명 방식·라이브러리, IM-22 비밀번호 해시(Argon2id) 라이브러리, IM-23 개인정보 암호화 키 관리
+- 그룹 2: IM-24 본인인증(CI) 업체 연동, IM-25 리프레시 토큰 전달 방식, IM-26 4단계 회원 첫 범위
+
+**무엇을 정하나:** 요청마다 토큰을 검사하고 회원·관리자 경로를 나누는 일을 무엇으로 할지.
+#ex
+**예시:** 고객이 `GET /api/members/me`를 호출하면 회원 토큰이 없거나 만료면 401, 관리자 경로 `/api/admin/**`에 회원 토큰을 보내면 403으로 막아야 합니다(IM-7 A 키·경로 분리).
+#opt A
+Spring Security 필터 체인 + OAuth2 Resource Server(JWT 검증 내장), 회원·관리자 체인 2개
+실무 표준, 토큰 검증·401/403 응답·CORS·보안 헤더가 기본 제공, 경로별 체인으로 키 분리가 쉬움
+설정이 처음 보면 복잡함, 의존성이 늘어남
+#opt B
+서블릿 필터·인터셉터를 직접 작성
+동작이 한눈에 보임, 의존성 적음
+보안 헤더·CSRF·예외 처리를 모두 직접, 빠뜨리기 쉬움
+#opt C
+Spring Security는 쓰되 JWT 검증 필터만 직접 작성
+토큰 검사 코드를 마음대로 바꿀 수 있음
+검증된 내장 구현을 두고 서명·만료 검사를 다시 짬
+#rec A
+#reason 관리자 2차 인증·권한(RBAC, 선행 16)도 같은 틀에 얹을 수 있고, 포트폴리오에서 실무 모양을 그대로 보여 줍니다.
+#choice A
+#answer "a, a, a, a" (그룹 1)
+#apply `SecurityConfig`: 회원 체인 `/api/members/**`(본인인증·가입·로그인·`/token/**`만 열림), 관리자 체인 `/api/admin/**`(관리자 로그인은 관리자 DDL 대응 뒤라 지금은 모두 인증 필요로 닫힘), 그 밖의 경로 체인. 세션·폼 로그인·CSRF는 쓰지 않음(액세스 토큰은 Authorization 헤더, 리프레시 쿠키는 SameSite=Strict + 경로 한정). 401·403도 Problem Details + `code`. 인증된 요청은 `ActorFilter`가 토큰의 회원을 행위자로 정함. 질문 예시의 "관리자 경로에 회원 토큰이면 403"은 키가 달라 서명 검사에서 401로 나온다(테스트로 확인).
+@@IM-21
+#title JWT 서명 방식과 라이브러리
+#target 액세스 토큰 (`com.shop.common.security.JwtService`)
+#what
+**무엇을 정하나:** 액세스 토큰을 어떤 알고리즘으로 서명하고 어떤 라이브러리로 만들지.
+#ex
+**예시:** 회원 1이 로그인하면 액세스 토큰(유효 15분, `{"sub":"1","typ":"MEMBER"}`)이 나옵니다. 관리자 토큰은 다른 키로 서명해 회원 토큰을 관리자 경로에 보내면 서명 검사에서 실패합니다.
+#opt A
+Nimbus JOSE(Spring Security 내장) + HS256, 회원 키·관리자 키 2개
+추가 의존성 없음, 키 관리 단순(비밀값 2개), 서버 하나가 발급·검증하는 구조에 맞음
+키를 아는 서버는 토큰을 만들 수도 있음(검증 전용 서버 분리 불가)
+#opt B
+Nimbus + RS256 키쌍 2개
+검증 쪽은 공개키만 있으면 됨, 나중에 서비스를 나누기 좋음
+키쌍 생성·보관·교체 절차가 늘어남, 지금 단일 모듈(IM-18 A)엔 이점 작음
+#opt C
+jjwt + HS256
+토큰 생성 API가 간단함
+A를 고르면 Spring Security와 라이브러리가 두 벌
+#rec A
+#reason IM-18 A로 서버가 하나라 비대칭 키의 이점이 없고, IM-20 A와 같은 라이브러리를 씁니다.
+#choice A
+#answer "a, a, a, a" (그룹 1)
+#apply `JwtService`: HS256, 클레임 `iss` = shop, `sub` = 회원 ID, `typ` = MEMBER·ADMIN, 유효 15분(`shop.jwt.access-token-ttl`). 검증기는 키·발급자·만료·`typ`를 함께 본다. 키는 `.env`의 `SHOP_JWT_MEMBER_KEY`·`SHOP_JWT_ADMIN_KEY`(32바이트 이상).
+@@IM-22
+#title 비밀번호 해시(Argon2id) 라이브러리
+#target `MBR_LOGIN_ACCOUNT.PASSWORD_HASH`
+#what
+**무엇을 정하나:** `MBR_LOGIN_ACCOUNT.PASSWORD_HASH`(`VARCHAR(255)`, 공통 결정 5번 Argon2id)를 만들고 검증할 구현.
+#ex
+**예시:** 비밀번호 `Shop!2026`을 저장하면 `$argon2id$v=19$m=…$…` 형식 문자열(약 100자)이 들어가고, 로그인 때 같은 문자열로 대조합니다.
+#opt A
+Spring Security `Argon2PasswordEncoder`(BouncyCastle)
+IM-20 A와 한 틀, 비용 값을 저장 문자열에 함께 넣는 표준 형식, `upgradeEncoding`으로 비용을 올릴 때 다시 해시
+순수 Java라 네이티브보다 느림(로그인 1회 수십 ms)
+#opt B
+password4j
+비용 값 자동 조정 도구, 빠름
+의존성 하나 더, Spring Security와 따로 연결
+#opt C
+argon2-jvm(네이티브 libargon2)
+가장 빠름
+OS별 네이티브 라이브러리 배포 필요, Docker 이미지가 복잡해짐
+#rec A
+#reason 속도 차이는 로그인 한 번에 수십 ms 수준이라 문제없고, 비용 값(메모리·반복 횟수)은 정책값으로 둡니다.
+#choice A
+#answer "a, a, a, a" (그룹 1)
+#apply `Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()`(메모리 16MB, 반복 2, 병렬 1) + `bcprov-jdk18on` 1.87. 로그인에 성공했을 때 비용 값이 올라갔으면 새 해시로 바꾼다. 비용 값을 정책값으로 옮기는 것은 공통코드 시드 뒤.
+@@IM-23
+#title 개인정보 암호화 키 관리
+#target 개인정보 암호화·검색용 해시 (`com.shop.common.crypto`)
+#what
+**무엇을 정하나:** 공통 결정 5번(AES-256-GCM, KMS 봉투 암호화, 키 버전 1바이트)의 암호화 키와 HMAC 키를 로컬·테스트에서 어디서 가져올지.
+#ex
+**예시:** 회원 1의 이메일 `kim@example.com`을 `EMAIL_ENC`(키 버전 1 + IV 12 + 태그 16 + 데이터)와 `EMAIL_HASH`(소문자 정규화 HMAC-SHA256 32바이트)로 저장합니다. 키를 버전 2로 바꿔도 버전 1 행은 그대로 읽혀야 합니다.
+#opt A
+`KeyProvider` 인터페이스 + 로컬·테스트 구현은 환경 변수의 키 목록(버전별), 운영 KMS 구현은 배포 단계에
+지금 바로 암·복호화·키 교체를 테스트 가능, KMS는 구현 하나만 바꿔 끼움
+로컬은 봉투 암호화(데이터 키를 KMS로 감쌈)를 흉내만 냄
+#opt B
+LocalStack(가짜 AWS) KMS로 실제 봉투 흐름
+운영과 같은 호출 경로를 테스트
+테스트 컨테이너가 하나 더, 클라우드(AWS)를 미리 고르는 셈
+#opt C
+처음부터 실제 클라우드 KMS 계정
+운영과 똑같음
+계정·비용 필요, 테스트가 외부에 의존
+#rec A
+#reason 운영 클라우드가 아직 정해지지 않았고, 키 버전 교체 규칙(C-25)은 A로도 모두 테스트할 수 있습니다.
+#choice A
+#answer "a, a, a, a" (그룹 1)
+#apply `KeyProvider`·`PropertiesKeyProvider`(설정 `shop.crypto`, 키 Base64 32바이트), `FieldCipher`(버전 1바이트 + IV 12 + 암호문 + 태그 16, 버전 바이트를 AAD로, 옛 버전 복호화, `needsReencrypt`), `Hasher`(검색용 HMAC 버전별·키 교체 기간 모든 버전 조회, CI 전용 키, 무작위 토큰 SHA-256). 로컬 키는 `.env`(`SHOP_CRYPTO_*`, `.env.example`에 빈 칸), 테스트 키는 `src/test/resources/config/application.yml`의 테스트 전용 무작위 값.
+@@IM-24
+#title 본인인증(CI) 업체 연동
+#target 가입 본인인증 (`com.shop.member.idv`, `MBR_EXTERNAL_AUTHENTICATION_LOG`)
+#what
+**무엇을 정하나:** 가입에 필요한 본인인증(공통 결정 13번 휴대폰·간편인증, 회원 CHECK `CK_MBR_MEMBER_REQUIRED_PII`로 정상 회원은 이름·생년월일·CI 해시 필수)을 업체 계약 없이 어떻게 구현할지. 업체 호출 기록은 `MBR_EXTERNAL_AUTHENTICATION_LOG`에 남깁니다.
+#ex
+**예시:** 가입 화면에서 휴대폰 인증을 마치면 업체가 인증 거래번호를 돌려주고, 서버가 그 번호로 결과(이름 `김민지`, 생년월일 `1995-03-14`, CI)를 조회해 CI는 HMAC 해시만 `CI_HASH`에 넣습니다. 같은 CI로 두 번째 가입을 시도하면 UK로 거절됩니다.
+#opt A
+업체 어댑터 인터페이스 + 로컬·테스트용 가짜 구현(정해진 거래번호 → 정해진 이름·생년월일·CI)
+가입 흐름 전체(조회, 연동 로그, CI 중복 거절)를 지금 테스트, 계약하면 구현만 끼움
+실제 업체 응답 형식과 다를 수 있음([확인 필요: 업체 계약])
+#opt B
+실제 업체 테스트 API(PASS 등) 연동
+실제 형식으로 개발
+업체 계약·가맹 심사가 먼저 필요, 지금 할 수 없음
+#opt C
+가입 API는 업체 계약 뒤로 미루고, 테스트 데이터 회원으로 로그인만
+범위 작음
+회원 도메인 핵심 흐름(가입, CI 중복 거절)을 시험 못 함
+#rec A
+#reason 결제 PG·택배사 연동도 같은 모양(어댑터 + 가짜 구현)으로 만들 수 있습니다.
+#choice A
+#answer "a, a, a" (그룹 2)
+#apply `IdentityVerificationClient`(시작 → 거래번호, 결과 조회)와 `FakeIdentityVerificationClient`(`shop.member.identity-verification.client = fake`일 때만, 테스트는 거래번호별 결과를 `prepare`로 정함). 흐름: `POST /api/members/identity-verifications` → 요청 행(`REQUESTED`, 목적 `JOIN`, 업체 ID는 설정값 `identity-vendor-id`, SYS 테이블 전) → `POST …/{거래번호}/complete` → 성공·실패 행 → 성공이면 가입 진행 쿠키(`SHOP_JOIN`, HttpOnly·Secure·SameSite=Strict, 경로 `/api/members/signup`, 수명 30분, C-183). 쿠키 값은 서버 키 AES-GCM 암호문으로 행 (ID, 발생 일시)와 인증 결과의 가입 정보(실명·생년월일·성별·내외국인·휴대폰·통신사)를 담고 CI는 넣지 않음(업체가 결과 조회를 한 번만 허용하는 경우가 많아 결과를 쿠키에 담음, Claude가 정함, [확인 필요: 업체 계약]). 가입 때 조건부 UPDATE로 사용 일시·회원 ID를 채우고 0행이면 거부(C-107, C-108).
+@@IM-25
+#title 리프레시 토큰 전달 방식
+#target 로그인·재발급 응답 (`com.shop.member.api`)
+#what
+**무엇을 정하나:** 로그인·재발급 때 리프레시 토큰을 클라이언트에 어떻게 주고받을지. DB에는 해시만 `MBR_DEVICE_SESSION.TOKEN_HASH`에 둡니다.
+#ex
+**예시:** PC 웹에서 로그인하면 액세스 토큰은 응답 본문으로, 리프레시 토큰은 쿠키로 받습니다. 15분 뒤 `POST /api/members/token/refresh`를 부르면 브라우저가 쿠키를 자동으로 보내고, 서버는 새 토큰으로 바꾸고 옛 행에 `ROTATED_AT`을 찍습니다(IM-7 A 매번 교체). 앱은 쿠키 대신 본문으로 보냅니다.
+#opt A
+웹(PC·모바일 웹)은 `HttpOnly`·`Secure`·`SameSite=Strict` 쿠키(경로 `/api/members/token`), 앱은 응답·요청 본문
+웹에서는 스크립트가 토큰을 읽지 못해 XSS로 빼앗기 어려움, 앱은 안전한 기기 저장소 사용
+채널별로 두 경로를 모두 구현
+#opt B
+모든 채널 응답·요청 본문
+구현 하나
+웹이 토큰을 로컬 저장소에 둬야 해서 XSS에 약함
+#opt C
+모든 채널 쿠키
+구현 하나
+앱에서 쿠키 관리가 번거로움, 판매 채널 `APP`(선행 10)과 맞지 않음
+#rec A
+#reason 판매 채널이 `PC`, `MOBILE_WEB`, `APP` 3개이고 이미 `CHANNEL_CD`가 행에 있습니다. 관리자 토큰은 관리자 경로 쿠키로 따로 둡니다(IM-7 A 경로 분리).
+#choice A
+#answer "a, a, a" (그룹 2)
+#apply 쿠키 `SHOP_RT`(HttpOnly·Secure·SameSite=Strict, 경로 `/api/members/token`, 수명 = 리프레시 토큰 수명). 로그인 요청의 채널이 `APP`이면 본문 `refreshToken`, 아니면 쿠키. 재발급은 본문에 토큰이 있으면 앱으로 보고 본문으로 돌려준다. 로그아웃(`POST /api/members/token/logout`)은 그 토큰 계열을 `LOGOUT`으로 폐기하고 쿠키를 지운다. 리프레시 토큰 수명 14일은 정책값이 없어 제안값([확인 필요]).
+@@IM-26
+#title 4단계 회원 첫 범위
+#target 구현 4단계 회원 도메인
+#what
+**무엇을 정하나:** 회원 도메인 첫 작업에서 어디까지 만들고 멈출지.
+#ex
+**예시:**
+- A까지: 가입(본인인증 → 회원·상세·로그인 계정·동의 행을 한 트랜잭션), 로그인(실패 횟수·잠금 `CONSECUTIVE_LOGIN_FAIL_CNT`·`LOGIN_LOCKED_AT`), 토큰 재발급·재사용 감지(같은 계열 전체 폐기), 로그아웃, `GET /api/members/me`
+- B까지: 여기에 내 정보 수정(행 버전 충돌 409), 비밀번호 변경(직전 비밀번호 재사용 금지 `PREVIOUS_PASSWORD_HASH`), 탈퇴 요청(`WITHDRAWAL_PENDING`)
+#opt A
+가입·로그인·토큰 재발급·로그아웃·내 정보 조회
+인증 기반을 먼저 고정하고 테스트, 상품 도메인으로 빨리 넘어감
+회원 기능이 아직 일부
+#opt B
+A + 내 정보 수정·비밀번호 변경·탈퇴 요청
+회원 기본 흐름이 거의 다 갖춰짐
+범위 두 배쯤, 탈퇴는 주문·결제 잔여 확인과 얽혀 다른 도메인이 먼저 필요
+#opt C
+B + 소셜 로그인·관리자 로그인(2차 인증)
+인증 전부 완료
+관리자 DDL 대응이 보류 중이고 소셜 업체 연동이 필요해 지금 할 수 없는 부분이 있음
+#rec A
+#reason 탈퇴는 주문·결제 상태를 봐야 해서 뒤 도메인 다음이 맞고, 관리자 로그인은 관리자 대응 보류가 풀린 뒤에 합니다.
+#choice A
+#answer "a, a, a" (그룹 2)
+#apply 만든 API 6개: 본인인증 시작·완료, 가입(`POST /api/members/signup`), 로그인, 재발급, 로그아웃, 내 정보(`GET /api/members/me`, 토큰의 회원 ID로만 찾고 이메일·휴대폰은 앱이 마스킹). 가입은 만 14세 미만(13-A)·필수 동의 2개(이용약관·개인정보 수집, 약관 버전 필수)·같은 CI(4-1)·같은 이메일(정규화 소문자 HMAC)을 거부하고, 회원 행은 본인 ID를 `CREATED_BY`로(공통 결정 8번), 공개 회원번호는 M + 무작위 10자리·UK 충돌 때 다시(5-2), 등급은 사용 중·적용 기간 안 등급 중 순서가 가장 낮은 행(등급 시드 Flyway 파일이 아직 없어 로컬 DB에는 등급 행을 넣어야 가입됨). 로그인은 없는 이메일에도 해시 비교를 한 번 해 응답 시간 차이를 줄이고, 5회 연속 실패면 잠금(잠금 뒤 맞는 비밀번호도 거부, 본인인증 해제는 다음 범위), 성공이면 실패 횟수 0·최근 로그인·최근 이용 일시, 기기 행은 (회원, 기기 식별값)으로 찾거나 만듦. 재발급은 조건부 UPDATE로 회전, 회전 뒤 10초 안 재사용은 `REFRESH_RETRY`, 넘으면 계열 `REUSE_DETECTED` 폐기(C-111 B). 정상·탈퇴 유예 회원만 로그인·재발급. 상태 이력·데이터 변경 로그(SYS)는 SYS 설계 뒤. 테스트 22개 통과(가입 3, 로그인·내 정보 3, 토큰 2, 암호화 4, 기존 10).

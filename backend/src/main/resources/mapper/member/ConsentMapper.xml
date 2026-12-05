@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.mapper.ConsentMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="consentId">
+        INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD,
+                                 CHANNEL_CD, REQUEST_IP, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{consentItemCd}, 'Y', #{agreedYn}, #{termsVer}, #{consentChangedAt}, #{consentPathCd},
+                #{channelCd}, #{requestIp}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>

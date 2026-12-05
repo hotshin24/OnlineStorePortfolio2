@@ -1,11 +1,39 @@
 package com.shop.common.web;
 
-/** API 오류 응답의 code 값. */
+import org.springframework.http.HttpStatus;
+
+/** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
-    ROW_VERSION_CONFLICT,   // 409: 행 버전 충돌
-    DUPLICATE,              // 409: UK 중복
-    CONSTRAINT_VIOLATION,   // 422: CHECK·FK 등 DB 제약 위반 (앱 검사가 놓친 것)
-    INVALID_REQUEST,        // 400: 요청 값 검증 실패
-    NOT_FOUND,              // 404
-    INTERNAL_ERROR          // 500
+    ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
+    DUPLICATE(HttpStatus.CONFLICT),                     // UK 중복
+    CONSTRAINT_VIOLATION(HttpStatus.UNPROCESSABLE_CONTENT), // CHECK·FK 등 DB 제약 위반 (앱 검사가 놓친 것)
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST),            // 요청 값 검증 실패
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED),              // 토큰 없음·만료·서명 오류
+    FORBIDDEN(HttpStatus.FORBIDDEN),                    // 다른 경로의 토큰(회원 토큰으로 관리자 경로 등)
+    NOT_FOUND(HttpStatus.NOT_FOUND),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
+
+    // 회원 인증
+    IDENTITY_VERIFICATION_INVALID(HttpStatus.BAD_REQUEST), // 본인인증 결과가 없음·만료·이미 씀·목적 다름 (C-107, C-108, C-183)
+    IDENTITY_VERIFICATION_FAILED(HttpStatus.BAD_REQUEST),  // 업체 결과가 실패·취소
+    UNDER_14(HttpStatus.UNPROCESSABLE_CONTENT),            // 만 14세 미만 가입 거부 (13-A)
+    ALREADY_MEMBER(HttpStatus.CONFLICT),                   // 같은 CI의 회원이 있음 (4-1)
+    EMAIL_IN_USE(HttpStatus.CONFLICT),                     // 같은 이메일 회원이 있음
+    REQUIRED_CONSENT_MISSING(HttpStatus.BAD_REQUEST),      // 필수 동의 없음
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED),                 // 이메일·비밀번호가 맞지 않음 (어느 쪽인지 알리지 않음)
+    LOGIN_LOCKED(HttpStatus.LOCKED),                       // 연속 실패로 잠김, 본인인증으로 해제 (8-1, 30-3)
+    MEMBER_NOT_ACTIVE(HttpStatus.FORBIDDEN),               // 휴면·정지·탈퇴 회원
+    REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED),        // 리프레시 토큰 없음·만료·폐기·재사용
+    REFRESH_RETRY(HttpStatus.CONFLICT),                    // 동시 재발급, 잠시 뒤 다시 (C-111 B)
+    NO_DEFAULT_GRADE(HttpStatus.INTERNAL_SERVER_ERROR);    // 적용 중인 기본 등급 행이 없음 (등급 시드 확인)
+
+    private final HttpStatus status;
+
+    ErrorCode(HttpStatus status) {
+        this.status = status;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
 }

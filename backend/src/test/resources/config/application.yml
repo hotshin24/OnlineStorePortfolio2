@@ -1,0 +1,11 @@
+# 테스트 전용 키 (실제 데이터에 쓰지 않음). classpath:config/application.yml은 application.yml 값을 덮는다.
+shop:
+  crypto:
+    encryption-keys:
+      1: /t+qGAUwNp5CXsRDVEGADsexsA9ndsDPoXfz9rw1uQY=
+    hmac-keys:
+      "1": gL1H5A97MwlYf4lWqF0FuCD/fv3Pq0fSuq2vZDKK3cI=
+    ci-hmac-key: 5HnQE7TDGrPrDpfbJQ0zwgqH1W1Vp8N977e9DCalD5g=
+  jwt:
+    member-key: DJ9UJWcB1ztvYXFZ7/D7kO22DWbOzR7iE41GzzOxGmU=
+    admin-key: tVt/4NAc5gSVNFKPex1Nauc/LTM/WrTK/Zmg+PqrSKI=

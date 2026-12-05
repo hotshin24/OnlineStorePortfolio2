@@ -1,0 +1,48 @@
+package com.shop.member.service;
+
+import com.shop.common.crypto.FieldCipher;
+import com.shop.member.domain.MemberDetailRow;
+import com.shop.member.domain.MemberRow;
+import com.shop.member.mapper.MemberMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 내 정보 조회. 마스킹은 앱이 한다(공통 결정 5번). */
+@Service
+public class MemberQueryService {
+
+    private final MemberMapper members;
+    private final FieldCipher cipher;
+
+    public MemberQueryService(MemberMapper members, FieldCipher cipher) {
+        this.members = members;
+        this.cipher = cipher;
+    }
+
+    @Transactional(readOnly = true)
+    public MyInfo me(long memberId) {
+        MemberRow m = members.findMember(memberId);
+        MemberDetailRow d = members.findDetail(memberId);
+        return new MyInfo(m.getMemberNo(), m.getMemberNm(), maskEmail(cipher.decryptToString(d.getEmailEnc())),
+                maskPhone(cipher.decryptToString(d.getMobilePhoneNumberEnc())), d.getNicknameNm(), m.getMemberStatusCd(),
+                members.findGradeCd(m.getGradeId()));
+    }
+
+    public record MyInfo(String memberNo, String name, String maskedEmail, String maskedMobilePhone, String nickname,
+                         String memberStatusCd, String gradeCd) {}
+
+    /** kim1234@example.com → ki*****@example.com */
+    static String maskEmail(String email) {
+        if (email == null) return null;
+        int at = email.indexOf('@');
+        if (at <= 0) return "***";
+        int keep = Math.min(2, at);
+        return email.substring(0, keep) + "*".repeat(at - keep) + email.substring(at);
+    }
+
+    /** 01012345678 → 010-****-5678 */
+    static String maskPhone(String phone) {
+        if (phone == null || phone.length() < 8) return phone == null ? null : "***";
+        return phone.substring(0, 3) + "-****-" + phone.substring(phone.length() - 4);
+    }
+}

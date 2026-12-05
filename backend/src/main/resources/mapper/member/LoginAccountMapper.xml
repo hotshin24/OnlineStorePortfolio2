@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.mapper.LoginAccountMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="loginAccountId">
+        INSERT INTO MBR_LOGIN_ACCOUNT (MEMBER_ID, LOGIN_TYPE_CD, PASSWORD_HASH, PASSWORD_CHANGED_AT, PASSWORD_CHANGE_NEXT_NOTICE_DT,
+                                       CONSECUTIVE_LOGIN_FAIL_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{loginTypeCd}, #{passwordHash}, #{passwordChangedAt}, #{passwordChangeNextNoticeDt},
+                0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findEmailAccountForUpdate" resultType="com.shop.member.domain.LoginAccountRow">
+        SELECT LOGIN_ACCOUNT_ID, MEMBER_ID, LOGIN_TYPE_CD, PASSWORD_HASH, PASSWORD_CHANGED_AT, PASSWORD_CHANGE_NEXT_NOTICE_DT,
+               LAST_LOGIN_AT, CONSECUTIVE_LOGIN_FAIL_CNT, LOGIN_LOCKED_AT
+          FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
+           FOR UPDATE
+    </select>
+
+    <!-- 실패: 횟수 +1, 기준 횟수에 닿으면 잠금 일시 (8-1). 잠긴 계정은 본인인증으로만 풀린다 (30-3) -->
+    <update id="recordFailure">
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = #{consecutiveLoginFailCnt}, LOGIN_LOCKED_AT = #{loginLockedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
+    </update>
+
+    <!-- 성공: 실패 횟수 0, 최근 로그인 일시, 비용 값이 올라갔으면 새 해시 -->
+    <update id="recordSuccess">
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = 0, LAST_LOGIN_AT = #{lastLoginAt}, PASSWORD_HASH = #{passwordHash},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
+    </update>
+</mapper>

@@ -25,6 +25,11 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final Pattern CONSTRAINT = Pattern.compile("(?:constraint '|CONSTRAINT `|for key '(?:\\w+\\.)?)(\\w+)");
 
+    @ExceptionHandler(BusinessException.class)
+    public ProblemDetail business(BusinessException e) {
+        return problem(e.code(), e.getMessage());
+    }
+
     @ExceptionHandler(RowVersionConflictException.class)
     public ProblemDetail conflict(RowVersionConflictException e) {
         return problem(HttpStatus.CONFLICT, ErrorCode.ROW_VERSION_CONFLICT, "다른 사용자가 먼저 수정했습니다. 새로 불러온 뒤 다시 시도하세요.");
@@ -63,6 +68,10 @@ public class GlobalExceptionHandler {
     public ProblemDetail unexpected(Exception e) {
         log.error("처리하지 못한 오류", e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR, "처리 중 오류가 났습니다.");
+    }
+
+    public static ProblemDetail problem(ErrorCode code, String detail) {
+        return problem(code.status(), code, detail);
     }
 
     private static ProblemDetail problem(HttpStatus status, ErrorCode code, String detail) {

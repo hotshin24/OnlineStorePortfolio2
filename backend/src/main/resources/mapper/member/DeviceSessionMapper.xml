@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 기기 행과 토큰 행 (C-205 A). 발급 일시·최근 접속 일시·알림 허용·생체 등록은 DB 기본값 없이 앱이 넣는다 (C-208 A) -->
+<mapper namespace="com.shop.member.mapper.DeviceSessionMapper">
+
+    <sql id="cols">
+        DEVICE_SESSION_ID, DEVICE_SESSION_TYPE_CD, MEMBER_ID, PARENT_DEVICE_SESSION_ID, PARENT_DEVICE_SESSION_TYPE_CD, DEVICE_IDENTIFIER_VAL,
+        CHANNEL_CD, TOKEN_HASH, TOKEN_FAMILY_IDENTIFIER_VAL, ISSUED_AT, TOKEN_EXPIRES_AT, ISSUED_IP, ROTATED_AT, REVOKED_AT,
+        REVOCATION_REASON_CD, LAST_ACCESSED_AT, OS_NOTIFICATION_ALLOWED_YN, BIOMETRIC_REGISTERED_YN
+    </sql>
+
+    <select id="findDevice" resultType="com.shop.member.domain.DeviceSessionRow">
+        SELECT <include refid="cols"/> FROM MBR_DEVICE_SESSION
+         WHERE MEMBER_ID = #{memberId} AND DEVICE_IDENTIFIER_VAL = #{deviceIdentifierVal} AND DEVICE_SESSION_TYPE_CD = 'DEVICE'
+    </select>
+
+    <insert id="insertDevice" useGeneratedKeys="true" keyProperty="deviceSessionId">
+        INSERT INTO MBR_DEVICE_SESSION (DEVICE_SESSION_TYPE_CD, MEMBER_ID, DEVICE_IDENTIFIER_VAL, CHANNEL_CD, LAST_ACCESSED_AT,
+                                        OS_NOTIFICATION_ALLOWED_YN, BIOMETRIC_REGISTERED_YN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('DEVICE', #{memberId}, #{deviceIdentifierVal}, #{channelCd}, #{lastAccessedAt},
+                #{osNotificationAllowedYn}, #{biometricRegisteredYn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="touchDevice">
+        UPDATE MBR_DEVICE_SESSION SET LAST_ACCESSED_AT = #{lastAccessedAt}, CHANNEL_CD = COALESCE(#{channelCd}, CHANNEL_CD),
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DEVICE_SESSION_ID = #{deviceSessionId} AND DEVICE_SESSION_TYPE_CD = 'DEVICE'
+    </update>
+
+    <insert id="insertToken" useGeneratedKeys="true" keyProperty="deviceSessionId">
+        INSERT INTO MBR_DEVICE_SESSION (DEVICE_SESSION_TYPE_CD, MEMBER_ID, PARENT_DEVICE_SESSION_ID, PARENT_DEVICE_SESSION_TYPE_CD,
+                                        TOKEN_HASH, TOKEN_FAMILY_IDENTIFIER_VAL, ISSUED_AT, TOKEN_EXPIRES_AT, ISSUED_IP,
+                                        CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('REFRESH_TOKEN', #{memberId}, #{parentDeviceSessionId}, 'DEVICE',
+                #{tokenHash}, #{tokenFamilyIdentifierVal}, #{issuedAt}, #{tokenExpiresAt}, #{issuedIp},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findTokenByHash" resultType="com.shop.member.domain.DeviceSessionRow">
+        SELECT <include refid="cols"/> FROM MBR_DEVICE_SESSION WHERE TOKEN_HASH = #{tokenHash}
+    </select>
+
+    <update id="rotate">
+        UPDATE MBR_DEVICE_SESSION SET ROTATED_AT = #{rotatedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DEVICE_SESSION_ID = #{deviceSessionId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'
+           AND ROTATED_AT IS NULL AND REVOKED_AT IS NULL AND TOKEN_EXPIRES_AT &gt; #{rotatedAt}
+    </update>
+
+    <update id="revokeFamily">
+        UPDATE MBR_DEVICE_SESSION SET REVOKED_AT = #{now}, REVOCATION_REASON_CD = #{reason},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE TOKEN_FAMILY_IDENTIFIER_VAL = #{family} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REVOKED_AT IS NULL
+    </update>
+</mapper>

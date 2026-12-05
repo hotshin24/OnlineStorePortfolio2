@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.mapper.MemberMapper">
+
+    <!-- 가입 때 줄 등급: 사용 중이고 오늘 적용 기간 안인 등급 중 순서가 가장 낮은 것 -->
+    <select id="findDefaultGradeId" resultType="long">
+        SELECT GRADE_ID FROM MBR_GRADE
+         WHERE USE_YN = 'Y' AND APPLY_START_DT &lt;= #{today} AND (APPLY_END_DT IS NULL OR APPLY_END_DT &gt;= #{today})
+         ORDER BY GRADE_ORDER_SN, APPLY_START_DT DESC LIMIT 1
+    </select>
+
+    <select id="findIdByCiHash" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER WHERE CI_HASH = #{ciHash}
+    </select>
+
+    <insert id="insertMember" useGeneratedKeys="true" keyProperty="memberId">
+        INSERT INTO MBR_MEMBER (MEMBER_NO, MEMBER_STATUS_CD, MEMBER_STATUS_CHANGED_AT, JOINED_AT, ANALYTICS_IDENTIFIER_VAL,
+                                CI_HASH, MEMBER_NM, BIRTH_DT, LAST_ACTIVITY_AT, GRADE_ID, GRADE_APPLIED_AT,
+                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberNo}, #{memberStatusCd}, #{memberStatusChangedAt}, #{joinedAt}, #{analyticsIdentifierVal},
+                #{ciHash}, #{memberNm}, #{birthDt}, #{lastActivityAt}, #{gradeId}, #{gradeAppliedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="fillCreatedByMemberSelf">
+        UPDATE MBR_MEMBER SET CREATED_BY = #{memberId} WHERE MEMBER_ID = #{memberId} AND CREATED_BY_TYPE_CD = 'MEMBER'
+    </update>
+
+    <insert id="insertDetail">
+        INSERT INTO MBR_MEMBER_DETAIL (MEMBER_ID, EMAIL_ENC, EMAIL_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, MOBILE_CARRIER_CD,
+                                       MEMBER_NAME_BIRTH_DATE_HASH, MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH, HASH_KEY_VER,
+                                       BIRTH_MONTH_DAY_VAL, GENDER_CD, FOREIGNER_YN, NICKNAME_NM, LAST_IDENTITY_VERIFIED_AT,
+                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{emailEnc}, #{emailHash}, #{mobilePhoneNumberEnc}, #{mobilePhoneNumberHash}, #{mobileCarrierCd},
+                #{memberNameBirthDateHash}, #{memberNameMobilePhoneLastFourDigitsHash}, #{hashKeyVer},
+                #{birthMonthDayVal}, #{genderCd}, #{foreignerYn}, #{nicknameNm}, #{lastIdentityVerifiedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findIdByEmailHashes" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER_DETAIL
+         WHERE EMAIL_HASH IN <foreach collection="hashes" item="h" open="(" separator="," close=")">#{h}</foreach>
+         LIMIT 1
+    </select>
+
+    <select id="findMember" resultType="com.shop.member.domain.MemberRow">
+        SELECT MEMBER_ID, MEMBER_NO, MEMBER_STATUS_CD, MEMBER_STATUS_CHANGED_AT, JOINED_AT, ANALYTICS_IDENTIFIER_VAL, CI_HASH,
+               MEMBER_NM, BIRTH_DT, LAST_ACTIVITY_AT, GRADE_ID, GRADE_APPLIED_AT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT
+          FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findDetail" resultType="com.shop.member.domain.MemberDetailRow">
+        SELECT MEMBER_ID, EMAIL_ENC, EMAIL_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, MOBILE_CARRIER_CD,
+               MEMBER_NAME_BIRTH_DATE_HASH, MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH, HASH_KEY_VER, BIRTH_MONTH_DAY_VAL,
+               GENDER_CD, FOREIGNER_YN, NICKNAME_NM, LAST_LOGIN_AT, LAST_LOGIN_CHANNEL_CD, LAST_IDENTITY_VERIFIED_AT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT
+          FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findGradeCd" resultType="string">
+        SELECT GRADE_CD FROM MBR_GRADE WHERE GRADE_ID = #{gradeId}
+    </select>
+
+    <!-- 최근 이용 일시: 로그인과 토큰 재발급 때 (8-2, C-30) -->
+    <update id="touchActivity">
+        UPDATE MBR_MEMBER SET LAST_ACTIVITY_AT = #{lastActivityAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!-- 최근 로그인 일시·채널: 실제 로그인 때만 (8-2, C-30) -->
+    <update id="updateLastLogin">
+        UPDATE MBR_MEMBER_DETAIL SET LAST_LOGIN_AT = #{lastLoginAt}, LAST_LOGIN_CHANNEL_CD = #{lastLoginChannelCd},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+</mapper>

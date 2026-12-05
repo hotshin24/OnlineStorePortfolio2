@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 본인인증 행 (EXTERNAL_AUTHENTICATION_TYPE_CD = IDENTITY_VERIFICATION). 월 파티션이라 OCCURRED_AT을 직접 넣고, 갱신·조회도 (ID, OCCURRED_AT)로 -->
+<mapper namespace="com.shop.member.mapper.IdentityVerificationLogMapper">
+
+    <sql id="cols">
+        EXTERNAL_AUTHENTICATION_LOG_ID, OCCURRED_AT, MEMBER_ID, REQUEST_IP, FAIL_REASON_DESC, VERIFICATION_PURPOSE_CD, VERIFICATION_METHOD_CD,
+        EXTERNAL_VENDOR_ID, VERIFICATION_RESULT_CD, CI_HASH, COMPLETED_AT, USED_AT, VENDOR_TRANSACTION_NO
+    </sql>
+
+    <insert id="insertRequested" useGeneratedKeys="true" keyProperty="externalAuthenticationLogId" keyColumn="EXTERNAL_AUTHENTICATION_LOG_ID">
+        INSERT INTO MBR_EXTERNAL_AUTHENTICATION_LOG (EXTERNAL_AUTHENTICATION_TYPE_CD, OCCURRED_AT, REQUEST_IP, VERIFICATION_PURPOSE_CD,
+                                                     VERIFICATION_METHOD_CD, EXTERNAL_VENDOR_ID, VERIFICATION_RESULT_CD, VENDOR_TRANSACTION_NO,
+                                                     CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('IDENTITY_VERIFICATION', #{occurredAt}, #{requestIp}, #{verificationPurposeCd},
+                #{verificationMethodCd}, #{externalVendorId}, 'REQUESTED', #{vendorTransactionNo},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findRequestedByTransactionNo" resultType="com.shop.member.domain.IdentityVerificationLogRow">
+        SELECT <include refid="cols"/> FROM MBR_EXTERNAL_AUTHENTICATION_LOG
+         WHERE VENDOR_TRANSACTION_NO = #{vendorTransactionNo} AND EXTERNAL_AUTHENTICATION_TYPE_CD = 'IDENTITY_VERIFICATION'
+           AND VERIFICATION_RESULT_CD = 'REQUESTED'
+    </select>
+
+    <update id="complete">
+        UPDATE MBR_EXTERNAL_AUTHENTICATION_LOG
+           SET VERIFICATION_RESULT_CD = #{verificationResultCd}, CI_HASH = #{ciHash}, COMPLETED_AT = #{completedAt},
+               FAIL_REASON_DESC = #{failReasonDesc},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE EXTERNAL_AUTHENTICATION_LOG_ID = #{externalAuthenticationLogId} AND OCCURRED_AT = #{occurredAt}
+           AND VERIFICATION_RESULT_CD = 'REQUESTED'
+    </update>
+
+    <select id="find" resultType="com.shop.member.domain.IdentityVerificationLogRow">
+        SELECT <include refid="cols"/> FROM MBR_EXTERNAL_AUTHENTICATION_LOG
+         WHERE EXTERNAL_AUTHENTICATION_LOG_ID = #{id} AND OCCURRED_AT = #{occurredAt}
+    </select>
+
+    <update id="consumeForJoin">
+        UPDATE MBR_EXTERNAL_AUTHENTICATION_LOG
+           SET USED_AT = #{row.usedAt}, MEMBER_ID = #{row.memberId},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE EXTERNAL_AUTHENTICATION_LOG_ID = #{row.externalAuthenticationLogId} AND OCCURRED_AT = #{row.occurredAt}
+           AND EXTERNAL_AUTHENTICATION_TYPE_CD = 'IDENTITY_VERIFICATION' AND VERIFICATION_PURPOSE_CD = 'JOIN'
+           AND VERIFICATION_RESULT_CD = 'SUCCESS' AND USED_AT IS NULL AND MEMBER_ID IS NULL
+           AND COMPLETED_AT &gt;= #{validFrom} AND CI_HASH = #{row.ciHash}
+    </update>
+</mapper>
