@@ -1,0 +1,152 @@
+# 공통코드(CMM) 도메인 테이블 이름·컬럼 정의서 HTML (wms/render.py에서 가져옴, 2026-12-05 CM-1~CM-30). 공통코드 CODE_ID는 common/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_cmm.json에서 읽는다.
+# 사용: python3 render.py <출력폴더>
+import sys, os, re, html, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, CONFIRMED_GROUPS, CONFIRMED_TABLES, PHASE, PHASE_COL, CODE_PHASE
+from col_review import C as _WC  # CM-n
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+from mysql import check_tables as _mysql_check; _mysql_check('공통', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (도구-1 A)
+from mysql import binary_collation as _bin  # MY-5 A
+def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
+NWC = len(_WC)
+OUT = sys.argv[1]
+_by = {t['t']: t for t in T}
+_order = [n for g, ns in TABLE_GROUPS for n in ns]
+assert sorted(_order) == sorted(_by), set(_by) ^ set(_order)
+T[:] = [_by[n] for n in _order]
+TGRP = {n: g for g, ns in TABLE_GROUPS for n in ns}
+GNO = {g: k for k, (g, ns) in enumerate(TABLE_GROUPS, 1)}
+GFIRST = {ns[0] for g, ns in TABLE_GROUPS}
+for t in T:
+    t['grp_of'] = {c[0]: g for g, cs in t['cols'] for c in cs}
+    t['cols'] = [c for g, cs in t['cols'] for c in cs]
+    assert len({c[0] for c in t['cols']}) == len(t['cols']), t['t']
+    for c in t['cols']: assert len(c) == 8, (t['t'], c[0])
+missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
+assert not missing, missing
+for (col, code) in CODE_PHASE: assert any(v[0] == code for v in CODES[col]), (col, code)
+_IDS = json.load(open(os.path.join(OUT, 'code_ids_cmm.json'), encoding='utf-8'))['col_codes']
+assert set(_IDS) == set(CODES), set(_IDS) ^ set(CODES)
+def code_id(col, code): return str(_IDS[col][code])
+
+CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read() + 'td.ph{text-align:center;font-size:7pt;color:#777;white-space:nowrap}td.ph.p1{color:#0b5;font-weight:700}'
+def il(s):
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
+def ln1(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">({il(en)})</span>'
+def pn(p):  # 줄바꿈 없는 투명 사본을 겹쳐 PDF 검색이 되게 한다 (2026-12-03 방식)
+    e = html.escape(p)
+    if '_' not in p: return e
+    return f'<span class="pw"><span class="ps">{e}</span>' + e.replace('_', '_<wbr>') + '</span>'
+CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; white-space:nowrap; font-size:2px; line-height:1; color:rgba(255,255,255,0.01); }')
+def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
+BOX, ON = '☐', '☑'
+def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
+def tphase(t): return PHASE.get(t, '2차')
+def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
+def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
+SYS = [
+ ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
+ ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등. 시드 행은 `SYSTEM` + `FLYWAY:{버전}` (CM-11 A).'),
+ ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+ ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1). Flyway로 고친 행은 `FLYWAY:{버전}` (CM-20 A).'),
+ ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1). 앱은 그룹·값 테이블의 `GREATEST(MAX(CREATED_AT), MAX(COALESCE(UPDATED_AT, CREATED_AT)))`가 바뀌면 캐시를 다시 읽는다 (CM-21 A).'),
+]
+DEL = [
+ ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
+ ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
+]
+def full_cols(t):
+    return [(x, 'b') for x in t['cols']] + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
+CMN = '공통 컬럼 (규칙 1, 8-A: 시스템 → 논리 삭제)'
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 공통코드 컬럼 검토 CM-1~CM-%d, 규칙 4, 코드 저장 방식 A (2026-11-22) 기준' % NWC)
+# ---------------- 1. 테이블 이름 (후보)
+SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
+         '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')
+NHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:3%"><col style="width:19%"><col style="width:21%"><col style="width:30%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:8%"></colgroup>'
+         '<tr><th>No</th><th>물리명 (후보)</th><th>논리명 (제안)</th><th>설명</th><th>업무</th><th>공통</th><th>합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')
+rows = srows = ''
+for i, t in enumerate(T, 1):
+    if t['t'] in GFIRST:
+        g = TGRP[t['t']]
+        rows += ('</table>' if i > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + NHEAD
+        srows += ('</table>' if i > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + SHEAD
+    nb, nf = len(t['cols']), len(full_cols(t))
+    rows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
+             f'<td>{il(t["desc"])}<br><span class="en">근거: {il(t["basis"])}</span></td><td class="n">{nb}</td><td class="n">{nf - nb}</td><td class="n">{nf}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
+    srows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
+              f'<td class="n">{nb}</td><td class="n">{nf - nb}</td><td class="n">{nf}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
+total = sum(len(full_cols(t)) for t in T); totb = sum(len(t['cols']) for t in T)
+body = ('<h1>공통코드 (CMM) 테이블 이름 (검토용)</h1>'
+        + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
+        + '<h2 class="t">테이블 상세</h2>'
+        f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        f'<div class="box">공통코드 도메인의 테이블 {len(T)}개는 모두 1차다 (CM-24 B). 그룹과 값 두 테이블(CM-1 A)에 그룹을 쓰는 업무 컬럼 목록(CM-13 A)을 더했다. '
+        '회원 공통코드 생성기(<code>cmm/cmm.py</code>) 앞쪽에 있던 Oracle 시절 두 테이블 초안을 이 문서로 옮겨 결정대로 고쳤다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
+        + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
+body += ('<h2>공통 사항</h2><ul>'
+         '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
+         '<li>그룹·값 행은 지우지 않고 <code>USE_YN = N</code>으로만 멈춘다(CM-22 A, 선행 4의 예외). 사용 컬럼 행은 단순 매핑이라 물리 삭제. 파티션은 없다. 시드는 도메인마다 Flyway 파일 하나 (CM-11 A).</li>'
+         '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+open(os.path.join(OUT, 'names.html'), 'w').write(page('공통코드 테이블 이름', body))
+
+# ---------------- 2. 컬럼 정의서
+NOTE = ('<div class="box"><b>검토 방법</b><br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_공통도메인.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼. 결정 경위는 <code>공통_컬럼검토_결정.pdf</code>의 CM 질문에 있다. 운영 규칙(값 추가 경로, 정책값, 매일 검증)은 <code>공통도메인_정책명세.pdf</code>.<br>'
+        '· 회색 행: 공통 컬럼 (시스템 6개). 개인정보가 없고 지우지 않으므로 개인정보 보유·논리 삭제 컬럼은 없다 (CM-25 A).<br>'
+        '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A).<br>'
+        '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. <code>ATTR2_TYPE_CD</code>~<code>ATTR5_TYPE_CD</code>는 <code>ATTR1_TYPE_CD</code>와 같은 그룹 <code>ATTR_VALUE_TYPE</code>이다 (값 목록 CK를 함께 고친다).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 세 테이블 모두 1차 (CM-24 B).<br>'
+        '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
+toc = '<h2>목차</h2>'
+THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
+secs = ''; tot_b = tot_s = 0
+for i, t in enumerate(T, 1):
+    fc = full_cols(t); nb = len(t['cols']); ns = len(fc) - nb; tot_b += nb; tot_s += ns
+    if t['t'] in GFIRST:
+        g = TGRP[t['t']]
+        toc += ('</table>' if i > 1 else '') + f'<h3>{GNO[g]}. {g}</h3>' + THEAD
+        secs += f'<h2 class="g pb">{GNO[g]}. {g}</h2>'
+    toc += f'<tr><td class="n">{i}</td><td class="p">{t["t"]}</td><td>{ln1(t["ko"], t["en"])}</td><td class="n">{nb}</td><td class="n">{ns}</td><td class="n">{nb+ns}</td>' + phcell(tphase(t["t"])) + '</tr>'
+    secs += f'<h2{"" if t["t"] in GFIRST else " class=t"}>{i}. {t["t"]}</h2>'
+    secs += '<table class="info">' + f'<tr><td>논리명</td><td>{ln1(t["ko"], t["en"])}</td></tr>' + ''.join(f'<tr><td>{a}</td><td>{il(b)}</td></tr>' for a, b in [
+        ('설명', t['desc']), ('근거 결정', t['basis']), ('PK', t['pk']), ('삭제 방식', t['delete']), ('파티션', t['part']), ('보유 기간', t['keep']), ('차수', tphase(t['t']))]) + '</table>'
+    secs += ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:15%"><col style="width:15%"><col style="width:10.5%"><col style="width:3%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:28.5%"><col style="width:3%"><col style="width:3.5%"><col style="width:5.5%"></colgroup>'
+             '<tr><th>No</th><th>물리명</th><th>논리명</th><th>타입</th><th>NULL</th><th>기본값</th><th>제약</th><th>설명</th><th>확정</th><th>차수</th><th>메모</th></tr>')
+    prev = None
+    for k, ((p, ko, en, ty, nl, df, ck, ds), kind) in enumerate(fc, 1):
+        g = t['grp_of'][p] if kind == 'b' else CMN
+        if g != prev:
+            secs += f'<tr class="grp"><td colspan="11">{il(g)}</td></tr>'; prev = g
+        vals = CODES.get(p, []) if ('값 목록' in ck) else []
+        if vals: ds = (ds + ' ' if ds else '') + '값 목록은 아래 행.'
+        on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
+        cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
+        ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
+        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(ph) + '<td class="memo"></td></tr>')
+        for vi, v in enumerate(vals, 1):
+            _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
+            secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + '</td>' + ckcell(on) + phcell(vphase(t['t'], p, v[0])) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+    secs += '</table>'
+    if t['idx'] or t['check']:
+        secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
+        for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
+            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
+        secs += '</table>'
+toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
+conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
+for k, (a, b, c) in enumerate(CONFIRM, 1):
+    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+conf += '</table>'
+body = ('<h1>공통코드 (CMM) 컬럼 정의서 (제안)</h1>'
+        f'<div class="meta">{META} · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        + NOTE + toc + conf + secs)
+open(os.path.join(OUT, 'columns.html'), 'w').write(page('공통코드 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
+print(len(T), tot_b, tot_s, tot_b + tot_s)

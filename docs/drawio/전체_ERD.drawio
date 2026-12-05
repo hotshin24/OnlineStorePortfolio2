@@ -2615,4 +2615,18 @@
       </root>
     </mxGraphModel>
   </diagram>
-</mxfile>
+<diagram id="cmm-summary" name="공통코드 (CMM) 관계 요약">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1100" pageHeight="500" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="ctitle" value="공통코드 (CMM) 관계 요약" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>
+        <mxCell id="cnote" value="생성: tools/pdfgen/erd/erd.py → common/erd_common.py (2026-12-05) · 공통코드 1차 테이블 3개(이름 후보, CM-1~CM-25) · 값 → 그룹은 복합 FK (CODE_GROUP_ID, CODE_GROUP_CD) (CM-2 B) · 업무 테이블의 코드 컬럼은 FK 없이 코드 문자열만 저장(코드 저장 방식 A), 어느 컬럼이 어느 그룹을 쓰는지는 CMM_CODE_GROUP_COLUMN 행 (CM-13 A) · 실선 = 필수 FK · 까마귀발 = N 쪽" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-40" width="1100" height="60" as="geometry"/></mxCell>
+        <mxCell id="ct1" value="&lt;b&gt;CMM_CODE_GROUP&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;공통코드 그룹&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="300" y="40" width="340" height="70" as="geometry"/></mxCell>
+        <mxCell id="ct2" value="&lt;b&gt;CMM_CODE&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;공통코드 값&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="60" y="300" width="340" height="70" as="geometry"/></mxCell>
+        <mxCell id="ct3" value="&lt;b&gt;CMM_CODE_GROUP_COLUMN&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;공통코드 그룹 사용 컬럼&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="540" y="300" width="340" height="70" as="geometry"/></mxCell>
+        <mxCell id="ce4" value="CODE_GROUP_ID" style="endArrow=ERmandOne;startArrow=ERmany;endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;exitX=0.5;exitY=0;entryX=0.25;entryY=1;" edge="1" parent="1" source="ct2" target="ct1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="ce5" value="CODE_GROUP_ID" style="endArrow=ERmandOne;startArrow=ERmany;endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;exitX=0.5;exitY=0;entryX=0.75;entryY=1;" edge="1" parent="1" source="ct3" target="ct1"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram></mxfile>

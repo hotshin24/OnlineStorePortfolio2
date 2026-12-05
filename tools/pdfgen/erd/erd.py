@@ -21,6 +21,8 @@ _spec = importlib.util.spec_from_file_location('erd_inv', os.path.join(HERE, '..
 INV = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(INV)
 _spec = importlib.util.spec_from_file_location('erd_wms', os.path.join(HERE, '..', 'wms', 'erd_wms.py'))  # WMS (2026-12-05 WC-1~WC-12)
 WMS = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(WMS)
+_spec = importlib.util.spec_from_file_location('erd_common', os.path.join(HERE, '..', 'common', 'erd_common.py'))  # 공통코드 (2026-12-05 CM-1~CM-25)
+CMMD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(CMMD)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -303,6 +305,7 @@ def drawio():
             + diagram('dlv-summary', '배송 (DLV) 관계 요약', DLV.summary_cells(), 3200, 2100)
             + diagram('inv-summary', '재고 (INV) 관계 요약', INV.summary_cells(), 2400, 1300)
             + diagram('wms-summary', 'WMS (WMS) 관계 요약', WMS.summary_cells(), 1600, 800)
+            + diagram('cmm-summary', '공통코드 (CMM) 관계 요약', CMMD.summary_cells(), 1100, 500)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -326,7 +329,9 @@ if __name__ == '__main__':
     open(p8, 'w', encoding='utf-8').write(INV.mmd_summary())
     p9 = os.path.join(ROOT, 'docs', 'mmd', 'WMS_WMS_관계요약.mmd')
     open(p9, 'w', encoding='utf-8').write(WMS.mmd_summary())
-    print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p2)
+    p10 = os.path.join(ROOT, 'docs', 'mmd', '공통_CMM_관계요약.mmd')
+    open(p10, 'w', encoding='utf-8').write(CMMD.mmd_summary())
+    print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
     print(f'결제: 테이블 {len(PAY.BY)}개, 관계 {len(PAY.RELS)}개, FK 미정 참조 {len(PAY.REF)}개, 다른 도메인 {len(PAY.EXT)}개')

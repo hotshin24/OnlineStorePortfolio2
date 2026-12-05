@@ -1,0 +1,189 @@
+# 공통코드(CMM) 컬럼 검토 결정 기록 (CM-n, 2026-12-05).
+# 질문 원문은 줄이지 않고 orig/*.md(대화에서 낸 메시지 그대로)에 두고, 이 파일이 그 원문을 질문별로 나눠 결정 튜플을 만든다.
+#   orig/0_패턴검토.md: 패턴 검토 원문 (CM-1 경위에 붙임)
+#   orig/1_그룹1.md ~ 7_그룹7.md: 결정 단계 질문 원문 (그룹마다 한 메시지, 앞머리 "그룹 n 답을 받았습니다"·"먼저 바로잡을 점"도 원문)
+#   orig/8_반영방법.md: 반영 방법 질문 R-A~R-C (CM 번호 없이 기록 끝에 붙임)
+# 튜플: (번호, 제목, 대상, 경위(마크다운 원문), 선택지[(기호, 방식, 장점, 단점)], 추천, 이유, 선택, 답변, 반영)
+# 사용: python3 col_review.py <출력.html>  (render.py가 C를 읽어 범위 CM-1~CM-n을 표시한다)
+import sys, os, html, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
+ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
+                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_반영방법.md'),
+                                (9, '9_정책값목록.md')]}
+# 그룹별 사용자 답 원문
+ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a'}
+TARGET = {
+ 'CM-1': '`CMM_CODE_GROUP`, `CMM_CODE`', 'CM-2': '`CMM_CODE` `CODE_GROUP_CD`', 'CM-3': '`CMM_CODE_GROUP` `OWNER_DOMAIN_CD`',
+ 'CM-4': '`CMM_CODE_GROUP`, `CMM_CODE` 코드·이름·설명 컬럼', 'CM-5': '`CMM_CODE` `SORT_SN`', 'CM-6': '`CMM_CODE` `ATTR1_VAL` (시군구)',
+ 'CM-7': '`CMM_CODE` `ATTR1_VAL`~`ATTR5_VAL`, `CMM_CODE_GROUP` `ATTR1_NM`~`ATTR5_NM`', 'CM-8': '`CMM_CODE_GROUP` `ATTR1_TYPE_CD`~, `ATTR1_REF_GROUP_CD`~',
+ 'CM-9': '`CMM_CODE_GROUP` `CODE_GROUP_ID`, `CMM_CODE` `CODE_ID`', 'CM-10': '두 테이블 `AUTO_INCREMENT` 시작값', 'CM-11': 'Flyway 시드 파일, 시스템 컬럼 `CREATED_BY`',
+ 'CM-12': '업무 테이블 코드 컬럼, 매일 검증 배치', 'CM-13': '`CMM_CODE_GROUP_COLUMN` (새 테이블)', 'CM-14': '`CMM_CODE_GROUP_COLUMN` `CHECK_CONSTRAINT_YN`',
+ 'CM-15': '도메인 정책 그룹 `{도메인}_POLICY`', 'CM-16': '정책값 변경과 업무 행 사본', 'CM-17': '정책 그룹 `ATTR1_VAL`~`ATTR5_VAL`, `POLICY_UNIT`',
+ 'CM-18': '6개 도메인 정책값 행', 'CM-19': '관리자 화면·Flyway 변경 경로, `CMM_CODE` `ADMIN_VALUE_EDIT_YN`', 'CM-20': '`SYS_DATA_CHANGE_LOG`',
+ 'CM-21': '시스템 컬럼 `CREATED_AT`·`UPDATED_AT`', 'CM-22': '두 테이블 삭제 방식', 'CM-23': '`CMM_CODE_GROUP` `USE_YN`', 'CM-24': '세 테이블 차수, 시드 차수',
+ 'CM-25': '시스템 컬럼, `ROW_VER`',
+ 'CM-26': '도메인 정책 그룹 값 행 (값 없는 정책)', 'CM-27': '`ORDER_POLICY` 결제 수단별 결제 기한', 'CM-28': '회원 `MEMBER_POLICY` 결제 실패 3개, `PAYMENT_POLICY`',
+ 'CM-29': '`STOCK_POLICY` 감시 기준값 3개', 'CM-30': '`POLICY_UNIT` 값',
+}
+REF = {
+ 'CM-1': '`common/data.py`에 그룹 `CMM_CODE_GROUP`·값 `CMM_CODE` 두 테이블. 회원 공통코드 생성기(`cmm/cmm.py`) 앞쪽의 Oracle 시절 초안을 옮겨 고쳤다(반영 방법 R-A A).',
+ 'CM-2': '값 테이블에 `CODE_GROUP_CD` 유지, 그룹 UK (`CODE_GROUP_ID`, `CODE_GROUP_CD`), 값 복합 FK → 그 UK, 값 UK (`CODE_GROUP_CD`, `CODE_CD`).',
+ 'CM-3': '`OWNER_DOMAIN_CD` 값 19개(`CMM` 포함, 새 그룹 `OWNER_DOMAIN`), 설명에 "결정 번호 계열" 뜻. 두 도메인 이상이 쓰는데 소유가 도메인인 그룹 11개(1024, 1059, 1062, 1088, 1090, 1092, 1141, 1142, 1245, 1324, 1327)는 적용 대상 목록(정책명세)에 두고 각 도메인을 다시 열 때 고친다(R-B B).',
+ 'CM-4': '코드 `VARCHAR(50)` BIN, 한글 이름 50, 영문 이름 100, 값 설명 500, 그룹 설명 1000(글자). 7개 도메인 값을 센 결과 가장 긴 값은 코드 41자, 한글 26자, 영문 51자, 설명 483자로 넘는 값 없음. 그룹 설명은 CM-13 A로 쓰는 컬럼 목록이 빠져도 1000자를 유지했다.',
+ 'CM-5': '`SORT_SN` UK 없음, 같으면 `CODE_CD` 순, IX (`CODE_GROUP_CD`, `SORT_SN`) 유지. 공통 그룹 값은 10 단위. 6개 도메인 시드의 10 단위는 각 도메인을 다시 열 때(R-B B).',
+ 'CM-6': '시군구 `ATTR1_VAL` = 시도 코드는 그대로. 그룹 행 `ATTR1_TYPE_CD` = `CODE`, `ATTR1_REF_GROUP_CD` = `SIDO`로 적는 것은 회원을 다시 열 때(R-B B).',
+ 'CM-7': '`ATTR1_VAL`~`ATTR5_VAL` `VARCHAR(200)`, 그룹 `ATTR1_NM`~`ATTR5_NM` `VARCHAR(50)`.',
+ 'CM-8': '그룹에 `ATTRn_TYPE_CD`·`ATTRn_REF_GROUP_CD` 10개, 코드 형식이면 참조 그룹 필수 CHECK 5개. 형식 값 목록은 새 그룹 `ATTR_VALUE_TYPE`(`CMM`). 반영 때 출고 마감 시각 같은 시각 값을 담으려고 `TIME`을 더함(확인 사항 Q1).',
+ 'CM-9': '두 테이블 PK 설명에 "시드는 생성기 번호를 직접 넣음". 공통 그룹 번호는 `common/cmm.py`가 WMS 블록 뒤(그룹 1541~, 값 102301~)에서 고정 번호로 받는다.',
+ 'CM-10': '`AUTO_INCREMENT` 시작값 그룹 9001, 값 900001(PK 설명). `common/cmm.py`에 "설계 블록 < 9001·900001" 검사.',
+ 'CM-11': '시스템 컬럼 `CREATED_BY` 설명에 `SYSTEM` + `FLYWAY:{버전}`. 시드 파일 단위는 정책명세 "시드" 조.',
+ 'CM-12': '값 테이블 설명과 정책명세 "코드 값 검증" 조: 저장 때 앱 검사(새 선택은 `USE_YN = Y`만), 매일 검증은 사용 여부와 관계없이 그룹에 없는 값을 찾고 알림만.',
+ 'CM-13': '새 테이블 `CMM_CODE_GROUP_COLUMN`(그룹 FK, 테이블·컬럼 물리명, UK (테이블, 컬럼)). 그룹 설명에는 쓰는 컬럼을 적지 않음. 시드 행은 공통 생성기가 각 도메인 단일 출처를 읽어 만드는 것으로 정함(R-B B, 행 만들기는 DDL·시드 만들 때).',
+ 'CM-14': '`CHECK_CONSTRAINT_YN`을 그룹 행에서 연결 행으로 옮김. 정책명세에 `information_schema.CHECK_CONSTRAINTS` 대조와 `IN (…)` 꼴 규칙.',
+ 'CM-15': '정책 그룹은 도메인마다 `{도메인}_POLICY`, 소유는 그 도메인. 회원 `MEMBER_POLICY` 그대로. 그룹 행 만들기는 정책값 목록 확인 뒤(R-C A).',
+ 'CM-16': '값 행 덮어쓰기, 전·후 값은 `SYS_DATA_CHANGE_LOG`, 과거 판단 설명이 필요한 정책은 업무 행 사본(OC-188 A, IC-111 A). 정책명세 "정책값" 조.',
+ 'CM-17': '정책 그룹 `ATTR1`~`ATTR5` 배치를 값 행 `ATTRn_VAL` 설명과 정책명세에. 단위 그룹 `POLICY_UNIT` 값 10개(`common/cmm.py`). 회원 `MEMBER_POLICY` 단위를 코드로 바꾸는 것은 회원을 다시 열 때(R-B B).',
+ 'CM-18': '정책값 목록은 R-C A대로 대화로 보여 드리고 확인을 받은 뒤 만든다(지금 문서에는 없음, 정의서 확인 사항 Q3).',
+ 'CM-19': '값 테이블에 `ADMIN_VALUE_EDIT_YN`(기본 Y). 정책명세 "변경 경로" 조.',
+ 'CM-20': '정책명세 "변경 이력" 조(`SYS_DATA_CHANGE_LOG`는 SYS 도메인에서 설계), 시스템 컬럼 `UPDATED_BY` 설명에 `FLYWAY:{버전}`.',
+ 'CM-21': '컬럼 없음. 시스템 컬럼 `UPDATED_AT` 설명과 정책명세에 캐시 다시 읽기 규칙.',
+ 'CM-22': '세 테이블 중 그룹·값은 삭제 없음(논리 삭제 컬럼 없음), `SYS_RESERVED_KEY` 쓰지 않음. 선행 4의 예외로 정의서 삭제 방식 칸과 정책명세에.',
+ 'CM-23': '그룹 `USE_YN` 설명과 정책명세에 "새 선택 = 그룹 Y이고 값 Y".',
+ 'CM-24': '세 테이블 `PHASE` 1차, 차수 칸은 1차·2차만. 시드 차수 규칙은 정책명세 "시드" 조. 확정 칸은 비움.',
+ 'CM-25': '시스템 컬럼 6개, 그룹·값에 `ROW_VER`(`INT` 기본 0), 연결 테이블은 행 버전 없음.',
+ 'CM-26': '값이 없는 정책도 행을 만들고 `ATTR1_VAL`은 비움, 설명 끝에 [미정], 정의서 확인 사항에 그룹별 [미정] 키 수. 원본에 예시로만 나온 값은 값 칸에 넣고 [예]로 표시.',
+ 'CM-27': '`ORDER_POLICY`에 결제 수단 6개(회원 1164 `PAYMENT_METHOD` 값: 카드, 원클릭, 간편결제, 가상계좌, 계좌이체, 휴대폰)마다 `PAYMENT_DUE_{수단}` 키. 목록의 한 줄 "(수단별)"이 6행이 되어 주문 30개.',
+ 'CM-28': '`PAYMENT_FAIL_WINDOW`(1 HOUR)·`PAYMENT_FAIL_LIMIT`(5 COUNT)·`PAYMENT_RESTRICTION_PERIOD`(24 HOUR)를 `PAYMENT_POLICY`에 같은 키·값으로 더함(결제 29개). 회원 `MEMBER_POLICY`의 세 행 삭제는 회원을 다시 열 때(R-B B, 정책명세 넘김 사항).',
+ 'CM-29': '`INSPECTION_BACKLOG_DAYS`·`STALE_HOLD_DAYS`·`RESTOCK_DEMAND_COUNT`를 `STOCK_POLICY`에. 재고 원본의 "예외 유형 `ATTR`" 문장 고침은 재고를 다시 열 때(정책명세 넘김 사항).',
+ 'CM-30': '`POLICY_UNIT`에 `SECOND`(초)를 끝에 더함(기존 번호 그대로). 배송 `WAYBILL_LOCK_WAIT_SECONDS`가 씀, 회원 `REFRESH_TOKEN_REUSE_GRACE_PERIOD`는 회원을 다시 열 때.',
+}
+
+def _sections(md):  # "### CM-n 제목" 단위로 나눔 (다음 ### 또는 --- 앞까지)
+    out = []
+    for m in re.finditer(r'^### (CM-\d+) ([^\n]+)\n(.*?)(?=^### |^---|\Z)', md, re.S | re.M):
+        out.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
+    return out
+def _opts(body):
+    rows = [l for l in body.split('\n') if l.startswith('| ')]
+    if not rows:  # 표 없는 확인 질문 (CM-30)
+        o = [(m.group(1), m.group(2).strip(), '', '') for m in re.finditer(r'^- \*\*([A-C]):\*\* (.+)$', body, re.M)]
+        assert o, body[:80]
+        return o
+    assert rows[0].startswith('| 기호') or rows[0].startswith('| | 방식'), body[:80]
+    o = []
+    for l in rows[2:]:
+        c = [x.strip() for x in l.strip().strip('|').split(' | ')]
+        assert len(c) == 4, l
+        o.append((c[0].strip('*'), c[1], c[2], c[3]))
+    return o
+def _rec(body):
+    m = re.search(r'^\*\*추천: ([A-C])\.\*\*(.*)$', body, re.M)
+    return m.group(1), m.group(2).strip()
+def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따로)
+    b = re.split(r'\n\| 기호|\n\| \| 방식|\n- \*\*A:\*\*', body)[0].strip()
+    return b
+
+C = []
+_first = {}
+GNAME = {9: '정책값 목록'}
+for g in [1, 2, 3, 4, 5, 6, 7, 9]:
+    md = ORIG[g]; secs = _sections(md); ans = [x.strip().upper() for x in ANS[g].split(',')]
+    assert len(secs) == len(ans), (g, len(secs), ans)
+    head = md.split('### CM-')[0].strip()
+    for k, ((no, ti, body), a) in enumerate(zip(secs, ans)):
+        rec, rs = _rec(body)
+        why = _why(body)
+        if k == 0:
+            pre = f'[그룹 {g} 질문 메시지 앞부분 원문]\n{head}\n\n[질문 원문]\n'
+            if g == 9:
+                pre = ('경위: 반영 방법 R-C A대로 테이블 반영(R-A) 뒤 6개 도메인 원본(정의서 단일 출처, 정책명세)의 "정책값" 문장을 모아 목록과 질문을 냈다. '
+                       '처음에는 영어로 냈고 사용자 지시 "한국말로 해라"로 같은 내용을 한국어로 다시 냈다. 아래는 다시 낸 한국어 메시지 원문이고, 답 "a, a, b, a, a"는 이 메시지에 받은 것이다.\n\n'
+                       f'[질문 메시지 앞부분 원문 (정책값 목록)]\n{head}\n\n[질문 원문]\n')
+            if g == 1:
+                pre = ('경위: 사용자 질문 "커밋 할것도 없나?" → "프론트엔드 백엔드 진행 전에 마무리 안 된거 체크해봐. 다른 계정 진행 중인거 체크해서.." → 남은 일 점검(4번 = 설계 없는 공통·관리자·시스템·배치·알림 테이블) → '
+                       '"4번부터 하자" → 공통코드 패턴 검토(아래 원문) → "다음 진행" → 결정 단계 그룹 7개로 질문. 그룹마다 답을 받고, 25개 답을 모두 받은 뒤 반영 방법(R-A~R-C)을 물어 한 번에 반영했다.\n\n'
+                       '[패턴 검토 원문 (2026-12-05)]\n' + ORIG[0].strip() + '\n\n' + pre)
+            why = pre + why
+            _first[g] = no
+        else:
+            why = f'{GNAME.get(g, f"그룹 {g}")}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
+        C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{GNAME.get(g, f"그룹 {g}")} 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
+# 반영 방법 질문 (번호 없이 기록 끝에)
+RQ = []
+for m in re.finditer(r'^### (R-[A-C]) ([^\n]+)\n(.*?)(?=^### |^---|\Z)', ORIG[8], re.S | re.M):
+    RQ.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
+assert [r[0] for r in RQ] == ['R-A', 'R-B', 'R-C']
+
+if __name__ == '__main__':
+    CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
+    CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
+    def il(s):
+        s = html.escape(str(s)); p = s.split('`')
+        s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+        s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
+        return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
+    def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 굵게, 코드)
+        out = []; lines = text.split('\n'); i = 0
+        while i < len(lines):
+            l = lines[i]
+            if l.startswith('|'):
+                rows = []
+                while i < len(lines) and lines[i].startswith('|'):
+                    rows.append([x.strip() for x in lines[i].strip().strip('|').split(' | ')]); i += 1
+                t = '<table>' + '<tr>' + ''.join(f'<th>{il(x)}</th>' for x in rows[0]) + '</tr>'
+                t += ''.join('<tr>' + ''.join(f'<td>{il(x)}</td>' for x in r) + '</tr>' for r in rows[2:])
+                out.append(t + '</table>'); continue
+            m = re.match(r'^( *)- (.*)$', l)
+            if m:
+                items = []
+                while i < len(lines):
+                    m = re.match(r'^( *)- (.*)$', lines[i])
+                    if not m: break
+                    items.append((len(m.group(1)) // 2, m.group(2))); i += 1
+                s = ''; d = -1
+                for lv, x in items:
+                    while d < lv: s += '<ul>'; d += 1
+                    while d > lv: s += '</ul>'; d -= 1
+                    s += f'<li>{il(x)}</li>'
+                out.append(s + '</ul>' * (d + 1)); continue
+            m = re.match(r'^(#{1,4}) (.*)$', l)
+            if m: out.append(f'<h4>{il(m.group(2))}</h4>')
+            elif l.strip() == '---': out.append('<hr>')
+            elif l.strip(): out.append(f'<p style="margin:3px 0">{il(l)}</p>')
+            i += 1
+        return '<div class="md">' + ''.join(out) + '</div>'
+    done = sum(1 for c in C if c[7])
+    b = ['<h1>공통코드 (CMM) 컬럼 검토 결정 (CM-1~CM-%d)</h1>' % len(C),
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · {done}개 결정, {len(C)-done}개 답변 전 · 모두 추천안</div>',
+         '<div class="box">공통코드 도메인의 테이블은 그룹 <code>CMM_CODE_GROUP</code>, 값 <code>CMM_CODE</code>, 그룹 사용 컬럼 <code>CMM_CODE_GROUP_COLUMN</code> 세 개다. '
+         'CM-1~CM-25는 패턴 검토(축 7개, 세부 27개) 뒤 결정 단계에서 7개 그룹으로 물은 질문이다 (2026-12-05). 패턴 검토와 질문 목록 원문은 CM-1 경위 칸에 있고, 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. '
+         '그룹 5 앞의 "먼저 바로잡을 점"(패턴 검토 축 5의 "정책값 위치를 정한 적 없음"이 틀렸다는 정정)은 CM-15 경위에 있다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다. '
+         '반영 방법 질문 R-A~R-C는 기록 끝에 있다.</div>',
+         '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
+    for c in C:
+        b.append(f'<tr><td class="n">{c[0]}</td><td>{il(c[1])}</td><td>{il(c[2])}</td><td class="n">{c[5]}</td><td class="n">{c[7] or "답변 전"}</td></tr>')
+    b.append('</table>')
+    for (no, ti, tg, why, opts, rec, rs, sel, ans, ref) in C:
+        b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+        b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
+        for (l, m, p, n) in opts:
+            st = ' style="background:#e3eefb"' if l == sel else ''
+            b.append(f'<tr{st}><td class="n"{" style=font-weight:700" if l == rec else ""}>{l}</td><td>{il(m)}</td><td>{il(p)}</td><td>{il(n)}</td></tr>')
+        b.append(f'</table><p><b>추천: {rec}.</b> {il(rs)}</p>')
+        b.append(f'<table class="info"><tr><td>선택</td><td>{sel or "답변 전"}</td></tr><tr><td>사용자 답변</td><td>{il(ans)}</td></tr><tr><td>반영</td><td>{il(ref)}</td></tr></table>')
+    rhead = ORIG[8].split('### R-A')[0].strip()
+    b.append('<h2 class="t">반영 방법 질문 (R-A~R-C)</h2>' + md('[질문 메시지 앞부분 원문]\n' + rhead))
+    RSEL = dict(zip(['R-A', 'R-B', 'R-C'], [x.strip().upper() for x in ANS[8].split(',')]))
+    for no, ti, body in RQ:
+        rec, rs = _rec(body)
+        b.append(f'<h3>{no} {il(ti)}</h3>' + md(_why(body)))
+        b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
+        for (l, m, p, n) in _opts(body):
+            st = ' style="background:#e3eefb"' if l == RSEL[no] else ''
+            b.append(f'<tr{st}><td class="n"{" style=font-weight:700" if l == rec else ""}>{l}</td><td>{il(m)}</td><td>{il(p)}</td><td>{il(n)}</td></tr>')
+        b.append(f'</table><p><b>추천: {rec}.</b> {il(rs)}</p><p>선택: <b>{RSEL[no]}</b> (답 "{ANS[8]}")</p>')
+    html_ = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>공통코드 컬럼 검토 결정</title><style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:22px}}</style></head><body>{"".join(b)}</body></html>'
+    open(sys.argv[1], 'w', encoding='utf-8').write(html_)
+    print(len(C))
