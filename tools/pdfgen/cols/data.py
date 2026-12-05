@@ -357,7 +357,7 @@ T.append(dict(
    '로그인한 회원이 요청하는 목적(본인 정보 변경, 결제 비밀번호 잠금 해제, 법정대리인 동의)은 요청 때 채우고 소비 조건에 `MEMBER_ID = :회원`을 넣는다. 계정을 모르고 시작하는 목적(아이디 찾기, 비밀번호 재설정, 로그인 잠금 해제, 휴면 해제, 소셜 계정 복구)은 결과 CI 해시로 찾은 회원에게만 쓰고 소비할 때 그 회원 ID를 채운다 (C-182 A).'),
  ('VERIFICATION_PURPOSE_CD','본인인증 요청 목적 코드','Verification Purpose Code','VARCHAR(30)','N','','CK (값 목록)','본인인증을 요청한 목적. 휴대폰 번호 변경·개명으로 본인 정보를 갱신하는 인증은 `UPDATE_IDENTITY_INFO` (C-14).'),
  ('VERIFICATION_METHOD_CD','본인인증 수단 코드','Verification Method Code','VARCHAR(30)','N','','CK (값 목록)','휴대폰 본인확인, 간편인증 (13-2 B).'),
- ('EXTERNAL_VENDOR_ID','본인인증 업체 식별 번호','Verification Vendor Identifier',ID,'N','','FK → `SYS_EXTERNAL_VENDOR` (후보)',''),
+ ('EXTERNAL_VENDOR_ID','본인인증 업체 식별 번호','Verification Vendor Identifier',ID,'N','','FK → `SYS_EXTERNAL_VENDOR`','외부 업체 마스터는 시스템 정의서 (SY-20 A, C-256 A).'),
  ('VENDOR_TRANSACTION_NO','본인인증 업체 거래 번호','Vendor Transaction Number','VARCHAR(100)','Y','','','업체 대사용.'),
  ('VERIFICATION_RESULT_CD','본인인증 결과 코드','Verification Result Code','VARCHAR(20)','N',"'REQUESTED'",'CK (값 목록)',''),
  ('FAIL_REASON_DESC','본인인증 실패 사유','Verification Failure Reason Description','VARCHAR(167)','Y','','','업체가 준 실패 코드와 메시지. 개인정보는 마스킹.'),
@@ -503,7 +503,7 @@ T.append(dict(
  cols=[
  ('ADVERTISING_PLATFORM_SHARE_HIST_ID','광고 플랫폼 제공 이력 고유 식별 번호','Advertising Platform Share History Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','제공 대상 회원 식별 번호','Shared Member Identifier',ID,'N','','FK → `MBR_MEMBER`, UK1',''),
- ('EXTERNAL_VENDOR_ID','광고 플랫폼 업체 식별 번호','Advertising Platform Vendor Identifier',ID,'N','','FK → `SYS_EXTERNAL_VENDOR` (후보), UK1',''),
+ ('EXTERNAL_VENDOR_ID','광고 플랫폼 업체 식별 번호','Advertising Platform Vendor Identifier',ID,'N','','FK → `SYS_EXTERNAL_VENDOR`, UK1','외부 업체 마스터는 시스템 정의서 (SY-20 A, C-256 A).'),
  ('SEGMENT_CD','제공한 마케팅 세그먼트 코드','Shared Marketing Segment Code','VARCHAR(50)','N','','UK1',''),
  ('FIRST_SHARED_AT','최초 제공 일시','First Shared At',TS,'N','','',''),
  ('LAST_SHARED_AT','최근 제공 일시','Last Shared At',TS,'N','','',''),
@@ -584,7 +584,7 @@ T.append(dict(
  ('PURCHASE_PROBABILITY_30D_RT','향후 30일 구매 확률 (퍼센트)','Purchase Probability in 30 Days (Percent)','DECIMAL(5,2)','Y','','CK (0~100), CK (테이블 수준)','기준 시각 뒤 30일 안에 이 스타일·컬러를 결제할 확률. 다른 `_RT`처럼 퍼센트 (C-218 B). 계산하지 않았으면 NULL이라 0%와 구분한다.'),
  ('PREDICTION_MODEL_VER','구매 예측 모델 버전','Purchase Prediction Model Version','VARCHAR(50)','Y','','CK (테이블 수준)','점수가 바뀐 이유가 행동인지 모델 교체인지 가른다 (C-214 A).'),
  ('PREDICTION_CALCULATED_AT','구매 예측 계산 일시','Purchase Prediction Calculated At',TS,'Y','','CK (테이블 수준)','실제 계산이 끝난 시각. 입력 기준 일시와 따로다 (C-214 A).'),
- ('PREDICTION_BATCH_RUN_ID','구매 예측 배치 실행 식별 번호','Purchase Prediction Batch Run Identifier',ID,'Y','','','잘못 계산된 실행의 점수만 찾아 다시 계산한다. 배치 도메인을 설계하기 전이라 FK 없이 값만 둔다 (C-214 A, 배치 넘김).'),
+ ('PREDICTION_BATCH_RUN_ID','구매 예측 배치 실행 식별 번호','Purchase Prediction Batch Run Identifier',ID,'Y','','','잘못 계산된 실행의 점수만 찾아 다시 계산한다. 배치 실행 이력 `BAT_RUN.BATCH_RUN_ID` 값 참조이고 FK는 걸지 않는다 (C-214 A, 배치 BT-21 A, C-256 A).'),
  ],
  idx=['UK `UK_MBR_WISHLIST_ITEM_MEMBER_ID_STYLE_COLOR_ID` (`MEMBER_ID`, `STYLE_COLOR_ID`): 회원당 한 번만 찜 (C-212 A)',
       'IX `IX_MBR_WISHLIST_ITEM_STYLE_COLOR_ID` (가격 인하·재입고 대상 추출)',
@@ -802,7 +802,7 @@ T.insert(T.index(_m) + 1, dict(
        '행은 가입할 때 회원 행과 같은 트랜잭션에서 만들어 탈퇴 확정 전 회원에게는 항상 있다 (C-171 A와 같은 방식). 이메일 로그인은 이 테이블의 `EMAIL_HASH`로 회원을 찾고 회원 테이블에서 상태를 확인한다. '
        '기본 배송지 FK가 이 테이블에서 배송지를 가리키므로 회원 ↔ 배송지 순환 FK(C-47)가 없어졌다.'),
  basis='2, 4, 8, 21, 25, 30, 37, 42, C-188~C-192', pk='회원 PK 공유 (`MEMBER_ID`가 PK 겸 FK, AUTO_INCREMENT 없음, C-188 B)', cache='-',
- delete=('탈퇴 신청 즉시 최근 결제수단 유형을 NULL로 바꾸고(47-2), 탈퇴 확정 트랜잭션에서 행을 물리 삭제한다 (C-189 B). 휴면 전환 때는 분리 보관 대상 값을 `SYS_PII_ARCHIVE`로 옮기고 행은 남긴다 (27-3). '
+ delete=('탈퇴 신청 즉시 최근 결제수단 유형을 NULL로 바꾸고(47-2), 탈퇴 확정 트랜잭션에서 행을 물리 삭제한다 (C-189 B). 휴면 전환 때는 분리 보관 대상 값을 `SYS_PII_ARCHIVE`(보관 사유 `DORMANT`)로 옮기고 행은 남긴다 (27-3, SY-13 A, C-258 A). '
          '탈퇴 회원에게 행이 없다는 조건은 애플리케이션 처리와 매일 검증 배치가 지킨다 (C-190 A)'),
  part='없음', keep='탈퇴 확정 때 행 삭제 (C-189 B). 개인정보 보유 공통 컬럼은 두지 않고 회원 행을 따른다 (C-172 A와 같은 방식)', ldel=False, pii=False,
  cols=[('MEMBER_ID', '상세 소유 회원 식별 번호', 'Member Identifier', ID, 'N', '', 'PK, FK → `MBR_MEMBER`',
@@ -1020,5 +1020,6 @@ CONFIRM = [
  ('다른 도메인 FK 이름', '`ADM_USER`, `PRD_STYLE_COLOR`, `PRD_CATEGORY`, `PRM_DISCOUNT_POLICY`, `SYS_EXTERNAL_VENDOR`의 PK 이름은 해당 도메인에서 확정한다. 지금 FK 이름은 임시다.', '여러 테이블'),
  ('암호문 길이 [닫힘]', '2026-12-05 C-254 A로 지금 평문 최대값(이메일 254, 상세 주소 200, 배송 요청 300, 휴대폰 20, 환불 계좌 30, 빌링키 200, 소셜 리프레시 토큰 512바이트 등)으로 `_ENC` 길이(평문 + 29)를 확정했다. 화면 입력 최대 길이를 같은 값으로 막고 넘으면 저장 전 거부, 외부 값이 길어지면 `VARBINARY` 길이를 늘리는 마이그레이션. 처음 기록: 평문 최대값은 가정이었다.', '`_ENC` 컬럼 전체'),
  ('평문 컬럼 길이', '평문으로 바꾼 컬럼의 길이(이름 150, 주소 300, SNS 주소 500, C-72)는 가정이다 (C-254는 암호문만 정함).', '이름·주소·SNS 주소 컬럼'),
+ ('데이터 변경 대상 회원 항목', '회원 26-1 지정 항목 중 시스템 `DATA_CHANGE_TARGET`에 없는 것: 1차 8개(`BIRTH_DT`, `GENDER_CD`, `FOREIGNER_YN`, `PASSWORD_HASH` 변경 사실만, `MEMBER_TYPE_CD`, `MANUAL_GRADE_YN`, `MANUAL_GRADE_END_DT`, `MANUAL_GRADE_REASON_DESC` 이전·이후 값)는 시스템 세션 작업이 커밋된 뒤 알림 블록 뒤 새 블록(102801~)에서 번호를 받아 더한다(C-257 재확인 A). 2차 13개(환불 계좌 3, 체형 2, 알림 설정 6, 임직원 여부 1, 예금주 이름은 변경 사실만 [제안])는 회원 2차 컬럼 검토 때 (C-257 B).', '시스템 `sys/data.py` `DATA_CHANGE_TARGET`'),
  ('고빈도 시퀀스 (CACHE 100) [닫힘]', '리프레시 토큰, 본인인증 로그, 등급 이력, 동의 이력, 선호 정보를 고빈도로 제안했었다. 2026-12-03 DB 전환 MY-1 A로 PK가 `AUTO_INCREMENT`가 되어 시퀀스와 CACHE가 없어졌다.', '해당 테이블'),
 ]
