@@ -142,7 +142,7 @@ PICTURE = [
     (7, 'C (빌링키 + 회원 기본값)', '`MBR_SAVED_PAYMENT_METHOD`, 결제 PIN·환불 계좌·현금영수증 기본값 컬럼'),
     (8, 'B (암호화 + 비식별화 + 분리 보관)', '`SYS_PII_ARCHIVE`, `SYS_DATA_CHANGE_LOG`, `SYS_PII_ACCESS_LOG`, 개인정보 보유 공통 컬럼'),
 ]
-PICTURE_NOTE = '테이블 25개. 재입고 알림 신청(`MBR_RESTOCK_NOTIFICATION_REQUEST`)은 상품 결정 36으로 회원 도메인에 더한 테이블이다.'
+PICTURE_NOTE = '테이블 26개. 재입고 알림 신청(`MBR_RESTOCK_NOTIFICATION_REQUEST`)은 상품 결정 36으로, 발매 알림 신청(`MBR_LAUNCH_NOTIFICATION_REQUEST`)은 상품 PC-43 A의 넘김으로 회원 C-249 A에서 회원 도메인에 더한 테이블이다.'
 
 D = {1: [('', [
     ('1', '축 자체'), ('2', '이메일 + 소셜 병행'), ('3', '로그인 수단마다 1행'),

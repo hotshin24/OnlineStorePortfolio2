@@ -162,6 +162,8 @@ CONSENT = [
 # 동의 컬럼 25개는 `MBR_CONSENT`로 옮김 (17-1 변경, 법률 L9 후속 3 C)
 M += [
  yn('RESTOCK_NOTIFICATION_YN','재입고 알림 수신 여부','Restock Notification Reception Flag','Y','정보성 주제 (18-2).'),
+ yn('LAUNCH_NOTIFICATION_YN','발매 알림 수신 여부','Launch Notification Reception Flag','Y','정보성 주제 (18-2와 같음). 발매 알림 신청(`MBR_LAUNCH_NOTIFICATION_REQUEST`)은 이 값이 Y일 때만 보낸다. '
+    '꺼져 있어도 신청은 남기고, 꺼진 상태에서 신청하면 켜야 받는다고 안내한다(재입고 R-2 B와 같음). 재입고 수신 여부와 따로 켜고 끈다 (상품 PC-43 A, C-250 A).'),
  yn('PRICE_DROP_NOTIFICATION_YN','위시 상품 가격 인하 알림 수신 여부','Wishlist Price Drop Notification Reception Flag','N','광고성 주제. 이 값과 광고 동의가 모두 Y일 때만 발송 (18-2).'),
  yn('REVIEW_REQUEST_NOTIFICATION_YN','리뷰 작성 요청 알림 수신 여부','Review Request Notification Reception Flag','N','광고성으로 해석될 수 있어 광고 동의와 함께 확인.'),
  yn('POINT_EXPIRATION_NOTIFICATION_YN','적립금 소멸 예정 알림 수신 여부','Point Expiration Notification Reception Flag','Y','정보성 주제.'),
@@ -609,6 +611,24 @@ T.append(dict(
  ],
  idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'], check=[],
 ))
+# ---------- 15-3 (2026-12-05 상품 PC-43 A의 넘김, C-249 A)
+T.append(dict(
+ t='MBR_LAUNCH_NOTIFICATION_REQUEST', ko='회원 발매 알림 신청 (스타일 컬러 단위)', en='Member Launch Notification Request (Style Color Level)',
+ desc=('발매 전 "Coming Soon"으로 공개된 컬러의 판매 시작 알림 신청 (상품 PC-43 A, C-249 A). 재입고 알림 신청과 같은 모양으로 따로 둔다. 발매는 컬러 단위 일정이라(상품 PC-126 A, PC-127 A) 사이즈를 고르지 않는다. '
+       '판매 시작 전 공개된 컬러에만 신청할 수 있다(애플리케이션 검사). 단순 연결이라 복합 PK. 회원 소유 목록이라 물리 삭제한다: 회원 취소, 컬러 단종, 휴면 전환, 탈퇴 확정 때 즉시(재입고와 같음), '
+       '발송한 행은 발송 30일 뒤, 판매가 시작됐는데 발송하지 않은 행은 판매 시작 + 30일 뒤 매일 배치. 발송은 발매 알림 수신 여부가 Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (C-250 A)'),
+ basis='상품 PC-43 A, PC-126 A, PC-127 A, C-249 A, C-250 A, 18-2', pk='복합 PK (MEMBER_ID, STYLE_COLOR_ID)', cache='-',
+ delete='물리 삭제 (회원 소유 목록). 회원 취소·컬러 단종·휴면 전환·탈퇴 확정 때 즉시, 발송 30일 뒤·판매 시작 30일 뒤 배치', part='없음',
+ keep='발송 뒤 30일, 미발송 신청은 판매 시작 뒤 30일', ldel=False, pii=False,
+ cols=[
+ ('MEMBER_ID','신청 회원 식별 번호','Requesting Member Identifier',ID,'N','','PK, FK → `MBR_MEMBER`',''),
+ ('STYLE_COLOR_ID','신청 스타일 컬러 식별 번호','Requested Style Color Identifier',ID,'N','','PK, FK → `PRD_STYLE_COLOR` (후보)',
+  '컬러 단위로 신청한다. 알림 시각은 그 컬러의 판매 시작 일시(NULL이면 스타일 판매 시작 일시, 상품 PC-126 A)이고, 블랙만 먼저 열려도 카멜 신청자에게는 보내지 않는다 (C-249 A).'),
+ ('REQUESTED_AT','신청 일시','Requested At',TS,'N','CURRENT_TIMESTAMP(6)','','발송 순서의 기준.'),
+ ('NOTIFICATION_SENT_AT','알림 발송 일시','Notification Sent At',TS,'Y','','','NULL = 발송 대기. 발송 배치가 기록하고 30일 뒤 행을 지운다(재입고 R-1 B와 같음). 발송 기록 원본은 알림 도메인 통합 발송 이력.'),
+ ],
+ idx=['IX `IX_MBR_LAUNCH_NOTIFICATION_REQUEST_STYLE_COLOR_ID_REQUESTED_AT` (판매 시작 때 신청 순서대로 대상 추출, FK 인덱스 겸함)'], check=[],
+))
 
 # ---------------------------------------------------------------- 16
 T.append(dict(
@@ -634,7 +654,8 @@ T.append(dict(
  ('MEMBER_ID','선호 보유 회원 식별 번호','Member Identifier',ID,'N','','FK → `MBR_MEMBER`, UK1',''),
  ('PREFERENCE_DIMENSION_CD','취향 차원 코드','Preference Dimension Code','VARCHAR(30)','N','','CK (값 목록), UK1','카테고리, 스타일 무드, 핏, 가격대 (38-1).'),
  ('TARGET_CD','코드형 선호 대상 값','Code-Type Preference Target','VARCHAR(50)','Y','','UK1','무드·핏·가격대의 `CMM_CODE` 값.'),
- ('CATEGORY_ID','카테고리형 선호 대상 식별 번호','Category-Type Preference Target Identifier',ID,'Y','','FK → `PRD_CATEGORY` (후보), UK1','결정 때 이름은 `TARGET_ID`. FK는 참조 PK와 같은 이름을 쓰는 규칙에 따라 바꿨다 (C-248 A).'),
+ ('CATEGORY_ID','카테고리형 선호 대상 식별 번호','Category-Type Preference Target Identifier',ID,'Y','','FK → `PRD_CATEGORY` (후보), UK1','결정 때 이름은 `TARGET_ID`. FK는 참조 PK와 같은 이름을 쓰는 규칙에 따라 바꿨다 (C-248 A). '
+  '사용 중지된 분류(`USE_YN` = N)는 새로 고를 수 없고, 이미 고른 선호 행은 그대로 두어 "판매 종료 분류"로 표시한다. 후속 분류가 있으면 안내만 하고 자동으로 옮기거나 지우지 않는다 (상품 PC-212 C, PC-214 A, C-251 A).'),
  ('PREFERENCE_SCORE_VAL','선호 점수 (0~100)','Preference Score','DECIMAL(5,2)','N','0','CK (0~100)','반품 음수 가중치는 0에서 멈춤.'),
  ('PREFERENCE_SOURCE_CD','선호 출처 코드','Preference Source Code','VARCHAR(20)','N','','CK (값 목록), UK1','고객 선택과 행동 추론을 따로 저장 (38-7 B).'),
  ('LAST_CALCULATED_AT','선호 점수 최종 계산 일시','Preference Score Last Calculated At',TS,'N','CURRENT_TIMESTAMP(6)','','다음 갱신 때 경과 시간만큼 감쇠 (38-8-2 B).'),
@@ -716,7 +737,7 @@ T.append(dict(
 # 옮긴 컬럼의 정의는 위 MBR_MEMBER 자리에 그대로 두고 여기서 새 테이블로 옮긴다. 확정 표시는 비운다 (C-173 B).
 import re as _re
 _ELIG = ['EMPLOYEE_YN', 'EMPLOYEE_VERIFIED_AT', 'EMPLOYEE_COMPANY_EMAIL_HASH', 'EMPLOYEE_REVERIFICATION_DUE_DT', 'QUALIFICATION_APPLICATION_TYPE_CD', 'QUALIFICATION_APPROVAL_STATUS_CD', 'QUALIFICATION_APPLIED_AT', 'INFLUENCER_SNS_CHANNEL_CD', 'INFLUENCER_SNS_ACCOUNT_URL', 'INFLUENCER_FOLLOWER_CNT', 'QUALIFICATION_APPROVER_ADMIN_USER_ID', 'QUALIFICATION_APPROVED_AT', 'QUALIFICATION_END_DT', 'QUALIFICATION_REJECTION_REASON_DESC', 'QUALIFICATION_REVOCATION_REASON_DESC', 'ORDER_RESTRICTED_YN', 'PAYMENT_RESTRICTED_YN', 'COUPON_POINT_RESTRICTED_YN', 'REVIEW_RESTRICTED_YN', 'INQUIRY_RESTRICTED_YN', 'SANCTION_REVIEW_TARGET_YN', 'RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT', 'TOTAL_PURCHASE_CONFIRMED_AMT', 'LAST_PURCHASE_DT', 'FIRST_PURCHASE_DT', 'RETURN_RT', 'PURCHASE_STATISTICS_CALCULATED_AT']
-_SETG = ['PAYMENT_PIN_HASH', 'PAYMENT_PIN_FAIL_CNT', 'PAYMENT_PIN_LOCKED_AT', 'LAST_SAVED_PAYMENT_METHOD_ID', 'CONSECUTIVE_PAYMENT_FAIL_CNT', 'LAST_PAYMENT_FAILED_AT', 'CASH_RECEIPT_PURPOSE_CD', 'CASH_RECEIPT_IDENTIFIER_TYPE_CD', 'CASH_RECEIPT_IDENTIFIER_NUMBER_ENC', 'REFUND_BANK_CD', 'REFUND_ACCOUNT_NUMBER_ENC', 'REFUND_ACCOUNT_HOLDER_NM', 'REFUND_ACCOUNT_VERIFIED_AT', 'REFUND_ACCOUNT_VERIFICATION_RESULT_CD', 'RESTOCK_NOTIFICATION_YN', 'PRICE_DROP_NOTIFICATION_YN', 'POINT_EXPIRATION_NOTIFICATION_YN', 'GRADE_CHANGE_NOTIFICATION_YN', 'REVIEW_REQUEST_NOTIFICATION_YN', 'PERSONALIZATION_REJECTED_YN', 'HEIGHT_CM_VAL', 'WEIGHT_KG_VAL', 'BODY_REVIEW_DISCLOSURE_CD', 'USUAL_TOP_SIZE_CD', 'USUAL_BOTTOM_SIZE_CD', 'USUAL_WAIST_SIZE_CD', 'USUAL_SHOE_SIZE_CD', 'TOP_SIZE_ADJUSTMENT_VAL', 'BOTTOM_SIZE_ADJUSTMENT_VAL']
+_SETG = ['PAYMENT_PIN_HASH', 'PAYMENT_PIN_FAIL_CNT', 'PAYMENT_PIN_LOCKED_AT', 'LAST_SAVED_PAYMENT_METHOD_ID', 'CONSECUTIVE_PAYMENT_FAIL_CNT', 'LAST_PAYMENT_FAILED_AT', 'CASH_RECEIPT_PURPOSE_CD', 'CASH_RECEIPT_IDENTIFIER_TYPE_CD', 'CASH_RECEIPT_IDENTIFIER_NUMBER_ENC', 'REFUND_BANK_CD', 'REFUND_ACCOUNT_NUMBER_ENC', 'REFUND_ACCOUNT_HOLDER_NM', 'REFUND_ACCOUNT_VERIFIED_AT', 'REFUND_ACCOUNT_VERIFICATION_RESULT_CD', 'RESTOCK_NOTIFICATION_YN', 'LAUNCH_NOTIFICATION_YN', 'PRICE_DROP_NOTIFICATION_YN', 'POINT_EXPIRATION_NOTIFICATION_YN', 'GRADE_CHANGE_NOTIFICATION_YN', 'REVIEW_REQUEST_NOTIFICATION_YN', 'PERSONALIZATION_REJECTED_YN', 'HEIGHT_CM_VAL', 'WEIGHT_KG_VAL', 'BODY_REVIEW_DISCLOSURE_CD', 'USUAL_TOP_SIZE_CD', 'USUAL_BOTTOM_SIZE_CD', 'USUAL_WAIST_SIZE_CD', 'USUAL_SHOE_SIZE_CD', 'TOP_SIZE_ADJUSTMENT_VAL', 'BOTTOM_SIZE_ADJUSTMENT_VAL']
 _m = next(t for t in T if t['t'] == 'MBR_MEMBER')
 _by = {c[0]: c for c in _m['cols']}
 _m['cols'] = [c for c in _m['cols'] if c[0] not in _ELIG + _SETG]

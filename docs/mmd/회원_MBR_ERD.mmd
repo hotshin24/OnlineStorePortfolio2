@@ -1,8 +1,8 @@
 ---
 title: 회원 도메인 (MBR) ERD
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-04). 단일 출처는 tools/pdfgen/cols/data.py
-%% 테이블 25개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-05). 단일 출처는 tools/pdfgen/cols/data.py
+%% 테이블 26개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
 %% 다른 도메인 테이블(ADM_USER, PRD_CATEGORY, PRD_PRICE_HIST, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
 erDiagram
@@ -216,6 +216,7 @@ erDiagram
         DATETIME(6) REFUND_ACCOUNT_VERIFIED_AT "환불 계좌 1원 인증 완료 일시 · NULL 허용"
         VARCHAR(20) REFUND_ACCOUNT_VERIFICATION_RESULT_CD "환불 계좌 인증 결과 코드 · NULL 허용"
         CHAR(1) RESTOCK_NOTIFICATION_YN "재입고 알림 수신 여부"
+        CHAR(1) LAUNCH_NOTIFICATION_YN "발매 알림 수신 여부"
         CHAR(1) PRICE_DROP_NOTIFICATION_YN "위시 상품 가격 인하 알림 수신 여부"
         CHAR(1) POINT_EXPIRATION_NOTIFICATION_YN "적립금 소멸 예정 알림 수신 여부"
         CHAR(1) GRADE_CHANGE_NOTIFICATION_YN "등급 변경 알림 수신 여부"
@@ -268,6 +269,12 @@ erDiagram
     MBR_RESTOCK_NOTIFICATION_REQUEST["MBR_RESTOCK_NOTIFICATION_REQUEST 회원 재입고 알림 신청"] {
         BIGINT MEMBER_ID PK, FK "신청 회원 식별 번호"
         BIGINT SKU_ID PK, FK "신청 SKU 식별 번호"
+        DATETIME(6) REQUESTED_AT "신청 일시"
+        DATETIME(6) NOTIFICATION_SENT_AT "알림 발송 일시 · NULL 허용"
+    }
+    MBR_LAUNCH_NOTIFICATION_REQUEST["MBR_LAUNCH_NOTIFICATION_REQUEST 회원 발매 알림 신청"] {
+        BIGINT MEMBER_ID PK, FK "신청 회원 식별 번호"
+        BIGINT STYLE_COLOR_ID PK, FK "신청 스타일 컬러 식별 번호"
         DATETIME(6) REQUESTED_AT "신청 일시"
         DATETIME(6) NOTIFICATION_SENT_AT "알림 발송 일시 · NULL 허용"
     }
@@ -476,6 +483,8 @@ erDiagram
     PRD_PRICE_HIST |o--o{ MBR_WISHLIST_ITEM : "WISHLISTED_PRICE_HIST_ID"
     MBR_MEMBER ||--o{ MBR_RESTOCK_NOTIFICATION_REQUEST : "MEMBER_ID"
     PRD_SKU ||--o{ MBR_RESTOCK_NOTIFICATION_REQUEST : "SKU_ID"
+    MBR_MEMBER ||--o{ MBR_LAUNCH_NOTIFICATION_REQUEST : "MEMBER_ID"
+    PRD_STYLE_COLOR ||--o{ MBR_LAUNCH_NOTIFICATION_REQUEST : "STYLE_COLOR_ID"
     MBR_MEMBER ||--o{ MBR_RECENTLY_VIEWED_ITEM : "MEMBER_ID"
     PRD_STYLE_COLOR ||--o{ MBR_RECENTLY_VIEWED_ITEM : "STYLE_COLOR_ID"
     MBR_MEMBER ||--o{ MBR_PREFERENCE : "MEMBER_ID"

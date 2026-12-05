@@ -199,6 +199,8 @@ def mmd_summary():
 
 SW, SH = 290, 58
 # 필수 여부가 다른 FK를 나란히 그릴 위치: (자식, 부모, 필수 여부) → (나가고 들어가는 위치, 선 이름 위치 -1~1)
+# 선 이름이 상자에 겹칠 때 선 위 위치(-1 = 자식 쪽 ~ 1 = 부모 쪽)를 옮긴다
+LABEL_X = {('MBR_MEMBER_ELIGIBILITY', 'ADM_USER'): -0.3}  # C-249 A로 발매 알림 신청 상자가 생겨 가운데 이름이 그 상자에 겹침 (2026-12-05)
 SPLIT = {
     ('MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_GRADE', True): ('exitX=0.3;exitY=0;entryX=0.3;entryY=1;', 0),
     ('MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_GRADE', False): ('exitX=0.7;exitY=0;entryX=0.7;entryY=1;', 0),
@@ -281,6 +283,7 @@ def drawio_summary_page():
             pts = f'<Array as="points"><mxPoint x="{cx:.0f}" y="{cy - 70:.0f}"/></Array>'
             dash += 'curved=1;'
         lab = f' x="{SPLIT[(ch, p, req)][1]}"' if (ch, p, req) in SPLIT else ''
+        if (ch, p) in LABEL_X: lab = f' x="{LABEL_X[(ch, p)]}"'
         cells.append(f'<mxCell id="{new("e")}" value="{esc(" / ".join(cols))}" style="endArrow={end};startArrow={start};endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;{dash}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1"{lab} as="geometry">{pts}</mxGeometry></mxCell>')
     return cells
 
