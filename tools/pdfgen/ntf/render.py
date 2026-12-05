@@ -86,7 +86,7 @@ body = ('<h1>알림 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">알림(NTF) 도메인의 1차 범위는 알림 발송과 알림 템플릿 {len(T)}개다 (선행결정 13-3·13-4 A, NT-1~NT-28). 발송 행이 대기열을 겸해 대기열 테이블이 따로 없다 (NT-2 A). 알림 종류는 공통코드 그룹 <code>NOTIFICATION_TYPE</code>이다 (NT-9 A). '
+        f'<div class="box">알림(NTF) 도메인의 1차 범위는 알림 발송과 알림 템플릿 {len(T)}개다 (선행결정 13-3·13-4 A, NT-1~NT-37, NT-29~NT-37은 2026-12-06 법률 검토). 발송 행이 대기열을 겸해 대기열 테이블이 따로 없다 (NT-2 A). 알림 종류는 공통코드 그룹 <code>NOTIFICATION_TYPE</code>이다 (NT-9 A). '
         '업무 행(주문, 출고, 결제 등)은 업무 참조 유형 + ID 값으로 가리키고, 업체는 시스템 외부 업체 마스터 FK다 (NT-25 A). 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'

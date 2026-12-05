@@ -1,6 +1,6 @@
 # 알림(NTF) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 전에 하는 알림 최소 설계 (구현 전 점검 4번, 공통코드 → 관리자 → 시스템 → 배치 → 알림).
 # 근거: 선행결정 13(13-3 채널 4개, 13-4 A 채널 통합 발송 이력, NT-3 B로 파티션 부분 변경), 9(Redis 없음), 11-1 C(앱 배치 발송), 5(해시), 6(대상별 FK), 8(행위자),
-#       MY-7 A, 알림 컬럼 검토 NT-1~NT-28 (2026-12-05). 테이블 이름은 후보다 (NT-26 B).
+#       MY-7 A, 알림 컬럼 검토 NT-1~NT-37 (2026-12-05, NT-29~NT-37은 법률 검토 2026-12-06). 테이블 이름은 후보다 (NT-26 B).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -35,7 +35,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
  pk='대리 PK `NOTIFICATION_SEND_ID` `AUTO_INCREMENT` (NT-26 B). 업무 키는 (발송 키, 시도 순번) UK',
  delete='보관 기한 일시가 지난 행을 일 정리 작업 `NTF_PURGE`가 나눠서 DELETE한다. 같은 발송 키의 행이 모두 기한이 지났을 때 함께 지운다(대체 발송 자기 FK, NT-23 A). 결과가 끝나지 않은 행은 지우지 않는다',
  part='없음 (대체 발송 자기 FK·업체·템플릿 FK와 중복 방지 UK를 지킴, NT-3 B로 선행 13-4 A의 월 파티션을 바꿈, MY-7 A). 1차 거래 알림 하루 약 3만 행',
- keep='결과 확정 일시 + 알림 종류의 보관 개월 (법정 통지 60개월 [확인 필요: 법무], 그 밖 정책값 12개월, NT-23 A)',
+ keep='결과 확정 일시 + 알림 종류의 보관 개월 (전자상거래법 통지 3종 60개월은 전자상거래법 시행령 6조 1항 2·3호, 의무 통지 4종 60개월은 의무 이행 증빙용 내부 기준, 선물 알림은 선물 받는 사람 정보 파기 때까지, 그 밖 정책값 12개월, NT-23 A, NT-32 A~NT-34 A)',
  cols=[
  ('식별', [
   ('NOTIFICATION_SEND_ID', '알림 발송 고유 식별 번호', 'Notification Send Unique Identifier', ID, 'N', '', 'PK',
@@ -140,7 +140,8 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
  ]),
  ('보관', [
   ('RETAIN_UNTIL_AT', '보관 기한 일시', 'Retain Until At', TS, 'Y', '', 'CK (테이블 수준)',
-   '결과 확정 때 결과 확정 일시 + 알림 종류 ATTR5 보관 개월(비면 정책값 `DEFAULT_SEND_RETENTION_PERIOD` 12개월)로 채운다 (NT-23 A). 결과 확정 일시와 함께 NULL / NOT NULL (CHECK). 일 정리 작업이 이 시각이 지난 행을 지운다.'),
+   '결과 확정 때 결과 확정 일시 + 알림 종류 ATTR5 보관 개월(비면 정책값 `DEFAULT_SEND_RETENTION_PERIOD` 12개월)로 채운다 (NT-23 A). 결과 확정 전에는 NULL, 결과가 확정되면 NOT NULL (CHECK). '
+   '예외: 선물 알림 `ORD_GIFT_NOTICE`는 결과가 확정돼도 NULL로 두고, 주문 쪽 선물 받는 사람 정보 파기 트랜잭션이 그 주문 선물 알림 행의 보관 기한을 지금으로 고친다 (개인정보 보호법 시행령 15조의2 4항, NT-33 A, 주문 넘김). 일 정리 작업이 이 시각이 지난 행을 지운다.'),
  ]),
  ],
  idx=['UK `UK_NTF_SEND_SEND_KEY_VAL_SEND_ATTEMPT_SN` (`SEND_KEY_VAL`, `SEND_ATTEMPT_SN`) (중복 발송 방지, NT-4 A)',
@@ -173,7 +174,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
         '`SEND_ATTEMPT_SN = 1`이면 `FALLBACK_OF_NOTIFICATION_SEND_ID IS NULL`, 2 이상이면 NOT NULL (NT-6 A)',
         '`BUSINESS_REF_TYPE_CD`와 `BUSINESS_REF_ID`는 함께 NULL / NOT NULL, `BUSINESS_APPLY_REQUIRED_YN = \'Y\'`이면 `BUSINESS_REF_ID IS NOT NULL` (NT-19 A)',
         '`BUSINESS_APPLY_REQUIRED_YN = \'N\'`이면 `BUSINESS_APPLIED_AT IS NULL` (NT-19 A)',
-        '`RESULT_AT`과 `RETAIN_UNTIL_AT`은 함께 NULL / NOT NULL (NT-23 A)'])
+        '`RESULT_AT IS NULL`이면 `RETAIN_UNTIL_AT IS NULL`, `RESULT_AT IS NOT NULL AND NOTIFICATION_TYPE_CD <> \'ORD_GIFT_NOTICE\'`이면 `RETAIN_UNTIL_AT IS NOT NULL` (NT-23 A, NT-33 A: 선물 알림은 결과 확정 뒤에도 NULL 허용)'])
 
 # =========================================================== 2. 알림 템플릿
 table(t='NTF_TEMPLATE', ko='알림 템플릿', en='Notification Template',
@@ -220,7 +221,7 @@ table(t='NTF_TEMPLATE', ko='알림 템플릿', en='Notification Template',
   ('TITLE_CN', '알림 제목', 'Notification Title Content', 'VARCHAR(100)', 'Y', '', '',
    '이메일 제목, 앱 푸시 제목, LMS 제목. 알림톡·SMS는 NULL.'),
   ('BODY_CN', '알림 본문', 'Notification Body Content', 'TEXT', 'N', '', '',
-   '치환 변수를 `#{변수}`로 쓴 본문 원문 (NT-10 A). 광고성 종류는 첫머리 "(광고)", 전송자 명칭, 수신 거부 방법이 들어 있는지 등록·승인 때 애플리케이션이 검사한다 (NT-12 A, 정보통신망법 50조 4항). 이메일은 HTML.'),
+   '치환 변수를 `#{변수}`로 쓴 본문 원문 (NT-10 A). 광고성 종류는 등록·승인 때 정보통신망법 시행령 별표 6의 채널별 표기(시작 부분 "(광고)"·전송자 정보, 끝 부분 무료 수신거부, 이메일은 제목 시작 "(광고)"와 한글·영문 수신거부 안내)를 애플리케이션이 검사한다 (NT-12 A, NT-37 A, 정보통신망법 50조 4항). 이메일은 HTML.'),
   ('VARIABLE_KEY_JSON', '치환 변수 목록', 'Template Variable Key JSON', 'JSON', 'Y', '', '',
    '본문 변수와 값 출처. 개인정보 변수는 발송 행 변수 JSON에 넣지 않고 업무 행에서 읽는다고 표시한다 (NT-11 A). 예: `[{"key":"수령인명","pii":true,"source":"ORD_ORDER_DETAIL"}]`.'),
   ('BUTTON_JSON', '알림톡 버튼', 'AlimTalk Button JSON', 'JSON', 'Y', '', '',
@@ -256,16 +257,16 @@ TABLE_GROUPS = [
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
 
 # 알림 종류 (공통코드 그룹 NOTIFICATION_TYPE, NT-9 A). 정책명세 부록과 테스트 데이터가 읽는다.
-# (코드, 한글, 영문, 차수, 광고성(ATTR1), 대체 순서(ATTR2), 수신 설정 주제(ATTR3), 우선순위(ATTR4), 보관 개월(ATTR5, 법정 통지 60), 수신 대상, 업무 참조 유형, 업무 반영 대상, 발송 키 형식, 근거)
+# (코드, 한글, 영문, 차수, 광고성(ATTR1), 대체 순서(ATTR2), 수신 설정 주제(ATTR3), 우선순위(ATTR4), 보관 개월(ATTR5: 숫자 = 전자상거래법 법정 기간, 'INT' = 의무 이행 증빙 내부 기준 60(ATTR5에는 60), 'PURGE' = 정보 파기 때(ATTR5 `PURGE`), None = 정책값), 수신 대상, 업무 참조 유형, 업무 반영 대상, 발송 키 형식, 근거)
 _AT, _S, _L, _E, _P = 'ALIMTALK', 'SMS', 'LMS', 'EMAIL', 'APP_PUSH'
 TYPES = [
  ('ORD_ORDER_RECEIPT', '청약 수신 확인 통지', 'Order Receipt Confirmation', '1차', 'N', (_AT, _L, _E), '', 2, 60, '주문자', 'ORD_ORDER',
-  '`ORD_ORDER_DETAIL.ORDER_RECEIPT_NOTIFIED_AT`', '`ORD_ORDER_RECEIPT:{주문 ID}`', '주문 OC-121 B, 전자상거래법 14조 1항'),
+  '`ORD_ORDER_DETAIL.ORDER_RECEIPT_NOTIFIED_AT`', '`ORD_ORDER_RECEIPT:{주문 ID}`', '주문 OC-121 B, 전자상거래법 14조 1항, NT-32 A'),
  ('ORD_CONTRACT_DOCUMENT', '계약 서면 교부', 'Contract Document Delivery', '1차', 'N', (_AT, _L, _E), '', 2, 60, '주문자', 'ORD_ORDER',
   '`ORD_ORDER_DETAIL.CONTRACT_DOCUMENT_ISSUED_AT`·`CONTRACT_DOCUMENT_CHANNEL_CD`·`CONTRACT_DOCUMENT_TEMPLATE_VER`', '`ORD_CONTRACT_DOCUMENT:{주문 ID}[:{재발송 차수}]`',
-  '주문 3-9 A, OC-117 A~OC-119 A, 전자상거래법 13조 2항'),
+  '주문 3-9 A, OC-117 A~OC-119 A, 전자상거래법 13조 2항, NT-32 A'),
  ('ORD_SUPPLY_DIFFICULTY', '공급 곤란 통지', 'Supply Difficulty Notice', '1차', 'N', (_AT, _L, _E), '', 2, 60, '주문자', 'ORD_ORDER_ITEM',
-  '`ORD_ORDER_ITEM_DETAIL.SUPPLY_DIFFICULTY_NOTIFIED_AT`', '`ORD_SUPPLY_DIFFICULTY:{주문 상품 ID}:{통지 차수}`', '주문 8-4 A, OC-324 A, 전자상거래법 15조 2항'),
+  '`ORD_ORDER_ITEM_DETAIL.SUPPLY_DIFFICULTY_NOTIFIED_AT`', '`ORD_SUPPLY_DIFFICULTY:{주문 상품 ID}:{통지 차수}`', '주문 8-4 A, OC-324 A, 전자상거래법 15조 2항, NT-32 A'),
  ('DLV_SHIPPED', '출고 안내', 'Shipped Notice', '1차', 'N', (_AT, _L), '', 5, None, '주문자', 'DLV_SHIPMENT', '', '`DLV_SHIPPED:{출고 ID}`', '배송 세부 4-11, DC-25 A'),
  ('DLV_OUT_FOR_DELIVERY', '배송 출발 안내', 'Out for Delivery Notice', '1차', 'N', (_AT, _L), '', 5, None, '주문자', 'DLV_WAYBILL', '', '`DLV_OUT_FOR_DELIVERY:{운송장 ID}`', '배송 세부 4-11'),
  ('DLV_DELIVERED', '배송 완료 안내', 'Delivered Notice', '1차', 'N', (_AT, _L), '', 5, None, '주문자', 'DLV_WAYBILL', '', '`DLV_DELIVERED:{운송장 ID}`', '배송 세부 4-11'),
@@ -279,13 +280,13 @@ TYPES = [
  ('BAT_MONITOR_ALERT', '배치 감시 알림', 'Batch Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'BAT_JOB', '',
   '`BAT_MONITOR_ALERT:{작업 ID}:{사유}:{알림 일시 YYYYMMDDHHMI}:{관리자 ID}`', '배치 BT-16 A, NT-17 A'),
  ('NTF_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'NTF_SEND', '',
-  '`NTF_FINAL_FAILURE_ALERT:{마지막 발송 ID}:{관리자 ID}`', 'NT-20 A, 주문 OC-118 A'),
+  '`NTF_FINAL_FAILURE_ALERT:{마지막 발송 ID}:{관리자 ID}[:DEADLINE]` (기한 임박 알림은 `:DEADLINE`, NT-36 A)', 'NT-20 A, 주문 OC-118 A, NT-36 A'),
  ('SYS_VERIFICATION_CODE', '인증번호 문자', 'Verification Code Message', '1차', 'N', (_S,), '', 1, None, '회원·주문자·관리자', 'SYS_VERIFICATION_CODE', '',
   '`SYS_VERIFICATION_CODE:{인증번호 ID}`', 'SYS SY-16 A, 관리자 AD-16, NT-17 A'),
- ('MBR_AD_CONSENT_RESULT', '광고 수신 동의·철회 처리 결과 통지', 'Advertising Consent Result Notice', '1차', 'N', (_AT, _L, _E), '', 4, 60, '회원', 'MBR_CONSENT',
-  '`MBR_CONSENT.RESULT_NOTICE_SENT_AT`', '`MBR_AD_CONSENT_RESULT:{회원 ID}:{처리 일시 YYYYMMDDHHMISS}`', '회원 C-116, 정보통신망법 50조 7항'),
- ('MBR_DORMANT_NOTICE', '휴면 전환 사전 안내', 'Dormant Advance Notice', '2차', 'N', (_E, _L), '', 4, 60, '회원', 'MBR_MEMBER',
-  '`MBR_MEMBER.DORMANT_NOTICE_SENT_AT`', '`MBR_DORMANT_NOTICE:{회원 ID}:{안내 기준 일자 YYYYMMDD}`', '회원 27-4, C-144'),
+ ('MBR_AD_CONSENT_RESULT', '광고 수신 동의·철회 처리 결과 통지', 'Advertising Consent Result Notice', '1차', 'N', (_AT, _L, _E), '', 4, 'INT', '회원', 'MBR_CONSENT',
+  '`MBR_CONSENT.RESULT_NOTICE_SENT_AT`', '`MBR_AD_CONSENT_RESULT:{회원 ID}:{처리 일시 YYYYMMDDHHMISS}`', '회원 C-116, 정보통신망법 50조 7항, 시행령 62조의2(14일), NT-34 A, NT-36 A'),
+ ('MBR_DORMANT_NOTICE', '휴면 전환 사전 안내', 'Dormant Advance Notice', '2차', 'N', (_E, _L), '', 4, None, '회원', 'MBR_MEMBER',
+  '`MBR_MEMBER.DORMANT_NOTICE_SENT_AT`', '`MBR_DORMANT_NOTICE:{회원 ID}:{안내 기준 일자 YYYYMMDD}`', '회원 27-4, C-144, NT-34 A(법정 의무 아님, 기본 보관)'),
  ('MBR_RESTOCK', '재입고 알림', 'Restock Notice', '2차', 'N', (_P, _AT), 'RESTOCK_NOTIFICATION_YN', 6, None, '회원', 'MBR_RESTOCK_NOTIFICATION_REQUEST',
   '`MBR_RESTOCK_NOTIFICATION_REQUEST.NOTIFICATION_SENT_AT`', '`MBR_RESTOCK:{회원 ID}:{SKU ID}:{신청 일시 YYYYMMDDHHMISS}`', '회원 18-2, R-1 B'),
  ('MBR_LAUNCH', '발매 알림', 'Launch Notice', '2차', 'N', (_P, _AT), 'LAUNCH_NOTIFICATION_YN', 6, None, '회원', 'MBR_LAUNCH_NOTIFICATION_REQUEST',
@@ -296,14 +297,29 @@ TYPES = [
   '`ORD_CART_REMINDER:{회원 ID}:{마지막 담기·변경 일시 YYYYMMDDHHMISS}`', '주문 OC-29 B'),
  ('ORD_CART_PRICE_DROP', '장바구니 가격 인하 알림', 'Cart Price Drop Notice', '2차', 'Y', (_P,), '', 7, None, '회원', 'ORD_CART',
   '`ORD_CART.PRICE_DROP_NOTIFIED_AT`·`PRICE_DROP_NOTIFIED_PRICE_AMT`', '`ORD_CART_PRICE_DROP:{장바구니 ID}:{판매가}`', '주문 OC-32 B'),
- ('ORD_GIFT_NOTICE', '선물 알림', 'Gift Notice', '2차', 'N', (_AT, _L), '', 3, 60, '선물 받는 사람', 'ORD_ORDER',
-  '`ORD_GUEST_ORDER_DETAIL`·선물 정보의 `GIFT_RECIPIENT_SOURCE_NOTIFIED_AT`', '`ORD_GIFT_NOTICE:{주문 ID}:{발송 차수}`', '주문 OC-109 A, OC-112 A'),
+ ('ORD_GIFT_NOTICE', '선물 알림', 'Gift Notice', '2차', 'N', (_AT, _L), '', 3, 'PURGE', '선물 받는 사람', 'ORD_ORDER',
+  '`ORD_GUEST_ORDER_DETAIL`·선물 정보의 `GIFT_RECIPIENT_SOURCE_NOTIFIED_AT`', '`ORD_GIFT_NOTICE:{주문 ID}:{발송 차수}`', '주문 OC-109 A, OC-112 A, 개인정보 보호법 20조 2항, 시행령 15조의2 4항, NT-33 A'),
+ # 2026-12-06 법률 검토로 더함 (NT-29 A~NT-31 A). CODE_ID가 밀리지 않게 끝에 두고 ntf/cmm.py LATE_VALS로 번호를 받는다.
+ ('MBR_AD_CONSENT_RECONFIRM', '광고 수신동의 2년 확인 안내', 'Advertising Consent Biennial Reconfirmation', '2차', 'N', (_E, _AT, _L), '', 4, 'INT', '회원', 'MBR_CONSENT',
+  '`MBR_CONSENT.NOTICE_SENT_AT`', '`MBR_AD_CONSENT_RECONFIRM:{회원 ID}:{기한 일자 YYYYMMDD}`', '회원 2년 재확인, 정보통신망법 50조 8항, 시행령 62조의3, NT-29 A'),
+ ('MBR_PRIVACY_USAGE_NOTICE', '개인정보 이용·제공 내역 통지', 'Personal Information Usage Notice', '2차', 'N', (_E, _AT), '', 6, 'INT', '회원', 'MBR_CONSENT',
+  '`MBR_CONSENT.NOTICE_SENT_AT` (통지 항목 `PRIVACY_USAGE_NOTICE` 행)', '`MBR_PRIVACY_USAGE_NOTICE:{회원 ID}:{통지 연도 YYYY}`', '개인정보 보호법 20조의2, 시행령 15조의3, NT-30 A'),
+ ('SYS_PII_BREACH_NOTICE', '개인정보 유출 통지', 'Personal Information Breach Notice', '1차', 'N', (_AT, _L, _E), '', 2, 'INT', '회원·비회원 주문자', '', '',
+  '`SYS_PII_BREACH_NOTICE:{사고 번호}:{회원 ID 또는 주문 ID}`', '개인정보 보호법 34조, 시행령 39조(72시간), NT-31 A'),
 ]
+# 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
+LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
+# 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
+def retain_label(v):
+    if v is None: return '정책값 기본 (12개월)'
+    if v == 'PURGE': return '정보 파기 때까지 (시행령 15조의2 4항)'
+    if v == 'INT': return '60개월 (의무 이행 증빙 내부 기준)'
+    return f'{v}개월 (전자상거래법 시행령 6조)'
 assert len({x[0] for x in TYPES}) == len(TYPES)
 for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR'), x[0]
 
 def _tdesc(x):
-    retain = f'{x[8]}개월 (법정 통지)' if x[8] else '정책값 기본'
+    retain = retain_label(x[8])
     s = f'광고성 {x[4]} · 대체 순서 {" → ".join(x[5])} · 우선순위 {x[7]} · 보관 {retain}'
     if x[6]: s += f' · 수신 설정 주제 `{x[6]}`'
     return s + f' ({x[13]})'
@@ -368,6 +384,8 @@ POLICY = [
  ('RESULT_INQUIRY_WAIT', '결과 조회 대기 시간', 'Result Inquiry Wait', '', 'MINUTE', 'NT-18 A', '접수 뒤 이 시간 안에 콜백이 없으면 업체 조회. 질문 예시의 30분은 예시. [미정]'),
  ('NIGHT_AD_START_TIME', '야간 광고 제한 시작 시각', 'Night Advertising Start Time', '21:00', 'TIME_OF_DAY', '회원 17-3, 정보통신망법 50조 3항', '이 시각부터 다음 날 끝 시각까지 야간 동의 없는 광고를 보내지 않음'),
  ('NIGHT_AD_END_TIME', '야간 광고 제한 끝 시각', 'Night Advertising End Time', '08:00', 'TIME_OF_DAY', '회원 17-3, 정보통신망법 시행령 61조 2항', '미룬 광고의 발송 예정 일시 (NT-21 A)'),
+ ('AD_CONSENT_RESULT_ALERT_DAYS', '광고 수신 처리 결과 통지 감시 일수', 'Advertising Consent Result Alert Days', '10', 'DAY', 'NT-36 A, 정보통신망법 시행령 62조의2',
+  '의사 표시 뒤 이 일수가 지나도 처리 결과 통지가 도달·접수되지 않았으면 관리자에게 알림 (법정 기한 14일)'),
 ]
 
 CONFIRMED_GROUPS = set()
@@ -376,7 +394,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`NTF_SEND`, `NTF_TEMPLATE`, NT-26 B). 선행 13-4·ERD 개요의 후보 이름 `NTF_SEND_HIST`를 바꿨다. 다른 도메인은 발송 ID를 값으로만 가리킨다.', '테이블 2개'),
  ('알림 업체 계약', '업체 자동 대체 사용 여부(NT-6 A), 콜백 서명 방식(NT-18 A), 업체 결과 코드 → 실패 사유 대응표(NT-8 A, 업체 계약 뒤 공통코드 ATTR)는 업체 계약 때 정한다.', '`VENDOR_AUTO_FALLBACK_YN`, `FAILURE_REASON_CD`'),
- ('법정 통지 보관 기간', '법정 통지 종류의 60개월은 전자상거래법 시행령 6조(계약·청약철회 기록 5년)를 근거로 든 제안이다 (NT-23 A [확인 필요: 법무]).', '알림 종류 ATTR5'),
+ ('법정 통지 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호(NT-32 A), 선물 알림은 선물 받는 사람 정보 파기 때까지(NT-33 A), 의무 통지 4종은 의무 이행 증빙 내부 기준 60개월·휴면 안내는 기본 12개월(NT-34 A).', '알림 종류 ATTR5'),
  ('정책값', '발송 잠금 시간, 같은 채널 재시도 횟수·간격, 결과 조회 대기 시간은 값을 정하지 않았다 (질문 예시의 2분·1분·30분은 예시). 출시 전에 정한다 (CM-26 A).', '`NOTIFICATION_POLICY`'),
  ('알림 종류 목록', '정책명세 부록의 알림 종류, 대체 순서, 우선순위, 발송 키 형식, 업무 반영 대상은 넘김 사항에서 모은 제안이다. 알림 종류는 Flyway 시드라 구현 때 코드와 함께 확정한다. 1차·2차 판단도 Claude 판단이라 고칠 수 있다.', '`NOTIFICATION_TYPE` 시드'),
  ('2차 항목', '광고 대량 발송(캠페인), 클릭·열람 추적(회원 C-214 클릭 일시), 앱 알림함은 2차 때 묻는다 (NT-27 A). 대량 발송을 발송 테이블과 따로 둘지(NT-3 C)도 그때 다시 본다.', '2차'),

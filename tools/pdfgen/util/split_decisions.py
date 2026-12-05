@@ -7,12 +7,14 @@ import os, re, sys, html, importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어, 12-06 결정 번호)
-    'adm': ('관리자', '관리자 도메인', 'AD', {'AD-23'}),
+    'adm': ('관리자', '관리자 도메인', 'AD', {'AD-23'} | {f'AD-{n}' for n in range(24, 30)}),
     'bat': ('배치', '배치 도메인', 'BT', set()),
-    'ntf': ('알림', '알림 도메인', 'NT', set()),
+    'ntf': ('알림', '알림 도메인', 'NT', {f'NT-{n}' for n in range(29, 38)}),
     'common': ('공통코드', '공통코드 (CMM)', 'CM', set()),
     'wms': ('WMS', 'WMS 도메인', 'WC', set()),
 }
+# 12-06 결정 묶음의 질문 목록이 있는 결정 (알림 법률 검토 NT-29, 별표 6 대조 NT-37, 관리자 법률 검토 AD-24)
+LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}}
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += ('\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } '
         '.md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }')
@@ -101,8 +103,9 @@ def main(dom, out):
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
         day = '2026-12-06' if no in late else '2026-12-05'
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
+        f0 = LATE_FIRST.get(no, first)
         box = ('질문과 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
-               f'굵은 기호가 추천안, 파란 행이 고른 안이다. 패턴 검토와 같은 그룹의 질문 목록 원문은 {first} 경위 칸(같은 폴더의 {first} PDF)에 있다.')
+               f'굵은 기호가 추천안, 파란 행이 고른 안이다. 패턴 검토와 같은 그룹의 질문 목록 원문은 {f0} 경위 칸(같은 폴더의 {f0} PDF)에 있다.')
         body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + one(c, changed, dom == 'common')
         page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{doc} 결정 {no}. {html.escape(ti)}</title>'
                 f'<style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:14px}}</style></head><body>{body}</body></html>')

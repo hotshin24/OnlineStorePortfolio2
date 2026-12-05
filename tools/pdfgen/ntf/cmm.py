@@ -1,11 +1,11 @@
-# 알림(NTF) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_ntf.json을 만든다 (2026-12-05 알림 최소 설계, NT-1~NT-28, bat/cmm.py에서 가져옴).
+# 알림(NTF) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_ntf.json을 만든다 (2026-12-05 알림 최소 설계, NT-1~NT-37, bat/cmm.py에서 가져옴).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json> <WMS code_ids_wms.json> <공통 code_ids_cmm.json> <관리자 code_ids_adm.json> <배치 code_ids_bat.json> [<시스템 code_ids_sys.json>]
 # <정의서 출력 폴더>에 cmm.html과 code_ids_ntf.json을 쓴다. ntf/render.py가 같은 폴더의 code_ids_ntf.json을 읽는다.
 # 번호는 배치(BAT) 블록(그룹 1621~1640, 값 102681~102720, bat/cmm.py의 BAT_FIRST_G·C) 다음 블록에서 받고 시작 번호를 고정한다(NTF_FIRST_G·C).
 # 알림 정책 그룹 NOTIFICATION_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다. 시스템 json은 있으면 겹침 검사에 넣는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -64,7 +64,8 @@ ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.va
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 배치 값 자리(102720) 다음 20 단위 블록 4개(값 102721~102800, 정책 그룹 값 포함). 다른 도메인이 코드를 더하면 이 블록 뒤에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 NTF_FIRST_G, NTF_FIRST_C = 1641, 102721
-ADM_LATE_VALS = []
+# 늦은 값: 2026-12-06 법률 검토로 더한 알림 종류 3개(NT-29 A~NT-31 A)와 정책값 1개(NT-36 A, POLICY 끝). 기존 번호가 밀리지 않게 정책 그룹 값 뒤에서 받는다.
+ADM_LATE_VALS = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES]
 ADM_LATE_LAST_C = 102800
 g, c = NTF_FIRST_G, NTF_FIRST_C
 G0, C0 = g, c
@@ -75,13 +76,13 @@ for x in G:
         if (x[1], v[0]) in ADM_LATE_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
 _GN = {x[1]: x[0] for x in G}
-for col, code in ADM_LATE_VALS:
-    assert any(v[0] == code for v in CODES[col]), (col, code)
-    CODEID[(_GN[col], code)] = c; c += 1
 # 알림 정책 그룹 (CM-15 A 형식 `{도메인}_POLICY`, ATTR1 값, ATTR2 단위)
 PGID = g; g += 1
 for r in POLICY:
     CODEID[('NOTIFICATION_POLICY', r[0])] = c; c += 1
+for col, code in ADM_LATE_VALS:
+    assert any(v[0] == code for v in CODES[col]), (col, code)
+    CODEID[(_GN[col], code)] = c; c += 1
 assert c - 1 <= ADM_LATE_LAST_C, f'알림 코드 값이 블록 값 자리({ADM_LATE_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
 assert g - 1 <= 1660, '알림 그룹 블록(1641~1660)을 넘음'
 LG, LC = g - 1, c - 1
@@ -108,12 +109,12 @@ NV = LC - C0 + 1
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사, 시스템 json이 있으면 시스템 그룹도). 겹치면 `GROUP_NAME`에 다른 이름을 준다.'),
- ('알림 종류 ATTR', '알림 종류 그룹 `NOTIFICATION_TYPE`의 ATTR1 광고성 Y/N, ATTR2 대체 채널 순서(쉼표), ATTR3 수신 설정 주제(회원 설정 컬럼 이름), ATTR4 우선순위 1~9, ATTR5 보관 개월(법정 통지 60, 비면 정책값)은 값 설명 칸에 적었다 (NT-9 A, NT-12 A, NT-22 A, NT-23 A). 칸별 형식은 공통코드 그룹 행 ATTR 형식 칸(CM-8 A)에 적는다.'),
+ ('알림 종류 ATTR', '알림 종류 그룹 `NOTIFICATION_TYPE`의 ATTR1 광고성 Y/N, ATTR2 대체 채널 순서(쉼표), ATTR3 수신 설정 주제(회원 설정 컬럼 이름), ATTR4 우선순위 1~9, ATTR5 보관 개월(법정 통지 60, 선물 알림은 `PURGE` = 선물 받는 사람 정보 파기 때, 비면 정책값, NT-32 A~NT-34 A)은 값 설명 칸에 적었다 (NT-9 A, NT-12 A, NT-22 A, NT-23 A). 칸별 형식은 공통코드 그룹 행 ATTR 형식 칸(CM-8 A)에 적는다.'),
  ('업체 결과 코드 대응', '업체 결과 코드 → 실패 사유 대응(NT-8 A)은 업체 계약 뒤 정한다 [확인 필요: 알림 업체 계약]. 대응 그룹은 그때 더한다.'),
  ('정책값 [미정]', f'알림 정책 그룹 `NOTIFICATION_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A). 질문 예시의 2분·1분·30분은 예시라 넣지 않았다.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 알림 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 알림 컬럼 검토 NT-1~NT-28 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>, CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 알림 컬럼 검토 NT-1~NT-37 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>, CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 알림 정책 그룹 1개 · 새 코드 값 {NV - NPV}개 + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'

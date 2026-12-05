@@ -1,4 +1,4 @@
-# 관리자(ADM) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_adm.json을 만든다 (2026-12-05 관리자 최소 설계, AD-1~AD-21).
+# 관리자(ADM) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_adm.json을 만든다 (2026-12-05 관리자 최소 설계, AD-1~AD-21, 2026-12-06 법률 검토 AD-24~AD-29).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json> <WMS code_ids_wms.json> <공통 code_ids_cmm.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_adm.json을 쓴다. adm/render.py가 같은 폴더의 code_ids_adm.json을 읽는다.
 # 번호는 공통코드 블록(그룹 1541~1560, 값 102301~102460) 다음 블록에서 받고 시작 번호를 고정한다(ADM_FIRST_G·C, 재고 IC-489 A와 같은 방식).
@@ -60,7 +60,10 @@ ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.va
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 공통코드 정책 값 자리(102460) 다음 20 단위 블록 3개(값 102461~102520, 정책 그룹 값 포함). 다른 도메인이 코드를 더하면 이 블록 뒤에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 ADM_FIRST_G, ADM_FIRST_C = 1561, 102461
-ADM_LATE_VALS = []
+# 2026-12-06 법률 검토(AD-24 A, AD-25 A)로 더한 값 1개·정책값 3개는 첫 블록 값 자리(102520)가 모자라 알림·시스템 늦은 블록(~102820) 다음 늦은 블록(102821~102840)에서 받는다. 기존 번호는 그대로다.
+ADM_LATE_VALS = [('PERMISSION_CHANGE_REASON_CD', 'PERIODIC_REVIEW')]
+ADM_LATE_POLICY = ['PASSWORD_MIN_LENGTH', 'PASSWORD_MIN_CHAR_TYPES', 'PERMISSION_REVIEW_CYCLE']
+ADM_LATE2_FIRST_C, ADM_LATE2_LAST_C = 102821, 102840
 ADM_LATE_LAST_C = 102520
 g, c = ADM_FIRST_G, ADM_FIRST_C
 G0, C0 = g, c
@@ -71,15 +74,23 @@ for x in G:
         if (x[1], v[0]) in ADM_LATE_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
 _GN = {x[1]: x[0] for x in G}
-for col, code in ADM_LATE_VALS:
-    assert any(v[0] == code for v in CODES[col]), (col, code)
-    CODEID[(_GN[col], code)] = c; c += 1
 for v in CODES[PII_COL]:
     CODEID[(PII_GROUP, v[0])] = c; c += 1
 # 관리자 정책 그룹 (CM-15 A 형식 `{도메인}_POLICY`, ATTR1 값, ATTR2 단위)
 PGID = g; g += 1
 for r in POLICY:
+    if r[0] in ADM_LATE_POLICY: continue
     CODEID[('ADMIN_POLICY', r[0])] = c; c += 1
+_lc = ADM_LATE2_FIRST_C
+for col, code in ADM_LATE_VALS:
+    assert any(v[0] == code for v in CODES[col]), (col, code)
+    CODEID[(_GN[col], code)] = _lc; _lc += 1
+for k in ADM_LATE_POLICY:
+    assert any(r[0] == k for r in POLICY), k
+    CODEID[('ADMIN_POLICY', k)] = _lc; _lc += 1
+assert _lc - 1 <= ADM_LATE2_LAST_C, '관리자 늦은 블록 값 자리를 넘음'
+_ol = sorted(x for v in ALL for x in v['codes'].values() if ADM_LATE2_FIRST_C <= x < _lc)
+assert not _ol, f'다른 도메인 번호가 관리자 늦은 블록과 겹침: {_ol}'
 assert c - 1 <= ADM_LATE_LAST_C, f'관리자 코드 값이 블록 값 자리({ADM_LATE_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
 assert g - 1 <= 1580, '관리자 그룹 블록(1561~1580)을 넘음'
 LG, LC = g - 1, c - 1
@@ -112,7 +123,7 @@ CONFIRM = [
  ('정책값 [미정]', f'관리자 정책 그룹 `ADMIN_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A). 질문 예시의 5회·90일·30분은 예시라 넣지 않았다. 출시 전 내부 관리계획으로 정한다.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 관리자 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 관리자 컬럼 검토 AD-1~AD-23 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>, CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 관리자 컬럼 검토 AD-1~AD-29 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>, CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 관리자 정책 그룹 1개 · 새 코드 값 {NV - NPV}개(회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 1개 포함) + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -123,7 +134,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 관리자 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 공통코드 정책 값 자리는 102460까지)를 넣은 뒤, 관리자 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1580까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1580까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 늦은 블록 {ADM_LATE2_FIRST_C}~{_lc - 1}(2026-12-06 법률 검토 AD-24 A·AD-25 A, 값 자리 {ADM_LATE2_LAST_C}까지).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

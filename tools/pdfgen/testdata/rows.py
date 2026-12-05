@@ -1894,7 +1894,7 @@ R['WMS_LOCATION'] = [
 SCENARIO.append('창고 (WMS): 창고 1 = 이천 출고 센터 `ICH01`(고객 출고 Y, 택배사 고객 코드 30012345), 2 = 부산 보관 센터 `BSN01`(고객 출고 N). 주소·전화·택배사 코드는 가상 값. '
                 '로케이션 16개: 1~5·11~13 이천 보관·피킹(재고 현재고 1~5·11~13의 대표 로케이션), 6 검수 대기, 7 불량, 8 반품 입고(2차), 9 철거로 사용 중지한 선반, 10·14 부산 보관·피킹(10은 부산 코트 BK-M), 15 칸까지 나눈 선반 B-01-01-1, 16 부산 보류(2차).')
 
-# ---------------------------------------------------------------- 관리자 (ADM, 2026-12-05 AD-1~AD-21, 새 파일 테스트데이터_관리자.xlsx)
+# ---------------------------------------------------------------- 관리자 (ADM, 2026-12-05 AD-1~AD-21, 2026-12-06 AD-26·AD-27, 새 파일 테스트데이터_관리자.xlsx)
 # 관리자 번호는 다른 도메인 테스트 행이 가리키는 번호(3, 7, 9, 12, 21, 22)와 같다. 1은 Flyway 시드 첫 최고 관리자, 14 퇴사·15 잠금·16 대기는 사례 행. 이름·사번·연락처는 가상 값.
 def _au(i, login, emp, nm, phone, email, created, status='ACTIVE', changed=None, last=None, **kw):
     r = dict(ADMIN_USER_ID=i, LOGIN_ID=login, EMPLOYEE_NO=emp, ADMIN_NM=nm, ADMIN_USER_STATUS_CD=status, STATUS_CHANGED_AT=changed or created,
@@ -1912,8 +1912,9 @@ R['ADM_USER'] = [
  _au(9, 'qa.park', 'E20210051', '박서준', '010-9000-0009', 'sj.park@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 11:05:00'),
  _au(12, 'md.choi', 'E20220008', '최유나', '010-9000-0012', 'yn.choi@example-mall.com', '2026-10-01 10:00:00', last='2026-12-03 17:30:00'),
  _au(14, 'md.yoon', 'E20220019', '윤가람', '010-9000-0014', 'gr.yoon@example-mall.com', '2026-10-01 10:00:00', status='RETIRED', changed='2026-11-30 18:00:00',
-     last='2026-11-30 17:50:00', PII_RETENTION_REASON_CD='ADMIN_RETIRED', PII_RETENTION_BASE_DT='2026-11-30', PII_RETENTION_END_DT='2029-11-30',
-     UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='1', UPDATED_AT='2026-11-30 18:00:00'),  # 퇴사 (AD-7 A): 역할·범위 회수, 세션 종료, 연락처는 2029-11-30 파기
+     last='2026-11-30 17:50:00', PII_RETENTION_REASON_CD='ADMIN_RETIRED', PII_RETENTION_BASE_DT='2026-11-30', PII_RETENTION_END_DT='2026-11-30',
+     MOBILE_PHONE_NUMBER_ENC=None, MOBILE_PHONE_NUMBER_HASH=None, EMAIL_ENC=None, EMAIL_HASH=None, PII_PURGED_AT='2026-12-01 03:35:00',
+     UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='ADM_RETIRED_PII_PURGE', UPDATED_AT='2026-12-01 03:35:00'),  # 퇴사 (AD-7 A): 역할·범위 회수, 세션 종료. 연락처는 퇴사 다음 날 일 배치가 파기 (AD-27 A, 정책값 0일)
  _au(15, 'cs.jang', 'E20230027', '장미소', '010-9000-0015', 'ms.jang@example-mall.com', '2026-10-01 10:00:00', status='LOCKED', changed='2026-12-01 03:00:00',
      last='2026-10-02 09:30:00', LOCK_REASON_CD='LONG_INACTIVE', UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='ADM_INACTIVE_LOCK', UPDATED_AT='2026-12-01 03:00:00'),
  _au(16, 'cs.han', 'E20260102', '한별', '010-9000-0016', 'b.han@example-mall.com', '2026-12-04 15:00:00', status='PENDING'),  # 발급 뒤 첫 로그인 전 (AD-4 A, AD-5 A)
@@ -1926,7 +1927,8 @@ R['ADM_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=d, USE_YN=
  (3, 'MD', 'MD', '상품 등록·수정, 가격 변경 요청'), (4, 'PRICE_APPROVER', '가격 결재', '스타일 승인, 할인 한도 초과 가격 변경 결재'),
  (5, 'LOGISTICS', '물류', '재고 조회·조정, 출고 처리'), (6, 'PAYMENT_OPERATOR', '결제 운영', '결제 취소 재전송·예외 처리'),
  (7, 'CUSTOMER_SERVICE', '고객 응대', '주문 조회, 수령인 연락처 마스킹 해제')]]
-R['ADM_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y') for i, m, a, n, s in [
+R['ADM_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
+                           INTERNET_ISOLATION_REQUIRED_YN='Y' if i in (6, 12, 13) else 'N') for i, m, a, n, s in [  # 6 다운로드, 12·13 권한 설정 = 인터넷망 차단 대상 (AD-26 A)
  (1, 'PRD_STYLE', 'READ', '스타일 관리', 10), (2, 'PRD_STYLE', 'WRITE', '스타일 관리', 10), (3, 'PRD_STYLE', 'APPROVE', '스타일 관리', 10),
  (4, 'PRD_PRICE_CHANGE', 'APPROVE', '가격 변경 결재', 20), (5, 'ORDER_LIST', 'READ', '주문 목록', 30), (6, 'ORDER_LIST', 'DOWNLOAD', '주문 목록', 30),
  (7, 'ORDER_DETAIL', 'PII_UNMASK', '주문 상세', 31), (8, 'STOCK', 'READ', '재고 현황', 40), (9, 'STOCK_ADJUST', 'WRITE', '재고 조정', 41),

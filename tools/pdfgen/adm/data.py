@@ -1,5 +1,5 @@
 # 관리자(ADM) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 전에 하는 관리자 최소 설계 (1차 범위 "공통·관리자 최소 설계").
-# 근거: 선행결정 16(16-1 A~16-6 B), 4-2, 5-6, 6-3, 9, 개인정보의 안전성 확보조치 기준 5조·6조·8조, 관리자 컬럼 검토 AD-1~AD-23 (2026-12-05). 테이블 이름은 후보다.
+# 근거: 선행결정 16(16-1 A~16-6 B), 4-2, 5-6, 6-3, 9, 개인정보의 안전성 확보조치 기준 5조·6조·8조, 관리자 컬럼 검토 AD-1~AD-29 (2026-12-05, AD-24~AD-29는 2026-12-06 법률 검토). 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -47,8 +47,8 @@ table(t='ADM_USER', ko='관리자 계정', en='Administrator User',
       '계정은 사람마다 발급하고 공유하지 않는다 (안전성 확보조치 기준 5조 4항, AD-2 A). 소속 부서 컬럼은 두지 않는다. 담당 업무는 역할·담당 범위로 나타낸다 (AD-22 A). 예: MD 관리자 7번 `md.kim`, 사번 `E20210034`.',
  basis='선행 16-1 A, 16-4 A, 16-5 C, 4-2, 5-6, 7, AD-1 A~AD-7 A, AD-15 A, AD-16 A, 안전성 확보조치 기준 5조',
  pk='대리 PK `ADMIN_USER_ID` `AUTO_INCREMENT` (AD-1 A). 다른 도메인 FK 이름은 그대로 둔다(역할 이름이 붙은 FK)',
- delete='지우지 않음 (상태가 있는 엔티티, 선행 4-2). 퇴사는 상태 `RETIRED`. 퇴사 + 3년이 지나면 연락처 4개만 NULL로 파기한다 (AD-7 A)',
- part='없음', keep='퇴사일 + 3년 뒤 연락처 파기 (개인정보 보유 컬럼, AD-7 A). 행·이름·사번·로그인 ID는 남긴다', pii=True,
+ delete='지우지 않음 (상태가 있는 엔티티, 선행 4-2). 퇴사는 상태 `RETIRED`. 퇴사 다음 날 일 배치가 연락처 4개만 NULL로 파기한다 (AD-7 A, AD-27 A로 3년 → 퇴사 즉시)',
+ part='없음', keep='퇴사 다음 날 연락처 파기 (개인정보 보유 컬럼, 정책값 0일, AD-7 A, AD-27 A). 행·이름·사번·로그인 ID는 다른 도메인 기록과 법정 기록이 가리키는 동안 남긴다 (AD-28 A)', pii=True,
  cols=[
  ('식별', [
   ('ADMIN_USER_ID','관리자 고유 식별 번호','Administrator User Unique Identifier',ID,'N','','PK',
@@ -59,7 +59,7 @@ table(t='ADM_USER', ko='관리자 계정', en='Administrator User',
   ('EMPLOYEE_NO','사번','Employee Number','VARCHAR(20)','N','','UK',
    '인사 시스템의 사번. 로그인 ID와 따로 둔다 (AD-2 A). 예: `E20210034`.'),
   ('ADMIN_NM','관리자 이름','Administrator Name','VARCHAR(34)','N','','',
-   '실명. 평문 + 저장 암호화 (회원 C-72와 같음). 작업 로그를 읽을 때 필요해 퇴사 뒤 3년이 지나도 남긴다 (AD-7 A). [확인 필요: 이름 파기 시점은 내부 관리계획(인사 규정)]'),
+   '실명. 평문 + 저장 암호화 (회원 C-72와 같음). 작업 로그·다른 도메인 기록(승인자·처리자 등)을 사람으로 읽을 때 필요해 퇴사 뒤에도 계정 행과 함께 남긴다. 그 기록이 남아 있는 동안 처리 목적이 끝나지 않는다 (AD-7 A, AD-28 A, 개인정보 보호법 21조 1항)'),
  ]),
  ('상태', [
   cd('ADMIN_USER_STATUS_CD','관리자 계정 상태 코드','Administrator Account Status Code',desc='대기(발급 뒤 첫 로그인 전), 사용, 잠금, 퇴사 (AD-4 A). 상태 전이는 UPDATE 조건에 이전 상태를 넣어 막는다(0행이면 거절, 배송 DC-174 A와 같은 방식). 퇴사 트랜잭션은 역할·범위 회수와 세션 종료를 함께 한다 (AD-7 A).'),
@@ -69,7 +69,7 @@ table(t='ADM_USER', ko='관리자 계정', en='Administrator User',
  ]),
  ('연락처 (2차 인증)', [
   ('MOBILE_PHONE_NUMBER_ENC','관리자 휴대폰 번호 암호문','Administrator Mobile Phone Number Ciphertext','VARBINARY(49)','Y','','',
-   '2차 인증 문자(16-5 C)를 보낼 때 복호화한다. AES-256-GCM, KMS 봉투 암호화 (선행 5, AD-3 A). 퇴사 + 3년 파기 때 NULL (AD-7 A). 사용 중 계정은 필수(애플리케이션 검사, 선행 7).'),
+   '2차 인증 문자(16-5 C)를 보낼 때 복호화한다. AES-256-GCM, KMS 봉투 암호화 (선행 5, AD-3 A). 퇴사 다음 날 파기 때 NULL (AD-7 A, AD-27 A). 사용 중 계정은 필수(애플리케이션 검사, 선행 7).'),
   ('MOBILE_PHONE_NUMBER_HASH','관리자 휴대폰 번호 검색용 해시','Administrator Mobile Phone Number Search Hash','BINARY(32)','Y','','UK',
    'HMAC-SHA256 + 정규화. 한 번호로 여러 계정을 만들어 2차 인증을 돌려쓰는 것을 막는다(UK, AD-3 A). 파기 때 NULL.'),
   ('EMAIL_ENC','관리자 회사 이메일 주소 암호문','Administrator Company Email Address Ciphertext','VARBINARY(283)','Y','','',
@@ -147,6 +147,10 @@ table(t='ADM_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Administ
  ]),
  ('사용', [
   yn('USE_YN','사용 여부','Use Flag','Y','메뉴를 내리면 배포(Flyway)가 N으로 바꾼다. N인 권한은 역할에 있어도 효력이 없다 (AD-12 A).'),
+ ]),
+ ('보호 조치', [
+  yn('INTERNET_ISOLATION_REQUIRED_YN','인터넷망 차단 대상 권한 여부','Internet Isolation Required Flag','N',
+     '이 권한을 가진 관리자의 컴퓨터는 인터넷망 차단 대상이다 (AD-26 A, 안전성 확보조치 기준 6조의2 1항, 시행령 30조 1항 3호 나목). Flyway 시드가 정함: 계정·권한 관리 메뉴의 등록·수정 행(권한 설정), 개인정보 다운로드 행, 개인정보 삭제(파기) 행이 Y. 대상자 = Y 권한을 가진 역할의 회수되지 않은 보유자. 차단 자체는 인프라가 한다.'),
  ]),
  ],
  idx=['UK `UK_ADM_PERMISSION_MENU_CD_PERMISSION_ACTION_CD` (`MENU_CD`, `PERMISSION_ACTION_CD`) (AD-8 A)'])
@@ -304,7 +308,7 @@ table(t='ADM_PERMISSION_CHANGE_HIST', ko='관리자 권한 변경 이력', en='A
   ('BEFORE_VALUE_JSON','변경 전 값','Before Change Value','JSON','Y','','',
    '바뀐 항목의 변경 전 값. 코드·ID·기간·상태만 담고 개인정보는 넣지 않는다 (AD-19 A). 예: `{"VALID_TO_AT": "2026-12-05 23:59:59"}`.'),
   ('AFTER_VALUE_JSON','변경 후 값','After Change Value','JSON','Y','','','변경 후 값. 예: `{"VALID_TO_AT": "2026-12-08 23:59:59"}`.'),
-  cd('PERMISSION_CHANGE_REASON_CD','권한 변경 사유 코드','Permission Change Reason Code',n=30,desc='신규 입사, 업무 변경, 임시 업무, 퇴사, 보안 조치, 인증 실패 초과, 장기 미사용, 권한 체계 변경, 기타 (AD-19 A).'),
+  cd('PERMISSION_CHANGE_REASON_CD','권한 변경 사유 코드','Permission Change Reason Code',n=30,desc='신규 입사, 업무 변경, 임시 업무, 퇴사, 보안 조치, 인증 실패 초과, 장기 미사용, 권한 체계 변경, 정기 점검(AD-25 A), 기타 (AD-19 A).'),
   ('PERMISSION_CHANGE_REASON_CN','권한 변경 상세 사유','Permission Change Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`이면 필수 (CHECK). 예: 12월 재고 마감 지원.'),
   fk('PROCESSED_BY_ADMIN_USER_ID','처리 관리자 식별 번호','Processed By Administrator User Identifier','ADM_USER','Y','',
      '변경한 관리자. 배치가 자동으로 처리한 사건(인증 실패 초과·장기 미사용 잠금)만 NULL (CHECK).'),
@@ -345,7 +349,7 @@ CODES = {
    ('PENDING','대기','Pending','계정 발급 뒤 첫 로그인 전. 임시 비밀번호로 들어와 바로 바꿔야 사용으로 바뀜 (AD-4 A, AD-5 A)'),
    ('ACTIVE','사용','Active','정상 사용'),
    ('LOCKED','잠금','Locked','잠금 사유 필수 (CHECK, AD-4 A)'),
-   ('RETIRED','퇴사','Retired','역할·범위 회수, 세션 종료, 퇴사 + 3년 연락처 파기 (AD-7 A). 되돌리지 않고 재입사는 새 계정')),
+   ('RETIRED','퇴사','Retired','역할·범위 회수, 세션 종료, 퇴사 다음 날 연락처 파기 (AD-7 A, AD-27 A). 되돌리지 않고 재입사는 새 계정')),
  'LOCK_REASON_CD': vals(
    ('LOGIN_FAIL_EXCEEDED','인증 실패 초과','Login Failure Exceeded','연속 실패가 정책값에 닿아 자동 잠금 (5조 6항, AD-6 A). 본인 재설정(휴대폰 인증)으로 해제'),
    ('LONG_INACTIVE','장기 미사용','Long Inactive','마지막 로그인이 정책값보다 오래되어 매일 배치가 잠금 (AD-6 A). 부서장 확인 뒤 계정·권한 관리자가 해제'),
@@ -391,11 +395,12 @@ CODES = {
    ('LOGIN_FAIL_EXCEEDED','인증 실패 초과','Login Failure Exceeded','자동 잠금 (처리 관리자 NULL)'),
    ('LONG_INACTIVE','장기 미사용','Long Inactive','자동 잠금 (처리 관리자 NULL)'),
    ('PERMISSION_STRUCTURE_CHANGED','권한 체계 변경','Permission Structure Changed','역할 생성·중지, 역할-권한 추가·삭제'),
+   ('PERIODIC_REVIEW','정기 점검','Periodic Review','접근 권한 정기 점검에서 회수·변경 (AD-25 A, 4조 4항)'),
    ('OTHER','기타','Other','상세 사유 필수 (CHECK)')),
 }
 # 개인정보 보유 사유 (공통 컬럼, 렌더러가 붙임): 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값이고 관리자 블록에서 번호를 받는다 (결제와 같은 방식).
 CODES['PII_RETENTION_REASON_CD'] = vals(
-   ('ADMIN_RETIRED','관리자 퇴사 후 보유','Retained after Administrator Retirement','관리자 퇴사일부터 3년(정책값). 지나면 휴대폰·이메일 암호문·해시를 NULL (AD-7 A). 권한 변경 이력 보관 기간(5조 3항)과 같다'))
+   ('ADMIN_RETIRED','관리자 퇴사 후 보유','Retained after Administrator Retirement','관리자 퇴사일부터 정책값 기간(0일, AD-27 A). 퇴사 다음 날 일 배치가 휴대폰·이메일 암호문·해시를 NULL (AD-7 A). 이름·사번은 남긴다 (AD-28 A)'))
 # 이름이 같은 컬럼(SCOPE_TYPE_CD, REVOKE_REASON_CD)은 값 목록 하나를 함께 쓴다 (CODES 키가 컬럼 이름).
 CODE_PHASE = {}
 
@@ -411,7 +416,11 @@ POLICY = [
  ('ENDED_SESSION_RETENTION_PERIOD', '종료 세션 보관 기간', 'Ended Session Retention Period', '90', 'DAY', 'AD-15 A', '종료 뒤 이 기간이 지나면 세션 행 삭제'),
  ('REVOKED_GRANT_RETENTION_PERIOD', '회수·종료 부여 행 보관 기간', 'Revoked Grant Retention Period', '1', 'YEAR', 'AD-11 A, AD-14 A', '관리자-역할·담당 범위 행 삭제'),
  ('PERMISSION_HISTORY_RETENTION_PERIOD', '권한 변경 이력 보관 기간', 'Permission History Retention Period', '3', 'YEAR', 'AD-20 A, 5조 3항', '법정 최소 3년'),
- ('RETIRED_PII_RETENTION_PERIOD', '퇴사자 연락처 보유 기간', 'Retired Administrator Contact Retention Period', '3', 'YEAR', 'AD-7 A', '퇴사일 + 이 기간 뒤 연락처 파기'),
+ ('RETIRED_PII_RETENTION_PERIOD', '퇴사자 연락처 보유 기간', 'Retired Administrator Contact Retention Period', '0', 'DAY', 'AD-7 A, AD-27 A, 개인정보 보호법 21조 1항', '퇴사일 + 이 기간 뒤 일 배치가 연락처 파기 (0 = 퇴사 다음 날)'),
+ # 2026-12-06 법률 검토로 더함 (AD-24 A, AD-25 A). CODE_ID는 adm/cmm.py 늦은 블록(102821~)에서 받는다.
+ ('PASSWORD_MIN_LENGTH', '비밀번호 최소 길이', 'Password Minimum Length', '', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. [미정]'),
+ ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. [미정]'),
+ ('PERMISSION_REVIEW_CYCLE', '접근 권한 정기 점검 주기', 'Permission Review Cycle', '12', 'MONTH', 'AD-25 A, 4조 4항, 5조 1·2항', '권한 보유 현황 점검 간격 (법정 연 1회 이상, 12개월이 최대)'),
 ]
 
 CONFIRMED_GROUPS = set()
@@ -420,7 +429,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '8개 모두 후보. 다른 도메인이 `ADM_USER`로 FK를 걸고 있어, 이름을 바꾸면 6개 도메인과 WMS 정의서를 함께 고친다. 다른 도메인 정의서의 "관리자 도메인에서 확정" 문구는 그 도메인을 다시 열 때 고친다 (AD-21 A).', '테이블 8개'),
  ('정책값', '연속 인증 실패 허용 횟수, 비밀번호 만료 기간, 재사용 금지 수, 장기 미사용 잠금 기간, 세션 비활동 한도·절대 만료 시간은 값을 정하지 않았다 (질문의 5회·90일·30분은 예시). 출시 전 내부 관리계획으로 정한다 (CM-26 A).', '`ADMIN_POLICY`'),
- ('이름 파기', '관리자 이름도 퇴사 + 3년 뒤 파기할지는 내부 관리계획(인사 규정)으로 정한다 (AD-7 A [확인 필요]).', '`ADMIN_NM`'),
+ ('이름 파기 [닫힘]', '2026-12-06 법률 검토로 닫음: 이름·사번·로그인 ID는 다른 도메인 기록과 법정 기록이 가리키는 동안 처리 목적이 남아 계정 행과 함께 남긴다 (AD-28 A).', '`ADMIN_NM`'),
  ('1차 메뉴 목록', '권한 행(메뉴 × 동작)과 시드 역할 7개의 역할-권한 매핑 내용은 관리자 화면 설계 때 정한다 (AD-8 A, AD-12 A).', '`ADM_PERMISSION`, `ADM_ROLE_PERMISSION`'),
  ('SYS 넘김', '로그인·로그아웃·2차 인증 성공·실패는 SYS 접속기록(`SYS_PII_ACCESS_LOG`, 3년, SY-11 A·AD-23 A)의 업무 유형으로 남긴다(AD-18 A). 인증번호는 `SYS_VERIFICATION_CODE`의 목적 "관리자 로그인"(AD-16 A). 관리자 작업 로그는 `SYS_ADMIN_ACTION_LOG`(선행 6-3).', 'SYS 도메인'),
 ]
