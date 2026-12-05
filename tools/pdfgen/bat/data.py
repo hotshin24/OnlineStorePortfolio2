@@ -1,5 +1,5 @@
 # 배치(BAT) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 전에 하는 배치 최소 설계 (구현 전 점검 4번, 공통코드 → 관리자 → 시스템 → 배치 → 알림).
-# 근거: 선행결정 11(11-1 C 혼합, 11-2 A 공통 실행 이력, 잠금 테이블), 8(행위자), MY-7 A, MY-12 A, 배치 컬럼 검토 BT-1~BT-31 (2026-12-05, BT-25~BT-31은 2026-12-06 법률 검토). 테이블 이름은 후보다.
+# 근거: 선행결정 11(11-1 C 혼합, 11-2 A 공통 실행 이력, 잠금 테이블), 8(행위자), MY-7 A, MY-12 A, 배치 컬럼 검토 BT-1~BT-36 (2026-12-05, BT-25~BT-31은 2026-12-06 법률 검토, BT-32~BT-36은 같은 날 시스템·알림 넘김 작업). 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 import os, sys, importlib.util
@@ -80,7 +80,7 @@ table(t='BAT_JOB', ko='배치 작업', en='Batch Job',
    '월 정리 작업이 시작 일시 + 이 기간이 지난 실행 행을 지운다.'),
   yn('PII_PURGE_YN', '개인정보 파기 작업 여부', 'Personal Information Purge Job Yes or No', 'N',
      '개인정보를 지우거나 NULL로 만드는 작업이면 Y (BT-25 A, 개인정보 보호법 21조). 실행 이력 보관 기간(정책값 36개월, BT-26 A), 실패 즉시 알림(BT-27 A), 백업 복원 뒤 다시 파기(BT-28 A)가 이 값을 따른다. '
-     '시드 Y 9개: 회원 개인정보 파기, 회원 탈퇴 확정, 주문 요청 IP 지움, 주문 10년 삭제, 출고 없이 취소된 출고 요청 삭제, 관리자 세션·부여 행 정리, 퇴사 관리자 연락처 파기, 알림 발송 정리, 월 파티션 제거(로그·이력).'),
+     '시드 Y 10개: 회원 개인정보 파기, 회원 탈퇴 확정, 주문 요청 IP 지움, 주문 10년 삭제, 출고 없이 취소된 출고 요청 삭제, 관리자 세션·부여 행 정리, 퇴사 관리자 연락처 파기, 알림 발송 정리, 시스템 보관 기한 정리(분리 보관 포함, BT-32 A), 월 파티션 제거(로그·이력).'),
  ]),
  ('동시 실행 잠금 (앱 배치)', [
   ('LOCK_EXPIRES_AT', '배치 잠금 만료 일시', 'Batch Lock Expires At', TS, 'Y', '', 'CK (테이블 수준)',
@@ -262,10 +262,10 @@ _D, _M = 'DB_EVENT', 'APPLICATION'
 JOBS = [
  ('BATCH_MONITOR', '배치 감시', 'BAT', _M, '5분마다', 5, 3, 3, 'N', 0, None, None, 'BT-16 A'),
  ('BATCH_RUN_PURGE', '배치 실행 이력 정리', 'BAT', _D, '매월 1일 04:00', 44640, 30, 10, 'Y', 0, None, None, 'BT-23 A'),
- ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'BAT', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, None, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A'),
+ ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'BAT', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, None, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A, 시스템 SY-8 A·SY-23 A(시스템 로그 4개, 검색어 로그는 2차), BT-34 A'),
  ('CMM_CODE_DAILY_CHECK', '공통코드 매일 검증', 'CMM', _M, '매일 05:00', 1440, 30, 10, 'Y', 0, None, None, '공통코드 CM-8 A, CM-12 A, CM-14 A'),
  ('MBR_GRADE_BATCH', '회원 등급 월 산정', 'MBR', _D, '매월 1일 03:00', 44640, 120, 10, 'Y', 0, None, None, '회원결정 14-1~14-4'),
- ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B'),
+ ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B. 2차에 검색어 로그를 만들 때 회원 ID NULL 단계 추가 (시스템 SY-31 A, BT-35 A)'),
  ('MBR_PII_PURGE', '회원 개인정보 파기', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, None, '선행 7, 11, 회원 C-89·C-93·C-96'),
  ('PRD_PRICE_APPLY', '가격 행 반영·캐시 갱신', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-77 A, PC-285 A, PC-288 B, PC-290 A'),
  ('PRD_PRICE_APPROVAL_EXPIRY', '가격 결재 기한 경과 정리', 'PRD', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '상품 PC-63 A, PC-293 A'),
@@ -299,7 +299,11 @@ JOBS = [
  ('NTF_RESULT_INQUIRY', '알림 결과 조회', 'NTF', _M, '5분마다', 5, 5, 3, 'N', 0, None, None, '알림 NT-18 A, NT-28 A'),
  ('NTF_APPLY_RETRY', '알림 결과 업무 반영 다시 처리', 'NTF', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '알림 NT-19 A, NT-28 A'),
  ('NTF_PURGE', '알림 발송 보관 기한 정리', 'NTF', _D, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '알림 NT-23 A, NT-3 B, NT-28 A'),
+ # 2026-12-06 시스템·알림 넘김 작업 (BT-32~BT-36). 기존 작업 ID(테스트 데이터 실행 행이 가리킴)를 지키려고 끝에 더한다.
+ ('SYS_RETENTION_PURGE', '시스템 보관 기한 정리 (상태 이력, 인증번호, 분리 보관)', 'SYS', _D, '매일 04:55', 1440, 30, 10, 'Y', 0, None, None, '시스템 SY-3 A, SY-13 A, SY-19 A, BT-32 A'),
+ ('SYS_DAILY_CHECK', '시스템 매일 검증 (값 참조 대상, 재사용 금지 값, 다운로드 건수)', 'SYS', _M, '매일 05:50', 1440, 60, 10, 'Y', 0, None, None, '시스템 SY-1 B, SY-10 A, SY-14 A, BT-33 A'),
+ ('NTF_DEADLINE_MONITOR', '알림 법정 기한 감시 (광고 수신 처리 결과 통지)', 'NTF', _M, '매일 09:10', 1440, 10, 5, 'Y', 0, None, None, '알림 NT-36 A, BT-36 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
-PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'ADM_RETENTION_PURGE', 'ADM_RETIRED_PII_PURGE', 'NTF_PURGE']  # BT-25 A
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'ADM_RETENTION_PURGE', 'ADM_RETIRED_PII_PURGE', 'NTF_PURGE', 'SYS_RETENTION_PURGE']  # BT-25 A, BT-32 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
