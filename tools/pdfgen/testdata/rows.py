@@ -792,6 +792,11 @@ R['PRD_SALES_DAILY_STAT'] = [
 # 판매 상세 (PC-294 A~PC-297 A): 스타일 행의 판매 조건·캐시 값을 1:1 판매 상세 행으로 옮긴다. 행 버전은 판매 조건을 고친 횟수 (PC-296 A)
 _SALE_DETAIL = [c[0] for t in _pd.T if t['t'] == 'PRD_STYLE_SALE_DETAIL' for g, cs in t['cols'] for c in cs if c[0] not in ('STYLE_ID', 'ROW_VERSION_NO')]
 R['PRD_STYLE_SALE_DETAIL'] = [dict(STYLE_ID=i, **{k: r.pop(k) for k in _SALE_DETAIL if k in r}, ROW_VERSION_NO=0) for i, r in enumerate(R['PRD_STYLE'], 1)]
+# 최초 공개 일시 (PC-304 A): 공개 시작 배치가 첫 표시 버전을 커밋한 시각. 예시에서는 배치가 공개 일정 시각에 바로 커밋했다고 보고 스타일은 공개 시작, 컬러는 스타일·컬러 공개 시작 중 늦은 쪽
+for _r in R['PRD_STYLE']:
+    _r['FIRST_DISPLAYED_AT'] = _r.get('DISPLAY_START_AT') or _r.get('SALE_START_AT')
+for _r in R['PRD_STYLE_COLOR']:
+    _r['FIRST_DISPLAYED_AT'] = max(R['PRD_STYLE'][_r['STYLE_ID'] - 1]['FIRST_DISPLAYED_AT'], _r.get('DISPLAY_START_AT') or '')
 
 # ------------------------------------------------------------------ 주문
 R['ORD_CART'] = [

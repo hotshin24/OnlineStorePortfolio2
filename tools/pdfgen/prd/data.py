@@ -387,6 +387,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('SALE_START_AT','판매 시작 일시','Sale Start At',TS,'Y','','','발매일 예약 오픈 (상품 결정 28 B). 컬러별 예외 일정은 `PRD_STYLE_COLOR.SALE_START_AT`·`SALE_END_AT` (NULL이면 이 값, PC-126 A). 이 시각에 스케줄러가 판매 상태를 판매 준비 → 판매 중으로 바꾸고, 처음이면 `FIRST_SALE_STARTED_AT`을 기록한다 (컬럼 검토 PC-45 A).'),
   ('SALE_END_AT','판매 종료 일시','Sale End At',TS,'Y','','','지나도 판매 상태는 바꾸지 않는다. 구매 가능 여부는 기간으로 계산해 “판매 종료”로 표시하고, 상품 페이지·리뷰·검색은 유지한다 (PC-45 A).'),
   ('DISPLAY_START_AT','상품 페이지 공개 시작 일시','Product Page Display Start At',TS,'Y','','','발매 전 “Coming Soon” 공개. NULL이면 판매 시작 일시와 같다. 컬러별 공개 예외는 `PRD_STYLE_COLOR.DISPLAY_START_AT`·`DISPLAY_END_AT`·`DISPLAY_YN` (PC-127 A). 상세 URL 접근 제어 기준이고, 메뉴·기획전 편성은 전시 도메인 (PC-43 A).'),
+  ('FIRST_DISPLAYED_AT','최초 공개 일시','First Displayed At',TS,'Y','','','공개 시작 배치가 이 스타일의 모든 표시 유형 첫 버전 행(고시, 상세 문구, 상품명 등)을 커밋한 시각. 그 트랜잭션에서 커밋 시각으로 한 번만 쓰고 바꾸지 않는다. 고객 화면·예약·주문은 공개 일정(`DISPLAY_START_AT`)이 됐고 이 값이 NOT NULL일 때만 연다. 배치가 늦으면 실제 공개도 늦어진다. 예: 공개 예정 12-10 10:00, 배치 커밋 10:05이면 10:05까지 공개 전이고 첫 버전 시작도 10:05 (PC-304 A, PC-300 A의 "공개 시각"을 커밋 시각으로).'),
   yn('PC_EXPOSURE_YN','PC 노출 여부','PC Exposure Flag','Y','상품 결정 35 A(재선택). 가격·혜택은 모든 채널 공통.'),
   yn('MOBILE_WEB_EXPOSURE_YN','모바일 웹 노출 여부','Mobile Web Exposure Flag','Y',''),
   yn('APP_EXPOSURE_YN','앱 노출 여부','App Exposure Flag','Y',''),
@@ -537,6 +538,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   yn('DISPLAY_YN','컬러 공개 사용 여부','Color Display Flag','Y','N이면 이 컬러 옵션을 공개 일정과 상관없이 바로 숨긴다. 숨긴 동안 옵션이 보이지 않아 구매·예약도 할 수 없다. 기존 주문, 위시리스트, 리뷰의 컬러명은 그대로 보인다. '
      '예: 네이비 사진에 블랙 사진이 잘못 올라간 것을 발견하면 일정을 건드리지 않고 숨긴다. 숨김·복구는 판매 중지(`SUSPENDED`)와 다른 운영 행위라 상태 이력에 섞지 않는다 (PC-127 A).'),
   ('DISPLAY_START_AT','컬러 공개 시작 일시','Color Display Start At',TS,'Y','','','이 컬러 옵션과 컬러 사진을 보이기 시작하는 시각. NULL이면 스타일 공개 기준(`PRD_STYLE.DISPLAY_START_AT`)을 따른다. 사전 예약의 "예약 시작 ≥ 공개 시작" 비교는 이 값이 있으면 이 값으로 한다 (PC-61 A 보완, PC-127 A). 예: 네이비 티저 12-04 18시, 판매 12-05 10시.'),
+  ('FIRST_DISPLAYED_AT','컬러 최초 공개 일시','Color First Displayed At',TS,'Y','','','공개 시작 배치가 이 컬러의 첫 버전 행(대표 이미지, 컬러 표시명, 출고 예정 고지 등)과 출고 예정 고지 시작 일시를 커밋한 시각. 한 번만 쓰고 바꾸지 않는다. 컬러 옵션은 공개 일정(컬러 → 스타일)이 됐고 스타일과 이 값이 모두 NOT NULL일 때만 보이고 예약·주문할 수 있다. 판매 중인 스타일에 나중에 더한 컬러도 같다 (PC-304 A).'),
   ('DISPLAY_END_AT','컬러 공개 종료 일시','Color Display End At',TS,'Y','','','이 시각부터 옵션 선택 화면에서 내린다. NULL이면 내리지 않는다. 과거 주문의 컬러명은 계속 조회된다. 예: 크림은 12-31 판매 종료 뒤 01-02 00시에 내린다 (PC-127 A).'),
   sort_sn('컬러', 'Color'),
   ('COLOR_SWATCH_HEX_VAL','스타일별 컬러칩 HEX 값','Style-specific Color Swatch Hex Value','VARCHAR(7)','Y','','CK (`#` + 16진수 6자리)','이 스타일에서만 컬러 마스터 HEX(`PRD_COLOR.COLOR_HEX_VAL`)와 다르게 보여 줄 때 넣는다. 컬러 필터는 마스터 코드를 그대로 쓴다. '
@@ -554,7 +556,7 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('PREORDER_SUSPEND_REASON_CD','신규 예약 접수 중지 사유 코드','New Preorder Suspend Reason Code','VARCHAR(30)','Y','','CK (값 목록)','중지 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 일반 판매까지 막는 판매 중지(`SUSPENDED`)의 사유는 `SYS_STATUS_HIST` (PC-29 B, PC-130 A).'),
   ('SHIPMENT_EXPECTED_DT','출고 예정 시작 일자','Shipment Expected Start Date','DATE','Y','','','전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`)에 남긴다. 그 이력 행의 표시 시작은 `SHIPMENT_SCHEDULE_DISPLAY_START_AT`이다 (PC-131 A). 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B).'),
   ('SHIPMENT_EXPECTED_END_DT','출고 예정 마지막 일자','Shipment Expected End Date','DATE','Y','','','“12월 2주 차부터 순차 출고” 같은 범위 고지. NULL이거나 시작 일자와 같으면 하루 (PC-44 A).'),
-  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','지금 출고 예정 고지 시작 일시','Current Shipment Schedule Display Start At',TS,'Y','','','지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 출고 예정일은 공개 전에도 저장하고 이 값은 NULL로 둔다. 컬러가 처음 보이는 시각(스타일·컬러 공개 시작 중 늦은 쪽)에 공개 시작 배치가 그 시각(배치 실행 시각이 아님)으로 이 값과 표시 내용 이력 첫 행을 쓰고, 공개 뒤에 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A, PC-131 A의 "처음 넣을 때 기록"을 바꿈). '
+  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','지금 출고 예정 고지 시작 일시','Current Shipment Schedule Display Start At',TS,'Y','','','지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 출고 예정일은 공개 전에도 저장하고 이 값은 NULL로 둔다. 컬러 공개 일정이 되면 공개 시작 배치가 이 값, 표시 내용 이력 첫 행, 컬러 최초 공개 일시를 한 트랜잭션에서 커밋 시각으로 쓰고(PC-304 A로 PC-300 A의 "배치 실행 시각이 아닌 공개 시각"을 바꿈), 공개 뒤에 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A, PC-131 A의 "처음 넣을 때 기록"을 바꿈). '
    '바꿀 때는 한 트랜잭션에서 표시 내용 이력의 진행 중 행(시작 = 이 값)을 지금 시각으로 끝내고 새 범위의 행(시작 = 지금)을 넣은 뒤 이 값을 지금 시각으로 바꾼다. 이 값은 진행 중 이력 행의 시작과 같다 (PC-194 A). 출고 예정 시작 일자에 값이 있으면 NOT NULL (CHECK). '
    '예: 12-18~12-20을 12-01 10시부터 보이다 12-11 15시에 12-26~12-28로 바꾸면 이력에 "12-01 10:00 ~ 12-11 15:00"이 남는다 (PC-131 A).'),
  ]),
@@ -647,7 +649,7 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
    '바꾸면 이전 값을 `PRD_DISPLAY_CONTENT_HIST`(유형 `SHIPMENT_SCHEDULE`, `SKU_ID`에 이 SKU)에 남긴다. 주문은 고객이 고른 SKU의 일정(없으면 컬러 일정)을 약속 출고일로 복사하므로 상품 일정을 바꿔도 받은 예약의 약속은 바뀌지 않는다 (PC-142 A). '
    '예: 니트 네이비 M은 컬러 일정 12-18~12-20, 추가 생산분 L은 12-25~12-27.'),
   ('SHIPMENT_EXPECTED_END_DT','SKU 출고 예정 마지막 일자','SKU Shipment Expected End Date','DATE','Y','','','범위 고지. NULL이거나 시작 일자와 같으면 하루 (컬러 PC-44 A와 같음, PC-142 A).'),
-  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','SKU 지금 출고 예정 고지 시작 일시','SKU Current Shipment Schedule Display Start At',TS,'Y','','','이 SKU의 지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 컬러와 같이 공개 전에는 NULL이고 실제 공개 때 공개 시작 배치가, 공개 뒤에는 바꾼 트랜잭션이 기록한다 (PC-300 A). SKU 예외 일정을 지워 컬러 일정으로 돌아가면 같은 트랜잭션에서 SKU 진행 중 이력 행을 닫고 이 값을 NULL로 비운다 (PC-300 A). '
+  ('SHIPMENT_SCHEDULE_DISPLAY_START_AT','SKU 지금 출고 예정 고지 시작 일시','SKU Current Shipment Schedule Display Start At',TS,'Y','','','이 SKU의 지금 출고 예정 범위를 고객에게 보여 주기 시작한 시각. 컬러와 같이 공개 전에는 NULL이고 실제 공개 때 공개 시작 배치가 컬러 첫 버전과 같은 트랜잭션에서 커밋 시각으로(PC-304 A), 공개 뒤에는 바꾼 트랜잭션이 기록한다 (PC-300 A). SKU 예외 일정을 지워 컬러 일정으로 돌아가면 같은 트랜잭션에서 SKU 진행 중 이력 행을 닫고 이 값을 NULL로 비운다 (PC-300 A). '
    '바꿀 때 한 트랜잭션에서 표시 내용 이력의 진행 중 행을 지금으로 끝내고 새 범위의 행을 넣은 뒤 이 값을 지금으로 바꾼다. 이 값은 진행 중 이력 행의 시작과 같다 (컬러 PC-131 A와 같음, PC-142 A, PC-194 A). 예: L 12-25~12-27을 12-01 10시부터 보이다 12-10 15시에 12-28~12-30으로 바꾸면 이력에 "12-01 10:00 ~ 12-10 15:00".'),
  ]),
  ('가격 캐시', [
@@ -1214,7 +1216,7 @@ table(t='PRD_SEARCH_INDEX_OUTBOX', ko='상품 검색 색인 아웃박스', en='P
 # =========================================================== 8. 표시 기록·집계
 table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표시·광고 기록)', en='Product Display Content Version History',
  desc=('전자상거래법 6조·시행령 6조 1항 1호의 표시·광고 기록. 상세 문구, 고시, 철회 제한 고지, 대표 이미지, 출고 예정일, 기능성 표시, 상품명, 상세 이미지·영상, 실측표를 게시할 때마다 그 버전을 1행으로 남긴다 (상품 결정 44 B, PC-194 A로 "바꿀 때 이전 버전"에서 "게시를 시작할 때 지금 버전"으로 변경). '
-       '진행 중 버전은 종료 일시가 NULL이고, 내릴 때는 그 행의 종료·종료 사유·최소 보존 일시를 한 UPDATE로 채운다(PC-301 A). 처음 공개되는 스타일·컬러의 모든 유형 첫 버전 행은 공개 시작 배치가 공개 시각으로 쓰고(판매 시작 스케줄러 PC-45 A와 같은 방식), 공개 뒤 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A). 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). '
+       '진행 중 버전은 종료 일시가 NULL이고, 내릴 때는 그 행의 종료·종료 사유·최소 보존 일시를 한 UPDATE로 채운다(PC-301 A). 처음 공개되는 스타일·컬러의 모든 유형 첫 버전 행은 공개 시작 배치가 스타일·컬러 최초 공개 일시(`FIRST_DISPLAYED_AT`)와 한 트랜잭션에서 커밋 시각으로 쓰고(판매 시작 스케줄러 PC-45 A와 같은 방식), 고객 화면·예약·주문은 최초 공개 일시가 채워진 뒤에만 연다. 주문은 진행 중 고시 버전이 없으면 거부한다. 공개 뒤 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A, PC-304 A). 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). '
        '새 버전으로 바꿀 때는 스타일 행을 잠근 한 트랜잭션에서 ① 이전 행을 종료 일시 T·사유 `UNPUBLISHED`·최소 보존 일시(T + 6개월 이상, PC-301 A)로 한 UPDATE에서 닫고 ② 새 행을 시작 T로 넣은 뒤 ③ 이전 행의 사유를 `REPLACED`로 바꾸고 다음 버전에 새 행 ID를 넣는다. '
        '진행 중 1개 UK와 `REPLACED` ⇔ 다음 버전 CHECK·자기 FK를 함께 지키는 순서다(MySQL은 제약 검사를 커밋까지 미루지 않아 새 행을 먼저 넣거나 이전 행을 바로 `REPLACED`로 닫으면 막힌다). '
        '중간에 실패하면 전체를 되돌리고, ①의 임시 사유는 공용 변경 로그에 남기지 않고 최종 값만 남긴다 (PC-265 A). '
@@ -1250,7 +1252,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
    '이 버전을 종료할 때 목록의 미디어 행 최소 보존 일시(`FILE_RETAIN_UNTIL_AT`)를 이 행의 최소 보존 일시보다 늦게 늘린다 (PC-203 A, PC-179 A).'),
  ]),
  ('표시 기간', [
-  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','게시를 시작한 시각. 첫 버전 행은 대상(스타일·컬러)이 처음 고객에게 보이는 시각에 공개 시작 배치가 그 시각으로 쓴다(배치가 늦게 돌아도 시작은 공개 시각, PC-300 A). 출고 예정일 유형은 컬러·SKU 행의 지금 출고 예정 고지 시작 일시(`SHIPMENT_SCHEDULE_DISPLAY_START_AT`)와 같은 값 (PC-131 A, PC-142 A, PC-194 A).'),
+  ('DISPLAY_START_AT','이 버전 표시 시작 일시','Display Start At',TS,'N','','','게시를 시작한 시각. 첫 버전 행은 공개 일정이 된 대상(스타일·컬러)을 공개 시작 배치가 최초 공개 일시와 한 트랜잭션에서 커밋 시각으로 쓴다. 그 커밋 전에는 대상이 공개되지 않으므로 시작은 실제로 보이기 시작한 시각이다 (PC-300 A, PC-304 A). 출고 예정일 유형은 컬러·SKU 행의 지금 출고 예정 고지 시작 일시(`SHIPMENT_SCHEDULE_DISPLAY_START_AT`)와 같은 값 (PC-131 A, PC-142 A, PC-194 A).'),
   ('DISPLAY_END_AT','이 버전 표시 종료 일시','Display End At',TS,'Y','','','NULL = 지금 표시 중. 바꾸거나 내릴 때 채운다. 시작보다 늦다(CHECK, NULL이면 통과) (PC-194 A).'),
   ('DISPLAY_END_REASON_CD','표시 종료 사유 코드','Display End Reason Code','VARCHAR(30)','Y','','CK (값 목록)','종료 일시와 함께 값이 있다(CHECK). 교체인지, 내림·단종·예약 판매 종료로 공백이 생겼는지 구분한다 (PC-200 A). 교체 트랜잭션 안에서는 잠깐 `UNPUBLISHED`로 닫았다가 새 행을 넣은 뒤 `REPLACED`로 바꾼다 (PC-265 A).'),
   fk('REPLACED_BY_DISPLAY_CONTENT_HIST_ID','교체한 다음 버전 식별 번호','Replacing Display Content History Identifier','PRD_DISPLAY_CONTENT_HIST',null='Y',
@@ -1302,7 +1304,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
         '`DISPLAY_CONTENT_TYPE_CD = \'ITEM_NOTICE\'` ⇔ `ITEM_NOTICE_GROUP_CD` NOT NULL, 같은 조건 ⇔ `NOTICE_REGULATION_REVISION_DT` NOT NULL (PC-202 A)',
         '`DISPLAY_CONTENT_TYPE_CD IN (\'MAIN_IMAGE\', \'MEDIA_GALLERY\')` ⇔ `MEDIA_EVIDENCE_JSON` NOT NULL (PC-203 A)',
         '`CAPTURE_FILE_URL`과 `CAPTURE_FILE_SHA256_HASH`는 함께 NULL이거나 함께 NOT NULL (PC-207 A)',
-        '(`DISPLAY_END_AT` IS NULL AND `RETAIN_UNTIL_AT` IS NULL) OR (`DISPLAY_END_AT` IS NOT NULL AND `RETAIN_UNTIL_AT >= DISPLAY_END_AT + INTERVAL 6 MONTH`). 진행 중 행에는 보존 일시가 없고, 종료한 행에는 반드시 있다 (PC-204 A, PC-301 A로 종료 때 필수)'])
+        '(`DISPLAY_END_AT` IS NULL AND `RETAIN_UNTIL_AT` IS NULL) OR (`DISPLAY_END_AT` IS NOT NULL AND `RETAIN_UNTIL_AT` IS NOT NULL AND `RETAIN_UNTIL_AT >= DISPLAY_END_AT + INTERVAL 6 MONTH`). 진행 중 행에는 보존 일시가 없고, 종료한 행에는 반드시 있다. 종료 분기의 `IS NOT NULL`이 없으면 보존 일시 NULL이 UNKNOWN으로 통과한다 (PC-204 A, PC-301 A로 종료 때 필수, PC-303 A로 NULL 검사 보완)'])
 
 table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sales Statistics',
  desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). DB 배치(MySQL Event Scheduler)가 채운다 (MY-12 A).',
@@ -1448,7 +1450,7 @@ GROUP_NAME = {'END_CHANGE_TYPE_CD': 'PRICE_END_CHANGE_TYPE', 'END_CHANGE_REASON_
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
-UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_PRICE_HIST', 'ENDED_AT'), ('PRD_PRICE_HIST', 'SALE_PRICE_AMT'), ('PRD_PRICE_HIST', 'WITHDRAWN_AT'), ('PRD_PRICE_HIST', 'SUPERSEDED_BY_PRICE_HIST_ID'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'),  # PC-293 A: 철회 경로와 상관없이 복귀 행 함께 철회. PC-292 A: 특가 손 철회 때 복귀 행. PC-287 A: 정가 행 철회 검사. PC-286 A: 끝나지 않은 판매가 행 감시. PC-194 A: 승인 때 표시 내용 이력에 새 버전 행
+UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST_DISPLAYED_AT'), ('PRD_PRICE_HIST', 'ENDED_AT'), ('PRD_PRICE_HIST', 'SALE_PRICE_AMT'), ('PRD_PRICE_HIST', 'WITHDRAWN_AT'), ('PRD_PRICE_HIST', 'SUPERSEDED_BY_PRICE_HIST_ID'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'),  # PC-293 A: 철회 경로와 상관없이 복귀 행 함께 철회. PC-292 A: 특가 손 철회 때 복귀 행. PC-287 A: 정가 행 철회 검사. PC-286 A: 끝나지 않은 판매가 행 감시. PC-194 A: 승인 때 표시 내용 이력에 새 버전 행
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),  # PC-189 A: 연장 행을 결재 집계에
                     ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'), ('PRD_PRICE_CHANGE_REQUEST', 'WITHDRAWN_AT'),  # PC-185 A 결재 기한, PC-183 A 철회 복사
                     ('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY'),  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
