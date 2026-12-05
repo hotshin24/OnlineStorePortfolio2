@@ -28,13 +28,13 @@ table(t='WMS_WAREHOUSE', ko='창고', en='Warehouse',
       '송장의 보내는 곳과 회수 도착지 주소, 택배사 집화 고객 코드를 이 행에서 읽는다 (WC-2 A, WC-5 A). 예: 이천 출고 센터 `ICH01`, 부산 보관 센터 `BSN01`.',
  basis='재고 1-6 A, IC-351 B, IC-352 B, IC-368 A, IC-381 A, 배송 DC-66 A, WC-1 A~WC-6 A, WC-11 A, WC-12 A, 선행 4(마스터 논리 삭제)',
  pk='대리 PK `AUTO_INCREMENT`',
- delete='논리 삭제 (마스터, 선행 4). 현재고·출고 요청이 가리키는 창고는 지우지 않고 사용 여부 N으로 멈춘다(WC-6 A). 지우기 전 창고 코드를 `SYS_RESERVED_KEY`로 옮긴다 (WC-1 A)',
+ delete='논리 삭제 (마스터, 선행 4). 현재고·출고 요청이 가리키는 창고는 지우지 않고 사용 여부 N으로 멈춘다(WC-6 A). 지우기 전 창고 코드를 `SYS_RESERVED_KEY`(유형 `WAREHOUSE_CD`, 시스템 SY-14 A)로 옮긴다 (WC-1 A)',
  part='없음 (2행)', keep='-', ldel=True,
  cols=[
  ('식별', [
   ('WAREHOUSE_ID','창고 고유 식별 번호','Warehouse Unique Identifier',ID,'N','','PK',''),
   ('WAREHOUSE_CD','창고 코드','Warehouse Code','VARCHAR(10)','N','','UK, CK (형식)',
-   '업무에서 부르는 창고 코드. 영문 대문자 3자 + 숫자 2자 (CK `REGEXP_LIKE(WAREHOUSE_CD, \'^[A-Z]{3}[0-9]{2}$\')`). 로케이션 라벨의 앞부분이 된다. 재사용하지 않고, 지우기 전 `SYS_RESERVED_KEY`로 옮긴다 (WC-1 A, 선행 4). 예: `ICH01` 이천, `BSN01` 부산.'),
+   '업무에서 부르는 창고 코드. 영문 대문자 3자 + 숫자 2자 (CK `REGEXP_LIKE(WAREHOUSE_CD, \'^[A-Z]{3}[0-9]{2}$\')`). 로케이션 라벨의 앞부분이 된다. 재사용하지 않고, 지우기 전 `SYS_RESERVED_KEY`(유형 `WAREHOUSE_CD`, 시스템 SY-14 A)로 옮긴다 (WC-1 A, 선행 4). 예: `ICH01` 이천, `BSN01` 부산.'),
   ('WAREHOUSE_NM','창고 이름','Warehouse Name','VARCHAR(34)','N','','','관리자 화면에 보이는 이름. 예: 이천 출고 센터.'),
  ]),
  ('역할·사용', [
