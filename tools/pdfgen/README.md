@@ -42,6 +42,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 | `testdata/` | `gen.py <폴더>` 테스트 데이터 엑셀. `load.py`가 네 도메인 `data.py`(회원은 `cols/order.py` 순서)에서 컬럼을 읽고, 시나리오 값은 `rows.py` | `docs/테스트데이터/테스트데이터_{회원\|상품\|주문\|결제}.xlsx` |
 | `util/` | `pdf2txt.swift` PDF 텍스트 추출 (검증용)<br>`pg.swift` 쪽수 확인·쪽 PNG<br>`mysql.py` MySQL 변환 규칙(타입 `to_mysql_type`, `utf8mb4_bin` 판정 `binary_collation`, 64자 이름 줄임 `short_name`·`ABBR`, 한글 컬럼 판정 `korean_text`, DB 전환 MY-1~MY-14, MySQL 검사 `check_tables`·`check_all`: 렌더러 5개가 정의서를 만들 때 경고를 찍고, `python3 tools/pdfgen/util/mysql.py`는 6개 도메인을 한 번에 검사, 2026-12-04 도구-1 A)<br>`wkpdf.swift` WebKit PDF 출력 (파일 크기가 4초 멈추면 끝냄, 2026-12-04 도구-3 A)<br>`to_mysql.py` 한 번 쓴 변환기(2026-12-03, 단일 출처의 Oracle 타입·기본값·긴 이름을 바꿈. 다시 돌리지 않는다) | |
 | `dbms/` | `build.py <폴더>` DB 전환 결정 HTML (원문 `decision.txt`, 형식은 `scope/`와 같음) | `docs/pdf/결정/DB전환결정/DB전환결정_<번호>_제목.pdf` (번호 두 자리, `MY-01`) |
+| `impl/` | `build.py <폴더>` 구현 결정 HTML (원문 `decision.txt`, 형식은 `dbms/`와 같음, 2026-12-05 IM-9 A) | `docs/pdf/결정/구현결정/구현결정_<번호>_제목.pdf` (번호 두 자리, `IM-01`) |
 
 - 실행 순서가 중요하다. `cmm.py`가 만든 `code_ids.json`을 `cols/render.py`가 읽는다.
 - 코드 값을 추가하면 가상 CODE_ID가 밀릴 수 있다. 생성 후 `code_ids.json`을 이전 것과 비교한다.
