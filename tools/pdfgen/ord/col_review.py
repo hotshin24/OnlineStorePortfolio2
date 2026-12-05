@@ -3332,6 +3332,17 @@ C = [
  'A', ('재고가 이미 확정한 사건을 받는 쪽 값이라, 세 도메인을 한 번에 확정해야 어긋나지 않습니다.'),
  'A', '"a, a, a, a, a" (그룹 1: 1~5번)',
  ('`P1_UNCONFIRMED_VALS`를 비워 `OUT_OF_STOCK_CANCELED`·`OUT_OF_STOCK`·`QUALITY_ISSUE` 값 행을 확정 체크했다. 세 `P1_UNCONFIRMED_*`가 모두 비어 주문 1차 행 506개가 모두 확정. 결제 PYC-193 A, 배송 DC-179 A와 같은 답.')),
+('OC-338', '출고 확정 무효·배송 완료 되돌림의 주문 정정 유형 닫기 확인', '`ORD_ORDER_ITEM_STATUS_HIST` `STATUS_CORRECTION_TYPE_CD` `DISPATCH_VOIDED`·`ADMIN_ENTRY_ERROR` (배송 DC-185 A·DC-188 A)',
+ ('경위·질문 목록은 배송 DC-189(같은 질문 그룹 3번, reviewelio24 계정, 답 "a, a, a"). 무엇을 정하나: 배송 DC-185 A(무효 뒤 요청 다시 판정)와 DC-188 A(배송 완료를 직전 진행 상태로 되돌림)가 주문 상태 이력에 남길 정정 유형을 정합니다. 지금 값 `DISPATCH_VOIDED`(출고 → 출고 요청)와 `ADMIN_ENTRY_ERROR`(예: 배송 완료를 잘못 입력)로 충분한지 확인합니다. 예시: 관리자가 12-03 니트 2벌 운송장 W1을 실수로 배송 완료로 입력했다가 12-04에 되돌립니다. 주문 상품 상태 이력에 '
+  '배송 완료 → 출고 정정 행 1개가 생깁니다.'),
+ [
+  ('A', '닫음. 무효는 `DISPATCH_VOIDED`, 배송 완료 되돌림은 `ADMIN_ENTRY_ERROR`를 그대로 쓰고, `ADMIN_ENTRY_ERROR` 설명에 "배송 DC-188 A, 구매 확정 전만, 배송 완료 일시를 비움, 매일 검증이 배송 관리자 정정 이벤트와 대조"를 더함. 컬럼은 그대로', '값·컬럼 변경 없음. 1차 확정 값의 설명만 바뀜', '근거 운송장은 주문 행이 아니라 배송 정정 이벤트에서 찾음'),
+  ('B', '새 정정 유형 `WAYBILL_DELIVERY_REVERTED`를 더하고, 되돌림 근거 운송장(미수령 되돌림과 같은 컬럼)을 필수로 함', '주문 행만 보고 원인 운송장을 앎', '값 1개 추가, CHECK 변경. 1차 확정 행을 다시 엶'),
+  ('C', '정정 유형 대신 `OTHER` + 사유 설명', '변경 없음', '매일 검증이 대상을 가릴 수 없음'),
+ ],
+ 'A', ('관리자 입력 실수가 1차에서 배송 완료가 잘못 들어오는 유일한 경로이고, 그 값이 이미 그 목적으로 있습니다. 대조 기준은 배송 쪽 정정 이벤트(대상·조치·사유)에 남습니다.'),
+ 'A', '"a, a, a" (3번)',
+ ('`STATUS_CORRECTION_TYPE_CD` 값 `ADMIN_ENTRY_ERROR` 설명에 배송 DC-188 A 조건을 더함. 설명만 바뀌어 1차 확정 체크는 유지(결제 PYC-196 A, 재고 IC-493 A와 같은 기준). 값·컬럼·CHECK 그대로. `DISPATCH_VOIDED`는 고칠 것 없음.')),
 ]
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
