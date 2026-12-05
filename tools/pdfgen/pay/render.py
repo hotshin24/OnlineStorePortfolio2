@@ -64,6 +64,7 @@ def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 P1_CONFIRMED = True
 UNCONFIRMED_X = getattr(__import__('data'), 'UNCONFIRMED_X', set())
 UNCONFIRMED_VALS = getattr(__import__('data'), 'UNCONFIRMED_VALS', set())  # PYC-190 A
+UNCONFIRMED_COLS = getattr(__import__('data'), 'UNCONFIRMED_COLS', set())  # PYC-192 A
 def c1(t, ph): return tphase(t) == '1차' and ph.startswith('1차')
 def cf(on, t, ph): return c1(t, ph) if P1_CONFIRMED else on
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
@@ -191,7 +192,7 @@ for i, t in enumerate(T, 1):
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
         secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) and not (kind == 'b' and (t['t'], p) in UNCONFIRMED_COLS)) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
