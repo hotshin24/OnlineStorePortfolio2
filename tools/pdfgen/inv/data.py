@@ -696,7 +696,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
      desc='입고 차수 이동을 왜 했는지 (IC-426 A): 입고 지연, 검수 양품 부족, 앞선 확보 미충족(순서 때문에 함께 넘김, IC-213 A), 관리자 재배정. 유형이 입고 차수 이동이면 NOT NULL, 아니면 NULL (CK). '
           '요청 키 접두어는 원인 문서를 가리키는 역할로 그대로 두고(IC-229 A), 사유와 접두어가 맞는지(지연·관리자 재배정은 `PLAN_DELAY:`·`ADMIN:`, 검수 두 사유는 `WMS_INSPECT:`)는 애플리케이션이 지킨다. 1차 생성 (2차 사용).'),
   qty('INSPECTION_NORMAL_QTY_LEFT_AT_DECISION','배정 판단 당시 남은 검수 양품 수량','Inspection Normal Quantity Left at Decision',
-      '검수 트랜잭션에서 이 확보를 판단하기 직전에 남아 있던 양품 수량 (IC-427 A). 실물 전환과 검수 사유(검수 양품 부족, 앞선 확보 미충족)의 입고 차수 이동이면 NOT NULL (CK), 검수 양품 부족 키(`INSPECT_SHORT:`)의 공급 곤란 해제도 채운다(애플리케이션). 그 밖에는 NULL (CK). '
+      '검수 트랜잭션에서 이 확보를 판단하기 직전에 남아 있던 양품 수량 (IC-427 A). 실물 전환과 검수 사유(검수 양품 부족, 앞선 확보 미충족)의 입고 차수 이동이면 NOT NULL (CK), 검수 양품 부족 키(`INSPECT_SHORT:`)의 공급 곤란 해제도 NOT NULL (CK, IC-485 A). 그 밖에는 NULL (CK). '
       '실물 전환이면 수량 <= 이 값 (CK). 예: 양품 5장, 순서 C(2) → A(3) → B(1)이면 C 5, A 3, B 0. 1차부터 창고 이동 실물 전환과 검수 양품 부족 공급 곤란 해제에 쓰고, 입고 차수 이동은 2차 (IC-472 A).', d='', null='Y'),
   refn('BLOCKING_STOCK_COMMITMENT_ID','순서상 먼저 채우지 못한 앞선 확보 식별 번호','Blocking Prior Stock Commitment Identifier',
        desc='자기 수량은 채울 수 있었지만 앞선 확보를 다 채우지 못해 함께 다음 차수로 넘긴 행(IC-213 A)의 그 앞선 확보 (IC-428 A). 입고 차수 이동 사유가 앞선 확보 미충족이면 NOT NULL, 아니면 NULL (CK). 자기 확보와 다르다 (CK). '
@@ -735,14 +735,15 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
         '`(AFTER_STATUS_CD = \'CLOSED\') = (AFTER_REMAINING_COMMITTED_QTY = 0)` (종결 ⇔ 남은 0, IC-422 A)',
         '`REVERSED_WAYBILL_ID`·`REVERSED_SHIPMENT_REQUEST_ITEM_ID`는 함께 NULL이거나 함께 NOT NULL이고, 값이 있으면 유형이 `SHIPMENT_REVERSAL` (IC-423 A)',
         '`(STOCK_COMMITMENT_EVENT_TYPE_CD = \'INBOUND_PLAN_MOVE\') = (INBOUND_PLAN_MOVE_REASON_CD IS NOT NULL)` (IC-426 A)',
-        '유형이 `TO_ON_HAND`이거나 입고 차수 이동 사유가 `INSPECTION_SHORTFALL`·`PRIOR_COMMITMENT_BLOCKED`이면 `INSPECTION_NORMAL_QTY_LEFT_AT_DECISION` NOT NULL, 유형이 `TO_ON_HAND`·`INBOUND_PLAN_MOVE`·`RELEASE`가 아니면 NULL. 유형이 `TO_ON_HAND`이면 `EVENT_QTY <= INSPECTION_NORMAL_QTY_LEFT_AT_DECISION` (IC-427 A)',
+        '유형이 `TO_ON_HAND`이거나 입고 차수 이동 사유가 `INSPECTION_SHORTFALL`·`PRIOR_COMMITMENT_BLOCKED`이거나, 유형이 `RELEASE`이고 해제 사유가 `SUPPLY_UNAVAILABLE`이고 `EVENT_KEY_VAL LIKE \'INSPECT_SHORT:%\'`이면 '
+        '`INSPECTION_NORMAL_QTY_LEFT_AT_DECISION` NOT NULL (검수 양품 부족 해제 IC-485 A, 다른 해제는 NULL 허용), 유형이 `TO_ON_HAND`·`INBOUND_PLAN_MOVE`·`RELEASE`가 아니면 NULL. 유형이 `TO_ON_HAND`이면 `EVENT_QTY <= INSPECTION_NORMAL_QTY_LEFT_AT_DECISION` (IC-427 A)',
         '`(INBOUND_PLAN_MOVE_REASON_CD <=> \'PRIOR_COMMITMENT_BLOCKED\') = (BLOCKING_STOCK_COMMITMENT_ID IS NOT NULL)`, `BLOCKING_STOCK_COMMITMENT_ID <> STOCK_COMMITMENT_ID` (NULL이면 통과, IC-428 A)',
         '`(STOCK_COMMITMENT_EVENT_TYPE_CD = \'EARLY_ON_HAND\') = (GENERAL_ORDERABLE_QTY_BEFORE_EARLY_ALLOC IS NOT NULL)`, 값이 있으면 `EVENT_QTY <= GENERAL_ORDERABLE_QTY_BEFORE_EARLY_ALLOC` (IC-429 A)'])
 
 # =========================================================== 4. 입고 예정
 table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='Inbound Plan',
  desc='(판매 상품·사은품·운영자재 현재고 행 중 하나, 입고 차수)마다 1행 (6-1 A, IC-49 C). 대상 현재고 3개 중 정확히 하나를 채운다. 예약 판매 한도와 예정일 고지, 실물이 모자랄 때 기다릴 수 있는지를 판단하는 근거다 (6-2 A, 4-8 B). '
-      '창고 간 이동 1건도 도착 창고 행의 입고 예정(유형 창고 이동, 출발 현재고)으로 만든다: 출발 때 출발 창고 행에 창고 이동 출고, 도착 검수 때 도착 창고 행에 창고 이동 입고를 남기고, 이동 중 수량 = 출발 원장 합계 − 도착 원장 합계다 (IC-358 C). 1차에는 창고 이동 유형만 쓰고 생산 입고는 2차다 (IC-363 재확인 A). '
+      '창고 간 이동 1건도 도착 창고 행의 입고 예정(유형 창고 이동, 출발 현재고)으로 만든다: 출발 때 출발 창고 행에 창고 이동 출고, 도착 검수 때 도착 창고 행에 창고 이동 입고를 남기고, 이동 중 수량 = 출발 원장 합계 − 도착 원장 합계다 (IC-358 C). 차수 상태와 관계없이 기준 시각까지 출발한 모든 이동을 그 시각까지의 원장으로 세고 도착에는 분실 정리 행도 넣는다 (IC-484 A). 1차에는 창고 이동 유형만 쓰고 생산 입고는 2차다 (IC-363 재확인 A). '
       'SCM 발주가 확정되면 만들고, SCM 설계 전까지는 관리자가 직접 등록한다. 생산 입고 원장이 이 행을 가리켜 원가 경로가 이어진다 (T-5 A, 6-5 A). 예약 판매 확보와 입고 검수 누계는 판매 상품 행에만 쓴다 (CK). '
       '사은품·운영자재 행은 리오더 판정에서 오는 중인 물량을 빼는 데 쓴다 (IC-49 C). '
       '차수를 닫을 때(완료·취소) 원인을 종료 사유로, 미입고 잔량의 처분(취소·다음 차수로 이월·이동 중 분실)과 그 정리를 마친 시각을 따로 남긴다. 접수를 닫은 뒤 분실을 정리하는 창고 이동처럼 종료와 정리 시각이 다를 수 있다 (IC-435 A, IC-436 A).',
@@ -1956,6 +1957,7 @@ UNCONFIRMED_COLS = {  # 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 
                     ('INV_STOCK', 'STOCK_COMPOSITION_TYPE_CD'), ('INV_STOCK_LEDGER', 'STOCK_HOLD_ID'), ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD'), ('INV_STOCK_LEDGER', 'STOCK_EXCEPTION_ID'), ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'TRANSFER_INBOUND_PLAN_ID'), ('INV_STOCK', 'WAREHOUSE_ID'), ('INV_STOCK', 'LOCATION_ID')}  # IC-352 B 창고 FK, IC-353 재확인 A 대표 로케이션 (2026-12-02)  # IC-297 A: 보류 건 복합 FK로 바뀜 (2026-12-02). IC-129 B 수동 안전 재고 종료일, IC-199 A 입고 예정 컬럼 3개는 2026-11-29 사용자 확정 지시로 확정
 UNCONFIRMED_X = {('INV_STOCK', 'IC-458 A'), ('INV_SAFETY_STOCK_HIST', 'IC-460 A'),  # IC-458 A·IC-460 A (2026-12-05)
                  ('INV_STOCK_COMMITMENT_EVENT', 'IC-422 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-423 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-426 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-427 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-428 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-429 A'),  # IC-422~IC-429 (2026-12-05)
+                 ('INV_STOCK_COMMITMENT_EVENT', 'IC-485 A'),  # IC-485 A (2026-12-05)
                  ('INV_SAFETY_STOCK_HIST', 'IC-410 A'), ('INV_SAFETY_STOCK_HIST', 'IC-414 A'), ('INV_SAFETY_STOCK_HIST', 'IC-415 A'), ('INV_SAFETY_STOCK_HIST', 'IC-417 A'), ('INV_SAFETY_STOCK_HIST', 'IC-418 A'), ('INV_SAFETY_STOCK_HIST', 'IC-419 A'),  # IC-410~IC-419 (2026-12-05)
                  ('INV_STOCK_LEDGER', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'MySQL은 FK 컬럼을 앞에 둔'), ('INV_STOCK_LEDGER', 'IC-373 A'), ('INV_STOCK', 'IC-353 재확인 A'), ('INV_STOCK', 'IC-366 A'), ('INV_STOCK_LEDGER', 'IC-365 B'), ('INV_STOCK_LEDGER', 'IC-367 A'), ('INV_STOCK_LEDGER', 'IC-358 C'), ('INV_STOCK_LEDGER', 'IC-362 B'), ('INV_STOCK_COMMITMENT', 'IC-359 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-359 A')}  # 2026-12-02 창고 2곳으로 고친 확정 테이블의 인덱스·CHECK 행  # IC-281~IC-283 A·IC-288 B로 고친 CHECK·UK는 2026-11-29 IC-290 A로 확정
 # IC-240 A 확보 CK는 IC-248 A로, IC-129 B 현재고 CK는 2026-11-29 사용자 확정 지시로 확정했다
