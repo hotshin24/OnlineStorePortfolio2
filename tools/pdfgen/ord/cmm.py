@@ -21,6 +21,7 @@ for c in CODES:
 # 다른 도메인 그룹 재사용: 원래 번호 (값 목록이 같은지 검사)
 MBR_REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD_CD': 'ENTRANCE_ACCESS_METHOD', 'SALES_CHANNEL_CD': 'SALES_CHANNEL'}
 PRD_REUSE = {'TAXATION_TYPE_CD': 'TAXATION_TYPE', 'WITHDRAWAL_RESTRICTION_CD': 'WITHDRAWAL_RESTRICTION'}
+DLV_REUSE = {'DELIVERY_SERVICE_TYPE_CD': 'DELIVERY_SERVICE_TYPE'}  # OC-325 A: 배송 그룹 재사용 (배송 번호)
 # 주문 안 재사용: 같은 값 목록을 쓰는 다른 이름 컬럼
 ORD_SAME = {'BEFORE_REMOTE_AREA_CD': 'REMOTE_AREA_CD', 'AFTER_REMOTE_AREA_CD': 'REMOTE_AREA_CD',
             'PREVIOUS_STATUS_CD': 'ORDER_ITEM_STATUS_CD', 'NEW_STATUS_CD': 'ORDER_ITEM_STATUS_CD'}
@@ -30,8 +31,9 @@ PII_COL, PII_GROUP = 'PII_RETENTION_REASON_CD', 'PII_RETENTION_REASON'  # 회원
 for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in PRD_REUSE.items(): assert set(v[0] for v in CODES[c]) <= set(PRD[g]['codes']), (c, g)  # 청약철회 제한은 NONE을 NULL로 저장해 값 하나가 적다
 for c, g in ORD_SAME.items(): assert [v[0] for v in CODES[g]] == [v[0] for v in CODES[c]], (c, g)
-for c in REUSE: assert c in MBR_REUSE or c in PRD_REUSE or c in ORD_SAME, c
-G = [c for c in USES if c not in MBR_REUSE and c not in PRD_REUSE and c not in ORD_SAME and c != PII_COL]
+for c, g in DLV_REUSE.items(): assert list(DLV[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
+for c in REUSE: assert c in MBR_REUSE or c in PRD_REUSE or c in DLV_REUSE or c in ORD_SAME, c
+G = [c for c in USES if c not in MBR_REUSE and c not in PRD_REUSE and c not in DLV_REUSE and c not in ORD_SAME and c != PII_COL]
 NAME = {c: GROUP_NAME.get(c, c[:-3]) for c in G}
 _clash = set(NAME.values()) & (set(MBR) | set(PRD) | set(DLV))
 assert not _clash, _clash
@@ -55,12 +57,13 @@ for v in CODES[PII_COL]:
 COLMAP[PII_COL] = pii
 for col, gname in MBR_REUSE.items(): COLMAP[col] = dict(MBR[gname]['codes'])
 for col, gname in PRD_REUSE.items(): COLMAP[col] = {v[0]: PRD[gname]['codes'][v[0]] for v in CODES[col]}
+for col, gname in DLV_REUSE.items(): COLMAP[col] = dict(DLV[gname]['codes'])
 for col, src in ORD_SAME.items(): COLMAP[col] = dict(COLMAP[src])
 assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= g - 1)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= c - 1)
 assert not _og and not _oc, f'다른 도메인 번호가 주문 블록(그룹 {G0}~{g - 1}, 값 {C0}~{c - 1})과 겹침: 그룹 {_og}, 값 {_oc}'
 json.dump({'groups': GROUPS, 'pii_values': {'gid': MBR[PII_GROUP]['gid'], 'codes': pii}, 'col_codes': COLMAP,
-           'reuse': {**{c: f'{g} (회원 {MBR[g]["gid"]})' for c, g in MBR_REUSE.items()}, **{c: f'{g} (상품 {PRD[g]["gid"]})' for c, g in PRD_REUSE.items()}}},
+           'reuse': {**{c: f'{g} (회원 {MBR[g]["gid"]})' for c, g in MBR_REUSE.items()}, **{c: f'{g} (상품 {PRD[g]["gid"]})' for c, g in PRD_REUSE.items()}, **{c: f'{g} (배송 {DLV[g]["gid"]})' for c, g in DLV_REUSE.items()}}},
           open(os.path.join(OUT, 'code_ids_ord.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G), 'values', c - C0, 'gid', G0, g - 1, 'cid', C0, c - 1)

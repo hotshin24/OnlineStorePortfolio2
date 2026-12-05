@@ -2,7 +2,7 @@
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, CONFIRMED_GROUPS, CONFIRMED_TABLES, PHASE, PHASE_COL, UNCONFIRMED_COLS, UNCONFIRMED_VALS, P1_UNCONFIRMED_VALS
+from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, CONFIRMED_GROUPS, CONFIRMED_TABLES, PHASE, PHASE_COL, UNCONFIRMED_COLS, UNCONFIRMED_VALS, P1_UNCONFIRMED_VALS, P1_UNCONFIRMED_COLS, P1_UNCONFIRMED_X
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
 from mysql import check_tables as _mysql_check; _mysql_check('주문', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (2026-12-04 도구-1 A)
@@ -108,7 +108,7 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>주문 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-324 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-326 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">주문 도메인 결정 1-1~10-11과 컬럼 검토에서 나온 테이블 {len(T)}개다 (모두 <code>ORD_</code>). 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -170,16 +170,16 @@ for i, t in enumerate(T, 1):
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
-                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on2(t['t'], on) or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
+                 f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell((on2(t['t'], on) or c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t']))) and (t['t'], p) not in P1_UNCONFIRMED_COLS) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell((on2(t['t'], on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) or c1(t['t'], cphase(t['t'], p))) and (t['t'], p, v[0]) not in P1_UNCONFIRMED_VALS) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell((on2(t['t'], on and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) or c1(t['t'], cphase(t['t'], p))) and (t['t'], p, v[0]) not in P1_UNCONFIRMED_VALS and (t['t'], p) not in P1_UNCONFIRMED_COLS) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
-            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell(on2(t['t'], t['t'] in CONFIRMED_TABLES) or c1(t['t'], tphase(t['t']))) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
+            secs += f'<tr{" class=cf" if "[확인" in x else ""}><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ckcell((on2(t['t'], t['t'] in CONFIRMED_TABLES) or c1(t['t'], tphase(t['t']))) and not any(m in x for m in P1_UNCONFIRMED_X)) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>'
         secs += '</table>'
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
@@ -187,7 +187,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>주문 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-324 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-326 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('주문 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

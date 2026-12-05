@@ -559,6 +559,11 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
   amt('EXPECTED_POINT_AMT','적립 예정 금액','Expected Point Amount','결제 완료 때 원장에 "예정" 행을 만든다 (6-8 A).'),
  ]),
  ('공급·배송', [  # 시간 순 (OC-125 B, OC-127 A)
+  ('DELIVERY_SERVICE_TYPE_CD','배송 서비스 유형 코드','Delivery Service Type Code','VARCHAR(30)','N','\'STANDARD\'','CK (값 목록)',
+   '주문 때 고객이 고른 배송 서비스(일반 / 도착 보장). 같은 주문 안에서 상품마다 다를 수 있다 (OC-106 A). 배송 출고 요청이 이 값을 복사하고, 유형이 다르면 요청을 나눈다 (배송 DC-4 A, DC-23 A). '
+   '값 목록은 배송 그룹 `DELIVERY_SERVICE_TYPE`을 함께 쓰고, 약정 조건(주문 마감 시각, 약정 일수, 보상 방식)은 그 그룹의 `ATTR`에 있다. 1차 판매는 모두 일반이다 (OC-325 A).'),
+  ('GUARANTEED_ARRIVAL_DT','약정 도착 일자 (도착 보장)','Guaranteed Arrival Date','DATE','Y','','CK (테이블 수준)',
+   '도착 보장 주문 상품에 고객에게 약속한 도착 일자. 주문 때 그 당시 약정 조건으로 계산해 고정하고, 지연 보상의 근거다. 배송 출고 요청 `GUARANTEED_ARRIVAL_DT`가 이 값을 복사한다. 도착 보장이면 NOT NULL, 일반이면 NULL (CK, OC-325 A).'),
   ('INITIAL_PROMISED_SUPPLY_DT','최초 약정 공급 예정 일자 (예약 상품)','Initial Promised Supply Date','DATE','Y','','','예약 판매 상품만 (상품 PC-42 B).'),
   ('SUPPLY_ACTION_DUE_DT','공급 조치 기한 일자','Supply Action Due Date','DATE','Y','','IX','결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 `GIFT_SUPPLY_TERMS_CONFIRMED_AT`, OC-238 B). '
    '기한이 지났는데 다 출고되지 않은(주문 수량 − 취소 수량 − 출고 누계 > 0, 끝 상태 아님) 상품을 매일 찾고, 배송 출고 요청을 조인해 미출고 수량과 차단 사유를 함께 보인다. 출고 누계는 이 주문 상품을 가리키는 주문 원인 출고 요청 상품 `SHIPPED_QTY`의 합계이고 재발송 요청은 뺀다. 일부만 출고되어 `SHIPPED_AT`이 채워진 상품도 남은 수량이 있으면 찾는다 (OC-247 A, OC-257 A).'),
@@ -584,7 +589,8 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
        ' `IX_ORD_ORDER_ITEM_DETAIL_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID` (반품 때 쿠폰 복원, 행사별 정산, OC-152 A)'),
       '행 간 조건 (OC-153 A): 한 주문(`ORD_ORDER_ITEM.ORDER_ID`로 묶음)의 `CART_MEMBER_COUPON_ID`는 모두 같은 값이거나 NULL (애플리케이션 검사 + 매일 검증 배치)',
       'FK `FK_ORD_ORDER_ITEM_DETAIL_ORDER_ITEM_ID_ORDER_QTY` (`ORDER_ITEM_ID`, `ORDER_QTY`) → `ORD_ORDER_ITEM` UK3. 단일 FK(`ORDER_ITEM_ID`)와 따로 둔다. OC-232 B의 테이블 간 조건(사본 = 원본)을 DB가 대신 막는다 (OC-243 A)'],
- check=['`CANCELED_QTY + RETURNED_QTY <= ORDER_QTY` (1-6 A. 주문 수량 사본으로 이 행에서 막는다, OC-232 B)',
+ check=['배송 서비스 유형 (OC-325 A): `DELIVERY_SERVICE_TYPE_CD` = GUARANTEED_ARRIVAL이면 `GUARANTEED_ARRIVAL_DT` NOT NULL, = STANDARD이면 NULL',
+        '`CANCELED_QTY + RETURNED_QTY <= ORDER_QTY` (1-6 A. 주문 수량 사본으로 이 행에서 막는다, OC-232 B)',
         '상태와 수량 조합 (7-2 C, OC-244 A): `ORDER_ITEM_STATUS_CD` = CANCELED이면 `CANCELED_QTY = ORDER_QTY`, = RETURNED이면 `RETURNED_QTY > 0 AND CANCELED_QTY + RETURNED_QTY = ORDER_QTY`, 그 밖의 상태면 `CANCELED_QTY + RETURNED_QTY < ORDER_QTY`',
         '결제 전 상태 (OC-244 A): `ORDER_ITEM_STATUS_CD` IN (PAYMENT_PENDING, PAYMENT_EXPIRED, GIFT_ACCEPT_PENDING)이면 `CANCELED_QTY = 0 AND RETURNED_QTY = 0`',
         ('출처 ID와 할인액 짝 (5개: 상품 쿠폰, 장바구니 쿠폰, 프로모션, 결제 수단 행사, 임직원): `(ID IS NULL AND 금액 = 0) OR (ID IS NOT NULL AND 금액 > 0)`.'
@@ -1019,6 +1025,7 @@ CODES = {
  'ORDER_ENTRY_PATH_CD': vals(('CART','장바구니 주문','Cart',''),('BUY_NOW','바로 구매','Buy Now','장바구니를 거치지 않음 (2-9 A)')),
  'TAXATION_TYPE_CD': vals(('TAXABLE','과세','Taxable','상품 코드 그룹'),('TAX_EXEMPT','면세','Tax Exempt','')),
  'WITHDRAWAL_RESTRICTION_CD': vals(('VALUE_DECREASE_BY_USE','사용·착용으로 가치 감소','Value Decrease by Use','상품 코드 그룹. 제한 없음(`NONE`)은 NULL로 저장')),
+ 'DELIVERY_SERVICE_TYPE_CD': vals(('STANDARD','일반 배송','Standard',''),('GUARANTEED_ARRIVAL','도착 보장','Guaranteed Arrival','약정 도착 일자 필수. 조건은 배송 그룹 `ATTR1`~`ATTR3`(주문 마감 시각, 약정 일수, 보상 방식) (배송 DC-4 A, OC-325 A)')),
  'SUPPLY_DIFFICULTY_REASON_CD': vals(('OUT_OF_STOCK','재고 부족','Out of Stock','피킹 결품·실사 부족·입고 무산 (OC-324 A)'),('PRODUCTION_DELAY','생산 지연','Production Delay','예약 상품'),('QUALITY_ISSUE','품질 문제','Quality Issue','창고 이동 도착 검수에서 불량 판정으로 양품이 확보보다 적은 결품(`INSPECT_SHORT:`, 재고 IC-471 A, OC-324 A)'),('OTHER','기타','Other','')),
  'PURCHASE_CONFIRMATION_METHOD_CD': vals(('CUSTOMER','고객 확정','Customer',''),('AUTO','자동 확정','Automatic','배송 완료 + N일 (7-5 A)'),('ADMIN','관리자 확정','Admin','')),
  'STATUS_CHANGE_REASON_CD': vals(('ORDER_CREATED','주문 생성','Order Created','첫 행, NULL → 결제 대기 (OC-167 A, OC-168 A)'),('PAYMENT_APPROVED','결제 승인','Payment Approved','결제 ID 필수 (OC-167 A)'),('PAYMENT_TIMEOUT','결제 기한 경과','Payment Timeout','처리 계기 필수. 만료 배치면 배치 실행 ID 필수, 승인 직전 기한 확인이면 배치 실행 ID NULL (OC-194 A, OC-285 A)'),('PAYMENT_FAILED','결제 시도 상한 도달','Payment Attempt Limit Reached','같은 주문의 마지막 허용 시도(결제 시도 상한)가 최종 실패·만료로 끝나 만료. PG 승인 실패·결제창 이탈만으로는 만료하지 않는다 (OC-240 A, OC-246 A, OC-69 B 변경, 결제 PYC-33 A). 결제 ID(마지막 허용 시도) 필수'),
@@ -1044,7 +1051,7 @@ CODES = {
  'PII_RETENTION_REASON_CD': vals(('ORDER_TRANSACTION','거래 기록 5년','Order Transaction Record','전자상거래법 시행령 6조 1항 2·3호, 기산일 = 거래 종료일 (10-9 B)'),('MINOR_ORDER','미성년 주문','Minor Order','10-2 A 계산식'),('EXPIRED_ORDER','결제 만료 주문','Expired Order','정책값 일수 (3-5 A)')),
 }
 CODES['BEFORE_REMOTE_AREA_CD'] = CODES['AFTER_REMOTE_AREA_CD'] = CODES['REMOTE_AREA_CD']  # OC-201 B
-REUSE = {'BEFORE_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'AFTER_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'TAXATION_TYPE_CD': 'TAXATION_TYPE (상품)', 'WITHDRAWAL_RESTRICTION_CD': 'WITHDRAWAL_RESTRICTION (상품)'}
+REUSE = {'DELIVERY_SERVICE_TYPE_CD': 'DELIVERY_SERVICE_TYPE (배송)', 'BEFORE_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'AFTER_REMOTE_AREA_CD': 'REMOTE_AREA (주문 `REMOTE_AREA_CD`)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'TAXATION_TYPE_CD': 'TAXATION_TYPE (상품)', 'WITHDRAWAL_RESTRICTION_CD': 'WITHDRAWAL_RESTRICTION (상품)'}
 
 # OC-284 C: 업무 발생 일시 출처는 사유 코드 값 속성(ATTR)에 둔다. 정의서 값 설명 끝에 붙여 보인다.
 _SRC_EV = {'PAYMENT_APPROVED', 'PAYMENT_FAILED'}
@@ -1063,17 +1070,17 @@ UNCONFIRMED_COLS = {('ORD_ORDER', 'HOLD_RELEASE_REASON_CD'), ('ORD_ORDER', 'HOLD
 # 확정 그룹 컬럼에 나중에 더한 코드 값: 값 행의 확정 칸만 비운다 (OC-267 A)
 UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENEFIT')}
 # 1차 확정(`ord/render.py`의 `P1_CONFIRMED`) 뒤 뜻이 넓어지거나 바뀐 1차 코드 값: 1차 자동 체크보다 앞서 확정 칸을 비운다 (OC-322 A, OC-324 A)
+P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM_DETAIL', 'DELIVERY_SERVICE_TYPE_CD'), ('ORD_ORDER_ITEM_DETAIL', 'GUARANTEED_ARRIVAL_DT')}  # OC-325 A: 1차 확정 뒤 더한 컬럼(값 행 포함)
+P1_UNCONFIRMED_X = {'OC-325 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시)
 P1_UNCONFIRMED_VALS = {('ORD_ORDER_ITEM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'OUT_OF_STOCK_CANCELED'),
                        ('ORD_ORDER_ITEM_DETAIL', 'SUPPLY_DIFFICULTY_REASON_CD', 'OUT_OF_STOCK'), ('ORD_ORDER_ITEM_DETAIL', 'SUPPLY_DIFFICULTY_REASON_CD', 'QUALITY_ISSUE')}
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
- ('결정 단계 미정 사항', '답변 전 OC 질문은 없다 (2026-12-02 OC-1~OC-9, OC-11~OC-14, OC-238 답). 남은 확인: 같은 사람의 회원 주문과 비회원 주문을 1일 구매 한도에 합산할지 (OC-13 B, 회원 CI 해시 비교).', 'OC-13 B'),
  ('영업일 달력', '"3영업일" 계산용 영업일 달력 테이블(1-8 A)은 주문 도메인 테이블이 아니다. 시스템 도메인 `SYS_BUSINESS_CALENDAR`(이름 후보)에 둔다 (OC-2 A).', 'SYS'),
  ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, `PROMOTION_ID`(주문 부가 정보의 사은품, 주문 상품), 주문 상품 `PRODUCT_MEMBER_COUPON_ID`·`CART_MEMBER_COUPON_ID`·`PAYMENT_METHOD_PROMOTION_ID`, 주문 `DELIVERY_FEE_MEMBER_COUPON_ID`, 장바구니 `SELECTED_MEMBER_COUPON_ID`, 장바구니·주문 상품의 `EXHIBITION_ID`·`DISPLAY_CONTENT_ID`·`AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다. 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, PRM, DSP'),
  ('기획전·제휴처 소속', '기획전 테이블의 소속(DSP / PRM)은 전시·프로모션 도메인을 설계할 때 정한다 (OC-45 C). 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보 항목·보유 기간·원천징수(세무 확인)는 정산 도메인을 설계할 때 정한다 (OC-46 C).', 'DSP, PRM, SYS, STL'),
  ('회원 배송지 다시 열 때', '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 생성 컬럼(VIRTUAL)으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
- ('도착 보장 배송', '주문 상품(또는 주문 상품 상세, OC-231 A)에 배송 서비스 유형 코드(일반 / 도착 보장)를 둔다 (OC-106 A). 주문 상품 그룹을 검토할 때 컬럼으로 정하고, 택배사 도착 보장 약정과 지연 보상은 배송 도메인에서 정한다.', '`ORD_ORDER_ITEM`, 배송 `DLV`'),
  ('재입고 알림 신청 경로', '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),
  ('세트 할인 조건', '장바구니는 세트로 담았는지 기억하지 않는다 (OC-33 A). 함께 구매 할인을 "짝이 맞으면 자동 할인"으로 정한다는 전제다. 프로모션 도메인에서 "세트로 담아야 할인"으로 정하면 OC-33을 다시 연다.', '프로모션 PRM'),
  ('`SYS_PII_ARCHIVE` 주문 대상 FK', '탈퇴 회원 주문 개인정보를 옮길 때 주문을 가리키는 대상 FK가 필요하다 (10-11 A). 시스템 도메인에서 설계한다. '
