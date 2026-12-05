@@ -1,0 +1,81 @@
+# DDL 생성기 입력: 9개 단일 출처(6개 도메인, 공통코드, WMS, 관리자)를 읽어 1차 테이블 목록을 만든다 (구현 결정 IM-12 A, IM-14 A).
+# 회원은 단일 출처가 cols/data.py + cols/order.py라 어댑터로 읽는다(컬럼 순서는 order.py COL_GROUPS, 차수는 order.py PHASE).
+# 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 렌더러와 같은 정의를 여기에 다시 적는다(IM-14 A). 정의서 렌더러를 고치면 함께 고친다.
+import os, sys, importlib.util
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/pdfgen
+
+# (접두어, 폴더, Flyway 순서). 테이블 생성은 이 순서(FK 순서, IM-4 A), 앞 도메인을 가리키는 FK는 도메인 파일 끝, 뒤 도메인을 가리키는 FK는 마지막 파일.
+DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
+           ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv')]
+LATER = ('SYS_',)  # 아직 설계 중인 도메인: FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A)
+
+TS = 'DATETIME(6)'
+SYS = [
+ ('CREATED_BY_TYPE_CD', '생성 행위자 유형 코드', 'Created By Actor Type Code', 'VARCHAR(20)', 'N', '', 'CK (행위자 유형 6개)', 'MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
+ ('CREATED_BY', '생성 행위자 식별자', 'Created By Actor Identifier', 'VARCHAR(100)', 'N', '', '', '유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_AT', '행 생성 일시', 'Created At', TS, 'N', 'CURRENT_TIMESTAMP(6)', '', ''),
+ ('UPDATED_BY_TYPE_CD', '최종 수정 행위자 유형 코드', 'Updated By Actor Type Code', 'VARCHAR(20)', 'Y', '', 'CK (행위자 유형 6개)', '수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY', '최종 수정 행위자 식별자', 'Updated By Actor Identifier', 'VARCHAR(100)', 'Y', '', '', '수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_AT', '행 최종 수정 일시', 'Updated At', TS, 'Y', '', '', '수정 전에는 NULL (규칙 1).'),
+]
+DEL = [
+ ('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'Deleted By Actor Type Code', 'VARCHAR(20)', 'Y', '', 'CK (행위자 유형 6개)', '논리 삭제 테이블만 (선행 결정 4).'),
+ ('DELETED_BY', '삭제 행위자 식별자', 'Deleted By Actor Identifier', 'VARCHAR(100)', 'Y', '', '', ''),
+ ('DELETED_AT', '논리 삭제 일시', 'Deleted At', TS, 'Y', '', '', 'NULL이면 삭제되지 않은 행. 조회 시 DELETED_AT IS NULL.'),
+]
+PII = [
+ ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', 'VARCHAR(30)', 'Y', '', 'CK (값 목록)', 'CMM_CODE 보유 기간 코드 (선행 결정 7).'),
+ ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'Personal Information Retention Base Date', 'DATE', 'Y', '', '', '행의 법정 보유 사유에 따른 기산일. 이름은 후보.'),
+ ('PII_RETENTION_END_DT', '개인정보 파기 예정 일자', 'Personal Information Retention End Date', 'DATE', 'Y', '', '', '지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).'),
+ ('PII_PURGED_AT', '개인정보 파기 완료 일시', 'Personal Information Purged At', TS, 'Y', '', '', ''),
+]
+ACTOR_TYPES = ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')
+
+
+def _load(folder, f='data.py'):
+    p = os.path.join(HERE, folder)
+    for k in ('data', 'order', 'cmm'): sys.modules.pop(k, None)
+    sys.path.insert(0, p)
+    spec = importlib.util.spec_from_file_location(f'ddl_{folder}_{f[:-3]}', os.path.join(p, f))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    sys.path.pop(0)
+    return m
+
+
+def biz_cols(t):
+    out = []
+    for g in t['cols']:
+        if isinstance(g, tuple) and len(g) == 2 and isinstance(g[1], list): out += [c for c in g[1] if isinstance(c, tuple)]
+        elif isinstance(g, tuple): out.append(g)
+    return out
+
+
+def load_all():
+    """[(접두어, 폴더, 모듈, [1차 테이블 dict (cols는 업무 컬럼 튜플 목록, sys는 공통 컬럼 튜플 목록)])]"""
+    res = []
+    for pre, folder in DOMAINS:
+        m = _load(folder)
+        if folder == 'cols':
+            o = _load('cols', 'order.py'); ph, tg = o.PHASE, o.TABLE_GROUPS
+        else:
+            ph, tg = m.PHASE, getattr(m, 'TABLE_GROUPS', None)
+        order = [x for g, ns in tg for x in ns] if tg else [t['t'] for t in m.T]
+        by = {t['t']: t for t in m.T}
+        ts = []
+        for name in order:
+            if not str(ph.get(name, '2차')).startswith('1차'): continue
+            t = dict(by[name])
+            cs = biz_cols(t)
+            if folder == 'cols':  # 회원 컬럼 순서는 order.py
+                names = [n for g, ns in o.COL_GROUPS[name] for n in ns]
+                cb = {c[0]: c for c in cs}
+                assert sorted(names) == sorted(cb), (name, set(names) ^ set(cb))
+                cs = [cb[n] for n in names]
+            t['biz'] = cs
+            pii = [c[:6] + ('',) + c[7:] if folder == 'cols' and c[0] == 'PII_RETENTION_REASON_CD' else c for c in PII]  # 회원 정의서는 보유 사유 CK 없음 (cols/render.py)
+            t['sys'] = (pii if t.get('pii') else []) + SYS + (DEL if t.get('ldel') else [])
+            t['dom'] = pre
+            ts.append(t)
+        res.append((pre, folder, m, ts))
+    return res
