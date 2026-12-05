@@ -892,7 +892,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
         '`TARGET_STYLE_CNT <= TARGET_PRICE_ROW_CNT`. 요청 완료면 `TARGET_STYLE_CNT >= 1` (PC-83 A)',
         '`APPROVED_BY_ADMIN_ID <> REQUESTED_BY_ADMIN_ID` (자기 결재 금지)',
         '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL (PC-57-1 A, PC-63 A)', '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
-        '`PRICE_WITHDRAWAL_REASON_CD <> \'DISCOUNT_BASIS_AUTO_WITHDRAWN\'` (요청 단위 철회는 사람이 한다. 자동 철회는 가격 이력 행에만, PC-279 A)'],
+        '`PRICE_WITHDRAWAL_REASON_CD NOT IN (\'DISCOUNT_BASIS_AUTO_WITHDRAWN\', \'APPLY_PERIOD_EXPIRED\')` (요청 단위 철회는 사람이 한다. 자동 철회는 가격 이력 행에만, PC-279 A, 적용 기간 경과 자동 철회 PC-290 A)'],
  idx=['UK `UK_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_NO`', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_APPROVAL_STATUS_CD` (결재 대기 목록)', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_STATUS_CD` (작성 중 목록)', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_ID`, `IX_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_ID`, `IX_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_ID` (FK)'])
 
 table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추가 금액, 예약 포함)', en='Product Price History (List, Sale and SKU Extra Price, Including Reservations)',
@@ -900,7 +900,8 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
  '컬러 판매가 행의 컬러는 같은 스타일 소속이어야 해 복합 FK로 막고, SKU 추가 금액 행의 스타일은 서버가 SKU에서 찾아 넣는다. 스타일·컬러·SKU 현재가 캐시를 바꿀 때는 근거 행의 대상·행 종류·금액을 함께 대조한다 (PC-266 A). '
  '할인율은 정가와 판매가가 함께 정하므로, 정가 행 요청도 새 정가 구간에 걸치는 판매가 행의 할인율로 한도를 검사하고, 결재가 필요한 요청은 승인 트랜잭션에서 할인율을 다시 계산한다 (PC-267 A, PC-268 A). '
  '반영 때도 스케줄러가 스타일 행을 잠근 뒤, 적용 시작이 지난 미반영 행을 시작 순서대로 앞쪽에서 처리하고, 이 트랜잭션 반영 직후 유효할 정가·판매가 조합으로 판매가 행마다 할인율을 계산한다. 결재받은 스타일은 요청의 스타일별 결재 근거보다 크면, 결재가 없던 스타일은 한도를 넘으면 이번에 반영할 행 중 원인 행(판매가 행 또는 정가 행)을 반영하지 않고 철회한다(사유 `DISCOUNT_BASIS_AUTO_WITHDRAWN`, 철회 관리자 NULL, PC-279 A). 철회한 판매가 행과 같은 저장의 복귀 행도 함께 철회하고, 지금 유효한 가격은 그대로 두며, MD에게 알려 새 요청으로 다시 하게 한다. 예: 정가 116,000원 → 100,000원 예약이 철회된 채 42%로 결재받은 판매가 58,000원의 시작 시각이 오면 50%라 반영하지 않는다 (PC-276 A). '
- '스케줄러는 할인율 판정보다 먼저 반영 직후 유효할 조합이 판매가 ≤ 정가인지 확인하고, 어기면 원인 행(판매가 행이면 그 행과 같은 저장의 복귀 행, 정가 행이면 그 정가 행)을 같은 사유 `DISCOUNT_BASIS_AUTO_WITHDRAWN`(철회 관리자 NULL)으로 철회하고 기존 가격을 그대로 두며 MD에게 알린다. 통과한 조합에만 할인율 판정을 한다. 예: 정가 100,000원 인상 요청이 반려된 뒤 12-12 판매가 90,000원 행의 시각이 오면 정가 80,000원을 넘어 철회한다 (PC-288 B). '
+ '스케줄러는 가격을 계산하기 전에 먼저 반영 전(`APPLIED_AT` NULL, 미철회)이고 적용 종료 일시가 이번 처리 시각 이하인 판매가 행(스타일 전체·컬러)을 사유 `APPLY_PERIOD_EXPIRED`(철회 관리자 NULL)로 철회하고, 같은 저장의 복귀 행도 연결된 특가가 반영된 적이 없으면 같은 사유로 철회한다. 지금 유효한 가격은 그대로 두고 MD에게 알린 뒤 남은 미반영 행만 처리한다. 예: 배치가 12-11부터 멈췄다가 12-15에 돌면 12-12~12-14 특가 70,000원과 12-14 복귀 행을 모두 철회하고 100,000원을 유지한다 (PC-290 A). '
+ '그다음 할인율 판정보다 먼저 반영 직후 유효할 조합이 판매가 ≤ 정가인지 확인하고, 어기면 원인 행(판매가 행이면 그 행과 같은 저장의 복귀 행, 정가 행이면 그 정가 행)을 같은 사유 `DISCOUNT_BASIS_AUTO_WITHDRAWN`(철회 관리자 NULL)으로 철회하고 기존 가격을 그대로 두며 MD에게 알린다. 통과한 조합에만 할인율 판정을 한다. 예: 정가 100,000원 인상 요청이 반려된 뒤 12-12 판매가 90,000원 행의 시각이 오면 정가 80,000원을 넘어 철회한다 (PC-288 B). '
  '다시 계산한 할인율이 그 행이 끝내는 지금 판매가 행의 할인율(반영 직후 정가 기준)보다 작거나 같으면(복귀 행 등 할인을 줄이는 행) 한도·결재 근거를 넘어도 철회하지 않고 반영한다. 예: 정가 100,000원·한도 30%에서 결재 없이 건 특가 70,000원(12-14 종료, 90,000원 복귀)이 12-12 정가 150,000원(결재) 뒤 12-14에 40%라도 지금 53.33%보다 작아 복귀한다 (PC-285 A).',
  basis='8 B, 32 B, 44 B, 컬럼 검토 PC-47~PC-53', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='삭제하지 않음 (원장). 시작 전 예약은 취소 일시로 표시', part='없음', keep='삭제하지 않음 (컬럼 검토 PC-16 A)', ldel=False,
  cols=[
@@ -967,7 +968,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
         '`PRICE_CHANGE_REASON_CD = \'MARKDOWN\'`이면 `MARKDOWN_ROUND_SN >= 1` (PC-37 B)',
         '`PRICE_CHANGE_REASON_CD = \'CORRECTION\'` ⇔ `CORRECTED_PRICE_HIST_ID` NOT NULL, `PRICE_CHANGE_REASON_CD = \'RESTORE\'` ⇔ `PREVIOUS_PRICE_HIST_ID` NOT NULL (PC-51 B)',
         '`EXTENDED_SALE_PRICE_HIST_ID`와 `REPLACED_RESTORE_PRICE_HIST_ID`는 함께 NULL이거나 함께 NOT NULL이고, NOT NULL이면 `PRICE_CHANGE_REASON_CD = \'RESTORE\'` (스타일 전체 특가 연장 복귀 행, PC-281 A)',
-        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED` 또는 `DISCOUNT_BASIS_AUTO_WITHDRAWN`(배치 자동 철회)일 때 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖의 사유(`DISCOUNT_BASIS_CHANGED` MD 수동 철회 포함)는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A, PC-279 A, 한 문장으로 PC-284 A)',
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`, `DISCOUNT_BASIS_AUTO_WITHDRAWN`(배치 자동 철회), `APPLY_PERIOD_EXPIRED`(적용 기간 경과 자동 철회, PC-290 A)일 때 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖의 사유(`DISCOUNT_BASIS_CHANGED` MD 수동 철회 포함)는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A, PC-279 A, 한 문장으로 PC-284 A)',
         '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
         '`PRICE_WITHDRAWAL_REASON_CD = \'SUPERSEDED\'` ⇔ `SUPERSEDED_BY_PRICE_HIST_ID` NOT NULL (PC-58 A)',
         '`APPLIED_AT`과 `WITHDRAWN_AT`은 동시에 NOT NULL일 수 없다 (반영된 행은 철회 불가)',
@@ -1051,7 +1052,7 @@ table(t='PRD_PRICE_END_CHANGE', ko='가격 종료 변경 (컬러 특가 연장·
         '`END_CHANGE_STATUS_CD = \'APPLIED\'` ⇔ `APPLIED_AT` NOT NULL, `END_CHANGE_STATUS_CD = \'NOT_APPLIED\'` ⇔ `APPLY_FAILED_AT` NOT NULL, `END_CHANGE_STATUS_CD = \'WITHDRAWN\'` ⇔ `WITHDRAWN_AT` NOT NULL (PC-182 A, PC-183 A)',
         '`APPLY_FAILED_AT`과 `APPLY_FAILURE_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-182 A)',
         '`APPLY_FAILURE_REASON_CD` IS NULL OR `APPLY_FAILURE_REASON_CD <> \'BASE_CHANGED\'`이면 `OBSERVED_APPLY_END_AT`, `OBSERVED_END_CHANGE_REQUEST_ID` 모두 NULL (PC-184 A)',
-        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL. `PRICE_WITHDRAWAL_REASON_CD NOT IN (\'SUPERSEDED\', \'DISCOUNT_EXTENDED\', \'DISCOUNT_BASIS_AUTO_WITHDRAWN\')` (자동 철회 값은 PC-279 A, 종료 변경 행은 반영하지 않음 상태로 끝낸다). `PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL (PC-183 A)'],
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL. `PRICE_WITHDRAWAL_REASON_CD NOT IN (\'SUPERSEDED\', \'DISCOUNT_EXTENDED\', \'DISCOUNT_BASIS_AUTO_WITHDRAWN\', \'APPLY_PERIOD_EXPIRED\')` (자동 철회 값은 PC-279 A·PC-290 A, 종료 변경 행은 반영하지 않음 상태로 끝낸다). `PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL (PC-183 A)'],
  idx=['UK `UK_PRD_PRICE_END_CHANGE_PRICE_CHANGE_REQUEST_ID_PRICE_HIST_ID` (한 요청 안에서 같은 행을 두 번 바꾸지 않음)',
       'IX `IX_PRD_PRICE_END_CHANGE_PRICE_HIST_ID` (FK, 대상 행의 종료 변경 이력 조회)',
       'IX `IX_PRD_PRICE_END_CHANGE_END_CHANGE_STATUS_CD` (반영하지 않은 행 목록, PC-182 A)',
@@ -1359,7 +1360,8 @@ CODES = {
  'STYLE_OPERATION_TYPE_CD': vals(('CORE','상시','Core','시즌을 넘어 계속 판매. 시즌마다 캐리오버 새 스타일 (상품 결정 23 C)'),('SEASONAL','시즌','Seasonal','한 시즌 판매'),('LIMITED','한정','Limited','수량·기간 한정'),('COLLABORATION','협업','Collaboration','다른 브랜드·작가와 협업')),
  'PRICE_CHANGE_APPROVAL_STATUS_CD': vals(('NOT_REQUIRED','결재 불필요','Not Required','한도 안의 변경. 바로 예약 효력'),('PENDING','결재 대기','Pending','스케줄러가 반영하지 않음'),('APPROVED','승인','Approved',''),('REJECTED','반려','Rejected','미반영 행 모두 철회 (PC-63 A)'),('EXPIRED','결재 기한 경과','Expired','결재 대기 중 적용 시작이 지남. 배치가 처리 (PC-63 A)')),
  'PRICE_WITHDRAWAL_REASON_CD': vals(('INPUT_ERROR','입력 오류','Input Error','적용 전에 오입력 발견'),('PLAN_CHANGED','계획 변경','Plan Changed',''),('DISCOUNT_EXTENDED','할인 연장','Discount Extended','복귀 행만 철회'),('SUPERSEDED','다른 변경으로 대체','Superseded','`SUPERSEDED_BY_PRICE_HIST_ID` 필수 (PC-58 A)'),('APPROVAL_REJECTED','결재 반려','Approval Rejected','가격 변경 요청 반려 때 자동 (PC-63 A)'),('APPROVAL_EXPIRED','결재 기한 경과','Approval Expired','배치 처리, 철회 관리자 NULL (PC-63 A)'),
- ('DISCOUNT_BASIS_CHANGED','할인 근거 변경','Discount Basis Changed','결재 대기 중 정가 예약이 바뀌어 승인 때 다시 계산한 할인율이 스타일별 결재 근거보다 커 MD가 철회. 철회 관리자 필수 (PC-267 A, PC-275 A, PC-279 A)'),('DISCOUNT_BASIS_AUTO_WITHDRAWN','할인 근거 변경 자동 철회','Discount Basis Changed Auto Withdrawn','반영 때 스케줄러가 다시 계산해 결재 근거·한도를 넘은 원인 행, 또는 반영 직후 판매가가 정가를 넘는 원인 행을 자동 철회. 가격 이력 행에만, 철회 관리자 NULL (PC-276 A, PC-279 A, PC-288 B)'),('OTHER','기타','Other','상세 사유 필수')),
+ ('DISCOUNT_BASIS_CHANGED','할인 근거 변경','Discount Basis Changed','결재 대기 중 정가 예약이 바뀌어 승인 때 다시 계산한 할인율이 스타일별 결재 근거보다 커 MD가 철회. 철회 관리자 필수 (PC-267 A, PC-275 A, PC-279 A)'),('DISCOUNT_BASIS_AUTO_WITHDRAWN','할인 근거 변경 자동 철회','Discount Basis Changed Auto Withdrawn','반영 때 스케줄러가 다시 계산해 결재 근거·한도를 넘은 원인 행, 또는 반영 직후 판매가가 정가를 넘는 원인 행을 자동 철회. 가격 이력 행에만, 철회 관리자 NULL (PC-276 A, PC-279 A, PC-288 B)'),
+ ('APPLY_PERIOD_EXPIRED','적용 기간 경과 자동 철회','Apply Period Expired Auto Withdrawn','반영 전에 적용 종료 일시가 지난 판매가 행과, 연결된 특가가 반영된 적 없는 같은 저장의 복귀 행을 스케줄러가 자동 철회 (배치 지연 등). 가격 이력 행에만, 철회 관리자 NULL (PC-290 A)'),('OTHER','기타','Other','상세 사유 필수')),
  'PRICE_ROW_TYPE_CD': vals(('LIST_PRICE','정가 행','List Price Row','`LIST_PRICE_AMT`만, 종료 일시 없음'),('SALE_PRICE','판매가 행','Sale Price Row','`SALE_PRICE_AMT`만. 마크다운·복귀는 이 행'),('SKU_EXTRA_PRICE','SKU 추가 금액 행','SKU Extra Price Row','`SKU_ID`, `EXTRA_PRICE_AMT`만')),
  'PRICE_CHANGE_REQUEST_STATUS_CD': vals(('DRAFT','작성 중','Draft','가격 행은 반영·겹침 검사·캐시에서 제외'),('REQUESTED','요청 완료','Requested','겹침 검사·결재 필요 여부 계산 완료. 결재 상태로 다음 단계 판단')),
  'END_CHANGE_TYPE_CD': vals(('SET_END','처음 종료 정하기','Set End','종료 없이 시작한 특가에 종료를 정함'),('EXTEND','연장','Extend','할인 한도 검사 대상'),('SHORTEN','앞당기기','Shorten','')),  # PC-187 A, 생성 컬럼
@@ -1439,8 +1441,9 @@ CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상�
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CHANGE'),
                     ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_CHANGED'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_CHANGED'),
-                    ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN')}  # PC-267 A  # 확정 테이블에 나중에 더한 코드 값: 그 값 행만 확정 칸을 비움 (PC-165 A)
-UNCONFIRMED_X = ['PC-165 A', 'PC-266 A', 'PC-279 A', 'PC-281 A', 'PC-284 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
+                    ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'),
+                   ('PRD_PRICE_HIST', 'PRICE_WITHDRAWAL_REASON_CD', 'APPLY_PERIOD_EXPIRED'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_WITHDRAWAL_REASON_CD', 'APPLY_PERIOD_EXPIRED')}  # PC-267 A  # 확정 테이블에 나중에 더한 코드 값: 그 값 행만 확정 칸을 비움 (PC-165 A)
+UNCONFIRMED_X = ['PC-165 A', 'PC-266 A', 'PC-279 A', 'PC-281 A', 'PC-284 A', 'PC-290 A']  # 확정 테이블에 나중에 더한 CHECK·인덱스 행 (행 문구에 든 표시)
 
 # 관리 분류 기준 데이터 (Flyway 시드). PC-87 A(정의서에 기준 데이터로 둠), PC-88 A(코드 = 영문 단어 대문자 snake_case, 10자 이내),
 # PC-89 A(대분류 7개), PC-90 A(의류 중·소분류), PC-91 A(신발·가방·패션잡화 중·소분류). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다.
