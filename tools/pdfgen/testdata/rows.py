@@ -792,11 +792,20 @@ R['PRD_SALES_DAILY_STAT'] = [
 # 판매 상세 (PC-294 A~PC-297 A): 스타일 행의 판매 조건·캐시 값을 1:1 판매 상세 행으로 옮긴다. 행 버전은 판매 조건을 고친 횟수 (PC-296 A)
 _SALE_DETAIL = [c[0] for t in _pd.T if t['t'] == 'PRD_STYLE_SALE_DETAIL' for g, cs in t['cols'] for c in cs if c[0] not in ('STYLE_ID', 'ROW_VERSION_NO')]
 R['PRD_STYLE_SALE_DETAIL'] = [dict(STYLE_ID=i, **{k: r.pop(k) for k in _SALE_DETAIL if k in r}, ROW_VERSION_NO=0) for i, r in enumerate(R['PRD_STYLE'], 1)]
-# 최초 공개 일시 (PC-304 A): 공개 시작 배치가 첫 표시 버전을 커밋한 시각. 예시에서는 배치가 공개 일정 시각에 바로 커밋했다고 보고 스타일은 공개 시작, 컬러는 스타일·컬러 공개 시작 중 늦은 쪽
+# 최초 공개 일시 (PC-304 A, PC-306 A): 공개 시작 배치가 첫 표시 버전과 함께 쓴 게시 시각. 예시에서는 배치가 공개 일정 시각에 바로 커밋했다고 보고 스타일은 공개 시작, 컬러는 스타일·컬러 공개 시작 중 늦은 쪽
 for _r in R['PRD_STYLE']:
     _r['FIRST_DISPLAYED_AT'] = _r.get('DISPLAY_START_AT') or _r.get('SALE_START_AT')
 for _r in R['PRD_STYLE_COLOR']:
     _r['FIRST_DISPLAYED_AT'] = max(R['PRD_STYLE'][_r['STYLE_ID'] - 1]['FIRST_DISPLAYED_AT'], _r.get('DISPLAY_START_AT') or '')
+# 첫 고시 버전 (PC-307 A): 최초 공개 일시를 채운 니트·파자마 세트·상의·하의에 고시 v1(시작 = 최초 공개 일시). ID 16 = 니트, 17~19 = 파자마. 주문 상품의 고시 버전 ID는 구매 시각에 유효한 버전
+for _sid, _cn in ((2, {'소재': '캐시미어 100%', '세탁방법': '울 전용 세제 손세탁', '제조연월': '2026-06'}), (3, {'소재': '상의 면 100% / 하의 면 95% 폴리우레탄 5%', '색상': '네이비', '제조연월': '2026-09'}),
+                  (4, {'소재': '면 100%', '색상': '네이비', '제조연월': '2026-09'}), (5, {'소재': '면 95% 폴리우레탄 5%', '색상': '네이비', '제조연월': '2026-09'})):
+    R['PRD_DISPLAY_CONTENT_HIST'].append(dict(STYLE_ID=_sid, DISPLAY_CONTENT_TYPE_CD='ITEM_NOTICE', DISPLAY_SCOPE_CD='STYLE', CONTENT_VERSION_NO=1, CONTENT_JSON=J(dict(_NOTICE, **_cn)),
+        CONTENT_HASH=f'SHA256(style{_sid}_notice_v1)', DISPLAY_START_AT=R['PRD_STYLE'][_sid - 1]['FIRST_DISPLAYED_AT'], DISPLAY_CHANGE_REASON_CD='INITIAL_PUBLICATION',
+        CONTENT_AUTHOR_ADMIN_ID=7, APPROVED_BY_ADMIN_ID=9, ITEM_NOTICE_GROUP_CD='CLOTHING', NOTICE_REGULATION_REVISION_DT='2023-12-29',
+        SOURCE_VERSION_REFS_JSON=J({'PRD_STYLE_CONTENT.ROW_VERSION_NO': 1, 'PRD_BRAND.NOTICE_DEFAULT_VERSION_NO': 2, 'EARLIEST_STOCK_MANUFACTURED_YM': _cn['제조연월'].replace('-', '')}),
+        RENDER_TEMPLATE_VER='PDP-2026.08', **_D))
+assert len(R['PRD_DISPLAY_CONTENT_HIST']) == 19
 
 # ------------------------------------------------------------------ 주문
 R['ORD_CART'] = [
@@ -993,6 +1002,9 @@ R['ORD_GUEST_ORDER_DETAIL'] = _osplit('ORD_GUEST_ORDER_DETAIL', lambda r, d: _gu
 R['ORD_ORDER_SUPPLEMENT'] = _osplit('ORD_ORDER_SUPPLEMENT', lambda r, d: r.get('GIFT_ORDER_YN') == 'Y' or r.get('MINOR_ORDER_YN') == 'Y' or d.get('FREEBIE_ITEM_ID'))
 # 주문 상품 상세 (2026-12-01 OC-231 A): 위 주문 상품 행의 할인·적립·상태·클레임 수량·배송·구매 확정·행 버전을 옮기고, 주문 수량은 사본을 둔다 (OC-232 B)
 _idet = [c for c in _ocols('ORD_ORDER_ITEM_DETAIL') if c not in ('ORDER_ITEM_ID', 'ORDER_QTY')]
+# 주문 상품의 구매 당시 고시 버전 (PC-307 A, 주문 OC-7 A): 니트 = 16, 코트 주문 3(11-12) = 1, 코트 주문 4(11-20 22:08)·주문 5(11-27) = 2 (코트 v2 시작 11-20 14:00)
+for _i, _h in ((2, 16), (3, 16), (4, 1), (5, 2), (6, 2)):
+    R['ORD_ORDER_ITEM'][_i - 1]['DISPLAY_CONTENT_HIST_ID'] = _h
 R['ORD_ORDER_ITEM_DETAIL'] = [dict(ORDER_ITEM_ID=i, ORDER_QTY=r['ORDER_QTY'], **{k: r.pop(k) for k in _idet if k in r}) for i, r in enumerate(R['ORD_ORDER_ITEM'], 1)]
 R['ORD_ORDER_RECORD'] = [
  # 배송지 변경 행: ORDER_CHANGE_HIST_ID = 자기 행 번호 (OC-252 A). 주소는 개인정보라 변경 전·후 JSON에 넣지 않고(바뀐 뒤 주소는 주문 상세 행),
