@@ -1597,9 +1597,9 @@ POLICY = [
 CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST', '상태')}
 CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
-UNCONFIRMED_VALS = {('DLV_SHIPMENT_REQUEST_ITEM', 'LAST_OUT_OF_STOCK_REASON_CD', 'INSPECTION_SHORTAGE')}  # DC-169 A
-P1_UNCONFIRMED_X = {'DC-175 A'}  # DC-175 A: 1차 확정 뒤 더한 인덱스·제약 행 (행 문구에 든 표시)
-P1_UNCONFIRMED_COLS = {('DLV_SHIPMENT', 'SHIPMENT_NO'), ('DLV_SHIPMENT_REQUEST_ITEM', 'BUNDLE_DELIVERY_YN')}  # DC-172 A: 1차 확정(dlv/render.py P1_CONFIRMED) 뒤 타입·형식이 바뀐 컬럼은 확정 칸을 비운다
+UNCONFIRMED_VALS = set()  # 2026-12-05 DC-179 A로 INSPECTION_SHORTAGE(DC-169 A) 확정 (전 값은 git 이력)
+P1_UNCONFIRMED_X = set()  # 2026-12-05 DC-180 A로 DC-175 A 행 확정 (전 값은 git 이력)
+P1_UNCONFIRMED_COLS = set()  # 2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정 (전 값은 git 이력)
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
 UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('REQUEST_REASON_CD', 'CLAIM_ID', 'PRECEDING_PICKUP_REQUEST_ID', 'SHIPMENT_REQUEST_STATUS_CD', 'REQUEST_COMPLETED_AT', 'WAREHOUSE_RELEASED_AT', 'INTERNAL_SHIP_TARGET_DT')}
 # 택배사에서 오는 값 (API 응답·웹훅·운임 계약). 정의서에서 번호를 굵게 표시한다 (결제 `PG_SOURCED`와 같은 방식).

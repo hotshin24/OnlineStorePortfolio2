@@ -944,7 +944,7 @@ T.remove(_dv)
 
 # 초기 데이터 (C-163 A, 값은 운영 정책 [가정], 2026-11-23 등급 정책 초안 PDF): 표 아래에 그린다
 # 확정 테이블에 나중에 더한 인덱스·제약 행: 행 문구에 이 표시가 있으면 1차 확정 칸을 비운다 (2026-12-05 C-246 A)
-UNCONFIRMED_X = {'C-246 A'}
+UNCONFIRMED_X = set()  # 2026-12-05 C-257 A로 C-246 A 행 2개를 확정 (전에는 {'C-246 A'})
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',
   ['GRADE_CD', 'GRADE_NM', 'GRADE_ORDER_SN', 'MIN_PURCHASE_CONFIRMED_AMT', 'DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN', '월 쿠폰팩 구성 (참고)'],
   [['WELCOME', '웰컴', '1', '0', '0.00', '0.50', 'N', '0', 'N', '5% 1장'],

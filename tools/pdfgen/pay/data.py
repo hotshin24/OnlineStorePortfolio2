@@ -1487,8 +1487,8 @@ for _t, _c in [('PAY_PAYMENT_CANCEL', 'REFUND_REQUEST_ID'), ('PAY_POINT_LEDGER',
                ('PAY_DEPOSIT_LEDGER', 'ORIGINAL_DEPOSIT_LEDGER_ID'), ('PAY_CASH_RECEIPT', 'PREVIOUS_CASH_RECEIPT_ID'), ('PAY_TAX_INVOICE', 'ORIGINAL_TAX_INVOICE_ID')]:
     next(x for x in T if x['t'] == _t)['idx'].append(f'IX `IX_{_t}_{_c}` (FK, PYC-165 B)')
 # 1차 확정(`pay/render.py`의 `P1_CONFIRMED`) 뒤 이름·뜻이 바뀐 1차 코드 값: 값 행 확정 칸을 비운다 (2026-12-05 PYC-190 A, 키 (테이블, 컬럼, 값))
-UNCONFIRMED_COLS = {('PAY_PG_SETTING', 'PG_CODE_GROUP_CD')}  # 2026-12-05 PYC-192 A로 길이를 바꾼 1차 컬럼은 사용자가 확정하지 않아 확정 칸을 비운다 (값 행은 그대로)
-UNCONFIRMED_VALS = {('PAY_REFUND_REQUEST', 'PAYMENT_REFUND_REASON_CD', 'OUT_OF_STOCK_REFUND'), ('PAY_PAYMENT_CANCEL', 'PAYMENT_CANCEL_REASON_CD', 'OUT_OF_STOCK_CANCEL')}
-UNCONFIRMED_X = {'PYC-182 A', 'PYC-183 A'}  # 2026-12-05 PYC-182 A·PYC-183 A로 바뀐 1차 결제 취소 CHECK 행은 사용자가 확정하지 않아 확정 칸을 비운다  # 2026-12-05 사용자 지시 "1차 확정 체크 안 된거 해주고.. 2차 확정 체크 되어있는건 빈칸으로 변경해줘."로 PYC-165 B 행도 확정 (전에는 {'PYC-165 B'})
+UNCONFIRMED_COLS = set()  # 2026-12-05 PYC-195 A로 PG_CODE_GROUP_CD(PYC-192 A) 확정 (전 값은 git 이력)
+UNCONFIRMED_VALS = set()  # 2026-12-05 PYC-193 A로 OUT_OF_STOCK_REFUND·OUT_OF_STOCK_CANCEL(PYC-190 A) 확정 (전 값은 git 이력)
+UNCONFIRMED_X = set()  # 2026-12-05 PYC-194 A로 PYC-182 A·PYC-183 A CHECK 행 확정 (전 값은 git 이력)
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False
