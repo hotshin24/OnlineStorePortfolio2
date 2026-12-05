@@ -34,7 +34,7 @@ def cd(p, ko, en, null='N', desc='', n=30, ck='CK (값 목록)'):
 
 def rowver():
     return ('ROW_VER','행 버전 (낙관적 잠금)','Row Version (Optimistic Lock)','BIGINT','N','0','CK (>= 0)',
-            '갱신할 때마다 1 늘린다. `WHERE ROW_VER = :읽은 값`으로 갱신해 0건이면 다시 읽는다. 관리자가 상태를 바꾸는 테이블에만 둔다 (제안).')
+            '갱신할 때마다 1 늘린다. `WHERE ROW_VER = :읽은 값`으로 갱신해 0건이면 다시 읽는다. 관리자가 상태를 바꾸는 테이블에만 둔다. 대사 배치가 확인 중 예외를 다시 찾아 마지막 실행·수량을 고칠 때도 1 올린다. 그 사이 화면에서 저장한 관리자는 0건이 되어 다시 읽는다 (IC-493 A).')
 
 T = []
 def table(**kw):
@@ -1301,9 +1301,10 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   ('FREEBIE_LEDGER_ID','사은품 원장 고유 식별 번호','Free Gift Ledger Unique Identifier',ID,'N','','PK',''),
   fk('FREEBIE_STOCK_ID','사은품 현재고 식별 번호','Free Gift Stock Identifier','INV_FREEBIE_STOCK','N','','창고와 사은품은 현재고 행에서 읽는다.'),
   cd('FREEBIE_LEDGER_REASON_CD','사은품 수불 사유 코드','Free Gift Ledger Reason Code',
-     desc='8개 (IC-46 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A).'),
+     desc='9개 (IC-46 A, 기초 재고는 IC-497 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A): '
+          'Y 4개는 주문 출고, 반품 입고(정상), 반품 입고(불량), 실사 조정이고, N 5개는 구매 입고, 불량 전환, 폐기, 업체 반품, 기초 재고다 (IC-496 A, 판매 상품 IC-277 A와 같은 기준).'),
   ('LEDGER_KEY_VAL','원장 중복 방지 키','Free Gift Ledger Idempotency Key Value','VARCHAR(100)','N','','UK',
-   '사유별 형식: `SHIP:{출고 ID}:{사은품 현재고 ID}` 등 (2-5 A와 같은 방식). 업무 일자와 상관없이 한 번만이다 (IC-401 A).'),
+   '사유별 형식: `SHIP:{출고 ID}:{사은품 현재고 ID}` 등 (2-5 A와 같은 방식). 기초 재고는 `OPENING:{사은품 현재고 ID}`로 현재고 행마다 1회다 (IC-497 A). 업무 일자와 상관없이 한 번만이다 (IC-401 A).'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
  ('실물 증감', [
@@ -1319,7 +1320,7 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
  ]),
  ('속한 입고 예정', [  # IC-321 A
   fk('INBOUND_PLAN_ID','이 입고가 속한 입고 예정 식별 번호','Inbound Plan Identifier This Receipt Belongs To','INV_INBOUND_PLAN','Y','',
-     '구매 입고이면 NOT NULL (CK, IC-49 C, T-5 A와 같은 방식) [확인 필요]. 오는 중인 물량을 리오더 판정에서 빼고, 입고 수량을 늘린다.'),
+     '구매 입고이면 NOT NULL (CK, IC-49 C, T-5 A와 같은 방식, IC-498 A). 계획 없는 급한 구매도 입고 예정을 먼저 만든다. 구매 입고는 검수 없이 바로 정상이다. 오는 중인 물량을 리오더 판정에서 빼고, 입고 수량을 늘린다.'),
  ]),
  ('정정', [
   ref('REVERSED_FREEBIE_LEDGER_ID','이 행이 취소하는 잘못 입력 원장 식별 번호','Wrong Free Gift Ledger Identifier Canceled by This Row',  # IC-318 A
@@ -1336,7 +1337,7 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
  ],
  idx=['IX (`FREEBIE_STOCK_ID`, `BUSINESS_DT`)', 'IX `INBOUND_PLAN_ID`, `STOCK_EXCEPTION_ID` (FK)', 'IX 재고를 바꾼 처리 컬럼 4개 (값 참조)',
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_FREEBIE_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-401 A)'],
- check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 불량 전환은 모두 NULL', '사유별 증감 방향 고정. 정정 행은 반대', '증감 2개가 모두 0인 행은 막는다',
+ check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 불량 전환과 기초 재고(IC-497 A)는 모두 NULL', '사유별 증감 방향 고정. 정정 행은 반대', '증감 2개가 모두 0인 행은 막는다',
         '구매 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL', '`BUSINESS_DT <= DATE(CREATED_AT)`',
         '실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID` 모두 NULL (IC-118 A). 자기 승인 금지. 비교 수량(정상·불량의 늘어난 합과 줄어든 합 중 큰 값) > 기준이면 `APPROVED_ADMIN_ID` NOT NULL (IC-110 A, IC-111 A)',
         '세부 사유가 분실·파손이면 정상 + 불량 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_FREEBIE_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)', '불량 전환이면 `DEFECT_REASON_CD` NOT NULL, 아니면 NULL (IC-114 A)'])
@@ -1393,7 +1394,8 @@ table(t='INV_SUPPLY_STOCK', ko='운영자재 현재고 (창고별 포장재·수
  ]),
  ('사용 시각', [
   ('LAST_USED_AT','마지막 사용 일시','Last Used At',TS,'Y','','',
-   '포장재 사용·수선 사용 원장과 같은 트랜잭션에서 갱신한다 (IC-22 A의 뜻을 옮김) [확인 필요]. 장기 미사용 자재를 뽑는다. 예: 지난 시즌 전용 박스.'),
+   '포장재 사용·수선 사용 원장과 같은 트랜잭션에서 원장 기록 일시로 갱신한다 (IC-22 A의 뜻을 옮김, IC-499 A). 구매 입고·폐기·실사 조정·기초 재고는 넣지 않는다. 포장재 일 집계는 다음 날 새벽에 들어온 시각이다. '
+   '장기 미사용 자재를 뽑는다. 원장이 보존 기간 뒤 지워져도 남는다. 예: 지난 시즌 전용 박스는 폐기가 있어도 8월 사용 일시 그대로다.'),
  ]),
  ],
  idx=['UK `UK_INV_SUPPLY_STOCK_WAREHOUSE_SUPPLY_ITEM` (`WAREHOUSE_ID`, `SUPPLY_ITEM_ID`)'],
@@ -1413,9 +1415,10 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
   ('SUPPLY_LEDGER_ID','운영자재 원장 고유 식별 번호','Operating Supply Ledger Unique Identifier',ID,'N','','PK',''),
   fk('SUPPLY_STOCK_ID','운영자재 현재고 식별 번호','Operating Supply Stock Identifier','INV_SUPPLY_STOCK','N','','창고와 자재는 현재고 행에서 읽는다.'),
   cd('SUPPLY_LEDGER_REASON_CD','운영자재 수불 사유 코드','Operating Supply Ledger Reason Code',
-     desc='5개 (IC-46 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A).'),
+     desc='6개 (IC-46 A, 기초 재고는 IC-497 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A): '
+          'Y 2개는 포장재 사용(WMS 일 집계가 다음 날 들어옴), 실사 조정이고, N 4개는 구매 입고, 수선 사용, 폐기, 기초 재고다 (IC-496 A, 판매 상품 IC-277 A와 같은 기준).'),
   ('LEDGER_KEY_VAL','원장 중복 방지 키','Operating Supply Ledger Idempotency Key Value','VARCHAR(100)','N','','UK',
-   '사유별 형식: `PACK:{포장재 사용 집계 ID}:{운영자재 현재고 ID}`, `REPAIR:{수선 ID}:{운영자재 현재고 ID}` 등. 업무 일자와 상관없이 한 번만이다 (IC-401 A).'),
+   '사유별 형식: `PACK:{포장재 사용 집계 ID}:{운영자재 현재고 ID}`, `REPAIR:{수선 ID}:{운영자재 현재고 ID}` 등. 기초 재고는 `OPENING:{운영자재 현재고 ID}`로 현재고 행마다 1회다 (IC-497 A). 업무 일자와 상관없이 한 번만이다 (IC-401 A).'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
  ('실물 증감', [
@@ -1430,7 +1433,7 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
  ]),
  ('속한 입고 예정', [  # IC-321 A
   fk('INBOUND_PLAN_ID','이 입고가 속한 입고 예정 식별 번호','Inbound Plan Identifier This Receipt Belongs To','INV_INBOUND_PLAN','Y','',
-     '구매 입고이면 NOT NULL (CK, IC-49 C, T-5 A와 같은 방식) [확인 필요].'),
+     '구매 입고이면 NOT NULL (CK, IC-49 C, T-5 A와 같은 방식, IC-498 A). 계획 없는 급한 구매도 입고 예정을 먼저 만든다. 구매 입고는 검수 없이 바로 정상이다.'),
  ]),
  ('정정', [
   ref('REVERSED_SUPPLY_LEDGER_ID','이 행이 취소하는 잘못 입력 원장 식별 번호','Wrong Operating Supply Ledger Identifier Canceled by This Row',  # IC-318 A
@@ -1446,7 +1449,7 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
  ],
  idx=['IX (`SUPPLY_STOCK_ID`, `BUSINESS_DT`)', 'IX `INBOUND_PLAN_ID`, `STOCK_EXCEPTION_ID` (FK)', 'IX 재고를 바꾼 처리 컬럼 4개 (값 참조)',
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_SUPPLY_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-401 A)'],
- check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL', '사유별 증감 방향 고정. 정정 행은 반대', '증감이 0인 행은 막는다',
+ check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 기초 재고는 모두 NULL (IC-497 A)', '사유별 증감 방향 고정. 정정 행은 반대', '증감이 0인 행은 막는다',
         '구매 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL', '`BUSINESS_DT <= DATE(CREATED_AT)`',
         '실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID` 모두 NULL (IC-118 A). 자기 승인 금지. `ABS(NORMAL_DELTA_QTY)` > 기준이면 `APPROVED_ADMIN_ID` NOT NULL (IC-110 A, IC-111 A)',
         '세부 사유가 분실·파손이면 정상 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_SUPPLY_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)'])
@@ -1656,13 +1659,15 @@ CODES = {
    ('DEFECT_TRANSFER','불량 전환','Defect Transfer','정상 −, 불량 +. 처리 기록 없음, 사유 설명 필수'),
    ('DISPOSAL','폐기','Disposal','불량 −. 재고를 바꾼 처리 WMS 처분 작업'),
    ('VENDOR_RETURN','업체 반품','Vendor Return','불량 −. 재고를 바꾼 처리 WMS 처분 작업'),
-   ('STOCKTAKE_ADJUSTMENT','실사 조정','Stocktake Adjustment','정상·불량 ±. 재고를 바꾼 처리 재고 예외 (7-7 A, IC-48 A)')),
+   ('STOCKTAKE_ADJUSTMENT','실사 조정','Stocktake Adjustment','정상·불량 ±. 재고를 바꾼 처리 재고 예외 (7-7 A, IC-48 A)'),
+   ('OPENING_STOCK','기초 재고','Opening Stock','정상 +, 불량 +(각 0 이상). 재고를 바꾼 처리 5개와 속한 입고 예정 모두 NULL. 사은품 현재고 행마다 1회, 키 `OPENING:{사은품 현재고 ID}`. 2차 시작 때 이미 창고에 있는 사은품을 넣는다. `ATTR2` N (IC-497 A, 판매 상품 IC-82 A와 같은 방식)')),
  'SUPPLY_LEDGER_REASON_CD': vals(
    ('PURCHASE_INBOUND','구매 입고','Purchase Inbound','정상 +. 재고를 바꾼 처리 WMS 입고, 속한 입고 예정 필수 (IC-49 C)'),
    ('PACKAGING_USE','포장재 사용','Packaging Material Use','정상 −. 하루 사용량 일괄 차감. 재고를 바꾼 처리 WMS 포장재 사용 집계 (T-7 A). `ATTR1` 판관비 (운반비)'),
    ('REPAIR_MATERIAL_USE','수선 사용','Repair Material Use','정상 −. 수선 건마다. 재고를 바꾼 처리 클레임 수선 (3-8 A, T-7 A). `ATTR1` 판관비 (수선비)'),
    ('DISPOSAL','폐기','Disposal','정상 −. 재고를 바꾼 처리 WMS 처분 작업'),
-   ('STOCKTAKE_ADJUSTMENT','실사 조정','Stocktake Adjustment','정상 ±. 재고를 바꾼 처리 재고 예외 (7-7 A, IC-48 A)')),
+   ('STOCKTAKE_ADJUSTMENT','실사 조정','Stocktake Adjustment','정상 ±. 재고를 바꾼 처리 재고 예외 (7-7 A, IC-48 A)'),
+   ('OPENING_STOCK','기초 재고','Opening Stock','정상 + (0 이상). 재고를 바꾼 처리 5개와 속한 입고 예정 모두 NULL. 운영자재 현재고 행마다 1회, 키 `OPENING:{운영자재 현재고 ID}`. 2차 시작 때 이미 창고에 있는 자재를 넣는다. `ATTR2` N (IC-497 A, 판매 상품 IC-82 A와 같은 방식)')),
  'HOLD_STATUS_CD': vals(
    ('OPEN','진행','Open','남은 보류 수량이 있다'),
    ('CLOSED','종결','Closed','남은 보류 수량이 0 (IC-54 A)')),
@@ -2031,26 +2036,16 @@ CODE_PHASE.update({(c, v): '2차' for c, vs in (('GRADE_BAND_BASIS_CD', ('SKU_CO
     ('SALES_MEASURE_CD', ('ORDER_QTY', 'NET_QTY')), ('GRADE_COHORT_SCOPE_CD', ('ALL_SKU', 'MID_CATEGORY')), ('SALES_TIE_RULE_CD', ('SAME_SCORE_GROUP', 'SKU_ID_ASC')),
     ('SAFETY_STOCK_METHOD_CD', ('SALES_COVER_DAYS',)), ('REORDER_POINT_METHOD_CD', ('LEAD_TIME_DEMAND',)), ('STOCK_GRADE_CANDIDATE_CD', ('A', 'B', 'C', 'NONE')),
     ('SAFETY_STOCK_CHANGE_REASON_CD', ('CALCULATED_SAFETY_STOCK',))) for v in vs})  # IC-464 A: 방식 기본값 FIXED_QTY와 개정 사유는 1차  # IC-435 A: 생산·구매 입고는 2차  # IC-317 A: 1차는 등급 없음 행만
-PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 컬럼': '1차',
-           '수량 타입': '1차'}
+PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 컬럼': '1차'}  # 수량 타입은 IC-495 A로 닫음
 # 다른 도메인 문서에서 오는 값. 재고는 외부 업체 값이 없다.
 EXTERNAL_SOURCED = set()
 
 CONFIRM = [
- ('가마감 입력 가능 사유', '사은품·운영자재 원장 사유 코드의 `ATTR2` 값별 Y/N (IC-264 A). 판매 상품 원장은 IC-277 A로 정했다(늦은 출고·반품·실사 Y). 2차 원장 검토 때 정한다.', '`FREEBIE_LEDGER_REASON_CD`, `SUPPLY_LEDGER_REASON_CD`'),
  ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 포장재 사용 집계, 실사), 클레임(검수 결과, 수선), SCM(발주 라인), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고·사은품·운영자재는 FK 예정 (1-6 A, IC-40 B).', '원천·참조 컬럼'),
  ('보류 건·안전 재고 이력 컬럼', '보류 건 컬럼은 2026-12-02 IC-294~IC-308로 보강했다(업무 13 → 27, 보류 수량은 정정 때만 고침, 발생 경로·보류 계기 문서, 담당·검토 일정, 행 버전). 이름은 후보이고 확정 검토 전이다. 안전 재고 변경 이력은 2026-11-29 확정했다.', '`INV_STOCK_HOLD`'),
  ('대사 실행 컬럼', 'IC-63 B~IC-69 A로 더한 `INV_RECONCILIATION_RUN`의 컬럼과 CHECK는 결정한 구성을 바탕으로 한 제안이다 (대사 유형은 재고 예외 유형 값을 재사용하고 대사 7개만 CK, 대상 종류 코드 4개, 실패 때 건수 NULL 허용). 이름도 후보.', '`INV_RECONCILIATION_RUN`'),
- ('예외 다시 찾기와 행 버전', '배치가 확인 중 예외를 다시 찾아 마지막 실행 ID·수량을 고칠 때도 `ROW_VER`를 1 늘린다는 제안. 그 사이 관리자가 같은 행을 처리하면 관리자 쪽이 다시 읽는다 (IC-66 C, IC-68 C).', '`INV_STOCK_EXCEPTION`'),
- ('기초 재고 사유 (사은품·운영자재)', '판매 상품 원장의 기초 재고는 IC-82 A~IC-84 A로 정했다(`OPENING_STOCK`). 사은품·운영자재 원장에도 같은 사유를 둘지는 각 원장 검토 때 정한다.', '`INV_FREEBIE_LEDGER`, `INV_SUPPLY_LEDGER`'),
- ('보류 건 갱신 순서', '보류 설정·해제는 현재고 행을 먼저 UPDATE하고 보류 건 행을 고친다는 제안(여러 품목 잠금 순서 4-12 A와 맞춤).', '`INV_STOCK_HOLD`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
- ('사은품 확보와 잠금 순서', '주문 트랜잭션에서 판매 상품 현재고 행(ID 오름차순, 4-12 A)을 모두 고친 뒤 사은품 현재고를 고친다는 제안. 사은품은 0행이어도 되돌리지 않는다 (5-6 A).', '`INV_FREEBIE_STOCK`'),
  ('사은품 예약 대사', '사은품 예약 수량 = 주문 부가 정보에서 예약 중인 사은품 수량의 사은품 현재고별 합계를 맞춰 볼지(내부 대사 ②와 같은 방식). 주문 쪽에 사은품 현재고 식별 번호와 예약 상태가 있어야 한다 (주문 넘김 사항, IC-395 A).', '`INV_FREEBIE_STOCK.RESERVED_QTY`'),
- ('구매 입고의 입고 예정', '사은품·운영자재 원장의 구매 입고도 입고 예정을 필수로 가리킨다는 제안 (T-5 A와 같은 방식, IC-49 C). 구매 입고는 검수 단계 없이 바로 정상.', '`INV_FREEBIE_LEDGER`, `INV_SUPPLY_LEDGER`, `INV_INBOUND_PLAN`'),
- ('운영자재 마지막 사용 일시', 'IC-22 A의 "포장재·수선 사용도 마지막 출고 일시에 넣는다"를 운영자재 현재고의 마지막 사용 일시로 옮긴다는 제안.', '`INV_SUPPLY_STOCK.LAST_USED_AT`'),
- ('대사 수량의 모양', '대사 비교 수량 구분 코드 + 장부·비교 수량 + 차이(생성 컬럼) 제안 (8-8 후속 B가 컬럼 검토로 넘김).', '`INV_STOCK_EXCEPTION`'),
- ('수량 타입', '수량·증감은 `INT` (MY-2 A, 전에는 `NUMBER(7)` 제안, 배송은 `NUMBER(5)`). 포장재 하루 사용량(2만 개 이상)을 담는다.', '수량 컬럼 전체'),
 ]
 
 # IC-363 재확인 A (2026-12-02): 창고 이동을 1차에 연다. 1차에 원천이 없는 값(WMS, SCM, 보류 건, 월 마감, 사은품·운영자재)은 2차, 일부 용도만 1차인 값은 "1차 (…만)" (IC-372 A)

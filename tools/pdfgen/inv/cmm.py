@@ -59,15 +59,25 @@ MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].val
 # IC-489 A: 시작 번호 고정. 처음 계산값(상품 늦은 블록 PRD_LATE6 그룹 1447·값 102028, 값 자리 102040까지 다음 20 단위 블록)과 같다.
 # 다른 도메인이 코드를 더하면 이 블록 뒤 빈 블록에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 INV_FIRST_G, INV_FIRST_C = 1461, 102041
+# IC-497 A: 기존 그룹에 나중에 더한 값은 블록 번호가 밀리지 않게 늦은 값 목록으로 블록 끝 뒤 번호(102274~, 블록 값 자리 102280까지)를 받는다.
+INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK')]
+INV_LATE_LAST_C = 102280
 g, c = INV_FIRST_G, INV_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
-    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+    for v in x[7]:
+        if (x[1], v[0]) in INV_LATE_VALS: continue
+        CODEID[(x[0], v[0])] = c; c += 1
+_GN = {x[1]: x[0] for x in G}
+for col, code in INV_LATE_VALS:
+    assert any(v[0] == code for v in CODES[col]), (col, code)
+    CODEID[(_GN[col], code)] = c; c += 1
+assert c - 1 <= INV_LATE_LAST_C, f'재고 늦은 값이 블록 값 자리({INV_LATE_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
-_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= LC)
+_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= INV_LATE_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 재고 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 그 도메인 생성기에서 재고 블록 뒤 번호를 받게 고친다'
 
 COLMAP = {}
@@ -93,7 +103,7 @@ CONFIRM = [
 ]
 def vphase_cell(col, code): return vph(col, code)
 body = ('<h1>공통코드 (CMM_CODE) — 재고 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 재고 도메인 결정(축·테이블·컬럼 검토 IC-n, 번호 IC-489~IC-492) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE.pdf</code>)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 재고 도메인 결정(축·테이블·컬럼 검토 IC-n, 번호 IC-489~IC-492, 늦은 값 IC-497 A) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE.pdf</code>)</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 · '
         f'다른 그룹 재사용 컬럼 {len(PRD_REUSE) + len(INV_SAME)}개 (상품 {len(PRD_REUSE)}, 재고 안 {len(INV_SAME)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
