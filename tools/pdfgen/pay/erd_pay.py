@@ -28,7 +28,7 @@ for t in O.T:
         pks = [x for x in _cols(t) if re.search(r'\bPK\d*\b', x[6])]
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
-REF = [('PAY_PAYMENT_SUPPLEMENT', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_REFUND_REQUEST', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_PAYMENT_CANCEL', 'CLAIM_ID', 'CLM_CLAIM')]
+REF = [('PAY_PAYMENT_SUPPLEMENT', 'CLAIM_ID', 'CLM_CLAIM'), ('PAY_REFUND_REQUEST', 'CLAIM_ID', 'CLM_CLAIM')]
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})

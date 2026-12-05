@@ -1,7 +1,7 @@
 ---
 title: 결제 도메인 (PAY) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/pay/erd_pay.py (2026-12-03). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(원장·로그·대사의 주문·결제 ID 등, 11-1 A)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/pay/erd_pay.py (2026-12-05). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(원장·로그·대사의 주문·결제 ID 등, 11-1 A)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 회원(확정 이름), 주문·클레임·관리자(후보)
 erDiagram
@@ -69,7 +69,6 @@ erDiagram
     ORD_ORDER_RECORD |o--o{ PAY_REFUND_REQUEST : "ORDER_CHANGE_HIST_ID"
     PAY_PAYMENT ||--o{ PAY_PAYMENT_CANCEL : "PAYMENT_ID"
     PAY_REFUND_REQUEST ||--o{ PAY_PAYMENT_CANCEL : "REFUND_REQUEST_ID"
-    ORD_ORDER_RECORD |o--o{ PAY_PAYMENT_CANCEL : "ORDER_CHANGE_HIST_ID"
     PAY_CHARGEBACK |o--o{ PAY_PAYMENT_CANCEL : "CHARGEBACK_ID"
     MBR_MEMBER ||--o{ PAY_POINT_LEDGER : "MEMBER_ID"
     PAY_POINT_LEDGER |o--o{ PAY_POINT_LEDGER : "RESTORED_FROM_POINT_LEDGER_ID"
@@ -100,4 +99,3 @@ erDiagram
     %% ---- FK 미정 참조
     CLM_CLAIM |o..o{ PAY_PAYMENT_SUPPLEMENT : "CLAIM_ID (FK 미정)"
     CLM_CLAIM |o..o{ PAY_REFUND_REQUEST : "CLAIM_ID (FK 미정)"
-    CLM_CLAIM |o..o{ PAY_PAYMENT_CANCEL : "CLAIM_ID (FK 미정)"
