@@ -1564,8 +1564,34 @@ assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서
 # 1차 테이블 13개 (세트 구성 PC-108 A). 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
 PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU',
                            'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_PRICE_END_CHANGE', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT')}
-# 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준으로 컬럼 검토 때 정한다. 아직 없음.
-PHASE_COL = {}
+# 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준 (2026-12-05 PC-310~PC-317, 모두 A).
+# L2 = 1차에 만들고(NOT NULL·기본값·CHECK도 1차, 1차 확정 체크 유지) 1차 흐름은 채우거나 읽지 않는 컬럼 (회원 C-121 A, 재고와 같은 방식).
+# 정의서 차수 칸에는 "1차"만 보이고, 테이블 머리 차수 줄과 설명 끝 "(2차부터 사용, PC-n A)"로 구분한다 (PC-318 A).
+L2 = '1차 생성 (2차 사용)'
+_P2 = {  # 결정 번호: [(테이블, [컬럼])]
+    'PC-310 A': [('PRD_STYLE_SALE_DETAIL', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT',
+                                            'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'VIEW_CNT', 'CACHE_UPDATED_AT']),
+                 ('PRD_STYLE_COLOR', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'WISHLIST_CNT']),
+                 ('PRD_SKU', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'RESTOCK_REQUEST_CNT', 'WISHLIST_PREFERRED_CNT'])],  # 판매 일 집계·리뷰·위시리스트·재입고 알림 2차, 외부 분석
+    'PC-311 A': [('PRD_STYLE_SALE_DETAIL', ['COUPON_EXCLUDED_YN', 'POINT_USE_EXCLUDED_YN', 'POINT_EARN_EXCLUDED_YN', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN'])],  # 쿠폰·적립금·임직원 할인 2차
+    'PC-313 A': [('PRD_COLOR', ['EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
+                                'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL', 'REFERENCE_SWATCH_STORAGE_LOCATION_CN',
+                                'REFERENCE_SWATCH_VERIFIED_AT', 'REFERENCE_SWATCH_REVIEW_DUE_DT'])],  # 생산·소싱 2차
+    'PC-314 A': [('PRD_SEASON', ['TARGET_NET_SALES_AMT', 'TARGET_SELL_THROUGH_RT', 'TARGET_GROSS_MARGIN_RT'])],  # 실적 원천 2차
+    'PC-315 A': [('PRD_BRAND', ['AFTER_SERVICE_EMAIL_VAL', 'AFTER_SERVICE_HOURS_CN', 'AFTER_SERVICE_REQUEST_URL', 'AFTER_SERVICE_ACCEPTANCE_GUIDE_CN',
+                                'QUALITY_ASSURANCE_POLICY_URL'])],  # 고객센터 2차
+    'PC-316 A': [('PRD_STYLE_MEDIA', ['USAGE_ALLOWED_FROM_AT', 'USAGE_ALLOWED_UNTIL_AT', 'USAGE_RIGHTS_NOTE_CN'])],  # 외부 게시 건 2차
+    'PC-317 A': [('PRD_SKU', ['ADVERTISING_FEED_ITEM_NO'])],  # 광고·가격비교 피드 2차
+}
+PHASE_COL, PHASE_COL_BASIS = {}, {}
+for _d, _tl in _P2.items():
+    for _t, _cs in _tl:
+        for _c in _cs:
+            assert any(_t == x['t'] and _c in [c[0] for _, cs in x['cols'] for c in cs] for x in T), (_t, _c)
+            PHASE_COL[(_t, _c)] = L2; PHASE_COL_BASIS[(_t, _c)] = _d
+assert len(PHASE_COL) == 42  # 16 + 4 + 10 + 3 + 5 + 3 + 1
+# 코드 값 차수: 컬럼과 차수가 다른 값만 ((테이블, 컬럼, 값): 차수). 값·CHECK는 컬럼 차수에 만들고 그 값을 쓰기 시작하는 차수를 적는다. 확정 칸은 비운다 (회원 C-147 A, 재고 IC-280 B)
+PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'}  # PC-312 A: 임직원 판별(회원 C-121 A)이 2차, 1차 화면에서 고를 수 없음
 
 CONFIRM = [
  ('테이블 이름', '23개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT`, PC-294 A의 `PRD_STYLE_SALE_DETAIL` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
