@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** db/migration V1~V10이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지 (IM-4 A, IM-5 A, MY-4·MY-5·MY-14 A). */
+/** db/migration V1~V11(V11 기준 데이터 시드, IM-28 A)이 Flyway로 적용되고 서버 설정이 공통 결정과 같은지 (IM-4 A, IM-5 A, MY-4·MY-5·MY-14 A). */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class MigrationTest {
@@ -20,14 +20,18 @@ class MigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("마이그레이션 10개가 모두 적용된다")
-    void appliesAllTenMigrations() {
-        assertThat(flyway.info().applied()).hasSize(10);
+    @DisplayName("마이그레이션 11개가 모두 적용되고 시드 행이 들어간다")
+    void appliesAllMigrations() {
+        assertThat(flyway.info().applied()).hasSize(11);
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(63);
         assertThat(fks).isEqualTo(159);
+        // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
+        assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM WMS_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
     }
 
     @Test

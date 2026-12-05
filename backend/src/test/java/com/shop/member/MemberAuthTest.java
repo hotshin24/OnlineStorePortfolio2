@@ -6,7 +6,6 @@ import com.shop.common.crypto.FieldCipher;
 import com.shop.member.idv.FakeIdentityVerificationClient;
 import com.shop.member.idv.IdentityResult;
 import jakarta.servlet.http.Cookie;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,12 +42,6 @@ class MemberAuthTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired FakeIdentityVerificationClient idv;
     @Autowired FieldCipher cipher;
-
-    @BeforeEach
-    void grade() {
-        jdbc.update("INSERT IGNORE INTO MBR_GRADE (GRADE_CD, GRADE_NM, GRADE_ORDER_SN, APPLY_START_DT, CREATED_BY_TYPE_CD, CREATED_BY) "
-                + "VALUES ('BASIC', '일반', 1, '2026-01-01', 'SYSTEM', 'test')");
-    }
 
     // ---- 도움 함수 ----
 
@@ -189,7 +182,7 @@ class MemberAuthTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("김민지"))
                 .andExpect(jsonPath("$.maskedEmail").value(org.hamcrest.Matchers.matchesPattern("m[0-9a-f]\\*{7}@example\\.com")))
-                .andExpect(jsonPath("$.gradeCd").value("BASIC"));
+                .andExpect(jsonPath("$.gradeCd").value("WELCOME")); // 시드 등급 중 순서가 가장 낮은 행 (V11, IM-27 B)
 
         mvc.perform(get("/api/members/me")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         // 회원 토큰은 관리자 키로 검증되지 않는다 (IM-7 A 키·경로 분리)

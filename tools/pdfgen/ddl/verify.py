@@ -1,6 +1,8 @@
 # 1차 DDL 적재 검증 (구현 2단계, IM-5 A). 임시 MySQL 8.4 컨테이너 하나에서 아래 4가지를 차례로 하고 결과를 찍는다.
-#   ① ddl/gen.py가 만든 V1~V10을 순서대로 실행 (오류 0이어야 함)
-#   ② 테스트 데이터(testdata/gen.py build())를 INSERT로 넣음. FK 순서와 상관없이 넣으려고 FOREIGN_KEY_CHECKS = 0 (오류 0)
+#   ① ddl/gen.py가 만든 V1~V10과 ddl/seed.py가 만든 V11(기준 데이터 시드, IM-28 A)을 순서대로 실행 (오류 0이어야 함).
+#      저장소 db/migration/의 파일이 지금 생성기 출력과 다르면 경고(다시 만들지 않은 것)
+#   ② 테스트 데이터(testdata/gen.py build())를 INSERT로 넣음. FK 순서와 상관없이 넣으려고 FOREIGN_KEY_CHECKS = 0 (오류 0).
+#      시드가 이미 넣은 행은 건너뛰고, DB 행이 테스트 행과 같은지 모든 컬럼을 <=>로 대조한다 (IM-29 A)
 #   ③ 고아 행 검사: DB에 걸린 FK마다 부모 없는 자식 행 수 (모두 0)
 #   ④ 위반 사례: ddl/neg/neg_<접두어>.sql의 사례마다 트랜잭션 안에서 실행하고 되돌림. 모든 사례가 기대한 제약 위반으로 거부돼야 한다.
 #      거부되지 않으면 "통과됨"(0행이면 대상 행이 없어 시험이 안 된 것), 다른 제약에 걸리면 "다른 제약에 걸림"으로 표시하고 종료 코드 1.
@@ -15,6 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(os.path.dirname(HERE), 'testdata'))  # testdata/gen.py는 ddl/gen.py와 이름이 겹쳐 따로 읽는다
 from gen import Gen
+import seed as SEED
 import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)
@@ -53,28 +56,17 @@ def start():
     return m
 
 
-def lit(v, typ):
-    if v is None: return 'NULL'
-    if isinstance(v, bool): v = 'Y' if v else 'N'
-    if isinstance(v, (int, float)): return str(v)
-    if isinstance(v, (dict, list)): v = json.dumps(v, ensure_ascii=False)
-    s = str(v).replace('\\', '\\\\').replace("'", "''")
-    if typ.startswith('BINARY'): return f"UNHEX(SHA2('{s}', 256))"  # 테스트 데이터의 해시 칸은 원문 글자라 SHA-256으로 32바이트를 만든다
-    return f"'{s}'"
-
-
 def rows_sql(tables):
     data, warn = TD.build()
-    out, n = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 0;'], 0
+    _, skip = SEED.seed_rows(data)
+    out, n, match = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 0;'], 0, []
     for _, t, d in data:
         if t['t'] not in tables: continue
-        cols = [c for c in t['cols'] if not TD._gen(c)]
-        for row, _ in d:
-            cs = [c for c in cols if c[0] in row or (c[3] == 'Y' and c[4])]  # 엑셀 빈칸 = NULL (기본값 있는 NULL 허용 컬럼도 NULL을 명시)
-            out.append(f"INSERT INTO {t['t']} ({', '.join(c[0] for c in cs)}) VALUES ({', '.join(lit(row.get(c[0]), c[2]) for c in cs)});")
-            n += 1
+        for i, (row, _) in enumerate(d):
+            if (t['t'], i) in skip: match.append(SEED.match_sql(t, row)); continue  # 시드 행은 V11이 넣음
+            out.append(SEED.insert(t, row)); n += 1
     out.append('SET FOREIGN_KEY_CHECKS = 1;')
-    return '\n'.join(out) + '\n', n, warn
+    return '\n'.join(out) + '\n', n, warn, match
 
 
 def orphan_sql(m):
@@ -159,6 +151,11 @@ def main():
     g = Gen()
     with tempfile.TemporaryDirectory() as d:
         files, counts = g.run(d)
+    seed_sql, nseed, _ = SEED.build()
+    files = list(files) + [(SEED.FILE, seed_sql)]
+    for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지
+        p = os.path.join(ROOT, 'db', 'migration', name)
+        if not os.path.exists(p) or open(p, encoding='utf-8').read() != sql: print(f'[경고] db/migration/{name}이 지금 생성기 출력과 다름 (다시 만들지 않음)')
     tables = set(counts)
     fail = 0
     m = start()
@@ -175,11 +172,16 @@ def main():
         nt, nf = out.split()
         print(f'   테이블 {nt}개 (생성기 {len(tables)}), FK {nf}개')
         # ② 테스트 데이터
-        sql, n, warn = rows_sql(tables)
+        sql, n, warn, match = rows_sql(tables)
         _, err = m.run(sql, force=True)
         print(f'② 테스트 데이터 {n}행: 오류 {len(err)}' + (f' (생성기 경고 {len(warn)})' if warn else ''))
         for e in err[:10]: print('   ', e)
         fail += bool(err)
+        out, err = m.run('\n'.join(match))
+        diff = [l for l in out.splitlines() if not l.endswith('\t1')]
+        print(f'   시드 행 {len(match)}개 (V11 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
+        for l in diff[:10]: print('   ', l)
+        fail += bool(diff or err or len(match) != nseed)
         # ③ 고아 행
         q, nfk = orphan_sql(m)
         out, err = m.run(q)

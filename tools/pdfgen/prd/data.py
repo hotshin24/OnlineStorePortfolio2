@@ -1551,10 +1551,7 @@ for _r in CATEGORY_SEED:
         if _pp: _r['SIZE_MEASUREMENT_PART_JSON'] = _pp
         if _k in _GUIDE:
             _r['CLASSIFICATION_CRITERIA_CN'], _r['CLASSIFICATION_EXCLUSION_CN'], _r['REQUIRED_DETAIL_ATTRIBUTE_JSON'] = _GUIDE[_k]
-    if _r['CATEGORY_LEVEL_VAL'] == 2 and _k[1] in ('COAT', 'KNIT'):
-        _r['RESPONSIBLE_ADMIN_ID'] = 7
-    if _k == ('OUTER', 'COAT', None):
-        _r.update(LAST_REVIEWED_AT='2026-08-20 10:00:00', LAST_REVIEWED_BY_ADMIN_ID=7, NEXT_REVIEW_DUE_DT='2027-02-15')
+# 담당 관리자·검토 기록은 시드(Flyway V11)에 넣지 않고 테스트 데이터 사례 행에만 둔다 (구현 결정 IM-31 A, PC-221 A 변경)
 _ck = [(r['LARGE_CATEGORY_CD'], r.get('MIDDLE_CATEGORY_CD'), r.get('SMALL_CATEGORY_CD')) for r in CATEGORY_SEED]
 assert len(set(_ck)) == len(_ck) and all(len(x or '') <= 10 for k in _ck for x in k)
 _ab = [r['STYLE_NO_ITEM_CD'] for r in CATEGORY_SEED if r['CATEGORY_LEVEL_VAL'] == 2]

@@ -1,0 +1,78 @@
+# 기준 데이터 시드 Flyway 파일 (구현 결정 IM-27 B, IM-28 A, IM-29 A). V1~V10(DDL 생성기 ddl/gen.py) 다음 V11__seed.sql을 만든다.
+# 시드 행은 테스트 데이터(testdata/rows.py)의 같은 행을 그대로 쓴다(IM-29 A): 회원 등급 5행(C-163 A), 창고 2행(WC-11 A, WC-12 A),
+# 관리 분류 88행(prd/data.py CATEGORY_SEED, 사례 3행 89~91은 테스트 데이터에만, PC-221 A). 공통코드는 공통코드 DDL 대응 보류가 풀릴 때(IM-27 B).
+# ddl/verify.py는 V1~V11을 넣고, 시드가 넣은 행은 테스트 데이터 INSERT에서 건너뛰며 DB 행이 테스트 행과 같은지 대조한다.
+# 정식 배포 전까지는 다시 만들어 덮어쓴다(IM-4 A): python3 tools/pdfgen/ddl/seed.py db/migration
+import os, sys, json
+HERE = os.path.dirname(os.path.abspath(__file__))
+import importlib.util
+_spec = importlib.util.spec_from_file_location('td_gen_seed', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
+TD = importlib.util.module_from_spec(_spec)
+sys.path.append(os.path.join(os.path.dirname(HERE), 'testdata'))
+_spec.loader.exec_module(TD)
+_pspec = importlib.util.spec_from_file_location('prd_data_seed2', os.path.join(os.path.dirname(HERE), 'prd', 'data.py'))
+_pd = importlib.util.module_from_spec(_pspec); _pspec.loader.exec_module(_pd)
+
+FILE = 'V11__seed.sql'
+# (테이블, 앞에서 몇 행) — None이면 전부. FK 순서대로(관리 분류는 대분류 → 중분류 → 소분류 순이라 상위 경로 자기 FK가 먼저 채워짐)
+SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('WMS_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
+        ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)')]
+
+
+def lit(v, typ):
+    if v is None: return 'NULL'
+    if isinstance(v, bool): v = 'Y' if v else 'N'
+    if isinstance(v, (int, float)): return str(v)
+    if isinstance(v, (dict, list)): v = json.dumps(v, ensure_ascii=False)
+    s = str(v).replace('\\', '\\\\').replace("'", "''")
+    if typ.startswith('BINARY'): return f"UNHEX(SHA2('{s}', 256))"  # 테스트 데이터의 해시 칸은 원문 글자라 SHA-256으로 32바이트를 만든다
+    return f"'{s}'"
+
+
+def insert_cols(t, row):
+    # 생성 컬럼은 빼고, 엑셀 빈칸 = NULL (기본값 있는 NULL 허용 컬럼도 NULL을 명시)
+    return [c for c in t['cols'] if not TD._gen(c) and (c[0] in row or (c[3] == 'Y' and c[4]))]
+
+
+def insert(t, row):
+    cs = insert_cols(t, row)
+    return f"INSERT INTO {t['t']} ({', '.join(c[0] for c in cs)}) VALUES ({', '.join(lit(row.get(c[0]), c[2]) for c in cs)});"
+
+
+def seed_rows(data):
+    """[(테이블 정의, 행 목록, 설명)]과 시드 행 키 집합 {(테이블, 순번)}"""
+    by = {t['t']: (t, d) for _, t, d in data}
+    out, keys = [], set()
+    for tn, n, desc in SEED:
+        t, d = by[tn]
+        rows = [r for r, _ in (d if n is None else d[:n])]
+        out.append((t, rows, desc)); keys |= {(tn, i) for i in range(len(rows))}
+    return out, keys
+
+
+def match_sql(t, row):
+    """DB 행이 테스트 행과 같은지: 모든 넣은 컬럼을 <=>로 비교해 1행이면 같다"""
+    cs = insert_cols(t, row)
+    v = lambda c: f"CAST({lit(row.get(c[0]), c[2])} AS JSON)" if c[2].startswith('JSON') and row.get(c[0]) is not None else lit(row.get(c[0]), c[2])
+    cond = ' AND '.join(f"{c[0]} <=> {v(c)}" for c in cs)  # JSON 컬럼은 문자열과 같지 않으므로 JSON으로 바꿔 비교
+    return f"SELECT '{t['t']}', {lit(row.get(cs[0][0]), cs[0][2])}, COUNT(*) FROM {t['t']} WHERE {cond};"
+
+
+def build():
+    data, warn = TD.build()
+    seeds, _ = seed_rows(data)
+    out = ['-- 기준 데이터 시드 (구현 결정 IM-27 B, IM-28 A, IM-29 A). 생성기 tools/pdfgen/ddl/seed.py 출력이라 직접 고치지 않는다.',
+           '-- 행은 테스트 데이터(tools/pdfgen/testdata/rows.py)와 같다. 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A).', 'SET NAMES utf8mb4;', '']
+    n = 0
+    for t, rows, desc in seeds:
+        out.append(f'-- {t["t"]} {len(rows)}행: {desc}')
+        out += [insert(t, r) for r in rows]; out.append(''); n += len(rows)
+    return '\n'.join(out), n, warn
+
+
+if __name__ == '__main__':
+    sql, n, warn = build()
+    if warn: sys.exit('테스트 데이터 경고: ' + '; '.join(warn[:5]))
+    p = os.path.join(sys.argv[1], FILE)
+    open(p, 'w', encoding='utf-8').write(sql)
+    print(f'{FILE}: {n}행 → {p}')
