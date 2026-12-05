@@ -865,7 +865,8 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
  ]),
  ('결재', [
   yn('APPROVAL_REQUIRED_YN','가격 변경 요청 결재 필요 여부','Price Change Request Approval Required Flag','N','이 요청에 최대 허용 할인율(`PRD_STYLE.MAX_DISCOUNT_RT`, NULL이면 정책값)을 넘는 행(판매가 행, 종료 변경 연장 행, 정가 행이 걸치는 판매가 행(PC-268 A), 스타일 전체 특가 연장의 연장 구간(PC-281 A))이 하나라도 있으면 Y. 앞당기기·처음 종료 정하기 행은 한도 검사를 하지 않는다 (PC-189 A). 저장 때 애플리케이션이 계산한다 (PC-48 재확인 A, PC-35 A 변경).'),
-  ('PRICE_CHANGE_APPROVAL_STATUS_CD','가격 변경 요청 결재 상태 코드','Price Change Request Approval Status Code','VARCHAR(20)','N',"'NOT_REQUIRED'",'CK (값 목록)','결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 `APPROVAL_REJECTED`, 철회 관리자 = 결재자). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작, 종료 변경 행의 가장 이른 반영 마감 `APPLY_DEADLINE_AT`, 이 요청이 종료 일시를 바꾸는 스타일 전체 판매가 행의 지금 종료 일시 중 가장 이른 쪽, PC-185 A, PC-277 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(`EXPIRED`)로 바꾸고 행을 철회한다 (사유 `APPROVAL_EXPIRED`, 철회 관리자 NULL) (컬럼 검토 PC-63 A). '
+  ('PRICE_CHANGE_APPROVAL_STATUS_CD','가격 변경 요청 결재 상태 코드','Price Change Request Approval Status Code','VARCHAR(20)','N',"'NOT_REQUIRED'",'CK (값 목록)','결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 `APPROVAL_REJECTED`, 철회 관리자 = 결재자). '
+  '반려·결재 기한 경과로 반영 전 스타일 전체 특가 행이 철회되면 다른 요청의 연장 복귀 행도 같은 사유·관리자로 함께 철회하고, 그 요청의 상태는 바꾸지 않는다 (PC-293 A). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작, 종료 변경 행의 가장 이른 반영 마감 `APPLY_DEADLINE_AT`, 이 요청이 종료 일시를 바꾸는 스타일 전체 판매가 행의 지금 종료 일시 중 가장 이른 쪽, PC-185 A, PC-277 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(`EXPIRED`)로 바꾸고 행을 철회한다 (사유 `APPROVAL_EXPIRED`, 철회 관리자 NULL) (컬럼 검토 PC-63 A). '
    '승인 트랜잭션은 대상 스타일 행을 잠근 뒤 이 요청의 판매가 행과 정가 행이 걸치는 판매가 행의 할인율을 그 시점 정가 행으로 다시 계산한다. 스타일별 결재 근거(`APPROVAL_BASIS_JSON`)의 근거 행 금액으로 비교해(PC-280 A) 할인율이 커지거나 한도 초과가 새로 생긴 스타일이 하나라도 있으면 승인할 수 없고 (PC-275 A), MD가 요청을 철회(사유 `DISCOUNT_BASIS_CHANGED`)한 뒤 다시 요청한다. '
    '예: 니트 네이비 특가 58,000원(정가 100,000원, 42%) 결재 대기 중 정가 116,000원이 예약되면 50%라 승인 불가. 종료 변경 행은 반영 때 따로 다시 계산한다(`PRD_PRICE_END_CHANGE`) (PC-267 A).'),
   ('APPROVED_BY_ADMIN_ID','가격 변경 요청 결재 관리자 식별 번호','Price Change Request Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.'),
@@ -942,7 +943,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
        ' 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).'),
   fk('PREVIOUS_PRICE_HIST_ID','복귀 기준 가격 이력 식별 번호','Previous Price History Identifier','PRD_PRICE_HIST',null='Y',desc='사유가 이전 가격 복귀(`RESTORE`)이면 돌아가는 기준 행. “할인 직전 가격” 증빙 (PC-51 B).'
        ' 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).'),
-  ('EXTENDED_SALE_PRICE_HIST_ID','연장 대상 판매가 이력 식별 번호','Extended Sale Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 종료 일시를 늘리는 대상 판매가 행(스타일 전체 판매가 행). 같은 스타일 행만 가리킨다. 이 특가가 반영 전에 자동 철회되거나 MD가 철회하면 이 복귀 행도 함께 철회한다(다른 요청이라도, PC-291 A, PC-292 A). 요청 완료 때 이 행의 기존 종료 ~ 새 종료 구간 최대 할인율을 결재 근거에 넣는다. '
+  ('EXTENDED_SALE_PRICE_HIST_ID','연장 대상 판매가 이력 식별 번호','Extended Sale Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 종료 일시를 늘리는 대상 판매가 행(스타일 전체 판매가 행). 같은 스타일 행만 가리킨다. 이 특가가 반영 전에 어떤 경로로든 철회되면(자동 철회, MD 철회, 반려, 결재 기한 경과, 다른 변경으로 대체) 이 복귀 행도 같은 사유·관리자로 함께 철회한다(다른 요청이라도, PC-291 A, PC-292 A, PC-293 A). 요청 완료 때 이 행의 기존 종료 ~ 새 종료 구간 최대 할인율을 결재 근거에 넣는다. '
      '승인(결재 불필요면 요청 완료) 트랜잭션은 스타일 행을 잠근 뒤 대상 행이 끝나지 않고 철회되지 않았으며 종료 일시가 대체할 복귀 행의 적용 시작과 같은지 확인한다. '
      '같은 트랜잭션에서 이 행이 스타일 전체 판매가 행(`SALE_PRICE`, 컬러 NULL, 사유 `RESTORE` 아님)인지 확인하고(요청 저장 때도, 매일 검증 배치도 대조, PC-283 A), 결재가 필요한 요청이면 기존 종료 ~ 새 종료 구간 최대 할인율을 그 시점 정가 행으로 다시 계산해 결재 근거 금액과 정수 곱셈으로 비교하고 커지거나 한도 초과가 새로 생기면 요청 전체를 승인하지 않는다(기존 종료 일시와 기존 복귀 행 유지, PC-282 A). '
      '예: 니트 58,000원 특가 12-07 종료 → 12-14 연장이면 새 복귀 행(12-14)이 이 특가 행을 가리키고 12-07~12-14의 42%로 결재를 받는다 (PC-281 A).'),
@@ -954,11 +955,11 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
   ('ENDED_AT','실제 종료 일시','Actually Ended At',TS,'Y','','','이 행이 실제로 끝난 시각. 같은 대상·같은 종류의 다음 행이 반영될 때 그 반영 시각으로 채운다. 컬러 판매가 행이 종료 시각에 이르러 스타일 전체 판매가로 돌아갈 때는 스케줄러가 그 시각에 채우고, 같은 트랜잭션에서 컬러 가격 캐시를 바꾼다 (PC-119 A). NULL이면 아직 적용 중이거나 반영 전. '
     '판매가 행이 반영됐고(`APPLIED_AT` NOT NULL) 적용 종료 일시가 지났는데 이 값이 NULL이고 철회되지 않았으면(다음 행이 철회돼 반영되지 못함) 반영 실패 감시가 MD에게 종료 지연으로 알리고, 가격은 자동으로 바꾸지 않는다. 반영되지 않은 행은 `APPLIED_AT`의 반영 실패 감시만 잡는다 (PC-286 A, PC-289 A). 시점 가격 조회: `APPLIED_AT <= t AND (ENDED_AT IS NULL OR t < ENDED_AT)` (컬럼 검토 PC-67 C).'),
   ('WITHDRAWN_AT','적용 전 철회 일시','Withdrawn Before Application At',TS,'Y','','','관리자가 반영 전에 이 행을 거둬들인 시각 (입력 오류, 계획 변경, 할인 연장 때 복귀 행만 철회 등). 원장이라 지우지 않고 표시한다. 가격 변경 요청 전체 철회면 그 요청의 철회 정보를 복사한다 (PC-57 D, PC-57-1 A). '
-    'MD가 반영 전 스타일 전체 특가 행을 철회하면(행 단위·요청 단위) 같은 트랜잭션에서 그 특가의 복귀 행(같은 저장 + 연장 복귀 행, 다른 요청 포함)을 같은 사유·관리자로 함께 철회하고, 철회 화면에 함께 철회될 복귀 행 목록을 보여 준다. 예: 12-12 시작 니트 특가를 12-10에 철회하면 12-14 복귀 행도 철회된다 (PC-292 A).'),
+    'MD가 반영 전 스타일 전체 특가 행을 철회하면(행 단위·요청 단위) 같은 트랜잭션에서 그 특가의 복귀 행(같은 저장 + 연장 복귀 행, 다른 요청 포함)을 같은 사유·관리자로 함께 철회하고, 철회 화면에 함께 철회될 복귀 행 목록을 보여 준다. 예: 12-12 시작 니트 특가를 12-10에 철회하면 12-14 복귀 행도 철회된다 (PC-292 A). 이 규칙은 철회 경로와 상관없이 적용한다: 반영 전 특가 행이 어떤 경로로든(자동 철회, MD 철회, 반려, 결재 기한 경과, 다른 변경으로 대체) 철회되면 그 특가의 반영 전 복귀 행을 같은 사유·관리자로 함께 철회한다 (PC-293 A).'),
   ('WITHDRAWN_BY_ADMIN_ID','철회 관리자 식별 번호','Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).'),
   ('PRICE_WITHDRAWAL_REASON_CD','철회 사유 코드','Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)',''),
   ('PRICE_WITHDRAWAL_REASON_CN','철회 상세 사유','Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
-  fk('SUPERSEDED_BY_PRICE_HIST_ID','대체한 가격 이력 식별 번호','Superseding Price History Identifier','PRD_PRICE_HIST',null='Y',desc='다른 요청과 기간이 겹쳐 “기존 예약 철회”를 골랐을 때, 이 행을 대체한 새 행. 저장 전에 겹치는 스타일 목록을 보여 주고 MD가 스타일마다 “이번 요청에서 제외” 또는 “기존 예약 철회”를 고른다. 겹침 검사에는 결재 대기 행도 포함한다 (PC-58 A).'
+  fk('SUPERSEDED_BY_PRICE_HIST_ID','대체한 가격 이력 식별 번호','Superseding Price History Identifier','PRD_PRICE_HIST',null='Y',desc='다른 요청과 기간이 겹쳐 “기존 예약 철회”를 골랐을 때, 이 행을 대체한 새 행. 반영 전 스타일 전체 특가 행이 이렇게 대체되면 그 특가의 복귀 행(같은 저장 + 연장 복귀 행)도 사유 `SUPERSEDED`와 같은 대체 행으로 함께 철회한다 (PC-293 A). 저장 전에 겹치는 스타일 목록을 보여 주고 MD가 스타일마다 “이번 요청에서 제외” 또는 “기존 예약 철회”를 고른다. 겹침 검사에는 결재 대기 행도 포함한다 (PC-58 A).'
        ' 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).'),
  ]),
  ],
@@ -1428,7 +1429,7 @@ GROUP_NAME = {'END_CHANGE_TYPE_CD': 'PRICE_END_CHANGE_TYPE', 'END_CHANGE_REASON_
 NEW_GROUPS_EXTRA = [('FREE_SIZE', '프리 사이즈', 'Free Size', '사이즈 체계 `FREE_SIZE`의 값 (상품 결정 47 A)', vals(('FREE','프리','Free','')))]
 
 # 확정 표시 (2026-11-24 사용자 지시). 그룹 단위: (테이블, 컬럼 그룹), 테이블 전체: 테이블 이름 (컬럼, 코드 값, 인덱스·제약, 테이블 이름 행 모두 ☑)
-UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_PRICE_HIST', 'ENDED_AT'), ('PRD_PRICE_HIST', 'SALE_PRICE_AMT'), ('PRD_PRICE_HIST', 'WITHDRAWN_AT'),  # PC-292 A: 특가 손 철회 때 복귀 행. PC-287 A: 정가 행 철회 검사. PC-286 A: 끝나지 않은 판매가 행 감시. PC-194 A: 승인 때 표시 내용 이력에 새 버전 행
+UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_PRICE_HIST', 'ENDED_AT'), ('PRD_PRICE_HIST', 'SALE_PRICE_AMT'), ('PRD_PRICE_HIST', 'WITHDRAWN_AT'), ('PRD_PRICE_HIST', 'SUPERSEDED_BY_PRICE_HIST_ID'), ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'),  # PC-293 A: 철회 경로와 상관없이 복귀 행 함께 철회. PC-292 A: 특가 손 철회 때 복귀 행. PC-287 A: 정가 행 철회 검사. PC-286 A: 끝나지 않은 판매가 행 감시. PC-194 A: 승인 때 표시 내용 이력에 새 버전 행
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),  # PC-189 A: 연장 행을 결재 집계에
                     ('PRD_PRICE_CHANGE_REQUEST', 'PRICE_CHANGE_APPROVAL_STATUS_CD'), ('PRD_PRICE_CHANGE_REQUEST', 'WITHDRAWN_AT'),  # PC-185 A 결재 기한, PC-183 A 철회 복사
                     ('PRD_STYLE', 'STYLE_COMPOSITION_TYPE_CD'), ('PRD_STYLE', 'PIECE_QTY'),  # 확정 그룹에 나중에 더한 컬럼 (PC-95 B)
