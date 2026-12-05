@@ -26,6 +26,7 @@ def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))
 # 1차 생성 (2차 사용)·FK 2차 컬럼도 1차다. 차수가 2차인 코드 값은 체크하지 않는다 (재고 IC-280 B와 같은 기준). 끄려면 False
 P1_CONFIRMED = True
 def c1(t, ph): return P1_CONFIRMED and tphase(t) == '1차' and ph.startswith('1차')
+UNCONFIRMED_X = getattr(__import__('data'), 'UNCONFIRMED_X', set())  # C-246 A
 for _k in PHASE_COL: assert any(t['t'] == _k[0] and any(c[0] == _k[1] for c in t['cols']) for t in T), _k
 _ALLT = list(T)
 if P1:
@@ -326,7 +327,7 @@ for i, t in enumerate(T, 1):
         _c2 = {c: v for (tt, c), v in PHASE_COL.items() if tt == t['t'] and 'FK 2차' in v}
         for k, x in enumerate(t['idx'] + [f'CK (테이블 수준): {c}' for c in t['check']], 1):
             _ph = next((v for c, v in _c2.items() if c in x), tphase(t['t'])) if tphase(t['t']) == '1차' and x.startswith('IX') else tphase(t['t'])
-            secs += f'<tr><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ('<td class="ck on">☑</td>' if c1(t['t'], _ph) else f'<td class="ck">{BOX}</td>') + phcell(_ph) + '<td class="memo"></td></tr>'
+            secs += f'<tr><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ('<td class="ck on">☑</td>' if c1(t['t'], _ph) and not any(u in x for u in UNCONFIRMED_X) else f'<td class="ck">{BOX}</td>') + phcell(_ph) + '<td class="memo"></td></tr>'
         secs += '</table>'
     if t['t'] in SEED:  # 초기 데이터 (C-163 A)
         _cap, _hd, _rows = SEED[t['t']]

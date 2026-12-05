@@ -38,7 +38,8 @@ T.append(dict(
  yn('USE_YN','등급 사용 여부','Grade In-Use Flag','Y','N이면 새 산정에 쓰지 않는다. 삭제와 따로 관리 (선행 결정 4).'),
  ('GRADE_DESC','등급 기준·혜택 설명','Grade Criteria and Benefit Description','VARCHAR(334)','Y','','','관리자용 설명과 고객 안내 문구.'),
  ],
- idx=['UK `UK_MBR_GRADE_GRADE_CD_APPLY_START_DT` (GRADE_CD, APPLY_START_DT)', 'IX `IX_MBR_GRADE_GRADE_CD` (GRADE_CD, APPLY_END_DT)'],
+ idx=['UK `UK_MBR_GRADE_GRADE_CD_APPLY_START_DT` (GRADE_CD, APPLY_START_DT)', 'IX `IX_MBR_GRADE_GRADE_CD` (GRADE_CD, APPLY_END_DT)',
+      'IX `IX_MBR_GRADE_BIRTHDAY_COUPON_POLICY_ID` (`BIRTHDAY_COUPON_POLICY_ID`, FK 인덱스, C-246 A)', 'IX `IX_MBR_GRADE_GRADE_COUPON_PACK_ID` (`GRADE_COUPON_PACK_ID`, FK 인덱스, C-246 A)'],
  check=[],
 ))
 
@@ -145,7 +146,7 @@ M += [
  ('LAST_PURCHASE_DT','최근 구매 확정 일자','Last Purchase Confirmed Date','DATE','Y','','','이탈 고객 추출(R)에 쓴다.'),
  ('RETURN_RT','반품률 (퍼센트, 실적 캐시)','Return Rate (Percent, Statistics Cache)','DECIMAL(5,2)','N','0','CK (0~100)','반품 남용 탐지(12-4)에 쓴다. 계산 기준(수량·금액)은 주문 도메인에서 확정.'),
  ('RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT','최근 12개월 구매 확정 금액 (원화, 실적 캐시)','Recent Twelve Month Purchase Confirmed Amount (KRW)','DECIMAL(15,0)','N','0','CK (>= 0)','등급 산정과 등급 안내에 쓴다 (14, 15-2 F).'),
- ('PURCHASE_STATISTICS_CALCULATED_AT','구매 실적 캐시 최종 계산 일시','Purchase Statistics Last Calculated At',TS,'Y','','','일 배치 계산 시각. [제안: 결정 항목 아님]'),
+ ('PURCHASE_STATISTICS_CALCULATED_AT','구매 실적 캐시 최종 계산 일시','Purchase Statistics Last Calculated At',TS,'Y','','','일 배치 계산 시각 (C-247 A로 둠).'),
 ]
 CONSENT = [
  ('MARKETING_PRIVACY_COLLECTION','마케팅 목적 개인정보 수집·이용','Marketing Purpose Personal Information Collection'),
@@ -165,7 +166,7 @@ M += [
  yn('REVIEW_REQUEST_NOTIFICATION_YN','리뷰 작성 요청 알림 수신 여부','Review Request Notification Reception Flag','N','광고성으로 해석될 수 있어 광고 동의와 함께 확인.'),
  yn('POINT_EXPIRATION_NOTIFICATION_YN','적립금 소멸 예정 알림 수신 여부','Point Expiration Notification Reception Flag','Y','정보성 주제.'),
  yn('GRADE_CHANGE_NOTIFICATION_YN','등급 변경 알림 수신 여부','Grade Change Notification Reception Flag','Y','정보성 주제.'),
- yn('PERSONALIZATION_REJECTED_YN','개인화 거부 여부','Personalization Rejected Flag','N','Y면 선호 추론, 개인화 정렬, 외부 광고 전송에서 제외 (38-10-2). 결정 때 이름은 `PERSONALIZATION_YN`이었으나 뜻을 분명히 하려고 바꿔 제안.'),
+ yn('PERSONALIZATION_REJECTED_YN','개인화 거부 여부','Personalization Rejected Flag','N','Y면 선호 추론, 개인화 정렬, 외부 광고 전송에서 제외 (38-10-2). 결정 때 이름은 `PERSONALIZATION_YN`이었으나 뜻을 분명히 하려고 바꿨다 (C-248 A).'),
 ]
 M += [
 ]
@@ -386,7 +387,8 @@ T.append(dict(
  ('CHANGED_AT','등급 변경 일시','Grade Changed At',TS,'N','CURRENT_TIMESTAMP(6)','IX','보유 기간(3년) 삭제 배치의 조건 (C-235 B).'),
  ('CHANGE_MEMO_DESC','등급 변경 메모','Grade Change Memo','VARCHAR(167)','Y','','','수동 조정 사유 등. 수동 등급이 끝나면 회원 행의 지정 사유·만료일은 NULL이 되므로 지난 지정 내용은 이 메모로 본다 (C-166 A).'),
  ],
- idx=['IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID`', 'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGED_AT` (3년 지난 행 삭제 배치, C-235 B)'], check=[],
+ idx=['IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID`', 'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGED_AT` (3년 지난 행 삭제 배치, C-235 B)',
+      'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID` (`PREVIOUS_GRADE_ID`, FK 인덱스, C-246 A)', 'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID` (`NEW_GRADE_ID`, FK 인덱스, C-246 A)'], check=[],
 ))
 
 # ---------------------------------------------------------------- 9 MBR_MEMBER_TAG
@@ -405,7 +407,7 @@ T.append(dict(
 T.append(dict(
  t='MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', ko='임직원 연도별 할인 한도 및 사용액', en='Employee Annual Discount Limit and Usage',
  desc='임직원 회원의 연도별 할인 한도와 사용액 (11-4 C). 연도마다 1행. 계정 병합 때 흡수된 계정의 같은 연도 사용액을 남는 계정 행에 더해 한도를 두 번 쓰지 못하게 한다 (C-180 B).',
- basis='11-4', pk='대리 PK `AUTO_INCREMENT` + UK', cache='-', delete='[확인 필요: 결정 항목 없음]', part='없음', keep='[확인 필요]', ldel=False, pii=False,
+ basis='11-4', pk='대리 PK `AUTO_INCREMENT` + UK', cache='-', delete='탈퇴해도 지우지 않는다. 할인 연도 말일 + 10년이 지난 다음 날 일 배치가 지운다(그 해 주문이 모두 지워진 뒤라 주문 쪽 FK에 걸리지 않음, C-243 A)', part='없음', keep='할인 연도 말일 + 10년 (주문 보존 28-9와 맞춤, C-243 A). 회원 ID·연도·금액만 있어 개인을 알아볼 값이 없다', ldel=False, pii=False,
  cols=[
  ('EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID','임직원 연도별 할인 한도 고유 식별 번호','Employee Annual Discount Limit Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','임직원 회원 식별 번호','Employee Member Identifier',ID,'N','','FK → `MBR_MEMBER`, UK1',''),
@@ -420,7 +422,7 @@ T.append(dict(
 T.append(dict(
  t='MBR_SANCTION', ko='회원 기능별 제재', en='Member Function-Level Sanction',
  desc='제재 1건마다 1행 (12-1 C). 현재 유효한 제재는 회원 자격·실적 테이블(`MBR_MEMBER_ELIGIBILITY`)의 Y/N 캐시에 반영한다 (12번 보충 B, C-168 C). 연속 결제 실패 자동 제한은 생성자 유형 `SYSTEM`으로 기록 (46-2).',
- basis='12, 46-2', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='이력: 삭제하지 않음 ([확인 필요] 보유 기간)', part='없음', keep='[확인 필요]', ldel=False, pii=False,
+ basis='12, 46-2', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='이력: 제재 종료(종료 일시와 해제 일시 중 이른 시각) + 3년이 지나면 일 배치가 지운다. 탈퇴 확정 때는 행을 남기고 `SANCTION_MEMO_DESC`·`RELEASE_REASON_DESC`만 NULL로 바꾼다 (C-245 A)', part='없음', keep='제재 종료 + 3년 (관리자 작업 로그 3년 28-14와 맞춤, 탈퇴해도 같은 기한, C-245 A)', ldel=False, pii=False,
  cols=[
  ('SANCTION_ID','회원 제재 고유 식별 번호','Member Sanction Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','제재 대상 회원 식별 번호','Sanctioned Member Identifier',ID,'N','','FK → `MBR_MEMBER`',''),
@@ -428,11 +430,11 @@ T.append(dict(
  ('SANCTION_START_AT','제재 시작 일시','Sanction Start At',TS,'N','','',''),
  ('SANCTION_END_AT','제재 종료 예정 일시','Sanction Scheduled End At',TS,'Y','','CK (>= 시작)','NULL이면 무기한.'),
  ('SANCTION_REASON_CD','제재 사유 코드','Sanction Reason Code','VARCHAR(30)','N','','','`CMM_CODE`(제재 사유 그룹). 예: 반품 남용, 결제 연속 실패, 부정 사용.'),
- ('SANCTION_MEMO_DESC','제재 처리 메모','Sanction Processing Memo','VARCHAR(334)','Y','','',''),
+ ('SANCTION_MEMO_DESC','제재 처리 메모','Sanction Processing Memo','VARCHAR(334)','Y','','','관리자가 자유롭게 쓰는 칸이라 개인정보가 들 수 있어 탈퇴 확정 때 NULL로 바꾼다 (C-245 A).'),
  ('RELEASED_AT','제재 조기 해제 일시','Sanction Early Release At',TS,'Y','','','종료 예정 전에 관리자가 해제한 시각.'),
  ('RELEASED_BY_TYPE_CD','제재 조기 해제 행위자 유형 코드','Sanction Early Release Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','조기 해제한 주체의 유형 (선행 결정 8). 보통 `ADMIN`. `RELEASED_AT`과 함께 채운다. 해제 뒤 행을 다시 수정해도 `UPDATED_BY`와 달리 바뀌지 않는다.'),
  ('RELEASED_BY','제재 조기 해제 행위자 식별자','Sanction Early Release Actor Identifier','VARCHAR(100)','Y','','','조기 해제한 관리자 ID 등 (선행 결정 8). 정지를 건 사람은 `CREATED_BY`.'),
- ('RELEASE_REASON_DESC','제재 조기 해제 사유','Sanction Early Release Reason','VARCHAR(167)','Y','','',''),
+ ('RELEASE_REASON_DESC','제재 조기 해제 사유','Sanction Early Release Reason','VARCHAR(167)','Y','','','자유 입력 칸이라 탈퇴 확정 때 NULL로 바꾼다 (C-245 A).'),
  ],
  idx=['IX `IX_MBR_SANCTION_MEMBER_ID_SANCTION_END_AT`', 'IX `IX_MBR_SANCTION_SANCTION_END_AT` (종료 캐시 갱신 배치)'], check=['`RELEASED_AT`이 있으면 `RELEASE_REASON_DESC` 필수', '`RELEASED_AT`, `RELEASED_BY_TYPE_CD`, `RELEASED_BY`는 모두 채우거나 모두 NULL [확정 2026-11-22]'],
 ))
@@ -495,7 +497,7 @@ T.append(dict(
 T.append(dict(
  t='MBR_ADVERTISING_PLATFORM_SHARE_HIST', ko='외부 광고 플랫폼 회원 정보 제공 이력', en='Advertising Platform Member Information Share History',
  desc='맞춤형 광고를 위해 외부 광고 플랫폼에 회원을 보낸 이력 (38-10-1 C). 동의를 철회하면 이 테이블로 플랫폼을 찾아 삭제를 요청한다. 회원 × 플랫폼 × 세그먼트당 1행.',
- basis='38-10, 17-3', pk='대리 PK `AUTO_INCREMENT` + UK', cache='-', delete='[확인 필요: 결정 항목 없음]', part='없음', keep='[확인 필요]', ldel=False, pii=False,
+ basis='38-10, 17-3', pk='대리 PK `AUTO_INCREMENT` + UK', cache='-', delete='삭제 완료 확인 일시 + 5년이 지나면 일 배치가 지운다. 탈퇴 확정은 동의 철회로 보고 같은 트랜잭션에서 모든 행을 삭제 요청 대상으로 표시한다(요청·확인 일시는 배치가 채움, C-244 A)', part='없음', keep='삭제 완료 확인 일시 + 5년 (동의 기록 탈퇴 후 5년 28-13과 맞춘 파기 증빙, 탈퇴하지 않은 회원의 동의 철회도 같음, C-244 A). 확인을 받지 못한 행은 운영자 처리 뒤 확인 일시를 채운다', ldel=False, pii=False,
  cols=[
  ('ADVERTISING_PLATFORM_SHARE_HIST_ID','광고 플랫폼 제공 이력 고유 식별 번호','Advertising Platform Share History Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','제공 대상 회원 식별 번호','Shared Member Identifier',ID,'N','','FK → `MBR_MEMBER`, UK1',''),
@@ -503,8 +505,8 @@ T.append(dict(
  ('SEGMENT_CD','제공한 마케팅 세그먼트 코드','Shared Marketing Segment Code','VARCHAR(50)','N','','UK1',''),
  ('FIRST_SHARED_AT','최초 제공 일시','First Shared At',TS,'N','','',''),
  ('LAST_SHARED_AT','최근 제공 일시','Last Shared At',TS,'N','','',''),
- ('DELETION_REQUESTED_AT','플랫폼 삭제 요청 일시','Platform Deletion Requested At',TS,'Y','','','동의 철회·개인화 거부·탈퇴 때.'),
- ('DELETION_CONFIRMED_AT','플랫폼 삭제 완료 확인 일시','Platform Deletion Confirmed At',TS,'Y','','',''),
+ ('DELETION_REQUESTED_AT','플랫폼 삭제 요청 일시','Platform Deletion Requested At',TS,'Y','','','동의 철회·개인화 거부·탈퇴 때. 탈퇴 확정은 동의 철회로 보고 모든 행을 요청 대상으로 둔다 (C-244 A).'),
+ ('DELETION_CONFIRMED_AT','플랫폼 삭제 완료 확인 일시','Platform Deletion Confirmed At',TS,'Y','','','이 시각 + 5년이 지나면 행을 지운다(파기 증빙, C-244 A).'),
  ],
  idx=['UK `UK_MBR_ADVERTISING_PLATFORM_SHARE_HIST_MBR_ID_EXT_VND_ID_SEG_CD` (원래 이름 `UK_MBR_ADVERTISING_PLATFORM_SHARE_HIST_MEMBER_ID_EXTERNAL_VENDOR_ID_SEGMENT_CD`, MY-6 A)'], check=[],
 ))
@@ -558,7 +560,7 @@ T.append(dict(
  yn('GUEST_IMPORTED_YN','비회원 찜 이관 여부','Imported from Guest Wishlist Flag','N','로그인 때 클라이언트의 비회원 찜을 옮겨 만든 행은 Y (23-4). 옮기기 전의 행동은 관측하지 못했다는 표시 (C-214 A).'),
  ('SOURCE_EXHIBITION_ID','찜한 기획전 식별 번호','Source Exhibition Identifier',ID,'Y','','','기획전에서 찜했고 기획전 번호를 알면 채운다. 전시 도메인을 설계하기 전이라 FK 없이 값만 두고, 그 도메인에서 FK를 건다 (C-214 A, 전시 넘김).'),
  ('PREFERRED_SKU_ID','관심 사이즈 SKU 식별 번호','Preferred Size SKU Identifier',ID,'Y','','FK → `PRD_SKU` (복합 FK: SKU ID + 스타일 컬러 ID)','회원이 고른 사이즈. (`PREFERRED_SKU_ID`, `STYLE_COLOR_ID`)로 상품 SKU의 (SKU ID, 스타일 컬러 ID) UK를 참조해, 찜한 스타일·컬러가 아닌 SKU를 DB가 막는다 (C-215 A, 상품 넘김: `PRD_SKU`에 UK 추가). 고르지 않았으면 NULL.'),
- ('WISHLISTED_SALE_PRICE_AMT','찜할 당시 판매 가격 (원화)','Sale Price When Wishlisted (KRW)','DECIMAL(15,0)','Y','','CK (>= 0)','가격 인하 알림 판단 기준 (18-2 B). [제안: 결정 항목 아님]'),
+ ('WISHLISTED_SALE_PRICE_AMT','찜할 당시 판매 가격 (원화)','Sale Price When Wishlisted (KRW)','DECIMAL(15,0)','Y','','CK (>= 0)','가격 인하 알림 판단 기준 (18-2 B, C-247 A로 둠).'),
  ('WISHLISTED_PRICE_HIST_ID','찜할 당시 적용 판매가 이력 식별 번호','Price History Applied When Wishlisted Identifier',ID,'Y','','FK → `PRD_PRICE_HIST`','찜할 때 그 컬러에 적용 중이던 가격 이력 행. 같은 가격이라도 어느 가격 변경 때 찜했는지 본다. 이관 건처럼 알 수 없으면 NULL (C-214 A).'),
  ('TARGET_PRICE_AMT','구매 희망 판매가 (원화)','Target Purchase Price (KRW)','DECIMAL(15,0)','Y','','CK (> 0)','회원이 정한 희망가. 정하지 않았으면 NULL (C-214 A).'),
  yn('PRICE_DROP_NOTIFICATION_YN','이 상품 가격 인하 알림 수신 여부','Price Drop Notification Flag for This Item','Y','상품별로 알림을 끌 수 있다. 회원 설정의 위시 가격 인하 알림(`MBR_MEMBER_SETTING.PRICE_DROP_NOTIFICATION_YN`, 18-2)과 광고 수신 동의가 모두 있어야 보낸다 (C-214 A).'),
@@ -617,7 +619,7 @@ T.append(dict(
  ('MEMBER_ID','상품을 본 회원 식별 번호','Viewer Member Identifier',ID,'N','','PK, FK → `MBR_MEMBER`',''),
  ('STYLE_COLOR_ID','본 스타일 컬러 식별 번호','Viewed Style Color Identifier',ID,'N','','PK, FK → `PRD_STYLE_COLOR` (후보)',''),
  ('LAST_VIEWED_AT','최근 조회 일시','Last Viewed At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
- ('VIEW_CNT','30일 안 조회 횟수','View Count Within Retention Period','INT','N','1','CK (>= 1)','선호 추론 가중치에 쓴다 (38-3). [제안: 결정 항목 아님]'),
+ ('VIEW_CNT','30일 안 조회 횟수','View Count Within Retention Period','INT','N','1','CK (>= 1)','선호 추론 가중치에 쓴다 (38-3, C-247 A로 둠).'),
  ],
  idx=['IX `IX_MBR_RECENTLY_VIEWED_ITEM_MEMBER_ID_LAST_VIEWED_AT`', 'IX `IX_MBR_RECENTLY_VIEWED_ITEM_LAST_VIEWED_AT` (정리 배치)'], check=[],
 ))
@@ -626,13 +628,13 @@ T.append(dict(
 T.append(dict(
  t='MBR_PREFERENCE', ko='회원 취향 선호 점수 (차원 × 대상 × 출처)', en='Member Preference Score (Dimension by Target by Source)',
  desc='회원 취향을 차원·대상·출처별 점수(0~100)로 저장 (38-4 B, 38-5 C). 행동이 있을 때마다 즉시 갱신하고 시간 감쇠를 적용 (38-8).',
- basis='38', pk='대리 PK `AUTO_INCREMENT` + UK', cache='-', delete='물리 삭제 ([확인 필요] 28-4 목록에 없음)', part='없음', keep='-', ldel=False, pii=False,
+ basis='38', pk='대리 PK `AUTO_INCREMENT` + UK', cache='-', delete='물리 삭제. 탈퇴 확정 즉시 그 회원의 행을 모두 지운다(28-4 목록에 더함, 유예 중에는 갱신만 멈춤, C-242 A)', part='없음', keep='-', ldel=False, pii=False,
  cols=[
  ('PREFERENCE_ID','회원 선호 고유 식별 번호','Member Preference Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','선호 보유 회원 식별 번호','Member Identifier',ID,'N','','FK → `MBR_MEMBER`, UK1',''),
  ('PREFERENCE_DIMENSION_CD','취향 차원 코드','Preference Dimension Code','VARCHAR(30)','N','','CK (값 목록), UK1','카테고리, 스타일 무드, 핏, 가격대 (38-1).'),
  ('TARGET_CD','코드형 선호 대상 값','Code-Type Preference Target','VARCHAR(50)','Y','','UK1','무드·핏·가격대의 `CMM_CODE` 값.'),
- ('CATEGORY_ID','카테고리형 선호 대상 식별 번호','Category-Type Preference Target Identifier',ID,'Y','','FK → `PRD_CATEGORY` (후보), UK1','결정 때 이름은 `TARGET_ID`. FK는 참조 PK와 같은 이름을 쓰는 규칙에 따라 바꿔 제안.'),
+ ('CATEGORY_ID','카테고리형 선호 대상 식별 번호','Category-Type Preference Target Identifier',ID,'Y','','FK → `PRD_CATEGORY` (후보), UK1','결정 때 이름은 `TARGET_ID`. FK는 참조 PK와 같은 이름을 쓰는 규칙에 따라 바꿨다 (C-248 A).'),
  ('PREFERENCE_SCORE_VAL','선호 점수 (0~100)','Preference Score','DECIMAL(5,2)','N','0','CK (0~100)','반품 음수 가중치는 0에서 멈춤.'),
  ('PREFERENCE_SOURCE_CD','선호 출처 코드','Preference Source Code','VARCHAR(20)','N','','CK (값 목록), UK1','고객 선택과 행동 추론을 따로 저장 (38-7 B).'),
  ('LAST_CALCULATED_AT','선호 점수 최종 계산 일시','Preference Score Last Calculated At',TS,'N','CURRENT_TIMESTAMP(6)','','다음 갱신 때 경과 시간만큼 감쇠 (38-8-2 B).'),
@@ -647,7 +649,7 @@ T.append(dict(
 T.append(dict(
  t='MBR_PROFILE_IMAGE', ko='회원 프로필 이미지 (검수 포함)', en='Member Profile Image with Inspection',
  desc='회원 프로필 이미지와 검수 상태 (37-3 C). 교체하면 새 행을 만들고 이전 행의 현재 사용 여부를 N으로 바꾼다.',
- basis='37-3', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='[확인 필요: 탈퇴 시 처리 결정 없음 (28-4 목록 밖)]', part='없음', keep='[확인 필요]', ldel=False, pii=False,
+ basis='37-3', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='탈퇴 확정 즉시 모든 행과 저장소 파일을 물리 삭제한다(28-4 목록에 더함). 탈퇴 전에도 교체로 `CURRENT_YN` = N이 된 이전 행은 교체 뒤 일 배치가 파일과 함께 지운다 (C-241 A)', part='없음', keep='현재 사용 중인 행만 (C-241 A)', ldel=False, pii=False,
  cols=[
  ('PROFILE_IMAGE_ID','프로필 이미지 고유 식별 번호','Profile Image Unique Identifier',ID,'N','','PK',''),
  ('MEMBER_ID','이미지 소유 회원 식별 번호','Owner Member Identifier',ID,'N','','FK → `MBR_MEMBER`',''),
@@ -920,6 +922,8 @@ T[T.index(_rt)] = _DS
 T.remove(_dv)
 
 # 초기 데이터 (C-163 A, 값은 운영 정책 [가정], 2026-11-23 등급 정책 초안 PDF): 표 아래에 그린다
+# 확정 테이블에 나중에 더한 인덱스·제약 행: 행 문구에 이 표시가 있으면 1차 확정 칸을 비운다 (2026-12-05 C-246 A)
+UNCONFIRMED_X = {'C-246 A'}
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',
   ['GRADE_CD', 'GRADE_NM', 'GRADE_ORDER_SN', 'MIN_PURCHASE_CONFIRMED_AMT', 'DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN', '월 쿠폰팩 구성 (참고)'],
   [['WELCOME', '웰컴', '1', '0', '0.00', '0.50', 'N', '0', 'N', '5% 1장'],
@@ -987,10 +991,10 @@ CONFIRM = [
  ('이메일 변경 인증 대기값 (시스템 도메인)', '이메일 변경 시 새 주소는 인증이 끝날 때까지 `SYS_VERIFICATION_CODE`에 보관하고, 인증 후 회원 테이블 이메일을 교체한다 (2026-11-22 결정 B). 시스템 도메인을 설계할 때 이 테이블에 인증 대상 값(암호문) 컬럼을 넣어야 한다.', '`SYS_VERIFICATION_CODE` (시스템 도메인)'),
  ('회원 ↔ 배송지 순환 FK (C-47)', '회원이 기본 배송지를, 배송지가 회원을 참조한다. 회원 행을 먼저 만들고(기본 배송지 NULL) 배송지를 등록한 뒤 기본 배송지를 채운다. 배송지를 지울 때는 회원 쪽 값을 먼저 바꾼다 (복합 FK라 ON DELETE SET NULL을 쓸 수 없음). DDL 순서 (C-56): ① `MBR_MEMBER`를 이 FK 없이 생성 ② `MBR_DELIVERY_ADDRESS` 생성(UK 포함) ③ `ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_DEFAULT_DELIVERY_ADDRESS_ID`.', '`MBR_MEMBER.DEFAULT_DELIVERY_ADDRESS_ID`'),
  ('회원 ↔ 저장 결제수단 순환 FK (C-67, C-168 C로 해소)', '최근 저장 결제수단 ID가 회원 설정 테이블(`MBR_MEMBER_SETTING`)로 옮겨져 순환이 없어졌다 (C-168 C). 설정 테이블은 회원과 저장 결제수단 테이블 뒤에 만들고 FK를 함께 건다. 회원 ↔ 배송지 순환(C-47)은 기본 배송지 ID가 회원 테이블에 남아(C-169 A) 그대로다.', '`MBR_MEMBER_SETTING.LAST_SAVED_PAYMENT_METHOD_ID`'),
- ('탈퇴 시 처리 미결정 테이블', '28-4 목록(즉시 물리 삭제)은 프로필 이미지·선호 정보·임직원 할인 한도·광고 제공 이력·제재·병합 이력이 정해지기 전이었다. 등급 이력은 C-167 B로 정했다 (탈퇴 확정 즉시 삭제).', '`MBR_PROFILE_IMAGE`, `MBR_PREFERENCE` 외 4개'),
- ('보유 기간 미결정 테이블', '제재, 광고 제공 이력, 임직원 할인 한도의 보유 기간은 결정 항목이 없었다. 등급 이력은 C-167 B로 3년, 병합 이력은 C-181 B로 10년.', '해당 테이블'),
- ('결정에 없던 제안 컬럼', '정의서를 만들며 필요해 보여 추가한 컬럼. 각 컬럼 설명에 [제안: 결정 항목 아님] 표시.', '`PURCHASE_STATISTICS_CALCULATED_AT`, `WISHLISTED_SALE_PRICE_AMT`, `VIEW_CNT` (`WITHDRAWAL_REASON_CD`는 2026-11-30 C-131~C-133으로 정해 뺐다)'),
- ('결정 때와 이름을 바꾼 컬럼', '`PERSONALIZATION_YN` → `PERSONALIZATION_REJECTED_YN` (뜻 명확화), `TARGET_ID` → `CATEGORY_ID` (FK 이름 규칙), `REJOIN_BLOCK_UNTIL` → `REJOIN_BENEFIT_RESTRICTION_END_DT` (분류어 규칙, 39-1 C 반영).', '`MBR_MEMBER`, `MBR_PREFERENCE`'),
+ ('탈퇴 시 처리 미결정 테이블 [닫힘]', '2026-12-05 C-241~C-245로 모두 정했다: 프로필 이미지·선호 정보는 탈퇴 확정 즉시 삭제(C-241 A, C-242 A), 임직원 할인 한도는 남김(C-243 A), 광고 제공 이력은 삭제 요청 대상으로 표시(C-244 A), 제재는 메모 2개만 NULL(C-245 A). 처음 기록: 28-4 목록(즉시 물리 삭제)은 프로필 이미지·선호 정보·임직원 할인 한도·광고 제공 이력·제재·병합 이력이 정해지기 전이었다. 등급 이력은 C-167 B로 정했다 (탈퇴 확정 즉시 삭제).', '`MBR_PROFILE_IMAGE`, `MBR_PREFERENCE` 외 4개'),
+ ('보유 기간 미결정 테이블 [닫힘]', '2026-12-05 정했다: 제재 종료 + 3년(C-245 A), 광고 제공 이력 삭제 확인 + 5년(C-244 A), 임직원 할인 한도 할인 연도 말일 + 10년(C-243 A). 처음 기록: 제재, 광고 제공 이력, 임직원 할인 한도의 보유 기간은 결정 항목이 없었다. 등급 이력은 C-167 B로 3년, 병합 이력은 C-181 B로 10년.', '해당 테이블'),
+ ('결정에 없던 제안 컬럼 [닫힘]', '2026-12-05 C-247 A로 3개 모두 두고 [제안] 표시를 지웠다. 처음 기록: 정의서를 만들며 필요해 보여 추가한 컬럼. 각 컬럼 설명에 [제안: 결정 항목 아님] 표시.', '`PURCHASE_STATISTICS_CALCULATED_AT`, `WISHLISTED_SALE_PRICE_AMT`, `VIEW_CNT` (`WITHDRAWAL_REASON_CD`는 2026-11-30 C-131~C-133으로 정해 뺐다)'),
+ ('결정 때와 이름을 바꾼 컬럼 [닫힘]', '2026-12-05 C-248 A로 바꾼 이름 그대로 둔다. `PERSONALIZATION_YN` → `PERSONALIZATION_REJECTED_YN` (뜻 명확화), `TARGET_ID` → `CATEGORY_ID` (FK 이름 규칙), `REJOIN_BLOCK_UNTIL` → `REJOIN_BENEFIT_RESTRICTION_END_DT` (분류어 규칙, 39-1 C 반영).', '`MBR_MEMBER`, `MBR_PREFERENCE`'),
  ('다른 도메인 FK 이름', '`ADM_USER`, `PRD_STYLE_COLOR`, `PRD_CATEGORY`, `PRM_DISCOUNT_POLICY`, `SYS_EXTERNAL_VENDOR`의 PK 이름은 해당 도메인에서 확정한다. 지금 FK 이름은 임시다.', '여러 테이블'),
  ('암호문 길이', '`_ENC` 길이는 평문 최대 바이트 + 29로 계산했다. 평문 최대값(이메일 254, 상세 주소 200 등)은 가정이다. 평문으로 바꾼 컬럼의 길이(이름 150, 주소 300, SNS 주소 500, C-72)도 가정이다.', '`_ENC` 컬럼 전체'),
  ('고빈도 시퀀스 (CACHE 100) [닫힘]', '리프레시 토큰, 본인인증 로그, 등급 이력, 동의 이력, 선호 정보를 고빈도로 제안했었다. 2026-12-03 DB 전환 MY-1 A로 PK가 `AUTO_INCREMENT`가 되어 시퀀스와 CACHE가 없어졌다.', '해당 테이블'),
