@@ -1,4 +1,4 @@
-# 시스템(SYS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-40, SY-33~SY-40은 2026-12-06).
+# 시스템(SYS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-45, SY-33~SY-45는 2026-12-06).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품> <배송> <주문> <결제> <재고> <WMS> <공통 code_ids_cmm.json> <관리자 code_ids_adm.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_sys.json을 쓴다. sys/render.py가 같은 폴더의 code_ids_sys.json을 읽는다.
 # 번호는 관리자 블록(그룹 1561~1580, 값 102461~102520) 다음 블록에서 받고 시작 번호를 고정한다(SY-26 A, 반영 때 다시 고른 A: 값 102521~).
@@ -6,7 +6,7 @@
 # 컬럼 없는 그룹: 데이터 변경 대상 DATA_CHANGE_TARGET과 기록 방식 DATA_CHANGE_RECORD_MODE(SY-6 A), 시스템 정책 SYSTEM_POLICY(CM-15 A 형식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2
 OUT = sys.argv[1]
 J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[2:11]]
 MBR = J[0]
@@ -63,7 +63,7 @@ GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in LATE_VALS: continue
+        if (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2: continue
         CODEID[(x[0], v[0])] = c; c += 1
     c += len(RETIRED_VALS.get(x[0], []))  # 뺀 값의 번호는 다시 쓰지 않는다 (SY-39 B)
 GID['DATA_CHANGE_TARGET'] = g; g += 1
@@ -81,9 +81,13 @@ assert c - 1 <= SYS_LAST_C, f'시스템 코드 값이 블록 값 자리({SYS_LAS
 assert g - 1 <= 1620, '시스템 그룹 블록(1581~1620)을 넘음'
 # 늦은 블록 (2026-12-06 회원 C-257 재확인 A): 시스템 값 자리가 차서 알림 블록(값 102721~102800, ntf/cmm.py 고정) 다음 20 단위 블록에서 받는다. 다른 도메인 번호와 겹치면 멈춘다.
 DCT_LATE_FIRST_C, DCT_LATE_LAST_C = 102801, 102820
-assert MC < DCT_LATE_FIRST_C, f'다른 도메인 번호({MC})가 시스템 늦은 블록({DCT_LATE_FIRST_C}~)과 겹침'
+_other = {x for v in ALL for x in v['codes'].values()}  # 관리자 늦은 블록(102821~)이 이 블록 뒤에 있어 최대값이 아니라 범위 겹침으로 본다 (SY-45 A)
+assert not any(DCT_LATE_FIRST_C <= x <= DCT_LATE_LAST_C for x in _other), f'다른 도메인 번호가 시스템 늦은 블록({DCT_LATE_FIRST_C}~{DCT_LATE_LAST_C})과 겹침'
 _lc = DCT_LATE_FIRST_C
 for r in DCT[NDCT0:]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _lc; _lc += 1
+for k in LATE_VALS2:  # SY-41·SY-42·SY-44 작업 유형 (SY-45 A)
+    assert k not in CODEID, k
+    CODEID[k] = _lc; _lc += 1
 assert _lc - 1 <= DCT_LATE_LAST_C, '시스템 늦은 블록 값 자리를 넘음'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
@@ -105,16 +109,16 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + (len(DCT) - NDCT0); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
+NV = LC - C0 + 1 + (len(DCT) - NDCT0) + len(LATE_VALS2); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인과 이름이 겹치는 4개는 이름을 바꿨다: 상태 이력 대상 `STATUS_HIST_TARGET`, 처리 결과 `PROCESS_RESULT`, 접속 실패 사유 `PII_ACCESS_FAILURE_REASON`, 인증번호 무효 사유 `VERIFICATION_INVALID_REASON`(생성기가 겹침을 검사).'),
  ('재사용 그룹', '판매 채널(1001)·운영체제(1002)는 회원 그룹 번호 그대로 쓴다. 앱 운영체제는 운영체제 값 중 iOS·Android만 CHECK로 허용한다. 분리 보관의 개인정보 보유 사유는 회원 그룹 1007(주문·결제·관리자 값 포함)을 그대로 쓰고 새 값을 더하지 않았다.'),
  ('데이터 변경 대상 키', f'`DATA_CHANGE_TARGET` 값 코드는 일련 키(`DCT_0001`~)이고 테이블·컬럼은 `ATTR1`·`ATTR2`다(공통코드 코드 값 50자, CM-4 A, 반영 때 다시 물은 질문 답 A). 지금 {len(DCT)}개이고 나머지 지정 항목은 각 도메인을 다시 열 때 더한다.'),
- ('값 목록 확정', '관리자 작업 유형(12개), 조회 사유(9개), 접속 실패 사유(7개), 검색 화면 위치(6개)는 SY-37~SY-40으로 확정했다. 접속 실패 사유에서 뺀 `IP_NOT_ALLOWED`의 번호 102576은 다시 쓰지 않는다(`RETIRED_VALS`).'),
+ ('값 목록 확정', '관리자 작업 유형(15개, SY-41·SY-42·SY-44로 3개 더함), 조회 사유(9개), 접속 실패 사유(7개), 검색 화면 위치(6개)는 SY-37~SY-40으로 확정했다. 접속 실패 사유에서 뺀 `IP_NOT_ALLOWED`의 번호 102576은 다시 쓰지 않는다(`RETIRED_VALS`).'),
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 시스템 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-40 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-45 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'
@@ -124,7 +128,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 시스템 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 관리자 값 자리는 102520까지) 뒤 블록에서 번호를 받는다 (시작 번호 고정, SY-26 A).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지), 늦은 블록 {DCT_LATE_FIRST_C}~{_lc - 1}(데이터 변경 대상 회원 1차 항목, 회원 C-257 재확인 A, 값 자리 {DCT_LATE_LAST_C}까지).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지), 늦은 블록 {DCT_LATE_FIRST_C}~{_lc - 1}(데이터 변경 대상 회원 1차 항목(회원 C-257 재확인 A)과 관리자 작업 유형 3개(SY-45 A), 값 자리 {DCT_LATE_LAST_C}까지).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

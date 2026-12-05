@@ -1,5 +1,5 @@
 # 시스템(SYS) 도메인 테이블·컬럼 정의 (제안, 확정 전). 13개 테이블: 1차 10개, 2차 3개 (SY-25 A, SY-27 A).
-# 근거: 시스템 컬럼 검토 SY-1~SY-40 (2026-12-05, SY-29~SY-32는 법률 검토, SY-33~SY-35는 2026-12-06 관리자 화면 질문, SY-36~SY-40은 2026-12-06 확인 사항), 선행 4·5·6·7·8·9·10·12·13, 회원 26·27·28·31, MY-7 A. 테이블 이름은 후보다.
+# 근거: 시스템 컬럼 검토 SY-1~SY-45 (2026-12-05, SY-29~SY-32는 법률 검토, SY-33~SY-35는 2026-12-06 관리자 화면 질문, SY-36~SY-40은 2026-12-06 확인 사항, SY-41~SY-45는 2026-12-06 관리자·배치·알림 법률 검토 넘김), 선행 4·5·6·7·8·9·10·12·13, 회원 26·27·28·31, MY-7 A. 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -15,7 +15,7 @@ def table(**kw):
     T.append(kw)
 
 ADM_REF = '관리자 계정 `ADM_USER`(관리자 도메인, AD-1)'
-MONTH_PART = ('{c} 월 `RANGE COLUMNS` 파티션 + `MAXVALUE` (SY-8 A, MY-7 A, 회원 C-237 A). Event Scheduler가 3개월 앞서 다음 달 파티션을 더하고, 보관 기간이 지난 파티션을 통째로 지운다. '
+MONTH_PART = ('{c} 월 `RANGE COLUMNS` 파티션 + `MAXVALUE` (SY-8 A, MY-7 A, 회원 C-237 A). Event Scheduler가 3개월 앞서 다음 달 파티션을 더하고, 보관 기간이 지난 파티션을 통째로 지운다. 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (SY-43 A, 배치 BT-30 A). '
               '받는 FK가 없다(가리키는 쪽은 값 참조 + 매일 검증)')
 
 # =========================================================== 1. 범용 상태 이력
@@ -67,8 +67,8 @@ table(t='SYS_DATA_CHANGE_LOG', ko='데이터 변경 로그', en='Data Change Log
       '관리자 작업이면 관리자 작업 로그 ID를 값으로 가리킨다 (SY-7 A). 예: 회원 1001 닉네임 `봄바람` → `여름비`와 휴대폰 변경을 한 번에 저장 → 1행, 바뀐 컬럼 `["NICKNAME_NM","MOBILE_PHONE_NUMBER_ENC"]`, 이후 값 `{"NICKNAME_NM":"여름비","MOBILE_PHONE_NUMBER_ENC":null}`.',
  basis='SY-5 A, SY-6 A, SY-7 A, SY-8 A, SY-29 A, SY-36 A, 선행 6, 회원 26-1·26-2·26-3, 상품 16 B, 재고 IC-357 C, 공통 CM-16 A·CM-20 A',
  pk='복합 PK (`DATA_CHANGE_LOG_ID` `AUTO_INCREMENT`, `LOGGED_AT`): 파티션 키가 PK에 들어가야 한다 (MY-7 A, 회원 C-236 A)',
- delete='3년 지난 월 파티션을 통째로 지움 (회원 26-3, SY-8 A)',
- part=MONTH_PART.format(c='기록 일시 `LOGGED_AT`'), keep='3년 (26-3)',
+ delete='기록한 달의 말일부터 3년이 지난 월 파티션을 통째로 지움 (회원 26-3, SY-8 A, SY-43 A)',
+ part=MONTH_PART.format(c='기록 일시 `LOGGED_AT`'), keep='기록한 달의 말일부터 3년 (26-3, SY-43 A)',
  cols=[
  ('식별', [
   ('DATA_CHANGE_LOG_ID','데이터 변경 로그 고유 식별 번호','Data Change Log Unique Identifier',ID,'N','','PK',''),
@@ -112,8 +112,8 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
       '예: 운영자 12번이 결제 3번의 예외를 "PG 대사 확인 완료"로 처리 → (작업 유형 `MANUAL_RESOLVE`, 대상 `PAY_PAYMENT` 3, 결과 `SUCCESS`, 참고 `{"incidentNo":"INC-1205-01"}`).',
  basis='SY-7 A, SY-8 A, SY-29 A, SY-34 A, 선행 6-3, 회원 28-14, 결제 1-5 A·3-2 C·7-5 A, 재고 T-9 A·IC-482 A, 관리자 AD-18 A',
  pk='복합 PK (`ADMIN_ACTION_LOG_ID` `AUTO_INCREMENT`, `LOGGED_AT`) (MY-7 A)',
- delete='3년 지난 월 파티션을 통째로 지움 (28-14, SY-8 A)',
- part=MONTH_PART.format(c='기록 일시 `LOGGED_AT`'), keep='3년 (28-14)',
+ delete='기록한 달의 말일부터 3년이 지난 월 파티션을 통째로 지움 (28-14, SY-8 A, SY-43 A)',
+ part=MONTH_PART.format(c='기록 일시 `LOGGED_AT`'), keep='기록한 달의 말일부터 3년 (28-14, SY-43 A)',
  cols=[
  ('식별', [
   ('ADMIN_ACTION_LOG_ID','관리자 작업 로그 고유 식별 번호','Administrator Action Log Unique Identifier',ID,'N','','PK',
@@ -124,7 +124,7 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
   ('ADMIN_USER_ID','작업 관리자 식별 번호','Acting Administrator Identifier',ID,'N','','IX (FK 없음)',
    f'작업한 관리자. {ADM_REF}의 PK 값(값 참조, 파티션 테이블이라 FK 없음). 대리 작업도 실제 작업한 관리자 (선행 8).'),
   ('ACTION_TYPE_CD','관리자 작업 유형 코드','Administrator Action Type Code','VARCHAR(30)','N','','값 목록 (CHECK 없음)',
-   '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 12개 (SY-7 A, SY-34 A, SY-37 B).'),
+   '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 15개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A).'),
   ('SCREEN_FUNCTION_CD','관리자 화면 기능 코드','Administrator Screen Function Code','VARCHAR(50)','N','','',
    '작업한 화면·기능. 관리자 권한 `ADM_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A). 예: `PAYMENT_EXCEPTION`.'),
   ('TARGET_TABLE_NM','작업 대상 테이블 물리명','Action Target Table Physical Name','VARCHAR(64)','Y','','IX',
@@ -156,8 +156,8 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
       '예: 상담원 21번이 10:02에 회원 1001 상세를 "배송지 변경 문의"로 조회 → 1행(`VIEW`, `MEMBER`, `1001`).',
  basis='SY-9 A, SY-10 A, SY-11 A, SY-29 A, SY-30 A, SY-33 A, SY-35 A, 회원 28-14·31-1~31-4·C-238 A, 관리자 AD-18 A, 법률 L5, 안전성 확보조치 기준 2조·8조',
  pk='복합 PK (`PII_ACCESS_LOG_ID` `AUTO_INCREMENT`, `ACCESSED_AT`) (MY-7 A)',
- delete='3년 지난 월 파티션을 통째로 지움. 상세 테이블도 같은 달 파티션을 함께 지운다 (SY-10 A, SY-11 A)',
- part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`'), keep='3년 (28-14, SY-11 A, 안전성 확보조치 기준 8조 1항 최소 2년보다 김)',
+ delete='기록한 달의 말일부터 3년이 지난 월 파티션을 통째로 지움 (SY-43 A). 상세 테이블도 같은 달 파티션을 함께 지운다 (SY-10 A, SY-11 A)',
+ part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`'), keep='기록한 달의 말일부터 3년 (28-14, SY-11 A, SY-43 A, 안전성 확보조치 기준 8조 1항 최소 2년보다 김)',
  cols=[
  ('식별', [
   ('PII_ACCESS_LOG_ID','개인정보 접속 기록 고유 식별 번호','Personal Information Access Log Unique Identifier',ID,'N','','PK',''),
@@ -221,8 +221,8 @@ table(t='SYS_PII_ACCESS_LOG_SUBJECT', ko='개인정보 다운로드 대상 회�
       '예: 마케팅 담당 30번이 12-05 15:00에 VIP 4,812명을 엑셀로 내려받음 → 접속 기록 1행 + 이 테이블 4,812행.',
  basis='SY-10 A, SY-11 A, SY-29 A, 회원 31-4, 법률 L5, MY-7 A',
  pk='복합 PK (`PII_ACCESS_LOG_ID`, `MEMBER_ID`, `ACCESSED_AT`) (SY-10 A, 파티션 키 포함)',
- delete='부모 접속 기록과 같은 달 파티션을 함께 지움 (3년, SY-11 A)',
- part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`(부모 행 값 복사)'), keep='3년 (SY-11 A)',
+ delete='부모 접속 기록과 같은 달 파티션을 함께 지움 (기록한 달의 말일부터 3년, SY-11 A, SY-43 A)',
+ part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`(부모 행 값 복사)'), keep='기록한 달의 말일부터 3년 (SY-11 A, SY-43 A)',
  cols=[
  ('식별', [
   ('PII_ACCESS_LOG_ID','개인정보 접속 기록 식별 번호','Personal Information Access Log Identifier',ID,'N','','PK (FK 없음)',
@@ -442,8 +442,8 @@ table(t='SYS_SEARCH_KEYWORD_LOG', ko='검색어 원본 로그', en='Search Keywo
       '탈퇴 확정 때 회원 ID는 지우지 않고 1년 안에 파티션째 지워진다(처리방침 고지). 검색 기능과 함께 2차. 예: 회원 1001이 앱에서 "울 코트 블랙" → 결과 12건 1행.',
  basis='SY-23 A, 선행 12, 회원 28-16, MY-7 A',
  pk='복합 PK (`SEARCH_KEYWORD_LOG_ID` `AUTO_INCREMENT`, `SEARCHED_AT`) (MY-7 A)',
- delete='1년 지난 월 파티션을 통째로 지움 (28-16, SY-23 A)',
- part=MONTH_PART.format(c='검색 일시 `SEARCHED_AT`'), keep='1년 (28-16)',
+ delete='기록한 달의 말일부터 1년이 지난 월 파티션을 통째로 지움 (28-16, SY-23 A, SY-43 A)',
+ part=MONTH_PART.format(c='검색 일시 `SEARCHED_AT`'), keep='기록한 달의 말일부터 1년 (28-16, SY-43 A)',
  cols=[
  ('식별', [
   ('SEARCH_KEYWORD_LOG_ID','검색어 로그 고유 식별 번호','Search Keyword Log Unique Identifier',ID,'N','','PK',''),
@@ -528,7 +528,10 @@ CODES = {
                         ('APPROVE', '승인', 'Approve', '결재·검수 승인'), ('REJECT', '반려', 'Reject', ''), ('RESEND', '재전송', 'Resend', '결제 취소 재전송 등 값 변경 없는 작업'),
                         ('MANUAL_RESOLVE', '예외 수동 처리', 'Manual Resolve', '결제·배송·재고 예외 완료 (결제 3-2 C)'), ('BULK_UPLOAD', '일괄 업로드', 'Bulk Upload', '엑셀 업로드'),
                         ('PROXY_REQUEST', '대리 접수', 'Proxy Request', '고객 대신 탈퇴·취소 등 접수'), ('SETTING_CHANGE', '설정 변경', 'Setting Change', 'PG 설정 (결제 1-5 A), 정책값 등'),
-                        ('PII_ACCESS_REVIEW', '접속 기록 점검 완료', 'PII Access Log Review', '접속 기록 정기 점검을 마침. 대상 NULL, 참고 JSON에 점검 기간·유형별 건수·조치 내용 (SY-34 A, 안전성 확보조치 기준 8조 2항)')),
+                        ('PII_ACCESS_REVIEW', '접속 기록 점검 완료', 'PII Access Log Review', '접속 기록 정기 점검을 마침. 대상 NULL, 참고 JSON에 점검 기간·유형별 건수·조치 내용 (SY-34 A, 안전성 확보조치 기준 8조 2항)'),
+                        ('PERMISSION_REVIEW', '접근 권한 점검 완료', 'Permission Review', '접근 권한 정기 점검을 마침. 점검 1번에 1행, 대상 NULL, 참고 JSON에 점검 기간·점검한 관리자 수·회수·변경 건수·조치 내용 (SY-41 A, 관리자 AD-25 A, 안전성 확보조치 기준 5조 3항)'),
+                        ('PII_PURGE_REVIEW', '파기 결과 확인 완료', 'Personal Information Purge Review', '개인정보 보호책임자가 파기 작업 실행 결과를 확인함. 확인 1번에 1행, 대상 NULL, 참고 JSON에 확인 기간·작업별 실행·성공·실패·처리 건수·조치 (SY-42 A, 배치 BT-31 A, 표준 개인정보 보호지침 10조 4항)'),
+                        ('PII_BREACH_RESPONSE', '개인정보 유출 대응', 'Personal Information Breach Response', '유출 사고의 인지·통지 요청·게시 시작·게시 종료·신고 단계마다 1행. 대상 NULL, 참고 JSON에 사고 번호(`PIB` + 인지 일자 8자리 + `-` + 2자리 순번)·단계·대상 수·게시 URL (SY-44 A, 알림 NT-31 A, 개인정보 보호법 34조)')),
  'RESULT_CD': vals(('SUCCESS', '성공', 'Success', ''), ('FAILURE', '실패', 'Failure', '')),
  'ACCESS_TYPE_CD': vals(('VIEW', '조회', 'View', '단건 조회 (31-1)'), ('UNMASK', '마스킹 해제', 'Unmask', '마스킹된 값을 원문으로 봄'), ('UPDATE', '수정', 'Update', ''),
                         ('DOWNLOAD', '다운로드', 'Download', '엑셀 등 파일 내려받기. 대상 회원은 상세 테이블 (31-4, SY-10 A)'), ('DELETE', '삭제', 'Delete', ''),
@@ -627,10 +630,10 @@ POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'V
              ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 발송 수', 'Verification Daily Send Limit', '', False, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수', '1차'),
              ('VERIFICATION_ROW_RETENTION', '인증번호 행 보관 일수', 'Verification Row Retention', '7', True, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A', '사용·무효·만료 뒤', '1차'),
              ('STATUS_HIST_MEMBER_RETENTION', '회원 상태 이력 보관 기간', 'Member Status History Retention', '3', True, 'YEAR', 'INTEGER', 'SYS_STATUS_HIST', 'SY-3 A', '탈퇴 확정부터 [제안]', '1차'),
-             ('DATA_CHANGE_LOG_RETENTION', '데이터 변경 로그 보관 기간', 'Data Change Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 26-3', '월 파티션 제거', '1차'),
-             ('ADMIN_ACTION_LOG_RETENTION', '관리자 작업 로그 보관 기간', 'Administrator Action Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_ADMIN_ACTION_LOG', '회원 28-14', '월 파티션 제거', '1차'),
+             ('DATA_CHANGE_LOG_RETENTION', '데이터 변경 로그 보관 기간', 'Data Change Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 26-3, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
+             ('ADMIN_ACTION_LOG_RETENTION', '관리자 작업 로그 보관 기간', 'Administrator Action Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_ADMIN_ACTION_LOG', '회원 28-14, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
              ('PII_ACCESS_LOG_RETENTION', '개인정보 접속 기록 보관 기간', 'PII Access Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_PII_ACCESS_LOG', '회원 28-14, SY-11 A', '상세 테이블 함께', '1차'),
-             ('SEARCH_KEYWORD_LOG_RETENTION', '검색어 로그 보관 기간', 'Search Keyword Log Retention', '1', False, 'YEAR', 'INTEGER', 'SYS_SEARCH_KEYWORD_LOG', '회원 28-16, SY-23 A', '월 파티션 제거', '2차'),
+             ('SEARCH_KEYWORD_LOG_RETENTION', '검색어 로그 보관 기간', 'Search Keyword Log Retention', '1', False, 'YEAR', 'INTEGER', 'SYS_SEARCH_KEYWORD_LOG', '회원 28-16, SY-23 A, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '2차'),
              ('PARTITION_PRECREATE_MONTHS', '월 파티션 미리 만드는 개월 수', 'Partition Pre-Create Months', '3', False, 'MONTH', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 C-237 A, SY-8 A', '네 로그 공통', '1차'),
              ('PII_ACCESS_LOG_REVIEW_CYCLE', '개인정보 접속 기록 점검 주기', 'PII Access Log Review Cycle', '1', True, 'MONTH', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-30 A', '내부 관리계획이 정하는 주기, 다운로드는 사유 확인 (안전성 확보조치 기준 8조 2항)', '1차'),
              ('PII_ACCESS_REVIEW_WORK_START_TIME', '접속 기록 점검 업무 시작 시각', 'PII Access Review Work Start Time', '', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A', '이 시각 전 조회를 업무 시간 밖으로 점검 요약에 표시', '1차'),
@@ -644,6 +647,8 @@ LATE_VALS = [('ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS
              ('ACTION_TYPE', 'STATUS_CHANGE'), ('ACCESS_REASON', 'DATA_SUBJECT_REQUEST'), ('SEARCH_ENTRY_POINT', 'RELATED_KEYWORD'), ('SEARCH_ENTRY_POINT', 'TAG_LINK')]  # SY-37~SY-40
 # 뺀 값 (SY-39 B): 번호를 다시 쓰지 않도록 sys/cmm.py가 그 그룹 값 뒤에서 번호만 건너뛴다. 그룹 키 → 뺀 값 (그룹의 마지막 값이었던 것만)
 RETIRED_VALS = {'PII_ACCESS_FAILURE_REASON': ['IP_NOT_ALLOWED']}
+# 늦은 블록에 더한 값 (2026-12-06 SY-41 A, SY-42 A, SY-44 A, 번호 위치 SY-45 A): 시스템 값 자리가 차서 sys/cmm.py가 늦은 블록(102801~102820)의 데이터 변경 대상 다음에서 이 순서로 번호를 준다
+LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE')]
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
