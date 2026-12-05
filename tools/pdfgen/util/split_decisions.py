@@ -1,0 +1,117 @@
+# 결정 기록을 결정 하나당 HTML 하나로 만든다 (sys/split.py와 같은 방식, 2026-12-06 사용자 "결정 pdf 진행").
+# 대상: 관리자(AD), 배치(BT), 알림(NT), 공통코드(CM), WMS(WC). 데이터는 각 도메인 col_review.py의 C(와 CHANGED)를 읽고,
+# 본문 모양은 각 col_review.py의 전체 기록과 같다(그 파일들은 그리는 코드를 __main__ 안에 두어 여기서 다시 쓴다).
+# 사용: python3 split_decisions.py <도메인 adm|bat|ntf|common|wms> <출력폴더>
+#       → <출력폴더>/<접두어>결정_<번호>_<제목>.html과 목록 names.txt. 각 HTML을 Chrome headless로 PDF → docs/pdf/결정/<접두어>결정/
+import os, re, sys, html, importlib.util
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어, 12-06 결정 번호)
+    'adm': ('관리자', '관리자 도메인', 'AD', {'AD-23'}),
+    'bat': ('배치', '배치 도메인', 'BT', set()),
+    'ntf': ('알림', '알림 도메인', 'NT', set()),
+    'common': ('공통코드', '공통코드 (CMM)', 'CM', set()),
+    'wms': ('WMS', 'WMS 도메인', 'WC', set()),
+}
+CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
+CSS += ('\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } '
+        '.md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }')
+
+
+def il(s):
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
+    s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
+    return s
+
+
+def il_plain(s):  # 관리자·배치·알림·WMS 전체 기록과 같게 줄바꿈을 <br>로 (굵게 표기 없음)
+    s = html.escape(str(s)); p = s.split('`')
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
+    return s.replace('\n', '<br>')
+
+
+def md(text):  # 공통코드 질문 원문 마크다운 (common/col_review.py의 md와 같음)
+    out = []; lines = text.split('\n'); i = 0
+    while i < len(lines):
+        l = lines[i]
+        if l.startswith('|'):
+            rows = []
+            while i < len(lines) and lines[i].startswith('|'):
+                rows.append([x.strip() for x in lines[i].strip().strip('|').split(' | ')]); i += 1
+            t = '<table>' + '<tr>' + ''.join(f'<th>{il(x)}</th>' for x in rows[0]) + '</tr>'
+            t += ''.join('<tr>' + ''.join(f'<td>{il(x)}</td>' for x in r) + '</tr>' for r in rows[2:])
+            out.append(t + '</table>'); continue
+        m = re.match(r'^( *)- (.*)$', l)
+        if m:
+            items = []
+            while i < len(lines):
+                m = re.match(r'^( *)- (.*)$', lines[i])
+                if not m: break
+                items.append((len(m.group(1)) // 2, m.group(2))); i += 1
+            s = ''; d = -1
+            for lv, x in items:
+                while d < lv: s += '<ul>'; d += 1
+                while d > lv: s += '</ul>'; d -= 1
+                s += f'<li>{il(x)}</li>'
+            out.append(s + '</ul>' * (d + 1)); continue
+        m = re.match(r'^(#{1,4}) (.*)$', l)
+        if m: out.append(f'<h4>{il(m.group(2))}</h4>')
+        elif l.strip() == '---': out.append('<hr>')
+        elif l.strip(): out.append(f'<p style="margin:3px 0">{il(l)}</p>')
+        i += 1
+    return '<div class="md">' + ''.join(out) + '</div>'
+
+
+def load(dom):
+    d = os.path.join(HERE, '..', dom)
+    sys.path.insert(0, d)
+    sp = importlib.util.spec_from_file_location(f'{dom}_col_review', os.path.join(d, 'col_review.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    return m
+
+
+def one(c, changed, is_md):
+    no, ti, tg, why, opts, rec, rs, sel, ans, ref = c
+    f = il if is_md else il_plain
+    b = [f'<h2 class="t">{no}. {f(ti)}</h2>']
+    if no in changed:
+        b.append(f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {f(changed[no])}</div>')
+    b.append(f'<table class="info"><tr><td>대상</td><td>{f(tg)}</td></tr><tr><td>{"경위·질문 원문" if is_md else "경위"}</td><td>{md(why) if is_md else f(why)}</td></tr></table>')
+    b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
+    for (l, m_, p, n) in opts:
+        st = ' style="background:#e3eefb"' if l == sel else ''
+        b.append(f'<tr{st}><td class="n"{" style=font-weight:700" if l == rec else ""}>{l}</td><td>{f(m_)}</td><td>{f(p)}</td><td>{f(n)}</td></tr>')
+    b.append(f'</table><p><b>추천: {rec}.</b> {f(rs)}</p>')
+    b.append(f'<table class="info"><tr><td>선택</td><td>{sel or "답변 전"}</td></tr><tr><td>사용자 답변</td><td>{f(ans)}</td></tr><tr><td>반영</td><td>{f(ref)}</td></tr></table>')
+    return ''.join(b)
+
+
+def main(dom, out):
+    pre, doc, px, late = DOM[dom]
+    m = load(dom)
+    changed = getattr(m, 'CHANGED', {})
+    first = m.C[0][0]
+    os.makedirs(out, exist_ok=True)
+    names = []
+    for c in m.C:
+        no, ti = c[0], c[1]
+        n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
+        day = '2026-12-06' if no in late else '2026-12-05'
+        meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
+        box = ('질문과 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
+               f'굵은 기호가 추천안, 파란 행이 고른 안이다. 패턴 검토와 같은 그룹의 질문 목록 원문은 {first} 경위 칸(같은 폴더의 {first} PDF)에 있다.')
+        body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + one(c, changed, dom == 'common')
+        page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{doc} 결정 {no}. {html.escape(ti)}</title>'
+                f'<style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:14px}}</style></head><body>{body}</body></html>')
+        open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(page)
+        names.append(n)
+    assert len(set(names)) == len(names)
+    open(os.path.join(out, 'names.txt'), 'w', encoding='utf-8').write('\n'.join(names) + '\n')
+    print(dom, len(names))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])
