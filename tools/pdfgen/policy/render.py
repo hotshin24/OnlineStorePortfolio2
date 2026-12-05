@@ -1,6 +1,6 @@
 import sys, os, re, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from content import P, HANDOFF, OPEN
+from content import P, HANDOFF, OPEN, P1, P1_NOTE
 def il(s):
     s = html.escape(s); p = s.split('`')
     return ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
@@ -19,6 +19,7 @@ table { border-collapse: collapse; width:100%; margin:4px 0 8px; } tr { page-bre
 th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:left; } th { background:#eef2f7; }
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .toc td { border:none; padding:1px 6px; }
+.p1 { color:#1a7f37; } .p1 .b { color:#5f9e72; }
 """
 CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'
 art = 0; body = ''; toc = ''
@@ -28,11 +29,12 @@ for ci, (ch, arts) in enumerate(P, 1):
     for title, cls in arts:
         art += 1
         sec += f'<h3>제{art}조 ({il(title)})</h3>'
+        on = set(P1.get((ci, title), []))  # 1차 표시 (content의 P1)
         if len(cls) == 1:
-            t, b = cls[0]; sec += f'<p>{il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</p>'
+            t, b = cls[0]; sec += f'<p{" class=p1" if 1 in on else ""}>{il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</p>'
         else:
             sec += '<ol class="c" style="list-style:none;padding-left:4px">' + ''.join(
-                f'<li>{CIRC[k]} {il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
+                f'<li{" class=p1" if k + 1 in on else ""}>{CIRC[k]} {il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
     toc += f'<tr><td>제{ci}장</td><td>{il(ch)}</td><td>제{first}조 ~ 제{art}조</td></tr>'
     body += sec
 body += '<h2>부칙</h2><h3>제1조 (다른 도메인으로 넘기는 사항)</h3><p>아래 사항은 회원 도메인에서 정한 기준이며, 상세 구조는 해당 도메인에서 정한다.</p><table><tr><th>도메인</th><th>내용</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(b)}</td></tr>' for a, b in HANDOFF) + '</table>'
@@ -42,6 +44,7 @@ head = ('<h1>회원 도메인 정책 명세</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 기준 (법률 검토·컬럼 검토 반영) · 회원 도메인 결정 1~47번, 선행 결정 1~17번, 법률 검토 결정 L1~L12, 컬럼 검토 결정 C-1~C-99의 명문화</div>'
         '<div class="box">이 문서는 회원 도메인에서 확정한 결정을 조문 형식으로 정리한 것이다. 각 항 끝의 [번호]는 근거 결정이다 (숫자만 있으면 회원 도메인 결정, "선행"은 선행 결정, "법률 L"은 법률 검토 결정). 법령 조문은 해당 정책의 법적 근거다. "변경"은 법률 검토로 바뀐 결정이다. '
         '테이블과 컬럼의 상세는 <code>docs/pdf/테이블_컬럼/회원/</code>, 결정 과정은 <code>docs/pdf/결정/회원결정/</code>, 법률 검토 과정은 <code>docs/pdf/법률검토/</code>를 본다.</div>'
+        f'<div class="box p1">{il(P1_NOTE)}</div>'
         f'<h3>목차</h3><table class="toc">{toc}<tr><td>부칙</td><td>다른 도메인으로 넘기는 사항, 미정 사항, 시행</td><td></td></tr></table>')
 open(sys.argv[1], 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>회원 도메인 정책 명세</title><style>{CSS}</style></head><body>{head}{body}</body></html>')
 print('articles', art)
