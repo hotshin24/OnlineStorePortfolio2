@@ -63,6 +63,7 @@ def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 # 1차 확정 (2026-12-05 사용자 지시 "결제 컬럼정의서 1차는 확정 체크하고, 만약에 2차 중에 확정 체크한게 있다면 빈칸으로 바꿔줘."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK 포함)은 체크하고, 차수가 2차인 행은 확정 그룹이어도 비운다. 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
 P1_CONFIRMED = True
 UNCONFIRMED_X = getattr(__import__('data'), 'UNCONFIRMED_X', set())
+UNCONFIRMED_VALS = getattr(__import__('data'), 'UNCONFIRMED_VALS', set())  # PYC-190 A
 def c1(t, ph): return tphase(t) == '1차' and ph.startswith('1차')
 def cf(on, t, ph): return c1(t, ph) if P1_CONFIRMED else on
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
@@ -195,7 +196,7 @@ for i, t in enumerate(T, 1):
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p))) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p)) and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'
