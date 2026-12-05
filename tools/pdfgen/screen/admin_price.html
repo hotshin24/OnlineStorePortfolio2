@@ -1,0 +1,108 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 가격 변경 요청·결재 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 가격 변경 요청·결재 화면 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-309 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 니트 정가 159,000원, 특가 109,000원(12-07~12-14, 이후 129,000원 복귀), 네이비 컬러 특가 연장</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">상품 관리 &gt; <b>가격 변경 요청</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>요청 PCR-20261205-003</h3>
+   <div class="in">제목: 26FW 니트 연말 특가</div>
+   <div class="muted">요청 김MD · 상태 <b>요청 완료</b> · 대상 스타일 1 · 가격 행 3 <span class="n">2</span>[엑셀 업로드]</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>가격 행</h3>
+   <table><tr><th>종류</th><th>대상</th><th>금액</th><th>적용 시작</th><th>적용 종료</th><th>사유</th><th>상태</th></tr>
+   <tr><td>판매가</td><td>스타일 전체</td><td>109,000</td><td>12-07 00:00</td><td>12-14 23:59</td><td>마크다운 2차</td><td>예약</td></tr>
+   <tr><td>판매가</td><td>스타일 전체</td><td>129,000</td><td>12-14 23:59</td><td>-</td><td>복귀 (자동)</td><td>예약</td></tr>
+   <tr><td>추가금</td><td>NV-XXL</td><td>5,000</td><td>12-07 00:00</td><td>-</td><td>추가 금액 변경</td><td>예약</td></tr></table>
+   <div class="muted">기존 개별 예약과 겹침 1건 → [제외] [기존 예약 철회] <span class="n">4</span></div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>컬러 특가 종료 변경</h3>
+   <table><tr><th>대상</th><th>변경 전</th><th>변경 후</th><th>유형</th><th>반영 마감</th><th>결과</th></tr>
+   <tr><td>네이비 99,000</td><td>12-10 23:59</td><td>12-17 23:59</td><td>연장</td><td>12-10 23:59</td><td>반영 대기</td></tr></table>
+   <div class="muted">처음 고지한 종료 12-10 23:59 · 연장 구간 최대 할인율 38% (한도 30% 초과)</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">6</span>결재 근거</h3>
+   <div>요청 최대 할인율 <b>38%</b></div>
+   <div class="muted">한도 초과 스타일 1 · 기본 한도 30%</div>
+   <div class="muted">스타일별: MS26STS001 37.8% (판매가 행 99,000 / 정가 행 159,000)</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>결재</h3>
+   <div>결재 <b>결재 대기</b> · 기한 12-07 00:00</div>
+   <div class="in">결재 의견 (반려면 필수)</div>
+   <div class="muted">[승인] [반려] · 결재자 ≠ 요청자</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>철회</h3>
+   <div class="in">사유 ▾ 계획 변경</div><div class="in">상세</div>
+   <div class="muted">[요청 전체 철회] [행 철회] · 반영된 행은 철회 불가</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>반영 결과</h3>
+   <div class="muted">12-07 00:00:02 반영 · 12-14 23:59 종료 예정</div>
+   <div class="warn">알림: 반영 전 할인 근거 변경으로 자동 철회 0건</div>
+  </div>
+  <div class="sec"><h3><span class="n">10</span>업로드 원본</h3>
+   <div class="muted">price_1205.xlsx · SHA-256 3f9a…</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:65%"><col style="width:16%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>요청</td><td><code>PRD_PRICE_CHANGE_REQUEST</code> <code>PRICE_CHANGE_REQUEST_NO</code>, <code>PRICE_CHANGE_TITLE_NM</code>, <code>REQUESTED_BY_ADMIN_ID</code>, <code>PRICE_CHANGE_REQUEST_STATUS_CD</code>(작성 중 → 요청 완료), <code>REQUESTED_AT</code>, <code>TARGET_STYLE_CNT</code>, <code>TARGET_PRICE_ROW_CNT</code>(종료 변경 행 포함). 작성 중 행은 반영·겹침 검사·캐시에서 뺌</td><td>32 B, PC-55 재확인 A, PC-69 A, PC-120 A</td></tr>
+<tr><td class="k">2</td><td>엑셀 업로드</td><td><code>UPLOAD_FILE_URL</code>, <code>UPLOAD_FILE_HASH</code>(원본은 지우지 않음). 종료 변경 행은 <code>UPLOAD_SOURCE_ROW_NO</code></td><td>PC-73 A, PC-84 A, PC-85 A</td></tr>
+<tr><td class="k">3</td><td>가격 행</td><td><code>PRD_PRICE_HIST</code> <code>PRICE_ROW_TYPE_CD</code>(정가·판매가·SKU 추가 금액), <code>STYLE_ID</code>·<code>STYLE_COLOR_ID</code>·<code>SKU_ID</code>, <code>LIST_PRICE_AMT</code>/<code>SALE_PRICE_AMT</code>/<code>EXTRA_PRICE_AMT</code>(10원 단위 CHECK), <code>APPLY_START_AT</code>·<code>APPLY_END_AT</code>·<code>ORIGINAL_APPLY_END_AT</code>, <code>PRICE_CHANGE_REASON_CD</code>, <code>MARKDOWN_ROUND_SN</code>. 스타일 전체 특가에 종료를 넣으면 복귀 행(<code>RESTORE</code>, <code>PREVIOUS_PRICE_HIST_ID</code>)을 함께 만들고 공백이면 거부. 컬러 특가는 복귀 행 없음. 판매가 ≤ 정가, 요청 뒤 금액·시작 수정 불가. 같은 요청 안 같은 대상·종류·시작은 함수 UK</td><td>8 B, PC-39 A, PC-49 A, PC-53 A, PC-60 재확인 A, PC-119 A</td></tr>
+<tr><td class="k">4</td><td>겹침 처리</td><td>기존 예약을 철회하면 그 행 <code>WITHDRAWN_AT</code>, 사유 <code>SUPERSEDED</code>, <code>SUPERSEDED_BY_PRICE_HIST_ID</code></td><td>PC-58 A</td></tr>
+<tr><td class="k">5</td><td>종료 변경</td><td>컬러 특가는 <code>PRD_PRICE_END_CHANGE</code> <code>PRICE_HIST_ID</code>, <code>BEFORE_APPLY_END_AT</code>·<code>AFTER_APPLY_END_AT</code>, 유형 <code>END_CHANGE_TYPE_CD</code>·반영 마감 <code>APPLY_DEADLINE_AT</code>(생성 컬럼), 직전 요청 <code>BEFORE_END_CHANGE_REQUEST_ID</code>, 연장만 할인 근거(<code>EXTENDED_MAX_DISCOUNT_RT</code>, <code>OVER_LIMIT_YN</code> 등), 결과 <code>END_CHANGE_STATUS_CD</code>·반영하지 않은 사유. 스타일 전체 특가 연장은 새 복귀 행이 <code>EXTENDED_SALE_PRICE_HIST_ID</code>·<code>REPLACED_RESTORE_PRICE_HIST_ID</code>를 같은 스타일 행으로 가리킴(복합 FK)</td><td>PC-120 A, PC-181~PC-189, PC-281 A, PC-283 A</td></tr>
+</table></div>
+</div>
+<div class="pg"><h1 style="font-size:11pt">관리자 가격 변경 요청·결재 화면 (와이어프레임) · 화면 요소별 저장 컬럼 (이어서)</h1><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:65%"><col style="width:16%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">6</td><td>결재 근거</td><td><code>MAX_REQUESTED_DISCOUNT_RT</code>, <code>OVER_LIMIT_STYLE_CNT</code>, <code>REQUEST_DEFAULT_MAX_DISCOUNT_RT</code>, 스타일별 <code>APPROVAL_BASIS_JSON</code>(정확한 최대 할인율, 근거 판매가·정가 행, 적용 한도와 출처). 정가 행 요청도 걸치는 판매가 행 할인율을 넣음. 한도는 스타일 <code>MAX_DISCOUNT_RT</code>, NULL이면 회사 기본값. 화면의 %는 표시용이고 비교는 금액 정수 곱셈</td><td>PC-35 A, PC-70 A, PC-268 A, PC-275 A, PC-280 A</td></tr>
+<tr><td class="k">7</td><td>결재</td><td><code>APPROVAL_REQUIRED_YN</code>, <code>PRICE_CHANGE_APPROVAL_STATUS_CD</code>, <code>APPROVED_BY_ADMIN_ID</code>(요청자와 달라야 함), <code>APPROVAL_DECIDED_AT</code>, <code>APPROVAL_COMMENT_CN</code>. 승인은 스타일 행 잠금 뒤 할인율을 다시 계산해 커지면 승인하지 않음. 반려·기한 경과면 미반영 행과 그 특가의 복귀 행을 함께 철회</td><td>PC-48 재확인 A, PC-63 A, PC-282 A, PC-293 A</td></tr>
+<tr><td class="k">8</td><td>철회</td><td>요청 <code>WITHDRAWN_AT</code>·<code>WITHDRAWN_BY_ADMIN_ID</code>·<code>PRICE_WITHDRAWAL_REASON_CD</code>·<code>PRICE_WITHDRAWAL_REASON_CN</code>, 행 단위도 같은 컬럼. 자동 철회 사유(할인 근거 변경 자동, 적용 기간 경과)는 화면에서 고를 수 없음. 정가 행 철회로 판매가 > 정가 구간이 생기면 거부. 스타일 전체 특가를 철회하면 그 특가의 복귀 행도 함께</td><td>PC-279 A, PC-287 A, PC-290 A, PC-292 A, PC-293 A</td></tr>
+<tr><td class="k">9</td><td>반영 결과</td><td>스케줄러(Event Scheduler)가 스타일 행 잠금 뒤 <code>APPLIED_AT</code>·<code>ENDED_AT</code>을 채우고 스타일·컬러·SKU 가격 캐시와 <code>CURRENT_PRICE_HIST_ID</code>를 한 트랜잭션에서 갱신. 적용 기간이 지난 반영 전 행은 먼저 자동 철회, 판매가 ≤ 정가와 할인율을 다시 확인해 어기면 원인 행 자동 철회 후 MD 알림. 종료 지연·미반영은 감시 알림</td><td>PC-50 A, PC-276 A, PC-285 A, PC-286 A, PC-288 B, PC-290 A</td></tr>
+<tr><td class="k">10</td><td>업로드 원본</td><td>2와 같음. 가격 이력과 요청은 지우지 않음(주문 상품이 가격 이력 행을 가리킴)</td><td>PC-16 A</td></tr>
+</table>
+<div class="note"><b>예:</b> 스타일 전체 특가 109,000원(정가 159,000원, 31%)은 한도 30%를 넘어 결재를 받습니다. 결재 대기 중 12-07 00:00이 지나면 배치가 "결재 기한 경과"로 정리하고, 같은 저장의 129,000원 복귀 행도 함께 철회됩니다(PC-63 A, PC-268 A, PC-293 A).</div>
+</div>
+</body></html>

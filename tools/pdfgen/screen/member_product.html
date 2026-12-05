@@ -1,0 +1,123 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>상품 상세 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>상품 상세 화면 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-309 기준 · 동그라미 번호 = 오른쪽 표의 조회 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원이 앱에서 본 화면 기준</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND</span><span class="steps">아우터·상의 &gt; 니트 &gt; <b>상품 상세</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>이미지</h3>
+   <div class="row"><div class="thumb" style="width:110px;height:118px">메인 1/6</div><div style="flex:1;margin-left:6px">
+    <div class="thumb" style="width:40px;height:27px;margin-bottom:2px">썸네일</div>
+    <div class="thumb" style="width:40px;height:27px;margin-bottom:2px">착용</div>
+    <div class="thumb" style="width:40px;height:27px;margin-bottom:2px">소재 확대</div>
+    <div class="thumb" style="width:40px;height:27px">▶ 영상</div></div></div>
+   <div class="muted">크림 컬러를 고르면 크림 이미지 + 모든 컬러 공통 이미지로 바뀝니다</div>
+  </div>
+  <div class="sec"><h3><span class="n">12</span>상세 정보 탭</h3>
+   <div class="muted">[상세 설명] [사이즈·실측] [상품정보제공고시] [리뷰 128]</div>
+   <div><b>요약</b> 가볍고 부드러운 캐시미어 100% 크루넥 니트</div>
+   <div class="muted">디자이너 노트 · 스타일링 팁 · 상세 이미지 4장</div>
+  </div>
+  <div class="sec"><h3><span class="n">13</span>사이즈·실측 (cm)</h3>
+   <table><tr><th>사이즈</th><th>어깨</th><th>가슴</th><th>총장</th><th>소매</th></tr>
+   <tr><td>M (55~66)</td><td>44</td><td>52</td><td>64</td><td>59</td></tr>
+   <tr><td>L (66~77)</td><td>46</td><td>55</td><td>66</td><td>60</td></tr></table>
+   <div class="muted">모델 178cm · 68kg · L 착용 / 세탁: 울 전용 세제 손세탁 (기호 4개)</div>
+  </div>
+  <div class="sec"><h3><span class="n">14</span>상품정보제공고시</h3>
+   <div class="muted">품목군 의류 · 소재 캐시미어 100% · 제조자 (주)모노웨이브 · 수입자 (주)모노웨이브 · 제조국 중국 · 제조연월 2026-06 · 품질보증기준 구입 후 1년 · A/S 고객센터 1588-0000</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">2</span>모노웨이브</h3>
+   <div><b>캐시미어 크루넥 니트</b></div>
+   <div class="muted">MS26STS001 · <span class="n">3</span>♥ 1,204</div>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>가격</h3>
+   <div><span class="strike">159,000원</span> <span class="total">109,000원</span> <span class="warn">31%</span></div>
+   <div class="muted">12.14(일) 23:59까지 특가 · 이후 129,000원</div>
+   <div class="muted"><span class="n">5</span>쿠폰 적용 불가 상품 · 등급 할인 적용</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>컬러</h3>
+   <div><span class="tag">● 크림</span><span class="tag">● 네이비 예약판매</span></div>
+   <div class="muted">와인 컬러는 숨김 (옵션에 보이지 않음)</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>사이즈</h3>
+   <div class="in">M</div><div class="in">L</div><div class="in">XL · 일시 품절 <span class="n">8</span>재입고 알림 <span class="b2">2차</span></div>
+   <div class="muted">XXL은 숨김 (옵션에 보이지 않음)</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>예약 판매 (네이비)</h3>
+   <div class="warn">12.08(월)~12.12(금) 순차 출고 예정</div>
+   <div class="muted">1회 2개 · 1인 1일 2개까지 <span class="n">10</span></div>
+  </div>
+  <div class="sec"><div class="muted"><span class="n">11</span>착용·세탁 후 반품 불가 상품입니다 (고지 문구 전문 보기)</div>
+   <div class="muted">일반 배송 · 묶음 배송 가능</div></div>
+  <div class="btn">바로 구매</div>
+  <div class="muted" style="text-align:center">장바구니 <span class="b2">2차</span></div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>이미지</td><td><code>PRD_STYLE_MEDIA</code>에서 검수 통과(<code>FILE_REVIEW_STATUS_CD</code> = <code>PASSED</code>), 사용 중지·논리 삭제 아님, 유형 <code>MEDIA_TYPE_CD</code> 있음(NULL은 광고·SNS 전용), 노출 채널 <code>MALL_DISPLAY_CHANNEL_CD</code>가 NULL이거나 <code>APP</code>인 행을 <code>SORT_SN</code> 순. 컬러를 고르면 그 컬러 행 + <code>STYLE_COLOR_ID</code> NULL(공통) 행. 자동 재생 영상은 오디오 없는 영상만</td><td>11 C, PC-167 A, PC-172 A, PC-175 A</td></tr>
+<tr><td class="k">2</td><td>브랜드·상품명·품번</td><td><code>PRD_BRAND</code> 이름, <code>PRD_STYLE</code> <code>STYLE_NM</code>·<code>STYLE_NO</code>. 컬러 이름은 <code>PRD_STYLE_COLOR</code> <code>COLOR_DISPLAY_NM</code></td><td>2 C, PC-23 A</td></tr>
+<tr><td class="k">3</td><td>찜 수</td><td><code>PRD_STYLE_COLOR</code> <code>WISHLIST_CNT</code> 캐시(배치 갱신)</td><td>53 B</td></tr>
+<tr><td class="k">4</td><td>정가·판매가·할인율·종료</td><td>스타일 캐시 <code>LIST_PRICE_AMT</code>, <code>CURRENT_SALE_PRICE_AMT</code>, <code>CURRENT_DISCOUNT_RT</code>(표시용 내림), <code>CURRENT_PRICE_APPLY_END_AT</code>, 복귀 예정가 <code>NEXT_SALE_PRICE_AMT</code>. 컬러 특가가 있으면 컬러 캐시 <code>CURRENT_SALE_PRICE_AMT</code>. 사이즈를 고르면 SKU <code>EXTRA_PRICE_AMT</code>를 더함. 원천은 <code>PRD_PRICE_HIST</code>이고 화면은 캐시만 읽음</td><td>8 B, PC-32 A, PC-34 B, PC-76 A, PC-133 A</td></tr>
+<tr><td class="k">5</td><td>혜택 제외 안내</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>COUPON_EXCLUDED_YN</code>, <code>POINT_USE_EXCLUDED_YN</code>, <code>POINT_EARN_EXCLUDED_YN</code>, <code>GRADE_DISCOUNT_EXCLUDED_YN</code> (임직원이면 <code>EMPLOYEE_DISCOUNT_EXCLUDED_YN</code>)</td><td>31 C, PC-294 A</td></tr>
+<tr><td class="k">6</td><td>컬러 옵션</td><td><code>PRD_STYLE_COLOR</code> 중 최초 승인 <code>FIRST_APPROVED_AT</code>, <code>DISPLAY_YN</code> = Y, 최초 공개 <code>FIRST_DISPLAYED_AT</code> NOT NULL, 공개 일정(컬러 <code>DISPLAY_START_AT</code>·<code>DISPLAY_END_AT</code>, NULL이면 스타일) 안인 행을 <code>SORT_SN</code> 순. 컬러칩은 컬러칩 미디어 → <code>COLOR_SWATCH_HEX_VAL</code> → <code>PRD_COLOR</code> HEX</td><td>PC-127 A, PC-134 A, PC-304 A, PC-308 A</td></tr>
+<tr><td class="k">7</td><td>사이즈 옵션</td><td><code>PRD_SKU</code> <code>DISPLAY_YN</code> = Y인 행을 <code>SORT_SN</code> 순. 표기 "L (66~77)"는 사이즈 공통코드 <code>ATTR</code>. 판매 중지·재고 없음은 "일시 품절"로 보이고 숨김은 보이지 않음. 구매 가능은 스타일 ∩ 컬러 ∩ SKU 판매 기간 + 판매 상태 + 재고 도메인 <code>INV_STOCK</code> <code>GENERAL_ORDERABLE_QTY</code></td><td>PC-139 A, PC-140 A, PC-151 A</td></tr>
+</table></div>
+</div>
+<div class="pg"><h1 style="font-size:11pt">상품 상세 화면 (와이어프레임) · 화면 요소별 조회 컬럼 (이어서)</h1><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
+<tr><td class="k">8</td><td>재입고 알림 <span class="b2">2차</span></td><td>회원 도메인 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code> (회원 × SKU). 숨긴 SKU는 신청 불가</td><td>36 B, PC-140 A</td></tr>
+<tr><td class="k">9</td><td>예약 판매·출고 예정</td><td>컬러 <code>PREORDER_YN</code>, 예약 기간 <code>PREORDER_START_AT</code>·<code>PREORDER_END_AT</code>, 신규 예약 중지 <code>PREORDER_SUSPENDED_AT</code>(컬러·SKU 둘 다 확인). 출고 예정 <code>SHIPMENT_EXPECTED_DT</code>~<code>SHIPMENT_EXPECTED_END_DT</code>, SKU 값이 있으면 SKU 값. 예약 가능 수량은 재고 도메인 계산</td><td>28 B, PC-40 B, PC-130 A, PC-141 A, PC-142 A, PC-41 C</td></tr>
+<tr><td class="k">10</td><td>구매 한도</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>PER_ORDER_LIMIT_QTY</code>, <code>DAILY_LIMIT_QTY</code>, <code>PER_MEMBER_TOTAL_LIMIT_QTY</code>와 SKU <code>PER_ORDER_LIMIT_QTY</code>(작은 값). 구매 대상 <code>PURCHASE_TARGET_CD</code>가 회원·임직원·등급 이상 전용이면 해당자만 구매 버튼</td><td>29, M-6 B, 30 B, PC-143 A</td></tr>
+<tr><td class="k">11</td><td>청약철회 제한·배송</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>WITHDRAWAL_RESTRICTION_CD</code>·<code>WITHDRAWAL_RESTRICTION_NOTICE_CN</code>, <code>DELIVERY_TYPE_CD</code>·<code>BUNDLE_DELIVERY_YN</code>. 주문 때 사유·문구를 주문에 복사</td><td>33 B, 34 B, PC-298 A</td></tr>
+<tr><td class="k">12</td><td>상세 설명</td><td><code>PRD_STYLE_CONTENT</code> <code>SUMMARY_DESC</code>, <code>DESIGNER_NOTE_CN</code>, <code>STYLING_TIP_CN</code>, 이미지형 상세는 미디어 유형 <code>DETAIL</code>. 리뷰 수는 판매 상세 <code>REVIEW_CNT</code> 캐시</td><td>12 C, 53 B</td></tr>
+<tr><td class="k">13</td><td>실측·세탁·모델</td><td>스타일 <code>SIZE_MEASUREMENT_JSON</code>, SKU 예외 <code>SIZE_MEASUREMENT_OVERRIDE_JSON</code>이 있으면 그 부위만 덮음. <code>CARE_SYMBOL_JSON</code>. 모델 정보는 컬러 <code>FITTING_MODEL_HEIGHT_CM_VAL</code>·<code>FITTING_MODEL_WEIGHT_KG_VAL</code>·<code>FITTING_SIZE_CD</code></td><td>13, M-4 B, PC-148 A, 26 B</td></tr>
+<tr><td class="k">14</td><td>상품정보제공고시</td><td>원천 <code>PRD_STYLE_CONTENT</code> <code>ITEM_NOTICE_JSON</code>·제조자·수입자·<code>MANUFACTURING_COUNTRY_JSON</code>·<code>EARLIEST_STOCK_MANUFACTURED_YM</code> + 브랜드 고시 기본값. 화면에 보이는 최종 값은 <code>PRD_DISPLAY_CONTENT_HIST</code>의 진행 중 고시 버전(<code>ITEM_NOTICE</code>, <code>DISPLAY_END_AT</code> NULL)과 같음</td><td>7 C, L13~L16, PC-195 A, PC-309 A</td></tr>
+</table>
+<div class="note"><b>이 화면은 읽기만 합니다.</b> 바로 구매를 누르면 주문서로 갑니다. 주문 상품은 구매 당시 고시 버전 <code>DISPLAY_CONTENT_HIST_ID</code>를 값으로 남기고(PC-196 A, 주문 OC-7 A), 진행 중 고시 버전이 없으면 주문을 받지 않습니다(PC-304 A, 주문 넘김).</div>
+<div class="note"><b>언제 보이나:</b> 스타일·컬러 최초 공개 일시가 모두 채워져야 상품·컬러가 보입니다. 공개 시작 배치가 첫 표시 버전과 함께 게시 시각으로 씁니다. 예: 공개 예정 10:00, 배치 커밋 10:05면 10:05부터 보입니다(PC-304 A, PC-306 A, PC-308 A).</div>
+</div>
+</body></html>

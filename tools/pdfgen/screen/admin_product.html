@@ -1,0 +1,120 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 상품 등록·검수 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 상품 등록·검수 화면 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-309 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 예: 니트 MS26STS001을 기획 단계에서 등록해 승인·공개까지</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">상품 관리 &gt; <b>스타일 등록·검수</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>기본 정보 · 품번 MS26STS001</h3>
+   <div class="row"><div class="in" style="flex:1;margin-right:4px">브랜드 ▾ 모노웨이브</div><div class="in" style="flex:1;margin-right:4px">시즌 ▾ 26FW</div><div class="in" style="flex:1">분류 ▾ 상의 &gt; 니트 &gt; 크루넥</div></div>
+   <div class="in">상품명: 캐시미어 크루넥 니트</div>
+   <div class="row"><div class="in" style="flex:1;margin-right:4px">성별 ▾ 공용</div><div class="in" style="flex:1;margin-right:4px">운영 ▾ 시즌</div><div class="in" style="flex:1">구성 ▾ 단품 · 1</div></div>
+   <div class="muted">담당 MD: 김MD · 품번은 [품번 발급] 때 확정(브랜드·시즌 변경 불가)</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>컬러 2개 <span class="muted">[컬러 추가]</span></h3>
+   <table><tr><th>컬러</th><th>표시명</th><th>승인</th><th>노출</th><th>공개 시작</th><th>최초 공개</th><th>예약</th></tr>
+   <tr><td>CR</td><td>크림</td><td>11-20</td><td>Y</td><td>(스타일)</td><td>12-01 10:05</td><td>N</td></tr>
+   <tr><td>NV</td><td>네이비</td><td>11-20</td><td>Y</td><td>(스타일)</td><td>12-01 10:05</td><td>Y 12.08~12.12</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>SKU (네이비)</h3>
+   <table><tr><th>사이즈</th><th>SKU 코드</th><th>바코드</th><th>노출</th><th>추가금</th><th>1회 한도</th><th>출고 예정</th></tr>
+   <tr><td>M</td><td>MS26STS001-NV-M</td><td>880…0012</td><td>Y</td><td>0</td><td>-</td><td>(컬러)</td></tr>
+   <tr><td>L</td><td>MS26STS001-NV-L</td><td>880…0029</td><td>Y</td><td>0</td><td>-</td><td>(컬러)</td></tr>
+   <tr><td>XXL</td><td>MS26STS001-NV-XXL</td><td>-</td><td>N</td><td>5,000</td><td>1</td><td>12.15~12.19</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>판매 조건 <span class="muted">(판매 상세)</span></h3>
+   <div class="row"><div class="in" style="flex:1;margin-right:4px">구매 대상 ▾ 전체</div><div class="in" style="flex:1">한도 1회 2 · 1일 2 · 누적 -</div></div>
+   <div class="chk">☑ 쿠폰 제외 ☐ 적립금 사용 제외 ☐ 적립 제외 ☐ 임직원 할인 제외 ☐ 등급 할인 제외</div>
+   <div class="row"><div class="in" style="flex:1;margin-right:4px">청약철회 ▾ 사용·착용으로 가치 감소</div><div class="in" style="flex:1">배송 ▾ 일반 · 묶음 Y · 박스 M</div></div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">5</span>상태</h3>
+   <div>단계 <b>판매 등록</b> · 검수 <b>승인</b> · 판매 <b>판매 중</b></div>
+   <div class="muted">최초 승인 11-20 15:00 · 최초 공개 12-01 10:05 · 출시 12-01 10:05</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>판매 기간·공개</h3>
+   <div class="in">판매 12-01 10:00 ~ (종료 없음)</div><div class="in">공개 시작 (비우면 판매 시작)</div>
+   <div class="chk">☑ PC ☑ 모바일 웹 ☑ 앱</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>상세 콘텐츠</h3>
+   <div class="muted">고시 · 실측 · 세탁 기호 · 속성(핏, 두께감, 무드) · 요약·노트 · 태그 [편집]</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>이미지·영상 9개</h3>
+   <div class="muted">검수 통과 8 · 검수 대기 1 (크림 컬러칩 교체본) [검수]</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>가격</h3>
+   <div>정가 159,000 · 판매가 109,000 (~12.14)</div>
+   <div class="muted">[가격 변경 요청] → 가격 화면</div>
+  </div>
+  <div class="sec"><h3><span class="n">10</span>수정 검수</h3>
+   <div class="warn">수정안 대기: 상품명, 요약 설명</div>
+   <div class="muted">[승인] [반려 (사유 필수)]</div>
+  </div>
+  <div class="btn" style="font-size:9pt"><span class="n">11</span>저장 (행 버전 7)</div>
+  <div class="muted"><span class="n">12</span>변경 이력: 상태 이력 · 데이터 변경 로그</div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:65%"><col style="width:16%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>기본 정보·품번</td><td><code>PRD_STYLE</code> <code>BRAND_ID</code>, <code>SEASON_ID</code>, <code>CATEGORY_ID</code>(소분류), <code>STYLE_NM</code>, <code>TARGET_GENDER_CD</code>, <code>STYLE_OPERATION_TYPE_CD</code>, <code>STYLE_COMPOSITION_TYPE_CD</code>·<code>PIECE_QTY</code>, <code>RESPONSIBLE_MD_ADMIN_ID</code>. <code>STYLE_NO</code>는 시즌 행 <code>FOR UPDATE</code> → 브랜드 행 <code>FOR SHARE</code> 뒤 약어 + 최대 일련번호 + 1(<code>SYS_RESERVED_KEY</code> 포함). 발급 뒤 브랜드·시즌 변경 불가, 소분류는 같은 중분류 안만. 스타일 행과 같은 트랜잭션에서 <code>PRD_STYLE_CONTENT</code>·<code>PRD_STYLE_SALE_DETAIL</code> 행을 기본값으로 만듦(박스 규격은 소분류 기본값 복사)</td><td>2 C, 43, M-9 B, PC-22 A, PC-104 A, PC-122 A, PC-220 A, PC-297 A</td></tr>
+<tr><td class="k">2</td><td>컬러</td><td><code>PRD_STYLE_COLOR</code> <code>COLOR_ID</code>(사용 중인 <code>PRD_COLOR</code>만), <code>COLOR_DISPLAY_NM</code>, <code>FIRST_APPROVED_AT</code>, <code>DISPLAY_YN</code>, 일정 예외 <code>SALE_START_AT</code>·<code>DISPLAY_START_AT</code> 등(NULL = 스타일), <code>FIRST_DISPLAYED_AT</code>(화면은 읽기만), 예약 <code>PREORDER_YN</code>·기간·<code>SHIPMENT_EXPECTED_DT</code>. 나중에 더한 컬러는 승인 전 판매 준비만. 숨긴 채 공개되지 않은 컬러를 Y로 바꾸면 스타일이 공개됐고 조건이 되면 그 트랜잭션이 최초 공개·첫 버전·고지 시작을 씀, 스타일 공개 전이면 Y만 저장</td><td>PC-126 A, PC-127 A, PC-135 A, PC-305 A, PC-308 A</td></tr>
+<tr><td class="k">3</td><td>SKU</td><td><code>PRD_SKU</code> <code>SIZE_CD</code>(분류의 사이즈 체계 값), <code>SKU_NO</code>, <code>BARCODE_NO</code>·<code>BARCODE_ASSIGNED_AT</code>, <code>DISPLAY_YN</code>, <code>PER_ORDER_LIMIT_QTY</code>, SKU 출고 예정 <code>SHIPMENT_EXPECTED_DT</code>·<code>SHIPMENT_EXPECTED_END_DT</code>(숨김이면 고지 시작 <code>SHIPMENT_SCHEDULE_DISPLAY_START_AT</code>은 비움, Y로 바꾸는 트랜잭션이 씀). 추가금 <code>EXTRA_PRICE_AMT</code>는 가격 요청으로만 바뀌고 여기서는 읽기만</td><td>22 B, PC-138~PC-147, PC-305 A</td></tr>
+<tr><td class="k">4</td><td>판매 조건</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>PURCHASE_TARGET_CD</code>·<code>MIN_PURCHASE_GRADE_CD</code>, 한도 3개, 혜택 제외 Y/N 5개, <code>WITHDRAWAL_RESTRICTION_CD</code>·고지 문구, <code>DELIVERY_TYPE_CD</code>·<code>BUNDLE_DELIVERY_YN</code>(단독 배송이면 N을 함께 저장, CHECK)·<code>BOX_SIZE_CD</code>. 판매 상세 <code>ROW_VERSION_NO</code>로 충돌 검사(스타일 버전은 올리지 않음)</td><td>29~34, PC-294 A, PC-296 A, PC-298 A</td></tr>
+<tr><td class="k">5</td><td>상태</td><td><code>STYLE_STAGE_CD</code>(기획 → 생산 → 판매 등록, 출시 전 취소), <code>REGISTRATION_STATUS_CD</code>(작성 중 → 검수 요청 → 승인/반려), <code>SALE_STATUS_CD</code>. 승인 때 <code>FIRST_REGISTRATION_APPROVED_AT</code>(그전에 최초 가격이 반영돼 있어야 함), 판매 시작 스케줄러가 <code>FIRST_SALE_STARTED_AT</code>. 전이마다 <code>SYS_STATUS_HIST</code></td><td>18 C, 19, M-5 C, PC-27 A, PC-28 A, PC-59 A</td></tr>
+<tr><td class="k">6</td><td>판매 기간·공개·채널</td><td><code>SALE_START_AT</code>·<code>SALE_END_AT</code>, <code>DISPLAY_START_AT</code>(판매 시작보다 늦을 수 없음), 채널 노출 Y/N 3개. 공개 시작 배치가 <code>FIRST_DISPLAYED_AT</code>와 모든 표시 유형 첫 버전(<code>PRD_DISPLAY_CONTENT_HIST</code>)을 한 트랜잭션에서 게시 시각으로 씀</td><td>28 B, 35 B, PC-46 A, PC-300 A, PC-304 A, PC-306 A</td></tr>
+</table></div>
+</div>
+<div class="pg"><h1 style="font-size:11pt">관리자 상품 등록·검수 화면 (와이어프레임) · 화면 요소별 저장 컬럼 (이어서)</h1><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:65%"><col style="width:16%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">7</td><td>상세 콘텐츠</td><td><code>PRD_STYLE_CONTENT</code> 고시·실측·세탁·인증·속성·문구·태그·메타. 자기 <code>ROW_VERSION_NO</code>. 소분류의 필수 속성 키·실측 부위로 검사. 제조국에 국외가 있으면 수입자 필수</td><td>6 C, 7 C, L14 B, PC-93 A, PC-102 A, PC-219 A</td></tr>
+<tr><td class="k">8</td><td>이미지·영상</td><td><code>PRD_STYLE_MEDIA</code> 새 파일은 <code>FILE_REVIEW_STATUS_CD</code> = <code>PENDING</code>, 검수 <code>FILE_REVIEWED_AT</code>·<code>FILE_REVIEWED_BY_ADMIN_ID</code>, 반려 사유. 파일은 고치지 않고 교체 행 <code>REPLACES_STYLE_MEDIA_ID</code>. 컬러칩 교체는 스타일 컬러 행 잠금 뒤 옛 행 삭제 → 새 행 통과</td><td>PC-168 A, PC-171 A, PC-172 A, PC-270 A</td></tr>
+<tr><td class="k">9</td><td>가격</td><td>스타일 캐시 <code>LIST_PRICE_AMT</code>, <code>CURRENT_SALE_PRICE_AMT</code>, <code>CURRENT_PRICE_APPLY_END_AT</code>(읽기만). 바꾸려면 가격 변경 요청(관리자 가격 화면)</td><td>32 B, PC-32 A</td></tr>
+<tr><td class="k">10</td><td>수정 검수</td><td>판매 중 표시 정보 수정안은 <code>PENDING_REVISION_JSON</code> 1개(검수 상태 <code>MODIFICATION_REQUESTED</code>와 짝 CHECK). 승인하면 스타일·상세 콘텐츠·판매 상세에 한 트랜잭션으로 반영하고 바뀐 유형의 표시 버전을 교체(사유 <code>REVISION_APPROVED</code>), 반려하면 NULL</td><td>PC-25 A, PC-103 A, PC-199 A, PC-265 A</td></tr>
+<tr><td class="k">11</td><td>저장</td><td><code>ROW_VERSION_NO</code> 조건 UPDATE(0행이면 다시 읽음). 화면 컬럼만 버전을 올리고 가격·집계 캐시는 올리지 않음(컬러·SKU 같음)</td><td>PC-30 A, PC-132 B, PC-146 B</td></tr>
+<tr><td class="k">12</td><td>변경 이력</td><td>상태 전이 <code>SYS_STATUS_HIST</code>, 상품명·고시·판매 조건 등 지정 항목 <code>SYS_DATA_CHANGE_LOG</code>(3년)</td><td>16 B, M-5 C</td></tr>
+</table>
+<div class="note"><b>세트 상품</b>(구성 유형 세트)은 SKU 표 아래에 세트 구성 <code>PRD_SET_COMPONENT</code>(구성 SKU, 수량, 순번, 역할, 다른 관리자의 확인)을 함께 둡니다. 풀기·되묶기에 한 번이라도 쓴 구성 행은 수량을 정하는 컬럼을 고칠 수 없습니다(PC-153 A~PC-156 A).</div>
+<div class="note"><b>삭제:</b> 승인 전이고 참조가 없을 때만 물리 삭제하고, 품번은 지우기 전에 <code>SYS_RESERVED_KEY</code>로 옮깁니다. 판매 상세 행을 먼저 지웁니다(42 B, PC-122 A, PC-297 A).</div>
+</div>
+</body></html>
