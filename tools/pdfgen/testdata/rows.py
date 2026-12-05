@@ -2006,7 +2006,7 @@ _BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
 _BJ = {j[0]: k for k, j in enumerate(_BD.JOBS, 1)}
 R['BAT_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
                      EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],
-                     AUTO_RETRY_CNT=j[9], AUTO_RETRY_INTERVAL_MINUTE_CNT=j[10], RUN_RETENTION_MONTH_CNT=j[11],
+                     AUTO_RETRY_CNT=j[9], AUTO_RETRY_INTERVAL_MINUTE_CNT=j[10], RUN_RETENTION_MONTH_CNT=j[11], PII_PURGE_YN='Y' if j[0] in _BD.PII_PURGE_JOBS else 'N',
                      CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 00:00:00') for k, j in enumerate(_BD.JOBS, 1)]
 def _bjob(code, **kw):
     r = R['BAT_JOB'][_BJ[code] - 1]; r.update(kw, UPDATED_BY_TYPE_CD=kw.pop('_by_type', 'ADMIN'), UPDATED_BY=kw.pop('_by', '9'), UPDATED_AT=kw.get('USE_STATUS_CHANGED_AT') or kw.get('LAST_ALERTED_AT') or '2026-12-05 10:00:00')

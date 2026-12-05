@@ -1,5 +1,5 @@
 # 배치(BAT) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 전에 하는 배치 최소 설계 (구현 전 점검 4번, 공통코드 → 관리자 → 시스템 → 배치 → 알림).
-# 근거: 선행결정 11(11-1 C 혼합, 11-2 A 공통 실행 이력, 잠금 테이블), 8(행위자), MY-7 A, MY-12 A, 배치 컬럼 검토 BT-1~BT-24 (2026-12-05). 테이블 이름은 후보다.
+# 근거: 선행결정 11(11-1 C 혼합, 11-2 A 공통 실행 이력, 잠금 테이블), 8(행위자), MY-7 A, MY-12 A, 배치 컬럼 검토 BT-1~BT-31 (2026-12-05, BT-25~BT-31은 2026-12-06 법률 검토). 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 import os, sys, importlib.util
@@ -76,8 +76,11 @@ table(t='BAT_JOB', ko='배치 작업', en='Batch Job',
   ('AUTO_RETRY_INTERVAL_MINUTE_CNT', '자동 재시도 간격 (분)', 'Automatic Retry Interval Minute Count', 'INT', 'Y', '', 'CK (테이블 수준)',
    '재시도 횟수가 1 이상이면 필수(1 이상), 0이면 NULL (CHECK, BT-15 A). 예: 10.'),
   ('RUN_RETENTION_MONTH_CNT', '실행 이력 보관 개월 수', 'Run History Retention Month Count', 'INT', 'Y', '', 'CK (1 이상)',
-   'NULL이면 정책값 `DEFAULT_RUN_RETENTION_PERIOD`(12개월). 개인정보 파기·파티션 정리 작업은 시드에서 60 [확인 필요: 법무, 파기 기록 보관 기간] (BT-23 A). '
+   'NULL이면 정책값 `DEFAULT_RUN_RETENTION_PERIOD`(12개월) (BT-23 A). 개인정보 파기 작업(`PII_PURGE_YN = Y`)은 이 값 대신 정책값 `PII_PURGE_RUN_RETENTION_PERIOD`(36개월)를 쓰고 시드에서 비운다 (BT-26 A). '
    '월 정리 작업이 시작 일시 + 이 기간이 지난 실행 행을 지운다.'),
+  yn('PII_PURGE_YN', '개인정보 파기 작업 여부', 'Personal Information Purge Job Yes or No', 'N',
+     '개인정보를 지우거나 NULL로 만드는 작업이면 Y (BT-25 A, 개인정보 보호법 21조). 실행 이력 보관 기간(정책값 36개월, BT-26 A), 실패 즉시 알림(BT-27 A), 백업 복원 뒤 다시 파기(BT-28 A)가 이 값을 따른다. '
+     '시드 Y 9개: 회원 개인정보 파기, 회원 탈퇴 확정, 주문 요청 IP 지움, 주문 10년 삭제, 출고 없이 취소된 출고 요청 삭제, 관리자 세션·부여 행 정리, 퇴사 관리자 연락처 파기, 알림 발송 정리, 월 파티션 제거(로그·이력).'),
  ]),
  ('동시 실행 잠금 (앱 배치)', [
   ('LOCK_EXPIRES_AT', '배치 잠금 만료 일시', 'Batch Lock Expires At', TS, 'Y', '', 'CK (테이블 수준)',
@@ -113,9 +116,9 @@ table(t='BAT_RUN', ko='배치 실행 이력', en='Batch Run',
       '예: 결제 만료 실행 812 — 12-05 02:00 정기 시작, 대상 120, 성공 118, 실패 2, 일부 실패.',
  basis='선행 11-2 A, MY-7 A, MY-12 A, BT-1 A, BT-5 A~BT-8 A, BT-13 A~BT-15 A, BT-17 A~BT-23 A',
  pk='대리 PK `BATCH_RUN_ID` `AUTO_INCREMENT` (BT-20 A). 다른 도메인 값 참조 이름과 같다(`BATCH_RUN_ID`, 회원 `PREDICTION_BATCH_RUN_ID`). 재고 `BATCH_EXECUTION_ID`는 재고를 다시 열 때 맞춘다',
- delete='월 정리 작업 `BATCH_RUN_PURGE`가 시작 일시 + 작업의 보관 개월(NULL이면 정책값 12개월)이 지난 행을 나눠서 DELETE한다. 지울 행을 원래 실행으로 가리키는 재실행 행도 함께 지운다(같은 작업이라 보관 기간이 같음, BT-23 A)',
+ delete='월 정리 작업 `BATCH_RUN_PURGE`가 시작 일시 + 작업의 보관 개월(파기 작업은 정책값 36개월, 그 밖에 NULL이면 정책값 12개월, BT-26 A)이 지난 행을 나눠서 DELETE한다. 지울 행을 원래 실행으로 가리키는 재실행 행도 함께 지운다(같은 작업이라 보관 기간이 같음, BT-23 A)',
  part='없음 (재실행 자기 FK를 받으므로 파티션을 둘 수 없음, MY-7 A, BT-23 A). 하루 약 1,500행, 1년 약 55만 행',
- keep='시작 일시 + 작업의 보관 개월 (기본 12개월, 파기·파티션 작업 60개월 [확인 필요: 법무])',
+ keep='시작 일시 + 작업의 보관 개월 (기본 12개월, 개인정보 파기 작업은 정책값 36개월, BT-26 A)',
  cols=[
  ('식별', [
   ('BATCH_RUN_ID', '배치 실행 고유 식별 번호', 'Batch Run Unique Identifier', ID, 'N', '', 'PK',
@@ -155,7 +158,7 @@ table(t='BAT_RUN', ko='배치 실행 이력', en='Batch Run',
   cnt('FAILURE_CNT', '처리 실패 건수', 'Failure Count', '일부 실패면 1 이상 (CHECK, BT-5 A). 예: 2.'),
   cnt('SKIP_CNT', '처리 건너뜀 건수', 'Skip Count', '이미 처리됐거나 조건부 UPDATE가 0행인 대상. 끝난 실행은 성공 + 실패 + 건너뜀 ≤ 대상 (CHECK, BT-6 A).'),
   ('ERROR_SUMMARY_CN', '배치 오류 요약', 'Batch Error Summary Content', 'VARCHAR(1000)', 'Y', '', '',
-   '사람이 읽을 요약 (BT-6 A). 이벤트는 `GET DIAGNOSTICS`로 받은 오류 번호·문구 (BT-18 A). 죽은 실행 정리는 "진행 없음 한도 초과" (BT-17 A). 스택은 애플리케이션 로그에만 둔다. 예: 잠금 대기 시간 초과 2건.'),
+   '사람이 읽을 요약 (BT-6 A). 이벤트는 `GET DIAGNOSTICS`로 받은 오류 번호·문구 (BT-18 A). 오류 문구 속 데이터 값(따옴표 안)은 `?`로 바꿔 오류 번호, 제약·테이블 이름만 남긴다. 공통 프로시저 `BAT_RUN_END`와 애플리케이션 배치 공통 코드가 지우고, 값은 애플리케이션 로그에만 둔다 (BT-29 A). 예: `1062 Duplicate entry \'?\' for key \'UK_…\'`. 죽은 실행 정리는 "진행 없음 한도 초과" (BT-17 A). 스택은 애플리케이션 로그에만 둔다. 예: 잠금 대기 시간 초과 2건.'),
   ('FAILED_ITEM_JSON', '실패 건 목록', 'Failed Item JSON', 'JSON', 'Y', '', '',
    '실패한 대상의 키와 오류 코드, 최대 정책값 `FAILED_ITEM_MAX_COUNT`(100)개 (BT-6 A). 예: `[{"key":"ORDER:5531","error":"LOCK_WAIT_TIMEOUT"}]`. '
    '파티션 관리의 실패 테이블은 `TABLE:MBR_EXTERNAL_AUTHENTICATION_LOG` 형식 (BT-19 A). 개인정보를 넣지 않는다(키는 ID).'),
@@ -232,6 +235,8 @@ POLICY = [
  ('MISSED_RUN_MARGIN', '빠진 실행 감시 여유 시간', 'Missed Run Margin', '', 'MINUTE', 'BT-16 A', '마지막 시작 + 기대 간격 + 이 시간 < 지금이면 빠진 실행. [미정]'),
  ('ALERT_REPEAT_INTERVAL', '같은 사유 재알림 간격', 'Alert Repeat Interval', '', 'MINUTE', 'BT-16 A', '작업 행의 마지막 알림 일시 + 이 시간 안에는 같은 사유로 다시 알리지 않음. [미정]'),
  ('DEFAULT_RUN_RETENTION_PERIOD', '실행 이력 기본 보관 기간', 'Default Run Retention Period', '12', 'MONTH', 'BT-23 A', '작업 행 보관 개월 수가 NULL이면 이 값'),
+ ('PII_PURGE_RUN_RETENTION_PERIOD', '개인정보 파기 작업 실행 이력 보관 기간', 'Personal Information Purge Run Retention Period', '36', 'MONTH', 'BT-26 A, 안전성 확보조치 기준 4조 4항', '`PII_PURGE_YN = Y` 작업의 실행 이력 보관 기간. 파기 기록(표준 개인정보 보호지침 10조 3항, 기간 규정 없음)이고 연 1회 이행 점검 증빙 기준 (2026-12-06 법률 검토)'),
+ ('PII_PURGE_REVIEW_CYCLE', '파기 결과 확인 주기', 'Personal Information Purge Review Cycle', '1', 'MONTH', 'BT-31 A, 표준 개인정보 보호지침 10조 4항', '개인정보 보호책임자가 파기 작업 실행 이력을 확인하는 간격. 확인 완료는 관리자 작업 로그 작업 유형 `PII_PURGE_REVIEW`'),
 ]
 
 CONFIRMED_GROUPS = set()
@@ -239,7 +244,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`BAT_JOB`, `BAT_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
- ('파기 기록 보관 기간', '개인정보 파기·파티션 정리 작업의 실행 이력을 60개월 두는 것은 법령 근거를 확인하지 않은 제안값이다 (BT-23 A [확인 필요: 법무]).', '`RUN_RETENTION_MONTH_CNT`'),
+ ('파기 기록 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 법정 보관 기간은 없고, 연 1회 내부 관리계획 이행 점검(안전성 확보조치 기준 4조 4항) 증빙 기준으로 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 (BT-25 A, BT-26 A).', '`PII_PURGE_YN`'),
  ('정책값', '연속 실패 알림 기준 횟수, 빠진 실행 감시 여유, 재알림 간격은 값을 정하지 않았다 (질문의 3회·60분은 예시). 출시 전에 정한다 (CM-26 A).', '`BATCH_POLICY`'),
  ('1차 작업 목록', '정책명세 부록의 작업 코드·주기·기대 간격·한도 시간은 넘김 사항에서 모은 제안이다 (BT-12 A). 작업 행은 Flyway 시드로 넣으므로 구현 때 코드와 함께 확정한다. 차수 판단(1차 작업인지)도 Claude 판단이라 고칠 수 있다.', '`BAT_JOB` 시드'),
  ('알림 넘김', '감시 결과는 알림(NTF)으로 담당 관리자에게 보낸다 (BT-16 A). 알림 설계(NT-1~NT-28)에서 알림 종류 `BAT_MONITOR_ALERT`로 정했고, 알림 작업 4개(`NTF_SEND`, `NTF_RESULT_INQUIRY`, `NTF_APPLY_RETRY`, `NTF_PURGE`)를 이 목록에 더했다 (NT-28 A). 대체 채널·템플릿 문구는 알림 정책명세 부록.', 'NTF 도메인'),
@@ -252,15 +257,16 @@ PHASE_COL = {}
 # 1차 작업 목록 (BT-12 A, 정책명세 부록과 테스트 데이터 시드가 읽는다). 넘김 사항에서 모은 제안.
 # 다른 도메인 테스트 데이터가 이미 행위자 값으로 쓰는 이름(INV_SNAPSHOT, INV_RECON, INV_GRADE, PAY_RECON, PAY_METRIC, MBR_GRADE_BATCH, MBR_WITHDRAWAL_BATCH, DLV_REQUEST, ADM_INACTIVE_LOCK)은 그대로 작업 코드로 쓴다 (BT-22 A).
 # (작업 코드, 이름, 도메인, 실행 수단, 주기 설명, 기대 간격(분), 실행 한도(분), 진행 없음 한도(분), 한 번만, 재시도 횟수, 재시도 간격, 보관 개월, 근거)
+# 개인정보 파기 작업(`PII_PURGE_YN = Y`, BT-25 A)은 아래 PII_PURGE_JOBS이고 보관 개월을 비운다(정책값 36개월, BT-26 A).
 _D, _M = 'DB_EVENT', 'APPLICATION'
 JOBS = [
  ('BATCH_MONITOR', '배치 감시', 'BAT', _M, '5분마다', 5, 3, 3, 'N', 0, None, None, 'BT-16 A'),
  ('BATCH_RUN_PURGE', '배치 실행 이력 정리', 'BAT', _D, '매월 1일 04:00', 44640, 30, 10, 'Y', 0, None, None, 'BT-23 A'),
- ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'BAT', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, 60, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A'),
+ ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'BAT', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, None, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A'),
  ('CMM_CODE_DAILY_CHECK', '공통코드 매일 검증', 'CMM', _M, '매일 05:00', 1440, 30, 10, 'Y', 0, None, None, '공통코드 CM-8 A, CM-12 A, CM-14 A'),
  ('MBR_GRADE_BATCH', '회원 등급 월 산정', 'MBR', _D, '매월 1일 03:00', 44640, 120, 10, 'Y', 0, None, None, '회원결정 14-1~14-4'),
  ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B'),
- ('MBR_PII_PURGE', '회원 개인정보 파기', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, 60, '선행 7, 11, 회원 C-89·C-93·C-96'),
+ ('MBR_PII_PURGE', '회원 개인정보 파기', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, None, '선행 7, 11, 회원 C-89·C-93·C-96'),
  ('PRD_PRICE_APPLY', '가격 행 반영·캐시 갱신', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-77 A, PC-285 A, PC-288 B, PC-290 A'),
  ('PRD_PRICE_APPROVAL_EXPIRY', '가격 결재 기한 경과 정리', 'PRD', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '상품 PC-63 A, PC-293 A'),
  ('PRD_DISPLAY_START', '상품 공개 시작', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-300 A, PC-304 A, PC-305 A, PC-308 A'),
@@ -270,8 +276,8 @@ JOBS = [
  ('ORD_GIFT_INPUT_EXPIRY', '선물 입력 기한 경과 처리', 'ORD', _M, '10분마다', 10, 10, 5, 'N', 0, None, None, '주문 OC-194 A'),
  ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A'),
  ('ORD_WRITTEN_NOTICE_RESEND', '서면 미교부 주문 다시 보내기', 'ORD', _M, '30분마다', 30, 10, 5, 'N', 0, None, None, '주문 OC-117 A, OC-118 A'),
- ('ORD_REQUEST_IP_PURGE', '주문 요청 IP 3개월 지움', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, 60, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A'),
- ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, 60, '주문 10-10 C, OC-254 A'),
+ ('ORD_REQUEST_IP_PURGE', '주문 요청 IP 3개월 지움', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A'),
+ ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A'),
  ('ORD_DAILY_CHECK', '주문 매일 검증', 'ORD', _M, '매일 05:20', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-131 A, OC-253 A, OC-316 A'),
  ('PAY_RECON', 'PG 대사', 'PAY', _M, '매일 04:00', 1440, 60, 10, 'Y', 3, 10, None, '결제 7-3 B'),
  ('PAY_CANCEL_INQUIRY', '결과 불명 취소 조회·재시도', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-123 A, PYC-172 A'),
@@ -288,10 +294,12 @@ JOBS = [
  ('INV_COMMITMENT_PURGE', '재고 확보 5년 삭제', 'INV', _D, '매일 04:20', 1440, 30, 10, 'Y', 0, None, None, '재고 IC-209 A, IC-403 A'),
  ('ADM_INACTIVE_LOCK', '관리자 장기 미사용 잠금', 'ADM', _M, '매일 03:00', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-6 A'),
  ('ADM_RETENTION_PURGE', '관리자 세션·부여 행·권한 이력 정리', 'ADM', _D, '매일 04:40', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-11 A, AD-14 A, AD-15 A, AD-20 A'),
- ('ADM_RETIRED_PII_PURGE', '퇴사 관리자 연락처 파기', 'ADM', _D, '매일 03:35', 1440, 10, 5, 'Y', 0, None, 60, '관리자 AD-7 A'),
+ ('ADM_RETIRED_PII_PURGE', '퇴사 관리자 연락처 파기', 'ADM', _D, '매일 03:35', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-7 A'),
  ('NTF_SEND', '알림 발송', 'NTF', _M, '10초마다', 1, 3, 2, 'N', 0, None, None, '알림 NT-2 A, NT-14 A, NT-20 A, NT-22 A, NT-28 A'),
  ('NTF_RESULT_INQUIRY', '알림 결과 조회', 'NTF', _M, '5분마다', 5, 5, 3, 'N', 0, None, None, '알림 NT-18 A, NT-28 A'),
  ('NTF_APPLY_RETRY', '알림 결과 업무 반영 다시 처리', 'NTF', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '알림 NT-19 A, NT-28 A'),
- ('NTF_PURGE', '알림 발송 보관 기한 정리', 'NTF', _D, '매일 04:50', 1440, 60, 10, 'Y', 0, None, 60, '알림 NT-23 A, NT-3 B, NT-28 A'),
+ ('NTF_PURGE', '알림 발송 보관 기한 정리', 'NTF', _D, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '알림 NT-23 A, NT-3 B, NT-28 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'ADM_RETENTION_PURGE', 'ADM_RETIRED_PII_PURGE', 'NTF_PURGE']  # BT-25 A
+assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}

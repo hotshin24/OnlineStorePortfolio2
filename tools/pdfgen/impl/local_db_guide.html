@@ -102,7 +102,7 @@ docker exec -it shop-mysql mysql -uroot -p</pre>
 </div>
 
 <div class="sec"><h2>4. 설정이 맞는지 확인</h2>
-<pre>docker exec shop-mysql mysql -ushop_app -pchange-me-app -e "SELECT @@version, @@character_set_server, @@collation_server, @@time_zone, @@lower_case_table_names, @@event_scheduler, NOW();" shop</pre></div>
+<pre>docker exec shop-mysql mysql -ushop_app -pchange-me-app -e "SELECT @@version, @@character_set_server, @@collation_server, @@time_zone, @@lower_case_table_names, @@event_scheduler, @@binlog_expire_logs_seconds, NOW();" shop</pre></div>
 <table>
 <colgroup><col style="width:34%"><col style="width:26%"><col style="width:40%"></colgroup>
 <tr><th>값</th><th>기대값</th><th>근거</th></tr>
@@ -112,6 +112,7 @@ docker exec -it shop-mysql mysql -uroot -p</pre>
 <tr><td><code>@@time_zone</code></td><td><code>+09:00</code></td><td>MY-4 A</td></tr>
 <tr><td><code>@@lower_case_table_names</code></td><td><code>0</code></td><td>MY-14 A</td></tr>
 <tr><td><code>@@event_scheduler</code></td><td><code>ON</code></td><td>MY-12 A</td></tr>
+<tr><td><code>@@binlog_expire_logs_seconds</code></td><td><code>2592000</code> (30일)</td><td>배치 BT-28 A (백업 30일과 같게)</td></tr>
 <tr><td><code>NOW()</code></td><td>지금 한국 시각</td><td>—</td></tr>
 </table>
 
@@ -159,7 +160,7 @@ docker compose logs --tail 50 mysql  <span class="c"># 마지막 50줄</span></p
 <colgroup><col style="width:28%"><col style="width:72%"></colgroup>
 <tr><th>파일</th><th>내용</th></tr>
 <tr><td><code>compose.yaml</code></td><td>MySQL 8.4 서비스 <code>shop-mysql</code>, 볼륨 <code>mysql-data</code>, 포트 <code>127.0.0.1:3306</code>, 헬스체크, 설정 파일 연결</td></tr>
-<tr><td><code>db/conf/my.cnf</code></td><td>서버 설정: 문자셋·정렬, 시간대, 대소문자, Event Scheduler, <code>sql_mode</code>(엄격 모드), 클라이언트 문자셋</td></tr>
+<tr><td><code>db/conf/my.cnf</code></td><td>서버 설정: 문자셋·정렬, 시간대, 대소문자, Event Scheduler, <code>sql_mode</code>(엄격 모드), binlog 보관 30일, 클라이언트 문자셋</td></tr>
 <tr><td><code>.env.example</code></td><td>접속 정보 예시 (커밋함)</td></tr>
 <tr><td><code>.env</code></td><td>실제 접속 정보 (커밋하지 않음)</td></tr>
 </table></div>
