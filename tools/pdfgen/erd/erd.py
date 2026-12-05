@@ -29,6 +29,8 @@ _spec = importlib.util.spec_from_file_location('erd_sys', os.path.join(HERE, '..
 SYSD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(SYSD)
 _spec = importlib.util.spec_from_file_location('erd_bat', os.path.join(HERE, '..', 'bat', 'erd_bat.py'))  # 배치 (2026-12-05 BT-1~BT-24)
 BATD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(BATD)
+_spec = importlib.util.spec_from_file_location('erd_ntf', os.path.join(HERE, '..', 'ntf', 'erd_ntf.py'))  # 알림 (2026-12-05 NT-1~NT-28)
+NTFD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(NTFD)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -315,6 +317,7 @@ def drawio():
             + diagram('adm-summary', '관리자 (ADM) 관계 요약', ADMD.summary_cells(), 1700, 1000)
             + diagram('sys-summary', '시스템 (SYS) 관계 요약', SYSD.summary_cells(), 1800, 900)
             + diagram('bat-summary', '배치 (BAT) 관계 요약', BATD.summary_cells(), 1100, 600)
+            + diagram('ntf-summary', '알림 (NTF) 관계 요약', NTFD.summary_cells(), 1100, 650)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -342,11 +345,13 @@ if __name__ == '__main__':
     open(p10, 'w', encoding='utf-8').write(CMMD.mmd_summary())
     p11 = os.path.join(ROOT, 'docs', 'mmd', '관리자_ADM_관계요약.mmd')
     open(p11, 'w', encoding='utf-8').write(ADMD.mmd_summary())
-    p12 = os.path.join(ROOT, 'docs', 'mmd', '배치_BAT_관계요약.mmd')
-    open(p12, 'w', encoding='utf-8').write(BATD.mmd_summary())
     p11s = os.path.join(ROOT, 'docs', 'mmd', '시스템_SYS_관계요약.mmd')
     open(p11s, 'w', encoding='utf-8').write(SYSD.mmd_summary())
-    print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p12); print(p2)
+    p12 = os.path.join(ROOT, 'docs', 'mmd', '배치_BAT_관계요약.mmd')
+    open(p12, 'w', encoding='utf-8').write(BATD.mmd_summary())
+    p13 = os.path.join(ROOT, 'docs', 'mmd', '알림_NTF_관계요약.mmd')
+    open(p13, 'w', encoding='utf-8').write(NTFD.mmd_summary())
+    print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
     print(f'결제: 테이블 {len(PAY.BY)}개, 관계 {len(PAY.RELS)}개, FK 미정 참조 {len(PAY.REF)}개, 다른 도메인 {len(PAY.EXT)}개')

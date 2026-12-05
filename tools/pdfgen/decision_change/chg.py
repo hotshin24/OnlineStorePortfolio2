@@ -328,3 +328,25 @@ for no, (title, rows) in SY.items():
     css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
     open(os.path.join(OUT, f'chgY{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (시스템)</title><style>{css}</style></head><body>{h}</body></html>')
 print('ok Y')
+# 알림 도메인 변경 안내 (2026-12-05 알림 컬럼 검토 NT-1~NT-28). 원본(2cb6480)을 pdf2txt로 풀어 "결정 당시"를 옮겼다.
+# 13번은 그전 변경 안내가 없어 이 쪽(chgN13.html)을 원본 앞에 붙인다.
+SN = {
+ '13': ('외부 업체', [
+   ('13-4 (알림 발송 이력, 파티션)', 'A. 채널 통합 이력 1개: 발송 채널 코드, 템플릿 코드, 대상 회원, 결과, 대체 발송 여부. 월 단위 파티션', '[변경] 채널 통합 1개는 그대로이고 월 파티션은 두지 않는다. 대체 발송 자기 FK, 업체·템플릿·대상 FK와 중복 방지 UK를 유지하고, 보관 기한이 지난 행은 일 정리 작업이 나눠서 DELETE한다(MySQL 파티션 테이블은 FK를 걸 수도 받을 수도 없음).', 'NT-3 B, MY-7 A, NT-23 A'),
+   ('13-4 (한 행의 단위·대체 발송)', 'A 방식의 항목 "대체 발송 여부"', '[보완] 채널 시도 1번이 1행이다. 대체 발송은 같은 발송 키에 시도 순번을 올린 새 행이고, 원래 발송을 자기 FK로 가리킨다. 발송 테이블의 대기 행이 대기열을 겸한다.', 'NT-1 A, NT-2 A, NT-6 A'),
+   ('13-4 (템플릿 코드)', 'A 방식의 항목 "템플릿 코드"', '[변경] 알림 종류는 공통코드 그룹 `NOTIFICATION_TYPE`, 템플릿은 알림 종류 × 채널 × 버전 1행인 템플릿 테이블 `NTF_TEMPLATE`이고 발송 행은 템플릿 행을 복합 FK로 가리킨다.', 'NT-9 A, NT-10 A'),
+   ('13-4 (수신처 저장)', '수신 번호·이메일 원문은 넣지 않고 회원 ID와 마스킹 값만 저장한다', '[변경] 대상 유형 코드 + 회원·주문·관리자 FK 중 하나(CHECK)와 정규화한 수신처 HMAC-SHA256 해시·키 버전을 둔다. 원문과 마스킹 값은 두지 않는다. 비회원 주문자·선물 받는 사람·관리자도 같은 테이블로 보낸다.', 'NT-13 A, NT-17 A'),
+   ('아직 정하지 않은 것 (발송 이력 테이블 이름)', '발송 이력 테이블 이름 (접두어는 발송 이력 NTF로 확정)', '[보완] 알림 발송 `NTF_SEND`(PK `NOTIFICATION_SEND_ID`), 알림 템플릿 `NTF_TEMPLATE`(이름 후보). 대기 행도 담아 "이력"을 이름에서 뺐다.', 'NT-26 B'),
+ ]),
+}
+for no, (title, rows) in SN.items():
+    h = f'<h1>선행 결정 {int(no)}. {il(title)} — 변경 안내 (알림 도메인)</h1>'
+    h += '<div class="meta">2026-12-05 알림 컬럼 검토(NT-1~NT-28) 결정 반영 · 다음 쪽부터는 결정 당시 기록 그대로다 · 상세는 <code>docs/pdf/테이블_컬럼/알림/알림_컬럼검토_결정.pdf</code></div>'
+    h += '<div class="box">이 결정의 아래 항목은 알림 컬럼 검토(NT-1~NT-28)에서 사용자가 골라 바뀌거나 보완됐다. 다음 쪽부터의 기록과 다르면 이 쪽이 우선한다.</div>'
+    h += '<table><tr><th>항목</th><th>결정 당시</th><th>변경 후</th><th>알림 컬럼 검토 결정</th></tr>'
+    for a, bfr, aft, l in rows:
+        h += f'<tr><td class="d">{il(a)}</td><td>{il(bfr)}</td><td class="chosen-cell">{il(aft)}</td><td>{il(l)}</td></tr>'
+    h += '</table>'
+    css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
+    open(os.path.join(OUT, f'chgN{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (알림)</title><style>{css}</style></head><body>{h}</body></html>')
+print('ok N')

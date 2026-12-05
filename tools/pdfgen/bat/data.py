@@ -242,7 +242,7 @@ CONFIRM = [
  ('파기 기록 보관 기간', '개인정보 파기·파티션 정리 작업의 실행 이력을 60개월 두는 것은 법령 근거를 확인하지 않은 제안값이다 (BT-23 A [확인 필요: 법무]).', '`RUN_RETENTION_MONTH_CNT`'),
  ('정책값', '연속 실패 알림 기준 횟수, 빠진 실행 감시 여유, 재알림 간격은 값을 정하지 않았다 (질문의 3회·60분은 예시). 출시 전에 정한다 (CM-26 A).', '`BATCH_POLICY`'),
  ('1차 작업 목록', '정책명세 부록의 작업 코드·주기·기대 간격·한도 시간은 넘김 사항에서 모은 제안이다 (BT-12 A). 작업 행은 Flyway 시드로 넣으므로 구현 때 코드와 함께 확정한다. 차수 판단(1차 작업인지)도 Claude 판단이라 고칠 수 있다.', '`BAT_JOB` 시드'),
- ('알림 넘김', '감시 결과는 알림(NTF)으로 담당 관리자에게 보낸다 (BT-16 A). 알림 채널·템플릿·발송 이력은 NTF 설계 때 정한다.', 'NTF 도메인'),
+ ('알림 넘김', '감시 결과는 알림(NTF)으로 담당 관리자에게 보낸다 (BT-16 A). 알림 설계(NT-1~NT-28)에서 알림 종류 `BAT_MONITOR_ALERT`로 정했고, 알림 작업 4개(`NTF_SEND`, `NTF_RESULT_INQUIRY`, `NTF_APPLY_RETRY`, `NTF_PURGE`)를 이 목록에 더했다 (NT-28 A). 대체 채널·템플릿 문구는 알림 정책명세 부록.', 'NTF 도메인'),
  ('공통 프로시저', '이벤트용 공통 프로시저 3개(`BAT_RUN_START`, `BAT_RUN_PROGRESS`, `BAT_RUN_END`)와 오류 핸들러 SQL은 구현 단계 DDL 작업에서 만든다 (BT-18 A, BT-24 A).', '구현 단계'),
 ]
 
@@ -289,5 +289,9 @@ JOBS = [
  ('ADM_INACTIVE_LOCK', '관리자 장기 미사용 잠금', 'ADM', _M, '매일 03:00', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-6 A'),
  ('ADM_RETENTION_PURGE', '관리자 세션·부여 행·권한 이력 정리', 'ADM', _D, '매일 04:40', 1440, 10, 5, 'Y', 0, None, None, '관리자 AD-11 A, AD-14 A, AD-15 A, AD-20 A'),
  ('ADM_RETIRED_PII_PURGE', '퇴사 관리자 연락처 파기', 'ADM', _D, '매일 03:35', 1440, 10, 5, 'Y', 0, None, 60, '관리자 AD-7 A'),
+ ('NTF_SEND', '알림 발송', 'NTF', _M, '10초마다', 1, 3, 2, 'N', 0, None, None, '알림 NT-2 A, NT-14 A, NT-20 A, NT-22 A, NT-28 A'),
+ ('NTF_RESULT_INQUIRY', '알림 결과 조회', 'NTF', _M, '5분마다', 5, 5, 3, 'N', 0, None, None, '알림 NT-18 A, NT-28 A'),
+ ('NTF_APPLY_RETRY', '알림 결과 업무 반영 다시 처리', 'NTF', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '알림 NT-19 A, NT-28 A'),
+ ('NTF_PURGE', '알림 발송 보관 기한 정리', 'NTF', _D, '매일 04:50', 1440, 60, 10, 'Y', 0, None, 60, '알림 NT-23 A, NT-3 B, NT-28 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)

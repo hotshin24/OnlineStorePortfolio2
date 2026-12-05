@@ -2048,3 +2048,134 @@ SCENARIO.append('배치 (BAT): 작업 시드는 정책명세 부록 1차 작업 
                 '4 = 12-01 파티션 관리 일부 실패(한 테이블 실패), 5 = 관리자 장기 미사용 잠금(관리자 15 잠금 행과 같은 시각), 6~9 = PG 대사가 PG 점검으로 실패하고 자동 재시도 2번(차수 2·3)도 실패해 감시가 연속 실패를 알린 뒤 관리자 7이 재실행(차수 4) 성공, '
                 '10·11 = 상품 매일 검증이 05:12 뒤 진행이 멈춰 감시가 중단 처리하고 관리자 3이 재실행, 12 = 결제 만료 일부 실패(2건 잠금 대기), 13 = 사용 중지한 서면 재발송의 건너뜀, '
                 '14 = 개인정보 파기 이벤트가 GET_LOCK을 못 잡은 건너뜀, 15 = 결제 만료 실행 중(작업 행 잠금 보유). 작업 행 중 서면 재발송은 사용 중지, 결제 만료는 잠금 보유, 상품 매일 검증·PG 대사는 마지막 알림이 있다.')
+
+# ============================================================ 알림 (NTF, 2026-12-06 알림 NT-1~NT-28 반영, NT-28 A)
+# 템플릿 14행: 알림 종류 × 채널 × 버전. 계약 서면 알림톡은 v1·v2가 끝나고 v3을 쓴다(주문 서면 양식 버전 v3과 같음).
+# 광고 수신 동의 처리 결과 알림톡은 v2가 카카오 검수에서 반려되고 v3을 검수 중이다(v1 사용 중).
+def _tpl(i, typ, ch, ver, status='APPROVED', start=None, end=None, vendor_cd=None, title=None, body='', **kw):
+    r = dict(NOTIFICATION_TEMPLATE_ID=i, NOTIFICATION_TYPE_CD=typ, NOTIFICATION_CHANNEL_CD=ch, TEMPLATE_VERSION_NO=ver,
+             TEMPLATE_APPROVAL_STATUS_CD=status, USE_START_AT=start, USE_END_AT=end,
+             EXTERNAL_VENDOR_ID=(5 if vendor_cd else None), VENDOR_TEMPLATE_CD=vendor_cd, TITLE_CN=title, BODY_CN=body,
+             REVIEW_REQUESTED_AT=None, APPROVED_AT=None, REJECT_REASON_CN=None, VARIABLE_KEY_JSON=None, BUTTON_JSON=None,
+             CHANGE_REASON_CN=None, WRITTEN_BY_ADMIN_USER_ID=None, APPROVED_BY_ADMIN_USER_ID=None,
+             CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-09-01 09:00:00')
+    if status == 'APPROVED':
+        r['APPROVED_AT'] = kw.pop('approved', (start or '2026-09-01 09:00:00'))
+    r.update(kw); return r
+
+_BTN = '[{"name":"주문 상세 보기","type":"WL","url":"https://www.example-mall.com/order/#{주문번호}"}]'
+R['NTF_TEMPLATE'] = [
+ _tpl(1, 'ORD_ORDER_RECEIPT', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='ord_receipt_v1',
+      body='[예시몰] 주문이 접수되었습니다.\n주문번호: #{주문번호}\n상품: #{상품명}\n결제 금액: #{결제금액}원', BUTTON_JSON=_BTN,
+      VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false},{"key":"상품명","pii":false},{"key":"결제금액","pii":false}]'),
+ _tpl(2, 'ORD_CONTRACT_DOCUMENT', 'ALIMTALK', 1, start='2026-09-01 09:00:00', end='2026-10-01 00:00:00', vendor_cd='ord_contract_v1',
+      body='[예시몰] 주문 계약 내용을 알려 드립니다. (v1)', BUTTON_JSON=_BTN),
+ _tpl(3, 'ORD_CONTRACT_DOCUMENT', 'ALIMTALK', 2, start='2026-10-01 00:00:00', end='2026-11-01 00:00:00', vendor_cd='ord_contract_v2',
+      body='[예시몰] 주문 계약 내용을 알려 드립니다. (v2)', BUTTON_JSON=_BTN, CHANGE_REASON_CN='배송비 문장 수정',
+      REVIEW_REQUESTED_AT='2026-09-24 10:00:00', approved='2026-09-26 15:00:00', WRITTEN_BY_ADMIN_USER_ID=3, APPROVED_BY_ADMIN_USER_ID=1,
+      CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-09-24 09:40:00'),
+ _tpl(4, 'ORD_CONTRACT_DOCUMENT', 'ALIMTALK', 3, start='2026-11-01 00:00:00', vendor_cd='ord_contract_v3',
+      body='[예시몰] 주문 계약 내용을 알려 드립니다.\n주문번호: #{주문번호}\n청약 철회는 상품을 받은 날부터 7일 안에 할 수 있습니다.', BUTTON_JSON=_BTN,
+      CHANGE_REASON_CN='청약 철회 기한 문장 추가', REVIEW_REQUESTED_AT='2026-10-24 10:00:00', approved='2026-10-28 14:00:00',
+      WRITTEN_BY_ADMIN_USER_ID=3, APPROVED_BY_ADMIN_USER_ID=1, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-10-24 09:30:00'),
+ _tpl(5, 'ORD_SUPPLY_DIFFICULTY', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='ord_supply_v1',
+      body='[예시몰] 주문하신 #{상품명} #{수량}개를 공급하기 어려워 취소하고 환불해 드립니다.', BUTTON_JSON=_BTN),
+ _tpl(6, 'ORD_SUPPLY_DIFFICULTY', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_supply_v1', title='[예시몰] 공급 곤란 안내',
+      body='주문하신 #{상품명} #{수량}개를 공급하기 어려워 취소하고 환불해 드립니다. 주문번호 #{주문번호}'),
+ _tpl(7, 'DLV_SHIPPED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_shipped_v1',
+      body='[예시몰] 상품이 출고되었습니다.\n운송장 번호: #{운송장번호}', BUTTON_JSON=_BTN),
+ _tpl(8, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_out_v1', body='[예시몰] 오늘 배송될 예정입니다.'),
+ _tpl(9, 'DLV_DELAYED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_delay_v1', body='[예시몰] 배송이 늦어지고 있습니다. 새 예정일: #{예정일}'),
+ _tpl(10, 'BAT_MONITOR_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[배치 감시] #{작업코드} #{사유}',
+      body='<p>#{작업코드} 작업: #{사유}. 마지막 실행 #{실행번호}</p>'),
+ _tpl(11, 'SYS_VERIFICATION_CODE', 'SMS', 1, start='2026-09-01 09:00:00', vendor_cd='sms_otp_v1', body='[예시몰] 인증번호 #{인증번호}',
+      VARIABLE_KEY_JSON='[{"key":"인증번호","pii":true,"source":"SYS_VERIFICATION_CODE"}]'),
+ _tpl(12, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='mbr_ad_consent_v1',
+      body='[예시몰] #{처리일자}에 #{채널} 광고 수신 #{동의여부} 처리되었습니다.'),
+ _tpl(13, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 2, status='REJECTED', body='[예시몰] 광고 수신 처리 결과와 이번 주 할인 상품을 안내합니다.',
+      REVIEW_REQUESTED_AT='2026-11-20 10:00:00', REJECT_REASON_CN='광고성 문구 포함 (카카오 검수 반려)', CHANGE_REASON_CN='할인 안내 문장 추가',
+      WRITTEN_BY_ADMIN_USER_ID=3, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-11-20 09:30:00'),
+ _tpl(14, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 3, status='IN_REVIEW', body='[예시몰] #{처리일자}에 #{채널} 광고 수신 #{동의여부} 처리되었습니다. 설정은 마이페이지에서 바꿀 수 있습니다.',
+      REVIEW_REQUESTED_AT='2026-11-25 10:00:00', CHANGE_REASON_CN='반려 문구 제거, 설정 변경 안내 추가',
+      WRITTEN_BY_ADMIN_USER_ID=3, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-11-25 09:50:00'),
+]
+
+# 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).
+def _plus_months(ts, n):
+    y, m = int(ts[:4]), int(ts[5:7]) + n
+    y += (m - 1) // 12; m = (m - 1) % 12 + 1
+    return f'{y:04d}-{m:02d}{ts[7:]}'
+
+def _ns(i, key, sn, typ, ch, tpl, status, rtype, ref, *, member=None, order=None, admin=None, rhash=None, prio=5,
+        sent=None, result=None, apply=None, **kw):
+    legal = typ in ('ORD_ORDER_RECEIPT', 'ORD_CONTRACT_DOCUMENT', 'ORD_SUPPLY_DIFFICULTY', 'MBR_AD_CONSENT_RESULT')
+    r = dict(NOTIFICATION_SEND_ID=i, SEND_KEY_VAL=key, SEND_ATTEMPT_SN=sn, NOTIFICATION_TYPE_CD=typ, NOTIFICATION_CHANNEL_CD=ch,
+             NOTIFICATION_TEMPLATE_ID=tpl, NOTIFICATION_SEND_STATUS_CD=status, STATUS_CHANGED_AT=result or sent or kw.get('CREATED_AT'),
+             SCHEDULED_SEND_AT=kw.get('CREATED_AT'), SENT_AT=sent, RESULT_AT=result, SUPPRESS_REASON_CD=None, FAILURE_REASON_CD=None,
+             RECIPIENT_TYPE_CD=rtype, MEMBER_ID=member, ORDER_ID=order, ADMIN_USER_ID=admin,
+             RECIPIENT_HASH=H(rhash) if rhash else None, RECIPIENT_HASH_KEY_VER=1 if rhash else None, DEVICE_SESSION_ID=None,
+             ADVERTISING_YN='N', CONSENT_JUDGED_AT=None, ADVERTISING_CONSENT_ID=None, NIGHT_ADVERTISING_CONSENT_ID=None,
+             TEMPLATE_VARIABLE_JSON=None, CONTENT_HASH=(f'SHA256(본문 {i})' if sent else None),
+             FALLBACK_OF_NOTIFICATION_SEND_ID=None, VENDOR_AUTO_FALLBACK_YN='N',
+             EXTERNAL_VENDOR_ID=((6 if ch == 'EMAIL' else 5) if sent else None), VENDOR_REQUEST_NO=None, VENDOR_RESULT_CD=None,
+             VENDOR_RESULT_MESSAGE_CN=None, SEND_PRIORITY_NO=prio, LOCK_EXPIRES_AT=None, LOCK_OWNER_INSTANCE_NM=None, RETRY_CNT=0,
+             BUSINESS_REF_TYPE_CD=ref[0] if ref else None, BUSINESS_REF_ID=ref[1] if ref else None,
+             BUSINESS_APPLY_REQUIRED_YN='Y' if apply is not None else 'N', BUSINESS_APPLIED_AT=apply or None,  # apply='' = 반영 대상이지만 아직 반영 전
+             RETAIN_UNTIL_AT=_plus_months(result, 60 if legal else 12) if result else None,
+             CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='NTF_SEND')
+    if sent:
+        r['VENDOR_REQUEST_NO'] = 'MSG' + sent[:10].replace('-', '') + f'{i:06d}A1'
+    r.update(kw)
+    if r['SCHEDULED_SEND_AT'] is None: r['SCHEDULED_SEND_AT'] = r['CREATED_AT']
+    if r['STATUS_CHANGED_AT'] is None: r['STATUS_CHANGED_AT'] = r['CREATED_AT']
+    return r
+
+_M1 = '01023456789'
+R['NTF_SEND'] = [
+ # 1·2 주문 1: 청약 수신 확인과 계약 서면을 알림톡으로 보내 14:04:20에 도달, 같은 트랜잭션에서 주문 상세 통지·서면 교부 일시를 채움 (NT-19 A)
+ _ns(1, 'ORD_ORDER_RECEIPT:1', 1, 'ORD_ORDER_RECEIPT', 'ALIMTALK', 1, 'DELIVERED', 'MEMBER', ('ORD_ORDER', 1), member=1, rhash=_M1, prio=2,
+     sent='2026-11-10 14:04:10', result='2026-11-10 14:04:20', apply='2026-11-10 14:04:20', CREATED_AT='2026-11-10 14:00:05',
+     TEMPLATE_VARIABLE_JSON='{"주문번호":"20261110-K7Q2MA","상품명":"울 블렌드 코트 외 1건","결제금액":"483000"}', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
+ _ns(2, 'ORD_CONTRACT_DOCUMENT:1', 1, 'ORD_CONTRACT_DOCUMENT', 'ALIMTALK', 4, 'DELIVERED', 'MEMBER', ('ORD_ORDER', 1), member=1, rhash=_M1, prio=2,
+     sent='2026-11-10 14:04:11', result='2026-11-10 14:04:20', apply='2026-11-10 14:04:20', CREATED_AT='2026-11-10 14:00:05',
+     TEMPLATE_VARIABLE_JSON='{"주문번호":"20261110-K7Q2MA"}', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
+ # 3·4 주문 5 주문 상품 6 검수 양품 부족 결품 1장(재고 IC-487 A, 통지 차수 1): 알림톡이 카카오톡 미사용으로 실패 → 같은 발송 키 시도 2로 LMS 대체 발송, 15:01:00 도달이 공급 곤란 통지 일시 (OC-324 A, NT-6 A, NT-20 A)
+ _ns(3, 'ORD_SUPPLY_DIFFICULTY:6:1', 1, 'ORD_SUPPLY_DIFFICULTY', 'ALIMTALK', 5, 'FAILED', 'MEMBER', ('ORD_ORDER_ITEM', 6), member=1, rhash=_M1, prio=2,
+     sent='2026-11-28 15:00:40', result='2026-11-28 15:00:50', CREATED_AT='2026-11-28 15:00:30', FAILURE_REASON_CD='CHANNEL_UNAVAILABLE',
+     TEMPLATE_VARIABLE_JSON='{"주문번호":"20261127-H4T8VN","상품명":"울 블렌드 코트 블랙 M","수량":"1"}', VENDOR_RESULT_CD='3015', VENDOR_RESULT_MESSAGE_CN='카카오톡 미사용 사용자'),
+ _ns(4, 'ORD_SUPPLY_DIFFICULTY:6:1', 2, 'ORD_SUPPLY_DIFFICULTY', 'LMS', 6, 'DELIVERED', 'MEMBER', ('ORD_ORDER_ITEM', 6), member=1, rhash=_M1, prio=2,
+     sent='2026-11-28 15:00:55', result='2026-11-28 15:01:00', apply='2026-11-28 15:01:00', CREATED_AT='2026-11-28 15:00:50', FALLBACK_OF_NOTIFICATION_SEND_ID=3,
+     TEMPLATE_VARIABLE_JSON='{"주문번호":"20261127-H4T8VN","상품명":"울 블렌드 코트 블랙 M","수량":"1"}', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
+ # 5 비회원 주문 2: 주문자에게 청약 수신 확인 (연락처는 주문 사본 암호문에서 읽음, NT-13 A)
+ _ns(5, 'ORD_ORDER_RECEIPT:2', 1, 'ORD_ORDER_RECEIPT', 'ALIMTALK', 1, 'DELIVERED', 'GUEST_ORDERER', ('ORD_ORDER', 2), order=2, rhash='01030307070', prio=2,
+     sent='2026-11-12 10:00:05', result='2026-11-12 10:00:10', apply='2026-11-12 10:00:10', CREATED_AT='2026-11-12 10:00:01',
+     TEMPLATE_VARIABLE_JSON='{"주문번호":"20261112-P3X8RT","상품명":"캐시미어 라운드 니트","결제금액":"109000"}', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
+ # 6 출고 1 출고 안내 (업무 반영 대상 아님)
+ _ns(6, 'DLV_SHIPPED:1', 1, 'DLV_SHIPPED', 'ALIMTALK', 7, 'DELIVERED', 'MEMBER', ('DLV_SHIPMENT', 1), member=1, rhash=_M1,
+     sent='2026-11-11 17:20:20', result='2026-11-11 17:20:31', CREATED_AT='2026-11-11 17:20:05',
+     TEMPLATE_VARIABLE_JSON='{"운송장번호":"561234567801"}', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
+ # 7 출고 2 지연 안내: 발송 직전 다시 보니 배송 출발로 지연 사유가 풀려 보내지 않음 (NT-15 A)
+ _ns(7, 'DLV_DELAYED:2:1', 1, 'DLV_DELAYED', 'ALIMTALK', 9, 'SUPPRESSED', 'GUEST_ORDERER', ('DLV_SHIPMENT', 2), order=2, rhash='01030307070', prio=4,
+     result='2026-11-14 09:00:02', CREATED_AT='2026-11-14 08:50:00', SCHEDULED_SEND_AT='2026-11-14 09:00:00', SUPPRESS_REASON_CD='BUSINESS_CONDITION_GONE'),
+ # 8 출고 2 운송장 2 배송 출발 안내: 발송 배치가 잡아 발송 중 (잠금 만료·인스턴스, NT-22 A)
+ _ns(8, 'DLV_OUT_FOR_DELIVERY:2', 1, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 8, 'SENDING', 'GUEST_ORDERER', ('DLV_WAYBILL', 2), order=2, rhash='01030307070',
+     CREATED_AT='2026-11-14 08:59:50', STATUS_CHANGED_AT='2026-11-14 09:00:03', LOCK_EXPIRES_AT='2026-11-14 09:05:03', LOCK_OWNER_INSTANCE_NM='app-batch-1'),
+ # 9 배치 감시: PG 대사 연속 실패를 담당 관리자 7에게 이메일 (배치 실행 8, 작업 행 마지막 알림 시각과 같음, BT-16 A, NT-17 A). 이메일은 접수가 결과
+ _ns(9, 'BAT_MONITOR_ALERT:20:CONSECUTIVE_FAILURE:202612040420:7', 1, 'BAT_MONITOR_ALERT', 'EMAIL', 10, 'ACCEPTED', 'ADMIN', ('BAT_JOB', 20), admin=7, rhash='hn.kim@example-mall.com', prio=3,
+     sent='2026-12-04 04:20:05', result='2026-12-04 04:20:06', CREATED_AT='2026-12-04 04:20:05',
+     TEMPLATE_VARIABLE_JSON='{"작업코드":"PAY_RECON","사유":"연속 실패 3회","실행번호":"8"}'),
+ # 10 관리자 7 로그인 2차 인증번호 문자 (변수의 인증번호는 넣지 않고 인증번호 행에서 읽음, NT-11 A)
+ _ns(10, 'SYS_VERIFICATION_CODE:1', 1, 'SYS_VERIFICATION_CODE', 'SMS', 11, 'DELIVERED', 'ADMIN', ('SYS_VERIFICATION_CODE', 1), admin=7, rhash='01090000007', prio=1,
+     sent='2026-12-04 09:29:01', result='2026-12-04 09:29:04', CREATED_AT='2026-12-04 09:29:00', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
+ # 11 회원 2 광고 문자 수신 동의 처리 결과 통지: 업체 일시 오류로 같은 채널 재시도 대기 (재시도 1회, 다음 예정 10:05, NT-22 A)
+ _ns(11, 'MBR_AD_CONSENT_RESULT:2:20261205095958', 1, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 12, 'PENDING', 'MEMBER', ('MBR_CONSENT', 17), member=2, rhash='01098765432', prio=4, apply='',
+     sent='2026-12-05 10:00:01', CREATED_AT='2026-12-05 09:59:58', SCHEDULED_SEND_AT='2026-12-05 10:05:01', STATUS_CHANGED_AT='2026-12-05 10:00:03',
+     RETRY_CNT=1, FAILURE_REASON_CD='TEMPORARY_ERROR', VENDOR_RESULT_CD='9999', VENDOR_RESULT_MESSAGE_CN='일시적인 시스템 오류',
+     TEMPLATE_VARIABLE_JSON='{"처리일자":"2026-12-05","채널":"문자","동의여부":"동의"}'),
+]
+
+SCENARIO.append('알림 (NTF): 템플릿 1~14 = 알림 종류 × 채널 × 버전(계약 서면 알림톡 v1·v2 종료, v3 사용 중 = 주문 서면 양식 버전 v3, 광고 수신 처리 결과 v2 카카오 반려·v3 검수 중). '
+                '발송 1·2 = 주문 1 청약 수신 확인·계약 서면 알림톡 도달(주문 상세 통지·교부 일시와 같은 시각, 업무 반영), 3·4 = 주문 5 주문 상품 6 검수 양품 부족 결품(재고 IC-487 A) 공급 곤란 통지가 알림톡 카카오톡 미사용으로 실패하고 '
+                '같은 발송 키 시도 2의 LMS로 대체해 15:01:00 도달(주문 상품 공급 곤란 통지 일시), 5 = 비회원 주문 2 청약 수신 확인, 6 = 출고 1 출고 안내, 7 = 출고 2 지연 안내를 발송 직전 판단으로 보내지 않음, '
+                '8 = 출고 2 배송 출발 안내 발송 중(잠금), 9 = 배치 실행 8 PG 대사 연속 실패 감시 이메일(관리자 7, 이메일은 접수가 결과), 10 = 관리자 7 로그인 인증번호 문자, '
+                '11 = 회원 2 광고 문자 동의 처리 결과 통지가 업체 일시 오류로 같은 채널 재시도 대기. 업체 ID 5(문자·알림톡)·6(이메일)과 인증번호 행 1은 시스템 테스트 데이터가 없어 값만 둔다.')
