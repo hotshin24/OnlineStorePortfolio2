@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(H, '..', 'inv'))
 from decision import CSS, EXTRA_CSS, il, one
 
 DAY = '2026-12-05'
-DAYS = {n: '2026-12-06' for n in ('IM-16', 'IM-17', 'IM-18', 'IM-19', 'IM-20', 'IM-21', 'IM-22', 'IM-23', 'IM-24', 'IM-25', 'IM-26', 'IM-27', 'IM-28', 'IM-29', 'IM-30', 'IM-31')}
+DAYS = {n: '2026-12-06' for n in ('IM-16', 'IM-17', 'IM-18', 'IM-19', 'IM-20', 'IM-21', 'IM-22', 'IM-23', 'IM-24', 'IM-25', 'IM-26', 'IM-27', 'IM-28', 'IM-29', 'IM-30', 'IM-31', 'IM-32', 'IM-33', 'IM-34', 'IM-35', 'IM-36', 'IM-37')}
 CHANGED = {}
 
 

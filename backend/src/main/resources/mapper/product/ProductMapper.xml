@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.mapper.ProductMapper">
+
+    <!-- 고객에게 보이는 스타일 (IM-33 A). 판매 등록 단계(STYLE_STAGE_CD), 판매 준비·판매 중(중지·단종 제외),
+         공개 시작 배치가 커밋됨(FIRST_DISPLAYED_AT, PC-304 A), 공개 일정 도래(NULL이면 판매 시작, PC-43 A), 채널 노출 (35 A) -->
+    <sql id="visibleStyle">
+        s.STYLE_STAGE_CD = 'SALES_REGISTRATION'
+        AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE')
+        AND s.FIRST_DISPLAYED_AT IS NOT NULL
+        AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now}
+        <choose>
+            <when test="channel == 'PC'">AND s.PC_EXPOSURE_YN = 'Y'</when>
+            <when test="channel == 'MOBILE_WEB'">AND s.MOBILE_WEB_EXPOSURE_YN = 'Y'</when>
+            <otherwise>AND s.APP_EXPOSURE_YN = 'Y'</otherwise>
+        </choose>
+    </sql>
+
+    <!-- 보이는 컬러: 승인(PC-135 A), 공개 사용(DISPLAY_YN, PC-127 A), 최초 공개 커밋(PC-304 A), 공개 일정 컬러 → 스타일, 내리는 시각 전 -->
+    <sql id="visibleColor">
+        c.FIRST_APPROVED_AT IS NOT NULL
+        AND c.DISPLAY_YN = 'Y'
+        AND c.FIRST_DISPLAYED_AT IS NOT NULL
+        AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now}
+        AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT &gt; #{now})
+    </sql>
+
+    <!-- 쇼핑몰에 놓는 미디어: 배치 유형 있음(NULL은 광고·SNS 전용, PC-167 A), 검수 통과(PC-172 A), 삭제·사용 중지 아님, 사용 허용 기간 안(PC-174 A) -->
+    <sql id="visibleMedia">
+        m.MEDIA_TYPE_CD IS NOT NULL
+        AND m.FILE_REVIEW_STATUS_CD = 'PASSED'
+        AND m.DELETED_AT IS NULL
+        AND m.USAGE_STOPPED_AT IS NULL
+        AND (m.USAGE_ALLOWED_FROM_AT IS NULL OR m.USAGE_ALLOWED_FROM_AT &lt;= #{now})
+        AND (m.USAGE_ALLOWED_UNTIL_AT IS NULL OR m.USAGE_ALLOWED_UNTIL_AT &gt; #{now})
+    </sql>
+
+    <!-- 목록 카드 정렬 값의 판매가: 컬러 중 최저가 캐시, 없으면 스타일 판매가 (IM-34 A, PC-76 A) -->
+    <sql id="cardPrice">COALESCE(s.LOWEST_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT)</sql>
+
+    <!-- 목록: 관리 분류 경로(`TOP` 또는 `TOP/KNIT`)와 그 아래, 커서(키셋) 방식 (IM-35 B). limit은 한 개 더 읽어 다음 페이지 여부를 안다 -->
+    <select id="findCards" resultType="com.shop.product.domain.ProductCard">
+        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, s.LIST_PRICE_AMT,
+               <include refid="cardPrice"/> AS SALE_PRICE_AMT,
+               COALESCE(s.LOWEST_PRICE_DISCOUNT_RT, s.CURRENT_DISCOUNT_RT) AS DISCOUNT_RT,
+               s.FIRST_DISPLAYED_AT,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
+                   AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+                 ORDER BY m.STYLE_COLOR_ID IS NOT NULL, m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL
+          FROM PRD_STYLE s
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+         WHERE <include refid="visibleStyle"/>
+        <if test="categoryPath != null">
+           AND (cat.CATEGORY_PATH_KEY_VAL = #{categoryPath} OR cat.CATEGORY_PATH_KEY_VAL LIKE CONCAT(#{categoryPath}, '/%'))
+        </if>
+        <choose>
+            <when test="sort == 'PRICE_ASC'">
+                <if test="afterId != null">
+                    AND (<include refid="cardPrice"/> &gt; #{afterPrice} OR (<include refid="cardPrice"/> = #{afterPrice} AND s.STYLE_ID &gt; #{afterId}))
+                </if>
+                ORDER BY <include refid="cardPrice"/>, s.STYLE_ID
+            </when>
+            <otherwise>
+                <if test="afterId != null">
+                    AND (s.FIRST_DISPLAYED_AT &lt; #{afterTime} OR (s.FIRST_DISPLAYED_AT = #{afterTime} AND s.STYLE_ID &lt; #{afterId}))
+                </if>
+                ORDER BY s.FIRST_DISPLAYED_AT DESC, s.STYLE_ID DESC
+            </otherwise>
+        </choose>
+         LIMIT #{limit}
+    </select>
+
+    <!-- 카드의 컬러칩: 컬러칩 이미지 → 스타일별 HEX → 컬러 마스터 HEX 순 (PC-134 A) -->
+    <select id="findColorChips" resultType="com.shop.product.domain.ProductCard$ColorChip">
+        SELECT c.STYLE_ID, c.STYLE_COLOR_ID, c.COLOR_DISPLAY_NM,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
+               COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL
+          FROM PRD_STYLE_COLOR c
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+         WHERE c.STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND <include refid="visibleColor"/>
+         ORDER BY c.STYLE_ID, c.SORT_SN, c.STYLE_COLOR_ID
+    </select>
+
+    <!-- 상세: 스타일 + 1:1 판매 상세·콘텐츠 두 행을 PK로 읽음 (PC-294 A, PC-93 A) -->
+    <select id="findDetail" resultType="com.shop.product.domain.ProductDetail">
+        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, cat.CATEGORY_PATH_KEY_VAL, cat.CATEGORY_NM,
+               s.SALE_STATUS_CD AS STYLE_SALE_STATUS_CD, s.SALE_START_AT AS STYLE_SALE_START_AT, s.SALE_END_AT AS STYLE_SALE_END_AT,
+               s.DISPLAY_START_AT AS STYLE_DISPLAY_START_AT,
+               s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT, s.CURRENT_DISCOUNT_RT, s.TAXATION_TYPE_CD,
+               d.PURCHASE_TARGET_CD, d.MIN_PURCHASE_GRADE_CD, d.PER_ORDER_LIMIT_QTY, d.DAILY_LIMIT_QTY, d.PER_MEMBER_TOTAL_LIMIT_QTY,
+               d.COUPON_EXCLUDED_YN, d.POINT_USE_EXCLUDED_YN, d.WITHDRAWAL_RESTRICTION_CD, d.WITHDRAWAL_RESTRICTION_NOTICE_CN,
+               d.DELIVERY_TYPE_CD, d.REVIEW_CNT, d.REVIEW_AVERAGE_RATING_VAL,
+               t.MANUFACTURER_NM, t.IMPORTER_NM, t.MANUFACTURING_COUNTRY_JSON, t.ITEM_NOTICE_JSON, t.CARE_SYMBOL_JSON, t.SIZE_MEASUREMENT_JSON,
+               t.FIT_CD, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN
+          FROM PRD_STYLE s
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+          JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
+          JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID
+         WHERE s.STYLE_NO = #{styleNo} AND <include refid="visibleStyle"/>
+    </select>
+
+    <select id="findColors" resultType="com.shop.product.domain.ProductDetail$Color">
+        SELECT c.STYLE_COLOR_ID, col.COLOR_CD, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD, c.SALE_START_AT, c.SALE_END_AT,
+               c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT, c.PREORDER_YN,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
+               COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL
+          FROM PRD_STYLE_COLOR c
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} AND <include refid="visibleColor"/>
+         ORDER BY c.SORT_SN, c.STYLE_COLOR_ID
+    </select>
+
+    <!-- 보이는 사이즈: 숨김이 아닌 SKU (PC-140 A) -->
+    <select id="findSkus" resultType="com.shop.product.domain.ProductDetail$Sku">
+        SELECT k.STYLE_COLOR_ID, k.SKU_ID, k.SIZE_CD, k.SALE_STATUS_CD, k.SALE_START_AT, k.SALE_END_AT,
+               k.EXTRA_PRICE_AMT, k.PER_ORDER_LIMIT_QTY, k.SIZE_NOTICE_CN
+          FROM PRD_SKU k
+         WHERE k.STYLE_COLOR_ID IN <foreach collection="styleColorIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND k.DISPLAY_YN = 'Y'
+         ORDER BY k.STYLE_COLOR_ID, k.SORT_SN, k.SKU_ID
+    </select>
+
+    <!-- 채널 한정 미디어는 그 채널에서만 (PC-176 A). 컬러 미디어는 서비스가 보이는 컬러 것만 남긴다 -->
+    <select id="findMedia" resultType="com.shop.product.domain.ProductDetail$Media">
+        SELECT m.STYLE_MEDIA_ID, m.STYLE_COLOR_ID, m.MEDIA_KIND_CD, m.MEDIA_TYPE_CD, m.MEDIA_URL, m.VIDEO_THUMBNAIL_URL,
+               m.ALTERNATIVE_TEXT_CN, m.SORT_SN
+          FROM PRD_STYLE_MEDIA m
+         WHERE m.STYLE_ID = #{styleId} AND <include refid="visibleMedia"/>
+           AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+         ORDER BY m.STYLE_COLOR_ID IS NOT NULL, m.STYLE_COLOR_ID, m.MEDIA_TYPE_CD, m.SORT_SN, m.STYLE_MEDIA_ID
+    </select>
+</mapper>

@@ -1,0 +1,5 @@
+# 프로필 testdata: V1~V11 뒤에 테스트 데이터(db/testdata/afterMigrate.sql, tools/pdfgen/ddl/testdata_sql.py 출력)를 넣는다 (IM-37 A).
+# 프로필이 다르면 테스트 컨텍스트와 컨테이너가 따로라, 다른 테스트의 DB에는 테스트 데이터가 들어가지 않는다.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata

@@ -33,7 +33,4 @@ final class AuthCookies {
         return null;
     }
 
-    static boolean isApp(String channelCd) {
-        return "APP".equals(channelCd);
-    }
 }

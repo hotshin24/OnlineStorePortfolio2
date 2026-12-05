@@ -33,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 class MemberAuthTest {
 
+    static final String CH = "X-Sales-Channel";
+
     static final String CONSENTS = """
             [{"item":"TERMS_OF_SERVICE","agreed":true,"termsVer":"2026.12"},
              {"item":"PRIVACY_NOTICE","agreed":true,"termsVer":"2026.12"},
@@ -63,11 +65,11 @@ class MemberAuthTest {
     }
 
     private String signupBody(String email) {
-        return "{\"email\":\"" + email + "\",\"password\":\"Shop!2026pw\",\"channel\":\"PC\",\"consents\":" + CONSENTS + "}";
+        return "{\"email\":\"" + email + "\",\"password\":\"Shop!2026pw\",\"consents\":" + CONSENTS + "}";
     }
 
     private MvcResult signup(Cookie join, String email) throws Exception {
-        return mvc.perform(post("/api/members/signup").cookie(join).contentType(MediaType.APPLICATION_JSON).content(signupBody(email))).andReturn();
+        return mvc.perform(post("/api/members/signup").header(CH, "PC").cookie(join).contentType(MediaType.APPLICATION_JSON).content(signupBody(email))).andReturn();
     }
 
     private String newMember() throws Exception {
@@ -78,8 +80,8 @@ class MemberAuthTest {
     }
 
     private MvcResult login(String email, String password, String channel) throws Exception {
-        return mvc.perform(post("/api/members/login").contentType(MediaType.APPLICATION_JSON).content(
-                "{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"channel\":\"" + channel + "\",\"deviceIdentifier\":\"dev-1\"}")).andReturn();
+        return mvc.perform(post("/api/members/login").header(CH, channel).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"deviceIdentifier\":\"dev-1\"}")).andReturn();
     }
 
     private static String code(MvcResult r) throws Exception {
@@ -87,8 +89,8 @@ class MemberAuthTest {
     }
 
     private MvcResult refreshApp(String token) throws Exception {
-        return mvc.perform(post("/api/members/token/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"" + token + "\",\"channel\":\"APP\"}")).andReturn();
+        return mvc.perform(post("/api/members/token/refresh").header(CH, "APP").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + token + "\"}")).andReturn();
     }
 
     // ---- 가입 ----
@@ -128,7 +130,7 @@ class MemberAuthTest {
     @Test
     @DisplayName("가입: 본인인증 쿠키가 없거나 이미 쓴 결과면 거부")
     void signupNeedsUnusedVerification() throws Exception {
-        MvcResult none = mvc.perform(post("/api/members/signup").contentType(MediaType.APPLICATION_JSON).content(signupBody("a@example.com"))).andReturn();
+        MvcResult none = mvc.perform(post("/api/members/signup").header(CH, "PC").contentType(MediaType.APPLICATION_JSON).content(signupBody("a@example.com"))).andReturn();
         assertThat(none.getResponse().getStatus()).isEqualTo(400);
         assertThat(code(none)).isEqualTo("IDENTITY_VERIFICATION_INVALID");
 
@@ -158,8 +160,8 @@ class MemberAuthTest {
         MvcResult child = signup(verify(person("CI-" + UUID.randomUUID(), LocalDate.now().minusYears(13))), "kid@example.com");
         assertThat(code(child)).isEqualTo("UNDER_14");
 
-        MvcResult noConsent = mvc.perform(post("/api/members/signup").cookie(verify(person("CI-" + UUID.randomUUID(), LocalDate.of(1990, 1, 1))))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"nc@example.com\",\"password\":\"Shop!2026pw\",\"channel\":\"PC\","
+        MvcResult noConsent = mvc.perform(post("/api/members/signup").header(CH, "PC").cookie(verify(person("CI-" + UUID.randomUUID(), LocalDate.of(1990, 1, 1))))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"nc@example.com\",\"password\":\"Shop!2026pw\","
                         + "\"consents\":[{\"item\":\"TERMS_OF_SERVICE\",\"agreed\":true,\"termsVer\":\"2026.12\"}]}")).andReturn();
         assertThat(code(noConsent)).isEqualTo("REQUIRED_CONSENT_MISSING");
     }
@@ -212,6 +214,16 @@ class MemberAuthTest {
         assertThat(code(login(email, "wrong-pass", "PC"))).isEqualTo("LOGIN_FAILED"); // 3번째가 아니라 1번째 실패
     }
 
+    @Test
+    @DisplayName("판매 채널 헤더가 없거나 잘못되면 400")
+    void channelHeaderRequired() throws Exception {
+        MvcResult none = mvc.perform(post("/api/members/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"a@example.com\",\"password\":\"x\",\"deviceIdentifier\":\"d\"}")).andReturn();
+        assertThat(none.getResponse().getStatus()).isEqualTo(400);
+        assertThat(code(none)).isEqualTo("SALES_CHANNEL_REQUIRED");
+        assertThat(code(login("a@example.com", "x", "WATCH"))).isEqualTo("SALES_CHANNEL_REQUIRED");
+    }
+
     // ---- 토큰 ----
 
     @Test
@@ -243,13 +255,13 @@ class MemberAuthTest {
     void webRefreshAndLogout() throws Exception {
         String email = newMember();
         Cookie rt = login(email, "Shop!2026pw", "MOBILE_WEB").getResponse().getCookie("SHOP_RT");
-        MvcResult r = mvc.perform(post("/api/members/token/refresh").cookie(rt)).andReturn();
+        MvcResult r = mvc.perform(post("/api/members/token/refresh").header(CH, "MOBILE_WEB").cookie(rt)).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         Cookie rt2 = r.getResponse().getCookie("SHOP_RT");
         assertThat(rt2.getValue()).isNotEqualTo(rt.getValue());
 
-        mvc.perform(post("/api/members/token/logout").cookie(rt2)).andExpect(status().isNoContent());
-        MvcResult after = mvc.perform(post("/api/members/token/refresh").cookie(rt2)).andReturn();
+        mvc.perform(post("/api/members/token/logout").header(CH, "MOBILE_WEB").cookie(rt2)).andExpect(status().isNoContent());
+        MvcResult after = mvc.perform(post("/api/members/token/refresh").header(CH, "MOBILE_WEB").cookie(rt2)).andReturn();
         assertThat(code(after)).isEqualTo("REFRESH_TOKEN_INVALID");
         assertThat(jdbc.queryForObject("SELECT REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class,
                 rt2.getValue())).isEqualTo("LOGOUT");

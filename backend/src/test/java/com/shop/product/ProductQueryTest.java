@@ -1,0 +1,177 @@
+package com.shop.product;
+
+import com.jayway.jsonpath.JsonPath;
+import com.shop.TestcontainersConfiguration;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+/**
+ * 고객 상품 목록·상세 (IM-32~IM-37). 테스트 데이터(tools/pdfgen/testdata/rows.py) 위에서 돈다: 1 울 코트 MW26FWCT001, 2 캐시미어 니트 MW26FWKN002,
+ * 3~5 파자마 세트·상의·하의. 지금 시각은 2026-12-06 12:00 KST로 고정. 행을 고치는 테스트는 @Transactional로 끝나면 되돌린다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, ProductQueryTest.FixedClock.class})
+class ProductQueryTest {
+
+    static final String CH = "X-Sales-Channel";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            ZoneId kst = ZoneId.of("Asia/Seoul");
+            return Clock.fixed(ZonedDateTime.of(2026, 12, 6, 12, 0, 0, 0, kst).toInstant(), kst);
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+
+    private MvcResult detail(String styleNo, String channel) throws Exception {
+        return mvc.perform(get("/api/products/" + styleNo).header(CH, channel)).andReturn();
+    }
+
+    private static <T> T read(MvcResult r, String path) throws Exception {
+        return JsonPath.read(r.getResponse().getContentAsString(), path);
+    }
+
+    // ---- 상세 ----
+
+    @Test
+    @DisplayName("상세: 보이는 컬러·사이즈·미디어만, 최종가 = 컬러 판매가 + 추가 금액")
+    void coatDetail() throws Exception {
+        MvcResult r = detail("MW26FWCT001", "PC");
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat((String) read(r, "$.styleNm")).isEqualTo("울 블렌드 싱글 코트");
+        assertThat((String) read(r, "$.categoryPathKeyVal")).isEqualTo("OUTER/COAT/SINGLE");
+        assertThat((List<String>) read(r, "$.colors[*].colorDisplayNm")).containsExactly("블랙", "크림");
+        assertThat((List<String>) read(r, "$.colors[0].skus[*].sizeCd")).containsExactly("M", "L", "XXL");
+        assertThat((List<String>) read(r, "$.colors[1].skus[*].sizeCd")).containsExactly("M"); // XS는 숨김 (PC-140 A)
+        assertThat(((Number) read(r, "$.colors[0].skus[2].salePriceAmt")).intValue()).isEqualTo(359000 + 5000); // XXL 추가 금액
+        assertThat((Boolean) read(r, "$.colors[0].skus[2].purchasable")).isTrue(); // XXL은 12-05 10:00 판매 시작
+        assertThat((String) read(r, "$.colors[0].swatchImageUrl")).endsWith("bk_swatch.jpg");
+        // 미디어: 삭제한 썸네일 1, 배치 유형 없는 광고·SNS 7~9, 모바일 웹 전용 6은 빠짐
+        assertThat((List<Integer>) read(r, "$.media[*].styleMediaId")).containsExactlyInAnyOrder(2, 4, 11);
+        assertThat(r.getResponse().getContentAsString()).contains("\"itemNoticeJson\":{").doesNotContain("styleSaleStatusCd");
+
+        MvcResult m = detail("MW26FWCT001", "MOBILE_WEB");
+        assertThat((List<Integer>) read(m, "$.media[*].styleMediaId")).contains(6);
+    }
+
+    @Test
+    @DisplayName("상세: 공개를 내린 컬러와 검수 대기·반려 미디어는 빠진다")
+    void knitDetail() throws Exception {
+        MvcResult r = detail("MW26FWKN002", "APP");
+        assertThat((List<String>) read(r, "$.colors[*].colorDisplayNm")).containsExactly("네이비"); // 크림은 11-17 내림
+        assertThat((String) read(r, "$.colors[0].swatchImageUrl")).endsWith("nv_swatch.jpg"); // 교체본 v2는 검수 대기
+        assertThat((List<Integer>) read(r, "$.media[*].styleMediaId")).doesNotContain(10, 13);
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("상세: 공개 배치 전·채널 비노출·판매 중지면 404, 없는 품번도 404")
+    void hiddenStyles() throws Exception {
+        assertThat((String) read(detail("NOPE0000001", "PC"), "$.code")).isEqualTo("PRODUCT_NOT_FOUND");
+        jdbc.update("UPDATE PRD_STYLE SET APP_EXPOSURE_YN = 'N' WHERE STYLE_NO = 'MW26FWPJ001'");
+        assertThat(detail("MW26FWPJ001", "APP").getResponse().getStatus()).isEqualTo(404);
+        assertThat(detail("MW26FWPJ001", "PC").getResponse().getStatus()).isEqualTo(200);
+        jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'SUSPENDED' WHERE STYLE_NO = 'MW26FWTS003'");
+        assertThat(detail("MW26FWTS003", "PC").getResponse().getStatus()).isEqualTo(404);
+        jdbc.update("UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = NULL WHERE STYLE_NO = 'MW26FWPT004'"); // 공개 시작 배치 전 (PC-304 A)
+        assertThat(detail("MW26FWPT004", "PC").getResponse().getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("사이즈 판매 상태: 시작 전·중지는 살 수 없다")
+    void skuSaleState() throws Exception {
+        jdbc.update("UPDATE PRD_SKU SET SALE_START_AT = '2026-12-10 10:00:00' WHERE SKU_ID = 1");
+        jdbc.update("UPDATE PRD_SKU SET SALE_STATUS_CD = 'SUSPENDED' WHERE SKU_ID = 2");
+        MvcResult r = detail("MW26FWCT001", "PC");
+        assertThat((String) read(r, "$.colors[0].skus[0].saleState")).isEqualTo("COMING_SOON");
+        assertThat((Boolean) read(r, "$.colors[0].skus[0].purchasable")).isFalse();
+        assertThat((String) read(r, "$.colors[0].skus[1].saleState")).isEqualTo("SUSPENDED");
+        assertThat((String) read(r, "$.colors[1].skus[0].saleState")).isEqualTo("ON_SALE");
+    }
+
+    @Test
+    @DisplayName("판매 채널 헤더가 없으면 400")
+    void channelRequired() throws Exception {
+        MvcResult r = mvc.perform(get("/api/products/MW26FWCT001")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat((String) read(r, "$.code")).isEqualTo("SALES_CHANNEL_REQUIRED");
+    }
+
+    // ---- 목록 ----
+
+    private List<Integer> allPages(String query, int size) throws Exception {
+        List<Integer> ids = new ArrayList<>();
+        String cursor = null;
+        for (int i = 0; i < 10; i++) {
+            MvcResult r = mvc.perform(get("/api/products?" + query + "&size=" + size + (cursor == null ? "" : "&cursor=" + cursor)).header(CH, "PC")).andReturn();
+            assertThat(r.getResponse().getStatus()).isEqualTo(200);
+            List<Integer> page = read(r, "$.items[*].styleId");
+            assertThat(page.size()).isLessThanOrEqualTo(size);
+            ids.addAll(page);
+            cursor = read(r, "$.nextCursor");
+            if (cursor == null) return ids;
+        }
+        throw new AssertionError("페이지가 끝나지 않음");
+    }
+
+    @Test
+    @DisplayName("목록: 관리 분류 경로 아래 상품을 신상품순으로, 커서로 나눠 읽는다")
+    void listByCategory() throws Exception {
+        assertThat(allPages("category=TOP", 2)).containsExactly(4, 3, 2); // 파자마 상의·세트(11-01) → 니트(09-01)
+        assertThat(allPages("category=TOP/KNIT", 2)).containsExactly(2);
+        assertThat(allPages("category=OUTER", 40)).containsExactly(1);
+    }
+
+    @Test
+    @DisplayName("목록: 낮은 가격순 커서, 카드에 썸네일·컬러칩")
+    void listByPrice() throws Exception {
+        List<Integer> ids = allPages("sort=PRICE_ASC", 2);
+        assertThat(ids).hasSize(5);
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT STYLE_ID FROM PRD_STYLE ORDER BY COALESCE(LOWEST_SALE_PRICE_AMT, CURRENT_SALE_PRICE_AMT), STYLE_ID");
+        assertThat(ids).containsExactlyElementsOf(rows.stream().map(m -> ((Number) m.get("STYLE_ID")).intValue()).toList());
+
+        MvcResult r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
+        assertThat((String) read(r, "$.items[0].thumbnailUrl")).endsWith("bk_thumb_v2.jpg");
+        assertThat((List<String>) read(r, "$.items[0].colors[*].colorDisplayNm")).containsExactly("블랙", "크림");
+    }
+
+    @Test
+    @DisplayName("목록: 정렬이 다른 커서나 깨진 커서는 400")
+    void badCursor() throws Exception {
+        MvcResult first = mvc.perform(get("/api/products?size=1").header(CH, "PC")).andReturn();
+        String cursor = read(first, "$.nextCursor");
+        MvcResult r = mvc.perform(get("/api/products?sort=PRICE_ASC&cursor=" + cursor).header(CH, "PC")).andReturn();
+        assertThat((String) read(r, "$.code")).isEqualTo("INVALID_CURSOR");
+        assertThat((String) read(mvc.perform(get("/api/products?cursor=zzz").header(CH, "PC")).andReturn(), "$.code")).isEqualTo("INVALID_CURSOR");
+    }
+}

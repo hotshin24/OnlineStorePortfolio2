@@ -59,6 +59,16 @@ public class GlobalExceptionHandler {
         return p;
     }
 
+    /** 판매 채널 헤더가 없거나 값이 PC·MOBILE_WEB·APP이 아님 (IM-36 A) */
+    @ExceptionHandler({org.springframework.web.bind.MissingRequestHeaderException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    public ProblemDetail badParam(Exception e) {
+        boolean channel = (e instanceof org.springframework.web.bind.MissingRequestHeaderException m && SalesChannel.HEADER.equals(m.getHeaderName()))
+                || (e instanceof org.springframework.web.method.annotation.MethodArgumentTypeMismatchException t && t.getRequiredType() == SalesChannel.class);
+        if (channel) return problem(ErrorCode.SALES_CHANNEL_REQUIRED, "판매 채널 헤더 " + SalesChannel.HEADER + "(PC, MOBILE_WEB, APP)가 필요합니다.");
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "요청 값이 올바르지 않습니다.");
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ProblemDetail notFound(NoResourceFoundException e) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "없는 주소입니다.");

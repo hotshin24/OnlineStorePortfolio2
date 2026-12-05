@@ -958,3 +958,153 @@ IM-29 A(시드 = 테스트 행)에 예외가 생김
 #choice A
 #answer "a"
 #apply `prd/data.py` `CATEGORY_SEED`에서 담당 관리자·검토 기록 줄을 뺐다(상품 정의서는 시드의 관리자 칸을 그리지 않아 그대로). 테스트 데이터 사례 행으로 옮김: 90 발마칸 코트 담당 관리자 7, 91 크롭 재킷 검토 기록(2026-12-02 15:00, 관리자 7, 다음 2027-02-15). 상품 결정 기록 PC-221 반영 칸 끝에 "[변경] 2026-12-06 구현 결정 IM-31 A"를 붙이고 `상품_컬럼검토_결정.pdf`를 다시 출력(357쪽 그대로). 상품 테스트 데이터 엑셀 다시 만듦.
+@@IM-32
+#title 상품 조회 첫 범위
+#target 구현 4단계 상품 도메인 (`com.shop.product`)
+#what
+IM-32~IM-37 (2026-12-06 사용자 "다음 작업 제안해" → 제안 A(4단계 상품 도메인 백엔드, 추천) "a 진행" 뒤 질문 6개 두 그룹, 답 "b, a, a/b, a, a", 모두 추천안)
+
+**전체 질문 목록**
+- 그룹 1: IM-32 첫 범위, IM-33 고객 노출 판정 위치, IM-34 판매가 읽는 방식
+- 그룹 2: IM-35 목록 페이징, IM-36 판매 채널 전달, IM-37 테스트 데이터 준비 방식
+
+**무엇을 정하나:** 이번에 만들 고객용 상품 API 범위.
+#ex
+**예시:** 상세 `GET /api/products/MS26STS001` → 스타일 + 판매 상세(1회 한도·배송 유형) + 콘텐츠(고시·소재·사이즈 실측) + 컬러 2개(크림·네이비) + 컬러별 SKU(S·M·L) + 이미지 + 지금 판매가. 목록 `GET /api/products?category=TOP/KNIT` → 카드마다 품번·이름·대표 이미지·판매가·할인율·컬러칩.
+#opt A
+상세만
+가장 작음, 주문 단계가 쓰는 판매 조건 확인 로직을 먼저 만듦
+화면에서 상품을 찾아 들어갈 길이 없음
+#opt B
+상세 + 관리 분류별 목록(정렬: 신상품순·낮은 가격순)
+고객 흐름(목록 → 상세)이 이어짐, 범위가 적당함
+가격대·컬러 필터는 다음 범위
+#opt C
+B + 가격대·컬러·사이즈 필터와 키워드 검색
+쇼핑몰다운 검색
+검색 색인 아웃박스(2차)와 겹침, 범위가 큼
+#rec B
+#reason 키워드 검색은 상품 검색 색인(2차)이 맡을 일이라 지금 SQL `LIKE`로 만들면 나중에 버립니다.
+#choice B
+#answer "b, a, a" (그룹 1)
+#apply `GET /api/products?category=&sort=NEW|PRICE_ASC&cursor=&size=`(카드: 품번·이름·브랜드·정가·판매가·할인율·썸네일·최초 공개 일시·컬러칩)와 `GET /api/products/{품번}`(스타일·판매 상세·콘텐츠 두 행을 PK로 읽음, 보이는 컬러·SKU·미디어, 표시용 판매 상태). 관리 분류는 경로 키(`TOP`, `TOP/KNIT`)와 그 아래 경로. 로그인 없이 열림(기본 보안 체인). 표시용 판매 상태는 `COMING_SOON`(판매 시작 전·판매 준비), `ON_SALE`, `SUSPENDED`, `ENDED`(판매 기간 끝·단종)이고 SKU는 스타일 ∩ 컬러 ∩ SKU 기간과 상위 상태(단종 > 중지 > 준비 > 판매 중)로 판정, 판매 중일 때만 `purchasable`. 재고 품절은 재고 도메인 구현 뒤. 질문 예시의 품번 `MS26STS001`은 설명용이고 테스트 데이터 품번은 `MW26FWKN002` 등.
+@@IM-33
+#title 고객 노출 판정 위치
+#target `resources/mapper/product/ProductMapper.xml`
+#what
+**무엇을 정하나:** "고객에게 보여도 되는 상품인가"를 판정하는 위치. 조건: 최초 공개 일시 있음(PC-304 A), 공개 시작 ≤ 지금, 판매 상태가 판매 중 또는 품절(중단·단종 제외), 채널별 노출 Y, 컬러는 승인됨·노출 Y·공개 기간 안, SKU는 노출 Y.
+#ex
+**예시:** 니트 네이비 컬러가 `DISPLAY_YN = N`(즉시 숨김, PC-128)이면 상세 응답에서 그 컬러와 SKU가 빠지고, 스타일의 `FIRST_DISPLAYED_AT`이 NULL이면(공개 배치가 아직 안 돎) 상세가 404입니다.
+#opt A
+매퍼 SQL의 WHERE 조건 + 조건을 모은 공통 SQL 조각(`<sql id>`)을 목록·상세가 함께 씀
+숨긴 행이 DB에서 아예 나오지 않음, 페이징 수가 정확함
+조건이 SQL에 있어 단위 테스트는 DB로 해야 함
+#opt B
+다 읽은 뒤 Java에서 거름
+규칙이 Java 한 곳에 보임
+목록 페이징이 틀어짐(20개 읽고 3개 거르면 17개), 불필요한 행을 읽음
+#opt C
+Flyway에 DB 뷰 `PRD_VISIBLE_STYLE_V`를 만들어 조회
+조건이 DB 한 곳
+뷰는 정의서 설계 범위 밖(새 객체), 컬러·SKU 조건까지 뷰로 나누면 복잡함
+#rec A
+#reason (표 아래 추천 이유 없음, 추천 A만 표시)
+#choice A
+#answer "b, a, a" (그룹 1)
+#apply SQL 조각 3개: `visibleStyle`(판매 등록 단계 `SALES_REGISTRATION`(상품 PC-24 A "판매 화면은 판매 등록 단계만"), 판매 상태 `READY`·`ON_SALE`, `FIRST_DISPLAYED_AT` NOT NULL, `COALESCE(DISPLAY_START_AT, SALE_START_AT)` ≤ 지금, 채널 노출 Y), `visibleColor`(최초 승인, `DISPLAY_YN = Y`, 최초 공개 일시, 공개 일정 컬러 → 스타일, 내리는 시각 전), `visibleMedia`(배치 유형 있음, 검수 통과, 삭제·사용 중지 아님, 사용 허용 기간 안, 채널 한정 미디어는 그 채널). SKU는 `DISPLAY_YN = Y`만. 질문 문장대로 컬러·SKU는 판매 상태로 거르지 않고(단종 컬러는 내리는 시각으로 빠짐) 표시용 판매 상태로 보여 준다. 컬러 미디어는 보이는 컬러 것만 남긴다. 판정 시각은 요청마다 `Clock`에서 한 번 읽는다.
+@@IM-34
+#title 판매가 읽는 방식
+#target 스타일·컬러 `CURRENT_SALE_PRICE_AMT`, SKU `EXTRA_PRICE_AMT`
+#what
+**무엇을 정하나:** 화면 판매가를 캐시 컬럼(스타일 `CURRENT_SALE_PRICE_AMT`, 컬러 `CURRENT_SALE_PRICE_AMT`(컬러 특가), SKU `EXTRA_PRICE_AMT`(추가금))에서 읽을지, 가격 이력에서 시각으로 찾을지. 캐시는 가격 반영 스케줄러(PC-119 A 등)가 고치는데 스케줄러는 5단계 배치라 아직 없습니다.
+#ex
+**예시:** 니트 정가 89,000원에 12-10 00:00~12-14 23:59 특가 69,000원. 12-10 00:00에 스케줄러가 캐시를 69,000으로 바꿔야 하는데, 스케줄러가 멈춰 있으면 캐시는 89,000에 머뭅니다.
+#opt A
+캐시 컬럼을 그대로 읽음(가격 반영은 스케줄러 책임, 지연은 반영 실패 감시가 알림, PC-286 A)
+목록이 빠름(조인 없음), 설계 의도(캐시 + 감시) 그대로
+스케줄러가 멈추면 지난 가격이 보임
+#opt B
+언제나 가격 이력에서 지금 시각의 행을 찾음
+항상 정확
+목록마다 이력 조인, 컬러 우선·복귀 행 규칙을 조회 SQL에 다시 구현해 스케줄러와 두 벌이 됨
+#opt C
+캐시를 읽되 `CURRENT_PRICE_APPLY_END_AT`이 지났으면 그 스타일만 가격 이력으로 다시 계산
+대부분 빠르고 지연에도 맞음
+규칙이 두 벌(스케줄러 + 조회)
+#rec A
+#reason 주문은 결제 때 가격 이력 행을 다시 확인하므로(OC-303 A) 화면 가격이 잠깐 늦어도 결제 금액은 틀리지 않습니다. 테스트 데이터는 캐시가 맞게 들어 있습니다.
+#choice A
+#answer "b, a, a" (그룹 1)
+#apply 상세 SKU 최종가 = 컬러 `CURRENT_SALE_PRICE_AMT` + SKU `EXTRA_PRICE_AMT`(상품 결정 8 B, PC-65 A). 목록 카드 판매가·할인율 = `LOWEST_SALE_PRICE_AMT`·`LOWEST_PRICE_DISCOUNT_RT`(컬러 중 최저, PC-76 A), 없으면 스타일 판매가·할인율. 가격 이력은 읽지 않는다.
+@@IM-35
+#title 목록 페이징
+#target `GET /api/products`
+#what
+**무엇을 정하나:** 목록을 나눠 읽는 방식.
+#ex
+**예시:** 니트 분류 230개를 40개씩 보면 A는 6페이지 버튼과 `?page=3&size=40`, B는 "더 보기"를 누르면 마지막 상품의 (정렬 값, 스타일 ID)를 넘겨 그 뒤 40개를 읽습니다.
+#opt A
+페이지 번호(`LIMIT … OFFSET …`) + 전체 개수
+PC 화면의 페이지 버튼, 구현 단순
+뒤 페이지일수록 느림, 읽는 사이 상품이 바뀌면 겹치거나 빠짐
+#opt B
+커서(키셋) 방식
+모바일·앱의 무한 스크롤에 맞고, 깊이와 상관없이 빠름
+페이지 번호로 바로 이동할 수 없음, 정렬마다 커서 값이 다름
+#opt C
+둘 다(PC는 페이지 번호, 모바일 웹·앱은 커서)
+채널별 화면에 맞음
+같은 목록 조회가 두 벌
+#rec B
+#reason 판매 채널 셋 중 둘이 모바일이고, 자체 브랜드 몰의 분류당 상품 수(수백 개)에서는 PC도 "더 보기"로 충분합니다.
+#choice B
+#answer "b, a, a" (그룹 2)
+#apply 커서 = base64url("정렬|정렬 값|스타일 ID"), 신상품순은 (`FIRST_DISPLAYED_AT` 내림, ID 내림), 낮은 가격순은 (카드 판매가 오름, ID 오름). 한 개 더 읽어 다음 커서를 만들고 마지막 페이지면 `nextCursor` NULL. 정렬이 다른 커서·깨진 커서는 400 `INVALID_CURSOR`. 크기는 기본 40, 최대 100. 기록 주: 질문 때 표에서 C를 굵게 잘못 표시했고 같은 메시지 끝에 "추천은 B"로 바로잡았다.
+@@IM-36
+#title 판매 채널 전달
+#target 요청 헤더 `X-Sales-Channel` (`com.shop.common.web.SalesChannel`)
+#what
+**무엇을 정하나:** 채널별 노출(`PC_EXPOSURE_YN`, `MOBILE_WEB_EXPOSURE_YN`, `APP_EXPOSURE_YN`, 미디어 `MALL_DISPLAY_CHANNEL_CD`)을 판정하려면 요청이 어느 채널인지 알아야 합니다. 그 값을 어떻게 받을지.
+#ex
+**예시:** 앱 전용 노출 상품(PC N, 모바일 웹 N, 앱 Y)은 PC 목록에는 없고 앱 목록에만 나옵니다.
+#opt A
+요청 헤더 `X-Sales-Channel`(`PC`·`MOBILE_WEB`·`APP`), 없으면 400
+모든 API에 같은 방식, URL이 깔끔(캐시 키에 헤더 포함)
+클라이언트가 헤더를 꼭 보내야 함
+#opt B
+쿼리 파라미터 `?channel=APP`
+주소만으로 재현 가능
+모든 URL에 붙음
+#opt C
+User-Agent로 추정
+클라이언트가 할 일 없음
+부정확함(모바일 웹과 앱 웹뷰 구분 불가)
+#rec A
+#reason 로그인 요청은 지금 본문의 `channel`로 받습니다. 그것도 헤더로 맞출지는 이 답에 따라 함께 고치겠습니다.
+#choice A
+#answer "b, a, a" (그룹 2)
+#apply 공통 `SalesChannel` 열거형과 헤더 이름 상수. 헤더가 없거나 값이 셋이 아니면 400 `SALES_CHANNEL_REQUIRED`(`GlobalExceptionHandler`). 상품 목록·상세가 헤더로 받고, 질문 때 알린 대로 회원 가입·로그인·재발급·로그아웃도 본문 `channel` 대신 헤더로 바꿨다. 재발급·로그아웃은 채널이 `APP`이면 본문 리프레시 토큰, 아니면 쿠키(IM-25 A). 회원 테스트에 헤더 없음·잘못된 값 400 사례를 더함.
+@@IM-37
+#title 상품 테스트 데이터 준비 방식
+#target `backend/src/test/resources/db/testdata/afterMigrate.sql`, `tools/pdfgen/ddl/testdata_sql.py`
+#what
+**무엇을 정하나:** 백엔드 상품 테스트가 쓸 상품 행(스타일·컬러·SKU·가격 이력·콘텐츠·미디어)을 어떻게 넣을지. 상품 1개에 10개 테이블 행이 필요합니다.
+#ex
+**예시:** "숨긴 컬러는 상세에서 빠진다"를 시험하려면 니트 스타일 1행, 판매 상세 1행, 콘텐츠 1행, 컬러 2행, SKU 6행, 가격 이력 1행이 있어야 합니다.
+#opt A
+테스트 데이터(`testdata/rows.py`)를 `verify.py`처럼 INSERT SQL로 뽑은 파일을 백엔드 테스트 리소스에 두고 테스트 시작 때 넣음(생성기가 만듦)
+사용자 검토용 엑셀과 같은 행으로 시험, 행을 손으로 다시 쓰지 않음
+테스트 데이터를 고치면 SQL 파일을 다시 만들어야 함, 테스트가 그 행 번호에 기대게 됨
+#opt B
+테스트마다 Java로 필요한 행을 직접 INSERT(도움 함수)
+테스트가 스스로 설명됨, 서로 독립
+상품 1개에 10개 테이블이라 도움 함수가 큼, 테스트 데이터 엑셀과 따로 놂
+#opt C
+A로 기본 데이터를 넣고, 특수 사례(숨김·종료 등)만 테스트에서 B처럼 고침
+둘의 장점
+두 방식이 섞임
+#rec A
+#reason 테스트 데이터는 이미 CHECK·FK 적재 검증을 통과한 행이고, 니트·코트·파자마와 단종 컬러·사례 행이 들어 있습니다.
+#choice A
+#answer "b, a, a" (그룹 2)
+#apply 새 생성기 `tools/pdfgen/ddl/testdata_sql.py <폴더>` → `afterMigrate.sql`(1차 DDL 테이블의 테스트 행 533개, 시드 V11 행 제외, Flyway SQL 콜백). 백엔드 테스트는 프로필 `testdata`(`src/test/resources/config/application-testdata.yml`, Flyway 위치에 `classpath:db/testdata`)일 때만 넣으므로 프로필이 다른 테스트의 DB에는 들어가지 않는다. 행을 고치는 상품 테스트는 `@Transactional`로 되돌리고 시각은 2026-12-06 12:00 KST 고정 `Clock`. 저장소 V 파일에 없는 컬럼은 빼고 경고(지금 `ADM_PERMISSION.INTERNET_ISOLATION_REQUIRED_YN`, `V2__adm.sql`을 다시 만들지 않아서). 상품 테스트 8개(상세 4: 보이는 컬러·사이즈·미디어와 최종가·채널 한정 미디어, 내린 컬러·검수 대기 미디어, 숨긴 스타일 404, 사이즈 판매 상태 / 채널 헤더 1 / 목록 3: 분류·신상품순 커서, 낮은 가격순·썸네일·컬러칩, 잘못된 커서), 전체 31개 통과.

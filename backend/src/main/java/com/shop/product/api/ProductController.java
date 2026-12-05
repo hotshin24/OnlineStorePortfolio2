@@ -1,0 +1,38 @@
+package com.shop.product.api;
+
+import com.shop.common.web.SalesChannel;
+import com.shop.product.domain.ProductDetail;
+import com.shop.product.service.ProductQueryService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 고객 상품 조회 (IM-32 B). 로그인 없이 열리고, 판매 채널 헤더가 필요하다 (IM-36 A). */
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+
+    private final ProductQueryService service;
+
+    public ProductController(ProductQueryService service) {
+        this.service = service;
+    }
+
+    /** 목록: category = 관리 분류 경로 키(`TOP`, `TOP/KNIT`), sort = NEW(신상품순)·PRICE_ASC(낮은 가격순), cursor = 이전 응답의 nextCursor */
+    @GetMapping
+    public ProductQueryService.Page list(@RequestHeader(SalesChannel.HEADER) SalesChannel channel,
+                                         @RequestParam(required = false) String category,
+                                         @RequestParam(defaultValue = "NEW") ProductQueryService.Sort sort,
+                                         @RequestParam(required = false) String cursor,
+                                         @RequestParam(defaultValue = "40") int size) {
+        return service.list(channel, category, sort, cursor, size);
+    }
+
+    @GetMapping("/{styleNo}")
+    public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
+        return service.detail(channel, styleNo);
+    }
+}

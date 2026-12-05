@@ -12,6 +12,7 @@ public enum ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN),                    // 다른 경로의 토큰(회원 토큰으로 관리자 경로 등)
     NOT_FOUND(HttpStatus.NOT_FOUND),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
+    SALES_CHANNEL_REQUIRED(HttpStatus.BAD_REQUEST),     // 판매 채널 헤더 X-Sales-Channel 없음·잘못된 값 (IM-36 A)
 
     // 회원 인증
     IDENTITY_VERIFICATION_INVALID(HttpStatus.BAD_REQUEST), // 본인인증 결과가 없음·만료·이미 씀·목적 다름 (C-107, C-108, C-183)
@@ -25,7 +26,11 @@ public enum ErrorCode {
     MEMBER_NOT_ACTIVE(HttpStatus.FORBIDDEN),               // 휴면·정지·탈퇴 회원
     REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED),        // 리프레시 토큰 없음·만료·폐기·재사용
     REFRESH_RETRY(HttpStatus.CONFLICT),                    // 동시 재발급, 잠시 뒤 다시 (C-111 B)
-    NO_DEFAULT_GRADE(HttpStatus.INTERNAL_SERVER_ERROR);    // 적용 중인 기본 등급 행이 없음 (등급 시드 확인)
+    NO_DEFAULT_GRADE(HttpStatus.INTERNAL_SERVER_ERROR),    // 적용 중인 기본 등급 행이 없음 (등급 시드 확인)
+
+    // 상품
+    PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 품번이거나 고객에게 보이지 않는 상품 (IM-33 A, PC-304 A)
+    INVALID_CURSOR(HttpStatus.BAD_REQUEST);                // 목록 커서가 잘못됐거나 정렬과 맞지 않음 (IM-35 B)
 
     private final HttpStatus status;
 
