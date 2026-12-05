@@ -430,7 +430,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
    '배송 완료로 판정한 이벤트의 택배사 원래 코드를 복사한다. 이벤트 FK는 두지 않는다 (이벤트 파티션 제거, DC-9 A).'),
   ('DELIVERY_EVIDENCE_LOCATION_NM','배송 완료 근거 이벤트 위치명','Delivery Evidence Location Name','VARCHAR(34)','Y','','','근거 이벤트의 위치(영업소)를 복사한다 (DC-9 A).'),
   ('DELIVERY_EVIDENCE_PROOF_REF_VAL','배송 완료 근거 인도 증빙 참조값','Delivery Evidence Proof Reference Value','VARCHAR(100)','Y','','',
-   '근거 이벤트의 택배사 인도 증빙 참조값(예: 인도 확인서 번호)을 복사한다. 이벤트는 12개월 뒤 지워지지만 운송장 행은 5년 남아 청약철회 기산점 증명에 쓴다 (DC-138 A, 전자상거래법 17조 5항). 수령 방법도 근거 이벤트의 값을 복사한다.'),
+   '근거 이벤트의 택배사 인도 증빙 참조값(예: 인도 확인서 번호)을 복사한다. 이벤트는 발생한 달의 말일부터 12개월이 지나면 지워지지만(DC-191 A) 운송장 행은 5년 남아 청약철회 기산점 증명에 쓴다 (DC-138 A, 전자상거래법 17조 5항). 수령 방법도 근거 이벤트의 값을 복사한다.'),
   ('MANUAL_DELIVERY_BASIS_DESC','수기 배송 완료 확인 근거','Manual Delivery Confirmation Basis','VARCHAR(167)','Y','','',
    '관리자가 배송 완료를 직접 넣을 때 무엇을 보고 확인했는지 (예: 택배사 조회 화면 10:00 문 앞 배달). 택배사 이벤트로 완료되면 NULL. '
    '운송장 행은 5년 보존이라 청약철회 기산점 증명(전자상거래법 17조 5항)이 함께 남는다. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A).'),
@@ -782,7 +782,7 @@ table(t='DLV_STATUS_HIST', ko='출고 요청·출고 상태 이력', en='Shipmen
   fk('SOURCE_WAYBILL_ID','원인 출고 운송장 식별 번호','Causing Waybill Identifier','DLV_WAYBILL','Y','',
      '판정의 계기가 된 운송장 (예: 혼합 종결을 만든 마지막 반송 박스, 원래 박스 인도 확인 보류의 원래 운송장) (DC-143 A).'),
   ref('SOURCE_TRACKING_EVENT_ID','원인 추적 이벤트 식별 번호','Causing Tracking Event Identifier',
-      desc=('값 참조. 추적 이벤트는 파티션 테이블이라 FK를 걸 수 없고(MY-7) 12개월 뒤 지워진다. ID가 PK 첫 컬럼이라 발생 일시 없이 찾는다. '
+      desc=('값 참조. 추적 이벤트는 파티션 테이블이라 FK를 걸 수 없고(MY-7) 발생한 달의 말일부터 12개월이 지나면 지워진다(DC-191 A). ID가 PK 첫 컬럼이라 발생 일시 없이 찾는다. '
             'NOT NULL이면 `SOURCE_WAYBILL_ID` NOT NULL (CK, DC-143 A).')),
   fk('SOURCE_SHIPMENT_REQUEST_ITEM_ID','원인 출고 요청 상품 식별 번호','Causing Shipment Request Item Identifier','DLV_SHIPMENT_REQUEST_ITEM','Y','',
      '요청 전체의 전이를 일으킨 상품 줄 (예: 마지막 줄의 전량 결품으로 요청 취소) (DC-143 A).'),
