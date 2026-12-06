@@ -57,6 +57,15 @@ public class ProductOrderService {
         return List.copyOf(out.values());
     }
 
+    /** 출고 요청 상품에 복사할 묶음 배송 가능 여부 (배송 DC-176 A). 판매 상세가 없는 SKU는 오류 (1:1 필수, PC-297 A) */
+    public Map<Long, String> bundleDeliveryYn(Collection<Long> skuIds) {
+        Map<Long, String> out = new LinkedHashMap<>();
+        for (var b : mapper.findSkuBundles(skuIds)) out.put(b.skuId, b.bundleDeliveryYn);
+        for (Long id : skuIds)
+            if (!out.containsKey(id)) throw new IllegalStateException("SKU " + id + "의 스타일 판매 상세가 없습니다.");
+        return out;
+    }
+
     private static BusinessException notOrderable(Long skuId, String message) {
         return new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, message + " SKU " + skuId);
     }

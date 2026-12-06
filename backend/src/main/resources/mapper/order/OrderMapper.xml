@@ -90,9 +90,11 @@
     <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
         INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD,
                                                 STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD,
+                                                SHIPMENT_REQUEST_ID, SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
                 #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd},
+                #{shipmentRequestId}, #{shipmentId}, #{changeShippedQty}, #{statusChangeReasonCn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -173,4 +175,47 @@
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
     </update>
 
+
+    <!-- ================= 배송 (IM-62 B): 배송 모듈이 주문 행 → 출고 요청 → 출고 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 (DC-148 A) ================= -->
+
+    <select id="lockForShipment" resultType="com.shop.order.domain.OrderShipmentOrder">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ROW_VERSION_NO, o.PAYMENT_COMPLETED_AT,
+               (o.HOLD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) AS HOLD_ACTIVE,
+               d.CONTRACT_DOCUMENT_ISSUED_AT, d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.RECIPIENT_MOBILE_PHONE_NUMBER_HASH,
+               d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.LOT_NUMBER_ADDR, d.DETAIL_ADDRESS_ENC, d.DELIVERY_PLACE_CD, d.DELIVERY_REQUEST_ENC,
+               d.REMOTE_AREA_CD, d.DELIVERY_ADDRESS_HASH
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+         WHERE o.ORDER_ID = #{orderId}
+           FOR UPDATE OF o
+    </select>
+
+    <select id="lockShipmentItems" resultType="com.shop.order.domain.OrderShipmentItem">
+        SELECT d.ORDER_ITEM_ID, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.ROW_VERSION_NO,
+               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT
+          FROM ORD_ORDER_ITEM i
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId}
+         ORDER BY d.ORDER_ITEM_ID
+           FOR UPDATE OF d
+    </select>
+
+    <!-- 출고 요청 일시는 요청 일시와 같은 값(1-5 A), 출고 일시는 첫 출고 때만 채우고 바꾸지 않는다 (1-7 A, OC-257 A) -->
+    <update id="updateItemShipmentStatus">
+        UPDATE ORD_ORDER_ITEM_DETAIL
+           SET ORDER_ITEM_STATUS_CD = #{newStatusCd},
+               SHIPMENT_REQUESTED_AT = COALESCE(#{shipmentRequestedAt}, SHIPMENT_REQUESTED_AT),
+               SHIPPED_AT = COALESCE(SHIPPED_AT, #{shippedAt}),
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateOrderSummaryStatus">
+        UPDATE ORD_ORDER
+           SET ORDER_STATUS_CD = #{newStatusCd},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
 </mapper>

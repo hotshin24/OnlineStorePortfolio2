@@ -51,6 +51,11 @@ shop:
     # PG 어댑터 (IM-54 A). PG 계약 전이라 가짜 구현(fake)만 있다
     pg:
       client: fake
+  delivery:
+    carrier-vendor-id: 41             # 택배사 외부 업체 ID. SYS_EXTERNAL_VENDOR가 1차 DDL 밖이라 설정값, 테스트 데이터 택배사 행과 같음 [확인 필요: 택배사 계약] (IM-67 A)
+    # 택배사 어댑터 (IM-67 A). 택배사 계약 전이라 가짜 구현(fake)만 있다
+    carrier:
+      client: fake
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
   member:

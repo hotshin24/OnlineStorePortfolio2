@@ -57,7 +57,19 @@ public enum ErrorCode {
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과 (9-2 A, IM-59 A)
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)
     PAYMENT_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST),      // 다시 보낸 승인 요청의 결제 키·금액이 처음 인증과 다름
-    PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND);               // 없는 결제번호이거나 다른 회원의 결제
+    PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 결제번호이거나 다른 회원의 결제
+
+    // 배송
+    ADMIN_ACTOR_REQUIRED(HttpStatus.FORBIDDEN),            // 창고 작업은 관리자 행위자만 (DC-83 A, IM-66 A)
+    SHIPMENT_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),      // 없는 출고 요청·출고 요청 상품
+    SHIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 없는 출고
+    WAYBILL_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 운송장
+    SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT),          // 상태가 이 처리를 받지 않음 (전이표, DC-174 A)
+    CONTRACT_DOCUMENT_NOT_ISSUED(HttpStatus.CONFLICT),     // 계약 서면 교부 전이라 작업 지시를 막음 (DC-69 A, 전자상거래법 13조 2항)
+    PACK_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 담을 수 있는 수량을 넘음 (CK_DLV_SHIPMENT_REQUEST_ITEM_QTY)
+    SHIPMENT_MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),       // 수령인·주소·서비스 유형·창고가 달라 한 출고로 합칠 수 없음 (DC-24 B)
+    BUNDLE_DELIVERY_VIOLATED(HttpStatus.CONFLICT),         // 묶음 배송 불가 줄은 운송장에 그 줄 하나만 (DC-175 A, DC-177 A)
+    CARRIER_ERROR(HttpStatus.BAD_GATEWAY);                 // 택배사 발번 실패·응답 없음 (T-6 A, IM-67 A)
 
     private final HttpStatus status;
 

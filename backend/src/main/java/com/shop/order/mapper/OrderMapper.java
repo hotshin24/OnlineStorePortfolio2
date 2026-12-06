@@ -52,4 +52,15 @@ public interface OrderMapper {
     int updateOrderStatus(OrderStatusChange change);
 
     int updateItemStatus(OrderItemStatusChange change);
+
+    // ---- 배송 반영 (IM-62 B)
+
+    com.shop.order.domain.OrderShipmentOrder lockForShipment(@Param("orderId") long orderId);
+
+    List<com.shop.order.domain.OrderShipmentItem> lockShipmentItems(@Param("orderId") long orderId);
+
+    int updateItemShipmentStatus(com.shop.order.domain.OrderItemShipmentChange change);
+
+    /** 주문 상태만 다시 계산한 값으로 (결제 완료·만료 일시는 그대로) */
+    int updateOrderSummaryStatus(OrderStatusChange change);
 }

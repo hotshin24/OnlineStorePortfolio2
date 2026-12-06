@@ -18,4 +18,9 @@ public class OrderItemStatusHistRow extends Audited {
     public LocalDateTime statusChangedAt;
     public Long paymentId;
     public String paymentExpiryTriggerCd;
+    public Long shipmentRequestId;
+    public Long shipmentId;
+    public Integer changeShippedQty;
+    /** 상태 변경 상세 사유 (고객 비노출). 관리자가 넣는 배송 반영이면 필수 (OC-196 C) */
+    public String statusChangeReasonCn;
 }

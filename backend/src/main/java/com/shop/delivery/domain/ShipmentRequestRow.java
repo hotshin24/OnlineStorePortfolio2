@@ -1,0 +1,31 @@
+package com.shop.delivery.domain;
+
+import com.shop.common.persistence.Audited;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/** 출고 요청. 갱신은 expectStatusCd·expectRowVer 조건 (DC-174 A, DC-112 A) */
+public class ShipmentRequestRow extends Audited {
+    public Long shipmentRequestId;
+    public String requestReasonCd;
+    public String shipmentRequestKeyVal;
+    public Long orderId;
+    public String shipmentRequestStatusCd;
+    public LocalDateTime requestedAt;
+    public LocalDateTime statusChangedAt;
+    public LocalDateTime warehouseReleasedAt;
+    public LocalDateTime requestCompletedAt;
+    public LocalDate deadlineBaseDt;
+    public LocalDate legalShipDeadlineDt;
+    public String deliveryServiceTypeCd;
+    public long warehouseId;
+    public String shipmentHoldReasonCd;
+    public LocalDateTime heldAt;
+    public LocalDateTime holdReleasedAt;
+    public int activeHoldCnt;
+    public long rowVer;
+
+    public String expectStatusCd;
+    public long expectRowVer;
+}

@@ -102,4 +102,46 @@
                 #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{releaseReasonCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <!-- ================= 출고 차감 (IM-68 A): 배송 출발 트랜잭션 ================= -->
+
+    <select id="findPlaces" resultType="com.shop.inventory.domain.CommitmentPlace">
+        SELECT c.ORDER_ITEM_ID, c.STOCK_COMMITMENT_ID, c.STOCK_ID, st.SKU_ID, st.WAREHOUSE_ID, w.WAREHOUSE_ROLE_CD,
+               c.STOCK_COMMITMENT_STATUS_CD, c.REMAINING_COMMITTED_QTY
+          FROM INV_STOCK_COMMITMENT c
+          JOIN INV_STOCK st ON st.STOCK_ID = c.STOCK_ID
+          JOIN WMS_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+         WHERE c.ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
+    </select>
+
+    <!-- 할당 확보만 출고한다. 남은 확보 수량(생성 컬럼)이 0이 되면 종결 (CK_INV_STOCK_COMMITMENT_CLOSED_REMAINING) -->
+    <update id="shipCommitment">
+        UPDATE INV_STOCK_COMMITMENT
+           SET SHIPPED_QTY = SHIPPED_QTY + #{qty},
+               LAST_SHIPPED_AT = #{now},
+               STOCK_COMMITMENT_STATUS_CD = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN 'CLOSED' ELSE STOCK_COMMITMENT_STATUS_CD END,
+               CLOSED_AT = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN #{now} ELSE CLOSED_AT END,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{id} AND STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED'
+           AND REMAINING_COMMITTED_QTY &gt;= #{qty}
+    </update>
+
+    <!-- 출고: 정상·할당을 함께 줄여 일반 주문 가능 수량은 그대로 (IC-1 A 마지막 출고 일시, IC-24 A 재고 수량 변경 일시) -->
+    <update id="shipStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY - #{qty},
+               ALLOCATED_QTY = ALLOCATED_QTY - #{qty},
+               LAST_OUTBOUND_AT = #{now},
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{id}
+    </update>
+
+    <insert id="insertLedger" useGeneratedKeys="true" keyProperty="stockLedgerId">
+        INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY,
+                                      SHIPMENT_ID, SHIPMENT_REQUEST_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty},
+                #{shipmentId}, #{shipmentRequestId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
 </mapper>

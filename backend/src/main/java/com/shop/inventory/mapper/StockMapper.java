@@ -2,7 +2,10 @@ package com.shop.inventory.mapper;
 
 import com.shop.inventory.domain.CommitmentChange;
 import com.shop.inventory.domain.CommitmentEventRow;
+import com.shop.inventory.domain.CommitmentPlace;
 import com.shop.inventory.domain.CommitmentRow;
+import com.shop.inventory.domain.LedgerRow;
+import com.shop.inventory.domain.ShipmentStockChange;
 import com.shop.inventory.domain.SkuStock;
 import com.shop.inventory.domain.StockChange;
 import com.shop.inventory.domain.StockRow;
@@ -37,4 +40,14 @@ public interface StockMapper {
     boolean existsEvent(@Param("orderItemId") long orderItemId, @Param("eventKeyVal") String eventKeyVal);
 
     void insertEvent(CommitmentEventRow row);
+
+    // ---- 출고 차감 (IM-68 A)
+
+    List<CommitmentPlace> findPlaces(@Param("orderItemIds") Collection<Long> orderItemIds);
+
+    int shipCommitment(ShipmentStockChange change);
+
+    int shipStock(ShipmentStockChange change);
+
+    void insertLedger(LedgerRow row);
 }

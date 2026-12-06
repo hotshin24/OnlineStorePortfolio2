@@ -6,6 +6,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
 import com.shop.order.domain.OrderPaymentState;
+import com.shop.delivery.service.ShipmentRequestService;
 import com.shop.order.service.OrderPaymentSupport;
 import com.shop.payment.PaymentProperties;
 import com.shop.payment.domain.*;
@@ -53,15 +54,17 @@ public class PaymentService {
 
     private final PaymentMapper mapper;
     private final OrderPaymentSupport orders;
+    private final ShipmentRequestService shipmentRequests;
     private final List<PgClient> pgClients;
     private final PaymentProperties props;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, List<PgClient> pgClients, PaymentProperties props,
-                          PlatformTransactionManager tm, Clock clock) {
+    public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, List<PgClient> pgClients,
+                          PaymentProperties props, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.orders = orders;
+        this.shipmentRequests = shipmentRequests;
         this.pgClients = pgClients;
         this.props = props;
         this.tx = new TransactionTemplate(tm);
@@ -317,8 +320,10 @@ public class PaymentService {
         mapper.updateProcessing(pr);
         mapper.insertMethodDetail(d);
         if (abnormal) return;
-        if ("PAYMENT_PENDING".equals(o.orderStatusCd)) orders.markPaid(o, p.paymentId, now);
-        else {   // 승인 요청 중인 주문은 만료하지 않으므로 오지 않는 경로. 오면 운영자가 확인
+        if ("PAYMENT_PENDING".equals(o.orderStatusCd)) {
+            orders.markPaid(o, p.paymentId, now);
+            shipmentRequests.createForPaidOrder(o.orderId, now);   // 결제 완료와 같은 트랜잭션에서 출고 요청 (IM-63 A, 주문 1-5 A)
+        } else {   // 승인 요청 중인 주문은 만료하지 않으므로 오지 않는 경로. 오면 운영자가 확인
             manual(pr, "STATUS_MISMATCH", "승인됐으나 주문 상태 " + o.orderStatusCd);
             mapper.updateProcessing(pr);
         }

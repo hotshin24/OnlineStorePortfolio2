@@ -199,4 +199,13 @@
            AND <include refid="visibleStyle"/>
            AND <include refid="visibleColor"/>
     </select>
+
+    <!-- 출고 요청 상품에 복사할 묶음 배송 가능 여부 (DC-176 A). 판매 상세는 스타일과 1:1 (PC-294 A) -->
+    <select id="findSkuBundles" resultType="com.shop.product.domain.SkuBundle">
+        SELECT k.SKU_ID, sd.BUNDLE_DELIVERY_YN
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE_SALE_DETAIL sd ON sd.STYLE_ID = sc.STYLE_ID
+         WHERE k.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
 </mapper>

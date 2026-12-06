@@ -1,0 +1,127 @@
+package com.shop.delivery.service;
+
+import com.shop.common.time.BusinessDays;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.delivery.domain.ShipmentRequestItemRow;
+import com.shop.delivery.domain.ShipmentRequestRow;
+import com.shop.delivery.domain.WarehouseRow;
+import com.shop.delivery.mapper.DeliveryMapper;
+import com.shop.inventory.domain.CommitmentPlace;
+import com.shop.inventory.service.StockShipmentService;
+import com.shop.order.domain.OrderShipmentItem;
+import com.shop.order.domain.OrderShipmentOrder;
+import com.shop.order.service.OrderShipmentSupport;
+import com.shop.product.service.ProductOrderService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 결제 완료 주문의 출고 요청 생성 (IM-62 B, IM-63 A). 결제 승인 반영 트랜잭션 안에서 부른다(MANDATORY): 출고 요청 일시와
+ * 주문 상품 출고 요청 일시를 같은 값으로 같은 트랜잭션에서 쓴다 (정책명세 출고 요청 생성 조, 1-5 A).
+ * <ul>
+ *   <li>요청 단위: 주문 1건에 1건, 배송 서비스 유형·약정 공급 일자가 다르면 나눈다 (DC-23 A). 생성 중복 방지 키
+ *       ORDER:{주문 ID}:{배송 서비스 유형}:{약정 공급 일자 yyyyMMdd 또는 NONE} (IM-64 B, DC-31 A). 같은 키가 있으면 다시 만들지 않는다.</li>
+ *   <li>상태: 줄 중 하나라도 확보가 보관 센터 행이면 재고 입고 대기, 아니면 출고 대기 (DC-65 C, DC-170 A, IM-65 A).</li>
+ *   <li>기한: 기산일 = 결제 완료일, 법정 출고 기한 = 기산일 + 3영업일 (DC-3 A, IM-69 A). 창고는 사용 중인 출고 센터 (DC-66 A).</li>
+ *   <li>요청 상품: 주문 상품 1줄씩, 묶음 배송 가능 여부는 판매 상세에서 복사 (DC-176 A), 수량 = 주문 수량 − 취소 수량.</li>
+ * </ul>
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+public class ShipmentRequestService {
+
+    private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    private final DeliveryMapper mapper;
+    private final DeliveryHistory history;
+    private final OrderShipmentSupport orders;
+    private final StockShipmentService stock;
+    private final ProductOrderService products;
+
+    public ShipmentRequestService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders,
+                                  StockShipmentService stock, ProductOrderService products) {
+        this.mapper = mapper;
+        this.history = history;
+        this.orders = orders;
+        this.stock = stock;
+        this.products = products;
+    }
+
+    /** 결제 완료된 주문 상품의 출고 요청을 만들고 주문 상품을 출고 요청으로 바꾼다. 만든 요청 ID 목록 */
+    public List<Long> createForPaidOrder(long orderId, LocalDateTime now) {
+        OrderShipmentOrder o = orders.lockOrder(orderId);
+        List<OrderShipmentItem> items = orders.lockItems(orderId);
+        List<OrderShipmentItem> paid = items.stream().filter(i -> "PAID".equals(i.orderItemStatusCd)).toList();
+        if (paid.isEmpty()) return List.of();
+        for (OrderShipmentItem it : paid) {
+            if (!"STANDARD".equals(it.deliveryServiceTypeCd))   // 주문 생성이 일반 배송만 받는다. 출고 마감 일시 정책(DC-55 A)은 도착 보장을 열 때
+                throw new IllegalStateException("도착 보장 주문 상품 " + it.orderItemId + "의 출고 요청은 아직 만들지 않습니다.");
+            if (it.currentPromisedSupplyDt != null)              // 예약 판매는 주문 생성이 거부한다 (IM-46 A)
+                throw new IllegalStateException("약정 공급일이 있는 주문 상품 " + it.orderItemId + "의 출고 요청은 아직 만들지 않습니다.");
+        }
+        Map<Long, CommitmentPlace> places = stock.places(paid.stream().map(i -> i.orderItemId).toList());
+        Map<Long, String> bundle = products.bundleDeliveryYn(paid.stream().map(i -> i.skuId).distinct().toList());
+        WarehouseRow wh = mapper.findFulfillmentWarehouse();
+        if (wh == null) throw new IllegalStateException("사용 중인 출고 센터가 없습니다.");
+
+        Map<String, List<OrderShipmentItem>> groups = new LinkedHashMap<>();
+        for (OrderShipmentItem it : paid) groups.computeIfAbsent(key(orderId, it), k -> new ArrayList<>()).add(it);
+
+        LocalDate base = now.toLocalDate();
+        Map<Long, Long> requestByItem = new LinkedHashMap<>();
+        List<Long> created = new ArrayList<>();
+        for (var g : groups.entrySet()) {
+            if (mapper.findRequestByKey(g.getKey()) != null) continue;   // 재시도: 같은 키의 요청이 이미 있음 (DC-31 A)
+            boolean storage = false;
+            for (OrderShipmentItem it : g.getValue()) {
+                CommitmentPlace p = places.get(it.orderItemId);
+                if (p == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + it.orderItemId + "의 재고 확보가 없습니다.");
+                storage |= "STORAGE".equals(p.warehouseRoleCd);
+            }
+            ShipmentRequestRow r = new ShipmentRequestRow();
+            r.requestReasonCd = "ORDER";
+            r.shipmentRequestKeyVal = g.getKey();
+            r.orderId = orderId;
+            r.shipmentRequestStatusCd = storage ? "WAITING_STOCK" : "READY";
+            r.requestedAt = now;
+            r.statusChangedAt = now;
+            r.deadlineBaseDt = base;
+            r.legalShipDeadlineDt = BusinessDays.plus(base, 3);
+            r.deliveryServiceTypeCd = g.getValue().get(0).deliveryServiceTypeCd;
+            r.warehouseId = wh.warehouseId;
+            mapper.insertRequest(r);
+            List<ShipmentRequestItemRow> rows = new ArrayList<>();
+            for (OrderShipmentItem it : g.getValue()) {
+                ShipmentRequestItemRow ri = new ShipmentRequestItemRow();
+                ri.shipmentRequestId = r.shipmentRequestId;
+                ri.requestReasonCd = "ORDER";
+                ri.orderItemId = it.orderItemId;
+                ri.skuId = it.skuId;
+                ri.bundleDeliveryYn = bundle.get(it.skuId);
+                ri.requestQty = it.orderQty - it.canceledQty;
+                mapper.insertRequestItem(ri);
+                rows.add(ri);
+                requestByItem.put(it.orderItemId, r.shipmentRequestId);
+            }
+            history.request(r, null, "REQUEST_CREATED", null, rows, now);
+            created.add(r.shipmentRequestId);
+        }
+        orders.markShipmentRequested(o, items, requestByItem, now);
+        return created;
+    }
+
+    static String key(long orderId, OrderShipmentItem it) {
+        return "ORDER:" + orderId + ":" + it.deliveryServiceTypeCd + ":"
+                + (it.currentPromisedSupplyDt == null ? "NONE" : it.currentPromisedSupplyDt.format(YMD));
+    }
+}

@@ -1,5 +1,6 @@
 package com.shop.order.service;
 
+import com.shop.common.time.BusinessDays;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inventory.service.StockCommitmentService;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -48,10 +48,10 @@ public class OrderPaymentSupport {
         return o;
     }
 
-    /** 결제 완료 반영. 공급 조치 기한 = 결제 완료일 + 3영업일 (8-4 A, 영업일 달력 SYS 전이라 토·일만 뺀다) */
+    /** 결제 완료 반영. 공급 조치 기한 = 결제 완료일 + 3영업일 (8-4 A, IM-69 A 공통 영업일 계산) */
     public void markPaid(OrderPaymentState o, long paymentId, LocalDateTime now) {
         changeOrder(o, "PAID", now, null);
-        LocalDate due = plusBusinessDays(now.toLocalDate(), 3);
+        LocalDate due = BusinessDays.plus(now.toLocalDate(), 3);
         List<Long> ids = new ArrayList<>();
         for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
             if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;
@@ -117,14 +117,5 @@ public class OrderPaymentSupport {
         mapper.insertStatusHist(h);
         it.orderItemStatusCd = newStatus;
         return h.orderItemStatusHistId;
-    }
-
-    static LocalDate plusBusinessDays(LocalDate d, int n) {
-        LocalDate x = d;
-        while (n > 0) {
-            x = x.plusDays(1);
-            if (x.getDayOfWeek() != DayOfWeek.SATURDAY && x.getDayOfWeek() != DayOfWeek.SUNDAY) n--;
-        }
-        return x;
     }
 }

@@ -94,6 +94,10 @@ class PaymentTest {
     void restore() {
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
+        String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -202,7 +206,7 @@ class PaymentTest {
         assertThat(c.getResponse().getStatus()).as(c.getResponse().getContentAsString()).isEqualTo(200);
         assertThat((String) read(c, "$.paymentStatusCd")).isEqualTo("APPROVED");
         assertThat((String) read(c, "$.paymentDisplayStatusCd")).isEqualTo("PAID");
-        assertThat((String) read(c, "$.orderStatusCd")).isEqualTo("PAID");
+        assertThat((String) read(c, "$.orderStatusCd")).isEqualTo("SHIPMENT_REQUESTED");   // 같은 트랜잭션에서 출고 요청 (IM-63 A)
         assertThat(pg.calls(pk)).isEqualTo(1);
 
         Map<String, Object> p = payment(no);
@@ -220,10 +224,13 @@ class PaymentTest {
         assertThat(d.get("IDENTITY_VERIFICATION_METHOD_CD")).isEqualTo("APP_CARD");
 
         Map<String, Object> it = item(orderNo);
-        assertThat(it.get("ORDER_ITEM_STATUS_CD")).isEqualTo("PAID");
+        assertThat(it.get("ORDER_ITEM_STATUS_CD")).isEqualTo("SHIPMENT_REQUESTED");
         assertThat(it.get("SUPPLY_ACTION_DUE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 9)));   // 일요일 + 3영업일
         assertThat(it.get("STOCK_COMMITMENT_STATUS_CD")).isEqualTo("ALLOCATED");
-        assertThat(lastHist(orderNo)).isEqualTo("PAYMENT_APPROVED:PAID:1:1:-");
+        assertThat(jdbc.queryForList("SELECT CONCAT(h.STATUS_CHANGE_REASON_CD, ':', h.NEW_STATUS_CD, ':', h.ORDER_ITEM_ROW_VER, ':', h.PAYMENT_ID IS NOT NULL)"
+                + " FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID"
+                + " WHERE o.ORDER_NO = ? ORDER BY h.ORDER_ITEM_STATUS_HIST_ID", String.class, orderNo))
+                .containsExactly("ORDER_CREATED:PAYMENT_PENDING:0:0", "PAYMENT_APPROVED:PAID:1:1", "SHIPMENT_REQUESTED:SHIPMENT_REQUESTED:2:0");
         assertThat(jdbc.queryForObject("SELECT PAYMENT_COMPLETED_AT FROM ORD_ORDER WHERE ORDER_NO = ?", LocalDateTime.class, orderNo)).isEqualTo(NOW);
 
         // 승인된 결제에 승인 요청을 다시 보내면 PG를 다시 부르지 않고 지금 상태
@@ -251,7 +258,7 @@ class PaymentTest {
         Map<String, Object> d = jdbc.queryForMap("SELECT * FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = ?", p.get("PAYMENT_ID"));
         assertThat(d.get("IDENTITY_VERIFIER_CD")).isEqualTo("EASY_PAY_PROVIDER");
         assertThat(d.get("CARD_COMPANY_CD")).isEqualTo("HYUNDAI");   // 토스 61 → 코드 대응
-        assertThat(orderStatus(orderNo)).isEqualTo("PAID");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
     }
 
     // ---------------------------------------------------------------- 실패
@@ -413,7 +420,7 @@ class PaymentTest {
         }
         assertThat(pg.calls(pk)).isEqualTo(1);
         assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
-        assertThat(orderStatus(orderNo)).isEqualTo("PAID");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
     }
 
     @Test
@@ -442,7 +449,7 @@ class PaymentTest {
         assertThat(pg.calls(pkA) + pg.calls(pkB)).isEqualTo(1);
         String failed = "FAILED".equals(payment(a).get("PAYMENT_STATUS_CD")) ? a : b;
         assertThat(payment(failed).get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("DUPLICATE_PAYMENT");
-        assertThat(orderStatus(orderNo)).isEqualTo("PAID");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
     }
 
     private static void sleep(long ms) {

@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배송 출고 (IM-62 B). 상태를 바꾸는 갱신은 이전 상태·행 버전 조건이고 0행이면 서비스가 거절한다 (DC-174 A, DC-112 A) -->
+<mapper namespace="com.shop.delivery.mapper.DeliveryMapper">
+
+    <sql id="warehouseCols">
+        WAREHOUSE_ID, WAREHOUSE_CD, WAYBILL_SENDER_NM, POSTAL_CODE_VAL, ROAD_ADDR, DETAIL_ADDR, REPRESENTATIVE_PHONE_NUMBER_VAL,
+        CARRIER_CUSTOMER_CD, CARRIER_PICKUP_BRANCH_CD
+    </sql>
+
+    <select id="findFulfillmentWarehouse" resultType="com.shop.delivery.domain.WarehouseRow">
+        SELECT <include refid="warehouseCols"/>
+          FROM WMS_WAREHOUSE
+         WHERE WAREHOUSE_ROLE_CD = 'FULFILLMENT' AND CUSTOMER_SHIPMENT_YN = 'Y' AND USE_YN = 'Y' AND DELETED_AT IS NULL
+    </select>
+
+    <select id="findWarehouse" resultType="com.shop.delivery.domain.WarehouseRow">
+        SELECT <include refid="warehouseCols"/> FROM WMS_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId}
+    </select>
+
+    <!-- ================= 출고 요청 ================= -->
+
+    <sql id="requestCols">
+        SHIPMENT_REQUEST_ID, REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD, REQUESTED_AT,
+        STATUS_CHANGED_AT, WAREHOUSE_RELEASED_AT, REQUEST_COMPLETED_AT, DEADLINE_BASE_DT, LEGAL_SHIP_DEADLINE_DT,
+        DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, SHIPMENT_HOLD_REASON_CD, HELD_AT, HOLD_RELEASED_AT, ACTIVE_HOLD_CNT, ROW_VER
+    </sql>
+
+    <select id="findRequestByKey" resultType="com.shop.delivery.domain.ShipmentRequestRow">
+        SELECT <include refid="requestCols"/> FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL = #{key}
+    </select>
+
+    <select id="findRequest" resultType="com.shop.delivery.domain.ShipmentRequestRow">
+        SELECT <include refid="requestCols"/> FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+    </select>
+
+    <select id="lockRequests" resultType="com.shop.delivery.domain.ShipmentRequestRow">
+        SELECT <include refid="requestCols"/>
+          FROM DLV_SHIPMENT_REQUEST
+         WHERE SHIPMENT_REQUEST_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY SHIPMENT_REQUEST_ID
+           FOR UPDATE
+    </select>
+
+    <!-- 주문 원인: 회원 ID NULL(CK_DLV_SHIPMENT_REQUEST_NON_ORDER), 내부 목표 출고 일자 NULL(CK_…_INTERNAL_SHIP_TARGET_DT), 법정 기한 필수 -->
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="shipmentRequestId">
+        INSERT INTO DLV_SHIPMENT_REQUEST (REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD, REQUESTED_AT,
+                                          STATUS_CHANGED_AT, DEADLINE_BASE_DT, LEGAL_SHIP_DEADLINE_DT, DELIVERY_SERVICE_TYPE_CD,
+                                          WAREHOUSE_ID, ACTIVE_HOLD_CNT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{requestReasonCd}, #{shipmentRequestKeyVal}, #{orderId}, #{shipmentRequestStatusCd}, #{requestedAt},
+                #{statusChangedAt}, #{deadlineBaseDt}, #{legalShipDeadlineDt}, #{deliveryServiceTypeCd},
+                #{warehouseId}, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateRequest">
+        UPDATE DLV_SHIPMENT_REQUEST
+           SET SHIPMENT_REQUEST_STATUS_CD = #{shipmentRequestStatusCd},
+               STATUS_CHANGED_AT = #{statusChangedAt},
+               WAREHOUSE_RELEASED_AT = #{warehouseReleasedAt},
+               REQUEST_COMPLETED_AT = #{requestCompletedAt},
+               SHIPMENT_HOLD_REASON_CD = #{shipmentHoldReasonCd},
+               HELD_AT = #{heldAt},
+               HOLD_RELEASED_AT = #{holdReleasedAt},
+               ACTIVE_HOLD_CNT = #{activeHoldCnt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId} AND SHIPMENT_REQUEST_STATUS_CD = #{expectStatusCd} AND ROW_VER = #{expectRowVer}
+    </update>
+
+    <insert id="insertRequestItem" useGeneratedKeys="true" keyProperty="shipmentRequestItemId">
+        INSERT INTO DLV_SHIPMENT_REQUEST_ITEM (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD, ORDER_ITEM_ID, SKU_ID, BUNDLE_DELIVERY_YN, REQUEST_QTY,
+                                               PACKED_TOTAL_QTY, SHIPPED_QTY, OUT_OF_STOCK_QTY, CANCEL_PENDING_QTY, CANCELED_QTY,
+                                               OUT_OF_STOCK_EVENT_CNT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{shipmentRequestId}, #{requestReasonCd}, #{orderItemId}, #{skuId}, #{bundleDeliveryYn}, #{requestQty},
+                0, 0, 0, 0, 0, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="requestItemCols">
+        i.SHIPMENT_REQUEST_ITEM_ID, i.SHIPMENT_REQUEST_ID, i.REQUEST_REASON_CD, i.ORDER_ITEM_ID, i.SKU_ID, i.BUNDLE_DELIVERY_YN, i.REQUEST_QTY,
+        i.PACKED_TOTAL_QTY, i.SHIPPED_QTY, i.OUT_OF_STOCK_QTY, i.CANCEL_PENDING_QTY, i.CANCELED_QTY, i.REMAINING_SHIP_QTY, i.ROW_VER,
+        r.ORDER_ID, r.SHIPMENT_REQUEST_STATUS_CD, r.WAREHOUSE_ID
+    </sql>
+
+    <select id="findRequestItems" resultType="com.shop.delivery.domain.ShipmentRequestItemRow">
+        SELECT <include refid="requestItemCols"/>
+          FROM DLV_SHIPMENT_REQUEST_ITEM i JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = i.SHIPMENT_REQUEST_ID
+         WHERE i.SHIPMENT_REQUEST_ID IN <foreach collection="requestIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY i.SHIPMENT_REQUEST_ITEM_ID
+    </select>
+
+    <select id="findRequestItemsByIds" resultType="com.shop.delivery.domain.ShipmentRequestItemRow">
+        SELECT <include refid="requestItemCols"/>
+          FROM DLV_SHIPMENT_REQUEST_ITEM i JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = i.SHIPMENT_REQUEST_ID
+         WHERE i.SHIPMENT_REQUEST_ITEM_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY i.SHIPMENT_REQUEST_ITEM_ID
+    </select>
+
+    <!-- 담은 수량 + 결품 + 취소 + 취소 대기 ≤ 요청 수량 (CK_DLV_SHIPMENT_REQUEST_ITEM_QTY와 같은 조건을 앞서 확인) -->
+    <update id="addPackedQty">
+        UPDATE DLV_SHIPMENT_REQUEST_ITEM
+           SET PACKED_TOTAL_QTY = PACKED_TOTAL_QTY + #{qty}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_REQUEST_ITEM_ID = #{id}
+           AND PACKED_TOTAL_QTY + #{qty} + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY &lt;= REQUEST_QTY
+    </update>
+
+    <update id="addShippedQty">
+        UPDATE DLV_SHIPMENT_REQUEST_ITEM
+           SET SHIPPED_QTY = SHIPPED_QTY + #{qty}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_REQUEST_ITEM_ID = #{id} AND SHIPPED_QTY + #{qty} &lt;= PACKED_TOTAL_QTY
+    </update>
+
+    <!-- ================= 출고·운송장 ================= -->
+
+    <sql id="shipmentCols">
+        SHIPMENT_ID, SHIPMENT_NO, SHIPMENT_STATUS_CD, STATUS_CHANGED_AT, SHIPPED_AT, VALID_WAYBILL_CNT, DELIVERED_WAYBILL_CNT,
+        RETURNED_WAYBILL_CNT, LOST_WAYBILL_CNT, CANCEL_REQUESTED_AT, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL,
+        ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD, DELIVERY_ADDRESS_VER, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD,
+        WAREHOUSE_ID, SHIPMENT_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER
+    </sql>
+
+    <!-- 도서산간이 아니면 기준표 ID NULL (CK_DLV_SHIPMENT_REMOTE_AREA_POSTCODE_ID, 기준표는 2차). 개인정보 보유 사유는 주문 거래 기록 -->
+    <insert id="insertShipment" useGeneratedKeys="true" keyProperty="shipmentId">
+        INSERT INTO DLV_SHIPMENT (SHIPMENT_NO, SHIPMENT_STATUS_CD, STATUS_CHANGED_AT, VALID_WAYBILL_CNT, DELIVERED_WAYBILL_CNT, RETURNED_WAYBILL_CNT,
+                                  LOST_WAYBILL_CNT, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR,
+                                  DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD, DELIVERY_ADDRESS_VER, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD, WAREHOUSE_ID,
+                                  ROW_VER, PII_RETENTION_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{shipmentNo}, #{shipmentStatusCd}, #{statusChangedAt}, 0, 0, 0,
+                0, #{recipientNm}, #{recipientMobilePhoneNumberEnc}, #{postalCodeVal}, #{roadAddr}, #{lotNumberAddr},
+                #{detailAddressEnc}, #{deliveryPlaceCd}, #{deliveryAddressVer}, #{deliveryRequestEnc}, #{remoteAreaCd}, #{warehouseId},
+                0, 'ORDER_TRANSACTION', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findShipment" resultType="com.shop.delivery.domain.ShipmentRow">
+        SELECT <include refid="shipmentCols"/> FROM DLV_SHIPMENT WHERE SHIPMENT_ID = #{shipmentId}
+    </select>
+
+    <select id="lockShipment" resultType="com.shop.delivery.domain.ShipmentRow">
+        SELECT <include refid="shipmentCols"/> FROM DLV_SHIPMENT WHERE SHIPMENT_ID = #{shipmentId} FOR UPDATE
+    </select>
+
+    <update id="updateShipment">
+        UPDATE DLV_SHIPMENT
+           SET SHIPMENT_STATUS_CD = #{shipmentStatusCd},
+               STATUS_CHANGED_AT = #{statusChangedAt},
+               SHIPPED_AT = #{shippedAt},
+               VALID_WAYBILL_CNT = #{validWaybillCnt},
+               SHIPMENT_MANUAL_CHECK_REASON_CD = #{shipmentManualCheckReasonCd},
+               MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
+               MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_ID = #{shipmentId} AND SHIPMENT_STATUS_CD = #{expectStatusCd} AND ROW_VER = #{expectRowVer}
+    </update>
+
+    <select id="countWaybills" resultType="int">
+        SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = #{shipmentId}
+    </select>
+
+    <!-- 고객 코드는 발번에 쓴 창고 행 값을 복사 (DC-190 A), 송장 배송지 버전 = 출고 배송지 버전 (DC-118 B) -->
+    <insert id="insertWaybill" useGeneratedKeys="true" keyProperty="waybillId">
+        INSERT INTO DLV_WAYBILL (SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD,
+                                 INVOICE_ISSUED_AT, BOX_SIZE_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{shipmentId}, #{labelAddressVer}, #{trackingNo}, #{externalVendorId}, #{carrierCustomerCd}, 'INVOICE_ISSUED',
+                #{invoiceIssuedAt}, #{boxSizeCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertWaybillItem">
+        INSERT INTO DLV_WAYBILL_ITEM (WAYBILL_ID, SHIPMENT_REQUEST_ITEM_ID, PACKED_QTY, CONFIRMED_SHORTAGE_QTY, PREVIOUS_CONFIRMED_SHORTAGE_QTY,
+                                      DAMAGED_QTY, SHORTAGE_RESHIPPED_QTY, DAMAGE_RESHIPPED_QTY, WHOLE_BOX_RESHIPPED_QTY,
+                                      UNDELIVERED_CANCELED_QTY, SHIPMENT_REVERSED_QTY, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{waybillId}, #{shipmentRequestItemId}, #{packedQty}, 0, 0, 0, 0, 0, 0, 0, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="waybillCols">
+        WAYBILL_ID, SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD, INVOICE_ISSUED_AT,
+        BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, ROW_VER
+    </sql>
+
+    <select id="findValidWaybills" resultType="com.shop.delivery.domain.WaybillRow">
+        SELECT <include refid="waybillCols"/> FROM DLV_WAYBILL
+         WHERE SHIPMENT_ID = #{shipmentId} AND WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED'
+         ORDER BY WAYBILL_ID
+    </select>
+
+    <select id="lockWaybill" resultType="com.shop.delivery.domain.WaybillRow">
+        SELECT <include refid="waybillCols"/> FROM DLV_WAYBILL WHERE WAYBILL_ID = #{waybillId} FOR UPDATE
+    </select>
+
+    <update id="updatePackVerified">
+        UPDATE DLV_WAYBILL
+           SET PACK_VERIFIED_AT = #{packVerifiedAt}, PACK_VERIFIED_ADMIN_ID = #{packVerifiedAdminId},
+               PACK_VERIFICATION_METHOD_CD = #{packVerificationMethodCd}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{waybillId} AND WAYBILL_STATUS_CD = 'INVOICE_ISSUED' AND ROW_VER = #{rowVer}
+    </update>
+
+    <select id="findShipmentLines" resultType="com.shop.delivery.domain.ShipmentLine">
+        SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, i.SHIPMENT_REQUEST_ID, r.ORDER_ID, i.ORDER_ITEM_ID, i.SKU_ID, wi.PACKED_QTY
+          FROM DLV_WAYBILL w
+          JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+          JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = i.SHIPMENT_REQUEST_ID
+         WHERE w.SHIPMENT_ID = #{shipmentId} AND w.WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED'
+         ORDER BY wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID
+    </select>
+
+    <select id="findShipmentRequestIds" resultType="long">
+        SELECT DISTINCT i.SHIPMENT_REQUEST_ID
+          FROM DLV_WAYBILL w
+          JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+          JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+         WHERE w.SHIPMENT_ID = #{shipmentId}
+         ORDER BY i.SHIPMENT_REQUEST_ID
+    </select>
+
+    <!-- 출고 수량을 줄인 재고 확보를 남긴다 (DC-75 A). 수정 컬럼은 행 버전과 함께 -->
+    <update id="setWaybillItemCommitment">
+        UPDATE DLV_WAYBILL_ITEM
+           SET STOCK_COMMITMENT_ID = #{refId}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{id} AND SHIPMENT_REQUEST_ITEM_ID = #{id2}
+    </update>
+
+    <!-- ================= 상태 이력 ================= -->
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="statusHistId">
+        INSERT INTO DLV_STATUS_HIST (SHIPMENT_REQUEST_ID, SHIPMENT_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+                                     STATUS_CHANGE_REASON_CD, CHANGED_AT, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, SOURCE_SHIPMENT_ID,
+                                     AFTER_REQUEST_SHIPPED_QTY, AFTER_REQUEST_REMAINING_QTY, AFTER_VALID_WAYBILL_CNT, AFTER_DELIVERED_WAYBILL_CNT,
+                                     AFTER_RETURNED_WAYBILL_CNT, AFTER_LOST_WAYBILL_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{shipmentRequestId}, #{shipmentId}, #{targetRowVer}, #{historyEventTypeCd}, #{beforeStatusCd}, #{afterStatusCd},
+                #{statusChangeReasonCd}, #{changedAt}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{sourceShipmentId},
+                #{afterRequestShippedQty}, #{afterRequestRemainingQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},
+                #{afterReturnedWaybillCnt}, #{afterLostWaybillCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>

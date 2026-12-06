@@ -1,0 +1,44 @@
+package com.shop.delivery.carrier;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 가짜 택배사 (IM-67 A, shop.delivery.carrier.client = fake). 같은 요청 키면 같은 송장번호를 돌려준다.
+ * 테스트는 prepareFailure로 다음 발번을 실패시킬 수 있다. 번호는 69로 시작하는 12자리(테스트 데이터 56…과 겹치지 않음).
+ */
+@Component
+@ConditionalOnProperty(name = "shop.delivery.carrier.client", havingValue = "fake")
+public class FakeCarrierClient implements CarrierClient {
+
+    private final AtomicLong seq = new AtomicLong(690_000_000_000L);
+    private final Map<String, String> issued = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
+    private final Map<String, String> failures = new ConcurrentHashMap<>();
+
+    @Override
+    public String issue(WaybillIssueRequest r) {
+        calls.computeIfAbsent(r.requestKey(), k -> new AtomicInteger()).incrementAndGet();
+        String fail = failures.remove(r.requestKey());
+        if (fail != null) throw new CarrierException(fail);
+        return issued.computeIfAbsent(r.requestKey(), k -> Long.toString(seq.incrementAndGet()));
+    }
+
+    @Override
+    public void cancel(String trackingNo) {
+    }
+
+    public void prepareFailure(String requestKey, String message) {
+        failures.put(requestKey, message);
+    }
+
+    public int calls(String requestKey) {
+        AtomicInteger c = calls.get(requestKey);
+        return c == null ? 0 : c.get();
+    }
+}

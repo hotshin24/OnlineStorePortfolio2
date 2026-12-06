@@ -1,0 +1,72 @@
+package com.shop.delivery.service;
+
+import com.shop.delivery.domain.DeliveryStatusHistRow;
+import com.shop.delivery.domain.ShipmentRequestItemRow;
+import com.shop.delivery.domain.ShipmentRequestRow;
+import com.shop.delivery.domain.ShipmentRow;
+import com.shop.delivery.mapper.DeliveryMapper;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 상태 이력 쓰기 (T-1 C, DC-140 A~DC-146 A). 대상 행을 고친 UPDATE와 같은 트랜잭션에서 그 UPDATE가 올린 행 버전으로 쓴다 (DC-141 A).
+ * 최초 생성·상태 전이 행에는 판정 당시 수량을 복사하고, 보류 행은 비운다 (CK_DLV_STATUS_HIST_JUDGED_QTY).
+ */
+@Component
+class DeliveryHistory {
+
+    private final DeliveryMapper mapper;
+
+    DeliveryHistory(DeliveryMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    /** 요청 대상 최초 생성(before = null)·상태 전이 */
+    void request(ShipmentRequestRow r, String before, String reasonCd, Long sourceShipmentId, List<ShipmentRequestItemRow> items, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, r.shipmentRequestStatusCd, reasonCd);
+        h.shipmentRequestId = r.shipmentRequestId;
+        h.targetRowVer = r.rowVer;
+        h.historyEventTypeCd = before == null ? "CREATED" : "STATUS_CHANGED";
+        h.sourceShipmentId = sourceShipmentId;
+        h.afterRequestShippedQty = items.stream().mapToInt(i -> i.shippedQty).sum();
+        h.afterRequestRemainingQty = items.stream().mapToInt(ShipmentRequestItemRow::packableQty).sum()
+                + items.stream().mapToInt(i -> i.packedTotalQty - i.shippedQty).sum();
+        mapper.insertHist(h);
+    }
+
+    /** 요청 보류 적용 (DC-142 A): 상태 그대로, 사유 HOLD_CHANGED */
+    long hold(ShipmentRequestRow r, String holdReasonCd, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, r.shipmentRequestStatusCd, r.shipmentRequestStatusCd, "HOLD_CHANGED");
+        h.shipmentRequestId = r.shipmentRequestId;
+        h.targetRowVer = r.rowVer;
+        h.historyEventTypeCd = "HOLD_APPLIED";
+        h.shipmentHoldReasonCd = holdReasonCd;
+        h.afterActiveHoldCnt = r.activeHoldCnt;
+        mapper.insertHist(h);
+        return h.statusHistId;
+    }
+
+    /** 출고 대상 최초 생성·상태 전이 (운송장 결과 수 4개를 복사, DC-151 A) */
+    void shipment(ShipmentRow s, String before, String reasonCd, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, reasonCd);
+        h.shipmentId = s.shipmentId;
+        h.targetRowVer = s.rowVer;
+        h.historyEventTypeCd = before == null ? "CREATED" : "STATUS_CHANGED";
+        h.afterValidWaybillCnt = s.validWaybillCnt;
+        h.afterDeliveredWaybillCnt = s.deliveredWaybillCnt;
+        h.afterReturnedWaybillCnt = s.returnedWaybillCnt;
+        h.afterLostWaybillCnt = s.lostWaybillCnt;
+        mapper.insertHist(h);
+    }
+
+    private static DeliveryStatusHistRow base(LocalDateTime at, String before, String after, String reasonCd) {
+        DeliveryStatusHistRow h = new DeliveryStatusHistRow();
+        h.beforeStatusCd = before;
+        h.afterStatusCd = after;
+        h.statusChangeReasonCd = reasonCd;
+        h.changedAt = at;
+        return h;
+    }
+}

@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
  *   <li>일반 주문 조건: 일반 주문 가능 수량(판매 가능 − 안전 재고) ≥ 수량 (5-1 B). 안전 재고 사용 수량은 늘 0 (IC-190 A).</li>
  *   <li>같은 주문 상품을 다시 부르면 진행 중 확보가 같은 SKU·수량일 때 그 행을 돌려주고, 다르면 오류 (IM-40 A).</li>
  * </ul>
- * 출고 차감(원장, 월 마감 잠금), 입고 예정 예약, 재발송·비주문 확보는 배송 단계 이후 범위다.
+ * 출고 차감은 StockShipmentService (IM-68 A). 입고 예정 예약, 재발송·비주문 확보는 그 뒤 범위다.
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
