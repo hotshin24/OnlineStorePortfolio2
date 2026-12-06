@@ -58,6 +58,7 @@ public enum ErrorCode {
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)
     PAYMENT_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST),      // 다시 보낸 승인 요청의 결제 키·금액이 처음 인증과 다름
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 결제번호이거나 다른 회원의 결제
+    PG_WEBHOOK_INVALID(HttpStatus.BAD_REQUEST),            // PG 코드 형식이 틀리거나 본문에 이벤트 종류가 없는 웹훅 (IM-78 A)
 
     // 배송
     ADMIN_ACTOR_REQUIRED(HttpStatus.FORBIDDEN),            // 창고 작업은 관리자 행위자만 (DC-83 A, IM-66 A)

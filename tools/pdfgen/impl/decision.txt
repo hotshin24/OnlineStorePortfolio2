@@ -1996,3 +1996,307 @@ DB 제약까지 확인
 #choice B
 #answer "a, a, a, a, b" (그룹 2)
 #apply `DeliveryTest` 7개: 결제 승인 트랜잭션의 출고 요청(키 `ORDER:{주문 ID}:STANDARD:NONE`, 기산일 12-06·법정 기한 12-09, 출고 센터, 요청 상품 1줄·묶음 배송 Y, 주문 상품·주문 `SHIPMENT_REQUESTED`, 이력), 보관 센터 확보 → `WAITING_STOCK`·작업 지시 거부, 작업 지시 검사(회원 행위자 403, 서면 교부 전 409, 주문 보류 → 요청 `ORDER_HOLD` 보류·이력 `HOLD_APPLIED`, 다시 지시하면 `REQUEST_HELD`), 전체 흐름(출고 번호 형식, 담을 수 있는 수량 초과, 포장 확인 전 출발 차단·예외 표시, 출발 뒤 출고·요청·확보 `CLOSED`·운송장 상품 확보 ID·현재고·원장 키·주문 상품 `SHIPPED`·이력 `DELIVERY_UPDATE`·주문 `SHIPPED`, 다시 출발하면 그대로), 택배사 발번 실패(행 없음, 같은 요청 키로 다시 발번), 동시성 2개(같은 출고 동시 출발 → 한 번만·원장 1행, 출발 vs 출고 요청 보류 → 잠금 순서로 한쪽이 기다리고 보류가 먼저면 출발 차단·출발이 먼저면 보류 행 버전이 뒤). 커밋하므로 끝나면 이번 주문·결제·확보·배송 행을 지우고 현재고를 되돌림. 전체 68개 통과, 배송 테스트는 세 번 더 돌려 모두 통과.
+@@IM-71
+#title 결제 배치 첫 범위
+#target 구현 5단계 배치: 결제 마무리 (`com.shop.batch`, `com.shop.payment.service.PaymentBatchService`·`PgWebhookService`)
+#what
+IM-71~IM-80 (2026-12-06 사용자 "다음 작업 진행 제안해" → 제안 A(5단계 배치: 결제 마무리 — 결과 불명 조회, 결제 만료, PG 웹훅 수신 처리, 추천) "a 진행" 뒤 질문 9개 두 그룹, 답 "b, a, a, a" / "a, a, a, a, c", 반영 중 시드 충돌로 IM-80을 따로 물어 "b", 모두 추천안)
+
+조사가 끝났습니다. 질문은 9개(IM-71~IM-79)이고 두 그룹으로 나눠 묻습니다. 답을 모두 받은 뒤 한 번에 만들고 결정 PDF도 한 번만 만듭니다.
+
+**전체 목록**
+- 그룹 1 (범위·바탕): IM-71 첫 범위 · IM-72 배치 테이블 DDL · IM-73 작업 행 시드 · IM-74 목록에 없는 작업 2개
+- 그룹 2 (방식과 값): IM-75 스케줄러 · IM-76 트랜잭션 단위 · IM-77 조회 정책값 · IM-78 웹훅 수신 경로 · IM-79 테스트
+
+**함께 볼 사실**
+- 배치 테이블 `SYS_BATCH_JOB`(작업)·`SYS_BATCH_RUN`(실행 이력)은 배치 설계에서 1차입니다. 하지만 1차 DDL 63개(IM-12 A)에는 들어 있지 않습니다.
+- 이미 정해져 다시 묻지 않는 것:
+  - 앱 배치는 작업 행 잠금 컬럼으로 한 번만 돕니다(`LOCK_EXPIRES_AT` 조건부 UPDATE, BT-3 A).
+  - 실행 행은 업무 트랜잭션 밖에서 먼저 커밋합니다(BT-18 A). 상태는 실행 중, 성공, 일부 실패, 실패, 중단, 건너뜀 6개입니다(BT-5 A).
+  - 배치가 쓴 행의 행위자는 `BATCH` + 작업 코드입니다(BT-22 A).
+- 결제 쪽 규칙도 이미 정해져 있습니다:
+  - 결과 불명은 정책값 간격으로 PG에 조회하고, 최대 횟수를 넘으면 예외 수동 처리로 넘깁니다.
+  - 승인 요청 뒤 정책값 시간이 지나도록 인증 완료에 머문 행은 결과 불명으로 바꿉니다.
+  - 웹훅은 "조회하라"는 신호로만 씁니다. 수신함에 넣고 커밋한 뒤, 처리기가 PG에 조회해 같은 적용 함수로 반영합니다.
+  - 주문 만료 배치는 결과 불명이나 승인 요청 중인 결제가 있는 주문을 건너뜁니다. 만료할 때는 주문·주문 상품 이력(`PAYMENT_TIMEOUT`, 계기 `EXPIRY_BATCH`, 배치 실행 ID), 결제 행 만료, 재고 해제(`ORD_HIST:` 키)를 한 트랜잭션에서 합니다.
+- 1차 작업 목록에는 `ORD_PAYMENT_EXPIRY`(5분마다)가 있습니다. 결제 **승인** 결과 불명 조회와 웹훅 처리 작업은 목록에 없습니다(취소 조회 `PAY_CANCEL_INQUIRY`만 있음).
+
+**무엇을 정하나:** 이번에 만들 결제 배치의 범위입니다.
+#ex
+**예시:** 회원 1이 코트 주문 `20261206-K3F8QZ`를 만들고 결제하지 않으면 주문 기한 30분 뒤 만료 배치가 다음을 처리합니다.
+- 주문과 주문 상품을 만료로 바꿈(이력 `PAYMENT_TIMEOUT`)
+- 준비 상태 결제 행을 만료로 바꿈
+- 코트 블랙 M 예약 1벌을 해제
+
+카드 승인 응답이 오지 않은 결제는 결과 불명입니다. 조회 배치가 1분마다 PG에 물어 승인이면 주문이 결제 완료·출고 요청까지 가고, 거래가 없으면 실패로 끝납니다. 토스가 보낸 웹훅은 수신함에 쌓이고, 처리기가 같은 조회로 반영합니다.
+#opt A
+배치 바탕(실행 이력·잠금) + 결제 기한 경과 주문 만료만
+가장 작고, 결제 대기 주문이 정리됨
+결과 불명 결제가 끝나지 않고 남음
+#opt B
+A + 결과 불명 조회(승인 요청 뒤 멈춘 인증 완료 → 결과 불명 전환 포함) + 웹훅 수신·처리. 만료·실패 뒤 늦게 온 승인은 이상 승인으로 표시만 하고 자동 취소는 뒤로 미룸
+고객 결제의 모든 끝이 닫힘(결제 완료 / 실패 / 만료). 4단계에서 미룬 일이 모두 닫힘
+이상 승인은 표시만 되고 돈은 운영자가 돌려줘야 함(예외 수동 처리)
+#opt C
+B + 이상 승인·금액 불일치 자동 취소(결제 취소 행, 취소 처리 중 금액, 취소 결과 불명 조회 `PAY_CANCEL_INQUIRY`)
+1차 결제 흐름이 끝까지 닫힘
+결제 취소는 고객 주문 취소·결품 환불과 같은 구조라 따로 크게 하는 편이 나음. 범위가 두 배 가까이 됨
+#rec B
+#reason 고객 결제가 "확인 중"에서 끝나지 않는 빈 곳을 이번에 닫습니다. 취소 흐름은 주문 취소·결품 환불과 묶어 한 번에 만드는 편이 깔끔합니다.
+#choice B
+#answer "b, a, a, a" (그룹 1)
+#apply 작업 3개: `ORD_PAYMENT_EXPIRY`(`PaymentBatchService.expireOverdueOrders`), `PAY_APPROVAL_INQUIRY`(`inquireUnknownApprovals`, ① 승인 요청 뒤 2분 넘게 인증 완료인 행 → 결과 불명 ② 조회), `PAY_WEBHOOK_PROCESS`(`PgWebhookService.processInbox`). 동기 응답·조회·웹훅이 같은 적용 함수 `PaymentService.applyPgResult`를 거침(3-5 C): PG 승인이면 승인 반영(확정 경로 `PG_INQUIRY`·`WEBHOOK`), 실패·만료 행이면 이상 승인(이전 사유·일시 유지, 이전 확정 경로를 `ABNORMAL_PREV_CONFIRM_ROUTE_CD`로, 3-8 A·PYC-47 B), 주문이 결제 대기가 아니거나 다른 진행 중 결제가 있어도 이상 승인(실패 사유 `ORDER_EXPIRED`·`DUPLICATE_PAYMENT`), 이상 승인은 예외 수동 처리(`OTHER`)로만 올리고 주문은 바꾸지 않음(자동 취소는 취소 단계). 거래 없음은 `PG_ERROR`(PG 결과 코드 `NOT_FOUND_PAYMENT`), PG `ABORTED`·`EXPIRED`는 `PG_DECLINED`, 그 밖의 PG 상태는 그대로. 만료 배치는 주문 행 잠금 뒤 다시 확인하고 결과 불명·승인 요청 중 결제가 있으면 건너뜀, 아니면 준비·인증 완료 결제를 `ORDER_EXPIRED`(우리 판정)로, 주문은 `OrderPaymentSupport.expireByBatch`(이력 `PAYMENT_TIMEOUT`, 계기 `EXPIRY_BATCH`, `BATCH_RUN_ID` = 실행 ID, 재고 해제 키 `ORD_HIST:{이력 ID}:`). Claude가 정한 것: 거래 없음의 실패 사유 `PG_ERROR`, PG 상태 `ABORTED`·`EXPIRED`만 실패로 봄, 주문 대상 조회는 함수 인덱스 식 그대로.
+@@IM-72
+#title 배치 테이블 DDL
+#target `tools/pdfgen/ddl/` 생성기, `db/migration/V3__sys_batch.sql`
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** `SYS_BATCH_JOB`·`SYS_BATCH_RUN`을 Flyway에 어떻게 넣을지 정합니다.
+#ex
+**예시:** A안이면 DDL 생성기의 대상에 배치 원본(`bat/data.py`)을 더합니다. V 파일은 `V1__sys_code` → `V2__sys_admin` → **`V3__sys_batch`** → `V4__scm_warehouse` … 순서가 되고, 뒤 번호가 하나씩 밀립니다. 대응 파일 `sql_BAT.py`에 CHECK·인덱스 문장의 SQL을 모두 적고, `verify.py`에 배치 위반 사례도 더합니다.
+#opt A
+생성기 대상에 배치를 더함(관리자 다음 V3, 뒤 번호 밀림). 대응 파일을 모두 채움(보류 아님)
+다른 도메인과 같은 방식이고, 관리자 FK도 바로 걸림
+V 번호가 바뀜(정식 배포 전이라 덮어써도 됨, IM-4 A). 로컬 DB를 다시 비워야 함
+#opt B
+A와 같되 맨 끝 새 파일 `V12__sys_batch.sql`
+기존 번호가 그대로
+생성기 순서(FK 순)와 파일 순서가 어긋나는 예외가 생김
+#opt C
+배치 테이블 없이 실행 기록은 애플리케이션 로그만
+가장 빠름
+설계된 실행 이력·잠금(BT-3 A)을 쓸 수 없고, 주문 이력의 배치 실행 ID를 채울 수 없음
+#rec A
+#reason 주문 만료 이력에 배치 실행 ID가 필수라 실행 이력 테이블이 있어야 합니다. 정식 배포 전이라 번호를 다시 매겨도 비용이 작습니다.
+#choice A
+#answer "b, a, a, a" (그룹 1)
+#apply `ddl/model.py` `DOMAINS`에 `('BAT', 'bat')`(관리자 다음), `gen.py` `FILE_NAME` `'BAT': 'sys_batch'` → V1 `sys_code` · V2 `sys_admin` · V3 `sys_batch` · V4 `scm_warehouse` · V5 `mbr` · V6 `prd` · V7 `inv` · V8 `ord` · V9 `pay` · V10 `dlv` · V11 `cross_fk` · V12 `seed`(옛 V3~V11은 `git rm`). 대응 파일 `ddl/sql_BAT.py` 24개 모두 채움(CHECK 11, UK 3, IX 7, 복합 자기 FK 1, 앱 검사 1: 재실행이 같은 기준 일자로 이미 성공한 실행을 다시 돌리는지), `gen.py` 알려진 컬럼 표시에 "값 참조". 하루 한 번 함수 UK는 처음에 `(BASE_DT)`를 괄호로 써 MySQL 오류 3762(컬럼 하나를 함수 인덱스로 쓸 수 없음)가 나서 일반 키 부분 `BASE_DT`로 고침. 테이블 63 → 65, FK 159 → 163. `xref.py`·`impl_list.py` 표기 "배치 (SYS)", DDL 엑셀 2개 다시 만듦(대조표 미대응 74 그대로, 구현 목록 83항목). 백엔드 `MigrationTest` 마이그레이션 12개·테이블 65·FK 163. 로컬 DB는 옛 V 파일 상태라 `docker compose down -v` 뒤 다시 띄워야 함.
+@@IM-73
+#title 작업 행 시드
+#target `tools/pdfgen/ddl/seed.py` → `db/migration/V12__seed.sql`
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** `SYS_BATCH_JOB` 행을 어디서 넣을지 정합니다. 작업 행이 없으면 실행을 시작할 수 없습니다(BT-2 A).
+#ex
+**예시:** A안이면 배치 테스트 데이터의 1차 작업 42행이 모두 `V11__seed.sql`에 들어갑니다. 그중 이번에 돌아가는 것은 `ORD_PAYMENT_EXPIRY` 등 몇 개뿐입니다.
+#opt A
+1차 작업 42행 전부를 시드로(테스트 데이터와 같은 행, IM-29 A 방식)
+시드 규칙과 같음. 관리자 화면에서 전체 목록이 보임
+아직 구현하지 않은 작업 행도 생김(사용 여부 Y인데 실행이 없어 빠진 실행 감시에 걸림, 감시는 아직 없음)
+#opt B
+이번에 구현하는 작업 행만 시드로
+실제와 맞음
+시드가 테스트 데이터와 달라져 `verify.py` 대조 규칙에 예외가 생김
+#opt C
+앱이 처음 실행할 때 작업 행을 만듦
+시드 관리 없음
+작업 코드 재사용 금지·담당 등 운영 값을 코드에 두게 됨
+#rec A
+#reason 시드 = 테스트 데이터 규칙(IM-29 A)을 그대로 따르는 쪽이 단순합니다. 빠진 실행 감시(`BATCH_MONITOR`)를 만들 때, 구현하지 않은 작업을 어떻게 볼지 정하면 됩니다.
+#choice A
+#answer "b, a, a, a" (그룹 1)
+#apply `seed.py` `SEED`에 `SYS_BATCH_JOB` 전부(1차 42 + IM-74 A의 2 = 44행), 시드 파일은 배치를 V3에 더해 `V12__seed.sql`(139행). 반영 중 테스트 데이터 작업 행이 운영 중 상태(사용 중지, 담당 관리자 FK, 알림, 잠금)를 담고 있어 V12가 관리자 FK에서 멈추는 충돌을 찾아 IM-80으로 따로 물음.
+@@IM-74
+#title 1차 작업 목록에 없는 작업 2개
+#target `testdata/rows.py` 배치 절(`_BJOBS`), 배치 정책명세 넘김
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** 결제 **승인** 결과 불명 조회와 웹훅 수신함 처리기를 어느 작업으로 돌릴지 정합니다. 배치 설계의 1차 작업 목록(`JOBS`)에 둘 다 없습니다.
+#ex
+**예시:** A안이면 작업 코드 `PAY_APPROVAL_INQUIRY`(1분마다)와 `PAY_WEBHOOK_PROCESS`(1분마다)를 더하고, 배치 정책명세 넘김에 "작업 목록에 더할 것"으로 적습니다. 배치 도메인을 다시 열 때 BT 번호로 확인받습니다.
+#opt A
+새 작업 2개를 구현하고, 작업 목록 반영은 배치 도메인 넘김으로(지금은 구현 쪽 시드에만 더함)
+작업마다 실행 이력·잠금·감시가 따로 됨
+배치 설계 문서와 잠시 어긋남(넘김으로 닫음)
+#opt B
+기존 `ORD_PAYMENT_EXPIRY`가 만료 전에 결과 불명 조회·웹훅 처리도 함께 함
+작업 목록을 바꾸지 않음
+주문 작업이 결제 PG 호출까지 맡아 실패 원인이 섞이고, 5분 간격이라 결과 확인이 늦음
+#opt C
+작업 행 없이 스케줄러만으로 돌림(실행 이력 없음)
+문서 변경 없음
+BT-2 A("작업 행이 없으면 실행 못 함")와 맞지 않음
+#rec A
+#reason 결과 불명 조회는 고객이 기다리는 일이라 짧은 간격이 필요하고, PG 장애 때 실패 원인이 주문 만료와 섞이면 안 됩니다. 배치 설계 문서는 넘김으로 맞춥니다.
+#choice A
+#answer "b, a, a, a" (그룹 1)
+#apply `testdata/rows.py` 배치 절에 `_BJOBS` = `JOBS_P1` + 2행: 43 `PAY_APPROVAL_INQUIRY` 결과 불명 승인 조회(PAY, 앱 배치, 1분마다, 한도 5분·진행 없음 3분, 근거 결제 3-6 A·3-7 A), 44 `PAY_WEBHOOK_PROCESS` PG 웹훅 처리(같은 값, 근거 결제 7-2 A·3-5 C·PYC-107 A). 기존 실행 행 1~15의 작업 ID는 그대로. 배치 원본 `bat/data.py`·정책명세는 고치지 않았고(배치 도메인 일), 배치 정책명세 넘김에 적는 것은 배치 도메인을 다시 열 때(BT 번호로 확인). 배치 테스트 데이터 엑셀은 다시 만들지 않음.
+@@IM-75
+#title 스케줄러
+#target `com.shop.batch.BatchRunner`, `BatchScheduling`
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** 애플리케이션 배치를 무엇으로 정해진 시각에 돌릴지 정합니다. 동시 실행은 작업 행 잠금이 막도록 이미 정해져 있습니다(BT-3 A).
+#ex
+**예시:** A안이면 `@Scheduled(fixedDelay = 60초)`가 서버마다 1분마다 `PAY_APPROVAL_INQUIRY`를 부릅니다. 서버가 2대여도 `UPDATE SYS_BATCH_JOB … WHERE JOB_CD = 'PAY_APPROVAL_INQUIRY' AND (LOCK_EXPIRES_AT IS NULL OR LOCK_EXPIRES_AT < NOW(6))`로 1행을 바꾼 서버만 실행 행을 만들고 일합니다.
+#opt A
+스프링 `@Scheduled` + 공통 배치 실행기(작업 행 잠금, 실행 행 시작·진행·종료, 사용 여부 N이면 건너뜀). 주기는 설정값(BT-11 A)
+설계된 테이블·잠금을 그대로 쓰고 의존성이 늘지 않음
+재시작·재실행 화면 같은 기능은 직접 만들어야 함
+#opt B
+Spring Batch
+청크·재시작 기능이 있음
+자체 메타데이터 테이블(`BATCH_JOB_INSTANCE` 등)이 생겨 설계한 실행 이력과 이중이 되고, 이름 규칙에도 맞지 않음
+#opt C
+Quartz(JDBC 저장소)
+클러스터 스케줄링
+`QRTZ_*` 테이블 11개가 더 생기고, 잠금이 설계와 이중이 됨
+#rec A
+#reason 실행 이력·잠금·재시도가 이미 DB 설계로 정해져 있어, 그 위에 얇은 실행기만 두는 편이 맞습니다.
+#choice A
+#answer "a, a, a, a, c" (그룹 2)
+#apply `batch/BatchRunner.run(작업 코드, 본문)`: 행위자 `BATCH` + 작업 코드, 작업 행이 없으면 오류(BT-2 A), 사용 여부 N이면 건너뜀 실행 행(종료 = 시작, 요약 "작업 사용 중지")만, 아니면 실행 중 행 INSERT와 잠금 UPDATE(잠금 만료 = 시작 + 실행 한도 분, 서버 이름, 현재 실행 ID, 조건 사용 여부 Y·잠금 없음 또는 만료, 앱 시계 기준)를 한 트랜잭션으로 커밋하고 잠금을 못 잡으면 둘 다 되돌려 아무것도 남기지 않음(Claude가 정함: 1분 작업이 서버마다 건너뜀 행을 쌓지 않게). 끝나면 상태(실패 0 성공, 실패 있고 성공·건너뜀 있으면 일부 실패, 아니면 실패, 본문 예외면 실패)·건수·실패 건 JSON(최대 100, BT-6 A)·결과 요약 JSON·오류 요약(따옴표 안 값 `?`, BT-29 A)을 쓰고 같은 트랜잭션에서 잠금을 이 실행 ID일 때만 풂. 서버 이름은 `shop.batch.instance-name`(비우면 호스트 이름), 로그 추적 키 `batch-…`(MDC). 정기 실행은 각 작업 메서드의 `@Scheduled(fixedDelayString)`이고 `BatchScheduling`(`@EnableScheduling`)이 `shop.batch.scheduling.enabled = true`일 때만 켬(테스트는 false), 주기 설정 `shop.batch.schedule.*` PT5M·PT1M·PT1M. 만료된 잠금을 넘겨받을 때 앞 실행을 중단으로 정리하는 것은 감시 작업(BT-17 A) 범위라 하지 않음.
+@@IM-76
+#title 트랜잭션 단위
+#target `BatchRunner.BatchContext.each`, 결제 작업 3개
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** 배치가 대상 여러 건을 어떤 단위로 커밋할지 정합니다.
+#ex
+**예시:** A안이면 만료 배치가 기한 지난 주문 120건을 100건씩 읽습니다. 주문 1건마다 트랜잭션 하나(주문 행 잠금 → 조건 다시 확인 → 만료·결제 만료·재고 해제)로 처리하므로, 주문 5531만 잠금 대기로 실패하면 나머지 119건은 커밋됩니다. 실행 행은 일부 실패(실패 1, `FAILED_ITEM_JSON` `[{"key":"ORDER:5531","error":"LOCK_WAIT_TIMEOUT"}]`)가 됩니다. 결과 불명 조회는 결제 1건마다 T1(선점) → PG 조회(트랜잭션 밖) → T2(반영)입니다.
+#opt A
+대상 1건 = 트랜잭션 1개. 대상 목록은 정해진 수(설정값 100)씩 읽고, 건마다 잠금 뒤 조건을 다시 확인. PG 호출은 트랜잭션 밖
+한 건 실패가 다른 건을 막지 않고, 설계된 일부 실패·실패 건 기록과 맞음
+커밋 수가 많음(1차 규모에서는 문제없음)
+#opt B
+묶음(100건) = 트랜잭션 1개
+커밋이 적음
+한 건 오류로 100건이 되돌아가고, PG 호출을 트랜잭션 안에서 하게 됨
+#opt C
+실행 전체 = 트랜잭션 1개
+가장 단순
+잠금이 길어 고객 결제 승인과 오래 부딪힘
+#rec A
+#reason (표 아래 추천 이유 없음, 추천 A만 표시)
+#choice A
+#answer "a, a, a, a, c" (그룹 2)
+#apply `BatchContext.each(대상 목록, 키, 처리)`: 대상 수만큼 대상 건수를 늘리고 건마다 처리 결과(성공·건너뜀·실패 코드, 예외는 그 대상의 실패로 셈)를 세며 묶음이 끝날 때마다 진행 일시·건수를 따로 커밋. 대상은 `shop.batch.page-size`(100)씩 ID 순 다음 묶음(건너뛴 대상이 다시 잡히지 않게). 주문 만료는 주문 1건 = 트랜잭션 1개(주문 행 → 결제 행 잠금 → 다시 확인), 결과 불명 조회는 T1(주문 → 결제 잠금, 조회 횟수 +1, 다음 조회 일시 = 지금 + 간격으로 선점) → PG 조회(트랜잭션 밖) → T2(같은 순서로 잠그고 아직 결과 불명일 때만 적용), 웹훅은 잡기(조건부 UPDATE) → 결제 찾기 → PG 조회 → 적용 트랜잭션(수신함 갱신은 잡은 시각 조건, 0행이면 적용도 되돌림, PYC-129 B). 키는 `ORDER:{주문 ID}`, `PAYMENT:{결제번호}`, `WEBHOOK:{수신함 ID}`.
+@@IM-77
+#title 결과 불명 조회·웹훅 재시도 정책값
+#target `PaymentProperties`, `application.yml` `shop.payment.*`
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** 값이 [미정]인 결제 정책값 4개를 이번 구현에 어떻게 쓸지 정합니다: 조회 간격 `INQUIRY_INTERVAL`, 조회 최대 횟수 `INQUIRY_MAX_COUNT`, 웹훅 재시도 한도 `WEBHOOK_RETRY_MAX`, 재시도 간격 `WEBHOOK_RETRY_INTERVAL`.
+#ex
+**예시:** A안이면 다음과 같습니다.
+- 결과 불명 결제는 1분마다 조회하고, 10번째 조회에서도 결과가 없으면 예외 수동 처리로 표시한 뒤 조회를 멈춥니다(`NEXT_INQUIRY_AT` NULL).
+- 웹훅 처리는 조회 실패 때 1분 간격으로 5번까지 다시 하고, 넘으면 수신함 행을 운영 검토 필요로 둡니다.
+#opt A
+설정값 `shop.payment`에 제안 값(조회 1분·10회, 웹훅 1분·5회) [확인 필요], 넘으면 예외 수동 처리·운영 검토. 공통코드 시드가 생기면 읽게 바꿈(IM-23·IM-59와 같음)
+결제 단계와 같은 방식, 바로 가능
+값은 아직 근거 없는 제안값
+#opt B
+A + 조회 간격을 점점 늘림(1·2·4·8분…)
+PG 장애 때 호출이 줄어듦
+정책명세는 고정 간격("정책값 간격으로")이라 규칙을 바꾸는 일
+#opt C
+최대 횟수 없이 계속 조회
+결과가 언젠가 확정됨
+"넘으면 예외 수동 처리"와 다르고, PG에 거래가 영영 없는 건이 계속 조회됨
+#rec A
+#reason (표 아래 추천 이유 없음, 추천 A만 표시)
+#choice A
+#answer "a, a, a, a, c" (그룹 2)
+#apply `PaymentProperties`에 `inquiryInterval` 1m, `inquiryMaxCount` 10, `webhookRetryMax` 5, `webhookRetryInterval` 1m, 질문에 없던 `webhookProcessTimeout` 5m(처리기 선점 기한, `WEBHOOK_PROCESS_TIMEOUT` [미정])·`webhookDedupRuleVer` `TOSS_HASH_V1`(`WEBHOOK_DEDUP_RULE_VER` [미정])도 같은 방식 제안값 [확인 필요]. 조회 횟수가 최대에 닿았는데도 결과 불명이면(조회 오류 또는 PG 미확정 상태) 다음 조회 일시를 비우고 예외 수동 처리 `INQUIRY_LIMIT_EXCEEDED`. 웹훅은 실패마다 재시도 횟수 +1, 한도를 넘으면 `NEEDS_REVIEW`·`RETRY_EXHAUSTED`·운영 검토 진입 일시(처음만).
+@@IM-78
+#title 웹훅 수신 경로와 PG 조회
+#target `PgWebhookController` `POST /api/pg/webhooks/{PG 코드}`, `PgClient.inquire`
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** PG 웹훅을 받는 HTTP 경로와 처리기가 PG에 묻는 조회 방식을 정합니다.
+#ex
+**예시:** A안이면 다음과 같습니다.
+1. 토스가 `POST /api/pg/webhooks/TOSS`로 `{eventType: "PAYMENT_STATUS_CHANGED", data: {orderId: "20261206-K3F8QZ001", paymentKey, status: "DONE"}}`를 보냅니다.
+2. 수신함에 1행을 넣어 커밋하고 200으로 답합니다. 중복 방지 키는 이벤트 ID가 없어 대체 해시(PG·종류·거래번호·상태·시각)입니다.
+3. 처리기가 1분 안에 `PgClient.inquire(paymentKey)`로 조회해, 승인 응답과 같은 적용 함수로 반영합니다(결과 확정 경로 `WEBHOOK_INQUIRY`).
+#opt A
+인증 없는 `POST /api/pg/webhooks/{PG 코드}`(수신함 넣기만, 바로 200), 처리기 작업이 조회·반영. `PgClient`에 결제 조회를 더하고 가짜 구현은 테스트가 결과를 심음. 토스 결제 웹훅은 서명이 없어 검증 방식 "검증 값 없음"(조회로 확인), [확인 필요: 계약 PG 웹훅 서명]
+정책명세(수신함 커밋 → 응답, 조회로만 반영) 그대로
+공개 경로가 하나 생김(조회로만 반영하므로 가짜 웹훅이 와도 결과를 바꿀 수 없음)
+#opt B
+수신 API 없이 처리기·조회만 만들고, 수신함 행은 테스트가 넣음
+공개 경로 없음
+웹훅 흐름 전체를 확인할 수 없음
+#opt C
+받을 때 그 요청 안에서 바로 조회·반영
+반영이 빠름
+PG 응답 시간 안에 조회를 끝내야 하고, "먼저 커밋 후 처리"와 다름
+#rec A
+#reason (표 아래 추천 이유 없음, 추천 A만 표시)
+#choice A
+#answer "a, a, a, a, c" (그룹 2)
+#apply 수신 `PgWebhookService.receive`: PG 코드 형식(영문 대문자로 시작 2~30자)·이벤트 종류가 없으면 400 `PG_WEBHOOK_INVALID`, 행위자 `EXTERNAL` + PG 코드, 중복 방지 키 = SHA-256 hex(PG|종류|paymentKey|status|createdAt, PYC-134 A), 상태 `RECEIVED`·다음 처리 예정 = 수신 일시(PYC-107 A), 검증 방식 `NONE`·결과 `NOT_APPLICABLE`, 결제번호(형식이 맞을 때만)·PG 거래번호·PG 상태·PG 발생 일시(한국 시각으로)·전송 ID·재전송 횟수(토스 헤더)·발신 IP, UK에 막히면 원래 행 중복 수신 횟수 +1(PYC-135 B), 응답은 본문 없는 200. 처리 `processInbox`: 처리 대상(함수 인덱스 식)을 수신함 ID 순으로 잡기(다음 처리 예정 = 지금 + 선점 기한, 마지막 처리 시작 = 지금), `PAYMENT_STATUS_CHANGED`가 아니면 `IGNORED`·`UNSUPPORTED_EVENT`, 결제 없음 `WAITING_MATCH`·`TARGET_NOT_FOUND`(실패 단계 `MATCH`), PG 코드·거래번호가 다르면 `NEEDS_REVIEW`·`TARGET_MISMATCH`, PG 조회 실패 `INQUIRY_FAILED`(단계 `INQUIRY`), 적용해 결제 행이 바뀌면 `APPLIED`, 아니면 `IGNORED`·`ALREADY_APPLIED`, 찾은 결제 ID·처리 일시. 결과 확정 경로는 값 목록에 있는 `WEBHOOK`(질문의 `WEBHOOK_INQUIRY`는 없는 값, 기록 주). `PgClient.inquire(PG, 결제 키, 결제번호)`와 `PgNotFoundException`(토스 `NOT_FOUND_PAYMENT`), 가짜 PG는 `prepareInquiry`로 정한 결과 → 그 결제 키로 승인해 준 결과 → 거래 없음 순. 경로 `/api/pg/webhooks/**`는 기본 보안 체인(열림).
+@@IM-79
+#title 테스트 범위
+#target `backend/src/test/java/com/shop/payment/PaymentBatchTest.java`, `tools/pdfgen/ddl/neg/neg_BAT.sql`
+#what
+(전체 목록·함께 볼 사실은 IM-71)
+
+**무엇을 정하나:** 결제 배치 테스트 구성입니다.
+#ex
+**예시:** B안의 동시성 테스트 2개는 다음과 같습니다.
+- 만료 배치와 결제 승인이 같은 주문에 동시에 옴 → 주문 행 잠금으로 둘 중 하나만 반영됩니다. 승인이 먼저면 만료가 건너뛰고, 만료가 먼저면 승인이 기한 경과로 거절됩니다.
+- 같은 작업을 두 실행기가 동시에 시작함 → 작업 행 잠금으로 하나만 실행 행을 만듭니다.
+
+C안은 여기에 `verify.py` 배치 테이블 위반 사례(예: 수동 실행인데 실행 관리자 없음, 같은 기준 일자 두 번 성공)를 더합니다.
+#opt A
+통합 테스트만(만료, 결과 불명 → 승인·실패·횟수 초과, 승인 요청 뒤 멈춘 인증 완료, 웹훅 수신·중복·처리, 사용 여부 N 건너뜀)
+빠름
+잠금 경합을 확인하지 못함
+#opt B
+A + 동시성 테스트 2개
+결제·배송과 같은 수준
+테스트 시간이 조금 늘어남
+#opt C
+B + 배치 테이블 위반 사례를 `verify.py`에 더함
+새로 넣는 DDL도 다른 도메인처럼 제약까지 확인
+사례 작성이 조금 더 듦
+#rec C
+#reason IM-72 A로 배치 테이블을 DDL에 새로 넣으므로, 다른 도메인처럼 CHECK·UK가 기대한 대로 막는지 같이 확인하는 편이 맞습니다.
+#choice C
+#answer "a, a, a, a, c" (그룹 2)
+#apply `PaymentBatchTest` 11개(정기 실행 끔, 시각 12-06 12:00 고정, 테스트 데이터 대상인 승인 요청 중 결제 5의 승인 요청 일시와 대기 웹훅 3·4의 다음 처리 예정을 테스트마다 비켜 두고 되돌림, 이번 주문·결제·확보·배송·수신함·실행 행 삭제와 작업 행 잠금·사용 상태 복원): 만료(결제 만료 `ORDER_EXPIRED`·우리 판정, 이력 `PAYMENT_TIMEOUT`·`EXPIRY_BATCH`·실행 ID, 확보 `CLOSED`·해제 키 `ORD_HIST:`, 실행 행 성공·건너뜀 1(주문 4)·행위자, 잠금 해제), 결과 불명 주문 건너뜀, 사용 중지 → 건너뜀 실행 행, 조회 승인(경로 `PG_INQUIRY`, 출고 요청까지), 거래 없음 `PG_ERROR`·응답 없음 다음 조회 +1분·일부 실패·실패 건 JSON·10회째 예외 수동 처리, 멈춘 인증 완료 → 결과 불명 → 같은 실행에서 승인, 웹훅 수신 200·중복 수신·처리 `APPLIED`·경로 `WEBHOOK`·두 번째 웹훅 `ALREADY_APPLIED`, 매칭 대기·재시도 한도 `NEEDS_REVIEW`·모르는 이벤트 무시·잘못된 PG 코드 400, 만료 뒤 늦은 승인 → 이상 승인(이전 사유 `ORDER_EXPIRED`·이전 경로 `INTERNAL_DECISION`·예외 수동 처리, 주문 만료 그대로), 동시성 2개(같은 작업 동시 시작 → 잠금으로 하나만·풀린 뒤 다시 실행, 승인이 PG 응답을 기다리는 동안 기한이 지나 만료 배치가 돌면 그 주문을 건너뛰고 승인이 끝나 결제 완료). 위반 사례 `ddl/neg/neg_BAT.sql` 16개(작업 8, 실행 8), `verify.py` `ORDER`에 `BAT`. 결과: `verify.py` 모두 통과(테이블 65·FK 163·테스트 데이터 548행·시드 139행 대조·위반 사례 115/115), 백엔드 테스트 79개 통과, 배치 테스트는 두 번 더 돌려 통과. 질문 예시의 "만료가 먼저면 승인이 기한 경과로 거절"은 승인 직전 기한 확인(OC-258 A)이 이미 시험하고 있어 이번 동시성 테스트는 승인이 먼저(승인 요청 선점 뒤 PG 대기)인 쪽만 둠.
+@@IM-80
+#title 작업 행 시드와 테스트 데이터 상태 행
+#target `tools/pdfgen/ddl/seed.py` `STATE`, `testdata_sql.py`, `verify.py`
+#what
+IM-73 A 반영 중 찾은 충돌 (2026-12-06, 답 "b", 추천안)
+
+배치 테이블 DDL은 생성됐습니다. 작업 행 시드를 만들려다 IM-73 A와 이미 정한 규칙이 부딪히는 곳을 찾았습니다. 그래서 하나만 더 여쭙니다.
+
+**무엇을 정하나:** 시드에 넣을 작업 행 42개의 모양입니다. 테스트 데이터의 작업 행은 처음 모양이 아니라, 운영 중에 바뀐 상태를 일부러 담고 있습니다.
+- `ORD_WRITTEN_NOTICE_RESEND`: 사용 중지 `USE_YN = N`, 담당 관리자 7
+- `PRD_DAILY_CHECK`: 담당 관리자 3, 마지막 알림
+- `PAY_RECON`: 담당 관리자 7, 연속 실패 알림
+- `ORD_PAYMENT_EXPIRY`: 잠금 중(실행 15)
+
+시드 = 테스트 데이터 같은 행(IM-29 A)을 그대로 따르면 V11에 이 행들이 들어갑니다. 그런데 관리자 행은 시드에 없어서 담당 관리자 FK에서 V11이 멈춥니다. 창고 담당 관리자 때(IM-30 A)와 같은 문제입니다. 운영 DB도 처음부터 "중지됨"·"잠금 중"으로 시작하게 됩니다.
+#ex
+**예시:** B안이면 다음과 같습니다.
+- V11에는 42행 모두 사용 Y, 담당·잠금·알림 칸을 비운 처음 모양으로 들어갑니다.
+- 테스트 DB에서는 `afterMigrate.sql`이 시드 뒤에 `UPDATE SYS_BATCH_JOB SET USE_YN = 'N', STOP_REASON_CN = '알림톡 업체 점검 …', RESPONSIBLE_ADMIN_USER_ID = 7 … WHERE BATCH_JOB_ID = 4`처럼 상태 4건을 덮어씁니다.
+- `verify.py`는 시드 행을 처음 모양과 대조하고, 상태 칸은 덮어쓴 뒤 테스트 행과 대조합니다.
+#opt A
+테스트 데이터 작업 행도 처음 모양으로 고치고, 상태 4건은 테스트 데이터에서 뺌
+시드 = 테스트 행 규칙이 그대로
+배치 테스트 데이터의 사례(중지·알림·잠금)가 없어짐. 배치 도메인 엑셀이 바뀜
+#opt B
+시드는 처음 모양(테스트 행에서 상태 칸만 뺀 값). 테스트 데이터는 그대로 두고, `testdata_sql.py`가 시드 뒤 상태 칸 UPDATE를 넣음. `verify.py`도 같게 대조
+배치 테스트 데이터와 운영 시드가 둘 다 맞음
+시드 규칙에 "상태 칸 예외" 목록이 하나 생김
+#opt C
+IM-30 A처럼 담당 관리자 칸만 비우고, 중지·잠금·알림 상태는 시드에 그대로
+고칠 곳이 가장 적음
+운영 DB가 처음부터 사용 중지·잠금·알림 상태로 시작함
+#rec B
+#reason 배치 테스트 데이터의 사례는 배치 설계 때 정한 것이라 지우지 않는 편이 낫고, 운영 시드는 처음 모양이어야 합니다. 예외는 작업 행 상태 칸 하나로 좁힙니다.
+#choice B
+#answer "b"
+#apply `seed.py` `STATE['SYS_BATCH_JOB']`(사용 여부 Y, 사용 상태 변경 일시·중지 사유·담당 관리자·마지막 알림 2·잠금 3 NULL)와 수정 행위자 3칸 NULL(수정 전, 규칙 1)로 시드 행을 만들고(`seed_row`), 테스트 행과 다른 칸은 `state_updates`가 UPDATE 문으로: `testdata_sql.py`는 `afterMigrate.sql`에 시드 행 다음 UPDATE 4건(작업 11 상품 매일 검증·12 결제 만료·16 서면 재발송·20 PG 대사), `verify.py`는 같은 UPDATE 뒤 시드 행을 테스트 행과 `<=>` 대조(139행 중 다른 행 0). 기록 주: 질문 때 시드 파일을 V11로 적었으나 배치를 V3에 더해 `V12__seed.sql`이고, 예시의 서면 재발송 작업 ID 4는 16이 맞음.

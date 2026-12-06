@@ -1,0 +1,507 @@
+package com.shop.payment;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.batch.BatchRunRow;
+import com.shop.batch.BatchRunner;
+import com.shop.common.web.SalesChannel;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
+import com.shop.payment.pg.FakePgClient;
+import com.shop.payment.pg.PgPayment;
+import com.shop.payment.pg.PgUnknownResultException;
+import com.shop.payment.service.PaymentBatchService;
+import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.PaymentService;
+import com.shop.payment.service.PaymentStartRequest;
+import com.shop.payment.service.PgWebhookService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * 결제 마무리 배치 (IM-71 B~IM-79 C): 결제 기한 경과 주문 만료, 결과 불명 승인 조회, PG 웹훅 수신·처리, 공통 실행기.
+ * 주문은 회원 1이 코트 블랙 M 1벌(351,820원). 시각은 2026-12-06(일) 12:00 KST 고정, 정기 실행은 꺼 두고 작업을 직접 부른다.
+ * 테스트 데이터의 대상(승인 요청 중인 주문 4·결제 5, 대기 웹훅 3·4)은 테스트마다 잠시 비켜 두고 되돌린다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, PaymentBatchTest.FixedClock.class})
+class PaymentBatchTest {
+
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final long MEMBER = 1;
+    static final long AMOUNT = 351_820;
+    static final List<String> JOBS = List.of("ORD_PAYMENT_EXPIRY", "PAY_APPROVAL_INQUIRY", "PAY_WEBHOOK_PROCESS");
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            ZoneId kst = ZoneId.of("Asia/Seoul");
+            return Clock.fixed(ZonedDateTime.of(NOW, kst).toInstant(), kst);
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired OrderCreateService orders;
+    @Autowired PaymentService payments;
+    @Autowired PaymentBatchService batch;
+    @Autowired PgWebhookService webhooks;
+    @Autowired BatchRunner runner;
+    @Autowired FakePgClient pg;
+
+    long maxOrderId, maxRunId, maxInboxId;
+    List<Map<String, Object>> savedStock, savedJobs, savedInbox;
+    Object savedApprovalRequestedAt;
+
+    @BeforeEach
+    void save() {
+        maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
+        maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        maxInboxId = jdbc.queryForObject("SELECT COALESCE(MAX(PG_WEBHOOK_INBOX_ID), 0) FROM PAY_PG_WEBHOOK_INBOX", Long.class);
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
+        savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('ORD_PAYMENT_EXPIRY', 'PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS')");
+        savedInbox = jdbc.queryForList("SELECT PG_WEBHOOK_INBOX_ID, NEXT_RETRY_AT FROM PAY_PG_WEBHOOK_INBOX WHERE NEXT_RETRY_AT IS NOT NULL");
+        savedApprovalRequestedAt = jdbc.queryForObject("SELECT APPROVAL_REQUESTED_AT FROM PAY_PAYMENT WHERE PAYMENT_ID = 5", Object.class);
+        // 테스트 데이터 대상 비켜 두기: 결제 5는 방금 승인 요청한 것으로(멈춘 인증 완료가 아님), 대기 웹훅은 내일 처리로
+        jdbc.update("UPDATE PAY_PAYMENT SET APPROVAL_REQUESTED_AT = ? WHERE PAYMENT_ID = 5", NOW);
+        jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET NEXT_RETRY_AT = ? WHERE NEXT_RETRY_AT IS NOT NULL", NOW.plusDays(1));
+    }
+
+    @AfterEach
+    void restore() {
+        String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
+        String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
+        String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
+        jdbc.update("DELETE FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID > ?", maxInboxId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
+        for (Map<String, Object> r : savedStock)
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_SELLABLE_AT"), r.get("SOLD_OUT_AT"),
+                    r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("STOCK_ID"));
+        for (Map<String, Object> j : savedJobs)
+            jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = ?, USE_STATUS_CHANGED_AT = ?, STOP_REASON_CN = ?, LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?,"
+                            + " CURRENT_BATCH_RUN_ID = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE BATCH_JOB_ID = ?",
+                    j.get("USE_YN"), j.get("USE_STATUS_CHANGED_AT"), j.get("STOP_REASON_CN"), j.get("LOCK_EXPIRES_AT"), j.get("LOCK_OWNER_INSTANCE_NM"),
+                    j.get("CURRENT_BATCH_RUN_ID"), j.get("UPDATED_BY_TYPE_CD"), j.get("UPDATED_BY"), j.get("UPDATED_AT"), j.get("BATCH_JOB_ID"));
+        for (Map<String, Object> w : savedInbox)
+            jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET NEXT_RETRY_AT = ? WHERE PG_WEBHOOK_INBOX_ID = ?", w.get("NEXT_RETRY_AT"), w.get("PG_WEBHOOK_INBOX_ID"));
+        jdbc.update("UPDATE PAY_PAYMENT SET APPROVAL_REQUESTED_AT = ? WHERE PAYMENT_ID = 5", savedApprovalRequestedAt);
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    private String newOrder() {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                "101동 1001호", "DOOR", null, null, null, null);
+        OrderCreateRequest req = new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), AMOUNT, ad, "TERMS-2026-11");
+        return orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", req).orderNo();
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
+    }
+
+    private String startCard(String orderNo) {
+        return payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+    }
+
+    /** 승인 응답을 받지 못해 결과 불명이 된 결제. 돌려주는 값 = 결제 키 */
+    private String unknownPayment(String paymentNo) {
+        String pk = "pk-" + key();
+        pg.prepare(pk, r -> { throw new PgUnknownResultException("read timeout"); });
+        assertThat(payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest(pk, AMOUNT)).paymentStatusCd).isEqualTo("UNKNOWN");
+        return pk;
+    }
+
+    private static PgPayment approval(String pk, String paymentNo) {
+        return FakePgClient.cardApproval(new FakePgClient.Request("TOSS_PAYMENTS", pk, paymentNo, AMOUNT), OffsetDateTime.parse("2026-12-06T11:58:00+09:00"));
+    }
+
+    private void overdue(String orderNo) {
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, PAYMENT_DUE_AT = ? WHERE ORDER_NO = ?", NOW.minusMinutes(40), NOW.minusMinutes(10), orderNo);
+    }
+
+    private Map<String, Object> payment(String paymentNo) {
+        return jdbc.queryForMap("SELECT p.*, pr.MANUAL_CHECK_REQUIRED_YN, pr.MANUAL_CHECK_REASON_CD, pr.PG_RESULT_CD, pr.PG_PAYMENT_STATUS_VAL"
+                + " FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr USING (PAYMENT_ID) WHERE p.PAYMENT_NO = ?", paymentNo);
+    }
+
+    private String orderStatus(String orderNo) {
+        return jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, orderNo);
+    }
+
+    private Map<String, Object> run(BatchRunRow r) {
+        return jdbc.queryForMap("SELECT * FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", r.batchRunId);
+    }
+
+    private Map<String, Object> job(String code) {
+        return jdbc.queryForMap("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD = ?", code);
+    }
+
+    private String webhookBody(String paymentKey, String paymentNo, String status, String createdAt) {
+        return "{\"eventType\":\"PAYMENT_STATUS_CHANGED\",\"createdAt\":\"" + createdAt + "\",\"data\":{\"paymentKey\":\"" + paymentKey
+                + "\",\"orderId\":\"" + paymentNo + "\",\"status\":\"" + status + "\"}}";
+    }
+
+    private int postWebhook(String body) throws Exception {
+        return mvc.perform(post("/api/pg/webhooks/TOSS_PAYMENTS").header("tosspayments-webhook-transmission-id", "wh-" + key())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse().getStatus();
+    }
+
+    private Map<String, Object> inbox(String paymentNo) {
+        return jdbc.queryForMap("SELECT * FROM PAY_PG_WEBHOOK_INBOX WHERE PAYMENT_NO = ? AND PG_WEBHOOK_INBOX_ID > ? ORDER BY PG_WEBHOOK_INBOX_ID LIMIT 1", paymentNo, maxInboxId);
+    }
+
+    private static long n(Object v) {
+        return ((Number) v).longValue();
+    }
+
+    // ---------------------------------------------------------------- 결제 기한 경과 주문 만료
+
+    @Test
+    @DisplayName("만료 배치: 기한 지난 주문과 준비 결제를 만료하고 재고를 풀며, 이력에 계기 EXPIRY_BATCH와 실행 ID, 실행 행은 성공·잠금 해제")
+    void expireOverdueOrder() {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        overdue(orderNo);
+        BatchRunRow r = batch.expireOverdueOrders();
+
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
+        Map<String, Object> p = payment(no);
+        assertThat(p.get("PAYMENT_STATUS_CD")).isEqualTo("EXPIRED");
+        assertThat(p.get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("ORDER_EXPIRED");
+        assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("INTERNAL_DECISION");
+        Map<String, Object> h = jdbc.queryForMap("SELECT h.* FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
+                + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ? ORDER BY h.ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", orderNo);
+        assertThat(h.get("STATUS_CHANGE_REASON_CD")).isEqualTo("PAYMENT_TIMEOUT");
+        assertThat(h.get("PAYMENT_EXPIRY_TRIGGER_CD")).isEqualTo("EXPIRY_BATCH");
+        assertThat(n(h.get("BATCH_RUN_ID"))).isEqualTo(r.batchRunId);
+        assertThat(jdbc.queryForObject("SELECT c.STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID"
+                + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, orderNo)).isEqualTo("CLOSED");   // 전량 해제
+        assertThat(jdbc.queryForObject("SELECT e.EVENT_KEY_VAL FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
+                + " JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, orderNo))
+                .isEqualTo("ORD_HIST:" + h.get("ORDER_ITEM_STATUS_HIST_ID") + ":");
+
+        Map<String, Object> run = run(r);
+        assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+        assertThat(n(run.get("SUCCESS_CNT"))).isEqualTo(1);
+        assertThat(n(run.get("SKIP_CNT"))).isEqualTo(1);   // 테스트 데이터 주문 4: 승인 요청 중 결제가 있어 건너뜀 (3-7 A)
+        assertThat(run.get("EXECUTION_SERVER_NM")).isEqualTo("test-batch");
+        assertThat(run.get("CREATED_BY_TYPE_CD")).isEqualTo("BATCH");
+        assertThat(run.get("CREATED_BY")).isEqualTo("ORD_PAYMENT_EXPIRY");
+        assertThat(job("ORD_PAYMENT_EXPIRY").get("LOCK_EXPIRES_AT")).isNull();
+    }
+
+    @Test
+    @DisplayName("만료 배치: 결과 불명 결제가 있는 주문은 기한이 지나도 만료하지 않는다")
+    void expirySkipsUnknown() {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        unknownPayment(no);
+        overdue(orderNo);
+        BatchRunRow r = batch.expireOverdueOrders();
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+        assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
+        assertThat(n(run(r).get("SKIP_CNT"))).isEqualTo(2);
+        assertThat((String) run(r).get("RESULT_SUMMARY_JSON")).contains("\"skipped_waiting_result\": 2");
+    }
+
+    @Test
+    @DisplayName("실행기: 작업이 사용 중지면 건너뜀 실행 행만 남기고 대상을 처리하지 않는다")
+    void stoppedJobSkips() {
+        String orderNo = newOrder();
+        startCard(orderNo);
+        overdue(orderNo);
+        jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = 'N', STOP_REASON_CN = '점검' WHERE JOB_CD = 'ORD_PAYMENT_EXPIRY'");
+        BatchRunRow r = batch.expireOverdueOrders();
+        assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isEqualTo("SKIPPED");
+        assertThat(run(r).get("ENDED_AT")).isNotNull();
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+    }
+
+    // ---------------------------------------------------------------- 결과 불명 승인 조회
+
+    @Test
+    @DisplayName("결과 불명 조회: PG가 승인이면 결제 완료·출고 요청까지 반영 (확정 경로 PG_INQUIRY)")
+    void inquiryApproves() {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        BatchRunRow r = batch.inquireUnknownApprovals();
+
+        Map<String, Object> p = payment(no);
+        assertThat(p.get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+        assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("PG_INQUIRY");
+        assertThat(n(p.get("INQUIRY_CNT"))).isEqualTo(1);
+        assertThat(p.get("NEXT_INQUIRY_AT")).isNull();
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(pg.inquiries(pk)).isEqualTo(1);
+        assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    @DisplayName("결과 불명 조회: PG에 거래가 없으면 실패(PG_ERROR), 응답이 없으면 다음 조회로 미루고 한도에 닿으면 예외 수동 처리")
+    void inquiryNotFoundAndLimit() {
+        String o1 = newOrder();
+        String no1 = startCard(o1);
+        unknownPayment(no1);   // 조회 결과를 정하지 않음 → 가짜 PG는 거래 없음
+        String o2 = newOrder();
+        String no2 = startCard(o2);
+        String pk2 = unknownPayment(no2);
+        pg.prepareInquiry(pk2, req -> { throw new PgUnknownResultException("timeout"); });
+        BatchRunRow r = batch.inquireUnknownApprovals();
+
+        Map<String, Object> p1 = payment(no1);
+        assertThat(p1.get("PAYMENT_STATUS_CD")).isEqualTo("FAILED");
+        assertThat(p1.get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("PG_ERROR");
+        assertThat(p1.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("PG_INQUIRY");
+        assertThat(p1.get("PG_RESULT_CD")).isEqualTo("NOT_FOUND_PAYMENT");
+        Map<String, Object> p2 = payment(no2);
+        assertThat(p2.get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
+        assertThat(n(p2.get("INQUIRY_CNT"))).isEqualTo(1);
+        assertThat(p2.get("NEXT_INQUIRY_AT")).isEqualTo(NOW.plusMinutes(1));
+        Map<String, Object> run = run(r);
+        assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIAL_FAILED");
+        assertThat(n(run.get("FAILURE_CNT"))).isEqualTo(1);
+        assertThat((String) run.get("FAILED_ITEM_JSON")).contains("PAYMENT:" + no2).contains("PG_NO_RESPONSE");
+
+        // 한도: 9번 조회한 행이 10번째에도 응답이 없으면 조회를 멈추고 예외 수동 처리
+        jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no2);
+        batch.inquireUnknownApprovals();
+        p2 = payment(no2);
+        assertThat(n(p2.get("INQUIRY_CNT"))).isEqualTo(10);
+        assertThat(p2.get("NEXT_INQUIRY_AT")).isNull();
+        assertThat(p2.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("Y");
+        assertThat(p2.get("MANUAL_CHECK_REASON_CD")).isEqualTo("INQUIRY_LIMIT_EXCEEDED");
+    }
+
+    @Test
+    @DisplayName("결과 불명 조회: 승인 요청 뒤 2분 넘게 인증 완료에 머문 결제를 결과 불명으로 바꾸고 같은 실행에서 조회")
+    void stuckAuthenticated() {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        // 승인 요청 뒤 T2가 돌지 못한 경우를 만든다
+        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'AUTHENTICATED', UNKNOWN_OCCURRED_AT = NULL, NEXT_INQUIRY_AT = NULL, APPROVAL_REQUESTED_AT = ?"
+                + " WHERE PAYMENT_NO = ?", NOW.minusMinutes(3), no);
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        BatchRunRow r = batch.inquireUnknownApprovals();
+        Map<String, Object> p = payment(no);
+        assertThat(p.get("UNKNOWN_OCCURRED_AT")).isEqualTo(NOW);
+        assertThat(p.get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+        assertThat((String) run(r).get("RESULT_SUMMARY_JSON")).contains("\"to_unknown\": 1").contains("\"confirmed_approved\": 1");
+    }
+
+    // ---------------------------------------------------------------- 웹훅
+
+    @Test
+    @DisplayName("웹훅: 받으면 수신함에 넣고 200, 같은 웹훅은 중복 수신 횟수만, 처리기가 PG 조회로 승인 반영(확정 경로 WEBHOOK)")
+    void webhookApplies() throws Exception {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        String body = webhookBody(pk, no, "DONE", "2026-12-06T11:59:00.000+09:00");
+        assertThat(postWebhook(body)).isEqualTo(200);
+        assertThat(postWebhook(body)).isEqualTo(200);
+        Map<String, Object> w = inbox(no);
+        assertThat(w.get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("RECEIVED");
+        assertThat(n(w.get("DUPLICATE_RECEIPT_CNT"))).isEqualTo(1);
+        assertThat(w.get("WEBHOOK_VERIFICATION_METHOD_CD")).isEqualTo("NONE");
+        assertThat(w.get("PG_EVENT_OCCURRED_AT")).isEqualTo(NOW.minusMinutes(1));
+        assertThat(w.get("CREATED_BY_TYPE_CD")).isEqualTo("EXTERNAL");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID > ?", Integer.class, maxInboxId)).isEqualTo(1);
+
+        BatchRunRow r = webhooks.processInbox();
+        w = inbox(no);
+        assertThat(w.get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("APPLIED");
+        assertThat(w.get("NEXT_RETRY_AT")).isNull();
+        assertThat(w.get("PROCESSED_AT")).isEqualTo(NOW);
+        assertThat(n(w.get("MATCHED_PAYMENT_ID"))).isEqualTo(n(payment(no).get("PAYMENT_ID")));
+        Map<String, Object> p = payment(no);
+        assertThat(p.get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+        assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("WEBHOOK");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+
+        // 같은 결제의 다른 웹훅(다른 시각)은 이미 반영된 것으로 무시
+        postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:30.000+09:00"));
+        webhooks.processInbox();
+        assertThat(jdbc.queryForObject("SELECT CONCAT(WEBHOOK_PROCESSING_STATUS_CD, ':', WEBHOOK_PROCESSING_REASON_CD) FROM PAY_PG_WEBHOOK_INBOX"
+                + " WHERE PAYMENT_NO = ? ORDER BY PG_WEBHOOK_INBOX_ID DESC LIMIT 1", String.class, no)).isEqualTo("IGNORED:ALREADY_APPLIED");
+    }
+
+    @Test
+    @DisplayName("웹훅: 결제를 못 찾으면 대상 매칭 대기로 다시, 한도를 넘으면 운영 검토 필요, 모르는 이벤트는 무시")
+    void webhookWaitingAndUnsupported() throws Exception {
+        String ghost = "20261206-ZZZZZZ001";
+        postWebhook(webhookBody("pk-" + key(), ghost, "DONE", "2026-12-06T11:59:00+09:00"));
+        mvc.perform(post("/api/pg/webhooks/TOSS_PAYMENTS").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventType\":\"PAYOUT_STATUS_CHANGED\",\"createdAt\":\"2026-12-06T11:59:00+09:00\",\"data\":{}}"));
+        assertThat(mvc.perform(post("/api/pg/webhooks/toss").contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus())
+                .isEqualTo(400);
+
+        BatchRunRow r = webhooks.processInbox();
+        Map<String, Object> w = inbox(ghost);
+        assertThat(w.get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("WAITING_MATCH");
+        assertThat(w.get("WEBHOOK_PROCESSING_REASON_CD")).isEqualTo("TARGET_NOT_FOUND");
+        assertThat(n(w.get("RETRY_CNT"))).isEqualTo(1);
+        assertThat(w.get("NEXT_RETRY_AT")).isEqualTo(NOW.plusMinutes(1));
+        assertThat(w.get("LAST_FAILURE_STAGE_CD")).isEqualTo("MATCH");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(WEBHOOK_PROCESSING_STATUS_CD, ':', WEBHOOK_PROCESSING_REASON_CD) FROM PAY_PG_WEBHOOK_INBOX"
+                + " WHERE WEBHOOK_EVENT_TYPE_VAL = 'PAYOUT_STATUS_CHANGED' AND PG_WEBHOOK_INBOX_ID > ?", String.class, maxInboxId)).isEqualTo("IGNORED:UNSUPPORTED_EVENT");
+        assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIAL_FAILED");
+
+        jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RETRY_CNT = 5, NEXT_RETRY_AT = ? WHERE PG_WEBHOOK_INBOX_ID = ?", NOW, w.get("PG_WEBHOOK_INBOX_ID"));
+        webhooks.processInbox();
+        w = inbox(ghost);
+        assertThat(w.get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("NEEDS_REVIEW");
+        assertThat(w.get("WEBHOOK_PROCESSING_REASON_CD")).isEqualTo("RETRY_EXHAUSTED");
+        assertThat(w.get("REVIEW_REQUIRED_AT")).isEqualTo(NOW);
+        assertThat(w.get("NEXT_RETRY_AT")).isNull();
+    }
+
+    @Test
+    @DisplayName("이상 승인: 만료 배치가 만료한 결제가 웹훅 뒤 조회로 승인이 확인되면 이상 승인(이전 사유·경로 유지)과 예외 수동 처리, 주문은 만료 그대로")
+    void lateApprovalIsAbnormal() throws Exception {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        overdue(orderNo);
+        batch.expireOverdueOrders();
+        assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("EXPIRED");
+
+        String pk = "pk-" + key();
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00+09:00"));
+        webhooks.processInbox();
+
+        Map<String, Object> p = payment(no);
+        assertThat(p.get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+        assertThat(p.get("ABNORMAL_APPROVAL_YN")).isEqualTo("Y");
+        assertThat(p.get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("ORDER_EXPIRED");
+        assertThat(p.get("EXPIRED_AT")).isNotNull();
+        assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("WEBHOOK");
+        assertThat(p.get("ABNORMAL_PREV_CONFIRM_ROUTE_CD")).isEqualTo("INTERNAL_DECISION");
+        assertThat(p.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("Y");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
+        assertThat(inbox(no).get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("APPLIED");
+    }
+
+    // ---------------------------------------------------------------- 동시성
+
+    @Test
+    @DisplayName("동시성: 같은 작업을 두 실행기가 동시에 시작하면 작업 행 잠금으로 하나만 실행 행을 남긴다")
+    void concurrentSameJob() throws Exception {
+        CountDownLatch inBody = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<BatchRunRow> first = ex.submit(() -> runner.run("ORD_PAYMENT_EXPIRY", ctx -> {
+                inBody.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(inBody.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(job("ORD_PAYMENT_EXPIRY").get("LOCK_OWNER_INSTANCE_NM")).isEqualTo("test-batch");
+            BatchRunRow second = batch.expireOverdueOrders();   // 잠금을 못 잡아 시작하지 않음
+            assertThat(second).isNull();
+            release.countDown();
+            assertThat(first.get().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", Integer.class, maxRunId)).isEqualTo(1);
+        assertThat(job("ORD_PAYMENT_EXPIRY").get("LOCK_EXPIRES_AT")).isNull();
+        BatchRunRow third = batch.expireOverdueOrders();   // 잠금이 풀린 뒤에는 다시 실행
+        assertThat(third).isNotNull();
+    }
+
+    @Test
+    @DisplayName("동시성: 승인이 PG 응답을 기다리는 동안 기한이 지나 만료 배치가 돌면 그 주문은 건너뛰고, 승인이 끝나면 결제 완료")
+    void expiryVsApproval() throws Exception {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = "pk-" + key();
+        CountDownLatch inPg = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        pg.prepare(pk, r -> {
+            inPg.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return FakePgClient.cardApproval(r, OffsetDateTime.parse("2026-12-06T12:00:00+09:00"));
+        });
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        List<String> st = new ArrayList<>();
+        try {
+            Future<String> f = ex.submit(() -> payments.confirm(MEMBER, no, new PaymentConfirmRequest(pk, AMOUNT)).paymentStatusCd);
+            assertThat(inPg.await(10, TimeUnit.SECONDS)).isTrue();   // T1 커밋(승인 요청 일시 선점) 뒤 PG 호출 중
+            overdue(orderNo);
+            BatchRunRow r = batch.expireOverdueOrders();
+            st.add(orderStatus(orderNo));
+            assertThat(n(run(r).get("SKIP_CNT"))).isEqualTo(2);   // 이 주문 + 테스트 데이터 주문 4
+            release.countDown();
+            st.add(f.get());
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(st).containsExactly("PAYMENT_PENDING", "APPROVED");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
+                + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ? AND h.STATUS_CHANGE_REASON_CD = 'PAYMENT_TIMEOUT'", Integer.class, orderNo)).isZero();
+    }
+}

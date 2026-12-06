@@ -17,4 +17,13 @@ public interface PgClient {
      * @throws PgUnknownResultException 응답을 받지 못함 (시간 초과, 연결 끊김, 5xx) → 결과 불명
      */
     PgPayment confirm(String pgCd, String paymentKey, String orderId, long amount);
+
+    /**
+     * 결제 조회 (3-7 A 결과 불명 조회, 7-2 A 웹훅 뒤 조회, IM-78 A). 결제 키가 있으면 결제 키로, 없으면 우리 결제번호(orderId)로 찾는다.
+     * 토스: GET /v1/payments/{paymentKey} 또는 /v1/payments/orders/{orderId}.
+     *
+     * @throws PgNotFoundException      PG에 거래가 없음 (승인 요청이 PG에 닿지 않음)
+     * @throws PgUnknownResultException 응답을 받지 못함 → 다음 조회로 미룸
+     */
+    PgPayment inquire(String pgCd, String paymentKey, String orderId);
 }

@@ -1,4 +1,4 @@
--- V6__inv.sql: INV 1차 테이블 8개 (tools/pdfgen/ddl/gen.py가 inv 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V7__inv.sql: INV 1차 테이블 8개 (tools/pdfgen/ddl/gen.py가 inv 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE INV_STOCK (

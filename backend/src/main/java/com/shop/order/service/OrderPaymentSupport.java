@@ -22,7 +22,8 @@ import java.util.List;
  * <ul>
  *   <li>결제 완료: 주문 결제 대기 → 결제 완료, 주문 상품 결제 대기 → 결제 완료(이력 PAYMENT_APPROVED, 결제 ID), 재고 예약 → 할당 (4-5 A).</li>
  *   <li>결제 만료: 주문·주문 상품 → 결제 기한 경과, 이력은 승인 직전 기한 경과면 PAYMENT_TIMEOUT(계기 APPROVAL_GATE, OC-258 A·OC-285 A),
- *       시도 상한 도달이면 PAYMENT_FAILED(결제 ID, OC-246 A), 재고 예약 해제(해제 요청 키 ORD_HIST:{이력 ID}:, IC-220 B).</li>
+ *       시도 상한 도달이면 PAYMENT_FAILED(결제 ID, OC-246 A), 만료 배치면 PAYMENT_TIMEOUT(계기 EXPIRY_BATCH, 배치 실행 ID, IM-71 B),
+ *       재고 예약 해제(해제 요청 키 ORD_HIST:{이력 ID}:, IC-220 B).</li>
  * </ul>
  */
 @Service
@@ -66,13 +67,28 @@ public class OrderPaymentSupport {
      * 결제 만료 반영. reasonCd = PAYMENT_TIMEOUT(승인 직전 기한 경과, paymentId 없음) 또는 PAYMENT_FAILED(시도 상한 도달, paymentId 필수).
      */
     public void expire(OrderPaymentState o, String reasonCd, Long paymentId, LocalDateTime now) {
+        expire(o, reasonCd, paymentId, "PAYMENT_TIMEOUT".equals(reasonCd) ? "APPROVAL_GATE" : null, null, now);
+    }
+
+    /** 결제 만료 배치가 기한 지난 주문을 만료 (사유 PAYMENT_TIMEOUT, 계기 EXPIRY_BATCH, 배치 실행 ID, OC-285 A, IM-71 B) */
+    public void expireByBatch(OrderPaymentState o, long batchRunId, LocalDateTime now) {
+        expire(o, "PAYMENT_TIMEOUT", null, "EXPIRY_BATCH", batchRunId, now);
+    }
+
+    /** 결제 기한이 지난 결제 대기 주문 ID (주문 ID 순, afterId 다음부터). 잠그지 않고 읽고, 처리할 때 주문 행을 잠가 다시 확인한다 */
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+    public List<Long> findOverdueOrderIds(LocalDateTime now, long afterId, int limit) {
+        return mapper.findOverduePaymentOrderIds(now, afterId, limit);
+    }
+
+    private void expire(OrderPaymentState o, String reasonCd, Long paymentId, String triggerCd, Long batchRunId, LocalDateTime now) {
         boolean timeout = "PAYMENT_TIMEOUT".equals(reasonCd);
         changeOrder(o, "PAYMENT_EXPIRED", null, now);
         List<ReleaseLine> release = new ArrayList<>();
         for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
             if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;
             changeItem(it, "PAYMENT_EXPIRED", null);
-            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, timeout ? "APPROVAL_GATE" : null, now);
+            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, triggerCd, batchRunId, now);
             release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
         }
         stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
@@ -105,6 +121,10 @@ public class OrderPaymentSupport {
     }
 
     private long hist(OrderItemState it, String newStatus, String reasonCd, Long paymentId, String triggerCd, LocalDateTime now) {
+        return hist(it, newStatus, reasonCd, paymentId, triggerCd, null, now);
+    }
+
+    private long hist(OrderItemState it, String newStatus, String reasonCd, Long paymentId, String triggerCd, Long batchRunId, LocalDateTime now) {
         OrderItemStatusHistRow h = new OrderItemStatusHistRow();
         h.orderItemId = it.orderItemId;
         h.orderItemRowVer = it.rowVersionNo;
@@ -114,6 +134,7 @@ public class OrderPaymentSupport {
         h.statusChangedAt = now;
         h.paymentId = paymentId;
         h.paymentExpiryTriggerCd = triggerCd;
+        h.batchRunId = batchRunId;
         mapper.insertStatusHist(h);
         it.orderItemStatusCd = newStatus;
         return h.orderItemStatusHistId;

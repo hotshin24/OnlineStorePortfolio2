@@ -14,7 +14,7 @@ from mysql import binary_collation, short_name, COMMENT_COL, COMMENT_TABLE
 
 DDL = os.path.dirname(os.path.abspath(__file__))
 # V 파일 이름: 도메인 통합(DG-4 A) 뒤 테이블 접두어를 따른다. 대응 파일 키(sql_CMM.py 등)는 원본 모듈 이름 그대로
-FILE_NAME = {'CMM': 'sys_code', 'ADM': 'sys_admin', 'WMS': 'scm_warehouse'}
+FILE_NAME = {'CMM': 'sys_code', 'ADM': 'sys_admin', 'BAT': 'sys_batch', 'WMS': 'scm_warehouse'}
 H = lambda s: hashlib.sha1(s.encode('utf-8')).hexdigest()[:10]
 KINDS_DB = ('CK', 'UK', 'IX', 'FK', 'PK')
 KINDS_NODB = ('APP', 'BATCH', 'NOTE', 'AUTO')  # AUTO = 다른 행·컬럼 칸에서 이미 만듦
@@ -134,7 +134,7 @@ class Gen:
             col += ' COMMENT ' + comment(ko, en, desc, COMMENT_COL)
             lines.append(col)
             for p in parts:
-                if p in ('PK', '') or p.startswith(('PK (', '생성 컬럼', 'CK (테이블 수준)', 'FK 없음', '복합 FK', '복합 UK', '파티션 키', 'WMS 정의서', '함수 UK')): continue
+                if p in ('PK', '') or p.startswith(('PK (', '생성 컬럼', 'CK (테이블 수준)', 'FK 없음', '복합 FK', '복합 UK', '파티션 키', 'WMS 정의서', '함수 UK', '값 참조')): continue
                 if re.fullmatch(r'UK\d+|PK\d|UK \(.*\)|IX \(함수 인덱스\)|FK 예정 .*|FK → `\w+` \(복합 \d\)', p, re.S): continue  # 인덱스·제약 행이 만든다
                 if p in ('UK', 'IX') and in_idx(name): continue  # 인덱스 행이 이 컬럼을 다루면 그 행의 대응을 쓴다
                 if p == 'UK': keys.append(('UK', nm(f'UK_{tn}_{name}', tn), name)); continue

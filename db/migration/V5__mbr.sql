@@ -1,4 +1,4 @@
--- V4__mbr.sql: MBR 1차 테이블 7개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V5__mbr.sql: MBR 1차 테이블 7개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE MBR_MEMBER (
@@ -350,8 +350,8 @@ CREATE TABLE MBR_GRADE (
   FREE_SHIPPING_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '등급 무료 배송 혜택 여부 | Grade Free Shipping Benefit Flag | Y면 이 등급 회원의 기본 배송비를 받지 않는다.',
   MONTHLY_FREE_RETURN_EXCHANGE_CNT INT NULL DEFAULT 0 COMMENT '월 무료 교환·반품 횟수 | Monthly Free Return and Exchange Count | 배송비 없이 교환·반품할 수 있는 달력 월 기준 횟수. 0이면 없음, NULL이면 무제한이다(CHECK는 NULL을 통과시킴). 사용 횟수 집계와 한도 검사는 클레임 도메인 (C-161 A). 신청 당시 등급 기준, 고객 귀책 단순 변심·사이즈만, 철회·거절이면 되돌림, 신청 회원 행 잠금 뒤 셈 (클레임 CL-34 A·CL-37 A, C-269 A).',
   EARLY_ACCESS_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '신상품 선구매·응모 우선 여부 | New Product Early Access Flag | Y면 신상품 선구매와 한정판 응모 우선권을 준다. 적용 규칙은 상품·프로모션 도메인 (C-162 A).',
-  GRADE_COUPON_PACK_ID BIGINT NULL COMMENT '등급 월 쿠폰팩 식별 번호 | Grade Monthly Coupon Pack Identifier | 등급 산정 뒤 매월 1일에 발급할 쿠폰 묶음. 구성(쿠폰 정책 × 장수)은 프로모션 도메인이 관리하고 매월 바꿀 수 있다. NULL이면 쿠폰팩 없음. 결정 때 이름은 GRADE_COUPON_POLICY_ID(쿠폰 정책 하나)였다 (C-160 A, 35-6 변경).',
-  BIRTHDAY_COUPON_POLICY_ID BIGINT NULL COMMENT '등급 생일 쿠폰 할인 정책 식별 번호 | Grade Birthday Coupon Discount Policy Identifier | 생일에 발급할 쿠폰 정책. NULL이면 생일 쿠폰 없음. 대상 추출은 회원 생일 월일 컬럼 사용 (25-2).',
+  GRADE_COUPON_PACK_ID BIGINT NULL COMMENT '등급 월 쿠폰팩 식별 번호 | Grade Monthly Coupon Pack Identifier | 등급 산정 뒤 매월 1일에 발급할 쿠폰 묶음. 구성(쿠폰 정책 × 장수)은 프로모션 도메인이 관리하고 매월 바꿀 수 있다. NULL이면 쿠폰팩 없음. 결정 때 이름은 GRADE_COUPON_POLICY_ID(쿠폰 정책 하나)였다 (C-160 A, 35-6 변경). "(후보)"는 대상 테이블 이름이 후보라는 뜻이다(프로모션 PM-11 B로 테이블은 정해짐, 이름 확정 때 지움, C-272 A).',
+  BIRTHDAY_COUPON_POLICY_ID BIGINT NULL COMMENT '등급 생일 쿠폰 할인 정책 식별 번호 | Grade Birthday Coupon Discount Policy Identifier | 생일에 발급할 쿠폰 정책. NULL이면 생일 쿠폰 없음. 대상 추출은 회원 생일 월일 컬럼 사용 (25-2). "(후보)"는 대상 테이블 이름이 후보라는 뜻이다. 가리키는 테이블은 프로모션 설계(PM-1~PM-41)로 정해졌고, 프로모션 테이블 이름이 확정되면 표시를 지운다 (C-272 A).',
   GRADE_DESC VARCHAR(334) NULL COMMENT '등급 기준·혜택 설명 | Grade Criteria and Benefit Description | 관리자용 설명과 고객 안내 문구.',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',

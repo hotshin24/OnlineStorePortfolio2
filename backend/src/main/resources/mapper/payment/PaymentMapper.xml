@@ -7,8 +7,8 @@
         PAYMENT_DISPLAY_STATUS_CD, PAYMENT_FAILURE_REASON_CD, RESULT_CONFIRM_ROUTE_CD, ABNORMAL_APPROVAL_YN, PAYMENT_METHOD_CD,
         REQUEST_AMT, AUTHENTICATED_AMT, APPROVED_AMT, CARD_ISSUER_INSTANT_DISCOUNT_AMT, EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT,
         PG_INSTANT_DISCOUNT_AMT, PG_BALANCE_AMT, PARTIAL_CANCELABLE_YN, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, PG_CD, PG_TRANSACTION_NO,
-        APPROVAL_REQUESTED_AT, APPROVED_AT, FAILED_AT, EXPIRED_AT, UNKNOWN_OCCURRED_AT, RESULT_CONFIRMED_AT, NEXT_INQUIRY_AT,
-        SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD
+        APPROVAL_REQUESTED_AT, APPROVED_AT, FAILED_AT, EXPIRED_AT, UNKNOWN_OCCURRED_AT, RESULT_CONFIRMED_AT, NEXT_INQUIRY_AT, INQUIRY_CNT,
+        ABNORMAL_PREV_CONFIRM_ROUTE_CD, SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD
     </sql>
 
     <select id="findByRequestKey" resultType="com.shop.payment.domain.PaymentRow">
@@ -25,6 +25,20 @@
 
     <select id="lockOrderPayments" resultType="com.shop.payment.domain.PaymentRow">
         SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} ORDER BY PAYMENT_ID FOR UPDATE
+    </select>
+
+    <!-- 승인 요청 뒤 인증 완료에 머문 결제 (3-6 A): 승인 요청 일시가 기준 시각 이전 -->
+    <select id="findStuckAuthenticated" resultType="com.shop.payment.domain.PaymentRow">
+        SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT
+         WHERE PAYMENT_STATUS_CD = 'AUTHENTICATED' AND APPROVAL_REQUESTED_AT &lt;= #{before} AND PAYMENT_ID &gt; #{afterId}
+         ORDER BY PAYMENT_ID LIMIT #{limit}
+    </select>
+
+    <!-- 조회할 결과 불명 결제 (3-7 A, IX_PAY_PAYMENT_NEXT_INQUIRY_AT 식 그대로) -->
+    <select id="findInquiryDue" resultType="com.shop.payment.domain.PaymentRow">
+        SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT
+         WHERE (CASE WHEN PAYMENT_STATUS_CD = 'UNKNOWN' THEN NEXT_INQUIRY_AT END) &lt;= #{now} AND PAYMENT_ID &gt; #{afterId}
+         ORDER BY PAYMENT_ID LIMIT #{limit}
     </select>
 
     <select id="lockProcessing" resultType="com.shop.payment.domain.PaymentProcessingRow">
@@ -97,6 +111,7 @@
                PAYMENT_FAILURE_REASON_CD = #{paymentFailureReasonCd},
                RESULT_CONFIRM_ROUTE_CD = #{resultConfirmRouteCd},
                ABNORMAL_APPROVAL_YN = #{abnormalApprovalYn},
+               ABNORMAL_PREV_CONFIRM_ROUTE_CD = #{abnormalPrevConfirmRouteCd},
                PAYMENT_METHOD_CD = #{paymentMethodCd},
                AUTHENTICATED_AMT = #{authenticatedAmt},
                APPROVED_AMT = #{approvedAmt},
@@ -113,6 +128,7 @@
                UNKNOWN_OCCURRED_AT = #{unknownOccurredAt},
                RESULT_CONFIRMED_AT = #{resultConfirmedAt},
                NEXT_INQUIRY_AT = #{nextInquiryAt},
+               INQUIRY_CNT = #{inquiryCnt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PAYMENT_ID = #{paymentId}
            AND PAYMENT_STATUS_CD = #{expectStatus}
@@ -148,4 +164,61 @@
           JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
          WHERE p.PAYMENT_NO = #{paymentNo}
     </select>
+    <!-- ================================================================ PG 웹훅 수신함 (7-2 A, IM-78 A) -->
+
+    <insert id="insertWebhook" useGeneratedKeys="true" keyProperty="pgWebhookInboxId">
+        INSERT INTO PAY_PG_WEBHOOK_INBOX (PG_CD, DEDUPLICATION_KEY_VAL, DEDUPLICATION_KEY_RULE_VER, WEBHOOK_EVENT_TYPE_VAL, RECEIVED_AT,
+                                          WEBHOOK_PROCESSING_STATUS_CD, NEXT_RETRY_AT, WEBHOOK_VERIFICATION_METHOD_CD, SIGNATURE_VERIFICATION_RESULT_CD,
+                                          PAYMENT_NO, PG_TRANSACTION_NO, PG_EVENT_STATUS_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL,
+                                          PG_RETRANSMISSION_CNT, SENDER_IP, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pgCd}, #{deduplicationKeyVal}, #{deduplicationKeyRuleVer}, #{webhookEventTypeVal}, #{receivedAt},
+                #{webhookProcessingStatusCd}, #{nextRetryAt}, #{webhookVerificationMethodCd}, #{signatureVerificationResultCd},
+                #{paymentNo}, #{pgTransactionNo}, #{pgEventStatusVal}, #{pgEventOccurredAt}, #{pgTransmissionIdVal},
+                #{pgRetransmissionCnt}, #{senderIp}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 같은 키의 웹훅이 UK에 막히면 원래 행의 중복 수신 횟수를 1 늘린다 (PYC-135 B) -->
+    <update id="countDuplicateWebhook">
+        UPDATE PAY_PG_WEBHOOK_INBOX
+           SET DUPLICATE_RECEIPT_CNT = DUPLICATE_RECEIPT_CNT + 1,
+               UPDATED_BY_TYPE_CD = 'EXTERNAL', UPDATED_BY = #{pgCd}, UPDATED_AT = #{now}
+         WHERE PG_CD = #{pgCd} AND DEDUPLICATION_KEY_VAL = #{key} AND WEBHOOK_PROCESSING_STATUS_CD &lt;&gt; 'SIGNATURE_INVALID'
+    </update>
+
+    <!-- 처리 대상 (IX_PAY_PG_WEBHOOK_INBOX_PROCESSING_TARGET 식 그대로) -->
+    <select id="findWebhookDue" resultType="long">
+        SELECT PG_WEBHOOK_INBOX_ID FROM PAY_PG_WEBHOOK_INBOX
+         WHERE (CASE WHEN WEBHOOK_PROCESSING_STATUS_CD IN ('RECEIVED', 'INQUIRY_FAILED', 'WAITING_MATCH') THEN NEXT_RETRY_AT END) &lt;= #{now}
+           AND PG_WEBHOOK_INBOX_ID &gt; #{afterId}
+         ORDER BY PG_WEBHOOK_INBOX_ID LIMIT #{limit}
+    </select>
+
+    <!-- 처리기가 잡는다: 다음 처리 예정 일시를 선점 기한으로, 마지막 처리 시작 일시를 지금으로 (PYC-107 A, PYC-129 B) -->
+    <update id="claimWebhook">
+        UPDATE PAY_PG_WEBHOOK_INBOX
+           SET NEXT_RETRY_AT = #{leaseUntil}, LAST_ATTEMPT_AT = #{now},
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = 'PAY_WEBHOOK_PROCESS', UPDATED_AT = #{now}
+         WHERE PG_WEBHOOK_INBOX_ID = #{id}
+           AND WEBHOOK_PROCESSING_STATUS_CD IN ('RECEIVED', 'INQUIRY_FAILED', 'WAITING_MATCH') AND NEXT_RETRY_AT &lt;= #{now}
+    </update>
+
+    <select id="findWebhook" resultType="com.shop.payment.domain.WebhookInboxRow">
+        SELECT PG_WEBHOOK_INBOX_ID, PG_CD, DEDUPLICATION_KEY_VAL, WEBHOOK_EVENT_TYPE_VAL, RECEIVED_AT, WEBHOOK_PROCESSING_STATUS_CD,
+               WEBHOOK_PROCESSING_REASON_CD, PROCESSED_AT, RETRY_CNT, NEXT_RETRY_AT, LAST_ATTEMPT_AT, WEBHOOK_VERIFICATION_METHOD_CD,
+               SIGNATURE_VERIFICATION_RESULT_CD, PAYMENT_NO, PG_TRANSACTION_NO, MATCHED_PAYMENT_ID, LAST_FAILURE_STAGE_CD, LAST_FAILURE_CODE_VAL,
+               REVIEW_REQUIRED_AT, PG_EVENT_STATUS_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL, PG_RETRANSMISSION_CNT,
+               DUPLICATE_RECEIPT_CNT, SENDER_IP
+          FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = #{id}
+    </select>
+
+    <!-- 처리 결과. 잡은 시각과 마지막 처리 시작 일시가 같을 때만 (다른 처리기가 인수한 뒤의 늦은 반영을 버림, PYC-129 B) -->
+    <update id="updateWebhookResult">
+        UPDATE PAY_PG_WEBHOOK_INBOX
+           SET WEBHOOK_PROCESSING_STATUS_CD = #{webhookProcessingStatusCd}, WEBHOOK_PROCESSING_REASON_CD = #{webhookProcessingReasonCd},
+               PROCESSED_AT = #{processedAt}, RETRY_CNT = #{retryCnt}, NEXT_RETRY_AT = #{nextRetryAt}, MATCHED_PAYMENT_ID = #{matchedPaymentId},
+               LAST_FAILURE_STAGE_CD = #{lastFailureStageCd}, LAST_FAILURE_CODE_VAL = #{lastFailureCodeVal},
+               REVIEW_REQUIRED_AT = #{reviewRequiredAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PG_WEBHOOK_INBOX_ID = #{pgWebhookInboxId} AND LAST_ATTEMPT_AT = #{claimedAt}
+    </update>
 </mapper>

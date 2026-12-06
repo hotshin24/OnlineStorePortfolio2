@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.batch.BatchMapper">
+
+    <select id="findJob" resultType="com.shop.batch.BatchJobRow">
+        SELECT BATCH_JOB_ID, JOB_CD, USE_YN, EXECUTION_MEANS_CD, EXECUTION_LIMIT_MINUTE_CNT, ONCE_PER_BASE_DATE_YN
+          FROM SYS_BATCH_JOB WHERE JOB_CD = #{jobCd} AND DELETED_AT IS NULL
+    </select>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="batchRunId">
+        INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, ATTEMPT_SN,
+                                   ONCE_PER_BASE_DATE_YN, TARGET_CNT, SUCCESS_CNT, FAILURE_CNT, SKIP_CNT, ERROR_SUMMARY_CN,
+                                   EXECUTION_SERVER_NM, APPLICATION_VER, LOG_TRACE_KEY_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{batchJobId}, #{batchRunStatusCd}, #{startedAt}, #{endedAt}, #{lastProgressAt}, #{executionTriggerCd}, #{attemptSn},
+                #{oncePerBaseDateYn}, #{targetCnt}, #{successCnt}, #{failureCnt}, #{skipCnt}, #{errorSummaryCn},
+                #{executionServerNm}, #{applicationVer}, #{logTraceKeyVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="acquireLock">
+        UPDATE SYS_BATCH_JOB
+           SET LOCK_EXPIRES_AT = #{expiresAt}, LOCK_OWNER_INSTANCE_NM = #{owner}, CURRENT_BATCH_RUN_ID = #{runId},
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{jobId} AND USE_YN = 'Y'
+           AND (LOCK_EXPIRES_AT IS NULL OR LOCK_EXPIRES_AT &lt; #{now})
+    </update>
+
+    <update id="releaseLock">
+        UPDATE SYS_BATCH_JOB
+           SET LOCK_EXPIRES_AT = NULL, LOCK_OWNER_INSTANCE_NM = NULL, CURRENT_BATCH_RUN_ID = NULL,
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{jobId} AND CURRENT_BATCH_RUN_ID = #{runId}
+    </update>
+
+    <update id="updateProgress">
+        UPDATE SYS_BATCH_RUN
+           SET LAST_PROGRESS_AT = #{lastProgressAt}, TARGET_CNT = #{targetCnt}, SUCCESS_CNT = #{successCnt},
+               FAILURE_CNT = #{failureCnt}, SKIP_CNT = #{skipCnt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_RUN_ID = #{batchRunId} AND BATCH_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <update id="finishRun">
+        UPDATE SYS_BATCH_RUN
+           SET BATCH_RUN_STATUS_CD = #{batchRunStatusCd}, ENDED_AT = #{endedAt}, LAST_PROGRESS_AT = #{lastProgressAt},
+               TARGET_CNT = #{targetCnt}, SUCCESS_CNT = #{successCnt}, FAILURE_CNT = #{failureCnt}, SKIP_CNT = #{skipCnt},
+               ERROR_SUMMARY_CN = #{errorSummaryCn}, FAILED_ITEM_JSON = #{failedItemJson}, RESULT_SUMMARY_JSON = #{resultSummaryJson},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_RUN_ID = #{batchRunId} AND BATCH_RUN_STATUS_CD = 'RUNNING'
+    </update>
+</mapper>

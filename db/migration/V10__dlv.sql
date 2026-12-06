@@ -1,4 +1,4 @@
--- V9__dlv.sql: DLV 1차 테이블 6개 (tools/pdfgen/ddl/gen.py가 dlv 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V10__dlv.sql: DLV 1차 테이블 6개 (tools/pdfgen/ddl/gen.py가 dlv 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE DLV_SHIPMENT_REQUEST (

@@ -21,6 +21,7 @@ public class PaymentRow extends Audited {
     public String paymentFailureReasonCd;
     public String resultConfirmRouteCd;
     public String abnormalApprovalYn = "N";
+    public String abnormalPrevConfirmRouteCd;
     public String paymentMethodCd;
     public long requestAmt;
     public Long authenticatedAmt;
@@ -42,6 +43,7 @@ public class PaymentRow extends Audited {
     public LocalDateTime unknownOccurredAt;
     public LocalDateTime resultConfirmedAt;
     public LocalDateTime nextInquiryAt;
+    public int inquiryCnt;
     public String salesChannelCd;
     public String paymentRequestIp;
     public String piiRetentionReasonCd = "ECOMMERCE_PAYMENT_RECORD_5Y";

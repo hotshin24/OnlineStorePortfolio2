@@ -63,4 +63,6 @@ public interface OrderMapper {
 
     /** 주문 상태만 다시 계산한 값으로 (결제 완료·만료 일시는 그대로) */
     int updateOrderSummaryStatus(OrderStatusChange change);
+
+    List<Long> findOverduePaymentOrderIds(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
 }

@@ -1,4 +1,4 @@
-# DDL 생성기 입력: 9개 단일 출처(6개 도메인, 공통코드, WMS, 관리자)를 읽어 1차 테이블 목록을 만든다 (구현 결정 IM-12 A, IM-14 A).
+# DDL 생성기 입력: 10개 단일 출처(6개 도메인, 공통코드, 창고, 관리자, 배치 IM-72 A)를 읽어 1차 테이블 목록을 만든다 (구현 결정 IM-12 A, IM-14 A).
 # 회원은 단일 출처가 cols/data.py + cols/order.py라 어댑터로 읽는다(컬럼 순서는 order.py COL_GROUPS, 차수는 order.py PHASE).
 # 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 렌더러와 같은 정의를 여기에 다시 적는다(IM-14 A). 정의서 렌더러를 고치면 함께 고친다.
 import os, sys, importlib.util
@@ -6,7 +6,7 @@ import os, sys, importlib.util
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/pdfgen
 
 # (접두어, 폴더, Flyway 순서). 테이블 생성은 이 순서(FK 순서, IM-4 A), 앞 도메인을 가리키는 FK는 도메인 파일 끝, 뒤 도메인을 가리키는 FK는 마지막 파일.
-DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
+DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('BAT', 'bat'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
            ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv')]
 LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A). 관리자·공통코드는 도메인 통합으로 SYS_ 이름이지만 1차 DDL에 있어 FK를 건다
 

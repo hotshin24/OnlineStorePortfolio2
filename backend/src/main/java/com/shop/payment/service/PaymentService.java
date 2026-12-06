@@ -73,7 +73,7 @@ public class PaymentService {
 
     public record StartResult(String paymentNo, boolean created) {}
 
-    private LocalDateTime now() {
+    LocalDateTime now() {
         return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -257,10 +257,56 @@ public class PaymentService {
             finish(o, p, pr, now);
             return;
         }
-        approve(o, p, pr, out.approved(), now);
+        approve(o, p, pr, out.approved(), now, "SYNC_RESPONSE", null);
     }
 
-    private void approve(OrderPaymentState o, PaymentRow p, PaymentProcessingRow pr, PgPayment r, LocalDateTime now) {
+    /**
+     * PG 조회 결과 적용 (3-5 C: 동기 응답·웹훅·조회 배치가 같은 적용을 거친다, IM-71 B). 호출자가 주문 행 → 결제 행 → 처리 정보를 잠근 뒤 부른다.
+     * <ul>
+     *   <li>PG 승인(DONE): 승인 반영. 실패·만료 행이면 이상 승인(이전 사유·일시·확정 경로 유지, 3-8 A·PYC-47 B), 주문이 결제 대기가 아니거나
+     *       다른 진행 중 결제가 있어도 이상 승인. 자동 전액 취소는 취소 단계라 예외 수동 처리로 올린다 (IM-71 B).</li>
+     *   <li>거래 없음(r = null)·PG 중단·만료(ABORTED, EXPIRED): 결과 불명이나 승인 요청 중인 인증 완료 행만 실패로 (3-7 A).</li>
+     *   <li>그 밖의 PG 상태: 바꾸지 않고 PG 상태 값만 남긴다.</li>
+     * </ul>
+     *
+     * @return 결제 행을 바꿨으면 true
+     */
+    boolean applyPgResult(OrderPaymentState o, List<PaymentRow> ps, PaymentRow p, PaymentProcessingRow pr, PgPayment r, String route, LocalDateTime now) {
+        String st = p.paymentStatusCd;
+        boolean requested = p.approvalRequestedAt != null;
+        p.expectStatus = st;
+        p.expectApprovalRequested = requested;
+        if (r != null && "DONE".equals(r.status())) {
+            if ("APPROVED".equals(st)) {
+                p.expectStatus = null;
+                return false;
+            }
+            String abnormal = null;
+            if ("FAILED".equals(st) || "EXPIRED".equals(st)) abnormal = "LATE";
+            else if (!"PAYMENT_PENDING".equals(o.orderStatusCd)) abnormal = "ORDER_EXPIRED";
+            else if (ps.stream().anyMatch(x -> x.paymentId.longValue() != p.paymentId && inProgress(x))) abnormal = "DUPLICATE_PAYMENT";
+            approve(o, p, pr, r, now, route, abnormal);
+            return true;
+        }
+        boolean open = "UNKNOWN".equals(st) || ("AUTHENTICATED".equals(st) && requested);
+        if (r != null) pr.pgPaymentStatusVal = cut(r.status(), 30);
+        if (!open || (r != null && !Set.of("ABORTED", "EXPIRED").contains(r.status()))) {
+            p.expectStatus = null;
+            if (r != null) mapper.updateProcessing(pr);
+            return false;
+        }
+        failRow(p, r == null ? "PG_ERROR" : "PG_DECLINED", route, now);
+        p.nextInquiryAt = null;
+        pr.pgResultCd = r == null ? "NOT_FOUND_PAYMENT" : cut(r.status(), 50);
+        finish(o, p, pr, now);
+        return true;
+    }
+
+    /**
+     * 승인 반영. abnormalReason이 있으면 이상 승인: LATE = 실패·만료 뒤 승인(이전 사유 유지), 그 밖은 그 값을 실패 사유로.
+     * route = 결과 확정 경로 (SYNC_RESPONSE, PG_INQUIRY, WEBHOOK)
+     */
+    private void approve(OrderPaymentState o, PaymentRow p, PaymentProcessingRow pr, PgPayment r, LocalDateTime now, String route, String abnormalReason) {
         pr.pgPaymentStatusVal = cut(r.status(), 30);
         if (!"DONE".equals(r.status())) {
             // 카드·간편결제 승인 응답은 DONE이어야 한다. 아니면 결과 불명으로 두고 운영자가 확인 (PG 상태 불일치)
@@ -272,6 +318,8 @@ public class PaymentService {
             mapper.updateProcessing(pr);
             return;
         }
+        String prevRoute = p.resultConfirmRouteCd;
+        boolean late = "LATE".equals(abnormalReason);
         long cardDiscount = r.discountAmount() == null ? 0 : r.totalAmount() - r.discountAmount();   // 토스 discount.amount = 할인 뒤 금액 (PYC-174 A)
         long easyDiscount = r.easyPay() == null ? 0 : r.easyPay().discountAmount();
         p.paymentStatusCd = "APPROVED";
@@ -283,17 +331,25 @@ public class PaymentService {
         p.pgTransactionNo = r.paymentKey();
         p.pgBalanceAmt = r.balanceAmount();
         p.partialCancelableYn = r.isPartialCancelable() == null ? null : r.isPartialCancelable() ? "Y" : "N";
-        p.resultConfirmRouteCd = "SYNC_RESPONSE";
+        p.resultConfirmRouteCd = route;
         p.resultConfirmedAt = now;
+        p.nextInquiryAt = null;
         pr.pgApprovalTransactionNo = cut(r.lastTransactionKey(), 100);
         pr.pgReceiptUrl = cut(r.receiptUrl(), 500);
 
-        boolean abnormal = r.totalAmount() != p.requestAmt;
-        if (abnormal) {
-            // 승인 뒤 금액 불일치 = 이상 승인 (3-3 A). 자동 전액 취소는 취소 단계 범위라 수동 처리로 올리고 주문은 결제 완료로 바꾸지 않는다
+        boolean amountMismatch = r.totalAmount() != p.requestAmt;
+        boolean abnormal = amountMismatch || abnormalReason != null;
+        if (late) {
+            // 만료·실패 뒤 승인 (3-8 A): 이전 사유·일시는 두고 이전 확정 경로를 옮긴다 (PYC-47 B)
             p.abnormalApprovalYn = "Y";
-            p.paymentFailureReasonCd = "AMOUNT_MISMATCH";
-            manual(pr, "OTHER", "승인 금액 불일치(요청 " + p.requestAmt + ", PG " + r.totalAmount() + "), 자동 취소 전");
+            p.abnormalPrevConfirmRouteCd = prevRoute;
+            manual(pr, "OTHER", "만료·실패 뒤 PG 승인 확인(" + route + "), 자동 취소 전");
+        } else if (abnormal) {
+            // 승인 뒤 금액 불일치(3-3 A) 또는 결제 대기가 아닌 주문·다른 진행 중 결제의 승인. 자동 전액 취소는 취소 단계 범위라 수동 처리로 올리고 주문은 결제 완료로 바꾸지 않는다
+            p.abnormalApprovalYn = "Y";
+            p.paymentFailureReasonCd = amountMismatch ? "AMOUNT_MISMATCH" : abnormalReason;
+            manual(pr, "OTHER", amountMismatch ? "승인 금액 불일치(요청 " + p.requestAmt + ", PG " + r.totalAmount() + "), 자동 취소 전"
+                    : "주문 " + o.orderStatusCd + " 상태에서 PG 승인 확인(" + abnormalReason + "), 자동 취소 전");
         } else if (r.balanceAmount() != p.approvedAmt) {
             manual(pr, "STATUS_MISMATCH", "PG 남은 결제 금액 " + r.balanceAmount() + " ≠ 승인 금액 " + p.approvedAmt);   // PYC-72 A
         }
@@ -389,17 +445,17 @@ public class PaymentService {
         return p;
     }
 
-    private PgClient pg(String pgCd) {
+    PgClient pg(String pgCd) {
         return pgClients.stream().filter(c -> c.supports(pgCd)).findFirst()
                 .orElseThrow(() -> new IllegalStateException("PG 어댑터가 없습니다: " + pgCd));
     }
 
-    private static PaymentRow pick(List<PaymentRow> ps, long paymentId) {
+    static PaymentRow pick(List<PaymentRow> ps, long paymentId) {
         return ps.stream().filter(x -> x.paymentId == paymentId).findFirst().orElseThrow();
     }
 
     /** 주문당 진행 중 결제 UK에 드는 행 (UK_PAY_PAYMENT_ORDER_ACTIVE) */
-    private static boolean inProgress(PaymentRow p) {
+    static boolean inProgress(PaymentRow p) {
         return "ORDER".equals(p.paymentPurposeCd) && "N".equals(p.abnormalApprovalYn)
                 && (Set.of("APPROVED", "UNKNOWN", "WAITING_DEPOSIT").contains(p.paymentStatusCd)
                 || ("AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null));
@@ -414,7 +470,7 @@ public class PaymentService {
     }
 
     /** 우리 판정 만료 (승인 제한 시간 경과, 주문 기한 경과, 새 시도로 대체): 확정 경로 INTERNAL_DECISION */
-    private static void expireRow(PaymentRow p, String reason, LocalDateTime now) {
+    static void expireRow(PaymentRow p, String reason, LocalDateTime now) {
         if (p.expectStatus == null) p.expectStatus = p.paymentStatusCd;
         p.paymentStatusCd = "EXPIRED";
         p.paymentFailureReasonCd = reason;
@@ -424,27 +480,27 @@ public class PaymentService {
     }
 
     /** 실패·만료 행을 쓰고, 마지막 허용 시도였으면 주문을 만료한다 (주문 OC-246 A) */
-    private void finish(OrderPaymentState o, PaymentRow p, PaymentProcessingRow pr, LocalDateTime now) {
+    void finish(OrderPaymentState o, PaymentRow p, PaymentProcessingRow pr, LocalDateTime now) {
         write(p);
         mapper.updateProcessing(pr);
         if ("ORDER".equals(p.paymentPurposeCd) && p.paymentSn >= props.orderAttemptMax() && "PAYMENT_PENDING".equals(o.orderStatusCd))
             orders.expire(o, "PAYMENT_FAILED", p.paymentId, now);
     }
 
-    private int write(PaymentRow p) {
+    int write(PaymentRow p) {
         if (p.expectStatus == null) p.expectStatus = p.paymentStatusCd;
         int n = mapper.updatePaymentState(p);
         p.expectStatus = null;
         return n;
     }
 
-    private static void manual(PaymentProcessingRow pr, String reasonCd, String text) {
+    static void manual(PaymentProcessingRow pr, String reasonCd, String text) {
         pr.manualCheckRequiredYn = "Y";
         pr.manualCheckReasonCd = reasonCd;
         pr.resultConfirmReasonCn = cut(text, 167);
     }
 
-    private static String cut(String s, int max) {
+    static String cut(String s, int max) {
         return s == null || s.length() <= max ? s : s.substring(0, max);
     }
 

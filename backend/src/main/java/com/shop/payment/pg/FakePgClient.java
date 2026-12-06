@@ -14,6 +14,7 @@ import java.util.function.Function;
  * 가짜 PG (IM-54 A, 로컬·테스트 전용). shop.payment.pg.client = fake 일 때만 뜨고 모든 PG 코드를 맡는다.
  * 결제 키마다 테스트가 {@link #prepare}로 정한 결과를 돌려주고, 없으면 신한카드(토스 발급사 코드 4V) 일시불 승인을 돌려준다.
  * 결제 키별 호출 수를 센다 (중복 승인 방지 시험, IM-61 A).
+ * 조회(IM-78 A)는 테스트가 {@link #prepareInquiry}로 정한 결과를, 없으면 그 결제 키로 승인해 준 결과를, 그것도 없으면 거래 없음을 돌려준다.
  */
 @Component
 @ConditionalOnProperty(name = "shop.payment.pg.client", havingValue = "fake")
@@ -26,6 +27,9 @@ public class FakePgClient implements PgClient {
 
     private final Map<String, Outcome> prepared = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
+    private final Map<String, Outcome> preparedInquiry = new ConcurrentHashMap<>();
+    private final Map<String, PgPayment> approved = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> inquiries = new ConcurrentHashMap<>();
     private final Clock clock;
 
     public FakePgClient(Clock clock) {
@@ -42,7 +46,30 @@ public class FakePgClient implements PgClient {
         calls.computeIfAbsent(paymentKey, k -> new AtomicInteger()).incrementAndGet();
         Request r = new Request(pgCd, paymentKey, orderId, amount);
         Outcome o = prepared.get(paymentKey);
-        return o != null ? o.apply(r) : cardApproval(r, OffsetDateTime.now(clock));
+        PgPayment p = o != null ? o.apply(r) : cardApproval(r, OffsetDateTime.now(clock));
+        if ("DONE".equals(p.status())) approved.put(paymentKey, p);
+        return p;
+    }
+
+    @Override
+    public PgPayment inquire(String pgCd, String paymentKey, String orderId) {
+        String key = paymentKey != null ? paymentKey : orderId;
+        inquiries.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
+        Outcome o = preparedInquiry.get(key);
+        if (o != null) return o.apply(new Request(pgCd, paymentKey, orderId, 0));
+        PgPayment p = paymentKey == null ? null : approved.get(paymentKey);
+        if (p == null) throw new PgNotFoundException("NOT_FOUND_PAYMENT " + key);
+        return p;
+    }
+
+    /** 테스트: 이 결제 키(없으면 결제번호)의 조회 결과를 정한다. Request.amount는 0 */
+    public void prepareInquiry(String key, Outcome outcome) {
+        preparedInquiry.put(key, outcome);
+    }
+
+    public int inquiries(String key) {
+        AtomicInteger n = inquiries.get(key);
+        return n == null ? 0 : n.get();
     }
 
     /** 테스트: 이 결제 키의 결과를 정한다 */

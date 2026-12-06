@@ -1,0 +1,205 @@
+package com.shop.payment.service;
+
+import com.shop.batch.BatchRunRow;
+import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchRunner.BatchContext;
+import com.shop.batch.BatchRunner.Outcome;
+import com.shop.order.domain.OrderPaymentState;
+import com.shop.order.service.OrderPaymentSupport;
+import com.shop.payment.PaymentProperties;
+import com.shop.payment.domain.PaymentProcessingRow;
+import com.shop.payment.domain.PaymentRow;
+import com.shop.payment.mapper.PaymentMapper;
+import com.shop.payment.pg.PgNotFoundException;
+import com.shop.payment.pg.PgPayment;
+import com.shop.payment.pg.PgUnknownResultException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 결제 마무리 배치 (IM-71 B, IM-74 A, IM-76 A). 대상 하나 = 트랜잭션 하나, PG 호출은 트랜잭션 밖이다.
+ * <ul>
+ *   <li>ORD_PAYMENT_EXPIRY: 결제 기한이 지난 결제 대기 주문을 주문 행 잠금 뒤 다시 확인하고, 결과 불명·승인 요청 중 결제가 있으면 건너뛴다(3-7 A).
+ *       아니면 준비·인증 완료 결제 행을 만료(ORDER_EXPIRED, 우리 판정)하고 주문·주문 상품을 결제 기한 경과(PAYMENT_TIMEOUT, 계기 EXPIRY_BATCH,
+ *       배치 실행 ID, OC-285 A)로 바꾸며 재고 예약을 해제한다 (한 트랜잭션).</li>
+ *   <li>PAY_APPROVAL_INQUIRY: ① 승인 요청 뒤 정책값 시간이 지나도록 인증 완료에 머문 행을 결과 불명으로(3-6 A)
+ *       ② 조회 예정이 된 결과 불명 행을 T1(조회 횟수 +1, 다음 조회 일시 = 지금 + 간격으로 선점) → PG 조회 → T2(적용, 3-7 A).
+ *       조회 횟수가 정책값에 닿도록 결과가 없으면 예외 수동 처리(조회 한도 초과)로 올리고 조회를 멈춘다 (IM-77 A).</li>
+ * </ul>
+ */
+@Service
+public class PaymentBatchService {
+
+    public static final String EXPIRY_JOB = "ORD_PAYMENT_EXPIRY";
+    public static final String INQUIRY_JOB = "PAY_APPROVAL_INQUIRY";
+    private static final Logger log = LoggerFactory.getLogger(PaymentBatchService.class);
+
+    private final BatchRunner runner;
+    private final PaymentService payments;
+    private final PaymentMapper mapper;
+    private final OrderPaymentSupport orders;
+    private final PaymentProperties props;
+    private final TransactionTemplate tx;
+
+    public PaymentBatchService(BatchRunner runner, PaymentService payments, PaymentMapper mapper, OrderPaymentSupport orders,
+                               PaymentProperties props, PlatformTransactionManager tm) {
+        this.runner = runner;
+        this.payments = payments;
+        this.mapper = mapper;
+        this.orders = orders;
+        this.props = props;
+        this.tx = new TransactionTemplate(tm);
+    }
+
+    // ================================================================ 결제 기한 경과 주문 만료
+
+    @Scheduled(fixedDelayString = "${shop.batch.schedule.ord-payment-expiry:PT5M}", initialDelayString = "PT30S")
+    public BatchRunRow expireOverdueOrders() {
+        return runner.run(EXPIRY_JOB, ctx -> {
+            long after = 0;
+            while (true) {
+                List<Long> ids = orders.findOverdueOrderIds(ctx.now(), after, ctx.pageSize());   // 건너뛴 주문은 주문 ID 순 다음 묶음으로 넘어간다
+                if (ids.isEmpty()) break;
+                ctx.each(ids, id -> "ORDER:" + id, id -> tx.execute(s -> expireOne(ctx, id)));
+                after = ids.getLast();
+                if (ids.size() < ctx.pageSize()) break;
+            }
+        });
+    }
+
+    private Outcome expireOne(BatchContext ctx, long orderId) {
+        LocalDateTime now = ctx.now();
+        OrderPaymentState o = orders.lockById(orderId);
+        if (!"PAYMENT_PENDING".equals(o.orderStatusCd) || now.isBefore(o.paymentDueAt)) return Outcome.SKIPPED;   // 다른 경로가 먼저 처리
+        List<PaymentRow> ps = mapper.lockOrderPayments(orderId);
+        boolean waiting = ps.stream().anyMatch(p -> "ORDER".equals(p.paymentPurposeCd)
+                && ("UNKNOWN".equals(p.paymentStatusCd) || ("AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null)));
+        if (waiting) {   // 결과 불명·승인 요청 중 결제가 있는 주문은 만료하지 않는다 (3-7 A, PYC-102 B)
+            ctx.count("skipped_waiting_result");
+            return Outcome.SKIPPED;
+        }
+        for (PaymentRow p : ps) {
+            if (!Set.of("READY", "AUTHENTICATED").contains(p.paymentStatusCd)) continue;
+            p.expectStatus = p.paymentStatusCd;
+            p.expectApprovalRequested = false;
+            PaymentService.expireRow(p, "ORDER_EXPIRED", now);
+            if (payments.write(p) == 0) throw new IllegalStateException("결제 " + p.paymentNo + " 상태가 바뀜");
+        }
+        orders.expireByBatch(o, ctx.runId(), now);
+        ctx.count("expired_orders");
+        return Outcome.SUCCESS;
+    }
+
+    // ================================================================ 결과 불명 승인 조회
+
+    @Scheduled(fixedDelayString = "${shop.batch.schedule.pay-approval-inquiry:PT1M}", initialDelayString = "PT40S")
+    public BatchRunRow inquireUnknownApprovals() {
+        return runner.run(INQUIRY_JOB, ctx -> {
+            // ① 승인 요청 뒤 멈춘 인증 완료 → 결과 불명 (3-6 A)
+            long after = 0;
+            while (true) {
+                LocalDateTime before = ctx.now().minus(props.approvalPendingTimeout());
+                long a = after;
+                List<PaymentRow> stuck = mapper.findStuckAuthenticated(before, a, ctx.pageSize());
+                if (stuck.isEmpty()) break;
+                ctx.each(stuck, p -> "PAYMENT:" + p.paymentNo, p -> tx.execute(s -> toUnknown(ctx, p.orderId, p.paymentId)));
+                after = stuck.getLast().paymentId;
+                if (stuck.size() < ctx.pageSize()) break;
+            }
+            // ② 결과 불명 조회
+            after = 0;
+            while (true) {
+                long a = after;
+                List<PaymentRow> due = mapper.findInquiryDue(ctx.now(), a, ctx.pageSize());
+                if (due.isEmpty()) break;
+                ctx.each(due, p -> "PAYMENT:" + p.paymentNo, p -> inquireOne(ctx, p));
+                after = due.getLast().paymentId;
+                if (due.size() < ctx.pageSize()) break;
+            }
+        });
+    }
+
+    private Outcome toUnknown(BatchContext ctx, long orderId, long paymentId) {
+        LocalDateTime now = ctx.now();
+        orders.lockById(orderId);
+        PaymentRow p = PaymentService.pick(mapper.lockOrderPayments(orderId), paymentId);
+        if (!"AUTHENTICATED".equals(p.paymentStatusCd) || p.approvalRequestedAt == null
+                || p.approvalRequestedAt.isAfter(now.minus(props.approvalPendingTimeout()))) return Outcome.SKIPPED;   // 그사이 T2가 반영
+        p.expectStatus = "AUTHENTICATED";
+        p.expectApprovalRequested = true;
+        p.paymentStatusCd = "UNKNOWN";
+        p.unknownOccurredAt = now;
+        p.nextInquiryAt = now;
+        if (payments.write(p) == 0) return Outcome.SKIPPED;
+        ctx.count("to_unknown");
+        return Outcome.SUCCESS;
+    }
+
+    private record Claimed(PaymentRow payment, String pgCd, String paymentKey, String paymentNo) {}
+
+    private Outcome inquireOne(BatchContext ctx, PaymentRow p0) {
+        // T1: 조회 선점 (다음 조회 일시를 미뤄 다른 실행이 같은 행을 잡지 않게)
+        Claimed c = tx.execute(s -> {
+            LocalDateTime now = ctx.now();
+            orders.lockById(p0.orderId);
+            PaymentRow p = PaymentService.pick(mapper.lockOrderPayments(p0.orderId), p0.paymentId);
+            if (!"UNKNOWN".equals(p.paymentStatusCd) || p.nextInquiryAt == null || p.nextInquiryAt.isAfter(now)) return null;
+            p.expectStatus = "UNKNOWN";
+            p.expectApprovalRequested = p.approvalRequestedAt != null;
+            p.inquiryCnt++;
+            p.nextInquiryAt = now.plus(props.inquiryInterval());
+            if (payments.write(p) == 0) return null;
+            return new Claimed(p, p.pgCd, p.pgTransactionNo, p.paymentNo);
+        });
+        if (c == null) return Outcome.SKIPPED;
+        PgPayment result = null;
+        String error = null;
+        try {
+            result = payments.pg(c.pgCd()).inquire(c.pgCd(), c.paymentKey(), c.paymentNo());
+        } catch (PgNotFoundException e) {
+            // 거래 없음: 승인 요청이 PG에 닿지 않음 → 실패 (3-7 A)
+        } catch (PgUnknownResultException e) {
+            error = "PG_NO_RESPONSE";
+        } catch (RuntimeException e) {
+            log.warn("PG 조회 오류: payment={}", c.paymentNo(), e);
+            error = e.getClass().getSimpleName();
+        }
+        PgPayment r = result;
+        String err = error;
+        // T2: 적용
+        return tx.execute(s -> {
+            LocalDateTime now = ctx.now();
+            OrderPaymentState o = orders.lockById(p0.orderId);
+            List<PaymentRow> ps = mapper.lockOrderPayments(p0.orderId);
+            PaymentRow p = PaymentService.pick(ps, p0.paymentId);
+            PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
+            if (!"UNKNOWN".equals(p.paymentStatusCd)) return Outcome.SKIPPED;   // 다른 경로(웹훅 등)가 먼저 확정
+            if (err == null) {
+                payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
+                if ("UNKNOWN".equals(p.paymentStatusCd) && p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusVal);
+                ctx.count("UNKNOWN".equals(p.paymentStatusCd) ? "still_unknown" : "confirmed_" + p.paymentStatusCd.toLowerCase());
+                return Outcome.SUCCESS;
+            }
+            if (p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "마지막 조회 오류 " + err);
+            return Outcome.failed(err);
+        });
+    }
+
+    /** 조회 한도 초과 (3-7 A): 예외 수동 처리로 올리고 조회를 멈춘다 */
+    private void limitExceeded(PaymentRow p, PaymentProcessingRow pr, String text) {
+        p.expectStatus = "UNKNOWN";
+        p.expectApprovalRequested = p.approvalRequestedAt != null;
+        p.nextInquiryAt = null;
+        payments.write(p);
+        PaymentService.manual(pr, "INQUIRY_LIMIT_EXCEEDED", "조회 " + p.inquiryCnt + "회에도 결과 없음, " + text);
+        mapper.updateProcessing(pr);
+    }
+}

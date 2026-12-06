@@ -2010,11 +2010,15 @@ SCENARIO.append('관리자 (ADM): 관리자 1 = Flyway 시드 최고 관리자, 
 import importlib.util as _ilu
 _bs = _ilu.spec_from_file_location('bat_data_for_rows', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'bat', 'data.py'))
 _BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
-_BJ = {j[0]: k for k, j in enumerate(_BD.JOBS_P1, 1)}
+# 구현에서 더한 작업 (구현 IM-74 A): 1차 작업 목록(bat/data.py JOBS)에 없어 배치 도메인 넘김으로 반영할 것. 시드·테스트 데이터에만 끝(43·44번)에 더한다
+_BJOBS = list(_BD.JOBS_P1) + [
+ ('PAY_APPROVAL_INQUIRY', '결과 불명 승인 조회', 'PAY', _BD._M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 3-6 A, 3-7 A, 구현 IM-74 A'),
+ ('PAY_WEBHOOK_PROCESS', 'PG 웹훅 처리', 'PAY', _BD._M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 7-2 A, 3-5 C, PYC-107 A, 구현 IM-74 A')]
+_BJ = {j[0]: k for k, j in enumerate(_BJOBS, 1)}
 R['SYS_BATCH_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
                      EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],
                      AUTO_RETRY_CNT=j[9], AUTO_RETRY_INTERVAL_MINUTE_CNT=j[10], RUN_RETENTION_MONTH_CNT=j[11], PII_PURGE_YN='Y' if j[0] in _BD.PII_PURGE_JOBS else 'N',
-                     CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 00:00:00') for k, j in enumerate(_BD.JOBS_P1, 1)]
+                     CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 00:00:00') for k, j in enumerate(_BJOBS, 1)]
 def _bjob(code, **kw):
     r = R['SYS_BATCH_JOB'][_BJ[code] - 1]; r.update(kw, UPDATED_BY_TYPE_CD=kw.pop('_by_type', 'ADMIN'), UPDATED_BY=kw.pop('_by', '9'), UPDATED_AT=kw.get('USE_STATUS_CHANGED_AT') or kw.get('LAST_ALERTED_AT') or '2026-12-05 10:00:00')
     for k in ('_by_type', '_by'): r.pop(k, None)
@@ -2023,7 +2027,7 @@ _bjob('PRD_DAILY_CHECK', RESPONSIBLE_ADMIN_USER_ID=3, LAST_ALERTED_AT='2026-12-0
 _bjob('ORD_PAYMENT_EXPIRY', LOCK_EXPIRES_AT='2026-12-05 10:05:00', LOCK_OWNER_INSTANCE_NM='app-batch-1', CURRENT_BATCH_RUN_ID=15, _by_type='BATCH', _by='ORD_PAYMENT_EXPIRY')
 _bjob('PAY_RECON', RESPONSIBLE_ADMIN_USER_ID=7, LAST_ALERTED_AT='2026-12-04 04:20:05', LAST_ALERT_REASON_CD='CONSECUTIVE_FAILURE', _by_type='BATCH', _by='BATCH_MONITOR')
 def _br(i, code, status, start, end, trig='SCHEDULED', base=None, tgt=0, ok=0, ng=0, skip=0, rerun=None, att=1, admin=None, server=None, **kw):
-    j = _BD.JOBS_P1[_BJ[code] - 1]; ev = j[3] == 'DB_EVENT'
+    j = _BJOBS[_BJ[code] - 1]; ev = j[3] == 'DB_EVENT'
     r = dict(BATCH_RUN_ID=i, BATCH_JOB_ID=_BJ[code], BATCH_RUN_STATUS_CD=status, STARTED_AT=start, ENDED_AT=end, LAST_PROGRESS_AT=end or start,
                 EXECUTION_TRIGGER_CD=trig, EXECUTED_BY_ADMIN_USER_ID=admin, RERUN_OF_BATCH_RUN_ID=rerun, ATTEMPT_SN=att, BASE_DT=base, ONCE_PER_BASE_DATE_YN=j[8],
                 TARGET_CNT=tgt, SUCCESS_CNT=ok, FAILURE_CNT=ng, SKIP_CNT=skip, EXECUTION_SERVER_NM=server or ('DB_EVENT' if ev else 'app-batch-1'),

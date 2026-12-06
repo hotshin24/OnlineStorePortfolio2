@@ -1,0 +1,232 @@
+package com.shop.batch;
+
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.net.InetAddress;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * 앱 배치 공통 실행기 (IM-75 A, 배치 BT-1~BT-8·BT-18·BT-22).
+ * <ol>
+ *   <li>작업 행을 읽는다. 없으면 실행할 수 없다 (BT-2 A). 사용 여부 N이면 건너뜀 실행 행만 남긴다 (BT-10 A).</li>
+ *   <li>실행 중 행 INSERT와 작업 행 잠금(조건부 UPDATE, BT-3 A)을 한 트랜잭션으로 커밋한다. 잠금을 못 잡으면(다른 서버가 실행 중) 둘 다 되돌려 아무것도 남기지 않는다.</li>
+ *   <li>본문은 대상마다 자기 트랜잭션으로 처리한다 (IM-76 A). 실행 행은 업무 트랜잭션 밖이다 (BT-18 A).</li>
+ *   <li>건수·실패 건 목록·상태로 실행 행을 끝내고 같은 트랜잭션에서 잠금을 푼다.</li>
+ * </ol>
+ * 행위자는 BATCH + 작업 코드 (BT-22 A).
+ */
+@Service
+public class BatchRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(BatchRunner.class);
+
+    /** 배치 본문 */
+    public interface Body {
+        void run(BatchContext ctx);
+    }
+
+    private final BatchMapper mapper;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+    private final BatchProperties props;
+    private final String instance;
+
+    public BatchRunner(BatchMapper mapper, PlatformTransactionManager tm, Clock clock, BatchProperties props) {
+        this.mapper = mapper;
+        this.tx = new TransactionTemplate(tm);
+        this.clock = clock;
+        this.props = props;
+        this.instance = props.instanceName() != null && !props.instanceName().isBlank() ? props.instanceName() : host();
+    }
+
+    /** 실행한 실행 행을 돌려준다. 다른 실행이 잠금을 쥐고 있어 시작하지 않았으면 null */
+    public BatchRunRow run(String jobCd, Body body) {
+        return ActorContext.callAs(Actor.batch(jobCd), () -> {
+            BatchJobRow job = mapper.findJob(jobCd);
+            if (job == null) throw new IllegalStateException("배치 작업 행이 없습니다: " + jobCd);
+            LocalDateTime start = now();
+            BatchRunRow run = new BatchRunRow();
+            run.batchJobId = job.batchJobId;
+            run.startedAt = start;
+            run.lastProgressAt = start;
+            run.oncePerBaseDateYn = job.oncePerBaseDateYn;
+            run.executionServerNm = instance;
+            run.applicationVer = props.applicationVersion();
+            run.logTraceKeyVal = "batch-" + UUID.randomUUID().toString().substring(0, 18);
+            if (!"Y".equals(job.useYn)) {
+                run.batchRunStatusCd = "SKIPPED";
+                run.endedAt = start;
+                run.errorSummaryCn = "작업 사용 중지 (USE_YN = N)";
+                tx.executeWithoutResult(s -> mapper.insertRun(run));
+                return run;
+            }
+            run.batchRunStatusCd = "RUNNING";
+            Boolean locked = tx.execute(s -> {
+                mapper.insertRun(run);
+                if (mapper.acquireLock(job.batchJobId, run.batchRunId, instance, start.plusMinutes(job.executionLimitMinuteCnt), start, start, jobCd) == 0) {
+                    s.setRollbackOnly();
+                    return false;
+                }
+                return true;
+            });
+            if (!Boolean.TRUE.equals(locked)) {
+                log.debug("배치 {}: 다른 실행이 잠금을 쥐고 있어 건너뜀", jobCd);
+                return null;
+            }
+            BatchContext ctx = new BatchContext(run);
+            RuntimeException error = null;
+            MDC.put("batchRun", run.logTraceKeyVal);
+            try {
+                body.run(ctx);
+            } catch (RuntimeException e) {
+                error = e;
+                log.error("배치 {} 실행 {} 오류", jobCd, run.batchRunId, e);
+            } finally {
+                MDC.remove("batchRun");
+            }
+            finish(job, run, ctx, error);
+            return run;
+        });
+    }
+
+    private void finish(BatchJobRow job, BatchRunRow run, BatchContext ctx, RuntimeException error) {
+        LocalDateTime end = now();
+        run.endedAt = end;
+        run.lastProgressAt = end;
+        if (error != null) {
+            run.batchRunStatusCd = "FAILED";
+            run.errorSummaryCn = mask(error.getClass().getSimpleName() + ": " + error.getMessage());
+        } else if (run.failureCnt == 0) {
+            run.batchRunStatusCd = "SUCCEEDED";
+        } else {
+            run.batchRunStatusCd = run.successCnt > 0 || run.skipCnt > 0 ? "PARTIAL_FAILED" : "FAILED";
+            run.errorSummaryCn = mask("실패 " + run.failureCnt + "건: " + String.join(", ", ctx.firstErrors()));
+        }
+        run.failedItemJson = ctx.failedItemJson();
+        run.resultSummaryJson = ctx.summary.isEmpty() ? null : json(ctx.summary);
+        tx.executeWithoutResult(s -> {
+            mapper.finishRun(run);
+            mapper.releaseLock(job.batchJobId, run.batchRunId, end, ActorContext.current().id());
+        });
+    }
+
+    LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /** 오류 요약의 따옴표 안 값을 ?로 (BT-29 A) */
+    static String mask(String s) {
+        if (s == null) return null;
+        String m = s.replaceAll("'[^']*'", "?").replaceAll("\"[^\"]*\"", "?");
+        return m.length() <= 1000 ? m : m.substring(0, 1000);
+    }
+
+    private static String host() {
+        try {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (Exception e) {
+            return "app";
+        }
+    }
+
+    static String json(Object v) {
+        if (v == null) return "null";
+        if (v instanceof Number || v instanceof Boolean) return v.toString();
+        if (v instanceof Map<?, ?> m) {
+            List<String> parts = new ArrayList<>();
+            m.forEach((k, x) -> parts.add(json(k.toString()) + ":" + json(x)));
+            return "{" + String.join(",", parts) + "}";
+        }
+        if (v instanceof List<?> l) return "[" + String.join(",", l.stream().map(BatchRunner::json).toList()) + "]";
+        String s = v.toString().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+        return "\"" + s + "\"";
+    }
+
+    /** 한 대상의 결과 */
+    public record Outcome(boolean success, boolean skipped, String errorCode) {
+        public static final Outcome SUCCESS = new Outcome(true, false, null);
+        public static final Outcome SKIPPED = new Outcome(false, true, null);
+
+        public static Outcome failed(String code) {
+            return new Outcome(false, false, code);
+        }
+    }
+
+    /** 실행 중 건수·실패 건을 모으고 묶음마다 진행 일시를 남긴다 */
+    public class BatchContext {
+        private final BatchRunRow run;
+        private final List<Map<String, Object>> failed = new ArrayList<>();
+        final Map<String, Object> summary = new LinkedHashMap<>();
+
+        BatchContext(BatchRunRow run) {
+            this.run = run;
+        }
+
+        public long runId() {
+            return run.batchRunId;
+        }
+
+        public LocalDateTime now() {
+            return BatchRunner.this.now();
+        }
+
+        public int pageSize() {
+            return props.pageSize();
+        }
+
+        /** 결과 요약 JSON에 숫자를 더한다 */
+        public void count(String name) {
+            summary.merge(name, 1, (a, b) -> (Integer) a + (Integer) b);
+        }
+
+        /** 대상 묶음 하나를 처리하고 진행 일시를 남긴다. 대상 하나의 예외는 그 대상의 실패로 센다 */
+        public <T> void each(List<T> items, Function<T, String> key, Function<T, Outcome> work) {
+            run.targetCnt += items.size();
+            for (T it : items) {
+                Outcome o;
+                try {
+                    o = work.apply(it);
+                } catch (RuntimeException e) {
+                    log.warn("배치 대상 {} 실패", key.apply(it), e);
+                    o = Outcome.failed(e.getClass().getSimpleName());
+                }
+                if (o.success()) run.successCnt++;
+                else if (o.skipped()) run.skipCnt++;
+                else {
+                    run.failureCnt++;
+                    if (failed.size() < props.failedItemMax()) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("key", key.apply(it));
+                        f.put("error", o.errorCode());
+                        failed.add(f);
+                    }
+                }
+            }
+            run.lastProgressAt = now();
+            tx.executeWithoutResult(s -> mapper.updateProgress(run));
+        }
+
+        List<String> firstErrors() {
+            return failed.stream().limit(5).map(f -> f.get("key") + " " + f.get("error")).toList();
+        }
+
+        String failedItemJson() {
+            return failed.isEmpty() ? null : json(failed);
+        }
+    }
+}

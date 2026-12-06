@@ -18,6 +18,7 @@ public class OrderItemStatusHistRow extends Audited {
     public LocalDateTime statusChangedAt;
     public Long paymentId;
     public String paymentExpiryTriggerCd;
+    public Long batchRunId;
     public Long shipmentRequestId;
     public Long shipmentId;
     public Integer changeShippedQty;

@@ -89,11 +89,11 @@
 
     <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
         INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD,
-                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD,
+                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD, BATCH_RUN_ID,
                                                 SHIPMENT_REQUEST_ID, SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
-                #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd},
+                #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd}, #{batchRunId},
                 #{shipmentRequestId}, #{shipmentId}, #{changeShippedQty}, #{statusChangeReasonCn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -138,6 +138,14 @@
         SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
                REPRESENTATIVE_PRODUCT_NM, ROW_VERSION_NO
           FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} FOR UPDATE
+    </select>
+
+    <!-- 결제 만료 배치 대상 (IM-71 B, 주문 OC-70 A): 결제 대기이고 결제 기한이 지난 주문 -->
+    <select id="findOverduePaymentOrderIds" resultType="long">
+        SELECT ORDER_ID FROM ORD_ORDER
+         WHERE (CASE WHEN ORDER_STATUS_CD = 'PAYMENT_PENDING' THEN PAYMENT_DUE_AT END) &lt;= #{now}   -- IX_ORD_ORDER_PAYMENT_PENDING_DUE_AT 식 그대로
+           AND ORDER_ID &gt; #{afterId}
+         ORDER BY ORDER_ID LIMIT #{limit}
     </select>
 
     <select id="lockForPaymentById" resultType="com.shop.order.domain.OrderPaymentState">

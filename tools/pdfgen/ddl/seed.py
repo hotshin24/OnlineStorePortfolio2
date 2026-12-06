@@ -1,7 +1,7 @@
-# 기준 데이터 시드 Flyway 파일 (구현 결정 IM-27 B, IM-28 A, IM-29 A). V1~V10(DDL 생성기 ddl/gen.py) 다음 V11__seed.sql을 만든다.
+# 기준 데이터 시드 Flyway 파일 (구현 결정 IM-27 B, IM-28 A, IM-29 A). V1~V11(DDL 생성기 ddl/gen.py) 다음 V12__seed.sql을 만든다 (배치를 V3에 더해 번호가 밀림, IM-72 A).
 # 시드 행은 테스트 데이터(testdata/rows.py)의 같은 행을 그대로 쓴다(IM-29 A): 회원 등급 5행(C-163 A), 창고 2행(WC-11 A, WC-12 A),
-# 관리 분류 88행(prd/data.py CATEGORY_SEED, 사례 3행 89~91은 테스트 데이터에만, PC-221 A). 공통코드는 공통코드 DDL 대응 보류가 풀릴 때(IM-27 B).
-# ddl/verify.py는 V1~V11을 넣고, 시드가 넣은 행은 테스트 데이터 INSERT에서 건너뛰며 DB 행이 테스트 행과 같은지 대조한다.
+# 관리 분류 88행(prd/data.py CATEGORY_SEED, 사례 3행 89~91은 테스트 데이터에만, PC-221 A), 배치 작업 44행(IM-73 A, 처음 모양 IM-80 B). 공통코드는 공통코드 DDL 대응 보류가 풀릴 때(IM-27 B).
+# ddl/verify.py는 V1~V12를 넣고, 시드가 넣은 행은 테스트 데이터 INSERT에서 건너뛰며 DB 행이 테스트 행과 같은지 대조한다.
 # 정식 배포 전까지는 다시 만들어 덮어쓴다(IM-4 A): python3 tools/pdfgen/ddl/seed.py db/migration
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,10 +13,36 @@ _spec.loader.exec_module(TD)
 _pspec = importlib.util.spec_from_file_location('prd_data_seed2', os.path.join(os.path.dirname(HERE), 'prd', 'data.py'))
 _pd = importlib.util.module_from_spec(_pspec); _pspec.loader.exec_module(_pd)
 
-FILE = 'V11__seed.sql'
+FILE = 'V12__seed.sql'  # 배치를 V3에 더해 V11은 역방향 FK (IM-72 A)
 # (테이블, 앞에서 몇 행) — None이면 전부. FK 순서대로(관리 분류는 대분류 → 중분류 → 소분류 순이라 상위 경로 자기 FK가 먼저 채워짐)
 SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
-        ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)')]
+        ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)'),
+        ('SYS_BATCH_JOB', None, '배치 작업 (BT-12 A, 구현 IM-73 A·IM-74 A)')]
+# 시드는 처음 모양으로 넣고, 테스트 데이터가 운영 중에 바뀐 상태로 둔 칸은 시드 뒤 UPDATE로 덮어쓴다 (구현 IM-80 B).
+# 키: 테이블, 값: {컬럼: 처음 값}. 수정 행위자 3칸은 NULL(수정 전, 규칙 1).
+STATE = {'SYS_BATCH_JOB': {'USE_YN': 'Y', 'USE_STATUS_CHANGED_AT': None, 'STOP_REASON_CN': None, 'RESPONSIBLE_ADMIN_USER_ID': None,
+                           'LAST_ALERTED_AT': None, 'LAST_ALERT_REASON_CD': None, 'LOCK_EXPIRES_AT': None, 'LOCK_OWNER_INSTANCE_NM': None,
+                           'CURRENT_BATCH_RUN_ID': None}}
+UPD = ('UPDATED_BY_TYPE_CD', 'UPDATED_BY', 'UPDATED_AT')
+
+
+def seed_row(tn, row):
+    """시드에 넣는 처음 모양의 행 (STATE가 없는 테이블은 테스트 행 그대로)"""
+    if tn not in STATE: return row
+    r = dict(row, **STATE[tn])
+    for u in UPD: r[u] = None  # 수정 전에는 NULL (규칙 1)
+    return r
+
+
+def state_updates(t, row):
+    """테스트 행이 처음 모양과 다른 칸을 시드 뒤 덮어쓰는 UPDATE (없으면 None)"""
+    tn = t['t']
+    if tn not in STATE: return None
+    first = seed_row(tn, row)
+    cs = [c for c in t['cols'] if c[0] in tuple(STATE[tn]) + UPD and row.get(c[0]) != first.get(c[0])]
+    if not cs: return None
+    pk = t['cols'][0]
+    return f"UPDATE {tn} SET {', '.join(f'{c[0]} = {lit(row.get(c[0]), c[2])}' for c in cs)} WHERE {pk[0]} = {lit(row[pk[0]], pk[2])};"
 
 
 def lit(v, typ):
@@ -45,7 +71,7 @@ def seed_rows(data):
     out, keys = [], set()
     for tn, n, desc in SEED:
         t, d = by[tn]
-        rows = [r for r, _ in (d if n is None else d[:n])]
+        rows = [seed_row(tn, r) for r, _ in (d if n is None else d[:n])]
         out.append((t, rows, desc)); keys |= {(tn, i) for i in range(len(rows))}
     return out, keys
 

@@ -20,6 +20,10 @@ public interface PaymentMapper {
     /** 주문의 결제 행 전부를 결제 ID 순으로 잠근다 (주문 행 잠금 뒤, 3-6 A) */
     List<PaymentRow> lockOrderPayments(@Param("orderId") long orderId);
 
+    List<PaymentRow> findStuckAuthenticated(@Param("before") LocalDateTime before, @Param("afterId") long afterId, @Param("limit") int limit);
+
+    List<PaymentRow> findInquiryDue(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
+
     PaymentProcessingRow lockProcessing(@Param("paymentId") long paymentId);
 
     /** 지금 유효한 라우팅 행 중 우선순위가 가장 높은 것 (1-5 A, PYC-99 B) */
@@ -41,4 +45,18 @@ public interface PaymentMapper {
     int updateProcessing(PaymentProcessingRow row);
 
     PaymentView findView(@Param("paymentNo") String paymentNo);
+
+    // ---------------------------------------------------------------- PG 웹훅 수신함
+
+    int insertWebhook(WebhookInboxRow row);
+
+    int countDuplicateWebhook(@Param("pgCd") String pgCd, @Param("key") String key, @Param("now") LocalDateTime now);
+
+    List<Long> findWebhookDue(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
+
+    int claimWebhook(@Param("id") long id, @Param("now") LocalDateTime now, @Param("leaseUntil") LocalDateTime leaseUntil);
+
+    WebhookInboxRow findWebhook(@Param("id") long id);
+
+    int updateWebhookResult(WebhookInboxRow row);
 }
