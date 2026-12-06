@@ -47,7 +47,17 @@ public enum ErrorCode {
     PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과 (8-1 A, OC-333 A)
     PURCHASE_NOT_ALLOWED(HttpStatus.FORBIDDEN),            // 구매 대상(임직원 전용, 최소 등급) 밖 (상품 결정 30 B)
     MINOR_ORDER_NOT_ALLOWED(HttpStatus.FORBIDDEN),         // 만 19세 미만 회원 주문은 1차에서 받지 않음 (1차-7 A)
-    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND);                 // 없는 주문번호이거나 다른 회원의 주문
+    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 없는 주문번호이거나 다른 회원의 주문
+
+    // 결제
+    PAYMENT_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST),  // 결제 요청 키 헤더 Idempotency-Key 없음·잘못된 값 (3-4 A, IM-57 A)
+    PAYMENT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),       // 같은 결제 요청 키를 다른 주문·용도에 씀 (PYC-23 A)
+    ORDER_NOT_PAYABLE(HttpStatus.CONFLICT),                // 결제 대기가 아니거나 결제 기한이 지난 주문
+    PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음 (PYC-102 B)
+    PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과 (9-2 A, IM-59 A)
+    PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)
+    PAYMENT_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST),      // 다시 보낸 승인 요청의 결제 키·금액이 처음 인증과 다름
+    PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND);               // 없는 결제번호이거나 다른 회원의 결제
 
     private final HttpStatus status;
 

@@ -89,10 +89,10 @@
 
     <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
         INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD,
-                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT,
+                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
-                #{statusChangeReasonCd}, #{statusChangedAt},
+                #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -129,4 +129,48 @@
          WHERE i.ORDER_ID = #{orderId}
          ORDER BY i.ORDER_ITEM_SN
     </select>
+
+    <!-- ================= 결제 (IM-58 A): 결제 모듈이 주문 행 → 결제 행 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 ================= -->
+
+    <select id="lockForPaymentByNo" resultType="com.shop.order.domain.OrderPaymentState">
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+               REPRESENTATIVE_PRODUCT_NM, ROW_VERSION_NO
+          FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} FOR UPDATE
+    </select>
+
+    <select id="lockForPaymentById" resultType="com.shop.order.domain.OrderPaymentState">
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+               REPRESENTATIVE_PRODUCT_NM, ROW_VERSION_NO
+          FROM ORD_ORDER WHERE ORDER_ID = #{orderId} FOR UPDATE
+    </select>
+
+    <!-- 주문 상품 상세를 주문 상품 ID 순으로 잠근다 (잠금 순서 주문 → 결제 → … → 주문 상품 상세는 주문 쪽 순서, OC-161 B) -->
+    <select id="lockItemDetails" resultType="com.shop.order.domain.OrderItemState">
+        SELECT d.ORDER_ITEM_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.ROW_VERSION_NO
+          FROM ORD_ORDER_ITEM i
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId}
+         ORDER BY d.ORDER_ITEM_ID
+           FOR UPDATE OF d
+    </select>
+
+    <update id="updateOrderStatus">
+        UPDATE ORD_ORDER
+           SET ORDER_STATUS_CD = #{newStatusCd},
+               PAYMENT_COMPLETED_AT = #{paymentCompletedAt},
+               PAYMENT_EXPIRED_AT = #{paymentExpiredAt},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateItemStatus">
+        UPDATE ORD_ORDER_ITEM_DETAIL
+           SET ORDER_ITEM_STATUS_CD = #{newStatusCd},
+               SUPPLY_ACTION_DUE_DT = #{supplyActionDueDt},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
 </mapper>

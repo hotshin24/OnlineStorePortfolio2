@@ -40,4 +40,16 @@ public interface OrderMapper {
     OrderView findMemberOrder(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
 
     List<OrderView.Item> findOrderItems(@Param("orderId") long orderId);
+
+    // ---------------- 결제 (IM-58 A)
+
+    OrderPaymentState lockForPaymentByNo(@Param("orderNo") String orderNo);
+
+    OrderPaymentState lockForPaymentById(@Param("orderId") long orderId);
+
+    List<OrderItemState> lockItemDetails(@Param("orderId") long orderId);
+
+    int updateOrderStatus(OrderStatusChange change);
+
+    int updateItemStatus(OrderItemStatusChange change);
 }

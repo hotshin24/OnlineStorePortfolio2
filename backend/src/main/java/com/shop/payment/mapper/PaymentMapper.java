@@ -1,0 +1,44 @@
+package com.shop.payment.mapper;
+
+import com.shop.payment.domain.*;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Mapper
+public interface PaymentMapper {
+
+    PaymentRow findByRequestKey(@Param("key") String key);
+
+    /** 잠그지 않고 읽는다 (주문 행을 먼저 잠그려고 주문 ID를 알아낼 때) */
+    PaymentRow findByNo(@Param("paymentNo") String paymentNo);
+
+    PaymentRow lockById(@Param("paymentId") long paymentId);
+
+    /** 주문의 결제 행 전부를 결제 ID 순으로 잠근다 (주문 행 잠금 뒤, 3-6 A) */
+    List<PaymentRow> lockOrderPayments(@Param("orderId") long orderId);
+
+    PaymentProcessingRow lockProcessing(@Param("paymentId") long paymentId);
+
+    /** 지금 유효한 라우팅 행 중 우선순위가 가장 높은 것 (1-5 A, PYC-99 B) */
+    PgRouting findRouting(@Param("now") LocalDateTime now, @Param("paymentMethodCd") String paymentMethodCd,
+                          @Param("easyPayProviderCd") String easyPayProviderCd);
+
+    /** PG 코드 대응 (PG 설정 코드 대응 행). 없으면 null */
+    String findCodeMapping(@Param("pgCd") String pgCd, @Param("groupCd") String groupCd, @Param("pgCode") String pgCode);
+
+    int insertPayment(PaymentRow row);
+
+    int insertProcessing(PaymentProcessingRow row);
+
+    int insertMethodDetail(PaymentMethodDetailRow row);
+
+    /** 상태 컬럼 전체를 쓴다. 조건: 상태 = expectStatus, 승인 요청 일시 있음/없음 = expectApprovalRequested */
+    int updatePaymentState(PaymentRow row);
+
+    int updateProcessing(PaymentProcessingRow row);
+
+    PaymentView findView(@Param("paymentNo") String paymentNo);
+}

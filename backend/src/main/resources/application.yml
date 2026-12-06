@@ -44,6 +44,13 @@ shop:
     free-shipping-threshold: 50000    # ORDER_POLICY FREE_SHIPPING_THRESHOLD [예]
     payment-due-default: 30m          # ORDER_POLICY PAYMENT_DUE_DEFAULT 값 [미정], 제안값 (IM-49 A)
     list-default-months: 3            # 고객 주문 목록 기본 조회 기간 (OC-90 A)
+  payment:
+    pg-approval-time-limit: 10m       # PAYMENT_POLICY PG_APPROVAL_TIME_LIMIT 값 [미정], 제안값 (토스 인증 뒤 10분) [확인 필요: 계약 PG] (IM-59 A)
+    approval-pending-timeout: 2m      # PAYMENT_POLICY APPROVAL_PENDING_TIMEOUT 값 [미정], 제안값. 결과 불명 조회 배치(5단계)가 씀
+    order-attempt-max: 10             # PAYMENT_POLICY ORDER_PAYMENT_ATTEMPT_MAX 값 [미정], 제안값 [확인 필요] (9-2 A)
+    # PG 어댑터 (IM-54 A). PG 계약 전이라 가짜 구현(fake)만 있다
+    pg:
+      client: fake
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
   member:

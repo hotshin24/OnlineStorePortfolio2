@@ -1,0 +1,130 @@
+package com.shop.order.service;
+
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.inventory.service.StockCommitmentService;
+import com.shop.inventory.service.StockCommitmentService.ReleaseLine;
+import com.shop.inventory.service.StockCommitmentService.ReleaseReason;
+import com.shop.order.domain.*;
+import com.shop.order.mapper.OrderMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 결제 결과를 주문에 반영한다 (IM-58 A). 결제 모듈이 자기 트랜잭션 안에서 주문 행 → 결제 행 순으로 잠근 뒤 부른다 (3-6 A, MANDATORY).
+ * <ul>
+ *   <li>결제 완료: 주문 결제 대기 → 결제 완료, 주문 상품 결제 대기 → 결제 완료(이력 PAYMENT_APPROVED, 결제 ID), 재고 예약 → 할당 (4-5 A).</li>
+ *   <li>결제 만료: 주문·주문 상품 → 결제 기한 경과, 이력은 승인 직전 기한 경과면 PAYMENT_TIMEOUT(계기 APPROVAL_GATE, OC-258 A·OC-285 A),
+ *       시도 상한 도달이면 PAYMENT_FAILED(결제 ID, OC-246 A), 재고 예약 해제(해제 요청 키 ORD_HIST:{이력 ID}:, IC-220 B).</li>
+ * </ul>
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+public class OrderPaymentSupport {
+
+    private final OrderMapper mapper;
+    private final StockCommitmentService stock;
+
+    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock) {
+        this.mapper = mapper;
+        this.stock = stock;
+    }
+
+    /** 주문 행을 잠근다. 없으면 null */
+    public OrderPaymentState lockByNo(String orderNo) {
+        return mapper.lockForPaymentByNo(orderNo);
+    }
+
+    public OrderPaymentState lockById(long orderId) {
+        OrderPaymentState o = mapper.lockForPaymentById(orderId);
+        if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);
+        return o;
+    }
+
+    /** 결제 완료 반영. 공급 조치 기한 = 결제 완료일 + 3영업일 (8-4 A, 영업일 달력 SYS 전이라 토·일만 뺀다) */
+    public void markPaid(OrderPaymentState o, long paymentId, LocalDateTime now) {
+        changeOrder(o, "PAID", now, null);
+        LocalDate due = plusBusinessDays(now.toLocalDate(), 3);
+        List<Long> ids = new ArrayList<>();
+        for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
+            if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;
+            changeItem(it, "PAID", due);
+            hist(it, "PAID", "PAYMENT_APPROVED", paymentId, null, now);
+            ids.add(it.orderItemId);
+        }
+        stock.allocate(ids);
+    }
+
+    /**
+     * 결제 만료 반영. reasonCd = PAYMENT_TIMEOUT(승인 직전 기한 경과, paymentId 없음) 또는 PAYMENT_FAILED(시도 상한 도달, paymentId 필수).
+     */
+    public void expire(OrderPaymentState o, String reasonCd, Long paymentId, LocalDateTime now) {
+        boolean timeout = "PAYMENT_TIMEOUT".equals(reasonCd);
+        changeOrder(o, "PAYMENT_EXPIRED", null, now);
+        List<ReleaseLine> release = new ArrayList<>();
+        for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
+            if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;
+            changeItem(it, "PAYMENT_EXPIRED", null);
+            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, timeout ? "APPROVAL_GATE" : null, now);
+            release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
+        }
+        stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
+    }
+
+    private void changeOrder(OrderPaymentState o, String newStatus, LocalDateTime completedAt, LocalDateTime expiredAt) {
+        OrderStatusChange c = new OrderStatusChange();
+        c.orderId = o.orderId;
+        c.previousStatusCd = o.orderStatusCd;
+        c.newStatusCd = newStatus;
+        c.rowVersionNo = o.rowVersionNo;
+        c.paymentCompletedAt = completedAt;
+        c.paymentExpiredAt = expiredAt;
+        if (mapper.updateOrderStatus(c) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
+        o.orderStatusCd = newStatus;
+        o.rowVersionNo++;
+    }
+
+    private void changeItem(OrderItemState it, String newStatus, LocalDate supplyDue) {
+        OrderItemStatusChange c = new OrderItemStatusChange();
+        c.orderItemId = it.orderItemId;
+        c.previousStatusCd = it.orderItemStatusCd;
+        c.newStatusCd = newStatus;
+        c.rowVersionNo = it.rowVersionNo;
+        c.supplyActionDueDt = supplyDue;
+        if (mapper.updateItemStatus(c) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
+        it.rowVersionNo++;
+    }
+
+    private long hist(OrderItemState it, String newStatus, String reasonCd, Long paymentId, String triggerCd, LocalDateTime now) {
+        OrderItemStatusHistRow h = new OrderItemStatusHistRow();
+        h.orderItemId = it.orderItemId;
+        h.orderItemRowVer = it.rowVersionNo;
+        h.previousStatusCd = it.orderItemStatusCd;
+        h.newStatusCd = newStatus;
+        h.statusChangeReasonCd = reasonCd;
+        h.statusChangedAt = now;
+        h.paymentId = paymentId;
+        h.paymentExpiryTriggerCd = triggerCd;
+        mapper.insertStatusHist(h);
+        it.orderItemStatusCd = newStatus;
+        return h.orderItemStatusHistId;
+    }
+
+    static LocalDate plusBusinessDays(LocalDate d, int n) {
+        LocalDate x = d;
+        while (n > 0) {
+            x = x.plusDays(1);
+            if (x.getDayOfWeek() != DayOfWeek.SATURDAY && x.getDayOfWeek() != DayOfWeek.SUNDAY) n--;
+        }
+        return x;
+    }
+}

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.payment.mapper.PaymentMapper">
+
+    <sql id="paymentCols">
+        PAYMENT_ID, ORDER_ID, PAYMENT_SN, PAYMENT_NO, PAYMENT_PURPOSE_CD, PAYMENT_REQUEST_KEY_VAL, MEMBER_ID, PAYMENT_STATUS_CD,
+        PAYMENT_DISPLAY_STATUS_CD, PAYMENT_FAILURE_REASON_CD, RESULT_CONFIRM_ROUTE_CD, ABNORMAL_APPROVAL_YN, PAYMENT_METHOD_CD,
+        REQUEST_AMT, AUTHENTICATED_AMT, APPROVED_AMT, CARD_ISSUER_INSTANT_DISCOUNT_AMT, EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT,
+        PG_INSTANT_DISCOUNT_AMT, PG_BALANCE_AMT, PARTIAL_CANCELABLE_YN, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, PG_CD, PG_TRANSACTION_NO,
+        APPROVAL_REQUESTED_AT, APPROVED_AT, FAILED_AT, EXPIRED_AT, UNKNOWN_OCCURRED_AT, RESULT_CONFIRMED_AT, NEXT_INQUIRY_AT,
+        SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD
+    </sql>
+
+    <select id="findByRequestKey" resultType="com.shop.payment.domain.PaymentRow">
+        SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT WHERE PAYMENT_REQUEST_KEY_VAL = #{key}
+    </select>
+
+    <select id="findByNo" resultType="com.shop.payment.domain.PaymentRow">
+        SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT WHERE PAYMENT_NO = #{paymentNo}
+    </select>
+
+    <select id="lockById" resultType="com.shop.payment.domain.PaymentRow">
+        SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT WHERE PAYMENT_ID = #{paymentId} FOR UPDATE
+    </select>
+
+    <select id="lockOrderPayments" resultType="com.shop.payment.domain.PaymentRow">
+        SELECT <include refid="paymentCols"/> FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} ORDER BY PAYMENT_ID FOR UPDATE
+    </select>
+
+    <select id="lockProcessing" resultType="com.shop.payment.domain.PaymentProcessingRow">
+        SELECT PAYMENT_ID, PG_PAYMENT_STATUS_VAL, PG_RESULT_CD, PG_RESULT_MESSAGE_CN, RESULT_CONFIRM_REASON_CN, MANUAL_CHECK_REQUIRED_YN,
+               MANUAL_CHECK_REASON_CD, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD, PG_EASY_PAY_PROVIDER_RAW_VAL, EASY_PAY_INNER_METHOD_CD,
+               EASY_PAY_INNER_CARD_AMT, EASY_PAY_INNER_CASH_AMT, PG_MID_VAL, MID_PURPOSE_CD, SETTLEMENT_METHOD_CD, MERCHANT_DISPLAY_NM,
+               PG_APPROVAL_TRANSACTION_NO, PG_RECEIPT_URL, CASH_RECEIPT_TARGET_AMT, AUTHENTICATED_AT
+          FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = #{paymentId} FOR UPDATE
+    </select>
+
+    <!-- 적용 기간은 시작 포함·종료 미포함 (1-5 A). 수단 지정 범위만 쓴다 (IM-55 A: 카드·간편결제는 주문서에서 고름) -->
+    <select id="findRouting" resultType="com.shop.payment.domain.PgRouting">
+        SELECT PG_SETTING_ID, PG_CD, PG_MID_VAL, MID_PURPOSE_CD, MERCHANT_DISPLAY_NM
+          FROM PAY_PG_SETTING
+         WHERE PG_SETTING_TYPE_CD = 'ROUTING'
+           AND ROUTING_SCOPE_CD = 'PAYMENT_METHOD'
+           AND PAYMENT_METHOD_CD = #{paymentMethodCd}
+           AND EASY_PAY_PROVIDER_CD &lt;=&gt; #{easyPayProviderCd}
+           AND USE_YN = 'Y' AND DELETED_AT IS NULL
+           AND EFFECTIVE_START_AT &lt;= #{now}
+           AND (EFFECTIVE_END_AT IS NULL OR EFFECTIVE_END_AT &gt; #{now})
+         ORDER BY PRIORITY_SN, PG_SETTING_ID
+         LIMIT 1
+    </select>
+
+    <select id="findCodeMapping" resultType="string">
+        SELECT STANDARD_CODE_VAL
+          FROM PAY_PG_SETTING
+         WHERE PG_SETTING_TYPE_CD = 'CODE_MAPPING' AND PG_CD = #{pgCd} AND PG_CODE_GROUP_CD = #{groupCd} AND PG_CODE_VAL = #{pgCode}
+           AND USE_YN = 'Y' AND DELETED_AT IS NULL
+         ORDER BY PG_SETTING_ID
+         LIMIT 1
+    </select>
+
+    <insert id="insertPayment" useGeneratedKeys="true" keyProperty="paymentId">
+        INSERT INTO PAY_PAYMENT (ORDER_ID, PAYMENT_SN, PAYMENT_NO, PAYMENT_PURPOSE_CD, PAYMENT_REQUEST_KEY_VAL, MEMBER_ID, PAYMENT_STATUS_CD,
+                                 PAYMENT_METHOD_CD, REQUEST_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, PG_CD,
+                                 SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD,
+                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{paymentSn}, #{paymentNo}, #{paymentPurposeCd}, #{paymentRequestKeyVal}, #{memberId}, #{paymentStatusCd},
+                #{paymentMethodCd}, #{requestAmt}, #{taxableSupplyAmt}, #{vatAmt}, #{taxFreeAmt}, #{pgCd},
+                #{salesChannelCd}, #{paymentRequestIp}, #{piiRetentionReasonCd},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertProcessing">
+        INSERT INTO PAY_PAYMENT_PROCESSING (PAYMENT_ID, MANUAL_CHECK_REQUIRED_YN, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD,
+                                            PG_MID_VAL, MID_PURPOSE_CD, SETTLEMENT_METHOD_CD, MERCHANT_DISPLAY_NM, CASH_RECEIPT_TARGET_AMT,
+                                            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{paymentId}, #{manualCheckRequiredYn}, #{paymentWindowTypeCd}, #{easyPayProviderCd},
+                #{pgMidVal}, #{midPurposeCd}, #{settlementMethodCd}, #{merchantDisplayNm}, #{cashReceiptTargetAmt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertMethodDetail">
+        INSERT INTO PAY_PAYMENT_METHOD_DETAIL (PAYMENT_ID, CARD_COMPANY_CD, CARD_ACQUIRER_CD, PG_CARD_COMPANY_RAW_VAL, MASKED_CARD_NUMBER_VAL,
+                                               CARD_TYPE_CD, CARD_APPROVAL_NO, CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN, INSTALLMENT_MONTHS_CNT,
+                                               INTEREST_FREE_TYPE_CD, INTEREST_FREE_FUNDER_CD, IDENTITY_VERIFIER_CD, IDENTITY_VERIFICATION_METHOD_CD,
+                                               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{paymentId}, #{cardCompanyCd}, #{cardAcquirerCd}, #{pgCardCompanyRawVal}, #{maskedCardNumberVal},
+                #{cardTypeCd}, #{cardApprovalNo}, #{cardOwnerTypeCd}, #{cardPointUsedYn}, #{installmentMonthsCnt},
+                #{interestFreeTypeCd}, #{interestFreeFunderCd}, #{identityVerifierCd}, #{identityVerificationMethodCd},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 상태 전이는 앞으로만 가는 조건부 UPDATE (3-5 C). 0행이면 다른 요청이 먼저 바꾼 것 -->
+    <update id="updatePaymentState">
+        UPDATE PAY_PAYMENT
+           SET PAYMENT_STATUS_CD = #{paymentStatusCd},
+               PAYMENT_FAILURE_REASON_CD = #{paymentFailureReasonCd},
+               RESULT_CONFIRM_ROUTE_CD = #{resultConfirmRouteCd},
+               ABNORMAL_APPROVAL_YN = #{abnormalApprovalYn},
+               PAYMENT_METHOD_CD = #{paymentMethodCd},
+               AUTHENTICATED_AMT = #{authenticatedAmt},
+               APPROVED_AMT = #{approvedAmt},
+               CARD_ISSUER_INSTANT_DISCOUNT_AMT = #{cardIssuerInstantDiscountAmt},
+               EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT = #{easyPayProviderInstantDiscountAmt},
+               PG_INSTANT_DISCOUNT_AMT = #{pgInstantDiscountAmt},
+               PG_BALANCE_AMT = #{pgBalanceAmt},
+               PARTIAL_CANCELABLE_YN = #{partialCancelableYn},
+               PG_TRANSACTION_NO = #{pgTransactionNo},
+               APPROVAL_REQUESTED_AT = #{approvalRequestedAt},
+               APPROVED_AT = #{approvedAt},
+               FAILED_AT = #{failedAt},
+               EXPIRED_AT = #{expiredAt},
+               UNKNOWN_OCCURRED_AT = #{unknownOccurredAt},
+               RESULT_CONFIRMED_AT = #{resultConfirmedAt},
+               NEXT_INQUIRY_AT = #{nextInquiryAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PAYMENT_ID = #{paymentId}
+           AND PAYMENT_STATUS_CD = #{expectStatus}
+           AND APPROVAL_REQUESTED_AT IS <if test="expectApprovalRequested">NOT</if> NULL
+    </update>
+
+    <update id="updateProcessing">
+        UPDATE PAY_PAYMENT_PROCESSING
+           SET PG_PAYMENT_STATUS_VAL = #{pgPaymentStatusVal},
+               PG_RESULT_CD = #{pgResultCd},
+               PG_RESULT_MESSAGE_CN = #{pgResultMessageCn},
+               RESULT_CONFIRM_REASON_CN = #{resultConfirmReasonCn},
+               MANUAL_CHECK_REQUIRED_YN = #{manualCheckRequiredYn},
+               MANUAL_CHECK_REASON_CD = #{manualCheckReasonCd},
+               PG_EASY_PAY_PROVIDER_RAW_VAL = #{pgEasyPayProviderRawVal},
+               EASY_PAY_INNER_METHOD_CD = #{easyPayInnerMethodCd},
+               EASY_PAY_INNER_CARD_AMT = #{easyPayInnerCardAmt},
+               EASY_PAY_INNER_CASH_AMT = #{easyPayInnerCashAmt},
+               PG_APPROVAL_TRANSACTION_NO = #{pgApprovalTransactionNo},
+               PG_RECEIPT_URL = #{pgReceiptUrl},
+               CASH_RECEIPT_TARGET_AMT = #{cashReceiptTargetAmt},
+               AUTHENTICATED_AT = #{authenticatedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PAYMENT_ID = #{paymentId}
+    </update>
+
+    <select id="findView" resultType="com.shop.payment.domain.PaymentView">
+        SELECT p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, p.PAYMENT_DISPLAY_STATUS_CD, p.PAYMENT_FAILURE_REASON_CD, p.PAYMENT_METHOD_CD,
+               pr.EASY_PAY_PROVIDER_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.PG_CD, pr.MERCHANT_DISPLAY_NM,
+               o.REPRESENTATIVE_PRODUCT_NM AS ORDER_NAME, p.APPROVED_AT, o.ORDER_STATUS_CD
+          FROM PAY_PAYMENT p
+          JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+         WHERE p.PAYMENT_NO = #{paymentNo}
+    </select>
+</mapper>
