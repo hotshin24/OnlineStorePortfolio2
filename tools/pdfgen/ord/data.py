@@ -411,6 +411,8 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
   ('FREEBIE_ITEM_ID','사은품 식별 번호','Free Gift Item Identifier',ID,'Y','','CK (테이블 수준)','주문 하나에 사은품 1종 (OC-139 A, 4-4 A의 주문 1 : N을 바꿈). 사은품 마스터를 가리킨다 (상품 M-12 C, 재고 IC-38 A). '
    '사은품 현재고 예약에 성공했을 때만 채우고, 소진되면 비워 두고 주문은 진행한다 (5-6 A, 재고 IC-45 C). 출고 요청에 함께 넘긴다. [확인 필요: 재고·창고 도메인 테이블이 정해지면 FK]'),
   ('FREEBIE_QTY','사은품 수량','Free Gift Quantity','INT','Y','','CK (테이블 수준)','사은품이 있을 때만 채운다. 1 이상 (NULL이면 통과).'),
+  ('FREEBIE_UNIT_VALUE_AMT','사은품 1개 가액','Free Gift Unit Value Amount','DECIMAL(15,0)','Y','','CK (테이블 수준)','주문 생성 때 사은품 마스터의 가액을 복사한 값. 마스터 가액이 뒤에 바뀌어도 그대로 둔다. '
+   '클레임의 사은품 미반환 차감액 = 미반환 수량 × 이 값 (클레임 CL-20 A). 사은품이 있으면 NOT NULL, 0 이상. 마스터 가액 컬럼은 사은품 마스터 설계 때 정한다 (OC-340 A).'),
   ('PROMOTION_ID','사은품 근거 프로모션 식별 번호','Free Gift Basis Promotion Identifier',ID,'Y','','CK (테이블 수준)','사은품을 준 프로모션. 사은품이 없으면 NULL. [확인 필요: 프로모션 도메인 테이블이 정해지면 FK]'),
  ]),
  ('개인정보 파기', [
@@ -435,6 +437,8 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
         '`ADULTHOOD_DT` IS NULL이면 `GUARDIAN_MONTHLY_LIMIT_AMT`, `MONTH_USED_BEFORE_ORDER_AMT` IS NULL (OC-120 A의 테이블 안 부분, OC-131 A)',
         '`GUARDIAN_MONTHLY_LIMIT_AMT` NOT NULL이면 `MONTH_USED_BEFORE_ORDER_AMT` NOT NULL (9-5 B의 테이블 안 부분, OC-131 A)',
         '`FREEBIE_ITEM_ID`와 `FREEBIE_QTY`는 함께 NULL이거나 함께 NOT NULL (OC-139 A)',
+        '`FREEBIE_ITEM_ID`와 `FREEBIE_UNIT_VALUE_AMT`는 함께 NULL이거나 함께 NOT NULL (OC-340 A)',
+        '`FREEBIE_UNIT_VALUE_AMT` >= 0 (NULL이면 통과, 사은품이 없는 행, OC-340 A)',
         '`FREEBIE_QTY` >= 1 (NULL이면 통과, 사은품이 없는 행, OC-139 A)',
         '`FREEBIE_ITEM_ID` IS NULL이면 `PROMOTION_ID` IS NULL (OC-139 A)'])
 

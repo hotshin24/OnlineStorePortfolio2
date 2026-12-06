@@ -67,11 +67,19 @@ PAY_FIRST_G, PAY_FIRST_C = 1361, 101661
 g, c = PAY_FIRST_G, PAY_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
+# 2026-12-06 PYC-198 A·PYC-199 A·PYC-202 A: 기존 그룹에 더한 값은 기존 번호를 밀지 않게 결제 블록 끝(개인정보 보유 사유 뒤, 101985~102000)에서 받는다
+PAY_LATE_VALS = [('ADDITIONAL_PAYMENT_REASON', 'RETURN_SHIPPING_FEE'), ('ADDITIONAL_PAYMENT_REASON', 'REPAIR_FEE'), ('REFUND_DEDUCTION_REASON', 'RETURN_SHIPPING_FEE'), ('REFUND_DEDUCTION_REASON', 'FREEBIE_NOT_RETURNED'),
+                 ('REFUND_DEDUCTION_REASON', 'MULTIPLE'), ('POINT_ACCRUAL_REASON', 'CLAIM_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'DELAY_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'CLAIM_COMPENSATION')]
 for x in G:
     GID[x[0]] = g; g += 1
-    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+    for v in x[7]:
+        if (x[0], v[0]) in PAY_LATE_VALS: continue
+        CODEID[(x[0], v[0])] = c; c += 1
 for k in sorted(DLV_ADD): CODEID[k] = c; c += 1
 for v in CODES[PII_COL]: CODEID[(PII_GROUP, v[0])] = c; c += 1
+assert c == 101985, c
+for k in PAY_LATE_VALS: assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[7]) for x in G), k; CODEID[k] = c; c += 1
+assert c - 1 <= 102000, '결제 늦은 값이 상품 PRD_LATE6 블록(102001~)과 겹침'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= LC)
