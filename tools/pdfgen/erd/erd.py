@@ -33,6 +33,8 @@ _spec = importlib.util.spec_from_file_location('erd_ntf', os.path.join(HERE, '..
 NTFD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(NTFD)
 _spec = importlib.util.spec_from_file_location('erd_clm', os.path.join(HERE, '..', 'clm', 'erd_clm.py'))  # 클레임 (2026-12-06 CL-1~CL-42)
 CLMD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(CLMD)
+_spec = importlib.util.spec_from_file_location('erd_prm', os.path.join(HERE, '..', 'prm', 'erd_prm.py'))  # 프로모션 (2026-12-06 PM-1~PM-41)
+PRMD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(PRMD)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -321,6 +323,7 @@ def drawio():
             + diagram('bat-summary', '배치 (BAT) 관계 요약', BATD.summary_cells(), 1100, 600)
             + diagram('ntf-summary', '알림 (NTF) 관계 요약', NTFD.summary_cells(), 1100, 650)
             + diagram('clm-summary', '클레임 (CLM) 관계 요약', CLMD.summary_cells(), 1200, 700)
+            + diagram('prm-summary', '프로모션 (PRM) 관계 요약', PRMD.summary_cells(), 1700, 1000)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -356,6 +359,8 @@ if __name__ == '__main__':
     open(p13, 'w', encoding='utf-8').write(NTFD.mmd_summary())
     p14 = os.path.join(ROOT, 'docs', 'mmd', '클레임_CLM_관계요약.mmd')
     open(p14, 'w', encoding='utf-8').write(CLMD.mmd_summary())
+    p15 = os.path.join(ROOT, 'docs', 'mmd', '프로모션_PRM_관계요약.mmd')
+    open(p15, 'w', encoding='utf-8').write(PRMD.mmd_summary())
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
