@@ -98,8 +98,8 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('프로모션 도메인 �
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_프로모션도메인.pdf</code>).<br>'
-        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>프로모션_컬럼검토_결정.pdf</code>의 PM 질문에 있다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_마케팅전시.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>마케팅전시_컬럼검토_결정.pdf</code>의 PM 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 테이블은 3개 더). 개인정보 컬럼은 없다(회원 쿠폰에는 회원 ID만).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A).<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 재사용 그룹(회원 <code>PAYMENT_METHOD</code>·<code>CARD_COMPANY</code>, 결제 <code>EASY_PAY_PROVIDER</code>, 프로모션 안 <code>MEMBER_COUPON_STATUS</code>)도 값 행을 펼친다.<br>'

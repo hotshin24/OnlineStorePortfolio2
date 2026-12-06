@@ -5,7 +5,7 @@
 ID = 'BIGINT'
 YN = 'CHAR(1)'
 TS = 'DATETIME(6)'
-ADM = '`ADM_USER` (후보, 관리자 도메인에서 확정)'
+ADM = '`SYS_ADMIN_USER` (후보, 관리자 도메인에서 확정)'
 
 def yn(p, ko, en, d, desc):
     return (p, ko, en, YN, 'N', f"'{d}'", 'CK (Y/N)', desc)
@@ -22,7 +22,7 @@ def table(**kw):
     T.append(kw)
 
 # =========================================================== 1. 창고
-table(t='WMS_WAREHOUSE', ko='창고', en='Warehouse',
+table(t='SCM_WAREHOUSE', ko='창고', en='Warehouse',
  desc='창고마다 1행. 창고 2곳의 역할(출고 센터, 보관 센터)을 DB가 알게 해 판매·확보·이동 규칙의 근거로 쓴다 (재고 IC-351 B, IC-352 B). '
       '재고의 현재고·사은품 현재고·운영자재 현재고, 배송의 출고 요청·출고(출고 창고)와 회수 요청·회수(도착 창고)가 FK로 가리킨다 (재고 1-6 A, 배송 DC-66 A). '
       '송장의 보내는 곳과 회수 도착지 주소, 택배사 집화 고객 코드를 이 행에서 읽는다 (WC-2 A, WC-5 A). 예: 이천 출고 센터 `ICH01`, 부산 보관 센터 `BSN01`.',
@@ -64,14 +64,14 @@ table(t='WMS_WAREHOUSE', ko='창고', en='Warehouse',
    '창고 운영 책임자 한 명. 재고 대사 차이·예외 알림을 받는다. 권한 범위(누가 어느 창고 작업을 하는지)는 관리자 담당 범위 매핑이 맡는다(선행 16). 상품 마스터와 같은 이름 (WC-3 A, 상품 PC-229 A). 변경 기록은 감사 로그.'),
  ]),
  ],
- idx=['UK `UK_WMS_WAREHOUSE_WAREHOUSE_CD` (`WAREHOUSE_CD`) (재사용 금지, WC-1 A)',
-      'UK 함수 인덱스: `UK_WMS_WAREHOUSE_ACTIVE_FULFILLMENT` `((CASE WHEN WAREHOUSE_ROLE_CD = \'FULFILLMENT\' AND USE_YN = \'Y\' AND DELETED_AT IS NULL THEN 1 END))` (사용 중인 출고 센터 1곳, 재고 IC-351 B, IC-368 A, MY-8 A)',
-      'IX `IX_WMS_WAREHOUSE_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'],
+ idx=['UK `UK_SCM_WAREHOUSE_WAREHOUSE_CD` (`WAREHOUSE_CD`) (재사용 금지, WC-1 A)',
+      'UK 함수 인덱스: `UK_SCM_WAREHOUSE_ACTIVE_FULFILLMENT` `((CASE WHEN WAREHOUSE_ROLE_CD = \'FULFILLMENT\' AND USE_YN = \'Y\' AND DELETED_AT IS NULL THEN 1 END))` (사용 중인 출고 센터 1곳, 재고 IC-351 B, IC-368 A, MY-8 A)',
+      'IX `IX_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'],
  check=['창고 역할이 보관 센터이면 `CUSTOMER_SHIPMENT_YN = \'N\'` (재고 IC-351 B)',
         '`CUSTOMER_SHIPMENT_YN = \'Y\'`이면 `CARRIER_CUSTOMER_CD IS NOT NULL` (WC-5 A). 고객 출고가 N이면 NULL이어도 된다 (창고 이동 박스를 택배로 보내면 채움)'])
 
 # =========================================================== 2. 로케이션
-table(t='WMS_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Warehouse Location',
+table(t='SCM_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Warehouse Location',
  desc='(창고, 로케이션 코드)마다 1행 (재고 IC-354 A). 1차에 재고가 로케이션에서 쓰는 것은 "어느 창고의, 어떤 용도 선반인가"뿐이다. 현재고의 대표 로케이션이 FK로 가리킨다 (재고 IC-353 재확인 A). '
       '구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으로 만드는 생성 컬럼이다 (WC-7 A). 용도는 2차 INV·WMS 대사 때 재고 수량 구분과 짝을 맞춘다 (WC-8 A). '
       '피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 2차 WMS 본 설계에서 정한다 (WC-9 C). 예: 이천 `A-01-03` 보관·피킹, `Q-01-01` 검수 대기, `D-01-01` 불량, `R-01-01` 반품 입고.',
@@ -82,7 +82,7 @@ table(t='WMS_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Wareho
  cols=[
  ('식별', [
   ('LOCATION_ID','로케이션 고유 식별 번호','Location Unique Identifier',ID,'N','','PK',''),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','UK',''),
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','UK',''),
   ('LOCATION_CD','로케이션 코드 (생성)','Location Code (Generated)','VARCHAR(30)','N','','생성 컬럼 (STORED), UK',
    '`GENERATED ALWAYS AS (CONCAT_WS(\'-\', ZONE_CD, AISLE_CD, LEVEL_CD, BIN_CD)) STORED`. 칸이 NULL이면 빠진다. UK에 쓰므로 `STORED` (MY-10 A). 창고 안에서 고유 (WC-7 A, IC-354 A). 예: `A-01-03`, `B-12-02-1`.'),
  ]),
@@ -93,20 +93,20 @@ table(t='WMS_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Wareho
   ('BIN_CD','칸 코드','Bin Code','VARCHAR(5)','Y','','CK (형식)','칸으로 나눈 선반만. NULL 허용, 값이 있으면 구역과 같은 형식 (WC-7 A). 예: 소형 잡화 선반 `1`.'),
  ]),
  ('용도·사용', [
-  cd('LOCATION_USAGE_CD','로케이션 용도 코드','Location Usage Code',desc='보관·피킹, 검수 대기, 보류, 불량, 반품 입고 (재고 IC-354 A). 대응하는 재고 수량 구분은 `CMM_CODE`의 `ATTR1`(재고 대사 버킷 값)이다 (WC-8 A). 현재고 대표 로케이션은 보관·피킹만 (애플리케이션 검사 + 매일 검증).'),
+  cd('LOCATION_USAGE_CD','로케이션 용도 코드','Location Usage Code',desc='보관·피킹, 검수 대기, 보류, 불량, 반품 입고 (재고 IC-354 A). 대응하는 재고 수량 구분은 `SYS_CODE`의 `ATTR1`(재고 대사 버킷 값)이다 (WC-8 A). 현재고 대표 로케이션은 보관·피킹만 (애플리케이션 검사 + 매일 검증).'),
   yn('USE_YN','사용 여부','Use Flag','Y','N이면 대표 로케이션으로 새로 지정하지 않는다 (선행 4). 대표 로케이션으로 지정된 현재고가 있으면 N으로 바꿀 수 없다(애플리케이션 검사 + 매일 검증, WC-10 A).'),
   ('USE_STATUS_CHANGED_AT','로케이션 사용 상태 변경 일시','Location Use Status Changed At',TS,'N','','','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다 (WC-10 A).'),
   cd('LOCATION_STOP_REASON_CD','로케이션 사용 중지 사유 코드','Location Stop Reason Code','Y','`USE_YN = N`일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다 (WC-10 A).', n=30),
   ('LOCATION_STOP_REASON_CN','로케이션 사용 중지 상세 사유','Location Stop Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다 (WC-10 A). 예: 12월 실사 뒤 C 구역 선반 교체.'),
  ]),
  ],
- idx=['UK `UK_WMS_LOCATION_WAREHOUSE_ID_LOCATION_CD` (`WAREHOUSE_ID`, `LOCATION_CD`) (창고 FK 인덱스를 겸함, 재고 IC-354 A, WC-7 A)',
+ idx=['UK `UK_SCM_LOCATION_WAREHOUSE_ID_LOCATION_CD` (`WAREHOUSE_ID`, `LOCATION_CD`) (창고 FK 인덱스를 겸함, 재고 IC-354 A, WC-7 A)',
       '여러 행 조건 (애플리케이션 검사 + 매일 검증 배치): 현재고 대표 로케이션은 그 현재고와 같은 창고의, 보관·피킹 용도의, 사용 중이고 지우지 않은 로케이션 (재고 IC-354 A). 대표 로케이션으로 쓰이는 로케이션은 사용 중지하지 않는다 (WC-10 A)'],
  check=['`USE_YN = \'N\'`이면 `LOCATION_STOP_REASON_CD IS NOT NULL`, `USE_YN = \'Y\'`이면 중지 사유 코드와 상세 사유 모두 NULL (WC-10 A)',
         '`LOCATION_STOP_REASON_CD = \'OTHER\'`이면 `LOCATION_STOP_REASON_CN IS NOT NULL` (WC-10 A)'])
 
 TABLE_GROUPS = [
- ('창고·로케이션', ['WMS_WAREHOUSE', 'WMS_LOCATION']),
+ ('창고·로케이션', ['SCM_WAREHOUSE', 'SCM_LOCATION']),
 ]
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
@@ -134,11 +134,11 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
 
 CONFIRM = [
- ('테이블 이름', '2개 모두 후보 (`WMS_WAREHOUSE`, `WMS_LOCATION`). 재고·배송이 이 이름으로 FK를 걸고 있어, 바꾸면 두 도메인 정의서·ERD를 함께 고친다.', '테이블 2개'),
+ ('테이블 이름', '2개 모두 후보 (`SCM_WAREHOUSE`, `SCM_LOCATION`). 재고·배송이 이 이름으로 FK를 걸고 있어, 바꾸면 두 도메인 정의서·ERD를 함께 고친다.', '테이블 2개'),
  ('택배사 계약 값', '택배사 고객 코드·집화 영업소 코드의 형식·자리수는 택배사 계약 뒤 확인한다 (WC-5 A). 배송 `CONFIRM`의 택배사 계약·API 항목과 함께 본다.', '`CARRIER_CUSTOMER_CD`, `CARRIER_PICKUP_BRANCH_CD`'),
- ('관리자 FK', '담당 관리자 FK의 대상 `ADM_USER`는 관리자 도메인 최소 설계에서 이름을 확정한다 (WC-3 A).', '`RESPONSIBLE_ADMIN_ID`'),
+ ('관리자 FK', '담당 관리자 FK의 대상 `SYS_ADMIN_USER`는 관리자 도메인 최소 설계에서 이름을 확정한다 (WC-3 A).', '`RESPONSIBLE_ADMIN_ID`'),
  ('2차 WMS 본 설계', '선반별 재고((로케이션, 품목, 입고 차수)별 수량), 입고·검수·피킹·처분·실사 작업, 구역 테이블, 로케이션 물리 속성(피킹 순번, 혼적 허용, 적치 한도, WC-9 C)은 2차 WMS 도메인 설계에서 정한다. 재고 넘김 사항(선입선출 피킹, 제조연월, 작업 취소, 처분 증빙)과 상품 넘김(라벨·포장 사양)도 그때 본다.', '2차'),
 ]
 
-PHASE = {'WMS_WAREHOUSE': '1차', 'WMS_LOCATION': '1차'}
+PHASE = {'SCM_WAREHOUSE': '1차', 'SCM_LOCATION': '1차'}
 PHASE_COL = {}

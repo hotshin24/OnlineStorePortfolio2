@@ -23,7 +23,7 @@ for t in T:
     assert len({c[0] for c in t['cols']}) == len(t['cols']), t['t']
     for c in t['cols']: assert len(c) == 8, (t['t'], c[0])
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7). 퇴사 처리 때 채운다. 값은 회원 그룹 `PII_RETENTION_REASON`(1007)에 더한 값 (AD-7 A).'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`SYS_CODE` 보유 기간 코드 (선행 결정 7). 퇴사 처리 때 채운다. 값은 회원 그룹 `PII_RETENTION_REASON`(1007)에 더한 값 (AD-7 A).'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','퇴사일 (AD-7 A). 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','퇴사일 + 3년(정책값 `RETIRED_PII_RETENTION_PERIOD`). 지나면 일 배치가 휴대폰·이메일 암호문·해시만 NULL (선행 7, AD-7 A).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','파기 배치가 연락처를 비운 시각.'),
@@ -92,7 +92,7 @@ body = ('<h1>관리자 도메인 테이블 이름 (검토용)</h1>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">관리자(ADM) 도메인의 1차 범위는 관리자 계정·역할·권한·담당 범위·세션·권한 변경 이력 {len(T)}개다 (1차 범위 "공통·관리자 최소 설계", 선행결정 16, AD-1~AD-29, AD-24~AD-29는 2026-12-06 법률 검토). '
-        '6개 도메인과 WMS의 승인자·담당자·처리자 FK가 <code>ADM_USER</code>를 가리킨다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
+        '6개 도메인과 WMS의 승인자·담당자·처리자 FK가 <code>SYS_ADMIN_USER</code>를 가리킨다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
@@ -102,8 +102,8 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('관리자 도메인 테�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_관리자도메인.pdf</code>).<br>'
-        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>관리자_컬럼검토_결정.pdf</code>의 AD 질문에 있다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_운영기반.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>운영기반_컬럼검토_결정.pdf</code>의 AD 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개는 관리자 계정만, 시스템 6개, 논리 삭제 3개는 역할만).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼(<code>SCOPE_TYPE_CD</code>, <code>REVOKE_REASON_CD</code>)도 값 행을 펼친다.<br>'

@@ -28,16 +28,16 @@ SYS = [
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행.'),
 ]
 TABLES = [
- dict(t='CMM_CODE_GROUP', ko='공통코드 그룹', en='Common Code Group',
+ dict(t='SYS_CODE_GROUP', ko='공통코드 그룹', en='Common Code Group',
   desc='코드의 종류(그룹)를 정의하는 마스터. 그룹마다 1행. 그룹별로 ATTR1~5에 무엇을 담는지도 여기서 정의한다.',
   cols=[
    ('CODE_GROUP_ID','공통코드 그룹 고유 식별 번호','Common Code Group Unique Identifier',ID,'N','','PK','대리 PK `SEQ_CMM_CODE_GROUP` (선행 결정 1).'),
    ('CODE_GROUP_CD','공통코드 그룹 코드','Common Code Group Code','VARCHAR(50)','N','','UK','그룹을 구분하는 영문 코드. 예: `MEMBER_STATUS`. 재사용 금지 값 (선행 결정 4).'),
    ('CODE_GROUP_NM','공통코드 그룹 한글 이름','Common Code Group Korean Name','VARCHAR(100)','N','','','예: 회원 계정 상태.'),
    ('CODE_GROUP_ENGLISH_NM','공통코드 그룹 영문 이름','Common Code Group English Name','VARCHAR(200)','N','','','예: Member Account Status.'),
-   ('OWNER_DOMAIN_CD','공통코드 그룹 소유 도메인 접두어','Owner Domain Prefix Code','VARCHAR(10)','N','','CK (도메인 접두어 19개)','이 그룹을 주로 쓰는 도메인. 예: `MBR`. 여러 도메인이 함께 쓰면 `CMM`.'),
+   ('OWNER_DOMAIN_CD','공통코드 그룹 소유 도메인 접두어','Owner Domain Prefix Code','VARCHAR(10)','N','','CK (도메인 접두어 10개, DG-7 C)','이 그룹을 주로 쓰는 도메인. 예: `MBR`. 여러 도메인이 함께 쓰면 `SYS` (DG-7 C, 전에는 `CMM`).'),
    yn('CHECK_CONSTRAINT_YN','업무 컬럼 CHECK 제약 적용 여부','Business Column Check Constraint Flag','N','Y면 이 그룹의 값을 업무 컬럼 CHECK 제약에도 나열한다 (규칙 4). 값을 추가하면 CHECK도 함께 바꿔야 한다.'),
-   ('ATTR1_NM','추가 속성 1 의미','Additional Attribute 1 Meaning','VARCHAR(100)','Y','','','이 그룹에서 `CMM_CODE.ATTR1_VAL`이 뜻하는 것. 예: 최소 나이. NULL이면 쓰지 않음.'),
+   ('ATTR1_NM','추가 속성 1 의미','Additional Attribute 1 Meaning','VARCHAR(100)','Y','','','이 그룹에서 `SYS_CODE.ATTR1_VAL`이 뜻하는 것. 예: 최소 나이. NULL이면 쓰지 않음.'),
    ('ATTR2_NM','추가 속성 2 의미','Additional Attribute 2 Meaning','VARCHAR(100)','Y','','',''),
    ('ATTR3_NM','추가 속성 3 의미','Additional Attribute 3 Meaning','VARCHAR(100)','Y','','',''),
    ('ATTR4_NM','추가 속성 4 의미','Additional Attribute 4 Meaning','VARCHAR(100)','Y','','',''),
@@ -45,12 +45,12 @@ TABLES = [
    ('CODE_GROUP_DESC','공통코드 그룹 설명','Common Code Group Description','VARCHAR(1000)','Y','','','용도와 쓰는 컬럼.'),
    yn('USE_YN','공통코드 그룹 사용 여부','Common Code Group In-Use Flag','Y','삭제와 별개 (선행 결정 4).'),
   ] + SYS,
-  idx=['UK `UK_CMM_CODE_GROUP_CODE_GROUP_CD` (CODE_GROUP_CD)']),
- dict(t='CMM_CODE', ko='공통코드 값', en='Common Code Value',
+  idx=['UK `UK_SYS_CODE_GROUP_CODE_GROUP_CD` (CODE_GROUP_CD)']),
+ dict(t='SYS_CODE', ko='공통코드 값', en='Common Code Value',
   desc='그룹별 코드 값. 업무 테이블의 `_CD` 컬럼은 이 표의 `CODE_CD` 문자열을 그대로 저장하고 FK는 걸지 않는다 (코드 저장 방식 A, 2026-11-22).',
   cols=[
    ('CODE_ID','공통코드 값 고유 식별 번호','Common Code Value Unique Identifier',ID,'N','','PK','대리 PK `SEQ_CMM_CODE` (선행 결정 1). 업무 테이블은 이 값을 참조하지 않는다.'),
-   ('CODE_GROUP_ID','소속 공통코드 그룹 식별 번호','Owning Common Code Group Identifier',ID,'N','','FK → `CMM_CODE_GROUP`, UK1',''),
+   ('CODE_GROUP_ID','소속 공통코드 그룹 식별 번호','Owning Common Code Group Identifier',ID,'N','','FK → `SYS_CODE_GROUP`, UK1',''),
    ('CODE_GROUP_CD','소속 공통코드 그룹 코드 (중복 저장)','Owning Common Code Group Code (Denormalized)','VARCHAR(50)','N','','','그룹 조인 없이 `WHERE CODE_GROUP_CD = ...`로 조회하려고 중복 저장. [확인 필요]'),
    ('CODE_CD','공통코드 값','Common Code Value','VARCHAR(50)','N','','UK1','업무 컬럼에 저장되는 문자열. 예: `ACTIVE`. 한 번 쓴 값은 바꾸거나 재사용하지 않는다 (코드 저장 방식 A의 단점 대응).'),
    ('CODE_NM','공통코드 한글 이름','Common Code Korean Name','VARCHAR(100)','N','','','화면 표시 이름. 예: 정상.'),
@@ -64,7 +64,7 @@ TABLES = [
    ('ATTR5_VAL','공통코드 추가 속성 5 값','Common Code Additional Attribute 5 Value','VARCHAR(200)','Y','','',''),
    yn('USE_YN','공통코드 사용 여부','Common Code In-Use Flag','Y','N이면 새로 고를 수 없지만, 이미 저장된 데이터는 그대로 표시한다.'),
   ] + SYS,
-  idx=['UK `UK_CMM_CODE_CODE_GROUP_ID_CODE_CD` (CODE_GROUP_ID, CODE_CD)', 'IX `IX_CMM_CODE_CODE_GROUP_CD_SORT_SN` (CODE_GROUP_CD, SORT_SN)', 'CK (테이블 수준): `CODE_GROUP_CD`는 `CODE_GROUP_ID`의 그룹 코드와 같아야 함 (애플리케이션·Flyway 시드에서 보장) [확인 필요]']),
+  idx=['UK `UK_SYS_CODE_CODE_GROUP_ID_CODE_CD` (CODE_GROUP_ID, CODE_CD)', 'IX `IX_SYS_CODE_CODE_GROUP_CD_SORT_SN` (CODE_GROUP_CD, SORT_SN)', 'CK (테이블 수준): `CODE_GROUP_CD`는 `CODE_GROUP_ID`의 그룹 코드와 같아야 함 (애플리케이션·Flyway 시드에서 보장) [확인 필요]']),
 ]
 
 # ---- 회원 도메인 코드 그룹
@@ -89,9 +89,9 @@ add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER_DETAIL.
 add('AGE_GROUP','5년 단위 연령대','Five-Year Age Group','`MBR_JOIN_ATTRIBUTION.JOIN_AGE_GROUP_CD`','N',['최소 나이','최대 나이'],
     [(c0,k,e,dd,[c0.split('_')[1], '' if c0.endswith('OVER') else c0.split('_')[2]]) for c0,k,e,dd,_ in from_codes('JOIN_AGE_GROUP_CD')],'25-2 변경, C-81. 가입 때 한 번 계산 (갱신 없음)')
 add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER_DETAIL.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE_SESSION.CHANNEL_CD`, `MBR_CONSENT.CHANNEL_CD`, `MBR_WISHLIST_ITEM.WISHLIST_CHANNEL_CD`','Y',[],
-    from_codes('LAST_LOGIN_CHANNEL_CD / JOIN_CHANNEL_CD / CHANNEL_CD'),'선행 10. 여러 도메인 공통 (소유 `CMM`)')
+    from_codes('LAST_LOGIN_CHANNEL_CD / JOIN_CHANNEL_CD / CHANNEL_CD'),'선행 10. 여러 도메인 공통 (소유 `SYS`)')
 add('OPERATING_SYSTEM','기기 운영체제','Device Operating System','`MBR_JOIN_ATTRIBUTION.JOIN_OS_CD`, `MBR_DEVICE_SESSION.OS_CD`','N',[],
-    [('IOS','iOS','iOS','',[]),('ANDROID','안드로이드','Android','',[]),('WINDOWS','윈도우','Windows','',[]),('MACOS','macOS','macOS','',[]),('OTHER','기타','Other','리눅스 등',[])],'선행 10. 여러 도메인 공통 (소유 `CMM`)')
+    [('IOS','iOS','iOS','',[]),('ANDROID','안드로이드','Android','',[]),('WINDOWS','윈도우','Windows','',[]),('MACOS','macOS','macOS','',[]),('OTHER','기타','Other','리눅스 등',[])],'선행 10. 여러 도메인 공통 (소유 `SYS`)')
 add('LOGIN_TYPE','로그인 수단 유형','Login Method Type','`MBR_LOGIN_ACCOUNT.LOGIN_TYPE_CD`, `MBR_EXTERNAL_AUTHENTICATION_LOG.LOGIN_TYPE_CD`, `MBR_JOIN_ATTRIBUTION.JOIN_LOGIN_TYPE_CD`','Y',[],from_codes('LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD'),'2, 3-2')
 add('DELIVERY_PLACE','수령 장소','Delivery Place','`MBR_DELIVERY_ADDRESS.DELIVERY_PLACE_CD`','Y',[],from_codes('DELIVERY_PLACE_CD'),'컬럼 검토 C-60')
 add('ENTRANCE_ACCESS_METHOD','공동현관 출입 방법','Building Entrance Access Method','`MBR_DELIVERY_ADDRESS.ENTRANCE_ACCESS_METHOD_CD`','Y',[],from_codes('ENTRANCE_ACCESS_METHOD_CD'),'컬럼 검토 C-114 A (주문 OC-100 A와 같은 값)')
@@ -215,9 +215,9 @@ NOT_CMM = [
  ('`MBR_SAVED_PAYMENT_METHOD.PAYMENT_AGENCY_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
 ]
 CONFIRM = [
- ('CMM 도메인 구조', '`CMM_CODE_GROUP`·`CMM_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다.'),
- ('`CODE_GROUP_CD` 중복 저장', '`CMM_CODE`에 그룹 ID(FK)와 그룹 코드를 함께 둘지. 함께 두면 조회가 쉽지만 두 값이 어긋날 수 있다.'),
- ('`ATTR1~5` 이름', '규칙 4의 `ATTR1`~`ATTR5`를 분류어 규칙에 맞춰 `ATTR1_VAL`~`ATTR5_VAL`로 제안. 그룹별 의미는 `CMM_CODE_GROUP.ATTR1_NM` 등에 둔다.'),
+ ('CMM 도메인 구조', '`SYS_CODE_GROUP`·`SYS_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다.'),
+ ('`CODE_GROUP_CD` 중복 저장', '`SYS_CODE`에 그룹 ID(FK)와 그룹 코드를 함께 둘지. 함께 두면 조회가 쉽지만 두 값이 어긋날 수 있다.'),
+ ('`ATTR1~5` 이름', '규칙 4의 `ATTR1`~`ATTR5`를 분류어 규칙에 맞춰 `ATTR1_VAL`~`ATTR5_VAL`로 제안. 그룹별 의미는 `SYS_CODE_GROUP.ATTR1_NM` 등에 둔다.'),
  ('정책 기준값 그룹', '휴면 기준, 결제 실패 기준 등 숫자 설정을 `MEMBER_POLICY` 코드 그룹에 담는 방식. 별도 설정 테이블로 둘지 정해야 한다.'),
  ('결정에 없던 값', '제재 사유, 탈퇴 사유, 연령대 구간, 무드·핏 값, 카드사 목록, 로그인 잠금 횟수, 반품 남용 기준값은 결정 항목이 아니었다.'),
  ('외부 표준 코드', '은행·시도 코드는 외부 표준이라 적재 전에 최신 목록과 대조해야 한다. 시군구는 파일로 적재한다.'),
@@ -257,11 +257,11 @@ code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padd
 .rel { margin-top:4px; border:1px solid #c5d6ea; border-left:4px solid #3d6fa8; background:#f2f7fc; border-radius:2px; padding:3px 6px 3px 7px; }
 .rel .rh { font-size:7.4pt; font-weight:700; color:#3d6fa8; letter-spacing:0.5px; margin-bottom:1px; }
 .rel ul { margin:0; padding-left:12px; } .rel li { margin:0; font-size:7.8pt; color:#333; }"""
-body = ('<h1>공통코드 (CMM_CODE) — 회원 도메인 코드 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 · 테이블 이름 <code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>는 확정, 구조와 값은 모두 제안</div>'
+body = ('<h1>공통코드 (SYS_CODE) — 회원 도메인 코드 (제안)</h1>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 · 테이블 이름 <code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>는 확정, 구조와 값은 모두 제안</div>'
         '<div class="box"><b>검토 방법</b><br>· 모든 행에 확정 칸과 메모 칸이 있다. 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1장은 T 번호, 2장은 <code>CODE_GROUP_ID</code>, 3장은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 3장 코드 값의 <b>차수</b> 칸은 그 값을 쓰는 회원 컬럼의 차수를 자세히 적는다: "1차"는 1차 흐름이 채움, "1차 (FK 2차)"는 컬럼·CHECK는 1차이고 FK 제약은 2차, "1차 생성 (2차 사용)"은 1차에 만들지만 1차 흐름에서는 채우지 않음, "2차"는 2차 테이블·컬럼. 여러 컬럼이 쓰고 차수가 다르면 차수마다 그 테이블을 함께 적는다. "-"는 컬럼 없이 배치·애플리케이션 로직이 읽는 값(정책값, 선호 가중치)이다. 컬럼정의서의 차수 칸은 "1차"·"2차"만 적는다 (C-226, 2026-12-03).<br>'
-        '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 <code>CMM_CODE.CODE_CD</code> 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용 그룹(CK=Y)은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
+        '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 <code>SYS_CODE.CODE_CD</code> 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용 그룹(CK=Y)은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
         '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 정렬은 지시 규칙 8 (관련 그룹 → 중요도 순).</div>')
 conf = '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
@@ -277,7 +277,7 @@ for ti, t in enumerate(TABLES, 1):
         body += f'<tr{cls}><td class="n">T{ti}-{k}</td><td class="p">{pn(p)}</td><td>{ln(ko, en)}</td><td class="ty">{il(ty)}</td><td class="n">{nl}</td><td class="ty">{il(df)}</td><td>{il(ck)}</td><td>{il(ds)}</td>{CKS}</tr>'
     body += '</table><h3>인덱스·제약</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
         f'<tr><td class="n">T{ti}-X{k}</td><td>{il(x)}</td>{CKS}</tr>' for k, x in enumerate(t['idx'], 1)) + '</table>'
-# 2. 그룹 목록 (CMM_CODE_GROUP 행, DB 컬럼 그대로)
+# 2. 그룹 목록 (SYS_CODE_GROUP 행, DB 컬럼 그대로)
 CMM_OWNED = {'SALES_CHANNEL','OPERATING_SYSTEM','BANK','CARD_COMPANY','SIDO','SIGUNGU','PII_RETENTION_REASON'}
 # 가상 ID: V1(공통 소유 그룹) → DB 재시작으로 캐시 20 버림 → V2(회원 그룹) 순으로 적재했다고 가정
 def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
@@ -315,7 +315,7 @@ ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIV
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD')]
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
-# 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
+# 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7]
 for k, x in enumerate(order):
@@ -409,10 +409,10 @@ for key in LATE_FINAL8:
     CODEID[key] = c; c += 1
 assert c - 1 <= V8_LAST_LIMIT, '회원 V8 값 블록(20개)을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
-body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
   '· 시퀀스 시작값: <code>SEQ_CMM_CODE_GROUP</code> START WITH 1001, <code>SEQ_CMM_CODE</code> START WITH 100001 (START WITH는 결정 항목이 아니었다). INCREMENT BY 1, CACHE 20 (선행 결정 1).<br>'
-  '· 적재 순서: Flyway V1이 여러 도메인 공통 그룹(<code>OWNER_DOMAIN_CD = CMM</code>) 7개를 먼저 넣고, V2가 회원 그룹 34개를 넣는다. 그래서 ID 순서는 문서 순서(규칙 8)와 다르다.<br>'
+  '· 적재 순서: Flyway V1이 여러 도메인 공통 그룹(<code>OWNER_DOMAIN_CD = SYS</code>) 7개를 먼저 넣고, V2가 회원 그룹 34개를 넣는다. 그래서 ID 순서는 문서 순서(규칙 8)와 다르다.<br>'
   f'· V1과 V2 사이에 DB를 재시작해 캐시 20개가 버려졌다고 가정해 번호가 건너뛴다 (그룹 {GID["PII_RETENTION_REASON"]} → {min(v for k, v in GID.items() if k not in CMM_OWNED)}). 시군구 약 250개도 V1에서 <code>CODE_ID</code>를 차지한다.<br>'
   f'· 법률 검토(2026-11-22)와 컬럼 검토 C-14·C-17·C-43·C-64·C-69·C-85·C-87·C-89(2026-11-23)로 추가한 코드 {len(LATE)}개는 V3 마이그레이션으로 나중에 넣었다고 가정해, 기존 ID를 밀지 않고 {V3_START}부터 받는다: ' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE) + '. 컬럼 검토 C-40으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in sorted(LATE_GROUPS)) + '도 V3로 넣어 그 뒤 번호를 받는다. 컬럼 검토 C-52·C-60으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS2) + '는 C-43 값 뒤 번호를 받는다. C-41로 지운 값 ' + ', '.join(f'<code>{r[0]}.{r[1]}</code>' for r in sorted(RETIRED)) + '의 번호는 비워 둔다. 컬럼 검토 C-64·C-69·C-85·C-87·C-89로 추가한 값(' + ', '.join(f'<code>{k[1]}</code>' for k in LATE_LAST) + ')은 그 그룹들 뒤 번호를, 컬럼 검토 C-87·C-88로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS3) + '는 맨 끝 번호를 받는다.<br>'
   f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받고,'
@@ -422,19 +422,19 @@ body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">
   f' 컬럼 검토 C-227(2026-12-03)의 행위자 유형 그룹 <code>ACTOR_TYPE</code>(그룹 {GID["ACTOR_TYPE"]}, 값 {CID["ACTOR_TYPE"]}~)도 V7 블록에서 받는다. 여러 도메인이 함께 쓴다.'
   f' 컬럼 검토 C-224(2026-12-03)의 회원 등급 <code>MEMBER_GRADE</code>(그룹 {GID["MEMBER_GRADE"]}, 값 {CID["MEMBER_GRADE"]}~)과 회원 마케팅 태그 <code>MEMBER_TAG</code>(그룹 {GID["MEMBER_TAG"]}, 값 {CID["MEMBER_TAG"]}~)는 V6 값 블록이 다 차서 그 뒤 블록(V7)에서 받는다. 두 그룹의 값은 마스터 테이블 초기 데이터와 같고, 마스터 행이 바뀌면 함께 고친다.'
   f' 컬럼 검토 C-268(2026-12-06)의 동의 경로 <code>UNSUBSCRIBE_LINK</code> {CODEID[("CONSENT_PATH", "UNSUBSCRIBE_LINK")]}와 정책값 <code>UNSUBSCRIBE_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "UNSUBSCRIBE_LINK_VALID_PERIOD")]}는 회원 V7 뒤 자리가 다른 도메인 블록으로 차 있어 클레임 블록(값 102980까지) 뒤 V8 블록(값 102981~103000)에서 받는다.'
-  f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>CMM</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
+  f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>SYS</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}, V8 {V8_FIRST_C}~{c - 1}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:24%"><col style="width:4%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + th('ATTR1~5_NM','추가 속성 의미') + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용')
          + '<th>확정</th><th>메모</th></tr>')
 for gi, (gc, ko, en, cols, ck, attrs, vals, note) in enumerate(G, 1):
-    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"CMM" if gc in CMM_OWNED or gc in CMM_SHARED else "MBR"}</td><td class="n">{ck}</td>'
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"SYS" if gc in CMM_OWNED or gc in CMM_SHARED else "MBR"}</td><td class="n">{ck}</td>'
              f'<td>{"<br>".join(f"ATTR{i+1}_NM: {il(x)}" for i, x in enumerate(attrs))}</td><td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
-body += '<h3>CMM_CODE로 관리하지 않는 회원 도메인 코드 컬럼</h3><table><tr><th>컬럼</th><th>이유</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(b)}</td></tr>' for a, b in NOT_CMM) + '</table>'
-# 3. 값 (CMM_CODE 행, DB 컬럼 그대로)
-body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h3>SYS_CODE로 관리하지 않는 회원 도메인 코드 컬럼</h3><table><tr><th>컬럼</th><th>이유</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(b)}</td></tr>' for a, b in NOT_CMM) + '</table>'
+# 3. 값 (SYS_CODE 행, DB 컬럼 그대로)
+body += '<h2 class="g t">3. 코드 값 (SYS_CODE 행)</h2>'
 nv = 0
 for gi, (gc, ko, en, cols, ck, attrs, vals, note) in enumerate(G, 1):
     nA = len(attrs)
@@ -454,7 +454,7 @@ for gi, (gc, ko, en, cols, ck, attrs, vals, note) in enumerate(G, 1):
                  + ''.join(f'<td class="p">{pn(a)}</td>' if re.fullmatch(r'[A-Z_]+', a or '') else f'<td>{il(a)}</td>' for a in (av + [""] * nA)[:nA]) + f'<td class="n">{vi}</td><td class="n">Y</td><td class="ph">{vphase_all(cols, c)}</td>' + (f'<td class="ck on">☑</td><td class="memo"></td>' if '[확정' in d else CKS) + '</tr>')
     body += '</table></div>'
 body = body.replace('<div class="box"><b>검토 방법</b>', f'<div class="box">코드 그룹 {len(G)}개 · 코드 값 {{NV}}개 (시군구 제외)</div><div class="box"><b>검토 방법</b>', 1).replace('{NV}', str(nv))
-open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 회원 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 회원 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 print(len(G), nv)
 import json
 json.dump({gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals}} for gc, ko, en, cols, ck, attrs, vals, note in G},

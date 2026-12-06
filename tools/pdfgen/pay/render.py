@@ -30,7 +30,7 @@ _pgm = PG_SOURCED - {(t['t'], c[0]) for t in T for c in t['cols']}
 assert not _pgm, _pgm
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
 assert not missing, missing
-# CMM_CODE 가상 CODE_ID (2026-12-05 답 "a, a, a, a, a"): pay/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_pay.json을 읽는다
+# SYS_CODE 가상 CODE_ID (2026-12-05 답 "a, a, a, a, a"): pay/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_pay.json을 읽는다
 _IDS = json.load(open(os.path.join(OUT, 'code_ids_pay.json'), encoding='utf-8'))['col_codes']
 assert set(_IDS) == set(CODES), set(_IDS) ^ set(CODES)
 def code_id(col, code): return str(_IDS[col][code])
@@ -87,7 +87,7 @@ DEL = [
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7).'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`SYS_CODE` 보유 기간 코드 (선행 결정 7).'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','행의 법정 보유 사유에 따른 기산일 (대금 결제 기록은 거래일, 국세 증빙은 법정 신고 기한). 이름은 후보 (8-6 A).'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','max(이 행의 법정 기한, 주문의 파기 예정일) (8-6 A). 지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','',''),
@@ -134,7 +134,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('결제 도메인 테이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>1차 확정</b> (2026-12-05 사용자 지시): 1차 테이블 8개에서 차수가 1차인 행은 모두 체크했고, 2차 행은 확정 그룹이어도 비웠다. 그 뒤 더한 FK 인덱스 행(PYC-165 B)도 2026-12-05 사용자 지시로 확정했다. 테이블 이름(후보)과 확인이 필요한 사항은 체크하지 않았다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_결제도메인.pdf</code>, 2026-12-05). 카드사·휴대폰 통신사·결제 수단은 회원 그룹, API 호출 결과·서명 검증 결과는 배송 그룹의 번호다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>1차 확정</b> (2026-12-05 사용자 지시): 1차 테이블 8개에서 차수가 1차인 행은 모두 체크했고, 2차 행은 확정 그룹이어도 비웠다. 그 뒤 더한 FK 인덱스 행(PYC-165 B)도 2026-12-05 사용자 지시로 확정했다. 테이블 이름(후보)과 확인이 필요한 사항은 체크하지 않았다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_결제도메인.pdf</code>, 2026-12-05). 카드사·휴대폰 통신사·결제 수단은 회원 그룹, API 호출 결과·서명 검증 결과는 배송 그룹의 번호다.<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"과 <code>결제_컬럼검토_결정.pdf</code>의 PYC 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 논리 삭제는 설정 테이블 3개와 PG 장애 기록만이다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, PYC-147 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'

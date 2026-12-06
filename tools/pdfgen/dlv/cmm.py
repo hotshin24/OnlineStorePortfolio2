@@ -1,4 +1,4 @@
-# 배송 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_dlv.json을 만든다 (2026-12-04 사용자 답 "a, b, b": 번호는 상품 마지막 블록 뒤, 다른 도메인 재사용은 원래 번호, 공통코드 PDF도 만듦).
+# 배송 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_dlv.json을 만든다 (2026-12-04 사용자 답 "a, b, b": 번호는 상품 마지막 블록 뒤, 다른 도메인 재사용은 원래 번호, 공통코드 PDF도 만듦).
 # 사용: python3 cmm.py <출력.html> <회원 code_ids.json> <상품 code_ids_prd.json> [<주문 code_ids_ord.json>]
 # 주문 번호 파일을 주면 주문 그룹 재사용 값과 주문 값 복사의 번호를 채운다 (2026-12-05: 주문이 번호를 매겨 답 2 B대로 채움). 주문 ord/cmm.py는 이 파일의 code_ids_dlv.json을 겹침 검사에만 읽는다.
 # code_ids_dlv.json은 출력 HTML과 같은 폴더에 쓴다. dlv/render.py가 같은 폴더(정의서 출력 폴더)에서 읽으므로 같은 폴더에 둔다.
@@ -22,7 +22,7 @@ for t in ORDER:
     for g, cs in t['cols']:
         for c in cs:
             if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
-# 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(선행 7: 보유 기간은 CMM_CODE 하나, 법정 보유 코드는 도메인마다 추가)에 값을 더한다.
+# 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(선행 7: 보유 기간은 SYS_CODE 하나, 법정 보유 코드는 도메인마다 추가)에 값을 더한다.
 # 주문 값 복사(DC-27 B) 값 2개는 주문 도메인 값이라 주문이 번호를 매길 때 채우고(답 2 B), 배송 값 `NON_ORDER_DELIVERY`(DC-41 A)만 배송 블록에서 받는다.
 PII_COL, PII_GROUP = 'PII_RETENTION_REASON_CD', 'PII_RETENTION_REASON'
 PII_ORDER_VALS = {'ORDER_TRANSACTION', 'MINOR_ORDER'}
@@ -111,8 +111,8 @@ CONFIRM = [
  ('개인정보 보유 사유 값', '배송 값 `NON_ORDER_DELIVERY`는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 배송 블록 끝에서 번호를 받았다. 회원 공통코드 문서에도 그룹 설명에 배송 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),
  ('2차 테이블 코드', '회수 테이블 등 2차 테이블에만 쓰는 그룹도 지금 번호를 받았다. 2차 확정 검토 때 값이 바뀌면 뒤 번호가 밀리지 않게 늦은 블록에서 받는다.'),
 ]
-body = ('<h1>공통코드 (CMM_CODE) — 배송 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+body = ('<h1>공통코드 (SYS_CODE) — 배송 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 (회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 1개 포함) · 다른 그룹 재사용 컬럼 {len(REUSE)}개 (회원 {len(MBR_REUSE)}, 상품 {len(PRD_REUSE)}, 주문 {len(ORD_REUSE)}, 배송 안 {len(DLV_REUSE)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -120,7 +120,7 @@ body = ('<h1>공통코드 (CMM_CODE) — 배송 도메인 코드 (제안)</h1>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다. 컬럼정의서의 1차 확정(2026-12-04)은 정의서 값 행에 표시되어 있다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
-body += '<h2 class="g t">1. 배송 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 배송 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품 도메인 코드(당시 마지막 그룹 1221, 마지막 값 101215)를 넣은 뒤, 배송 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (2026-12-04 답 1 A). 시작 번호는 고정이고, 뒤에 더한 상품·주문·결제 코드는 이 블록 뒤에서 받는다 (2026-12-05 답 A).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
@@ -128,7 +128,7 @@ body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
 for gc, col, ko, en, cols, ck, ph, vals in G:
-    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"CMM" if gc in SHARED_CMM else "DLV"}</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"SYS" if gc in SHARED_CMM else "DLV"}</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols + (" · " + SHARED_CMM[gc] if gc in SHARED_CMM else ""))}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 # 2. 재사용
@@ -148,7 +148,7 @@ body += (f'<tr class="cf"><td class="n">{MBR_IDS[PII_GROUP]["gid"]}</td><td clas
          f'<td>주문 값 복사 2개는 {"주문 번호 " + ", ".join(str(ORD_PII[v]) for v in sorted(PII_ORDER_VALS, reverse=True)) if ORD_PII else "주문이 채움"}, <code>NON_ORDER_DELIVERY</code>는 {CODEID[(PII_GROUP, "NON_ORDER_DELIVERY")]} (배송 블록 끝)</td>{CKS}</tr>')
 body += '</table></div>'
 # 3. 값
-body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">3. 코드 값 (SYS_CODE 행)</h2>'
 def vtable(gid, gc, ko, ck, rows):
     s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
     s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:20%"><col style="width:22%"><col style="width:33%"><col style="width:4%"><col style="width:3%"><col style="width:3%"><col style="width:4%"></colgroup><tr>'
@@ -163,7 +163,7 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
     body += vtable(GID[gc], gc, ko, ck, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3]) for v in vals])
 _v = next(v for v in CODES[PII_COL] if v[0] == 'NON_ORDER_DELIVERY')
 body += vtable(MBR_IDS[PII_GROUP]['gid'], PII_GROUP, '개인정보 보유 사유 (회원 그룹에 더하는 배송 값만)', 'Y', [(CODEID[(PII_GROUP, _v[0])], _v[0], _v[1], _v[2], _v[3])])
-open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 배송 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 배송 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_dlv.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)

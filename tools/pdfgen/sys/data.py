@@ -14,7 +14,7 @@ def table(**kw):
     kw.setdefault('idx', []); kw.setdefault('check', []); kw.setdefault('pii', False); kw.setdefault('ldel', False)
     T.append(kw)
 
-ADM_REF = '관리자 계정 `ADM_USER`(관리자 도메인, AD-1)'
+ADM_REF = '관리자 계정 `SYS_ADMIN_USER`(관리자 도메인, AD-1)'
 MONTH_PART = ('{c} 월 `RANGE COLUMNS` 파티션 + `MAXVALUE` (SY-8 A, MY-7 A, 회원 C-237 A). Event Scheduler가 3개월 앞서 다음 달 파티션을 더하고, 보관 기간이 지난 파티션을 통째로 지운다. 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (SY-43 A, 배치 BT-30 A). '
               '받는 FK가 없다(가리키는 쪽은 값 참조 + 매일 검증)')
 
@@ -126,7 +126,7 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
   ('ACTION_TYPE_CD','관리자 작업 유형 코드','Administrator Action Type Code','VARCHAR(30)','N','','값 목록 (CHECK 없음)',
    '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 15개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A).'),
   ('SCREEN_FUNCTION_CD','관리자 화면 기능 코드','Administrator Screen Function Code','VARCHAR(50)','N','','',
-   '작업한 화면·기능. 관리자 권한 `ADM_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A). 예: `PAYMENT_EXCEPTION`.'),
+   '작업한 화면·기능. 관리자 권한 `SYS_ADMIN_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A). 예: `PAYMENT_EXCEPTION`.'),
   ('TARGET_TABLE_NM','작업 대상 테이블 물리명','Action Target Table Physical Name','VARCHAR(64)','Y','','IX',
    '작업한 대상 행의 테이블. 대상이 없는 작업(설정 화면 일괄 저장 등)은 NULL (SY-7 A).'),
   ('TARGET_ID','작업 대상 행 식별 번호','Action Target Row Identifier',ID,'Y','','IX (FK 없음)','대상 행 PK 값(값 참조). 대상 테이블과 함께 NULL / NOT NULL (CK).'),
@@ -169,7 +169,7 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
   ('ATTEMPTED_LOGIN_ID_VAL','시도한 로그인 아이디','Attempted Login Identifier','VARCHAR(100)','Y','','',
    '로그인 성공·실패 행에 관리자가 입력한 아이디. 로그인 계열 업무 유형이면 NOT NULL (CK, SY-9 A, 관리자 AD-18 A).'),
   ('ADMIN_SESSION_ID','관리자 세션 식별 번호','Administrator Session Identifier',ID,'Y','','',
-   '관리자 로그인 세션 `ADM_SESSION`의 PK 값(값 참조). 로그인 실패와 세션 전 행은 NULL (SY-9 A).'),
+   '관리자 로그인 세션 `SYS_ADMIN_SESSION`의 PK 값(값 참조). 로그인 실패와 세션 전 행은 NULL (SY-9 A).'),
   ('ACCESS_IP','접속 IP','Access IP Address','VARCHAR(45)','N','','','접속지 정보 (2조). IPv6까지 45자.'),
   ('USER_AGENT_VAL','접속 브라우저 정보','Access User Agent','VARCHAR(500)','Y','','','브라우저가 보낸 User-Agent (SY-9 A).'),
  ]),
@@ -377,7 +377,7 @@ table(t='SYS_EXTERNAL_VENDOR', ko='외부 업체 마스터', en='External Vendor
  ('계약·담당', [
   ('CONTRACT_START_DT','계약 시작 일자','Contract Start Date','DATE','Y','','',''),
   ('CONTRACT_END_DT','계약 종료 일자','Contract End Date','DATE','Y','','','자동 연장 계약이면 NULL. 두 일자가 모두 있으면 시작 ≤ 종료 (CK).'),
-  ('RESPONSIBLE_ADMIN_USER_ID','담당 관리자 식별 번호','Responsible Administrator Identifier',ID,'Y','','FK → `ADM_USER`',
+  ('RESPONSIBLE_ADMIN_USER_ID','담당 관리자 식별 번호','Responsible Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    '계약·장애 연락을 맡은 관리자 (SY-20 A). 퇴사하면 다른 관리자로 바꾼다.'),
   ('CUSTOMER_SERVICE_PHONE_NO','업체 고객센터 전화번호','Vendor Customer Service Phone Number','VARCHAR(20)','Y','','','업체 대표 연락처(개인정보 아님).'),
  ]),
@@ -491,7 +491,7 @@ table(t='SYS_IP_ACCESS_EXCEPTION', ko='접근 차단 IP 예외', en='IP Access E
   ('EXCEPTION_REASON_DESC','예외 사유','Exception Reason','VARCHAR(500)','N','','','예: 고객센터 상담원 대리 조회, 단체 선물 기업 고객 (SY-27 A).'),
   ('APPLY_START_AT','예외 적용 시작 일시','Exception Apply Start At',TS,'N','','',''),
   ('APPLY_END_AT','예외 적용 종료 일시','Exception Apply End At',TS,'N','','','필수. 영구 예외를 막는다. 시작보다 늦다 (CK, SY-27 A).'),
-  ('REGISTERED_ADMIN_USER_ID','등록 관리자 식별 번호','Registering Administrator Identifier',ID,'N','','FK → `ADM_USER`','예외를 등록한 관리자 (SY-27 A).'),
+  ('REGISTERED_ADMIN_USER_ID','등록 관리자 식별 번호','Registering Administrator Identifier',ID,'N','','FK → `SYS_ADMIN_USER`','예외를 등록한 관리자 (SY-27 A).'),
   yn('USE_YN','IP 예외 사용 여부','IP Exception In-Use Flag','Y','N이면 기간 안이어도 적용하지 않는다. 삭제와 별개 (선행 4).'),
  ]),
  ],
@@ -610,7 +610,7 @@ DATA_CHANGE_TARGET = [  # (테이블, 컬럼, 한글, 영문, 기록 방식, 근
  ('MBR_MEMBER_DETAIL', 'IDENTITY_REVERIFICATION_REQUIRED_YN', '회원 상세 · 본인인증 재요구', 'Member Detail · Identity Reverification Required', 'VALUE', 'C-27'),
  ('PRD_SKU', 'SIZE_NOTICE_CN', 'SKU · 사이즈 안내 문구', 'SKU · Size Notice', 'VALUE', '상품 PC-148 A, 16 B'),
  ('INV_STOCK', 'LOCATION_ID', '현재고 · 대표 로케이션', 'Stock · Representative Location', 'VALUE', '재고 IC-357 C'),
-] + [('CMM_CODE', f'ATTR{i}_VAL', f'공통코드 값 · 추가 속성 {i}', f'Common Code · Attribute {i}', 'VALUE', '공통 CM-16 A, CM-20 A') for i in range(1, 6)]
+] + [('SYS_CODE', f'ATTR{i}_VAL', f'공통코드 값 · 추가 속성 {i}', f'Common Code · Attribute {i}', 'VALUE', '공통 CM-16 A, CM-20 A') for i in range(1, 6)]
 # 회원 26-1의 1차 지정 항목 8개 (2026-12-06 회원 C-257 B·재확인 A): 기존 번호를 지키려고 sys/cmm.py가 알림 블록 뒤 늦은 블록(DCT_LATE_FIRST_C~)에서 번호를 준다
 DCT_LATE = [
  ('MBR_MEMBER_DETAIL', 'BIRTH_DT', '회원 상세 · 생년월일', 'Member Detail · Birth Date', 'FACT', '26-1, 회원 C-257'),
@@ -669,7 +669,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('상태 이력 대상별 보관 기간', '회원 대상만 탈퇴 확정 + 3년 [제안](SY-3 A)이고, 상품·재고 대상의 보관 기간은 정하지 않았다([미정]). `STATUS_HIST_TARGET` 값 행 `ATTR1`·`ATTR2`에 둔다.', '`STATUS_HIST_TARGET`'),
  ('데이터 변경 대상 목록', '`DATA_CHANGE_TARGET` 시드는 각 도메인 원본이 컬럼 이름으로 적은 12개와 회원 26-1의 1차 항목 8개(2026-12-06 회원 C-257 B·재확인 A)다. 회원 2차 항목 13개(환불 계좌, 체형, 알림 설정, 임직원 여부)는 회원 2차 컬럼 검토 때, 상품 16 B(상품명, 고시, 판매 조건, 철회 제한)의 나머지 지정 항목은 상품을 다시 열 때 컬럼 단위로 더한다(SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
- ('관리자 테이블 이름', '`ADM_USER`·`ADM_SESSION`·`ADM_PERMISSION`은 관리자 도메인(AD-1~AD-22)의 후보 이름이다. 이름이 바뀌면 FK 문구를 고친다.', '`SYS_EXTERNAL_VENDOR`, `SYS_IP_ACCESS_EXCEPTION`, 로그 3개'),
+ ('관리자 테이블 이름', '`SYS_ADMIN_USER`·`SYS_ADMIN_SESSION`·`SYS_ADMIN_PERMISSION`은 관리자 도메인(AD-1~AD-22)의 후보 이름이다. 이름이 바뀌면 FK 문구를 고친다.', '`SYS_EXTERNAL_VENDOR`, `SYS_IP_ACCESS_EXCEPTION`, 로그 3개'),
  ('보유 사유 값', '분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RESERVED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]

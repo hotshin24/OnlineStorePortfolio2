@@ -28,12 +28,12 @@ for t in O.T:
         pks = [x for x in _cols(t) if re.search(r'\bPK\d*\b', x[6])]
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
-REF = [('DLV_SHIPMENT_REQUEST_ITEM', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM')]  # 창고는 DC-66 A로 FK (WMS_WAREHOUSE 1차)
+REF = [('DLV_SHIPMENT_REQUEST_ITEM', 'FREEBIE_ITEM_ID', 'SCM_FREEBIE_ITEM')]  # 창고는 DC-66 A로 FK (SCM_WAREHOUSE 1차)
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = set()
-DOM = {'PRD': '상품 도메인', 'SYS': '시스템 도메인', 'WMS': '창고 도메인'}
+DOM = {'PRD': '상품 도메인', 'SYS': '운영 기반 묶음', 'SCM': '공급·정산 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -67,7 +67,7 @@ GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#f8cecc|#
 Y0 = 200
 POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     # 다른 도메인 (왼쪽·오른쪽)
-    'WMS_WAREHOUSE': (-260, 316, SW, SH), 'PRD_SKU': (-260, 520, SW, SH), 'WMS_FREEBIE_ITEM': (-260, 680, SW, SH),
+    'SCM_WAREHOUSE': (-260, 316, SW, SH), 'PRD_SKU': (-260, 520, SW, SH), 'SCM_FREEBIE_ITEM': (-260, 680, SW, SH),
     'SYS_EXTERNAL_VENDOR': (2540, 316, SW, SH),
     # 위 줄: 요청 → 실행 (출고 요청, 출고), 이력은 둘 위 가운데
     'DLV_STATUS_HIST': (860, 120, SW, SH), 'DLV_SHIPMENT_REQUEST': (300, 300, 360, 90), 'DLV_SHIPMENT': (1440, 316, SW, SH),
@@ -95,8 +95,8 @@ ROUTE = {
     ('DLV_WAYBILL_ITEM', 'DLV_WAYBILL_ACCIDENT'): ([(1020, 989)], 'exitX=0.5;exitY=1;entryX=0;entryY=0.5;', (0.3, -10)),
     ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'): ([(270, 572), (270, 1080), (2140, 1080)], 'exitX=0;exitY=0.8;entryX=0.5;entryY=1;'),
     ('DLV_WAYBILL', 'DLV_WAYBILL'): ([(1708, 664), (1840, 664), (1840, 731)], 'exitX=0.8;exitY=0;entryX=1;entryY=0.3;'),
-    ('DLV_SHIPMENT', 'WMS_WAREHOUSE'): ([(1600, 430), (-100, 430)], 'exitX=0.5;exitY=0;entryX=0.5;entryY=0;', (-0.75, 0)),
-    ('DLV_SHIPMENT_REQUEST', 'WMS_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
+    ('DLV_SHIPMENT', 'SCM_WAREHOUSE'): ([(1600, 430), (-100, 430)], 'exitX=0.5;exitY=0;entryX=0.5;entryY=0;', (-0.75, 0)),
+    ('DLV_SHIPMENT_REQUEST', 'SCM_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
     # 회수 띠 (2026-12-03): 출고 띠와 같은 꺾임. 위쪽 마스터(창고, SKU, 도서산간, 운임표, 택배사)로 가는 선은 바깥 여백으로 돌린다
     ('DLV_PICKUP_WAYBILL_ITEM', 'DLV_PICKUP_REQUEST_ITEM'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
     ('DLV_PICKUP_WAYBILL_ITEM', 'DLV_PICKUP_WAYBILL'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
@@ -104,8 +104,8 @@ ROUTE = {
     ('DLV_PICKUP_WAYBILL', 'DLV_PICKUP'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     ('DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL'): ([(1708, 1760), (1820, 1760), (1820, 1700)], 'exitX=0.8;exitY=1;entryX=1;entryY=0.85;'),
     ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'): ([(240, 527), (240, 1447)], 'exitX=0;exitY=0.3;entryX=0;entryY=0.3;', (0.3, -12)),
-    ('DLV_PICKUP_REQUEST', 'WMS_WAREHOUSE'): ([(-340, 1483), (-340, 530)], 'exitX=0;exitY=0.7;entryX=0;entryY=0.25;'),
-    ('DLV_PICKUP', 'WMS_WAREHOUSE'): ([(1600, 1380), (-320, 1380), (-320, 551)], 'exitX=0.5;exitY=0;entryX=0;entryY=0.6;', (-0.5, -10)),
+    ('DLV_PICKUP_REQUEST', 'SCM_WAREHOUSE'): ([(-340, 1483), (-340, 530)], 'exitX=0;exitY=0.7;entryX=0;entryY=0.25;'),
+    ('DLV_PICKUP', 'SCM_WAREHOUSE'): ([(1600, 1380), (-320, 1380), (-320, 551)], 'exitX=0.5;exitY=0;entryX=0;entryY=0.6;', (-0.5, -10)),
     ('DLV_PICKUP_REQUEST_ITEM', 'PRD_SKU'): ([(-380, 1669), (-380, 749)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_PICKUP', 'DLV_REMOTE_AREA_POSTCODE'): ([(1900, 1465), (1900, 349)], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_PICKUP_WAYBILL', 'DLV_COURIER_RATE'): ([(1880, 1642), (1880, 560)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.75;'),

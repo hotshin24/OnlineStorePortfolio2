@@ -70,7 +70,7 @@ if P1:
 for h, n in DOCS + [('inv/review.html', '재고_컬럼검토_결정.pdf')]:
     (wkpdf if h.endswith(('names.html', 'columns.html')) else pdf)(W + '/' + h, target(T, n))
 pdf(W + '/inv_policy.html', target(real_dir('docs/pdf/정책명세'), '재고도메인_정책명세.pdf'))
-pdf(W + '/inv/cmm.html', target(real_dir('docs/pdf/테이블_컬럼/공통'), '공통코드_CMM_CODE_재고도메인.pdf'))  # IC-492 A
+pdf(W + '/inv/cmm.html', target(real_dir('docs/pdf/테이블_컬럼/공통'), '공통코드_SYS_CODE_재고도메인.pdf'))  # IC-492 A
 pdf(W + '/overview.html', target(real_dir('docs/pdf/설계패턴'), '전체도메인_설계패턴_개요.pdf'))
 
 D = real_dir('docs/pdf/결정/재고결정')

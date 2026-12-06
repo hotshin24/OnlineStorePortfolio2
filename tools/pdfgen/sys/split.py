@@ -1,7 +1,7 @@
 # 시스템 결정 기록을 결정 하나당 HTML 하나로 만든다 (dlv/split.py와 같은 방식, 2026-12-05 사용자 "시스템은 결정폴더에 아무것도 없어.").
 # 데이터와 본문은 col_review.py의 C와 one()에 있다. 전체 묶음은 col_review.py가 따로 만든다(시스템_컬럼검토_결정.pdf).
 # 사용: python3 split.py <출력폴더>  → <출력폴더>/시스템결정_SY-NN_<제목>.html (결정 수만큼)과 목록 names.txt
-#       각 HTML을 Chrome headless로 PDF → docs/pdf/결정/시스템결정/
+#       각 HTML을 Chrome headless로 PDF → docs/pdf/결정/운영기반결정/
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C, CSS, il, one

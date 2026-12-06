@@ -28,13 +28,13 @@ for t in O.T:
             k = (t['t'], p); cols, req = _R.get(k, ([], False)); _R[k] = (cols + [c[0]], req or c[4] == 'N')
 RELS = [(ch, ', '.join(cols), p, req) for (ch, p), (cols, req) in _R.items()]
 EXT = sorted({r[2] for r in RELS if r[2] not in BY})
-DOM = {'MBR': '회원 도메인', 'ADM': '관리자 도메인'}
+DOM = {'MBR': '회원 도메인', 'SYS': '운영 기반 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
-    L = ['---', 'title: 시스템 도메인 (SYS) 관계 요약', '---',
+    L = ['---', 'title: 운영 기반 묶음 · 시스템 (SYS_) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sys/erd_sys.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 시스템 테이블 {len(BY)}개(1차 10, 2차 3, 이름 후보, SY-1~SY-35). 대부분 다른 테이블 행을 값 참조로 가리켜 선이 없다(SY-1 B). 회원·배송이 SYS_EXTERNAL_VENDOR를, 상품 표시 내용 이력이 SYS_STATUS_HIST를 가리키는 FK는 그리지 않았다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)',
          'erDiagram']
@@ -58,13 +58,13 @@ POS = {
     'SYS_PII_ARCHIVE': (0, 200, SW, SH), 'SYS_RESERVED_KEY': (350, 200, SW, SH), 'MBR_MEMBER': (0, 360, SW, SH),
     'SYS_VERIFICATION_CODE': (700, 200, SW, SH), 'SYS_IP_ACCESS_EXCEPTION': (1050, 200, SW, SH),
     'SYS_EXTERNAL_VENDOR': (1050, 520, SW, SH), 'SYS_BUSINESS_CALENDAR': (350, 520, SW, SH), 'SYS_APP_VERSION': (700, 520, SW, SH),
-    'ADM_USER': (1400, 360, SW, SH),
+    'SYS_ADMIN_USER': (1400, 360, SW, SH),
     'SYS_SEARCH_KEYWORD_LOG': (0, 680, SW, SH),
 }
 ROUTE = {
     ('SYS_PII_ARCHIVE', 'MBR_MEMBER'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
-    ('SYS_IP_ACCESS_EXCEPTION', 'ADM_USER'): ([(1500, 229)], 'exitX=1;exitY=0.5;entryX=0.333;entryY=0;'),
-    ('SYS_EXTERNAL_VENDOR', 'ADM_USER'): ([(1550, 549)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=1;'),
+    ('SYS_IP_ACCESS_EXCEPTION', 'SYS_ADMIN_USER'): ([(1500, 229)], 'exitX=1;exitY=0.5;entryX=0.333;entryY=0;'),
+    ('SYS_EXTERNAL_VENDOR', 'SYS_ADMIN_USER'): ([(1550, 549)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=1;'),
 }
 def pts(ch, p):
     r = ROUTE.get((ch, p))
@@ -82,7 +82,7 @@ def summary_cells():
         nid[0] += 1; return f's{prefix}{nid[0]}'
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
-    cells.append(f'<mxCell id="stitle" value="{esc("시스템 도메인 (SYS) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
+    cells.append(f'<mxCell id="stitle" value="{esc("운영 기반 묶음 · 시스템 (SYS_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → sys/erd_sys.py ({TODAY}) · 시스템 테이블 {len(BY)}개(1차 10, 2차 3, 이름 후보, SY-1~SY-35) · 줄마다 테이블 그룹 하나(상태 이력·감사 로그 / 분리 보관·재사용 금지·인증 / 기준 정보 / 검색 로그) · 대부분 값 참조라 선 없음(SY-1 B) · 회색 점선 상자 = 다른 도메인 · 회원·배송 → 외부 업체, 상품 표시 내용 이력 → 상태 이력 FK는 그리지 않음 · '
             '선 이름 = FK 컬럼(같은 두 테이블 사이는 쉼표로 함께) · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="snote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1800" height="40" as="geometry"/></mxCell>')

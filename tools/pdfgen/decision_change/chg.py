@@ -350,3 +350,26 @@ for no, (title, rows) in SN.items():
     css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
     open(os.path.join(OUT, f'chgN{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (알림)</title><style>{css}</style></head><body>{h}</body></html>')
 print('ok N')
+
+# 도메인 통합 (2026-12-06 DG-1~DG-8): 3번은 그전 변경 안내(chgS03, chgM03)가 있어 이 쪽(chgG03.html)을 맨 앞에 붙인다.
+SG = {
+ '03': ('네이밍 규칙', [
+   ('3-2 (테이블 접두어 목록)', '확정 접두어 19개: CMM 공통(공통코드), MBR 회원, PRD 상품, DSP 전시, PRM 프로모션, ORD 주문(장바구니 포함), PAY 결제, CLM 클레임, DLV 배송, WMS 창고·입출고 작업, INV 재고, SCM 생산·소싱, RVW 리뷰, CS 고객센터, STL 정산, ADM 관리자, SYS 시스템, NTF 알림, BAT 배치',
+    '[변경] 접두어 10개. 회원·상품·주문·결제·재고·배송 6개 도메인(MBR, PRD, ORD, PAY, INV, DLV)은 그대로이고, 나머지 13개는 묶음 4개의 접두어 하나씩: 운영 기반 `SYS`(공통코드·관리자·시스템·배치·알림), 마케팅·전시 `PRM`(전시·프로모션·리뷰), 고객 지원 `CLM`(클레임·고객센터), 공급·정산 `SCM`(창고·생산·소싱·정산).', 'DG-1 C, DG-2 A, DG-3 A'),
+   ('3-2 (접두어가 바뀐 테이블 이름)', '테이블 이름은 도메인 접두어 + 본체 (예: `ADM_USER`, `CMM_CODE`, `BAT_JOB`, `NTF_SEND`, `WMS_WAREHOUSE`)',
+    '[변경] 옛 접두어의 뜻을 본체 앞 단어로 남긴다: `ADM_` → `SYS_ADMIN_`, `BAT_` → `SYS_BATCH_`, `NTF_` → `SYS_NOTIFICATION_`, `CMM_` → `SYS_`, `WMS_` → `SCM_`. 바뀐 테이블 17개(예: `SYS_ADMIN_USER`, `SYS_CODE`, `SYS_BATCH_JOB`, `SYS_NOTIFICATION_SEND`, `SCM_WAREHOUSE`)와 제약·인덱스 이름도 같은 규칙. 시스템·프로모션·클레임 테이블은 그대로.', 'DG-4 A'),
+   ('3-2 (공통코드 소유 도메인 값)', '공통코드 그룹 소유 도메인은 접두어 19개, 두 도메인 이상이 쓰면 `CMM` (공통코드 CM-3 B)',
+    '[변경] 소유 도메인 값 10개, 두 도메인 이상이 쓰면 `SYS`. 옛 접두어가 든 코드 값(배치 작업 코드, 알림 종류 등)도 DG-4 규칙으로 바꿨다. 코드 식별 번호는 그대로.', 'DG-7 C'),
+ ]),
+}
+for no, (title, rows) in SG.items():
+    h = f'<h1>선행 결정 {int(no)}. {il(title)} — 변경 안내 (도메인 통합)</h1>'
+    h += '<div class="meta">2026-12-06 도메인 통합 결정(DG-1~DG-8) 반영 · 다음 쪽부터는 그전 변경 안내와 결정 당시 기록이다 · 상세는 <code>docs/pdf/결정/도메인통합결정/</code></div>'
+    h += '<div class="box">이 결정의 아래 항목은 도메인 통합 결정(DG-1~DG-8)에서 사용자가 골라 바뀌었다. 다음 쪽부터의 기록(DB 전환 변경 안내 포함)과 다르면 이 쪽이 우선한다.</div>'
+    h += '<table><tr><th>항목</th><th>결정 당시</th><th>변경 후</th><th>도메인 통합 결정</th></tr>'
+    for a, bfr, aft, l in rows:
+        h += f'<tr><td class="d">{il(a)}</td><td>{il(bfr)}</td><td class="chosen-cell">{il(aft)}</td><td>{il(l)}</td></tr>'
+    h += '</table>'
+    css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
+    open(os.path.join(OUT, f'chgG{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (도메인 통합)</title><style>{css}</style></head><body>{h}</body></html>')
+print('ok G')

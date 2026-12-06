@@ -1870,10 +1870,10 @@ SCENARIO.append('배송 (택배사 41, 창고 1): 출고 요청 1 = 주문 1(코
                 '11-12 배송지 확인 보류 → 11-13 08:30 해제, 11-14 허브 뒤 추적 멈춤 → 11-17 예외 수동 처리, 11-18 지연 사고 접수), 회수 요청 1 = 주문 상품 2 반품 회수(클레임 1, 11-16 접수 → 11-19 창고 도착 = 재고 반품 입고, 회수 테이블 2차, DC-84 재확인 B). '
                 '주문 3은 출고 요청 전 취소. 운임표 4행, 도서산간 기준표 2행, 연동 로그 4행(성공·웹훅·시간 초과·회수 접수).')
 
-# ---------------------------------------------------------------- WMS (창고·로케이션 마스터, 2026-12-05 WC-1~WC-12, WC-12 A: 새 파일 테스트데이터_창고.xlsx)
+# ---------------------------------------------------------------- WMS (창고·로케이션 마스터, 2026-12-05 WC-1~WC-12, WC-12 A: 새 파일 테스트데이터_공급정산.xlsx)
 # 창고 1·2는 Flyway 시드(WC-11 A, V11 IM-28 A), 담당 관리자는 시드에 넣지 않고 관리자 화면에서 지정(IM-30 A), 주소·전화·택배사 코드는 가상 값. 로케이션 번호는 재고 현재고의 대표 로케이션 ID와 같다(1~5 이천 SKU 1~5, 10 부산 SKU 1, 11~13 이천 SKU 6~8).
 _WSEED = dict(CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 09:00:00', USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00')
-R['WMS_WAREHOUSE'] = [
+R['SCM_WAREHOUSE'] = [
  dict(_WSEED, WAREHOUSE_ID=1, WAREHOUSE_CD='ICH01', WAREHOUSE_NM='이천 출고 센터', WAREHOUSE_ROLE_CD='FULFILLMENT', CUSTOMER_SHIPMENT_YN='Y',
       WAYBILL_SENDER_NM='예시몰 이천센터', POSTAL_CODE_VAL='17300', ROAD_ADDR='경기도 이천시 예시물류로 12', DETAIL_ADDR='B동 1층',
       REPRESENTATIVE_PHONE_NUMBER_VAL='031-000-0012', CARRIER_CUSTOMER_CD='30012345', CARRIER_PICKUP_BRANCH_CD='ICH-02', RESPONSIBLE_ADMIN_ID=None),
@@ -1886,7 +1886,7 @@ def _loc(i, wh, z, a, l, b=None, usage='STORAGE_PICKING', **kw):
              LOCATION_USAGE_CD=usage, USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-15 10:00:00',
              CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='21' if wh == 1 else '22', CREATED_AT='2026-10-15 10:00:00')
     r.update(kw); return r
-R['WMS_LOCATION'] = [
+R['SCM_LOCATION'] = [
  _loc(1, 1, 'A', '01', '01'), _loc(2, 1, 'A', '01', '02'), _loc(3, 1, 'A', '01', '03'), _loc(4, 1, 'A', '01', '04'), _loc(5, 1, 'A', '01', '05'),
  _loc(6, 1, 'Q', '01', '01', usage='INSPECTION_PENDING'),  # 창고 이동 도착분 검수 대기 (재고 1차)
  _loc(7, 1, 'D', '01', '01', usage='DEFECTIVE'),
@@ -1901,7 +1901,7 @@ R['WMS_LOCATION'] = [
 SCENARIO.append('창고 (WMS): 창고 1 = 이천 출고 센터 `ICH01`(고객 출고 Y, 택배사 고객 코드 30012345), 2 = 부산 보관 센터 `BSN01`(고객 출고 N). 주소·전화·택배사 코드는 가상 값. '
                 '로케이션 16개: 1~5·11~13 이천 보관·피킹(재고 현재고 1~5·11~13의 대표 로케이션), 6 검수 대기, 7 불량, 8 반품 입고(2차), 9 철거로 사용 중지한 선반, 10·14 부산 보관·피킹(10은 부산 코트 BK-M), 15 칸까지 나눈 선반 B-01-01-1, 16 부산 보류(2차).')
 
-# ---------------------------------------------------------------- 관리자 (ADM, 2026-12-05 AD-1~AD-21, 2026-12-06 AD-26·AD-27, 새 파일 테스트데이터_관리자.xlsx)
+# ---------------------------------------------------------------- 관리자 (ADM, 2026-12-05 AD-1~AD-21, 2026-12-06 AD-26·AD-27, 새 파일 테스트데이터_운영기반.xlsx)
 # 관리자 번호는 다른 도메인 테스트 행이 가리키는 번호(3, 7, 9, 12, 21, 22)와 같다. 1은 Flyway 시드 첫 최고 관리자, 14 퇴사·15 잠금·16 대기는 사례 행. 이름·사번·연락처는 가상 값.
 def _au(i, login, emp, nm, phone, email, created, status='ACTIVE', changed=None, last=None, **kw):
     r = dict(ADMIN_USER_ID=i, LOGIN_ID=login, EMPLOYEE_NO=emp, ADMIN_NM=nm, ADMIN_USER_STATUS_CD=status, STATUS_CHANGED_AT=changed or created,
@@ -1909,7 +1909,7 @@ def _au(i, login, emp, nm, phone, email, created, status='ACTIVE', changed=None,
              PASSWORD_HASH=A(f'{login}-pw'), PASSWORD_CHANGED_AT=created, LOGIN_FAIL_CNT=0, LAST_LOGIN_AT=last,
              CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='1', CREATED_AT=created)
     r.update(kw); return r
-R['ADM_USER'] = [
+R['SYS_ADMIN_USER'] = [
  _au(1, 'admin.root', 'E20200001', '최고관리자', '010-9000-0001', 'root@example-mall.com', '2026-10-01 09:00:00', last='2026-12-04 09:10:00',
      CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY'),
  _au(3, 'plan.lee', 'E20200012', '이정민', '010-9000-0003', 'jm.lee@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 10:20:00',
@@ -1921,34 +1921,34 @@ R['ADM_USER'] = [
  _au(14, 'md.yoon', 'E20220019', '윤가람', '010-9000-0014', 'gr.yoon@example-mall.com', '2026-10-01 10:00:00', status='RETIRED', changed='2026-11-30 18:00:00',
      last='2026-11-30 17:50:00', PII_RETENTION_REASON_CD='ADMIN_RETIRED', PII_RETENTION_BASE_DT='2026-11-30', PII_RETENTION_END_DT='2026-11-30',
      MOBILE_PHONE_NUMBER_ENC=None, MOBILE_PHONE_NUMBER_HASH=None, EMAIL_ENC=None, EMAIL_HASH=None, PII_PURGED_AT='2026-12-01 03:35:00',
-     UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='ADM_RETIRED_PII_PURGE', UPDATED_AT='2026-12-01 03:35:00'),  # 퇴사 (AD-7 A): 역할·범위 회수, 세션 종료. 연락처는 퇴사 다음 날 일 배치가 파기 (AD-27 A, 정책값 0일)
+     UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='SYS_ADMIN_RETIRED_PII_PURGE', UPDATED_AT='2026-12-01 03:35:00'),  # 퇴사 (AD-7 A): 역할·범위 회수, 세션 종료. 연락처는 퇴사 다음 날 일 배치가 파기 (AD-27 A, 정책값 0일)
  _au(15, 'cs.jang', 'E20230027', '장미소', '010-9000-0015', 'ms.jang@example-mall.com', '2026-10-01 10:00:00', status='LOCKED', changed='2026-12-01 03:00:00',
-     last='2026-10-02 09:30:00', LOCK_REASON_CD='LONG_INACTIVE', UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='ADM_INACTIVE_LOCK', UPDATED_AT='2026-12-01 03:00:00'),
+     last='2026-10-02 09:30:00', LOCK_REASON_CD='LONG_INACTIVE', UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='SYS_ADMIN_INACTIVE_LOCK', UPDATED_AT='2026-12-01 03:00:00'),
  _au(16, 'cs.han', 'E20260102', '한별', '010-9000-0016', 'b.han@example-mall.com', '2026-12-04 15:00:00', status='PENDING'),  # 발급 뒤 첫 로그인 전 (AD-4 A, AD-5 A)
  _au(21, 'wh.ich', 'E20210077', '한도윤', '010-9000-0021', 'dy.han@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 08:05:00'),
  _au(22, 'wh.bsn', 'E20220090', '오세린', '010-9000-0022', 'sr.oh@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 08:15:00'),
 ]
 _AS = dict(CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 09:00:00')
-R['ADM_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=d, USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00') for i, c, n, d in [
+R['SYS_ADMIN_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=d, USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00') for i, c, n, d in [
  (1, 'SUPER_ADMIN', '최고 관리자', '모든 메뉴. 계정 정지 해제'), (2, 'ACCOUNT_ADMIN', '계정·권한 관리', '관리자 계정 발급, 역할·범위 부여·회수'),
  (3, 'MD', 'MD', '상품 등록·수정, 가격 변경 요청'), (4, 'PRICE_APPROVER', '가격 결재', '스타일 승인, 할인 한도 초과 가격 변경 결재'),
  (5, 'LOGISTICS', '물류', '재고 조회·조정, 출고 처리'), (6, 'PAYMENT_OPERATOR', '결제 운영', '결제 취소 재전송·예외 처리'),
  (7, 'CUSTOMER_SERVICE', '고객 응대', '주문 조회, 수령인 연락처 마스킹 해제')]]
-R['ADM_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
+R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
                            INTERNET_ISOLATION_REQUIRED_YN='Y' if i in (6, 12, 13) else 'N') for i, m, a, n, s in [  # 6 다운로드, 12·13 권한 설정 = 인터넷망 차단 대상 (AD-26 A)
  (1, 'PRD_STYLE', 'READ', '스타일 관리', 10), (2, 'PRD_STYLE', 'WRITE', '스타일 관리', 10), (3, 'PRD_STYLE', 'APPROVE', '스타일 관리', 10),
  (4, 'PRD_PRICE_CHANGE', 'APPROVE', '가격 변경 결재', 20), (5, 'ORDER_LIST', 'READ', '주문 목록', 30), (6, 'ORDER_LIST', 'DOWNLOAD', '주문 목록', 30),
  (7, 'ORDER_DETAIL', 'PII_UNMASK', '주문 상세', 31), (8, 'STOCK', 'READ', '재고 현황', 40), (9, 'STOCK_ADJUST', 'WRITE', '재고 조정', 41),
  (10, 'SHIPMENT', 'WRITE', '출고 처리', 50), (11, 'PAYMENT_CANCEL', 'WRITE', '결제 취소 처리', 60), (12, 'ADMIN_USER', 'WRITE', '관리자 계정', 90),
  (13, 'ADMIN_ROLE', 'WRITE', '역할·권한', 91)]]
-R['ADM_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
+R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
  (1, range(1, 14)), (2, [12, 13]), (3, [1, 2]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11]), (7, [5, 7])] for p in ps]
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,
                 CREATED_BY_TYPE_CD='SYSTEM' if by is None else 'ADMIN', CREATED_BY='FLYWAY' if by is None else str(by), CREATED_AT=frm,
                 **(dict(UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY=str(revby), UPDATED_AT=rev) if rev else {}))
-R['ADM_USER_ROLE'] = [
+R['SYS_ADMIN_USER_ROLE'] = [
  _ur(1, 1, 1, '2026-10-01 09:00:00', by=None),  # Flyway 시드 첫 최고 관리자 (부여 관리자 NULL)
  _ur(2, 3, 3, '2026-10-01 10:00:00'), _ur(3, 3, 4, '2026-10-01 10:00:00'),
  _ur(4, 7, 3, '2026-10-01 10:00:00'), _ur(5, 7, 7, '2026-10-01 10:00:00'), _ur(6, 7, 6, '2026-10-01 10:00:00'),
@@ -1963,7 +1963,7 @@ def _us(i, u, typ, frm, all_='N', wh=None, br=None, to=None, by=1, rev=None, rev
                 GRANTED_BY_ADMIN_USER_ID=by, REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why,
                 CREATED_BY_TYPE_CD='SYSTEM' if by is None else 'ADMIN', CREATED_BY='FLYWAY' if by is None else str(by), CREATED_AT=frm,
                 **(dict(UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY=str(revby), UPDATED_AT=rev) if rev else {}))
-R['ADM_USER_SCOPE'] = [
+R['SYS_ADMIN_USER_SCOPE'] = [
  _us(1, 1, 'WAREHOUSE', '2026-10-01 09:00:00', all_='Y', by=None), _us(2, 1, 'BRAND', '2026-10-01 09:00:00', all_='Y', by=None),
  _us(3, 3, 'BRAND', '2026-10-01 10:00:00', all_='Y'), _us(4, 9, 'BRAND', '2026-10-01 10:00:00', all_='Y'),
  _us(5, 7, 'BRAND', '2026-10-01 10:00:00', br=1), _us(6, 7, 'BRAND', '2026-10-01 10:00:00', br=2),
@@ -1978,7 +1978,7 @@ def _ss(i, u, at, ip, end=None, why=None, mfa=True, last=None):
     return dict(ADMIN_SESSION_ID=i, ADMIN_USER_ID=u, SESSION_TOKEN_HASH=f'SHA256(session-{i})', ISSUED_AT=at, ABSOLUTE_EXPIRES_AT=exp,
                 LAST_ACTIVITY_AT=last or at, SECOND_FACTOR_VERIFIED_AT=(at[:17] + '40') if mfa else None, LOGIN_IP=ip, USER_AGENT_VAL='Mozilla/5.0 (Macintosh) Chrome/131',
                 ENDED_AT=end, SESSION_END_REASON_CD=why, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY=str(u), CREATED_AT=at)
-R['ADM_SESSION'] = [
+R['SYS_ADMIN_SESSION'] = [
  _ss(1, 7, '2026-12-04 13:40:00', '10.20.1.15', last='2026-12-04 17:55:00'),  # 열린 세션
  _ss(2, 9, '2026-12-04 11:05:00', '10.20.1.22', end='2026-12-04 11:50:00', why='IDLE_EXPIRED', last='2026-12-04 11:20:00'),
  _ss(3, 14, '2026-11-30 17:50:00', '10.20.1.31', end='2026-11-30 18:00:00', why='ACCOUNT_DEACTIVATED', last='2026-11-30 17:58:00'),  # 퇴사 트랜잭션이 끊음 (AD-7 A)
@@ -1986,8 +1986,8 @@ R['ADM_SESSION'] = [
 ]
 def _ph2(i, typ, at, by=1, why='HIRED', **kw):
     return dict(PERMISSION_CHANGE_HIST_ID=i, PERMISSION_CHANGE_TYPE_CD=typ, PROCESSED_AT=at, PERMISSION_CHANGE_REASON_CD=why, PROCESSED_BY_ADMIN_USER_ID=by,
-                CREATED_BY_TYPE_CD='ADMIN' if by else 'BATCH', CREATED_BY=str(by) if by else 'ADM_INACTIVE_LOCK', CREATED_AT=at, **kw)
-R['ADM_PERMISSION_CHANGE_HIST'] = [
+                CREATED_BY_TYPE_CD='ADMIN' if by else 'BATCH', CREATED_BY=str(by) if by else 'SYS_ADMIN_INACTIVE_LOCK', CREATED_AT=at, **kw)
+R['SYS_ADMIN_PERMISSION_CHANGE_HIST'] = [
  _ph2(1, 'ACCOUNT_CREATED', '2026-10-01 10:00:00', TARGET_ADMIN_USER_ID=7),
  _ph2(2, 'ROLE_GRANTED', '2026-10-01 10:00:00', TARGET_ADMIN_USER_ID=7, ROLE_ID=3, ADMIN_USER_ROLE_ID=4, AFTER_VALUE_JSON='{"VALID_FROM_AT": "2026-10-01 10:00:00", "VALID_TO_AT": null}'),
  _ph2(3, 'SCOPE_GRANTED', '2026-10-01 10:00:00', TARGET_ADMIN_USER_ID=7, SCOPE_TYPE_CD='BRAND', ALL_TARGET_YN='N', BRAND_ID=1, ADMIN_USER_SCOPE_ID=5),
@@ -2005,18 +2005,18 @@ SCENARIO.append('관리자 (ADM): 관리자 1 = Flyway 시드 최고 관리자, 
                 '12 = MD(브랜드 3, 11-24~11-30 가격 결재 대행은 기한이 지나 효력 없음), 21·22 = 이천·부산 물류(22는 12-01~12-05 이천 창고 임시 범위), '
                 '14 = 11-30 퇴사(역할·범위 회수, 세션 종료, 연락처 2029-11-30 파기 예정), 15 = 장기 미사용 잠금(12-01 배치), 16 = 발급 뒤 첫 로그인 전(대기). 역할 시드 7개, 권한 13행은 예시.')
 
-# ---------------------------------------------------------------- 배치 (BAT, 2026-12-05 BT-1~BT-24, 새 파일 테스트데이터_배치.xlsx)
+# ---------------------------------------------------------------- 배치 (BAT, 2026-12-05 BT-1~BT-24, 새 파일 테스트데이터_운영기반.xlsx)
 # 작업 행은 bat/data.py의 JOBS 중 1차 작업(JOBS_P1, 2차 클레임 작업은 빼고 BT-37 A)을 그대로 시드로 넣는다 (BT-12 A). 실행 1·2는 재고 대사 실행의 BATCH_EXECUTION_ID 1·2(값 참조, BT-21 A)와 같은 번호다.
 import importlib.util as _ilu
 _bs = _ilu.spec_from_file_location('bat_data_for_rows', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'bat', 'data.py'))
 _BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
 _BJ = {j[0]: k for k, j in enumerate(_BD.JOBS_P1, 1)}
-R['BAT_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
+R['SYS_BATCH_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
                      EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],
                      AUTO_RETRY_CNT=j[9], AUTO_RETRY_INTERVAL_MINUTE_CNT=j[10], RUN_RETENTION_MONTH_CNT=j[11], PII_PURGE_YN='Y' if j[0] in _BD.PII_PURGE_JOBS else 'N',
                      CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 00:00:00') for k, j in enumerate(_BD.JOBS_P1, 1)]
 def _bjob(code, **kw):
-    r = R['BAT_JOB'][_BJ[code] - 1]; r.update(kw, UPDATED_BY_TYPE_CD=kw.pop('_by_type', 'ADMIN'), UPDATED_BY=kw.pop('_by', '9'), UPDATED_AT=kw.get('USE_STATUS_CHANGED_AT') or kw.get('LAST_ALERTED_AT') or '2026-12-05 10:00:00')
+    r = R['SYS_BATCH_JOB'][_BJ[code] - 1]; r.update(kw, UPDATED_BY_TYPE_CD=kw.pop('_by_type', 'ADMIN'), UPDATED_BY=kw.pop('_by', '9'), UPDATED_AT=kw.get('USE_STATUS_CHANGED_AT') or kw.get('LAST_ALERTED_AT') or '2026-12-05 10:00:00')
     for k in ('_by_type', '_by'): r.pop(k, None)
 _bjob('ORD_WRITTEN_NOTICE_RESEND', USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-05 08:55:00', STOP_REASON_CN='알림톡 업체 점검 12-05 09:00~12:00', RESPONSIBLE_ADMIN_USER_ID=7)
 _bjob('PRD_DAILY_CHECK', RESPONSIBLE_ADMIN_USER_ID=3, LAST_ALERTED_AT='2026-12-04 05:25:00', LAST_ALERT_REASON_CD='STALLED_RUN', _by_type='BATCH', _by='BATCH_MONITOR')
@@ -2030,14 +2030,14 @@ def _br(i, code, status, start, end, trig='SCHEDULED', base=None, tgt=0, ok=0, n
                 APPLICATION_VER=None if ev else '2026.11.28-1', LOG_TRACE_KEY_VAL=None if ev else f'trace-{i:06d}',
                 CREATED_BY_TYPE_CD='BATCH', CREATED_BY=code, CREATED_AT=start)
     r.update(kw); return r
-R['BAT_RUN'] = [
+R['SYS_BATCH_RUN'] = [
  _br(1, 'INV_RECON', 'SUCCEEDED', '2026-11-20 01:00:00', '2026-11-20 01:02:10', base='2026-11-19', tgt=3, ok=3, RESULT_SUMMARY_JSON=J({'reconciliation_run_ids': [1, 2, 3], 'exception': 1})),
  _br(2, 'INV_RECON', 'SUCCEEDED', '2026-11-23 01:00:00', '2026-11-23 01:05:20', base='2026-11-22', tgt=1, ok=1, RESULT_SUMMARY_JSON=J({'reconciliation_run_ids': [4], 'exception': 1})),
  _br(3, 'INV_SNAPSHOT', 'SUCCEEDED', '2026-11-20 00:10:00', '2026-11-20 00:10:40', base='2026-11-19', tgt=16, ok=16),
  _br(4, 'PARTITION_MAINTENANCE', 'PARTIAL_FAILED', '2026-12-01 01:00:00', '2026-12-01 01:00:12', base='2026-12-01', tgt=4, ok=3, ng=1,
      ERROR_SUMMARY_CN='1 테이블 실패: 3526 파티션 이름 중복', FAILED_ITEM_JSON=J([{'key': 'TABLE:ORD_GUEST_LOOKUP_ATTEMPT_LOG', 'error': '1517'}]),
      RESULT_SUMMARY_JSON=J({'MBR_EXTERNAL_AUTHENTICATION_LOG': {'added': 'p202703', 'dropped': 'p202411', 'rows_dropped_est': 18400}, 'INV_STOCK_SNAPSHOT': {'added': 'p202703', 'dropped': None}})),
- _br(5, 'ADM_INACTIVE_LOCK', 'SUCCEEDED', '2026-12-01 03:00:00', '2026-12-01 03:00:02', base='2026-12-01', tgt=1, ok=1),
+ _br(5, 'SYS_ADMIN_INACTIVE_LOCK', 'SUCCEEDED', '2026-12-01 03:00:00', '2026-12-01 03:00:02', base='2026-12-01', tgt=1, ok=1),
  _br(6, 'PAY_RECON', 'FAILED', '2026-12-04 04:00:00', '2026-12-04 04:00:31', base='2026-12-03', tgt=0, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
  _br(7, 'PAY_RECON', 'FAILED', '2026-12-04 04:10:00', '2026-12-04 04:10:30', trig='RERUN', base='2026-12-03', rerun=6, att=2, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
  _br(8, 'PAY_RECON', 'FAILED', '2026-12-04 04:20:00', '2026-12-04 04:20:30', trig='RERUN', base='2026-12-03', rerun=7, att=3, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
@@ -2073,7 +2073,7 @@ def _tpl(i, typ, ch, ver, status='APPROVED', start=None, end=None, vendor_cd=Non
     r.update(kw); return r
 
 _BTN = '[{"name":"주문 상세 보기","type":"WL","url":"https://www.example-mall.com/order/#{주문번호}"}]'
-R['NTF_TEMPLATE'] = [
+R['SYS_NOTIFICATION_TEMPLATE'] = [
  _tpl(1, 'ORD_ORDER_RECEIPT', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='ord_receipt_v1',
       body='[예시몰] 주문이 접수되었습니다.\n주문번호: #{주문번호}\n상품: #{상품명}\n결제 금액: #{결제금액}원', BUTTON_JSON=_BTN,
       VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false},{"key":"상품명","pii":false},{"key":"결제금액","pii":false}]'),
@@ -2095,7 +2095,7 @@ R['NTF_TEMPLATE'] = [
       body='[예시몰] 상품이 출고되었습니다.\n운송장 번호: #{운송장번호}', BUTTON_JSON=_BTN),
  _tpl(8, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_out_v1', body='[예시몰] 오늘 배송될 예정입니다.'),
  _tpl(9, 'DLV_DELAYED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_delay_v1', body='[예시몰] 배송이 늦어지고 있습니다. 새 예정일: #{예정일}'),
- _tpl(10, 'BAT_MONITOR_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[배치 감시] #{작업코드} #{사유}',
+ _tpl(10, 'SYS_BATCH_MONITOR_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[배치 감시] #{작업코드} #{사유}',
       body='<p>#{작업코드} 작업: #{사유}. 마지막 실행 #{실행번호}</p>'),
  _tpl(11, 'SYS_VERIFICATION_CODE', 'SMS', 1, start='2026-09-01 09:00:00', vendor_cd='sms_otp_v1', body='[예시몰] 인증번호 #{인증번호}',
       VARIABLE_KEY_JSON='[{"key":"인증번호","pii":true,"source":"SYS_VERIFICATION_CODE"}]'),
@@ -2133,7 +2133,7 @@ def _ns(i, key, sn, typ, ch, tpl, status, rtype, ref, *, member=None, order=None
              BUSINESS_REF_TYPE_CD=ref[0] if ref else None, BUSINESS_REF_ID=ref[1] if ref else None,
              BUSINESS_APPLY_REQUIRED_YN='Y' if apply is not None else 'N', BUSINESS_APPLIED_AT=apply or None,  # apply='' = 반영 대상이지만 아직 반영 전
              RETAIN_UNTIL_AT=_plus_months(result, 60 if legal else 12) if result else None,
-             CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='NTF_SEND')
+             CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='SYS_NOTIFICATION_SEND')
     if sent:
         r['VENDOR_REQUEST_NO'] = 'MSG' + sent[:10].replace('-', '') + f'{i:06d}A1'
     r.update(kw)
@@ -2142,7 +2142,7 @@ def _ns(i, key, sn, typ, ch, tpl, status, rtype, ref, *, member=None, order=None
     return r
 
 _M1 = '01023456789'
-R['NTF_SEND'] = [
+R['SYS_NOTIFICATION_SEND'] = [
  # 1·2 주문 1: 청약 수신 확인과 계약 서면을 알림톡으로 보내 14:04:20에 도달, 같은 트랜잭션에서 주문 상세 통지·서면 교부 일시를 채움 (NT-19 A)
  _ns(1, 'ORD_ORDER_RECEIPT:1', 1, 'ORD_ORDER_RECEIPT', 'ALIMTALK', 1, 'DELIVERED', 'MEMBER', ('ORD_ORDER', 1), member=1, rhash=_M1, prio=2,
      sent='2026-11-10 14:04:10', result='2026-11-10 14:04:20', apply='2026-11-10 14:04:20', CREATED_AT='2026-11-10 14:00:05',
@@ -2172,7 +2172,7 @@ R['NTF_SEND'] = [
  _ns(8, 'DLV_OUT_FOR_DELIVERY:2', 1, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 8, 'SENDING', 'GUEST_ORDERER', ('DLV_WAYBILL', 2), order=2, rhash='01030307070',
      CREATED_AT='2026-11-14 08:59:50', STATUS_CHANGED_AT='2026-11-14 09:00:03', LOCK_EXPIRES_AT='2026-11-14 09:05:03', LOCK_OWNER_INSTANCE_NM='app-batch-1'),
  # 9 배치 감시: PG 대사 연속 실패를 담당 관리자 7에게 이메일 (배치 실행 8, 작업 행 마지막 알림 시각과 같음, BT-16 A, NT-17 A). 이메일은 접수가 결과
- _ns(9, 'BAT_MONITOR_ALERT:20:CONSECUTIVE_FAILURE:202612040420:7', 1, 'BAT_MONITOR_ALERT', 'EMAIL', 10, 'ACCEPTED', 'ADMIN', ('BAT_JOB', 20), admin=7, rhash='hn.kim@example-mall.com', prio=3,
+ _ns(9, 'SYS_BATCH_MONITOR_ALERT:20:CONSECUTIVE_FAILURE:202612040420:7', 1, 'SYS_BATCH_MONITOR_ALERT', 'EMAIL', 10, 'ACCEPTED', 'ADMIN', ('SYS_BATCH_JOB', 20), admin=7, rhash='hn.kim@example-mall.com', prio=3,
      sent='2026-12-04 04:20:05', result='2026-12-04 04:20:06', CREATED_AT='2026-12-04 04:20:05',
      TEMPLATE_VARIABLE_JSON='{"작업코드":"PAY_RECON","사유":"연속 실패 3회","실행번호":"8"}'),
  # 10 관리자 7 로그인 2차 인증번호 문자 (변수의 인증번호는 넣지 않고 인증번호 행에서 읽음, NT-11 A)
@@ -2191,7 +2191,7 @@ SCENARIO.append('알림 (NTF): 템플릿 1~15 = 알림 종류 × 채널 × 버�
                 '8 = 출고 2 배송 출발 안내 발송 중(잠금), 9 = 배치 실행 8 PG 대사 연속 실패 감시 이메일(관리자 7, 이메일은 접수가 결과), 10 = 관리자 7 로그인 인증번호 문자, '
                 '11 = 회원 2 광고 문자 동의 처리 결과 통지가 업체 일시 오류로 같은 채널 재시도 대기. 업체 ID 5(문자·알림톡)·6(이메일)과 인증번호 행 1은 시스템 테스트 데이터가 없어 값만 둔다.')
 
-# ============================================================ 프로모션 (PRM, 2026-12-06 프로모션 PM-1~PM-41 반영, 모두 2차, 새 파일 테스트데이터_프로모션.xlsx)
+# ============================================================ 프로모션 (PRM, 2026-12-06 프로모션 PM-1~PM-41 반영, 모두 2차, 새 파일 테스트데이터_마케팅전시.xlsx)
 # 주문 테스트 데이터가 이미 쓰는 번호에 맞춤: 주문 1 코트 상품 쿠폰 = 회원 쿠폰 8801(20,000원), 주문 1 사은품 = 사은품 행사 정책 301(사은품 901).
 R['PRM_CAMPAIGN'] = [
  dict(CAMPAIGN_ID=1, CAMPAIGN_NM='26FW 겨울 아우터 캠페인', CAMPAIGN_START_AT='2026-11-15 00:00:00', CAMPAIGN_END_AT='2026-12-31 23:59:59', CAMPAIGN_BUDGET_AMT=300000000,

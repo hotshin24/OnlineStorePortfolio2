@@ -37,7 +37,7 @@ P = [
   ('재고 테이블은 18개다: 현재고(`INV_STOCK`), 수불 원장(`INV_STOCK_LEDGER`), 보류 건(`INV_STOCK_HOLD`), 안전 재고 변경 이력(`INV_SAFETY_STOCK_HIST`), 출고용 재고 확보(`INV_STOCK_COMMITMENT`), 출고용 재고 확보 해제·전환 이력(`INV_STOCK_COMMITMENT_EVENT`), 입고 예정(`INV_INBOUND_PLAN`), '
    '재고 스냅샷(`INV_STOCK_SNAPSHOT`), 재고 월 마감(`INV_MONTHLY_CLOSING`), 재고 예외(`INV_STOCK_EXCEPTION`), 재고 대사 실행(`INV_RECONCILIATION_RUN`), 재고 등급 기준(`INV_STOCK_GRADE_STANDARD`), '
    '사은품 현재고·원장·월말 스냅샷(`INV_FREEBIE_STOCK`, `INV_FREEBIE_LEDGER`, `INV_FREEBIE_MONTHLY_SNAPSHOT`), 운영자재 현재고·원장·월말 스냅샷(`INV_SUPPLY_STOCK`, `INV_SUPPLY_LEDGER`, `INV_SUPPLY_MONTHLY_SNAPSHOT`). 보류 건, 안전 재고 변경 이력, 재고 대사 실행, 재고 등급 기준, 사은품·운영자재 6개의 이름은 후보다. '
-   '창고·로케이션 마스터(창고 `WMS_WAREHOUSE`, 로케이션 `WMS_LOCATION`)는 WMS 도메인 1차 테이블이라 재고 정의서에 싣지 않고 WMS 도메인에서 정의한다.', 'T-10 A, IC-10 B, IC-43 B, IC-47 B, IC-52 C, IC-53 C, IC-63 B, IC-309 A, IC-352 B, IC-354 A, IC-381 A'),
+   '창고·로케이션 마스터(창고 `SCM_WAREHOUSE`, 로케이션 `SCM_LOCATION`)는 WMS 도메인 1차 테이블이라 재고 정의서에 싣지 않고 WMS 도메인에서 정의한다.', 'T-10 A, IC-10 B, IC-43 B, IC-47 B, IC-52 C, IC-53 C, IC-63 B, IC-309 A, IC-352 B, IC-354 A, IC-381 A'),
   ('재고 확보는 예약과 할당 두 상태를 모두 담으므로 상태 이름과 겹치지 않게 COMMITMENT(약속한 재고)로 부른다. 수량에 관한 테이블은 이름에 `STOCK`을 넣어 다른 도메인의 원장·스냅샷과 구분한다.', 'T-10 A'),
   ('확보 테이블의 한글 논리명은 발주·입고로 물량을 늘리는 조달 뜻의 "재고 확보"와 구분해 "출고용 재고 확보"로 하고, 확보 해제·전환 이력도 같은 이름을 붙인다. 컬럼 논리명과 이 명세 본문에서는 줄여 "확보"라 한다.', 'IC-161 A, IC-162'),
   ('대사 차이 테이블은 따로 두지 않고 재고 예외 테이블의 한 유형으로 합친다.', '8-8 후속 B'),
@@ -236,7 +236,7 @@ P = [
   ('수불부, 특정 날짜의 수량, 내부 대사의 실물 검사는 업무 일자로 계산한다.', '8-2 C, 8-1 A, 8-3 A'),
  ]),
  ('회계 구분', [
-  ('회계 구분(매출원가, 판관비, 감모손실, 폐기손실, 해당 없음)은 수불 사유 코드의 `CMM_CODE ATTR1`에 두고, 원장 행에는 컬럼을 두지 않는다.', '7-8 A, 지시 규칙 4'),
+  ('회계 구분(매출원가, 판관비, 감모손실, 폐기손실, 해당 없음)은 수불 사유 코드의 `SYS_CODE ATTR1`에 두고, 원장 행에는 컬럼을 두지 않는다.', '7-8 A, 지시 규칙 4'),
   ('비주문 출고처럼 사유 하나 안에서 계정이 갈리면 배송 비주문 유형 코드(`NON_ORDER_TYPE_CD`)의 `ATTR`에 둔다. 재발송 출고의 회계 구분은 "클레임 귀책에 따름"이다.', '7-8 A'),
  ]),
 ]),

@@ -1,4 +1,4 @@
-# 시스템(SYS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-51, SY-33~SY-51은 2026-12-06).
+# 시스템(SYS) 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-51, SY-33~SY-51은 2026-12-06).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품> <배송> <주문> <결제> <재고> <WMS> <공통 code_ids_cmm.json> <관리자 code_ids_adm.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_sys.json을 쓴다. sys/render.py가 같은 폴더의 code_ids_sys.json을 읽는다.
 # 번호는 관리자 블록(그룹 1561~1580, 값 102461~102520) 다음 블록에서 받고 시작 번호를 고정한다(SY-26 A, 반영 때 다시 고른 A: 값 102521~).
@@ -42,7 +42,7 @@ for col in USES:
     G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in uses), ck, ph, list(CODES[col])))
 # 컬럼 없는 그룹 (SY-6 A): 기록 방식, 데이터 변경 대상(코드 = 일련 키 DCT_0001, ATTR1 테이블, ATTR2 컬럼, ATTR3 기록 방식, ATTR4 차수)
 def _dct_phase(tn):  # 대상 테이블 차수
-    return {'MBR_MEMBER': '1차', 'MBR_MEMBER_DETAIL': '1차', 'MBR_LOGIN_ACCOUNT': '1차', 'PRD_SKU': '1차', 'INV_STOCK': '1차', 'CMM_CODE': '1차'}[tn]
+    return {'MBR_MEMBER': '1차', 'MBR_MEMBER_DETAIL': '1차', 'MBR_LOGIN_ACCOUNT': '1차', 'PRD_SKU': '1차', 'INV_STOCK': '1차', 'SYS_CODE': '1차'}[tn]
 MODE_G = ('DATA_CHANGE_RECORD_MODE', None, '데이터 변경 기록 방식', 'Data Change Record Mode',
           '`DATA_CHANGE_TARGET` 값 행의 `ATTR3_VAL` (컬럼 없음, SY-6 A)', 'N', '1차', [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(DATA_CHANGE_RECORD_MODE, 1)])
 DCT = [(f'DCT_{n:04d}', tn, cn, ko, en, mode, basis, _dct_phase(tn), n * 10) for n, (tn, cn, ko, en, mode, basis) in enumerate(DATA_CHANGE_TARGET, 1)]
@@ -119,7 +119,7 @@ CONFIRM = [
  ('값 목록 확정', '관리자 작업 유형(15개, SY-41·SY-42·SY-44로 3개 더함), 조회 사유(9개), 접속 실패 사유(7개), 검색 화면 위치(6개)는 SY-37~SY-40으로 확정했다. 접속 실패 사유에서 뺀 `IP_NOT_ALLOWED`의 번호 102576은 다시 쓰지 않는다(`RETIRED_VALS`).'),
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
-body = ('<h1>공통코드 (CMM_CODE) — 시스템 도메인 코드 (제안)</h1>'
+body = ('<h1>공통코드 (SYS_CODE) — 시스템 도메인 코드 (제안)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-51 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
@@ -127,7 +127,7 @@ body = ('<h1>공통코드 (CMM_CODE) — 시스템 도메인 코드 (제안)</h1
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
-body += '<h2 class="g t">1. 시스템 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 시스템 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 관리자 값 자리는 102520까지) 뒤 블록에서 번호를 받는다 (시작 번호 고정, SY-26 A).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지), 늦은 블록 {DCT_LATE_FIRST_C}~{_lc - 1}(데이터 변경 대상 회원 1차 항목(회원 C-257 재확인 A)과 관리자 작업 유형 3개(SY-45 A), 값 자리 {DCT_LATE_LAST_C}까지).</div>')
@@ -146,7 +146,7 @@ for col, gname in REUSE.items():
 body += (f'<tr><td class="n">{MBR["PII_RETENTION_REASON"]["gid"]}</td><td class="p">{pn("PII_RETENTION_REASON")}</td><td>{il("회원 그룹 재사용 (참조)")}</td><td class="ty">MBR</td><td class="n">Y</td><td class="n">1차</td>'
          f'<td>{il("`SYS_PII_ARCHIVE.PII_RETENTION_REASON_CD` (원래 번호, 새 값 없음)")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
-body += '<h2 class="g t">2. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'
 def vtable(gid, gc, ko, ck, col, rows):
     s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
     s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:19%"><col style="width:21%"><col style="width:31%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
@@ -183,7 +183,7 @@ for n, (k, rko, ren, v, ex, u, ty, tb, basis, desc, ph) in enumerate(POLICY, 1):
     body += (f'<tr><td class="n">{CODEID[("SYSTEM_POLICY", k)]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il(vv)}</td>'
              f'<td class="n">{pn(u)}</td><td class="n">{pn(ty)}</td><td>{il(desc + f". 쓰는 곳: `{tb}` ({basis})")}</td><td class="n">{n * 10}</td><td class="n">{ph}</td>{CKS}</tr>')
 body += '</table>'
-open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 시스템 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 시스템 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}
 _grp['DATA_CHANGE_TARGET'] = {'gid': GID['DATA_CHANGE_TARGET'], 'codes': {r[0]: CODEID[('DATA_CHANGE_TARGET', r[0])] for r in DCT}}
 _grp['SYSTEM_POLICY'] = {'gid': GID['SYSTEM_POLICY'], 'codes': {r[0]: CODEID[('SYSTEM_POLICY', r[0])] for r in POLICY}}

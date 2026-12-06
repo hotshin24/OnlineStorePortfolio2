@@ -1,0 +1,40 @@
+---
+title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약
+---
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-06). 컬럼 없이 테이블과 관계만 그렸다. 창고 1차 테이블 2개(창고·로케이션 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자 테이블이다.
+%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼
+erDiagram
+    %% ---- 창고·로케이션
+    SCM_WAREHOUSE["SCM_WAREHOUSE 창고"] {
+    }
+    SCM_LOCATION["SCM_LOCATION 로케이션"] {
+    }
+    %% ---- 다른 도메인
+    DLV_PICKUP["DLV_PICKUP (배송 도메인)"] {
+    }
+    DLV_PICKUP_REQUEST["DLV_PICKUP_REQUEST (배송 도메인)"] {
+    }
+    DLV_SHIPMENT["DLV_SHIPMENT (배송 도메인)"] {
+    }
+    DLV_SHIPMENT_REQUEST["DLV_SHIPMENT_REQUEST (배송 도메인)"] {
+    }
+    INV_FREEBIE_STOCK["INV_FREEBIE_STOCK (재고 도메인)"] {
+    }
+    INV_STOCK["INV_STOCK (재고 도메인)"] {
+    }
+    INV_SUPPLY_STOCK["INV_SUPPLY_STOCK (재고 도메인)"] {
+    }
+    SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음)"] {
+    }
+    %% ---- 관계
+    SYS_ADMIN_USER |o--o{ SCM_WAREHOUSE : "RESPONSIBLE_ADMIN_ID"
+    SCM_WAREHOUSE ||--o{ SCM_LOCATION : "WAREHOUSE_ID"
+    SCM_WAREHOUSE ||--o{ INV_STOCK : "WAREHOUSE_ID"
+    SCM_LOCATION |o--o{ INV_STOCK : "LOCATION_ID"
+    SCM_WAREHOUSE ||--o{ INV_FREEBIE_STOCK : "WAREHOUSE_ID"
+    SCM_LOCATION |o--o{ INV_FREEBIE_STOCK : "LOCATION_ID"
+    SCM_WAREHOUSE ||--o{ INV_SUPPLY_STOCK : "WAREHOUSE_ID"
+    SCM_WAREHOUSE ||--o{ DLV_SHIPMENT_REQUEST : "WAREHOUSE_ID"
+    SCM_WAREHOUSE ||--o{ DLV_SHIPMENT : "WAREHOUSE_ID"
+    SCM_WAREHOUSE ||--o{ DLV_PICKUP_REQUEST : "WAREHOUSE_ID"
+    SCM_WAREHOUSE ||--o{ DLV_PICKUP : "WAREHOUSE_ID"

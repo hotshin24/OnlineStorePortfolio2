@@ -1,5 +1,5 @@
 # 관리자(ADM) 도메인 관계 요약 ERD (컬럼 없이 테이블과 관계만, wms/erd_wms.py와 같은 구조). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
-# 단일 출처: tools/pdfgen/adm/data.py. 다른 도메인이 ADM_USER를 가리키는 FK(6개 도메인과 WMS)는 선이 너무 많아 그리지 않고 설명 줄에 적는다.
+# 단일 출처: tools/pdfgen/adm/data.py. 다른 도메인이 SYS_ADMIN_USER를 가리키는 FK(6개 도메인과 WMS)는 선이 너무 많아 그리지 않고 설명 줄에 적는다.
 # 같은 두 테이블 사이 FK 여러 개(부여·회수 관리자 등)는 선 하나로 합치고 선 이름에 컬럼을 모두 적는다.
 import os, re, sys, html, importlib.util
 from datetime import date
@@ -29,14 +29,14 @@ for t in O.T:
             k = (t['t'], p); cols, req = _R.get(k, ([], False)); _R[k] = (cols + [c[0]], req or c[4] == 'N')
 RELS = [(ch, ', '.join(cols), p, req) for (ch, p), (cols, req) in _R.items()]
 EXT = sorted({r[2] for r in RELS if r[2] not in BY})
-DOM = {'WMS': 'WMS 도메인', 'PRD': '상품 도메인'}
+DOM = {'SCM': '공급·정산 묶음', 'PRD': '상품 도메인'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
-    L = ['---', 'title: 관리자 도메인 (ADM) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/adm/erd_adm.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 관리자 1차 테이블 {len(BY)}개(이름 후보). 다른 도메인 상자는 담당 범위·권한 변경 이력이 가리키는 창고·브랜드다. 6개 도메인과 WMS가 ADM_USER를 가리키는 관리자 FK는 그리지 않았다.',
+    L = ['---', 'title: 운영 기반 묶음 · 관리자 (SYS_ADMIN_) 관계 요약', '---',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/adm/erd_adm.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 관리자 1차 테이블 {len(BY)}개(이름 후보). 다른 도메인 상자는 담당 범위·권한 변경 이력이 가리키는 창고·브랜드다. 6개 도메인과 WMS가 SYS_ADMIN_USER를 가리키는 관리자 FK는 그리지 않았다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -53,30 +53,30 @@ def mmd_summary():
 
 SW, SH = 300, 58
 POS = {
-    'ADM_SESSION': (0, 0, SW, SH), 'ADM_USER': (450, 0, SW, SH),
-    'ADM_USER_ROLE': (350, 220, SW, SH), 'ADM_USER_SCOPE': (850, 220, SW, SH),
-    'ADM_PERMISSION': (0, 440, SW, SH), 'ADM_ROLE': (350, 440, SW, SH), 'WMS_WAREHOUSE': (850, 440, SW, SH), 'PRD_BRAND': (1200, 440, SW, SH),
-    'ADM_ROLE_PERMISSION': (120, 640, SW, SH),
-    'ADM_PERMISSION_CHANGE_HIST': (0, 840, 1500, 70),
+    'SYS_ADMIN_SESSION': (0, 0, SW, SH), 'SYS_ADMIN_USER': (450, 0, SW, SH),
+    'SYS_ADMIN_USER_ROLE': (350, 220, SW, SH), 'SYS_ADMIN_USER_SCOPE': (850, 220, SW, SH),
+    'SYS_ADMIN_PERMISSION': (0, 440, SW, SH), 'SYS_ADMIN_ROLE': (350, 440, SW, SH), 'SCM_WAREHOUSE': (850, 440, SW, SH), 'PRD_BRAND': (1200, 440, SW, SH),
+    'SYS_ADMIN_ROLE_PERMISSION': (120, 640, SW, SH),
+    'SYS_ADMIN_PERMISSION_CHANGE_HIST': (0, 840, 1500, 70),
 }
 def _v(cx, cp, x):  # 자식 위쪽 → 부모 아래쪽 세로선 (x는 절대 좌표)
     return f'exitX={round((x - POS[cx][0]) / POS[cx][2], 3)};exitY=0;entryX={round((x - POS[cp][0]) / POS[cp][2], 3)};entryY=1;'
-H = 'ADM_PERMISSION_CHANGE_HIST'
+H = 'SYS_ADMIN_PERMISSION_CHANGE_HIST'
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
-    ('ADM_SESSION', 'ADM_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
-    ('ADM_USER_ROLE', 'ADM_USER'): ([], _v('ADM_USER_ROLE', 'ADM_USER', 560)),
-    ('ADM_USER_ROLE', 'ADM_ROLE'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
-    ('ADM_USER_SCOPE', 'ADM_USER'): ([(900, 29)], 'exitX=0.167;exitY=0;entryX=1;entryY=0.5;', (-0.4, 0)),
-    ('ADM_USER_SCOPE', 'WMS_WAREHOUSE'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
-    ('ADM_USER_SCOPE', 'PRD_BRAND'): ([(1350, 249)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),
-    ('ADM_ROLE_PERMISSION', 'ADM_ROLE'): ([], _v('ADM_ROLE_PERMISSION', 'ADM_ROLE', 390)),
-    ('ADM_ROLE_PERMISSION', 'ADM_PERMISSION'): ([], _v('ADM_ROLE_PERMISSION', 'ADM_PERMISSION', 160)),
-    (H, 'ADM_PERMISSION'): ([], _v(H, 'ADM_PERMISSION', 50)),
-    (H, 'ADM_ROLE'): ([], _v(H, 'ADM_ROLE', 600)),
-    (H, 'WMS_WAREHOUSE'): ([], _v(H, 'WMS_WAREHOUSE', 1000)),
+    ('SYS_ADMIN_SESSION', 'SYS_ADMIN_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER'): ([], _v('SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER', 560)),
+    ('SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_ROLE'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
+    ('SYS_ADMIN_USER_SCOPE', 'SYS_ADMIN_USER'): ([(900, 29)], 'exitX=0.167;exitY=0;entryX=1;entryY=0.5;', (-0.4, 0)),
+    ('SYS_ADMIN_USER_SCOPE', 'SCM_WAREHOUSE'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
+    ('SYS_ADMIN_USER_SCOPE', 'PRD_BRAND'): ([(1350, 249)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),
+    ('SYS_ADMIN_ROLE_PERMISSION', 'SYS_ADMIN_ROLE'): ([], _v('SYS_ADMIN_ROLE_PERMISSION', 'SYS_ADMIN_ROLE', 390)),
+    ('SYS_ADMIN_ROLE_PERMISSION', 'SYS_ADMIN_PERMISSION'): ([], _v('SYS_ADMIN_ROLE_PERMISSION', 'SYS_ADMIN_PERMISSION', 160)),
+    (H, 'SYS_ADMIN_PERMISSION'): ([], _v(H, 'SYS_ADMIN_PERMISSION', 50)),
+    (H, 'SYS_ADMIN_ROLE'): ([], _v(H, 'SYS_ADMIN_ROLE', 600)),
+    (H, 'SCM_WAREHOUSE'): ([], _v(H, 'SCM_WAREHOUSE', 1000)),
     (H, 'PRD_BRAND'): ([], _v(H, 'PRD_BRAND', 1400)),
-    (H, 'ADM_USER'): ([(1600, 875), (1600, -30), (700, -30)], 'exitX=1;exitY=0.5;entryX=0.833;entryY=0;', (0.6, -8)),
+    (H, 'SYS_ADMIN_USER'): ([(1600, 875), (1600, -30), (700, -30)], 'exitX=1;exitY=0.5;entryX=0.833;entryY=0;', (0.6, -8)),
 }
 def pts(ch, p):
     r = ROUTE.get((ch, p))
@@ -94,8 +94,8 @@ def summary_cells():
         nid[0] += 1; return f'a{prefix}{nid[0]}'
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
-    cells.append(f'<mxCell id="atitle" value="{esc("관리자 도메인 (ADM) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → adm/erd_adm.py ({TODAY}) · 관리자 1차 테이블 {len(BY)}개(이름 후보, AD-1~AD-21) · 회색 점선 상자 = 다른 도메인(창고, 브랜드) · 6개 도메인과 WMS가 ADM_USER를 가리키는 관리자 FK는 그리지 않음 · '
+    cells.append(f'<mxCell id="atitle" value="{esc("운영 기반 묶음 · 관리자 (SYS_ADMIN_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
+    note = (f'생성: tools/pdfgen/erd/erd.py → adm/erd_adm.py ({TODAY}) · 관리자 1차 테이블 {len(BY)}개(이름 후보, AD-1~AD-21) · 회색 점선 상자 = 다른 도메인(창고, 브랜드) · 6개 도메인과 WMS가 SYS_ADMIN_USER를 가리키는 관리자 FK는 그리지 않음 · '
             '선 이름 = FK 컬럼(같은 두 테이블 사이는 쉼표로 함께) · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="anote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1800" height="40" as="geometry"/></mxCell>')
     vid = {}

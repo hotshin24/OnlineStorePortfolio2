@@ -1,4 +1,4 @@
-# 프로모션(PRM) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_prm.json을 만든다 (2026-12-06 프로모션 설계, PM-1~PM-49, clm/cmm.py에서 가져옴).
+# 프로모션(PRM) 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_prm.json을 만든다 (2026-12-06 프로모션 설계, PM-1~PM-49, clm/cmm.py에서 가져옴).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 prd> <배송 dlv> <주문 ord> <결제 pay> <재고 inv> <WMS wms> <공통 cmm> <관리자 adm> <시스템 sys> <배치 bat> <알림 ntf> <클레임 clm>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_prm.json을 쓴다. prm/render.py가 같은 폴더의 code_ids_prm.json을 읽는다.
 # 번호는 회원 V8 블록(값 102981~103000, cmm/cmm.py) 다음 블록에서 받고 시작 번호를 고정한다(PRM_FIRST_G·C): 그룹 1681~1700, 값 103001~103140.
@@ -106,8 +106,8 @@ CONFIRM = [
  ('다른 도메인 재사용', '조건 결제 수단은 회원 `PAYMENT_METHOD`(1164), 조건 카드사는 회원 `CARD_COMPANY`(1004), 조건 간편결제사는 결제 `EASY_PAY_PROVIDER`를 재사용해 원래 번호를 쓴다 (PM-27 A). 프로모션 안에서는 쿠폰 이력의 이전·다음 상태가 `MEMBER_COUPON_STATUS`를 함께 쓴다.'),
  ('정책값 [미정]', f'프로모션 정책 그룹 `PROMOTION_POLICY` 값 {NPV}개는 모두 제안값이고 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A).'),
 ]
-body = ('<h1>공통코드 (CMM_CODE) — 프로모션 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-06 · 프로모션 컬럼 검토 PM-1~PM-49 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>)를 따른다</div>'
+body = ('<h1>공통코드 (SYS_CODE) — 프로모션 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-06 · 프로모션 컬럼 검토 PM-1~PM-49 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 프로모션 정책 그룹 1개 · 새 코드 값 {NV - NPV}개 + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 3개(회원 <code>PAYMENT_METHOD</code>·<code>CARD_COMPANY</code>, 결제 <code>EASY_PAY_PROVIDER</code>, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -115,7 +115,7 @@ body = ('<h1>공통코드 (CMM_CODE) — 프로모션 도메인 코드 (제안)<
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
-body += '<h2 class="g t">1. 프로모션 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 프로모션 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자·시스템·배치·알림·클레임 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 회원 V8 블록 값 자리 103000까지)를 넣은 뒤, 프로모션 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (시작 번호 고정).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 {PRM_LAST_G}까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {PRM_LAST_C}까지).</div>')
@@ -128,7 +128,7 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
 body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("PROMOTION_POLICY")}</td><td>{ln("프로모션 정책 기준값", "Promotion Policy Threshold")}</td><td class="ty">PRM</td><td class="n">N</td><td class="n">2차</td>'
          f'<td>{il("컬럼 없음 (애플리케이션·배치 판단 로직). 쓰는 테이블은 3장 값 행 설명 (CM-15 A)")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
-body += '<h2 class="g t">2. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'
 def vtable(gid, gc, ko, ck, col, rows):
     s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
     s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:19%"><col style="width:21%"><col style="width:31%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
@@ -151,7 +151,7 @@ for n, (k, rko, ren, v, u, basis, desc) in enumerate(POLICY, 1):
     body += (f'<tr><td class="n">{CODEID[("PROMOTION_POLICY", k)]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il("[미정]" if v == "" else v)}</td>'
              f'<td class="n">{pn(u)}</td><td class="n">{"DECIMAL" if u == "PERCENT" else "INTEGER"}</td><td>{il(desc.replace(" [미정]", "") + f" ({basis})")}</td><td class="n">{n * 10}</td>{CKS}</tr>')
 body += '</table>'
-open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 프로모션 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 프로모션 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}
 _grp['PROMOTION_POLICY'] = {'gid': PGID, 'codes': {r[0]: CODEID[('PROMOTION_POLICY', r[0])] for r in POLICY}}
 json.dump({'groups': _grp, 'col_codes': COLMAP, 'added_values': {}}, open(os.path.join(OUT, 'code_ids_prm.json'), 'w', encoding='utf-8'), ensure_ascii=False)

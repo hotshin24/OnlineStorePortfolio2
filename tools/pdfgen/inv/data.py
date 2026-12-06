@@ -41,9 +41,9 @@ def table(**kw):
     kw.setdefault('idx', []); kw.setdefault('check', []); kw.setdefault('pii', False); kw.setdefault('ldel', False)
     T.append(kw)
 
-WH = 'FK 예정 → `WMS_WAREHOUSE` (후보)'
-FRB = 'FK 예정 → `WMS_FREEBIE_ITEM` (후보)'
-SUP = 'FK 예정 → `WMS_SUPPLY_ITEM` (후보)'
+WH = 'FK 예정 → `SCM_WAREHOUSE` (후보)'
+FRB = 'FK 예정 → `SCM_FREEBIE_ITEM` (후보)'
+SUP = 'FK 예정 → `SCM_SUPPLY_ITEM` (후보)'
 ADM = '관리자 테이블(`ADM`)은 관리자 도메인 설계 뒤 이름과 FK 여부를 정한다.'
 
 # =========================================================== 1. 현재고
@@ -58,10 +58,10 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
  ('식별', [
   ('STOCK_ID','현재고 고유 식별 번호','Stock on Hand Unique Identifier',ID,'N','','PK',
    '원장·확보·입고 예정·스냅샷·예외가 이 ID를 FK로 가리킨다 (1-6 A). 한 트랜잭션에서 여러 행을 고칠 때는 이 ID 오름차순으로 UPDATE한다 (4-12 A).'),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 정의서 (IC-381 A, WC-1~WC-12)',
-     'NOT NULL (1-6 A). 창고는 2곳이다: 출고 센터 1곳, 보관 센터 1곳 (IC-351 B). 창고 마스터 `WMS_WAREHOUSE`에 FK를 건다 (IC-352 B). 창고 마스터는 WMS 도메인 1차 테이블이고 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12). '
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','WMS 정의서 (IC-381 A, WC-1~WC-12)',
+     'NOT NULL (1-6 A). 창고는 2곳이다: 출고 센터 1곳, 보관 센터 1곳 (IC-351 B). 창고 마스터 `SCM_WAREHOUSE`에 FK를 건다 (IC-352 B). 창고 마스터는 WMS 도메인 1차 테이블이고 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12). '
      '두 창고 행 모두 판매에 쓴다: 남은 수량·품절은 SKU의 모든 창고 행 합계로 보고, 확보는 출고 센터 행부터 본다 (IC-355 B, IC-356 A). FK 인덱스는 UK (`SKU_ID`, `WAREHOUSE_ID`)가 맡지 못하므로 창고별 조회가 생기면 더한다.'),
-  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','WMS_LOCATION','Y','WMS 정의서 (IC-381 A, WC-1~WC-12)',
+  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','SCM_LOCATION','Y','WMS 정의서 (IC-381 A, WC-1~WC-12)',
      '이 (창고, SKU)의 기본 보관·피킹 선반 1곳 (IC-353 재확인 A). 같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치, IC-354 A). '
      '선반별 수량은 담지 않는다: 한 SKU가 두 선반에 나뉘어 있어도 이 행은 대표 1곳만 가리키고, 선반별 수량은 WMS 설계 때 WMS가 갖는다 (1-1 A 유지). 지정 전이면 NULL. '
      '바꾸면 공통 데이터 변경 로그(`SYS_DATA_CHANGE_LOG`)의 지정 항목으로 이전·이후 값, 행위자, 일시를 남긴다 (IC-357 C). 예: 이천 니트 L은 `A-01-03`, 부산 니트 L은 `R-10-01`.'),
@@ -1208,8 +1208,8 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
  ('식별', [
   ('FREEBIE_STOCK_ID','사은품 현재고 고유 식별 번호','Free Gift Stock Unique Identifier',ID,'N','','PK',
    '사은품 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 정의서 (IC-381 A, WC-1~WC-12)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).'),
-  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','WMS_LOCATION','Y','WMS 정의서 (IC-381 A, WC-1~WC-12)',
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','WMS 정의서 (IC-381 A, WC-1~WC-12)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).'),
+  fk('LOCATION_ID','대표 로케이션 식별 번호 (기본 보관·피킹 위치)','Representative Location Identifier (Default Storage and Picking Location)','SCM_LOCATION','Y','WMS 정의서 (IC-381 A, WC-1~WC-12)',
      '**이 사은품을 집어 올 기본 선반 1곳.** 이 (창고, 사은품)의 기본 보관·피킹 선반 (IC-389 A, 판매 상품 IC-353 재확인 A와 같은 방식). '
      '같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치). '
      '선반별 수량은 담지 않는다. 지정 전이면 NULL. FK 제약은 이 테이블과 같은 2차에 만든다. 예: 이천 에코백은 `A-01-03`.'),
@@ -1382,7 +1382,7 @@ table(t='INV_SUPPLY_STOCK', ko='운영자재 현재고 (창고별 포장재·수
  ('식별', [
   ('SUPPLY_STOCK_ID','운영자재 현재고 고유 식별 번호','Operating Supply Stock Unique Identifier',ID,'N','','PK',
    '운영자재 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
-  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','WMS 정의서 (IC-381 A, WC-1~WC-12)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).'),
+  fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','WMS 정의서 (IC-381 A, WC-1~WC-12)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).'),
   ('SUPPLY_ITEM_ID','운영자재 식별 번호','Operating Supply Item Identifier',ID,'N','',SUP,'운영자재 마스터는 WMS가 갖는다 (IC-40 B).'),
  ]),
  ('수량', [
@@ -1931,7 +1931,7 @@ for _t in T:
             if (_t['t'], _c[0]) in _SAME_LIST:
                 _cs[_k] = _c[:7] + (_c[7] + f' 값 목록은 `{_SAME_LIST[(_t["t"], _c[0])]}`와 같다. 값 목록 CK를 함께 고친다.',)
 
-# 공통코드에 둘 정책값 (컬럼이 아니라 `CMM_CODE` 값·`ATTR`)
+# 공통코드에 둘 정책값 (컬럼이 아니라 `SYS_CODE` 값·`ATTR`)
 POLICY = [
  ('수불 사유 회계 구분', '`STOCK_LEDGER_REASON_CD`, `FREEBIE_LEDGER_REASON_CD`, `SUPPLY_LEDGER_REASON_CD`의 `ATTR1` (매출원가, 판관비, 감모손실, 폐기손실, 해당 없음, 클레임 귀책에 따름). 비주문 출고는 배송 `NON_ORDER_TYPE_CD`의 `ATTR`', '7-8 A, IC-46 A'),
  ('리오더 입고 기간', '리오더 판정에 더하는 입고 예정의 범위(오늘 + n일). 판매 상품과 사은품·운영자재 2개 (예: 30일, 7일)', 'IC-20 B, IC-49 C'),

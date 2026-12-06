@@ -63,7 +63,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
    '생성 컬럼의 식은 다른 생성 컬럼(`PAYMENT_CANCEL_STATUS_CD`)을 가리키지 않고 원래 금액 컬럼으로 다시 계산한다 (MY-10 A). 취소 처리 중을 부분 취소보다 앞에 두어 지금 처리할 일이 먼저 보이게 한다. 이미 일부 취소된 사실은 취소 상태와 금액에 남는다. 이상 승인 행(3-8 A)은 취소 처리 중을 거쳐 전체 취소로 보인다.'),
   cd('PAYMENT_FAILURE_REASON_CD','결제 실패·만료 사유 코드','Payment Failure or Expiry Reason Code','Y','실패·만료 사유. 상태가 실패·만료이거나 이상 승인이면 NOT NULL, 아니면 NULL (3-1 B, 9-1 A, 9-2 A, 9-4 A, 10-4 B, PYC-26 A, PYC-30 A). '
    '여러 사유가 함께 맞으면 주문 행을 잠근 뒤 원인 철회 → 새 시도로 대체 → 결제 행 자신의 기한(입금 기한, 승인 제한 시간, 추가 결제 기한) → 주문 만료 순으로 먼저 맞는 값을 쓴다 (PYC-39 A). '
-   '`CMM_CODE`의 `ATTR1`은 쓰는 상태(`FAILED` / `EXPIRED` / `ALL`, PYC-40 A), `ATTR2`는 그룹(`CUSTOMER_ACTION` 고객 행동, `PG_DECLINE` 결제사 거절, `MERCHANT_RULE` 우리 규칙 차단, `DEADLINE` 기한 경과, `REPLACEMENT` 대체·철회, `ERROR_OTHER` 오류·기타)이고 정렬은 그룹 순이다 (PYC-42 A). '
+   '`SYS_CODE`의 `ATTR1`은 쓰는 상태(`FAILED` / `EXPIRED` / `ALL`, PYC-40 A), `ATTR2`는 그룹(`CUSTOMER_ACTION` 고객 행동, `PG_DECLINE` 결제사 거절, `MERCHANT_RULE` 우리 규칙 차단, `DEADLINE` 기한 경과, `REPLACEMENT` 대체·철회, `ERROR_OTHER` 오류·기타)이고 정렬은 그룹 순이다 (PYC-42 A). '
    '값을 더하면 상태별 사유 CHECK, 우리 판정 사유 CHECK, `ATTR1`·`ATTR2`를 함께 고친다 (PYC-43 A).',30),
   ('PG_PAYMENT_STATUS_VAL','PG 결제 상태 원래 값','PG Raw Payment Status','VARCHAR(30)','Y','','','PG가 준 결제 상태 그대로 (토스: `READY`, `IN_PROGRESS`, `WAITING_FOR_DEPOSIT`, `DONE`, `CANCELED`, `PARTIAL_CANCELED`, `ABORTED`, `EXPIRED`). '
    '승인 응답, 웹훅 뒤 조회, 결과 불명 조회 때마다 덮어쓴다. 원문은 DB에 두지 않으므로(7-1 C) PG 상태의 유일한 기록이다. 우리 상태와 어긋나면 예외 수동 처리(사유 `STATUS_MISMATCH`)로 올린다 (PYC-16 A).'),
@@ -78,9 +78,9 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
    'PG 호출 로그는 1년 뒤 지워지므로(11-2 A) 5년 남는 결제 행에 처음 실패·만료를 확정한 경로를 남긴다 (3-2 C 예 4, PYC-47 B).'),
   yn('MANUAL_CHECK_REQUIRED_YN','결제 예외 수동 처리 필요 여부','Payment Exception Manual Handling Required Flag','N','예외 = 자동 흐름으로 끝내지 못했거나 고객 문의로 사람이 봐야 하는 결제(돈, 상태, 외부 등록) (PYC-58 A). 켜는 경로는 사유 코드의 값 목록 (3-7 A, 4-2 A, 4-3 A, 5-7 A). 처리가 끝나도 Y로 남기고, 미처리 여부는 완료 일시가 NULL인지로 본다 (PYC-19 A).'),
   cd('MANUAL_CHECK_REASON_CD','결제 예외 수동 처리 사유 코드','Payment Exception Manual Handling Reason Code','Y','처리 필요가 Y일 때만, 그때 NOT NULL (PYC-18 A). 두 번째로 처리 대상이 되면 덮어쓰고, 이전 처리는 관리자 작업 로그(3-2 C)에 남는다. '
-   '정렬은 급한 순서의 그룹 순이고 `CMM_CODE`의 `ATTR2`에 그룹(`MONEY_RISK` 돈 문제, `STATUS_UNCERTAIN` 상태 미확정·불일치, `EXTERNAL_SYNC` 외부 처리 반영, `INQUIRY_OTHER` 문의·기타)을 적는다 (PYC-56 A). 기타가 늘면 새 값으로 올린다 (PYC-43 A와 같은 기준).',30),
+   '정렬은 급한 순서의 그룹 순이고 `SYS_CODE`의 `ATTR2`에 그룹(`MONEY_RISK` 돈 문제, `STATUS_UNCERTAIN` 상태 미확정·불일치, `EXTERNAL_SYNC` 외부 처리 반영, `INQUIRY_OTHER` 문의·기타)을 적는다 (PYC-56 A). 기타가 늘면 새 값으로 올린다 (PYC-43 A와 같은 기준).',30),
   ('MANUAL_CHECK_RESOLVED_AT','결제 예외 수동 처리 완료 일시','Payment Exception Manual Handling Resolved At',TS,'Y','','','PYC-19 A.'),
-  fk('MANUAL_CHECK_RESOLVER_ADMIN_USER_ID','결제 예외 수동 처리 관리자 식별 번호','Payment Exception Manual Handling Resolver Administrator Identifier','ADM_USER','Y','','완료 일시와 함께 채운다. 처리 내용은 수동 확정 사유나 관리자 작업 로그에 남긴다 (PYC-19 A).'),
+  fk('MANUAL_CHECK_RESOLVER_ADMIN_USER_ID','결제 예외 수동 처리 관리자 식별 번호','Payment Exception Manual Handling Resolver Administrator Identifier','SYS_ADMIN_USER','Y','','완료 일시와 함께 채운다. 처리 내용은 수동 확정 사유나 관리자 작업 로그에 남긴다 (PYC-19 A).'),
  ]),
  ('결제 수단', [
   cd('PAYMENT_METHOD_CD','결제 수단 코드','Payment Method Code','Y','1-4 A. 주문서에서 고른 수단이면 행을 만들 때 채운다. PG 통합 결제창(결제 위젯 등) 안에서 고르면 결과 응답으로 채우므로 그 전에는 NULL이고, 고객이 창에서 이탈한 실패·만료 행은 끝내 NULL일 수 있다. 승인이면 NOT NULL (PYC-79 B).'),
@@ -161,14 +161,14 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   ('PG_AUTH_RESULT_VAL','PG 인증 결과 원래 값','PG Raw Authentication Result','VARCHAR(50)','Y','','',''),
  ]),
  ('가상계좌', [
-  cd('VIRTUAL_ACCOUNT_BANK_CD','가상계좌 은행 코드','Virtual Account Bank Code','Y','`CMM_CODE` 은행 그룹(회원 도메인) 재사용.',ck=''),
+  cd('VIRTUAL_ACCOUNT_BANK_CD','가상계좌 은행 코드','Virtual Account Bank Code','Y','`SYS_CODE` 은행 그룹(회원 도메인) 재사용.',ck=''),
   ('VIRTUAL_ACCOUNT_NUMBER_VAL','가상계좌 번호','Virtual Account Number','VARCHAR(30)','Y','','','회사 수납 계좌라 평문 + 저장 암호화 (8-3 B). 결제 행마다 일회용 (4-1 A).'),
   ('DEPOSIT_DUE_AT','입금 기한 일시','Deposit Due At',TS,'Y','','','지나면 PG 조회로 입금이 없음을 확인한 뒤 만료 (4-2 A).'),
   ('DEPOSITOR_NM','실제 입금자명','Actual Depositor Name','VARCHAR(50)','Y','','','PG 입금 통보로 받은 실제 입금자 이름. 발급 때 PG에 보낸 고객명은 저장하지 않고 주문의 주문자 이름으로 갈음한다 (PYC-12 B). 개인정보. 평문 + 저장 암호화 (C-72 기준). 파기 대상 (8-6 A).'),
   ('VIRTUAL_ACCOUNT_WEBHOOK_SECRET_HASH','가상계좌 웹훅 검증 값 해시','Virtual Account Webhook Secret Hash','BINARY(32)','Y','','','가상계좌 발급 응답의 검증 값(토스 `secret`)을 HMAC-SHA256으로 해시한 값 (PYC-7 A, 선행 5). 입금 웹훅에 실린 값을 같은 방식으로 해시해 비교하고, 결과를 웹훅 수신함 서명 검증 결과에 적는다. 입금 기한 안에서만 쓰므로 키 버전은 두지 않는다. 검증 값을 주지 않는 PG는 NULL.'),
  ]),
  ('계좌이체·휴대폰', [
-  cd('TRANSFER_BANK_CD','계좌이체 은행 코드','Account Transfer Bank Code','Y','`CMM_CODE` 은행 그룹 재사용.',ck=''),
+  cd('TRANSFER_BANK_CD','계좌이체 은행 코드','Account Transfer Bank Code','Y','`SYS_CODE` 은행 그룹 재사용.',ck=''),
   ('MASKED_TRANSFER_ACCOUNT_NUMBER_VAL','PG가 준 마스킹 출금 계좌번호','PG-Provided Masked Transfer Account Number','VARCHAR(30)','Y','','','2-4 A.'),
   cd('MOBILE_CARRIER_CD','휴대폰 결제 통신사 코드','Mobile Payment Carrier Code','Y','값 목록은 회원 공통코드 그룹 `MOBILE_CARRIER`(회원 `MBR_MEMBER_DETAIL.MOBILE_CARRIER_CD`)와 같다. PG 코드는 애플리케이션이 바꿔 넣는다 (2026-12-05 답 2 A).'),
   ('MOBILE_PHONE_NUMBER_ENC','휴대폰 결제 번호 암호문','Mobile Payment Phone Number Ciphertext','VARBINARY(49)','Y','','','평문 최대 20바이트 + 29 (선행 5, 8-3 B). 파기 대상.'),
@@ -393,7 +393,7 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   yn('MANUAL_CHECK_REQUIRED_YN','취소 예외 수동 처리 필요 여부','Cancellation Exception Manual Handling Required Flag','N','예외 = 재시도로 끝내지 못했거나 기한 안에 이행하기 어려운 취소·환불 (PYC-59 A). 켜는 경로는 사유 코드의 값 목록 (4-4 A, 5-9 A). 처리가 끝나도 Y로 남긴다 (PYC-20 A).'),
   cd('CANCEL_MANUAL_CHECK_REASON_CD','취소 예외 수동 처리 사유 코드','Cancellation Exception Manual Handling Reason Code','Y','처리 필요가 Y일 때만, 그때 NOT NULL (PYC-20 A). 결제 행과 값 목록이 달라 이름을 나눴다 (코드 그룹 이름 = 컬럼 이름).',30),
   ('MANUAL_CHECK_RESOLVED_AT','취소 예외 수동 처리 완료 일시','Cancellation Exception Manual Handling Resolved At',TS,'Y','','','PYC-20 A. 운영자가 같은 취소번호로 재전송하면 재전송 선점 트랜잭션에서 채운다(처리자 = 재전송한 운영자). 다시 명확한 실패가 나면 완료 일시·처리자를 비우고 사유를 새로 넣어 예외를 다시 연다(앞 처리는 관리자 작업 로그, PYC-171 A). 이 값이 비어 있는 예외 행만 환불 요청을 보류시키고, 채우는 트랜잭션에서 그 환불 요청을 다시 판정한다 (PYC-170 A).'),
-  fk('MANUAL_CHECK_RESOLVER_ADMIN_USER_ID','취소 예외 수동 처리 관리자 식별 번호','Cancellation Exception Manual Handling Resolver Administrator Identifier','ADM_USER','Y','','완료 일시와 함께 채운다 (PYC-20 A).'),
+  fk('MANUAL_CHECK_RESOLVER_ADMIN_USER_ID','취소 예외 수동 처리 관리자 식별 번호','Cancellation Exception Manual Handling Resolver Administrator Identifier','SYS_ADMIN_USER','Y','','완료 일시와 함께 채운다 (PYC-20 A).'),
   ('PG_CANCEL_TRANSACTION_NO','PG 취소 거래번호','PG Cancellation Transaction Number','VARCHAR(100)','Y','','',''),
   ('PG_RESULT_CD','PG 결과 코드 (PG 원래 값)','PG Result Code (Raw)','VARCHAR(50)','Y','','',''),
   ('PG_RESULT_MESSAGE_CN','PG 결과 메시지','PG Result Message','VARCHAR(334)','Y','','',''),
@@ -414,7 +414,7 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   cd('REFUND_DEDUCTION_REASON_CD','환불 차감 사유 코드','Refund Deduction Reason Code','Y','차감이 있을 때만. 사유가 둘 이상이면 `MULTIPLE`이고 내역은 클레임 정산 상세 (PYC-202 A).',30),
  ]),
  ('환불 계좌·예치금', [
-  cd('REFUND_BANK_CD','환불 계좌 은행 코드','Refund Account Bank Code','Y','계좌 송금일 때만 (5-6 A). `CMM_CODE` 은행 그룹 재사용.',ck=''),
+  cd('REFUND_BANK_CD','환불 계좌 은행 코드','Refund Account Bank Code','Y','계좌 송금일 때만 (5-6 A). `SYS_CODE` 은행 그룹 재사용.',ck=''),
   ('REFUND_ACCOUNT_NUMBER_ENC','환불 계좌번호 암호문','Refund Account Number Ciphertext','VARBINARY(59)','Y','','','회원과 같은 길이 (8-3 B). 파기 대상.'),
   ('MASKED_REFUND_ACCOUNT_NUMBER_VAL','마스킹 환불 계좌번호','Masked Refund Account Number','VARCHAR(30)','Y','','','파기 대상.'),
   ('REFUND_ACCOUNT_HOLDER_NM','환불 계좌 예금주 이름','Refund Account Holder Name','VARCHAR(50)','Y','','','평문 + 저장 암호화 (C-72). 파기 대상.'),
@@ -565,7 +565,7 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('TRANSFER_REFERENCE_NO','이체 참조 번호 (정산 도메인)','Transfer Reference Number (Settlement Domain)','VARCHAR(50)','Y','','','출금 내역 대사(7-4 A)에 쓴다.'),
  ]),
  ('출금 계좌', [
-  cd('BANK_CD','출금 계좌 은행 코드','Withdrawal Account Bank Code','Y','회원 환불 계좌에서 복사. `CMM_CODE` 은행 그룹 재사용.',ck=''),
+  cd('BANK_CD','출금 계좌 은행 코드','Withdrawal Account Bank Code','Y','회원 환불 계좌에서 복사. `SYS_CODE` 은행 그룹 재사용.',ck=''),
   ('ACCOUNT_NUMBER_ENC','출금 계좌번호 암호문','Withdrawal Account Number Ciphertext','VARBINARY(59)','Y','','','파기 대상 (8-3 B).'),
   ('MASKED_ACCOUNT_NUMBER_VAL','마스킹 출금 계좌번호','Masked Withdrawal Account Number','VARCHAR(30)','Y','','','파기 대상.'),
   ('ACCOUNT_HOLDER_NM','출금 계좌 예금주 이름','Withdrawal Account Holder Name','VARCHAR(50)','Y','','','평문 + 저장 암호화. 파기 대상.'),
@@ -697,7 +697,7 @@ table(t='PAY_CHARGEBACK', ko='차지백 사건', en='Chargeback Case',
    '파기 때 파일을 지운 항목만 경로·원본 파일명을 NULL로 바꾸고 파기 일시를 채운다. 파기 일시가 빈 항목이 재시도 대상 (PYC-98 A). 소명 자료 파일 테이블(PYC-5 A)을 합쳤다.'),
  ]),
  ('담당', [
-  fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','ADM_USER','Y','','PK 이름은 관리자 도메인에서 확정.'),
+  fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','SYS_ADMIN_USER','Y','','PK 이름은 관리자 도메인에서 확정.'),
   ('MEMO_CN','처리 메모','Handling Memo','VARCHAR(1334)','Y','','',''),
  ]),
  ],
@@ -741,7 +741,7 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
  ('코드 대응', [
   cd('PG_CODE_GROUP_CD','대응 코드 그룹 코드','Mapped Code Group Code','Y','코드 대응 행만 NOT NULL. 값 `PAYMENT_FAILURE_REASON`이 22자라 `VARCHAR(30)` (DDL 적재 검증에서 발견, PYC-192 A).', n=30),
   ('PG_CODE_VAL','PG 쪽 코드 값','PG-Side Code Value','VARCHAR(20)','Y','','','코드 대응 행만 NOT NULL.'),
-  ('STANDARD_CODE_VAL','표준 코드 값','Standard Code Value','VARCHAR(30)','Y','','','코드 대응 행만 NOT NULL. 그룹에 맞는 `CMM_CODE` 값.'),
+  ('STANDARD_CODE_VAL','표준 코드 값','Standard Code Value','VARCHAR(30)','Y','','','코드 대응 행만 NOT NULL. 그룹에 맞는 `SYS_CODE` 값.'),
   ('OUTBOUND_USE_YN','보낼 때 쓰는 값 여부','Outbound Use Flag',YN,'Y','','CK (Y/N)','코드 대응 행만 NOT NULL(등록할 때 채움). 같은 (PG, 그룹, 표준 코드)에서 하나만 Y.'),
  ]),
  ('메모', [
@@ -846,7 +846,7 @@ table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
   ('LAST_FAILURE_CODE_VAL','마지막 실패 코드','Last Failure Code','VARCHAR(100)','Y','','','PG 오류 코드, 없으면 내부 코드(예: `TIMEOUT`, `LOCK_WAIT`) (PYC-131 A).'),
   ('REVIEW_REQUIRED_AT','운영 검토 진입 일시','Review Required At',TS,'Y','','','처음 운영 검토 필요가 될 때 채우고, 재처리 뒤 다시 들어와도 바꾸지 않는다 (PYC-130 A).'),
   ('REVIEW_RESOLVED_AT','운영 검토 완료 일시','Review Resolved At',TS,'Y','','','관리자가 재처리를 지시하거나 종결한 때. 다시 운영 검토 필요가 되면 비운다 (PYC-130 A).'),
-  fk('REVIEW_RESOLVER_ADMIN_USER_ID','운영 검토 처리 관리자 식별 번호','Review Resolver Administrator Identifier','ADM_USER','Y','','완료 일시와 함께 채운다. 처리 내용은 관리자 작업 로그에 남긴다 (PYC-130 A).'),
+  fk('REVIEW_RESOLVER_ADMIN_USER_ID','운영 검토 처리 관리자 식별 번호','Review Resolver Administrator Identifier','SYS_ADMIN_USER','Y','','완료 일시와 함께 채운다. 처리 내용은 관리자 작업 로그에 남긴다 (PYC-130 A).'),
  ]),
  ('PG 이벤트 원천', [
   ('PG_EVENT_ID_VAL','PG 이벤트 ID','PG Event Identifier','VARCHAR(200)','Y','','','PG가 준 원래 값. 중복 방지 키가 해시여도 PG 문의에 이 값을 쓴다. 주지 않으면 NULL (PYC-132 A). 토스 결제 상태 변경 웹훅은 본문에 이벤트 ID가 없어 늘 NULL이고, 헤더의 발송 식별자(`transmission-id`)는 이 컬럼에 넣지 않는다 (PYC-176 A).'),
@@ -923,7 +923,7 @@ table(t='PAY_RECONCILIATION_MISMATCH', ko='대사 불일치', en='Reconciliation
   cd('MISMATCH_RESOLUTION_STATUS_CD','불일치 해결 상태 코드','Mismatch Resolution Status Code'),
   cd('MISMATCH_RESOLUTION_METHOD_CD','불일치 해결 방법 코드','Mismatch Resolution Method Code','Y','',30),
   ('RESOLVED_AT','해결 일시','Resolved At',TS,'Y','','',''),
-  fk('RESOLVER_ADMIN_USER_ID','해결 관리자 식별 번호','Resolver Administrator Identifier','ADM_USER','Y','','수동 해소만.'),
+  fk('RESOLVER_ADMIN_USER_ID','해결 관리자 식별 번호','Resolver Administrator Identifier','SYS_ADMIN_USER','Y','','수동 해소만.'),
   ('RESOLUTION_MEMO_CN','해결 메모','Resolution Memo','VARCHAR(667)','Y','','',''),
  ]),
  ('대상', [
@@ -983,7 +983,7 @@ table(t='PAY_PG_INCIDENT', ko='PG 장애 기록', en='PG Incident Record',
    '감지 당시 값의 스냅샷: 집계 구간, 지표, 표본 수, 관측값, 당시 기준값. 예: 20:10~20:15 카드 승인 100건 중 실패 40건, 관측 40%, 기준 20%. 기준값이 바뀌거나 5분 집계(3년)가 지워져도 판단 근거가 남는다. PG 공지·수동은 정량 근거가 없으면 NULL (PYC-117 A).'),
   ('INCIDENT_ACTION_CD','장애 조치 코드','Incident Action Code','VARCHAR(20)','N',"'PENDING'",'CK (값 목록)',
    '대표 조치. 등록할 때 결정 전, 조치하지 않기로 하면 조치 없음. 여러 조치(전환 + 숨김, 원복)의 실행자·시각·설정값은 관리자 작업 로그에서 본다 (PYC-118 B, 7-5 A).'),
-  fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','ADM_USER','Y',''),
+  fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','SYS_ADMIN_USER','Y',''),
  ]),
  ('사후 보고', [
   ('PG_INCIDENT_NO','PG 장애 접수 번호','PG-Side Incident Number','VARCHAR(100)','Y','','','PG가 부여한 장애 번호. PG 장애 보고서를 같은 사건에 잇는다. 내부 감지나 번호 없는 공지면 NULL (PYC-120 B).'),
@@ -1230,7 +1230,7 @@ PG_SOURCED = {(t, c) for t, cs in [
 CONFIRM = [
  ('테이블 이름', '18개 모두 후보. 주문 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('PG·카드사 코드의 외부 업체 마스터 FK', 'PG 업체 코드(`PG_CD`)와 카드사 코드에 `SYS` 외부 업체 마스터 FK를 걸지 (2-6 A, PYC-1 B에서 넘김).', '`PG_CD` 전체'),
- ('외부 적립 행사 코드 값 목록', '우리 부담 외부 적립 행사 코드를 `CMM_CODE`에 둘지, 10-4 B 프로모션 마스터를 가리킬지 (10-3 B).', '`MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD`'),
+ ('외부 적립 행사 코드 값 목록', '우리 부담 외부 적립 행사 코드를 `SYS_CODE`에 둘지, 10-4 B 프로모션 마스터를 가리킬지 (10-3 B).', '`MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD`'),
  ('세무·법무·계약 PG', '공급 시기와 작성일자, 수정 사유 목록, 국세 증빙 기산일, 카드성 예치금 출금 제한, 고객 사유 지연, 개인사업자 번호, 간편결제사·통신사·인증 방식 목록.', '빨간 표시 컬럼'),
  ('간편결제 포인트의 현금영수증 대상 여부', '토스는 적립 포인트·쿠폰을 `easyPay.discountAmount`로 나눠 주어 현금성 금액에 섞이지 않는다(PYC-176 A, 계약 PG가 바뀌면 다시 확인). 남은 것은 적립 포인트가 현금영수증 대상인지(세무)다. 대상이면 포인트로 낸 금액 컬럼을 더한다 (PYC-65 B).', '`EASY_PAY_INNER_CASH_AMT`'),
  ('카드 승인번호 수신 여부', '간편결제 앱에서 고른 카드에서도 PG가 카드 승인번호를 주는지. 주지 않으면 카드 정보 CHECK에서 승인번호를 뺀다 (PYC-62 A).', '`CARD_APPROVAL_NO`'),

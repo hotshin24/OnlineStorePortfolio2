@@ -1,0 +1,44 @@
+---
+title: 운영 기반 묶음 · 관리자 (SYS_ADMIN_) 관계 요약
+---
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/adm/erd_adm.py (2026-12-06). 컬럼 없이 테이블과 관계만 그렸다. 관리자 1차 테이블 8개(이름 후보). 다른 도메인 상자는 담당 범위·권한 변경 이력이 가리키는 창고·브랜드다. 6개 도메인과 WMS가 SYS_ADMIN_USER를 가리키는 관리자 FK는 그리지 않았다.
+%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)
+erDiagram
+    %% ---- 관리자 계정
+    SYS_ADMIN_USER["SYS_ADMIN_USER 관리자 계정"] {
+    }
+    SYS_ADMIN_SESSION["SYS_ADMIN_SESSION 관리자 로그인 세션"] {
+    }
+    %% ---- 역할·권한
+    SYS_ADMIN_ROLE["SYS_ADMIN_ROLE 관리자 역할"] {
+    }
+    SYS_ADMIN_PERMISSION["SYS_ADMIN_PERMISSION 관리자 권한"] {
+    }
+    SYS_ADMIN_ROLE_PERMISSION["SYS_ADMIN_ROLE_PERMISSION 관리자 역할별 권한"] {
+    }
+    SYS_ADMIN_USER_ROLE["SYS_ADMIN_USER_ROLE 관리자별 역할 부여"] {
+    }
+    SYS_ADMIN_USER_SCOPE["SYS_ADMIN_USER_SCOPE 관리자별 담당 범위"] {
+    }
+    %% ---- 권한 변경 기록
+    SYS_ADMIN_PERMISSION_CHANGE_HIST["SYS_ADMIN_PERMISSION_CHANGE_HIST 관리자 권한 변경 이력"] {
+    }
+    %% ---- 다른 도메인
+    PRD_BRAND["PRD_BRAND (상품 도메인)"] {
+    }
+    SCM_WAREHOUSE["SCM_WAREHOUSE (공급·정산 묶음)"] {
+    }
+    %% ---- 관계
+    SYS_ADMIN_ROLE ||--o{ SYS_ADMIN_ROLE_PERMISSION : "ROLE_ID"
+    SYS_ADMIN_PERMISSION ||--o{ SYS_ADMIN_ROLE_PERMISSION : "PERMISSION_ID"
+    SYS_ADMIN_USER ||--o{ SYS_ADMIN_USER_ROLE : "ADMIN_USER_ID, GRANTED_BY_ADMIN_USER_ID, REVOKED_BY_ADMIN_USER_ID"
+    SYS_ADMIN_ROLE ||--o{ SYS_ADMIN_USER_ROLE : "ROLE_ID"
+    SYS_ADMIN_USER ||--o{ SYS_ADMIN_USER_SCOPE : "ADMIN_USER_ID, GRANTED_BY_ADMIN_USER_ID, REVOKED_BY_ADMIN_USER_ID"
+    SCM_WAREHOUSE |o--o{ SYS_ADMIN_USER_SCOPE : "WAREHOUSE_ID"
+    PRD_BRAND |o--o{ SYS_ADMIN_USER_SCOPE : "BRAND_ID"
+    SYS_ADMIN_USER ||--o{ SYS_ADMIN_SESSION : "ADMIN_USER_ID"
+    SYS_ADMIN_USER |o--o{ SYS_ADMIN_PERMISSION_CHANGE_HIST : "TARGET_ADMIN_USER_ID, PROCESSED_BY_ADMIN_USER_ID"
+    SYS_ADMIN_ROLE |o--o{ SYS_ADMIN_PERMISSION_CHANGE_HIST : "ROLE_ID"
+    SYS_ADMIN_PERMISSION |o--o{ SYS_ADMIN_PERMISSION_CHANGE_HIST : "PERMISSION_ID"
+    SCM_WAREHOUSE |o--o{ SYS_ADMIN_PERMISSION_CHANGE_HIST : "WAREHOUSE_ID"
+    PRD_BRAND |o--o{ SYS_ADMIN_PERMISSION_CHANGE_HIST : "BRAND_ID"

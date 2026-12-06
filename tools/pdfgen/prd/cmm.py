@@ -1,4 +1,4 @@
-# 상품 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_prd.json을 만든다.
+# 상품 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_prd.json을 만든다.
 # 사용: python3 cmm.py <출력.html> <회원 code_ids.json>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -145,8 +145,8 @@ CONFIRM = [
  ('세탁 기호 목록', 'KS K ISO 3758 기호 전체와 대조해 확정해야 한다.'),
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
-body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-323, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+body = ('<h1>공통코드 (SYS_CODE) — 상품 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-323, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -154,7 +154,7 @@ body = ('<h1>공통코드 (CMM_CODE) — 상품 도메인 코드 (제안)</h1>'
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
 # 1. 그룹
-body += '<h2 class="g t">1. 상품 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 상품 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원 도메인 코드(그룹 1001~{MG}, 값 100001~{MC})를 넣은 뒤, 상품 도메인 마이그레이션(V4 가정)이 DB 재시작 뒤 새 캐시 블록(CACHE 20)에서 번호를 받는다고 가정했다.<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
@@ -173,7 +173,7 @@ for gname in SIZE_REUSE:
     body += f'<tr class="cf"><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{gname}</td><td>사이즈 체계 <code>{gname}</code>인 분류의 <code>PRD_SKU.SIZE_CD</code>, <code>PRD_STYLE_COLOR.FITTING_SIZE_CD</code>, <code>PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON</code>의 사이즈 키</td><td>소유 도메인 <code>CMM</code>, 그룹 이름에서 “평소” 삭제 (PC-14 A). 값을 넓히고(상의·하의 XXS·3XL, 허리 41~44인치, 신발 210·215·305·310mm) “회원 선택 가능 여부” 속성(상의·하의 ATTR1, 허리·신발 ATTR2)으로 회원 화면 노출을 구분 (R-7 C). 2026-11-24 회원 공통코드 문서에 반영</td>{CKS}</tr>'
 body += '</table></div>'
 # 3. 값
-body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">3. 코드 값 (SYS_CODE 행)</h2>'
 for gc, ko, en, cols, ck, attrs, vals in G:
     nA = len(attrs); w = 37 - 8 * nA
     if gc in FSTART:
@@ -188,7 +188,7 @@ for gc, ko, en, cols, ck, attrs, vals in G:
         body += (f'<tr{cf}><td class="n">{CODEID[(gc, cd)]}</td><td class="n">{GID[gc]}</td><td class="p">{pn(cd)}</td><td>{ln(k, e)}</td><td>{il(d)}</td>'
                  + ''.join(f'<td class="p">{pn(a)}</td>' for a in av) + f'<td class="n">{vi}</td><td class="n">Y</td>{CKS}</tr>')
     body += '</table></div>'
-open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 상품 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 상품 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 ids = {gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals}} for gc, ko, en, cols, ck, attrs, vals in G if gc not in FSTART}
 for gname, _ in REUSED: ids[gname] = MBR_IDS[gname]
 json.dump({'groups': ids, 'col_group': {col: (REUSE.get(col) or GROUP_NAME.get(col, col[:-3])) for col in CODES}},

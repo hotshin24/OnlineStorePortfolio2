@@ -1,7 +1,7 @@
 # 01. ERD 개요
 
 > 기준일: 2026-11-21. 선행 결정 1~17번과 공통 결정을 반영했다.
-> 테이블 이름은 `SYS_RESERVED_KEY`, `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`, `CMM_CODE_GROUP`, `CMM_CODE`를 제외하고 모두 **후보**다. 각 도메인 결정 단계에서 확정한다.
+> 테이블 이름은 `SYS_RESERVED_KEY`, `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`, `SYS_CODE_GROUP`, `SYS_CODE`를 제외하고 모두 **후보**다. 각 도메인 결정 단계에서 확정한다.
 > 컬럼 단위 정의와 도메인별 상세 ERD는 도메인 결정 후 작성한다.
 
 ## 1. 도메인 관계도
@@ -100,12 +100,12 @@ erDiagram
 
 ```mermaid
 erDiagram
-    ADM_USER ||--o{ ADM_USER_ROLE : ""
-    ADM_ROLE ||--o{ ADM_USER_ROLE : ""
-    ADM_ROLE ||--o{ ADM_ROLE_PERMISSION : ""
-    ADM_PERMISSION ||--o{ ADM_ROLE_PERMISSION : ""
-    ADM_USER ||--o{ ADM_USER_SCOPE : "담당 창고·협력사"
-    ADM_USER ||--o{ ADM_PERMISSION_CHANGE_HIST : "부여·변경·말소 (3년 이상)"
+    SYS_ADMIN_USER ||--o{ SYS_ADMIN_USER_ROLE : ""
+    SYS_ADMIN_ROLE ||--o{ SYS_ADMIN_USER_ROLE : ""
+    SYS_ADMIN_ROLE ||--o{ SYS_ADMIN_ROLE_PERMISSION : ""
+    SYS_ADMIN_PERMISSION ||--o{ SYS_ADMIN_ROLE_PERMISSION : ""
+    SYS_ADMIN_USER ||--o{ SYS_ADMIN_USER_SCOPE : "담당 창고·협력사"
+    SYS_ADMIN_USER ||--o{ SYS_ADMIN_PERMISSION_CHANGE_HIST : "부여·변경·말소 (3년 이상)"
 ```
 
 - 회원 테이블과 분리하고, 외부 사용자 계정은 두지 않는다.

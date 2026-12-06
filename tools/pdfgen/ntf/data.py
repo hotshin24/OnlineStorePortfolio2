@@ -25,7 +25,7 @@ def table(**kw):
 _FIN = "('DELIVERED', 'FAILED', 'SUPPRESSED', 'CANCELED')"
 
 # =========================================================== 1. 알림 발송
-table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
+table(t='SYS_NOTIFICATION_SEND', ko='알림 발송', en='Notification Send',
  desc='알림 한 건을 한 채널로 한 번 보내는 시도마다 1행 (NT-1 A). 알림톡이 실패해 문자로 바꿔 보내면 같은 발송 키의 새 행(시도 순번 +1)이 원래 행을 가리킨다 (NT-6 A). '
       '업무 트랜잭션이 대기 행을 INSERT하면 앱 발송 배치가 잡아 업체를 호출하고 결과로 UPDATE한다. 이 행이 대기열이고 이력이다 (NT-2 A, 선행 9·11-1 C). '
       '선행 13-4 A의 채널 통합 발송 이력이고, 월 파티션은 두지 않는다 (NT-3 B: FK·중복 방지 UK를 지키고 보관 기한이 지난 행을 매일 나눠 DELETE). '
@@ -33,7 +33,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
       '예: 주문 1001 계약 서면 — 시도 1 알림톡 실패(카카오톡 미사용) → 시도 2 LMS 10:03:15 도달 → 같은 트랜잭션에서 주문 행 서면 교부 일시·수단 반영.',
  basis='선행 13-3, 13-4 A(NT-3 B 변경), 9, 11-1 C, 5, 6, 8, MY-7 A, NT-1 A~NT-8 A, NT-11 A~NT-16 A, NT-18 A~NT-25 A',
  pk='대리 PK `NOTIFICATION_SEND_ID` `AUTO_INCREMENT` (NT-26 B). 업무 키는 (발송 키, 시도 순번) UK',
- delete='보관 기한 일시가 지난 행을 일 정리 작업 `NTF_PURGE`가 나눠서 DELETE한다. 같은 발송 키의 행이 모두 기한이 지났을 때 함께 지운다(대체 발송 자기 FK, NT-23 A). 결과가 끝나지 않은 행은 지우지 않는다',
+ delete='보관 기한 일시가 지난 행을 일 정리 작업 `SYS_NOTIFICATION_PURGE`가 나눠서 DELETE한다. 같은 발송 키의 행이 모두 기한이 지났을 때 함께 지운다(대체 발송 자기 FK, NT-23 A). 결과가 끝나지 않은 행은 지우지 않는다',
  part='없음 (대체 발송 자기 FK·업체·템플릿 FK와 중복 방지 UK를 지킴, NT-3 B로 선행 13-4 A의 월 파티션을 바꿈, MY-7 A). 1차 거래 알림 하루 약 3만 행',
  keep='결과 확정 일시 + 알림 종류의 보관 개월 (전자상거래법 통지 3종 60개월은 전자상거래법 시행령 6조 1항 2·3호, 의무 통지 4종 60개월은 의무 이행 증빙용 내부 기준, 선물 알림은 선물 받는 사람 정보 파기 때까지, 그 밖 정책값 12개월, NT-23 A, NT-32 A~NT-34 A)',
  cols=[
@@ -49,7 +49,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
      desc='템플릿 행의 알림 종류 사본 (복합 FK로 템플릿과 같음을 DB가 지킴). 발송 키 앞부분과 같다 (NT-4 A, NT-9 A). 회원 + 알림 종류로 마지막 발송 시각을 찾는다 (주문 OC-29 B).'),
   cd('NOTIFICATION_CHANNEL_CD', '알림 채널 코드', 'Notification Channel Code', ck='복합 FK, CK (값 목록)',
      desc='알림톡, SMS, LMS, 이메일, 앱 푸시 (NT-7 A). 템플릿 행의 채널 사본. 업체가 길이로 SMS → LMS로 바꿔 보냈다고 알려 주면 결과 반영 때 채널과 템플릿을 함께 고친다.'),
-  ('NOTIFICATION_TEMPLATE_ID', '알림 템플릿 식별 번호', 'Notification Template Identifier', ID, 'N', '', '복합 FK → `NTF_TEMPLATE`',
+  ('NOTIFICATION_TEMPLATE_ID', '알림 템플릿 식별 번호', 'Notification Template Identifier', ID, 'N', '', '복합 FK → `SYS_NOTIFICATION_TEMPLATE`',
    '보낸 문구의 템플릿 버전 행 (NT-10 A). 복합 FK (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) → 템플릿 UK라 다른 종류·채널의 템플릿을 가리킬 수 없다.'),
  ]),
  ('상태', [
@@ -66,7 +66,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
      desc='발송 직전 판단으로 보내지 않은 이유 (NT-15 A, NT-24 A). 상태가 발송 안 함이면 필수, 아니면 NULL (CHECK). 예: 휴면 사전 안내를 보낼 연락처가 없으면 수신처 없음 → 회원 휴면 안내 일시의 근거 (회원 27-4).'),
   cd('FAILURE_REASON_CD', '알림 발송 실패 사유 코드', 'Notification Failure Reason Code', 'Y', n=30,
      desc='업체 결과 코드를 우리 분류로 바꾼 값 (NT-8 A). 대체 발송·재시도 판단에 쓴다 (NT-20 A): 수신 채널 사용 불가·수신처 없음은 다음 채널, 일시 오류·업체 오류는 같은 채널 재시도. '
-          '상태가 실패면 필수 (CHECK). 재시도 대기 중인 대기 행은 마지막 일시 오류를 남긴다. 업체 코드 → 이 값 대응은 업체마다 공통코드 그룹 `NTF_RESULT_` + 업체 코드의 `ATTR1`(시스템 SY-48 A), 대응 값은 [확인 필요: 알림 업체 계약].'),
+          '상태가 실패면 필수 (CHECK). 재시도 대기 중인 대기 행은 마지막 일시 오류를 남긴다. 업체 코드 → 이 값 대응은 업체마다 공통코드 그룹 `SYS_NOTIFICATION_RESULT_` + 업체 코드의 `ATTR1`(시스템 SY-48 A), 대응 값은 [확인 필요: 알림 업체 계약].'),
  ]),
  ('수신 대상', [
   cd('RECIPIENT_TYPE_CD', '알림 수신 대상 유형 코드', 'Notification Recipient Type Code',
@@ -75,7 +75,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
      desc='회원 대상 행. 탈퇴 확정 뒤에도 법정 통지 증빙으로 남기고 보관 기한에 지운다 (NT-24 A).'),
   fk('ORDER_ID', '주문 식별 번호', 'Order Identifier', 'ORD_ORDER', 'Y', extra='CK (테이블 수준)',
      desc='비회원 주문자·선물 받는 사람 대상 행. 연락처는 주문 사본 암호문에서 읽어 보낸다 (NT-13 A). 주문은 10년 뒤 지우고 발송 행은 최대 5년이라 삭제 순서가 막히지 않는다 (NT-23 A).'),
-  fk('ADMIN_USER_ID', '관리자 식별 번호', 'Administrator User Identifier', 'ADM_USER', 'Y', extra='CK (테이블 수준)',
+  fk('ADMIN_USER_ID', '관리자 식별 번호', 'Administrator User Identifier', 'SYS_ADMIN_USER', 'Y', extra='CK (테이블 수준)',
      desc='관리자 대상 행 (배치 감시, 결제 감시, 최종 실패 알림, 관리자 로그인 인증번호, NT-17 A). FK 제약은 관리자 테이블을 만든 뒤 별도 Flyway 파일 (구현결정 IM-8 A).'),
   ('RECIPIENT_HASH', '알림 수신처 해시', 'Notification Recipient Hash', 'BINARY(32)', 'Y', '', 'CK (테이블 수준)',
    '보낸 휴대폰·이메일·앱 푸시 토큰을 정규화한 HMAC-SHA256 (선행 5, 13-4). 같은 번호로 보낸 건수·간격을 센다. 수신처가 없어 발송 안 함이면 NULL. 탈퇴 확정 때 NULL로 바꾼다 (NT-24 A).'),
@@ -102,7 +102,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
    '업체에 보낸 완성 본문의 SHA-256 (NT-11 A). 다시 만든 본문이 실제 보낸 본문과 같은지 대조한다. 업체를 호출한 행(요청 일시 있음)은 필수 (CHECK).'),
  ]),
  ('대체 발송', [
-  ('FALLBACK_OF_NOTIFICATION_SEND_ID', '대체 원래 발송 식별 번호', 'Fallback of Notification Send Identifier', ID, 'Y', '', 'FK → `NTF_SEND` (자기 참조), CK (테이블 수준)',
+  ('FALLBACK_OF_NOTIFICATION_SEND_ID', '대체 원래 발송 식별 번호', 'Fallback of Notification Send Identifier', ID, 'Y', '', 'FK → `SYS_NOTIFICATION_SEND` (자기 참조), CK (테이블 수준)',
    '이 행이 대신 보내는 원래 시도 (NT-6 A). 시도 순번 1이면 NULL, 2 이상이면 필수 (CHECK). 원래 행이 같은 발송 키이고 시도 순번이 하나 작은지, 자기 자신이 아닌지는 애플리케이션 검사 + 매일 검증(자기 `AUTO_INCREMENT` 컬럼은 CHECK에 못 씀).'),
   yn('VENDOR_AUTO_FALLBACK_YN', '업체 자동 대체 여부', 'Vendor Automatic Fallback Yes or No', 'N',
      'Y면 업체가 알림톡 실패를 확인하고 스스로 문자로 보낸 결과를 받아 우리가 만든 행 (NT-6 A). 업체 자동 대체를 켤지는 [확인 필요: 알림 업체 계약].'),
@@ -136,7 +136,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
      '결과를 업무 행에 돌려줘야 하는 종류면 Y (NT-19 A, 정책명세 부록의 반영 대상). Y면 업무 참조 필수 (CHECK).'),
   ('BUSINESS_APPLIED_AT', '업무 반영 완료 일시', 'Business Applied At', TS, 'Y', '', 'CK (테이블 수준)',
    '결과 확정 트랜잭션에서 업무 행(주문 서면 교부 일시·수단 등)을 함께 UPDATE한 시각 (NT-19 A). 반영 필요가 N이면 NULL (CHECK). '
-   '반영이 실패한 행(결과 확정 + 반영 필요 Y + 이 값 NULL)은 다시 처리 작업 `NTF_APPLY_RETRY`가 반영한다.'),
+   '반영이 실패한 행(결과 확정 + 반영 필요 Y + 이 값 NULL)은 다시 처리 작업 `SYS_NOTIFICATION_APPLY_RETRY`가 반영한다.'),
  ]),
  ('보관', [
   ('RETAIN_UNTIL_AT', '보관 기한 일시', 'Retain Until At', TS, 'Y', '', 'CK (테이블 수준)',
@@ -144,21 +144,21 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
    '예외: 선물 알림 `ORD_GIFT_NOTICE`는 결과가 확정돼도 NULL로 두고, 주문 쪽 선물 받는 사람 정보 파기 트랜잭션이 그 주문 선물 알림 행의 보관 기한을 지금으로 고친다 (개인정보 보호법 시행령 15조의2 4항, NT-33 A, 주문 넘김). 일 정리 작업이 이 시각이 지난 행을 지운다.'),
  ]),
  ],
- idx=['UK `UK_NTF_SEND_SEND_KEY_VAL_SEND_ATTEMPT_SN` (`SEND_KEY_VAL`, `SEND_ATTEMPT_SN`) (중복 발송 방지, NT-4 A)',
-      'UK `UK_NTF_SEND_EXTERNAL_VENDOR_ID_VENDOR_REQUEST_NO` (`EXTERNAL_VENDOR_ID`, `VENDOR_REQUEST_NO`) (업체 요청 번호, 결과 수신, NT-8 A·NT-18 A)',
-      'FK `FK_NTF_SEND_NOTIFICATION_TEMPLATE_ID` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) → `NTF_TEMPLATE` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) (복합 FK, 같은 종류·채널의 템플릿만, NT-10 A)',
-      'IX `IX_NTF_SEND_NOTIFICATION_TEMPLATE_ID` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) (FK)',
-      'IX `IX_NTF_SEND_STATUS_PRIORITY_SCHEDULED_SEND_AT` (`NOTIFICATION_SEND_STATUS_CD`, `SEND_PRIORITY_NO`, `SCHEDULED_SEND_AT`) (발송 배치가 잡을 대기 행, NT-21 A·NT-22 A)',
-      'IX `IX_NTF_SEND_STATUS_LOCK_EXPIRES_AT` (`NOTIFICATION_SEND_STATUS_CD`, `LOCK_EXPIRES_AT`) (멈춘 발송 중 행, NT-22 A)',
-      'IX `IX_NTF_SEND_STATUS_SENT_AT` (`NOTIFICATION_SEND_STATUS_CD`, `SENT_AT`) (결과가 오지 않은 접수 행 조회, NT-18 A)',
-      'IX `IX_NTF_SEND_APPLY_PENDING` (`BUSINESS_APPLY_REQUIRED_YN`, `BUSINESS_APPLIED_AT`, `RESULT_AT`) (업무 반영 다시 처리, NT-19 A)',
-      'IX `IX_NTF_SEND_BUSINESS_REF` (`BUSINESS_REF_TYPE_CD`, `BUSINESS_REF_ID`) (업무 행의 발송 조회, NT-25 A)',
-      'IX `IX_NTF_SEND_MEMBER_ID_TYPE_CREATED_AT` (`MEMBER_ID`, `NOTIFICATION_TYPE_CD`, `CREATED_AT`) (FK, 회원별 알림 종류 마지막 발송, 주문 OC-29 B)',
-      'IX `IX_NTF_SEND_ORDER_ID` (`ORDER_ID`, FK)',
-      'IX `IX_NTF_SEND_ADMIN_USER_ID` (`ADMIN_USER_ID`, FK)',
-      'IX `IX_NTF_SEND_FALLBACK_OF_NOTIFICATION_SEND_ID` (`FALLBACK_OF_NOTIFICATION_SEND_ID`, FK)',
-      'IX `IX_NTF_SEND_RECIPIENT_HASH_CREATED_AT` (`RECIPIENT_HASH`, `CREATED_AT`) (수신처별 발송 수·간격)',
-      'IX `IX_NTF_SEND_RETAIN_UNTIL_AT` (`RETAIN_UNTIL_AT`) (보관 기한 정리, NT-23 A)'],
+ idx=['UK `UK_SYS_NOTIFICATION_SEND_SEND_KEY_VAL_SEND_ATTEMPT_SN` (`SEND_KEY_VAL`, `SEND_ATTEMPT_SN`) (중복 발송 방지, NT-4 A)',
+      'UK `UK_SYS_NOTIFICATION_SEND_EXTERNAL_VENDOR_ID_VENDOR_REQUEST_NO` (`EXTERNAL_VENDOR_ID`, `VENDOR_REQUEST_NO`) (업체 요청 번호, 결과 수신, NT-8 A·NT-18 A)',
+      'FK `FK_SYS_NOTIFICATION_SEND_NOTIFICATION_TEMPLATE_ID` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) → `SYS_NOTIFICATION_TEMPLATE` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) (복합 FK, 같은 종류·채널의 템플릿만, NT-10 A)',
+      'IX `IX_SYS_NOTIFICATION_SEND_NOTIFICATION_TEMPLATE_ID` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) (FK)',
+      'IX `IX_SYS_NOTIFICATION_SEND_STATUS_PRIORITY_SCHEDULED_SEND_AT` (`NOTIFICATION_SEND_STATUS_CD`, `SEND_PRIORITY_NO`, `SCHEDULED_SEND_AT`) (발송 배치가 잡을 대기 행, NT-21 A·NT-22 A)',
+      'IX `IX_SYS_NOTIFICATION_SEND_STATUS_LOCK_EXPIRES_AT` (`NOTIFICATION_SEND_STATUS_CD`, `LOCK_EXPIRES_AT`) (멈춘 발송 중 행, NT-22 A)',
+      'IX `IX_SYS_NOTIFICATION_SEND_STATUS_SENT_AT` (`NOTIFICATION_SEND_STATUS_CD`, `SENT_AT`) (결과가 오지 않은 접수 행 조회, NT-18 A)',
+      'IX `IX_SYS_NOTIFICATION_SEND_APPLY_PENDING` (`BUSINESS_APPLY_REQUIRED_YN`, `BUSINESS_APPLIED_AT`, `RESULT_AT`) (업무 반영 다시 처리, NT-19 A)',
+      'IX `IX_SYS_NOTIFICATION_SEND_BUSINESS_REF` (`BUSINESS_REF_TYPE_CD`, `BUSINESS_REF_ID`) (업무 행의 발송 조회, NT-25 A)',
+      'IX `IX_SYS_NOTIFICATION_SEND_MEMBER_ID_TYPE_CREATED_AT` (`MEMBER_ID`, `NOTIFICATION_TYPE_CD`, `CREATED_AT`) (FK, 회원별 알림 종류 마지막 발송, 주문 OC-29 B)',
+      'IX `IX_SYS_NOTIFICATION_SEND_ORDER_ID` (`ORDER_ID`, FK)',
+      'IX `IX_SYS_NOTIFICATION_SEND_ADMIN_USER_ID` (`ADMIN_USER_ID`, FK)',
+      'IX `IX_SYS_NOTIFICATION_SEND_FALLBACK_OF_NOTIFICATION_SEND_ID` (`FALLBACK_OF_NOTIFICATION_SEND_ID`, FK)',
+      'IX `IX_SYS_NOTIFICATION_SEND_RECIPIENT_HASH_CREATED_AT` (`RECIPIENT_HASH`, `CREATED_AT`) (수신처별 발송 수·간격)',
+      'IX `IX_SYS_NOTIFICATION_SEND_RETAIN_UNTIL_AT` (`RETAIN_UNTIL_AT`) (보관 기한 정리, NT-23 A)'],
  check=['`NOTIFICATION_SEND_STATUS_CD IN (\'PENDING\', \'SENDING\')`이면 `RESULT_AT IS NULL`, `IN ' + _FIN + '`이면 `RESULT_AT IS NOT NULL`, '
         '`\'ACCEPTED\'`이면 채널이 이메일·앱 푸시일 때만 `RESULT_AT IS NOT NULL` (도달 결과가 오는 채널은 NULL, NT-5 A)',
         '`NOTIFICATION_SEND_STATUS_CD = \'DELIVERED\'`이면 `NOTIFICATION_CHANNEL_CD IN (\'ALIMTALK\', \'SMS\', \'LMS\')` (NT-5 A)',
@@ -177,7 +177,7 @@ table(t='NTF_SEND', ko='알림 발송', en='Notification Send',
         '`RESULT_AT IS NULL`이면 `RETAIN_UNTIL_AT IS NULL`, `RESULT_AT IS NOT NULL AND NOTIFICATION_TYPE_CD <> \'ORD_GIFT_NOTICE\'`이면 `RETAIN_UNTIL_AT IS NOT NULL` (NT-23 A, NT-33 A: 선물 알림은 결과 확정 뒤에도 NULL 허용)'])
 
 # =========================================================== 2. 알림 템플릿
-table(t='NTF_TEMPLATE', ko='알림 템플릿', en='Notification Template',
+table(t='SYS_NOTIFICATION_TEMPLATE', ko='알림 템플릿', en='Notification Template',
  desc='알림 종류 × 채널의 문구 한 버전마다 1행 (NT-9 A, NT-10 A). 문구를 고치면 새 버전 행을 만들고, 카카오 알림톡은 업체 검수 승인 뒤에만 사용 시작한다. '
       '지금 쓰는 행은 (알림 종류, 채널)마다 하나 (함수 UK). 발송 행이 템플릿 행을 FK로 가리켜 "그때 어떤 문구로 보냈나"가 행 ID로 남는다 (전자상거래법 13조 2항, 15조 2항 통지 증빙). '
       '알림 종류 자체(광고성, 대체 순서, 수신 설정 주제, 우선순위, 보관 개월)는 공통코드 그룹 `NOTIFICATION_TYPE` ATTR에 둔다 (NT-9 A). '
@@ -230,19 +230,19 @@ table(t='NTF_TEMPLATE', ko='알림 템플릿', en='Notification Template',
  ('관리', [
   ('CHANGE_REASON_CN', '템플릿 변경 사유', 'Template Change Reason Content', 'VARCHAR(500)', 'Y', '', '',
    '새 버전을 만든 이유. 예: 청약 철회 기한 문장 추가.'),
-  fk('WRITTEN_BY_ADMIN_USER_ID', '템플릿 작성 관리자 식별 번호', 'Template Written By Administrator Identifier', 'ADM_USER', 'Y',
+  fk('WRITTEN_BY_ADMIN_USER_ID', '템플릿 작성 관리자 식별 번호', 'Template Written By Administrator Identifier', 'SYS_ADMIN_USER', 'Y',
      desc='문구를 작성한 관리자. 시드 행은 NULL. FK 제약은 관리자 테이블 뒤 별도 Flyway (IM-8 A).'),
-  fk('APPROVED_BY_ADMIN_USER_ID', '템플릿 승인 관리자 식별 번호', 'Template Approved By Administrator Identifier', 'ADM_USER', 'Y',
+  fk('APPROVED_BY_ADMIN_USER_ID', '템플릿 승인 관리자 식별 번호', 'Template Approved By Administrator Identifier', 'SYS_ADMIN_USER', 'Y',
      desc='내부 승인한 관리자 (알림톡은 카카오 승인 결과를 확인한 관리자). 시드 행은 NULL.'),
  ]),
  ],
- idx=['UK `UK_NTF_TEMPLATE_TYPE_CHANNEL_VERSION_NO` (`NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`, `TEMPLATE_VERSION_NO`) (버전, NT-10 A)',
-      'UK `UK_NTF_TEMPLATE_ID_TYPE_CHANNEL` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) (발송 복합 FK 대상, NT-10 A)',
-      'UK `UK_NTF_TEMPLATE_CURRENT` ((CASE WHEN `USE_START_AT` IS NOT NULL AND `USE_END_AT` IS NULL THEN `NOTIFICATION_TYPE_CD` END), '
+ idx=['UK `UK_SYS_NOTIFICATION_TEMPLATE_TYPE_CHANNEL_VERSION_NO` (`NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`, `TEMPLATE_VERSION_NO`) (버전, NT-10 A)',
+      'UK `UK_SYS_NOTIFICATION_TEMPLATE_ID_TYPE_CHANNEL` (`NOTIFICATION_TEMPLATE_ID`, `NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`) (발송 복합 FK 대상, NT-10 A)',
+      'UK `UK_SYS_NOTIFICATION_TEMPLATE_CURRENT` ((CASE WHEN `USE_START_AT` IS NOT NULL AND `USE_END_AT` IS NULL THEN `NOTIFICATION_TYPE_CD` END), '
       '(CASE WHEN `USE_START_AT` IS NOT NULL AND `USE_END_AT` IS NULL THEN `NOTIFICATION_CHANNEL_CD` END)) (함수 UK, 지금 쓰는 행은 종류·채널마다 1개, NT-10 A)',
-      'IX `IX_NTF_TEMPLATE_EXTERNAL_VENDOR_ID` (`EXTERNAL_VENDOR_ID`, FK)',
-      'IX `IX_NTF_TEMPLATE_WRITTEN_BY_ADMIN_USER_ID` (`WRITTEN_BY_ADMIN_USER_ID`, FK)',
-      'IX `IX_NTF_TEMPLATE_APPROVED_BY_ADMIN_USER_ID` (`APPROVED_BY_ADMIN_USER_ID`, FK)'],
+      'IX `IX_SYS_NOTIFICATION_TEMPLATE_EXTERNAL_VENDOR_ID` (`EXTERNAL_VENDOR_ID`, FK)',
+      'IX `IX_SYS_NOTIFICATION_TEMPLATE_WRITTEN_BY_ADMIN_USER_ID` (`WRITTEN_BY_ADMIN_USER_ID`, FK)',
+      'IX `IX_SYS_NOTIFICATION_TEMPLATE_APPROVED_BY_ADMIN_USER_ID` (`APPROVED_BY_ADMIN_USER_ID`, FK)'],
  check=['`TEMPLATE_APPROVAL_STATUS_CD = \'APPROVED\'`이면 `APPROVED_AT IS NOT NULL`, 아니면 `APPROVED_AT IS NULL` (NT-10 A)',
         '`TEMPLATE_APPROVAL_STATUS_CD = \'REJECTED\'`이면 `REJECT_REASON_CN IS NOT NULL` (NT-10 A)',
         '`USE_START_AT IS NOT NULL`이면 `TEMPLATE_APPROVAL_STATUS_CD = \'APPROVED\'` (NT-10 A)',
@@ -250,8 +250,8 @@ table(t='NTF_TEMPLATE', ko='알림 템플릿', en='Notification Template',
         '`EXTERNAL_VENDOR_ID`와 `VENDOR_TEMPLATE_CD`는 함께 NULL / NOT NULL, `NOTIFICATION_CHANNEL_CD = \'ALIMTALK\' AND TEMPLATE_APPROVAL_STATUS_CD = \'APPROVED\'`이면 `VENDOR_TEMPLATE_CD IS NOT NULL` (NT-10 A)'])
 
 TABLE_GROUPS = [
- ('알림 발송', ['NTF_SEND']),
- ('알림 템플릿', ['NTF_TEMPLATE']),
+ ('알림 발송', ['SYS_NOTIFICATION_SEND']),
+ ('알림 템플릿', ['SYS_NOTIFICATION_TEMPLATE']),
 ]
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
@@ -277,10 +277,10 @@ TYPES = [
   '`PAY_REFUND_ACCOUNT_REQUEST:{환불 요청 ID}:{요청 차수}`', '결제 4-4 A'),
  ('PAY_MONITOR_ALERT', '결제 감시 관리자 알림', 'Payment Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', '', '',
   '`PAY_MONITOR_ALERT:{감시 항목}:{5분 구간 시작 YYYYMMDDHHMI}:{관리자 ID}`', '결제 7-6 B, NT-17 A'),
- ('BAT_MONITOR_ALERT', '배치 감시 알림', 'Batch Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'BAT_JOB', '',
-  '`BAT_MONITOR_ALERT:{작업 ID}:{사유}:{알림 일시 YYYYMMDDHHMI}:{관리자 ID}`', '배치 BT-16 A, NT-17 A'),
- ('NTF_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'NTF_SEND', '',
-  '`NTF_FINAL_FAILURE_ALERT:{마지막 발송 ID}:{관리자 ID}[:DEADLINE]` (기한 임박 알림은 `:DEADLINE`, NT-36 A)', 'NT-20 A, 주문 OC-118 A, NT-36 A'),
+ ('SYS_BATCH_MONITOR_ALERT', '배치 감시 알림', 'Batch Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'SYS_BATCH_JOB', '',
+  '`SYS_BATCH_MONITOR_ALERT:{작업 ID}:{사유}:{알림 일시 YYYYMMDDHHMI}:{관리자 ID}`', '배치 BT-16 A, NT-17 A'),
+ ('SYS_NOTIFICATION_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'SYS_NOTIFICATION_SEND', '',
+  '`SYS_NOTIFICATION_FINAL_FAILURE_ALERT:{마지막 발송 ID}:{관리자 ID}[:DEADLINE]` (기한 임박 알림은 `:DEADLINE`, NT-36 A)', 'NT-20 A, 주문 OC-118 A, NT-36 A'),
  ('SYS_VERIFICATION_CODE', '인증번호 문자', 'Verification Code Message', '1차', 'N', (_S, _E), '', 1, None, '회원·주문자·관리자', 'SYS_VERIFICATION_CODE', '',
   '`SYS_VERIFICATION_CODE:{인증번호 ID}`', 'SYS SY-16 A, SY-47 A(대기열 없이 요청이 바로 호출), SY-49 A(이메일 채널), 관리자 AD-16, NT-17 A'),
  ('MBR_AD_CONSENT_RESULT', '광고 수신 동의·철회 처리 결과 통지', 'Advertising Consent Result Notice', '1차', 'N', (_AT, _L, _E), '', 4, 'INT', '회원', 'MBR_CONSENT',
@@ -385,7 +385,7 @@ CODES = {
    ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, t, t, '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
-    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'BAT_JOB', 'NTF_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM']]),
+    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM']]),
  'TEMPLATE_APPROVAL_STATUS_CD': vals(
    ('DRAFT', '작성 중', 'Draft', '문구 작성 중. 발송에 쓸 수 없음'),
    ('IN_REVIEW', '검수 중', 'In Review', '카카오 검수 또는 내부 승인 대기'),
@@ -415,8 +415,8 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
 
 CONFIRM = [
- ('테이블 이름', '2개 모두 후보 (`NTF_SEND`, `NTF_TEMPLATE`, NT-26 B). 선행 13-4·ERD 개요의 후보 이름 `NTF_SEND_HIST`를 바꿨다. 다른 도메인은 발송 ID를 값으로만 가리킨다.', '테이블 2개'),
- ('알림 업체 계약', '업체 자동 대체 사용 여부(NT-6 A), 콜백 서명 방식(NT-18 A), 업체 결과 코드 → 실패 사유 대응표의 값(NT-8 A, 그룹 모양은 시스템 SY-48 A로 `NTF_RESULT_` + 업체 코드)은 업체 계약 때 정한다.', '`VENDOR_AUTO_FALLBACK_YN`, `FAILURE_REASON_CD`'),
+ ('테이블 이름', '2개 모두 후보 (`SYS_NOTIFICATION_SEND`, `SYS_NOTIFICATION_TEMPLATE`, NT-26 B). 선행 13-4·ERD 개요의 후보 이름 `NTF_SEND_HIST`를 바꿨다. 다른 도메인은 발송 ID를 값으로만 가리킨다.', '테이블 2개'),
+ ('알림 업체 계약', '업체 자동 대체 사용 여부(NT-6 A), 콜백 서명 방식(NT-18 A), 업체 결과 코드 → 실패 사유 대응표의 값(NT-8 A, 그룹 모양은 시스템 SY-48 A로 `SYS_NOTIFICATION_RESULT_` + 업체 코드)은 업체 계약 때 정한다.', '`VENDOR_AUTO_FALLBACK_YN`, `FAILURE_REASON_CD`'),
  ('법정 통지 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호(NT-32 A), 선물 알림은 선물 받는 사람 정보 파기 때까지(NT-33 A), 의무 통지 4종은 의무 이행 증빙 내부 기준 60개월·휴면 안내는 기본 12개월(NT-34 A).', '알림 종류 ATTR5'),
  ('정책값', '발송 잠금 시간, 같은 채널 재시도 횟수·간격, 결과 조회 대기 시간은 값을 정하지 않았다 (질문 예시의 2분·1분·30분은 예시). 출시 전에 정한다 (CM-26 A).', '`NOTIFICATION_POLICY`'),
  ('알림 종류 목록', '정책명세 부록의 알림 종류, 대체 순서, 우선순위, 발송 키 형식, 업무 반영 대상은 넘김 사항에서 모은 제안이다. 알림 종류는 Flyway 시드라 구현 때 코드와 함께 확정한다. 1차·2차 판단도 Claude 판단이라 고칠 수 있다.', '`NOTIFICATION_TYPE` 시드'),

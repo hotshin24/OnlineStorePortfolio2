@@ -45,6 +45,8 @@ ABBR = {
  'NAME': 'NM', 'LAST': 'LST', 'FOUR': '4',
     # 2026-12-05 시스템 SY-1~SY-32 인덱스 2개
     'NORMALIZED': 'NORM', 'FUNCTION': 'FUNC',
+    # 2026-12-06 도메인 통합 DG-4 A로 관리자 테이블 이름이 길어져 인덱스 1개
+    'PROCESSED': 'PROC',
 }
 # 단어 약어로도 넘으면 여러 단어 컬럼 이름 전체를 줄이는 구 약어 (먼저 적용)
 ABBR_PHRASE = {'VERIFICATION_PURPOSE_CD': 'VP_CD', 'VERIFICATION_TARGET_TYPE_CD': 'VTT_CD', 'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT',

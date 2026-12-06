@@ -1,4 +1,4 @@
-# 결제 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_pay.json을 만든다
+# 결제 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_pay.json을 만든다
 # (2026-12-05 사용자 지시 "결제 컬럼정의서 보니까 코드 식별 번호가 하나도 안 들어가 있다. 넣어라", 질문 5개 답 "a, a, a, a, a").
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_pay.json을 쓴다. pay/render.py가 같은 폴더의 code_ids_pay.json을 읽는다.
@@ -108,11 +108,11 @@ NV = LC - C0 + 1
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 결제 인증 방식만 회원 본인인증 수단 그룹(`IDENTITY_VERIFICATION_METHOD`)과 뜻이 달라 `CARD_AUTHENTICATION_METHOD`로 했다 (2026-12-05 답 2 A). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
  ('카드사·휴대폰 통신사 값', '회원 그룹(`CARD_COMPANY` 1004, `MOBILE_CARRIER` 1024)의 값으로 맞췄다 (답 2 A): `KB` → `KB_KOOKMIN`, `NH` → `NH_NONGHYUP`, `LGU` → `LG_UPLUS`, 알뜰폰 `MVNO` → 망별 3개. PG가 주는 값은 애플리케이션이 바꿔 넣는다. PG가 알뜰폰 망을 구분해 주는지는 계약 PG 확인.'),
- ('배송 그룹 공유', 'API 호출 결과(1288)·서명 검증 결과(1289)는 배송 그룹을 함께 쓰고 소유 도메인은 `CMM`이다 (답 3 A). 결제가 더한 검증 대기 `PENDING`은 배송 CHECK에는 넣지 않는다.'),
+ ('배송 그룹 공유', 'API 호출 결과(1288)·서명 검증 결과(1289)는 배송 그룹을 함께 쓰고 소유 도메인은 `SYS`이다 (답 3 A). 결제가 더한 검증 대기 `PENDING`은 배송 CHECK에는 넣지 않는다.'),
  ('개인정보 보유 사유 값', '결제 값 2개는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 결제 블록 끝에서 번호를 받았다 (답 4 A). 회원 공통코드 문서의 그룹 설명에 결제 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),
 ]
-body = ('<h1>공통코드 (CMM_CODE) — 결제 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 결제 도메인 결정(12개 분야, 컬럼 검토 PYC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+body = ('<h1>공통코드 (SYS_CODE) — 결제 도메인 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 결제 도메인 결정(12개 분야, 컬럼 검토 PYC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 (배송 그룹에 더한 값 {len(DLV_ADD)}개, 회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 {len(CODES[PII_COL])}개 포함) · '
         f'다른 그룹 재사용 컬럼 {len(MBR_REUSE) + len(DLV_REUSE) + len(PAY_SAME)}개 (회원 {len(MBR_REUSE)}, 배송 {len(DLV_REUSE)}, 결제 안 {len(PAY_SAME)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
@@ -121,7 +121,7 @@ body = ('<h1>공통코드 (CMM_CODE) — 결제 도메인 코드 (제안)</h1>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
-body += '<h2 class="g t">1. 결제 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 결제 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC})를 넣은 뒤, 결제 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (2026-12-05 답 1 A, 시작 번호 고정).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
@@ -140,14 +140,14 @@ for col, gname in MBR_REUSE.items():
 for col, gname in DLV_REUSE.items():
     add = [v for (g2, v) in DLV_ADD if g2 == gname]
     note = '배송 공통코드 문서의 번호' + ''.join(f', `{v}`는 {CODEID[(gname, v)]} (결제 블록에서 더함)' for v in add)
-    body += f'<tr class="cf"><td class="n">{DLV[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>배송 (소유 <code>CMM</code>)</td><td>{il(_where(col))}</td><td>{il(note)}</td>{CKS}</tr>'
+    body += f'<tr class="cf"><td class="n">{DLV[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>배송 (소유 <code>SYS</code>)</td><td>{il(_where(col))}</td><td>{il(note)}</td>{CKS}</tr>'
 for col, src in PAY_SAME.items():
     gname = GROUP_NAME.get(src, src[:-3])
     body += f'<tr><td class="n">{GID[gname]}</td><td class="p">{pn(gname)}</td><td>결제</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'
 body += (f'<tr class="cf"><td class="n">{MBR[PII_GROUP]["gid"]}</td><td class="p">{pn(PII_GROUP)}</td><td>회원 (공통)</td><td>{il(", ".join(f"`{t}.{PII_COL}`" for t in PII_TABLES))}</td>'
          f'<td>결제 값 {len(CODES[PII_COL])}개는 결제 블록 끝 {", ".join(str(CODEID[(PII_GROUP, v[0])]) for v in CODES[PII_COL])}</td>{CKS}</tr>')
 body += '</table></div>'
-body += '<h2 class="g t">3. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">3. 코드 값 (SYS_CODE 행)</h2>'
 def vtable(gid, gc, ko, ck, rows):
     s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
     s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:20%"><col style="width:22%"><col style="width:33%"><col style="width:4%"><col style="width:3%"><col style="width:3%"><col style="width:4%"></colgroup><tr>'
@@ -165,7 +165,7 @@ for gname, v0 in sorted(DLV_ADD):
     body += vtable(DLV[gname]['gid'], gname, '서명 검증 결과 (배송 그룹에 결제가 더하는 값만)', 'Y', [(CODEID[(gname, v0)], v[0], v[1], v[2], v[3], v[4])])
 body += vtable(MBR[PII_GROUP]['gid'], PII_GROUP, '개인정보 보유 사유 (회원 그룹에 더하는 결제 값만)', 'Y',
                [(CODEID[(PII_GROUP, v[0])], v[0], v[1], v[2], v[3], None) for v in CODES[PII_COL]])
-open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 결제 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 결제 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G},
            'added_values': {f'{g2}.{v}': CODEID[(g2, v)] for g2, v in DLV_ADD} | {f'{PII_GROUP}.{v[0]}': CODEID[(PII_GROUP, v[0])] for v in CODES[PII_COL]},
            'col_codes': COLMAP},

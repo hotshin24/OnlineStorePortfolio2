@@ -42,7 +42,7 @@ for t in T:  # 컬럼정의서와 같은 순서 (규칙 8)
     cm = {c[0]: c for c in t['cols']}
     t['cols'] = [cm[n] for g, ns in COL_GROUPS[t['t']] for n in ns]
 
-EXT_NOTE = {'ADM_USER': '관리자 도메인', 'SYS_EXTERNAL_VENDOR': '시스템 도메인 (외부 업체 마스터)',
+EXT_NOTE = {'SYS_ADMIN_USER': '운영 기반 묶음', 'SYS_EXTERNAL_VENDOR': '운영 기반 묶음 (외부 업체 마스터)',
             'PRD_STYLE_COLOR': '상품 도메인', 'PRD_SKU': '상품 도메인', 'PRD_PRICE_HIST': '상품 도메인', 'PRD_CATEGORY': '상품 도메인', 'PRM_DISCOUNT_POLICY': '프로모션 도메인', 'PRM_COUPON_PACK': '프로모션 도메인'}
 
 def keys(t, c):
@@ -214,7 +214,7 @@ def mmd_summary():
 SW, SH = 290, 58
 # 필수 여부가 다른 FK를 나란히 그릴 위치: (자식, 부모, 필수 여부) → (나가고 들어가는 위치, 선 이름 위치 -1~1)
 # 선 이름이 상자에 겹칠 때 선 위 위치(-1 = 자식 쪽 ~ 1 = 부모 쪽)를 옮긴다
-LABEL_X = {('MBR_MEMBER_ELIGIBILITY', 'ADM_USER'): -0.3}  # C-249 A로 발매 알림 신청 상자가 생겨 가운데 이름이 그 상자에 겹침 (2026-12-05)
+LABEL_X = {('MBR_MEMBER_ELIGIBILITY', 'SYS_ADMIN_USER'): -0.3}  # C-249 A로 발매 알림 신청 상자가 생겨 가운데 이름이 그 상자에 겹침 (2026-12-05)
 SPLIT = {
     ('MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_GRADE', True): ('exitX=0.3;exitY=0;entryX=0.3;entryY=1;', 0),
     ('MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_GRADE', False): ('exitX=0.7;exitY=0;entryX=0.7;entryY=1;', 0),
@@ -229,7 +229,7 @@ def summary_positions():
     for i, n in enumerate(left): pos[n] = (150, 120 + i * 120, SW, SH)
     for i, n in enumerate(right): pos[n] = (2150, 120 + i * 120, SW, SH)
     for i, n in enumerate(bottom): pos[n] = (150 + i * 370, 1360, SW, SH)
-    ext = {'ADM_USER': (1175, 120), 'PRD_PRICE_HIST': (2780, 200), 'PRD_STYLE_COLOR': (2780, 340), 'PRD_SKU': (2780, 480), 'PRD_CATEGORY': (2780, 640),
+    ext = {'SYS_ADMIN_USER': (1175, 120), 'PRD_PRICE_HIST': (2780, 200), 'PRD_STYLE_COLOR': (2780, 340), 'PRD_SKU': (2780, 480), 'PRD_CATEGORY': (2780, 640),
            'PRM_DISCOUNT_POLICY': (2780, 840), 'PRM_COUPON_PACK': (2780, 1000), 'SYS_EXTERNAL_VENDOR': (-330, 240)}
     for e in EXT:
         x, y = ext.get(e, (2780, 1100 + 120 * EXT.index(e)))
@@ -278,7 +278,7 @@ def drawio_summary_page():
             x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
             pts = f'<Array as="points"><mxPoint x="{x1 + w1 / 2:.0f}" y="{y1 + h1 + 60:.0f}"/><mxPoint x="{x2 + w2 / 2:.0f}" y="{y1 + h1 + 60:.0f}"/></Array>'
             dash += 'edgeStyle=orthogonalEdgeStyle;'
-        elif (ch, p) == ('MBR_MEMBER_DETAIL', 'MBR_DELIVERY_ADDRESS'):  # C-188 B: 왼쪽 위에서 오른쪽 위로 가는 선은 ADM_USER 상자 위로 돌아간다 (2026-12-02)
+        elif (ch, p) == ('MBR_MEMBER_DETAIL', 'MBR_DELIVERY_ADDRESS'):  # C-188 B: 왼쪽 위에서 오른쪽 위로 가는 선은 SYS_ADMIN_USER 상자 위로 돌아간다 (2026-12-02)
             x1, y1, w1, h1 = pos[ch]; x2, y2, w2, h2 = pos[p]
             pts = f'<Array as="points"><mxPoint x="{x1 + w1 / 2:.0f}" y="{y1 - 28:.0f}"/><mxPoint x="{x2 + w2 / 2:.0f}" y="{y1 - 28:.0f}"/></Array>'
             dash += 'edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;entryX=0.5;entryY=0;'
@@ -316,14 +316,14 @@ def drawio():
             + diagram('pay-summary', '결제 (PAY) 관계 요약', PAY.summary_cells(), 3200, 1700)
             + diagram('dlv-summary', '배송 (DLV) 관계 요약', DLV.summary_cells(), 3200, 2100)
             + diagram('inv-summary', '재고 (INV) 관계 요약', INV.summary_cells(), 2400, 1300)
-            + diagram('wms-summary', '창고 (WMS) 관계 요약', WMS.summary_cells(), 1600, 800)
-            + diagram('cmm-summary', '공통코드 (CMM) 관계 요약', CMMD.summary_cells(), 1100, 500)
-            + diagram('adm-summary', '관리자 (ADM) 관계 요약', ADMD.summary_cells(), 1700, 1000)
-            + diagram('sys-summary', '시스템 (SYS) 관계 요약', SYSD.summary_cells(), 1800, 900)
-            + diagram('bat-summary', '배치 (BAT) 관계 요약', BATD.summary_cells(), 1100, 600)
-            + diagram('ntf-summary', '알림 (NTF) 관계 요약', NTFD.summary_cells(), 1100, 650)
-            + diagram('clm-summary', '클레임 (CLM) 관계 요약', CLMD.summary_cells(), 1200, 700)
-            + diagram('prm-summary', '프로모션 (PRM) 관계 요약', PRMD.summary_cells(), 1700, 1000)
+            + diagram('wms-summary', '공급·정산 · 창고 (SCM_) 관계 요약', WMS.summary_cells(), 1600, 800)
+            + diagram('cmm-summary', '운영 기반 · 공통코드 (SYS_) 관계 요약', CMMD.summary_cells(), 1100, 500)
+            + diagram('adm-summary', '운영 기반 · 관리자 (SYS_ADMIN_) 관계 요약', ADMD.summary_cells(), 1700, 1000)
+            + diagram('sys-summary', '운영 기반 · 시스템 (SYS_) 관계 요약', SYSD.summary_cells(), 1800, 900)
+            + diagram('bat-summary', '운영 기반 · 배치 (SYS_BATCH_) 관계 요약', BATD.summary_cells(), 1100, 600)
+            + diagram('ntf-summary', '운영 기반 · 알림 (SYS_NOTIFICATION_) 관계 요약', NTFD.summary_cells(), 1100, 650)
+            + diagram('clm-summary', '고객 지원 · 클레임 (CLM_) 관계 요약', CLMD.summary_cells(), 1200, 700)
+            + diagram('prm-summary', '마케팅·전시 · 프로모션 (PRM_) 관계 요약', PRMD.summary_cells(), 1700, 1000)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -345,21 +345,21 @@ if __name__ == '__main__':
     open(p7, 'w', encoding='utf-8').write(DLV.mmd_summary())
     p8 = os.path.join(ROOT, 'docs', 'mmd', '재고_INV_관계요약.mmd')
     open(p8, 'w', encoding='utf-8').write(INV.mmd_summary())
-    p9 = os.path.join(ROOT, 'docs', 'mmd', '창고_WMS_관계요약.mmd')
+    p9 = os.path.join(ROOT, 'docs', 'mmd', '공급정산_창고_관계요약.mmd')
     open(p9, 'w', encoding='utf-8').write(WMS.mmd_summary())
-    p10 = os.path.join(ROOT, 'docs', 'mmd', '공통_CMM_관계요약.mmd')
+    p10 = os.path.join(ROOT, 'docs', 'mmd', '운영기반_공통코드_관계요약.mmd')
     open(p10, 'w', encoding='utf-8').write(CMMD.mmd_summary())
-    p11 = os.path.join(ROOT, 'docs', 'mmd', '관리자_ADM_관계요약.mmd')
+    p11 = os.path.join(ROOT, 'docs', 'mmd', '운영기반_관리자_관계요약.mmd')
     open(p11, 'w', encoding='utf-8').write(ADMD.mmd_summary())
-    p11s = os.path.join(ROOT, 'docs', 'mmd', '시스템_SYS_관계요약.mmd')
+    p11s = os.path.join(ROOT, 'docs', 'mmd', '운영기반_시스템_관계요약.mmd')
     open(p11s, 'w', encoding='utf-8').write(SYSD.mmd_summary())
-    p12 = os.path.join(ROOT, 'docs', 'mmd', '배치_BAT_관계요약.mmd')
+    p12 = os.path.join(ROOT, 'docs', 'mmd', '운영기반_배치_관계요약.mmd')
     open(p12, 'w', encoding='utf-8').write(BATD.mmd_summary())
-    p13 = os.path.join(ROOT, 'docs', 'mmd', '알림_NTF_관계요약.mmd')
+    p13 = os.path.join(ROOT, 'docs', 'mmd', '운영기반_알림_관계요약.mmd')
     open(p13, 'w', encoding='utf-8').write(NTFD.mmd_summary())
-    p14 = os.path.join(ROOT, 'docs', 'mmd', '클레임_CLM_관계요약.mmd')
+    p14 = os.path.join(ROOT, 'docs', 'mmd', '고객지원_클레임_관계요약.mmd')
     open(p14, 'w', encoding='utf-8').write(CLMD.mmd_summary())
-    p15 = os.path.join(ROOT, 'docs', 'mmd', '프로모션_PRM_관계요약.mmd')
+    p15 = os.path.join(ROOT, 'docs', 'mmd', '마케팅전시_프로모션_관계요약.mmd')
     open(p15, 'w', encoding='utf-8').write(PRMD.mmd_summary())
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')

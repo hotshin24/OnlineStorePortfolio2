@@ -1,4 +1,4 @@
-# 주문 도메인 공통코드 (CMM_CODE) 가상 CODE_ID를 매겨 code_ids_ord.json을 만든다 (2026-12-05 사용자 지시 "메모에 코드 식별 번호 하나도 안 들어갔다. 넣어라").
+# 주문 도메인 공통코드 (SYS_CODE) 가상 CODE_ID를 매겨 code_ids_ord.json을 만든다 (2026-12-05 사용자 지시 "메모에 코드 식별 번호 하나도 안 들어갔다. 넣어라").
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json>
 # ord/render.py가 같은 폴더의 code_ids_ord.json을 읽어 정의서 코드 값 행의 메모 칸에 CODE_ID를 적는다.
 # 방식은 배송 dlv/cmm.py(2026-12-04 답 "a, b, b")와 같다: 번호는 회원·상품·배송 마지막 번호 다음 20 단위 블록, 다른 도메인 그룹 재사용은 원래 번호.

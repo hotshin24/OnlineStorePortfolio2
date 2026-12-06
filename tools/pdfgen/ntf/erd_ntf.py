@@ -29,13 +29,13 @@ for t in O.T:
             k = (t['t'], p); cols, req = _R.get(k, ([], False)); _R[k] = (cols + [c[0]], req or c[4] == 'N')
 RELS = [(ch, ', '.join(cols), p, req) for (ch, p), (cols, req) in _R.items()]
 EXT = sorted({r[2] for r in RELS if r[2] not in BY})
-DOM = {'ADM': '관리자 도메인', 'MBR': '회원 도메인', 'ORD': '주문 도메인', 'SYS': '시스템 도메인'}
+DOM = {'SYS': '운영 기반 묶음', 'MBR': '회원 도메인', 'ORD': '주문 도메인'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
-    L = ['---', 'title: 알림 도메인 (NTF) 관계 요약', '---',
+    L = ['---', 'title: 운영 기반 묶음 · 알림 (SYS_NOTIFICATION_) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ntf/erd_ntf.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 알림 1차 테이블 {len(BY)}개(이름 후보, NT-1~NT-28). 다른 도메인 상자는 수신 대상(회원·주문·관리자)과 업체(시스템 외부 업체 마스터) FK가 가리키는 테이블이다. 업무 참조·동의·기기 행 값 참조(FK 없음)는 그리지 않았다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)',
          'erDiagram']
@@ -53,20 +53,20 @@ def mmd_summary():
 
 SW, SH = 300, 58
 POS = {
-    'NTF_TEMPLATE': (0, 0, SW, SH), 'NTF_SEND': (0, 300, SW, SH),
-    'SYS_EXTERNAL_VENDOR': (620, 0, SW, SH), 'ADM_USER': (620, 150, SW, SH),
+    'SYS_NOTIFICATION_TEMPLATE': (0, 0, SW, SH), 'SYS_NOTIFICATION_SEND': (0, 300, SW, SH),
+    'SYS_EXTERNAL_VENDOR': (620, 0, SW, SH), 'SYS_ADMIN_USER': (620, 150, SW, SH),
     'MBR_MEMBER': (620, 300, SW, SH), 'ORD_ORDER': (620, 420, SW, SH),
 }
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
-    ('NTF_SEND', 'NTF_TEMPLATE'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
-    ('NTF_TEMPLATE', 'SYS_EXTERNAL_VENDOR'): ([], 'exitX=1;exitY=0.3;entryX=0;entryY=0.3;'),
-    ('NTF_TEMPLATE', 'ADM_USER'): ([(460, 40), (460, 165)], 'exitX=1;exitY=0.7;entryX=0;entryY=0.25;', (0.5, -10)),
-    ('NTF_SEND', 'SYS_EXTERNAL_VENDOR'): ([(380, 310), (380, 45)], 'exitX=1;exitY=0.15;entryX=0;entryY=0.75;', (-0.5, 10)),
-    ('NTF_SEND', 'ADM_USER'): ([(540, 322), (540, 194)], 'exitX=1;exitY=0.4;entryX=0;entryY=0.75;', (0, 10)),
-    ('NTF_SEND', 'MBR_MEMBER'): ([], 'exitX=1;exitY=0.65;entryX=0;entryY=0.65;'),
-    ('NTF_SEND', 'ORD_ORDER'): ([(460, 352), (460, 449)], 'exitX=1;exitY=0.9;entryX=0;entryY=0.5;', (0, 10)),
-    ('NTF_SEND', 'NTF_SEND'): ([(60, 410), (240, 410)], 'exitX=0.2;exitY=1;entryX=0.8;entryY=1;', (0, 14)),
+    ('SYS_NOTIFICATION_SEND', 'SYS_NOTIFICATION_TEMPLATE'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('SYS_NOTIFICATION_TEMPLATE', 'SYS_EXTERNAL_VENDOR'): ([], 'exitX=1;exitY=0.3;entryX=0;entryY=0.3;'),
+    ('SYS_NOTIFICATION_TEMPLATE', 'SYS_ADMIN_USER'): ([(460, 40), (460, 165)], 'exitX=1;exitY=0.7;entryX=0;entryY=0.25;', (0.5, -10)),
+    ('SYS_NOTIFICATION_SEND', 'SYS_EXTERNAL_VENDOR'): ([(380, 310), (380, 45)], 'exitX=1;exitY=0.15;entryX=0;entryY=0.75;', (-0.5, 10)),
+    ('SYS_NOTIFICATION_SEND', 'SYS_ADMIN_USER'): ([(540, 322), (540, 194)], 'exitX=1;exitY=0.4;entryX=0;entryY=0.75;', (0, 10)),
+    ('SYS_NOTIFICATION_SEND', 'MBR_MEMBER'): ([], 'exitX=1;exitY=0.65;entryX=0;entryY=0.65;'),
+    ('SYS_NOTIFICATION_SEND', 'ORD_ORDER'): ([(460, 352), (460, 449)], 'exitX=1;exitY=0.9;entryX=0;entryY=0.5;', (0, 10)),
+    ('SYS_NOTIFICATION_SEND', 'SYS_NOTIFICATION_SEND'): ([(60, 410), (240, 410)], 'exitX=0.2;exitY=1;entryX=0.8;entryY=1;', (0, 14)),
 }
 def pts(ch, p):
     r = ROUTE.get((ch, p))
@@ -84,7 +84,7 @@ def summary_cells():
         nid[0] += 1; return f'n{prefix}{nid[0]}'
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
-    cells.append(f'<mxCell id="ntitle" value="{esc("알림 도메인 (NTF) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
+    cells.append(f'<mxCell id="ntitle" value="{esc("운영 기반 묶음 · 알림 (SYS_NOTIFICATION_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → ntf/erd_ntf.py ({TODAY}) · 알림 1차 테이블 {len(BY)}개(이름 후보, NT-1~NT-28) · 회색 점선 상자 = 다른 도메인(회원, 주문, 관리자, 시스템) · 업무 참조·동의·기기 행 값 참조(FK 없음)는 그리지 않음 · 아래 고리 = 대체 발송 자기 FK · 발송 → 템플릿은 복합 FK(같은 종류·채널) · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="nnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1000" height="56" as="geometry"/></mxCell>')

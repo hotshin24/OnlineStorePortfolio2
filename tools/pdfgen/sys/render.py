@@ -61,7 +61,7 @@ DEL = [
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7). 회원 그룹 `PII_RETENTION_REASON`(1007) 값을 그대로 쓴다. 휴면 행은 회원의 원래 보유 사유를 따른다.'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`SYS_CODE` 보유 기간 코드 (선행 결정 7). 회원 그룹 `PII_RETENTION_REASON`(1007) 값을 그대로 쓴다. 휴면 행은 회원의 원래 보유 사유를 따른다.'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','행의 보유 사유에 따른 기산일 (탈퇴 거래 기록은 탈퇴 확정일 등). 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','지나면 일 배치가 이 행을 나눠서 DELETE (보관 원문이 한 칸이라 NULL 처리 대신 행 삭제, SY-13 A).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','행을 지우므로 늘 NULL로 남는다. 공통 컬럼 4개를 맞추려고 둔다 (선행 7). [확인 필요: 행 삭제 테이블에서 이 컬럼을 뺄지]'),
@@ -105,8 +105,8 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('시스템 테이블 이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_시스템도메인.pdf</code>).<br>'
-        '· 노란 행: 확인이 필요한 컬럼. 결정 경위는 <code>시스템_컬럼검토_결정.pdf</code>의 SY 질문에 있다. 운영 규칙(보관 기간, 매일 검증, 다른 도메인 넘김)은 <code>시스템도메인_정책명세.pdf</code>.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_운영기반.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼. 결정 경위는 <code>운영기반_컬럼검토_결정.pdf</code>의 SY 질문에 있다. 운영 규칙(보관 기간, 매일 검증, 다른 도메인 넘김)은 <code>운영기반_정책명세.pdf</code>.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개는 분리 보관만, 시스템 6개, 논리 삭제 3개는 외부 업체·IP 예외만).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A).<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 회원 그룹을 재사용하는 판매 채널·운영체제는 값 행에 회원 번호를, 개인정보 보유 사유는 참조 행 한 줄을 둔다.<br>'

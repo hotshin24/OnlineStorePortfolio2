@@ -23,7 +23,7 @@ for t in T:
     assert len({c[0] for c in t['cols']}) == len(t['cols']), t['t']
     for c in t['cols']: assert len(c) == 8, (t['t'], c[0])
 PII = [  # 정산 상세만 (CL-40 A, CL-41 A)
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`CMM_CODE` 보유 기간 코드 (선행 결정 7). 값은 회원 그룹 `PII_RETENTION_REASON`(1007)의 환불 계좌 사본 `REFUND_ACCOUNT_SNAPSHOT`(회원 43-4) 재사용. 환불 계좌를 받은 행만 채운다.'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`SYS_CODE` 보유 기간 코드 (선행 결정 7). 값은 회원 그룹 `PII_RETENTION_REASON`(1007)의 환불 계좌 사본 `REFUND_ACCOUNT_SNAPSHOT`(회원 43-4) 재사용. 환불 계좌를 받은 행만 채운다.'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','클레임 완료 일자 (CL-40 A). 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','완료 + 5년(정책값 `REFUND_ACCOUNT_RETENTION_PERIOD`). 지나면 일 배치가 계좌 마스킹 값·예금주를 NULL (선행 7, 회원 43-4, CL-40 A).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','파기 배치가 환불 계좌 값을 비운 시각. 계좌번호 암호문은 환불 완료 때 이미 NULL.'),
@@ -103,8 +103,8 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('클레임 도메인 테�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_클레임도메인.pdf</code>).<br>'
-        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>클레임_컬럼검토_결정.pdf</code>의 CL 질문에 있다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_고객지원.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>고객지원_컬럼검토_결정.pdf</code>의 CL 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개는 정산 상세만, 시스템 6개).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 재사용 그룹(회원 <code>ACTOR_TYPE</code>·<code>PII_RETENTION_REASON</code>, 상품 <code>TAXATION_TYPE</code>, 클레임 안 <code>CLAIM_REASON</code>·<code>CLAIM_STATUS</code>)도 값 행을 펼친다. 은행 코드는 표준 코드라 펼치지 않는다.<br>'

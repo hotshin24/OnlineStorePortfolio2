@@ -1,4 +1,4 @@
-# 창고(WMS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_wms.json을 만든다 (2026-12-05 WMS 창고·로케이션 마스터, WC-1~WC-12).
+# 창고(WMS) 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_wms.json을 만든다 (2026-12-05 WMS 창고·로케이션 마스터, WC-1~WC-12).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_wms.json을 쓴다. wms/render.py가 같은 폴더의 code_ids_wms.json을 읽는다.
 # 번호는 재고 블록(그룹 1461~1502, 값 102041~102280) 다음 20 단위 블록에서 받고 시작 번호를 고정한다(WMS_FIRST_G·C, 재고 IC-489 A와 같은 방식).
@@ -100,7 +100,7 @@ CONFIRM = [
  ('값 차수', '보류·반품 입고는 재고 2차 흐름이라 값 차수 2차, 나머지는 1차 (WC-12 A).'),
 ]
 def vphase_cell(col, code): return vph(col, code)
-body = ('<h1>공통코드 (CMM_CODE) — 창고 도메인 코드 (제안)</h1>'
+body = ('<h1>공통코드 (SYS_CODE) — 창고 도메인 코드 (제안)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 창고 컬럼 검토 WC-1~WC-12 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE.pdf</code>)</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 · '
         f'다른 그룹 재사용 없음</div>'
@@ -110,7 +110,7 @@ body = ('<h1>공통코드 (CMM_CODE) — 창고 도메인 코드 (제안)</h1>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
-body += '<h2 class="g t">1. 창고 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 창고 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC}, 재고 블록 값 자리는 102280까지)를 넣은 뒤, 창고 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
@@ -122,7 +122,7 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
     body += (f'<tr{cf}><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">WMS</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
-body += '<h2 class="g t">2. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'
 def vtable(gid, gc, ko, ck, col, rows):
     s = f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {gid} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
     s += ('<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:19%"><col style="width:21%"><col style="width:31%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
@@ -135,7 +135,7 @@ def vtable(gid, gc, ko, ck, col, rows):
     return s + '</table></div>'
 for gc, col, ko, en, cols, ck, ph, vals in G:
     body += vtable(GID[gc], gc, ko, ck, col, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3], v[4]) for v in vals])
-open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 창고 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 창고 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
           open(os.path.join(OUT, 'code_ids_wms.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)

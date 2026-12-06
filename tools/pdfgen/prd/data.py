@@ -20,7 +20,7 @@ def use_yn(ko):
 def sort_sn(ko, en):
     return ('SORT_SN', f'{ko} 표시 정렬 순서', f'{en} Display Sort Order', 'INT', 'N', '1', 'CK (>= 1)', '')
 
-ADM = '`ADM_USER` (후보, 관리자 도메인에서 확정)'
+ADM = '`SYS_ADMIN_USER` (후보, 관리자 도메인에서 확정)'
 
 T = []
 
@@ -421,7 +421,7 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
  ('상품정보제공고시·표시 정보', [
   ('MANUFACTURER_NM','제조자 이름','Manufacturer Name','VARCHAR(67)','Y','','','판매 등록 전 필수 (애플리케이션 검증).'),
   ('IMPORTER_NM','수입자 이름','Importer Name','VARCHAR(67)','Y','','','고시 (1)~(4) “수입품의 경우 수입자를 함께 표기”. 제조국에 `KR`이 아닌 나라가 있으면 필수 (애플리케이션 검사, 법률 검토 L14 B).'),
-  ('MANUFACTURING_COUNTRY_JSON','제조국 목록 (ISO 3166-1 alpha-2)','Manufacturing Country List JSON','JSON','Y','','','예: `["CN","VN"]`. 생산 차수마다 제조국이 다를 수 있어 목록으로 두고 화면에는 “중국, 베트남 (입고 시기에 따라 다름)”처럼 표시 (대외무역법 33조④1호 오인 표시 금지, 법률 검토 L13 B). 값은 공통코드 `COUNTRY`(소유 `CMM`, 파일 적재, 컬럼 검토 PC-15 A). 코드 검사는 애플리케이션. 판매 등록 전 필수.'),
+  ('MANUFACTURING_COUNTRY_JSON','제조국 목록 (ISO 3166-1 alpha-2)','Manufacturing Country List JSON','JSON','Y','','','예: `["CN","VN"]`. 생산 차수마다 제조국이 다를 수 있어 목록으로 두고 화면에는 “중국, 베트남 (입고 시기에 따라 다름)”처럼 표시 (대외무역법 33조④1호 오인 표시 금지, 법률 검토 L13 B). 값은 공통코드 `COUNTRY`(소유 `SYS`, 파일 적재, 컬럼 검토 PC-15 A). 코드 검사는 애플리케이션. 판매 등록 전 필수.'),
   ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 재고 입고 차수의 제조연월에서 배치로 계산 (법률 검토 L15 B). 입고 차수별 제조연월은 재고·창고 도메인에서 설계.'),
   ('ITEM_NOTICE_JSON','고시 항목 값','Product Information Notice Item JSON','JSON','Y','','','품목군(관리 분류)별 항목. 소재는 원단, 세탁 방법은 세탁 기호에서 만들 수 있다 (상품 결정 7 C).'),
   ('CARE_SYMBOL_JSON','세탁·취급 표시 기호 목록','Care Label Symbol List JSON','JSON','Y','','','세탁 기호 코드 배열, 배열 순서가 표시 순서. 코드는 공통코드 `CARE_SYMBOL` (컬럼 검토 M-2 B, 상품 결정 46 B 변경). 판매 등록 전 필수.'),
@@ -760,7 +760,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
   ('MEDIA_TYPE_CD','미디어 유형 코드 (쇼핑몰 배치 역할)','Media Type Code for Mall Placement','VARCHAR(20)','Y','','CK (값 목록)','쇼핑몰 상품 화면의 자리. NULL이면 쇼핑몰에 놓지 않는 광고·SNS 전용 파일이다 (PC-167 A). 상세 영상 자리(`VIDEO_GALLERY`)는 종류가 영상이어야 한다(CHECK). '
      '컬러칩 이미지(`SWATCH`)는 컬러 FK가 있어야 하고(CHECK), 검수 통과(`PASSED`)하고 삭제되지 않은 행이 컬러당 1개다(함수 UK). 검수 대기·반려 교체본은 자리를 차지하지 않는다 (PC-270 A). 옵션 컬러칩은 이 이미지 → 컬러의 스타일별 HEX → 컬러 마스터 HEX 순으로 쓴다 (PC-134 A).'),
   ('MALL_DISPLAY_CHANNEL_CD','쇼핑몰 노출 채널 코드 (NULL = 모든 채널)','Mall Display Channel Code','VARCHAR(20)','Y','','CK (값 목록)','모바일 전용 세로 상세 컷처럼 한 채널에서만 보일 때. 유형이 NULL이면 채울 수 없다(CHECK). '
-     '회원 `SALES_CHANNEL`(선행 10, 소유 `CMM`) 값 목록을 재사용하므로 그 그룹 값이 바뀌면 이 값 목록 CK를 함께 고친다 (PC-176 A).'),
+     '회원 `SALES_CHANNEL`(선행 10, 소유 `SYS`) 값 목록을 재사용하므로 그 그룹 값이 바뀌면 이 값 목록 CK를 함께 고친다 (PC-176 A).'),
   ('ALTERNATIVE_TEXT_CN','대체 텍스트','Alternative Text Content','VARCHAR(167)','Y','','','이미지형 상세는 필수 (애플리케이션 검증, 상품 결정 12 C).'),
   sort_sn('미디어', 'Media'),
  ]),
@@ -1378,7 +1378,7 @@ TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('회원 도메인 추가 예정 (상품 결정 36)', ['MBR_RESTOCK_NOTIFICATION_REQUEST']),
 ]
 
-# ---------------------------------------------------------------- 코드 값 (CHECK + CMM_CODE)
+# ---------------------------------------------------------------- 코드 값 (CHECK + SYS_CODE)
 # 컬럼 이름 → [(코드, 한글, 영문, 설명, 정렬)]. 회원 도메인 그룹을 그대로 쓰는 것은 REUSE에 적는다.
 def vals(*xs):
     return [(c, k, e, d, i) for i, (c, k, e, d) in enumerate(xs, 1)]
@@ -1463,7 +1463,7 @@ CODES = {
 }
 # 회원 도메인 공통코드 그룹을 그대로 쓰는 컬럼 (값 행은 회원 그룹 ID로 표시)
 REUSE = {'MALL_DISPLAY_CHANNEL_CD': 'SALES_CHANNEL', 'FIT_CD': 'FIT', 'STYLE_MOOD_CD': 'STYLE_MOOD', 'SECONDARY_STYLE_MOOD_CD': 'STYLE_MOOD', 'DEFAULT_STYLE_MOOD_CD': 'STYLE_MOOD'}  # 스타일 무드: PC-97 B, PC-99 A
-# 새 그룹 이름 (컬럼 → CMM_CODE_GROUP 코드). 지정이 없으면 컬럼 이름에서 `_CD`를 뺀 이름.
+# 새 그룹 이름 (컬럼 → SYS_CODE_GROUP 코드). 지정이 없으면 컬럼 이름에서 `_CD`를 뺀 이름.
 GROUP_NAME = {'END_CHANGE_TYPE_CD': 'PRICE_END_CHANGE_TYPE', 'END_CHANGE_REASON_CD': 'PRICE_END_CHANGE_REASON', 'END_CHANGE_STATUS_CD': 'PRICE_END_CHANGE_STATUS',  # PC-182~PC-189 A
               'APPLY_FAILURE_REASON_CD': 'PRICE_END_CHANGE_FAILURE_REASON', 'DISCOUNT_LIMIT_SOURCE_CD': 'DISCOUNT_LIMIT_SOURCE',
               'DERIVATIVE_TYPE_CD': 'MEDIA_DERIVATIVE_TYPE', 'FILE_REVIEW_STATUS_CD': 'MEDIA_FILE_REVIEW_STATUS', 'USAGE_STOP_REASON_CD': 'MEDIA_USAGE_STOP_REASON',  # PC-170~PC-178 A
@@ -1630,7 +1630,7 @@ CONFIRM = [
 # 회원 도메인 그룹 값 (재사용). 코드 ID는 회원 code_ids.json에서 읽는다.
 REUSE_VALS = {
  'STYLE_MOOD': vals(('MINIMAL','미니멀','Minimal',''),('CASUAL','캐주얼','Casual',''),('STREET','스트릿','Street',''),('OFFICE','오피스','Office',''),('CLASSIC','클래식','Classic',''),('SPORTY','스포티','Sporty','')),  # 회원 그룹, PC-99 A로 6개 확정
- 'SALES_CHANNEL': vals(('PC','PC','PC',''),('MOBILE_WEB','모바일 웹','Mobile Web',''),('APP','앱','App','')),  # 회원·공통 그룹 (선행 10, 소유 CMM), PC-176 A
+ 'SALES_CHANNEL': vals(('PC','PC','PC',''),('MOBILE_WEB','모바일 웹','Mobile Web',''),('APP','앱','App','')),  # 회원·공통 그룹 (선행 10, 소유 SYS), PC-176 A
  'FIT': vals(('TOP_SLIM','상의 슬림','Top Slim','ATTR1 부위 TOP'),('TOP_REGULAR','상의 레귤러','Top Regular',''),('TOP_OVERSIZED','상의 오버','Top Oversized',''),
              ('BOTTOM_SLIM','하의 슬림','Bottom Slim','ATTR1 부위 BOTTOM'),('BOTTOM_REGULAR','하의 레귤러','Bottom Regular',''),('BOTTOM_WIDE','하의 와이드','Bottom Wide','')),
 }

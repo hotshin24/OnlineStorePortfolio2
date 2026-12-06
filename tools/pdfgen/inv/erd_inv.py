@@ -28,15 +28,15 @@ for t in O.T:
         pks = [x for x in _cols(t) if re.search(r'\bPK\d*\b', x[6])]
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
-# 창고·로케이션 마스터는 IC-381 A로 WMS 도메인에서 정의한다. 재고 컬럼의 FK(IC-352 B)는 그대로라 다른 도메인 상자로 FK 선을 그린다.
+# 창고·로케이션 마스터는 IC-381 A로 창고(공급·정산 묶음)에서 정의한다. 재고 컬럼의 FK(IC-352 B)는 그대로라 다른 도메인 상자로 FK 선을 그린다.
 # 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK(IC-389 A)는 선이 겹쳐 drawio에 그리지 않는다 (NODRAW, mmd에는 있음).
-NODRAW = {('INV_FREEBIE_STOCK', 'WMS_WAREHOUSE'), ('INV_SUPPLY_STOCK', 'WMS_WAREHOUSE'), ('INV_FREEBIE_STOCK', 'WMS_LOCATION')}
-REF = [('INV_FREEBIE_STOCK', 'FREEBIE_ITEM_ID', 'WMS_FREEBIE_ITEM'), ('INV_SUPPLY_STOCK', 'SUPPLY_ITEM_ID', 'WMS_SUPPLY_ITEM')]
+NODRAW = {('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE'), ('INV_SUPPLY_STOCK', 'SCM_WAREHOUSE'), ('INV_FREEBIE_STOCK', 'SCM_LOCATION')}
+REF = [('INV_FREEBIE_STOCK', 'FREEBIE_ITEM_ID', 'SCM_FREEBIE_ITEM'), ('INV_SUPPLY_STOCK', 'SUPPLY_ITEM_ID', 'SCM_SUPPLY_ITEM')]
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'PRD_SKU'}
-DOM = {'PRD': '상품 도메인', 'WMS': '창고 도메인'}
+DOM = {'PRD': '상품 도메인', 'SCM': '공급·정산 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -44,7 +44,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 재고 도메인 (INV) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개). 창고·로케이션 마스터는 WMS 도메인 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개). 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼',
          '%% 다른 도메인 상자: 상품, WMS 창고·로케이션, WMS 사은품·운영자재 품목 (후보)',
          'erDiagram']
@@ -70,11 +70,11 @@ GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#f8cecc|#
 Y0 = 200
 POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     # 다른 도메인 (왼쪽): 현재고의 창고·품목
-    'WMS_LOCATION': (-260, 200, SW, SH), 'PRD_SKU': (-260, 336, SW, SH),
-    # 창고·로케이션 (WMS 도메인 상자, IC-381 A): 로케이션 왼쪽
-    'WMS_WAREHOUSE': (-700, 200, SW, SH),
+    'SCM_LOCATION': (-260, 200, SW, SH), 'PRD_SKU': (-260, 336, SW, SH),
+    # 창고·로케이션 (공급·정산 묶음 상자, IC-381 A): 로케이션 왼쪽
+    'SCM_WAREHOUSE': (-700, 200, SW, SH),
     # 오른쪽 끝: 사은품·운영자재 (IC-43 B). 현재고는 예외·입고 예정 옆, 원장·월말 스냅샷은 그 오른쪽, WMS 품목 마스터는 위아래
-    'WMS_FREEBIE_ITEM': (2200, 0, SW, SH), 'WMS_SUPPLY_ITEM': (2200, 450, SW, SH),
+    'SCM_FREEBIE_ITEM': (2200, 0, SW, SH), 'SCM_SUPPLY_ITEM': (2200, 450, SW, SH),
     'INV_FREEBIE_STOCK': (2200, 160, SW, SH), 'INV_SUPPLY_STOCK': (2200, 336, SW, SH),
     'INV_FREEBIE_LEDGER': (2700, 100, SW, SH), 'INV_FREEBIE_MONTHLY_SNAPSHOT': (2700, 220, SW, SH),
     'INV_SUPPLY_LEDGER': (2700, 296, SW, SH), 'INV_SUPPLY_MONTHLY_SNAPSHOT': (2700, 416, SW, SH),
@@ -113,12 +113,12 @@ ROUTE = {
     ('INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'FROM_INBOUND_PLAN_ID'): ([(1596, 779)], 'exitX=1;exitY=0.33;entryX=0.3;entryY=1;', (0.75, 0)),
     ('INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'TO_INBOUND_PLAN_ID'): ([(1724, 799)], 'exitX=1;exitY=0.67;entryX=0.7;entryY=1;', (0.75, 0)),
     ('INV_STOCK', 'PRD_SKU'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
-    ('INV_STOCK', 'WMS_LOCATION'): ([(200, 545), (200, 429)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.5;'),
+    ('INV_STOCK', 'SCM_LOCATION'): ([(200, 545), (200, 429)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.5;'),
     # 현재고 → 창고: 보류 건 상자 아래(y 385)로 돌아 로케이션 상자 위를 지나 창고 위로 들어감
-    ('INV_STOCK', 'WMS_WAREHOUSE'): ([(336, 385), (-540, 385)], 'exitX=0.1;exitY=0;entryX=0.5;entryY=0;', (0.6, -8)),
-    ('WMS_LOCATION', 'WMS_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
-    ('INV_FREEBIE_STOCK', 'WMS_FREEBIE_ITEM'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
-    ('INV_SUPPLY_STOCK', 'WMS_SUPPLY_ITEM'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
+    ('INV_STOCK', 'SCM_WAREHOUSE'): ([(336, 385), (-540, 385)], 'exitX=0.1;exitY=0;entryX=0.5;entryY=0;', (0.6, -8)),
+    ('SCM_LOCATION', 'SCM_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
+    ('INV_FREEBIE_STOCK', 'SCM_FREEBIE_ITEM'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('INV_SUPPLY_STOCK', 'SCM_SUPPLY_ITEM'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
     ('INV_STOCK_EXCEPTION', 'INV_FREEBIE_STOCK'): ([], 'exitX=1;exitY=0.4;entryX=0;entryY=0.4;'),
     ('INV_STOCK_EXCEPTION', 'INV_SUPPLY_STOCK'): ([(2060, 406), (2060, 580)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.75;'),
     ('INV_INBOUND_PLAN', 'INV_SUPPLY_STOCK'): ([], 'exitX=1;exitY=0.2;entryX=0;entryY=0.2;'),
@@ -151,7 +151,7 @@ def summary_cells():
     assert not missing, missing
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="ptitle" value="{esc("재고 도메인 (INV) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {sum(1 for n in BY if n.startswith("INV_"))}개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개) · 창고·로케이션 마스터는 WMS 도메인 상자(IC-381 A) · 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK는 선이 겹쳐 그리지 않음 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {sum(1 for n in BY if n.startswith("INV_"))}개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개) · 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A) · 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK는 선이 겹쳐 그리지 않음 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 예정 참조 (WMS 테이블이 정해지면 FK)')
     cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1960" height="40" as="geometry"/></mxCell>')
     lx = -260

@@ -135,7 +135,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
    '도착 보장이면 NOT NULL, 일반이면 NULL (CK) (DC-55 A). "도착 보장 위험"은 이 값 < 지금이고 아직 출고 전인 요청이다. 정책이 바뀌어도 지난 건은 그대로다.'),
  ]),
  ('출고 창고', [
-  fk('WAREHOUSE_ID','출고 창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','',
+  fk('WAREHOUSE_ID','출고 창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','',
      '출고 센터 1곳(창고 마스터의 고객 출고 가능 여부 Y)만 쓴다. 반품 입고도 출고 센터가 맡는다 (재고 IC-351 B, 회수 요청의 도착 창고). '
      '고객 출고 가능 창고인지는 애플리케이션이 검사한다. 창고 마스터는 1차라 FK를 지금 건다 (마스터라 파티션 문제 없음) (DC-66 A, 3-3 C 변경).'),
  ]),
@@ -161,7 +161,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
  ('예외 수동 처리', [
   cd('REQUEST_MANUAL_CHECK_REASON_CD','출고 요청 예외 수동 처리 사유 코드','Shipment Request Exception Manual Handling Reason Code','Y',n=30,
      desc='자동 흐름으로 끝내지 못해 사람이 봐야 하는 요청 (DC-25 A, 결제 `MANUAL_CHECK_*`와 같은 방식). 다시 대상이 되면 덮어쓰고 이전 처리는 관리자 작업 로그에 남는다. '
-          '정렬은 급한 순서의 그룹 순이고 `CMM_CODE`의 `ATTR2`에 그룹(`LEGAL_DEADLINE` 법정 기한, `CUSTOMER_PROMISE` 고객 약속, `EXTERNAL_SYNC` 외부 연동, `OTHER` 기타)을 적는다.'),
+          '정렬은 급한 순서의 그룹 순이고 `SYS_CODE`의 `ATTR2`에 그룹(`LEGAL_DEADLINE` 법정 기한, `CUSTOMER_PROMISE` 고객 약속, `EXTERNAL_SYNC` 외부 연동, `OTHER` 기타)을 적는다.'),
   ('MANUAL_CHECK_FLAGGED_AT','예외 수동 처리 대상 표시 일시','Exception Manual Handling Flagged At',TS,'Y','','','사유 코드와 함께 채운다 (CK).'),
   ('MANUAL_CHECK_RESOLVED_AT','예외 수동 처리 완료 일시','Exception Manual Handling Resolved At',TS,'Y','','',
    'NULL이면 미처리 (표시 일시가 있을 때). 처리한 관리자와 내용은 관리자 작업 로그에 남긴다.'),
@@ -227,7 +227,7 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.'),
-  ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `WMS_FREEBIE_ITEM` (후보)',
+  ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `SCM_FREEBIE_ITEM` (후보)',
    '사은품 등 (상품 M-12 C). 품목 마스터는 WMS 도메인에서 만들고 그때 FK를 건다.'),
   yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부 (요청 때 사본)','Bundle Delivery Allowed Flag (Copied at Request)','Y',
      '출고 요청을 만들 때 실물 SKU의 상품 판매 상세 `PRD_STYLE_SALE_DETAIL.BUNDLE_DELIVERY_YN`을 복사하고 바꾸지 않는다(단독 배송 `SEPARATE`이면 상품 CHECK로 N). 사은품·비주문 실물 줄은 `Y`. '
@@ -365,7 +365,7 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
      '구분이 해당 없음이면 NULL, 제주·도서산간이면 NOT NULL (CK).'),
  ]),
  ('출고 창고', [
-  fk('WAREHOUSE_ID','출고 창고 식별 번호','Warehouse Identifier','WMS_WAREHOUSE','N','',
+  fk('WAREHOUSE_ID','출고 창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','',
      '묶인 요청과 같다. 출고 센터만 쓴다 (DC-66 A).'),
  ]),
  ('예외 수동 처리', [
@@ -409,7 +409,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
   fk('EXTERNAL_VENDOR_ID','택배사 외부 업체 식별 번호','Courier External Vendor Identifier',VENDOR,'N','',
      '외부 업체 마스터 (선행 13, 이름 후보). 택배사는 1곳이지만 행마다 남긴다.'),
   ('CARRIER_CUSTOMER_CD','발번 택배사 고객 코드','Carrier Customer Code Used for Issuance','VARCHAR(30)','N','','',
-   '송장을 발번할 때 출고 창고 행 `WMS_WAREHOUSE.CARRIER_CUSTOMER_CD`를 복사하고 이후 고치지 않는다(재발번은 새 행이 그때 값을 복사). 택배사 계약이 바뀌어도 운임 정산 대사 기준이 행에 남는다. 집화 영업소 코드는 복사하지 않고 창고 행에서 읽는다. 형식은 [확인 필요: 택배사 계약] (DC-190 A, WMS WC-5 A).'),
+   '송장을 발번할 때 출고 창고 행 `SCM_WAREHOUSE.CARRIER_CUSTOMER_CD`를 복사하고 이후 고치지 않는다(재발번은 새 행이 그때 값을 복사). 택배사 계약이 바뀌어도 운임 정산 대사 기준이 행에 남는다. 집화 영업소 코드는 복사하지 않고 창고 행에서 읽는다. 형식은 [확인 필요: 택배사 계약] (DC-190 A, WMS WC-5 A).'),
  ]),
  ('상태', [
   cd('WAYBILL_STATUS_CD','운송장 상태 코드','Waybill Status Code',n=30,
@@ -867,7 +867,7 @@ table(t='DLV_PICKUP_REQUEST', ko='회수 요청 (고객에게서 창고로 가�
    '요청일 + 원인별 N영업일(`PICKUP_REASON_CD` `ATTR1` 정책값). 만들 때 계산해 저장하고 고치지 않는다 (DC-54 A와 같은 방식). 넘기면 예외 수동 처리(내부 목표 초과).'),
  ]),
  ('도착 창고', [
-  fk('WAREHOUSE_ID','도착 창고 식별 번호','Destination Warehouse Identifier','WMS_WAREHOUSE','N','',
+  fk('WAREHOUSE_ID','도착 창고 식별 번호','Destination Warehouse Identifier','SCM_WAREHOUSE','N','',
      '반품 입고를 맡는 출고 센터 1곳 (DC-66 A, 재고 IC-351 B). 고객 출고 가능 창고인지는 애플리케이션이 검사한다.'),
  ]),
  ('회수 재접수', [
@@ -914,7 +914,7 @@ table(t='DLV_PICKUP_REQUEST_ITEM', ko='회수 요청 상품 (요청 안의 회�
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK).'),
-  ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `WMS_FREEBIE_ITEM` (후보)',
+  ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `SCM_FREEBIE_ITEM` (후보)',
    '돌려받는 사은품 (DC-46 A). 품목 마스터는 WMS 도메인에서 만들고 그때 FK를 건다.'),
  ]),
  ('수량', [
@@ -964,7 +964,7 @@ table(t='DLV_PICKUP', ko='회수 접수 (택배사에 접수한 회수 단위)',
      '구분이 해당 없음이면 NULL, 제주·도서산간이면 NOT NULL (CK).'),
  ]),
  ('도착 창고', [
-  fk('WAREHOUSE_ID','도착 창고 식별 번호','Destination Warehouse Identifier','WMS_WAREHOUSE','N','','묶인 회수 요청과 같다 (DC-66 A).'),
+  fk('WAREHOUSE_ID','도착 창고 식별 번호','Destination Warehouse Identifier','SCM_WAREHOUSE','N','','묶인 회수 요청과 같다 (DC-66 A).'),
  ]),
  ('동시 갱신', [rowver()]),
  ],
@@ -1583,7 +1583,7 @@ REUSE_NO_ROWS = {}
 # 두 번째부터는 설명 끝에 처음 나온 컬럼과 "값 목록 CK를 함께 고친다"를 render.py가 붙인다.
 SAME_NAME_FOLD = False
 
-# 공통코드에 둘 정책값 (컬럼이 아니라 `CMM_CODE` 값·`ATTR`)
+# 공통코드에 둘 정책값 (컬럼이 아니라 `SYS_CODE` 값·`ATTR`)
 POLICY = [
  ('택배사 상태 코드 대응', '택배사 원래 코드를 값으로 두고 `ATTR1`에 우리 운송장 상태 코드를 적는다. 택배사가 늘면 그룹을 하나 더 만든다', 'T-2 B'),
  ('도착 보장 약정 조건', '`DELIVERY_SERVICE_TYPE_CD = GUARANTEED_ARRIVAL`의 `ATTR1` 주문 마감 시각, `ATTR2` 약정 일수, `ATTR3` 보상 방식', 'DC-4 A'),
@@ -1623,7 +1623,7 @@ CONFIRM = [
  ('신고 가액 할증', '신고 가액 구간별 할증이 있는지와 기준 금액 (DC-10 B).', '`DLV_WAYBILL.DECLARED_VALUE_AMT` · 택배사 계약'),
  ('웹훅 서명', '택배사가 추적 웹훅에 서명을 주는지.', '`DLV_COURIER_INTERFACE_LOG` · 택배사 API'),
  ('시퀀스 CACHE', '[닫힘] MySQL `AUTO_INCREMENT`라 CACHE가 없다 (MY-1 A, 2026-12-03). 당시 제안: 고빈도(100): 출고 요청, 요청 상품, 출고, 운송장, 추적 이벤트(출고·회수), 상태 이력, 연동 로그. 나머지 20 (회수 요청·접수·운송장·상태 이력은 2026-12-03 제안).', '전체'),
- ('다른 도메인 FK', '비판매 품목 마스터(WMS)는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 1차 `WMS_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
+ ('다른 도메인 FK', '비판매 품목 마스터(WMS)는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 1차 `SCM_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
  ('회수 테이블의 2차 컬럼 상세', '회수 테이블 8개(2차)는 출고 쪽과 같은 모양으로 옮겨 만든 제안이다 (DC-85 A). 회수 운송장의 포장 확인·신고 가액, 회수 운송장 상품의 미수령 확정은 두지 않았다(검수는 클레임·재고). 2차 확정 검토 때 컬럼을 정한다.', '`DLV_PICKUP_*`'),
  ('택배 집화 가능 여부', '영업일 달력(시스템 도메인)에 컬럼을 더한다 (DC-26 A). 달력 소속(`SYS` / `CMM`)은 주문 1-8 A에서 미정.', '도착 예정일 계산'),
 ]
@@ -1635,7 +1635,7 @@ PHASE = {t: '1차' for t in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM'
 # 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서 늘 NULL이라(운임 4개 모두 NULL, 도서산간 주문은 막음) "1차 생성 (2차 사용, FK 2차)".
 # 2026-12-04 사용자 지시 "1차 생성 (2차 사용)은 '1차' 라고 변경해줘.": 차수 칸의 "1차 생성 (2차 사용)"은 "1차", "1차 생성 (2차 사용, FK 2차)"는 "1차 (FK 2차)"로 적는다. 2차에 쓰기 시작한다는 사정은 각 결정 기록(DC-n)에 남아 있다. 키는 그대로 두어 어느 컬럼이었는지 남긴다.
 # 2026-12-05 사용자 지시 "(FK 2차)조 삭제": "1차 (FK 2차)" 6개도 "1차"로 적는다. FK 제약을 부모 테이블(2차)을 만들 때 거는 것(1차-6 A)은 그대로이고 정의서 검토 방법 상자에 적는다.
-# 창고 FK는 `WMS_WAREHOUSE`가 1차라 FK도 1차다 (DC-66 A). 비판매 품목 FK(WMS)는 "FK 예정"이라 따로 표시하지 않는다. 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
+# 창고 FK는 `SCM_WAREHOUSE`가 1차라 FK도 1차다 (DC-66 A). 비판매 품목 FK(WMS)는 "FK 예정"이라 따로 표시하지 않는다. 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
 PHASE_COL = {('DLV_STATUS_HIST', 'SOURCE_TRACKING_EVENT_ID'): '1차', ('DLV_STATUS_HIST', 'SOURCE_ORDER_RECORD_ID'): '1차', ('DLV_STATUS_HIST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차', ('DLV_WAYBILL', 'DELIVERY_EVIDENCE_PROOF_REF_VAL'): '1차', ('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차',
              ('DLV_SHIPMENT_REQUEST', 'PRECEDING_PICKUP_REQUEST_ID'): '1차',  # DC-92 A
              ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차',

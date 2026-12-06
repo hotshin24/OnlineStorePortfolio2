@@ -20,7 +20,7 @@ ROWVER = lambda desc: ('ROW_VER', '행 버전', 'Row Version', 'INT', 'N', '0', 
 def _attr_def(i):
     return [
         (f'ATTR{i}_NM', f'추가 속성 {i} 의미', f'Additional Attribute {i} Meaning', 'VARCHAR(50)', 'Y', '', '',
-         f'이 그룹에서 `CMM_CODE.ATTR{i}_VAL`이 뜻하는 것. NULL이면 쓰지 않는 칸 (CM-7 A).' + (' 예: 연령대 그룹의 최소 나이.' if i == 1 else '')),
+         f'이 그룹에서 `SYS_CODE.ATTR{i}_VAL`이 뜻하는 것. NULL이면 쓰지 않는 칸 (CM-7 A).' + (' 예: 연령대 그룹의 최소 나이.' if i == 1 else '')),
         (f'ATTR{i}_TYPE_CD', f'추가 속성 {i} 값 형식 코드', f'Additional Attribute {i} Value Type Code', 'VARCHAR(20)', 'Y', '', 'CK (값 목록)',
          f'`ATTR{i}_VAL`의 형식. 시드 생성기, 관리자 화면 저장, 매일 검증이 이 형식으로 값을 검사한다 (CM-8 A). 정책 그룹은 `ATTR1` 문자, `ATTR2`·`ATTR3` 코드다 (CM-17 A).'),
         (f'ATTR{i}_REF_GROUP_CD', f'추가 속성 {i} 참조 공통코드 그룹 코드', f'Additional Attribute {i} Referenced Code Group Code', 'VARCHAR(50)', 'Y', '', '',
@@ -28,7 +28,7 @@ def _attr_def(i):
     ]
 
 # =========================================================== 1. 공통코드 그룹
-table(t='CMM_CODE_GROUP', ko='공통코드 그룹', en='Common Code Group',
+table(t='SYS_CODE_GROUP', ko='공통코드 그룹', en='Common Code Group',
  desc='코드의 종류(그룹)마다 1행. 그룹 이름, 소유 도메인, 사용 여부와 그룹별 추가 속성(`ATTR1`~`ATTR5`)의 뜻·형식을 정의한다 (CM-1 A, CM-7 A, CM-8 A). '
       '도메인 정책값도 도메인마다 정책 그룹 하나(`MEMBER_POLICY`, `ORDER_POLICY` …)로 이 표에 있다 (CM-15 A). 6개 도메인과 WMS가 매긴 그룹 번호(1001~)를 시드가 그대로 넣는다 (CM-9 A). 예: `MEMBER_STATUS` 회원 계정 상태, `AGE_GROUP` 5년 단위 연령대(`ATTR1` 최소 나이, `ATTR2` 최대 나이).',
  basis='CM-1 A, CM-2 B, CM-3 B, CM-4 A, CM-7 A, CM-8 A, CM-9 A, CM-10 A, CM-15 A, CM-22 A, CM-23 A, CM-24 B, CM-25 A, 규칙 4',
@@ -45,25 +45,25 @@ table(t='CMM_CODE_GROUP', ko='공통코드 그룹', en='Common Code Group',
  ]),
  ('소유·사용', [
   ('OWNER_DOMAIN_CD','공통코드 그룹 소유 도메인 접두어 코드','Owner Domain Prefix Code','VARCHAR(10)','N','','CK (값 목록)',
-   '값을 더하거나 뜻을 바꿀 때 묻는 결정 번호 계열. 한 도메인만 쓰면 그 도메인, 두 도메인 이상이 쓰면 `CMM`이고 `CMM` 그룹은 CM 결정 번호로 묻고 쓰는 도메인을 모두 함께 고친다. 소유가 바뀌어도 번호는 그대로다 (CM-3 B). 도메인 정책 그룹은 그 도메인 (CM-15 A).'),
+   '값을 더하거나 뜻을 바꿀 때 묻는 결정 번호 계열. 한 도메인만 쓰면 그 도메인, 두 도메인 이상이 쓰면 `SYS`(DG-7 C, 전에는 `CMM`)이고 그 그룹은 CM 결정 번호로 묻고 쓰는 도메인을 모두 함께 고친다. 소유가 바뀌어도 번호는 그대로다 (CM-3 B). 도메인 정책 그룹은 그 도메인 (CM-15 A).'),
   yn('USE_YN','공통코드 그룹 사용 여부','Common Code Group In-Use Flag','Y',
      'N이면 이 그룹의 값은 모두 새로 고를 수 없다(새 선택 = 그룹 Y이고 값 Y). 값 행의 `USE_YN`은 그대로 두어, 그룹을 다시 켜면 원래 상태로 돌아간다. 이미 저장된 업무 행의 이름 표시는 계속된다 (CM-23 A). 삭제와 별개 (선행 4).'),
  ]),
  ('추가 속성 정의', _attr_def(1) + _attr_def(2) + _attr_def(3) + _attr_def(4) + _attr_def(5)),
  ('설명', [
   ('CODE_GROUP_DESC','공통코드 그룹 설명','Common Code Group Description','VARCHAR(1000)','Y','','',
-   '그룹의 용도. 쓰는 업무 컬럼 목록은 적지 않고 `CMM_CODE_GROUP_COLUMN` 행으로 둔다 (CM-13 A, CM-4 A).'),
+   '그룹의 용도. 쓰는 업무 컬럼 목록은 적지 않고 `SYS_CODE_GROUP_COLUMN` 행으로 둔다 (CM-13 A, CM-4 A).'),
  ]),
  ('관리', [
   ROWVER('관리자 화면 저장은 `WHERE ROW_VER = 읽은 값`으로 고치고 1 올린다. 0건이면 다른 관리자가 먼저 고친 것이라 다시 읽는다. Flyway 변경도 1 올린다 (CM-25 A).'),
  ]),
  ],
- idx=['UK `UK_CMM_CODE_GROUP_CODE_GROUP_CD` (`CODE_GROUP_CD`) (재사용 금지, 선행 4)',
-      'UK `UK_CMM_CODE_GROUP_CODE_GROUP_ID_CODE_GROUP_CD` (`CODE_GROUP_ID`, `CODE_GROUP_CD`) (값 테이블 복합 FK의 대상, CM-2 B)'],
+ idx=['UK `UK_SYS_CODE_GROUP_CODE_GROUP_CD` (`CODE_GROUP_CD`) (재사용 금지, 선행 4)',
+      'UK `UK_SYS_CODE_GROUP_CODE_GROUP_ID_CODE_GROUP_CD` (`CODE_GROUP_ID`, `CODE_GROUP_CD`) (값 테이블 복합 FK의 대상, CM-2 B)'],
  check=['`ATTRn_TYPE_CD = \'CODE\'`이면 `ATTRn_REF_GROUP_CD IS NOT NULL`, 그 밖에는 `ATTRn_REF_GROUP_CD IS NULL` (n = 1~5, 5개 CHECK, CM-8 A). 형식이 NULL이면 참조 그룹도 NULL이어야 한다'])
 
 # =========================================================== 2. 공통코드 값
-table(t='CMM_CODE', ko='공통코드 값', en='Common Code Value',
+table(t='SYS_CODE', ko='공통코드 값', en='Common Code Value',
  desc='그룹별 코드 값마다 1행. 업무 테이블의 `_CD` 컬럼은 이 표의 `CODE_CD` 문자열을 그대로 저장하고 FK는 걸지 않는다 (코드 저장 방식 A, 2026-11-22). '
       'CHECK가 걸린 업무 컬럼은 값 목록이 CHECK에도 있다(규칙 4). CHECK가 없는 코드 컬럼은 저장 때 앱이 확인하고 매일 검증 배치가 찾는다 (CM-12 A). 정책값도 이 표의 정책 그룹 행이다 (CM-15 A, CM-17 A). '
       '예: `MEMBER_STATUS`의 `ACTIVE` 정상, `MEMBER_POLICY`의 `WITHDRAWAL_GRACE_PERIOD`(`ATTR1_VAL` 7, `ATTR2_VAL` 일).',
@@ -75,8 +75,8 @@ table(t='CMM_CODE', ko='공통코드 값', en='Common Code Value',
  ('식별', [
   ('CODE_ID','공통코드 값 고유 식별 번호','Common Code Value Unique Identifier',ID,'N','','PK',
    '도메인 생성기가 매긴 블록 번호 (CM-9 A). 업무 테이블은 이 값을 저장하지 않는다. 정의서 코드 값 행의 메모 칸 숫자가 이 값이다. 예: 100321 `MEMBER_STATUS`.`ACTIVE`.'),
-  ('CODE_GROUP_ID','소속 공통코드 그룹 식별 번호','Owning Common Code Group Identifier',ID,'N','','FK → `CMM_CODE_GROUP` (복합 FK)',
-   '(`CODE_GROUP_ID`, `CODE_GROUP_CD`) 복합 FK → `CMM_CODE_GROUP` UK (`CODE_GROUP_ID`, `CODE_GROUP_CD`). 두 값이 어긋나면 DB가 막는다 (CM-2 B, 상품 PC-266 A와 같은 방식).'),
+  ('CODE_GROUP_ID','소속 공통코드 그룹 식별 번호','Owning Common Code Group Identifier',ID,'N','','FK → `SYS_CODE_GROUP` (복합 FK)',
+   '(`CODE_GROUP_ID`, `CODE_GROUP_CD`) 복합 FK → `SYS_CODE_GROUP` UK (`CODE_GROUP_ID`, `CODE_GROUP_CD`). 두 값이 어긋나면 DB가 막는다 (CM-2 B, 상품 PC-266 A와 같은 방식).'),
   ('CODE_GROUP_CD','소속 공통코드 그룹 코드 (중복 저장)','Owning Common Code Group Code (Denormalized)','VARCHAR(50)','N','','복합 FK, UK',
    '그룹 테이블 조인 없이 `WHERE CODE_GROUP_CD = … AND CODE_CD = …`로 찾으려고 중복 저장한다. 매일 검증 배치와 운영 조회가 이 값으로 찾는다 (CM-2 B).'),
   ('CODE_CD','공통코드 값','Common Code Value','VARCHAR(50)','N','','UK',
@@ -106,14 +106,14 @@ table(t='CMM_CODE', ko='공통코드 값', en='Common Code Value',
   ROWVER('관리자 화면 저장은 `WHERE ROW_VER = 읽은 값`으로 고치고 1 올린다. 두 관리자가 같은 정책값을 동시에 고쳐도 나중 저장이 앞 저장을 말없이 덮지 않는다. Flyway 변경도 1 올린다 (CM-25 A).'),
  ]),
  ],
- idx=['UK `UK_CMM_CODE_CODE_GROUP_CD_CODE_CD` (`CODE_GROUP_CD`, `CODE_CD`) (CM-2 B)',
-      'IX `IX_CMM_CODE_CODE_GROUP_ID_CODE_GROUP_CD` (`CODE_GROUP_ID`, `CODE_GROUP_CD`) (복합 FK)',
-      'IX `IX_CMM_CODE_CODE_GROUP_CD_SORT_SN` (`CODE_GROUP_CD`, `SORT_SN`) (그룹별 표시 순서, CM-5 B)',
-      '복합 FK `FK_CMM_CODE_CODE_GROUP_ID` (`CODE_GROUP_ID`, `CODE_GROUP_CD`) → `CMM_CODE_GROUP` UK (`CODE_GROUP_ID`, `CODE_GROUP_CD`) (CM-2 B)'],
+ idx=['UK `UK_SYS_CODE_CODE_GROUP_CD_CODE_CD` (`CODE_GROUP_CD`, `CODE_CD`) (CM-2 B)',
+      'IX `IX_SYS_CODE_CODE_GROUP_ID_CODE_GROUP_CD` (`CODE_GROUP_ID`, `CODE_GROUP_CD`) (복합 FK)',
+      'IX `IX_SYS_CODE_CODE_GROUP_CD_SORT_SN` (`CODE_GROUP_CD`, `SORT_SN`) (그룹별 표시 순서, CM-5 B)',
+      '복합 FK `FK_SYS_CODE_CODE_GROUP_ID` (`CODE_GROUP_ID`, `CODE_GROUP_CD`) → `SYS_CODE_GROUP` UK (`CODE_GROUP_ID`, `CODE_GROUP_CD`) (CM-2 B)'],
  check=[])
 
 # =========================================================== 3. 공통코드 그룹 사용 컬럼
-table(t='CMM_CODE_GROUP_COLUMN', ko='공통코드 그룹 사용 컬럼', en='Common Code Group Usage Column',
+table(t='SYS_CODE_GROUP_COLUMN', ko='공통코드 그룹 사용 컬럼', en='Common Code Group Usage Column',
  desc='(업무 테이블, 코드 컬럼)마다 1행. 그 컬럼이 어느 그룹의 값을 저장하는지와 CHECK가 걸렸는지를 담는다 (CM-13 A, CM-14 A). '
       '매일 검증 배치가 이 목록으로 "업무 컬럼 값이 그룹 값에 있는지" 검사 SQL을 만들고(CM-12 A), 마이그레이션 뒤 자동 테스트와 매일 검증이 CHECK 표시가 Y인 컬럼의 CHECK 값 목록을 공통코드 값과 대조한다(CM-14 A). '
       '관리자 화면은 이 표시로 어느 그룹의 값 추가를 막을지 안다 (CM-19 A). 시드는 도메인 생성기가 정의서와 같은 출처에서 만들고, 컬럼이 생기는 차수의 Flyway 파일에 넣는다 (CM-24 B). '
@@ -125,7 +125,7 @@ table(t='CMM_CODE_GROUP_COLUMN', ko='공통코드 그룹 사용 컬럼', en='Com
  cols=[
  ('식별', [
   ('CODE_GROUP_COLUMN_ID','공통코드 그룹 사용 컬럼 고유 식별 번호','Common Code Group Usage Column Unique Identifier',ID,'N','','PK',''),
-  ('CODE_GROUP_ID','사용하는 공통코드 그룹 식별 번호','Used Common Code Group Identifier',ID,'N','','FK → `CMM_CODE_GROUP`',
+  ('CODE_GROUP_ID','사용하는 공통코드 그룹 식별 번호','Used Common Code Group Identifier',ID,'N','','FK → `SYS_CODE_GROUP`',
    '이 컬럼이 값을 저장하는 그룹. 한 그룹을 여러 컬럼이 쓴다 (1:N, CM-13 A).'),
   ('TABLE_NM','업무 테이블 물리명','Business Table Physical Name','VARCHAR(64)','N','','UK',
    '예: `PAY_PAYMENT`. 이름은 64자 이내 (MY-6 A).'),
@@ -138,25 +138,29 @@ table(t='CMM_CODE_GROUP_COLUMN', ko='공통코드 그룹 사용 컬럼', en='Com
      '그래서 값 목록 CHECK는 `컬럼 IN (\'값1\', \'값2\', …)` 꼴로 쓴다. 그룹 행에 있던 표시를 컬럼 단위로 옮겼다 (CM-14 A). Y인 컬럼이 쓰는 그룹은 값 추가·코드·뜻·사용 중지를 Flyway로만 한다 (CM-19 A).'),
  ]),
  ],
- idx=['UK `UK_CMM_CODE_GROUP_COLUMN_TABLE_NM_COLUMN_NM` (`TABLE_NM`, `COLUMN_NM`) (컬럼마다 그룹 하나, CM-13 A)',
-      'IX `IX_CMM_CODE_GROUP_COLUMN_CODE_GROUP_ID` (`CODE_GROUP_ID`, FK)'],
+ idx=['UK `UK_SYS_CODE_GROUP_COLUMN_TABLE_NM_COLUMN_NM` (`TABLE_NM`, `COLUMN_NM`) (컬럼마다 그룹 하나, CM-13 A)',
+      'IX `IX_SYS_CODE_GROUP_COLUMN_CODE_GROUP_ID` (`CODE_GROUP_ID`, FK)'],
  check=[])
 
 TABLE_GROUPS = [
- ('공통코드', ['CMM_CODE_GROUP', 'CMM_CODE', 'CMM_CODE_GROUP_COLUMN']),
+ ('공통코드', ['SYS_CODE_GROUP', 'SYS_CODE', 'SYS_CODE_GROUP_COLUMN']),
 ]
 
 _DOMS = [('CMM', '공통', 'Common'), ('MBR', '회원', 'Member'), ('PRD', '상품', 'Product'), ('DSP', '전시', 'Display'), ('PRM', '프로모션', 'Promotion'),
          ('ORD', '주문', 'Order'), ('PAY', '결제', 'Payment'), ('CLM', '클레임', 'Claim'), ('DLV', '배송', 'Delivery'), ('WMS', '창고·입출고 작업', 'Warehouse Management'),
          ('INV', '재고', 'Inventory'), ('SCM', '생산·소싱', 'Supply Chain'), ('RVW', '리뷰', 'Review'), ('CS', '고객센터', 'Customer Service'), ('STL', '정산', 'Settlement'),
          ('ADM', '관리자', 'Administration'), ('SYS', '시스템', 'System'), ('NTF', '알림', 'Notification'), ('BAT', '배치', 'Batch')]
+# 도메인 통합 (2026-12-06 DG-1~DG-8): 남은 13개 도메인을 묶음 4개로 합치고 접두어도 묶음 접두어로 (DG-3 A: 운영 기반 SYS, 마케팅·전시 PRM, 고객 지원 CLM, 공급·정산 SCM).
+# 소유 도메인 값은 10개만 쓰고(DG-7 C), 뺀 9개의 CODE_ID 자리는 비워 둔다(뒤 값 번호가 밀리지 않게, common/cmm.py가 _DOMS 순서로 번호를 매김).
+OWNER_DOMAIN_RETIRED = {'CMM', 'DSP', 'WMS', 'RVW', 'CS', 'STL', 'ADM', 'NTF', 'BAT'}
+_GRP = {'SYS': ('운영 기반', 'Operations Platform'), 'PRM': ('마케팅·전시', 'Marketing and Display'), 'CLM': ('고객 지원', 'Customer Support'), 'SCM': ('공급·정산', 'Supply and Settlement')}
 _TYPES = [('TEXT', '문자', 'Text', '그대로 저장'), ('INTEGER', '정수', 'Integer', '부호 있는 정수 문자열. 예: `12`'),
           ('DECIMAL', '소수', 'Decimal', '소수점 문자열. 예: `0.3`'), ('YN', 'Y/N', 'Yes or No', '`Y` 또는 `N`'),
           ('DATE', '일자', 'Date', '`YYYY-MM-DD`'), ('TIME', '시각', 'Time of Day', '`HH:MM` (24시간). 예: 출고 마감 시각 `14:00` (CM-17 A 예시, CM-33 A로 유지)'),
           ('CODE', '코드', 'Code', '`ATTRn_REF_GROUP_CD` 그룹의 `CODE_CD` (CM-8 A, CM-6 A)')]
 CODES = {
- 'OWNER_DOMAIN_CD': [(c, k, e, '도메인 접두어 (선행 3). `CMM`은 두 도메인 이상이 쓰는 그룹과 공통코드 자체 그룹 (CM-3 B)' if c == 'CMM' else '도메인 접두어 (선행 3)', n * 10)
-                     for n, (c, k, e) in enumerate(_DOMS, 1)],
+ 'OWNER_DOMAIN_CD': [(c, _GRP.get(c, (k, e))[0], _GRP.get(c, (k, e))[1], '도메인 접두어 (선행 3, 도메인 통합 DG-3 A). `SYS`는 운영 기반 묶음(공통코드·관리자·시스템·배치·알림)과 두 도메인 이상이 쓰는 그룹 (CM-3 B, DG-7 C로 `CMM`을 바꿈)' if c == 'SYS' else '도메인 접두어 (선행 3, 도메인 통합 DG-3 A)', n * 10)
+                     for n, (c, k, e) in enumerate(_DOMS, 1) if c not in OWNER_DOMAIN_RETIRED],
  'ATTR1_TYPE_CD': [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(_TYPES, 1)],
 }
 for _i in range(2, 6): CODES[f'ATTR{_i}_TYPE_CD'] = CODES['ATTR1_TYPE_CD']
@@ -270,8 +274,8 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 출시 전에 값을 정한다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
  ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 확정한 값이 아니다.', '정책 그룹'),
- ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`CMM_CODE_GROUP_COLUMN`'),
+ ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`SYS_CODE_GROUP_COLUMN`'),
 ]
 
-PHASE = {'CMM_CODE_GROUP': '1차', 'CMM_CODE': '1차', 'CMM_CODE_GROUP_COLUMN': '1차'}  # CM-24 B
+PHASE = {'SYS_CODE_GROUP': '1차', 'SYS_CODE': '1차', 'SYS_CODE_GROUP_COLUMN': '1차'}  # CM-24 B
 PHASE_COL = {}

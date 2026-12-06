@@ -47,7 +47,7 @@ for key, vals in CODES.items():
             if c[0] in cols:
                 CODE_MAP[(t['t'], c[0])] = vals; CODE_KEY[(t['t'], c[0])] = key; hit += 1
     assert hit, key
-# 값을 CMM_CODE에만 둔 컬럼(CHECK 없는 그룹)도 정의서에 값 행을 그린다 (지시 규칙 4, 2026-11-30). 값 출처는 cmm/cmm.py 하나(code_values.json).
+# 값을 SYS_CODE에만 둔 컬럼(CHECK 없는 그룹)도 정의서에 값 행을 그린다 (지시 규칙 4, 2026-11-30). 값 출처는 cmm/cmm.py 하나(code_values.json).
 # 큰 표준 목록(은행, 카드사, 시도, 시군구)은 값 행 대신 참조 행 한 줄 (C-153 A).
 import json as _json0
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
@@ -132,7 +132,7 @@ def il(s):
 BOX = '☐'
 def phcell(p):  # 차수 칸은 1차·2차만 적는다. 1차 안의 구분은 테이블 정보 표 차수 줄과 공통코드 PDF 값의 차수 칸 (C-226, 2026-12-03 사용자 지시)
     return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{"1차" if p.startswith("1차") else p}</td>'
-# CMM_CODE 가상 CODE_ID (공통코드 PDF와 같은 값): 값 목록이 같은 코드 그룹을 찾아 연결
+# SYS_CODE 가상 CODE_ID (공통코드 PDF와 같은 값): 값 목록이 같은 코드 그룹을 찾아 연결
 import json as _json
 _IDS = _json.load(open(os.path.join(OUT, 'code_ids.json'), encoding='utf-8'))  # cmm/cmm.py가 먼저 만든다
 def _cid(vals, v):  # 공통코드에서 온 값은 그룹을 알고 있다
@@ -168,7 +168,7 @@ DEL = [
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','','`CMM_CODE` 보유 기간 코드 (선행 결정 7).'),
+ ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','','`SYS_CODE` 보유 기간 코드 (선행 결정 7).'),
  ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','탈퇴 확정일 등. 이름은 후보.'),
  ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','지나면 일 배치가 파기 (선행 결정 7, 11-3).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','',''),
@@ -239,7 +239,7 @@ open(os.path.join(OUT, f'names{FS}.html'), 'w').write(page('회원 도메인 테
 # ---------------- 2. 컬럼 정의 PDF
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값(숫자)을 미리 적어 두었다. 확정 칸은 사용자가 컬럼 검토에서 직접 확정한 컬럼만 ☑이고, 코드 값 행은 그 컬럼이 확정된 것만 ☑이다 (2026-11-30 C-124 A로 근거 없는 표시 20개를 비움, 이번 결정으로 바뀐 2개는 C-123 A로 비움). 2026-12-03 사용자 지시 "1차 확정 체크해."로 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차 생성 (2차 사용)·FK 2차 포함)을 모두 ☑로 바꿨다. 2차 테이블과 차수가 2차인 코드 값은 비워 둔다. 같은 날 DB 전환 회원 적용(C-229~C-237)으로 내용이 바뀐 1차 행 16개(길이를 줄인 컬럼 8개, 외부 인증 연동 로그 PK·FK 4개, 로그인 수단·기기 세션 UK와 그 컬럼 4개)도 확정을 유지한다 (C-239 B).<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 회원 1차 테이블: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안의 컬럼 차수는 세 가지다: "1차"는 1차 흐름이 채우는 컬럼, "1차 생성 (2차 사용)"은 1차에 만들고 NOT NULL·기본값·CHECK도 1차에 확정하지만 1차 흐름에서는 채우지 않는 컬럼(C-121 A 72개 + 직권 탈퇴 처리 관리자 C-131 A + 휴면 해제 일시 C-136 A = 74개, 탈퇴 구분 코드는 C-142 A로 1차), "1차 (FK 2차)"는 부모가 2차 이후 테이블인 FK 컬럼이다(컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수, 1차-6 A). 원클릭 카드 컬럼과 기본 배송지 컬럼(1차-9 B, 2026-11-30 배송지 테이블을 2차로 옮김)은 "1차 생성 (2차 사용, FK 2차)"다. 탈퇴는 1차, 휴면은 2차다(C-120 A). 코드 값의 차수는 그 컬럼을 따르고, 인덱스·제약 행은 FK 2차 컬럼의 인덱스만 그 컬럼 차수이고 나머지는 테이블 차수다. 표의 차수 칸에는 "1차"·"2차"만 적고, 1차 안의 구분은 테이블 정보 표의 차수 줄(컬럼 목록)과 공통코드 PDF(<code>공통코드_CMM_CODE_회원도메인.pdf</code>) 코드 값의 차수 칸에 적는다 (C-226, 2026-12-03).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 회원 1차 테이블: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안의 컬럼 차수는 세 가지다: "1차"는 1차 흐름이 채우는 컬럼, "1차 생성 (2차 사용)"은 1차에 만들고 NOT NULL·기본값·CHECK도 1차에 확정하지만 1차 흐름에서는 채우지 않는 컬럼(C-121 A 72개 + 직권 탈퇴 처리 관리자 C-131 A + 휴면 해제 일시 C-136 A = 74개, 탈퇴 구분 코드는 C-142 A로 1차), "1차 (FK 2차)"는 부모가 2차 이후 테이블인 FK 컬럼이다(컬럼과 CHECK는 1차, FK 제약은 부모를 만드는 차수, 1차-6 A). 원클릭 카드 컬럼과 기본 배송지 컬럼(1차-9 B, 2026-11-30 배송지 테이블을 2차로 옮김)은 "1차 생성 (2차 사용, FK 2차)"다. 탈퇴는 1차, 휴면은 2차다(C-120 A). 코드 값의 차수는 그 컬럼을 따르고, 인덱스·제약 행은 FK 2차 컬럼의 인덱스만 그 컬럼 차수이고 나머지는 테이블 차수다. 표의 차수 칸에는 "1차"·"2차"만 적고, 1차 안의 구분은 테이블 정보 표의 차수 줄(컬럼 목록)과 공통코드 PDF(<code>공통코드_SYS_CODE_회원도메인.pdf</code>) 코드 값의 차수 칸에 적는다 (C-226, 2026-12-03).<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 문자 길이 <code>VARCHAR(n)</code>은 글자 수다. 한글이 들어가는 컬럼 24개는 Oracle 바이트 수를 3으로 나눠(올림) 줄였고, 영문·숫자만 들어가는 컬럼은 숫자 그대로다 (MY-3 B, C-229 A~C-231 A). 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬 (MY-5 A). <b>함수 UK·함수 IX</b>는 MySQL 함수 인덱스(<code>UNIQUE ((식))</code>)로 만들고, 조회 SQL은 인덱스와 같은 식을 써야 인덱스를 탄다 (MY-8 A, C-232 A).<br>'
         '· 노란 행: 결정 항목에 없던 제안 컬럼이거나 확인이 필요한 컬럼 (설명에 빨간 표시).<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개, 개인정보 보유 4개). 선행 결정으로 정해져 있다.<br>'
@@ -311,7 +311,7 @@ for i, t in enumerate(T, 1):
         if (t['t'], p) in CMM_REF:
             secs += (f'<tr class="cv first last"><td class="n">{i}-{k}-↺</td><td class="p">↺ 공통코드 값 목록</td>'
                      '<td colspan="6">값 목록은 공통코드 ' + ', '.join(f'<code>{g}</code> 그룹({il(ko2)}, ' + (f'값 {n}개' if n else '값은 시드 파일로 적재') + ')' for g, ko2, n in CMM_REF[(t['t'], p)])
-                     + '에 있다. 표준 목록이라 값 행을 늘어놓지 않고 공통코드 PDF(<code>공통코드_CMM_CODE_회원도메인.pdf</code>)에 둔다.</td>'
+                     + '에 있다. 표준 목록이라 값 행을 늘어놓지 않고 공통코드 PDF(<code>공통코드_SYS_CODE_회원도메인.pdf</code>)에 둔다.</td>'
                      + (f'<td class="ck on">☑</td>' if (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) or c1(t['t'], cphase(t['t'], p)) else f'<td class="ck">{BOX}</td>') + phcell(cphase(t['t'], p)) + '<td class="memo"></td></tr>')
         if _fold:
             secs += (f'<tr class="cv first last"><td class="n">{i}-{k}-↺</td><td class="p">↺ 같은 컬럼의 값 목록</td>'
@@ -341,7 +341,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 
-codes = '<h2 class="t">코드 값 목록 (제안)</h2><p>CHECK 제약을 거는 코드와 <code>CMM_CODE</code>에 담을 값. 정렬은 표시 순서.</p>'
+codes = '<h2 class="t">코드 값 목록 (제안)</h2><p>CHECK 제약을 거는 코드와 <code>SYS_CODE</code>에 담을 값. 정렬은 표시 순서.</p>'
 for k, (col, vals) in enumerate([(c_, v_) for c_, v_ in CODES.items() if not P1 or c_ in set(CODE_KEY[k_] for k_ in CODE_MAP)], 1):
     codes += f'<h3>C{k}. {il(col)}</h3><table><tr><th>코드</th><th>한글명</th><th>영문명</th><th>설명</th><th>정렬</th><th>확정</th><th>메모</th></tr>'
     for v in vals:

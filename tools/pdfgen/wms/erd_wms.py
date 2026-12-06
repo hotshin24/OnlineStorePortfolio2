@@ -35,13 +35,13 @@ for d in ('inv', 'dlv'):
             p = _fk(c)
             if p in BY: RELS.append((t['t'], c[0], p, c[4] == 'N'))
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[0] for r in RELS if r[0] not in BY})
-DOM = {'ADM': '관리자 도메인, 이름 후보', 'INV': '재고 도메인', 'DLV': '배송 도메인'}
+DOM = {'SYS': '운영 기반 묶음', 'INV': '재고 도메인', 'DLV': '배송 도메인'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
-    L = ['---', 'title: 창고 도메인 (WMS) 관계 요약', '---',
+    L = ['---', 'title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 창고 1차 테이블 {len(BY)}개(창고·로케이션 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자 테이블이다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼',
          'erDiagram']
@@ -60,7 +60,7 @@ def mmd_summary():
 SW, SH = 300, 58
 # 위: 배송 4개(창고 FK), 가운데: 창고(넓은 상자), 아래: 재고 3개와 로케이션. 선은 곧게 내리고, 로케이션 FK 2개만 아래로 돌린다.
 POS = {
-    'WMS_WAREHOUSE': (0, 300, 1360, 90), 'WMS_LOCATION': (1060, 600, SW, 80), 'ADM_USER': (1620, 316, SW, SH),
+    'SCM_WAREHOUSE': (0, 300, 1360, 90), 'SCM_LOCATION': (1060, 600, SW, 80), 'SYS_ADMIN_USER': (1620, 316, SW, SH),
     'DLV_SHIPMENT_REQUEST': (0, 40, SW, SH), 'DLV_SHIPMENT': (350, 40, SW, SH), 'DLV_PICKUP_REQUEST': (700, 40, SW, SH), 'DLV_PICKUP': (1050, 40, SW, SH),
     'INV_SUPPLY_STOCK': (0, 600, SW, SH), 'INV_STOCK': (340, 600, SW, SH), 'INV_FREEBIE_STOCK': (680, 600, SW, SH),
 }
@@ -68,17 +68,17 @@ _UP = 'exitX=0.5;exitY=0;entryX={x};entryY=1;'
 _DOWN = 'exitX=0.5;exitY=1;entryX={x};entryY=0;'
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
-    ('WMS_LOCATION', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(1210 / 1360, 3))),
-    ('WMS_WAREHOUSE', 'ADM_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
-    ('INV_SUPPLY_STOCK', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(150 / 1360, 3))),
-    ('INV_STOCK', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(490 / 1360, 3))),
-    ('INV_FREEBIE_STOCK', 'WMS_WAREHOUSE'): ([], _UP.format(x=round(830 / 1360, 3))),
-    ('INV_STOCK', 'WMS_LOCATION'): ([(490, 760), (1270, 760)], 'exitX=0.5;exitY=1;entryX=0.7;entryY=1;', (0.3, -8)),
-    ('INV_FREEBIE_STOCK', 'WMS_LOCATION'): ([(830, 730), (1150, 730)], 'exitX=0.5;exitY=1;entryX=0.3;entryY=1;', (0, -8)),
-    ('DLV_SHIPMENT_REQUEST', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(150 / 1360, 3))),
-    ('DLV_SHIPMENT', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(500 / 1360, 3))),
-    ('DLV_PICKUP_REQUEST', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(850 / 1360, 3))),
-    ('DLV_PICKUP', 'WMS_WAREHOUSE'): ([], _DOWN.format(x=round(1200 / 1360, 3))),
+    ('SCM_LOCATION', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(1210 / 1360, 3))),
+    ('SCM_WAREHOUSE', 'SYS_ADMIN_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('INV_SUPPLY_STOCK', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(150 / 1360, 3))),
+    ('INV_STOCK', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(490 / 1360, 3))),
+    ('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(830 / 1360, 3))),
+    ('INV_STOCK', 'SCM_LOCATION'): ([(490, 760), (1270, 760)], 'exitX=0.5;exitY=1;entryX=0.7;entryY=1;', (0.3, -8)),
+    ('INV_FREEBIE_STOCK', 'SCM_LOCATION'): ([(830, 730), (1150, 730)], 'exitX=0.5;exitY=1;entryX=0.3;entryY=1;', (0, -8)),
+    ('DLV_SHIPMENT_REQUEST', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(150 / 1360, 3))),
+    ('DLV_SHIPMENT', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(500 / 1360, 3))),
+    ('DLV_PICKUP_REQUEST', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(850 / 1360, 3))),
+    ('DLV_PICKUP', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(1200 / 1360, 3))),
 }
 def pts(ch, p):
     r = ROUTE.get((ch, p))
@@ -96,7 +96,7 @@ def summary_cells():
         nid[0] += 1; return f'w{prefix}{nid[0]}'
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
-    cells.append(f'<mxCell id="wtitle" value="{esc("창고 도메인 (WMS) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>')
+    cells.append(f'<mxCell id="wtitle" value="{esc("공급·정산 묶음 · 창고 (SCM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → wms/erd_wms.py ({TODAY}) · 창고 1차 테이블 {len(BY)}개(창고·로케이션 마스터, 이름 후보, WC-1~WC-12) · 회색 점선 상자 = 다른 도메인(창고 테이블을 가리키는 재고·배송 테이블, 관리자) · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="wnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-40" width="1800" height="40" as="geometry"/></mxCell>')

@@ -1,7 +1,7 @@
 ---
 title: 회원 도메인 (MBR) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-05). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-06). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK). 선 이름은 FK 컬럼
 erDiagram
     %% ---- 가입·계정
@@ -63,8 +63,6 @@ erDiagram
     MBR_ADVERTISING_PLATFORM_SHARE_HIST["MBR_ADVERTISING_PLATFORM_SHARE_HIST 외부 광고 플랫폼 회원 정보 제공 이력"] {
     }
     %% ---- 다른 도메인 (후보)
-    ADM_USER["ADM_USER (관리자 도메인, 후보)"] {
-    }
     PRD_CATEGORY["PRD_CATEGORY (상품 도메인, 후보)"] {
     }
     PRD_PRICE_HIST["PRD_PRICE_HIST (상품 도메인, 후보)"] {
@@ -77,12 +75,14 @@ erDiagram
     }
     PRM_DISCOUNT_POLICY["PRM_DISCOUNT_POLICY (프로모션 도메인, 후보)"] {
     }
-    SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (시스템 도메인 (외부 업체 마스터), 후보)"] {
+    SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음, 후보)"] {
+    }
+    SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (운영 기반 묶음 (외부 업체 마스터), 후보)"] {
     }
     %% ---- 관계
     PRM_COUPON_PACK |o--o{ MBR_GRADE : "GRADE_COUPON_PACK_ID"
     PRM_DISCOUNT_POLICY |o--o{ MBR_GRADE : "BIRTHDAY_COUPON_POLICY_ID"
-    ADM_USER |o--o{ MBR_MEMBER : "WITHDRAWAL_ADMIN_USER_ID"
+    SYS_ADMIN_USER |o--o{ MBR_MEMBER : "WITHDRAWAL_ADMIN_USER_ID"
     MBR_GRADE ||--o{ MBR_MEMBER : "GRADE_ID"
     MBR_MEMBER ||--o| MBR_MEMBER_DETAIL : "MEMBER_ID"
     MBR_DELIVERY_ADDRESS |o--o{ MBR_MEMBER_DETAIL : "DEFAULT_DELIVERY_ADDRESS_ID"
@@ -115,11 +115,11 @@ erDiagram
     MBR_MEMBER ||--o{ MBR_PREFERENCE : "MEMBER_ID"
     PRD_CATEGORY |o--o{ MBR_PREFERENCE : "CATEGORY_ID"
     MBR_MEMBER ||--o{ MBR_PROFILE_IMAGE : "MEMBER_ID"
-    ADM_USER |o--o{ MBR_PROFILE_IMAGE : "INSPECTOR_ADMIN_USER_ID"
+    SYS_ADMIN_USER |o--o{ MBR_PROFILE_IMAGE : "INSPECTOR_ADMIN_USER_ID"
     MBR_MEMBER ||--o{ MBR_SAVED_PAYMENT_METHOD : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_ACCOUNT_MERGE_HIST : "SOURCE_MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_ACCOUNT_MERGE_HIST : "TARGET_MEMBER_ID"
     MBR_MEMBER ||--o| MBR_MEMBER_ELIGIBILITY : "MEMBER_ID"
-    ADM_USER |o--o{ MBR_MEMBER_ELIGIBILITY : "QUALIFICATION_APPROVER_ADMIN_USER_ID"
+    SYS_ADMIN_USER |o--o{ MBR_MEMBER_ELIGIBILITY : "QUALIFICATION_APPROVER_ADMIN_USER_ID"
     MBR_MEMBER ||--o| MBR_MEMBER_SETTING : "MEMBER_ID"
     MBR_SAVED_PAYMENT_METHOD |o--o{ MBR_MEMBER_SETTING : "LAST_SAVED_PAYMENT_METHOD_ID"

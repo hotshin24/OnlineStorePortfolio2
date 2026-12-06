@@ -1,4 +1,4 @@
-# 공통코드(CMM) 도메인 자체 코드 (CMM_CODE) PDF용 HTML과 code_ids_cmm.json을 만든다 (2026-12-05 공통코드 컬럼 검토 CM-1~CM-25).
+# 공통코드(CMM) 도메인 자체 코드 (SYS_CODE) PDF용 HTML과 code_ids_cmm.json을 만든다 (2026-12-05 공통코드 컬럼 검토 CM-1~CM-25).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json> <WMS code_ids_wms.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_cmm.json을 쓴다. common/render.py가 같은 폴더의 code_ids_cmm.json을 읽는다.
 # 번호는 WMS 블록(그룹 1521~1523, 값 102281~102300) 다음 블록에서 받고 시작 번호를 고정한다(CMM_FIRST_G·C, 재고 IC-489 A와 같은 방식).
@@ -47,7 +47,7 @@ for col in USES:
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
     ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
     G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in ucols), ck, ph, list(CODES[col]), ''))
-G.append(('POLICY_UNIT', None, '정책값 단위', 'Policy Value Unit', '도메인 정책 그룹(`MEMBER_POLICY` 등)의 `CMM_CODE.ATTR2_VAL` (CM-17 A, 컬럼 없음)', 'N', '1차',
+G.append(('POLICY_UNIT', None, '정책값 단위', 'Policy Value Unit', '도메인 정책 그룹(`MEMBER_POLICY` 등)의 `SYS_CODE.ATTR2_VAL` (CM-17 A, 컬럼 없음)', 'N', '1차',
           [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(POLICY_UNIT, 1)], ''))
 assert len({x[0] for x in G}) == len(G)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV) | set(WMS))
@@ -63,8 +63,14 @@ CMM_LAST_C = 102340
 g, c = CMM_FIRST_G, CMM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
+from data import _DOMS, OWNER_DOMAIN_RETIRED
 for x in G:
     GID[x[0]] = g; g += 1
+    if x[0] == 'OWNER_DOMAIN':  # 뺀 소유 도메인 값의 번호 자리는 비워 둔다 (DG-7 C, 기존 번호 그대로)
+        for d in _DOMS:
+            if d[0] not in OWNER_DOMAIN_RETIRED: CODEID[(x[0], d[0])] = c
+            c += 1
+        continue
     for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
 assert c - 1 <= CMM_LAST_C, f'공통코드 값이 블록 값 자리({CMM_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
 LG, LC = g - 1, c - 1
@@ -105,28 +111,28 @@ def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
 NV = LC - C0 + 1; NP = PLC - CMM_POLICY_FIRST_C + 1; NPU = sum(1 for _g in PG_ for r in _g[4] if r[3] == '')
-body = ('<h1>공통코드 (CMM_CODE) — 공통코드 도메인 자체 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 공통코드 컬럼 검토 CM-1~CM-33 기준 · 테이블 구조는 <code>공통_컬럼정의서_검토용.pdf</code></div>'
-        f'<div class="box">공통코드 자체 그룹 {len(G)}개(값 {NV}개, 소유 <code>CMM</code>, CM-3 B) · 도메인 정책 그룹 {len(PG_)}개(값 {NP}개, 그중 값 [미정] {NPU}개, 소유는 그 도메인, CM-15 A) · 다른 그룹 재사용 없음</div>'
+body = ('<h1>공통코드 (SYS_CODE) — 공통코드 도메인 자체 코드 (제안)</h1>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 공통코드 컬럼 검토 CM-1~CM-33 기준 · 테이블 구조는 <code>운영기반_컬럼정의서_검토용.pdf</code></div>'
+        f'<div class="box">공통코드 자체 그룹 {len(G)}개(값 {NV}개, 소유 <code>SYS</code>, CM-3 B) · 도메인 정책 그룹 {len(PG_)}개(값 {NP}개, 그중 값 [미정] {NPU}개, 소유는 그 도메인, CM-15 A) · 다른 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 정렬 칸은 10 단위다 (CM-5 B). 다른 도메인 공통코드 PDF의 1 단위 정렬은 그 도메인을 다시 열 때 바꾼다 (반영 방법 R-B B).<br>'
         '· 도메인 정책 그룹(주문·결제·배송·재고)은 3장에 있다 (CM-18 A, 정책값 목록 확인 CM-26~CM-30). 회원 <code>MEMBER_POLICY</code>·상품 <code>PRODUCT_POLICY</code>는 각 도메인 공통코드 PDF에 있다.<br>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
-body += '<h2 class="g t">1. 공통코드 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
+body += '<h2 class="g t">1. 공통코드 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += (f'<div class="box">· 회원·상품·배송·주문·결제·재고·WMS 코드(마지막 그룹 {MG}, 마지막 값 {MC}, WMS 블록 값 자리는 102300까지) 뒤 블록에서 번호를 받는다 (시작 번호 고정).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리는 1560까지), 자체 그룹 값 <code>CODE_ID</code> {C0}~{LC}(값 자리는 {CMM_LAST_C}까지), 정책 그룹 값 {CMM_POLICY_FIRST_C}~{PLC}(값 자리는 {CMM_POLICY_LAST_C}까지).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:16%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:35%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
-         + '<th>값 CHECK</th><th>차수</th><th>쓰는 곳 (<code>CMM_CODE_GROUP_COLUMN</code> 행)</th>' + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
+         + '<th>값 CHECK</th><th>차수</th><th>쓰는 곳 (<code>SYS_CODE_GROUP_COLUMN</code> 행)</th>' + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
 for gc, col, ko, en, cols, ck, ph, vals, gd in G:
-    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">CMM</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">SYS</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
 for gc, ko, en, own, rows in PG_:
     ph = '1차' if any(pphase(r) == '1차' for r in rows) else '2차'
     body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{own}</td><td class="n">N</td><td class="n">{ph}</td>'
              f'<td>{il("컬럼 없음 (애플리케이션·배치 판단 로직). 쓰는 테이블은 3장 값 행 설명")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
-body += '<h2 class="g t">2. 코드 값 (CMM_CODE 행)</h2>'
+body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'
 for gc, col, ko, en, cols, ck, ph, vals, gd in G:
     body += (f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {GID[gc]} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
              '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:17%"><col style="width:21%"><col style="width:32%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
@@ -156,7 +162,7 @@ for gc, ko, en, own, rows in PG_:
         body += (f'<tr><td class="n">{CODEID[(gc, k)]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il(vv)}</td>'
                  f'<td class="n">{pn(u) if u else "-"}</td><td class="n">{pn(ty)}</td><td class="n">{rng or "-"}</td><td>{il(d)}</td><td class="n">{n * 10}</td><td class="n">{pphase(r)}</td>{CKS}</tr>')
     body += '</table>'
-open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>CMM_CODE 공통코드 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
+open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 공통코드 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}
 _grp.update({x[0]: {'gid': GID[x[0]], 'codes': {r[0]: CODEID[(x[0], r[0])] for r in x[4]}} for x in PG_})
 json.dump({'groups': _grp, 'col_codes': COLMAP},

@@ -36,7 +36,7 @@ def table(**kw):
     T.append(kw)
 
 _ADM = '관리자 FK 제약은 관리자 테이블 뒤 별도 Flyway 파일 (구현결정 IM-8 A).'
-_FRB = 'FK 예정 → `WMS_FREEBIE_ITEM` (후보)'
+_FRB = 'FK 예정 → `SCM_FREEBIE_ITEM` (후보)'
 
 # =========================================================== 1. 캠페인
 table(t='PRM_CAMPAIGN', ko='프로모션 캠페인', en='Promotion Campaign', ldel=True,
@@ -60,7 +60,7 @@ table(t='PRM_CAMPAIGN', ko='프로모션 캠페인', en='Promotion Campaign', ld
   ('CAMPAIGN_GOAL_DESC', '캠페인 목표', 'Campaign Goal Description', 'VARCHAR(334)', 'Y', '', '', '목표 매출·신규 회원 수 등 문장. 예: 아우터 매출 30억 원, 신규 가입 5,000명.'),
  ]),
  ('담당', [
-  fk('RESPONSIBLE_ADMIN_USER_ID', '캠페인 담당 관리자 식별 번호', 'Campaign Responsible Administrator Identifier', 'ADM_USER', 'Y', desc='마케팅 담당자 (PM-31 B). ' + _ADM),
+  fk('RESPONSIBLE_ADMIN_USER_ID', '캠페인 담당 관리자 식별 번호', 'Campaign Responsible Administrator Identifier', 'SYS_ADMIN_USER', 'Y', desc='마케팅 담당자 (PM-31 B). ' + _ADM),
  ]),
  ('운영', [
   yn('USE_YN', '사용 여부', 'Use Yes or No', 'Y', '새 할인 정책을 이 캠페인에 묶을 수 있는지. N이어도 이미 묶인 정책은 그대로 (선행 4).'),
@@ -92,7 +92,7 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
      desc='상품 쿠폰, 장바구니 쿠폰, 배송비 쿠폰, 즉시 할인, 함께 구매 할인, 결제 수단 행사, 사은품 행사, 이벤트 적립 (PM-2 A). 주문 출처 칸(OC-153 A)·주문당 사은품 1종(OC-139 A)·결제 적립 원장(1-2 A)과 하나씩 맞는다. 행을 만든 뒤 바꾸지 않는다.'),
   fk('CAMPAIGN_ID', '캠페인 식별 번호', 'Campaign Identifier', 'PRM_CAMPAIGN', 'Y', desc='묶이는 캠페인 (PM-31 B). NULL이면 캠페인 없음.'),
   ref('EXHIBITION_ID', '기획전 식별 번호', 'Exhibition Identifier',
-      desc='이 혜택이 걸린 기획전. 기획전은 전시 도메인(후보 `DSP_EXHIBITION`)이라 전시를 설계할 때 FK를 건다 (PM-30 A, 주문 OC-45 C 닫음). NULL이면 기획전과 무관.'),
+      desc='이 혜택이 걸린 기획전. 기획전은 전시 도메인(후보 `PRM_EXHIBITION`)이라 전시를 설계할 때 FK를 건다 (PM-30 A, 주문 OC-45 C 닫음). NULL이면 기획전과 무관.'),
  ]),
  ('이름·표시', [
   ('MANAGEMENT_NM', '관리 이름', 'Management Name', 'VARCHAR(100)', 'N', '', '', '내부용 이름. 고객 화면에 내보내지 않는다 (PM-6 A). 예: 26FW 니트 재구매 고객 10%.'),
@@ -178,8 +178,8 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
      '할인율이 정책값 `APPROVAL_DISCOUNT_RT_LIMIT`를 넘거나 예산이 `APPROVAL_BUDGET_AMT_LIMIT`를 넘으면 저장 때 Y (PM-38 A, 앱 판단). 시작 전에는 다시 계산한다.'),
   cd('APPROVAL_STATUS_CD', '결재 상태 코드', 'Approval Status Code', 'Y',
      desc='대기, 승인, 반려 (PM-38 A). 결재 필요면 필수, 아니면 NULL (CK). 승인 전에는 시작하지 않는다.', ck='CK (값 목록), CK (테이블 수준)'),
-  fk('AUTHOR_ADMIN_USER_ID', '작성 관리자 식별 번호', 'Author Administrator Identifier', 'ADM_USER', desc='정책을 등록한 관리자. ' + _ADM),
-  fk('APPROVAL_ADMIN_USER_ID', '결재 관리자 식별 번호', 'Approval Administrator Identifier', 'ADM_USER', 'Y', 'CK (테이블 수준)',
+  fk('AUTHOR_ADMIN_USER_ID', '작성 관리자 식별 번호', 'Author Administrator Identifier', 'SYS_ADMIN_USER', desc='정책을 등록한 관리자. ' + _ADM),
+  fk('APPROVAL_ADMIN_USER_ID', '결재 관리자 식별 번호', 'Approval Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)',
      desc='승인·반려한 관리자. 작성 관리자와 달라야 한다 (CK, PM-38 A). 상태가 승인·반려면 필수. ' + _ADM),
   ts('APPROVAL_PROCESSED_AT', '결재 처리 일시', 'Approval Processed At', '결재 관리자와 함께 NULL / NOT NULL (CK).', ck='CK (테이블 수준)'),
  ]),
@@ -294,7 +294,7 @@ table(t='PRM_MEMBER_COUPON', ko='회원 쿠폰', en='Member Coupon',
   ('COUPON_PACK_APPLY_YM', '근거 쿠폰팩 적용 연월', 'Basis Coupon Pack Apply Year Month', 'VARCHAR(6)', 'Y', '', '복합 FK, CK (테이블 수준)', '쿠폰팩 ID와 함께 NULL / NOT NULL (CK). 예: `202612`.'),
   ref('CLAIM_ID', '근거 클레임 식별 번호', 'Basis Claim Identifier',
       desc='경로가 클레임 보상이면 필수, 아니면 NULL (CK, 클레임 CL-31 A). 클레임과 삭제 시점이 달라(주문 10년 / 미사용 1년) 값 참조, 클레임 매일 검증이 대조 (PM-9 A).'),
-  fk('ISSUE_ADMIN_USER_ID', '지급 관리자 식별 번호', 'Granting Administrator Identifier', 'ADM_USER', 'Y', 'CK (테이블 수준)',
+  fk('ISSUE_ADMIN_USER_ID', '지급 관리자 식별 번호', 'Granting Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)',
      desc='경로가 관리자 지급이면 필수, 아니면 NULL (CK). ' + _ADM),
  ]),
  ('예약·사용 (주문 사본)', [
@@ -523,7 +523,7 @@ CONFIRM = [
  ('정책값', '`PROMOTION_POLICY` 5개는 제안값이고 결재 필요 예산 금액은 [미정]이다. 출시 전에 정한다 (CM-26 A).', '`PROMOTION_POLICY`'),
  ('다른 도메인 반영', '프로모션이 넘긴 일(주문 FK 대상·OC-45 C 닫힘, 상품 표시 가격 캐시·캠페인 FK·신상품 선구매 규칙, 재고 기획전 ID, 결제 적립 근거 정책 ID·외부 적립 행사 코드 그룹, 회원 16-1 문구, '
   '시스템 재사용 금지 유형·데이터 변경 대상, 배치 작업 5개, 전시 기획전, 알림 캠페인 ID)은 각 도메인을 다시 열 때 그 도메인 결정 번호로 묻는다.', '정책명세 넘김 사항'),
- ('사은품 마스터', '`WMS_FREEBIE_ITEM`(후보)은 WMS 2차 본 설계 때 만든다. 그때 사은품·대체 사은품 FK를 건다 (PM-29 A).', '`FREEBIE_ITEM_ID`, `SUBSTITUTE_FREEBIE_ITEM_ID`'),
+ ('사은품 마스터', '`SCM_FREEBIE_ITEM`(후보)은 WMS 2차 본 설계 때 만든다. 그때 사은품·대체 사은품 FK를 건다 (PM-29 A).', '`FREEBIE_ITEM_ID`, `SUBSTITUTE_FREEBIE_ITEM_ID`'),
  ('2차 DDL', '모두 2차라 1차 DDL(63개)에 없다 (PM-41 A). DDL 대응 파일은 2차 때 만든다. 테스트 데이터는 컬럼 검토용으로만 만들었다(DB 적재 검증은 2차).', '구현 2차'),
 ]
 

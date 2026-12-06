@@ -40,7 +40,7 @@ _pgm = PG_SOURCED - {(t['t'], c[0]) for t in T for c in t['cols']}
 assert not _pgm, _pgm
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
 assert not missing, missing
-# CMM_CODE 가상 CODE_ID (2026-12-05 IC-489~IC-492 답 "a, a, b, a"): inv/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_inv.json을 읽는다
+# SYS_CODE 가상 CODE_ID (2026-12-05 IC-489~IC-492 답 "a, a, b, a"): inv/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_inv.json을 읽는다
 _IDS = json.load(open(os.path.join(OUT, 'code_ids_inv.json'), encoding='utf-8'))['col_codes']
 assert set(_IDS) == set(CODES), set(_IDS) ^ set(CODES)
 def code_id(col, code): return str(_IDS[col][code])
@@ -122,7 +122,7 @@ _KO = {t['t']: t['ko'].split(' (')[0] for t in T}
 PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
         '· 코드로 처음 구현할 범위부터 확정한다. 재고 1차 테이블: ' + ', '.join(f'{_KO[x]}' for x in PHASE if PHASE[x] == '1차') + ' (안전 재고 변경 이력과 월 마감은 1차-5 A로 더했다가 2026-11-30 1차-9 B로 2차로 옮김. 1차에는 안전 재고를 새 행 값 그대로 두고 바꾸지 않으며, 업무 일자의 마감 검사도 하지 않는다).<br>'
         '· 1차에 먼저 결정할 순서: 현재고(확정) → ' + ' → '.join(f'{_KO[x]}' + ('(확정)' if x in CONFIRMED_TABLES else '') for x in PHASE_ORDER) + '. 나머지 테이블은 2차(안전 재고 변경 이력, 월 마감, 보류, 스냅샷, 사은품·운영자재).<br>'
-        '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 2차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈). 1차에는 WMS가 없어 INV·WMS 대사는 2차다. 창고·로케이션 마스터(`WMS_WAREHOUSE`, `WMS_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
+        '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 2차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈). 1차에는 WMS가 없어 INV·WMS 대사는 2차다. 창고·로케이션 마스터(`SCM_WAREHOUSE`, `SCM_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
         ' 고객 취소·반품은 2차(1차-1 A)다. 차수 칸은 1차·2차만 적는다(2026-12-05 사용자 지시). 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if 'FK 2차' in v)) + '개와 그 FK 인덱스 행도 "1차"로 적는다: 컬럼·CHECK·인덱스는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 테이블 머리 "FK 제약만 2차" 줄에 컬럼 이름).'
         ' 2차 사유만 채우는 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if '2차 사용' in v)) + '개도 1차에 만들고 2차부터 쓰므로 "1차"로 적는다(IC-121 A, 테이블 머리 "1차 생성 · 2차 사용" 줄에 개수). 코드 값 가운데 1차에 일부 경우만 쓰는 값 ' + str(sum(1 for v in CODE_PHASE.values() if v.startswith('1차 ('))) + '개(창고 이동 전환만, 이동 중 분실만 등)도 "1차", 자리만 남긴 값(현재고 재배정)은 "2차"로 적는다. 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.' + ('<br>· <b>1차 확정</b> (2026-12-05 사용자 지시 "재고 1차 확정 체크해. 2차인데 체크되어 있는건 빈칸으로.."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK·1차에 일부 경우만 쓰는 코드 값 포함)을 확정으로 체크했다. 차수가 2차인 행(2차 테이블, 2차 값, 자리만 남긴 값)은 전에 확정한 테이블이어도 비웠다. 테이블 이름은 전에 확정한 이름 중 1차 테이블만 체크하고, 확인 사항은 비웠다.' if P1_CONFIRMED else '') + '</div>')
@@ -131,7 +131,7 @@ totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 META = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-28 · 재고 도메인 결정(축 8개 결정 %d개, 테이블 T-1~T-%d, 컬럼 IC-1~IC-%d) 기준' % (NAX, NT, NIC)
 INTRO = (f'<div class="meta">{META} · 물리명 7개는 T-10 A에서 고른 안, 나머지는 후보, 논리명·설명은 제안</div>'
-        f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (창고·로케이션 마스터 `WMS_WAREHOUSE`·`WMS_LOCATION`은 IC-381 A로 WMS 도메인에서 정의해 여기에 싣지 않는다. 재고 컬럼은 이 둘에 FK를 건다). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX)
+        f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (창고·로케이션 마스터 `SCM_WAREHOUSE`·`SCM_LOCATION`은 IC-381 A로 WMS 도메인에서 정의해 여기에 싣지 않는다. 재고 컬럼은 이 둘에 FK를 건다). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX)
 body = (f'<h1>재고 도메인 테이블 이름 (검토용){SUF}</h1>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 설명</h2>' + drows + '</table>'

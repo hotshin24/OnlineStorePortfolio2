@@ -96,8 +96,8 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('공통코드 테이블 �
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_공통도메인.pdf</code>).<br>'
-        '· 노란 행: 확인이 필요한 컬럼. 결정 경위는 <code>공통_컬럼검토_결정.pdf</code>의 CM 질문에 있다. 운영 규칙(값 추가 경로, 정책값, 매일 검증)은 <code>공통도메인_정책명세.pdf</code>.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_운영기반.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼. 결정 경위는 <code>운영기반_컬럼검토_결정.pdf</code>의 CM 질문에 있다. 운영 규칙(값 추가 경로, 정책값, 매일 검증)은 <code>운영기반_정책명세.pdf</code>.<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개). 개인정보가 없고 지우지 않으므로 개인정보 보유·논리 삭제 컬럼은 없다 (CM-25 A).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A).<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. <code>ATTR2_TYPE_CD</code>~<code>ATTR5_TYPE_CD</code>는 <code>ATTR1_TYPE_CD</code>와 같은 그룹 <code>ATTR_VALUE_TYPE</code>이다 (값 목록 CK를 함께 고친다).<br>'

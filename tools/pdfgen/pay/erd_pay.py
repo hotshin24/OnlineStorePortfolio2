@@ -33,7 +33,7 @@ for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'MBR_MEMBER'}
-DOM = {'MBR': '회원 도메인', 'ORD': '주문 도메인', 'CLM': '클레임 도메인', 'ADM': '관리자 도메인'}
+DOM = {'MBR': '회원 도메인', 'ORD': '주문 도메인', 'CLM': '고객 지원 묶음', 'SYS': '운영 기반 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -67,7 +67,7 @@ GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#f8cecc|#
 POS = {
     # 다른 도메인 (왼쪽·오른쪽)
     'ORD_ORDER': (-260, 420, SW, SH), 'ORD_ORDER_RECORD': (-260, 620, SW, SH), 'CLM_CLAIM': (-260, 820, SW, SH),
-    'MBR_MEMBER': (-260, 1180, SW, SH), 'ADM_USER': (2540, 720, SW, SH),
+    'MBR_MEMBER': (-260, 1180, SW, SH), 'SYS_ADMIN_USER': (2540, 720, SW, SH),
     # 결제·환불, 증빙, 분쟁
     'PAY_TAX_INVOICE': (300, 250, SW, SH), 'PAY_PAYMENT': (300, 420, 360, 90), 'PAY_REFUND_REQUEST': (300, 900, SW, SH),
     # 결제와 1:1 (PYC-87 B): 결제 바로 아래
@@ -91,15 +91,15 @@ ROUTE = {
     ('PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_LEDGER'): ([(396, 1225), (524, 1225)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     ('PAY_PAYMENT_CANCEL', 'CLM_CLAIM'): ([(1202, 870)], 'exitX=0.95;exitY=1;entryX=1;entryY=0.85;'),
     ('PAY_PAYMENT_CANCEL_DETAIL', 'PAY_PAYMENT_CANCEL'): ([], 'exitX=0.5;exitY=0;entryX=0.444;entryY=1;'),
-    ('PAY_PAYMENT_CANCEL_DETAIL', 'ADM_USER'): ([(1300, 734), (1300, 685), (2600, 685)], 'exitX=1;exitY=0.25;entryX=0.1875;entryY=0;'),
+    ('PAY_PAYMENT_CANCEL_DETAIL', 'SYS_ADMIN_USER'): ([(1300, 734), (1300, 685), (2600, 685)], 'exitX=1;exitY=0.25;entryX=0.1875;entryY=0;'),
     ('PAY_CASH_RECEIPT', 'PAY_CASH_RECEIPT'): ([(1110, 220), (1220, 220), (1220, 279)], 'exitX=0.78;exitY=0;entryX=1;entryY=0.5;'),
     ('PAY_TAX_INVOICE', 'PAY_TAX_INVOICE'): ([(550, 220), (660, 220), (660, 279)], 'exitX=0.78;exitY=0;entryX=1;entryY=0.5;'),
-    ('PAY_CHARGEBACK', 'ADM_USER'): ([(1900, 449), (1900, 700), (2700, 700)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),
+    ('PAY_CHARGEBACK', 'SYS_ADMIN_USER'): ([(1900, 449), (1900, 700), (2700, 700)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;'),
     ('PAY_PAYMENT_METHOD_DETAIL', 'PAY_PAYMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.444;entryY=1;'),
     ('PAY_PAYMENT_SUPPLEMENT', 'PAY_PAYMENT'): ([(624, 719)], 'exitX=1;exitY=0.5;entryX=0.9;entryY=1;'),
     ('PAY_PAYMENT_PROCESSING', 'PAY_PAYMENT'): ([(650, 795)], 'exitX=1;exitY=0.25;entryX=0.972;entryY=1;'),
-    ('PAY_PG_WEBHOOK_INBOX', 'ADM_USER'): ([(1860, 1054), (1860, 858), (2636, 858)], 'exitX=1;exitY=0.25;entryX=0.3;entryY=1;'),
-    ('PAY_PAYMENT_PROCESSING', 'ADM_USER'): ([(2780, 829)], 'exitX=1;exitY=0.85;entryX=0.75;entryY=1;'),
+    ('PAY_PG_WEBHOOK_INBOX', 'SYS_ADMIN_USER'): ([(1860, 1054), (1860, 858), (2636, 858)], 'exitX=1;exitY=0.25;entryX=0.3;entryY=1;'),
+    ('PAY_PAYMENT_PROCESSING', 'SYS_ADMIN_USER'): ([(2780, 829)], 'exitX=1;exitY=0.85;entryX=0.75;entryY=1;'),
     ('PAY_REFUND_REQUEST', 'PAY_PAYMENT'): ([(272, 930), (272, 498)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.87;', (-0.5, 0)),  # 환불 대상 결제 (PYC-139 A)
     ('PAY_REFUND_REQUEST', 'ORD_ORDER'): ([(240, 944), (240, 470)], 'exitX=0;exitY=0.75;entryX=1;entryY=0.86;', (0.75, -10)),
     ('PAY_REFUND_REQUEST', 'ORD_ORDER_RECORD'): ([(110, 914), (110, 670)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.86;', (-0.6, 0)),

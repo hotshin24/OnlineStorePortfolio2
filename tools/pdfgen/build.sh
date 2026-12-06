@@ -24,7 +24,7 @@ done
 
 if [[ "${2:-}" == "--install" ]]; then
   P="$ROOT/docs/pdf"
-  cp "$OUT/cmm.pdf"     "$P/테이블_컬럼/공통/공통코드_CMM_CODE_회원도메인.pdf"
+  cp "$OUT/cmm.pdf"     "$P/테이블_컬럼/공통/공통코드_SYS_CODE_회원도메인.pdf"
   cp "$OUT/names.pdf"   "$P/테이블_컬럼/회원/회원_테이블이름_확정.pdf"
   cp "$OUT/columns.pdf" "$P/테이블_컬럼/회원/회원_컬럼정의서_검토용.pdf"
   cp "$OUT/names_p1.pdf"   "$P/테이블_컬럼/회원/회원_테이블이름_확정_1차.pdf"
