@@ -1,0 +1,115 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 프로모션 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 할인 정책·쿠폰 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 · 프로모션 도메인 컬럼 정의서(제안), 프로모션 결정 PM-1~PM-47 기준 · 테이블 7개 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 니트 10% 상품 쿠폰(최대 2만 원, 5만 원 이상), 15만 원 이상 사은품 행사</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">프로모션 &gt; <b>할인 정책 등록</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>정책 PRM26120007</h3>
+   <div class="in">유형 ▾ 상품 쿠폰 · 캠페인 ▾ 26FW 연말 · 기획전 ▾ (없음)</div>
+   <div class="in">관리 이름: 26FW 니트 10% 쿠폰</div>
+   <div class="in">고객 표시 이름: 니트 10% 할인 쿠폰 <span class="n">2</span></div>
+   <div class="in">유의 사항: 세일 상품 제외, 다른 상품 쿠폰과 중복 불가</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>혜택</h3>
+   <div class="in">방식 ◉ 정률 10.0% · 최대 20,000원 · 최소 구매 50,000원</div>
+   <div class="muted">○ 정액 ○ 무료배송(배송비 쿠폰만)</div>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>기간·발급</h3>
+   <div class="in">발급 12-10 00:00 ~ 12-31 23:59 · 사용 ◉ 발급 후 7일 ○ 고정 종료</div>
+   <div class="in">발급 방식 ▾ 다운로드 · 총 한도 5,000장 (발급 1,284) · 1인 1장/전체 기간</div>
+   <div class="muted">공용 코드(코드 입력 방식만): —</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>대상</h3>
+   <table><tr><th>구분</th><th>유형</th><th>대상</th></tr>
+   <tr><td>포함</td><td>관리 분류</td><td>여성 &gt; 니트</td></tr>
+   <tr><td>제외</td><td>스타일</td><td>MS26STS009 (세일)</td></tr></table>
+   <div class="muted">회원 조건: 신규 가입 — · 첫 구매만 N · 임직원 제외 Y · 등급·임직원 할인 중복 Y/N</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">6</span>예산</h3>
+   <div>예산 10,000,000 · 사용 3,412,000</div>
+   <div class="muted">12-12 10:20 집계 (10분마다)</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>결재</h3>
+   <div>결재 필요 N · 작성 김MD</div>
+   <div class="muted">할인율 50 초과·예산 기준 초과면 Y, 결재자 ≠ 작성자</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>사은품 행사</h3>
+   <div class="muted">유형이 사은품 행사일 때: 사은품 ▾ 에코백 · 대체 ▾ 파우치 · 1개</div>
+   <div class="warn">유의 사항에 최소 구매 금액·대체·"소진 시 종료" 필요</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>운영</h3>
+   <div class="in">사용 ◉ Y ○ N · 중지 사유 ▾</div>
+   <div class="muted">[발급분 회수] [저장] · 시작 뒤 이름·유의 사항만 수정</div>
+  </div>
+  <div class="sec"><h3><span class="n">10</span>회원 쿠폰 조회</h3>
+   <div class="muted">M0000000012 · 8801 사용 가능 ~12-17 · [회수] [지급]</div>
+  </div>
+  <div class="sec"><h3><span class="n">11</span>쿠폰팩</h3>
+   <div class="muted">VIP 월 쿠폰팩 · 2026-12: 10% ×2, 무료배송 ×1</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:13%"><col style="width:64%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>정책 기본</td><td><code>PRM_DISCOUNT_POLICY</code> <code>PROMOTION_NO</code>(UK, 재사용 금지), <code>DISCOUNT_POLICY_TYPE_CD</code>(유형 8개), <code>CAMPAIGN_ID</code>(<code>PRM_CAMPAIGN</code>), <code>EXHIBITION_ID</code>(전시 값 참조), <code>MANAGEMENT_NM</code>, <code>CUSTOMER_DISPLAY_NM</code>, <code>NOTICE_DESC</code></td><td>PM-1 A, PM-2 A, PM-6 A, PM-30 A, PM-31 B</td></tr>
+<tr><td class="k">2</td><td>고객 표시 문구</td><td>시작 뒤 고친 <code>CUSTOMER_DISPLAY_NM</code>·<code>NOTICE_DESC</code>의 이전·이후 값은 시스템 데이터 변경 로그(<code>DATA_CHANGE_TARGET</code> 시스템 넘김). 고객에게 보인 정책은 종료 + 6개월 전 삭제 금지</td><td>PM-37 A, PM-47 A</td></tr>
+<tr><td class="k">3</td><td>혜택</td><td><code>BENEFIT_METHOD_CD</code>(정액·정률·무료배송), <code>DISCOUNT_AMT</code>, <code>DISCOUNT_RT</code>(소수 첫째 자리), <code>MAX_DISCOUNT_AMT</code>, <code>MIN_PURCHASE_AMT</code>(대상 상품 판매가 합계 기준). 방식별 짝 CHECK</td><td>PM-3 A, PM-4 A</td></tr>
+<tr><td class="k">4</td><td>기간·발급</td><td><code>POLICY_START_AT</code>·<code>POLICY_END_AT</code>, <code>USAGE_PERIOD_METHOD_CD</code>·<code>USAGE_END_AT</code>·<code>USAGE_DAY_CNT</code>, <code>DEFAULT_ISSUE_METHOD_CD</code>, <code>PUBLIC_COUPON_CD</code>(UK), <code>MAX_ISSUE_QTY</code>·<code>ISSUED_QTY</code>(조건부 UPDATE로 한도에서 멈춤), <code>PER_MEMBER_ISSUE_LIMIT_QTY</code>·<code>PER_MEMBER_LIMIT_PERIOD_CD</code></td><td>PM-5 A, PM-10 B, PM-34 A, PM-35 A</td></tr>
+<tr><td class="k">5</td><td>대상·회원 조건</td><td><code>PRM_DISCOUNT_POLICY_TARGET</code> <code>TARGET_TYPE_CD</code>, <code>INCLUSION_TYPE_CD</code>, 유형에 맞는 FK 하나(<code>STYLE_ID</code>·<code>CATEGORY_ID</code>·<code>BRAND_ID</code>·<code>SEASON_ID</code>·<code>GRADE_ID</code>), <code>TARGET_KEY_ID</code> 생성 컬럼 UK, 함께 구매는 <code>BUNDLE_GROUP_NO</code>·<code>BUNDLE_MIN_QTY</code>. 회원 조건 <code>NEW_MEMBER_JOIN_DAY_CNT</code>, <code>FIRST_PURCHASE_ONLY_YN</code>, <code>EMPLOYEE_EXCLUDED_YN</code>, <code>REJOIN_RESTRICTION_APPLIED_YN</code>, 중복 <code>GRADE_DISCOUNT_STACKABLE_YN</code>·<code>EMPLOYEE_DISCOUNT_STACKABLE_YN</code></td><td>PM-16 A, PM-19 A, PM-24 A, PM-25 A</td></tr>
+</table></div>
+</div>
+<div class="pg"><h1 style="font-size:11pt">관리자 할인 정책·쿠폰 화면 (와이어프레임) · 화면 요소별 저장 컬럼 (이어서) <span class="b2">2차</span></h1><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:13%"><col style="width:64%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">6</td><td>예산</td><td><code>BUDGET_AMT</code>, <code>BUDGET_USED_AMT</code>·<code>BUDGET_AGGREGATED_AT</code>(정책값 10분 집계), <code>BUDGET_EXCEEDED_AT</code>. 넘으면 <code>USE_YN = N</code> + 중지 사유 <code>BUDGET_EXCEEDED</code>, 담당자 알림</td><td>PM-36 B</td></tr>
+<tr><td class="k">7</td><td>결재</td><td><code>APPROVAL_REQUIRED_YN</code>(할인율이 <code>APPROVAL_DISCOUNT_RT_LIMIT</code> 50을 넘거나 예산이 <code>APPROVAL_BUDGET_AMT_LIMIT</code>를 넘으면 Y), <code>APPROVAL_STATUS_CD</code>, <code>AUTHOR_ADMIN_USER_ID</code> ≠ <code>APPROVAL_ADMIN_USER_ID</code>, <code>APPROVAL_PROCESSED_AT</code>. 결재가 필요한 정책은 승인 전 시작하지 않음</td><td>PM-38 A</td></tr>
+<tr><td class="k">8</td><td>사은품 행사</td><td><code>FREEBIE_ITEM_ID</code>·<code>SUBSTITUTE_FREEBIE_ITEM_ID</code>(<code>WMS_FREEBIE_ITEM</code> 예정 FK, 대체 ≠ 사은품 CHECK), <code>FREEBIE_QTY</code>. 사은품 행사면 <code>NOTICE_DESC</code> 필수(CHECK), 최소 구매 금액·대체 사은품·"소진 시 종료" 문구는 저장 때 앱 검사. 결제 수단 행사는 <code>CONDITION_PAYMENT_METHOD_CD</code>·<code>CONDITION_CARD_COMPANY_CD</code>·<code>CONDITION_EASY_PAY_PROVIDER_CD</code>, 이벤트 적립은 <code>ACCRUAL_TRIGGER_CD</code>·<code>POINT_VALID_MONTH_CNT</code></td><td>PM-26 A, PM-27 A, PM-29 A, PM-43 A</td></tr>
+<tr><td class="k">9</td><td>운영</td><td><code>USE_YN</code>, <code>STOP_REASON_CD</code>, <code>STOP_DETAIL_DESC</code>, <code>STOPPED_AT</code>, <code>ISSUED_COUPON_REVOKED_YN</code>(Y면 사용 가능 쿠폰을 회수 사유 <code>POLICY_STOPPED</code>로), <code>ROW_VER</code>. 발급·적용 전에만 논리 삭제. 시작 뒤에는 표시 문구 등 일부만 수정</td><td>PM-37 A, PM-39 A</td></tr>
+<tr><td class="k">10</td><td>회원 쿠폰 조회</td><td><code>PRM_MEMBER_COUPON</code> <code>MEMBER_ID</code>, <code>COUPON_STATUS_CD</code>(사용 가능·예약·사용·만료·회수), <code>USAGE_START_AT</code>·<code>EXPIRES_AT</code>, <code>ISSUE_ROUTE_CD</code>, 관리자 지급은 <code>ISSUE_ADMIN_USER_ID</code>, 회수는 <code>REVOKE_REASON_CD</code>(병합 한도·정책 중지·관리자 회수). 사건마다 <code>PRM_MEMBER_COUPON_HIST</code> 1행(<code>COUPON_EVENT_TYPE_CD</code>, <code>BEFORE_STATUS_CD</code>·<code>AFTER_STATUS_CD</code>). 탈퇴 확정 회원의 사용되지 않은 쿠폰은 지워져 조회되지 않음</td><td>PM-7 A, PM-8 A, PM-9 A, PM-14 A, PM-46 A</td></tr>
+<tr><td class="k">11</td><td>쿠폰팩</td><td><code>PRM_COUPON_PACK</code> <code>COUPON_PACK_NM</code>·<code>USE_YN</code>, 월별 구성 <code>PRM_COUPON_PACK_ITEM</code>(<code>COUPON_PACK_ID</code>, <code>APPLY_YM</code>, <code>DISCOUNT_POLICY_ID</code> 복합 PK, <code>ISSUE_QTY</code>). 매월 1일 배치가 등급 행이 가리키는 팩으로 발급, 발급된 쿠폰은 <code>COUPON_PACK_ID</code>·<code>COUPON_PACK_APPLY_YM</code>를 가리킴</td><td>PM-11 B</td></tr>
+</table>
+<div class="note"><b>예:</b> 15만 원 이상 구매 사은품 행사는 유의 사항 없이 저장할 수 없고(CHECK), 유의 사항에 "15만 원 이상", "소진 시 파우치로 대체"가 없으면 앱이 막습니다(PM-43 A, 부당한 표시·광고 고시 16). 즉시 할인의 상품 화면 비교 가격은 시작 전 20일 최저 판매가이고 상품 표시 가격 캐시에 둡니다(PM-42 A, 상품 넘김).</div>
+</div>
+</body></html>

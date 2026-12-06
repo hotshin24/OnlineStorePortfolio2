@@ -1,4 +1,4 @@
-# 프로모션(PRM) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_prm.json을 만든다 (2026-12-06 프로모션 설계, PM-1~PM-41, clm/cmm.py에서 가져옴).
+# 프로모션(PRM) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_prm.json을 만든다 (2026-12-06 프로모션 설계, PM-1~PM-47, clm/cmm.py에서 가져옴).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 prd> <배송 dlv> <주문 ord> <결제 pay> <재고 inv> <WMS wms> <공통 cmm> <관리자 adm> <시스템 sys> <배치 bat> <알림 ntf> <클레임 clm>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_prm.json을 쓴다. prm/render.py가 같은 폴더의 code_ids_prm.json을 읽는다.
 # 번호는 회원 V8 블록(값 102981~103000, cmm/cmm.py) 다음 블록에서 받고 시작 번호를 고정한다(PRM_FIRST_G·C): 그룹 1681~1700, 값 103001~103140.
@@ -107,7 +107,7 @@ CONFIRM = [
  ('정책값 [미정]', f'프로모션 정책 그룹 `PROMOTION_POLICY` 값 {NPV}개는 모두 제안값이고 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A).'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 프로모션 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-06 · 프로모션 컬럼 검토 PM-1~PM-41 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-06 · 프로모션 컬럼 검토 PM-1~PM-47 기준 · 테이블 구조는 공통코드 정의서(<code>CMM_CODE_GROUP</code>, <code>CMM_CODE</code>)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 프로모션 정책 그룹 1개 · 새 코드 값 {NV - NPV}개 + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 3개(회원 <code>PAYMENT_METHOD</code>·<code>CARD_COMPANY</code>, 결제 <code>EASY_PAY_PROVIDER</code>, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'

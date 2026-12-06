@@ -1,5 +1,5 @@
 # 프로모션(PRM) 도메인 테이블·컬럼 정의 (제안, 확정 전). 할인 정책(쿠폰·즉시 할인·함께 구매·결제 수단 행사·사은품·이벤트 적립), 회원 쿠폰, 쿠폰팩, 캠페인 (모두 2차).
-# 근거: 선행 4·6·7·8·10·12·15, 결제 1-2 A·10-3 B·10-4 B, 주문 1-4 A·OC-153 A, 회원 C-160·C-162, 프로모션 컬럼 검토 PM-1~PM-41 (2026-12-06). 테이블 이름은 후보다.
+# 근거: 선행 4·6·7·8·10·12·15, 결제 1-2 A·10-3 B·10-4 B, 주문 1-4 A·OC-153 A, 회원 C-160·C-162, 프로모션 컬럼 검토 PM-1~PM-47 (2026-12-06). 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 import os, sys, importlib.util
@@ -79,8 +79,8 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
       '시작 뒤에는 종료 일시·발급 한도 늘림·예산·사용 여부·표시 문구만 고친다 (PM-37 A). 예: `PRM26120001` "니트 10% 쿠폰"(상품 쿠폰, 정률 10%, 최대 5,000원, 발급 후 30일).',
  basis='선행 15, 결제 1-2 A·10-4 B, 주문 OC-153 A, PM-1 A~PM-6 A, PM-9 A, PM-10 B, PM-17 A~PM-19 A, PM-25 A~PM-27 A, PM-29 A~PM-31 B, PM-34 A~PM-39 A',
  pk='대리 PK `DISCOUNT_POLICY_ID` `AUTO_INCREMENT` (MY-1 A). 업무 키는 정책 번호 `PROMOTION_NO` UK (PM-6 A)',
- delete='발급·적용 전에만 논리 삭제 (PM-39 A, 정책 번호는 지우기 전에 `SYS_RESERVED_KEY`). 시작된 정책은 `USE_YN = N` + 중지 사유로 멈춘다. 가리키는 회원 쿠폰·주문 행이 없어진 뒤 1년이 지나면 일 배치가 물리 삭제 (PM-40 A)',
- part='없음 (회원 쿠폰·주문이 FK로 가리킴, MY-7 A)', keep='가리키는 행이 없어진 뒤 1년 (PM-40 A)',
+ delete='발급·적용 전에만 논리 삭제 (PM-39 A, 정책 번호는 지우기 전에 `SYS_RESERVED_KEY`). 시작된 정책은 `USE_YN = N` + 중지 사유로 멈춘다. 가리키는 회원 쿠폰·주문 행이 없어진 뒤 1년이 지나면 일 배치가 물리 삭제 (PM-40 A). 고객에게 보인 정책은 정책 종료(또는 중지) + 6개월 전에는 지우지 않는다(표시·광고 기록, 전자상거래법 시행령 6조 1항 1호, PM-47 A)',
+ part='없음 (회원 쿠폰·주문이 FK로 가리킴, MY-7 A)', keep='가리키는 행이 없어진 뒤 1년, 고객에게 보였으면 종료 + 6개월 이상 (PM-40 A, PM-47 A)',
  cols=[
  ('식별', [
   ('DISCOUNT_POLICY_ID', '할인 정책 고유 식별 번호', 'Discount Policy Unique Identifier', ID, 'N', '', 'PK',
@@ -96,8 +96,8 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
  ]),
  ('이름·표시', [
   ('MANAGEMENT_NM', '관리 이름', 'Management Name', 'VARCHAR(100)', 'N', '', '', '내부용 이름. 고객 화면에 내보내지 않는다 (PM-6 A). 예: 26FW 니트 재구매 고객 10%.'),
-  ('CUSTOMER_DISPLAY_NM', '고객 표시 이름', 'Customer Display Name', 'VARCHAR(50)', 'N', '', '', '쿠폰함·주문서·상품 화면에 보이는 이름 (PM-6 A). 시작 뒤에도 고칠 수 있다 (PM-37 A). 예: 니트 10% 할인 쿠폰.'),
-  ('NOTICE_DESC', '유의 사항', 'Notice Description', 'VARCHAR(667)', 'Y', '', '', '고객에게 보이는 제외 상품·중복 불가 등 안내 (PM-6 A). 예: 세일 상품 제외, 다른 상품 쿠폰과 중복 불가.'),
+  ('CUSTOMER_DISPLAY_NM', '고객 표시 이름', 'Customer Display Name', 'VARCHAR(50)', 'N', '', '', '쿠폰함·주문서·상품 화면에 보이는 이름 (PM-6 A). 시작 뒤에도 고칠 수 있다 (PM-37 A). 고친 이전·이후 값은 시스템 데이터 변경 로그에 남긴다(표시·광고 기록, 시스템 `DATA_CHANGE_TARGET` 넘김, PM-47 A). 예: 니트 10% 할인 쿠폰.'),
+  ('NOTICE_DESC', '유의 사항', 'Notice Description', 'VARCHAR(667)', 'Y', '', 'CK (테이블 수준)', '고객에게 보이는 제외 상품·중복 불가 등 안내 (PM-6 A). 사은품 행사면 필수 (CK, PM-43 A). 사은품 행사는 최소 구매 금액, 대체 사은품, 수량 한정이면 "소진 시 종료"가 들어가야 저장한다 (앱 검사, 부당 표시·광고 고시 16-가·나, PM-43 A). 시작 뒤 고친 이전·이후 값은 데이터 변경 로그 (PM-47 A). 예: 세일 상품 제외, 다른 상품 쿠폰과 중복 불가.'),
  ]),
  ('혜택', [
   cd('BENEFIT_METHOD_CD', '혜택 방식 코드', 'Benefit Method Code', 'Y',
@@ -218,6 +218,7 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
         '`CONDITION_CARD_COMPANY_CD IS NULL OR CONDITION_PAYMENT_METHOD_CD IN (\'CARD\', \'ONE_CLICK\')`, `CONDITION_EASY_PAY_PROVIDER_CD IS NULL OR CONDITION_PAYMENT_METHOD_CD = \'EASY_PAY\'` (PM-27 A)',
         '`DISCOUNT_POLICY_TYPE_CD = \'FREEBIE\'`이면 `FREEBIE_ITEM_ID IS NOT NULL AND FREEBIE_QTY IS NOT NULL AND FREEBIE_QTY >= 1`, 아니면 사은품 3개 NULL. '
         '`SUBSTITUTE_FREEBIE_ITEM_ID IS NULL OR SUBSTITUTE_FREEBIE_ITEM_ID <> FREEBIE_ITEM_ID` (PM-29 A)',
+        '`DISCOUNT_POLICY_TYPE_CD <> \'FREEBIE\' OR NOTICE_DESC IS NOT NULL` (사은품 행사는 유의 사항 필수, PM-43 A)',
         '`APPROVAL_REQUIRED_YN = \'Y\'` ⇔ `APPROVAL_STATUS_CD IS NOT NULL`. `APPROVAL_STATUS_CD IN (\'APPROVED\', \'REJECTED\')` ⇔ `APPROVAL_ADMIN_USER_ID IS NOT NULL AND APPROVAL_PROCESSED_AT IS NOT NULL` (NULL 상태면 둘 다 NULL, PM-38 A)',
         '`APPROVAL_ADMIN_USER_ID IS NULL OR APPROVAL_ADMIN_USER_ID <> AUTHOR_ADMIN_USER_ID` (작성자와 결재자는 다른 관리자, PM-38 A)',
         '`USE_YN = \'N\'` ⇔ `STOP_REASON_CD IS NOT NULL AND STOPPED_AT IS NOT NULL`. `USE_YN = \'Y\'`이면 `ISSUED_COUPON_REVOKED_YN = \'N\'` (PM-39 A)'])
@@ -266,14 +267,14 @@ table(t='PRM_MEMBER_COUPON', ko='회원 쿠폰', en='Member Coupon',
       '복원은 같은 행 `USED` → `AVAILABLE`, 만료 일시 그대로 (PM-13 A). 경위는 회원 쿠폰 이력. 예: 회원 1001의 "니트 10% 쿠폰" — 12-01 다운로드, 12-03 주문 1 예약 → 사용, 12-10 반품으로 복원, 12-31 만료.',
  basis='선행 15, 주문 1-4 A, 클레임 CL-21 A, PM-5 A, PM-7 A, PM-9 A, PM-11 B, PM-12 A~PM-15 B, PM-33 B, PM-35 A, PM-39 A, PM-40 A',
  pk='대리 PK `MEMBER_COUPON_ID` `AUTO_INCREMENT`',
- delete='물리 삭제 (회원 소유 목록, 선행 4). 사용된 쿠폰과 이력은 주문 10년 삭제 배치가 주문 상품을 지운 뒤 함께 지운다. 사용되지 않은 쿠폰(만료·회수)은 만료·회수 + 1년 뒤 일 배치 (PM-40 A). 탈퇴해도 행은 지우지 않고 회수 (PM-14 A)',
- part='없음 (주문 상품 상세·장바구니가 FK로 가리킴, MY-7 A)', keep='사용 쿠폰은 주문과 같이 10년, 미사용은 만료·회수 + 1년 (PM-40 A)',
+ delete='물리 삭제 (회원 소유 목록, 선행 4). 사용된 쿠폰과 이력은 주문 10년 삭제 배치가 주문 상품을 지운 뒤 함께 지운다. 사용되지 않은 쿠폰(만료·회수)은 만료·회수 + 1년 뒤 일 배치 (PM-40 A). 탈퇴 확정 트랜잭션은 그 회원의 사용되지 않은 쿠폰(사용 가능·만료·회수)과 이력을 바로 지운다. 사용된 쿠폰은 주문과 함께 남긴다 (개인정보 보호법 21조 1항, PM-46 A, PM-14 A의 탈퇴 회수를 바꿈)',
+ part='없음 (주문 상품 상세·장바구니가 FK로 가리킴, MY-7 A)', keep='사용 쿠폰은 주문과 같이 10년, 미사용은 만료·회수 + 1년, 탈퇴 확정이면 미사용은 즉시 (PM-40 A, PM-46 A)',
  cols=[
  ('식별', [
   ('MEMBER_COUPON_ID', '회원 쿠폰 고유 식별 번호', 'Member Coupon Unique Identifier', ID, 'N', '', 'PK', '고객 화면 쿠폰함·상담 조회 번호로도 쓴다.'),
   fk('DISCOUNT_POLICY_ID', '할인 정책 식별 번호', 'Discount Policy Identifier', 'PRM_DISCOUNT_POLICY', extra='IX', desc='쿠폰 유형 정책만 (앱 검사 + 매일 검증, PM-1 A).'),
   fk('MEMBER_ID', '보유 회원 식별 번호', 'Holder Member Identifier', 'MBR_MEMBER', extra='IX',
-     desc='계정 병합이면 흡수 계정 쿠폰의 이 값을 남는 계정으로 바꾸고 이력 1행 (PM-14 A).'),
+     desc='계정 병합이면 흡수 계정 쿠폰의 이 값을 남는 계정으로 바꾸고 이력 1행 (PM-14 A). 탈퇴 확정이면 사용되지 않은 행은 지우고 사용된 행만 남는다 (PM-46 A).'),
  ]),
  ('상태', [
   cd('COUPON_STATUS_CD', '회원 쿠폰 상태 코드', 'Member Coupon Status Code',
@@ -306,7 +307,7 @@ table(t='PRM_MEMBER_COUPON', ko='회원 쿠폰', en='Member Coupon',
  ]),
  ('회수', [
   cd('REVOKE_REASON_CD', '회수 사유 코드', 'Revoke Reason Code', 'Y',
-     desc='탈퇴, 병합 한도, 정책 중지, 관리자 회수 (PM-14 A, PM-39 A). 상태가 회수면 필수, 아니면 NULL (CK).', ck='CK (값 목록), CK (테이블 수준)'),
+     desc='병합 한도, 정책 중지, 관리자 회수 (PM-14 A, PM-39 A). 탈퇴는 회수하지 않고 행을 지운다 (PM-46 A). 상태가 회수면 필수, 아니면 NULL (CK).', ck='CK (값 목록), CK (테이블 수준)'),
  ]),
  ],
  idx=['IX `IX_PRM_MEMBER_COUPON_MEMBER_STATUS_EXPIRES` (`MEMBER_ID`, `COUPON_STATUS_CD`, `EXPIRES_AT`) (쿠폰함·주문서, 원래 이름 `IX_PRM_MEMBER_COUPON_MEMBER_ID_COUPON_STATUS_CD_EXPIRES_AT`)',
@@ -331,7 +332,7 @@ table(t='PRM_MEMBER_COUPON_HIST', ko='회원 쿠폰 이력', en='Member Coupon H
       '복원 뒤 다시 쓰인 쿠폰의 앞선 사용 주문이 여기에만 남는다. 예: 쿠폰 501 — 발급, 예약(주문 1), 사용(주문 1), 복원(클레임 C20261210-…), 예약(주문 2), 사용(주문 2) 6행.',
  basis='선행 15, PM-8 A, PM-12 A~PM-14 A, PM-39 A',
  pk='대리 PK `MEMBER_COUPON_HIST_ID` `AUTO_INCREMENT`',
- delete='지우지 않고 회원 쿠폰을 지울 때 먼저 함께 지운다 (PM-40 A)',
+ delete='지우지 않고 회원 쿠폰을 지울 때 먼저 함께 지운다 (PM-40 A). 탈퇴 확정 때 사용되지 않은 쿠폰의 이력도 함께 (PM-46 A)',
  part='없음 (행 단위로 회원 쿠폰과 함께 지움, MY-7 A)', keep='회원 쿠폰과 같이 (PM-40 A)',
  cols=[
  ('식별', [
@@ -417,7 +418,7 @@ _COUPON_STATUS = vals(
    ('RESERVED', '예약', 'Reserved', '결제 대기 주문에 확보 (PM-12 A). 예약 주문 ID 필수'),
    ('USED', '사용', 'Used', '결제 완료. 사용 주문 ID 필수'),
    ('EXPIRED', '만료', 'Expired', '만료 일시 경과 (만료 배치, 결제 만료 때 만료 일시가 지났으면 바로)'),
-   ('REVOKED', '회수', 'Revoked', '탈퇴·병합 한도·정책 중지·관리자 회수. 회수 사유 필수'))
+   ('REVOKED', '회수', 'Revoked', '병합 한도·정책 중지·관리자 회수. 회수 사유 필수 (탈퇴는 행을 지움, PM-46 A)'))
 CODES = {
  'DISCOUNT_POLICY_TYPE_CD': vals(
    ('PRODUCT_COUPON', '상품 쿠폰', 'Product Coupon', '주문 상품 상세 `PRODUCT_MEMBER_COUPON_ID` 칸'),
@@ -481,7 +482,6 @@ CODES = {
    ('ADMIN_GRANT', '관리자 지급', 'Administrator Grant', '지급 관리자 필수'),
    ('CLAIM_COMPENSATION', '클레임 보상', 'Claim Compensation', '근거 클레임 필수 (CL-31 A)')),
  'REVOKE_REASON_CD': vals(
-   ('MEMBER_WITHDRAWN', '탈퇴', 'Member Withdrawn', '탈퇴 확정 트랜잭션 (PM-14 A)'),
    ('MERGE_LIMIT', '병합 한도', 'Merge Limit Exceeded', '계정 병합 뒤 1인 한도를 넘는 쪽 (PM-14 A)'),
    ('POLICY_STOPPED', '정책 중지', 'Policy Stopped', '긴급 중지 발급분 회수 (PM-39 A)'),
    ('ADMIN_REVOKED', '관리자 회수', 'Administrator Revoked', '잘못 지급 등')),

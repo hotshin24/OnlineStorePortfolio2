@@ -11,7 +11,8 @@ _s = _u.spec_from_file_location('prm_col_review', os.path.join(HERE, '..', 'prm'
 R = _u.module_from_spec(_s)
 _s.loader.exec_module(R)
 S.META0 = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS'
-DEC = {c[0]: c for c in R.C}
+LEGAL = {f'PM-{n}' for n in range(42, 48)}  # 법률 검토(2026-12-06)에서 정한 결정은 패턴 검토 세부에 없어 세부 대조에서 뺀다 (배치·알림 LEGAL과 같은 방식)
+DEC = {c[0]: c for c in R.C if c[0] not in LEGAL}
 PAT = R.ORIG[0]
 
 def axis_md(n):  # 패턴 검토 원문의 "**축 n. …**" 절 본문
@@ -110,7 +111,7 @@ def main(out):
     used = {d for v in D.values() for r in v for d in r[3]}
     assert used == set(DEC), sorted(set(DEC) ^ used)
     b = [S.head('프로모션', len(AXES), '축', n, '패턴 검토·결정 2026-12-06 · 테이블 이름은 모두 후보 · 모두 2차', [
-        f'프로모션(PRM) 설계의 설계 패턴 {n}개({len(AXES)}개 축)다. 패턴 검토 원문(결정 기록 PM-1 경위에 옮긴 것)과 결정 PM-1~PM-41을 패턴마다 실었다.',
+        f'프로모션(PRM) 설계의 설계 패턴 {n}개({len(AXES)}개 축)다. 패턴 검토 원문(결정 기록 PM-1 경위에 옮긴 것)과 결정 PM-1~PM-41을 패턴마다 실었다. 같은 날 법률 검토에서 정한 PM-42~PM-47(표시·광고, 쿠폰 알림, 탈퇴 쿠폰, 표시 문구 기록)은 패턴 검토 세부에 없어 싣지 않았고 결정 기록에 있다.',
         S.GUIDE,
         '각 축 머리의 패턴 비교 표와 "이 몰에 맞는 안"은 검토 단계 원문이고, 세부 패턴 아래 선택지 표·추천·결정은 결정 기록(PM-n)의 원문이다. 축 5·8은 원문에 패턴 표가 없고 항목 문장만 있어 그 문장을 싣는다. 결정 하나가 세부 여럿에 걸치면 처음 나온 곳에 표를 싣고 뒤에서는 그곳을 가리킨다.',
         '결정 원문은 <code>docs/pdf/테이블_컬럼/프로모션/</code>의 컬럼 검토 결정 기록에 있다.',
