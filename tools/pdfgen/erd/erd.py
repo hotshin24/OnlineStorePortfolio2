@@ -31,6 +31,8 @@ _spec = importlib.util.spec_from_file_location('erd_bat', os.path.join(HERE, '..
 BATD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(BATD)
 _spec = importlib.util.spec_from_file_location('erd_ntf', os.path.join(HERE, '..', 'ntf', 'erd_ntf.py'))  # 알림 (2026-12-05 NT-1~NT-28)
 NTFD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(NTFD)
+_spec = importlib.util.spec_from_file_location('erd_clm', os.path.join(HERE, '..', 'clm', 'erd_clm.py'))  # 클레임 (2026-12-06 CL-1~CL-42)
+CLMD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(CLMD)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -318,6 +320,7 @@ def drawio():
             + diagram('sys-summary', '시스템 (SYS) 관계 요약', SYSD.summary_cells(), 1800, 900)
             + diagram('bat-summary', '배치 (BAT) 관계 요약', BATD.summary_cells(), 1100, 600)
             + diagram('ntf-summary', '알림 (NTF) 관계 요약', NTFD.summary_cells(), 1100, 650)
+            + diagram('clm-summary', '클레임 (CLM) 관계 요약', CLMD.summary_cells(), 1200, 700)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -351,7 +354,9 @@ if __name__ == '__main__':
     open(p12, 'w', encoding='utf-8').write(BATD.mmd_summary())
     p13 = os.path.join(ROOT, 'docs', 'mmd', '알림_NTF_관계요약.mmd')
     open(p13, 'w', encoding='utf-8').write(NTFD.mmd_summary())
-    print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p2)
+    p14 = os.path.join(ROOT, 'docs', 'mmd', '클레임_CLM_관계요약.mmd')
+    open(p14, 'w', encoding='utf-8').write(CLMD.mmd_summary())
+    print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
     print(f'결제: 테이블 {len(PAY.BY)}개, 관계 {len(PAY.RELS)}개, FK 미정 참조 {len(PAY.REF)}개, 다른 도메인 {len(PAY.EXT)}개')

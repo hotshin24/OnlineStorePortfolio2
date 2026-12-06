@@ -1,4 +1,4 @@
-# 11개 도메인 테이블 수·컬럼 수 요약표 HTML (2026-11-30 사용자 지시, WMS 창고·로케이션 마스터는 2026-12-05 WC-1~WC-12 뒤, 공통코드는 2026-12-05 CM-1~CM-30 뒤, 관리자는 2026-12-05 AD-1~AD-21 뒤, 배치는 2026-12-05 BT-1~BT-24 뒤, 시스템은 2026-12-05 SY-1~SY-28 뒤 추가).
+# 13개 도메인 테이블 수·컬럼 수 요약표 HTML (2026-11-30 사용자 지시, 클레임은 2026-12-06 CL-1~CL-42 뒤, WMS 창고·로케이션 마스터는 2026-12-05 WC-1~WC-12 뒤, 공통코드는 2026-12-05 CM-1~CM-30 뒤, 관리자는 2026-12-05 AD-1~AD-21 뒤, 배치는 2026-12-05 BT-1~BT-24 뒤, 시스템은 2026-12-05 SY-1~SY-28 뒤 추가).
 # 숫자는 손으로 적지 않고 각 도메인 단일 출처(data.py)와 차수 목록에서 센다.
 # 사용: python3 tools/pdfgen/overview/counts.py <출력.html>
 import sys, os, html, importlib.util, datetime
@@ -31,6 +31,7 @@ DOM = [  # (도메인, 접두어, 폴더, 이름 상태)
     ('시스템', 'SYS', 'sys', '후보 (SY-1~SY-49)'),
     ('배치', 'BAT', 'bat', '후보 (BT-1~BT-36)'),
     ('알림', 'NTF', 'ntf', '후보 (NT-1~NT-37)'),
+    ('클레임', 'CLM', 'clm', '후보 (CL-1~CL-42, 모두 2차)'),
 ]
 rows = []; seen = {}; dup = []
 for ko, pre, d, st in DOM:
@@ -71,7 +72,7 @@ td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-famil
 .grid caption { text-align: left; font-weight: 700; color: #1f4e79; font-size: 9pt; padding: 2px 0; }
 .pg { break-before: page; }'''
 
-body = ['<h1>11개 도메인 테이블 수·컬럼 수</h1>',
+body = ['<h1>13개 도메인 테이블 수·컬럼 수</h1>',
         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · {datetime.date.today().isoformat()} · 각 도메인 단일 출처(<code>data.py</code>)에서 센 값 · '
         '컬럼 수는 공통 컬럼 포함 (개인정보 보유 4, 시스템 6, 논리 삭제 3) · 1차 = 코드로 처음 구현할 범위 (1차 범위 2026-11-28, 1차-9 B 2026-11-30)</div>']
 h = ('<tr><th rowspan="2">도메인</th><th rowspan="2">접두어</th><th colspan="3">테이블 수</th><th colspan="3">컬럼 수 (전체)</th>'
@@ -86,7 +87,7 @@ for ko, pre, st, ts in rows:
     G = [x + y for x, y in zip(G, v)]
     t1 += (f'<tr><td>{ko}</td><td><code>{pre}</code></td>' + ''.join(f'<td class="r{" p1" if i in (1, 6, 7) else ""}">{n(x)}</td>' for i, x in enumerate(v))
            + f'<td class="muted">{st}</td></tr>')
-t1 += '<tr class="sum"><td colspan="2">11개 도메인 합계 (문서 기준)</td>' + ''.join(f'<td class="r">{n(x)}</td>' for x in G) + '<td></td></tr>'
+t1 += '<tr class="sum"><td colspan="2">13개 도메인 합계 (문서 기준)</td>' + ''.join(f'<td class="r">{n(x)}</td>' for x in G) + '<td></td></tr>'
 if dup:
     dn = sum(x[3] for x in dup)
     t1 += (f'<tr class="sum2"><td colspan="2">중복 뺀 실제 테이블</td><td class="r">{n(G[0] - len(dup))}</td><td class="r">{n(G[1])}</td><td class="r">{n(G[2] - len(dup))}</td>'
@@ -98,10 +99,11 @@ body.append('<div class="note">'
             '· <b>업무</b> = 도메인이 정한 컬럼, <b>공통</b> = 규칙 1의 공통 컬럼(시스템 6은 모든 테이블, 개인정보 보유 4는 행 단위로 파기하는 테이블, 논리 삭제 3은 논리 삭제 테이블).<br>'
             '· <b>1차 테이블의 컬럼 수</b>는 1차 테이블에 든 컬럼 전부다. 그중 "1차 생성 (2차 사용)"처럼 2차에 쓰는 컬럼도 1차에 만들므로 함께 센다(회원 C-121 A, 재고 IC-121 A).<br>'
             '· 1차 테이블은 각 도메인 정의서 차수 칸과 같은 목록(<code>PHASE</code>)이다.<br>'
-            '· 확정 여부는 이 표에 넣지 않았다. 확정 상태는 각 도메인 정의서의 확정 칸과 CLAUDE.md 진행 상황에 있다. 알림 테이블(<code>NTF</code>)은 아직 설계 전이라 빠져 있다.</div>')
+            '· 확정 여부는 이 표에 넣지 않았다. 확정 상태는 각 도메인 정의서의 확정 칸과 CLAUDE.md 진행 상황에 있다. 클레임 테이블(<code>CLM</code>)은 모두 2차다(CL-42 A).</div>')
 # 테이블별
-for k, part in enumerate((rows[:3], rows[3:]), 1):
-  body.append(f'<div class="pg"></div><h1>도메인별 테이블 목록 ({k}/2)</h1><div class="meta">정의서 순서 · 초록 = 1차 테이블 · 계 = 업무 + 공통</div><div class="grid">')
+_parts = [rows[i:i + 3] for i in range(0, len(rows), 3)]  # 한 쪽에 3개씩 (2026-12-06, 한 줄에 10개를 늘어놓으면 칸이 좁아 글자가 세로로 쌓임)
+for k, part in enumerate(_parts, 1):
+  body.append(f'<div class="pg"></div><h1>도메인별 테이블 목록 ({k}/{len(_parts)})</h1><div class="meta">정의서 순서 · 초록 = 1차 테이블 · 계 = 업무 + 공통</div><div class="grid">')
   for ko, pre, st, ts in part:
       a, b, s = tot(ts)
       x = f'<table><caption>{ko} ({pre}) · {a}개 · 컬럼 {n(b + s)}</caption><colgroup><col><col style="width:30px"><col style="width:30px"><col style="width:30px"><col style="width:30px"></colgroup><tr><th>테이블</th><th class="r">업무</th><th class="r">공통</th><th class="r">계</th><th>차수</th></tr>'
@@ -110,5 +112,5 @@ for k, part in enumerate((rows[:3], rows[3:]), 1):
                 f'<td class="c{" p1" if p else ""}">{"1차" if p else "2차"}</td></tr>')
       body.append(x + '</table>')
   body.append('</div>')
-open(sys.argv[1], 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>11개 도메인 테이블·컬럼 수</title><style>{CSS}</style></head><body>' + ''.join(body) + '</body></html>')
+open(sys.argv[1], 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>13개 도메인 테이블·컬럼 수</title><style>{CSS}</style></head><body>' + ''.join(body) + '</body></html>')
 print('합계', G, '중복', dup)
