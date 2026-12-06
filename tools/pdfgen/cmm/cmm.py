@@ -206,8 +206,9 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('ANALYTICS_DATA_DELETION_MAX_ATTEMPT','외부 분석 데이터 삭제 요청 최대 시도 횟수','External Analytics Data Deletion Max Attempts','넘기면 최종 실패로 두고 운영자 수동 처리 (C-135 A, 소셜 토큰 폐기 C-54와 같은 3회). 값은 가정 [확인 필요]',['3','회']),
      ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD','본인인증 결과 유효 시간','Identity Verification Result Valid Period','인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]',['30','분']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
-     ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일'])],
-    '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135')
+     ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일']),
+     ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일'])],
+    '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135·C-268')
 NOT_CMM = [
  ('`MBR_ADVERTISING_PLATFORM_SHARE_HIST.SEGMENT_CD`', '마케팅 세그먼트 관리 위치 미정 (프로모션·마케팅 도메인)'),
  ('`MBR_DELIVERY_ADDRESS.LEGAL_DONG_CD`', '행정표준코드 법정동 코드(외부 표준, 약 2만 건)를 주소 검색 결과에서 그대로 저장하고 DB가 목록으로 검사하지 않음 (C-228 B)'),
@@ -310,7 +311,9 @@ LATE_FINAL7 = [('TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
 LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
-LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7
+# 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
+LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD')]
+LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 CMM이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
@@ -329,7 +332,7 @@ V3_START = nxt_block(c - 1, 100001)
 c = V3_START
 LATE_AFTER_GROUPS = [('QUALIFICATION_APPROVAL_STATUS', 'REVOKED'), ('QUALIFICATION_APPROVAL_STATUS', 'CANCELED')]  # C-43: C-40 그룹보다 나중에 추가
 for key in LATE:
-    if key in LATE_AFTER_GROUPS or key in LATE_LAST or key in LATE_FINAL or key in LATE_FINAL2 or key in LATE_FINAL3 or key in LATE_FINAL4 or key in LATE_FINAL5 or key in LATE_FINAL6 or key in LATE_FINAL7: continue
+    if key in LATE_AFTER_GROUPS or key in LATE_LAST or key in LATE_FINAL or key in LATE_FINAL2 or key in LATE_FINAL3 or key in LATE_FINAL4 or key in LATE_FINAL5 or key in LATE_FINAL6 or key in LATE_FINAL7 or key in LATE_FINAL8: continue
     CODEID[key] = c; c += 1
 for x in G:
     if x[0] not in LATE_GROUPS: continue
@@ -399,6 +402,12 @@ LAST_G, LAST_C = g - 1, c - 1
 # 상품 두 번째 늦은 블록 (2026-12-04 PC-153~PC-165, prd/cmm.py PRD_LATE2): 그룹 1201~1203, 값 101121~101134. 회원이 새 블록(V8)을 더하면 이 뒤 블록에서 받는다.
 PRD_LATE2_FIRST_G, PRD_LATE2_FIRST_C = 1201, 101121
 assert LAST_G < PRD_LATE2_FIRST_G and LAST_C < PRD_LATE2_FIRST_C, '회원 V7 뒤 번호가 상품 두 번째 늦은 블록과 겹침'
+# 회원 V8 블록 (2026-12-06 C-268 A): 값 102981~103000. 클레임 clm/cmm.py 값 자리(102980까지) 다음. 다른 도메인이 이 뒤 블록을 쓰면 103001부터 받는다.
+V8_FIRST_C, V8_LAST_LIMIT = 102981, 103000
+c = V8_FIRST_C
+for key in LATE_FINAL8:
+    CODEID[key] = c; c += 1
+assert c - 1 <= V8_LAST_LIMIT, '회원 V8 값 블록(20개)을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (CMM_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
@@ -412,8 +421,9 @@ body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">
   f' 컬럼 검토 C-225(2026-12-03)의 결제 수단 그룹 <code>PAYMENT_METHOD</code>(그룹 {GID["PAYMENT_METHOD"]}, 값 {CID["PAYMENT_METHOD"]}~)은 같은 V6 블록 끝 번호를 받는다. 값 목록 주인은 결제이고 결제 도메인이 이 그룹을 재사용한다.'
   f' 컬럼 검토 C-227(2026-12-03)의 행위자 유형 그룹 <code>ACTOR_TYPE</code>(그룹 {GID["ACTOR_TYPE"]}, 값 {CID["ACTOR_TYPE"]}~)도 V7 블록에서 받는다. 여러 도메인이 함께 쓴다.'
   f' 컬럼 검토 C-224(2026-12-03)의 회원 등급 <code>MEMBER_GRADE</code>(그룹 {GID["MEMBER_GRADE"]}, 값 {CID["MEMBER_GRADE"]}~)과 회원 마케팅 태그 <code>MEMBER_TAG</code>(그룹 {GID["MEMBER_TAG"]}, 값 {CID["MEMBER_TAG"]}~)는 V6 값 블록이 다 차서 그 뒤 블록(V7)에서 받는다. 두 그룹의 값은 마스터 테이블 초기 데이터와 같고, 마스터 행이 바뀌면 함께 고친다.'
+  f' 컬럼 검토 C-268(2026-12-06)의 동의 경로 <code>UNSUBSCRIBE_LINK</code> {CODEID[("CONSENT_PATH", "UNSUBSCRIBE_LINK")]}와 정책값 <code>UNSUBSCRIBE_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "UNSUBSCRIBE_LINK_VALID_PERIOD")]}는 회원 V7 뒤 자리가 다른 도메인 블록으로 차 있어 클레임 블록(값 102980까지) 뒤 V8 블록(값 102981~103000)에서 받는다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>CMM</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
-  f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
+  f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}, V8 {V8_FIRST_C}~{c - 1}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:24%"><col style="width:4%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + th('ATTR1~5_NM','추가 속성 의미') + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용')
