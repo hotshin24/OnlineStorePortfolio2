@@ -193,7 +193,8 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
  ('결제 혜택', [
   ('PG_PROMOTION_CD','PG 행사 코드 (PG 원래 값)','PG Promotion Code (Raw)','VARCHAR(50)','Y','','','우리 공통코드가 아니다 (10-1 A).'),
   ('PG_PROMOTION_NM','PG 행사 이름','PG Promotion Name','VARCHAR(67)','Y','','',''),
-  ('MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD','우리 부담 외부 적립 행사 코드','Merchant-Funded External Accrual Promotion Code','VARCHAR(30)','Y','','','10-3 B. 값 목록 위치는 [확인 필요: 컬럼 검토 질문, 10-4 B 프로모션 마스터와 함께].'),
+  ('MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD','우리 부담 외부 적립 행사 코드','Merchant-Funded External Accrual Promotion Code','VARCHAR(30)','Y','','','10-3 B. 값 목록은 결제 소유 공통코드 그룹 `MERCHANT_FUNDED_EXTERNAL_PROMOTION`이다 '
+   '(관리자 값 수정 허용, `ATTR1` 간편결제사(`EASY_PAY_PROVIDER` 값), `ATTR2` 시작일, `ATTR3` 종료일, 시드 값 없음, 행사가 생길 때 관리자가 추가). 관리자가 값을 더하므로 CHECK는 걸지 않고 앱 검사(사용 중 값만) + 매일 검증. 정산이 함께 쓰게 되면 소유를 `SYS`로 옮긴다 (프로모션 PM-28 A, PYC-204 A).'),
  ]),
  ('결제대금예치', [
   yn('ESCROW_APPLIED_YN','결제대금예치 적용 여부','Escrow Applied Flag','N','주문 1-9 A, 6-9 A.'),
@@ -463,7 +464,7 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
   cd('POINT_LEDGER_STATUS_CD','적립금 원장 상태 코드','Point Ledger Status Code',desc='예정·확정·취소 (선행 15).'),
   amt('POINT_AMT','적립금 증감 금액 (부호 있음)','Signed Point Amount',ck='CK (유형별 부호)',d='',desc='적립·복원은 +, 사용·소멸·회수는 −.'),
   cd('POINT_KIND_CD','적립금 종류 코드','Point Kind Code','Y','구매 적립(자기적립마일리지) / 기타. 적립 행은 NOT NULL, 차감 행은 차감 내역 JSON의 적립 건으로 안다 (주문 OC-26 A).'),
-  cd('POINT_ACCRUAL_REASON_CD','적립 사유 코드','Point Accrual Reason Code','Y','적립 행만. [확인 필요: 프로모션 도메인 적립 정책과 맞춤]',30),
+  cd('POINT_ACCRUAL_REASON_CD','적립 사유 코드','Point Accrual Reason Code','Y','적립 행만. 이벤트 적립(프로모션 이벤트 적립 정책, 계기는 구매 확정·리뷰·포토 리뷰·가입)은 `EVENT`이고 근거 할인 정책 `PROMOTION_ID`가 필수 (프로모션 PM-26 A, PYC-203 A). 일회성 행사 지급은 운영자 지급 `ADMIN_GRANT` (배치 BT-43 A).',30),
   ('TRANSACTION_DESC','고객 표시 거래 내용','Customer-Facing Transaction Description','VARCHAR(200)','Y','','','적립금 내역 화면 문구.'),
  ]),
  ('적립 건', [
@@ -486,14 +487,19 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
   ref('ORDER_ITEM_ID','관련 주문 상품 식별 번호','Related Order Item Identifier',desc='상품별 적립·사용 배분과 맞춘다 (7-4 A).'),
   ref('CLAIM_ID','관련 클레임 식별 번호','Related Claim Identifier',desc='반품 복원·회수 (12-3 A). FK 없음.'),
   ref('REFUND_REQUEST_ID','복원 원인 환불 요청 식별 번호','Restoration Source Refund Request Identifier',desc='환불로 복원·회수한 행 (1-3 A). 원장은 주문과 지우는 시점이 달라 FK를 걸면 주문 10년 삭제가 막히므로 FK 없음 (PYC-154 A, 11-1 A).'),
+  fk('PROMOTION_ID','근거 할인 정책 식별 번호','Source Discount Policy Identifier','PRM_DISCOUNT_POLICY','Y','IX',
+     '이벤트 적립(`POINT_ACCRUAL_REASON_CD` = `EVENT`) 행이 어느 이벤트 적립 정책에서 나왔는지. 이벤트별 적립금 합계·예산 집계(프로모션 PM-36 B)에 쓴다. 이름은 주문 쪽 프로모션 칸과 같음(주문 OC-343 A). '
+     '정책은 가리키는 행이 없어진 뒤 1년이 지나야 지우므로(프로모션 PM-40 A) 원장 행이 남아 있는 동안 정책도 남는다. 부모·자식 모두 2차 (프로모션 PM-26 A, PYC-203 A).'),
  ]),
  ],
  idx=['IX `IX_PAY_POINT_LEDGER_MEMBER_ID_EXPIRES_DT` (함수 인덱스: 확정이고 남은 금액 > 0인 적립 행만, 차감·소멸·잔액 계산, 12-1 A, 12-5 C)',
       'IX `IX_PAY_POINT_LEDGER_MEMBER_ID` (FK, 내역 조회 `MEMBER_ID, CREATED_AT`), `IX_PAY_POINT_LEDGER_ORDER_ID`, `IX_PAY_POINT_LEDGER_ORDER_ITEM_ID`, `IX_PAY_POINT_LEDGER_CLAIM_ID`',
+      'IX `IX_PAY_POINT_LEDGER_PROMOTION_ID` (`PROMOTION_ID`) (FK, 이벤트별 적립금 합계, PYC-203 A)',
       'IX 삭제 대상 (함수 인덱스: 남은 금액 0인 적립 행만 `UPDATED_AT`, 12-4 A)',
       'IX `IX_PAY_POINT_LEDGER_DEDUCTION_ACCRUAL` 멀티밸류 (`POINT_DEDUCTION_JSON`의 `accrualLedgerId`): 이 적립 건을 차감한 행 찾기 (반품 복원, 건별 대사, 삭제 대상, PYC-94 C, MySQL 다중값 인덱스 `((CAST(POINT_DEDUCTION_JSON->\'$[*].accrualLedgerId\' AS UNSIGNED ARRAY)))`) [제안]'],
  check=['적립 행(`ACCRUAL`, `RESTORE_REISSUE`, `MOVE_IN`)만 `REMAINING_AMT`, `EXPIRES_DT`, `POINT_KIND_CD` NOT NULL. 나머지는 NULL',
         '`POINT_ACCRUAL_REASON_CD` = `CLAIM_COMPENSATION`이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)',
+        '`POINT_ACCRUAL_REASON_CD` = `EVENT`이면 `PROMOTION_ID` NOT NULL, 다른 사유이면 `PROMOTION_ID` NULL (사유가 NULL인 차감 행은 `PROMOTION_ID` NULL만 통과, PYC-203 A)',
         '유형별 부호: 적립·복원·이동 받음 > 0, 사용·소멸·적립 취소·회수·이동 보냄 < 0. 조정은 0이 아님',
         '`POINT_DEDUCTION_JSON` NOT NULL ⇔ 유형이 `USE`, `EXPIRATION`, `ACCRUAL_CLAWBACK`, `MOVE_OUT` (PYC-94 C. 회수·이동 보냄과 음수 조정의 포함 여부는 [제안])'])
 
@@ -1230,7 +1236,6 @@ PG_SOURCED = {(t, c) for t, cs in [
 CONFIRM = [
  ('테이블 이름', '18개 모두 후보. 주문 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('PG·카드사 코드의 외부 업체 마스터 FK', 'PG 업체 코드(`PG_CD`)와 카드사 코드에 `SYS` 외부 업체 마스터 FK를 걸지 (2-6 A, PYC-1 B에서 넘김).', '`PG_CD` 전체'),
- ('외부 적립 행사 코드 값 목록', '우리 부담 외부 적립 행사 코드를 `SYS_CODE`에 둘지, 10-4 B 프로모션 마스터를 가리킬지 (10-3 B).', '`MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD`'),
  ('세무·법무·계약 PG', '공급 시기와 작성일자, 수정 사유 목록, 국세 증빙 기산일, 카드성 예치금 출금 제한, 고객 사유 지연, 개인사업자 번호, 간편결제사·통신사·인증 방식 목록.', '빨간 표시 컬럼'),
  ('간편결제 포인트의 현금영수증 대상 여부', '토스는 적립 포인트·쿠폰을 `easyPay.discountAmount`로 나눠 주어 현금성 금액에 섞이지 않는다(PYC-176 A, 계약 PG가 바뀌면 다시 확인). 남은 것은 적립 포인트가 현금영수증 대상인지(세무)다. 대상이면 포인트로 낸 금액 컬럼을 더한다 (PYC-65 B).', '`EASY_PAY_INNER_CASH_AMT`'),
  ('카드 승인번호 수신 여부', '간편결제 앱에서 고른 카드에서도 PG가 카드 승인번호를 주는지. 주지 않으면 카드 정보 CHECK에서 승인번호를 뺀다 (PYC-62 A).', '`CARD_APPROVAL_NO`'),

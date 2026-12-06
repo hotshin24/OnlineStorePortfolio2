@@ -57,7 +57,7 @@ for col in list(USES) + list(JSON_ONLY):
         cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
-_clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD))
+_clash = ({x[0] for x in G} | {'MERCHANT_FUNDED_EXTERNAL_PROMOTION'}) & (set(MBR) | set(PRD) | set(DLV) | set(ORD))
 assert not _clash, _clash
 ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + [{'gid': 0, 'codes': ORD_PII}]
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
@@ -82,6 +82,11 @@ for v in CODES[PII_COL]: CODEID[(PII_GROUP, v[0])] = c; c += 1
 assert c == 101985, c
 for k in PAY_LATE_VALS: assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[7]) for x in G), k; CODEID[k] = c; c += 1
 assert c - 1 <= 102000, '결제 늦은 값이 상품 PRD_LATE6 블록(102001~)과 겹침'
+# 2026-12-06 PYC-204 A: 값 없는 새 그룹(관리자가 값을 더함). 기존 그룹 번호를 밀지 않게 결제 그룹 끝(1430)에서 받는다. 값은 관리자 추가 때 AUTO_INCREMENT(CM-10 A)
+PAY_LATE_GROUPS = [('MERCHANT_FUNDED_EXTERNAL_PROMOTION', 'MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD', '우리 부담 외부 적립 행사', 'Merchant-Funded External Accrual Promotion',
+                    '`PAY_PAYMENT_SUPPLEMENT.MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD` · 관리자 값 수정 허용(`ADMIN_VALUE_EDIT_YN` = Y) · `ATTR1` 간편결제사(참조 그룹 `EASY_PAY_PROVIDER`), `ATTR2` 시작일, `ATTR3` 종료일(형식 `DATE`) · 시드 값 없음 (프로모션 PM-28 A, PYC-204 A)', 'N', '2차', [])]
+for x in PAY_LATE_GROUPS: GID[x[0]] = g; g += 1
+assert g - 1 <= 1440, '결제 그룹이 상품 PRD_LATE6 그룹(1441~)과 겹침'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= LC)
@@ -113,7 +118,7 @@ CONFIRM = [
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 결제 도메인 코드 (제안)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 결제 도메인 결정(12개 분야, 컬럼 검토 PYC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
-        f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 (배송 그룹에 더한 값 {len(DLV_ADD)}개, 회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 {len(CODES[PII_COL])}개 포함) · '
+        f'<div class="box">새 코드 그룹 {len(G) + len(PAY_LATE_GROUPS)}개 · 새 코드 값 {NV}개 (배송 그룹에 더한 값 {len(DLV_ADD)}개, 회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 {len(CODES[PII_COL])}개 포함) · '
         f'다른 그룹 재사용 컬럼 {len(MBR_REUSE) + len(DLV_REUSE) + len(PAY_SAME)}개 (회원 {len(MBR_REUSE)}, 배송 {len(DLV_REUSE)}, 결제 안 {len(PAY_SAME)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -128,7 +133,7 @@ body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:3%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
-for gc, col, ko, en, cols, ck, ph, vals in G:
+for gc, col, ko, en, cols, ck, ph, vals in G + PAY_LATE_GROUPS:
     body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">PAY</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
@@ -160,14 +165,17 @@ def vtable(gid, gc, ko, ck, rows):
     return s + '</table></div>'
 for gc, col, ko, en, cols, ck, ph, vals in G:
     body += vtable(GID[gc], gc, ko, ck, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3], None) for v in vals])
+for gc, col, ko, en, cols, ck, ph, vals in PAY_LATE_GROUPS:
+    body += (f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {GID[gc]} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck} · 값 0개</span></h3>'
+             '<div class="box">시드 값 없음. 행사가 생길 때 관리자가 값(코드, 이름, <code>ATTR1</code> 간편결제사, <code>ATTR2</code> 시작일, <code>ATTR3</code> 종료일)을 더한다 (PYC-204 A). 예: <code>NPAY_202705_5PCT</code> 네이버페이 5% 추가 적립, <code>NAVER_PAY</code>, 2027-05-01, 2027-05-31.</div></div>')
 for gname, v0 in sorted(DLV_ADD):
     col = next(c for c, g2 in DLV_REUSE.items() if g2 == gname); v = next(x for x in CODES[col] if x[0] == v0)
     body += vtable(DLV[gname]['gid'], gname, '서명 검증 결과 (배송 그룹에 결제가 더하는 값만)', 'Y', [(CODEID[(gname, v0)], v[0], v[1], v[2], v[3], v[4])])
 body += vtable(MBR[PII_GROUP]['gid'], PII_GROUP, '개인정보 보유 사유 (회원 그룹에 더하는 결제 값만)', 'Y',
                [(CODEID[(PII_GROUP, v[0])], v[0], v[1], v[2], v[3], None) for v in CODES[PII_COL]])
 open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 결제 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
-json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G},
+json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G + PAY_LATE_GROUPS},
            'added_values': {f'{g2}.{v}': CODEID[(g2, v)] for g2, v in DLV_ADD} | {f'{PII_GROUP}.{v[0]}': CODEID[(PII_GROUP, v[0])] for v in CODES[PII_COL]},
            'col_codes': COLMAP},
           open(os.path.join(OUT, 'code_ids_pay.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)
+print('groups', len(G) + len(PAY_LATE_GROUPS), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)

@@ -66,20 +66,19 @@ flowchart LR
 
 ```mermaid
 erDiagram
-    MBR_MEMBER ||--o{ PRM_POINT_LEDGER : "적립금 증감 (예정·확정·취소)"
-    PRM_POINT_LEDGER ||--o{ PRM_POINT_USAGE_DETAIL : "적립 건별 차감"
-    MBR_MEMBER ||--o{ PRM_DEPOSIT_LEDGER : "예치금 증감"
-    PRM_DEPOSIT_LEDGER ||--o{ PRM_DEPOSIT_USAGE_DETAIL : "입금 건별 차감"
-    MBR_MEMBER ||--o{ PRM_DEPOSIT_WITHDRAWAL : "출금 요청"
+    MBR_MEMBER ||--o{ PAY_POINT_LEDGER : "적립금 증감 (예정·확정·취소)"
+    PRM_DISCOUNT_POLICY |o--o{ PAY_POINT_LEDGER : "이벤트 적립 근거 (2차)"
+    MBR_MEMBER ||--o{ PAY_DEPOSIT_LEDGER : "예치금 증감"
+    MBR_MEMBER ||--o{ PAY_DEPOSIT_WITHDRAWAL_REQUEST : "출금 요청"
     PRM_DISCOUNT_POLICY ||--o{ PRM_MEMBER_COUPON : "발급"
     MBR_MEMBER ||--o{ PRM_MEMBER_COUPON : ""
-    PRM_MEMBER_COUPON ||--o{ PRM_COUPON_USAGE_HIST : "사용·복원"
+    PRM_MEMBER_COUPON ||--o{ PRM_MEMBER_COUPON_HIST : "발급·사용·복원 등"
 ```
 
 - 할인 출처별 배분은 주문 상품의 출처별 컬럼이다 (2026-12-01 주문 OC-152 A, 배분 테이블 `ORD_ORDER_ITEM_DISCOUNT` 없앰). 쿠폰은 주문 상품의 상품 쿠폰·장바구니 쿠폰 ID로 가리킨다.
 
 - 원장은 수정·삭제하지 않고 반대 금액 행으로 정정한다.
-- 예치금 테이블의 접두어(`PRM` 또는 `PAY`)는 미확정이다.
+- [확정] 적립금·예치금 원장과 출금 요청은 결제 도메인(`PAY`)이다 (결제 1-2 A). 적립 건별 차감은 차감 테이블 대신 차감한 원장 행의 차감 내역 JSON이다 (결제 PYC-94 C). 쿠폰은 프로모션 도메인(`PRM`, 2차, PM-1~PM-49)이다. 이벤트 적립 행은 근거 할인 정책을 가리킨다 (결제 PYC-203 A). 2026-12-06 프로모션 넘김으로 옛 `PRM_POINT_LEDGER` 그림을 고침.
 - 환불 계좌는 회원 테이블 컬럼이다 (15-3-3 가).
 
 ### 2-2. 주문·비회원 (14번)

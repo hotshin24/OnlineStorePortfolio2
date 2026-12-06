@@ -564,7 +564,8 @@ CODES = {
                               ('WAREHOUSE_CD', '창고 코드', 'Warehouse Code', 'WMS WC-1 A'), ('ADMIN_ROLE_CD', '관리자 역할 코드', 'Administrator Role Code', '관리자 역할 논리 삭제 (관리자 도메인)'),
                               ('EXTERNAL_VENDOR_CD', '외부 업체 코드', 'External Vendor Code', 'SY-20 A (물리 삭제 때)'),
                               ('BATCH_JOB_CD', '배치 작업 코드', 'Batch Job Code', '배치 BT-9 A, SY-46 A (작업 행 물리 삭제 때)'),
-                              ('CLAIM_NO', '클레임 번호', 'Claim Number', '클레임 CL-3 A, 배치 BT-41 A, SY-50 A (주문 10년 삭제 때, 2차)')),
+                              ('CLAIM_NO', '클레임 번호', 'Claim Number', '클레임 CL-3 A, 배치 BT-41 A, SY-50 A (주문 10년 삭제 때, 2차)'),
+                              ('PROMOTION_NO', '프로모션 정책 번호', 'Promotion Number', '프로모션 PM-6 A, SY-52 A (할인 정책 물리 삭제 때, 2차)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -622,7 +623,16 @@ DCT_LATE = [
  ('MBR_MEMBER', 'MANUAL_GRADE_END_DT', '회원 · 수동 등급 만료 일자', 'Member · Manual Grade End Date', 'VALUE', '26-1, 회원 C-257'),
  ('MBR_MEMBER', 'MANUAL_GRADE_REASON_DESC', '회원 · 수동 등급 지정 사유', 'Member · Manual Grade Reason', 'VALUE', '26-1, 회원 C-257'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE
+# 프로모션 할인 정책의 시작 뒤 바꿀 수 있는 항목 6개 (2026-12-06 SY-53 A, 프로모션 PM-37 A·PM-47 A, 2차): 번호는 늦은 블록 3(103161~, SY-54 A)
+DCT_LATE3 = [
+ ('PRM_DISCOUNT_POLICY', 'POLICY_END_AT', '할인 정책 · 정책 종료 일시', 'Discount Policy · Policy End At', 'VALUE', '프로모션 PM-37 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY', 'MAX_ISSUE_QTY', '할인 정책 · 최대 발급 수량', 'Discount Policy · Max Issue Quantity', 'VALUE', '프로모션 PM-34 A·PM-37 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY', 'BUDGET_AMT', '할인 정책 · 예산 금액', 'Discount Policy · Budget Amount', 'VALUE', '프로모션 PM-36 B·PM-37 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY', 'USE_YN', '할인 정책 · 사용 여부', 'Discount Policy · Use Flag', 'VALUE', '프로모션 PM-37 A·PM-39 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY', 'CUSTOMER_DISPLAY_NM', '할인 정책 · 고객 표시 이름', 'Discount Policy · Customer Display Name', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY', 'NOTICE_DESC', '할인 정책 · 유의 사항', 'Discount Policy · Notice', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -654,6 +664,9 @@ RETIRED_VALS = {'PII_ACCESS_FAILURE_REASON': ['IP_NOT_ALLOWED']}
 # 늦은 블록에 더한 값 (2026-12-06 SY-41 A, SY-42 A, SY-44 A, 번호 위치 SY-45 A): 시스템 값 자리가 차서 sys/cmm.py가 늦은 블록(102801~102820)의 데이터 변경 대상 다음에서 이 순서로 번호를 준다
 LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE'), ('RESERVED_KEY_TYPE', 'BATCH_JOB_CD'),
               ('RESERVED_KEY_TYPE', 'CLAIM_NO'), ('VENDOR_TYPE', 'REPAIR_SHOP')]  # BATCH_JOB_CD는 SY-46 A, 끝 2개는 SY-50 A·SY-51 A (102813·102814)
+# 늦은 블록 3 (2026-12-06 SY-54 A): 늦은 블록(102801~102820)에 6자리만 남아, 프로모션 넘김 받기 2의 새 값 7개를 알림 늦은 블록(103141~103160) 뒤 103161~103180에서 받는다.
+# 순서: 이 목록(재사용 금지 유형) → 데이터 변경 대상 DCT_LATE3
+LATE_VALS3 = [('RESERVED_KEY_TYPE', 'PROMOTION_NO')]  # SY-52 A (103161)
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -661,6 +674,7 @@ PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMI
 PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
+CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()

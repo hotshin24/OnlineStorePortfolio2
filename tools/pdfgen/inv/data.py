@@ -384,7 +384,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
 table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety Stock Change History',
  desc='판매 상품 현재고의 안전 재고, 수동 지정 여부, 수동 지정 종료일 중 하나라도 바뀔 때마다 1행 (IC-53 C, IC-58 A, IC-130 A). "왜 8이 됐나"를 사유, 적용 등급, 수동 지정 여부의 변화로 답한다 (IC-59 A). "이 변경 때문에 품절이 됐나"는 변경 시점 판매 가능 수량으로(IC-123 A), "한 번의 작업으로 바뀐 행"은 변경 작업 키로(IC-124 A) 답한다. 값·수동 지정 여부·종료일이 모두 그대로인 행은 남기지 않는다 (IC-125 A, IC-130 A). '
       '현재고 UPDATE와 같은 트랜잭션에서 넣고 고치지 않는다. 변경자는 시스템 컬럼(`CREATED_BY_TYPE_CD`: 관리자 `ADMIN`, 등급 배치 `BATCH`)이 남긴다. 리오더 기준은 남기지 않는다 (IC-58 A).',
- basis='5-1 B, IC-4 A, IC-19 A, IC-53 C, IC-58 A, IC-59 A, IC-60 A, IC-77 B, IC-123 A~IC-125 A, IC-126 C, IC-127 B, IC-128 A, IC-129 B, IC-130 A~IC-132 A, IC-133 A~IC-135 A, IC-136 B, IC-137 A, IC-138 B, IC-140 B~IC-141 B, IC-142 A~IC-146 A, IC-147 B, IC-148 A, IC-149 A, IC-410 A, IC-411 B, IC-412 A~IC-415 A, IC-416 B, IC-417 A~IC-421 A',
+ basis='5-1 B, IC-4 A, IC-19 A, IC-53 C, IC-58 A, IC-59 A, IC-60 A, IC-77 B, IC-123 A~IC-125 A, IC-126 C, IC-127 B, IC-128 A, IC-129 B, IC-130 A~IC-132 A, IC-133 A~IC-135 A, IC-136 B, IC-137 A, IC-138 B, IC-140 B~IC-141 B, IC-142 A~IC-146 A, IC-147 B, IC-148 A, IC-149 A, IC-410 A, IC-411 B, IC-412 A~IC-415 A, IC-416 B(IC-512 A로 변경), IC-417 A~IC-421 A, IC-512 A',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='삭제하지 않는다 (이력). 생성 + 5년이 지난 행을 매일 배치가 나눠서 DELETE한다 (IC-60 A, IC-402 A로 파티션 제거에서 바뀜)',
  part='없음 (IC-402 A, IC-60 A 변경). 1년에 약 2만 4천 행이라 행 단위 삭제로 충분하고, 현재고 FK와 작업 키 UK (`STOCK_ID`, `CHANGE_OPERATION_KEY_VAL`)를 생성 일시와 상관없이 지키려고 파티션을 두지 않는다 (MY-7 A, 회원 C-235 B와 같음)', keep='생성 + 5년 (IC-60 A, 일 스냅샷과 같은 기간)',
@@ -481,6 +481,9 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
   ref('RELATED_STOCK_EXCEPTION_ID','관련 재고 예외 식별 번호','Related Stock Exception Identifier',
       desc='재고 불일치 대비 조정의 근거가 된 재고 예외 (IC-418 A, IC-144 A 변경). 관리자 변경 사유가 재고 불일치 대비이면 NOT NULL, 아니면 NULL (CK). FK 없이 값 참조: 조정으로 이어지지 않은 재고 예외는 처리 완료 + 1년 뒤 지워지지만 이 이력은 5년 남는다. '
            '같은 현재고의 예외인지는 저장 때 애플리케이션이 확인한다. 매일 점검이 "처리가 끝난 예외인데 안전 재고를 내리지 않은 행"을 찾는다. 예: 12/3 재고 예외 77번(장부 차이 5장)으로 3 → 8, 12/7 조정 완료인데 12/20에도 8.'),
+  ref('RELATED_EXHIBITION_ID','관련 기획전 식별 번호','Related Exhibition Identifier',
+      desc='기획전 대비 상향(관리자 변경 사유 `PROMOTION_PREP`)의 대상 기획전 (프로모션 PM-32 A, IC-512 A, IC-416 B 변경). 기획전 대비가 아니면 NULL(CK), 기획전 대비라도 기획전이 정해지기 전이면 NULL 허용. '
+           'FK 없이 값 참조: 대상 테이블(전시 기획전, 후보 `PRM_EXHIBITION`)은 전시 설계 전이라 FK는 전시 설계 때 정하고, 그때까지 매일 점검 대조 대상이 없다. 기획전별 상향 행 집계에 쓴다. 예: 12/1 겨울 아우터 기획전 7 대비 코트 BK-M 5 → 15.'),
  ]),
  ],
  idx=['UK `UK_INV_SAFETY_STOCK_HIST_STOCK_ID_CHANGE_OPERATION_KEY_VAL` (`STOCK_ID`, `CHANGE_OPERATION_KEY_VAL`) (같은 작업의 재요청 막기, 생성 일시와 상관없이 한 번만, IC-288 B, IC-402 A)', 'IX (`STOCK_ID`, `CREATED_AT`) (현재고별 변경 경위 조회)', 'IX `IX_INV_SAFETY_STOCK_HIST_RELATED_INBOUND_PLAN_ID` (`RELATED_INBOUND_PLAN_ID`) (FK, IC-415 A)'],
@@ -505,6 +508,7 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
         '`RELATED_INBOUND_PLAN_ID`·`INBOUND_PLANNED_DT_AT_CHANGE`·`INBOUND_UNRECEIVED_QTY_AT_CHANGE`는 모두 NULL이거나 모두 NOT NULL이고, 값이 있으면 `ADMIN_CHANGE_REASON_CD IS NOT NULL AND ADMIN_CHANGE_REASON_CD = \'REPLENISHMENT_DISRUPTION\'` (관리자 변경 사유가 NULL이면 막는다, IC-415 A)',
         '`PLANNED_RELEASE_AT`·`PLANNED_RELEASE_QTY`는 함께 NULL이거나 함께 NOT NULL이고, 값이 있으면 `ADMIN_CHANGE_REASON_CD IS NOT NULL AND ADMIN_CHANGE_REASON_CD = \'STAGED_RELEASE\'` (IC-417 A)',
         '`(ADMIN_CHANGE_REASON_CD <=> \'STOCK_DISCREPANCY_BUFFER\') = (RELATED_STOCK_EXCEPTION_ID IS NOT NULL)` (재고 불일치 대비이면 재고 예외 필수, 아니면 NULL. 관리자 변경 사유가 NULL인 자동 사유 행은 왼쪽이 거짓이라 예외 ID도 NULL이어야 한다, IC-418 A)',
+        '`RELATED_EXHIBITION_ID IS NULL OR (ADMIN_CHANGE_REASON_CD IS NOT NULL AND ADMIN_CHANGE_REASON_CD = \'PROMOTION_PREP\')` (기획전 ID는 기획전 대비 행에만. 관리자 변경 사유가 NULL인 자동 사유 행은 기획전 ID NULL만 통과, IC-512 A)',
         '사유가 관리자 수정·기본값 복귀·작업 원복이면 `SAFETY_STOCK_CHANGE_CHANNEL_CD` NOT NULL, 아니면 NULL. `(SAFETY_STOCK_CHANGE_CHANNEL_CD <=> \'BULK_FILE\') = (BULK_SOURCE_ROW_NO IS NOT NULL)` (파일 업로드 일괄이면 줄 번호 필수, 아니면 NULL, IC-419 A)',
         '신규 행 기본값이면 `AFTER_MANUAL_YN = \'N\'` (IC-125 A)',
         '기본값 변경 적용이면 이전·새 수동 지정 여부가 모두 N (IC-128 A)',
@@ -1960,9 +1964,9 @@ UNCONFIRMED_COLS = {# 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2
                     ('INV_SAFETY_STOCK_HIST', 'ALLOCATED_QTY_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'OTHER_WAREHOUSE_ORDERABLE_QTY_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'BEFORE_SOLD_OUT_AT'), ('INV_SAFETY_STOCK_HIST', 'STOCK_GRADE_EVAL_YM_AT_CHANGE'),
                     ('INV_SAFETY_STOCK_HIST', 'SAFETY_USAGE_WINDOW_START_AT'), ('INV_SAFETY_STOCK_HIST', 'SAFETY_USAGE_WINDOW_END_AT'), ('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_USED_QTY_IN_WINDOW'), ('INV_SAFETY_STOCK_HIST', 'RELATED_INBOUND_PLAN_ID'),
                     ('INV_SAFETY_STOCK_HIST', 'INBOUND_PLANNED_DT_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'INBOUND_UNRECEIVED_QTY_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_AT'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_QTY'),
-                    ('INV_SAFETY_STOCK_HIST', 'RELATED_STOCK_EXCEPTION_ID'),
+                    ('INV_SAFETY_STOCK_HIST', 'RELATED_STOCK_EXCEPTION_ID'), ('INV_SAFETY_STOCK_HIST', 'RELATED_EXHIBITION_ID'),  # IC-512 A
                     ('INV_STOCK', 'STOCK_COMPOSITION_TYPE_CD'), ('INV_STOCK_LEDGER', 'STOCK_HOLD_ID'), ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD'), ('INV_STOCK_LEDGER', 'STOCK_EXCEPTION_ID'), ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'TRANSFER_INBOUND_PLAN_ID'), ('INV_STOCK', 'WAREHOUSE_ID'), ('INV_STOCK', 'LOCATION_ID')}  # IC-352 B 창고 FK, IC-353 재확인 A 대표 로케이션 (2026-12-02)  # IC-297 A: 보류 건 복합 FK로 바뀜 (2026-12-02). IC-129 B 수동 안전 재고 종료일, IC-199 A 입고 예정 컬럼 3개는 2026-11-29 사용자 확정 지시로 확정
-UNCONFIRMED_X = {('INV_STOCK', 'IC-458 A'), ('INV_SAFETY_STOCK_HIST', 'IC-460 A'),  # IC-458 A·IC-460 A (2026-12-05)
+UNCONFIRMED_X = {('INV_STOCK', 'IC-458 A'), ('INV_SAFETY_STOCK_HIST', 'IC-460 A'), ('INV_SAFETY_STOCK_HIST', 'IC-512 A'),  # IC-458 A·IC-460 A (2026-12-05)
                  ('INV_STOCK_COMMITMENT_EVENT', 'IC-422 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-423 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-426 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-427 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-428 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-429 A'),  # IC-422~IC-429 (2026-12-05)
                  ('INV_STOCK_COMMITMENT_EVENT', 'IC-485 A'),  # IC-485 A (2026-12-05)
                  ('INV_SAFETY_STOCK_HIST', 'IC-410 A'), ('INV_SAFETY_STOCK_HIST', 'IC-414 A'), ('INV_SAFETY_STOCK_HIST', 'IC-415 A'), ('INV_SAFETY_STOCK_HIST', 'IC-417 A'), ('INV_SAFETY_STOCK_HIST', 'IC-418 A'), ('INV_SAFETY_STOCK_HIST', 'IC-419 A'),  # IC-410~IC-419 (2026-12-05)

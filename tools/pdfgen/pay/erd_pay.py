@@ -33,7 +33,7 @@ for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'MBR_MEMBER'}
-DOM = {'MBR': '회원 도메인', 'ORD': '주문 도메인', 'CLM': '고객 지원 묶음', 'SYS': '운영 기반 묶음'}
+DOM = {'MBR': '회원 도메인', 'ORD': '주문 도메인', 'CLM': '고객 지원 묶음', 'SYS': '운영 기반 묶음', 'PRM': '마케팅·전시 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -66,7 +66,7 @@ SW, SH = 320, 58
 GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#f8cecc|#b85450', '#e1d5e7|#9673a6', '#ffe6cc|#d79b00']
 POS = {
     # 다른 도메인 (왼쪽·오른쪽)
-    'ORD_ORDER': (-260, 420, SW, SH), 'ORD_ORDER_RECORD': (-260, 620, SW, SH), 'CLM_CLAIM': (-260, 820, SW, SH),
+    'ORD_ORDER': (-260, 420, SW, SH), 'ORD_ORDER_RECORD': (-260, 620, SW, SH), 'CLM_CLAIM': (-260, 820, SW, SH), 'PRM_DISCOUNT_POLICY': (-260, 1000, SW, SH),
     'MBR_MEMBER': (-260, 1180, SW, SH), 'SYS_ADMIN_USER': (2540, 720, SW, SH),
     # 결제·환불, 증빙, 분쟁
     'PAY_TAX_INVOICE': (300, 250, SW, SH), 'PAY_PAYMENT': (300, 420, 360, 90), 'PAY_REFUND_REQUEST': (300, 900, SW, SH),

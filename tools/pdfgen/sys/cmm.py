@@ -6,7 +6,7 @@
 # 컬럼 없는 그룹: 데이터 변경 대상 DATA_CHANGE_TARGET과 기록 방식 DATA_CHANGE_RECORD_MODE(SY-6 A), 시스템 정책 SYSTEM_POLICY(CM-15 A 형식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3
 OUT = sys.argv[1]
 J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[2:11]]
 MBR = J[0]
@@ -42,7 +42,7 @@ for col in USES:
     G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in uses), ck, ph, list(CODES[col])))
 # 컬럼 없는 그룹 (SY-6 A): 기록 방식, 데이터 변경 대상(코드 = 일련 키 DCT_0001, ATTR1 테이블, ATTR2 컬럼, ATTR3 기록 방식, ATTR4 차수)
 def _dct_phase(tn):  # 대상 테이블 차수
-    return {'MBR_MEMBER': '1차', 'MBR_MEMBER_DETAIL': '1차', 'MBR_LOGIN_ACCOUNT': '1차', 'PRD_SKU': '1차', 'INV_STOCK': '1차', 'SYS_CODE': '1차'}[tn]
+    return {'MBR_MEMBER': '1차', 'MBR_MEMBER_DETAIL': '1차', 'MBR_LOGIN_ACCOUNT': '1차', 'PRD_SKU': '1차', 'INV_STOCK': '1차', 'SYS_CODE': '1차', 'PRM_DISCOUNT_POLICY': '2차'}[tn]
 MODE_G = ('DATA_CHANGE_RECORD_MODE', None, '데이터 변경 기록 방식', 'Data Change Record Mode',
           '`DATA_CHANGE_TARGET` 값 행의 `ATTR3_VAL` (컬럼 없음, SY-6 A)', 'N', '1차', [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(DATA_CHANGE_RECORD_MODE, 1)])
 DCT = [(f'DCT_{n:04d}', tn, cn, ko, en, mode, basis, _dct_phase(tn), n * 10) for n, (tn, cn, ko, en, mode, basis) in enumerate(DATA_CHANGE_TARGET, 1)]
@@ -65,11 +65,12 @@ GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2: continue
+        if (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3: continue
         CODEID[(x[0], v[0])] = c; c += 1
     c += len(RETIRED_VALS.get(x[0], []))  # 뺀 값의 번호는 다시 쓰지 않는다 (SY-39 B)
 GID['DATA_CHANGE_TARGET'] = g; g += 1
-NDCT0 = len(DATA_CHANGE_TARGET) - len(DCT_LATE)  # 처음 시드 수, 뒤는 늦은 블록
+NDCT0 = len(DATA_CHANGE_TARGET) - len(DCT_LATE) - len(DCT_LATE3)  # 처음 시드 수, 뒤는 늦은 블록
+NDCT2 = NDCT0 + len(DCT_LATE)  # 늦은 블록 3 시작
 for r in DCT[:NDCT0]: CODEID[('DATA_CHANGE_TARGET', r[0])] = c; c += 1
 GID['SYSTEM_POLICY'] = g; g += 1
 for r in POLICY:
@@ -86,11 +87,20 @@ DCT_LATE_FIRST_C, DCT_LATE_LAST_C = 102801, 102820
 _other = {x for v in ALL for x in v['codes'].values()}  # 관리자 늦은 블록(102821~)이 이 블록 뒤에 있어 최대값이 아니라 범위 겹침으로 본다 (SY-45 A)
 assert not any(DCT_LATE_FIRST_C <= x <= DCT_LATE_LAST_C for x in _other), f'다른 도메인 번호가 시스템 늦은 블록({DCT_LATE_FIRST_C}~{DCT_LATE_LAST_C})과 겹침'
 _lc = DCT_LATE_FIRST_C
-for r in DCT[NDCT0:]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _lc; _lc += 1
+for r in DCT[NDCT0:NDCT2]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _lc; _lc += 1
 for k in LATE_VALS2:  # SY-41·SY-42·SY-44 작업 유형 (SY-45 A), SY-46 재사용 금지 유형
     assert k not in CODEID, k
     CODEID[k] = _lc; _lc += 1
 assert _lc - 1 <= DCT_LATE_LAST_C, '시스템 늦은 블록 값 자리를 넘음'
+# 늦은 블록 3 (2026-12-06 SY-54 A): 알림 늦은 블록(103141~103160) 다음 20 단위 블록. 재사용 금지 유형 → 데이터 변경 대상 순.
+L3_FIRST_C, L3_LAST_C = 103161, 103180
+assert not any(L3_FIRST_C <= x <= L3_LAST_C for x in _other), f'다른 도메인 번호가 시스템 늦은 블록 3({L3_FIRST_C}~{L3_LAST_C})과 겹침'
+_l3 = L3_FIRST_C
+for k in LATE_VALS3:
+    assert k not in CODEID, k
+    CODEID[k] = _l3; _l3 += 1
+for r in DCT[NDCT2:]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _l3; _l3 += 1
+assert _l3 - 1 <= L3_LAST_C, '시스템 늦은 블록 3 값 자리를 넘음'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= SYS_LAST_C)
@@ -111,7 +121,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + (len(DCT) - NDCT0) + len(LATE_VALS2); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
+NV = LC - C0 + 1 + (len(DCT) - NDCT0) + len(LATE_VALS2) + len(LATE_VALS3); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인과 이름이 겹치는 4개는 이름을 바꿨다: 상태 이력 대상 `STATUS_HIST_TARGET`, 처리 결과 `PROCESS_RESULT`, 접속 실패 사유 `PII_ACCESS_FAILURE_REASON`, 인증번호 무효 사유 `VERIFICATION_INVALID_REASON`(생성기가 겹침을 검사).'),
  ('재사용 그룹', '판매 채널(1001)·운영체제(1002)는 회원 그룹 번호 그대로 쓴다. 앱 운영체제는 운영체제 값 중 iOS·Android만 CHECK로 허용한다. 분리 보관의 개인정보 보유 사유는 회원 그룹 1007(주문·결제·관리자 값 포함)을 그대로 쓰고 새 값을 더하지 않았다.'),
@@ -120,7 +130,7 @@ CONFIRM = [
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 시스템 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-51 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-54 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'
@@ -130,7 +140,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 시스템 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 관리자 값 자리는 102520까지) 뒤 블록에서 번호를 받는다 (시작 번호 고정, SY-26 A).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지), 늦은 블록 {DCT_LATE_FIRST_C}~{_lc - 1}(데이터 변경 대상 회원 1차 항목(회원 C-257 재확인 A)과 관리자 작업 유형 3개(SY-45 A), 값 자리 {DCT_LATE_LAST_C}까지).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지), 늦은 블록 {DCT_LATE_FIRST_C}~{_lc - 1}(데이터 변경 대상 회원 1차 항목(회원 C-257 재확인 A)과 관리자 작업 유형 3개(SY-45 A), 값 자리 {DCT_LATE_LAST_C}까지), 늦은 블록 3 {L3_FIRST_C}~{_l3 - 1}(프로모션 정책 번호 유형과 할인 정책 데이터 변경 대상 6개, SY-54 A, 값 자리 {L3_LAST_C}까지).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

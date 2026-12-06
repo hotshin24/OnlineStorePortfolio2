@@ -5,7 +5,7 @@
 # 알림 정책 그룹 NOTIFICATION_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다. 시스템 json은 있으면 겹침 검사에 넣는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES, LATE_TYPES2, LATE_REF_TYPES2
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES, LATE_TYPES2, LATE_REF_TYPES2, LATE_TYPES3, LATE_REF_TYPES3
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -70,6 +70,7 @@ ADM_LATE_VALS = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES]
 ADM_LATE_LAST_C = 102800
 # 늦은 값 2: 2026-12-06 클레임 넘김(NT-38 A~NT-40 A) 알림 종류 7개와 업무 참조 유형 1개. 알림 블록이 차서 프로모션 블록(값 103001~103140, prm/cmm.py) 다음 블록에서 받는다
 LATE_VALS2 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES2] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES2]
+LATE_VALS2 += [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES3] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES3]  # NT-41 A, NT-42 A (103149~)
 LATE2_FIRST_C, LATE2_LAST_C = 103141, 103160
 g, c = NTF_FIRST_G, NTF_FIRST_C
 G0, C0 = g, c
@@ -125,7 +126,7 @@ CONFIRM = [
  ('정책값 [미정]', f'알림 정책 그룹 `NOTIFICATION_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A). 질문 예시의 2분·1분·30분은 예시라 넣지 않았다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 알림 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 알림 컬럼 검토 NT-1~NT-37 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 알림 컬럼 검토 NT-1~NT-43 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 알림 정책 그룹 1개 · 새 코드 값 {NV - NPV}개 + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -136,7 +137,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 알림 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자·(시스템)·배치 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 배치 블록은 그룹 1640·값 102720까지 고정)를 넣은 뒤, 알림 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1660까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 클레임 넘김 늦은 값 {LATE2_FIRST_C}~{c2 - 1}(값 자리 {LATE2_LAST_C}까지, NT-38 A~NT-40 A).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1660까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 클레임·프로모션 넘김 늦은 값 {LATE2_FIRST_C}~{c2 - 1}(값 자리 {LATE2_LAST_C}까지, NT-38 A~NT-42 A).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

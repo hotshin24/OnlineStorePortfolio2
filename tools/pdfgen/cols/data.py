@@ -27,10 +27,10 @@ T.append(dict(
  ('DISCOUNT_RT','등급 상품 할인율 (퍼센트)','Grade Product Discount Rate (Percent)','DECIMAL(5,2)','N','0','CK (0~100)','이 등급 회원에게 주는 상품 할인율. 예: 5.00 = 5%.'),
  ('POINT_ACCUMULATION_RT','등급 적립금 적립률 (퍼센트)','Grade Point Accumulation Rate (Percent)','DECIMAL(5,2)','N','0','CK (0~100)','구매 확정 금액 대비 적립률.'),
  yn('FREE_SHIPPING_YN','등급 무료 배송 혜택 여부','Grade Free Shipping Benefit Flag','N','Y면 이 등급 회원의 기본 배송비를 받지 않는다.'),
- ('BIRTHDAY_COUPON_POLICY_ID','등급 생일 쿠폰 할인 정책 식별 번호','Grade Birthday Coupon Discount Policy Identifier',ID,'Y','','FK → `PRM_DISCOUNT_POLICY` (후보)','생일에 발급할 쿠폰 정책. NULL이면 생일 쿠폰 없음. 대상 추출은 회원 생일 월일 컬럼 사용 (25-2).'),
+ ('BIRTHDAY_COUPON_POLICY_ID','등급 생일 쿠폰 할인 정책 식별 번호','Grade Birthday Coupon Discount Policy Identifier',ID,'Y','','FK → `PRM_DISCOUNT_POLICY` (후보)','생일에 발급할 쿠폰 정책. NULL이면 생일 쿠폰 없음. 대상 추출은 회원 생일 월일 컬럼 사용 (25-2). "(후보)"는 대상 테이블 이름이 후보라는 뜻이다. 가리키는 테이블은 프로모션 설계(PM-1~PM-41)로 정해졌고, 프로모션 테이블 이름이 확정되면 표시를 지운다 (C-272 A).'),
  ('GRADE_COUPON_PACK_ID','등급 월 쿠폰팩 식별 번호','Grade Monthly Coupon Pack Identifier',ID,'Y','','FK → `PRM_COUPON_PACK` (후보)',
   '등급 산정 뒤 매월 1일에 발급할 쿠폰 묶음. 구성(쿠폰 정책 × 장수)은 프로모션 도메인이 관리하고 매월 바꿀 수 있다. NULL이면 쿠폰팩 없음. '
-  '결정 때 이름은 `GRADE_COUPON_POLICY_ID`(쿠폰 정책 하나)였다 (C-160 A, 35-6 변경).'),
+  '결정 때 이름은 `GRADE_COUPON_POLICY_ID`(쿠폰 정책 하나)였다 (C-160 A, 35-6 변경). "(후보)"는 대상 테이블 이름이 후보라는 뜻이다(프로모션 PM-11 B로 테이블은 정해짐, 이름 확정 때 지움, C-272 A).'),
  ('MONTHLY_FREE_RETURN_EXCHANGE_CNT','월 무료 교환·반품 횟수','Monthly Free Return and Exchange Count','INT','Y','0','CK (>= 0)',
   '배송비 없이 교환·반품할 수 있는 달력 월 기준 횟수. 0이면 없음, NULL이면 무제한이다(CHECK는 NULL을 통과시킴). '
   '사용 횟수 집계와 한도 검사는 클레임 도메인 (C-161 A). '

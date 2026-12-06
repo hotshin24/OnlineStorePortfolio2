@@ -321,12 +321,22 @@ TYPES = [
   '`CLM_REPAIR_COMPLETED:{클레임 ID}`', '클레임 CL-30 A, NT-38 A, NT-39 A'),
  ('CLM_DEADLINE_ALERT', '클레임 기한 감시 관리자 알림', 'Claim Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (담당 관리자, 없으면 클레임 권한 관리자)', '', '',
   '`CLM_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '클레임 CL-11 A·CL-23 A, 배치 BT-39 A, NT-17 A, NT-40 A'),
+ # 2026-12-06 프로모션 넘김으로 더함 (NT-41 A, NT-42 A, 모두 2차). 끝에 두고 ntf/cmm.py가 클레임 늦은 값 뒤(103149~)에서 번호를 준다.
+ ('PRM_COUPON_ISSUED', '쿠폰 발급 안내 (하루 발급분 1건)', 'Coupon Issued Notice', '2차', 'Y', (_P,), '', 7, None, '회원', 'PRM_MEMBER_COUPON', '',
+  '`PRM_COUPON_ISSUED:{회원 ID}:{발급 일자 YYYYMMDD}`', '프로모션 PM-45 A, NT-41 A (업무 참조 = 그날 발급분 중 첫 회원 쿠폰)'),
+ ('PRM_COUPON_EXPIRING', '쿠폰 만료 예정 안내 (3일 전, 그날 만료 예정분 1건)', 'Coupon Expiring Notice', '2차', 'N', (_AT, _L), '', 5, None, '회원', 'PRM_MEMBER_COUPON', '',
+  '`PRM_COUPON_EXPIRING:{회원 ID}:{기준 일자 YYYYMMDD}`', '프로모션 PM-45 A, NT-41 A (정보성 여부 [확인 필요: 법무], 며칠 전은 템플릿 문구 3일)'),
+ ('PRM_BUDGET_EXCEEDED', '할인 정책 예산 초과 사용 중지 관리자 알림', 'Promotion Budget Exceeded Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (정책 작성 관리자, 없으면 프로모션 권한 관리자)', '', '',
+  '`PRM_BUDGET_EXCEEDED:{할인 정책 ID}`', '프로모션 PM-36 B, 배치 BT-42 A, NT-17 A, NT-42 A (정책당 1번)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
 # 2026-12-06 클레임 넘김으로 끝에 더한 알림 종류와 업무 참조 유형 (NT-38 A~NT-40 A). 알림 값 블록(102800까지)이 차서 프로모션 블록(103140까지) 다음 블록 103141~103160에서 받는다
 LATE_TYPES2 = ['CLM_RECEIVED', 'CLM_APPROVED', 'CLM_REJECTED', 'CLM_WITHDRAWN', 'CLM_COMPLETED', 'CLM_REPAIR_COMPLETED', 'CLM_DEADLINE_ALERT']
 LATE_REF_TYPES2 = ['CLM_CLAIM']
+# 2026-12-06 프로모션 넘김으로 끝에 더한 알림 종류와 업무 참조 유형 (NT-41 A, NT-42 A). 같은 블록 103141~103160에서 클레임 값 뒤(103149~)에 받는다
+LATE_TYPES3 = ['PRM_COUPON_ISSUED', 'PRM_COUPON_EXPIRING', 'PRM_BUDGET_EXCEEDED']
+LATE_REF_TYPES3 = ['PRM_MEMBER_COUPON']
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'
@@ -339,7 +349,7 @@ NO_FALLBACK = {'SYS_VERIFICATION_CODE'}
 def channel_label(x, names=None):
     ch = [names[c] if names else c for c in x[5]]
     return (', '.join(ch) + ' (대체 없음, 인증번호 행의 전달 채널 하나)') if x[0] in NO_FALLBACK else ' → '.join(ch)
-for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR', 'CLM'), x[0]
+for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR', 'CLM', 'PRM'), x[0]
 
 def _tdesc(x):
     retain = retain_label(x[8])
@@ -385,7 +395,7 @@ CODES = {
    ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, t, t, '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
-    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM']]),
+    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON']]),
  'TEMPLATE_APPROVAL_STATUS_CD': vals(
    ('DRAFT', '작성 중', 'Draft', '문구 작성 중. 발송에 쓸 수 없음'),
    ('IN_REVIEW', '검수 중', 'In Review', '카카오 검수 또는 내부 승인 대기'),
@@ -394,7 +404,7 @@ CODES = {
 }
 # 값 차수: 2차 알림 종류, 2차 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
 CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): '2차' for x in TYPES if x[3] == '2차'}
-CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM']})
+CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM', 'PRM_MEMBER_COUPON']})
 CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
 
 # 알림 정책값 (공통코드 정책 그룹 `NOTIFICATION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
@@ -420,7 +430,7 @@ CONFIRM = [
  ('법정 통지 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호(NT-32 A), 선물 알림은 선물 받는 사람 정보 파기 때까지(NT-33 A), 의무 통지 4종은 의무 이행 증빙 내부 기준 60개월·휴면 안내는 기본 12개월(NT-34 A).', '알림 종류 ATTR5'),
  ('정책값', '발송 잠금 시간, 같은 채널 재시도 횟수·간격, 결과 조회 대기 시간은 값을 정하지 않았다 (질문 예시의 2분·1분·30분은 예시). 출시 전에 정한다 (CM-26 A).', '`NOTIFICATION_POLICY`'),
  ('알림 종류 목록', '정책명세 부록의 알림 종류, 대체 순서, 우선순위, 발송 키 형식, 업무 반영 대상은 넘김 사항에서 모은 제안이다. 알림 종류는 Flyway 시드라 구현 때 코드와 함께 확정한다. 1차·2차 판단도 Claude 판단이라 고칠 수 있다.', '`NOTIFICATION_TYPE` 시드'),
- ('2차 항목', '광고 대량 발송(캠페인), 클릭·열람 추적(회원 C-214 클릭 일시), 앱 알림함은 2차 때 묻는다 (NT-27 A). 대량 발송을 발송 테이블과 따로 둘지(NT-3 C)도 그때 다시 본다.', '2차'),
+ ('2차 항목', '광고 대량 발송(캠페인), 클릭·열람 추적(회원 C-214 클릭 일시), 앱 알림함은 2차 때 묻는다 (NT-27 A). 대량 발송을 발송 테이블과 따로 둘지(NT-3 C)도 그때 다시 본다. 대량 발송 행에 캠페인 ID(`PRM_CAMPAIGN`)를 둘 위치도 그때 정한다 (프로모션 PM-31 B, NT-43 A).', '2차'),
 ]
 
 PHASE = {t['t']: '1차' for t in T}

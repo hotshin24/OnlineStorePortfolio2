@@ -62,7 +62,7 @@ assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_N
 ALL = (list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + list(INV.values()) + list(WMS.values())
        + list(CMMJ.values()) + list(ADM.values()) + list(SYSG.values()) + list(BATG.values()) + list(NTFG.values()) + list(CLMG.values())
        + [{'gid': 0, 'codes': ADMJ['added_values']}, {'gid': 0, 'codes': _ORDJ['pii_values']['codes']}, {'gid': 0, 'codes': _PAYJ['added_values']}])
-MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
+MG = max(v['gid'] for v in ALL if v['gid'] < 1681); MC = max(x for v in ALL for x in v['codes'].values() if x < 103001)  # 자기 블록 앞 번호만 (뒤 늦은 블록 103141~ 제외)
 # 시작 번호 고정: 클레임 그룹(1661~1680) 다음, 회원 V8 블록 값 자리(103000) 다음.
 PRM_FIRST_G, PRM_FIRST_C = 1681, 103001
 PRM_LAST_G, PRM_LAST_C = 1700, 103140
