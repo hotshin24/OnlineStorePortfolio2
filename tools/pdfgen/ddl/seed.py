@@ -15,7 +15,7 @@ _pd = importlib.util.module_from_spec(_pspec); _pspec.loader.exec_module(_pd)
 
 FILE = 'V11__seed.sql'
 # (테이블, 앞에서 몇 행) — None이면 전부. FK 순서대로(관리 분류는 대분류 → 중분류 → 소분류 순이라 상위 경로 자기 FK가 먼저 채워짐)
-SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('WMS_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
+SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
         ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)')]
 
 

@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/pdfg
 # (접두어, 폴더, Flyway 순서). 테이블 생성은 이 순서(FK 순서, IM-4 A), 앞 도메인을 가리키는 FK는 도메인 파일 끝, 뒤 도메인을 가리키는 FK는 마지막 파일.
 DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
            ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv')]
-LATER = ('SYS_',)  # 아직 설계 중인 도메인: FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A)
+LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A). 관리자·공통코드는 도메인 통합으로 SYS_ 이름이지만 1차 DDL에 있어 FK를 건다
 
 TS = 'DATETIME(6)'
 SYS = [

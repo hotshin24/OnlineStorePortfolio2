@@ -37,7 +37,7 @@ CREATE TABLE DLV_SHIPMENT_REQUEST (
   SHIPMENT_REQUEST_CANCEL_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '출고 요청 취소 사유 코드 | Shipment Request Cancel Reason Code | 상태가 취소이면 NOT NULL (CK).',
   SUPPLY_DIFFICULTY_NOTIFIED_AT DATETIME(6) NULL COMMENT '공급 곤란 통지 일시 | Supply Difficulty Notified At | 결품 등으로 공급이 곤란함을 소비자에게 알린 시각 (전자상거래법 15조 2항). 결품 수량은 요청 상품에 둔다.',
   DELAY_NOTICED_AT DATETIME(6) NULL COMMENT '출고 지연 안내 일시 (마지막) | Shipping Delay Noticed At (Last) | 적용 기한을 넘길 것 같아 고객에게 진행 상황을 알린 시각 (전자상거래법 15조 3항, DC-25 A). 알림 발송 내용은 알림 도메인.',
-  REQUEST_MANUAL_CHECK_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '출고 요청 예외 수동 처리 사유 코드 | Shipment Request Exception Manual Handling Reason Code | 자동 흐름으로 끝내지 못해 사람이 봐야 하는 요청 (DC-25 A, 결제 MANUAL_CHECK_*와 같은 방식). 다시 대상이 되면 덮어쓰고 이전 처리는 관리자 작업 로그에 남는다. 정렬은 급한 순서의 그룹 순이고 CMM_CODE의 ATTR2에 그룹(LEGAL_DEADLINE 법정 기한, CUSTOMER_PROMISE 고객 약속, EXTERNAL_SYNC 외부 연동, OTHER 기타)을 적는다.',
+  REQUEST_MANUAL_CHECK_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '출고 요청 예외 수동 처리 사유 코드 | Shipment Request Exception Manual Handling Reason Code | 자동 흐름으로 끝내지 못해 사람이 봐야 하는 요청 (DC-25 A, 결제 MANUAL_CHECK_*와 같은 방식). 다시 대상이 되면 덮어쓰고 이전 처리는 관리자 작업 로그에 남는다. 정렬은 급한 순서의 그룹 순이고 SYS_CODE의 ATTR2에 그룹(LEGAL_DEADLINE 법정 기한, CUSTOMER_PROMISE 고객 약속, EXTERNAL_SYNC 외부 연동, OTHER 기타)을 적는다.',
   MANUAL_CHECK_FLAGGED_AT DATETIME(6) NULL COMMENT '예외 수동 처리 대상 표시 일시 | Exception Manual Handling Flagged At | 사유 코드와 함께 채운다 (CK).',
   MANUAL_CHECK_RESOLVED_AT DATETIME(6) NULL COMMENT '예외 수동 처리 완료 일시 | Exception Manual Handling Resolved At | NULL이면 미처리 (표시 일시가 있을 때). 처리한 관리자와 내용은 관리자 작업 로그에 남긴다.',
   ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 (낙관적 잠금) | Row Version (Optimistic Lock) | 갱신할 때마다 1 늘린다. WHERE ROW_VER = :읽은 값으로 갱신해 0건이면 다시 읽는다 (세부 5-10).',
@@ -246,7 +246,7 @@ CREATE TABLE DLV_WAYBILL (
   LABEL_ADDRESS_VER INT NOT NULL COMMENT '송장 배송지 버전 | Label Delivery Address Version | 송장을 발급할 때 출고 DELIVERY_ADDRESS_VER를 복사한다. 출발 때 유효 운송장이 모두 출고 버전과 같아야 한다. 다르면 출발을 막고(예외 사유 송장 배송지 버전 불일치) 재발번으로 새 버전 송장을 붙인다 (DC-118 B, DC-8 A).',
   TRACKING_NO VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '운송장 번호 (송장번호) | Waybill Tracking Number | 단독 UK (선행 13). 포장할 때 택배사 API로 받는다 (T-6 A). 회수 송장은 회수 운송장의 단독 UK이고, 두 테이블 사이 중복은 애플리케이션이 발번 때 송장번호 이름 잠금(GET_LOCK, 이름 DLV_WAYBILL_NO:송장번호)을 트랜잭션 시작 전에 잡고, 결과가 1일 때만 두 테이블을 잠금 읽기(FOR SHARE)로 조회해 막는다. 0·NULL이면 등록을 실패로 돌려 재시도 또는 연동 예외로 남긴다. 커밋·롤백 뒤 RELEASE_LOCK으로 푼다. 매일 검증 배치가 다시 본다 (DC-88 A, DC-153 A, DC-158 A). 택배사가 보존 기간(5년) 안에 번호를 다시 쓰지 않는다는 전제다 [확인 필요: 택배사 계약, 3-9 C].',
   EXTERNAL_VENDOR_ID BIGINT NOT NULL COMMENT '택배사 외부 업체 식별 번호 | Courier External Vendor Identifier | 외부 업체 마스터 (선행 13, 이름 후보). 택배사는 1곳이지만 행마다 남긴다.',
-  CARRIER_CUSTOMER_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '발번 택배사 고객 코드 | Carrier Customer Code Used for Issuance | 송장을 발번할 때 출고 창고 행 WMS_WAREHOUSE.CARRIER_CUSTOMER_CD를 복사하고 이후 고치지 않는다(재발번은 새 행이 그때 값을 복사). 택배사 계약이 바뀌어도 운임 정산 대사 기준이 행에 남는다. 집화 영업소 코드는 복사하지 않고 창고 행에서 읽는다. 형식은 [확인 필요: 택배사 계약] (DC-190 A, WMS WC-5 A).',
+  CARRIER_CUSTOMER_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '발번 택배사 고객 코드 | Carrier Customer Code Used for Issuance | 송장을 발번할 때 출고 창고 행 SCM_WAREHOUSE.CARRIER_CUSTOMER_CD를 복사하고 이후 고치지 않는다(재발번은 새 행이 그때 값을 복사). 택배사 계약이 바뀌어도 운임 정산 대사 기준이 행에 남는다. 집화 영업소 코드는 복사하지 않고 창고 행에서 읽는다. 형식은 [확인 필요: 택배사 계약] (DC-190 A, WMS WC-5 A).',
   WAYBILL_STATUS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '운송장 상태 코드 | Waybill Status Code | 추적 이벤트(택배사, 관리자 정정, 시스템)가 바꾼다. 상태 이력 테이블에는 남기지 않고 추적 이벤트가 이력이다 (T-1 C).',
   STATUS_EVENT_OCCURRED_AT DATETIME(6) NULL COMMENT '현재 상태 근거 이벤트 발생 일시 | Current Status Event Occurred At | 늦게 온 이벤트의 발생 일시가 이 값보다 앞서면 이벤트만 쌓고 상태는 바꾸지 않는다 (DC-13 A). 추적 멈춤 감지에도 쓴다 (세부 4-10).',
   REISSUED_FROM_WAYBILL_ID BIGINT NULL COMMENT '재발번 전 운송장 식별 번호 | Reissued From Waybill Identifier | 송장을 다시 받으면 새 행이 이전 행을 가리키고, 이전 행은 "송장 취소" 상태가 된다. 운송장 상품도 새 행으로 옮긴다 (DC-8 A). 이전 행 하나에 새 행은 하나 (UK). 자기 행을 가리키지 않는지는 애플리케이션이 재발번할 때 검사하고 매일 검증 배치가 확인한다. MySQL CHECK는 AUTO_INCREMENT 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (DC-130 A, 주문 OC-253 A·상품 PC-118 A와 같음).',
@@ -454,12 +454,12 @@ CREATE TABLE DLV_STATUS_HIST (
 
 -- FK (같은 도메인·앞 도메인 부모)
 ALTER TABLE DLV_SHIPMENT_REQUEST ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_SOURCE_WAYBILL_ID FOREIGN KEY (SOURCE_WAYBILL_ID) REFERENCES DLV_WAYBILL (WAYBILL_ID);
-ALTER TABLE DLV_SHIPMENT_REQUEST ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES WMS_WAREHOUSE (WAREHOUSE_ID);
+ALTER TABLE DLV_SHIPMENT_REQUEST ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES SCM_WAREHOUSE (WAREHOUSE_ID);
 ALTER TABLE DLV_SHIPMENT_REQUEST_ITEM ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_ITEM_SHIPMENT_REQUEST_ID FOREIGN KEY (SHIPMENT_REQUEST_ID) REFERENCES DLV_SHIPMENT_REQUEST (SHIPMENT_REQUEST_ID);
 ALTER TABLE DLV_SHIPMENT_REQUEST_ITEM ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_ITEM_SKU_ID FOREIGN KEY (SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE DLV_SHIPMENT_REQUEST_ITEM ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_ITEM_REQUEST_REASON FOREIGN KEY (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD) REFERENCES DLV_SHIPMENT_REQUEST (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD);
 ALTER TABLE DLV_SHIPMENT_REQUEST_ITEM ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_ITEM_ORIGINAL FOREIGN KEY (ORIGINAL_WAYBILL_ID, ORIGINAL_SHIPMENT_REQUEST_ITEM_ID) REFERENCES DLV_WAYBILL_ITEM (WAYBILL_ID, SHIPMENT_REQUEST_ITEM_ID);
-ALTER TABLE DLV_SHIPMENT ADD CONSTRAINT FK_DLV_SHIPMENT_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES WMS_WAREHOUSE (WAREHOUSE_ID);
+ALTER TABLE DLV_SHIPMENT ADD CONSTRAINT FK_DLV_SHIPMENT_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES SCM_WAREHOUSE (WAREHOUSE_ID);
 ALTER TABLE DLV_WAYBILL ADD CONSTRAINT FK_DLV_WAYBILL_SHIPMENT_ID FOREIGN KEY (SHIPMENT_ID) REFERENCES DLV_SHIPMENT (SHIPMENT_ID);
 ALTER TABLE DLV_WAYBILL ADD CONSTRAINT FK_DLV_WAYBILL_REISSUED_FROM_WAYBILL_ID FOREIGN KEY (REISSUED_FROM_WAYBILL_ID) REFERENCES DLV_WAYBILL (WAYBILL_ID);
 ALTER TABLE DLV_WAYBILL_ITEM ADD CONSTRAINT FK_DLV_WAYBILL_ITEM_WAYBILL_ID FOREIGN KEY (WAYBILL_ID) REFERENCES DLV_WAYBILL (WAYBILL_ID);

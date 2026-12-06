@@ -13,6 +13,8 @@ from model import load_all, ACTOR_TYPES, LATER
 from mysql import binary_collation, short_name, COMMENT_COL, COMMENT_TABLE
 
 DDL = os.path.dirname(os.path.abspath(__file__))
+# V 파일 이름: 도메인 통합(DG-4 A) 뒤 테이블 접두어를 따른다. 대응 파일 키(sql_CMM.py 등)는 원본 모듈 이름 그대로
+FILE_NAME = {'CMM': 'sys_code', 'ADM': 'sys_admin', 'WMS': 'scm_warehouse'}
 H = lambda s: hashlib.sha1(s.encode('utf-8')).hexdigest()[:10]
 KINDS_DB = ('CK', 'UK', 'IX', 'FK', 'PK')
 KINDS_NODB = ('APP', 'BATCH', 'NOTE', 'AUTO')  # AUTO = 다른 행·컬럼 칸에서 이미 만듦
@@ -241,12 +243,14 @@ class Gen:
                 body.append(sql)
                 for f in fks:
                     ref = f[2]
-                    if ref.startswith(LATER): self.later.append((t['t'], f)); continue
-                    if ref not in self.tables: self.p2fk.append((t['t'], f)); continue
+                    # 도메인 통합(DG-4 A) 뒤 관리자·공통코드도 SYS_ 이름이라, 이번에 만드는 테이블이 아닌 SYS_ 부모만 나중 파일로 (IM-8 A)
+                    if ref not in self.tables:
+                        (self.later if ref.startswith(LATER) else self.p2fk).append((t['t'], f)); continue
                     (fkl if self.order[ref] <= self.order[t['t']] else cross).append(self.fk_sql(t['t'], f))
-            head = (f'-- V{i}__{pre.lower()}.sql: {pre} 1차 테이블 {len(ts)}개 (tools/pdfgen/ddl/gen.py가 {folder} 단일 출처에서 생성, 손으로 고치지 않는다)\n'
+            fname = f'V{i}__{FILE_NAME.get(pre, pre.lower())}.sql'
+            head = (f'-- {fname}: {pre} 1차 테이블 {len(ts)}개 (tools/pdfgen/ddl/gen.py가 {folder} 단일 출처에서 생성, 손으로 고치지 않는다)\n'
                     f'-- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.\n\n')
-            files.append((f'V{i}__{pre.lower()}.sql', head + '\n'.join(body) + ('\n-- FK (같은 도메인·앞 도메인 부모)\n' + ''.join(fkl) if fkl else '')))
+            files.append((fname, head + '\n'.join(body) + ('\n-- FK (같은 도메인·앞 도메인 부모)\n' + ''.join(fkl) if fkl else '')))
         n = len(files) + 1
         tail = f'-- V{n}__cross_fk.sql: 뒤 도메인을 가리키는 FK (IM-4 A)\n\n' + ''.join(cross)
         tail += '\n-- SYS 설계 뒤 별도 파일로 걸 FK (IM-8 A, IM-12 A)\n' + ''.join(f'-- {tn}.{f[1]} → {f[2]}\n' for tn, f in self.later)

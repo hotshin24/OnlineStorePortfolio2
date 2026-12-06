@@ -32,7 +32,7 @@ class ErrorResponseTest {
     @RestController
     static class Endpoints {
         @GetMapping("/test/conflict")
-        void conflict() { throw new RowVersionConflictException("CMM_CODE_GROUP", 1L); }
+        void conflict() { throw new RowVersionConflictException("SYS_CODE_GROUP", 1L); }
 
         @GetMapping("/test/check")
         void check() {

@@ -32,7 +32,7 @@ class AuditAndRowVersionTest {
         r.setCodeGroupCd(cd);
         r.setCodeGroupNm("테스트 그룹");
         r.setCodeGroupEnglishNm("Test Group");
-        r.setOwnerDomainCd("CMM");
+        r.setOwnerDomainCd("SYS");
         return r;
     }
 
@@ -66,15 +66,15 @@ class AuditAndRowVersionTest {
 
         CodeGroupRow edit = mapper.find(r.getCodeGroupId());
         edit.setCodeGroupNm("바뀐 이름");
-        int n = ActorContext.callAs(Actor.batch("CMM_TEST"), () -> mapper.updateName(edit));
-        RowVersions.requireUpdated(n, "CMM_CODE_GROUP", edit.getCodeGroupId());
+        int n = ActorContext.callAs(Actor.batch("SYS_TEST"), () -> mapper.updateName(edit));
+        RowVersions.requireUpdated(n, "SYS_CODE_GROUP", edit.getCodeGroupId());
 
         CodeGroupRow saved = mapper.find(r.getCodeGroupId());
         assertThat(saved.getCodeGroupNm()).isEqualTo("바뀐 이름");
         assertThat(saved.getRowVer()).isEqualTo(1);
         assertThat(saved.getCreatedByTypeCd()).isEqualTo(ActorType.ADMIN);
         assertThat(saved.getUpdatedByTypeCd()).isEqualTo(ActorType.BATCH);
-        assertThat(saved.getUpdatedBy()).isEqualTo("CMM_TEST");
+        assertThat(saved.getUpdatedBy()).isEqualTo("SYS_TEST");
         assertThat(saved.getUpdatedAt()).isNotNull();
     }
 
@@ -87,11 +87,11 @@ class AuditAndRowVersionTest {
         CodeGroupRow second = mapper.find(r.getCodeGroupId());
 
         first.setCodeGroupNm("먼저 고침");
-        RowVersions.requireUpdated(mapper.updateName(first), "CMM_CODE_GROUP", first.getCodeGroupId());
+        RowVersions.requireUpdated(mapper.updateName(first), "SYS_CODE_GROUP", first.getCodeGroupId());
 
         second.setCodeGroupNm("나중에 고침");
         int n = mapper.updateName(second);
-        assertThatThrownBy(() -> RowVersions.requireUpdated(n, "CMM_CODE_GROUP", second.getCodeGroupId()))
+        assertThatThrownBy(() -> RowVersions.requireUpdated(n, "SYS_CODE_GROUP", second.getCodeGroupId()))
                 .isInstanceOf(RowVersionConflictException.class);
         assertThat(mapper.find(r.getCodeGroupId()).getCodeGroupNm()).isEqualTo("먼저 고침");
     }
@@ -102,18 +102,18 @@ class AuditAndRowVersionTest {
         // 중복: PK 중복으로 시험한다(그룹 코드 UK는 공통코드 DDL 대응이 보류 중이라 2026-12-06 V1에 아직 없음)
         CodeGroupRow r = newGroup("TEST_DUP");
         mapper.insert(r);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO CMM_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, "
-                + "OWNER_DOMAIN_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'TEST_DUP2', 'x', 'x', 'CMM', 'SYSTEM', 'test')", r.getCodeGroupId()))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, "
+                + "OWNER_DOMAIN_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'TEST_DUP2', 'x', 'x', 'SYS', 'SYSTEM', 'test')", r.getCodeGroupId()))
                 .isInstanceOf(DuplicateKeyException.class);
 
         CodeGroupRow bad = newGroup("TEST_BAD_OWNER");
         bad.setOwnerDomainCd("XXX");
         assertThatThrownBy(() -> mapper.insert(bad)).isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("CK_CMM_CODE_GROUP_OWNER_DOMAIN_CD");
+                .hasMessageContaining("CK_SYS_CODE_GROUP_OWNER_DOMAIN_CD");
 
         // NOT NULL 위반(1048)도 제약 위반으로 (sql-error-codes.xml)
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO CMM_CODE_GROUP (CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, "
-                + "CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('TEST_NULL', NULL, 'x', 'CMM', 'SYSTEM', 'test')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO SYS_CODE_GROUP (CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, "
+                + "CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('TEST_NULL', NULL, 'x', 'SYS', 'SYSTEM', 'test')"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

@@ -2,7 +2,7 @@ package com.shop.common;
 
 import com.shop.common.persistence.Audited;
 
-/** 테스트용 행: 공통코드 그룹 CMM_CODE_GROUP (ROW_VER와 시스템 컬럼 6개가 있음). */
+/** 테스트용 행: 공통코드 그룹 SYS_CODE_GROUP (ROW_VER와 시스템 컬럼 6개가 있음). */
 public class CodeGroupRow extends Audited {
     private Long codeGroupId;
     private String codeGroupCd;

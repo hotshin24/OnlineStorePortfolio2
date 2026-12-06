@@ -3,7 +3,7 @@
 
 CREATE TABLE INV_STOCK (
   STOCK_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '현재고 고유 식별 번호 | Stock on Hand Unique Identifier | 원장·확보·입고 예정·스냅샷·예외가 이 ID를 FK로 가리킨다 (1-6 A). 한 트랜잭션에서 여러 행을 고칠 때는 이 ID 오름차순으로 UPDATE한다 (4-12 A).',
-  WAREHOUSE_ID BIGINT NOT NULL COMMENT '창고 식별 번호 | Warehouse Identifier | NOT NULL (1-6 A). 창고는 2곳이다: 출고 센터 1곳, 보관 센터 1곳 (IC-351 B). 창고 마스터 WMS_WAREHOUSE에 FK를 건다 (IC-352 B). 창고 마스터는 WMS 도메인 1차 테이블이고 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12). 두 창고 행 모두 판매에 쓴다: 남은 수량·품절은 SKU의 모든 창고 행 합계로 보고, 확보는 출고 센터 행부터 본다 (IC-355 B, IC-356 A). FK 인덱스는 UK (SKU_ID, WAREHOUSE_ID)가 맡지 못하므로 창고별 조회가 생기면 더한다.',
+  WAREHOUSE_ID BIGINT NOT NULL COMMENT '창고 식별 번호 | Warehouse Identifier | NOT NULL (1-6 A). 창고는 2곳이다: 출고 센터 1곳, 보관 센터 1곳 (IC-351 B). 창고 마스터 SCM_WAREHOUSE에 FK를 건다 (IC-352 B). 창고 마스터는 WMS 도메인 1차 테이블이고 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12). 두 창고 행 모두 판매에 쓴다: 남은 수량·품절은 SKU의 모든 창고 행 합계로 보고, 확보는 출고 센터 행부터 본다 (IC-355 B, IC-356 A). FK 인덱스는 UK (SKU_ID, WAREHOUSE_ID)가 맡지 못하므로 창고별 조회가 생기면 더한다.',
   LOCATION_ID BIGINT NULL COMMENT '대표 로케이션 식별 번호 (기본 보관·피킹 위치) | Representative Location Identifier (Default Storage and Picking Location) | 이 (창고, SKU)의 기본 보관·피킹 선반 1곳 (IC-353 재확인 A). 같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치, IC-354 A). 선반별 수량은 담지 않는다: 한 SKU가 두 선반에 나뉘어 있어도 이 행은 대표 1곳만 가리키고, 선반별 수량은 WMS 설계 때 WMS가 갖는다 (1-1 A 유지). 지정 전이면 NULL. 바꾸면 공통 데이터 변경 로그(SYS_DATA_CHANGE_LOG)의 지정 항목으로 이전·이후 값, 행위자, 일시를 남긴다 (IC-357 C). 예: 이천 니트 L은 A-01-03, 부산 니트 L은 R-10-01.',
   SKU_ID BIGINT NOT NULL COMMENT 'SKU 식별 번호 | SKU Identifier | 판매 상품 (IC-42 B). 상품 마스터라 FK를 건다. 사은품·운영자재는 이 테이블에 없다 (IC-43 B).',
   STOCK_COMPOSITION_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '재고 구성 유형 코드 | Stock Composition Type Code | 단품 / 멀티팩 / 세트 (IC-41 A, IC-379 A, 한글 이름 IC-396 B). 기본값을 두지 않아 행을 만들 때 반드시 넘긴다. 빠뜨리면 NOT NULL 위반으로 드러난다 (IC-76 A). 묶어서 생산·입고한 상품(티셔츠 2팩, 파자마 상하의 세트)도 SKU 1개를 수량 1로 센다 (상품 15 D). 2026-12-02 IC-379 A로 상품 스타일 구성 유형(PC-95 B)과 같은 값 3개로 맞췄다: 2팩은 멀티팩(같은 상품 여러 개), 파자마 세트는 세트(서로 다른 구성품)다. 2026-12-03 IC-396 B로 한글 이름을 멀티팩·세트로 바꿨다(상품 쪽 이름은 상품 도메인 때 맞춤). 현재고 행을 만들 때(2-2 A) 스타일 값을 복사하고, 스타일 값을 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다(애플리케이션). 세트 풀기·되묶기 대상은 SET 행뿐이다 (IC-373 A, IC-377 B).',
@@ -632,8 +632,8 @@ CREATE TABLE INV_STOCK_GRADE_STANDARD (
 -- [BATCH] 같은 등급의 적용 기간은 겹치지 않음, 지난 버전 행은 고치지 않음 (IC-314 B)
 
 -- FK (같은 도메인·앞 도메인 부모)
-ALTER TABLE INV_STOCK ADD CONSTRAINT FK_INV_STOCK_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES WMS_WAREHOUSE (WAREHOUSE_ID);
-ALTER TABLE INV_STOCK ADD CONSTRAINT FK_INV_STOCK_LOCATION_ID FOREIGN KEY (LOCATION_ID) REFERENCES WMS_LOCATION (LOCATION_ID);
+ALTER TABLE INV_STOCK ADD CONSTRAINT FK_INV_STOCK_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES SCM_WAREHOUSE (WAREHOUSE_ID);
+ALTER TABLE INV_STOCK ADD CONSTRAINT FK_INV_STOCK_LOCATION_ID FOREIGN KEY (LOCATION_ID) REFERENCES SCM_LOCATION (LOCATION_ID);
 ALTER TABLE INV_STOCK ADD CONSTRAINT FK_INV_STOCK_SKU_ID FOREIGN KEY (SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE INV_STOCK_LEDGER ADD CONSTRAINT FK_INV_STOCK_LEDGER_STOCK_ID FOREIGN KEY (STOCK_ID) REFERENCES INV_STOCK (STOCK_ID);
 ALTER TABLE INV_STOCK_LEDGER ADD CONSTRAINT FK_INV_STOCK_LEDGER_STOCK_EXCEPTION_ID FOREIGN KEY (STOCK_EXCEPTION_ID) REFERENCES INV_STOCK_EXCEPTION (STOCK_EXCEPTION_ID);

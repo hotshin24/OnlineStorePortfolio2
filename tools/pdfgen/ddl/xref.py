@@ -14,7 +14,9 @@ import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)  # 엑셀 작성 함수(write_xlsx, sheet_xml)만 쓴다
 
-DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'WMS': 'WMS', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송'}
+DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'WMS': '창고', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송'}
+# 표에 보이는 접두어 (도메인 통합 DG-4 A 뒤 테이블 접두어, 대응 파일 키 CMM·ADM·WMS는 그대로)
+PFX = {'CMM': 'SYS', 'ADM': 'SYS', 'WMS': 'SCM'}
 SECT_KO = {('ROWS', 'ck'): 'CHECK 행', ('ROWS', 'ix'): '인덱스·제약 행', ('COL', None): '컬럼 제약 칸', ('GEN', None): '생성 컬럼 식'}
 KIND_KO = {'CK': 'DB CHECK', 'UK': 'DB UK', 'IX': 'DB 인덱스', 'FK': 'DB FK', 'APP': '앱 검사', 'BATCH': '매일 검증',
            'NOTE': '설명 (해석)', 'AUTO': '다른 칸에서 생성', None: '미대응', 'GEN': 'DB 생성 컬럼'}
@@ -99,19 +101,19 @@ def main(out):
            [('정의서 CHECK·인덱스 행과 정형이 아닌 컬럼 제약 칸·생성 컬럼 식마다 대응 파일 tools/pdfgen/ddl/sql_<접두어>.py의 분류와 V 파일에 실제로 나온 SQL을 나란히 둔다. '
              '한 문장이 여러 SQL로 나뉘면 행이 여러 개다. 앱 검사·매일 검증은 SQL 주석 -- [APP]·-- [BATCH]이고 백엔드 구현 목록으로 옮긴다(IM-11 A). '
              '"설명 (해석)"은 정의서 문장을 SQL로 옮기며 해석한 내용이다. 값 목록·Y/N·범위 CHECK, 단순 FK, 단일 컬럼 UK·IX처럼 컬럼 칸에서 바로 만든 제약은 마지막 시트에 있다. '
-             '관리자·WMS·공통코드는 2026-12-06 보류 중이라 미대응이 남아 있다. 생성기 출력이라 손으로 고치지 않는다: python3 tools/pdfgen/ddl/xref.py <출력.xlsx>', 11)], [('', 0)],
+             '관리자·창고·공통코드는 2026-12-06 보류 중이라 미대응이 남아 있다. 생성기 출력이라 손으로 고치지 않는다: python3 tools/pdfgen/ddl/xref.py <출력.xlsx>', 11)], [('', 0)],
            [(h, 1) for h in head]]
     for pre, _ in DOMAINS:
         grid, cnt, nt = rows_by_dom[pre]
         nsent = sum(1 for r in grid if r[0][0] != '')
-        toc.append([(DOM_KO[pre] + f' ({pre})', 5), (nt, 6), (nsent, 6)] + [(cnt.get(o, 0), 6) for o in ORDER]
+        toc.append([(DOM_KO[pre] + f' ({PFX.get(pre, pre)})', 5), (nt, 6), (nsent, 6)] + [(cnt.get(o, 0), 6) for o in ORDER]
                    + [(acnt.get((pre, 'CK'), 0), 6), (acnt.get((pre, 'UK'), 0) + acnt.get((pre, 'IX'), 0), 6), (acnt.get((pre, 'FK'), 0), 6)])
     toc.append([('합계', 3)] + [(sum(r[i][0] for r in toc[5:] if isinstance(r[i][0], int)), 6) for i in range(1, len(head))])
     sheets.append(('목차', TD.sheet_xml(toc, [16, 10, 10] + [10] * (len(head) - 3))))
     cols = ['번호', '테이블', '정의서 위치', '정의서 문장', '분류', '생성 이름', '생성 SQL (V 파일) · 주석 문장', '대응 키']
     for pre, _ in DOMAINS:
         grid, _, _ = rows_by_dom[pre]
-        sheets.append((f'{DOM_KO[pre]} {pre}', TD.sheet_xml([[(c, 1) for c in cols]] + grid, [6, 26, 22, 70, 13, 40, 80, 12], freeze=2)))
+        sheets.append((f'{DOM_KO[pre]} {PFX.get(pre, pre)}', TD.sheet_xml([[(c, 1) for c in cols]] + grid, [6, 26, 22, 70, 13, 40, 80, 12], freeze=2)))
     sheets.append(('컬럼 칸 자동 생성', TD.sheet_xml([[(c, 1) for c in ('도메인', '테이블', '종류', '생성 이름', '생성 SQL (V 파일)')]] + auto, [10, 30, 8, 50, 100], freeze=2)))
     TD.write_xlsx(out, sheets)
     print('시트', len(sheets), '대조 행', sum(len(rows_by_dom[p][0]) for p, _ in DOMAINS), '자동', len(auto), '→', out)

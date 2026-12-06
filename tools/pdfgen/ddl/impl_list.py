@@ -14,7 +14,9 @@ import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)
 
-DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'WMS': 'WMS', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송'}
+DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'WMS': '창고', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송'}
+# 표에 보이는 접두어 (도메인 통합 DG-4 A 뒤 테이블 접두어, 대응 파일 키 CMM·ADM·WMS는 그대로)
+PFX = {'CMM': 'SYS', 'ADM': 'SYS', 'WMS': 'SCM'}
 KO = {('ROWS', 'ck'): 'CHECK 행', ('ROWS', 'ix'): '인덱스·제약 행', 'COL': '컬럼 제약 칸', 'GEN': '생성 컬럼 식'}
 
 
@@ -52,13 +54,13 @@ def main(out):
            [('DB 제약으로 만들지 않은 정의서 규칙을 모은 목록이다. 앱 검사는 저장 트랜잭션에서 애플리케이션이 막는 것(4단계 도메인 백엔드), 매일 검증은 매일 검증 배치가 어긋난 행을 찾는 것(5단계 배치), '
              '둘 다 표시된 행은 두 곳 모두 구현한다. 설명 (해석)은 정의서 문장을 SQL로 옮기며 해석한 내용이라 구현 때 같은 뜻인지 확인한다. '
              'FK 제약 없는 참조는 DB가 부모 존재를 막지 않으므로 저장 때 앱이 확인한다. 구현 상태·테스트 칸은 구현 때 채운다. '
-             '관리자·WMS·공통코드는 대응이 보류 중이라 아직 항목이 없다. 생성기 출력이라 다시 만들면 상태 칸이 비워지니, 채운 판은 따로 보관한다: python3 tools/pdfgen/ddl/impl_list.py <출력.xlsx>', 11)],
+             '관리자·창고·공통코드는 대응이 보류 중이라 아직 항목이 없다. 생성기 출력이라 다시 만들면 상태 칸이 비워지니, 채운 판은 따로 보관한다: python3 tools/pdfgen/ddl/impl_list.py <출력.xlsx>', 11)],
            [('', 0)], [(h, 1) for h in toc_head]]
     sheets_dom = []
     for pre, _ in DOMAINS:
         rs = list(items[pre].values())
         c = Counter(lab(r['kinds']) for r in rs)
-        toc.append([(DOM_KO[pre] + f' ({pre})', 5), (len(rs), 6), (c.get('앱 검사 + 매일 검증', 0), 6), (c.get('앱 검사', 0), 6), (c.get('매일 검증', 0), 6),
+        toc.append([(DOM_KO[pre] + f' ({PFX.get(pre, pre)})', 5), (len(rs), 6), (c.get('앱 검사 + 매일 검증', 0), 6), (c.get('앱 검사', 0), 6), (c.get('매일 검증', 0), 6),
                     (c.get('설명 (해석)', 0), 6), (fk_by.get(pre, 0), 6)])
         if rs: sheets_dom.append((pre, rs))
     toc.append([('합계', 3)] + [(sum(r[i][0] for r in toc[5:]), 6) for i in range(1, len(toc_head))])
@@ -70,7 +72,7 @@ def main(out):
             k = r['kinds']
             grid.append([(i, 5), (r['tn'], 11), (lab(k), 11), ('Y' if 'APP' in k else '', 5), ('Y' if 'BATCH' in k else '', 5),
                          (r['txt'], 11), (r['src'], 11), (r['where'], 11), (r['key'], 7), ('', 5), ('', 5)])
-        sheets.append((f'{DOM_KO[pre]} {pre}', TD.sheet_xml(grid, [6, 28, 16, 8, 8, 70, 70, 20, 12, 12, 12], freeze=2)))
+        sheets.append((f'{DOM_KO[pre]} {PFX.get(pre, pre)}', TD.sheet_xml(grid, [6, 28, 16, 8, 8, 70, 70, 20, 12, 12, 12], freeze=2)))
     grid = [[(c, 1) for c in ('번호', '도메인', '테이블', '컬럼', '가리키는 테이블', 'FK 이름 (만들지 않음)', '이유', '구현 상태')]]
     for i, (tn, f, why) in enumerate(fkless, 1):
         grid.append([(i, 5), (DOM_KO[g.tables[tn]['dom']], 11), (tn, 11), (f[1], 11), (f[2], 11), (f[0], 11), (why, 11), ('', 5)])

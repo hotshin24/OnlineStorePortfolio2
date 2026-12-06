@@ -18,7 +18,7 @@
     <select id="findCandidateStockIds" resultType="long">
         SELECT st.STOCK_ID
           FROM INV_STOCK st
-          JOIN WMS_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
          WHERE st.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
            AND w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
     </select>
@@ -27,7 +27,7 @@
     <select id="lockStocks" resultType="com.shop.inventory.domain.StockRow">
         SELECT st.STOCK_ID, st.SKU_ID, st.WAREHOUSE_ID, w.WAREHOUSE_ROLE_CD, st.GENERAL_ORDERABLE_QTY
           FROM INV_STOCK st
-          JOIN WMS_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
          WHERE st.STOCK_ID IN <foreach collection="stockIds" item="id" open="(" separator="," close=")">#{id}</foreach>
          ORDER BY st.STOCK_ID
            FOR UPDATE OF st
@@ -110,7 +110,7 @@
                c.STOCK_COMMITMENT_STATUS_CD, c.REMAINING_COMMITTED_QTY
           FROM INV_STOCK_COMMITMENT c
           JOIN INV_STOCK st ON st.STOCK_ID = c.STOCK_ID
-          JOIN WMS_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
          WHERE c.ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
            AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
     </select>

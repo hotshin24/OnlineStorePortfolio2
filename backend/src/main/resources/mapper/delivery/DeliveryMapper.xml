@@ -10,12 +10,12 @@
 
     <select id="findFulfillmentWarehouse" resultType="com.shop.delivery.domain.WarehouseRow">
         SELECT <include refid="warehouseCols"/>
-          FROM WMS_WAREHOUSE
+          FROM SCM_WAREHOUSE
          WHERE WAREHOUSE_ROLE_CD = 'FULFILLMENT' AND CUSTOMER_SHIPMENT_YN = 'Y' AND USE_YN = 'Y' AND DELETED_AT IS NULL
     </select>
 
     <select id="findWarehouse" resultType="com.shop.delivery.domain.WarehouseRow">
-        SELECT <include refid="warehouseCols"/> FROM WMS_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId}
+        SELECT <include refid="warehouseCols"/> FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId}
     </select>
 
     <!-- ================= 출고 요청 ================= -->

@@ -30,7 +30,7 @@ class MigrationTest {
         assertThat(fks).isEqualTo(159);
         // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
-        assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM WMS_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
+        assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
     }
 

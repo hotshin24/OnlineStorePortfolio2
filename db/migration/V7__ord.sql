@@ -37,7 +37,7 @@ CREATE TABLE ORD_ORDER (
   REMOTE_AREA_DELIVERY_FEE_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '도서산간 추가 배송비 | Remote Area Additional Delivery Fee',
   DELIVERY_FEE_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '배송비 할인 금액 | Delivery Fee Discount | 상품에 나누지 않는다 (6-6 A). 무료배송 기준을 넘으면 기본 배송비는 정책 금액 그대로 두고 같은 금액을 여기에 사유 FREE_THRESHOLD로 기록한다. 부분 반품으로 기준이 깨지면 청구할 금액이 기본 배송비에 남는다 (OC-96 A).',
   DELIVERY_FEE_DISCOUNT_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '배송비 할인 사유 코드 | Delivery Fee Discount Reason Code | 배송비 할인이 있으면 필수. 주문 하나에 출처는 하나이고, 무료배송 기준을 넘은 주문에는 무료배송 쿠폰을 쓰지 않게 애플리케이션이 막는다. 전체 취소 때 돌려줄 쿠폰, 부분 반품 때 배송비 청구 여부, 정산 부담 주체를 이 값으로 판단한다 (OC-93 A). 등급 무료배송 회원은 기준을 넘어도 GRADE_BENEFIT로 기록한다 (OC-267 A).',
-  DELIVERY_FEE_MEMBER_COUPON_ID BIGINT NULL COMMENT '배송비 할인 회원 쿠폰 식별 번호 | Delivery Fee Discount Member Coupon Identifier | 사유가 COUPON일 때만. FK는 프로모션 도메인 테이블이 정해지면 건다 (OC-10, OC-93 A).',
+  DELIVERY_FEE_MEMBER_COUPON_ID BIGINT NULL COMMENT '배송비 할인 회원 쿠폰 식별 번호 | Delivery Fee Discount Member Coupon Identifier | 사유가 COUPON일 때만 (OC-10, OC-93 A). 부모가 2차라 FK 제약은 2차 (1차-6 A). 이 주문이 가리키는 쿠폰은 사용되지 않았어도 주문 10년 삭제 때 함께 지운다 (OC-343 A, OC-344 A, 프로모션 PM-48 A).',
   FREE_DELIVERY_THRESHOLD_AMT DECIMAL(15,0) NULL COMMENT '주문 당시 무료배송 기준 금액 | Free Delivery Threshold at Order | 주문 당시 무료배송 기준 (6-6 A). NULL이면 주문 당시 기준이 없었다. 비교 금액은 상품 금액 − 상품 할인(쿠폰·프로모션·등급·임직원)이고, 적립금·예치금은 결제 수단이라 빼지 않는다. 부분 반품 때도 남은 상품으로 같은 식을 쓴다 (OC-97 A).',
   RETURN_DELIVERY_FEE_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '주문 당시 반품 배송비 (편도) | Return Delivery Fee at Order (One Way) | 주문 전에 표시한 단순 변심 반품 비용 (전자상거래법 13조, 18조 9항). 교환은 편도 × 2. 도서산간이면 REMOTE_AREA_DELIVERY_FEE_AMT를 더한다 [가정: 반품도 같은 추가비]. 클레임이 청구 기준으로 쓴다 (OC-94 A).',
   PG_TAXABLE_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT 'PG 요청 과세 금액 (부가세 포함) | PG Requested Taxable Amount (VAT Included) | PG 결제 요청에 보낸 과세 금액 (6-7 A). 세금 신고 기준 과세 금액이 아니다. 예치금·적립금 결제분의 과세 처리와 신고 기준 금액은 정산(STL)에서 계산한다 (OC-19 A). [확인 필요: 세무]',
@@ -108,6 +108,7 @@ CREATE TABLE ORD_ORDER (
   UNIQUE KEY UK_ORD_ORDER_ORDER_REQUEST_KEY_VAL (ORDER_REQUEST_KEY_VAL),
   KEY IX_ORD_ORDER_ORIGINAL_ORDER_ID (ORIGINAL_ORDER_ID),
   KEY IX_ORD_ORDER_MEMBER_ID (MEMBER_ID),
+  KEY IX_ORD_ORDER_DELIVERY_FEE_MEMBER_COUPON_ID (DELIVERY_FEE_MEMBER_COUPON_ID),
   KEY IX_ORD_ORDER_HOLD_RELEASED_ADMIN_ID (HOLD_RELEASED_ADMIN_ID),
   KEY IX_ORD_ORDER_ORDERED_AT (ORDERED_AT),
   KEY IX_ORD_ORDER_MEMBER_ID_ORDERED_AT (MEMBER_ID, ORDERED_AT),
@@ -296,7 +297,7 @@ CREATE TABLE ORD_ORDER_ITEM (
   UNIT_PRICE_AMT DECIMAL(15,0) NOT NULL COMMENT '주문 단가 | Order Unit Price | 판매가 + SKU 추가 금액.',
   SET_GROUP_SN INT NULL COMMENT '세트 묶음 순번 | Set Group Sequence Number | 함께 구매 할인(상품 결정 15 D)으로 산 셋업 상품끼리 같은 번호를 준다. 같은 셋업을 2벌 사면 1, 2로 나눈다. 한 벌 단위 교환·환급(소비자분쟁해결기준 별표 2 의복류: 상하 일착은 한쪽만 이상이 있어도 일착으로 처리)과 한쪽만 반품할 때 세트 할인 환원 판단에 쓴다. 같은 번호가 2개 행 이상인지는 애플리케이션에서 검사한다 (OC-27 A).',
   ADDED_SOURCE_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'DIRECT' COMMENT '담은 경로 유형 코드 | Added Source Type Code | 상품을 담은 경로. 장바구니 주문이면 장바구니 행에서 복사하고, 바로 구매면 주문 요청에서 받은 경로를 넣는다 (2-9 A). 기획전별 매출과 크리에이터·제휴 수수료 정산의 근거다 (OC-34 B, OC-35 A).',
-  EXHIBITION_ID BIGINT NULL COMMENT '담은 기획전 식별 번호 | Added Exhibition Identifier | 유형이 EXHIBITION일 때만 채운다. 기획전 테이블의 소속(전시 DSP / 프로모션 PRM)은 그 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-45 C).',
+  EXHIBITION_ID BIGINT NULL COMMENT '담은 기획전 식별 번호 | Added Exhibition Identifier | 유형이 EXHIBITION일 때만 채운다. 전시 도메인 기획전 테이블(후보 PRM_EXHIBITION)을 가리킨다. FK는 전시 도메인을 설계할 때 건다 (OC-36 B, OC-45 C는 프로모션 PM-30 A로 닫힘, OC-345 A).',
   DISPLAY_CONTENT_ID BIGINT NULL COMMENT '담은 전시 콘텐츠 식별 번호 | Added Display Content Identifier | 유형이 CONTENT(스냅·코디 콘텐츠)일 때만 채운다. FK는 전시 도메인 테이블이 정해지면 건다 (OC-36 B).',
   AFFILIATE_ID BIGINT NULL COMMENT '담은 크리에이터·제휴처 식별 번호 | Added Affiliate Identifier | 유형이 AFFILIATE일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).',
   STYLE_NO VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '주문 당시 품번 | Style Number at Order',
@@ -367,13 +368,13 @@ CREATE TABLE ORD_ORDER_ITEM_DETAIL (
   CANCELED_QTY INT NOT NULL DEFAULT 0 COMMENT '취소 수량 | Canceled Quantity | 클레임 처리 트랜잭션과, 배송의 결품(피킹, 실사 부족, 입고 무산, 검수 양품 부족)을 받는 트랜잭션(1차부터, 결품 수량만큼)에서 증감 (1-6 A, OC-192 A, OC-322 A). 결품과 고객 취소의 구분은 배송 출고 요청 상품의 결품 수량에서 본다. 피킹 결품은 배송 결품 확정·재고 해제(요청 키 DLV_PICK:출고 요청 상품 ID:WMS 결품 통지 번호, 배송 DC-107 재확인 A)와 한 트랜잭션에서 늘려, 같은 통지가 다시 오면 재고 해제·전환 이력 UK 위반으로 함께 롤백된다 (OC-242 A). 창고 이동 검수 양품 부족은 재고 해제 요청 키 INSPECT_SHORT:{입고 예정 ID}:(재고 IC-476 A·IC-481 A)로 같은 트랜잭션에서 늘린다 (OC-322 A). 같은 트랜잭션에서 결제 환불 요청 행(사유 결품 환불, (출고 요청 상품, 결품 처리 키)마다 1건, 결제 PYC-157 A)도 저장한다 (OC-248 A, OC-321 A).',
   RETURNED_QTY INT NOT NULL DEFAULT 0 COMMENT '반품 수량 | Returned Quantity | 청약철회 반품(17조 1항·3항, 구매 확정 뒤 3개월 반품 포함)만 센다. 교환과 품질보증 기간 안 하자 환급(보증 환급)은 바꾸지 않는다 (OC-63 C, OC-64 A).',
   ITEM_DISCOUNT_AMT DECIMAL(15,0) GENERATED ALWAYS AS (ITEM_PRODUCT_COUPON_DISCOUNT_AMT + ITEM_CART_COUPON_DISCOUNT_AMT + ITEM_PROMOTION_DISCOUNT_AMT + ITEM_PAYMENT_METHOD_DISCOUNT_AMT + ITEM_GRADE_DISCOUNT_AMT + ITEM_EMPLOYEE_DISCOUNT_AMT) VIRTUAL NOT NULL COMMENT '상품 할인 합계 (생성 컬럼) | Item Discount Total (Generated) | GENERATED ALWAYS AS (ITEM_PRODUCT_COUPON_DISCOUNT_AMT + ITEM_CART_COUPON_DISCOUNT_AMT + ITEM_PROMOTION_DISCOUNT_AMT + ITEM_PAYMENT_METHOD_DISCOUNT_AMT + ITEM_GRADE_DISCOUNT_AMT + ITEM_EMPLOYEE_DISCOUNT_AMT) VIRTUAL. 애플리케이션은 값을 쓰지 않는다. 적립금·예치금 사용액은 넣지 않는다 (6-4 A, OC-152 A).',
-  PRODUCT_MEMBER_COUPON_ID BIGINT NULL COMMENT '상품 쿠폰으로 쓴 회원 쿠폰 식별 번호 | Product Coupon Member Coupon Identifier | 상품 하나에 상품 쿠폰 최대 1장 (OC-153 A). FK는 프로모션 도메인 테이블이 정해지면 건다 (선행 6, OC-10).',
+  PRODUCT_MEMBER_COUPON_ID BIGINT NULL COMMENT '상품 쿠폰으로 쓴 회원 쿠폰 식별 번호 | Product Coupon Member Coupon Identifier | 상품 하나에 상품 쿠폰 최대 1장 (OC-153 A). 부모가 2차라 FK 제약은 2차 (1차-6 A). 취소로 복원된 쿠폰도 이 행이 가리키는 동안 남는다 (OC-343 A, 프로모션 PM-48 A).',
   ITEM_PRODUCT_COUPON_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '상품 쿠폰 할인액 | Item Product Coupon Discount Amount | 쿠폰 ID가 있으면 > 0, 없으면 0 (OC-155 A).',
-  CART_MEMBER_COUPON_ID BIGINT NULL COMMENT '장바구니 쿠폰으로 쓴 회원 쿠폰 식별 번호 | Cart Coupon Member Coupon Identifier | 주문 전체에 거는 쿠폰. 주문 하나에 최대 1장이라 한 주문의 행은 모두 같은 값이거나 NULL이다(매일 검증, OC-153 A). FK는 프로모션 도메인에서.',
+  CART_MEMBER_COUPON_ID BIGINT NULL COMMENT '장바구니 쿠폰으로 쓴 회원 쿠폰 식별 번호 | Cart Coupon Member Coupon Identifier | 주문 전체에 거는 쿠폰. 주문 하나에 최대 1장이라 한 주문의 행은 모두 같은 값이거나 NULL이다(매일 검증, OC-153 A). 부모가 2차라 FK 제약은 2차 (1차-6 A) (OC-343 A).',
   ITEM_CART_COUPON_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '장바구니 쿠폰 할인 배분액 | Item Cart Coupon Discount Allocation | 적용 대상 상품 금액 비율로 나누고 남는 금액은 금액이 가장 큰 행(같으면 번호가 빠른 행)에 더한다 (6-4 A, 6-5 A).',
-  PROMOTION_ID BIGINT NULL COMMENT '적용 프로모션 식별 번호 | Applied Promotion Identifier | 상품 하나에 프로모션 최대 1개, 겹치면 혜택이 가장 큰 것 (OC-153 A). FK는 프로모션 도메인에서.',
+  PROMOTION_ID BIGINT NULL COMMENT '적용 프로모션 식별 번호 | Applied Promotion Identifier | 상품 하나에 프로모션 최대 1개, 겹치면 혜택이 가장 큰 것 (OC-153 A). 즉시 할인·함께 구매 할인 정책. 부모가 2차라 FK 제약은 2차 (1차-6 A) (OC-343 A).',
   ITEM_PROMOTION_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '프로모션 할인액 | Item Promotion Discount Amount',
-  PAYMENT_METHOD_PROMOTION_ID BIGINT NULL COMMENT '적용 결제 수단 행사 식별 번호 | Applied Payment Method Promotion Identifier | 우리 부담 결제 수단 조건 행사 (결제 10-4 B). 상품당 1개이고 상품 프로모션과 함께 적용한다 (OC-158 A). FK는 프로모션 도메인에서.',
+  PAYMENT_METHOD_PROMOTION_ID BIGINT NULL COMMENT '적용 결제 수단 행사 식별 번호 | Applied Payment Method Promotion Identifier | 우리 부담 결제 수단 조건 행사 (결제 10-4 B, 유형 PAYMENT_METHOD_DISCOUNT). 상품당 1개이고 상품 프로모션과 함께 적용한다 (OC-158 A). 부모가 2차라 FK 제약은 2차 (1차-6 A) (OC-343 A).',
   ITEM_PAYMENT_METHOD_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '결제 수단 행사 할인액 | Item Payment Method Promotion Discount Amount | 주문의 결제 수단 할인 합계와 조건 결제 수단 컬럼은 결제 넘김 사항(10-4 B)을 반영할 때 정한다. 그때까지 0 (OC-158 A).',
   ITEM_GRADE_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '등급 할인액 | Item Grade Discount Amount | 출처 ID 없음.',
   EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID BIGINT NULL COMMENT '임직원 연도별 할인 한도 식별 번호 | Employee Annual Discount Limit Identifier | 임직원 할인이 있는 상품만 (6-9 A). 부모가 2차 테이블이라 FK 제약은 2차 (1차-6 A).',
@@ -523,7 +524,7 @@ CREATE TABLE ORD_ORDER_ITEM_STATUS_HIST (
 -- [BATCH] 현재 상태 규칙: 모든 주문 상품에 첫 행(ORDER_CREATED)이 있고 상세의 현재 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A)
 
 -- FK (같은 도메인·앞 도메인 부모)
-ALTER TABLE ORD_ORDER ADD CONSTRAINT FK_ORD_ORDER_HOLD_RELEASED_ADMIN_ID FOREIGN KEY (HOLD_RELEASED_ADMIN_ID) REFERENCES ADM_USER (ADMIN_USER_ID);
+ALTER TABLE ORD_ORDER ADD CONSTRAINT FK_ORD_ORDER_HOLD_RELEASED_ADMIN_ID FOREIGN KEY (HOLD_RELEASED_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE ORD_ORDER ADD CONSTRAINT FK_ORD_ORDER_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE ORD_ORDER_DETAIL ADD CONSTRAINT FK_ORD_ORDER_DETAIL_ORDER_ID FOREIGN KEY (ORDER_ID) REFERENCES ORD_ORDER (ORDER_ID);
 ALTER TABLE ORD_MEMBER_ORDER_DETAIL ADD CONSTRAINT FK_ORD_MEMBER_ORDER_DETAIL_ORDER_ID FOREIGN KEY (ORDER_ID) REFERENCES ORD_ORDER (ORDER_ID);
