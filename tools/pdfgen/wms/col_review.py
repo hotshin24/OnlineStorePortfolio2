@@ -1,4 +1,4 @@
-# WMS 도메인 컬럼 검토 결정 기록 (WC-n). 새 결정은 목록 끝에 붙인다. 대화 원문을 줄이지 않고 옮긴다 (질문 안 표는 "열 이름 값;" 문장으로).
+# 창고(WMS) 도메인 컬럼 검토 결정 기록 (WC-n). 새 결정은 목록 끝에 붙인다. 대화 원문을 줄이지 않고 옮긴다 (질문 안 표는 "열 이름 값;" 문장으로).
 # 튜플: (번호, 제목, 대상, 경위(무엇을 정하나·예시 원문), 선택지[(기호, 방식, 장점, 단점)], 추천, 이유, 선택, 답변, 반영)
 # 사용: python3 col_review.py <출력.html>  (render.py가 C를 읽어 범위 WC-1~WC-n을 표시한다)
 import sys, os, html, re
@@ -186,8 +186,8 @@ if __name__ == '__main__':
         s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
         return s.replace('\n', '<br>')
     done = sum(1 for c in C if c[7])
-    b = ['<h1>WMS 도메인 컬럼 검토 결정 (WC-1~WC-%d)</h1>' % len(C),
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · WMS 창고·로케이션 마스터(1차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
+    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-%d)</h1>' % len(C),
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 창고 도메인 창고·로케이션 마스터(1차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
          '<div class="box">1차 범위의 WMS 테이블은 창고 <code>WMS_WAREHOUSE</code>와 로케이션 <code>WMS_LOCATION</code> 두 개다. 재고·배송이 FK를 걸고 있고, 정의는 재고 IC-381 A로 WMS 도메인에 넘겨져 있었다. '
          'WC-1~WC-12는 패턴 검토(축 6개, 세부 W-1~W-10, L-1~L-7, C-1~C-3) 뒤 결정 단계에서 3개 그룹으로 물은 질문이다 (2026-12-05). 패턴 검토와 질문 목록 원문은 WC-1 경위 칸에 있다. '
          '굵은 글씨가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
@@ -203,6 +203,6 @@ if __name__ == '__main__':
             b.append(f'<tr{st}><td class="n"{" style=font-weight:700" if l == rec else ""}>{l}</td><td>{il(m)}</td><td>{il(p)}</td><td>{il(n)}</td></tr>')
         b.append(f'</table><p><b>추천: {rec}.</b> {il(rs)}</p>')
         b.append(f'<table class="info"><tr><td>선택</td><td>{sel or "답변 전"}</td></tr><tr><td>사용자 답변</td><td>{il(ans)}</td></tr><tr><td>반영</td><td>{il(ref)}</td></tr></table>')
-    html_ = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>WMS 도메인 컬럼 검토 결정</title><style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:22px}}</style></head><body>{"".join(b)}</body></html>'
+    html_ = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>창고 도메인 컬럼 검토 결정</title><style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:22px}}</style></head><body>{"".join(b)}</body></html>'
     open(sys.argv[1], 'w', encoding='utf-8').write(html_)
     print(len(C))

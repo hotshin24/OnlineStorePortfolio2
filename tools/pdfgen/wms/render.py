@@ -1,11 +1,11 @@
-# WMS 도메인 테이블 이름·컬럼 정의서 HTML (pay/render.py에서 가져옴, 2026-12-05 WC-1~WC-12). 공통코드 CODE_ID는 wms/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_wms.json에서 읽는다.
+# 창고(WMS) 도메인 테이블 이름·컬럼 정의서 HTML (pay/render.py에서 가져옴, 2026-12-05 WC-1~WC-12). 공통코드 CODE_ID는 wms/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_wms.json에서 읽는다.
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, CONFIRMED_GROUPS, CONFIRMED_TABLES, PHASE, PHASE_COL, CODE_PHASE
 from col_review import C as _WC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
-from mysql import check_tables as _mysql_check; _mysql_check('WMS', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (도구-1 A)
+from mysql import check_tables as _mysql_check; _mysql_check('창고', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A
 def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
 NWC = len(_WC)
@@ -63,7 +63,7 @@ DEL = [
 def full_cols(t):
     return [(x, 'b') for x in t['cols']] + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
 CMN = '공통 컬럼 (규칙 1, 8-A: 시스템 → 논리 삭제)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · WMS 컬럼 검토 WC-1~WC-%d, 재고 IC-351 B~IC-372 A·IC-381 A, 배송 DC-66 A 기준' % NWC)
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 창고 컬럼 검토 WC-1~WC-%d, 재고 IC-351 B~IC-372 A·IC-381 A, 배송 DC-66 A 기준' % NWC)
 # ---------------- 1. 테이블 이름 (후보)
 SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
          '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')
@@ -81,23 +81,23 @@ for i, t in enumerate(T, 1):
     srows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
               f'<td class="n">{nb}</td><td class="n">{nf - nb}</td><td class="n">{nf}</td>' + ckcell(t['t'] in CONFIRMED_TABLES) + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
 total = sum(len(full_cols(t)) for t in T); totb = sum(len(t['cols']) for t in T)
-body = ('<h1>WMS 도메인 테이블 이름 (검토용)</h1>'
+body = ('<h1>창고 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">WMS(창고·입출고 작업) 도메인의 1차 범위는 창고·로케이션 마스터 {len(T)}개뿐이다 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계", 재고 IC-363 재확인 A, IC-381 A). '
-        '재고·배송이 이 두 테이블에 FK를 건다. 선반별 재고와 입고·검수·피킹·실사 작업 테이블은 2차 WMS 본 설계에서 정한다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
+        f'<div class="box">창고(`WMS`, 창고·입출고 작업) 도메인의 1차 범위는 창고·로케이션 마스터 {len(T)}개뿐이다 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계", 재고 IC-363 재확인 A, IC-381 A). '
+        '재고·배송이 이 두 테이블에 FK를 건다. 선반별 재고와 입고·검수·피킹·실사 작업 테이블은 2차 창고 본 설계에서 정한다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>두 테이블 모두 마스터라 논리 삭제이고(선행 4), 파티션은 없다. 창고는 Flyway 시드 2행, 로케이션은 관리자 화면과 엑셀 일괄 업로드로 넣는다 (WC-11 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
-open(os.path.join(OUT, 'names.html'), 'w').write(page('WMS 도메인 테이블 이름', body))
+open(os.path.join(OUT, 'names.html'), 'w').write(page('창고 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_WMS도메인.pdf</code>).<br>'
-        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>WMS_컬럼검토_결정.pdf</code>의 WC 질문에 있다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_CMM_CODE_창고도메인.pdf</code>).<br>'
+        '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>창고_컬럼검토_결정.pdf</code>의 WC 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개). 개인정보가 없어 개인정보 보유 컬럼은 없다 (창고 주소·전화번호는 회사 정보, WC-2 A).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다.<br>'
@@ -145,8 +145,8 @@ conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr>
 for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
-body = ('<h1>WMS 도메인 컬럼 정의서 (제안)</h1>'
+body = ('<h1>창고 도메인 컬럼 정의서 (제안)</h1>'
         f'<div class="meta">{META} · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
-open(os.path.join(OUT, 'columns.html'), 'w').write(page('WMS 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
+open(os.path.join(OUT, 'columns.html'), 'w').write(page('창고 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)
