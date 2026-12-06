@@ -64,6 +64,8 @@ MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].val
 # 결제 블록 시작 번호는 고정한다 (배송 DLV_FIRST_G·C, 주문 ORD_FIRST_G·C와 같은 방식). 처음 계산값(주문 블록 그룹 1350·값 101660 다음 20 단위 블록)과 같다.
 # 다른 도메인이 코드를 더하면 이 블록 뒤 빈 블록에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 PAY_FIRST_G, PAY_FIRST_C = 1361, 101661
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~, 2026-12-06 C-268 A)는 뺀다
+MG = max(v['gid'] for v in ALL if v['gid'] < PAY_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < PAY_FIRST_C)
 g, c = PAY_FIRST_G, PAY_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}

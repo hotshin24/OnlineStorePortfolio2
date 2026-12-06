@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-191, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-195, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -80,7 +80,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
   ref('ORDER_ID','대상 주문 식별 번호','Target Order Identifier','Y',
       '교환·사고 재발송도 원래 주문을 채운다. 회수 요청도 같은 규칙이다(`DLV_PICKUP_REQUEST`). 비주문 출고만 NULL이고 다른 원인은 NOT NULL (CK, DC-40 A). 매일 검증 배치가 주문에 없는 값을 찾는다 (5-1 B).'),
   ref('CLAIM_ID','대상 클레임 식별 번호','Target Claim Identifier',
-      desc='클레임 테이블 이름은 클레임 설계 뒤 확정. 교환 재발송·수선 재발송이면 NOT NULL, 주문이면 NULL (CK).'),
+      desc='클레임 `CLM_CLAIM`(이름 후보) 값 참조, FK 없음 (클레임 CL-39 A, DC-194 A). 교환 재발송·수선 재발송이면 NOT NULL, 주문이면 NULL (CK).'),
   fk('SOURCE_WAYBILL_ACCIDENT_ID','재발송 원인 배송 사고 식별 번호','Source Delivery Accident Identifier for Reshipment','DLV_WAYBILL_ACCIDENT','Y','',
      '원인이 사고 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 배송 안의 FK라 걸 수 있다 (5-1 B).'),
   fk('SOURCE_WAYBILL_ID','재발송 원인 운송장 식별 번호 (반송·출고 누락)','Source Waybill Identifier for Reshipment (Returned / Missing Item)','DLV_WAYBILL','Y','',
@@ -211,7 +211,7 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
       desc='원인이 주문(또는 출고 누락 재발송)인 사은품. 값은 주문 부가 정보 `ORD_ORDER_SUPPLEMENT`의 PK(`ORDER_ID`)이고, 주문당 사은품 1종이라 한 행을 가리킨다 (주문 OC-139 A). '
            '부모 요청의 `ORDER_ID`와 같은지, 실물 `FREEBIE_ITEM_ID`·요청 수량이 부가 정보의 `FREEBIE_ITEM_ID`·`FREEBIE_QTY`와 맞는지는 애플리케이션이 검사한다 (DC-71 A). 실물은 비판매 품목.'),
   ref('CLAIM_ITEM_ID','대상 클레임 상품 식별 번호','Target Claim Item Identifier',
-      desc='교환·수선 재발송. 원래 주문 상품은 클레임이 가리킨다. 회수 대상 클레임 상품(반품 때 돌려받는 사은품 포함, DC-46 A)은 회수 요청 상품 `DLV_PICKUP_REQUEST_ITEM`이 가리킨다 (DC-84 재확인 B). 컬럼 이름은 클레임 설계 뒤 확정 [확인 필요: 클레임 상품 테이블 이름].'),
+      desc='교환·수선 재발송. 원래 주문 상품은 클레임이 가리킨다. 회수 대상 클레임 상품(반품 때 돌려받는 사은품 포함, DC-46 A)은 회수 요청 상품 `DLV_PICKUP_REQUEST_ITEM`이 가리킨다 (DC-84 재확인 B). 클레임 상품 `CLM_CLAIM_ITEM`(이름 후보) 값 참조, FK 없음 (클레임 CL-39 A, DC-194 A).'),
   ('TARGET_TYPE_CD','대상 구분 코드 (생성 컬럼)','Target Type Code (Generated)','VARCHAR(20)','Y','','생성 컬럼 (VIRTUAL)',
    "`GENERATED ALWAYS AS (CASE WHEN ORDER_ITEM_ID IS NOT NULL THEN 'ORDER_ITEM' WHEN FREEBIE_ORDER_ID IS NOT NULL THEN 'ORDER_FREEBIE' "
    "WHEN CLAIM_ITEM_ID IS NOT NULL THEN 'CLAIM_ITEM' ELSE 'NONE' END) VIRTUAL`. 원인별 대상 CK를 원인 × 대상 구분으로 쓰고, 창고 화면 필터에 쓴다 (DC-48 B). 이름은 MySQL 용어로 바꿈 (DC-131 A, 전에는 가상 컬럼)."),
@@ -723,7 +723,7 @@ table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사
  ]),
  ('고객 쪽 연결', [
   ref('CLAIM_ID','고객 보상 클레임 식별 번호','Customer Compensation Claim Identifier',
-      desc='고객 보상은 클레임이 맡는다 (세부 1-29). 재발송은 출고 요청의 `SOURCE_WAYBILL_ACCIDENT_ID`가, 일부 분실·훼손으로 확정한 상품 줄은 운송장 상품의 `WAYBILL_ACCIDENT_ID`가 이 행을 가리킨다 (DC-105 A).'),
+      desc='고객 보상은 클레임이 맡는다 (세부 1-29). 재발송은 출고 요청의 `SOURCE_WAYBILL_ACCIDENT_ID`가, 일부 분실·훼손으로 확정한 상품 줄은 운송장 상품의 `WAYBILL_ACCIDENT_ID`가 이 행을 가리킨다 (DC-105 A). 보상 클레임(`CLM_CLAIM`, 이름 후보)을 만드는 트랜잭션이 함께 채우고, 클레임의 보상 원인 출고 운송장 사고 ID와 짝이 맞는지는 클레임 매일 검증 `CLM_DAILY_CHECK`가 본다 (클레임 CL-31 A·CL-39 A, DC-195 A).'),
  ]),
  ],
  idx=['IX `WAYBILL_ID` (FK), `CLAIM_ID` (값 참조), (`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시)'],
@@ -849,11 +849,11 @@ table(t='DLV_PICKUP_REQUEST', ko='회수 요청 (고객에게서 창고로 가�
   cd('PICKUP_REASON_CD','회수 요청 원인 코드','Pickup Request Reason Code',n=30,
      desc='반품 회수, 교환 회수, 수선 회수. 출고 요청 원인 코드에 있던 회수 값 3개를 옮겼다 (DC-91 A). 원인별 내부 목표 영업일 수는 `ATTR1` 정책값 (DC-54 A).'),
   ('PICKUP_REQUEST_KEY_VAL','회수 요청 생성 중복 방지 키','Pickup Request Creation Idempotency Key Value','VARCHAR(100)','N','','UK',
-   '클레임 접수가 재시도돼도 같은 요청이 두 번 생기지 않게 한다 (DC-31 A와 같은 방식). 예: `CLAIM:{클레임 ID}:PICKUP:{순번}`. 같은 키로 다시 오면 기존 요청을 돌려준다. [확인 필요: 키 형식은 애플리케이션 규칙]'),
+   '클레임 접수가 재시도돼도 같은 요청이 두 번 생기지 않게 한다 (DC-31 A와 같은 방식). 형식은 `CLAIM:{클레임 ID}:PICKUP`이고 클레임당 회수 요청 1건이다. 재접수는 회수 접수 새 행이라 회수 요청은 그대로다 (DC-22 A, DC-193 A). 같은 키로 다시 오면 기존 요청을 돌려준다.'),
   ref('ORDER_ID','원래 주문 식별 번호','Original Order Identifier','N',
       '회수 대상 상품을 판 주문. 매일 검증 배치가 주문에 없는 값을 찾는다 (5-1 B).'),
   ref('CLAIM_ID','회수 클레임 식별 번호','Pickup Claim Identifier','N',
-      '반품·교환·수선 클레임. 클레임 테이블 이름은 클레임 설계 뒤 확정.'),
+      '반품·교환·수선 클레임 `CLM_CLAIM`(이름 후보). 클레임당 회수 요청 1건 (DC-193 A). 값 참조, FK 없음 (클레임 CL-39 A, DC-194 A).'),
  ]),
  ('상태', [
   cd('PICKUP_REQUEST_STATUS_CD','회수 요청 상태 코드','Pickup Request Status Code',n=30,
@@ -910,7 +910,7 @@ table(t='DLV_PICKUP_REQUEST_ITEM', ko='회수 요청 상품 (요청 안의 회�
  ]),
  ('대상', [
   ref('CLAIM_ITEM_ID','대상 클레임 상품 식별 번호','Target Claim Item Identifier','N',
-      '원래 주문 상품은 클레임이 가리킨다. 클레임 상품이 부모 요청의 클레임에 속하는지는 애플리케이션이 검사한다 (FK 없는 값 참조, 5-1 B). [확인 필요: 클레임 상품 테이블 이름]'),
+      '원래 주문 상품은 클레임이 가리킨다. 클레임 상품이 부모 요청의 클레임에 속하는지는 애플리케이션이 검사한다 (FK 없는 값 참조, 5-1 B). 클레임 상품 `CLM_CLAIM_ITEM`(이름 후보) 값 참조, FK 없음 (클레임 CL-39 A, DC-194 A).'),
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK).'),
@@ -1170,7 +1170,7 @@ table(t='DLV_PICKUP_WAYBILL_ACCIDENT', ko='회수 배송 사고 (회수 운송�
   ('COMPENSATION_REJECT_REASON_DESC','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','상태가 배상 거절이면 NOT NULL (CK).'),
  ]),
  ('고객 쪽 연결', [
-  ref('CLAIM_ID','고객 처리 클레임 식별 번호','Customer Handling Claim Identifier',desc='회수 중 분실·훼손된 반품의 환급·보상은 클레임이 맡는다.'),
+  ref('CLAIM_ID','고객 처리 클레임 식별 번호','Customer Handling Claim Identifier',desc='회수 중 분실·훼손된 반품의 환급·보상은 클레임이 맡는다. 보상 클레임을 만드는 트랜잭션이 함께 채우고, 클레임의 보상 원인 회수 운송장 사고 ID와 짝이 맞는지는 `CLM_DAILY_CHECK`가 본다 (클레임 CL-31 A·CL-39 A, DC-195 A).'),
  ]),
  ],
  idx=['IX `PICKUP_WAYBILL_ID` (FK), `CLAIM_ID` (값 참조), (`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시)'],
@@ -1623,7 +1623,7 @@ CONFIRM = [
  ('신고 가액 할증', '신고 가액 구간별 할증이 있는지와 기준 금액 (DC-10 B).', '`DLV_WAYBILL.DECLARED_VALUE_AMT` · 택배사 계약'),
  ('웹훅 서명', '택배사가 추적 웹훅에 서명을 주는지.', '`DLV_COURIER_INTERFACE_LOG` · 택배사 API'),
  ('시퀀스 CACHE', '[닫힘] MySQL `AUTO_INCREMENT`라 CACHE가 없다 (MY-1 A, 2026-12-03). 당시 제안: 고빈도(100): 출고 요청, 요청 상품, 출고, 운송장, 추적 이벤트(출고·회수), 상태 이력, 연동 로그. 나머지 20 (회수 요청·접수·운송장·상태 이력은 2026-12-03 제안).', '전체'),
- ('다른 도메인 FK', '비판매 품목 마스터(WMS), 클레임·클레임 상품(CLM)은 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 클레임은 값 참조(5-1 B). 창고는 1차 `WMS_WAREHOUSE`에 FK를 건다 (DC-66 A).', '`FREEBIE_ITEM_ID`, `CLAIM_ID`, `CLAIM_ITEM_ID`'),
+ ('다른 도메인 FK', '비판매 품목 마스터(WMS)는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 1차 `WMS_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
  ('회수 테이블의 2차 컬럼 상세', '회수 테이블 8개(2차)는 출고 쪽과 같은 모양으로 옮겨 만든 제안이다 (DC-85 A). 회수 운송장의 포장 확인·신고 가액, 회수 운송장 상품의 미수령 확정은 두지 않았다(검수는 클레임·재고). 2차 확정 검토 때 컬럼을 정한다.', '`DLV_PICKUP_*`'),
  ('택배 집화 가능 여부', '영업일 달력(시스템 도메인)에 컬럼을 더한다 (DC-26 A). 달력 소속(`SYS` / `CMM`)은 주문 1-8 A에서 미정.', '도착 예정일 계산'),
 ]

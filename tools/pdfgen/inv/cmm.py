@@ -59,6 +59,8 @@ MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].val
 # IC-489 A: 시작 번호 고정. 처음 계산값(상품 늦은 블록 PRD_LATE6 그룹 1447·값 102028, 값 자리 102040까지 다음 20 단위 블록)과 같다.
 # 다른 도메인이 코드를 더하면 이 블록 뒤 빈 블록에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 INV_FIRST_G, INV_FIRST_C = 1461, 102041
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~, 2026-12-06 C-268 A)는 빼야 머리말이 맞는다
+MG = max(v['gid'] for v in ALL if v['gid'] < INV_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < INV_FIRST_C)
 # IC-497 A: 기존 그룹에 나중에 더한 값은 블록 번호가 밀리지 않게 늦은 값 목록으로 블록 끝 뒤 번호(102274~, 블록 값 자리 102280까지)를 받는다.
 INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK')]
 INV_LATE_LAST_C = 102280
