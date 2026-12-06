@@ -1,0 +1,46 @@
+package com.shop.member.service;
+
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.member.domain.OrderMemberSnapshot;
+import com.shop.member.mapper.MemberMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.Period;
+
+/**
+ * 주문 모듈이 회원 도메인을 읽는 창구. 주문 트랜잭션 안에서만 부른다(MANDATORY).
+ * 회원 행 잠금은 주문 생성의 첫 잠금이다 (주문 OC-268 A: 회원 행 → 주문 행 → 결제 행, 같은 회원의 동시 주문·한도 검사를 줄 세움 8-1 A).
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+public class MemberOrderSupport {
+
+    /** 1차는 미성년 주문을 주문 생성 전에 막는다 (1차-7 A, 정책명세 제52조의 만 19세) */
+    static final int ADULT_AGE = 19;
+
+    private final MemberMapper mapper;
+
+    public MemberOrderSupport(MemberMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    /** 회원 행을 잠그고 주문 가능한지 본다: 정상 회원만, 만 19세 미만은 거부. */
+    public OrderMemberSnapshot lockForOrder(long memberId, LocalDate today) {
+        OrderMemberSnapshot m = mapper.lockForOrder(memberId);
+        if (m == null || !"ACTIVE".equals(m.memberStatusCd))
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "주문할 수 없는 회원 상태입니다.");
+        if (m.birthDt == null || Period.between(m.birthDt, today).getYears() < ADULT_AGE)
+            throw new BusinessException(ErrorCode.MINOR_ORDER_NOT_ALLOWED, "만 19세 미만 회원은 주문할 수 없습니다.");
+        return m;
+    }
+
+    /** 등급 코드의 오늘 적용 버전 서열. 없으면 null */
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public Integer gradeOrderSn(String gradeCd, LocalDate today) {
+        return mapper.findGradeOrderSn(gradeCd, today);
+    }
+}

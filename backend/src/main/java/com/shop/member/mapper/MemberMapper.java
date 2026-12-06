@@ -34,4 +34,10 @@ public interface MemberMapper {
     int touchActivity(MemberRow row);
 
     int updateLastLogin(MemberDetailRow row);
+
+    /** 주문 생성: 회원 행을 SELECT … FOR UPDATE로 잠그고 등급 기준 버전 행을 함께 읽는다 (주문 OC-268 A 잠금 순서 회원 → 주문 → 결제) */
+    com.shop.member.domain.OrderMemberSnapshot lockForOrder(long memberId);
+
+    /** 등급 코드의 오늘 적용 버전 서열 (구매 가능 최소 등급 비교, 상품 PC-1 B) */
+    Integer findGradeOrderSn(@Param("gradeCd") String gradeCd, @Param("today") LocalDate today);
 }

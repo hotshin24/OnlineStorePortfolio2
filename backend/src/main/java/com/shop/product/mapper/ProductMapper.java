@@ -30,4 +30,8 @@ public interface ProductMapper {
     List<ProductDetail.Sku> findSkus(@Param("styleColorIds") List<Long> styleColorIds);
 
     List<ProductDetail.Media> findMedia(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("styleId") long styleId);
+
+    /** 주문할 SKU: 고객에게 보이는 스타일·컬러의 숨기지 않은 SKU만 (IM-33 A 조각을 그대로, OC-327 A). 가격은 행 ID와 금액을 함께 */
+    List<com.shop.product.domain.OrderableSku> findOrderableSkus(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                                 @Param("skuIds") java.util.Collection<Long> skuIds);
 }

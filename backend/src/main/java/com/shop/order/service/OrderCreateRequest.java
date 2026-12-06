@@ -1,0 +1,47 @@
+package com.shop.order.service;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+/**
+ * 회원 주문 생성 요청 (IM-44 B). 1차 범위는 등급 할인만이라 쿠폰·적립금·예치금 칸이 없다 (IM-45 A).
+ * expectedPaymentAmt는 화면에 보인 결제 금액이고, 서버 계산과 다르면 주문을 만들지 않는다 (IM-50 A).
+ *
+ * @param orderEntryPath  CART, BUY_NOW (주문 진입 경로)
+ * @param osCd            기기 운영체제 (IOS, ANDROID, WINDOWS, MACOS, OTHER), 모르면 비움
+ * @param appliedTermsVer 결제 전 확인 화면에 보여 준 이용약관 버전 (OC-120 A)
+ */
+public record OrderCreateRequest(
+        @NotBlank @Pattern(regexp = "CART|BUY_NOW") String orderEntryPath,
+        @Pattern(regexp = "IOS|ANDROID|WINDOWS|MACOS|OTHER") String osCd,
+        @NotEmpty @Size(max = 50) List<@Valid Line> items,
+        @NotNull @Min(1) Long expectedPaymentAmt,
+        @NotNull @Valid Address address,
+        @NotBlank @Size(max = 20) String appliedTermsVer) {
+
+    public record Line(@NotNull Long skuId, @NotNull @Min(1) @Max(99) Integer qty) {
+    }
+
+    /** 배송지 전체를 요청 본문으로 받는다 (IM-47 A, 회원 배송지는 2차) */
+    public record Address(
+            @NotBlank @Size(max = 50) String recipientNm,
+            @NotBlank @Pattern(regexp = "[0-9-]{9,20}") String recipientPhone,
+            @NotBlank @Pattern(regexp = "[0-9]{5}") String postalCode,
+            @NotBlank @Size(max = 100) String roadAddr,
+            @Size(max = 100) String lotNumberAddr,
+            @NotBlank @Size(max = 200) String detailAddress,
+            @Pattern(regexp = "DOOR|SECURITY_OFFICE|PARCEL_LOCKER|IN_PERSON|OTHER") String deliveryPlaceCd,
+            @Pattern(regexp = "PASSWORD|CALL_SECURITY|FREE_ACCESS|OTHER") String entranceAccessMethodCd,
+            @Size(max = 100) String entranceAccess,
+            @Size(max = 300) String deliveryRequest,
+            @Pattern(regexp = "[0-9]{10}") String legalDongCd) {
+    }
+}

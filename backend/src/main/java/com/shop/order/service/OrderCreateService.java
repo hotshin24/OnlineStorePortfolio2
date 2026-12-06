@@ -1,0 +1,451 @@
+package com.shop.order.service;
+
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.crypto.Hasher;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import com.shop.inventory.service.StockCommitmentService;
+import com.shop.member.domain.OrderMemberSnapshot;
+import com.shop.member.service.MemberOrderSupport;
+import com.shop.member.service.Normalize;
+import com.shop.order.OrderProperties;
+import com.shop.order.domain.*;
+import com.shop.order.mapper.OrderMapper;
+import com.shop.product.domain.OrderableSku;
+import com.shop.product.service.ProductOrderService;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 회원 주문 생성 (IM-44 B~IM-52 A). 한 트랜잭션에서
+ * ① 회원 행 잠금(OC-268 A) ② 요청 키 중복 판정(OC-66 B, IM-51 A) ③ 상품 판매 조건(OC-327 A) ④ 구매 대상·한도(8-1 A, OC-333 A)
+ * ⑤ 금액 계산·화면 금액 대조(IM-45 A, IM-48 A, IM-50 A) ⑥ 주문 행 6개 테이블 INSERT ⑦ 재고 예약을 맨 마지막(8-2 A)에 한다.
+ * 재고가 모자라면 OUT_OF_STOCK으로 전체를 되돌린다.
+ */
+@Service
+public class OrderCreateService {
+
+    /** 주문번호 무작위 부분 글자 (헷갈리는 0·1·I·L·O 제외, ORD_ORDER CK 형식) */
+    private static final char[] ORDER_NO_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ".toCharArray();
+    private static final int ORDER_NO_RETRY = 5;
+    private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final java.util.regex.Pattern REQUEST_KEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{8,64}");
+
+    private final OrderMapper mapper;
+    private final MemberOrderSupport members;
+    private final ProductOrderService products;
+    private final StockCommitmentService stock;
+    private final FieldCipher cipher;
+    private final Hasher hasher;
+    private final OrderProperties props;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    public OrderCreateService(OrderMapper mapper, MemberOrderSupport members, ProductOrderService products,
+                              StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderProperties props, Clock clock) {
+        this.mapper = mapper;
+        this.members = members;
+        this.products = products;
+        this.stock = stock;
+        this.cipher = cipher;
+        this.hasher = hasher;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    /** 만든 주문(created=true) 또는 같은 요청 키로 이미 만든 주문(created=false)의 주문번호 */
+    public record Result(String orderNo, boolean created) {}
+
+    @Transactional
+    public Result create(long memberId, SalesChannel channel, String requestKey, String requestIp, OrderCreateRequest req) {
+        if (requestKey == null || !REQUEST_KEY.matcher(requestKey).matches())
+            throw new BusinessException(ErrorCode.ORDER_REQUEST_KEY_REQUIRED, "주문 요청 키 헤더 Idempotency-Key(영문·숫자·-·_ 8~64자)가 필요합니다.");
+        Set<Long> seen = new HashSet<>();
+        for (OrderCreateRequest.Line l : req.items())
+            if (!seen.add(l.skuId())) throw new BusinessException(ErrorCode.INVALID_REQUEST, "같은 상품을 두 줄로 담을 수 없습니다. SKU " + l.skuId());
+
+        return ActorContext.callAs(Actor.member(memberId), () -> {
+            LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+            LocalDate today = now.toLocalDate();
+
+            // ① 회원 행 잠금: 같은 회원의 동시 주문·한도 판정·같은 키 재요청이 여기서 줄을 선다
+            OrderMemberSnapshot m = members.lockForOrder(memberId, today);
+
+            // ② 요청 키: 같은 회원·같은 내용이면 기존 주문, 내용이 다르거나 다른 회원 키면 거부
+            byte[] contentHash = contentHash(req);
+            OrderKey existing = mapper.findByRequestKey(requestKey);
+            if (existing != null) {
+                if (Objects.equals(existing.memberId, memberId) && Arrays.equals(existing.orderRequestContentHash, contentHash))
+                    return new Result(existing.orderNo, false);
+                throw keyReused();
+            }
+
+            // ③ 상품 판매 조건 (보이는지, 판매 중, 가격 행, 고시 버전, 예약 판매 아님)
+            List<Long> skuIds = req.items().stream().map(OrderCreateRequest.Line::skuId).toList();
+            List<OrderableSku> skus = products.requireOrderable(channel, skuIds, now);
+            Map<Long, Integer> qtyBySku = req.items().stream()
+                    .collect(Collectors.toMap(OrderCreateRequest.Line::skuId, OrderCreateRequest.Line::qty, (a, b) -> a, LinkedHashMap::new));
+
+            // ④ 구매 대상·한도
+            checkTargetAndLimits(m, skus, qtyBySku, today);
+
+            // ⑤ 금액
+            Amounts a = computeAmounts(m, skus, qtyBySku);
+            if (a.paymentAmt != req.expectedPaymentAmt())
+                throw new BusinessException(ErrorCode.ORDER_AMOUNT_CHANGED, "주문 금액이 바뀌었습니다. 다시 확인한 뒤 주문하세요.",
+                        Map.of("paymentAmt", a.paymentAmt));
+
+            // ⑥ 행 INSERT
+            OrderRow order = orderRow(m, channel, requestKey, contentHash, req, skus, a, now);
+            insertWithOrderNo(order, now);
+            mapper.insertOrderDetail(detailRow(order.orderId, req, requestIp, now));
+            mapper.insertMemberOrderDetail(memberDetailRow(order.orderId, m, a));
+            List<StockCommitmentService.ReserveLine> reserve = new ArrayList<>();
+            int sn = 0;
+            for (ItemAmounts ia : a.items) {
+                sn++;
+                OrderItemRow item = itemRow(order, sn, ia);
+                mapper.insertOrderItem(item);
+                OrderItemDetailRow d = new OrderItemDetailRow();
+                d.orderItemId = item.orderItemId;
+                d.orderQty = ia.qty;
+                d.itemGradeDiscountAmt = ia.gradeDiscountAmt;
+                d.pointAccumulationRt = ia.pointRt;
+                d.expectedPointAmt = ia.expectedPointAmt;
+                mapper.insertOrderItemDetail(d);
+                OrderItemStatusHistRow h = new OrderItemStatusHistRow();
+                h.orderItemId = item.orderItemId;
+                h.orderItemRowVer = d.rowVersionNo;
+                h.newStatusCd = "PAYMENT_PENDING";
+                h.statusChangeReasonCd = "ORDER_CREATED";
+                h.statusChangedAt = now;
+                mapper.insertStatusHist(h);
+                reserve.add(new StockCommitmentService.ReserveLine(item.orderItemId, ia.sku.skuId, ia.qty));
+            }
+
+            // ⑦ 재고 예약은 마지막 (8-2 A). 품절이면 예외로 주문 전체가 되돌아간다
+            stock.reserve(reserve);
+            return new Result(order.orderNo, true);
+        });
+    }
+
+    // ---------------------------------------------------------------- 구매 대상·한도
+
+    private void checkTargetAndLimits(OrderMemberSnapshot m, List<OrderableSku> skus, Map<Long, Integer> qtyBySku, LocalDate today) {
+        Map<Long, Integer> styleQty = new LinkedHashMap<>();
+        Map<Long, OrderableSku> styleOf = new LinkedHashMap<>();
+        for (OrderableSku k : skus) {
+            int q = qtyBySku.get(k.skuId);
+            if (k.skuPerOrderLimitQty != null && q > k.skuPerOrderLimitQty)
+                throw limit(k, "이 사이즈는 한 번에 " + k.skuPerOrderLimitQty + "개까지 살 수 있습니다.");
+            styleQty.merge(k.styleId, q, Integer::sum);
+            styleOf.putIfAbsent(k.styleId, k);
+        }
+        for (OrderableSku k : styleOf.values()) {
+            // 임직원 전용은 회원 자격(2차) 전이라 받지 않는다
+            if ("EMPLOYEE".equals(k.purchaseTargetCd))
+                throw new BusinessException(ErrorCode.PURCHASE_NOT_ALLOWED, "임직원 전용 상품입니다. " + k.styleNo);
+            if (k.minPurchaseGradeCd != null) {
+                Integer need = members.gradeOrderSn(k.minPurchaseGradeCd, today);
+                if (need == null || m.gradeOrderSn < need)
+                    throw new BusinessException(ErrorCode.PURCHASE_NOT_ALLOWED, "구매할 수 있는 등급이 아닙니다. " + k.styleNo);
+            }
+            int q = styleQty.get(k.styleId);
+            if (k.perOrderLimitQty != null && q > k.perOrderLimitQty)
+                throw limit(k, "한 번에 " + k.perOrderLimitQty + "개까지 살 수 있습니다.");
+        }
+        List<Long> dailyStyles = styleOf.values().stream().filter(k -> k.dailyLimitQty != null).map(k -> k.styleId).toList();
+        if (!dailyStyles.isEmpty()) {
+            Map<Long, Long> bought = sum(mapper.sumMemberStyleQty(m.memberId, dailyStyles, today.atStartOfDay()));
+            for (Long id : dailyStyles) {
+                OrderableSku k = styleOf.get(id);
+                if (bought.getOrDefault(id, 0L) + styleQty.get(id) > k.dailyLimitQty)
+                    throw limit(k, "하루에 " + k.dailyLimitQty + "개까지 살 수 있습니다.");
+            }
+        }
+        List<Long> totalStyles = styleOf.values().stream().filter(k -> k.perMemberTotalLimitQty != null).map(k -> k.styleId).toList();
+        if (!totalStyles.isEmpty()) {
+            Map<Long, Long> bought = sum(mapper.sumMemberStyleQty(m.memberId, totalStyles, null));
+            for (Long id : totalStyles) {
+                OrderableSku k = styleOf.get(id);
+                if (bought.getOrDefault(id, 0L) + styleQty.get(id) > k.perMemberTotalLimitQty)
+                    throw limit(k, "1인당 " + k.perMemberTotalLimitQty + "개까지 살 수 있습니다.");
+            }
+        }
+    }
+
+    private static Map<Long, Long> sum(List<Map<String, Object>> rows) {
+        Map<Long, Long> out = new HashMap<>();
+        for (Map<String, Object> r : rows)
+            out.put(((Number) r.get("STYLE_ID")).longValue(), ((Number) r.get("QTY")).longValue());
+        return out;
+    }
+
+    private static BusinessException limit(OrderableSku k, String message) {
+        return new BusinessException(ErrorCode.PURCHASE_LIMIT_EXCEEDED, message + " " + k.styleNo);
+    }
+
+    // ---------------------------------------------------------------- 금액
+
+    record ItemAmounts(OrderableSku sku, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt,
+                       BigDecimal pointRt, long expectedPointAmt) {}
+
+    static final class Amounts {
+        List<ItemAmounts> items = new ArrayList<>();
+        long productTotalAmt, gradeDiscountAmt, gradeDiscountBaseAmt, gradePointBaseAmt, expectedPointTotal;
+        long baseDeliveryFeeAmt, deliveryFeeDiscountAmt, paymentAmt, pgTaxableAmt, pgTaxExemptAmt, pgVatAmt;
+        String deliveryFeeDiscountReasonCd, gradeDiscountResultCd, gradePointResultCd;
+        Long freeDeliveryThresholdAmt;
+    }
+
+    /**
+     * 등급 할인은 상품 금액 × 할인율의 원 단위 버림(6-5 A, 상품별), 등급 할인 제외 상품은 0.
+     * 적립 예정은 할인 뒤 상품 결제 금액 × 적립률 버림, 적립 제외 상품은 적립률 0.
+     * 배송비는 기본 배송비, 등급 무료배송이면 전액 할인(GRADE_BENEFIT), 아니면 (상품 금액 − 상품 할인) ≥ 무료배송 기준이면 전액 할인(FREE_THRESHOLD),
+     * 도서산간 추가 배송비는 1차 0 (IM-48 A). 과세 금액에는 배송비를 넣는다(과세 용역).
+     */
+    Amounts computeAmounts(OrderMemberSnapshot m, List<OrderableSku> skus, Map<Long, Integer> qtyBySku) {
+        Amounts a = new Amounts();
+        BigDecimal discountRt = nz(m.discountRt), pointRt = nz(m.pointAccumulationRt);
+        int excludedDiscount = 0;
+        List<long[]> base = new ArrayList<>();
+        for (OrderableSku k : skus) {
+            int q = qtyBySku.get(k.skuId);
+            long unit = k.salePriceAmt.longValueExact() + k.extraPriceAmt.longValueExact();
+            long productAmt = unit * q;
+            boolean excluded = "Y".equals(k.gradeDiscountExcludedYn);
+            long disc = 0;
+            if (excluded) excludedDiscount++;
+            else {
+                a.gradeDiscountBaseAmt += productAmt;
+                disc = pct(productAmt, discountRt);
+            }
+            long pay = productAmt - disc;
+            BigDecimal itemPointRt = "Y".equals(k.pointEarnExcludedYn) ? BigDecimal.ZERO : pointRt;
+            long point = pct(pay, itemPointRt);
+            if (!"Y".equals(k.pointEarnExcludedYn)) a.gradePointBaseAmt += pay;
+            a.items.add(new ItemAmounts(k, q, unit, productAmt, disc, pay, itemPointRt.setScale(2, RoundingMode.UNNECESSARY), point));
+            a.productTotalAmt += productAmt;
+            a.gradeDiscountAmt += disc;
+            a.expectedPointTotal += point;
+            if ("TAXABLE".equals(k.taxationTypeCd)) a.pgTaxableAmt += pay; else a.pgTaxExemptAmt += pay;
+        }
+        a.gradeDiscountResultCd = discountRt.signum() == 0 ? "NO_GRADE_BENEFIT"
+                : excludedDiscount == skus.size() ? "ALL_EXCLUDED"
+                : excludedDiscount > 0 ? "PARTIALLY_EXCLUDED" : "APPLIED";
+        a.gradePointResultCd = pointRt.signum() == 0 ? "NO_GRADE_BENEFIT"
+                : a.gradePointBaseAmt == 0 ? "NO_BASE_AMOUNT"
+                : a.expectedPointTotal == 0 ? "ROUNDED_TO_ZERO" : "APPLIED";
+
+        a.baseDeliveryFeeAmt = props.baseDeliveryFee();
+        a.freeDeliveryThresholdAmt = props.freeShippingThreshold();
+        long afterDiscount = a.productTotalAmt - a.gradeDiscountAmt;
+        if (a.baseDeliveryFeeAmt > 0 && "Y".equals(m.freeShippingYn)) {
+            a.deliveryFeeDiscountAmt = a.baseDeliveryFeeAmt;
+            a.deliveryFeeDiscountReasonCd = "GRADE_BENEFIT";
+        } else if (a.baseDeliveryFeeAmt > 0 && a.freeDeliveryThresholdAmt != null && afterDiscount >= a.freeDeliveryThresholdAmt) {
+            a.deliveryFeeDiscountAmt = a.baseDeliveryFeeAmt;
+            a.deliveryFeeDiscountReasonCd = "FREE_THRESHOLD";
+        }
+        long deliveryNet = a.baseDeliveryFeeAmt - a.deliveryFeeDiscountAmt;
+        a.pgTaxableAmt += deliveryNet;
+        a.paymentAmt = afterDiscount + deliveryNet;
+        a.pgVatAmt = a.pgTaxableAmt / 11;
+        return a;
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private static long pct(long amt, BigDecimal rate) {
+        return BigDecimal.valueOf(amt).multiply(rate).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN).longValueExact();
+    }
+
+    // ---------------------------------------------------------------- 행 만들기
+
+    private OrderRow orderRow(OrderMemberSnapshot m, SalesChannel channel, String key, byte[] hash, OrderCreateRequest req,
+                              List<OrderableSku> skus, Amounts a, LocalDateTime now) {
+        OrderRow o = new OrderRow();
+        o.orderRequestKeyVal = key;
+        o.orderRequestContentHash = hash;
+        o.orderedAt = now;
+        o.paymentDueAt = now.plus(props.paymentDueDefault());
+        o.memberId = m.memberId;
+        o.salesChannelCd = channel.name();
+        o.orderEntryPathCd = req.orderEntryPath();
+        o.osCd = req.osCd();
+        o.paymentAmt = a.paymentAmt;
+        o.productTotalAmt = a.productTotalAmt;
+        o.gradeDiscountAmt = a.gradeDiscountAmt;
+        o.baseDeliveryFeeAmt = a.baseDeliveryFeeAmt;
+        o.deliveryFeeDiscountAmt = a.deliveryFeeDiscountAmt;
+        o.deliveryFeeDiscountReasonCd = a.deliveryFeeDiscountReasonCd;
+        o.freeDeliveryThresholdAmt = a.freeDeliveryThresholdAmt;
+        o.returnDeliveryFeeAmt = props.returnDeliveryFee();
+        o.pgTaxableAmt = a.pgTaxableAmt;
+        o.pgVatAmt = a.pgVatAmt;
+        o.pgTaxExemptAmt = a.pgTaxExemptAmt;
+        OrderableSku first = skus.get(0);
+        String nm = first.styleNm + (skus.size() > 1 ? " 외 " + (skus.size() - 1) + "건" : "");
+        o.representativeProductNm = nm.length() > 67 ? nm.substring(0, 67) : nm;
+        o.orderItemCnt = skus.size();
+        o.representativeImageUrl = first.productImageUrl;
+        return o;
+    }
+
+    /** 주문번호 = 주문일 8자리 + '-' + 무작위 6자리, UK 충돌이면 다시 만든다 (주문 2-1). 요청 키 UK 충돌은 다른 요청이 먼저 쓴 것 */
+    private void insertWithOrderNo(OrderRow o, LocalDateTime now) {
+        for (int i = 0; ; i++) {
+            o.orderNo = now.format(YMD) + "-" + randomPart();
+            try {
+                mapper.insertOrder(o);
+                return;
+            } catch (DuplicateKeyException e) {
+                String msg = String.valueOf(e.getMostSpecificCause().getMessage());
+                if (msg.contains("UK_ORD_ORDER_ORDER_REQUEST_KEY_VAL")) throw keyReused();
+                if (!msg.contains("UK_ORD_ORDER_ORDER_NO") || i + 1 >= ORDER_NO_RETRY) throw e;
+            }
+        }
+    }
+
+    private String randomPart() {
+        char[] c = new char[6];
+        for (int i = 0; i < c.length; i++) c[i] = ORDER_NO_CHARS[random.nextInt(ORDER_NO_CHARS.length)];
+        return new String(c);
+    }
+
+    private OrderDetailRow detailRow(long orderId, OrderCreateRequest req, String ip, LocalDateTime now) {
+        OrderCreateRequest.Address ad = req.address();
+        String ver = hasher.currentVersion();
+        String phone = Normalize.phone(ad.recipientPhone());
+        OrderDetailRow d = new OrderDetailRow();
+        d.orderId = orderId;
+        d.recipientNm = Normalize.name(ad.recipientNm());
+        d.recipientMobilePhoneNumberEnc = encrypt(phone, 20);
+        d.recipientMobilePhoneNumberHash = hasher.hmac(ver, phone);
+        d.postalCodeVal = ad.postalCode();
+        d.roadAddr = ad.roadAddr().strip();
+        d.lotNumberAddr = blankToNull(ad.lotNumberAddr());
+        d.detailAddressEnc = encrypt(ad.detailAddress().strip(), 200);
+        d.deliveryPlaceCd = ad.deliveryPlaceCd();
+        d.entranceAccessMethodCd = ad.entranceAccessMethodCd();
+        String entrance = blankToNull(ad.entranceAccess());
+        if (entrance != null && !("PASSWORD".equals(ad.entranceAccessMethodCd()) || "OTHER".equals(ad.entranceAccessMethodCd())))
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "공동현관 출입 정보는 출입 방법이 비밀번호·기타일 때만 적습니다.");
+        d.entranceAccessEnc = entrance == null ? null : encrypt(entrance, 100);
+        String request = blankToNull(ad.deliveryRequest());
+        d.deliveryRequestEnc = request == null ? null : encrypt(request, 300);
+        d.remoteAreaCd = "NONE";   // 도서산간 판정은 2차 우편번호 테이블 전이라 NONE (OC-103 A의 [APP] 규칙: NULL 아님)
+        d.legalDongCd = ad.legalDongCd();
+        d.deliveryAddressHash = hasher.hmac(ver, d.roadAddr + "|" + ad.detailAddress().replaceAll("\\s+", ""));
+        d.hashKeyVer = ver;
+        d.orderContentConfirmedAt = now;
+        d.appliedTermsVer = req.appliedTermsVer();
+        d.orderRequestIp = ip != null && ip.length() <= 45 ? ip : null;
+        return d;
+    }
+
+    private byte[] encrypt(String plain, int maxBytes) {
+        if (plain.getBytes(StandardCharsets.UTF_8).length > maxBytes)
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "입력이 너무 깁니다.");
+        return cipher.encrypt(plain);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    private static MemberOrderDetailRow memberDetailRow(long orderId, OrderMemberSnapshot m, Amounts a) {
+        MemberOrderDetailRow r = new MemberOrderDetailRow();
+        r.orderId = orderId;
+        r.orderGradeId = m.gradeId;
+        r.orderGradeCd = m.gradeCd;
+        r.orderMemberTypeCd = m.memberTypeCd;
+        r.orderGradeDiscountRt = nz(m.discountRt);
+        r.orderGradePointAccumulationRt = nz(m.pointAccumulationRt);
+        r.orderGradeFreeShippingYn = m.freeShippingYn;
+        r.orderMonthlyFreeReturnExchangeCnt = m.monthlyFreeReturnExchangeCnt;
+        r.orderEarlyAccessYn = m.earlyAccessYn;
+        r.gradeDiscountResultCd = a.gradeDiscountResultCd;
+        r.gradeDiscountBaseAmt = a.gradeDiscountBaseAmt;
+        r.gradePointResultCd = a.gradePointResultCd;
+        r.gradePointBaseAmt = a.gradePointBaseAmt;
+        r.orderTestAccountYn = m.testAccountYn;
+        r.orderManualGradeYn = m.manualGradeYn;
+        r.orderManualGradeEndDt = m.manualGradeEndDt;
+        r.orderManualVipEndDt = m.manualVipEndDt;
+        return r;
+    }
+
+    private static OrderItemRow itemRow(OrderRow o, int sn, ItemAmounts ia) {
+        OrderableSku k = ia.sku;
+        OrderItemRow i = new OrderItemRow();
+        i.orderId = o.orderId;
+        i.orderItemSn = sn;
+        i.orderItemNo = o.orderNo + "-" + String.format("%02d", sn);
+        i.skuId = k.skuId;
+        i.styleId = k.styleId;
+        i.orderQty = ia.qty;
+        i.productAmt = ia.productAmt;
+        i.itemPaymentAmt = ia.itemPaymentAmt;
+        i.listPriceAmt = k.listPriceAmt.longValueExact();
+        i.salePriceAmt = k.salePriceAmt.longValueExact();
+        i.skuExtraPriceAmt = k.extraPriceAmt.longValueExact();
+        i.priceHistId = k.salePriceHistId;
+        i.unitPriceAmt = ia.unitPriceAmt;
+        i.styleNo = k.styleNo;
+        i.styleNm = k.styleNm;
+        i.brandNm = k.brandNm;
+        i.colorCd = k.colorCd;
+        i.colorDisplayNm = k.colorDisplayNm;
+        i.sizeCd = k.sizeCd;
+        i.sizeNm = k.sizeCd;   // 사이즈 고객 표시 표기 공통코드(C-252 A) 반영 전이라 사이즈 코드를 그대로
+        i.skuCd = k.skuNo;
+        i.taxationTypeCd = k.taxationTypeCd;
+        i.productImageUrl = k.productImageUrl;
+        i.displayContentHistId = k.itemNoticeHistId;
+        // 상품의 NONE(제한 없음)은 주문 사본에서 NULL (ORD_ORDER_ITEM CK: 값은 VALUE_DECREASE_BY_USE 하나, 고지 문구와 함께 NULL·NOT NULL)
+        boolean restricted = k.withdrawalRestrictionCd != null && !"NONE".equals(k.withdrawalRestrictionCd);
+        i.withdrawalRestrictionCd = restricted ? k.withdrawalRestrictionCd : null;
+        i.withdrawalRestrictionNoticeCn = restricted ? k.withdrawalRestrictionNoticeCn : null;
+        return i;
+    }
+
+    // ---------------------------------------------------------------- 요청 키
+
+    /**
+     * 주문 요청 내용 해시: 클라이언트가 보낸 값(SKU·수량을 SKU 순, 쿠폰·적립금·예치금, 화면 결제 금액, 진입 경로, 배송지)을 정해진 순서로 이어 SHA-256.
+     * 1차는 쿠폰·적립금·예치금이 없어 빈 값·0으로 넣는다 (ORD_ORDER.ORDER_REQUEST_CONTENT_HASH 설명).
+     */
+    static byte[] contentHash(OrderCreateRequest req) {
+        StringBuilder sb = new StringBuilder("v1");
+        req.items().stream().sorted(Comparator.comparing(OrderCreateRequest.Line::skuId))
+                .forEach(l -> sb.append('|').append(l.skuId()).append(':').append(l.qty()));
+        sb.append("|coupon:|point:0|deposit:0|pay:").append(req.expectedPaymentAmt()).append("|path:").append(req.orderEntryPath());
+        OrderCreateRequest.Address ad = req.address();
+        sb.append("|addr:").append(ad.postalCode()).append(':').append(ad.roadAddr()).append(':').append(ad.detailAddress())
+                .append(':').append(ad.recipientNm()).append(':').append(Normalize.phone(ad.recipientPhone()));
+        return Hasher.sha256(sb.toString());
+    }
+
+    private static BusinessException keyReused() {
+        return new BusinessException(ErrorCode.ORDER_REQUEST_KEY_REUSED, "이미 다른 내용으로 쓴 주문 요청 키입니다. 새 키로 다시 요청하세요.");
+    }
+}

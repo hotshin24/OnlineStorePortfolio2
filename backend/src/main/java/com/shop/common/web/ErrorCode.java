@@ -36,7 +36,18 @@ public enum ErrorCode {
     OUT_OF_STOCK(HttpStatus.CONFLICT),                     // 일반 주문 가능 수량 부족 (5-1 B, 4-12 A)
     COMMITMENT_MISMATCH(HttpStatus.CONFLICT),              // 주문 상품에 다른 확보가 이미 있거나 상태가 맞지 않음 (IM-40 A)
     COMMITMENT_NOT_FOUND(HttpStatus.CONFLICT),             // 진행 중 확보가 없음
-    COMMITMENT_CHANGED(HttpStatus.CONFLICT);               // 확보 행이 읽은 뒤 다른 처리에서 바뀜 (IC-158 A, 다시 읽고 판단)
+    COMMITMENT_CHANGED(HttpStatus.CONFLICT),               // 확보 행이 읽은 뒤 다른 처리에서 바뀜 (IC-158 A, 다시 읽고 판단)
+
+    // 주문
+    ORDER_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST),    // 주문 요청 중복 방지 키 헤더 Idempotency-Key 없음·잘못된 값 (IM-51 A)
+    ORDER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),         // 같은 요청 키에 다른 내용 (OC-66 B)
+    ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT),             // 화면의 예상 결제 금액과 서버 계산이 다름, 속성 paymentAmt (IM-50 A)
+    PRODUCT_NOT_ORDERABLE(HttpStatus.CONFLICT),            // 공개·판매 상태·기간·가격·고시 버전 조건을 못 맞춤 (OC-327 A, OC-303 A, OC-328 A)
+    PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음 (IM-46 A)
+    PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과 (8-1 A, OC-333 A)
+    PURCHASE_NOT_ALLOWED(HttpStatus.FORBIDDEN),            // 구매 대상(임직원 전용, 최소 등급) 밖 (상품 결정 30 B)
+    MINOR_ORDER_NOT_ALLOWED(HttpStatus.FORBIDDEN),         // 만 19세 미만 회원 주문은 1차에서 받지 않음 (1차-7 A)
+    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND);                 // 없는 주문번호이거나 다른 회원의 주문
 
     private final HttpStatus status;
 

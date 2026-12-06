@@ -27,7 +27,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail business(BusinessException e) {
-        return problem(e.code(), e.getMessage());
+        ProblemDetail p = problem(e.code(), e.getMessage());
+        e.properties().forEach(p::setProperty);
+        return p;
     }
 
     @ExceptionHandler(RowVersionConflictException.class)

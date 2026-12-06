@@ -1,0 +1,59 @@
+package com.shop.order.service;
+
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.order.OrderProperties;
+import com.shop.order.domain.OrderSummary;
+import com.shop.order.domain.OrderView;
+import com.shop.order.mapper.OrderMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+
+/** 고객 주문 목록·상세 (IM-44 B). 회원은 토큰의 회원 ID로만 찾는다. */
+@Service
+@Transactional(readOnly = true)
+public class OrderQueryService {
+
+    static final int MAX_LIST = 100;
+
+    private final OrderMapper mapper;
+    private final FieldCipher cipher;
+    private final OrderProperties props;
+    private final Clock clock;
+
+    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderProperties props, Clock clock) {
+        this.mapper = mapper;
+        this.cipher = cipher;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    /** from·to는 주문 일자(포함). 비우면 최근 n개월(OC-90 A 기본 3개월)부터 오늘까지 */
+    public List<OrderSummary> list(long memberId, LocalDate from, LocalDate to) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate t = to == null ? today : to;
+        LocalDate f = from == null ? t.minusMonths(props.listDefaultMonths()) : from;
+        if (f.isAfter(t)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "조회 시작일이 종료일보다 늦습니다.");
+        return mapper.findMemberOrders(memberId, f.atStartOfDay(), t.plusDays(1).atStartOfDay(), MAX_LIST);
+    }
+
+    public OrderView detail(long memberId, String orderNo) {
+        OrderView v = mapper.findMemberOrder(memberId, orderNo);
+        if (v == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
+        if (v.recipientMobilePhoneNumberEnc != null)
+            v.recipientMobilePhoneMasked = maskPhone(cipher.decryptToString(v.recipientMobilePhoneNumberEnc));
+        if (v.detailAddressEnc != null) v.detailAddress = cipher.decryptToString(v.detailAddressEnc);
+        v.items = mapper.findOrderItems(v.orderId);
+        return v;
+    }
+
+    static String maskPhone(String phone) {
+        if (phone == null || phone.length() < 8) return phone == null ? null : "***";
+        return phone.substring(0, 3) + "-****-" + phone.substring(phone.length() - 4);
+    }
+}

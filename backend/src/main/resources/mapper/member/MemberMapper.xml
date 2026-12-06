@@ -75,4 +75,22 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE MEMBER_ID = #{memberId}
     </update>
+
+    <select id="lockForOrder" resultType="com.shop.member.domain.OrderMemberSnapshot">
+        SELECT m.MEMBER_ID, m.MEMBER_STATUS_CD, m.BIRTH_DT, m.CI_HASH, m.TEST_ACCOUNT_YN, m.MEMBER_TYPE_CD,
+               m.MANUAL_GRADE_YN, m.MANUAL_GRADE_END_DT, m.MANUAL_VIP_END_DT,
+               g.GRADE_ID, g.GRADE_CD, g.GRADE_ORDER_SN, g.DISCOUNT_RT, g.POINT_ACCUMULATION_RT, g.FREE_SHIPPING_YN,
+               g.MONTHLY_FREE_RETURN_EXCHANGE_CNT, g.EARLY_ACCESS_YN
+          FROM MBR_MEMBER m
+          JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+         WHERE m.MEMBER_ID = #{memberId}
+           FOR UPDATE OF m
+    </select>
+
+    <select id="findGradeOrderSn" resultType="int">
+        SELECT GRADE_ORDER_SN FROM MBR_GRADE
+         WHERE GRADE_CD = #{gradeCd} AND USE_YN = 'Y' AND APPLY_START_DT &lt;= #{today}
+           AND (APPLY_END_DT IS NULL OR APPLY_END_DT &gt;= #{today})
+         ORDER BY APPLY_START_DT DESC LIMIT 1
+    </select>
 </mapper>

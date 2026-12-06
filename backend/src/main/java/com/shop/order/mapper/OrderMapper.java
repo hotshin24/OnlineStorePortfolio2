@@ -1,0 +1,43 @@
+package com.shop.order.mapper;
+
+import com.shop.order.domain.*;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+@Mapper
+public interface OrderMapper {
+
+    /** 주문 요청 키로 기존 주문 찾기 (OC-66 B). 회원 행 잠금 뒤 읽어 같은 회원의 동시 요청은 줄을 선다 */
+    OrderKey findByRequestKey(@Param("key") String key);
+
+    /**
+     * 회원이 스타일별로 이미 산 수량 (결제 기한 경과 주문 상품·취소 수량 제외, 8-1 A).
+     * since가 null이면 전체 기간(1인 누적 한도), 아니면 그 시각 이후 주문(1일 한도). 결과 키: STYLE_ID, QTY
+     */
+    List<Map<String, Object>> sumMemberStyleQty(@Param("memberId") long memberId, @Param("styleIds") Collection<Long> styleIds,
+                                                @Param("since") LocalDateTime since);
+
+    int insertOrder(OrderRow row);
+
+    int insertOrderDetail(OrderDetailRow row);
+
+    int insertMemberOrderDetail(MemberOrderDetailRow row);
+
+    int insertOrderItem(OrderItemRow row);
+
+    int insertOrderItemDetail(OrderItemDetailRow row);
+
+    int insertStatusHist(OrderItemStatusHistRow row);
+
+    List<OrderSummary> findMemberOrders(@Param("memberId") long memberId, @Param("from") LocalDateTime from,
+                                        @Param("to") LocalDateTime to, @Param("limit") int limit);
+
+    OrderView findMemberOrder(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
+
+    List<OrderView.Item> findOrderItems(@Param("orderId") long orderId);
+}

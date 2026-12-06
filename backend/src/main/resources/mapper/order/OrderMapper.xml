@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.order.mapper.OrderMapper">
+
+    <select id="findByRequestKey" resultType="com.shop.order.domain.OrderKey">
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_REQUEST_CONTENT_HASH FROM ORD_ORDER WHERE ORDER_REQUEST_KEY_VAL = #{key}
+    </select>
+
+    <select id="sumMemberStyleQty" resultType="map">
+        SELECT i.STYLE_ID, CAST(SUM(d.ORDER_QTY - d.CANCELED_QTY) AS SIGNED) AS QTY
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE o.MEMBER_ID = #{memberId}
+           AND d.ORDER_ITEM_STATUS_CD NOT IN ('PAYMENT_EXPIRED', 'CANCELED')
+           AND i.STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           <if test="since != null">AND o.ORDERED_AT &gt;= #{since}</if>
+         GROUP BY i.STYLE_ID
+    </select>
+
+    <insert id="insertOrder" useGeneratedKeys="true" keyProperty="orderId">
+        INSERT INTO ORD_ORDER (ORDER_NO, ORDER_REQUEST_KEY_VAL, ORDER_REQUEST_CONTENT_HASH, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT,
+                               MEMBER_ID, GUEST_ORDER_YN, SALES_CHANNEL_CD, ORDER_ENTRY_PATH_CD, OS_CD,
+                               PAYMENT_AMT, PRODUCT_TOTAL_AMT, GRADE_DISCOUNT_AMT, BASE_DELIVERY_FEE_AMT, REMOTE_AREA_DELIVERY_FEE_AMT,
+                               DELIVERY_FEE_DISCOUNT_AMT, DELIVERY_FEE_DISCOUNT_REASON_CD, FREE_DELIVERY_THRESHOLD_AMT, RETURN_DELIVERY_FEE_AMT,
+                               PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+                               REPRESENTATIVE_PRODUCT_NM, ORDER_ITEM_CNT, REPRESENTATIVE_IMAGE_URL,
+                               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderNo}, #{orderRequestKeyVal}, #{orderRequestContentHash}, #{orderStatusCd}, #{orderedAt}, #{paymentDueAt},
+                #{memberId}, #{guestOrderYn}, #{salesChannelCd}, #{orderEntryPathCd}, #{osCd},
+                #{paymentAmt}, #{productTotalAmt}, #{gradeDiscountAmt}, #{baseDeliveryFeeAmt}, #{remoteAreaDeliveryFeeAmt},
+                #{deliveryFeeDiscountAmt}, #{deliveryFeeDiscountReasonCd}, #{freeDeliveryThresholdAmt}, #{returnDeliveryFeeAmt},
+                #{pgTaxableAmt}, #{pgVatAmt}, #{pgTaxExemptAmt},
+                #{representativeProductNm}, #{orderItemCnt}, #{representativeImageUrl},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertOrderDetail">
+        INSERT INTO ORD_ORDER_DETAIL (ORDER_ID, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, RECIPIENT_MOBILE_PHONE_NUMBER_HASH,
+                                      POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD,
+                                      ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD, LEGAL_DONG_CD,
+                                      DELIVERY_ADDRESS_HASH, HASH_KEY_VER, ORDER_CONTENT_CONFIRMED_AT, APPLIED_TERMS_VER, ORDER_REQUEST_IP,
+                                      PII_RETENTION_REASON_CD,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{recipientNm}, #{recipientMobilePhoneNumberEnc}, #{recipientMobilePhoneNumberHash},
+                #{postalCodeVal}, #{roadAddr}, #{lotNumberAddr}, #{detailAddressEnc}, #{deliveryPlaceCd},
+                #{entranceAccessMethodCd}, #{entranceAccessEnc}, #{deliveryRequestEnc}, #{remoteAreaCd}, #{legalDongCd},
+                #{deliveryAddressHash}, #{hashKeyVer}, #{orderContentConfirmedAt}, #{appliedTermsVer}, #{orderRequestIp},
+                'ORDER_TRANSACTION',
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertMemberOrderDetail">
+        INSERT INTO ORD_MEMBER_ORDER_DETAIL (ORDER_ID, ORDER_GRADE_ID, ORDER_GRADE_CD, ORDER_MEMBER_TYPE_CD, ORDER_GRADE_DISCOUNT_RT,
+                                             ORDER_GRADE_POINT_ACCUMULATION_RT, ORDER_GRADE_FREE_SHIPPING_YN, ORDER_MONTHLY_FREE_RETURN_EXCHANGE_CNT,
+                                             ORDER_EARLY_ACCESS_YN, GRADE_DISCOUNT_RESULT_CD, GRADE_DISCOUNT_BASE_AMT,
+                                             GRADE_POINT_RESULT_CD, GRADE_POINT_BASE_AMT,
+                                             ORDER_TEST_ACCOUNT_YN, ORDER_MANUAL_GRADE_YN, ORDER_MANUAL_GRADE_END_DT, ORDER_MANUAL_VIP_END_DT,
+                                             CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{orderGradeId}, #{orderGradeCd}, #{orderMemberTypeCd}, #{orderGradeDiscountRt},
+                #{orderGradePointAccumulationRt}, #{orderGradeFreeShippingYn}, #{orderMonthlyFreeReturnExchangeCnt},
+                #{orderEarlyAccessYn}, #{gradeDiscountResultCd}, #{gradeDiscountBaseAmt},
+                #{gradePointResultCd}, #{gradePointBaseAmt},
+                #{orderTestAccountYn}, #{orderManualGradeYn}, #{orderManualGradeEndDt}, #{orderManualVipEndDt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertOrderItem" useGeneratedKeys="true" keyProperty="orderItemId">
+        INSERT INTO ORD_ORDER_ITEM (ORDER_ID, ORDER_ITEM_SN, ORDER_ITEM_NO, SKU_ID, STYLE_ID, ORDER_QTY, PRODUCT_AMT, ITEM_PAYMENT_AMT,
+                                    LIST_PRICE_AMT, SALE_PRICE_AMT, SKU_EXTRA_PRICE_AMT, PRICE_HIST_ID, UNIT_PRICE_AMT, ADDED_SOURCE_TYPE_CD,
+                                    STYLE_NO, STYLE_NM, BRAND_NM, COLOR_CD, COLOR_DISPLAY_NM, SIZE_CD, SIZE_NM, SKU_CD, TAXATION_TYPE_CD,
+                                    PRODUCT_IMAGE_URL, DISPLAY_CONTENT_HIST_ID, WITHDRAWAL_RESTRICTION_CD, WITHDRAWAL_RESTRICTION_NOTICE_CN,
+                                    CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{orderItemSn}, #{orderItemNo}, #{skuId}, #{styleId}, #{orderQty}, #{productAmt}, #{itemPaymentAmt},
+                #{listPriceAmt}, #{salePriceAmt}, #{skuExtraPriceAmt}, #{priceHistId}, #{unitPriceAmt}, #{addedSourceTypeCd},
+                #{styleNo}, #{styleNm}, #{brandNm}, #{colorCd}, #{colorDisplayNm}, #{sizeCd}, #{sizeNm}, #{skuCd}, #{taxationTypeCd},
+                #{productImageUrl}, #{displayContentHistId}, #{withdrawalRestrictionCd}, #{withdrawalRestrictionNoticeCn},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertOrderItemDetail">
+        INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, ITEM_GRADE_DISCOUNT_AMT, POINT_ACCUMULATION_RT,
+                                           EXPECTED_POINT_AMT, DELIVERY_SERVICE_TYPE_CD, ROW_VERSION_NO,
+                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderItemId}, #{orderItemStatusCd}, #{orderQty}, #{itemGradeDiscountAmt}, #{pointAccumulationRt},
+                #{expectedPointAmt}, #{deliveryServiceTypeCd}, #{rowVersionNo},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
+        INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD,
+                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT,
+                                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
+                #{statusChangeReasonCd}, #{statusChangedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 고객 주문 목록 (IM-44 B). 주문 상태는 주문 행 값 그대로(주문 상품 상태를 모은 캐시, 7-1) -->
+    <select id="findMemberOrders" resultType="com.shop.order.domain.OrderSummary">
+        SELECT ORDER_ID, ORDER_NO, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT,
+               REPRESENTATIVE_PRODUCT_NM, ORDER_ITEM_CNT, REPRESENTATIVE_IMAGE_URL
+          FROM ORD_ORDER
+         WHERE MEMBER_ID = #{memberId} AND ORDERED_AT &gt;= #{from} AND ORDERED_AT &lt; #{to}
+         ORDER BY ORDERED_AT DESC, ORDER_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <!-- 다른 회원의 주문번호를 넣어도 행이 없게 회원 ID를 조건에 둔다 (법률 L7-3과 같은 기준) -->
+    <select id="findMemberOrder" resultType="com.shop.order.domain.OrderView">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.ORDER_STATUS_CD, o.ORDERED_AT, o.PAYMENT_DUE_AT, o.SALES_CHANNEL_CD, o.ORDER_ENTRY_PATH_CD,
+               o.PRODUCT_TOTAL_AMT, o.GRADE_DISCOUNT_AMT, o.BASE_DELIVERY_FEE_AMT, o.REMOTE_AREA_DELIVERY_FEE_AMT,
+               o.DELIVERY_FEE_DISCOUNT_AMT, o.DELIVERY_FEE_DISCOUNT_REASON_CD, o.FREE_DELIVERY_THRESHOLD_AMT, o.RETURN_DELIVERY_FEE_AMT,
+               o.PAYMENT_AMT, m.ORDER_GRADE_CD, m.ORDER_GRADE_DISCOUNT_RT,
+               d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.LOT_NUMBER_ADDR,
+               d.DETAIL_ADDRESS_ENC, d.DELIVERY_PLACE_CD, d.ENTRANCE_ACCESS_METHOD_CD
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+          LEFT JOIN ORD_MEMBER_ORDER_DETAIL m ON m.ORDER_ID = o.ORDER_ID
+         WHERE o.MEMBER_ID = #{memberId} AND o.ORDER_NO = #{orderNo}
+    </select>
+
+    <select id="findOrderItems" resultType="com.shop.order.domain.OrderView$Item">
+        SELECT i.ORDER_ID, i.ORDER_ITEM_NO, d.ORDER_ITEM_STATUS_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
+               i.SKU_CD, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
+               d.EXPECTED_POINT_AMT, i.PRODUCT_IMAGE_URL, i.WITHDRAWAL_RESTRICTION_NOTICE_CN
+          FROM ORD_ORDER_ITEM i
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId}
+         ORDER BY i.ORDER_ITEM_SN
+    </select>
+</mapper>

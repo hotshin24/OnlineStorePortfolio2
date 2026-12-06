@@ -1,0 +1,69 @@
+package com.shop.product.service;
+
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import com.shop.product.domain.OrderableSku;
+import com.shop.product.mapper.ProductMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 주문 생성 전 상품 판매 조건 확인 (주문 OC-327 A·OC-333 A의 상품 쪽). 주문 모듈이 자기 트랜잭션 안에서 부른다.
+ * 스타일·판매 상세는 잠그지 않고 일반 읽기로 읽는다 (OC-329 A). 구매 한도·구매 대상 판정은 회원 수량이 필요해 주문 모듈이 한다.
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+public class ProductOrderService {
+
+    private final ProductMapper mapper;
+
+    public ProductOrderService(ProductMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    /**
+     * SKU마다 판매 조건을 확인하고 스냅샷 원천을 돌려준다(요청 순서 그대로). 하나라도 못 맞추면 예외:
+     * 보이지 않음·판매 중 아님·가격 행 없음·판매가 &gt; 정가·고시 버전 없음은 PRODUCT_NOT_ORDERABLE, 예약 판매 컬러는 PREORDER_NOT_SUPPORTED (IM-46 A).
+     */
+    public List<OrderableSku> requireOrderable(SalesChannel channel, Collection<Long> skuIds, LocalDateTime now) {
+        Map<Long, OrderableSku> byId = mapper.findOrderableSkus(now, channel.name(), skuIds).stream()
+                .collect(Collectors.toMap(k -> k.skuId, Function.identity()));
+        Map<Long, OrderableSku> out = new LinkedHashMap<>();
+        for (Long id : skuIds) {
+            OrderableSku k = byId.get(id);
+            if (k == null) throw notOrderable(id, "판매하지 않는 상품입니다.");
+            if ("Y".equals(k.preorderYn))
+                throw new BusinessException(ErrorCode.PREORDER_NOT_SUPPORTED, "예약 판매 상품은 아직 주문할 수 없습니다. SKU " + id);
+            // 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (NULL이면 상위를 따름), 상위가 막히면 판매하지 않음 — 상품 상세 표시와 같은 판정
+            LocalDateTime start = first(k.skuSaleStartAt, k.colorSaleStartAt, k.styleSaleStartAt);
+            LocalDateTime end = first(k.skuSaleEndAt, k.colorSaleEndAt, k.styleSaleEndAt);
+            k.saleState = ProductQueryService.state(now, ProductQueryService.worst(k.styleSaleStatusCd, k.colorSaleStatusCd, k.skuSaleStatusCd), start, end);
+            if (!"ON_SALE".equals(k.saleState)) throw notOrderable(id, "판매 중인 상품이 아닙니다.");
+            if (k.salePriceHistId == null || k.listPriceAmt == null) throw notOrderable(id, "가격이 정해지지 않은 상품입니다.");
+            if (k.salePriceAmt.compareTo(k.listPriceAmt) > 0) throw notOrderable(id, "가격 정보가 맞지 않는 상품입니다.");
+            if (k.itemNoticeHistId == null) throw notOrderable(id, "상품 정보 고시가 게시되지 않은 상품입니다.");
+            out.put(id, k);
+        }
+        return List.copyOf(out.values());
+    }
+
+    private static BusinessException notOrderable(Long skuId, String message) {
+        return new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, message + " SKU " + skuId);
+    }
+
+    @SafeVarargs
+    private static <T> T first(T... v) {
+        for (T x : v) if (x != null) return x;
+        return null;
+    }
+}
