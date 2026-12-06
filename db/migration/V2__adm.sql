@@ -5,11 +5,11 @@ CREATE TABLE ADM_USER (
   ADMIN_USER_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 고유 식별 번호 | Administrator User Unique Identifier | 다른 도메인 행위자 컬럼(CREATED_BY 등)에는 유형 ADMIN과 이 번호를 문자로 넣는다 (선행 8).',
   LOGIN_ID VARCHAR(50) NOT NULL COMMENT '관리자 로그인 ID | Administrator Login Identifier | 사람이 로그인할 때 쓰는 이름. 영문 소문자·숫자·점·밑줄 4~50자 (CK REGEXP_LIKE(LOGIN_ID, ''^[a-z0-9._]{4,50}$'', ''c'')). 행을 지우지 않으므로 퇴사자 ID도 UK가 재사용을 막는다 (AD-2 A). 예: md.kim.',
   EMPLOYEE_NO VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '사번 | Employee Number | 인사 시스템의 사번. 로그인 ID와 따로 둔다 (AD-2 A). 예: E20210034.',
-  ADMIN_NM VARCHAR(34) NOT NULL COMMENT '관리자 이름 | Administrator Name | 실명. 평문 + 저장 암호화 (회원 C-72와 같음). 작업 로그를 읽을 때 필요해 퇴사 뒤 3년이 지나도 남긴다 (AD-7 A). [확인 필요: 이름 파기 시점은 내부 관리계획(인사 규정)]',
+  ADMIN_NM VARCHAR(34) NOT NULL COMMENT '관리자 이름 | Administrator Name | 실명. 평문 + 저장 암호화 (회원 C-72와 같음). 작업 로그·다른 도메인 기록(승인자·처리자 등)을 사람으로 읽을 때 필요해 퇴사 뒤에도 계정 행과 함께 남긴다. 그 기록이 남아 있는 동안 처리 목적이 끝나지 않는다 (AD-7 A, AD-28 A, 개인정보 보호법 21조 1항)',
   ADMIN_USER_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 계정 상태 코드 | Administrator Account Status Code | 대기(발급 뒤 첫 로그인 전), 사용, 잠금, 퇴사 (AD-4 A). 상태 전이는 UPDATE 조건에 이전 상태를 넣어 막는다(0행이면 거절, 배송 DC-174 A와 같은 방식). 퇴사 트랜잭션은 역할·범위 회수와 세션 종료를 함께 한다 (AD-7 A).',
   LOCK_REASON_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '계정 잠금 사유 코드 | Account Lock Reason Code | 잠금일 때만 값, 그 밖에는 NULL (CHECK). 사유마다 해제 절차가 다르다: 인증 실패 초과는 본인 재설정, 장기 미사용은 부서장 확인, 관리자 정지는 최고 관리자 해제 (AD-4 A).',
   STATUS_CHANGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '관리자 계정 상태 변경 일시 | Administrator Account Status Changed At | 발급 때와 상태가 실제로 바뀔 때만 기록한다. 지난 상태 변경은 권한 변경 이력(잠금·해제·퇴사 사건)에서 찾는다 (AD-4 A, AD-19 A).',
-  MOBILE_PHONE_NUMBER_ENC VARBINARY(49) NULL COMMENT '관리자 휴대폰 번호 암호문 | Administrator Mobile Phone Number Ciphertext | 2차 인증 문자(16-5 C)를 보낼 때 복호화한다. AES-256-GCM, KMS 봉투 암호화 (선행 5, AD-3 A). 퇴사 + 3년 파기 때 NULL (AD-7 A). 사용 중 계정은 필수(애플리케이션 검사, 선행 7).',
+  MOBILE_PHONE_NUMBER_ENC VARBINARY(49) NULL COMMENT '관리자 휴대폰 번호 암호문 | Administrator Mobile Phone Number Ciphertext | 2차 인증 문자(16-5 C)를 보낼 때 복호화한다. AES-256-GCM, KMS 봉투 암호화 (선행 5, AD-3 A). 퇴사 다음 날 파기 때 NULL (AD-7 A, AD-27 A). 사용 중 계정은 필수(애플리케이션 검사, 선행 7).',
   MOBILE_PHONE_NUMBER_HASH BINARY(32) NULL COMMENT '관리자 휴대폰 번호 검색용 해시 | Administrator Mobile Phone Number Search Hash | HMAC-SHA256 + 정규화. 한 번호로 여러 계정을 만들어 2차 인증을 돌려쓰는 것을 막는다(UK, AD-3 A). 파기 때 NULL.',
   EMAIL_ENC VARBINARY(283) NULL COMMENT '관리자 회사 이메일 주소 암호문 | Administrator Company Email Address Ciphertext | 비밀번호 재설정·알림용 회사 이메일. 회원과 같은 방식 (선행 5, AD-3 A). 파기 때 NULL.',
   EMAIL_HASH BINARY(32) NULL COMMENT '관리자 회사 이메일 주소 검색용 해시 | Administrator Company Email Address Search Hash | HMAC-SHA256 + 정규화. 일반 IX (AD-3 A). 파기 때 NULL.',
@@ -94,6 +94,7 @@ CREATE TABLE ADM_PERMISSION (
   PERMISSION_DESC VARCHAR(334) NULL COMMENT '관리자 권한 설명 | Administrator Permission Description | 이 권한으로 할 수 있는 일. 예: 주문 목록을 엑셀로 내려받는다 (수령인 연락처 포함).',
   MENU_SORT_SN INT NOT NULL COMMENT '관리자 메뉴 표시 순서 | Administrator Menu Sort Sequence | 관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).',
   USE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '사용 여부 | Use Flag | 메뉴를 내리면 배포(Flyway)가 N으로 바꾼다. N인 권한은 역할에 있어도 효력이 없다 (AD-12 A).',
+  INTERNET_ISOLATION_REQUIRED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '인터넷망 차단 대상 권한 여부 | Internet Isolation Required Flag | 이 권한을 가진 관리자의 컴퓨터는 인터넷망 차단 대상이다 (AD-26 A, 안전성 확보조치 기준 6조의2 1항, 시행령 30조 1항 3호 나목). Flyway 시드가 정함: 계정·권한 관리 메뉴의 등록·수정 행(권한 설정), 개인정보 다운로드 행, 개인정보 삭제(파기) 행이 Y. 대상자 = Y 권한을 가진 역할의 회수되지 않은 보유자. 차단 자체는 인프라가 한다.',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
   CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
@@ -103,6 +104,7 @@ CREATE TABLE ADM_PERMISSION (
   CONSTRAINT PK_ADM_PERMISSION PRIMARY KEY (PERMISSION_ID),
   CONSTRAINT CK_ADM_PERMISSION_PERMISSION_ACTION_CD CHECK (PERMISSION_ACTION_CD IN ('READ', 'WRITE', 'DELETE', 'APPROVE', 'DOWNLOAD', 'PII_UNMASK')),
   CONSTRAINT CK_ADM_PERMISSION_USE_YN CHECK (USE_YN IN ('Y', 'N')),
+  CONSTRAINT CK_ADM_PERMISSION_INTERNET_ISOLATION_REQUIRED_YN CHECK (INTERNET_ISOLATION_REQUIRED_YN IN ('Y', 'N')),
   CONSTRAINT CK_ADM_PERMISSION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_ADM_PERMISSION_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 권한 (메뉴 × 동작) | Administrator Permission | (메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). 개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). 메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (ORDER_LIST, READ), (ORDER_LIST, DOWNLOAD), (STOCK_ADJUST, WRITE).';
@@ -187,7 +189,7 @@ CREATE TABLE ADM_PERMISSION_CHANGE_HIST (
   ADMIN_USER_SCOPE_ID BIGINT NULL COMMENT '관련 관리자 담당 범위 식별 번호 (값 참조) | Related Administrator User Scope Identifier (Value Reference) | 범위 사건이면 그 담당 범위 행 번호. 1년 뒤 지워지므로 FK를 걸지 않는다 (AD-19 A).',
   BEFORE_VALUE_JSON JSON NULL COMMENT '변경 전 값 | Before Change Value | 바뀐 항목의 변경 전 값. 코드·ID·기간·상태만 담고 개인정보는 넣지 않는다 (AD-19 A). 예: {"VALID_TO_AT": "2026-12-05 23:59:59"}.',
   AFTER_VALUE_JSON JSON NULL COMMENT '변경 후 값 | After Change Value | 변경 후 값. 예: {"VALID_TO_AT": "2026-12-08 23:59:59"}.',
-  PERMISSION_CHANGE_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '권한 변경 사유 코드 | Permission Change Reason Code | 신규 입사, 업무 변경, 임시 업무, 퇴사, 보안 조치, 인증 실패 초과, 장기 미사용, 권한 체계 변경, 기타 (AD-19 A).',
+  PERMISSION_CHANGE_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '권한 변경 사유 코드 | Permission Change Reason Code | 신규 입사, 업무 변경, 임시 업무, 퇴사, 보안 조치, 인증 실패 초과, 장기 미사용, 권한 체계 변경, 정기 점검(AD-25 A), 기타 (AD-19 A).',
   PERMISSION_CHANGE_REASON_CN VARCHAR(334) NULL COMMENT '권한 변경 상세 사유 | Permission Change Reason Content | 사유가 OTHER이면 필수 (CHECK). 예: 12월 재고 마감 지원.',
   PROCESSED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '처리 관리자 식별 번호 | Processed By Administrator User Identifier | 변경한 관리자. 배치가 자동으로 처리한 사건(인증 실패 초과·장기 미사용 잠금)만 NULL (CHECK).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
@@ -200,7 +202,7 @@ CREATE TABLE ADM_PERMISSION_CHANGE_HIST (
   CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_PERMISSION_CHANGE_TYPE_CD CHECK (PERMISSION_CHANGE_TYPE_CD IN ('ACCOUNT_CREATED', 'ROLE_GRANTED', 'ROLE_REVOKED', 'ROLE_PERIOD_CHANGED', 'SCOPE_GRANTED', 'SCOPE_REVOKED', 'SCOPE_PERIOD_CHANGED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'ACCOUNT_RETIRED', 'ROLE_PERMISSION_ADDED', 'ROLE_PERMISSION_REMOVED', 'ROLE_CREATED', 'ROLE_STOPPED')),
   CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_SCOPE_TYPE_CD CHECK (SCOPE_TYPE_CD IN ('WAREHOUSE', 'BRAND')),
   CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_ALL_TARGET_YN CHECK (ALL_TARGET_YN IN ('Y', 'N')),
-  CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_PERMISSION_CHANGE_REASON_CD CHECK (PERMISSION_CHANGE_REASON_CD IN ('HIRED', 'DUTY_CHANGED', 'TEMPORARY_DUTY', 'RETIRED', 'SECURITY_ACTION', 'LOGIN_FAIL_EXCEEDED', 'LONG_INACTIVE', 'PERMISSION_STRUCTURE_CHANGED', 'OTHER')),
+  CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_PERMISSION_CHANGE_REASON_CD CHECK (PERMISSION_CHANGE_REASON_CD IN ('HIRED', 'DUTY_CHANGED', 'TEMPORARY_DUTY', 'RETIRED', 'SECURITY_ACTION', 'LOGIN_FAIL_EXCEEDED', 'LONG_INACTIVE', 'PERMISSION_STRUCTURE_CHANGED', 'PERIODIC_REVIEW', 'OTHER')),
   CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_ADM_PERMISSION_CHANGE_HIST_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 권한 변경 이력 | Administrator Permission Change History | 권한 부여·변경·말소 사건마다 1행 (선행 16-6 B, 안전성 확보조치 기준 5조 3항). 부여·회수와 같은 트랜잭션에서 쓴다. 관리자 대상 사건(계정 생성, 역할·범위 부여·회수·기간 변경, 잠금·해제, 퇴사)과 역할 사건(역할 생성·사용 중지, 역할-권한 추가·삭제)을 함께 담는다 (AD-19 A). 관리자-역할·범위 행은 1년 뒤 지우므로 값으로만 가리키고, FK는 지우지 않는 행(관리자, 역할, 권한, 창고, 브랜드)에만 건다 (AD-19 A). 예: MD 7번 퇴사 한 번으로 퇴사 1행 + 역할 회수 3행 + 브랜드 범위 회수 2행.';
