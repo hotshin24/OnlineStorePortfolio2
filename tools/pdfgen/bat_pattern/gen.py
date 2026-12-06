@@ -99,7 +99,7 @@ def main(out):
     n = sum(len(v) for v in D.values())
     assert n == 28, n
     used = {r[3] for v in D.values() for r in v if r[3]}
-    LEGAL = {f'BT-{k}' for k in range(25, 37)}  # 2026-12-06 법률 검토(BT-25~BT-31)·넘김 작업(BT-32~BT-36) 결정은 패턴 세부가 아니라 결정 기록·정책명세에만 있다
+    LEGAL = {f'BT-{k}' for k in range(25, 42)}  # 2026-12-06 법률 검토(BT-25~BT-31)·넘김 작업(BT-32~BT-41) 결정은 패턴 세부가 아니라 결정 기록·정책명세에만 있다
     assert used == set(DEC) - LEGAL, sorted(set(DEC) - LEGAL - used)
     b = [S.head('배치', len(AXES), '축', n, '패턴 검토·결정 2026-12-05 · 테이블 이름은 모두 후보', [
         f'배치(BAT) 최소 설계의 설계 패턴 {n}개({len(AXES)}개 축)다. 패턴 검토 원문(결정 기록 BT-1 경위에 옮긴 것)과 결정 BT-1~BT-24를 패턴마다 실었다. 2026-12-06 법률 검토 결정 BT-25~BT-31과 시스템·알림 넘김 작업 결정 BT-32~BT-36은 결정 기록과 정책명세에 있다.',

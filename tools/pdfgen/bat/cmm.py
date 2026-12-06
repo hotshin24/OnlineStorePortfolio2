@@ -63,6 +63,8 @@ ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.va
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 공통코드 정책 값 자리(102460) 다음 20 단위 블록 3개(값 102461~102520, 정책 그룹 값 포함). 다른 도메인이 코드를 더하면 이 블록 뒤에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 BAT_FIRST_G, BAT_FIRST_C = 1621, 102681
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < BAT_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < BAT_FIRST_C)
 ADM_LATE_VALS = []
 ADM_LATE_LAST_C = 102720
 g, c = BAT_FIRST_G, BAT_FIRST_C

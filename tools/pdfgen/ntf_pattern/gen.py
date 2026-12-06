@@ -96,7 +96,7 @@ def main(out):
     n = sum(len(v) for v in D.values())
     assert n == 30, n
     used = {r[3] for v in D.values() for r in v if r[3]}
-    LEGAL = {f'NT-{k}' for k in range(29, 38)}  # 2026-12-06 법률 검토 결정은 패턴 세부가 아니라 결정 기록·정책명세에만 있다
+    LEGAL = {f'NT-{k}' for k in range(29, 41)}  # 2026-12-06 법률 검토·클레임 넘김(NT-38~NT-40) 결정은 패턴 세부가 아니라 결정 기록·정책명세에만 있다
     assert used == set(DEC) - LEGAL, sorted(set(DEC) - LEGAL - used)
     b = [S.head('알림', len(AXES), '축', n, '패턴 검토·결정 2026-12-05 · 테이블 이름은 모두 후보', [
         f'알림(NTF) 최소 설계의 설계 패턴 {n}개({len(AXES)}개 축)다. 패턴 검토 원문(결정 기록 NT-1 경위에 옮긴 것)과 결정 NT-1~NT-28을 패턴마다 실었다. 2026-12-06 법률 검토 결정 NT-29~NT-37(빠진 법정 통지 3종, 보관 근거, 광고 규정·표기)은 결정 기록과 정책명세에 있다.',

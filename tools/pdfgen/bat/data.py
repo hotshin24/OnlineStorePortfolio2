@@ -277,7 +277,7 @@ JOBS = [
  ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A'),
  ('ORD_WRITTEN_NOTICE_RESEND', '서면 미교부 주문 다시 보내기', 'ORD', _M, '30분마다', 30, 10, 5, 'N', 0, None, None, '주문 OC-117 A, OC-118 A'),
  ('ORD_REQUEST_IP_PURGE', '주문 요청 IP 3개월 지움', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A'),
- ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A'),
+ ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A. 2차에 클레임 단계: 주문 행보다 먼저 클레임 번호를 `SYS_RESERVED_KEY`(유형 `CLAIM_NO`)로 옮긴 뒤 상태 이력 → 클레임 상품 → 정산 상세 → 클레임 순으로 같은 트랜잭션에서 지움 (클레임 CL-3 A·CL-40 A, 시스템 SY-50 A, BT-41 A)'),
  ('ORD_DAILY_CHECK', '주문 매일 검증', 'ORD', _M, '매일 05:20', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-131 A, OC-253 A, OC-316 A'),
  ('PAY_RECON', 'PG 대사', 'PAY', _M, '매일 04:00', 1440, 60, 10, 'Y', 3, 10, None, '결제 7-3 B'),
  ('PAY_CANCEL_INQUIRY', '결과 불명 취소 조회·재시도', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-123 A, PYC-172 A'),
@@ -303,7 +303,16 @@ JOBS = [
  ('SYS_RETENTION_PURGE', '시스템 보관 기한 정리 (상태 이력, 인증번호, 분리 보관)', 'SYS', _D, '매일 04:55', 1440, 30, 10, 'Y', 0, None, None, '시스템 SY-3 A, SY-13 A, SY-19 A, BT-32 A'),
  ('SYS_DAILY_CHECK', '시스템 매일 검증 (값 참조 대상, 재사용 금지 값, 다운로드 건수)', 'SYS', _M, '매일 05:50', 1440, 60, 10, 'Y', 0, None, None, '시스템 SY-1 B, SY-10 A, SY-14 A, BT-33 A'),
  ('NTF_DEADLINE_MONITOR', '알림 법정 기한 감시 (광고 수신 처리 결과 통지)', 'NTF', _M, '매일 09:10', 1440, 10, 5, 'Y', 0, None, None, '알림 NT-36 A, BT-36 A'),
+ # 2차 작업 (BT-37 A): 차수는 JOB_PHASE. 테스트 데이터 시드·1차 작업 수는 1차 행만 센다
+ ('CLM_AUTO_WITHDRAW', '클레임 기한 경과 자동 철회 (회수 기한, 추가 결제 대기 기한)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '클레임 CL-9 A, CL-16 A, CL-25 A, CL-37 A, BT-38 A'),
+ ('CLM_DEADLINE_MONITOR', '클레임 기한 감시 (승인·회수·환급 기한)', 'CLM', _M, '매일 09:20', 1440, 10, 5, 'Y', 0, None, None, '클레임 CL-11 A, CL-23 A, 알림 NT-40 A, BT-39 A'),
+ ('CLM_PII_PURGE', '클레임 개인정보 파기 (사유 상세·사진, 환불 계좌 마스킹 값·예금주)', 'CLM', _M, '매일 03:45', 1440, 30, 10, 'Y', 0, None, None, '클레임 CL-40 A, 회원 C-270 A, BT-40 A'),
+ ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 사고 ↔ 보상 클레임 짝 등)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 배송 DC-195 A, BT-37 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
-PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'ADM_RETENTION_PURGE', 'ADM_RETIRED_PII_PURGE', 'NTF_PURGE', 'SYS_RETENTION_PURGE']  # BT-25 A, BT-32 A
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'ADM_RETENTION_PURGE', 'ADM_RETIRED_PII_PURGE', 'NTF_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE']  # BT-25 A, BT-32 A, BT-40 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
+# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개
+JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'CLM_PII_PURGE', 'CLM_DAILY_CHECK')}
+JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
+assert set(JOB_PHASE) <= {j[0] for j in JOBS}

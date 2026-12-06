@@ -33,7 +33,8 @@ T.append(dict(
   '결정 때 이름은 `GRADE_COUPON_POLICY_ID`(쿠폰 정책 하나)였다 (C-160 A, 35-6 변경).'),
  ('MONTHLY_FREE_RETURN_EXCHANGE_CNT','월 무료 교환·반품 횟수','Monthly Free Return and Exchange Count','INT','Y','0','CK (>= 0)',
   '배송비 없이 교환·반품할 수 있는 달력 월 기준 횟수. 0이면 없음, NULL이면 무제한이다(CHECK는 NULL을 통과시킴). '
-  '사용 횟수 집계와 한도 검사는 클레임 도메인 (C-161 A).'),
+  '사용 횟수 집계와 한도 검사는 클레임 도메인 (C-161 A). '
+  '신청 당시 등급 기준, 고객 귀책 단순 변심·사이즈만, 철회·거절이면 되돌림, 신청 회원 행 잠금 뒤 셈 (클레임 CL-34 A·CL-37 A, C-269 A).'),
  yn('EARLY_ACCESS_YN','신상품 선구매·응모 우선 여부','New Product Early Access Flag','N','Y면 신상품 선구매와 한정판 응모 우선권을 준다. 적용 규칙은 상품·프로모션 도메인 (C-162 A).'),
  yn('USE_YN','등급 사용 여부','Grade In-Use Flag','Y','N이면 새 산정에 쓰지 않는다. 삭제와 따로 관리 (선행 결정 4).'),
  ('GRADE_DESC','등급 기준·혜택 설명','Grade Criteria and Benefit Description','VARCHAR(334)','Y','','','관리자용 설명과 고객 안내 문구.'),

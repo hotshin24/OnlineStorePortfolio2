@@ -8,15 +8,15 @@ import os, re, sys, html, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어, 12-06 결정 번호)
     'adm': ('관리자', '관리자 도메인', 'AD', {'AD-23'} | {f'AD-{n}' for n in range(24, 30)}),
-    'bat': ('배치', '배치 도메인', 'BT', {f'BT-{n}' for n in range(25, 37)}),
-    'ntf': ('알림', '알림 도메인', 'NT', {f'NT-{n}' for n in range(29, 38)}),
+    'bat': ('배치', '배치 도메인', 'BT', {f'BT-{n}' for n in range(25, 42)}),
+    'ntf': ('알림', '알림 도메인', 'NT', {f'NT-{n}' for n in range(29, 41)}),
     'common': ('공통코드', '공통코드 (CMM)', 'CM', set()),
     'wms': ('창고', '창고 도메인', 'WC', set()),
     'clm': ('클레임', '클레임 도메인', 'CL', {f'CL-{n}' for n in range(1, 43)}),  # 모두 12-06
     'prm': ('프로모션', '프로모션 도메인', 'PM', {f'PM-{n}' for n in range(1, 50)}),  # 모두 12-06 (clm과 같은 구조)
 }
 # 12-06 결정 묶음의 질문 목록이 있는 결정 (알림 법률 검토 NT-29, 별표 6 대조 NT-37, 관리자 법률 검토 AD-24, 배치 법률 검토 BT-25, 배치 넘김 작업 BT-32)
-LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}, **{f'BT-{n}': 'BT-25' for n in range(25, 30)}, 'BT-30': 'BT-30', 'BT-31': 'BT-30', **{f'BT-{n}': 'BT-32' for n in range(32, 37)}}
+LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}, **{f'BT-{n}': 'BT-25' for n in range(25, 30)}, 'BT-30': 'BT-30', 'BT-31': 'BT-30', **{f'BT-{n}': 'BT-32' for n in range(32, 37)}, **{f'BT-{n}': 'BT-37' for n in range(37, 42)}, **{f'NT-{n}': 'NT-38' for n in range(38, 41)}}  # BT-37~·NT-38~ 클레임 넘김 (NT-38 경위가 배치 BT-37을 가리킴)
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += ('\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } '
         '.md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }')

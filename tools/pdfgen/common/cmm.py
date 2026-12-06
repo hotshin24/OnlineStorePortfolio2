@@ -57,6 +57,8 @@ ALL = (list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.v
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: WMS 블록 값 자리(102300) 다음. 값이 36개라 20 단위 블록 2개(102301~102340)를 받는다.
 CMM_FIRST_G, CMM_FIRST_C = 1541, 102301
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < CMM_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < CMM_FIRST_C)
 CMM_LAST_C = 102340
 g, c = CMM_FIRST_G, CMM_FIRST_C
 G0, C0 = g, c

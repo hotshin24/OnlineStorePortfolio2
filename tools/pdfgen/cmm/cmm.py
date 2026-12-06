@@ -186,7 +186,7 @@ add('PII_RETENTION_REASON','개인정보 보유 사유','Personal Information Re
      ('ADMIN_ACTION_LOG','관리자 작업 로그','Administrator Action Log','',['36','기록일']),('DATA_CHANGE_LOG','데이터 변경 이력','Data Change Log','',['36','기록일']),
      ('EXTERNAL_INTERFACE_LOG','외부 연동 로그','External Interface Log','본인인증 로그 포함',['12','기록일']),('SEARCH_LOG','검색어 원본 로그','Search Keyword Log','',['12','기록일']),
      ('LEGAL_GUARDIAN_CONSENT','법정대리인 동의 증빙','Legal Guardian Consent Proof','이름·요청 IP는 기산일에 NULL, CI 해시·관계·일시·안내문 버전만 보관 (C-89, C-93). 파기 예정일은 기산일 + 60개월과 성년 도달일 + 36개월(민법 146조 취소권 행사 기간) 중 늦은 날이다. 탈퇴로 끝나면 생년월일이 지워지기 전에 탈퇴 확정 때 계산해 채운다 (C-96)',['60','성년 도달일 또는 탈퇴 확정일']),
-     ('REFUND_ACCOUNT_SNAPSHOT','클레임 환불 계좌 마스킹 값','Refund Account Masked Snapshot','',['60','환불 완료일']),
+     ('REFUND_ACCOUNT_SNAPSHOT','클레임 환불 계좌 마스킹 값','Refund Account Masked Snapshot','클레임 정산 상세의 계좌 마스킹 값·예금주. 기산은 클레임 완료일(C-270 A, 클레임 CL-40 A). 계좌번호 암호문은 환불 완료 즉시 NULL',['60','클레임 완료일']),
      ('UNREFUNDED_DEPOSIT_CONTACT','미반환 예치금 반환 연락처','Unrefunded Deposit Contact','반환이 끝나면 즉시 파기 (법률 L2-4)',['0','반환 완료일'])],'선행 7, 28-2, 28-8~28-16, 26-3, 43-4, 법률 L2-4. 도메인마다 추가')
 add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치·애플리케이션 판단 로직 (컬럼 없음)','N',['기준값','단위'],
     [('DORMANT_AFTER_NO_LOGIN','휴면 전환 기준','Dormant After No Login','',['12','개월']),('DORMANT_ADVANCE_NOTICE','휴면 사전 안내','Dormant Advance Notice','휴면 전환은 안내 + 이 기간이 지난 뒤. `MBR_MEMBER` 휴면 CHECK에 30일을 같은 값으로 적었으므로 30일보다 줄이면 CHECK도 함께 고친다 (C-148 B, 재확인 A)',['30','일 전']),

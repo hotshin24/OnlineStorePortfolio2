@@ -60,6 +60,8 @@ ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.va
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 공통코드 정책 값 자리(102460) 다음 20 단위 블록 3개(값 102461~102520, 정책 그룹 값 포함). 다른 도메인이 코드를 더하면 이 블록 뒤에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 ADM_FIRST_G, ADM_FIRST_C = 1561, 102461
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < ADM_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < ADM_FIRST_C)
 # 2026-12-06 법률 검토(AD-24 A, AD-25 A)로 더한 값 1개·정책값 3개는 첫 블록 값 자리(102520)가 모자라 알림·시스템 늦은 블록(~102820) 다음 늦은 블록(102821~102840)에서 받는다. 기존 번호는 그대로다.
 ADM_LATE_VALS = [('PERMISSION_CHANGE_REASON_CD', 'PERIODIC_REVIEW')]
 ADM_LATE_POLICY = ['PASSWORD_MIN_LENGTH', 'PASSWORD_MIN_CHAR_TYPES', 'PERMISSION_REVIEW_CYCLE']

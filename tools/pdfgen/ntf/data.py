@@ -306,9 +306,27 @@ TYPES = [
   '`MBR_CONSENT.NOTICE_SENT_AT` (통지 항목 `PRIVACY_USAGE_NOTICE` 행)', '`MBR_PRIVACY_USAGE_NOTICE:{회원 ID}:{통지 연도 YYYY}`', '개인정보 보호법 20조의2, 시행령 15조의3, NT-30 A'),
  ('SYS_PII_BREACH_NOTICE', '개인정보 유출 통지', 'Personal Information Breach Notice', '1차', 'N', (_AT, _L, _E), '', 2, 'INT', '회원·비회원 주문자', '', '',
   '`SYS_PII_BREACH_NOTICE:{사고 번호}:{회원 ID 또는 주문 ID}`', '개인정보 보호법 34조, 시행령 39조(72시간), NT-31 A'),
+ # 2026-12-06 클레임 넘김으로 더함 (NT-38 A~NT-40 A, 모두 2차). CODE_ID가 밀리지 않게 끝에 두고 ntf/cmm.py LATE_VALS2(103141~)로 번호를 받는다.
+ ('CLM_RECEIVED', '클레임 접수 안내', 'Claim Received Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
+  '`CLM_RECEIVED:{클레임 ID}`', '클레임 CL-11 A, NT-38 A, NT-39 A'),
+ ('CLM_APPROVED', '클레임 승인 안내', 'Claim Approved Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
+  '`CLM_APPROVED:{클레임 ID}`', '클레임 CL-11 A·CL-25 A, NT-38 A, NT-39 A'),
+ ('CLM_REJECTED', '클레임 거절 안내', 'Claim Rejected Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
+  '`CLM_REJECTED:{클레임 ID}`', '클레임 CL-9 A, NT-38 A, NT-39 A'),
+ ('CLM_WITHDRAWN', '클레임 철회 안내 (자동 철회·관리자 처리, 고객 철회 제외)', 'Claim Withdrawn Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
+  '`CLM_WITHDRAWN:{클레임 ID}`', '클레임 CL-9 A, 배치 BT-38 A, NT-38 A, NT-39 A'),
+ ('CLM_COMPLETED', '클레임 완료 안내', 'Claim Completed Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
+  '`CLM_COMPLETED:{클레임 ID}`', '클레임 CL-11 A, NT-38 A, NT-39 A'),
+ ('CLM_REPAIR_COMPLETED', '수선 완료 알림', 'Repair Completed Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
+  '`CLM_REPAIR_COMPLETED:{클레임 ID}`', '클레임 CL-30 A, NT-38 A, NT-39 A'),
+ ('CLM_DEADLINE_ALERT', '클레임 기한 감시 관리자 알림', 'Claim Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (담당 관리자, 없으면 클레임 권한 관리자)', '', '',
+  '`CLM_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '클레임 CL-11 A·CL-23 A, 배치 BT-39 A, NT-17 A, NT-40 A'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
+# 2026-12-06 클레임 넘김으로 끝에 더한 알림 종류와 업무 참조 유형 (NT-38 A~NT-40 A). 알림 값 블록(102800까지)이 차서 프로모션 블록(103140까지) 다음 블록 103141~103160에서 받는다
+LATE_TYPES2 = ['CLM_RECEIVED', 'CLM_APPROVED', 'CLM_REJECTED', 'CLM_WITHDRAWN', 'CLM_COMPLETED', 'CLM_REPAIR_COMPLETED', 'CLM_DEADLINE_ALERT']
+LATE_REF_TYPES2 = ['CLM_CLAIM']
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'
@@ -321,7 +339,7 @@ NO_FALLBACK = {'SYS_VERIFICATION_CODE'}
 def channel_label(x, names=None):
     ch = [names[c] if names else c for c in x[5]]
     return (', '.join(ch) + ' (대체 없음, 인증번호 행의 전달 채널 하나)') if x[0] in NO_FALLBACK else ' → '.join(ch)
-for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR'), x[0]
+for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR', 'CLM'), x[0]
 
 def _tdesc(x):
     retain = retain_label(x[8])
@@ -367,7 +385,7 @@ CODES = {
    ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, t, t, '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
-    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'BAT_JOB', 'NTF_SEND', 'SYS_VERIFICATION_CODE']]),
+    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'BAT_JOB', 'NTF_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM']]),
  'TEMPLATE_APPROVAL_STATUS_CD': vals(
    ('DRAFT', '작성 중', 'Draft', '문구 작성 중. 발송에 쓸 수 없음'),
    ('IN_REVIEW', '검수 중', 'In Review', '카카오 검수 또는 내부 승인 대기'),
@@ -376,7 +394,7 @@ CODES = {
 }
 # 값 차수: 2차 알림 종류, 2차 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
 CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): '2차' for x in TYPES if x[3] == '2차'}
-CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM']})
+CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM']})
 CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
 
 # 알림 정책값 (공통코드 정책 그룹 `NOTIFICATION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).

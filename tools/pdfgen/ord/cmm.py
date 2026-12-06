@@ -43,6 +43,8 @@ MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].val
 # 주문 블록 시작 번호는 고정한다 (2026-12-05: 상품 브랜드 그룹이 그룹 1301~1302·값 101481~101487을 먼저 받아, 그 다음 블록으로 다시 매김. 배송 dlv/cmm.py의 DLV_FIRST_G·C와 같은 방식).
 # 처음 계산값(회원·상품·배송 최대 번호 다음 블록)과 같다. 다른 도메인이 코드를 더하면 이 블록 뒤 빈 블록에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 ORD_FIRST_G, ORD_FIRST_C = 1321, 101501
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < ORD_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < ORD_FIRST_C)
 g, c = ORD_FIRST_G, ORD_FIRST_C
 G0, C0 = g, c
 GROUPS, COLMAP = {}, {}

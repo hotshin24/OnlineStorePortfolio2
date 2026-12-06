@@ -1,4 +1,4 @@
-# 시스템(SYS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-49, SY-33~SY-49는 2026-12-06).
+# 시스템(SYS) 도메인 공통코드 (CMM_CODE) PDF용 HTML과 code_ids_sys.json을 만든다 (2026-12-05 시스템 컬럼 검토 SY-1~SY-51, SY-33~SY-51은 2026-12-06).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품> <배송> <주문> <결제> <재고> <WMS> <공통 code_ids_cmm.json> <관리자 code_ids_adm.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_sys.json을 쓴다. sys/render.py가 같은 폴더의 code_ids_sys.json을 읽는다.
 # 번호는 관리자 블록(그룹 1561~1580, 값 102461~102520) 다음 블록에서 받고 시작 번호를 고정한다(SY-26 A, 반영 때 다시 고른 A: 값 102521~).
@@ -56,6 +56,8 @@ ALL = [v for o in OTHERS for v in o.values()] + EXTRA
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 관리자 값 자리(102520) 다음. 값 자리는 102680까지(20 단위 블록 8개).
 SYS_FIRST_G, SYS_FIRST_C = 1581, 102521
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < SYS_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < SYS_FIRST_C)
 SYS_LAST_C = 102680
 g, c = SYS_FIRST_G, SYS_FIRST_C
 G0, C0 = g, c
@@ -118,7 +120,7 @@ CONFIRM = [
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
 body = ('<h1>공통코드 (CMM_CODE) — 시스템 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-49 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-51 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'

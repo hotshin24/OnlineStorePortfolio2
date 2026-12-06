@@ -1,5 +1,5 @@
 # 시스템(SYS) 도메인 테이블·컬럼 정의 (제안, 확정 전). 13개 테이블: 1차 10개, 2차 3개 (SY-25 A, SY-27 A).
-# 근거: 시스템 컬럼 검토 SY-1~SY-49 (SY-46~SY-49는 2026-12-06 배치·알림 넘김 남은 것, 2026-12-05, SY-29~SY-32는 법률 검토, SY-33~SY-35는 2026-12-06 관리자 화면 질문, SY-36~SY-40은 2026-12-06 확인 사항, SY-41~SY-45는 2026-12-06 관리자·배치·알림 법률 검토 넘김), 선행 4·5·6·7·8·9·10·12·13, 회원 26·27·28·31, MY-7 A. 테이블 이름은 후보다.
+# 근거: 시스템 컬럼 검토 SY-1~SY-51 (SY-46~SY-49는 2026-12-06 배치·알림 넘김 남은 것, 2026-12-05, SY-29~SY-32는 법률 검토, SY-33~SY-35는 2026-12-06 관리자 화면 질문, SY-36~SY-40은 2026-12-06 확인 사항, SY-41~SY-45는 2026-12-06 관리자·배치·알림 법률 검토 넘김), 선행 4·5·6·7·8·9·10·12·13, 회원 26·27·28·31, MY-7 A. 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -563,7 +563,8 @@ CODES = {
                               ('PAYMENT_NO', '결제번호', 'Payment Number', '결제 2-8 B'), ('PAYMENT_CANCEL_NO', '취소번호', 'Payment Cancellation Number', '결제 5-9 A'),
                               ('WAREHOUSE_CD', '창고 코드', 'Warehouse Code', 'WMS WC-1 A'), ('ADMIN_ROLE_CD', '관리자 역할 코드', 'Administrator Role Code', '관리자 역할 논리 삭제 (관리자 도메인)'),
                               ('EXTERNAL_VENDOR_CD', '외부 업체 코드', 'External Vendor Code', 'SY-20 A (물리 삭제 때)'),
-                              ('BATCH_JOB_CD', '배치 작업 코드', 'Batch Job Code', '배치 BT-9 A, SY-46 A (작업 행 물리 삭제 때)')),
+                              ('BATCH_JOB_CD', '배치 작업 코드', 'Batch Job Code', '배치 BT-9 A, SY-46 A (작업 행 물리 삭제 때)'),
+                              ('CLAIM_NO', '클레임 번호', 'Claim Number', '클레임 CL-3 A, 배치 BT-41 A, SY-50 A (주문 10년 삭제 때, 2차)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -578,7 +579,8 @@ CODES = {
  'VENDOR_TYPE_CD': vals(('PG', '전자지급결제대행', 'Payment Gateway', ''), ('EASY_PAY', '간편결제', 'Easy Pay', ''), ('IDENTITY_VERIFICATION', '본인인증', 'Identity Verification', ''),
                         ('COURIER', '택배', 'Courier', ''), ('NOTIFICATION', '알림 발송', 'Notification', '알림톡·문자·이메일·앱 푸시 (선행 13)'),
                         ('AD_PLATFORM', '광고 플랫폼', 'Advertising Platform', '회원 38-10'), ('TAX_DOCUMENT_AGENCY', '현금영수증·세금계산서 대행', 'Tax Document Agency', ''),
-                        ('CAPTCHA', '자동 입력 방지', 'CAPTCHA', '주문 OC-185 A (반영 때 더함)'), ('OTHER', '기타', 'Other', '')),
+                        ('CAPTCHA', '자동 입력 방지', 'CAPTCHA', '주문 OC-185 A (반영 때 더함)'), ('OTHER', '기타', 'Other', ''),
+                        ('REPAIR_SHOP', '외부 수선 업체', 'External Repair Shop', '클레임 수선처 외부 업체 FK가 가리키는 행 (클레임 CL-30 A, SY-51 A, 2차)')),
  'HOLIDAY_TYPE_CD': vals(('WEEKEND', '주말', 'Weekend', ''), ('PUBLIC_HOLIDAY', '공휴일', 'Public Holiday', ''), ('SUBSTITUTE_HOLIDAY', '대체 공휴일', 'Substitute Holiday', ''),
                          ('TEMPORARY_HOLIDAY', '임시 공휴일', 'Temporary Holiday', '관리자 화면에서 고침'), ('COMPANY_HOLIDAY', '회사 휴무', 'Company Holiday', '법정 영업일은 Y, 출고 작업일만 N'),
                          ('CARRIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
@@ -650,13 +652,15 @@ LATE_VALS = [('ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS
 # 뺀 값 (SY-39 B): 번호를 다시 쓰지 않도록 sys/cmm.py가 그 그룹 값 뒤에서 번호만 건너뛴다. 그룹 키 → 뺀 값 (그룹의 마지막 값이었던 것만)
 RETIRED_VALS = {'PII_ACCESS_FAILURE_REASON': ['IP_NOT_ALLOWED']}
 # 늦은 블록에 더한 값 (2026-12-06 SY-41 A, SY-42 A, SY-44 A, 번호 위치 SY-45 A): 시스템 값 자리가 차서 sys/cmm.py가 늦은 블록(102801~102820)의 데이터 변경 대상 다음에서 이 순서로 번호를 준다
-LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE'), ('RESERVED_KEY_TYPE', 'BATCH_JOB_CD')]  # 마지막은 SY-46 A
+LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE'), ('RESERVED_KEY_TYPE', 'BATCH_JOB_CD'),
+              ('RESERVED_KEY_TYPE', 'CLAIM_NO'), ('VENDOR_TYPE', 'REPAIR_SHOP')]  # BATCH_JOB_CD는 SY-46 A, 끝 2개는 SY-50 A·SY-51 A (102813·102814)
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
                             'SYS_PII_ARCHIVE', 'SYS_RESERVED_KEY', 'SYS_VERIFICATION_CODE', 'SYS_EXTERNAL_VENDOR', 'SYS_BUSINESS_CALENDAR')}
 PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
+CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()

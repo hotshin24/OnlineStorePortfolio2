@@ -68,6 +68,8 @@ ALL = (list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.v
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 알림 그룹(1641~1660) 다음, 관리자 늦은 블록 값 자리(102840) 다음.
 CLM_FIRST_G, CLM_FIRST_C = 1661, 102841
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < CLM_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < CLM_FIRST_C)
 CLM_LAST_G, CLM_LAST_C = 1680, 102980
 g, c = CLM_FIRST_G, CLM_FIRST_C
 G0, C0 = g, c

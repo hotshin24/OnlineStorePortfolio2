@@ -56,6 +56,8 @@ ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.va
 MG = max(v['gid'] for v in ALL); MC = max(x for v in ALL for x in v['codes'].values())
 # 시작 번호 고정: 재고 블록 값 자리(102280) 다음 20 단위 블록. 다른 도메인이 코드를 더하면 이 블록 뒤에서 받아야 하고, 겹치면 아래 assert로 멈춘다.
 WMS_FIRST_G, WMS_FIRST_C = 1521, 102281
+# 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
+MG = max(v['gid'] for v in ALL if v['gid'] < WMS_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < WMS_FIRST_C)
 WMS_LATE_VALS = []
 WMS_LATE_LAST_C = 102300
 g, c = WMS_FIRST_G, WMS_FIRST_C
