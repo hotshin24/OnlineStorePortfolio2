@@ -55,6 +55,8 @@ ROWS = {
     ('ORD_ORDER', 'ix', '4cf6be40e4'): [('UK', 'UK_ORD_ORDER_ORDER_NO', 'ORDER_NO')],
     # IX IX_ORD_ORDER_HOLD_RELEASED_ADMIN_ID (FK, OC-306 A)
     ('ORD_ORDER', 'ix', '099e3b6124'): [('IX', 'IX_ORD_ORDER_HOLD_RELEASED_ADMIN_ID', 'HOLD_RELEASED_ADMIN_ID')],
+    # IX IX_ORD_ORDER_DELIVERY_FEE_MEMBER_COUPON_ID (FK, OC-343 A)
+    ('ORD_ORDER', 'ix', '6210c63b53'): [('IX', 'IX_ORD_ORDER_DELIVERY_FEE_MEMBER_COUPON_ID', 'DELIVERY_FEE_MEMBER_COUPON_ID')],
     # 테이블 간 조건 (OC-267 A): 회원 주문 상세 ORDER_GRADE_FREE_SHIPPING_YN = Y이고 배송비 할인이 있으면 사유는 GRADE_BENEFIT, 사유가 GRADE_BENEFIT이면 그 값이
     #  Y (애플리케이션 검사 + 매일 검증 배치)
     ('ORD_ORDER', 'ix', 'b5e8062cb3'): [('APP', '회원 주문 상세 ORDER_GRADE_FREE_SHIPPING_YN = Y이고 배송비 할인이 있으면 사유는 GRADE_BENEFIT, 사유가 GRADE_BENEFIT이면 그 값이 Y (OC-267 A)'),

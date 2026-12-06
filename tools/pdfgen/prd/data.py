@@ -371,9 +371,9 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
  ('가격', [
   ('LIST_PRICE_AMT','현재 정가 캐시 (원화)','Current List Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','기획·생산 단계와 판매 등록 작업 중에는 NULL일 수 있다. 최초 승인되었으면 필수 (테이블 CHECK, 컬럼 검토 PC-75 A). 최초 가격 행(`INITIAL`)은 판매 등록 때 처음 쓴다. 기획·생산 단계의 잠정 가격을 원장에 남기지 않기 위해서다 (컬럼 검토 PC-59 A, 문구 PC-82 A). 원천은 `PRD_PRICE_HIST`. 정가 변경도 이력 행으로 예약하고, 반영 때 스케줄러가 같은 트랜잭션에서 판매가 캐시와 함께 갱신한다 (PC-77 A) (상품 결정 8 B, 컬럼 검토 PC-32 A). 10원 단위 (PC-39 A).'),
   ('CURRENT_SALE_PRICE_AMT','현재 판매가 캐시 (원화)','Current Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','스타일 전체 판매가 행(`CURRENT_PRICE_HIST_ID`)의 판매가. 그 행과 금액이 항상 일치해 캐시를 검증할 수 있다. 예약 시각에 스케줄러가 갱신 (상품 결정 32 B). 컬러 특가는 들어가지 않는다. 목록 표시용 최저가는 `LOWEST_SALE_PRICE_AMT`, 컬러마다 실제 판매가는 `PRD_STYLE_COLOR.CURRENT_SALE_PRICE_AMT` (컬럼 검토 PC-76 A, PC-65 A의 “컬러 중 최저가”에서 변경).'),
-  ('CURRENT_DISCOUNT_RT','현재 정가 대비 할인율 캐시 (%)','Current Discount Rate Cache','INT','Y','','CK (0~99)','최초 승인 전에는 NULL일 수 있다 (PC-75 A). 스타일 전체 판매가 기준 (PC-76 A). (1 − 현재 판매가 ÷ 현재 정가) × 100, 소수점 이하 내림 [제안: 반올림 규칙]. 가격 캐시를 갱신할 때 함께 계산한다 (컬럼 검토 PC-34 B). 표시용 값이라 한도 검사에는 쓰지 않는다 (PC-81 A).'),
-  ('LOWEST_SALE_PRICE_AMT','최저 판매가 캐시 (원화)','Lowest Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','컬러별 현재 판매가(`PRD_STYLE_COLOR.CURRENT_SALE_PRICE_AMT`) 중 가장 낮은 값. 컬러 판매가 행이 없으면 스타일 현재 판매가와 같다. 컬러 판매가가 스타일 전체 판매가보다 높을 수 있어 현재 판매가보다 클 수도 있다 (PC-80 A). 목록의 “39,000원~” 표시, 가격 정렬, 가격 필터용. 컬러 캐시를 갱신할 때 함께 갱신 (컬럼 검토 PC-76 A).'),
-  ('LOWEST_PRICE_DISCOUNT_RT','최저가 기준 할인율 캐시 (%)','Lowest Price Discount Rate Cache','INT','Y','','CK (0~99)','(1 − 최저 판매가 ÷ 현재 정가) × 100. 목록의 “최대 N%” 표시용. 계산 규칙은 `CURRENT_DISCOUNT_RT`와 같다. 최대 허용 할인율 한도(`MAX_DISCOUNT_RT`)와는 다른 값이다 (PC-76 A).'),
+  ('CURRENT_DISCOUNT_RT','현재 정가 대비 할인율 캐시 (%)','Current Discount Rate Cache','INT','Y','','CK (0~99)','최초 승인 전에는 NULL일 수 있다 (PC-75 A). 스타일 전체 판매가 기준 (PC-76 A). (1 − 현재 판매가 ÷ 현재 정가) × 100, 소수점 이하 내림 [제안: 반올림 규칙]. 가격 캐시를 갱신할 때 함께 계산한다 (컬럼 검토 PC-34 B). 표시용 값이라 한도 검사에는 쓰지 않는다 (PC-81 A). 고객 화면의 줄 그은 가격·할인율은 이 값이 아니라 컬러 비교 기준가(`PRD_STYLE_COLOR.COMPARE_BASE_PRICE_AMT`) 대비로 보인다 (부당한 표시·광고 고시 3-나(1), PC-320 A). 이 값은 정가 대비 관리용이다.'),
+  ('LOWEST_SALE_PRICE_AMT','최저 판매가 캐시 (원화)','Lowest Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','컬러별 현재 판매가(`PRD_STYLE_COLOR.CURRENT_SALE_PRICE_AMT`) 중 가장 낮은 값. 컬러 판매가 행이 없으면 스타일 현재 판매가와 같다. 컬러 판매가가 스타일 전체 판매가보다 높을 수 있어 현재 판매가보다 클 수도 있다 (PC-80 A). 목록의 “39,000원~” 표시, 가격 정렬, 가격 필터용. 컬러 캐시를 갱신할 때 함께 갱신 (컬럼 검토 PC-76 A). 2차부터 컬러에 즉시 할인가(`PRD_STYLE_COLOR.PROMOTION_SALE_PRICE_AMT`)가 있으면 그 값으로 센다 (PC-321 A).'),
+  ('LOWEST_PRICE_DISCOUNT_RT','최저가 기준 할인율 캐시 (%)','Lowest Price Discount Rate Cache','INT','Y','','CK (0~99)','목록의 “최대 N%” 표시용. 컬러마다 (1 − 컬러 표시 가격 ÷ 컬러 비교 기준가 `COMPARE_BASE_PRICE_AMT`) × 100(소수점 이하 내림)을 구해 가장 큰 값. 컬러 표시 가격은 즉시 할인가가 있으면 그 값(2차), 없으면 컬러 현재 판매가. 비교 기준가가 없거나 표시 가격 이하인 컬러는 0으로 센다. 정가 대비로 셈하던 것을 바꿨다 (부당한 표시·광고 고시 3-나(1), PC-320 A). 최대 허용 할인율 한도(`MAX_DISCOUNT_RT`)와는 다른 값이다 (PC-76 A).'),
   ('CURRENT_PRICE_HIST_ID','현재 적용 가격 이력 식별 번호','Current Applied Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 판매가 행(`STYLE_COLOR_ID` NULL) 중 현재 적용 행. 컬러별 판매가 행은 `PRD_STYLE_COLOR.CURRENT_PRICE_HIST_ID`가 가리킨다 (PC-65 A). 현재 판매가 캐시가 어느 판매가 행에서 왔는지 (정가 캐시는 가장 최근 반영된 정가 행으로 검증, PC-60 재확인 A). 예약 배치 실패·중복 실행 때 캐시 검증 근거. 출시 전 취소면 그 행에 실제 종료 일시가 채워져도 마지막 반영 행을 그대로 가리킨다 (PC-78 A, PC-82 A). 주문 스냅샷에 남길지는 주문 도메인에서 정한다. 스타일과 이력이 서로 참조해 DDL에서 이 FK는 두 테이블을 만든 뒤 추가한다 (PC-33 A). '
     '복합 FK `FK_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID` (`CURRENT_PRICE_HIST_ID`, `STYLE_ID`) → 가격 이력 UK (`PRICE_HIST_ID`, `STYLE_ID`)로 다른 스타일의 가격 행을 막는다. NULL이면 MySQL이 복합 FK를 검사하지 않는다. '
     '캐시를 바꿀 때 근거 행이 이 스타일의 스타일 전체 판매가 행인지, 반영됐는지, 금액이 캐시와 같은지 함께 대조하고 매일 검증 배치가 다시 본다 (PC-266 A).'),
@@ -574,6 +574,18 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
   ('NEXT_PRICE_APPLY_START_AT','컬러 다음 예약 적용 시작 일시 캐시','Color Next Reserved Price Apply Start At Cache',TS,'Y','','','예약이 없으면 NULL. 다음 예약 판매가와 함께 NULL이거나 함께 값이 있다 (CHECK, PC-133 A).'),
   ('PRICE_CACHE_UPDATED_AT','컬러 가격 캐시 갱신 일시','Color Price Cache Updated At',TS,'Y','','','현재 판매가·현재 적용 이력·다음 예약 캐시를 마지막으로 갱신한 트랜잭션의 시각. 적용 시작이나 종료 시각이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (스타일 PC-82 A와 같음, PC-133 A). '
    '예: 네이비 특가가 12-08 00:00에 끝나야 하는데 09:00에도 39,000원이 보이면 이 값이 12-07 이전이라 잡힌다.'),
+  ('COMPARE_BASE_PRICE_AMT','표시 비교 기준가 캐시 (원화)','Display Comparison Base Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','고객 화면에 줄 그어 보이는 비교 가격. 이 컬러의 지금 표시 가격(현재 판매가 행, 2차부터는 즉시 할인이 걸려 있으면 그 정책)이 적용되기 시작한 시각 전 20일 동안 이 컬러에 적용된 판매가 중 최저가를 가격 이력(컬러 행과 스타일 전체 행)에서 계산한다. '
+   '판매가 행을 반영할 때 가격 캐시와 같은 트랜잭션에서 계산하고(2차부터는 즉시 할인 캐시를 바꿀 때도), 표시 가격이 이 값보다 낮을 때만 줄 그은 가격과 할인율(1 − 표시 가격 ÷ 이 값)을 보인다. '
+   '부당한 표시·광고 고시 3-나(1) 종전거래가격(최근 20일, 그사이 바뀌었으면 최저가)·3-라(4)(10) 비교 기준과 시점 명시 (PC-320 A). 판매 이력이 20일보다 짧으면 판매한 기간의 최저가, 이전 판매가 없으면(최초 가격) NULL. 특가가 끝나 가격이 오른 경우도 다시 계산해 그 특가가 비교 기준가가 되므로 할인 표시가 나오지 않는다. '
+   '예: 니트 정가 159,000원, 12-07~12-14 특가 109,000원, 12-15부터 129,000원, 12-20 2차 마크다운 99,000원이면 이 값은 109,000원(9%)이고 정가 대비 37%로 보이지 않는다.'),
+  ('COMPARE_BASE_FROM_AT','표시 비교 기간 시작 일시 캐시','Display Comparison Period From At Cache',TS,'Y','','','비교 기준가를 구한 20일 기간의 시작(지금 할인 시작 − 20일). 화면에 "○월 ○일 이전 20일 최저가 대비"로 기간 끝(이 값 + 20일)을 보인다(고시 3-라(10)). 비교 기준가와 함께 NULL이거나 함께 값이 있다 (CHECK, PC-320 A). 예: 2026-11-30 00:00.'),
+ ]),
+ ('즉시 할인 표시 캐시', [
+  ('PROMOTION_SALE_PRICE_AMT','즉시 할인가 캐시 (원화)','Instant Promotion Sale Price Cache Amount (KRW)',AMT,'Y','','CK (> 0, 10원 단위)','프로모션 즉시 할인(조건 없는 할인, 유형 `INSTANT_DISCOUNT`)이 걸린 이 컬러의 표시 가격. 쿠폰·회원 조건 할인은 넣지 않는다 (프로모션 PM-23 B). 걸린 즉시 할인이 없으면 NULL. '
+   '정책 시작·종료·대상 변경과 판매가 반영 때 스케줄러가 갱신하고, 조회식은 적용 종료 일시가 지났으면 이 값을 무시한다 (프로모션 PM-44 A). 현재 판매가보다 낮다 (CHECK). 주문 금액은 서버가 정책으로 다시 계산한다. 예: 코트 블랙 359,000원 → 287,200원 (PC-321 A).'),
+  fk('PROMOTION_POLICY_ID','즉시 할인 적용 정책 식별 번호','Applied Instant Promotion Policy Identifier','PRM_DISCOUNT_POLICY',null='Y',extra='IX',desc='즉시 할인가의 근거 정책. 즉시 할인가와 함께 NULL이거나 함께 값이 있다 (CHECK). 겹치면 프로모션 판정 순서(배분 할인 금액 큰 것 → 종료 이른 것 → 번호 작은 것, 프로모션 PM-21 A)로 고른 하나. 부모가 2차라 FK 제약은 2차 (1차-6 A, PC-321 A).'),
+  ('PROMOTION_APPLY_END_AT','즉시 할인 적용 종료 일시 캐시','Instant Promotion Apply End At Cache',TS,'Y','','','적용 정책의 종료 일시. 상품 조회식이 지금 시각과 비교해 지났으면 즉시 할인가를 무시하고 현재 판매가를 보인다. 종료 시각에 스케줄러가 즉시 할인 캐시를 비우고 비교 기준가를 다시 계산한다 (부당한 표시·광고 고시 3-라(8), 프로모션 PM-44 A, PC-321 A).'),
+  ('PROMOTION_CACHE_UPDATED_AT','즉시 할인 캐시 갱신 일시','Instant Promotion Cache Updated At',TS,'Y','','','즉시 할인 캐시를 마지막으로 바꾼 트랜잭션의 시각. 정책 시작·종료 시각이 지났는데 이 값이 그보다 이르면 반영 지연으로 감시한다 (PC-321 A).'),
  ]),
  ('모델 착용 정보', [
   ('FITTING_MODEL_HEIGHT_CM_VAL','착용 모델 키 (cm)','Fitting Model Height in Centimeters','INT','Y','','CK (100~230)','모델 개인은 식별하지 않는다 (상품 결정 26 B).'),
@@ -597,6 +609,8 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
         '`SHIPMENT_EXPECTED_END_DT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL',
         '`SHIPMENT_SCHEDULE_DISPLAY_START_AT` NOT NULL이면 `SHIPMENT_EXPECTED_DT` NOT NULL (고지 시작은 실제 공개 때 기록하므로 공개 전에는 예정일만 있고 고지 시작이 NULL일 수 있다. 공개됐는데 고지 시작이 빈 행은 매일 검증 배치, PC-300 A로 PC-131 A의 방향을 바꿈)',
         '`CURRENT_SALE_PRICE_AMT`와 `CURRENT_PRICE_HIST_ID`는 함께 NULL이거나 함께 NOT NULL (PC-299 A)',
+        '`COMPARE_BASE_PRICE_AMT`와 `COMPARE_BASE_FROM_AT`는 함께 NULL이거나 함께 NOT NULL (PC-320 A)',
+        '`PROMOTION_SALE_PRICE_AMT`와 `PROMOTION_POLICY_ID`는 함께 NULL이거나 함께 NOT NULL, NOT NULL이면 `CURRENT_SALE_PRICE_AMT IS NOT NULL AND PROMOTION_SALE_PRICE_AMT < CURRENT_SALE_PRICE_AMT` (PC-321 A)',
         '`SALE_START_AT <= SALE_END_AT`, `DISPLAY_START_AT <= DISPLAY_END_AT`, `DISPLAY_START_AT <= SALE_START_AT` (한쪽이 NULL이면 통과, PC-126 A, PC-127 A)',
         '`FIRST_APPROVED_AT` IS NULL이면 `SALE_STATUS_CD = \'READY\'` (PC-135 A)',
         '`SALE_STATUS_CD = \'DISCONTINUED\'` ⇔ `DISCONTINUED_AT` NOT NULL AND `DISCONTINUATION_REASON_CD` NOT NULL, `DISCONTINUATION_REASON_CD <> \'REPLACED\'` (NULL이면 통과, PC-129 A)',
@@ -605,7 +619,8 @@ table(t='PRD_STYLE_COLOR', ko='상품 스타일 컬러', en='Product Style Color
         '스타일 판매 기간·공개 기준과의 비교는 테이블이 달라 애플리케이션이 검사한다 (PC-46 A, PC-126 A)'],
  idx=['UK `UK_PRD_STYLE_COLOR_STYLE_ID_COLOR_ID`', 'IX `IX_PRD_STYLE_COLOR_COLOR_ID` (FK)',
       'UK `UK_PRD_STYLE_COLOR_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) (가격 이력·미디어·표시 내용 이력의 컬러 복합 FK가 가리키는 대상. 다른 스타일의 컬러를 막는다, PC-266 A)',
-      'IX `IX_PRD_STYLE_COLOR_CURRENT_PRICE_HIST_ID_STYLE_ID` (`CURRENT_PRICE_HIST_ID`, `STYLE_ID`) (현재가 복합 FK `FK_PRD_STYLE_COLOR_CURRENT_PRICE_HIST_ID_STYLE_ID`의 인덱스, PC-266 A, PC-272 A)'])
+      'IX `IX_PRD_STYLE_COLOR_CURRENT_PRICE_HIST_ID_STYLE_ID` (`CURRENT_PRICE_HIST_ID`, `STYLE_ID`) (현재가 복합 FK `FK_PRD_STYLE_COLOR_CURRENT_PRICE_HIST_ID_STYLE_ID`의 인덱스, PC-266 A, PC-272 A)',
+      'IX `IX_PRD_STYLE_COLOR_PROMOTION_POLICY_ID` (FK, 제약 2차, PC-321 A)'])
 
 table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Product SKU (Color by Size, Stock Unit)',
  desc='재고 단위. 실제 생산하는 조합만 만든다 (상품 결정 22 B). 사이즈가 없는 상품은 `FREE` (47 A). 판매 상품만 담는다. 사은품·포장재·부자재는 재고·창고(WMS) 도메인에 둔다 (컬럼 검토 M-12 C). '
@@ -825,7 +840,7 @@ table(t='PRD_STYLE_MEDIA_USAGE', ko='스타일 미디어 외부 게시 건 (광�
   ('USAGE_PURPOSE_CD','게시 용도 코드','Usage Purpose Code','VARCHAR(20)','N','','CK (값 목록)','유료 광고, 자사 SNS, 알림·이메일, 외부 매체·보도 (PC-178 A).'),
   ('USAGE_CHANNEL_CD','게시 채널 코드','Usage Channel Code','VARCHAR(20)','N','','CK (값 목록)',''),
   ('PLACEMENT_CD','노출 위치 코드','Placement Code','VARCHAR(20)','N','','CK (값 목록)','피드, 스토리, 릴스, 배너, 검색, 메시지.'),
-  ('CAMPAIGN_NM','캠페인 이름','Campaign Name','VARCHAR(100)','Y','','','예: "26 연말 아우터". 프로모션(`PRM`) 설계 때 캠페인 FK로 바꿀지 검토 (PC-177 A, 정책명세 넘김).'),
+  fk('CAMPAIGN_ID','캠페인 식별 번호','Campaign Identifier','PRM_CAMPAIGN',null='Y',extra='IX',desc='이 게시가 속한 프로모션 캠페인. 캠페인 없는 단발 게시는 NULL. 자유 입력 캠페인 이름(PC-177 A)을 바꿨다 (프로모션 PM-31 B, PC-323 A). 예: 캠페인 1 (26FW 겨울 아우터).'),
  ]),
  ('상태·일정', [
   ('USAGE_STATUS_CD','게시 상태 코드','Usage Status Code','VARCHAR(20)','N',"'PLANNED'",'CK (값 목록)','예정 → 게시 중 → 내림 요청 → 종료, 게시 전 취소 (PC-178 A).'),
@@ -856,7 +871,7 @@ table(t='PRD_STYLE_MEDIA_USAGE', ko='스타일 미디어 외부 게시 건 (광�
         '`TAKEN_DOWN_AT` IS NULL OR (`POSTED_AT` IS NOT NULL AND `TAKEN_DOWN_AT >= POSTED_AT`)'],
  idx=['UK `UK_PRD_STYLE_MEDIA_USAGE_USAGE_CHANNEL_CD_EXT_POST_IDNT` (원래 이름 `UK_PRD_STYLE_MEDIA_USAGE_USAGE_CHANNEL_CD_EXTERNAL_POST_IDENTIFIER`, MY-6 A) (`USAGE_CHANNEL_CD`, `EXTERNAL_POST_IDENTIFIER`) (일반 UK. 게시 전 행은 ID가 NULL이라 MySQL이 UK 비교에서 뺀다, MY-8 A)',
       'IX `IX_PRD_STYLE_MEDIA_USAGE_STYLE_MEDIA_ID` (FK, 파일별 게시 조회)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_USAGE_STATUS_CD_PLANNED_END_AT` (매일 종료 배치)',
-      'IX `IX_PRD_STYLE_MEDIA_USAGE_TAKEN_DOWN_AT` (보존 기한 삭제 배치)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_REGISTERED_BY_ADMIN_ID` (FK)'])
+      'IX `IX_PRD_STYLE_MEDIA_USAGE_TAKEN_DOWN_AT` (보존 기한 삭제 배치)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_REGISTERED_BY_ADMIN_ID` (FK)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_CAMPAIGN_ID` (FK, PC-323 A)'])
 
 # =========================================================== 6. 가격·판매 조건
 table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)', en='Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal)',
@@ -1467,7 +1482,11 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST
                     ('PRD_STYLE', 'CURRENT_PRICE_HIST_ID'), ('PRD_PRICE_HIST', 'PRICE_HIST_ID'), ('PRD_PRICE_HIST', 'STYLE_ID'), ('PRD_PRICE_HIST', 'STYLE_COLOR_ID'),  # 복합 FK·UK2 (PC-266 A)
                     ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_BASIS_JSON'), ('PRD_PRICE_HIST', 'APPLY_END_AT'),
                     ('PRD_PRICE_HIST', 'EXTENDED_SALE_PRICE_HIST_ID'), ('PRD_PRICE_HIST', 'REPLACED_RESTORE_PRICE_HIST_ID'),  # PC-281 A
-                    ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN')}  # 집계 대상 PC-281 A  # PC-275 A 새 컬럼, PC-277 A 복귀 행 철회 시점
+                    ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),
+                    ('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}  # 확정 그룹 가격: 비교 기준가 대비 할인율(PC-320 A)·즉시 할인가 반영(PC-321 A)  # 집계 대상 PC-281 A  # PC-275 A 새 컬럼, PC-277 A 복귀 행 철회 시점
+# 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
+P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}
+P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A']
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CHANGE'),
@@ -1579,6 +1598,7 @@ _P2 = {  # 결정 번호: [(테이블, [컬럼])]
                                 'QUALITY_ASSURANCE_POLICY_URL'])],  # 고객센터 2차
     'PC-316 A': [('PRD_STYLE_MEDIA', ['USAGE_ALLOWED_FROM_AT', 'USAGE_ALLOWED_UNTIL_AT', 'USAGE_RIGHTS_NOTE_CN'])],  # 외부 게시 건 2차
     'PC-317 A': [('PRD_SKU', ['ADVERTISING_FEED_ITEM_NO'])],  # 광고·가격비교 피드 2차
+    'PC-322 A': [('PRD_STYLE_COLOR', ['PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT'])],  # 프로모션 즉시 할인 2차 (PC-321 A)
 }
 PHASE_COL, PHASE_COL_BASIS = {}, {}
 for _d, _tl in _P2.items():
@@ -1586,7 +1606,7 @@ for _d, _tl in _P2.items():
         for _c in _cs:
             assert any(_t == x['t'] and _c in [c[0] for _, cs in x['cols'] for c in cs] for x in T), (_t, _c)
             PHASE_COL[(_t, _c)] = L2; PHASE_COL_BASIS[(_t, _c)] = _d
-assert len(PHASE_COL) == 42  # 16 + 4 + 10 + 3 + 5 + 3 + 1
+assert len(PHASE_COL) == 46  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4
 # 코드 값 차수: 컬럼과 차수가 다른 값만 ((테이블, 컬럼, 값): 차수). 값·CHECK는 컬럼 차수에 만들고 그 값을 쓰기 시작하는 차수를 적는다. 확정 칸은 비운다 (회원 C-147 A, 재고 IC-280 B)
 PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'}  # PC-312 A: 임직원 판별(회원 C-121 A)이 2차, 1차 화면에서 고를 수 없음
 

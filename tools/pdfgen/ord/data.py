@@ -46,12 +46,12 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
  ]),
  ('담은 경로', [
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','어디에서 담았는지. 기획전별 매출과 크리에이터·제휴 수수료 정산처럼 돈이 걸린 계산에 쓴다. 검색·추천 같은 나머지 경로는 `DIRECT`로 두고 외부 분석 도구가 맡는다 (선행 12, OC-34 B, OC-35 A). 같은 SKU를 다른 경로로 다시 담으면 유형과 대상 FK를 마지막 경로로 바꾼다 (OC-44). 주문하면 주문 상품에 복사한다.'),
-  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 테이블의 소속(전시 DSP / 프로모션 PRM)은 그 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-45 C).'),
+  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 전시 도메인 기획전 테이블(후보 `DSP_EXHIBITION`)을 가리킨다. FK는 전시 도메인을 설계할 때 건다 (OC-36 B, OC-45 C는 프로모션 PM-30 A로 닫힘, OC-345 A).'),
   ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. FK는 전시 도메인 테이블이 정해지면 건다 (OC-36 B).'),
   ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).'),
  ]),
  ('쿠폰 선택', [
-  ('SELECTED_MEMBER_COUPON_ID','장바구니에서 고른 회원 쿠폰 식별 번호','Selected Member Coupon Identifier',ID,'Y','','UK, CK (테이블 수준)','상품 행에서 "쿠폰 사용"으로 고른 쿠폰. 고른 것을 기억할 뿐 확보가 아니고, 확보는 결제 대기 주문을 만들 때 한다 (1-4 A). 한 쿠폰을 두 행에 쓰지 못하게 단일 컬럼 UK를 건다 (NULL은 비교하지 않음). 비회원 행은 NULL. 쿠폰이 만료되거나 다른 주문에 쓰이거나 옵션을 바꾸면 NULL로 돌리고, 주문서에서 다시 검사한다. FK는 프로모션 도메인 테이블이 정해지면 건다 (OC-38 B).'),
+  fk('SELECTED_MEMBER_COUPON_ID','장바구니에서 고른 회원 쿠폰 식별 번호','Selected Member Coupon Identifier','PRM_MEMBER_COUPON','Y','UK, CK (테이블 수준)','상품 행에서 "쿠폰 사용"으로 고른 쿠폰. 고른 것을 기억할 뿐 확보가 아니고, 확보는 결제 대기 주문을 만들 때 한다 (1-4 A). 한 쿠폰을 두 행에 쓰지 못하게 단일 컬럼 UK를 건다 (NULL은 비교하지 않음). 비회원 행은 NULL. 쿠폰이 만료되거나 다른 주문에 쓰이거나 옵션을 바꾸면 NULL로 돌리고, 주문서에서 다시 검사한다 (OC-38 B). 장바구니는 열 때 쓸 수 없는 쿠폰을 정리하고(프로모션 PM-15 B), 쿠폰을 지우기 전에 이 칸을 먼저 비운다 (OC-343 A).'),
  ]),
  ('보관 기간', [
   ('LAST_CART_ACTIVITY_AT','마지막으로 담거나 바꾼 일시','Last Cart Activity At',TS,'N','CURRENT_TIMESTAMP(6)','IX','보관 기간 계산 기준. 이 일시부터 회원 90일, 비회원 30일(정책값, OC-123)이 지나면 정리 배치가 지운다. 열어 보기만 한 것은 넣지 않는다 (2-4 A).'),
@@ -132,7 +132,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   amt('REMOTE_AREA_DELIVERY_FEE_AMT','도서산간 추가 배송비','Remote Area Additional Delivery Fee'),
   amt('DELIVERY_FEE_DISCOUNT_AMT','배송비 할인 금액','Delivery Fee Discount','상품에 나누지 않는다 (6-6 A). 무료배송 기준을 넘으면 기본 배송비는 정책 금액 그대로 두고 같은 금액을 여기에 사유 `FREE_THRESHOLD`로 기록한다. 부분 반품으로 기준이 깨지면 청구할 금액이 기본 배송비에 남는다 (OC-96 A).'),
   ('DELIVERY_FEE_DISCOUNT_REASON_CD','배송비 할인 사유 코드','Delivery Fee Discount Reason Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','배송비 할인이 있으면 필수. 주문 하나에 출처는 하나이고, 무료배송 기준을 넘은 주문에는 무료배송 쿠폰을 쓰지 않게 애플리케이션이 막는다. 전체 취소 때 돌려줄 쿠폰, 부분 반품 때 배송비 청구 여부, 정산 부담 주체를 이 값으로 판단한다 (OC-93 A). 등급 무료배송 회원은 기준을 넘어도 `GRADE_BENEFIT`로 기록한다 (OC-267 A).'),
-  ('DELIVERY_FEE_MEMBER_COUPON_ID','배송비 할인 회원 쿠폰 식별 번호','Delivery Fee Discount Member Coupon Identifier',ID,'Y','','CK (테이블 수준)','사유가 `COUPON`일 때만. FK는 프로모션 도메인 테이블이 정해지면 건다 (OC-10, OC-93 A).'),
+  fk('DELIVERY_FEE_MEMBER_COUPON_ID','배송비 할인 회원 쿠폰 식별 번호','Delivery Fee Discount Member Coupon Identifier','PRM_MEMBER_COUPON','Y','IX, CK (테이블 수준)','사유가 `COUPON`일 때만 (OC-10, OC-93 A). 부모가 2차라 FK 제약은 2차 (1차-6 A). 이 주문이 가리키는 쿠폰은 사용되지 않았어도 주문 10년 삭제 때 함께 지운다 (OC-343 A, OC-344 A, 프로모션 PM-48 A).'),
   amt('FREE_DELIVERY_THRESHOLD_AMT','주문 당시 무료배송 기준 금액','Free Delivery Threshold at Order','주문 당시 무료배송 기준 (6-6 A). NULL이면 주문 당시 기준이 없었다. 비교 금액은 상품 금액 − 상품 할인(쿠폰·프로모션·등급·임직원)이고, 적립금·예치금은 결제 수단이라 빼지 않는다. 부분 반품 때도 남은 상품으로 같은 식을 쓴다 (OC-97 A).', null='Y', d=''),
   amt('RETURN_DELIVERY_FEE_AMT','주문 당시 반품 배송비 (편도)','Return Delivery Fee at Order (One Way)','주문 전에 표시한 단순 변심 반품 비용 (전자상거래법 13조, 18조 9항). 교환은 편도 × 2. 도서산간이면 `REMOTE_AREA_DELIVERY_FEE_AMT`를 더한다 [가정: 반품도 같은 추가비]. 클레임이 청구 기준으로 쓴다 (OC-94 A).'),
   amt('PG_TAXABLE_AMT','PG 요청 과세 금액 (부가세 포함)','PG Requested Taxable Amount (VAT Included)','PG 결제 요청에 보낸 과세 금액 (6-7 A). 세금 신고 기준 과세 금액이 아니다. 예치금·적립금 결제분의 과세 처리와 신고 기준 금액은 정산(`STL`)에서 계산한다 (OC-19 A). [확인 필요: 세무]'),
@@ -148,7 +148,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   ('ROW_VERSION_NO','행 버전 번호','Row Version Number','BIGINT','N','0','','바꿀 때마다 1 증가, `WHERE ROW_VERSION_NO = ?` 조건 (10-7 A).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_ORDER_NO`', 'IX `IX_ORD_ORDER_HOLD_RELEASED_ADMIN_ID` (FK, OC-306 A)', '테이블 간 조건 (OC-267 A): 회원 주문 상세 `ORDER_GRADE_FREE_SHIPPING_YN` = Y이고 배송비 할인이 있으면 사유는 `GRADE_BENEFIT`, 사유가 `GRADE_BENEFIT`이면 그 값이 Y (애플리케이션 검사 + 매일 검증 배치)', 'IX `IX_ORD_ORDER_ORDERED_AT` (10년 삭제 배치, OC-254 A, 반영 때 더한 제안)',
+ idx=['UK `UK_ORD_ORDER_ORDER_NO`', 'IX `IX_ORD_ORDER_HOLD_RELEASED_ADMIN_ID` (FK, OC-306 A)', 'IX `IX_ORD_ORDER_DELIVERY_FEE_MEMBER_COUPON_ID` (FK, OC-343 A)', '테이블 간 조건 (OC-267 A): 회원 주문 상세 `ORDER_GRADE_FREE_SHIPPING_YN` = Y이고 배송비 할인이 있으면 사유는 `GRADE_BENEFIT`, 사유가 `GRADE_BENEFIT`이면 그 값이 Y (애플리케이션 검사 + 매일 검증 배치)', 'IX `IX_ORD_ORDER_ORDERED_AT` (10년 삭제 배치, OC-254 A, 반영 때 더한 제안)',
       'UK `UK_ORD_ORDER_ORDER_REQUEST_KEY_VAL`',
       'IX `IX_ORD_ORDER_MEMBER_ID_ORDERED_AT` (회원 주문 목록. 고객 주문 목록은 기간 선택 필수: 기본 최근 3개월, 최대 기간은 정책값, OC-90 A)',
       'IX `IX_ORD_ORDER_PAYMENT_PENDING_DUE_AT` (만료 배치, 함수 인덱스 `((CASE WHEN ORDER_STATUS_CD = \'PAYMENT_PENDING\' THEN PAYMENT_DUE_AT END))`, 결제 대기 행만 값, OC-70 A, OC-78 A)',
@@ -413,13 +413,13 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
   ('FREEBIE_QTY','사은품 수량','Free Gift Quantity','INT','Y','','CK (테이블 수준)','사은품이 있을 때만 채운다. 1 이상 (NULL이면 통과).'),
   ('FREEBIE_UNIT_VALUE_AMT','사은품 1개 가액','Free Gift Unit Value Amount','DECIMAL(15,0)','Y','','CK (테이블 수준)','주문 생성 때 사은품 마스터의 가액을 복사한 값. 마스터 가액이 뒤에 바뀌어도 그대로 둔다. '
    '클레임의 사은품 미반환 차감액 = 미반환 수량 × 이 값 (클레임 CL-20 A). 사은품이 있으면 NOT NULL, 0 이상. 마스터 가액 컬럼은 사은품 마스터 설계 때 정한다 (OC-340 A).'),
-  ('PROMOTION_ID','사은품 근거 프로모션 식별 번호','Free Gift Basis Promotion Identifier',ID,'Y','','CK (테이블 수준)','사은품을 준 프로모션. 사은품이 없으면 NULL. [확인 필요: 프로모션 도메인 테이블이 정해지면 FK]'),
+  fk('PROMOTION_ID','사은품 근거 프로모션 식별 번호','Free Gift Basis Promotion Identifier','PRM_DISCOUNT_POLICY','Y','IX, CK (테이블 수준)','사은품을 준 사은품 행사 정책(유형 `FREEBIE`). 사은품이 없으면 NULL. 두 테이블 모두 2차 (OC-343 A).'),
  ]),
  ('개인정보 파기', [
   ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','`ORD_ORDER_DETAIL`의 파기 예정 일자가 지나 파기 배치가 이 행의 개인정보(선물 받는 사람 이름·휴대폰)를 NULL로 바꾼 시각. 주문 상세와 같은 트랜잭션에서 채운다. 선물이 거절·배송지 입력 기한 만료로 끝나면 그 처리 트랜잭션에서 받는 사람 정보를 NULL로 바꾸고 이 값을 채운다 (OC-4 B). 보유 사유·기산일·예정일은 두지 않는다 (규칙 7 예외, OC-133 B).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_SUPPLEMENT_GIFT_ACCEPT_TOKEN_HASH`',
+ idx=['UK `UK_ORD_ORDER_SUPPLEMENT_GIFT_ACCEPT_TOKEN_HASH`', 'IX `IX_ORD_ORDER_SUPPLEMENT_PROMOTION_ID` (FK, OC-343 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_GIFT_RECIPIENT_MOBILE_PHONE_NUMBER_HASH` (받은 선물함, OC-110 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_GIFT_PENDING_INPUT_DUE_AT` (선물 기한 배치, 함수 인덱스 `((CASE WHEN GIFT_ACCEPTED_AT IS NULL AND GIFT_REJECTED_AT IS NULL THEN GIFT_ADDRESS_INPUT_DUE_AT END))`. 선물 수락 대기 상태는 `ORD_ORDER`와 조인해 거른다, OC-70 A, OC-131 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_LEGAL_GUARDIAN_CONSENT_ID` (FK, OC-78 A)',
@@ -480,7 +480,7 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ]),
  ('담은 경로', [
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','상품을 담은 경로. 장바구니 주문이면 장바구니 행에서 복사하고, 바로 구매면 주문 요청에서 받은 경로를 넣는다 (2-9 A). 기획전별 매출과 크리에이터·제휴 수수료 정산의 근거다 (OC-34 B, OC-35 A).'),
-  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 테이블의 소속(전시 DSP / 프로모션 PRM)은 그 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-45 C).'),
+  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 전시 도메인 기획전 테이블(후보 `DSP_EXHIBITION`)을 가리킨다. FK는 전시 도메인을 설계할 때 건다 (OC-36 B, OC-45 C는 프로모션 PM-30 A로 닫힘, OC-345 A).'),
   ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. FK는 전시 도메인 테이블이 정해지면 건다 (OC-36 B).'),
   ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).'),
  ]),
@@ -554,13 +554,13 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
   ('ITEM_DISCOUNT_AMT','상품 할인 합계 (생성 컬럼)','Item Discount Total (Generated)',AMT,'N','','생성 컬럼 (VIRTUAL)',
    '`GENERATED ALWAYS AS (ITEM_PRODUCT_COUPON_DISCOUNT_AMT + ITEM_CART_COUPON_DISCOUNT_AMT + ITEM_PROMOTION_DISCOUNT_AMT'
    ' + ITEM_PAYMENT_METHOD_DISCOUNT_AMT + ITEM_GRADE_DISCOUNT_AMT + ITEM_EMPLOYEE_DISCOUNT_AMT) VIRTUAL`. 애플리케이션은 값을 쓰지 않는다. 적립금·예치금 사용액은 넣지 않는다 (6-4 A, OC-152 A).'),
-  ('PRODUCT_MEMBER_COUPON_ID','상품 쿠폰으로 쓴 회원 쿠폰 식별 번호','Product Coupon Member Coupon Identifier',ID,'Y','','IX, CK (테이블 수준)','상품 하나에 상품 쿠폰 최대 1장 (OC-153 A). FK는 프로모션 도메인 테이블이 정해지면 건다 (선행 6, OC-10).'),
+  fk('PRODUCT_MEMBER_COUPON_ID','상품 쿠폰으로 쓴 회원 쿠폰 식별 번호','Product Coupon Member Coupon Identifier','PRM_MEMBER_COUPON','Y','IX, CK (테이블 수준)','상품 하나에 상품 쿠폰 최대 1장 (OC-153 A). 부모가 2차라 FK 제약은 2차 (1차-6 A). 취소로 복원된 쿠폰도 이 행이 가리키는 동안 남는다 (OC-343 A, 프로모션 PM-48 A).'),
   amt('ITEM_PRODUCT_COUPON_DISCOUNT_AMT','상품 쿠폰 할인액','Item Product Coupon Discount Amount','쿠폰 ID가 있으면 > 0, 없으면 0 (OC-155 A).', ck='CK (>= 0), CK (테이블 수준)'),
-  ('CART_MEMBER_COUPON_ID','장바구니 쿠폰으로 쓴 회원 쿠폰 식별 번호','Cart Coupon Member Coupon Identifier',ID,'Y','','IX, CK (테이블 수준)','주문 전체에 거는 쿠폰. 주문 하나에 최대 1장이라 한 주문의 행은 모두 같은 값이거나 NULL이다(매일 검증, OC-153 A). FK는 프로모션 도메인에서.'),
+  fk('CART_MEMBER_COUPON_ID','장바구니 쿠폰으로 쓴 회원 쿠폰 식별 번호','Cart Coupon Member Coupon Identifier','PRM_MEMBER_COUPON','Y','IX, CK (테이블 수준)','주문 전체에 거는 쿠폰. 주문 하나에 최대 1장이라 한 주문의 행은 모두 같은 값이거나 NULL이다(매일 검증, OC-153 A). 부모가 2차라 FK 제약은 2차 (1차-6 A) (OC-343 A).'),
   amt('ITEM_CART_COUPON_DISCOUNT_AMT','장바구니 쿠폰 할인 배분액','Item Cart Coupon Discount Allocation','적용 대상 상품 금액 비율로 나누고 남는 금액은 금액이 가장 큰 행(같으면 번호가 빠른 행)에 더한다 (6-4 A, 6-5 A).', ck='CK (>= 0), CK (테이블 수준)'),
-  ('PROMOTION_ID','적용 프로모션 식별 번호','Applied Promotion Identifier',ID,'Y','','IX, CK (테이블 수준)','상품 하나에 프로모션 최대 1개, 겹치면 혜택이 가장 큰 것 (OC-153 A). FK는 프로모션 도메인에서.'),
+  fk('PROMOTION_ID','적용 프로모션 식별 번호','Applied Promotion Identifier','PRM_DISCOUNT_POLICY','Y','IX, CK (테이블 수준)','상품 하나에 프로모션 최대 1개, 겹치면 혜택이 가장 큰 것 (OC-153 A). 즉시 할인·함께 구매 할인 정책. 부모가 2차라 FK 제약은 2차 (1차-6 A) (OC-343 A).'),
   amt('ITEM_PROMOTION_DISCOUNT_AMT','프로모션 할인액','Item Promotion Discount Amount', ck='CK (>= 0), CK (테이블 수준)'),
-  ('PAYMENT_METHOD_PROMOTION_ID','적용 결제 수단 행사 식별 번호','Applied Payment Method Promotion Identifier',ID,'Y','','IX, CK (테이블 수준)','우리 부담 결제 수단 조건 행사 (결제 10-4 B). 상품당 1개이고 상품 프로모션과 함께 적용한다 (OC-158 A). FK는 프로모션 도메인에서.'),
+  fk('PAYMENT_METHOD_PROMOTION_ID','적용 결제 수단 행사 식별 번호','Applied Payment Method Promotion Identifier','PRM_DISCOUNT_POLICY','Y','IX, CK (테이블 수준)','우리 부담 결제 수단 조건 행사 (결제 10-4 B, 유형 `PAYMENT_METHOD_DISCOUNT`). 상품당 1개이고 상품 프로모션과 함께 적용한다 (OC-158 A). 부모가 2차라 FK 제약은 2차 (1차-6 A) (OC-343 A).'),
   amt('ITEM_PAYMENT_METHOD_DISCOUNT_AMT','결제 수단 행사 할인액','Item Payment Method Promotion Discount Amount','주문의 결제 수단 할인 합계와 조건 결제 수단 컬럼은 결제 넘김 사항(10-4 B)을 반영할 때 정한다. 그때까지 0 (OC-158 A).', ck='CK (>= 0), CK (테이블 수준)'),
   amt('ITEM_GRADE_DISCOUNT_AMT','등급 할인액','Item Grade Discount Amount','출처 ID 없음.'),
   fk('EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID','임직원 연도별 할인 한도 식별 번호','Employee Annual Discount Limit Identifier','MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT','Y','IX, CK (테이블 수준)','임직원 할인이 있는 상품만 (6-9 A). 부모가 2차 테이블이라 FK 제약은 2차 (1차-6 A).'),
@@ -1091,13 +1091,13 @@ UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENE
 # 2026-12-05 OC-335 A(주문 상품 4행), OC-336 A(배송 서비스 유형·약정 도착 일자 6행), OC-337 A(결품 값 3개)로 모두 확정해 비움.
 # 전에는 컬럼 DELIVERY_SERVICE_TYPE_CD·GUARANTEED_ARRIVAL_DT·DISPLAY_CONTENT_HIST_ID·COLOR_CD, 표시 OC-325 A·OC-327 A·OC-330 A, 값 OUT_OF_STOCK_CANCELED·OUT_OF_STOCK·QUALITY_ISSUE.
 P1_UNCONFIRMED_COLS = set()  # 1차 확정 뒤 더한 컬럼(값 행 포함)
-P1_UNCONFIRMED_X = set()  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시)
+P1_UNCONFIRMED_X = {'OC-343 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
 P1_UNCONFIRMED_VALS = set()
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('영업일 달력', '"3영업일" 계산용 영업일 달력 테이블(1-8 A)은 주문 도메인 테이블이 아니다. 시스템 도메인 `SYS_BUSINESS_CALENDAR`(이름 후보)에 둔다 (OC-2 A).', 'SYS'),
- ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, `PROMOTION_ID`(주문 부가 정보의 사은품, 주문 상품), 주문 상품 `PRODUCT_MEMBER_COUPON_ID`·`CART_MEMBER_COUPON_ID`·`PAYMENT_METHOD_PROMOTION_ID`, 주문 `DELIVERY_FEE_MEMBER_COUPON_ID`, 장바구니 `SELECTED_MEMBER_COUPON_ID`, 장바구니·주문 상품의 `EXHIBITION_ID`·`DISPLAY_CONTENT_ID`·`AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다. 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, PRM, DSP'),
+ ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, 장바구니·주문 상품의 `EXHIBITION_ID`·`DISPLAY_CONTENT_ID`·`AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다 (쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, DSP'),
  ('기획전·제휴처 소속', '기획전 테이블의 소속(DSP / PRM)은 전시·프로모션 도메인을 설계할 때 정한다 (OC-45 C). 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보 항목·보유 기간·원천징수(세무 확인)는 정산 도메인을 설계할 때 정한다 (OC-46 C).', 'DSP, PRM, SYS, STL'),
  ('회원 배송지 다시 열 때', '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 생성 컬럼(VIRTUAL)으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
  ('재입고 알림 신청 경로', '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),

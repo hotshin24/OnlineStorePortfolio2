@@ -1,4 +1,4 @@
-# 프로모션(PRM) 도메인 테이블 이름·컬럼 정의서 HTML (clm/render.py에서 가져옴, 2026-12-06 PM-1~PM-47). 공통코드 CODE_ID는 prm/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_prm.json에서 읽는다.
+# 프로모션(PRM) 도메인 테이블 이름·컬럼 정의서 HTML (clm/render.py에서 가져옴, 2026-12-06 PM-1~PM-49). 공통코드 CODE_ID는 prm/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_prm.json에서 읽는다.
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -86,7 +86,7 @@ body = ('<h1>프로모션 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">프로모션(PRM) 도메인은 할인 정책(쿠폰·즉시 할인·함께 구매·결제 수단 행사·사은품·이벤트 적립), 회원 쿠폰, 등급 월 쿠폰팩, 캠페인을 맡고, 테이블 {len(T)}개 모두 2차다 (PM-1~PM-47, PM-41 A). '
+        f'<div class="box">프로모션(PRM) 도메인은 할인 정책(쿠폰·즉시 할인·함께 구매·결제 수단 행사·사은품·이벤트 적립), 회원 쿠폰, 등급 월 쿠폰팩, 캠페인을 맡고, 테이블 {len(T)}개 모두 2차다 (PM-1~PM-49, PM-41 A). '
         '적립금·예치금 원장은 결제 도메인이고(결제 1-2 A), 프로모션은 얼마를 적립할지(이벤트 적립 정책)만 정한다. 기획전은 전시 도메인이다 (PM-30 A). '
         '주문의 쿠폰·프로모션 칸은 이 도메인 테이블을 가리킨다(2차 FK, 주문 넘김). 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')

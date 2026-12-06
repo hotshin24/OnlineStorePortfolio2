@@ -13,7 +13,7 @@ DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어,
     'common': ('공통코드', '공통코드 (CMM)', 'CM', set()),
     'wms': ('WMS', 'WMS 도메인', 'WC', set()),
     'clm': ('클레임', '클레임 도메인', 'CL', {f'CL-{n}' for n in range(1, 43)}),  # 모두 12-06
-    'prm': ('프로모션', '프로모션 도메인', 'PM', {f'PM-{n}' for n in range(1, 42)}),  # 모두 12-06 (clm과 같은 구조)
+    'prm': ('프로모션', '프로모션 도메인', 'PM', {f'PM-{n}' for n in range(1, 50)}),  # 모두 12-06 (clm과 같은 구조)
 }
 # 12-06 결정 묶음의 질문 목록이 있는 결정 (알림 법률 검토 NT-29, 별표 6 대조 NT-37, 관리자 법률 검토 AD-24, 배치 법률 검토 BT-25, 배치 넘김 작업 BT-32)
 LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}, **{f'BT-{n}': 'BT-25' for n in range(25, 30)}, 'BT-30': 'BT-30', 'BT-31': 'BT-30', **{f'BT-{n}': 'BT-32' for n in range(32, 37)}}
