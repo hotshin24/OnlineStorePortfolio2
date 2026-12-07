@@ -2515,7 +2515,7 @@ R['CLM_INQUIRY'] = [
  dict(INQUIRY_ID=4, INQUIRY_NO='Q20261119-904417', INQUIRY_KIND_CD='PRIVACY_REQUEST', INQUIRY_TYPE_CD='PRIVACY_REQUEST', REQUEST_CHANNEL_CD='CUSTOMER_SCREEN', SALES_CHANNEL_CD='APP',
       RECEIVED_AT='2026-11-19 20:00:00', INQUIRY_TITLE_NM='제 개인정보 처리 내역을 열람하고 싶습니다', MEMBER_ID=M3, INQUIRY_STATUS_CD='IN_PROGRESS',
       STATUS_CHANGED_AT='2026-11-20 09:30:00', ASSIGNED_ADMIN_USER_ID=7, ASSIGNED_AT='2026-11-20 09:30:00', DUE_AT='2026-11-29 20:00:00',
-      LAST_MESSAGE_AT='2026-11-19 20:00:00', LAST_MESSAGE_WRITER_TYPE_CD='CUSTOMER', ROW_VER=1, PRIVACY_REQUEST_TYPE_CD='VIEW', ABUSIVE_YN='N', **_CSR,
+      LAST_MESSAGE_AT='2026-11-19 20:00:00', LAST_MESSAGE_WRITER_TYPE_CD='CUSTOMER', ROW_VER=1, PRIVACY_REQUEST_TYPE_CD='VIEW', REQUESTER_TYPE_CD='SELF', OBJECTION_YN='N', ABUSIVE_YN='N', **_CSR,
       CREATED_AT='2026-11-19 20:00:00', CREATED_BY_TYPE_CD='MEMBER', CREATED_BY='3', UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='7', UPDATED_AT='2026-11-20 09:30:00'),
  dict(INQUIRY_ID=5, INQUIRY_NO='Q20261116-118402', INQUIRY_KIND_CD='GENERAL', INQUIRY_TYPE_CD='RETURN', REQUEST_CHANNEL_CD='CHAT',
       RECEIVED_AT='2026-11-16 09:40:00', INQUIRY_TITLE_NM='채팅 상담: 니트 반품 회수 일정', MEMBER_ID=M1, ORDER_ID=1, ORDER_ITEM_ID=2, CLAIM_ID=1,
@@ -2582,5 +2582,5 @@ R['CLM_POLICY_DOCUMENT'] = [
 ]
 SCENARIO.append('고객센터 (CLM, 고객 지원): 문의 1 = 회원 1 주문 1 배송 조회(웹, 상담원 7 배정·내부 메모·답변 → 재문의 기간 경과 자동 종료, 만족도 5, 종료 + 3년 보유), '
                 '문의 2 = 비회원 박서연의 권리침해 요청(리뷰 1 사진, 임시조치·신청인 문자 통지, 신분증 사본은 민감 증빙), 문의 3 = 회원 2 전화 상담(바로 종료, 통화 번호만, 녹취 원본은 전화 시스템), '
-                '문의 4 = 회원 3 개인정보 열람 요구(접수 + 10일 기한, 처리 중), 문의 5 = 회원 1 외부 채팅 상담 전문 옮김(클레임 1 연결, 업체 + 상담 번호). '
+                '문의 4 = 회원 3 개인정보 열람 요구(본인 요구, 접수 + 10일 기한, 처리 중이라 처리 결과·통지 일시는 비움), 문의 5 = 회원 1 외부 채팅 상담 전문 옮김(클레임 1 연결, 업체 + 상담 번호). '
                 '상품 Q&A 2건(공개 답변·비밀글 미답변), FAQ 2, 답변 템플릿 1, 법정 문서 3(이용약관 1.0·2.0(30일 전 공지 4), 선택 동의 안내문).')

@@ -12,7 +12,7 @@ GROUPS = [
    ('common', 'cmm', '공통코드', 'CMM', 'CM', 'common_content'), ('adm', 'adm', '관리자', 'ADM', 'AD', 'adm_content'),
    ('sys', 'sys', '시스템', 'SYS', 'SY', 'sys_content'), ('bat', 'bat', '배치', 'BAT', 'BT', 'bat_content'), ('ntf', 'ntf', '알림', 'NTF', 'NT', 'ntf_content')]),
  ('마케팅전시', '마케팅·전시', 'Marketing and Display', 'PRM', [('prm', 'prm', '프로모션', 'PRM', 'PM', 'prm_content'), ('dsp', 'dsp', '전시', 'PRM', 'PM', 'dsp_content'), ('rvw', 'rvw', '리뷰', 'RVW', 'PM', 'rvw_content')]),
- ('고객지원', '고객 지원', 'Customer Support', 'CLM', [('clm', 'clm', '클레임', 'CLM', 'CL', 'clm_content'), ('cs', 'cs', '고객센터', 'CS', 'CL', 'cs_content')]),
+ ('고객지원', '고객 지원', 'Customer Support', 'CLM', [('clm', 'clm', '클레임', 'CLM', 'CL', 'clm_content'), ('cs', 'cs', '고객센터', 'CLM', 'CL', 'cs_content')]),
  ('공급정산', '공급·정산', 'Supply and Settlement', 'SCM', [('wms', 'wms', '창고', 'WMS', 'WC', 'wms_content')]),
 ]
 LATER = {'운영기반': '', '마케팅전시': '', '고객지원': '', '공급정산': '생산·소싱(SCM)·정산(STL)'}

@@ -1,6 +1,6 @@
 # 고객센터(옛 CS, 고객 지원 묶음 접두어 CLM) 테이블·컬럼 정의 (제안, 확정 전). 1:1 문의, 문의 메시지, 문의 첨부, 상품 Q&A, FAQ, 답변 템플릿, 법정 문서 (모두 2차).
 # 근거: 선행 4·5·6·7·8·14·16, 회원 28-11·37-2 B·C-151 A·C-175, 주문 OC-205 A·OC-297 A, 재고 IC-300 A, 배송 DC-73 B, 리뷰 PM-143 A·PM-144 A,
-#       전시 PM-75 A, 클레임 CL-3 A·CL-4 A, 시스템 SY-1 B·SY-21, 고객센터 컬럼 검토 CL-43~CL-85 (2026-12-08). 테이블 이름은 후보다.
+#       전시 PM-75 A, 클레임 CL-3 A·CL-4 A, 시스템 SY-1 B·SY-21, 고객센터 컬럼 검토 CL-43~CL-91 (2026-12-08, CL-86~CL-91은 법률 검토). 테이블 이름은 후보다.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 import os, importlib.util
@@ -76,7 +76,7 @@ table(t='CLM_INQUIRY', ko='1:1 문의', en='One-to-One Inquiry', pii=True,
   fk('MEMBER_ID', '문의 회원 식별 번호', 'Inquiry Member Identifier', 'MBR_MEMBER', 'Y', extra='CK (테이블 수준)',
      desc='회원 문의면 필수. 비회원·내부 등록이면 NULL. 회원 문의는 연락처를 복사하지 않고 회원 계정 값을 읽는다 (CL-79 A, 주문 OC-227 B와 같음). 탈퇴 확정 때 NULL (CL-81 A). 계정 병합은 남는 계정 ID로 바꾼다 (회원 29-3, 회원 넘김).'),
   ('GUEST_APPLICANT_NM', '비회원 신청인 이름', 'Guest Applicant Name', 'VARCHAR(34)', 'Y', '', 'CK (테이블 수준)',
-   '비회원 문의만 (CL-45 A, CL-79 A). 이름은 평문 + 저장 암호화 (선행 5, C-72). ' + _ARC),
+   '비회원 문의와 대리인 개인정보 요구의 대리인 이름 (CL-45 A, CL-79 A, CL-87 A). 이름은 평문 + 저장 암호화 (선행 5, C-72). ' + _ARC),
   ('GUEST_MOBILE_PHONE_NUMBER_ENC', '비회원 신청인 휴대폰 번호 암호문', 'Guest Applicant Mobile Phone Number Ciphertext', 'VARBINARY(49)', 'Y', '', 'CK (테이블 수준)',
    'AES-256-GCM (선행 5). 숫자만, 평문 최대 20바이트. 비회원이면 휴대폰·이메일 중 하나 이상 (CK). ' + _ARC),
   ('GUEST_MOBILE_PHONE_NUMBER_HASH', '비회원 신청인 휴대폰 번호 해시', 'Guest Applicant Mobile Phone Number Hash', 'BINARY(32)', 'Y', '', '',
@@ -85,7 +85,7 @@ table(t='CLM_INQUIRY', ko='1:1 문의', en='One-to-One Inquiry', pii=True,
   ('GUEST_EMAIL_HASH', '비회원 신청인 이메일 해시', 'Guest Applicant Email Hash', 'BINARY(32)', 'Y', '', '', '같은 방식.'),
   ('HASH_KEY_VER', '해시 키 버전', 'Hash Key Version', 'INT', 'Y', '', 'CK (테이블 수준)', '비회원 해시를 만든 HMAC 키 버전 (선행 5, 회원 C-25). 해시가 있으면 필수 (CK).'),
   cd('RESULT_NOTICE_CHANNEL_CD', '결과 통지 수단 코드', 'Result Notice Channel Code', 'Y', n=20, ck='CK (값 목록), CK (테이블 수준)',
-     desc='비회원이 고른 답변·결과 통지 수단(문자·이메일, CL-79 A). 고른 수단의 연락처가 있어야 한다 (CK). 회원은 NULL(회원 알림 설정을 따름). 권리침해 신청인 통지도 이 수단 (CL-83 A).'),
+     desc='비회원·대리인이 고른 답변·결과 통지 수단(문자·이메일, CL-79 A, CL-87 A). 고른 수단의 연락처가 있어야 한다 (CK). 회원 본인 문의는 NULL(회원 알림 설정을 따름)이고, 권리침해 요청이면 회원도 고르며(정보통신망법 44조의2 1항, CL-89 A, 접수 때 필수는 앱 검사) 연락처는 회원 계정 값을 읽고 복사하지 않는다. 권리침해 신청인 통지도 이 수단 (CL-83 A).'),
  ]),
  ('대상', [
   fk('ORDER_ID', '대상 주문 식별 번호', 'Target Order Identifier', 'ORD_ORDER', 'Y', extra='CK (테이블 수준)',
@@ -142,10 +142,22 @@ table(t='CLM_INQUIRY', ko='1:1 문의', en='One-to-One Inquiry', pii=True,
  ]),
  ('개인정보 요구', [
   cd('PRIVACY_REQUEST_TYPE_CD', '개인정보 요구 종류 코드', 'Privacy Request Type Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)',
-     desc='업무 구분이 개인정보 요구면 필수, 아니면 NULL (CK, CL-82 A). 열람·정정·삭제·처리정지·동의 철회 (개인정보 보호법 35~37조). 실제 조치는 각 도메인 화면에서 하고 문의에 시스템 메시지 (CL-69 A).'),
-  ('PRIVACY_DEFER_REASON_CN', '개인정보 요구 연기·거절 사유', 'Privacy Request Deferral or Refusal Reason', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)',
-   '10일 안에 열람할 수 없어 연기하거나 거절할 때의 사유 (시행령 41조 4항·42조, CL-82 A). 통지 일시 ⇔ NOT NULL (CK).'),
-  ts('PRIVACY_DEFER_NOTIFIED_AT', '연기·거절 통지 일시', 'Privacy Deferral Notified At', '사유를 신청인에게 알린 시각 (CL-82 A).', ck='CK (테이블 수준)'),
+     desc='업무 구분이 개인정보 요구면 필수, 아니면 NULL (CK, CL-82 A). 열람·정정·삭제·처리정지·동의 철회 (개인정보 보호법 35~37조)와 전송(35조의2, 2차 값, CL-90 A). 실제 조치는 각 도메인 화면에서 하고 문의에 시스템 메시지 (CL-69 A).'),
+  cd('REQUESTER_TYPE_CD', '요구자 구분 코드', 'Requester Type Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)',
+     desc='개인정보 요구를 누가 했는지: 본인·법정대리인·위임 대리인 (개인정보 보호법 38조 1항, 시행령 45조, CL-87 A). 개인정보 요구면 필수, 아니면 NULL (CK). '
+          '대리인이면 이름·연락처는 신청인 칸(비회원 신청인 칸을 대리인 칸으로 씀)에, 정보주체 회원은 `MEMBER_ID`에 둔다. 위임 대리인은 위임장, 법정대리인은 가족관계 증빙 첨부가 필수(앱 검사 + 매일 검증, 시행령 45조 2항·46조). '
+          '본인이면 로그인·본인인증만 하고 다른 증빙은 요구하지 않는다 (표준 개인정보 보호지침 34조).'),
+  yn('OBJECTION_YN', '이의제기 여부', 'Objection Yes or No', 'N',
+     '회사가 일부 제한·연기·거절한 개인정보 요구에 정보주체가 낸 이의면 Y (개인정보 보호법 38조 5항, CL-88 A). Y면 개인정보 요구이고 원래 요구 문의 `PARENT_INQUIRY_ID`가 필수 (CK). '
+     '원래 문의의 처리 결과가 일부 제한·연기·거절인지는 앱 검사. 다시 법정 10일 기한을 센다.', ck='CK (Y/N), CK (테이블 수준)'),
+  cd('PRIVACY_RESULT_CD', '개인정보 요구 처리 결과 코드', 'Privacy Request Result Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)',
+     desc='수용·일부 제한·연기·거절 (시행령 41조 5항·42조 2항·43조 3항·44조 2항, CL-86 A). 결과를 알린 때 채우고 결과 통지 일시 ⇔ NOT NULL (CK). 개인정보 요구에만 (CK). '
+          '연기한 뒤 최종 결과가 나오면 덮어쓰고, 바뀐 이력은 범용 상태 이력·문의 시스템 메시지에 남는다. 10일 안에 결과가 없으면 기한 감시(CL-65 A)가 알리고 매일 검증이 찾는다.'),
+  ('PRIVACY_RESULT_REASON_CN', '제한·연기·거절 사유', 'Privacy Request Limitation, Deferral or Refusal Reason', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)',
+   '처리 결과가 일부 제한·연기·거절이면 필수, 수용이면 NULL (CK, 시행령 42조, 법 37조 4항, CL-86 A). 결과 통지에 사유와 이의제기 방법(문의 화면 링크)을 함께 보낸다 (CL-88 A). '
+   '연기 뒤 최종 결과가 이 칸을 덮어써도 연기 때 보낸 통지 문구는 문의 시스템 메시지에 남는다 (반영 해석). 옛 이름 `PRIVACY_DEFER_REASON_CN` (CL-82 A).'),
+  ts('PRIVACY_RESULT_NOTIFIED_AT', '처리 결과 통지 일시', 'Privacy Request Result Notified At', '처리 결과를 정보주체(대리인이면 대리인)에게 알린 시각 (CL-86 A). 결과 ⇔ NOT NULL (CK). 연기 통지 뒤 최종 결과면 최종 통지 시각으로 덮어쓴다.', ck='CK (테이블 수준)'),
+  ts('PRIVACY_DEFER_NOTIFIED_AT', '연기 통지 일시', 'Privacy Deferral Notified At', '열람을 연기한다고 처음 알린 시각 (시행령 42조 2항, CL-82 A). 최종 결과가 나와도 지우지 않아 10일 안에 연기를 알렸는지 남는다 (CL-86 A). 개인정보 요구에만 (CK).', ck='CK (테이블 수준)'),
  ]),
  ('권리침해 조치', [
   cd('RIGHTS_ACTION_CD', '권리침해 조치 결과 코드', 'Rights Infringement Action Code', 'Y', n=20, ck='CK (값 목록), CK (테이블 수준)',
@@ -180,15 +192,19 @@ table(t='CLM_INQUIRY', ko='1:1 문의', en='One-to-One Inquiry', pii=True,
       'IX `IX_CLM_INQUIRY_ASSIGNED_ADMIN_USER_ID` (`ASSIGNED_ADMIN_USER_ID`, FK)', 'IX `IX_CLM_INQUIRY_ABUSIVE_ADMIN` (`ABUSIVE_MARKED_BY_ADMIN_USER_ID`, FK, 원래 이름 `IX_CLM_INQUIRY_ABUSIVE_MARKED_BY_ADMIN_USER_ID`)',
       'IX `IX_CLM_INQUIRY_EXTERNAL_VENDOR_ID` (`EXTERNAL_VENDOR_ID`, FK)'],
  check=['`(REQUEST_CHANNEL_CD = \'CUSTOMER_SCREEN\') = (SALES_CHANNEL_CD IS NOT NULL)` (CL-47 A)',
-        '`MEMBER_ID IS NULL OR (GUEST_APPLICANT_NM IS NULL AND GUEST_MOBILE_PHONE_NUMBER_ENC IS NULL AND GUEST_EMAIL_ENC IS NULL AND RESULT_NOTICE_CHANNEL_CD IS NULL)` (회원 문의는 신청인 칸 없음, CL-79 A)',
-        '`MEMBER_ID IS NOT NULL OR REQUEST_CHANNEL_CD = \'INTERNAL\' OR PII_ARCHIVED_AT IS NOT NULL OR PII_PURGED_AT IS NOT NULL OR (GUEST_APPLICANT_NM IS NOT NULL AND (GUEST_MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR GUEST_EMAIL_ENC IS NOT NULL))` '
-        '(비회원은 이름과 연락처 하나 이상, 내부 등록·분리 보관·파기 뒤는 예외, CL-79 A, 반영 해석)',
+        '`MEMBER_ID IS NULL OR COALESCE(REQUESTER_TYPE_CD, \'SELF\') <> \'SELF\' OR (GUEST_APPLICANT_NM IS NULL AND GUEST_MOBILE_PHONE_NUMBER_ENC IS NULL AND GUEST_EMAIL_ENC IS NULL)` (회원 본인 문의는 신청인 칸 없음, 대리인 요구면 대리인 칸, CL-79 A, CL-87 A)',
+        '`MEMBER_ID IS NULL OR RESULT_NOTICE_CHANNEL_CD IS NULL OR INQUIRY_KIND_CD = \'RIGHTS_INFRINGEMENT\' OR COALESCE(REQUESTER_TYPE_CD, \'SELF\') <> \'SELF\'` (회원은 권리침해 요청·대리인 요구일 때만 통지 수단, CL-89 A, CL-87 A)',
+        '`(MEMBER_ID IS NOT NULL AND COALESCE(REQUESTER_TYPE_CD, \'SELF\') = \'SELF\') OR REQUEST_CHANNEL_CD = \'INTERNAL\' OR PII_ARCHIVED_AT IS NOT NULL OR PII_PURGED_AT IS NOT NULL OR (GUEST_APPLICANT_NM IS NOT NULL AND (GUEST_MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR GUEST_EMAIL_ENC IS NOT NULL))` '
+        '(비회원·대리인은 이름과 연락처 하나 이상, 내부 등록·분리 보관·파기 뒤는 예외, CL-79 A, CL-87 A, 반영 해석)',
         '`(GUEST_MOBILE_PHONE_NUMBER_HASH IS NULL AND GUEST_EMAIL_HASH IS NULL) = (HASH_KEY_VER IS NULL)` (선행 5)',
-        '`RESULT_NOTICE_CHANNEL_CD IS NULL OR (RESULT_NOTICE_CHANNEL_CD = \'SMS\' AND GUEST_MOBILE_PHONE_NUMBER_ENC IS NOT NULL) OR (RESULT_NOTICE_CHANNEL_CD = \'EMAIL\' AND GUEST_EMAIL_ENC IS NOT NULL)` (CL-79 A)',
+        '`RESULT_NOTICE_CHANNEL_CD IS NULL OR (MEMBER_ID IS NOT NULL AND COALESCE(REQUESTER_TYPE_CD, \'SELF\') = \'SELF\') OR (RESULT_NOTICE_CHANNEL_CD = \'SMS\' AND GUEST_MOBILE_PHONE_NUMBER_ENC IS NOT NULL) OR (RESULT_NOTICE_CHANNEL_CD = \'EMAIL\' AND GUEST_EMAIL_ENC IS NOT NULL)` (고른 수단의 연락처, 회원 본인은 계정 연락처를 읽음, CL-79 A, CL-89 A)',
         '`(ORDER_ITEM_ID IS NULL AND CLAIM_ID IS NULL) OR ORDER_ID IS NOT NULL` (복합 FK의 NULL 칸, CL-51 A)',
         '`INQUIRY_KIND_CD <> \'RIGHTS_INFRINGEMENT\' OR REVIEW_ID IS NOT NULL` (CL-83 A)',
         '`INQUIRY_KIND_CD <> \'AFTER_SERVICE\' OR ORDER_ITEM_ID IS NOT NULL OR STYLE_ID IS NOT NULL` (CL-50 A)',
-        '`(INQUIRY_KIND_CD = \'PRIVACY_REQUEST\') = (PRIVACY_REQUEST_TYPE_CD IS NOT NULL)`이고 `(PRIVACY_DEFER_REASON_CN IS NULL) = (PRIVACY_DEFER_NOTIFIED_AT IS NULL)`이고 `PRIVACY_DEFER_REASON_CN IS NULL OR INQUIRY_KIND_CD = \'PRIVACY_REQUEST\'` (CL-82 A)',
+        '`(INQUIRY_KIND_CD = \'PRIVACY_REQUEST\') = (PRIVACY_REQUEST_TYPE_CD IS NOT NULL)`이고 `(INQUIRY_KIND_CD = \'PRIVACY_REQUEST\') = (REQUESTER_TYPE_CD IS NOT NULL)` (CL-82 A, CL-87 A)',
+        '`(PRIVACY_RESULT_CD IS NULL) = (PRIVACY_RESULT_NOTIFIED_AT IS NULL)`이고 `PRIVACY_RESULT_CD IS NULL OR INQUIRY_KIND_CD = \'PRIVACY_REQUEST\'`이고 `(PRIVACY_RESULT_CD IS NOT NULL AND PRIVACY_RESULT_CD <> \'ACCEPTED\') = (PRIVACY_RESULT_REASON_CN IS NOT NULL)` (CL-86 A)',
+        '`PRIVACY_DEFER_NOTIFIED_AT IS NULL OR INQUIRY_KIND_CD = \'PRIVACY_REQUEST\'` (CL-82 A, CL-86 A)',
+        '`OBJECTION_YN = \'N\' OR (INQUIRY_KIND_CD = \'PRIVACY_REQUEST\' AND PARENT_INQUIRY_ID IS NOT NULL)` (CL-88 A)',
         '`(RIGHTS_ACTION_CD IS NULL) = (RIGHTS_ACTION_AT IS NULL)`이고 `RIGHTS_ACTION_CD IS NULL OR INQUIRY_KIND_CD = \'RIGHTS_INFRINGEMENT\'` (CL-83 A)',
         '`(INQUIRY_STATUS_CD = \'CLOSED\') = (CLOSE_REASON_CD IS NOT NULL)`이고 `(INQUIRY_STATUS_CD IN (\'CLOSED\', \'WITHDRAWN\')) = (CLOSED_AT IS NOT NULL)` (CL-59 A)',
         '`DUE_AT IS NULL OR INQUIRY_STATUS_CD IN (\'RECEIVED\', \'IN_PROGRESS\')` (고객 답변 대기·끝난 상태면 기한 없음, CL-62 A)',
@@ -466,7 +482,17 @@ CODES = {
    ('CORRECTION', '정정', 'Correction', '36조, 시행령 43조'),
    ('DELETION', '삭제', 'Deletion', '36조, 시행령 43조'),
    ('PROCESSING_SUSPENSION', '처리정지', 'Processing Suspension', '37조, 시행령 44조'),
-   ('CONSENT_WITHDRAWAL', '동의 철회', 'Consent Withdrawal', '37조, 회원 동의 철회 화면과 같은 처리')),
+   ('CONSENT_WITHDRAWAL', '동의 철회', 'Consent Withdrawal', '37조, 회원 동의 철회 화면과 같은 처리'),
+   ('TRANSMISSION', '전송', 'Transmission', '35조의2 본인 전송 요구 (시행령 42조의2 1항 1호, 평균매출액 1,800억 원 초과 + 정보주체 100만 명 이상이면 의무). 2차 값, 대상 여부·전송 형식·기한 [확인 필요: 법무], 전송 파일은 문의 첨부 (CL-90 A)')),
+ 'REQUESTER_TYPE_CD': vals(
+   ('SELF', '본인', 'Self', '로그인·본인인증만 (표준 개인정보 보호지침 34조)'),
+   ('LEGAL_REPRESENTATIVE', '법정대리인', 'Legal Representative', '가족관계 증빙 첨부 필수 (시행령 45조 1항 1호, 앱 검사)'),
+   ('DELEGATE', '위임 대리인', 'Delegate', '위임장 첨부 필수 (시행령 45조 1항 2호·2항, 앱 검사)')),
+ 'PRIVACY_RESULT_CD': vals(
+   ('ACCEPTED', '수용', 'Accepted', '요구대로 열람·정정·삭제·처리정지·전송함. 사유 없음'),
+   ('PARTIALLY_LIMITED', '일부 제한', 'Partially Limited', '열람 일부 제한 (법 35조 4항, 시행령 42조 1항). 사유·이의제기 방법 필수'),
+   ('DEFERRED', '연기', 'Deferred', '10일 안에 열람할 수 없는 정당한 사유 (법 35조 3항). 사유 필수, 사유가 없어지면 최종 결과로 덮어씀'),
+   ('REFUSED', '거절', 'Refused', '법 35조 4항·36조 1항 단서·37조 2항 단서. 사유·이의제기 방법 필수')),
  'RIGHTS_ACTION_CD': vals(
    ('DELETED', '삭제', 'Deleted', '리뷰 관리자 삭제'),
    ('TEMP_MEASURE', '임시조치', 'Temporary Measure', '30일 접근 차단 (리뷰 PM-143 A)'),
@@ -495,6 +521,9 @@ CODE_PHASE = {}
 # 다른 도메인 그룹 재사용: 접수 경로는 주문 처리 기록 그룹(EMAIL만 고객센터 블록에서 받음, 주문 넘김), 판매 채널·동의 항목은 회원 그룹 (cs/cmm.py)
 REUSE = {'REQUEST_CHANNEL_CD': ('ORD', 'REQUEST_CHANNEL'), 'SALES_CHANNEL_CD': ('MBR', 'SALES_CHANNEL'), 'CONSENT_ITEM_CD': ('MBR', 'CONSENT_ITEM')}
 LATE_ADD = [('REQUEST_CHANNEL_CD', 'EMAIL')]  # 재사용 그룹에 더하는 값 (번호는 고객센터 블록)
+# 고객센터 설계 커밋(abe41bc) 뒤 법률 검토 CL-86~CL-91로 더한 그룹·값. 기존 번호를 지키려고 정책 그룹 뒤 번호를 받는다 (cs/cmm.py, 2026-12-08)
+LATE_COLS = ['REQUESTER_TYPE_CD', 'PRIVACY_RESULT_CD']
+LATE_VALS = [('PRIVACY_REQUEST_TYPE_CD', 'TRANSMISSION')]
 
 # 컬럼 없는 공통코드 그룹: 문의 유형 대·중 (CL-75 A). 값은 [제안]. ATTR1 상위 대분류(대분류 행은 빈칸), ATTR2 처리 기한 영업일 수, ATTR3 담당 팀(관리자 역할 코드), ATTR4 고객 화면 노출 Y/N
 _T = [('DELIVERY', '배송', 'Delivery', '', [('DELIVERY_STATUS', '배송 조회·지연', 'Delivery Status', '1'), ('DELIVERY_ADDRESS_CHANGE', '배송지 변경', 'Delivery Address Change', '1'), ('DELIVERY_SHORTAGE_DAMAGE', '미수령·훼손 신고', 'Delivery Shortage or Damage', '1')]),
@@ -535,6 +564,7 @@ CONFIRM = [
  ('정책값', '`INQUIRY_POLICY` 8개 중 4개가 [미정](재문의 기간, 무응답 종료 기간, 만족도 기간, 기한 임박 알림 시간, CM-26 A). 첨부 크기 단위는 `POLICY_UNIT`에 없어 [확인 필요].', '`INQUIRY_POLICY`'),
  ('문의 유형 값', '`INQUIRY_TYPE` 대 7·중 13개는 반영 때 넣은 [제안] 예시다. 처리 기한·담당 팀 역할 코드는 상담 조직을 정할 때 정한다 (CL-75 A).', '`INQUIRY_TYPE`'),
  ('외부 계약', '상담 솔루션(외부 상담 번호 형식·대화 전문 API), 전화 시스템(녹취 보관 기간), 첨부 검사 업체 [확인 필요] (CL-67 A, CL-68 A, CL-74 A).', '상담 기록, 첨부 검사'),
+ ('전송 요구 대상', '개인정보 전송 요구(개인정보 보호법 35조의2) 의무 대상 여부(시행령 42조의2 1항 1호: 평균매출액 1,800억 원 초과 + 전년도 말 직전 3개월 일평균 정보주체 100만 명 이상)·전송 형식·기한 [확인 필요: 법무] (CL-90 A).', '`PRIVACY_REQUEST_TYPE_CD` `TRANSMISSION`'),
  ('약관 사전 공지', '회원에게 불리한 약관 변경의 사전 공지 기간(30일) [확인 필요: 법무] (CL-78 A).', '`PRIOR_NOTICE_ID`'),
  ('다른 도메인 반영', '고객센터가 넘긴 일(주문 상태 이력·처리 기록 문의 FK와 접수 경로 `EMAIL`, 재고 보류 건 FK, 리뷰 권리침해 FK, 회원 동의 버전 값 참조·탈퇴 분리 보관·보유 사유 기산, 시스템 상태 이력 대상·데이터 변경 대상·재사용 금지 유형·외부 업체 유형, 배치 작업 3개, 알림 종류)은 각 도메인을 다시 열 때 그 도메인 결정 번호로 묻는다.', '정책명세 넘김 사항'),
  ('2차 DDL', '모두 2차라 1차 DDL에 없다 (CL-85 A). 주문 상태 이력 `CS_INQUIRY_ID`는 1차에 컬럼만 있고 FK 제약은 2차 (1차-6 A). DDL 대응 파일은 2차 때 만든다.', '구현 2차'),

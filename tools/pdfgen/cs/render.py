@@ -1,4 +1,4 @@
-# 고객센터(고객 지원 묶음, 접두어 CLM) 테이블 이름·컬럼 정의서 HTML (rvw/render.py에서 가져옴, 2026-12-08 CL-43~CL-85). 공통코드 CODE_ID는 cs/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_cs.json에서 읽는다.
+# 고객센터(고객 지원 묶음, 접두어 CLM) 테이블 이름·컬럼 정의서 HTML (rvw/render.py에서 가져옴, 2026-12-08 CL-43~CL-91, CL-86~CL-91은 법률 검토). 공통코드 CODE_ID는 cs/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_cs.json에서 읽는다.
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

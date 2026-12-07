@@ -1,0 +1,120 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 고객센터 화면</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 고객센터 · 문의 처리 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 고객 지원 묶음 고객센터 도메인 컬럼 정의서(제안), 고객센터 결정 CL-43~CL-91 기준 · 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>ADMIN</span><span class="steps">고객센터 · <b>문의 처리</b> · 상담 등록 · FAQ·템플릿 · 법정 문서</span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>문의 목록 (기한 순)</h3>
+   <div><span class="warn">기한 1시간 전</span> Q20261118-583120 권리침해 · 박서연(비회원)</div>
+   <div>Q20261119-904417 개인정보 열람 · 11-29 · 담당 7</div>
+   <div class="muted">[상태] [업무 구분] [유형] [담당] [악성 제외] [접수 경로]</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>문의 상세·대상</h3>
+   <div>회원 3 · 주문 20261112-482913 · 클레임 C20261116-118402</div>
+   <div class="muted">신청인 연락처 보기 (사유 입력, 접속 기록)</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>답변·내부 메모</h3>
+   <div class="in">답변 템플릿 [배송 지연 안내 ▾]</div>
+   <div class="chk">●고객 공개 ○내부 메모 · [임시 저장] [보내기]</div>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>담당·상태</h3>
+   <div class="in">담당 [상담원 7 ▾] · [고객 답변 대기로] [종료]</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>악성 표시</h3>
+   <div class="in">사유 [욕설·폭언 ▾] → 팀장에게 넘김</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">6</span>개인정보 요구 처리</h3>
+   <div>열람 · 요구자 본인 · 11-29까지</div>
+   <div class="in">결과 [일부 제한 ▾] 사유 · 이의제기 안내</div>
+   <div class="in">[연기 통지] [결과 통지]</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>권리침해 조치</h3>
+   <div class="in">리뷰 1 · [임시조치 30일] [삭제] [조치 안 함]</div>
+   <div class="muted">신청인 통지: 문자 · 11-18 16:10</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>첨부·증빙</h3>
+   <div>리뷰_캡처.jpg <span class="tag">검사 통과</span></div>
+   <div>신분증_사본.pdf <span class="tag">민감</span> 권한자만</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>대리 처리 기록</h3>
+   <div class="muted">시스템: 상담원 7이 배송지를 바꿨습니다.</div>
+  </div>
+ </div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:62%"><col style="width:19%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장 위치·규칙</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>목록·기한 감시</td><td><code>CLM_INQUIRY</code> 상태 <code>INQUIRY_STATUS_CD</code>·기한 <code>DUE_AT</code>(유형 <code>ATTR2</code> 영업일, 개인정보 요구는 접수 + 10일 달력일) 순. 배치 <code>CLM_INQUIRY_DEADLINE_MONITOR</code>가 1시간마다 기한 임박·지남을 담당에게 알림. 악성 <code>ABUSIVE_YN</code> = Y는 감시에서 뺌</td><td>CL-59 A, CL-62 A, CL-65 A, CL-84 A</td></tr>
+<tr><td class="k">2</td><td>상세·대상</td><td>대상 <code>ORDER_ID</code>·<code>ORDER_ITEM_ID</code>·<code>CLAIM_ID</code>·<code>STYLE_ID</code>·<code>REVIEW_ID</code>. 회원 연락처는 회원 계정을, 비회원·대리인은 신청인 칸 암호문을 복호화해 보이고 개인정보 접속 기록 <code>SYS_PII_ACCESS_LOG</code>(사유 <code>CUSTOMER_INQUIRY</code>)</td><td>CL-49 A~CL-51 A, CL-79 A, 시스템 결정</td></tr>
+<tr><td class="k">3</td><td>답변·메모</td><td><code>CLM_INQUIRY_MESSAGE</code> 작성자 <code>WRITER_TYPE_CD</code> = 상담원·<code>AGENT_ADMIN_USER_ID</code>, <code>CUSTOMER_VISIBLE_YN</code>(N = 내부 메모), 임시 저장은 <code>SENT_AT</code> NULL. 보낸 메시지는 고치지 않고 숨김 <code>HIDDEN_AT</code>만. 템플릿 <code>CLM_ANSWER_TEMPLATE</code>. 첫 답변이면 <code>FIRST_RESPONDED_AT</code>·<code>ANSWERED_AT</code> 캐시</td><td>CL-54 A~CL-56 A, CL-63 A, CL-77 A</td></tr>
+<tr><td class="k">4</td><td>담당·상태</td><td><code>ASSIGNED_ADMIN_USER_ID</code>·<code>ASSIGNED_AT</code> 덮어쓰기 + 데이터 변경 로그, 상태 변경마다 <code>SYS_STATUS_HIST</code> 1행·<code>ROW_VER</code>. 종료 <code>CLOSE_REASON_CD</code>·<code>CLOSED_AT</code></td><td>CL-59 A~CL-61 A</td></tr>
+<tr><td class="k">5</td><td>악성</td><td><code>ABUSIVE_REASON_CD</code>·<code>ABUSIVE_MARKED_BY_ADMIN_USER_ID</code>·<code>ABUSIVE_MARKED_AT</code>. 회원 제재(사유 <code>ABUSIVE_INQUIRY</code>)는 회원 화면에서 따로</td><td>CL-84 A</td></tr>
+<tr><td class="k">6</td><td>개인정보 요구</td><td><code>PRIVACY_REQUEST_TYPE_CD</code>·요구자 <code>REQUESTER_TYPE_CD</code>(대리인이면 위임장·가족관계 증빙 첨부 확인). 연기 통지 <code>PRIVACY_DEFER_NOTIFIED_AT</code>, 결과 <code>PRIVACY_RESULT_CD</code>·사유 <code>PRIVACY_RESULT_REASON_CN</code>(일부 제한·연기·거절이면 필수)·<code>PRIVACY_RESULT_NOTIFIED_AT</code>. 통지 문구에 이의제기 방법. 실제 조치는 각 도메인 화면에서 하고 문의에 시스템 메시지</td><td>CL-82 A, CL-86 A~CL-88 A, 시행령 41~46조</td></tr>
+<tr><td class="k">7</td><td>권리침해</td><td><code>RIGHTS_ACTION_CD</code>·<code>RIGHTS_ACTION_AT</code>, 리뷰 쪽은 숨김 사유 <code>RIGHTS_INFRINGEMENT_TEMP</code>·임시조치 종료 일시. 신청인 통지 <code>APPLICANT_NOTIFIED_AT</code>는 고른 수단 <code>RESULT_NOTICE_CHANNEL_CD</code>(회원도 고름)로 보내고 알림 결과 반영이 채움</td><td>CL-83 A, CL-89 A, 리뷰 PM-143 A</td></tr>
+<tr><td class="k">8</td><td>첨부</td><td><code>CLM_INQUIRY_ATTACHMENT</code> 검사 <code>SCAN_STATUS_CD</code>, 민감 증빙은 관리자 권한(메뉴·동작)이 있어야 열고 열 때마다 접속 기록, 종료 + 30일 <code>FILE_DELETE_DUE_AT</code></td><td>CL-73 A, CL-74 A</td></tr>
+<tr><td class="k">9</td><td>대리 처리</td><td>다른 도메인 화면에서 상담원이 처리하면 그 문의에 시스템 메시지(<code>WRITER_TYPE_CD</code> = 시스템) + 관리자 작업 로그</td><td>CL-69 A</td></tr>
+</table></div></div>
+
+<div class="pg"><h1>관리자 고객센터 · 상담 등록·FAQ·템플릿·법정 문서 (와이어프레임) <span class="b2">2차</span></h1>
+<div class="wrap"><div class="screen">
+ <div class="sec"><h3><span class="n">10</span>전화·채팅 상담 등록</h3>
+  <div class="chk">경로 ●전화 ○채팅 ○이메일 · 회원 검색 [회원 2 ▾]</div>
+  <div class="in">통화 번호 CALL-20261119-0042 · 요약 · [바로 종료]</div>
+  <div class="in">채팅 업체 [51 ▾] 상담 번호 CHT-88120456 · 전문 붙여넣기</div>
+  <div class="in">미수령·훼손 신고: 주문 상품 [3 ▾] 미수령 1</div>
+ </div>
+ <div class="sec"><h3><span class="n">11</span>상품 Q&amp;A 답변</h3>
+  <div class="in">스타일 MS26COT001 · 답변 · [숨김]</div>
+ </div>
+ <div class="sec"><h3><span class="n">12</span>FAQ·답변 템플릿</h3>
+  <div class="in">대분류 [배송 ▾] 질문·답변 · TOP 고정 · 순서 · 사용</div>
+ </div>
+ <div class="sec"><h3><span class="n">13</span>법정 문서 버전</h3>
+  <div class="in">이용약관 2.0 · 시행 12-15 · 게시 11-15 · 공지 4 · 변경 요약</div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:62%"><col style="width:19%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장 위치·규칙</th><th>근거</th></tr>
+<tr><td class="k">10</td><td>상담 등록</td><td>전화·채팅도 <code>CLM_INQUIRY</code> 1행, <code>REQUEST_CHANNEL_CD</code>(<code>PHONE</code>·<code>CHAT</code>·<code>EMAIL</code>), 접수 일시는 상담 시작 시각. 통화 번호 <code>EXTERNAL_CALL_ID_VAL</code>(녹취는 전화 시스템), 채팅 <code>EXTERNAL_VENDOR_ID</code> + <code>EXTERNAL_CONSULTATION_NO</code> UK·전문은 메시지로 옮김. 미수령·훼손 신고 <code>DELIVERY_REPORT_JSON</code>(확정은 배송)</td><td>CL-66 A~CL-70 A</td></tr>
+<tr><td class="k">11</td><td>Q&amp;A 답변</td><td><code>CLM_PRODUCT_QNA</code> <code>ANSWER_BODY_CN</code>·<code>ANSWER_ADMIN_USER_ID</code>·<code>ANSWERED_AT</code>, 숨김 <code>HIDDEN_AT</code>·<code>HIDDEN_BY_ADMIN_USER_ID</code>·<code>HIDDEN_REASON_CN</code></td><td>CL-48 A</td></tr>
+<tr><td class="k">12</td><td>FAQ·템플릿</td><td><code>CLM_FAQ</code>·<code>CLM_ANSWER_TEMPLATE</code> 대분류 <code>INQUIRY_TYPE_GROUP_CD</code>, <code>ROW_VER</code>, 지우면 논리 삭제</td><td>CL-76 A, CL-77 A</td></tr>
+<tr><td class="k">13</td><td>법정 문서</td><td><code>CLM_POLICY_DOCUMENT</code> 종류 <code>DOCUMENT_KIND_CD</code>·<code>DOCUMENT_VER</code>·<code>EFFECTIVE_AT</code>·<code>PUBLISHED_AT</code>(시행 이전)·변경 공지 <code>PRIOR_NOTICE_ID</code>·본문 해시. 시행 뒤 고치거나 지우지 않음. 사전 공지 기간은 [확인 필요: 법무]</td><td>CL-78 A</td></tr>
+</table><div class="note">문의 유형(<code>INQUIRY_TYPE</code>)의 처리 기한·담당 팀 역할 코드는 상담 조직을 정할 때 정한다(값 [제안], CL-75 A). 수수료는 받지 않는다(CL-91 A).</div></div></div></div>
+</body></html>

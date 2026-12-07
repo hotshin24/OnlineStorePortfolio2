@@ -9,10 +9,11 @@ import sys, os, html, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
 ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
-                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_반영범위.md')]}
-ANS = {1: 'a, a, a, a, a, a', 2: 'a, a, a, a, a', 3: 'a, a, a, a, a', 4: 'a, a, a, a, a, a, a', 5: 'a, a, a, a, a,', 6: 'a, a, a, a', 7: 'a, a, a, a', 8: 'a, a, a, a, a, a, a'}
-GNAME = {1: '문의 종류와 구성', 2: '문의 대상 연결', 3: '질문·답변 대화', 4: '상태·담당·기한', 5: '상담 기록', 6: '첨부·증빙 파일', 7: '문의 유형·FAQ', 8: '개인정보·법정·차수'}
-GLABEL = {}
+                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_반영범위.md'),
+                                (10, '10_법률그룹1.md'), (11, '11_법률그룹2.md')]}
+ANS = {1: 'a, a, a, a, a, a', 2: 'a, a, a, a, a', 3: 'a, a, a, a, a', 4: 'a, a, a, a, a, a, a', 5: 'a, a, a, a, a,', 6: 'a, a, a, a', 7: 'a, a, a, a', 8: 'a, a, a, a, a, a, a', 10: 'a, a, a', 11: 'a, a, a'}
+GNAME = {1: '문의 종류와 구성', 2: '문의 대상 연결', 3: '질문·답변 대화', 4: '상태·담당·기한', 5: '상담 기록', 6: '첨부·증빙 파일', 7: '문의 유형·FAQ', 8: '개인정보·법정·차수', 10: '개인정보 요구 결과·대리인·이의제기', 11: '통지 수단·전송 요구·수수료'}
+GLABEL = {10: '법률 그룹 1', 11: '법률 그룹 2'}
 IQ, MS, AT, QA, FQ, TP, PD = '`CLM_INQUIRY`', '`CLM_INQUIRY_MESSAGE`', '`CLM_INQUIRY_ATTACHMENT`', '`CLM_PRODUCT_QNA`', '`CLM_FAQ`', '`CLM_ANSWER_TEMPLATE`', '`CLM_POLICY_DOCUMENT`'
 TARGET = {
  'CL-43': f'{IQ}, {QA}', 'CL-44': f'{IQ} `INQUIRY_KIND_CD`', 'CL-45': f'{IQ} 신청인 그룹', 'CL-46': f'{IQ} `INQUIRY_NO`', 'CL-47': f'{IQ} `REQUEST_CHANNEL_CD`·`SALES_CHANNEL_CD`', 'CL-48': f'{QA}',
@@ -24,6 +25,8 @@ TARGET = {
  'CL-71': f'{AT}', 'CL-72': '정책값 `INQUIRY_ATTACHMENT_MAX_CNT`·`INQUIRY_ATTACHMENT_MAX_SIZE`', 'CL-73': f'{AT} 민감 증빙 그룹, 파일 삭제 그룹', 'CL-74': f'{AT} 검사 그룹',
  'CL-75': '공통코드 `INQUIRY_TYPE`', 'CL-76': f'{FQ}', 'CL-77': f'{TP}', 'CL-78': f'{PD}',
  'CL-79': f'{IQ} 신청인 그룹', 'CL-80': f'{IQ}·{QA} 개인정보 보유 공통 컬럼', 'CL-81': '탈퇴 분리 보관', 'CL-82': f'{IQ} 개인정보 요구 그룹', 'CL-83': f'{IQ} 권리침해 조치 그룹', 'CL-84': f'{IQ} 악성 문의 그룹', 'CL-85': '테이블 7개 차수',
+ 'CL-86': f'{IQ} 개인정보 요구 그룹', 'CL-87': f'{IQ} 개인정보 요구 그룹·신청인 그룹', 'CL-88': f'{IQ} 개인정보 요구 그룹', 'CL-89': f'{IQ} 결과 통지 수단',
+ 'CL-90': '값 목록 `PRIVACY_REQUEST_TYPE_CD`', 'CL-91': '정책명세',
 }
 REF = {
  'CL-43': '1:1 문의 `CLM_INQUIRY`와 상품 Q&A `CLM_PRODUCT_QNA`(이름 후보) 두 테이블.',
@@ -62,13 +65,21 @@ REF = {
  'CL-76': '`CLM_FAQ`(이름 후보) 논리 삭제, 대분류·질문·답변·노출·순서·상단 고정·캐시 3개·관리자 2개.',
  'CL-77': '`CLM_ANSWER_TEMPLATE`(이름 후보) 공용만, 논리 삭제, 변수 목록 [제안].',
  'CL-78': '`CLM_POLICY_DOCUMENT`(이름 후보): 문서 종류 5개(그룹 `POLICY_DOCUMENT_KIND`), 선택 동의 안내문의 동의 항목(회원 `CONSENT_ITEM` 재사용, 반영 해석), 버전, 시행·게시 일시, 본문·본문 해시(반영 해석), 변경 요지, 사전 공지 값 참조, 함수 UK. 회원 넘김(`TERMS_VER` 값 참조·매일 검증), 사전 공지 30일 [확인 필요: 법무].',
- 'CL-79': '비회원 이름 평문, 휴대폰·이메일 `_ENC`·`_HASH`·`HASH_KEY_VER`, 결과 통지 수단 2개(그룹 `INQUIRY_RESULT_NOTICE_CHANNEL`), 회원·비회원 CK 2개. 반영 해석: 내부 등록·분리 보관·파기 뒤는 신청인 칸 예외.',
+ 'CL-79': '비회원 이름 평문, 휴대폰·이메일 `_ENC`·`_HASH`·`HASH_KEY_VER`, 결과 통지 수단 2개(그룹 `INQUIRY_RESULT_NOTICE_CHANNEL`), 회원·비회원 CK 2개. 반영 해석: 내부 등록·분리 보관·파기 뒤는 신청인 칸 예외. [보완] 2026-12-08 법률 검토 CL-87 A(대리인 요구면 회원 문의도 신청인 칸)·CL-89 A(권리침해 요청이면 회원도 결과 통지 수단)로 신청인 CHECK 2개를 고치고 1개를 더함.',
  'CL-80': '두 테이블에 개인정보 보유 공통 컬럼 4개, 보유 사유 회원 `INQUIRY_RECORD`(기산 `ATTR`을 종료일로 바꾸는 것은 회원 넘김), 파기 배치 `CLM_INQUIRY_PURGE`(배치 넘김), 가리키는 행이 없으면 행 삭제(앱 검사).',
  'CL-81': '분리 보관 일시 `PII_ARCHIVED_AT`(반영 때 더한 컬럼, 두 테이블), 원본 파일 이름도 NULL, 탈퇴 확정 단계는 회원 넘김.',
- 'CL-82': '`PRIVACY_REQUEST_TYPE_CD` 5개(그룹 `PRIVACY_REQUEST_TYPE`)·연기·거절 사유·통지 일시 CK, 정책값 `PRIVACY_REQUEST_LEGAL_DAYS` 10 [예].',
- 'CL-83': '`RIGHTS_ACTION_CD` 3개(그룹 `INQUIRY_RIGHTS_ACTION`)·조치 일시·신청인 통지 일시, 권리침해면 리뷰 필수 CK. 리뷰 CONFIRM "권리침해 접수"를 닫을 수 있음(리뷰 넘김).',
+ 'CL-82': '`PRIVACY_REQUEST_TYPE_CD` 5개(그룹 `PRIVACY_REQUEST_TYPE`)·연기·거절 사유·통지 일시 CK, 정책값 `PRIVACY_REQUEST_LEGAL_DAYS` 10 [예]. [보완] 2026-12-08 법률 검토 CL-86 A로 사유 칸을 제한·연기·거절 사유 `PRIVACY_RESULT_REASON_CN`으로 바꾸고 처리 결과·결과 통지 일시를 더함, CL-87 A로 요구자 구분, CL-90 A로 전송 값.',
+ 'CL-83': '`RIGHTS_ACTION_CD` 3개(그룹 `INQUIRY_RIGHTS_ACTION`)·조치 일시·신청인 통지 일시, 권리침해면 리뷰 필수 CK. 리뷰 CONFIRM "권리침해 접수"를 닫을 수 있음(리뷰 넘김). [보완] 2026-12-08 법률 검토 CL-89 A로 회원 신청인도 결과 통지 수단을 고름.',
  'CL-84': '`ABUSIVE_YN`·사유 4개(그룹 `INQUIRY_ABUSIVE_REASON`)·관리자·일시 CK.',
  'CL-85': '7개 모두 2차, 1차 DDL 그대로. 주문 상태 이력 `CS_INQUIRY_ID`는 1차 컬럼, FK 제약 2차.',
+ 'CL-86': '처리 결과 `PRIVACY_RESULT_CD`(새 그룹 `PRIVACY_REQUEST_RESULT`: `ACCEPTED`·`PARTIALLY_LIMITED`·`DEFERRED`·`REFUSED`)·결과 통지 일시 `PRIVACY_RESULT_NOTIFIED_AT`, '
+          '사유 칸을 제한·연기·거절 사유 `PRIVACY_RESULT_REASON_CN`(옛 `PRIVACY_DEFER_REASON_CN`)으로, 연기 통지 일시는 그대로. CK 4개, 결과·통지 누락은 기한 감시·매일 검증. 반영 해석: 연기 뒤 최종 결과가 사유 칸을 덮어써도 연기 통지 문구는 문의 시스템 메시지에 남는다.',
+ 'CL-87': '요구자 구분 `REQUESTER_TYPE_CD`(새 그룹 `PRIVACY_REQUESTER_TYPE`: `SELF`·`LEGAL_REPRESENTATIVE`·`DELEGATE`, 개인정보 요구면 필수 CK). 대리인 이름·연락처는 신청인 칸(회원 문의도 대리인이면 허용, CL-79 A CHECK를 고침), '
+          '대리인이면 이름 + 연락처 하나 필수(CK), 위임 대리인 위임장·법정대리인 가족관계 증빙 첨부 필수는 앱 검사 + 매일 검증. 본인이면 로그인·본인인증만(표준지침 34조).',
+ 'CL-88': '이의제기 여부 `OBJECTION_YN`(기본 N, Y면 개인정보 요구 + 원래 문의 `PARENT_INQUIRY_ID` 필수 CK). 원래 문의가 일부 제한·연기·거절로 끝났는지는 앱 검사. 결과 통지 문구에 이의제기 방법(문의 화면 링크).',
+ 'CL-89': '`RESULT_NOTICE_CHANNEL_CD`를 권리침해 요청이면 회원도 고름(필수는 접수 앱 검사, 연락처는 회원 계정 값을 읽고 복사하지 않음). CL-79 A CHECK 2개를 고침.',
+ 'CL-90': '요구 종류 값 `TRANSMISSION`(전송, 2차, 번호는 고객센터 블록 늦은 값). 대상 여부·전송 형식·기한은 [확인 필요: 법무], 전송 파일은 문의 첨부(검사 CL-74 A).',
+ 'CL-91': '컬럼 없음. 정책명세 개인정보 요구 조에 "수수료·우송료를 받지 않고 화면·이메일·전자 파일로 제공" 항.',
 }
 def _sections(md):
     out = []
@@ -77,7 +88,7 @@ def _sections(md):
     return out
 def _opts(body):
     rows = [l for l in body.split('\n') if l.startswith('| ')]
-    assert rows and rows[0].startswith('| 기호'), body[:80]
+    assert rows and (rows[0].startswith('| 기호') or rows[0].startswith('| 안')), body[:80]
     o = []
     for l in [r for r in rows[1:] if not re.match(r'^\|\s*-', r)]:
         c = [x.strip() for x in l.strip().strip('|').split(' | ')]
@@ -88,12 +99,14 @@ def _rec(body):
     m = re.search(r'^\*\*추천:? ([A-C])[.:]\*\*(.*)\Z', body, re.M | re.S)
     return m.group(1), m.group(2).strip()
 def _why(body):
-    return re.split(r'\n\| 기호', body)[0].strip()
+    return re.split(r'\n\| (?:기호|안) \|', body)[0].strip()
 
 C = []
 _first = {}
 GROUP_OF = {}
-for g in range(1, 9):
+for g in list(range(1, 9)) + [10, 11]:
+    if g == 10:  # 반영 범위 원문은 CL-85(그룹 8 마지막) 경위 끝에
+        _l = list(C[-1]); _l[3] = _l[3] + '\n\n[반영 범위 원문 (그룹 8 답을 받은 뒤 알림, 사용자 답 "반영해")]\n' + ORIG[9].strip(); C[-1] = tuple(_l)
     md_ = ORIG[g]; secs = _sections(md_); ans = [x.strip().upper()[:1] for x in ANS[g].split(',') if x.strip() and x.strip() != '반영해']
     assert len(secs) == len(ans), (g, len(secs), ans)
     head = md_.split('### ')[0].strip()
@@ -107,6 +120,8 @@ for g in range(1, 9):
                 pre = ('경위: wyffashion 계정, 리뷰 마무리 커밋 뒤 사용자 "다음 작업 제안해" → 제안 A(고객센터 설계, 고객 지원 묶음의 남은 도메인) "a" → 패턴 검토(아래 원문) → "다음 진행" → 결정 단계 질문 43개 8개 그룹 (2026-12-08). '
                        '번호는 같은 묶음 클레임 번호 뒤(CL-43부터, 도메인 통합 DG-8 A). 기록 주: 패턴 검토 원문은 세부 항목을 "42개"로 적었으나 목록은 44개이고, 8-7(상담원 조회 접속 기록)은 이미 정해져 묻지 않아 질문은 43개다.\n\n'
                        '[패턴 검토 원문]\n' + ORIG[0].strip() + '\n\n' + pre)
+            if g == 10:
+                pre = ('경위: 고객센터 설계 커밋(`abe41bc`) 뒤 사용자 "다음 작업 제안" → 제안 A(고객센터 마무리: 화면, 법률 검토, 용어집) "a" → `docs/pdf/법률/` 원문 대조(개인정보 보호법 35~38조·시행령 41~47조, 정보통신망법 44조의2, 전자상거래법 시행령 6조, 표준 개인정보 보호지침 34조) → 이미 지킨 것과 빈 곳 6개를 알리고 질문 6개 2개 그룹 (2026-12-08).\n\n' + pre)
             why = pre + why
             _first[g] = no
         else:
@@ -114,7 +129,6 @@ for g in range(1, 9):
         GROUP_OF[no] = g
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{GLABEL.get(g, f"그룹 {g}")} ({GNAME[g]}) 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
 assert [c[0] for c in C] == [f'CL-{i}' for i in range(43, 43 + len(C))], [c[0] for c in C]
-_l = list(C[-1]); _l[3] = _l[3] + '\n\n[반영 범위 원문 (그룹 8 답을 받은 뒤 알림, 사용자 답 "반영해")]\n' + ORIG[9].strip(); C[-1] = tuple(_l)
 CHANGED = {}
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

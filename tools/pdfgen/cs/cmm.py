@@ -1,11 +1,11 @@
-# 고객센터(고객 지원 묶음, 접두어 CLM) 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_cs.json을 만든다 (2026-12-08 고객센터 설계, CL-43~CL-85, rvw/cmm.py에서 가져옴).
+# 고객센터(고객 지원 묶음, 접두어 CLM) 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_cs.json을 만든다 (2026-12-08 고객센터 설계, CL-43~CL-91(CL-86~CL-91은 법률 검토, 늦은 번호 LATE_COLS·LATE_VALS), rvw/cmm.py에서 가져옴).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <prd> <dlv> <ord> <pay> <inv> <wms> <cmm> <adm> <sys> <bat> <ntf> <clm> <프로모션 prm> <전시 dsp> <리뷰 rvw>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_cs.json을 쓴다. cs/render.py가 같은 폴더의 code_ids_cs.json을 읽는다.
 # 번호는 리뷰 블록(그룹 1721~1740, 값 103361~103500) 다음 블록에서 받고 시작 번호를 고정한다: 그룹 1741~1760, 값 103501~103640.
 # 주문 접수 경로 그룹에 더하는 값 EMAIL(CL-47 A, 주문 넘김)과 고객센터 정책 그룹 INQUIRY_POLICY, 컬럼 없는 그룹 INQUIRY_TYPE도 같은 블록.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, EXTRA_GROUPS, REUSE, LATE_ADD
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, EXTRA_GROUPS, REUSE, LATE_ADD, LATE_COLS, LATE_VALS
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -23,7 +23,6 @@ CLMG = json.load(open(sys.argv[14], encoding='utf-8'))['groups']
 PRMG = json.load(open(sys.argv[15], encoding='utf-8'))['groups']
 DSPG = json.load(open(sys.argv[16], encoding='utf-8'))['groups']
 RVWG = json.load(open(sys.argv[17], encoding='utf-8'))['groups']
-LATE_VALS = []
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
@@ -47,7 +46,7 @@ for c, g in ORD_REUSE.items():
     assert list(ORD[g]['codes']) == [v[0] for v in CODES[c] if (c, v[0]) not in LATE_ADD], (c, g)
 SAME = {'LAST_MESSAGE_WRITER_TYPE_CD': 'WRITER_TYPE_CD'}
 GROUP_NAME = {'INQUIRY_KIND_CD': 'INQUIRY_KIND', 'RESULT_NOTICE_CHANNEL_CD': 'INQUIRY_RESULT_NOTICE_CHANNEL', 'INQUIRY_STATUS_CD': 'INQUIRY_STATUS', 'CLOSE_REASON_CD': 'INQUIRY_CLOSE_REASON',
-              'PRIVACY_REQUEST_TYPE_CD': 'PRIVACY_REQUEST_TYPE', 'RIGHTS_ACTION_CD': 'INQUIRY_RIGHTS_ACTION', 'ABUSIVE_REASON_CD': 'INQUIRY_ABUSIVE_REASON', 'WRITER_TYPE_CD': 'INQUIRY_WRITER_TYPE',
+              'PRIVACY_REQUEST_TYPE_CD': 'PRIVACY_REQUEST_TYPE', 'REQUESTER_TYPE_CD': 'PRIVACY_REQUESTER_TYPE', 'PRIVACY_RESULT_CD': 'PRIVACY_REQUEST_RESULT', 'RIGHTS_ACTION_CD': 'INQUIRY_RIGHTS_ACTION', 'ABUSIVE_REASON_CD': 'INQUIRY_ABUSIVE_REASON', 'WRITER_TYPE_CD': 'INQUIRY_WRITER_TYPE',
               'FILE_FORMAT_CD': 'INQUIRY_FILE_FORMAT', 'EVIDENCE_KIND_CD': 'INQUIRY_EVIDENCE_KIND', 'SCAN_STATUS_CD': 'INQUIRY_ATTACHMENT_SCAN_STATUS', 'DOCUMENT_KIND_CD': 'POLICY_DOCUMENT_KIND'}
 PAY_REUSE = ORD_REUSE
 for c, s in SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
@@ -80,6 +79,7 @@ g, c = PRM_FIRST_G, PRM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 for x in G:
+    if x[1] in LATE_COLS: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[1], v[0]) in LATE_VALS: continue
@@ -92,13 +92,19 @@ for r in POLICY:
     CODEID[('INQUIRY_POLICY', r[0])] = c; c += 1
 assert c - 1 <= PRM_LAST_C, f'고객센터 코드 값이 블록 값 자리({PRM_LAST_C})를 넘음'
 assert g - 1 <= PRM_LAST_G, f'고객센터 그룹 블록({PRM_FIRST_G}~{PRM_LAST_G})을 넘음'
-LG, LC = g - 1, c - 1
-LATE_FIRST_C = PRM_LAST_C + 1  # 늦은 값 자리 (지금 없음)
-for k, (col, v) in enumerate(LATE_VALS):
+LATE_FIRST_C = c  # 늦은 값·그룹 (법률 검토 CL-86~CL-91, 설계 커밋 뒤 더해 정책 값 뒤 번호)
+for col, v in LATE_VALS:
     gname = next(x[0] for x in G if x[1] == col)
-    CODEID[(gname, v)] = LATE_FIRST_C + k
+    CODEID[(gname, v)] = c; c += 1
+for x in G:
+    if x[1] not in LATE_COLS: continue
+    GID[x[0]] = g; g += 1
+    for v in x[7]:
+        CODEID[(x[0], v[0])] = c; c += 1
+assert c - 1 <= PRM_LAST_C and g - 1 <= PRM_LAST_G, '고객센터 블록을 넘음'
+LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= PRM_LAST_G)
-_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C or LATE_FIRST_C <= x < LATE_FIRST_C + len(LATE_VALS))
+_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 고객센터 블록(그룹 {G0}~{PRM_LAST_G}, 값 {C0}~{PRM_LAST_C})과 겹침: 그룹 {_og}, 값 {_oc}'
 
 COLMAP = {}
@@ -120,7 +126,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + len(LATE_VALS)
+NV = LC - C0 + 1
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 다른 도메인과 겹치지 않게 `INQUIRY_`·`PRIVACY_REQUEST_`·`POLICY_DOCUMENT_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 16개 도메인 그룹 이름과 겹치지 않는지 검사).'),
@@ -130,7 +136,7 @@ CONFIRM = [
  ('정책값', f'고객센터 정책 그룹 `INQUIRY_POLICY` 값 {NPV}개 중 [미정] {NPU}개 (CM-26 A). 첨부 크기 단위(MB)는 `POLICY_UNIT`에 없어 단위 칸이 비어 있다 [확인 필요] (공통코드 넘김).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 고객센터 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-08 · 고객센터 컬럼 검토 CL-43~CL-85 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-08 · 고객센터 컬럼 검토 CL-43~CL-91 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개(컬럼 없는 문의 유형 그룹 포함) + 고객센터 정책 그룹 1개 · 새 코드 값 {NV - NPV}개(주문 그룹에 더하는 <code>EMAIL</code> 1개 포함) + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 4개(회원 3, 주문 1, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
