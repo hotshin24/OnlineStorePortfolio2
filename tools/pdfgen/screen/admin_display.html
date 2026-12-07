@@ -1,0 +1,159 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 전시 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 기획전·화면 편성 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-07 · 마케팅·전시 묶음 전시 도메인 컬럼 정의서(제안), 전시 결정 PM-50~PM-100 기준 · 테이블 16개 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 블랙프라이데이 기획전 EXH2611-0004(최대 40%), 메인 배너·주간 베스트, 출근룩 코디 콘텐츠</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">전시 &gt; <b>기획전 등록·검수</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>기획전 EXH2611-0004</h3>
+   <div class="in">유형 ▾ 세일 · 캠페인 ▾ 26FW 연말</div>
+   <div class="in">관리 이름: 26FW 블랙프라이데이 아우터</div>
+   <div class="in">고객 표시 이름: 블랙프라이데이 최대 40%</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>혜택 문구·실증</h3>
+   <div class="in">혜택 최대 할인율: 40.0 %</div>
+   <div class="in">혜택·유의 사항: 니트 최대 40%·코트 20%, 어반 라인 제외</div>
+   <div class="muted">승인 때 계산: 최대 40.0 · 최소 20.0 · 24개 중 3개 40% (품절 제외)</div>
+   <div class="warn">입력값 &gt; 최대 할인율이면 승인 불가</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>섹션(탭)</h3>
+   <table><tr><th>순서</th><th>탭</th><th>구성</th><th>기본 정렬</th></tr>
+   <tr><td>10</td><td>MD 추천</td><td>수동</td><td>추천순</td></tr>
+   <tr><td>20</td><td>아우터</td><td>조건</td><td>할인율순</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>조건·예외 (아우터 탭)</h3>
+   <div class="in">포함: 관리 분류 코트 + 시즌 26FW · 제외: 브랜드 어반</div>
+   <div class="in">핀 1번: MS26STS001 블랙 11-27~12-01</div>
+   <div class="muted">품절 상품은 "품절" 표시와 함께 맨 뒤 (핀도)</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">5</span>노출</h3>
+   <div class="in">11-27 00:00 ~ 12-01 23:59</div>
+   <div class="in">채널 ☑PC ☑모바일 웹 ☑앱 · 사용 Y</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>노출 대상</h3>
+   <div class="muted">행 없음 = 모두 · (예) 등급 PLATINUM, BLACK</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>상품 상세 노출</h3>
+   <div class="in">상세 링크 Y · 우선순위 10</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>상태·승인</h3>
+   <div>공개 → 12-02 00:00 종료</div>
+   <div class="muted">작성 7 · 승인 3 (작성자와 다른 관리자)</div>
+   <div class="muted">[검수 요청] [승인] [반려] [철회]</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>게시 버전</h3>
+   <div class="muted">v1 "최대 50%" 11-27~11-28 · v2 "최대 40%" 11-28~12-02 · 보존 2027-06-02</div>
+  </div>
+  <div class="sec"><h3><span class="n">10</span>미리보기</h3>
+   <div class="muted">[링크 만들기] 48시간 서명 토큰 (DB 행 없음)</div>
+  </div>
+ </div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:13%"><col style="width:64%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>기획전 기본</td><td><code>PRM_EXHIBITION</code> <code>EXHIBITION_NO</code>(UK, <code>EXH</code>+YYMM+<code>-</code>+순번, 재사용 금지), <code>EXHIBITION_TYPE_CD</code>(5개), <code>CAMPAIGN_ID</code>(<code>PRM_CAMPAIGN</code>), <code>EXHIBITION_NM</code>·<code>CUSTOMER_DISPLAY_NM</code>·<code>SUMMARY_DESC</code>, 대표 이미지 <code>PC_BANNER_IMAGE_PATH_VAL</code>·<code>MOBILE_BANNER_IMAGE_PATH_VAL</code></td><td>PM-56 A, PM-67 A, PM-90 A</td></tr>
+<tr><td class="k">2</td><td>혜택 문구·실증</td><td><code>BENEFIT_MAX_DISCOUNT_RT</code>(0.1~100 CK, NULL이면 할인율 문구 없음), <code>BENEFIT_NOTICE_DESC</code>. 승인 때 앱이 섹션 구성 상품(품절 제외) 할인율 통계를 계산해 입력값이 최대보다 크면 거부, 통계는 <code>PRM_DISPLAY_PUBLISH_HIST</code> <code>CONTENT_SNAPSHOT_JSON</code> <code>benefit_evidence</code>. 매일 검증이 다시 계산해 어긋나면 담당 알림</td><td>PM-95 A, PM-99 A, 표시광고법 5조 1항</td></tr>
+<tr><td class="k">3</td><td>섹션(탭)</td><td><code>PRM_EXHIBITION_SECTION</code> <code>SECTION_NM</code>·<code>SORT_SN</code>, <code>COMPOSITION_METHOD_CD</code>(수동·조건), <code>DEFAULT_SORT_METHOD_CD</code>(7개), 탭별 노출 기간·채널·사용 여부</td><td>PM-57 A, PM-58 C, PM-80 A</td></tr>
+<tr><td class="k">4</td><td>조건·예외·핀</td><td><code>PRM_DISPLAY_RULE</code> <code>EXHIBITION_SECTION_ID</code>(부모 두 칸 중 하나), <code>RULE_CONDITION_TYPE_CD</code>, <code>INCLUSION_TYPE_CD</code>, 조건 FK 하나. <code>PRM_DISPLAY_EXCEPTION</code> <code>STYLE_ID</code>·<code>STYLE_COLOR_ID</code>, <code>PIN_SN</code>·<code>PIN_START_AT</code>·<code>PIN_END_AT</code>. 결과는 <code>PRM_DISPLAY_MAPPING</code>(편입 아웃박스로 재계산). 품절 순서는 조회 규칙(컬럼 없음)</td><td>PM-51 C, PM-58 C, PM-81 A, PM-93 A, PM-94 A, PM-99 A</td></tr>
+<tr><td class="k">5</td><td>노출</td><td><code>DISPLAY_START_AT</code>·<code>DISPLAY_END_AT</code>, <code>DISPLAY_CHANNEL_JSON</code>(NULL = 모든 채널, 다값 인덱스), <code>USE_YN</code></td><td>PM-76 A</td></tr>
+
+<tr><td class="k">6</td><td>노출 대상</td><td><code>PRM_DISPLAY_TARGET</code> <code>EXHIBITION_ID</code>, <code>AUDIENCE_TYPE_CD</code>(등급·비회원·회원·신규 회원·임직원), <code>GRADE_ID</code></td><td>PM-77 A</td></tr>
+<tr><td class="k">7</td><td>상품 상세 노출</td><td><code>DETAIL_PAGE_DISPLAY_YN</code> Y ⇔ <code>DETAIL_PAGE_PRIORITY_SN</code> NOT NULL (CK)</td><td>PM-62 B</td></tr>
+<tr><td class="k">8</td><td>상태·승인</td><td><code>DISPLAY_STATUS_CD</code>(작성·검수 대기·예약·공개·종료·철회), <code>STATUS_CHANGED_AT</code>·<code>WITHDRAWN_REASON_CN</code>, <code>AUTHOR_ADMIN_USER_ID</code>·<code>APPROVER_ADMIN_USER_ID</code>·<code>APPROVED_AT</code>(작성 ≠ 승인 CK), 상태 변경은 <code>SYS_STATUS_HIST</code>. 종료·철회 트랜잭션은 이 기획전을 가리키는 <code>PRM_DISPLAY_SECTION_ITEM</code> <code>DISPLAY_END_AT</code>을 당김</td><td>PM-59 A, PM-78 A, PM-96 A</td></tr>
+<tr><td class="k">9</td><td>게시 버전</td><td><code>PRM_DISPLAY_PUBLISH_HIST</code> <code>PUBLISH_VER_NO</code>·<code>PUBLISH_START_AT</code>·<code>PUBLISH_END_AT</code>·<code>RETAIN_UNTIL_AT</code>(종료 + 6개월 이상 CK), <code>CONTENT_HASH</code></td><td>PM-85 A, PM-86 A</td></tr>
+<tr><td class="k">10</td><td>미리보기</td><td>DB 행 없음. 서명 토큰, 정책값 <code>DISPLAY_POLICY.PREVIEW_LINK_VALID_PERIOD</code></td><td>PM-79 A</td></tr>
+</table><div class="note"><b>예:</b> 처음 "최대 50%"로 공개했지만 니트 50% 특가가 11-28 09:00에 끝나 담당이 혜택 최대 할인율을 40.0으로 고쳐 다시 승인했습니다. 게시 버전 v1·v2에 각 시점의 실증 근거가 남고, 둘 다 종료 + 6개월까지 지우지 않습니다(PM-95 A, PM-86 A).</div></div></div>
+<div class="pg"><h1 style="font-size:11pt">관리자 기획전·화면 편성 화면 · 메인 편성과 콘텐츠 <span class="b2">2차</span></h1><div class="wrap"><div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">전시 &gt; <b>메인 편성 · 콘텐츠</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">11</span>페이지: 메인</h3>
+   <div class="in">유형 ▾ 메인 · 담당 7 · 사용 Y</div>
+  </div>
+  <div class="sec"><h3><span class="n">12</span>섹션</h3>
+   <table><tr><th>순서</th><th>유형</th><th>제목</th><th>설정</th></tr>
+   <tr><td>10</td><td>배너</td><td>—</td><td>아이템 2</td></tr>
+   <tr><td>20</td><td>상품 목록</td><td>이번 주 MD 추천</td><td>아이템 2</td></tr>
+   <tr><td>30</td><td>자동 목록</td><td>신상품</td><td>신상품순 8</td></tr>
+   <tr><td>40</td><td>자동 목록</td><td>주간 베스트</td><td>판매량순 8 · 최근 <b>7</b>일</td></tr></table>
+   <div class="warn">판매량순이면 집계 기간 일수 필수</div>
+  </div>
+  <div class="sec"><h3><span class="n">13</span>배너 아이템</h3>
+   <div class="item"><div class="thumb">PC·M</div><div>블랙프라이데이 → 기획전 EXH2611-0004<br><span class="muted">11-27~12-01 · 대체 텍스트 필수</span><br><span class="muted">기획전 종료 시각에 노출 종료 자동 조정</span></div></div>
+   <div class="item"><div class="thumb">PC·M</div><div>겨울 코트 → 메뉴 코트<br><span class="muted">12-02~ · 비회원만</span></div></div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">14</span>콘텐츠 CNT2612-0001</h3>
+   <div class="in">유형 ▾ 코디 · 제목: 출근룩 코디 5가지</div>
+   <div class="muted">본문 블록 · 상품 태그 2 (사진 2번 42.5%, 30.0%)</div>
+  </div>
+  <div class="sec"><h3><span class="n">15</span>협찬·광고 표시</h3>
+   <div class="in">경제적 대가 ◉ Y ○ N</div>
+   <div class="in">표시 문구: 광고 · 모델 A에게 원고료를 지급했습니다</div>
+  </div>
+  <div class="sec"><h3><span class="n">16</span>사용 허용</h3>
+   <div class="in">~2027-02-28 · 모델 A 국내 온라인만</div>
+   <div class="muted">7일 전 담당 알림, 지나면 자동 종료</div>
+  </div>
+  <div class="sec"><h3><span class="n">17</span>공지</h3>
+   <div class="muted">개인정보 유출 PIB20261210-01 · 12-11~2027-01-10 · 상단 고정</div>
+  </div>
+  <div class="sec"><h3><span class="n">18</span>검색 사전</h3>
+   <div class="muted">동의어 트위드 자켓 → 트위드 재킷 · 추천 패딩 · 금칙어</div>
+  </div>
+ </div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:13%"><col style="width:64%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치</th><th>근거</th></tr>
+<tr><td class="k">11</td><td>편성 페이지</td><td><code>PRM_DISPLAY_PAGE</code> <code>PAGE_TYPE_CD</code>(메인·카테고리 메인·브랜드관·랜딩), 대상 <code>DISPLAY_CATEGORY_ID</code>·<code>BRAND_ID</code>·<code>LANDING_PATH_KEY_VAL</code>, <code>ACTIVE_PAGE_KEY_VAL</code>(생성 컬럼 UK), <code>RESPONSIBLE_ADMIN_USER_ID</code></td><td>PM-63 A, PM-64 A, PM-73 A</td></tr>
+<tr><td class="k">12</td><td>섹션</td><td><code>PRM_DISPLAY_SECTION</code> <code>SECTION_TYPE_CD</code>(6개), <code>SECTION_TITLE_NM</code>·<code>SORT_SN</code>, 자동 목록 <code>AUTO_SORT_METHOD_CD</code>·<code>AUTO_ITEM_LIMIT_CNT</code>·<code>AUTO_SOURCE_DISPLAY_CATEGORY_ID</code>, <code>SALES_AGGREGATE_DAY_CNT</code>(판매량순 <code>BEST</code>이면 1~365 필수 CK, 화면 "최근 n일 판매량 기준", 원천 상품 판매 일 집계)</td><td>PM-65 B, PM-97 A</td></tr>
+<tr><td class="k">13</td><td>배너 아이템</td><td><code>PRM_DISPLAY_SECTION_ITEM</code> <code>SECTION_TYPE_CD</code>(사본, 복합 FK), 대상 다섯 중 하나(<code>STYLE_ID</code>·<code>EXHIBITION_ID</code>·<code>DISPLAY_CONTENT_ID</code>·<code>LINK_DISPLAY_CATEGORY_ID</code>·<code>EXTERNAL_LINK_URL</code>), <code>PC_IMAGE_PATH_VAL</code>·<code>MOBILE_IMAGE_PATH_VAL</code>·<code>ALTERNATIVE_TEXT_CN</code>, 노출 기간. 대상 기획전·콘텐츠가 공개가 아니면 보이지 않고 종료·철회 때 <code>DISPLAY_END_AT</code>을 당김. 비회원만은 <code>PRM_DISPLAY_TARGET</code> <code>GUEST</code></td><td>PM-66 A, PM-67 A, PM-68 A, PM-96 A</td></tr>
+<tr><td class="k">14</td><td>콘텐츠</td><td><code>PRM_DISPLAY_CONTENT</code> <code>CONTENT_NO</code>·<code>CONTENT_TYPE_CD</code>·<code>CONTENT_TITLE_NM</code>·<code>BODY_BLOCK_JSON</code>, 상품 태그 <code>PRM_DISPLAY_CONTENT_PRODUCT</code> <code>TAG_IMAGE_KEY_VAL</code>·<code>TAG_POSITION_X_RT</code>·<code>TAG_POSITION_Y_RT</code></td><td>PM-69 A~PM-71 A</td></tr>
+
+<tr><td class="k">15</td><td>협찬·광고 표시</td><td><code>SPONSORED_YN</code> Y ⇔ <code>SPONSORSHIP_DISCLOSURE_DESC</code> NOT NULL (CK), 게시 버전 사본에 포함</td><td>PM-98 A, 고시 Ⅱ 3-나(2)</td></tr>
+<tr><td class="k">16</td><td>사용 허용</td><td><code>USAGE_ALLOWED_UNTIL_AT</code>·<code>USAGE_CONDITION_MEMO_CN</code>, 사전 알림 일수 <code>DISPLAY_POLICY.USAGE_EXPIRY_NOTICE_DAYS</code></td><td>PM-72 A</td></tr>
+<tr><td class="k">17</td><td>공지</td><td><code>PRM_NOTICE</code> <code>NOTICE_TYPE_CD</code>, <code>PII_BREACH_INCIDENT_NO</code>, <code>TOP_FIXED_YN</code>·<code>POST_START_AT</code>·<code>POST_END_AT</code>(유출이면 30일 이상·상단 고정 CK)</td><td>PM-75 A, 시스템 SY-44 A</td></tr>
+<tr><td class="k">18</td><td>검색 사전</td><td><code>PRM_SEARCH_DICTIONARY</code> <code>DICTIONARY_TYPE_CD</code>(동의어·추천·금칙어), <code>KEYWORD_VAL</code>·<code>NORMALIZED_KEYWORD_VAL</code>·<code>TARGET_KEYWORD_JSON</code></td><td>PM-83 A</td></tr>
+</table><div class="note"><b>예:</b> 메인 배너 1번은 노출 종료를 비워 두어도 블랙프라이데이가 12-02 00:00에 종료될 때 그 시각으로 당겨지고, 그 전에도 기획전이 공개 상태가 아니면 보이지 않습니다(PM-96 A, 부당한 표시·광고 고시 3-라(8)). 주간 베스트는 "최근 7일 판매량 기준"을 보입니다(PM-97 A).</div></div></div></div>
+</body></html>

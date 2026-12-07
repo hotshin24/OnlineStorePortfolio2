@@ -457,7 +457,7 @@ BIZ_PRD = ('상품', [
   '`PRD_STYLE`의 UK'),
  ('관리 분류·전시 카테고리', '상품 분류 두 가지', 'Management Category, Display Category',
   '관리 분류는 복종 기준의 상품 분류(대·중·소)이고, 전시 카테고리는 고객 메뉴의 분류다.',
-  '스타일에는 관리 분류만 둔다(스타일당 1개). 통계·생산·사이즈 체계·고시 품목의 기준이다. 전시 카테고리는 전시(`DSP`) 도메인에서 따로 매핑한다 (상품 4, 5 C).',
+  '스타일에는 관리 분류만 둔다(스타일당 1개). 통계·생산·사이즈 체계·고시 품목의 기준이다. 전시 카테고리는 마케팅·전시 묶음의 전시 도메인이 편입 규칙·예외로 따로 매핑한다 (상품 4, 5 C, 전시 PM-51 C).',
   '관리 분류 "니트 > 풀오버", 전시 "겨울 신상"'),
  ('정가·판매가', '가격 3가지', 'List Price, Sale Price',
   '정가는 스타일의 기준 가격, 판매가는 실제 파는 가격, 추가 금액은 SKU별로 더하는 금액이다.',
@@ -837,11 +837,53 @@ BIZ_PRM = ('프로모션', [
 def _add(ch, xs):
     next(r for c, r in BIZ if c == ch).extend(xs)
 _add('결제', ADD_PAY); _add('배송', ADD_DLV); _add('재고', ADD_INV)
-BIZ = [BIZ_MBR, BIZ_PRD, BIZ_ORD] + BIZ + [BIZ_SYS, BIZ_LEGAL, BIZ_PRM]
+BIZ_DSP = ('전시', [
+ ('전시 카테고리', '고객 메뉴', 'Display Category',
+  '고객이 보는 상품 메뉴(대·중·소). 관리 분류와 따로 둔다.',
+  '`PRM_DISPLAY_CATEGORY` 고정 3단계, 단계 코드 3개로 경로 키 생성 컬럼(UK)과 상위 경로 키(자기 FK)를 만든다 (전시 PM-50 A). 사용 중지 때 후속 카테고리로 넘기고 경로 키는 재사용하지 않는다 (PM-55 A).',
+  '`women/outer/coat` 여성 > 아우터 > 코트'),
+ ('편입 규칙·예외', '상품 자동 편입', 'Display Rule, Display Exception',
+  '메뉴·기획전 섹션에 상품을 조건으로 자동으로 넣고, 예외로 따로 넣거나 뺀다.',
+  '`PRM_DISPLAY_RULE` 조건 4종(관리 분류·성별·브랜드·시즌, 같은 종류 OR·종류끼리 AND), `PRM_DISPLAY_EXCEPTION` 포함·제외와 핀 순서·기간, 제외가 우선 (PM-51 C, PM-52 B, PM-81 A). 결과는 `PRM_DISPLAY_MAPPING` 캐시, 상품·규칙 변경은 편입 아웃박스로 바로 재계산 (PM-54 A, PM-94 A).',
+  '코트 메뉴 = 관리 분류 코트 + 성별 여성·공용'),
+ ('기획전', '컬렉션, 세일 화면', 'Exhibition',
+  '세일·컬렉션·브랜드 위크·신상품 화면 하나. 탭(섹션)으로 나눈다.',
+  '`PRM_EXHIBITION` 1화면 1행, 번호 `EXH` + 연월 4자리 + `-` + 순번 4자리, 재사용 금지 (PM-56 A). 상태 작성 → 검수 대기 → 예약 → 공개 → 종료·철회, 작성자와 다른 관리자가 승인 (PM-59 A, PM-78 A). 할인 정책 `EXHIBITION_ID`가 FK로 가리킨다 (PM-60 A).',
+  '`EXH2611-0004` 블랙프라이데이'),
+ ('화면 편성', '메인·브랜드관 편성', 'Display Page, Section, Item',
+  '메인·카테고리 메인·브랜드관·랜딩 화면을 페이지 → 섹션 → 아이템으로 짜는 것.',
+  '`PRM_DISPLAY_PAGE`·`PRM_DISPLAY_SECTION`·`PRM_DISPLAY_SECTION_ITEM` (PM-63 A). 아이템은 섹션 유형 사본 + 복합 FK로 유형에 맞는 대상만 (PM-65 B), 메인 예약 교체는 노출 기간으로 미리 넣음 (PM-68 A).',
+  '메인 배너 1번 = 블랙프라이데이 기획전'),
+ ('전시 콘텐츠', '스냅·코디·매거진', 'Display Content',
+  '상품을 엮어 보여 주는 글·사진·영상 콘텐츠.',
+  '`PRM_DISPLAY_CONTENT` 본문 블록 JSON, 나온 상품은 상품 태그 행 (PM-69 A~PM-71 A). 모델·촬영물 사용 허용 종료가 지나면 일 배치가 종료 (PM-72 A).',
+  '`CNT2612-0001` 출근룩 코디'),
+ ('노출 대상', '타기팅', 'Display Target',
+  '특정 회원에게만 기획전·배너를 보이는 조건.',
+  '`PRM_DISPLAY_TARGET` 회원 등급·비회원·회원 전체·신규 회원·임직원, 같은 부모끼리 OR, 행이 없으면 모두 (PM-77 A). 행동 기반 맞춤 광고가 아니다.',
+  '아틀리에 캡슐 = PLATINUM·BLACK 등급만'),
+ ('게시 버전 이력', '표시·광고 기록', 'Display Publish History',
+  '고객에게 보인 기획전·콘텐츠·공지 내용을 버전마다 남긴 기록.',
+  '`PRM_DISPLAY_PUBLISH_HIST` 승인해 공개할 때 1행, 대상당 진행 중 1개, 종료 + 6개월 전 삭제 금지 (PM-85 A, PM-86 A, 전자상거래법 시행령 6조 1항 1호). 혜택 실증 근거·협찬 표시도 사본에 든다 (PM-95 A, PM-98 A).',
+  '기획전 501 v1 "최대 50%" → v2 "최대 40%"'),
+ ('혜택 실증 근거', '최대 할인율 근거', 'Benefit Evidence',
+  '기획전 "최대 n%" 문구가 실제 구성 상품과 맞는다는 근거.',
+  '기획전 `BENEFIT_MAX_DISCOUNT_RT`를 승인할 때 섹션 구성 상품(품절 제외)의 할인율 통계를 계산해 최대보다 크면 거부하고, 통계를 게시 버전 사본에 남긴다. 매일 검증이 다시 계산한다 (PM-95 A, 표시광고법 5조 1항).',
+  '최대 40%, 최소 20%, 24개 중 3개가 40%'),
+ ('협찬 표시', '광고 표시, 경제적 이해관계', 'Sponsorship Disclosure',
+  '출연자·작성자에게 대가를 준 콘텐츠임을 알리는 문구.',
+  '콘텐츠 `SPONSORED_YN` Y면 `SPONSORSHIP_DISCLOSURE_DESC` 필수 CHECK, 화면 제목 아래 표시 (PM-98 A, 부당 표시·광고 고시 Ⅱ 3-나(2)).',
+  '광고 · 모델 A에게 원고료를 지급했습니다'),
+ ('판매량 집계 기간', '베스트 기준', 'Sales Aggregate Days',
+  '판매량순 자동 목록이 판매량을 합산하는 최근 일수.',
+  '편성 섹션 `SALES_AGGREGATE_DAY_CNT`(판매량순 자동 목록이면 필수 CHECK), 화면에 "최근 n일 판매량 기준" (PM-97 A). 품절 상품은 목록 맨 뒤 (PM-99 A).',
+  '주간 베스트 7, 월간 베스트 30'),
+])
+BIZ = [BIZ_MBR, BIZ_PRD, BIZ_ORD] + BIZ + [BIZ_SYS, BIZ_LEGAL, BIZ_PRM, BIZ_DSP]
 
 DOCS = {
     'db': ('DB 용어집', '설계 문서에 나오는 DB 약어와 용어의 뜻을 정리한다. 결제·배송 정의서의 업무 용어는 업무 용어집에 따로 있다.', DB),
-    'biz': ('업무 용어집', '컬럼정의서와 정책명세를 읽는 데 필요한 회원·상품·주문·결제·배송·재고·시스템·관리자·배치·알림·프로모션 업무 용어를 정리한다. DB 용어는 DB 용어집에 있다.', BIZ),
+    'biz': ('업무 용어집', '컬럼정의서와 정책명세를 읽는 데 필요한 회원·상품·주문·결제·배송·재고·시스템·관리자·배치·알림·프로모션·전시 업무 용어를 정리한다. DB 용어는 DB 용어집에 있다.', BIZ),
 }
 
 CSS = """@page { size: A4 landscape; margin: 12mm 12mm; }
@@ -872,7 +914,7 @@ def main(kind, out):
     names = [t[0] for t in terms]
     assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
     b = [f'<h1>{title}</h1>',
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-06 기준 · 용어 {len(terms)}개 · 생성: tools/pdfgen/glossary/gen.py</div>',
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-07 기준 · 용어 {len(terms)}개 · 생성: tools/pdfgen/glossary/gen.py</div>',
          f'<div class="box">{il(note)} "이 프로젝트 규칙" 칸은 확정한 결정만 인용하고, 괄호 안 번호는 근거 결정이다 '
          '(숫자만 있으면 회원 도메인 결정, "C-"는 회원 컬럼 검토, "선행"은 선행 결정, "규칙"은 지시 규칙, 그 밖에는 도메인 이름을 붙였다).</div>',
          '<div class="toc">' + ''.join(f'<div><b>{i}. {il(c)}</b> ' + ', '.join(il(t[0]) for t in rows) + '</div>'

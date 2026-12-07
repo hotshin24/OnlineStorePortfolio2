@@ -11,11 +11,11 @@ GROUPS = [
  ('운영기반', '운영 기반', 'Operations Platform', 'SYS', [
    ('common', 'cmm', '공통코드', 'CMM', 'CM', 'common_content'), ('adm', 'adm', '관리자', 'ADM', 'AD', 'adm_content'),
    ('sys', 'sys', '시스템', 'SYS', 'SY', 'sys_content'), ('bat', 'bat', '배치', 'BAT', 'BT', 'bat_content'), ('ntf', 'ntf', '알림', 'NTF', 'NT', 'ntf_content')]),
- ('마케팅전시', '마케팅·전시', 'Marketing and Display', 'PRM', [('prm', 'prm', '프로모션', 'PRM', 'PM', 'prm_content')]),
+ ('마케팅전시', '마케팅·전시', 'Marketing and Display', 'PRM', [('prm', 'prm', '프로모션', 'PRM', 'PM', 'prm_content'), ('dsp', 'dsp', '전시', 'PRM', 'PM', 'dsp_content')]),
  ('고객지원', '고객 지원', 'Customer Support', 'CLM', [('clm', 'clm', '클레임', 'CLM', 'CL', 'clm_content')]),
  ('공급정산', '공급·정산', 'Supply and Settlement', 'SCM', [('wms', 'wms', '창고', 'WMS', 'WC', 'wms_content')]),
 ]
-LATER = {'운영기반': '', '마케팅전시': '전시(DSP)·리뷰(RVW)', '고객지원': '고객센터(CS)', '공급정산': '생산·소싱(SCM)·정산(STL)'}
+LATER = {'운영기반': '', '마케팅전시': '리뷰(RVW)', '고객지원': '고객센터(CS)', '공급정산': '생산·소싱(SCM)·정산(STL)'}
 DOCS = [  # (작업 파일, 문서 이름, 출력 방식, 저장 경로 폴더, 저장 파일 이름 형식)
  ('names', '테이블 이름 검토', 'wk', 'pdf/테이블_컬럼/{g}', '{g}_테이블이름_검토.pdf'),
  ('columns', '컬럼 정의서 (제안)', 'wk', 'pdf/테이블_컬럼/{g}', '{g}_컬럼정의서_검토용.pdf'),
@@ -52,7 +52,7 @@ def rename_refs(b, g, dko):
     for a, c in ((f'{f}_컬럼검토_결정.pdf', f'{g}_컬럼검토_결정.pdf'), (f'{f}_컬럼정의서_검토용', f'{g}_컬럼정의서_검토용'),
                  (f'{f}_테이블이름_검토.pdf', f'{g}_테이블이름_검토.pdf'), (f'{f}도메인_정책명세.pdf', f'{g}_정책명세.pdf'),
                  (f'공통코드_SYS_CODE_{f}도메인.pdf', f'공통코드_SYS_CODE_{g}.pdf'), (f'{dko}결정/', f'{g}결정/')):
-        b = b.replace(a, c)
+        b = re.sub(r'(?<![가-힣])' + re.escape(a), lambda _m, c=c: c, b)  # 이미 묶음 이름인 곳(마케팅전시_…)은 건너뜀 (2026-12-07 전시)
     return b
 
 def merge(gname, gko, gen_, gpre, parts, doc, doc_ko, rows):
@@ -70,7 +70,8 @@ def merge(gname, gko, gen_, gpre, parts, doc, doc_ko, rows):
         tr = ''.join(f'<tr><td>제{i}부</td><td>{p[2]}</td><td><code>{p[3]}_</code> → <code>{gpre}_</code></td><td>{p[4]}-n</td><td>{rows[p[1]]}</td></tr>' for i, p in enumerate(parts, 1))
         cover = (f'<div class="gcover"><h1>{gko} 묶음 {doc_ko}</h1>'
                  f'<div>도메인 통합(2026-12-06 DG-1~DG-8)으로 {", ".join(p[2] for p in parts)} 도메인을 한 묶음으로 합쳤다. 테이블 접두어는 묶음 접두어 <code>{gpre}_</code> 하나다(DG-3 A, 옛 접두어는 이름 앞 단어로 남김 DG-4 A). '
-                 f'각 부는 원래 도메인의 결정 번호·테이블 번호를 그대로 쓰고, 묶음의 새 질문은 {gpre}에 맞춘 번호를 이어 쓴다(DG-8 A).</div>'
+                 f'각 부는 원래 도메인의 결정 번호·테이블 번호를 그대로 쓰고, 묶음의 새 질문은 {gpre}에 맞춘 번호를 이어 쓴다(DG-8 A).'
+                 + (f' 통합 뒤 설계한 도메인은 처음부터 묶음 접두어를 쓰고 같은 결정 번호를 이어 쓴다(전시 PM-50~). 앞으로 설계할 {LATER[gname]}도 부로 이어 쓴다 (DG-6 B).' if LATER.get(gname) else '') + '</div>'
                  f'<table><tr><th>부</th><th>도메인</th><th>접두어</th><th>결정 번호</th><th>테이블 · 컬럼</th></tr>{tr}</table></div>')
     elif LATER.get(gname):
         cover = f'<div class="gcover" style="padding:4px 10px">{gko} 묶음 (DG-2 A) · 지금은 {parts[0][2]}만 설계함. 앞으로 설계할 {LATER[gname]}은 이 문서에 부로 이어 쓴다 (DG-6 B). 접두어 <code>{gpre}_</code> (DG-3 A)</div>'
