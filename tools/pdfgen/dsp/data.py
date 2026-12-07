@@ -504,7 +504,7 @@ table(t='PRM_NOTICE', ko='공지', en='Notice', ldel=True,
  cols=[
  ('식별', [
   ('NOTICE_ID', '공지 고유 식별 번호', 'Notice Unique Identifier', ID, 'N', '', 'PK', ''),
-  cd('NOTICE_TYPE_CD', '공지 유형 코드', 'Notice Type Code', desc='일반, 이벤트 결과, 개인정보 유출 (PM-75 A).', n=20),
+  cd('NOTICE_TYPE_CD', '공지 유형 코드', 'Notice Type Code', desc='일반, 이벤트 결과, 개인정보 유출 (PM-75 A), 리뷰 운영 정책 (리뷰 PM-142 A).', n=20),
   ('PII_BREACH_INCIDENT_NO', '개인정보 유출 사고 번호', 'Personal Information Breach Incident Number', 'VARCHAR(14)', 'Y', '', 'CK (형식), CK (테이블 수준)',
    '유출 공지면 필수, 아니면 NULL (CK). `PIB` + 인지 일자 8자리 + `-` + 2자리 순번 (시스템 SY-44 A 형식, 관리자 작업 로그 참고 JSON과 같은 값). 예: `PIB20261210-01`.'),
  ]),
@@ -645,7 +645,7 @@ _SORT = vals(
    ('PRICE_ASC', '낮은 가격순', 'Price Low to High', '표시 판매가'),
    ('PRICE_DESC', '높은 가격순', 'Price High to Low', '표시 판매가'),
    ('DISCOUNT_RATE', '할인율순', 'Discount Rate', '비교 기준가 대비 (상품 PC-320 A)'),
-   ('REVIEW_COUNT', '리뷰 많은 순', 'Most Reviewed', '리뷰 설계 뒤 값이 채워짐'))
+   ('REVIEW_COUNT', '리뷰 많은 순', 'Most Reviewed', '상품 리뷰 수 캐시 (리뷰 PM-131 A)'))
 _STATUS = vals(
    ('DRAFT', '작성', 'Draft', ''),
    ('IN_REVIEW', '검수 대기', 'In Review', '작성 관리자와 다른 관리자가 승인 (PM-78 A)'),
@@ -706,7 +706,8 @@ CODES = {
  'NOTICE_TYPE_CD': vals(
    ('GENERAL', '일반', 'General', ''),
    ('EVENT_RESULT', '이벤트 결과', 'Event Result', '당첨자 발표 등'),
-   ('PII_BREACH', '개인정보 유출', 'Personal Information Breach', '사고 번호 필수, 30일 이상 상단 고정 (SY-44 A)')),
+   ('PII_BREACH', '개인정보 유출', 'Personal Information Breach', '사고 번호 필수, 30일 이상 상단 고정 (SY-44 A)'),
+   ('REVIEW_POLICY', '리뷰 운영 정책', 'Review Policy', '전자상거래법 21조의4 사용후기 정보 공개 (리뷰 PM-138 A, PM-142 A). 리뷰 탭 첫 화면 링크가 진행 중 게시 버전을 연다')),
  'AUDIENCE_TYPE_CD': vals(
    ('MEMBER_GRADE', '회원 등급', 'Member Grade', '등급 FK 필수'),
    ('GUEST', '비회원', 'Guest', '로그인하지 않은 고객'),
@@ -724,6 +725,8 @@ CODES['INCLUSION_TYPE_CD'] = list(_PRM.CODES['INCLUSION_TYPE_CD'])
 CODES['TARGET_GENDER_CD'] = list(_PRD.CODES['TARGET_GENDER_CD'])
 CODES['OUTBOX_PROCESS_STATUS_CD'] = list(_PRD.CODES['OUTBOX_PROCESS_STATUS_CD'])
 CODE_PHASE = {}
+# 전시 블록 번호를 다 매긴 뒤 더한 값: 기존 번호를 지키려고 리뷰 블록 첫 번호에서 받는다 (리뷰 PM-142 A, dsp/cmm.py의 LATE_FIRST_C)
+LATE_VALS = [('NOTICE_TYPE_CD', 'REVIEW_POLICY')]
 
 # 전시 정책값 (공통코드 정책 그룹 `DISPLAY_POLICY`, CM-15 A·CM-17 A 형식). (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [

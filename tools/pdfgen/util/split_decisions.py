@@ -1,7 +1,7 @@
 # 결정 기록을 결정 하나당 HTML 하나로 만든다 (sys/split.py와 같은 방식, 2026-12-06 사용자 "결정 pdf 진행").
-# 대상: 관리자(AD), 배치(BT), 알림(NT), 공통코드(CM), WMS(WC), 클레임(CL, 2026-12-06), 프로모션(PM, 2026-12-06). 데이터는 각 도메인 col_review.py의 C(와 CHANGED)를 읽고,
+# 대상: 관리자(AD), 배치(BT), 알림(NT), 공통코드(CM), WMS(WC), 클레임(CL, 2026-12-06), 프로모션(PM, 2026-12-06), 전시(PM-50~, 2026-12-07), 리뷰(PM-101~, 2026-12-08). 데이터는 각 도메인 col_review.py의 C(와 CHANGED)를 읽고,
 # 본문 모양은 각 col_review.py의 전체 기록과 같다(그 파일들은 그리는 코드를 __main__ 안에 두어 여기서 다시 쓴다).
-# 사용: python3 split_decisions.py <도메인 adm|bat|ntf|common|wms|clm|prm|dsp> <출력폴더>
+# 사용: python3 split_decisions.py <도메인 adm|bat|ntf|common|wms|clm|prm|dsp|rvw> <출력폴더>
 #       → <출력폴더>/<접두어>결정_<번호>_<제목>.html과 목록 names.txt. 각 HTML을 Chrome headless로 PDF → docs/pdf/결정/<접두어>결정/
 import os, re, sys, html, importlib.util
 
@@ -15,9 +15,11 @@ DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어,
     'clm': ('클레임', '클레임 도메인', 'CL', {f'CL-{n}' for n in range(1, 43)}),  # 모두 12-06
     'prm': ('프로모션', '프로모션 도메인', 'PM', {f'PM-{n}' for n in range(1, 50)}),  # 모두 12-06 (clm과 같은 구조)
     'dsp': ('전시', '전시 도메인', 'PM', set()),  # 모두 12-07 (DAY7, prm과 같은 구조, PM-50~)
+    'rvw': ('리뷰', '리뷰 도메인', 'PM', set()),  # 모두 12-08 (DAY8, dsp와 같은 구조, PM-101~)
 }
 # 12-06 결정 묶음의 질문 목록이 있는 결정 (알림 법률 검토 NT-29, 별표 6 대조 NT-37, 관리자 법률 검토 AD-24, 배치 법률 검토 BT-25, 배치 넘김 작업 BT-32)
 LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}, **{f'BT-{n}': 'BT-25' for n in range(25, 30)}, 'BT-30': 'BT-30', 'BT-31': 'BT-30', **{f'BT-{n}': 'BT-32' for n in range(32, 37)}, **{f'BT-{n}': 'BT-37' for n in range(37, 42)}, **{f'NT-{n}': 'NT-38' for n in range(38, 41)}, **{f'BT-{n}': 'BT-42' for n in range(42, 44)}, **{f'NT-{n}': 'NT-41' for n in range(41, 44)}}  # BT-37~·NT-38~ 클레임 넘김 (NT-38 경위가 배치 BT-37을 가리킴), BT-42~·NT-41~ 프로모션 넘김 2 (NT-41 경위가 배치 BT-42를 가리킴)
+DAY8 = {f'PM-{n}' for n in range(101, 148)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
@@ -106,17 +108,17 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)
-        if dom in ('clm', 'prm', 'dsp'):  # 그룹마다 첫 결정 경위에 그룹 메시지 앞부분, CL-1에 패턴 검토·전체 질문 목록 (clm/col_review.py)
+        if dom in ('clm', 'prm', 'dsp', 'rvw'):  # 그룹마다 첫 결정 경위에 그룹 메시지 앞부분, CL-1에 패턴 검토·전체 질문 목록 (clm/col_review.py)
             f0 = m._first[m.GROUP_OF[no]]
         box = ('질문과 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
                f'굵은 기호가 추천안, 파란 행이 고른 안이다. 패턴 검토와 같은 그룹의 질문 목록 원문은 {f0} 경위 칸(같은 폴더의 {f0} PDF)에 있다.')
-        if dom in ('clm', 'prm', 'dsp'):
+        if dom in ('clm', 'prm', 'dsp', 'rvw'):
             box = ('질문과 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. 굵은 기호가 추천안, 파란 행이 고른 안이다. '
                    f'패턴 검토 원문과 전체 질문 목록은 {first} 경위 칸, 이 그룹 질문 메시지의 앞부분은 {f0} 경위 칸(같은 폴더의 PDF)에 있다.')
-        body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + (m.one(c) if dom in ('clm', 'prm', 'dsp') else one(c, changed, dom == 'common'))
+        body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + (m.one(c) if dom in ('clm', 'prm', 'dsp', 'rvw') else one(c, changed, dom == 'common'))
         page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{doc} 결정 {no}. {html.escape(ti)}</title>'
                 f'<style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:14px}}</style></head><body>{body}</body></html>')
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(page)

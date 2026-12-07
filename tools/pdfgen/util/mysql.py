@@ -138,7 +138,7 @@ def check_all():
     import importlib, os, sys
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     n = 0
-    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('창고', 'wms'), ('공통', 'common'), ('관리자', 'adm'), ('시스템', 'sys'), ('배치', 'bat'), ('알림', 'ntf'), ('클레임', 'clm'), ('프로모션', 'prm'), ('전시', 'dsp')):  # 전시는 2026-12-07(모두 2차), 클레임·프로모션은 2026-12-06(모두 2차), WMS는 2026-12-05 WC-1~WC-12, 공통코드는 CM-1~CM-25, 배치는 BT-1~BT-24, 알림은 NT-1~NT-28
+    for dom, d in (('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('창고', 'wms'), ('공통', 'common'), ('관리자', 'adm'), ('시스템', 'sys'), ('배치', 'bat'), ('알림', 'ntf'), ('클레임', 'clm'), ('프로모션', 'prm'), ('전시', 'dsp'), ('리뷰', 'rvw')):  # 전시는 2026-12-07(모두 2차), 클레임·프로모션은 2026-12-06(모두 2차), WMS는 2026-12-05 WC-1~WC-12, 공통코드는 CM-1~CM-25, 배치는 BT-1~BT-24, 알림은 NT-1~NT-28
         sys.path.insert(0, os.path.join(here, d)); sys.modules.pop('data', None)
         try:
             n += len(check_tables(dom, importlib.import_module('data').T))

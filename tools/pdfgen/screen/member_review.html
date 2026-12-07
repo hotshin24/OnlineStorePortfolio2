@@ -1,0 +1,101 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 리뷰 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>고객 상품 리뷰 탭·리뷰 작성 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>OUR BRAND</span><span class="steps">상품 상세 · <b>리뷰 (128)</b> · 문의</span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>리뷰 요약 <span class="muted"><u>리뷰 운영 정책</u></span></h3>
+   <div>★ 4.6 · 리뷰 128개</div>
+   <div class="muted">작아요 12% · 정사이즈 71% · 커요 17%</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>정렬·필터</h3>
+   <div class="muted">[베스트 먼저] 최신순 ▾ · [포토] [컬러: 블랙] [사이즈: M] [키 170~179]</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>리뷰 1 <span class="tag">BEST</span></h3>
+   <div>★★★★★ <span class="muted">블랙 M · 175cm 68kg · 평소 상의 M · 골드</span></div>
+   <div class="muted">사이즈 정사이즈 · 두께 보통 · 신축성 없음</div>
+   <div>어깨가 딱 맞고 따뜻해요. <span class="muted">(수정됨)</span></div>
+   <div class="item"><div class="thumb">사진1</div><div class="thumb">사진2</div><div class="thumb">영상</div></div>
+   <div class="muted">도움돼요 12 [👍] [신고]</div>
+   <div class="in">판매자 답글: 구매 감사합니다.</div>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>리뷰 2</h3>
+   <div><span class="tag">임직원 구매 후기</span> ★★★★☆ 니트 네이비 M</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>가려진 리뷰</h3>
+   <div class="muted">권리침해 신고로 임시 조치된 리뷰입니다.</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">6</span>리뷰 쓰기 (주문 상품)</h3>
+   <div class="muted">울 롱코트 블랙 M · 2027-02-18까지</div>
+   <div>★ ★ ★ ★ ★</div>
+   <div class="chk">사이즈: ○작아요 ●정사이즈 ○커요</div>
+   <div class="chk">두께 [보통▾] 신축성 [없음▾]</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>내 체형 (이 리뷰만)</h3>
+   <div class="in">키 175 · 몸무게 68 · 상의 M · 하의 30</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>본문</h3>
+   <div class="in">10자 이상 1,000자 이하</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>사진·영상 (최대 5, 영상 1)</h3>
+   <div class="item"><div class="thumb">+</div><div class="thumb">사진1</div></div>
+   <div class="chk">☑ 이 사진을 리뷰 밖(상품 상세·콘텐츠·SNS 광고)에 써도 됩니다 <span class="muted">(선택, 언제든 철회)</span></div>
+  </div>
+  <div class="btn">등록 (적립금 500원 예정)</div>
+ </div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:62%"><col style="width:19%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치·규칙</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>리뷰 요약·운영 정책 링크</td><td>상품 판매 상세 캐시 5개(리뷰 수, 평균 평점, 사이즈 체감 3개)를 10분 배치가 세대 묶음(<code>REVIEW_GROUP_STYLE_ID</code>)별로 고침. 신고 누적 임시 숨김도 집계에 남음. 링크는 전시 공지 유형 <code>REVIEW_POLICY</code>: 작성 권한자, 게시 기간, 별점 평가 기준과 효과(베스트 기준·적립 금액), 숨김·삭제 기준과 이의제기 절차(권리침해 임시조치 포함)</td><td>PM-131 A~PM-133 A, PM-138 A, PM-142 A, PM-146 A, 전자상거래법 21조의4</td></tr>
+<tr><td class="k">2</td><td>정렬·필터</td><td>최신순·도움 많은 순·별점 높은/낮은 순, 베스트 먼저. 필터 포토 <code>PHOTO_REVIEW_YN</code>, 컬러 <code>STYLE_COLOR_ID</code>, 사이즈 <code>SKU_ID</code>, 체형 <code>HEIGHT_CM_VAL</code>·<code>WEIGHT_KG_VAL</code> 구간. 컬러별 수·평점은 조회 때 계산</td><td>PM-134 A, PM-135 A</td></tr>
+<tr><td class="k">3</td><td>리뷰 한 건</td><td><code>PRM_REVIEW</code> <code>RATING_VAL</code>(1~5), <code>COLOR_DISPLAY_NM_SNAPSHOT</code>·<code>SIZE_DISPLAY_NM_SNAPSHOT</code>, 체형 사본(공개 범위는 회원 설정 <code>BODY_REVIEW_DISCLOSURE_CD</code>를 조회 때 읽음), <code>GRADE_DISPLAY_NM_SNAPSHOT</code>, <code>SIZE_FEEDBACK_CD</code>, <code>DETAIL_RATING_JSON</code>, <code>REVIEW_BODY_CN</code>, "수정됨"은 <code>LAST_EDITED_AT</code>. 사진은 <code>PRM_REVIEW_MEDIA</code> <code>MEDIA_DISPLAY_STATUS_CD</code> 게시만. 베스트 <code>BEST_SELECTED_AT</code>, 도움돼요 <code>HELPFUL_CNT</code>와 <code>PRM_REVIEW_HELPFUL</code>(본인 리뷰 불가), 신고 <code>PRM_REVIEW_REPORT</code>(회원 1명 1번), 답글 <code>SELLER_REPLY_CN</code></td><td>PM-108 A~PM-114 A, PM-124 A, PM-127 A~PM-130 A</td></tr>
+<tr><td class="k">4</td><td>대가 표시</td><td><code>COMPENSATION_TYPE_CD</code>·<code>COMPENSATION_DISCLOSURE_DESC</code>. 임직원 구매 <code>EMPLOYEE</code>는 작성 트랜잭션이 주문 상품 임직원 할인·임직원 자격으로 자동 설정, 베스트·적립 이벤트 제외. 체험단도 같은 칸</td><td>PM-137 A, PM-145 A, 고시 Ⅱ 3-나(2)</td></tr>
+<tr><td class="k">5</td><td>임시조치 공시</td><td><code>REVIEW_STATUS_CD</code> 숨김 + <code>HIDDEN_REASON_CD</code> = <code>RIGHTS_INFRINGEMENT_TEMP</code>면 본문 대신 공시 문구. 다른 숨김은 목록에서 뺌. 작성자 탈퇴면 작성자 비식별화(<code>WRITER_DEIDENTIFIED_AT</code>), 체형 비움, 사진 숨김</td><td>PM-143 A, PM-139 A, 정보통신망법 44조의2 2항</td></tr>
+<tr><td class="k">6</td><td>작성 자격·기한</td><td><code>ORDER_ITEM_ID</code> UK(주문 상품 1건 = 1개), 배송 완료 + 정책값 <code>REVIEW_WRITE_PERIOD</code>(90일), 남은 수량 ≥ 1, 작성 제한 제재 회원 불가. 교환이 끝났으면 교환 SKU(<code>SOURCE_CLAIM_ITEM_ID</code>)</td><td>PM-101 A~PM-107 A</td></tr>
+<tr><td class="k">7</td><td>체형</td><td>회원 체형을 미리 채우고 이 리뷰만 고칠 수 있음(착용자가 다를 때), 체형 동의가 없으면 비움</td><td>PM-108 A</td></tr>
+<tr><td class="k">8</td><td>본문</td><td>정책값 <code>REVIEW_MIN_BODY_LENGTH</code>(10자) 이상, 금칙어면 저장 거부, 연락처·계좌·URL 패턴이면 숨김 <code>PERSONAL_INFO_EXPOSED</code>로 저장</td><td>PM-115 A, PM-116 A</td></tr>
+<tr><td class="k">9</td><td>사진·마케팅 활용 동의</td><td><code>PRM_REVIEW_MEDIA</code> 1개 1행, <code>MEDIA_KIND_CD</code>, 영상은 <code>VIDEO_DURATION_SEC_CNT</code>·썸네일 필수. 체크는 <code>MARKETING_USE_CONSENT_YN</code>·<code>MARKETING_USE_CONSENTED_AT</code>(사진마다, 기본 N, 내 리뷰에서 철회). 리뷰 안 노출은 동의 불필요</td><td>PM-117 A, PM-118 A, PM-147 A</td></tr>
+<tr><td class="k">btn</td><td>등록·적립</td><td>작성 트랜잭션이 적립 원장에 바로 넣고 <code>POINT_LEDGER_ID</code>·<code>POINT_TRIGGER_CD</code>(<code>REVIEW_WRITTEN</code>·<code>PHOTO_REVIEW_WRITTEN</code>). 적립 금액은 별점·내용과 무관</td><td>PM-136 A, PM-146 A, 전자상거래법 21조 1항 1호</td></tr>
+</table><div class="note">비회원 주문은 가입 뒤 CI로 회원 주문에 연결되면 작성할 수 있다(PM-106 A). 작성자 삭제(<code>DELETED_BY_WRITER</code>) 30일 뒤 본문을 비우고(<code>CONTENT_PURGE_DUE_AT</code>), 사진 파일은 배치가 지운다(PM-120 A, PM-123 A).</div></div></div>
+</body></html>

@@ -5,7 +5,7 @@
 # 전시 정책 그룹 DISPLAY_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_VALS
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -73,6 +73,7 @@ GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
+        if (x[1], v[0]) in LATE_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
@@ -80,8 +81,12 @@ for r in POLICY:
 assert c - 1 <= PRM_LAST_C, f'전시 코드 값이 블록 값 자리({PRM_LAST_C})를 넘음'
 assert g - 1 <= PRM_LAST_G, f'전시 그룹 블록({PRM_FIRST_G}~{PRM_LAST_G})을 넘음'
 LG, LC = g - 1, c - 1
+LATE_FIRST_C = 103361  # 리뷰 블록 첫 값 자리 (리뷰 PM-142 A, rvw/cmm.py는 103362부터)
+for k, (col, v) in enumerate(LATE_VALS):
+    gname = next(x[0] for x in G if x[1] == col)
+    CODEID[(gname, v)] = LATE_FIRST_C + k
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= PRM_LAST_G)
-_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C)
+_oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C or LATE_FIRST_C <= x < LATE_FIRST_C + len(LATE_VALS))
 assert not _og and not _oc, f'다른 도메인 번호가 전시 블록(그룹 {G0}~{PRM_LAST_G}, 값 {C0}~{PRM_LAST_C})과 겹침: 그룹 {_og}, 값 {_oc}'
 
 COLMAP = {}
@@ -100,7 +105,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1
+NV = LC - C0 + 1 + len(LATE_VALS)
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이고, 다른 도메인과 겹치기 쉬운 이름은 `DISPLAY_`·`EXHIBITION_`·`SEARCH_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 14개 도메인 그룹 이름과 겹치지 않는지 검사).'),
@@ -119,7 +124,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 전시 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자·시스템·배치·알림·클레임·프로모션 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 시스템 늦은 블록 4 값 자리 103220까지)를 넣은 뒤, 전시 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (시작 번호 고정).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 {PRM_LAST_G}까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {PRM_LAST_C}까지).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 {PRM_LAST_G}까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {PRM_LAST_C}까지). 다 매긴 뒤 더한 값 {len(LATE_VALS)}개(공지 유형 <code>REVIEW_POLICY</code>, 리뷰 PM-142 A)는 기존 번호를 지키려고 리뷰 블록 첫 자리 {LATE_FIRST_C}에서 받았다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

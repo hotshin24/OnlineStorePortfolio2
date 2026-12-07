@@ -1,0 +1,127 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 리뷰 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 리뷰 관리 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>ADMIN · 리뷰</span><span class="steps"><b>리뷰 목록</b> · 신고 처리 · 임시조치 · 사진 활용</span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>검색</h3>
+   <div class="in">상품 [울 롱코트] 상태 [전체▾] 숨김 사유 [전체▾] 별점 [1~2] 포토 [Y]</div>
+   <div class="muted">[신고 대기 있음] [이의제기 대기] [임시조치 만료 3일 안]</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>목록</h3>
+   <table><tr><th>ID</th><th>상품</th><th>★</th><th>상태</th><th>신고</th></tr>
+   <tr><td>1</td><td>코트 블랙 M</td><td>5</td><td>게시 BEST</td><td>0</td></tr>
+   <tr><td>2</td><td>니트 NV M</td><td>4</td><td>게시 임직원</td><td>0</td></tr>
+   <tr><td>7</td><td>코트 블랙 L</td><td>1</td><td>숨김 신고 누적</td><td>5</td></tr>
+   <tr><td>9</td><td>코트 크림 M</td><td>3</td><td>숨김 임시조치</td><td>0</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>리뷰 9 상세</h3>
+   <div class="muted">작성 11-25 · 수정 1회 · 회원 M0000000012 · 골드 · 적립 500 (원장 31)</div>
+   <div>사진 2장 · 사진 2 [숨김]</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">4</span>숨김·삭제</h3>
+   <div class="in">사유 [저작권·초상권 침해▾]</div>
+   <div class="in">상세 (기타면 필수)</div>
+   <div class="muted">[숨김] [관리자 삭제] [다시 게시]</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>권리침해 임시조치</h3>
+   <div class="muted">요청 문의 Q-2026120900012 (비회원)</div>
+   <div>12-09 조치 · 만료 2027-01-08 <span class="warn">D-30</span></div>
+   <div class="muted">신청인 문자·작성자 알림 발송됨</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>이의제기·재게시 요청</h3>
+   <div class="in">"제 사진입니다, 다시 게시해 주세요" 12-15</div>
+   <div class="muted">[인정 → 게시] [기각 → 관리자 삭제]</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>베스트·답글·대가</h3>
+   <div class="muted">[베스트 선정] (임직원 구매는 불가)</div>
+   <div class="in">답글: 구매 감사합니다.</div>
+   <div class="muted">대가: 체험단 · "체험단 리뷰입니다"</div>
+  </div>
+ </div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:62%"><col style="width:19%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치·규칙</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>검색</td><td><code>PRM_REVIEW</code> 세대 묶음 <code>REVIEW_GROUP_STYLE_ID</code>, <code>REVIEW_STATUS_CD</code>, <code>HIDDEN_REASON_CD</code>, <code>RATING_VAL</code>, <code>PHOTO_REVIEW_YN</code>. 신고 대기 <code>OPEN_REPORT_CNT</code> &gt; 0, 이의제기 대기 <code>OBJECTION_AT</code> 있고 <code>OBJECTION_RESULT_CD</code> 없음, 만료 임박 <code>TEMP_MEASURE_END_AT</code>(인덱스, 정책값 <code>REVIEW_TEMP_MEASURE_ALERT_DAYS</code> 3일)</td><td>PM-122 A, PM-124 A, PM-126 A, PM-144 A</td></tr>
+<tr><td class="k">2</td><td>목록</td><td>상태 4개(게시, 숨김, 작성자 삭제, 관리자 삭제), 숨김 사유 10개, 신고 수 캐시 <code>OPEN_REPORT_CNT</code>(정책값 <code>REVIEW_REPORT_HIDE_CNT</code> 5 이상이면 신고 트랜잭션이 자동 숨김 <code>REPORT_ACCUMULATED</code>)</td><td>PM-121 A, PM-122 A, PM-125 A</td></tr>
+<tr><td class="k">3</td><td>상세</td><td>작성 당시 사본(SKU·컬러·사이즈·체형·등급), <code>LAST_EDITED_AT</code>·<code>EDIT_CNT</code>, 적립 <code>POINT_LEDGER_ID</code>, 사진은 <code>PRM_REVIEW_MEDIA</code>마다 <code>MEDIA_DISPLAY_STATUS_CD</code>·<code>HIDDEN_REASON_CD</code>·<code>HIDDEN_AT</code>(사진 하나씩 숨김). 탈퇴 회원 리뷰는 회원 ID 없이 비식별화 표시</td><td>PM-107 A~PM-111 A, PM-119 A, PM-127 A, PM-139 A</td></tr>
+<tr><td class="k">4</td><td>숨김·삭제</td><td><code>HIDDEN_REASON_CD</code>·<code>HIDDEN_REASON_DETAIL_CN</code>·<code>HIDDEN_BY_ADMIN_USER_ID</code>, <code>STATUS_CHANGED_AT</code>. 숨김 사유 목록이 곧 리뷰 운영 정책 공지의 삭제 기준. 확정 숨김·관리자 삭제면 같은 트랜잭션이 적립 회수. 상태 변경은 <code>SYS_STATUS_HIST</code></td><td>PM-121 A, PM-122 A, PM-136 A, 전자상거래법 21조의4</td></tr>
+<tr><td class="k">5</td><td>권리침해 임시조치</td><td><code>HIDDEN_REASON_CD</code> = <code>RIGHTS_INFRINGEMENT_TEMP</code>, <code>TEMP_MEASURE_END_AT</code>(숨김 시각 + 정책값 <code>REVIEW_TEMP_MEASURE_PERIOD</code>, 30일 이내 CK), <code>RIGHTS_REQUEST_INQUIRY_ID</code>(고객센터 문의, 비회원 접수, 값 참조). 조치 트랜잭션이 신청인·작성자에게 알림. 운영자가 스스로 판단해도 같은 사유</td><td>PM-143 A, 정보통신망법 44조의2·44조의3</td></tr>
+<tr><td class="k">6</td><td>이의제기·재게시</td><td><code>OBJECTION_AT</code>·<code>OBJECTION_CN</code>(숨김 1회 1번, 숨김 사유 <code>ATTR</code> 이의제기 가능일 때만) → <code>OBJECTION_RESULT_CD</code>·<code>OBJECTION_PROCESSED_AT</code>·<code>OBJECTION_PROCESSED_BY_ADMIN_USER_ID</code>. 임시조치 중이면 재게시 요청이고 종료 전에 판단, 요청 없이 만료되면 일 배치 <code>PRM_REVIEW_PURGE</code>가 관리자 삭제</td><td>PM-126 A, PM-144 A</td></tr>
+<tr><td class="k">7</td><td>베스트·답글·대가</td><td><code>BEST_SELECTED_AT</code>·<code>BEST_SELECTED_BY_ADMIN_USER_ID</code>(선정은 별점과 무관, 기준·적립 금액은 운영 정책 공지, 적립은 결제 원장 관리자 지급). <code>SELLER_REPLY_CN</code>·<code>SELLER_REPLY_ADMIN_USER_ID</code>·<code>SELLER_REPLY_AT</code>(1개 덮어쓰기, 변경은 데이터 변경 로그). <code>COMPENSATION_TYPE_CD</code>·<code>COMPENSATION_DISCLOSURE_DESC</code>(대가 있으면 문구 필수)</td><td>PM-129 A, PM-130 A, PM-137 A, PM-145 A, PM-146 A</td></tr>
+</table></table></div></div>
+<div class="pg"></div><h1>관리자 리뷰 관리 화면 (이어서) · 신고 처리·리뷰 사진 활용 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>ADMIN · 리뷰</span><span class="steps">리뷰 목록 · <b>신고 처리</b> · 임시조치 · <b>사진 활용</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">8</span>신고 대기 (리뷰 7)</h3>
+   <table><tr><th>신고 회원</th><th>사유</th><th>일시</th></tr>
+   <tr><td>M…021</td><td>광고·홍보</td><td>12-01</td></tr>
+   <tr><td>M…034</td><td>상품과 무관</td><td>12-02</td></tr>
+   <tr><td colspan="3">… 5건 · 자동 숨김 12-03</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>신고 처리</h3>
+   <div class="muted">[인정 → 숨김 확정] [기각 → 다시 게시]</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">10</span>리뷰 사진 고르기 (전시 콘텐츠)</h3>
+   <div class="muted">마케팅 활용 동의한 사진만 보임</div>
+   <div class="item"><div class="thumb">리뷰1 사진1</div><div>동의 11-14 20:00<br><span class="muted">[콘텐츠에 넣기]</span></div></div>
+  </div>
+  <div class="sec"><h3><span class="n">11</span>동의 철회 알림</h3>
+   <div class="warn">리뷰 3 사진 1 동의 철회 12-10 → 출근룩 코디 콘텐츠에서 사용 중</div>
+  </div>
+ </div>
+ </div>
+</div><div class="map"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:62%"><col style="width:19%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>저장 위치·규칙</th><th>근거</th></tr>
+<tr><td class="k">8</td><td>신고 대기</td><td><code>PRM_REVIEW_REPORT</code> (<code>REVIEW_ID</code>, <code>REPORTER_MEMBER_ID</code>) 복합 PK(회원 1명 1번), <code>REPORT_REASON_CD</code>(숨김 사유와 같은 목록)·<code>REPORT_DETAIL_CN</code>. 신고 트랜잭션이 리뷰 행을 잠그고 <code>OPEN_REPORT_CNT</code> +1. 신고 누적 숨김은 관리자 확정 전까지 평점 집계에 남고 적립도 회수하지 않음</td><td>PM-124 A, PM-125 A, PM-133 A, PM-136 A</td></tr>
+<tr><td class="k">9</td><td>신고 처리</td><td><code>REPORT_RESULT_CD</code>·<code>PROCESSED_AT</code>·<code>PROCESSED_BY_ADMIN_USER_ID</code>, 같은 트랜잭션에서 <code>OPEN_REPORT_CNT</code> 고침. 기각이면 다시 게시하고 그 리뷰의 대기 신고를 모두 기각. 인정이면 숨김 확정·적립 회수</td><td>PM-124 A, PM-125 A, PM-136 A</td></tr>
+<tr><td class="k">10</td><td>리뷰 사진 고르기</td><td><code>PRM_REVIEW_MEDIA</code> <code>MARKETING_USE_CONSENT_YN</code> = Y이고 게시 상태인 사진만. 동의 일시 <code>MARKETING_USE_CONSENTED_AT</code>. 리뷰 안 노출은 동의 불필요</td><td>PM-147 A, 전시 PM-72 A</td></tr>
+<tr><td class="k">11</td><td>동의 철회</td><td>고객이 철회하면 N·일시 비움, 쓰고 있는 전시 콘텐츠 담당에게 알리고 새 사용을 막음(사용 허용 종료와 연결, 전시 넘김)</td><td>PM-147 A, 개인정보 보호법 37조</td></tr>
+</table><div class="note">임시조치 만료 사전 알림, 신청인·작성자 통지, 이의제기 결과·답글 알림은 알림 넘김이다. 내용 비움·파일 정리·임시조치 만료는 일 배치 <code>PRM_REVIEW_PURGE</code>, 집계는 10분 DB 배치(배치 넘김).</div></div></div>
+</body></html>

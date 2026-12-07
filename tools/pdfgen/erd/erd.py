@@ -37,6 +37,8 @@ _spec = importlib.util.spec_from_file_location('erd_prm', os.path.join(HERE, '..
 PRMD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(PRMD)
 _spec = importlib.util.spec_from_file_location('erd_dsp', os.path.join(HERE, '..', 'dsp', 'erd_dsp.py'))  # 전시 (2026-12-07 PM-50~PM-94)
 DSPD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(DSPD)
+_spec = importlib.util.spec_from_file_location('erd_rvw', os.path.join(HERE, '..', 'rvw', 'erd_rvw.py'))  # 리뷰 (2026-12-08 PM-101~PM-142)
+RVWD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(RVWD)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -327,6 +329,7 @@ def drawio():
             + diagram('clm-summary', '고객 지원 · 클레임 (CLM_) 관계 요약', CLMD.summary_cells(), 1200, 700)
             + diagram('prm-summary', '마케팅·전시 · 프로모션 (PRM_) 관계 요약', PRMD.summary_cells(), 1700, 1000)
             + diagram('dsp-summary', '마케팅·전시 · 전시 (PRM_) 관계 요약', DSPD.summary_cells(), 2300, 1400)
+            + diagram('rvw-summary', '마케팅·전시 · 리뷰 (PRM_) 관계 요약', RVWD.summary_cells(), 1500, 700)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -366,6 +369,8 @@ if __name__ == '__main__':
     open(p15, 'w', encoding='utf-8').write(PRMD.mmd_summary())
     p16 = os.path.join(ROOT, 'docs', 'mmd', '마케팅전시_전시_관계요약.mmd')
     open(p16, 'w', encoding='utf-8').write(DSPD.mmd_summary())
+    p17 = os.path.join(ROOT, 'docs', 'mmd', '마케팅전시_리뷰_관계요약.mmd')
+    open(p17, 'w', encoding='utf-8').write(RVWD.mmd_summary())
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
