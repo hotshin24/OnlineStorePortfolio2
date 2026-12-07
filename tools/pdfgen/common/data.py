@@ -1,5 +1,5 @@
 # 공통코드(CMM) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 테이블 3개: 공통코드 그룹, 공통코드 값, 공통코드 그룹 사용 컬럼.
-# 근거: 공통코드 컬럼 검토 CM-1~CM-35 (2026-12-05, CM-34~CM-35는 2026-12-07), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
+# 근거: 공통코드 컬럼 검토 CM-1~CM-37 (2026-12-05, CM-34~CM-37은 2026-12-07), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
 # 회원 공통코드 생성기(cmm/cmm.py) 앞쪽에 있던 두 테이블 초안(Oracle 시절)을 이 파일로 옮겨 결정대로 고쳤다 (반영 방법 R-A A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -179,6 +179,8 @@ def _p(k, ko, en, v, u, uses, basis, desc='', ex=False, ty=None, mn='', mx='', p
     return (k, ko, en, v, ex, u, ty, mn, mx, uses, basis, desc, ph)
 _PM = [('CARD', '카드', 'Card'), ('ONE_CLICK', '원클릭', 'One-Click'), ('EASY_PAY', '간편결제', 'Easy Pay'), ('VIRTUAL_ACCOUNT', '가상계좌', 'Virtual Account'),
        ('ACCOUNT_TRANSFER', '계좌이체', 'Account Transfer'), ('MOBILE_PHONE', '휴대폰 결제', 'Mobile Phone')]  # 회원 1164 PAYMENT_METHOD 값 (CM-27 A)
+# 그룹을 처음 만든 뒤 더한 값은 기존 번호를 지키려고 그 그룹 번호 뒤가 아니라 정책 값 블록 끝(102422~)에서 받는다 (CM-36 A, CM-37 A, common/cmm.py).
+POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_DELIVERY_FEE'), ('ORDER_POLICY', 'ORDER_LIST_DEFAULT_PERIOD')]
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -194,6 +196,8 @@ POLICY_GROUPS = [
   _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A'),
   _p('RESALE_DETECT_PERIOD', '재판매 탐지 기간', 'Resale Detection Period', '', 'DAY', ['ORD_ORDER_DETAIL'], '8-3 A'),
   _p('FREE_SHIPPING_THRESHOLD', '몰 전체 무료배송 기준 금액', 'Free Shipping Threshold', '50000', 'KRW', ['ORD_ORDER'], '회원 C-158·C-163 넘김', '회원 등급 정책 초안의 값', ex=True),
+  _p('BASE_DELIVERY_FEE', '기본 배송비', 'Base Delivery Fee', '3000', 'KRW', ['ORD_ORDER'], '6-6 A, CM-36 A', '주문 생성이 주문 `BASE_DELIVERY_FEE_AMT`에 복사한다. 값은 구현 IM-48 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('RETURN_DELIVERY_FEE', '단순 변심 반품 배송비 (편도)', 'Return Delivery Fee (One Way)', '3000', 'KRW', ['ORD_ORDER'], 'OC-94 A, CM-36 A', '주문 생성이 주문 당시 반품 배송비 `RETURN_DELIVERY_FEE_AMT`에 복사하고 클레임은 그 사본을 쓴다. 교환은 편도 × 2. 값은 구현 설정값 [예] (CM-34 A)', ex=True),
   _p('CONTRACT_DOC_RESEND_MAX', '계약 서면 다시 보내기 최대 횟수', 'Contract Document Resend Max', '', 'COUNT', ['ORD_ORDER_DETAIL'], 'OC-118 A', '넘으면 관리자에게 알림'),
   _p('GIFT_ADDRESS_INPUT_DAYS', '선물 배송지 입력 기한 일수', 'Gift Address Input Days', '', 'DAY', ['ORD_ORDER_SUPPLEMENT'], 'OC-113 A', '결제 완료 일시 + 이 값'),
   _p('GIFT_LINK_MAX_SEND', '선물 링크 최대 발송 횟수', 'Gift Link Max Sends', '', 'COUNT', ['ORD_ORDER_SUPPLEMENT'], 'OC-112 A', '처음 발송 포함'),
@@ -206,7 +210,8 @@ POLICY_GROUPS = [
   _p('GUEST_LOOKUP_IP_BLOCK_PERIOD', 'IP 차단 시간', 'Guest Lookup IP Block Period', '', 'MINUTE', ['ORD_GUEST_LOOKUP_ATTEMPT_LOG'], 'OC-176 A, OC-177 A'),
   _p('GUEST_LOOKUP_CAPTCHA_COUNT', '자동 입력 방지 확인 요구 실패 횟수', 'Guest Lookup CAPTCHA Failure Count', '', 'COUNT', ['ORD_GUEST_LOOKUP_ATTEMPT_LOG'], 'OC-185 A'),
   _p('ORDER_REQUEST_IP_RETENTION', '주문 요청 IP 보관 기간', 'Order Request IP Retention', '3', 'MONTH', ['ORD_ORDER_DETAIL'], 'OC-92 C', '지나면 매일 배치가 NULL'),
-  _p('ORDER_LIST_MAX_PERIOD', '고객 주문 목록 최대 조회 기간', 'Customer Order List Max Period', '', 'MONTH', ['ORD_ORDER'], 'OC-90 A', '기본 조회는 최근 3개월'),
+  _p('ORDER_LIST_DEFAULT_PERIOD', '고객 주문 목록 기본 조회 기간', 'Customer Order List Default Period', '3', 'MONTH', ['ORD_ORDER'], 'OC-90 A, CM-37 A', '기간을 고르지 않으면 최근 이 기간. 최대 조회 기간 이하(앱 검사). 값은 구현 IM-44 B 주문 목록 설정값 [예] (CM-34 A)', ex=True),
+  _p('ORDER_LIST_MAX_PERIOD', '고객 주문 목록 최대 조회 기간', 'Customer Order List Max Period', '', 'MONTH', ['ORD_ORDER'], 'OC-90 A', '기본 조회 기간은 `ORDER_LIST_DEFAULT_PERIOD` (CM-37 A)'),
  ]),
  ('PAYMENT_POLICY', '결제 정책 기준값', 'Payment Policy Threshold', 'PAY', [
   _p('APPROVAL_PENDING_TIMEOUT', '승인 요청 뒤 결과 불명 전환 시간', 'Approval Pending Timeout', '2', 'MINUTE', ['PAY_PAYMENT'], '3-6 A, 3-7 A, PYC-102 B', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
@@ -274,7 +279,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 출시 전에 값을 정한다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
- ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 확정한 값이 아니다.', '정책 그룹'),
+ ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 키가 없던 주문 설정값 3개는 키를 새로 만들어 같은 [예]로 넣었다(CM-36 A, CM-37 A). 확정한 값이 아니다.', '정책 그룹'),
  ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`SYS_CODE_GROUP_COLUMN`'),
 ]
 

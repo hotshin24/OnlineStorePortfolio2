@@ -10,9 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
 ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
                                 (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_반영방법.md'),
-                                (9, '9_정책값목록.md'), (10, '10_구현전점검.md'), (11, '11_구현넘김.md')]}
+                                (9, '9_정책값목록.md'), (10, '10_구현전점검.md'), (11, '11_구현넘김.md'), (12, '12_구현넘김후속.md')]}
 # 그룹별 사용자 답 원문
-ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a', 10: 'a, a, a, a / a, a, a, a', 11: 'a, a'}
+ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a', 10: 'a, a, a, a / a, a, a, a', 11: 'a, a', 12: 'a, a'}
 TARGET = {
  'CM-1': '`CMM_CODE_GROUP`, `CMM_CODE`', 'CM-2': '`CMM_CODE` `CODE_GROUP_CD`', 'CM-3': '`CMM_CODE_GROUP` `OWNER_DOMAIN_CD`',
  'CM-4': '`CMM_CODE_GROUP`, `CMM_CODE` 코드·이름·설명 컬럼', 'CM-5': '`CMM_CODE` `SORT_SN`', 'CM-6': '`CMM_CODE` `ATTR1_VAL` (시군구)',
@@ -27,6 +27,7 @@ TARGET = {
  'CM-29': '`STOCK_POLICY` 감시 기준값 3개', 'CM-30': '`POLICY_UNIT` 값',
  'CM-31': '`POLICY_UNIT` `PERCENT` 값 표기', 'CM-32': '두 테이블 `AUTO_INCREMENT` 시작값', 'CM-33': '`ATTR_VALUE_TYPE` `TIME`',
  'CM-34': '도메인 정책 그룹 값 칸 (구현 설정값)', 'CM-35': '`POLICY_UNIT` 값',
+ 'CM-36': '`ORDER_POLICY` 기본 배송비·반품 배송비 키', 'CM-37': '`ORDER_POLICY` 주문 목록 기본 조회 기간 키',
 }
 REF = {
  'CM-1': '`common/data.py`에 그룹 `CMM_CODE_GROUP`·값 `CMM_CODE` 두 테이블. 회원 공통코드 생성기(`cmm/cmm.py`) 앞쪽의 Oracle 시절 초안을 옮겨 고쳤다(반영 방법 R-A A).',
@@ -64,6 +65,9 @@ REF = {
  'CM-34': '구현 설정값 14개를 값 칸에 넣고 [예](예시 값 여부 Y)로 표시, 설명 끝에 "값은 구현 IM-n A 설정값 [예] (CM-34 A)": 주문 `PAYMENT_DUE_DEFAULT` 30분(IM-49 A), 결제 `PG_APPROVAL_TIME_LIMIT` 10분·`APPROVAL_PENDING_TIMEOUT` 2분·`ORDER_PAYMENT_ATTEMPT_MAX` 10회(IM-59 A), `INQUIRY_INTERVAL` 1분·`INQUIRY_MAX_COUNT` 10회·`WEBHOOK_RETRY_MAX` 5회·`WEBHOOK_RETRY_INTERVAL` 1분·`WEBHOOK_PROCESS_TIMEOUT` 5분·`WEBHOOK_DEDUP_RULE_VER` `TOSS_HASH_V1`(IM-77 A), '
   '`CANCEL_RETRY_MAX` 3회·`CANCEL_RETRY_INTERVAL` 5분·`CANCEL_RESPONSE_WAIT` 1분·`REFUND_REQUEST_CLAIM_TIMEOUT` 5분(IM-93 A). 이미 [예]였던 무료배송 5만 원·남은 수량 표시 5개는 그대로. 정책 그룹에 키가 없는 구현 설정값(기본 배송비 3,000원 IM-48 A, 단순 변심 반품 배송비 3,000원, 회원 리프레시 토큰 수명 14일, 고객 주문 목록 기본 조회 3개월)은 반영 뒤 목록으로 알리고 따로 묻는다.',
  'CM-35': '`POLICY_UNIT` 끝에 `MULTIPLE`(배, 102338, 기존 번호 그대로). 회원 `MEMBER_POLICY.RESTOCK_SEND_MULTIPLIER` 단위 칸 `MULTIPLE`, [확인 필요: 공통코드 단위 추가]를 지움(`cmm/cmm.py` `_UNIT`).',
+ 'CM-36': '`ORDER_POLICY`에 `BASE_DELIVERY_FEE`(3,000 원 [예], 구현 IM-48 A)·`RETURN_DELIVERY_FEE`(3,000 원 [예], 편도)를 무료배송 기준 뒤에 더함. 번호는 그룹 값 자리가 차서 정책 값 블록 끝 102422·102423(`common/data.py` `POLICY_LATE`, 기존 번호 그대로). '
+           '주문 `BASE_DELIVERY_FEE_AMT`·`RETURN_DELIVERY_FEE_AMT` 설명과 주문 정책명세 배송비 항에 키.',
+ 'CM-37': '`ORDER_POLICY`에 `ORDER_LIST_DEFAULT_PERIOD`(3 개월 [예], 최대 조회 기간 이하는 앱 검사)를 최대 기간 앞에 더함. 번호 102424. 최대 기간 행 설명과 주문 정책명세 주문 목록 항에 키.',
  'CM-30': '`POLICY_UNIT`에 `SECOND`(초)를 끝에 더함(기존 번호 그대로). 배송 `WAYBILL_LOCK_WAIT_SECONDS`가 씀, 회원 `REFRESH_TOKEN_REUSE_GRACE_PERIOD`는 회원을 다시 열 때.',
 }
 
@@ -94,8 +98,8 @@ def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따�
 
 C = []
 _first = {}
-GNAME = {9: '정책값 목록', 10: '구현 전 점검 3번 그룹 2', 11: '구현 넘김 받기'}
-for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11]:
+GNAME = {9: '정책값 목록', 10: '구현 전 점검 3번 그룹 2', 11: '구현 넘김 받기', 12: '구현 넘김 후속'}
+for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]:
     md = ORIG[g]; secs = _sections(md)
     ans = [x.strip().upper() for x in (ANS[g].split('/')[1].split(',')[:3] if g == 10 else ANS[g].split(','))]
     assert len(secs) == len(ans), (g, len(secs), ans)
@@ -116,6 +120,10 @@ for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11]:
             if g == 11:
                 pre = ('경위: 2026-12-07 choineiu24 계정. 통합 뒤 넘김 정리 커밋 뒤 사용자 "다른 계정 검토하고 다음 작업 제안해(구현 제외)" → 제안 A(구현 넘김 받기) "a" → 질문 6개 3개 그룹(재고 IC-518·IC-519, 결제 PYC-208·공통 CM-34, 배치 BT-45·공통 CM-35)과 추가 질문 3개(재고 IC-520~IC-522), '
                        '답 "b, a," / "a, a" / "a, a" / "a, a, a". CM-34는 그룹 2의 둘째, CM-35는 그룹 3의 둘째 질문이라 답은 둘 다 A. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-07b.md`.\n\n'
+                       f'[질문 목록 원문]\n{head}\n\n[질문 원문]\n')
+            if g == 12:
+                pre = ('경위: 2026-12-07 choineiu24 계정. 구현 넘김 받기 커밋(`983be4e`) 뒤 사용자 "다음 작업 제안해" → 제안 A(작은 넘김 정리: 키 없는 구현 설정값 4개, 회원 C-252 사이즈 표기, 시스템 넘김 줄) "a" → 질문 5개 2개 그룹(공통 CM-36·CM-37, 회원 C-277·C-278, 시스템 SY-55), '
+                       '답 "a, a, a" / "c," → 빠진 질문 5를 되물어 "a". CM-36·CM-37은 그룹 1의 첫째·둘째 질문이라 답은 둘 다 A. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-07c.md`.\n\n'
                        f'[질문 목록 원문]\n{head}\n\n[질문 원문]\n')
             if g == 1:
                 pre = ('경위: 사용자 질문 "커밋 할것도 없나?" → "프론트엔드 백엔드 진행 전에 마무리 안 된거 체크해봐. 다른 계정 진행 중인거 체크해서.." → 남은 일 점검(4번 = 설계 없는 공통·관리자·시스템·배치·알림 테이블) → '

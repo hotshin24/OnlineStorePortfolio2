@@ -6,7 +6,7 @@
 # 도메인 정책 그룹 4개(주문·결제·배송·재고, data.py POLICY_GROUPS, CM-26~CM-30)는 그룹 1544~, 값 102341~(값 자리 102460까지).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY_UNIT, POLICY_GROUPS
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY_UNIT, POLICY_GROUPS, POLICY_LATE
 import importlib.util
 def _dom_phase(d):  # 정책값 차수 = 쓰는 테이블 차수 (CM-18 A)
     sp = importlib.util.spec_from_file_location(f'_{d}_data', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', d, 'data.py'))
@@ -85,8 +85,12 @@ for gc, ko, en, own, rows in POLICY_GROUPS:
     for r in rows:
         for t in r[9]: assert t in TPH, (gc, r[0], t)
         assert r[5] is None or r[5] in UNIT_NM, r
+        if (gc, r[0]) in POLICY_LATE: continue
         CODEID[(gc, r[0])] = pc; pc += 1
     PG_.append((gc, ko, en, own, rows))
+assert pc == 102422, pc  # 늦은 정책값 앞 마지막 번호 102421 그대로
+for k in POLICY_LATE:
+    CODEID[k] = pc; pc += 1
 assert pc - 1 <= CMM_POLICY_LAST_C, f'정책값이 블록({CMM_POLICY_LAST_C})을 넘음'
 assert g - 1 <= 1560, '공통코드 그룹 블록(1541~1560)을 넘음'
 LG = g - 1; PLC = pc - 1
@@ -112,7 +116,7 @@ CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
 NV = LC - C0 + 1; NP = PLC - CMM_POLICY_FIRST_C + 1; NPU = sum(1 for _g in PG_ for r in _g[4] if r[3] == '')
 body = ('<h1>공통코드 (SYS_CODE) — 공통코드 도메인 자체 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-07 · 공통코드 컬럼 검토 CM-1~CM-35 기준 · 테이블 구조는 <code>운영기반_컬럼정의서_검토용.pdf</code></div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-07 · 공통코드 컬럼 검토 CM-1~CM-37 기준 · 테이블 구조는 <code>운영기반_컬럼정의서_검토용.pdf</code></div>'
         f'<div class="box">공통코드 자체 그룹 {len(G)}개(값 {NV}개, 소유 <code>SYS</code>, CM-3 B) · 도메인 정책 그룹 {len(PG_)}개(값 {NP}개, 그중 값 [미정] {NPU}개, 소유는 그 도메인, CM-15 A) · 다른 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 정렬 칸은 10 단위다 (CM-5 B). 다른 도메인 공통코드 PDF의 1 단위 정렬은 그 도메인을 다시 열 때 바꾼다 (반영 방법 R-B B).<br>'

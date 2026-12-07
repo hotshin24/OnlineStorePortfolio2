@@ -122,10 +122,10 @@ add('CONSENT_ITEM','동의 항목','Consent Item','`MBR_CONSENT.CONSENT_ITEM_CD`
     [(c,k,e,d,['Y' if d.split('\x1e')[0]=='필수' else 'N']) for c,k,e,d,_ in from_codes('CONSENT_ITEM_CD')],'17-3, 38-10, 43-3, 법률 L7-1, L9-1, L9 후속')
 add('CONSENT_PATH','동의 경로','Consent Path','`MBR_CONSENT.CONSENT_PATH_CD`','Y',[],from_codes('CONSENT_PATH_CD'),'17-2')
 add('BODY_REVIEW_DISCLOSURE','리뷰 체형 공개 범위','Review Body Information Disclosure','`MBR_MEMBER_SETTING.BODY_REVIEW_DISCLOSURE_CD`','Y',[],from_codes('BODY_REVIEW_DISCLOSURE_CD'),'24-8')
-add('TOP_SIZE','상의 사이즈','Top Size','`MBR_MEMBER_SETTING.USUAL_TOP_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 TOP_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
-add('BOTTOM_SIZE','하의 사이즈','Bottom Size','`MBR_MEMBER_SETTING.USUAL_BOTTOM_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 BOTTOM_SIZE)','N',['회원 선택 가능 여부'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N']) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
-add('WAIST_SIZE','허리 사이즈 (인치)','Waist Size (Inch)','`MBR_MEMBER_SETTING.USUAL_WAIST_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 WAIST_SIZE)','N',['인치 값','회원 선택 가능 여부'],[(f'W{n}',f'{n}인치',f'{n} Inch','' if n<=40 else '상품 전용 (R-7 C)',[str(n),'Y' if n<=40 else 'N']) for n in range(24,45)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
-add('SHOE_SIZE','신발 사이즈 (mm)','Shoe Size (Millimeter)','`MBR_MEMBER_SETTING.USUAL_SHOE_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 SHOE_SIZE)','N',['mm 값','회원 선택 가능 여부'],[(f'S{n}',f'{n}mm',f'{n} mm','' if 220<=n<=300 else '상품 전용 (R-7 C)',[str(n),'Y' if 220<=n<=300 else 'N']) for n in range(210,311,5)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C')
+add('TOP_SIZE','상의 사이즈','Top Size','`MBR_MEMBER_SETTING.USUAL_TOP_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 TOP_SIZE)','N',['회원 선택 가능 여부','고객 표시 표기'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N', s]) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C, 컬럼 검토 C-252 A·C-278 C')
+add('BOTTOM_SIZE','하의 사이즈','Bottom Size','`MBR_MEMBER_SETTING.USUAL_BOTTOM_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 BOTTOM_SIZE)','N',['회원 선택 가능 여부','고객 표시 표기'],[(s,s,s,'' if s not in ('XXS','3XL') else '상품 전용 (R-7 C)',['Y' if s not in ('XXS','3XL') else 'N', s]) for s in ['XXS','XS','S','M','L','XL','XXL','3XL']],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C, 컬럼 검토 C-252 A·C-278 C')
+add('WAIST_SIZE','허리 사이즈 (인치)','Waist Size (Inch)','`MBR_MEMBER_SETTING.USUAL_WAIST_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 WAIST_SIZE)','N',['인치 값','회원 선택 가능 여부','고객 표시 표기'],[(f'W{n}',f'{n}인치',f'{n} Inch','' if n<=40 else '상품 전용 (R-7 C)',[str(n),'Y' if n<=40 else 'N',str(n)]) for n in range(24,45)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C, 컬럼 검토 C-252 A·C-278 C')
+add('SHOE_SIZE','신발 사이즈 (mm)','Shoe Size (Millimeter)','`MBR_MEMBER_SETTING.USUAL_SHOE_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 SHOE_SIZE)','N',['mm 값','회원 선택 가능 여부','고객 표시 표기'],[(f'S{n}',f'{n}mm',f'{n} mm','' if 220<=n<=300 else '상품 전용 (R-7 C)',[str(n),'Y' if 220<=n<=300 else 'N',str(n)]) for n in range(210,311,5)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C, 컬럼 검토 C-252 A·C-278 C')
 add('PREFERENCE_DIMENSION','취향 차원','Preference Dimension','`MBR_PREFERENCE.PREFERENCE_DIMENSION_CD`','Y',['대상 코드 그룹'],
     [('CATEGORY','카테고리','Category','`CATEGORY_ID` 사용',['']),('STYLE_MOOD','스타일 무드','Style Mood','',['STYLE_MOOD']),('FIT','핏','Fit','',['FIT']),('PRICE_RANGE','가격대','Price Range','',['PRICE_RANGE'])],'38-1, 38-6')
 G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_DIMENSION_CD', v[0], v[3]), v[4]) for v in G[-1][6]],) + G[-1][7:]
@@ -206,10 +206,11 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('RESTOCK_SEND_MULTIPLIER','재입고 알림 발송 배수','Restock Notification Send Multiplier','입고 수량 × 배수까지 신청 순서대로 발송 (R-5 B)',['5','배']),
      ('ANALYTICS_DATA_DELETION_MAX_ATTEMPT','외부 분석 데이터 삭제 요청 최대 시도 횟수','External Analytics Data Deletion Max Attempts','넘기면 최종 실패로 두고 운영자 수동 처리 (C-135 A, 소셜 토큰 폐기 C-54와 같은 3회). 값은 가정 [확인 필요]',['3','회']),
      ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD','본인인증 결과 유효 시간','Identity Verification Result Valid Period','인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]',['30','분']),
+     ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일 [예], 가정 [확인 필요]',['14','일']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
      ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일']),
      ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일'])],
-    '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135·C-268')
+    '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135·C-268·C-277')
 NOT_CMM = [
  ('`MBR_ADVERTISING_PLATFORM_SHARE_HIST.SEGMENT_CD`', '마케팅 세그먼트 관리 위치 미정 (프로모션·마케팅 도메인)'),
  ('`MBR_DELIVERY_ADDRESS.LEGAL_DONG_CD`', '행정표준코드 법정동 코드(외부 표준, 약 2만 건)를 주소 검색 결과에서 그대로 저장하고 DB가 목록으로 검사하지 않음 (C-228 B)'),
@@ -306,13 +307,13 @@ LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
-LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD')]
+LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD')]  # 102983은 2026-12-07 C-277 A
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
 CMM_SHARED |= {'MOBILE_CARRIER', 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD'}  # 2026-12-07 C-275 A: 결제·주문·배송이 함께 씀 (공통 CM-3 B). 번호는 그대로
 # ATTR 칸 형식 (2026-12-07 C-275 A, 공통 CM-8 A): 그룹마다 칸 순서대로 `ATTR_VALUE_TYPE` 값, 코드 형식이면 'CODE:참조 그룹'
 ATTR_FMT = {'MOBILE_CARRIER': ['CODE:MOBILE_CARRIER'], 'AGE_GROUP': ['INTEGER', 'INTEGER'], 'SANCTION_RESTRICTION_TYPE': ['TEXT'], 'CONSENT_ITEM': ['YN'],
-            'TOP_SIZE': ['YN'], 'BOTTOM_SIZE': ['YN'], 'WAIST_SIZE': ['INTEGER', 'YN'], 'SHOE_SIZE': ['INTEGER', 'YN'], 'PREFERENCE_DIMENSION': ['TEXT'], 'FIT': ['TEXT'],
+            'TOP_SIZE': ['YN', 'TEXT'], 'BOTTOM_SIZE': ['YN', 'TEXT'], 'WAIST_SIZE': ['INTEGER', 'YN', 'TEXT'], 'SHOE_SIZE': ['INTEGER', 'YN', 'TEXT'], 'PREFERENCE_DIMENSION': ['TEXT'], 'FIT': ['TEXT'],
             'PRICE_RANGE': ['INTEGER', 'INTEGER'], 'PREFERENCE_SOURCE': ['INTEGER'], 'PREFERENCE_BEHAVIOR_WEIGHT': ['INTEGER'], 'CARD_COMPANY': ['TEXT'],
             'SIGUNGU': ['CODE:SIDO'], 'PII_RETENTION_REASON': ['INTEGER', 'TEXT'], 'MEMBER_POLICY': ['TEXT', 'CODE:POLICY_UNIT', 'CODE:ATTR_VALUE_TYPE', 'TEXT', 'TEXT']}
 def attr_fmt(gc, i):
@@ -446,6 +447,7 @@ body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값�
   f' 컬럼 검토 C-227(2026-12-03)의 행위자 유형 그룹 <code>ACTOR_TYPE</code>(그룹 {GID["ACTOR_TYPE"]}, 값 {CID["ACTOR_TYPE"]}~)도 V7 블록에서 받는다. 여러 도메인이 함께 쓴다.'
   f' 컬럼 검토 C-224(2026-12-03)의 회원 등급 <code>MEMBER_GRADE</code>(그룹 {GID["MEMBER_GRADE"]}, 값 {CID["MEMBER_GRADE"]}~)과 회원 마케팅 태그 <code>MEMBER_TAG</code>(그룹 {GID["MEMBER_TAG"]}, 값 {CID["MEMBER_TAG"]}~)는 V6 값 블록이 다 차서 그 뒤 블록(V7)에서 받는다. 두 그룹의 값은 마스터 테이블 초기 데이터와 같고, 마스터 행이 바뀌면 함께 고친다.'
   f' 컬럼 검토 C-268(2026-12-06)의 동의 경로 <code>UNSUBSCRIBE_LINK</code> {CODEID[("CONSENT_PATH", "UNSUBSCRIBE_LINK")]}와 정책값 <code>UNSUBSCRIBE_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "UNSUBSCRIBE_LINK_VALID_PERIOD")]}는 회원 V7 뒤 자리가 다른 도메인 블록으로 차 있어 클레임 블록(값 102980까지) 뒤 V8 블록(값 102981~103000)에서 받는다.'
+  f' 컬럼 검토 C-277(2026-12-07)의 정책값 <code>REFRESH_TOKEN_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "REFRESH_TOKEN_VALID_PERIOD")]}도 같은 V8 블록에서 받는다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>SYS</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 회원 정책 그룹에서 결제 <code>PAYMENT_POLICY</code>로 옮긴 결제 실패 3개(' + ', '.join(f'<code>{k}</code> {v}' for k, v in RETIRED_POLICY_IDS.items()) + ')의 번호는 빈 자리로 남겨 다시 쓰지 않는다 (공통 CM-28 B, C-276 A).<br>'
   f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}, V8 {V8_FIRST_C}~{c - 1}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
