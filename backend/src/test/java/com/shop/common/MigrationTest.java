@@ -27,7 +27,7 @@ class MigrationTest {
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(65);
-        assertThat(fks).isEqualTo(163);
+        assertThat(fks).isEqualTo(173);   // 통합 뒤 넘김 정리 관리자 FK 10개 (IC-513 A, DC-196 A)
         // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");

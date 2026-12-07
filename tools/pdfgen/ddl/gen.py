@@ -134,7 +134,7 @@ class Gen:
             col += ' COMMENT ' + comment(ko, en, desc, COMMENT_COL)
             lines.append(col)
             for p in parts:
-                if p in ('PK', '') or p.startswith(('PK (', '생성 컬럼', 'CK (테이블 수준)', 'FK 없음', '복합 FK', '복합 UK', '파티션 키', 'WMS 정의서', '함수 UK', '값 참조')): continue
+                if p in ('PK', '') or p.startswith(('PK (', '생성 컬럼', 'CK (테이블 수준)', 'FK 없음', '복합 FK', '복합 UK', '파티션 키', 'WMS 정의서', '창고 정의서', '함수 UK', '값 참조')): continue
                 if re.fullmatch(r'UK\d+|PK\d|UK \(.*\)|IX \(함수 인덱스\)|FK 예정 .*|FK → `\w+` \(복합 \d\)', p, re.S): continue  # 인덱스·제약 행이 만든다
                 if p in ('UK', 'IX') and in_idx(name): continue  # 인덱스 행이 이 컬럼을 다루면 그 행의 대응을 쓴다
                 if p == 'UK': keys.append(('UK', nm(f'UK_{tn}_{name}', tn), name)); continue
