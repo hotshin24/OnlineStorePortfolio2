@@ -11,6 +11,7 @@ import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.web.AdminSecurityConfig;
 import com.shop.admin.web.AdminSessionFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -56,12 +57,13 @@ public class AdminAuthController {
                              List<String> permissions, List<Long> warehouseScopes) {}
 
     @PostMapping("/auth/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest req) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
         LoginResult r = auth.login(body.loginId(), body.password(), request(req));
         CsrfToken csrf = (CsrfToken) req.getAttribute(CsrfToken.class.getName());
         if (csrf != null) csrf.getToken();  // 지연 토큰을 만들어 쿠키 SHOP_ADMIN_CSRF를 응답에 쓰게 한다
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, sessionCookie(r.sessionToken()).toString())
-                .body(new LoginResponse(true, r.passwordChangeRequired()));
+        // ResponseEntity 머리글로 쓰면 실제 서블릿 응답에서 CSRF 저장소가 넣은 Set-Cookie를 덮어써서, 응답 객체에 더한다
+        res.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(r.sessionToken()).toString());
+        return ResponseEntity.ok(new LoginResponse(true, r.passwordChangeRequired()));
     }
 
     @PostMapping("/auth/mfa")
@@ -83,11 +85,11 @@ public class AdminAuthController {
     }
 
     @PostMapping("/auth/logout")
-    public ResponseEntity<Void> logout(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req) {
+    public ResponseEntity<Void> logout(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, HttpServletResponse res) {
         auth.logout(p.adminSessionId(), p.adminUserId(), p.loginId(), request(req));
-        return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, clear(AdminSessionFilter.COOKIE, true).toString())
-                .header(HttpHeaders.SET_COOKIE, clear(AdminSecurityConfig.CSRF_COOKIE, false).toString()).build();
+        res.addHeader(HttpHeaders.SET_COOKIE, clear(AdminSessionFilter.COOKIE, true).toString());
+        res.addHeader(HttpHeaders.SET_COOKIE, clear(AdminSecurityConfig.CSRF_COOKIE, false).toString());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/me")
