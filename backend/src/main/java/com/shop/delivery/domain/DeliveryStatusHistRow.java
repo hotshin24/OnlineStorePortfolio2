@@ -18,6 +18,9 @@ public class DeliveryStatusHistRow extends Audited {
     public String shipmentHoldReasonCd;
     public Integer afterActiveHoldCnt;
     public Long sourceShipmentId;
+    /** 결품으로 바뀐 요청 상태: 원인 출고 요청 상품·결품 처리 키 (DC-107 A, CK_DLV_STATUS_HIST_SOURCE) */
+    public Long sourceShipmentRequestItemId;
+    public String outOfStockProcessKeyVal;
     public Integer afterRequestShippedQty;
     public Integer afterRequestRemainingQty;
     public Integer afterValidWaybillCnt;

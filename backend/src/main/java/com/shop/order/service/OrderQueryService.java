@@ -7,6 +7,7 @@ import com.shop.order.OrderProperties;
 import com.shop.order.domain.OrderSummary;
 import com.shop.order.domain.OrderView;
 import com.shop.order.mapper.OrderMapper;
+import com.shop.payment.service.RefundQueryService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +25,12 @@ public class OrderQueryService {
     private final OrderMapper mapper;
     private final FieldCipher cipher;
     private final OrderProperties props;
+    private final RefundQueryService refunds;
     private final Clock clock;
 
-    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderProperties props, Clock clock) {
+    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderProperties props, RefundQueryService refunds, Clock clock) {
         this.mapper = mapper;
+        this.refunds = refunds;
         this.cipher = cipher;
         this.props = props;
         this.clock = clock;
@@ -49,6 +52,7 @@ public class OrderQueryService {
             v.recipientMobilePhoneMasked = maskPhone(cipher.decryptToString(v.recipientMobilePhoneNumberEnc));
         if (v.detailAddressEnc != null) v.detailAddress = cipher.decryptToString(v.detailAddressEnc);
         v.items = mapper.findOrderItems(v.orderId);
+        v.refunds = refunds.ofOrder(v.orderId, LocalDate.now(clock));
         return v;
     }
 

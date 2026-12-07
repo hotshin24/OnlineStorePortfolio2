@@ -103,6 +103,28 @@
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <!-- ================= 결품 현장 발견 예외 (IM-84 A) ================= -->
+
+    <select id="lockCheckingFieldException" resultType="com.shop.inventory.domain.StockExceptionRow">
+        SELECT STOCK_EXCEPTION_ID, STOCK_ID, DETECTED_AT, HANDLING_CN, ROW_VER
+          FROM INV_STOCK_EXCEPTION
+         WHERE STOCK_EXCEPTION_TYPE_CD = 'FIELD_DISCOVERY' AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING' AND STOCK_ID = #{stockId}
+           FOR UPDATE
+    </select>
+
+    <insert id="insertFieldException" useGeneratedKeys="true" keyProperty="stockExceptionId">
+        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, HANDLING_CN, ROW_VER,
+                                         CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('FIELD_DISCOVERY', #{stockId}, 'CHECKING', #{detectedAt}, #{handlingCn}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateFieldException">
+        UPDATE INV_STOCK_EXCEPTION
+           SET HANDLING_CN = #{handlingCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND ROW_VER = #{rowVer}
+    </update>
+
     <!-- ================= 출고 차감 (IM-68 A): 배송 출발 트랜잭션 ================= -->
 
     <select id="findPlaces" resultType="com.shop.inventory.domain.CommitmentPlace">

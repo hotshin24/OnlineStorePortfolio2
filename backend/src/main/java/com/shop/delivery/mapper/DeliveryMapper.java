@@ -39,6 +39,9 @@ public interface DeliveryMapper {
     /** 담은 수량 더하기 (id = 요청 상품) */
     int addPackedQty(ItemQtyChange change);
 
+    /** 결품 반영 (DC-107 A). 0행이면 행 버전이 바뀌었거나 남은 수량을 넘음 */
+    int addOutOfStock(ItemShortageChange change);
+
     /** 출고 수량 더하기 (id = 요청 상품) */
     int addShippedQty(ItemQtyChange change);
 

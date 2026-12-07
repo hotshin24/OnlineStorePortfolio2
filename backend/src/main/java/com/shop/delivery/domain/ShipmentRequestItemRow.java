@@ -17,6 +17,7 @@ public class ShipmentRequestItemRow extends Audited {
     public int cancelPendingQty;
     public int canceledQty;
     public int remainingShipQty;
+    public int outOfStockEventCnt;
     public long rowVer;
     /** 읽을 때 부모 요청에서 같이 읽는 값 */
     public Long orderId;

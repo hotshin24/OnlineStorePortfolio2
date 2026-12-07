@@ -24,6 +24,8 @@ public class ShipmentRequestRow extends Audited {
     public LocalDateTime heldAt;
     public LocalDateTime holdReleasedAt;
     public int activeHoldCnt;
+    public LocalDateTime canceledAt;
+    public String shipmentRequestCancelReasonCd;
     public long rowVer;
 
     public String expectStatusCd;

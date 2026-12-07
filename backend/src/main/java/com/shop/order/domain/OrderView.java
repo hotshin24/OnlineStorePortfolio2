@@ -1,5 +1,7 @@
 package com.shop.order.domain;
 
+import com.shop.payment.domain.RefundView;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.math.BigDecimal;
@@ -43,6 +45,9 @@ public class OrderView {
 
     public List<Item> items = new ArrayList<>();
 
+    /** 환불 (IM-95 A): 금액, 고객 상태(진행 중·완료·지연), 요청·완료 일시, 사유 */
+    public List<RefundView> refunds = new ArrayList<>();
+
     public static class Item {
         @JsonIgnore public Long orderId;
         public String orderItemNo;
@@ -54,6 +59,9 @@ public class OrderView {
         public String sizeNm;
         public String skuCd;
         public int orderQty;
+        /** 취소 수량과 사유 (IM-95 A). 1차는 결품만이라 사유 = 공급 곤란 사유(OUT_OF_STOCK), 취소가 없으면 NULL */
+        public int canceledQty;
+        public String cancelReasonCd;
         public long unitPriceAmt;
         public long productAmt;
         public long itemGradeDiscountAmt;

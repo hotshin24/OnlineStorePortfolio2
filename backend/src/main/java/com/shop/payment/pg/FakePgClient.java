@@ -14,6 +14,8 @@ import java.util.function.Function;
  * 가짜 PG (IM-54 A, 로컬·테스트 전용). shop.payment.pg.client = fake 일 때만 뜨고 모든 PG 코드를 맡는다.
  * 결제 키마다 테스트가 {@link #prepare}로 정한 결과를 돌려주고, 없으면 신한카드(토스 발급사 코드 4V) 일시불 승인을 돌려준다.
  * 결제 키별 호출 수를 센다 (중복 승인 방지 시험, IM-61 A).
+ * 취소(IM-90 A)는 테스트가 {@link #prepareCancel}로 정한 결과를, 없으면 DONE을 돌려주고 취소번호별 호출 수를 센다. 취소 조회는
+ * {@link #prepareCancelInquiry}로 정한 결과를, 없으면 그 번호로 DONE이 된 취소를, 그것도 없으면 거래 없음을 돌려준다.
  * 조회(IM-78 A)는 테스트가 {@link #prepareInquiry}로 정한 결과를, 없으면 그 결제 키로 승인해 준 결과를, 그것도 없으면 거래 없음을 돌려준다.
  */
 @Component
@@ -30,7 +32,17 @@ public class FakePgClient implements PgClient {
     private final Map<String, Outcome> preparedInquiry = new ConcurrentHashMap<>();
     private final Map<String, PgPayment> approved = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> inquiries = new ConcurrentHashMap<>();
+    private final Map<String, CancelOutcome> preparedCancel = new ConcurrentHashMap<>();
+    private final Map<String, CancelOutcome> preparedCancelInquiry = new ConcurrentHashMap<>();
+    private final Map<String, PgCancel> doneCancels = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> cancelCalls = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> cancelInquiries = new ConcurrentHashMap<>();
     private final Clock clock;
+
+    /** 취소 요청 하나를 받아 응답하거나 예외를 던지는 결과 */
+    public interface CancelOutcome extends Function<CancelRequest, PgCancel> {}
+
+    public record CancelRequest(String pgCd, String paymentKey, String cancelNo, long amount, long taxFreeAmount, String reason, int call) {}
 
     public FakePgClient(Clock clock) {
         this.clock = clock;
@@ -60,6 +72,51 @@ public class FakePgClient implements PgClient {
         PgPayment p = paymentKey == null ? null : approved.get(paymentKey);
         if (p == null) throw new PgNotFoundException("NOT_FOUND_PAYMENT " + key);
         return p;
+    }
+
+    @Override
+    public PgCancel cancel(String pgCd, String paymentKey, String cancelNo, long amount, long taxFreeAmount, String reason) {
+        int n = cancelCalls.computeIfAbsent(cancelNo, k -> new AtomicInteger()).incrementAndGet();
+        CancelRequest r = new CancelRequest(pgCd, paymentKey, cancelNo, amount, taxFreeAmount, reason, n);
+        CancelOutcome o = preparedCancel.get(cancelNo);
+        PgCancel c = o != null ? o.apply(r) : doneCancel(r, OffsetDateTime.now(clock));
+        if (c.done()) doneCancels.put(cancelNo, c);
+        return c;
+    }
+
+    @Override
+    public PgCancel inquireCancel(String pgCd, String paymentKey, String cancelNo) {
+        int n = cancelInquiries.computeIfAbsent(cancelNo, k -> new AtomicInteger()).incrementAndGet();
+        CancelOutcome o = preparedCancelInquiry.get(cancelNo);
+        if (o != null) return o.apply(new CancelRequest(pgCd, paymentKey, cancelNo, 0, 0, null, n));
+        PgCancel c = doneCancels.get(cancelNo);
+        if (c == null) throw new PgNotFoundException("NOT_FOUND_CANCEL " + cancelNo);
+        return c;
+    }
+
+    /** 테스트: 이 취소번호의 취소 결과를 정한다. CancelRequest.call = 이 번호로 몇 번째 호출인지 (1부터) */
+    public void prepareCancel(String cancelNo, CancelOutcome outcome) {
+        preparedCancel.put(cancelNo, outcome);
+    }
+
+    /** 테스트: 이 취소번호의 조회 결과를 정한다 */
+    public void prepareCancelInquiry(String cancelNo, CancelOutcome outcome) {
+        preparedCancelInquiry.put(cancelNo, outcome);
+    }
+
+    public int cancelCalls(String cancelNo) {
+        AtomicInteger n = cancelCalls.get(cancelNo);
+        return n == null ? 0 : n.get();
+    }
+
+    public int cancelInquiries(String cancelNo) {
+        AtomicInteger n = cancelInquiries.get(cancelNo);
+        return n == null ? 0 : n.get();
+    }
+
+    /** 즉시 할인 없는 취소 완료 */
+    public static PgCancel doneCancel(CancelRequest r, OffsetDateTime at) {
+        return new PgCancel("DONE", "txcl_" + r.cancelNo(), r.amount(), at, 0, 0, 0, null, "https://fake-pg.local/cancel/" + r.cancelNo());
     }
 
     /** 테스트: 이 결제 키(없으면 결제번호)의 조회 결과를 정한다. Request.amount는 0 */

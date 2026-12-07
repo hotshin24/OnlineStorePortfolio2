@@ -17,7 +17,7 @@ FILE = 'V12__seed.sql'  # 배치를 V3에 더해 V11은 역방향 FK (IM-72 A)
 # (테이블, 앞에서 몇 행) — None이면 전부. FK 순서대로(관리 분류는 대분류 → 중분류 → 소분류 순이라 상위 경로 자기 FK가 먼저 채워짐)
 SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
         ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)'),
-        ('SYS_BATCH_JOB', None, '배치 작업 (BT-12 A, 구현 IM-73 A·IM-74 A)')]
+        ('SYS_BATCH_JOB', None, '배치 작업 (BT-12 A, 구현 IM-73 A·IM-74 A·IM-94 A)')]
 # 시드는 처음 모양으로 넣고, 테스트 데이터가 운영 중에 바뀐 상태로 둔 칸은 시드 뒤 UPDATE로 덮어쓴다 (구현 IM-80 B).
 # 키: 테이블, 값: {컬럼: 처음 값}. 수정 행위자 3칸은 NULL(수정 전, 규칙 1).
 STATE = {'SYS_BATCH_JOB': {'USE_YN': 'Y', 'USE_STATUS_CHANGED_AT': None, 'STOP_REASON_CN': None, 'RESPONSIBLE_ADMIN_USER_ID': None,

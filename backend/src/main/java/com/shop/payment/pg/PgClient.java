@@ -1,7 +1,7 @@
 package com.shop.payment.pg;
 
 /**
- * PG 승인 API (IM-54 A). 토스페이먼츠 흐름을 기준으로 한다: 결제창 → 브라우저 복귀(paymentKey, orderId, amount) → 승인 API.
+ * PG 승인·조회·취소 API (IM-54 A, IM-90 A). 토스페이먼츠 흐름을 기준으로 한다: 결제창 → 브라우저 복귀(paymentKey, orderId, amount) → 승인 API.
  * 응답 모양은 토스 Payment 객체의 필드 이름을 따른다 (결제 정의서·정책명세가 토스 필드를 기준으로 적혀 있음, PYC-174 A·PYC-176 A).
  * 다른 PG(나이스 등)는 어댑터가 응답을 이 모양으로 바꾼다. 실제 토스 구현은 PG 계약 뒤에 끼운다.
  */
@@ -26,4 +26,24 @@ public interface PgClient {
      * @throws PgUnknownResultException 응답을 받지 못함 → 다음 조회로 미룸
      */
     PgPayment inquire(String pgCd, String paymentKey, String orderId);
+
+    /**
+     * 결제 취소 (IM-90 A, 5-9 A). 취소번호(결제번호 + -C + 순번)를 PG 중복 방지 키로 보낸다 (토스 헤더 Idempotency-Key).
+     * 같은 취소 행의 재시도·조회 뒤 재요청은 항상 같은 번호다. 토스: POST /v1/payments/{paymentKey}/cancel
+     * (cancelAmount, cancelReason, taxFreeAmount).
+     *
+     * @param taxFreeAmount 이번 취소의 면세 금액 (IM-91 B)
+     * @throws PgDeclinedException      PG가 실패를 응답함 (명확한 실패 → 재시도 대상)
+     * @throws PgUnknownResultException 응답을 받지 못함 → 결과 불명, 같은 취소번호로 조회
+     */
+    PgCancel cancel(String pgCd, String paymentKey, String cancelNo, long amount, long taxFreeAmount, String reason);
+
+    /**
+     * 취소 결과 조회 (IM-90 A, 5-9 A): 이 취소번호로 보낸 취소가 PG에 있는지. 실제 토스 연동에서 취소번호로 찾는 방법은
+     * [확인 필요: 계약 PG] (결제 조회 응답의 cancels[]에서 찾거나 같은 멱등 키 재요청).
+     *
+     * @throws PgNotFoundException      이 취소번호의 취소가 PG에 없음 → 같은 번호로 다시 요청
+     * @throws PgUnknownResultException 응답을 받지 못함 → 다음 조회로 미룸
+     */
+    PgCancel inquireCancel(String pgCd, String paymentKey, String cancelNo);
 }

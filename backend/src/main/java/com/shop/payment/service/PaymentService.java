@@ -55,16 +55,18 @@ public class PaymentService {
     private final PaymentMapper mapper;
     private final OrderPaymentSupport orders;
     private final ShipmentRequestService shipmentRequests;
+    private final RefundRequestService refunds;
     private final List<PgClient> pgClients;
     private final PaymentProperties props;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, List<PgClient> pgClients,
-                          PaymentProperties props, PlatformTransactionManager tm, Clock clock) {
+    public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
+                          List<PgClient> pgClients, PaymentProperties props, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.orders = orders;
         this.shipmentRequests = shipmentRequests;
+        this.refunds = refunds;
         this.pgClients = pgClients;
         this.props = props;
         this.tx = new TransactionTemplate(tm);
@@ -264,7 +266,7 @@ public class PaymentService {
      * PG 조회 결과 적용 (3-5 C: 동기 응답·웹훅·조회 배치가 같은 적용을 거친다, IM-71 B). 호출자가 주문 행 → 결제 행 → 처리 정보를 잠근 뒤 부른다.
      * <ul>
      *   <li>PG 승인(DONE): 승인 반영. 실패·만료 행이면 이상 승인(이전 사유·일시·확정 경로 유지, 3-8 A·PYC-47 B), 주문이 결제 대기가 아니거나
-     *       다른 진행 중 결제가 있어도 이상 승인. 자동 전액 취소는 취소 단계라 예외 수동 처리로 올린다 (IM-71 B).</li>
+     *       다른 진행 중 결제가 있어도 이상 승인. 같은 트랜잭션에서 자동 전액 취소 환불 요청을 만든다 (IM-71 B, IM-92 A).</li>
      *   <li>거래 없음(r = null)·PG 중단·만료(ABORTED, EXPIRED): 결과 불명이나 승인 요청 중인 인증 완료 행만 실패로 (3-7 A).</li>
      *   <li>그 밖의 PG 상태: 바꾸지 않고 PG 상태 값만 남긴다.</li>
      * </ul>
@@ -343,13 +345,14 @@ public class PaymentService {
             // 만료·실패 뒤 승인 (3-8 A): 이전 사유·일시는 두고 이전 확정 경로를 옮긴다 (PYC-47 B)
             p.abnormalApprovalYn = "Y";
             p.abnormalPrevConfirmRouteCd = prevRoute;
-            manual(pr, "OTHER", "만료·실패 뒤 PG 승인 확인(" + route + "), 자동 취소 전");
+            pr.resultConfirmReasonCn = cut("만료·실패 뒤 PG 승인 확인(" + route + "), 자동 전액 취소", 167);
         } else if (abnormal) {
-            // 승인 뒤 금액 불일치(3-3 A) 또는 결제 대기가 아닌 주문·다른 진행 중 결제의 승인. 자동 전액 취소는 취소 단계 범위라 수동 처리로 올리고 주문은 결제 완료로 바꾸지 않는다
+            // 승인 뒤 금액 불일치(3-3 A) 또는 결제 대기가 아닌 주문·다른 진행 중 결제의 승인. 같은 트랜잭션에서 자동 전액 취소 환불 요청을 만들고
+            // 주문은 결제 완료로 바꾸지 않는다. 예외 수동 처리 표시는 하지 않는다 (IM-92 A)
             p.abnormalApprovalYn = "Y";
             p.paymentFailureReasonCd = amountMismatch ? "AMOUNT_MISMATCH" : abnormalReason;
-            manual(pr, "OTHER", amountMismatch ? "승인 금액 불일치(요청 " + p.requestAmt + ", PG " + r.totalAmount() + "), 자동 취소 전"
-                    : "주문 " + o.orderStatusCd + " 상태에서 PG 승인 확인(" + abnormalReason + "), 자동 취소 전");
+            pr.resultConfirmReasonCn = cut(amountMismatch ? "승인 금액 불일치(요청 " + p.requestAmt + ", PG " + r.totalAmount() + "), 자동 전액 취소"
+                    : "주문 " + o.orderStatusCd + " 상태에서 PG 승인 확인(" + abnormalReason + "), 자동 전액 취소", 167);
         } else if (r.balanceAmount() != p.approvedAmt) {
             manual(pr, "STATUS_MISMATCH", "PG 남은 결제 금액 " + r.balanceAmount() + " ≠ 승인 금액 " + p.approvedAmt);   // PYC-72 A
         }
@@ -375,7 +378,11 @@ public class PaymentService {
         write(p);
         mapper.updateProcessing(pr);
         mapper.insertMethodDetail(d);
-        if (abnormal) return;
+        if (abnormal) {
+            // 이상 승인 자동 전액 취소 (IM-92 A, 3-3 A, 3-8 A): 기산일 = 승인 일자, 커밋 뒤 처리기가 PG에 보낸다
+            refunds.createAutoCancel(o.orderId, p.paymentId, p.approvedAmt, amountMismatch, p.approvedAt.toLocalDate(), now);
+            return;
+        }
         if ("PAYMENT_PENDING".equals(o.orderStatusCd)) {
             orders.markPaid(o, p.paymentId, now);
             shipmentRequests.createForPaidOrder(o.orderId, now);   // 결제 완료와 같은 트랜잭션에서 출고 요청 (IM-63 A, 주문 1-5 A)

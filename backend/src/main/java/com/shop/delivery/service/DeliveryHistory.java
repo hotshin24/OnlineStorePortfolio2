@@ -25,7 +25,15 @@ class DeliveryHistory {
 
     /** 요청 대상 최초 생성(before = null)·상태 전이 */
     void request(ShipmentRequestRow r, String before, String reasonCd, Long sourceShipmentId, List<ShipmentRequestItemRow> items, LocalDateTime at) {
+        request(r, before, reasonCd, sourceShipmentId, null, null, items, at);
+    }
+
+    /** 결품으로 바뀐 상태 전이: 원인 출고 요청 상품·결품 처리 키를 남긴다 (DC-107 A) */
+    void request(ShipmentRequestRow r, String before, String reasonCd, Long sourceShipmentId, Long sourceItemId, String shortageKey,
+                 List<ShipmentRequestItemRow> items, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, r.shipmentRequestStatusCd, reasonCd);
+        h.sourceShipmentRequestItemId = sourceItemId;
+        h.outOfStockProcessKeyVal = shortageKey;
         h.shipmentRequestId = r.shipmentRequestId;
         h.targetRowVer = r.rowVer;
         h.historyEventTypeCd = before == null ? "CREATED" : "STATUS_CHANGED";

@@ -23,7 +23,8 @@
     <sql id="requestCols">
         SHIPMENT_REQUEST_ID, REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD, REQUESTED_AT,
         STATUS_CHANGED_AT, WAREHOUSE_RELEASED_AT, REQUEST_COMPLETED_AT, DEADLINE_BASE_DT, LEGAL_SHIP_DEADLINE_DT,
-        DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, SHIPMENT_HOLD_REASON_CD, HELD_AT, HOLD_RELEASED_AT, ACTIVE_HOLD_CNT, ROW_VER
+        DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, SHIPMENT_HOLD_REASON_CD, HELD_AT, HOLD_RELEASED_AT, ACTIVE_HOLD_CNT, CANCELED_AT,
+        SHIPMENT_REQUEST_CANCEL_REASON_CD, ROW_VER
     </sql>
 
     <select id="findRequestByKey" resultType="com.shop.delivery.domain.ShipmentRequestRow">
@@ -62,6 +63,8 @@
                HELD_AT = #{heldAt},
                HOLD_RELEASED_AT = #{holdReleasedAt},
                ACTIVE_HOLD_CNT = #{activeHoldCnt},
+               CANCELED_AT = #{canceledAt},
+               SHIPMENT_REQUEST_CANCEL_REASON_CD = #{shipmentRequestCancelReasonCd},
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId} AND SHIPMENT_REQUEST_STATUS_CD = #{expectStatusCd} AND ROW_VER = #{expectRowVer}
@@ -77,7 +80,7 @@
 
     <sql id="requestItemCols">
         i.SHIPMENT_REQUEST_ITEM_ID, i.SHIPMENT_REQUEST_ID, i.REQUEST_REASON_CD, i.ORDER_ITEM_ID, i.SKU_ID, i.BUNDLE_DELIVERY_YN, i.REQUEST_QTY,
-        i.PACKED_TOTAL_QTY, i.SHIPPED_QTY, i.OUT_OF_STOCK_QTY, i.CANCEL_PENDING_QTY, i.CANCELED_QTY, i.REMAINING_SHIP_QTY, i.ROW_VER,
+        i.PACKED_TOTAL_QTY, i.SHIPPED_QTY, i.OUT_OF_STOCK_QTY, i.CANCEL_PENDING_QTY, i.CANCELED_QTY, i.REMAINING_SHIP_QTY, i.OUT_OF_STOCK_EVENT_CNT, i.ROW_VER,
         r.ORDER_ID, r.SHIPMENT_REQUEST_STATUS_CD, r.WAREHOUSE_ID
     </sql>
 
@@ -102,6 +105,19 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE SHIPMENT_REQUEST_ITEM_ID = #{id}
            AND PACKED_TOTAL_QTY + #{qty} + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY &lt;= REQUEST_QTY
+    </update>
+
+    <!-- 결품 (DC-107 A): 남은 수량 조건으로 CK_DLV_SHIPMENT_REQUEST_ITEM_QTY 위반을 0행으로 받는다 -->
+    <update id="addOutOfStock">
+        UPDATE DLV_SHIPMENT_REQUEST_ITEM
+           SET OUT_OF_STOCK_QTY = OUT_OF_STOCK_QTY + #{qty},
+               OUT_OF_STOCK_EVENT_CNT = OUT_OF_STOCK_EVENT_CNT + 1,
+               LAST_OUT_OF_STOCK_AT = #{at},
+               LAST_OUT_OF_STOCK_REASON_CD = #{reasonCd},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId} AND ROW_VER = #{expectRowVer}
+           AND PACKED_TOTAL_QTY + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY + #{qty} &lt;= REQUEST_QTY
     </update>
 
     <update id="addShippedQty">
@@ -228,10 +244,12 @@
     <insert id="insertHist" useGeneratedKeys="true" keyProperty="statusHistId">
         INSERT INTO DLV_STATUS_HIST (SHIPMENT_REQUEST_ID, SHIPMENT_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD,
                                      STATUS_CHANGE_REASON_CD, CHANGED_AT, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, SOURCE_SHIPMENT_ID,
+                                     SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL,
                                      AFTER_REQUEST_SHIPPED_QTY, AFTER_REQUEST_REMAINING_QTY, AFTER_VALID_WAYBILL_CNT, AFTER_DELIVERED_WAYBILL_CNT,
                                      AFTER_RETURNED_WAYBILL_CNT, AFTER_LOST_WAYBILL_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentRequestId}, #{shipmentId}, #{targetRowVer}, #{historyEventTypeCd}, #{beforeStatusCd}, #{afterStatusCd},
                 #{statusChangeReasonCd}, #{changedAt}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{sourceShipmentId},
+                #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal},
                 #{afterRequestShippedQty}, #{afterRequestRemainingQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},
                 #{afterReturnedWaybillCnt}, #{afterLostWaybillCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>

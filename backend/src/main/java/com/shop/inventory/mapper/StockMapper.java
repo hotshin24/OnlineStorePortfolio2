@@ -8,6 +8,7 @@ import com.shop.inventory.domain.LedgerRow;
 import com.shop.inventory.domain.ShipmentStockChange;
 import com.shop.inventory.domain.SkuStock;
 import com.shop.inventory.domain.StockChange;
+import com.shop.inventory.domain.StockExceptionRow;
 import com.shop.inventory.domain.StockRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -40,6 +41,14 @@ public interface StockMapper {
     boolean existsEvent(@Param("orderItemId") long orderItemId, @Param("eventKeyVal") String eventKeyVal);
 
     void insertEvent(CommitmentEventRow row);
+
+    /** 이 현재고의 확인 중 현장 발견 예외 (UK_INV_STOCK_EXCEPTION_CHECKING, 같은 대상에 하나) */
+    StockExceptionRow lockCheckingFieldException(@Param("stockId") long stockId);
+
+    void insertFieldException(StockExceptionRow row);
+
+    /** 처리 내용 덧붙이기 (행 버전 조건) */
+    int updateFieldException(StockExceptionRow row);
 
     // ---- 출고 차감 (IM-68 A)
 

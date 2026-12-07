@@ -12,11 +12,18 @@ import com.shop.delivery.carrier.CarrierException;
 import com.shop.delivery.carrier.WaybillIssueRequest;
 import com.shop.delivery.domain.*;
 import com.shop.delivery.mapper.DeliveryMapper;
+import com.shop.inventory.service.StockCommitmentService;
+import com.shop.inventory.service.StockCommitmentService.ReleaseLine;
+import com.shop.inventory.service.StockCommitmentService.ReleaseReason;
 import com.shop.inventory.service.StockShipmentService;
 import com.shop.inventory.service.StockShipmentService.ShipLine;
 import com.shop.order.domain.OrderShipmentItem;
 import com.shop.order.domain.OrderShipmentOrder;
 import com.shop.order.service.OrderShipmentSupport;
+import com.shop.order.service.OrderShipmentSupport.ShortageApplied;
+import com.shop.payment.domain.RefundRequestRow;
+import com.shop.payment.service.RefundRequestService;
+import com.shop.payment.service.RefundRequestService.OutOfStockRefund;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,6 +36,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * 창고 작업 (IM-62 B): 작업 지시 → 출고 생성 → 운송장 발번(박스마다) → 포장 확인 → 출발 확정. 관리자 인증 전이라 HTTP API 없이
@@ -54,6 +62,12 @@ public class WarehouseWorkService {
 
     public record IssuedWaybill(long waybillId, String trackingNo) {}
 
+    /** 결품 처리 결과. done = false이면 같은 결품 통지를 이미 처리함(ALREADY_PROCESSED). refundRequestId는 환불 금액이 0이면 null */
+    public record ShortageResult(boolean done, String blockedReasonCd, String shortageKey, String requestStatusCd, Long refundRequestId) {}
+
+    private static final Pattern NOTICE_NO = Pattern.compile("[A-Za-z0-9]{8,40}");
+    private static final Set<String> SHORTAGE_STATES = Set.of("READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED");
+
     private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final char[] NO_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ".toCharArray();   // 주문번호와 같은 31자 (DC-172 A)
     private static final int NO_RETRY = 5;
@@ -64,23 +78,32 @@ public class WarehouseWorkService {
     private final DeliveryHistory history;
     private final OrderShipmentSupport orders;
     private final StockShipmentService stock;
+    private final StockCommitmentService commitments;
+    private final RefundRequestService refunds;
     private final CarrierClient carrier;
     private final FieldCipher cipher;
     private final DeliveryProperties props;
     private final TransactionTemplate tx;
+    /** 결품 트랜잭션: 주문 행을 잠그기 전 읽기로 스냅샷이 잡혀도 잠금 뒤 읽기가 최신 커밋을 보도록 READ COMMITTED (IM-82 A 동시 통지) */
+    private final TransactionTemplate shortageTx;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
+                                StockCommitmentService commitments, RefundRequestService refunds,
                                 CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.history = history;
         this.orders = orders;
         this.stock = stock;
+        this.commitments = commitments;
+        this.refunds = refunds;
         this.carrier = carrier;
         this.cipher = cipher;
         this.props = props;
         this.tx = new TransactionTemplate(tm);
+        this.shortageTx = new TransactionTemplate(tm);
+        this.shortageTx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.clock = clock;
     }
 
@@ -155,6 +178,82 @@ public class WarehouseWorkService {
         if (mapper.updateRequest(r) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청이 다른 처리에서 바뀌었습니다.");
         r.rowVer++;
         history.request(r, before, reasonCd, sourceShipmentId, mapper.findRequestItems(List.of(r.shipmentRequestId)), now);
+    }
+
+    // ---------------------------------------------------------------- 피킹 결품 (IM-81 A~IM-89 A)
+
+    /**
+     * WMS 피킹 결품 통지를 받는다 (DC-107 A, 8-4 A). 결품 처리 키 = DLV_PICK:{출고 요청 상품 ID}:{결품 통지 번호} (IC-432 A).
+     * 한 트랜잭션에서 주문 → 출고 요청 → 주문 상품 상세 순으로 잠그고(DC-148 A, DC-159 A):
+     * ① 출고 요청 상품 결품 수량·횟수 ② 재고 확보 해제(사유 결품, 같은 키) + 현장 발견 재고 예외(IM-84 A)
+     * ③ 주문 상품 취소 수량·공급 곤란 사유(IM-88 A), 전량이면 결품 취소 ④ 요청이 다 끝났으면 출고 완료 또는 취소(DC-50 A)
+     * ⑤ 결품 환불 요청(IM-85 A~IM-87 A). 커밋 뒤 환불 처리기가 PG 취소를 보낸다 (IM-89 A).
+     * 같은 통지가 다시 오면 재고 해제 이력 UK에서 전체가 되돌아가고 이미 처리됨을 돌려준다 (IM-82 A).
+     *
+     * @param noticeNo WMS 결품 통지 번호. 1차는 WMS가 없어 부르는 쪽이 정한다 (영문·숫자 8~40자, IM-82 A)
+     */
+    public ShortageResult reportPickShortage(long shipmentRequestItemId, int qty, String noticeNo) {
+        requireAdmin();
+        if (noticeNo == null || !NOTICE_NO.matcher(noticeNo).matches())
+            throw new BusinessException(ErrorCode.SHORTAGE_NOTICE_NO_INVALID, "결품 통지 번호는 영문·숫자 8~40자입니다.");
+        if (qty < 1) throw new BusinessException(ErrorCode.INVALID_REQUEST, "결품 수량은 1 이상입니다.");
+        String key = "DLV_PICK:" + shipmentRequestItemId + ":" + noticeNo;
+        try {
+            return shortageTx.execute(s -> shortage(shipmentRequestItemId, qty, key));
+        } catch (DuplicateKeyException e) {
+            String m = String.valueOf(e.getMostSpecificCause().getMessage());
+            if (!m.contains("UK_INV_STOCK_COMMITMENT_EVENT_COMMITMENT_KEY") && !m.contains("UK_PAY_REFUND_REQUEST")) throw e;
+            return new ShortageResult(false, "ALREADY_PROCESSED", key, null, null);
+        }
+    }
+
+    private ShortageResult shortage(long itemId, int qty, String key) {
+        LocalDateTime now = now();
+        List<ShipmentRequestItemRow> found = mapper.findRequestItemsByIds(List.of(itemId));
+        if (found.isEmpty()) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청 상품이 없습니다. " + itemId);
+        ShipmentRequestItemRow it0 = found.get(0);
+        if (it0.orderItemId == null)
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품이 없는 줄(사은품·비주문)의 결품은 1차 범위 밖입니다.");
+        OrderShipmentOrder o = orders.lockOrder(it0.orderId);
+        ShipmentRequestRow r = mapper.lockRequests(List.of(it0.shipmentRequestId)).get(0);
+        ShipmentRequestItemRow it = mapper.findRequestItemsByIds(List.of(itemId)).get(0);   // 요청 잠금 뒤 다시 읽음
+        if (!SHORTAGE_STATES.contains(r.shipmentRequestStatusCd))
+            throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "결품을 받지 않는 출고 요청 상태입니다: " + r.shipmentRequestStatusCd);
+        int available = it.packableQty();
+        if (qty > available)
+            throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "결품 수량 " + qty + "이 결품으로 받을 수 있는 수량 " + available + "을 넘습니다.",
+                    Map.of("availableQty", available));
+        // ① 출고 요청 상품
+        if (mapper.addOutOfStock(new ItemShortageChange(itemId, qty, "PICKING_SHORTAGE", now, it.rowVer)) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청 상품 " + itemId + "이 다른 처리에서 바뀌었습니다.");
+        int eventCnt = it.outOfStockEventCnt + 1;
+        // ② 재고 확보 해제 + 현장 발견 예외. 일반 주문 확보는 주문 상품으로 찾는다 (IC-483 A ②)
+        commitments.release(List.of(new ReleaseLine(it.orderItemId, qty, key)), ReleaseReason.OUT_OF_STOCK);
+        // ③ 주문 상품
+        List<OrderShipmentItem> oItems = orders.lockItems(o.orderId);
+        ShortageApplied applied = orders.applyShortage(o, oItems, it.orderItemId, qty, r.shipmentRequestId, itemId, key, now);
+        // ④ 요청이 다 끝났는지 (출고 + 결품 + 취소 = 요청, 취소 대기 없음, DC-50 A)
+        List<ShipmentRequestItemRow> items = mapper.findRequestItems(List.of(r.shipmentRequestId));
+        boolean finished = items.stream().allMatch(i -> i.shippedQty + i.outOfStockQty + i.canceledQty == i.requestQty && i.cancelPendingQty == 0);
+        if (finished) {
+            boolean anyShipped = items.stream().anyMatch(i -> i.shippedQty > 0);
+            String before = r.shipmentRequestStatusCd;
+            r.expectStatusCd = before;
+            r.expectRowVer = r.rowVer;
+            r.shipmentRequestStatusCd = anyShipped ? "SHIPPED" : "CANCELED";
+            r.statusChangedAt = now;
+            r.requestCompletedAt = anyShipped ? now : null;
+            if (!anyShipped) {
+                r.canceledAt = now;
+                r.shipmentRequestCancelReasonCd = "OUT_OF_STOCK";
+            }
+            if (mapper.updateRequest(r) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청이 다른 처리에서 바뀌었습니다.");
+            r.rowVer++;
+            history.request(r, before, "OUT_OF_STOCK", null, itemId, key, items, now);
+        }
+        // ⑤ 결품 환불 요청
+        RefundRequestRow refund = refunds.createOutOfStock(new OutOfStockRefund(itemId, eventCnt, key, qty, applied.itemCanceled(), applied.orderAllCanceled()), now);
+        return new ShortageResult(true, null, key, r.shipmentRequestStatusCd, refund == null ? null : refund.refundRequestId);
     }
 
     // ---------------------------------------------------------------- 출고 생성

@@ -6,6 +6,7 @@ import com.shop.inventory.domain.CommitmentChange;
 import com.shop.inventory.domain.CommitmentEventRow;
 import com.shop.inventory.domain.CommitmentRow;
 import com.shop.inventory.domain.StockChange;
+import com.shop.inventory.domain.StockExceptionRow;
 import com.shop.inventory.domain.StockRow;
 import com.shop.inventory.mapper.StockMapper;
 import org.springframework.stereotype.Service;
@@ -47,7 +48,8 @@ public class StockCommitmentService {
     public record ReleaseLine(long orderItemId, Integer qty, String eventKey) {}
 
     /** 결제 전 해제 사유 (이번 범위). 재고 결정 4-3 A, IC-187 A */
-    public enum ReleaseReason { PAYMENT_EXPIRED, PAYMENT_FAILED, ORDER_CANCELED }
+    /** OUT_OF_STOCK = 배송 결품 (IM-81 A): 예약·할당 모두 풀고, 같은 결품 처리 키는 해제 이력 UK로 막는다(조용히 건너뛰지 않음, IM-82 A) */
+    public enum ReleaseReason { PAYMENT_EXPIRED, PAYMENT_FAILED, ORDER_CANCELED, OUT_OF_STOCK }
 
     private static final String FULFILLMENT = "FULFILLMENT";
     private final StockMapper mapper;
@@ -166,11 +168,11 @@ public class StockCommitmentService {
         record Work(ReleaseLine line, CommitmentRow c, int qty) {}
         List<Work> work = new ArrayList<>();
         for (ReleaseLine l : lines) {
-            if (mapper.existsEvent(l.orderItemId(), l.eventKey())) continue;
+            if (reason != ReleaseReason.OUT_OF_STOCK && mapper.existsEvent(l.orderItemId(), l.eventKey())) continue;
             CommitmentRow c = mapper.findActiveByOrderItem(l.orderItemId());
             if (c == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + l.orderItemId() + "의 진행 중 재고 확보가 없습니다.");
             boolean ok = "RESERVED".equals(c.stockCommitmentStatusCd)
-                    || reason == ReleaseReason.ORDER_CANCELED && "ALLOCATED".equals(c.stockCommitmentStatusCd);
+                    || (reason == ReleaseReason.ORDER_CANCELED || reason == ReleaseReason.OUT_OF_STOCK) && "ALLOCATED".equals(c.stockCommitmentStatusCd);
             if (!ok) throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH,
                     "확보 상태 " + c.stockCommitmentStatusCd + "는 " + reason + "로 풀 수 없습니다.");
             int q = l.qty() == null ? c.remainingCommittedQty : l.qty();
@@ -201,5 +203,28 @@ public class StockCommitmentService {
             if ("RESERVED".equals(c.stockCommitmentStatusCd)) d[0] -= w.qty(); else d[1] -= w.qty();
         }
         deltaByStock.forEach((stockId, d) -> mapper.updateStock(new StockChange(stockId, d[0], d[1], null, now)));
+        if (reason == ReleaseReason.OUT_OF_STOCK)
+            for (Work w : work) fieldException(w.c().stockId, w.qty(), w.line().eventKey(), now);
+    }
+
+    /**
+     * 결품으로 실물이 장부보다 적을 수 있음을 현장 발견 예외로 남긴다 (IM-84 A). 정상 수량은 그대로 두고 담당자가 실사 조정한다 (7-7 A).
+     * 같은 현재고에 확인 중 현장 발견 행이 이미 있으면(UK_INV_STOCK_EXCEPTION_CHECKING) 그 행의 처리 내용에 덧붙인다.
+     */
+    private void fieldException(long stockId, int qty, String key, LocalDateTime now) {
+        String line = "결품 " + qty + "개 (" + key + ")";
+        StockExceptionRow ex = mapper.lockCheckingFieldException(stockId);
+        if (ex == null) {
+            ex = new StockExceptionRow();
+            ex.stockId = stockId;
+            ex.detectedAt = now;
+            ex.handlingCn = line;
+            mapper.insertFieldException(ex);
+            return;
+        }
+        String text = ex.handlingCn == null ? line : ex.handlingCn + "; " + line;
+        ex.handlingCn = text.length() <= 667 ? text : text.substring(text.length() - 667);
+        if (mapper.updateFieldException(ex) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "재고 예외 " + ex.stockExceptionId + "이 다른 처리에서 바뀌었습니다.");
     }
 }

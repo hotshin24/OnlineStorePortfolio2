@@ -62,6 +62,8 @@ public interface OrderMapper {
     int updateItemShipmentStatus(com.shop.order.domain.OrderItemShipmentChange change);
 
     /** 주문 상태만 다시 계산한 값으로 (결제 완료·만료 일시는 그대로) */
+    int addItemShortage(OrderItemShortageChange change);
+
     int updateOrderSummaryStatus(OrderStatusChange change);
 
     List<Long> findOverduePaymentOrderIds(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);

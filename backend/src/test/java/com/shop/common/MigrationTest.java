@@ -28,12 +28,12 @@ class MigrationTest {
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
         assertThat(tables).isEqualTo(65);
         assertThat(fks).isEqualTo(163);
-        // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 44
+        // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
-        // 배치 작업 44행 (IM-73 A, 1차 작업 42 + 구현에서 더한 2, IM-74 A), 처음 모양 (IM-80 B)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(44);
+        // 배치 작업 45행 (IM-73 A, 1차 작업 42 + 구현에서 더한 3, IM-74 A·IM-94 A), 처음 모양 (IM-80 B)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(45);
     }
 
     @Test

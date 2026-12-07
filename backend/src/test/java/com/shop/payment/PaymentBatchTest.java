@@ -111,6 +111,9 @@ class PaymentBatchTest {
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrderId);
@@ -411,7 +414,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("이상 승인: 만료 배치가 만료한 결제가 웹훅 뒤 조회로 승인이 확인되면 이상 승인(이전 사유·경로 유지)과 예외 수동 처리, 주문은 만료 그대로")
+    @DisplayName("이상 승인: 만료 배치가 만료한 결제가 웹훅 뒤 조회로 승인이 확인되면 이상 승인(이전 사유·경로 유지)과 자동 전액 취소, 주문은 만료 그대로")
     void lateApprovalIsAbnormal() throws Exception {
         String orderNo = newOrder();
         String no = startCard(orderNo);
@@ -431,7 +434,11 @@ class PaymentBatchTest {
         assertThat(p.get("EXPIRED_AT")).isNotNull();
         assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("WEBHOOK");
         assertThat(p.get("ABNORMAL_PREV_CONFIRM_ROUTE_CD")).isEqualTo("INTERNAL_DECISION");
-        assertThat(p.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("Y");
+        assertThat(p.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("N");   // 예외 수동 처리 대신 자동 전액 취소 (IM-92 A)
+        assertThat(((Number) p.get("CANCELED_AMT")).longValue()).isEqualTo(AMOUNT);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(PAYMENT_REFUND_REASON_CD, ':', REFUND_REQUEST_STATUS_CD, ':', REFUND_REQUEST_KEY_VAL)"
+                + " FROM PAY_REFUND_REQUEST WHERE TARGET_PAYMENT_ID = ?", String.class, p.get("PAYMENT_ID")))
+                .isEqualTo("ABNORMAL_APPROVAL_AUTO_CANCEL:COMPLETED:ABNORMAL:" + p.get("PAYMENT_ID"));
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
         assertThat(inbox(no).get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("APPLIED");
     }
