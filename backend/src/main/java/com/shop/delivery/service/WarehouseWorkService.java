@@ -80,6 +80,7 @@ public class WarehouseWorkService {
     private final StockShipmentService stock;
     private final StockCommitmentService commitments;
     private final RefundRequestService refunds;
+    private final DeliveryJudge judge;
     private final CarrierClient carrier;
     private final FieldCipher cipher;
     private final DeliveryProperties props;
@@ -90,7 +91,7 @@ public class WarehouseWorkService {
     private final SecureRandom random = new SecureRandom();
 
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
-                                StockCommitmentService commitments, RefundRequestService refunds,
+                                StockCommitmentService commitments, RefundRequestService refunds, DeliveryJudge judge,
                                 CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.history = history;
@@ -98,6 +99,7 @@ public class WarehouseWorkService {
         this.stock = stock;
         this.commitments = commitments;
         this.refunds = refunds;
+        this.judge = judge;
         this.carrier = carrier;
         this.cipher = cipher;
         this.props = props;
@@ -186,7 +188,7 @@ public class WarehouseWorkService {
      * WMS 피킹 결품 통지를 받는다 (DC-107 A, 8-4 A). 결품 처리 키 = DLV_PICK:{출고 요청 상품 ID}:{결품 통지 번호} (IC-432 A).
      * 한 트랜잭션에서 주문 → 출고 요청 → 주문 상품 상세 순으로 잠그고(DC-148 A, DC-159 A):
      * ① 출고 요청 상품 결품 수량·횟수 ② 재고 확보 해제(사유 결품, 같은 키) + 현장 발견 재고 예외(IM-84 A)
-     * ③ 주문 상품 취소 수량·공급 곤란 사유(IM-88 A), 전량이면 결품 취소 ④ 요청이 다 끝났으면 출고 완료 또는 취소(DC-50 A)
+     * ③ 주문 상품 취소 수량·공급 곤란 사유(IM-88 A), 전량이면 결품 취소, 남은 수량이 배송 완료 박스로 채워지면 배송 완료 다시 판정(IM-106 A) ④ 요청이 다 끝났으면 출고 완료 또는 취소(DC-50 A)
      * ⑤ 결품 환불 요청(IM-85 A~IM-87 A). 커밋 뒤 환불 처리기가 PG 취소를 보낸다 (IM-89 A).
      * 같은 통지가 다시 오면 재고 해제 이력 UK에서 전체가 되돌아가고 이미 처리됨을 돌려준다 (IM-82 A).
      *
@@ -232,6 +234,14 @@ public class WarehouseWorkService {
         // ③ 주문 상품
         List<OrderShipmentItem> oItems = orders.lockItems(o.orderId);
         ShortageApplied applied = orders.applyShortage(o, oItems, it.orderItemId, qty, r.shipmentRequestId, itemId, key, now);
+        // ③-2 남은 수량을 이미 배송 완료된 박스가 채우면 배송 완료로 다시 판정 (OC-256 A, IM-106 A). 배송 완료 일시는 결품 일시가 아니라 판정 근거 박스의 날
+        if (!applied.itemCanceled()) {
+            OrderShipmentItem oi = oItems.stream().filter(x -> x.orderItemId == it.orderItemId).findFirst().orElseThrow();
+            if ("SHIPPED".equals(oi.orderItemStatusCd))
+                judge.judge(oi.orderItemId, OrderShipmentSupport.requiredQty(oi), "CANCEL_QTY_INCREASED")
+                        .ifPresent(j -> orders.markDelivered(o, oItems, oi.orderItemId, j, itemId, key, qty,
+                                "피킹 결품으로 다시 판정 (출고 요청 상품 ID " + itemId + ")", now));
+        }
         // ④ 요청이 다 끝났는지 (출고 + 결품 + 취소 = 요청, 취소 대기 없음, DC-50 A)
         List<ShipmentRequestItemRow> items = mapper.findRequestItems(List.of(r.shipmentRequestId));
         boolean finished = items.stream().allMatch(i -> i.shippedQty + i.outOfStockQty + i.canceledQty == i.requestQty && i.cancelPendingQty == 0);

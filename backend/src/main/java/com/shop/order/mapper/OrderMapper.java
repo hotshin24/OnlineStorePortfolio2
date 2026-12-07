@@ -66,5 +66,18 @@ public interface OrderMapper {
 
     int updateOrderSummaryStatus(OrderStatusChange change);
 
+    // ---- 배송 완료·구매 확정 (IM-101~IM-113)
+
+    /** 상태·배송 완료 일시·구매 확정 칸을 한 번에. 이전 상태·행 버전·배송 완료 일시가 읽은 그대로일 때만 */
+    int updateItemDelivery(OrderItemDeliveryChange change);
+
+    /** 주문 상품의 마지막 상태 이력 행 (행 버전 순) */
+    OrderItemStatusHistRow findLastItemHist(@Param("orderItemId") long orderItemId);
+
+    /** 자동 구매 확정 대상 주문: 배송 완료이고 배송 완료 일시 &lt; cutoff 인 주문 상품이 있는 주문 (주문 ID 순) */
+    List<Long> findAutoConfirmOrderIds(@Param("cutoff") LocalDateTime cutoff, @Param("afterId") long afterId, @Param("limit") int limit);
+
+    Long findMemberOrderId(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
+
     List<Long> findOverduePaymentOrderIds(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
 }

@@ -69,5 +69,9 @@ public class OrderView {
         public long expectedPointAmt;
         public String productImageUrl;
         public String withdrawalRestrictionNoticeCn;
+        /** 배송 완료 일시(청약철회 기산점)·구매 확정 일시와 방식 (IM-112 A) */
+        public java.time.LocalDateTime deliveredAt;
+        public java.time.LocalDateTime purchaseConfirmedAt;
+        public String purchaseConfirmationMethodCd;
     }
 }

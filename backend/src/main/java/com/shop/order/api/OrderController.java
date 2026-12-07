@@ -6,6 +6,7 @@ import com.shop.order.domain.OrderView;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderCreateService;
 import com.shop.order.service.OrderQueryService;
+import com.shop.order.service.PurchaseConfirmService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -30,10 +31,12 @@ public class OrderController {
 
     private final OrderCreateService create;
     private final OrderQueryService query;
+    private final PurchaseConfirmService confirm;
 
-    public OrderController(OrderCreateService create, OrderQueryService query) {
+    public OrderController(OrderCreateService create, OrderQueryService query, PurchaseConfirmService confirm) {
         this.create = create;
         this.query = query;
+        this.confirm = confirm;
     }
 
     @PostMapping
@@ -56,5 +59,13 @@ public class OrderController {
     @GetMapping("/{orderNo}")
     public OrderView detail(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo) {
         return query.detail(Long.parseLong(jwt.getSubject()), orderNo);
+    }
+
+    /** 고객 구매 확정 (IM-112 A). 배송 완료 상태만, 이미 확정이면 그대로 200. 응답은 주문 상세 */
+    @PostMapping("/{orderNo}/items/{orderItemNo}/purchase-confirmation")
+    public OrderView confirmPurchase(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo, @PathVariable String orderItemNo) {
+        long memberId = Long.parseLong(jwt.getSubject());
+        confirm.confirmByCustomer(memberId, orderNo, orderItemNo);
+        return query.detail(memberId, orderNo);
     }
 }

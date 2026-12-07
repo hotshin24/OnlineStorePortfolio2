@@ -28,4 +28,18 @@ public class OrderItemStatusHistRow extends Audited {
     public Integer changeCanceledQty;
     /** 상태 변경 상세 사유 (고객 비노출). 관리자가 넣는 배송 반영이면 필수 (OC-196 C) */
     public String statusChangeReasonCn;
+    /** 배송 완료 판정 근거 8칸 (사유 DELIVERY_UPDATE·다음 상태 DELIVERED일 때만, CK_ORD_ORDER_ITEM_STATUS_HIST_DELIVERY_JUDGMENT, OC-270~OC-291) */
+    public String deliveryJudgmentTriggerCd;
+    public Long deliveryBasisWaybillId;
+    public Integer judgmentDeliveredQty;
+    public Integer judgmentRequiredQty;
+    public Integer judgmentContributingWaybillCnt;
+    public Integer judgmentConfirmedShortageQty;
+    public Integer judgmentReshipDeliveredQty;
+    public Integer judgmentDamageReshipExcludedQty;
+    /** 정정 유형 (사유 CORRECTION일 때만, OC-275 A) */
+    public String statusCorrectionTypeCd;
+    /** 자동 구매 확정 기준 배송 완료 일시·이력 행 (OC-283 C, OC-293 A) */
+    public LocalDateTime autoConfirmBasisDeliveredAt;
+    public Long autoConfirmBasisStatusHistId;
 }

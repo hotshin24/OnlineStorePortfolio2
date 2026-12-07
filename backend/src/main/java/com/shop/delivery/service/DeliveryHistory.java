@@ -69,6 +69,37 @@ class DeliveryHistory {
         mapper.insertHist(h);
     }
 
+    /** 수기 배송 완료로 바뀐 출고 상태 (IM-107 A): 사유 ADMIN_ACTION, 문구 = 수기 확인 근거, 원인 운송장 */
+    void shipmentByAdmin(ShipmentRow s, String before, String desc, long sourceWaybillId, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "ADMIN_ACTION");
+        shipmentCounts(h, s);
+        h.historyEventTypeCd = "STATUS_CHANGED";
+        h.changeReasonDesc = desc;
+        h.sourceWaybillId = sourceWaybillId;
+        mapper.insertHist(h);
+    }
+
+    /** 배송 완료 되돌림 정정 행 (IM-109 A, DC-188 A): 사건 CORRECTION, 정정 유형 ADMIN_ENTRY_ERROR, 바로 앞 출고 이력 행을 가리킨다 */
+    void shipmentCorrection(ShipmentRow s, String before, long correctedHistId, String desc, long sourceWaybillId, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "CORRECTION");
+        shipmentCounts(h, s);
+        h.historyEventTypeCd = "CORRECTION";
+        h.correctedStatusHistId = correctedHistId;
+        h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
+        h.changeReasonDesc = desc;
+        h.sourceWaybillId = sourceWaybillId;
+        mapper.insertHist(h);
+    }
+
+    private static void shipmentCounts(DeliveryStatusHistRow h, ShipmentRow s) {
+        h.shipmentId = s.shipmentId;
+        h.targetRowVer = s.rowVer;
+        h.afterValidWaybillCnt = s.validWaybillCnt;
+        h.afterDeliveredWaybillCnt = s.deliveredWaybillCnt;
+        h.afterReturnedWaybillCnt = s.returnedWaybillCnt;
+        h.afterLostWaybillCnt = s.lostWaybillCnt;
+    }
+
     private static DeliveryStatusHistRow base(LocalDateTime at, String before, String after, String reasonCd) {
         DeliveryStatusHistRow h = new DeliveryStatusHistRow();
         h.beforeStatusCd = before;

@@ -92,11 +92,19 @@
                                                 STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD, BATCH_RUN_ID,
                                                 SHIPMENT_REQUEST_ID, SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
                                                 SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, CHANGE_CANCELED_QTY,
+                                                DELIVERY_JUDGMENT_TRIGGER_CD, DELIVERY_BASIS_WAYBILL_ID, JUDGMENT_DELIVERED_QTY, JUDGMENT_REQUIRED_QTY,
+                                                JUDGMENT_CONTRIBUTING_WAYBILL_CNT, JUDGMENT_CONFIRMED_SHORTAGE_QTY, JUDGMENT_RESHIP_DELIVERED_QTY,
+                                                JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY, STATUS_CORRECTION_TYPE_CD,
+                                                AUTO_CONFIRM_BASIS_DELIVERED_AT, AUTO_CONFIRM_BASIS_STATUS_HIST_ID,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
                 #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd}, #{batchRunId},
                 #{shipmentRequestId}, #{shipmentId}, #{changeShippedQty}, #{statusChangeReasonCn},
                 #{shipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{changeCanceledQty},
+                #{deliveryJudgmentTriggerCd}, #{deliveryBasisWaybillId}, #{judgmentDeliveredQty}, #{judgmentRequiredQty},
+                #{judgmentContributingWaybillCnt}, #{judgmentConfirmedShortageQty}, #{judgmentReshipDeliveredQty},
+                #{judgmentDamageReshipExcludedQty}, #{statusCorrectionTypeCd},
+                #{autoConfirmBasisDeliveredAt}, #{autoConfirmBasisStatusHistId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -128,7 +136,8 @@
         SELECT i.ORDER_ID, i.ORDER_ITEM_NO, d.ORDER_ITEM_STATUS_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
                i.SKU_CD, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
                d.EXPECTED_POINT_AMT, i.PRODUCT_IMAGE_URL, i.WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
-               CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD
+               CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD,
+               d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -202,8 +211,8 @@
     </select>
 
     <select id="lockShipmentItems" resultType="com.shop.order.domain.OrderShipmentItem">
-        SELECT d.ORDER_ITEM_ID, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.ROW_VERSION_NO,
-               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT
+        SELECT d.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.ROW_VERSION_NO,
+               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -234,6 +243,35 @@
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
     </update>
 
+    <update id="updateItemDelivery">
+        UPDATE ORD_ORDER_ITEM_DETAIL
+           SET ORDER_ITEM_STATUS_CD = #{newStatusCd},
+               DELIVERED_AT = #{deliveredAt},
+               PURCHASE_CONFIRMED_AT = #{purchaseConfirmedAt},
+               PURCHASE_CONFIRMATION_METHOD_CD = #{purchaseConfirmationMethodCd},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+           AND DELIVERED_AT &lt;=&gt; #{expectDeliveredAt}
+    </update>
+    <select id="findLastItemHist" resultType="com.shop.order.domain.OrderItemStatusHistRow">
+        SELECT ORDER_ITEM_STATUS_HIST_ID, ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT
+          FROM ORD_ORDER_ITEM_STATUS_HIST
+         WHERE ORDER_ITEM_ID = #{orderItemId}
+         ORDER BY ORDER_ITEM_ROW_VER DESC
+         LIMIT 1
+    </select>
+    <select id="findAutoConfirmOrderIds" resultType="long">
+        SELECT DISTINCT i.ORDER_ID
+          FROM ORD_ORDER_ITEM_DETAIL d
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+         WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND d.DELIVERED_AT &lt; #{cutoff} AND i.ORDER_ID &gt; #{afterId}
+         ORDER BY i.ORDER_ID
+         LIMIT #{limit}
+    </select>
+    <select id="findMemberOrderId" resultType="java.lang.Long">
+        SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID = #{memberId} AND ORDER_NO = #{orderNo}
+    </select>
     <update id="updateOrderSummaryStatus">
         UPDATE ORD_ORDER
            SET ORDER_STATUS_CD = #{newStatusCd},

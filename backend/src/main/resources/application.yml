@@ -44,6 +44,7 @@ shop:
     free-shipping-threshold: 50000    # ORDER_POLICY FREE_SHIPPING_THRESHOLD [예]
     payment-due-default: 30m          # ORDER_POLICY PAYMENT_DUE_DEFAULT 값 [미정], 제안값 (IM-49 A)
     list-default-months: 3            # 고객 주문 목록 기본 조회 기간 (OC-90 A)
+    auto-purchase-confirm-days: 7     # ORDER_POLICY AUTO_PURCHASE_CONFIRM_DAYS 값 [미정], 하한 7, 제안값 [확인 필요] (IM-110 A)
   payment:
     pg-approval-time-limit: 10m       # PAYMENT_POLICY PG_APPROVAL_TIME_LIMIT 값 [미정], 제안값 (토스 인증 뒤 10분) [확인 필요: 계약 PG] (IM-59 A)
     approval-pending-timeout: 2m      # PAYMENT_POLICY APPROVAL_PENDING_TIMEOUT 값 [미정], 제안값. 결과 불명 조회 배치가 씀 (3-6 A)
@@ -80,6 +81,7 @@ shop:
       pay-webhook-process: PT1M       # PG 웹훅 처리 (IM-74 A, 1분마다)
       pay-refund-process: PT1M        # 환불 요청 처리 (IM-89 A, IM-94 A, 1분마다)
       pay-cancel-inquiry: PT1M        # 결과 불명 취소 조회·재시도 (PYC-123 A, PYC-172 A, 1분마다)
+      ord-auto-purchase-confirm: "0 0 2 * * *"   # 자동 구매 확정 (작업 목록 매일 02:00, OC-194 A)
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
     stocktake-approval-qty: 10        # STOCK_POLICY STOCKTAKE_APPROVAL_QTY [확인 필요] (7-7 A, IM-97 A)

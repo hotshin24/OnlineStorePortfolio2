@@ -20,7 +20,10 @@ import java.util.Map;
  *       이미 출고인 상품(나뉘어 출고)은 상태가 그대로라 이력을 쓰지 않는다.</li>
  *   <li>결품 (IM-81 A): 취소 수량 증가·공급 곤란 사유 OUT_OF_STOCK (IM-88 A). 전량이 취소되면 상태 취소와 이력 OUT_OF_STOCK_CANCELED
  *       (출고 요청·출고 요청 상품·결품 처리 키·이번 취소 수량, OC-322 A), 일부 결품은 상태가 그대로라 이력을 쓰지 않는다 (OC-168 A).
- *       취소 수량 증가로 배송 완료를 다시 판정하는 일(OC-256 A)은 1차에 배송 완료 반영이 없어 아직 할 것이 없다.</li>
+ *       남은 수량이 이미 배송 완료된 운송장으로 채워지면 배송이 같은 트랜잭션에서 {@link #markDelivered}로 다시 판정한다 (OC-256 A, IM-106 A).</li>
+ *   <li>배송 완료 (IM-101 A, IM-105 A): 배송이 운송장 상품을 더해 만든 판정 값을 받아 출고 → 배송 완료, 이력 DELIVERY_UPDATE에 판정 근거 8칸
+ *       (OC-270~OC-291). 배송 완료 일시 = 판정 근거 운송장의 배송 완료 일시 (DC-68 A).</li>
+ *   <li>배송 완료 되돌림 (IM-109 A): 배송 완료 → 출고 정정 행(CORRECTION, ADMIN_ENTRY_ERROR, OC-338 A), 배송 완료 일시를 비운다.</li>
  *   <li>주문 상태는 같은 트랜잭션에서 주문 상품 상태 요약으로 다시 계산하고 행 버전을 올린다 (7-1 A, OC-71 A).</li>
  * </ul>
  */
@@ -29,9 +32,11 @@ import java.util.Map;
 public class OrderShipmentSupport {
 
     private final OrderMapper mapper;
+    private final OrderSummaryWriter summary;
 
-    public OrderShipmentSupport(OrderMapper mapper) {
+    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary) {
         this.mapper = mapper;
+        this.summary = summary;
     }
 
     /** 주문 행을 잠그고 출고에 필요한 값을 읽는다 */
@@ -58,7 +63,7 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "SHIPMENT_REQUESTED";
         }
-        resummarize(o, items);
+        summary.resummarize(o, items);
     }
 
     /** qtyByItem = 이번 출고에 담긴 주문 상품별 수량 */
@@ -82,7 +87,7 @@ public class OrderShipmentSupport {
                         "주문 상품 " + it.orderItemId + "의 상태가 " + it.orderItemStatusCd + "라 출고할 수 없습니다.");
             }
         }
-        resummarize(o, items);
+        summary.resummarize(o, items);
     }
 
     /** 결품 반영 결과. itemCanceled = 이번 결품으로 주문 상품 전량 취소, orderAllCanceled = 주문 상품이 모두 취소됨 */
@@ -116,8 +121,92 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "CANCELED";
         }
-        resummarize(o, items);
+        summary.resummarize(o, items);
         return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
+    }
+
+    /**
+     * 배송 완료 판정 값 (IM-105 A). 배송이 그 주문 상품을 가리키는 요청 상품의 배송 완료 운송장 상품을 더해 만든다 (DC-68 A, DC-72 A).
+     *
+     * @param triggerCd        판정 계기 ADMIN_ENTRY(1차 관리자 배송 완료 입력) / CANCEL_QTY_INCREASED(결품으로 다시 판정)
+     * @param basisWaybillId   판정에 든 마지막 운송장 (배송 완료 일시 순으로 더해 필요 수량에 닿은 운송장)
+     * @param basisShipmentId  그 운송장의 출고 (이력 SHIPMENT_ID, CK_ORD_ORDER_ITEM_STATUS_HIST_REASON_CAUSE)
+     * @param deliveredAt      그 운송장의 배송 완료 일시 = 주문 상품 배송 완료 일시
+     */
+    public record DeliveryJudgment(String triggerCd, long basisWaybillId, long basisShipmentId, LocalDateTime deliveredAt,
+                                   int deliveredQty, int contributingWaybillCnt, int confirmedShortageQty,
+                                   int reshipDeliveredQty, int damageReshipExcludedQty) {}
+
+    /** 필요 수량 = 주문 수량 − 취소 수량 (반품은 배송 완료 뒤라 1차 판정에 들지 않음) */
+    public static int requiredQty(OrderShipmentItem it) {
+        return it.orderQty - it.canceledQty;
+    }
+
+    /**
+     * 출고 → 배송 완료. 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다 (주문 → 주문 상품 상세 → 배송, DC-159 A).
+     * 결품으로 다시 판정한 행이면 원인 출고 요청 상품·결품 처리 키·이번 취소 수량을 함께 넘긴다 (OC-273 A).
+     */
+    public void markDelivered(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, DeliveryJudgment j,
+                              Long shipmentRequestItemId, String shortageKey, Integer changeCanceledQty, String reasonCn, LocalDateTime now) {
+        OrderShipmentItem it = find(items, orderItemId);
+        int required = requiredQty(it);
+        if (!"SHIPPED".equals(it.orderItemStatusCd) || j.deliveredQty() < required || required < 1)
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "(" + it.orderItemStatusCd + ", 필요 " + required
+                    + ", 인도 " + j.deliveredQty() + ")은 배송 완료로 바꿀 수 없습니다.");
+        deliveryChange(it, "DELIVERED", j.deliveredAt(), null, null);
+        OrderItemStatusHistRow h = hist(it, "DELIVERED", "DELIVERY_UPDATE", j.deliveredAt());   // 업무 발생 일시 = 판정 근거 운송장의 배송 완료 일시 (OC-279 B)
+        h.shipmentId = j.basisShipmentId();
+        h.deliveryJudgmentTriggerCd = j.triggerCd();
+        h.deliveryBasisWaybillId = j.basisWaybillId();
+        h.judgmentDeliveredQty = j.deliveredQty();
+        h.judgmentRequiredQty = required;
+        h.judgmentContributingWaybillCnt = j.contributingWaybillCnt();
+        h.judgmentConfirmedShortageQty = j.confirmedShortageQty();
+        h.judgmentReshipDeliveredQty = j.reshipDeliveredQty();
+        h.judgmentDamageReshipExcludedQty = j.damageReshipExcludedQty();
+        h.shipmentRequestItemId = shipmentRequestItemId;
+        h.outOfStockProcessKeyVal = shortageKey;
+        h.changeCanceledQty = changeCanceledQty;
+        h.statusChangeReasonCn = reasonCn;
+        mapper.insertStatusHist(h);
+        it.orderItemStatusCd = "DELIVERED";
+        it.deliveredAt = j.deliveredAt();
+        summary.resummarize(o, items);
+    }
+
+    /** 배송 완료 → 출고 정정 (IM-109 A, OC-275 A, OC-338 A). 구매 확정 여부는 호출자가 잠근 뒤 먼저 확인한다 */
+    public void revertDelivered(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, String reasonCn, LocalDateTime now) {
+        OrderShipmentItem it = find(items, orderItemId);
+        if (!"DELIVERED".equals(it.orderItemStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "의 상태가 " + it.orderItemStatusCd + "입니다.");
+        deliveryChange(it, "SHIPPED", null, null, null);
+        OrderItemStatusHistRow h = hist(it, "SHIPPED", "CORRECTION", now);
+        h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
+        h.statusChangeReasonCn = reasonCn;
+        mapper.insertStatusHist(h);
+        it.orderItemStatusCd = "SHIPPED";
+        it.deliveredAt = null;
+        summary.resummarize(o, items);
+    }
+
+    private static OrderShipmentItem find(List<OrderShipmentItem> items, long orderItemId) {
+        return items.stream().filter(i -> i.orderItemId == orderItemId).findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "이 주문에 없습니다."));
+    }
+
+    private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime confirmedAt, String methodCd) {
+        OrderItemDeliveryChange c = new OrderItemDeliveryChange();
+        c.orderItemId = it.orderItemId;
+        c.previousStatusCd = it.orderItemStatusCd;
+        c.newStatusCd = newStatus;
+        c.rowVersionNo = it.rowVersionNo;
+        c.expectDeliveredAt = it.deliveredAt;
+        c.deliveredAt = deliveredAt;
+        c.purchaseConfirmedAt = confirmedAt;
+        c.purchaseConfirmationMethodCd = methodCd;
+        if (mapper.updateItemDelivery(c) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
+        it.rowVersionNo++;
     }
 
     private void change(OrderShipmentItem it, String newStatus, LocalDateTime requestedAt, LocalDateTime shippedAt) {
@@ -144,17 +233,4 @@ public class OrderShipmentSupport {
         return h;
     }
 
-    private void resummarize(OrderShipmentOrder o, List<OrderShipmentItem> items) {
-        String s = OrderStatusSummary.of(items.stream().map(i -> i.orderItemStatusCd).toList());
-        if (s.equals(o.orderStatusCd)) return;
-        OrderStatusChange c = new OrderStatusChange();
-        c.orderId = o.orderId;
-        c.previousStatusCd = o.orderStatusCd;
-        c.newStatusCd = s;
-        c.rowVersionNo = o.rowVersionNo;
-        if (mapper.updateOrderSummaryStatus(c) == 0)
-            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
-        o.orderStatusCd = s;
-        o.rowVersionNo++;
-    }
 }

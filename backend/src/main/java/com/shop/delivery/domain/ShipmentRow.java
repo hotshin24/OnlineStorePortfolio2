@@ -11,6 +11,9 @@ public class ShipmentRow extends Audited {
     public String shipmentStatusCd;
     public LocalDateTime statusChangedAt;
     public LocalDateTime shippedAt;
+    /** 마지막 운송장 배송 완료 일시(상태 배송 완료일 때만)·종결 일시 (DC-68 A, DC-116 A) */
+    public LocalDateTime deliveredAt;
+    public LocalDateTime closedAt;
     public int validWaybillCnt;
     public int deliveredWaybillCnt;
     public int returnedWaybillCnt;

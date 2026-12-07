@@ -130,7 +130,7 @@
     <!-- ================= 출고·운송장 ================= -->
 
     <sql id="shipmentCols">
-        SHIPMENT_ID, SHIPMENT_NO, SHIPMENT_STATUS_CD, STATUS_CHANGED_AT, SHIPPED_AT, VALID_WAYBILL_CNT, DELIVERED_WAYBILL_CNT,
+        SHIPMENT_ID, SHIPMENT_NO, SHIPMENT_STATUS_CD, STATUS_CHANGED_AT, SHIPPED_AT, DELIVERED_AT, CLOSED_AT, VALID_WAYBILL_CNT, DELIVERED_WAYBILL_CNT,
         RETURNED_WAYBILL_CNT, LOST_WAYBILL_CNT, CANCEL_REQUESTED_AT, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL,
         ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD, DELIVERY_ADDRESS_VER, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD,
         WAREHOUSE_ID, SHIPMENT_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER
@@ -161,7 +161,10 @@
            SET SHIPMENT_STATUS_CD = #{shipmentStatusCd},
                STATUS_CHANGED_AT = #{statusChangedAt},
                SHIPPED_AT = #{shippedAt},
+               DELIVERED_AT = #{deliveredAt},
+               CLOSED_AT = #{closedAt},
                VALID_WAYBILL_CNT = #{validWaybillCnt},
+               DELIVERED_WAYBILL_CNT = #{deliveredWaybillCnt},
                SHIPMENT_MANUAL_CHECK_REASON_CD = #{shipmentManualCheckReasonCd},
                MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
                MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt},
@@ -191,7 +194,8 @@
 
     <sql id="waybillCols">
         WAYBILL_ID, SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD, INVOICE_ISSUED_AT,
-        BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, ROW_VER
+        BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_DESC,
+        MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_ADMIN_ID, WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER
     </sql>
 
     <select id="findValidWaybills" resultType="com.shop.delivery.domain.WaybillRow">
@@ -241,15 +245,56 @@
 
     <!-- ================= 상태 이력 ================= -->
 
+    <update id="updateWaybillDelivery">
+        UPDATE DLV_WAYBILL
+           SET WAYBILL_STATUS_CD = #{waybillStatusCd},
+               DELIVERED_AT = #{deliveredAt},
+               MANUAL_DELIVERY_BASIS_DESC = #{manualDeliveryBasisDesc},
+               MANUAL_DELIVERY_INPUT_AT = #{manualDeliveryInputAt},
+               MANUAL_DELIVERY_INPUT_ADMIN_ID = #{manualDeliveryInputAdminId},
+               WAYBILL_MANUAL_CHECK_REASON_CD = #{waybillManualCheckReasonCd},
+               MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
+               MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{waybillId} AND WAYBILL_STATUS_CD = #{expectStatusCd} AND ROW_VER = #{expectRowVer}
+    </update>
+    <select id="findWaybill" resultType="com.shop.delivery.domain.WaybillRow">
+        SELECT <include refid="waybillCols"/> FROM DLV_WAYBILL WHERE WAYBILL_ID = #{waybillId}
+    </select>
+    <select id="findWaybillOrderLines" resultType="com.shop.delivery.domain.ShipmentLine">
+        SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, i.SHIPMENT_REQUEST_ID, r.ORDER_ID, i.ORDER_ITEM_ID, i.SKU_ID, wi.PACKED_QTY
+          FROM DLV_WAYBILL_ITEM wi
+          JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = i.SHIPMENT_REQUEST_ID
+         WHERE wi.WAYBILL_ID = #{waybillId} AND i.ORDER_ITEM_ID IS NOT NULL
+         ORDER BY r.ORDER_ID, i.ORDER_ITEM_ID
+    </select>
+    <select id="findDeliveredLines" resultType="com.shop.delivery.domain.DeliveredLine">
+        SELECT i.ORDER_ITEM_ID, w.WAYBILL_ID, w.SHIPMENT_ID, w.DELIVERED_AT, wi.NET_DELIVERED_QTY, wi.CONFIRMED_SHORTAGE_QTY, i.RESHIP_BASIS_CD
+          FROM DLV_SHIPMENT_REQUEST_ITEM i
+          JOIN DLV_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID
+         WHERE i.ORDER_ITEM_ID = #{orderItemId} AND w.WAYBILL_STATUS_CD = 'DELIVERED'
+         ORDER BY w.DELIVERED_AT, w.WAYBILL_ID
+    </select>
+    <select id="findLastShipmentHistId" resultType="java.lang.Long">
+        SELECT STATUS_HIST_ID FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = #{shipmentId} ORDER BY TARGET_ROW_VER DESC LIMIT 1
+    </select>
+    <select id="findMaxDeliveredAt" resultType="java.time.LocalDateTime">
+        SELECT MAX(DELIVERED_AT) FROM DLV_WAYBILL WHERE SHIPMENT_ID = #{shipmentId} AND WAYBILL_STATUS_CD = 'DELIVERED'
+    </select>
     <insert id="insertHist" useGeneratedKeys="true" keyProperty="statusHistId">
         INSERT INTO DLV_STATUS_HIST (SHIPMENT_REQUEST_ID, SHIPMENT_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD,
-                                     STATUS_CHANGE_REASON_CD, CHANGED_AT, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, SOURCE_SHIPMENT_ID,
-                                     SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL,
+                                     STATUS_CHANGE_REASON_CD, CHANGED_AT, CHANGE_REASON_DESC, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, SOURCE_SHIPMENT_ID,
+                                     SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, SOURCE_WAYBILL_ID,
+                                     CORRECTED_STATUS_HIST_ID, STATUS_CORRECTION_TYPE_CD,
                                      AFTER_REQUEST_SHIPPED_QTY, AFTER_REQUEST_REMAINING_QTY, AFTER_VALID_WAYBILL_CNT, AFTER_DELIVERED_WAYBILL_CNT,
                                      AFTER_RETURNED_WAYBILL_CNT, AFTER_LOST_WAYBILL_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentRequestId}, #{shipmentId}, #{targetRowVer}, #{historyEventTypeCd}, #{beforeStatusCd}, #{afterStatusCd},
-                #{statusChangeReasonCd}, #{changedAt}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{sourceShipmentId},
-                #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal},
+                #{statusChangeReasonCd}, #{changedAt}, #{changeReasonDesc}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{sourceShipmentId},
+                #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{sourceWaybillId},
+                #{correctedStatusHistId}, #{statusCorrectionTypeCd},
                 #{afterRequestShippedQty}, #{afterRequestRemainingQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},
                 #{afterReturnedWaybillCnt}, #{afterLostWaybillCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>

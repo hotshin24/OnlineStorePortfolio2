@@ -15,6 +15,13 @@ public class DeliveryStatusHistRow extends Audited {
     public String afterStatusCd;
     public String statusChangeReasonCd;
     public LocalDateTime changedAt;
+    /** 관리자 처리·정정 사유 문구 (애플리케이션 검사로 필수) */
+    public String changeReasonDesc;
+    /** 판정의 계기가 된 운송장 (DC-143 A) */
+    public Long sourceWaybillId;
+    /** 정정 행: 정정 대상 이력·정정 유형 (DC-144 A, CK_DLV_STATUS_HIST_CORRECTION) */
+    public Long correctedStatusHistId;
+    public String statusCorrectionTypeCd;
     public String shipmentHoldReasonCd;
     public Integer afterActiveHoldCnt;
     public Long sourceShipmentId;

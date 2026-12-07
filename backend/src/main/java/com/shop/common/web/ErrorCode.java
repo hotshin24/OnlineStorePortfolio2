@@ -53,6 +53,7 @@ public enum ErrorCode {
     PAYMENT_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST),  // 결제 요청 키 헤더 Idempotency-Key 없음·잘못된 값 (3-4 A, IM-57 A)
     PAYMENT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),       // 같은 결제 요청 키를 다른 주문·용도에 씀 (PYC-23 A)
     ORDER_NOT_PAYABLE(HttpStatus.CONFLICT),                // 결제 대기가 아니거나 결제 기한이 지난 주문
+    ORDER_ITEM_NOT_CONFIRMABLE(HttpStatus.CONFLICT),       // 배송 완료가 아닌 주문 상품의 고객 구매 확정 (IM-112 A)
     PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음 (PYC-102 B)
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과 (9-2 A, IM-59 A)
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)
@@ -72,7 +73,8 @@ public enum ErrorCode {
     BUNDLE_DELIVERY_VIOLATED(HttpStatus.CONFLICT),         // 묶음 배송 불가 줄은 운송장에 그 줄 하나만 (DC-175 A, DC-177 A)
     CARRIER_ERROR(HttpStatus.BAD_GATEWAY),                 // 택배사 발번 실패·응답 없음 (T-6 A, IM-67 A)
     SHORTAGE_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 결품으로 받을 수 있는 수량을 넘거나 결품을 받지 않는 요청 상태 (IM-83 A)
-    SHORTAGE_NOTICE_NO_INVALID(HttpStatus.BAD_REQUEST);    // 결품 통지 번호 형식(영문·숫자 8~40자)이 아님 (IM-82 A)
+    SHORTAGE_NOTICE_NO_INVALID(HttpStatus.BAD_REQUEST),    // 결품 통지 번호 형식(영문·숫자 8~40자)이 아님 (IM-82 A)
+    DELIVERY_INPUT_INVALID(HttpStatus.BAD_REQUEST);        // 수기 배송 완료 일시가 출고 일시 ~ 입력 시각 밖이거나 확인 근거·사유 문구가 없음 (IM-104 A)
 
     private final HttpStatus status;
 

@@ -290,7 +290,7 @@ CREATE TABLE MBR_DEVICE_SESSION (
   TOKEN_HASH BINARY(32) NULL COMMENT '리프레시 토큰 해시 | Refresh Token Hash | 토큰 원문은 저장하지 않음. 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A). 단일 컬럼 UK라 기기 행의 NULL끼리는 부딪히지 않는다.',
   TOKEN_FAMILY_IDENTIFIER_VAL VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '토큰 순환 계열 식별 값 | Token Rotation Family Identifier Value | 최초 로그인 때 만든 UUID. 재발급 토큰이 같은 값을 이어받는다. 재사용 감지 시 이 값으로 일괄 폐기. 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).',
   ISSUED_AT DATETIME(6) NULL COMMENT '토큰 발급 일시 | Token Issued At | 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A). 기본값 CURRENT_TIMESTAMP(6)는 기기 행에도 들어가므로 두지 않고 애플리케이션이 발급 때 넣는다 (C-208 A).',
-  TOKEN_EXPIRES_AT DATETIME(6) NULL COMMENT '토큰 만료 일시 | Token Expires At | 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).',
+  TOKEN_EXPIRES_AT DATETIME(6) NULL COMMENT '토큰 만료 일시 | Token Expires At | 발급 일시 + 정책값 MEMBER_POLICY.REFRESH_TOKEN_VALID_PERIOD(14일 [예], C-277 A). 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).',
   ISSUED_IP VARCHAR(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '토큰 발급 요청 IP 주소 | Token Issued Request IP Address | IPv6까지 45자. 기기 행은 NULL (유형 CHECK).',
   ROTATED_AT DATETIME(6) NULL COMMENT '토큰 재발급(사용) 처리 일시 | Token Rotated At | 새 토큰으로 바뀐 시각. 재발급은 ROTATED_AT IS NULL AND REVOKED_AT IS NULL AND 만료 전 조건부 UPDATE로 한 요청만 성공시킨다. 0행일 때 이 값이 정책값(REFRESH_TOKEN_REUSE_GRACE_PERIOD, 초) 안이면 동시 요청으로 보고 폐기하지 않은 채 재시도 오류만 돌려주고, 그보다 지났으면 재사용으로 보고 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). 회전 전에는 NULL. 기기 행은 NULL (유형 CHECK).',
   REVOKED_AT DATETIME(6) NULL COMMENT '토큰 폐기 일시 | Token Revoked At | 기기 행은 NULL (유형 CHECK).',

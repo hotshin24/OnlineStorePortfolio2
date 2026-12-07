@@ -1,0 +1,493 @@
+package com.shop.delivery;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.batch.BatchRunRow;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import com.shop.delivery.domain.ShipmentRow;
+import com.shop.delivery.service.DeliveryCompletionService;
+import com.shop.delivery.service.DeliveryCompletionService.CompletionResult;
+import com.shop.delivery.service.WarehouseWorkService;
+import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
+import com.shop.delivery.service.WarehouseWorkService.PackLine;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
+import com.shop.order.service.PurchaseConfirmService;
+import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.PaymentService;
+import com.shop.payment.service.PaymentStartRequest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 1차 배송 완료와 구매 확정 (IM-101 A~IM-113 A). 회원 1이 코트 블랙 M(SKU 1)을 사서 2026-12-06(일) 12:00에 출발한 뒤,
+ * 관리자 7이 운송장 배송 완료를 넣고(수기, DC-70 A), 자동 구매 확정 배치·고객 확정을 확인한다.
+ * 시각을 앞으로 옮겨야 해서 테스트 전용 시계(MovableClock)를 쓴다. 모두 커밋되므로 끝나면 이번 행을 지우고 현재고·작업 행을 되돌린다.
+ */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, DeliveryCompletionTest.Clocks.class})
+class DeliveryCompletionTest {
+
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final long MEMBER = 1;
+    static final Actor WORKER = Actor.admin(7);
+
+    /** 테스트가 옮길 수 있는 시계 */
+    static class MovableClock extends Clock {
+        final AtomicReference<Instant> at = new AtomicReference<>();
+
+        void set(LocalDateTime t) {
+            at.set(t.atZone(KST).toInstant());
+        }
+
+        @Override public ZoneId getZone() { return KST; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return at.get(); }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Clocks {
+        @Bean
+        @Primary
+        MovableClock movableClock() {
+            MovableClock c = new MovableClock();
+            c.set(NOW);
+            return c;
+        }
+    }
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MovableClock clock;
+    @Autowired OrderCreateService orders;
+    @Autowired PaymentService payments;
+    @Autowired WarehouseWorkService work;
+    @Autowired DeliveryCompletionService completion;
+    @Autowired PurchaseConfirmService confirm;
+
+    long maxOrderId;
+    long maxShipmentId;
+    long maxExceptionId;
+    long maxLedgerId;
+    long maxRunId;
+    List<Map<String, Object>> savedStock;
+    List<Map<String, Object>> savedJobs;
+
+    @BeforeEach
+    void save() {
+        clock.set(NOW);
+        maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
+        maxShipmentId = jdbc.queryForObject("SELECT COALESCE(MAX(SHIPMENT_ID), 0) FROM DLV_SHIPMENT", Long.class);
+        maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
+        maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
+        maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+                + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
+        savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
+    }
+
+    @AfterEach
+    void restore() {
+        clock.set(NOW);
+        String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
+        String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
+        String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);
+        jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
+        for (Map<String, Object> r : savedStock)
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+                            + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
+        for (Map<String, Object> j : savedJobs)
+            jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
+                            + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE BATCH_JOB_ID = ?",
+                    j.get("LOCK_EXPIRES_AT"), j.get("LOCK_OWNER_INSTANCE_NM"), j.get("CURRENT_BATCH_RUN_ID"), j.get("LAST_ALERTED_AT"),
+                    j.get("UPDATED_BY_TYPE_CD"), j.get("UPDATED_BY"), j.get("UPDATED_AT"), j.get("BATCH_JOB_ID"));
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    record Shipped(long orderId, String orderNo, long orderItemId, String orderItemNo, long requestId, long requestItemId, long shipmentId,
+                   List<Long> waybillIds) {}
+
+    /** 회원 1이 코트 블랙 M을 qty벌 사서 결제하고, 박스마다 boxQty만큼 담아 12-06 12:00에 출발시킨다. 박스 합계가 qty보다 작으면 나머지는 출고 요청에 남는다 */
+    private Shipped shipped(int qty, int... boxQty) {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                "101동 1001호", "DOOR", null, null, null, null);
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, qty));
+        long amount;
+        try {
+            orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, 1L, ad, "TERMS-2026-11"));
+            throw new IllegalStateException("금액 1원 주문이 통과됨");
+        } catch (BusinessException e) {
+            assertThat(e.code()).isEqualTo(ErrorCode.ORDER_AMOUNT_CHANGED);
+            amount = ((Number) e.properties().get("paymentAmt")).longValue();
+        }
+        String orderNo = orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1",
+                new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
+        String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+        payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET CONTRACT_DOCUMENT_ISSUED_AT = ?, CONTRACT_DOCUMENT_CHANNEL_CD = 'ALIMTALK', CONTRACT_DOCUMENT_TEMPLATE_VER = 'v1'"
+                + " WHERE ORDER_ID = ?", NOW, orderId);
+        Map<String, Object> oi = jdbc.queryForMap("SELECT ORDER_ITEM_ID, ORDER_ITEM_NO FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", orderId);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
+        long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
+        List<Long> waybills = new ArrayList<>();
+        for (int q : boxQty) {
+            IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, q)), "MEDIUM"));
+            asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+            waybills.add(w.waybillId());
+        }
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        return new Shipped(orderId, orderNo, l(oi.get("ORDER_ITEM_ID")), (String) oi.get("ORDER_ITEM_NO"), req, reqItem, s.shipmentId, waybills);
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
+    }
+
+    private static long l(Object o) {
+        return ((Number) o).longValue();
+    }
+
+    private <T> T asWorker(Callable<T> c) {
+        return ActorContext.callAs(WORKER, () -> {
+            try {
+                return c.call();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private CompletionResult deliver(long waybillId, LocalDateTime at) {
+        return asWorker(() -> completion.markDelivered(waybillId, at, "택배사 조회 화면 문 앞 배달"));
+    }
+
+    private Map<String, Object> item(long orderItemId) {
+        return jdbc.queryForMap("SELECT * FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId);
+    }
+
+    private Map<String, Object> shipment(long shipmentId) {
+        return jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", shipmentId);
+    }
+
+    private Map<String, Object> waybill(long waybillId) {
+        return jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", waybillId);
+    }
+
+    private List<Map<String, Object>> itemHist(long orderItemId) {
+        return jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_ROW_VER", orderItemId);
+    }
+
+    private List<String> shipmentHist(long shipmentId) {
+        return jdbc.queryForList("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', COALESCE(BEFORE_STATUS_CD, '-'), '>', AFTER_STATUS_CD, ':', STATUS_CHANGE_REASON_CD, ':',"
+                + " AFTER_DELIVERED_WAYBILL_CNT, '/', AFTER_VALID_WAYBILL_CNT) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID", String.class, shipmentId);
+    }
+
+    private String orderStatus(long orderId) {
+        return jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId);
+    }
+
+    private static void code(Runnable r, ErrorCode expected) {
+        assertThatThrownBy(r::run).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(expected));
+    }
+
+    // ---------------------------------------------------------------- 배송 완료 입력
+
+    @Test
+    @DisplayName("박스 2개: 첫 박스는 출고 일부 배송 완료·주문 상품 그대로, 둘째 박스에서 출고 배송 완료(종결)·주문 상품 배송 완료와 판정 근거 8칸")
+    void twoBoxes() {
+        Shipped s = shipped(2, 1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        long w1 = s.waybillIds().get(0), w2 = s.waybillIds().get(1);
+
+        CompletionResult r1 = deliver(w1, LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(r1.shipmentStatusCd()).isEqualTo("PARTIALLY_DELIVERED");
+        assertThat(r1.changedOrderItemIds()).isEmpty();
+        assertThat(waybill(w1)).containsEntry("WAYBILL_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0))
+                .containsEntry("MANUAL_DELIVERY_BASIS_DESC", "택배사 조회 화면 문 앞 배달")
+                .containsEntry("MANUAL_DELIVERY_INPUT_AT", LocalDateTime.of(2026, 12, 7, 12, 0));
+        assertThat(l(waybill(w1).get("MANUAL_DELIVERY_INPUT_ADMIN_ID"))).isEqualTo(7);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");
+
+        CompletionResult r2 = deliver(w2, LocalDateTime.of(2026, 12, 7, 11, 0));
+        assertThat(r2.shipmentStatusCd()).isEqualTo("DELIVERED");
+        assertThat(r2.changedOrderItemIds()).containsExactly(s.orderItemId());
+        Map<String, Object> sh = shipment(s.shipmentId());
+        assertThat(sh).containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 11, 0)).containsEntry("CLOSED_AT", LocalDateTime.of(2026, 12, 7, 12, 0));
+        assertThat(l(sh.get("DELIVERED_WAYBILL_CNT"))).isEqualTo(2);
+        assertThat(shipmentHist(s.shipmentId())).containsExactly("CREATED:->AWAITING_DISPATCH:INVOICE_ISSUED:0/0",
+                "STATUS_CHANGED:AWAITING_DISPATCH>SHIPPED:DISPATCHED:0/2",
+                "STATUS_CHANGED:SHIPPED>PARTIALLY_DELIVERED:ADMIN_ACTION:1/2",
+                "STATUS_CHANGED:PARTIALLY_DELIVERED>DELIVERED:ADMIN_ACTION:2/2");
+        assertThat(jdbc.queryForList("SELECT SOURCE_WAYBILL_ID FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? AND STATUS_CHANGE_REASON_CD = 'ADMIN_ACTION' ORDER BY STATUS_HIST_ID",
+                Long.class, s.shipmentId())).containsExactly(w1, w2);
+
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 11, 0));
+        Map<String, Object> h = itemHist(s.orderItemId()).getLast();
+        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "SHIPPED").containsEntry("NEW_STATUS_CD", "DELIVERED")
+                .containsEntry("STATUS_CHANGE_REASON_CD", "DELIVERY_UPDATE").containsEntry("DELIVERY_JUDGMENT_TRIGGER_CD", "ADMIN_ENTRY")
+                .containsEntry("STATUS_CHANGED_AT", LocalDateTime.of(2026, 12, 7, 11, 0));
+        assertThat(l(h.get("DELIVERY_BASIS_WAYBILL_ID"))).isEqualTo(w2);
+        assertThat(l(h.get("SHIPMENT_ID"))).isEqualTo(s.shipmentId());
+        assertThat(List.of(h.get("JUDGMENT_DELIVERED_QTY"), h.get("JUDGMENT_REQUIRED_QTY"), h.get("JUDGMENT_CONTRIBUTING_WAYBILL_CNT"),
+                h.get("JUDGMENT_CONFIRMED_SHORTAGE_QTY"), h.get("JUDGMENT_RESHIP_DELIVERED_QTY"), h.get("JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY")))
+                .containsExactly(2, 2, 2, 0, 0, 0);
+        assertThat((String) h.get("STATUS_CHANGE_REASON_CN")).contains("운송장 ID " + w2);
+        assertThat(orderStatus(s.orderId())).isEqualTo("DELIVERED");
+    }
+
+    @Test
+    @DisplayName("입력 검사: 관리자만, 확인 근거 필수, 배송 완료 일시는 출고 일시 ~ 입력 시각, 출발 전 출고·이미 배송 완료인 운송장은 거절 (IM-104 A)")
+    void inputChecks() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        code(() -> ActorContext.callAs(Actor.member(MEMBER), () -> completion.markDelivered(w, NOW, "근거")), ErrorCode.ADMIN_ACTOR_REQUIRED);
+        code(() -> asWorker(() -> completion.markDelivered(w, NOW, "  ")), ErrorCode.DELIVERY_INPUT_INVALID);
+        code(() -> deliver(w, NOW.minusMinutes(1)), ErrorCode.DELIVERY_INPUT_INVALID);                       // 출고 전
+        code(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 12, 1)), ErrorCode.DELIVERY_INPUT_INVALID);       // 미래
+        assertThat(waybill(w)).containsEntry("WAYBILL_STATUS_CD", "INVOICE_ISSUED");
+        deliver(w, NOW);                                                                                     // 출고 일시와 같으면 받음
+        code(() -> deliver(w, NOW), ErrorCode.SHIPMENT_STATE_CONFLICT);
+
+        // 출발 전 출고의 운송장
+        clock.set(NOW);
+        Shipped t = shipped(1, 1);
+        jdbc.update("UPDATE DLV_SHIPMENT SET SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH', SHIPPED_AT = NULL WHERE SHIPMENT_ID = ?", t.shipmentId());
+        code(() -> deliver(t.waybillIds().getFirst(), NOW), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        jdbc.update("UPDATE DLV_SHIPMENT SET SHIPMENT_STATUS_CD = 'SHIPPED', SHIPPED_AT = ? WHERE SHIPMENT_ID = ?", NOW, t.shipmentId());
+    }
+
+    @Test
+    @DisplayName("결품 뒤 다시 판정: 3벌 중 2벌 박스가 12-07 배송 완료, 남은 1벌 피킹 결품이면 배송 완료이고 일시는 박스의 날 (IM-106 A, OC-256 A)")
+    void shortageRejudges() {
+        Shipped s = shipped(3, 2);
+        assertThat(jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, s.requestId()))
+                .isEqualTo("PARTIALLY_SHIPPED");
+        clock.set(LocalDateTime.of(2026, 12, 8, 9, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");   // 2 < 3
+
+        String notice = "N" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+        assertThat(asWorker(() -> work.reportPickShortage(s.requestItemId(), 1, notice)).done()).isTrue();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0))
+                .containsEntry("CANCELED_QTY", 1);
+        Map<String, Object> h = itemHist(s.orderItemId()).getLast();
+        assertThat(h).containsEntry("DELIVERY_JUDGMENT_TRIGGER_CD", "CANCEL_QTY_INCREASED").containsEntry("CHANGE_CANCELED_QTY", 1)
+                .containsEntry("OUT_OF_STOCK_PROCESS_KEY_VAL", "DLV_PICK:" + s.requestItemId() + ":" + notice)
+                .containsEntry("JUDGMENT_REQUIRED_QTY", 2).containsEntry("JUDGMENT_DELIVERED_QTY", 2)
+                .containsEntry("STATUS_CHANGED_AT", LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(l(h.get("SHIPMENT_REQUEST_ITEM_ID"))).isEqualTo(s.requestItemId());
+        assertThat(orderStatus(s.orderId())).isEqualTo("DELIVERED");
+    }
+
+    // ---------------------------------------------------------------- 되돌림 (IM-109 A)
+
+    @Test
+    @DisplayName("배송 완료 되돌림: 운송장 송장 발번·수기 칸 비움, 출고 정정 행·수 다시 계산, 주문 상품 배송 완료 → 출고 정정, 다시 넣을 수 있음")
+    void revert() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        long deliveredHist = jdbc.queryForObject("SELECT MAX(STATUS_HIST_ID) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ?", Long.class, s.shipmentId());
+
+        code(() -> asWorker(() -> completion.revertDelivered(w, "")), ErrorCode.DELIVERY_INPUT_INVALID);
+        CompletionResult r = asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
+        assertThat(r.done()).isTrue();
+        assertThat(r.changedOrderItemIds()).containsExactly(s.orderItemId());
+        Map<String, Object> wb = waybill(w);
+        assertThat(wb.get("WAYBILL_STATUS_CD")).isEqualTo("INVOICE_ISSUED");
+        assertThat(Arrays.asList(wb.get("DELIVERED_AT"), wb.get("MANUAL_DELIVERY_BASIS_DESC"), wb.get("MANUAL_DELIVERY_INPUT_AT"), wb.get("MANUAL_DELIVERY_INPUT_ADMIN_ID")))
+                .containsOnlyNulls();
+        Map<String, Object> sh = shipment(s.shipmentId());
+        assertThat(sh).containsEntry("SHIPMENT_STATUS_CD", "SHIPPED").containsEntry("DELIVERED_WAYBILL_CNT", 0);
+        assertThat(Arrays.asList(sh.get("DELIVERED_AT"), sh.get("CLOSED_AT"))).containsOnlyNulls();
+        Map<String, Object> corr = jdbc.queryForMap("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
+        assertThat(corr).containsEntry("HISTORY_EVENT_TYPE_CD", "CORRECTION").containsEntry("BEFORE_STATUS_CD", "DELIVERED").containsEntry("AFTER_STATUS_CD", "SHIPPED")
+                .containsEntry("STATUS_CORRECTION_TYPE_CD", "ADMIN_ENTRY_ERROR").containsEntry("CHANGE_REASON_DESC", "다른 운송장 번호를 보고 잘못 입력");
+        assertThat(l(corr.get("CORRECTED_STATUS_HIST_ID"))).isEqualTo(deliveredHist);
+
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("DELIVERED_AT", null);
+        Map<String, Object> h = itemHist(s.orderItemId()).getLast();
+        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "DELIVERED").containsEntry("NEW_STATUS_CD", "SHIPPED")
+                .containsEntry("STATUS_CHANGE_REASON_CD", "CORRECTION").containsEntry("STATUS_CORRECTION_TYPE_CD", "ADMIN_ENTRY_ERROR");
+        assertThat(orderStatus(s.orderId())).isEqualTo("SHIPPED");
+
+        clock.set(LocalDateTime.of(2026, 12, 8, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 8, 9, 0));
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 8, 9, 0));
+    }
+
+    @Test
+    @DisplayName("구매 확정 뒤 되돌림은 바꾸지 않고 운송장을 예외 수동 처리(OTHER)로 올린다")
+    void revertAfterConfirmFlags() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()));
+        CompletionResult r = asWorker(() -> completion.revertDelivered(w, "잘못 입력"));
+        assertThat(r.done()).isFalse();
+        assertThat(r.blockedReasonCd()).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(waybill(w)).containsEntry("WAYBILL_STATUS_CD", "DELIVERED").containsEntry("WAYBILL_MANUAL_CHECK_REASON_CD", "OTHER")
+                .containsEntry("MANUAL_CHECK_FLAGGED_AT", LocalDateTime.of(2026, 12, 7, 12, 0)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+    }
+
+    // ---------------------------------------------------------------- 구매 확정
+
+    @Test
+    @DisplayName("자동 구매 확정: 12-07 배송 완료는 12-14 02:00에는 그대로, 12-15 02:00 배치가 확정하고 기준 일시·기준 이력 행·배치 실행 ID를 남긴다 (IM-110 A)")
+    void autoConfirmBoundary() {
+        Shipped s = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        long deliveredHist = l(itemHist(s.orderItemId()).getLast().get("ORDER_ITEM_STATUS_HIST_ID"));
+
+        clock.set(LocalDateTime.of(2026, 12, 14, 2, 0));
+        BatchRunRow early = confirm.autoConfirm();
+        assertThat(early.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        BatchRunRow run = confirm.autoConfirm();
+        assertThat(run.successCnt).isEqualTo(1);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED")
+                .containsEntry("PURCHASE_CONFIRMATION_METHOD_CD", "AUTO").containsEntry("PURCHASE_CONFIRMED_AT", LocalDateTime.of(2026, 12, 15, 2, 0));
+        Map<String, Object> h = itemHist(s.orderItemId()).getLast();
+        assertThat(h).containsEntry("STATUS_CHANGE_REASON_CD", "AUTO_CONFIRMATION")
+                .containsEntry("AUTO_CONFIRM_BASIS_DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(l(h.get("AUTO_CONFIRM_BASIS_STATUS_HIST_ID"))).isEqualTo(deliveredHist);
+        assertThat(l(h.get("BATCH_RUN_ID"))).isEqualTo(run.batchRunId);
+        assertThat(orderStatus(s.orderId())).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("고객 구매 확정: 출고 상태면 409, 배송 완료면 확정(CUSTOMER_ACTION), 다시 눌러도 그대로, 다른 회원은 404 (IM-112 A)")
+    void customerConfirm() {
+        Shipped s = shipped(1, 1);
+        Runnable byMe = () -> ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()));
+        code(byMe, ErrorCode.ORDER_ITEM_NOT_CONFIRMABLE);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        clock.set(LocalDateTime.of(2026, 12, 8, 9, 0));
+        byMe.run();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED").containsEntry("PURCHASE_CONFIRMATION_METHOD_CD", "CUSTOMER")
+                .containsEntry("PURCHASE_CONFIRMED_AT", LocalDateTime.of(2026, 12, 8, 9, 0));
+        assertThat(itemHist(s.orderItemId()).getLast()).containsEntry("STATUS_CHANGE_REASON_CD", "CUSTOMER_ACTION");
+        int n = itemHist(s.orderItemId()).size();
+        byMe.run();
+        assertThat(itemHist(s.orderItemId())).hasSize(n);
+        code(() -> ActorContext.runAs(Actor.member(2), () -> confirm.confirmByCustomer(2, s.orderNo(), s.orderItemNo())), ErrorCode.ORDER_NOT_FOUND);
+        assertThat(orderStatus(s.orderId())).isEqualTo("COMPLETED");
+    }
+
+    // ---------------------------------------------------------------- 동시성 (IM-113 A)
+
+    @Test
+    @DisplayName("동시성: 자동 구매 확정과 배송 완료 되돌림이 같은 주문 상품에 함께 오면 주문 행 잠금으로 한쪽만 반영된다")
+    void autoConfirmVsRevert() throws Exception {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            Future<BatchRunRow> a = ex.submit(() -> { go.await(); return confirm.autoConfirm(); });
+            Future<CompletionResult> b = ex.submit(() -> { go.await(); return asWorker(() -> completion.revertDelivered(w, "잘못 입력")); });
+            go.countDown();
+            a.get(60, TimeUnit.SECONDS);
+            CompletionResult rb = b.get(60, TimeUnit.SECONDS);
+            String st = (String) item(s.orderItemId()).get("ORDER_ITEM_STATUS_CD");
+            String ws = (String) waybill(w).get("WAYBILL_STATUS_CD");
+            if (rb.done()) {
+                assertThat(st).isEqualTo("SHIPPED");
+                assertThat(ws).isEqualTo("INVOICE_ISSUED");
+            } else {
+                assertThat(st).isEqualTo("PURCHASE_CONFIRMED");
+                assertThat(ws).isEqualTo("DELIVERED");
+                assertThat(waybill(w).get("WAYBILL_MANUAL_CHECK_REASON_CD")).isEqualTo("OTHER");
+            }
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("동시성: 같은 출고의 두 박스를 함께 넣어도 출고 수·상태가 맞고 주문 상품 배송 완료 이력은 한 번")
+    void twoBoxesConcurrently() throws Exception {
+        Shipped s = shipped(2, 1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<CompletionResult>> fs = new ArrayList<>();
+            for (long w : s.waybillIds())
+                fs.add(ex.submit(() -> { go.await(); return deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0)); }));
+            go.countDown();
+            for (Future<CompletionResult> f : fs) assertThat(f.get(60, TimeUnit.SECONDS).done()).isTrue();
+        } finally {
+            ex.shutdownNow();
+        }
+        assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_WAYBILL_CNT", 2);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        assertThat(itemHist(s.orderItemId()).stream().filter(h -> "DELIVERED".equals(h.get("NEW_STATUS_CD"))).count()).isEqualTo(1);
+    }
+}

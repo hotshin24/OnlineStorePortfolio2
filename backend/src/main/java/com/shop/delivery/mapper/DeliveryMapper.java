@@ -74,6 +74,23 @@ public interface DeliveryMapper {
 
     int setWaybillItemCommitment(ItemQtyChange change);
 
+    // ---- 배송 완료 (IM-101~IM-109)
+
+    WaybillRow findWaybill(@Param("waybillId") long waybillId);
+
+    /** 상태·배송 완료 일시·수기 입력 3칸·예외 수동 처리 3칸. 이전 상태·행 버전이 읽은 그대로일 때만 */
+    int updateWaybillDelivery(WaybillRow row);
+
+    /** 운송장에 담긴 주문 상품 줄 (주문 상품이 있는 줄만, 주문 ID·주문 상품 ID 순) */
+    List<ShipmentLine> findWaybillOrderLines(@Param("waybillId") long waybillId);
+
+    /** 그 주문 상품을 가리키는 요청 상품(주문·재발송)의 배송 완료 운송장 상품 줄 (배송 완료 일시·운송장 ID 순) */
+    List<DeliveredLine> findDeliveredLines(@Param("orderItemId") long orderItemId);
+
+    Long findLastShipmentHistId(@Param("shipmentId") long shipmentId);
+
+    java.time.LocalDateTime findMaxDeliveredAt(@Param("shipmentId") long shipmentId);
+
     // ---- 상태 이력
 
     void insertHist(DeliveryStatusHistRow row);
