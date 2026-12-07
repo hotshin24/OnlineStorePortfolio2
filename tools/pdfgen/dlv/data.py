@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-195, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-202, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -74,9 +74,9 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
      desc='출고 원인 7개. 회수 원인 3개(반품·교환·수선 회수)는 회수 요청 `PICKUP_REASON_CD`로 옮겼고, 출고·회수 구분 코드 `SHIP_PICKUP_TYPE_CD`는 이 테이블에서 뺐다 (DC-91 A). '
           '수령 거절 등의 반송은 회수가 아니라 출고의 상태다 (세부 2-8). 요청 대상(주문·클레임·재발송 근거·비주문)은 DC-44 C로 식별 그룹에 합쳤다.'),
   ('SHIPMENT_REQUEST_KEY_VAL','출고 요청 생성 중복 방지 키','Shipment Request Creation Idempotency Key Value','VARCHAR(100)','N','','UK',
-   '요청을 만드는 쪽이 원인 + 원천 ID + 분할 구분으로 만든 값 (예: `ORDER:{주문 ID}:{분할 구분}`, `CLAIM:{클레임 ID}:{구분}`, `ACCIDENT:{사고 ID}`, `NON_ORDER:{발급 값}`). '
+   '요청을 만드는 쪽이 원인 + 원천 ID + 분할 구분으로 만든 값 (예: `ORDER:{주문 ID}:{배송 서비스 유형}:{약정 공급 일자 yyyyMMdd 또는 NONE}`, `CLAIM:{클레임 ID}:{구분}`, `ACCIDENT:{사고 ID}`, `NON_ORDER:{발급 값}`). '
    '결제 완료 처리·클레임 접수·사고 재발송이 재시도돼도 같은 요청이 두 번 생기지 않게 한다 (DC-31 A, 주문 3-3 A와 같은 방식). '
-   '반송 재발송은 `RETURNED:{운송장 ID}`, 출고 누락 재발송은 `MISSING:{운송장 ID}:{순번}`. 같은 키로 다시 오면 기존 요청을 돌려준다. [확인 필요: 분할 구분 값(기본·예약 상품·서비스 유형)과 키 형식은 애플리케이션 규칙]'),
+   '반송 재발송은 `RETURNED:{운송장 ID}`, 출고 누락 재발송은 `MISSING:{운송장 ID}:{순번}`. 같은 키로 다시 오면 기존 요청을 돌려준다. 주문 키의 분할 구분은 배송 서비스 유형과 약정 공급 일자(없으면 `NONE`)이고, 같은 키의 주문 상품 줄끼리 요청 1건이다. 예: 주문 501의 일반 니트 2장은 `ORDER:501:STANDARD:NONE`, 12-20 공급 예약 코트 1장은 `ORDER:501:STANDARD:20261220` (구현 IM-64 B, DC-201 A).'),
   ref('ORDER_ID','대상 주문 식별 번호','Target Order Identifier','Y',
       '교환·사고 재발송도 원래 주문을 채운다. 회수 요청도 같은 규칙이다(`DLV_PICKUP_REQUEST`). 비주문 출고만 NULL이고 다른 원인은 NOT NULL (CK, DC-40 A). 매일 검증 배치가 주문에 없는 값을 찾는다 (5-1 B).'),
   ref('CLAIM_ID','대상 클레임 식별 번호','Target Claim Identifier',
@@ -106,7 +106,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
   ('STATUS_CHANGED_AT','출고 요청 상태 변경 일시 (마지막)','Shipment Request Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '상태가 마지막으로 바뀐 시각. 상태 코드와 같은 UPDATE에서 갱신한다. "창고 작업 중 6시간 이상" 같은 정체 감시를 상태 이력 조인 없이 한다 (DC-49 A, 주문 7-7 A와 같은 방식). 같은 시각이 상태 이력에도 남는다.'),
   ('WAREHOUSE_RELEASED_AT','창고 작업 지시 일시','Warehouse Released At',TS,'Y','','',
-   'WMS에 작업 지시를 넘긴 시각 (처음 "창고 작업 중"이 된 때). 출고 마감 시각(정책값) 안에 넘겼는지, 결품이 작업 지시 전인지 후인지를 가린다 (DC-49 A). '
+   'WMS에 작업 지시를 넘긴 시각 (처음 "창고 작업 중"이 된 때). 출고 마감 시각(정책값 `DELIVERY_POLICY.SHIP_CUTOFF_TIME`) 안에 넘겼는지, 결품이 작업 지시 전인지 후인지를 가린다 (DC-49 A). '
    '상태가 창고 작업 중·일부 출고·출고 완료이면 NOT NULL (CK).'),
   ('REQUEST_COMPLETED_AT','출고 요청 완료 일시','Shipment Request Completed At',TS,'Y','','',
    '상태가 출고 완료가 된 시각 (분할 출고면 마지막 출고). 적용 기한 `SHIP_DUE_DT`를 지켰는지 이 행 안에서 판정한다. 상태가 출고 완료이면 NOT NULL, 그 밖에는 NULL (CK) (DC-49 A). '
@@ -228,7 +228,7 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.'),
   ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `SCM_FREEBIE_ITEM` (후보)',
-   '사은품 등 (상품 M-12 C). 품목 마스터는 WMS 도메인에서 만들고 그때 FK를 건다.'),
+   '사은품 등 (상품 M-12 C). 품목 마스터(후보 `SCM_FREEBIE_ITEM`)는 창고 도메인(공급·정산 `SCM`)에서 만들고 그때 FK를 건다 (DC-202 A).'),
   yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부 (요청 때 사본)','Bundle Delivery Allowed Flag (Copied at Request)','Y',
      '출고 요청을 만들 때 실물 SKU의 상품 판매 상세 `PRD_STYLE_SALE_DETAIL.BUNDLE_DELIVERY_YN`을 복사하고 바꾸지 않는다(단독 배송 `SEPARATE`이면 상품 CHECK로 N). 사은품·비주문 실물 줄은 `Y`. '
      'N이면 이 줄을 담은 운송장에는 이 줄 하나만 담는다(같은 줄 수량 여러 개는 허용, 출고 합포장은 허용). 포장 판단과 매일 검증은 상품 현재 값이 아니라 이 사본을 본다 (상품 PC-298 A, DC-175 A, DC-176 A). '
@@ -436,8 +436,8 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
    '운송장 행은 5년 보존이라 청약철회 기산점 증명(전자상거래법 17조 5항)이 함께 남는다. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A).'),
   ('MANUAL_DELIVERY_INPUT_AT','수기 배송 완료 입력 일시','Manual Delivery Input At',TS,'Y','','',
    '관리자가 배송 완료를 넣은 시각 (예: 14:00). 실제 배달 시각은 `DELIVERED_AT`(예: 10:00)이다. `UPDATED_AT`은 뒤 갱신에 덮이므로 따로 둔다 (DC-70 A).'),
-  ('MANUAL_DELIVERY_INPUT_ADMIN_ID','수기 배송 완료 입력 관리자 식별 번호','Manual Delivery Input Administrator Identifier',ID,'Y','','',
-   '배송 완료를 넣은 관리자 (관리자 도메인, FK 없는 값). `UPDATED_BY`는 뒤 갱신에 덮이므로 따로 둔다 (DC-70 A).'),
+  ('MANUAL_DELIVERY_INPUT_ADMIN_ID','수기 배송 완료 입력 관리자 식별 번호','Manual Delivery Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+   '배송 완료를 넣은 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID` FK, DC-196 A). `UPDATED_BY`는 뒤 갱신에 덮이므로 따로 둔다 (DC-70 A).'),
  ]),
  ('일시', [
   ('INVOICE_ISSUED_AT','송장 발번 일시','Tracking Number Issued At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
@@ -451,15 +451,15 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
      '상품의 스타일·SKU 박스 규격(`PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`, SKU 예외 `PRD_SKU.BOX_SIZE_CD`)은 창고가 박스를 고를 때 쓰는 추천값이고 여기에 복사하지 않는다. 값 목록은 상품 코드 그룹을 함께 쓴다 (상품 34 B·PC-149 B·PC-220 A, DC-178 A).'),
   ('WEIGHT_GRAM_VAL','실측 무게 (그램)','Measured Weight (Grams)','INT','Y','','CK (> 0)','창고가 포장할 때 잰다. NULL이면 통과.'),
   amt('DECLARED_VALUE_AMT','신고 가액','Declared Value',
-      '담긴 상품의 판매가 합계가 기준 금액(정책값, 지금 50만 원)을 넘는 박스만 채운다. 비우면 택배사 기본 한도(50만 원)로 배상받는다 (DC-10 B, 택배 표준약관 22조). '
+      '담긴 상품의 판매가 합계가 기준 금액(정책값 `DELIVERY_POLICY.DECLARED_VALUE_THRESHOLD`, 지금 50만 원)을 넘는 박스만 채운다. 비우면 택배사 기본 한도(50만 원)로 배상받는다 (DC-10 B, 택배 표준약관 22조). '
       '300만 원을 넘으면 택배사가 수탁을 거절할 수 있어 포장을 나눈다 (약관 12조, 세부 1-7). [확인 필요: 신고 가액 할증 기준, 택배사 계약] '
       '줄별 금액은 두지 않는다: 주문 줄은 주문 상품 판매가 스냅샷 × 담은 수량, 비주문 줄은 송장 발번 일시 기준 상품 가격 이력(`PRD_PRICE_HIST`) × 담은 수량으로 계산한다 (DC-80 B).', null='Y', d='', ck='CK (> 0)'),
  ]),
  ('포장 확인', [
   ('PACK_VERIFIED_AT','박스 포장 확인 일시','Box Packing Verified At',TS,'Y','','',
    '박스를 닫으며 담긴 상품과 수량을 확인한 시각. 출발 전에 채운다 (애플리케이션). 박스 단위 결과만 두고, 줄별 스캔 내역은 WMS 몫이다 (DC-77 B, 3-1 A). 포장 확인 3개는 모두 NULL이거나 모두 NOT NULL (CK). 출발 대기 중 운송장 상품의 담은 수량을 고치거나 줄을 더하거나 지우는 트랜잭션에서 포장 확인 3개를 함께 비워 다시 검수해야 출발하게 한다 (DC-155 A, 애플리케이션 규칙).'),
-  ('PACK_VERIFIED_ADMIN_ID','박스 포장 확인 작업자 식별 번호','Box Packing Verifier Administrator Identifier',ID,'Y','','',
-   '확인한 창고 작업자. 자체 창고 인력은 관리자 계정(창고 역할 RBAC)이다 (DC-83 A, 선행 16). FK 없는 값. 미수령 확정(DC-73 B)의 근거로 읽는다.'),
+  ('PACK_VERIFIED_ADMIN_ID','박스 포장 확인 작업자 식별 번호','Box Packing Verifier Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+   '확인한 창고 작업자. 자체 창고 인력은 관리자 계정(창고 역할 RBAC)이다 (DC-83 A, 선행 16). `SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A). 미수령 확정(DC-73 B)의 근거로 읽는다.'),
   cd('PACK_VERIFICATION_METHOD_CD','박스 포장 확인 방식 코드','Box Packing Verification Method Code','Y',
      desc='바코드 검수 / 수기 실물 확인. 박스 안 줄 중 하나라도 수기로 셌으면 수기 (DC-77 B).'),
  ]),
@@ -479,7 +479,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)',
+ idx=['IX `SHIPMENT_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_ID`, `PACK_VERIFIED_ADMIN_ID` (FK → `SYS_ADMIN_USER`, MySQL이 FK에 요구하는 인덱스, DC-196 A)',
       'IX (`WAYBILL_STATUS_CD`, `STATUS_EVENT_OCCURRED_AT`) (추적 멈춤 감지, 세부 4-10)',
       'IX `IX_DLV_WAYBILL_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식)'],
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드·위치·수령 방법·인도 증빙 참조값도 NULL (DC-138 A)',
@@ -527,8 +527,8 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
   ('SHORTAGE_CONFIRMED_AT','미수령·훼손 확정 일시','Shortage / Damage Confirmed At',TS,'Y','','',
    '조사 결과를 확정한 시각. 0개(누락 없음)로 종결해도 채운다. 확정 4개(일시, 관리자, 원인, 근거)는 모두 NULL이거나 모두 NOT NULL (CK) (DC-73 B). '
    '확정 트랜잭션이 주문 상태 이력 행(되돌림, 복귀)을 쓰면 처리 시각 하나를 이 값과 그 행의 기록 일시 `CREATED_AT`에 함께 넣는다. 주문 이력의 확정 일시 사본 `SHORTAGE_RECONFIRMED_AT`도 같은 값이고, 주문 매일 검증이 이 줄의 값과 사본이 같은지로 그 뒤 다시 확정했는지 가린다 (DC-163 A, DC-164 재확인 A, 주문 OC-313 A).'),
-  ('SHORTAGE_CONFIRMED_ADMIN_ID','미수령·훼손 확정 관리자 식별 번호','Shortage / Damage Confirming Administrator Identifier',ID,'Y','','',
-   '조사 결과를 확정한 관리자 (FK 없는 값). 다시 확정하면 덮어쓰고 경위는 관리자 작업 로그에 남긴다 (DC-73 B).'),
+  ('SHORTAGE_CONFIRMED_ADMIN_ID','미수령·훼손 확정 관리자 식별 번호','Shortage / Damage Confirming Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+   '조사 결과를 확정한 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID` FK, DC-196 A). 다시 확정하면 덮어쓰고 경위는 관리자 작업 로그에 남긴다 (DC-73 B).'),
   cd('SHORTAGE_CAUSE_CD','미수령 원인 코드','Shortage Cause Code','Y',n=30,
      desc='창고 포장 누락 / 운송 중 일부 분실 / 누락 없음 (DC-73 B). 확정하면 반드시 채우고, 미수령 수량이 0이면 누락 없음, 1 이상이면 다른 두 값 중 하나 (CK). 운송 중 훼손은 훼손 원인 코드로 옮겼다 (DC-125 A).'),
   cd('DAMAGE_CAUSE_CD','훼손 원인 코드','Damage Cause Code','Y',n=30,
@@ -562,8 +562,8 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
   cd('RETURNED_QTY_STATUS_CD','반송 수량 상태 코드','Returned Quantity Status Code','Y',n=30,
      desc='임시(반송 완료 때 담은 수량으로 넣음) / 배정 대기(창고 계수가 달라 합포장 줄별 배정을 기다림) / 확정. 반송 입고 수량과 함께 NULL / NOT NULL (CK). 반송 재발송·취소 환급은 확정된 줄만 진행한다(애플리케이션 검사) (DC-127 A).'),
   ('RETURNED_QTY_CONFIRMED_AT','반송 수량 확정 일시','Returned Quantity Confirmed At',TS,'Y','','','상태가 확정이면 NOT NULL, 다른 상태이면 NULL (CK, DC-127 A).'),
-  ('RETURNED_QTY_CONFIRMED_ADMIN_ID','반송 수량 확정 관리자 식별 번호','Returned Quantity Confirming Administrator Identifier',ID,'Y','','',
-   '확정한 관리자 (FK 없는 값). 확정 일시와 함께 NULL / NOT NULL. 운영 승인 배분의 승인 경위는 관리자 작업 로그에 남긴다 (DC-127 A).'),
+  ('RETURNED_QTY_CONFIRMED_ADMIN_ID','반송 수량 확정 관리자 식별 번호','Returned Quantity Confirming Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+   '확정한 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID` FK, DC-196 A). 확정 일시와 함께 NULL / NOT NULL. 운영 승인 배분의 승인 경위는 관리자 작업 로그에 남긴다 (DC-127 A).'),
   cd('RETURN_ALLOCATION_BASIS_CD','반송 수량 배정 근거 코드','Returned Quantity Allocation Basis Code','Y',n=30,
      desc='전량 대조 일치 / 상품 라벨 식별 / 운영 승인 배분. 합포장 박스에 같은 SKU가 여러 주문으로 들어 있을 때 줄별 수량을 무엇으로 정했는지. 확정 일시와 함께 NULL / NOT NULL (CK, DC-127 A).'),
  ]),
@@ -582,7 +582,7 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)',
+ idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)', 'IX `SHORTAGE_CONFIRMED_ADMIN_ID`, `RETURNED_QTY_CONFIRMED_ADMIN_ID` (FK → `SYS_ADMIN_USER`, MySQL이 FK에 요구하는 인덱스, DC-196 A)',
        ('테이블 간 조건 (DC-175 A, DC-177 A): 묶음 불가 줄. 출고 요청 상품 `BUNDLE_DELIVERY_YN` = N인 줄이 든 운송장에는 그 줄 하나만 있다(송장 취소가 아닌 운송장). '
         '운송장 상품 줄을 더하는 트랜잭션과 포장 확인 트랜잭션에서 애플리케이션이 검사해 거부하고, 매일 검증 배치가 N 줄과 다른 줄이 같은 운송장에 있는 행을 찾는다. 예: 향수(N)와 니트를 한 박스에 담고 포장 확인을 누르면 거부')],
  check=['`CONFIRMED_SHORTAGE_QTY >= 0`, `DAMAGED_QTY >= 0`, `CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY <= PACKED_QTY` (DC-73 B)',
@@ -793,7 +793,7 @@ table(t='DLV_STATUS_HIST', ko='출고 요청·출고 상태 이력', en='Shipmen
   ref('SOURCE_ORDER_RECORD_ID','원인 주문 처리 기록 식별 번호','Causing Order Record Identifier',
       desc='값 참조 (다른 도메인, 5-1 B). 주문 배송지 변경 등 주문 처리 기록 `ORD_ORDER_RECORD`(2차) 때문에 보류·재구성된 행. 주소 값은 복사하지 않는다 (DC-143 A).'),
   ref('BATCH_RUN_ID','원인 배치 실행 식별 번호','Causing Batch Run Identifier',
-      desc='값 참조 (BAT). 배치가 바꾼 행 (예: 출고 가능일 도래로 출고 대기). 주문 상품 상태 이력과 같다 (DC-143 A).'),
+      desc='배치 실행 이력 `SYS_BATCH_RUN.BATCH_RUN_ID` 값 참조, FK 없음 (배치 BT-21 A, DC-197 A). 배치가 바꾼 행 (예: 출고 가능일 도래로 출고 대기). 주문 상품 상태 이력과 같다 (DC-143 A).'),
  ]),
  ('정정', [
   fk('CORRECTED_STATUS_HIST_ID','정정 대상 상태 이력 식별 번호','Corrected Status History Identifier','DLV_STATUS_HIST','Y','',
@@ -872,7 +872,7 @@ table(t='DLV_PICKUP_REQUEST', ko='회수 요청 (고객에게서 창고로 가�
  ]),
  ('회수 재접수', [
   ('PICKUP_RETRY_CNT','회수 재접수 횟수','Pickup Retry Count','INT','N','0','CK (>= 0)',
-   '회수 실패 뒤 택배사에 다시 접수한 횟수. 재접수마다 새 회수 접수·회수 운송장(새 송장)을 만든다. 정책값 한도를 넘으면 예외 수동 처리로 올린다 (DC-22 A). '
+   '회수 실패 뒤 택배사에 다시 접수한 횟수. 재접수마다 새 회수 접수·회수 운송장(새 송장)을 만든다. 정책값 `DELIVERY_POLICY.PICKUP_RETRY_MAX` 한도를 넘으면 예외 수동 처리로 올린다 (DC-22 A). '
    '출고 요청에서 옮겼다 (DC-93 A). 이름은 DC-36 A.'),
   cd('LAST_PICKUP_FAIL_REASON_CD','마지막 회수 실패 사유 코드','Last Pickup Failure Reason Code','Y',n=30,
      desc='상태가 회수 실패이면 NOT NULL (CK) (DC-22 A, DC-58 A). 재접수해 회수 접수 완료로 돌아가도 값은 남긴다. 출고 요청에서 옮겼다 (DC-93 A).'),
@@ -915,7 +915,7 @@ table(t='DLV_PICKUP_REQUEST_ITEM', ko='회수 요청 상품 (요청 안의 회�
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK).'),
   ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `SCM_FREEBIE_ITEM` (후보)',
-   '돌려받는 사은품 (DC-46 A). 품목 마스터는 WMS 도메인에서 만들고 그때 FK를 건다.'),
+   '돌려받는 사은품 (DC-46 A). 품목 마스터(후보 `SCM_FREEBIE_ITEM`)는 창고 도메인(공급·정산 `SCM`)에서 만들고 그때 FK를 건다 (DC-202 A).'),
  ]),
  ('수량', [
   qty('REQUEST_QTY','회수 요청 수량','Pickup Requested Quantity',d='',ck='CK (>= 1)'),
@@ -1004,7 +1004,7 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
   ('MANUAL_DELIVERY_BASIS_DESC','수기 창고 도착 확인 근거','Manual Arrival Confirmation Basis','VARCHAR(167)','Y','','',
    '관리자가 도착을 직접 넣을 때 무엇을 보고 확인했는지. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A와 같은 방식).'),
   ('MANUAL_DELIVERY_INPUT_AT','수기 창고 도착 입력 일시','Manual Arrival Input At',TS,'Y','','',''),
-  ('MANUAL_DELIVERY_INPUT_ADMIN_ID','수기 창고 도착 입력 관리자 식별 번호','Manual Arrival Input Administrator Identifier',ID,'Y','','','FK 없는 값.'),
+  ('MANUAL_DELIVERY_INPUT_ADMIN_ID','수기 창고 도착 입력 관리자 식별 번호','Manual Arrival Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`','`SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A).'),
  ]),
  ('일시', [
   ('INVOICE_ISSUED_AT','송장 발번 일시','Tracking Number Issued At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
@@ -1030,7 +1030,7 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `PICKUP_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)',
+ idx=['IX `PICKUP_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_ID` (FK → `SYS_ADMIN_USER`, DC-196 A)',
       'IX (`PICKUP_WAYBILL_STATUS_CD`, `STATUS_EVENT_OCCURRED_AT`) (추적 멈춤 감지)',
       'IX `IX_DLV_PICKUP_WAYBILL_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식)'],
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드도 NULL',
@@ -1213,7 +1213,7 @@ table(t='DLV_PICKUP_STATUS_HIST', ko='회수 요청·회수 접수 상태 이력
   ref('SOURCE_PICKUP_TRACKING_EVENT_ID','원인 회수 추적 이벤트 식별 번호','Causing Pickup Tracking Event Identifier',
       desc='값 참조 (파티션 테이블, MY-7). NOT NULL이면 `SOURCE_PICKUP_WAYBILL_ID` NOT NULL (CK, DC-147 A).'),
   fk('SOURCE_PICKUP_WAYBILL_ACCIDENT_ID','원인 회수 배송 사고 식별 번호','Causing Pickup Waybill Accident Identifier','DLV_PICKUP_WAYBILL_ACCIDENT','Y','',''),
-  ref('BATCH_RUN_ID','원인 배치 실행 식별 번호','Causing Batch Run Identifier',desc='값 참조 (BAT) (DC-147 A).'),
+  ref('BATCH_RUN_ID','원인 배치 실행 식별 번호','Causing Batch Run Identifier',desc='배치 실행 이력 `SYS_BATCH_RUN.BATCH_RUN_ID` 값 참조, FK 없음 (DC-147 A, 배치 BT-21 A, DC-197 A).'),
  ]),
  ('정정', [
   fk('CORRECTED_PICKUP_STATUS_HIST_ID','정정 대상 회수 상태 이력 식별 번호','Corrected Pickup Status History Identifier','DLV_PICKUP_STATUS_HIST','Y','',
@@ -1293,7 +1293,7 @@ table(t='DLV_COURIER_INTERFACE_LOG', ko='택배사 연동 요약 로그', en='Co
  pk='복합 PK (`COURIER_INTERFACE_LOG_ID` `AUTO_INCREMENT`, `REQUESTED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (DC-102 A, 회원 C-236 A)', cache='-',
  delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)',
  part=('월 단위 `RANGE COLUMNS` 파티션 (요청 일시 `REQUESTED_AT`, DC-28 A). '
-        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 기록한 달(추적 이벤트는 발생한 달)의 말일부터 12개월이 지난 파티션을 지우며(파티션 달 말일 + 12개월 < 오늘, DC-191 A, 배치 BT-30 A), 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'), keep='기록한 달의 말일부터 12개월 (정책값, 결제와 같음, 기산 DC-191 A)',
+        'Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 기록한 달(추적 이벤트는 발생한 달)의 말일부터 12개월이 지난 파티션을 지우며(파티션 달 말일 + 12개월 < 오늘, DC-191 A, 배치 BT-30 A), 끝에 `MAXVALUE` 안전 파티션을 둔다 (DC-102 A, 회원 C-237 A)'), keep='기록한 달의 말일부터 12개월 (정책값 `DELIVERY_POLICY.COURIER_LOG_RETENTION`, 결제와 같음, 기산 DC-191 A)',
  cols=[
  ('식별', [
   ('COURIER_INTERFACE_LOG_ID','택배사 연동 로그 고유 식별 번호','Courier Interface Log Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`.'),
@@ -1457,7 +1457,7 @@ CODES = {
    ('COURIER_MISSED','택배사 미방문','Courier Missed',''),('OTHER','기타','Other','')),
  'REQUEST_MANUAL_CHECK_REASON_CD': vals(
    ('SHIP_DUE_EXCEEDED','출고 기한 초과','Ship Due Exceeded','적용 기한(15조 1항 3영업일 또는 약정일)을 넘김. 지연 안내와 공급 곤란 판단' + EXC_DESC + 'LEGAL_DEADLINE'),
-   ('SHIP_DUE_APPROACHING','출고 기한 임박','Ship Due Approaching','정책값 시간 안에 기한이 옴' + EXC_DESC + 'LEGAL_DEADLINE'),
+   ('SHIP_DUE_APPROACHING','출고 기한 임박','Ship Due Approaching','정책값 `DELIVERY_POLICY.SHIP_DUE_APPROACHING_HOURS` 시간 안에 기한이 옴' + EXC_DESC + 'LEGAL_DEADLINE'),
    ('GUARANTEE_AT_RISK','도착 보장 위험','Guarantee at Risk','도착 보장 출고 마감 일시까지 출고하지 못함 (DC-55 A)' + EXC_DESC + 'CUSTOMER_PROMISE'),
    ('INTERNAL_TARGET_EXCEEDED','내부 목표 초과','Internal Target Exceeded','재발송·비주문 출고가 내부 목표 출고 일자를 넘김 (DC-54 A). 법정 기한 건과 정렬 그룹을 나눈다' + EXC_DESC + 'CUSTOMER_PROMISE'),
    ('COURIER_INTERFACE_FAILED','택배사 연동 실패','Courier Interface Failed','발번·접수 재시도 한도 초과' + EXC_DESC + 'EXTERNAL_SYNC'),
@@ -1503,7 +1503,7 @@ CODES = {
  'FREIGHT_BEARER_CD': vals(('COMPANY','회사','Company','출고, 회사 귀책 반품 (18조 10항)'),('CUSTOMER','고객','Customer','단순 변심 반품 (18조 9항). 금액은 클레임')),
  'WAYBILL_MANUAL_CHECK_REASON_CD': vals(
    ('GUARANTEE_VIOLATED','도착 보장 위반','Guarantee Violated','약정 도착일까지 배송 완료가 아님. 보상은 클레임·프로모션' + EXC_DESC + 'CUSTOMER_PROMISE'),
-   ('TRACKING_STALLED','추적 멈춤','Tracking Stalled','정책값 시간 동안 새 이벤트 없음 (세부 4-10)' + EXC_DESC + 'CUSTOMER_PROMISE'),
+   ('TRACKING_STALLED','추적 멈춤','Tracking Stalled','정책값 `DELIVERY_POLICY.TRACKING_STALLED_HOURS` 시간 동안 새 이벤트 없음 (세부 4-10)' + EXC_DESC + 'CUSTOMER_PROMISE'),
    ('COURIER_CODE_UNMAPPED','택배사 코드 대응 없음','Courier Code Unmapped','공통코드에 대응을 더한 뒤 다시 처리 (DC-20 B)' + EXC_DESC + 'EXTERNAL_SYNC'),
    ('COURIER_INTERFACE_FAILED','택배사 연동 실패','Courier Interface Failed','운송 중지·조회 재시도 한도 초과' + EXC_DESC + 'EXTERNAL_SYNC'),
    ('COURIER_RECONCILIATION_MISMATCH','택배사 대사 불일치','Courier Reconciliation Mismatch','청구 대사는 정산 (세부 1-32). 같은 택배사 이벤트 식별값인데 발생 일시가 다르게 온 경우도 (DC-133 A)' + EXC_DESC + 'EXTERNAL_SYNC'),
@@ -1511,7 +1511,7 @@ CODES = {
    ('SHORTAGE_AFTER_PURCHASE_CONFIRM','구매 확정 뒤 미수령 확정','Shortage Confirmed After Purchase Confirmation','구매 확정된 주문 상품의 미수령을 확정함. 배송 완료를 되돌리지 않고 고객센터가 재발송·환급을 처리 (DC-152 A)' + EXC_DESC + 'CUSTOMER_PROMISE'),
    ('OTHER','기타','Other','' + EXC_DESC + 'OTHER')),
  'PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD': vals(
-   ('TRACKING_STALLED','추적 멈춤','Tracking Stalled','정책값 시간 동안 새 이벤트 없음' + EXC_DESC + 'CUSTOMER_PROMISE'),
+   ('TRACKING_STALLED','추적 멈춤','Tracking Stalled','정책값 `DELIVERY_POLICY.TRACKING_STALLED_HOURS` 시간 동안 새 이벤트 없음' + EXC_DESC + 'CUSTOMER_PROMISE'),
    ('COURIER_CODE_UNMAPPED','택배사 코드 대응 없음','Courier Code Unmapped','공통코드에 대응을 더한 뒤 다시 처리 (DC-20 B와 같은 방식)' + EXC_DESC + 'EXTERNAL_SYNC'),
    ('COURIER_INTERFACE_FAILED','택배사 연동 실패','Courier Interface Failed','조회 재시도 한도 초과' + EXC_DESC + 'EXTERNAL_SYNC'),
    ('COURIER_RECONCILIATION_MISMATCH','택배사 대사 불일치','Courier Reconciliation Mismatch','청구 대사는 정산' + EXC_DESC + 'EXTERNAL_SYNC'),
@@ -1551,7 +1551,7 @@ CODES['SHIPMENT_MANUAL_CHECK_REASON_CD'] = vals(('STOCK_MISMATCH','재고 창고
    ('REQUEST_HELD','묶인 요청 보류','Bundled Request on Hold','출발 트랜잭션이 묶인 출고 요청의 보류를 다시 확인해 막음 (DC-118 B)'),
    ('LABEL_ADDRESS_MISMATCH','송장 배송지 버전 불일치','Label Address Version Mismatch','유효 운송장의 송장 배송지 버전이 출고와 다름 (DC-118 B)'),
    ('PACK_NOT_VERIFIED','포장 확인 누락','Pack Not Verified','포장 확인을 채우지 않은 유효 운송장이 있음 (DC-77 B)'),
-   ('DISPATCH_STALLED','출발 대기 정체','Dispatch Stalled','출발 대기가 정책값 시간을 넘김 (DC-121 A)'),
+   ('DISPATCH_STALLED','출발 대기 정체','Dispatch Stalled','출발 대기가 정책값 `DELIVERY_POLICY.DISPATCH_STALLED_HOURS` 시간을 넘김 (DC-121 A)'),
    ('CANCEL_STALLED','취소 확인 지연','Cancellation Confirmation Stalled','출발 전 취소 요청 뒤 창고 확인이 늦음 (DC-115 A)'),('OTHER','기타','Other',''))
 CODES['LAST_CANCEL_REASON_CD'] = CODES['SHIPMENT_REQUEST_CANCEL_REASON_CD']  # 최근 줄 취소 사유: 출고 요청 취소 사유 재사용 (DC-110 B)
 CODES['RESHIP_BASIS_CD'] = vals(('SHORTAGE','미수령 보충','Shortage Recovery','출고 누락·운송 중 일부 분실로 받지 못한 수량을 채움. 미수령 보충 재발송 수량 캐시 (DC-123 A). 배송 완료 집계에 넣는다 (DC-106 A)'),
@@ -1585,24 +1585,25 @@ SAME_NAME_FOLD = False
 
 # 공통코드에 둘 정책값 (컬럼이 아니라 `SYS_CODE` 값·`ATTR`)
 POLICY = [
- ('택배사 상태 코드 대응', '택배사 원래 코드를 값으로 두고 `ATTR1`에 우리 운송장 상태 코드를 적는다. 택배사가 늘면 그룹을 하나 더 만든다', 'T-2 B'),
- ('도착 보장 약정 조건', '`DELIVERY_SERVICE_TYPE_CD = GUARANTEED_ARRIVAL`의 `ATTR1` 주문 마감 시각, `ATTR2` 약정 일수, `ATTR3` 보상 방식', 'DC-4 A'),
- ('고객 도서산간 추가 배송비', '`REMOTE_AREA_CD` 값(제주, 도서산간)의 `ATTR`에 금액. 주문은 주문 때 금액을 복사한다 (주문 `REMOTE_AREA_DELIVERY_FEE_AMT`)', 'DC-18 B'),
- ('신고 가액 기준 금액', '이 금액을 넘는 박스만 신고 가액을 채운다 (지금 50만 원)', 'DC-10 B'),
- ('회수 재접수 한도', '넘으면 회수 요청 예외 수동 처리 (`PICKUP_RETRY_LIMIT_EXCEEDED`)', 'DC-22 A, DC-93 A'),
- ('출고 마감 시각', '이 시각까지 결제된 주문을 당일 출고 대상으로 본다', '세부 1-10'),
- ('원인별 내부 목표 영업일 수', '`REQUEST_REASON_CD` 값(주문 제외)의 `ATTR1`. 요청일에 더해 `INTERNAL_SHIP_TARGET_DT`를 계산한다. 회수는 `PICKUP_REASON_CD`의 `ATTR1`로 `INTERNAL_PICKUP_TARGET_DT`', 'DC-54 A'),
- ('출고 기한 임박 시간, 추적 멈춤 시간', '예외 수동 처리 사유를 켜는 기준', 'DC-25 A, 세부 4-10'),
- ('연동 로그 보관 개월', '12개월 (결제와 같음)', 'DC-19 A'),
- ('송장번호 이름 잠금 대기 시간', '`GET_LOCK` 대기 초. 이 안에 잠금을 얻지 못하면 송장 등록을 실패로 돌려 재시도 또는 연동 예외', 'DC-158 A'),
+ ('택배사 상태 코드 대응', '택배사 원래 코드를 값으로 두고 `ATTR1`에 우리 운송장 상태 코드를 적는다. 택배사가 늘면 그룹을 하나 더 만든다 (코드 그룹 `ATTR` 그대로, 공통 CM-29 A, DC-199 A)', 'T-2 B'),
+ ('도착 보장 약정 조건', '`DELIVERY_SERVICE_TYPE_CD = GUARANTEED_ARRIVAL`의 `ATTR1` 주문 마감 시각, `ATTR2` 약정 일수, `ATTR3` 보상 방식 (코드 그룹 `ATTR` 그대로, 공통 CM-29 A, DC-199 A)', 'DC-4 A'),
+ ('고객 도서산간 추가 배송비', '`REMOTE_AREA_CD` 값(제주, 도서산간)의 `ATTR`에 금액. 주문은 주문 때 금액을 복사한다 (주문 `REMOTE_AREA_DELIVERY_FEE_AMT`) (코드 그룹 `ATTR` 그대로, 공통 CM-29 A, DC-199 A)', 'DC-18 B'),
+ ('신고 가액 기준 금액', '이 금액을 넘는 박스만 신고 가액을 채운다 (지금 50만 원) · 키 `DELIVERY_POLICY.DECLARED_VALUE_THRESHOLD` (DC-199 A)', 'DC-10 B'),
+ ('회수 재접수 한도', '넘으면 회수 요청 예외 수동 처리 (`PICKUP_RETRY_LIMIT_EXCEEDED`) · 키 `DELIVERY_POLICY.PICKUP_RETRY_MAX` (DC-199 A)', 'DC-22 A, DC-93 A'),
+ ('출고 마감 시각', '이 시각까지 결제된 주문을 당일 출고 대상으로 본다 · 키 `DELIVERY_POLICY.SHIP_CUTOFF_TIME` (DC-199 A)', '세부 1-10'),
+ ('원인별 내부 목표 영업일 수', '`REQUEST_REASON_CD` 값(주문 제외)의 `ATTR1`. 요청일에 더해 `INTERNAL_SHIP_TARGET_DT`를 계산한다. 회수는 `PICKUP_REASON_CD`의 `ATTR1`로 `INTERNAL_PICKUP_TARGET_DT` (코드 그룹 `ATTR` 그대로, 공통 CM-29 A, DC-199 A)', 'DC-54 A'),
+ ('출고 기한 임박 시간, 추적 멈춤 시간', '예외 수동 처리 사유를 켜는 기준 · 키 `DELIVERY_POLICY.SHIP_DUE_APPROACHING_HOURS`·`DELIVERY_POLICY.TRACKING_STALLED_HOURS`, 출발 대기·취소 확인 정체는 `DELIVERY_POLICY.DISPATCH_STALLED_HOURS`·`DELIVERY_POLICY.CANCEL_STALLED_HOURS` (DC-199 A)', 'DC-25 A, 세부 4-10'),
+ ('연동 로그 보관 개월', '12개월 (결제와 같음) · 키 `DELIVERY_POLICY.COURIER_LOG_RETENTION` (DC-199 A)', 'DC-19 A'),
+ ('송장번호 이름 잠금 대기 시간', '`GET_LOCK` 대기 초. 이 안에 잠금을 얻지 못하면 송장 등록을 실패로 돌려 재시도 또는 연동 예외 · 키 `DELIVERY_POLICY.WAYBILL_LOCK_WAIT_SECONDS` (DC-199 A)', 'DC-158 A'),
 ]
 
 CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST', '상태')}
 CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
 UNCONFIRMED_VALS = {('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'WAREHOUSE_WORK_CANCELED'), ('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'DISPATCH_VOIDED')}  # DC-184 A 새 값, DC-185 A 뜻 넓힘 (2026-12-05 DC-179 A로 INSPECTION_SHORTAGE 확정, 전 값은 git 이력)
-P1_UNCONFIRMED_X = set()  # 2026-12-05 DC-180 A로 DC-175 A 행 확정 (전 값은 git 이력)
-P1_UNCONFIRMED_COLS = {('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD')}  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
+P1_UNCONFIRMED_X = {'DC-196 A'}  # DC-196 A (2026-12-07) 관리자 FK 인덱스 (2026-12-05 DC-180 A로 DC-175 A 행 확정, 전 값은 git 이력)
+P1_UNCONFIRMED_COLS = {('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'),
+                       ('DLV_WAYBILL', 'MANUAL_DELIVERY_INPUT_ADMIN_ID'), ('DLV_WAYBILL', 'PACK_VERIFIED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'SHORTAGE_CONFIRMED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID')}  # DC-196 A (2026-12-07) 관리자 FK  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
 UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('REQUEST_REASON_CD', 'CLAIM_ID', 'PRECEDING_PICKUP_REQUEST_ID', 'SHIPMENT_REQUEST_STATUS_CD', 'REQUEST_COMPLETED_AT', 'WAREHOUSE_RELEASED_AT', 'INTERNAL_SHIP_TARGET_DT')}
 # 택배사에서 오는 값 (API 응답·웹훅·운임 계약). 정의서에서 번호를 굵게 표시한다 (결제 `PG_SOURCED`와 같은 방식).
@@ -1625,7 +1626,7 @@ CONFIRM = [
  ('시퀀스 CACHE', '[닫힘] MySQL `AUTO_INCREMENT`라 CACHE가 없다 (MY-1 A, 2026-12-03). 당시 제안: 고빈도(100): 출고 요청, 요청 상품, 출고, 운송장, 추적 이벤트(출고·회수), 상태 이력, 연동 로그. 나머지 20 (회수 요청·접수·운송장·상태 이력은 2026-12-03 제안).', '전체'),
  ('다른 도메인 FK', '비판매 품목 마스터(WMS)는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 1차 `SCM_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
  ('회수 테이블의 2차 컬럼 상세', '회수 테이블 8개(2차)는 출고 쪽과 같은 모양으로 옮겨 만든 제안이다 (DC-85 A). 회수 운송장의 포장 확인·신고 가액, 회수 운송장 상품의 미수령 확정은 두지 않았다(검수는 클레임·재고). 2차 확정 검토 때 컬럼을 정한다.', '`DLV_PICKUP_*`'),
- ('택배 집화 가능 여부', '영업일 달력(시스템 도메인)에 컬럼을 더한다 (DC-26 A). 달력 소속(`SYS` / `CMM`)은 주문 1-8 A에서 미정.', '도착 예정일 계산'),
+ ('택배 집화 가능 여부', '시스템 영업일 달력 `SYS_BUSINESS_CALENDAR.CARRIER_PICKUP_YN`이 N인 날을 건너뛴다 (DC-26 A, 시스템 SY-21 A, DC-198 A).', '도착 예정일 계산'),
 ]
 
 # 차수 (1차 범위 2026-11-28, 1차-9 B 2026-11-30. 정의서 차수 칸은 확정 칸 옆, 회원·상품·주문·결제·재고와 같은 형식). 차수 표시는 확정이 아니다.

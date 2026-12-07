@@ -41,7 +41,7 @@ for t in M.T:  # 상품 테이블을 참조하는 회원 테이블
         p = _fk(c)
         if p in BY: RELS.append((t['t'], c[0], p, c[4] == 'N'))
 EXT = sorted({x for r in RELS for x in (r[0], r[2]) if x not in BY})
-EXT_NOTE = {'SYS_ADMIN_USER': '운영 기반 묶음', 'PRM_DISCOUNT_POLICY': '마케팅·전시 묶음, 2차', 'PRM_CAMPAIGN': '마케팅·전시 묶음, 2차'}
+EXT_NOTE = {'SYS_ADMIN_USER': '운영 기반 묶음', 'SYS_STATUS_HIST': '운영 기반 묶음', 'PRM_DISCOUNT_POLICY': '마케팅·전시 묶음, 2차', 'PRM_CAMPAIGN': '마케팅·전시 묶음, 2차'}
 def ext_note(n): return EXT_NOTE.get(n, '회원 도메인' if n.startswith('MBR_') else '다른 도메인')
 NO_FK = {'PRD_SEARCH_INDEX_OUTBOX': 'STYLE_ID는 FK 없음 (이벤트 로그)'}
 
@@ -81,7 +81,7 @@ POS = {
     'SYS_ADMIN_USER': (2550, 320, SW, SH), 'MBR_PREFERENCE': (-150, 660, SW, SH),
     'MBR_WISHLIST_ITEM': (450, 1010, SW, SH), 'MBR_RECENTLY_VIEWED_ITEM': (450, 1150, SW, SH),
     'MBR_RESTOCK_NOTIFICATION_REQUEST': (450, 1290, SW, SH), 'MBR_LAUNCH_NOTIFICATION_REQUEST': (450, 1430, SW, SH),  # 회원 C-249 A
-    'PRM_DISCOUNT_POLICY': (760, 760, 300, SH), 'PRM_CAMPAIGN': (2550, 1160, SW, SH)  # PC-321 A 컬러 즉시 할인 정책, PC-323 A 게시 건 캠페인 (2026-12-06)
+    'PRM_DISCOUNT_POLICY': (760, 760, 300, SH), 'PRM_CAMPAIGN': (2550, 1160, SW, SH), 'SYS_STATUS_HIST': (2550, 810, SW, SH)  # PC-325 A 승인 상태 이력 FK (2026-12-07), PC-321 A 컬러 즉시 할인 정책, PC-323 A 게시 건 캠페인 (2026-12-06)
 }
 
 # 다른 선을 가로지르지 않게 꺾어 그리는 관계: (자식, 부모[, 필수 여부]) → (꺾는 점, 추가 스타일[, 선 이름 위치 (선 위 위치 -1~1, 거리)])

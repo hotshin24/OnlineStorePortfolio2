@@ -11,6 +11,10 @@ PRD_IDS = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
 _ORDJ = json.load(open(sys.argv[4], encoding='utf-8')) if len(sys.argv) > 4 else None
 ORD_IDS = _ORDJ['groups'] if _ORDJ else {}
 ORD_PII = _ORDJ['pii_values']['codes'] if _ORDJ else {}
+import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
+ATTR_FMT = {'REQUEST_REASON_CD': [(1, 'INTEGER')], 'PICKUP_REASON_CD': [(1, 'INTEGER')], 'DELIVERY_SERVICE_TYPE_CD': [(1, 'TIME'), (2, 'INTEGER'), (3, 'TEXT')],
+            'REMOTE_AREA_CD': [(1, 'INTEGER')], 'REQUEST_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')],
+            'SHIPMENT_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')]}  # 2026-12-07 DC-200 A
 SHARED_CMM = {'API_CALL_RESULT': '결제가 같은 그룹을 씀', 'SIGNATURE_VERIFICATION_RESULT': '결제가 같은 그룹을 쓰고 검증 대기 `PENDING`을 더함 (배송 CHECK에는 없음, 번호는 결제 공통코드 문서)'}  # 결제 답 3 A (2026-12-05)
 
 _by = {t['t']: t for t in T}
@@ -121,27 +125,27 @@ body = ('<h1>공통코드 (SYS_CODE) — 배송 도메인 코드 (제안)</h1>'
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
 body += '<h2 class="g t">1. 배송 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
-body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품 도메인 코드(당시 마지막 그룹 1221, 마지막 값 101215)를 넣은 뒤, 배송 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (2026-12-04 답 1 A). 시작 번호는 고정이고, 뒤에 더한 상품·주문·결제 코드는 이 블록 뒤에서 받는다 (2026-12-05 답 A).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:3%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
 for gc, col, ko, en, cols, ck, ph, vals in G:
-    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"SYS" if gc in SHARED_CMM else "DLV"}</td><td class="n">{ck}</td><td class="n">{ph}</td>'
-             f'<td>{il(cols + (" · " + SHARED_CMM[gc] if gc in SHARED_CMM else ""))}</td><td class="n">Y</td>{CKS}</tr>')
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{"SYS" if gc in SHARED_CMM or gc in SHARED_SYS else "DLV"}</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+             f'<td>{il(cols + (" · " + SHARED_CMM[gc] if gc in SHARED_CMM else "") + (" · 주문이 함께 씀 (공통 CM-3 B, DC-200 A)" if gc in SHARED_SYS else "") + (" · " + _fmt(ATTR_FMT[col]) if col in ATTR_FMT else ""))}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 # 2. 재사용
 body += ('<div style="page-break-inside:avoid"><h2>2. 다른 그룹 재사용 (새 그룹 행 없음)</h2><table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:8%"><col style="width:35%"><col style="width:20%"><col style="width:4%"><col style="width:6%"></colgroup>'
          '<tr><th>그룹 ID</th><th>그룹 코드</th><th>소유</th><th>배송 도메인에서 쓰는 곳</th><th>값 번호</th><th>확정</th><th>메모</th></tr>')
 def _where(col): return ', '.join(f'`{t}.{c[0]}`' for t, c in USES[col])
 for col, gname in MBR_REUSE.items():
-    body += f'<tr><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>회원</td><td>{il(_where(col))}</td><td>회원 공통코드 문서의 번호</td>{CKS}</tr>'
+    body += f'<tr><td class="n">{MBR_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>{_own("회원", gname)}</td><td>{il(_where(col))}</td><td>회원 공통코드 문서의 번호</td>{CKS}</tr>'
 for col, gname in PRD_REUSE.items():
-    body += f'<tr><td class="n">{PRD_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>상품</td><td>{il(_where(col))}</td><td>상품 공통코드 문서의 번호</td>{CKS}</tr>'
+    body += f'<tr><td class="n">{PRD_IDS[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>{_own("상품", gname)}</td><td>{il(_where(col))}</td><td>상품 공통코드 문서의 번호</td>{CKS}</tr>'
 for col, gname in ORD_REUSE.items():
     _gid = ORD_IDS[gname]['gid'] if gname in ORD_IDS else '-'
-    body += f'<tr{"" if gname in ORD_IDS else " class=cf"}><td class="n">{_gid}</td><td class="p">{pn(gname)}</td><td>주문</td><td>{il(_where(col))}</td><td>{"주문 공통코드 번호" if gname in ORD_IDS else "주문이 번호를 매길 때 채움 (답 2 B)"}</td>{CKS}</tr>'
+    body += f'<tr{"" if gname in ORD_IDS else " class=cf"}><td class="n">{_gid}</td><td class="p">{pn(gname)}</td><td>{_own("주문", gname)}</td><td>{il(_where(col))}</td><td>{"주문 공통코드 번호" if gname in ORD_IDS else "주문이 번호를 매길 때 채움 (답 2 B)"}</td>{CKS}</tr>'
 for col, gname in DLV_REUSE.items():
     body += f'<tr><td class="n">{GID[gname[:-3]]}</td><td class="p">{pn(gname[:-3])}</td><td>배송</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'
 body += (f'<tr class="cf"><td class="n">{MBR_IDS[PII_GROUP]["gid"]}</td><td class="p">{pn(PII_GROUP)}</td><td>회원 (공통)</td><td>{il(", ".join(f"`{t}.{PII_COL}`" for t in PII_TABLES))}</td>'

@@ -17,6 +17,8 @@ DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어,
 }
 # 12-06 결정 묶음의 질문 목록이 있는 결정 (알림 법률 검토 NT-29, 별표 6 대조 NT-37, 관리자 법률 검토 AD-24, 배치 법률 검토 BT-25, 배치 넘김 작업 BT-32)
 LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}, **{f'BT-{n}': 'BT-25' for n in range(25, 30)}, 'BT-30': 'BT-30', 'BT-31': 'BT-30', **{f'BT-{n}': 'BT-32' for n in range(32, 37)}, **{f'BT-{n}': 'BT-37' for n in range(37, 42)}, **{f'NT-{n}': 'NT-38' for n in range(38, 41)}, **{f'BT-{n}': 'BT-42' for n in range(42, 44)}, **{f'NT-{n}': 'NT-41' for n in range(41, 44)}}  # BT-37~·NT-38~ 클레임 넘김 (NT-38 경위가 배치 BT-37을 가리킴), BT-42~·NT-41~ 프로모션 넘김 2 (NT-41 경위가 배치 BT-42를 가리킴)
+DAY7 = {'BT-44', 'WC-13'}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
+LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13'})
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += ('\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } '
         '.md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }')
@@ -103,7 +105,7 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)
         if dom in ('clm', 'prm'):  # 그룹마다 첫 결정 경위에 그룹 메시지 앞부분, CL-1에 패턴 검토·전체 질문 목록 (clm/col_review.py)

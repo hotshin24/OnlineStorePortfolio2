@@ -1,7 +1,7 @@
 ---
 title: 배송 도메인 (DLV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-06). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 운송장 ID(파티션 테이블, DC-100 A)와 정정 대상)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-07). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 운송장 ID(파티션 테이블, DC-100 A)와 정정 대상)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 상품·시스템·창고 (모두 후보)
 erDiagram
@@ -57,6 +57,8 @@ erDiagram
     }
     SCM_WAREHOUSE["SCM_WAREHOUSE (공급·정산 묶음, 이름 후보)"] {
     }
+    SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음, 이름 후보)"] {
+    }
     SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (운영 기반 묶음, 이름 후보)"] {
     }
     %% ---- 관계
@@ -72,10 +74,14 @@ erDiagram
     DLV_SHIPMENT ||--o{ DLV_WAYBILL : "SHIPMENT_ID"
     SYS_EXTERNAL_VENDOR ||--o{ DLV_WAYBILL : "EXTERNAL_VENDOR_ID"
     DLV_WAYBILL |o--o{ DLV_WAYBILL : "REISSUED_FROM_WAYBILL_ID"
+    SYS_ADMIN_USER |o--o{ DLV_WAYBILL : "MANUAL_DELIVERY_INPUT_ADMIN_ID"
+    SYS_ADMIN_USER |o--o{ DLV_WAYBILL : "PACK_VERIFIED_ADMIN_ID"
     DLV_COURIER_RATE |o--o{ DLV_WAYBILL : "COURIER_RATE_ID"
     DLV_WAYBILL ||--o{ DLV_WAYBILL_ITEM : "WAYBILL_ID"
     DLV_SHIPMENT_REQUEST_ITEM ||--o{ DLV_WAYBILL_ITEM : "SHIPMENT_REQUEST_ITEM_ID"
+    SYS_ADMIN_USER |o--o{ DLV_WAYBILL_ITEM : "SHORTAGE_CONFIRMED_ADMIN_ID"
     DLV_WAYBILL_ACCIDENT |o--o{ DLV_WAYBILL_ITEM : "WAYBILL_ACCIDENT_ID"
+    SYS_ADMIN_USER |o--o{ DLV_WAYBILL_ITEM : "RETURNED_QTY_CONFIRMED_ADMIN_ID"
     DLV_WAYBILL ||--o{ DLV_WAYBILL_ACCIDENT : "WAYBILL_ID"
     DLV_SHIPMENT_REQUEST |o--o{ DLV_STATUS_HIST : "SHIPMENT_REQUEST_ID"
     DLV_SHIPMENT |o--o{ DLV_STATUS_HIST : "SHIPMENT_ID"
@@ -93,6 +99,7 @@ erDiagram
     DLV_PICKUP ||--o{ DLV_PICKUP_WAYBILL : "PICKUP_ID"
     SYS_EXTERNAL_VENDOR ||--o{ DLV_PICKUP_WAYBILL : "EXTERNAL_VENDOR_ID"
     DLV_PICKUP_WAYBILL |o--o{ DLV_PICKUP_WAYBILL : "REISSUED_FROM_PICKUP_WAYBILL_ID"
+    SYS_ADMIN_USER |o--o{ DLV_PICKUP_WAYBILL : "MANUAL_DELIVERY_INPUT_ADMIN_ID"
     DLV_COURIER_RATE |o--o{ DLV_PICKUP_WAYBILL : "COURIER_RATE_ID"
     DLV_PICKUP_WAYBILL ||--o{ DLV_PICKUP_WAYBILL_ITEM : "PICKUP_WAYBILL_ID"
     DLV_PICKUP_REQUEST_ITEM ||--o{ DLV_PICKUP_WAYBILL_ITEM : "PICKUP_REQUEST_ITEM_ID"

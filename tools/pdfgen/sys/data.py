@@ -632,7 +632,39 @@ DCT_LATE3 = [
  ('PRM_DISCOUNT_POLICY', 'CUSTOMER_DISPLAY_NM', '할인 정책 · 고객 표시 이름', 'Discount Policy · Customer Display Name', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
  ('PRM_DISCOUNT_POLICY', 'NOTICE_DESC', '할인 정책 · 유의 사항', 'Discount Policy · Notice', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3
+# 상품의 1차 지정 항목 29개 (2026-12-07 상품 PC-326 A, 상품 결정 16 B, 시스템 SY-6 A): 번호는 늦은 블록 4(103181~103220)
+DCT_LATE4 = [
+ ('PRD_STYLE', 'STYLE_NM', '스타일 · 상품명', 'Style · Product Name', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_CONTENT', 'ITEM_NOTICE_JSON', '스타일 상세 콘텐츠 · 고시 항목 값', 'Style Content · Item Notice Values', 'FACT', '16 B, 44 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', '판매 상세 · 구매 대상', 'Sale Detail · Purchase Target', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'MIN_PURCHASE_GRADE_CD', '판매 상세 · 구매 가능 최소 회원 등급', 'Sale Detail · Minimum Purchase Grade', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'PER_ORDER_LIMIT_QTY', '판매 상세 · 1회 주문 구매 한도', 'Sale Detail · Per-Order Limit', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'DAILY_LIMIT_QTY', '판매 상세 · 1인 1일 구매 한도', 'Sale Detail · Daily Limit', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'PER_MEMBER_TOTAL_LIMIT_QTY', '판매 상세 · 1인 누적 구매 한도', 'Sale Detail · Per-Member Total Limit', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'COUPON_EXCLUDED_YN', '판매 상세 · 쿠폰 적용 제외', 'Sale Detail · Coupon Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'POINT_USE_EXCLUDED_YN', '판매 상세 · 적립금 사용 제외', 'Sale Detail · Point Use Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'POINT_EARN_EXCLUDED_YN', '판매 상세 · 적립금 적립 제외', 'Sale Detail · Point Earn Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN', '판매 상세 · 임직원 할인 제외', 'Sale Detail · Employee Discount Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'GRADE_DISCOUNT_EXCLUDED_YN', '판매 상세 · 등급 할인 제외', 'Sale Detail · Grade Discount Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'WITHDRAWAL_RESTRICTION_CD', '판매 상세 · 청약철회 제한 사유', 'Sale Detail · Withdrawal Restriction', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'WITHDRAWAL_RESTRICTION_NOTICE_CN', '판매 상세 · 청약철회 제한 고지 문구', 'Sale Detail · Withdrawal Restriction Notice', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_SKU', 'SIZE_MEASUREMENT_OVERRIDE_JSON', 'SKU · 실측 예외', 'SKU · Size Measurement Override', 'VALUE', '상품 PC-148 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'COMPONENT_ROLE_CD', '세트 구성 · 구성품 역할', 'Set Component · Component Role', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'COMPONENT_DISPLAY_NM', '세트 구성 · 구성품 표시 이름', 'Set Component · Component Display Name', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'COMPONENT_DISPLAY_SORT_SN', '세트 구성 · 구성품 표시 순서', 'Set Component · Component Display Sort', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'COMPONENT_PURCHASE_LINK_YN', '세트 구성 · 구성품 낱개 구매 링크', 'Set Component · Component Purchase Link', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'SET_PURCHASE_LINK_YN', '세트 구성 · 세트 구매 링크', 'Set Component · Set Purchase Link', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'COMPONENT_PREVIEW_MEDIA_ID', '세트 구성 · 구성품 미리보기 미디어', 'Set Component · Component Preview Media', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'BREAKDOWN_LABEL_ACTION_CD', '세트 구성 · 풀기 라벨 처리', 'Set Component · Breakdown Label Action', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'BREAKDOWN_LABEL_POSITION_CN', '세트 구성 · 풀기 라벨 부착 위치', 'Set Component · Breakdown Label Position', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'REPACK_LABEL_ACTION_CD', '세트 구성 · 되묶기 라벨 처리', 'Set Component · Repack Label Action', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'BREAKDOWN_WORK_SORT_SN', '세트 구성 · 풀기 작업 순서', 'Set Component · Breakdown Work Sort', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'REPACK_WORK_SORT_SN', '세트 구성 · 되묶기 작업 순서', 'Set Component · Repack Work Sort', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'BREAKDOWN_WORK_INSTRUCTION_CN', '세트 구성 · 풀기 작업 지시 문구', 'Set Component · Breakdown Work Instruction', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'REPACK_WORK_INSTRUCTION_CN', '세트 구성 · 되묶기 작업 지시 문구', 'Set Component · Repack Work Instruction', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_MEDIA', 'USAGE_STOPPED_AT', '스타일 미디어 · 전체 사용 중지', 'Style Media · Usage Stopped', 'FACT', '상품 PC-173 A, 16 B, 상품 PC-326 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),

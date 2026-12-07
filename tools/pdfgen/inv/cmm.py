@@ -1,3 +1,6 @@
+import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
+ATTR_FMT = {'STOCK_LEDGER_REASON_CD': [(1, 'TEXT'), (2, 'YN')], 'FREEBIE_LEDGER_REASON_CD': [(1, 'TEXT'), (2, 'YN')], 'SUPPLY_LEDGER_REASON_CD': [(1, 'TEXT'), (2, 'YN')],
+            'STOCK_EXCEPTION_TYPE_CD': [(1, 'TEXT')]}  # 2026-12-07 IC-516 A: ATTR1 회계 구분·대상 컬럼, ATTR2 가마감 입력 가능
 # 재고 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_inv.json을 만든다
 # (2026-12-05 사용자 지시 "메모에 코드 식별번호 넣어줘." → "재고만", 질문 IC-489~IC-492 답 "a, a, b, a").
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json>
@@ -115,7 +118,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 재고 도메인 코드 (제안)</h1>'
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
 body += '<h2 class="g t">1. 재고 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
-body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC}, 상품 늦은 블록 값 자리는 102040까지)를 넣은 뒤, 재고 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (IC-489 A, 시작 번호 고정).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
@@ -124,13 +127,13 @@ body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col
 for gc, col, ko, en, cols, ck, ph, vals in G:
     cf = ' class="cf"' if col in GROUP_NAME else ''
     body += (f'<tr{cf}><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">INV</td><td class="n">{ck}</td><td class="n">{ph}</td>'
-             f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
+             f'<td>{il(cols + (" · " + _fmt(ATTR_FMT[col]) if col in ATTR_FMT else ""))}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 body += ('<div style="page-break-inside:avoid"><h2>2. 다른 그룹 재사용 (새 그룹 행 없음)</h2><table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:8%"><col style="width:38%"><col style="width:17%"><col style="width:4%"><col style="width:6%"></colgroup>'
          '<tr><th>그룹 ID</th><th>그룹 코드</th><th>소유</th><th>재고 도메인에서 쓰는 곳</th><th>값 번호</th><th>확정</th><th>메모</th></tr>')
 def _where(col): return ', '.join(f'`{t}.{c[0]}`' for t, c in USES[col])
 for col, gname in PRD_REUSE.items():
-    body += f'<tr><td class="n">{PRD[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>상품</td><td>{il(_where(col))}</td><td>상품 공통코드 문서의 번호</td>{CKS}</tr>'
+    body += f'<tr><td class="n">{PRD[gname]["gid"]}</td><td class="p">{pn(gname)}</td><td>{_own("상품", gname)}</td><td>{il(_where(col))}</td><td>상품 공통코드 문서의 번호</td>{CKS}</tr>'
 for col, src in INV_SAME.items():
     gname = GROUP_NAME.get(src, src[:-3])
     body += f'<tr><td class="n">{GID[gname]}</td><td class="p">{pn(gname)}</td><td>재고</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'

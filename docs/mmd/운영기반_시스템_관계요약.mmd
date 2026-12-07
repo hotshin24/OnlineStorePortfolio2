@@ -1,7 +1,7 @@
 ---
 title: 운영 기반 묶음 · 시스템 (SYS_) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sys/erd_sys.py (2026-12-06). 컬럼 없이 테이블과 관계만 그렸다. 시스템 테이블 13개(1차 10, 2차 3, 이름 후보, SY-1~SY-35). 대부분 다른 테이블 행을 값 참조로 가리켜 선이 없다(SY-1 B). 회원·배송이 SYS_EXTERNAL_VENDOR를, 상품 표시 내용 이력이 SYS_STATUS_HIST를 가리키는 FK는 그리지 않았다.
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sys/erd_sys.py (2026-12-07). 컬럼 없이 테이블과 관계만 그렸다. 시스템 테이블 13개(1차 10, 2차 3, 이름 후보, SY-1~SY-35). 대부분 다른 테이블 행을 값 참조로 가리켜 선이 없다(SY-1 B). 회원·배송이 SYS_EXTERNAL_VENDOR를, 상품 표시 내용 이력이 SYS_STATUS_HIST를 가리키는 FK는 그리지 않았다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)
 erDiagram
     %% ---- 상태 이력·감사 로그

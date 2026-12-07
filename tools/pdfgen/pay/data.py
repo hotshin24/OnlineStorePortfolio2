@@ -25,7 +25,7 @@ def cd(p, ko, en, null='N', desc='', n=20, ck='CK (값 목록)'):
     return (p, ko, en, f'VARCHAR({n})', null, '', ck, desc)
 
 def pgcd(p='PG_CD', ko='PG 업체 코드', en='Payment Gateway Vendor Code', null='N', desc=''):
-    return (p, ko, en, PG, null, '', '', (desc + ' ' if desc else '') + '외부 업체 마스터(`SYS`)의 업체 코드. FK를 걸지는 [확인 필요: 컬럼 검토 질문, 2-6].')
+    return (p, ko, en, PG, null, '', '', (desc + ' ' if desc else '') + '외부 업체 마스터 `SYS_EXTERNAL_VENDOR.VENDOR_CD` 코드 참조, FK 없음. 앱 검사 + 매일 검증이 없는 코드를 찾는다 (시스템 SY-20 A, PYC-206 A).')
 
 T = []
 def table(**kw):
@@ -128,7 +128,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
  ('단계별 일시', [
   ('AUTHENTICATED_AT','인증 완료 일시','Authenticated At',TS,'Y','','','3-2 C.'),
   ('APPROVAL_REQUESTED_AT','승인 요청 선점 일시','Approval Request Claimed At',TS,'Y','','','승인 요청을 보내기 전 `WHERE APPROVAL_REQUESTED_AT IS NULL` 조건부 UPDATE로 채워 한 번만 보낸다 (3-4 A). '
-   '이 값이 있는 인증 완료 행은 PG가 돈을 잡았을 수 있는 시도라, 주문당 진행 중 결제 UK에 들어가고 새 시도로 대체·주문 만료가 건너뛴다. 정책값 시간이 지나면 결과 불명으로 바꿔 조회한다 (PYC-102 B, 3-7 A).'),
+   '이 값이 있는 인증 완료 행은 PG가 돈을 잡았을 수 있는 시도라, 주문당 진행 중 결제 UK에 들어가고 새 시도로 대체·주문 만료가 건너뛴다. 정책값 `PAYMENT_POLICY.APPROVAL_PENDING_TIMEOUT` 시간이 지나면 결과 불명으로 바꿔 조회한다 (PYC-102 B, 3-7 A).'),
   ('APPROVED_AT','승인 일시','Approved At',TS,'Y','','','가상계좌는 입금 확인 일시. 미성년 월 한도는 이 일시의 월로 센다 (9-4 A).'),
   ('FAILED_AT','실패 일시','Failed At',TS,'Y','','',''),
   ('EXPIRED_AT','만료 일시','Expired At',TS,'Y','','',''),
@@ -136,7 +136,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   ('RESULT_CONFIRMED_AT','결과 확정 일시','Result Confirmed At',TS,'Y','','','확정 경로 코드와 함께 채운다 (3-2 C).'),
  ]),
  ('결과 불명 조회', [
-  ('INQUIRY_CNT','PG 조회 횟수','PG Inquiry Count','INT','N','0','CK (>= 0)','정책값 횟수를 넘으면 예외 수동 처리 필요 (3-7 A).'),
+  ('INQUIRY_CNT','PG 조회 횟수','PG Inquiry Count','INT','N','0','CK (>= 0)','정책값 `PAYMENT_POLICY.INQUIRY_MAX_COUNT` 횟수를 넘으면 예외 수동 처리 필요 (3-7 A).'),
   ('NEXT_INQUIRY_AT','다음 조회 예정 일시','Next Inquiry Scheduled At',TS,'Y','','',''),
   ('LAST_INQUIRY_AT','마지막 조회 일시','Last Inquiry At',TS,'Y','','',''),
  ]),
@@ -175,13 +175,13 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   ('MASKED_MOBILE_PHONE_NUMBER_VAL','마스킹 휴대폰 결제 번호','Masked Mobile Payment Phone Number','VARCHAR(20)','Y','','','파기 대상.'),
  ]),
  ('현금영수증 신청', [
-  yn('CASH_RECEIPT_REQUESTED_YN','현금영수증 신청 여부','Cash Receipt Requested Flag','N','주문서에서 받는다 (4-5 A, 6-1 C). N이면 정책값 일수 뒤 무기명 자진 발급 (6-3 C).'),
+  yn('CASH_RECEIPT_REQUESTED_YN','현금영수증 신청 여부','Cash Receipt Requested Flag','N','주문서에서 받는다 (4-5 A, 6-1 C). N이면 정책값 `PAYMENT_POLICY.CASH_RECEIPT_WAIT_DAYS` 일수 뒤 무기명 자진 발급 (6-3 C).'),
   cd('CASH_RECEIPT_PURPOSE_CD','현금영수증 발급 용도 코드','Cash Receipt Purpose Code','Y','회원 기본값 그룹 재사용 (회원 44-1 D).',ck=''),
   cd('CASH_RECEIPT_IDENTIFIER_TYPE_CD','현금영수증 식별 번호 유형 코드','Cash Receipt Identifier Type Code','Y','회원 그룹 재사용.',ck=''),
   ('CASH_RECEIPT_IDENTIFIER_NUMBER_ENC','현금영수증 식별 번호 암호문','Cash Receipt Identifier Number Ciphertext','VARBINARY(49)','Y','','','휴대폰·카드·사업자번호. 회원과 같은 길이 (8-3 B). 파기 대상.'),
   ('MASKED_CASH_RECEIPT_IDENTIFIER_NUMBER_VAL','마스킹 현금영수증 식별 번호','Masked Cash Receipt Identifier Number','VARCHAR(20)','Y','','','파기 대상.'),
   ('CASH_RECEIPT_REQUESTED_AT','현금영수증 신청 일시','Cash Receipt Requested At',TS,'Y','','','주문서 또는 입금 뒤 마이페이지 신청 (4-5 A, 6-1 C).'),
-  ('CASH_RECEIPT_DUE_DT','현금영수증 발급 기한 일자','Cash Receipt Issue Due Date','DATE','Y','','IX','신청이 있으면 승인일 + 5일, 없으면 승인일 + 정책값 일수(기본 3일). 승인일 + 5일 이하 (6-1 C, 6-3 C). 미발급 감시 배치가 본다.'),
+  ('CASH_RECEIPT_DUE_DT','현금영수증 발급 기한 일자','Cash Receipt Issue Due Date','DATE','Y','','IX','신청이 있으면 승인일 + 5일, 없으면 승인일 + 정책값 `PAYMENT_POLICY.CASH_RECEIPT_WAIT_DAYS` 일수(기본 3일). 승인일 + 5일 이하 (6-1 C, 6-3 C). 미발급 감시 배치가 본다.'),
  ]),
  ('부정 결제 판정', [
   cd('FDS_DECISION_CD','FDS 판정 코드','Fraud Detection Decision Code','Y','차단이면 PG를 부르지 않고 실패, 검토면 승인 뒤 주문 보류 (9-1 A).'),
@@ -201,7 +201,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   cd('ESCROW_DELIVERY_REGISTER_STATUS_CD','결제대금예치 배송 등록 상태 코드','Escrow Delivery Registration Status Code','Y','적용일 때만 (6-9 A).'),
   ('ESCROW_INVOICE_NO','결제대금예치 등록 송장번호','Escrow Registered Invoice Number','VARCHAR(30)','Y','','','나눠서 출고하면 마지막 출고의 송장 (6-9 A).'),
   ('ESCROW_DELIVERY_REGISTERED_AT','결제대금예치 배송 등록 일시','Escrow Delivery Registered At',TS,'Y','','',''),
-  ('ESCROW_REGISTER_RETRY_CNT','결제대금예치 배송 등록 재시도 횟수','Escrow Registration Retry Count','INT','Y','','CK (>= 0)','등록 실패 때 재시도 (6-9 A, 5-9 A와 같은 방식). 적용일 때만. 정책값 횟수를 넘으면 예외 수동 처리(사유 `ESCROW_REGISTRATION_FAILED`)로 올린다 (PYC-53 A).'),
+  ('ESCROW_REGISTER_RETRY_CNT','결제대금예치 배송 등록 재시도 횟수','Escrow Registration Retry Count','INT','Y','','CK (>= 0)','등록 실패 때 재시도 (6-9 A, 5-9 A와 같은 방식). 적용일 때만. 정책값 `PAYMENT_POLICY.ESCROW_REGISTRATION_RETRY_MAX` 횟수를 넘으면 예외 수동 처리(사유 `ESCROW_REGISTRATION_FAILED`)로 올린다 (PYC-53 A).'),
   ('ESCROW_NEXT_RETRY_AT','결제대금예치 다음 등록 재시도 일시','Escrow Next Registration Retry At',TS,'Y','','',''),
   ('ESCROW_KEY_VAL','결제대금예치 거래 키','Escrow Transaction Key','VARCHAR(200)','Y','','','PG가 준 결제대금예치 거래 키 (토스 `escrowKey`). 배송 등록·구매 확정 API에 PG 거래번호 대신 이 키를 쓰는 PG를 위해 둔다. 쓰지 않는 PG는 NULL (PYC-13 A). 길이는 [확인 필요: 계약 PG 연동 문서].'),
   cd('ESCROW_CONFIRM_STATUS_CD','결제대금예치 구매 확정 상태 코드','Escrow Purchase Confirmation Status Code','Y','적용일 때만 (6-9 A).'),
@@ -219,7 +219,7 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
       desc='추가 결제이고 미성년 한도 적용이면 그 시점 한도를 복사한다. 주문의 `GUARDIAN_MONTHLY_LIMIT_AMT`와 같은 방식이고, 회원 행을 잠근 뒤 합산해 채운다 (9-4 A, PYC-187 A).'),
   amt('MONTH_USED_BEFORE_PAYMENT_AMT','이 결제 전 그 달 결제 금액 합계','Month-to-Date Paid Amount before This Payment',null='Y',d='',ck='CK (>= 0)',
       desc='추가 결제이고 미성년 한도 적용이면 이 결제 전 그 달 사용액(승인 월 기준 순 결제액)을 복사한다. 주문의 `MONTH_USED_BEFORE_ORDER_AMT`와 같은 계산 (9-4 A, PYC-187 A).'),
-  ('PAYMENT_REQUEST_IP','결제 요청 IP 주소','Payment Request IP Address','VARCHAR(45)','Y','','IX','평문 + 저장 암호화. 생성 일시부터 정책값 개월(기본 6개월)이 지나면 배치가 NULL (8-5 B, 9-3 A).'),
+  ('PAYMENT_REQUEST_IP','결제 요청 IP 주소','Payment Request IP Address','VARCHAR(45)','Y','','IX','평문 + 저장 암호화. 생성 일시부터 정책값 `PAYMENT_POLICY.PAYMENT_REQUEST_IP_RETENTION` 개월(기본 6개월)이 지나면 배치가 NULL (8-5 B, 9-3 A).'),
   ('SALES_CHANNEL_CD','결제 판매 채널 코드','Payment Sales Channel Code','VARCHAR(20)','N','','CK (PC/MOBILE_WEB/APP)','선행 10, 8-5 B.'),
   ('OS_CD','결제 기기 운영체제 코드','Payment Device Operating System Code','VARCHAR(20)','Y','','','회원 OS 코드 그룹을 함께 쓴다.'),
  ]),
@@ -323,7 +323,7 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ]),
  ('처리 일정·보류', [
   ('NEXT_PROCESS_AT','환불 요청 다음 처리 예정 일시','Refund Request Next Process At',TS,'Y','','IX (함수 인덱스)',
-   '접수 때 접수 시각으로 채운다. 처리기가 요청을 잡을 때 선점 기한(지금 + 정책값)으로 미뤄, 취소 행을 만들기 전에 멈춘 요청을 다시 찾는다. '
+   '접수 때 접수 시각으로 채운다. 처리기가 요청을 잡을 때 선점 기한(지금 + 정책값 `PAYMENT_POLICY.REFUND_REQUEST_CLAIM_TIMEOUT`)으로 미뤄, 취소 행을 만들기 전에 멈춘 요청을 다시 찾는다. '
    '취소 행이 생긴 뒤의 재시도 일정은 취소 행의 다음 재시도 일시가 맡는다. 보류·완료·실패·일부 실패면 NULL, 요청이면 NOT NULL (CHECK, PYC-142 A, PYC-129 B와 같은 방식).'),
   ('PROCESS_STARTED_AT','환불 최초 처리 시작 일시','Refund First Process Started At',TS,'Y','','',
    '처리기가 처음 잡은 시각. 다시 처리해도 처음 값을 남겨 접수 대기 시간을 잰다. 시작 전이면 NULL (PYC-142 A).'),
@@ -386,10 +386,10 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   ('REQUESTED_AT','취소 요청 일시','Cancellation Requested At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
   ('COMPLETED_AT','취소 완료 일시','Cancellation Completed At',TS,'Y','','',''),
   ('FAILED_AT','취소 실패 일시','Cancellation Failed At',TS,'Y','','',''),
-  ('RETRY_CNT','취소 재시도 횟수','Cancellation Retry Count','INT','N','0','CK (>= 0)','정책값 횟수를 넘으면 예외 수동 처리 (5-9 A).'),
+  ('RETRY_CNT','취소 재시도 횟수','Cancellation Retry Count','INT','N','0','CK (>= 0)','정책값 `PAYMENT_POLICY.CANCEL_RETRY_MAX` 횟수를 넘으면 예외 수동 처리 (5-9 A).'),
   ('NEXT_RETRY_AT','다음 재시도 예정 일시','Next Retry Scheduled At',TS,'Y','','',''),
   ('INQUIRY_CNT','PG 취소 조회 횟수','PG Cancellation Inquiry Count','INT','N','0','CK (>= 0)','응답이 없을 때 같은 취소번호로 PG 취소 내역을 조회한다 (5-9 A).'),
-  ('NEXT_INQUIRY_AT','다음 조회 예정 일시','Next Inquiry Scheduled At',TS,'Y','','','모든 취소 전송(처음 요청, 자동 재시도, 운영자 재전송)은 PG를 부르기 전 커밋하는 트랜잭션에서 지금 + 정책값(응답 대기 한도)으로 채우고, 결과를 반영하면 비운다. PG를 부르기 전에 서버가 멈춘 행도 기한이 지나면 조회 배치가 같은 취소번호로 먼저 조회한다(처리됐으면 완료, 거래 없음이면 같은 번호로 다시 요청, PYC-172 A, 5-9 A).'),
+  ('NEXT_INQUIRY_AT','다음 조회 예정 일시','Next Inquiry Scheduled At',TS,'Y','','','모든 취소 전송(처음 요청, 자동 재시도, 운영자 재전송)은 PG를 부르기 전 커밋하는 트랜잭션에서 지금 + 정책값 `PAYMENT_POLICY.CANCEL_RESPONSE_WAIT`(응답 대기 한도)으로 채우고, 결과를 반영하면 비운다. PG를 부르기 전에 서버가 멈춘 행도 기한이 지나면 조회 배치가 같은 취소번호로 먼저 조회한다(처리됐으면 완료, 거래 없음이면 같은 번호로 다시 요청, PYC-172 A, 5-9 A).'),
   ('LAST_INQUIRY_AT','마지막 조회 일시','Last Inquiry At',TS,'Y','','',''),
   yn('MANUAL_CHECK_REQUIRED_YN','취소 예외 수동 처리 필요 여부','Cancellation Exception Manual Handling Required Flag','N','예외 = 재시도로 끝내지 못했거나 기한 안에 이행하기 어려운 취소·환불 (PYC-59 A). 켜는 경로는 사유 코드의 값 목록 (4-4 A, 5-9 A). 처리가 끝나도 Y로 남긴다 (PYC-20 A).'),
   cd('CANCEL_MANUAL_CHECK_REASON_CD','취소 예외 수동 처리 사유 코드','Cancellation Exception Manual Handling Reason Code','Y','처리 필요가 Y일 때만, 그때 NOT NULL (PYC-20 A). 결제 행과 값 목록이 달라 이름을 나눴다 (코드 그룹 이름 = 컬럼 이름).',30),
@@ -452,8 +452,8 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
  desc='적립금 증감 1건당 1행. 적립 행이 곧 적립 건이고 남은 금액과 유효기한을 가진다. 잔액 컬럼은 두지 않고 남은 금액 합계로 계산한다 (12-5 C). 차감 행은 어느 적립 건에서 뺐는지를 차감 내역 JSON에 담는다 (PYC-94 C).',
  basis='선행 15, 1-2 A, 7-4 A, 12-1 A, 12-3 A, 12-4 A(질문 2), 12-5 C, 주문 1-4 A·6-8 A·OC-26 A, 컬럼 검토 PYC-94 C',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 5년이 지난 건을 나눠서 DELETE. 사용 행은 차감 내역의 건이 모두 지워질 때 함께 지운다 (12-4 A, PYC-94 C) [제안]',
- part='없음 (행별 기한, 12-4 A)', keep='마지막 변동 + 5년 (정책값). 개인정보 없음',
+ delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 `PAYMENT_POLICY.LEDGER_RETENTION` 5년이 지난 건을 나눠서 DELETE. 사용 행은 차감 내역의 건이 모두 지워질 때 함께 지운다 (12-4 A, PYC-94 C) [제안]',
+ part='없음 (행별 기한, 12-4 A)', keep='마지막 변동 + 5년 (정책값 `PAYMENT_POLICY.LEDGER_RETENTION`). 개인정보 없음',
  cols=[
  ('식별', [
   ('POINT_LEDGER_ID','적립금 원장 고유 식별 번호','Point Ledger Unique Identifier',ID,'N','','PK',''),
@@ -507,8 +507,8 @@ table(t='PAY_DEPOSIT_LEDGER', ko='예치금 원장 (입금 행 = 입금 건)', e
  desc='예치금 증감 1건당 1행. 입금 행이 곧 입금 건이고 출처와 남은 금액을 가진다. 출금은 현금성 입금 건에서만, 사용은 카드성부터 차감한다 (12-2 A). 차감 행은 어느 입금 건에서 뺐는지를 차감 내역 JSON에 담는다 (PYC-94 C).',
  basis='선행 15, 1-2 A, 4-4 A, 5-5 A, 5-7 A, 7-4 A, 12-2 A, 12-4 A, 12-5 C, 컬럼 검토 PYC-94 C',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 5년이 지난 건만 나눠서 DELETE (12-4 A)',
- part='없음 (예치금은 유효기한이 없음, 12-4 A)', keep='마지막 변동 + 5년 (정책값). 개인정보 없음',
+ delete='삭제하지 않음 (원장). 남은 금액 0이고 마지막 변동 뒤 정책값 `PAYMENT_POLICY.LEDGER_RETENTION` 5년이 지난 건만 나눠서 DELETE (12-4 A)',
+ part='없음 (예치금은 유효기한이 없음, 12-4 A)', keep='마지막 변동 + 5년 (정책값 `PAYMENT_POLICY.LEDGER_RETENTION`). 개인정보 없음',
  cols=[
  ('식별', [
   ('DEPOSIT_LEDGER_ID','예치금 원장 고유 식별 번호','Deposit Ledger Unique Identifier',ID,'N','','PK',''),
@@ -567,7 +567,7 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('COMPLETED_AT','출금 완료 일시','Withdrawal Completed At',TS,'Y','','',''),
   ('FAILED_AT','출금 최종 실패 일시','Withdrawal Final Failure At',TS,'Y','','','최종 실패로 끝날 때만 (PYC-95 A).'),
   ('FAILURE_REASON_CN','출금 실패 사유','Withdrawal Failure Reason','VARCHAR(167)','Y','','','마지막 실패 사유. 일시 오류로 재시도할 때도 덮어쓴다 [제안].'),
-  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
+  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 `PAYMENT_POLICY.WITHDRAWAL_TRANSFER_RETRY_MAX` 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
   ('TRANSFER_REFERENCE_NO','이체 참조 번호 (정산 도메인)','Transfer Reference Number (Settlement Domain)','VARCHAR(50)','Y','','','출금 내역 대사(7-4 A)에 쓴다.'),
  ]),
  ('출금 계좌', [
@@ -703,7 +703,7 @@ table(t='PAY_CHARGEBACK', ko='차지백 사건', en='Chargeback Case',
    '파기 때 파일을 지운 항목만 경로·원본 파일명을 NULL로 바꾸고 파기 일시를 채운다. 파기 일시가 빈 항목이 재시도 대상 (PYC-98 A). 소명 자료 파일 테이블(PYC-5 A)을 합쳤다.'),
  ]),
  ('담당', [
-  fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','SYS_ADMIN_USER','Y','','PK 이름은 관리자 도메인에서 확정.'),
+  fk('HANDLER_ADMIN_USER_ID','담당 관리자 식별 번호','Handler Administrator Identifier','SYS_ADMIN_USER','Y','','`SYS_ADMIN_USER.ADMIN_USER_ID` (관리자 AD-1 A, PYC-205 A).'),
   ('MEMO_CN','처리 메모','Handling Memo','VARCHAR(1334)','Y','','',''),
  ]),
  ],
@@ -775,7 +775,7 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
 table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary Log',
  desc='우리가 PG API를 부른 1회당 1행. 원문은 두지 않고 외부 로그 도구 추적 값으로 찾아간다 (7-1 C). 결제·취소 ID는 FK 없이 둔다.',
  basis='7-1 C, 7-6 B, 8-4 A, 11-2 A, PYC-3 A, PYC-108 A', pk='복합 PK (`PG_API_LOG_ID` `AUTO_INCREMENT`, `REQUESTED_AT`): MySQL은 파티션 키가 PK에 들어가야 한다 (PYC-153 A, 주문 OC-255 A)', cache='-',
- delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)', part='월 단위 `RANGE COLUMNS` 파티션 (요청 일시 `REQUESTED_AT`). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음). 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (PYC-197 A, 배치 BT-30 A)', keep='기록한 달의 말일부터 12개월 (정책값, 11-2 A, 기산 PYC-197 A)',
+ delete='삭제하지 않음 (로그). 파티션 단위로 제거 (선행 4)', part='월 단위 `RANGE COLUMNS` 파티션 (요청 일시 `REQUESTED_AT`). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음). 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (PYC-197 A, 배치 BT-30 A)', keep='기록한 달의 말일부터 12개월 (정책값 `PAYMENT_POLICY.PG_API_LOG_RETENTION`, 11-2 A, 기산 PYC-197 A)',
  cols=[
  ('식별', [
   ('PG_API_LOG_ID','PG 호출 로그 고유 식별 번호','PG API Log Unique Identifier',ID,'N','','PK',''),
@@ -812,14 +812,14 @@ table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary 
 table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
  desc='PG 웹훅 1건당 1행. 받으면 먼저 저장(커밋)하고 응답한 뒤, 처리기가 PG에 조회해 반영한다 (7-2 A, 3-5 C). 검증 대기, 대상 매칭 대기, 운영 검토, 실패 단계, PG 이벤트 원천 값을 함께 둔다 (PYC-128~PYC-136).',
  basis='3-5 C, 7-2 A, 11-2 A, PYC-106 A, PYC-107 A, 컬럼 검토 PYC-128~PYC-136', pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete='삭제하지 않음 (로그). 매일 배치가 받은 지 12개월(정책값)이 지나고 처리가 끝난 행만 나눠서 DELETE한다. 미처리 행(상태 수신·대상 매칭 대기·조회 실패·운영 검토 필요)은 남기고 알린다 (PYC-152 A, 11-2 A·PYC-130 A의 파티션 제거를 바꿈)', part='없음 (PYC-152 A). 파티션을 두면 중복 방지 UK에 수신 일시가 들어가 모든 기간에서 같은 웹훅을 한 번만 저장하지 못하고, 처리 관리자 FK도 걸 수 없다 (MY-7 A)', keep='12개월 (정책값)',
+ delete='삭제하지 않음 (로그). 매일 배치가 받은 지 12개월(정책값 `PAYMENT_POLICY.WEBHOOK_INBOX_RETENTION`)이 지나고 처리가 끝난 행만 나눠서 DELETE한다. 미처리 행(상태 수신·대상 매칭 대기·조회 실패·운영 검토 필요)은 남기고 알린다 (PYC-152 A, 11-2 A·PYC-130 A의 파티션 제거를 바꿈)', part='없음 (PYC-152 A). 파티션을 두면 중복 방지 UK에 수신 일시가 들어가 모든 기간에서 같은 웹훅을 한 번만 저장하지 못하고, 처리 관리자 FK도 걸 수 없다 (MY-7 A)', keep='12개월 (정책값 `PAYMENT_POLICY.WEBHOOK_INBOX_RETENTION`)',
  cols=[
  ('식별', [
   ('PG_WEBHOOK_INBOX_ID','웹훅 수신 고유 식별 번호','PG Webhook Inbox Unique Identifier',ID,'N','','PK',''),
   pgcd(),
   ('DEDUPLICATION_KEY_VAL','중복 방지 키','Deduplication Key','VARCHAR(200)','N','','UK (함수 인덱스)','PG 이벤트 ID, 없으면 (PG, 종류, 거래번호, 상태, PG 시각)의 해시 (7-2 A). '
    '발급 검증 값으로 검증하는 웹훅은 (그 값 + 웹훅 검증 값 해시)의 SHA-256 해시라, 검증 값이 다른 가짜가 진짜 웹훅의 키를 먼저 차지하지 못한다 (PYC-128 B). 서명 불일치 행도 값을 지우지 않고 남기되, 중복 방지 UK에서는 빠진다 (PYC-106 A). 토스 결제 상태 변경 웹훅(`PAYMENT_STATUS_CHANGED`)은 본문에 이벤트 ID가 없어 해시 키를 쓴다. 헤더 `tosspayments-webhook-transmission-id`는 보낼 때마다 새로 붙으므로 키에 쓰지 않는다 (PYC-176 A).'),
-  ('DEDUPLICATION_KEY_RULE_VER','중복 방지 키 산정 규칙 버전','Deduplication Key Rule Version','VARCHAR(30)','N','','','키를 만든 규칙의 버전 (정책값). 진단용이고 UK에는 넣지 않는다. 규칙을 바꿀 때는 바꾸기 전 키와 같은 이벤트가 같은 키가 되는지 확인한다 (PYC-134 A).'),
+  ('DEDUPLICATION_KEY_RULE_VER','중복 방지 키 산정 규칙 버전','Deduplication Key Rule Version','VARCHAR(30)','N','','','키를 만든 규칙의 버전 (정책값 `PAYMENT_POLICY.WEBHOOK_DEDUP_RULE_VER`). 진단용이고 UK에는 넣지 않는다. 규칙을 바꿀 때는 바꾸기 전 키와 같은 이벤트가 같은 키가 되는지 확인한다 (PYC-134 A).'),
   ('WEBHOOK_EVENT_TYPE_VAL','웹훅 이벤트 종류 (PG 원래 값)','Webhook Event Type (Raw)','VARCHAR(50)','N','','',''),
   ('RECEIVED_AT','수신 일시','Received At',TS,'N','CURRENT_TIMESTAMP(6)','IX','12개월 삭제 배치의 기준 (PYC-152 A).'),
   ('RECEIVED_PG_MID_VAL','수신 PG 상점 아이디 (MID)','Received PG Merchant Identifier (MID)','VARCHAR(50)','Y','','','우리 수신 설정(수신 주소)이나 본문에서 정한 MID. 알 수 없으면 NULL. 이벤트 ID가 MID별 값이면 UK에 넣을지 [확인 필요: 계약 PG] (PYC-134 A).'),
@@ -828,9 +828,9 @@ table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
   cd('WEBHOOK_PROCESSING_STATUS_CD','웹훅 처리 상태 코드','Webhook Processing Status Code'),
   cd('WEBHOOK_PROCESSING_REASON_CD','웹훅 처리 판정 사유 코드','Webhook Processing Reason Code','Y','상태가 무시·대상 매칭 대기·운영 검토 필요일 때 채우고, 다른 상태로 바뀌면 비운다 (PYC-130 A).',30),
   ('PROCESSED_AT','처리 일시','Processed At',TS,'Y','','',''),
-  ('RETRY_CNT','처리 재시도 횟수','Processing Retry Count','INT','N','0','CK (>= 0)','조회·반영이 실패할 때마다 1 늘린다. 정책값 한도를 넘으면 운영 검토 필요(사유 재시도 한도 초과)로 넘긴다 (PYC-130 A).'),
-  ('NEXT_RETRY_AT','다음 처리 예정 일시','Next Processing Scheduled At',TS,'Y','','','첫 처리도 포함한다: 수신할 때 수신 일시로 채우고, 조회 실패·대상 매칭 대기면 정책값 간격 뒤로 미루며, 적용·무시·서명 불일치·운영 검토 필요로 끝나면 비운다 (PYC-107 A). '
-   '처리기가 잡을 때 지금 + 처리 제한 시간(정책값)으로 바꿔 선점 기한으로 쓴다. 처리기가 멈추면 그 시각 뒤 처리 대상 인덱스에 다시 나타난다 (PYC-129 B).'),
+  ('RETRY_CNT','처리 재시도 횟수','Processing Retry Count','INT','N','0','CK (>= 0)','조회·반영이 실패할 때마다 1 늘린다. 정책값 `PAYMENT_POLICY.WEBHOOK_RETRY_MAX` 한도를 넘으면 운영 검토 필요(사유 재시도 한도 초과)로 넘긴다 (PYC-130 A).'),
+  ('NEXT_RETRY_AT','다음 처리 예정 일시','Next Processing Scheduled At',TS,'Y','','','첫 처리도 포함한다: 수신할 때 수신 일시로 채우고, 조회 실패·대상 매칭 대기면 정책값 `PAYMENT_POLICY.WEBHOOK_RETRY_INTERVAL` 간격 뒤로 미루며, 적용·무시·서명 불일치·운영 검토 필요로 끝나면 비운다 (PYC-107 A). '
+   '처리기가 잡을 때 지금 + 처리 제한 시간(정책값 `PAYMENT_POLICY.WEBHOOK_PROCESS_TIMEOUT`)으로 바꿔 선점 기한으로 쓴다. 처리기가 멈추면 그 시각 뒤 처리 대상 인덱스에 다시 나타난다 (PYC-129 B).'),
   ('LAST_ATTEMPT_AT','마지막 처리 시작 일시','Last Processing Attempt Started At',TS,'Y','','','처리기가 조건부 UPDATE로 행을 잡을 때마다 지금으로 바꾼다. 반영 트랜잭션은 이 값이 자기가 잡은 시각과 같을 때만 수신함을 고쳐, 다른 처리기가 인수한 뒤의 늦은 반영을 버린다 (PYC-129 B).'),
  ]),
  ('검증', [
@@ -886,7 +886,7 @@ table(t='PAY_PG_WEBHOOK_INBOX', ko='PG 웹훅 수신함', en='PG Webhook Inbox',
 table(t='PAY_RECONCILIATION_RUN', ko='대사 실행', en='Reconciliation Run',
  desc='대상(PG / 적립금 / 예치금) × 업체 × 거래일 × 차수당 1행. 배치 실행 이력(`BAT`)과 별개의 업무 기록이다 (7-3 B, 7-4 A).',
  basis='1-6 A, 7-3 B, 7-4 A, 11-2 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete='실행 일자 + 5년(정책값) 뒤 불일치 행과 함께 나눠서 DELETE (11-2 A)', part='없음', keep='5년',
+ delete='실행 일자 + 5년(정책값 `PAYMENT_POLICY.RECON_RETENTION`) 뒤 불일치 행과 함께 나눠서 DELETE (11-2 A)', part='없음', keep='5년',
  cols=[
  ('식별', [
   ('RECONCILIATION_RUN_ID','대사 실행 고유 식별 번호','Reconciliation Run Unique Identifier',ID,'N','','PK',''),
@@ -1012,7 +1012,7 @@ table(t='PAY_PG_INCIDENT', ko='PG 장애 기록', en='PG Incident Record',
 table(t='PAY_PG_METRIC_5MIN', ko='PG 성능 5분 집계', en='PG Performance 5-Minute Metric',
  desc='PG × 수단 × API 종류 × 5분당 1행. DB 배치(MySQL Event Scheduler 저장 프로시저)가 호출 로그에서 집계한다 (MY-12 A). 로그보다 오래 남겨 장기 비교에 쓴다 (7-6 B).',
  basis='7-6 B, 7-5 A, 선행 11', pk='복합 PK (`PG_CD`, `PAYMENT_METHOD_SCOPE_CD`, `PG_API_TYPE_CD`, `AGGREGATION_START_AT`)', cache='-',
- delete='삭제하지 않음 (집계). 파티션 단위로 제거', part='월 단위 `RANGE COLUMNS` 파티션 (집계 시작 일시 `AGGREGATION_START_AT`, PK에 이미 있음). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음). 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (PYC-197 A, 배치 BT-30 A)', keep='집계한 달의 말일부터 3년 (정책값, 기산 PYC-197 A)',
+ delete='삭제하지 않음 (집계). 파티션 단위로 제거', part='월 단위 `RANGE COLUMNS` 파티션 (집계 시작 일시 `AGGREGATION_START_AT`, PK에 이미 있음). Event Scheduler 저장 프로시저가 매월 1일 3개월 뒤 파티션을 더하고 보관 기간이 지난 파티션을 지우며, 끝에 `MAXVALUE` 안전 파티션을 둔다 (PYC-153 A, 주문 OC-255 A·회원 C-237 A와 같음). 보관 기간은 기록한 달의 말일부터 세고, 매월 1일 작업이 (파티션 달 말일 + 보관 기간) < 오늘인 파티션을 지운다 (PYC-197 A, 배치 BT-30 A)', keep='집계한 달의 말일부터 3년 (정책값 `PAYMENT_POLICY.PG_PERF_AGG_RETENTION`, 기산 PYC-197 A)',
  cols=[
  ('식별', [
   pgcd(),
@@ -1078,7 +1078,7 @@ CODES = {
    ('DUPLICATE_PAYMENT','이미 결제된 주문','Duplicate Payment','승인 전 검사에서 같은 주문의 진행 결제가 이미 있음 (2-2 C) · `ATTR1` FAILED · `ATTR2` MERCHANT_RULE'),
    ('DEPOSIT_DEADLINE_PASSED','입금 기한 경과','Deposit Deadline Passed','가상계좌 입금 기한이 지나 PG 조회로 입금이 없음을 확인 (4-2 A) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
    ('APPROVAL_TIME_LIMIT_PASSED','승인 제한 시간 경과','Approval Time Limit Passed','인증 뒤 PG 승인 제한 시간이 지나 PG를 부르지 않고 만료 (PYC-17 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
-   ('ADDITIONAL_PAYMENT_TIMEOUT','추가 결제 미완료 만료','Additional Payment Timeout','생성 + 정책값 시간이 지난 추가 결제 행 (PYC-17 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
+   ('ADDITIONAL_PAYMENT_TIMEOUT','추가 결제 미완료 만료','Additional Payment Timeout','생성 + 정책값 `PAYMENT_POLICY.ADDITIONAL_PAYMENT_TIMEOUT` 시간이 지난 추가 결제 행 (PYC-17 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
    ('ORDER_EXPIRED','주문 만료','Order Expired','주문이 만료(기한 경과, 새 주문으로 대체)되어 결제 행도 함께 만료. 승인 요청 일시가 있는 인증 완료 행이 있는 주문은 만료 배치가 건너뜀 (2-1 A, PYC-26 A, PYC-102 B) · `ATTR1` EXPIRED · `ATTR2` DEADLINE'),
    ('REPLACED_BY_NEW_ATTEMPT','새 시도로 대체','Replaced by New Attempt','같은 주문에 새 결제 행을 만들 때 준비·인증 완료 행을 만료(승인 요청 일시가 있는 인증 완료 행이 있으면 새 시도를 거절, PYC-102 B). 입금 대기는 PG 발급 취소가 성공한 뒤 (가상계좌 은행 변경 포함, 4-1 A, PYC-34 A, PYC-35 A) · `ATTR1` EXPIRED · `ATTR2` REPLACEMENT'),
    ('ADDITIONAL_PAYMENT_CAUSE_WITHDRAWN','추가 결제 원인 철회','Additional Payment Cause Withdrawn','클레임 철회나 주문 변경 취소로 추가 결제가 필요 없어져 준비·인증 완료 행을 바로 만료 (5-10 A, PYC-38 A) · `ATTR1` EXPIRED · `ATTR2` REPLACEMENT'),
@@ -1091,7 +1091,7 @@ CODES = {
    ('STATUS_MISMATCH','PG 상태 불일치','PG Status Mismatch','`PG_PAYMENT_STATUS_VAL`과 우리 상태가 어긋남. 운영자는 PG에 다시 조회해 반영하거나 취소를 들여온다 (PYC-16 A) · `ATTR2` STATUS_UNCERTAIN'),
    ('PG_CODE_UNMAPPED','PG 코드 대응 없음','PG Code Unmapped','PG 결제 상태나 실패 코드가 PG 코드 대응 테이블에 없어 처리하지 못함. 운영자는 대응을 더한 뒤 같은 코드로 걸린 행을 다시 처리한다 (PYC-2 B, PYC-55 A) · `ATTR2` STATUS_UNCERTAIN'),
    ('PG_CONSOLE_CANCEL_CHECK_FAILED','PG 관리자 화면 취소 들여오기 CHECK 위반','PG Console Cancel Import Check Failed','대사가 찾은 PG 관리자 화면 취소를 취소 행으로 들여오다 CHECK에 걸림(잔액 초과 등). 운영자는 금액을 맞춰 들여오거나 PG 쪽을 바로잡는다 (5-7 A) · `ATTR2` EXTERNAL_SYNC'),
-   ('ESCROW_REGISTRATION_FAILED','에스크로 배송 등록 실패','Escrow Delivery Registration Failed','결제대금예치 배송 등록 재시도가 정책값 횟수를 넘음. 등록하지 않으면 구매 확정과 정산이 막힌다. 운영자는 송장을 확인해 PG에 직접 등록한다 (6-9 A, PYC-53 A) · `ATTR2` EXTERNAL_SYNC'),
+   ('ESCROW_REGISTRATION_FAILED','에스크로 배송 등록 실패','Escrow Delivery Registration Failed','결제대금예치 배송 등록 재시도가 정책값 `PAYMENT_POLICY.ESCROW_REGISTRATION_RETRY_MAX` 횟수를 넘음. 등록하지 않으면 구매 확정과 정산이 막힌다. 운영자는 송장을 확인해 PG에 직접 등록한다 (6-9 A, PYC-53 A) · `ATTR2` EXTERNAL_SYNC'),
    ('CUSTOMER_INQUIRY','고객 문의','Customer Inquiry','고객센터 문의(예: 돈은 빠졌는데 주문이 안 됨)로 운영자가 결제 행을 확인·수동 확정함 (PYC-48 A, PYC-54 A) · `ATTR2` INQUIRY_OTHER'),
    ('OTHER','기타','Other','다른 값에 맞지 않음. 내용은 수동 확정 사유나 관리자 작업 로그에 남긴다. 늘면 새 값으로 올린다 (PYC-43 A와 같은 기준) · `ATTR2` INQUIRY_OTHER')),
  'CANCEL_MANUAL_CHECK_REASON_CD': vals(('RETRY_LIMIT_EXCEEDED','재시도 한도 초과','Retry Limit Exceeded','5-9 A'),('REFUND_DUE_APPROACHING','환급 기한 임박','Refund Due Approaching','환불 계좌를 받지 못함 (4-4 A)'),('OTHER','기타','Other','')),
@@ -1179,7 +1179,7 @@ CODES = {
    ('WAITING_MATCH','대상 매칭 대기','Waiting for Match','검증·매칭에 필요한 결제 정보가 아직 없음. 다음 처리 예정 일시가 있다 (PYC-130 A)'),('NEEDS_REVIEW','운영 검토 필요','Needs Review','자동 재시도 없음. 관리자가 재처리를 지시하거나 종결한다 (PYC-130 A)')),
  'WEBHOOK_PROCESSING_REASON_CD': vals(('ALREADY_APPLIED','이미 반영','Already Applied','조회 결과가 이미 반영됨 (대사·다른 웹훅이 먼저)'),('UNSUPPORTED_EVENT','미지원 이벤트','Unsupported Event','처리하지 않는 이벤트 종류'),
    ('TARGET_NOT_FOUND','대상 미발견','Target Not Found','결제나 검증 값 해시를 아직 찾지 못함'),('TARGET_MISMATCH','대상 불일치','Target Mismatch','결제번호와 PG 거래번호가 서로 다른 결제를 가리킴'),
-   ('RETRY_EXHAUSTED','재시도 한도 초과','Retry Exhausted','정책값 한도'),('DUPLICATE','중복','Duplicate','키는 다르지만 같은 PG 이벤트 ID의 행이 이미 적용됨 (예: 키 규칙 버전이 바뀐 전후)')),
+   ('RETRY_EXHAUSTED','재시도 한도 초과','Retry Exhausted','정책값 `PAYMENT_POLICY.WEBHOOK_RETRY_MAX` 한도'),('DUPLICATE','중복','Duplicate','키는 다르지만 같은 PG 이벤트 ID의 행이 이미 적용됨 (예: 키 규칙 버전이 바뀐 전후)')),
  'WEBHOOK_VERIFICATION_METHOD_CD': vals(('HEADER_SIGNATURE','헤더 서명','Header Signature','받을 때 검증'),('ISSUED_SECRET_VALUE','발급 검증 값','Issued Secret Value','가상계좌 입금. 처리 때 결제 수단 상세의 해시와 비교 (PYC-7 A, PYC-128 B)'),('NONE','검증 값 없음','None','PG 조회로만 확인 (3-5 C)')),
  'LAST_FAILURE_STAGE_CD': vals(('VERIFY','검증','Verify',''),('MATCH','매칭','Match',''),('INQUIRY','PG 조회','PG Inquiry',''),('APPLY','결제 반영','Apply','')),
  'SIGNATURE_VERIFICATION_RESULT_CD': vals(('VALID','일치','Valid',''),('INVALID','불일치','Invalid',''),('NOT_APPLICABLE','해당 없음','Not Applicable','검증 방식이 검증 값 없음 (PYC-134 A)'),('PENDING','검증 대기','Pending','발급 검증 값 방식에서 아직 비교하지 않음 (PYC-128 B)')),

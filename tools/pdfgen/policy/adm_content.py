@@ -105,7 +105,7 @@ P = [
 HANDOFF = [
  ('시스템', '접속기록 `SYS_PII_ACCESS_LOG`(3년, SY-11 A·AD-23 A)에 관리자 로그인 성공·실패, 로그아웃, 2차 인증 성공·실패 업무 유형과 실패 사유·시도한 로그인 ID 컬럼, 인증번호 `SYS_VERIFICATION_CODE` 목적 "관리자 로그인" (AD-16 A, AD-18 A) · 관리자 작업 로그 작업 유형에 접근 권한 정기 점검 완료 `PERMISSION_REVIEW` (AD-25 A, SY-34 A와 같은 방식). [반영] 시스템 SY-9 A·SY-11 A(접속 기록 관리자 로그인 업무 유형·실패 사유·시도한 로그인 아이디, 3년), SY-16 A(인증번호 목적 `ADMIN_LOGIN`), SY-41 A(`PERMISSION_REVIEW`)'),
  ('회원', '개인정보 보유 사유 그룹 `PII_RETENTION_REASON`(1007)에 관리자 값 `ADMIN_RETIRED`를 더한 것과 그룹 설명에 `SYS_ADMIN_USER` 컬럼 (AD-7 A, 회원을 다시 열 때)'),
- ('6개 도메인과 WMS', '관리자 FK 설명의 "PK 이름은 관리자 도메인에서 확정"을 `SYS_ADMIN_USER.ADMIN_USER_ID`로 고침. FK 컬럼 이름은 그대로 (AD-1 A, AD-21 A, 각 도메인을 다시 열 때)'),
+ ('6개 도메인과 WMS', '관리자 FK 설명의 "PK 이름은 관리자 도메인에서 확정"을 `SYS_ADMIN_USER.ADMIN_USER_ID`로 고침. FK 컬럼 이름은 그대로 (AD-1 A, AD-21 A, 각 도메인을 다시 열 때). [반영] 2026-12-07 회원 C-273 A, 상품 PC-324 A, 주문 OC-346 A, 결제 PYC-205 A, 재고 IC-513 A, 배송 DC-196 A(재고 17개·배송 5개 값 참조를 FK로 바꿈), 창고 상수(WC-13 반영 칸)'),
  ('배치', '장기 미사용 잠금, 관리자-역할·범위 1년 삭제, 세션 90일 삭제, 권한 변경 이력 3년 삭제, 퇴사자 연락처 파기(퇴사 다음 날) 일 배치 (AD-6 A, AD-7 A, AD-11 A, AD-15 A, AD-20 A, AD-27 A)'),
 ]
 OPEN = [

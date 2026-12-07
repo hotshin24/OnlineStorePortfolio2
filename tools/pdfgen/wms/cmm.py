@@ -1,3 +1,5 @@
+import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
+ATTR_FMT = {'LOCATION_USAGE_CD': [(1, 'CODE', 'RECONCILIATION_BUCKET')]}  # 2026-12-07 WC-13 A: 재고 대사 버킷 그룹 값 (WC-8 A). 소유 칸은 도메인 통합 뒤 SCM (DG-7 C)
 # 창고(WMS) 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_wms.json을 만든다 (2026-12-05 WMS 창고·로케이션 마스터, WC-1~WC-12).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_wms.json을 쓴다. wms/render.py가 같은 폴더의 code_ids_wms.json을 읽는다.
@@ -111,7 +113,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 창고 도메인 코드 (제안)</h1>'
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
 body += '<h2 class="g t">1. 창고 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
-body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고 도메인 코드(마지막 그룹 {MG}, 마지막 값 {MC}, 재고 블록 값 자리는 102280까지)를 넣은 뒤, 창고 도메인 마이그레이션이 새 캐시 블록(20 단위)에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
@@ -119,8 +121,8 @@ body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
 for gc, col, ko, en, cols, ck, ph, vals in G:
     cf = ' class="cf"' if col in GROUP_NAME else ''
-    body += (f'<tr{cf}><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">WMS</td><td class="n">{ck}</td><td class="n">{ph}</td>'
-             f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
+    body += (f'<tr{cf}><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">SCM</td><td class="n">{ck}</td><td class="n">{ph}</td>'
+             f'<td>{il(cols + (" · " + _fmt(ATTR_FMT[col]) if col in ATTR_FMT else ""))}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'
 def vtable(gid, gc, ko, ck, col, rows):

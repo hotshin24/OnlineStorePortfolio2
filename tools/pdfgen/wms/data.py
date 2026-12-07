@@ -5,7 +5,7 @@
 ID = 'BIGINT'
 YN = 'CHAR(1)'
 TS = 'DATETIME(6)'
-ADM = '`SYS_ADMIN_USER` (후보, 관리자 도메인에서 확정)'
+ADM = '`SYS_ADMIN_USER`'  # PK `ADMIN_USER_ID` (관리자 AD-1 A, 질문 1 A 2026-12-07, WC-13 반영 칸)
 
 def yn(p, ko, en, d, desc):
     return (p, ko, en, YN, 'N', f"'{d}'", 'CK (Y/N)', desc)

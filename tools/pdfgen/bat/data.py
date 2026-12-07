@@ -314,6 +314,9 @@ JOBS = [
  ('PRM_BUDGET_AGGREGATE', '할인 정책 예산 사용 금액 집계·초과 정책 사용 중지 (주기는 정책값 `BUDGET_AGGREGATION_INTERVAL`)', 'PRM', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '프로모션 PM-36 B, 알림 NT-42 A, BT-42 A'),
  ('PRM_DAILY_CHECK', '프로모션 매일 검증 (발급 누계, 대상 칸별 유형, 예약·사용 주문)', 'PRM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-12 A, PM-16 A, PM-34 A, BT-42 A'),
  ('PRM_RETENTION_PURGE', '프로모션 보관 정리 (미사용 쿠폰 1년, 끝난 정책 마스터 1년)', 'PRM', _M, '매일 04:40', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-40 A, PM-47 A, PM-48 A, BT-42 A'),
+ # 구현 5단계에서 더한 결제 작업 2개 (BT-44 A, 2026-12-07, 1차): 1차 행만 세는 시드에서 43·44번이 되도록 끝에 둔다. 근거 문구는 구현 시드(V12)와 같게 둔다
+ ('PAY_APPROVAL_INQUIRY', '결과 불명 승인 조회', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 3-6 A, 3-7 A, 구현 IM-74 A'),
+ ('PAY_WEBHOOK_PROCESS', 'PG 웹훅 처리', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 7-2 A, 3-5 C, PYC-107 A, 구현 IM-74 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE']  # BT-25 A, BT-32 A, BT-40 A

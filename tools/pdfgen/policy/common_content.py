@@ -120,13 +120,13 @@ P = [
 HANDOFF = [
  ('회원', '정책 그룹 `MEMBER_POLICY`에서 결제 실패 3개(`PAYMENT_FAIL_WINDOW`, `PAYMENT_FAIL_LIMIT`, `PAYMENT_RESTRICTION_PERIOD`)를 지움(결제 `PAYMENT_POLICY`로 옮김, CM-28 B). 리프레시 토큰 동시 재발급 허용 10초의 단위를 `SECOND`로(CM-30 A). 공유 그룹 소유를 `SYS`으로: `MOBILE_CARRIER`(1024, 결제), `DELIVERY_PLACE`(1059, 주문·배송), `ENTRANCE_ACCESS_METHOD`(1062, 주문) (CM-3 B). 시군구 그룹 `ATTR1` 형식 `CODE`·참조 `SIDO`(CM-6 A, CM-8 A), 연령대 등 ATTR 쓰는 그룹의 형식 정의(CM-8 A). '
          '`MEMBER_POLICY`의 `ATTR2` 글자 단위("일 전" 등)를 `POLICY_UNIT` 코드로, `ATTR3` 형식·`ATTR4`·`ATTR5` 범위, CHECK에 같은 숫자가 든 정책의 `ADMIN_VALUE_EDIT_YN = N`(C-148 B 휴면 사전 안내 30일 등) (CM-17 A, CM-19 A). '
-         '회원 공통코드 PDF 앞쪽 테이블 장을 공통 정의서 안내로 바꿈(R-A A). 정렬 10 단위(CM-5 B), 그룹 행의 CHECK 적용 칸을 사용 컬럼 단위로(CM-14 A), 차수별 시드(CM-24 B)'),
- ('상품', '공유 그룹 소유를 `SYS`으로: `TAXATION_TYPE`(1088, 주문), `WITHDRAWAL_RESTRICTION`(1090, 주문), `BOX_SIZE`(1092, 배송), `STYLE_COMPOSITION_TYPE`(1141, 재고), `PREORDER_SUSPEND_REASON`(1142, 재고) (CM-3 B). 정렬 10 단위, CHECK 적용 칸, 차수별 시드 (CM-5 B, CM-14 A, CM-24 B)'),
- ('주문', '정의서·정책명세의 "정책값"을 공통 `ORDER_POLICY` 키로 가리킴(결제 수단별 결제 기한은 `PAYMENT_DUE_{수단}`, CM-27 A). 공유 그룹 소유를 `SYS`으로: `HOLD_RELEASE_REASON`(1324, 배송), `REMOTE_AREA`(1327, 배송) (CM-3 B). 상태 변경 사유 업무 발생 일시 출처 ATTR(OC-284 C)의 형식 정의(CM-8 A). 주문은 공통코드 PDF가 없어 정의서 값 행만 해당. 정렬 10 단위, CHECK 적용 칸, 차수별 시드'),
- ('결제', '정의서·정책명세의 "정책값"을 공통 `PAYMENT_POLICY` 키로 가리킴, 반복 실패 제한은 회원에서 옮긴 3개(CM-28 B). 정렬 10 단위, CHECK 적용 칸, 차수별 시드 (CM-5 B, CM-14 A, CM-24 B). 결제가 재사용하는 회원·배송 그룹은 이미 `CMM` 소유'),
- ('배송', '`POLICY` 목록의 정책값을 공통 `DELIVERY_POLICY` 키로 가리킴(도착 보장 조건·도서산간 추가 배송비·원인별 목표 영업일·택배사 상태 대응은 코드 그룹 추가 속성 그대로, CM-29 A). 공유 그룹 소유를 `SYS`으로: `DELIVERY_SERVICE_TYPE`(1245, 주문) (CM-3 B). 정렬 10 단위, CHECK 적용 칸, 차수별 시드'),
- ('재고', '`POLICY` 목록의 "감시 기준(예외 유형 `ATTR`)"을 공통 `STOCK_POLICY`의 3개 키로 고침(CM-29 A), 나머지 정책값도 `STOCK_POLICY` 키로 가리킴. 원장 사유 `ATTR1`·`ATTR2`(가마감 입력 가능 Y/N) 등 ATTR 쓰는 그룹의 형식 정의(CM-8 A). 정렬 10 단위, CHECK 적용 칸, 차수별 시드'),
- ('WMS', '로케이션 용도 `ATTR1`(재고 수량 구분) 형식 정의(CM-8 A). 정렬 10 단위, CHECK 적용 칸, 차수별 시드'),
+         '회원 공통코드 PDF 앞쪽 테이블 장을 공통 정의서 안내로 바꿈(R-A A). 정렬 10 단위(CM-5 B), 그룹 행의 CHECK 적용 칸을 사용 컬럼 단위로(CM-14 A), 차수별 시드(CM-24 B). [반영] 회원 C-275 A·C-276 A(2026-12-07, 결제 실패 3개 번호는 빈 자리). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
+ ('상품', '공유 그룹 소유를 `SYS`으로: `TAXATION_TYPE`(1088, 주문), `WITHDRAWAL_RESTRICTION`(1090, 주문), `BOX_SIZE`(1092, 배송), `STYLE_COMPOSITION_TYPE`(1141, 재고), `PREORDER_SUSPEND_REASON`(1142, 재고) (CM-3 B). 정렬 10 단위, CHECK 적용 칸, 차수별 시드 (CM-5 B, CM-14 A, CM-24 B). [반영] 상품 PC-327 A(2026-12-07). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
+ ('주문', '정의서·정책명세의 "정책값"을 공통 `ORDER_POLICY` 키로 가리킴(결제 수단별 결제 기한은 `PAYMENT_DUE_{수단}`, CM-27 A). 공유 그룹 소유를 `SYS`으로: `HOLD_RELEASE_REASON`(1324, 배송), `REMOTE_AREA`(1327, 배송) (CM-3 B). 상태 변경 사유 업무 발생 일시 출처 ATTR(OC-284 C)의 형식 정의(CM-8 A). 주문은 공통코드 PDF가 없어 정의서 값 행만 해당. 정렬 10 단위, CHECK 적용 칸, 차수별 시드. [반영] 주문 OC-349 A·OC-350 A(2026-12-07, 주문 상태 변경 사유 ATTR 형식은 시드 때). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
+ ('결제', '정의서·정책명세의 "정책값"을 공통 `PAYMENT_POLICY` 키로 가리킴, 반복 실패 제한은 회원에서 옮긴 3개(CM-28 B). 정렬 10 단위, CHECK 적용 칸, 차수별 시드 (CM-5 B, CM-14 A, CM-24 B). 결제가 재사용하는 회원·배송 그룹은 이미 `CMM` 소유. [반영] 결제 PYC-207 A(2026-12-07). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
+ ('배송', '`POLICY` 목록의 정책값을 공통 `DELIVERY_POLICY` 키로 가리킴(도착 보장 조건·도서산간 추가 배송비·원인별 목표 영업일·택배사 상태 대응은 코드 그룹 추가 속성 그대로, CM-29 A). 공유 그룹 소유를 `SYS`으로: `DELIVERY_SERVICE_TYPE`(1245, 주문) (CM-3 B). 정렬 10 단위, CHECK 적용 칸, 차수별 시드. [반영] 배송 DC-199 A·DC-200 A(2026-12-07). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
+ ('재고', '`POLICY` 목록의 "감시 기준(예외 유형 `ATTR`)"을 공통 `STOCK_POLICY`의 3개 키로 고침(CM-29 A), 나머지 정책값도 `STOCK_POLICY` 키로 가리킴. 원장 사유 `ATTR1`·`ATTR2`(가마감 입력 가능 Y/N) 등 ATTR 쓰는 그룹의 형식 정의(CM-8 A). 정렬 10 단위, CHECK 적용 칸, 차수별 시드. [반영] 재고 IC-515 A·IC-516 A(2026-12-07). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
+ ('WMS', '로케이션 용도 `ATTR1`(재고 수량 구분) 형식 정의(CM-8 A). 정렬 10 단위, CHECK 적용 칸, 차수별 시드. [반영] 창고 WC-13 A(2026-12-07, 소유 칸 SCM). 정렬 10 단위·CHECK 적용 칸·차수별 시드는 시드 생성기가 일괄 계산'),
  ('시스템', '데이터 변경 로그 `SYS_DATA_CHANGE_LOG`가 공통코드 변경 전·후 값(정책값 포함)을 담는지 (CM-16 A, CM-20 A)'),
  ('배치', '공통코드 매일 검증(그룹에 없는 값, CHECK 값 목록 대조, 추가 속성 형식) 실행 단위 (CM-12 A, CM-14 A, CM-8 A)'),
 ]

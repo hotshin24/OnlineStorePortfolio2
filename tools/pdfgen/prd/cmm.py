@@ -1,3 +1,4 @@
+import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
 # 상품 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_prd.json을 만든다.
 # 사용: python3 cmm.py <출력.html> <회원 code_ids.json>
 import sys, os, re, html, json
@@ -155,14 +156,14 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
 # 1. 그룹
 body += '<h2 class="g t">1. 상품 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
-body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
+body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원 도메인 코드(그룹 1001~{MG}, 값 100001~{MC})를 넣은 뒤, 상품 도메인 마이그레이션(V4 가정)이 DB 재시작 뒤 새 캐시 블록(CACHE 20)에서 번호를 받는다고 가정했다.<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}, <code>CODE_ID</code> {C0}~{LC}.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:16%"><col style="width:18%"><col style="width:6%"><col style="width:6%"><col style="width:11%"><col style="width:25%"><col style="width:4%"><col style="width:3%"><col style="width:6%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + th('ATTR1~5_NM','추가 속성 의미') + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
 for gc, ko, en, cols, ck, attrs, vals in G:
-    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{next((f[4] for f in FILE_CODES.values() if f[0] == gc), None) or ("MBR" if all(u.startswith("`MBR_") for u in cols.split(", ")) else "PRD")}</td><td class="n">{ck}</td>'
+    body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{next((f[4] for f in FILE_CODES.values() if f[0] == gc), None) or ("SYS" if gc in SHARED_SYS else "MBR" if all(u.startswith("`MBR_") for u in cols.split(", ")) else "PRD")}</td><td class="n">{ck}</td>'
              f'<td>{"<br>".join(f"ATTR{i+1}_NM: {il(x)}" for i, x in enumerate(attrs))}</td><td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 # 2. 재사용

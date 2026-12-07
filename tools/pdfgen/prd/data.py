@@ -20,7 +20,7 @@ def use_yn(ko):
 def sort_sn(ko, en):
     return ('SORT_SN', f'{ko} 표시 정렬 순서', f'{en} Display Sort Order', 'INT', 'N', '1', 'CK (>= 1)', '')
 
-ADM = '`SYS_ADMIN_USER` (후보, 관리자 도메인에서 확정)'
+ADM = '`SYS_ADMIN_USER`'  # PK `ADMIN_USER_ID` (관리자 AD-1 A). 이름 후보 표시는 관리자 CONFIRM에만 (PC-324 A, 2026-12-07)
 
 T = []
 
@@ -1286,7 +1286,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
   ('CHANGED_ITEM_KEYS_JSON','변경된 표시 항목 키 목록','Changed Display Item Keys JSON','JSON','Y','','','직전 버전과 다른 항목 키 배열. 예: `["소재.겉감", "실측.L.TOTAL_LENGTH"]`. 게시 때 앞뒤 JSON을 비교해 한 번 계산한다. 최초 게시나 비교할 직전 버전이 없으면 NULL (PC-199 A).'),
   ('CONTENT_AUTHOR_ADMIN_ID','수정안 작성 관리자 식별 번호','Content Author Administrator Identifier',ID,'Y','',f'FK → {ADM}','수정안(`PRD_STYLE.PENDING_REVISION_JSON`)이나 최초 등록 내용을 쓴 관리자. 원천 값 변경·출고 예정일 자동 반영이면 NULL. 사유별 필수 여부는 애플리케이션 검사 (PC-201 A).'),
   ('APPROVED_BY_ADMIN_ID','검수 승인 관리자 식별 번호','Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','판매 등록·수정 검수를 승인한 관리자. 게시자는 시스템 컬럼 `CREATED_BY_*`가 남긴다 (PC-201 A).'),
-  ('APPROVAL_STATUS_HIST_ID','근거 검수 상태 이력 식별 번호','Basis Approval Status History Identifier',ID,'Y','','','이 버전을 승인한 `SYS_STATUS_HIST` 행. 검수 요청·반려·승인은 시스템 상태 이력에만 남기고(M-5 C) `SYS`는 설계 전이라 FK 없이 값만 둔다 (PC-201 A).'),
+  ('APPROVAL_STATUS_HIST_ID','근거 검수 상태 이력 식별 번호','Basis Approval Status History Identifier',ID,'Y','','FK → `SYS_STATUS_HIST`','이 버전을 승인한 상태 이력 행. 검수 요청·반려·승인은 시스템 상태 이력에만 남긴다(M-5 C). 상태 이력은 파티션 없이 이 FK를 받는다 (PC-201 A, 시스템 SY-3 A, PC-325 A).'),
   ('RESTORED_FROM_DISPLAY_CONTENT_HIST_ID','되살린 원래 버전 식별 번호','Restored From Display Content History Identifier',ID,'Y','','',
    '이전 내용을 다시 게시한 버전이면 그 원래 행. 원래 행이 보존 기간 뒤 지워질 수 있어 FK 없이 값만 둔다. 변경 사유 `RESTORED_VERSION` ⇔ NOT NULL (CHECK, PC-201 A).'),
  ]),
@@ -1317,7 +1317,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
       'IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력과 시각 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_SKU_ID` (FK, PC-142 A)',
       'IX `IX_PRD_DISPLAY_CONTENT_HIST_RETAIN_UNTIL_AT` (매일 삭제 배치, PC-204 A. 종료 일시 인덱스를 바꿈)',
       'IX `IX_PRD_DISPLAY_CONTENT_HIST_REPLACED_BY_DISPLAY_CONTENT_HIST_ID` (FK, PC-200 A)',
-      'IX `IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_ID`, `IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID` (FK, PC-201 A)'],
+      'IX `IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_ID`, `IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID` (FK, PC-201 A)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID` (FK → `SYS_STATUS_HIST`, PC-325 A)'],
  check=['`SKU_ID` NOT NULL이면 `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'` AND `STYLE_COLOR_ID` NOT NULL (PC-142 A)',
         '`DISPLAY_CONTENT_TYPE_CD IN (\'ITEM_NOTICE\', \'DETAIL_TEXT\', \'WITHDRAWAL_NOTICE\', \'FUNCTIONAL_CLAIM\', \'SIZE_GUIDE\')`이면 `STYLE_COLOR_ID` IS NULL. `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-205 A)',
         '`DISPLAY_END_AT` IS NULL OR `DISPLAY_END_AT > DISPLAY_START_AT`',
@@ -1485,8 +1485,8 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),
                     ('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}  # 확정 그룹 가격: 비교 기준가 대비 할인율(PC-320 A)·즉시 할인가 반영(PC-321 A)  # 집계 대상 PC-281 A  # PC-275 A 새 컬럼, PC-277 A 복귀 행 철회 시점
 # 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
-P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}
-P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A']
+P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')}
+P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A']
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CHANGE'),
@@ -1614,8 +1614,8 @@ CONFIRM = [
  ('테이블 이름', '23개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT`, PC-294 A의 `PRD_STYLE_SALE_DETAIL` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('컬럼 검토 질문', '착용 계절감, 모델 신체 수치, 품번 약어 단계, 보관 기간 등은 `상품_컬럼검토_결정.pdf`의 PC 질문으로 정한다.', 'PC 질문'),
  ('`SYS_STATUS_HIST` 사유 컬럼', '검수 반려 사유를 상태 이력에만 남기기로 해서(M-5 C) 상태 이력에 사유 컬럼이 필요하다. SYS 도메인에서 설계한다.', '`SYS_STATUS_HIST`'),
- ('비판매 품목', '사은품·포장재·부자재는 재고·창고(WMS) 도메인에서 설계한다 (M-12 C). 재고가 SKU와 비판매 품목을 함께 참조하는 방식도 그때 정한다.', 'WMS 도메인'),
- ('제조연월 원천', '`EARLIEST_STOCK_MANUFACTURED_YM`은 재고 입고 차수별 제조연월에서 계산한다 (L15 B). 재고·창고 도메인에서 입고 차수에 제조연월을 받아야 한다.', 'WMS 도메인'),
+ ('비판매 품목', '사은품·포장재·부자재 품목 마스터(후보 `SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`)는 창고 도메인(공급·정산 `SCM`)에서 설계한다 (M-12 C, PC-328 A). 재고가 SKU와 비판매 품목을 함께 참조하는 방식도 그때 정한다.', '창고 도메인 (SCM)'),
+ ('제조연월 원천', '`EARLIEST_STOCK_MANUFACTURED_YM`은 재고 입고 차수별 제조연월에서 계산한다 (L15 B). 재고·창고 도메인에서 입고 차수에 제조연월을 받아야 한다 (PC-328 A).', '창고 도메인 (SCM)'),
  ('실증자료 보관 기간', '기능성 표시를 내린 뒤 실증자료 행을 얼마나 보관할지 (L18 C).', '`PRD_STYLE_FUNCTIONAL_CLAIM`'),
  ('판매 중지 사유', '판매 중지 사유는 `SYS_STATUS_HIST`의 사유 컬럼에 둔다 (PC-29 B). 값 후보: 품질, 가격 오류, 표시 정보 오류, 법적 문제(리콜 포함), 재고, 기타. 코드 그룹은 SYS 도메인에서 사유 컬럼과 함께 정한다.', '`SYS_STATUS_HIST`'),
  ('예약 판매 한도', '예약 가능 수량은 재고 도메인에서 SKU별로 “입고 예정 수량 − 예약 주문 수량”으로 계산한다 (PC-41 C).', 'INV·SCM 도메인'),

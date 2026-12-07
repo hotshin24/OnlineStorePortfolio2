@@ -214,7 +214,7 @@ POLICY_GROUPS = [
   _p('INQUIRY_INTERVAL', 'PG 조회 간격', 'PG Inquiry Interval', '', 'MINUTE', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A'),
   _p('ADDITIONAL_PAYMENT_TIMEOUT', '추가 결제 미완료 만료 시간', 'Additional Payment Timeout', '', 'HOUR', ['PAY_PAYMENT'], 'PYC-17 B', '추가 결제는 클레임과 함께 2차', ph='2차'),
   _p('ORDER_PAYMENT_ATTEMPT_MAX', '주문별 결제 시도 최대 차수', 'Order Payment Attempt Max', '', 'COUNT', ['PAY_PAYMENT'], '결제 반복 실패 제한'),
-  _p('PAYMENT_FAIL_WINDOW', '결제 실패 집계 시간', 'Payment Failure Window', '1', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', 'IP·회원별 실패 횟수를 세는 시간 창. 회원 `MEMBER_POLICY`에서 옮김(회원 행 삭제는 회원을 다시 열 때)'),
+  _p('PAYMENT_FAIL_WINDOW', '결제 실패 집계 시간', 'Payment Failure Window', '1', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', 'IP·회원별 실패 횟수를 세는 시간 창. 회원 `MEMBER_POLICY`에서 옮김(회원 행은 C-276 A로 지우고 번호는 빈 자리)'),
   _p('PAYMENT_FAIL_LIMIT', '결제 실패 허용 횟수', 'Payment Failure Limit', '5', 'COUNT', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('PAYMENT_RESTRICTION_PERIOD', '결제 자동 제한 기간', 'Payment Restriction Period', '24', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '3', 'DAY', ['PAY_PAYMENT_SUPPLEMENT'], '6-3 C', '승인일 + 5일을 넘지 않는다', mx='5'),
