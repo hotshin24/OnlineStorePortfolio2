@@ -8,7 +8,6 @@ shop:
     ci-hmac-key: 5HnQE7TDGrPrDpfbJQ0zwgqH1W1Vp8N977e9DCalD5g=
   jwt:
     member-key: DJ9UJWcB1ztvYXFZ7/D7kO22DWbOzR7iE41GzzOxGmU=
-    admin-key: tVt/4NAc5gSVNFKPex1Nauc/LTM/WrTK/Zmg+PqrSKI=
   # 정기 실행을 끄고 테스트가 작업 서비스를 직접 부른다 (IM-79 C)
   batch:
     scheduling:

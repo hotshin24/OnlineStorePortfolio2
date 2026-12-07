@@ -25,7 +25,7 @@ li { margin: 2px 0; }
 </style></head><body>
 
 <h1>로컬 DB 사용법</h1>
-<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-07 V1~V12 기준 보완) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
+<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-08 V1~V13·관리자 로그인 기준 보완) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
 
 <div class="box">
 <b>요약.</b> 저장소 루트의 <code>compose.yaml</code>이 MySQL 8.4 컨테이너 <code>shop-mysql</code> 하나를 띄운다.
@@ -118,14 +118,14 @@ docker exec -it shop-mysql mysql -uroot -p</pre>
 </table>
 
 <div class="sec"><h2>5. 테이블 만들기 (백엔드 실행 = Flyway)</h2>
-<p>스키마는 백엔드를 띄우면 Flyway가 <code>db/migration/</code>의 V1~V12를 차례로 넣는다(V1~V11 DDL 생성기 출력, V12 시드: 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45). 백엔드 키 5개는 <code>.env</code>에 먼저 넣는다(각각 <code>openssl rand -base64 32</code>).</p></div>
+<p>스키마는 백엔드를 띄우면 Flyway가 <code>db/migration/</code>의 V1~V13을 차례로 넣는다(V1~V12 DDL 생성기 출력(V4는 시스템 인증번호·접속 기록, IM-116 A·IM-118 A), V13 시드: 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45, 관리자 역할 7·권한 1·역할별 권한 2). 백엔드 키 4개는 <code>.env</code>에 먼저 넣는다(각각 <code>openssl rand -base64 32</code>).</p></div>
 <pre><span class="c"># ① 백엔드 실행 (backend 폴더에서, .env를 환경 변수로)</span>
 cd backend
 set -a; . ../.env; set +a
 <span class="c"># 8080이 쓰이고 있으면 ./gradlew bootRun --args='--server.port=8089'</span>
 ./gradlew bootRun
 
-<span class="c"># ② 확인: 테이블 65개(+ flyway_schema_history 1), FK 173개, 배치 작업 45행 (2026-12-07 기준)</span>
+<span class="c"># ② 확인: 테이블 67개(+ flyway_schema_history 1), FK 173개, 배치 작업 45행 (2026-12-08 기준)</span>
 docker exec shop-mysql mysql -ushop_app -pchange-me-app -N shop -e "
   SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='shop';
   SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema='shop';
@@ -138,28 +138,51 @@ docker exec shop-mysql mysql -ushop_app -pchange-me-app -N shop -e "
 </div>
 
 <div class="sec"><h2>5-1. 테스트 데이터 넣기 (화면·API를 손으로 볼 때)</h2>
-<p>백엔드 테스트가 쓰는 행(<code>backend/src/test/resources/db/testdata/afterMigrate.sql</code>, 548행)을 그대로 넣는다. 상품 5개 스타일, 회원 5명, 주문·결제·출고 사례, PG 설정 11행(결제 라우팅·카드사·코드 대응)이 들어간다. PG 설정은 시드에 없어서(IM-56 A) 이 파일이나 손 SQL이 없으면 결제 시작이 503(<code>PG_ROUTING_NOT_FOUND</code>)이다.</p></div>
-<pre><span class="c"># Flyway가 V12까지 넣은 뒤 한 번만 (다시 넣으면 PK 중복 오류)</span>
+<p>백엔드 테스트가 쓰는 행(<code>backend/src/test/resources/db/testdata/afterMigrate.sql</code>, 542문)을 그대로 넣는다. 상품 5개 스타일, 회원 5명, 주문·결제·출고 사례, PG 설정 11행(결제 라우팅·카드사·코드 대응)이 들어간다. PG 설정은 시드에 없어서(IM-56 A) 이 파일이나 손 SQL이 없으면 결제 시작이 503(<code>PG_ROUTING_NOT_FOUND</code>)이다.</p></div>
+<pre><span class="c"># Flyway가 V13까지 넣은 뒤 한 번만 (다시 넣으면 PK 중복 오류)</span>
 docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; backend/src/test/resources/db/testdata/afterMigrate.sql
 
 <span class="c"># 확인: 상품 상세</span>
 curl -H "X-Sales-Channel: PC" http://127.0.0.1:8080/api/products/MW26FWCT001</pre>
 <div class="warn">
 <ul>
-<li>테스트 회원의 이메일·휴대폰 해시와 암호문은 테스트 전용 키로 만든 값이라 <code>.env</code> 키로는 로그인할 수 없다. 로컬에서는 본인인증(가짜 구현) → 가입으로 새 회원을 만들어 쓴다.</li>
+<li>테스트 회원의 이메일·휴대폰 해시와 암호문은 테스트 전용 키로 만든 값이라 <code>.env</code> 키로는 로그인할 수 없다. 테스트 관리자도 비밀번호 해시·휴대폰 암호문이 자리 표시라 로그인할 수 없다(5-3). 로컬에서는 본인인증(가짜 구현) → 가입으로 새 회원을 만들어 쓴다.</li>
 <li>테스트 데이터의 결제 대기 주문·대기 웹훅은 앱 배치가 켜져 있으면 곧 만료·처리된다.</li>
 <li>테스트 데이터 파일은 생성기 출력이다(<code>python3 tools/pdfgen/ddl/testdata_sql.py backend/src/test/resources/db/testdata</code>). 직접 고치지 않는다.</li>
 </ul>
 </div>
 
 <div class="sec"><h2>5-2. DDL만 손으로 넣어 보기 (Flyway 없이)</h2>
-<pre><span class="c"># 생성기 출력을 V1 → V12 순서로 (sort -V로 V10이 V2 앞에 오지 않게). 비운 DB에서만</span>
+<pre><span class="c"># 생성기 출력을 V1 → V13 순서로 (sort -V로 V10이 V2 앞에 오지 않게). 비운 DB에서만</span>
 python3 tools/pdfgen/ddl/gen.py /tmp/ddl_out
-for f in $(ls /tmp/ddl_out | sort -V) V12__seed.sql; do
+for f in $(ls /tmp/ddl_out | sort -V) V13__seed.sql; do
   [ -f /tmp/ddl_out/$f ] &amp;&amp; src=/tmp/ddl_out/$f || src=db/migration/$f
   docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; $src
 done</pre>
 <p>손으로 넣은 DB에서는 Flyway 이력이 없어 <code>bootRun</code>이 "비어 있지 않은 스키마" 오류로 멈춘다. 백엔드를 띄우기 전에 비운다. 생성기·대응 파일·테스트 데이터를 고친 뒤 전체 검증은 <code>python3 tools/pdfgen/ddl/verify.py</code>(임시 컨테이너, 로컬 DB와 별개).</p>
+
+<div class="sec"><h2>5-3. 첫 관리자 만들기 (관리자 API를 손으로 볼 때)</h2>
+<p>시드에는 관리자 계정이 없다(IM-120 A). 비밀번호 해시(Argon2id)와 휴대폰 암호문은 <code>.env</code> 키로 계산해야 해서, 백엔드 테스트 소스의 도구 <code>AdminSecrets</code>가 INSERT 문을 찍는다(DB에는 쓰지 않음). 계정은 대기 상태라 첫 로그인 뒤 비밀번호를 바꿔야 한다(AD-5 A). 역할은 최고 관리자, 창고 범위는 전체.</p></div>
+<pre><span class="c"># ① SQL 만들기 (backend 폴더, 인자: 로그인ID 휴대폰번호 임시비밀번호)</span>
+cd backend
+set -a; . ../.env; set +a
+./gradlew -q adminSecrets --args="local.admin 010-0000-0000 Temp#Pass2026" &gt; /tmp/first_admin.sql
+
+<span class="c"># ② 넣기</span>
+docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; /tmp/first_admin.sql
+
+<span class="c"># ③ 로그인 → 2차 인증 → 비밀번호 변경 (쿠키 파일 c.txt, CSRF 토큰은 쿠키 SHOP_ADMIN_CSRF 값)</span>
+curl -c c.txt -H 'Content-Type: application/json' -d '{"loginId":"local.admin","password":"Temp#Pass2026"}' http://127.0.0.1:8080/api/admin/auth/login
+T=$(awk '$6=="SHOP_ADMIN_CSRF"{print $7}' c.txt)
+curl -b c.txt -H "X-CSRF-Token: $T" -H 'Content-Type: application/json' -d '{"code":"<인증번호>"}' http://127.0.0.1:8080/api/admin/auth/mfa
+curl -b c.txt -H "X-CSRF-Token: $T" -H 'Content-Type: application/json' -d '{"currentPassword":"Temp#Pass2026","newPassword":"&lt;새 비밀번호&gt;"}' http://127.0.0.1:8080/api/admin/auth/password</pre>
+<div class="warn">
+<ul>
+<li>인증번호 문자는 가짜 발송기라 실제로 오지 않는다(IM-117 A). 가짜 발송기가 백엔드 로그에 <code>[가짜 문자] ****0000 인증번호 123456</code>으로 찍으니 거기서 읽는다(DB에는 해시만 있음). 3분 안에 넣고, 다시 받기는 60초 뒤부터(<code>/api/admin/auth/mfa/resend</code>).</li>
+<li>세션·CSRF 쿠키는 기본으로 <code>Secure</code>다. 브라우저는 <code>localhost</code>를 안전한 곳으로 보지만 curl은 http에서 Secure 쿠키를 다시 보내지 않으니, 손 확인 때는 <code>SHOP_ADMIN_COOKIE_SECURE=false</code>로 띄운다.</li>
+<li>권한은 출고 처리(<code>SHIPMENT</code> <code>WRITE</code>)만 시드에 있다. 다른 메뉴 권한은 화면 설계 때 정한다.</li>
+</ul>
+</div>
 
 <div class="sec"><h2>6. 로그·문제 확인</h2>
 <pre>docker compose logs -f mysql         <span class="c"># 서버 로그 계속 보기 (Ctrl+C로 나옴)</span>

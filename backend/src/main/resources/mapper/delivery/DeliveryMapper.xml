@@ -298,4 +298,21 @@
                 #{afterRequestShippedQty}, #{afterRequestRemainingQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},
                 #{afterReturnedWaybillCnt}, #{afterLostWaybillCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+    <!-- 관리자 담당 창고 검사용 (IM-121 A) -->
+    <select id="findWarehouseOfRequest" resultType="long">
+        SELECT WAREHOUSE_ID FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = #{id}
+    </select>
+
+    <select id="findWarehouseOfRequestItem" resultType="long">
+        SELECT r.WAREHOUSE_ID FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+         WHERE ri.SHIPMENT_REQUEST_ITEM_ID = #{id}
+    </select>
+
+    <select id="findWarehouseOfShipment" resultType="long">
+        SELECT WAREHOUSE_ID FROM DLV_SHIPMENT WHERE SHIPMENT_ID = #{id}
+    </select>
+
+    <select id="findWarehouseOfWaybill" resultType="long">
+        SELECT s.WAREHOUSE_ID FROM DLV_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID WHERE w.WAYBILL_ID = #{id}
+    </select>
 </mapper>

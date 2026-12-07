@@ -6,8 +6,10 @@ import os, sys, importlib.util
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/pdfgen
 
 # (접두어, 폴더, Flyway 순서). 테이블 생성은 이 순서(FK 순서, IM-4 A), 앞 도메인을 가리키는 FK는 도메인 파일 끝, 뒤 도메인을 가리키는 FK는 마지막 파일.
-DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('BAT', 'bat'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
+DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('BAT', 'bat'), ('SYS', 'sys'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
            ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv')]
+# 시스템(sys)은 1차 테이블 10개 중 관리자 로그인에 쓰는 2개만 (구현 결정 IM-116 A, IM-118 A). 나머지는 그대로 1차 DDL 밖
+ONLY = {'sys': ('SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG')}
 LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A). 관리자·공통코드는 도메인 통합으로 SYS_ 이름이지만 1차 DDL에 있어 FK를 건다
 
 TS = 'DATETIME(6)'
@@ -65,6 +67,7 @@ def load_all():
         ts = []
         for name in order:
             if not str(ph.get(name, '2차')).startswith('1차'): continue
+            if folder in ONLY and name not in ONLY[folder]: continue
             t = dict(by[name])
             cs = biz_cols(t)
             if folder == 'cols':  # 회원 컬럼 순서는 order.py

@@ -94,4 +94,13 @@ public interface DeliveryMapper {
     // ---- 상태 이력
 
     void insertHist(DeliveryStatusHistRow row);
+
+    // 관리자 담당 창고 검사용 (IM-121 A): 없는 행이면 NULL
+    Long findWarehouseOfRequest(long shipmentRequestId);
+
+    Long findWarehouseOfRequestItem(long shipmentRequestItemId);
+
+    Long findWarehouseOfShipment(long shipmentId);
+
+    Long findWarehouseOfWaybill(long waybillId);
 }

@@ -1,0 +1,463 @@
+package com.shop.admin;
+
+import com.jayway.jsonpath.JsonPath;
+import com.shop.TestcontainersConfiguration;
+import com.shop.admin.sms.FakeSmsSender;
+import com.shop.admin.tool.AdminSecrets;
+import com.shop.common.crypto.CryptoProperties;
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.web.SalesChannel;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
+import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.PaymentService;
+import com.shop.payment.service.PaymentStartRequest;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 관리자 인증·권한·담당 창고 (구현 결정 IM-114 A~IM-125 A). 보안 필터 체인을 거치는 MockMvc 요청으로 시험한다.
+ * 테스트 데이터 관리자: 21 wh.ich(물류, 이천 창고), 22 wh.bsn(물류, 부산 창고, 이천 범위는 12-05에 끝남), 7 md.kim(출고 처리 권한 없음),
+ * 15 cs.jang(잠금), 16 cs.han(대기). 테스트 데이터의 비밀번호 해시·휴대폰 암호문은 자리 표시라 테스트가 실제 값으로 바꾼다.
+ * 시각은 2026-12-06(일) 12:00 KST에서 테스트가 옮긴다. 모두 커밋되므로 끝나면 이번 행을 지우고 관리자 행을 되돌린다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, AdminAuthTest.Clocks.class})
+class AdminAuthTest {
+
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final String PW = "Shop!Pass2026";
+    static final long[] ADMINS = {1, 7, 15, 16, 21, 22};
+    static final long MEMBER = 1;
+    static final long AMOUNT = 351_820;
+
+    static class MovableClock extends Clock {
+        final AtomicReference<Instant> at = new AtomicReference<>();
+        void set(LocalDateTime t) { at.set(t.atZone(KST).toInstant()); }
+        void plusSeconds(long s) { at.updateAndGet(i -> i.plusSeconds(s)); }
+        @Override public ZoneId getZone() { return KST; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return at.get(); }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Clocks {
+        @Bean
+        @Primary
+        MovableClock movableClock() {
+            MovableClock c = new MovableClock();
+            c.set(NOW);
+            return c;
+        }
+    }
+
+    /** 로그인한 관리자의 쿠키 (세션, CSRF) */
+    record Login(Cookie session, Cookie csrf) {
+        MockHttpServletRequestBuilder with(MockHttpServletRequestBuilder b) {
+            return b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue());
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MovableClock clock;
+    @Autowired FakeSmsSender sms;
+    @Autowired PasswordEncoder passwords;
+    @Autowired FieldCipher cipher;
+    @Autowired CryptoProperties cryptoProps;
+    @Autowired OrderCreateService orders;
+    @Autowired PaymentService payments;
+
+    long maxSession, maxCode, maxLog, maxHist, maxOrderId, maxShipmentId;
+    List<Map<String, Object>> savedAdmins, savedStock;
+
+    @BeforeEach
+    void save() {
+        clock.set(NOW);
+        maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
+        maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
+        maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        maxHist = max("PERMISSION_CHANGE_HIST_ID", "SYS_ADMIN_PERMISSION_CHANGE_HIST");
+        maxOrderId = max("ORDER_ID", "ORD_ORDER");
+        maxShipmentId = max("SHIPMENT_ID", "DLV_SHIPMENT");
+        savedAdmins = jdbc.queryForList("SELECT * FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 15, 16, 21, 22)");
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+                + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
+        String hash = passwords.encode(PW);
+        for (long id : ADMINS)
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+                    hash, cipher.encrypt(phone(id)), id);
+    }
+
+    @AfterEach
+    void restore() {
+        jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
+        jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
+        jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
+        jdbc.update("DELETE FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ?", maxHist);
+        for (Map<String, Object> r : savedAdmins)
+            jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = ?, LOCK_REASON_CD = ?, STATUS_CHANGED_AT = ?, MOBILE_PHONE_NUMBER_ENC = ?, PASSWORD_HASH = ?,"
+                            + " PASSWORD_CHANGED_AT = ?, PREVIOUS_PASSWORD_HASH_JSON = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_FAIL_AT = ?, LAST_LOGIN_AT = ?,"
+                            + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
+                    r.get("ADMIN_USER_STATUS_CD"), r.get("LOCK_REASON_CD"), r.get("STATUS_CHANGED_AT"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("PASSWORD_HASH"),
+                    r.get("PASSWORD_CHANGED_AT"), r.get("PREVIOUS_PASSWORD_HASH_JSON"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_FAIL_AT"), r.get("LAST_LOGIN_AT"),
+                    r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
+        cleanOrders();
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    private long max(String col, String table) {
+        return jdbc.queryForObject("SELECT COALESCE(MAX(" + col + "), 0) FROM " + table, Long.class);
+    }
+
+    private static String phone(long id) {
+        return String.format("0109000%04d", id);
+    }
+
+    private static String json(Object... kv) {
+        StringBuilder b = new StringBuilder("{");
+        for (int i = 0; i < kv.length; i += 2) {
+            if (i > 0) b.append(", ");
+            Object v = kv[i + 1];
+            b.append('"').append(kv[i]).append("\": ").append(v instanceof String ? "\"" + v + "\"" : String.valueOf(v));
+        }
+        return b.append('}').toString();
+    }
+
+    private MvcResult loginRaw(String loginId, String pw) throws Exception {
+        return mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON).content(json("loginId", loginId, "password", pw)))
+                .andReturn();
+    }
+
+    /** 비밀번호 단계까지: 세션·CSRF 쿠키 */
+    private Login login(String loginId) throws Exception {
+        MvcResult r = loginRaw(loginId, PW);
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(200);
+        Cookie s = r.getResponse().getCookie("SHOP_ADMIN_SESSION");
+        Cookie c = r.getResponse().getCookie("SHOP_ADMIN_CSRF");
+        assertThat(s).isNotNull();
+        assertThat(c).isNotNull();
+        assertThat(s.isHttpOnly()).isTrue();
+        assertThat(s.getPath()).isEqualTo("/api/admin");
+        return new Login(s, c);
+    }
+
+    /** 로그인 + 2차 인증 */
+    private Login fullLogin(String loginId, long adminId) throws Exception {
+        Login l = login(loginId);
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", sms.lastCode(phone(adminId)))))
+                .andExpect(status().isNoContent());
+        return l;
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    private List<String> accessLog(long adminId) {
+        return jdbc.queryForList("SELECT CONCAT(ACCESS_TYPE_CD, ':', RESULT_CD, ':', COALESCE(FAILURE_REASON_CD, '-')) FROM SYS_PII_ACCESS_LOG"
+                + " WHERE PII_ACCESS_LOG_ID > ? AND ADMIN_USER_ID = ? ORDER BY PII_ACCESS_LOG_ID", String.class, maxLog, adminId);
+    }
+
+    /** 회원 1이 코트 블랙 M 1벌을 결제하고 계약 서면 교부까지 (DeliveryTest와 같은 준비). 출고 요청 ID */
+    private long paidRequest() {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                "101동 1001호", "DOOR", null, null, null, null);
+        OrderCreateRequest req = new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), AMOUNT, ad, "TERMS-2026-11");
+        String orderNo = orders.create(MEMBER, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", req).orderNo();
+        String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+        payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + UUID.randomUUID(), AMOUNT));
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET CONTRACT_DOCUMENT_ISSUED_AT = ?, CONTRACT_DOCUMENT_CHANNEL_CD = 'ALIMTALK', CONTRACT_DOCUMENT_TEMPLATE_VER = 'v1'"
+                + " WHERE ORDER_ID = ?", NOW, orderId);
+        return jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
+    }
+
+    private void cleanOrders() {
+        String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
+        String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
+        String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
+        for (Map<String, Object> r : savedStock)
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+                            + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
+    }
+
+    // ---------------------------------------------------------------- 흐름
+
+    @Test
+    @DisplayName("로그인 → 2차 인증 → 작업 지시·출고 생성·발번·포장 확인·출발을 HTTP로, 행위자는 세션 관리자, 접속 기록 2행")
+    void loginMfaDispatch() throws Exception {
+        long req = paidRequest();
+        Login l = login("wh.ich");
+        // 2차 인증 전에는 작업 API를 쓸 수 없다
+        mvc.perform(l.with(post("/api/admin/shipment-requests/" + req + "/release"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_MFA_REQUIRED"));
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", sms.lastCode(phone(21)))))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.loginId").value("wh.ich")).andExpect(jsonPath("$.stage").value("ACTIVE"))
+                .andExpect(jsonPath("$.permissions[0]").value("SHIPMENT:WRITE")).andExpect(jsonPath("$.warehouseScopes[0]").value(1));
+
+        mvc.perform(l.with(post("/api/admin/shipment-requests/" + req + "/release"))).andExpect(status().isOk()).andExpect(jsonPath("$.done").value(true));
+        MvcResult s = mvc.perform(l.with(post("/api/admin/shipments")).contentType(MediaType.APPLICATION_JSON).content("{\"shipmentRequestIds\": [" + req + "]}"))
+                .andExpect(status().isCreated()).andReturn();
+        long shipmentId = ((Number) JsonPath.read(s.getResponse().getContentAsString(), "$.shipmentId")).longValue();
+        long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        MvcResult w = mvc.perform(l.with(post("/api/admin/shipments/" + shipmentId + "/waybills")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}], \"boxSizeCd\": \"MEDIUM\"}")).andExpect(status().isCreated()).andReturn();
+        long waybillId = ((Number) JsonPath.read(w.getResponse().getContentAsString(), "$.waybillId")).longValue();
+        mvc.perform(l.with(post("/api/admin/waybills/" + waybillId + "/pack-verification")).contentType(MediaType.APPLICATION_JSON)
+                .content(json("methodCd", "BARCODE_SCAN"))).andExpect(status().isNoContent());
+        mvc.perform(l.with(post("/api/admin/shipments/" + shipmentId + "/dispatch"))).andExpect(status().isOk()).andExpect(jsonPath("$.done").value(true));
+
+        assertThat(jdbc.queryForObject("SELECT CONCAT(SHIPMENT_STATUS_CD, ':', UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?",
+                String.class, shipmentId)).isEqualTo("SHIPPED:ADMIN:21");
+        assertThat(accessLog(21)).containsExactly("LOGIN_SUCCESS:SUCCESS:-", "MFA_SUCCESS:SUCCESS:-");
+        assertThat(jdbc.queryForObject("SELECT LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", LocalDateTime.class)).isEqualTo(NOW);
+        // 인증번호 행: 확인 완료, 원문은 저장하지 않음 (해시만)
+        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND VERIFIED_AT IS NOT NULL", maxCode)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("권한 없는 관리자 403 ADMIN_PERMISSION_DENIED, 담당 창고 밖 403 ADMIN_SCOPE_DENIED, CSRF 머리글 없으면 403")
+    void permissionScopeCsrf() throws Exception {
+        long req = paidRequest();  // 출고 센터 이천(창고 1)
+        String before = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, req);
+        Login md = fullLogin("md.kim", 7);
+        mvc.perform(md.with(post("/api/admin/shipment-requests/" + req + "/release"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        Login bsn = fullLogin("wh.bsn", 22);   // 부산만 (이천 범위는 12-05에 끝남)
+        mvc.perform(bsn.with(post("/api/admin/shipment-requests/" + req + "/release"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        mvc.perform(bsn.with(post("/api/admin/shipments")).contentType(MediaType.APPLICATION_JSON).content("{\"shipmentRequestIds\": [" + req + "]}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        Login ich = fullLogin("wh.ich", 21);
+        mvc.perform(post("/api/admin/shipment-requests/" + req + "/release").cookie(ich.session(), ich.csrf())).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/api/admin/shipment-requests/" + req + "/release").cookie(ich.session(), ich.csrf()).header("X-CSRF-Token", "wrong"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        assertThat(jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, req))
+                .isEqualTo(before);   // 거절된 요청은 아무것도 바꾸지 않음
+        // 세션 없이
+        mvc.perform(get("/api/admin/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("잠긴 계정은 맞는 비밀번호도 423, 퇴사·없는 ID는 같은 401, 접속 기록 실패 사유")
+    void lockedAndUnknown() throws Exception {
+        assertThat(loginRaw("cs.jang", PW).getResponse().getStatus()).isEqualTo(423);
+        MvcResult none = loginRaw("nobody.here", PW);
+        assertThat(none.getResponse().getStatus()).isEqualTo(401);
+        assertThat((String) JsonPath.read(none.getResponse().getContentAsString(), "$.code")).isEqualTo("ADMIN_LOGIN_FAILED");
+        assertThat(accessLog(15)).containsExactly("LOGIN_FAILURE:FAILURE:ACCOUNT_LOCKED");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(ACCESS_TYPE_CD, ':', FAILURE_REASON_CD) FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?"
+                + " AND ATTEMPTED_LOGIN_ID_VAL = 'nobody.here'", String.class, maxLog)).isEqualTo("LOGIN_FAILURE:UNKNOWN_LOGIN_ID");
+    }
+
+    @Test
+    @DisplayName("비밀번호 4번 실패 뒤 인증번호 1번 실패로 5번째 → 잠금, 열린 세션 종료, 권한 변경 이력, 그 뒤 맞는 비밀번호도 423")
+    void failuresLock() throws Exception {
+        for (int i = 0; i < 4; i++) assertThat(loginRaw("wh.ich", "Wrong!Pass99").getResponse().getStatus()).isEqualTo(401);
+        assertThat(count("SELECT LOGIN_FAIL_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21")).isEqualTo(4);
+        Login l = login("wh.ich");
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", "000000x")))
+                .andExpect(status().isLocked());
+        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', LOCK_REASON_CD, ':', LOGIN_FAIL_CNT) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21",
+                String.class)).isEqualTo("LOCKED:LOGIN_FAIL_EXCEEDED:5");
+        assertThat(jdbc.queryForObject("SELECT SESSION_END_REASON_CD FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ? AND ADMIN_USER_ID = 21", String.class, maxSession))
+                .isEqualTo("ACCOUNT_DEACTIVATED");
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ? AND TARGET_ADMIN_USER_ID = 21"
+                + " AND PERMISSION_CHANGE_TYPE_CD = 'ACCOUNT_LOCKED' AND PROCESSED_BY_ADMIN_USER_ID IS NULL", maxHist)).isEqualTo(1);
+        // 끝난 세션으로는 아무것도 못 함
+        mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isUnauthorized());
+        assertThat(loginRaw("wh.ich", PW).getResponse().getStatus()).isEqualTo(423);
+        assertThat(accessLog(21)).containsExactly("LOGIN_FAILURE:FAILURE:WRONG_PASSWORD", "LOGIN_FAILURE:FAILURE:WRONG_PASSWORD",
+                "LOGIN_FAILURE:FAILURE:WRONG_PASSWORD", "LOGIN_FAILURE:FAILURE:WRONG_PASSWORD", "LOGIN_SUCCESS:SUCCESS:-",
+                "MFA_FAILURE:FAILURE:MFA_CODE_MISMATCH", "LOGIN_FAILURE:FAILURE:ACCOUNT_LOCKED");
+    }
+
+    @Test
+    @DisplayName("같은 계정에 틀린 비밀번호 8건 동시: 실패 수는 5에서 멈추고 잠금 이력 1행, 접속 기록 8행")
+    void concurrentFailures() throws Exception {
+        int n = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> fs = new ArrayList<>();
+        for (int i = 0; i < n; i++)
+            fs.add(pool.submit(() -> { start.await(); return loginRaw("wh.ich", "Wrong!Pass99").getResponse().getStatus(); }));
+        start.countDown();
+        List<Integer> codes = new ArrayList<>();
+        for (Future<Integer> f : fs) codes.add(f.get(60, TimeUnit.SECONDS));
+        pool.shutdown();
+        assertThat(codes).containsOnly(401, 423);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', LOGIN_FAIL_CNT) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", String.class))
+                .isEqualTo("LOCKED:5");
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ? AND TARGET_ADMIN_USER_ID = 21", maxHist)).isEqualTo(1);
+        List<String> log = accessLog(21);
+        assertThat(log).hasSize(n);
+        assertThat(log.stream().filter(s -> s.endsWith("WRONG_PASSWORD")).count()).isEqualTo(5);
+        assertThat(log.stream().filter(s -> s.endsWith("ACCOUNT_LOCKED")).count()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("대기 계정: 2차 인증 뒤에도 비밀번호 변경 전에는 403, 규칙 위반 400, 바꾸면 사용 상태로·이력 JSON")
+    void pendingFirstPassword() throws Exception {
+        Login l = fullLogin("cs.han", 16);
+        mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk()).andExpect(jsonPath("$.stage").value("PASSWORD_CHANGE"));
+        mvc.perform(l.with(post("/api/admin/shipments")).contentType(MediaType.APPLICATION_JSON).content("{\"shipmentRequestIds\": [1]}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_CHANGE_REQUIRED"));
+        for (String bad : List.of("Short1!", "alllowercase123", "Cs.han!Pass2026", "Shop!Paaa2026", "Shop!Pabc2026", PW))
+            mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", PW, "newPassword", bad)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_RULE"));
+        mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", "Wrong!9x", "newPassword", "New#Secret2026")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_MISMATCH"));
+        mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", PW, "newPassword", "New#Secret2026")))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', PASSWORD_CHANGED_AT = ?, ':', JSON_LENGTH(PREVIOUS_PASSWORD_HASH_JSON))"
+                + " FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 16", String.class, NOW)).isEqualTo("ACTIVE:1:1");
+        mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk()).andExpect(jsonPath("$.stage").value("ACTIVE"));
+        // 방금 쓴 비밀번호로 되돌릴 수 없다
+        mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", "New#Secret2026", "newPassword", PW)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_RULE"));
+    }
+
+    @Test
+    @DisplayName("비활동 30분·절대 12시간이 지나면 세션 종료 사유를 채우고 401, 로그아웃은 LOGOUT과 접속 기록")
+    void sessionExpiryAndLogout() throws Exception {
+        Login a = fullLogin("wh.ich", 21);
+        clock.plusSeconds(29 * 60);
+        mvc.perform(get("/api/admin/me").cookie(a.session())).andExpect(status().isOk());      // 마지막 활동이 12:29로
+        clock.plusSeconds(29 * 60);
+        mvc.perform(get("/api/admin/me").cookie(a.session())).andExpect(status().isOk());      // 12:58
+        clock.plusSeconds(31 * 60);
+        mvc.perform(get("/api/admin/me").cookie(a.session())).andExpect(status().isUnauthorized());
+        assertThat(endReason(a)).isEqualTo("IDLE_EXPIRED");
+
+        Login b = fullLogin("wh.ich", 21);
+        for (int i = 0; i < 28; i++) {   // 25분마다 활동하면 11시간 40분까지는 살아 있다
+            clock.plusSeconds(25 * 60);
+            mvc.perform(get("/api/admin/me").cookie(b.session())).andExpect(status().isOk());
+        }
+        clock.plusSeconds(25 * 60);      // 로그인 + 12시간 5분
+        mvc.perform(get("/api/admin/me").cookie(b.session())).andExpect(status().isUnauthorized());
+        assertThat(endReason(b)).isEqualTo("ABSOLUTE_EXPIRED");
+
+        Login c = fullLogin("wh.ich", 21);
+        mvc.perform(c.with(post("/api/admin/auth/logout"))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/me").cookie(c.session())).andExpect(status().isUnauthorized());
+        assertThat(endReason(c)).isEqualTo("LOGOUT");
+        assertThat(accessLog(21)).last().isEqualTo("LOGOUT:SUCCESS:-");
+    }
+
+    private String endReason(Login l) {
+        return jdbc.queryForObject("SELECT SESSION_END_REASON_CD FROM SYS_ADMIN_SESSION WHERE SESSION_TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class, l.session().getValue());
+    }
+
+    @Test
+    @DisplayName("인증번호: 틀리면 401, 다시 보내기는 60초 뒤부터, 새 번호를 받으면 옛 번호는 무효(RESENT), 만료되면 401 EXPIRED")
+    void verificationCode() throws Exception {
+        Login l = login("wh.ich");
+        String first = sms.lastCode(phone(21));
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", "999999".equals(first) ? "111111" : "999999")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ADMIN_MFA_INVALID"));
+        mvc.perform(l.with(post("/api/admin/auth/mfa/resend"))).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("VERIFICATION_TOO_SOON"));
+        clock.plusSeconds(61);
+        mvc.perform(l.with(post("/api/admin/auth/mfa/resend"))).andExpect(status().isNoContent());
+        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND INVALID_REASON_CD = 'RESENT'", maxCode))
+                .isEqualTo(1);
+        clock.plusSeconds(181);
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", sms.lastCode(phone(21)))))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ADMIN_MFA_EXPIRED"));
+        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND INVALID_REASON_CD = 'EXPIRED'", maxCode))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("로컬 첫 관리자 손 SQL(AdminSecrets 출력)로 만든 대기 계정이 로그인·2차 인증 뒤 비밀번호 변경 단계가 된다")
+    void bootstrapSql() throws Exception {
+        long before = max("ADMIN_USER_ID", "SYS_ADMIN_USER");
+        try {
+            jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) con -> {
+                try (var st = con.createStatement()) {
+                    for (String q : AdminSecrets.sql("first.admin", "010-9999-0001", PW, cryptoProps)) st.execute(q);
+                }
+                return null;
+            });
+            // 손 SQL의 유효 시작은 DB 시각 NOW(6)이고 테스트 시계(12-06)가 그보다 앞이라, 테스트에서만 앞당긴다
+            jdbc.update("UPDATE SYS_ADMIN_USER_ROLE SET VALID_FROM_AT = '2026-10-01' WHERE ADMIN_USER_ID > ?", before);
+            jdbc.update("UPDATE SYS_ADMIN_USER_SCOPE SET VALID_FROM_AT = '2026-10-01' WHERE ADMIN_USER_ID > ?", before);
+            MvcResult r = loginRaw("first.admin", PW);
+            assertThat(r.getResponse().getStatus()).isEqualTo(200);
+            Login l = new Login(r.getResponse().getCookie("SHOP_ADMIN_SESSION"), r.getResponse().getCookie("SHOP_ADMIN_CSRF"));
+            mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", sms.lastCode("01099990001"))))
+                    .andExpect(status().isNoContent());
+            mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk()).andExpect(jsonPath("$.stage").value("PASSWORD_CHANGE"))
+                    .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("SHIPMENT:WRITE"))).andExpect(jsonPath("$.warehouseScopes[0]").value(-1));
+        } finally {
+            String ids = "SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > " + before;
+            jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
+            jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
+            jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
+            jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID IN (" + ids + ")");
+            jdbc.update("DELETE FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_ID IN (" + ids + ")");
+            jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > ?", before);
+        }
+    }
+}

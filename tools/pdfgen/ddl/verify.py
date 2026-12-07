@@ -1,5 +1,5 @@
 # 1차 DDL 적재 검증 (구현 2단계, IM-5 A). 임시 MySQL 8.4 컨테이너 하나에서 아래 4가지를 차례로 하고 결과를 찍는다.
-#   ① ddl/gen.py가 만든 V1~V11과 ddl/seed.py가 만든 V12(기준 데이터 시드, IM-28 A)을 순서대로 실행 (오류 0이어야 함).
+#   ① ddl/gen.py가 만든 V1~V12와 ddl/seed.py가 만든 V13(기준 데이터 시드, IM-28 A)을 순서대로 실행 (오류 0이어야 함).
 #      저장소 db/migration/의 파일이 지금 생성기 출력과 다르면 경고(다시 만들지 않은 것)
 #   ② 테스트 데이터(testdata/gen.py build())를 INSERT로 넣음. FK 순서와 상관없이 넣으려고 FOREIGN_KEY_CHECKS = 0 (오류 0).
 #      시드가 이미 넣은 행은 건너뛰고, DB 행이 테스트 행과 같은지 모든 컬럼을 <=>로 대조한다 (IM-29 A)
@@ -26,7 +26,7 @@ NAME, DB, IMAGE = 'shop-verify', 'verify', 'mysql:8.4'
 NEG = os.path.join(HERE, 'neg')
 # 제약 위반으로 보는 오류: CHECK 3819, 중복 1062, FK 1452·1451, NOT NULL 1048, 기본값 없음 1364. 그 밖(문법 1064 등)은 사례 SQL 오류라 실패로 센다
 CONSTRAINT_ERR = {'3819', '1062', '1452', '1451', '1048', '1364'}
-ORDER = ['MBR', 'PRD', 'INV', 'ORD', 'PAY', 'DLV', 'CMM', 'ADM', 'BAT', 'WMS']
+ORDER = ['MBR', 'PRD', 'INV', 'ORD', 'PAY', 'DLV', 'CMM', 'ADM', 'BAT', 'SYS', 'WMS']
 
 
 class My:
@@ -63,7 +63,7 @@ def rows_sql(tables):
     for _, t, d in data:
         if t['t'] not in tables: continue
         for i, (row, _) in enumerate(d):
-            if (t['t'], i) in skip:  # 시드 행은 V12가 넣고, 상태 칸은 덮어쓴 뒤 테스트 행과 대조 (IM-80 B)
+            if (t['t'], i) in skip:  # 시드 행은 V13이 넣고, 상태 칸은 덮어쓴 뒤 테스트 행과 대조 (IM-80 B)
                 u = SEED.state_updates(t, row)
                 if u: out.append(u)
                 match.append(SEED.match_sql(t, row)); continue
@@ -182,7 +182,7 @@ def main():
         fail += bool(err)
         out, err = m.run('\n'.join(match))
         diff = [l for l in out.splitlines() if not l.endswith('\t1')]
-        print(f'   시드 행 {len(match)}개 (V12 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
+        print(f'   시드 행 {len(match)}개 (V13 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
         for l in diff[:10]: print('   ', l)
         fail += bool(diff or err or len(match) != nseed)
         # ③ 고아 행

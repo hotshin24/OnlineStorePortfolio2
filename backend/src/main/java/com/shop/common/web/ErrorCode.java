@@ -74,7 +74,23 @@ public enum ErrorCode {
     CARRIER_ERROR(HttpStatus.BAD_GATEWAY),                 // 택배사 발번 실패·응답 없음 (T-6 A, IM-67 A)
     SHORTAGE_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 결품으로 받을 수 있는 수량을 넘거나 결품을 받지 않는 요청 상태 (IM-83 A)
     SHORTAGE_NOTICE_NO_INVALID(HttpStatus.BAD_REQUEST),    // 결품 통지 번호 형식(영문·숫자 8~40자)이 아님 (IM-82 A)
-    DELIVERY_INPUT_INVALID(HttpStatus.BAD_REQUEST);        // 수기 배송 완료 일시가 출고 일시 ~ 입력 시각 밖이거나 확인 근거·사유 문구가 없음 (IM-104 A)
+    DELIVERY_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 수기 배송 완료 일시가 출고 일시 ~ 입력 시각 밖이거나 확인 근거·사유 문구가 없음 (IM-104 A)
+
+    // 관리자 인증 (IM-114 A~IM-125 A)
+    ADMIN_LOGIN_FAILED(HttpStatus.UNAUTHORIZED),           // 로그인 ID·비밀번호가 맞지 않거나 퇴사 계정 (어느 쪽인지 알리지 않음)
+    ADMIN_LOCKED(HttpStatus.LOCKED),                       // 계정 잠금 (연속 실패·장기 미사용·관리자 정지, AD-4 A, AD-6 A)
+    ADMIN_PHONE_MISSING(HttpStatus.CONFLICT),              // 휴대폰 번호가 없어 2차 인증 문자를 보낼 수 없음 (AD-16 A)
+    ADMIN_MFA_REQUIRED(HttpStatus.FORBIDDEN),              // 2차 인증을 마치기 전의 세션 (AD-16 A)
+    ADMIN_MFA_INVALID(HttpStatus.UNAUTHORIZED),            // 인증번호가 맞지 않음
+    ADMIN_MFA_EXPIRED(HttpStatus.UNAUTHORIZED),            // 인증번호가 없음·만료·시도 한도 초과, 다시 보내기 필요
+    ADMIN_PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN),  // 첫 로그인(대기 계정)·비밀번호 만료라 변경 전에는 다른 API를 쓸 수 없음 (AD-5 A)
+    ADMIN_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST),       // 비밀번호 변경의 지금 비밀번호가 틀림
+    ADMIN_PASSWORD_RULE(HttpStatus.BAD_REQUEST),           // 새 비밀번호가 작성 규칙·재사용 금지에 걸림 (AD-5 A, AD-24 A)
+    ADMIN_PERMISSION_DENIED(HttpStatus.FORBIDDEN),         // 이 API의 (메뉴, 동작) 권한이 없음 (AD-8 A, IM-119 A)
+    ADMIN_SCOPE_DENIED(HttpStatus.FORBIDDEN),              // 대상 창고가 담당 범위 밖 (AD-14 A, IM-121 A)
+    VERIFICATION_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS),   // 인증번호 다시 보내기 간격 전 (SY-17 A)
+    VERIFICATION_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS), // 수신처별 하루 발송 수 초과 (SY-17 A)
+    CSRF_INVALID(HttpStatus.FORBIDDEN);                    // 관리자 변경 요청에 CSRF 토큰 머리글이 없거나 다름 (IM-123 A)
 
     private final HttpStatus status;
 

@@ -14,7 +14,7 @@ import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)  # 엑셀 작성 함수(write_xlsx, sheet_xml)만 쓴다
 
-DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'BAT': '배치', 'WMS': '창고', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송'}
+DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'BAT': '배치', 'SYS': '시스템', 'WMS': '창고', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송'}
 # 표에 보이는 접두어 (도메인 통합 DG-4 A 뒤 테이블 접두어, 대응 파일 키 CMM·ADM·WMS는 그대로)
 PFX = {'CMM': 'SYS', 'ADM': 'SYS', 'BAT': 'SYS', 'WMS': 'SCM'}
 SECT_KO = {('ROWS', 'ck'): 'CHECK 행', ('ROWS', 'ix'): '인덱스·제약 행', ('COL', None): '컬럼 제약 칸', ('GEN', None): '생성 컬럼 식'}

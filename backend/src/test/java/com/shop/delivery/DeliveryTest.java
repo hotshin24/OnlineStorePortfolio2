@@ -408,7 +408,8 @@ class DeliveryTest {
         }
         long holdVer = jdbc.queryForObject("SELECT TARGET_ROW_VER FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED'", Long.class, x[1]);
         if (dispatched.done()) {
-            long shipVer = jdbc.queryForObject("SELECT TARGET_ROW_VER FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND AFTER_STATUS_CD = 'SHIPPED'", Long.class, x[1]);
+            long shipVer = jdbc.queryForObject("SELECT TARGET_ROW_VER FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND AFTER_STATUS_CD = 'SHIPPED'"
+                    + " AND HISTORY_EVENT_TYPE_CD <> 'HOLD_APPLIED'", Long.class, x[1]);   // 출발 뒤 보류 행도 다음 상태가 SHIPPED
             assertThat(holdVer).isGreaterThan(shipVer);
             assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
         } else {

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 인증 (구현 결정 IM-114 A~IM-125 A): 계정·세션(AD-15 A)·인증번호(SY-16 A)·접속 기록(SY-9 A)·권한(AD-8 A, AD-11 A)·담당 범위(AD-13 A, AD-14 A) -->
+<mapper namespace="com.shop.admin.mapper.AdminMapper">
+
+    <sql id="userCols">
+        ADMIN_USER_ID, LOGIN_ID, ADMIN_NM, ADMIN_USER_STATUS_CD, LOCK_REASON_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC, PASSWORD_HASH,
+        PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, LOGIN_FAIL_CNT, LAST_LOGIN_FAIL_AT, LAST_LOGIN_AT
+    </sql>
+
+    <select id="lockUserByLoginId" resultType="com.shop.admin.domain.AdminUserRow">
+        SELECT <include refid="userCols"/> FROM SYS_ADMIN_USER WHERE LOGIN_ID = #{loginId} FOR UPDATE
+    </select>
+
+    <select id="lockUser" resultType="com.shop.admin.domain.AdminUserRow">
+        SELECT <include refid="userCols"/> FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId} FOR UPDATE
+    </select>
+
+    <select id="findUser" resultType="com.shop.admin.domain.AdminUserRow">
+        SELECT <include refid="userCols"/> FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
+    </select>
+
+    <update id="recordFailure">
+        UPDATE SYS_ADMIN_USER
+           SET LAST_LOGIN_FAIL_AT = #{now},
+               LOCK_REASON_CD = CASE WHEN LOGIN_FAIL_CNT + 1 &gt;= #{limit} THEN 'LOGIN_FAIL_EXCEEDED' ELSE LOCK_REASON_CD END,
+               STATUS_CHANGED_AT = CASE WHEN LOGIN_FAIL_CNT + 1 &gt;= #{limit} THEN #{now} ELSE STATUS_CHANGED_AT END,
+               ADMIN_USER_STATUS_CD = CASE WHEN LOGIN_FAIL_CNT + 1 &gt;= #{limit} THEN 'LOCKED' ELSE ADMIN_USER_STATUS_CD END,
+               LOGIN_FAIL_CNT = LOGIN_FAIL_CNT + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ADMIN_USER_ID = #{row.adminUserId} AND ADMIN_USER_STATUS_CD IN ('ACTIVE', 'PENDING')
+    </update>
+
+    <update id="recordLoginSuccess">
+        UPDATE SYS_ADMIN_USER SET LOGIN_FAIL_CNT = 0, LAST_LOGIN_AT = #{lastLoginAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD IN ('ACTIVE', 'PENDING')
+    </update>
+
+    <update id="changePassword">
+        UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = #{passwordHash}, PASSWORD_CHANGED_AT = #{passwordChangedAt},
+               PREVIOUS_PASSWORD_HASH_JSON = #{previousPasswordHashJson}, ADMIN_USER_STATUS_CD = #{adminUserStatusCd},
+               STATUS_CHANGED_AT = #{statusChangedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
+    </update>
+
+    <insert id="insertPermissionChangeHist">
+        INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, BEFORE_VALUE_JSON,
+               AFTER_VALUE_JSON, PERMISSION_CHANGE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{permissionChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{beforeValueJson}, #{afterValueJson},
+                #{permissionChangeReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 세션 -->
+    <insert id="insertSession" useGeneratedKeys="true" keyProperty="adminSessionId">
+        INSERT INTO SYS_ADMIN_SESSION (ADMIN_USER_ID, SESSION_TOKEN_HASH, ISSUED_AT, ABSOLUTE_EXPIRES_AT, LAST_ACTIVITY_AT, LOGIN_IP,
+               USER_AGENT_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{adminUserId}, #{sessionTokenHash}, #{issuedAt}, #{absoluteExpiresAt}, #{lastActivityAt}, #{loginIp},
+                #{userAgentVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="sessionCols">
+        s.ADMIN_SESSION_ID, s.ADMIN_USER_ID, s.SESSION_TOKEN_HASH, s.ISSUED_AT, s.ABSOLUTE_EXPIRES_AT, s.LAST_ACTIVITY_AT,
+        s.SECOND_FACTOR_VERIFIED_AT, s.LOGIN_IP, s.USER_AGENT_VAL, s.ENDED_AT, s.SESSION_END_REASON_CD,
+        u.LOGIN_ID, u.ADMIN_USER_STATUS_CD, u.PASSWORD_CHANGED_AT
+    </sql>
+
+    <select id="findSessionByHash" resultType="com.shop.admin.domain.AdminSessionRow">
+        SELECT <include refid="sessionCols"/> FROM SYS_ADMIN_SESSION s JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = s.ADMIN_USER_ID
+         WHERE s.SESSION_TOKEN_HASH = #{tokenHash}
+    </select>
+
+    <select id="lockSession" resultType="com.shop.admin.domain.AdminSessionRow">
+        SELECT <include refid="sessionCols"/> FROM SYS_ADMIN_SESSION s JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = s.ADMIN_USER_ID
+         WHERE s.ADMIN_SESSION_ID = #{adminSessionId} FOR UPDATE OF s
+    </select>
+
+    <update id="touchSession">
+        UPDATE SYS_ADMIN_SESSION SET LAST_ACTIVITY_AT = #{lastActivityAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_SESSION_ID = #{adminSessionId} AND ENDED_AT IS NULL AND LAST_ACTIVITY_AT &lt; #{lastActivityAt}
+    </update>
+
+    <update id="verifySessionSecondFactor">
+        UPDATE SYS_ADMIN_SESSION SET SECOND_FACTOR_VERIFIED_AT = #{secondFactorVerifiedAt}, LAST_ACTIVITY_AT = #{secondFactorVerifiedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_SESSION_ID = #{adminSessionId} AND ENDED_AT IS NULL AND SECOND_FACTOR_VERIFIED_AT IS NULL
+    </update>
+
+    <update id="endSession">
+        UPDATE SYS_ADMIN_SESSION SET ENDED_AT = #{endedAt}, SESSION_END_REASON_CD = #{sessionEndReasonCd},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_SESSION_ID = #{adminSessionId} AND ENDED_AT IS NULL
+    </update>
+
+    <update id="endOpenSessions">
+        UPDATE SYS_ADMIN_SESSION SET ENDED_AT = #{now}, SESSION_END_REASON_CD = #{reason},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ENDED_AT IS NULL
+    </update>
+
+    <!-- 인증번호 -->
+    <insert id="insertVerificationCode" useGeneratedKeys="true" keyProperty="verificationCodeId">
+        INSERT INTO SYS_VERIFICATION_CODE (VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID,
+               RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{verificationPurposeCd}, #{verificationChannelCd}, #{verificationTargetTypeCd}, #{targetId},
+                #{recipientHash}, #{recipientEnc}, #{hashKeyVer}, #{verificationCodeHash}, #{expiresAt}, #{attemptLimitCnt}, 0,
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="codeCols">
+        VERIFICATION_CODE_ID, VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH,
+        HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, VERIFIED_AT, INVALIDATED_AT, INVALID_REASON_CD
+    </sql>
+
+    <select id="lockLatestOpenCode" resultType="com.shop.admin.domain.VerificationCodeRow">
+        SELECT <include refid="codeCols"/> FROM SYS_VERIFICATION_CODE
+         WHERE VERIFICATION_PURPOSE_CD = 'ADMIN_LOGIN' AND VERIFICATION_TARGET_TYPE_CD = 'ADMIN' AND TARGET_ID = #{targetId}
+           AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+         ORDER BY VERIFICATION_CODE_ID DESC LIMIT 1 FOR UPDATE
+    </select>
+
+    <update id="invalidateOpenCodes">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = #{reason},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE VERIFICATION_PURPOSE_CD = 'ADMIN_LOGIN' AND VERIFICATION_TARGET_TYPE_CD = 'ADMIN' AND TARGET_ID = #{targetId}
+           AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+
+    <!-- 확인은 조건부 UPDATE (SY-16 A): 사용·무효 전이고 만료 전인 행만. MySQL은 SET을 왼쪽부터 바뀐 값으로 계산하므로 횟수 증가를 맨 뒤에 둔다 -->
+    <update id="recordCodeFailure">
+        UPDATE SYS_VERIFICATION_CODE SET
+               INVALID_REASON_CD = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN 'ATTEMPT_EXCEEDED' ELSE NULL END,
+               INVALIDATED_AT = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN #{now} ELSE NULL END,
+               FAILED_ATTEMPT_CNT = FAILED_ATTEMPT_CNT + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE VERIFICATION_CODE_ID = #{row.verificationCodeId} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+           AND EXPIRES_AT &gt; #{now} AND FAILED_ATTEMPT_CNT &lt; ATTEMPT_LIMIT_CNT
+    </update>
+
+    <update id="verifyCode">
+        UPDATE SYS_VERIFICATION_CODE SET VERIFIED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE VERIFICATION_CODE_ID = #{row.verificationCodeId} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+           AND EXPIRES_AT &gt; #{now} AND FAILED_ATTEMPT_CNT &lt; ATTEMPT_LIMIT_CNT AND VERIFICATION_CODE_HASH = #{row.verificationCodeHash}
+    </update>
+
+    <update id="invalidateCode">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = #{reason},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE VERIFICATION_CODE_ID = #{row.verificationCodeId} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+
+    <select id="findLastSentAt" resultType="java.time.LocalDateTime">
+        SELECT MAX(CREATED_AT) FROM SYS_VERIFICATION_CODE WHERE RECIPIENT_HASH = #{recipientHash}
+    </select>
+
+    <select id="countSentSince" resultType="int">
+        SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE RECIPIENT_HASH = #{recipientHash} AND CREATED_AT &gt; #{since}
+    </select>
+
+    <!-- 접속 기록: 로그인 계열은 정보주체 NONE (SY-9 A) -->
+    <insert id="insertAccessLog">
+        INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ATTEMPTED_LOGIN_ID_VAL, ADMIN_SESSION_ID, ACCESS_IP, USER_AGENT_VAL,
+               ACCESS_TYPE_CD, SUBJECT_TYPE_CD, RESULT_CD, FAILURE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{accessedAt}, #{adminUserId}, #{attemptedLoginIdVal}, #{adminSessionId}, #{accessIp}, #{userAgentVal},
+                #{accessTypeCd}, 'NONE', #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 효력 있는 권한: 회수되지 않았고 지금이 유효 기간 안인 역할, 사용 중·삭제 안 된 역할, 사용 중인 권한의 합집합 (AD-10 A, AD-11 A, AD-12 A) -->
+    <select id="findEffectivePermissions" resultType="string">
+        SELECT DISTINCT CONCAT(p.MENU_CD, ':', p.PERMISSION_ACTION_CD)
+          FROM SYS_ADMIN_USER_ROLE ur
+          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
+          JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID AND p.USE_YN = 'Y'
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.REVOKED_AT IS NULL
+           AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+         ORDER BY 1
+    </select>
+
+    <select id="findWarehouseScopes" resultType="long">
+        SELECT CASE WHEN ALL_TARGET_YN = 'Y' THEN -1 ELSE WAREHOUSE_ID END
+          FROM SYS_ADMIN_USER_SCOPE
+         WHERE ADMIN_USER_ID = #{adminUserId} AND SCOPE_TYPE_CD = 'WAREHOUSE' AND REVOKED_AT IS NULL
+           AND VALID_FROM_AT &lt;= #{now} AND (VALID_TO_AT IS NULL OR VALID_TO_AT &gt; #{now})
+    </select>
+</mapper>

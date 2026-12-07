@@ -187,7 +187,7 @@ class MemberAuthTest {
                 .andExpect(jsonPath("$.gradeCd").value("WELCOME")); // 시드 등급 중 순서가 가장 낮은 행 (V11, IM-27 B)
 
         mvc.perform(get("/api/members/me")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-        // 회원 토큰은 관리자 키로 검증되지 않는다 (IM-7 A 키·경로 분리)
+        // 회원 토큰으로는 관리자 경로에 들어갈 수 없다 (관리자는 DB 세션 쿠키, IM-115 A)
         mvc.perform(get("/api/admin/members").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
     }
 

@@ -23,20 +23,19 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
 
-/** 액세스 토큰 발급·검증 (IM-21 A: Nimbus JOSE, HS256, 회원 키·관리자 키). */
+/** 회원 액세스 토큰 발급·검증 (IM-21 A: Nimbus JOSE, HS256). 관리자는 DB 세션 (IM-115 A). */
 @Component
 public class JwtService {
 
     public static final String TYP = "typ";
     private final JwtProperties props;
     private final Clock clock;
-    private final SecretKey memberKey, adminKey;
+    private final SecretKey memberKey;
 
     public JwtService(JwtProperties props, Clock clock) {
         this.props = props;
         this.clock = clock;
         this.memberKey = key(props.memberKey());
-        this.adminKey = key(props.adminKey());
     }
 
     private static SecretKey key(String b64) {
@@ -47,7 +46,7 @@ public class JwtService {
     }
 
     private SecretKey keyOf(TokenAudience aud) {
-        return aud == TokenAudience.MEMBER ? memberKey : adminKey;
+        return memberKey;
     }
 
     public IssuedToken issue(TokenAudience aud, long subjectId) {

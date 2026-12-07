@@ -14,9 +14,9 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * 보안 필터 체인 (IM-20 A). 회원 경로 /api/members/**와 관리자 경로 /api/admin/**를 따로 두고 각자 자기 키의 토큰만 받는다(IM-7 A).
- * 세션·폼 로그인·CSRF는 쓰지 않는다: 액세스 토큰은 Authorization 헤더, 리프레시 쿠키는 SameSite=Strict + 경로 한정(IM-25 A).
- * 관리자 로그인은 관리자 DDL 대응 뒤(IM-26 A)라 지금 관리자 경로는 모두 인증 필요 상태로 닫혀 있다.
+ * 보안 필터 체인 (IM-20 A). 회원 경로 /api/members/**는 회원 키 JWT만 받는다(IM-7 A). 세션·폼 로그인·CSRF는 쓰지 않는다:
+ * 액세스 토큰은 Authorization 헤더, 리프레시 쿠키는 SameSite=Strict + 경로 한정(IM-25 A).
+ * 관리자 경로 /api/admin/**는 관리자 설계대로 DB 세션 쿠키 + CSRF (IM-115 A, IM-123 A, admin.web.AdminSecurityConfig, @Order(2)).
  */
 @Configuration
 @EnableConfigurationProperties({JwtProperties.class, CryptoProperties.class})
@@ -37,13 +37,6 @@ public class SecurityConfig {
                                 "/api/members/login", "/api/members/token/**").permitAll()
                         .anyRequest().authenticated());
         return common(http, jwt, TokenAudience.MEMBER);
-    }
-
-    @Bean
-    @Order(2)
-    SecurityFilterChain adminChain(HttpSecurity http, JwtService jwt) throws Exception {
-        http.securityMatcher("/api/admin/**").authorizeHttpRequests(a -> a.anyRequest().authenticated());
-        return common(http, jwt, TokenAudience.ADMIN);
     }
 
     /** 그 밖의 경로: API가 없으므로 열어 두고, 없는 주소는 404 Problem으로 응답한다. */

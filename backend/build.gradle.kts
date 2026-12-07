@@ -49,3 +49,9 @@ tasks.withType<Test> {
     systemProperty("user.timezone", "Asia/Seoul")
     testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
+
+// 로컬 첫 관리자 손 SQL 값 계산 (IM-120 A, 로컬 DB 사용법 5-3). 테스트 소스의 도구라 운영 jar에는 들어가지 않는다
+tasks.register<JavaExec>("adminSecrets") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.admin.tool.AdminSecrets")
+}

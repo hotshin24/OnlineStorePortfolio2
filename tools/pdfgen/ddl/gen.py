@@ -14,7 +14,7 @@ from mysql import binary_collation, short_name, COMMENT_COL, COMMENT_TABLE
 
 DDL = os.path.dirname(os.path.abspath(__file__))
 # V 파일 이름: 도메인 통합(DG-4 A) 뒤 테이블 접두어를 따른다. 대응 파일 키(sql_CMM.py 등)는 원본 모듈 이름 그대로
-FILE_NAME = {'CMM': 'sys_code', 'ADM': 'sys_admin', 'BAT': 'sys_batch', 'WMS': 'scm_warehouse'}
+FILE_NAME = {'CMM': 'sys_code', 'ADM': 'sys_admin', 'BAT': 'sys_batch', 'SYS': 'sys_system', 'WMS': 'scm_warehouse'}
 H = lambda s: hashlib.sha1(s.encode('utf-8')).hexdigest()[:10]
 KINDS_DB = ('CK', 'UK', 'IX', 'FK', 'PK')
 KINDS_NODB = ('APP', 'BATCH', 'NOTE', 'AUTO')  # AUTO = 다른 행·컬럼 칸에서 이미 만듦
@@ -101,7 +101,11 @@ class Gen:
             for x in split_top(str(c[6])):
                 if x == 'PK' or x.startswith('PK (') or re.fullmatch(r'PK\d', x):
                     m = re.search(r'(\d+)번째', x) or re.fullmatch(r'PK(\d)', x); r.append((int(m.group(1)) if m else 0, c[0]))
-        return [n for _, n in sorted(r)]
+        out = [n for _, n in sorted(r)]
+        first = t['biz'][0][0]  # 대리 PK + 파티션 키 복합 PK는 AUTO_INCREMENT 대리 PK가 앞 (MySQL 1075, 시스템 접속 기록 IM-118 A)
+        if 'AUTO_INCREMENT' in str(t.get('pk', '')) and len(out) > 1 and first in out and all(k == 0 for k, _ in r):
+            out = [first] + [n for n in out if n != first]
+        return out
 
     def table(self, t):
         pre, tn = t['dom'], t['t']
@@ -216,6 +220,8 @@ class Gen:
         if pt.startswith('없음') or not pt.strip() or 'RANGE COLUMNS' not in pt: return ''
         key = re.search(r'`([A-Z][A-Z0-9_]+)`', pt.split('RANGE COLUMNS', 1)[1]) or re.search(r'`([A-Z][A-Z0-9_]+_(?:AT|DT))`', pt)
         key = key.group(1)
+        if key not in self.pkcols(t):  # 시스템 정의서는 키를 RANGE COLUMNS 앞에 적음 (`ACCESSED_AT` 월 `RANGE COLUMNS` 파티션)
+            key = next((k for k in re.findall(r'`([A-Z][A-Z0-9_]+)`', pt) if k in self.pkcols(t)), key)
         assert key in self.pkcols(t), (t['t'], '파티션 키가 PK에 없음', key)
         today = datetime.date.today().replace(day=1)
         ps = []
