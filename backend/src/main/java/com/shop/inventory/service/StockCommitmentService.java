@@ -40,13 +40,16 @@ import java.util.stream.Collectors;
  *   <li>일반 주문 조건: 일반 주문 가능 수량(판매 가능 − 안전 재고) ≥ 수량 (5-1 B). 안전 재고 사용 수량은 늘 0 (IC-190 A).</li>
  *   <li>같은 주문 상품을 다시 부르면 진행 중 확보가 같은 SKU·수량일 때 그 행을 돌려주고, 다르면 오류 (IM-40 A).</li>
  * </ul>
- * 출고 차감은 StockShipmentService (IM-68 A). 입고 예정 예약, 재발송·비주문 확보는 그 뒤 범위다.
+ * 출고 차감은 StockShipmentService (IM-68 A). 출고 누락 재발송 확보는 {@link #allocateDirect} (IM-134 A). 입고 예정 예약, 비주문 확보는 그 뒤 범위다.
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 public class StockCommitmentService {
 
     public record ReserveLine(long orderItemId, long skuId, int qty) {}
+
+    /** 재발송 확보 줄: 대상 출고 요청 상품, SKU, 수량 (4-10 A) */
+    public record DirectLine(long shipmentRequestItemId, long skuId, int qty) {}
 
     /** qty가 null이면 남은 확보 수량 전부. eventKey는 해제·전환 이력 요청 키(재시도 이중 반영 방지, 예: ORDER_CANCEL:{주문 ID}:{주문 상품 ID}) */
     public record ReleaseLine(long orderItemId, Integer qty, String eventKey) {}
@@ -137,6 +140,48 @@ public class StockCommitmentService {
         });
         List<CommitmentRow> out = new ArrayList<>();
         for (ReserveLine l : lines) out.add(result.get(l.orderItemId()));
+        return out;
+    }
+
+    // ---------------- 재발송 확보 (IM-134 A) ----------------
+
+    /**
+     * 출고 누락 재발송 요청 상품의 확보를 바로 할당으로 잡는다 (4-10 A, 예약 단계 없음). 출고 센터 현재고만 쓰고(IM-134 A),
+     * 조건은 판매 가능(정상 − 예약 − 할당) ≥ 수량이라 안전 재고까지 쓴다 (5-1 B). 쓴 안전 재고는 갱신 후 값으로 계산해 확보 행에 남긴다 (IC-190 A).
+     * 한 줄이라도 모자라면 {@code OUT_OF_STOCK}으로 호출자 트랜잭션 전체가 되돌아간다. 현재고는 ID 오름차순으로 잠근다 (4-12 A).
+     */
+    public List<CommitmentRow> allocateDirect(List<DirectLine> lines) {
+        LocalDateTime now = now();
+        Map<DirectLine, Long> stockOf = new LinkedHashMap<>();
+        List<Long> missing = new ArrayList<>();
+        for (DirectLine l : lines) {
+            if (l.qty() < 1) throw new BusinessException(ErrorCode.INVALID_REQUEST, "확보 수량은 1 이상이어야 합니다.");
+            Long id = mapper.findFulfillmentStockId(l.skuId());
+            if (id == null) missing.add(l.skuId()); else stockOf.put(l, id);
+        }
+        if (!missing.isEmpty()) throw new BusinessException(ErrorCode.OUT_OF_STOCK, "출고 센터에 재고가 없는 상품이 있습니다. SKU " + missing);
+        mapper.lockStocks(new TreeSet<>(stockOf.values()));
+        List<DirectLine> ordered = new ArrayList<>(lines);
+        ordered.sort(Comparator.comparing((DirectLine l) -> stockOf.get(l)).thenComparing(DirectLine::shipmentRequestItemId));
+        Map<Long, CommitmentRow> byItem = new HashMap<>();
+        for (DirectLine l : ordered) {
+            long stockId = stockOf.get(l);
+            if (mapper.allocateDirect(new StockChange(stockId, 0, l.qty(), null, now)) == 0)
+                throw new BusinessException(ErrorCode.OUT_OF_STOCK, "출고 센터 재고가 부족합니다. SKU " + l.skuId());
+            CommitmentRow c = new CommitmentRow();
+            c.stockId = stockId;
+            c.skuId = l.skuId();
+            c.shipmentRequestItemId = l.shipmentRequestItemId();
+            c.stockCommitmentStatusCd = "ALLOCATED";
+            c.committedQty = l.qty();
+            c.remainingCommittedQty = l.qty();
+            c.safetyStockUsedQty = mapper.findSafetyStockUsed(stockId, l.qty());
+            c.committedAt = now;
+            mapper.insertDirectCommitment(c);
+            byItem.put(l.shipmentRequestItemId(), c);
+        }
+        List<CommitmentRow> out = new ArrayList<>();
+        for (DirectLine l : lines) out.add(byItem.get(l.shipmentRequestItemId()));
         return out;
     }
 

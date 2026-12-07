@@ -75,6 +75,10 @@ public enum ErrorCode {
     SHORTAGE_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 결품으로 받을 수 있는 수량을 넘거나 결품을 받지 않는 요청 상태 (IM-83 A)
     SHORTAGE_NOTICE_NO_INVALID(HttpStatus.BAD_REQUEST),    // 결품 통지 번호 형식(영문·숫자 8~40자)이 아님 (IM-82 A)
     DELIVERY_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 수기 배송 완료 일시가 출고 일시 ~ 입력 시각 밖이거나 확인 근거·사유 문구가 없음 (IM-104 A)
+    SHORTAGE_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 미수령·훼손 확정 값이 담은 수량·원인 조합에 맞지 않음 (DC-73 B, CK_DLV_WAYBILL_ITEM_*)
+    SHORTAGE_BELOW_RESHIPPED(HttpStatus.CONFLICT),         // 다시 확정한 미수령·훼손이 이미 재발송한 수량보다 작음 (IM-129 A, CK_DLV_WAYBILL_ITEM_RESHIPPED_QTY)
+    RESHIP_QTY_EXCEEDED(HttpStatus.CONFLICT),              // 재발송 수량이 확정 미수령 − 이미 재발송한 수량을 넘음 (IM-133 A)
+    RESHIP_CAUSE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),      // 운송 중 분실 줄은 출고 누락 재발송을 만들 수 없음 (사고 재발송 2차, IM-128 A)
 
     // 관리자 인증 (IM-114 A~IM-125 A)
     ADMIN_LOGIN_FAILED(HttpStatus.UNAUTHORIZED),           // 로그인 ID·비밀번호가 맞지 않거나 퇴사 계정 (어느 쪽인지 알리지 않음)

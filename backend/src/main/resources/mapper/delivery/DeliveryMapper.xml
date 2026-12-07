@@ -24,7 +24,7 @@
         SHIPMENT_REQUEST_ID, REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD, REQUESTED_AT,
         STATUS_CHANGED_AT, WAREHOUSE_RELEASED_AT, REQUEST_COMPLETED_AT, DEADLINE_BASE_DT, LEGAL_SHIP_DEADLINE_DT,
         DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, SHIPMENT_HOLD_REASON_CD, HELD_AT, HOLD_RELEASED_AT, ACTIVE_HOLD_CNT, CANCELED_AT,
-        SHIPMENT_REQUEST_CANCEL_REASON_CD, ROW_VER
+        SHIPMENT_REQUEST_CANCEL_REASON_CD, INTERNAL_SHIP_TARGET_DT, SOURCE_WAYBILL_ID, ROW_VER
     </sql>
 
     <select id="findRequestByKey" resultType="com.shop.delivery.domain.ShipmentRequestRow">
@@ -43,14 +43,15 @@
            FOR UPDATE
     </select>
 
-    <!-- 주문 원인: 회원 ID NULL(CK_DLV_SHIPMENT_REQUEST_NON_ORDER), 내부 목표 출고 일자 NULL(CK_…_INTERNAL_SHIP_TARGET_DT), 법정 기한 필수 -->
+    <!-- 주문 원인: 회원 ID NULL(CK_DLV_SHIPMENT_REQUEST_NON_ORDER), 내부 목표 출고 일자 NULL(CK_…_INTERNAL_SHIP_TARGET_DT), 법정 기한 필수.
+         출고 누락 재발송: 법정 기한 NULL, 내부 목표 출고 일자·원인 운송장 필수 (IM-135 A) -->
     <insert id="insertRequest" useGeneratedKeys="true" keyProperty="shipmentRequestId">
         INSERT INTO DLV_SHIPMENT_REQUEST (REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD, REQUESTED_AT,
-                                          STATUS_CHANGED_AT, DEADLINE_BASE_DT, LEGAL_SHIP_DEADLINE_DT, DELIVERY_SERVICE_TYPE_CD,
-                                          WAREHOUSE_ID, ACTIVE_HOLD_CNT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                          STATUS_CHANGED_AT, DEADLINE_BASE_DT, LEGAL_SHIP_DEADLINE_DT, INTERNAL_SHIP_TARGET_DT, SOURCE_WAYBILL_ID,
+                                          DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, ACTIVE_HOLD_CNT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{requestReasonCd}, #{shipmentRequestKeyVal}, #{orderId}, #{shipmentRequestStatusCd}, #{requestedAt},
-                #{statusChangedAt}, #{deadlineBaseDt}, #{legalShipDeadlineDt}, #{deliveryServiceTypeCd},
-                #{warehouseId}, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{statusChangedAt}, #{deadlineBaseDt}, #{legalShipDeadlineDt}, #{internalShipTargetDt}, #{sourceWaybillId},
+                #{deliveryServiceTypeCd}, #{warehouseId}, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="updateRequest">
@@ -71,10 +72,12 @@
     </update>
 
     <insert id="insertRequestItem" useGeneratedKeys="true" keyProperty="shipmentRequestItemId">
-        INSERT INTO DLV_SHIPMENT_REQUEST_ITEM (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD, ORDER_ITEM_ID, SKU_ID, BUNDLE_DELIVERY_YN, REQUEST_QTY,
+        INSERT INTO DLV_SHIPMENT_REQUEST_ITEM (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD, ORDER_ITEM_ID, ORIGINAL_WAYBILL_ID, ORIGINAL_SHIPMENT_REQUEST_ITEM_ID,
+                                               RESHIP_BASIS_CD, SKU_ID, BUNDLE_DELIVERY_YN, REQUEST_QTY,
                                                PACKED_TOTAL_QTY, SHIPPED_QTY, OUT_OF_STOCK_QTY, CANCEL_PENDING_QTY, CANCELED_QTY,
                                                OUT_OF_STOCK_EVENT_CNT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{shipmentRequestId}, #{requestReasonCd}, #{orderItemId}, #{skuId}, #{bundleDeliveryYn}, #{requestQty},
+        VALUES (#{shipmentRequestId}, #{requestReasonCd}, #{orderItemId}, #{originalWaybillId}, #{originalShipmentRequestItemId},
+                #{reshipBasisCd}, #{skuId}, #{bundleDeliveryYn}, #{requestQty},
                 0, 0, 0, 0, 0, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -217,7 +220,7 @@
     </update>
 
     <select id="findShipmentLines" resultType="com.shop.delivery.domain.ShipmentLine">
-        SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, i.SHIPMENT_REQUEST_ID, r.ORDER_ID, i.ORDER_ITEM_ID, i.SKU_ID, wi.PACKED_QTY
+        SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, i.SHIPMENT_REQUEST_ID, r.ORDER_ID, i.ORDER_ITEM_ID, i.SKU_ID, wi.PACKED_QTY, r.REQUEST_REASON_CD
           FROM DLV_WAYBILL w
           JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
           JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
@@ -298,6 +301,53 @@
                 #{afterRequestShippedQty}, #{afterRequestRemainingQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},
                 #{afterReturnedWaybillCnt}, #{afterLostWaybillCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+    <!-- ================= 미수령 확정·출고 누락 재발송 (IM-126~IM-138) ================= -->
+
+    <select id="lockWaybillShortageLines" resultType="com.shop.delivery.domain.WaybillShortageLine">
+        SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, wi.PACKED_QTY, wi.CONFIRMED_SHORTAGE_QTY, wi.PREVIOUS_CONFIRMED_SHORTAGE_QTY,
+               wi.DAMAGED_QTY, wi.SHORTAGE_CONFIRMED_AT, wi.SHORTAGE_CONFIRMED_ADMIN_ID, wi.SHORTAGE_CAUSE_CD, wi.DAMAGE_CAUSE_CD,
+               wi.SHORTAGE_CONFIRM_BASIS_DESC, wi.SHORTAGE_RESHIPPED_QTY, wi.DAMAGE_RESHIPPED_QTY, wi.WHOLE_BOX_RESHIPPED_QTY,
+               wi.UNDELIVERED_CANCELED_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER,
+               i.ORDER_ITEM_ID, r.ORDER_ID, i.SKU_ID, i.BUNDLE_DELIVERY_YN, i.REQUEST_REASON_CD
+          FROM DLV_WAYBILL_ITEM wi
+          JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = i.SHIPMENT_REQUEST_ID
+         WHERE wi.WAYBILL_ID = #{waybillId}
+         ORDER BY wi.SHIPMENT_REQUEST_ITEM_ID
+           FOR UPDATE OF wi
+    </select>
+
+    <!-- 다시 확정은 덮어쓰기 (DC-73 B), 직전 값은 고치기 전 확정 미수령 (DC-162 A). 사고 연결은 2차라 비워 둔다 (IM-128 A) -->
+    <update id="updateWaybillShortage">
+        UPDATE DLV_WAYBILL_ITEM
+           SET CONFIRMED_SHORTAGE_QTY = #{confirmedShortageQty},
+               PREVIOUS_CONFIRMED_SHORTAGE_QTY = #{previousConfirmedShortageQty},
+               DAMAGED_QTY = #{damagedQty},
+               SHORTAGE_CONFIRMED_AT = #{shortageConfirmedAt},
+               SHORTAGE_CONFIRMED_ADMIN_ID = #{shortageConfirmedAdminId},
+               SHORTAGE_CAUSE_CD = #{shortageCauseCd},
+               DAMAGE_CAUSE_CD = #{damageCauseCd},
+               SHORTAGE_CONFIRM_BASIS_DESC = #{shortageConfirmBasisDesc},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{waybillId} AND SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId} AND ROW_VER = #{expectRowVer}
+    </update>
+
+    <!-- 재발송 캐시는 창고 포장 누락 줄만 (운송 중 분실은 사고 재발송, 2차, IM-128 A) -->
+    <update id="addShortageReshippedQty">
+        UPDATE DLV_WAYBILL_ITEM
+           SET SHORTAGE_RESHIPPED_QTY = SHORTAGE_RESHIPPED_QTY + #{qty}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{id} AND SHIPMENT_REQUEST_ITEM_ID = #{id2}
+           AND SHORTAGE_CAUSE_CD = 'WAREHOUSE_OMISSION'
+           AND SHORTAGE_RESHIPPED_QTY + #{qty} &lt;= CONFIRMED_SHORTAGE_QTY
+           AND SHORTAGE_RESHIPPED_QTY + #{qty} + DAMAGE_RESHIPPED_QTY + WHOLE_BOX_RESHIPPED_QTY + UNDELIVERED_CANCELED_QTY &lt;= PACKED_QTY
+    </update>
+
+    <select id="countMissingReships" resultType="int">
+        SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SOURCE_WAYBILL_ID = #{waybillId} AND REQUEST_REASON_CD = 'MISSING_RESHIP'
+    </select>
+
     <!-- 관리자 담당 창고 검사용 (IM-121 A) -->
     <select id="findWarehouseOfRequest" resultType="long">
         SELECT WAREHOUSE_ID FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = #{id}

@@ -128,13 +128,23 @@
 
     <!-- ================= 출고 차감 (IM-68 A): 배송 출발 트랜잭션 ================= -->
 
-    <select id="findPlaces" resultType="com.shop.inventory.domain.CommitmentPlace">
-        SELECT c.ORDER_ITEM_ID, c.STOCK_COMMITMENT_ID, c.STOCK_ID, st.SKU_ID, st.WAREHOUSE_ID, w.WAREHOUSE_ROLE_CD,
+    <sql id="placeCols">
+        c.ORDER_ITEM_ID, c.SHIPMENT_REQUEST_ITEM_ID, c.STOCK_COMMITMENT_ID, c.STOCK_ID, st.SKU_ID, st.WAREHOUSE_ID, w.WAREHOUSE_ROLE_CD,
                c.STOCK_COMMITMENT_STATUS_CD, c.REMAINING_COMMITTED_QTY
           FROM INV_STOCK_COMMITMENT c
           JOIN INV_STOCK st ON st.STOCK_ID = c.STOCK_ID
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+    </sql>
+
+    <select id="findPlaces" resultType="com.shop.inventory.domain.CommitmentPlace">
+        SELECT <include refid="placeCols"/>
          WHERE c.ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
+    </select>
+
+    <select id="findPlacesByRequestItems" resultType="com.shop.inventory.domain.CommitmentPlace">
+        SELECT <include refid="placeCols"/>
+         WHERE c.SHIPMENT_REQUEST_ITEM_ID IN <foreach collection="requestItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
            AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
     </select>
 
@@ -168,5 +178,41 @@
         VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty},
                 #{shipmentId}, #{shipmentRequestId}, #{stockExceptionId}, #{adjustmentDetailReasonCd},
                 #{requestedAdminId}, #{approvalThresholdQty}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- ================= 재발송 확보 (IM-134 A): 출고 요청 상품 대상, 바로 할당 (4-10 A), 안전 재고까지 (5-1 B) ================= -->
+
+    <select id="findFulfillmentStockId" resultType="java.lang.Long">
+        SELECT st.STOCK_ID
+          FROM INV_STOCK st
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+         WHERE st.SKU_ID = #{skuId} AND w.WAREHOUSE_ROLE_CD = 'FULFILLMENT' AND w.CUSTOMER_SHIPMENT_YN = 'Y'
+           AND w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
+    </select>
+
+    <!-- 판매 가능 = 정상 − 예약 − 할당 (일반 주문 조건과 달리 안전 재고를 빼지 않는다, 5-1 B). 일반 주문 가능 수량이 줄면 품절 시작 일시 -->
+    <update id="allocateDirect">
+        UPDATE INV_STOCK
+           SET ALLOCATED_QTY = ALLOCATED_QTY + #{allocatedDelta},
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+           AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY &gt;= #{allocatedDelta}
+    </update>
+
+    <select id="findSafetyStockUsed" resultType="int">
+        SELECT CAST(LEAST(#{qty}, GREATEST(SAFETY_STOCK_QTY - (NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY), 0)) AS SIGNED)
+          FROM INV_STOCK WHERE STOCK_ID = #{stockId}
+    </select>
+
+    <!-- 확보 일시는 앱이 넣는다(IM-15 A). 대상은 출고 요청 상품, 상태는 바로 할당 -->
+    <insert id="insertDirectCommitment" useGeneratedKeys="true" keyProperty="stockCommitmentId">
+        INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, SHIPMENT_REQUEST_ITEM_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, FIRST_ALLOCATED_AT, ALLOCATED_AT,
+                                          CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockId}, #{shipmentRequestItemId}, 'ALLOCATED', #{committedQty}, #{safetyStockUsedQty},
+                0, 0, #{committedAt}, #{committedAt}, #{committedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 </mapper>

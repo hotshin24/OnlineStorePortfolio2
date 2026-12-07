@@ -6,7 +6,14 @@ import com.shop.admin.sms.FakeSmsSender;
 import com.shop.admin.tool.AdminSecrets;
 import com.shop.common.crypto.CryptoProperties;
 import com.shop.common.crypto.FieldCipher;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
 import com.shop.common.web.SalesChannel;
+import com.shop.delivery.domain.ShipmentRow;
+import com.shop.delivery.service.DeliveryCompletionService;
+import com.shop.delivery.service.WarehouseWorkService;
+import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
+import com.shop.delivery.service.WarehouseWorkService.PackLine;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderCreateService;
 import com.shop.payment.service.PaymentConfirmRequest;
@@ -101,6 +108,8 @@ class AdminAuthTest {
     @Autowired CryptoProperties cryptoProps;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
+    @Autowired WarehouseWorkService work;
+    @Autowired DeliveryCompletionService completion;
 
     long maxSession, maxCode, maxLog, maxHist, maxOrderId, maxShipmentId;
     List<Map<String, Object>> savedAdmins, savedStock;
@@ -210,6 +219,18 @@ class AdminAuthTest {
 
     private void cleanOrders() {
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
+        String reship = "SELECT * FROM (SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE REQUEST_REASON_CD = 'MISSING_RESHIP'"
+                + " AND SHIPMENT_REQUEST_ID IN (" + reqs + ")) x";
+        // 미수령 재확정 근거·재발송 줄이 원래 운송장 상품을 가리키므로 먼저 지운다
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?)", maxOrderId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
+                + " WHERE c.SHIPMENT_REQUEST_ITEM_ID IN (" + reship + ")");
+        jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE SHIPMENT_REQUEST_ITEM_ID IN (" + reship + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (" + reship + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
@@ -273,6 +294,45 @@ class AdminAuthTest {
         assertThat(jdbc.queryForObject("SELECT LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", LocalDateTime.class)).isEqualTo(NOW);
         // 인증번호 행: 확인 완료, 원문은 저장하지 않음 (해시만)
         assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND VERIFIED_AT IS NOT NULL", maxCode)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("미수령 확정·출고 누락 재발송 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 확정 200·재발송 201 (IM-137 A)")
+    void shortageAndReshipHttp() throws Exception {
+        long req = paidRequest();
+        long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        long waybillId = ActorContext.callAs(Actor.admin(21), () -> {
+            work.release(req);
+            ShipmentRow sh = work.createShipment(List.of(req));
+            IssuedWaybill w = work.issueWaybill(sh.shipmentId, List.of(new PackLine(item, 1)), "MEDIUM");
+            work.verifyPack(w.waybillId(), "BARCODE_SCAN");
+            work.dispatch(sh.shipmentId);
+            completion.markDelivered(w.waybillId(), NOW, "택배사 조회 화면");
+            return w.waybillId();
+        });
+        String confirmBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"shortageQty\": 1, \"shortageCauseCd\": \"WAREHOUSE_OMISSION\","
+                + " \"damagedQty\": 0}], \"basisDesc\": \"고객 전화: 박스 비어 있음\"}";
+        String reshipBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}]}";
+
+        Login md = fullLogin("md.kim", 7);
+        mvc.perform(md.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        Login bsn = fullLogin("wh.bsn", 22);
+        mvc.perform(bsn.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        Login ich = fullLogin("wh.ich", 21);
+        mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderItems[0].outcomeCd").value("REVERTED"))
+                .andExpect(jsonPath("$.lines[0].confirmedShortageQty").value(1));
+        mvc.perform(bsn.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.shipmentRequestKeyVal").value("MISSING:" + waybillId + ":1"))
+                .andExpect(jsonPath("$.shipmentRequestStatusCd").value("READY"));
+        mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESHIP_QTY_EXCEEDED"));
+        assertThat(jdbc.queryForObject("SELECT CONCAT(UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", String.class, waybillId))
+                .isEqualTo("ADMIN:21");
     }
 
     @Test

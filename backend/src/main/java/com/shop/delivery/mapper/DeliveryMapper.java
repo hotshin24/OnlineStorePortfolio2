@@ -91,6 +91,20 @@ public interface DeliveryMapper {
 
     java.time.LocalDateTime findMaxDeliveredAt(@Param("shipmentId") long shipmentId);
 
+    // ---- 미수령 확정·출고 누락 재발송 (IM-126~IM-138)
+
+    /** 운송장 상품 줄을 요청 상품 ID 순으로 잠그고 읽는다 (운송장 행 잠금 뒤) */
+    List<WaybillShortageLine> lockWaybillShortageLines(@Param("waybillId") long waybillId);
+
+    /** 확정 칸 7개(수량 3, 일시·관리자·원인 2·근거). 행 버전이 읽은 그대로일 때만 */
+    int updateWaybillShortage(WaybillShortageLine row);
+
+    /** 미수령 보충 재발송 수량 캐시 더하기 (id = 운송장, id2 = 요청 상품). 확정 미수령 이하일 때만 (CK_DLV_WAYBILL_ITEM_RESHIPPED_QTY) */
+    int addShortageReshippedQty(ItemQtyChange change);
+
+    /** 이 운송장을 원인으로 한 출고 누락 재발송 요청 수 (요청 키 순번, IM-133 A) */
+    int countMissingReships(@Param("waybillId") long waybillId);
+
     // ---- 상태 이력
 
     void insertHist(DeliveryStatusHistRow row);

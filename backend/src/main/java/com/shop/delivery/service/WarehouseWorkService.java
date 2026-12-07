@@ -317,6 +317,15 @@ public class WarehouseWorkService {
         return s;
     }
 
+    /** 출고 요청 원인 → 재고 원장 사유 (7-1 A). 1차는 주문 출고와 출고 누락 재발송만 출발한다 */
+    private static String ledgerReason(String requestReasonCd) {
+        return switch (requestReasonCd) {
+            case "ORDER" -> "SALES_SHIPMENT";
+            case "NON_ORDER" -> "NON_ORDER_SHIPMENT";
+            default -> "RESHIP_SHIPMENT";
+        };
+    }
+
     private TreeMap<Long, OrderShipmentOrder> lockOrdersOf(Collection<Long> requestIds) {
         TreeSet<Long> orderIds = new TreeSet<>();
         for (Long id : requestIds) {
@@ -476,10 +485,13 @@ public class WarehouseWorkService {
 
         List<ShipmentLine> lines = mapper.findShipmentLines(shipmentId);
         List<WaybillRow> waybills = mapper.findValidWaybills(shipmentId);
-        Map<String, ShipLine> ship = new LinkedHashMap<>();
+        // 요청 상품마다 한 줄. 원장 사유는 요청 원인으로 고른다: 주문 → 판매 출고, 출고 누락 재발송 → 재발송 출고 (7-1 A, IC-169 A)
+        Map<Long, ShipLine> ship = new LinkedHashMap<>();
         for (ShipmentLine l : lines)
-            ship.merge(l.shipmentRequestId + ":" + l.orderItemId, new ShipLine(l.shipmentRequestId, l.orderItemId, l.skuId, l.packedQty),
-                    (a, b) -> new ShipLine(a.shipmentRequestId(), a.orderItemId(), a.skuId(), a.qty() + b.qty()));
+            ship.merge(l.shipmentRequestItemId, new ShipLine(l.shipmentRequestId, l.shipmentRequestItemId, l.orderItemId, l.skuId, l.packedQty,
+                            ledgerReason(l.requestReasonCd)),
+                    (a, b) -> new ShipLine(a.shipmentRequestId(), a.shipmentRequestItemId(), a.orderItemId(), a.skuId(), a.qty() + b.qty(),
+                            a.ledgerReasonCd()));
         List<ShipLine> shipLines = new ArrayList<>(ship.values());
 
         String reason = null, message = null;
@@ -501,7 +513,7 @@ public class WarehouseWorkService {
         Map<Long, Long> commitments = stock.ship(shipmentId, s.warehouseId, shipLines, now);
         Map<Long, Integer> qtyByRequestItem = new TreeMap<>();
         for (ShipmentLine l : lines) {
-            mapper.setWaybillItemCommitment(new ItemQtyChange(l.waybillId, l.shipmentRequestItemId, 0, commitments.get(l.orderItemId)));
+            mapper.setWaybillItemCommitment(new ItemQtyChange(l.waybillId, l.shipmentRequestItemId, 0, commitments.get(l.shipmentRequestItemId)));
             qtyByRequestItem.merge(l.shipmentRequestItemId, l.packedQty, Integer::sum);
         }
         qtyByRequestItem.forEach((id, q) -> {
@@ -532,9 +544,11 @@ public class WarehouseWorkService {
             if (!next.equals(r.shipmentRequestStatusCd)) transition(r, next, "SHIPPED", shipmentId, now);
         }
 
-        // 주문: 주문 상품 출고 요청 → 출고, 첫 출고 일시 (1-7 A, OC-257 A)
+        // 주문: 주문 상품 출고 요청 → 출고, 첫 출고 일시 (1-7 A, OC-257 A). 재발송 줄은 주문 상품 상태·이력을 그대로 둔다 (IM-136 A, 출고 조 11항)
         Map<Long, Map<Long, Integer>> qtyByOrder = new TreeMap<>();
-        for (ShipmentLine l : lines) qtyByOrder.computeIfAbsent(l.orderId, k -> new HashMap<>()).merge(l.orderItemId, l.packedQty, Integer::sum);
+        for (ShipmentLine l : lines)
+            if ("ORDER".equals(l.requestReasonCd))
+                qtyByOrder.computeIfAbsent(l.orderId, k -> new HashMap<>()).merge(l.orderItemId, l.packedQty, Integer::sum);
         qtyByOrder.forEach((orderId, q) -> {
             List<OrderShipmentItem> items = orders.lockItems(orderId);
             orders.markShipped(byOrder.get(orderId), items, q, shipmentId, now);

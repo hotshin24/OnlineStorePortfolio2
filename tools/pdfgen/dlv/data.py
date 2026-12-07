@@ -472,7 +472,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
      desc='운임을 누가 내는지 (전자상거래법 18조 9·10항). 출고는 회사, 반품 회수 운임은 회수 운송장의 같은 컬럼에 둔다. 고객에게 받은 반품 배송비 금액은 클레임에 둔다 (DC-11 A).'),
  ]),
  ('예외 수동 처리', [
-  cd('WAYBILL_MANUAL_CHECK_REASON_CD','운송장 예외 수동 처리 사유 코드','Waybill Exception Manual Handling Reason Code','Y',n=30,
+  cd('WAYBILL_MANUAL_CHECK_REASON_CD','운송장 예외 수동 처리 사유 코드','Waybill Exception Manual Handling Reason Code','Y',n=40,
      desc='출고 요청과 같은 방식 (DC-25 A). 정렬은 `ATTR2` 그룹 순 (`LEGAL_DEADLINE`, `CUSTOMER_PROMISE`, `EXTERNAL_SYNC`, `OTHER`).'),
   ('MANUAL_CHECK_FLAGGED_AT','예외 수동 처리 대상 표시 일시','Exception Manual Handling Flagged At',TS,'Y','','','사유 코드와 함께 채운다 (CK).'),
   ('MANUAL_CHECK_RESOLVED_AT','예외 수동 처리 완료 일시','Exception Manual Handling Resolved At',TS,'Y','','','NULL이면 미처리 (표시 일시가 있을 때).'),
@@ -1023,7 +1023,7 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
      desc='반품 운임을 누가 내는지 (전자상거래법 18조 9·10항). 고객에게 받은 반품 배송비 금액은 클레임에 둔다 (DC-11 A). 출고 운송장과 같은 값 목록.'),
  ]),
  ('예외 수동 처리', [
-  cd('PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD','회수 운송장 예외 수동 처리 사유 코드','Pickup Waybill Exception Manual Handling Reason Code','Y',n=30,
+  cd('PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD','회수 운송장 예외 수동 처리 사유 코드','Pickup Waybill Exception Manual Handling Reason Code','Y',n=40,
      desc='출고 운송장과 같은 방식 (DC-25 A). 도착 보장 위반은 회수에 없다.'),
   ('MANUAL_CHECK_FLAGGED_AT','예외 수동 처리 대상 표시 일시','Exception Manual Handling Flagged At',TS,'Y','','','사유 코드와 함께 채운다 (CK).'),
   ('MANUAL_CHECK_RESOLVED_AT','예외 수동 처리 완료 일시','Exception Manual Handling Resolved At',TS,'Y','','','NULL이면 미처리 (표시 일시가 있을 때).'),
@@ -1602,7 +1602,8 @@ CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
 UNCONFIRMED_VALS = {('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'WAREHOUSE_WORK_CANCELED'), ('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'DISPATCH_VOIDED')}  # DC-184 A 새 값, DC-185 A 뜻 넓힘 (2026-12-05 DC-179 A로 INSPECTION_SHORTAGE 확정, 전 값은 git 이력)
 P1_UNCONFIRMED_X = {'DC-196 A'}  # DC-196 A (2026-12-07) 관리자 FK 인덱스 (2026-12-05 DC-180 A로 DC-175 A 행 확정, 전 값은 git 이력)
-P1_UNCONFIRMED_COLS = {('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'),
+P1_UNCONFIRMED_COLS = {('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'), ('DLV_WAYBILL', 'WAYBILL_MANUAL_CHECK_REASON_CD'),  # DC-203 A (2026-12-08) 길이 30 → 40
+                      
                        ('DLV_WAYBILL', 'MANUAL_DELIVERY_INPUT_ADMIN_ID'), ('DLV_WAYBILL', 'PACK_VERIFIED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'SHORTAGE_CONFIRMED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID')}  # DC-196 A (2026-12-07) 관리자 FK  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
 UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('REQUEST_REASON_CD', 'CLAIM_ID', 'PRECEDING_PICKUP_REQUEST_ID', 'SHIPMENT_REQUEST_STATUS_CD', 'REQUEST_COMPLETED_AT', 'WAREHOUSE_RELEASED_AT', 'INTERNAL_SHIP_TARGET_DT')}

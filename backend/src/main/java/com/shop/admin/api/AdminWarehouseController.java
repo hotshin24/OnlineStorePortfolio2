@@ -8,6 +8,11 @@ import com.shop.delivery.service.DeliveryCompletionService;
 import com.shop.delivery.service.DeliveryCompletionService.CompletionResult;
 import com.shop.delivery.service.DeliveryWarehouses;
 import com.shop.delivery.service.WarehouseWorkService;
+import com.shop.delivery.service.WaybillShortageService;
+import com.shop.delivery.service.WaybillShortageService.ConfirmResult;
+import com.shop.delivery.service.WaybillShortageService.ReshipInput;
+import com.shop.delivery.service.WaybillShortageService.ReshipResult;
+import com.shop.delivery.service.WaybillShortageService.ShortageInput;
 import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
 import com.shop.delivery.service.WarehouseWorkService.PackLine;
 import com.shop.delivery.service.WarehouseWorkService.ShortageResult;
@@ -24,6 +29,7 @@ import java.util.List;
 
 /**
  * 창고 작업 관리자 API (IM-124 A): 지금 서비스만 있던 출고 작업·피킹 결품·배송 완료 입력·되돌림을 연다.
+ * 미수령 확정·출고 누락 재발송도 같은 권한·범위로 연다 (IM-137 A, 고객센터 역할 권한은 화면 설계 때).
  * 모두 출고 처리 권한 (SHIPMENT, WRITE)이 필요하고(IM-119 A), 대상의 출고 창고가 담당 범위 안이어야 한다(IM-121 A).
  * 행위자는 세션의 관리자라 서비스의 관리자 검사(IM-66 A·IM-102 A)도 그대로 통과한다.
  */
@@ -33,13 +39,15 @@ public class AdminWarehouseController {
 
     private final WarehouseWorkService work;
     private final DeliveryCompletionService completion;
+    private final WaybillShortageService shortages;
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
 
-    public AdminWarehouseController(WarehouseWorkService work, DeliveryCompletionService completion, DeliveryWarehouses warehouses,
-                                    AdminAuthorization authz) {
+    public AdminWarehouseController(WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
+                                    DeliveryWarehouses warehouses, AdminAuthorization authz) {
         this.work = work;
         this.completion = completion;
+        this.shortages = shortages;
         this.warehouses = warehouses;
         this.authz = authz;
     }
@@ -59,6 +67,15 @@ public class AdminWarehouseController {
     public record DeliveryRequest(@NotNull LocalDateTime deliveredAt, @NotBlank String basisDesc) {}
 
     public record DeliveryRevertRequest(@NotBlank String reasonDesc) {}
+
+    public record ShortageLineRequest(@NotNull Long shipmentRequestItemId, @Min(0) int shortageQty, @NotBlank String shortageCauseCd,
+                                      @Min(0) int damagedQty, String damageCauseCd) {}
+
+    public record ShortageConfirmRequest(@NotEmpty List<@Valid ShortageLineRequest> lines, @NotBlank String basisDesc) {}
+
+    public record ReshipLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty) {}
+
+    public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "SHIPMENT", action = "WRITE")
@@ -119,6 +136,24 @@ public class AdminWarehouseController {
     public CompletionResult revert(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody DeliveryRevertRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         return completion.revertDelivered(id, body.reasonDesc());
+    }
+
+    @PostMapping("/waybills/{id}/shortage-confirmation")
+    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    public ConfirmResult confirmShortage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                         @Valid @RequestBody ShortageConfirmRequest body) {
+        authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
+        return shortages.confirm(id, body.lines().stream().map(l -> new ShortageInput(l.shipmentRequestItemId(), l.shortageQty(),
+                l.shortageCauseCd(), l.damagedQty(), l.damageCauseCd())).toList(), body.basisDesc());
+    }
+
+    @PostMapping("/waybills/{id}/missing-reshipments")
+    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    public ResponseEntity<ReshipResult> requestMissingReship(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                                             @Valid @RequestBody MissingReshipRequest body) {
+        authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
+        ReshipResult r = shortages.requestMissingReship(id, body.lines().stream().map(l -> new ReshipInput(l.shipmentRequestItemId(), l.qty())).toList());
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     /** 없는 행은 창고 검사를 건너뛰고 서비스가 404를 낸다 */

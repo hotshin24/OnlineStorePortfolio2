@@ -54,9 +54,25 @@ public interface StockMapper {
 
     List<CommitmentPlace> findPlaces(@Param("orderItemIds") Collection<Long> orderItemIds);
 
+    /** 출고 요청 상품 대상 확보(재발송)의 진행 중 확보 (IC-169 A, UK_INV_STOCK_COMMITMENT_ACTIVE_SHIPMENT_REQ_ITEM) */
+    List<CommitmentPlace> findPlacesByRequestItems(@Param("requestItemIds") Collection<Long> requestItemIds);
+
     int shipCommitment(ShipmentStockChange change);
 
     int shipStock(ShipmentStockChange change);
 
     void insertLedger(LedgerRow row);
+
+    // ---- 재발송 확보 (IM-134 A)
+
+    /** 사용 중인 출고 센터의 그 SKU 현재고 행 ID (잠그지 않음, 없으면 NULL) */
+    Long findFulfillmentStockId(@Param("skuId") long skuId);
+
+    /** 할당을 n 늘린다. 조건 판매 가능(정상 − 예약 − 할당) ≥ n (5-1 B, 안전 재고까지 씀). 0행이면 실물 부족 */
+    int allocateDirect(StockChange change);
+
+    /** 갱신 후 값으로 안전 재고 사용 수량 = LEAST(n, GREATEST(안전 재고 − 판매 가능, 0)) (IC-190 A, IC-406 A) */
+    int findSafetyStockUsed(@Param("stockId") long stockId, @Param("qty") int qty);
+
+    void insertDirectCommitment(CommitmentRow row);
 }

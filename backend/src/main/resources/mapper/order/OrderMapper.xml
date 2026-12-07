@@ -95,6 +95,7 @@
                                                 DELIVERY_JUDGMENT_TRIGGER_CD, DELIVERY_BASIS_WAYBILL_ID, JUDGMENT_DELIVERED_QTY, JUDGMENT_REQUIRED_QTY,
                                                 JUDGMENT_CONTRIBUTING_WAYBILL_CNT, JUDGMENT_CONFIRMED_SHORTAGE_QTY, JUDGMENT_RESHIP_DELIVERED_QTY,
                                                 JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY, STATUS_CORRECTION_TYPE_CD,
+                                                SHORTAGE_RECONFIRM_WAYBILL_ID, SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID, SHORTAGE_RECONFIRMED_AT, SHORTAGE_DELTA_QTY,
                                                 AUTO_CONFIRM_BASIS_DELIVERED_AT, AUTO_CONFIRM_BASIS_STATUS_HIST_ID,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
@@ -104,6 +105,7 @@
                 #{deliveryJudgmentTriggerCd}, #{deliveryBasisWaybillId}, #{judgmentDeliveredQty}, #{judgmentRequiredQty},
                 #{judgmentContributingWaybillCnt}, #{judgmentConfirmedShortageQty}, #{judgmentReshipDeliveredQty},
                 #{judgmentDamageReshipExcludedQty}, #{statusCorrectionTypeCd},
+                #{shortageReconfirmWaybillId}, #{shortageReconfirmShipmentRequestItemId}, #{shortageReconfirmedAt}, #{shortageDeltaQty},
                 #{autoConfirmBasisDeliveredAt}, #{autoConfirmBasisStatusHistId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>

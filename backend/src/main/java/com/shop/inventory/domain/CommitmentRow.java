@@ -10,6 +10,9 @@ public class CommitmentRow extends Audited {
     public Long stockId;
     public Long skuId;
     public Long orderItemId;
+    /** 재발송 확보 대상 출고 요청 상품 (4-10 A) */
+    public Long shipmentRequestItemId;
+    public int safetyStockUsedQty;
     public String stockCommitmentStatusCd;
     public int committedQty;
     public int releasedQty;

@@ -37,6 +37,11 @@ public class OrderItemStatusHistRow extends Audited {
     public Integer judgmentConfirmedShortageQty;
     public Integer judgmentReshipDeliveredQty;
     public Integer judgmentDamageReshipExcludedQty;
+    /** 미수령 재확정 근거 4칸: 되돌림(RECEIPT_SHORTAGE)·복귀(SHORTAGE_QTY_DECREASED) 행만 (OC-300 A, OC-313 A, CK_…_SHORTAGE_RECONFIRM) */
+    public Long shortageReconfirmWaybillId;
+    public Long shortageReconfirmShipmentRequestItemId;
+    public LocalDateTime shortageReconfirmedAt;
+    public Integer shortageDeltaQty;
     /** 정정 유형 (사유 CORRECTION일 때만, OC-275 A) */
     public String statusCorrectionTypeCd;
     /** 자동 구매 확정 기준 배송 완료 일시·이력 행 (OC-283 C, OC-293 A) */

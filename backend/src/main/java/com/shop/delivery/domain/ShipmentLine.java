@@ -9,4 +9,6 @@ public class ShipmentLine {
     public long orderItemId;
     public long skuId;
     public int packedQty;
+    /** 요청 원인 (ORDER / MISSING_RESHIP 등). 출발 때 원장 사유와 확보 찾는 방법을 가른다 (IC-169 A) */
+    public String requestReasonCd;
 }

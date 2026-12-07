@@ -79,6 +79,7 @@ shop:
     pg:
       client: fake
   delivery:
+    missing-reship-target-days: 2     # 출고 누락 재발송 내부 목표 출고 영업일 수. MISSING_RESHIP ATTR1 정책값이 [미정]이라 설정값 [확인 필요] (IM-135 A)
     carrier-vendor-id: 41             # 택배사 외부 업체 ID. SYS_EXTERNAL_VENDOR가 1차 DDL 밖이라 설정값, 테스트 데이터 택배사 행과 같음 [확인 필요: 택배사 계약] (IM-67 A)
     # 택배사 어댑터 (IM-67 A). 택배사 계약 전이라 가짜 구현(fake)만 있다
     carrier:

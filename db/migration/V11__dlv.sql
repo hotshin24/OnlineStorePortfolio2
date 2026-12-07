@@ -272,7 +272,7 @@ CREATE TABLE DLV_WAYBILL (
   BASE_FREIGHT_AMT DECIMAL(15,0) NULL COMMENT '기본 운임 (택배사에 내는 금액) | Base Freight Amount (Payable to Courier) | 운임표에서 복사한다. 고객이 낸 배송비는 주문에 있다 (주문 6-6 A).',
   SURCHARGE_FREIGHT_AMT DECIMAL(15,0) NULL COMMENT '할증 운임 (제주·도서산간) | Surcharge Freight Amount (Remote Area) | 운임표에서 복사한다.',
   FREIGHT_BEARER_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '운임 부담 주체 코드 | Freight Bearer Code | 운임을 누가 내는지 (전자상거래법 18조 9·10항). 출고는 회사, 반품 회수 운임은 회수 운송장의 같은 컬럼에 둔다. 고객에게 받은 반품 배송비 금액은 클레임에 둔다 (DC-11 A).',
-  WAYBILL_MANUAL_CHECK_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '운송장 예외 수동 처리 사유 코드 | Waybill Exception Manual Handling Reason Code | 출고 요청과 같은 방식 (DC-25 A). 정렬은 ATTR2 그룹 순 (LEGAL_DEADLINE, CUSTOMER_PROMISE, EXTERNAL_SYNC, OTHER).',
+  WAYBILL_MANUAL_CHECK_REASON_CD VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '운송장 예외 수동 처리 사유 코드 | Waybill Exception Manual Handling Reason Code | 출고 요청과 같은 방식 (DC-25 A). 정렬은 ATTR2 그룹 순 (LEGAL_DEADLINE, CUSTOMER_PROMISE, EXTERNAL_SYNC, OTHER).',
   MANUAL_CHECK_FLAGGED_AT DATETIME(6) NULL COMMENT '예외 수동 처리 대상 표시 일시 | Exception Manual Handling Flagged At | 사유 코드와 함께 채운다 (CK).',
   MANUAL_CHECK_RESOLVED_AT DATETIME(6) NULL COMMENT '예외 수동 처리 완료 일시 | Exception Manual Handling Resolved At | NULL이면 미처리 (표시 일시가 있을 때).',
   ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 (낙관적 잠금) | Row Version (Optimistic Lock) | 갱신할 때마다 1 늘린다. WHERE ROW_VER = :읽은 값으로 갱신해 0건이면 다시 읽는다 (세부 5-10).',
