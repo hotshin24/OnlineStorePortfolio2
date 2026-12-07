@@ -11,7 +11,7 @@ DEL = [('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'VARCHAR(20)', '
        ('DELETED_AT', '논리 삭제 일시', TS, 'Y', '', '')]
 PII = [('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'VARCHAR(30)', 'Y', '', ''), ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'DATE', 'Y', '', ''),
        ('PII_RETENTION_END_DT', '개인정보 파기 예정 일자', 'DATE', 'Y', '', ''), ('PII_PURGED_AT', '개인정보 파기 완료 일시', TS, 'Y', '', '')]
-DOMAINS = [('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('공급·정산', 'wms'), ('운영 기반', 'adm'), ('운영 기반', 'bat'), ('운영 기반', 'ntf'), ('마케팅·전시', 'prm'), ('마케팅·전시', 'dsp'), ('마케팅·전시', 'rvw')]  # 전시는 2026-12-07 PM-92 A(2차, 컬럼 검토용)  # 2026-12-06 도메인 통합 DG-6 B: 묶음마다 파일 하나 (testdata/gen.py가 이름이 같은 도메인을 한 파일로)  # 프로모션은 2026-12-06 PM-41 A(2차, 컬럼 검토용), 재고·배송은 2026-12-02 사용자 지시로 추가, 창고(WMS)는 2026-12-05 WC-12 A, 관리자는 2026-12-05 AD-21 A, 배치는 2026-12-05 BT-24 A
+DOMAINS = [('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('공급·정산', 'wms'), ('운영 기반', 'adm'), ('운영 기반', 'bat'), ('운영 기반', 'ntf'), ('마케팅·전시', 'prm'), ('마케팅·전시', 'dsp'), ('마케팅·전시', 'rvw'), ('고객 지원', 'cs')]  # 전시는 2026-12-07 PM-92 A(2차, 컬럼 검토용)  # 2026-12-06 도메인 통합 DG-6 B: 묶음마다 파일 하나 (testdata/gen.py가 이름이 같은 도메인을 한 파일로)  # 프로모션은 2026-12-06 PM-41 A(2차, 컬럼 검토용), 재고·배송은 2026-12-02 사용자 지시로 추가, 창고(WMS)는 2026-12-05 WC-12 A, 관리자는 2026-12-05 AD-21 A, 배치는 2026-12-05 BT-24 A
 
 
 def _mod(d, name):
@@ -32,6 +32,7 @@ def load():
             for c in key.split(' (')[0].split('/'):
                 codes[c.strip()] = [(v[0], v[1]) for v in vals]
         for c, g in getattr(m, 'REUSE', {}).items():
+            if isinstance(g, tuple): g = g[-1]  # (원래 도메인, 그룹) 형식 (고객센터 cs/data.py)
             src = [k for k in m.CODES if k.replace('_CD', '') == g or k == g + '_CD']
             if c not in codes and src: codes[c] = [(v[0], v[1]) for v in m.CODES[src[0]]]
         if d == 'cols':

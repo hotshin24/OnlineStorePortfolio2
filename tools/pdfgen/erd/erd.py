@@ -39,6 +39,8 @@ _spec = importlib.util.spec_from_file_location('erd_dsp', os.path.join(HERE, '..
 DSPD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(DSPD)
 _spec = importlib.util.spec_from_file_location('erd_rvw', os.path.join(HERE, '..', 'rvw', 'erd_rvw.py'))  # 리뷰 (2026-12-08 PM-101~PM-142)
 RVWD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(RVWD)
+_spec = importlib.util.spec_from_file_location('erd_cs', os.path.join(HERE, '..', 'cs', 'erd_cs.py'))  # 고객센터 (2026-12-08 CL-43~CL-85)
+CSD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(CSD)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -327,6 +329,7 @@ def drawio():
             + diagram('bat-summary', '운영 기반 · 배치 (SYS_BATCH_) 관계 요약', BATD.summary_cells(), 1100, 600)
             + diagram('ntf-summary', '운영 기반 · 알림 (SYS_NOTIFICATION_) 관계 요약', NTFD.summary_cells(), 1100, 650)
             + diagram('clm-summary', '고객 지원 · 클레임 (CLM_) 관계 요약', CLMD.summary_cells(), 1200, 700)
+            + diagram('cs-summary', '고객 지원 · 고객센터 (CLM_) 관계 요약', CSD.summary_cells(), 1900, 1100)
             + diagram('prm-summary', '마케팅·전시 · 프로모션 (PRM_) 관계 요약', PRMD.summary_cells(), 1700, 1000)
             + diagram('dsp-summary', '마케팅·전시 · 전시 (PRM_) 관계 요약', DSPD.summary_cells(), 2300, 1400)
             + diagram('rvw-summary', '마케팅·전시 · 리뷰 (PRM_) 관계 요약', RVWD.summary_cells(), 1500, 700)
@@ -371,6 +374,8 @@ if __name__ == '__main__':
     open(p16, 'w', encoding='utf-8').write(DSPD.mmd_summary())
     p17 = os.path.join(ROOT, 'docs', 'mmd', '마케팅전시_리뷰_관계요약.mmd')
     open(p17, 'w', encoding='utf-8').write(RVWD.mmd_summary())
+    p18 = os.path.join(ROOT, 'docs', 'mmd', '고객지원_고객센터_관계요약.mmd')
+    open(p18, 'w', encoding='utf-8').write(CSD.mmd_summary())
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
