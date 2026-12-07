@@ -25,7 +25,7 @@ li { margin: 2px 0; }
 </style></head><body>
 
 <h1>로컬 DB 사용법</h1>
-<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
+<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-07 V1~V12 기준 보완) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
 
 <div class="box">
 <b>요약.</b> 저장소 루트의 <code>compose.yaml</code>이 MySQL 8.4 컨테이너 <code>shop-mysql</code> 하나를 띄운다.
@@ -96,8 +96,9 @@ docker exec -it shop-mysql mysql -uroot -p</pre>
 </ul>
 </div>
 <div class="sec">
-<h3>3-3. 백엔드 (Spring Boot, 3단계에서 사용)</h3>
-<pre>jdbc:mysql://127.0.0.1:3306/shop?characterEncoding=UTF-8&amp;connectionTimeZone=+09:00&amp;allowPublicKeyRetrieval=true&amp;useSSL=false</pre>
+<h3>3-3. 백엔드 (Spring Boot)</h3>
+<pre>jdbc:mysql://127.0.0.1:3306/shop?characterEncoding=UTF-8&amp;connectionTimeZone=Asia/Seoul&amp;forceConnectionTimeZoneToSession=false&amp;allowPublicKeyRetrieval=true&amp;useSSL=false</pre>
+<p>시간대는 <code>Asia/Seoul</code>로 쓴다. <code>+09:00</code>은 URL에서 <code>+</code>가 공백으로 읽혀 연결이 실패한다. 백엔드 <code>application.yml</code>이 이 URL을 <code>.env</code>와 같은 이름의 환경 변수로 채운다.</p>
 <p>연결 문자셋은 꼭 <code>utf8mb4</code>(<code>characterEncoding=UTF-8</code>)여야 한다. 그래야 함수 인덱스가 조회식과 맞는다(IM-15 A).</p>
 </div>
 
@@ -116,27 +117,49 @@ docker exec -it shop-mysql mysql -uroot -p</pre>
 <tr><td><code>NOW()</code></td><td>지금 한국 시각</td><td>—</td></tr>
 </table>
 
-<div class="sec"><h2>5. 테이블 만들기 (Flyway 전에 손으로 넣어 볼 때)</h2>
-<p>평소에는 백엔드의 Flyway가 만든다. 그전에 DDL 생성기 결과를 직접 넣어 볼 때 쓴다.</p></div>
-<pre><span class="c"># ① 생성기로 SQL을 만든다 (출력 폴더는 저장소 밖 권장)</span>
-python3 tools/pdfgen/ddl/gen.py /tmp/ddl_out
+<div class="sec"><h2>5. 테이블 만들기 (백엔드 실행 = Flyway)</h2>
+<p>스키마는 백엔드를 띄우면 Flyway가 <code>db/migration/</code>의 V1~V12를 차례로 넣는다(V1~V11 DDL 생성기 출력, V12 시드: 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45). 백엔드 키 5개는 <code>.env</code>에 먼저 넣는다(각각 <code>openssl rand -base64 32</code>).</p></div>
+<pre><span class="c"># ① 백엔드 실행 (backend 폴더에서, .env를 환경 변수로)</span>
+cd backend
+set -a; . ../.env; set +a
+<span class="c"># 8080이 쓰이고 있으면 ./gradlew bootRun --args='--server.port=8089'</span>
+./gradlew bootRun
 
-<span class="c"># ② V1 → V10 순서로 넣는다 (sort -V로 V10이 V2 앞에 오지 않게)</span>
-for f in $(ls /tmp/ddl_out | sort -V); do
-  echo "== $f"
-  docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; /tmp/ddl_out/$f
-done
-
-<span class="c"># ③ 확인: 테이블 63개, FK 159개 (2026-12-06 기준)</span>
-docker exec shop-mysql mysql -ushop_app -pchange-me-app -N -e "
+<span class="c"># ② 확인: 테이블 65개(+ flyway_schema_history 1), FK 173개, 배치 작업 45행 (2026-12-07 기준)</span>
+docker exec shop-mysql mysql -ushop_app -pchange-me-app -N shop -e "
   SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='shop';
-  SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema='shop';"</pre>
+  SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema='shop';
+  SELECT COUNT(*) FROM SYS_BATCH_JOB;"</pre>
 <div class="warn">
 <ul>
-<li>다시 넣으려면 먼저 <code>docker compose down -v &amp;&amp; docker compose up -d</code>로 비운다. 그대로 다시 넣으면 "테이블이 이미 있음" 오류가 난다.</li>
-<li>Flyway를 쓰기 시작하면 손으로 넣은 테이블과 Flyway 이력이 맞지 않는다. Flyway 전에는 꼭 비운다.</li>
+<li>V 파일을 다시 만들면(정식 배포 전이라 덮어씀, IM-4 A) 이미 적용된 파일의 체크섬이 달라져 <code>bootRun</code>이 Flyway 검사에서 멈춘다. <code>docker compose down -v &amp;&amp; docker compose up -d</code>로 비우고 다시 띄운다(데이터 삭제).</li>
+<li>앱 배치는 기본으로 켜져 있어 1분마다 돈다(결제 만료·결과 불명 조회·웹훅·환불 요청 처리 등). 끄려면 <code>--args='--shop.batch.scheduling.enabled=false'</code>.</li>
 </ul>
 </div>
+
+<div class="sec"><h2>5-1. 테스트 데이터 넣기 (화면·API를 손으로 볼 때)</h2>
+<p>백엔드 테스트가 쓰는 행(<code>backend/src/test/resources/db/testdata/afterMigrate.sql</code>, 548행)을 그대로 넣는다. 상품 5개 스타일, 회원 5명, 주문·결제·출고 사례, PG 설정 11행(결제 라우팅·카드사·코드 대응)이 들어간다. PG 설정은 시드에 없어서(IM-56 A) 이 파일이나 손 SQL이 없으면 결제 시작이 503(<code>PG_ROUTING_NOT_FOUND</code>)이다.</p></div>
+<pre><span class="c"># Flyway가 V12까지 넣은 뒤 한 번만 (다시 넣으면 PK 중복 오류)</span>
+docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; backend/src/test/resources/db/testdata/afterMigrate.sql
+
+<span class="c"># 확인: 상품 상세</span>
+curl -H "X-Sales-Channel: PC" http://127.0.0.1:8080/api/products/MW26FWCT001</pre>
+<div class="warn">
+<ul>
+<li>테스트 회원의 이메일·휴대폰 해시와 암호문은 테스트 전용 키로 만든 값이라 <code>.env</code> 키로는 로그인할 수 없다. 로컬에서는 본인인증(가짜 구현) → 가입으로 새 회원을 만들어 쓴다.</li>
+<li>테스트 데이터의 결제 대기 주문·대기 웹훅은 앱 배치가 켜져 있으면 곧 만료·처리된다.</li>
+<li>테스트 데이터 파일은 생성기 출력이다(<code>python3 tools/pdfgen/ddl/testdata_sql.py backend/src/test/resources/db/testdata</code>). 직접 고치지 않는다.</li>
+</ul>
+</div>
+
+<div class="sec"><h2>5-2. DDL만 손으로 넣어 보기 (Flyway 없이)</h2>
+<pre><span class="c"># 생성기 출력을 V1 → V12 순서로 (sort -V로 V10이 V2 앞에 오지 않게). 비운 DB에서만</span>
+python3 tools/pdfgen/ddl/gen.py /tmp/ddl_out
+for f in $(ls /tmp/ddl_out | sort -V) V12__seed.sql; do
+  [ -f /tmp/ddl_out/$f ] &amp;&amp; src=/tmp/ddl_out/$f || src=db/migration/$f
+  docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; $src
+done</pre>
+<p>손으로 넣은 DB에서는 Flyway 이력이 없어 <code>bootRun</code>이 "비어 있지 않은 스키마" 오류로 멈춘다. 백엔드를 띄우기 전에 비운다. 생성기·대응 파일·테스트 데이터를 고친 뒤 전체 검증은 <code>python3 tools/pdfgen/ddl/verify.py</code>(임시 컨테이너, 로컬 DB와 별개).</p>
 
 <div class="sec"><h2>6. 로그·문제 확인</h2>
 <pre>docker compose logs -f mysql         <span class="c"># 서버 로그 계속 보기 (Ctrl+C로 나옴)</span>
@@ -167,7 +190,7 @@ docker compose logs --tail 50 mysql  <span class="c"># 마지막 50줄</span></p
 
 <div class="sec"><h2>9. 다른 DB와의 관계</h2>
 <ul>
-<li>테스트용 DB는 3단계에서 백엔드 테스트(Testcontainers)가 같은 설정으로 따로 띄운다(IM-5 A). 이 로컬 DB와는 별개다.</li>
+<li>테스트용 DB는 백엔드 테스트(Testcontainers, <code>./gradlew test</code>)가 같은 설정으로 따로 띄운다(IM-5 A). 이 로컬 DB와는 별개다. DDL 적재 검증 <code>verify.py</code>도 임시 컨테이너 <code>shop-verify</code>를 띄웠다 지운다.</li>
 <li><code>ddlcheck84</code>: 예전에 DDL 적재 검증용으로 손으로 띄운 컨테이너다. 포트를 열지 않아 <code>shop-mysql</code>과 충돌하지 않는다. 필요 없으면 <code>docker rm -f ddlcheck84</code>.</li>
 </ul></div>
 
