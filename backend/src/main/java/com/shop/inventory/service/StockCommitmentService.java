@@ -1,10 +1,14 @@
 package com.shop.inventory.service;
 
+import com.shop.common.actor.ActorContext;
+import com.shop.common.actor.ActorType;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.inventory.InventoryProperties;
 import com.shop.inventory.domain.CommitmentChange;
 import com.shop.inventory.domain.CommitmentEventRow;
 import com.shop.inventory.domain.CommitmentRow;
+import com.shop.inventory.domain.LedgerRow;
 import com.shop.inventory.domain.StockChange;
 import com.shop.inventory.domain.StockExceptionRow;
 import com.shop.inventory.domain.StockRow;
@@ -48,15 +52,20 @@ public class StockCommitmentService {
     public record ReleaseLine(long orderItemId, Integer qty, String eventKey) {}
 
     /** 결제 전 해제 사유 (이번 범위). 재고 결정 4-3 A, IC-187 A */
-    /** OUT_OF_STOCK = 배송 결품 (IM-81 A): 예약·할당 모두 풀고, 같은 결품 처리 키는 해제 이력 UK로 막는다(조용히 건너뛰지 않음, IM-82 A) */
+    /**
+     * OUT_OF_STOCK = 배송 피킹 결품 (IM-81 A): 예약·할당 모두 풀고, 같은 결품 처리 키는 해제 이력 UK로 막는다(조용히 건너뛰지 않음, IM-82 A).
+     * 같은 트랜잭션에서 정상 −n 실사 조정 원장(세부 사유 PICK_SHORTAGE)과 현장 발견 재고 예외를 남긴다 (IC-518 B, IC-520 A, IM-84 A를 바꿈)
+     */
     public enum ReleaseReason { PAYMENT_EXPIRED, PAYMENT_FAILED, ORDER_CANCELED, OUT_OF_STOCK }
 
     private static final String FULFILLMENT = "FULFILLMENT";
     private final StockMapper mapper;
+    private final InventoryProperties props;
     private final Clock clock;
 
-    public StockCommitmentService(StockMapper mapper, Clock clock) {
+    public StockCommitmentService(StockMapper mapper, InventoryProperties props, Clock clock) {
         this.mapper = mapper;
+        this.props = props;
         this.clock = clock;
     }
 
@@ -183,7 +192,14 @@ public class StockCommitmentService {
         if (work.isEmpty()) return;
         work.sort(Comparator.comparing((Work w) -> w.c().stockId).thenComparing(w -> w.c().stockCommitmentId));
         mapper.lockStocks(new TreeSet<>(work.stream().map(w -> w.c().stockId).toList()));
-        Map<Long, int[]> deltaByStock = new TreeMap<>(); // [예약, 할당]
+        boolean shortage = reason == ReleaseReason.OUT_OF_STOCK;
+        Long admin = null;
+        if (shortage) {   // 실사 조정 요청 관리자 = 결품을 등록한 관리자 (IC-521 A)
+            var actor = ActorContext.current();
+            if (actor.type() != ActorType.ADMIN) throw new BusinessException(ErrorCode.ADMIN_ACTOR_REQUIRED, "결품 실사 조정은 관리자만 등록합니다.");
+            admin = Long.parseLong(actor.id());
+        }
+        Map<Long, int[]> deltaByStock = new TreeMap<>(); // [예약, 할당, 정상]
         for (Work w : work) {
             CommitmentRow c = w.c();
             if (mapper.release(new CommitmentChange(c.stockCommitmentId, c.stockCommitmentStatusCd, w.qty(), reason.name(), now)) == 0)
@@ -199,19 +215,45 @@ public class StockCommitmentService {
             e.afterRemainingCommittedQty = after;
             e.releaseReasonCd = reason.name();
             mapper.insertEvent(e);
-            int[] d = deltaByStock.computeIfAbsent(c.stockId, k -> new int[2]);
+            int[] d = deltaByStock.computeIfAbsent(c.stockId, k -> new int[3]);
             if ("RESERVED".equals(c.stockCommitmentStatusCd)) d[0] -= w.qty(); else d[1] -= w.qty();
+            if (shortage) d[2] -= w.qty();
         }
-        deltaByStock.forEach((stockId, d) -> mapper.updateStock(new StockChange(stockId, d[0], d[1], null, now)));
-        if (reason == ReleaseReason.OUT_OF_STOCK)
-            for (Work w : work) fieldException(w.c().stockId, w.qty(), w.line().eventKey(), now);
+        deltaByStock.forEach((stockId, d) -> {
+            StockChange ch = new StockChange(stockId, d[0], d[1], null, now);
+            ch.normalDelta = d[2];
+            mapper.updateStock(ch);
+        });
+        if (!shortage) return;
+        // 현재고마다 현장 발견 예외 1건과 그 예외를 가리키는 실사 조정 원장 1행 (키 {결품 처리 키}:{현재고 ID}, IC-518 B)
+        Map<String, LedgerRow> ledger = new LinkedHashMap<>();
+        for (Work w : work) {
+            long stockId = w.c().stockId;
+            long exceptionId = fieldException(stockId, w.qty(), w.line().eventKey(), now);
+            String key = w.line().eventKey() + ":" + stockId;
+            Long requester = admin;
+            LedgerRow r = ledger.computeIfAbsent(key, k -> {
+                LedgerRow x = new LedgerRow();
+                x.stockId = stockId;
+                x.stockLedgerReasonCd = "STOCKTAKE_ADJUSTMENT";
+                x.adjustmentDetailReasonCd = "PICK_SHORTAGE";
+                x.ledgerKeyVal = k;
+                x.businessDt = now.toLocalDate();
+                x.stockExceptionId = exceptionId;
+                x.requestedAdminId = requester;
+                x.approvalThresholdQty = props.stocktakeApprovalQty();   // 복사만, 승인 검사 없음 (IC-521 A, IM-97 A)
+                return x;
+            });
+            r.normalDeltaQty -= w.qty();
+        }
+        for (LedgerRow r : ledger.values()) mapper.insertLedger(r);
     }
 
     /**
-     * 결품으로 실물이 장부보다 적을 수 있음을 현장 발견 예외로 남긴다 (IM-84 A). 정상 수량은 그대로 두고 담당자가 실사 조정한다 (7-7 A).
-     * 같은 현재고에 확인 중 현장 발견 행이 이미 있으면(UK_INV_STOCK_EXCEPTION_CHECKING) 그 행의 처리 내용에 덧붙인다.
+     * 결품을 현장 발견 예외로 남긴다 (IM-84 A, IC-518 B·IC-519 A: 결품 수량은 처리 내용 문장, 원본은 원장). 담당자가 다시 찾으면 초과 발견 조정(IC-522 A, 이번 범위 밖 IM-98 A).
+     * 같은 현재고에 확인 중 현장 발견 행이 이미 있으면(UK_INV_STOCK_EXCEPTION_CHECKING) 그 행의 처리 내용에 덧붙인다. 원장이 가리킬 예외 ID를 돌려준다.
      */
-    private void fieldException(long stockId, int qty, String key, LocalDateTime now) {
+    private long fieldException(long stockId, int qty, String key, LocalDateTime now) {
         String line = "결품 " + qty + "개 (" + key + ")";
         StockExceptionRow ex = mapper.lockCheckingFieldException(stockId);
         if (ex == null) {
@@ -220,11 +262,12 @@ public class StockCommitmentService {
             ex.detectedAt = now;
             ex.handlingCn = line;
             mapper.insertFieldException(ex);
-            return;
+            return ex.stockExceptionId;
         }
         String text = ex.handlingCn == null ? line : ex.handlingCn + "; " + line;
         ex.handlingCn = text.length() <= 667 ? text : text.substring(text.length() - 667);
         if (mapper.updateFieldException(ex) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "재고 예외 " + ex.stockExceptionId + "이 다른 처리에서 바뀌었습니다.");
+        return ex.stockExceptionId;
     }
 }

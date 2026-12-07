@@ -35,7 +35,8 @@
 
     <update id="updateStock">
         UPDATE INV_STOCK
-           SET RESERVED_QTY = RESERVED_QTY + #{reservedDelta},
+           SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
+               RESERVED_QTY = RESERVED_QTY + #{reservedDelta},
                ALLOCATED_QTY = ALLOCATED_QTY + #{allocatedDelta},
                FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
                SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
@@ -162,8 +163,10 @@
 
     <insert id="insertLedger" useGeneratedKeys="true" keyProperty="stockLedgerId">
         INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY,
-                                      SHIPMENT_ID, SHIPMENT_REQUEST_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                      SHIPMENT_ID, SHIPMENT_REQUEST_ID, STOCK_EXCEPTION_ID, ADJUSTMENT_DETAIL_REASON_CD,
+                                      REQUESTED_ADMIN_ID, APPROVAL_THRESHOLD_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty},
-                #{shipmentId}, #{shipmentRequestId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{shipmentId}, #{shipmentRequestId}, #{stockExceptionId}, #{adjustmentDetailReasonCd},
+                #{requestedAdminId}, #{approvalThresholdQty}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 </mapper>

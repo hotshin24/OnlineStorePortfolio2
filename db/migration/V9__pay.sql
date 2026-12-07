@@ -282,7 +282,7 @@ CREATE TABLE PAY_REFUND_REQUEST (
   PROCESS_STARTED_AT DATETIME(6) NULL COMMENT '환불 최초 처리 시작 일시 | Refund First Process Started At | 처리기가 처음 잡은 시각. 다시 처리해도 처음 값을 남겨 접수 대기 시간을 잰다. 시작 전이면 NULL (PYC-142 A).',
   REFUND_HOLD_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '환불 요청 보류 사유 코드 | Refund Request Hold Reason Code | 상태가 보류이면 NOT NULL, 아니면 NULL (CHECK). 보류를 풀면 비운다 (PYC-141 A).',
   REFUND_HOLD_STARTED_AT DATETIME(6) NULL COMMENT '현재 환불 보류 시작 일시 | Current Refund Hold Started At | 상태가 보류이면 NOT NULL, 아니면 NULL (CHECK). 같은 보류를 다시 점검해도 처음 시각을 유지한다. 계좌 요청 뒤 경과 일수로 재안내 대상을 고른다 (PYC-141 A).',
-  REFUND_BASE_DT DATE NULL COMMENT '환불 요청 환급 기산 일자 | Refund Request Refund Base Date | 법정 환급 기한의 기산일. 이 요청이 원본이고 취소 상세는 만들 때 복사한다. 기산일을 모르면 계산해 채우지 않고 NULL + 보류 사유 기산일 미확정으로 둔다 (5-8 A 변경, PYC-144 A). 결품 환불의 기산일은 [확인 필요: 법무, 결제일과 결품 확인일 중 무엇인지].',
+  REFUND_BASE_DT DATE NULL COMMENT '환불 요청 환급 기산 일자 | Refund Request Refund Base Date | 법정 환급 기한의 기산일. 이 요청이 원본이고 취소 상세는 만들 때 복사한다. 기산일을 모르면 계산해 채우지 않고 NULL + 보류 사유 기산일 미확정으로 둔다 (5-8 A 변경, PYC-144 A). 결품 환불의 기산일은 결제 완료 일자(대금을 지급한 날, 전자상거래법 15조 2항)이고, 결품이 기한 뒤에 나도 지난 기한 그대로 두고 보류 없이 처리한다 (PYC-208 A, 구현 IM-87 A).',
   REFUND_DUE_DT DATE NULL COMMENT '환불 요청 법정 환급 기한 일자 | Refund Request Statutory Refund Due Date | 기산일에서 영업일 달력으로 계산한다 (주문 1-8 A). 기산일이 없으면 NULL, 있으면 기한 >= 기산일 (CHECK). 취소 행을 만들기 전에 채워, 계좌를 기다리는 요청도 기한 임박 목록에 나오게 한다 (PYC-144 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',

@@ -97,6 +97,7 @@ class RefundTest {
     long maxOrderId;
     long maxShipmentId;
     long maxExceptionId;
+    long maxLedgerId;
     long maxRunId;
     List<Map<String, Object>> savedStock;
     List<Map<String, Object>> savedJobs;
@@ -106,6 +107,7 @@ class RefundTest {
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
         maxShipmentId = jdbc.queryForObject("SELECT COALESCE(MAX(SHIPMENT_ID), 0) FROM DLV_SHIPMENT", Long.class);
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
+        maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
         savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
@@ -117,8 +119,8 @@ class RefundTest {
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);   // 판매 출고·피킹 결품 실사 조정 (예외 FK보다 먼저)
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
-        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
@@ -256,6 +258,8 @@ class RefundTest {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
         long stock1Allocated = jdbc.queryForObject("SELECT ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class);
+        long stock1Normal = jdbc.queryForObject("SELECT NORMAL_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class);
+        long stock1Orderable = jdbc.queryForObject("SELECT GENERAL_ORDERABLE_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class);
         String no = notice();
         ShortageResult r = shortage(item, 1, no);
         String key = "DLV_PICK:" + item + ":" + no;
@@ -267,10 +271,19 @@ class RefundTest {
                 + " FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item))
                 .containsEntry("OUT_OF_STOCK_QTY", 1).containsEntry("OUT_OF_STOCK_EVENT_CNT", 1)
                 .containsEntry("LAST_OUT_OF_STOCK_REASON_CD", "PICKING_SHORTAGE").containsEntry("LAST_OUT_OF_STOCK_AT", NOW);
-        // 재고: 할당 확보 1 해제(사유 결품, 같은 키), 정상 수량 그대로, 현장 발견 예외 (IM-84 A)
+        // 재고: 할당 확보 1 해제(사유 결품, 같은 키) + 정상 −1 실사 조정 원장(피킹 결품) + 현장 발견 예외, 일반 주문 가능 그대로 (IC-518 B, IM-84 A를 바꿈)
         assertThat(jdbc.queryForObject("SELECT CONCAT(e.RELEASE_REASON_CD, ':', e.BEFORE_STATUS_CD, ':', e.EVENT_QTY) FROM INV_STOCK_COMMITMENT_EVENT e"
                 + " WHERE e.EVENT_KEY_VAL = ?", String.class, key)).isEqualTo("OUT_OF_STOCK:ALLOCATED:1");
         assertThat(jdbc.queryForObject("SELECT ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class)).isEqualTo(stock1Allocated - 1);
+        assertThat(jdbc.queryForObject("SELECT NORMAL_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class)).isEqualTo(stock1Normal - 1);
+        assertThat(jdbc.queryForObject("SELECT GENERAL_ORDERABLE_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class)).isEqualTo(stock1Orderable);
+        long exId = jdbc.queryForObject("SELECT STOCK_EXCEPTION_ID FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", Long.class, maxExceptionId);
+        assertThat(jdbc.queryForMap("SELECT * FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1"))
+                .containsEntry("STOCK_ID", 1L).containsEntry("STOCK_LEDGER_REASON_CD", "STOCKTAKE_ADJUSTMENT")
+                .containsEntry("ADJUSTMENT_DETAIL_REASON_CD", "PICK_SHORTAGE").containsEntry("NORMAL_DELTA_QTY", -1)
+                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_ADMIN_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", 10)
+                .containsEntry("BUSINESS_DT", day(6)).containsEntry("CREATED_BY_TYPE_CD", "ADMIN");
+        assertThat(jdbc.queryForMap("SELECT APPROVED_ADMIN_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1").get("APPROVED_ADMIN_ID")).isNull();
         assertThat(jdbc.queryForMap("SELECT STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, STOCK_ID, HANDLING_CN FROM INV_STOCK_EXCEPTION"
                 + " WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId))
                 .containsEntry("STOCK_EXCEPTION_TYPE_CD", "FIELD_DISCOVERY").containsEntry("STOCK_EXCEPTION_STATUS_CD", "CHECKING")
@@ -319,6 +332,7 @@ class RefundTest {
         ShortageResult r = shortage(item, 1, no);
 
         assertThat(r.requestStatusCd()).isEqualTo("CANCELED");
+        assertThat(count("SELECT NORMAL_DELTA_QTY FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1")).isEqualTo(-1);
         Map<String, Object> req = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", p.orderId());
         assertThat(req).containsEntry("SHIPMENT_REQUEST_CANCEL_REASON_CD", "OUT_OF_STOCK").containsEntry("CANCELED_AT", NOW);
         assertThat(jdbc.queryForObject("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', BEFORE_STATUS_CD, '>', AFTER_STATUS_CD, ':', STATUS_CHANGE_REASON_CD, ':',"
@@ -374,6 +388,11 @@ class RefundTest {
         assertThat(again.blockedReasonCd()).isEqualTo("ALREADY_PROCESSED");
         assertThat(count("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item2)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item2)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", "DLV_PICK:" + item2 + ":" + same + ":1")).isEqualTo(1);
+        // 같은 현재고 1에 확인 중 현장 발견 예외가 이미 있어 두 결품이 한 예외에 덧붙고 원장 둘 다 그 예외를 가리킴 (UK_INV_STOCK_EXCEPTION_CHECKING)
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(DISTINCT STOCK_EXCEPTION_ID) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ? AND ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'",
+                maxLedgerId)).isEqualTo(1);
     }
 
     // ---------------------------------------------------------------- PG 취소 결과
@@ -584,6 +603,7 @@ class RefundTest {
         assertThat(count("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", "DLV_PICK:" + item + ":" + no)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL LIKE ?", "DLV_PICK:" + item + ":" + no + ":%")).isEqualTo(1);
     }
 
     @Test

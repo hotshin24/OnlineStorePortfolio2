@@ -82,6 +82,7 @@ shop:
       pay-cancel-inquiry: PT1M        # 결과 불명 취소 조회·재시도 (PYC-123 A, PYC-172 A, 1분마다)
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
+    stocktake-approval-qty: 10        # STOCK_POLICY STOCKTAKE_APPROVAL_QTY [확인 필요] (7-7 A, IM-97 A)
   member:
     refresh-token-ttl: 14d            # [확인 필요: 정책값 없음]
     refresh-reuse-grace: 10s          # MEMBER_POLICY REFRESH_TOKEN_REUSE_GRACE_PERIOD (C-111 B)
