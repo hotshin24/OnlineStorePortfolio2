@@ -1,5 +1,5 @@
 # 공통코드(CMM) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 테이블 3개: 공통코드 그룹, 공통코드 값, 공통코드 그룹 사용 컬럼.
-# 근거: 공통코드 컬럼 검토 CM-1~CM-33 (2026-12-05), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
+# 근거: 공통코드 컬럼 검토 CM-1~CM-35 (2026-12-05, CM-34~CM-35는 2026-12-07), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
 # 회원 공통코드 생성기(cmm/cmm.py) 앞쪽에 있던 두 테이블 초안(Oracle 시절)을 이 파일로 옮겨 결정대로 고쳤다 (반영 방법 R-A A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -168,7 +168,8 @@ for _i in range(2, 6): CODES[f'ATTR{_i}_TYPE_CD'] = CODES['ATTR1_TYPE_CD']
 POLICY_UNIT = [('DAY', '일', 'Day', ''), ('HOUR', '시간', 'Hour', ''), ('MINUTE', '분', 'Minute', ''), ('MONTH', '개월', 'Month', ''), ('YEAR', '년', 'Year', ''),
                ('COUNT', '회', 'Count', '횟수'), ('PIECE', '개', 'Piece', '개수'), ('PERCENT', '%', 'Percent', '비율을 퍼센트 숫자로 적는다. 30%는 `30`, 소수 첫째 자리까지(`12.5`), 0~100. 계산할 때 100으로 나눈다 (CM-31 A, `_RT` 컬럼과 같은 기준)'),
                ('KRW', '원', 'Korean Won', '금액'), ('TIME_OF_DAY', '시각', 'Time of Day', '값 형식 `TIME`과 함께 쓴다'),
-               ('SECOND', '초', 'Second', '잠금 대기·동시 요청 허용 간격처럼 1분보다 짧은 값 (CM-30 A, 끝에 더해 기존 번호 그대로)')]
+               ('SECOND', '초', 'Second', '잠금 대기·동시 요청 허용 간격처럼 1분보다 짧은 값 (CM-30 A, 끝에 더해 기존 번호 그대로)'),
+               ('MULTIPLE', '배', 'Multiple', '기준 수량의 몇 배인지. 예: 재입고 알림 발송 배수 5배 (회원 `MEMBER_POLICY.RESTOCK_SEND_MULTIPLIER`, CM-35 A, 끝에 더해 기존 번호 그대로)')]
 
 # 도메인 정책 그룹 (CM-15 A~CM-18 A, CM-26~CM-30, 반영 방법 R-C A, 2026-12-05). 회원 MEMBER_POLICY·상품 PRODUCT_POLICY는 각 도메인 생성기에 있고 여기에는 새 그룹 4개만.
 # 값 행: (키, 한글, 영문, ATTR1 값('' = [미정], CM-26 A), 예시 값 여부, ATTR2 단위, ATTR3 형식, ATTR4 최소, ATTR5 최대, 쓰는 테이블, 근거, 설명, 차수 지정)
@@ -186,7 +187,7 @@ POLICY_GROUPS = [
   _p('CART_GUEST_MAX_ROWS', '비회원 키당 장바구니 행 수 상한', 'Guest Cart Max Rows', '', 'COUNT', ['ORD_CART'], 'OC-40 A', '회원과 따로'),
  ] + [_p(f'PAYMENT_DUE_{c}', f'결제 기한 ({k})', f'Payment Due ({e})', '', 'MINUTE', ['ORD_ORDER'], '3-4 A, CM-27 A',
          '주문 일시 + 이 값 = 결제 만료 일시' + ('. PG 입금 기한을 넘지 않는다' if c == 'VIRTUAL_ACCOUNT' else '')) for c, k, e in _PM] + [
-  _p('PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '', 'MINUTE', ['ORD_ORDER'], 'OC-241 A', '수단을 정하지 않고 연 통합 결제창 주문'),
+  _p('PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '30', 'MINUTE', ['ORD_ORDER'], 'OC-241 A', '수단을 정하지 않고 연 통합 결제창 주문. 값은 구현 IM-49 A 설정값 [예] (CM-34 A)', ex=True),
   _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '', 'DAY', ['ORD_ORDER'], '3-5 A', '지나면 자식 행과 함께 물리 삭제'),
   _p('AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '', 'DAY', ['ORD_ORDER_ITEM_DETAIL'], '7-4 B', '배송 완료 + 이 값. 7일 이상', mn='7'),
   _p('MIN_PAYMENT_AMOUNT', '최소 결제 금액', 'Minimum Payment Amount', '', 'KRW', ['ORD_ORDER'], '3-8 C', '애플리케이션 검사. 작아지면 적립금·예치금 사용액을 줄인다'),
@@ -208,31 +209,31 @@ POLICY_GROUPS = [
   _p('ORDER_LIST_MAX_PERIOD', '고객 주문 목록 최대 조회 기간', 'Customer Order List Max Period', '', 'MONTH', ['ORD_ORDER'], 'OC-90 A', '기본 조회는 최근 3개월'),
  ]),
  ('PAYMENT_POLICY', '결제 정책 기준값', 'Payment Policy Threshold', 'PAY', [
-  _p('APPROVAL_PENDING_TIMEOUT', '승인 요청 뒤 결과 불명 전환 시간', 'Approval Pending Timeout', '', 'MINUTE', ['PAY_PAYMENT'], '3-6 A, 3-7 A, PYC-102 B'),
-  _p('PG_APPROVAL_TIME_LIMIT', '인증 뒤 PG 승인 제한 시간', 'PG Approval Time Limit', '', 'MINUTE', ['PAY_PAYMENT_PROCESSING'], '3-8 A', '지나면 PG를 부르지 않고 만료'),
-  _p('INQUIRY_MAX_COUNT', '결과 불명 PG 조회 최대 횟수', 'PG Inquiry Max Count', '', 'COUNT', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A', '넘으면 예외 수동 처리'),
-  _p('INQUIRY_INTERVAL', 'PG 조회 간격', 'PG Inquiry Interval', '', 'MINUTE', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A'),
+  _p('APPROVAL_PENDING_TIMEOUT', '승인 요청 뒤 결과 불명 전환 시간', 'Approval Pending Timeout', '2', 'MINUTE', ['PAY_PAYMENT'], '3-6 A, 3-7 A, PYC-102 B', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('PG_APPROVAL_TIME_LIMIT', '인증 뒤 PG 승인 제한 시간', 'PG Approval Time Limit', '10', 'MINUTE', ['PAY_PAYMENT_PROCESSING'], '3-8 A', '지나면 PG를 부르지 않고 만료. 값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('INQUIRY_MAX_COUNT', '결과 불명 PG 조회 최대 횟수', 'PG Inquiry Max Count', '10', 'COUNT', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A', '넘으면 예외 수동 처리. 값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('INQUIRY_INTERVAL', 'PG 조회 간격', 'PG Inquiry Interval', '1', 'MINUTE', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A', '값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
   _p('ADDITIONAL_PAYMENT_TIMEOUT', '추가 결제 미완료 만료 시간', 'Additional Payment Timeout', '', 'HOUR', ['PAY_PAYMENT'], 'PYC-17 B', '추가 결제는 클레임과 함께 2차', ph='2차'),
-  _p('ORDER_PAYMENT_ATTEMPT_MAX', '주문별 결제 시도 최대 차수', 'Order Payment Attempt Max', '', 'COUNT', ['PAY_PAYMENT'], '결제 반복 실패 제한'),
+  _p('ORDER_PAYMENT_ATTEMPT_MAX', '주문별 결제 시도 최대 차수', 'Order Payment Attempt Max', '10', 'COUNT', ['PAY_PAYMENT'], '결제 반복 실패 제한', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
   _p('PAYMENT_FAIL_WINDOW', '결제 실패 집계 시간', 'Payment Failure Window', '1', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', 'IP·회원별 실패 횟수를 세는 시간 창. 회원 `MEMBER_POLICY`에서 옮김(회원 행은 C-276 A로 지우고 번호는 빈 자리)'),
   _p('PAYMENT_FAIL_LIMIT', '결제 실패 허용 횟수', 'Payment Failure Limit', '5', 'COUNT', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('PAYMENT_RESTRICTION_PERIOD', '결제 자동 제한 기간', 'Payment Restriction Period', '24', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '3', 'DAY', ['PAY_PAYMENT_SUPPLEMENT'], '6-3 C', '승인일 + 5일을 넘지 않는다', mx='5'),
   _p('ESCROW_REGISTRATION_RETRY_MAX', '에스크로 배송 등록 재시도 횟수', 'Escrow Registration Retry Max', '', 'COUNT', ['PAY_PAYMENT_SUPPLEMENT'], 'PYC-53 A'),
   _p('PAYMENT_REQUEST_IP_RETENTION', '결제 요청 IP 보관 기간', 'Payment Request IP Retention', '6', 'MONTH', ['PAY_PAYMENT'], '8-5 B', '원본의 "기본 6개월"'),
-  _p('REFUND_REQUEST_CLAIM_TIMEOUT', '환불 요청 처리기 선점 기한', 'Refund Request Claim Timeout', '', 'MINUTE', ['PAY_REFUND_REQUEST'], '환불 요청 다음 처리 예정 일시 설명'),
-  _p('CANCEL_RETRY_MAX', '취소 재시도 횟수', 'Cancellation Retry Max', '', 'COUNT', ['PAY_PAYMENT_CANCEL'], '5-9 A'),
-  _p('CANCEL_RETRY_INTERVAL', '취소 재시도 간격', 'Cancellation Retry Interval', '', 'MINUTE', ['PAY_PAYMENT_CANCEL'], '5-9 A'),
-  _p('CANCEL_RESPONSE_WAIT', '취소 응답 대기 한도', 'Cancellation Response Wait', '', 'MINUTE', ['PAY_PAYMENT_CANCEL'], 'PYC-172 A'),
+  _p('REFUND_REQUEST_CLAIM_TIMEOUT', '환불 요청 처리기 선점 기한', 'Refund Request Claim Timeout', '5', 'MINUTE', ['PAY_REFUND_REQUEST'], '환불 요청 다음 처리 예정 일시 설명', '값은 구현 IM-93 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('CANCEL_RETRY_MAX', '취소 재시도 횟수', 'Cancellation Retry Max', '3', 'COUNT', ['PAY_PAYMENT_CANCEL'], '5-9 A', '값은 구현 IM-93 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('CANCEL_RETRY_INTERVAL', '취소 재시도 간격', 'Cancellation Retry Interval', '5', 'MINUTE', ['PAY_PAYMENT_CANCEL'], '5-9 A', '값은 구현 IM-93 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('CANCEL_RESPONSE_WAIT', '취소 응답 대기 한도', 'Cancellation Response Wait', '1', 'MINUTE', ['PAY_PAYMENT_CANCEL'], 'PYC-172 A', '값은 구현 IM-93 A 설정값 [예] (CM-34 A)', ex=True),
   _p('POINT_RESTORE_GRACE_DAYS', '복원 적립금 유예 기한', 'Restored Point Grace Days', '30', 'DAY', ['PAY_POINT_LEDGER'], '12-3 A', '원본의 "기본 30일"', ex=True),
   _p('LEDGER_RETENTION', '적립금·예치금 원장 보관 기간', 'Point and Deposit Ledger Retention', '5', 'YEAR', ['PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER'], '12-4 A'),
   _p('WITHDRAWAL_TRANSFER_RETRY_MAX', '예치금 출금 이체 재시도 횟수', 'Deposit Withdrawal Transfer Retry Max', '', 'COUNT', ['PAY_DEPOSIT_WITHDRAWAL_REQUEST'], 'PYC-95 A'),
   _p('PG_API_LOG_RETENTION', 'PG 호출 로그 보관 기간', 'PG API Log Retention', '12', 'MONTH', ['PAY_PG_API_LOG'], '11-2 A'),
   _p('WEBHOOK_INBOX_RETENTION', '웹훅 수신함 보관 기간', 'Webhook Inbox Retention', '12', 'MONTH', ['PAY_PG_WEBHOOK_INBOX'], '11-2 A, PYC-152 A', '처리가 끝난 행만'),
-  _p('WEBHOOK_RETRY_MAX', '웹훅 처리 재시도 한도', 'Webhook Retry Max', '', 'COUNT', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-130 A'),
-  _p('WEBHOOK_RETRY_INTERVAL', '웹훅 재시도 간격', 'Webhook Retry Interval', '', 'MINUTE', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-107 A'),
-  _p('WEBHOOK_PROCESS_TIMEOUT', '웹훅 처리 제한 시간', 'Webhook Processing Timeout', '', 'MINUTE', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-107 A'),
-  _p('WEBHOOK_DEDUP_RULE_VER', '웹훅 중복 방지 키 산정 규칙 버전', 'Webhook Deduplication Key Rule Version', '', None, ['PAY_PG_WEBHOOK_INBOX'], 'PYC-128 A', '단위 없음', ty='TEXT'),
+  _p('WEBHOOK_RETRY_MAX', '웹훅 처리 재시도 한도', 'Webhook Retry Max', '5', 'COUNT', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-130 A', '값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('WEBHOOK_RETRY_INTERVAL', '웹훅 재시도 간격', 'Webhook Retry Interval', '1', 'MINUTE', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-107 A', '값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('WEBHOOK_PROCESS_TIMEOUT', '웹훅 처리 제한 시간', 'Webhook Processing Timeout', '5', 'MINUTE', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-107 A', '값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('WEBHOOK_DEDUP_RULE_VER', '웹훅 중복 방지 키 산정 규칙 버전', 'Webhook Deduplication Key Rule Version', 'TOSS_HASH_V1', None, ['PAY_PG_WEBHOOK_INBOX'], 'PYC-128 A', '단위 없음. 값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ty='TEXT', ex=True),
   _p('RECON_RETENTION', '대사 실행·불일치 보관 기간', 'Reconciliation Retention', '5', 'YEAR', ['PAY_RECONCILIATION_RUN', 'PAY_RECONCILIATION_MISMATCH'], '11-2 A'),
   _p('RECON_UNRESOLVED_ALERT_DAYS', '미해결 불일치 알림 일수', 'Unresolved Mismatch Alert Days', '', 'DAY', ['PAY_RECONCILIATION_MISMATCH'], '7-3 B'),
   _p('PG_PERF_AGG_RETENTION', 'PG 5분 성능 집계 보관 기간', 'PG 5-Minute Metric Retention', '3', 'YEAR', ['PAY_PG_METRIC_5MIN'], '7-6 B'),
@@ -273,7 +274,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 출시 전에 값을 정한다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
- ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 확정한 값이 아니다.', '정책 그룹'),
+ ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 확정한 값이 아니다.', '정책 그룹'),
  ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`SYS_CODE_GROUP_COLUMN`'),
 ]
 

@@ -112,7 +112,7 @@ CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
 NV = LC - C0 + 1; NP = PLC - CMM_POLICY_FIRST_C + 1; NPU = sum(1 for _g in PG_ for r in _g[4] if r[3] == '')
 body = ('<h1>공통코드 (SYS_CODE) — 공통코드 도메인 자체 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 공통코드 컬럼 검토 CM-1~CM-33 기준 · 테이블 구조는 <code>운영기반_컬럼정의서_검토용.pdf</code></div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-07 · 공통코드 컬럼 검토 CM-1~CM-35 기준 · 테이블 구조는 <code>운영기반_컬럼정의서_검토용.pdf</code></div>'
         f'<div class="box">공통코드 자체 그룹 {len(G)}개(값 {NV}개, 소유 <code>SYS</code>, CM-3 B) · 도메인 정책 그룹 {len(PG_)}개(값 {NP}개, 그중 값 [미정] {NPU}개, 소유는 그 도메인, CM-15 A) · 다른 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 정렬 칸은 10 단위다 (CM-5 B). 다른 도메인 공통코드 PDF의 1 단위 정렬은 그 도메인을 다시 열 때 바꾼다 (반영 방법 R-B B).<br>'

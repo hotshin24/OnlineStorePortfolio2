@@ -406,7 +406,7 @@ LAST_G, LAST_C = g - 1, c - 1
 RETIRED_POLICY = ['PAYMENT_FAIL_WINDOW', 'PAYMENT_FAIL_LIMIT', 'PAYMENT_RESTRICTION_PERIOD']
 RETIRED_POLICY_IDS = {k: CODEID.pop(('MEMBER_POLICY', k)) for k in RETIRED_POLICY}
 # 2026-12-07 C-276 A: ATTR2 단위를 `POLICY_UNIT` 코드로, ATTR3 형식(`ATTR_VALUE_TYPE`), ATTR4·ATTR5 범위(정한 것이 없으면 비움). CHECK에 같은 숫자가 든 정책값은 화면 수정 N (CM-19 A)
-_UNIT = {'개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT'}
+_UNIT = {'개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
 EDIT_N = {'DORMANT_ADVANCE_NOTICE'}  # `MBR_MEMBER` 휴면 CHECK에 30일 (C-148 B)
 for _i, _x in enumerate(G):
     if _x[0] != 'MEMBER_POLICY': continue

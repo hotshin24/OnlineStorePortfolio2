@@ -317,6 +317,8 @@ JOBS = [
  # 구현 5단계에서 더한 결제 작업 2개 (BT-44 A, 2026-12-07, 1차): 1차 행만 세는 시드에서 43·44번이 되도록 끝에 둔다. 근거 문구는 구현 시드(V12)와 같게 둔다
  ('PAY_APPROVAL_INQUIRY', '결과 불명 승인 조회', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 3-6 A, 3-7 A, 구현 IM-74 A'),
  ('PAY_WEBHOOK_PROCESS', 'PG 웹훅 처리', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 7-2 A, 3-5 C, PYC-107 A, 구현 IM-74 A'),
+ # 구현에서 더한 환불 요청 처리 작업 (BT-45 A, 2026-12-07, 1차): 시드 45번. 근거 문구는 구현 시드(V12)와 같게 둔다
+ ('PAY_REFUND_PROCESS', '환불 요청 처리', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 1-3 A, 5-1 B, 구현 IM-89 A·IM-94 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE']  # BT-25 A, BT-32 A, BT-40 A

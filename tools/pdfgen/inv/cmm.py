@@ -65,7 +65,7 @@ INV_FIRST_G, INV_FIRST_C = 1461, 102041
 # 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~, 2026-12-06 C-268 A)는 빼야 머리말이 맞는다
 MG = max(v['gid'] for v in ALL if v['gid'] < INV_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < INV_FIRST_C)
 # IC-497 A: 기존 그룹에 나중에 더한 값은 블록 번호가 밀리지 않게 늦은 값 목록으로 블록 끝 뒤 번호(102274~, 블록 값 자리 102280까지)를 받는다.
-INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK')]
+INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK'), ('ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE')]  # IC-520 A 102276
 INV_LATE_LAST_C = 102280
 g, c = INV_FIRST_G, INV_FIRST_C
 G0, C0 = g, c

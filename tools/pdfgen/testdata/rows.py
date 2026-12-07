@@ -2012,9 +2012,7 @@ _bs = _ilu.spec_from_file_location('bat_data_for_rows', _os.path.join(_os.path.d
 _BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
 # 구현에서 더한 결제 작업 2개(구현 IM-74 A)는 배치 BT-44 A(2026-12-07)로 bat/data.py JOBS 끝에 옮겼다. 1차 행만 세므로 43·44번 그대로다
 _BJOBS = list(_BD.JOBS_P1)
-assert [j[0] for j in _BJOBS[42:44]] == ['PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS']
-# 구현에서 더한 작업 (구현 IM-94 A): 배치 작업 목록(bat/data.py JOBS)에 없어 배치 도메인 넘김으로 반영할 것. 시드·테스트 데이터에만 끝(45번)에 더한다
-_BJOBS.append(('PAY_REFUND_PROCESS', '환불 요청 처리', 'PAY', _BD._M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 1-3 A, 5-1 B, 구현 IM-89 A·IM-94 A'))
+assert [j[0] for j in _BJOBS[42:45]] == ['PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS', 'PAY_REFUND_PROCESS']  # 45번은 배치 BT-45 A(2026-12-07)로 bat/data.py JOBS에 옮김 (구현 IM-94 A)
 _BJ = {j[0]: k for k, j in enumerate(_BJOBS, 1)}
 R['SYS_BATCH_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
                      EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],

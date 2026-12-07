@@ -334,7 +334,7 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
  ('환급 기한', [
   ('REFUND_BASE_DT','환불 요청 환급 기산 일자','Refund Request Refund Base Date','DATE','Y','','',
    '법정 환급 기한의 기산일. 이 요청이 원본이고 취소 상세는 만들 때 복사한다. 기산일을 모르면 계산해 채우지 않고 NULL + 보류 사유 기산일 미확정으로 둔다 '
-   '(5-8 A 변경, PYC-144 A). 결품 환불의 기산일은 [확인 필요: 법무, 결제일과 결품 확인일 중 무엇인지].'),
+   '(5-8 A 변경, PYC-144 A). 결품 환불의 기산일은 결제 완료 일자(대금을 지급한 날, 전자상거래법 15조 2항)이고, 결품이 기한 뒤에 나도 지난 기한 그대로 두고 보류 없이 처리한다 (PYC-208 A, 구현 IM-87 A).'),
   ('REFUND_DUE_DT','환불 요청 법정 환급 기한 일자','Refund Request Statutory Refund Due Date','DATE','Y','','IX (함수 인덱스)',
    '기산일에서 영업일 달력으로 계산한다 (주문 1-8 A). 기산일이 없으면 NULL, 있으면 기한 >= 기산일 (CHECK). 취소 행을 만들기 전에 채워, 계좌를 기다리는 요청도 기한 임박 목록에 나오게 한다 (PYC-144 A).'),
  ]),
@@ -1132,7 +1132,7 @@ CODES = {
    ('FAILED','실패','Failed','완료된 환불·복원 금액이 0이고 실행 결과를 확인한 뒤 최종 실패로 닫음. 일시 오류·결과 불명은 넣지 않음 (PYC-140 A)')),
  'REFUND_HOLD_REASON_CD': vals(('ACCOUNT_REQUIRED','환불 계좌 필요','Refund Account Required','PG 취소가 안 되고 송금할 계좌가 아직 없음'),
    ('EXECUTION_UNKNOWN','실행 결과 확인 대기','Execution Result Unknown','PG 취소나 송금의 실행 여부가 미확정. 새로 보내지 않고 기존 실행 결과를 먼저 조회. 예외 수동 처리로 넘긴 취소 행(실패·처리 필요 Y·예외 완료 일시 NULL)이 있어 운영자 처리를 기다릴 때도 이 사유 (PYC-167 A, PYC-170 A)'),
-   ('DUE_BASE_UNCONFIRMED','환급 기산일 미확정','Refund Base Date Unconfirmed','기한 적용 대상인데 기산일을 정하지 못해 운영 확인 필요 (PYC-144 A)'),
+   ('DUE_BASE_UNCONFIRMED','환급 기산일 미확정','Refund Base Date Unconfirmed','기한 적용 대상인데 기산일을 정하지 못해 운영 확인 필요 (PYC-144 A). 결품 환불은 결제 완료 일자가 기산일이라 이 사유를 쓰지 않는다 (PYC-208 A)'),
    ('RECONCILIATION_REQUIRED','금액 대사 필요','Reconciliation Required','취소 행·원장 원천과 완료 누계가 맞지 않아 추가 실행을 멈춤 (PYC-143 A)')),
  'ADDITIONAL_PAYMENT_REASON_CD': vals(('EXCHANGE_SHIPPING_FEE','교환 배송비','Exchange Shipping Fee',''),('REMOTE_AREA_FEE','도서산간 추가 배송비','Remote Area Fee',''),('OVER_REFUND_RECOVERY','과다 환불 회수','Over-Refund Recovery','5-7 A'),
    ('RETURN_SHIPPING_FEE','반품 배송비','Return Shipping Fee','환불액에서 뺄 수 없는 반품 배송비 부족분. `CLAIM_ID` 필수 (클레임 CL-19 A, PYC-198 A)'),('REPAIR_FEE','수선비','Repair Fee','유상 수선비. `CLAIM_ID` 필수 (클레임 CL-30 A, PYC-198 A)')),

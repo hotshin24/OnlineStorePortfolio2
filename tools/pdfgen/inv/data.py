@@ -213,6 +213,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '세트 풀기 출고·입고와 되묶기 출고·입고도 이 형식이고, 한 번의 풀기·되묶기는 세트 행과 낱개 행이 모두 같은 요청 키를 써서 그 키로 묶인다 (IC-374 A). '
    '한 요청으로 SKU 여러 개를 처리하면(예: 셔츠 M 3벌과 니트 L 2벌을 한 번에 불량 전환) 원장은 현재고마다 1행이라 끝에 현재고 ID를 붙인다 (IC-122 A, 최대 78자). '
    '④ 정정 `REVERSAL:{원래 원장 ID}`, 재기록 `REPOST:{원래 원장 ID}`(IC-88 A), 기초 재고 `OPENING:{현재고 ID}`(IC-82 A). '
+   '⑤ 피킹 결품 실사 조정은 결품 처리 키 뒤에 현재고 ID를 붙인 `DLV_PICK:{출고 요청 상품 ID}:{WMS 결품 통지 번호}:{현재고 ID}`다. 같은 결품 통지가 다시 오면 이 UK와 재고 해제 이력 UK가 함께 막는다. 그 뒤 실물을 찾아 늘리는 초과 발견 조정은 ① 형식(처리 ID = 현장 발견 재고 예외 ID)이다 (IC-518 B, IC-522 A). '
    '같은 키로 두 번 넣으면 UK 위반으로 처리 전체가 되돌아간다. 원장에 파티션이 없어 업무 일자와 상관없이 한 번만이다 (IC-400 A).'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','',
    '수불부·특정 날짜 수량·내부 대사 ①이 쓰는 날짜 (8-2 C). 처리 일시(`CREATED_AT`)보다 늦을 수 없다 (CK). 미마감 달(또는 승인받아 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 넣을 수 있다(IC-264 A). 애플리케이션이 월 마감 테이블로 검사한다.'),
@@ -244,7 +245,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
      '보류 설정, 보류 해제, 보류에서의 불량 전환(보류 증감 ≠ 0) (IC-55 A, IC-86 A). 같은 INV 안이라 FK다 (2-4 A). (`STOCK_HOLD_ID`, `STOCK_ID`)가 보류 건 UK1을 가리키는 복합 FK라 다른 현재고의 보류 건을 가리킬 수 없다 (IC-297 A, FK는 2차). '
      '보류 건의 해제 누계를 같은 트랜잭션에서 고치고, 보류 설정을 정정·재기록하면 보류 건의 보류 수량을 고친다 (IC-54 A, IC-294 A).'),
   fk('STOCK_EXCEPTION_ID','재고를 바꾼 재고 예외 식별 번호','Stock-Changing Stock Exception Identifier','INV_STOCK_EXCEPTION','Y','',
-     '실사 조정 (7-7 A, 8-8 후속 B). 이동 중 분실을 정리하는 창고 이동 입고 행도 대사 ⑥ 예외를 채운다 (IC-362 B). 대사 차이·현장 발견 예외 행이 조정 요청 역할을 한다. 같은 INV 안이라 FK다 (2-4 A). 예외는 파티션이 없어 FK를 걸 수 있다 (T-2 A, MY-7 A).'),
+     '실사 조정 (7-7 A, 8-8 후속 B). 이동 중 분실을 정리하는 창고 이동 입고 행도 대사 ⑥ 예외를 채운다 (IC-362 B). 피킹 결품 실사 조정과 그 뒤 초과 발견 조정은 결품 트랜잭션이 만들거나 덧붙인 현장 발견 예외를 채운다 (IC-518 B, IC-522 A). 대사 차이·현장 발견 예외 행이 조정 요청 역할을 한다. 같은 INV 안이라 FK다 (2-4 A). 예외는 파티션이 없어 FK를 걸 수 있다 (T-2 A, MY-7 A).'),
   ('SHIPMENT_REQUEST_ID','이 출고가 처리한 출고 요청 식별 번호','Shipment Request Identifier Fulfilled by This Shipment',ID,'Y','','FK 없음 (인덱스 없음)',
    '판매·재발송·비주문 출고이면 NOT NULL, 다른 사유이면 NULL (CK, IC-106 A). 합포장 출고는 출고 요청마다 행을 나눈다. 회계 구분을 정하는 값(재발송의 클레임 귀책, 비주문 유형)이 출고 요청에 있어 7-8 A가 행 단위로 작동한다. '
    '예: 교환 재발송(고객 귀책)과 사고 재발송(회사 귀책) 티셔츠가 한 박스로 나가면 원장 2행. 다른 도메인이라 FK 없이 두고, 조회는 출고 ID 인덱스로 찾아 이 값으로 거른다. 재고를 바꾼 처리가 아니라 관련 기록이라 "처리는 정확히 하나" CK에 넣지 않는다. 정정·재기록 행은 원래 행과 같은 값. '
@@ -267,9 +268,9 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
   cd('DEFECT_REASON_CD','불량 사유 코드','Defect Reason Code','Y',
      desc='불량 전환이면 NOT NULL, 아니면 NULL (CK, IC-114 A). 오염·파손·봉제·원단·인쇄·부자재·기타. 정상에서의 불량 전환은 처리 기록이 없어 원장이 유일한 기록이라, 원인별·SKU별 불량 집계와 공장 반품 근거로 쓴다. 사유 설명 필수는 그대로다(IC-5 A). WMS 입고 검수와 클레임 반품 검수도 같은 공통코드 그룹을 쓴다(넘김). 정정 행은 원래 행과 같은 값.'),
   adm('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',
-      desc='실사 조정을 요청한 관리자. 사유가 실사 조정이면 NOT NULL, 아니면 NULL (CK, IC-110 A). 승인 관리자와 같으면 막는다(자기 승인 금지 CK). 승인이 필요한 조정은 승인 트랜잭션에서 원장을 넣어 `CREATED_BY`가 승인자라, 요청자는 이 컬럼에만 남는다. 정정 행은 원래 행과 같은 값. ' + ADM),
+      desc='실사 조정을 요청한 관리자. 사유가 실사 조정이면 NOT NULL, 아니면 NULL (CK, IC-110 A). 피킹 결품 실사 조정은 결품을 등록한 관리자다(IC-521 A). 승인 관리자와 같으면 막는다(자기 승인 금지 CK). 승인이 필요한 조정은 승인 트랜잭션에서 원장을 넣어 `CREATED_BY`가 승인자라, 요청자는 이 컬럼에만 남는다. 정정 행은 원래 행과 같은 값. ' + ADM),
   adm('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',
-      desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수 (7-7 A). 기준을 행에 복사해 CHECK가 검사한다 (IC-111 A). 요청 관리자와 같을 수 없다 (IC-110 A). 실사 조정이 아니면 NULL (CK, IC-118 A). FK라 MySQL이 인덱스를 만든다 (IC-116 A의 인덱스 없음을 IC-513 A로 바꿈). 승인과 원장 반영이 같은 트랜잭션이라 승인 시각은 `CREATED_AT`이다 (IC-112 A). ' + ADM),
+      desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수 (7-7 A). 피킹 결품 실사 조정은 승인 없이 넣고 사후 확인한다(IC-521 A). 결품 뒤 찾아 늘리는 초과 발견 조정에는 기준이 그대로 걸린다(IC-522 A). 기준을 행에 복사해 CHECK가 검사한다 (IC-111 A). 요청 관리자와 같을 수 없다 (IC-110 A). 실사 조정이 아니면 NULL (CK, IC-118 A). FK라 MySQL이 인덱스를 만든다 (IC-116 A의 인덱스 없음을 IC-513 A로 바꿈). 승인과 원장 반영이 같은 트랜잭션이라 승인 시각은 `CREATED_AT`이다 (IC-112 A). ' + ADM),
   qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity',
       '원장을 넣는 순간의 실사 조정 승인 기준 수량(공통코드 정책값 `STOCK_POLICY.STOCKTAKE_APPROVAL_QTY`)을 복사하고 고치지 않는다. 사유가 실사 조정이면 NOT NULL, 아니면 NULL (CK, IC-111 A). 정책값이 10개에서 20개로 바뀌어도 당시 기준이 남는다. '
       '비교 수량(늘어난 수량 합과 줄어든 수량 합의 절대값 중 큰 값)이 이 값을 넘으면 승인 관리자 NOT NULL (CK). 예: 정상 −15, 불량 +15면 비교 수량 15, 기준 10이면 승인 필수. 금액 기준은 원가가 없어 쓰지 않는다(6-5 A). 정정 행은 원래 행과 같은 값.',d='',null='Y',t='INT'),
@@ -297,10 +298,11 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
         '사유가 판매·재발송·비주문 출고이면 `SHIPMENT_REQUEST_ID` NOT NULL, 아니면 NULL (IC-106 A)',
         '`REVERSED_STOCK_LEDGER_ID IS NULL OR REPOSTED_FROM_STOCK_LEDGER_ID IS NULL` (한 행이 정정 행이면서 재기록 행일 수 없다. 둘 다 채우면 방향 CHECK가 재기록 값을 반대로 읽는다. 재기록 행이 다시 틀리면 그 재기록 행을 정정한다, IC-117 A)',
         '`ADJUSTMENT_DETAIL_REASON_CD`는 실사 조정일 때만 NOT NULL. `STOCKTAKE_ID`는 실사 조정이 아니면 NULL (IC-91 A)',
+        '세부 사유가 피킹 결품 `PICK_SHORTAGE`이면 `LEDGER_KEY_VAL LIKE \'DLV_PICK:%\'`이고 `STOCK_EXCEPTION_ID` NOT NULL (IC-518 B, IC-520 A)',
         '사유가 실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID`가 모두 NULL이다: 다른 사유 행에 승인자가 있으면 막는다 (IC-110 A, IC-111 A, IC-118 A)',
         '`APPROVED_ADMIN_ID IS NULL OR APPROVED_ADMIN_ID <> REQUESTED_ADMIN_ID` (자기 승인 금지, IC-110 A). 승인 관리자가 NULL(기준 이하)이면 통과한다',
-        '실사 조정이고 `GREATEST(GREATEST(NORMAL_DELTA_QTY,0) + GREATEST(INSPECTION_PENDING_DELTA_QTY,0) + GREATEST(DEFECTIVE_DELTA_QTY,0) + GREATEST(HOLD_DELTA_QTY,0), -(LEAST(NORMAL_DELTA_QTY,0) + LEAST(INSPECTION_PENDING_DELTA_QTY,0) + LEAST(DEFECTIVE_DELTA_QTY,0) + LEAST(HOLD_DELTA_QTY,0))) > APPROVAL_THRESHOLD_QTY`이면 `APPROVED_ADMIN_ID` NOT NULL. 비교 수량은 늘어난 합과 줄어든 합(절대값) 중 큰 값이라 버킷 사이 이동을 한 번만 센다. 정정 행은 부호만 반대라 같은 값으로 통과한다 (IC-111 A)',
-        '실사 조정 세부 사유가 분실·파손·이동 중 분실이면 `PHYSICAL_TOTAL_DELTA_QTY` < 0 (이동 중 분실 IC-362 B), 초과 발견이면 > 0. 입력 오류 정정·원인 불명은 제한 없음. 정정 행은 반대로 본다 (IC-113 A)',
+        '실사 조정이고 `GREATEST(GREATEST(NORMAL_DELTA_QTY,0) + GREATEST(INSPECTION_PENDING_DELTA_QTY,0) + GREATEST(DEFECTIVE_DELTA_QTY,0) + GREATEST(HOLD_DELTA_QTY,0), -(LEAST(NORMAL_DELTA_QTY,0) + LEAST(INSPECTION_PENDING_DELTA_QTY,0) + LEAST(DEFECTIVE_DELTA_QTY,0) + LEAST(HOLD_DELTA_QTY,0))) > APPROVAL_THRESHOLD_QTY`이면 `APPROVED_ADMIN_ID` NOT NULL. 비교 수량은 늘어난 합과 줄어든 합(절대값) 중 큰 값이라 버킷 사이 이동을 한 번만 센다. 정정 행은 부호만 반대라 같은 값으로 통과한다 (IC-111 A). 세부 사유가 피킹 결품이면 이 검사를 하지 않는다(적용 기준 수량은 그대로 복사, 기준을 넘는 결품은 매일 검증이 재고 예외 목록에 올려 관리자가 사후 확인, IC-521 A)',
+        '실사 조정 세부 사유가 분실·파손·이동 중 분실·피킹 결품이면 `PHYSICAL_TOTAL_DELTA_QTY` < 0 (이동 중 분실 IC-362 B, 피킹 결품 IC-520 A), 초과 발견이면 > 0. 입력 오류 정정·원인 불명은 제한 없음. 정정 행은 반대로 본다 (IC-113 A)',
         '사유가 불량 전환이면 `DEFECT_REASON_CD` NOT NULL, 아니면 NULL (IC-114 A)',
         '`BUSINESS_DT <= DATE(CREATED_AT)` (8-2 C)'])  # 창고 이동 자리만 CK 행은 IC-358 C로 지움
 
@@ -1084,7 +1086,7 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
  ('처리', [
   adm('HANDLED_ADMIN_ID','처리 관리자 식별 번호','Handling Administrator Identifier',desc='처리 완료·조정 완료·조정 없음이면 NOT NULL (CK). ' + ADM),
   ('HANDLED_AT','처리 일시','Handled At',TS,'Y','','','처리를 마친 시각. 확인 중이 아니면 NOT NULL (CK). 보존 기간의 기산점 (T-2 A).'),
-  ('HANDLING_CN','처리 내용','Handling Content','VARCHAR(667)','Y','','','확인 결과와 조치. 조정 없음이면 이유를 적는다 (7-7 A).'),
+  ('HANDLING_CN','처리 내용','Handling Content','VARCHAR(667)','Y','','','확인 결과와 조치. 조정 없음이면 이유를 적는다 (7-7 A). 피킹 결품 현장 발견 예외는 결품마다 "결품 n개 (결품 처리 키)"를 덧붙인다. 수량의 원본은 같은 키의 실사 조정 원장이라 이 칸은 확인할 일을 적는 곳이다. 찾으면 초과 발견 조정 수량, 못 찾으면 그 사실을 적고 종결한다 (IC-519 A, IC-522 A).'),
  ]),
  ('동시 갱신', [rowver()]),
  ],
@@ -1727,7 +1729,8 @@ CODES = {
    ('FOUND','초과 발견','Found Surplus','장부보다 실물이 많음(분실 처리한 물건을 다른 선반에서 찾음 등). 실물 합계 증가 (IC-113 A). 회계 처리 [확인 필요: 감모손실 환입인지 잡이익인지]'),
    ('INPUT_ERROR','입력 오류 정정','Input Error Correction','정정 반대 행(T-6 B)으로 잡지 못한 오래된 입력 오류'),
    ('UNKNOWN','원인 불명','Unknown Cause',''),
-   ('TRANSFER_LOSS','이동 중 분실','Lost in Transfer','창고 이동에서 출발했지만 도착하지 않은 수량. 도착 창고 행에 이동 입고 +n(정리 행)과 함께 남긴다. 실물 합계 감소 (IC-362 B)')),
+   ('TRANSFER_LOSS','이동 중 분실','Lost in Transfer','창고 이동에서 출발했지만 도착하지 않은 수량. 도착 창고 행에 이동 입고 +n(정리 행)과 함께 남긴다. 실물 합계 감소 (IC-362 B)'),
+   ('PICK_SHORTAGE','피킹 결품','Pick Shortage','피킹에서 할당된 실물이 선반에 없음. 결품 트랜잭션에서 정상 −n, 원장 키 `DLV_PICK:`, 승인 기준 적용 안 함(사후 확인), 현장 발견 예외를 함께 엶. 대부분 위치 오류라 도난·분실 `LOSS`와 나눠 감모손실 판단에 쓴다. 실물 합계 감소 (IC-518 B, IC-520 A, IC-521 A)')),
  'DEFECT_REASON_CD': vals(
    ('STAIN','오염','Stain','얼룩, 변색, 화장품·잉크 묻음'),
    ('DAMAGE','파손·찢어짐','Damage / Tear','찢어짐, 구멍, 올 나감'),
@@ -1819,7 +1822,7 @@ CODES = {
    ('INTERNAL_RECON_HOLD','내부 대사 ⑤ 보류','Internal Reconciliation (Hold)','대사. 대상 현재고. 보류 = 진행 중 보류 건의 남은 수량 합계 (IC-52 C). 보류 건별로 보류 설정·정상 해제·불량 전환도 맞춘다 (IC-298 B, 대상 보류 건 IC-349 A)'),
    ('INTERNAL_RECON_TRANSFER','내부 대사 ⑥ 창고 이동','Internal Reconciliation (Warehouse Transfer)','대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 = 출발 수량 캐시 ≤ 예정 수량이고 도착 원장 합계 ≤ 출발 원장 합계, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B, IC-466 B)'),
    ('INTERNAL_RECON_MONTHLY','내부 대사 ④ 월 수불','Internal Reconciliation (Monthly Movement)','대사. 대상 현재고. 비교 구분 실물 합계. 전월말 실물 + 월 누계 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 당월말 실물 (월 마감 때, IC-7 A, IC-380 A)'),
-   ('FIELD_DISCOVERY','현장 발견','Field Discovery','대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A)'),
+   ('FIELD_DISCOVERY','현장 발견','Field Discovery','대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A). 1차는 피킹 결품만: 결품 트랜잭션이 확인 중으로 만들고(같은 현재고에 확인 중 행이 있으면 처리 내용에 덧붙임), 담당자가 위치를 다시 찾아 초과 발견 조정 또는 못 찾음으로 종결한다 (IC-518 B, IC-519 A, IC-522 A)'),
    ('EXPIRED_RESERVATION','만료 지난 예약','Expired Reservation Remaining','신호 1. 대상 확보. 만료 배치 실패'),
    ('INSPECTION_BACKLOG','검수 대기 적체','Inspection Backlog','신호 2. 대상 현재고. 기준 일수보다 오래된 생산·반품(고객 직접 반품 포함)·반송 입고분이 아직 검수 대기 (원장 입고 행의 처리 시각으로 판정, IC-2 B, IC-90 B)'),
    ('OVERDUE_INBOUND_PLAN','예정일 지난 미입고','Overdue Inbound Plan','신호 4. 대상 입고 예정'),
@@ -1985,7 +1988,8 @@ UNCONFIRMED_COLS = {# 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2
                     ('INV_SAFETY_STOCK_HIST', 'INBOUND_PLANNED_DT_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'INBOUND_UNRECEIVED_QTY_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_AT'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_QTY'),
                     ('INV_SAFETY_STOCK_HIST', 'RELATED_STOCK_EXCEPTION_ID'), ('INV_SAFETY_STOCK_HIST', 'RELATED_EXHIBITION_ID'),  # IC-512 A
                     ('INV_STOCK', 'STOCK_COMPOSITION_TYPE_CD'), ('INV_STOCK_LEDGER', 'STOCK_HOLD_ID'), ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD'), ('INV_STOCK_LEDGER', 'STOCK_EXCEPTION_ID'), ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'TRANSFER_INBOUND_PLAN_ID'), ('INV_STOCK', 'WAREHOUSE_ID'), ('INV_STOCK', 'LOCATION_ID')}  # IC-352 B 창고 FK, IC-353 재확인 A 대표 로케이션 (2026-12-02)  # IC-297 A: 보류 건 복합 FK로 바뀜 (2026-12-02). IC-129 B 수동 안전 재고 종료일, IC-199 A 입고 예정 컬럼 3개는 2026-11-29 사용자 확정 지시로 확정
-UNCONFIRMED_X = {('INV_RECONCILIATION_RUN', 'IC-514 A'), ('INV_STOCK_LEDGER', 'IC-513 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-513 A'), ('INV_INBOUND_PLAN', 'IC-513 A'), ('INV_STOCK_EXCEPTION', 'IC-513 A'), ('INV_STOCK_GRADE_STANDARD', 'IC-513 A'),  # IC-513 A (2026-12-07)
+UNCONFIRMED_X = {('INV_STOCK_LEDGER', 'IC-520 A'), ('INV_STOCK_LEDGER', 'IC-521 A'),  # 2026-12-07 피킹 결품 실사 조정 CHECK
+                 ('INV_RECONCILIATION_RUN', 'IC-514 A'), ('INV_STOCK_LEDGER', 'IC-513 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-513 A'), ('INV_INBOUND_PLAN', 'IC-513 A'), ('INV_STOCK_EXCEPTION', 'IC-513 A'), ('INV_STOCK_GRADE_STANDARD', 'IC-513 A'),  # IC-513 A (2026-12-07)
                  ('INV_STOCK', 'IC-458 A'), ('INV_SAFETY_STOCK_HIST', 'IC-460 A'), ('INV_SAFETY_STOCK_HIST', 'IC-512 A'),  # IC-458 A·IC-460 A (2026-12-05)
                  ('INV_STOCK_COMMITMENT_EVENT', 'IC-422 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-423 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-426 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-427 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-428 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-429 A'),  # IC-422~IC-429 (2026-12-05)
                  ('INV_STOCK_COMMITMENT_EVENT', 'IC-485 A'),  # IC-485 A (2026-12-05)
@@ -1993,7 +1997,8 @@ UNCONFIRMED_X = {('INV_RECONCILIATION_RUN', 'IC-514 A'), ('INV_STOCK_LEDGER', 'I
                  ('INV_STOCK_LEDGER', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'MySQL은 FK 컬럼을 앞에 둔'), ('INV_STOCK_LEDGER', 'IC-373 A'), ('INV_STOCK', 'IC-353 재확인 A'), ('INV_STOCK', 'IC-366 A'), ('INV_STOCK_LEDGER', 'IC-365 B'), ('INV_STOCK_LEDGER', 'IC-367 A'), ('INV_STOCK_LEDGER', 'IC-358 C'), ('INV_STOCK_LEDGER', 'IC-362 B'), ('INV_STOCK_COMMITMENT', 'IC-359 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-359 A')}  # 2026-12-02 창고 2곳으로 고친 확정 테이블의 인덱스·CHECK 행  # IC-281~IC-283 A·IC-288 B로 고친 CHECK·UK는 2026-11-29 IC-290 A로 확정
 # IC-240 A 확보 CK는 IC-248 A로, IC-129 B 현재고 CK는 2026-11-29 사용자 확정 지시로 확정했다
 # 확정 뒤 뜻(설명)이 바뀐 코드 값: 확정 칸을 비운다 (IC-241 A, 용어만 바뀐 값은 넣지 않음)
-UNCONFIRMED_VALS = {('INV_STOCK_COMMITMENT', 'RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE'), ('INV_STOCK_COMMITMENT_EVENT', 'RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE'),  # IC-471 A: 1차로 연 값
+UNCONFIRMED_VALS = {('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'),  # IC-520 A (2026-12-07) 새 값
+                    ('INV_STOCK_COMMITMENT', 'RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE'), ('INV_STOCK_COMMITMENT_EVENT', 'RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE'),  # IC-471 A: 1차로 연 값
                     ('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'POLICY_DEFAULT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'CALCULATED_SAFETY_STOCK'),  # 둘째: IC-460 A 새 값
                     # IC-414 A·IC-415 A·IC-417 A·IC-418 A (2026-12-05): 관리자 변경 사유 4개에 근거 컬럼 필수·연결이 붙어 뜻이 넓어짐
                     ('INV_SAFETY_STOCK_HIST', 'ADMIN_CHANGE_REASON_CD', 'CS_RESERVE_ADJUSTMENT'), ('INV_SAFETY_STOCK_HIST', 'ADMIN_CHANGE_REASON_CD', 'STAGED_RELEASE'),
@@ -2075,12 +2080,14 @@ CONFIRM = [
 
 # IC-363 재확인 A (2026-12-02): 창고 이동을 1차에 연다. 1차에 원천이 없는 값(WMS, SCM, 보류 건, 월 마감, 사은품·운영자재)은 2차, 일부 용도만 1차인 값은 "1차 (…만)" (IC-372 A)
 CODE_PHASE.update({('STOCK_LEDGER_REASON_CD', 'TRANSFER_OUT'): '1차', ('STOCK_LEDGER_REASON_CD', 'TRANSFER_IN'): '1차',
-                   ('STOCK_LEDGER_REASON_CD', 'STOCKTAKE_ADJUSTMENT'): '1차 (이동 중 분실만)',
+                   ('STOCK_LEDGER_REASON_CD', 'STOCKTAKE_ADJUSTMENT'): '1차 (이동 중 분실, 피킹 결품과 그 초과 발견만)',  # IC-518 B, IC-522 A (2026-12-07)
                    ('STOCK_COMMITMENT_STATUS_CD', 'RESERVED_INBOUND'): '1차 (창고 이동 전환만)', ('STOCK_COMMITMENT_STATUS_CD', 'WAITING_INBOUND'): '1차 (창고 이동 전환만)',
                    ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'TO_ON_HAND'): '1차 (창고 이동만)', ('INBOUND_PLAN_TYPE_CD', 'PRODUCTION'): '2차'})
 CODE_PHASE.update({('ADJUSTMENT_DETAIL_REASON_CD', v): '2차' for v in ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN')})
+CODE_PHASE.update({('ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'): '1차', ('ADJUSTMENT_DETAIL_REASON_CD', 'FOUND'): '1차 (피킹 결품 예외의 초과 발견만)'})  # IC-520 A, IC-522 A (2026-12-07)
 for _c in ('STOCK_EXCEPTION_TYPE_CD', 'RECONCILIATION_TYPE_CD'):
     CODE_PHASE.update({(_c, v): '2차' for v in ('INV_WMS_RECONCILIATION', 'INTERNAL_RECON_MONTHLY', 'INTERNAL_RECON_HOLD', 'FIELD_DISCOVERY', 'INSPECTION_BACKLOG', 'LONG_HOLD')})
+CODE_PHASE[('STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY')] = '1차 (피킹 결품만)'  # IC-518 B (2026-12-07): 피킹 결품 확인 업무
 CODE_PHASE.update({('RECONCILIATION_TARGET_CD', v): '2차' for v in ('FREEBIE_STOCK', 'SUPPLY_STOCK')})
 CODE_PHASE.update({('RECONCILIATION_BUCKET_CD', v): '2차' for v in ('PHYSICAL_TOTAL', 'HOLD_SET', 'HOLD_RELEASE', 'HOLD_TO_DEFECT')})
 
