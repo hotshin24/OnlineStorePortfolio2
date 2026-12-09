@@ -44,7 +44,7 @@ public class OrderableSku {
     public String withdrawalRestrictionCd;
     public String withdrawalRestrictionNoticeCn;
 
-    // 가격 (그 시각 가격 이력 행)
+    // 가격 (반영된 행, 화면 캐시와 같음, IM-142 A)
     public Long salePriceHistId;
     public BigDecimal salePriceAmt;
     public BigDecimal listPriceAmt;

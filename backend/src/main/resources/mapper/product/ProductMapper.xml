@@ -42,7 +42,7 @@
     <select id="findCards" resultType="com.shop.product.domain.ProductCard">
         SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, s.LIST_PRICE_AMT,
                <include refid="cardPrice"/> AS SALE_PRICE_AMT,
-               COALESCE(s.LOWEST_PRICE_DISCOUNT_RT, s.CURRENT_DISCOUNT_RT) AS DISCOUNT_RT,
+               COALESCE(s.LOWEST_PRICE_DISCOUNT_RT, 0) AS DISCOUNT_RT,
                s.FIRST_DISPLAYED_AT,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
                  WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
@@ -74,7 +74,8 @@
 
     <!-- 카드의 컬러칩: 컬러칩 이미지 → 스타일별 HEX → 컬러 마스터 HEX 순 (PC-134 A) -->
     <select id="findColorChips" resultType="com.shop.product.domain.ProductCard$ColorChip">
-        SELECT c.STYLE_ID, c.STYLE_COLOR_ID, c.COLOR_DISPLAY_NM,
+        SELECT c.STYLE_ID, c.STYLE_COLOR_ID, c.COLOR_DISPLAY_NM, c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT,
+               c.COMPARE_BASE_PRICE_AMT, c.COMPARE_BASE_FROM_AT,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
                  WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
                COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL
@@ -101,7 +102,7 @@
         SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, cat.CATEGORY_PATH_KEY_VAL, cat.CATEGORY_NM,
                s.SALE_STATUS_CD AS STYLE_SALE_STATUS_CD, s.SALE_START_AT AS STYLE_SALE_START_AT, s.SALE_END_AT AS STYLE_SALE_END_AT,
                s.DISPLAY_START_AT AS STYLE_DISPLAY_START_AT,
-               s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT, s.CURRENT_DISCOUNT_RT, s.TAXATION_TYPE_CD,
+               s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT, s.TAXATION_TYPE_CD,
                d.PURCHASE_TARGET_CD, d.MIN_PURCHASE_GRADE_CD, d.PER_ORDER_LIMIT_QTY, d.DAILY_LIMIT_QTY, d.PER_MEMBER_TOTAL_LIMIT_QTY,
                d.COUPON_EXCLUDED_YN, d.POINT_USE_EXCLUDED_YN, d.WITHDRAWAL_RESTRICTION_CD, d.WITHDRAWAL_RESTRICTION_NOTICE_CN,
                d.DELIVERY_TYPE_CD, d.REVIEW_CNT, d.REVIEW_AVERAGE_RATING_VAL,
@@ -117,7 +118,7 @@
 
     <select id="findColors" resultType="com.shop.product.domain.ProductDetail$Color">
         SELECT c.STYLE_COLOR_ID, col.COLOR_CD, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD, c.SALE_START_AT, c.SALE_END_AT,
-               c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT, c.PREORDER_YN,
+               c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT, c.COMPARE_BASE_PRICE_AMT, c.COMPARE_BASE_FROM_AT, c.PREORDER_YN,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
                  WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
                COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL
@@ -148,14 +149,10 @@
          ORDER BY m.STYLE_COLOR_ID IS NOT NULL, m.STYLE_COLOR_ID, m.MEDIA_TYPE_CD, m.SORT_SN, m.STYLE_MEDIA_ID
     </select>
 
-    <!-- 주문 일시에 유효한 가격 행: 철회되지 않고 적용 시작 ≤ 주문 일시 < 적용 종료(NULL이면 같은 종류 다음 행까지라 시작이 가장 늦은 행).
-         반영 일시(APPLIED_AT)가 아니라 적용 기간으로 고른다 (주문 OC-303 A "그 시각 가격 이력") -->
-    <sql id="priceValidAt">
-        p.WITHDRAWN_AT IS NULL AND p.APPLY_START_AT &lt;= #{now} AND (p.APPLY_END_AT IS NULL OR p.APPLY_END_AT &gt; #{now})
-    </sql>
-
     <!-- 주문할 SKU (주문 OC-327 A·OC-329 A·OC-303 A·OC-308 A·OC-328 A). 보이지 않는 SKU는 행이 없다.
-         판매가 행은 그 컬러의 판매가 행을 먼저, 없을 때만 스타일 전체 판매가 행. SKU 추가 금액 행이 없으면 0 (OC-334 A) -->
+         가격은 화면과 같은 반영된 행 (IM-142 A): 판매가 = 컬러 캐시 CURRENT_PRICE_HIST_ID(컬러 특가, 없으면 스타일 전체 판매가 행),
+         추가 금액 = SKU 캐시 CURRENT_EXTRA_PRICE_HIST_ID(없으면 0, OC-334 A), 정가 = 반영됐고 끝나지 않은 정가 행.
+         적용 기간 시각 조회는 반영 배치가 아직 반영하지 않은 행을 읽어 화면 가격과 어긋나므로 쓰지 않는다 -->
     <select id="findOrderableSkus" resultType="com.shop.product.domain.OrderableSku">
         SELECT k.SKU_ID, k.SKU_NO, k.SIZE_CD, k.SALE_STATUS_CD AS SKU_SALE_STATUS_CD, k.SALE_START_AT AS SKU_SALE_START_AT,
                k.SALE_END_AT AS SKU_SALE_END_AT, k.PER_ORDER_LIMIT_QTY AS SKU_PER_ORDER_LIMIT_QTY,
@@ -181,19 +178,12 @@
           JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
           JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
-          LEFT JOIN PRD_PRICE_HIST sp ON sp.PRICE_HIST_ID =
-               (SELECT p.PRICE_HIST_ID FROM PRD_PRICE_HIST p
-                 WHERE p.STYLE_ID = s.STYLE_ID AND p.PRICE_ROW_TYPE_CD = 'SALE_PRICE'
-                   AND (p.STYLE_COLOR_ID = c.STYLE_COLOR_ID OR p.STYLE_COLOR_ID IS NULL) AND <include refid="priceValidAt"/>
-                 ORDER BY p.STYLE_COLOR_ID IS NULL, p.APPLY_START_AT DESC, p.PRICE_HIST_ID DESC LIMIT 1)
+          LEFT JOIN PRD_PRICE_HIST sp ON sp.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID AND sp.STYLE_ID = s.STYLE_ID
           LEFT JOIN PRD_PRICE_HIST lp ON lp.PRICE_HIST_ID =
                (SELECT p.PRICE_HIST_ID FROM PRD_PRICE_HIST p
-                 WHERE p.STYLE_ID = s.STYLE_ID AND p.PRICE_ROW_TYPE_CD = 'LIST_PRICE' AND <include refid="priceValidAt"/>
-                 ORDER BY p.APPLY_START_AT DESC, p.PRICE_HIST_ID DESC LIMIT 1)
-          LEFT JOIN PRD_PRICE_HIST xp ON xp.PRICE_HIST_ID =
-               (SELECT p.PRICE_HIST_ID FROM PRD_PRICE_HIST p
-                 WHERE p.SKU_ID = k.SKU_ID AND p.PRICE_ROW_TYPE_CD = 'SKU_EXTRA_PRICE' AND <include refid="priceValidAt"/>
-                 ORDER BY p.APPLY_START_AT DESC, p.PRICE_HIST_ID DESC LIMIT 1)
+                 WHERE p.STYLE_ID = s.STYLE_ID AND p.PRICE_ROW_TYPE_CD = 'LIST_PRICE' AND p.APPLIED_AT IS NOT NULL AND p.ENDED_AT IS NULL
+                 ORDER BY p.APPLIED_AT DESC, p.PRICE_HIST_ID DESC LIMIT 1)
+          LEFT JOIN PRD_PRICE_HIST xp ON xp.PRICE_HIST_ID = k.CURRENT_EXTRA_PRICE_HIST_ID
          WHERE k.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
            AND k.DISPLAY_YN = 'Y'
            AND <include refid="visibleStyle"/>

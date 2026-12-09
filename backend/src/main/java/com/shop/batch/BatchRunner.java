@@ -194,6 +194,12 @@ public class BatchRunner {
             summary.merge(name, 1, (a, b) -> (Integer) a + (Integer) b);
         }
 
+        /** 결과 요약 JSON의 목록에 항목 하나를 더한다 (알림 대신 남기는 항목 등, IM-143 A) */
+        @SuppressWarnings("unchecked")
+        public void note(String list, Map<String, Object> item) {
+            ((List<Object>) summary.computeIfAbsent(list, k -> new ArrayList<>())).add(item);
+        }
+
         /** 대상 묶음 하나를 처리하고 진행 일시를 남긴다. 대상 하나의 예외는 그 대상의 실패로 센다 */
         public <T> void each(List<T> items, Function<T, String> key, Function<T, Outcome> work) {
             run.targetCnt += items.size();

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.mapper.PriceBatchMapper">
+
+    <!-- 반영할 수 있는 요청 (요청 완료, 결재 불필요·승인) -->
+    <sql id="reflectable">
+        r.PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED' AND r.PRICE_CHANGE_APPROVAL_STATUS_CD IN ('NOT_REQUIRED', 'APPROVED')
+    </sql>
+
+    <sql id="setUpdated">
+        UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
+    </sql>
+
+    <select id="findApplyTargetStyles" resultType="long">
+        SELECT DISTINCT x.STYLE_ID FROM (
+            SELECT p.STYLE_ID FROM PRD_PRICE_HIST p
+              JOIN PRD_PRICE_CHANGE_REQUEST r ON r.PRICE_CHANGE_REQUEST_ID = p.PRICE_CHANGE_REQUEST_ID
+             WHERE p.APPLIED_AT IS NULL AND p.WITHDRAWN_AT IS NULL AND <include refid="reflectable"/>
+               AND (p.APPLY_START_AT &lt;= #{now} OR (p.PRICE_ROW_TYPE_CD = 'SALE_PRICE' AND p.APPLY_END_AT &lt;= #{now}))
+            UNION ALL
+            SELECT p.STYLE_ID FROM PRD_PRICE_HIST p
+             WHERE p.PRICE_ROW_TYPE_CD = 'SALE_PRICE' AND p.STYLE_COLOR_ID IS NOT NULL
+               AND p.APPLIED_AT IS NOT NULL AND p.ENDED_AT IS NULL AND p.APPLY_END_AT &lt;= #{now}
+        ) x
+         WHERE x.STYLE_ID &gt; #{afterId}
+         ORDER BY x.STYLE_ID
+         LIMIT #{limit}
+    </select>
+
+    <select id="lockStyleSkus" resultType="long">
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY k.SKU_ID FOR UPDATE OF k
+    </select>
+
+    <select id="lockStyle" resultType="com.shop.product.domain.StylePriceLock">
+        SELECT STYLE_ID, LIST_PRICE_AMT, MAX_DISCOUNT_RT, RESPONSIBLE_MD_ADMIN_ID
+          FROM PRD_STYLE WHERE STYLE_ID = #{styleId} FOR UPDATE
+    </select>
+
+    <select id="lockStyleRows" resultType="com.shop.product.domain.PriceRow">
+        SELECT p.PRICE_HIST_ID, p.PRICE_CHANGE_REQUEST_ID, p.STYLE_ID, p.STYLE_COLOR_ID, p.SKU_ID, p.PRICE_ROW_TYPE_CD,
+               p.LIST_PRICE_AMT, p.SALE_PRICE_AMT, p.EXTRA_PRICE_AMT, p.APPLY_START_AT, p.APPLY_END_AT, p.PRICE_CHANGE_REASON_CD,
+               p.EXTENDED_SALE_PRICE_HIST_ID, p.APPLIED_AT, p.ENDED_AT, p.WITHDRAWN_AT, p.PRICE_WITHDRAWAL_REASON_CD,
+               r.PRICE_CHANGE_REQUEST_STATUS_CD AS REQUEST_STATUS_CD, r.PRICE_CHANGE_APPROVAL_STATUS_CD AS APPROVAL_STATUS_CD,
+               r.APPROVAL_BASIS_JSON, r.REQUEST_DEFAULT_MAX_DISCOUNT_RT
+          FROM PRD_PRICE_HIST p
+          JOIN PRD_PRICE_CHANGE_REQUEST r ON r.PRICE_CHANGE_REQUEST_ID = p.PRICE_CHANGE_REQUEST_ID
+         WHERE p.STYLE_ID = #{styleId}
+         ORDER BY p.PRICE_HIST_ID
+           FOR UPDATE OF p
+    </select>
+
+    <!-- 자동 철회는 관리자 NULL (CK_PRD_PRICE_HIST_WITHDRAWN) -->
+    <update id="withdrawRow">
+        UPDATE PRD_PRICE_HIST
+           SET WITHDRAWN_AT = #{now}, PRICE_WITHDRAWAL_REASON_CD = #{reason}, WITHDRAWN_BY_ADMIN_ID = NULL, <include refid="setUpdated"/>
+         WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+    </update>
+
+    <update id="markApplied">
+        UPDATE PRD_PRICE_HIST SET APPLIED_AT = #{now}, <include refid="setUpdated"/>
+         WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+    </update>
+
+    <update id="markEnded">
+        UPDATE PRD_PRICE_HIST SET ENDED_AT = #{now}, <include refid="setUpdated"/>
+         WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NOT NULL AND ENDED_AT IS NULL
+    </update>
+
+    <select id="findStyleColorIds" resultType="long">
+        SELECT STYLE_COLOR_ID FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} ORDER BY STYLE_COLOR_ID
+    </select>
+
+    <select id="findSkuIds" resultType="long">
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY k.SKU_ID
+    </select>
+
+    <!-- 즉시 할인 캐시 4개(PROMOTION_*)는 2차라 건드리지 않는다 (IM-144 C). 행 버전은 화면 컬럼만 올린다 (PC-296 A) -->
+    <update id="updateStyleCache">
+        UPDATE PRD_STYLE
+           SET LIST_PRICE_AMT = #{p.listPriceAmt}, CURRENT_SALE_PRICE_AMT = #{p.currentSalePriceAmt}, CURRENT_DISCOUNT_RT = #{p.currentDiscountRt},
+               CURRENT_PRICE_HIST_ID = #{p.currentPriceHistId}, CURRENT_PRICE_APPLY_END_AT = #{p.currentPriceApplyEndAt},
+               LOWEST_SALE_PRICE_AMT = #{p.lowestSalePriceAmt}, LOWEST_PRICE_DISCOUNT_RT = #{p.lowestPriceDiscountRt},
+               NEXT_SALE_PRICE_AMT = #{p.nextSalePriceAmt}, NEXT_PRICE_APPLY_START_AT = #{p.nextPriceApplyStartAt},
+               PRICE_CACHE_UPDATED_AT = #{p.now}, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{p.styleId}
+    </update>
+
+    <update id="updateColorCache">
+        UPDATE PRD_STYLE_COLOR
+           SET CURRENT_SALE_PRICE_AMT = #{p.currentSalePriceAmt}, CURRENT_PRICE_HIST_ID = #{p.currentPriceHistId},
+               NEXT_SALE_PRICE_AMT = #{p.nextSalePriceAmt}, NEXT_PRICE_APPLY_START_AT = #{p.nextPriceApplyStartAt},
+               COMPARE_BASE_PRICE_AMT = #{p.compareBasePriceAmt}, COMPARE_BASE_FROM_AT = #{p.compareBaseFromAt},
+               PRICE_CACHE_UPDATED_AT = #{p.now}, <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{p.styleColorId}
+    </update>
+
+    <update id="updateSkuCache">
+        UPDATE PRD_SKU
+           SET EXTRA_PRICE_AMT = #{amt}, CURRENT_EXTRA_PRICE_HIST_ID = #{histId},
+               NEXT_EXTRA_PRICE_AMT = #{nextAmt}, NEXT_EXTRA_PRICE_APPLY_START_AT = #{nextAt},
+               EXTRA_PRICE_CACHE_UPDATED_AT = #{now}, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{skuId}
+    </update>
+
+    <select id="findDelayedEnds" resultType="map">
+        SELECT p.STYLE_ID AS styleId, p.PRICE_HIST_ID AS priceHistId, s.RESPONSIBLE_MD_ADMIN_ID AS mdAdminId
+          FROM PRD_PRICE_HIST p JOIN PRD_STYLE s ON s.STYLE_ID = p.STYLE_ID
+         WHERE p.PRICE_ROW_TYPE_CD = 'SALE_PRICE' AND p.APPLIED_AT IS NOT NULL AND p.ENDED_AT IS NULL
+           AND p.WITHDRAWN_AT IS NULL AND p.APPLY_END_AT &lt;= #{now}
+         ORDER BY p.STYLE_ID, p.PRICE_HIST_ID
+    </select>
+
+    <!-- 결재 대기 요청과 기한 후보 3개 -->
+    <sql id="pendingApprovalCols">
+        r.PRICE_CHANGE_REQUEST_ID, r.REQUESTED_BY_ADMIN_ID,
+        (SELECT MIN(p.APPLY_START_AT) FROM PRD_PRICE_HIST p
+          WHERE p.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID AND p.WITHDRAWN_AT IS NULL) AS FIRST_APPLY_START_AT,
+        (SELECT MIN(e.APPLY_DEADLINE_AT) FROM PRD_PRICE_END_CHANGE e
+          WHERE e.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID AND e.END_CHANGE_STATUS_CD = 'PENDING') AS FIRST_END_CHANGE_DEADLINE_AT,
+        (SELECT MIN(t.APPLY_END_AT) FROM PRD_PRICE_HIST p JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = p.EXTENDED_SALE_PRICE_HIST_ID
+          WHERE p.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID AND p.WITHDRAWN_AT IS NULL) AS FIRST_EXTENDED_END_AT
+    </sql>
+
+    <select id="findPendingApprovals" resultType="com.shop.product.domain.PendingApproval">
+        SELECT <include refid="pendingApprovalCols"/>
+          FROM PRD_PRICE_CHANGE_REQUEST r
+         WHERE r.PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED' AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING'
+           AND r.PRICE_CHANGE_REQUEST_ID &gt; #{afterId}
+         ORDER BY r.PRICE_CHANGE_REQUEST_ID
+         LIMIT #{limit}
+    </select>
+
+    <select id="lockRequestStyles" resultType="long">
+        SELECT s.STYLE_ID FROM PRD_STYLE s
+         WHERE s.STYLE_ID IN (SELECT p.STYLE_ID FROM PRD_PRICE_HIST p WHERE p.PRICE_CHANGE_REQUEST_ID = #{requestId}
+                              UNION
+                              SELECT t.STYLE_ID FROM PRD_PRICE_END_CHANGE e JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = e.PRICE_HIST_ID
+                               WHERE e.PRICE_CHANGE_REQUEST_ID = #{requestId})
+         ORDER BY s.STYLE_ID
+           FOR UPDATE
+    </select>
+
+    <select id="lockPendingApproval" resultType="com.shop.product.domain.PendingApproval">
+        SELECT <include refid="pendingApprovalCols"/>
+          FROM PRD_PRICE_CHANGE_REQUEST r
+         WHERE r.PRICE_CHANGE_REQUEST_ID = #{requestId}
+           AND r.PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED' AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING'
+           FOR UPDATE OF r
+    </select>
+
+    <!-- 기한 경과: 결재자 NULL, 처리 일시 NOT NULL (CK_PRD_PRICE_CHANGE_REQUEST_APPROVAL_DECIDED) -->
+    <update id="expireRequest">
+        UPDATE PRD_PRICE_CHANGE_REQUEST
+           SET PRICE_CHANGE_APPROVAL_STATUS_CD = 'EXPIRED', APPROVAL_DECIDED_AT = #{now}, APPROVED_BY_ADMIN_ID = NULL, <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING'
+    </update>
+
+    <select id="findWaitingRowIds" resultType="long">
+        SELECT PRICE_HIST_ID FROM PRD_PRICE_HIST
+         WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+         ORDER BY PRICE_HIST_ID
+    </select>
+
+    <select id="findExtensionRestoreIds" resultType="long">
+        SELECT PRICE_HIST_ID FROM PRD_PRICE_HIST
+         WHERE EXTENDED_SALE_PRICE_HIST_ID IN <foreach collection="specialIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+         ORDER BY PRICE_HIST_ID
+    </select>
+
+    <update id="withdrawEndChanges">
+        UPDATE PRD_PRICE_END_CHANGE
+           SET END_CHANGE_STATUS_CD = 'WITHDRAWN', WITHDRAWN_AT = #{now}, WITHDRAWN_BY_ADMIN_ID = NULL,
+               PRICE_WITHDRAWAL_REASON_CD = 'APPROVAL_EXPIRED', <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND END_CHANGE_STATUS_CD = 'PENDING'
+    </update>
+</mapper>

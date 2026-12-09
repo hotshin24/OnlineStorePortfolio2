@@ -5,7 +5,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 목록 카드 1개. 가격은 캐시 컬럼 그대로 (IM-34 A): 판매가 = 컬러 중 최저가, 없으면 스타일 판매가. */
+/**
+ * 목록 카드 1개. 가격은 캐시 컬럼 그대로 (IM-34 A): 판매가 = 컬러 중 최저가, 없으면 스타일 판매가.
+ * 할인율은 정가 대비가 아니라 컬러별 비교 기준가(지금 표시 가격 전 20일 안 최저 판매가) 대비 최대값 (PC-320 A, IM-144 C).
+ */
 public class ProductCard {
     public Long styleId;
     public String styleNo;
@@ -13,6 +16,7 @@ public class ProductCard {
     public String brandNm;
     public BigDecimal listPriceAmt;
     public BigDecimal salePriceAmt;
+    /** 컬러별 비교 기준가 대비 할인율의 최대값 (%), 할인 표시가 없으면 0 */
     public Integer discountRt;
     public String thumbnailUrl;
     public LocalDateTime firstDisplayedAt;
@@ -26,5 +30,11 @@ public class ProductCard {
         public String colorDisplayNm;
         public String swatchImageUrl;
         public String swatchHexVal;
+        public java.math.BigDecimal salePriceAmt;
+        /** 줄 그은 가격: 비교 기준가와 그 기간 시작. 없으면 할인 표시를 하지 않는다 (PC-320 A) */
+        public java.math.BigDecimal compareBasePriceAmt;
+        public LocalDateTime compareBaseFromAt;
+        /** 비교 기준가 대비 할인율 (%), 내림 */
+        public Integer discountRt;
     }
 }

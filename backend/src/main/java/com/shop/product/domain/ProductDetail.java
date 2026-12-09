@@ -22,7 +22,6 @@ public class ProductDetail {
     @JsonIgnore public LocalDateTime styleDisplayStartAt;
     public BigDecimal listPriceAmt;
     public BigDecimal currentSalePriceAmt;
-    public Integer currentDiscountRt;
     public String taxationTypeCd;
 
     // 판매 상세 (PC-294 A)
@@ -66,6 +65,11 @@ public class ProductDetail {
         @JsonIgnore public LocalDateTime saleStartAt;
         @JsonIgnore public LocalDateTime saleEndAt;
         public BigDecimal salePriceAmt;
+        /** 줄 그은 가격: 비교 기준가(지금 표시 가격 전 20일 안 최저 판매가)와 그 기간 시작. 정가 대비 할인율은 내보내지 않는다 (PC-320 A, IM-144 C) */
+        public BigDecimal compareBasePriceAmt;
+        public LocalDateTime compareBaseFromAt;
+        /** 비교 기준가 대비 할인율 (%), 내림. 비교 기준가가 없거나 표시가 이상이면 0 */
+        public Integer discountRt;
         public String swatchImageUrl;
         public String swatchHexVal;
         public String preorderYn;

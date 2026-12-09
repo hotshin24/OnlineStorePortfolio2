@@ -52,7 +52,10 @@ public class ProductQueryService {
         List<ProductCard> items = more ? rows.subList(0, n) : rows;
         if (!items.isEmpty()) {
             Map<Long, ProductCard> byId = items.stream().collect(Collectors.toMap(p -> p.styleId, Function.identity()));
-            mapper.findColorChips(now, List.copyOf(byId.keySet())).forEach(ch -> byId.get(ch.styleId).colors.add(ch));
+            mapper.findColorChips(now, List.copyOf(byId.keySet())).forEach(ch -> {
+                ch.discountRt = PriceBatchService.rate(ch.compareBasePriceAmt, ch.salePriceAmt);
+                byId.get(ch.styleId).colors.add(ch);
+            });
             // 품절: 보이는 사이즈가 하나도 없거나 모두 품절 (IM-41 A)
             List<Map<String, Long>> skus = mapper.findCardSkus(now, List.copyOf(byId.keySet()));
             Map<Long, Availability> av = stock.availability(skus.stream().map(m -> m.get("skuId")).collect(Collectors.toSet()));
@@ -89,6 +92,7 @@ public class ProductQueryService {
                 c.skus.add(k);
             }
             for (ProductDetail.Color c : d.colors) {
+                c.discountRt = PriceBatchService.rate(c.compareBasePriceAmt, c.salePriceAmt);
                 c.saleState = state(now, worst(d.styleSaleStatusCd, c.saleStatusCd), first(c.saleStartAt, d.styleSaleStartAt), first(c.saleEndAt, d.styleSaleEndAt));
                 c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
                 if (!c.soldOut) d.soldOut = false;
