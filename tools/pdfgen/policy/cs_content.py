@@ -168,8 +168,8 @@ P = [
 ]),
 ]
 HANDOFF = [
- ('주문', '상태 이력 `CS_INQUIRY_ID`를 FK → `CLM_INQUIRY`(제약 2차) (CL-53 A), 주문 처리 기록에 상담 문의 FK (CL-69 A, OC-205 A), 접수 경로 그룹 `REQUEST_CHANNEL`에 이메일 `EMAIL`(번호 103569는 고객센터 블록)과 공유 소유 `SYS` (CL-47 A, CM-3 B)'),
- ('재고', '보류 건 `CS_INQUIRY_ID`를 FK → `CLM_INQUIRY` (CL-53 A)'),
+ ('주문', '상태 이력 `CS_INQUIRY_ID`를 FK → `CLM_INQUIRY`(제약 2차) (CL-53 A), 주문 처리 기록에 상담 문의 FK (CL-69 A, OC-205 A), 접수 경로 그룹 `REQUEST_CHANNEL`에 이메일 `EMAIL`(번호 103569는 고객센터 블록)과 공유 소유 `SYS` (CL-47 A, CM-3 B) [반영: 주문 OC-354 A~OC-356 A]'),
+ ('재고', '보류 건 `CS_INQUIRY_ID`를 FK → `CLM_INQUIRY` (CL-53 A) [반영: 재고 IC-523 A]'),
  ('리뷰', '`RIGHTS_REQUEST_INQUIRY_ID`를 FK → `CLM_INQUIRY`, `CONFIRM` "권리침해 접수"를 닫음(문의 업무 구분·결과 통지 수단·신청인 통지 일시) (CL-53 A, CL-83 A)'),
  ('회원', '동의 `TERMS_VER`가 법정 문서 버전을 값 참조·매일 검증 (CL-78 A), 탈퇴 확정 트랜잭션에 문의·상품 Q&A 분리 보관 단계 (CL-81 A), 보유 사유 `INQUIRY_RECORD`의 기산 `ATTR`을 작성일 → 종료일(상품 Q&A는 마지막 답변일) (CL-80 A), 계정 병합 때 문의·Q&A 회원 ID 이동'),
  ('시스템', '범용 상태 이력 대상 유형에 1:1 문의 (CL-60 A), 데이터 변경 대상에 문의 담당 관리자 (CL-61 A), 재사용 금지 유형 `INQUIRY_NO` (CL-46 A), 외부 업체 유형에 상담 솔루션·전화 시스템·파일 검사 (CL-67 A, CL-68 A, CL-74 A) [반영: 시스템 SY-56 A, SY-57 A, SY-59 A, SY-60 A]'),

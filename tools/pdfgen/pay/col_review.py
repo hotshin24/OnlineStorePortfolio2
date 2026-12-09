@@ -1929,6 +1929,17 @@ C = [
   'D` 설명에 결품 환불은 쓰지 않는다는 문장, 정책명세 결품 환불 항의 [확인 필요]를 지우고 예시(12-07 결제·12-10 결품 → 기산일 12-07·기한 12-10). 컬럼·값 그대로, 설명만 바뀌어 1차 확정 체크 유지(PYC-196 A와 같은 기준). 구현(I'
   'M-87 A)과 같음.')),
 ]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff'))
+from q1210 import make as _hmake  # 2026-12-10 넘김 받기 2-1 질문 원문 (handoff/orig_2026-12-10b.md)
+_h1210b = _hmake('orig_2026-12-10b.md', '경위: 2026-12-10 wyffashion 계정. 운영 기반 넘김 받기 커밋(`12af4de`)·문서 정리 커밋(`4780756`) 뒤 사용자 "다음 작업 제안" → 제안 A(넘김 받기 2: 전시·리뷰·고객센터가 다른 도메인에 넘긴 줄, 주문·재고·결제 먼저) "a" → 질문 12개 2개 그룹(그룹 1 주문 OC-351~OC-357, 그룹 2 재고 IC-523~IC-524·결제 PYC-209~PYC-211), 답 "a, a, a, a, a, a, a" / "a, a, a, a, a", 모두 추천안. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10b.md`.\n\n')
+C += [
+ _h1210b('PYC-209', '`PAY_POINT_LEDGER` `POINT_ACCRUAL_REASON_CD` 값', 'A', '"a, a, a, a, a" (그룹 2)',
+  '리뷰 적립은 이벤트 적립 `EVENT` + 근거 정책 `PROMOTION_ID`(프로모션 PM-26 A, PYC-203 A). 옛 값 `REVIEW`를 값 목록·CHECK에서 뺌(2차 값, 번호는 빈 자리로 두고 다시 쓰지 않음: `pay/cmm.py` `PAY_RETIRED_AFTER`로 뒤 번호 그대로). `EVENT` 값 설명에 리뷰 적립. 리뷰 쪽 연결은 리뷰 행의 `POINT_LEDGER_ID`·계기 코드.'),
+ _h1210b('PYC-210', '정책명세 복원과 회수 조, `ACCRUAL_CLAWBACK` 값 설명', 'A', '"a, a, a, a, a" (그룹 2)',
+  '정책명세 복원과 회수 조 새 항: 리뷰 적립 회수는 예정이면 취소, 확정이면 그 적립 건 남은 금액 → 다른 적립 건(유효기한 이른 순)에서 빼고 회수 행 금액은 실제 뺀 금액, 부족분은 컬럼 없이 계산·관리자 알림(알림 종류는 알림을 다시 열 때, 넘김 사항). 12-3 A의 "부족분은 환불금에서 차감"은 클레임 환불에 딸린 회수로 범위를 적음. 컬럼 그대로.', first='PYC-209'),
+ _h1210b('PYC-211', '정책명세 복원과 회수 조', 'A', '"a, a, a, a, a" (그룹 2)',
+  '정책명세 새 항: 포토 → 일반이면 예정 적립은 원래 행 취소 + 일반 리뷰 정책 금액으로 새 예정 행(리뷰 행 원장 ID·계기를 새 행으로), 확정 적립은 차액만 PYC-210 순서로 회수. 원장 상태는 행 전체 단위 그대로. 리뷰 정책명세 넘김(결제) 줄 [반영].', first='PYC-209'),
+]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)

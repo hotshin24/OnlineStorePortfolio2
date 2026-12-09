@@ -333,8 +333,9 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
   qty('DEFECT_TRANSFERRED_QTY','불량 전환 수량','Transferred to Defective Quantity','보류에서의 불량 전환(보류 −, 불량 +) 원장의 누계 (IC-54 A).'),
  ]),
  ('보류 계기 문서', [  # IC-321 A
-  ref('CS_INQUIRY_ID','보류 계기가 된 고객 문의 식별 번호','Hold-Triggering Customer Inquiry Identifier',
-      desc='발생 경로가 고객 불만이면 필수, 그 밖에는 NULL (CK, IC-300 A). 예: 보풀 신고 문의 5521. 고객센터(`CS`) 설계 뒤 이름과 FK 여부를 정한다.'),
+  fk('CS_INQUIRY_ID','보류 계기가 된 고객 문의 식별 번호','Hold-Triggering Customer Inquiry Identifier','CLM_INQUIRY','Y','IX',
+     desc='1:1 문의 `CLM_INQUIRY`를 가리키는 FK (고객센터 CL-53 A, IC-523 A). 발생 경로가 고객 불만이 아니면 NULL (CK). 고객 불만이면 보류 건을 만드는 트랜잭션이 필수로 확인하고(앱 검사, IC-300 A의 필수 CHECK를 IC-523 A로 바꿈), '
+          '문의가 종료 + 3년에 파기되면 문의 파기 배치가 이 칸을 NULL로 바꾼다(보류 건은 종결 + 5년까지 남음). 예: 보풀 신고 문의 5521.'),
   ref('RECEIPT_INSPECTION_ID','보류 계기가 된 입고 검수 식별 번호','Hold-Triggering Receipt Inspection Identifier',
       desc='발생 경로가 입고 검수이면 필수, 그 밖에는 NULL (CK, IC-300 A). 검수에서 불량이 나와 같은 입고분 중 이미 정상에 들어간 실물을 막을 때. 원장과 같은 이름이고 WMS 설계 뒤 이름 확정.'),
   ref('CLAIM_ITEM_ID','보류 계기가 된 반품 검수 클레임 상품 식별 번호','Hold-Triggering Return Inspection Claim Item Identifier',
@@ -376,13 +377,13 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
       'UK1 (`STOCK_HOLD_ID`, `STOCK_ID`) (원장 복합 FK의 대상, IC-297 A)',
       'IX (`HOLD_STATUS_CD`, `EXPECTED_RELEASE_DT`) (오래된 보류 감시, IC-56 A)',
       'IX (`HOLD_STATUS_CD`, `NEXT_REVIEW_AT`) (검토 대기열, IC-305 A)',
-      'IX `CS_INQUIRY_ID`, `RECEIPT_INSPECTION_ID`, `CLAIM_ITEM_ID` (보류 계기 문서로 묶어 보기, FK 없음, IC-300 A, IC-301 A, 이름은 IC-507 A)'],
+      'IX `CS_INQUIRY_ID` (FK, 문의 파기 배치가 비울 행 찾기, IC-523 A), `RECEIPT_INSPECTION_ID`, `CLAIM_ITEM_ID` (보류 계기 문서로 묶어 보기, FK 없음, IC-300 A, IC-301 A, 이름은 IC-507 A)'],
  check=['`REMAINING_HOLD_QTY >= 0`. 수량 3개는 각각 >= 0이고 `HOLD_QTY > 0`',
         '진행 ⇔ `REMAINING_HOLD_QTY > 0` AND `CLOSED_AT` IS NULL, 종결 ⇔ `REMAINING_HOLD_QTY = 0` AND `CLOSED_AT` IS NOT NULL (IC-296 A)',
         '`CLOSED_AT >= HOLD_STARTED_AT` (종결 일시가 NULL이면 통과, IC-296 A)',
         '`EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)`, `INITIAL_EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)` (각각 NULL이면 통과)',
         '`EXPECTED_RELEASE_CHANGE_CNT >= 0`',
-        '발생 경로와 보류 계기 문서 (IC-300 A): 고객 불만이면 `CS_INQUIRY_ID`만, 입고 검수면 `RECEIPT_INSPECTION_ID`만, 반품 검수면 `CLAIM_ITEM_ID`만 NOT NULL(이름은 IC-507 A), 창고 현장 발견·촬영 요청·기타면 셋 다 NULL',
+        '발생 경로와 보류 계기 문서 (IC-300 A, IC-523 A): 고객 불만이 아니면 `CS_INQUIRY_ID` NULL, 입고 검수면 `RECEIPT_INSPECTION_ID`만, 반품 검수면 `CLAIM_ITEM_ID`만 NOT NULL(이름은 IC-507 A), 창고 현장 발견·촬영 요청·기타면 셋 다 NULL. 고객 불만일 때 `CS_INQUIRY_ID` 필수는 앱 검사(문의 파기 뒤 NULL이 되므로 CHECK에 두지 않음)',
         '`OWNER_ADMIN_ID`와 `OWNER_ASSIGNED_AT`은 함께 NULL이거나 함께 NOT NULL (IC-304 A)',
         '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (IC-306 B)'])
 
@@ -489,7 +490,7 @@ table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety St
            '같은 현재고의 예외인지는 저장 때 애플리케이션이 확인한다. 매일 점검이 "처리가 끝난 예외인데 안전 재고를 내리지 않은 행"을 찾는다. 예: 12/3 재고 예외 77번(장부 차이 5장)으로 3 → 8, 12/7 조정 완료인데 12/20에도 8.'),
   ref('RELATED_EXHIBITION_ID','관련 기획전 식별 번호','Related Exhibition Identifier',
       desc='기획전 대비 상향(관리자 변경 사유 `PROMOTION_PREP`)의 대상 기획전 (프로모션 PM-32 A, IC-512 A, IC-416 B 변경). 기획전 대비가 아니면 NULL(CK), 기획전 대비라도 기획전이 정해지기 전이면 NULL 허용. '
-           'FK 없이 값 참조: 대상 테이블(전시 기획전, 후보 `PRM_EXHIBITION`)은 전시 설계 전이라 FK는 전시 설계 때 정하고, 그때까지 매일 점검 대조 대상이 없다. 기획전별 상향 행 집계에 쓴다. 예: 12/1 겨울 아우터 기획전 7 대비 코트 BK-M 5 → 15.'),
+           'FK 없이 기획전 `PRM_EXHIBITION`의 값 참조(전시 PM-88 A, IC-524 A): 기획전은 종료 + 6개월 뒤 지울 수 있고 이력은 그 뒤에도 남으므로 FK를 걸지 않는다. 재고 매일 점검이 기획전 행이 남아 있는 동안 있는지 대조한다. 기획전별 상향 행 집계에 쓴다. 예: 12/1 겨울 아우터 기획전 7 대비 코트 BK-M 5 → 15.'),
  ]),
  ],
  idx=['UK `UK_INV_SAFETY_STOCK_HIST_STOCK_ID_CHANGE_OPERATION_KEY_VAL` (`STOCK_ID`, `CHANGE_OPERATION_KEY_VAL`) (같은 작업의 재요청 막기, 생성 일시와 상관없이 한 번만, IC-288 B, IC-402 A)', 'IX (`STOCK_ID`, `CREATED_AT`) (현재고별 변경 경위 조회)', 'IX `IX_INV_SAFETY_STOCK_HIST_RELATED_INBOUND_PLAN_ID` (`RELATED_INBOUND_PLAN_ID`) (FK, IC-415 A)'],

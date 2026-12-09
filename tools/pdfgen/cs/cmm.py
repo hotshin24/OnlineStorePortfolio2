@@ -87,6 +87,7 @@ for x in G:
 ADDID = {}
 for col, v in LATE_ADD:  # 주문 그룹에 더하는 값 (CL-47 A)
     ADDID[(col, v)] = c; c += 1
+assert ADDID.get(('REQUEST_CHANNEL_CD', 'EMAIL')) == 103569, 'ord/cmm.py OTHER_BLOCK_VALS의 EMAIL 번호와 맞춤 (주문 OC-356 A)'
 PGID = g; g += 1
 for r in POLICY:
     CODEID[('INQUIRY_POLICY', r[0])] = c; c += 1

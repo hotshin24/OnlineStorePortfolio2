@@ -74,11 +74,14 @@ GID, CODEID = {}, {}
 # 2026-12-06 PYC-198 A·PYC-199 A·PYC-202 A: 기존 그룹에 더한 값은 기존 번호를 밀지 않게 결제 블록 끝(개인정보 보유 사유 뒤, 101985~102000)에서 받는다
 PAY_LATE_VALS = [('ADDITIONAL_PAYMENT_REASON', 'RETURN_SHIPPING_FEE'), ('ADDITIONAL_PAYMENT_REASON', 'REPAIR_FEE'), ('REFUND_DEDUCTION_REASON', 'RETURN_SHIPPING_FEE'), ('REFUND_DEDUCTION_REASON', 'FREEBIE_NOT_RETURNED'),
                  ('REFUND_DEDUCTION_REASON', 'MULTIPLE'), ('POINT_ACCRUAL_REASON', 'CLAIM_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'DELAY_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'CLAIM_COMPENSATION')]
+# 2026-12-10 PYC-209 A: 뺀 값은 번호 자리를 비워 두고 다시 쓰지 않는다 (키 = (그룹, 앞 값) → 뺀 값). 뒤 번호가 밀리지 않게 그 자리를 건너뛴다
+PAY_RETIRED_AFTER = {('POINT_ACCRUAL_REASON', 'PURCHASE'): 'REVIEW'}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) in PAY_LATE_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
+        if (x[0], v[0]) in PAY_RETIRED_AFTER: c += 1
 for k in sorted(DLV_ADD): CODEID[k] = c; c += 1
 for v in CODES[PII_COL]: CODEID[(PII_GROUP, v[0])] = c; c += 1
 assert c == 101985, c

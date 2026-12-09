@@ -1,7 +1,7 @@
 ---
 title: 주문 도메인 (ORD) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py (2026-12-07). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py (2026-12-10). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도. 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행(주문 상세, 주문 상품 상세), 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 회원(확정 이름), 상품·관리자·창고·프로모션·전시(이름 후보)
 erDiagram
@@ -32,6 +32,8 @@ erDiagram
     ORD_GUEST_LOOKUP_ATTEMPT_LOG["ORD_GUEST_LOOKUP_ATTEMPT_LOG 비회원 주문 조회 시도 로그"] {
     }
     %% ---- 다른 도메인
+    CLM_INQUIRY["CLM_INQUIRY (고객 지원 묶음, 이름 후보)"] {
+    }
     MBR_CONSENT["MBR_CONSENT (회원 도메인, 이름 후보)"] {
     }
     MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT["MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT (회원 도메인)"] {
@@ -54,6 +56,8 @@ erDiagram
     }
     PRM_DISPLAY_CONTENT["PRM_DISPLAY_CONTENT (마케팅·전시 묶음, 이름 후보)"] {
     }
+    PRM_EXHIBITION["PRM_EXHIBITION (마케팅·전시 묶음, 이름 후보)"] {
+    }
     PRM_MEMBER_COUPON["PRM_MEMBER_COUPON (마케팅·전시 묶음, 이름 후보)"] {
     }
     SCM_FREEBIE_ITEM["SCM_FREEBIE_ITEM (공급·정산 묶음, 이름 후보)"] {
@@ -63,6 +67,8 @@ erDiagram
     %% ---- 관계
     MBR_MEMBER |o--o{ ORD_CART : "MEMBER_ID"
     PRD_SKU ||--o{ ORD_CART : "SKU_ID"
+    PRM_EXHIBITION |o--o{ ORD_CART : "EXHIBITION_ID"
+    PRM_DISPLAY_CONTENT |o--o{ ORD_CART : "DISPLAY_CONTENT_ID"
     PRM_MEMBER_COUPON |o--o{ ORD_CART : "SELECTED_MEMBER_COUPON_ID"
     SYS_ADMIN_USER |o--o{ ORD_ORDER : "HOLD_RELEASED_ADMIN_ID"
     MBR_MEMBER |o--o{ ORD_ORDER : "MEMBER_ID"
@@ -87,11 +93,12 @@ erDiagram
     PRM_DISCOUNT_POLICY |o--o{ ORD_ORDER_ITEM_DETAIL : "PAYMENT_METHOD_PROMOTION_ID"
     MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT |o--o{ ORD_ORDER_ITEM_DETAIL : "EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID"
     ORD_ORDER_ITEM ||--o{ ORD_ORDER_ITEM_STATUS_HIST : "ORDER_ITEM_ID"
+    CLM_INQUIRY |o--o{ ORD_ORDER_ITEM_STATUS_HIST : "CS_INQUIRY_ID"
     ORD_ORDER_RECORD |o--o{ ORD_ORDER_ITEM_STATUS_HIST : "AUTO_CONFIRM_BASIS_ORDER_RECORD_ID"
     ORD_ORDER ||--o{ ORD_ORDER_RECORD : "ORDER_ID"
     ORD_ORDER_ITEM |o--o{ ORD_ORDER_RECORD : "ORDER_ITEM_ID"
+    CLM_INQUIRY |o--o{ ORD_ORDER_RECORD : "CS_INQUIRY_ID"
     %% ---- FK 미정 참조
     PRD_DISPLAY_CONTENT_HIST |o..o{ ORD_ORDER_ITEM : "DISPLAY_CONTENT_HIST_ID (FK 미정)"
     SCM_FREEBIE_ITEM |o..o{ ORD_ORDER_SUPPLEMENT : "FREEBIE_ITEM_ID (FK 미정)"
-    PRM_DISPLAY_CONTENT |o..o{ ORD_CART : "DISPLAY_CONTENT_ID (FK 미정)"
     PRM_DISPLAY_CONTENT |o..o{ ORD_ORDER_ITEM : "DISPLAY_CONTENT_ID (FK 미정)"

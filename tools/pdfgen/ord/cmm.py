@@ -48,10 +48,18 @@ MG = max(v['gid'] for v in ALL if v['gid'] < ORD_FIRST_G); MC = max(x for v in A
 g, c = ORD_FIRST_G, ORD_FIRST_C
 G0, C0 = g, c
 GROUPS, COLMAP = {}, {}
+# 다른 도메인 블록에서 번호를 받은 주문 그룹 값 (2026-12-10 OC-356 A): 접수 경로 `EMAIL`은 고객센터가 더한 값이라 번호는 고객센터 블록(cs/cmm.py LATE_ADD)이고,
+# 주문 블록 번호를 밀지 않게 여기서는 매기지 않는다. 다른 도메인이 읽는 그룹 번호(groups)에도 넣지 않고 주문 정의서용 col_codes에만 넣는다.
+OTHER_BLOCK_VALS = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569}
 for col in G:
     codes = {}
-    for v in CODES[col]: codes[v[0]] = c; c += 1
+    for v in CODES[col]:
+        if (col, v[0]) in OTHER_BLOCK_VALS: continue
+        codes[v[0]] = c; c += 1
     GROUPS[NAME[col]] = {'gid': g, 'codes': codes}; COLMAP[col] = dict(codes); g += 1
+for (col, v), n in OTHER_BLOCK_VALS.items():
+    assert any(x[0] == v for x in CODES[col]), (col, v)
+    COLMAP[col][v] = n
 pii = {}
 for v in CODES[PII_COL]:
     assert v[0] not in MBR[PII_GROUP]['codes'], v[0]

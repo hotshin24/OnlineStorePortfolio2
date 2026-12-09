@@ -1,7 +1,7 @@
 ---
 title: 재고 도메인 (INV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py (2026-12-07). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개). 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py (2026-12-10). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개). 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 상품, WMS 창고·로케이션, WMS 사은품·운영자재 품목 (후보)
 erDiagram
@@ -47,6 +47,8 @@ erDiagram
     INV_SUPPLY_MONTHLY_SNAPSHOT["INV_SUPPLY_MONTHLY_SNAPSHOT 운영자재 월말 스냅샷"] {
     }
     %% ---- 다른 도메인
+    CLM_INQUIRY["CLM_INQUIRY (고객 지원 묶음, 이름 후보)"] {
+    }
     PRD_SKU["PRD_SKU (상품 도메인)"] {
     }
     SCM_FREEBIE_ITEM["SCM_FREEBIE_ITEM (공급·정산 묶음, 이름 후보)"] {
@@ -71,6 +73,7 @@ erDiagram
     SYS_ADMIN_USER |o--o{ INV_STOCK_LEDGER : "REQUESTED_ADMIN_ID"
     SYS_ADMIN_USER |o--o{ INV_STOCK_LEDGER : "APPROVED_ADMIN_ID"
     INV_STOCK ||--o{ INV_STOCK_HOLD : "STOCK_ID"
+    CLM_INQUIRY |o--o{ INV_STOCK_HOLD : "CS_INQUIRY_ID"
     SYS_ADMIN_USER |o--o{ INV_STOCK_HOLD : "OWNER_ADMIN_ID"
     SYS_ADMIN_USER |o--o{ INV_STOCK_HOLD : "LAST_REVIEWED_ADMIN_ID"
     INV_STOCK ||--o{ INV_SAFETY_STOCK_HIST : "STOCK_ID"

@@ -3502,6 +3502,25 @@ C = [
  ('주문은 공통코드 PDF가 없어 정의서 설명에: `HOLD_RELEASE_REASON_CD`·`REMOTE_AREA_CD` "값 그룹은 배송도 써서 공통코드 소유 `SYS`", 상태 변경 사유 시각 출처 ATTR 형식 `TEXT`, 조회 실패 사유 `ATTR1` 형식 `'
   'YN`. 정렬·CHECK 적용 칸·차수는 시드 생성기. 공통코드 정책명세 넘김(주문) 줄 [반영].')),
 ]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff'))
+from q1210 import make as _hmake  # 2026-12-10 넘김 받기 2-1 질문 원문 (handoff/orig_2026-12-10b.md)
+_h1210b = _hmake('orig_2026-12-10b.md', '경위: 2026-12-10 wyffashion 계정. 운영 기반 넘김 받기 커밋(`12af4de`)·문서 정리 커밋(`4780756`) 뒤 사용자 "다음 작업 제안" → 제안 A(넘김 받기 2: 전시·리뷰·고객센터가 다른 도메인에 넘긴 줄, 주문·재고·결제 먼저) "a" → 질문 12개 2개 그룹(그룹 1 주문 OC-351~OC-357, 그룹 2 재고 IC-523~IC-524·결제 PYC-209~PYC-211), 답 "a, a, a, a, a, a, a" / "a, a, a, a, a", 모두 추천안. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10b.md`.\n\n')
+C += [
+ _h1210b('OC-351', '`ORD_ORDER_ITEM` `EXHIBITION_NO`·`DISPLAY_CONTENT_NO` (새 컬럼)', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  '주문 상품의 두 ID 바로 뒤에 `EXHIBITION_NO`·`DISPLAY_CONTENT_NO`(`VARCHAR(12)`, 1차, 값은 2차부터), ID와 함께 NULL / NOT NULL CHECK. 두 ID 설명을 값 참조(FK 없음) + 번호 사본 + 매일 검증으로(전시 PM-87 A). 새 컬럼·CHECK는 `P1_UNCONFIRMED_COLS`·`P1_UNCONFIRMED_X`로 확정 칸 비움. 1차 DDL `V8__ord.sql`과 DDL 대응 `ddl/sql_ORD.py`(새 CHECK)는 구현 계정 넘김.'),
+ _h1210b('OC-352', '`ORD_CART` `EXHIBITION_ID`·`DISPLAY_CONTENT_ID`', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  '두 칸을 FK → `PRM_EXHIBITION`·`PRM_DISPLAY_CONTENT`(장바구니 2차), IX 2개. 기획전·콘텐츠 삭제 배치가 먼저 칸을 비우고 담은 경로를 `DIRECT`로. `CONFIRM` 다른 도메인 FK에서 뺌. ERD 주문 관계 요약에 전시 상자 2개.', first='OC-351'),
+ _h1210b('OC-353', '주문 정책명세 개인정보 파기 항 (10년 삭제 순서)', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  '2차 삭제 순서 맨 앞에 리뷰 단계(리뷰 미디어·파일·신고·도움돼요 → 리뷰와 그 상태 이력 → 주문 상품 상세 → …, 리뷰 PM-140 A, 시스템 SY-57 A, 배치 BT-48 A). 컬럼 그대로.', first='OC-351'),
+ _h1210b('OC-354', '`ORD_ORDER_ITEM_STATUS_HIST` `CS_INQUIRY_ID`', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  'FK → `CLM_INQUIRY`(제약 2차, 1차-6 A), IX `IX_ORD_ORDER_ITEM_STATUS_HIST_CS_INQUIRY_ID`(`P1_UNCONFIRMED_X`로 확정 칸 비움), 문의 파기 배치가 칸을 NULL로(수정 컬럼·행 버전 그대로, OC-85 A와 같은 예외). [확인 필요: 고객센터 문의 테이블·PK 이름]을 지움. 설명·제약 칸만 바뀐 1차 컬럼은 확정 체크 유지(OC-343 A와 같음). 정책명세 상태 이력 항.', first='OC-351'),
+ _h1210b('OC-355', '`ORD_ORDER_RECORD` `CS_INQUIRY_ID` (새 컬럼)', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  '주문 처리 기록(2차)의 접수 경로 뒤에 `CS_INQUIRY_ID` FK → `CLM_INQUIRY`(NULL 허용), IX, CHECK 고객 화면이면 NULL. 문의 파기 배치가 NULL로. 컬럼 +1.', first='OC-351'),
+ _h1210b('OC-356', '`ORD_ORDER_RECORD` `REQUEST_CHANNEL_CD` 값 `EMAIL`', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  '값 목록과 CHECK에 `EMAIL`. 번호는 고객센터 블록 103569 그대로: 주문 번호가 밀리지 않게 `ord/cmm.py` `OTHER_BLOCK_VALS`가 주문 블록에서 매기지 않고 정의서 번호만 채움(고객센터 `cs/cmm.py`가 같은 번호인지 assert). 공유 그룹 소유 `SYS`(`util/shared_groups.py`). 2차 테이블이라 1차 DDL 그대로.', first='OC-351'),
+ _h1210b('OC-357', '주문 정책명세 주문서 항', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
+  '주문 정책명세 배송비 조에 "결제 전 주문서에 배송비를 포함한 총금액을 보인다" 항 끝 문장(컬럼 없음, 전시 PM-100 A). 전시 정책명세 넘김(주문) 줄 [반영].', first='OC-351'),
+]
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

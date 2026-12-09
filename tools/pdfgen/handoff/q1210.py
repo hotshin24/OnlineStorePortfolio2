@@ -3,9 +3,10 @@
 질문 안 선택지가 아닌 표는 "열 이름 값;" 문장으로 옮긴다(결정 기록 규칙)."""
 import re, os
 P = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orig_2026-12-10.md')
+_RX = r'^### ((?:SY|BT|CM|AD|NT|OC|IC|PYC)-\d+)\. ([^\n]+)\n(.*?)(?=^### |^---|^## |^그룹 \d 답을|^답을 받으면|\Z)'
 _S = open(P, encoding='utf-8').read()
 SECS = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(
-    r'^### ((?:SY|BT|CM|AD|NT)-\d+)\. ([^\n]+)\n(.*?)(?=^### |^---|^그룹 \d 답을|^답을 받으면|\Z)', _S, re.S | re.M)}
+    _RX, _S, re.S | re.M)}
 _i = _S.index('**전체 질문 목록**')
 LIST = _S[_i:_S.index('---', _i)].strip()
 CONTEXT = ('경위: 2026-12-09~10 wyffashion 계정. 고객센터 마무리 커밋(`6915c91`) 뒤 사용자 "다음 작업 제안 (구현 제외)" → 제안 A(넘김 받기 1: 전시·리뷰·고객센터가 운영 기반(시스템·배치·알림·공통코드·관리자)에 넘긴 줄) "a" → '
@@ -33,7 +34,15 @@ def _split(body):
         why.append(ln); k += 1
     _u = lambda t: t.replace('**', '')  # 굵은 글씨 표시는 기록에 옮기지 않음 (기록 형식에 굵은 글씨 없음)
     return _u('\n'.join(why).strip()), [tuple(_u(x) for x in o) for o in opts], rec, _u(rs)
+def make(path, context):
+    """다른 원문 파일(예: orig_2026-12-10b.md)을 읽는 entry 함수를 만든다. 넘김 받기 2-1(OC-351~OC-357, IC-523~IC-524, PYC-209~PYC-211)이 쓴다."""
+    s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding='utf-8').read()
+    secs = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(_RX, s, re.S | re.M)}
+    i = s.index('**전체 질문 목록**'); lst = s[i:s.index('---', i)].strip()
+    return lambda no, target, sel, ans, ref, first=None: _entry(secs, lst, context, no, target, sel, ans, ref, first)
 def entry(no, target, sel, ans, ref, first=None):
+    return _entry(SECS, LIST, CONTEXT, no, target, sel, ans, ref, first)
+def _entry(SECS, LIST, CONTEXT, no, target, sel, ans, ref, first=None):
     """first: 그룹 첫 결정이면 경위와 질문 목록을 붙임, 아니면 첫 결정 번호를 가리키는 문장"""
     ti, body = SECS[no]
     w, opts, rec, rs = _split(body)

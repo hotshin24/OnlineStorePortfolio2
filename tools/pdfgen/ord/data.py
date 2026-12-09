@@ -46,8 +46,8 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
  ]),
  ('담은 경로', [
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','어디에서 담았는지. 기획전별 매출과 크리에이터·제휴 수수료 정산처럼 돈이 걸린 계산에 쓴다. 검색·추천 같은 나머지 경로는 `DIRECT`로 두고 외부 분석 도구가 맡는다 (선행 12, OC-34 B, OC-35 A). 같은 SKU를 다른 경로로 다시 담으면 유형과 대상 FK를 마지막 경로로 바꾼다 (OC-44). 주문하면 주문 상품에 복사한다.'),
-  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 전시 도메인 기획전 테이블(후보 `PRM_EXHIBITION`)을 가리킨다. FK는 전시 도메인을 설계할 때 건다 (OC-36 B, OC-45 C는 프로모션 PM-30 A로 닫힘, OC-345 A).'),
-  ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. FK는 전시 도메인 테이블이 정해지면 건다 (OC-36 B).'),
+  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','FK → `PRM_EXHIBITION`, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 `PRM_EXHIBITION`을 가리키는 FK다(전시 PM-87 A, OC-352 A). 기획전을 지우는 배치가 먼저 이 칸을 비우고 담은 경로를 `DIRECT`로 바꾼다 (OC-36 B, OC-345 A).'),
+  ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','FK → `PRM_DISPLAY_CONTENT`, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. 전시 콘텐츠 `PRM_DISPLAY_CONTENT`를 가리키는 FK다(전시 PM-87 A, OC-352 A). 콘텐츠를 지우는 배치가 먼저 이 칸을 비우고 담은 경로를 `DIRECT`로 바꾼다 (OC-36 B).'),
   ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).'),
  ]),
  ('쿠폰 선택', [
@@ -67,7 +67,8 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
  idx=['UK `UK_ORD_CART_MEMBER_ID_SKU_ID` (`MEMBER_ID`, `SKU_ID`) (회원 행, 회원 FK 인덱스를 겸함, 2-1 A, OC-251 A)',
       'UK `UK_ORD_CART_GUEST_CART_KEY_HASH_SKU_ID` (`GUEST_CART_KEY_HASH`, `SKU_ID`) (비회원 행, 비회원 조회·병합·결제 완료 정리를 겸함, 2-1 A, OC-251 A). '
       '회원 ID와 비회원 키 중 하나만 값이 있어(CHECK), 각 UK는 다른 쪽 행을 NULL로 건너뛰고 자기 쪽 행만 막는다. 세 컬럼 UK 하나로는 MySQL에서 모든 행에 NULL이 있어 아무것도 막지 못한다',
-      'UK `UK_ORD_CART_SELECTED_MEMBER_COUPON_ID` (한 쿠폰은 한 행에만, OC-38 B)', 'IX `IX_ORD_CART_LAST_CART_ACTIVITY_AT` (정리 배치, 10-5 A)', 'IX `IX_ORD_CART_SKU_ID` (FK)'],
+      'UK `UK_ORD_CART_SELECTED_MEMBER_COUPON_ID` (한 쿠폰은 한 행에만, OC-38 B)', 'IX `IX_ORD_CART_LAST_CART_ACTIVITY_AT` (정리 배치, 10-5 A)', 'IX `IX_ORD_CART_SKU_ID` (FK)',
+      'IX `IX_ORD_CART_EXHIBITION_ID`, `IX_ORD_CART_DISPLAY_CONTENT_ID` (FK, 기획전·콘텐츠 삭제 배치가 비울 행 찾기, OC-352 A)'],
  check=['`MEMBER_ID`와 `GUEST_CART_KEY_HASH` 중 정확히 하나만 NOT NULL (선행 14)',
         '`PRICE_DROP_NOTIFIED_AT`과 `PRICE_DROP_NOTIFIED_PRICE_AMT`는 함께 NULL이거나 함께 NOT NULL (OC-32 B)',
         '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)',
@@ -480,8 +481,10 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  ]),
  ('담은 경로', [
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','상품을 담은 경로. 장바구니 주문이면 장바구니 행에서 복사하고, 바로 구매면 주문 요청에서 받은 경로를 넣는다 (2-9 A). 기획전별 매출과 크리에이터·제휴 수수료 정산의 근거다 (OC-34 B, OC-35 A).'),
-  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 전시 도메인 기획전 테이블(후보 `PRM_EXHIBITION`)을 가리킨다. FK는 전시 도메인을 설계할 때 건다 (OC-36 B, OC-45 C는 프로모션 PM-30 A로 닫힘, OC-345 A).'),
-  ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. FK는 전시 도메인 테이블이 정해지면 건다 (OC-36 B).'),
+  ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 `PRM_EXHIBITION`의 값 참조(FK 없음)다. 주문은 10년, 기획전은 종료 + 6개월 뒤 지울 수 있어 FK를 걸지 않고, 주문 당시 번호는 `EXHIBITION_NO`에 사본으로 남긴다. 매일 검증이 기획전 행이 남아 있는 동안 대조한다 (전시 PM-87 A, OC-351 A, OC-36 B, OC-345 A).'),
+  ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. 전시 콘텐츠 `PRM_DISPLAY_CONTENT`의 값 참조(FK 없음), 주문 당시 번호는 `DISPLAY_CONTENT_NO` 사본 (전시 PM-87 A, OC-351 A, OC-36 B).'),
+  ('EXHIBITION_NO','주문 당시 기획전 번호 사본','Exhibition Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 기획전 `PRM_EXHIBITION.EXHIBITION_NO`를 복사한다(예: `EXH2611-0004`). 기획전 행이 지워진 뒤에도 경로별 매출을 설명하려고 남긴다. `EXHIBITION_ID`와 함께 NULL / NOT NULL (CHECK). 기획전이 2차라 값은 2차부터 들어간다 (전시 PM-87 A, OC-351 A).'),
+  ('DISPLAY_CONTENT_NO','주문 당시 콘텐츠 번호 사본','Display Content Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 전시 콘텐츠 `PRM_DISPLAY_CONTENT.CONTENT_NO`를 복사한다(예: `CNT2612-0001`). `DISPLAY_CONTENT_ID`와 함께 NULL / NOT NULL (CHECK). 값은 2차부터 (전시 PM-87 A, OC-351 A).'),
   ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).'),
  ]),
  ('상품 스냅샷', [
@@ -527,7 +530,8 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
         '`WITHDRAWAL_RESTRICTION_CD`와 `WITHDRAWAL_RESTRICTION_NOTICE_CN`은 함께 NULL이거나 함께 NOT NULL (5-9 A)',
         "`COLOR_CD REGEXP '^[A-Z0-9]{2,4}$'` (`utf8mb4_bin`이라 대소문자를 구분, 상품 `PRD_COLOR` CHECK와 같음, OC-330 A)",
         '`EMPLOYEE_PURCHASE_MARKET_PRICE_AMT` NOT NULL이면 `EMPLOYEE_PURCHASE_MARKET_PRICE_AMT >= ITEM_PAYMENT_AMT` (OC-28 A)',
-        '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)'])
+        '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)',
+        '번호 사본 (OC-351 A): `(EXHIBITION_ID IS NULL) = (EXHIBITION_NO IS NULL)` AND `(DISPLAY_CONTENT_ID IS NULL) = (DISPLAY_CONTENT_NO IS NULL)`'])
 
 table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상태·클레임 수량·공급·배송·구매 확정, 주문 상품과 1:1)', en='Order Item Detail',
  desc='주문 상품의 할인·사용 출처 배분, 적립 예정, 상태, 주문·클레임 수량, 공급·배송 시각, 구매 확정, 행 버전. 모든 주문 상품에 1행이고 주문 상품과 같은 트랜잭션에서 만든다 (2026-12-01 OC-231 A, OC-235 C, 사용자 지시로 규칙 5 예외). '
@@ -651,10 +655,10 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
     '정정 행의 원인 컬럼은 모두 NULL이고, 되돌린 행의 원인은 행 버전 순서로 바로 앞 행에서 읽는다 (OC-276 C).')),
   ('STATUS_CHANGE_REASON_CN','상태 변경 상세 사유 (고객 비노출)','Status Change Reason Content (Not Shown to Customer)','VARCHAR(334)','Y','','CK (테이블 수준)',('내부 기록이고 고객에게 보이지 않는다 (OC-170 B, 논리명 OC-198 A). 사유가 `OTHER`·`CORRECTION`이면 필수 (OC-166 B, OC-167 A). '
    '관리자가 배송 상태를 반영한 행이면 무엇을 보고 시각을 넣었는지 필수 (예: "CJ 조회 11/4 18:20 배달 완료", OC-196 C).')),
-  ('CS_INQUIRY_ID','근거 고객 문의 식별 번호','Basis Customer Inquiry Identifier',ID,'Y','','CK (테이블 수준)',
+  ('CS_INQUIRY_ID','근거 고객 문의 식별 번호','Basis Customer Inquiry Identifier',ID,'Y','','FK → `CLM_INQUIRY`, CK (테이블 수준)',
    ('관리자가 쓴 행(등록 행위자 유형 `ADMIN`: 관리자 처리, 정정, 1차 관리자 배송 완료 입력, 기타 등)에서 그 처리를 하게 만든 고객 문의 (OC-297 A). '
-    '문의 없이 하는 관리자 처리도 있어 필수가 아니고, 등록 행위자가 관리자가 아니면 NULL (CHECK). 고객센터 도메인 설계 전까지 FK 없는 값 참조이고, FK와 대상 테이블은 고객센터 도메인 때 정한다 '
-    '[확인 필요: 고객센터 문의 테이블·PK 이름]. 예: 고객 문의 CS-3301 "배송 완료로 떴는데 안 받았다"를 확인하고 관리자 입력 오류를 정정한 행이면 그 문의.')),
+    '문의 없이 하는 관리자 처리도 있어 필수가 아니고, 등록 행위자가 관리자가 아니면 NULL (CHECK). 1:1 문의 `CLM_INQUIRY`를 가리키는 FK다(문의가 2차라 FK 제약은 2차, 1차-6 A). '
+    '문의는 종료 + 3년에 파기되고 이력은 10년 남으므로, 문의 파기 배치가 이 칸을 NULL로 바꾼다. 이때 수정 컬럼·행 버전은 바꾸지 않는다(OC-85 A와 같은 예외) (고객센터 CL-53 A, OC-354 A). 예: 고객 문의 CS-3301 "배송 완료로 떴는데 안 받았다"를 확인하고 관리자 입력 오류를 정정한 행이면 그 문의.')),
  ]),
  ('원인', [  # OC-163 A: FK 없는 값 참조 (결제·배송 파티션 제거, 결제 11-1 A, OC-77 B)
   ('PAYMENT_ID','원인 결제 식별 번호','Causing Payment Identifier',ID,'Y','','CK (테이블 수준)','사유가 결제 승인·결제 실패이면 필수, 그 밖에는 NULL. 결제 재시도 중 어느 건인지 가리킨다. FK 없는 값 참조 (OC-163 A).'),
@@ -762,7 +766,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
        '(`ORDER_ITEM_ID`, `ORDER_ITEM_STATUS_HIST_ID`): 자동 구매 확정 기준 이력 복합 FK가 가리키는 대상 (OC-293 A)'),
       ('IX `IX_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID` (원래 이름 `IX_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_AUTO_CONFIRM_BASIS_STATUS_HIST_ID`, MY-6 A) '
        '(`ORDER_ITEM_ID`, `AUTO_CONFIRM_BASIS_STATUS_HIST_ID`): 같은 테이블 복합 FK `FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID`의 인덱스 (OC-293 A)'),
-      'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` (FK 2차, OC-293 A)'],
+      'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` (FK 2차, OC-293 A)', 'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_CS_INQUIRY_ID` (FK 2차, 문의 파기 배치가 비울 행 찾기, OC-354 A)'],
  check=['`PREVIOUS_STATUS_CD IS NULL` ⇔ `NEW_STATUS_CD = PAYMENT_PENDING` (첫 행만, 결제 대기로 돌아가는 전이는 없음, OC-168 A)',
         '`PREVIOUS_STATUS_CD <> NEW_STATUS_CD`. 이전 상태가 NULL이면 UNKNOWN이라 통과하고, 이는 첫 행에 맞다 (OC-168 A)',
         '사유가 `OTHER`·`CORRECTION`이면 `STATUS_CHANGE_REASON_CN` NOT NULL (OC-166 B, OC-167 A)',
@@ -866,7 +870,9 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
  ]),
  ('요청자·본인 확인', [
   ('REQUESTER_TYPE_CD','요청자 유형 코드','Requester Type Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)','변경을 요청한 사람. 처리한 사람은 시스템 컬럼 `CREATED_BY`. 변경 행이면 NOT NULL, 메모 행은 NULL (OC-204 A).'),
-  ('REQUEST_CHANNEL_CD','접수 경로 코드','Request Channel Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)','변경 행이면 NOT NULL, 메모 행은 NULL. 상담 문의 ID 연결은 고객센터 도메인 설계 때 (OC-205 A).'),
+  ('REQUEST_CHANNEL_CD','접수 경로 코드','Request Channel Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)','변경 행이면 NOT NULL, 메모 행은 NULL. 값 목록은 공유 그룹 `REQUEST_CHANNEL`(소유 `SYS`, 고객센터 1:1 문의도 씀, CL-47 A, OC-356 A). 상담 문의 연결은 `CS_INQUIRY_ID` (OC-205 A, OC-355 A).'),
+  fk('CS_INQUIRY_ID','근거 상담 문의 식별 번호','Basis Consultation Inquiry Identifier','CLM_INQUIRY','Y','IX, CK (테이블 수준)',
+     '이 처리를 하게 만든 1:1 문의(전화·채팅·이메일 상담도 문의 행, 고객센터 CL-66 A). 문의 없이 받은 전화도 있어 선택이고, 접수 경로가 고객 화면이면 NULL (CHECK). 문의 파기 배치가 NULL로 바꾼다(수정 컬럼·행 버전 그대로, OC-354 A와 같음) (고객센터 CL-69 A, OC-205 A, OC-355 A).'),
   ('IDENTITY_CHECK_METHOD_CD','본인 확인 방법 코드','Identity Check Method Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)',
    '배송지 변경·회원 연결·조회 잠금 해제·선물 수락이면 NOT NULL, 그 밖에는 NULL (OC-206 A). 잠금 해제 수단은 이 값으로 본다: 휴대폰 본인인증 = 인증 해제, 없음 + 행위자 `ADMIN` = 관리자 해제 (OC-208 C).'),
   ('IDENTITY_VERIFICATION_LOG_ID','근거 본인인증 로그 식별 번호','Source Identity Verification Log Identifier',ID,'Y','','IX, CK (테이블 수준)',
@@ -899,8 +905,10 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
       'IX `IX_ORD_ORDER_RECORD_ORDER_ID_ORDER_ITEM_ID` (`ORDER_ID`, `ORDER_ITEM_ID`) (대상 주문 상품 복합 FK `FK_ORD_ORDER_RECORD_ORDER_ID_ORDER_ITEM_ID`의 인덱스, OC-305 A, OC-306 A)',
       'UK `UK_ORD_ORDER_RECORD_ORDER_ID_ORDER_CHANGE_HIST_ID` (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`) (결제 환불 요청의 복합 FK가 가리킴. 배송지 변경 행만 두 칸이 다 차서 그 행에만 걸린다, OC-260 A)',
       'IX `IX_ORD_ORDER_RECORD_TARGET_ORDER_RECORD_ID` (OC-213 A), `IX_ORD_ORDER_RECORD_IDENTITY_VERIFICATION_LOG_ID` (인증 결과로 바뀐 기록 찾기, OC-207 C)',
-      'IX `IX_ORD_ORDER_RECORD_MEMO_FOLLOW_UP_DUE_AT` (함수 인덱스: 예정 일시가 있는 행만 값, 미처리 후속 목록, OC-222 A)'],
- check=['`ORDER_CHANGE_HIST_ID` IS NULL OR (`ORDER_CHANGE_TYPE_CD` IS NOT NULL AND `ORDER_CHANGE_TYPE_CD` = `DELIVERY_ADDRESS`): 값이 있으면 배송지 변경 행이다. '
+      'IX `IX_ORD_ORDER_RECORD_MEMO_FOLLOW_UP_DUE_AT` (함수 인덱스: 예정 일시가 있는 행만 값, 미처리 후속 목록, OC-222 A)',
+      'IX `IX_ORD_ORDER_RECORD_CS_INQUIRY_ID` (FK, 문의 파기 배치가 비울 행 찾기, OC-355 A)'],
+ check=['상담 문의 (OC-355 A): `CS_INQUIRY_ID IS NULL OR REQUEST_CHANNEL_CD IS NULL OR REQUEST_CHANNEL_CD <> \'CUSTOMER_SCREEN\'` (고객 화면에서 직접 한 처리는 문의 없음. 메모 행은 접수 경로가 NULL이라 통과)',
+        '`ORDER_CHANGE_HIST_ID` IS NULL OR (`ORDER_CHANGE_TYPE_CD` IS NOT NULL AND `ORDER_CHANGE_TYPE_CD` = `DELIVERY_ADDRESS`): 값이 있으면 배송지 변경 행이다. '
         '유형이 NULL인 메모 행은 비교가 UNKNOWN이라 통과하므로 IS NOT NULL을 함께 쓴다 (지시 규칙 4, 2026-12-03 외부 검토로 바로잡음). 반대(배송지 변경 행이면 값이 있음)와 값 = 자기 행 번호는 애플리케이션 검사 + 매일 검증 (OC-252 A)',
         '`ORDER_CHANGE_TYPE_CD` IN (`OPTION_CHANGE`, `FULFILLMENT_TIME_CORRECTION`)이면 `ORDER_ITEM_ID` NOT NULL. `ORDER_ITEM_ID` NOT NULL이면 유형이 둘 중 하나이거나 메모 행 (OC-21 A, OC-218 A, OC-277 B)',
         ('`ORDER_CHANGE_TYPE_CD` = `FULFILLMENT_TIME_CORRECTION`이면 `BEFORE_VALUE_JSON`, `AFTER_VALUE_JSON`, `CHANGE_REASON_CN` NOT NULL (OC-277 B). JSON 속성은 `SHIPPED_AT`·`DELIVERED_AT` 중 고친 것만이고, '
@@ -1059,7 +1067,8 @@ CODES = {
    ('GUEST_LOOKUP_UNLOCK','비회원 조회 잠금 해제','Guest Lookup Unlock','잠금 해제 일시 전에 휴대폰 인증이나 관리자가 풂. 해제 수단은 본인 확인 방법, 인증 로그는 근거 본인인증 로그 ID 컬럼 (OC-175 A, OC-189 B, OC-207 C, OC-208 C)'),
    ('FULFILLMENT_TIME_CORRECTION','출고·배송 완료 일시 정정','Fulfillment Time Correction','상태가 바뀌지 않고 주문 상품 상세의 첫 출고 일시·배송 완료 일시만 고칠 때 (예: 박스 일부만 출고 확정 무효, 관리자 배송 완료 시각 오입력). 대상 주문 상품, 변경 전·후 JSON, 상세 사유 필수 (OC-277 B). 처리 기록이 2차라 2차부터 쓴다 (OC-277 재확인 B)'),('OPTION_CHANGE','옵션 변경','Option Change','출고 전, 같은 가격 (OC-21 A)')),
  'REQUESTER_TYPE_CD': vals(('ORDERER','주문자','Orderer',''),('RECIPIENT','수령인','Recipient','주문자와 다른 수령인이 요청'),('GIFT_RECIPIENT','선물 받는 사람','Gift Recipient',''),('ADMIN','관리자 판단','Admin Decision','재판매 의심·결제 확인 보류 등'),('SYSTEM','시스템','System','자동 해제 등')),
- 'REQUEST_CHANNEL_CD': vals(('CUSTOMER_SCREEN','고객 화면','Customer Screen','고객이 직접. 요청 IP·기기를 남김'),('PHONE','전화','Phone',''),('INQUIRY','1:1 문의','One-to-One Inquiry',''),('CHAT','채팅','Chat',''),('INTERNAL','내부','Internal','관리자 판단·시스템')),
+ 'REQUEST_CHANNEL_CD': vals(('CUSTOMER_SCREEN','고객 화면','Customer Screen','고객이 직접. 요청 IP·기기를 남김'),('PHONE','전화','Phone',''),('INQUIRY','1:1 문의','One-to-One Inquiry',''),('CHAT','채팅','Chat',''),('INTERNAL','내부','Internal','관리자 판단·시스템'),
+   ('EMAIL','이메일','Email','고객이 보낸 이메일로 받은 처리. 고객센터가 더한 값이라 번호는 고객센터 블록 (고객센터 CL-47 A, OC-356 A)')),
  'IDENTITY_CHECK_METHOD_CD': vals(('LOGIN_SESSION','로그인 세션','Login Session',''),('MOBILE_IDENTITY_VERIFICATION','휴대폰 본인인증','Mobile Identity Verification','근거 본인인증 로그 ID 필수'),('VERIFICATION_CODE','인증번호 문자','Verification Code','근거 인증번호 ID 필수'),
    ('ORDER_INFO_MATCH','주문 정보 대조','Order Information Match','전화 상담에서 주문번호·이름·휴대폰 뒤 4자리 등 대조'),('NONE','없음','None','관리자 판단·시스템. 잠금 해제면 관리자 해제 (OC-208 C)')),
  'MEMO_ACTION_CD': vals(('CREATE','작성','Create',''),('CORRECT','정정','Correct','대상 메모를 새 본문으로 바꿈'),('UNPIN','고정 해제','Unpin','본문 없이 대상 메모를 화면 위에서 내림'),('RETRACT','철회','Retract','본문에 철회 사유. 원래 메모 본문 NULL (OC-220 A)'),('FOLLOW_UP_DONE','후속 완료','Follow-Up Done','대상 메모의 후속 조치를 마침 (OC-222 A)')),
@@ -1090,13 +1099,13 @@ UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENE
 # 1차 확정(`ord/render.py`의 `P1_CONFIRMED`) 뒤 뜻이 넓어지거나 바뀐 1차 코드 값: 1차 자동 체크보다 앞서 확정 칸을 비운다 (OC-322 A, OC-324 A)
 # 2026-12-05 OC-335 A(주문 상품 4행), OC-336 A(배송 서비스 유형·약정 도착 일자 6행), OC-337 A(결품 값 3개)로 모두 확정해 비움.
 # 전에는 컬럼 DELIVERY_SERVICE_TYPE_CD·GUARANTEED_ARRIVAL_DT·DISPLAY_CONTENT_HIST_ID·COLOR_CD, 표시 OC-325 A·OC-327 A·OC-330 A, 값 OUT_OF_STOCK_CANCELED·OUT_OF_STOCK·QUALITY_ISSUE.
-P1_UNCONFIRMED_COLS = set()  # 1차 확정 뒤 더한 컬럼(값 행 포함)
-P1_UNCONFIRMED_X = {'OC-343 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
+P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM', 'EXHIBITION_NO'), ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_NO')}  # 1차 확정 뒤 더한 컬럼(값 행 포함)
+P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
 P1_UNCONFIRMED_VALS = set()
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
- ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, 장바구니·주문 상품의 `EXHIBITION_ID`·`DISPLAY_CONTENT_ID`·`AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다 (쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, DSP'),
+ ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, 장바구니·주문 상품의 `AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다 (쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차. 장바구니 기획전·콘텐츠는 OC-352 A로 FK, 주문 상품 기획전·콘텐츠는 OC-351 A로 값 참조 + 번호 사본, 상태 이력·처리 기록의 문의는 OC-354 A·OC-355 A로 `CLM_INQUIRY` FK). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, STL'),
  ('기획전·제휴처 소속', '기획전 테이블의 소속(DSP / PRM)은 전시·프로모션 도메인을 설계할 때 정한다 (OC-45 C). 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보 항목·보유 기간·원천징수(세무 확인)는 정산 도메인을 설계할 때 정한다 (OC-46 C).', 'DSP, PRM, SYS, STL'),
  ('회원 배송지 다시 열 때', '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 생성 컬럼(VIRTUAL)으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
  ('재입고 알림 신청 경로', '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),

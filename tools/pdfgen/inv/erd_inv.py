@@ -36,7 +36,7 @@ for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'PRD_SKU'}
-DOM = {'PRD': '상품 도메인', 'SCM': '공급·정산 묶음', 'SYS': '운영 기반 묶음'}
+DOM = {'PRD': '상품 도메인', 'SCM': '공급·정산 묶음', 'SYS': '운영 기반 묶음', 'CLM': '고객 지원 묶음'}  # CLM: 보류 건 문의 FK (IC-523 A)
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -91,6 +91,8 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'INV_STOCK_GRADE_STANDARD': (-260, 560, SW, SH),
     # 맨 아래: 관리자 (IC-513 A, 2026-12-07 관리자 컬럼 17개를 FK로)
     'SYS_ADMIN_USER': (1200, 980, SW, SH),
+    # 보류 건 위: 고객센터 1:1 문의 (IC-523 A, 2026-12-10 보류 건 문의 ID를 FK로)
+    'CLM_INQUIRY': (-655, -40, SW, SH),
 }.items()}
 # 꺾는 선 (좌표는 Y0를 더한 절대 좌표): (자식, 부모[, 컬럼]) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 거리]).
 ROUTE = {
