@@ -16,8 +16,8 @@ import sys, os, html, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
 ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
-                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_겹침비교.md'), (10, '10_법령대조.md'), (11, '11_화면점검.md'), (12, '12_확인사항.md'), (13, '13_넘김그룹1.md'), (14, '14_넘김그룹2.md'), (15, '15_넘김그룹3.md'), (16, '16_인증번호이메일.md'), (17, '17_클레임넘김.md'), (18, '18_프로모션넘김.md'), (19, '19_넘김닫기.md')]}
-ANS = {1: 'b, a, a, a', 2: 'a, a, a, a', 3: 'a, a, a', 4: 'a, a, a, a', 5: 'a, a, a, a', 6: 'a, a, b', 7: 'a, a, a, a', 8: 'a, a', 10: 'a, a, a, a', 11: 'a, a, a', 12: 'a, b, b, b, b', 13: 'a, a, a', 14: 'a, a', 15: 'a, a, a', 16: 'a', 17: 'a, a', 18: 'a, a, a', 19: 'a'}
+                                (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_그룹8.md'), (9, '9_겹침비교.md'), (10, '10_법령대조.md'), (11, '11_화면점검.md'), (12, '12_확인사항.md'), (13, '13_넘김그룹1.md'), (14, '14_넘김그룹2.md'), (15, '15_넘김그룹3.md'), (16, '16_인증번호이메일.md'), (17, '17_클레임넘김.md'), (18, '18_프로모션넘김.md'), (19, '19_넘김닫기.md'), (20, '20_운영기반넘김.md')]}
+ANS = {1: 'b, a, a, a', 2: 'a, a, a, a', 3: 'a, a, a', 4: 'a, a, a, a', 5: 'a, a, a, a', 6: 'a, a, b', 7: 'a, a, a, a', 8: 'a, a', 10: 'a, a, a, a', 11: 'a, a, a', 12: 'a, b, b, b, b', 13: 'a, a, a', 14: 'a, a', 15: 'a, a, a', 16: 'a', 17: 'a, a', 18: 'a, a, a', 19: 'a', 20: 'a, a, a, a, a, a'}
 TARGET = {
  'SY-1': '`SYS_STATUS_HIST` 대상 컬럼', 'SY-2': '`SYS_STATUS_HIST` 컬럼', 'SY-3': '`SYS_STATUS_HIST` FK·파티션·보관', 'SY-4': '공통코드 `STATUS_HIST_TARGET`',
  'SY-5': '`SYS_DATA_CHANGE_LOG`', 'SY-6': '공통코드 `DATA_CHANGE_TARGET`', 'SY-7': '`SYS_ADMIN_ACTION_LOG`', 'SY-8': '`SYS_DATA_CHANGE_LOG`, `SYS_ADMIN_ACTION_LOG` 파티션',
@@ -44,6 +44,8 @@ TARGET = {
  'SY-50': '`RESERVED_KEY_TYPE_CD` 값 `CLAIM_NO`', 'SY-51': '`VENDOR_TYPE_CD` 값 `REPAIR_SHOP`',
  'SY-52': '`RESERVED_KEY_TYPE_CD` 값 `PROMOTION_NO`', 'SY-53': '공통코드 `DATA_CHANGE_TARGET` 할인 정책 항목', 'SY-54': '시스템 늦은 블록 3 `CODE_ID`',
  'SY-55': '시스템 정책명세 넘김 사항 (관리자·창고·선행결정 6번 줄)',
+ 'SY-56': '공통코드 `RESERVED_KEY_TYPE` 값', 'SY-57': '공통코드 `STATUS_HIST_TARGET` 값과 보관 기간', 'SY-58': '공통코드 `DATA_CHANGE_TARGET` (편성 섹션·아이템)',
+ 'SY-59': '공통코드 `DATA_CHANGE_TARGET` (리뷰 답글, 문의 담당)', 'SY-60': '공통코드 `VENDOR_TYPE` 값', 'SY-61': '시스템 정책명세 넘김 사항 (전시 줄)',
 }
 REF = {
  'SY-1': '`TARGET_TABLE_NM` + `TARGET_ID`(값 참조, FK 없음), IX (테이블, ID, 업무 발생 일시). 저장 때 앱 검사 + 매일 검증. 선행결정 6번 PDF에 변경 안내 쪽을 붙임(`decision_change/chg.py`).',
@@ -115,6 +117,12 @@ REF = {
  'SY-53': '데이터 변경 대상 `DATA_CHANGE_TARGET`에 `PRM_DISCOUNT_POLICY`의 `POLICY_END_AT`, `MAX_ISSUE_QTY`, `BUDGET_AMT`, `USE_YN`, `CUSTOMER_DISPLAY_NM`, `NOTICE_DESC` 6개(값 기록, 차수 2차, `DCT_0021`~`DCT_0026`, `sys/data.py` `DCT_LATE3`). 대상 20 → 26개. 정책명세 데이터 변경 대상 지정 조 새 항(2차). 프로모션 정의서 컬럼 설명의 "데이터 변경 로그 대상" 문구는 프로모션을 다시 열 때.',
  'SY-54': '새 값 7개는 늦은 블록 3 103161~103167(`sys/cmm.py` `L3_FIRST_C`·`L3_LAST_C` 103161~103180, 알림 늦은 블록 103141~103160 다음, 재사용 금지 유형 → 데이터 변경 대상 순). 늦은 블록 102815~102820은 비워 둠. 기존 번호 그대로(HEAD 생성기 출력과 비교). 정책명세 코드 번호 조 새 항.',
  'SY-55': '시스템 정책명세 넘김 사항의 관리자 줄 끝에 "[반영] 관리자 AD-23 A (2026-12-06)", 창고 줄 끝에 "[반영] 창고 정의서 창고 코드 문장 (2026-12-06)", 선행결정 6번 줄 끝에 "[반영] 선행결정 6번 변경 안내 쪽 `chgY06`". 전시 줄은 그대로(전시 설계 때). 컬럼·코드 그대로.',
+ 'SY-56': '재사용 금지 값 유형 `RESERVED_KEY_TYPE_CD`에 `EXHIBITION_NO`·`DISPLAY_CONTENT_NO`·`DISPLAY_CATEGORY_PATH`·`DISPLAY_PAGE_PATH`·`INQUIRY_NO`(모두 값 차수 2차, 유형 14 → 19개). 번호는 늦은 블록 5 `LATE_VALS5` 103641~(NT-48 A, 기존 번호 그대로). 정책명세 재사용 금지 조 문장·넘김(전시·고객센터) 줄 [반영].',
+ 'SY-57': '상태 이력 대상 `STATUS_HIST_TARGET`에 `PRM_EXHIBITION`·`PRM_DISPLAY_CONTENT`·`PRM_NOTICE`·`PRM_REVIEW`·`CLM_INQUIRY`(2차, 10 → 15개), 값 설명 보관 "원래 행과 같이"(원래 행을 물리 삭제·파기하는 트랜잭션·배치가 이력도 지움: 전시 보관 정리, 리뷰는 주문 10년 삭제의 리뷰 단계, 문의 파기). 정책명세 상태 이력 조 문장.',
+ 'SY-58': '데이터 변경 대상에 편성 섹션 11개(제목·순서·문구, 자동 목록 4, 노출 4)·섹션 아이템 15개(대상 6, 이미지·문구 5, 노출 4), 모두 값 기록 `VALUE`(`sys/data.py` `DCT_LATE5`, 차수 2차, `sys/cmm.py` `_dct_phase`). 행 추가·삭제는 관리자 작업 로그(`CREATE`·`DELETE`).',
+ 'SY-59': '데이터 변경 대상에 `PRM_REVIEW.SELLER_REPLY_CN`·`CLM_INQUIRY.ASSIGNED_ADMIN_USER_ID`(값 기록, 2차). 데이터 변경 대상 시드 55 → 83개.',
+ 'SY-60': '외부 업체 유형 `VENDOR_TYPE_CD`에 `CONSULTATION_SOLUTION`·`CALL_SYSTEM`·`FILE_SCAN`(2차, 10 → 13개). 정책명세 외부 업체 조 문장.',
+ 'SY-61': '시스템 정책명세 넘김 사항 전시 줄 끝에 "[반영] 전시 PM-75 A(공지 유형 `PII_BREACH`)". 시스템 넘김 중 남은 줄 없음. 컬럼·코드 그대로.',
  'SY-49': '알림 종류 `SYS_VERIFICATION_CODE`에 이메일 채널을 더함(채널 SMS, EMAIL, 대체 없이 인증번호 행의 전달 채널 하나, `ATTR2` 설명에 "대체 없음", 알림 `ntf/data.py` `NO_FALLBACK`·`channel_label`), 템플릿 SMS용·이메일용 2개(테스트 데이터 템플릿 15 이메일 v1), 이름 "인증번호 문자"와 발송 키 형식은 그대로. '
           '시스템 정책명세 인증번호 조 항·인증번호 테이블 설명을 "문자·이메일"로, 알림 정책명세 잡기와 재시도 조 항·부록, 알림 정의서 알림 종류 설명. 같은 반영에서 질문 없이 `sys_pattern/gen.py`가 SY-33 이후 결정을 세부 대조에서 빼게 고치고(HEAD에서 assert로 멈추던 것) 설계패턴 PDF를 다시 출력.',
 }
@@ -145,7 +153,7 @@ def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따�
 
 C = []
 _first = {}
-for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
+for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]:
     md = ORIG[g]; secs = _sections(md); ans = [x.strip().upper() for x in ANS[g].split(',')]
     assert len(secs) == len(ans), (g, len(secs), ans)
     head = md.split('### SY-')[0].strip()
@@ -159,6 +167,10 @@ for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
                 pre = ('경위: 구현 전 점검 4번(설계 없는 공통·관리자·시스템·배치·알림 테이블)을 공통코드 → 관리자 다음으로 이어서, 사용자 지시 "다른 2개 계정에서 진행 중인거 체크하고 다음 진행"으로 시스템 패턴 검토(아래 원문) → "다음 진행" → 결정 단계 그룹 7개(SY-1~SY-26)로 질문. '
                        '같은 시각 다른 계정도 시스템 질문(27개, 8개 그룹)을 내고 있었고, 그 계정은 그룹 5까지 답을 받은 뒤 멈췄다. 두 질문을 비교한 메시지(SY-27 경위)에 사용자가 "A. 이 세션 SY-1~SY-26으로 반영"을 골랐다. 다른 계정 질문은 이 기록에 넣지 않는다.\n\n'
                        '[패턴 검토 원문 (2026-12-05)]\n' + ORIG[0].strip() + '\n\n' + pre)
+            if g == 20:
+                pre = ('경위: 고객센터 마무리 커밋(`6915c91`) 뒤 사용자 "다음 작업 제안 (구현 제외)" → 제안 A(넘김 받기 1: 전시·리뷰·고객센터가 운영 기반(시스템·배치·알림·공통코드·관리자)에 넘긴 줄) "a" (wyffashion 계정, 2026-12-09). '
+                       '질문 17개를 그룹 3개로 나눠 처음 메시지에 전체 목록을 보였다(그룹 1 시스템 SY-56~SY-61, 그룹 2 배치 BT-46~BT-48·공통코드 CM-38·관리자 AD-30~AD-31, 그룹 3 알림 NT-44~NT-48). '
+                       '답 그룹 1 "a, a, a, a, a, a", 그룹 2 "a, a, a, a, a, a", 그룹 3 "a, a, a, a, a" (2026-12-10), 모두 추천안. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10.md`.\n\n' + pre)
             if g == 19:
                 pre = ('경위: 구현 넘김 받기 커밋(`983be4e`) 뒤 사용자 "다음 작업 제안해" → 제안 A(작은 넘김 정리) "a" → 질문 5개 2개 그룹(공통 CM-36·CM-37, 회원 C-277·C-278, 시스템 SY-55) (choineiu24 계정, 2026-12-07). '
                        '그룹 2 답 "c,"가 질문 4(C-278)만 와서 질문 5를 되물었고 사용자 "a". 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-07c.md`.\n\n' + pre)
@@ -185,7 +197,7 @@ for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
             _first[g] = no
         else:
             why = f'그룹 {g if g < 13 else g - 12}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
-        gl = f'그룹 {g}' if g < 8 else '추가 질문 (SY-27·SY-28)' if g == 8 else '법률 검토 (SY-29~SY-32)' if g == 10 else '화면 질문 (SY-33~SY-35)' if g == 11 else '확인 사항 (SY-36~SY-40)' if g == 12 else f'법률 검토 넘김 그룹 {g - 12} (SY-41~SY-45)' if g < 15 else '넘김 그룹 3 (SY-46~SY-48)' if g == 15 else '이메일 인증번호 (SY-49)' if g == 16 else '클레임 넘김 (SY-50~SY-51, 그룹 2의 질문)' if g == 17 else '프로모션 넘김 (SY-52~SY-54, 그룹 1의 질문)' if g == 18 else '넘김 닫기 (SY-55, 그룹 2의 질문 5, 되물은 답)'
+        gl = f'그룹 {g}' if g < 8 else '추가 질문 (SY-27·SY-28)' if g == 8 else '법률 검토 (SY-29~SY-32)' if g == 10 else '화면 질문 (SY-33~SY-35)' if g == 11 else '확인 사항 (SY-36~SY-40)' if g == 12 else f'법률 검토 넘김 그룹 {g - 12} (SY-41~SY-45)' if g < 15 else '넘김 그룹 3 (SY-46~SY-48)' if g == 15 else '이메일 인증번호 (SY-49)' if g == 16 else '클레임 넘김 (SY-50~SY-51, 그룹 2의 질문)' if g == 17 else '프로모션 넘김 (SY-52~SY-54, 그룹 1의 질문)' if g == 18 else '넘김 닫기 (SY-55, 그룹 2의 질문 5, 되물은 답)' if g == 19 else '운영 기반 넘김 받기 그룹 1 (SY-56~SY-61)'
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{gl} 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 

@@ -5,7 +5,7 @@
 # 알림 정책 그룹 NOTIFICATION_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다. 시스템 json은 있으면 겹침 검사에 넣는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES, LATE_TYPES2, LATE_REF_TYPES2, LATE_TYPES3, LATE_REF_TYPES3
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES, LATE_TYPES2, LATE_REF_TYPES2, LATE_TYPES3, LATE_REF_TYPES3, LATE_TYPES4, LATE_REF_TYPES4
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -72,13 +72,16 @@ ADM_LATE_LAST_C = 102800
 LATE_VALS2 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES2] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES2]
 LATE_VALS2 += [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES3] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES3]  # NT-41 A, NT-42 A (103149~)
 LATE2_FIRST_C, LATE2_LAST_C = 103141, 103160
+# 늦은 값 3 (2026-12-10 NT-48 A): 운영 기반 넘김 받기의 알림 종류 12개와 업무 참조 유형 3개. 고객센터 블록(103640까지)·시스템 늦은 블록 5(103641~103700) 다음
+LATE_VALS3 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES4] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES4]
+LATE3_FIRST_C, LATE3_LAST_C = 103701, 103720
 g, c = NTF_FIRST_G, NTF_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[1], v[0]) in ADM_LATE_VALS or (x[1], v[0]) in LATE_VALS2: continue
+        if (x[1], v[0]) in ADM_LATE_VALS or (x[1], v[0]) in LATE_VALS2 or (x[1], v[0]) in LATE_VALS3: continue
         CODEID[(x[0], v[0])] = c; c += 1
 _GN = {x[1]: x[0] for x in G}
 # 알림 정책 그룹 (CM-15 A 형식 `{도메인}_POLICY`, ATTR1 값, ATTR2 단위)
@@ -98,6 +101,13 @@ for col, code in LATE_VALS2:
 assert c2 - 1 <= LATE2_LAST_C, f'알림 늦은 값 2가 블록({LATE2_FIRST_C}~{LATE2_LAST_C})을 넘음'
 _oc2 = sorted(x for v in ALL for x in v['codes'].values() if LATE2_FIRST_C <= x <= LATE2_LAST_C)
 assert not _oc2, f'다른 도메인 번호가 알림 늦은 값 2 블록과 겹침: {_oc2}'
+c3 = LATE3_FIRST_C
+for col, code in LATE_VALS3:
+    assert any(v[0] == code for v in CODES[col]), (col, code)
+    CODEID[(_GN[col], code)] = c3; c3 += 1
+assert c3 - 1 <= LATE3_LAST_C, f'알림 늦은 값 3이 블록({LATE3_FIRST_C}~{LATE3_LAST_C})을 넘음'
+_oc3 = sorted(x for v in ALL for x in v['codes'].values() if LATE3_FIRST_C <= x <= LATE3_LAST_C)
+assert not _oc3, f'다른 도메인 번호가 알림 늦은 값 3 블록과 겹침: {_oc3}'
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= ADM_LATE_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 알림 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 그 도메인 생성기에서 알림 블록 뒤 번호를 받게 고친다'
@@ -117,7 +127,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + len(LATE_VALS2)
+NV = LC - C0 + 1 + len(LATE_VALS2) + len(LATE_VALS3)
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사, 시스템 json이 있으면 시스템 그룹도). 겹치면 `GROUP_NAME`에 다른 이름을 준다.'),
@@ -137,7 +147,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 알림 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자·(시스템)·배치 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 배치 블록은 그룹 1640·값 102720까지 고정)를 넣은 뒤, 알림 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1660까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 클레임·프로모션 넘김 늦은 값 {LATE2_FIRST_C}~{c2 - 1}(값 자리 {LATE2_LAST_C}까지, NT-38 A~NT-42 A).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1660까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 클레임·프로모션 넘김 늦은 값 {LATE2_FIRST_C}~{c2 - 1}(값 자리 {LATE2_LAST_C}까지, NT-38 A~NT-42 A), 전시·리뷰·고객센터 넘김 늦은 값 {LATE3_FIRST_C}~{c3 - 1}(값 자리 {LATE3_LAST_C}까지, NT-44 A~NT-48 A).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

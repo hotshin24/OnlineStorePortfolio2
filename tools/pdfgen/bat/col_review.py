@@ -453,6 +453,17 @@ C = [
  ('`JOBS` 끝에 1차 작업 `PAY_REFUND_PROCESS`(환불 요청 처리, 결제, 앱 배치, 1분마다, 한도 5·3분, 근거 문구는 구현 시드와 같게 "결제 1-3 A, 5-1 B, 구현 IM-89 A·IM-94 A"). 1차 행만 세는 시드에서 45번 그대로'
   '. `testdata/rows.py`는 구현 계정이 덧붙이던 줄을 지우고 `JOBS_P1` 43~45번이 결제 작업 3개인지 assert(V12 시드 출력 그대로). 정책명세 작업 행 조 새 5항·부록 작업 목록(작업 52개, 1차 45).')),
 ]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff'))
+from q1210 import entry as _h1210  # 2026-12-10 운영 기반 넘김 받기 질문 원문
+C += [
+ _h1210('BT-46', '`bat/data.py` `JOBS`·`JOB_PHASE`, 정책명세 새 조·부록', 'A', '"a, a, a, a, a, a" (그룹 2의 BT-46 A)',
+  '`JOBS` 끝에 2차 작업 11개: 전시 `PRM_DISPLAY_PUBLISH`·`PRM_DISPLAY_MAPPING`(1분마다), `PRM_DISPLAY_USAGE_EXPIRE`(매일 08:30), `PRM_DISPLAY_PURGE`(04:50), `PRM_DISPLAY_DAILY_CHECK`(06:20), 리뷰 `PRM_REVIEW_AGGREGATE`(10분마다), `PRM_REVIEW_PURGE`(03:50), `PRM_REVIEW_DAILY_CHECK`(06:30), '
+  '고객센터 `CLM_INQUIRY_DEADLINE_MONITOR`(1시간마다), `CLM_INQUIRY_AUTO_CLOSE`(00:20), `CLM_INQUIRY_PURGE`(03:55), 모두 앱 배치·한도는 제안값, `JOB_PHASE` 2차. 작업 54 → 65개(1차 45 그대로, 테스트 데이터 시드·V13 그대로). 정책명세 새 조 "전시·리뷰·고객센터 작업 (2차)"(`P1`에서 뺌)·부록·넘김 사항 줄, 전시·리뷰·고객센터 정책명세 넘김(배치) 줄 [반영].'),
+ _h1210('BT-47', '`bat/data.py` `PII_PURGE_JOBS`', 'A', '"a, a, a, a, a, a" (그룹 2의 BT-47 A)',
+  '`PII_PURGE_JOBS`에 `PRM_REVIEW_PURGE`·`CLM_INQUIRY_PURGE`(파기 작업 11 → 13개, 2차). `PRM_DISPLAY_PURGE`는 개인정보가 없어 N. 정책명세 개인정보 파기 작업 조 첫 항 문장, 부록 보관 칸 "36 (파기)".', first='BT-46'),
+ _h1210('BT-48', '`bat/data.py` `ORD_TEN_YEAR_PURGE`·`CLM_DAILY_CHECK` 설명', 'A', '"a, a, a, a, a, a" (그룹 2의 BT-48 A)',
+  '`ORD_TEN_YEAR_PURGE` 근거 칸에 2차 리뷰 단계(주문 상품보다 먼저 리뷰 미디어·신고·도움돼요 → 리뷰와 그 상태 이력, 리뷰 PM-140 A, 시스템 SY-57 A), `CLM_DAILY_CHECK` 이름에 2차 문의 단계(처리 시각 캐시·대상 소속·통지 누락, 고객센터 CL-63 A·CL-83 A). 정책명세 클레임 작업 조 항 끝 문장·새 항.', first='BT-46'),
+]
 
 CHANGED = {
  'BT-23': '2026-12-06 법률 검토 BT-25 A·BT-26 A로 바뀜: 개인정보 파기 작업은 작업 행 `PII_PURGE_YN = Y`로 표시하고, 실행 이력을 시드 60개월 대신 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 둔다(법정 기간이 아니라 연 1회 이행 점검 증빙 기준). 아래 본문의 60개월·[확인 필요: 법무]는 당시 기록이다.',

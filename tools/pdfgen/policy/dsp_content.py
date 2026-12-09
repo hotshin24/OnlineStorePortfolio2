@@ -146,13 +146,13 @@ HANDOFF = [
  ('재고', '안전 재고 변경 이력 `RELATED_EXHIBITION_ID`는 값 참조 그대로, 매일 점검이 기획전 보관 기간 안에서 대조 (PM-88 A)'),
  ('상품', '상품 공개·관리 분류·성별·브랜드·시즌·컬러 공개 변경 트랜잭션이 편입 아웃박스 `PRM_DISPLAY_MAPPING_OUTBOX`에 스타일 ID로 1행 (PM-94 A)'),
  ('시스템', '재사용 금지 값 유형 `EXHIBITION_NO`·`DISPLAY_CONTENT_NO`·`DISPLAY_CATEGORY_PATH`·`DISPLAY_PAGE_PATH`(PM-55 A, PM-56 A, PM-69 A, PM-64 A), 범용 상태 이력 대상 유형에 기획전·콘텐츠·공지 (PM-59 A), '
-  '데이터 변경 대상에 편성 섹션·아이템 (PM-85 A), SY-44 A 넘김 줄(유출 홈페이지 게시) 닫기 (PM-75 A)'),
- ('배치', '2차 작업 `PRM_DISPLAY_PUBLISH`, `PRM_DISPLAY_MAPPING`, `PRM_DISPLAY_USAGE_EXPIRE`, `PRM_DISPLAY_PURGE`, `PRM_DISPLAY_DAILY_CHECK` (PM-91 A)'),
- ('알림', '콘텐츠 사용 허용 종료 사전 알림·종료 알림 종류(관리자 이메일) (PM-72 A), 편입 아웃박스 실패 알림 (PM-94 A)'),
+  '데이터 변경 대상에 편성 섹션·아이템 (PM-85 A), SY-44 A 넘김 줄(유출 홈페이지 게시) 닫기 (PM-75 A) [반영: 시스템 SY-56 A~SY-59 A, SY-61 A]'),
+ ('배치', '2차 작업 `PRM_DISPLAY_PUBLISH`, `PRM_DISPLAY_MAPPING`, `PRM_DISPLAY_USAGE_EXPIRE`, `PRM_DISPLAY_PURGE`, `PRM_DISPLAY_DAILY_CHECK` (PM-91 A) [반영: 배치 BT-46 A]'),
+ ('알림', '콘텐츠 사용 허용 종료 사전 알림·종료 알림 종류(관리자 이메일) (PM-72 A), 편입 아웃박스 실패 알림 (PM-94 A) [반영: 알림 NT-44 A]'),
  ('고객센터', '공지는 전시 소유, 고객센터는 FAQ·문의만 (PM-75 A)'),
  ('상품', '상품 상세 화면의 배송비 조건 표시 (PM-100 A, 전자상거래법 21조의2 1항 1호)'),
  ('주문', '주문서 총금액(배송비 포함) 표시는 주문 화면 (PM-100 A)'),
- ('배치', '매일 검증 `PRM_DISPLAY_DAILY_CHECK`에 공개 중 기획전 혜택 통계 재계산(PM-95 A)과 종료·철회 대상을 가리키는 아이템 노출 종료 대조(PM-96 A)'),
+ ('배치', '매일 검증 `PRM_DISPLAY_DAILY_CHECK`에 공개 중 기획전 혜택 통계 재계산(PM-95 A)과 종료·철회 대상을 가리키는 아이템 노출 종료 대조(PM-96 A) [반영: 배치 BT-46 A]'),
  ('리뷰', '사용후기 게시 기간·평가·삭제 기준·이의제기 절차 공개(전자상거래법 21조의4, 시행령 27조의3) [반영: 리뷰 PM-138 A, 공지 유형 `REVIEW_POLICY` PM-142 A]'),
 ]
 OPEN = [

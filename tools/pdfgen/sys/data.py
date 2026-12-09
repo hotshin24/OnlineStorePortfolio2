@@ -521,7 +521,12 @@ CODES = {
   ('INV_INBOUND_PLAN', '입고 예정', 'Inbound Plan', '입고 차수 신규 예약 중지 (재고 IC-442 A). 보관 [미정]'),
   ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`. 2차'),
   ('INV_FREEBIE_STOCK', '사은품 현재고', 'Freebie Stock', '증정 운영 상태 (재고 IC-382~IC-395). 2차'),
-  ('INV_MONTHLY_CLOSING', '재고 월 마감', 'Monthly Stock Closing', '월 마감 상태와 정정. 10년 보존 (재고 IC-256 A). 2차')),
+  ('INV_MONTHLY_CLOSING', '재고 월 마감', 'Monthly Stock Closing', '월 마감 상태와 정정. 10년 보존 (재고 IC-256 A). 2차'),
+  ('PRM_EXHIBITION', '기획전', 'Exhibition', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이, 기획전을 물리 삭제하는 트랜잭션이 이력도 지움 (SY-57 A). 2차'),
+  ('PRM_DISPLAY_CONTENT', '전시 콘텐츠', 'Display Content', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이 (SY-57 A). 2차'),
+  ('PRM_NOTICE', '공지', 'Notice', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A, PM-75 A). 보관: 원래 행과 같이 (SY-57 A). 2차'),
+  ('PRM_REVIEW', '리뷰', 'Review', '리뷰 상태 `REVIEW_STATUS_CD` (리뷰 PM-121 A). 보관: 원래 행과 같이, 주문 10년 삭제의 리뷰 단계가 함께 지움 (SY-57 A). 2차'),
+  ('CLM_INQUIRY', '1:1 문의', 'One-to-One Inquiry', '문의 상태 `INQUIRY_STATUS_CD` (고객센터 CL-60 A). 보관: 원래 행과 같이, 문의 파기(종료 + 3년) 때 함께 지움 (SY-57 A). 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -565,7 +570,12 @@ CODES = {
                               ('EXTERNAL_VENDOR_CD', '외부 업체 코드', 'External Vendor Code', 'SY-20 A (물리 삭제 때)'),
                               ('BATCH_JOB_CD', '배치 작업 코드', 'Batch Job Code', '배치 BT-9 A, SY-46 A (작업 행 물리 삭제 때)'),
                               ('CLAIM_NO', '클레임 번호', 'Claim Number', '클레임 CL-3 A, 배치 BT-41 A, SY-50 A (주문 10년 삭제 때, 2차)'),
-                              ('PROMOTION_NO', '프로모션 정책 번호', 'Promotion Number', '프로모션 PM-6 A, SY-52 A (할인 정책 물리 삭제 때, 2차)')),
+                              ('PROMOTION_NO', '프로모션 정책 번호', 'Promotion Number', '프로모션 PM-6 A, SY-52 A (할인 정책 물리 삭제 때, 2차)'),
+                              ('EXHIBITION_NO', '기획전 번호', 'Exhibition Number', '전시 PM-56 A, SY-56 A (기획전 물리 삭제 때, 2차)'),
+                              ('DISPLAY_CONTENT_NO', '전시 콘텐츠 번호', 'Display Content Number', '전시 PM-69 A, SY-56 A (콘텐츠 물리 삭제 때, 2차)'),
+                              ('DISPLAY_CATEGORY_PATH', '전시 카테고리 경로 키', 'Display Category Path Key', '고객 주소 `/c/{경로 키}`. 전시 PM-55 A, SY-56 A (2차)'),
+                              ('DISPLAY_PAGE_PATH', '편성 페이지 랜딩 경로 키', 'Display Page Landing Path Key', '고객 주소 `/p/{키}`. 전시 PM-64 A, SY-56 A (2차)'),
+                              ('INQUIRY_NO', '문의 번호', 'Inquiry Number', '고객센터 CL-46 A, SY-56 A (문의 파기 때, 2차)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -581,7 +591,10 @@ CODES = {
                         ('COURIER', '택배', 'Courier', ''), ('NOTIFICATION', '알림 발송', 'Notification', '알림톡·문자·이메일·앱 푸시 (선행 13)'),
                         ('AD_PLATFORM', '광고 플랫폼', 'Advertising Platform', '회원 38-10'), ('TAX_DOCUMENT_AGENCY', '현금영수증·세금계산서 대행', 'Tax Document Agency', ''),
                         ('CAPTCHA', '자동 입력 방지', 'CAPTCHA', '주문 OC-185 A (반영 때 더함)'), ('OTHER', '기타', 'Other', ''),
-                        ('REPAIR_SHOP', '외부 수선 업체', 'External Repair Shop', '클레임 수선처 외부 업체 FK가 가리키는 행 (클레임 CL-30 A, SY-51 A, 2차)')),
+                        ('REPAIR_SHOP', '외부 수선 업체', 'External Repair Shop', '클레임 수선처 외부 업체 FK가 가리키는 행 (클레임 CL-30 A, SY-51 A, 2차)'),
+                        ('CONSULTATION_SOLUTION', '상담 솔루션', 'Consultation Solution', '카카오톡 상담 채널·채팅 솔루션. 문의 외부 상담 업체 FK (고객센터 CL-67 A, SY-60 A, 2차)'),
+                        ('CALL_SYSTEM', '전화 시스템', 'Call System', '콜센터 전화·녹취 시스템. 문의 통화 번호 (고객센터 CL-68 A, SY-60 A, 2차)'),
+                        ('FILE_SCAN', '파일 검사', 'File Scan', '문의 첨부 악성코드 검사 (고객센터 CL-74 A, SY-60 A, 2차)')),
  'HOLIDAY_TYPE_CD': vals(('WEEKEND', '주말', 'Weekend', ''), ('PUBLIC_HOLIDAY', '공휴일', 'Public Holiday', ''), ('SUBSTITUTE_HOLIDAY', '대체 공휴일', 'Substitute Holiday', ''),
                          ('TEMPORARY_HOLIDAY', '임시 공휴일', 'Temporary Holiday', '관리자 화면에서 고침'), ('COMPANY_HOLIDAY', '회사 휴무', 'Company Holiday', '법정 영업일은 Y, 출고 작업일만 N'),
                          ('CARRIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
@@ -664,7 +677,38 @@ DCT_LATE4 = [
  ('PRD_SET_COMPONENT', 'REPACK_WORK_INSTRUCTION_CN', '세트 구성 · 되묶기 작업 지시 문구', 'Set Component · Repack Work Instruction', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_STYLE_MEDIA', 'USAGE_STOPPED_AT', '스타일 미디어 · 전체 사용 중지', 'Style Media · Usage Stopped', 'FACT', '상품 PC-173 A, 16 B, 상품 PC-326 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4
+# 전시 편성 섹션·아이템의 고객에게 보이는 컬럼 26개와 리뷰 판매자 답글·문의 담당 상담원 (2026-12-10 SY-58 A·SY-59 A, 전시 PM-85 A, 리뷰 PM-129 A, 고객센터 CL-61 A, 2차): 번호는 늦은 블록 5(103641~103700, NT-48 A)
+DCT_LATE5 = [
+ ('PRM_DISPLAY_SECTION', 'SECTION_TITLE_NM', '편성 섹션 · 섹션 제목', 'Display Section · Section Title', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'SORT_SN', '편성 섹션 · 섹션 순서', 'Display Section · Section Sort', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'SECTION_TEXT_CN', '편성 섹션 · 섹션 문구', 'Display Section · Section Text', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'AUTO_SORT_METHOD_CD', '편성 섹션 · 자동 목록 정렬 방식', 'Display Section · Auto Sort Method', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'AUTO_SOURCE_DISPLAY_CATEGORY_ID', '편성 섹션 · 자동 목록 원천 카테고리', 'Display Section · Auto Source Display Category', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'AUTO_ITEM_LIMIT_CNT', '편성 섹션 · 자동 목록 상품 수', 'Display Section · Auto Item Limit', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'SALES_AGGREGATE_DAY_CNT', '편성 섹션 · 판매량 집계 기간 일수', 'Display Section · Sales Aggregate Days', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'DISPLAY_START_AT', '편성 섹션 · 노출 시작 일시', 'Display Section · Display Start At', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'DISPLAY_END_AT', '편성 섹션 · 노출 종료 일시', 'Display Section · Display End At', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'DISPLAY_CHANNEL_JSON', '편성 섹션 · 노출 채널', 'Display Section · Display Channel', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION', 'USE_YN', '편성 섹션 · 사용 여부', 'Display Section · Use Flag', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'STYLE_ID', '섹션 아이템 · 대상 스타일', 'Display Section Item · Target Style', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'STYLE_COLOR_ID', '섹션 아이템 · 대상 스타일 컬러', 'Display Section Item · Target Style Color', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'EXHIBITION_ID', '섹션 아이템 · 대상 기획전', 'Display Section Item · Target Exhibition', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'DISPLAY_CONTENT_ID', '섹션 아이템 · 대상 콘텐츠', 'Display Section Item · Target Display Content', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'LINK_DISPLAY_CATEGORY_ID', '섹션 아이템 · 링크 카테고리', 'Display Section Item · Link Display Category', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'EXTERNAL_LINK_URL', '섹션 아이템 · 외부 링크', 'Display Section Item · External Link', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'ITEM_TITLE_NM', '섹션 아이템 · 아이템 문구', 'Display Section Item · Item Title', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'PC_IMAGE_PATH_VAL', '섹션 아이템 · PC 이미지', 'Display Section Item · PC Image', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'MOBILE_IMAGE_PATH_VAL', '섹션 아이템 · 모바일 이미지', 'Display Section Item · Mobile Image', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'ALTERNATIVE_TEXT_CN', '섹션 아이템 · 대체 텍스트', 'Display Section Item · Alternative Text', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'SORT_SN', '섹션 아이템 · 아이템 순서', 'Display Section Item · Item Sort', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'DISPLAY_START_AT', '섹션 아이템 · 노출 시작 일시', 'Display Section Item · Display Start At', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'DISPLAY_END_AT', '섹션 아이템 · 노출 종료 일시', 'Display Section Item · Display End At', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'DISPLAY_CHANNEL_JSON', '섹션 아이템 · 노출 채널', 'Display Section Item · Display Channel', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_DISPLAY_SECTION_ITEM', 'USE_YN', '섹션 아이템 · 사용 여부', 'Display Section Item · Use Flag', 'VALUE', '전시 PM-85 A, SY-58 A'),
+ ('PRM_REVIEW', 'SELLER_REPLY_CN', '리뷰 · 판매자 답글', 'Review · Seller Reply', 'VALUE', '리뷰 PM-129 A, SY-59 A'),
+ ('CLM_INQUIRY', 'ASSIGNED_ADMIN_USER_ID', '1:1 문의 · 담당 상담원', 'Inquiry · Assigned Agent', 'VALUE', '고객센터 CL-61 A, SY-59 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -699,6 +743,10 @@ LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_R
 # 늦은 블록 3 (2026-12-06 SY-54 A): 늦은 블록(102801~102820)에 6자리만 남아, 프로모션 넘김 받기 2의 새 값 7개를 알림 늦은 블록(103141~103160) 뒤 103161~103180에서 받는다.
 # 순서: 이 목록(재사용 금지 유형) → 데이터 변경 대상 DCT_LATE3
 LATE_VALS3 = [('RESERVED_KEY_TYPE', 'PROMOTION_NO')]  # SY-52 A (103161)
+# 늦은 블록 5 (2026-12-10 NT-48 A): 고객센터 블록(103640까지) 뒤 103641~103700. 이 순서 → 데이터 변경 대상 DCT_LATE5 순으로 번호를 준다
+LATE_VALS5 = ([('RESERVED_KEY_TYPE', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
+              + [('STATUS_HIST_TARGET', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
+              + [('VENDOR_TYPE', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')])  # SY-56 A, SY-57 A, SY-60 A
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -707,6 +755,9 @@ PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
+CODE_PHASE.update({k: '2차' for k in [('RESERVED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
+                   + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
+                   + [('VENDOR_TYPE_CD', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')]})  # SY-56 A, SY-57 A, SY-60 A
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()

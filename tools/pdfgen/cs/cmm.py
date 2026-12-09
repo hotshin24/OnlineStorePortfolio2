@@ -132,8 +132,8 @@ CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 다른 도메인과 겹치지 않게 `INQUIRY_`·`PRIVACY_REQUEST_`·`POLICY_DOCUMENT_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 16개 도메인 그룹 이름과 겹치지 않는지 검사).'),
  ('다른 도메인 재사용', '판매 채널 `SALES_CHANNEL`(1001)·동의 항목 `CONSENT_ITEM`·개인정보 보유 사유 `PII_RETENTION_REASON`(1007)의 `INQUIRY_RECORD`는 회원, 접수 경로는 주문 처리 기록 `REQUEST_CHANNEL` 그룹을 재사용해 원래 번호를 쓴다 (CL-47 A). 문의 안에서는 마지막 메시지 작성자 유형이 메시지 작성자 유형 그룹을 쓴다.'),
  ('주문 그룹에 더하는 값', f'접수 경로 이메일 `EMAIL`은 주문 그룹 `REQUEST_CHANNEL`에 더하는 값이라 번호를 고객센터 블록에서 받았다({ADDID[("REQUEST_CHANNEL_CD", "EMAIL")]}, CL-47 A). 주문 정의서·CHECK에 더하는 것은 주문 넘김이고, 공유 그룹이 되어 소유가 `SYS`로 바뀐다(CM-3 B).'),
- ('문의 유형 [제안]', '`INQUIRY_TYPE` 대·중 값은 반영 때 넣은 예시다 (CL-75 A). 처리 기한·담당 팀 역할 코드는 상담 조직을 정할 때 정한다.'),
- ('정책값', f'고객센터 정책 그룹 `INQUIRY_POLICY` 값 {NPV}개 중 [미정] {NPU}개 (CM-26 A). 첨부 크기 단위(MB)는 `POLICY_UNIT`에 없어 단위 칸이 비어 있다 [확인 필요] (공통코드 넘김).'),
+ ('문의 유형 [제안]', '`INQUIRY_TYPE` 대·중 값은 반영 때 넣은 예시다 (CL-75 A). 처리 기한은 상담 조직을 정할 때 정한다. 담당 팀은 개인정보 요구·권리침해 요청이 개인정보 보호 담당 `PRIVACY_OFFICER`, 나머지가 고객 응대 `CUSTOMER_SERVICE` (관리자 AD-30 A).'),
+ ('정책값', f'고객센터 정책 그룹 `INQUIRY_POLICY` 값 {NPV}개 중 [미정] {NPU}개 (CM-26 A). 첨부 크기 단위는 메가바이트 `MEGABYTE` (공통코드 CM-38 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 고객센터 도메인 코드 (제안)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-08 · 고객센터 컬럼 검토 CL-43~CL-91 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'

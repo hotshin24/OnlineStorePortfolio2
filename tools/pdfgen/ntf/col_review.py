@@ -408,6 +408,23 @@ C = [
  'A', '"a, a, a, a, a, a, a, a" (그룹 1의 NT-43 A), 추천안',
  '컬럼 없음. 알림 `CONFIRM` "2차 항목"에 "대량 발송 행에 캠페인 ID(`PRM_CAMPAIGN`)를 둘 위치도 그때 정한다 (프로모션 PM-31 B, NT-43 A)". 정책명세 넘김 사항 "프로모션·전시 (2차)" 줄에 같은 문장. 프로모션 정책명세 넘김(알림) 줄 [반영].'),
 ]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff'))
+from q1210 import entry as _h1210  # 2026-12-10 운영 기반 넘김 받기 질문 원문
+C += [
+ _h1210('NT-44', '공통코드 `NOTIFICATION_TYPE` 값 3개, `BUSINESS_REF_TYPE` 값 `PRM_DISPLAY_CONTENT`', 'A', '"a, a, a, a, a" (그룹 3의 NT-44 A)',
+  '알림 종류 `PRM_CONTENT_USAGE_EXPIRING`·`PRM_CONTENT_USAGE_ENDED`(키 `{종류}:{콘텐츠 ID}`)·`PRM_DISPLAY_MAPPING_FAILED`(키 `{종류}:{기준 일자}:{관리자 ID}`, 하루 1건), 모두 관리자 이메일·우선순위 3·2차. 업무 참조 유형 `PRM_DISPLAY_CONTENT`(2차). 정책명세 부록 알림 종류 표, 넘김 사항 줄, 전시 정책명세 넘김(알림) 줄 [반영].'),
+ _h1210('NT-45', '공통코드 `NOTIFICATION_TYPE` 값 4개, `BUSINESS_REF_TYPE` 값 `PRM_REVIEW`', 'A', '"a, a, a, a, a" (그룹 3의 NT-45 A)',
+  '`PRM_REVIEW_WRITE_REQUEST`(광고성 N, 앱 푸시, 수신 설정 주제 `REVIEW_REQUEST_NOTIFICATION_YN`, 업무 참조 주문 상품, 적립·혜택 문구는 템플릿 검사로 막음, 광고성 여부 [확인 필요: 법무]), `PRM_REVIEW_REPLIED`(앱 푸시), `PRM_REVIEW_OBJECTION_RESULT`(알림톡 → LMS), `PRM_REVIEW_TEMP_MEASURE_EXPIRING`(관리자 이메일), 모두 2차. '
+  '업무 참조 유형 `PRM_REVIEW`(2차). 기록 주: 회원 정의서 설정 `REVIEW_REQUEST_NOTIFICATION_YN` 설명("광고성으로 해석될 수 있어 광고 동의와 함께 확인")은 회원 문서라 그대로 두고 회원을 다시 열 때 맞춤.', first='NT-44'),
+ _h1210('NT-46', '공통코드 `NOTIFICATION_TYPE` 값 2개, `ntf/data.py` `NO_FALLBACK`', 'A', '"a, a, a, a, a" (그룹 3의 NT-46 A)',
+  '`CLM_RIGHTS_ACTION_NOTICE`(신청인, 고객센터 소유, 채널 SMS·EMAIL 중 신청인이 고른 수단 하나·대체 없음 `NO_FALLBACK`, 업무 반영 `CLM_INQUIRY.APPLICANT_NOTIFIED_AT`)와 `PRM_REVIEW_RIGHTS_ACTION`(작성자, 알림톡 → LMS), 모두 2차. `NO_FALLBACK`을 종류별 설명 사전으로 바꿔 대체 없음 문구를 종류마다 적음. 리뷰·고객센터 정책명세 넘김(알림) 줄 [반영].', first='NT-44'),
+ _h1210('NT-47', '공통코드 `NOTIFICATION_TYPE` 값 3개, `BUSINESS_REF_TYPE` 값 `CLM_INQUIRY`', 'A', '"a, a, a, a, a" (그룹 3의 NT-47 A)',
+  '`CLM_INQUIRY_ANSWERED`(알림톡 → LMS, 비회원은 고른 수단 하나), `CLM_PRIVACY_REQUEST_RESULT`(한 종류, 결과·사유·이의제기 방법은 템플릿 변수, 우선순위 2, 업무 반영 `PRIVACY_RESULT_NOTIFIED_AT`·연기는 `PRIVACY_DEFER_NOTIFIED_AT`), `CLM_INQUIRY_DEADLINE_ALERT`(관리자 이메일, 하루 1건), 모두 2차. '
+  '법정 통지 2종류(개인정보 결과, 권리침해 신청인)의 발송 행 보관은 정책값 기본 12개월(NT-34 A), 통지 증빙은 문의 행 3년. 업무 참조 유형 `CLM_INQUIRY`(2차). 알림 종류 34 → 46개.', first='NT-44'),
+ _h1210('NT-48', '공통코드 번호 (`sys/cmm.py`, `ntf/cmm.py`)', 'A', '"a, a, a, a, a" (그룹 3의 NT-48 A)',
+  '시스템 늦은 블록 5 103641~103700(`sys/data.py` `LATE_VALS5`·`DCT_LATE5`, 41개 103641~103681), 알림 늦은 값 3 103701~103720(`ntf/data.py` `LATE_TYPES4`·`LATE_REF_TYPES4`, 15개 103701~103715). 기존 블록 남은 자리(시스템 103210~103220, 알림 103153~103160)는 비워 둠. '
+  '공통코드 `MEGABYTE`는 공통 블록 102339(CM-38 A). 기존 번호는 HEAD 생성기 출력과 비교해 그대로. 다음 새 블록은 103721부터.', first='NT-44'),
+]
 
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {

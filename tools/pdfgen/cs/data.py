@@ -274,7 +274,7 @@ table(t='CLM_INQUIRY_ATTACHMENT', ko='문의 첨부 파일', en='Inquiry Attachm
  ]),
  ('민감 증빙', [
   yn('SENSITIVE_EVIDENCE_YN', '민감 증빙 여부', 'Sensitive Evidence Yes or No', 'N',
-     'Y면 개인정보 열람 권한이 있는 상담원만 열고, 열 때마다 개인정보 접속 기록 `SYS_PII_ACCESS_LOG` (사유 `CUSTOMER_INQUIRY`) (CL-73 A).', ck='CK (Y/N), CK (테이블 수준)'),
+     'Y면 권한 (메뉴 `CLM_INQUIRY`, 동작 `PII_UNMASK`)이 있는 관리자(개인정보 보호 담당·최고 관리자, 관리자 AD-31 A)만 열고, 열 때마다 개인정보 접속 기록 `SYS_PII_ACCESS_LOG` (사유 `CUSTOMER_INQUIRY`) (CL-73 A).', ck='CK (Y/N), CK (테이블 수준)'),
   cd('EVIDENCE_KIND_CD', '증빙 종류 코드', 'Evidence Kind Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)',
      desc='위임장·가족관계증명서·신분증 사본·기타 (CL-73 A, 회원 C-151 A 대리 탈퇴·사망 탈퇴). 민감 증빙 Y ⇔ NOT NULL (CK). 주민등록번호 뒷자리가 보이는 파일은 받지 않고 가리게 한다(개인정보 보호법 24조의2, 검사 단계).'),
  ]),
@@ -537,7 +537,7 @@ _TV = []
 for _g, _gk, _ge, _, _subs in _T:
     _TV.append((_g, _gk, _ge, f'[제안] 대분류 (`ATTR1` 빈칸). FAQ·답변 템플릿 `INQUIRY_TYPE_GROUP_CD` 값'))
     for _c, _k, _e, _d in _subs:
-        _TV.append((_c, _k, _e, f'[제안] 중분류. `ATTR1` {_g}, `ATTR2` 처리 기한 {_d}영업일' + (' (개인정보 요구는 법정 10일 달력일이 우선)' if _c == 'PRIVACY_REQUEST' else '') + ', `ATTR3` 담당 팀 역할 코드는 관리자 역할을 정할 때 [확인 필요], `ATTR4` 노출 Y'))
+        _TV.append((_c, _k, _e, f'[제안] 중분류. `ATTR1` {_g}, `ATTR2` 처리 기한 {_d}영업일' + (' (개인정보 요구는 법정 10일 달력일이 우선)' if _c == 'PRIVACY_REQUEST' else '') + f', `ATTR3` 담당 팀 `{"PRIVACY_OFFICER" if _c in ("PRIVACY_REQUEST", "RIGHTS_INFRINGEMENT") else "CUSTOMER_SERVICE"}` (관리자 AD-30 A), `ATTR4` 노출 Y'))
 EXTRA_GROUPS = [
  ('INQUIRY_TYPE', '문의 유형', 'Inquiry Type', 'CL-75 A',
   '문의 `INQUIRY_TYPE_CD`(중분류)와 FAQ·답변 템플릿 `INQUIRY_TYPE_GROUP_CD`(대분류). `ATTR1` 상위 대분류 코드, `ATTR2` 처리 기한 영업일 수, `ATTR3` 담당 팀(관리자 역할 코드), `ATTR4` 고객 화면 노출 Y/N. 관리자 화면에서 바꾸는 그룹(`ADMIN_VALUE_EDIT_YN = Y`, CHECK 없음). 값은 [제안]',
@@ -551,7 +551,7 @@ POLICY = [
  ('INQUIRY_SATISFACTION_PERIOD', '만족도 평가 기간', 'Inquiry Satisfaction Period', '', 'DAY', 'CL-58 A', '종료 뒤 이 기간 안에만 평가 [미정]'),
  ('INQUIRY_DEADLINE_ALERT_HOURS', '기한 임박 알림 시간', 'Inquiry Deadline Alert Hours', '', 'HOUR', 'CL-65 A', '기한 이 시간 전이면 담당자에게 알림 [미정]'),
  ('INQUIRY_ATTACHMENT_MAX_CNT', '메시지당 첨부 최대 개수', 'Inquiry Attachment Maximum Count', '5', 'PIECE', 'CL-72 A', '제안값 [예]'),
- ('INQUIRY_ATTACHMENT_MAX_SIZE', '첨부 파일당 최대 크기', 'Inquiry Attachment Maximum Size', '10', '', 'CL-72 A', '10MB. 단위 칸은 `POLICY_UNIT`에 메가바이트가 없어 비움 [확인 필요] (공통코드 넘김). 제안값 [예]'),
+ ('INQUIRY_ATTACHMENT_MAX_SIZE', '첨부 파일당 최대 크기', 'Inquiry Attachment Maximum Size', '10', 'MEGABYTE', 'CL-72 A, 공통코드 CM-38 A', '10MB. 제안값 [예]'),
  ('INQUIRY_SENSITIVE_EVIDENCE_RETENTION', '민감 증빙 파일 보관 기간', 'Sensitive Evidence Retention', '30', 'DAY', 'CL-73 A', '문의 종료 뒤 이 기간이 지나면 민감 증빙 파일 삭제. 제안값 [예]'),
  ('PRIVACY_REQUEST_LEGAL_DAYS', '개인정보 요구 법정 처리 기한', 'Privacy Request Legal Days', '10', 'DAY', 'CL-82 A', '접수일 + 달력일 (개인정보 보호법 시행령 41조 5항·43조 3항·44조 2항). [예]'),
 ]
@@ -561,8 +561,8 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('테이블 이름', '7개 모두 후보 (CL-85 A로 모두 2차). 접두어는 고객 지원 `CLM_`(도메인 통합 DG-1 C). `CLM_INQUIRY`는 다른 도메인이 이미 이 이름으로 가리킨다(리뷰 PM-143 A).', '테이블 7개'),
- ('정책값', '`INQUIRY_POLICY` 8개 중 4개가 [미정](재문의 기간, 무응답 종료 기간, 만족도 기간, 기한 임박 알림 시간, CM-26 A). 첨부 크기 단위는 `POLICY_UNIT`에 없어 [확인 필요].', '`INQUIRY_POLICY`'),
- ('문의 유형 값', '`INQUIRY_TYPE` 대 7·중 13개는 반영 때 넣은 [제안] 예시다. 처리 기한·담당 팀 역할 코드는 상담 조직을 정할 때 정한다 (CL-75 A).', '`INQUIRY_TYPE`'),
+ ('정책값', '`INQUIRY_POLICY` 8개 중 4개가 [미정](재문의 기간, 무응답 종료 기간, 만족도 기간, 기한 임박 알림 시간, CM-26 A). 첨부 크기 단위는 공통코드 CM-38 A로 메가바이트 `MEGABYTE`.', '`INQUIRY_POLICY`'),
+ ('문의 유형 값', '`INQUIRY_TYPE` 대 7·중 13개는 반영 때 넣은 [제안] 예시다. 처리 기한은 상담 조직을 정할 때 정한다 (CL-75 A). 담당 팀 역할 코드는 관리자 AD-30 A로 정함.', '`INQUIRY_TYPE`'),
  ('외부 계약', '상담 솔루션(외부 상담 번호 형식·대화 전문 API), 전화 시스템(녹취 보관 기간), 첨부 검사 업체 [확인 필요] (CL-67 A, CL-68 A, CL-74 A).', '상담 기록, 첨부 검사'),
  ('전송 요구 대상', '개인정보 전송 요구(개인정보 보호법 35조의2) 의무 대상 여부(시행령 42조의2 1항 1호: 평균매출액 1,800억 원 초과 + 전년도 말 직전 3개월 일평균 정보주체 100만 명 이상)·전송 형식·기한 [확인 필요: 법무] (CL-90 A).', '`PRIVACY_REQUEST_TYPE_CD` `TRANSMISSION`'),
  ('약관 사전 공지', '회원에게 불리한 약관 변경의 사전 공지 기간(30일) [확인 필요: 법무] (CL-78 A).', '`PRIOR_NOTICE_ID`'),

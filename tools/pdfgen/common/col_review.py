@@ -10,9 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def _rd(n): return open(os.path.join(HERE, 'orig', n), encoding='utf-8').read()
 ORIG = {k: _rd(n) for k, n in [(0, '0_패턴검토.md'), (1, '1_그룹1.md'), (2, '2_그룹2.md'), (3, '3_그룹3.md'), (4, '4_그룹4.md'),
                                 (5, '5_그룹5.md'), (6, '6_그룹6.md'), (7, '7_그룹7.md'), (8, '8_반영방법.md'),
-                                (9, '9_정책값목록.md'), (10, '10_구현전점검.md'), (11, '11_구현넘김.md'), (12, '12_구현넘김후속.md')]}
+                                (9, '9_정책값목록.md'), (10, '10_구현전점검.md'), (11, '11_구현넘김.md'), (12, '12_구현넘김후속.md'), (13, '13_운영기반넘김.md')]}
 # 그룹별 사용자 답 원문
-ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a', 10: 'a, a, a, a / a, a, a, a', 11: 'a, a', 12: 'a, a'}
+ANS = {1: 'a, b, b, a', 2: 'b, a, a, a', 3: 'a, a, a', 4: 'a, a, a', 5: 'a, a, a, a', 6: 'a, a, a, a, a', 7: 'b, a', 8: 'a, b, a', 9: 'a, a, b, a, a', 10: 'a, a, a, a / a, a, a, a', 11: 'a, a', 12: 'a, a', 13: 'a'}
 TARGET = {
  'CM-1': '`CMM_CODE_GROUP`, `CMM_CODE`', 'CM-2': '`CMM_CODE` `CODE_GROUP_CD`', 'CM-3': '`CMM_CODE_GROUP` `OWNER_DOMAIN_CD`',
  'CM-4': '`CMM_CODE_GROUP`, `CMM_CODE` 코드·이름·설명 컬럼', 'CM-5': '`CMM_CODE` `SORT_SN`', 'CM-6': '`CMM_CODE` `ATTR1_VAL` (시군구)',
@@ -27,7 +27,7 @@ TARGET = {
  'CM-29': '`STOCK_POLICY` 감시 기준값 3개', 'CM-30': '`POLICY_UNIT` 값',
  'CM-31': '`POLICY_UNIT` `PERCENT` 값 표기', 'CM-32': '두 테이블 `AUTO_INCREMENT` 시작값', 'CM-33': '`ATTR_VALUE_TYPE` `TIME`',
  'CM-34': '도메인 정책 그룹 값 칸 (구현 설정값)', 'CM-35': '`POLICY_UNIT` 값',
- 'CM-36': '`ORDER_POLICY` 기본 배송비·반품 배송비 키', 'CM-37': '`ORDER_POLICY` 주문 목록 기본 조회 기간 키',
+ 'CM-36': '`ORDER_POLICY` 기본 배송비·반품 배송비 키', 'CM-37': '`ORDER_POLICY` 주문 목록 기본 조회 기간 키', 'CM-38': '`POLICY_UNIT` 값 `MEGABYTE`',
 }
 REF = {
  'CM-1': '`common/data.py`에 그룹 `CMM_CODE_GROUP`·값 `CMM_CODE` 두 테이블. 회원 공통코드 생성기(`cmm/cmm.py`) 앞쪽의 Oracle 시절 초안을 옮겨 고쳤다(반영 방법 R-A A).',
@@ -68,12 +68,13 @@ REF = {
  'CM-36': '`ORDER_POLICY`에 `BASE_DELIVERY_FEE`(3,000 원 [예], 구현 IM-48 A)·`RETURN_DELIVERY_FEE`(3,000 원 [예], 편도)를 무료배송 기준 뒤에 더함. 번호는 그룹 값 자리가 차서 정책 값 블록 끝 102422·102423(`common/data.py` `POLICY_LATE`, 기존 번호 그대로). '
            '주문 `BASE_DELIVERY_FEE_AMT`·`RETURN_DELIVERY_FEE_AMT` 설명과 주문 정책명세 배송비 항에 키.',
  'CM-37': '`ORDER_POLICY`에 `ORDER_LIST_DEFAULT_PERIOD`(3 개월 [예], 최대 조회 기간 이하는 앱 검사)를 최대 기간 앞에 더함. 번호 102424. 최대 기간 행 설명과 주문 정책명세 주문 목록 항에 키.',
+ 'CM-38': '`POLICY_UNIT` 끝에 `MEGABYTE`(메가바이트, 102339, 공통 블록 남은 자리, 기존 번호 그대로, 단위 12 → 13개). 고객센터 `INQUIRY_POLICY.INQUIRY_ATTACHMENT_MAX_SIZE` 단위 칸 `MEGABYTE`, [확인 필요]를 지움(고객센터 CL-72 반영 칸 [보완], 고객센터 정책명세 넘김(공통코드) 줄 [반영]).',
  'CM-30': '`POLICY_UNIT`에 `SECOND`(초)를 끝에 더함(기존 번호 그대로). 배송 `WAYBILL_LOCK_WAIT_SECONDS`가 씀, 회원 `REFRESH_TOKEN_REUSE_GRACE_PERIOD`는 회원을 다시 열 때.',
 }
 
 def _sections(md):  # "### CM-n 제목" 단위로 나눔 (다음 ### 또는 --- 앞까지)
     out = []
-    for m in re.finditer(r'^### (CM-\d+) ([^\n]+)\n(.*?)(?=^### |^---|\Z)', md, re.S | re.M):
+    for m in re.finditer(r'^### (CM-\d+)\.? ([^\n]+)\n(.*?)(?=^### |^---|\Z)', md, re.S | re.M):
         out.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
     return out
 def _opts(body):
@@ -82,7 +83,7 @@ def _opts(body):
         o = [(m.group(1), m.group(2).strip(), '', '') for m in re.finditer(r'^- \*\*([A-C]):\*\* (.+)$', body, re.M)]
         assert o, body[:80]
         return o
-    assert rows[0].startswith('| 기호') or rows[0].startswith('| | 방식'), body[:80]
+    assert rows[0].startswith('| 기호') or rows[0].startswith('| | 방식') or rows[0].startswith('| 안 '), body[:80]  # "| 안 "은 2026-12-10 CM-38
     o = []
     for l in [r for r in rows[1:] if not re.match(r'^\|\s*-', r)]:
         c = [x.strip() for x in l.strip().strip('|').split(' | ')]
@@ -93,13 +94,13 @@ def _rec(body):
     m = re.search(r'^\*\*추천:? ([A-C])\.\*\*(.*)$', body, re.M)
     return m.group(1), m.group(2).strip()
 def _why(body):  # 무엇을 정하나·예시 원문 (표와 추천 줄은 따로)
-    b = re.split(r'\n\| 기호|\n\| \| 방식|\n- \*\*A:\*\*', body)[0].strip()
+    b = re.split(r'\n\| 기호|\n\| \| 방식|\n\| 안 |\n- \*\*A:\*\*', body)[0].strip()
     return b
 
 C = []
 _first = {}
-GNAME = {9: '정책값 목록', 10: '구현 전 점검 3번 그룹 2', 11: '구현 넘김 받기', 12: '구현 넘김 후속'}
-for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]:
+GNAME = {9: '정책값 목록', 10: '구현 전 점검 3번 그룹 2', 11: '구현 넘김 받기', 12: '구현 넘김 후속', 13: '운영 기반 넘김 받기'}
+for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13]:
     md = ORIG[g]; secs = _sections(md)
     ans = [x.strip().upper() for x in (ANS[g].split('/')[1].split(',')[:3] if g == 10 else ANS[g].split(','))]
     assert len(secs) == len(ans), (g, len(secs), ans)
@@ -120,6 +121,10 @@ for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]:
             if g == 11:
                 pre = ('경위: 2026-12-07 choineiu24 계정. 통합 뒤 넘김 정리 커밋 뒤 사용자 "다른 계정 검토하고 다음 작업 제안해(구현 제외)" → 제안 A(구현 넘김 받기) "a" → 질문 6개 3개 그룹(재고 IC-518·IC-519, 결제 PYC-208·공통 CM-34, 배치 BT-45·공통 CM-35)과 추가 질문 3개(재고 IC-520~IC-522), '
                        '답 "b, a," / "a, a" / "a, a" / "a, a, a". CM-34는 그룹 2의 둘째, CM-35는 그룹 3의 둘째 질문이라 답은 둘 다 A. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-07b.md`.\n\n'
+                       f'[질문 목록 원문]\n{head}\n\n[질문 원문]\n')
+            if g == 13:
+                pre = ('경위: 2026-12-09~10 wyffashion 계정. 고객센터 마무리 커밋(`6915c91`) 뒤 사용자 "다음 작업 제안 (구현 제외)" → 제안 A(넘김 받기 1: 전시·리뷰·고객센터가 운영 기반에 넘긴 줄) "a" → 질문 17개 3개 그룹(그룹 1 시스템 SY-56~SY-61, 그룹 2 배치 BT-46~BT-48·공통 CM-38·관리자 AD-30~AD-31, 그룹 3 알림 NT-44~NT-48), '
+                       '답 "a, a, a, a, a, a" / "a, a, a, a, a, a" / "a, a, a, a, a", 모두 추천안. CM-38은 그룹 2의 넷째 질문이라 답은 A. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10.md`.\n\n'
                        f'[질문 목록 원문]\n{head}\n\n[질문 원문]\n')
             if g == 12:
                 pre = ('경위: 2026-12-07 choineiu24 계정. 구현 넘김 받기 커밋(`983be4e`) 뒤 사용자 "다음 작업 제안해" → 제안 A(작은 넘김 정리: 키 없는 구현 설정값 4개, 회원 C-252 사이즈 표기, 시스템 넘김 줄) "a" → 질문 5개 2개 그룹(공통 CM-36·CM-37, 회원 C-277·C-278, 시스템 SY-55), '

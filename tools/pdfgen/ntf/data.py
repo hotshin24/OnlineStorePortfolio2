@@ -328,6 +328,31 @@ TYPES = [
   '`PRM_COUPON_EXPIRING:{회원 ID}:{기준 일자 YYYYMMDD}`', '프로모션 PM-45 A, NT-41 A (정보성 여부 [확인 필요: 법무], 며칠 전은 템플릿 문구 3일)'),
  ('PRM_BUDGET_EXCEEDED', '할인 정책 예산 초과 사용 중지 관리자 알림', 'Promotion Budget Exceeded Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (정책 작성 관리자, 없으면 프로모션 권한 관리자)', '', '',
   '`PRM_BUDGET_EXCEEDED:{할인 정책 ID}`', '프로모션 PM-36 B, 배치 BT-42 A, NT-17 A, NT-42 A (정책당 1번)'),
+ # 2026-12-10 운영 기반 넘김 받기로 더함 (NT-44 A~NT-47 A, 모두 2차). 끝에 두고 ntf/cmm.py가 늦은 블록 3(103701~103720, NT-48 A)에서 번호를 준다.
+ ('PRM_CONTENT_USAGE_EXPIRING', '콘텐츠 사용 허용 종료 사전 알림', 'Content Usage Expiring Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (콘텐츠 담당, 없으면 전시 권한 관리자)', 'PRM_DISPLAY_CONTENT', '',
+  '`PRM_CONTENT_USAGE_EXPIRING:{콘텐츠 ID}`', '전시 PM-72 A, 배치 BT-46 A, NT-17 A, NT-44 A (정책값 `USAGE_EXPIRY_NOTICE_DAYS` 7일 전)'),
+ ('PRM_CONTENT_USAGE_ENDED', '콘텐츠 사용 허용 종료 알림', 'Content Usage Ended Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (콘텐츠 담당, 없으면 전시 권한 관리자)', 'PRM_DISPLAY_CONTENT', '',
+  '`PRM_CONTENT_USAGE_ENDED:{콘텐츠 ID}`', '전시 PM-72 A, 배치 BT-46 A, NT-17 A, NT-44 A'),
+ ('PRM_DISPLAY_MAPPING_FAILED', '전시 편입 아웃박스 실패 알림 (하루 1건)', 'Display Mapping Outbox Failed Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (전시 권한 관리자)', '', '',
+  '`PRM_DISPLAY_MAPPING_FAILED:{기준 일자 YYYYMMDD}:{관리자 ID}`', '전시 PM-94 A, 배치 BT-46 A, NT-17 A, NT-44 A'),
+ ('PRM_REVIEW_WRITE_REQUEST', '리뷰 작성 요청 (배송 완료 뒤, 적립·혜택 문구 없음)', 'Review Write Request', '2차', 'N', (_P,), 'REVIEW_REQUEST_NOTIFICATION_YN', 6, None, '회원', 'ORD_ORDER_ITEM', '',
+  '`PRM_REVIEW_WRITE_REQUEST:{주문 상품 ID}`', '리뷰 PM-101 A, 회원 결정 18, NT-45 A (정보성, 적립·혜택 문구는 템플릿 검사로 막음, 광고성 여부 [확인 필요: 법무])'),
+ ('PRM_REVIEW_REPLIED', '리뷰 판매자 답글 안내', 'Review Seller Reply Notice', '2차', 'N', (_P,), '', 6, None, '리뷰 작성 회원', 'PRM_REVIEW', '',
+  '`PRM_REVIEW_REPLIED:{리뷰 ID}:{답글 시각 YYYYMMDDHHMMSS}`', '리뷰 PM-129 A, NT-45 A'),
+ ('PRM_REVIEW_OBJECTION_RESULT', '리뷰 이의제기 결과 안내', 'Review Objection Result Notice', '2차', 'N', (_AT, _L), '', 4, None, '리뷰 작성 회원', 'PRM_REVIEW', '',
+  '`PRM_REVIEW_OBJECTION_RESULT:{리뷰 ID}:{처리 시각 YYYYMMDDHHMMSS}`', '리뷰 PM-126 A, NT-45 A'),
+ ('PRM_REVIEW_TEMP_MEASURE_EXPIRING', '리뷰 권리침해 임시조치 만료 사전 알림', 'Review Temporary Measure Expiring Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (리뷰 권한 관리자)', 'PRM_REVIEW', '',
+  '`PRM_REVIEW_TEMP_MEASURE_EXPIRING:{리뷰 ID}`', '리뷰 PM-144 A, 배치 BT-46 A, NT-17 A, NT-45 A'),
+ ('PRM_REVIEW_RIGHTS_ACTION', '리뷰 권리침해 조치 통지 (작성자)', 'Review Rights Infringement Action Notice', '2차', 'N', (_AT, _L), '', 4, None, '리뷰 작성 회원', 'PRM_REVIEW', '',
+  '`PRM_REVIEW_RIGHTS_ACTION:{리뷰 ID}:{조치 시각 YYYYMMDDHHMMSS}`', '리뷰 PM-143 A·PM-144 A, 정보통신망법 44조의2 2항, NT-46 A'),
+ ('CLM_RIGHTS_ACTION_NOTICE', '권리침해 조치 통지 (신청인)', 'Rights Infringement Action Notice to Applicant', '2차', 'N', (_S, _E), '', 4, None, '신청인 (회원·비회원)', 'CLM_INQUIRY',
+  '`CLM_INQUIRY.APPLICANT_NOTIFIED_AT`', '`CLM_RIGHTS_ACTION_NOTICE:{문의 ID}:{조치 시각 YYYYMMDDHHMMSS}`', '고객센터 CL-83 A·CL-89 A, 리뷰 PM-143 A, 정보통신망법 44조의2 1항, NT-46 A (발송 행 보관 정책값 기본, 통지 증빙은 문의 행 3년 NT-47 A)'),
+ ('CLM_INQUIRY_ANSWERED', '1:1 문의 답변 알림', 'Inquiry Answered Notice', '2차', 'N', (_AT, _L), '', 4, None, '문의 회원 (비회원은 고른 수단 문자·이메일 하나, 대체 없음)', 'CLM_INQUIRY', '',
+  '`CLM_INQUIRY_ANSWERED:{문의 ID}:{메시지 ID}`', '고객센터 CL-65 A, NT-47 A'),
+ ('CLM_PRIVACY_REQUEST_RESULT', '개인정보 요구 처리 결과 통지 (수용·일부 제한·연기·거절)', 'Privacy Request Result Notice', '2차', 'N', (_AT, _L), '', 2, None, '요구자 (회원, 대리인·비회원은 고른 수단 문자·이메일 하나, 대체 없음)', 'CLM_INQUIRY',
+  '`CLM_INQUIRY.PRIVACY_RESULT_NOTIFIED_AT`(연기는 `PRIVACY_DEFER_NOTIFIED_AT`)', '`CLM_PRIVACY_REQUEST_RESULT:{문의 ID}:{처리 결과 코드}`', '고객센터 CL-82 A·CL-86 A·CL-88 A, 개인정보 보호법 35~37조, 시행령 41~44조, NT-47 A (결과·사유·이의제기 방법은 템플릿 변수, 발송 행 보관 정책값 기본, 통지 증빙은 문의 행 3년)'),
+ ('CLM_INQUIRY_DEADLINE_ALERT', '문의 기한 감시 관리자 알림 (하루 1건)', 'Inquiry Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (담당 상담원, 없으면 문의 유형 담당 팀)', '', '',
+  '`CLM_INQUIRY_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '고객센터 CL-62 A·CL-63 A, 배치 BT-46 A, NT-17 A, NT-47 A'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -337,6 +362,10 @@ LATE_REF_TYPES2 = ['CLM_CLAIM']
 # 2026-12-06 프로모션 넘김으로 끝에 더한 알림 종류와 업무 참조 유형 (NT-41 A, NT-42 A). 같은 블록 103141~103160에서 클레임 값 뒤(103149~)에 받는다
 LATE_TYPES3 = ['PRM_COUPON_ISSUED', 'PRM_COUPON_EXPIRING', 'PRM_BUDGET_EXCEEDED']
 LATE_REF_TYPES3 = ['PRM_MEMBER_COUPON']
+# 2026-12-10 운영 기반 넘김 받기로 끝에 더한 알림 종류 12개와 업무 참조 유형 3개 (NT-44 A~NT-47 A). 103141~103160 블록이 차서 고객센터 블록 뒤 시스템 늦은 블록 5 다음 103701~103720에서 받는다 (NT-48 A)
+LATE_TYPES4 = ['PRM_CONTENT_USAGE_EXPIRING', 'PRM_CONTENT_USAGE_ENDED', 'PRM_DISPLAY_MAPPING_FAILED', 'PRM_REVIEW_WRITE_REQUEST', 'PRM_REVIEW_REPLIED', 'PRM_REVIEW_OBJECTION_RESULT',
+               'PRM_REVIEW_TEMP_MEASURE_EXPIRING', 'PRM_REVIEW_RIGHTS_ACTION', 'CLM_RIGHTS_ACTION_NOTICE', 'CLM_INQUIRY_ANSWERED', 'CLM_PRIVACY_REQUEST_RESULT', 'CLM_INQUIRY_DEADLINE_ALERT']
+LATE_REF_TYPES4 = ['PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'
@@ -345,10 +374,10 @@ def retain_label(v):
     return f'{v}개월 (전자상거래법 시행령 6조)'
 assert len({x[0] for x in TYPES}) == len(TYPES)
 # 채널을 대체 순서가 아니라 "보낼 수 있는 채널"로 읽는 종류: 인증번호 행의 전달 채널 하나로만 보내고 대체하지 않는다 (시스템 SY-47 A, SY-49 A)
-NO_FALLBACK = {'SYS_VERIFICATION_CODE'}
+NO_FALLBACK = {'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)'}
 def channel_label(x, names=None):
     ch = [names[c] if names else c for c in x[5]]
-    return (', '.join(ch) + ' (대체 없음, 인증번호 행의 전달 채널 하나)') if x[0] in NO_FALLBACK else ' → '.join(ch)
+    return (', '.join(ch) + f' (대체 없음, {NO_FALLBACK[x[0]]})') if x[0] in NO_FALLBACK else ' → '.join(ch)
 for x in TYPES: assert x[0].split('_')[0] in ('ORD', 'DLV', 'PAY', 'BAT', 'NTF', 'SYS', 'MBR', 'CLM', 'PRM'), x[0]
 
 def _tdesc(x):
@@ -395,7 +424,7 @@ CODES = {
    ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, t, t, '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
-    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON']]),
+    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']]),
  'TEMPLATE_APPROVAL_STATUS_CD': vals(
    ('DRAFT', '작성 중', 'Draft', '문구 작성 중. 발송에 쓸 수 없음'),
    ('IN_REVIEW', '검수 중', 'In Review', '카카오 검수 또는 내부 승인 대기'),
@@ -404,7 +433,7 @@ CODES = {
 }
 # 값 차수: 2차 알림 종류, 2차 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
 CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): '2차' for x in TYPES if x[3] == '2차'}
-CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM', 'PRM_MEMBER_COUPON']})
+CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']})
 CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
 
 # 알림 정책값 (공통코드 정책 그룹 `NOTIFICATION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).

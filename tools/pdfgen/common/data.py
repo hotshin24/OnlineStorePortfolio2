@@ -169,7 +169,8 @@ POLICY_UNIT = [('DAY', '일', 'Day', ''), ('HOUR', '시간', 'Hour', ''), ('MINU
                ('COUNT', '회', 'Count', '횟수'), ('PIECE', '개', 'Piece', '개수'), ('PERCENT', '%', 'Percent', '비율을 퍼센트 숫자로 적는다. 30%는 `30`, 소수 첫째 자리까지(`12.5`), 0~100. 계산할 때 100으로 나눈다 (CM-31 A, `_RT` 컬럼과 같은 기준)'),
                ('KRW', '원', 'Korean Won', '금액'), ('TIME_OF_DAY', '시각', 'Time of Day', '값 형식 `TIME`과 함께 쓴다'),
                ('SECOND', '초', 'Second', '잠금 대기·동시 요청 허용 간격처럼 1분보다 짧은 값 (CM-30 A, 끝에 더해 기존 번호 그대로)'),
-               ('MULTIPLE', '배', 'Multiple', '기준 수량의 몇 배인지. 예: 재입고 알림 발송 배수 5배 (회원 `MEMBER_POLICY.RESTOCK_SEND_MULTIPLIER`, CM-35 A, 끝에 더해 기존 번호 그대로)')]
+               ('MULTIPLE', '배', 'Multiple', '기준 수량의 몇 배인지. 예: 재입고 알림 발송 배수 5배 (회원 `MEMBER_POLICY.RESTOCK_SEND_MULTIPLIER`, CM-35 A, 끝에 더해 기존 번호 그대로)'),
+               ('MEGABYTE', '메가바이트', 'Megabyte', '파일 크기. 예: 문의 첨부 파일당 최대 10MB (고객센터 `INQUIRY_POLICY.INQUIRY_ATTACHMENT_MAX_SIZE`, CM-38 A, 끝에 더해 기존 번호 그대로)')]
 
 # 도메인 정책 그룹 (CM-15 A~CM-18 A, CM-26~CM-30, 반영 방법 R-C A, 2026-12-05). 회원 MEMBER_POLICY·상품 PRODUCT_POLICY는 각 도메인 생성기에 있고 여기에는 새 그룹 4개만.
 # 값 행: (키, 한글, 영문, ATTR1 값('' = [미정], CM-26 A), 예시 값 여부, ATTR2 단위, ATTR3 형식, ATTR4 최소, ATTR5 최대, 쓰는 테이블, 근거, 설명, 차수 지정)
