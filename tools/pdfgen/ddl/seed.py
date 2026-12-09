@@ -22,7 +22,7 @@ SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, 
         ('SYS_ADMIN_PERMISSION', lambda r: (r['MENU_CD'], r['PERMISSION_ACTION_CD']) in SEED_PERMISSIONS, '관리자 권한: 이번 관리자 API가 쓰는 것만 (구현 IM-119 A·IM-120 A)'),
         ('SYS_ADMIN_ROLE_PERMISSION', lambda r: r['PERMISSION_ID'] in _seed_perm_ids() and r['ROLE_ID'] in _seed_role_ids(), '역할별 권한: 시드 권한만 (구현 IM-120 A)')]
 # 시드 권한 (메뉴, 동작): 관리자 작업 API(출고 작업·피킹 결품·배송 완료 입력·되돌림)가 요구하는 것 (구현 IM-119 A). 나머지 권한 행은 테스트 데이터에만([확인 필요: 화면 설계])
-SEED_PERMISSIONS = {('SHIPMENT', 'WRITE')}
+SEED_PERMISSIONS = {('SHIPMENT', 'WRITE'), ('PRD_PRICE_CHANGE', 'APPROVE'), ('PRD_PRICE_CHANGE', 'WRITE')}  # 가격 권한: 구현 IM-149 재확인 A
 _ids = {}
 def _seed_perm_ids():
     return _ids.get('perm', set())

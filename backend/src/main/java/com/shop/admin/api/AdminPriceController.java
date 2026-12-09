@@ -1,0 +1,106 @@
+package com.shop.admin.api;
+
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.admin.web.AdminPermission;
+import com.shop.admin.web.AdminPrincipal;
+import com.shop.product.service.PriceChangeService;
+import com.shop.product.service.PriceChangeService.CreateInput;
+import com.shop.product.service.PriceChangeService.Created;
+import com.shop.product.service.PriceChangeService.Decided;
+import com.shop.product.service.PriceChangeService.Line;
+import com.shop.product.service.PriceChangeService.Withdrawn;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 관리자 가격 변경 요청·결재 API (IM-156 A). 경로의 요청 번호는 PCR-yyyyMMdd-NNN (IM-151 A).
+ * 요청·철회는 (PRD_PRICE_CHANGE, WRITE), 결재는 (PRD_PRICE_CHANGE, APPROVE) 권한이 필요하고(IM-149 재확인 A),
+ * 대상 스타일의 브랜드가 담당 범위 안이어야 한다(상위 브랜드 담당이면 그 라인 포함, 전체 담당은 통과, IM-149 A). 목록은 권한만 본다.
+ */
+@RestController
+@RequestMapping("/api/admin")
+public class AdminPriceController {
+
+    private final PriceChangeService prices;
+    private final AdminAuthorization authz;
+
+    public AdminPriceController(PriceChangeService prices, AdminAuthorization authz) {
+        this.prices = prices;
+        this.authz = authz;
+    }
+
+    public record LineRequest(@NotBlank String priceRowTypeCd, @NotNull Long styleId, Long styleColorId, Long skuId, @NotNull BigDecimal amount,
+                              @NotNull LocalDateTime applyStartAt, LocalDateTime applyEndAt, @NotBlank String priceChangeReasonCd) {}
+
+    public record CreateRequest(@NotBlank String title, String desc, @NotEmpty List<@Valid LineRequest> lines, Map<Long, String> overlapChoices) {}
+
+    public record CommentRequest(String comment) {}
+
+    public record WithdrawRequest(@NotBlank String reasonCd, String reasonCn) {}
+
+    @PostMapping("/price-change-requests")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfStyles(body.lines().stream().map(LineRequest::styleId).toList()));
+        List<Line> lines = body.lines().stream().map(l -> new Line(l.priceRowTypeCd(), l.styleId(), l.styleColorId(), l.skuId(), l.amount(),
+                l.applyStartAt(), l.applyEndAt(), l.priceChangeReasonCd())).toList();
+        Created c = prices.create(p.adminUserId(), new CreateInput(body.title(), body.desc(), lines, body.overlapChoices()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(c);
+    }
+
+    @GetMapping("/price-change-requests")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public List<Map<String, Object>> list(@RequestParam(required = false) String status, @RequestParam(required = false) String approvalStatusCd,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+                                          @RequestParam(required = false) Integer limit) {
+        return prices.list(status, approvalStatusCd, from, to, limit);
+    }
+
+    @GetMapping("/price-change-requests/{requestNo}")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
+        return prices.detail(requestNo);
+    }
+
+    @PostMapping("/price-change-requests/{requestNo}/approve")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "APPROVE")
+    public Decided approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo, @RequestBody(required = false) CommentRequest body) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
+        return prices.approve(p.adminUserId(), requestNo, body == null ? null : body.comment());
+    }
+
+    @PostMapping("/price-change-requests/{requestNo}/reject")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "APPROVE")
+    public Decided reject(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo, @RequestBody CommentRequest body) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
+        return prices.reject(p.adminUserId(), requestNo, body.comment());
+    }
+
+    @PostMapping("/price-change-requests/{requestNo}/withdraw")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public Withdrawn withdrawRequest(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo, @Valid @RequestBody WithdrawRequest body) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
+        return prices.withdrawRequest(p.adminUserId(), requestNo, body.reasonCd(), body.reasonCn());
+    }
+
+    @PostMapping("/price-hists/{priceHistId}/withdraw")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public Withdrawn withdrawRow(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceHistId, @Valid @RequestBody WithdrawRequest body) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfHist(priceHistId));
+        return prices.withdrawRow(p.adminUserId(), priceHistId, body.reasonCd(), body.reasonCn());
+    }
+}

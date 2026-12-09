@@ -91,10 +91,19 @@ public enum ErrorCode {
     ADMIN_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST),       // 비밀번호 변경의 지금 비밀번호가 틀림
     ADMIN_PASSWORD_RULE(HttpStatus.BAD_REQUEST),           // 새 비밀번호가 작성 규칙·재사용 금지에 걸림 (AD-5 A, AD-24 A)
     ADMIN_PERMISSION_DENIED(HttpStatus.FORBIDDEN),         // 이 API의 (메뉴, 동작) 권한이 없음 (AD-8 A, IM-119 A)
-    ADMIN_SCOPE_DENIED(HttpStatus.FORBIDDEN),              // 대상 창고가 담당 범위 밖 (AD-14 A, IM-121 A)
+    ADMIN_SCOPE_DENIED(HttpStatus.FORBIDDEN),              // 대상 창고·브랜드가 담당 범위 밖 (AD-14 A, IM-121 A, IM-149 A)
     VERIFICATION_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS),   // 인증번호 다시 보내기 간격 전 (SY-17 A)
     VERIFICATION_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS), // 수신처별 하루 발송 수 초과 (SY-17 A)
-    CSRF_INVALID(HttpStatus.FORBIDDEN);                    // 관리자 변경 요청에 CSRF 토큰 머리글이 없거나 다름 (IM-123 A)
+    CSRF_INVALID(HttpStatus.FORBIDDEN),                    // 관리자 변경 요청에 CSRF 토큰 머리글이 없거나 다름 (IM-123 A)
+
+    // 가격 변경 요청·결재 (IM-147 A~IM-157 A)
+    PRICE_REQUEST_INVALID(HttpStatus.BAD_REQUEST),         // 가격 행 값이 규칙에 맞지 않음 (종류·금액·시각·대상·판매가 > 정가 등)
+    PRICE_SCHEDULE_OVERLAP(HttpStatus.CONFLICT),           // 기존 예약과 기간이 겹침, 스타일마다 제외·기존 철회를 골라 다시 (PC-58 A, IM-152 A)
+    PRICE_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),
+    PRICE_REQUEST_STATE_CONFLICT(HttpStatus.CONFLICT),     // 요청·행 상태가 이 처리를 허용하지 않음 (이미 결재됨·반영됨·철회됨·기한 경과)
+    PRICE_APPROVAL_BASIS_CHANGED(HttpStatus.CONFLICT),     // 승인 때 할인율이 커지거나 한도 초과가 새로 생김 (PC-275 A, PC-282 A, IM-155 A)
+    PRICE_SELF_APPROVAL(HttpStatus.FORBIDDEN),             // 요청자가 자기 요청을 결재 (PC-48 재확인 A)
+    PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT);      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐 (PC-287 A)
 
     private final HttpStatus status;
 

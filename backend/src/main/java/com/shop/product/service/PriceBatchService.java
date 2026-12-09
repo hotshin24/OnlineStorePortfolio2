@@ -247,7 +247,8 @@ public class PriceBatchService {
 
     // ================================================================ 캐시 (IM-144 C)
 
-    private void writeCaches(StylePriceLock st, List<PriceRow> rows, LocalDateTime now) {
+    /** 잠근 스타일의 가격 캐시를 다시 쓴다. 가격 변경 요청 완료·승인·반려·철회도 같은 계산을 쓴다 (IM-154 A) */
+    public void writeCaches(StylePriceLock st, List<PriceRow> rows, LocalDateTime now) {
         PriceAudit audit = new PriceAudit();
         PriceRow list = current(rows, PriceRow::isList);
         BigDecimal listAmt = list != null ? list.listPriceAmt : st.listPriceAmt;

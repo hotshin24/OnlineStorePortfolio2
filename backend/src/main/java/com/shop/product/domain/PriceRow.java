@@ -18,10 +18,13 @@ public class PriceRow {
     public LocalDateTime applyEndAt;
     public String priceChangeReasonCd;
     public Long extendedSalePriceHistId;
+    public Long previousPriceHistId;
+    public int markdownRoundSn;
     public LocalDateTime appliedAt;
     public LocalDateTime endedAt;
     public LocalDateTime withdrawnAt;
     public String priceWithdrawalReasonCd;
+    public Long supersededByPriceHistId;
 
     // 요청
     public String requestStatusCd;

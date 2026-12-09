@@ -69,4 +69,8 @@ public interface AdminMapper {
     List<Long> findWarehouseScopes(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
 
     AdminUserRow findUser(long adminUserId);
+
+    /** 브랜드 범위: 전체 담당, 그 브랜드, 또는 그 브랜드의 상위 브랜드를 담당하면 1 이상 (AD-13 A, IM-149 A) */
+    int countBrandScope(@org.apache.ibatis.annotations.Param("adminUserId") long adminUserId, @org.apache.ibatis.annotations.Param("brandId") long brandId,
+                        @org.apache.ibatis.annotations.Param("now") java.time.LocalDateTime now);
 }

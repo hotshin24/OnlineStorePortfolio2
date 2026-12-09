@@ -101,6 +101,8 @@ shop:
       ord-auto-purchase-confirm: "0 0 2 * * *"   # 자동 구매 확정 (작업 목록 매일 02:00, OC-194 A)
       prd-price-apply: PT1M           # 가격 반영 (IM-139 A·IM-140 A, 1분마다)
       prd-price-approval-expiry: PT10M # 가격 결재 기한 경과 정리 (IM-139 A, 10분마다)
+  product:
+    max-discount-rate-default: 40     # PRODUCT_POLICY MAX_DISCOUNT_RATE_DEFAULT [확인 필요] (PC-35 A, IM-150 A)
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
     stocktake-approval-qty: 10        # STOCK_POLICY STOCKTAKE_APPROVAL_QTY [확인 필요] (7-7 A, IM-97 A)

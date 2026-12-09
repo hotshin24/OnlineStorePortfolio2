@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.mapper.PriceChangeMapper">
+
+    <sql id="setUpdated">
+        UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
+    </sql>
+
+    <select id="maxRequestNo" resultType="string">
+        SELECT MAX(PRICE_CHANGE_REQUEST_NO) FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <!-- 작성 중으로 넣고 같은 트랜잭션에서 요청 완료로 바꾼다 (CK_PRD_PRICE_CHANGE_REQUEST_REQUESTED) -->
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="priceChangeRequestId">
+        INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, PRICE_CHANGE_DESC, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,
+                                              REQUESTED_BY_ADMIN_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUEST_DEFAULT_MAX_DISCOUNT_RT,
+                                              APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{priceChangeRequestNo}, #{priceChangeTitleNm}, #{priceChangeDesc}, 0, 0,
+                #{requestedByAdminId}, 'DRAFT', #{requestDefaultMaxDiscountRt}, 'N', 'NOT_REQUIRED', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="priceHistId">
+        INSERT INTO PRD_PRICE_HIST (PRICE_CHANGE_REQUEST_ID, STYLE_ID, STYLE_COLOR_ID, SKU_ID, PRICE_ROW_TYPE_CD, LIST_PRICE_AMT, SALE_PRICE_AMT,
+                                    EXTRA_PRICE_AMT, APPLY_START_AT, APPLY_END_AT, PRICE_CHANGE_REASON_CD, MARKDOWN_ROUND_SN, PREVIOUS_PRICE_HIST_ID,
+                                    CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{priceChangeRequestId}, #{styleId}, #{styleColorId}, #{skuId}, #{priceRowTypeCd}, #{listPriceAmt}, #{salePriceAmt},
+                #{extraPriceAmt}, #{applyStartAt}, #{applyEndAt}, #{priceChangeReasonCd}, #{markdownRoundSn}, #{previousPriceHistId},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="completeRequest">
+        UPDATE PRD_PRICE_CHANGE_REQUEST
+           SET PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED', REQUESTED_AT = #{r.requestedAt},
+               TARGET_STYLE_CNT = #{r.targetStyleCnt}, TARGET_PRICE_ROW_CNT = #{r.targetPriceRowCnt},
+               MAX_REQUESTED_DISCOUNT_RT = #{r.maxRequestedDiscountRt}, OVER_LIMIT_STYLE_CNT = #{r.overLimitStyleCnt},
+               APPROVAL_BASIS_JSON = #{r.approvalBasisJson}, APPROVAL_REQUIRED_YN = #{r.approvalRequiredYn},
+               PRICE_CHANGE_APPROVAL_STATUS_CD = #{r.priceChangeApprovalStatusCd}, <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{r.priceChangeRequestId} AND PRICE_CHANGE_REQUEST_STATUS_CD = 'DRAFT'
+    </update>
+
+    <sql id="requestCols">
+        PRICE_CHANGE_REQUEST_ID, PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, PRICE_CHANGE_DESC, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,
+        REQUESTED_BY_ADMIN_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,
+        REQUEST_DEFAULT_MAX_DISCOUNT_RT, APPROVAL_BASIS_JSON, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_ID,
+        APPROVAL_DECIDED_AT, APPROVAL_COMMENT_CN, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_ID, PRICE_WITHDRAWAL_REASON_CD, PRICE_WITHDRAWAL_REASON_CN
+    </sql>
+
+    <select id="findRequestByNo" resultType="com.shop.product.domain.PriceRequestRow">
+        SELECT <include refid="requestCols"/> FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = #{no}
+    </select>
+
+    <select id="findRequestById" resultType="com.shop.product.domain.PriceRequestRow">
+        SELECT <include refid="requestCols"/> FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID = #{id}
+    </select>
+
+    <select id="findRequestStyleIds" resultType="long">
+        SELECT DISTINCT STYLE_ID FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} ORDER BY STYLE_ID
+    </select>
+
+    <select id="findHistStyleId" resultType="long">
+        SELECT STYLE_ID FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = #{priceHistId}
+    </select>
+
+    <select id="findStyleBrandIds" resultType="long">
+        SELECT DISTINCT BRAND_ID FROM PRD_STYLE
+         WHERE STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="maxMarkdownRound" resultType="int">
+        SELECT COALESCE(MAX(MARKDOWN_ROUND_SN), 0) FROM PRD_PRICE_HIST
+         WHERE STYLE_ID = #{styleId} AND PRICE_CHANGE_REASON_CD = 'MARKDOWN' AND WITHDRAWN_AT IS NULL
+    </select>
+
+    <update id="approve">
+        UPDATE PRD_PRICE_CHANGE_REQUEST
+           SET PRICE_CHANGE_APPROVAL_STATUS_CD = 'APPROVED', APPROVED_BY_ADMIN_ID = #{adminId}, APPROVAL_DECIDED_AT = #{now},
+               APPROVAL_COMMENT_CN = #{comment}, <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{id} AND PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND WITHDRAWN_AT IS NULL
+    </update>
+
+    <update id="reject">
+        UPDATE PRD_PRICE_CHANGE_REQUEST
+           SET PRICE_CHANGE_APPROVAL_STATUS_CD = 'REJECTED', APPROVED_BY_ADMIN_ID = #{adminId}, APPROVAL_DECIDED_AT = #{now},
+               APPROVAL_COMMENT_CN = #{comment}, <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{id} AND PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND WITHDRAWN_AT IS NULL
+    </update>
+
+    <update id="withdrawRequest">
+        UPDATE PRD_PRICE_CHANGE_REQUEST
+           SET WITHDRAWN_AT = #{now}, WITHDRAWN_BY_ADMIN_ID = #{adminId}, PRICE_WITHDRAWAL_REASON_CD = #{reason},
+               PRICE_WITHDRAWAL_REASON_CN = #{cn}, <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{id} AND WITHDRAWN_AT IS NULL
+    </update>
+
+    <update id="withdrawRowBy">
+        UPDATE PRD_PRICE_HIST
+           SET WITHDRAWN_AT = #{now}, WITHDRAWN_BY_ADMIN_ID = #{adminId}, PRICE_WITHDRAWAL_REASON_CD = #{reason},
+               PRICE_WITHDRAWAL_REASON_CN = #{cn}, SUPERSEDED_BY_PRICE_HIST_ID = #{supersededBy}, <include refid="setUpdated"/>
+         WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+    </update>
+
+    <select id="countPendingEndChanges" resultType="int">
+        SELECT COUNT(*) FROM PRD_PRICE_END_CHANGE WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND END_CHANGE_STATUS_CD = 'PENDING'
+    </select>
+
+    <update id="withdrawEndChangesBy">
+        UPDATE PRD_PRICE_END_CHANGE
+           SET END_CHANGE_STATUS_CD = 'WITHDRAWN', WITHDRAWN_AT = #{now}, WITHDRAWN_BY_ADMIN_ID = #{adminId},
+               PRICE_WITHDRAWAL_REASON_CD = #{reason}, PRICE_WITHDRAWAL_REASON_CN = #{cn}, <include refid="setUpdated"/>
+         WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND END_CHANGE_STATUS_CD = 'PENDING'
+    </update>
+
+    <select id="findRequests" resultType="map">
+        SELECT r.PRICE_CHANGE_REQUEST_NO AS requestNo, r.PRICE_CHANGE_TITLE_NM AS title, r.PRICE_CHANGE_REQUEST_STATUS_CD AS requestStatusCd,
+               r.PRICE_CHANGE_APPROVAL_STATUS_CD AS approvalStatusCd, r.REQUESTED_BY_ADMIN_ID AS requestedByAdminId, r.REQUESTED_AT AS requestedAt,
+               r.TARGET_STYLE_CNT AS targetStyleCnt, r.TARGET_PRICE_ROW_CNT AS targetPriceRowCnt,
+               r.MAX_REQUESTED_DISCOUNT_RT AS maxRequestedDiscountRt, r.OVER_LIMIT_STYLE_CNT AS overLimitStyleCnt,
+               r.APPROVED_BY_ADMIN_ID AS approvedByAdminId, r.APPROVAL_DECIDED_AT AS approvalDecidedAt,
+               r.WITHDRAWN_AT AS withdrawnAt, r.PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd
+          FROM PRD_PRICE_CHANGE_REQUEST r
+         WHERE r.PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED'
+           <if test="status == 'WITHDRAWN'">AND r.WITHDRAWN_AT IS NOT NULL</if>
+           <if test="status == 'ACTIVE'">AND r.WITHDRAWN_AT IS NULL</if>
+           <if test="approval != null">AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = #{approval}</if>
+           <if test="from != null">AND r.REQUESTED_AT &gt;= #{from}</if>
+           <if test="to != null">AND r.REQUESTED_AT &lt; #{to}</if>
+         ORDER BY r.REQUESTED_AT DESC, r.PRICE_CHANGE_REQUEST_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="findRequestHists" resultType="map">
+        SELECT PRICE_HIST_ID AS priceHistId, PRICE_ROW_TYPE_CD AS priceRowTypeCd, STYLE_ID AS styleId, STYLE_COLOR_ID AS styleColorId,
+               SKU_ID AS skuId, COALESCE(LIST_PRICE_AMT, SALE_PRICE_AMT, EXTRA_PRICE_AMT) AS amount, APPLY_START_AT AS applyStartAt,
+               APPLY_END_AT AS applyEndAt, PRICE_CHANGE_REASON_CD AS priceChangeReasonCd, MARKDOWN_ROUND_SN AS markdownRoundSn,
+               PREVIOUS_PRICE_HIST_ID AS previousPriceHistId, APPLIED_AT AS appliedAt, ENDED_AT AS endedAt, WITHDRAWN_AT AS withdrawnAt,
+               WITHDRAWN_BY_ADMIN_ID AS withdrawnByAdminId, PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd,
+               SUPERSEDED_BY_PRICE_HIST_ID AS supersededByPriceHistId
+          FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} ORDER BY PRICE_HIST_ID
+    </select>
+</mapper>

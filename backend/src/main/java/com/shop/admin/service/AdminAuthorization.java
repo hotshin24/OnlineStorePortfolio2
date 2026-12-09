@@ -48,4 +48,12 @@ public class AdminAuthorization {
         if (scopes.contains(-1L) || scopes.containsAll(targets)) return;
         throw new BusinessException(ErrorCode.ADMIN_SCOPE_DENIED, "담당 창고가 아닙니다.");
     }
+
+    /** 대상 브랜드가 모두 담당 범위 안이어야 한다. 상위 브랜드를 담당하면 하위 라인도 포함 (AD-13 A, IM-149 A) */
+    public void requireBrands(long adminUserId, Collection<Long> brandIds) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (Long b : brandIds.stream().filter(Objects::nonNull).distinct().toList())
+            if (mapper.countBrandScope(adminUserId, b, now) == 0)
+                throw new BusinessException(ErrorCode.ADMIN_SCOPE_DENIED, "담당 브랜드가 아닙니다.");
+    }
 }
