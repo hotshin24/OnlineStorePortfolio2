@@ -1,0 +1,139 @@
+package com.shop.product.service;
+
+import com.shop.product.ProductProperties;
+import com.shop.product.domain.DisplayAudit;
+import com.shop.product.domain.DisplayHistInsert;
+import com.shop.product.domain.DisplaySource;
+import com.shop.product.mapper.ProductDisplayMapper;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 스타일·컬러·SKU 첫 공개의 공용 코어 (IM-169 A, IM-173 A). 공개 시작 배치와 노출 N → Y 전환이 같은 코드를 쓴다 (PC-308 A).
+ * 호출자 트랜잭션 안에서 lock()으로 SKU → 스타일 → 컬러를 잠그고, 그 뒤 시계를 한 번 읽은 게시 시각을 관련 행 모두에 쓴다 (PC-306 A).
+ */
+@Component
+public class DisplayPublisher {
+
+    private final ProductDisplayMapper mapper;
+    private final ProductProperties props;
+    private final Clock clock;
+
+    public DisplayPublisher(ProductDisplayMapper mapper, ProductProperties props, Clock clock) {
+        this.mapper = mapper;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    /** 잠근 스타일과 그 컬러·SKU. at = 잠금·검증 뒤 한 번 읽은 게시 시각 */
+    public static final class Locked {
+        public final DisplaySource.Style style;
+        public final List<DisplaySource.Color> colors;
+        public final List<DisplaySource.Sku> skus;
+        public final LocalDateTime at;
+
+        Locked(DisplaySource.Style style, List<DisplaySource.Color> colors, List<DisplaySource.Sku> skus, LocalDateTime at) {
+            this.style = style;
+            this.colors = colors;
+            this.skus = skus;
+            this.at = at;
+        }
+
+        public DisplaySource.Color color(long id) {
+            return colors.stream().filter(c -> c.styleColorId == id).findFirst().orElseThrow();
+        }
+    }
+
+    /** 결과: 처음 공개한 스타일 여부, 컬러 ID, SKU 고지 ID, 넣은 첫 버전 행 수 */
+    public record Published(boolean style, List<Long> colorIds, List<Long> skuIds, int histRows) {
+        public boolean any() {
+            return style || !colorIds.isEmpty() || !skuIds.isEmpty();
+        }
+    }
+
+    public Locked lock(long styleId) {
+        mapper.lockStyleSkus(styleId);
+        DisplaySource.Style s = mapper.lockStyle(styleId);
+        if (s == null) return null;
+        List<DisplaySource.Color> colors = mapper.lockColors(styleId);
+        List<DisplaySource.Sku> skus = mapper.findSkus(styleId);
+        return new Locked(s, colors, skus, LocalDateTime.now(clock));
+    }
+
+    /**
+     * 잠근 스타일에서 지금 처음 공개할 것을 모두 공개한다. 스타일이 공개 전이면 공개 조건일 때만 스타일과 공개할 컬러를 같은 게시 시각으로 쓰고,
+     * 스타일이 공개된 뒤면 공개 조건이 된 컬러만 쓴다 (PC-305 A, PC-308 A). 컬러를 공개할 때 노출 SKU의 출고 예정 고지도 시작한다.
+     */
+    public Published publish(Locked l) {
+        DisplaySource.Style s = l.style;
+        boolean styleNew = s.firstDisplayedAt == null && s.publishable(l.at);
+        if (s.firstDisplayedAt == null && !styleNew) return new Published(false, List.of(), List.of(), 0);
+        List<DisplaySource.Media> media = mapper.findVisibleMedia(s.styleId, l.at);
+        List<DisplaySource.Sku> visibleSkus = l.skus.stream().filter(k -> "Y".equals(k.displayYn)).toList();
+        int rows = 0;
+        if (styleNew) {
+            rows += write(l, DisplayContents.styleEntries(s, visibleSkus, media.stream().filter(m -> m.styleColorId == null).toList()));
+            mapper.markStyleDisplayed(s.styleId, l.at, new DisplayAudit());
+            s.firstDisplayedAt = l.at;
+        }
+        List<Long> colorIds = new ArrayList<>();
+        List<Long> skuIds = new ArrayList<>();
+        for (DisplaySource.Color c : l.colors) {
+            if (c.firstDisplayedAt != null || !c.publishable(s, l.at)) continue;
+            rows += publishColor(l, c, media, skuIds);
+            colorIds.add(c.styleColorId);
+        }
+        return new Published(styleNew, colorIds, skuIds, rows);
+    }
+
+    private int publishColor(Locked l, DisplaySource.Color c, List<DisplaySource.Media> media, List<Long> skuIds) {
+        int rows = write(l, DisplayContents.colorEntries(c, media.stream().filter(m -> Objects.equals(m.styleColorId, c.styleColorId)).toList()));
+        mapper.markColorDisplayed(c.styleColorId, l.at, c.shipmentExpectedDt != null, new DisplayAudit());
+        c.firstDisplayedAt = l.at;
+        if (c.shipmentExpectedDt != null) c.shipmentScheduleDisplayStartAt = l.at;
+        for (DisplaySource.Sku k : l.skus)
+            if (Objects.equals(k.styleColorId, c.styleColorId) && startSkuSchedule(l, k)) {
+                skuIds.add(k.skuId);
+                rows++;
+            }
+        return rows;
+    }
+
+    /** 노출 SKU의 출고 예정 고지 시작 (SKU 예외 일정이 있고 아직 시작 전일 때, PC-305 A). 컬러가 공개된 뒤에만 부른다 */
+    public boolean startSkuSchedule(Locked l, DisplaySource.Sku k) {
+        if (!"Y".equals(k.displayYn) || k.shipmentExpectedDt == null || k.shipmentScheduleDisplayStartAt != null) return false;
+        write(l, List.of(DisplayContents.skuSchedule(k)));
+        mapper.markSkuSchedule(k.skuId, l.at, new DisplayAudit());
+        k.shipmentScheduleDisplayStartAt = l.at;
+        return true;
+    }
+
+    private int write(Locked l, List<DisplayContents.Entry> entries) {
+        for (DisplayContents.Entry e : entries) {
+            DisplayHistInsert h = new DisplayHistInsert();
+            h.styleId = l.style.styleId;
+            h.styleColorId = e.styleColorId();
+            h.skuId = e.skuId();
+            h.displayContentTypeCd = e.typeCd();
+            h.contentVersionNo = mapper.nextVersionNo(h);
+            h.contentJson = e.contentJson();
+            h.contentHash = e.hash();
+            h.mediaEvidenceJson = e.mediaEvidenceJson();
+            h.displayStartAt = l.at;
+            // 작성 관리자는 담당 MD, 출고 예정일은 자동 반영이라 NULL. 승인 관리자·상태 이력은 검수 API를 만들 때 (IM-174 A)
+            h.contentAuthorAdminId = "SHIPMENT_SCHEDULE".equals(e.typeCd()) ? null : l.style.responsibleMdAdminId;
+            if ("ITEM_NOTICE".equals(e.typeCd())) {
+                h.itemNoticeGroupCd = e.noticeGroupCd();
+                h.noticeRegulationRevisionDt = props.noticeRegulationRevisionDt();
+            }
+            h.sourceVersionRefsJson = e.sourceRefsJson();
+            mapper.insertHist(h);
+        }
+        return entries.size();
+    }
+}

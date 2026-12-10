@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 공개 시작 배치·노출 전환·상품 매일 검증 (IM-169 A~IM-175 A) -->
+<mapper namespace="com.shop.product.mapper.ProductDisplayMapper">
+
+    <sql id="setUpdated">
+        UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
+    </sql>
+
+    <!-- 대상: 처음 공개할 스타일과, 이미 공개된 스타일의 처음 공개할 컬러 (PC-304 A, PC-305 A). 잠근 뒤 다시 본다 -->
+    <select id="findDisplayTargets" resultType="long">
+        SELECT s.STYLE_ID FROM PRD_STYLE s
+         WHERE s.STYLE_ID &gt; #{after}
+           AND s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.FIRST_REGISTRATION_APPROVED_AT IS NOT NULL
+           AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE')
+           AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now}
+           AND (s.PC_EXPOSURE_YN = 'Y' OR s.MOBILE_WEB_EXPOSURE_YN = 'Y' OR s.APP_EXPOSURE_YN = 'Y')
+           AND (s.FIRST_DISPLAYED_AT IS NULL
+                OR EXISTS (SELECT 1 FROM PRD_STYLE_COLOR c
+                            WHERE c.STYLE_ID = s.STYLE_ID AND c.FIRST_DISPLAYED_AT IS NULL AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y'
+                              AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now}
+                              AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT &gt; #{now})))
+         ORDER BY s.STYLE_ID LIMIT #{limit}
+    </select>
+
+    <select id="findStyleIdOfColor" resultType="long">
+        SELECT STYLE_ID FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = #{styleColorId}
+    </select>
+
+    <select id="findStyleIdOfSku" resultType="long">
+        SELECT c.STYLE_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE k.SKU_ID = #{skuId}
+    </select>
+
+    <!-- 잠금 순서 SKU → 스타일 → 컬러: 가격 반영 배치·주문 생성과 같은 순서 (IM-146 A, IM-173 A) -->
+    <select id="lockStyleSkus" resultType="long">
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY k.SKU_ID FOR UPDATE OF k
+    </select>
+
+    <select id="lockStyle" resultType="com.shop.product.domain.DisplaySource$Style">
+        SELECT s.STYLE_ID, s.STYLE_NM, s.STYLE_STAGE_CD, s.SALE_STATUS_CD, s.FIRST_REGISTRATION_APPROVED_AT, s.DISPLAY_START_AT, s.SALE_START_AT,
+               s.FIRST_DISPLAYED_AT, s.PC_EXPOSURE_YN, s.MOBILE_WEB_EXPOSURE_YN, s.APP_EXPOSURE_YN, s.RESPONSIBLE_MD_ADMIN_ID,
+               t.MANUFACTURER_NM, t.IMPORTER_NM, t.MANUFACTURING_COUNTRY_JSON, t.EARLIEST_STOCK_MANUFACTURED_YM, t.ITEM_NOTICE_JSON,
+               t.SIZE_MEASUREMENT_JSON, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN, t.ROW_VERSION_NO AS CONTENT_ROW_VERSION_NO,
+               d.WITHDRAWAL_RESTRICTION_CD, d.WITHDRAWAL_RESTRICTION_NOTICE_CN,
+               b.QUALITY_ASSURANCE_STANDARD_CN, b.AFTER_SERVICE_MANAGER_NM, b.AFTER_SERVICE_PHONE_NO, b.NOTICE_DEFAULT_VERSION_NO,
+               cat.ITEM_NOTICE_GROUP_CD
+          FROM PRD_STYLE s
+          JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID
+          JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+         WHERE s.STYLE_ID = #{styleId}
+         FOR UPDATE OF s
+    </select>
+
+    <select id="lockColors" resultType="com.shop.product.domain.DisplaySource$Color">
+        SELECT STYLE_COLOR_ID, COLOR_DISPLAY_NM, FIRST_APPROVED_AT, DISPLAY_YN, DISPLAY_START_AT, DISPLAY_END_AT, FIRST_DISPLAYED_AT,
+               SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO
+          FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} ORDER BY STYLE_COLOR_ID FOR UPDATE
+    </select>
+
+    <select id="findSkus" resultType="com.shop.product.domain.DisplaySource$Sku">
+        SELECT k.SKU_ID, k.STYLE_COLOR_ID, k.SIZE_CD, k.DISPLAY_YN, k.SHIPMENT_EXPECTED_DT, k.SHIPMENT_EXPECTED_END_DT,
+               k.SHIPMENT_SCHEDULE_DISPLAY_START_AT, k.SIZE_MEASUREMENT_OVERRIDE_JSON, k.ROW_VERSION_NO
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY k.SKU_ID
+    </select>
+
+    <!-- 쇼핑몰에 놓는 미디어 (ProductMapper visibleMedia와 같은 조건, 컬러칩은 표시 내용 유형에 없어 뺀다) -->
+    <select id="findVisibleMedia" resultType="com.shop.product.domain.DisplaySource$Media">
+        SELECT m.STYLE_MEDIA_ID, m.STYLE_COLOR_ID, m.MEDIA_TYPE_CD, m.ALTERNATIVE_TEXT_CN, m.SORT_SN, m.MEDIA_URL, m.FILE_SHA256_HASH,
+               m.STORAGE_OBJECT_VERSION_VAL, m.MALL_DISPLAY_CHANNEL_CD
+          FROM PRD_STYLE_MEDIA m
+         WHERE m.STYLE_ID = #{styleId}
+           AND m.MEDIA_TYPE_CD IS NOT NULL AND m.MEDIA_TYPE_CD &lt;&gt; 'SWATCH'
+           AND m.FILE_REVIEW_STATUS_CD = 'PASSED' AND m.DELETED_AT IS NULL AND m.USAGE_STOPPED_AT IS NULL
+           AND (m.USAGE_ALLOWED_FROM_AT IS NULL OR m.USAGE_ALLOWED_FROM_AT &lt;= #{now})
+           AND (m.USAGE_ALLOWED_UNTIL_AT IS NULL OR m.USAGE_ALLOWED_UNTIL_AT &gt; #{now})
+         ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID
+    </select>
+
+    <!-- 같은 대상(스타일, 컬러, SKU, 유형)의 다음 버전 번호. 내렸다 다시 게시해도 새 번호 (PC-197 A). 스타일 행을 잠근 뒤 부른다 -->
+    <select id="nextVersionNo" resultType="int">
+        SELECT COALESCE(MAX(CONTENT_VERSION_NO), 0) + 1 FROM PRD_DISPLAY_CONTENT_HIST
+         WHERE STYLE_ID = #{h.styleId} AND COALESCE(STYLE_COLOR_ID, 0) = COALESCE(#{h.styleColorId}, 0)
+           AND COALESCE(SKU_ID, 0) = COALESCE(#{h.skuId}, 0) AND DISPLAY_CONTENT_TYPE_CD = #{h.displayContentTypeCd}
+    </select>
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="displayContentHistId">
+        INSERT INTO PRD_DISPLAY_CONTENT_HIST (STYLE_ID, STYLE_COLOR_ID, SKU_ID, DISPLAY_CONTENT_TYPE_CD, CONTENT_VERSION_NO, CONTENT_JSON, CONTENT_HASH,
+                                              CONTENT_SCHEMA_VER, MEDIA_EVIDENCE_JSON, DISPLAY_START_AT, DISPLAY_CHANGE_REASON_CD, CONTENT_AUTHOR_ADMIN_ID,
+                                              ITEM_NOTICE_GROUP_CD, NOTICE_REGULATION_REVISION_DT, SOURCE_VERSION_REFS_JSON,
+                                              CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{styleColorId}, #{skuId}, #{displayContentTypeCd}, #{contentVersionNo}, #{contentJson}, #{contentHash},
+                #{contentSchemaVer}, #{mediaEvidenceJson}, #{displayStartAt}, #{displayChangeReasonCd}, #{contentAuthorAdminId},
+                #{itemNoticeGroupCd}, #{noticeRegulationRevisionDt}, #{sourceVersionRefsJson},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 최초 공개 일시는 한 번만 쓴다. 배치만 쓰는 칸이라 행 버전은 올리지 않는다 (PC-304 A) -->
+    <update id="markStyleDisplayed">
+        UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = #{at}, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND FIRST_DISPLAYED_AT IS NULL
+    </update>
+
+    <update id="markColorDisplayed">
+        UPDATE PRD_STYLE_COLOR
+           SET FIRST_DISPLAYED_AT = #{at},
+               <if test="schedule">SHIPMENT_SCHEDULE_DISPLAY_START_AT = #{at},</if>
+               <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND FIRST_DISPLAYED_AT IS NULL
+    </update>
+
+    <update id="markSkuSchedule">
+        UPDATE PRD_SKU SET SHIPMENT_SCHEDULE_DISPLAY_START_AT = #{at}, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{skuId} AND SHIPMENT_SCHEDULE_DISPLAY_START_AT IS NULL AND SHIPMENT_EXPECTED_DT IS NOT NULL
+    </update>
+
+    <!-- 노출 전환: 관리자 화면 칸이라 행 버전을 확인하고 1 올린다 (PC-129 A, PC-140 A) -->
+    <update id="setColorDisplayYn">
+        UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = #{yn}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="setSkuDisplayYn">
+        UPDATE PRD_SKU SET DISPLAY_YN = #{yn}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{skuId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <!-- ================================================================ 상품 매일 검증 (IM-175 A). 결과는 "테이블:ID" -->
+    <sql id="rule">
+        <choose>
+            <!-- ① 스타일 1:1 판매 상세·콘텐츠 (PC-93 A, PC-297 A) -->
+            <when test="rule == 'STYLE_ONE_TO_ONE'">
+                SELECT CONCAT('PRD_STYLE:', s.STYLE_ID) AS K FROM PRD_STYLE s
+                 WHERE NOT EXISTS (SELECT 1 FROM PRD_STYLE_SALE_DETAIL d WHERE d.STYLE_ID = s.STYLE_ID)
+                    OR NOT EXISTS (SELECT 1 FROM PRD_STYLE_CONTENT t WHERE t.STYLE_ID = s.STYLE_ID)
+            </when>
+            <!-- ② 자기 행을 가리키는 칸 (AUTO_INCREMENT 컬럼은 CHECK에 못 씀, PC-118 A) -->
+            <when test="rule == 'SELF_REFERENCE'">
+                SELECT CONCAT('PRD_PRICE_HIST:', PRICE_HIST_ID) AS K FROM PRD_PRICE_HIST
+                 WHERE PRICE_HIST_ID IN (CORRECTED_PRICE_HIST_ID, PREVIOUS_PRICE_HIST_ID, SUPERSEDED_BY_PRICE_HIST_ID, EXTENDED_SALE_PRICE_HIST_ID, REPLACED_RESTORE_PRICE_HIST_ID)
+                UNION ALL SELECT CONCAT('PRD_PRICE_END_CHANGE:', PRICE_END_CHANGE_ID) FROM PRD_PRICE_END_CHANGE WHERE RETRY_OF_PRICE_END_CHANGE_ID = PRICE_END_CHANGE_ID
+                UNION ALL SELECT CONCAT('PRD_STYLE:', STYLE_ID) FROM PRD_STYLE WHERE ORIGINAL_STYLE_ID = STYLE_ID
+                UNION ALL SELECT CONCAT('PRD_COLOR:', COLOR_ID) FROM PRD_COLOR WHERE SUCCESSOR_COLOR_ID = COLOR_ID
+                UNION ALL SELECT CONCAT('PRD_BRAND:', BRAND_ID) FROM PRD_BRAND WHERE SUCCESSOR_BRAND_ID = BRAND_ID
+                UNION ALL SELECT CONCAT('PRD_CATEGORY:', CATEGORY_ID) FROM PRD_CATEGORY WHERE SUCCESSOR_CATEGORY_ID = CATEGORY_ID
+                UNION ALL SELECT CONCAT('PRD_STYLE_MEDIA:', STYLE_MEDIA_ID) FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID IN (SOURCE_STYLE_MEDIA_ID, REPLACES_STYLE_MEDIA_ID)
+                UNION ALL SELECT CONCAT('PRD_DISPLAY_CONTENT_HIST:', DISPLAY_CONTENT_HIST_ID) FROM PRD_DISPLAY_CONTENT_HIST
+                 WHERE DISPLAY_CONTENT_HIST_ID IN (REPLACED_BY_DISPLAY_CONTENT_HIST_ID, RESTORED_FROM_DISPLAY_CONTENT_HIST_ID)
+            </when>
+            <!-- ③ 현재가 캐시 = 반영된 근거 행 금액 (PC-266 A) -->
+            <when test="rule == 'PRICE_CACHE'">
+                SELECT CONCAT('PRD_STYLE:', s.STYLE_ID) AS K FROM PRD_STYLE s LEFT JOIN PRD_PRICE_HIST p ON p.PRICE_HIST_ID = s.CURRENT_PRICE_HIST_ID
+                 WHERE s.CURRENT_PRICE_HIST_ID IS NOT NULL
+                   AND (p.PRICE_HIST_ID IS NULL OR p.STYLE_ID &lt;&gt; s.STYLE_ID OR p.STYLE_COLOR_ID IS NOT NULL OR p.PRICE_ROW_TYPE_CD &lt;&gt; 'SALE_PRICE'
+                        OR p.APPLIED_AT IS NULL OR p.SALE_PRICE_AMT &lt;&gt; s.CURRENT_SALE_PRICE_AMT)
+                UNION ALL
+                SELECT CONCAT('PRD_STYLE_COLOR:', c.STYLE_COLOR_ID) FROM PRD_STYLE_COLOR c LEFT JOIN PRD_PRICE_HIST p ON p.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID
+                 WHERE c.CURRENT_PRICE_HIST_ID IS NOT NULL
+                   AND (p.PRICE_HIST_ID IS NULL OR p.STYLE_ID &lt;&gt; c.STYLE_ID OR (p.STYLE_COLOR_ID IS NOT NULL AND p.STYLE_COLOR_ID &lt;&gt; c.STYLE_COLOR_ID)
+                        OR p.PRICE_ROW_TYPE_CD &lt;&gt; 'SALE_PRICE' OR p.APPLIED_AT IS NULL OR p.SALE_PRICE_AMT &lt;&gt; c.CURRENT_SALE_PRICE_AMT)
+            </when>
+            <!-- ④ SKU를 가리키는 행의 소속 (PC-142 A, PC-266 A) -->
+            <when test="rule == 'SKU_OWNERSHIP'">
+                SELECT CONCAT('PRD_DISPLAY_CONTENT_HIST:', h.DISPLAY_CONTENT_HIST_ID) AS K FROM PRD_DISPLAY_CONTENT_HIST h JOIN PRD_SKU k ON k.SKU_ID = h.SKU_ID
+                 WHERE k.STYLE_COLOR_ID &lt;&gt; h.STYLE_COLOR_ID
+                UNION ALL
+                SELECT CONCAT('PRD_PRICE_HIST:', p.PRICE_HIST_ID) FROM PRD_PRICE_HIST p JOIN PRD_SKU k ON k.SKU_ID = p.SKU_ID
+                  JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                 WHERE c.STYLE_ID &lt;&gt; p.STYLE_ID OR (p.STYLE_COLOR_ID IS NOT NULL AND p.STYLE_COLOR_ID &lt;&gt; k.STYLE_COLOR_ID)
+                UNION ALL
+                SELECT CONCAT('PRD_SKU:', k.SKU_ID) FROM PRD_SKU k JOIN PRD_PRICE_HIST p ON p.PRICE_HIST_ID = k.CURRENT_EXTRA_PRICE_HIST_ID
+                 WHERE p.SKU_ID IS NULL OR p.SKU_ID &lt;&gt; k.SKU_ID
+            </when>
+            <!-- ⑤ 공개됐는데 고시 진행 중 버전·출고 예정 고지 시작이 없음 (PC-300 A, PC-304 A) -->
+            <when test="rule == 'DISPLAY_MISSING'">
+                SELECT CONCAT('PRD_STYLE:', s.STYLE_ID) AS K FROM PRD_STYLE s
+                 WHERE s.FIRST_DISPLAYED_AT IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM PRD_DISPLAY_CONTENT_HIST h WHERE h.STYLE_ID = s.STYLE_ID AND h.DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND h.DISPLAY_END_AT IS NULL)
+                UNION ALL
+                SELECT CONCAT('PRD_STYLE_COLOR:', c.STYLE_COLOR_ID) FROM PRD_STYLE_COLOR c
+                 WHERE c.FIRST_DISPLAYED_AT IS NOT NULL AND c.SHIPMENT_EXPECTED_DT IS NOT NULL AND c.SHIPMENT_SCHEDULE_DISPLAY_START_AT IS NULL
+                UNION ALL
+                SELECT CONCAT('PRD_SKU:', k.SKU_ID) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                 WHERE c.FIRST_DISPLAYED_AT IS NOT NULL AND k.DISPLAY_YN = 'Y' AND k.SHIPMENT_EXPECTED_DT IS NOT NULL AND k.SHIPMENT_SCHEDULE_DISPLAY_START_AT IS NULL
+            </when>
+            <!-- ⑥ 스타일 전체 연장 복귀 행의 연장 대상·대체 행 모양 (PC-281 A, PC-283 A) -->
+            <when test="rule == 'EXTENSION_SHAPE'">
+                SELECT CONCAT('PRD_PRICE_HIST:', r.PRICE_HIST_ID) AS K FROM PRD_PRICE_HIST r
+                  LEFT JOIN PRD_PRICE_HIST e ON e.PRICE_HIST_ID = r.EXTENDED_SALE_PRICE_HIST_ID
+                  LEFT JOIN PRD_PRICE_HIST o ON o.PRICE_HIST_ID = r.REPLACED_RESTORE_PRICE_HIST_ID
+                 WHERE r.EXTENDED_SALE_PRICE_HIST_ID IS NOT NULL
+                   AND (r.PRICE_CHANGE_REASON_CD &lt;&gt; 'RESTORE' OR r.STYLE_COLOR_ID IS NOT NULL
+                        OR e.PRICE_HIST_ID IS NULL OR e.STYLE_ID &lt;&gt; r.STYLE_ID OR e.PRICE_ROW_TYPE_CD &lt;&gt; 'SALE_PRICE' OR e.STYLE_COLOR_ID IS NOT NULL OR e.PRICE_CHANGE_REASON_CD = 'RESTORE'
+                        OR o.PRICE_HIST_ID IS NULL OR o.STYLE_ID &lt;&gt; r.STYLE_ID OR o.PRICE_CHANGE_REASON_CD &lt;&gt; 'RESTORE' OR o.STYLE_COLOR_ID IS NOT NULL)
+            </when>
+            <!-- ⑦ 사용 중인 하위가 있는데 중지된 상위 (PC-212 C, PC-225 A) -->
+            <when test="rule == 'PARENT_STOPPED'">
+                SELECT CONCAT('PRD_BRAND:', p.BRAND_ID) AS K FROM PRD_BRAND p
+                 WHERE p.USE_YN = 'N' AND EXISTS (SELECT 1 FROM PRD_BRAND c WHERE c.PARENT_BRAND_ID = p.BRAND_ID AND c.USE_YN = 'Y')
+                UNION ALL
+                SELECT CONCAT('PRD_CATEGORY:', p.CATEGORY_ID) FROM PRD_CATEGORY p
+                 WHERE p.USE_YN = 'N' AND EXISTS (SELECT 1 FROM PRD_CATEGORY c WHERE c.PARENT_CATEGORY_PATH_KEY_VAL = p.CATEGORY_PATH_KEY_VAL AND c.USE_YN = 'Y')
+            </when>
+            <!-- ⑧ 구성이 덜 된 세트 SKU: 순번 1~구성품 수가 모두 있어야 함 (PC-121 A) -->
+            <otherwise>
+                SELECT CONCAT('PRD_SKU:', sc.SET_SKU_ID) AS K FROM PRD_SET_COMPONENT sc
+                  JOIN PRD_SKU k ON k.SKU_ID = sc.SET_SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                  JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+                 GROUP BY sc.SET_SKU_ID, s.PIECE_QTY
+                HAVING COUNT(DISTINCT sc.PIECE_SN) &lt;&gt; s.PIECE_QTY OR MIN(sc.PIECE_SN) &lt;&gt; 1 OR MAX(sc.PIECE_SN) &lt;&gt; s.PIECE_QTY
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="check" resultType="string">
+        SELECT K FROM (<include refid="rule"/>) x ORDER BY K LIMIT #{limit}
+    </select>
+
+    <select id="countCheck" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="rule"/>) x
+    </select>
+</mapper>

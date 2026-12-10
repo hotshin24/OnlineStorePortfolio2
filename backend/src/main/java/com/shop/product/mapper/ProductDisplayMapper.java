@@ -1,0 +1,50 @@
+package com.shop.product.mapper;
+
+import com.shop.product.domain.DisplayAudit;
+import com.shop.product.domain.DisplayHistInsert;
+import com.shop.product.domain.DisplaySource;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** 공개 시작 배치·노출 전환·상품 매일 검증 (IM-169 A~IM-175 A) */
+@Mapper
+public interface ProductDisplayMapper {
+
+    List<Long> findDisplayTargets(@Param("now") LocalDateTime now, @Param("after") long after, @Param("limit") int limit);
+
+    Long findStyleIdOfColor(@Param("styleColorId") long styleColorId);
+
+    Long findStyleIdOfSku(@Param("skuId") long skuId);
+
+    List<Long> lockStyleSkus(@Param("styleId") long styleId);
+
+    DisplaySource.Style lockStyle(@Param("styleId") long styleId);
+
+    List<DisplaySource.Color> lockColors(@Param("styleId") long styleId);
+
+    List<DisplaySource.Sku> findSkus(@Param("styleId") long styleId);
+
+    List<DisplaySource.Media> findVisibleMedia(@Param("styleId") long styleId, @Param("now") LocalDateTime now);
+
+    int nextVersionNo(@Param("h") DisplayHistInsert h);
+
+    int insertHist(DisplayHistInsert h);
+
+    int markStyleDisplayed(@Param("styleId") long styleId, @Param("at") LocalDateTime at, @Param("a") DisplayAudit a);
+
+    int markColorDisplayed(@Param("styleColorId") long styleColorId, @Param("at") LocalDateTime at, @Param("schedule") boolean schedule, @Param("a") DisplayAudit a);
+
+    int markSkuSchedule(@Param("skuId") long skuId, @Param("at") LocalDateTime at, @Param("a") DisplayAudit a);
+
+    int setColorDisplayYn(@Param("styleColorId") long styleColorId, @Param("yn") String yn, @Param("rowVersionNo") long rowVersionNo, @Param("a") DisplayAudit a);
+
+    int setSkuDisplayYn(@Param("skuId") long skuId, @Param("yn") String yn, @Param("rowVersionNo") long rowVersionNo, @Param("a") DisplayAudit a);
+
+    /** 매일 검증: 규칙 하나의 위반 행 ID (IM-175 A) */
+    List<String> check(@Param("rule") String rule, @Param("limit") int limit);
+
+    long countCheck(@Param("rule") String rule);
+}
