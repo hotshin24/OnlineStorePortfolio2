@@ -38,7 +38,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
 <h1>상품 상세 화면 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-309 기준 · 동그라미 번호 = 오른쪽 표의 조회 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원이 앱에서 본 화면 기준</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 (2026-12-10 보완) · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-333 기준 · 동그라미 번호 = 오른쪽 표의 조회 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원이 앱에서 본 화면 기준</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps">아우터·상의 &gt; 니트 &gt; <b>상품 상세</b></span></div>
@@ -90,7 +90,8 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
    <div class="muted">1회 2개 · 1인 1일 2개까지 <span class="n">10</span></div>
   </div>
   <div class="sec"><div class="muted"><span class="n">11</span>착용·세탁 후 반품 불가 상품입니다 (고지 문구 전문 보기)</div>
-   <div class="muted">일반 배송 · 묶음 배송 가능</div></div>
+   <div class="muted">일반 배송 · 묶음 배송 가능</div>
+   <div class="muted">50,000원 이상 무료배송, 미만 배송비 3,000원 · 제주·도서산간 추가 · 단순 변심 반품 배송비 3,000원</div></div>
   <div class="btn">바로 구매</div>
   <div class="muted" style="text-align:center">장바구니 <span class="b2">2차</span></div>
  </div>
@@ -112,7 +113,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">8</td><td>재입고 알림 <span class="b2">2차</span></td><td>회원 도메인 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code> (회원 × SKU). 숨긴 SKU는 신청 불가</td><td>36 B, PC-140 A</td></tr>
 <tr><td class="k">9</td><td>예약 판매·출고 예정</td><td>컬러 <code>PREORDER_YN</code>, 예약 기간 <code>PREORDER_START_AT</code>·<code>PREORDER_END_AT</code>, 신규 예약 중지 <code>PREORDER_SUSPENDED_AT</code>(컬러·SKU 둘 다 확인). 출고 예정 <code>SHIPMENT_EXPECTED_DT</code>~<code>SHIPMENT_EXPECTED_END_DT</code>, SKU 값이 있으면 SKU 값. 예약 가능 수량은 재고 도메인 계산</td><td>28 B, PC-40 B, PC-130 A, PC-141 A, PC-142 A, PC-41 C</td></tr>
 <tr><td class="k">10</td><td>구매 한도</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>PER_ORDER_LIMIT_QTY</code>, <code>DAILY_LIMIT_QTY</code>, <code>PER_MEMBER_TOTAL_LIMIT_QTY</code>와 SKU <code>PER_ORDER_LIMIT_QTY</code>(작은 값). 구매 대상 <code>PURCHASE_TARGET_CD</code>가 회원·임직원·등급 이상 전용이면 해당자만 구매 버튼</td><td>29, M-6 B, 30 B, PC-143 A</td></tr>
-<tr><td class="k">11</td><td>청약철회 제한·배송</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>WITHDRAWAL_RESTRICTION_CD</code>·<code>WITHDRAWAL_RESTRICTION_NOTICE_CN</code>, <code>DELIVERY_TYPE_CD</code>·<code>BUNDLE_DELIVERY_YN</code>. 주문 때 사유·문구를 주문에 복사</td><td>33 B, 34 B, PC-298 A</td></tr>
+<tr><td class="k">11</td><td>청약철회 제한·배송</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>WITHDRAWAL_RESTRICTION_CD</code>·<code>WITHDRAWAL_RESTRICTION_NOTICE_CN</code>, <code>DELIVERY_TYPE_CD</code>·<code>BUNDLE_DELIVERY_YN</code>. 주문 때 사유·문구를 주문에 복사. 배송비 조건 문구는 컬럼 없이 주문 정책값 <code>FREE_SHIPPING_THRESHOLD</code>·<code>BASE_DELIVERY_FEE</code>·<code>RETURN_DELIVERY_FEE</code>로 만들고, 단독·묶음 불가면 따로 붙는다고 더함</td><td>33 B, 34 B, PC-298 A, PC-330 A</td></tr>
 <tr><td class="k">12</td><td>상세 설명</td><td><code>PRD_STYLE_CONTENT</code> <code>SUMMARY_DESC</code>, <code>DESIGNER_NOTE_CN</code>, <code>STYLING_TIP_CN</code>, 이미지형 상세는 미디어 유형 <code>DETAIL</code>. 리뷰 수는 판매 상세 <code>REVIEW_CNT</code> 캐시</td><td>12 C, 53 B</td></tr>
 <tr><td class="k">13</td><td>실측·세탁·모델</td><td>스타일 <code>SIZE_MEASUREMENT_JSON</code>, SKU 예외 <code>SIZE_MEASUREMENT_OVERRIDE_JSON</code>이 있으면 그 부위만 덮음. <code>CARE_SYMBOL_JSON</code>. 모델 정보는 컬러 <code>FITTING_MODEL_HEIGHT_CM_VAL</code>·<code>FITTING_MODEL_WEIGHT_KG_VAL</code>·<code>FITTING_SIZE_CD</code></td><td>13, M-4 B, PC-148 A, 26 B</td></tr>
 <tr><td class="k">14</td><td>상품정보제공고시</td><td>원천 <code>PRD_STYLE_CONTENT</code> <code>ITEM_NOTICE_JSON</code>·제조자·수입자·<code>MANUFACTURING_COUNTRY_JSON</code>·<code>EARLIEST_STOCK_MANUFACTURED_YM</code> + 브랜드 고시 기본값. 화면에 보이는 최종 값은 <code>PRD_DISPLAY_CONTENT_HIST</code>의 진행 중 고시 버전(<code>ITEM_NOTICE</code>, <code>DISPLAY_END_AT</code> NULL)과 같음</td><td>7 C, L13~L16, PC-195 A, PC-309 A</td></tr>

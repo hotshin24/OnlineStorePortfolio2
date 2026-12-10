@@ -3,7 +3,7 @@
 질문 안 선택지가 아닌 표는 "열 이름 값;" 문장으로 옮긴다(결정 기록 규칙)."""
 import re, os
 P = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orig_2026-12-10.md')
-_RX = r'^### ((?:SY|BT|CM|AD|NT|OC|IC|PYC)-\d+)\. ([^\n]+)\n(.*?)(?=^### |^---|^## |^그룹 \d 답을|^답을 받으면|\Z)'
+_RX = r'^### ((?:SY|BT|CM|AD|NT|OC|IC|PYC|PC|C)-\d+)\.? ([^\n]+)\n(.*?)(?=^### |^---|^## |^그룹 \d 답을|^답을 받으면|\Z)'
 _S = open(P, encoding='utf-8').read()
 SECS = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(
     _RX, _S, re.S | re.M)}
@@ -21,7 +21,7 @@ def _split(body):
         if ln.startswith('|'):
             c = [x.strip() for x in ln.strip().strip('|').split(' | ')]
             if set(''.join(c)) <= set('-: |'): k += 1; continue
-            if c[0] == '안': intab = True; k += 1; continue
+            if c[0] in ('안', '기호'): intab = True; k += 1; continue
             if intab: assert len(c) == 4, ln; opts.append((c[0].strip('*'), c[1], c[2], c[3])); k += 1; continue
             if hdr is None: hdr = c; k += 1; continue
             why.append('- ' + '; '.join(f'{h} {v}' for h, v in zip(hdr, c)) + ';'); k += 1; continue
@@ -36,9 +36,10 @@ def _split(body):
     return _u('\n'.join(why).strip()), [tuple(_u(x) for x in o) for o in opts], rec, _u(rs)
 def make(path, context):
     """다른 원문 파일(예: orig_2026-12-10b.md)을 읽는 entry 함수를 만든다. 넘김 받기 2-1(OC-351~OC-357, IC-523~IC-524, PYC-209~PYC-211)이 쓴다."""
-    s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding='utf-8').read()
+    s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding='utf-8').read().replace('<br>', ' ')  # 표 안 줄바꿈은 공백 (넘김 받기 2-2)
     secs = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(_RX, s, re.S | re.M)}
-    i = s.index('**전체 질문 목록**'); lst = s[i:s.index('---', i)].strip()
+    i = s.index('**전체 질문 목록**') if '**전체 질문 목록**' in s else s.index('## 질문 목록')  # 2-2 원문은 "## 질문 목록" 제목
+    lst = s[i:s.index('---', i)].strip()
     return lambda no, target, sel, ans, ref, first=None: _entry(secs, lst, context, no, target, sel, ans, ref, first)
 def entry(no, target, sel, ans, ref, first=None):
     return _entry(SECS, LIST, CONTEXT, no, target, sel, ans, ref, first)

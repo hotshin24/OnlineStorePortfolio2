@@ -1,9 +1,9 @@
 ---
 title: 회원 도메인 (MBR) ERD
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-07). 단일 출처는 tools/pdfgen/cols/data.py
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-10). 단일 출처는 tools/pdfgen/cols/data.py
 %% 테이블 26개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
-%% 다른 도메인 테이블(PRD_CATEGORY, PRD_PRICE_HIST, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, SYS_ADMIN_USER, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
+%% 다른 도메인 테이블(PRD_CATEGORY, PRD_PRICE_HIST, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, PRM_EXHIBITION, SYS_ADMIN_USER, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
 erDiagram
     %% ---- 가입·계정
@@ -240,7 +240,7 @@ erDiagram
         VARCHAR(30) WISHLIST_SOURCE_CD "찜 등록 화면 코드"
         VARCHAR(20) WISHLIST_CHANNEL_CD "찜 등록 판매 채널 코드 · NULL 허용"
         CHAR(1) GUEST_IMPORTED_YN "비회원 찜 이관 여부"
-        BIGINT SOURCE_EXHIBITION_ID "찜한 기획전 식별 번호 · NULL 허용"
+        BIGINT SOURCE_EXHIBITION_ID FK "찜한 기획전 식별 번호 · NULL 허용"
         BIGINT PREFERRED_SKU_ID FK "관심 사이즈 SKU 식별 번호 · NULL 허용"
         DECIMAL WISHLISTED_SALE_PRICE_AMT "찜할 당시 판매 가격 (원화) · DECIMAL(15,0) · NULL 허용"
         BIGINT WISHLISTED_PRICE_HIST_ID FK "찜할 당시 적용 판매가 이력 식별 번호 · NULL 허용"
@@ -450,6 +450,8 @@ erDiagram
     }
     PRM_DISCOUNT_POLICY["PRM_DISCOUNT_POLICY (프로모션 도메인, 후보)"] {
     }
+    PRM_EXHIBITION["PRM_EXHIBITION (전시 도메인, 후보)"] {
+    }
     SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음, 후보)"] {
     }
     SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (운영 기반 묶음 (외부 업체 마스터), 후보)"] {
@@ -479,6 +481,7 @@ erDiagram
     MBR_MEMBER ||--o{ MBR_DELIVERY_ADDRESS : "MEMBER_ID"
     MBR_MEMBER ||--o{ MBR_WISHLIST_ITEM : "MEMBER_ID"
     PRD_STYLE_COLOR ||--o{ MBR_WISHLIST_ITEM : "STYLE_COLOR_ID"
+    PRM_EXHIBITION |o--o{ MBR_WISHLIST_ITEM : "SOURCE_EXHIBITION_ID"
     PRD_SKU |o--o{ MBR_WISHLIST_ITEM : "PREFERRED_SKU_ID"
     PRD_PRICE_HIST |o--o{ MBR_WISHLIST_ITEM : "WISHLISTED_PRICE_HIST_ID"
     MBR_MEMBER ||--o{ MBR_RESTOCK_NOTIFICATION_REQUEST : "MEMBER_ID"

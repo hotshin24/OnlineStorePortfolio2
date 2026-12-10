@@ -492,13 +492,15 @@ table(t='PRD_STYLE_SALE_DETAIL', ko='상품 스타일 판매 상세 (스타일�
  ('판매·고객 반응 캐시', [
   ('RECENT_7_DAY_SALES_QTY','최근 7일 판매 수량 캐시','Recent 7-Day Sales Quantity Cache','INT','N','0','CK (>= 0)','`PRD_SALES_DAILY_STAT`에서 배치 계산 (상품 결정 39 D).'),
   ('RECENT_30_DAY_SALES_QTY','최근 30일 판매 수량 캐시','Recent 30-Day Sales Quantity Cache','INT','N','0','CK (>= 0)',''),
-  ('REVIEW_CNT','리뷰 수 캐시','Review Count Cache','INT','N','0','CK (>= 0)','리뷰 도메인 원천, 배치 갱신 (상품 결정 53 B).'),
-  ('REVIEW_AVERAGE_RATING_VAL','리뷰 평균 평점 캐시','Review Average Rating Cache','DECIMAL(2,1)','Y','','CK (1.0~5.0)','리뷰가 없으면 NULL.'),
-  ('SIZE_FEEDBACK_SMALL_CNT','사이즈 체감 “작아요” 수','Size Feedback Small Count','INT','N','0','CK (>= 0)','받는 방식은 리뷰 도메인에서 정한다.'),
-  ('SIZE_FEEDBACK_TRUE_CNT','사이즈 체감 “정사이즈” 수','Size Feedback True-to-Size Count','INT','N','0','CK (>= 0)',''),
-  ('SIZE_FEEDBACK_LARGE_CNT','사이즈 체감 “커요” 수','Size Feedback Large Count','INT','N','0','CK (>= 0)',''),
+  ('REVIEW_CNT','리뷰 수 캐시','Review Count Cache','INT','N','0','CK (>= 0)','리뷰 도메인 원천, 배치 갱신 (상품 결정 53 B). '
+   '리뷰 세대 묶음(리뷰 `REVIEW_GROUP_STYLE_ID`, 캐리오버 첫 세대 스타일 ID) 기준 합산이라 묶음 안 스타일은 같은 값. 집계 대상은 게시 리뷰와 신고 누적 자동 숨김(리뷰 PM-133 A). 리뷰 배치 `PRM_REVIEW_AGGREGATE`(10분, DB 배치)가 바뀐 묶음만 다시 집계하고 행 버전은 올리지 않는다 (리뷰 PM-131 A·PM-132 A, PC-296 A, PC-331 A).'),
+  ('REVIEW_AVERAGE_RATING_VAL','리뷰 평균 평점 캐시','Review Average Rating Cache','DECIMAL(2,1)','Y','','CK (1.0~5.0)','리뷰가 없으면 NULL. 리뷰 수와 같은 세대 묶음 합산·집계 대상·배치 (PC-331 A).'),
+  ('SIZE_FEEDBACK_SMALL_CNT','사이즈 체감 “작아요” 수','Size Feedback Small Count','INT','N','0','CK (>= 0)','리뷰의 사이즈 체감(필수 항목, 회원 24-11) 수. 리뷰 수와 같은 세대 묶음 합산·집계 대상·배치 (PC-331 A).'),
+  ('SIZE_FEEDBACK_TRUE_CNT','사이즈 체감 “정사이즈” 수','Size Feedback True-to-Size Count','INT','N','0','CK (>= 0)','“작아요” 수와 같음 (PC-331 A).'),
+  ('SIZE_FEEDBACK_LARGE_CNT','사이즈 체감 “커요” 수','Size Feedback Large Count','INT','N','0','CK (>= 0)','“작아요” 수와 같음 (PC-331 A).'),
+  ('REVIEW_CACHE_UPDATED_AT','리뷰 캐시 갱신 일시','Review Cache Updated At',TS,'Y','','','리뷰 캐시 5개(리뷰 수, 평균 평점, 사이즈 체감 3개)를 마지막으로 고친 시각. 리뷰 배치 `PRM_REVIEW_AGGREGATE`만 쓴다. 한 번도 집계하지 않았으면 NULL (PC-332 A).'),
   ('VIEW_CNT','조회수 캐시 (외부 분석 도구)','View Count Cache','BIGINT','N','0','CK (>= 0)','외부 도구에서 일 배치로 받는다 (선행 결정 12).'),
-  ('CACHE_UPDATED_AT','캐시 컬럼 갱신 일시','Cache Updated At',TS,'Y','','','판매·고객 반응 캐시 배치의 마지막 실행.'),
+  ('CACHE_UPDATED_AT','캐시 컬럼 갱신 일시','Cache Updated At',TS,'Y','','','판매 수량·조회수 캐시 배치의 마지막 실행. 리뷰 캐시는 `REVIEW_CACHE_UPDATED_AT` (PC-332 A).'),
  ]),
  ('관리', [
   ('ROW_VERSION_NO','판매 상세 행 수정 버전 번호','Style Sale Detail Row Version Number','BIGINT','N','0','CK (>= 0)','관리자가 판매 조건(구매 조건·혜택 제외, 청약철회 제한, 배송)을 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 집계 배치는 판매·고객 반응 캐시 컬럼만 고치고 올리지 않는다 (SKU PC-145 방식). 스타일·콘텐츠 행 버전과 따로다 (PC-296 A).'),
@@ -1485,7 +1487,8 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),
                     ('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}  # 확정 그룹 가격: 비교 기준가 대비 할인율(PC-320 A)·즉시 할인가 반영(PC-321 A)  # 집계 대상 PC-281 A  # PC-275 A 새 컬럼, PC-277 A 복귀 행 철회 시점
 # 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
-P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')}
+P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
+    | {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}  # PC-331 A·PC-332 A, PC-333 A
 P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A']
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
@@ -1589,6 +1592,7 @@ _P2 = {  # 결정 번호: [(테이블, [컬럼])]
                                             'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'VIEW_CNT', 'CACHE_UPDATED_AT']),
                  ('PRD_STYLE_COLOR', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'WISHLIST_CNT']),
                  ('PRD_SKU', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'RESTOCK_REQUEST_CNT', 'WISHLIST_PREFERRED_CNT'])],  # 판매 일 집계·리뷰·위시리스트·재입고 알림 2차, 외부 분석
+    'PC-332 A': [('PRD_STYLE_SALE_DETAIL', ['REVIEW_CACHE_UPDATED_AT'])],  # 리뷰 2차, 리뷰 배치가 씀
     'PC-311 A': [('PRD_STYLE_SALE_DETAIL', ['COUPON_EXCLUDED_YN', 'POINT_USE_EXCLUDED_YN', 'POINT_EARN_EXCLUDED_YN', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN'])],  # 쿠폰·적립금·임직원 할인 2차
     'PC-313 A': [('PRD_COLOR', ['EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
                                 'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL', 'REFERENCE_SWATCH_STORAGE_LOCATION_CN',
@@ -1606,7 +1610,7 @@ for _d, _tl in _P2.items():
         for _c in _cs:
             assert any(_t == x['t'] and _c in [c[0] for _, cs in x['cols'] for c in cs] for x in T), (_t, _c)
             PHASE_COL[(_t, _c)] = L2; PHASE_COL_BASIS[(_t, _c)] = _d
-assert len(PHASE_COL) == 46  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4
+assert len(PHASE_COL) == 47  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4 + 1 (PC-332 A)
 # 코드 값 차수: 컬럼과 차수가 다른 값만 ((테이블, 컬럼, 값): 차수). 값·CHECK는 컬럼 차수에 만들고 그 값을 쓰기 시작하는 차수를 적는다. 확정 칸은 비운다 (회원 C-147 A, 재고 IC-280 B)
 PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'}  # PC-312 A: 임직원 판별(회원 C-121 A)이 2차, 1차 화면에서 고를 수 없음
 

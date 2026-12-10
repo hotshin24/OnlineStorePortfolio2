@@ -182,7 +182,7 @@ add('ACTOR_TYPE','행위자 유형','Actor Type','모든 테이블의 `CREATED_B
 add('PII_RETENTION_REASON','개인정보 보유 사유','Personal Information Retention Reason','모든 도메인의 개인정보 보유 테이블 `PII_RETENTION_REASON_CD`. 회원은 `MBR_MEMBER.PII_RETENTION_REASON_CD`, `MBR_LEGAL_GUARDIAN_CONSENT.PII_RETENTION_REASON_CD`. 다른 도메인 값은 각 도메인 블록에서 번호를 받아 이 그룹에 더한다: 주문 3개, 결제 2개, 배송 `NON_ORDER_DELIVERY`, 관리자 `ADMIN_RETIRED`(`SYS_ADMIN_USER.PII_RETENTION_REASON_CD`, 관리자 AD-7 A, C-276 A). 값 행은 각 도메인 공통코드 문서에 있다','N',['보유 개월 수','기산 기준'],
     [('REJOIN_BENEFIT_RESTRICTION','재가입 혜택 제한','Rejoin Benefit Restriction','CI 해시',['6','탈퇴 확정일']),
      ('ORDERER_INFORMATION','주문자·수령인 정보','Orderer Information','전자상거래법',['60','주문일']),('ORDER_RECORD','주문 금액·상품·수량','Order Record','',['120','주문일']),
-     ('PAYMENT_RECORD','결제 정보','Payment Record','전자상거래법 시행령 6조. 탈퇴하면 `SYS_PII_ARCHIVE`로 분리 (법률 L3)',['60','결제일']),('INQUIRY_RECORD','문의·상품 Q&A','Inquiry Record','전자상거래법 시행령 6조. 탈퇴하면 `SYS_PII_ARCHIVE`로 분리 (법률 L3)',['36','작성일']),
+     ('PAYMENT_RECORD','결제 정보','Payment Record','전자상거래법 시행령 6조. 탈퇴하면 `SYS_PII_ARCHIVE`로 분리 (법률 L3)',['60','결제일']),('INQUIRY_RECORD','문의·상품 Q&A','Inquiry Record','전자상거래법 시행령 6조. 탈퇴하면 `SYS_PII_ARCHIVE`로 분리 (법률 L3). 1:1 문의는 종료일, 상품 Q&A는 답변일(없으면 작성일)부터 센다 (고객센터 CL-80 A, C-286 A)',['36','종료일 (상품 Q&A는 답변일, 없으면 작성일)']),
      ('CONSENT_HISTORY','동의 이력','Consent History','요청 IP는 탈퇴 확정 시 NULL (법률 L4)',['60','탈퇴 확정일']),('PII_ACCESS_LOG','개인정보 접속 기록','PII Access Log','',['36','기록일']),
      ('ADMIN_ACTION_LOG','관리자 작업 로그','Administrator Action Log','',['36','기록일']),('DATA_CHANGE_LOG','데이터 변경 이력','Data Change Log','',['36','기록일']),
      ('EXTERNAL_INTERFACE_LOG','외부 연동 로그','External Interface Log','본인인증 로그 포함',['12','기록일']),('SEARCH_LOG','검색어 원본 로그','Search Keyword Log','',['12','기록일']),
