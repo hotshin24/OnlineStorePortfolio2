@@ -289,4 +289,93 @@
                ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
          WHERE SKU_ID = #{skuId} AND ROW_VERSION_NO = #{rowVersionNo}
     </update>
+    <!-- ============================================================ 수정 검수 (PC-25 A, PC-25-1 B, 구현 IM-190 A~IM-193 A) -->
+    <select id="findPendingRevision" resultType="string">
+        SELECT PENDING_REVISION_JSON FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <!-- 요청: 스타일 행 버전은 바로 고치는 칸(판매 기간 등) 때문에 비교하지 않고 올리지도 않는다 (IM-192 A) -->
+    <update id="startRevision">
+        UPDATE PRD_STYLE SET REGISTRATION_STATUS_CD = 'MODIFICATION_REQUESTED', PENDING_REVISION_JSON = #{json}, <include refid="setUpdatedA"/>
+         WHERE STYLE_ID = #{styleId} AND REGISTRATION_STATUS_CD = 'APPROVED' AND FIRST_REGISTRATION_APPROVED_AT IS NOT NULL
+    </update>
+
+    <!-- 승인·반려·철회 모두 승인 상태로 돌아가고 수정안을 비운다 (CK MODIFICATION_REQUESTED ⇔ 수정안) -->
+    <update id="finishRevision">
+        UPDATE PRD_STYLE SET REGISTRATION_STATUS_CD = 'APPROVED', PENDING_REVISION_JSON = NULL, <include refid="setUpdatedA"/>
+         WHERE STYLE_ID = #{styleId} AND REGISTRATION_STATUS_CD = 'MODIFICATION_REQUESTED'
+    </update>
+
+    <update id="updateStyleName">
+        UPDATE PRD_STYLE SET STYLE_NM = #{styleNm}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdatedA"/> WHERE STYLE_ID = #{styleId}
+    </update>
+
+    <!-- ============================================================ 미디어 (PC-167 A~PC-179 A, PC-270 A, 구현 IM-197 A~IM-199 A) -->
+    <insert id="insertMedia" useGeneratedKeys="true" keyProperty="styleMediaId">
+        INSERT INTO PRD_STYLE_MEDIA (STYLE_ID, STYLE_COLOR_ID, MEDIA_KIND_CD, MEDIA_TITLE_NM, MEDIA_TYPE_CD, MALL_DISPLAY_CHANNEL_CD, ALTERNATIVE_TEXT_CN,
+                                     SORT_SN, MEDIA_URL, ORIGINAL_FILE_NM, MIME_TYPE_VAL, FILE_BYTE_SIZE_VAL, FILE_SHA256_HASH, PIXEL_WIDTH_VAL,
+                                     PIXEL_HEIGHT_VAL, STORAGE_OBJECT_VERSION_VAL, CAPTURED_AT, USAGE_ALLOWED_FROM_AT, USAGE_ALLOWED_UNTIL_AT,
+                                     USAGE_RIGHTS_NOTE_CN, SOURCE_STYLE_MEDIA_ID, DERIVATIVE_TYPE_CD, REPLACES_STYLE_MEDIA_ID, VIDEO_PLAY_SECOND_VAL,
+                                     VIDEO_FRAME_RATE_VAL, VIDEO_HAS_AUDIO_YN, FOCAL_X_RT, FOCAL_Y_RT,
+                                     CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{styleColorId}, #{mediaKindCd}, #{mediaTitleNm}, #{mediaTypeCd}, #{mallDisplayChannelCd}, #{alternativeTextCn},
+                #{sortSn}, #{mediaUrl}, #{originalFileNm}, #{mimeTypeVal}, #{fileByteSizeVal}, #{fileSha256Hash}, #{pixelWidthVal},
+                #{pixelHeightVal}, #{storageObjectVersionVal}, #{capturedAt}, #{usageAllowedFromAt}, #{usageAllowedUntilAt},
+                #{usageRightsNoteCn}, #{sourceStyleMediaId}, #{derivativeTypeCd}, #{replacesStyleMediaId}, #{videoPlaySecondVal},
+                #{videoFrameRateVal}, #{videoHasAudioYn}, #{focalXRt}, #{focalYRt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findMedia" resultType="com.shop.product.domain.StyleAdminRows$Media">
+        SELECT * FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = #{id}
+    </select>
+
+    <select id="findMediaOfStyle" resultType="map">
+        SELECT STYLE_MEDIA_ID, STYLE_COLOR_ID, MEDIA_KIND_CD, MEDIA_TITLE_NM, MEDIA_TYPE_CD, MALL_DISPLAY_CHANNEL_CD, ALTERNATIVE_TEXT_CN, SORT_SN,
+               MEDIA_URL, ORIGINAL_FILE_NM, MIME_TYPE_VAL, FILE_BYTE_SIZE_VAL, PIXEL_WIDTH_VAL, PIXEL_HEIGHT_VAL, FILE_REVIEW_STATUS_CD,
+               FILE_REVIEWED_AT, FILE_REVIEWED_BY_ADMIN_ID, FILE_REVIEW_FAILURE_CN, USAGE_STOPPED_AT, USAGE_STOP_REASON_CD,
+               USAGE_ALLOWED_FROM_AT, USAGE_ALLOWED_UNTIL_AT, FILE_RETAIN_UNTIL_AT, SOURCE_STYLE_MEDIA_ID, DERIVATIVE_TYPE_CD,
+               REPLACES_STYLE_MEDIA_ID, VIDEO_PLAY_SECOND_VAL, CREATED_BY, CREATED_AT, DELETED_AT
+          FROM PRD_STYLE_MEDIA WHERE STYLE_ID = #{styleId} AND DELETED_AT IS NULL
+         ORDER BY STYLE_COLOR_ID, SORT_SN, STYLE_MEDIA_ID
+    </select>
+
+    <!-- 고칠 수 있는 칸: 관리 제목·노출 채널·대체 텍스트·순서·사용 허용·조건 메모·크롭 기준점 (PC-171 A). 행 버전 없음 → 마지막 저장 우선 (IM-199 A) -->
+    <update id="updateMediaInfo">
+        UPDATE PRD_STYLE_MEDIA
+           SET MEDIA_TITLE_NM = #{mediaTitleNm}, MALL_DISPLAY_CHANNEL_CD = #{mallDisplayChannelCd}, ALTERNATIVE_TEXT_CN = #{alternativeTextCn},
+               SORT_SN = #{sortSn}, USAGE_ALLOWED_FROM_AT = #{usageAllowedFromAt}, USAGE_ALLOWED_UNTIL_AT = #{usageAllowedUntilAt},
+               USAGE_RIGHTS_NOTE_CN = #{usageRightsNoteCn}, FOCAL_X_RT = #{focalXRt}, FOCAL_Y_RT = #{focalYRt}, <include refid="setUpdated"/>
+         WHERE STYLE_MEDIA_ID = #{styleMediaId} AND DELETED_AT IS NULL
+    </update>
+
+    <update id="reviewMedia">
+        UPDATE PRD_STYLE_MEDIA
+           SET FILE_REVIEW_STATUS_CD = #{statusCd}, FILE_REVIEWED_AT = #{at}, FILE_REVIEWED_BY_ADMIN_ID = #{adminId}, FILE_REVIEW_FAILURE_CN = #{failure},
+               <include refid="setUpdatedA"/>
+         WHERE STYLE_MEDIA_ID = #{id} AND FILE_REVIEW_STATUS_CD = 'PENDING' AND DELETED_AT IS NULL
+    </update>
+
+    <select id="findPassedSwatches" resultType="long">
+        SELECT STYLE_MEDIA_ID FROM PRD_STYLE_MEDIA
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND MEDIA_TYPE_CD = 'SWATCH' AND FILE_REVIEW_STATUS_CD = 'PASSED' AND DELETED_AT IS NULL
+    </select>
+
+    <update id="stopMedia">
+        UPDATE PRD_STYLE_MEDIA SET USAGE_STOPPED_AT = #{at}, USAGE_STOP_REASON_CD = #{reasonCd}, <include refid="setUpdatedA"/>
+         WHERE STYLE_MEDIA_ID = #{id} AND USAGE_STOPPED_AT IS NULL AND DELETED_AT IS NULL
+    </update>
+
+    <update id="resumeMedia">
+        UPDATE PRD_STYLE_MEDIA SET USAGE_STOPPED_AT = NULL, USAGE_STOP_REASON_CD = NULL, <include refid="setUpdatedA"/>
+         WHERE STYLE_MEDIA_ID = #{id} AND USAGE_STOPPED_AT IS NOT NULL AND DELETED_AT IS NULL
+    </update>
+
+    <!-- 논리 삭제: 파일 보존 일시는 지금 값과 삭제 + 6개월 중 늦은 값 (PC-179 A, IM-199 A) -->
+    <update id="deleteMedia">
+        UPDATE PRD_STYLE_MEDIA
+           SET DELETED_BY_TYPE_CD = #{a.updatedByTypeCd}, DELETED_BY = #{a.updatedBy}, DELETED_AT = #{at},
+               FILE_RETAIN_UNTIL_AT = GREATEST(COALESCE(FILE_RETAIN_UNTIL_AT, #{retainUntil}), #{retainUntil}), <include refid="setUpdatedA"/>
+         WHERE STYLE_MEDIA_ID = #{id} AND DELETED_AT IS NULL
+    </update>
 </mapper>

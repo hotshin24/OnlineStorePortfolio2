@@ -114,7 +114,12 @@ public enum ErrorCode {
     STYLE_INSPECTION_INCOMPLETE(HttpStatus.BAD_REQUEST),   // 검수 요청 때 필수 항목이 빠짐 (IM-182 A, 속성 missing)
     STYLE_APPROVAL_BLOCKED(HttpStatus.CONFLICT),           // 승인 때 다시 본 필수 조건이 맞지 않음 (IM-183 A, 속성 missing)
     STYLE_PRICE_NOT_READY(HttpStatus.CONFLICT),            // 승인 전에 최초 가격이 반영돼 있지 않음 (PC-75 A, IM-183 A)
-    STYLE_SELF_APPROVAL(HttpStatus.CONFLICT);              // 검수 요청자(컬러는 추가한 관리자)가 직접 승인 (IM-183 A, IM-184 A)
+    STYLE_SELF_APPROVAL(HttpStatus.CONFLICT),              // 검수 요청자(컬러는 추가한 관리자)가 직접 승인 (IM-183 A, IM-184 A)
+    // 수정 검수·미디어 (IM-190 A~IM-199 A)
+    STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음 (IM-191 A, IM-192 A)
+    MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음
+    MEDIA_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 파일·유형·컬러·교체 대상이 맞지 않음 (IM-197 A)
+    MEDIA_STATE_CONFLICT(HttpStatus.CONFLICT);             // 검수 대기가 아님, 이미 삭제됨 등 (IM-198 A, IM-199 A)
 
     private final HttpStatus status;
 

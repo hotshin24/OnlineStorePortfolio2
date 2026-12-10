@@ -6,6 +6,8 @@ import com.shop.admin.web.AdminPrincipal;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.product.service.StyleAdminService;
+import com.shop.product.service.StyleMediaService;
+import com.shop.product.service.StyleRevisionService;
 import com.shop.product.service.StyleAdminService.Basic;
 import com.shop.product.service.StyleAdminService.ColorInput;
 import com.shop.product.service.StyleAdminService.ContentInput;
@@ -18,9 +20,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 
 import java.time.LocalDate;
@@ -29,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 관리자 스타일 등록·검수 API (구현 IM-177 A~IM-188 A, 16개). 조회는 (PRD_STYLE, READ), 생성·수정·단계·검수 요청·컬러·SKU·노출 전환은
+ * 관리자 스타일 등록·검수 API (구현 IM-177 A~IM-188 A, 16개) + 수정 검수 4개·미디어 8개 (IM-190 A~IM-200 A). 조회는 (PRD_STYLE, READ), 생성·수정·단계·검수 요청·컬러·SKU·노출 전환은
  * (PRD_STYLE, WRITE), 승인·반려는 (PRD_STYLE, APPROVE) 권한이고(IM-180 A), 대상 스타일 브랜드가 담당 범위 안이어야 한다(가격 API와 같음).
  * 담당 MD는 그 브랜드를 담당하는 관리자만 지정할 수 있다 (상품 결정 41 C). 노출 전환은 컬러·SKU 수정 본문의 displayYn (IM-187 A).
  */
@@ -38,12 +42,24 @@ import java.util.Map;
 public class AdminStyleController {
 
     private final StyleAdminService styles;
+    private final StyleRevisionService revisions;
+    private final StyleMediaService media;
     private final AdminAuthorization authz;
 
-    public AdminStyleController(StyleAdminService styles, AdminAuthorization authz) {
+    public AdminStyleController(StyleAdminService styles, StyleRevisionService revisions, StyleMediaService media, AdminAuthorization authz) {
         this.styles = styles;
+        this.revisions = revisions;
+        this.media = media;
         this.authz = authz;
     }
+
+    /** 수정안: 칸 이름은 물리명, JSON 칸은 JSON 값 (IM-191 A, IM-192 A) */
+    public record RevisionRequest(String styleNm, Map<String, Object> content, Map<String, Object> saleDetail,
+                                  Long contentRowVersionNo, Long saleDetailRowVersionNo) {}
+
+    public record ReviewRequest(@NotNull List<Long> mediaIds) {}
+
+    public record StopRequest(@NotBlank String usageStopReasonCd) {}
 
     public record BasicRequest(Long rowVersionNo, @NotBlank String styleNm, @NotNull Long categoryId, @NotBlank String targetGenderCd,
                                String styleOperationTypeCd, String styleCompositionTypeCd, Integer pieceQty, String taxationTypeCd,
@@ -227,7 +243,108 @@ public class AdminStyleController {
         return styles.updateSku(p.adminUserId(), skuId, body.input());
     }
 
+    // ---------------------------------------------------------------- 수정 검수 (IM-190 A~IM-193 A, IM-200 A)
+
+    @PutMapping("/styles/{styleId}/revision")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleRevisionService.Result requestRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody RevisionRequest b) {
+        styleScope(p, styleId);
+        return revisions.request(p.adminUserId(), styleId,
+                new StyleRevisionService.RevisionInput(b.styleNm(), b.content(), b.saleDetail(), b.contentRowVersionNo(), b.saleDetailRowVersionNo()));
+    }
+
+    @PostMapping("/styles/{styleId}/revision/approve")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public StyleRevisionService.Result approveRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+                                                       @RequestBody(required = false) CommentRequest body) {
+        styleScope(p, styleId);
+        return revisions.approve(p.adminUserId(), styleId, body == null ? null : body.comment());
+    }
+
+    @PostMapping("/styles/{styleId}/revision/reject")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public StyleRevisionService.Result rejectRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ReasonRequest body) {
+        styleScope(p, styleId);
+        return revisions.reject(p.adminUserId(), styleId, body.reason());
+    }
+
+    @PostMapping("/styles/{styleId}/revision/withdraw")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleRevisionService.Result withdrawRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+                                                        @RequestBody(required = false) CommentRequest body) {
+        styleScope(p, styleId);
+        return revisions.withdraw(p.adminUserId(), styleId, body == null ? null : body.comment());
+    }
+
+    // ---------------------------------------------------------------- 미디어 (IM-197 A~IM-200 A)
+
+    @PostMapping(value = "/styles/{styleId}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public ResponseEntity<StyleMediaService.Result> upload(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+                                                           @RequestPart("file") MultipartFile file, @RequestPart("meta") StyleMediaService.MediaInput meta)
+            throws java.io.IOException {
+        styleScope(p, styleId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(media.upload(p.adminUserId(), styleId, meta, file.getOriginalFilename(), file.getContentType(), file.getBytes()));
+    }
+
+    @PutMapping("/style-media/{mediaId}")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleMediaService.Result updateMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId, @RequestBody StyleMediaService.InfoInput b) {
+        mediaScope(p, mediaId);
+        return media.updateInfo(p.adminUserId(), mediaId, b);
+    }
+
+    @PostMapping("/style-media/{mediaId}/approve")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public StyleMediaService.Result approveMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId) {
+        mediaScope(p, mediaId);
+        return media.approve(p.adminUserId(), List.of(mediaId)).getFirst();
+    }
+
+    @PostMapping("/style-media/review")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public List<StyleMediaService.Result> approveMediaBulk(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody ReviewRequest body) {
+        for (long id : body.mediaIds()) mediaScope(p, id);
+        return media.approve(p.adminUserId(), body.mediaIds());
+    }
+
+    @PostMapping("/style-media/{mediaId}/reject")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public StyleMediaService.Result rejectMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId, @Valid @RequestBody ReasonRequest body) {
+        mediaScope(p, mediaId);
+        return media.reject(p.adminUserId(), mediaId, body.reason());
+    }
+
+    @PostMapping("/style-media/{mediaId}/stop")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleMediaService.Result stopMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId, @Valid @RequestBody StopRequest body) {
+        mediaScope(p, mediaId);
+        return media.stop(p.adminUserId(), mediaId, body.usageStopReasonCd());
+    }
+
+    @PostMapping("/style-media/{mediaId}/resume")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleMediaService.Result resumeMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId) {
+        mediaScope(p, mediaId);
+        return media.resume(p.adminUserId(), mediaId);
+    }
+
+    @DeleteMapping("/style-media/{mediaId}")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleMediaService.Result deleteMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId) {
+        mediaScope(p, mediaId);
+        return media.delete(p.adminUserId(), mediaId);
+    }
+
     // ---------------------------------------------------------------- 도우미
+
+    private void mediaScope(AdminPrincipal p, long mediaId) {
+        Long brand = media.brandOfMedia(mediaId);
+        if (brand == null) throw new BusinessException(ErrorCode.MEDIA_NOT_FOUND, "미디어가 없습니다: " + mediaId);
+        authz.requireBrands(p.adminUserId(), List.of(brand));
+    }
+
 
     private long styleScope(AdminPrincipal p, long styleId) {
         return scope(p, styles.brandOfStyle(styleId), "스타일", styleId);

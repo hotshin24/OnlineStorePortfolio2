@@ -95,6 +95,38 @@ public interface StyleAdminMapper {
 
     int approveColor(@Param("styleColorId") long styleColorId, @Param("at") LocalDateTime at, @Param("a") StyleAdminRows.Transition a);
 
+    // ---------------------------------------------------------------- 수정 검수 (IM-190 A~IM-193 A)
+
+    String findPendingRevision(@Param("styleId") long styleId);
+
+    int startRevision(@Param("styleId") long styleId, @Param("json") String json, @Param("a") StyleAdminRows.Transition a);
+
+    int finishRevision(@Param("styleId") long styleId, @Param("a") StyleAdminRows.Transition a);
+
+    int updateStyleName(@Param("styleId") long styleId, @Param("styleNm") String styleNm, @Param("a") StyleAdminRows.Transition a);
+
+    // ---------------------------------------------------------------- 미디어 (IM-197 A~IM-199 A)
+
+    int insertMedia(StyleAdminRows.Media m);
+
+    StyleAdminRows.Media findMedia(@Param("id") long id);
+
+    List<Map<String, Object>> findMediaOfStyle(@Param("styleId") long styleId);
+
+    int updateMediaInfo(StyleAdminRows.Media m);
+
+    int reviewMedia(@Param("id") long id, @Param("statusCd") String statusCd, @Param("failure") String failure, @Param("at") LocalDateTime at,
+                    @Param("adminId") long adminId, @Param("a") StyleAdminRows.Transition a);
+
+    /** 같은 컬러의 통과한 컬러칩 (교체본 통과 전에 지운다, PC-270 A) */
+    List<Long> findPassedSwatches(@Param("styleColorId") long styleColorId);
+
+    int stopMedia(@Param("id") long id, @Param("at") LocalDateTime at, @Param("reasonCd") String reasonCd, @Param("a") StyleAdminRows.Transition a);
+
+    int resumeMedia(@Param("id") long id, @Param("a") StyleAdminRows.Transition a);
+
+    int deleteMedia(@Param("id") long id, @Param("at") LocalDateTime at, @Param("retainUntil") LocalDateTime retainUntil, @Param("a") StyleAdminRows.Transition a);
+
     int insertSku(StyleAdminRows.Sku k);
 
     int updateSku(StyleAdminRows.Sku k);

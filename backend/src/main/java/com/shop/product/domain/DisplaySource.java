@@ -91,6 +91,17 @@ public final class DisplaySource {
         public Long rowVersionNo;
     }
 
+    /** 진행 중 표시 버전 (교체 비교용, IM-194 A) */
+    public static class OpenHist {
+        public Long displayContentHistId;
+        public Long styleColorId;
+        public String displayContentTypeCd;
+        public String contentJson;
+        public byte[] contentHash;
+        public String mediaEvidenceJson;
+        public LocalDateTime displayStartAt;
+    }
+
     /** 쇼핑몰에 놓는 미디어 (보이는 조건은 매퍼 visibleMedia 조각) */
     public static class Media {
         public Long styleMediaId;

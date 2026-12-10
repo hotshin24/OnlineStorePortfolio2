@@ -142,6 +142,46 @@ public final class StyleAdminRows {
         public Long rowVersionNo;
     }
 
+    /** 스타일 미디어 (PRD_STYLE_MEDIA, IM-197 A). 파일 칸은 등록 뒤 고치지 않는다 (PC-171 A) */
+    public static class Media extends Audited {
+        public Long styleMediaId;
+        public Long styleId;
+        public Long styleColorId;
+        public String mediaKindCd;
+        public String mediaTitleNm;
+        public String mediaTypeCd;
+        public String mallDisplayChannelCd;
+        public String alternativeTextCn;
+        public Integer sortSn;
+        public String mediaUrl;
+        public String originalFileNm;
+        public String mimeTypeVal;
+        public Long fileByteSizeVal;
+        public byte[] fileSha256Hash;
+        public Integer pixelWidthVal;
+        public Integer pixelHeightVal;
+        public String storageObjectVersionVal;
+        public LocalDateTime capturedAt;
+        public String fileReviewStatusCd;
+        public LocalDateTime fileReviewedAt;
+        public Long fileReviewedByAdminId;
+        public LocalDateTime usageStoppedAt;
+        public String usageStopReasonCd;
+        public LocalDateTime usageAllowedFromAt;
+        public LocalDateTime usageAllowedUntilAt;
+        public String usageRightsNoteCn;
+        public LocalDateTime fileRetainUntilAt;
+        public Long sourceStyleMediaId;
+        public String derivativeTypeCd;
+        public Long replacesStyleMediaId;
+        public Integer videoPlaySecondVal;
+        public BigDecimal videoFrameRateVal;
+        public String videoHasAudioYn;
+        public BigDecimal focalXRt;
+        public BigDecimal focalYRt;
+        public LocalDateTime deletedAt;
+    }
+
     /** 상태 전이 UPDATE (단계·검수 상태) */
     public static class Transition extends Audited {
         public long styleId;

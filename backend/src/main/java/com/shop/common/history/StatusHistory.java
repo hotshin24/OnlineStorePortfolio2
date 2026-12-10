@@ -22,6 +22,11 @@ public class StatusHistory {
     }
 
     public StatusHistRow record(String table, long targetId, String column, String before, String after, String reasonDesc, LocalDateTime at) {
+        return record(table, targetId, column, before, after, null, reasonDesc, at);
+    }
+
+    /** 사유 코드가 있는 행: 수정 검수 반려·철회처럼 상태 컬럼은 이전 값으로 돌아가는 되돌림 (구현 IM-193 A 반영 해석) */
+    public StatusHistRow record(String table, long targetId, String column, String before, String after, String reasonCd, String reasonDesc, LocalDateTime at) {
         if (!TARGETS.contains(table)) throw new IllegalArgumentException("상태 이력 대상이 아닌 테이블: " + table);
         StatusHistRow r = new StatusHistRow();
         r.targetTableNm = table;
@@ -29,12 +34,14 @@ public class StatusHistory {
         r.statusColumnNm = column;
         r.beforeStatusCd = before;
         r.afterStatusCd = after;
+        r.changeReasonCd = reasonCd;
         r.changeReasonDesc = reasonDesc;
         r.changedAt = at;
         mapper.insert(r);
         return r;
     }
 
+    /** 사유 코드가 없는 마지막 전이 (되돌림 행은 빼서 승인 근거를 찾을 때 쓴다) */
     public StatusHistRow last(String table, long targetId, String column, String after) {
         return mapper.findLast(table, targetId, column, after);
     }

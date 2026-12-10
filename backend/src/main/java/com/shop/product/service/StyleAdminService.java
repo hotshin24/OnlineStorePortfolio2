@@ -139,7 +139,21 @@ public class StyleAdminService {
         Basic b = withDefaults(in);
         requireBasic(b);
         State st = lockState(styleId);
-        requireEditable(st);
+        if (approvedEditable(st)) {
+            // 승인 뒤: 판매 기간·공개 시작·채널 노출·담당 MD만 바로 고친다. 상품명은 수정 검수, 분류·구성·과세는 고칠 수 없다 (IM-191 A)
+            Map<String, Object> cur = mapper.findStyle(styleId);
+            List<String> fixed = new ArrayList<>();
+            if (!Objects.equals(b.styleNm().trim(), cur.get("STYLE_NM"))) fixed.add("STYLE_NM (수정 검수로)");
+            if (!Objects.equals(b.categoryId(), id(cur.get("CATEGORY_ID")))) fixed.add("CATEGORY_ID");
+            if (!Objects.equals(b.targetGenderCd(), cur.get("TARGET_GENDER_CD"))) fixed.add("TARGET_GENDER_CD");
+            if (!Objects.equals(b.styleOperationTypeCd(), cur.get("STYLE_OPERATION_TYPE_CD"))) fixed.add("STYLE_OPERATION_TYPE_CD");
+            if (!Objects.equals(b.styleCompositionTypeCd(), cur.get("STYLE_COMPOSITION_TYPE_CD"))) fixed.add("STYLE_COMPOSITION_TYPE_CD");
+            if (!Objects.equals(norm(b.pieceQty()), norm(cur.get("PIECE_QTY")))) fixed.add("PIECE_QTY");
+            if (!Objects.equals(b.taxationTypeCd(), cur.get("TAXATION_TYPE_CD"))) fixed.add("TAXATION_TYPE_CD");
+            if (!fixed.isEmpty())
+                throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "승인된 스타일은 판매 기간·공개·채널 노출·담당 MD만 바로 고칩니다: " + String.join(", ", fixed),
+                        Map.of("columns", fixed));
+        } else requireEditable(st);
         if (!Objects.equals(b.categoryId(), st.categoryId)) {
             Map<String, Object> cat = smallCategory(b.categoryId());
             if (!Objects.equals(cat.get("PARENT_CATEGORY_PATH_KEY_VAL"), st.parentCategoryPathKeyVal))
@@ -482,6 +496,9 @@ public class StyleAdminService {
             colors.add(m);
         }
         out.put("colors", colors);
+        out.put("media", mapper.findMediaOfStyle(styleId));
+        String rev = mapper.findPendingRevision(styleId);
+        out.put("pendingRevision", rev == null ? null : tree(rev));   // 진행 중 수정안 (IM-200 A)
         out.put("history", mapper.findHistory(styleId));
         return out;
     }
@@ -562,6 +579,12 @@ public class StyleAdminService {
         if ("DROPPED".equals(st.styleStageCd) || !EDITABLE_STATUS.contains(st.registrationStatusCd))
             throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE,
                     "작성 중·반려 상태에서만 고칠 수 있습니다 (판매 중 수정 검수는 아직 없음): " + st.registrationStatusCd);
+    }
+
+    /** 최초 승인 뒤(승인·수정 검수 중): 기본 정보의 운영 칸만 바로 고친다 (IM-191 A) */
+    private static boolean approvedEditable(State st) {
+        return !"DROPPED".equals(st.styleStageCd) && st.firstRegistrationApprovedAt != null
+                && ("APPROVED".equals(st.registrationStatusCd) || "MODIFICATION_REQUESTED".equals(st.registrationStatusCd));
     }
 
     /** 컬러(와 그 SKU)를 고칠 수 있는가: 스타일을 고칠 수 있거나, 최초 승인 뒤 더한 아직 승인 전 컬러 (PC-135 A) */

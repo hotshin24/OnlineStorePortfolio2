@@ -7,6 +7,11 @@ spring:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:shop}?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&forceConnectionTimeZoneToSession=false&allowPublicKeyRetrieval=true&useSSL=false
     username: ${MYSQL_USER:shop_app}
     password: ${MYSQL_PASSWORD:change-me-app}
+  servlet:
+    multipart:
+      # 미디어 업로드 (IM-197 A): 영상 한도(shop.product.media.max-video-bytes)보다 조금 크게
+      max-file-size: 210MB
+      max-request-size: 211MB
   flyway:
     # db/migration/ = DDL 생성기 출력 V1~V12 + 시드 V13 (IM-4 A). 정식 배포 전까지 파일을 다시 생성해 덮어쓰므로, 바뀌면 로컬 DB를 docker compose down -v로 비운다
     locations: classpath:db/migration
@@ -106,6 +111,12 @@ shop:
   product:
     max-discount-rate-default: 40     # PRODUCT_POLICY MAX_DISCOUNT_RATE_DEFAULT [확인 필요] (PC-35 A, IM-150 A)
     notice-regulation-revision-dt: 2023-12-29  # 적용 상품정보제공고시 개정 시행일, 공통코드 정책값 전까지 [확인 필요] (PC-202 A, IM-174 A)
+    # 미디어 파일 저장 (IM-197 A). 로컬 폴더만, 운영 저장소는 배포 단계 [확인 필요]. 크기 한도는 제안값 [확인 필요]
+    media:
+      storage: local
+      root: ${SHOP_MEDIA_ROOT:./build/media}
+      max-image-bytes: 20971520         # 20MB
+      max-video-bytes: 209715200        # 200MB
   inventory:
     low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
     stocktake-approval-qty: 10        # STOCK_POLICY STOCKTAKE_APPROVAL_QTY [확인 필요] (7-7 A, IM-97 A)

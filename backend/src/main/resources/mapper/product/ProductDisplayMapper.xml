@@ -89,16 +89,47 @@
 
     <insert id="insertHist" useGeneratedKeys="true" keyProperty="displayContentHistId">
         INSERT INTO PRD_DISPLAY_CONTENT_HIST (STYLE_ID, STYLE_COLOR_ID, SKU_ID, DISPLAY_CONTENT_TYPE_CD, CONTENT_VERSION_NO, CONTENT_JSON, CONTENT_HASH,
-                                              CONTENT_SCHEMA_VER, MEDIA_EVIDENCE_JSON, DISPLAY_START_AT, DISPLAY_CHANGE_REASON_CD, CONTENT_AUTHOR_ADMIN_ID,
+                                              CONTENT_SCHEMA_VER, MEDIA_EVIDENCE_JSON, DISPLAY_START_AT, DISPLAY_CHANGE_REASON_CD, DISPLAY_CHANGE_REASON_CN,
+                                              CHANGED_ITEM_KEYS_JSON, CONTENT_AUTHOR_ADMIN_ID,
                                               APPROVED_BY_ADMIN_ID, APPROVAL_STATUS_HIST_ID,
                                               ITEM_NOTICE_GROUP_CD, NOTICE_REGULATION_REVISION_DT, SOURCE_VERSION_REFS_JSON,
                                               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{styleId}, #{styleColorId}, #{skuId}, #{displayContentTypeCd}, #{contentVersionNo}, #{contentJson}, #{contentHash},
-                #{contentSchemaVer}, #{mediaEvidenceJson}, #{displayStartAt}, #{displayChangeReasonCd}, #{contentAuthorAdminId},
+                #{contentSchemaVer}, #{mediaEvidenceJson}, #{displayStartAt}, #{displayChangeReasonCd}, #{displayChangeReasonCn},
+                #{changedItemKeysJson}, #{contentAuthorAdminId},
                 #{approvedByAdminId}, #{approvalStatusHistId},
                 #{itemNoticeGroupCd}, #{noticeRegulationRevisionDt}, #{sourceVersionRefsJson},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <!-- ================================================================ 표시 버전 교체 (PC-265 A, 구현 IM-194 A~IM-196 A) -->
+    <!-- 진행 중 버전: 출고 예정일 유형과 SKU 행은 일정 경로가 따로 다뤄 뺀다 -->
+    <select id="findOpenHist" resultType="com.shop.product.domain.DisplaySource$OpenHist">
+        SELECT DISPLAY_CONTENT_HIST_ID, STYLE_COLOR_ID, DISPLAY_CONTENT_TYPE_CD, CONTENT_JSON, CONTENT_HASH, MEDIA_EVIDENCE_JSON, DISPLAY_START_AT
+          FROM PRD_DISPLAY_CONTENT_HIST
+         WHERE STYLE_ID = #{styleId} AND DISPLAY_END_AT IS NULL AND SKU_ID IS NULL AND DISPLAY_CONTENT_TYPE_CD &lt;&gt; 'SHIPMENT_SCHEDULE'
+         ORDER BY DISPLAY_CONTENT_HIST_ID
+    </select>
+
+    <!-- ① 닫기: 종료 일시·사유·최소 보존 일시를 한 문에서 (PC-301 A). 교체면 사유를 ③에서 바꾼다 -->
+    <update id="closeHist">
+        UPDATE PRD_DISPLAY_CONTENT_HIST
+           SET DISPLAY_END_AT = #{at}, DISPLAY_END_REASON_CD = 'UNPUBLISHED', RETAIN_UNTIL_AT = #{retainUntil}, <include refid="setUpdated"/>
+         WHERE DISPLAY_CONTENT_HIST_ID = #{id} AND DISPLAY_END_AT IS NULL
+    </update>
+
+    <!-- ③ 교체 표시와 다음 버전 -->
+    <update id="markReplaced">
+        UPDATE PRD_DISPLAY_CONTENT_HIST SET DISPLAY_END_REASON_CD = 'REPLACED', REPLACED_BY_DISPLAY_CONTENT_HIST_ID = #{nextId}, <include refid="setUpdated"/>
+         WHERE DISPLAY_CONTENT_HIST_ID = #{id}
+    </update>
+
+    <!-- 닫은 버전의 증빙 미디어 파일 보존 일시를 늘림 (PC-204 A). 줄이지 않는다 -->
+    <update id="extendMediaRetain">
+        UPDATE PRD_STYLE_MEDIA SET FILE_RETAIN_UNTIL_AT = #{until}, <include refid="setUpdated"/>
+         WHERE STYLE_MEDIA_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+           AND (FILE_RETAIN_UNTIL_AT IS NULL OR FILE_RETAIN_UNTIL_AT &lt; #{until})
+    </update>
 
     <!-- 최초 공개 일시는 한 번만 쓴다. 배치만 쓰는 칸이라 행 버전은 올리지 않는다 (PC-304 A) -->
     <update id="markStyleDisplayed">
