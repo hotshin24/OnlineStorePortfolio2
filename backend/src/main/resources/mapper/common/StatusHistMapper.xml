@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 범용 상태 이력 (SYS_STATUS_HIST, SY-1 B·SY-2 A, 구현 IM-178 A) -->
+<mapper namespace="com.shop.common.history.StatusHistMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="statusHistId">
+        INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, CHANGE_REASON_CD,
+                                     CHANGE_REASON_DESC, CHANGED_AT, SOURCE_REF_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{targetTableNm}, #{targetId}, #{statusColumnNm}, #{beforeStatusCd}, #{afterStatusCd}, #{changeReasonCd},
+                #{changeReasonDesc}, #{changedAt}, #{sourceRefVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findLast" resultType="com.shop.common.history.StatusHistRow">
+        SELECT STATUS_HIST_ID, TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, CHANGE_REASON_CD,
+               CHANGE_REASON_DESC, CHANGED_AT, SOURCE_REF_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT
+          FROM SYS_STATUS_HIST
+         WHERE TARGET_TABLE_NM = #{table} AND TARGET_ID = #{targetId} AND STATUS_COLUMN_NM = #{column} AND AFTER_STATUS_CD = #{afterStatusCd}
+         ORDER BY CHANGED_AT DESC, STATUS_HIST_ID DESC LIMIT 1
+    </select>
+</mapper>

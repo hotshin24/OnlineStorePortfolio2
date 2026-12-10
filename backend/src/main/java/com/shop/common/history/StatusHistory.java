@@ -1,0 +1,41 @@
+package com.shop.common.history;
+
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.Set;
+
+/**
+ * 범용 상태 이력 기록 (SYS_STATUS_HIST, 선행 6, SY-1 B·SY-2 A, 구현 IM-178 A). 호출자 트랜잭션 안에서 상태 컬럼 UPDATE와 함께 쓴다.
+ * 대상 테이블은 공통코드 STATUS_HIST_TARGET 값만 쓴다(앱 검사, CM-12 A). 공통코드 시드 전이라 지금 쓰는 대상만 상수로 둔다.
+ */
+@Component
+public class StatusHistory {
+
+    /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
+    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU");
+
+    private final StatusHistMapper mapper;
+
+    public StatusHistory(StatusHistMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    public StatusHistRow record(String table, long targetId, String column, String before, String after, String reasonDesc, LocalDateTime at) {
+        if (!TARGETS.contains(table)) throw new IllegalArgumentException("상태 이력 대상이 아닌 테이블: " + table);
+        StatusHistRow r = new StatusHistRow();
+        r.targetTableNm = table;
+        r.targetId = targetId;
+        r.statusColumnNm = column;
+        r.beforeStatusCd = before;
+        r.afterStatusCd = after;
+        r.changeReasonDesc = reasonDesc;
+        r.changedAt = at;
+        mapper.insert(r);
+        return r;
+    }
+
+    public StatusHistRow last(String table, long targetId, String column, String after) {
+        return mapper.findLast(table, targetId, column, after);
+    }
+}

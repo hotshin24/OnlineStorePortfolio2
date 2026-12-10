@@ -26,19 +26,20 @@ class MigrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
-        assertThat(tables).isEqualTo(67);   // 시스템 2개 (IM-116 A, IM-118 A)
-        assertThat(fks).isEqualTo(173);   // 통합 뒤 넘김 정리 관리자 FK 10개 (IC-513 A, DC-196 A)
-        // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 45
+        assertThat(tables).isEqualTo(68);   // 시스템 3개 (IM-116 A, IM-118 A, 상태 이력 IM-178 A)
+        assertThat(fks).isEqualTo(174);   // 통합 뒤 넘김 정리 관리자 FK 10개 (IC-513 A, DC-196 A), 표시 내용 이력 → 상태 이력 (IM-178 A)
+        // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 46
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
-        // 배치 작업 45행 (IM-73 A, 1차 작업 42 + 구현에서 더한 3, IM-74 A·IM-94 A), 처음 모양 (IM-80 B)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(45);
-        // 관리자 역할 7, 권한 3 (출고 처리, 가격 변경 결재·요청), 역할별 권한 6 (IM-120 A, IM-149 재확인 A)
+        // 배치 작업 46행 (IM-73 A, 1차 작업 42 + 구현에서 더한 3, IM-74 A·IM-94 A, 통계 일 집계 ST-5 A), 처음 모양 (IM-80 B)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(46);
+        // 관리자 역할 7, 권한 6 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인), 역할별 권한 13 (IM-120 A, IM-149 재확인 A, IM-180 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
-                .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE");   // IM-149 재확인 A
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(6);
+                .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE",
+                        "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE");   // IM-149 재확인 A, IM-180 A
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(13);
     }
 
     @Test

@@ -89,7 +89,7 @@ CREATE TABLE SYS_ADMIN_ROLE (
 CREATE TABLE SYS_ADMIN_PERMISSION (
   PERMISSION_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 권한 고유 식별 번호 | Administrator Permission Unique Identifier',
   MENU_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 메뉴 코드 | Administrator Menu Code | 화면 하나의 코드. 영문 대문자·숫자·밑줄 (CK REGEXP_LIKE(MENU_CD, ''^[A-Z][A-Z0-9_]{1,49}$'', ''c'')). 앞부분을 도메인 접두어로 쓴다 (AD-8 A). 예: PRD_STYLE_APPROVAL, ORDER_LIST.',
-  PERMISSION_ACTION_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '권한 동작 코드 | Permission Action Code | 조회, 등록·수정, 삭제, 승인, 다운로드, 개인정보 마스킹 해제 (AD-8 A, AD-9 A). ATTR1이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항).',
+  PERMISSION_ACTION_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '권한 동작 코드 | Permission Action Code | 조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). ATTR1이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항).',
   MENU_NM VARCHAR(34) NOT NULL COMMENT '관리자 메뉴 이름 | Administrator Menu Name | 화면 이름. 예: 주문 목록.',
   PERMISSION_DESC VARCHAR(334) NULL COMMENT '관리자 권한 설명 | Administrator Permission Description | 이 권한으로 할 수 있는 일. 예: 주문 목록을 엑셀로 내려받는다 (수령인 연락처 포함).',
   MENU_SORT_SN INT NOT NULL COMMENT '관리자 메뉴 표시 순서 | Administrator Menu Sort Sequence | 관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).',
@@ -102,7 +102,7 @@ CREATE TABLE SYS_ADMIN_PERMISSION (
   UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
   UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
   CONSTRAINT PK_SYS_ADMIN_PERMISSION PRIMARY KEY (PERMISSION_ID),
-  CONSTRAINT CK_SYS_ADMIN_PERMISSION_PERMISSION_ACTION_CD CHECK (PERMISSION_ACTION_CD IN ('READ', 'WRITE', 'DELETE', 'APPROVE', 'DOWNLOAD', 'PII_UNMASK')),
+  CONSTRAINT CK_SYS_ADMIN_PERMISSION_PERMISSION_ACTION_CD CHECK (PERMISSION_ACTION_CD IN ('READ', 'WRITE', 'DELETE', 'APPROVE', 'DOWNLOAD', 'EXPORT', 'PII_UNMASK')),
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_USE_YN CHECK (USE_YN IN ('Y', 'N')),
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_INTERNET_ISOLATION_REQUIRED_YN CHECK (INTERNET_ISOLATION_REQUIRED_YN IN ('Y', 'N')),
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),

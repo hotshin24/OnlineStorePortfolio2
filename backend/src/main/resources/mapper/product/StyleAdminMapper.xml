@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 스타일 등록·검수 (구현 IM-177 A~IM-188 A) -->
+<mapper namespace="com.shop.product.mapper.StyleAdminMapper">
+
+    <sql id="setUpdated">
+        UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+    </sql>
+    <sql id="setUpdatedA">
+        UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
+    </sql>
+
+    <!-- ============================================================ 품번 발급: 시즌 FOR UPDATE → 브랜드 FOR SHARE (M-9 B, PC-225 A, PC-239 A) -->
+    <select id="lockSeason" resultType="map">
+        SELECT SEASON_ID, SEASON_CD, USE_YN, STYLE_NO_ISSUE_UNTIL_DT FROM PRD_SEASON WHERE SEASON_ID = #{seasonId} AND DELETED_AT IS NULL FOR UPDATE
+    </select>
+
+    <select id="shareBrand" resultType="map">
+        SELECT BRAND_ID, BRAND_CD, USE_YN FROM PRD_BRAND WHERE BRAND_ID = #{brandId} AND DELETED_AT IS NULL FOR SHARE
+    </select>
+
+    <select id="findCategory" resultType="map">
+        SELECT c.CATEGORY_ID, c.CATEGORY_LEVEL_VAL, c.USE_YN, c.DEFAULT_BOX_SIZE_CD, c.SIZE_SYSTEM_CD, c.PARENT_CATEGORY_PATH_KEY_VAL,
+               m.STYLE_NO_ITEM_CD
+          FROM PRD_CATEGORY c
+          LEFT JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
+         WHERE c.CATEGORY_ID = #{categoryId} AND c.DELETED_AT IS NULL
+    </select>
+
+    <!-- 같은 접두어 + 3자리 일련번호의 최대값. 삭제된 품번 보관(SYS_RESERVED_KEY)은 삭제 API 때 더함 (IM-179 A) -->
+    <select id="maxSerial" resultType="java.lang.Integer">
+        SELECT MAX(CAST(SUBSTRING(STYLE_NO, #{len} + 1) AS UNSIGNED)) FROM PRD_STYLE
+         WHERE STYLE_NO LIKE CONCAT(#{prefix}, '%') AND CHAR_LENGTH(STYLE_NO) = #{len} + 3
+           AND SUBSTRING(STYLE_NO, #{len} + 1) REGEXP '^[0-9]{3}$'
+    </select>
+
+    <insert id="insertStyle" useGeneratedKeys="true" keyProperty="styleId">
+        INSERT INTO PRD_STYLE (STYLE_NO, STYLE_NM, BRAND_ID, SEASON_ID, CATEGORY_ID, TARGET_GENDER_CD, STYLE_OPERATION_TYPE_CD, STYLE_COMPOSITION_TYPE_CD,
+                               PIECE_QTY, TAXATION_TYPE_CD, SALE_START_AT, SALE_END_AT, DISPLAY_START_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN,
+                               APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleNo}, #{styleNm}, #{brandId}, #{seasonId}, #{categoryId}, #{targetGenderCd}, #{styleOperationTypeCd}, #{styleCompositionTypeCd},
+                #{pieceQty}, #{taxationTypeCd}, #{saleStartAt}, #{saleEndAt}, #{displayStartAt}, #{pcExposureYn}, #{mobileWebExposureYn},
+                #{appExposureYn}, #{responsibleMdAdminId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertContent">
+        INSERT INTO PRD_STYLE_CONTENT (STYLE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertSaleDetail">
+        INSERT INTO PRD_STYLE_SALE_DETAIL (STYLE_ID, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{boxSizeCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- ============================================================ 조회 -->
+    <select id="listStyles" resultType="map">
+        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, s.SEASON_ID, s.CATEGORY_ID, s.STYLE_STAGE_CD, s.REGISTRATION_STATUS_CD,
+               s.SALE_STATUS_CD, s.FIRST_REGISTRATION_APPROVED_AT, s.FIRST_DISPLAYED_AT, s.RESPONSIBLE_MD_ADMIN_ID, s.ROW_VERSION_NO, s.CREATED_AT
+          FROM PRD_STYLE s
+        <where>
+            <if test="brandId != null">AND s.BRAND_ID = #{brandId}</if>
+            <if test="seasonId != null">AND s.SEASON_ID = #{seasonId}</if>
+            <if test="stage != null">AND s.STYLE_STAGE_CD = #{stage}</if>
+            <if test="status != null">AND s.REGISTRATION_STATUS_CD = #{status}</if>
+            <if test="keyword != null">AND (s.STYLE_NO LIKE CONCAT(#{keyword}, '%') OR s.STYLE_NM LIKE CONCAT('%', #{keyword}, '%'))</if>
+        </where>
+         ORDER BY s.STYLE_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="findStyle" resultType="map">
+        SELECT STYLE_ID, STYLE_NO, STYLE_NM, BRAND_ID, SEASON_ID, CATEGORY_ID, TARGET_GENDER_CD, STYLE_OPERATION_TYPE_CD, STYLE_COMPOSITION_TYPE_CD,
+               PIECE_QTY, STYLE_STAGE_CD, REGISTRATION_STATUS_CD, SALE_STATUS_CD, FIRST_REGISTRATION_APPROVED_AT, FIRST_SALE_STARTED_AT,
+               LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_APPLY_END_AT, TAXATION_TYPE_CD, SALE_START_AT, SALE_END_AT, DISPLAY_START_AT,
+               FIRST_DISPLAYED_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_ID, ROW_VERSION_NO
+          FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <select id="findContent" resultType="map">
+        SELECT * FROM PRD_STYLE_CONTENT WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <select id="findSaleDetail" resultType="map">
+        SELECT STYLE_ID, PURCHASE_TARGET_CD, MIN_PURCHASE_GRADE_CD, PER_ORDER_LIMIT_QTY, DAILY_LIMIT_QTY, PER_MEMBER_TOTAL_LIMIT_QTY,
+               COUPON_EXCLUDED_YN, POINT_USE_EXCLUDED_YN, POINT_EARN_EXCLUDED_YN, EMPLOYEE_DISCOUNT_EXCLUDED_YN, GRADE_DISCOUNT_EXCLUDED_YN,
+               WITHDRAWAL_RESTRICTION_CD, WITHDRAWAL_RESTRICTION_NOTICE_CN, DELIVERY_TYPE_CD, BUNDLE_DELIVERY_YN, BOX_SIZE_CD, ROW_VERSION_NO
+          FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <select id="findColors" resultType="map">
+        SELECT c.STYLE_COLOR_ID, c.COLOR_ID, m.COLOR_CD, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD, c.FIRST_APPROVED_AT, c.SALE_START_AT, c.SALE_END_AT,
+               c.DISPLAY_YN, c.DISPLAY_START_AT, c.DISPLAY_END_AT, c.FIRST_DISPLAYED_AT, c.SORT_SN, c.COLOR_SWATCH_HEX_VAL, c.PREORDER_YN,
+               c.PREORDER_START_AT, c.PREORDER_END_AT, c.SHIPMENT_EXPECTED_DT, c.SHIPMENT_EXPECTED_END_DT, c.FITTING_MODEL_HEIGHT_CM_VAL,
+               c.FITTING_MODEL_WEIGHT_KG_VAL, c.FITTING_SIZE_CD, c.CURRENT_SALE_PRICE_AMT, c.ROW_VERSION_NO
+          FROM PRD_STYLE_COLOR c JOIN PRD_COLOR m ON m.COLOR_ID = c.COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY c.SORT_SN, c.STYLE_COLOR_ID
+    </select>
+
+    <select id="findSkus" resultType="map">
+        SELECT k.SKU_ID, k.STYLE_COLOR_ID, k.SIZE_CD, k.SKU_NO, k.BARCODE_NO, k.SALE_STATUS_CD, k.SALE_START_AT, k.SALE_END_AT, k.DISPLAY_YN,
+               k.SORT_SN, k.SHIPMENT_EXPECTED_DT, k.SHIPMENT_EXPECTED_END_DT, k.EXTRA_PRICE_AMT, k.PER_ORDER_LIMIT_QTY, k.SIZE_NOTICE_CN,
+               k.SIZE_MEASUREMENT_OVERRIDE_JSON, k.BOX_SIZE_CD, k.ADVERTISING_FEED_ITEM_NO, k.ROW_VERSION_NO
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY k.STYLE_COLOR_ID, k.SORT_SN, k.SKU_ID
+    </select>
+
+    <select id="findHistory" resultType="map">
+        SELECT h.STATUS_HIST_ID, h.TARGET_TABLE_NM, h.TARGET_ID, h.STATUS_COLUMN_NM, h.BEFORE_STATUS_CD, h.AFTER_STATUS_CD, h.CHANGE_REASON_DESC,
+               h.CHANGED_AT, h.CREATED_BY_TYPE_CD, h.CREATED_BY
+          FROM SYS_STATUS_HIST h
+         WHERE (h.TARGET_TABLE_NM = 'PRD_STYLE' AND h.TARGET_ID = #{styleId})
+            OR (h.TARGET_TABLE_NM = 'PRD_STYLE_COLOR' AND h.TARGET_ID IN (SELECT STYLE_COLOR_ID FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId}))
+         ORDER BY h.CHANGED_AT, h.STATUS_HIST_ID
+    </select>
+
+    <select id="findBrandOfStyle" resultType="long">
+        SELECT BRAND_ID FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <select id="findStyleOfColor" resultType="long">
+        SELECT STYLE_ID FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = #{styleColorId}
+    </select>
+
+    <select id="findStyleOfSku" resultType="long">
+        SELECT c.STYLE_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE k.SKU_ID = #{skuId}
+    </select>
+
+    <select id="findState" resultType="com.shop.product.domain.StyleAdminRows$State">
+        SELECT s.STYLE_ID, s.STYLE_NO, s.BRAND_ID, s.CATEGORY_ID, s.STYLE_STAGE_CD, s.REGISTRATION_STATUS_CD, s.SALE_STATUS_CD,
+               s.STYLE_COMPOSITION_TYPE_CD, s.FIRST_REGISTRATION_APPROVED_AT, s.SALE_START_AT, s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT,
+               s.LOWEST_SALE_PRICE_AMT, s.ROW_VERSION_NO,
+               t.MANUFACTURER_NM, t.IMPORTER_NM, t.MANUFACTURING_COUNTRY_JSON, t.ITEM_NOTICE_JSON, t.DETAIL_ATTRIBUTE_JSON, t.SIZE_MEASUREMENT_JSON,
+               cat.REQUIRED_DETAIL_ATTRIBUTE_JSON, cat.PARENT_CATEGORY_PATH_KEY_VAL, cat.SIZE_SYSTEM_CD
+          FROM PRD_STYLE s
+          JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID
+          JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+         WHERE s.STYLE_ID = #{styleId}
+    </select>
+
+    <!-- SKU가 없는 단계의 잠금도 SKU → 스타일 순서를 지키려고 DisplayPublisher.lock을 쓰고, 이것은 컬러·SKU를 건드리지 않는 스타일 수정용 -->
+    <select id="lockStyleOnly" resultType="long">
+        SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_ID = #{styleId} FOR UPDATE
+    </select>
+
+    <select id="findColorStates" resultType="map">
+        SELECT c.STYLE_COLOR_ID, c.FIRST_APPROVED_AT, c.CREATED_BY_TYPE_CD, c.CREATED_BY,
+               (SELECT COUNT(*) FROM PRD_SKU k WHERE k.STYLE_COLOR_ID = c.STYLE_COLOR_ID) AS SKU_CNT
+          FROM PRD_STYLE_COLOR c WHERE c.STYLE_ID = #{styleId} ORDER BY c.STYLE_COLOR_ID
+    </select>
+
+    <select id="findSkuStates" resultType="map">
+        SELECT k.SKU_ID, k.STYLE_COLOR_ID, k.SIZE_CD, k.SIZE_MEASUREMENT_OVERRIDE_JSON
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} ORDER BY k.SKU_ID
+    </select>
+
+    <select id="findColorRow" resultType="map">
+        SELECT c.*, m.COLOR_CD FROM PRD_STYLE_COLOR c JOIN PRD_COLOR m ON m.COLOR_ID = c.COLOR_ID WHERE c.STYLE_COLOR_ID = #{styleColorId}
+    </select>
+
+    <select id="findSkuRow" resultType="map">
+        SELECT * FROM PRD_SKU WHERE SKU_ID = #{skuId}
+    </select>
+
+    <select id="findColorMaster" resultType="map">
+        SELECT COLOR_ID, COLOR_CD, USE_YN, FIRST_USED_AT FROM PRD_COLOR WHERE COLOR_ID = #{colorId} AND DELETED_AT IS NULL
+    </select>
+
+    <!-- ============================================================ 수정 (화면 컬럼만 행 버전을 올림, PC-30 A·PC-132 B·PC-146 B) -->
+    <update id="updateStyleBasic">
+        UPDATE PRD_STYLE
+           SET STYLE_NM = #{styleNm}, CATEGORY_ID = #{categoryId}, TARGET_GENDER_CD = #{targetGenderCd}, STYLE_OPERATION_TYPE_CD = #{styleOperationTypeCd},
+               STYLE_COMPOSITION_TYPE_CD = #{styleCompositionTypeCd}, PIECE_QTY = #{pieceQty}, TAXATION_TYPE_CD = #{taxationTypeCd},
+               RESPONSIBLE_MD_ADMIN_ID = #{responsibleMdAdminId}, SALE_START_AT = #{saleStartAt}, SALE_END_AT = #{saleEndAt},
+               DISPLAY_START_AT = #{displayStartAt}, PC_EXPOSURE_YN = #{pcExposureYn}, MOBILE_WEB_EXPOSURE_YN = #{mobileWebExposureYn},
+               APP_EXPOSURE_YN = #{appExposureYn}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateContent">
+        UPDATE PRD_STYLE_CONTENT
+           SET MANUFACTURER_NM = #{manufacturerNm}, IMPORTER_NM = #{importerNm}, MANUFACTURING_COUNTRY_JSON = #{manufacturingCountryJson},
+               EARLIEST_STOCK_MANUFACTURED_YM = #{earliestStockManufacturedYm}, ITEM_NOTICE_JSON = #{itemNoticeJson}, CARE_SYMBOL_JSON = #{careSymbolJson},
+               SIZE_MEASUREMENT_JSON = #{sizeMeasurementJson}, CERTIFICATION_TYPE_CD = #{certificationTypeCd}, CERTIFICATION_NO = #{certificationNo},
+               CERTIFICATION_VALID_END_DT = #{certificationValidEndDt}, FIT_CD = #{fitCd}, STYLE_MOOD_CD = #{styleMoodCd},
+               SECONDARY_STYLE_MOOD_CD = #{secondaryStyleMoodCd}, THICKNESS_CD = #{thicknessCd}, STRETCH_CD = #{stretchCd}, SHEERNESS_CD = #{sheernessCd},
+               LINING_CD = #{liningCd}, SPRING_FALL_WEARING_YN = #{springFallWearingYn}, SUMMER_WEARING_YN = #{summerWearingYn},
+               WINTER_WEARING_YN = #{winterWearingYn}, DETAIL_ATTRIBUTE_JSON = #{detailAttributeJson}, SUMMARY_DESC = #{summaryDesc},
+               DESIGNER_NOTE_CN = #{designerNoteCn}, STYLING_TIP_CN = #{stylingTipCn}, TAG_JSON = #{tagJson}, META_TITLE_NM = #{metaTitleNm},
+               META_DESC = #{metaDesc}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateSaleDetail">
+        UPDATE PRD_STYLE_SALE_DETAIL
+           SET PURCHASE_TARGET_CD = #{purchaseTargetCd}, MIN_PURCHASE_GRADE_CD = #{minPurchaseGradeCd}, PER_ORDER_LIMIT_QTY = #{perOrderLimitQty},
+               DAILY_LIMIT_QTY = #{dailyLimitQty}, PER_MEMBER_TOTAL_LIMIT_QTY = #{perMemberTotalLimitQty}, COUPON_EXCLUDED_YN = #{couponExcludedYn},
+               POINT_USE_EXCLUDED_YN = #{pointUseExcludedYn}, POINT_EARN_EXCLUDED_YN = #{pointEarnExcludedYn},
+               EMPLOYEE_DISCOUNT_EXCLUDED_YN = #{employeeDiscountExcludedYn}, GRADE_DISCOUNT_EXCLUDED_YN = #{gradeDiscountExcludedYn},
+               WITHDRAWAL_RESTRICTION_CD = #{withdrawalRestrictionCd}, WITHDRAWAL_RESTRICTION_NOTICE_CN = #{withdrawalRestrictionNoticeCn},
+               DELIVERY_TYPE_CD = #{deliveryTypeCd}, BUNDLE_DELIVERY_YN = #{bundleDeliveryYn}, BOX_SIZE_CD = #{boxSizeCd},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateStage">
+        UPDATE PRD_STYLE SET STYLE_STAGE_CD = #{toCd}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND STYLE_STAGE_CD = #{fromCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <!-- 검수 요청(행 버전 조건)·반려(상태 조건만) -->
+    <update id="updateRegistration">
+        UPDATE PRD_STYLE SET REGISTRATION_STATUS_CD = #{toCd}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND REGISTRATION_STATUS_CD = #{fromCd}
+        <if test="rowVersionNo != null">AND ROW_VERSION_NO = #{rowVersionNo}</if>
+    </update>
+
+    <update id="approveStyle">
+        UPDATE PRD_STYLE SET REGISTRATION_STATUS_CD = 'APPROVED', FIRST_REGISTRATION_APPROVED_AT = COALESCE(FIRST_REGISTRATION_APPROVED_AT, #{at}),
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND REGISTRATION_STATUS_CD = 'INSPECTION_REQUESTED'
+    </update>
+
+    <!-- 스타일 최초 승인 때 그때 있는 컬러를 같은 시각으로 승인 (PC-135 A, IM-184 A). 배치성 칸이라 행 버전은 그대로 -->
+    <update id="approveColorsOfStyle">
+        UPDATE PRD_STYLE_COLOR SET FIRST_APPROVED_AT = #{at}, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND FIRST_APPROVED_AT IS NULL
+    </update>
+
+    <insert id="insertColor" useGeneratedKeys="true" keyProperty="styleColorId">
+        INSERT INTO PRD_STYLE_COLOR (STYLE_ID, COLOR_ID, COLOR_DISPLAY_NM, SALE_STATUS_CHANGED_AT, SALE_START_AT, SALE_END_AT, DISPLAY_YN,
+                                     DISPLAY_START_AT, DISPLAY_END_AT, SORT_SN, COLOR_SWATCH_HEX_VAL, PREORDER_YN, PREORDER_START_AT, PREORDER_END_AT,
+                                     SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, FITTING_MODEL_HEIGHT_CM_VAL, FITTING_MODEL_WEIGHT_KG_VAL,
+                                     FITTING_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{colorId}, #{colorDisplayNm}, #{saleStatusChangedAt}, #{saleStartAt}, #{saleEndAt}, #{displayYn},
+                #{displayStartAt}, #{displayEndAt}, #{sortSn}, #{colorSwatchHexVal}, #{preorderYn}, #{preorderStartAt}, #{preorderEndAt},
+                #{shipmentExpectedDt}, #{shipmentExpectedEndDt}, #{fittingModelHeightCmVal}, #{fittingModelWeightKgVal},
+                #{fittingSizeCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 첫 사용 일시는 한 번만 (PC-263 A) -->
+    <update id="markColorFirstUsed">
+        UPDATE PRD_COLOR SET FIRST_USED_AT = #{at}, <include refid="setUpdatedA"/> WHERE COLOR_ID = #{colorId} AND FIRST_USED_AT IS NULL
+    </update>
+
+    <!-- 노출 여부는 ProductDisplayService가 바꾼다 (공개 코어) -->
+    <update id="updateColor">
+        UPDATE PRD_STYLE_COLOR
+           SET COLOR_DISPLAY_NM = #{colorDisplayNm}, SALE_START_AT = #{saleStartAt}, SALE_END_AT = #{saleEndAt}, DISPLAY_START_AT = #{displayStartAt},
+               DISPLAY_END_AT = #{displayEndAt}, SORT_SN = #{sortSn}, COLOR_SWATCH_HEX_VAL = #{colorSwatchHexVal}, PREORDER_YN = #{preorderYn},
+               PREORDER_START_AT = #{preorderStartAt}, PREORDER_END_AT = #{preorderEndAt}, SHIPMENT_EXPECTED_DT = #{shipmentExpectedDt},
+               SHIPMENT_EXPECTED_END_DT = #{shipmentExpectedEndDt}, FITTING_MODEL_HEIGHT_CM_VAL = #{fittingModelHeightCmVal},
+               FITTING_MODEL_WEIGHT_KG_VAL = #{fittingModelWeightKgVal}, FITTING_SIZE_CD = #{fittingSizeCd},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateColorOperational">
+        UPDATE PRD_STYLE_COLOR SET SORT_SN = #{sortSn}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="approveColor">
+        UPDATE PRD_STYLE_COLOR SET FIRST_APPROVED_AT = #{at}, <include refid="setUpdatedA"/>
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND FIRST_APPROVED_AT IS NULL
+    </update>
+
+    <insert id="insertSku" useGeneratedKeys="true" keyProperty="skuId">
+        INSERT INTO PRD_SKU (STYLE_COLOR_ID, SIZE_CD, SKU_NO, BARCODE_NO, BARCODE_ASSIGNED_AT, SALE_STATUS_CHANGED_AT, SALE_START_AT, SALE_END_AT,
+                             DISPLAY_YN, SORT_SN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, PER_ORDER_LIMIT_QTY, SIZE_NOTICE_CN,
+                             SIZE_MEASUREMENT_OVERRIDE_JSON, BOX_SIZE_CD, ADVERTISING_FEED_ITEM_NO, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleColorId}, #{sizeCd}, #{skuNo}, #{barcodeNo}, #{barcodeAssignedAt}, #{saleStatusChangedAt}, #{saleStartAt}, #{saleEndAt},
+                #{displayYn}, #{sortSn}, #{shipmentExpectedDt}, #{shipmentExpectedEndDt}, #{perOrderLimitQty}, #{sizeNoticeCn},
+                #{sizeMeasurementOverrideJson}, #{boxSizeCd}, #{advertisingFeedItemNo}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateSku">
+        UPDATE PRD_SKU
+           SET BARCODE_NO = #{barcodeNo}, BARCODE_ASSIGNED_AT = #{barcodeAssignedAt}, SALE_START_AT = #{saleStartAt}, SALE_END_AT = #{saleEndAt},
+               SORT_SN = #{sortSn}, SHIPMENT_EXPECTED_DT = #{shipmentExpectedDt}, SHIPMENT_EXPECTED_END_DT = #{shipmentExpectedEndDt},
+               PER_ORDER_LIMIT_QTY = #{perOrderLimitQty}, SIZE_NOTICE_CN = #{sizeNoticeCn}, SIZE_MEASUREMENT_OVERRIDE_JSON = #{sizeMeasurementOverrideJson},
+               BOX_SIZE_CD = #{boxSizeCd}, ADVERTISING_FEED_ITEM_NO = #{advertisingFeedItemNo},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{skuId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <update id="updateSkuOperational">
+        UPDATE PRD_SKU SET SORT_SN = #{sortSn}, BARCODE_NO = #{barcodeNo}, BARCODE_ASSIGNED_AT = #{barcodeAssignedAt},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{skuId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+</mapper>

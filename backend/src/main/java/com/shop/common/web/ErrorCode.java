@@ -104,7 +104,17 @@ public enum ErrorCode {
     PRICE_APPROVAL_BASIS_CHANGED(HttpStatus.CONFLICT),     // 승인 때 할인율이 커지거나 한도 초과가 새로 생김 (PC-275 A, PC-282 A, IM-155 A)
     PRICE_SELF_APPROVAL(HttpStatus.FORBIDDEN),             // 요청자가 자기 요청을 결재 (PC-48 재확인 A)
     PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT),      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐 (PC-287 A)
-    PRICE_EXTENSION_TARGET_CHANGED(HttpStatus.CONFLICT);   // 스타일 전체 특가 연장 승인 때 특가·기존 복귀 행이 바뀜 (PC-277 A, PC-283 A, IM-158 A)
+    PRICE_EXTENSION_TARGET_CHANGED(HttpStatus.CONFLICT),   // 스타일 전체 특가 연장 승인 때 특가·기존 복귀 행이 바뀜 (PC-277 A, PC-283 A, IM-158 A)
+    STYLE_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 관리자 스타일·컬러·SKU가 없음 (IM-187 A)
+    STYLE_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 입력 값이 규칙에 맞지 않음 (사용 중지 브랜드·시즌·분류·컬러, 사이즈 체계, 바코드 등)
+    STYLE_NO_ISSUE_CLOSED(HttpStatus.CONFLICT),            // 시즌 신규 품번 발급 마감이 지남 (PC-239 A, IM-181 A)
+    STYLE_NO_EXHAUSTED(HttpStatus.CONFLICT),               // 같은 접두어 일련번호 999를 넘음 (IM-181 A)
+    STYLE_NOT_EDITABLE(HttpStatus.CONFLICT),               // 검수 중·승인 뒤라 이 항목을 고칠 수 없음 (판매 중 수정 검수는 뒤로, IM-177 A)
+    STYLE_STATE_CONFLICT(HttpStatus.CONFLICT),             // 단계·검수 상태가 이 처리를 허용하지 않음
+    STYLE_INSPECTION_INCOMPLETE(HttpStatus.BAD_REQUEST),   // 검수 요청 때 필수 항목이 빠짐 (IM-182 A, 속성 missing)
+    STYLE_APPROVAL_BLOCKED(HttpStatus.CONFLICT),           // 승인 때 다시 본 필수 조건이 맞지 않음 (IM-183 A, 속성 missing)
+    STYLE_PRICE_NOT_READY(HttpStatus.CONFLICT),            // 승인 전에 최초 가격이 반영돼 있지 않음 (PC-75 A, IM-183 A)
+    STYLE_SELF_APPROVAL(HttpStatus.CONFLICT);              // 검수 요청자(컬러는 추가한 관리자)가 직접 승인 (IM-183 A, IM-184 A)
 
     private final HttpStatus status;
 

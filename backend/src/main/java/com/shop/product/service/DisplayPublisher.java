@@ -1,5 +1,7 @@
 package com.shop.product.service;
 
+import com.shop.common.history.StatusHistRow;
+import com.shop.common.history.StatusHistory;
 import com.shop.product.ProductProperties;
 import com.shop.product.domain.DisplayAudit;
 import com.shop.product.domain.DisplayHistInsert;
@@ -23,11 +25,13 @@ public class DisplayPublisher {
     private final ProductDisplayMapper mapper;
     private final ProductProperties props;
     private final Clock clock;
+    private final StatusHistory history;
 
-    public DisplayPublisher(ProductDisplayMapper mapper, ProductProperties props, Clock clock) {
+    public DisplayPublisher(ProductDisplayMapper mapper, ProductProperties props, Clock clock, StatusHistory history) {
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;
+        this.history = history;
     }
 
     /** 잠근 스타일과 그 컬러·SKU. at = 잠금·검증 뒤 한 번 읽은 게시 시각 */
@@ -125,8 +129,14 @@ public class DisplayPublisher {
             h.contentHash = e.hash();
             h.mediaEvidenceJson = e.mediaEvidenceJson();
             h.displayStartAt = l.at;
-            // 작성 관리자는 담당 MD, 출고 예정일은 자동 반영이라 NULL. 승인 관리자·상태 이력은 검수 API를 만들 때 (IM-174 A)
-            h.contentAuthorAdminId = "SHIPMENT_SCHEDULE".equals(e.typeCd()) ? null : l.style.responsibleMdAdminId;
+            // 작성 관리자는 담당 MD, 출고 예정일은 자동 반영이라 NULL (IM-174 A). 승인 근거는 컬러 행이면 컬러 승인, 없으면 스타일 승인 이력 (IM-178 A)
+            boolean auto = "SHIPMENT_SCHEDULE".equals(e.typeCd());
+            h.contentAuthorAdminId = auto ? null : l.style.responsibleMdAdminId;
+            StatusHistRow ap = auto ? null : approval(l.style.styleId, e.styleColorId());
+            if (ap != null) {
+                h.approvalStatusHistId = ap.statusHistId;
+                h.approvedByAdminId = "ADMIN".equals(String.valueOf(ap.getCreatedByTypeCd())) ? Long.valueOf(ap.getCreatedBy()) : null;
+            }
             if ("ITEM_NOTICE".equals(e.typeCd())) {
                 h.itemNoticeGroupCd = e.noticeGroupCd();
                 h.noticeRegulationRevisionDt = props.noticeRegulationRevisionDt();
@@ -135,5 +145,14 @@ public class DisplayPublisher {
             mapper.insertHist(h);
         }
         return entries.size();
+    }
+
+    /** 표시 버전의 근거 검수 승인 이력: 컬러는 그 컬러의 승인(나중 컬러, IM-184 A), 없으면 스타일의 마지막 승인 */
+    private StatusHistRow approval(long styleId, Long styleColorId) {
+        if (styleColorId != null) {
+            StatusHistRow c = history.last("PRD_STYLE_COLOR", styleColorId, "FIRST_APPROVED_AT", "APPROVED");
+            if (c != null) return c;
+        }
+        return history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "APPROVED");
     }
 }

@@ -1,0 +1,250 @@
+package com.shop.admin.api;
+
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.admin.web.AdminPermission;
+import com.shop.admin.web.AdminPrincipal;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.product.service.StyleAdminService;
+import com.shop.product.service.StyleAdminService.Basic;
+import com.shop.product.service.StyleAdminService.ColorInput;
+import com.shop.product.service.StyleAdminService.ContentInput;
+import com.shop.product.service.StyleAdminService.Created;
+import com.shop.product.service.StyleAdminService.Decided;
+import com.shop.product.service.StyleAdminService.SaleDetailInput;
+import com.shop.product.service.StyleAdminService.Saved;
+import com.shop.product.service.StyleAdminService.SkuInput;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 관리자 스타일 등록·검수 API (구현 IM-177 A~IM-188 A, 16개). 조회는 (PRD_STYLE, READ), 생성·수정·단계·검수 요청·컬러·SKU·노출 전환은
+ * (PRD_STYLE, WRITE), 승인·반려는 (PRD_STYLE, APPROVE) 권한이고(IM-180 A), 대상 스타일 브랜드가 담당 범위 안이어야 한다(가격 API와 같음).
+ * 담당 MD는 그 브랜드를 담당하는 관리자만 지정할 수 있다 (상품 결정 41 C). 노출 전환은 컬러·SKU 수정 본문의 displayYn (IM-187 A).
+ */
+@RestController
+@RequestMapping("/api/admin")
+public class AdminStyleController {
+
+    private final StyleAdminService styles;
+    private final AdminAuthorization authz;
+
+    public AdminStyleController(StyleAdminService styles, AdminAuthorization authz) {
+        this.styles = styles;
+        this.authz = authz;
+    }
+
+    public record BasicRequest(Long rowVersionNo, @NotBlank String styleNm, @NotNull Long categoryId, @NotBlank String targetGenderCd,
+                               String styleOperationTypeCd, String styleCompositionTypeCd, Integer pieceQty, String taxationTypeCd,
+                               Long responsibleMdAdminId, LocalDateTime saleStartAt, LocalDateTime saleEndAt, LocalDateTime displayStartAt,
+                               String pcExposureYn, String mobileWebExposureYn, String appExposureYn) {
+        Basic basic() {
+            return new Basic(styleNm, categoryId, targetGenderCd, styleOperationTypeCd, styleCompositionTypeCd, pieceQty, taxationTypeCd,
+                    responsibleMdAdminId, saleStartAt, saleEndAt, displayStartAt, pcExposureYn, mobileWebExposureYn, appExposureYn);
+        }
+    }
+
+    public record CreateRequest(@NotNull Long brandId, @NotNull Long seasonId, @NotNull @Valid BasicRequest basic) {}
+
+    public record ContentRequest(@NotNull Long rowVersionNo, String manufacturerNm, String importerNm, JsonNode manufacturingCountry,
+                                 String earliestStockManufacturedYm, JsonNode itemNotice, JsonNode careSymbol, JsonNode sizeMeasurement,
+                                 String certificationTypeCd, String certificationNo, LocalDate certificationValidEndDt, String fitCd, String styleMoodCd,
+                                 String secondaryStyleMoodCd, String thicknessCd, String stretchCd, String sheernessCd, String liningCd,
+                                 String springFallWearingYn, String summerWearingYn, String winterWearingYn, JsonNode detailAttribute,
+                                 String summaryDesc, String designerNoteCn, String stylingTipCn, JsonNode tags, String metaTitleNm, String metaDesc) {}
+
+    public record SaleDetailRequest(@NotNull Long rowVersionNo, String purchaseTargetCd, String minPurchaseGradeCd, Integer perOrderLimitQty,
+                                    Integer dailyLimitQty, Integer perMemberTotalLimitQty, String couponExcludedYn, String pointUseExcludedYn,
+                                    String pointEarnExcludedYn, String employeeDiscountExcludedYn, String gradeDiscountExcludedYn,
+                                    String withdrawalRestrictionCd, String withdrawalRestrictionNoticeCn, String deliveryTypeCd,
+                                    String bundleDeliveryYn, String boxSizeCd) {}
+
+    public record StageRequest(@NotNull Long rowVersionNo, @NotBlank String styleStageCd) {}
+
+    public record VersionRequest(@NotNull Long rowVersionNo) {}
+
+    public record CommentRequest(String comment) {}
+
+    public record ReasonRequest(@NotBlank String reason) {}
+
+    public record ColorRequest(Long colorId, Long rowVersionNo, String colorDisplayNm, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
+                               LocalDateTime saleEndAt, LocalDateTime displayStartAt, LocalDateTime displayEndAt, String colorSwatchHexVal,
+                               String preorderYn, LocalDateTime preorderStartAt, LocalDateTime preorderEndAt, LocalDate shipmentExpectedDt,
+                               LocalDate shipmentExpectedEndDt, Integer fittingModelHeightCmVal, Integer fittingModelWeightKgVal, String fittingSizeCd) {
+        ColorInput input() {
+            return new ColorInput(colorId, rowVersionNo, colorDisplayNm, displayYn, sortSn, saleStartAt, saleEndAt, displayStartAt, displayEndAt,
+                    colorSwatchHexVal, preorderYn, preorderStartAt, preorderEndAt, shipmentExpectedDt, shipmentExpectedEndDt,
+                    fittingModelHeightCmVal, fittingModelWeightKgVal, fittingSizeCd);
+        }
+    }
+
+    public record SkuRequest(String sizeCd, Long rowVersionNo, String barcodeNo, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
+                             LocalDateTime saleEndAt, LocalDate shipmentExpectedDt, LocalDate shipmentExpectedEndDt, Integer perOrderLimitQty,
+                             String sizeNoticeCn, JsonNode sizeMeasurementOverride, String boxSizeCd, String advertisingFeedItemNo) {
+        SkuInput input() {
+            return new SkuInput(sizeCd, rowVersionNo, barcodeNo, displayYn, sortSn, saleStartAt, saleEndAt, shipmentExpectedDt, shipmentExpectedEndDt,
+                    perOrderLimitQty, sizeNoticeCn, json(sizeMeasurementOverride), boxSizeCd, advertisingFeedItemNo);
+        }
+    }
+
+    // ---------------------------------------------------------------- 조회
+
+    @GetMapping("/styles")
+    @AdminPermission(menu = "PRD_STYLE", action = "READ")
+    public List<Map<String, Object>> list(@RequestParam(required = false) Long brandId, @RequestParam(required = false) Long seasonId,
+                                          @RequestParam(required = false) String stage, @RequestParam(required = false) String status,
+                                          @RequestParam(required = false) String keyword, @RequestParam(required = false) Integer limit) {
+        return styles.list(brandId, seasonId, stage, status, keyword, limit);
+    }
+
+    @GetMapping("/styles/{styleId}")
+    @AdminPermission(menu = "PRD_STYLE", action = "READ")
+    public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId) {
+        styleScope(p, styleId);
+        return styles.detail(styleId);
+    }
+
+    // ---------------------------------------------------------------- 스타일
+
+    @PostMapping("/styles")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
+        authz.requireBrands(p.adminUserId(), List.of(body.brandId()));
+        requireMd(body.basic().responsibleMdAdminId(), body.brandId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(styles.create(p.adminUserId(), body.brandId(), body.seasonId(), body.basic().basic()));
+    }
+
+    @PutMapping("/styles/{styleId}/basic")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateBasic(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody BasicRequest body) {
+        long brand = styleScope(p, styleId);
+        requireMd(body.responsibleMdAdminId(), brand);
+        if (body.rowVersionNo() == null) throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "행 버전은 필수입니다.");
+        return styles.updateBasic(p.adminUserId(), styleId, body.rowVersionNo(), body.basic());
+    }
+
+    @PutMapping("/styles/{styleId}/content")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateContent(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ContentRequest b) {
+        styleScope(p, styleId);
+        return styles.updateContent(p.adminUserId(), styleId, new ContentInput(b.rowVersionNo(), b.manufacturerNm(), b.importerNm(),
+                json(b.manufacturingCountry()), b.earliestStockManufacturedYm(), json(b.itemNotice()), json(b.careSymbol()), json(b.sizeMeasurement()),
+                b.certificationTypeCd(), b.certificationNo(), b.certificationValidEndDt(), b.fitCd(), b.styleMoodCd(), b.secondaryStyleMoodCd(),
+                b.thicknessCd(), b.stretchCd(), b.sheernessCd(), b.liningCd(), b.springFallWearingYn(), b.summerWearingYn(), b.winterWearingYn(),
+                json(b.detailAttribute()), b.summaryDesc(), b.designerNoteCn(), b.stylingTipCn(), json(b.tags()), b.metaTitleNm(), b.metaDesc()));
+    }
+
+    @PutMapping("/styles/{styleId}/sale-detail")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateSaleDetail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody SaleDetailRequest b) {
+        styleScope(p, styleId);
+        return styles.updateSaleDetail(p.adminUserId(), styleId, new SaleDetailInput(b.rowVersionNo(), b.purchaseTargetCd(), b.minPurchaseGradeCd(),
+                b.perOrderLimitQty(), b.dailyLimitQty(), b.perMemberTotalLimitQty(), b.couponExcludedYn(), b.pointUseExcludedYn(), b.pointEarnExcludedYn(),
+                b.employeeDiscountExcludedYn(), b.gradeDiscountExcludedYn(), b.withdrawalRestrictionCd(), b.withdrawalRestrictionNoticeCn(),
+                b.deliveryTypeCd(), b.bundleDeliveryYn(), b.boxSizeCd()));
+    }
+
+    @PostMapping("/styles/{styleId}/stage")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved stage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody StageRequest body) {
+        styleScope(p, styleId);
+        return styles.changeStage(p.adminUserId(), styleId, body.rowVersionNo(), body.styleStageCd());
+    }
+
+    @PostMapping("/styles/{styleId}/inspection-request")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved requestInspection(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody VersionRequest body) {
+        styleScope(p, styleId);
+        return styles.requestInspection(p.adminUserId(), styleId, body.rowVersionNo());
+    }
+
+    @PostMapping("/styles/{styleId}/approve")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public Decided approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody(required = false) CommentRequest body) {
+        styleScope(p, styleId);
+        return styles.approve(p.adminUserId(), styleId, body == null ? null : body.comment());
+    }
+
+    @PostMapping("/styles/{styleId}/reject")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public Decided reject(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ReasonRequest body) {
+        styleScope(p, styleId);
+        return styles.reject(p.adminUserId(), styleId, body.reason());
+    }
+
+    // ---------------------------------------------------------------- 컬러·SKU
+
+    @PostMapping("/styles/{styleId}/colors")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public ResponseEntity<Saved> addColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody ColorRequest body) {
+        styleScope(p, styleId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(styles.addColor(p.adminUserId(), styleId, body.input()));
+    }
+
+    @PutMapping("/style-colors/{styleColorId}")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @RequestBody ColorRequest body) {
+        scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
+        return styles.updateColor(p.adminUserId(), styleColorId, body.input());
+    }
+
+    @PostMapping("/style-colors/{styleColorId}/approve")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public Decided approveColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @RequestBody(required = false) CommentRequest body) {
+        scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
+        return styles.approveColor(p.adminUserId(), styleColorId, body == null ? null : body.comment());
+    }
+
+    @PostMapping("/style-colors/{styleColorId}/reject")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public Decided rejectColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @Valid @RequestBody ReasonRequest body) {
+        scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
+        return styles.rejectColor(p.adminUserId(), styleColorId, body.reason());
+    }
+
+    @PostMapping("/style-colors/{styleColorId}/skus")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public ResponseEntity<Saved> addSku(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @RequestBody SkuRequest body) {
+        scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(styles.addSku(p.adminUserId(), styleColorId, body.input()));
+    }
+
+    @PutMapping("/skus/{skuId}")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateSku(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId, @RequestBody SkuRequest body) {
+        scope(p, styles.brandOfSku(skuId), "SKU", skuId);
+        return styles.updateSku(p.adminUserId(), skuId, body.input());
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    private long styleScope(AdminPrincipal p, long styleId) {
+        return scope(p, styles.brandOfStyle(styleId), "스타일", styleId);
+    }
+
+    private long scope(AdminPrincipal p, Long brandId, String what, long id) {
+        if (brandId == null) throw new BusinessException(ErrorCode.STYLE_NOT_FOUND, what + "이(가) 없습니다: " + id);
+        authz.requireBrands(p.adminUserId(), List.of(brandId));
+        return brandId;
+    }
+
+    private void requireMd(Long mdAdminId, long brandId) {
+        if (mdAdminId != null && !authz.hasBrand(mdAdminId, brandId))
+            throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "담당 MD는 그 브랜드를 담당하는 관리자여야 합니다: " + mdAdminId);
+    }
+
+    private static String json(JsonNode n) {
+        return n == null || n.isNull() ? null : n.toString();
+    }
+}

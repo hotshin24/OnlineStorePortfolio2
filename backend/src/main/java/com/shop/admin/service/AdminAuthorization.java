@@ -56,4 +56,9 @@ public class AdminAuthorization {
             if (mapper.countBrandScope(adminUserId, b, now) == 0)
                 throw new BusinessException(ErrorCode.ADMIN_SCOPE_DENIED, "담당 브랜드가 아닙니다.");
     }
+
+    /** 관리자가 그 브랜드를 담당하는가 (담당 MD 지정 검사, 상품 결정 41 C, IM-180 A) */
+    public boolean hasBrand(long adminUserId, long brandId) {
+        return mapper.countBrandScope(adminUserId, brandId, LocalDateTime.now(clock)) > 0;
+    }
 }

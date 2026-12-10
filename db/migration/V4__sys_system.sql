@@ -1,5 +1,29 @@
--- V4__sys_system.sql: SYS 1차 테이블 2개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 3개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
+
+CREATE TABLE SYS_STATUS_HIST (
+  STATUS_HIST_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '범용 상태 이력 고유 식별 번호 | Generic Status History Unique Identifier | 상품 표시 내용 이력 PRD_DISPLAY_CONTENT_HIST.APPROVAL_STATUS_HIST_ID가 이 값을 FK로 가리킨다(SY-3 A, 상품 PC-201 A의 값 참조를 FK로 바꾸는 일은 상품을 다시 열 때).',
+  TARGET_TABLE_NM VARCHAR(64) NOT NULL COMMENT '대상 테이블 물리명 | Target Table Physical Name | 상태가 바뀐 행의 테이블. 값은 공통코드 STATUS_HIST_TARGET에 있는 테이블만 쓴다(저장 때 앱 검사 + 매일 검증, CM-12 A). 대상이 늘면 값 행만 더한다 (SY-1 B, SY-4 A).',
+  TARGET_ID BIGINT NOT NULL COMMENT '대상 행 식별 번호 | Target Row Identifier | 대상 테이블의 PK 값(값 참조). 대상 행이 있는지는 저장 때 같은 트랜잭션에서 앱이 확인하고, 매일 검증 배치가 없는 대상을 찾는다 (SY-1 B). 예: PRD_STYLE의 5.',
+  STATUS_COLUMN_NM VARCHAR(64) NOT NULL COMMENT '상태 컬럼 물리명 | Status Column Physical Name | 같은 대상에 상태 컬럼이 여러 개일 때 어느 컬럼인지. 예: 스타일 등록 상태 REGISTRATION_STATUS_CD와 판매 상태 SALE_STATUS_CD (SY-2 A).',
+  BEFORE_STATUS_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이전 상태 코드 | Before Status Code | 바뀌기 전 값. 대상 행의 첫 이력이면 NULL. 값은 그 상태 컬럼의 공통코드 그룹 값이고 DB CHECK는 걸지 않는다(대상마다 그룹이 달라서, 앱 검사 + 매일 검증) (SY-2 A).',
+  AFTER_STATUS_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '다음 상태 코드 | After Status Code | 바뀐 뒤 값. 이전 상태와 같은 그룹 (SY-2 A).',
+  CHANGE_REASON_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '상태 변경 사유 코드 | Status Change Reason Code | 대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 SEASON_END_REASON(상품 PC-241 A), 판매 중지 사유. 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).',
+  CHANGE_REASON_DESC VARCHAR(500) NULL COMMENT '상태 변경 사유 상세 | Status Change Reason Description | 관리자가 적은 문장. 회원 상태 변경에는 개인 사정이 들어갈 수 있어 회원 대상 행은 보관 기간이 지나면 행째 지운다 (SY-3 A).',
+  CHANGED_AT DATETIME(6) NOT NULL COMMENT '업무 발생 일시 | Business Event Occurred At | 상태가 실제로 바뀐 시각. 기록 시각은 CREATED_AT이고, 배치가 늦게 반영하면 둘이 다를 수 있다. 바꾼 사람은 시스템 컬럼 CREATED_BY_TYPE_CD·CREATED_BY(선행 8) (SY-2 A).',
+  SOURCE_REF_VAL VARCHAR(100) NULL COMMENT '변경 출처 참조 값 | Change Source Reference Value | 바꾼 화면 기능 코드나 배치 실행 ID 등 추적용 값. 예: BATCH:812(배치 실행 812), ADMIN_ACTION:5501(관리자 작업 로그 5501) (SY-2 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_STATUS_HIST PRIMARY KEY (STATUS_HIST_ID),
+  CONSTRAINT CK_SYS_STATUS_HIST_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_STATUS_HIST_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT (TARGET_TABLE_NM, TARGET_ID, CHANGED_AT),
+  KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_CHANGED_AT (TARGET_TABLE_NM, CHANGED_AT)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='범용 상태 이력 | Generic Status History | 전용 상태 이력이 없는 테이블의 상태 컬럼이 바뀔 때마다 1행 (선행 6). 주문·주문 상품처럼 대량인 곳은 전용 이력을 쓴다. 대상은 테이블 물리명 + 행 ID로 가리키고 FK는 걸지 않는다(SY-1 B, 선행 6 "대상별 FK 컬럼"의 예외, 선행결정 6번 변경 안내). 대상 테이블 목록은 공통코드 STATUS_HIST_TARGET이다 (SY-4 A). 예: 스타일 5(MS26STS001)의 판매 상태 ON_SALE → SUSPENDED, 사유 품질 문제, 관리자 7번, 12-05 14:00 → (PRD_STYLE, 5, SALE_STATUS_CD) 1행.';
 
 CREATE TABLE SYS_PII_ACCESS_LOG (
   PII_ACCESS_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '개인정보 접속 기록 고유 식별 번호 | Personal Information Access Log Unique Identifier',
