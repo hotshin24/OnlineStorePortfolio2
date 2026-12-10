@@ -1,6 +1,7 @@
 package com.shop.product.mapper;
 
 import com.shop.product.domain.PriceAudit;
+import com.shop.product.domain.PriceEndChangeRow;
 import com.shop.product.domain.PriceHistInsert;
 import com.shop.product.domain.PriceRequestRow;
 import org.apache.ibatis.annotations.Mapper;
@@ -55,4 +56,29 @@ public interface PriceChangeMapper {
                                            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("limit") int limit);
 
     List<Map<String, Object>> findRequestHists(@Param("requestId") long requestId);
+
+    // ---------------------------------------------------------------- 종료 변경 (IM-158 A~IM-164 A)
+
+    int insertEndChange(PriceEndChangeRow row);
+
+    List<PriceEndChangeRow> lockPendingEndChanges(@Param("requestId") long requestId);
+
+    PriceEndChangeRow findEndChange(@Param("id") long id);
+
+    Long findEndChangeStyleId(@Param("id") long id);
+
+    int markEndChangeApplied(@Param("id") long id, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
+
+    int markEndChangeNotApplied(@Param("id") long id, @Param("reason") String reason, @Param("cn") String cn, @Param("observedEnd") LocalDateTime observedEnd,
+                                @Param("observedReq") Long observedReq, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
+
+    int withdrawEndChangeRow(@Param("id") long id, @Param("adminId") long adminId, @Param("reason") String reason, @Param("cn") String cn,
+                             @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
+
+    int changeHistEnd(@Param("id") long id, @Param("newEnd") LocalDateTime newEnd, @Param("requestId") long requestId,
+                      @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
+
+    int countWaitingHists(@Param("requestId") long requestId);
+
+    List<Map<String, Object>> findRequestEndChanges(@Param("requestId") long requestId);
 }

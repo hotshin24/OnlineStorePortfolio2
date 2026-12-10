@@ -21,4 +21,7 @@ public class PriceHistInsert extends Audited {
     public String priceChangeReasonCd;
     public int markdownRoundSn;
     public Long previousPriceHistId;
+    /** 스타일 전체 특가 연장 복귀 행: 연장 대상 특가와 대체할 기존 복귀 행 (PC-281 A) */
+    public Long extendedSalePriceHistId;
+    public Long replacedRestorePriceHistId;
 }

@@ -111,8 +111,8 @@ final class PriceTimeline {
         return bad;
     }
 
-    /** 할인율 근거 한 쌍: 판매가 행과 그때의 정가 (정가 행이 없으면 스타일 캐시 정가, 행 ID NULL) */
-    record Pair(PriceRow sale, PriceRow list, BigDecimal listAmt) {
+    /** 할인율 근거 한 쌍: 판매가 행과 그때의 정가 (정가 행이 없으면 스타일 캐시 정가, 행 ID NULL), at = 그 판정 시각 */
+    record Pair(PriceRow sale, PriceRow list, BigDecimal listAmt, LocalDateTime at) {
         /** this가 o보다 할인율이 크면 true (나눗셈 없이: s1 × l2 < s2 × l1) */
         boolean deeper(Pair o) {
             return sale.salePriceAmt.multiply(o.listAmt).compareTo(o.sale.salePriceAmt.multiply(listAmt)) < 0;
@@ -143,8 +143,27 @@ final class PriceTimeline {
     private Pair better(Pair best, PriceRow sale, LocalDateTime t) {
         BigDecimal l = listAmt(t);
         if (l == null) return best;
-        Pair p = new Pair(sale, list(t), l);
+        Pair p = new Pair(sale, list(t), l, t);
         return best == null || p.deeper(best) ? p : best;
+    }
+
+    /**
+     * 연장 구간 [from, to) 동안 이 판매가 행의 가장 큰 할인율 쌍 (종료 변경 연장 행·스타일 전체 특가 연장, PC-189 A, PC-281 A).
+     * 판매가 행의 지금 종료와 상관없이 구간의 판정 시각마다 그때 정가와 짝짓는다. 정가가 없으면 NULL
+     */
+    Pair pairOver(PriceRow sale, LocalDateTime from, LocalDateTime to) {
+        Pair best = null;
+        for (LocalDateTime t : points(from, to)) best = better(best, sale, t);
+        return best;
+    }
+
+    /** 연장 구간 [from, to) 중 판매가가 그때 정가보다 높아지는 시각이 있으면 true (PC-5 A) */
+    boolean saleAboveListOver(PriceRow sale, LocalDateTime from, LocalDateTime to) {
+        for (LocalDateTime t : points(from, to)) {
+            BigDecimal l = listAmt(t);
+            if (l != null && sale.salePriceAmt.compareTo(l) > 0) return true;
+        }
+        return false;
     }
 
     /** 스타일 전체 판매가에서 t에 보일 행 (복귀 대상 찾기, 제외할 행 빼고) */

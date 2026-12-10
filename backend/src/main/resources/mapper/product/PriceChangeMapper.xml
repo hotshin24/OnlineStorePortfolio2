@@ -22,10 +22,10 @@
     <insert id="insertHist" useGeneratedKeys="true" keyProperty="priceHistId">
         INSERT INTO PRD_PRICE_HIST (PRICE_CHANGE_REQUEST_ID, STYLE_ID, STYLE_COLOR_ID, SKU_ID, PRICE_ROW_TYPE_CD, LIST_PRICE_AMT, SALE_PRICE_AMT,
                                     EXTRA_PRICE_AMT, APPLY_START_AT, APPLY_END_AT, PRICE_CHANGE_REASON_CD, MARKDOWN_ROUND_SN, PREVIOUS_PRICE_HIST_ID,
-                                    CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                    EXTENDED_SALE_PRICE_HIST_ID, REPLACED_RESTORE_PRICE_HIST_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{priceChangeRequestId}, #{styleId}, #{styleColorId}, #{skuId}, #{priceRowTypeCd}, #{listPriceAmt}, #{salePriceAmt},
                 #{extraPriceAmt}, #{applyStartAt}, #{applyEndAt}, #{priceChangeReasonCd}, #{markdownRoundSn}, #{previousPriceHistId},
-                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{extendedSalePriceHistId}, #{replacedRestorePriceHistId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="completeRequest">
@@ -54,7 +54,10 @@
     </select>
 
     <select id="findRequestStyleIds" resultType="long">
-        SELECT DISTINCT STYLE_ID FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} ORDER BY STYLE_ID
+        SELECT STYLE_ID FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId}
+        UNION
+        SELECT t.STYLE_ID FROM PRD_PRICE_END_CHANGE e JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = e.PRICE_HIST_ID WHERE e.PRICE_CHANGE_REQUEST_ID = #{requestId}
+        ORDER BY STYLE_ID
     </select>
 
     <select id="findHistStyleId" resultType="long">
@@ -136,5 +139,92 @@
                WITHDRAWN_BY_ADMIN_ID AS withdrawnByAdminId, PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd,
                SUPERSEDED_BY_PRICE_HIST_ID AS supersededByPriceHistId
           FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} ORDER BY PRICE_HIST_ID
+    </select>
+    <!-- ================================================================ 종료 변경 (IM-158 A~IM-164 A) -->
+
+    <insert id="insertEndChange" useGeneratedKeys="true" keyProperty="priceEndChangeId">
+        INSERT INTO PRD_PRICE_END_CHANGE (PRICE_CHANGE_REQUEST_ID, PRICE_HIST_ID, BEFORE_APPLY_END_AT, AFTER_APPLY_END_AT, END_CHANGE_REASON_CD,
+                                          END_CHANGE_REASON_CN, BEFORE_END_CHANGE_REQUEST_ID, DISCOUNT_BASIS_LIST_PRICE_HIST_ID, DISCOUNT_BASIS_AT,
+                                          EXTENDED_MAX_DISCOUNT_RT, APPLIED_DISCOUNT_LIMIT_RT, DISCOUNT_LIMIT_SOURCE_CD, OVER_LIMIT_YN,
+                                          RETRY_OF_PRICE_END_CHANGE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{priceChangeRequestId}, #{priceHistId}, #{beforeApplyEndAt}, #{afterApplyEndAt}, #{endChangeReasonCd},
+                #{endChangeReasonCn}, #{beforeEndChangeRequestId}, #{discountBasisListPriceHistId}, #{discountBasisAt},
+                #{extendedMaxDiscountRt}, #{appliedDiscountLimitRt}, #{discountLimitSourceCd}, #{overLimitYn},
+                #{retryOfPriceEndChangeId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="endChangeCols">
+        PRICE_END_CHANGE_ID, PRICE_CHANGE_REQUEST_ID, PRICE_HIST_ID, BEFORE_APPLY_END_AT, AFTER_APPLY_END_AT, END_CHANGE_TYPE_CD,
+        END_CHANGE_REASON_CD, END_CHANGE_REASON_CN, BEFORE_END_CHANGE_REQUEST_ID, APPLY_DEADLINE_AT, DISCOUNT_BASIS_LIST_PRICE_HIST_ID,
+        DISCOUNT_BASIS_AT, EXTENDED_MAX_DISCOUNT_RT, APPLIED_DISCOUNT_LIMIT_RT, DISCOUNT_LIMIT_SOURCE_CD, OVER_LIMIT_YN, END_CHANGE_STATUS_CD,
+        RETRY_OF_PRICE_END_CHANGE_ID
+    </sql>
+
+    <!-- 스타일 잠금 뒤에 부른다 (스타일 → 가격 행 → 요청 하위 행 순서) -->
+    <select id="lockPendingEndChanges" resultType="com.shop.product.domain.PriceEndChangeRow">
+        SELECT <include refid="endChangeCols"/> FROM PRD_PRICE_END_CHANGE
+         WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND END_CHANGE_STATUS_CD = 'PENDING'
+         ORDER BY PRICE_END_CHANGE_ID
+           FOR UPDATE
+    </select>
+
+    <select id="findEndChange" resultType="com.shop.product.domain.PriceEndChangeRow">
+        SELECT <include refid="endChangeCols"/> FROM PRD_PRICE_END_CHANGE WHERE PRICE_END_CHANGE_ID = #{id}
+    </select>
+
+    <select id="findEndChangeStyleId" resultType="long">
+        SELECT t.STYLE_ID FROM PRD_PRICE_END_CHANGE e JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = e.PRICE_HIST_ID WHERE e.PRICE_END_CHANGE_ID = #{id}
+    </select>
+
+    <update id="markEndChangeApplied">
+        UPDATE PRD_PRICE_END_CHANGE SET END_CHANGE_STATUS_CD = 'APPLIED', APPLIED_AT = #{now}, <include refid="setUpdated"/>
+         WHERE PRICE_END_CHANGE_ID = #{id} AND END_CHANGE_STATUS_CD = 'PENDING'
+    </update>
+
+    <!-- 반영하지 않음: 기준값 변경이면 그때 본 종료 일시·요청 (CK_PRD_PRICE_END_CHANGE_OBSERVED, PC-184 A) -->
+    <update id="markEndChangeNotApplied">
+        UPDATE PRD_PRICE_END_CHANGE
+           SET END_CHANGE_STATUS_CD = 'NOT_APPLIED', APPLY_FAILED_AT = #{now}, APPLY_FAILURE_REASON_CD = #{reason}, APPLY_FAILURE_CN = #{cn},
+               OBSERVED_APPLY_END_AT = #{observedEnd}, OBSERVED_END_CHANGE_REQUEST_ID = #{observedReq}, <include refid="setUpdated"/>
+         WHERE PRICE_END_CHANGE_ID = #{id} AND END_CHANGE_STATUS_CD = 'PENDING'
+    </update>
+
+    <update id="withdrawEndChangeRow">
+        UPDATE PRD_PRICE_END_CHANGE
+           SET END_CHANGE_STATUS_CD = 'WITHDRAWN', WITHDRAWN_AT = #{now}, WITHDRAWN_BY_ADMIN_ID = #{adminId},
+               PRICE_WITHDRAWAL_REASON_CD = #{reason}, PRICE_WITHDRAWAL_REASON_CN = #{cn}, <include refid="setUpdated"/>
+         WHERE PRICE_END_CHANGE_ID = #{id} AND END_CHANGE_STATUS_CD = 'PENDING'
+    </update>
+
+    <!-- 대상 가격 행의 종료 일시 변경. 처음 고지한 종료 일시는 처음 바꿀 때만 (SET은 왼쪽부터라 ORIGINAL을 먼저, PC-66 A) -->
+    <update id="changeHistEnd">
+        UPDATE PRD_PRICE_HIST
+           SET ORIGINAL_APPLY_END_AT = CASE WHEN APPLY_END_CHANGE_REQUEST_ID IS NULL THEN APPLY_END_AT ELSE ORIGINAL_APPLY_END_AT END,
+               APPLY_END_AT = #{newEnd}, APPLY_END_CHANGE_REQUEST_ID = #{requestId}, APPLY_END_CHANGED_AT = #{now}, <include refid="setUpdated"/>
+         WHERE PRICE_HIST_ID = #{id} AND WITHDRAWN_AT IS NULL AND ENDED_AT IS NULL
+    </update>
+
+    <select id="countWaitingHists" resultType="int">
+        SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+    </select>
+
+    <select id="findRequestEndChanges" resultType="map">
+        SELECT e.PRICE_END_CHANGE_ID AS priceEndChangeId, e.PRICE_HIST_ID AS priceHistId, t.STYLE_ID AS styleId, t.STYLE_COLOR_ID AS styleColorId,
+               t.SALE_PRICE_AMT AS salePriceAmt, e.BEFORE_APPLY_END_AT AS beforeApplyEndAt, e.AFTER_APPLY_END_AT AS afterApplyEndAt,
+               e.END_CHANGE_TYPE_CD AS endChangeTypeCd, e.END_CHANGE_REASON_CD AS endChangeReasonCd, e.END_CHANGE_REASON_CN AS endChangeReasonCn,
+               e.BEFORE_END_CHANGE_REQUEST_ID AS beforeEndChangeRequestId, e.APPLY_DEADLINE_AT AS applyDeadlineAt,
+               e.DISCOUNT_BASIS_LIST_PRICE_HIST_ID AS discountBasisListPriceHistId, e.DISCOUNT_BASIS_AT AS discountBasisAt,
+               e.EXTENDED_MAX_DISCOUNT_RT AS extendedMaxDiscountRt, e.APPLIED_DISCOUNT_LIMIT_RT AS appliedDiscountLimitRt,
+               e.DISCOUNT_LIMIT_SOURCE_CD AS discountLimitSourceCd, e.OVER_LIMIT_YN AS overLimitYn, e.END_CHANGE_STATUS_CD AS endChangeStatusCd,
+               e.APPLIED_AT AS appliedAt, e.APPLY_FAILED_AT AS applyFailedAt, e.APPLY_FAILURE_REASON_CD AS applyFailureReasonCd,
+               e.APPLY_FAILURE_CN AS applyFailureCn, e.OBSERVED_APPLY_END_AT AS observedApplyEndAt,
+               o.PRICE_CHANGE_REQUEST_NO AS observedEndChangeRequestNo, e.WITHDRAWN_AT AS withdrawnAt, e.WITHDRAWN_BY_ADMIN_ID AS withdrawnByAdminId,
+               e.PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd, e.PRICE_WITHDRAWAL_REASON_CN AS withdrawalReasonCn,
+               e.RETRY_OF_PRICE_END_CHANGE_ID AS retryOfPriceEndChangeId
+          FROM PRD_PRICE_END_CHANGE e
+          JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = e.PRICE_HIST_ID
+          LEFT JOIN PRD_PRICE_CHANGE_REQUEST o ON o.PRICE_CHANGE_REQUEST_ID = e.OBSERVED_END_CHANGE_REQUEST_ID
+         WHERE e.PRICE_CHANGE_REQUEST_ID = #{requestId}
+         ORDER BY e.PRICE_END_CHANGE_ID
     </select>
 </mapper>

@@ -18,6 +18,9 @@ public class PriceRow {
     public LocalDateTime applyEndAt;
     public String priceChangeReasonCd;
     public Long extendedSalePriceHistId;
+    public Long replacedRestorePriceHistId;
+    /** 마지막으로 종료 일시를 바꾼 요청 (종료 변경 겹쳐쓰기 판정, PC-184 A) */
+    public Long applyEndChangeRequestId;
     public Long previousPriceHistId;
     public int markdownRoundSn;
     public LocalDateTime appliedAt;

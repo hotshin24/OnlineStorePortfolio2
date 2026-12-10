@@ -7,11 +7,12 @@ import com.shop.product.service.PriceChangeService;
 import com.shop.product.service.PriceChangeService.CreateInput;
 import com.shop.product.service.PriceChangeService.Created;
 import com.shop.product.service.PriceChangeService.Decided;
+import com.shop.product.service.PriceChangeService.EndChange;
+import com.shop.product.service.PriceChangeService.EndChangeWithdrawn;
 import com.shop.product.service.PriceChangeService.Line;
 import com.shop.product.service.PriceChangeService.Withdrawn;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,7 @@ import java.util.Map;
 /**
  * 관리자 가격 변경 요청·결재 API (IM-156 A). 경로의 요청 번호는 PCR-yyyyMMdd-NNN (IM-151 A).
  * 요청·철회는 (PRD_PRICE_CHANGE, WRITE), 결재는 (PRD_PRICE_CHANGE, APPROVE) 권한이 필요하고(IM-149 재확인 A),
+ * 종료 변경(IM-158 A~IM-165 A)도 같은 권한이고, 대상 가격 행 스타일의 브랜드로 범위를 본다.
  * 대상 스타일의 브랜드가 담당 범위 안이어야 한다(상위 브랜드 담당이면 그 라인 포함, 전체 담당은 통과, IM-149 A). 목록은 권한만 본다.
  */
 @RestController
@@ -44,7 +46,13 @@ public class AdminPriceController {
     public record LineRequest(@NotBlank String priceRowTypeCd, @NotNull Long styleId, Long styleColorId, Long skuId, @NotNull BigDecimal amount,
                               @NotNull LocalDateTime applyStartAt, LocalDateTime applyEndAt, @NotBlank String priceChangeReasonCd) {}
 
-    public record CreateRequest(@NotBlank String title, String desc, @NotEmpty List<@Valid LineRequest> lines, Map<Long, String> overlapChoices) {}
+    /** 종료 변경 한 줄: 대상 가격 이력 ID, 새 종료 일시, 사유, 상세, 재요청 원래 종료 변경 행 (IM-159 A, IM-162 A) */
+    public record EndChangeRequest(@NotNull Long priceHistId, @NotNull LocalDateTime newApplyEndAt, @NotBlank String reasonCd, String reasonCn,
+                                   Long retryOfEndChangeId) {}
+
+    /** lines와 endChanges 중 하나 이상 (IM-159 A) */
+    public record CreateRequest(@NotBlank String title, String desc, List<@Valid LineRequest> lines, Map<Long, String> overlapChoices,
+                                List<@Valid EndChangeRequest> endChanges) {}
 
     public record CommentRequest(String comment) {}
 
@@ -53,10 +61,14 @@ public class AdminPriceController {
     @PostMapping("/price-change-requests")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
     public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
-        authz.requireBrands(p.adminUserId(), prices.brandsOfStyles(body.lines().stream().map(LineRequest::styleId).toList()));
-        List<Line> lines = body.lines().stream().map(l -> new Line(l.priceRowTypeCd(), l.styleId(), l.styleColorId(), l.skuId(), l.amount(),
+        List<LineRequest> ls = body.lines() == null ? List.of() : body.lines();
+        List<EndChangeRequest> es = body.endChanges() == null ? List.of() : body.endChanges();
+        authz.requireBrands(p.adminUserId(), prices.brandsOfCreate(ls.stream().map(LineRequest::styleId).toList(),
+                es.stream().map(EndChangeRequest::priceHistId).toList()));
+        List<Line> lines = ls.stream().map(l -> new Line(l.priceRowTypeCd(), l.styleId(), l.styleColorId(), l.skuId(), l.amount(),
                 l.applyStartAt(), l.applyEndAt(), l.priceChangeReasonCd())).toList();
-        Created c = prices.create(p.adminUserId(), new CreateInput(body.title(), body.desc(), lines, body.overlapChoices()));
+        List<EndChange> ends = es.stream().map(e -> new EndChange(e.priceHistId(), e.newApplyEndAt(), e.reasonCd(), e.reasonCn(), e.retryOfEndChangeId())).toList();
+        Created c = prices.create(p.adminUserId(), new CreateInput(body.title(), body.desc(), lines, body.overlapChoices(), ends));
         return ResponseEntity.status(HttpStatus.CREATED).body(c);
     }
 
@@ -102,5 +114,14 @@ public class AdminPriceController {
     public Withdrawn withdrawRow(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceHistId, @Valid @RequestBody WithdrawRequest body) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfHist(priceHistId));
         return prices.withdrawRow(p.adminUserId(), priceHistId, body.reasonCd(), body.reasonCn());
+    }
+
+    /** 종료 변경 행 단위 철회 (IM-163 A) */
+    @PostMapping("/price-end-changes/{priceEndChangeId}/withdraw")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public EndChangeWithdrawn withdrawEndChange(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceEndChangeId,
+                                                @Valid @RequestBody WithdrawRequest body) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfEndChange(priceEndChangeId));
+        return prices.withdrawEndChange(p.adminUserId(), priceEndChangeId, body.reasonCd(), body.reasonCn());
     }
 }

@@ -5,6 +5,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.product.ProductProperties;
 import com.shop.product.domain.PendingApproval;
 import com.shop.product.domain.PriceAudit;
+import com.shop.product.domain.PriceEndChangeRow;
 import com.shop.product.domain.PriceHistInsert;
 import com.shop.product.domain.PriceRequestRow;
 import com.shop.product.domain.PriceRow;
@@ -29,7 +30,9 @@ import java.util.*;
  * 관리자 가격 변경 요청·결재 (구현 결정 IM-147 A~IM-157 A, 상품 정책명세 "가격 변경과 예약"·"가격 결재").
  * <ul>
  *   <li>요청 생성 = 요청 완료 한 번 (IM-148 A): 정가, 스타일 전체 판매가(종료가 있으면 복귀 행 자동 생성, PC-49 A), 컬러 특가(복귀 행 없음, PC-119 A),
- *       SKU 추가 금액. 종료 변경(연장·앞당기기)과 엑셀 업로드는 이번 범위 밖 (IM-147 A).</li>
+ *       SKU 추가 금액. 엑셀 업로드는 이번 범위 밖 (IM-147 A).</li>
+ *   <li>종료 변경 (IM-158 A~IM-165 A): 컬러 특가는 종료 변경 행(처음 종료 정하기·연장·앞당기기), 스타일 전체 특가는 연장만 새 복귀 행으로.
+ *       결재가 필요 없으면 요청 완료 트랜잭션, 필요하면 승인 트랜잭션에서 반영한다 (PC-66 A, PC-277 A).</li>
  *   <li>모든 변경 트랜잭션은 스타일마다 SKU → 스타일 → 가격 행 순으로 잠그고(스타일 ID 순, 그다음 요청 행), 끝에 반영 배치와 같은 캐시 계산을 쓴다 (IM-154 A).</li>
  * </ul>
  * 권한·브랜드 범위 검사는 컨트롤러가 한다 (IM-149 재확인 A).
@@ -65,19 +68,42 @@ public class PriceChangeService {
     public record Line(String priceRowTypeCd, Long styleId, Long styleColorId, Long skuId, BigDecimal amount,
                        LocalDateTime applyStartAt, LocalDateTime applyEndAt, String priceChangeReasonCd) {}
 
-    /** overlapChoices: 스타일 ID → EXCLUDE(이 스타일을 요청에서 뺌) 또는 WITHDRAW_EXISTING(겹치는 기존 예약 철회) (PC-58 A, IM-152 A) */
-    public record CreateInput(String title, String desc, List<Line> lines, Map<Long, String> overlapChoices) {}
+    /**
+     * 종료 변경 한 줄 (IM-159 A, IM-160 A). 대상이 컬러 판매가 행이면 종료 변경 행(처음 종료 정하기·연장·앞당기기),
+     * 스타일 전체 판매가 행이면 연장만 받아 새 복귀 행을 서버가 만든다 (IM-158 A). 재요청 원래 행은 컬러만 (IM-162 A)
+     */
+    public record EndChange(Long priceHistId, LocalDateTime newApplyEndAt, String reasonCd, String reasonCn, Long retryOfEndChangeId) {}
+
+    /** overlapChoices: 스타일 ID → EXCLUDE(이 스타일을 요청에서 뺌) 또는 WITHDRAW_EXISTING(겹치는 기존 예약 철회) (PC-58 A, IM-152 A). 종료 변경 겹침은 EXCLUDE만 (IM-161 A) */
+    public record CreateInput(String title, String desc, List<Line> lines, Map<Long, String> overlapChoices, List<EndChange> endChanges) {
+        public CreateInput(String title, String desc, List<Line> lines, Map<Long, String> overlapChoices) {
+            this(title, desc, lines, overlapChoices, List.of());
+        }
+    }
 
     public record StyleBasis(long styleId, BigDecimal maxDiscountRt, Long salePriceHistId, Long listPriceHistId, int limitRt,
                              String limitSource, boolean overLimit) {}
 
+    /** 종료 변경 결과. 컬러는 종료 변경 행 ID, 스타일 전체 연장은 새 복귀 행 ID (IM-160 A) */
+    public record EndChangeResult(Long priceEndChangeId, long priceHistId, String endChangeTypeCd, String statusCd, String failureReasonCd,
+                                  Long restorePriceHistId) {}
+
     public record Created(String requestNo, String approvalStatusCd, boolean approvalRequired, int targetStyleCnt, int targetPriceRowCnt,
                           int maxRequestedDiscountRt, int overLimitStyleCnt, List<StyleBasis> styles, List<Long> priceHistIds,
-                          List<Long> supersededPriceHistIds) {}
+                          List<Long> supersededPriceHistIds, List<EndChangeResult> endChanges) {}
 
-    public record Decided(String requestNo, String approvalStatusCd, List<Long> withdrawnPriceHistIds) {}
+    public record Decided(String requestNo, String approvalStatusCd, List<Long> withdrawnPriceHistIds, List<EndChangeResult> endChanges) {}
 
     public record Withdrawn(String requestNo, List<Long> withdrawnPriceHistIds) {}
+
+    public record EndChangeWithdrawn(String requestNo, long priceEndChangeId, boolean requestClosed) {}
+
+    /** 잠근 뒤 확인한 종료 변경 한 줄 */
+    private record EndPlan(EndChange in, long styleId, PriceRow target, String type, PriceRow oldRestore) {
+        boolean styleWide() { return target.styleColorId == null; }
+        LocalDateTime before() { return target.applyEndAt; }
+        LocalDateTime after() { return in.newApplyEndAt(); }
+    }
 
     // ================================================================ 요청 생성 (요청 완료)
 
@@ -85,6 +111,13 @@ public class PriceChangeService {
     public List<Long> brandsOfStyles(Collection<Long> styleIds) {
         List<Long> ids = styleIds.stream().filter(Objects::nonNull).distinct().toList();
         return ids.isEmpty() ? List.of() : mapper.findStyleBrandIds(ids);
+    }
+
+    /** 새 요청의 브랜드: 가격 행 스타일과 종료 변경 대상 행의 스타일 */
+    public List<Long> brandsOfCreate(Collection<Long> lineStyleIds, Collection<Long> endTargetHistIds) {
+        List<Long> s = new ArrayList<>(lineStyleIds);
+        for (Long h : endTargetHistIds) if (h != null) s.add(mapper.findHistStyleId(h));
+        return brandsOfStyles(s);
     }
 
     public List<Long> brandsOfRequest(String requestNo) {
@@ -97,12 +130,27 @@ public class PriceChangeService {
         return brandsOfStyles(List.of(s));
     }
 
+    public List<Long> brandsOfEndChange(long priceEndChangeId) {
+        Long s = mapper.findEndChangeStyleId(priceEndChangeId);
+        if (s == null) throw new BusinessException(ErrorCode.PRICE_REQUEST_NOT_FOUND, "종료 변경 행이 없습니다.");
+        return brandsOfStyles(List.of(s));
+    }
+
     @Transactional
     public Created create(long adminId, CreateInput in) {
         LocalDateTime now = LocalDateTime.now(clock);
-        validateInput(in, now);
+        List<Line> inLines = in.lines() == null ? List.of() : in.lines();
+        List<EndChange> inEnds = in.endChanges() == null ? List.of() : in.endChanges();
+        validateInput(in.title(), in.desc(), inLines, inEnds, now);
         TreeSet<Long> styleIds = new TreeSet<>();
-        in.lines().forEach(l -> styleIds.add(l.styleId()));
+        inLines.forEach(l -> styleIds.add(l.styleId()));
+        long[] endStyle = new long[inEnds.size()];
+        for (int i = 0; i < inEnds.size(); i++) {
+            Long s = mapper.findHistStyleId(inEnds.get(i).priceHistId());
+            if (s == null) throw invalid("종료 변경 대상 가격 이력 행이 없습니다: " + inEnds.get(i).priceHistId());
+            endStyle[i] = s;
+            styleIds.add(s);
+        }
         Map<Long, String> choices = in.overlapChoices() == null ? Map.of() : in.overlapChoices();
         for (Map.Entry<Long, String> e : choices.entrySet())
             if (!List.of("EXCLUDE", "WITHDRAW_EXISTING").contains(e.getValue()) || !styleIds.contains(e.getKey()))
@@ -111,39 +159,38 @@ public class PriceChangeService {
         // ① 잠금 (스타일 ID 순으로 SKU → 스타일 → 가격 행)
         Map<Long, Locked> locked = new LinkedHashMap<>();
         for (long s : styleIds) locked.put(s, lock(s));
-        for (Line l : in.lines()) validateTarget(l, locked.get(l.styleId()));
+        for (Line l : inLines) validateTarget(l, locked.get(l.styleId()));
+        List<EndPlan> allPlans = new ArrayList<>();
+        for (int i = 0; i < inEnds.size(); i++) allPlans.add(planEnd(inEnds.get(i), endStyle[i], locked.get(endStyle[i]), inLines, now));
 
-        // ② 겹침: 선택이 없는 스타일이 기존 예약과 겹치면 409 (IM-152 A)
+        // ② 겹침: 선택이 없는 스타일이 기존 예약과 겹치면 409 (IM-152 A). 종료 변경 연장 구간도 (PC-186 A, IM-161 A)
         List<Map<String, Object>> conflicts = new ArrayList<>();
         Map<Long, List<PriceRow[]>> overlapByStyle = new HashMap<>();   // [기존 행]마다 겹친 입력 줄 번호는 아래에서 다시 찾음
         for (long s : styleIds) {
-            for (Line l : in.lines()) {
+            for (Line l : inLines) {
                 if (l.styleId() != s || !"SALE_PRICE".equals(l.priceRowTypeCd())) continue;
                 for (PriceRow x : locked.get(s).rows) {
                     if (!x.isSale() || x.appliedAt != null || "RESTORE".equals(x.priceChangeReasonCd) || !PriceTimeline.live(x)) continue;
                     if (!PriceTimeline.sameScope(x, l.styleColorId()) || !PriceTimeline.overlaps(x, l.applyStartAt(), l.applyEndAt())) continue;
                     overlapByStyle.computeIfAbsent(s, k -> new ArrayList<>()).add(new PriceRow[]{x});
-                    if (!choices.containsKey(s)) {
-                        Map<String, Object> c = new LinkedHashMap<>();
-                        c.put("styleId", s);
-                        c.put("styleColorId", l.styleColorId());
-                        c.put("requestedApplyStartAt", l.applyStartAt());
-                        c.put("requestedApplyEndAt", l.applyEndAt());
-                        c.put("existingPriceHistId", x.priceHistId);
-                        c.put("existingPriceChangeRequestId", x.priceChangeRequestId);
-                        c.put("existingSalePriceAmt", x.salePriceAmt);
-                        c.put("existingApplyStartAt", x.applyStartAt);
-                        c.put("existingApplyEndAt", x.applyEndAt);
-                        conflicts.add(c);
-                    }
+                    if (!choices.containsKey(s)) conflicts.add(conflict(s, l.styleColorId(), l.applyStartAt(), l.applyEndAt(), x, null));
+                }
+            }
+            for (EndPlan p : allPlans) {
+                if (p.styleId() != s || !"EXTEND".equals(p.type())) continue;
+                for (PriceRow x : extensionOverlaps(locked.get(s).rows, p.target(), p.before(), p.after())) {
+                    if ("WITHDRAW_EXISTING".equals(choices.get(s)))
+                        throw invalid("종료 변경 연장 구간이 겹치는 스타일은 EXCLUDE만 고를 수 있습니다. 다른 예약은 먼저 철회합니다 (PC-186 A): 스타일 " + s);
+                    if (!choices.containsKey(s)) conflicts.add(conflict(s, p.target().styleColorId, p.before(), p.after(), x, p.target().priceHistId));
                 }
             }
         }
         if (!conflicts.isEmpty())
             throw new BusinessException(ErrorCode.PRICE_SCHEDULE_OVERLAP, "기존 가격 예약과 기간이 겹칩니다. 스타일마다 제외 또는 기존 예약 철회를 골라 다시 요청하세요.",
                     Map.of("overlaps", conflicts));
-        List<Line> lines = in.lines().stream().filter(l -> !"EXCLUDE".equals(choices.get(l.styleId()))).toList();
-        if (lines.isEmpty()) throw invalid("모든 스타일을 제외해 요청할 가격 행이 없습니다.");
+        List<Line> lines = inLines.stream().filter(l -> !"EXCLUDE".equals(choices.get(l.styleId()))).toList();
+        List<EndPlan> plans = allPlans.stream().filter(p -> !"EXCLUDE".equals(choices.get(p.styleId()))).toList();
+        if (lines.isEmpty() && plans.isEmpty()) throw invalid("모든 스타일을 제외해 요청할 가격 행이 없습니다.");
         styleIds.removeIf(s -> "EXCLUDE".equals(choices.get(s)));
 
         // ③ 요청 행 (작성 중)
@@ -154,10 +201,12 @@ public class PriceChangeService {
         req.requestDefaultMaxDiscountRt = props.maxDiscountRateDefault();
         insertWithNumber(req, now);
 
-        // ④ 가격 행과 복귀 행, 기존 예약 대체
+        // ④ 가격 행과 복귀 행, 기존 예약 대체, 종료 변경
         PriceAudit audit = new PriceAudit();
         List<Long> histIds = new ArrayList<>();
         List<Long> superseded = new ArrayList<>();
+        Map<Long, List<PriceEndChangeRow>> colorEnds = new HashMap<>();
+        List<EndChangeResult> endResults = new ArrayList<>();
         for (long s : styleIds) {
             Locked lk = locked.get(s);
             List<Line> mine = lines.stream().filter(l -> l.styleId() == s).toList();
@@ -186,14 +235,7 @@ public class PriceChangeService {
                 PriceRow back = before.styleSaleExcluding(l.applyEndAt(), Set.of());
                 if (back == null)
                     throw invalid("스타일 " + s + " 판매가 " + l.applyEndAt() + " 종료 뒤 돌아갈 판매가가 없습니다 (가격 공백).");
-                PriceHistInsert h = new PriceHistInsert();
-                h.priceChangeRequestId = req.priceChangeRequestId;
-                h.styleId = s;
-                h.priceRowTypeCd = "SALE_PRICE";
-                h.salePriceAmt = back.salePriceAmt;
-                h.applyStartAt = l.applyEndAt();
-                h.priceChangeReasonCd = "RESTORE";
-                h.previousPriceHistId = back.priceHistId;
+                PriceHistInsert h = restoreRow(req.priceChangeRequestId, s, l.applyEndAt(), back.salePriceAmt, back.priceHistId);
                 mapper.insertHist(h);
                 histIds.add(h.priceHistId);
             }
@@ -205,9 +247,54 @@ public class PriceChangeService {
                     throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "대체할 가격 행 " + x.priceHistId + "이 이미 반영·철회됐습니다.");
                 superseded.add(x.priceHistId);
             }
+            // 종료 변경: 스타일 전체 연장은 새 복귀 행(PC-281 A), 컬러는 종료 변경 행(PC-120 A)
+            for (EndPlan p : plans) {
+                if (p.styleId() != s) continue;
+                if (p.styleWide()) {
+                    Set<Long> skip = new HashSet<>();
+                    skip.add(p.target().priceHistId);
+                    restoresOf(lk.rows, p.target()).forEach(r -> skip.add(r.priceHistId));
+                    PriceRow back = before.styleSaleExcluding(p.after(), skip);
+                    BigDecimal amt = back != null ? back.salePriceAmt : p.oldRestore().salePriceAmt;
+                    long prev = back != null ? back.priceHistId : p.oldRestore().previousPriceHistId;
+                    PriceHistInsert h = restoreRow(req.priceChangeRequestId, s, p.after(), amt, prev);
+                    h.extendedSalePriceHistId = p.target().priceHistId;
+                    h.replacedRestorePriceHistId = p.oldRestore().priceHistId;
+                    mapper.insertHist(h);
+                    histIds.add(h.priceHistId);
+                    endResults.add(new EndChangeResult(null, p.target().priceHistId, "EXTEND", "PENDING", null, h.priceHistId));
+                    continue;
+                }
+                PriceEndChangeRow e = new PriceEndChangeRow();
+                e.priceChangeRequestId = req.priceChangeRequestId;
+                e.priceHistId = p.target().priceHistId;
+                e.beforeApplyEndAt = p.before();
+                e.afterApplyEndAt = p.after();
+                e.endChangeReasonCd = p.in().reasonCd();
+                e.endChangeReasonCn = blankToNull(p.in().reasonCn());
+                e.beforeEndChangeRequestId = p.target().applyEndChangeRequestId;
+                e.retryOfPriceEndChangeId = p.in().retryOfEndChangeId();
+                e.overLimitYn = "N";
+                if ("EXTEND".equals(p.type())) {
+                    // 연장 구간 최대 할인율·근거 정가 행·시각·적용 한도·출처 (PC-189 A)
+                    Pair pair = before.pairOver(p.target(), p.before(), p.after());
+                    if (pair == null || pair.list() == null)
+                        throw invalid("연장 구간의 정가 행이 없어 할인 한도를 판정할 수 없습니다: 가격 이력 " + p.target().priceHistId);
+                    StyleBasis b = basis(lk.st, pair, req.requestDefaultMaxDiscountRt);
+                    e.discountBasisListPriceHistId = pair.list().priceHistId;
+                    e.discountBasisAt = pair.at();
+                    e.extendedMaxDiscountRt = b.maxDiscountRt().setScale(0, RoundingMode.CEILING).intValue();
+                    e.appliedDiscountLimitRt = b.limitRt();
+                    e.discountLimitSourceCd = "STYLE_OVERRIDE".equals(b.limitSource()) ? "STYLE_OVERRIDE" : "DEFAULT_POLICY";
+                    e.overLimitYn = b.overLimit() ? "Y" : "N";
+                }
+                mapper.insertEndChange(e);
+                colorEnds.computeIfAbsent(s, k -> new ArrayList<>()).add(e);
+                endResults.add(new EndChangeResult(e.priceEndChangeId, e.priceHistId, p.type(), "PENDING", null, null));
+            }
         }
 
-        // ⑤ 다시 읽어 판매가 ≤ 정가와 할인율 판정
+        // ⑤ 다시 읽어 판매가 ≤ 정가와 할인율 판정 (종료 변경 연장 행·스타일 전체 연장 구간 포함, PC-189 A, PC-281 A)
         int rowCnt = 0, overCnt = 0;
         Pair overall = null;
         List<StyleBasis> bases = new ArrayList<>();
@@ -220,18 +307,28 @@ public class PriceChangeService {
             badBefore.forEach(r -> beforeIds.add(r.priceHistId));
             List<PriceRow> rows = locks.lockStyleRows(s);
             List<PriceRow> own = asPending(rows, req.priceChangeRequestId);
-            rowCnt += own.size();
+            List<PriceEndChangeRow> ends = colorEnds.getOrDefault(s, List.of());
+            rowCnt += own.size() + ends.size();
             PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now);
             for (PriceRow b : tl.saleAboveList())
                 if (!beforeIds.contains(b.priceHistId))
                     throw invalid("판매가가 정가보다 높아집니다: 스타일 " + s + " 판매가 행 " + b.priceHistId + " " + b.salePriceAmt + "원 (PC-5 A, PC-268 A)");
-            Pair p = tl.maxPair(own);
-            if (p == null) continue;
-            StyleBasis sb = basis(lk.st, p, req.requestDefaultMaxDiscountRt);
-            bases.add(sb);
-            basisJson.add(basisElement(sb));
-            if (sb.overLimit()) overCnt++;
-            if (overall == null || p.deeper(overall)) overall = p;
+            boolean over = false;
+            for (PriceEndChangeRow e : ends) {
+                if (e.extendedMaxDiscountRt == null) continue;   // 연장 행만 한도 검사 (PC-189 A)
+                over |= "Y".equals(e.overLimitYn);
+                Pair ep = tl.pairOver(byId(rows, e.priceHistId), e.beforeApplyEndAt, e.afterApplyEndAt);
+                if (ep != null && (overall == null || ep.deeper(overall))) overall = ep;
+            }
+            Pair p = requestPair(tl, rows, own);
+            if (p != null) {
+                StyleBasis sb = basis(lk.st, p, req.requestDefaultMaxDiscountRt);
+                bases.add(sb);
+                basisJson.add(basisElement(sb));
+                over |= sb.overLimit();
+                if (overall == null || p.deeper(overall)) overall = p;
+            }
+            if (over) overCnt++;
         }
         req.requestedAt = now;
         req.targetStyleCnt = styleIds.size();
@@ -243,10 +340,199 @@ public class PriceChangeService {
         req.priceChangeApprovalStatusCd = overCnt > 0 ? "PENDING" : "NOT_REQUIRED";
         if (mapper.completeRequest(req, audit) != 1) throw new IllegalStateException("가격 변경 요청 " + req.priceChangeRequestId + " 완료 실패");
 
-        // ⑥ 캐시 (다음 예약가)
+        // ⑥ 결재가 필요 없으면 종료 변경을 지금 반영 (PC-66 A, PC-277 A), 캐시 (다음 예약가)
+        if (overCnt == 0 && !endResults.isEmpty()) endResults = applyEnds(req.priceChangeRequestId, locked, adminId, now);
         for (long s : styleIds) caches(locked.get(s).st, now);
         return new Created(req.priceChangeRequestNo, req.priceChangeApprovalStatusCd, overCnt > 0, req.targetStyleCnt, rowCnt,
-                req.maxRequestedDiscountRt, overCnt, bases, histIds, superseded);
+                req.maxRequestedDiscountRt, overCnt, bases, histIds, superseded, endResults);
+    }
+
+    /** 잠근 스타일에서 종료 변경 한 줄을 확인한다 (PC-120 A, PC-185 A, PC-283 A, IM-158 A, IM-162 A) */
+    private EndPlan planEnd(EndChange e, long styleId, Locked lk, List<Line> lines, LocalDateTime now) {
+        PriceRow t = byId(lk.rows, e.priceHistId());
+        if (!t.isSale() || "RESTORE".equals(t.priceChangeReasonCd))
+            throw invalid("종료 변경 대상은 판매가 행(복귀 행 제외)입니다: " + t.priceHistId);
+        if (!PriceTimeline.live(t))
+            throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "끝났거나 철회된 가격 행의 종료는 바꿀 수 없습니다: " + t.priceHistId);
+        LocalDateTime after = e.newApplyEndAt();
+        if (after.equals(t.applyEndAt)) throw invalid("새 종료 일시가 지금 종료 일시와 같습니다: " + t.priceHistId);
+        if (!after.isAfter(t.applyStartAt)) throw invalid("새 종료 일시는 적용 시작보다 뒤여야 합니다: " + t.priceHistId);
+        String type = t.applyEndAt == null ? "SET_END" : after.isAfter(t.applyEndAt) ? "EXTEND" : "SHORTEN";
+        // 반영 마감: 연장이면 지금 종료, 앞당기기·처음 종료 정하기면 새 종료 (PC-185 A)
+        LocalDateTime deadline = "EXTEND".equals(type) ? t.applyEndAt : after;
+        if (!deadline.isAfter(now))
+            throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "반영 마감이 지났습니다 (" + deadline + "): 이미 끝난 특가를 되살리거나 지난 시각으로 앞당기지 않습니다.");
+        PriceRow oldRestore = null;
+        if (t.styleColorId == null) {
+            if (!"EXTEND".equals(type))
+                throw invalid("스타일 전체 특가는 연장만 받습니다. 앞당기기·처음 종료 정하기는 상품 설계 결정 뒤에 합니다 (IM-158 A): " + t.priceHistId);
+            if (e.retryOfEndChangeId() != null) throw invalid("재요청 원래 행은 컬러 종료 변경에만 둡니다 (IM-162 A).");
+            oldRestore = restoresOf(lk.rows, t).stream().filter(r -> r.applyStartAt.equals(t.applyEndAt)).findFirst()
+                    .orElseThrow(() -> new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "연장할 특가의 반영 전 복귀 행이 없습니다: " + t.priceHistId));
+        } else if (e.retryOfEndChangeId() != null) {
+            PriceEndChangeRow o = mapper.findEndChange(e.retryOfEndChangeId());
+            if (o == null || !List.of("NOT_APPLIED", "WITHDRAWN").contains(o.endChangeStatusCd) || !Objects.equals(o.priceHistId, t.priceHistId))
+                throw invalid("재요청 원래 행은 같은 대상의 반영하지 않음·철회된 종료 변경 행이어야 합니다 (PC-190 A): " + e.retryOfEndChangeId());
+        }
+        if ("EXTEND".equals(type)) {
+            if (new PriceTimeline(lk.rows, lk.colorIds, lk.st.listPriceAmt, now).saleAboveListOver(t, t.applyEndAt, after))
+                throw invalid("연장 구간에서 판매가가 정가보다 높아집니다 (PC-5 A): 가격 이력 " + t.priceHistId);
+            for (Line l : lines)
+                if (l.styleId() == styleId && "SALE_PRICE".equals(l.priceRowTypeCd()) && Objects.equals(l.styleColorId(), t.styleColorId)
+                        && l.applyStartAt().isBefore(after) && (l.applyEndAt() == null || t.applyEndAt.isBefore(l.applyEndAt())))
+                    throw invalid("같은 요청의 판매가 행이 연장 구간과 겹칩니다: 가격 이력 " + t.priceHistId);
+        }
+        return new EndPlan(e, styleId, t, type, oldRestore);
+    }
+
+    /** 연장 구간 [from, to)과 겹치는 같은 범위의 살아 있는 반영 전 판매가 행 (복귀 행·대상 제외, 결재 대기 포함, PC-186 A) */
+    private static List<PriceRow> extensionOverlaps(List<PriceRow> rows, PriceRow target, LocalDateTime from, LocalDateTime to) {
+        return rows.stream().filter(x -> x.isSale() && x.appliedAt == null && !"RESTORE".equals(x.priceChangeReasonCd) && PriceTimeline.live(x)
+                && !Objects.equals(x.priceHistId, target.priceHistId) && PriceTimeline.sameScope(x, target.styleColorId)
+                && PriceTimeline.overlaps(x, from, to)).toList();
+    }
+
+    private static Map<String, Object> conflict(long styleId, Long colorId, LocalDateTime start, LocalDateTime end, PriceRow x, Long endTarget) {
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("styleId", styleId);
+        c.put("styleColorId", colorId);
+        c.put("requestedApplyStartAt", start);
+        c.put("requestedApplyEndAt", end);
+        if (endTarget != null) c.put("endChangePriceHistId", endTarget);
+        c.put("existingPriceHistId", x.priceHistId);
+        c.put("existingPriceChangeRequestId", x.priceChangeRequestId);
+        c.put("existingSalePriceAmt", x.salePriceAmt);
+        c.put("existingApplyStartAt", x.applyStartAt);
+        c.put("existingApplyEndAt", x.applyEndAt);
+        return c;
+    }
+
+    private static PriceHistInsert restoreRow(long requestId, long styleId, LocalDateTime start, BigDecimal amt, long previousId) {
+        PriceHistInsert h = new PriceHistInsert();
+        h.priceChangeRequestId = requestId;
+        h.styleId = styleId;
+        h.priceRowTypeCd = "SALE_PRICE";
+        h.salePriceAmt = amt;
+        h.applyStartAt = start;
+        h.priceChangeReasonCd = "RESTORE";
+        h.previousPriceHistId = previousId;
+        return h;
+    }
+
+    /**
+     * 요청 행의 가장 큰 할인율 쌍: 가격 행(maxPair)과 스타일 전체 특가 연장 구간(기존 종료 ~ 새 종료, PC-281 A).
+     * 연장 구간 시작은 대체할 기존 복귀 행의 적용 시작이다
+     */
+    private static Pair requestPair(PriceTimeline tl, List<PriceRow> rows, List<PriceRow> own) {
+        Pair p = tl.maxPair(own);
+        for (PriceRow r : own) {
+            if (!r.waiting() || r.extendedSalePriceHistId == null) continue;
+            PriceRow t = find(rows, r.extendedSalePriceHistId), old = find(rows, r.replacedRestorePriceHistId);
+            if (t == null || old == null) continue;
+            Pair e = tl.pairOver(t, old.applyStartAt, r.applyStartAt);
+            if (e != null && (p == null || e.deeper(p))) p = e;
+        }
+        return p;
+    }
+
+    /**
+     * 종료 변경 반영 (결재가 필요 없으면 요청 완료 트랜잭션, 필요하면 승인 트랜잭션, 스타일 잠금 뒤).
+     * 스타일 전체 연장: 특가 종료 일시를 새 종료로, 기존 복귀 행은 할인 연장으로 철회 (PC-277 A, 검사는 승인 전 extensionChanged).
+     * 컬러: 대상 행이 변경 전 값과 같고(<=>), 반영 마감 전이며, 끝나거나 철회되지 않았고, 다른 컬러 특가와 겹치지 않고,
+     * 연장 할인율이 결재 근거보다 커지지 않았을 때만 반영하고, 아니면 그 행만 반영하지 않음 (PC-182 A, PC-184 A, PC-186 A, PC-267 A)
+     */
+    private List<EndChangeResult> applyEnds(long requestId, Map<Long, Locked> locked, long adminId, LocalDateTime now) {
+        PriceAudit audit = new PriceAudit();
+        Map<Long, List<PriceRow>> rowsBy = new LinkedHashMap<>();
+        for (long s : locked.keySet()) rowsBy.put(s, locks.lockStyleRows(s));
+        List<EndChangeResult> out = new ArrayList<>();
+        for (Map.Entry<Long, List<PriceRow>> en : rowsBy.entrySet()) {
+            List<PriceRow> rows = en.getValue();
+            for (PriceRow r : rows) {
+                if (!Objects.equals(r.priceChangeRequestId, requestId) || !r.waiting() || r.extendedSalePriceHistId == null) continue;
+                PriceRow t = byId(rows, r.extendedSalePriceHistId);
+                if (mapper.changeHistEnd(t.priceHistId, r.applyStartAt, requestId, now, audit) != 1)
+                    throw new BusinessException(ErrorCode.PRICE_EXTENSION_TARGET_CHANGED, "연장할 특가 " + t.priceHistId + "이 끝났거나 철회됐습니다.");
+                withdrawBy(r.replacedRestorePriceHistId, adminId, "DISCOUNT_EXTENDED", null, now, audit);
+                t.applyEndAt = r.applyStartAt;
+                t.applyEndChangeRequestId = requestId;
+                PriceRow old = byId(rows, r.replacedRestorePriceHistId);
+                old.withdrawnAt = now;
+                out.add(new EndChangeResult(null, t.priceHistId, "EXTEND", "APPLIED", null, r.priceHistId));
+            }
+        }
+        for (PriceEndChangeRow e : mapper.lockPendingEndChanges(requestId)) {
+            List<PriceRow> rows = rowsBy.values().stream().filter(l -> find(l, e.priceHistId) != null).findFirst().orElseThrow();
+            PriceRow t = find(rows, e.priceHistId);
+            Locked lk = locked.get(t.styleId);
+            String fail = null, cn = null;
+            LocalDateTime observedEnd = null;
+            Long observedReq = null;
+            if (t.endedAt != null || t.withdrawnAt != null || !PriceTimeline.live(t)) {
+                fail = "TARGET_CLOSED";
+            } else if (!Objects.equals(t.applyEndAt, e.beforeApplyEndAt) || !Objects.equals(t.applyEndChangeRequestId, e.beforeEndChangeRequestId)) {
+                fail = "BASE_CHANGED";
+                observedEnd = t.applyEndAt;
+                observedReq = t.applyEndChangeRequestId;
+                cn = "요청 때 종료 " + e.beforeApplyEndAt + ", 반영 때 종료 " + t.applyEndAt;
+            } else if (!e.applyDeadlineAt.isAfter(now)) {
+                fail = "DEADLINE_PASSED";
+            } else if (e.extend()) {
+                List<PriceRow> ov = extensionOverlaps(rows, t, e.beforeApplyEndAt, e.afterApplyEndAt);
+                if (!ov.isEmpty()) {
+                    fail = "PERIOD_OVERLAP";
+                    PriceRow x = ov.getFirst();
+                    cn = "가격 이력 " + x.priceHistId + " " + x.salePriceAmt + "원 " + x.applyStartAt + "~" + (x.applyEndAt == null ? "" : x.applyEndAt) + " 예약과 겹침";
+                } else {
+                    PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now);
+                    Pair cur = tl.pairOver(t, e.beforeApplyEndAt, e.afterApplyEndAt);
+                    PriceRow bl = find(rows, e.discountBasisListPriceHistId);
+                    int limit = lk.st.maxDiscountRt != null ? lk.st.maxDiscountRt : e.appliedDiscountLimitRt;
+                    boolean grew = cur != null && bl != null && cur.deeper(new Pair(t, bl, bl.listPriceAmt, e.discountBasisAt));
+                    boolean newlyOver = cur != null && "N".equals(e.overLimitYn) && PriceBatchService.overLimit(t.salePriceAmt, cur.listAmt(), limit);
+                    if (grew || newlyOver || tl.saleAboveListOver(t, e.beforeApplyEndAt, e.afterApplyEndAt)) {
+                        fail = "DISCOUNT_BASIS_CHANGED";
+                        cn = "연장 구간 할인율 " + (cur == null ? "-" : exact(cur)) + "%, 요청 때 " + e.extendedMaxDiscountRt + "%, 한도 " + limit + "%";
+                    }
+                }
+            }
+            if (fail == null && mapper.changeHistEnd(t.priceHistId, e.afterApplyEndAt, requestId, now, audit) != 1) fail = "TARGET_CLOSED";
+            if (fail != null) {
+                if (mapper.markEndChangeNotApplied(e.priceEndChangeId, fail, cn, observedEnd, observedReq, now, audit) != 1)
+                    throw new IllegalStateException("종료 변경 " + e.priceEndChangeId + " 반영하지 않음 기록 실패");
+            } else {
+                if (mapper.markEndChangeApplied(e.priceEndChangeId, now, audit) != 1) throw new IllegalStateException("종료 변경 " + e.priceEndChangeId + " 반영 실패");
+                t.applyEndAt = e.afterApplyEndAt;
+                t.applyEndChangeRequestId = requestId;
+            }
+            out.add(new EndChangeResult(e.priceEndChangeId, e.priceHistId, e.endChangeTypeCd, fail == null ? "APPLIED" : "NOT_APPLIED", fail, null));
+        }
+        return out;
+    }
+
+    /** 스타일 전체 연장의 승인 전 검사: 특가가 살아 있고 종료가 기존 복귀 행 시작과 같으며 기존 복귀 행이 반영·철회되지 않았는지 (PC-277 A, PC-283 A) */
+    private static List<Map<String, Object>> extensionChanged(Map<Long, Locked> locked, long requestId) {
+        List<Map<String, Object>> bad = new ArrayList<>();
+        for (Locked lk : locked.values())
+            for (PriceRow r : lk.rows) {
+                if (!Objects.equals(r.priceChangeRequestId, requestId) || !r.waiting() || r.extendedSalePriceHistId == null) continue;
+                PriceRow t = find(lk.rows, r.extendedSalePriceHistId), old = find(lk.rows, r.replacedRestorePriceHistId);
+                String why = null;
+                if (t == null || t.withdrawnAt != null || t.endedAt != null) why = "TARGET_CLOSED";
+                else if (!t.isSale() || t.styleColorId != null || "RESTORE".equals(t.priceChangeReasonCd)) why = "TARGET_NOT_STYLE_SALE";
+                else if (old == null || !old.waiting()) why = "RESTORE_APPLIED_OR_WITHDRAWN";
+                else if (!"RESTORE".equals(old.priceChangeReasonCd) || old.styleColorId != null || !Objects.equals(t.applyEndAt, old.applyStartAt))
+                    why = "RESTORE_MISMATCH";
+                if (why != null) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("restorePriceHistId", r.priceHistId);
+                    m.put("extendedSalePriceHistId", r.extendedSalePriceHistId);
+                    m.put("replacedRestorePriceHistId", r.replacedRestorePriceHistId);
+                    m.put("reason", why);
+                    bad.add(m);
+                }
+            }
+        return bad;
     }
 
     // ================================================================ 결재
@@ -257,15 +543,22 @@ public class PriceChangeService {
         PriceRequestRow req = request(requestNo);
         Map<Long, Locked> locked = lockRequest(req.priceChangeRequestId);
         PendingApproval p = pending(req, adminId, now);
+        // 행이 모두 철회된 요청은 승인하지 않는다 (예: 연장 대상 특가를 MD가 철회해 새 복귀 행도 함께 철회됨, PC-292 A)
+        if (mapper.countWaitingHists(req.priceChangeRequestId) == 0 && mapper.countPendingEndChanges(req.priceChangeRequestId) == 0)
+            throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "반영할 가격 행·종료 변경이 남지 않은 요청입니다. 요청을 철회합니다.");
         // 승인 재검사: 스타일별 결재 근거의 근거 행 금액과 지금 계산을 나눗셈 없이 비교 (PC-275 A, PC-280 A, PC-282 A, IM-155 A)
         Map<Long, JsonNode> basis = new HashMap<>();
         if (req.approvalBasisJson != null)
             for (JsonNode e : JSON.readTree(req.approvalBasisJson)) basis.put(e.path("스타일 ID").asLong(), e);
         List<Map<String, Object>> changed = new ArrayList<>();
+        List<Map<String, Object>> ext = extensionChanged(locked, req.priceChangeRequestId);
+        if (!ext.isEmpty())
+            throw new BusinessException(ErrorCode.PRICE_EXTENSION_TARGET_CHANGED,
+                    "연장할 특가가 끝났거나 기존 복귀 행이 반영·철회돼 승인할 수 없습니다 (PC-277 A, PC-283 A).", Map.of("extensions", ext));
         for (Locked lk : locked.values()) {
             List<PriceRow> own = asPending(lk.rows, req.priceChangeRequestId);
             PriceTimeline tl = new PriceTimeline(lk.rows, lk.colorIds, lk.st.listPriceAmt, now);
-            Pair cur = tl.maxPair(own);
+            Pair cur = requestPair(tl, lk.rows, own);
             if (cur == null) continue;
             StyleBasis nb = basis(lk.st, cur, req.requestDefaultMaxDiscountRt);
             JsonNode e = basis.get(lk.st.styleId);
@@ -300,8 +593,9 @@ public class PriceChangeService {
                     "요청 뒤 할인율이 커지거나 한도 초과가 새로 생겨 승인할 수 없습니다. 요청자가 할인 근거 변경으로 철회한 뒤 다시 요청합니다.", Map.of("styles", changed));
         if (mapper.approve(p.priceChangeRequestId, adminId, blankToNull(comment), now, new PriceAudit()) != 1)
             throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "결재 대기 요청이 아닙니다.");
+        List<EndChangeResult> ends = applyEnds(req.priceChangeRequestId, locked, adminId, now);
         for (Locked lk : locked.values()) caches(lk.st, now);
-        return new Decided(req.priceChangeRequestNo, "APPROVED", List.of());
+        return new Decided(req.priceChangeRequestNo, "APPROVED", List.of(), ends);
     }
 
     @Transactional
@@ -323,7 +617,7 @@ public class PriceChangeService {
         if (mapper.countPendingEndChanges(req.priceChangeRequestId) > 0)
             mapper.withdrawEndChangesBy(req.priceChangeRequestId, adminId, "APPROVAL_REJECTED", null, now, audit);
         for (Locked lk : locked.values()) caches(lk.st, now);
-        return new Decided(req.priceChangeRequestNo, "REJECTED", out);
+        return new Decided(req.priceChangeRequestNo, "REJECTED", out, List.of());
     }
 
     // ================================================================ 철회
@@ -338,6 +632,11 @@ public class PriceChangeService {
         if (cur.withdrawnAt != null || !List.of("NOT_REQUIRED", "APPROVED", "PENDING").contains(cur.priceChangeApprovalStatusCd))
             throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "이미 철회·반려·기한 경과한 요청입니다.");
         Map<Long, PriceRow> set = new LinkedHashMap<>();
+        for (Locked lk : locked.values())
+            for (PriceRow r : lk.rows)
+                if (Objects.equals(r.priceChangeRequestId, req.priceChangeRequestId) && r.waiting() && extensionApplied(lk.rows, r))
+                    throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT,
+                            "반영된 특가 연장의 복귀 행이 있어 요청 전체를 철회할 수 없습니다. 다른 행은 행 단위로 철회합니다: 복귀 행 " + r.priceHistId);
         for (Locked lk : locked.values())
             for (PriceRow r : lk.rows)
                 if (Objects.equals(r.priceChangeRequestId, req.priceChangeRequestId) && r.waiting()) {
@@ -371,9 +670,9 @@ public class PriceChangeService {
             throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "반영 전 가격 행만 철회할 수 있습니다.");
         if ("RESTORE".equals(r.priceChangeReasonCd)) {
             // 복귀 행만 철회하면 특가가 끝난 뒤 가격이 돌아가지 않는다 (가격 공백, PC-49 A): 특가와 함께 철회한다
-            boolean specialAlive = lk.rows.stream().anyMatch(x -> x.isSale() && x.styleColorId == null && x.withdrawnAt == null && x.endedAt == null
-                    && (Objects.equals(x.priceHistId, r.extendedSalePriceHistId)
-                    || (Objects.equals(x.priceChangeRequestId, r.priceChangeRequestId) && r.applyStartAt.equals(x.applyEndAt))));
+            // 결재 대기 중인 연장의 새 복귀 행은 특가가 아직 기존 종료를 가리켜 혼자 철회해도 된다 (IM-163 A)
+            boolean specialAlive = extensionApplied(lk.rows, r) || lk.rows.stream().anyMatch(x -> x.isSale() && x.styleColorId == null && x.withdrawnAt == null
+                    && x.endedAt == null && Objects.equals(x.priceChangeRequestId, r.priceChangeRequestId) && r.applyStartAt.equals(x.applyEndAt));
             if (specialAlive) throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "복귀 행은 특가 행과 함께 철회합니다.");
         }
         Map<Long, PriceRow> set = new LinkedHashMap<>();
@@ -386,6 +685,28 @@ public class PriceChangeService {
         caches(lk.st, now);
         PriceRequestRow req = mapper.findRequestById(r.priceChangeRequestId);
         return new Withdrawn(req.priceChangeRequestNo, out);
+    }
+
+    /**
+     * 종료 변경 행 단위 철회 (PC-183 A, IM-163 A). 대기 행만, 사유는 MD 사유 중 할인 연장을 뺀 것.
+     * 요청에 남은 대기 종료 변경 행·반영 전 가격 행이 없으면 요청을 같은 사유로 철회해 닫는다
+     */
+    @Transactional
+    public EndChangeWithdrawn withdrawEndChange(long adminId, long priceEndChangeId, String reasonCd, String reasonCn) {
+        checkReason(reasonCd, reasonCn);
+        if ("DISCOUNT_EXTENDED".equals(reasonCd)) throw invalid("종료 변경 행은 할인 연장 사유로 철회할 수 없습니다 (PC-183 A).");
+        LocalDateTime now = LocalDateTime.now(clock);
+        Long styleId = mapper.findEndChangeStyleId(priceEndChangeId);
+        if (styleId == null) throw new BusinessException(ErrorCode.PRICE_REQUEST_NOT_FOUND, "종료 변경 행이 없습니다: " + priceEndChangeId);
+        lock(styleId);
+        PriceEndChangeRow e = mapper.findEndChange(priceEndChangeId);
+        PriceAudit audit = new PriceAudit();
+        if (!"PENDING".equals(e.endChangeStatusCd) || mapper.withdrawEndChangeRow(priceEndChangeId, adminId, reasonCd, blankToNull(reasonCn), now, audit) != 1)
+            throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "대기 중인 종료 변경 행만 철회할 수 있습니다 (이미 반영·반영하지 않음·철회).");
+        long reqId = e.priceChangeRequestId;
+        boolean closed = mapper.countPendingEndChanges(reqId) == 0 && mapper.countWaitingHists(reqId) == 0
+                && mapper.withdrawRequest(reqId, adminId, reasonCd, blankToNull(reasonCn), now, audit) == 1;
+        return new EndChangeWithdrawn(mapper.findRequestById(reqId).priceChangeRequestNo, priceEndChangeId, closed);
     }
 
     // ================================================================ 조회
@@ -422,6 +743,7 @@ public class PriceChangeService {
         m.put("withdrawalReasonCd", r.priceWithdrawalReasonCd);
         m.put("withdrawalReasonCn", r.priceWithdrawalReasonCn);
         m.put("rows", mapper.findRequestHists(r.priceChangeRequestId));
+        m.put("endChanges", mapper.findRequestEndChanges(r.priceChangeRequestId));
         return m;
     }
 
@@ -556,6 +878,18 @@ public class PriceChangeService {
         return l.subtract(s).multiply(HUNDRED).divide(l, 2, RoundingMode.HALF_UP);
     }
 
+    private static PriceRow find(List<PriceRow> rows, Long id) {
+        if (id == null) return null;
+        return rows.stream().filter(r -> r.priceHistId.longValue() == id).findFirst().orElse(null);
+    }
+
+    /** 반영된 스타일 전체 특가 연장의 새 복귀 행: 특가가 살아 있고 그 종료를 이 복귀 행의 요청이 바꿨다 */
+    private static boolean extensionApplied(List<PriceRow> rows, PriceRow r) {
+        if (r.extendedSalePriceHistId == null) return false;
+        PriceRow t = find(rows, r.extendedSalePriceHistId);
+        return t != null && t.withdrawnAt == null && t.endedAt == null && Objects.equals(t.applyEndChangeRequestId, r.priceChangeRequestId);
+    }
+
     private static PriceRow byId(List<PriceRow> rows, long id) {
         return rows.stream().filter(r -> r.priceHistId == id).findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRICE_REQUEST_NOT_FOUND, "가격 이력 행이 없습니다: " + id));
@@ -579,13 +913,24 @@ public class PriceChangeService {
         return h;
     }
 
-    private static void validateInput(CreateInput in, LocalDateTime now) {
-        if (in.title() == null || in.title().isBlank() || in.title().strip().length() > 67) throw invalid("제목은 1~67자입니다.");
-        if (in.desc() != null && in.desc().length() > 667) throw invalid("설명은 667자 이내입니다.");
-        if (in.lines() == null || in.lines().isEmpty()) throw invalid("가격 행이 없습니다.");
-        if (in.lines().size() > MAX_LINES) throw invalid("가격 행은 " + MAX_LINES + "개까지입니다.");
+    static final Set<String> END_REASONS = Set.of("CAMPAIGN_PLAN", "STOCK_CLEARANCE", "STOCK_SHORTAGE", "CORRECTION", "OTHER");
+
+    private static void validateInput(String title, String desc, List<Line> lines, List<EndChange> ends, LocalDateTime now) {
+        if (title == null || title.isBlank() || title.strip().length() > 67) throw invalid("제목은 1~67자입니다.");
+        if (desc != null && desc.length() > 667) throw invalid("설명은 667자 이내입니다.");
+        if (lines.isEmpty() && ends.isEmpty()) throw invalid("가격 행과 종료 변경이 모두 없습니다.");
+        if (lines.size() + ends.size() > MAX_LINES) throw invalid("가격 행과 종료 변경은 합쳐 " + MAX_LINES + "개까지입니다.");
+        Set<Long> targets = new HashSet<>();
+        for (EndChange e : ends) {
+            if (e.priceHistId() == null || e.newApplyEndAt() == null) throw invalid("종료 변경에는 대상 가격 이력 ID와 새 종료 일시가 필요합니다.");
+            if (!targets.add(e.priceHistId())) throw invalid("같은 가격 행의 종료 변경이 두 번 있습니다: " + e.priceHistId());
+            if (e.reasonCd() == null || !END_REASONS.contains(e.reasonCd())) throw invalid("종료 변경 사유가 잘못됐습니다: " + e.reasonCd());
+            if (List.of("CORRECTION", "OTHER").contains(e.reasonCd()) && (e.reasonCn() == null || e.reasonCn().isBlank()))
+                throw invalid("입력 오류 정정·기타 사유는 상세가 필수입니다 (PC-188 A).");
+            if (e.reasonCn() != null && e.reasonCn().length() > 334) throw invalid("종료 변경 상세 사유는 334자 이내입니다.");
+        }
         Set<String> keys = new HashSet<>();
-        for (Line l : in.lines()) {
+        for (Line l : lines) {
             String t = l.priceRowTypeCd();
             if (t == null || !List.of("LIST_PRICE", "SALE_PRICE", "SKU_EXTRA_PRICE").contains(t)) throw invalid("행 종류가 잘못됐습니다: " + t);
             if (l.styleId() == null) throw invalid("스타일 ID가 없습니다.");
