@@ -128,6 +128,19 @@ for g in list(range(1, 9)) + [10, 11]:
             why = f'그룹 {g}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
         GROUP_OF[no] = g
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{GLABEL.get(g, f"그룹 {g}")} ({GNAME[g]}) 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+
+# 2026-12-10 넘김 받기 2-3 (CL-92~CL-94). 질문 원문은 handoff/orig_2026-12-10d.md (handoff/q1210.py make)
+sys.path.insert(0, os.path.join(HERE, '..', 'handoff'))
+from q1210 import make as _hmake
+_h1210d = _hmake('orig_2026-12-10d.md', '경위: 2026-12-10 wyffashion 계정. 넘김 받기 2-2 커밋(`d32d938`) 뒤 사용자 "다음 작업 제안" → 제안 A(넘김 받기 2-3: 마케팅·전시·고객 지원 묶음 안 도메인끼리) "a" → 질문 6개 2개 그룹(그룹 1 마케팅·전시 PM-148~PM-150, 그룹 2 고객 지원 CL-92~CL-94), 처음 답 "a"를 되물어 답 "a, a, a/a, a, a", 모두 추천안. 번호는 같은 묶음 마지막 번호 뒤(도메인 통합 DG-8 A)이고, 마케팅·전시는 리뷰 기록, 고객 지원은 고객센터 기록에 이어 적는다. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10d.md`.\n\n')
+def _h(no, target, ref, first=None):
+    e = _h1210d(no, target, 'A', '그룹 2 (고객 지원) 답 "a, a, a"', ref, first)
+    return (e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9])
+C += [
+ _h('CL-92', '클레임 정책명세 잠금 순서 조', '클레임 정책명세 잠금 순서 조 새 항(2차): 반품 검수 완료로 남은 수량 0이면 ⑤ 클레임 상품 다음·⑥ 결제 앞에 리뷰 행을 잠그고 숨김 `ORDER_RETURNED`, 적립 회수는 결제 잠금 순서 안. 컬럼 그대로. 리뷰 정책명세 넘김(클레임) [반영].'),
+ _h('CL-93', '클레임 정책명세 교환 SKU와 재고 조', '같은 조 새 항(2차): 마지막으로 끝난 교환 SKU 조회 규칙. 컬럼 그대로. 기록 주: 질문의 "처리 결과 교환 완료"는 클레임 상품 처리 결과 값(대기·승인·거절 등)에 없어, 반영은 "클레임 상태 완료이고 승인 수량 1 이상인 교환 클레임 상품"으로 적음.', first='CL-92'),
+ _h('CL-94', '리뷰·전시 정책명세 넘김(고객센터) 줄', '닫음(닫기 확인 A). 리뷰 넘김(고객센터) 줄에 [반영: 리뷰 PM-148 A, 고객센터 CL-44 A·CL-45 A·CL-83 A·CL-89 A], 전시 넘김(고객센터) 줄에 [반영: 고객센터 정책명세 첫 장·FAQ 설명]. 고객센터 문서는 그대로.', first='CL-92'),
+]
 assert [c[0] for c in C] == [f'CL-{i}' for i in range(43, 43 + len(C))], [c[0] for c in C]
 CHANGED = {}
 

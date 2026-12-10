@@ -11,7 +11,7 @@ _s = _u.spec_from_file_location('cs_col_review', os.path.join(HERE, '..', 'cs', 
 R = _u.module_from_spec(_s)
 _s.loader.exec_module(R)
 S.META0 = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS'
-LEGAL = {f'CL-{n}' for n in range(86, 92)}  # 법률 검토 질문(CL-86~CL-91)은 패턴 검토 세부에 없어 세부 대조에서 뺀다 (리뷰 LEGAL과 같은 방식)
+LEGAL = {f'CL-{n}' for n in range(86, 95)}  # 법률 검토 질문(CL-86~CL-91)은 패턴 검토 세부에 없어 세부 대조에서 뺀다. 넘김 받기 2-3(CL-92~CL-94)도 같음 (리뷰 LEGAL과 같은 방식)
 DEC = {c[0]: c for c in R.C if c[0] not in LEGAL}
 PAT = R.ORIG[0]
 

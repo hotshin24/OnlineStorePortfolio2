@@ -140,8 +140,8 @@ table(t='PRM_REVIEW', ko='상품 리뷰', en='Product Review',
   ts('TEMP_MEASURE_END_AT', '임시조치 종료 일시', 'Temporary Measure End At',
      '숨김 사유가 권리침해 임시조치면 필수, 아니면 NULL (CK). 숨김 시각 + 정책값 `REVIEW_TEMP_MEASURE_PERIOD`(30일, 정보통신망법 44조의2 4항 상한)이고 상태 변경 일시 + 30일을 넘을 수 없다 (CK, PM-143 A). '
      '만료 때 재게시 요청이 없으면 일 배치가 관리자 삭제로 바꾸고 이 값과 사유는 남긴다. 만료 정책값 `REVIEW_TEMP_MEASURE_ALERT_DAYS`(3일) 전 담당 알림 (PM-144 A, 배치 넘김).', ck='CK (테이블 수준)'),
-  ref('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 접수 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier',
-      desc='삭제 요청을 받은 고객센터 문의 `CLM_INQUIRY`(이름 후보, 고객센터 설계 전, 값 참조). 비회원 신청인도 고객센터로 받는다. 숨김 사유가 권리침해 임시조치면 필수 (CK, PM-143 A, 고객센터 넘김). 신청인 통지 수단은 문의 행에 있다.'),
+  fk('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 접수 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier', 'CLM_INQUIRY', 'Y',
+      desc='삭제 요청을 받은 고객센터 문의(업무 구분 권리침해 `RIGHTS_INFRINGEMENT`, 대상 리뷰 필수, 고객센터 CL-44 A·CL-83 A). 비회원 신청인도 고객센터로 받고 신청인 통지 수단은 문의 행의 결과 통지 수단이다(CL-89 A). 숨김 사유가 권리침해 임시조치면 필수 (CK, PM-143 A). 문의 행은 리뷰가 가리키는 동안 남는다(CL-80 A, PM-148 A).'),
  ]),
  ('이의제기', [
   ts('OBJECTION_AT', '이의제기 일시', 'Objection At', '숨김 사유의 `ATTR` 이의제기 가능일 때만, 숨김 1회당 1번 (PM-126 A, 앱 검사). 권리침해 임시조치면 이 칸이 작성자의 재게시 요청이고 관리자가 임시조치 종료 전에 판단한다 (PM-144 A). 다시 게시되면 다음 숨김을 위해 이 그룹을 비우지 않고 다음 이의제기 때 덮어쓴다(이력은 상태 이력).', ck='CK (테이블 수준)'),
@@ -190,7 +190,7 @@ table(t='PRM_REVIEW', ko='상품 리뷰', en='Product Review',
       'IX `IX_PRM_REVIEW_STYLE_COLOR` (`STYLE_ID`, `STYLE_COLOR_ID`) (복합 FK, 컬러별 수)',
       'IX `IX_PRM_REVIEW_AGGREGATE_CHANGED_AT` (`AGGREGATE_CHANGED_AT`) (상품 캐시 배치, PM-131 A)', 'IX `IX_PRM_REVIEW_CONTENT_PURGE_DUE_AT` (`CONTENT_PURGE_DUE_AT`) (내용 비움 배치)', 'IX `IX_PRM_REVIEW_TEMP_MEASURE_END_AT` (`TEMP_MEASURE_END_AT`) (임시조치 만료 배치, PM-144 A)',
       'IX `IX_PRM_REVIEW_MEMBER_ID` (`MEMBER_ID`, FK, 내 리뷰·탈퇴·병합)', 'IX `IX_PRM_REVIEW_SKU_ID` (`SKU_ID`, FK)', 'IX `IX_PRM_REVIEW_GRADE_ID` (`GRADE_ID`, FK)',
-      'IX `IX_PRM_REVIEW_HIDDEN_BY_ADMIN_USER_ID` (`HIDDEN_BY_ADMIN_USER_ID`, FK)', 'IX `IX_PRM_REVIEW_OBJECTION_ADMIN` (`OBJECTION_PROCESSED_BY_ADMIN_USER_ID`, FK, 원래 이름 `IX_PRM_REVIEW_OBJECTION_PROCESSED_BY_ADMIN_USER_ID`)',
+      'IX `IX_PRM_REVIEW_HIDDEN_BY_ADMIN_USER_ID` (`HIDDEN_BY_ADMIN_USER_ID`, FK)', 'IX `IX_PRM_REVIEW_RIGHTS_REQUEST_INQUIRY_ID` (`RIGHTS_REQUEST_INQUIRY_ID`, FK, PM-148 A)', 'IX `IX_PRM_REVIEW_OBJECTION_ADMIN` (`OBJECTION_PROCESSED_BY_ADMIN_USER_ID`, FK, 원래 이름 `IX_PRM_REVIEW_OBJECTION_PROCESSED_BY_ADMIN_USER_ID`)',
       'IX `IX_PRM_REVIEW_SELLER_REPLY_ADMIN_USER_ID` (`SELLER_REPLY_ADMIN_USER_ID`, FK)', 'IX `IX_PRM_REVIEW_BEST_SELECTED_BY_ADMIN_USER_ID` (`BEST_SELECTED_BY_ADMIN_USER_ID`, FK)'],
  check=['`(REVIEW_STATUS_CD IN (\'HIDDEN\', \'DELETED_BY_ADMIN\')) = (HIDDEN_REASON_CD IS NOT NULL)` (PM-121 A, PM-122 A)',
         '`HIDDEN_REASON_CD IS NULL OR HIDDEN_REASON_CD <> \'OTHER\' OR HIDDEN_REASON_DETAIL_CN IS NOT NULL`',
@@ -225,7 +225,7 @@ table(t='PRM_REVIEW_MEDIA', ko='리뷰 미디어', en='Review Media',
  ]),
  ('마케팅 활용 동의', [
   yn('MARKETING_USE_CONSENT_YN', '마케팅 활용 동의 여부', 'Marketing Use Consent Yes or No', 'N',
-     '이 사진·영상을 리뷰 밖(상품 상세 상단, 전시 콘텐츠, SNS 광고)에 써도 되는지. 작성 화면에서 따로 체크받고 철회할 수 있다. Y인 것만 전시 콘텐츠 등에서 고를 수 있고, 철회하면 쓰고 있는 곳에 알리고 새 사용을 막는다 (PM-147 A, 전시 넘김). 리뷰 안 노출은 동의가 필요 없다.'),
+     '이 사진·영상을 리뷰 밖(상품 상세 상단, 전시 콘텐츠, SNS 광고)에 써도 되는지. 작성 화면에서 따로 체크받고 철회할 수 있다. Y인 것만 전시 콘텐츠 등에서 고를 수 있고, 철회하면 쓰고 있는 곳에 알리고 새 사용을 막는다 (PM-147 A). 전시 콘텐츠는 본문 블록 출처 키 `reviewMediaId`로 찾아 사용 허용 종료를 당긴다 (PM-149 A). 리뷰 안 노출은 동의가 필요 없다.'),
   ts('MARKETING_USE_CONSENTED_AT', '마케팅 활용 동의 일시', 'Marketing Use Consented At', '동의 Y ⇔ NOT NULL (CK). 철회하면 N과 NULL (PM-147 A).', ck='CK (테이블 수준)'),
  ]),
  ('노출', [
@@ -372,8 +372,6 @@ CONFIRM = [
  ('정책값', '`REVIEW_POLICY` 10개 모두 질문 표의 제안값 [예]이다. 출시 전에 정한다 (CM-26 A).', '`REVIEW_POLICY`'),
  ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 반영 때 넣은 [제안] 예시다. 관리 분류별 항목과 값 목록은 MD와 정한다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`'),
  ('대가 표시 범위', '모든 구매자에게 같은 조건인 이벤트 적립을 일괄 안내로 갈음해도 되는지 [확인 필요: 법무] (PM-137 A).', '`COMPENSATION_TYPE_CD`'),
- ('권리침해 접수', '권리침해 삭제 요청은 고객센터 문의로 받는다. 문의 테이블·접수 화면·신청인 통지 수단은 고객센터 설계 때 정한다 (PM-143 A).', '`RIGHTS_REQUEST_INQUIRY_ID`'),
- ('다른 도메인 반영', '리뷰가 넘긴 일(회원 탈퇴 확정·병합, 상품 캐시 갱신·세대 합산, 결제 적립 회수, 주문·배치 10년 삭제 단계·캐시·파일 정리 작업, 시스템 답글 데이터 변경 대상, 알림 답글·이의제기 결과·리뷰 작성 요청)은 각 도메인을 다시 열 때 그 도메인 결정 번호로 묻는다.', '정책명세 넘김 사항'),
  ('2차 DDL', '모두 2차라 1차 DDL에 없다 (PM-141 A). DDL 대응 파일은 2차 때 만든다.', '구현 2차'),
 ]
 

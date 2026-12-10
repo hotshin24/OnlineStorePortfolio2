@@ -1,7 +1,7 @@
 ---
 title: 마케팅·전시 묶음 · 리뷰 (PRM_) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/rvw/erd_rvw.py (2026-12-08). 컬럼 없이 테이블과 관계만 그렸다. 리뷰 테이블 4개(모두 2차, 이름 후보, PM-101~PM-142). 다른 도메인 상자는 리뷰 FK가 가리키는 테이블이다. 관리자 FK 6개, 스타일 컬러 복합 FK는 그리지 않았다. 적립 원장·교환 클레임 상품은 값 참조라 선이 없다.
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/rvw/erd_rvw.py (2026-12-10). 컬럼 없이 테이블과 관계만 그렸다. 리뷰 테이블 4개(모두 2차, 이름 후보, PM-101~PM-148). 다른 도메인 상자는 리뷰 FK가 가리키는 테이블이다. 관리자 FK 6개, 스타일 컬러 복합 FK는 그리지 않았다. 적립 원장·교환 클레임 상품은 값 참조라 선이 없다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)
 erDiagram
     %% ---- 리뷰
@@ -15,6 +15,8 @@ erDiagram
     PRM_REVIEW_HELPFUL["PRM_REVIEW_HELPFUL 리뷰 도움돼요"] {
     }
     %% ---- 다른 도메인
+    CLM_INQUIRY["CLM_INQUIRY (고객 지원 묶음)"] {
+    }
     MBR_GRADE["MBR_GRADE (회원 도메인)"] {
     }
     MBR_MEMBER["MBR_MEMBER (회원 도메인)"] {
@@ -31,6 +33,7 @@ erDiagram
     PRD_STYLE ||--o{ PRM_REVIEW : "STYLE_ID, REVIEW_GROUP_STYLE_ID"
     PRD_SKU ||--o{ PRM_REVIEW : "SKU_ID"
     MBR_GRADE |o--o{ PRM_REVIEW : "GRADE_ID"
+    CLM_INQUIRY |o--o{ PRM_REVIEW : "RIGHTS_REQUEST_INQUIRY_ID"
     PRM_REVIEW ||--o{ PRM_REVIEW_MEDIA : "REVIEW_ID"
     PRM_REVIEW ||--o{ PRM_REVIEW_REPORT : "REVIEW_ID"
     MBR_MEMBER ||--o{ PRM_REVIEW_REPORT : "REPORTER_MEMBER_ID"

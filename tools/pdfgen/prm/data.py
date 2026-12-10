@@ -154,7 +154,8 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
  ]),
  ('이벤트 적립 (유형 이벤트 적립만)', [
   cd('ACCRUAL_TRIGGER_CD', '적립 계기 코드', 'Accrual Trigger Code', 'Y',
-     desc='구매 확정, 리뷰 작성, 포토 리뷰 작성, 가입 (PM-26 A). 이벤트 적립이면 필수, 아니면 NULL (CK). 결제 적립 원장 적립 행에 근거 정책 ID를 남긴다(결제 넘김).', ck='CK (값 목록), CK (테이블 수준)'),
+     desc='구매 확정, 리뷰 작성, 포토 리뷰 작성, 가입 (PM-26 A). 이벤트 적립이면 필수, 아니면 NULL (CK). 결제 적립 원장 적립 행에 근거 정책 ID를 남긴다(결제 넘김). '
+          '리뷰 계기(리뷰 작성, 포토 리뷰 작성)면 임직원 제외 Y (CK, PM-150 A). 리뷰 계기 정책에는 별점·내용 조건을 두지 않는다(그런 칸 없음, 리뷰 PM-146 A).', ck='CK (값 목록), CK (테이블 수준)'),
   qty('POINT_VALID_MONTH_CNT', '적립금 유효 개월', 'Point Valid Months', '이벤트 적립이면 1 이상 필수, 아니면 NULL (CK, PM-26 A).', null='Y', df='', ck='CK (테이블 수준)'),
  ]),
  ('결제 수단 조건 (유형 결제 수단 행사만)', [
@@ -214,6 +215,7 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
         '`MAX_ISSUE_QTY IS NULL OR ISSUED_QTY <= MAX_ISSUE_QTY` (PM-34 A)',
         '`PER_MEMBER_ISSUE_LIMIT_QTY`와 `PER_MEMBER_LIMIT_PERIOD_CD`는 함께 NULL / NOT NULL (PM-35 A)',
         '`DISCOUNT_POLICY_TYPE_CD = \'POINT_ACCRUAL\'`이면 `ACCRUAL_TRIGGER_CD IS NOT NULL AND POINT_VALID_MONTH_CNT IS NOT NULL AND POINT_VALID_MONTH_CNT >= 1 AND BENEFIT_METHOD_CD IN (\'FIXED_AMOUNT\', \'RATE\')`, 아니면 두 컬럼 NULL (PM-26 A)',
+        '`ACCRUAL_TRIGGER_CD IS NULL OR ACCRUAL_TRIGGER_CD NOT IN (\'REVIEW_WRITTEN\', \'PHOTO_REVIEW_WRITTEN\') OR EMPLOYEE_EXCLUDED_YN = \'Y\'` (PM-150 A, 리뷰 PM-145 A)',
         '`DISCOUNT_POLICY_TYPE_CD = \'PAYMENT_METHOD_DISCOUNT\'`이면 `CONDITION_PAYMENT_METHOD_CD IS NOT NULL AND CONDITION_PAYMENT_METHOD_CD NOT IN (\'VIRTUAL_ACCOUNT\', \'ACCOUNT_TRANSFER\')`, 아니면 조건 3개 NULL (PM-27 A, 결제 10-4 B)',
         '`CONDITION_CARD_COMPANY_CD IS NULL OR CONDITION_PAYMENT_METHOD_CD IN (\'CARD\', \'ONE_CLICK\')`, `CONDITION_EASY_PAY_PROVIDER_CD IS NULL OR CONDITION_PAYMENT_METHOD_CD = \'EASY_PAY\'` (PM-27 A)',
         '`DISCOUNT_POLICY_TYPE_CD = \'FREEBIE\'`이면 `FREEBIE_ITEM_ID IS NOT NULL AND FREEBIE_QTY IS NOT NULL AND FREEBIE_QTY >= 1`, 아니면 사은품 3개 NULL. '

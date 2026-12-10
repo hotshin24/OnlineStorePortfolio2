@@ -125,6 +125,19 @@ for g in range(1, 11):
             why = f'그룹 {g}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
         GROUP_OF[no] = g
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{GLABEL.get(g, f"그룹 {g}")} ({GNAME[g]}) 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+
+# 2026-12-10 넘김 받기 2-3 (PM-148~PM-150). 질문 원문은 handoff/orig_2026-12-10d.md (handoff/q1210.py make)
+sys.path.insert(0, os.path.join(HERE, '..', 'handoff'))
+from q1210 import make as _hmake
+_h1210d = _hmake('orig_2026-12-10d.md', '경위: 2026-12-10 wyffashion 계정. 넘김 받기 2-2 커밋(`d32d938`) 뒤 사용자 "다음 작업 제안" → 제안 A(넘김 받기 2-3: 마케팅·전시·고객 지원 묶음 안 도메인끼리) "a" → 질문 6개 2개 그룹(그룹 1 마케팅·전시 PM-148~PM-150, 그룹 2 고객 지원 CL-92~CL-94), 처음 답 "a"를 되물어 답 "a, a, a/a, a, a", 모두 추천안. 번호는 같은 묶음 마지막 번호 뒤(도메인 통합 DG-8 A)이고, 마케팅·전시는 리뷰 기록, 고객 지원은 고객센터 기록에 이어 적는다. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10d.md`.\n\n')
+def _h(no, target, ref, first=None):
+    e = _h1210d(no, target, 'A', '그룹 1 (마케팅·전시) 답 "a, a, a"', ref, first)
+    return (e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9])
+C += [
+ _h('PM-148', '`PRM_REVIEW.RIGHTS_REQUEST_INQUIRY_ID`', '값 참조를 FK → `CLM_INQUIRY`(둘 다 2차, 제약도 2차)로, IX `IX_PRM_REVIEW_RIGHTS_REQUEST_INQUIRY_ID`. 설명의 "고객센터 설계 전"을 지우고 업무 구분 권리침해·대상 리뷰 필수(CL-44 A, CL-83 A)·신청인 통지 수단(CL-89 A)·문의 행 유지(CL-80 A)를 적음. `CONFIRM` "권리침해 접수"와 정책명세 `OPEN` 같은 문장을 지움, 정책명세 권리침해 삭제 요청 2항 끝 문장. 같이 `CONFIRM` "다른 도메인 반영"도 지움(넘김 받기 2-1~2-3으로 넘김 줄이 모두 [반영]). 리뷰 정책명세 넘김(클레임·전시·고객센터·프로모션) [반영], 고객센터 정책명세 넘김(리뷰) [반영]. ERD 리뷰 쪽에 `CLM_INQUIRY` 상자.'),
+ _h('PM-149', '전시 `PRM_DISPLAY_CONTENT` `BODY_BLOCK_JSON`·`USAGE_ALLOWED_UNTIL_AT`', '테이블·컬럼 추가 없음. 본문 블록 설명에 출처 키 `reviewMediaId`와 저장 때 동의 검사(앱), 사용 허용 종료 설명에 동의 철회 때 철회 시각으로 당김. 전시 정책명세 전시 콘텐츠 조 새 항(2차), 리뷰 미디어 `MARKETING_USE_CONSENT_YN` 설명 끝 문장.', first='PM-148'),
+ _h('PM-150', '프로모션 `PRM_DISCOUNT_POLICY` `ACCRUAL_TRIGGER_CD`, 테이블 수준 CHECK', '새 CHECK: 리뷰 계기(`REVIEW_WRITTEN`, `PHOTO_REVIEW_WRITTEN`)면 `EMPLOYEE_EXCLUDED_YN = Y`. 적립 계기 설명 끝 문장, 프로모션 정책명세 이벤트 적립 조 새 항(2차, 임직원 구매 리뷰 적립 안 함 앱 검사·별점·내용 조건 없음·적립 금액 공지).', first='PM-148'),
+]
 assert [c[0] for c in C] == [f'PM-{i}' for i in range(101, 101 + len(C))], [c[0] for c in C]
 CHANGED = {}
 

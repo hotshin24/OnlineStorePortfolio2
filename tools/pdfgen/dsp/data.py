@@ -442,11 +442,13 @@ table(t='PRM_DISPLAY_CONTENT', ko='전시 콘텐츠', en='Display Content', ldel
   ('SUMMARY_DESC', '요약 문구', 'Summary Description', 'VARCHAR(167)', 'Y', '', '', '목록 카드 한 줄.'),
   ('THUMBNAIL_IMAGE_PATH_VAL', '대표 이미지 경로', 'Thumbnail Image Path Value', 'VARCHAR(500)', 'N', '', '', '목록 카드 이미지.'),
   ('BODY_BLOCK_JSON', '본문 블록', 'Body Block JSON', 'JSON', 'N', '', '',
-   '블록 배열: 글·이미지(경로·대체 텍스트)·영상·상품 태그 묶음(태그 행의 이미지 키) (PM-71 A). 상품은 태그 테이블이 가리키고 JSON에 스타일 ID를 두지 않는다. 화면이 블록 순서대로 그린다.'),
+   '블록 배열: 글·이미지(경로·대체 텍스트)·영상·상품 태그 묶음(태그 행의 이미지 키) (PM-71 A). 상품은 태그 테이블이 가리키고 JSON에 스타일 ID를 두지 않는다. 화면이 블록 순서대로 그린다. '
+   '리뷰 사진·영상을 쓰는 이미지·영상 블록은 출처 키 `reviewMediaId`(리뷰 미디어 ID 값)를 두고, 저장 때 그 미디어의 마케팅 활용 동의가 Y인지 앱이 검사한다 (PM-149 A, 리뷰 PM-147 A).'),
   ('BODY_JSON_STRUCTURE_VER', '본문 JSON 구조 버전', 'Body JSON Structure Version', 'INT', 'N', '1', 'CK (1 이상)', '블록 형식이 바뀌면 올린다 (상품 PC-198 A와 같은 방식).'),
  ]),
  ('사용 허용', [
-  ts('USAGE_ALLOWED_UNTIL_AT', '사용 허용 종료 일시', 'Usage Allowed Until At', '모델 초상권·촬영물 사용 계약 끝. NULL이면 제한 없음. 지나면 일 배치가 종료로 바꾸고 담당에게 알림, 정책값 일수 전에 사전 알림 (PM-72 A, 알림 넘김).'),
+  ts('USAGE_ALLOWED_UNTIL_AT', '사용 허용 종료 일시', 'Usage Allowed Until At', '모델 초상권·촬영물 사용 계약 끝. NULL이면 제한 없음. 지나면 일 배치가 종료로 바꾸고 담당에게 알림, 정책값 일수 전에 사전 알림 (PM-72 A, 알림 넘김). '
+     '쓰고 있는 리뷰 사진의 마케팅 활용 동의가 철회되면 철회 트랜잭션이 이 값을 철회 시각으로 당기고 담당에게 알린다 (PM-149 A).'),
   ('USAGE_CONDITION_MEMO_CN', '사용 조건 메모', 'Usage Condition Memo Content', 'VARCHAR(334)', 'Y', '', '', '계약 조건 요약. 구조화는 계약 도메인 몫 (상품 PC-171과 같음). 예: 모델 A 국내 온라인만 2027-02-28까지.'),
  ]),
  ('경제적 이해관계 표시', [
