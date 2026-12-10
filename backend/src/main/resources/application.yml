@@ -56,6 +56,9 @@ shop:
     resend-min-interval: 60s          # VERIFICATION_RESEND_MIN_INTERVAL (SY-17 A)
     daily-send-limit: 20              # VERIFICATION_DAILY_SEND_LIMIT (SY-17 A)
     cookie-secure: ${SHOP_ADMIN_COOKIE_SECURE:true}   # 세션·CSRF 쿠키 Secure (IM-123 A)
+    long-inactive-lock-period: 90d    # LONG_INACTIVE_LOCK_PERIOD (AD-6 A, 값 [미정]이라 제안값 [확인 필요])
+    retired-contact-retention: 0d     # RETIRED_PII_RETENTION_PERIOD 0일 (AD-27 A)
+    temporary-password-length: 12     # 임시 비밀번호 길이 (IM-205 A)
     # 인증번호 문자 어댑터 (IM-117 A). 알림 구현 전이라 가짜 구현(fake)만 있다
     sms:
       client: fake
@@ -106,6 +109,7 @@ shop:
       ord-auto-purchase-confirm: "0 0 2 * * *"   # 자동 구매 확정 (작업 목록 매일 02:00, OC-194 A)
       prd-price-apply: PT1M           # 가격 반영 (IM-139 A·IM-140 A, 1분마다)
       prd-price-approval-expiry: PT10M # 가격 결재 기한 경과 정리 (IM-139 A, 10분마다)
+      sys-admin-inactive-lock: "0 0 3 * * *"   # 관리자 장기 미사용 잠금 (작업 목록 매일 03:00, AD-6 A, IM-209 A)
       prd-display-start: PT1M         # 상품 공개 시작 (IM-169 A, 작업 목록 1분마다)
       prd-daily-check: "0 10 5 * * *" # 상품 매일 검증 (IM-175 A, 매일 05:10)
   product:

@@ -20,14 +20,19 @@ import java.time.Duration;
  * @param resendMinInterval        SYSTEM_POLICY VERIFICATION_RESEND_MIN_INTERVAL (SY-17 A)
  * @param dailySendLimit           SYSTEM_POLICY VERIFICATION_DAILY_SEND_LIMIT (SY-17 A)
  * @param cookieSecure             세션·CSRF 쿠키 Secure 속성 (IM-123 A). 로컬 http 개발만 false
+ * @param longInactiveLockPeriod   ADMIN_POLICY LONG_INACTIVE_LOCK_PERIOD: 마지막 로그인(없으면 발급) 뒤 이 기간이 지난 사용 중 계정을 매일 배치가 잠금 (AD-6 A, 값 [미정])
+ * @param retiredContactRetention  ADMIN_POLICY RETIRED_PII_RETENTION_PERIOD: 퇴사일 + 이 기간이 파기 예정일 (0일 = 퇴사 다음 날 파기, AD-27 A)
+ * @param temporaryPasswordLength  발급·재설정 임시 비밀번호 길이 (IM-205 A, 작성 규칙 최소 길이 이상)
  */
 @ConfigurationProperties("shop.admin")
 public record AdminProperties(int loginFailLimit, Duration passwordExpirePeriod, int passwordHistoryCount, int passwordMinLength,
                               int passwordMinCharTypes, Duration sessionIdleTimeout, Duration sessionAbsoluteTimeout,
                               Duration verificationExpiry, int verificationAttemptLimit, Duration resendMinInterval, int dailySendLimit,
-                              boolean cookieSecure) {
+                              boolean cookieSecure, Duration longInactiveLockPeriod, Duration retiredContactRetention,
+                              int temporaryPasswordLength) {
     public AdminProperties {
-        if (loginFailLimit < 1 || passwordMinLength < 1 || passwordMinCharTypes < 1 || passwordMinCharTypes > 4 || verificationAttemptLimit < 1)
+        if (loginFailLimit < 1 || passwordMinLength < 1 || passwordMinCharTypes < 1 || passwordMinCharTypes > 4 || verificationAttemptLimit < 1
+                || temporaryPasswordLength < passwordMinLength || longInactiveLockPeriod.isNegative() || retiredContactRetention.isNegative())
             throw new IllegalStateException("shop.admin 정책값 범위가 틀림");
     }
 }

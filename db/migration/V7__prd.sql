@@ -1,4 +1,4 @@
--- V7__prd.sql: PRD 1차 테이블 15개 (tools/pdfgen/ddl/gen.py가 prd 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V7__prd.sql: PRD 1차 테이블 16개 (tools/pdfgen/ddl/gen.py가 prd 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE PRD_STYLE (
@@ -804,6 +804,35 @@ CREATE TABLE PRD_DISPLAY_CONTENT_HIST (
   KEY IX_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID (APPROVAL_STATUS_HIST_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 표시 내용 버전 이력 (표시·광고 기록) | Product Display Content Version History | 전자상거래법 6조·시행령 6조 1항 1호의 표시·광고 기록. 상세 문구, 고시, 철회 제한 고지, 대표 이미지, 출고 예정일, 기능성 표시, 상품명, 상세 이미지·영상, 실측표를 게시할 때마다 그 버전을 1행으로 남긴다 (상품 결정 44 B, PC-194 A로 "바꿀 때 이전 버전"에서 "게시를 시작할 때 지금 버전"으로 변경). 진행 중 버전은 종료 일시가 NULL이고, 내릴 때는 그 행의 종료·종료 사유·최소 보존 일시를 한 UPDATE로 채운다(PC-301 A). 처음 공개되는 스타일·컬러의 모든 유형 첫 버전 행은 공개 시작 배치가 스타일·컬러 최초 공개 일시(FIRST_DISPLAYED_AT)와 한 트랜잭션에서 게시 시각으로 쓰고(판매 시작 스케줄러 PC-45 A와 같은 방식), 고객 화면·예약·주문은 최초 공개 일시가 채워진 뒤에만 연다. 주문은 진행 중 고시 버전이 없으면 거부한다. 공개 뒤 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A, PC-304 A). 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). 새 버전으로 바꿀 때는 스타일 행을 잠근 한 트랜잭션에서 ① 이전 행을 종료 일시 T·사유 UNPUBLISHED·최소 보존 일시(T + 6개월 이상, PC-301 A)로 한 UPDATE에서 닫고 ② 새 행을 시작 T로 넣은 뒤 ③ 이전 행의 사유를 REPLACED로 바꾸고 다음 버전에 새 행 ID를 넣는다. 진행 중 1개 UK와 REPLACED ⇔ 다음 버전 CHECK·자기 FK를 함께 지키는 순서다(MySQL은 제약 검사를 커밋까지 미루지 않아 새 행을 먼저 넣거나 이전 행을 바로 REPLACED로 닫으면 막힌다). 중간에 실패하면 전체를 되돌리고, ①의 임시 사유는 공용 변경 로그에 남기지 않고 최종 값만 남긴다 (PC-265 A). 내용은 원천(상세 콘텐츠, 브랜드 기본값, 제조연월 캐시, SKU 실측 예외)을 합친 고객 화면의 최종 값이고, 최종 값의 해시가 진행 중 버전과 같으면 새 버전을 만들지 않는다 (PC-195 A, PC-198 A). "그 시각에 무엇이 보였나"는 스타일·컬러·유형과 시각으로 시작 ≤ 시각 < 종료(종료 NULL은 지금까지)인 행을 찾는다. 주문 상품은 구매 당시 고시 버전만 가리킨다 (PC-196 A, 주문 OC-7 A). 채널·화면 위치 컬럼은 두지 않는다. 텍스트는 채널 공통이고 미디어 노출 채널은 미디어 증빙 목록 항목에 담는다 (PC-206 A). 공용 변경 로그에는 변경 사실만 남긴다 (16 B).';
 
+CREATE TABLE PRD_SALES_DAILY_STAT (
+  SALES_DT DATE NOT NULL COMMENT '판매 일자 | Sales Date | 판매는 주문 결제 완료 일시 ORD_ORDER.PAYMENT_COMPLETED_AT의 날짜(KST)이고 결제 완료된 주문만 센다. 통계 일 매출과 같은 날짜 기준이다. 취소·반품은 발생일(취소 처리 일시, 반품 완료 일시)의 행에 넣는다. 예: 12-09 23:50 주문, 12-10 00:05 결제면 12-10 행, 12-11 결품 취소 1장은 12-11 행 (PC-335 A, PC-337 A, 통계 ST-14 A).',
+  SKU_ID BIGINT NOT NULL COMMENT 'SKU 식별 번호 | SKU Identifier',
+  STYLE_ID BIGINT NOT NULL COMMENT '스타일 식별 번호 (중복 저장) | Style Identifier (Denormalized) | 스타일 단위 집계용.',
+  STYLE_COLOR_ID BIGINT NOT NULL COMMENT '컬러 식별 번호 (중복 저장) | Style Color Identifier (Denormalized) | 복합 FK FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, 이 컬럼) → 스타일 컬러 UK (STYLE_ID, STYLE_COLOR_ID)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).',
+  ORDER_QTY INT NOT NULL DEFAULT 0 COMMENT '주문 수량 | Order Quantity | 그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).',
+  ORDER_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '주문 금액 (원화) | Order Amount (KRW) | 상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 PRODUCT_SALES_AMT와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).',
+  CANCEL_QTY INT NOT NULL DEFAULT 0 COMMENT '취소 수량 | Cancel Quantity | 그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).',
+  CANCEL_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '취소 금액 (원화) | Cancel Amount (KRW) | 취소 수량 × 판매가 (할인 전, PC-336 A).',
+  RETURN_QTY INT NOT NULL DEFAULT 0 COMMENT '반품 수량 | Return Quantity | 그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).',
+  RETURN_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '반품 금액 (원화) | Return Amount (KRW) | 반품 수량 × 판매가 (할인 전, PC-336 A, 2차).',
+  AGGREGATED_AT DATETIME(6) NOT NULL COMMENT '집계 일시 | Aggregated At | 이 행을 마지막으로 넣은 집계 작업 실행 시각. 최근 n일은 날마다 다시 넣어 바뀐다 (PC-337 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_PRD_SALES_DAILY_STAT PRIMARY KEY (SALES_DT, SKU_ID),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_ORDER_QTY CHECK (ORDER_QTY >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_ORDER_AMT CHECK (ORDER_AMT >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_CANCEL_QTY CHECK (CANCEL_QTY >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_CANCEL_AMT CHECK (CANCEL_AMT >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_RETURN_QTY CHECK (RETURN_QTY >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_RETURN_AMT CHECK (RETURN_AMT >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='SKU 일별 판매 집계 | SKU Daily Sales Statistics | 결제 완료 주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분, 관리자 통계 상품 판매 순위 화면(통계 ST-10 A)에 쓴다 (상품 결정 39 D, 39-1 A). 1차 테이블이다 (PC-334 A). DB 배치(MySQL Event Scheduler) 작업 PRD_SALES_AGGREGATE가 매일 01:20에 전날 + 최근 n일(통계 정책값 STAT_REAGGREGATE_DAYS)을 지우고 다시 넣는다 (MY-12 A, PC-337 A, PC-338 A).';
+
 CREATE TABLE PRD_CATEGORY (
   CATEGORY_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '상품 관리 분류 고유 식별 번호 | Product Category Unique Identifier | 회원 선호 FK가 참조한다 (회원 결정 38-6 B).',
   CATEGORY_LEVEL_VAL INT NOT NULL COMMENT '관리 분류 단계 (1 대, 2 중, 3 소) | Category Level Value',
@@ -1144,6 +1173,7 @@ ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID FOREIGN KEY (APPROVED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID FOREIGN KEY (APPROVAL_STATUS_HIST_ID) REFERENCES SYS_STATUS_HIST (STATUS_HIST_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID FOREIGN KEY (STYLE_ID, STYLE_COLOR_ID) REFERENCES PRD_STYLE_COLOR (STYLE_ID, STYLE_COLOR_ID);
+ALTER TABLE PRD_SALES_DAILY_STAT ADD CONSTRAINT FK_PRD_SALES_DAILY_STAT_SKU_ID FOREIGN KEY (SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_PARENT_CATEGORY_PATH_KEY_VAL FOREIGN KEY (PARENT_CATEGORY_PATH_KEY_VAL) REFERENCES PRD_CATEGORY (CATEGORY_PATH_KEY_VAL);
 ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_SUCCESSOR_CATEGORY_ID FOREIGN KEY (SUCCESSOR_CATEGORY_ID) REFERENCES PRD_CATEGORY (CATEGORY_ID);
 ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);

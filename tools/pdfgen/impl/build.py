@@ -13,7 +13,7 @@ DAYS = {n: '2026-12-06' for n in ('IM-16', 'IM-17', 'IM-18', 'IM-19', 'IM-20', '
 DAYS.update({f'IM-{n}': '2026-12-07' for n in range(81, 114)})
 DAYS.update({f'IM-{n}': '2026-12-08' for n in range(114, 139)})
 DAYS.update({f'IM-{n}': '2026-12-09' for n in range(139, 147)})
-DAYS.update({f'IM-{n}': '2026-12-10' for n in range(147, 201)})
+DAYS.update({f'IM-{n}': '2026-12-10' for n in range(147, 212)})
 CHANGED = {'IM-7': '2026-12-08 IM-115 A로 관리자는 JWT를 쓰지 않고 관리자 설계(AD-15 A)대로 DB 세션 쿠키(`SYS_ADMIN_SESSION`) + CSRF(IM-123 A)로 바꿨다. 관리자 JWT 키·설정은 지웠다. 회원 부분(짧은 JWT + DB 리프레시 토큰)은 그대로다. 아래 본문은 당시 기록이다.',
            'IM-84': '2026-12-07 재고 IC-518 B(다른 계정 구현 넘김 받기, `983be4e`)로 피킹 결품 때 정상 수량을 그대로 두지 않고 같은 트랜잭션에서 실사 조정 원장(세부 사유 `PICK_SHORTAGE`, 키 `DLV_PICK:{출고 요청 상품 ID}:{결품 통지 번호}:{현재고 ID}`)으로 정상 −n 한다. 구현은 IM-97~IM-100으로 바꿈. 아래 본문은 당시 기록이다.'}
 

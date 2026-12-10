@@ -119,7 +119,14 @@ public enum ErrorCode {
     STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음 (IM-191 A, IM-192 A)
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음
     MEDIA_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 파일·유형·컬러·교체 대상이 맞지 않음 (IM-197 A)
-    MEDIA_STATE_CONFLICT(HttpStatus.CONFLICT);             // 검수 대기가 아님, 이미 삭제됨 등 (IM-198 A, IM-199 A)
+    MEDIA_STATE_CONFLICT(HttpStatus.CONFLICT),             // 검수 대기가 아님, 이미 삭제됨 등 (IM-198 A, IM-199 A)
+    // 관리자 계정 관리 (IM-201 A~IM-208 A)
+    ADMIN_USER_NOT_FOUND(HttpStatus.NOT_FOUND),            // 관리자 계정·부여 행 없음
+    ADMIN_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 형식·기간·사유가 맞지 않음
+    ADMIN_ACCOUNT_DUPLICATE(HttpStatus.CONFLICT),          // 로그인 ID·사번·휴대폰이 이미 있음 (재사용 금지, AD-2 A, AD-3 A)
+    ADMIN_SELF_CHANGE(HttpStatus.CONFLICT),                // 자기 계정의 역할·범위·상태는 바꿀 수 없음 (AD-12 A, IM-204 A)
+    ADMIN_ACCOUNT_STATE(HttpStatus.CONFLICT),              // 지금 계정 상태에서 할 수 없음 (퇴사, 잠금 사유가 다름 등, AD-4 A)
+    ADMIN_GRANT_CONFLICT(HttpStatus.CONFLICT);             // 이미 부여됨·이미 회수됨·기간이 지나 회수로 처리해야 함 (AD-11 A, AD-14 A)
 
     private final HttpStatus status;
 

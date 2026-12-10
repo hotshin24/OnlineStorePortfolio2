@@ -1942,9 +1942,10 @@ R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_AC
  (7, 'ORDER_DETAIL', 'PII_UNMASK', '주문 상세', 31), (8, 'STOCK', 'READ', '재고 현황', 40), (9, 'STOCK_ADJUST', 'WRITE', '재고 조정', 41),
  (10, 'SHIPMENT', 'WRITE', '출고 처리', 50), (11, 'PAYMENT_CANCEL', 'WRITE', '결제 취소 처리', 60), (12, 'ADMIN_USER', 'WRITE', '관리자 계정', 90),
  (13, 'ADMIN_ROLE', 'WRITE', '역할·권한', 91),
- (14, 'PRD_PRICE_CHANGE', 'WRITE', '가격 변경 요청', 20)]]  # 14: 가격 변경 요청·철회 (구현 IM-149 재확인 A)
+ (14, 'PRD_PRICE_CHANGE', 'WRITE', '가격 변경 요청', 20),  # 14: 가격 변경 요청·철회 (구현 IM-149 재확인 A)
+ (15, 'ADMIN_USER', 'READ', '관리자 계정', 90)]]  # 15: 관리자 계정 조회 (구현 IM-203 A)
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
- (1, range(1, 15)), (2, [12, 13]), (3, [1, 2, 14]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11]), (7, [5, 7])] for p in ps]
+ (1, range(1, 16)), (2, [12, 13, 15]), (3, [1, 2, 14]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11]), (7, [5, 7])] for p in ps]
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,

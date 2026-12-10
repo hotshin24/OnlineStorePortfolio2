@@ -8,4 +8,7 @@ public interface SmsSender {
 
     /** @param phone 정규화한 휴대폰 번호(숫자만) */
     void sendVerificationCode(String phone, String code);
+
+    /** 계정 발급·비밀번호 재설정 임시 비밀번호 (IM-205 A). 원문은 메모리에만 두고 저장하지 않는다 */
+    void sendTemporaryPassword(String phone, String password);
 }

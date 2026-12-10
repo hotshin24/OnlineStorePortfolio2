@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 계정 관리 (구현 결정 IM-201 A~IM-211 A, AD-2 A~AD-7 A, AD-11 A~AD-14 A, AD-19 A) -->
+<mapper namespace="com.shop.admin.mapper.AdminAccountMapper">
+
+    <insert id="insertUser" useGeneratedKeys="true" keyProperty="adminUserId">
+        INSERT INTO SYS_ADMIN_USER (LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC,
+               MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, LOGIN_FAIL_CNT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{loginId}, #{employeeNo}, #{adminNm}, 'PENDING', #{statusChangedAt}, #{mobilePhoneNumberEnc},
+                #{mobilePhoneNumberHash}, #{emailEnc}, #{emailHash}, #{hashKeyVer}, #{passwordHash}, #{passwordChangedAt}, 0,
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="userCols">
+        ADMIN_USER_ID, LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, LOCK_REASON_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC,
+        PASSWORD_HASH, PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, LOGIN_FAIL_CNT, LAST_LOGIN_AT, PII_RETENTION_BASE_DT,
+        PII_PURGED_AT, CREATED_AT
+    </sql>
+
+    <select id="lockUser" resultType="com.shop.admin.domain.AdminAccountRows$User">
+        SELECT <include refid="userCols"/> FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId} FOR UPDATE
+    </select>
+
+    <select id="findUserIdByLoginId" resultType="long">SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = #{loginId}</select>
+
+    <select id="findUserIdByEmployeeNo" resultType="long">SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE EMPLOYEE_NO = #{employeeNo}</select>
+
+    <select id="findUserIdByPhoneHash" resultType="long">
+        SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE MOBILE_PHONE_NUMBER_HASH IN
+        <foreach collection="hashes" item="h" open="(" separator="," close=")">#{h}</foreach>
+        LIMIT 1
+    </select>
+
+    <update id="updateStatus">
+        UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = #{adminUserStatusCd}, LOCK_REASON_CD = #{lockReasonCd},
+               STATUS_CHANGED_AT = #{statusChangedAt}, LOGIN_FAIL_CNT = #{loginFailCnt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
+    </update>
+
+    <update id="resetPassword">
+        UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = #{passwordHash}, PASSWORD_CHANGED_AT = #{passwordChangedAt},
+               PREVIOUS_PASSWORD_HASH_JSON = #{previousPasswordHashJson}, ADMIN_USER_STATUS_CD = 'PENDING', LOCK_REASON_CD = NULL,
+               STATUS_CHANGED_AT = #{statusChangedAt}, LOGIN_FAIL_CNT = 0,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
+    </update>
+
+    <update id="retire">
+        UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = 'RETIRED', LOCK_REASON_CD = NULL, STATUS_CHANGED_AT = #{statusChangedAt},
+               PII_RETENTION_REASON_CD = 'ADMIN_RETIRED', PII_RETENTION_BASE_DT = #{piiRetentionBaseDt}, PII_RETENTION_END_DT = #{piiRetentionEndDt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
+    </update>
+
+    <select id="findUsers" resultType="map">
+        SELECT ADMIN_USER_ID AS adminUserId, LOGIN_ID AS loginId, EMPLOYEE_NO AS employeeNo, ADMIN_NM AS adminNm,
+               ADMIN_USER_STATUS_CD AS adminUserStatusCd, LOCK_REASON_CD AS lockReasonCd, LAST_LOGIN_AT AS lastLoginAt, CREATED_AT AS createdAt
+          FROM SYS_ADMIN_USER
+         <where>
+           <if test="status != null">ADMIN_USER_STATUS_CD = #{status}</if>
+           <if test="q != null">AND (LOGIN_ID LIKE CONCAT(#{q}, '%') OR ADMIN_NM LIKE CONCAT(#{q}, '%') OR EMPLOYEE_NO = #{q})</if>
+         </where>
+         ORDER BY ADMIN_USER_ID LIMIT #{limit}
+    </select>
+
+    <select id="findUserDetail" resultType="map">
+        SELECT ADMIN_USER_ID AS adminUserId, LOGIN_ID AS loginId, EMPLOYEE_NO AS employeeNo, ADMIN_NM AS adminNm,
+               ADMIN_USER_STATUS_CD AS adminUserStatusCd, LOCK_REASON_CD AS lockReasonCd, STATUS_CHANGED_AT AS statusChangedAt,
+               MOBILE_PHONE_NUMBER_ENC AS mobilePhoneNumberEnc, EMAIL_ENC AS emailEnc, PASSWORD_CHANGED_AT AS passwordChangedAt,
+               LOGIN_FAIL_CNT AS loginFailCnt, LAST_LOGIN_FAIL_AT AS lastLoginFailAt, LAST_LOGIN_AT AS lastLoginAt,
+               PII_RETENTION_END_DT AS piiRetentionEndDt, PII_PURGED_AT AS piiPurgedAt, CREATED_AT AS createdAt
+          FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
+    </select>
+
+    <select id="findUserRoles" resultType="map">
+        SELECT ur.ADMIN_USER_ROLE_ID AS adminUserRoleId, ur.ROLE_ID AS roleId, r.ROLE_CD AS roleCd, r.ROLE_NM AS roleNm,
+               ur.VALID_FROM_AT AS validFromAt, ur.VALID_TO_AT AS validToAt, ur.GRANTED_BY_ADMIN_USER_ID AS grantedByAdminUserId,
+               ur.REVOKED_AT AS revokedAt, ur.REVOKED_BY_ADMIN_USER_ID AS revokedByAdminUserId, ur.REVOKE_REASON_CD AS revokeReasonCd,
+               ur.REVOKE_REASON_CN AS revokeReasonCn
+          FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} ORDER BY ur.ADMIN_USER_ROLE_ID
+    </select>
+
+    <select id="findUserScopes" resultType="map">
+        SELECT ADMIN_USER_SCOPE_ID AS adminUserScopeId, SCOPE_TYPE_CD AS scopeTypeCd, ALL_TARGET_YN AS allTargetYn,
+               WAREHOUSE_ID AS warehouseId, BRAND_ID AS brandId, VALID_FROM_AT AS validFromAt, VALID_TO_AT AS validToAt,
+               GRANTED_BY_ADMIN_USER_ID AS grantedByAdminUserId, REVOKED_AT AS revokedAt, REVOKED_BY_ADMIN_USER_ID AS revokedByAdminUserId,
+               REVOKE_REASON_CD AS revokeReasonCd, REVOKE_REASON_CN AS revokeReasonCn
+          FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_ID = #{adminUserId} ORDER BY ADMIN_USER_SCOPE_ID
+    </select>
+
+    <select id="findHists" resultType="map">
+        SELECT PERMISSION_CHANGE_HIST_ID AS permissionChangeHistId, PERMISSION_CHANGE_TYPE_CD AS permissionChangeTypeCd,
+               PROCESSED_AT AS processedAt, ROLE_ID AS roleId, ADMIN_USER_ROLE_ID AS adminUserRoleId, SCOPE_TYPE_CD AS scopeTypeCd,
+               ALL_TARGET_YN AS allTargetYn, WAREHOUSE_ID AS warehouseId, BRAND_ID AS brandId, ADMIN_USER_SCOPE_ID AS adminUserScopeId,
+               BEFORE_VALUE_JSON AS beforeValueJson, AFTER_VALUE_JSON AS afterValueJson, PERMISSION_CHANGE_REASON_CD AS reasonCd,
+               PERMISSION_CHANGE_REASON_CN AS reasonCn, PROCESSED_BY_ADMIN_USER_ID AS processedByAdminUserId
+          FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE TARGET_ADMIN_USER_ID = #{adminUserId}
+         ORDER BY PROCESSED_AT DESC, PERMISSION_CHANGE_HIST_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="findRole" resultType="com.shop.admin.domain.AdminAccountRows$Role">
+        SELECT ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ROLE_ID = #{roleId}
+    </select>
+
+    <select id="countWarehouse" resultType="int">SELECT COUNT(*) FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId} AND DELETED_AT IS NULL</select>
+
+    <select id="countBrand" resultType="int">SELECT COUNT(*) FROM PRD_BRAND WHERE BRAND_ID = #{brandId}</select>
+
+    <select id="countEffectiveRoleCd" resultType="int">
+        SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND r.ROLE_CD = #{roleCd} AND ur.REVOKED_AT IS NULL
+           AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+    </select>
+
+    <!-- 관리자-역할 -->
+    <insert id="insertUserRole" useGeneratedKeys="true" keyProperty="adminUserRoleId">
+        INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, VALID_TO_AT, GRANTED_BY_ADMIN_USER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{adminUserId}, #{roleId}, #{validFromAt}, #{validToAt}, #{grantedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="roleCols">
+        ur.ADMIN_USER_ROLE_ID, ur.ADMIN_USER_ID, ur.ROLE_ID, r.ROLE_CD, ur.VALID_FROM_AT, ur.VALID_TO_AT, ur.GRANTED_BY_ADMIN_USER_ID,
+        ur.REVOKED_AT, ur.REVOKED_BY_ADMIN_USER_ID, ur.REVOKE_REASON_CD, ur.REVOKE_REASON_CN
+    </sql>
+
+    <select id="lockUserRole" resultType="com.shop.admin.domain.AdminAccountRows$UserRole">
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+         WHERE ur.ADMIN_USER_ROLE_ID = #{adminUserRoleId} FOR UPDATE OF ur
+    </select>
+
+    <select id="findOpenUserRole" resultType="com.shop.admin.domain.AdminAccountRows$UserRole">
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.ROLE_ID = #{roleId} AND ur.REVOKED_AT IS NULL
+    </select>
+
+    <select id="lockOpenUserRoles" resultType="com.shop.admin.domain.AdminAccountRows$UserRole">
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.REVOKED_AT IS NULL ORDER BY ur.ADMIN_USER_ROLE_ID FOR UPDATE OF ur
+    </select>
+
+    <update id="revokeUserRole">
+        UPDATE SYS_ADMIN_USER_ROLE SET REVOKED_AT = #{revokedAt}, REVOKED_BY_ADMIN_USER_ID = #{revokedByAdminUserId},
+               REVOKE_REASON_CD = #{revokeReasonCd}, REVOKE_REASON_CN = #{revokeReasonCn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ROLE_ID = #{adminUserRoleId} AND REVOKED_AT IS NULL
+    </update>
+
+    <update id="updateUserRolePeriod">
+        UPDATE SYS_ADMIN_USER_ROLE SET VALID_FROM_AT = #{validFromAt}, VALID_TO_AT = #{validToAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ROLE_ID = #{adminUserRoleId} AND REVOKED_AT IS NULL
+    </update>
+
+    <!-- 관리자-담당 범위 -->
+    <insert id="insertUserScope" useGeneratedKeys="true" keyProperty="adminUserScopeId">
+        INSERT INTO SYS_ADMIN_USER_SCOPE (ADMIN_USER_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, VALID_FROM_AT, VALID_TO_AT,
+               GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{adminUserId}, #{scopeTypeCd}, #{allTargetYn}, #{warehouseId}, #{brandId}, #{validFromAt}, #{validToAt},
+                #{grantedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="scopeCols">
+        ADMIN_USER_SCOPE_ID, ADMIN_USER_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, VALID_FROM_AT, VALID_TO_AT,
+        GRANTED_BY_ADMIN_USER_ID, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, REVOKE_REASON_CD, REVOKE_REASON_CN
+    </sql>
+
+    <select id="lockUserScope" resultType="com.shop.admin.domain.AdminAccountRows$UserScope">
+        SELECT <include refid="scopeCols"/> FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_SCOPE_ID = #{adminUserScopeId} FOR UPDATE
+    </select>
+
+    <!-- 함수 UK UK_SYS_ADMIN_USER_SCOPE_ACTIVE와 같은 조건: 전체 행은 대상 0 -->
+    <select id="findOpenUserScope" resultType="com.shop.admin.domain.AdminAccountRows$UserScope">
+        SELECT <include refid="scopeCols"/> FROM SYS_ADMIN_USER_SCOPE
+         WHERE ADMIN_USER_ID = #{adminUserId} AND SCOPE_TYPE_CD = #{scopeTypeCd} AND REVOKED_AT IS NULL
+           AND COALESCE(WAREHOUSE_ID, BRAND_ID, 0) = #{targetId}
+    </select>
+
+    <select id="lockOpenUserScopes" resultType="com.shop.admin.domain.AdminAccountRows$UserScope">
+        SELECT <include refid="scopeCols"/> FROM SYS_ADMIN_USER_SCOPE
+         WHERE ADMIN_USER_ID = #{adminUserId} AND REVOKED_AT IS NULL ORDER BY ADMIN_USER_SCOPE_ID FOR UPDATE
+    </select>
+
+    <update id="revokeUserScope">
+        UPDATE SYS_ADMIN_USER_SCOPE SET REVOKED_AT = #{revokedAt}, REVOKED_BY_ADMIN_USER_ID = #{revokedByAdminUserId},
+               REVOKE_REASON_CD = #{revokeReasonCd}, REVOKE_REASON_CN = #{revokeReasonCn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_SCOPE_ID = #{adminUserScopeId} AND REVOKED_AT IS NULL
+    </update>
+
+    <update id="updateUserScopePeriod">
+        UPDATE SYS_ADMIN_USER_SCOPE SET VALID_FROM_AT = #{validFromAt}, VALID_TO_AT = #{validToAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_SCOPE_ID = #{adminUserScopeId} AND REVOKED_AT IS NULL
+    </update>
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="permissionChangeHistId">
+        INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ROLE_ID, PERMISSION_ID,
+               ADMIN_USER_ROLE_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, ADMIN_USER_SCOPE_ID, BEFORE_VALUE_JSON,
+               AFTER_VALUE_JSON, PERMISSION_CHANGE_REASON_CD, PERMISSION_CHANGE_REASON_CN, PROCESSED_BY_ADMIN_USER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{permissionChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{roleId}, #{permissionId},
+                #{adminUserRoleId}, #{scopeTypeCd}, #{allTargetYn}, #{warehouseId}, #{brandId}, #{adminUserScopeId}, #{beforeValueJson},
+                #{afterValueJson}, #{permissionChangeReasonCd}, #{permissionChangeReasonCn}, #{processedByAdminUserId},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 장기 미사용: 사용 중 계정 중 마지막 로그인(없으면 발급)과 마지막 상태 변경(해제 직후 다시 잠그지 않게)이 모두 기준보다 오래된 것 (AD-6 A, 반영 해석) -->
+    <select id="findInactiveTargets" resultType="long">
+        SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER
+         WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' AND GREATEST(COALESCE(LAST_LOGIN_AT, CREATED_AT), STATUS_CHANGED_AT) &lt; #{before} AND ADMIN_USER_ID &gt; #{after}
+         ORDER BY ADMIN_USER_ID LIMIT #{limit}
+    </select>
+
+    <update id="lockInactive">
+        UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = 'LOCKED', LOCK_REASON_CD = 'LONG_INACTIVE', STATUS_CHANGED_AT = #{row.statusChangedAt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ADMIN_USER_ID = #{row.adminUserId} AND ADMIN_USER_STATUS_CD = 'ACTIVE' AND GREATEST(COALESCE(LAST_LOGIN_AT, CREATED_AT), STATUS_CHANGED_AT) &lt; #{before}
+    </update>
+</mapper>

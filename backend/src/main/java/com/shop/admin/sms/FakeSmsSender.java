@@ -25,6 +25,18 @@ public class FakeSmsSender implements SmsSender {
         log.info("[가짜 문자] ****{} 인증번호 {}", phone.length() > 4 ? phone.substring(phone.length() - 4) : phone, code);
     }
 
+    private final Map<String, String> lastPassword = new ConcurrentHashMap<>();
+
+    @Override
+    public void sendTemporaryPassword(String phone, String password) {
+        lastPassword.put(phone, password);
+        log.info("[가짜 문자] ****{} 임시 비밀번호 {}", phone.length() > 4 ? phone.substring(phone.length() - 4) : phone, password);
+    }
+
+    public String lastPassword(String phone) {
+        return lastPassword.get(phone);
+    }
+
     public String lastCode(String phone) {
         return last.get(phone);
     }
