@@ -38,7 +38,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
 <h1>관리자 통계 화면 ① 첫 화면 요약·매출 통계 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-10 · 운영 기반 묶음 통계 정의서(이름 후보, ST-1~ST-38) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12-10 오전 11시, 매출 담당자가 12월 1~9일 매출을 채널별로 보고 엑셀로 내려받음</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-10 · 운영 기반 묶음 통계 정의서(이름 후보, ST-1~ST-38)와 상품 PC-334~PC-338 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12-10 오전 11시, 매출 담당자가 12월 1~9일 매출을 채널별로 보고 엑셀로 내려받음</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">통계 &gt; <b>매출</b></span></div>
  <div class="cols"><div class="left">
@@ -76,7 +76,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">통계 &gt; <b>상품·회원</b></span></div>
  <div class="cols"><div class="left">
-  <div class="sec"><h3><span class="n">8</span>상품 판매 순위 <span class="b2">상품 집계 1차 전 사용 불가</span></h3>
+  <div class="sec"><h3><span class="n">8</span>상품 판매 순위</h3>
    <div class="in">기간 12-01 ~ 12-09 · 관리 분류 ▾ 니트 · 브랜드 ▾ 전체</div>
    <table><tr><th>순위</th><th>품번</th><th>컬러</th><th>판매 수량</th><th>판매 금액</th></tr>
    <tr><td>1</td><td>MS26STS001</td><td>NV</td><td>42</td><td>5,418,000</td></tr><tr><td>2</td><td>MS26STS001</td><td>CM</td><td>17</td><td>2,193,000</td></tr></table>
@@ -91,7 +91,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
  </div></div></div>
 <div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
 <tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
-<tr><td class="k">8</td><td>상품 순위</td><td>새 테이블 없음. <code>PRD_SALES_DAILY_STAT</code>(지금 2차)을 읽고 관리 분류·브랜드는 조회 때 지금 값으로 조인. 1차로 당기는 것은 상품 넘김. 권한 <code>SYS_STAT_PRODUCT</code>. 재고는 재고 스냅샷·재고 화면</td><td>ST-10 A, ST-24 A, ST-34 A</td></tr>
+<tr><td class="k">8</td><td>상품 순위</td><td>새 테이블 없음. <code>PRD_SALES_DAILY_STAT</code>(1차, 결제 완료 일자 기준, 판매 금액은 할인 전 판매가)을 읽고 관리 분류·브랜드는 조회 때 지금 값으로 조인. 권한 <code>SYS_STAT_PRODUCT</code>. 재고는 재고 스냅샷·재고 화면</td><td>ST-10 A, ST-24 A, ST-34 A, 상품 PC-334~PC-336 A</td></tr>
 <tr><td class="k">9</td><td>회원 일별</td><td><code>SYS_STAT_DAILY_MEMBER</code> PK (<code>STAT_DT</code>, <code>JOIN_SALES_CHANNEL_CD</code>): <code>JOIN_CNT</code>, <code>WITHDRAWAL_CONFIRMED_CNT</code>, <code>DORMANT_CONVERTED_CNT</code>, <code>DORMANT_RELEASED_CNT</code>. 가입 채널은 <code>MBR_JOIN_ATTRIBUTION</code> <code>JOIN_CHANNEL_CD</code>, 테스트 계정 제외. 권한 <code>SYS_STAT_MEMBER</code></td><td>ST-11 A, ST-25 A</td></tr>
 <tr><td class="k">10</td><td>회원 상태</td><td><code>ACTIVE_MEMBER_CNT</code>, <code>DORMANT_MEMBER_CNT</code>, <code>WITHDRAWAL_PENDING_MEMBER_CNT</code>, <code>SUSPENDED_MEMBER_CNT</code>. 01:30 실행 시점 값이고 다시 집계해도 고치지 않음</td><td>ST-11 A, 반영 해석</td></tr>
 <tr><td class="k">11</td><td>등급 분포</td><td><code>GRADE_MEMBER_COUNT_JSON</code>(등급 코드 → 정상 회원 수). 매일 검증이 합계 = 정상 회원 수를 대조</td><td>ST-22 B, ST-35 A</td></tr>

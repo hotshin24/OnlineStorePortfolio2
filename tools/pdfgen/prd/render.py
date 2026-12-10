@@ -3,7 +3,7 @@
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import CATEGORY_SEED, PHASE, PHASE_COL, PHASE_COL_BASIS, PHASE_VAL
-from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, JSON_CODES, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, UNCONFIRMED_VALS, UNCONFIRMED_X, P1_UNCONFIRMED_COLS, P1_UNCONFIRMED_X
+from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, JSON_CODES, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, UNCONFIRMED_VALS, UNCONFIRMED_X, P1_UNCONFIRMED_COLS, P1_UNCONFIRMED_X, P1_UNCONFIRMED_TABLES
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('상품', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (2026-12-04 도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
@@ -58,7 +58,7 @@ def cat_vals(col):  # 관리 분류 기준 데이터를 코드 컬럼 아래 값
     return out
 def tphase(t): return PHASE.get(t, '2차')
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
-assert len(PHASE) == 15  # 1차 범위 상품 11 + PC-93 A 콘텐츠 1 + PC-108 A 세트 구성 1 + PC-120 A 가격 종료 변경 1 + PC-294 A 판매 상세 1
+assert len(PHASE) == 16  # 1차 범위 상품 11 + PC-93 A 콘텐츠 1 + PC-108 A 세트 구성 1 + PC-120 A 가격 종료 변경 1 + PC-294 A 판매 상세 1 + PC-334 A 판매 일 집계 1
 def phshow(p): return '1차' if p.startswith('1차') else p  # PC-318 A: 차수 칸은 1차·2차만 (자세한 차수는 `PHASE_COL`, 테이블 머리 차수 줄)
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{phshow(p)}</td>'
 def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))  # PC-312 A
@@ -69,7 +69,7 @@ def tphase_line(t):  # 테이블 머리 차수 줄 (PC-318 A)
 # 1차 확정 (2026-12-05 사용자 지시 "상품 컬럼정의서 확정 1차 체크, 2차에 체크되어 있는건 빈칸으로 변경"): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약)을 체크한다.
 # `UNCONFIRMED_COLS`·`UNCONFIRMED_VALS`·`UNCONFIRMED_X`도 다시 체크된다(주문 `ord/render.py`의 `P1_CONFIRMED`와 같은 기준). 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
 P1_CONFIRMED = True
-def c1(t, ph): return P1_CONFIRMED and PHASE.get(t, '2차') == '1차' and ph.startswith('1차')
+def c1(t, ph): return P1_CONFIRMED and PHASE.get(t, '2차') == '1차' and ph.startswith('1차') and t not in P1_UNCONFIRMED_TABLES
 # 2차 테이블의 확정 체크는 비운다(같은 지시). data.py의 CONFIRMED_TABLES·CONFIRMED_GROUPS 기록은 그대로 두고 정의서 표시만 비운다. 끄려면 False
 P2_BLANK = True
 def on2(t, on): return on and not (P2_BLANK and PHASE.get(t, '2차') != '1차')
@@ -117,7 +117,7 @@ longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 body = ('<h1>상품 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-323, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-338, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">상품 도메인 결정 1~53에서 나온 테이블 {len(T)}개다 (<code>PRD_</code> {nprd}개, 회원 도메인에 둘 <code>MBR_</code> {nmbr}개). '
         '회원 도메인과 달리 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
         f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
@@ -187,7 +187,7 @@ for k, (a, b, c) in enumerate(CONFIRM, 1):
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>상품 도메인 컬럼 정의서 (제안)</h1>'
-        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-323, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
+        f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-338, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('상품 도메인 컬럼 정의서', '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

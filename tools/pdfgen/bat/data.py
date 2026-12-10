@@ -333,6 +333,8 @@ JOBS = [
  ('CLM_INQUIRY_PURGE', '문의 파기·첨부 파일 정리 (종료 + 3년, 민감 증빙 종료 + 30일)', 'CLM', _M, '매일 03:55', 1440, 60, 10, 'Y', 0, None, None, '고객센터 CL-73 A, CL-80 A, 시스템 SY-56 A·SY-57 A, BT-46 A·BT-47 A'),
  # 통계 일 집계 (2026-12-10 통계 ST-35 A, 1차): 같은 운영 기반 묶음이라 BT 번호 없이 ST-35 A로 더함. 기존 작업 ID를 지키려고 끝에 둔다(1차 시드 46번)
  ('SYS_STAT_DAILY_AGGREGATE', '통계 일 집계 (일 매출·일 회원, 전날 + 최근 n일 재집계)', 'SYS', _D, '매일 01:30', 1440, 60, 10, 'Y', 0, None, None, '통계 ST-5 A, ST-7 A, ST-8 A, ST-35 A'),
+ # 상품 판매 일 집계 (2026-12-10 상품 PC-338 A, 1차): 판매 일 집계를 1차로 당김(PC-334 A). 같은 이유로 BT 번호 없이 상품 결정 근거로 끝에 더함(1차 시드 47번)
+ ('PRD_SALES_AGGREGATE', '상품 판매 일 집계 (SKU × 결제 완료 일자, 전날 + 최근 n일 재집계)', 'PRD', _D, '매일 01:20', 1440, 60, 10, 'Y', 0, None, None, '상품 39 D, PC-334 A, PC-337 A, PC-338 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE']  # BT-25 A, BT-32 A, BT-40 A

@@ -26,7 +26,7 @@ def _split(body):
             if hdr is None: hdr = c; k += 1; continue
             why.append('- ' + '; '.join(f'{h} {v}' for h, v in zip(hdr, c)) + ';'); k += 1; continue
         hdr = None
-        m = re.match(r'\*\*추천 ([A-C])[.:]\*\* ?(.*)', ln)
+        m = re.match(r'\*\*추천 ([A-C])[.:]\*\* ?(.*)', ln) or re.match(r'\*\*추천은 ([A-C])입니다\.\*\* ?(.*)', ln)  # 통계 넘김 받기(orig_2026-12-10e.md) 형식
         if m:
             rec = m.group(1); rs = '\n'.join([m.group(2)] + lines[k + 1:]).strip(); break
         if intab:
@@ -38,7 +38,7 @@ def make(path, context):
     """다른 원문 파일(예: orig_2026-12-10b.md)을 읽는 entry 함수를 만든다. 넘김 받기 2-1(OC-351~OC-357, IC-523~IC-524, PYC-209~PYC-211)이 쓴다."""
     s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding='utf-8').read().replace('<br>', ' ')  # 표 안 줄바꿈은 공백 (넘김 받기 2-2)
     secs = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(_RX, s, re.S | re.M)}
-    i = s.index('**전체 질문 목록**') if '**전체 질문 목록**' in s else s.index('## 질문 목록')  # 2-2 원문은 "## 질문 목록" 제목
+    i = s.index('**전체 질문 목록**') if '**전체 질문 목록**' in s else s.index('## 질문 목록') if '## 질문 목록' in s else s.index('**질문 목록**')  # 2-2 원문은 "## 질문 목록", 통계 넘김 받기는 "**질문 목록**"
     lst = s[i:s.index('---', i)].strip()
     return lambda no, target, sel, ans, ref, first=None: _entry(secs, lst, context, no, target, sel, ans, ref, first)
 def entry(no, target, sel, ans, ref, first=None):

@@ -1331,25 +1331,25 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
         '(`DISPLAY_END_AT` IS NULL AND `RETAIN_UNTIL_AT` IS NULL) OR (`DISPLAY_END_AT` IS NOT NULL AND `RETAIN_UNTIL_AT` IS NOT NULL AND `RETAIN_UNTIL_AT >= DISPLAY_END_AT + INTERVAL 6 MONTH`). 진행 중 행에는 보존 일시가 없고, 종료한 행에는 반드시 있다. 종료 분기의 `IS NOT NULL`이 없으면 보존 일시 NULL이 UNKNOWN으로 통과한다 (PC-204 A, PC-301 A로 종료 때 필수, PC-303 A로 NULL 검사 보완)'])
 
 table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sales Statistics',
- desc='주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분에 쓴다 (상품 결정 39 D, 39-1 A). DB 배치(MySQL Event Scheduler)가 채운다 (MY-12 A).',
- basis='39 D, 39-1 A', pk='복합 PK (SALES_DT, SKU_ID)', cache='-', delete='삭제하지 않음 (집계)', part=('없음 (PC-115 B). 지우지 않는 집계라 파티션 제거의 이점이 없고, PK (`SALES_DT`, `SKU_ID`)가 날짜 순이라 날짜 구간 조회는 PK 범위만 읽는다. '
+ desc='결제 완료 주문 기반 SKU × 일자 집계. 랭킹과 스타일 판매 캐시, 리오더 사이즈 배분, 관리자 통계 상품 판매 순위 화면(통계 ST-10 A)에 쓴다 (상품 결정 39 D, 39-1 A). 1차 테이블이다 (PC-334 A). DB 배치(MySQL Event Scheduler) 작업 `PRD_SALES_AGGREGATE`가 매일 01:20에 전날 + 최근 n일(통계 정책값 `STAT_REAGGREGATE_DAYS`)을 지우고 다시 넣는다 (MY-12 A, PC-337 A, PC-338 A).',
+ basis='39 D, 39-1 A, PC-334 A~PC-338 A', pk='복합 PK (SALES_DT, SKU_ID)', cache='-', delete='삭제하지 않음 (집계)', part=('없음 (PC-115 B). 지우지 않는 집계라 파티션 제거의 이점이 없고, PK (`SALES_DT`, `SKU_ID`)가 날짜 순이라 날짜 구간 조회는 PK 범위만 읽는다. '
        'MySQL 파티션 테이블은 FK를 걸 수 없어 SKU FK를 지키려고 파티션을 두지 않는다 (MY-7 A 예외)'),
  keep='삭제하지 않음 (컬럼 검토 PC-18 C)', ldel=False,
  cols=[
  ('식별', [
-  ('SALES_DT','판매 일자','Sales Date','DATE','N','','PK',''),
+  ('SALES_DT','판매 일자','Sales Date','DATE','N','','PK','판매는 주문 결제 완료 일시 `ORD_ORDER.PAYMENT_COMPLETED_AT`의 날짜(KST)이고 결제 완료된 주문만 센다. 통계 일 매출과 같은 날짜 기준이다. 취소·반품은 발생일(취소 처리 일시, 반품 완료 일시)의 행에 넣는다. 예: 12-09 23:50 주문, 12-10 00:05 결제면 12-10 행, 12-11 결품 취소 1장은 12-11 행 (PC-335 A, PC-337 A, 통계 ST-14 A).'),
   fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',extra='PK'),
   ('STYLE_ID','스타일 식별 번호 (중복 저장)','Style Identifier (Denormalized)',ID,'N','','','스타일 단위 집계용.'),
   ('STYLE_COLOR_ID','컬러 식별 번호 (중복 저장)','Style Color Identifier (Denormalized)',ID,'N','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK)','복합 FK `FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, 이 컬럼) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).'),
  ]),
  ('수량·금액', [
-  ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)',''),
-  ('ORDER_AMT','주문 금액 (원화)','Order Amount (KRW)',AMT,'N','0','CK (>= 0)',''),
-  ('CANCEL_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)',''),
-  ('CANCEL_AMT','취소 금액 (원화)','Cancel Amount (KRW)',AMT,'N','0','CK (>= 0)',''),
-  ('RETURN_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)',''),
-  ('RETURN_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)',''),
-  ('AGGREGATED_AT','집계 일시','Aggregated At',TS,'N','','',''),
+  ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)','그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).'),
+  ('ORDER_AMT','주문 금액 (원화)','Order Amount (KRW)',AMT,'N','0','CK (>= 0)','상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 `PRODUCT_SALES_AMT`와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).'),
+  ('CANCEL_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
+  ('CANCEL_AMT','취소 금액 (원화)','Cancel Amount (KRW)',AMT,'N','0','CK (>= 0)','취소 수량 × 판매가 (할인 전, PC-336 A).'),
+  ('RETURN_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).'),
+  ('RETURN_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)','반품 수량 × 판매가 (할인 전, PC-336 A, 2차).'),
+  ('AGGREGATED_AT','집계 일시','Aggregated At',TS,'N','','','이 행을 마지막으로 넣은 집계 작업 실행 시각. 최근 n일은 날마다 다시 넣어 바뀐다 (PC-337 A).'),
  ]),
  ],
  idx=['IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_SALES_DT`', 'IX `IX_PRD_SALES_DAILY_STAT_SKU_ID` (FK, PK가 `SALES_DT`로 시작해 SKU FK에 따로 둔다)', 'IX `IX_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) (복합 FK, PC-302 A)'])
@@ -1490,6 +1490,7 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST
 P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
     | {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}  # PC-331 A·PC-332 A, PC-333 A
 P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A']
+P1_UNCONFIRMED_TABLES = {'PRD_SALES_DAILY_STAT'}  # 1차 확정 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (2026-12-10 PC-334 A)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
 UNCONFIRMED_VALS = {('PRD_PRICE_HIST', 'PRICE_CHANGE_REASON_CD', 'EXTRA_PRICE_CHANGE'),
@@ -1582,7 +1583,7 @@ assert len(set(_ab)) == len(_ab)  # 품번 약어는 브랜드·시즌 안에서
 # 차수 (1차 범위, 2026-11-28 사용자 결정. 정의서 차수 칸은 확정 칸 옆, 회원·재고와 같은 형식). 차수 표시는 확정이 아니다.
 # 1차 테이블 13개 (세트 구성 PC-108 A). 나머지(원단, 스타일 원단, 기능성 표시, 연관 스타일, 검색 색인 아웃박스, 일 판매 집계, 재입고 알림 신청)는 2차.
 PHASE = {t: '1차' for t in ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU',
-                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_PRICE_END_CHANGE', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT')}
+                           'PRD_STYLE_MEDIA', 'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST', 'PRD_PRICE_END_CHANGE', 'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT', 'PRD_SALES_DAILY_STAT')}  # 판매 일 집계는 2026-12-10 PC-334 A로 1차
 # 1차 테이블 안에서 차수가 다른 컬럼 ((테이블, 컬럼): 차수). 1차-4 A 기준 (2026-12-05 PC-310~PC-317, 모두 A).
 # L2 = 1차에 만들고(NOT NULL·기본값·CHECK도 1차, 1차 확정 체크 유지) 1차 흐름은 채우거나 읽지 않는 컬럼 (회원 C-121 A, 재고와 같은 방식).
 # 정의서 차수 칸에는 "1차"만 보이고, 테이블 머리 차수 줄과 설명 끝 "(2차부터 사용, PC-n A)"로 구분한다 (PC-318 A).
@@ -1593,6 +1594,7 @@ _P2 = {  # 결정 번호: [(테이블, [컬럼])]
                  ('PRD_STYLE_COLOR', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'WISHLIST_CNT']),
                  ('PRD_SKU', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'RESTOCK_REQUEST_CNT', 'WISHLIST_PREFERRED_CNT'])],  # 판매 일 집계·리뷰·위시리스트·재입고 알림 2차, 외부 분석
     'PC-332 A': [('PRD_STYLE_SALE_DETAIL', ['REVIEW_CACHE_UPDATED_AT'])],  # 리뷰 2차, 리뷰 배치가 씀
+    'PC-337 A': [('PRD_SALES_DAILY_STAT', ['RETURN_QTY', 'RETURN_AMT'])],  # 반품은 2차 클레임
     'PC-311 A': [('PRD_STYLE_SALE_DETAIL', ['COUPON_EXCLUDED_YN', 'POINT_USE_EXCLUDED_YN', 'POINT_EARN_EXCLUDED_YN', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN'])],  # 쿠폰·적립금·임직원 할인 2차
     'PC-313 A': [('PRD_COLOR', ['EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
                                 'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL', 'REFERENCE_SWATCH_STORAGE_LOCATION_CN',
@@ -1610,7 +1612,7 @@ for _d, _tl in _P2.items():
         for _c in _cs:
             assert any(_t == x['t'] and _c in [c[0] for _, cs in x['cols'] for c in cs] for x in T), (_t, _c)
             PHASE_COL[(_t, _c)] = L2; PHASE_COL_BASIS[(_t, _c)] = _d
-assert len(PHASE_COL) == 47  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4 + 1 (PC-332 A)
+assert len(PHASE_COL) == 49  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4 + 1 (PC-332 A) + 2 (PC-337 A)
 # 코드 값 차수: 컬럼과 차수가 다른 값만 ((테이블, 컬럼, 값): 차수). 값·CHECK는 컬럼 차수에 만들고 그 값을 쓰기 시작하는 차수를 적는다. 확정 칸은 비운다 (회원 C-147 A, 재고 IC-280 B)
 PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'}  # PC-312 A: 임직원 판별(회원 C-121 A)이 2차, 1차 화면에서 고를 수 없음
 
