@@ -35,6 +35,8 @@ public class ProductDetail {
     public String withdrawalRestrictionCd;
     public String withdrawalRestrictionNoticeCn;
     public String deliveryTypeCd;
+    /** 묶음 배송 가능 여부 (PC-298 A, IM-168 A) */
+    public String bundleDeliveryYn;
     public Integer reviewCnt;
     public BigDecimal reviewAverageRatingVal;
 
@@ -54,8 +56,29 @@ public class ProductDetail {
     public String saleState;
     /** 보이는 모든 컬러가 품절 (IM-41 A, 5-3 A) */
     public boolean soldOut;
+    /** 가격 가까이에 보일 배송비 조건 (PC-330 A, IM-166 A). 문구는 화면이 만든다 */
+    public DeliveryFee deliveryFee;
     public List<Color> colors = new ArrayList<>();
     public List<Media> media = new ArrayList<>();
+
+    /**
+     * 배송비 조건 값 (PC-330 A). 컬럼 없이 주문 정책값과 판매 상세의 배송 유형·묶음 여부로 만든다.
+     *
+     * @param freeShippingThresholdAmt 무료배송 기준 금액. null이면 기준 없음
+     * @param baseDeliveryFeeAmt       기본 배송비
+     * @param returnDeliveryFeeAmt     단순 변심 반품 배송비 편도
+     * @param remoteAreaExtraFee       제주·도서산간 추가 배송비 있음 (금액은 주문서에서 확정)
+     * @param separateCharge           단독 배송이거나 묶음 배송 불가라 배송비가 따로 붙음 (IM-168 A)
+     */
+    public record DeliveryFee(Long freeShippingThresholdAmt, long baseDeliveryFeeAmt, long returnDeliveryFeeAmt,
+                              boolean remoteAreaExtraFee, boolean separateCharge) {
+
+        public static DeliveryFee of(Long freeShippingThreshold, long baseDeliveryFee, long returnDeliveryFee,
+                                     String deliveryTypeCd, String bundleDeliveryYn) {
+            boolean separate = "SEPARATE".equals(deliveryTypeCd) || "N".equals(bundleDeliveryYn);
+            return new DeliveryFee(freeShippingThreshold, baseDeliveryFee, returnDeliveryFee, true, separate);
+        }
+    }
 
     public static class Color {
         public Long styleColorId;

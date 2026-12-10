@@ -2,6 +2,8 @@ package com.shop.product;
 
 import com.jayway.jsonpath.JsonPath;
 import com.shop.TestcontainersConfiguration;
+import com.shop.order.OrderProperties;
+import com.shop.product.domain.ProductDetail;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,7 @@ class ProductQueryTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired OrderProperties orderProps;
 
     private MvcResult detail(String styleNo, String channel) throws Exception {
         return mvc.perform(get("/api/products/" + styleNo).header(CH, channel)).andReturn();
@@ -141,6 +144,41 @@ class ProductQueryTest {
         // 목록 카드: 파자마 상의(SKU 7, 현재고 정상 2 = 안전 재고 2)는 품절, 니트는 판매 중
         MvcResult list = mvc.perform(get("/api/products?category=TOP").header(CH, "PC")).andReturn();
         assertThat((List<Boolean>) read(list, "$.items[*].soldOut")).containsExactly(true, false, false);
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("배송비 조건: 주문 설정값 그대로, 일반·묶음 가능이면 따로 배송비 없음, 단독 배송이나 묶음 불가면 있음 (PC-330 A, IM-166~IM-168 A)")
+    void deliveryFee() throws Exception {
+        jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID"
+                + " SET d.DELIVERY_TYPE_CD = 'NORMAL', d.BUNDLE_DELIVERY_YN = 'Y' WHERE s.STYLE_NO = 'MW26FWKN002'");
+        jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID"
+                + " SET d.DELIVERY_TYPE_CD = 'SEPARATE', d.BUNDLE_DELIVERY_YN = 'N' WHERE s.STYLE_NO = 'MW26FWCT001'");
+        MvcResult knit = detail("MW26FWKN002", "PC");
+        assertThat((Integer) read(knit, "$.deliveryFee.freeShippingThresholdAmt")).isEqualTo(orderProps.freeShippingThreshold().intValue());
+        assertThat((Integer) read(knit, "$.deliveryFee.baseDeliveryFeeAmt")).isEqualTo((int) orderProps.baseDeliveryFee());
+        assertThat((Integer) read(knit, "$.deliveryFee.returnDeliveryFeeAmt")).isEqualTo((int) orderProps.returnDeliveryFee());
+        assertThat((Boolean) read(knit, "$.deliveryFee.remoteAreaExtraFee")).isTrue();
+        assertThat((Boolean) read(knit, "$.deliveryFee.separateCharge")).isFalse();
+        assertThat((String) read(knit, "$.bundleDeliveryYn")).isEqualTo("Y");
+        MvcResult coat = detail("MW26FWCT001", "PC");
+        assertThat((String) read(coat, "$.deliveryTypeCd")).isEqualTo("SEPARATE");
+        assertThat((Boolean) read(coat, "$.deliveryFee.separateCharge")).isTrue();
+        // 테스트 데이터에 없는 경우: 일반 배송이지만 묶음 불가 (PC-298 A 유리병 향수 예)
+        jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID"
+                + " SET d.BUNDLE_DELIVERY_YN = 'N' WHERE s.STYLE_NO = 'MW26FWKN002'");
+        assertThat((Boolean) read(detail("MW26FWKN002", "PC"), "$.deliveryFee.separateCharge")).isTrue();
+    }
+
+    @Test
+    @DisplayName("배송비 조건 값: 설정값이 바뀌면 그대로 따라가고, 무료배송 기준이 없으면 null (IM-167 A)")
+    void deliveryFeeValues() {
+        ProductDetail.DeliveryFee f = ProductDetail.DeliveryFee.of(70_000L, 3_500, 4_000, "NORMAL", "Y");
+        assertThat(f.freeShippingThresholdAmt()).isEqualTo(70_000L);
+        assertThat(f.baseDeliveryFeeAmt()).isEqualTo(3_500);
+        assertThat(f.returnDeliveryFeeAmt()).isEqualTo(4_000);
+        assertThat(f.separateCharge()).isFalse();
+        assertThat(ProductDetail.DeliveryFee.of(null, 3_000, 3_000, "NORMAL", "Y").freeShippingThresholdAmt()).isNull();
     }
 
     @Test

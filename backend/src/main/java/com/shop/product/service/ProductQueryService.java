@@ -5,6 +5,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
 import com.shop.inventory.service.StockQueryService;
 import com.shop.inventory.service.StockQueryService.Availability;
+import com.shop.order.OrderProperties;
 import com.shop.product.domain.ProductCard;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.mapper.ProductMapper;
@@ -35,11 +36,14 @@ public class ProductQueryService {
     private final ProductMapper mapper;
     private final Clock clock;
     private final StockQueryService stock;
+    /** 배송비 조건은 주문 금액 계산과 같은 설정값을 읽는다 (IM-167 A) */
+    private final OrderProperties orderProps;
 
-    public ProductQueryService(ProductMapper mapper, Clock clock, StockQueryService stock) {
+    public ProductQueryService(ProductMapper mapper, Clock clock, StockQueryService stock, OrderProperties orderProps) {
         this.mapper = mapper;
         this.clock = clock;
         this.stock = stock;
+        this.orderProps = orderProps;
     }
 
     public Page list(SalesChannel channel, String categoryPath, Sort sort, String cursor, int size) {
@@ -71,6 +75,8 @@ public class ProductQueryService {
         ProductDetail d = mapper.findDetail(now, channel.name(), styleNo);
         if (d == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "상품을 찾을 수 없습니다.");
         d.saleState = state(now, d.styleSaleStatusCd, d.styleSaleStartAt, d.styleSaleEndAt);
+        d.deliveryFee = ProductDetail.DeliveryFee.of(orderProps.freeShippingThreshold(), orderProps.baseDeliveryFee(),
+                orderProps.returnDeliveryFee(), d.deliveryTypeCd, d.bundleDeliveryYn);
         d.colors = mapper.findColors(now, d.styleId);
         d.soldOut = true;
         if (!d.colors.isEmpty()) {
