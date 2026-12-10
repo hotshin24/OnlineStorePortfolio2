@@ -2980,4 +2980,16 @@
         <mxCell id="rve21" value="MEMBER_ID" style="endArrow=ERmandOne;startArrow=ERmany;endFill=0;startFill=0;html=1;fontSize=9;fontColor=#444444;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="rvt4" target="rvt7"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
       </root>
     </mxGraphModel>
-  </diagram></mxfile>
+  </diagram>  <diagram id="stat-summary" name="운영 기반 · 통계 (SYS_STAT_) 관계 요약">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1000" pageHeight="300" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="sttitle" value="운영 기반 묶음 · 통계 (SYS_STAT_) 관계 요약" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>
+        <mxCell id="stnote" value="생성: tools/pdfgen/erd/erd.py → stat/erd_stat.py (2026-12-10) · 통계 1차 테이블 2개(이름 후보, ST-1~ST-38) · FK를 걸지도 받지도 않아 관계선이 없다 (ST-28 A) · 원천(읽기만, FK 없음): 매출 ← ORD_ORDER·ORD_ORDER_ITEM_DETAIL·ORD_MEMBER_ORDER_DETAIL·PAY_REFUND_REQUEST, 회원 ← MBR_MEMBER·MBR_JOIN_ATTRIBUTION·MBR_GRADE, 두 테이블 BATCH_RUN_ID → SYS_BATCH_RUN 값 참조. 상품 판매 통계는 PRD_SALES_DAILY_STAT을 읽는다(새 테이블 없음, ST-10 A)" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="900" height="70" as="geometry"/></mxCell>
+        <mxCell id="stt1" value="&lt;b&gt;SYS_STAT_DAILY_SALES&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;일 매출 통계&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="300" height="58" as="geometry"/></mxCell>
+        <mxCell id="stt2" value="&lt;b&gt;SYS_STAT_DAILY_MEMBER&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;일 회원 통계&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="380" y="0" width="300" height="58" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

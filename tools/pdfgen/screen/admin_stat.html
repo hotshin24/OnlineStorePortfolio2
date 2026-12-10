@@ -1,0 +1,101 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 통계 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+</style></head><body>
+<h1>관리자 통계 화면 ① 첫 화면 요약·매출 통계 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-10 · 운영 기반 묶음 통계 정의서(이름 후보, ST-1~ST-38) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12-10 오전 11시, 매출 담당자가 12월 1~9일 매출을 채널별로 보고 엑셀로 내려받음</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">통계 &gt; <b>매출</b></span></div>
+ <div class="cols"><div class="left">
+  <div class="sec"><h3><span class="n">1</span>첫 화면 요약 카드</h3>
+   <table><tr><th>카드</th><th>오늘 (11시 기준)</th><th>어제</th></tr>
+   <tr><td>순매출</td><td>3,120,000원</td><td>8,705,000원</td></tr><tr><td>결제 완료 주문</td><td>27건</td><td>81건</td></tr><tr><td>신규 가입</td><td>14명</td><td>52명</td></tr></table>
+   <div class="muted">오늘 숫자는 원천을 바로 합산 (저장하지 않음) · 권한 없는 카드는 숨김</div></div>
+  <div class="sec"><h3><span class="n">2</span>조회 조건</h3>
+   <div class="in">기간 2026-12-01 ~ 2026-12-09 · 판매 채널 ▾ 전체</div><div class="muted">[조회] [엑셀 내려받기]</div></div>
+  <div class="sec"><h3><span class="n">3</span>일별 매출</h3>
+   <table><tr><th>일자</th><th>채널</th><th>주문</th><th>상품 판매가</th><th>할인</th><th>결제</th><th>취소·환불</th><th>순매출</th></tr>
+   <tr><td>12-09</td><td>APP</td><td>8</td><td>1,000,000</td><td>80,000</td><td>926,000</td><td>56,000</td><td>870,000</td></tr>
+   <tr><td>12-09</td><td>PC</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+   <tr><td>12-09</td><td>MOBILE_WEB</td><td>31</td><td>3,540,000</td><td>212,000</td><td>3,401,000</td><td>0</td><td>3,401,000</td></tr></table>
+   <div class="muted">주문 없는 날도 채널마다 0 행</div></div>
+ </div><div class="right">
+  <div class="sec"><h3><span class="n">4</span>결제 수단별</h3><div class="muted">PG 896,000 · 예치금 20,000 · 적립금 10,000 (12-09 APP)</div></div>
+  <div class="sec"><h3><span class="n">5</span>비회원</h3><div class="muted">비회원 주문 2건 · 순매출 158,000원 (12-09 APP)</div></div>
+  <div class="sec"><h3><span class="n">6</span>유입 경로 (UTM)</h3><div class="in">기간 최대 3개월</div><div class="muted">utm_source=insta 12건 · naver 7건</div></div>
+  <div class="sec"><h3><span class="n">7</span>집계 정보</h3><div class="muted">12-10 01:30 집계 · 배치 실행 #16 · 최근 7일 다시 집계</div></div>
+ </div></div></div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>요약 카드</td><td>어제는 <code>SYS_STAT_DAILY_SALES</code>·<code>SYS_STAT_DAILY_MEMBER</code> 어제 행 합계. 오늘은 원천을 바로 조회: <code>ORD_ORDER</code> <code>PAYMENT_COMPLETED_AT</code>이 오늘인 주문, <code>PAY_REFUND_REQUEST</code> <code>COMPLETED_AT</code>, <code>MBR_MEMBER</code> <code>JOINED_AT</code>. 조회식은 집계 프로시저와 같은 정의이고 매일 검증이 대조. 매출 카드는 <code>SYS_STAT_SALES</code>, 가입 카드는 <code>SYS_STAT_MEMBER</code> 조회 권한이 있을 때만</td><td>ST-6 A, ST-31 B, ST-32 B, ST-35 A</td></tr>
+<tr><td class="k">2</td><td>조회 조건</td><td>PK (<code>SALES_DT</code>, <code>SALES_CHANNEL_CD</code>) 범위 조회. 채널 값 <code>PC</code>·<code>MOBILE_WEB</code>·<code>APP</code>(회원 그룹 <code>SALES_CHANNEL</code>). [엑셀 내려받기]는 권한 (<code>SYS_STAT_SALES</code>, <code>EXPORT</code>) · 관리자 작업 로그 <code>SYS_ADMIN_ACTION_LOG</code> <code>ACTION_TYPE_CD</code> = <code>STAT_DOWNLOAD</code> 1행(참고 JSON 화면·기간·행 수). 개인정보가 없어 접속 기록은 남기지 않음</td><td>ST-9 A, ST-33 C, ST-37 A, ST-38 B</td></tr>
+<tr><td class="k">3</td><td>일별 매출</td><td><code>PAID_ORDER_CNT</code>, <code>PAID_ITEM_QTY</code>, <code>PRODUCT_SALES_AMT</code>, 할인 5개(<code>GRADE_DISCOUNT_AMT</code>·<code>COUPON_DISCOUNT_AMT</code>·<code>PROMOTION_DISCOUNT_AMT</code>·<code>EMPLOYEE_DISCOUNT_AMT</code>·<code>PAYMENT_METHOD_DISCOUNT_AMT</code>), <code>DELIVERY_FEE_AMT</code>, <code>PAID_AMT</code>, <code>CANCEL_REFUND_AMT</code>·<code>REFUND_CNT</code>(환불 완료일 행), <code>NET_SALES_AMT</code> = 결제 − 취소·환불(CK). 결제 완료 일시 기준이고 테스트 계정 주문은 뺌</td><td>ST-14 A, ST-15 A, ST-20 B, ST-25 A</td></tr>
+<tr><td class="k">4</td><td>결제 수단별</td><td><code>PG_PAID_AMT</code>, <code>DEPOSIT_USED_AMT</code>, <code>POINT_USED_AMT</code>. 결제 = PG + 예치금 + 적립금(CK). 과세·면세는 나누지 않음(정산)</td><td>ST-16 B, ST-17 A</td></tr>
+<tr><td class="k">5</td><td>비회원</td><td><code>GUEST_PAID_ORDER_CNT</code> ≤ <code>PAID_ORDER_CNT</code>(CK), <code>GUEST_NET_SALES_AMT</code></td><td>ST-18 A</td></tr>
+<tr><td class="k">6</td><td>유입 경로</td><td>통계 테이블에 UTM 없음. <code>ORD_ORDER</code>·<code>MBR_JOIN_ATTRIBUTION</code>의 UTM 컬럼을 바로 묶음. 기간 한도 <code>STAT_POLICY</code> <code>STAT_UTM_QUERY_MAX_PERIOD</code> 3개월</td><td>ST-23 A</td></tr>
+<tr><td class="k">7</td><td>집계 정보</td><td><code>AGGREGATED_AT</code>, <code>BATCH_RUN_ID</code>(값 참조 → <code>SYS_BATCH_RUN</code>). 작업 <code>SYS_STAT_DAILY_AGGREGATE</code> 매일 01:30, 전날 + 최근 n일(<code>STAT_REAGGREGATE_DAYS</code> 7일) 지우고 다시 넣음</td><td>ST-5 A, ST-8 A, ST-21 A, ST-35 A</td></tr>
+</table></div>
+</div>
+<div class="pg"><h1>관리자 통계 화면 ② 상품 판매 순위 · ③ 회원 통계</h1>
+<div class="meta">예: 12월 1~9일 니트 판매 순위와 12-09 가입·탈퇴·등급 분포</div>
+<div class="wrap"><div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">통계 &gt; <b>상품·회원</b></span></div>
+ <div class="cols"><div class="left">
+  <div class="sec"><h3><span class="n">8</span>상품 판매 순위 <span class="b2">상품 집계 1차 전 사용 불가</span></h3>
+   <div class="in">기간 12-01 ~ 12-09 · 관리 분류 ▾ 니트 · 브랜드 ▾ 전체</div>
+   <table><tr><th>순위</th><th>품번</th><th>컬러</th><th>판매 수량</th><th>판매 금액</th></tr>
+   <tr><td>1</td><td>MS26STS001</td><td>NV</td><td>42</td><td>5,418,000</td></tr><tr><td>2</td><td>MS26STS001</td><td>CM</td><td>17</td><td>2,193,000</td></tr></table>
+   <div class="muted">분류·브랜드는 지금 기준 · 재고 현황은 [재고 화면으로]</div></div>
+  <div class="sec"><h3><span class="n">9</span>회원 일별</h3>
+   <table><tr><th>일자</th><th>가입 채널</th><th>가입</th><th>탈퇴 확정</th><th>휴면 전환</th><th>휴면 해제</th></tr>
+   <tr><td>12-09</td><td>APP</td><td>31</td><td>2</td><td>5</td><td>1</td></tr><tr><td>12-09</td><td>PC</td><td>9</td><td>0</td><td>0</td><td>0</td></tr></table></div>
+ </div><div class="right">
+  <div class="sec"><h3><span class="n">10</span>회원 상태 (12-10 01:30)</h3><div class="muted">정상 182,400 · 휴면 31,200 · 탈퇴 유예 310 · 정지 12</div></div>
+  <div class="sec"><h3><span class="n">11</span>등급 분포</h3><div class="muted">WELCOME 120,100 · SILVER 41,000 · GOLD 15,200 · PLATINUM 4,900 · BLACK 1,200</div></div>
+  <div class="sec"><h3><span class="n">12</span>표시하지 않는 것</h3><div class="warn">회원 목록·회원 상세 링크 없음</div></div>
+ </div></div></div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">8</td><td>상품 순위</td><td>새 테이블 없음. <code>PRD_SALES_DAILY_STAT</code>(지금 2차)을 읽고 관리 분류·브랜드는 조회 때 지금 값으로 조인. 1차로 당기는 것은 상품 넘김. 권한 <code>SYS_STAT_PRODUCT</code>. 재고는 재고 스냅샷·재고 화면</td><td>ST-10 A, ST-24 A, ST-34 A</td></tr>
+<tr><td class="k">9</td><td>회원 일별</td><td><code>SYS_STAT_DAILY_MEMBER</code> PK (<code>STAT_DT</code>, <code>JOIN_SALES_CHANNEL_CD</code>): <code>JOIN_CNT</code>, <code>WITHDRAWAL_CONFIRMED_CNT</code>, <code>DORMANT_CONVERTED_CNT</code>, <code>DORMANT_RELEASED_CNT</code>. 가입 채널은 <code>MBR_JOIN_ATTRIBUTION</code> <code>JOIN_CHANNEL_CD</code>, 테스트 계정 제외. 권한 <code>SYS_STAT_MEMBER</code></td><td>ST-11 A, ST-25 A</td></tr>
+<tr><td class="k">10</td><td>회원 상태</td><td><code>ACTIVE_MEMBER_CNT</code>, <code>DORMANT_MEMBER_CNT</code>, <code>WITHDRAWAL_PENDING_MEMBER_CNT</code>, <code>SUSPENDED_MEMBER_CNT</code>. 01:30 실행 시점 값이고 다시 집계해도 고치지 않음</td><td>ST-11 A, 반영 해석</td></tr>
+<tr><td class="k">11</td><td>등급 분포</td><td><code>GRADE_MEMBER_COUNT_JSON</code>(등급 코드 → 정상 회원 수). 매일 검증이 합계 = 정상 회원 수를 대조</td><td>ST-22 B, ST-35 A</td></tr>
+<tr><td class="k">12</td><td>개인정보</td><td>통계 행에 회원 ID·개인정보 없음, 가림 없음, 보관 영구. 화면에 정보주체가 나오지 않아 접속 기록 대상이 아님</td><td>ST-26 A, ST-27 A, ST-29 A, ST-36 A, ST-37 A</td></tr>
+</table></div>
+</div></div>
+</body></html>

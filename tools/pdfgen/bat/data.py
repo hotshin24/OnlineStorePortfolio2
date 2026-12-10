@@ -301,7 +301,7 @@ JOBS = [
  ('SYS_NOTIFICATION_PURGE', '알림 발송 보관 기한 정리', 'SYS', _D, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '알림 NT-23 A, NT-3 B, NT-28 A'),
  # 2026-12-06 시스템·알림 넘김 작업 (BT-32~BT-36). 기존 작업 ID(테스트 데이터 실행 행이 가리킴)를 지키려고 끝에 더한다.
  ('SYS_RETENTION_PURGE', '시스템 보관 기한 정리 (상태 이력, 인증번호, 분리 보관)', 'SYS', _D, '매일 04:55', 1440, 30, 10, 'Y', 0, None, None, '시스템 SY-3 A, SY-13 A, SY-19 A, BT-32 A'),
- ('SYS_DAILY_CHECK', '시스템 매일 검증 (값 참조 대상, 재사용 금지 값, 다운로드 건수)', 'SYS', _M, '매일 05:50', 1440, 60, 10, 'Y', 0, None, None, '시스템 SY-1 B, SY-10 A, SY-14 A, BT-33 A'),
+ ('SYS_DAILY_CHECK', '시스템 매일 검증 (값 참조 대상, 재사용 금지 값, 다운로드 건수)', 'SYS', _M, '매일 05:50', 1440, 60, 10, 'Y', 0, None, None, '시스템 SY-1 B, SY-10 A, SY-14 A, BT-33 A. 통계 단계(최근 n일 통계 행 = 원천 다시 계산, 등급별 수 합계 = 정상 회원 수, 오늘 조회식 = 프로시저 결과, 통계 ST-35 A)'),
  ('SYS_NOTIFICATION_DEADLINE_MONITOR', '알림 법정 기한 감시 (광고 수신 처리 결과 통지)', 'SYS', _M, '매일 09:10', 1440, 10, 5, 'Y', 0, None, None, '알림 NT-36 A, BT-36 A'),
  # 2차 작업 (BT-37 A): 차수는 JOB_PHASE. 테스트 데이터 시드·1차 작업 수는 1차 행만 센다
  ('CLM_AUTO_WITHDRAW', '클레임 기한 경과 자동 철회 (회수 기한, 추가 결제 대기 기한)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '클레임 CL-9 A, CL-16 A, CL-25 A, CL-37 A, BT-38 A'),
@@ -331,6 +331,8 @@ JOBS = [
  ('CLM_INQUIRY_DEADLINE_MONITOR', '문의 기한 감시 (처리 기한 임박·경과)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '고객센터 CL-62 A, CL-63 A, CL-84 A, 알림 NT-47 A, BT-46 A'),
  ('CLM_INQUIRY_AUTO_CLOSE', '문의 무응답 자동 종료', 'CLM', _M, '매일 00:20', 1440, 30, 10, 'Y', 0, None, None, '고객센터 CL-64 A, BT-46 A'),
  ('CLM_INQUIRY_PURGE', '문의 파기·첨부 파일 정리 (종료 + 3년, 민감 증빙 종료 + 30일)', 'CLM', _M, '매일 03:55', 1440, 60, 10, 'Y', 0, None, None, '고객센터 CL-73 A, CL-80 A, 시스템 SY-56 A·SY-57 A, BT-46 A·BT-47 A'),
+ # 통계 일 집계 (2026-12-10 통계 ST-35 A, 1차): 같은 운영 기반 묶음이라 BT 번호 없이 ST-35 A로 더함. 기존 작업 ID를 지키려고 끝에 둔다(1차 시드 46번)
+ ('SYS_STAT_DAILY_AGGREGATE', '통계 일 집계 (일 매출·일 회원, 전날 + 최근 n일 재집계)', 'SYS', _D, '매일 01:30', 1440, 60, 10, 'Y', 0, None, None, '통계 ST-5 A, ST-7 A, ST-8 A, ST-35 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE']  # BT-25 A, BT-32 A, BT-40 A

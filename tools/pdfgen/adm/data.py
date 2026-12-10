@@ -140,7 +140,7 @@ table(t='SYS_ADMIN_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Ad
   ('PERMISSION_ID','관리자 권한 고유 식별 번호','Administrator Permission Unique Identifier',ID,'N','','PK',''),
   ('MENU_CD','관리자 메뉴 코드','Administrator Menu Code','VARCHAR(50)','N','','UK, CK (형식)',
    '화면 하나의 코드. 영문 대문자·숫자·밑줄 (CK `REGEXP_LIKE(MENU_CD, \'^[A-Z][A-Z0-9_]{1,49}$\', \'c\')`). 앞부분을 도메인 접두어로 쓴다 (AD-8 A). 예: `PRD_STYLE_APPROVAL`, `ORDER_LIST`.'),
-  cd('PERMISSION_ACTION_CD','권한 동작 코드','Permission Action Code',ck='UK, CK (값 목록)',desc='조회, 등록·수정, 삭제, 승인, 다운로드, 개인정보 마스킹 해제 (AD-8 A, AD-9 A). `ATTR1`이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항).'),
+  cd('PERMISSION_ACTION_CD','권한 동작 코드','Permission Action Code',ck='UK, CK (값 목록)',desc='조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). `ATTR1`이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항).'),
   ('MENU_NM','관리자 메뉴 이름','Administrator Menu Name','VARCHAR(34)','N','','','화면 이름. 예: 주문 목록.'),
   ('PERMISSION_DESC','관리자 권한 설명','Administrator Permission Description','VARCHAR(334)','Y','','','이 권한으로 할 수 있는 일. 예: 주문 목록을 엑셀로 내려받는다 (수령인 연락처 포함).'),
   ('MENU_SORT_SN','관리자 메뉴 표시 순서','Administrator Menu Sort Sequence','INT','N','','','관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).'),
@@ -360,6 +360,7 @@ CODES = {
    ('DELETE','삭제','Delete','삭제·사용 중지. `ATTR1` = N'),
    ('APPROVE','승인','Approve','결재·승인 (예: 가격 변경 요청 승인). `ATTR1` = N'),
    ('DOWNLOAD','다운로드','Download','엑셀 등 파일로 내려받기. 개인정보가 든 목록이면 개인정보 권한 (8조 2항, AD-9 A). `ATTR1` = Y'),
+   ('EXPORT','자료 내려받기 (개인정보 없음)','Export (No Personal Information)','개인정보가 없는 자료(통계 등)를 파일로 내려받기. 개인정보 권한이 아니고 인터넷망 차단 대상이 아니다 (통계 ST-38 B). `ATTR1` = N'),
    ('PII_UNMASK','개인정보 마스킹 해제','Personal Information Unmask','마스킹된 개인정보를 원문으로 보기 (AD-9 A). `ATTR1` = Y')),
  'SCOPE_TYPE_CD': vals(
    ('WAREHOUSE','창고','Warehouse','`SCM_WAREHOUSE` 대상. 재고·출고·WMS 화면 (AD-13 A)'),
@@ -430,7 +431,7 @@ CONFIRM = [
  ('테이블 이름', '8개 모두 후보. 다른 도메인이 `SYS_ADMIN_USER`로 FK를 걸고 있어, 이름을 바꾸면 6개 도메인과 WMS 정의서를 함께 고친다. 다른 도메인 정의서의 "관리자 도메인에서 확정" 문구는 그 도메인을 다시 열 때 고친다 (AD-21 A).', '테이블 8개'),
  ('정책값', '연속 인증 실패 허용 횟수, 비밀번호 만료 기간, 재사용 금지 수, 장기 미사용 잠금 기간, 세션 비활동 한도·절대 만료 시간은 값을 정하지 않았다 (질문의 5회·90일·30분은 예시). 출시 전 내부 관리계획으로 정한다 (CM-26 A).', '`ADMIN_POLICY`'),
  ('이름 파기 [닫힘]', '2026-12-06 법률 검토로 닫음: 이름·사번·로그인 ID는 다른 도메인 기록과 법정 기록이 가리키는 동안 처리 목적이 남아 계정 행과 함께 남긴다 (AD-28 A).', '`ADMIN_NM`'),
- ('1차 메뉴 목록', '권한 행(메뉴 × 동작)과 시드 역할 7개의 역할-권한 매핑 내용은 관리자 화면 설계 때 정한다 (AD-8 A, AD-12 A).', '`SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`'),
+ ('1차 메뉴 목록', '권한 행(메뉴 × 동작)과 시드 역할 7개의 역할-권한 매핑 내용은 관리자 화면 설계 때 정한다 (AD-8 A, AD-12 A). 정한 것: 통계 메뉴 `SYS_STAT_SALES`·`SYS_STAT_PRODUCT`·`SYS_STAT_MEMBER` × `READ`·`EXPORT` 6행 (통계 ST-32 B, ST-33 C, ST-38 B), 역할 매핑은 아직.', '`SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`'),
  ('SYS 넘김', '로그인·로그아웃·2차 인증 성공·실패는 SYS 접속기록(`SYS_PII_ACCESS_LOG`, 3년, SY-11 A·AD-23 A)의 업무 유형으로 남긴다(AD-18 A). 인증번호는 `SYS_VERIFICATION_CODE`의 목적 "관리자 로그인"(AD-16 A). 관리자 작업 로그는 `SYS_ADMIN_ACTION_LOG`(선행 6-3).', 'SYS 도메인'),
 ]
 

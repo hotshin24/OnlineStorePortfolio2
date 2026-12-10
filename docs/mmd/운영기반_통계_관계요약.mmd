@@ -1,0 +1,12 @@
+---
+title: 운영 기반 묶음 · 통계 (SYS_STAT_) 관계 요약
+---
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/stat/erd_stat.py (2026-12-10). 통계 1차 테이블 2개(이름 후보, ST-1~ST-38). FK를 걸지도 받지도 않아 관계선이 없다 (ST-28 A).
+%% 원천(읽기만, FK 없음): 매출 ← ORD_ORDER·ORD_ORDER_ITEM_DETAIL·ORD_MEMBER_ORDER_DETAIL·PAY_REFUND_REQUEST, 회원 ← MBR_MEMBER·MBR_JOIN_ATTRIBUTION·MBR_GRADE, 두 테이블 BATCH_RUN_ID → SYS_BATCH_RUN 값 참조. 상품 판매 통계는 PRD_SALES_DAILY_STAT을 읽는다(새 테이블 없음, ST-10 A)
+erDiagram
+    %% ---- 매출 통계
+    SYS_STAT_DAILY_SALES["SYS_STAT_DAILY_SALES 일 매출 통계"] {
+    }
+    %% ---- 회원 통계
+    SYS_STAT_DAILY_MEMBER["SYS_STAT_DAILY_MEMBER 일 회원 통계"] {
+    }

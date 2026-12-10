@@ -2056,11 +2056,43 @@ R['SYS_BATCH_RUN'] = [
  _br(13, 'ORD_WRITTEN_NOTICE_RESEND', 'SKIPPED', '2026-12-05 09:30:00', '2026-12-05 09:30:00', ERROR_SUMMARY_CN='작업 사용 중지 (USE_YN = N)'),
  _br(14, 'MBR_PII_PURGE', 'SKIPPED', '2026-12-05 03:30:00', '2026-12-05 03:30:00', base='2026-12-05', ERROR_SUMMARY_CN='GET_LOCK 실패: 앞 실행이 끝나지 않음'),
  _br(15, 'ORD_PAYMENT_EXPIRY', 'RUNNING', '2026-12-05 10:00:00', None, tgt=35, ok=20, LAST_PROGRESS_AT='2026-12-05 10:00:40'),
+ _br(16, 'SYS_STAT_DAILY_AGGREGATE', 'SUCCEEDED', '2026-12-10 01:30:00', '2026-12-10 01:30:40', base='2026-12-09', tgt=48, ok=48,  # 통계 ST-5 A·ST-8 A (2026-12-10)
+     RESULT_SUMMARY_JSON=J({'from': '2026-12-02', 'to': '2026-12-09', 'SYS_STAT_DAILY_SALES': 24, 'SYS_STAT_DAILY_MEMBER': 24})),
 ]
 SCENARIO.append('배치 (BAT): 작업 시드는 정책명세 부록 1차 작업 목록 그대로(Flyway, 행위자 SYSTEM). 실행 1·2 = 재고 대사(재고 대사 실행의 배치 실행 번호 1·2), 3 = 재고 일 스냅샷, '
                 '4 = 12-01 파티션 관리 일부 실패(한 테이블 실패), 5 = 관리자 장기 미사용 잠금(관리자 15 잠금 행과 같은 시각), 6~9 = PG 대사가 PG 점검으로 실패하고 자동 재시도 2번(차수 2·3)도 실패해 감시가 연속 실패를 알린 뒤 관리자 7이 재실행(차수 4) 성공, '
                 '10·11 = 상품 매일 검증이 05:12 뒤 진행이 멈춰 감시가 중단 처리하고 관리자 3이 재실행, 12 = 결제 만료 일부 실패(2건 잠금 대기), 13 = 사용 중지한 서면 재발송의 건너뜀, '
                 '14 = 개인정보 파기 이벤트가 GET_LOCK을 못 잡은 건너뜀, 15 = 결제 만료 실행 중(작업 행 잠금 보유). 작업 행 중 서면 재발송은 사용 중지, 결제 만료는 잠금 보유, 상품 매일 검증·PG 대사는 마지막 알림이 있다.')
+
+# ---------------------------------------------------------------- 통계 (운영 기반 SYS_STAT_, 2026-12-10 ST-1~ST-38, 테스트데이터_운영기반.xlsx)
+# 12-10 01:30 일 집계(배치 실행 16)가 넣은 12-09 행. 판매 채널마다 1행(주문 없는 PC도 0 행), 관리자 통계 화면 예시와 같은 숫자.
+_STAT_BY = dict(AGGREGATED_AT='2026-12-10 01:30:40', BATCH_RUN_ID=16, CREATED_BY_TYPE_CD='BATCH', CREATED_BY='SYS_STAT_DAILY_AGGREGATE', CREATED_AT='2026-12-10 01:30:40')
+def _ss(ch, cnt, qty, rcnt, prod, grade, coupon, dlv, pg, dep, pt, refund, gcnt=0, gnet=0):
+    paid = prod - grade - coupon + dlv; assert paid == pg + dep + pt, ch
+    r = dict(SALES_DT='2026-12-09', SALES_CHANNEL_CD=ch, PAID_ORDER_CNT=cnt, PAID_ITEM_QTY=qty, REFUND_CNT=rcnt, PRODUCT_SALES_AMT=prod,
+             GRADE_DISCOUNT_AMT=grade, COUPON_DISCOUNT_AMT=coupon, PROMOTION_DISCOUNT_AMT=0, EMPLOYEE_DISCOUNT_AMT=0, PAYMENT_METHOD_DISCOUNT_AMT=0,
+             DELIVERY_FEE_AMT=dlv, PAID_AMT=paid, PG_PAID_AMT=pg, DEPOSIT_USED_AMT=dep, POINT_USED_AMT=pt, CANCEL_REFUND_AMT=refund,
+             NET_SALES_AMT=paid - refund, GUEST_PAID_ORDER_CNT=gcnt, GUEST_NET_SALES_AMT=gnet, **_STAT_BY)
+    assert gcnt <= cnt and gnet <= r['NET_SALES_AMT']; return r
+R['SYS_STAT_DAILY_SALES'] = [
+ _ss('PC', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+ _ss('MOBILE_WEB', 31, 38, 0, 3540000, 100000, 112000, 73000, 3301000, 50000, 50000, 0),
+ _ss('APP', 8, 11, 1, 1000000, 30000, 50000, 6000, 896000, 20000, 10000, 56000, gcnt=2, gnet=158000),
+]
+_GR = ('WELCOME', 'SILVER', 'GOLD', 'PLATINUM', 'BLACK')
+def _sm(ch, join, wd, dc, dr, active, dormant, pending, susp, grades):
+    assert sum(grades) == active, ch
+    return dict(STAT_DT='2026-12-09', JOIN_SALES_CHANNEL_CD=ch, JOIN_CNT=join, WITHDRAWAL_CONFIRMED_CNT=wd, DORMANT_CONVERTED_CNT=dc, DORMANT_RELEASED_CNT=dr,
+                ACTIVE_MEMBER_CNT=active, DORMANT_MEMBER_CNT=dormant, WITHDRAWAL_PENDING_MEMBER_CNT=pending, SUSPENDED_MEMBER_CNT=susp,
+                GRADE_MEMBER_COUNT_JSON=J(dict(zip(_GR, grades))), **_STAT_BY)
+R['SYS_STAT_DAILY_MEMBER'] = [
+ _sm('PC', 9, 0, 0, 0, 22400, 4200, 30, 3, (14600, 5000, 1900, 700, 200)),
+ _sm('MOBILE_WEB', 12, 1, 2, 0, 60000, 12000, 80, 4, (39500, 13500, 5000, 1600, 400)),
+ _sm('APP', 31, 2, 5, 1, 100000, 15000, 200, 5, (66000, 22500, 8300, 2600, 600)),
+]
+SCENARIO.append('통계 (SYS_STAT_): 12-10 01:30 일 집계(배치 실행 16, 12-02~12-09 다시 집계)가 넣은 12-09 행. 매출은 채널마다 1행이고 주문이 없는 PC도 0 행, '
+                'APP = 결제 8건·상품 판매가 1,000,000·등급 할인 30,000·쿠폰 50,000·배송비 6,000 → 결제 926,000(PG 896,000 + 예치금 20,000 + 적립금 10,000) − 환불 56,000 = 순매출 870,000, 비회원 2건 158,000. '
+                '회원 상태 수·등급 분포는 01:30 실행 시점 값이고 등급별 수 합계 = 정상 회원 수(전체 정상 182,400). 숫자는 설명용이고 주문·회원 테스트 행의 집계가 아니다.')
 
 # ============================================================ 알림 (NTF, 2026-12-06 알림 NT-1~NT-28 반영, NT-28 A)
 # 템플릿 15행: 알림 종류 × 채널 × 버전. 계약 서면 알림톡은 v1·v2가 끝나고 v3을 쓴다(주문 서면 양식 버전 v3과 같음).
@@ -2077,6 +2109,21 @@ def _tpl(i, typ, ch, ver, status='APPROVED', start=None, end=None, vendor_cd=Non
     r.update(kw); return r
 
 _BTN = '[{"name":"주문 상세 보기","type":"WL","url":"https://www.example-mall.com/order/#{주문번호}"}]'
+# 범용 상태 이력 (구현 IM-189 A): 상품 표시 내용 이력 APPROVAL_STATUS_HIST_ID가 가리키는 스타일 검수 승인 행. 최초 승인은 검수 요청 → 승인(스타일 최초 승인 일시),
+# 판매 중 수정·정정·복원은 수정 검수 요청 → 승인이고 승인 시각 = 새 버전 게시 시각 (PC-25 A, M-5 C). 승인 관리자 9
+def _sh(i, style, before, at, why=None):
+    return dict(STATUS_HIST_ID=i, TARGET_TABLE_NM='PRD_STYLE', TARGET_ID=style, STATUS_COLUMN_NM='REGISTRATION_STATUS_CD', BEFORE_STATUS_CD=before,
+                AFTER_STATUS_CD='APPROVED', CHANGE_REASON_DESC=why, CHANGED_AT=at, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='9', CREATED_AT=at)
+R['SYS_STATUS_HIST'] = [
+ _sh(101, 1, 'INSPECTION_REQUESTED', '2026-08-28 15:00:00'),  # 코트 최초 승인 (스타일 1 FIRST_REGISTRATION_APPROVED_AT)
+ _sh(103, 2, 'INSPECTION_REQUESTED', '2026-08-29 11:00:00'),  # 니트 최초 승인
+ _sh(120, 2, 'MODIFICATION_REQUESTED', '2026-11-01 10:00:00', '상세 문구 첫 게시'),
+ _sh(139, 2, 'MODIFICATION_REQUESTED', '2026-11-10 11:00:00', '실측 L 총장 66 → 67'),
+ _sh(141, 2, 'MODIFICATION_REQUESTED', '2026-11-12 10:00:00', '요약 문구 변경'),
+ _sh(143, 2, 'MODIFICATION_REQUESTED', '2026-11-12 11:00:00', '요약 문구 이전 버전 복원'),
+ _sh(142, 1, 'MODIFICATION_REQUESTED', '2026-11-15 10:00:00', '모바일 웹 상세 이미지 추가'),
+ _sh(158, 1, 'MODIFICATION_REQUESTED', '2026-11-20 14:00:00', '고시 소재 정정 (울 60% → 70%)'),
+ _sh(160, 1, 'MODIFICATION_REQUESTED', '2026-12-03 10:00:00', '대표 이미지 파일 교체')]
 R['SYS_NOTIFICATION_TEMPLATE'] = [
  _tpl(1, 'ORD_ORDER_RECEIPT', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='ord_receipt_v1',
       body='[예시몰] 주문이 접수되었습니다.\n주문번호: #{주문번호}\n상품: #{상품명}\n결제 금액: #{결제금액}원', BUTTON_JSON=_BTN,

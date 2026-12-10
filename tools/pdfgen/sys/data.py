@@ -124,7 +124,7 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
   ('ADMIN_USER_ID','작업 관리자 식별 번호','Acting Administrator Identifier',ID,'N','','IX (FK 없음)',
    f'작업한 관리자. {ADM_REF}의 PK 값(값 참조, 파티션 테이블이라 FK 없음). 대리 작업도 실제 작업한 관리자 (선행 8).'),
   ('ACTION_TYPE_CD','관리자 작업 유형 코드','Administrator Action Type Code','VARCHAR(30)','N','','값 목록 (CHECK 없음)',
-   '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 15개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A).'),
+   '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 16개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A, 통계 ST-33 C).'),
   ('SCREEN_FUNCTION_CD','관리자 화면 기능 코드','Administrator Screen Function Code','VARCHAR(50)','N','','',
    '작업한 화면·기능. 관리자 권한 `SYS_ADMIN_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A). 예: `PAYMENT_EXCEPTION`.'),
   ('TARGET_TABLE_NM','작업 대상 테이블 물리명','Action Target Table Physical Name','VARCHAR(64)','Y','','IX',
@@ -537,7 +537,8 @@ CODES = {
                         ('PII_ACCESS_REVIEW', '접속 기록 점검 완료', 'PII Access Log Review', '접속 기록 정기 점검을 마침. 대상 NULL, 참고 JSON에 점검 기간·유형별 건수·조치 내용 (SY-34 A, 안전성 확보조치 기준 8조 2항)'),
                         ('PERMISSION_REVIEW', '접근 권한 점검 완료', 'Permission Review', '접근 권한 정기 점검을 마침. 점검 1번에 1행, 대상 NULL, 참고 JSON에 점검 기간·점검한 관리자 수·회수·변경 건수·조치 내용 (SY-41 A, 관리자 AD-25 A, 안전성 확보조치 기준 5조 3항)'),
                         ('PII_PURGE_REVIEW', '파기 결과 확인 완료', 'Personal Information Purge Review', '개인정보 보호책임자가 파기 작업 실행 결과를 확인함. 확인 1번에 1행, 대상 NULL, 참고 JSON에 확인 기간·작업별 실행·성공·실패·처리 건수·조치 (SY-42 A, 배치 BT-31 A, 표준 개인정보 보호지침 10조 4항)'),
-                        ('PII_BREACH_RESPONSE', '개인정보 유출 대응', 'Personal Information Breach Response', '유출 사고의 인지·통지 요청·게시 시작·게시 종료·신고 단계마다 1행. 대상 NULL, 참고 JSON에 사고 번호(`PIB` + 인지 일자 8자리 + `-` + 2자리 순번)·단계·대상 수·게시 URL (SY-44 A, 알림 NT-31 A, 개인정보 보호법 34조)')),
+                        ('PII_BREACH_RESPONSE', '개인정보 유출 대응', 'Personal Information Breach Response', '유출 사고의 인지·통지 요청·게시 시작·게시 종료·신고 단계마다 1행. 대상 NULL, 참고 JSON에 사고 번호(`PIB` + 인지 일자 8자리 + `-` + 2자리 순번)·단계·대상 수·게시 URL (SY-44 A, 알림 NT-31 A, 개인정보 보호법 34조)'),
+                        ('STAT_DOWNLOAD', '통계 다운로드', 'Statistics Download', '통계 화면 엑셀 내려받기. 대상 NULL, 참고 JSON에 화면·기간·행 수. 개인정보가 아니라 접속 기록 대상이 아니다 (통계 ST-33 C, ST-37 A)')),
  'RESULT_CD': vals(('SUCCESS', '성공', 'Success', ''), ('FAILURE', '실패', 'Failure', '')),
  'ACCESS_TYPE_CD': vals(('VIEW', '조회', 'View', '단건 조회 (31-1)'), ('UNMASK', '마스킹 해제', 'Unmask', '마스킹된 값을 원문으로 봄'), ('UPDATE', '수정', 'Update', ''),
                         ('DOWNLOAD', '다운로드', 'Download', '엑셀 등 파일 내려받기. 대상 회원은 상세 테이블 (31-4, SY-10 A)'), ('DELETE', '삭제', 'Delete', ''),
@@ -747,6 +748,7 @@ LATE_VALS3 = [('RESERVED_KEY_TYPE', 'PROMOTION_NO')]  # SY-52 A (103161)
 LATE_VALS5 = ([('RESERVED_KEY_TYPE', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
               + [('STATUS_HIST_TARGET', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
               + [('VENDOR_TYPE', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')])  # SY-56 A, SY-57 A, SY-60 A
+LATE_VALS6 = [('ACTION_TYPE', 'STAT_DOWNLOAD')]  # 통계 ST-33 C (2026-12-10): 늦은 블록 5에서 데이터 변경 대상 뒤 번호(기존 번호 그대로)
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
