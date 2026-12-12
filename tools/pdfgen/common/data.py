@@ -181,7 +181,8 @@ def _p(k, ko, en, v, u, uses, basis, desc='', ex=False, ty=None, mn='', mx='', p
 _PM = [('CARD', '카드', 'Card'), ('ONE_CLICK', '원클릭', 'One-Click'), ('EASY_PAY', '간편결제', 'Easy Pay'), ('VIRTUAL_ACCOUNT', '가상계좌', 'Virtual Account'),
        ('ACCOUNT_TRANSFER', '계좌이체', 'Account Transfer'), ('MOBILE_PHONE', '휴대폰 결제', 'Mobile Phone')]  # 회원 1164 PAYMENT_METHOD 값 (CM-27 A)
 # 그룹을 처음 만든 뒤 더한 값은 기존 번호를 지키려고 그 그룹 번호 뒤가 아니라 정책 값 블록 끝(102422~)에서 받는다 (CM-36 A, CM-37 A, common/cmm.py).
-POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_DELIVERY_FEE'), ('ORDER_POLICY', 'ORDER_LIST_DEFAULT_PERIOD')]
+POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_DELIVERY_FEE'), ('ORDER_POLICY', 'ORDER_LIST_DEFAULT_PERIOD'),
+               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_SUPPLEMENT_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_LIABILITY_ALERT_DAYS')]  # 끝 3개는 2026-12-12 CM-39 A
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -217,7 +218,7 @@ POLICY_GROUPS = [
  ('PAYMENT_POLICY', '결제 정책 기준값', 'Payment Policy Threshold', 'PAY', [
   _p('APPROVAL_PENDING_TIMEOUT', '승인 요청 뒤 결과 불명 전환 시간', 'Approval Pending Timeout', '2', 'MINUTE', ['PAY_PAYMENT'], '3-6 A, 3-7 A, PYC-102 B', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
   _p('PG_APPROVAL_TIME_LIMIT', '인증 뒤 PG 승인 제한 시간', 'PG Approval Time Limit', '10', 'MINUTE', ['PAY_PAYMENT_PROCESSING'], '3-8 A', '지나면 PG를 부르지 않고 만료. 값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
-  _p('INQUIRY_MAX_COUNT', '결과 불명 PG 조회 최대 횟수', 'PG Inquiry Max Count', '10', 'COUNT', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A', '넘으면 예외 수동 처리. 값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
+  _p('INQUIRY_MAX_COUNT', '결과 불명 PG 조회 최대 횟수', 'PG Inquiry Max Count', '10', 'COUNT', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL', 'PAY_DEPOSIT_WITHDRAWAL_REQUEST'], '3-7 A, PYC-215 A', '넘으면 예외 수동 처리. 예치금 출금의 은행 이체 조회도 이 횟수를 같이 쓴다. 값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
   _p('INQUIRY_INTERVAL', 'PG 조회 간격', 'PG Inquiry Interval', '1', 'MINUTE', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A', '값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
   _p('ADDITIONAL_PAYMENT_TIMEOUT', '추가 결제 미완료 만료 시간', 'Additional Payment Timeout', '', 'HOUR', ['PAY_PAYMENT'], 'PYC-17 B', '추가 결제는 클레임과 함께 2차', ph='2차'),
   _p('ORDER_PAYMENT_ATTEMPT_MAX', '주문별 결제 시도 최대 차수', 'Order Payment Attempt Max', '10', 'COUNT', ['PAY_PAYMENT'], '결제 반복 실패 제한', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
@@ -255,6 +256,9 @@ POLICY_GROUPS = [
   _p('CANCEL_STALLED_HOURS', '취소 확인 지연 시간', 'Cancellation Stalled Hours', '', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A'),
   _p('COURIER_LOG_RETENTION', '택배사 연동 로그 보관 기간', 'Courier Interface Log Retention', '12', 'MONTH', ['DLV_COURIER_INTERFACE_LOG'], 'DC-19 A'),
   _p('WAYBILL_LOCK_WAIT_SECONDS', '송장번호 이름 잠금 대기 시간', 'Waybill Number Named Lock Wait', '', 'SECOND', ['DLV_WAYBILL'], 'DC-158 A, CM-30 A', '`GET_LOCK` 대기', ph='2차'),
+  _p('ACCIDENT_NOTICE_ALERT_DAYS', '배송 사고 통지 기한 알림 일수', 'Accident Notice Deadline Alert Days', '3', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '택배사 통지 기한이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
+  _p('ACCIDENT_SUPPLEMENT_ALERT_DAYS', '배송 사고 보완 기한 알림 일수', 'Accident Supplement Deadline Alert Days', '2', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '보완 제출 기한이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
+  _p('ACCIDENT_LIABILITY_ALERT_DAYS', '배송 사고 책임 소멸 알림 일수', 'Accident Liability Expiry Alert Days', '30', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '책임 소멸일이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
  ]),
  ('STOCK_POLICY', '재고 정책 기준값', 'Stock Policy Threshold', 'INV', [
   _p('REORDER_LEAD_DAYS_SALE', '리오더 입고 기간 (판매 상품)', 'Reorder Inbound Window (Sale)', '30', 'DAY', ['INV_STOCK'], 'IC-20 B', ex=True),

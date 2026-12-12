@@ -207,6 +207,13 @@ C += [
  _h1212b('SY-63', '공통코드 `RESERVED_KEY_TYPE`·`ARCHIVE_REASON`·`SUBJECT_TYPE` 값',
   '재사용 금지 값 유형 `AFFILIATE_CD`, 분리 보관 사유 `AFFILIATE_TAX_RECORD`(회원 ID NULL, 원래 행 값 참조, 신고 기한 + 5년), 정보주체 유형 `AFFILIATE`(참조 값 = 제휴처 ID), 모두 2차(`CODE_PHASE`), 값 목록 CHECK는 정의서 생성 때 값 행을 따라 고쳐짐. 번호는 늦은 블록 6. 정책명세 재사용 금지·분리 보관·접속 기록 항.'),
 ]
+from q1212c import entry as _h1212c  # 2026-12-12 배송 사고 넘김 받기 질문 원문 (reviewelio24 계정)
+C += [
+ _h1212c('SY-64', '공통코드 `STATUS_HIST_TARGET` (배송 사고)',
+  '`STATUS_HIST_TARGET`에 `DLV_WAYBILL_ACCIDENT`·`DLV_PICKUP_WAYBILL_ACCIDENT`(2차, 원래 행과 같이 지움, 대상 18 → 20개). 번호는 새 늦은 블록 7 104061~104080(`LATE_VALS9`, `sys/cmm.py` `L7_FIRST_C`·`L7_LAST_C`)의 104061~104062, 기존 번호 그대로. 배송 정책명세 넘김(시스템) 줄 [반영]. 다음 새 블록은 104081부터.'),
+ _h1212c('SY-65', '공통코드 `DATA_CHANGE_TARGET` (배송 사고)',
+  '`DATA_CHANGE_TARGET` 새 목록 `DCT_LATE8` 10행(두 테이블마다 `RESPONSIBLE_ADMIN_ID`, `COMPENSATION_DECIDED_AT`, `COMPENSATION_DECISION_CD`, `COMPENSATION_APPROVED_AMT`, `SUPPLEMENT_REQUESTED_AT`, 모두 값 기록, 2차), 번호 104063~104072. 정책명세 데이터 변경 로그 조 새 항.'),
+]
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

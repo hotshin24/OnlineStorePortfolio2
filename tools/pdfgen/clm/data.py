@@ -41,7 +41,7 @@ _ADM = '관리자 FK 제약은 관리자 테이블 뒤 별도 Flyway 파일 (구
 table(t='CLM_CLAIM', ko='클레임', en='Claim',
  desc='고객 신청 하나 중 한 유형 = 1행 (CL-1 A). 주문 1건 안이고 상품은 클레임 상품 N행이다. 한 화면에서 반품과 교환을 함께 신청하면 유형마다 클레임을 만들고 신청 묶음 번호로 함께 보여 준다. '
       '유형은 취소·반품·교환·수선·보증 환급·고객 보상 6개 (CL-2 A)이고 유형별 필수·금지 컬럼은 CHECK로 막는다. 금액·환급·환불 계좌는 1:1 클레임 정산 상세 `CLM_CLAIM_SETTLEMENT`에 둔다 (CL-41 A). '
-      '주문·결제·배송·재고가 클레임 ID를 가리킨다: 결제 환불 요청·추가 결제 원인은 FK(2차, CL-38 A), 배송 출고·회수 요청·사고, 주문 상태 이력, 재고 원장은 값 참조 + 매일 검증 (CL-39 A). '
+      '주문·결제·배송·재고가 클레임 ID를 가리킨다: 결제 환불 요청·추가 결제 원인은 FK(2차, CL-38 A), 배송 출고·회수 요청, 주문 상태 이력, 재고 원장은 값 참조 + 매일 검증 (CL-39 A). 배송 사고는 클레임을 가리키지 않고 클레임이 사고를 가리킨다 (배송 DC-219 A, CL-96 A). '
       '예: 반품 `C20261206-731905` — 니트 1벌 단순 변심, 자동 승인, 회수 → 검수 → 환불 → 완료.',
  basis='주문 1-1 A, 4-5 A, 6-2 A, 선행 6-1, CL-1 A~CL-5 A, CL-7 A, CL-9 A, CL-11 A, CL-15 A~CL-17 A, CL-25 A, CL-28 A, CL-30 A, CL-31 A, CL-34 A, CL-37 A, CL-41 A',
  pk='대리 PK `CLAIM_ID` `AUTO_INCREMENT` (MY-1 A). 업무 키는 클레임 번호 `CLAIM_NO` UK (CL-3 A)',
@@ -153,9 +153,9 @@ table(t='CLM_CLAIM', ko='클레임', en='Claim',
   cd('COMPENSATION_CAUSE_CD', '보상 원인 코드', 'Compensation Cause Code', 'Y',
      '배송 사고, 출고 지연, 도착 보장 위반, 기타 (CL-31 A). 유형이 고객 보상이면 필수, 아니면 NULL (CK).', ck='CK (값 목록), CK (테이블 수준)'),
   ref('COMPENSATION_WAYBILL_ACCIDENT_ID', '보상 원인 출고 운송장 사고 식별 번호', 'Compensation Source Waybill Accident Identifier',
-      desc='원인이 배송 사고(출고)면 배송 `DLV_WAYBILL_ACCIDENT` PK 값 (CL-31 A). 배송 사고 테이블이 이 클레임 ID를 값으로 가리키는 것과 짝(매일 검증, CL-39 A).'),
+      desc='원인이 배송 사고(출고)면 배송 `DLV_WAYBILL_ACCIDENT` PK 값 (CL-31 A). 사고 1 : 클레임 N이고, 사고의 보상 클레임은 이 칸으로만 찾는다(배송 DC-219 A, CL-97 A). 사고가 있는지와 그 사고 운송장에 이 클레임의 주문 상품이 들어 있는지 매일 검증한다 (CL-96 A).'),
   ref('COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID', '보상 원인 회수 운송장 사고 식별 번호', 'Compensation Source Pickup Waybill Accident Identifier',
-      desc='원인이 회수 중 분실·훼손이면 배송 `DLV_PICKUP_WAYBILL_ACCIDENT` PK 값 (CL-31 A).'),
+      desc='원인이 회수 중 분실·훼손이면 배송 `DLV_PICKUP_WAYBILL_ACCIDENT` PK 값 (CL-31 A). 사고 1 : 클레임 N이고, 사고의 보상 클레임은 이 칸으로만 찾는다(배송 DC-219 A, CL-97 A). 사고가 있는지와 그 회수 요청의 주문이 이 클레임의 주문인지 매일 검증한다 (CL-96 A).'),
   cd('COMPENSATION_MEANS_CD', '보상 수단 코드', 'Compensation Means Code', 'Y',
      '적립금, 예치금, 쿠폰, 보상품, 원결제 부분 환불 (CL-31 A). 적립금·예치금은 결제 원장 사유(결제 넘김), 쿠폰은 프로모션 넘김, 보상품은 클레임 상품 행이 비주문 출고(유형 보상품, 배송 DC-42 A)의 원천, 부분 환불은 환불 요청. 유형이 고객 보상이면 필수 (CK).', ck='CK (값 목록), CK (테이블 수준)'),
   amt('COMPENSATION_AMT', '보상 금액', 'Compensation Amount', '적립금·예치금·부분 환불이면 1 이상, 쿠폰·보상품이면 0 (쿠폰 금액은 프로모션, 보상품은 상품 행) (CK, CL-31 A). 예: 도착 보장 위반 적립금 3,000원.', ck='CK (0 이상), CK (테이블 수준)'),
@@ -172,7 +172,8 @@ table(t='CLM_CLAIM', ko='클레임', en='Claim',
       'IX `IX_CLM_CLAIM_PROXY_ADMIN_USER_ID` (`PROXY_ADMIN_USER_ID`, FK)', 'IX `IX_CLM_CLAIM_APPROVED_BY_ADMIN_USER_ID` (`APPROVED_BY_ADMIN_USER_ID`, FK)',
       'IX `IX_CLM_CLAIM_REJECTED_BY_ADMIN_USER_ID` (`REJECTED_BY_ADMIN_USER_ID`, FK)', 'IX `IX_CLM_CLAIM_FAULT_CONFIRMED_BY_ADMIN_USER_ID` (`FAULT_CONFIRMED_BY_ADMIN_USER_ID`, FK)',
       'IX `IX_CLM_CLAIM_PREPAID_EXCHANGE_ADMIN_USER_ID` (`PREPAID_EXCHANGE_ADMIN_USER_ID`, FK)', 'IX `IX_CLM_CLAIM_REPAIR_VENDOR_ID` (`REPAIR_VENDOR_ID`, FK)',
-      'IX `IX_CLM_CLAIM_COMPENSATION_WAYBILL_ACCIDENT_ID` (`COMPENSATION_WAYBILL_ACCIDENT_ID`, 값 참조)'],
+      'IX `IX_CLM_CLAIM_COMPENSATION_WAYBILL_ACCIDENT_ID` (`COMPENSATION_WAYBILL_ACCIDENT_ID`, 값 참조)',
+      'IX `IX_CLM_CLAIM_COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID` (`COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID`, 값 참조, 회수 사고 화면의 보상 클레임, CL-97 A)'],
  check=['`APPLICANT_TYPE_CD = \'GIFT_RECIPIENT\'`이면 `CLAIM_TYPE_CD = \'EXCHANGE\'` (CL-4 A, 주문 OC-6 A). `APPLICANT_TYPE_CD = \'ADMIN_PROXY\'`이면 `PROXY_ADMIN_USER_ID IS NOT NULL`, 아니면 NULL',
         '`CLAIM_TYPE_CD IN (\'CANCEL\', \'COMPENSATION\')`이면 `CLAIM_STATUS_CD NOT IN (\'COLLECTING\', \'INSPECTING\')`이고 `PICKUP_METHOD_CD IS NULL`. 그 밖의 유형은 `CLAIM_STATUS_CD = \'REQUESTED\'`일 때만 회수 방식 NULL 허용 (CL-7 A, CL-26 A)',
         '`CLAIM_STATUS_CD IN (\'COMPLETED\', \'WITHDRAWN\', \'REJECTED\')`이면 `COMPLETED_AT IS NOT NULL`, 아니면 NULL',
@@ -187,7 +188,8 @@ table(t='CLM_CLAIM', ko='클레임', en='Claim',
         '`REPAIR_PLACE_CD = \'EXTERNAL_VENDOR\'`이면 `REPAIR_VENDOR_ID IS NOT NULL`, 아니면 NULL. `REPAIR_COMPLETED_AT IS NOT NULL`이면 `REPAIR_STARTED_AT IS NOT NULL AND REPAIR_COMPLETED_AT >= REPAIR_STARTED_AT` (CL-30 A)',
         '`CLAIM_TYPE_CD = \'COMPENSATION\'`이면 `COMPENSATION_CAUSE_CD`, `COMPENSATION_MEANS_CD` NOT NULL, 아니면 보상 그룹 모두 NULL이고 `COMPENSATION_AMT = 0`. '
         '`COMPENSATION_MEANS_CD IN (\'POINT\', \'DEPOSIT\', \'PARTIAL_REFUND\')`이면 `COMPENSATION_AMT >= 1`, `\'COUPON\'`, `\'COMPENSATION_ITEM\'`이면 0 (CL-31 A)',
-        '테이블 간 조건 (앱 검사 + 매일 검증, CL-39 A): 전환 원래 클레임이 같은 주문이고 철회(교환 불가·수선 불가)로 끝났는지, 환불이 있는 유형(취소·반품·보증 환급, 고객 보상 중 부분 환불)에 정산 상세 행이 있는지, 자기 자신을 가리키지 않는지(자기 `AUTO_INCREMENT` 컬럼은 CHECK에 못 씀)'])
+        '테이블 간 조건 (앱 검사 + 매일 검증, CL-39 A): 전환 원래 클레임이 같은 주문이고 철회(교환 불가·수선 불가)로 끝났는지, 환불이 있는 유형(취소·반품·보증 환급, 고객 보상 중 부분 환불)에 정산 상세 행이 있는지, 자기 자신을 가리키지 않는지(자기 `AUTO_INCREMENT` 컬럼은 CHECK에 못 씀). '
+        '보상 원인 사고가 있고 그 사고 운송장에 이 클레임의 주문 상품이 들어 있는지(회수 사고는 회수 요청의 주문), 사고는 운송장과 함께 5년 뒤 지워지므로 아직 완료되지 않았거나 최근 완료된 클레임만 (CL-96 A)'])
 
 # =========================================================== 2. 클레임 정산 상세 (1:1)
 table(t='CLM_CLAIM_SETTLEMENT', ko='클레임 정산 상세 (클레임과 1:1)', en='Claim Settlement Detail', pii=True,

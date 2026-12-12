@@ -39,7 +39,7 @@ REF = {
  'CL-50': '`ORDER_ID`, `ORDER_ITEM_ID`, `CLAIM_ID`, `STYLE_ID`, `REVIEW_ID`. 결제·운송장은 주문으로 따라감.',
  'CL-51': '복합 FK (`ORDER_ID`, `ORDER_ITEM_ID`) → 주문 상품 UK, (`CLAIM_ID`, `ORDER_ID`) → 클레임 새 UK `UK_CLM_CLAIM_ID_ORDER`(같은 묶음 클레임 정의서에 더함, 클레임 결정 기록 CL-1 반영 칸에 [보완]), 채우면 주문 필수 CK, 회원 주문 소유는 앱 검사 + 매일 검증.',
  'CL-52': '문의 쪽 `CLAIM_ID`만, 상담원 대리 접수 트랜잭션이 채움. 클레임에는 컬럼 없음.',
- 'CL-53': '주문 상태 이력 `CS_INQUIRY_ID`, 재고 보류 건 `CS_INQUIRY_ID`, 리뷰 `RIGHTS_REQUEST_INQUIRY_ID`를 FK → `CLM_INQUIRY`로 바꾸는 것은 각 도메인 넘김(그 도메인 결정 번호로 물음). 문의 행은 파기 때 칸만 NULL.',
+ 'CL-53': '주문 상태 이력 `CS_INQUIRY_ID`, 재고 보류 건 `CS_INQUIRY_ID`, 리뷰 `RIGHTS_REQUEST_INQUIRY_ID`를 FK → `CLM_INQUIRY`로 바꾸는 것은 각 도메인 넘김(그 도메인 결정 번호로 물음). 문의 행은 파기 때 칸만 NULL. [보완] 2026-12-12 CL-98 A: 주문 처리 기록과 배송 사고(출고·회수)도 이 문의를 FK로 가리키고, 파기 배치가 그 칸을 비운 뒤 문의 행을 지움.',
  'CL-54': '`CLM_INQUIRY_MESSAGE`(이름 후보), 첫 질문도 메시지.',
  'CL-55': '`WRITER_TYPE_CD` 값 3개(그룹 `INQUIRY_WRITER_TYPE`), `AGENT_ADMIN_USER_ID` CK, `CUSTOMER_VISIBLE_YN`(고객은 Y CK).',
  'CL-56': '보낸 일시 `SENT_AT`(NULL = 상담원 임시 저장), 고객 화면 숨김 3칸(일시·관리자·사유) CK. 반영 때 임시 저장을 보낸 일시 NULL로 나타냄.',
@@ -66,7 +66,7 @@ REF = {
  'CL-77': '`CLM_ANSWER_TEMPLATE`(이름 후보) 공용만, 논리 삭제, 변수 목록 [제안].',
  'CL-78': '`CLM_POLICY_DOCUMENT`(이름 후보): 문서 종류 5개(그룹 `POLICY_DOCUMENT_KIND`), 선택 동의 안내문의 동의 항목(회원 `CONSENT_ITEM` 재사용, 반영 해석), 버전, 시행·게시 일시, 본문·본문 해시(반영 해석), 변경 요지, 사전 공지 값 참조, 함수 UK. 회원 넘김(`TERMS_VER` 값 참조·매일 검증), 사전 공지 30일 [확인 필요: 법무].',
  'CL-79': '비회원 이름 평문, 휴대폰·이메일 `_ENC`·`_HASH`·`HASH_KEY_VER`, 결과 통지 수단 2개(그룹 `INQUIRY_RESULT_NOTICE_CHANNEL`), 회원·비회원 CK 2개. 반영 해석: 내부 등록·분리 보관·파기 뒤는 신청인 칸 예외. [보완] 2026-12-08 법률 검토 CL-87 A(대리인 요구면 회원 문의도 신청인 칸)·CL-89 A(권리침해 요청이면 회원도 결과 통지 수단)로 신청인 CHECK 2개를 고치고 1개를 더함.',
- 'CL-80': '두 테이블에 개인정보 보유 공통 컬럼 4개, 보유 사유 회원 `INQUIRY_RECORD`(기산 `ATTR`을 종료일로 바꾸는 것은 회원 넘김), 파기 배치 `CLM_INQUIRY_PURGE`(배치 넘김), 가리키는 행이 없으면 행 삭제(앱 검사).',
+ 'CL-80': '두 테이블에 개인정보 보유 공통 컬럼 4개, 보유 사유 회원 `INQUIRY_RECORD`(기산 `ATTR`을 종료일로 바꾸는 것은 회원 넘김), 파기 배치 `CLM_INQUIRY_PURGE`(배치 넘김), 가리키는 행이 없으면 행 삭제(앱 검사). [변경] 2026-12-12 CL-98 A로 가리키는 행이 있어도 그 칸을 비운 뒤 문의 행을 지움("남겨 둔다"를 지움).',
  'CL-81': '분리 보관 일시 `PII_ARCHIVED_AT`(반영 때 더한 컬럼, 두 테이블), 원본 파일 이름도 NULL, 탈퇴 확정 단계는 회원 넘김.',
  'CL-82': '`PRIVACY_REQUEST_TYPE_CD` 5개(그룹 `PRIVACY_REQUEST_TYPE`)·연기·거절 사유·통지 일시 CK, 정책값 `PRIVACY_REQUEST_LEGAL_DAYS` 10 [예]. [보완] 2026-12-08 법률 검토 CL-86 A로 사유 칸을 제한·연기·거절 사유 `PRIVACY_RESULT_REASON_CN`으로 바꾸고 처리 결과·결과 통지 일시를 더함, CL-87 A로 요구자 구분, CL-90 A로 전송 값.',
  'CL-83': '`RIGHTS_ACTION_CD` 3개(그룹 `INQUIRY_RIGHTS_ACTION`)·조치 일시·신청인 통지 일시, 권리침해면 리뷰 필수 CK. 리뷰 CONFIRM "권리침해 접수"를 닫을 수 있음(리뷰 넘김). [보완] 2026-12-08 법률 검토 CL-89 A로 회원 신청인도 결과 통지 수단을 고름.',
@@ -146,6 +146,16 @@ _h1210e = _hmake('orig_2026-12-10e.md', '경위: 2026-12-10 ddh096200 계정. �
  '질문 6개 1개 그룹(상품 PC-334~PC-338, 고객센터 CL-95), 답 "a, a, a, a, a, a", 모두 추천안. 원문 전체는 `tools/pdfgen/handoff/orig_2026-12-10e.md`(상품 PC-334~PC-338은 상품 결정 기록).\n\n')
 C += [_h1210e('CL-95', '고객센터 정책명세 법정 문서 조', 'A', '"a, a, a, a, a, a"',
               '법정 문서 조 끝에 새 항(2차): 개인정보 처리방침에 반드시 넣을 항목 목록에 통계 작성 "서비스 이용 통계 작성(개인을 알아볼 수 없는 집계만 저장)"(통계 ST-36 A), [확인 필요: 법무]. 컬럼 없음. 통계 정책명세 넘김(고객센터) 줄 [반영].')]
+# 2026-12-12 배송 사고 넘김 받기 (CL-96~CL-98, 클레임 내용은 CL-96·CL-97). 질문 원문은 handoff/orig_2026-12-12c.md (reviewelio24 계정)
+from q1212c import entry as _h1212c
+C += [
+ _h1212c('CL-96', '클레임 정책명세 매일 검증 조, `CLM_CLAIM` 테이블 간 조건',
+  '`CLM_DAILY_CHECK`의 "사고 ↔ 보상 클레임 짝"을 "클레임이 가리키는 사고가 있고 사고 운송장에 클레임의 주문 상품이 들어 있는지(회수 사고는 회수 요청의 주문), 아직 완료되지 않았거나 최근 완료된 클레임만"으로 고침: 클레임 정의서 테이블 설명·두 사고 칸 설명·테이블 간 조건, 정책명세 값 참조 항과 매일 검증 새 항. "최근"의 기간은 정하지 않음(구현 때 배치 파라미터). 배치 설명은 배치 BT-51 A. 배송 정책명세 넘김(클레임) 줄 [반영].'),
+ _h1212c('CL-97', '`CLM_CLAIM` `COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID`',
+  '인덱스 `IX_CLM_CLAIM_COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID`(값 참조)를 더하고 두 사고 칸 설명을 "사고 1 : 클레임 N, 이 칸으로만 찾음"으로 고침. 컬럼 수 그대로.'),
+ _h1212c('CL-98', '고객센터 정책명세 대상 연결·파기 조, `CLM_INQUIRY` 삭제 방식',
+  '문의 파기 배치 `CLM_INQUIRY_PURGE`가 주문 상태 이력·주문 처리 기록·재고 보류 건·리뷰·배송 사고 2개의 문의 칸을 비운 뒤 메시지·첨부부터 문의 행까지 지움, 그 행의 행 버전과 수정 컬럼은 그대로. "가리키는 행이 있으면 남겨 둔다" 문장을 지움(정의서 삭제 방식, 정책명세 파기 항). CL-53·CL-80 반영 칸에 [보완]·[변경]. 배송 정책명세 넘김(고객센터) 줄 [반영]. 기록 주: 질문의 "DC-220 A"는 잘못 적은 것이고 실제 결정은 DC-220 B(근거 문의 칸을 둠)라, 함께 잘못 적혀 있던 배송 정의서·정책명세 표기도 고침.'),
+]
 assert [c[0] for c in C] == [f'CL-{i}' for i in range(43, 43 + len(C))], [c[0] for c in C]
 CHANGED = {}
 

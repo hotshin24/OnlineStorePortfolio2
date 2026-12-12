@@ -552,7 +552,7 @@ table(t='PAY_DEPOSIT_LEDGER', ko='예치금 원장 (입금 행 = 입금 건)', e
 
 table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Deposit Withdrawal Request',
  desc='예치금을 계좌로 돌려받는 요청 1건당 1행. 요청 순간 원장에서 차감하고, 최종 실패·취소 때만 출금 취소 행으로 되돌린다 (12-4 A). 일시 오류의 재시도와 결과 미확정 조회는 차감을 유지한 채 요청·이체 중 상태에서 한다 (PYC-95 A). 이체는 결제가 실행하고, 회사 계좌 거래와 맞추는 일은 정산이 한다 (PYC-213 A, 정산 WC-52 A).',
- basis='선행 15, 12-2 A, 12-4 A, 8-3 B, 8-6 A, 회원 28-7·43-2 C, 컬럼 검토 PYC-95 A, PYC-213 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
+ basis='선행 15, 12-2 A, 12-4 A, 8-3 B, 8-6 A, 회원 28-7·43-2 C, 컬럼 검토 PYC-95 A, PYC-213 A, PYC-215 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='삭제하지 않음 (거래). 개인정보는 파기 예정일에 NULL, 행은 원장 보관과 같은 기준으로 삭제', part='없음',
  keep='개인정보: 완료일 + 5년 (8-6 A)', pii=True,
  cols=[
@@ -571,6 +571,14 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('FAILURE_REASON_CN','출금 실패 사유','Withdrawal Failure Reason','VARCHAR(167)','Y','','','마지막 실패 사유. 일시 오류로 재시도할 때도 덮어쓴다 [제안].'),
   ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 `PAYMENT_POLICY.WITHDRAWAL_TRANSFER_RETRY_MAX` 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
   ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','은행을 부르기 전에 우리가 매겨 이체 중 상태와 함께 저장하고 커밋한다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 계좌 송금 환불 번호와 겹치지 않게 앞 글자로 나눈다 [제안].'),
+  ('NEXT_INQUIRY_AT','다음 이체 결과 조회 예정 일시','Next Transfer Inquiry Scheduled At',TS,'Y','','','은행을 부르기 전 커밋하는 트랜잭션에서 채우고, 결과를 반영하거나 예외 수동 처리로 넘기면 비운다 (PYC-215 A, 결제 취소 PYC-172 A와 같은 방식).'),
+  ('INQUIRY_CNT','이체 결과 조회 횟수','Transfer Inquiry Count','INT','N','0','CK (>= 0)','이체 결과를 몰라 같은 번호로 은행에 조회한 횟수. 정책값 `PAYMENT_POLICY.INQUIRY_MAX_COUNT`(PG 조회와 같이 씀)를 넘으면 예외 수동 처리로 넘긴다 (PYC-215 A).'),
+ ]),
+ ('예외 수동 처리', [
+  yn('MANUAL_CHECK_REQUIRED_YN','출금 예외 수동 처리 필요 여부','Withdrawal Exception Manual Handling Required Flag','N','이체 결과를 자동으로 알 수 없어 사람이 은행 화면에서 확인해야 하는 출금. 상태는 이체 중, 예치금 차감도 그대로 둔다(실패로 되돌렸다가 실제로 송금됐으면 두 번 주게 되므로). 처리가 끝나도 Y로 남기고 미처리 여부는 완료 일시로 본다 (PYC-215 A).'),
+  cd('WITHDRAWAL_MANUAL_CHECK_REASON_CD','출금 예외 수동 처리 사유 코드','Withdrawal Exception Manual Handling Reason Code','Y','처리 필요가 Y일 때만, 그때 NOT NULL (PYC-215 A). 결제·취소의 사유와 값 목록이 달라 이름을 나눴다.',30),
+  ('MANUAL_CHECK_RESOLVED_AT','출금 예외 수동 처리 완료 일시','Withdrawal Exception Manual Handling Resolved At',TS,'Y','','','사람이 은행 화면에서 확인한 결과를 반영한 시각. 송금됐으면 완료로, 안 됐으면 최종 실패로 끝내고 예치금을 되돌린다 (PYC-215 A, PYC-95 A).'),
+  fk('MANUAL_CHECK_RESOLVER_ADMIN_USER_ID','출금 예외 수동 처리 관리자 식별 번호','Withdrawal Exception Manual Handling Resolver Administrator Identifier','SYS_ADMIN_USER','Y','','완료 일시와 함께 채운다 (PYC-215 A).'),
  ]),
  ('출금 계좌', [
   cd('BANK_CD','출금 계좌 은행 코드','Withdrawal Account Bank Code','Y','회원 환불 계좌에서 복사. `SYS_CODE` 은행 그룹 재사용.',ck=''),
@@ -581,8 +589,11 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
  ]),
  ],
  idx=['IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_MEMBER_ID` (FK)', 'IX 처리 대상 (함수 인덱스: 상태 `REQUESTED`·`TRANSFERRING`인 행만. 최종 실패는 재처리하지 않는다, PYC-95 A)', 'IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_PII_RETENTION_END_DT`',
+      'IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_NEXT_INQUIRY_AT` (`NEXT_INQUIRY_AT`) (결과 조회 배치, PYC-215 A), `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_MANUAL_CHECK_OPEN` (함수 인덱스: `CASE WHEN MANUAL_CHECK_REQUIRED_YN = \'Y\' AND MANUAL_CHECK_RESOLVED_AT IS NULL THEN CREATED_AT END`, 미처리 예외 목록, PYC-215 A)',
+      'IX `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_MCR_ADMIN_USER_ID` (`MANUAL_CHECK_RESOLVER_ADMIN_USER_ID`, FK) (원래 이름 `IX_PAY_DEPOSIT_WITHDRAWAL_REQUEST_MANUAL_CHECK_RESOLVER_ADMIN_USER_ID`, MY-6 A)',
       'UK `UK_PAY_DEPOSIT_WITHDRAWAL_REQUEST_TRANSFER_REFERENCE_NO` (`TRANSFER_REFERENCE_NO`) (NULL 여러 개 허용, PYC-213 A)'],
  check=['상태 `COMPLETED`이면 `COMPLETED_AT` NOT NULL, `FAILED`이면 `FAILED_AT` NOT NULL',
+        '`MANUAL_CHECK_REQUIRED_YN` = Y ⇔ `WITHDRAWAL_MANUAL_CHECK_REASON_CD` NOT NULL. `MANUAL_CHECK_RESOLVED_AT` NOT NULL ⇔ `MANUAL_CHECK_RESOLVER_ADMIN_USER_ID` NOT NULL이고, 완료 일시가 있으면 처리 필요 Y. 미처리 예외(Y이고 완료 일시 NULL)이면 상태 `TRANSFERRING`이고 `NEXT_INQUIRY_AT` NULL (PYC-215 A)',
         '애플리케이션 검사 + 매일 대사: 상태 `FAILED`·`CANCELED`이면 같은 요청을 가리키는 출금 취소 원장 행이 있고, `REQUESTED`·`TRANSFERRING`·`COMPLETED`이면 없다 (출금 취소 뒤 다시 송금하는 이중 출금 방지, PYC-95 A)'])
 
 # =========================================================== 3. 증빙
@@ -1162,6 +1173,7 @@ CODES = {
  'DEPOSIT_SOURCE_TYPE_CD': vals(('CARD_LIKE','카드성','Card-Like','카드, 원클릭, 간편결제 앱에서 고른 카드, 휴대폰 결제. 출금 불가 (12-2 A)'),('CASH_LIKE','현금성','Cash-Like','가상계좌, 계좌이체, 간편결제 앱에서 고른 머니·계좌'),('OTHER','기타','Other','운영자 조정 등')),
  'WITHDRAWAL_REQUEST_TYPE_CD': vals(('CUSTOMER_REQUEST','고객 요청','Customer Request',''),('MEMBER_WITHDRAWAL_AUTO','탈퇴 자동 출금','Member Withdrawal Auto','회원 28-7')),
  'WITHDRAWAL_STATUS_CD': vals(('REQUESTED','요청','Requested','일시 오류 뒤 재시도 대기 포함. 차감 유지 (PYC-95 A)'),('TRANSFERRING','이체 중','Transferring','결과 미확정이면 차감을 유지한 채 이체 결과부터 조회 (PYC-95 A)'),('COMPLETED','완료','Completed',''),('FAILED','최종 실패','Final Failure','출금 취소 행으로 복원. 재시도하지 않음 (PYC-95 A)'),('CANCELED','취소','Canceled','출금 취소 행으로 복원')),
+ 'WITHDRAWAL_MANUAL_CHECK_REASON_CD': vals(('INQUIRY_LIMIT_EXCEEDED','조회 한도 초과','Inquiry Limit Exceeded','같은 번호로 최대 횟수까지 조회해도 이체 결과를 모름 (PYC-215 A)'),('BANK_INQUIRY_UNSUPPORTED','조회를 지원하지 않는 은행','Bank Inquiry Unsupported','우리 이체 참조 번호로 결과 조회를 받지 않는 은행. 응답이 없으면 바로 사람이 확인 (PYC-213 A, PYC-215 A)'),('OTHER','기타','Other','')),
  'CASH_RECEIPT_ACTION_CD': vals(('ISSUE','발급','Issue',''),('CANCEL','전액 취소','Cancel',''),('PARTIAL_CANCEL','부분 취소','Partial Cancel','PG가 지원할 때 (6-4 A)')),
  'CASH_RECEIPT_ISSUE_TYPE_CD': vals(('CUSTOMER_REQUESTED','고객 신청','Customer Requested',''),('SELF_ISSUED','무기명 자진 발급','Self-Issued','6-3 C')),
  'CASH_RECEIPT_PROCESS_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('ISSUED','완료','Issued',''),('FAILED','실패','Failed','재시도')),
@@ -1246,7 +1258,7 @@ CONFIRM = [
  ('PG 총액과 남은 금액의 뜻', '계약 PG의 총액(토스 `totalAmount`)과 남은 금액(`balanceAmount`)이 즉시 할인 전 금액인지. 승인 금액을 넣는 방법과 남은 금액 비교식이 이것으로 정해진다 (PYC-69 A, PYC-72 A).', '`APPROVED_AMT`, `PG_BALANCE_AMT`'),
  ('간편결제 안의 카드 정산 방식', '계약 PG가 간편결제 안의 카드 결제를 카드사 직정산으로 처리하는지. 그렇다면 직정산 ⇒ 카드·원클릭 CHECK를 넓힌다 (PYC-76 A).', '`SETTLEMENT_METHOD_CD`'),
  ('1차 직가맹 계약 여부', '1차는 PG 코드 대응 없이 모든 카드를 PG 정산으로 채운다 (PYC-101 A). 실제 오픈 범위에 카드사 직가맹 계약이 있으면 1차에 카드사 그룹 코드 대응 행을 넣어(PYC-101 B) 직정산을 쓴다 [확인 필요: 계약 PG·카드사].', '`PAY_PAYMENT.SETTLEMENT_METHOD_CD`'),
- ('은행 이체 조회', '은행이 우리 이체 참조 번호로 결과 조회를 받아 주는지 [확인 필요: 은행 계약]. 받지 않는 은행은 사람이 은행 화면에서 확인한다 (PYC-213 A). 예치금 출금 요청에는 다음 조회 일시·조회 횟수·예외 수동 처리 칸이 없어, 조회 한도를 넘은 출금을 어디에 표시할지는 이 테이블의 확정 검토 때 정한다.', '`TRANSFER_REFERENCE_NO`'),
+ ('은행 이체 조회', '은행이 우리 이체 참조 번호로 결과 조회를 받아 주는지 [확인 필요: 은행 계약]. 받지 않는 은행은 예외 수동 처리(사유 `BANK_INQUIRY_UNSUPPORTED`)로 넘겨 사람이 은행 화면에서 확인한다 (PYC-213 A, PYC-215 A).', '`TRANSFER_REFERENCE_NO`'),
  ('휴대폰 결제의 현금영수증 대상', '휴대폰 결제(통신 요금 청구)는 현금영수증 대상이 아닌 것으로 보고 대상 금액 0 CHECK를 걸었다 (PYC-84 A). 세무 확인 결과가 다르면 CHECK에서 휴대폰을 뺀다.', '`PAY_PAYMENT.CASH_RECEIPT_TARGET_AMT`'),
 ]
 

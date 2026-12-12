@@ -1,4 +1,4 @@
-# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_stl.json을 만든다 (2026-12-12 정산 설계, WC-14~WC-63, cs/cmm.py에서 가져옴).
+# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_stl.json을 만든다 (2026-12-12 정산 설계, WC-14~WC-66, cs/cmm.py에서 가져옴).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <prd> <dlv> <ord> <pay> <inv> <wms> <cmm> <adm> <sys> <bat> <ntf> <clm> <prm> <dsp> <rvw> <고객센터 cs> <통계 stat>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_stl.json을 쓴다. stl/render.py가 같은 폴더의 code_ids_stl.json을 읽는다.
 # 번호는 통계 블록(그룹 1761~1780, 값 103721~103760)과 창고 늦은 값 블록 2(103761~103780) 다음 블록에서 받고 시작 번호를 고정한다: 그룹 1781~1820, 값 103781~104020. 다음 빈 블록은 그룹 1821, 값 104021부터.
@@ -60,7 +60,7 @@ for r in POLICY:
     if ('SETTLEMENT_POLICY', r[0]) not in LATE_VALS: CODEID[('SETTLEMENT_POLICY', r[0])] = c; c += 1
 ADDID = {}
 for v in PII_NEW: ADDID[v[0]] = c; c += 1
-for k in LATE_VALS: CODEID[k] = c; c += 1  # WC-59~WC-63으로 나중에 더한 값 (기존 번호 그대로)
+for k in LATE_VALS: CODEID[k] = c; c += 1  # WC-59~WC-66으로 나중에 더한 값 (기존 번호 그대로)
 assert c - 1 <= LAST_C and g - 1 <= LAST_G, '정산 블록을 넘음'
 LG, LC = g - 1, c - 1
 COLMAP = {x[1]: {v[0]: CODEID[(x[0], v[0])] for v in x[7]} for x in G if x[1]}
@@ -87,7 +87,7 @@ CONFIRM = [
  ('정책값', f'정산 정책 그룹 `SETTLEMENT_POLICY` 값 {NPV}개 중 [미정] {NPU}개 (CM-26 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 정산 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 · 정산 컬럼 검토 WC-14~WC-63 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 · 정산 컬럼 검토 WC-14~WC-66 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개(CHECK 없는 전기 계정·회사 계좌 그룹 포함) + 정산 정책 그룹 1개 · 새 코드 값 {NV - NPV}개(보유 사유 그룹에 더하는 2개 포함) + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 4개(회원 3, 상품 1, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'

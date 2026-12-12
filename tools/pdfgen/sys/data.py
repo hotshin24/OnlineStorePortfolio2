@@ -529,7 +529,9 @@ CODES = {
   ('CLM_INQUIRY', '1:1 문의', 'One-to-One Inquiry', '문의 상태 `INQUIRY_STATUS_CD` (고객센터 CL-60 A). 보관: 원래 행과 같이, 문의 파기(종료 + 3년) 때 함께 지움 (SY-57 A). 2차'),
   ('SCM_SETTLEMENT_AFFILIATE', '제휴처', 'Affiliate', '제휴 상태 `AFFILIATE_STATUS_CD` (정산 WC-38 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
   ('SCM_SETTLEMENT_AFFILIATE_PAYOUT', '제휴 지급 대장', 'Affiliate Payout', '지급 상태 `AFFILIATE_PAYOUT_STATUS_CD` (정산 WC-38 A, WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
-  ('SCM_SETTLEMENT_MONTHLY_CLOSING', '월 정산 마감', 'Monthly Settlement Closing', '정산 마감 상태 `SETTLEMENT_CLOSING_STATUS_CD` (정산 WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차')),
+  ('SCM_SETTLEMENT_MONTHLY_CLOSING', '월 정산 마감', 'Monthly Settlement Closing', '정산 마감 상태 `SETTLEMENT_CLOSING_STATUS_CD` (정산 WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
+  ('DLV_WAYBILL_ACCIDENT', '출고 운송장 사고', 'Waybill Accident', '사고 처리 상태 `ACCIDENT_STATUS_CD` (배송 DC-212 A). 보관: 원래 행과 같이, 운송장을 지울 때 함께 지움 (SY-64 A). 2차'),
+  ('DLV_PICKUP_WAYBILL_ACCIDENT', '회수 운송장 사고', 'Pickup Waybill Accident', '사고 처리 상태 `ACCIDENT_STATUS_CD` (배송 DC-212 A). 보관: 원래 행과 같이, 회수 운송장을 지울 때 함께 지움 (SY-64 A). 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -739,7 +741,20 @@ DCT_LATE7 = [
  ('SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_START_DT', 'PG 수수료 계약 · 적용 시작 일자', 'PG Fee Contract · Apply Start Date', 'VALUE', '정산 WC-35 A, SY-62 A'),
  ('SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_END_DT', 'PG 수수료 계약 · 적용 종료 일자', 'PG Fee Contract · Apply End Date', 'VALUE', '정산 WC-35 A, SY-62 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7
+# 배송 사고 2개 (2026-12-12 SY-65 A, 배송 DC-209 A·DC-214 B·DC-216 A, 2차): 번호는 늦은 블록 7(104061~104080)의 LATE_VALS9 뒤
+DCT_LATE8 = [
+ ('DLV_WAYBILL_ACCIDENT', 'RESPONSIBLE_ADMIN_ID', '출고 사고 · 담당 관리자', 'Waybill Accident · Responsible Administrator', 'VALUE', '배송 DC-209 A, SY-65 A'),
+ ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_DECIDED_AT', '출고 사고 · 배상 결정 일시', 'Waybill Accident · Compensation Decided At', 'VALUE', '배송 DC-216 A, SY-65 A'),
+ ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_DECISION_CD', '출고 사고 · 배상 결정 코드', 'Waybill Accident · Compensation Decision', 'VALUE', '배송 DC-216 A, SY-65 A'),
+ ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_APPROVED_AMT', '출고 사고 · 승인 배상액', 'Waybill Accident · Approved Compensation Amount', 'VALUE', '배송 DC-216 A, SY-65 A'),
+ ('DLV_WAYBILL_ACCIDENT', 'SUPPLEMENT_REQUESTED_AT', '출고 사고 · 보완 요청 일시', 'Waybill Accident · Supplement Requested At', 'VALUE', '배송 DC-214 B, SY-65 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'RESPONSIBLE_ADMIN_ID', '회수 사고 · 담당 관리자', 'Pickup Waybill Accident · Responsible Administrator', 'VALUE', '배송 DC-209 A, SY-65 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_DECIDED_AT', '회수 사고 · 배상 결정 일시', 'Pickup Waybill Accident · Compensation Decided At', 'VALUE', '배송 DC-216 A, SY-65 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_DECISION_CD', '회수 사고 · 배상 결정 코드', 'Pickup Waybill Accident · Compensation Decision', 'VALUE', '배송 DC-216 A, SY-65 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_APPROVED_AMT', '회수 사고 · 승인 배상액', 'Pickup Waybill Accident · Approved Compensation Amount', 'VALUE', '배송 DC-216 A, SY-65 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'SUPPLEMENT_REQUESTED_AT', '회수 사고 · 보완 요청 일시', 'Pickup Waybill Accident · Supplement Requested At', 'VALUE', '배송 DC-214 B, SY-65 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -783,6 +798,8 @@ LATE_VALS7 = [('RESERVED_KEY_TYPE', 'FREEBIE_ITEM_CD'), ('RESERVED_KEY_TYPE', 'S
 # 늦은 블록 6 (2026-12-12 SY-62 A·SY-63 A): 늦은 블록 5가 8자리만 남아 정산 블록(104020까지) 뒤 104021~104040에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE7
 LATE_VALS8 = ([('STATUS_HIST_TARGET', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
               + [('RESERVED_KEY_TYPE', 'AFFILIATE_CD'), ('ARCHIVE_REASON', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE', 'AFFILIATE')])
+# 늦은 블록 7 (2026-12-12 SY-64 A·SY-65 A): 늦은 블록 6이 6자리만 남아 배송 늦은 블록 2(104060까지) 뒤 104061~104080에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE8
+LATE_VALS9 = [('STATUS_HIST_TARGET', t) for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')]
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -798,6 +815,7 @@ CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'FREEBIE_ITEM_CD'): '2차', ('RESERV
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
 CODE_PHASE.update({k: '2차' for k in [('TARGET_TABLE_NM', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
                    + [('RESERVED_KEY_TYPE_CD', 'AFFILIATE_CD'), ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE_CD', 'AFFILIATE')]})  # SY-62 A, SY-63 A
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')})  # SY-64 A
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

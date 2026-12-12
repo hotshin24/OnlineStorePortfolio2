@@ -1,7 +1,7 @@
 # 정산(옛 STL, 공급·정산 묶음 접두어 SCM_SETTLEMENT_) 테이블·컬럼 정의 (제안, 확정 전). 매출 인식, 대사, 비용, 지급, 세무 집계, 원가, 월 마감 (모두 2차).
 # 근거: 정산 컬럼 검토 WC-14~WC-58 (2026-12-11~12, WC-53~WC-58은 법률 검토). 질문 원문은 stl/orig/*.md. 테이블 이름은 모두 후보다.
-# WC-59~WC-63(2026-12-12 정산 넘김 받기)의 원문은 handoff/orig_2026-12-12b.md. 그때 더한 공통코드 값은 기존 번호를 지키려고 LATE_VALS에 적는다.
-# 다른 도메인 테이블은 읽기만 한다(WC-17 A). 거래 행(주문 상품, 결제, 취소, 운송장, 클레임 상품)은 값 참조 + 매일 검증, 마스터(외부 업체, 관리자, 브랜드)와 정산끼리는 FK (WC-50 A).
+# WC-59~WC-63(2026-12-12 정산 넘김 받기)의 원문은 handoff/orig_2026-12-12b.md, WC-64~WC-66(배송 사고 넘김 받기)은 handoff/orig_2026-12-12c.md. 그때 더한 공통코드 값은 기존 번호를 지키려고 LATE_VALS에 적는다.
+# 다른 도메인 테이블은 읽기만 한다(WC-17 A). 예외는 배송 사고 2개의 받은 금액·갱신 일시 두 칸뿐이다(WC-64 A). 거래 행(주문 상품, 결제, 취소, 운송장, 클레임 상품)은 값 참조 + 매일 검증, 마스터(외부 업체, 관리자, 브랜드)와 정산끼리는 FK (WC-50 A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 import os, importlib.util
@@ -231,7 +231,7 @@ table(t='ADJUSTMENT_LEDGER', ko='손실·조정 원장', en='Settlement Adjustme
  cols=[
  ('식별', [
   ('ADJUSTMENT_LEDGER_ID', '손실·조정 원장 고유 식별 번호', 'Adjustment Ledger Unique Identifier', ID, 'N', '', 'PK', ''),
-  ('LEDGER_KEY_VAL', '원장 중복 방지 키', 'Ledger Idempotency Key', 'VARCHAR(100)', 'N', '', 'UK', '예: `CHARGEBACK:{차지백 ID}`, `COMPENSATION:{사고 ID}`, `MANUAL:{요청 화면 키}`.'),
+  ('LEDGER_KEY_VAL', '원장 중복 방지 키', 'Ledger Idempotency Key', 'VARCHAR(100)', 'N', '', 'UK', '예: `CHARGEBACK:{차지백 ID}`, `COMPENSATION:{WAYBILL 또는 PICKUP}:{사고 ID}:{순번}`(배상 수익, 나눠 받으면 순번마다 1행, WC-65 A), `MANUAL:{요청 화면 키}`.'),
   cd('ADJUSTMENT_TYPE_CD', '조정 유형 코드', 'Adjustment Type Code', ck='CK (값 목록), CK (테이블 수준)', desc='무슨 금액인지.'),
  ]),
  ('금액·달', [
@@ -241,7 +241,7 @@ table(t='ADJUSTMENT_LEDGER', ko='손실·조정 원장', en='Settlement Adjustme
   cd('ACCOUNT_CD', '전기 계정 코드', 'Posting Account Code', ck='', desc='공통코드 그룹 `SETTLEMENT_ACCOUNT` 값 (CHECK 없음, 관리자가 더하는 그룹). 계정 이름은 [확인 필요: 회계].'),
  ]),
  ('원인', [
-  ('SOURCE_TABLE_NM', '원천 테이블 물리명', 'Source Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `PAY_CHARGEBACK`, `PAY_PAYMENT_CANCEL`, `DLV_WAYBILL_ACCIDENT`, `SCM_SETTLEMENT_AFFILIATE_PAYOUT` (값 참조, WC-50 A).'),
+  ('SOURCE_TABLE_NM', '원천 테이블 물리명', 'Source Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `PAY_CHARGEBACK`, `PAY_PAYMENT_CANCEL`, `DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`, `SCM_SETTLEMENT_AFFILIATE_PAYOUT` (값 참조, WC-50 A, WC-65 A).'),
   ref('SOURCE_ROW_ID', '원천 행 식별 번호', 'Source Row Identifier', desc='원천 테이블 ⇔ 원천 행 (CHECK).', extra='CK (테이블 수준)'),
   fk('RECONCILIATION_DIFFERENCE_ID', '근거 차이 건 식별 번호', 'Basis Reconciliation Difference Identifier', P + 'RECONCILIATION_DIFFERENCE', 'Y', desc='대사 차이를 처리하며 만든 조정이면 그 차이 건.'),
   fk('ORIGINAL_ADJUSTMENT_LEDGER_ID', '원래 조정 식별 번호', 'Original Adjustment Ledger Identifier', P + 'ADJUSTMENT_LEDGER', 'Y', extra='CK (테이블 수준)', desc='손실 회수이면 처음 손실 행 (CHECK).'),
@@ -322,7 +322,7 @@ table(t='EXTERNAL_FILE_LINE', ko='외부 정산 자료 행', en='Settlement Exte
  ]),
  ('대사 결과', [
   cd('MATCH_STATUS_CD', '맞춤 상태 코드', 'Match Status Code', n=20, desc='우리 기록과 맞춘 결과. 다르면 차이 건이 생긴다.', d="'UNMATCHED'"),
-  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `DLV_WAYBILL`, `DLV_PICKUP_WAYBILL`, `DLV_WAYBILL_ACCIDENT` (값 참조).'),
+  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `DLV_WAYBILL`, `DLV_PICKUP_WAYBILL`, 배상 상계 줄은 `DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT` (값 참조, WC-64 A).'),
   ref('MATCHED_ROW_ID', '맞춘 행 식별 번호', 'Matched Row Identifier', extra='CK (테이블 수준)'),
  ]),
  ],
@@ -461,7 +461,7 @@ table(t='BANK_TRANSACTION', ko='회사 계좌 거래 내역', en='Settlement Ban
  ('대사', [
   cd('MATCH_STATUS_CD', '맞춤 상태 코드', 'Match Status Code', n=20, ck='CK (값 목록), CK (테이블 수준)', desc='외부 자료 행과 같은 그룹.', d="'UNMATCHED'"),
   cd('BANK_MATCH_TARGET_CD', '맞춘 대상 구분 코드', 'Bank Match Target Code', 'Y', ck='CK (값 목록), CK (테이블 수준)', desc='맞춤이면 필수 (CHECK).'),
-  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '값 참조 (WC-36 A). 예: `PAY_DEPOSIT_WITHDRAWAL_REQUEST`. 업체 대금처럼 우리 행이 없으면 NULL.'),
+  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '값 참조 (WC-36 A). 예: `PAY_DEPOSIT_WITHDRAWAL_REQUEST`, 택배사 배상 입금이면 `DLV_WAYBILL_ACCIDENT` 또는 `DLV_PICKUP_WAYBILL_ACCIDENT` (WC-66 A). 업체 대금처럼 우리 행이 없으면 NULL.'),
   ref('MATCHED_ROW_ID', '맞춘 행 식별 번호', 'Matched Row Identifier', extra='CK (테이블 수준)', desc='은행이 여러 이체를 한 줄로 합쳐 적는지는 [확인 필요: 은행 계약].'),
   ts('MATCHED_AT', '맞춘 일시', 'Matched At', ''),
  ]),
@@ -801,7 +801,7 @@ CODES = {
    ('CHARGEBACK_LOSS', '차지백 손실', 'Chargeback Loss', '결제 차지백 인용 (결제 9-3 A). 매출 차감으로 세지 않음 (WC-28 A)'),
    ('REFUND_OVERPAYMENT_LOSS', '과다 환불 손실', 'Refund Overpayment Loss', '회수 포기 확정 (결제 5-7 A)'),
    ('LOSS_RECOVERY', '손실 회수', 'Loss Recovery', '처음 손실 행 필수, 음수'),
-   ('COURIER_COMPENSATION', '택배사 배상', 'Courier Compensation', '배상 받은 금액, 음수. 운임 비용과 따로 본다 (WC-33 A)'),
+   ('COURIER_COMPENSATION', '택배사 배상', 'Courier Compensation', '배상 받은 금액, 음수. 운임 비용과 따로 본다 (WC-33 A). 금액 = 사고 행 받은 금액 누계 − 이 원장에 이미 넣은 합계, 줄면 반대 행 (WC-65 A)'),
    ('AFFILIATE_CARRYOVER_LOSS', '제휴 이월 손실', 'Affiliate Carryover Loss', '계약 종료 때 남은 마이너스 수수료 (WC-55 A)'),
    ('INVENTORY_VALUATION', '재고 평가 차이', 'Inventory Valuation Difference', '재고 마감 수정, 사업연도 총평균과의 연말 차이 (WC-45 A, WC-48 A)'),
    ('CLOSED_MONTH_ADJUSTMENT', '마감 뒤 조정', 'Closed Month Adjustment', '지난 달에 빠진 비용 등. 원래 달 필수 (WC-48 A)'),
@@ -824,7 +824,8 @@ CODES = {
  'BANK_MATCH_TARGET_CD': vals(
    ('PG_PAYOUT', 'PG 지급', 'PG Payout', 'PG 지급 합계'), ('DEPOSIT_WITHDRAWAL', '예치금 출금', 'Deposit Withdrawal', '결제 예치금 출금 요청'), ('REFUND_TRANSFER', '계좌 송금 환불', 'Refund Transfer', '결제 취소 (환불 방법 계좌 송금)'),
    ('AFFILIATE_PAYOUT', '제휴 지급', 'Affiliate Payout', '제휴 지급 대장'), ('VENDOR_BILL', '업체 대금', 'Vendor Bill', '택배·알림·외부 적립 청구'), ('SUPPLIER_PAYMENT', '생산 협력사 대금', 'Supplier Payment', '생산·소싱 (WC-39 A)'),
-   ('COMPANY_TRANSFER', '회사 계좌 간 이체', 'Company Transfer', ''), ('OTHER', '기타', 'Other', '세금, 이자 등')),
+   ('COMPANY_TRANSFER', '회사 계좌 간 이체', 'Company Transfer', ''),
+   ('COURIER_COMPENSATION', '택배사 배상', 'Courier Compensation', '택배사가 보낸 배상 입금. 맞춘 테이블은 출고 또는 회수 사고, 맞춘 행은 사고 ID (WC-66 A). 우리가 낸 업체 대금과 나눈다'), ('OTHER', '기타', 'Other', '세금, 이자 등')),
  'RECONCILIATION_KIND_CD': vals(
    ('PG_FEE', 'PG 정산·수수료', 'PG Fee', '건별 (WC-25 C, WC-35 A)'), ('PG_DEPOSIT', 'PG 입금', 'PG Deposit', '지급 합계 ↔ 회사 계좌'), ('ESCROW_PAYOUT', '결제대금예치 지급', 'Escrow Payout', 'WC-29 A'),
    ('BANK_WITHDRAWAL', '회사 계좌 출금', 'Bank Withdrawal', '예치금 출금·송금 환불·제휴 지급 (WC-37 B)'), ('COURIER_BILL', '택배 청구', 'Courier Bill', '운송장 단위 + 배상 상계 (WC-30 A, WC-33 A)'),
@@ -834,7 +835,7 @@ CODES = {
    ('AMOUNT_MISMATCH', '금액 다름', 'Amount Mismatch', ''), ('FEE_MISMATCH', '수수료 다름', 'Fee Mismatch', '계약 수수료와 다름 (WC-35 A)'), ('FEE_CONTRACT_MISSING', '수수료 계약 없음', 'Fee Contract Missing', ''),
    ('BOX_SIZE_MISMATCH', '박스 규격 다름', 'Box Size Mismatch', 'WC-30 A'), ('COUNT_MISMATCH', '건수 다름', 'Count Mismatch', '알림 채널 건수가 정책값 비율을 넘음 (WC-34 A)'),
    ('ONLY_COUNTERPART', '상대에만 있음', 'Only Counterpart', ''), ('ONLY_OURS', '우리에만 있음', 'Only Ours', '완료로 적힌 이체가 계좌에 없는 것 포함'),
-   ('COMPENSATION_MISMATCH', '배상 상계 다름', 'Compensation Mismatch', 'WC-33 A'), ('ESCROW_OVERDUE', '예치 지급 지연', 'Escrow Overdue', 'WC-29 A'), ('UNIDENTIFIED_WITHDRAWAL', '주인 없는 출금', 'Unidentified Withdrawal', 'WC-37 B'),
+   ('COMPENSATION_MISMATCH', '배상 상계 다름', 'Compensation Mismatch', 'WC-33 A. 사고에 맞춰진 합계가 승인 배상액을 넘거나, 이미 종결된 사고에 새로 맞춰진 줄 (WC-64 A)'), ('ESCROW_OVERDUE', '예치 지급 지연', 'Escrow Overdue', 'WC-29 A'), ('UNIDENTIFIED_WITHDRAWAL', '주인 없는 출금', 'Unidentified Withdrawal', 'WC-37 B'),
    ('STAT_NOT_DELIVERED', '통계: 배송 완료 전', 'Statistics Not Delivered', '이 달 결제, 아직 매출 인식 전'), ('STAT_PRIOR_PAYMENT', '통계: 지난 달 결제분', 'Statistics Prior Payment', '지난 달 결제, 이 달 인식'),
    ('STAT_POINT_USED', '통계: 적립금 사용', 'Statistics Point Used', '정산만 뺌 (WC-20 A)'), ('STAT_RETURN_TIMING', '통계: 반품 반영일', 'Statistics Return Timing', ''), ('STAT_OTHER', '통계: 기타', 'Statistics Other', '과세 구분, 배송비 등'),
    ('STAT_UNEXPLAINED', '통계: 설명 안 되는 차이', 'Statistics Unexplained', '남은 금액. 처리 대상 (WC-23 A)')),
@@ -857,7 +858,8 @@ CODES = {
 }
 CODE_PHASE = {}
 # 2026-12-12 정산 넘김 받기(WC-59~WC-63)로 더한 값. 기존 번호를 지키려고 stl/cmm.py가 보유 사유 값 다음에 이 순서로 번호를 매긴다
-LATE_VALS = [('REVENUE_EVENT', 'PICKUP_COST'), ('FREIGHT_TARGET', 'PICKUP'), ('VAT_LINE_KIND', 'FREE_SUPPLY'), ('SETTLEMENT_ACCOUNT', 'SALES_PROMOTION_EXPENSE'), ('SETTLEMENT_ACCOUNT', 'REPAIR_EXPENSE'), ('SETTLEMENT_POLICY', 'FREE_SUPPLY_VAT_YN')]
+LATE_VALS = [('REVENUE_EVENT', 'PICKUP_COST'), ('FREIGHT_TARGET', 'PICKUP'), ('VAT_LINE_KIND', 'FREE_SUPPLY'), ('SETTLEMENT_ACCOUNT', 'SALES_PROMOTION_EXPENSE'), ('SETTLEMENT_ACCOUNT', 'REPAIR_EXPENSE'), ('SETTLEMENT_POLICY', 'FREE_SUPPLY_VAT_YN'),
+             ('BANK_MATCH_TARGET', 'COURIER_COMPENSATION')]  # 끝 1개는 2026-12-12 배송 사고 넘김 받기 WC-66 A
 REUSE = {'SALES_CHANNEL_CD': ('MBR', 'SALES_CHANNEL'), 'PAYMENT_METHOD_CD': ('MBR', 'PAYMENT_METHOD'), 'CARD_COMPANY_CD': ('MBR', 'CARD_COMPANY'), 'TAXATION_TYPE_CD': ('PRD', 'TAXATION_TYPE')}
 PII_NEW = vals(('AFFILIATE_CONTRACT', '제휴 계약 정보', 'Affiliate Contract', '제휴처 행의 계좌번호·연락처. 기산은 마지막 지급·이월 정리 확인일, 기간 0일 (WC-56 A)'),
                ('AFFILIATE_TAX_RECORD', '제휴 원천징수 기록', 'Affiliate Tax Record', '분리 보관한 이름·주민등록번호. 신고 기한 + 60개월 (국세기본법 85조의3 2항, WC-56 A). 기산 [확인 필요: 세무]'))

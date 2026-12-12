@@ -49,7 +49,7 @@ table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tig
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; }
 .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
-<h1>관리자 출고 요청 목록 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-190) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>출고 요청</b></span></div><div style="padding:10px">
+<h1>관리자 출고 요청 목록 (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-222) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>출고 요청</b></span></div><div style="padding:10px">
 <div class="sec"><h3><span class="n">1</span>검색</h3>
 <div class="flt"><span class="in">기본 보기: 아직 나가지 않은 요청 (대기 3종 · 출고 대기 · 창고 작업 중 · 일부 출고), 적용 출고 기한 빠른 순</span></div>
 <div class="flt"><span class="in"><span class="n">2</span>주문번호 / 출고번호 / 송장번호 / 클레임번호</span><span class="in"><span class="n">3</span>원인 ▾ 7개 (주문 출고, 교환·사고·반송·출고 누락·수선 재발송, 비주문 출고)</span></div>
@@ -78,7 +78,7 @@ table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tig
 <tr><td class="k">10</td><td>엑셀 다운로드</td><td>요청 행에는 개인정보가 없음. 받는 곳(출고 행)을 함께 내보내면 개인정보 접속 기록 대상 [넘김: 관리자 작업 로그·개인정보 접속 기록 테이블은 관리자·시스템 도메인]</td><td>선행 6</td></tr>
 </table><div class="note"><b>목록에서 고치지 않는 값:</b> 요청 상태는 창고 작업(WMS)과 출고 처리가 바꾸고, 바뀔 때마다 <code>DLV_STATUS_HIST</code>에 남깁니다(T-1 C). 관리자가 바꾸는 것은 보류 걸기·풀기와 취소뿐입니다.<br><b>주문 화면과의 관계:</b> 주문 상세의 [배송] 탭은 이 목록을 주문 ID로 거른 것입니다.</div></div></div>
 
-<div class="pg"></div><h1>관리자 출고 요청 상세 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-190) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; 출고 요청 &gt; <b>출고 요청 상세</b></span></div><div class="cols"><div class="left">
+<div class="pg"></div><h1>관리자 출고 요청 상세 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-222) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; 출고 요청 &gt; <b>출고 요청 상세</b></span></div><div class="cols"><div class="left">
 <div class="sec"><h3><span class="n">1</span>요청 · 주문 20261124-7MZQ2P</h3>
 <div class="row"><span>출고 / 주문 출고 · <span class="badge">일부 출고</span></span><span class="muted">요청 11-24 22:40 · 창고 1</span></div>
 <div class="row"><span><span class="n">2</span>대금 받은 날 11-24 → 법정 기한 11-27</span><span>적용 기한 <b>11-27</b></span></div></div>
@@ -127,7 +127,7 @@ table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tig
 <tr><td class="k">12</td><td>박스 상품·미수령</td><td><code>DLV_WAYBILL_ITEM</code>: <code>PACKED_QTY</code>(출발 뒤 고치지 않음), <code>CONFIRMED_SHORTAGE_QTY</code>, <code>DAMAGED_QTY</code>, <code>NET_DELIVERED_QTY</code>(가상, 담은 − 미수령 = 배송 완료 판정 수량), 확정 일시·관리자·원인·근거 <code>SHORTAGE_*</code> 4개(함께, CK), 출고에 쓴 <code>STOCK_COMMITMENT_ID</code>(사은품 NULL), <code>ROW_VER</code></td><td>DC-72 A, DC-73 B, DC-75 A, DC-82 A</td></tr>
 </table><div class="note"><b>버튼이 쓰는 곳:</b> 보류·취소·안내는 요청 행, 정정은 추적 이벤트, 재발번은 새 운송장 행, 미수령·훼손은 운송장 상품 행 (처리자·사유는 관리자 작업 로그).</div></div></div>
 
-<div class="pg"></div><h1>관리자 배송 예외 처리함 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-190) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>예외 처리함</b></span></div><div style="padding:10px">
+<div class="pg"></div><h1>관리자 배송 예외 처리함 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-222) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>예외 처리함</b></span></div><div style="padding:10px">
 <div class="tabs"><b><span class="n">1</span>출고 요청 (7)</b> · 운송장 (5)</div>
 <div class="sec"><h3>출고 요청 · <span class="n">2</span>급한 그룹 순</h3>
 <table class="grid"><tr><th>그룹</th><th>사유</th><th>주문번호</th><th>적용 기한</th><th>올라온 지</th><th><span class="n">3</span>처리</th></tr>
@@ -153,39 +153,50 @@ table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tig
 <tr><td class="k">7</td><td>연동 실패·재시도</td><td><code>DLV_COURIER_INTERFACE_LOG</code>의 (<code>COURIER_API_TYPE_CD</code>, <code>API_CALL_RESULT_CD</code>, <code>REQUESTED_AT</code>) 인덱스. 원문은 외부 로그 도구 (<code>EXTERNAL_LOG_TRACE_VAL</code>로 찾아감). <span class="p1n">1차:</span> 연동 로그 테이블은 1차-9 B로 2차. 송장 발번·회수 접수 실패는 요청·운송장의 예외 수동 처리 사유로만 올리고, 호출 기록은 외부 로그 도구에서 본다</td><td>DC-16 A, DC-19 A</td></tr>
 </table><div class="note"><b>결제 예외 처리함과 같은 방식:</b> 사유 코드 + 표시 일시 + 완료 일시 세 컬럼이고(<code>MANUAL_CHECK_*</code>), 처리 내용은 행에 쌓지 않고 관리자 작업 로그에 남깁니다.<br><b>지연 안내:</b> 버튼은 출고 요청의 <code>DELAY_NOTICED_AT</code>을 채웁니다. 기한 초과 사유가 보류 때문이면 보류 일시가 15조 기한을 넘긴 근거입니다(T-4 A).</div></div></div>
 
-<div class="pg"></div><h1>관리자 배송 사고 <span class="b2">2차</span> (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-190) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>배송 사고</b></span></div><div style="padding:10px">
-<div class="sec"><h3><span class="n">1</span>사고 목록 <span class="muted">처리 상태 ▾ 종결 제외 · ☐ 택배사 통지 기한 3일 이내</span></h3>
-<table class="grid"><tr><th>송장번호</th><th>유형</th><th>처리 상태</th><th>발견</th><th>통지 기한</th><th>책임 소멸</th></tr>
-<tr><td>6012 3456 4444</td><td>훼손</td><td><span class="badge red">접수</span></td><td>고객 신고 11-25</td><td><span class="badge red">12-06</span></td><td>2027-11-22</td></tr>
-<tr><td>6012 3456 2222</td><td>전부 멸실</td><td><span class="badge">배상 청구</span></td><td>택배사 통지 11-20</td><td>-</td><td>2027-11-19</td></tr></table></div>
+<div class="pg"></div><h1>관리자 배송 사고 <span class="b2">2차</span> (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-222) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>배송 사고</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">1</span>사고 목록 <span class="muted">출고·회수 ▾ · 처리 상태 ▾ 종결 제외 · 담당 ▾ 나 · ☐ 기한 임박만</span></h3>
+<table class="grid"><tr><th>송장번호</th><th>유형</th><th>처리 상태</th><th>담당</th><th>통지 기한</th><th>다음 확인</th><th>책임 소멸</th></tr>
+<tr><td>6012 3456 4444</td><td>훼손</td><td><span class="badge red">접수</span></td><td>미배정</td><td><span class="badge red">12-06</span></td><td>-</td><td>2027-11-22</td></tr>
+<tr><td>6012 3456 2222</td><td>전부 멸실</td><td><span class="badge">배상 결정</span></td><td>관리자 7</td><td>-</td><td>12-14</td><td>2027-11-19</td></tr></table></div>
 <div class="cols" style="padding:0"><div class="left">
-<div class="sec"><h3><span class="n">2</span>사고 상세 · 6012 3456 4444</h3>
-<div class="row"><span>유형 훼손 · 발견 경로 고객 신고</span><span class="muted">11-25 15:20</span></div>
-<div class="in">내용: 코트 소매 오염, 박스 젖음 (개인정보 적지 않음)</div>
-<div class="row"><span><span class="n">3</span>수령 11-22 → 택배사 통지 기한 <b>12-06</b></span><span><span class="btn2">통지 기록</span></span></div>
-<div class="row muted"><span>책임 소멸 2027-11-22 (수령 + 1년)</span></div></div>
-<div class="sec"><h3><span class="n">4</span>배상</h3>
-<div class="row"><span>청구액 <span class="in" style="display:inline">189,000</span></span><span class="muted">신고 가액 없음 → 기본 한도 50만 원</span></div>
-<div class="row"><span>입증 서류 제출 - → 우선 배상 기한 -</span></div>
-<div class="row"><span>받은 금액 - · 거절 사유 -</span></div></div>
+<div class="sec"><h3><span class="n">2</span>사고 상세 · 6012 3456 2222</h3>
+<div class="row"><span>전부 멸실 · 발견 택배사 통지</span><span class="muted">11-20 10:05</span></div>
+<div class="row"><span><span class="n">3</span>담당 <b>관리자 7</b> · 다음 확인 12-14</span><span><span class="btn2">담당 바꾸기</span></span></div>
+<div class="row"><span>택배사 통지 11-20 · 접수 번호 CJ-A-7781 (11-21 확인)</span></div></div>
+<div class="sec"><h3><span class="n">4</span>기한</h3>
+<div class="row"><span>기산 11-19 (인도 예정일) → 책임 소멸 2027-11-19</span></div>
+<div class="row muted"><span>받지 못한 연착이면 "기한 미산정"</span></div></div>
+<div class="sec"><h3><span class="n">5</span>청구와 서류</h3>
+<div class="row"><span>청구액 100,000 · 청구 11-24 10:20</span></div>
+<div class="row"><span>서류 제출 11-24 → 우선 배상 기한 12-24</span></div>
+<div class="row"><span>보완 요청 11-27 · 기한 12-01 · 제출 11-30</span></div></div>
 </div><div class="right">
-<div class="sec"><h3><span class="n">5</span>고객 쪽</h3>
-<div class="muted">고객 보상: 클레임 C-20261125-0007</div>
-<div class="btn2">재발송 요청 만들기</div>
-<div class="muted" style="margin-top:4px">사고 재발송 요청 1건 (출고 대기)</div></div>
-<div class="sec"><h3><span class="n">6</span>운송장 근거</h3>
-<div class="muted">배송 완료 11-22 14:05 · 문 앞 · 근거 코드 DLV · 강남 영업소</div></div>
+<div class="sec"><h3><span class="n">6</span>배상 결정과 수령</h3>
+<div class="row"><span>일부 승인 <b>80,000</b></span><span class="muted">12-02 결정</span></div>
+<div class="row"><span>받을 방법 혼합 (입금 + 운임 상계)</span></div>
+<div class="row"><span>받은 금액 50,000 · 미수령 <b>30,000</b></span></div></div>
+<div class="sec"><h3><span class="n">7</span>종결</h3>
+<div class="in">종결 사유 ▾ 배상 대사 완료</div><div class="btn2">사고 종결</div></div>
+<div class="sec"><h3><span class="n">8</span>고객 쪽</h3>
+<div class="muted">근거 문의 Q20261120-482913 · 사진 2장</div>
+<div class="muted">보상 클레임 1건 C20261125-000007</div>
+<div class="btn2">재발송 요청 만들기</div></div>
+<div class="sec"><h3><span class="n">9</span>운송장 근거</h3>
+<div class="muted">마지막 이벤트 11-18 22:10 · 옥천 허브</div></div>
 </div></div>
-</div></div><div class="map"><table><tr><th style="width:16px">No</th><th style="width:66px">화면 요소</th><th>저장·조회 위치</th><th style="width:52px">근거</th></tr>
-<tr><td class="k">1</td><td>사고 목록</td><td><code>DLV_WAYBILL_ACCIDENT</code> (운송장 1 : 사고 N). (<code>ACCIDENT_STATUS_CD</code>, <code>COURIER_NOTICE_DEADLINE_DT</code>) 인덱스로 통지 기한 임박 건을 찾음. 송장번호는 운송장 조인</td><td>세부 1-29</td></tr>
-<tr><td class="k">2</td><td>사고 상세</td><td><code>ACCIDENT_TYPE_CD</code>(전부 멸실·일부 멸실·훼손·연착·오배송, 약관 18조), <code>ACCIDENT_STATUS_CD</code> 6개, <code>DETECTED_BY_CD</code>(택배사 통지·고객 신고·회수 검수), <code>DETECTED_AT</code>, <code>ACCIDENT_DESC</code></td><td>택배 표준약관 18조</td></tr>
-<tr><td class="k">3</td><td>통지 기한·책임 소멸</td><td><code>COURIER_NOTICE_DEADLINE_DT</code> = 수령일 + 14일 (일부 멸실·훼손이면 NOT NULL, CK), <code>COURIER_NOTIFIED_AT</code>, <code>LIABILITY_EXPIRY_DT</code> = 수령일(전부 멸실이면 인도 예정일) + 1년</td><td>약관 25조</td></tr>
-<tr><td class="k">4</td><td>배상</td><td><code>COMPENSATION_CLAIM_AMT</code>(운송장 <code>DECLARED_VALUE_AMT</code>가 있으면 그 금액이 한도), <code>PROOF_SUBMITTED_AT</code>, <code>COMPENSATION_DUE_DT</code> = 제출일 + 30일, <code>COMPENSATION_RECEIVED_AMT</code>·<code>_AT</code>, <code>COMPENSATION_REJECT_REASON_DESC</code>(거절이면 NOT NULL)</td><td>약관 22조, DC-10 B</td></tr>
-<tr><td class="k">5</td><td>고객 쪽</td><td>고객 보상은 클레임이 맡음: <code>CLAIM_ID</code>(값 참조, 클레임 미설계). 재발송은 새 출고 요청(원인 사고 재발송)의 <code>SOURCE_WAYBILL_ACCIDENT_ID</code>가 이 행을 가리킴 (배송 안의 FK)</td><td>5-1 B, 세부 1-29</td></tr>
-<tr><td class="k">6</td><td>운송장 근거</td><td>운송장 <code>DELIVERED_AT</code>, <code>RECEIPT_METHOD_CD</code>, <code>DELIVERY_EVIDENCE_EVENT_CD</code>, <code>DELIVERY_EVIDENCE_LOCATION_NM</code>. 추적 이벤트가 12개월 뒤 지워져도 남음</td><td>DC-9 A, DC-14 B</td></tr>
-</table><div class="note"><b>보관:</b> 사고 행은 부모 운송장과 함께 지우고, 재발송 요청이 가리키면 그 요청을 먼저 지웁니다(DC-28 A).<br><b>12개월 보관과 책임 기간:</b> 추적 이벤트 보관(12개월)은 택배사 책임이 1년이면 소멸하는 것에 맞춘 값입니다(DC-14 B).</div></div></div>
+</div></div><div class="map"><table style="table-layout:fixed;overflow-wrap:anywhere"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:62%"><col style="width:18%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>사고 목록</td><td>출고 <code>DLV_WAYBILL_ACCIDENT</code>, 회수 <code>DLV_PICKUP_WAYBILL_ACCIDENT</code> (같은 컬럼, 운송장 1 : 사고 N). <code>ACCIDENT_STATUS_CD</code> 6개. 통지 기한·다음 확인·담당 인덱스로 찾음</td><td>DC-210 A, DC-222 A</td></tr>
+<tr><td class="k">2</td><td>사고 상세</td><td><code>ACCIDENT_TYPE_CD</code>, <code>DETECTED_BY_CD</code>, <code>DETECTED_AT</code>, <code>ACCIDENT_DESC</code>(개인정보 적지 않음), <code>COURIER_NOTIFIED_AT</code>, <code>COURIER_CASE_NO</code>, <code>COURIER_CASE_ACCEPTED_AT</code></td><td>DC-207 A, 약관 18조</td></tr>
+<tr><td class="k">3</td><td>담당·다음 확인</td><td><code>RESPONSIBLE_ADMIN_ID</code>(바뀐 이력은 데이터 변경 로그), <code>NEXT_FOLLOWUP_AT</code></td><td>DC-208 A, DC-209 A</td></tr>
+<tr><td class="k">4</td><td>기한</td><td><code>COURIER_NOTICE_DEADLINE_DT</code> = 수령일 + 14일(일부 멸실·훼손), <code>DEADLINE_BASE_DT</code>, <code>DEADLINE_BASE_TYPE_CD</code>, <code>LIABILITY_EXPIRY_DT</code> = 기산 + 1년(CK)</td><td>DC-213 A, 약관 25조</td></tr>
+<tr><td class="k">5</td><td>청구와 서류</td><td><code>COMPENSATION_CLAIM_AMT</code>, <code>COMPENSATION_CLAIMED_AT</code>, <code>PROOF_SUBMITTED_AT</code> → <code>COMPENSATION_DUE_DT</code> + 30일, <code>SUPPLEMENT_REQUESTED_AT</code>, <code>SUPPLEMENT_DUE_DT</code>, <code>SUPPLEMENT_SUBMITTED_AT</code></td><td>DC-214 B, DC-215 A, 약관 22조</td></tr>
+<tr><td class="k">6</td><td>배상 결정과 수령</td><td><code>COMPENSATION_DECIDED_AT</code>, <code>COMPENSATION_DECISION_CD</code>, <code>COMPENSATION_APPROVED_AMT</code>, 거절이면 <code>COMPENSATION_REJECT_REASON_DESC</code>, <code>EXPECTED_COMPENSATION_METHOD_CD</code>. <code>COMPENSATION_RECEIVED_AMT</code>는 정산 대사가 채우고 화면에서 고치지 않음</td><td>DC-216 A, DC-217 A, 정산 WC-64 A</td></tr>
+<tr><td class="k">7</td><td>종결</td><td><code>ACCIDENT_CLOSED_AT</code>, <code>ACCIDENT_CLOSE_REASON_CD</code>. 배상 대사 완료는 받은 금액 = 승인액일 때만(CK)이라 위 예시는 아직 종결할 수 없음</td><td>DC-218 A</td></tr>
+<tr><td class="k">8</td><td>고객 쪽</td><td><code>SOURCE_INQUIRY_ID</code>와 문의 첨부. 보상 클레임은 클레임의 <code>COMPENSATION_WAYBILL_ACCIDENT_ID</code>(회수는 <code>COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID</code>)로 찾음. 재발송은 새 출고 요청의 <code>SOURCE_WAYBILL_ACCIDENT_ID</code></td><td>DC-219 A, DC-220 B, CL-97 A</td></tr>
+<tr><td class="k">9</td><td>운송장 근거</td><td>운송장 <code>DELIVERED_AT</code>, <code>RECEIPT_METHOD_CD</code>, <code>DELIVERY_EVIDENCE_EVENT_CD</code>. 추적 이벤트가 지워져도 남음</td><td>DC-9 A, DC-14 B</td></tr>
+</table><div class="note"><b>보관:</b> 사고 행과 그 상태 이력은 부모 운송장과 함께 지우고, 재발송 요청이 가리키면 그 요청을 먼저 지웁니다(DC-28 A, DC-212 A).<br><b>기한 알림:</b> 감시 작업이 매일 09:00에 담당 관리자에게 메일 1건을 보냅니다. 담당이 비면 출고 권한 관리자가 받습니다(DC-221 A, NT-49 A).</div></div></div>
 
-<div class="pg"></div><h1>관리자 택배 운임표 · 도서산간 기준표 · 택배사 연동 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-190) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>운임 · 기준표 · 연동</b></span></div><div style="padding:10px">
+<div class="pg"></div><h1>관리자 택배 운임표 · 도서산간 기준표 · 택배사 연동 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 (1차-9 B 반영) · 배송 컬럼 정의서(제안, DC-1~DC-222) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용 · <span class="b2">2차</span> = 2차 테이블·기능</div><div class="wrap"><div class="screen wide"><div class="bar"><span>OUR BRAND 관리자</span><span class="steps">배송 관리 &gt; <b>운임 · 기준표 · 연동</b></span></div><div style="padding:10px">
 <div class="sec"><h3><span class="n">1</span>택배 운임표 <span class="b2">2차</span> <span class="muted" style="float:right"><span class="btn2">새 기간 등록</span></span></h3>
 <table class="grid"><tr><th>구분</th><th>유형</th><th>박스</th><th>지역</th><th>기본 운임</th><th>할증</th><th>적용 기간</th></tr>
 <tr><td>출고</td><td>일반</td><td>중형</td><td>해당 없음</td><td>3,100</td><td>0</td><td>2026-01-01 ~</td></tr>

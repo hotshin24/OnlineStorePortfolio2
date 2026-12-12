@@ -307,7 +307,7 @@ JOBS = [
  ('CLM_AUTO_WITHDRAW', '클레임 기한 경과 자동 철회 (회수 기한, 추가 결제 대기 기한)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '클레임 CL-9 A, CL-16 A, CL-25 A, CL-37 A, BT-38 A'),
  ('CLM_DEADLINE_MONITOR', '클레임 기한 감시 (승인·회수·환급 기한)', 'CLM', _M, '매일 09:20', 1440, 10, 5, 'Y', 0, None, None, '클레임 CL-11 A, CL-23 A, 알림 NT-40 A, BT-39 A'),
  ('CLM_PII_PURGE', '클레임 개인정보 파기 (사유 상세·사진, 환불 계좌 마스킹 값·예금주)', 'CLM', _M, '매일 03:45', 1440, 30, 10, 'Y', 0, None, None, '클레임 CL-40 A, 회원 C-270 A, BT-40 A'),
- ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 사고 ↔ 보상 클레임 짝 등, 2차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 배송 DC-195 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A'),
+ ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 보상 원인 사고의 존재와 주문 일치 등, 2차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 고객센터 CL-96 A, 배송 DC-219 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A, BT-51 A'),
  # 프로모션 작업 (BT-42 A, 2026-12-06, 모두 2차): 테스트 데이터 실행 행의 작업 ID를 지키려고 끝에 더한다
  ('PRM_COUPON_EXPIRE', '회원 쿠폰 만료 (사용 기간이 끝난 발급 쿠폰을 만료로)', 'PRM', _M, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '프로모션 PM-5 A, PM-7 A, PM-8 A, BT-42 A'),
  ('PRM_COUPON_PACK_ISSUE', '등급 월 쿠폰팩 발급', 'PRM', _M, '매월 1일 00:30', 44640, 120, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, 회원 등급 월 산정 뒤, BT-42 A'),
@@ -344,17 +344,20 @@ JOBS = [
  ('SCM_SETTLEMENT_PURGE', '정산 보관 기한 정리 (장부 10년, 계좌 거래 내역)', 'SCM', _D, '매월 1일 06:00', 44640, 60, 10, 'Y', 0, None, None, '정산 WC-49 A, WC-57 A, BT-49 A·BT-50 A'),
  ('SCM_SETTLEMENT_AFFILIATE_PURGE', '제휴처 개인정보 파기 (계좌·연락처 파기, 이름·주민등록번호 분리 보관)', 'SCM', _M, '매일 04:05', 1440, 30, 10, 'Y', 0, None, None, '정산 WC-56 A, 시스템 SY-63 A, BT-50 A'),
  ('PAY_TRANSFER_SEND', '은행 이체 보내기 (출금 요청·계좌 송금 환불)', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-213 A, 정산 WC-52 A, BT-49 A'),
- ('PAY_TRANSFER_INQUIRY', '은행 이체 결과 조회·같은 번호 재전송', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-213 A, PYC-172 A, BT-49 A'),
+ ('PAY_TRANSFER_INQUIRY', '은행 이체 결과 조회·같은 번호 재전송', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-213 A, PYC-172 A, PYC-215 A, BT-49 A'),
+ # 배송 사고 기한 감시 2차 작업 1개 (BT-51 A, 2026-12-12): 출고·회수 사고를 한 작업이 함께 본다
+ ('DLV_ACCIDENT_DEADLINE_MONITOR', '배송 사고 기한 감시 (통지·보완 기한, 책임 소멸일, 다음 확인 예정일, 출고·회수)', 'DLV', _M, '매일 09:00', 1440, 10, 5, 'Y', 0, None, None, '배송 DC-221 A, 알림 NT-49 A, BT-51 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
-# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A)
+# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A), 배송 사고 감시 1개(BT-51 A)
 JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'CLM_PII_PURGE', 'CLM_DAILY_CHECK',
                                'PRM_COUPON_EXPIRE', 'PRM_COUPON_PACK_ISSUE', 'PRM_BUDGET_AGGREGATE', 'PRM_DAILY_CHECK', 'PRM_RETENTION_PURGE',
                                'PRM_DISPLAY_PUBLISH', 'PRM_DISPLAY_MAPPING', 'PRM_DISPLAY_USAGE_EXPIRE', 'PRM_DISPLAY_PURGE', 'PRM_DISPLAY_DAILY_CHECK',
                                'PRM_REVIEW_AGGREGATE', 'PRM_REVIEW_PURGE', 'PRM_REVIEW_DAILY_CHECK', 'CLM_INQUIRY_DEADLINE_MONITOR', 'CLM_INQUIRY_AUTO_CLOSE', 'CLM_INQUIRY_PURGE',
                                'SCM_SETTLEMENT_REVENUE', 'SCM_SETTLEMENT_PG_RECON', 'SCM_SETTLEMENT_BANK_RECON', 'SCM_SETTLEMENT_DAILY_CHECK', 'SCM_SETTLEMENT_MONTHLY',
-                               'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'PAY_TRANSFER_SEND', 'PAY_TRANSFER_INQUIRY')}  # BT-42 A, BT-46 A, BT-49 A
+                               'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'PAY_TRANSFER_SEND', 'PAY_TRANSFER_INQUIRY',
+                               'DLV_ACCIDENT_DEADLINE_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

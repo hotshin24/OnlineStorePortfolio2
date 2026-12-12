@@ -139,6 +139,11 @@ for g in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13]:
         else:
             why = f'{GNAME.get(g, f"그룹 {g}")}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{GNAME.get(g, f"그룹 {g}")} 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+# 2026-12-12 배송 사고 넘김 받기 (CM-39). 질문 원문은 handoff/orig_2026-12-12c.md (reviewelio24 계정)
+sys.path.insert(0, os.path.join(HERE, '..', 'handoff'))
+from q1212c import entry as _h1212c
+C.append(_h1212c('CM-39', '`DELIVERY_POLICY` 배송 사고 감시 일수 키 3개',
+  '`DELIVERY_POLICY`에 `ACCIDENT_NOTICE_ALERT_DAYS` 3, `ACCIDENT_SUPPLEMENT_ALERT_DAYS` 2, `ACCIDENT_LIABILITY_ALERT_DAYS` 30(단위 `DAY`, [예], 2차). 번호는 정책 값 블록 끝 102425~102427(`common/data.py` `POLICY_LATE`), 기존 번호 그대로. 배송 정책값 표의 [미정]을 [예]로. 배송 정책명세 넘김(공통코드) 줄 [반영]. 결제 `INQUIRY_MAX_COUNT` 쓰는 테이블에 예치금 출금 요청을 더함(결제 PYC-215 A).'))
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

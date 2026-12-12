@@ -76,7 +76,10 @@ PAY_LATE_VALS = [('ADDITIONAL_PAYMENT_REASON', 'RETURN_SHIPPING_FEE'), ('ADDITIO
                  ('REFUND_DEDUCTION_REASON', 'MULTIPLE'), ('POINT_ACCRUAL_REASON', 'CLAIM_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'DELAY_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'CLAIM_COMPENSATION')]
 # 2026-12-10 PYC-209 A: 뺀 값은 번호 자리를 비워 두고 다시 쓰지 않는다 (키 = (그룹, 앞 값) → 뺀 값). 뒤 번호가 밀리지 않게 그 자리를 건너뛴다
 PAY_RETIRED_AFTER = {('POINT_ACCRUAL_REASON', 'PURCHASE'): 'REVIEW', ('MISMATCH_TYPE', 'RESTORE_MISSING'): 'WITHDRAWAL_DIFF'}  # WITHDRAWAL_DIFF는 2026-12-12 PYC-214 B
+# 2026-12-12 PYC-215 A: 나중에 더한 새 그룹은 기존 번호를 밀지 않게 값은 늦은 값 뒤(101993~), 그룹은 결제 그룹 끝(1431~)에서 받는다
+PAY_LATE_NEW = ['WITHDRAWAL_MANUAL_CHECK_REASON']
 for x in G:
+    if x[0] in PAY_LATE_NEW: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) in PAY_LATE_VALS: continue
@@ -86,11 +89,15 @@ for k in sorted(DLV_ADD): CODEID[k] = c; c += 1
 for v in CODES[PII_COL]: CODEID[(PII_GROUP, v[0])] = c; c += 1
 assert c == 101985, c
 for k in PAY_LATE_VALS: assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[7]) for x in G), k; CODEID[k] = c; c += 1
+assert c == 101993, c
+for gn in PAY_LATE_NEW:
+    for v in next(x for x in G if x[0] == gn)[7]: CODEID[(gn, v[0])] = c; c += 1
 assert c - 1 <= 102000, '결제 늦은 값이 상품 PRD_LATE6 블록(102001~)과 겹침'
 # 2026-12-06 PYC-204 A: 값 없는 새 그룹(관리자가 값을 더함). 기존 그룹 번호를 밀지 않게 결제 그룹 끝(1430)에서 받는다. 값은 관리자 추가 때 AUTO_INCREMENT(CM-10 A)
 PAY_LATE_GROUPS = [('MERCHANT_FUNDED_EXTERNAL_PROMOTION', 'MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD', '우리 부담 외부 적립 행사', 'Merchant-Funded External Accrual Promotion',
                     '`PAY_PAYMENT_SUPPLEMENT.MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD` · 관리자 값 수정 허용(`ADMIN_VALUE_EDIT_YN` = Y) · `ATTR1` 간편결제사(참조 그룹 `EASY_PAY_PROVIDER`), `ATTR2` 시작일, `ATTR3` 종료일(형식 `DATE`) · 시드 값 없음 (프로모션 PM-28 A, PYC-204 A)', 'N', '2차', [])]
 for x in PAY_LATE_GROUPS: GID[x[0]] = g; g += 1
+for gn in PAY_LATE_NEW: GID[gn] = g; g += 1
 assert g - 1 <= 1440, '결제 그룹이 상품 PRD_LATE6 그룹(1441~)과 겹침'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)

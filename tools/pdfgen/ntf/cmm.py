@@ -5,7 +5,7 @@
 # 알림 정책 그룹 NOTIFICATION_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다. 시스템 json은 있으면 겹침 검사에 넣는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES, LATE_TYPES2, LATE_REF_TYPES2, LATE_TYPES3, LATE_REF_TYPES3, LATE_TYPES4, LATE_REF_TYPES4
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_TYPES, LATE_TYPES2, LATE_REF_TYPES2, LATE_TYPES3, LATE_REF_TYPES3, LATE_TYPES4, LATE_REF_TYPES4, LATE_TYPES5
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -73,7 +73,7 @@ LATE_VALS2 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES2] + [('BUSINESS_RE
 LATE_VALS2 += [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES3] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES3]  # NT-41 A, NT-42 A (103149~)
 LATE2_FIRST_C, LATE2_LAST_C = 103141, 103160
 # 늦은 값 3 (2026-12-10 NT-48 A): 운영 기반 넘김 받기의 알림 종류 12개와 업무 참조 유형 3개. 고객센터 블록(103640까지)·시스템 늦은 블록 5(103641~103700) 다음
-LATE_VALS3 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES4] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES4]
+LATE_VALS3 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES4] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES4] + [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES5]  # 끝 1개 NT-49 A (103716)
 LATE3_FIRST_C, LATE3_LAST_C = 103701, 103720
 g, c = NTF_FIRST_G, NTF_FIRST_C
 G0, C0 = g, c

@@ -353,6 +353,9 @@ TYPES = [
   '`CLM_INQUIRY.PRIVACY_RESULT_NOTIFIED_AT`(연기는 `PRIVACY_DEFER_NOTIFIED_AT`)', '`CLM_PRIVACY_REQUEST_RESULT:{문의 ID}:{처리 결과 코드}`', '고객센터 CL-82 A·CL-86 A·CL-88 A, 개인정보 보호법 35~37조, 시행령 41~44조, NT-47 A (결과·사유·이의제기 방법은 템플릿 변수, 발송 행 보관 정책값 기본, 통지 증빙은 문의 행 3년)'),
  ('CLM_INQUIRY_DEADLINE_ALERT', '문의 기한 감시 관리자 알림 (하루 1건)', 'Inquiry Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (담당 상담원, 없으면 문의 유형 담당 팀)', '', '',
   '`CLM_INQUIRY_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '고객센터 CL-62 A·CL-63 A, 배치 BT-46 A, NT-17 A, NT-47 A'),
+ # 2026-12-12 배송 사고 넘김으로 더함 (NT-49 A, 2차). 번호는 늦은 블록 3 끝(103716)
+ ('DLV_ACCIDENT_DEADLINE_ALERT', '배송 사고 기한 감시 관리자 알림 (하루 1건)', 'Delivery Accident Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (사고 담당 관리자, 없으면 출고 권한 (`SHIPMENT`, `WRITE`) 관리자)', '', '',
+  '`DLV_ACCIDENT_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '배송 DC-221 A, 배치 BT-51 A, NT-17 A, NT-49 A'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -366,6 +369,7 @@ LATE_REF_TYPES3 = ['PRM_MEMBER_COUPON']
 LATE_TYPES4 = ['PRM_CONTENT_USAGE_EXPIRING', 'PRM_CONTENT_USAGE_ENDED', 'PRM_DISPLAY_MAPPING_FAILED', 'PRM_REVIEW_WRITE_REQUEST', 'PRM_REVIEW_REPLIED', 'PRM_REVIEW_OBJECTION_RESULT',
                'PRM_REVIEW_TEMP_MEASURE_EXPIRING', 'PRM_REVIEW_RIGHTS_ACTION', 'CLM_RIGHTS_ACTION_NOTICE', 'CLM_INQUIRY_ANSWERED', 'CLM_PRIVACY_REQUEST_RESULT', 'CLM_INQUIRY_DEADLINE_ALERT']
 LATE_REF_TYPES4 = ['PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']
+LATE_TYPES5 = ['DLV_ACCIDENT_DEADLINE_ALERT']  # 2026-12-12 배송 사고 넘김 받기 (NT-49 A), 같은 블록에서 LATE_REF_TYPES4 뒤
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'

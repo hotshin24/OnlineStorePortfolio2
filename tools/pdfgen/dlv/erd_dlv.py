@@ -78,7 +78,7 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'DLV_REMOTE_AREA_POSTCODE': (1980, 120, SW, SH), 'DLV_COURIER_RATE': (1980, 316, SW, SH),
     'DLV_COURIER_INTERFACE_LOG': (2540, 600, SW, SH),
     'SYS_ADMIN_USER': (2540, 1000, SW, SH),  # DC-196 A 관리자 FK 5개 (2026-12-07), 사고 담당 관리자 DC-209 A (2026-12-12)
-    'CLM_INQUIRY': (2540, 1440, SW, SH),  # 사고 근거 고객 문의 DC-220 A (2026-12-12)
+    'CLM_INQUIRY': (2540, 1440, SW, SH),  # 사고 근거 고객 문의 DC-220 B (2026-12-12)
     # 회수 (DC-84 재확인 B~DC-90 A, 2026-12-03): 출고 띠 아래에 같은 배치로 둔다
     'DLV_PICKUP_STATUS_HIST': (860, 1040, SW, SH), 'DLV_PICKUP_REQUEST': (300, 1220, 360, 90), 'DLV_PICKUP': (1440, 1236, SW, SH),
     'DLV_PICKUP_REQUEST_ITEM': (320, 1440, SW, SH), 'DLV_PICKUP_WAYBILL_ITEM': (860, 1440, SW, SH), 'DLV_PICKUP_WAYBILL': (1420, 1424, 360, 90),

@@ -1952,6 +1952,13 @@ C += [
  _h1212b('PYC-214', '`MISMATCH_TYPE_CD`, 공통코드 `MERCHANT_FUNDED_EXTERNAL_PROMOTION`',
   '대사 불일치 유형 `WITHDRAWAL_DIFF`를 값 목록·CHECK에서 뺌(2차 값, 번호는 빈 자리, `pay/cmm.py` `PAY_RETIRED_AFTER`). 7-4 A의 유형 목록에서 출금을 뺌. 외부 적립 행사 코드 그룹은 결제 소유 그대로 두고 정산 정책명세 넘김 문장을 고침.'),
 ]
+# 2026-12-12 배송 사고 넘김 받기와 함께 물은 남은 빈 곳 (handoff/orig_2026-12-12c.md, handoff/q1212c.py)
+from q1212c import entry as _h1212c
+C += [
+ _h1212c('PYC-215', '`PAY_DEPOSIT_WITHDRAWAL_REQUEST` 조회·예외 수동 처리',
+  '출금 요청에 6칸: 다음 조회 예정 일시 `NEXT_INQUIRY_AT`, 조회 횟수 `INQUIRY_CNT`, 예외 수동 처리 필요 여부·사유 `WITHDRAWAL_MANUAL_CHECK_REASON_CD`·완료 일시·처리 관리자(FK). 새 코드 그룹 `WITHDRAWAL_MANUAL_CHECK_REASON`(그룹 1431, 값 101993~101995). '
+  'CHECK(필요 Y ⇔ 사유, 완료 일시 ⇔ 처리 관리자, 미처리 예외이면 이체 중이고 다음 조회 NULL은 반영 해석), 인덱스 3개(관리자 FK 인덱스 이름은 64자를 넘어 `MCR_ADMIN_USER_ID`로 줄임). 횟수 기준은 공통코드 `INQUIRY_MAX_COUNT`를 같이 씀. 컬럼 615 → 621, 2차 테이블이라 1차 DDL 그대로. `CONFIRM` "은행 이체 조회"에서 표시할 칸 문장을 지움.'),
+]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)
@@ -1994,7 +2001,7 @@ if __name__ == '__main__':
          'PYC-193~PYC-196은 구현 전 점검 5번(1차 행 중 확정 칸이 빈 것)으로 비워 둔 1차 행을 확정하고 설명만 바뀐 체크 행을 유지한 결정이다(주문 OC-335~OC-337, 배송 DC-179~DC-181, 회원 C-253과 함께 물음, 2026-12-05). '
          'PYC-198~PYC-202는 클레임 정책명세가 결제에 넘긴 일(CL-19·CL-22·CL-23·CL-30·CL-31·CL-38 A)을 주문 OC-340~OC-342와 함께 받은 질문이다. 답 "a, a, a, a, a"는 모두 추천안이다 (2026-12-06). PYC-203~PYC-204는 같은 날 프로모션 정책명세가 결제에 넘긴 일(PM-26 A, PM-28 A)을 회원 C-271~C-272·재고 IC-512와 함께 받은 질문이다(질문 목록은 PYC-203 경위). 답 "a, a, a, a, a"는 모두 추천안이다. '
          'PYC-197은 배치 BT-30 A(월 파티션 로그 보관 기간은 기록한 달의 말일부터)를 회원 C-261·배송 DC-191·상품 PC-319와 함께 물은 질문이다 (2026-12-06). '
-         'PYC-212~PYC-214는 정산 정책명세가 결제에 넘긴 일(WC-37 B·WC-52 A)을 받은 질문이다. 답 "a, a, b"는 모두 추천안이다 (2026-12-12). '
+         'PYC-212~PYC-214는 정산 정책명세가 결제에 넘긴 일(WC-37 B·WC-52 A)을 받은 질문이다. 답 "a, a, b"는 모두 추천안이다 (2026-12-12). PYC-215는 같은 날 배송 사고 넘김 받기와 함께 물은, 조회 한도를 넘은 예치금 출금을 표시할 칸이다(경위·질문 목록은 고객센터 결정 기록 CL-96 경위). '
          '굵은 글씨가 추천안이고, 추천은 참고용이다. 답을 받으면 선택(파란 행), 답변, 반영 내용을 채우고 정의서를 고친다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:

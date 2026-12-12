@@ -1,4 +1,4 @@
-# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 컬럼 검토 결정 기록 (WC-14~WC-63, 2026-12-11~12). cs/col_review.py 방식.
+# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 컬럼 검토 결정 기록 (WC-14~WC-66, 2026-12-11~12). cs/col_review.py 방식.
 # 질문 원문은 줄이지 않고 orig/*.md(대화에서 낸 메시지 그대로)에 두고, 이 파일이 그 원문을 질문별로 나눠 결정 튜플을 만든다.
 #   orig/0_패턴검토.md: 패턴 검토 원문 (WC-14 경위) / 1_그룹1.md ~ 7_그룹7.md: 결정 단계 질문 원문 (5_그룹5_처음.md는 고치기 전 판이라 쓰지 않음)
 #   orig/8_반영범위.md: 답을 모두 받은 뒤 알린 반영 범위와 해석 5개 (WC-53 경위) / orig/9_법률질문.md: 법령 대조 질문 WC-53~WC-58
@@ -142,6 +142,17 @@ _G10 = [
 for _no, _tg, _rf in _G10:
     C.append(_q.entry(_no, _tg, _rf)); GROUP_OF[_no] = 10; TARGET[_no] = _tg; REF[_no] = _rf
 _first[10] = 'WC-59'  # 정산 넘김 받기의 경위·질문 목록은 WC-59 경위 (handoff/q1212b.py)
+# 그룹 11: 2026-12-12 배송 사고 넘김 받기의 정산 몫 WC-64~WC-66. 원문은 handoff/orig_2026-12-12c.md (handoff/q1212c.py)
+_sp = _iu.spec_from_file_location('q1212c', os.path.join(HERE, '..', 'handoff', 'q1212c.py')); _q = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q)
+GNAME[11] = '배송 사고 넘김 받기'; DAY[11] = '2026-12-12'
+_G11 = [
+ ('WC-64', '배송 사고 2개 `COMPENSATION_RECEIVED_AMT`·`COMPENSATION_RECEIVED_AT`', '정책명세 택배사 배상 조 새 항 2개와 다른 도메인 경계 조 새 항(WC-17 A의 예외는 사고 행 두 칸뿐), 차이 건 유형 `COMPENSATION_MISMATCH` 설명, 외부 자료 줄 맞춘 테이블 예시에 회수 사고. 종결된 사고에 새로 맞춰진 줄도 차이 건으로 둔다(반영 해석: 질문은 "고치지 않는다"까지). 배송 정의서·정책명세의 "더한다"를 "합계를 다시 계산해 덮어쓴다"로 고치고 배송 DC-217에 변경 안내. 배송 정책명세 넘김(정산) 줄 [반영].'),
+ ('WC-65', q('ADJUSTMENT_LEDGER') + ' `LEDGER_KEY_VAL`', '키 `COMPENSATION:{WAYBILL 또는 PICKUP}:{사고 ID}:{순번}`, 금액 = 사고 행 누계 − 원장에 이미 넣은 합계. 원천 테이블 예시에 `DLV_PICKUP_WAYBILL_ACCIDENT`, 조정 유형 값 설명, 정책명세 택배사 배상 조 새 항. 재무 승인 뒤 행 생성은 그대로(WC-28 A, WC-51 A).'),
+ ('WC-66', q('BANK_TRANSACTION') + ' `BANK_MATCH_TARGET_CD`', '새 값 `COURIER_COMPENSATION`(번호 103945, `LATE_VALS` 끝, 기존 번호 그대로, 값 8 → 9개). 맞춘 테이블 설명과 정책명세 새 항. 여러 사고의 배상을 한 번에 보내는 경우는 [확인 필요: 택배사 계약].'),
+]
+for _no, _tg, _rf in _G11:
+    C.append(_q.entry(_no, _tg, _rf)); GROUP_OF[_no] = 11; TARGET[_no] = _tg; REF[_no] = _rf
+_first[11] = '고객센터 CL-96'  # 경위·질문 목록은 고객 지원 묶음 고객센터 CL-96 경위
 C.sort(key=lambda c: int(c[0][3:]))
 assert [c[0] for c in C] == [f'WC-{i}' for i in range(14, 14 + len(C))], [c[0] for c in C]
 assert set(TARGET) == set(REF) == {c[0] for c in C}
@@ -202,7 +213,7 @@ if __name__ == '__main__':
     nb = sum(1 for c in C if c[7] != c[5])
     b = ['<h1>정산 (공급·정산) 컬럼 검토 결정 (WC-14~%s)</h1>' % C[-1][0],
          f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-11~12 · {len(C)}개 결정 · 추천과 다른 선택 {nb}개</div>',
-         '<div class="box">공급·정산 묶음의 정산 부 테이블 19개(모두 2차)의 결정이다. 패턴 검토(축 8개, 세부 39개) 뒤 7개 그룹으로 물은 질문 39개(WC-14~WC-52), 법령 대조로 더한 질문 6개(WC-53~WC-58), 다른 도메인 넘김을 받으며 더한 질문 5개(WC-59~WC-63)다. '
+         '<div class="box">공급·정산 묶음의 정산 부 테이블 19개(모두 2차)의 결정이다. 패턴 검토(축 8개, 세부 39개) 뒤 7개 그룹으로 물은 질문 39개(WC-14~WC-52), 법령 대조로 더한 질문 6개(WC-53~WC-58), 다른 도메인 넘김을 받으며 더한 질문 5개(WC-59~WC-63), 배송 사고 넘김을 받으며 더한 질문 3개(WC-64~WC-66)다. '
          '패턴 검토 원문과 전체 질문 목록은 WC-14 경위에, 반영 범위와 해석 5개는 WC-53 경위에 있다. 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다. 반영 칸의 "반영 해석"은 질문에 없어 반영할 때 정리한 것이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:

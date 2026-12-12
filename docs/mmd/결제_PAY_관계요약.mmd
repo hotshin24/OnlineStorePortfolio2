@@ -1,7 +1,7 @@
 ---
 title: 결제 도메인 (PAY) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/pay/erd_pay.py (2026-12-07). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(원장·로그·대사의 주문·결제 ID 등, 11-1 A)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/pay/erd_pay.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(원장·로그·대사의 주문·결제 ID 등, 11-1 A)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 회원(확정 이름), 주문·클레임·관리자(후보)
 erDiagram
@@ -81,6 +81,7 @@ erDiagram
     PAY_DEPOSIT_LEDGER |o--o{ PAY_DEPOSIT_LEDGER : "ORIGINAL_DEPOSIT_LEDGER_ID"
     PAY_DEPOSIT_WITHDRAWAL_REQUEST |o--o{ PAY_DEPOSIT_LEDGER : "DEPOSIT_WITHDRAWAL_REQUEST_ID"
     MBR_MEMBER ||--o{ PAY_DEPOSIT_WITHDRAWAL_REQUEST : "MEMBER_ID"
+    SYS_ADMIN_USER |o--o{ PAY_DEPOSIT_WITHDRAWAL_REQUEST : "MANUAL_CHECK_RESOLVER_ADMIN_USER_ID"
     PAY_PAYMENT ||--o{ PAY_CASH_RECEIPT : "PAYMENT_ID"
     PAY_PAYMENT_CANCEL |o--o{ PAY_CASH_RECEIPT : "PAYMENT_CANCEL_ID"
     PAY_CASH_RECEIPT |o--o{ PAY_CASH_RECEIPT : "ORIGINAL_CASH_RECEIPT_ID"
