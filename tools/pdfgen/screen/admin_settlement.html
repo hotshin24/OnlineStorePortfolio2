@@ -1,0 +1,202 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 정산 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.screen { width: 60%; } .map { width: 40%; } .screen .left { flex: 2.5; min-width: 0; } .screen .right { flex: 1; min-width: 0; } .screen .right td { white-space: normal; } .screen td, .screen th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; padding: 1px 3px; } .screen table { font-size: 6.3pt; }
+</style></head><body>
+<h1>관리자 정산 화면 ① 월 마감·결산 확정 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 · 공급·정산 묶음 정산 정의서(이름 후보, WC-14~WC-63) 기준 · 관리자 화면 · 정산 테이블은 모두 2차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 2026년 11월 (10월 마감·회계 전달, 11월 가마감), 재무 담당 31, 재무 승인자 32</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">정산 &gt; <b>월 마감·보고</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>월 마감 목록</h3>
+   <table><tr><th>연월</th><th>상태</th><th>가마감</th><th>마감</th><th>회계 전달</th><th>결산 확정</th></tr>
+   <tr><td>2026-11</td><td>가마감</td><td>12-01 05:40 (배치)</td><td>-</td><td>-</td><td>-</td></tr>
+   <tr><td>2026-10</td><td>마감</td><td>11-01 05:40 · 31</td><td>11-05 16:00 · 32</td><td>11-06 10:00 · 31</td><td>-</td></tr></table>
+   <div class="muted">상태: 미마감 → 가마감 → 마감 → 결산 확정. 결산 확정은 되돌리지 않음</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>11월 매출·원가 요약</h3>
+   <table><tr><th>채널</th><th>브랜드</th><th>과세</th><th>순매출(부가세 포함)</th><th>공급가액</th><th>반품</th><th>매출원가</th><th>배분 운임</th></tr>
+   <tr><td>APP</td><td>MS</td><td>과세</td><td>334,000</td><td>303,636</td><td>−109,000</td><td>98,000</td><td>5,800</td></tr></table>
+   <div class="muted">원장 3행(코트·니트 인식, 니트 반품 차감) · 판매 359,000 − 할인 20,000 − 적립금 5,000 = 334,000, 그 안의 반품 −109,000. 배분 운임 = 코트 2,148 + 니트 652 + 반품 회수 3,000</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>월 잔액</h3>
+   <table><tr><th>종류</th><th>월초</th><th>증가</th><th>감소</th><th>소멸</th><th>월말</th></tr>
+   <tr><td>예치금</td><td>300,000,000</td><td>100,000,000</td><td>100,000,000</td><td>0</td><td>300,000,000</td></tr>
+   <tr><td>확정 적립금</td><td>1,200,000,000</td><td>80,000,000</td><td>60,000,000</td><td>20,000,000</td><td>1,200,000,000</td></tr>
+   <tr><td>미인식 운임</td><td>0</td><td>8,300</td><td>5,800</td><td>0</td><td>2,500</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">4</span>부가세 신고 집계 (귀속 11월)</h3>
+   <table><tr><th>증빙</th><th>줄</th><th>공급가액</th><th>부가세</th><th>건수</th><th>합계 포함</th></tr>
+   <tr><td>카드전표</td><td>일반 매출</td><td>630,000</td><td>63,000</td><td>4</td><td>Y</td></tr>
+   <tr><td>없음</td><td>무상 제공</td><td>326,364</td><td>32,636</td><td>1</td><td><span class="warn">N (세무 확인 전)</span></td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">5</span>마감 점검</h3>
+   <div>미해결 차이 건 <b class="warn">1건</b> (주인 없는 출금 70,000원)</div>
+   <div class="muted">잔액 = 원천 원장 합계 대조 통과</div>
+   <div class="in">마감 메모 (미해결 차이가 있으면 필수)</div>
+   <div class="btn">마감 승인</div>
+   <div class="muted">재무 승인자만, 가마감한 사람과 다른 사람</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>회계 전기 자료</h3>
+   <table><tr><th>계정</th><th>차대</th><th>금액</th></tr>
+   <tr><td>매출채권</td><td>차</td><td>334,000</td></tr>
+   <tr><td>상품매출</td><td>대</td><td>303,636</td></tr>
+   <tr><td>부가세예수금</td><td>대</td><td>30,364</td></tr>
+   <tr><td>광고선전비</td><td>차</td><td>98,000</td></tr>
+   <tr><td>판매촉진비</td><td>차</td><td>4,000</td></tr></table>
+   <div class="muted">[엑셀 내려받기] [회계 전달 표시]</div>
+  </div>
+  <div class="sec"><h3><span class="n">7</span>마감 취소·결산 확정</h3>
+   <div class="muted">마감 취소: 회계 전달 전만, 사유 필수</div>
+   <div class="muted">결산 확정: 법인세 신고·감사 뒤 앞 달부터</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>월 마감 목록</td><td><code>SCM_SETTLEMENT_MONTHLY_CLOSING</code> <code>CLOSING_YM</code>(UK, 매월 1일 배치가 행을 만듦), <code>SETTLEMENT_CLOSING_STATUS_CD</code>(<code>OPEN</code>·<code>PRE_CLOSED</code>·<code>CLOSED</code>·<code>FINALIZED</code>), <code>PRE_CLOSED_AT</code>·<code>PRE_CLOSE_ADMIN_USER_ID</code>(배치 준비면 NULL), <code>CLOSED_AT</code>·<code>CLOSE_ADMIN_USER_ID</code>, <code>HANDED_OVER_AT</code>·<code>HAND_OVER_ADMIN_USER_ID</code>, <code>FINALIZED_AT</code>·<code>FINALIZE_ADMIN_USER_ID</code>. 상태가 바뀌면 <code>SYS_STATUS_HIST</code></td><td>WC-47 A, WC-48 A, 시스템 SY-62 A</td></tr>
+<tr><td class="k">2</td><td>매출·원가 요약</td><td><code>SCM_SETTLEMENT_MONTHLY_REVENUE</code> (<code>RECOGNITION_YM</code>, <code>SALES_CHANNEL_CD</code>, <code>BRAND_ID</code>, <code>TAXATION_TYPE_CD</code>)마다 <code>NET_REVENUE_AMT</code>·<code>SUPPLY_REVENUE_AMT</code>·<code>VAT_AMT</code>, <code>RETURN_REVENUE_AMT</code>(0 이하), <code>COST_AMT</code>(원가 없으면 NULL), <code>FREIGHT_COST_AMT</code>, <code>GROSS_SALES_AMT</code>·<code>DISCOUNT_AMT</code>·<code>POINT_USED_AMT</code>, <code>RECOGNIZED_QTY</code>, <code>LEDGER_ROW_CNT</code>. 원천은 매출 인식 원장(배송 완료 때 인식). 배송비·클레임 비용 매출은 브랜드 NULL 행</td><td>WC-18 B, WC-21 A, WC-22 A, WC-46 A, WC-62 A</td></tr>
+<tr><td class="k">3</td><td>월 잔액</td><td><code>SCM_SETTLEMENT_MONTHLY_BALANCE</code> PK (<code>BALANCE_YM</code>, <code>BALANCE_TYPE_CD</code> 4개: 예치금·확정 적립금·예정 적립금·미인식 운임), <code>OPENING_BALANCE_AMT</code>·<code>INCREASE_AMT</code>·<code>DECREASE_AMT</code>·<code>EXPIRED_AMT</code>·<code>CLOSING_BALANCE_AMT</code>(월초 + 증가 − 감소 − 소멸 CHECK). 회계용이고 법정 보고용이 아님</td><td>WC-58 A</td></tr>
+<tr><td class="k">4</td><td>부가세 집계</td><td><code>SCM_SETTLEMENT_MONTHLY_VAT</code> PK (<code>VAT_YM</code>, <code>TAXATION_TYPE_CD</code>, <code>VAT_EVIDENCE_TYPE_CD</code>, <code>VAT_LINE_KIND_CD</code> 일반 매출·임직원 할인 차액·무상 제공), <code>SUPPLY_AMT</code>·<code>VAT_AMT</code>·<code>TRANSACTION_CNT</code>, <code>OTHER_POINT_AMT</code>·<code>OTHER_POINT_TAXABLE_YN</code>, <code>INCLUDED_IN_TOTAL_YN</code>(정책값 <code>EMPLOYEE_DISCOUNT_VAT_YN</code>·<code>FREE_SUPPLY_VAT_YN</code> 사본, 세무 확인 전 N). 귀속은 증빙 발급일의 달</td><td>WC-42 A, WC-43 A, WC-44 A, WC-61 A</td></tr>
+<tr><td class="k">5</td><td>마감 점검</td><td>미해결 차이 = <code>SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE</code> <code>DIFFERENCE_STATUS_CD</code>가 <code>OPEN</code>·<code>IN_PROGRESS</code>인 건 수 → 마감 때 <code>OPEN_DIFFERENCE_CNT</code>에 복사. 1건 이상이면 <code>CLOSING_NOTE_CN</code> 필수(CHECK). 가마감 관리자 ≠ 마감 관리자(CHECK). 저장은 <code>ROW_VER</code> 조건</td><td>WC-48 A, WC-51 A</td></tr>
+<tr><td class="k">6</td><td>회계 전기 자료</td><td><code>SCM_SETTLEMENT_JOURNAL_SUMMARY</code>(가마감 때 만듦) <code>ACCOUNT_CD</code>(공통코드 <code>SETTLEMENT_ACCOUNT</code>, 계정 번호는 [확인 필요: 회계]), <code>DEBIT_CREDIT_CD</code>, <code>JOURNAL_AMT</code>(1 이상), <code>JOURNAL_DESC</code>, 차원 <code>SALES_CHANNEL_CD</code>·<code>BRAND_ID</code>·<code>TAXATION_TYPE_CD</code>, 마감 뒤 조정이면 <code>ORIGINAL_YM</code>. 차변 합계 = 대변 합계는 매일 검증. 분개·신고는 외부 회계 시스템</td><td>WC-22 A, WC-41 A, WC-59 A</td></tr>
+<tr><td class="k">7</td><td>마감 취소·결산 확정</td><td>취소: <code>HANDED_OVER_AT</code> NULL일 때만, 미마감으로 돌아가며 <code>CLOSE_CANCEL_CNT</code> +1·<code>CLOSE_CANCEL_REASON_CN</code> 필수(CHECK). 확정: <code>FINALIZED_AT</code>은 장부 보관 10년의 기산, 재고 월 마감 결산 확정은 정산 달이 확정된 뒤에만(재고 IC-528 A)</td><td>WC-47 A, WC-48 A, WC-49 A</td></tr>
+</table>
+<div class="note">재무 담당 <code>FINANCE</code>는 조회·마감 준비·자료 내려받기, 재무 승인자 <code>FINANCE_APPROVER</code>는 마감·결산 확정을 승인한다. 메뉴 코드는 월 마감·보고 <code>SCM_SETTLEMENT_CLOSING</code> (관리자 AD-32 A).</div></div>
+</div>
+
+<div class="pg"><h1>관리자 정산 화면 ② 대사 실행·차이 건 처리·손실·조정 <span class="b2">2차</span></h1>
+<div class="meta">예: 11월 택배 청구서에서 송장 561234567802가 중형으로 청구돼 300원 차이(택배사 정정), 회사 계좌의 주인 없는 출금 70,000원(미처리), 10월 택배비 누락 300,000원을 11월에 조정</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">정산 &gt; <b>대사</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">8</span>대사 실행 목록</h3>
+   <table><tr><th>종류</th><th>상대</th><th>기간</th><th>우리</th><th>상대</th><th>차이</th><th>실행</th></tr>
+   <tr><td>PG 수수료</td><td>토스</td><td>11-10~12</td><td>2건 552,000</td><td>2건 552,000</td><td>0</td><td>배치</td></tr>
+   <tr><td>택배 청구</td><td>택배사</td><td>11월</td><td>3건 8,100</td><td>3건 8,400</td><td class="warn">1건 300</td><td>31</td></tr>
+   <tr><td>계좌 출금</td><td>-</td><td>11월</td><td>1건 3,000</td><td>2건 73,000</td><td class="warn">1건 70,000</td><td>31</td></tr>
+   <tr><td>통계</td><td>-</td><td>11월</td><td>334,000</td><td>807,000</td><td>2건 473,000</td><td>배치</td></tr></table>
+   <div class="muted">[청구서 올리기] → 파일 행 적재 → [대사 실행] (같은 대상 다시 돌리면 차수 +1)</div>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>차이 건</h3>
+   <table><tr><th>유형</th><th>우리</th><th>상대</th><th>차이</th><th>대상</th><th>상태</th></tr>
+   <tr><td>박스 규격</td><td>SMALL 2,500</td><td>중 2,800</td><td>300</td><td>운송장 2</td><td>해결 · 상대 정정</td></tr>
+   <tr><td>주인 없는 출금</td><td>-</td><td>70,000</td><td>70,000</td><td>계좌 거래 3</td><td class="warn">미처리</td></tr>
+   <tr><td>통계: 배송 완료 전</td><td>-</td><td>-</td><td>468,000</td><td>-</td><td>설명됨</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">10</span>차이 처리</h3>
+   <div class="in">처리 방법 ▾ 우리 기록 수정 / 상대 정정 / 손실 처리 / 인정 / 다음 기간 일치</div>
+   <div class="in">처리 메모</div>
+   <div class="muted">[저장] 해결이면 담당자·해결 일시 필수</div>
+  </div>
+  <div class="sec"><h3><span class="n">11</span>손실·조정 등록</h3>
+   <div class="in">유형 ▾ 마감 달 조정 · 금액 300,000</div>
+   <div class="in">원래 연월 2026-10 → 반영 연월 2026-11</div>
+   <div class="in">계정 ▾ 운반비 · 사유 10월 택배비 누락분</div>
+   <div class="muted">[승인 요청] 31 → [승인] 32, 승인 뒤에 원장 행</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">8</td><td>대사 실행</td><td><code>SCM_SETTLEMENT_RECONCILIATION_RUN</code> <code>RECONCILIATION_KIND_CD</code> 8개(PG 수수료·PG 입금·에스크로·계좌 출금·택배 청구·알림 청구·간편결제 행사·통계), <code>EXTERNAL_VENDOR_ID</code>(업체 없으면 NULL), <code>PERIOD_START_DT</code>·<code>PERIOD_END_DT</code>, <code>RUN_SN</code>, <code>SETTLEMENT_RUN_STATUS_CD</code>, 결과 <code>OUR_CNT</code>·<code>OUR_AMT</code>·<code>COUNTERPART_CNT</code>·<code>COUNTERPART_AMT</code>·<code>DIFFERENCE_CNT</code>·<code>DIFFERENCE_AMT</code>(상대 − 우리), <code>EXTERNAL_FILE_ID</code>, 실행자 <code>RUN_ADMIN_USER_ID</code> / <code>BATCH_RUN_ID</code> 정확히 하나(CHECK). 올린 청구서는 <code>SCM_SETTLEMENT_EXTERNAL_FILE</code>·<code>_EXTERNAL_FILE_LINE</code>, 계좌는 <code>SCM_SETTLEMENT_BANK_TRANSACTION</code>(상대 계좌는 가린 값만)</td><td>WC-23 A, WC-26 A, WC-34 A, WC-36 A, WC-57 A</td></tr>
+<tr><td class="k">9</td><td>차이 건</td><td><code>SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE</code> <code>DIFFERENCE_TYPE_CD</code>(16개, <code>STAT_</code>는 통계 대사), <code>OUR_AMT</code>·<code>COUNTERPART_AMT</code>·<code>DIFFERENCE_AMT</code>, 금액 아닌 비교 <code>OUR_VAL</code>·<code>COUNTERPART_VAL</code>, 대상 <code>TARGET_TABLE_NM</code>·<code>TARGET_ROW_ID</code>(값 참조), <code>DIFFERENCE_STATUS_CD</code>(미처리·처리 중·해결·설명됨)</td><td>WC-23 A, WC-26 A</td></tr>
+<tr><td class="k">10</td><td>차이 처리</td><td><code>DIFFERENCE_RESOLUTION_CD</code>(<code>OUR_RECORD_FIXED</code>·<code>COUNTERPART_CORRECTED</code>·<code>LOSS_POSTED</code>·<code>ACCEPTED</code>·<code>NEXT_PERIOD_MATCHED</code>), <code>HANDLER_ADMIN_USER_ID</code>·<code>RESOLVED_AT</code>(해결이면 필수 CHECK), <code>HANDLING_MEMO_CN</code>, <code>ROW_VER</code>. 손실 처리면 손실·조정 원장 행이 이 건을 가리킴</td><td>WC-26 A, WC-28 A</td></tr>
+<tr><td class="k">11</td><td>손실·조정</td><td><code>SCM_SETTLEMENT_ADJUSTMENT_LEDGER</code> <code>LEDGER_KEY_VAL</code>(UK, 예 <code>MANUAL:20261120-01</code>), <code>ADJUSTMENT_TYPE_CD</code> 8개, <code>ADJUSTMENT_AMT</code>(0 아님, 비용 +·회수 −), <code>ADJUSTMENT_YM</code>(열린 달)·<code>ORIGINAL_YM</code>(원래 달), <code>ACCOUNT_CD</code>, 원천 <code>SOURCE_TABLE_NM</code>·<code>SOURCE_ROW_ID</code>, <code>RECONCILIATION_DIFFERENCE_ID</code>, 손실 회수면 <code>ORIGINAL_ADJUSTMENT_LEDGER_ID</code>, <code>REQUEST_ADMIN_USER_ID</code> ≠ <code>APPROVER_ADMIN_USER_ID</code>(CHECK), 승인 뒤에만 행. 지우지 않고 반대 금액 행으로 정정</td><td>WC-28 A, WC-47 A, WC-48 A, WC-51 A</td></tr>
+</table>
+<div class="note">메뉴 코드는 대사 <code>SCM_SETTLEMENT_RECONCILIATION</code>, 손실·조정 <code>SCM_SETTLEMENT_ADJUSTMENT</code>(관리자 AD-32 A). 대사 자료는 신고 기한 + 5년 보관(국세기본법 85조의3, WC-49 A).</div></div>
+</div></div>
+
+<div class="pg"><h1>관리자 정산 화면 ③ 제휴처·제휴 지급 대장 <span class="b2">2차</span></h1>
+<div class="meta">예: 크리에이터 "민지의 옷장"(<code>MINJI01</code>, 사업자등록 없는 개인, 수수료 5% → 2027-01부터 6%), 11월 대상 30,000원(10월 −10,000원 이월 반영), 실지급 29,010원 · 개인사업자 "코디랩" 7% 세금계산서</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">정산 &gt; <b>제휴 지급</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">12</span>제휴처</h3>
+   <table><tr><th>코드</th><th>이름</th><th>유형</th><th>수수료</th><th>상태</th></tr>
+   <tr><td>MINJI01</td><td>민지의 옷장</td><td>개인</td><td>5% (2027-01부터 6%)</td><td>활동</td></tr>
+   <tr><td>CODYLAB</td><td>코디랩</td><td>개인사업자</td><td>7%</td><td>활동</td></tr>
+   <tr><td>OLDSTYLE</td><td>올드스타일</td><td>개인</td><td>5%</td><td>종료 · 분리 보관</td></tr></table>
+   <div class="muted">실명 김민지 · 주민등록번호 ●●●●●●-●●●●●●● (화면에서 풀지 않음) · 계좌 국민 123456-**-***901</div>
+  </div>
+  <div class="sec"><h3><span class="n">13</span>지급 대장 (민지의 옷장)</h3>
+   <table><tr><th>연월</th><th>대상 매출</th><th>반품</th><th>수수료</th><th>이월</th><th>지급 대상</th><th>세금</th><th>실지급</th><th>상태</th></tr>
+   <tr><td>09</td><td>3,000,000</td><td>0</td><td>150,000</td><td>0</td><td>150,000</td><td>4,950</td><td>145,050</td><td>지급 완료</td></tr>
+   <tr><td>10</td><td>0</td><td>200,000</td><td>−10,000</td><td>0</td><td>0</td><td>0</td><td>0</td><td>이월</td></tr>
+   <tr><td>11</td><td>900,000</td><td>100,000</td><td>40,000</td><td>−10,000</td><td>30,000</td><td>990</td><td>29,010</td><td>승인 요청</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">14</span>승인·송금</h3>
+   <div class="muted">요청 31 (12-04 10:00) → 승인 32</div>
+   <div class="btn">지급 승인</div>
+   <div class="muted">승인 뒤 정산 배치가 이체 참조 번호로 송금</div>
+  </div>
+  <div class="sec"><h3><span class="n">15</span>신고 기록</h3>
+   <div>9월분 원천세 납부 11-09 · 간이지급명세서 11-25</div>
+   <div class="muted">기한: 다음 달 10일 / 다음 달 말일</div>
+  </div>
+  <div class="sec"><h3><span class="n">16</span>지급명세서 파일</h3>
+   <div class="muted">[내려받기] 재무 승인자만 · 인터넷망 차단 PC</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">12</td><td>제휴처</td><td><code>SCM_SETTLEMENT_AFFILIATE</code> <code>AFFILIATE_CD</code>(UK, 재사용 금지 <code>AFFILIATE_CD</code>), <code>AFFILIATE_NM</code>, <code>AFFILIATE_KIND_CD</code>, <code>AFFILIATE_TYPE_CD</code>(개인·개인사업자·법인), <code>AFFILIATE_STATUS_CD</code>, 계약 <code>CONTRACT_START_DT</code>·<code>CONTRACT_END_DT</code>, <code>COMMISSION_RT</code>·<code>COMMISSION_START_YM</code>·<code>NEXT_COMMISSION_RT</code>·<code>NEXT_COMMISSION_START_YM</code>, 세무 <code>LEGAL_NM</code>·<code>BUSINESS_REGISTRATION_NO</code>·<code>RESIDENT_REGISTRATION_NUMBER_ENC</code>(개인만, 화면에서 풀지 않음), 계좌 <code>BANK_CD</code>·<code>ACCOUNT_NUMBER_ENC</code>·<code>MASKED_ACCOUNT_NUMBER_VAL</code>·<code>ACCOUNT_HOLDER_NM</code>, 연락 <code>_ENC</code> 2개, <code>PII_ARCHIVED_AT</code>. 주문·장바구니가 <code>AFFILIATE_ID</code> FK로 가리킴(제약 2차)</td><td>WC-38 A, WC-53 A, WC-56 A, 시스템 SY-63 A, 주문 OC-360 A</td></tr>
+<tr><td class="k">13</td><td>지급 대장</td><td><code>SCM_SETTLEMENT_AFFILIATE_PAYOUT</code> UK (<code>AFFILIATE_ID</code>, <code>PAYOUT_YM</code>), <code>TARGET_REVENUE_AMT</code>·<code>RETURN_REVENUE_AMT</code>·<code>COMMISSION_RT</code>(사본)·<code>COMMISSION_AMT</code>(버림, 음수 가능), <code>CARRIED_IN_AMT</code>(0 이하)·<code>PAYABLE_AMT</code>·<code>CARRIED_OUT_AMT</code>(0 이하), 세금 <code>INCOME_TAX_RT</code>·<code>INCOME_TAX_AMT</code>·<code>LOCAL_INCOME_TAX_AMT</code>·<code>COMMISSION_VAT_AMT</code>, <code>NET_PAYOUT_AMT</code>(CHECK 식), <code>AFFILIATE_PAYOUT_STATUS_CD</code> 6개, 사업자면 <code>PURCHASE_TAX_INVOICE_NO</code></td><td>WC-38 A, WC-54 A, WC-55 A</td></tr>
+<tr><td class="k">14</td><td>승인·송금</td><td><code>REQUEST_ADMIN_USER_ID</code>·<code>REQUESTED_AT</code>, <code>APPROVER_ADMIN_USER_ID</code>·<code>APPROVED_AT</code>(요청자와 다른 사람 CHECK), <code>TRANSFER_REFERENCE_NO</code>(UK, 계좌 거래와 대사), <code>PAID_AT</code>, <code>TRANSFER_FAILURE_REASON_CN</code>, <code>ROW_VER</code>. 송금은 정산 2차 작업이 보냄</td><td>WC-37 B, WC-51 A, WC-52 A, 배치 BT-49 A</td></tr>
+<tr><td class="k">15</td><td>신고 기록</td><td><code>WITHHOLDING_TAX_PAID_AT</code>(다음 달 10일, 소득세법 128조 1항), <code>PAYMENT_STATEMENT_SUBMITTED_AT</code>(개인만, 다음 달 말일, 소득세법 164조의3 1항). 기한이 지나면 정산 매일 검증이 알림</td><td>WC-54 A</td></tr>
+<tr><td class="k">16</td><td>지급명세서 파일</td><td>권한 (<code>SCM_SETTLEMENT_AFFILIATE</code>, <code>DOWNLOAD</code>)은 재무 승인자만, 인터넷망 차단 Y. 주민등록번호는 이 파일을 만들 때만 풀고 접속 기록 <code>SYS_PII_ACCESS_LOG</code>(정보 주체 <code>AFFILIATE</code>)를 남김</td><td>WC-53 A, 관리자 AD-33 A, 시스템 SY-63 A</td></tr>
+</table>
+<div class="note">계약 종료·남은 지급 0·이월 정리가 모두 끝나면 이름·주민등록번호는 <code>SYS_PII_ARCHIVE</code>로 분리 보관하고 계좌·연락처는 지운다(WC-56 A). 넘길 금액이 남은 채 계약이 끝나면 손실·조정 원장 <code>AFFILIATE_CARRYOVER_LOSS</code>로.</div></div>
+</div></div>
+</body></html>
