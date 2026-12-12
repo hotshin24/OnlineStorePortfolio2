@@ -39,7 +39,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </style></head><body>
 </head><body>
 <h1>관리자 시스템 화면 ① 개인정보 접속 기록 점검 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 · 시스템 정의서(이름 후보, SY-1~SY-40) 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12월 정기 점검, 마케팅 담당 30번이 VIP 4,812명을 엑셀로 내려받은 건</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-06 · 시스템 정의서(이름 후보, SY-1~SY-40) 기준, 메뉴 코드는 관리자 AD-36 A · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12월 정기 점검, 최고 관리자 1번이 마케팅 요청으로 VIP 4,812명을 엑셀로 내려받은 건</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>개인정보 접속 기록</b></span></div>
@@ -53,8 +53,8 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
   </div>
   <div class="sec"><h3><span class="n">2</span>접속 기록 목록</h3>
    <table><tr><th>일시</th><th>관리자</th><th>유형</th><th>화면</th><th>정보주체</th><th>사유</th><th>결과</th></tr>
-   <tr><td>11-28 15:00</td><td>30 이마케팅</td><td>다운로드</td><td>MEMBER_LIST</td><td>-</td><td>마케팅 대상 추출</td><td>성공</td></tr>
-   <tr><td>11-28 10:02</td><td>21 박상담</td><td>조회</td><td>MEMBER_DETAIL</td><td>회원 1001</td><td>고객 문의 응대</td><td>성공</td></tr>
+   <tr><td>11-28 15:00</td><td>1 최고관리자</td><td>다운로드</td><td>MBR_MEMBER</td><td>-</td><td>마케팅 대상 추출</td><td>성공</td></tr>
+   <tr><td>11-28 10:02</td><td>21 박상담</td><td>조회</td><td>MBR_MEMBER</td><td>회원 1001</td><td>고객 문의 응대</td><td>성공</td></tr>
    <tr><td>11-27 09:10</td><td>(없음)</td><td>로그인 실패</td><td>-</td><td>-</td><td>-</td><td>실패 · 비밀번호 불일치</td></tr></table>
   </div>
   <div class="sec"><h3><span class="n">3</span>다운로드 상세 (11-28 15:00)</h3>
@@ -100,8 +100,8 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
   <div class="sec"><h3><span class="n">7</span>관리자 작업 로그</h3>
    <div class="in">기간 12-01 ~ 12-05 · 관리자 ▾ · 작업 유형 ▾ · 대상 테이블 ▾ PAY_PAYMENT · ID 3</div>
    <table><tr><th>일시</th><th>관리자</th><th>작업</th><th>화면</th><th>대상</th><th>결과</th></tr>
-   <tr><td>12-05 11:20</td><td>12 최운영</td><td>예외 수동 처리</td><td>PAYMENT_EXCEPTION</td><td>PAY_PAYMENT 3</td><td>성공</td></tr>
-   <tr><td>12-04 17:05</td><td>12 최운영</td><td>재전송</td><td>PAYMENT_EXCEPTION</td><td>PAY_PAYMENT 3</td><td>실패</td></tr></table>
+   <tr><td>12-05 11:20</td><td>12 최운영</td><td>예외 수동 처리</td><td>PAY_PAYMENT</td><td>PAY_PAYMENT 3</td><td>성공</td></tr>
+   <tr><td>12-04 17:05</td><td>12 최운영</td><td>재전송</td><td>PAY_PAYMENT</td><td>PAY_PAYMENT 3</td><td>실패</td></tr></table>
    <div class="muted">사유 PG 대사 확인 완료 · 참고 <code>{"incidentNo":"INC-1205-01"}</code> · IP 10.20.3.12</div>
   </div>
   <div class="sec"><h3><span class="n">8</span>데이터 변경 로그</h3>

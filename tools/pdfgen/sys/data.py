@@ -126,7 +126,7 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
   ('ACTION_TYPE_CD','관리자 작업 유형 코드','Administrator Action Type Code','VARCHAR(30)','N','','값 목록 (CHECK 없음)',
    '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 16개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A, 통계 ST-33 C).'),
   ('SCREEN_FUNCTION_CD','관리자 화면 기능 코드','Administrator Screen Function Code','VARCHAR(50)','N','','',
-   '작업한 화면·기능. 관리자 권한 `SYS_ADMIN_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A). 예: `PAYMENT_EXCEPTION`.'),
+   '작업한 화면·기능. 관리자 권한 `SYS_ADMIN_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A, AD-36 A). 예: `PAY_PAYMENT`.'),
   ('TARGET_TABLE_NM','작업 대상 테이블 물리명','Action Target Table Physical Name','VARCHAR(64)','Y','','IX',
    '작업한 대상 행의 테이블. 대상이 없는 작업(설정 화면 일괄 저장 등)은 NULL (SY-7 A).'),
   ('TARGET_ID','작업 대상 행 식별 번호','Action Target Row Identifier',ID,'Y','','IX (FK 없음)','대상 행 PK 값(값 참조). 대상 테이블과 함께 NULL / NOT NULL (CK).'),

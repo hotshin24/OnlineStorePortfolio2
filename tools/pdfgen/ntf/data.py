@@ -354,7 +354,7 @@ TYPES = [
  ('CLM_INQUIRY_DEADLINE_ALERT', '문의 기한 감시 관리자 알림 (하루 1건)', 'Inquiry Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (담당 상담원, 없으면 문의 유형 담당 팀)', '', '',
   '`CLM_INQUIRY_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '고객센터 CL-62 A·CL-63 A, 배치 BT-46 A, NT-17 A, NT-47 A'),
  # 2026-12-12 배송 사고 넘김으로 더함 (NT-49 A, 2차). 번호는 늦은 블록 3 끝(103716)
- ('DLV_ACCIDENT_DEADLINE_ALERT', '배송 사고 기한 감시 관리자 알림 (하루 1건)', 'Delivery Accident Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (사고 담당 관리자, 없으면 출고 권한 (`SHIPMENT`, `WRITE`) 관리자)', '', '',
+ ('DLV_ACCIDENT_DEADLINE_ALERT', '배송 사고 기한 감시 관리자 알림 (하루 1건)', 'Delivery Accident Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (사고 담당 관리자, 없으면 출고 권한 (`DLV_SHIPMENT`, `WRITE`) 관리자)', '', '',
   '`DLV_ACCIDENT_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '배송 DC-221 A, 배치 BT-51 A, NT-17 A, NT-49 A'),
  # 2026-12-12 생산·소싱 넘김으로 더함 (NT-50 A, 2차). 번호는 늦은 블록 3 끝(103717~103719)
  ('SCM_DELAY_ALERT', '입고 지연 관리자 알림 (하루 1건)', 'Sourcing Delivery Delay Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (발주 담당 관리자)', '', '',

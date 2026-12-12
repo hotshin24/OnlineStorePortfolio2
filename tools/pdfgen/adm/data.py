@@ -106,7 +106,7 @@ table(t='SYS_ADMIN_USER', ko='관리자 계정', en='Administrator User',
 table(t='SYS_ADMIN_ROLE', ko='관리자 역할', en='Administrator Role',
  desc='역할마다 1행 (RBAC, 선행 16-2 B). 역할 계층은 없고, 관리자에게 여러 역할을 겹쳐 준다. 실제 권한 = 가진 역할 권한의 합집합 (AD-10 A). '
       '역할과 역할-권한 매핑은 관리자 화면에서 계정·권한 관리 권한이 있는 관리자가 고친다(본인 역할 변경 금지, AD-12 A). '
-      '1차 시드 역할 7개: 최고 관리자, 계정·권한 관리, MD(상품 등록·검수), 가격 결재, 물류(재고·배송), 결제 운영, 고객 응대 (AD-12 A).',
+      '1차 시드 역할 8개: 최고 관리자, 계정·권한 관리, MD(상품 등록), 가격 결재, 물류(재고·배송), 결제 운영, 고객 응대, 개인정보 보호 담당 (AD-12 A, AD-41 A). 역할별 권한은 정책명세 부록 (AD-40 B).',
  basis='선행 16-2 B, AD-10 A, AD-12 A, 선행 4(마스터 논리 삭제)',
  pk='대리 PK `AUTO_INCREMENT`',
  delete='논리 삭제 (마스터, 선행 4). 지우기 전 역할 코드를 `SYS_RESERVED_KEY`(유형 `ADMIN_ROLE_CD`, SY-14 A, AD-23 A)로 옮긴다. 권한 변경 이력이 FK로 가리키므로 행은 남는다',
@@ -130,7 +130,7 @@ table(t='SYS_ADMIN_ROLE', ko='관리자 역할', en='Administrator Role',
 table(t='SYS_ADMIN_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Administrator Permission',
  desc='(메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). '
       '개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). '
-      '메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (`ORDER_LIST`, `READ`), (`ORDER_LIST`, `DOWNLOAD`), (`STOCK_ADJUST`, `WRITE`).',
+      '메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (`ORD_ORDER`, `READ`), (`ORD_ORDER`, `DOWNLOAD`), (`INV_STOCK`, `WRITE`). 1차 메뉴는 22개다 (AD-38 A, 정책명세 부록).',
  basis='선행 16-2 B, AD-8 A, AD-9 A, AD-12 A, 안전성 확보조치 기준 5조 1항',
  pk='대리 PK `AUTO_INCREMENT`',
  delete='지우지 않음. 메뉴를 내리면 배포가 `USE_YN = N` (AD-12 A). 권한 변경 이력과 역할-권한 매핑이 가리킨다',
@@ -139,8 +139,8 @@ table(t='SYS_ADMIN_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Ad
  ('식별', [
   ('PERMISSION_ID','관리자 권한 고유 식별 번호','Administrator Permission Unique Identifier',ID,'N','','PK',''),
   ('MENU_CD','관리자 메뉴 코드','Administrator Menu Code','VARCHAR(50)','N','','UK, CK (형식)',
-   '화면 하나의 코드. 영문 대문자·숫자·밑줄 (CK `REGEXP_LIKE(MENU_CD, \'^[A-Z][A-Z0-9_]{1,49}$\', \'c\')`). 앞부분을 도메인 접두어로 쓴다 (AD-8 A). 예: `PRD_STYLE_APPROVAL`, `ORDER_LIST`.'),
-  cd('PERMISSION_ACTION_CD','권한 동작 코드','Permission Action Code',ck='UK, CK (값 목록)',desc='조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). `ATTR1`이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항).'),
+   '업무 대상 하나의 코드(목록·상세·처리 화면을 합치고 할 수 있는 일은 동작으로 나눔, AD-37 A). 영문 대문자·숫자·밑줄 (CK `REGEXP_LIKE(MENU_CD, \'^[A-Z][A-Z0-9_]{1,49}$\', \'c\')`). 도메인 접두어로 시작한다 (AD-8 A, AD-36 A). 예: `PRD_STYLE`, `ORD_ORDER`, `INV_STOCK`.'),
+  cd('PERMISSION_ACTION_CD','권한 동작 코드','Permission Action Code',ck='UK, CK (값 목록)',desc='조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). `ATTR1`이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항). 모든 메뉴에 `READ` 행을 두고, 조회 API는 언제나 `READ`를 요구한다 (AD-39 A).'),
   ('MENU_NM','관리자 메뉴 이름','Administrator Menu Name','VARCHAR(34)','N','','','화면 이름. 예: 주문 목록.'),
   ('PERMISSION_DESC','관리자 권한 설명','Administrator Permission Description','VARCHAR(334)','Y','','','이 권한으로 할 수 있는 일. 예: 주문 목록을 엑셀로 내려받는다 (수령인 연락처 포함).'),
   ('MENU_SORT_SN','관리자 메뉴 표시 순서','Administrator Menu Sort Sequence','INT','N','','','관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).'),
@@ -158,7 +158,7 @@ table(t='SYS_ADMIN_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Ad
 # =========================================================== 4. 역할-권한
 table(t='SYS_ADMIN_ROLE_PERMISSION', ko='관리자 역할별 권한', en='Administrator Role Permission',
  desc='(역할, 권한)마다 1행. 단순 연결이라 복합 PK (선행 1). 관리자 화면에서 추가·삭제하고, 추가·삭제마다 권한 변경 이력에 역할-권한 추가·삭제 사건을 같은 트랜잭션에서 남긴다 (AD-12 A, AD-19 A). '
-      '역할에 권한을 더하면 그 역할을 가진 모든 관리자의 권한이 바뀐다. 예: 고객 응대 역할 + (`ORDER_LIST`, `READ`).',
+      '역할에 권한을 더하면 그 역할을 가진 모든 관리자의 권한이 바뀐다. 예: 고객 응대 역할 + (`ORD_ORDER`, `READ`). 다른 동작을 주려면 같은 메뉴의 `READ`도 있어야 한다 (앱 검사 + 매일 검증, AD-39 A).',
  basis='선행 16-2 B, 선행 1(단순 매핑 복합 PK), AD-12 A, AD-19 A',
  pk='복합 PK (`ROLE_ID`, `PERMISSION_ID`)',
  delete='물리 삭제 (단순 매핑, 선행 4). 기록은 권한 변경 이력 (AD-19 A)',
@@ -215,10 +215,10 @@ table(t='SYS_ADMIN_USER_SCOPE', ko='관리자별 담당 범위', en='Administrat
   fk('ADMIN_USER_ID','관리자 식별 번호','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
  ]),
  ('범위 대상', [
-  cd('SCOPE_TYPE_CD','담당 범위 유형 코드','Data Scope Type Code',desc='창고 / 브랜드 (AD-13 A). 화면마다 어떤 유형을 볼지 정한다: 재고·출고 화면은 창고, 상품 화면은 브랜드. 협력사 등은 그 도메인 설계 때 값과 FK 컬럼을 더한다.'),
+  cd('SCOPE_TYPE_CD','담당 범위 유형 코드','Data Scope Type Code',desc='창고 / 브랜드 (AD-13 A). 메뉴마다 어떤 유형을 볼지 정한다: 재고·출고·창고 기준은 창고, 상품·가격은 브랜드이고 조회에도 적용한다 (AD-44 B, 메뉴별 표는 정책명세 부록). 협력사 등은 그 도메인 설계 때 값과 FK 컬럼을 더한다.'),
   yn('ALL_TARGET_YN','유형 전체 담당 여부','All Targets of Scope Type Flag','N','Y이면 그 유형의 모든 대상(대상 FK 모두 NULL, CHECK). 최고 관리자·정산 담당처럼 전체를 보는 관리자에게 준다 (AD-14 A).'),
   fk('WAREHOUSE_ID','담당 창고 식별 번호','Scope Warehouse Identifier','SCM_WAREHOUSE','Y','','범위 유형이 창고이고 전체가 아닐 때만 값 (CHECK, AD-13 A).'),
-  fk('BRAND_ID','담당 브랜드 식별 번호','Scope Brand Identifier','PRD_BRAND','Y','','범위 유형이 브랜드이고 전체가 아닐 때만 값 (CHECK, AD-13 A). 라인을 주면 그 라인만, 브랜드를 주면 하위 라인도 포함 (애플리케이션 판단). [확인 필요: 상품 브랜드·라인 2단(PC-222 A)에서 상위 브랜드 범위가 하위 라인을 포함하는지는 상품 화면 설계 때]'),
+  fk('BRAND_ID','담당 브랜드 식별 번호','Scope Brand Identifier','PRD_BRAND','Y','','범위 유형이 브랜드이고 전체가 아닐 때만 값 (CHECK, AD-13 A). 라인을 주면 그 라인만, 브랜드를 주면 하위 라인도 포함 (애플리케이션 판단). 라인은 상위 브랜드를 가리키는 브랜드 행이다 (상품 PC-222 A, AD-44 B).'),
  ]),
  ('기간·회수', _US),
  ],
@@ -431,9 +431,56 @@ CONFIRM = [
  ('테이블 이름', '8개 모두 후보. 다른 도메인이 `SYS_ADMIN_USER`로 FK를 걸고 있어, 이름을 바꾸면 6개 도메인과 WMS 정의서를 함께 고친다. 다른 도메인 정의서의 "관리자 도메인에서 확정" 문구는 그 도메인을 다시 열 때 고친다 (AD-21 A).', '테이블 8개'),
  ('정책값', '연속 인증 실패 허용 횟수, 비밀번호 만료 기간, 재사용 금지 수, 장기 미사용 잠금 기간, 세션 비활동 한도·절대 만료 시간은 값을 정하지 않았다 (질문의 5회·90일·30분은 예시). 출시 전 내부 관리계획으로 정한다 (CM-26 A).', '`ADMIN_POLICY`'),
  ('이름 파기 [닫힘]', '2026-12-06 법률 검토로 닫음: 이름·사번·로그인 ID는 다른 도메인 기록과 법정 기록이 가리키는 동안 처리 목적이 남아 계정 행과 함께 남긴다 (AD-28 A).', '`ADMIN_NM`'),
- ('1차 메뉴 목록', '권한 행(메뉴 × 동작)과 시드 역할 7개의 역할-권한 매핑 내용은 관리자 화면 설계 때 정한다 (AD-8 A, AD-12 A). 정한 것: 통계 메뉴 `SYS_STAT_SALES`·`SYS_STAT_PRODUCT`·`SYS_STAT_MEMBER` × `READ`·`EXPORT` 6행 (통계 ST-32 B, ST-33 C, ST-38 B), 역할 매핑은 아직.', '`SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`'),
+ ('1차 메뉴 목록 [닫힘]', '2026-12-13 닫음: 1차 메뉴 22개와 동작, 시드 역할 8개의 권한을 정했다 (AD-36 A~AD-45 A, `MENUS`·`ROLES`, 정책명세 부록).', '`SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`'),
  ('SYS 넘김', '로그인·로그아웃·2차 인증 성공·실패는 SYS 접속기록(`SYS_PII_ACCESS_LOG`, 3년, SY-11 A·AD-23 A)의 업무 유형으로 남긴다(AD-18 A). 인증번호는 `SYS_VERIFICATION_CODE`의 목적 "관리자 로그인"(AD-16 A). 관리자 작업 로그는 `SYS_ADMIN_ACTION_LOG`(선행 6-3).', 'SYS 도메인'),
 ]
 
 PHASE = {t['t']: '1차' for t in T}
 PHASE_COL = {}
+
+# =========================================================== 1차 메뉴와 역할별 권한 (2026-12-13 AD-36~AD-45, 시드 원본. 정책명세 부록이 읽는다)
+# (메뉴 코드, 화면, 담당 범위, 동작 목록)
+_R, _W, _A, _U, _D, _E = 'READ', 'WRITE', 'APPROVE', 'PII_UNMASK', 'DOWNLOAD', 'EXPORT'
+MENUS = [
+ ('PRD_STYLE', '상품 등록·검수', '브랜드', (_R, _W, _A)),
+ ('PRD_PRICE_CHANGE', '가격 변경 요청·결재', '브랜드', (_R, _W, _A)),
+ ('PRD_MASTER', '브랜드·시즌·컬러·관리 분류', '브랜드 (브랜드 행을 고칠 때만)', (_R, _W)),
+ ('MBR_MEMBER', '회원 관리', '없음', (_R, _W, _U, _D)),
+ ('ORD_ORDER', '주문 목록·상세', '없음', (_R, _U, _D)),
+ ('PAY_PAYMENT', '결제·환불·예외 처리', '없음', (_R, _W, _U, _E)),
+ ('INV_STOCK', '재고 현황·조정·창고 이동·예외', '창고', (_R, _W, _E)),
+ ('INV_GRADE_STANDARD', '재고 등급 기준', '없음', (_R, _W, _A)),
+ ('DLV_SHIPMENT', '출고·배송 완료·재발송', '창고', (_R, _W, _U, _E)),
+ ('SCM_WAREHOUSE_SETUP', '창고·로케이션', '창고', (_R, _W)),
+ ('SYS_STAT_SALES', '매출 통계', '없음', (_R, _E)),
+ ('SYS_STAT_PRODUCT', '상품 판매 통계', '없음', (_R, _E)),
+ ('SYS_STAT_MEMBER', '회원 통계', '없음', (_R, _E)),
+ ('SYS_NOTIFICATION', '알림 발송', '없음', (_R, _W)),
+ ('SYS_BATCH', '배치 이력·수동 실행', '없음', (_R, _W)),
+ ('SYS_CODE', '공통코드·정책값', '없음', (_R, _W)),
+ ('SYS_BUSINESS_CALENDAR', '영업일 달력', '없음', (_R, _W)),
+ ('SYS_EXTERNAL_VENDOR', '외부 업체', '없음', (_R, _W)),
+ ('SYS_ADMIN_USER', '관리자 계정', '없음', (_R, _W)),
+ ('SYS_ADMIN_ROLE', '역할·권한', '없음', (_R, _W)),
+ ('SYS_PII_ACCESS_LOG', '개인정보 접속 기록 점검', '없음', (_R, _W)),
+ ('SYS_ADMIN_ACTION_LOG', '작업 로그·데이터 변경 로그', '없음', (_R,)),
+]
+ISOLATION = {('MBR_MEMBER', _D), ('ORD_ORDER', _D), ('SYS_ADMIN_USER', _W), ('SYS_ADMIN_ROLE', _W)}  # 인터넷망 차단 대상 Y (AD-26 A, AD-43 A)
+# 1차 시드 역할 8개: (역할 코드, 이름, 발급 때 함께 줄 담당 범위, {메뉴: 동작}). 최고 관리자는 모든 행.
+ROLES = [
+ ('SUPER_ADMIN', '최고 관리자', '브랜드 전체, 창고 전체', {m: a for m, _n, _s, a in MENUS}),
+ ('ACCOUNT_ADMIN', '계정·권한 관리', '-', {'SYS_ADMIN_USER': (_R, _W), 'SYS_ADMIN_ROLE': (_R, _W), 'SYS_ADMIN_ACTION_LOG': (_R,)}),
+ ('MD', 'MD', '담당 브랜드, 창고 전체', {'PRD_STYLE': (_R, _W), 'PRD_PRICE_CHANGE': (_R, _W), 'PRD_MASTER': (_R, _W), 'INV_STOCK': (_R,), 'SYS_STAT_PRODUCT': (_R, _E)}),
+ ('PRICE_APPROVER', '가격 결재', '담당 브랜드', {'PRD_STYLE': (_R, _A), 'PRD_PRICE_CHANGE': (_R, _A), 'PRD_MASTER': (_R,), 'SYS_STAT_PRODUCT': (_R,)}),
+ ('LOGISTICS', '물류', '담당 창고, 브랜드 전체', {'INV_STOCK': (_R, _W, _E), 'INV_GRADE_STANDARD': (_R, _W), 'DLV_SHIPMENT': (_R, _W, _U, _E), 'SCM_WAREHOUSE_SETUP': (_R, _W),
+   'PRD_STYLE': (_R,), 'SYS_BUSINESS_CALENDAR': (_R,)}),
+ ('PAYMENT_OPERATOR', '결제 운영', '-', {'ORD_ORDER': (_R,), 'PAY_PAYMENT': (_R, _W, _U, _E), 'SYS_STAT_SALES': (_R, _E), 'SYS_EXTERNAL_VENDOR': (_R,)}),
+ ('CUSTOMER_SERVICE', '고객 응대', '브랜드 전체, 창고 전체', {'ORD_ORDER': (_R, _U), 'MBR_MEMBER': (_R, _U), 'PAY_PAYMENT': (_R,), 'DLV_SHIPMENT': (_R, _U), 'PRD_STYLE': (_R,),
+   'SYS_NOTIFICATION': (_R, _W), 'SYS_STAT_MEMBER': (_R,)}),
+ ('PRIVACY_OFFICER', '개인정보 보호 담당', '-', {'SYS_PII_ACCESS_LOG': (_R, _W), 'SYS_ADMIN_ACTION_LOG': (_R,), 'SYS_BATCH': (_R,), 'SYS_ADMIN_USER': (_R,), 'SYS_ADMIN_ROLE': (_R,)}),
+]
+_mn = {m: a for m, _n, _s, a in MENUS}
+assert len(_mn) == len(MENUS) == 22 and len(ROLES) == 8
+assert all(_R in a for a in _mn.values()) and all(m in _mn and set(a) <= set(_mn[m]) and _R in a for *_x, p in ROLES for m, a in p.items())  # AD-39 A
+assert all(a in _mn[m] for m, a in ISOLATION) and all(a in {x[0] for x in CODES['PERMISSION_ACTION_CD']} for v in _mn.values() for a in v)
+PERMISSION_ROW_CNT = sum(len(a) for a in _mn.values())
