@@ -1901,6 +1901,32 @@ R['SCM_LOCATION'] = [
 ]
 SCENARIO.append('창고 (WMS): 창고 1 = 이천 출고 센터 `ICH01`(고객 출고 Y, 택배사 고객 코드 30012345), 2 = 부산 보관 센터 `BSN01`(고객 출고 N). 주소·전화·택배사 코드는 가상 값. '
                 '로케이션 16개: 1~5·11~13 이천 보관·피킹(재고 현재고 1~5·11~13의 대표 로케이션), 6 검수 대기, 7 불량, 8 반품 입고(2차), 9 철거로 사용 중지한 선반, 10·14 부산 보관·피킹(10은 부산 코트 BK-M), 15 칸까지 나눈 선반 B-01-01-1, 16 부산 보류(2차).')
+# 사은품·운영자재 품목 마스터 (2026-12-12 WC-101~WC-128, 2차, WC-127 A). 번호는 다른 도메인 테스트 행이 이미 가리키는 사은품 901·902(주문 1 사은품, 프로모션 정책 301), 운영자재 701(재고 운영자재 현재고)과 같다.
+# 시드 없음(관리자 화면 등록). 기본 공급처는 외부 업체 테스트 행이 없어 비움. 등록 관리자는 이천 창고 담당 21.
+_FI = dict(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='21', CREATED_AT='2026-10-20 10:00:00', DEFAULT_VENDOR_ID=None)
+R['SCM_FREEBIE_ITEM'] = [
+ dict(_FI, FREEBIE_ITEM_ID=901, FREEBIE_ITEM_CD='FG0001', FREEBIE_ITEM_NM='에코백 아이보리 26SS', BARCODE_VAL='8800000009011', DISPLAY_NM='브랜드 로고 에코백',
+      DISPLAY_DESC='면 100%, 38 × 42cm', IMAGE_URL='freebies/901/ecobag-ivory.jpg', FREEBIE_VALUE_AMT=15000,
+      USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-25 09:00:00', ITEM_STOP_REASON_CD=None, ITEM_STOP_REASON_CN=None,
+      UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='21', UPDATED_AT='2026-10-25 09:00:00'),  # 준비 중으로 만든 뒤 가액·사진을 갖추고 사용 Y (WC-123 A)
+ dict(_FI, FREEBIE_ITEM_ID=902, FREEBIE_ITEM_CD='FG0002', FREEBIE_ITEM_NM='파우치 그레이 26SS', BARCODE_VAL=None, DISPLAY_NM='브랜드 로고 파우치',
+      DISPLAY_DESC='폴리에스터 100%, 20 × 14cm', IMAGE_URL='freebies/902/pouch-gray.jpg', FREEBIE_VALUE_AMT=8000,
+      USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-25 09:00:00', ITEM_STOP_REASON_CD=None, ITEM_STOP_REASON_CN=None,
+      UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='21', UPDATED_AT='2026-10-25 09:00:00'),  # 정책 301 대체 사은품, 바코드 없음 (WC-105 A)
+ dict(_FI, FREEBIE_ITEM_ID=903, FREEBIE_ITEM_CD='FG0003', FREEBIE_ITEM_NM='머그컵 화이트 27SS', BARCODE_VAL=None, DISPLAY_NM='브랜드 머그컵',
+      DISPLAY_DESC=None, IMAGE_URL=None, FREEBIE_VALUE_AMT=0, CREATED_AT='2026-12-05 14:00:00',
+      USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-05 14:00:00', ITEM_STOP_REASON_CD='PREPARING', ITEM_STOP_REASON_CN=None),  # 가액·사진 전이라 준비 중, 행사에 걸 수 없음 (WC-113 A, WC-123 A)
+]
+_SI = dict(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='21', CREATED_AT='2026-10-20 10:00:00', DEFAULT_VENDOR_ID=None,
+           USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-20 11:00:00', ITEM_STOP_REASON_CD=None, ITEM_STOP_REASON_CN=None,
+           UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='21', UPDATED_AT='2026-10-20 11:00:00')
+R['SCM_SUPPLY_ITEM'] = [
+ dict(_SI, SUPPLY_ITEM_ID=701, SUPPLY_ITEM_CD='SP0001', SUPPLY_ITEM_NM='택배 박스(소)', SUPPLY_ITEM_TYPE_CD='BOX', STOCK_UNIT_CD='PIECE', INBOUND_PACK_QTY=100, BOX_SIZE_CD='SMALL'),
+ dict(_SI, SUPPLY_ITEM_ID=702, SUPPLY_ITEM_CD='SP0002', SUPPLY_ITEM_NM='택배 박스(중)', SUPPLY_ITEM_TYPE_CD='BOX', STOCK_UNIT_CD='PIECE', INBOUND_PACK_QTY=50, BOX_SIZE_CD='MEDIUM'),  # 규격마다 사용 중 품목 하나 (WC-116 A)
+ dict(_SI, SUPPLY_ITEM_ID=711, SUPPLY_ITEM_CD='SP0011', SUPPLY_ITEM_NM='울 코트 MS26OTS001 뿔 단추', SUPPLY_ITEM_TYPE_CD='BUTTON', STOCK_UNIT_CD='PIECE', INBOUND_PACK_QTY=None, BOX_SIZE_CD=None),  # 수선 부자재, 스타일과 잇지 않고 이름에 적음 (WC-114 A, WC-117 A)
+]
+SCENARIO.append('사은품·운영자재 품목 (2차, WC-101~WC-128): 사은품 901 `FG0001` 브랜드 로고 에코백(고지 가액 15,000원, 바코드 있음, 주문 1 사은품·정책 301), 902 `FG0002` 파우치(8,000원, 정책 301 대체 사은품), '
+                '903 `FG0003` 머그컵(가액 0·사진 없음, 준비 중 `PREPARING`이라 행사에 걸 수 없음). 운영자재 701 `SP0001` 택배 박스(소), 702 `SP0002` 택배 박스(중)(사용 중 박스는 규격마다 하나), 711 `SP0011` 코트 뿔 단추(수선 부자재). 기본 공급처는 외부 업체 테스트 행이 없어 비움.')
 
 # ---------------------------------------------------------------- 관리자 (ADM, 2026-12-05 AD-1~AD-21, 2026-12-06 AD-26·AD-27, 새 파일 테스트데이터_운영기반.xlsx)
 # 관리자 번호는 다른 도메인 테스트 행이 가리키는 번호(3, 7, 9, 12, 21, 22)와 같다. 1은 Flyway 시드 첫 최고 관리자, 14 퇴사·15 잠금·16 대기는 사례 행. 이름·사번·연락처는 가상 값.

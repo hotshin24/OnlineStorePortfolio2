@@ -202,6 +202,85 @@ C = [
   '상자. 관리자 FK 상수 `ADM`을 `` `SYS_ADMIN_USER` ``로(질문 1 A, 창고는 도메인 번호 없이 이 결정에 함께). 공통코드 정책명세 넘김(WMS) 줄 [반영].')),
 ]
 
+# ---- 사은품·운영자재 마스터 (2026-12-12, bellashoes24 계정, WC-101~WC-128) ----
+# 질문 원문은 줄이지 않고 orig/*.md(대화에서 낸 메시지 그대로)에 두고 여기서 질문별로 나눈다. 표·추천 줄은 handoff/q1210.py의 _split으로 읽는다.
+#   orig/0_패턴검토.md: 패턴 검토 원문 (축 8개, 세부 28개, WC-101 경위)
+#   orig/1_그룹1.md ~ 6_그룹6.md: 결정 단계 질문 원문 (그룹 1은 "질문 n" 임시 번호, WC-(100 + n))
+#   orig/7_반영범위.md: 28개 답 뒤 반영 범위 메시지 (WC-101 경위 끝)
+import re as _re, os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_sys.path.insert(0, _os.path.join(_HERE, '..', 'handoff'))
+from q1210 import _split as _qsplit
+def _rd(n): return open(_os.path.join(_HERE, 'orig', n), encoding='utf-8').read()
+_RX2 = r'^### (?:질문 (\d+)|WC-(\d+))\. ([^\n]+)\n(.*?)(?=^### |^---|^## |\Z)'
+_SEC, _INTRO = {}, {}
+for _k, _f in enumerate(['1_그룹1.md', '2_그룹2.md', '3_그룹3.md', '4_그룹4.md', '5_그룹5.md', '6_그룹6.md'], 1):
+    _t = _rd(_f); _first = None
+    for _m in _re.finditer(_RX2, _t, _re.S | _re.M):
+        _no = 'WC-%d' % (100 + int(_m.group(1)) if _m.group(1) else int(_m.group(2)))
+        _SEC[_no] = (_m.group(3).strip(), _m.group(4).strip()); _first = _first or _no
+    _INTRO[_first] = _t[:_t.index('### ')].strip().replace('**', '')  # 굵은 글씨 표시는 기록에 옮기지 않음
+assert sorted(_SEC) == ['WC-%d' % n for n in range(101, 129)], sorted(_SEC)
+_CTX = ('경위: 2026-12-12 bellashoes24 계정. 사용자 "reviewelio24 계정이 진행하는 설계 외 다음 설계 작업 제안해" → 제안 4개(1차 테이블 이름 확정 추천) → 사용자 "설계아직 시작도 안 한 테이블은 없는건가?" '
+        '→ 공급·정산 묶음에 남은 것(재고·배송·주문·프로모션이 FK 예정으로 가리키는 사은품 마스터 `SCM_FREEBIE_ITEM`·운영자재 마스터 `SCM_SUPPLY_ITEM`, 창고 2차 본 설계, 생산·소싱)과 WC 번호 충돌을 알림 '
+        '→ 사용자 "사은품, 운영자재 마스터 진행해" → 패턴 검토(아래 원문, 축 8개, 세부 28개) → "계속" → 결정 단계 질문 28개 6개 그룹, 답 "a, a, a, a" / "a, a, a, a, a, a" / "a, a, a" / "a, a, a, a" / '
+        '"a, a, a, a, a" / "a, a, a, a, a, a", 모두 추천안 → 반영 범위 메시지(아래 원문) → "반영해". 그룹 1은 번호 방식을 정하기 전이라 임시 번호 "질문 1~28"로 냈고, 질문 1(WC-101) A로 WC-101~WC-128이 됨. '
+        '정산(reviewelio24 계정)은 WC-14~WC-52를 쓰는 중이고 WC-53~WC-100은 정산 몫으로 비워 둠.\n\n[패턴 검토 원문]\n' + _rd('0_패턴검토.md').strip()
+        + '\n\n[반영 범위 원문 (28개 답 뒤)]\n' + _rd('7_반영범위.md').strip() + '\n\n').replace('**', '')
+_ANS = {1: '"a, a, a, a" (그룹 1)', 2: '"a, a, a, a, a, a" (그룹 2)', 3: '"a, a, a" (그룹 3)', 4: '"a, a, a, a" (그룹 4)', 5: '"a, a, a, a, a" (그룹 5)', 6: '"a, a, a, a, a, a" (그룹 6)'}
+def _grp(n): return 1 if n <= 104 else 2 if n <= 110 else 3 if n <= 113 else 4 if n <= 117 else 5 if n <= 122 else 6
+_FT, _ST = '`SCM_FREEBIE_ITEM`', '`SCM_SUPPLY_ITEM`'
+_TGT = {101: '결정 번호 (공급·정산 묶음 WC)', 102: f'{_FT}, {_ST}', 103: f'{_FT}, {_ST}', 104: '`FREEBIE_ITEM_CD`, `SUPPLY_ITEM_CD`',
+        105: f'{_FT} `BARCODE_VAL`', 106: _FT, 107: f'{_FT} `FREEBIE_ITEM_NM`, `DISPLAY_NM`', 108: f'{_FT} `DISPLAY_DESC`', 109: f'{_FT} `IMAGE_URL`', 110: _FT,
+        111: f'{_FT} `FREEBIE_VALUE_AMT`', 112: f'{_FT} `FREEBIE_VALUE_AMT`', 113: f'{_FT} `FREEBIE_VALUE_AMT`',
+        114: f'{_ST} `SUPPLY_ITEM_TYPE_CD`', 115: f'{_ST} `STOCK_UNIT_CD`, `INBOUND_PACK_QTY`', 116: f'{_ST} `BOX_SIZE_CD`', 117: _ST,
+        118: '`DEFAULT_VENDOR_ID` (두 마스터)', 119: '`SYS_EXTERNAL_VENDOR` `VENDOR_TYPE_CD`', 120: _ST + ', ' + _FT, 121: '`INV_FREEBIE_LEDGER` `FREEBIE_LEDGER_REASON_CD` `ORDER_SHIPMENT` `ATTR1`', 122: f'{_FT}, {_ST}',
+        123: '`USE_YN`, `USE_STATUS_CHANGED_AT`, `ITEM_STOP_REASON_CD`, `ITEM_STOP_REASON_CN` (두 마스터)', 124: f'{_FT}, {_ST} 삭제 방식', 125: '재고·배송·주문·프로모션·상품의 FK 예정 칸',
+        126: '`SYS_RESERVED_KEY` 유형, `DATA_CHANGE_TARGET`, `VENDOR_TYPE_CD`', 127: '`테스트데이터_공급정산.xlsx`', 128: f'{_FT}, {_ST} 차수'}
+_REF = {
+ 101: '결정 번호 WC-101~WC-128. WC-53~WC-100은 정산(reviewelio24 계정) 몫으로 비워 둠(DG-8 A 그대로). 결정 PDF `공급정산결정/창고결정_WC-101_…`(`util/split_decisions.py wms`, 12-12).',
+ 102: '창고 정의서(공급·정산 묶음 창고 부)에 2차 테이블 2개, 새 테이블 그룹 "사은품·운영자재 품목" (`wms/data.py` `TABLE_GROUPS`).',
+ 103: '사은품 품목 마스터 `SCM_FREEBIE_ITEM`(Free Gift Item Master), 운영자재 품목 마스터 `SCM_SUPPLY_ITEM`(Operating Supply Item Master), PK `FREEBIE_ITEM_ID`·`SUPPLY_ITEM_ID`. 이름은 후보(`CONFIRM` 테이블 이름 항목).',
+ 104: '`FREEBIE_ITEM_CD`·`SUPPLY_ITEM_CD` `VARCHAR(10)` UK, 형식 CHECK `^FG[0-9]{4}$`·`^SP[0-9]{4}$`. 반영 해석: 다음 번호는 서버가 최대 + 1로 매기고 UK에 걸리면 다시 매김(관리자 입력 아님). 지우기 전 `SYS_RESERVED_KEY`(유형 `FREEBIE_ITEM_CD`·`SUPPLY_ITEM_CD`, WC-126 A).',
+ 105: '`SCM_FREEBIE_ITEM.BARCODE_VAL` `VARCHAR(20)` NULL 허용, UK(MySQL은 NULL 여러 개 허용, MY-8 A). 형식 CHECK 없음, 앱 검사. 운영자재는 바코드 칸 없음.',
+ 106: '1행 = 실물 1종. 묶음 칸 없음 (테이블 설명).',
+ 107: '사은품 관리 이름 `FREEBIE_ITEM_NM`·고객 표시 이름 `DISPLAY_NM`(`VARCHAR(34)`), 운영자재는 `SUPPLY_ITEM_NM` 하나.',
+ 108: '사은품 짧은 설명 `DISPLAY_DESC` `VARCHAR(167)` NULL 허용. 지급 조건·유의 사항은 프로모션 `NOTICE_DESC` 그대로 (정책명세 새 장 항).',
+ 109: '`SCM_FREEBIE_ITEM.IMAGE_URL` `VARCHAR(500)` NULL 허용. 바꾸면 데이터 변경 로그 (WC-126 A).',
+ 110: '고시 칸 없음. `CONFIRM` 새 항목 "사은품 상품정보 고시" [확인 필요: 법무].',
+ 111: '`FREEBIE_VALUE_AMT` 사은품 고지 가액 `DECIMAL(15,0)`. 매입 원가는 생산·소싱 발주와 정산 원가 (WC-120 A).',
+ 112: '덮어쓰기, 이전·이후 값은 데이터 변경 로그(`DATA_CHANGE_TARGET` 새 대상, WC-126 A). 주문 부가 정보 사본(OC-340 A)이 과거 값을 지킴.',
+ 113: 'NOT NULL, 기본값 없음, CHECK `FREEBIE_VALUE_AMT >= 0`. 가액이 정해지지 않은 품목은 준비 중으로 둠 (WC-123 A).',
+ 114: '`SUPPLY_ITEM_TYPE_CD` 새 그룹 `SUPPLY_ITEM_TYPE` 값 9개 [제안] (`BOX`, `POLY_BAG`, `CUSHIONING`, `TAPE`, `LABEL` = 포장재, `BUTTON`, `THREAD`, `ZIPPER`, `OTHER_REPAIR_MATERIAL` = 수선 부자재), `ATTR1` 대분류 `PACKAGING`·`REPAIR_MATERIAL`. 운영자재 원장 사유(포장재 사용·수선 사용)와 대분류 대조는 앱 검사 + 매일 검증 (정책명세 항, 재고 넘김).',
+ 115: '`STOCK_UNIT_CD` 새 그룹 `STOCK_UNIT` 값 3개(`PIECE` 개, `ROLL` 롤, `SHEET` 장), `INBOUND_PACK_QTY` `INT` NULL 허용 CHECK `>= 1` (참고값).',
+ 116: '`SCM_SUPPLY_ITEM.BOX_SIZE_CD`(공유 그룹 `BOX_SIZE` 1092 재사용, 소유 `SYS`). 반영 해석: 종류가 `BOX`이면 NOT NULL, 아니면 NULL (CHECK), 함수 UK `UK_SCM_SUPPLY_ITEM_ACTIVE_BOX_SIZE` `((CASE WHEN USE_YN = \'Y\' AND DELETED_AT IS NULL THEN BOX_SIZE_CD END))`.',
+ 117: '스타일 연결 없음 (테이블 설명).',
+ 118: '`DEFAULT_VENDOR_ID` FK → `SYS_EXTERNAL_VENDOR` NULL 허용·IX (두 마스터). 생산·소싱이 공급처 테이블을 따로 만들면 다시 봄 (`CONFIRM`).',
+ 119: '외부 업체 유형 `NON_SALE_ITEM_SUPPLIER` 비판매 품목 공급처 (시스템 `VENDOR_TYPE_CD`, 2차, WC-126 A).',
+ 120: '표준 매입 단가 칸 없음. 정산·생산 소싱 넘김(정책명세 넘김 사항).',
+ 121: '재고 사은품 원장 `ORDER_SHIPMENT` `ATTR1` [확인 필요: 판촉비 등] 그대로, 정산 반영 때 닫음 (정책명세 넘김(정산)).',
+ 122: '과세·비용 계정 칸 없음. 사은품 부가가치세는 [확인 필요: 세무] 그대로 (`CONFIRM`).',
+ 123: '두 마스터에 `USE_YN`(기본 N) + `USE_STATUS_CHANGED_AT` + `ITEM_STOP_REASON_CD`(새 그룹 `ITEM_STOP_REASON` 값 4개 `PREPARING`, `OPERATION_ENDED`, `REPLACED`, `OTHER`, 기본 `PREPARING`, 반영 해석: 두 마스터가 한 그룹) + `ITEM_STOP_REASON_CN`. CHECK: N ⇔ 사유 NOT NULL, `OTHER`이면 상세 필수. 준비 중·N이면 새 행사·새 현재고 행·새 주문 사은품을 막는 앱 검사 (정책명세 항).',
+ 124: '논리 삭제(`DELETED_*`), 가리키는 행이 있으면 삭제 거부(앱 검사), 지우기 전 `SYS_RESERVED_KEY`.',
+ 125: '다른 도메인 원본은 고치지 않음. 창고 정책명세 넘김 사항에 재고·배송·주문·프로모션·상품 줄(FK 예정 9곳, 상품 축별 문서 옛 이름 `WMS_NON_SALE_ITEM`).',
+ 126: '시스템 `sys/data.py`: 재사용 금지 유형 `FREEBIE_ITEM_CD`·`SUPPLY_ITEM_CD`, 외부 업체 유형 `NON_SALE_ITEM_SUPPLIER`(`LATE_VALS7`), 데이터 변경 대상 7개(`DCT_LATE6`: 사은품 가액·표시 이름·대표 이미지·사용 여부·중지 사유, 운영자재 사용 여부·중지 사유), 모두 2차. 번호는 시스템 늦은 블록 5 남은 자리(통계 `STAT_DOWNLOAD` 다음), 기존 번호 그대로임을 HEAD 생성기 출력과 대조.',
+ 127: '`testdata/rows.py` 창고 절에 사은품 901 에코백·902 파우치·903 머그컵(준비 중), 운영자재 701 택배 박스(소)·702 택배 박스(중)·711 코트 단추. 시드 없음. DB 적재 검증은 하지 않음(2차).',
+ 128: '두 테이블 2차(`wms/data.py` `PHASE`에 넣지 않음 = 2차), 다른 도메인 FK 제약도 2차. 1차 DDL 그대로.',
+}
+_first = {}
+for _n in range(101, 129):
+    _g = _grp(_n)
+    if _g not in _first: _first[_g] = _n
+for _n in range(101, 129):
+    _no = 'WC-%d' % _n; _ti, _body = _SEC[_no]
+    _w, _opts, _rec, _rs = _qsplit(_body)
+    assert _opts and _rec, _no
+    _g = _grp(_n)
+    if _n == 101: _pre = _CTX + '[질문 원문 (그룹 1 메시지 머리)]\n' + _INTRO[_no] + '\n\n[질문 원문]\n'
+    elif _no in _INTRO: _pre = '경위·패턴 검토·질문 목록은 WC-101 경위.\n\n[그룹 메시지 머리]\n' + _INTRO[_no] + '\n\n[질문 원문]\n'
+    else: _pre = '경위·질문 목록은 WC-101 경위.\n\n[질문 원문]\n'
+    C.append((_no, _ti, _TGT[_n], _pre + _w, _opts, _rec, _rs, 'A', _ANS[_g] + ', 추천안', _REF[_n]))
+
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'
@@ -211,11 +290,11 @@ if __name__ == '__main__':
         s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
         return s.replace('\n', '<br>')
     done = sum(1 for c in C if c[7])
-    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-%d)</h1>' % len(C),
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 창고 도메인 창고·로케이션 마스터(1차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
+    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-13, WC-101~WC-%d)</h1>' % int(C[-1][0][3:]),
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 도메인 창고·로케이션 마스터(1차)와 사은품·운영자재 품목 마스터(2차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
          '<div class="box">1차 범위의 WMS 테이블은 창고 <code>WMS_WAREHOUSE</code>와 로케이션 <code>WMS_LOCATION</code> 두 개다. 재고·배송이 FK를 걸고 있고, 정의는 재고 IC-381 A로 WMS 도메인에 넘겨져 있었다. '
          'WC-1~WC-12는 패턴 검토(축 6개, 세부 W-1~W-10, L-1~L-7, C-1~C-3) 뒤 결정 단계에서 3개 그룹으로 물은 질문이다 (2026-12-05). 패턴 검토와 질문 목록 원문은 WC-1 경위 칸에 있다. '
-         '굵은 글씨가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
+         'WC-101~WC-128(2026-12-12)은 사은품·운영자재 품목 마스터 2개(2차)를 패턴 검토(축 8개, 세부 28개) 뒤 6개 그룹으로 물은 질문이다. 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 썼다(WC-101 A). 패턴 검토·반영 범위 원문은 WC-101 경위 칸에 있다. 굵은 글씨가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:
         b.append(f'<tr><td class="n">{c[0]}</td><td>{il(c[1])}</td><td>{il(c[2])}</td><td class="n">{c[5]}</td><td class="n">{c[7] or "답변 전"}</td></tr>')

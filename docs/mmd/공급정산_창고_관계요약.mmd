@@ -1,13 +1,18 @@
 ---
 title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-07). 컬럼 없이 테이블과 관계만 그렸다. 창고 1차 테이블 2개(창고·로케이션 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자 테이블이다.
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 4개(1차 창고·로케이션 마스터, 2차 사은품·운영자재 품목 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼
 erDiagram
     %% ---- 창고·로케이션
     SCM_WAREHOUSE["SCM_WAREHOUSE 창고"] {
     }
     SCM_LOCATION["SCM_LOCATION 로케이션"] {
+    }
+    %% ---- 사은품·운영자재 품목
+    SCM_FREEBIE_ITEM["SCM_FREEBIE_ITEM 사은품 품목 마스터"] {
+    }
+    SCM_SUPPLY_ITEM["SCM_SUPPLY_ITEM 운영자재 품목 마스터"] {
     }
     %% ---- 다른 도메인
     DLV_PICKUP["DLV_PICKUP (배송 도메인)"] {
@@ -26,9 +31,13 @@ erDiagram
     }
     SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음)"] {
     }
+    SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (운영 기반 묶음)"] {
+    }
     %% ---- 관계
     SYS_ADMIN_USER |o--o{ SCM_WAREHOUSE : "RESPONSIBLE_ADMIN_ID"
     SCM_WAREHOUSE ||--o{ SCM_LOCATION : "WAREHOUSE_ID"
+    SYS_EXTERNAL_VENDOR |o--o{ SCM_FREEBIE_ITEM : "DEFAULT_VENDOR_ID"
+    SYS_EXTERNAL_VENDOR |o--o{ SCM_SUPPLY_ITEM : "DEFAULT_VENDOR_ID"
     SCM_WAREHOUSE ||--o{ INV_STOCK : "WAREHOUSE_ID"
     SCM_LOCATION |o--o{ INV_STOCK : "LOCATION_ID"
     SCM_WAREHOUSE ||--o{ INV_FREEBIE_STOCK : "WAREHOUSE_ID"

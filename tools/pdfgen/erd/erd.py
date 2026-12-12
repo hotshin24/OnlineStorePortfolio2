@@ -324,7 +324,7 @@ def drawio():
             + diagram('pay-summary', '결제 (PAY) 관계 요약', PAY.summary_cells(), 3200, 1700)
             + diagram('dlv-summary', '배송 (DLV) 관계 요약', DLV.summary_cells(), 3200, 2100)
             + diagram('inv-summary', '재고 (INV) 관계 요약', INV.summary_cells(), 2400, 1300)
-            + diagram('wms-summary', '공급·정산 · 창고 (SCM_) 관계 요약', WMS.summary_cells(), 1600, 800)
+            + diagram('wms-summary', '공급·정산 · 창고 (SCM_) 관계 요약', WMS.summary_cells(), 1600, 1200)
             + diagram('cmm-summary', '운영 기반 · 공통코드 (SYS_) 관계 요약', CMMD.summary_cells(), 1100, 500)
             + diagram('adm-summary', '운영 기반 · 관리자 (SYS_ADMIN_) 관계 요약', ADMD.summary_cells(), 1700, 1000)
             + diagram('sys-summary', '운영 기반 · 시스템 (SYS_) 관계 요약', SYSD.summary_cells(), 1800, 900)

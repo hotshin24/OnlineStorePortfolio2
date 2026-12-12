@@ -576,7 +576,9 @@ CODES = {
                               ('DISPLAY_CONTENT_NO', '전시 콘텐츠 번호', 'Display Content Number', '전시 PM-69 A, SY-56 A (콘텐츠 물리 삭제 때, 2차)'),
                               ('DISPLAY_CATEGORY_PATH', '전시 카테고리 경로 키', 'Display Category Path Key', '고객 주소 `/c/{경로 키}`. 전시 PM-55 A, SY-56 A (2차)'),
                               ('DISPLAY_PAGE_PATH', '편성 페이지 랜딩 경로 키', 'Display Page Landing Path Key', '고객 주소 `/p/{키}`. 전시 PM-64 A, SY-56 A (2차)'),
-                              ('INQUIRY_NO', '문의 번호', 'Inquiry Number', '고객센터 CL-46 A, SY-56 A (문의 파기 때, 2차)')),
+                              ('INQUIRY_NO', '문의 번호', 'Inquiry Number', '고객센터 CL-46 A, SY-56 A (문의 파기 때, 2차)'),
+                              ('FREEBIE_ITEM_CD', '사은품 품목 코드', 'Free Gift Item Code', '창고 WC-104 A, WC-126 A (사은품 품목 논리 삭제 뒤 물리 삭제 때, 2차)'),
+                              ('SUPPLY_ITEM_CD', '운영자재 품목 코드', 'Operating Supply Item Code', '창고 WC-104 A, WC-126 A (운영자재 품목 물리 삭제 때, 2차)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -595,7 +597,8 @@ CODES = {
                         ('REPAIR_SHOP', '외부 수선 업체', 'External Repair Shop', '클레임 수선처 외부 업체 FK가 가리키는 행 (클레임 CL-30 A, SY-51 A, 2차)'),
                         ('CONSULTATION_SOLUTION', '상담 솔루션', 'Consultation Solution', '카카오톡 상담 채널·채팅 솔루션. 문의 외부 상담 업체 FK (고객센터 CL-67 A, SY-60 A, 2차)'),
                         ('CALL_SYSTEM', '전화 시스템', 'Call System', '콜센터 전화·녹취 시스템. 문의 통화 번호 (고객센터 CL-68 A, SY-60 A, 2차)'),
-                        ('FILE_SCAN', '파일 검사', 'File Scan', '문의 첨부 악성코드 검사 (고객센터 CL-74 A, SY-60 A, 2차)')),
+                        ('FILE_SCAN', '파일 검사', 'File Scan', '문의 첨부 악성코드 검사 (고객센터 CL-74 A, SY-60 A, 2차)'),
+                        ('NON_SALE_ITEM_SUPPLIER', '비판매 품목 공급처', 'Non-Sale Item Supplier', '사은품·운영자재 품목 마스터의 기본 공급처 (창고 WC-118 A, WC-119 A, WC-126 A, 2차). 생산 공급처는 생산·소싱 설계 때')),
  'HOLIDAY_TYPE_CD': vals(('WEEKEND', '주말', 'Weekend', ''), ('PUBLIC_HOLIDAY', '공휴일', 'Public Holiday', ''), ('SUBSTITUTE_HOLIDAY', '대체 공휴일', 'Substitute Holiday', ''),
                          ('TEMPORARY_HOLIDAY', '임시 공휴일', 'Temporary Holiday', '관리자 화면에서 고침'), ('COMPANY_HOLIDAY', '회사 휴무', 'Company Holiday', '법정 영업일은 Y, 출고 작업일만 N'),
                          ('CARRIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
@@ -709,7 +712,17 @@ DCT_LATE5 = [
  ('PRM_REVIEW', 'SELLER_REPLY_CN', '리뷰 · 판매자 답글', 'Review · Seller Reply', 'VALUE', '리뷰 PM-129 A, SY-59 A'),
  ('CLM_INQUIRY', 'ASSIGNED_ADMIN_USER_ID', '1:1 문의 · 담당 상담원', 'Inquiry · Assigned Agent', 'VALUE', '고객센터 CL-61 A, SY-59 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5
+# 사은품·운영자재 품목 마스터 (2026-12-12 창고 WC-126 A, WC-109 A·WC-112 A·WC-123 A, 2차): 번호는 늦은 블록 5의 통계 STAT_DOWNLOAD 다음, LATE_VALS7 뒤
+DCT_LATE6 = [
+ ('SCM_FREEBIE_ITEM', 'FREEBIE_VALUE_AMT', '사은품 품목 · 고지 가액', 'Free Gift Item · Notified Value', 'VALUE', '창고 WC-112 A, WC-126 A'),
+ ('SCM_FREEBIE_ITEM', 'DISPLAY_NM', '사은품 품목 · 고객 표시 이름', 'Free Gift Item · Display Name', 'VALUE', '창고 WC-107 A, WC-126 A'),
+ ('SCM_FREEBIE_ITEM', 'IMAGE_URL', '사은품 품목 · 대표 이미지', 'Free Gift Item · Representative Image', 'VALUE', '창고 WC-109 A, WC-126 A'),
+ ('SCM_FREEBIE_ITEM', 'USE_YN', '사은품 품목 · 사용 여부', 'Free Gift Item · Use Flag', 'VALUE', '창고 WC-123 A, WC-126 A'),
+ ('SCM_FREEBIE_ITEM', 'ITEM_STOP_REASON_CD', '사은품 품목 · 사용 중지 사유', 'Free Gift Item · Stop Reason', 'VALUE', '창고 WC-123 A, WC-126 A'),
+ ('SCM_SUPPLY_ITEM', 'USE_YN', '운영자재 품목 · 사용 여부', 'Operating Supply Item · Use Flag', 'VALUE', '창고 WC-123 A, WC-126 A'),
+ ('SCM_SUPPLY_ITEM', 'ITEM_STOP_REASON_CD', '운영자재 품목 · 사용 중지 사유', 'Operating Supply Item · Stop Reason', 'VALUE', '창고 WC-123 A, WC-126 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -749,6 +762,7 @@ LATE_VALS5 = ([('RESERVED_KEY_TYPE', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONT
               + [('STATUS_HIST_TARGET', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
               + [('VENDOR_TYPE', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')])  # SY-56 A, SY-57 A, SY-60 A
 LATE_VALS6 = [('ACTION_TYPE', 'STAT_DOWNLOAD')]  # 통계 ST-33 C (2026-12-10): 늦은 블록 5에서 데이터 변경 대상 뒤 번호(기존 번호 그대로)
+LATE_VALS7 = [('RESERVED_KEY_TYPE', 'FREEBIE_ITEM_CD'), ('RESERVED_KEY_TYPE', 'SUPPLY_ITEM_CD'), ('VENDOR_TYPE', 'NON_SALE_ITEM_SUPPLIER')]  # 창고 WC-126 A (2026-12-12): 늦은 블록 5에서 STAT_DOWNLOAD 다음, 그 뒤 DCT_LATE6
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -760,6 +774,7 @@ CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
 CODE_PHASE.update({k: '2차' for k in [('RESERVED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
                    + [('VENDOR_TYPE_CD', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')]})  # SY-56 A, SY-57 A, SY-60 A
+CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'FREEBIE_ITEM_CD'): '2차', ('RESERVED_KEY_TYPE_CD', 'SUPPLY_ITEM_CD'): '2차', ('VENDOR_TYPE_CD', 'NON_SALE_ITEM_SUPPLIER'): '2차'})  # 창고 WC-126 A
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()

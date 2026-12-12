@@ -63,7 +63,7 @@ DEL = [
 def full_cols(t):
     return [(x, 'b') for x in t['cols']] + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
 CMN = '공통 컬럼 (규칙 1, 8-A: 시스템 → 논리 삭제)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 창고 컬럼 검토 WC-1~WC-%d, 재고 IC-351 B~IC-372 A·IC-381 A, 배송 DC-66 A 기준' % NWC)
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 컬럼 검토 WC-1~WC-13, WC-101~WC-%d, 재고 IC-351 B~IC-372 A·IC-381 A·IC-40 B, 배송 DC-66 A 기준' % int(_WC[-1][0][3:]))
 # ---------------- 1. 테이블 이름 (후보)
 SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
          '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')
@@ -85,12 +85,12 @@ body = ('<h1>창고 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">창고(`WMS`, 창고·입출고 작업) 도메인의 1차 범위는 창고·로케이션 마스터 {len(T)}개뿐이다 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계", 재고 IC-363 재확인 A, IC-381 A). '
-        '재고·배송이 이 두 테이블에 FK를 건다. 선반별 재고와 입고·검수·피킹·실사 작업 테이블은 2차 창고 본 설계에서 정한다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
+        f'<div class="box">창고(`WMS`, 창고·입출고 작업) 도메인의 1차 범위는 창고·로케이션 마스터 2개뿐이다 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계", 재고 IC-363 재확인 A, IC-381 A). 재고·배송이 이 두 테이블에 FK를 건다. '
+        '2차 사은품·운영자재 품목 마스터 2개는 재고 IC-40 B·상품 M-12 C가 창고로 넘긴 비판매 품목 마스터다 (2026-12-12 WC-101~WC-128). 선반별 재고와 입고·검수·피킹·실사 작업 테이블은 2차 창고 본 설계에서 정한다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
-         '<li>두 테이블 모두 마스터라 논리 삭제이고(선행 4), 파티션은 없다. 창고는 Flyway 시드 2행, 로케이션은 관리자 화면과 엑셀 일괄 업로드로 넣는다 (WC-11 A).</li>'
+         '<li>네 테이블 모두 마스터라 논리 삭제이고(선행 4), 파티션은 없다. 창고는 Flyway 시드 2행, 로케이션은 관리자 화면과 엑셀 일괄 업로드로 넣는다 (WC-11 A). 사은품·운영자재 품목은 관리자 화면에서 등록하고 시드는 없다 (WC-127 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
 open(os.path.join(OUT, 'names.html'), 'w').write(page('창고 도메인 테이블 이름', body))
 
@@ -98,10 +98,10 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('창고 도메인 테이�
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 아직 사용자가 확정한 행은 없다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_공급정산.pdf</code>).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>공급정산_컬럼검토_결정.pdf</code>의 WC 질문에 있다.<br>'
-        '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개). 개인정보가 없어 개인정보 보유 컬럼은 없다 (창고 주소·전화번호는 회사 정보, WC-2 A).<br>'
+        '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개). 개인정보가 없어 개인정보 보유 컬럼은 없다 (창고 주소·전화번호는 회사 정보, WC-2 A). 운영자재 박스 규격은 상품 공유 그룹 `BOX_SIZE`를 원래 번호로 쓴다 (WC-116 A).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다.<br>'
-        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 두 테이블 모두 1차. 로케이션 용도 값 중 보류·반품 입고는 재고 2차 흐름이라 값 차수 2차 (WC-12 A).<br>'
+        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 창고·로케이션은 1차, 사은품·운영자재 품목 마스터는 2차 (WC-128 A). 로케이션 용도 값 중 보류·반품 입고는 재고 2차 흐름이라 값 차수 2차 (WC-12 A).<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'

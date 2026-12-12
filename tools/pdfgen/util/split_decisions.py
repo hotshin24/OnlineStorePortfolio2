@@ -25,6 +25,8 @@ LATE_FIRST.update({**{f'BT-{n}': 'BT-46' for n in range(46, 49)}, **{f'NT-{n}': 
 DAY10 |= {f'PM-{n}' for n in range(148, 151)} | {f'CL-{n}' for n in range(92, 95)}  # 2026-12-10 넘김 받기 2-3 (질문 원문 handoff/orig_2026-12-10d.md, 질문 목록은 PM-148 경위)
 LATE_FIRST.update({**{f'PM-{n}': 'PM-148' for n in range(148, 151)}, **{f'CL-{n}': 'CL-92' for n in range(92, 95)}})
 DAY10 |= {'CL-95'}; LATE_FIRST['CL-95'] = 'CL-95'  # 2026-12-10 통계 넘김 받기 (질문 원문 handoff/orig_2026-12-10e.md, 상품 PC-334~PC-338과 같은 질문)
+DAY12 = {f'WC-{n}' for n in range(101, 129)}  # 2026-12-12 사은품·운영자재 품목 마스터 (질문 원문 wms/orig/*.md, 패턴 검토·질문 목록은 WC-101 경위)
+LATE_FIRST.update({f'WC-{n}': 'WC-101' for n in range(101, 129)})
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
@@ -114,7 +116,7 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)
         if dom in ('clm', 'prm', 'dsp', 'rvw', 'cs'):  # 그룹마다 첫 결정 경위에 그룹 메시지 앞부분, CL-1에 패턴 검토·전체 질문 목록 (clm/col_review.py)

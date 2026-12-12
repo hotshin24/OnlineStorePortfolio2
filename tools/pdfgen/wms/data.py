@@ -1,5 +1,6 @@
 # WMS(창고·입출고 작업) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차는 창고·로케이션 마스터 2개만 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계").
 # 근거: 재고 IC-351 B~IC-372 A(창고 2곳), IC-381 A(정의를 WMS로 넘김), 배송 DC-66 A, WMS 컬럼 검토 WC-1~WC-12 (2026-12-05). 테이블 이름은 후보다.
+# 2026-12-12 WC-101~WC-128: 2차 사은품·운영자재 품목 마스터 2개(`SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`, 재고 IC-40 B·상품 M-12 C가 창고로 넘긴 마스터). 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 (WC-101 A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -105,8 +106,112 @@ table(t='SCM_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Wareho
  check=['`USE_YN = \'N\'`이면 `LOCATION_STOP_REASON_CD IS NOT NULL`, `USE_YN = \'Y\'`이면 중지 사유 코드와 상세 사유 모두 NULL (WC-10 A)',
         '`LOCATION_STOP_REASON_CD = \'OTHER\'`이면 `LOCATION_STOP_REASON_CN IS NOT NULL` (WC-10 A)'])
 
+# =========================================================== 3. 사은품 품목 마스터 (2차, WC-101~WC-128)
+_VND = 'SYS_EXTERNAL_VENDOR'
+def _usecols(t):  # 사용 상태 그룹 (WC-123 A, 상품 브랜드·컬러 PC-227 A·PC-250 A와 같은 방식)
+    return ('사용 상태', [
+  yn('USE_YN','사용 여부','Use Flag','N',
+     '**새로 쓸 수 있는 품목인지.** 새 행은 N(준비 중)이다. N이면 새 사은품 행사 연결, 새 창고 현재고 행, 새 주문 사은품을 막는다(애플리케이션 검사). 이미 잡힌 예약·출고·누락 재발송·운영자재 사용 원장은 막지 않는다. '
+     '창고별로 지금 줄지는 재고 현재고의 운영 상태가 맡는다 (WC-123 A, 재고 IC-382 A). ' + t),
+  ('USE_STATUS_CHANGED_AT','사용 상태 변경 일시','Use Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 바꾼 관리자와 이전 값은 데이터 변경 로그에 남는다 (WC-123 A, WC-126 A).'),
+  cd('ITEM_STOP_REASON_CD','품목 사용 중지 사유 코드','Item Stop Reason Code','Y',
+     '`USE_YN = N`이면 NOT NULL, Y이면 NULL (CHECK). 새 행은 준비 중 `PREPARING`. 두 마스터가 한 그룹을 같이 쓴다 (WC-123 A).', n=30),
+  ('ITEM_STOP_REASON_CN','품목 사용 중지 상세 사유','Item Stop Reason Content','VARCHAR(334)','Y','','CK (테이블 수준)','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다. 예: "협력사 생산 중단으로 파우치로 교체".'),
+ ])
+table(t='SCM_FREEBIE_ITEM', ko='사은품 품목 마스터', en='Free Gift Item Master',
+ desc='고객에게 증정하는 비판매 품목(사은품) 1종에 1행 (상품 M-12 C, 재고 IC-40 B, WC-102 A). 컬러·사이즈가 다르면 다른 품목이다(1행 = 실물 1종, WC-106 A). '
+      '재고 사은품 현재고·주문 부가 정보·배송 출고 요청 상품·회수 요청 상품·프로모션 사은품 행사가 이 행을 가리킨다(FK는 2차, WC-125 A). '
+      '고객에게 보이는 이름·짧은 설명·대표 이미지와 고지 가액을 갖고, 창고별 수량과 증정 운영 상태는 재고 사은품 현재고가 맡는다 (WC-107 A~WC-109 A, WC-111 A, 재고 IC-382 A). '
+      '예: 901 `FG0001` 브랜드 로고 에코백(15,000원 상당), 902 `FG0002` 파우치(대체 사은품).',
+ basis='상품 M-12 C, 재고 IC-40 B, IC-382 A, 주문 OC-340 A, 클레임 CL-20 A, 프로모션 PM-22 A·PM-29 A·PM-43 A, WC-101 A~WC-128 A, 선행 4(마스터 논리 삭제)',
+ pk='대리 PK `AUTO_INCREMENT`',
+ delete='논리 삭제 (마스터, 선행 4, WC-124 A). 재고 사은품 현재고·주문 부가 정보·프로모션 정책·배송 요청 상품이 가리키면 삭제를 거부하고 사용 중지만 한다(애플리케이션 검사). 지우기 전 품목 코드를 `SYS_RESERVED_KEY`(유형 `FREEBIE_ITEM_CD`)로 옮긴다 (WC-104 A)',
+ part='없음', keep='-', ldel=True,
+ cols=[
+ ('식별', [
+  ('FREEBIE_ITEM_ID','사은품 품목 고유 식별 번호','Free Gift Item Unique Identifier',ID,'N','','PK',
+   '재고 사은품 현재고, 주문 부가 정보, 배송 출고 요청 상품·회수 요청 상품, 프로모션 할인 정책의 사은품·대체 사은품이 이 ID를 가리킨다 (FK 제약은 2차, WC-125 A).'),
+  ('FREEBIE_ITEM_CD','사은품 품목 코드','Free Gift Item Code','VARCHAR(10)','N','','UK, CK (형식)',
+   '사람이 읽는 코드. `FG` + 순번 4자리 (CK `REGEXP_LIKE(FREEBIE_ITEM_CD, \'^FG[0-9]{4}$\')`). 서버가 지금 최대 + 1로 매기고 UK에 걸리면 다시 매긴다. 재사용하지 않고, 지우기 전 `SYS_RESERVED_KEY`(유형 `FREEBIE_ITEM_CD`)로 옮긴다 (WC-104 A). 예: `FG0001`.'),
+  ('FREEBIE_ITEM_NM','사은품 관리 이름','Free Gift Item Administrative Name','VARCHAR(34)','N','','',
+   '창고·관리자 화면에서 구분하는 이름 (WC-107 A). 고객에게는 보이지 않는다. 예: 에코백 아이보리 26SS 2차 입고분.'),
+  ('BARCODE_VAL','사은품 바코드','Free Gift Barcode','VARCHAR(20)','Y','','UK',
+   '포장 확인 스캔에 쓴다(배송 DC-155). 업체 바코드를 그대로 쓸 수 있게 형식 CHECK는 걸지 않고 애플리케이션이 검사한다(상품 IM-185 A와 같은 방식). 없으면 NULL, 값이 있으면 UK (WC-105 A).'),
+ ]),
+ ('고객 표시', [
+  ('DISPLAY_NM','사은품 고객 표시 이름','Free Gift Display Name','VARCHAR(34)','N','','',
+   '주문서·주문 상세·출고 안내·행사 화면에 보이는 이름. 행사가 끝난 뒤에도 주문 상세에 보인다 (WC-107 A). 바꾸면 데이터 변경 로그 (WC-126 A). 예: 브랜드 로고 에코백.'),
+  ('DISPLAY_DESC','사은품 짧은 설명','Free Gift Short Description','VARCHAR(167)','Y','','',
+   '품목 자체의 정보 한 줄(소재·크기 등). 지급 조건·유의 사항은 프로모션 정책 `NOTICE_DESC`가 맡는다 (WC-108 A, PM-43 A). 소재·크기·제조국을 따로 칸으로 두지 않는다 (WC-110 A, [확인 필요: 법무] 사은품 상품정보 고시). 예: 면 100%, 38 × 42cm.'),
+  ('IMAGE_URL','사은품 대표 이미지 경로','Free Gift Representative Image URL','VARCHAR(500)','Y','','',
+   '행사 배너·주문서 사은품 줄에 쓰는 사진 1장의 저장 경로. 바꾸면 덮어쓰고 이전 값은 데이터 변경 로그에 남는다 (WC-109 A, WC-126 A). 상품 미디어 테이블은 쓰지 않는다.'),
+ ]),
+ ('가액', [
+  ('FREEBIE_VALUE_AMT','사은품 고지 가액','Free Gift Notified Value Amount','DECIMAL(15,0)','N','','CK (>= 0)',
+   '**고객에게 "○○원 상당"으로 알린 1개 가액.** 매입 원가가 아니다 (WC-111 A). 주문 생성 때 주문 부가 정보 `FREEBIE_UNIT_VALUE_AMT`로 복사하고(주문 OC-340 A), 클레임 사은품 미반환 차감은 그 사본으로 계산하며(CL-20 A), '
+   '프로모션은 사은품이 겹치면 이 값이 큰 것을 준다(PM-22 A). 0 이상, 0이면 미반환 차감 0원, 기본값 없음 (WC-113 A). 바꾸면 덮어쓰고 이전·이후 값은 데이터 변경 로그 (WC-112 A, WC-126 A). 예: 15000.'),
+ ]),
+ ('공급', [
+  fk('DEFAULT_VENDOR_ID','기본 공급처 외부 업체 식별 번호','Default Supplier External Vendor Identifier',_VND,'Y','',
+     '보통 사 오는 업체 (WC-118 A). 외부 업체 유형은 비판매 품목 공급처 `NON_SALE_ITEM_SUPPLIER`(WC-119 A). 매입 단가는 두지 않는다(WC-120 A). 생산·소싱이 공급처 테이블을 따로 만들면 다시 본다 (`CONFIRM`). 예: 가나굿즈.'),
+ ]),
+ _usecols('예: 머그컵 903은 가액·사진이 정해지기 전이라 N(준비 중).'),
+ ],
+ idx=['UK `UK_SCM_FREEBIE_ITEM_FREEBIE_ITEM_CD` (`FREEBIE_ITEM_CD`) (재사용 금지, WC-104 A)',
+      'UK `UK_SCM_FREEBIE_ITEM_BARCODE_VAL` (`BARCODE_VAL`) (NULL 여러 개 허용, WC-105 A)',
+      'IX `IX_SCM_FREEBIE_ITEM_DEFAULT_VENDOR_ID` (`DEFAULT_VENDOR_ID`, FK, WC-118 A)',
+      '여러 행 조건 (애플리케이션 검사): 사용 여부 N인 품목은 새 사은품 행사(`PRM_DISCOUNT_POLICY.FREEBIE_ITEM_ID`·`SUBSTITUTE_FREEBIE_ITEM_ID`), 새 재고 사은품 현재고 행, 새 주문 사은품에 쓰지 않는다. 가리키는 행이 있으면 삭제하지 않는다 (WC-123 A, WC-124 A)'],
+ check=['`USE_YN = \'N\'`이면 `ITEM_STOP_REASON_CD IS NOT NULL`, `USE_YN = \'Y\'`이면 중지 사유 코드와 상세 사유 모두 NULL (WC-123 A)',
+        '`ITEM_STOP_REASON_CD = \'OTHER\'`이면 `ITEM_STOP_REASON_CN IS NOT NULL` (WC-123 A). 사유가 NULL이면 조건이 거짓이라 통과한다',
+        '`FREEBIE_VALUE_AMT >= 0` (WC-113 A)'])
+
+# =========================================================== 4. 운영자재 품목 마스터 (2차, WC-101~WC-128)
+table(t='SCM_SUPPLY_ITEM', ko='운영자재 품목 마스터 (포장재·수선 부자재)', en='Operating Supply Item Master',
+ desc='창고가 쓰는 포장재(택배 박스·폴리백·완충재·테이프·라벨)와 수선 부자재(단추·실·지퍼) 1종에 1행 (재고 IC-40 B, WC-102 A). 고객에게 보이지 않는다. '
+      '재고 운영자재 현재고가 이 행을 가리킨다(FK는 2차, WC-125 A). 종류의 대분류(`ATTR1`)로 운영자재 원장 사유(포장재 사용·수선 사용)를 맞게 고르는지 검사하고(WC-114 A), '
+      '박스는 박스 규격으로 운송장 박스 수와 하루 포장재 사용량을 잇는다 (WC-116 A, 재고 T-7 A, 배송 DC-178 A). 특정 스타일 전용 부자재도 스타일과 잇지 않는다 (WC-117 A). '
+      '예: 701 `SP0001` 택배 박스(소), 702 `SP0002` 택배 박스(중), 711 `SP0011` 코트 단추.',
+ basis='재고 IC-40 B, IC-46 A, IC-495 A, IC-511 A, T-7 A, 배송 DC-178 A, WC-101 A~WC-128 A, 선행 4(마스터 논리 삭제)',
+ pk='대리 PK `AUTO_INCREMENT`',
+ delete='논리 삭제 (마스터, 선행 4, WC-124 A). 재고 운영자재 현재고가 가리키면 삭제를 거부하고 사용 중지만 한다(애플리케이션 검사). 지우기 전 품목 코드를 `SYS_RESERVED_KEY`(유형 `SUPPLY_ITEM_CD`)로 옮긴다 (WC-104 A)',
+ part='없음', keep='-', ldel=True,
+ cols=[
+ ('식별', [
+  ('SUPPLY_ITEM_ID','운영자재 품목 고유 식별 번호','Operating Supply Item Unique Identifier',ID,'N','','PK','재고 운영자재 현재고가 이 ID를 가리킨다 (FK 제약은 2차, WC-125 A).'),
+  ('SUPPLY_ITEM_CD','운영자재 품목 코드','Operating Supply Item Code','VARCHAR(10)','N','','UK, CK (형식)',
+   '`SP` + 순번 4자리 (CK `REGEXP_LIKE(SUPPLY_ITEM_CD, \'^SP[0-9]{4}$\')`). 매기는 방식·재사용 금지는 사은품 품목 코드와 같다(유형 `SUPPLY_ITEM_CD`, WC-104 A). 예: `SP0001`.'),
+  ('SUPPLY_ITEM_NM','운영자재 이름','Operating Supply Item Name','VARCHAR(34)','N','','','이름 1개 (WC-107 A). 전용 부자재는 이름·설명에 적는다 (WC-117 A). 예: 택배 박스(소), 울 코트 MS26OTS001 뿔 단추.'),
+ ]),
+ ('종류·단위', [
+  cd('SUPPLY_ITEM_TYPE_CD','운영자재 종류 코드','Operating Supply Item Type Code',
+     desc='박스·폴리백·완충재·테이프·라벨(포장재)과 단추·실·지퍼·기타 부자재(수선 부자재). `SYS_CODE`의 `ATTR1`이 대분류 `PACKAGING`·`REPAIR_MATERIAL`이다. '
+          '운영자재 원장 사유가 포장재 사용이면 포장재, 수선 사용이면 수선 부자재여야 한다(애플리케이션 검사 + 매일 검증, WC-114 A). 값은 [제안]이고 Flyway로 늘린다.', n=30),
+  cd('STOCK_UNIT_CD','재고 단위 코드','Stock Unit Code',desc='재고 현재고·원장의 수량 단위. 개·롤·장, 정수만 (재고 수량 `INT`, IC-495 A, WC-115 A). 예: 실은 롤.'),
+  ('INBOUND_PACK_QTY','입고 묶음 수량','Inbound Pack Quantity','INT','Y','','CK (>= 1)',
+   '입고 묶음 1개에 든 재고 단위 수. 입고 화면이 "묶음 3 = 300개"처럼 계산을 돕는 참고값이고, 재고·원장은 재고 단위로만 센다 (WC-115 A). 예: 택배 박스 100.'),
+ ]),
+ ('포장재 박스', [
+  ('BOX_SIZE_CD','박스 규격 코드','Box Size Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)',
+   '종류가 박스 `BOX`이면 필수, 아니면 NULL (CHECK). 운송장이 실제 쓴 박스 규격(`DLV_WAYBILL.BOX_SIZE_CD`, 배송 DC-178 A)과 같은 공유 그룹 `BOX_SIZE`를 쓴다(소유 `SYS`, 상품 PC-327 A). '
+   '사용 중인 품목 중 같은 규격은 하나(함수 UK)라, 하루 포장재 사용량은 그날 운송장의 규격별 수로 이 품목에서 뺀다 (WC-116 A, 재고 T-7 A). 박스를 바꿀 때는 옛 품목을 사용 중지한 뒤 새 품목을 연다. 예: 701 소, 702 중.'),
+ ]),
+ ('공급', [
+  fk('DEFAULT_VENDOR_ID','기본 공급처 외부 업체 식별 번호','Default Supplier External Vendor Identifier',_VND,'Y','',
+     '사은품 품목 마스터와 같다 (WC-118 A, WC-119 A, WC-120 A). 예: 다라포장.'),
+ ]),
+ _usecols('예: 지난 시즌 전용 박스는 운영 종료 `OPERATION_ENDED`로 N.'),
+ ],
+ idx=['UK `UK_SCM_SUPPLY_ITEM_SUPPLY_ITEM_CD` (`SUPPLY_ITEM_CD`) (재사용 금지, WC-104 A)',
+      'UK 함수 인덱스: `UK_SCM_SUPPLY_ITEM_ACTIVE_BOX_SIZE` `((CASE WHEN USE_YN = \'Y\' AND DELETED_AT IS NULL THEN BOX_SIZE_CD END))` (사용 중인 박스 품목은 규격마다 하나, WC-116 A, MY-8 A)',
+      'IX `IX_SCM_SUPPLY_ITEM_DEFAULT_VENDOR_ID` (`DEFAULT_VENDOR_ID`, FK, WC-118 A)',
+      '여러 행 조건 (애플리케이션 검사 + 매일 검증 배치): 운영자재 원장의 포장재 사용 행은 종류 대분류가 `PACKAGING`, 수선 사용 행은 `REPAIR_MATERIAL`인 품목만 (WC-114 A). 사용 여부 N인 품목은 새 운영자재 현재고 행에 쓰지 않는다 (WC-123 A)'],
+ check=['`SUPPLY_ITEM_TYPE_CD = \'BOX\'`이면 `BOX_SIZE_CD IS NOT NULL`, 아니면 `BOX_SIZE_CD IS NULL` (WC-116 A)',
+        '`USE_YN = \'N\'`이면 `ITEM_STOP_REASON_CD IS NOT NULL`, `USE_YN = \'Y\'`이면 중지 사유 코드와 상세 사유 모두 NULL (WC-123 A)',
+        '`ITEM_STOP_REASON_CD = \'OTHER\'`이면 `ITEM_STOP_REASON_CN IS NOT NULL` (WC-123 A)'])
+
 TABLE_GROUPS = [
  ('창고·로케이션', ['SCM_WAREHOUSE', 'SCM_LOCATION']),
+ ('사은품·운영자재 품목', ['SCM_FREEBIE_ITEM', 'SCM_SUPPLY_ITEM']),  # 2차 (WC-102 A)
 ]
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
@@ -126,6 +231,26 @@ CODES = {
    ('LAYOUT_CHANGED','구역 재배치','Layout Changed','구역·동선을 바꿔 이 위치를 쓰지 않음'),
    ('DAMAGED_REPAIR','파손·수리','Damaged or Under Repair','선반 파손·수리 중. 수리 뒤 다시 씀'),
    ('OTHER','기타','Other','상세 사유 필수 (CHECK)')),
+ 'ITEM_STOP_REASON_CD': vals(
+   ('PREPARING','준비 중','Preparing','등록 뒤 가액·사진 등을 갖추기 전. 새 행의 기본값 (WC-123 A)'),
+   ('OPERATION_ENDED','운영 종료','Operation Ended','시즌·행사가 끝나 새로 쓰지 않음. 남은 재고는 재발송·사용에 씀'),
+   ('REPLACED','대체 품목으로 교체','Replaced by Another Item','다른 품목으로 바꿈. 박스 규격 교체 등'),
+   ('OTHER','기타','Other','상세 사유 필수 (CHECK)')),
+ 'SUPPLY_ITEM_TYPE_CD': vals(
+   ('BOX','택배 박스','Shipping Box','포장재. 박스 규격 필수 (CHECK). `ATTR1` = `PACKAGING` (WC-114 A, WC-116 A)'),
+   ('POLY_BAG','폴리백','Poly Bag','포장재. `ATTR1` = `PACKAGING`'),
+   ('CUSHIONING','완충재','Cushioning Material','포장재. `ATTR1` = `PACKAGING`'),
+   ('TAPE','테이프','Tape','포장재. `ATTR1` = `PACKAGING`'),
+   ('LABEL','라벨','Label','포장재. 송장 외 안내 라벨 등. `ATTR1` = `PACKAGING`'),
+   ('BUTTON','단추','Button','수선 부자재. `ATTR1` = `REPAIR_MATERIAL`'),
+   ('THREAD','실','Thread','수선 부자재. `ATTR1` = `REPAIR_MATERIAL`'),
+   ('ZIPPER','지퍼','Zipper','수선 부자재. `ATTR1` = `REPAIR_MATERIAL`'),
+   ('OTHER_REPAIR_MATERIAL','기타 부자재','Other Repair Material','수선 부자재. `ATTR1` = `REPAIR_MATERIAL`')),
+ 'STOCK_UNIT_CD': vals(
+   ('PIECE','개','Piece','하나씩 세는 자재 (박스, 단추)'),
+   ('ROLL','롤','Roll','감긴 자재 (실, 테이프)'),
+   ('SHEET','장','Sheet','낱장 자재 (라벨 시트, 완충재 시트)')),
+ 'BOX_SIZE_CD': vals(('SMALL','소','Small','[확인 필요: 택배사 규격]'),('MEDIUM','중','Medium',''),('LARGE','대','Large',''),('EXTRA_LARGE','특대','Extra Large','')),  # 상품 공유 그룹 BOX_SIZE 재사용 (WC-116 A, prd/data.py 값과 같게)
 }
 # 코드 값 차수 (WC-12 A): 재고 흐름을 따른다. 보류·반품 입고는 재고 2차. 나머지는 테이블 차수(1차)
 CODE_PHASE = {('LOCATION_USAGE_CD', 'HOLD'): '2차', ('LOCATION_USAGE_CD', 'RETURN_RECEIVING'): '2차'}
@@ -134,10 +259,14 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
 
 CONFIRM = [
- ('테이블 이름', '2개 모두 후보 (`SCM_WAREHOUSE`, `SCM_LOCATION`). 재고·배송이 이 이름으로 FK를 걸고 있어, 바꾸면 두 도메인 정의서·ERD를 함께 고친다.', '테이블 2개'),
+ ('테이블 이름', '4개 모두 후보 (`SCM_WAREHOUSE`, `SCM_LOCATION`, `SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`). 재고·배송이 창고·로케이션 이름으로 FK를 걸고 있어, 바꾸면 두 도메인 정의서·ERD를 함께 고친다. 사은품·운영자재 마스터는 재고·배송·주문·프로모션이 FK 예정으로 가리킨다 (WC-103 A).', '테이블 4개'),
  ('택배사 계약 값', '택배사 고객 코드·집화 영업소 코드의 형식·자리수는 택배사 계약 뒤 확인한다 (WC-5 A). 배송 `CONFIRM`의 택배사 계약·API 항목과 함께 본다.', '`CARRIER_CUSTOMER_CD`, `CARRIER_PICKUP_BRANCH_CD`'),
  ('관리자 FK', '담당 관리자 FK의 대상 `SYS_ADMIN_USER`는 관리자 도메인 최소 설계에서 이름을 확정한다 (WC-3 A).', '`RESPONSIBLE_ADMIN_ID`'),
- ('2차 WMS 본 설계', '선반별 재고((로케이션, 품목, 입고 차수)별 수량), 입고·검수·피킹·처분·실사 작업, 구역 테이블, 로케이션 물리 속성(피킹 순번, 혼적 허용, 적치 한도, WC-9 C)은 2차 WMS 도메인 설계에서 정한다. 재고 넘김 사항(선입선출 피킹, 제조연월, 작업 취소, 처분 증빙)과 상품 넘김(라벨·포장 사양)도 그때 본다.', '2차'),
+ ('사은품 상품정보 고시', '사은품 자체에 상품정보제공고시(소재·크기·제조국)가 필요한지 [확인 필요: 법무]. 필요하면 칸을 더한다 (WC-110 A).', '`SCM_FREEBIE_ITEM`'),
+ ('사은품 부가가치세·비용 계정', '사은품 증정분 부가가치세 [확인 필요: 세무](프로모션 법률 검토), 사은품 출고 원장의 비용 계정(`ATTR1` [확인 필요: 판촉비 등])은 정산 반영 때 정한다 (WC-121 A, WC-122 A).', '`SCM_FREEBIE_ITEM`, 재고 사은품 원장'),
+ ('공급처', '기본 공급처는 외부 업체 마스터를 가리킨다. 생산·소싱 설계가 공급처 테이블을 따로 만들면 이 FK와 업체 유형 `NON_SALE_ITEM_SUPPLIER`를 다시 본다 (WC-118 A, WC-119 A).', '`DEFAULT_VENDOR_ID`'),
+ ('운영자재 종류 값', '종류 9개는 [제안]이다. 운영하며 Flyway로 늘린다 (WC-114 A).', '`SUPPLY_ITEM_TYPE_CD`'),
+ ('2차 WMS 본 설계', '선반별 재고((로케이션, 품목, 입고 차수)별 수량), 입고·검수·피킹·처분·실사 작업, 포장재 하루 사용량 집계(박스 규격 연결은 WC-116 A), 구역 테이블, 로케이션 물리 속성(피킹 순번, 혼적 허용, 적치 한도, WC-9 C)은 2차 WMS 도메인 설계에서 정한다. 재고 넘김 사항(선입선출 피킹, 제조연월, 작업 취소, 처분 증빙)과 상품 넘김(라벨·포장 사양)도 그때 본다.', '2차'),
 ]
 
 PHASE = {'SCM_WAREHOUSE': '1차', 'SCM_LOCATION': '1차'}

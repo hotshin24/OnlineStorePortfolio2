@@ -42,7 +42,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 창고 1차 테이블 {len(BY)}개(창고·로케이션 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자 테이블이다.',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 {len(BY)}개(1차 창고·로케이션 마스터, 2차 사은품·운영자재 품목 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼',
          'erDiagram']
     for g, ns in GROUPS:
@@ -63,6 +63,8 @@ POS = {
     'SCM_WAREHOUSE': (0, 300, 1360, 90), 'SCM_LOCATION': (1060, 600, SW, 80), 'SYS_ADMIN_USER': (1620, 316, SW, SH),
     'DLV_SHIPMENT_REQUEST': (0, 40, SW, SH), 'DLV_SHIPMENT': (350, 40, SW, SH), 'DLV_PICKUP_REQUEST': (700, 40, SW, SH), 'DLV_PICKUP': (1050, 40, SW, SH),
     'INV_SUPPLY_STOCK': (0, 600, SW, SH), 'INV_STOCK': (340, 600, SW, SH), 'INV_FREEBIE_STOCK': (680, 600, SW, SH),
+    # 2차 사은품·운영자재 품목 마스터 (2026-12-12 WC-101~WC-128): 아래 줄. 재고 현재고가 가리키는 FK는 아직 예정이라 그리지 않는다 (WC-125 A)
+    'SCM_FREEBIE_ITEM': (0, 880, SW, SH), 'SCM_SUPPLY_ITEM': (700, 880, SW, SH), 'SYS_EXTERNAL_VENDOR': (350, 1040, SW, SH),
 }
 _UP = 'exitX=0.5;exitY=0;entryX={x};entryY=1;'
 _DOWN = 'exitX=0.5;exitY=1;entryX={x};entryY=0;'
@@ -97,7 +99,7 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="wtitle" value="{esc("공급·정산 묶음 · 창고 (SCM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → wms/erd_wms.py ({TODAY}) · 창고 1차 테이블 {len(BY)}개(창고·로케이션 마스터, 이름 후보, WC-1~WC-12) · 회색 점선 상자 = 다른 도메인(창고 테이블을 가리키는 재고·배송 테이블, 관리자) · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → wms/erd_wms.py ({TODAY}) · 창고 테이블 {len(BY)}개(1차 창고·로케이션 마스터 WC-1~WC-12, 2차 사은품·운영자재 품목 마스터 WC-101~WC-128, 이름 후보) · 회색 점선 상자 = 다른 도메인(창고 테이블을 가리키는 재고·배송 테이블, 관리자, 외부 업체) · 사은품·운영자재 마스터를 가리키는 다른 도메인 FK는 예정이라 그리지 않음 (WC-125 A) · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="wnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-40" width="1800" height="40" as="geometry"/></mxCell>')
     vid = {}
