@@ -2223,6 +2223,17 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
  _tpl(21, 'SYS_NOTIFICATION_FINAL_FAILURE_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[알림 최종 실패] #{알림종류} #{업무번호}',
       body='<p>#{알림종류} 알림을 모든 채널로 보내지 못했습니다. 업무 #{업무번호}, 마지막 발송 #{발송번호}. 고객에게 직접 연락하거나 다시 보내 주세요.</p>',
       VARIABLE_KEY_JSON='[{"key":"알림종류","pii":false},{"key":"업무번호","pii":false},{"key":"발송번호","pii":false}]'),
+ # 22~26: 배송·결제 고객 안내 알림톡·LMS (구현 IM-262 A, 업체 템플릿 코드는 예시 [확인 필요: 알림 업체 계약]). 출고 안내 알림톡은 7번
+ _tpl(22, 'DLV_SHIPPED', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_shipped_v1', title='[예시몰] 출고 안내',
+      body='주문 #{주문번호} 상품이 출고되었습니다. 운송장 번호: #{운송장번호}'),
+ _tpl(23, 'DLV_DELIVERED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_delivered_v1',
+      body='[예시몰] 주문 #{주문번호} 상품이 #{배송완료일} 배송 완료되었습니다.\n운송장 번호: #{운송장번호}', BUTTON_JSON=_BTN),
+ _tpl(24, 'DLV_DELIVERED', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_delivered_v1', title='[예시몰] 배송 완료 안내',
+      body='주문 #{주문번호} 상품이 #{배송완료일} 배송 완료되었습니다. 운송장 번호: #{운송장번호}'),
+ _tpl(25, 'PAY_ABNORMAL_APPROVAL_CANCELED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='pay_abnormal_cancel_v1',
+      body='[예시몰] 주문 #{주문번호}의 결제 기한이 지나 승인된 결제 #{결제금액}을 자동 취소합니다(처리 중). 카드사 사정에 따라 취소 반영까지 며칠 걸릴 수 있습니다.'),
+ _tpl(26, 'PAY_ABNORMAL_APPROVAL_CANCELED', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_abnormal_cancel_v1', title='[예시몰] 결제 자동 취소 안내',
+      body='주문 #{주문번호}의 결제 기한이 지나 승인된 결제 #{결제금액}을 자동 취소합니다(처리 중). 카드사 사정에 따라 취소 반영까지 며칠 걸릴 수 있습니다.'),
 ]
 
 # 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).

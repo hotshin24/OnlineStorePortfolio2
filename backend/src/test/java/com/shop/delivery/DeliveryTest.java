@@ -392,6 +392,8 @@ class DeliveryTest {
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
         assertThat(count("SELECT c.SHIPPED_QTY FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = c.ORDER_ITEM_ID WHERE oi.ORDER_ID = ?", x[0])).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(2);
+        // 출고 안내도 1건 (구현 IM-264 A ③)
+        assertThat(count("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = CONCAT('DLV_SHIPPED:', ?)", x[2])).isEqualTo(1);
     }
 
     @Test

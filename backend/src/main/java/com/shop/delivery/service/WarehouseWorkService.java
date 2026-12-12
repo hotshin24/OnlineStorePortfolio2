@@ -81,6 +81,7 @@ public class WarehouseWorkService {
     private final StockCommitmentService commitments;
     private final RefundRequestService refunds;
     private final DeliveryJudge judge;
+    private final DeliveryNotices notices;
     private final CarrierClient carrier;
     private final FieldCipher cipher;
     private final DeliveryProperties props;
@@ -92,7 +93,8 @@ public class WarehouseWorkService {
 
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
                                 StockCommitmentService commitments, RefundRequestService refunds, DeliveryJudge judge,
-                                CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock) {
+                                CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices) {
+        this.notices = notices;
         this.mapper = mapper;
         this.history = history;
         this.orders = orders;
@@ -553,6 +555,8 @@ public class WarehouseWorkService {
             List<OrderShipmentItem> items = orders.lockItems(orderId);
             orders.markShipped(byOrder.get(orderId), items, q, shipmentId, now);
         });
+        // 출고 안내 (구현 IM-259 A): 같은 트랜잭션에서 대기 행
+        notices.shipped(shipmentId, byOrder.values(), waybills.stream().map(w -> w.trackingNo).toList());
         return WorkResult.ok();
     }
 }

@@ -46,13 +46,15 @@ public class DeliveryCompletionService {
     /** 확인 근거·사유 문구 최대 글자 수 (MANUAL_DELIVERY_BASIS_DESC·CHANGE_REASON_DESC VARCHAR(167)) */
     private static final int DESC_MAX = 167;
 
+    private final DeliveryNotices notices;
     private final DeliveryMapper mapper;
     private final DeliveryHistory history;
     private final DeliveryJudge judge;
     private final OrderShipmentSupport orders;
     private final Clock clock;
 
-    public DeliveryCompletionService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders, Clock clock) {
+    public DeliveryCompletionService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders, Clock clock, DeliveryNotices notices) {
+        this.notices = notices;
         this.mapper = mapper;
         this.history = history;
         this.judge = judge;
@@ -145,6 +147,8 @@ public class DeliveryCompletionService {
                 changed.add(orderItemId);
             }
         }
+        // 배송 완료 안내 (구현 IM-260 A): 운송장마다 1건, 되돌린 뒤 다시 넣어도 같은 키라 다시 보내지 않음
+        notices.delivered(waybillId, k.orders().values(), w.trackingNo, at);
         return new CompletionResult(true, null, w.waybillStatusCd, s.shipmentStatusCd, changed);
     }
 

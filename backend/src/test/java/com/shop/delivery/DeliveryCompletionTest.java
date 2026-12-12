@@ -2,6 +2,7 @@ package com.shop.delivery;
 
 import com.shop.notification.NotificationTestSupport;
 import com.shop.notification.service.NotificationSender;
+import com.shop.notification.vendor.FakeNotificationVendorClient;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.TestcontainersConfiguration;
 import com.shop.batch.BatchRunRow;
@@ -84,6 +85,7 @@ class DeliveryCompletionTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationSender ntfSender;
+    @Autowired FakeNotificationVendorClient ntfVendor;
     @Autowired FieldCipher ntfCipher;
     @Autowired MovableClock clock;
     @Autowired OrderCreateService orders;
@@ -247,6 +249,45 @@ class DeliveryCompletionTest {
 
     private static void code(Runnable r, ErrorCode expected) {
         assertThatThrownBy(r::run).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(expected));
+    }
+
+    // ---------------------------------------------------------------- 고객 안내 알림 (구현 IM-258~IM-264)
+
+    @Test
+    @DisplayName("고객 안내: 출발 확정에 출고 안내 1건(키 출고 ID·송장 모두), 배송 완료 입력 → 되돌림 → 다시 입력해도 운송장마다 1건, 알림톡 실패면 LMS 대체 (IM-259 A, IM-260 A, IM-264 A)")
+    void customerNotices() {
+        Shipped s = shipped(2, 1, 1);
+        long w1 = s.waybillIds().get(0), w2 = s.waybillIds().get(1);
+        List<String> tracking = jdbc.queryForList("SELECT TRACKING_NO FROM DLV_WAYBILL WHERE SHIPMENT_ID = ? ORDER BY WAYBILL_ID", String.class, s.shipmentId());
+        Map<String, Object> shipped = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "DLV_SHIPPED:" + s.shipmentId());
+        assertThat(shipped).containsEntry("NOTIFICATION_TYPE_CD", "DLV_SHIPPED").containsEntry("NOTIFICATION_CHANNEL_CD", "ALIMTALK")
+                .containsEntry("NOTIFICATION_SEND_STATUS_CD", "PENDING").containsEntry("BUSINESS_REF_TYPE_CD", "DLV_SHIPMENT");
+        assertThat(l(shipped.get("MEMBER_ID"))).isEqualTo(MEMBER);
+        assertThat(shipped.get("TEMPLATE_VARIABLE_JSON").toString()).contains(s.orderNo()).contains(String.join(", ", tracking));
+
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w1, LocalDateTime.of(2026, 12, 7, 10, 0));
+        asWorker(() -> completion.revertDelivered(w1, "다른 운송장 번호를 보고 잘못 입력"));
+        deliver(w1, LocalDateTime.of(2026, 12, 7, 11, 0));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class, "DLV_DELIVERED:" + w1 + "%")).isEqualTo(1);
+        Map<String, Object> d1 = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "DLV_DELIVERED:" + w1);
+        assertThat(d1.get("TEMPLATE_VARIABLE_JSON").toString()).contains(tracking.get(0)).contains("12월 7일").doesNotContain(tracking.get(1));
+        deliver(w2, LocalDateTime.of(2026, 12, 7, 11, 30));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, "DLV_DELIVERED:" + w2)).isEqualTo(1);
+
+        // 발송: 출고 안내는 알림톡 접수, 배송 완료 1은 알림톡이 거절되어 LMS 대체 행으로 (IM-262 A)
+        try {
+            NotificationTestSupport.deliver(ntfSender, jdbc, ntfCipher, s.orderId(), "DLV_SHIPPED:" + s.shipmentId());
+            ntfVendor.prepareSendFailure(NotificationTestSupport.MEMBER_PHONE, "ALIMTALK", "RECIPIENT_REJECTED");
+            NotificationTestSupport.deliver(ntfSender, jdbc, ntfCipher, s.orderId(), "DLV_DELIVERED:" + w1);
+        } finally {
+            ntfVendor.clearPrepared();
+        }
+        assertThat(jdbc.queryForObject("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", String.class,
+                "DLV_SHIPPED:" + s.shipmentId())).isIn("ACCEPTED", "DELIVERED");
+        assertThat(jdbc.queryForList("SELECT CONCAT(NOTIFICATION_CHANNEL_CD, ':', NOTIFICATION_SEND_STATUS_CD) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?"
+                + " ORDER BY SEND_ATTEMPT_SN", String.class, "DLV_DELIVERED:" + w1)).hasSize(2).first().asString().startsWith("ALIMTALK:FAILED");
+        assertThat(ntfVendor.calls()).anyMatch(c -> c.channelCd().equals("LMS") && c.body().contains(tracking.get(0)) && c.body().contains("배송 완료"));
     }
 
     // ---------------------------------------------------------------- 배송 완료 입력

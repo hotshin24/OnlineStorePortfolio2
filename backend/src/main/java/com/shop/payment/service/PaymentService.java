@@ -1,5 +1,8 @@
 package com.shop.payment.service;
 
+import com.shop.notification.service.NotificationService;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.domain.NotificationType;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.web.BusinessException;
@@ -56,13 +59,15 @@ public class PaymentService {
     private final OrderPaymentSupport orders;
     private final ShipmentRequestService shipmentRequests;
     private final RefundRequestService refunds;
+    private final NotificationService notifications;
     private final List<PgClient> pgClients;
     private final PaymentProperties props;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
-                          List<PgClient> pgClients, PaymentProperties props, PlatformTransactionManager tm, Clock clock) {
+                          List<PgClient> pgClients, PaymentProperties props, PlatformTransactionManager tm, Clock clock, NotificationService notifications) {
+        this.notifications = notifications;
         this.mapper = mapper;
         this.orders = orders;
         this.shipmentRequests = shipmentRequests;
@@ -381,6 +386,7 @@ public class PaymentService {
         if (abnormal) {
             // 이상 승인 자동 전액 취소 (IM-92 A, 3-3 A, 3-8 A): 기산일 = 승인 일자, 커밋 뒤 처리기가 PG에 보낸다
             refunds.createAutoCancel(o.orderId, p.paymentId, p.approvedAmt, amountMismatch, p.approvedAt.toLocalDate(), now);
+            abnormalNotice(o, p);
             return;
         }
         if ("PAYMENT_PENDING".equals(o.orderStatusCd)) {
@@ -390,6 +396,19 @@ public class PaymentService {
             manual(pr, "STATUS_MISMATCH", "승인됐으나 주문 상태 " + o.orderStatusCd);
             mapper.updateProcessing(pr);
         }
+    }
+
+    /**
+     * 이상 승인 자동 취소 안내 (결제 3-8 A, 구현 IM-261 A): 자동 취소 환불 요청을 만드는 트랜잭션에서 1건, 키 PAY_ABNORMAL_APPROVAL_CANCELED:{결제 ID}.
+     * 승인 금액 불일치 자동 취소도 같은 종류. 변수 주문번호·결제금액 (IM-263 A). 비회원 결제는 1차에 받는 사람 처리가 없어 보내지 않는다
+     */
+    private void abnormalNotice(OrderPaymentState o, PaymentRow p) {
+        if (p.memberId == null) return;
+        java.util.Map<String, String> vars = new java.util.LinkedHashMap<>();
+        vars.put("주문번호", o.orderNo);
+        vars.put("결제금액", String.format("%,d원", p.approvedAmt));
+        notifications.request(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Recipient.member(p.memberId),
+                NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED.name() + ":" + p.paymentId, "PAY_PAYMENT", p.paymentId, vars);
     }
 
     /** 카드 상세. 카드사 코드는 PG 코드 대응으로 맞추고, 대응이 없으면 OTHER + 원래 값 + 예외 수동 처리 (PYC-185 A) */

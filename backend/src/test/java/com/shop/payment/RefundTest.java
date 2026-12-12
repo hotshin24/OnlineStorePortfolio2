@@ -534,6 +534,9 @@ class RefundTest {
         assertThat(cancel(paymentNo + "-C001").get("PAYMENT_CANCEL_REASON_CD")).isEqualTo("AMOUNT_MISMATCH_AUTO_CANCEL");
         assertThat(l(payment(l(pay.get("PAYMENT_ID"))).get("CANCELED_AMT"))).isEqualTo(approved);
         assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, orderNo)).isEqualTo("PAYMENT_PENDING");
+        // 승인 금액 불일치 자동 취소도 같은 종류로 1건 (구현 IM-261 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class,
+                "PAY_ABNORMAL_APPROVAL_CANCELED:" + pay.get("PAYMENT_ID"))).isEqualTo(1);
     }
 
     // ---------------------------------------------------------------- 과세 나누기·고객 응답

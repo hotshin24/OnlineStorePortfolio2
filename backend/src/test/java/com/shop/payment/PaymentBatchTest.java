@@ -441,6 +441,11 @@ class PaymentBatchTest {
                 .isEqualTo("ABNORMAL_APPROVAL_AUTO_CANCEL:COMPLETED:ABNORMAL:" + p.get("PAYMENT_ID"));
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
         assertThat(inbox(no).get("WEBHOOK_PROCESSING_STATUS_CD")).isEqualTo("APPLIED");
+        // 이상 승인 자동 취소 안내 1건: 판정 트랜잭션의 대기 행, 회원, 변수 주문번호·결제금액 (구현 IM-261 A, IM-263 A)
+        Map<String, Object> n = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "PAY_ABNORMAL_APPROVAL_CANCELED:" + p.get("PAYMENT_ID"));
+        assertThat(n).containsEntry("NOTIFICATION_CHANNEL_CD", "ALIMTALK").containsEntry("RECIPIENT_TYPE_CD", "MEMBER")
+                .containsEntry("BUSINESS_REF_TYPE_CD", "PAY_PAYMENT");
+        assertThat(n.get("TEMPLATE_VARIABLE_JSON").toString()).contains(orderNo).contains(String.format("%,d원", AMOUNT));
     }
 
     // ---------------------------------------------------------------- 동시성
