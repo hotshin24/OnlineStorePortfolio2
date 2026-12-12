@@ -37,8 +37,9 @@ DB = [
   '`MEMBER_NO` (M + 숫자 10자리), `ORDER_NO`'),
  ('공유 PK', '공유 기본 키', 'Shared Primary Key',
   '1:1 자식 테이블이 부모의 PK를 자기 PK이자 FK로 그대로 쓰는 방식. 부모 1행에 자식은 최대 1행이다.',
-  '테이블 최소화(규칙 5)의 예외로만 쓴다: 가입 유입 경로(회원 C-20·C-21), 회원 자격·실적·회원 개인 설정(회원 C-168 C), 회원 상세(회원 C-188 B), 상품 스타일 상세 콘텐츠(상품 PC-93 A), 주문 상세·주문 부가 정보(주문 OC-129 A, OC-130 B), 결제 수단 상세·결제 부가 정보(결제 PYC-87 B), 결제 처리 정보(결제 PYC-109 B), 결제 취소 상세(결제 PYC-122 A), 상품 스타일 판매 상세(상품 PC-294 A), 클레임 정산 상세(클레임 CL-41 A). 주문 유입 정보(3-6 B)는 OC-136 A로 없앴다.',
-  '`MBR_JOIN_ATTRIBUTION.MEMBER_ID`, `MBR_MEMBER_SETTING.MEMBER_ID`, `MBR_MEMBER_DETAIL.MEMBER_ID`, `PRD_STYLE_CONTENT.STYLE_ID`, `PRD_STYLE_SALE_DETAIL.STYLE_ID`, `ORD_ORDER_DETAIL.ORDER_ID`, `PAY_PAYMENT_METHOD_DETAIL.PAYMENT_ID`, `PAY_PAYMENT_CANCEL_DETAIL.PAYMENT_CANCEL_ID`, `CLM_CLAIM_SETTLEMENT.CLAIM_ID`'),
+  '테이블 최소화(규칙 5)의 예외로만 쓴다: 가입 유입 경로(회원 C-20·C-21), 회원 자격·실적·회원 개인 설정(회원 C-168 C), 회원 상세(회원 C-188 B), 상품 스타일 상세 콘텐츠(상품 PC-93 A), 주문 상세·주문 부가 정보(주문 OC-129 A, OC-130 B), 결제 수단 상세·결제 부가 정보(결제 PYC-87 B), 결제 처리 정보(결제 PYC-109 B), 결제 취소 상세(결제 PYC-122 A), 상품 스타일 판매 상세(상품 PC-294 A), 클레임 정산 상세(클레임 CL-41 A), 협력사 상세(생산·소싱 WC-202 A). 주문 유입 정보(3-6 B)는 OC-136 A로 없앴다.',
+  '`MBR_JOIN_ATTRIBUTION.MEMBER_ID`, `MBR_MEMBER_SETTING.MEMBER_ID`, `MBR_MEMBER_DETAIL.MEMBER_ID`, `PRD_STYLE_CONTENT.STYLE_ID`, `PRD_STYLE_SALE_DETAIL.STYLE_ID`, `ORD_ORDER_DETAIL.ORDER_ID`, `PAY_PAYMENT_METHOD_DETAIL.PAYMENT_ID`, `PAY_PAYMENT_CANCEL_DETAIL.PAYMENT_CANCEL_ID`, `CLM_CLAIM_SETTLEMENT.CLAIM_ID`,'
+  ' `SCM_SUPPLIER.EXTERNAL_VENDOR_ID`(외부 업체와 1:1, 생산·소싱 WC-202 A)'),
  ('복합 FK → 부모 UK', '복합 외래 키', 'Composite Foreign Key to Parent Unique Key',
   '부모에 (PK, 다른 컬럼) UK를 걸고, 자식의 두 컬럼이 함께 그 UK를 가리키는 FK. 자식에 복사한 값이 부모 값과 항상 같다.',
   '자식 행의 CHECK가 부모 행의 값에 따라 달라져야 할 때 쓴다 (배송 DC-5 A 후속). 회원의 기본 배송지도 복합 FK로 그 회원의 배송지만 가리킨다 (회원 C-47).',
