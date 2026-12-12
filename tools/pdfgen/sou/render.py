@@ -70,7 +70,7 @@ DEL = [
 def full_cols(t):
     return [(x, 'b') for x in t['cols']] + ([(x, 'p') for x in PII] if t['pii'] else []) + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
 CMN = '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논리 삭제)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 · 생산·소싱 컬럼 검토 WC-201~WC-%d, 선행결정 3·4·5·7·8·13, 상품 17 C·18 C·23 C·24 D·PC-4 C·PC-163 A·PC-247 A·PC-259 A, 재고 6-1 A·6-5 A·IC-6 A·IC-441 A, 정산 WC-39 A·WC-45 A 기준' % (200 + NAC))
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 · 생산·소싱 컬럼 검토 WC-201~WC-265, %s, 선행결정 3·4·5·7·8·13, 상품 17 C·18 C·23 C·24 D·PC-4 C·PC-163 A·PC-247 A·PC-259 A, 재고 6-1 A·6-5 A·IC-6 A·IC-441 A, 정산 WC-39 A·WC-45 A 기준' % ', '.join(c[0] for c in _AC if int(c[0][3:]) > 265))
 # ---------------- 1. 테이블 이름 (후보)
 SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
          '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')

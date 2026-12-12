@@ -18,7 +18,7 @@ DOM = {  # 도메인: (폴더 이름 접두어, 문서 이름, 번호 접두어,
     'rvw': ('리뷰', '리뷰 도메인', 'PM', set()),  # 모두 12-08 (DAY8, dsp와 같은 구조, PM-101~)
     'stl': ('정산', '정산', 'WC', set()),  # 12-11~12 (DAY는 stl/col_review.py의 그룹별 날짜, cs와 같은 구조, WC-14~WC-58)
     'cs': ('고객센터', '고객센터 도메인', 'CL', set()),
-    'sou': ('생산소싱', '생산·소싱', 'WC', set()),  # 모두 12-12 (DAY는 sou/col_review.py, stl과 같은 구조, WC-201~WC-265)  # 모두 12-08 (DAY8, clm과 같은 구조, CL-43~)
+    'sou': ('생산소싱', '생산·소싱', 'WC', set()),  # 모두 12-12 (DAY는 sou/col_review.py, stl과 같은 구조, WC-201~WC-265, WC-268은 12-13)  # 모두 12-08 (DAY8, clm과 같은 구조, CL-43~)
 }
 # 12-06 결정 묶음의 질문 목록이 있는 결정 (알림 법률 검토 NT-29, 별표 6 대조 NT-37, 관리자 법률 검토 AD-24, 배치 법률 검토 BT-25, 배치 넘김 작업 BT-32)
 LATE_FIRST = {**{f'NT-{n}': 'NT-29' for n in range(29, 37)}, 'NT-37': 'NT-37', **{f'AD-{n}': 'AD-24' for n in range(24, 30)}, **{f'BT-{n}': 'BT-25' for n in range(25, 30)}, 'BT-30': 'BT-30', 'BT-31': 'BT-30', **{f'BT-{n}': 'BT-32' for n in range(32, 37)}, **{f'BT-{n}': 'BT-37' for n in range(37, 42)}, **{f'NT-{n}': 'NT-38' for n in range(38, 41)}, **{f'BT-{n}': 'BT-42' for n in range(42, 44)}, **{f'NT-{n}': 'NT-41' for n in range(41, 44)}}  # BT-37~·NT-38~ 클레임 넘김 (NT-38 경위가 배치 BT-37을 가리킴), BT-42~·NT-41~ 프로모션 넘김 2 (NT-41 경위가 배치 BT-42를 가리킴)

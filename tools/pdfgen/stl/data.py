@@ -830,7 +830,7 @@ CODES = {
  'BANK_DIRECTION_CD': vals(('DEPOSIT', '입금', 'Deposit', ''), ('WITHDRAWAL', '출금', 'Withdrawal', '')),
  'BANK_MATCH_TARGET_CD': vals(
    ('PG_PAYOUT', 'PG 지급', 'PG Payout', 'PG 지급 합계'), ('DEPOSIT_WITHDRAWAL', '예치금 출금', 'Deposit Withdrawal', '결제 예치금 출금 요청'), ('REFUND_TRANSFER', '계좌 송금 환불', 'Refund Transfer', '결제 취소 (환불 방법 계좌 송금)'),
-   ('AFFILIATE_PAYOUT', '제휴 지급', 'Affiliate Payout', '제휴 지급 대장'), ('VENDOR_BILL', '업체 대금', 'Vendor Bill', '택배·알림·외부 적립 청구'), ('SUPPLIER_PAYMENT', '생산 협력사 대금', 'Supplier Payment', '생산·소싱 지급 건. 이체 참조 번호 = 지급 번호로 맞추고 금액이 지급 원화와 같으면 지급 완료, 다르면 차이 건 (WC-39 A, WC-70 A)'),
+   ('AFFILIATE_PAYOUT', '제휴 지급', 'Affiliate Payout', '제휴 지급 대장'), ('VENDOR_BILL', '업체 대금', 'Vendor Bill', '택배·알림·외부 적립 청구'), ('SUPPLIER_PAYMENT', '생산 협력사 대금', 'Supplier Payment', '생산·소싱 지급 건. 이체 참조 번호 = 지급 번호로 맞추고 승인된 지급 건이고 금액이 지급 원화와 같으면 지급 완료, 아니면 차이 건 (WC-39 A, WC-70 A, WC-268 A)'),
    ('COMPANY_TRANSFER', '회사 계좌 간 이체', 'Company Transfer', ''),
    ('COURIER_COMPENSATION', '택배사 배상', 'Courier Compensation', '택배사가 보낸 배상 입금. 맞춘 테이블은 출고 또는 회수 사고, 맞춘 행은 사고 ID (WC-66 A). 우리가 낸 업체 대금과 나눈다'), ('OTHER', '기타', 'Other', '세금, 이자 등')),
  'RECONCILIATION_KIND_CD': vals(

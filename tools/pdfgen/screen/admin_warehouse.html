@@ -1,0 +1,299 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 창고 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.screen { width: 60%; } .map { width: 40%; } .screen .left { flex: 2.5; min-width: 0; } .screen .right { flex: 1; min-width: 0; } .screen .right td { white-space: normal; } .screen td, .screen th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; padding: 1px 3px; } .screen table { font-size: 6.3pt; }
+.screen td .warn { font-size: inherit; } .nb { white-space: nowrap; }
+</style></head><body>
+<h1>관리자 창고 화면 ① 입고·검수 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-13 · 공급·정산 묶음 창고 정의서(이름 후보, WC-129~WC-200, WC-266) 기준 · 관리자 화면 · 창고 작업 테이블은 모두 2차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 이천 출고 센터 <code>ICH01</code>, 2026-12-11, 작업자 21 한도윤</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">창고 &gt; <b>입고·검수</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>입고 작업 (도착 1번 = 1행)</h3>
+   <table><tr><th>번호</th><th>유형</th><th>예정일</th><th>도착</th><th>박스</th><th>담당</th><th>상태</th></tr>
+   <tr><td>RC261211-0001</td><td>생산 입고</td><td>12-14</td><td>-</td><td>-</td><td>21</td><td>대기</td></tr>
+   <tr><td>RC261210-0001</td><td>고객 직접 반품</td><td>-</td><td>12-10 11:00</td><td>1</td><td>21</td><td>완료</td></tr>
+   <tr><td>RC261126-0001</td><td>생산 입고</td><td>11-26</td><td>11-26 10:00</td><td>1</td><td>21</td><td>완료</td></tr>
+   <tr><td>RC261105-0001</td><td>생산 입고</td><td>11-05</td><td>11-05 10:00</td><td>1</td><td>21</td><td>완료</td></tr></table>
+   <div class="muted">[입고 지시 만들기] 입고 예정을 여러 건 골라 미리 만듦 · 예고 없이 온 물건은 도착 때 만듦</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>입고 줄 (RC261126-0001)</h3>
+   <table><tr><th>줄</th><th>품목</th><th>예정</th><th>센 수량</th><th>받은 수량</th><th>처리</th></tr>
+   <tr><td>1</td><td>니트 네이비 M</td><td>10</td><td>7</td><td>7</td><td>받음</td></tr>
+   <tr><td>2</td><td>니트 네이비 L</td><td>-</td><td>1</td><td>0</td><td><span class="warn">처리 대기</span></td></tr></table>
+   <div class="muted">예정보다 많거나 주문하지 않은 품목은 처리 대기로 남김. 받은 수량은 받음일 때만</div>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>검수 작업</h3>
+   <table><tr><th>번호</th><th>방법</th><th>목표</th><th>검수</th><th>정상</th><th>불량</th><th>보류</th><th>라벨 스캔</th><th>상태</th></tr>
+   <tr><td>IN261126-0001</td><td>전수</td><td>11-28 10:00</td><td>7</td><td>7</td><td>0</td><td>0</td><td>7 (실패 0)</td><td>완료</td></tr>
+   <tr><td>IN261106-0001</td><td>표본 10% → 전수</td><td>11-07 10:00</td><td>20</td><td>19</td><td>1</td><td>0</td><td>20 (실패 0)</td><td>완료</td></tr></table>
+   <div class="muted">IN261106-0001: 표본 불량이 허용 비율 4%를 넘어 11-06 13:20 전수로 바꿈 · 불량 봉제 1장, 사진 1장</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">4</span>검수 결과 입력</h3>
+   <div class="in">로트 LT261105-0001 · 제조연월 2026-10</div>
+   <div class="in">정상 19 · 불량 1 · 보류 0</div>
+   <div class="in">불량 사유 ▾ 봉제 1</div>
+   <div class="muted">[사진 올리기] 생산 입고 불량이면 1장 이상</div>
+   <div class="btn">검수 완료</div>
+   <div class="muted">재고 원장·선반 재고·적치 작업을 한 번에 저장</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>처리 대기 결정</h3>
+   <div class="in">받음 / 미입고 반송</div>
+   <div class="muted">니트 L 1벌: 생산 담당이 정함. 받기로 하면 발주 변경으로 입고 예정을 먼저 늘림</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>미확인·고객 물품</h3>
+   <div>UI261210-0001 · 회색 니트 1벌</div>
+   <div>보관 K-01-01 · 사진 1장</div>
+   <div class="muted">[클레임에 연결] [고객에게 반송]</div>
+   <div class="muted">7일 뒤 알림, 30일마다 다시 대조</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>입고 작업</td><td><code>SCM_RECEIPT</code> <code>RECEIPT_NO</code>(<code>RC</code> + 연월일 + 4자리), <code>WAREHOUSE_ID</code>, <code>RECEIPT_TYPE_CD</code> 7개(생산, 사은품·운영자재 구매, 창고 이동, 고객 반품, 택배 반송, 고객 직접 반품, 기타), <code>EXPECTED_ARRIVAL_DT</code>, <code>ARRIVED_AT</code>·<code>ARRIVED_BOX_CNT</code>, <code>WORK_STATUS_CD</code>(대기·진행 중·완료·취소), <code>WORK_PRIORITY_CD</code>·<code>TARGET_AT</code>·<code>ASSIGNED_ADMIN_USER_ID</code>. 고객 반품은 <code>PICKUP_WAYBILL_ID</code>, 택배 반송은 <code>RETURNED_WAYBILL_ID</code>(CHECK)</td><td><span class="nb">WC-140 B~</span><span class="nb">WC-142 A</span>, <span class="nb">WC-144 A~</span><span class="nb">WC-146 A</span></td></tr>
+<tr><td class="k">2</td><td>입고 줄</td><td><code>SCM_RECEIPT_LINE</code> <code>INBOUND_PLAN_ID</code>, 품목 <code>SKU_ID</code>·<code>FREEBIE_ITEM_ID</code>·<code>SUPPLY_ITEM_ID</code> 중 하나, <code>PLANNED_QTY</code>·<code>COUNTED_QTY</code>·<code>RECEIVED_QTY</code>, <code>RECEIPT_LINE_HANDLING_CD</code> 5개. 창고 이동이면 <code>CARTON_NO</code>. 틀리면 반대 줄 <code>REVERSED_RECEIPT_LINE_ID</code></td><td><span class="nb">WC-130 A</span>, <span class="nb">WC-143 A</span>, <span class="nb">WC-148 A</span>, <span class="nb">WC-173 A</span></td></tr>
+<tr><td class="k">3</td><td>검수 작업</td><td><code>SCM_RECEIPT_INSPECTION</code> <code>INSPECTION_NO</code>, <code>RECEIPT_INSPECTION_METHOD_CD</code>(전수·표본), <code>SAMPLE_RT</code>·<code>ACCEPTABLE_DEFECT_RT</code>(정책값 사본), <code>SWITCHED_TO_FULL_AT</code>, <code>TARGET_AT</code>(생산 48시간·반송과 창고 이동 24시간 [예], 하도급이면 수령 10일 안)</td><td><span class="nb">WC-152 A</span>, <span class="nb">WC-155 A</span></td></tr>
+<tr><td class="k">4</td><td>검수 결과</td><td><code>SCM_RECEIPT_INSPECTION_LINE</code> <code>STOCK_LOT_ID</code>, <code>INSPECTED_QTY</code> = <code>NORMAL_QTY</code> + <code>DEFECTIVE_QTY</code> + <code>HOLD_QTY</code>(CHECK), <code>OPENED_QTY</code>, <code>DEFECT_REASON_JSON</code>·<code>DEFECT_PHOTO_JSON</code>, <code>LABEL_SCANNED_QTY</code>·<code>LABEL_FAILED_QTY</code>. 로트는 <code>SCM_STOCK_LOT</code>(입고 예정 × 제조연월 하나). 부족분 정리는 입고 예정을 마감할 때 한 번</td><td><span class="nb">WC-131 A</span>, <span class="nb">WC-153 A</span>, <span class="nb">WC-156 A~</span><span class="nb">WC-158 A</span></td></tr>
+<tr><td class="k">5</td><td>처리 대기 결정</td><td><code>DECIDED_ADMIN_USER_ID</code>·<code>DECIDED_AT</code>. 초과분을 받으면 발주 변경 <code>SCM_PURCHASE_ORDER_CHANGE</code>, 돌려보내면 처분 작업 줄이 이 입고 줄을 가리킴</td><td><span class="nb">WC-148 A</span>, <span class="nb">WC-182 A</span>, 생산·소싱 <span class="nb">WC-226 A</span></td></tr>
+<tr><td class="k">6</td><td>미확인·고객 물품</td><td><code>UNIDENTIFIED_INBOUND_NO</code>(UK, 클레임과 같은 번호), <code>KEEPING_LOCATION_ID</code>, <code>GOODS_DESC</code>·<code>GOODS_PHOTO_JSON</code>(반출 뒤 지우고 <code>GOODS_INFO_PURGED_AT</code>), <code>RELEASED_AT</code>·<code>RELEASED_WAYBILL_ID</code>, 법적 절차로 내보내면 <code>LEGAL_DISPOSAL_RESULT_DESC</code>. 선반 재고에는 넣지 않음. 주인을 못 찾아도 처분하지 않음</td><td><span class="nb">WC-147 A</span>, <span class="nb">WC-185 A</span>, <span class="nb">WC-193 A</span>, <span class="nb">WC-197 A~</span><span class="nb">WC-199 A</span>, <span class="nb">WC-266 A</span>, 클레임 <span class="nb">CL-100 A</span></td></tr>
+</table>
+<div class="note">메뉴는 창고 작업 <code>SCM_WAREHOUSE_WORK</code>(물류·창고 책임자), 담당 범위에 그 창고가 있는 관리자만 처리한다(관리자 AD-35 A). 하도급 적용 납품의 수령증명서와 검사 통지는 생산·소싱 화면 ③.</div></div>
+</div>
+
+<div class="pg"><h1>관리자 창고 화면 ② 선반 재고·로트·적치·보충 <span class="b2">2차</span></h1>
+<div class="meta">예: 니트 네이비 M은 <code>A-01-04</code>에 로트 3개로 38장, 그중 5장은 자리 정리 작업이 잡아 둠 · 코트 블랙 M은 안쪽 선반에서 인기 상품 선반 <code>A-02-01</code>로 2벌 보충</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">창고 &gt; <b>선반 재고·이동</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">7</span>선반 재고</h3>
+   <table><tr><th>로케이션</th><th>품목</th><th>로트</th><th>제조연월</th><th>수량</th><th>작업 예정</th><th>마지막 실사</th></tr>
+   <tr><td>A-01-04</td><td>니트 네이비 M</td><td>LT261209-0009 (미상)</td><td>-</td><td>19</td><td>5</td><td>12-09</td></tr>
+   <tr><td>A-01-04</td><td>니트 네이비 M</td><td>LT261105-0001</td><td>2026-10</td><td>12</td><td>0</td><td>12-09</td></tr>
+   <tr><td>A-01-04</td><td>니트 네이비 M</td><td>LT261126-0001</td><td>2026-11</td><td>7</td><td>0</td><td>12-09</td></tr>
+   <tr><td>D-01-01 불량</td><td>니트 네이비 M</td><td>LT261105-0001</td><td>2026-10</td><td>1</td><td>0</td><td>12-09</td></tr>
+   <tr><td>P-01-01 포장장</td><td>코트 블랙 M</td><td>LT261208-0001 (미상)</td><td>-</td><td>1</td><td>0</td><td>-</td></tr></table>
+   <div class="muted">선반 합계는 위치만 알려 줌. 팔 수 있는 수량의 근거는 재고 현재고</div>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>선반 이동 작업</h3>
+   <table><tr><th>번호</th><th>유형</th><th>로트</th><th>나온 선반</th><th>추천</th><th>넣은 선반</th><th>지시</th><th>옮김</th><th>상태</th></tr>
+   <tr><td>MV261211-0001</td><td>자리 정리</td><td>LT261209-0009</td><td>A-01-04</td><td>A-01-05</td><td>-</td><td>5</td><td>0</td><td>대기</td></tr>
+   <tr><td>MV261210-0001</td><td>보충</td><td>LT261208-0001</td><td>A-01-01</td><td>A-02-01</td><td>A-02-01</td><td>2</td><td>2</td><td>완료</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>선반 이동 기록 (LT261208-0001)</h3>
+   <table><tr><th>일시</th><th>사유</th><th>나온 선반</th><th>들어간 선반</th><th>수량</th><th>작업자</th></tr>
+   <tr><td>12-10 13:15</td><td>피킹</td><td>A-01-01</td><td>P-01-01</td><td>1</td><td>21</td></tr>
+   <tr><td>12-10 09:20</td><td>보충</td><td>A-01-01</td><td>A-02-01</td><td>2</td><td>21</td></tr>
+   <tr><td>12-08 17:00</td><td>첫 선반 재고</td><td>-</td><td>A-10-01 (부산)</td><td>2</td><td>22</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">10</span>로트 출고 중지</h3>
+   <div class="in">로트 LT261126-0001 · 7장</div>
+   <div class="in">사유 (필수)</div>
+   <div class="btn">출고 중지</div>
+   <div class="muted">창고 책임자만. 새 피킹에서 빠지고 재고는 보류로 옮겨 새 주문을 막음</div>
+  </div>
+  <div class="sec"><h3><span class="n">11</span>구역</h3>
+   <table><tr><th>구역</th><th>종류</th><th>순서</th></tr>
+   <tr><td>A</td><td>인기 상품 피킹</td><td>1</td></tr>
+   <tr><td>C</td><td>일반 보관</td><td>2</td></tr>
+   <tr><td>S</td><td>일반 보관</td><td>3</td></tr>
+   <tr><td>Q · R</td><td>입고장</td><td>-</td></tr>
+   <tr><td>P</td><td>포장장</td><td>-</td></tr>
+   <tr><td>K</td><td>고객 물품</td><td>-</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">12</span>로케이션 규칙</h3>
+   <div>A-01-04 · 같은 스타일만</div>
+   <div>적치 한도 60 · 피킹 순번 40</div>
+   <div class="muted">창고 책임자만 고침</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">7</td><td>선반 재고</td><td><code>SCM_LOCATION_STOCK</code> UK (<code>LOCATION_ID</code>, <code>STOCK_LOT_ID</code>), <code>ON_HAND_QTY</code>, <code>PICK_RESERVED_QTY</code>(≤ 선반 수량 CHECK, 피킹과 선반 이동 지시가 잡음), <code>LAST_COUNTED_AT</code>, 비면 <code>EMPTIED_AT</code>. 로트 <code>SCM_STOCK_LOT</code> <code>STOCK_LOT_NO</code>·<code>MANUFACTURED_YM</code>·<code>UNKNOWN_LOT_YN</code>(품목마다 미상 하나)·<code>INBOUND_PLAN_ID</code>, 세트를 푼 낱개는 <code>SOURCE_SET_LOT_ID</code>. 실측 <code>UNIT_WEIGHT_GRAM_VAL</code> 등</td><td><span class="nb">WC-129 A~</span><span class="nb">WC-132 A</span>, <span class="nb">WC-134 A</span>, <span class="nb">WC-178 A</span>, <span class="nb">WC-186 A</span></td></tr>
+<tr><td class="k">8</td><td>선반 이동 작업</td><td><code>SCM_RELOCATION</code> <code>RELOCATION_TYPE_CD</code>(적치·보충·자리 정리·되돌리기), 적치면 <code>RECEIPT_INSPECTION_ID</code>. 줄 <code>SCM_RELOCATION_LINE</code> <code>FROM_LOCATION_ID</code>·<code>RECOMMENDED_LOCATION_ID</code>·<code>TO_LOCATION_ID</code>, <code>INSTRUCTED_QTY</code>·<code>MOVED_QTY</code>, <code>CONFIRM_METHOD_CD</code>. 추천 순서: 대표 로케이션 → 같은 품목이 있는 선반 → 같은 구역 빈 선반. 보충은 적치 한도의 30% [예] 아래면 배치가 만듦</td><td><span class="nb">WC-149 A~</span><span class="nb">WC-151 A</span>, <span class="nb">WC-169 A</span></td></tr>
+<tr><td class="k">9</td><td>이동 기록</td><td><code>SCM_STOCK_MOVEMENT</code> <code>STOCK_MOVEMENT_REASON_CD</code> 13개, <code>FROM_LOCATION_ID</code>·<code>TO_LOCATION_ID</code>(들어오면 나온 선반 NULL, 나가면 들어간 선반 NULL), <code>MOVED_QTY</code>·<code>MOVED_AT</code>·<code>MOVED_ADMIN_USER_ID</code>, 근거 작업 FK 하나. 고치지 않고 반대 행 <code>REVERSED_STOCK_MOVEMENT_ID</code></td><td><span class="nb">WC-170 A</span>, <span class="nb">WC-143 A</span></td></tr>
+<tr><td class="k">10</td><td>로트 출고 중지</td><td><code>SHIPMENT_STOP_YN</code>·<code>SHIPMENT_STOP_REASON_CN</code>·<code>SHIPMENT_STOP_CHANGED_AT</code>. 같은 트랜잭션에서 재고 보류 건 <code>INV_STOCK_HOLD</code>를 만들어 정상 수량을 보류로 옮김</td><td><span class="nb">WC-133 B</span>, 재고 <span class="nb">IC-534 A</span>, 관리자 <span class="nb">AD-35 A</span></td></tr>
+<tr><td class="k">11</td><td>구역</td><td><code>SCM_ZONE</code> UK (<code>WAREHOUSE_ID</code>, <code>ZONE_CD</code>), <code>ZONE_NM</code>, <code>ZONE_KIND_CD</code> 7개, <code>FLOOR_VAL</code>, <code>PICK_SEQUENCE_SN</code>, <code>USE_YN</code></td><td><span class="nb">WC-168 A</span></td></tr>
+<tr><td class="k">12</td><td>로케이션 규칙</td><td><code>SCM_LOCATION</code>(1차 테이블) 2차 칸 <code>MIXED_ITEM_RULE_CD</code>(품목 하나만·같은 스타일만·자유), <code>CAPACITY_QTY</code>, <code>PICK_SEQUENCE_SN</code>. 용도 <code>LOCATION_USAGE_CD</code>에 포장 대기·고객 물품 보관을 더함</td><td><span class="nb">WC-136 A</span>, <span class="nb">WC-147 A</span>, <span class="nb">WC-172 A</span>, <span class="nb">WC-179 A</span></td></tr>
+</table>
+<div class="note">창고마다 선반 재고를 시작한 시각은 <code>SCM_WAREHOUSE</code> <code>LOCATION_STOCK_STARTED_AT</code>(부산 12-08, 이천 12-09, WC-188 A). 구역·로케이션 규칙은 메뉴 <code>SCM_WAREHOUSE_SETUP</code>, 로트 출고 중지는 <code>SCM_WAREHOUSE_APPROVAL</code>(관리자 AD-35 A).</div></div>
+</div>
+</div>
+
+<div class="pg"><h1>관리자 창고 화면 ③ 피킹·포장 <span class="b2">2차</span></h1>
+<div class="meta">예: 코트 블랙 M 1벌을 <code>A-02-01</code>에서 꺼내려 했으나 선반에 없어 <code>A-01-01</code>에서 꺼냄 → 처음 선반은 이상 선반 실사로 · 고객 화면의 배송 상태는 바꾸지 않음</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">창고 &gt; <b>피킹·포장</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">13</span>피킹 작업</h3>
+   <table><tr><th>번호</th><th>종류</th><th>방식</th><th>구역</th><th>카트</th><th>포장장</th><th>목표</th><th>담당</th><th>상태</th></tr>
+   <tr><td>PK261210-0001</td><td>고객 출고</td><td>카트 칸</td><td>A</td><td>C-01</td><td>P-01-01</td><td>12-10 15:00</td><td>21</td><td>완료</td></tr></table>
+   <div class="muted">방식: 카트 칸(주문마다 한 칸) / 총량(할인 행사 때, 꺼낸 뒤 주문별로 나눔). 부산 → 이천 이동도 같은 작업</div>
+  </div>
+  <div class="sec"><h3><span class="n">14</span>피킹 줄 (PK261210-0001)</h3>
+   <table><tr><th>줄</th><th>칸</th><th>품목</th><th>지시 선반</th><th>지시</th><th>꺼낸 선반</th><th>꺼냄</th><th>확인</th><th>상태</th></tr>
+   <tr><td>1</td><td>3</td><td>코트 블랙 M</td><td>A-02-01</td><td>1</td><td>-</td><td>0</td><td>-</td><td><span class="warn">다른 선반으로 바꿈</span></td></tr>
+   <tr><td>2</td><td>3</td><td>코트 블랙 M</td><td>A-01-01</td><td>1</td><td>A-01-01</td><td>1</td><td>스캔 13:15</td><td>꺼냄</td></tr></table>
+   <div class="muted">줄 2는 줄 1을 대신함. 추천 박스 중 · 예정 박스 1</div>
+  </div>
+  <div class="sec"><h3><span class="n">15</span>포장 확인 기록</h3>
+   <table><tr><th>운송장</th><th>차수</th><th>방법</th><th>담은 줄</th><th>실측 무게</th><th>확인</th><th>작업자</th></tr>
+   <tr><td>1</td><td>1</td><td>바코드 검수</td><td>요청 상품 1 · 1장, 2 · 1장</td><td>2,350g</td><td>11-11 16:45</td><td>21</td></tr>
+   <tr><td>2</td><td>1</td><td>바코드 검수</td><td>요청 상품 4 · 1장</td><td>620g</td><td>11-13 15:35</td><td>21</td></tr></table>
+   <div class="muted">담은 수량을 고치면 다음 차수로 새 행. 앞선 확인은 남김</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">16</span>선반에 없을 때</h3>
+   <div class="in">① 다른 선반에서 꺼내기</div>
+   <div class="in">② 적치 대기 (입고장에 있음)</div>
+   <div class="in">③ 결품 등록 · 수량 1</div>
+   <div class="muted">③은 배송 결품 처리와 같은 트랜잭션</div>
+  </div>
+  <div class="sec"><h3><span class="n">17</span>사은품 부족</h3>
+   <div class="in">대체 사은품으로 / 나중에 따로 보내기</div>
+   <div class="muted">판매 상품 결품과 따로 처리</div>
+  </div>
+  <div class="sec"><h3><span class="n">18</span>되돌리기</h3>
+   <div class="muted">꺼낸 뒤 취소된 주문의 줄은 되돌리기 작업이 생기고, 끝나면 할당을 풂</div>
+   <div class="muted">아직 꺼내지 않은 줄은 바로 취소</div>
+  </div>
+  <div class="sec"><h3><span class="n">19</span>무게 확인</h3>
+   <div>실측 2,350g</div>
+   <div>예상 - (코트 실측 없음)</div>
+   <div class="muted">차이가 허용 비율을 넘으면 다시 확인</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">13</td><td>피킹 작업</td><td><code>SCM_PICKING</code> <code>PICKING_NO</code>, <code>PICKING_TYPE_CD</code>(고객 출고·창고 이동), <code>PICKING_METHOD_CD</code>(카트 칸·총량), <code>ZONE_ID</code>, <code>CART_NO</code>, <code>PACKING_LOCATION_ID</code>, <code>TARGET_AT</code>, <code>ASSIGNED_ADMIN_USER_ID</code>, <code>WORK_STATUS_CD</code>. 배송 작업 지시 트랜잭션에서 만듦</td><td><span class="nb">WC-159 A</span>, <span class="nb">WC-160 A</span>, <span class="nb">WC-171 A</span></td></tr>
+<tr><td class="k">14</td><td>피킹 줄</td><td><code>SCM_PICKING_LINE</code> <code>SHIPMENT_REQUEST_ITEM_ID</code> 또는 <code>TRANSFER_INBOUND_PLAN_ID</code> 하나(CHECK), 지시 <code>INSTRUCTED_LOCATION_ID</code>·<code>INSTRUCTED_STOCK_LOT_ID</code>·<code>INSTRUCTED_QTY</code>, 실제 <code>PICKED_LOCATION_ID</code>·<code>PICKED_STOCK_LOT_ID</code>·<code>PICKED_QTY</code>, <code>CONFIRM_METHOD_CD</code>, <code>PICKING_LINE_STATUS_CD</code> 9개, <code>CART_SLOT_SN</code>, <code>PLANNED_BOX_SN</code>·<code>RECOMMENDED_BOX_SIZE_CD</code>, 총량이면 <code>SORTED_AT</code>. 로트 순서는 미상 → 제조연월이 이른 것</td><td><span class="nb">WC-159 A~</span><span class="nb">WC-161 A</span>, <span class="nb">WC-165 A</span></td></tr>
+<tr><td class="k">15</td><td>포장 확인</td><td><code>SCM_PACK_VERIFICATION</code> UK (<code>WAYBILL_ID</code>, <code>PACK_VERIFICATION_SN</code>), <code>PACK_VERIFICATION_METHOD_CD</code>, <code>PACKED_LINE_JSON</code>, <code>VERIFIED_AT</code>·<code>VERIFIED_ADMIN_USER_ID</code>. 마지막 확인 값은 같은 트랜잭션에서 배송 운송장 <code>DLV_WAYBILL</code>에 사본</td><td><span class="nb">WC-164 A</span>, 배송 <span class="nb">DC-225 A</span></td></tr>
+<tr><td class="k">16</td><td>선반에 없을 때</td><td>① 새 줄 + <code>REPLACED_PICKING_LINE_ID</code>, 처음 줄은 <code>SWITCHED</code> ② <code>PUTAWAY_WAITING</code> ③ <code>SHORTAGE_QTY</code>와 <code>SHORTAGE_NOTICE_NO</code>(UK, 영문·숫자만). 처음 선반은 이상 선반 실사가 생김</td><td><span class="nb">WC-162 A</span>, <span class="nb">WC-175 A</span>, 배송 <span class="nb">DC-226 A</span></td></tr>
+<tr><td class="k">17</td><td>사은품 부족</td><td>줄 상태 <code>FREEBIE_SHORT</code>. 따로 보내기면 출고 요청 원인 <code>FREEBIE_FOLLOW_UP</code></td><td><span class="nb">WC-167 A</span>, 배송 <span class="nb">DC-227 A</span></td></tr>
+<tr><td class="k">18</td><td>되돌리기</td><td><code>SCM_RELOCATION</code> 유형 <code>PICK_RETURN</code>, 줄이 <code>PICKING_LINE_ID</code>를 가리킴. 피킹 줄은 <code>RETURNED</code>, 안 꺼낸 줄은 <code>CANCELED</code></td><td><span class="nb">WC-163 A</span>, 배송 <span class="nb">DC-224 A</span></td></tr>
+<tr><td class="k">19</td><td>무게 확인</td><td><code>MEASURED_WEIGHT_GRAM_VAL</code>·<code>EXPECTED_WEIGHT_GRAM_VAL</code>(로트 실측 무게 합계, 하나라도 없으면 NULL), 정책값 <code>PACK_WEIGHT_TOLERANCE_RT</code></td><td><span class="nb">WC-164 A</span>, <span class="nb">WC-186 A</span></td></tr>
+</table>
+<div class="note">꺼낸 물건은 포장장 로케이션의 선반 재고로 옮겨 두고 출발할 때 뺀다(WC-179 A). 포장재는 운송장 박스 규격으로 하루 한 번 차감한다(WC-166 B). 출발 확정과 송장 발번은 관리자 배송 화면.</div></div>
+</div>
+</div>
+
+<div class="pg"><h1>관리자 창고 화면 ④ 실사·처분·세트 작업 <span class="b2">2차</span></h1>
+<div class="meta">예: 순환 실사에서 코트 크림 M이 장부 9벌인데 두 사람이 모두 8벌로 셈 → 확정 대기 · 봉제 불량 니트 1장 폐기 승인 대기 · 파자마 세트 3벌 풀기</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">창고 &gt; <b>실사·처분</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">20</span>실사 작업</h3>
+   <table><tr><th>번호</th><th>창고</th><th>종류</th><th>담당</th><th>확정</th><th>상태</th></tr>
+   <tr><td>ST261211-0001</td><td>이천</td><td>순환</td><td>21</td><td>-</td><td><span class="warn">확정 대기</span></td></tr>
+   <tr><td>ST261210-0001</td><td>이천</td><td>이상 선반</td><td>21</td><td>-</td><td>대기</td></tr>
+   <tr><td>ST261208-0001</td><td>부산</td><td>전수</td><td>22</td><td>1</td><td>완료</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">21</span>실사 줄 (ST261211-0001)</h3>
+   <table><tr><th>로케이션</th><th>품목</th><th>장부</th><th>첫 번째</th><th>두 번째</th><th>차이</th><th>확정</th></tr>
+   <tr><td>A-01-03</td><td>코트 크림 M</td><td>9</td><td>8 · 21 (08:05)</td><td>8 · 22 (08:40)</td><td><span class="warn">−1</span></td><td>-</td></tr></table>
+   <div class="muted">장부 수량은 세는 사람에게 보이지 않음. 세는 동안 그 선반은 새 피킹·보충에서 빠짐</div>
+  </div>
+  <div class="sec"><h3><span class="n">22</span>처분 작업</h3>
+   <table><tr><th>번호</th><th>종류</th><th>품목 · 선반</th><th>수량</th><th>사유</th><th>요청</th><th>상태</th></tr>
+   <tr><td>DP261211-0001</td><td>폐기</td><td>니트 네이비 M · D-01-01</td><td>1</td><td>봉제 불량, 수선 불가</td><td>21</td><td><span class="warn">승인 대기</span></td></tr></table>
+   <div class="muted">종류: 폐기 · 업체 반품 · 일괄 매각 · 수선 복귀</div>
+  </div>
+  <div class="sec"><h3><span class="n">23</span>세트 작업</h3>
+   <table><tr><th>번호</th><th>방향</th><th>세트</th><th>수량</th><th>세트 로트</th><th>상태</th></tr>
+   <tr><td>SW261124-0002</td><td>되묶기</td><td>파자마 세트 M</td><td>1</td><td>LT261209-0004 (미상)</td><td>완료</td></tr>
+   <tr><td>SW261120-0001</td><td>풀기</td><td>파자마 세트 M</td><td>3</td><td>LT261209-0004 (미상)</td><td>완료</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">24</span>실사 확정</h3>
+   <div>코트 크림 M 9 → 8 (−1)</div>
+   <div class="btn">확정</div>
+   <div class="muted">창고 책임자만. 품목 합계가 달라지면 재고 예외를 거쳐 실사 조정, 같으면 선반 수량만 고침</div>
+  </div>
+  <div class="sec"><h3><span class="n">25</span>처분 승인</h3>
+   <div class="in">[승인] [반려 · 사유]</div>
+   <div class="in">증빙 올리기</div>
+   <div class="muted">폐기·일괄 매각은 요청자와 다른 관리자 승인</div>
+  </div>
+  <div class="sec"><h3><span class="n">26</span>일괄 매각 세금계산서</h3>
+   <div class="in">매각 금액 · 매수 업체</div>
+   <div class="in">공급가액 · 부가세</div>
+   <div class="in">승인번호 · 발급 일자</div>
+   <div class="muted">공급가액 + 부가세 = 매각 금액</div>
+  </div>
+  <div class="sec"><h3><span class="n">27</span>세트 가공 기준</h3>
+   <div>기본 v1 · 11-19부터</div>
+   <div class="muted">스캔 필수, 같은 세트 로트끼리만 되묶기</div>
+   <div class="muted">[새 버전] 스타일별 예외도 가능</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">20</td><td>실사 작업</td><td><code>SCM_STOCKTAKE</code> <code>STOCKTAKE_TYPE_CD</code>(순환·이상 선반·전수), <code>STOCKTAKE_STATUS_CD</code>(재실사 대기·확정 대기 포함 6개), <code>ZONE_ID</code>, 이상 선반이면 <code>PICKING_LINE_ID</code> 또는 <code>STOCK_EXCEPTION_ID</code>. 순환은 등급별 30·90·180일, 하루 20칸 [예]을 배치가 만듦</td><td><span class="nb">WC-140 B</span>, <span class="nb">WC-174 A</span>, <span class="nb">WC-175 A</span></td></tr>
+<tr><td class="k">21</td><td>실사 줄</td><td><code>SCM_STOCKTAKE_LINE</code> <code>BOOK_QTY</code>(세기 시작 <code>COUNT_STARTED_AT</code> 때 사본), <code>FIRST_COUNTED_QTY</code>·<code>FIRST_COUNTED_ADMIN_USER_ID</code>, 차이가 있으면 <code>SECOND_COUNTED_QTY</code>·<code>SECOND_COUNTED_ADMIN_USER_ID</code>(다른 관리자 CHECK)</td><td><span class="nb">WC-176 A</span>, <span class="nb">WC-177 A</span></td></tr>
+<tr><td class="k">22</td><td>처분 작업</td><td><code>SCM_DISPOSAL_WORK</code> <code>DISPOSAL_TYPE_CD</code>(재고 원장 사유와 같은 값), <code>DISPOSAL_STATUS_CD</code>, <code>DISPOSAL_REASON_CN</code>, 업체 반품이면 <code>VENDOR_RETURN_ID</code>. 줄 <code>SCM_DISPOSAL_WORK_LINE</code> <code>STOCK_LOT_ID</code>·<code>FROM_LOCATION_ID</code>·<code>DISPOSED_QTY</code>, 받지 않고 돌려보내는 물건은 <code>RECEIPT_LINE_ID</code></td><td><span class="nb">WC-180 A</span>, <span class="nb">WC-182 A</span></td></tr>
+<tr><td class="k">23</td><td>세트 작업</td><td><code>SCM_SET_WORK</code> <code>SET_WORK_DIRECTION_CD</code>, <code>SET_SKU_ID</code>·<code>SET_STOCK_LOT_ID</code>·<code>SET_QTY</code>, <code>STOCK_REQUEST_KEY_VAL</code>(UK, 재고 원장과 같은 요청 키), <code>CHECK_RESULT_JSON</code>·<code>LABEL_RESULT_JSON</code></td><td><span class="nb">WC-183 A</span>, 재고 <span class="nb">IC-374 A</span></td></tr>
+<tr><td class="k">24</td><td>실사 확정</td><td><code>CONFIRMED_QTY</code>(차이가 있으면 두 번째 수량)·<code>LINE_CONFIRMED_AT</code>, <code>CONFIRMED_ADMIN_USER_ID</code>, 품목 합계가 다르면 줄의 <code>STOCK_EXCEPTION_ID</code>. 센 사람과 확정하는 사람은 다른 관리자(앱 검사)</td><td><span class="nb">WC-177 A</span>, <span class="nb">WC-189 A</span>, 관리자 <span class="nb">AD-35 A</span></td></tr>
+<tr><td class="k">25</td><td>처분 승인</td><td><code>REQUESTED_ADMIN_USER_ID</code> ≠ <code>APPROVED_ADMIN_USER_ID</code>(CHECK), <code>APPROVED_AT</code>, <code>REJECT_REASON_CN</code>, <code>EVIDENCE_JSON</code>, 반출 <code>CARRIED_OUT_AT</code></td><td><span class="nb">WC-181 A</span></td></tr>
+<tr><td class="k">26</td><td>매각 세금계산서</td><td><code>SALE_AMT</code>, <code>DISPOSAL_VENDOR_ID</code>, <code>SALE_SUPPLY_AMT</code>·<code>SALE_VAT_AMT</code>, <code>TAX_INVOICE_APPROVAL_NO</code>(UK)·<code>TAX_INVOICE_ISSUED_DT</code>. 매출 계정은 [확인 필요: 회계]</td><td><span class="nb">WC-181 A</span>, <span class="nb">WC-200 A</span></td></tr>
+<tr><td class="k">27</td><td>세트 가공 기준</td><td><code>SCM_SET_WORK_STANDARD</code> <code>STYLE_ID</code>(NULL이면 전체 기본), <code>STANDARD_VERSION_SN</code>, <code>LABEL_FORMAT_CN</code>, <code>BREAKDOWN_PACKING_CN</code>·<code>ASSEMBLY_PACKING_CN</code>, 스캔 필수 Y/N 2개, <code>SAME_SET_LOT_REQUIRED_YN</code>, <code>APPLY_START_AT</code>·<code>APPLY_END_AT</code></td><td><span class="nb">WC-184 A</span></td></tr>
+</table>
+<div class="note">실사 확정과 처분 승인은 메뉴 <code>SCM_WAREHOUSE_APPROVAL</code>(창고 책임자만), 세트 가공 기준은 <code>SCM_WAREHOUSE_SETUP</code>(관리자 AD-35 A). 작업 상태가 바뀌면 <code>SYS_STATUS_HIST</code>에 남기고 피킹은 남기지 않는다(WC-140 B).</div></div>
+</div>
+</div>
+</body></html>

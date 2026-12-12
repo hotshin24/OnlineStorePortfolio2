@@ -1,5 +1,5 @@
 # 생산·소싱(공급·정산 묶음, 접두어 SCM_) 테이블·컬럼 정의 (제안, 확정 전). 협력사, 자재 명세·원가 기획, 발주, 입고 연결·검품, 외화·수입, 확정 매입 단가, 협력사 대금, 공정·품질·시즌 (모두 2차).
-# 근거: 생산·소싱 컬럼 검토 WC-201~WC-265 (2026-12-12, WC-258~WC-265는 법령 대조). 질문 원문은 sou/orig/*.md. 테이블 이름은 모두 후보다 (WC-252 A).
+# 근거: 생산·소싱 컬럼 검토 WC-201~WC-265 (2026-12-12, WC-258~WC-265는 법령 대조), WC-268 (2026-12-13 지급 승인). 질문 원문은 sou/orig/*.md. 테이블 이름은 모두 후보다 (WC-252 A).
 # 같은 묶음의 창고(wms/)·정산(stl/)과 이름이 겹치지 않게 본체만 쓴다. 재고 입고 예정·상품 마스터·외부 업체·관리자는 FK, 재고 원장 행은 값 참조.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -851,16 +851,16 @@ table(t='PURCHASE_LEDGER', ko='매입 확정 원장', en='Purchase Ledger',
 # =========================================================== 24. 지급 건
 table(t='SUPPLIER_PAYMENT', ko='협력사 지급 건', en='Supplier Payment',
  desc='협력사에 보내는 돈 1건 = 1행: 선급·잔금·월 정산·지연 이자 (WC-241 A, WC-242 A, WC-263 A). 법정 지급 기한은 하도급 적용 협력사만이고 기산은 수령일 또는 약정 세금계산서 발행일이다 (하도급법 13조 1항). '
-      '송금은 기업 뱅킹에서 하고(시스템 밖), 완료는 정산 계좌 거래 대사가 "생산 협력사 대금"으로 확인한다 (WC-244 A, 정산 WC-39 A). 증빙(세금계산서·인보이스)은 이 행에 둔다 (WC-245 A). '
+      '재무 담당이 지급을 요청하고 다른 사람인 재무 승인자가 승인한다 (WC-268 A). 송금은 기업 뱅킹에서 하고(시스템 밖), 완료는 정산 계좌 거래 대사가 "생산 협력사 대금"으로 확인한다 (WC-244 A, 정산 WC-39 A). 증빙(세금계산서·인보이스)은 이 행에 둔다 (WC-245 A). '
       '예: 한빛어패럴 10월 월 정산 9,120,000원, 기산 10-31, 법정 기한 12-30, 약정 지급일 11-30.',
- basis='정산 WC-39 A·WC-52 A, WC-241 A~WC-245 A, WC-263 A, 하도급법 13조·시행령 6조 1항 3·4호', pk='대리 PK `SUPPLIER_PAYMENT_ID` `AUTO_INCREMENT`. 지급 번호 UK', delete='상태로 처리 (취소)', part='없음', keep=_BOOK,
+ basis='정산 WC-39 A·WC-52 A, WC-241 A~WC-245 A, WC-263 A, WC-268 A, 하도급법 13조·시행령 6조 1항 3·4호', pk='대리 PK `SUPPLIER_PAYMENT_ID` `AUTO_INCREMENT`. 지급 번호 UK', delete='상태로 처리 (취소)', part='없음', keep=_BOOK,
  cols=[
  ('식별', [
   ('SUPPLIER_PAYMENT_ID', '지급 건 고유 식별 번호', 'Supplier Payment Unique Identifier', ID, 'N', '', 'PK', ''),
   ('SUPPLIER_PAYMENT_NO', '지급 번호', 'Supplier Payment Number', 'VARCHAR(12)', 'N', '', 'UK, CK (형식)', '`SP` + YYMM + `-` + 순번 4자리 (발주 번호와 같은 방식, 반영 해석). 이체 참조 번호로 은행 적요에 넣어 대사에 쓴다 (정산 WC-70 A). 재사용 금지 유형 `SUPPLIER_PAYMENT_NO` (시스템 SY-66 A).'),
   fk('SUPPLIER_VENDOR_ID', '협력사 식별 번호', 'Supplier Vendor Identifier', P + 'SUPPLIER'),
   cd('SUPPLIER_PAYMENT_TYPE_CD', '지급 건 유형 코드', 'Supplier Payment Type Code', n=20, ck='CK (값 목록), CK (테이블 수준)', desc='WC-241 A, WC-263 A.'),
-  cd('SUPPLIER_PAYMENT_STATUS_CD', '지급 건 상태 코드', 'Supplier Payment Status Code', n=20, d="'DRAFT'", desc='작성 → 협력사 확인 → 지급 요청 → 지급 완료, 또는 취소. 변경은 `SYS_STATUS_HIST`.'),
+  cd('SUPPLIER_PAYMENT_STATUS_CD', '지급 건 상태 코드', 'Supplier Payment Status Code', n=20, d="'DRAFT'", desc='작성 → 협력사 확인 → 지급 요청 → 승인 → 지급 완료, 또는 취소 (WC-268 A). 변경은 `SYS_STATUS_HIST`.'),
   fk('PURCHASE_ORDER_ID', '발주 식별 번호', 'Purchase Order Identifier', P + 'PURCHASE_ORDER', 'Y', desc='선급이면 필수 (CHECK, WC-242 A).'),
   fk('BASE_SUPPLIER_PAYMENT_ID', '근거 지급 건 식별 번호', 'Base Supplier Payment Identifier', P + 'SUPPLIER_PAYMENT', 'Y', desc='지연 이자면 늦게 낸 원래 지급 건 (CHECK, WC-263 A).'),
  ]),
@@ -882,6 +882,8 @@ table(t='SUPPLIER_PAYMENT', ko='협력사 지급 건', en='Supplier Payment',
   cd('PAYMENT_MEANS_CD', '지급 수단 코드', 'Payment Means Code', n=20, desc='국내 계좌 이체·해외 송금(T/T). 보존 항목 (시행령 6조 1항 3호).'),
   adm('REQUESTED_ADMIN_USER_ID', '지급 요청 관리자 식별 번호', 'Requested Administrator Identifier', '재무 역할 `FINANCE` (WC-254 A).'),
   ts('REQUESTED_AT', '지급 요청 일시', 'Requested At', ''),
+  adm('APPROVED_ADMIN_USER_ID', '지급 승인 관리자 식별 번호', 'Approved Administrator Identifier', '재무 승인자 역할 `FINANCE_APPROVER` (관리자 AD-34 A). 요청 관리자와 다른 사람 (CHECK, WC-268 A).'),
+  ts('APPROVED_AT', '지급 승인 일시', 'Approved At', '승인·지급 완료면 필수 (CHECK, WC-268 A). 반려하면 요청·승인 칸과 이체 참조 번호를 비우고 협력사 확인으로 돌아간다.', ck='CK (테이블 수준)'),
   ts('PAID_AT', '지급 완료 일시', 'Paid At', '지급 완료면 필수 (CHECK).', ck='CK (테이블 수준)'),
   adm('PAID_ADMIN_USER_ID', '지급 완료 기록 관리자 식별 번호', 'Paid Administrator Identifier', ''),
   txt('TRANSFER_REFERENCE_NO', '이체 참조 번호', 'Transfer Reference Number', 40, '지급 요청 트랜잭션이 지급 번호를 그대로 넣는다(송금 전에 정함, 결제 PYC-213 A와 같음). 재무가 송금 메모에 넣고, 정산 계좌 거래 대사가 이 번호로 지급 완료를 맞춘다 (정산 WC-37 B, WC-70 A). 해외 송금 메모가 은행 파일에 그대로 오는지는 [확인 필요: 은행 계약]. 예: SP2603-0012.'),
@@ -897,12 +899,14 @@ table(t='SUPPLIER_PAYMENT', ko='협력사 지급 건', en='Supplier Payment',
  ],
  idx=['UK `UK_SCM_SUPPLIER_PAYMENT_SUPPLIER_PAYMENT_NO` (`SUPPLIER_PAYMENT_NO`)', 'IX `IX_SCM_SUPPLIER_PAYMENT_DUE_WATCH` (`SUPPLIER_PAYMENT_STATUS_CD`, `AGREED_PAYMENT_DT`) (기한 감시)',
       'IX `IX_SCM_SUPPLIER_PAYMENT_SUPPLIER_VENDOR_ID` (`SUPPLIER_VENDOR_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_PURCHASE_ORDER_ID` (`PURCHASE_ORDER_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_BASE_ID` (`BASE_SUPPLIER_PAYMENT_ID`, FK)',
-      'IX `IX_SCM_SUPPLIER_PAYMENT_REQUESTED_ADMIN_USER_ID` (`REQUESTED_ADMIN_USER_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_PAID_ADMIN_USER_ID` (`PAID_ADMIN_USER_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_TRANSFER_REFERENCE_NO` (`TRANSFER_REFERENCE_NO`)'],
+      'IX `IX_SCM_SUPPLIER_PAYMENT_REQUESTED_ADMIN_USER_ID` (`REQUESTED_ADMIN_USER_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_APPROVED_ADMIN_USER_ID` (`APPROVED_ADMIN_USER_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_PAID_ADMIN_USER_ID` (`PAID_ADMIN_USER_ID`, FK)', 'IX `IX_SCM_SUPPLIER_PAYMENT_TRANSFER_REFERENCE_NO` (`TRANSFER_REFERENCE_NO`)'],
  check=['`SUPPLIER_PAYMENT_NO REGEXP \'^SP[0-9]{4}-[0-9]{4}$\'`',
         '`(SUPPLIER_PAYMENT_TYPE_CD = \'PREPAYMENT\') = (PURCHASE_ORDER_ID IS NOT NULL) AND (SUPPLIER_PAYMENT_TYPE_CD = \'LATE_INTEREST\') = (BASE_SUPPLIER_PAYMENT_ID IS NOT NULL AND LATE_DAY_CNT IS NOT NULL AND LATE_INTEREST_RT IS NOT NULL)`',
         '`SUBCONTRACT_ACT_APPLIED_YN = \'N\' OR SUPPLIER_PAYMENT_TYPE_CD IN (\'PREPAYMENT\', \'LATE_INTEREST\') OR (DUE_BASE_TYPE_CD IS NOT NULL AND DUE_BASE_DT IS NOT NULL AND LEGAL_DUE_DT IS NOT NULL)` (하도급 기산, WC-263 A)',
         '`LEGAL_DUE_DT IS NULL OR AGREED_PAYMENT_DT <= LEGAL_DUE_DT` (약정 ≤ 법정, WC-244 A)',
-        '`(SUPPLIER_PAYMENT_STATUS_CD = \'PAID\') = (PAID_AT IS NOT NULL)`'])
+        '`(SUPPLIER_PAYMENT_STATUS_CD = \'PAID\') = (PAID_AT IS NOT NULL)`',
+        '`(APPROVED_ADMIN_USER_ID IS NULL) = (APPROVED_AT IS NULL) AND (APPROVED_ADMIN_USER_ID IS NULL OR (REQUESTED_ADMIN_USER_ID IS NOT NULL AND APPROVED_ADMIN_USER_ID <> REQUESTED_ADMIN_USER_ID))` (요청 ≠ 승인, WC-268 A)',
+        '`SUPPLIER_PAYMENT_STATUS_CD NOT IN (\'APPROVED\', \'PAID\') OR APPROVED_AT IS NOT NULL` (승인 없이 지급 완료 불가, WC-268 A)'])
 
 # =========================================================== 25. 공정 일정
 table(t='PRODUCTION_SCHEDULE', ko='공정 일정', en='Production Schedule',
@@ -1083,7 +1087,7 @@ CODES = {
  'DEDUCTION_REASON_CD': vals(('DEFECT', '불량 차감', 'Defect', '업체 반품·차감 행'), ('DELAY_PENALTY', '납기 지연 배상', 'Delay Penalty', '납기 확인 행, 발주 감액 조건'), ('AGREED_REDUCTION', '합의 감액', 'Agreed Reduction', '발주 변경 행'), ('OTHER', '기타', 'Other', '')),
  'SUPPLIER_PAYMENT_TYPE_CD': vals(('PREPAYMENT', '선급', 'Prepayment', '발주 필수. `ATTR1` 전기 계정 `PREPAYMENT` 차변 / `BANK_DEPOSIT` 대변 (정산 WC-72 A)'), ('BALANCE', '잔금', 'Balance', '선적마다. `ATTR1` `ACCOUNTS_PAYABLE` 차변 / `BANK_DEPOSIT` 대변'),
                               ('MONTHLY', '월 정산', 'Monthly', '국내 월말 마감. `ATTR1` `ACCOUNTS_PAYABLE` 차변 / `BANK_DEPOSIT` 대변'), ('LATE_INTEREST', '지연 이자', 'Late Interest', '근거 지급 건 필수 (하도급법 13조 8항). `ATTR1` `INTEREST_EXPENSE` 차변 / `BANK_DEPOSIT` 대변')),
- 'SUPPLIER_PAYMENT_STATUS_CD': vals(('DRAFT', '작성', 'Draft', ''), ('SUPPLIER_CONFIRMED', '협력사 확인', 'Supplier Confirmed', ''), ('REQUESTED', '지급 요청', 'Requested', '재무'), ('PAID', '지급 완료', 'Paid', '계좌 대사로 확인'), ('CANCELED', '취소', 'Canceled', '')),
+ 'SUPPLIER_PAYMENT_STATUS_CD': vals(('DRAFT', '작성', 'Draft', ''), ('SUPPLIER_CONFIRMED', '협력사 확인', 'Supplier Confirmed', ''), ('REQUESTED', '지급 요청', 'Requested', '재무 담당'), ('APPROVED', '승인', 'Approved', '재무 승인자, 요청자와 다른 사람. 송금은 승인 뒤 (WC-268 A)'), ('PAID', '지급 완료', 'Paid', '계좌 대사로 확인'), ('CANCELED', '취소', 'Canceled', '')),
  'DUE_BASE_TYPE_CD': vals(('RECEIPT_DATE', '수령일', 'Receipt Date', '납품 수령 기록 중 가장 이른 수령일'), ('TAX_INVOICE_DATE', '약정 세금계산서 발행일', 'Agreed Tax Invoice Date', '하도급법 13조 1항 괄호')),
  'PAYMENT_MEANS_CD': vals(('BANK_TRANSFER', '국내 계좌 이체', 'Bank Transfer', ''), ('TELEGRAPHIC_TRANSFER', '해외 송금', 'Telegraphic Transfer', '')),
  'EVIDENCE_TYPE_CD': vals(('TAX_INVOICE', '전자 세금계산서', 'Electronic Tax Invoice', ''), ('INVOICE_EXEMPT', '계산서 (면세)', 'Invoice for Exempt Goods', ''), ('FOREIGN_INVOICE', '해외 인보이스', 'Foreign Invoice', '수입 부가세는 선적 행')),
@@ -1095,7 +1099,7 @@ CODES = {
  'SWATCH_STATUS_CD': vals(('STORED', '보관', 'Stored', ''), ('LENT', '대여 중', 'Lent', ''), ('DISPOSED', '폐기', 'Disposed', '')),
 }
 CODE_PHASE = {}
-LATE_VALS = []
+LATE_VALS = [('SUPPLIER_PAYMENT_STATUS', 'APPROVED')]  # 2026-12-13 WC-268 A (기존 번호를 지키려고 블록 끝 번호)
 REUSE = {}
 # 이름이 다른 컬럼이 같은 값 목록을 쓰면 같은 그룹 (sou/cmm.py)
 ALIAS = {'TRADE_CURRENCY_CD': 'CURRENCY_CD', 'DEFAULT_PRODUCTION_METHOD_CD': 'PRODUCTION_METHOD_CD'}

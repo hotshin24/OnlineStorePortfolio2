@@ -1,0 +1,370 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 생산·소싱 화면 (컬럼 대응)</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size: 9pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
+.wrap { display: flex; gap: 14px; align-items: flex-start; }
+.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
+.cols { display: flex; gap: 10px; padding: 10px; }
+.left { flex: 1.6; } .right { flex: 1; }
+.sec { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; margin-bottom: 8px; position: relative; }
+.sec h3 { margin: 0 0 5px; font-size: 9.5pt; }
+.n { display: inline-block; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: #d9480f; color: #fff; font-size: 7.5pt; text-align: center; font-weight: 700; padding: 0 2px; margin-right: 3px; vertical-align: middle; }
+.row { display: flex; justify-content: space-between; margin: 3px 0; }
+.item { display: flex; gap: 8px; border-top: 1px dashed #ddd; padding: 5px 0; }
+.item:first-of-type { border-top: 0; }
+.thumb { width: 40px; height: 48px; background: #e9ecef; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 7pt; color: #888; }
+.muted { color: #888; font-size: 8pt; } .strike { text-decoration: line-through; color: #999; }
+.tag { display: inline-block; border: 1px solid #1f4e79; color: #1f4e79; font-size: 7pt; padding: 0 3px; border-radius: 2px; margin-left: 3px; }
+.warn { color: #c92a2a; font-size: 8pt; }
+.in { border: 1px solid #ced4da; border-radius: 3px; padding: 2px 6px; color: #555; background: #fafafa; margin: 2px 0; font-size: 8.5pt; }
+.chk { margin: 2px 0; font-size: 8.5pt; }
+.btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
+.total { font-size: 12pt; font-weight: 700; color: #d9480f; }
+.map { width: 43%; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.9pt; }
+td.k { width: 18px; text-align: center; }
+.note { font-size: 7.8pt; color: #444; margin-top: 6px; }
+.pg { break-before: page; }
+td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
+.screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.screen { width: 60%; } .map { width: 40%; } .screen .left { flex: 2.5; min-width: 0; } .screen .right { flex: 1; min-width: 0; } .screen .right td { white-space: normal; } .screen td, .screen th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; padding: 1px 3px; } .screen table { font-size: 6.3pt; }
+.screen td .warn { font-size: inherit; } .nb { white-space: nowrap; }
+</style></head><body>
+<h1>관리자 생산·소싱 화면 ① 협력사·자재·목표 원가 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b2">2차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-13 · 공급·정산 묶음 생산·소싱 정의서(이름 후보, WC-201~WC-265, WC-268) 기준 · 관리자 화면 · 테이블은 모두 2차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 협력사 사이공가먼트(91), 한빛어패럴(92), 동성텍스(96), 생산 담당 12 최유나, 결재 9 박서준</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">생산·소싱 &gt; <b>협력사·자재</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">1</span>협력사 목록</h3>
+   <table><tr><th>협력사</th><th>역할</th><th>국가</th><th>통화</th><th>결제 조건</th><th>인도</th><th>리드타임</th><th>규모</th><th>등급</th><th>상태</th></tr>
+   <tr><td>사이공가먼트</td><td>봉제·완사입</td><td>VN</td><td>USD</td><td>선급 30% + 잔금</td><td>FOB</td><td>45일</td><td>해외</td><td>B</td><td>거래 중</td></tr>
+   <tr><td>한빛어패럴</td><td>봉제</td><td>KR</td><td>KRW</td><td>월말 + 30일</td><td>국내</td><td>21일</td><td>중소</td><td>A</td><td>거래 중</td></tr>
+   <tr><td>동성텍스</td><td>원단·부자재</td><td>KR</td><td>KRW</td><td>월말 + 30일</td><td>국내</td><td>-</td><td>중소</td><td>-</td><td>거래 중</td></tr></table>
+   <div class="muted">이름·사업자등록번호·계약은 외부 업체 행. 신규 발주 보류여도 진행 중 발주는 그대로 감</div>
+  </div>
+  <div class="sec"><h3><span class="n">2</span>자재 명세</h3>
+   <table><tr><th>스타일</th><th>자재</th><th>쓰는 곳</th><th>1장당</th><th>주는 쪽</th><th>기준 단가</th></tr>
+   <tr><td>울 블렌드 싱글 코트</td><td>울 70 폴리아미드 30 멜톤</td><td>몸판·소매 겉감</td><td>2.4 M</td><td>협력사 조달</td><td>21,000</td></tr>
+   <tr><td>울 블렌드 싱글 코트</td><td>코트 앞 지퍼 5호 60cm</td><td>앞 여밈</td><td>1 EA</td><td>협력사 조달</td><td>800</td></tr>
+   <tr><td>캐시미어 라운드 니트</td><td>캐시미어 100 12게이지</td><td>몸판 전체 (원사)</td><td>0.45 KG</td><td>본사 지급</td><td>180,000</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">3</span>사급 자재 수불 (캐시미어, 로트 L2609-21)</h3>
+   <table><tr><th>일자</th><th>사유</th><th>보관처</th><th>증감</th><th>남은 수량</th></tr>
+   <tr><td>09-28</td><td>자재 입고</td><td>본사 원단실</td><td>+20 KG</td><td>원단실 20</td></tr>
+   <tr><td>10-14</td><td>공장 지급 보냄</td><td>본사 원단실</td><td>−10 KG</td><td>원단실 10</td></tr>
+   <tr><td>10-15</td><td>공장 지급 받음</td><td>한빛어패럴</td><td>+10 KG</td><td>한빛 10</td></tr>
+   <tr><td>10-31</td><td>생산 사용 (PO2610-0002)</td><td>한빛어패럴</td><td>−9 KG</td><td>한빛 1</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">4</span>협력사 상세</h3>
+   <div>한빛어패럴 · 기업 규모 확인 04-01</div>
+   <div>직전 매출액 38억 원</div>
+   <div class="muted">담당자 연락처 ●●● [가림 해제]</div>
+   <div class="muted">열 때마다 접속 기록</div>
+   <div class="in">거래 상태 ▾ 거래 중</div>
+   <div class="in">평가 등급 ▾ A · 09-30</div>
+  </div>
+  <div class="sec"><h3><span class="n">5</span>자재 공급 단가</h3>
+   <div>캐시미어 KG 180,000원 · 09-01부터</div>
+   <div>지퍼 EA 800원 · 09-01부터</div>
+   <div class="muted">공급처마다 적용 시작 일자로 쌓음</div>
+  </div>
+  <div class="sec"><h3><span class="n">6</span>목표 원가 (코트 v1)</h3>
+   <table><tr><th>항목</th><th>금액</th></tr>
+   <tr><td>원단</td><td>52,000</td></tr>
+   <tr><td>부자재</td><td>6,000</td></tr>
+   <tr><td>공임</td><td>30,000</td></tr>
+   <tr><td>기타</td><td>10,000</td></tr>
+   <tr><td>합계</td><td>98,000 (27.3%)</td></tr></table>
+   <div class="muted">목표 판매가 359,000 · 07-10 승인</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>협력사 목록</td><td><code>SCM_SUPPLIER</code>(외부 업체 <code>SYS_EXTERNAL_VENDOR</code>와 1:1, <code>EXTERNAL_VENDOR_ID</code>), 역할 Y/N 4개(하나 이상 Y), <code>PRODUCTION_COUNTRY_CD</code>, <code>TRADE_CURRENCY_CD</code>, <code>PAYMENT_TERM_CD</code>·<code>PAYMENT_DAY_CNT</code>·<code>PREPAYMENT_RT</code>, <code>INCOTERMS_CD</code>, <code>AGREED_LEAD_DAY_CNT</code>, <code>COMPANY_SIZE_CD</code>, <code>EVALUATION_GRADE_CD</code>, <code>TRADE_STATUS_CD</code>(바뀌면 <code>SYS_STATUS_HIST</code>)</td><td><span class="nb">WC-202 A~</span><span class="nb">WC-204 A</span>, <span class="nb">WC-206 A</span></td></tr>
+<tr><td class="k">2</td><td>자재 명세</td><td><code>SCM_STYLE_BOM</code> <code>STYLE_ID</code>·<code>STYLE_COLOR_ID</code>, 원단이면 <code>FABRIC_ID</code>(상품 <code>PRD_FABRIC</code>)·부자재면 <code>MATERIAL_ID</code>(<code>SCM_MATERIAL</code>), <code>USAGE_PART_DESC</code>, <code>CONSUMPTION_QTY</code>, <code>SUPPLY_SIDE_CD</code>, <code>STANDARD_UNIT_PRICE_AMT</code></td><td><span class="nb">WC-209 A</span></td></tr>
+<tr><td class="k">3</td><td>사급 자재 수불</td><td><code>SCM_MATERIAL_LEDGER</code> <code>LEDGER_KEY_VAL</code>(UK), <code>MATERIAL_LEDGER_REASON_CD</code> 9개, <code>STORAGE_TYPE_CD</code>·<code>STORAGE_VENDOR_ID</code>, <code>CHANGE_QTY</code>, <code>LOT_NO</code>, <code>UNIT_COST_AMT</code>·<code>COST_AMT</code>, <code>PURCHASE_ORDER_ID</code>. 남은 수량은 <code>SCM_MATERIAL_STOCK</code> <code>STOCK_QTY</code>(원장 합계 캐시)</td><td><span class="nb">WC-211 A</span></td></tr>
+<tr><td class="k">4</td><td>협력사 상세</td><td><code>COMPANY_SIZE_CONFIRMED_DT</code>(12개월 넘으면 매일 검증이 알림), <code>PRIOR_YEAR_REVENUE_AMT</code>, <code>CONTACT_JSON_ENC</code>(암호문, 거래 종료 12개월 뒤 비움), 열면 <code>SYS_PII_ACCESS_LOG</code>(정보 주체 <code>SUPPLIER</code>), <code>EVALUATED_DT</code>, <code>ROW_VER</code></td><td><span class="nb">WC-205 A</span>, <span class="nb">WC-258 A</span>, 관리자 <span class="nb">AD-34 A</span>, 시스템 <span class="nb">SY-67 A</span></td></tr>
+<tr><td class="k">5</td><td>공급 단가</td><td><code>SCM_MATERIAL_PRICE</code> <code>SUPPLIER_VENDOR_ID</code>, <code>APPLY_START_DT</code>·<code>APPLY_END_DT</code>, <code>CURRENCY_CD</code>, <code>UNIT_PRICE_AMT</code>, <code>STOCK_UNIT_CD</code>, <code>MIN_ORDER_QTY</code>, <code>DEFAULT_SUPPLIER_YN</code>(품목마다 하나)</td><td><span class="nb">WC-210 A</span></td></tr>
+<tr><td class="k">6</td><td>목표 원가</td><td><code>SCM_STYLE_TARGET_COST</code> UK (<code>STYLE_ID</code>, <code>COST_VER_NO</code>), <code>FABRIC_COST_AMT</code>·<code>TRIM_COST_AMT</code>·<code>LABOR_COST_AMT</code>·<code>OTHER_COST_AMT</code>, <code>TARGET_COST_AMT</code>·<code>TARGET_COST_RT</code>, <code>TARGET_SALE_PRICE_AMT</code>, <code>APPROVED_AT</code>. 세트는 <code>SCM_SET_COST_ALLOCATION</code> <code>ALLOCATION_RT</code>(합계 100)</td><td><span class="nb">WC-212 A</span>, <span class="nb">WC-213 A</span></td></tr>
+</table>
+<div class="note">메뉴는 협력사 <code>SCM_SUPPLIER</code>. 생산 담당 <code>PRODUCTION</code>이 등록하고 재무 담당은 조회만 한다(관리자 AD-34 A). 담당 범위는 브랜드.</div></div>
+</div>
+
+<div class="pg"><h1>관리자 생산·소싱 화면 ② 생산 계획·발주·변경·서면 <span class="b2">2차</span></h1>
+<div class="meta">예: 니트 2차 12장을 리오더했는데 7장만 들어와 3장은 3차로 넘기고 2장은 취소 · 코트 크림 M 10장은 판매 부진으로 전량 취소하고 변경 서면 v2 발급</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">생산·소싱 &gt; <b>발주</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">7</span>생산 계획</h3>
+   <table><tr><th>스타일</th><th>차수</th><th>계획</th><th>목표 입고</th><th>리오더</th><th>근거</th><th>상태</th></tr>
+   <tr><td>캐시미어 라운드 니트</td><td>3</td><td>15</td><td>12-10</td><td>Y</td><td>2차 잔량 3장 이월 (기준 12)</td><td>발주 완료</td></tr>
+   <tr><td>캐시미어 라운드 니트</td><td>2</td><td>12</td><td>11-26</td><td>Y</td><td>리오더 기준 도달</td><td>종결</td></tr>
+   <tr><td>울 블렌드 싱글 코트</td><td>1</td><td>40</td><td>11-25</td><td>N</td><td>-</td><td>발주 완료</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">8</span>발주 목록</h3>
+   <table><tr><th>발주 번호</th><th>유형</th><th>협력사</th><th>방식</th><th>납기</th><th>금액</th><th>하도급</th><th>상태</th></tr>
+   <tr><td>PO2611-0002</td><td>생산</td><td>한빛어패럴</td><td>임가공</td><td>12-10</td><td>324,000원</td><td>Y</td><td>발주 확정</td></tr>
+   <tr><td>PO2611-0001</td><td>생산</td><td>한빛어패럴</td><td>임가공</td><td>11-26</td><td>216,000원</td><td>Y</td><td>입고 완료</td></tr>
+   <tr><td>PO2610-0002</td><td>생산</td><td>한빛어패럴</td><td>임가공</td><td>11-05</td><td>360,000원</td><td>Y</td><td>입고 완료</td></tr>
+   <tr><td>PO2610-0001</td><td>생산</td><td>사이공가먼트</td><td>완사입</td><td>11-25</td><td>2,480 USD</td><td>N</td><td>발주 확정</td></tr>
+   <tr><td>PO2609-0001</td><td>자재</td><td>동성텍스</td><td>-</td><td>09-28</td><td>3,600,000원</td><td>N</td><td>입고 완료</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">9</span>발주 라인 (PO2610-0001, 계획 환율 1,385.0)</h3>
+   <table><tr><th>라인</th><th>SKU</th><th>협력사 품번</th><th>발주</th><th>취소</th><th>입고</th><th>단가</th><th>원화 계획 단가</th></tr>
+   <tr><td>1</td><td>코트 블랙 L</td><td>SG-26W-118-BK-L</td><td>30</td><td>0</td><td>0</td><td>62 USD</td><td>85,870원</td></tr>
+   <tr><td>2</td><td>코트 크림 M</td><td>SG-26W-118-CM-M</td><td>10</td><td>10</td><td>0</td><td>62 USD</td><td>85,870원</td></tr></table>
+   <div class="muted">발주 수량 = 입고 예정 수량 합계 + 취소 수량</div>
+  </div>
+  <div class="sec"><h3><span class="n">10</span>발주 변경</h3>
+   <table><tr><th>발주</th><th>순번</th><th>사유</th><th>전 → 후</th><th>요청</th><th>협력사 합의</th><th>결재</th></tr>
+   <tr><td>PO2611-0002</td><td>1</td><td>수량 변경</td><td>라인 1 · 15 → 18</td><td>협력사</td><td>11-26 17:00</td><td>9 · 17:30</td></tr>
+   <tr><td>PO2610-0001</td><td>1</td><td>잔량 취소</td><td>라인 2 취소 0 → 10</td><td>본사</td><td>11-17 16:00</td><td>9 · 11-18 09:30</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">11</span>발주 결재</h3>
+   <div>작성 12 → 결재 9</div>
+   <div class="btn">발주 확정</div>
+   <div class="muted">작성자와 결재자는 다른 사람</div>
+   <div class="muted">확정하면 입고 예정이 만들어짐</div>
+   <span class="warn">제조국이 상품 고시에 없으면 확정할 수 없음</span>
+  </div>
+  <div class="sec"><h3><span class="n">12</span>하도급 서면 칸</h3>
+   <div class="in">납품 장소 · 검사 방법</div>
+   <div class="in">지급 방법·기일</div>
+   <div class="in">사급 원재료 인도</div>
+   <div class="in">감액 조건</div>
+   <div class="in">대금 연동 ▾</div>
+   <div class="muted">하도급 적용 발주는 모두 채워야 확정</div>
+  </div>
+  <div class="sec"><h3><span class="n">13</span>발주서 발급</h3>
+   <table><tr><th>버전</th><th>본사 서명</th><th>협력사 서명</th></tr>
+   <tr><td>v2 변경</td><td>11-18 10:05</td><td>11-18 14:00</td></tr>
+   <tr><td>v1 최초</td><td>10-12 11:10</td><td>10-12 15:00</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">14</span>시즌 예산</h3>
+   <div>매입 예산 18억 원</div>
+   <div>리오더 요청 마감 11-30</div>
+   <div class="muted">발주 예정 합계가 넘으면 경고</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">7</td><td>생산 계획</td><td><code>SCM_PRODUCTION_PLAN</code> UK (<code>STYLE_ID</code>, <code>PRODUCTION_ROUND_NO</code>), <code>PLANNED_QTY</code>, <code>TARGET_INBOUND_DT</code>, <code>REORDER_YN</code>, <code>PLAN_REASON_DESC</code>·<code>REORDER_BASIS_EXCEPTION_JSON</code>, <code>REORDER_DEADLINE_PASSED_YN</code>, <code>PRODUCTION_PLAN_STATUS_CD</code></td><td><span class="nb">WC-215 A</span>, <span class="nb">WC-221 A</span></td></tr>
+<tr><td class="k">8</td><td>발주</td><td><code>SCM_PURCHASE_ORDER</code> <code>PURCHASE_ORDER_NO</code>(UK), <code>PURCHASE_ORDER_TYPE_CD</code>(생산·자재·비판매 품목), <code>PRODUCTION_METHOD_CD</code>(임가공이면 <code>PROVIDED_MATERIAL_JSON</code> 필수), <code>DUE_DT</code>, <code>CURRENCY_CD</code>·<code>PLANNED_TOTAL_AMT</code>, <code>SUBCONTRACT_ACT_APPLIED_YN</code>(확정 때 사본), <code>PURCHASE_ORDER_STATUS_CD</code> 5개</td><td><span class="nb">WC-208 A</span>, <span class="nb">WC-214 A</span>, <span class="nb">WC-216 A</span>, <span class="nb">WC-217 A</span>, <span class="nb">WC-220 A</span>, <span class="nb">WC-258 A</span></td></tr>
+<tr><td class="k">9</td><td>발주 라인</td><td><code>SCM_PURCHASE_ORDER_LINE</code> <code>SUPPLIER_ITEM_NO</code>, <code>ORDER_QTY</code>·<code>CANCELED_QTY</code>·<code>RECEIVED_QTY</code>, <code>UNIT_PRICE_AMT</code>, <code>PLAN_UNIT_KRW_AMT</code>(발주 <code>PLAN_EXCHANGE_RATE_VAL</code>), 원가 구성 4칸. 입고 예정 <code>INV_INBOUND_PLAN</code>이 <code>PURCHASE_ORDER_LINE_ID</code>로 가리킴</td><td><span class="nb">WC-219 A</span>, <span class="nb">WC-223 A</span>, <span class="nb">WC-224 A</span>, <span class="nb">WC-232 A</span>, 재고 <span class="nb">IC-530 A</span></td></tr>
+<tr><td class="k">10</td><td>발주 변경</td><td><code>SCM_PURCHASE_ORDER_CHANGE</code> <code>CHANGE_SN</code>, <code>PURCHASE_ORDER_CHANGE_REASON_CD</code> 8개, <code>BEFORE_JSON</code>·<code>AFTER_JSON</code>, <code>REQUESTED_BY_SIDE_CD</code>, <code>SUPPLIER_AGREED_AT</code>, <code>APPROVED_AT</code>·<code>APPLIED_AT</code>. 같은 트랜잭션에서 발주·라인·입고 예정을 고침</td><td><span class="nb">WC-218 A</span>, <span class="nb">WC-226 A</span></td></tr>
+<tr><td class="k">11</td><td>발주 결재</td><td><code>WRITER_ADMIN_USER_ID</code>·<code>APPROVED_ADMIN_USER_ID</code>·<code>CONFIRMED_AT</code>, 거래 중인 협력사만, <code>MANUFACTURING_COUNTRY_CD</code>는 상품 고시 제조국 목록 안(409)</td><td><span class="nb">WC-206 A</span>, <span class="nb">WC-217 A</span>, <span class="nb">WC-235 A</span>, 상품 <span class="nb">PC-341 A</span></td></tr>
+<tr><td class="k">12</td><td>서면 칸</td><td><code>DELIVERY_WAREHOUSE_ID</code>·<code>MATERIAL_DELIVERY_VENDOR_ID</code>, <code>INSPECTION_METHOD_DESC</code>, <code>PAYMENT_METHOD_DESC</code>, <code>DEDUCTION_CONDITION_JSON</code>, <code>QUOTATION_FILE_JSON</code>, <code>PRICE_LINKAGE_CD</code>(연동·기재 예외 2개·미연동 합의 [확인 필요: 법무])</td><td><span class="nb">WC-259 A</span>, <span class="nb">WC-260 A</span></td></tr>
+<tr><td class="k">13</td><td>발주서</td><td><code>SCM_PURCHASE_ORDER_DOCUMENT</code> <code>DOCUMENT_VER_NO</code>, <code>DOCUMENT_KIND_CD</code>, <code>FILE_PATH_VAL</code>·<code>FILE_HASH</code>, <code>COMPANY_SIGNED_AT</code>·<code>SUPPLIER_SIGNED_AT</code></td><td><span class="nb">WC-222 A</span></td></tr>
+<tr><td class="k">14</td><td>시즌 예산</td><td><code>SCM_SEASON_PLAN</code> <code>PURCHASE_BUDGET_AMT</code>, <code>REORDER_REQUEST_DEADLINE_DT</code>. 발주 예정 합계는 조회</td><td><span class="nb">WC-250 A</span></td></tr>
+</table>
+<div class="note">메뉴는 발주·변경 <code>SCM_PURCHASE_ORDER</code>. 승인은 생산 결재자 <code>PRODUCTION_APPROVER</code>만 한다(관리자 AD-34 A).</div></div>
+</div>
+</div>
+
+<div class="pg"><h1>관리자 생산·소싱 화면 ③ 공정·납기·검품·수령·반품 <span class="b2">2차</span></h1>
+<div class="meta">예: 한빛어패럴 니트 1차 20장이 11-05 도착 → 바로 수령증명서 → 11-06 검사 1장 불합격 → 11-07 통지, 18,000원 차감 합의 · 사이공가먼트 코트는 봉제 라인 정비로 3일 늦어짐</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">생산·소싱 &gt; <b>납기·품질</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">15</span>공정 일정 (PO2610-0002)</h3>
+   <table><tr><th></th><th>원단 입고</th><th>재단</th><th>봉제 완료</th><th>완성</th><th>최종 검품</th><th>공장 출고</th></tr>
+   <tr><td>예정</td><td>10-15</td><td>10-20</td><td>10-30</td><td>11-02</td><td>11-03</td><td>11-04</td></tr>
+   <tr><td>실적</td><td>10-15</td><td>10-20</td><td><span class="warn">10-31</span></td><td>11-02</td><td>11-03</td><td>11-04</td></tr></table>
+   <div class="muted">PO2611-0002 봉제 완료: 예정 12-05, 실적 없음 → 지연 알림 대상</div>
+  </div>
+  <div class="sec"><h3><span class="n">16</span>납기 확인 (PO2610-0001 코트 블랙 L)</h3>
+   <table><tr><th>순번</th><th>확인</th><th>확답 납기</th><th>지연 사유</th><th>다음 확인</th></tr>
+   <tr><td>2</td><td>11-18 14:00</td><td>11-28</td><td>생산 지연 · 봉제 라인 정비로 3일 지연</td><td>11-24</td></tr>
+   <tr><td>1</td><td>10-13 09:00</td><td>11-25</td><td>-</td><td>11-10</td></tr></table>
+   <div class="muted">확답 납기가 바뀌면 입고 예정일도 함께 고침</div>
+  </div>
+  <div class="sec"><h3><span class="n">17</span>공장 검품</h3>
+   <table><tr><th>발주</th><th>종류</th><th>일시</th><th>검사자</th><th>AQL</th><th>검사</th><th>불량</th><th>판정</th></tr>
+   <tr><td>PO2610-0001</td><td>최종</td><td>11-18 09:00</td><td>외부 검사 업체</td><td>II / 2.5</td><td>8</td><td>0</td><td>합격</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">18</span>납품 수령·검사 통지 (하도급 적용)</h3>
+   <table><tr><th>입고</th><th>수령</th><th>수량</th><th>수령증명서</th><th>검사 결과</th><th>합격</th><th>불합격</th><th>통지</th></tr>
+   <tr><td>RC261105-0001</td><td>11-05 10:00</td><td>20</td><td>11-05 10:20</td><td>일부 불합격</td><td>19</td><td>1</td><td>11-07 10:00</td></tr></table>
+   <div class="muted">검사 결과는 수령일부터 10일 안에 서면으로 통지</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">19</span>업체 반품·차감</h3>
+   <div class="in">유형 ▾ 반품 없이 차감</div>
+   <div class="in">귀책 ▾ 협력사 · 불량 1장</div>
+   <div class="in">차감 18,000원</div>
+   <div class="in">협력사 합의 11-07 15:00</div>
+   <span class="warn">본사가 준 원재료 탓이면 하도급 발주는 저장할 수 없음</span>
+  </div>
+  <div class="sec"><h3><span class="n">20</span>컬러 로트 판정</h3>
+   <div>캐시미어 네이비 L2609-21</div>
+   <div>ΔE00 0.62 ≤ 허용 1.0 · 합격</div>
+   <div class="muted">봉제 전 원단 입고 때 잼</div>
+  </div>
+  <div class="sec"><h3><span class="n">21</span>기준 견본</h3>
+   <table><tr><th>견본</th><th>상태</th><th>반납</th></tr>
+   <tr><td>S-NV-01</td><td>보관</td><td>-</td></tr>
+   <tr><td>S-NV-02</td><td>대여 · 한빛어패럴</td><td>12-20</td></tr></table>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">15</td><td>공정 일정</td><td><code>SCM_PRODUCTION_SCHEDULE</code> UK (<code>PURCHASE_ORDER_ID</code>, <code>PRODUCTION_STEP_CD</code>), <code>PLANNED_DT</code>·<code>ACTUAL_DT</code>, <code>MEMO_CN</code>. 발주 확정 때 생산 방식별 기본 단계를 만듦. 늦으면 담당에게 <code>SCM_DELAY_ALERT</code>(협력사에는 보내지 않음)</td><td><span class="nb">WC-246 A</span>, <span class="nb">WC-247 A</span>, <span class="nb">WC-256 A</span></td></tr>
+<tr><td class="k">16</td><td>납기 확인</td><td><code>SCM_DELIVERY_CONFIRMATION</code> UK (<code>INBOUND_PLAN_ID</code>, <code>CONFIRMATION_SN</code>), <code>CONFIRMED_DUE_DT</code>, <code>DELAY_REASON_CD</code>·<code>DELAY_REASON_DESC</code>, <code>NEXT_CHECK_DT</code></td><td><span class="nb">WC-225 A</span></td></tr>
+<tr><td class="k">17</td><td>공장 검품</td><td><code>SCM_FACTORY_INSPECTION</code> <code>FACTORY_INSPECTION_KIND_CD</code>(중간·최종), <code>INSPECTOR_TYPE_CD</code>와 <code>INSPECTOR_ADMIN_USER_ID</code> 또는 <code>INSPECTION_AGENCY_VENDOR_ID</code>, <code>AQL_LEVEL_VAL</code>, <code>SAMPLE_QTY</code>·<code>DEFECT_QTY</code>, <code>FACTORY_INSPECTION_JUDGMENT_CD</code>, <code>PHOTO_JSON</code>. 창고 입고 검수와 따로</td><td><span class="nb">WC-227 A</span></td></tr>
+<tr><td class="k">18</td><td>수령·검사 통지</td><td><code>SCM_DELIVERY_RECEIPT</code> <code>RECEIPT_ID</code>(창고 입고 작업 FK), <code>RECEIVED_AT</code>·<code>RECEIVED_QTY</code>, <code>RECEIPT_CERT_ISSUED_AT</code>·<code>RECEIPT_CERT_FILE_PATH_VAL</code>, <code>INSPECTION_RESULT_CD</code>, <code>INSPECTION_PASSED_QTY</code>·<code>INSPECTION_FAILED_QTY</code>, <code>INSPECTION_NOTIFIED_AT</code>(정책값 <code>INSPECTION_NOTICE_DUE_DAYS</code> 10일)</td><td><span class="nb">WC-261 A</span>, 창고 <span class="nb">WC-145 A</span></td></tr>
+<tr><td class="k">19</td><td>업체 반품·차감</td><td><code>SCM_VENDOR_RETURN</code> <code>VENDOR_RETURN_TYPE_CD</code> 4개, <code>FAULT_CD</code>(하도급 적용이면 본사 귀책 2개 금지 CHECK), <code>RETURN_QTY</code>, <code>DEDUCTION_AMT</code>, <code>SUPPLIER_AGREED_AT</code>, 대체 납품이면 <code>REPLACEMENT_INBOUND_PLAN_ID</code>. 실물 반출은 창고 처분 작업</td><td><span class="nb">WC-228 A</span>, <span class="nb">WC-262 A</span>, 창고 <span class="nb">WC-182 A</span></td></tr>
+<tr><td class="k">20</td><td>컬러 로트 판정</td><td><code>SCM_COLOR_LOT_INSPECTION</code> UK (<code>FABRIC_ID</code>, <code>COLOR_ID</code>, <code>LOT_NO</code>), 측정·기준 Lab 6칸, <code>STANDARD_REVISION_NO</code>, <code>DELTA_E00_VAL</code>·<code>TOLERANCE_DELTA_E_VAL</code>, <code>LOT_JUDGMENT_CD</code></td><td><span class="nb">WC-248 A</span>, 상품 <span class="nb">PC-259 A</span></td></tr>
+<tr><td class="k">21</td><td>기준 견본</td><td><code>SCM_COLOR_SWATCH</code> <code>SWATCH_NO</code>, <code>SWATCH_STATUS_CD</code>, <code>STORAGE_LOCATION_DESC</code>, <code>LENT_VENDOR_ID</code>·<code>LENT_AT</code>·<code>RETURN_DUE_DT</code>(지나면 알림)</td><td><span class="nb">WC-249 A</span></td></tr>
+</table>
+<div class="note">메뉴는 납기·검품·견본·로트 <code>SCM_PRODUCTION_QUALITY</code>(관리자 AD-34 A). 한빛어패럴 니트 차감은 화면 ⑤의 매입 원장에서 지급액을 줄인다.</div></div>
+</div>
+</div>
+
+<div class="pg"><h1>관리자 생산·소싱 화면 ④ 선적·통관·입고 원가 <span class="b2">2차</span></h1>
+<div class="meta">예: 코트 블랙 L 30벌이 11-20 호찌민을 떠나 11-27 부산 도착, 같은 날 수입신고(과세환율 1,388.0) · 국내 니트 1차는 공임 + 캐시미어 사용분 + 운송비로 장당 101,000원 확정</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">생산·소싱 &gt; <b>선적·원가</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">22</span>선적</h3>
+   <table><tr><th>B/L</th><th>운송</th><th>출항</th><th>도착</th><th>박스</th><th>상품</th><th>수량</th></tr>
+   <tr><td>HCMBSN26112001</td><td>해상</td><td>11-20 Cat Lai</td><td>11-27 08:30 부산 신항</td><td>3</td><td>코트 블랙 L</td><td>30</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">23</span>수입신고</h3>
+   <table><tr><th>신고번호</th><th>신고</th><th>수리</th><th>과세환율</th><th>과세가격</th><th>관세 13%</th><th>수입 부가세</th></tr>
+   <tr><td>12345-26-1127001</td><td>11-27</td><td>11-27</td><td>1,388.0</td><td>2,998,080</td><td>389,750</td><td>338,783</td></tr></table>
+   <div class="muted">과세가격 = 상품 대가 2,581,680 + 운임 416,400. 해외 공장에 무상으로 보낸 자재가 있으면 더함</div>
+  </div>
+  <div class="sec"><h3><span class="n">24</span>부대비 청구</h3>
+   <table><tr><th>대상</th><th>비용</th><th>청구 업체</th><th>청구액</th><th>원화</th><th>청구일</th><th>배분</th></tr>
+   <tr><td>HCMBSN26112001</td><td>해상 운임</td><td>포워더</td><td>300 USD</td><td>416,400</td><td>11-21</td><td><span class="warn">대기</span></td></tr>
+   <tr><td>HCMBSN26112001</td><td>관세</td><td>관세사</td><td>389,750원</td><td>389,750</td><td>11-27</td><td><span class="warn">대기</span></td></tr>
+   <tr><td>PO2610-0002</td><td>국내 운송</td><td>한빛어패럴</td><td>40,000원</td><td>40,000</td><td>11-05</td><td>11-08</td></tr></table>
+  </div>
+  <div class="sec"><h3><span class="n">25</span>입고 원가</h3>
+   <table><tr><th>대상</th><th>수량</th><th>상품 대가</th><th>사급 자재</th><th>부대비</th><th>합계</th><th>확정 단가</th><th>상태</th></tr>
+   <tr><td>니트 네이비 M 1차</td><td>20</td><td>360,000</td><td>1,620,000</td><td>40,000</td><td>2,020,000</td><td>101,000</td><td>확정</td></tr>
+   <tr><td>캐시미어 원단</td><td>20 KG</td><td>3,600,000</td><td>0</td><td>0</td><td>3,600,000</td><td>180,000</td><td>확정</td></tr></table>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">26</span>환율</h3>
+   <table><tr><th>통화</th><th>종류</th><th>적용</th><th>환율</th></tr>
+   <tr><td>USD</td><td>매매기준율</td><td>11-20</td><td>1,392.5</td></tr>
+   <tr><td>USD</td><td>과세환율</td><td>11-22부터</td><td>1,388.0</td></tr>
+   <tr><td>USD</td><td>매매기준율</td><td>10-12</td><td>1,385.0</td></tr></table>
+   <div class="muted">배치 수집, 손으로 넣을 수도 있음</div>
+  </div>
+  <div class="sec"><h3><span class="n">27</span>원가 확정</h3>
+   <div class="btn">원가 확정</div>
+   <div class="muted">정산 월 마감 때까지 청구가 없으면 표준 비율로 임시 확정</div>
+  </div>
+  <div class="sec"><h3><span class="n">28</span>늦은 청구</h3>
+   <div class="muted">확정 뒤 온 청구는 늦은 청구로 표시하고 차이는 정산 손실·조정 원장으로</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">22</td><td>선적</td><td><code>SCM_SHIPMENT</code> <code>BL_NO</code>(UK), <code>TRANSPORT_MODE_CD</code>, <code>FORWARDER_VENDOR_ID</code>, <code>LOADING_PORT_NM</code>·<code>DISCHARGE_PORT_NM</code>, <code>DEPARTED_AT</code>·<code>ETA_AT</code>·<code>ARRIVED_AT</code>, <code>BOX_CNT</code>. 실린 상품 <code>SCM_SHIPMENT_ITEM</code> UK (<code>SHIPMENT_ID</code>, <code>INBOUND_PLAN_ID</code>), <code>SHIPPED_QTY</code>. 도착 예정이 바뀌면 입고 예정일을 고침</td><td><span class="nb">WC-233 A</span></td></tr>
+<tr><td class="k">23</td><td>수입신고</td><td>같은 행 <code>IMPORT_DECLARATION_NO</code>(UK), <code>DECLARED_DT</code>·<code>CLEARED_DT</code>, <code>CUSTOMS_EXCHANGE_RATE_VAL</code>, <code>CUSTOMS_VALUE_KRW_AMT</code>, <code>CUSTOMS_DUTY_AMT</code>, <code>IMPORT_VAT_AMT</code>, <code>IMPORT_TAX_INVOICE_NO</code>, <code>CUSTOMS_BROKER_VENDOR_ID</code>, <code>HS_CODE_JSON</code>, <code>CUSTOMS_VALUE_COMPOSITION_JSON</code>(합계 = 과세가격, 앱 검사)</td><td><span class="nb">WC-234 A</span>, <span class="nb">WC-265 A</span></td></tr>
+<tr><td class="k">24</td><td>부대비 청구</td><td><code>SCM_LANDED_COST_CHARGE</code> <code>LANDED_COST_TYPE_CD</code> 8개, <code>SHIPMENT_ID</code> 또는 <code>PURCHASE_ORDER_ID</code>, <code>CHARGE_FOREIGN_AMT</code>·<code>EXCHANGE_RATE_VAL</code>·<code>CHARGE_KRW_AMT</code>, <code>EVIDENCE_NO</code>·<code>BILLED_DT</code>, <code>ALLOCATED_AT</code>. 관세·보험은 과세가격 비율, 나머지는 수량 비율로 나눔</td><td><span class="nb">WC-237 A</span></td></tr>
+<tr><td class="k">25</td><td>입고 원가</td><td><code>SCM_RECEIPT_COST</code> <code>INBOUND_PLAN_ID</code> 또는 <code>MATERIAL_LEDGER_ID</code>, <code>GOODS_FOREIGN_AMT</code>·<code>GOODS_EXCHANGE_RATE_VAL</code>·<code>GOODS_KRW_AMT</code>, <code>PROVIDED_MATERIAL_COST_AMT</code>, <code>LANDED_COST_JSON</code>·<code>LANDED_COST_AMT</code>, <code>TOTAL_COST_AMT</code>, <code>CONFIRMED_UNIT_COST_AMT</code>, <code>COST_STATUS_CD</code>. 정산 품목 월 원가가 이 단가를 읽음</td><td><span class="nb">WC-236 A</span>, <span class="nb">WC-239 A</span>, 정산 <span class="nb">WC-67 A</span></td></tr>
+<tr><td class="k">26</td><td>환율</td><td><code>SCM_EXCHANGE_RATE</code> UK (<code>CURRENCY_CD</code>, <code>EXCHANGE_RATE_TYPE_CD</code>, <code>APPLY_START_DT</code>), <code>EXCHANGE_RATE_VAL</code>, <code>RATE_UNIT_QTY</code>(동·엔은 100), <code>RATE_SOURCE_CD</code>, <code>RATE_INPUT_METHOD_CD</code></td><td><span class="nb">WC-230 A</span>, <span class="nb">WC-231 A</span></td></tr>
+<tr><td class="k">27</td><td>원가 확정</td><td><code>COST_STATUS_CD</code> 임시 → 확정, <code>CONFIRMED_AT</code>. 표준 비율은 정책값 <code>STANDARD_FREIGHT_COST_RT</code>·<code>STANDARD_CUSTOMS_DUTY_RT</code>(값 [미정])</td><td><span class="nb">WC-238 A</span></td></tr>
+<tr><td class="k">28</td><td>늦은 청구</td><td><code>LATE_CHARGE_YN</code>, <code>SETTLEMENT_ADJUSTMENT_KEY_VAL</code>(정산 손실·조정 원장 키)</td><td><span class="nb">WC-238 A</span>, 정산 <span class="nb">WC-68 A</span></td></tr>
+</table>
+<div class="note">메뉴는 선적·원가 <code>SCM_IMPORT_COST</code>(생산 담당 등록, 재무 담당 조회, 관리자 AD-34 A). 상품 대가 환율은 선적일 매매기준율이다 [확인 필요: 회계].</div></div>
+</div>
+</div>
+
+<div class="pg"><h1>관리자 생산·소싱 화면 ⑤ 매입·지급 <span class="b2">2차</span></h1>
+<div class="meta">예: 한빛어패럴 11월 = 공임 360,000 − 불량 차감 18,000 = 342,000원, 11-30 지급 · 사이공가먼트 잔금 = 1,860 − 선급 558 = 1,302 USD, 협력사 확인까지 끝남</div>
+<div class="wrap">
+<div class="screen">
+ <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">생산·소싱 &gt; <b>매입·지급</b></span></div>
+ <div class="cols">
+ <div class="left">
+  <div class="sec"><h3><span class="n">29</span>매입 확정 원장</h3>
+   <table><tr><th>일자</th><th>협력사</th><th>사건</th><th>근거</th><th>외화</th><th>원화</th><th>지급 건</th></tr>
+   <tr><td>11-20</td><td>사이공가먼트</td><td>선급 상계</td><td>SP2610-0001</td><td>−558 USD</td><td>−777,015</td><td>SP2611-0002</td></tr>
+   <tr><td>11-20</td><td>사이공가먼트</td><td>확정 · 출항</td><td>HCMBSN26112001</td><td>1,860 USD</td><td>2,590,050</td><td>SP2611-0002</td></tr>
+   <tr><td>11-08</td><td>한빛어패럴</td><td>차감 · 불량</td><td>업체 반품 1</td><td>-</td><td>−18,000</td><td>SP2611-0001</td></tr>
+   <tr><td>11-05</td><td>한빛어패럴</td><td>확정 · 입고</td><td>니트 M 20장</td><td>-</td><td>360,000</td><td>SP2611-0001</td></tr>
+   <tr><td>09-28</td><td>동성텍스</td><td>확정 · 자재</td><td>캐시미어 20 KG</td><td>-</td><td>3,600,000</td><td>SP2610-0002</td></tr></table>
+   <div class="muted">FOB·CIF는 출항, 국내·DDP는 입고 때 확정. 고치지 않고 정정 행. 외화는 출항일 매매기준율 1,392.5</div>
+  </div>
+  <div class="sec"><h3><span class="n">30</span>지급 건</h3>
+   <table><tr><th>지급 번호</th><th>협력사</th><th>유형</th><th>금액</th><th>법정 기한</th><th>약정일</th><th>지급</th><th>상태</th></tr>
+   <tr><td>SP2611-0002</td><td>사이공가먼트</td><td>잔금</td><td>1,302 USD</td><td>-</td><td>12-20</td><td>-</td><td>협력사 확인</td></tr>
+   <tr><td>SP2611-0001</td><td>한빛어패럴</td><td>월 정산</td><td>342,000원</td><td>2027-01-04</td><td>11-30</td><td>11-30</td><td>지급 완료</td></tr>
+   <tr><td>SP2610-0002</td><td>동성텍스</td><td>월 정산</td><td>3,600,000원</td><td>-</td><td>10-30</td><td>10-30</td><td>지급 완료</td></tr>
+   <tr><td>SP2610-0001</td><td>사이공가먼트</td><td>선급</td><td>558 USD</td><td>-</td><td>10-15</td><td>10-15</td><td>지급 완료</td></tr></table>
+   <div class="muted">작성 → 협력사 확인 → 지급 요청 → 승인 → 지급 완료</div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="sec"><h3><span class="n">31</span>지급 요청·승인</h3>
+   <div>SP2611-0002 잔금 1,302 USD · 해외 송금</div>
+   <div class="in">해외 인보이스 SG-CI-26-118</div>
+   <div class="btn">지급 요청</div>
+   <div class="muted">요청 재무 담당 → 승인 재무 승인자(다른 사람). 승인 전에는 송금하지 않음</div>
+   <div class="muted">송금 메모에 지급 번호를 넣음</div>
+  </div>
+  <div class="sec"><h3><span class="n">32</span>법정 기한</h3>
+   <div>한빛어패럴 11월분</div>
+   <div>수령일 11-05 + 60일 = 01-04</div>
+   <div class="muted">5일 전까지 요청·승인이 안 끝나면 알림</div>
+  </div>
+  <div class="sec"><h3><span class="n">33</span>차감 서면</h3>
+   <div>불량 차감 18,000원</div>
+   <div>합의 11-07 · 서면 11-08</div>
+   <div class="muted">감액 서면은 그 지급보다 먼저 발급</div>
+  </div>
+  <div class="sec"><h3><span class="n">34</span>지연 이자</h3>
+   <div class="muted">법정 기한을 넘기면 원래 지급 건을 가리키는 지연 이자 지급 건을 만듦</div>
+  </div>
+ </div>
+ </div>
+</div>
+<div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">29</td><td>매입 확정 원장</td><td><code>SCM_PURCHASE_LEDGER</code> <code>LEDGER_KEY_VAL</code>(UK), <code>PURCHASE_LEDGER_EVENT_CD</code> 4개, <code>SUPPLIER_VENDOR_ID</code>, <code>PURCHASE_ORDER_LINE_ID</code>, 대상 <code>INBOUND_PLAN_ID</code>·<code>SHIPMENT_ITEM_ID</code>·<code>MATERIAL_LEDGER_ID</code> 중 하나, <code>FOREIGN_AMT</code>·<code>EXCHANGE_RATE_VAL</code>·<code>KRW_AMT</code>, 상계면 <code>PREPAYMENT_SUPPLIER_PAYMENT_ID</code>, 지급 건 <code>SUPPLIER_PAYMENT_ID</code>, 정정이면 <code>ORIGINAL_PURCHASE_LEDGER_ID</code></td><td><span class="nb">WC-240 A~</span><span class="nb">WC-242 A</span></td></tr>
+<tr><td class="k">30</td><td>지급 건</td><td><code>SCM_SUPPLIER_PAYMENT</code> <code>SUPPLIER_PAYMENT_NO</code>(UK), <code>SUPPLIER_PAYMENT_TYPE_CD</code> 4개, <code>CURRENCY_CD</code>·<code>PAYMENT_FOREIGN_AMT</code>·<code>PAYMENT_KRW_AMT</code>, <code>LEGAL_DUE_DT</code>·<code>AGREED_PAYMENT_DT</code>(하도급이면 법정 기한보다 늦을 수 없음), <code>PAID_AT</code>, <code>SUPPLIER_PAYMENT_STATUS_CD</code> 6개</td><td><span class="nb">WC-241 A</span>, <span class="nb">WC-263 A</span>, <span class="nb">WC-268 A</span></td></tr>
+<tr><td class="k">31</td><td>지급 요청·승인</td><td><code>REQUESTED_ADMIN_USER_ID</code>·<code>REQUESTED_AT</code>, <code>APPROVED_ADMIN_USER_ID</code>·<code>APPROVED_AT</code>(요청자와 다른 사람, 승인 없이 지급 완료 불가 CHECK), <code>PAYMENT_MEANS_CD</code>, <code>TRANSFER_REFERENCE_NO</code>(= 지급 번호), 증빙 <code>EVIDENCE_TYPE_CD</code>·<code>EVIDENCE_NO</code>·<code>EVIDENCE_ISSUED_DT</code>·<code>SUPPLY_AMT</code>·<code>VAT_AMT</code>. 송금은 기업 뱅킹에서 하고, 완료는 정산 계좌 대사가 맞춘 뒤 <code>PAID_AT</code>·<code>PAID_ADMIN_USER_ID</code>.</td><td><span class="nb">WC-244 A</span>, <span class="nb">WC-245 A</span>, <span class="nb">WC-268 A</span>, 정산 <span class="nb">WC-70 A</span>, 관리자 <span class="nb">AD-34 A</span></td></tr>
+<tr><td class="k">32</td><td>법정 기한</td><td><code>DUE_BASE_TYPE_CD</code>(수령일·약정 세금계산서 발행일), <code>DUE_BASE_DT</code> + 정책값 <code>SUBCONTRACT_PAYMENT_DUE_DAYS</code>(60일), 알림 <code>SCM_PAYMENT_DUE_ALERT</code>(<code>PAYMENT_DUE_ALERT_DAYS</code> 5일 전)</td><td><span class="nb">WC-244 A</span>, <span class="nb">WC-263 A</span></td></tr>
+<tr><td class="k">33</td><td>차감 서면</td><td><code>DEDUCTION_REASON_CD</code>, 근거 <code>VENDOR_RETURN_ID</code>·<code>DELIVERY_CONFIRMATION_ID</code>·<code>PURCHASE_ORDER_CHANGE_ID</code> 중 하나, <code>DEDUCTION_CONDITION_KEY_VAL</code>(발주 서면의 감액 조건), <code>SUPPLIER_AGREED_AT</code>, <code>DEDUCTION_NOTICE_ISSUED_AT</code>·<code>DEDUCTION_NOTICE_FILE_PATH_VAL</code></td><td><span class="nb">WC-243 A</span>, <span class="nb">WC-262 A</span></td></tr>
+<tr><td class="k">34</td><td>지연 이자</td><td>유형 <code>LATE_INTEREST</code>, <code>BASE_SUPPLIER_PAYMENT_ID</code>, <code>LATE_DAY_CNT</code>, <code>LATE_INTEREST_RT</code>(정책값 <code>SUBCONTRACT_LATE_INTEREST_RT</code>, 값 [미정])</td><td><span class="nb">WC-263 A</span></td></tr>
+</table>
+<div class="note">메뉴는 매입·지급 <code>SCM_SUPPLIER_PAYMENT</code>. 생산 담당은 조회만, 재무 담당이 지급 요청, 재무 승인자가 승인한다(WC-268 A, 관리자 AD-34 A). 확정 환율과 송금 환율의 차이는 정산 손실·조정 원장의 환차손익으로 간다(정산 WC-69 A).</div></div>
+</div>
+</div>
+</body></html>
