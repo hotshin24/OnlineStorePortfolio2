@@ -167,8 +167,20 @@ _G12 = [
 for _no, _tg, _rf in _G12:
     C.append(_q.entry(_no, _tg, _rf)); GROUP_OF[_no] = 12; TARGET[_no] = _tg; REF[_no] = _rf
 _first[12] = '재고 IC-530'  # 경위·질문 목록은 재고 IC-530 경위
+# 그룹 13: 2026-12-13 정산 넘김 정리 WC-269~WC-272 (창고 일괄 매각 WC-200 A, 프로모션 PM-28 A). 원문은 handoff/orig_2026-12-13-stl.md (handoff/q1213stl.py, bellashoes24 계정). 번호는 공급·정산 묶음의 다음 번호라 WC-73~이 아님
+_sp = _iu.spec_from_file_location('q1213stl', os.path.join(HERE, '..', 'handoff', 'q1213stl.py')); _q = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q)
+GNAME[13] = '정산 넘김 정리'; DAY[13] = '2026-12-13'
+_G13 = [
+ ('WC-269', '공통코드 `SETTLEMENT_ACCOUNT` 값', '전기 계정 새 값 처분 매출 `BULK_SALE_SALES`(대변, [확인 필요: 회계]), 장부가는 매출원가. 상품 매출과 나눠 일반 판매 통계·순매출에 넣지 않음. 정책명세 비용 장 새 조 "창고 일괄 매각" 첫 항, `CONFIRM` 회계 확인. 창고 처분 작업 설명·`CONFIRM` "일괄 매각의 매출 계정" 닫음, 창고 정책명세 넘김(정산) 줄 [반영].'),
+ ('WC-270', q('ADJUSTMENT_LEDGER') + ' `ADJUSTMENT_TYPE_CD`, 새 칸 `BOOK_VALUE_AMT`', '조정 유형 새 값 `BULK_SALE`(처분 작업 1건 = 1행, 키 `BULK_SALE:{처분 작업 ID}`, 금액 = −공급가액, 원천 `SCM_DISPOSAL_WORK`, 인도일의 달), 새 칸 장부가 금액(컬럼 +1, 일괄 매각이면 필수 CHECK), 승인 없음 CHECK를 환차손익·일괄 매각으로 넓힘. 정책명세 창고 일괄 매각 조 둘째 항.'),
+ ('WC-271', q('MONTHLY_VAT'), '칸·값 변경 없음. 일반 매출 `SALES` 줄의 과세·세금계산서 행에 세금계산서 발급 일자의 달로 더함. 정책명세 부가세 신고 집계 조 새 항([확인 필요: 세무]).'),
+ ('WC-272', '공통코드 `MERCHANT_FUNDED_EXTERNAL_PROMOTION` 소유 (결제)', '닫기 확인. 결제 소유 그대로(정산은 외부 자료 행 대사 키에 값을 담아 비교만 함, WC-37 B). 프로모션 정책명세 넘김(정산) 줄 [반영], 정산 정책명세 넘김(프로모션) 줄.'),
+]
+for _no, _tg, _rf in _G13:
+    C.append(_q.entry(_no, _tg, _rf)); GROUP_OF[_no] = 13; TARGET[_no] = _tg; REF[_no] = _rf
+_first[13] = 'WC-269'
 C.sort(key=lambda c: int(c[0][3:]))
-assert [c[0] for c in C] == [f'WC-{i}' for i in range(14, 14 + len(C))], [c[0] for c in C]
+assert [c[0] for c in C] == [f'WC-{i}' for i in list(range(14, 73)) + list(range(269, 269 + len(C) - 59))], [c[0] for c in C]  # WC-269~는 2026-12-13 정산 넘김 정리
 assert set(TARGET) == set(REF) == {c[0] for c in C}
 CHANGED = {}
 
@@ -226,8 +238,8 @@ def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
 if __name__ == '__main__':
     nb = sum(1 for c in C if c[7] != c[5])
     b = ['<h1>정산 (공급·정산) 컬럼 검토 결정 (WC-14~%s)</h1>' % C[-1][0],
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-11~12 · {len(C)}개 결정 · 추천과 다른 선택 {nb}개</div>',
-         '<div class="box">공급·정산 묶음의 정산 부 테이블 19개(모두 2차)의 결정이다. 패턴 검토(축 8개, 세부 39개) 뒤 7개 그룹으로 물은 질문 39개(WC-14~WC-52), 법령 대조로 더한 질문 6개(WC-53~WC-58), 다른 도메인 넘김을 받으며 더한 질문 5개(WC-59~WC-63), 배송 사고 넘김을 받으며 더한 질문 3개(WC-64~WC-66), 생산·소싱 넘김을 받으며 더한 질문 6개(WC-67~WC-72)다. '
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-11~13 · {len(C)}개 결정 · 추천과 다른 선택 {nb}개</div>',
+         '<div class="box">공급·정산 묶음의 정산 부 테이블 19개(모두 2차)의 결정이다. 패턴 검토(축 8개, 세부 39개) 뒤 7개 그룹으로 물은 질문 39개(WC-14~WC-52), 법령 대조로 더한 질문 6개(WC-53~WC-58), 다른 도메인 넘김을 받으며 더한 질문 5개(WC-59~WC-63), 배송 사고 넘김을 받으며 더한 질문 3개(WC-64~WC-66), 생산·소싱 넘김을 받으며 더한 질문 6개(WC-67~WC-72), 2026-12-13 정산 넘김 정리로 더한 질문 4개(WC-269~WC-272, 공급·정산 묶음 다음 번호)다. '
          '패턴 검토 원문과 전체 질문 목록은 WC-14 경위에, 반영 범위와 해석 5개는 WC-53 경위에 있다. 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다. 반영 칸의 "반영 해석"은 질문에 없어 반영할 때 정리한 것이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:

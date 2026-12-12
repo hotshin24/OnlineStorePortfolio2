@@ -11,7 +11,7 @@ _s = _u.spec_from_file_location('stl_col_review', os.path.join(HERE, '..', 'stl'
 R = _u.module_from_spec(_s)
 _s.loader.exec_module(R)
 S.META0 = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS'
-LEGAL = {f'WC-{n}' for n in range(52, 67)}  # 이체 실행 주체(WC-52), 법령 대조 질문(WC-53~WC-58), 넘김 받기(WC-59~WC-66)는 패턴 검토 세부에 없어 세부 대조에서 뺀다
+LEGAL = {f'WC-{n}' for n in list(range(52, 73)) + list(range(269, 273))}  # 생산·소싱 넘김(WC-67~WC-72)과 2026-12-13 정산 넘김 정리(WC-269~WC-272)도 같음. 이체 실행 주체(WC-52), 법령 대조 질문(WC-53~WC-58), 넘김 받기(WC-59~WC-66)는 패턴 검토 세부에 없어 세부 대조에서 뺀다
 DEC = {c[0]: c for c in R.C if c[0] not in LEGAL}
 PAT = R.ORIG[0]
 

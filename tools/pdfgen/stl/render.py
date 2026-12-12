@@ -70,7 +70,7 @@ DEL = [
 def full_cols(t):
     return [(x, 'b') for x in t['cols']] + ([(x, 'p') for x in PII] if t['pii'] else []) + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
 CMN = '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논리 삭제)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 · 정산 컬럼 검토 WC-14~WC-%d, 선행결정 4·5·7·8, 결제 1-6 A·5-4 A·7-4 A·12-4 A, 재고 8-2 C·IC-29 D·IC-265 A, 배송 DC-42 A·DC-81 B, 주문 OC-34 B, 통계 ST-19 A 기준' % (13 + NAC))
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 · 정산 컬럼 검토 WC-14~WC-72·WC-269~WC-%d, 선행결정 4·5·7·8, 결제 1-6 A·5-4 A·7-4 A·12-4 A, 재고 8-2 C·IC-29 D·IC-265 A, 배송 DC-42 A·DC-81 B, 주문 OC-34 B, 통계 ST-19 A 기준' % (268 + NAC - 59))  # WC-269~는 2026-12-13 정산 넘김 정리 (공급·정산 묶음 다음 번호)
 # ---------------- 1. 테이블 이름 (후보)
 SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
          '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')

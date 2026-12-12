@@ -341,12 +341,12 @@ table(t='SCM_DISPOSAL_WORK', ko='처분 작업 (폐기·업체 반품·매각·�
   status('DISPOSAL_STATUS_CD', '처분 상태 코드', 'Disposal Status Code', '공통 4개에 승인 대기와 반려를 더한다 (WC-140 B, 반영 해석). 바꾼 기록은 공통 상태 이력.'), txt('DISPOSAL_REASON_CN', '처분 사유', 'Disposal Reason', 334, '예: 2025년 겨울 불량 니트, 수선 불가.', 'N'), orig('Disposal Work', 'DISPOSAL_WORK_ID', '처분 작업')]),
  ('요청·승인', [adm('REQUESTED_ADMIN_USER_ID', '처분 요청 관리자 식별 번호', 'Requested By Administrator Identifier', '', 'N'), adm('APPROVED_ADMIN_USER_ID', '처분 승인 관리자 식별 번호', 'Approved By Administrator Identifier', '창고 책임자. 요청 관리자와 같을 수 없다 (CHECK, WC-181 A, WC-189 A).'), ts('APPROVED_AT', '처분 승인 일시', 'Approved At', '폐기·매각을 진행하거나 완료하려면 필수 (CHECK).', ck='CK (테이블 수준)'), txt('REJECT_REASON_CN', '처분 반려 사유', 'Reject Reason', 167, '반려이면 필수 (CHECK).', ck='CK (테이블 수준)')]),
  ('반출·증빙', [fk('VENDOR_RETURN_ID', '업체 반품·차감 식별 번호', 'Vendor Return Identifier', 'SCM_VENDOR_RETURN', 'Y', '업체 반품이면 필수, 아니면 NULL (CHECK). 생산·소싱 승인이 먼저다 (WC-182 A).', 'CK (테이블 수준)'), fk('DISPOSAL_VENDOR_ID', '처분 업체 식별 번호', 'Disposal Vendor Identifier', 'SYS_EXTERNAL_VENDOR', 'Y', '폐기 처리 업체 또는 매수 업체.'),
-  ('SALE_AMT', '매각 금액', 'Bulk Sale Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '일괄 매각을 완료하려면 매수 업체와 함께 필수 (CHECK, WC-181 A). 부가가치세 포함 금액. 과세 공급이고(부가가치세법 9조) 공급가액·부가세·세금계산서는 아래 그룹에 둔다 (WC-200 A). 매출 계정과 월 부가세 반영은 정산 넘김 [확인 필요: 회계].'),
+  ('SALE_AMT', '매각 금액', 'Bulk Sale Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '일괄 매각을 완료하려면 매수 업체와 함께 필수 (CHECK, WC-181 A). 부가가치세 포함 금액. 과세 공급이고(부가가치세법 9조) 공급가액·부가세·세금계산서는 아래 그룹에 둔다 (WC-200 A). 공급가액은 정산 처분 매출, 장부가는 매출원가로 넣는다 (정산 WC-269 A, WC-270 A, [확인 필요: 회계]).'),
   js('EVIDENCE_JSON', '처분 증빙 목록', 'Disposal Evidence List', '종류(폐기 확인서, 매각 인수증, 반품 인수증), 경로, 크기, 해시, 올린 일시·관리자. 폐기·매각·업체 반품을 완료하려면 필수 (CHECK, WC-181 A).'), ts('CARRIED_OUT_AT', '반출 일시', 'Carried Out At', '물건이 창고를 떠난 시각. 수선 복귀는 NULL.')]),
  ('세금계산서', [('SALE_SUPPLY_AMT', '매각 공급가액', 'Bulk Sale Supply Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '일괄 매각을 완료하려면 필수, 매각이 아니면 NULL (CHECK). 공급가액 + 부가세 = 매각 금액 (CHECK, WC-200 A). 예: 1000000.'),
   ('SALE_VAT_AMT', '매각 부가가치세', 'Bulk Sale VAT Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '공급가액과 함께 채운다 (WC-200 A). 예: 100000.'),
   txt('TAX_INVOICE_APPROVAL_NO', '세금계산서 승인번호', 'Tax Invoice Approval Number', 30, '매수 업체에 발급한 전자세금계산서 승인번호. 값이 있으면 UK. 발급 일자와 함께 NULL / NOT NULL, 매각이 아니면 NULL (CHECK). 매수 업체가 사업자라 발급한다(부가가치세법 32조, 소매업 면제 시행령 71조 1항 2호는 받는 쪽이 요구하지 않을 때만, WC-200 A).', ck='UK, CK (테이블 수준)'),
-  ('TAX_INVOICE_ISSUED_DT', '세금계산서 발급 일자', 'Tax Invoice Issued Date', 'DATE', 'Y', '', 'CK (테이블 수준)', '작성 일자는 공급시기인 인도일(반출 일자, 부가가치세법 15조 1항 1호)이다 (WC-200 A). 정산 월 부가세가 이 일자로 묶는다(정산 넘김).')]),
+  ('TAX_INVOICE_ISSUED_DT', '세금계산서 발급 일자', 'Tax Invoice Issued Date', 'DATE', 'Y', '', 'CK (테이블 수준)', '작성 일자는 공급시기인 인도일(반출 일자, 부가가치세법 15조 1항 1호)이다 (WC-200 A). 정산 월 부가세가 이 일자의 달로 일반 매출 세금계산서 행에 묶는다 (정산 WC-271 A).')]),
  assign(), worktime('DISPOSAL_STATUS_CD'),
  ],
  idx=['UK `UK_SCM_DISPOSAL_WORK_DISPOSAL_NO` (`DISPOSAL_NO`)', 'UK `UK_SCM_DISPOSAL_WORK_TAX_INVOICE_APPROVAL_NO` (`TAX_INVOICE_APPROVAL_NO`) (WC-200 A)', 'IX `IX_SCM_DISPOSAL_WORK_WAREHOUSE_ID_DISPOSAL_STATUS_CD` (`WAREHOUSE_ID`, `DISPOSAL_STATUS_CD`) (작업 목록, FK)', *[f'IX `IX_SCM_DISPOSAL_WORK_{c}` (`{c}`, FK)' for c in ('VENDOR_RETURN_ID', 'DISPOSAL_VENDOR_ID', 'ORIGINAL_DISPOSAL_WORK_ID', 'REQUESTED_ADMIN_USER_ID', 'APPROVED_ADMIN_USER_ID', 'ASSIGNED_ADMIN_USER_ID')]],
@@ -456,7 +456,6 @@ POLICY = [
 CONFIRM = [
  ('본 설계 테이블 이름', '19개 모두 후보다 (WC-194 A). 재고 원장의 `RECEIPT_ID`, `RECEIPT_INSPECTION_ID`, `DISPOSAL_WORK_ID`와 맞는 이름이다.', '테이블 19개'),
  ('본 설계 정책값', '정책 그룹 `WAREHOUSE_POLICY` 17개(WC-199 A로 2개 더함) 중 값 [미정] 3개(표본 불량 허용 비율, 포장 무게 허용 차이 비율, 빈 선반 행 보관 기간), 나머지는 [예]다.', '`WAREHOUSE_POLICY`'),
- ('일괄 매각의 매출 계정', '과세 공급·세금계산서 칸은 정했다(WC-200 A). 매각 금액을 매출로 볼지 영업외수익으로 볼지와 정산 월 부가세 반영은 정산을 다시 열 때 정한다 [확인 필요: 회계].', '`SCM_DISPOSAL_WORK` `SALE_AMT`'),
  ('다른 도메인 반영', '재고 원장·보류 건·입고 예정의 창고 작업 ID를 FK로 바꿀지, 재고 보류 건과 로트 출고 중지 연결, 배치 7개, 알림 3개, 창고 책임자 역할, 시스템 상태 이력·데이터 변경 대상은 각 도메인을 다시 열 때 그 도메인 번호로 묻는다.', '정책명세 넘김 사항'),
 ]
 
