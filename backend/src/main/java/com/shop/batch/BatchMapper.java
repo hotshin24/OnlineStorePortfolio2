@@ -12,6 +12,9 @@ public interface BatchMapper {
 
     int insertRun(BatchRunRow row);
 
+    /** 작업 행 잠금 (실행 행 INSERT 전) */
+    Long lockJobRow(@Param("jobId") long jobId);
+
     /** 작업 행 잠금 (BT-3 A): 잠금이 없거나 만료됐을 때만 1행. 만료 비교는 앱 시계 기준 */
     int acquireLock(@Param("jobId") long jobId, @Param("runId") long runId, @Param("owner") String owner,
                     @Param("expiresAt") LocalDateTime expiresAt, @Param("now") LocalDateTime now,
@@ -24,4 +27,34 @@ public interface BatchMapper {
     int updateProgress(BatchRunRow row);
 
     int finishRun(BatchRunRow row);
+
+    /** 잠금이 만료된 작업의 현재 실행이 실행 중이면 중단으로 (BT-17 A) */
+    int abortExpiredCurrentRun(@Param("jobId") long jobId, @Param("now") LocalDateTime now,
+                               @Param("summary") String summary, @Param("updatedBy") String updatedBy);
+
+    // ---- 감시 (BT-16 A·BT-17 A, 구현 IM-252~IM-256) ----
+
+    /** 사용 중인 작업 전부와 감시에 쓰는 칸 */
+    java.util.List<MonitorJob> findMonitorJobs();
+
+    /** 실행 중인 행 */
+    java.util.List<MonitorRun> findRunningRuns();
+
+    /** 작업의 끝난 실행(건너뜀 제외) 최근 n개 상태, 최신 순 */
+    java.util.List<String> findRecentFinishedStatuses(@Param("jobId") long jobId, @Param("limit") int limit);
+
+    /** 진행 없음 한도를 넘은 실행 중 행을 중단으로 (조건부) */
+    int abortRun(@Param("runId") long runId, @Param("now") LocalDateTime now, @Param("summary") String summary,
+                 @Param("updatedBy") String updatedBy);
+
+    /** 중단한 실행이 쥐고 있던 잠금을 푼다 */
+    int releaseLockOfRun(@Param("jobId") long jobId, @Param("runId") long runId,
+                         @Param("updatedAt") LocalDateTime updatedAt, @Param("updatedBy") String updatedBy);
+
+    /** 같은 사유를 재알림 간격 안에 알리지 않았을 때만 마지막 알림 칸을 쓴다 (조건부, 1이면 이번에 알림) */
+    int claimAlert(@Param("jobId") long jobId, @Param("reason") String reason, @Param("now") LocalDateTime now,
+                   @Param("repeatFrom") LocalDateTime repeatFrom, @Param("updatedBy") String updatedBy);
+
+    /** 담당 관리자 (없으면 null) */
+    Long findResponsibleAdmin(@Param("jobId") long jobId);
 }

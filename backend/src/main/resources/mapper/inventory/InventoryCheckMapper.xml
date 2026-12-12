@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 재고 대사 INV_RECON의 1차 매일 검증 규칙 (구현 IM-248 A·IM-249 A·IM-250 A). 대사 실행 행과 현재고 ↔ 원장 대사는 뒤로 -->
+<mapper namespace="com.shop.inventory.mapper.InventoryCheckMapper">
+
+    <sql id="rule">
+        <choose>
+            <!-- 피킹 결품 실사 조정이 적용 기준 수량을 넘고 그 재고 예외가 아직 확인 중 (IC-521 A) -->
+            <when test="rule == 'PICK_SHORTAGE_OVER_THRESHOLD'">
+                SELECT CONCAT('INV_STOCK_LEDGER:', l.STOCK_LEDGER_ID) AS K FROM INV_STOCK_LEDGER l
+                  JOIN INV_STOCK_EXCEPTION e ON e.STOCK_EXCEPTION_ID = l.STOCK_EXCEPTION_ID
+                 WHERE l.STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND l.ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'
+                   AND ABS(l.NORMAL_DELTA_QTY) &gt; l.APPROVAL_THRESHOLD_QTY AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+            </when>
+            <!-- A·B·C는 같은 적용 시작일로 함께, 같은 시작일 세 행의 등급 산정 규칙 10개 값이 같음, 0 < A 상한 < B 상한 < C 상한 = 100,
+                 직전 버전은 자기 행이 아님 (IC-449 A, IC-453 C). 등급 없음(NONE) 행은 묶음 밖 -->
+            <when test="rule == 'GRADE_STANDARD_SET'">
+                SELECT CONCAT('INV_STOCK_GRADE_STANDARD:', MIN(g.STOCK_GRADE_STANDARD_ID)) AS K FROM INV_STOCK_GRADE_STANDARD g
+                 WHERE g.DELETED_AT IS NULL AND g.STANDARD_GRADE_CD IN ('A', 'B', 'C')
+                 GROUP BY g.APPLY_START_DT
+                HAVING COUNT(*) &lt;&gt; 3 OR COUNT(DISTINCT g.STANDARD_GRADE_CD) &lt;&gt; 3
+                    OR COUNT(DISTINCT CONCAT_WS('|', g.GRADE_BAND_BASIS_CD, g.CUMULATIVE_BOUNDARY_RULE_CD, g.SALES_LOOKBACK_MONTH_CNT, g.SALES_MEASURE_CD,
+                                                g.GRADE_COHORT_SCOPE_CD, g.SALES_TIE_RULE_CD, g.MIN_COHORT_SKU_CNT, g.NEW_SKU_GRACE_DAY_CNT,
+                                                g.GRADE_UP_CONFIRM_MONTH_CNT, g.GRADE_DOWN_CONFIRM_MONTH_CNT)) &lt;&gt; 1
+                    OR NOT (MAX(CASE g.STANDARD_GRADE_CD WHEN 'A' THEN g.SALES_TOP_CUMULATIVE_RT END) &gt; 0
+                            AND MAX(CASE g.STANDARD_GRADE_CD WHEN 'A' THEN g.SALES_TOP_CUMULATIVE_RT END) &lt; MAX(CASE g.STANDARD_GRADE_CD WHEN 'B' THEN g.SALES_TOP_CUMULATIVE_RT END)
+                            AND MAX(CASE g.STANDARD_GRADE_CD WHEN 'B' THEN g.SALES_TOP_CUMULATIVE_RT END) &lt; MAX(CASE g.STANDARD_GRADE_CD WHEN 'C' THEN g.SALES_TOP_CUMULATIVE_RT END)
+                            AND MAX(CASE g.STANDARD_GRADE_CD WHEN 'C' THEN g.SALES_TOP_CUMULATIVE_RT END) = 100)
+                    OR SUM(g.PREVIOUS_GRADE_STANDARD_ID &lt;=&gt; g.STOCK_GRADE_STANDARD_ID) &gt; 0
+            </when>
+            <!-- 같은 등급의 적용 기간은 겹치지 않음 (IC-314 B). 지난 버전을 고치지 않는 것은 수정 이력 대조라 다음 검증 범위 -->
+            <otherwise>
+                SELECT CONCAT('INV_STOCK_GRADE_STANDARD:', a.STOCK_GRADE_STANDARD_ID) AS K
+                  FROM INV_STOCK_GRADE_STANDARD a JOIN INV_STOCK_GRADE_STANDARD b
+                    ON b.STANDARD_GRADE_CD = a.STANDARD_GRADE_CD AND b.STOCK_GRADE_STANDARD_ID &gt; a.STOCK_GRADE_STANDARD_ID
+                   AND b.DELETED_AT IS NULL
+                 WHERE a.DELETED_AT IS NULL
+                   AND a.APPLY_START_DT &lt;= COALESCE(b.APPLY_END_DT, '9999-12-31') AND b.APPLY_START_DT &lt;= COALESCE(a.APPLY_END_DT, '9999-12-31')
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="check" resultType="string">
+        SELECT K FROM (<include refid="rule"/>) x ORDER BY K LIMIT #{limit}
+    </select>
+
+    <select id="countCheck" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="rule"/>) x
+    </select>
+
+    <select id="allKeys" resultType="string">
+        SELECT DISTINCT K FROM (<include refid="rule"/>) x ORDER BY K
+    </select>
+
+    <!-- 그 원장의 재고 예외 처리 내용에 사후 확인 문구를 한 번만 덧붙인다 (IC-521 A, 구현 IM-251 A) -->
+    <update id="markPickShortageOver">
+        UPDATE INV_STOCK_EXCEPTION e JOIN INV_STOCK_LEDGER l ON l.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID
+           SET e.HANDLING_CN = LEFT(CONCAT_WS(' / ', e.HANDLING_CN,
+                                   CONCAT('[매일 검증] 기준 초과 사후 확인 필요 (원장 ', l.STOCK_LEDGER_ID, ', 수량 ', ABS(l.NORMAL_DELTA_QTY), ', 기준 ', l.APPROVAL_THRESHOLD_QTY, ')')), 667),
+               e.ROW_VER = e.ROW_VER + 1,
+               e.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, e.UPDATED_BY = #{updatedBy}, e.UPDATED_AT = #{updatedAt}
+         WHERE l.STOCK_LEDGER_ID = #{id} AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+           AND COALESCE(e.HANDLING_CN, '') NOT LIKE CONCAT('%(원장 ', l.STOCK_LEDGER_ID, ',%')
+    </update>
+</mapper>

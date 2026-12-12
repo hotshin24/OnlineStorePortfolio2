@@ -1,0 +1,69 @@
+package com.shop.batch;
+
+import com.shop.notification.domain.NotificationType;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.service.NotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 배치 감시·매일 검증 알림 (BT-16 A, 알림 종류 SYS_BATCH_MONITOR_ALERT NT-17 A, 구현 IM-252 A·IM-254 A).
+ * 받는 사람: 작업의 담당 관리자, 비어 있으면 권한 (SYS_BATCH, READ)을 가진 사용 중 관리자 전원.
+ * 발송 키: SYS_BATCH_MONITOR_ALERT:{작업 ID}:{사유}:{구분}:{관리자 ID} (구분은 감시면 알림 시각 yyyyMMddHHmm, 매일 검증이면 실행 ID).
+ */
+@Service
+public class BatchAlerts {
+
+    /** 매일 검증 위반 사유 (구현 상수, 작업 행 마지막 알림 칸 CHECK 값 목록에는 없음, 구현 IM-252 A) */
+    public static final String CHECK_VIOLATION = "CHECK_VIOLATION";
+    public static final String MENU = "SYS_BATCH";
+
+    static final Map<String, String> LABEL = Map.of(
+            "STALLED_RUN", "멈춘 실행", "MISSED_RUN", "빠진 실행", "CONSECUTIVE_FAILURE", "연속 실패", CHECK_VIOLATION, "매일 검증 위반");
+
+    private static final Logger log = LoggerFactory.getLogger(BatchAlerts.class);
+
+    private final BatchMapper mapper;
+    private final NotificationService notifications;
+
+    public BatchAlerts(BatchMapper mapper, NotificationService notifications) {
+        this.mapper = mapper;
+        this.notifications = notifications;
+    }
+
+    /** 받는 사람 목록 */
+    public List<Long> recipients(long jobId) {
+        Long owner = mapper.findResponsibleAdmin(jobId);
+        return owner != null ? List.of(owner) : notifications.activeAdminsWithPermission(MENU, "READ");
+    }
+
+    /**
+     * 알림 요청 (호출자 트랜잭션 필수). 받는 사람이 없으면 경고 로그만.
+     *
+     * @return 요청한 건수
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int send(long jobId, String jobCd, String reason, String part, Long runId, String detail) {
+        List<Long> to = recipients(jobId);
+        if (to.isEmpty()) {
+            log.warn("배치 알림 받는 사람 없음: {} {} {}", jobCd, reason, detail);
+            return 0;
+        }
+        Map<String, String> vars = new LinkedHashMap<>();
+        vars.put("작업코드", jobCd);
+        vars.put("사유", LABEL.getOrDefault(reason, reason) + (detail == null ? "" : " (" + detail + ")"));
+        vars.put("실행번호", runId == null ? "-" : runId.toString());
+        for (long admin : to) {
+            String key = NotificationType.SYS_BATCH_MONITOR_ALERT.name() + ":" + jobId + ":" + reason + ":" + part + ":" + admin;
+            notifications.request(NotificationType.SYS_BATCH_MONITOR_ALERT, Recipient.admin(admin), key, "SYS_BATCH_JOB", jobId, vars);
+        }
+        return to.size();
+    }
+}

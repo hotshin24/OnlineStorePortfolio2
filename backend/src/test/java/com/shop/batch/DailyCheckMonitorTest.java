@@ -1,0 +1,396 @@
+package com.shop.batch;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.delivery.mapper.DeliveryCheckMapper;
+import com.shop.delivery.service.DeliveryDailyCheckService;
+import com.shop.inventory.mapper.InventoryCheckMapper;
+import com.shop.inventory.service.InventoryReconService;
+import com.shop.member.mapper.MemberAccountMapper;
+import com.shop.member.service.MemberWithdrawalBatchService;
+import com.shop.order.mapper.OrderCheckMapper;
+import com.shop.order.service.OrderDailyCheckService;
+import com.shop.payment.mapper.PaymentCheckMapper;
+import com.shop.payment.service.PaymentDailyCheckService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.ToLongFunction;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 매일 검증·배치 감시 (구현 IM-248~IM-257). 시각은 2026-12-06(일) 12:00 KST, 정기 실행은 꺼 두고 배치는 직접 부른다.
+ * 규칙마다 위반 행은 되돌릴 트랜잭션 안에서 만들고 같은 연결로 규칙 SQL을 세어 그 규칙만 잡히는지 본다(커밋하지 않음).
+ * 배치 실행·알림처럼 커밋되는 것은 끝나면 넣은 실행·발송 행을 지우고 작업 행·실행 15(테스트 데이터의 진행 중 실행)를 되돌린다.
+ */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, DailyCheckMonitorTest.Clocks.class})
+class DailyCheckMonitorTest {
+
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    static class MovableClock extends Clock {
+        final AtomicReference<Instant> at = new AtomicReference<>();
+        void set(LocalDateTime t) { at.set(t.atZone(KST).toInstant()); }
+        @Override public ZoneId getZone() { return KST; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return at.get(); }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Clocks {
+        @Bean
+        @Primary
+        MovableClock movableClock() {
+            MovableClock c = new MovableClock();
+            c.set(NOW);
+            return c;
+        }
+    }
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MovableClock clock;
+    @Autowired PlatformTransactionManager tm;
+    @Autowired OrderCheckMapper ord;
+    @Autowired PaymentCheckMapper pay;
+    @Autowired DeliveryCheckMapper dlv;
+    @Autowired InventoryCheckMapper inv;
+    @Autowired MemberAccountMapper mbr;
+    @Autowired OrderDailyCheckService ordBatch;
+    @Autowired PaymentDailyCheckService payBatch;
+    @Autowired DeliveryDailyCheckService dlvBatch;
+    @Autowired InventoryReconService invBatch;
+    @Autowired MemberWithdrawalBatchService mbrBatch;
+    @Autowired BatchMonitorService monitor;
+
+    static final String JOB_COLS = "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN,"
+            + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+    static final String RUN_COLS = "BATCH_RUN_STATUS_CD, ENDED_AT, ERROR_SUMMARY_CN, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+    long maxRun, maxSend;
+    List<Map<String, Object>> savedJobs, savedRuns;
+
+    @BeforeEach
+    void setUp() {
+        clock.set(NOW);
+        maxRun = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        maxSend = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
+        savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, " + JOB_COLS + " FROM SYS_BATCH_JOB");
+        savedRuns = jdbc.queryForList("SELECT BATCH_RUN_ID, " + RUN_COLS + " FROM SYS_BATCH_RUN");
+    }
+
+    @AfterEach
+    void restore() {
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? ORDER BY NOTIFICATION_SEND_ID DESC", maxSend);
+        put("SYS_BATCH_JOB", "BATCH_JOB_ID", JOB_COLS, savedJobs);
+        put("SYS_BATCH_RUN", "BATCH_RUN_ID", RUN_COLS, savedRuns);
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
+    }
+
+    private void put(String table, String pk, String cols, List<Map<String, Object>> rows) {
+        List<String> names = Arrays.stream(cols.split(",")).map(String::trim).toList();
+        String set = String.join(", ", names.stream().map(n -> n + " = ?").toList());
+        for (Map<String, Object> r : rows) {
+            List<Object> args = new ArrayList<>(names.stream().map(r::get).toList());
+            args.add(r.get(pk));
+            jdbc.update("UPDATE " + table + " SET " + set + " WHERE " + pk + " = ?", args.toArray());
+        }
+    }
+
+    // ---------------------------------------------------------------- 규칙마다 위반 1건 (되돌리는 트랜잭션)
+
+    /** 규칙 → 위반 행을 만드는 SQL. 다른 규칙·DB 제약에 걸리지 않게 테스트 데이터 행을 고른다 */
+    static final Map<String, List<String>> CASES = new LinkedHashMap<>();
+
+    static {
+        CASES.put("GRADE_FREE_SHIPPING_REASON", List.of("UPDATE ORD_MEMBER_ORDER_DETAIL SET ORDER_GRADE_FREE_SHIPPING_YN = 'N' WHERE ORDER_ID = 1"));
+        CASES.put("ORDER_DETAIL_MISSING", List.of("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID = 4"));
+        CASES.put("MEMBER_DETAIL_MATCH", List.of("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID = 4"));
+        CASES.put("CONTENT_CONFIRMED_MISSING", List.of("UPDATE ORD_ORDER_DETAIL SET ORDER_CONTENT_CONFIRMED_AT = NULL, APPLIED_TERMS_VER = NULL WHERE ORDER_ID = 1"));
+        CASES.put("CONTENT_CONFIRMED_AFTER_PAYMENT", List.of("UPDATE ORD_ORDER_DETAIL d JOIN ORD_ORDER o ON o.ORDER_ID = d.ORDER_ID SET d.ORDER_CONTENT_CONFIRMED_AT = o.PAYMENT_COMPLETED_AT + INTERVAL 1 SECOND WHERE d.ORDER_ID = 1"));
+        CASES.put("REMOTE_AREA_FEE", List.of("UPDATE ORD_ORDER_DETAIL SET REMOTE_AREA_CD = 'JEJU' WHERE ORDER_ID = 1"));
+        CASES.put("RECIPIENT_REQUIRED", List.of("UPDATE ORD_ORDER_DETAIL SET DELIVERY_PLACE_CD = NULL WHERE ORDER_ID = 1"));
+        CASES.put("GRADE_DISCOUNT_SUM", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ITEM_GRADE_DISCOUNT_AMT = ITEM_GRADE_DISCOUNT_AMT + 1000 WHERE ORDER_ITEM_ID = 1",
+                "UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT - 1000 WHERE ORDER_ITEM_ID = 1"));
+        CASES.put("ITEM_PAYMENT_AMT", List.of("UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT - 1 WHERE ORDER_ITEM_ID = 1"));
+        CASES.put("ITEM_DETAIL_MISSING", List.of("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = 5",
+                "DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = 5"));
+        CASES.put("ITEM_PRICE_OWNERSHIP", List.of("UPDATE PRD_PRICE_HIST SET APPLY_START_AT = '2026-11-30 00:00:00' WHERE PRICE_HIST_ID = 3"));
+        CASES.put("ORDERED_BEFORE_DISPLAY", List.of("UPDATE PRD_STYLE_COLOR c JOIN PRD_SKU k ON k.STYLE_COLOR_ID = c.STYLE_COLOR_ID SET c.FIRST_DISPLAYED_AT = '2026-12-31 00:00:00' WHERE k.SKU_ID = 5"));
+        CASES.put("CART_COUPON_SAME", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET CART_MEMBER_COUPON_ID = ORDER_ITEM_ID + 9000, ITEM_CART_COUPON_DISCOUNT_AMT = 1 WHERE ORDER_ITEM_ID IN (1, 2)",
+                "UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT - 1 WHERE ORDER_ITEM_ID IN (1, 2)"));
+        CASES.put("STATUS_HIST_CHAIN", List.of("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET PREVIOUS_STATUS_CD = 'PAID' WHERE ORDER_ITEM_ID = 1 AND ORDER_ITEM_ROW_VER = 3"));
+        CASES.put("STATUS_CURRENT", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED' WHERE ORDER_ITEM_ID = 1"));
+        CASES.put("ONE_CLICK_SAVED_METHOD", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = 'ONE_CLICK' WHERE PAYMENT_ID = 1",
+                "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING' WHERE PAYMENT_ID = 1"));
+        CASES.put("NULL_METHOD_INTEGRATED", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = NULL WHERE PAYMENT_ID = 3",
+                "UPDATE PAY_PAYMENT_METHOD_DETAIL SET VIRTUAL_ACCOUNT_BANK_CD = NULL, VIRTUAL_ACCOUNT_NUMBER_VAL = NULL, DEPOSIT_DUE_AT = NULL, DEPOSITOR_NM = NULL, VIRTUAL_ACCOUNT_WEBHOOK_SECRET_HASH = NULL WHERE PAYMENT_ID = 3"));
+        CASES.put("EASY_PAY_COLUMNS", List.of("UPDATE PAY_PAYMENT_PROCESSING SET EASY_PAY_INNER_METHOD_CD = 'CARD' WHERE PAYMENT_ID = 2"));
+        CASES.put("EASY_PAY_INNER_AMT", List.of("UPDATE PAY_PAYMENT_PROCESSING SET EASY_PAY_INNER_CARD_AMT = EASY_PAY_INNER_CARD_AMT - 1 WHERE PAYMENT_ID = 4"));
+        CASES.put("WINDOW_METHOD", List.of("UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING' WHERE PAYMENT_ID = 2"));
+        CASES.put("APPROVED_TRANSACTION", List.of("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = NULL WHERE PAYMENT_ID = 2"));
+        CASES.put("CARD_DIRECT_METHOD", List.of("UPDATE PAY_PAYMENT_PROCESSING SET SETTLEMENT_METHOD_CD = 'CARD_DIRECT', CARD_MERCHANT_NO = '1234567890' WHERE PAYMENT_ID = 3"));
+        CASES.put("MID_BILLING", List.of("UPDATE PAY_PAYMENT_PROCESSING SET MID_PURPOSE_CD = 'BILLING' WHERE PAYMENT_ID = 2"));
+        CASES.put("MANUAL_CONFIRM_REASON", List.of("UPDATE PAY_PAYMENT SET RESULT_CONFIRM_ROUTE_CD = 'MANUAL' WHERE PAYMENT_ID = 2"));
+        CASES.put("CASH_RECEIPT_NOT_APPROVED", List.of("UPDATE PAY_PAYMENT_PROCESSING SET CASH_RECEIPT_TARGET_AMT = 100 WHERE PAYMENT_ID = 1"));
+        CASES.put("CASH_RECEIPT_LIMIT", List.of("UPDATE PAY_PAYMENT_PROCESSING SET CASH_RECEIPT_TARGET_AMT = 109001 WHERE PAYMENT_ID = 3"));
+        CASES.put("CARD_APPROVAL_COLUMNS", List.of("UPDATE PAY_PAYMENT_METHOD_DETAIL SET CARD_APPROVAL_NO = NULL WHERE PAYMENT_ID = 2"));
+        CASES.put("CARD_IDENTITY_METHOD", List.of("UPDATE PAY_PAYMENT_METHOD_DETAIL SET IDENTITY_VERIFICATION_METHOD_CD = 'NONE' WHERE PAYMENT_ID = 2"));
+        CASES.put("OTHER_METHOD_COLUMNS", List.of("UPDATE PAY_PAYMENT_METHOD_DETAIL SET MASKED_MOBILE_PHONE_NUMBER_VAL = '010****1234' WHERE PAYMENT_ID = 2"));
+        CASES.put("ONE_CLICK_IDENTITY", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = 'ONE_CLICK' WHERE PAYMENT_ID = 6",
+                "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING', SAVED_PAYMENT_METHOD_ID = 1 WHERE PAYMENT_ID = 6"));
+        CASES.put("EASY_PAY_IDENTITY", List.of("UPDATE PAY_PAYMENT_METHOD_DETAIL SET IDENTITY_VERIFIER_CD = 'ISSUER' WHERE PAYMENT_ID = 4"));
+        CASES.put("CANCEL_REASON_BASIS", List.of("UPDATE PAY_PAYMENT_CANCEL SET PAYMENT_CANCEL_REASON_CD = 'LATE_DEPOSIT_REFUND' WHERE PAYMENT_CANCEL_ID = 3"));
+        CASES.put("TRANSFER_METHOD", List.of("UPDATE PAY_PAYMENT_CANCEL_DETAIL SET TRANSFER_REFERENCE_NO = 'TRF-T-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_CANCEL_ID = 1"));
+        CASES.put("REFUND_ACCOUNT", List.of("UPDATE PAY_PAYMENT_CANCEL SET REFUND_METHOD_CD = 'DEPOSIT_CREDIT' WHERE PAYMENT_CANCEL_ID = 1"));
+        CASES.put("TRANSFER_HOLDER_MATCHED", List.of("UPDATE PAY_PAYMENT_CANCEL SET REFUND_METHOD_CD = 'BANK_TRANSFER' WHERE PAYMENT_CANCEL_ID = 1",
+                "UPDATE PAY_PAYMENT_CANCEL_DETAIL SET REFUND_BANK_CD = '004', REFUND_ACCOUNT_NUMBER_ENC = X'01', REFUND_ACCOUNT_HOLDER_NM = '홍길동', ACCOUNT_HOLDER_VERIFY_RESULT_CD = 'MISMATCHED' WHERE PAYMENT_CANCEL_ID = 1"));
+        CASES.put("BUNDLE_SINGLE_LINE", List.of("UPDATE DLV_SHIPMENT_REQUEST_ITEM SET BUNDLE_DELIVERY_YN = 'N' WHERE SHIPMENT_REQUEST_ITEM_ID = 1"));
+        CASES.put("PICK_SHORTAGE_OVER_THRESHOLD", List.of("INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_ID, STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, HANDLING_CN, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (9001, 'FIELD_DISCOVERY', 1, 'CHECKING', '2026-12-06 10:00:00', '결품 12개', 0, 'ADMIN', '21', '2026-12-06 10:00:00')",
+                "INSERT INTO INV_STOCK_LEDGER (STOCK_LEDGER_ID, STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, INSPECTION_PENDING_DELTA_QTY, DEFECTIVE_DELTA_QTY, HOLD_DELTA_QTY, STOCK_EXCEPTION_ID, ADJUSTMENT_DETAIL_REASON_CD, REQUESTED_ADMIN_ID, APPROVAL_THRESHOLD_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (9001, 1, 'STOCKTAKE_ADJUSTMENT', 'DLV_PICK:1:PICKNEG0001:1', '2026-12-06', -12, 0, 0, 0, 9001, 'PICK_SHORTAGE', 21, 10, 'ADMIN', '21', '2026-12-06 10:00:00')"));
+        CASES.put("GRADE_STANDARD_SET", List.of("UPDATE INV_STOCK_GRADE_STANDARD SET SALES_LOOKBACK_MONTH_CNT = SALES_LOOKBACK_MONTH_CNT + 1 WHERE STOCK_GRADE_STANDARD_ID = 5"));
+        CASES.put("GRADE_STANDARD_OVERLAP", List.of("UPDATE INV_STOCK_GRADE_STANDARD SET APPLY_END_DT = '2027-01-05' WHERE STOCK_GRADE_STANDARD_ID IN (1, 2, 3)"));
+        CASES.put("WITHDRAWN_DETAIL_REMAINS", List.of("INSERT INTO MBR_MEMBER_DETAIL (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (5, 'SYSTEM', 'test', NOW(6))"));
+    }
+
+    private Map<String, Long> allCounts() {
+        Map<String, Long> all = new LinkedHashMap<>();
+        all.putAll(counts(OrderDailyCheckService.RULES, ord::countCheck));
+        all.putAll(counts(PaymentDailyCheckService.RULES, pay::countCheck));
+        all.putAll(counts(DeliveryDailyCheckService.RULES, dlv::countCheck));
+        all.putAll(counts(InventoryReconService.RULES, inv::countCheck));
+        all.putAll(counts(MemberWithdrawalBatchService.CHECK_RULES, mbr::countCheck));
+        return all;
+    }
+
+    private static Map<String, Long> counts(List<String> rules, ToLongFunction<String> f) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        for (String r : rules) m.put(r, f.applyAsLong(r));
+        return m;
+    }
+
+    @Test
+    @DisplayName("테스트 데이터로 모든 매일 검증 규칙이 위반 0건")
+    void testdataHasNoViolations() {
+        assertThat(allCounts()).allSatisfy((k, v) -> assertThat(v).as(k).isZero());
+    }
+
+    @Test
+    @DisplayName("규칙 40개마다 위반 행 1개를 만들면 그 규칙만 잡힘 (구현 IM-257 A)")
+    void eachRuleCatchesItsViolation() {
+        assertThat(CASES.keySet()).containsExactlyInAnyOrderElementsOf(allCounts().keySet());
+        TransactionTemplate tx = new TransactionTemplate(tm);
+        CASES.forEach((rule, sqls) -> tx.executeWithoutResult(s -> {
+            sqls.forEach(jdbc::update);
+            Map<String, Long> c = allCounts();
+            assertThat(c.get(rule)).as(rule).isPositive();
+            c.forEach((k, v) -> { if (!k.equals(rule)) assertThat(v).as(rule + " 때 " + k).isZero(); });
+            s.setRollbackOnly();
+        }));
+    }
+
+    // ---------------------------------------------------------------- 배치 실행
+
+    @Test
+    @DisplayName("테스트 데이터로 매일 검증 배치 5개를 돌리면 모두 성공, 위반 0건, 알림 없음")
+    void batchesOnTestdata() {
+        for (BatchRunRow r : List.of(ordBatch.dailyCheck(), payBatch.dailyCheck(), dlvBatch.dailyCheck(), invBatch.recon(), mbrBatch.confirmWithdrawals())) {
+            assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+            assertThat(checks(r).values()).allMatch(v -> v == 0);
+        }
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:")).isZero();
+    }
+
+    @Test
+    @DisplayName("주문 매일 검증 위반: 실행은 성공, 결과 요약에 규칙·표본, 받는 사람(권한 SYS_BATCH READ)마다 알림 1건, 데이터는 그대로")
+    void orderViolationAlerts() {
+        jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL SET ORDER_GRADE_FREE_SHIPPING_YN = 'N' WHERE ORDER_ID = 1");
+        try {
+            BatchRunRow r = ordBatch.dailyCheck();
+            assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+            assertThat(checks(r).get("GRADE_FREE_SHIPPING_REASON")).isEqualTo(1L);
+            assertThat(r.resultSummaryJson).contains("ORD_ORDER:1").contains("\"alerts\":1");
+            long job = jobId(OrderDailyCheckService.JOB);
+            List<Long> to = alerts.recipients(job);
+            assertThat(to).isNotEmpty();
+            assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + job + ":CHECK_VIOLATION:" + r.batchRunId + ":")).isEqualTo(to.size());
+            assertThat(jdbc.queryForObject("SELECT LAST_ALERTED_AT FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", LocalDateTime.class, job)).isNull();
+        } finally {
+            jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL SET ORDER_GRADE_FREE_SHIPPING_YN = 'Y' WHERE ORDER_ID = 1");
+        }
+    }
+
+    @Test
+    @DisplayName("결제 매일 검증: 결제 행 규칙은 결제 처리 정보, 취소 상세 규칙은 취소 상세에 예외 수동 처리 표시(사유 OTHER), 취소 사유 대조는 표시 안 함")
+    void paymentViolationFlags() {
+        Map<String, Object> pp = jdbc.queryForMap("SELECT PG_APPROVAL_TRANSACTION_NO, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = 2");
+        Map<String, Object> cd = jdbc.queryForMap("SELECT UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PAY_PAYMENT_CANCEL_DETAIL WHERE PAYMENT_CANCEL_ID = 1");
+        jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = NULL WHERE PAYMENT_ID = 2");
+        jdbc.update("UPDATE PAY_PAYMENT_CANCEL_DETAIL SET TRANSFER_REFERENCE_NO = 'TRF-T-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_CANCEL_ID = 1");
+        jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET PAYMENT_CANCEL_REASON_CD = 'LATE_DEPOSIT_REFUND' WHERE PAYMENT_CANCEL_ID = 3");
+        try {
+            BatchRunRow r = payBatch.dailyCheck();
+            Map<String, Long> c = checks(r);
+            assertThat(c.get("APPROVED_TRANSACTION")).isEqualTo(1L);
+            assertThat(c.get("TRANSFER_METHOD")).isEqualTo(1L);
+            assertThat(c.get("CANCEL_REASON_BASIS")).isEqualTo(1L);
+            assertThat(jdbc.queryForMap("SELECT MANUAL_CHECK_REQUIRED_YN Y, MANUAL_CHECK_REASON_CD R FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = 2"))
+                    .containsEntry("Y", "Y").containsEntry("R", "OTHER");
+            assertThat(jdbc.queryForMap("SELECT MANUAL_CHECK_REQUIRED_YN Y, CANCEL_MANUAL_CHECK_REASON_CD R FROM PAY_PAYMENT_CANCEL_DETAIL WHERE PAYMENT_CANCEL_ID = 1"))
+                    .containsEntry("Y", "Y").containsEntry("R", "OTHER");
+            assertThat(jdbc.queryForObject("SELECT MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_CANCEL_DETAIL WHERE PAYMENT_CANCEL_ID = 3", String.class)).isEqualTo("N");
+        } finally {
+            jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = ?, MANUAL_CHECK_REQUIRED_YN = 'N', MANUAL_CHECK_REASON_CD = NULL,"
+                    + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE PAYMENT_ID = 2",
+                    pp.get("PG_APPROVAL_TRANSACTION_NO"), pp.get("UPDATED_BY_TYPE_CD"), pp.get("UPDATED_BY"), pp.get("UPDATED_AT"));
+            jdbc.update("UPDATE PAY_PAYMENT_CANCEL_DETAIL SET TRANSFER_REFERENCE_NO = NULL, TRANSFER_STARTED_AT = NULL, MANUAL_CHECK_REQUIRED_YN = 'N',"
+                    + " CANCEL_MANUAL_CHECK_REASON_CD = NULL, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE PAYMENT_CANCEL_ID = 1",
+                    cd.get("UPDATED_BY_TYPE_CD"), cd.get("UPDATED_BY"), cd.get("UPDATED_AT"));
+            jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET PAYMENT_CANCEL_REASON_CD = 'OUT_OF_STOCK_CANCEL' WHERE PAYMENT_CANCEL_ID = 3");
+        }
+    }
+
+    @Test
+    @DisplayName("재고 대사: 피킹 결품 실사 조정이 기준을 넘으면 그 재고 예외 처리 내용에 사후 확인 문구를 한 번만 덧붙임 (IC-521 A)")
+    void pickShortageOverThresholdMarked() {
+        CASES.get("PICK_SHORTAGE_OVER_THRESHOLD").forEach(jdbc::update);
+        try {
+            BatchRunRow r = invBatch.recon();
+            assertThat(checks(r).get(InventoryReconService.PICK_RULE)).isEqualTo(1L);
+            invBatch.recon();
+            String cn = jdbc.queryForObject("SELECT HANDLING_CN FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = 9001", String.class);
+            assertThat(cn).startsWith("결품 12개 / [매일 검증] 기준 초과 사후 확인 필요 (원장 9001, 수량 12, 기준 10)");
+            assertThat(cn.split("사후 확인 필요", -1)).hasSize(2);
+            assertThat(jdbc.queryForObject("SELECT ROW_VER FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = 9001", Integer.class)).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = 9001");
+            jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = 9001");
+        }
+    }
+
+    // ---------------------------------------------------------------- 감시
+
+    @Test
+    @DisplayName("감시: 진행 없음 한도를 넘은 실행 15를 중단으로 끝내고 잠금을 풀고 멈춘 실행 알림, 같은 사유는 재알림 간격 안에 다시 알리지 않음")
+    void monitorStalledAndRepeat() {
+        long job = jobId("ORD_PAYMENT_EXPIRY");
+        jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = '2026-12-05 10:10:00', LOCK_OWNER_INSTANCE_NM = 'dead', CURRENT_BATCH_RUN_ID = 15 WHERE BATCH_JOB_ID = ?", job);
+        BatchRunRow r = monitor.monitor();
+        assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        Map<String, Object> run = jdbc.queryForMap("SELECT BATCH_RUN_STATUS_CD S, ERROR_SUMMARY_CN E, ENDED_AT FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = 15");
+        assertThat(run).containsEntry("S", "ABORTED").containsEntry("E", BatchRunner.ABORT_SUMMARY);
+        assertThat(jdbc.queryForObject("SELECT CURRENT_BATCH_RUN_ID FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", Long.class, job)).isNull();
+        int to = alerts.recipients(job).size();
+        assertThat(to).isPositive();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + job + ":STALLED_RUN:")).isEqualTo(to);
+        assertThat(jdbc.queryForObject("SELECT LAST_ALERT_REASON_CD FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", String.class, job)).isEqualTo("STALLED_RUN");
+        long recon = jobId("INV_RECON");     // 11-23 이후 실행 없음 → 빠진 실행
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + recon + ":MISSED_RUN:")).isEqualTo(alerts.recipients(recon).size());
+        clock.set(NOW.plusMinutes(5));
+        monitor.monitor();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + recon + ":MISSED_RUN:")).isEqualTo(alerts.recipients(recon).size());
+        clock.set(NOW.plusMinutes(61));
+        monitor.monitor();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + recon + ":MISSED_RUN:")).isEqualTo(2L * alerts.recipients(recon).size());
+    }
+
+    @Test
+    @DisplayName("감시: 연속 실패 3번이면 알림, 개인정보 파기 작업은 실패 1번이면 바로 알림 (BT-27 A), 기록 없는 작업은 빠진 실행을 보지 않음")
+    void monitorConsecutiveFailure() {
+        long price = jobId("PRD_PRICE_APPLY"), purge = jobId("MBR_PII_PURGE"), never = jobId("INV_GRADE");
+        insertRun(price, "FAILED", NOW.minusMinutes(3));
+        insertRun(price, "FAILED", NOW.minusMinutes(2));
+        insertRun(purge, "FAILED", NOW.minusMinutes(10));
+        monitor.monitor();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + price + ":CONSECUTIVE_FAILURE:")).isZero();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + purge + ":CONSECUTIVE_FAILURE:")).isEqualTo(alerts.recipients(purge).size());
+        insertRun(price, "PARTIAL_FAILED", NOW.minusMinutes(1));
+        clock.set(NOW.plusMinutes(5));
+        monitor.monitor();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + price + ":CONSECUTIVE_FAILURE:")).isEqualTo(alerts.recipients(price).size());
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + never + ":")).isZero();
+    }
+
+    @Test
+    @DisplayName("실행기: 만료된 잠금을 넘겨받으면 앞 실행 중 행을 중단으로 끝내고 새 실행을 시작 (BT-17 A, IM-256 A)")
+    void runnerAbortsExpiredRun() {
+        long job = jobId(OrderDailyCheckService.JOB);
+        long dead = insertRun(job, "RUNNING", NOW.minusHours(2));
+        jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = 'dead', CURRENT_BATCH_RUN_ID = ? WHERE BATCH_JOB_ID = ?",
+                NOW.minusHours(1), dead, job);
+        BatchRunRow r = ordBatch.dailyCheck();
+        assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForMap("SELECT BATCH_RUN_STATUS_CD S, ERROR_SUMMARY_CN E FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", dead))
+                .containsEntry("S", "ABORTED").containsEntry("E", BatchRunner.ABORT_SUMMARY);
+    }
+
+    @Test
+    @DisplayName("동시성: 감시 두 개를 동시에 돌려도 실행 15는 한 번만 중단되고 같은 사유 알림은 받는 사람마다 1건")
+    void concurrentMonitors() throws Exception {
+        long job = jobId("ORD_PAYMENT_EXPIRY");
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            Future<BatchRunRow> a = ex.submit(() -> { go.await(); return monitor.monitor(); });
+            Future<BatchRunRow> b = ex.submit(() -> { go.await(); return monitor.monitor(); });
+            go.countDown();
+            a.get(60, TimeUnit.SECONDS);
+            b.get(60, TimeUnit.SECONDS);
+        } finally {
+            ex.shutdownNow();
+        }
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + job + ":STALLED_RUN:")).isEqualTo(alerts.recipients(job).size());
+        assertThat(jdbc.queryForObject("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = 15", String.class)).isEqualTo("ABORTED");
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    @Autowired BatchAlerts alerts;
+
+    private long jobId(String cd) {
+        return jdbc.queryForObject("SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = ?", Long.class, cd);
+    }
+
+    private long sends(String keyPrefix) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND SEND_KEY_VAL LIKE ?",
+                Long.class, maxSend, keyPrefix + "%");
+    }
+
+    private long insertRun(long job, String status, LocalDateTime started) {
+        boolean running = status.equals("RUNNING");
+        jdbc.update("INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, ATTEMPT_SN,"
+                + " ONCE_PER_BASE_DATE_YN, TARGET_CNT, SUCCESS_CNT, FAILURE_CNT, SKIP_CNT, EXECUTION_SERVER_NM, APPLICATION_VER, LOG_TRACE_KEY_VAL,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " VALUES (?, ?, ?, ?, ?, 'SCHEDULED', 1, 'N', 1, 0, ?, 0, 'test', 'test', 'batch-test', 'BATCH', 'test', ?)",
+                job, status, started, running ? null : started.plusSeconds(30), started, running ? 0 : 1, started);
+        return jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Long> checks(BatchRunRow run) {
+        Map<String, Object> m = JSON.readValue(run.resultSummaryJson, Map.class);
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (Map<String, Object> c : (List<Map<String, Object>>) m.get("checks"))
+            out.put((String) c.get("rule"), ((Number) c.get("violations")).longValue());
+        return out;
+    }
+}

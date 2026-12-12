@@ -102,7 +102,7 @@ class ProductDisplayTest {
 
     final Map<String, List<Map<String, Object>>> saved = new HashMap<>();
     final String updCols = ", UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
-    long maxDch, maxRun, maxHist, maxReq;
+    long maxDch, maxRun, maxHist, maxReq, maxSend;
     List<Map<String, Object>> savedDch;
 
     @BeforeEach
@@ -112,6 +112,7 @@ class ProductDisplayTest {
         maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
         maxHist = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
+        maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         RESTORE.forEach((k, cols) -> {
             String[] t = k.split(":");
             String upd = t[0].equals("PRD_STYLE_CONTENT") ? updCols : updCols;
@@ -145,6 +146,7 @@ class ProductDisplayTest {
         jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ? ORDER BY PRICE_HIST_ID DESC", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);   // 매일 검증 위반 알림 (구현 IM-252 A)
     }
 
     // ---------------------------------------------------------------- 공개 시작 배치

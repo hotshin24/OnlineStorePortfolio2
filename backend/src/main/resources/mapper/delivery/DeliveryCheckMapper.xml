@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배송 매일 검증 DLV_DAILY_CHECK (구현 IM-248 A·IM-250 A). 규칙 출처는 DDL 백엔드 구현 목록의 배송 매일 검증 항목 -->
+<mapper namespace="com.shop.delivery.mapper.DeliveryCheckMapper">
+
+    <sql id="rule">
+        <choose>
+            <!-- 묶음 불가 줄이 든 송장 취소가 아닌 운송장에는 그 줄 하나만 (DC-175 A, DC-177 A) -->
+            <otherwise>
+                SELECT CONCAT('DLV_WAYBILL:', w.WAYBILL_ID) AS K FROM DLV_WAYBILL w
+                 WHERE w.WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED'
+                   AND EXISTS (SELECT 1 FROM DLV_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                                WHERE wi.WAYBILL_ID = w.WAYBILL_ID AND ri.BUNDLE_DELIVERY_YN = 'N')
+                   AND (SELECT COUNT(*) FROM DLV_WAYBILL_ITEM wi WHERE wi.WAYBILL_ID = w.WAYBILL_ID) &gt; 1
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="check" resultType="string">
+        SELECT K FROM (<include refid="rule"/>) x ORDER BY K LIMIT #{limit}
+    </select>
+
+    <select id="countCheck" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="rule"/>) x
+    </select>
+</mapper>

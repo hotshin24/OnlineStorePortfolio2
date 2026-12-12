@@ -162,4 +162,17 @@
         UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = 'EXPIRED', <include refid="upd"/>
          WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
     </update>
+    <!-- 회원 매일 검증 (구현 IM-249 A): 탈퇴 회원에게 회원 상세 행이 남음 (C-190 A) -->
+    <sql id="checkRule">
+        SELECT CONCAT('MBR_MEMBER:', m.MEMBER_ID) AS K FROM MBR_MEMBER m
+         WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN' AND EXISTS (SELECT 1 FROM MBR_MEMBER_DETAIL d WHERE d.MEMBER_ID = m.MEMBER_ID)
+    </sql>
+
+    <select id="check" resultType="string">
+        SELECT K FROM (<include refid="checkRule"/>) x ORDER BY K LIMIT #{limit}
+    </select>
+
+    <select id="countCheck" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="checkRule"/>) x
+    </select>
 </mapper>

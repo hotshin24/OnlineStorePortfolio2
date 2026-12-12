@@ -1984,9 +1984,10 @@ R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_AC
  (16, 'SYS_STAT_SALES', 'READ', '매출 통계', 70), (17, 'SYS_STAT_SALES', 'EXPORT', '매출 통계', 70),  # 16~21: 통계 메뉴 3개 × 조회·내려받기 (통계 ST-32 B·ST-33 C, 구현 IM-220 A)
  (18, 'SYS_STAT_PRODUCT', 'READ', '상품 판매 통계', 71), (19, 'SYS_STAT_PRODUCT', 'EXPORT', '상품 판매 통계', 71),
  (20, 'SYS_STAT_MEMBER', 'READ', '회원 통계', 72), (21, 'SYS_STAT_MEMBER', 'EXPORT', '회원 통계', 72),
- (22, 'SYS_NOTIFICATION', 'READ', '알림 발송', 80), (23, 'SYS_NOTIFICATION', 'WRITE', '알림 발송', 80)]]  # 22·23: 알림 발송 조회·계약 서면 다시 보내기, 최종 실패 알림 받는 관리자 = 22 (구현 IM-232 A·IM-234 A)
+ (22, 'SYS_NOTIFICATION', 'READ', '알림 발송', 80), (23, 'SYS_NOTIFICATION', 'WRITE', '알림 발송', 80),  # 22·23: 알림 발송 조회·계약 서면 다시 보내기, 최종 실패 알림 받는 관리자 = 22 (구현 IM-232 A·IM-234 A)
+ (24, 'SYS_BATCH', 'READ', '배치 실행 이력', 81)]]  # 24: 배치 감시·매일 검증 알림 받는 관리자 (담당 관리자가 없을 때, 구현 IM-254 A)
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
- (1, range(1, 24)), (2, [12, 13, 15]), (3, [1, 2, 14, 18, 19]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11, 16, 17]), (7, [5, 7, 20, 22, 23])] for p in ps]  # 통계: MD 상품, 결제 운영 매출, 고객 응대 회원 조회 (구현 IM-220 A), 알림: 최고 관리자·고객 응대 (구현 IM-232 A)
+ (1, range(1, 25)), (2, [12, 13, 15]), (3, [1, 2, 14, 18, 19]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11, 16, 17]), (7, [5, 7, 20, 22, 23])] for p in ps]  # 통계: MD 상품, 결제 운영 매출, 고객 응대 회원 조회 (구현 IM-220 A), 알림: 최고 관리자·고객 응대 (구현 IM-232 A)
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,

@@ -34,16 +34,16 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         // 배치 작업 47행 (IM-73 A, 1차 작업 42 + 구현에서 더한 3, IM-74 A·IM-94 A, 통계 일 집계 ST-5 A, 상품 판매 일 집계 PC-338 A), 처음 모양 (IM-80 B)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(47);
-        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성, 통계 6, 알림 발송 2), 역할별 권한 32 (IM-120 A, IM-149 재확인 A, IM-180 A, IM-203 A, IM-220 A, IM-232 A)
+        // 관리자 역할 7, 권한 8 (출고 처리, 가격 변경 결재·요청, 스타일 조회·작성·승인, 관리자 계정 조회·작성, 통계 6, 알림 발송 2, 배치 조회 1), 역할별 권한 33 (IM-120 A, IM-149 재확인 A, IM-180 A, IM-203 A, IM-220 A, IM-232 A, IM-254 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE",
                         "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE", "ADMIN_USER:READ", "ADMIN_USER:WRITE",
                         "SYS_STAT_SALES:READ", "SYS_STAT_SALES:EXPORT", "SYS_STAT_PRODUCT:READ", "SYS_STAT_PRODUCT:EXPORT",
-                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE");   // IM-149 재확인 A, IM-180 A, IM-203 A, IM-220 A, IM-232 A
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(32);
-        // 알림 템플릿 12 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, IM-228 A·IM-233 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(12);
+                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ");   // IM-149 재확인 A, IM-180 A, IM-203 A, IM-220 A, IM-232 A, IM-254 A
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(33);
+        // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(13);
     }
 
     @Test

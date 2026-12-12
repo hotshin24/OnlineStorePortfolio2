@@ -84,4 +84,9 @@ public interface MemberAccountMapper {
     int recordEmailCodeFailure(@Param("id") long id, @Param("now") LocalDateTime now, @Param("w") Write audit);
 
     int expireEmailCode(@Param("id") long id, @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    // ---- 회원 매일 검증 (구현 IM-249 A) ----
+    List<String> check(@Param("rule") String rule, @Param("limit") int limit);
+
+    long countCheck(@Param("rule") String rule);
 }

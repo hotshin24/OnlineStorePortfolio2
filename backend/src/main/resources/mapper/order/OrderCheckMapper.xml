@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 주문 매일 검증 ORD_DAILY_CHECK (구현 IM-248 A·IM-250 A). 규칙 출처는 DDL 백엔드 구현 목록의 주문 매일 검증 항목.
+     규칙마다 위반 행의 키 'TABLE:ID'를 돌려준다. 데이터는 고치지 않는다 (IM-251 A). -->
+<mapper namespace="com.shop.order.mapper.OrderCheckMapper">
+
+    <sql id="rule">
+        <choose>
+            <!-- 회원 주문 상세 등급 무료배송 ⇔ 배송비 할인 사유 GRADE_BENEFIT (OC-267 A) -->
+            <when test="rule == 'GRADE_FREE_SHIPPING_REASON'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  LEFT JOIN ORD_MEMBER_ORDER_DETAIL m ON m.ORDER_ID = o.ORDER_ID
+                 WHERE (COALESCE(m.ORDER_GRADE_FREE_SHIPPING_YN, 'N') = 'Y' AND o.DELIVERY_FEE_DISCOUNT_AMT &gt; 0
+                        AND NOT (o.DELIVERY_FEE_DISCOUNT_REASON_CD &lt;=&gt; 'GRADE_BENEFIT'))
+                    OR (o.DELIVERY_FEE_DISCOUNT_REASON_CD = 'GRADE_BENEFIT' AND COALESCE(m.ORDER_GRADE_FREE_SHIPPING_YN, 'N') &lt;&gt; 'Y')
+            </when>
+            <!-- 모든 주문에 주문 상세 행 1개 (OC-130 B, OC-131 A) -->
+            <when test="rule == 'ORDER_DETAIL_MISSING'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                 WHERE NOT EXISTS (SELECT 1 FROM ORD_ORDER_DETAIL d WHERE d.ORDER_ID = o.ORDER_ID)
+            </when>
+            <!-- 회원 주문 ⇔ 회원 주문 상세 행 (OC-228 C, OC-229 A, OC-230 A). 비회원 주문 상세는 2차 테이블이라 1차는 회원 쪽만 -->
+            <when test="rule == 'MEMBER_DETAIL_MATCH'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                 WHERE (o.GUEST_ORDER_YN = 'N') &lt;&gt; EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL m WHERE m.ORDER_ID = o.ORDER_ID)
+            </when>
+            <!-- 결제 대기·결제 만료가 아니면 주문 내용 확인 일시 필수 (3-7 A) -->
+            <when test="rule == 'CONTENT_CONFIRMED_MISSING'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+                 WHERE o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') AND d.ORDER_CONTENT_CONFIRMED_AT IS NULL
+            </when>
+            <!-- 주문 내용 확인 일시 ≤ 결제 완료 일시 (OC-120 A) -->
+            <when test="rule == 'CONTENT_CONFIRMED_AFTER_PAYMENT'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+                 WHERE d.ORDER_CONTENT_CONFIRMED_AT &gt; o.PAYMENT_COMPLETED_AT
+            </when>
+            <!-- 도서산간 배송비 > 0 ⇔ 도서산간 구분이 NONE이 아님 (OC-98 A) -->
+            <when test="rule == 'REMOTE_AREA_FEE'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+                 WHERE (o.REMOTE_AREA_DELIVERY_FEE_AMT &gt; 0) &lt;&gt; (d.REMOTE_AREA_CD IS NOT NULL AND d.REMOTE_AREA_CD &lt;&gt; 'NONE')
+            </when>
+            <!-- 파기 전이면 수령인·배송지 필수 칸 (OC-103 A). 선물 수락 전 판단은 주문 부가 정보(2차)가 생길 때, 1차는 선물 주문이 아닌 주문만 -->
+            <when test="rule == 'RECIPIENT_REQUIRED'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+                 WHERE o.GIFT_ORDER_YN = 'N' AND d.PII_PURGED_AT IS NULL
+                   AND (d.RECIPIENT_NM IS NULL OR d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC IS NULL OR d.RECIPIENT_MOBILE_PHONE_NUMBER_HASH IS NULL
+                        OR d.POSTAL_CODE_VAL IS NULL OR d.ROAD_ADDR IS NULL OR d.LEGAL_DONG_CD IS NULL OR d.DELIVERY_PLACE_CD IS NULL
+                        OR d.REMOTE_AREA_CD IS NULL)
+            </when>
+            <!-- 주문 등급 할인 = 주문 상품 등급 할인 합 (OC-266 A). 대상 금액·할인율 대조는 반올림 규칙 확인 뒤 -->
+            <when test="rule == 'GRADE_DISCOUNT_SUM'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 GROUP BY o.ORDER_ID, o.GRADE_DISCOUNT_AMT
+                HAVING o.GRADE_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_GRADE_DISCOUNT_AMT)
+            </when>
+            <!-- 주문 상품 결제 분담액 = 상품 금액 − (할인 + 구매 적립금 + 기타 적립금 + 예치금) (6-1 A, OC-157 A, OC-231 A) -->
+            <when test="rule == 'ITEM_PAYMENT_AMT'">
+                SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 WHERE i.ITEM_PAYMENT_AMT &lt;&gt; i.PRODUCT_AMT - (d.ITEM_DISCOUNT_AMT + d.ITEM_PURCHASE_POINT_USED_AMT + d.ITEM_OTHER_POINT_USED_AMT + d.ITEM_DEPOSIT_USED_AMT)
+            </when>
+            <!-- 모든 주문 상품에 주문 상품 상세 행 1개 (OC-231 A) -->
+            <when test="rule == 'ITEM_DETAIL_MISSING'">
+                SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
+                 WHERE NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_DETAIL d WHERE d.ORDER_ITEM_ID = i.ORDER_ITEM_ID)
+            </when>
+            <!-- 상품·가격 소속 (OC-303 A, OC-308 A): SKU의 스타일, 가격 행의 스타일, 주문 일시가 가격 행 적용 기간 안, 판매가 사본 -->
+            <when test="rule == 'ITEM_PRICE_OWNERSHIP'">
+                SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
+                  JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+                  JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                  JOIN PRD_PRICE_HIST h ON h.PRICE_HIST_ID = i.PRICE_HIST_ID
+                 WHERE c.STYLE_ID &lt;&gt; i.STYLE_ID OR h.STYLE_ID &lt;&gt; i.STYLE_ID
+                    OR o.ORDERED_AT &lt; h.APPLY_START_AT OR (h.APPLY_END_AT IS NOT NULL AND o.ORDERED_AT &gt;= h.APPLY_END_AT)
+                    OR NOT (i.SALE_PRICE_AMT &lt;=&gt; h.SALE_PRICE_AMT)
+            </when>
+            <!-- 주문 일시가 그 스타일·컬러 최초 공개 일시보다 이름 (OC-327 A) -->
+            <when test="rule == 'ORDERED_BEFORE_DISPLAY'">
+                SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
+                  JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+                  JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID
+                  JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                 WHERE s.FIRST_DISPLAYED_AT IS NULL OR c.FIRST_DISPLAYED_AT IS NULL
+                    OR o.ORDERED_AT &lt; s.FIRST_DISPLAYED_AT OR o.ORDERED_AT &lt; c.FIRST_DISPLAYED_AT
+            </when>
+            <!-- 한 주문의 장바구니 쿠폰은 같은 값이거나 NULL (OC-153 A) -->
+            <when test="rule == 'CART_COUPON_SAME'">
+                SELECT CONCAT('ORD_ORDER:', i.ORDER_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 GROUP BY i.ORDER_ID HAVING COUNT(DISTINCT d.CART_MEMBER_COUPON_ID) &gt; 1
+            </when>
+            <!-- 상태 이력 여러 행 규칙 (7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태. 부분 취소는 상태가 그대로라 이력 행을 만들지 않아(OC-168 A)
+                 수량 누계는 이력 합과 맞지 않는다. 정정 되돌림·근거 운송장 소속·결품 키·판정 수량·자동 확정 기준·미수령 재확정 근거 대조는 다음 검증 범위 -->
+            <when test="rule == 'STATUS_HIST_CHAIN'">
+                SELECT CONCAT('ORD_ORDER_ITEM_STATUS_HIST:', x.ORDER_ITEM_STATUS_HIST_ID) AS K FROM (
+                    SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.PREVIOUS_STATUS_CD,
+                           LAG(h.NEW_STATUS_CD) OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS PREV_NEW,
+                           ROW_NUMBER() OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS RN
+                      FROM ORD_ORDER_ITEM_STATUS_HIST h) x
+                 WHERE x.RN &gt; 1 AND NOT (x.PREVIOUS_STATUS_CD &lt;=&gt; x.PREV_NEW)
+            </when>
+            <!-- 현재 상태: 첫 행 ORDER_CREATED가 있고 상세 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A) -->
+            <otherwise>
+                SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM_DETAIL d
+                 WHERE NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE h.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+                                      AND h.STATUS_CHANGE_REASON_CD = 'ORDER_CREATED' AND h.PREVIOUS_STATUS_CD IS NULL)
+                    OR NOT (d.ORDER_ITEM_STATUS_CD &lt;=&gt; (SELECT h.NEW_STATUS_CD FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE h.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+                                                          ORDER BY h.ORDER_ITEM_ROW_VER DESC, h.ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1))
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="check" resultType="string">
+        SELECT K FROM (<include refid="rule"/>) x ORDER BY K LIMIT #{limit}
+    </select>
+
+    <select id="countCheck" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="rule"/>) x
+    </select>
+</mapper>

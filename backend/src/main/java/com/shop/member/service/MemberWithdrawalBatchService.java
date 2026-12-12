@@ -3,6 +3,7 @@ package com.shop.member.service;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
+import com.shop.batch.DailyChecks;
 import com.shop.common.history.StatusHistory;
 import com.shop.member.MemberProperties;
 import com.shop.member.domain.AccountRows.MemberState;
@@ -25,11 +26,14 @@ import java.util.List;
  * ② 상태 이력 ③ 회원 상세 → 로그인 계정 → 토큰 행 → 기기 행 삭제 ④ 알림 대기 행 취소·끝난 행 수신처 해시 NULL (C-262).
  * 외부 분석: 국외 이전 동의 이력이 한 번도 없으면 외부 전송 없음 + 식별값 NULL, 있으면 요청 대기(식별값 유지). 요청 대기 행을 처리하는
  * 업체 어댑터·재시도 배치는 분석 업체 계약 때 (IM-242 A). 동의 행·가입 유입 경로는 남긴다 (28-1).
+ * 끝 단계로 회원 매일 검증 규칙(탈퇴 회원의 상세 행 남음, C-190 A)을 대조한다 (구현 IM-249 A).
  */
 @Service
 public class MemberWithdrawalBatchService {
 
     public static final String JOB = "MBR_WITHDRAWAL_BATCH";
+    /** 끝 단계 매일 검증 규칙 (구현 IM-249 A) */
+    public static final List<String> CHECK_RULES = List.of("WITHDRAWN_DETAIL_REMAINS");
 
     private final BatchRunner runner;
     private final MemberAccountMapper mapper;
@@ -37,15 +41,18 @@ public class MemberWithdrawalBatchService {
     private final NotificationService notifications;
     private final MemberProperties props;
     private final TransactionTemplate tx;
+    private final DailyChecks checks;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, StatusHistory history,
-                                        NotificationService notifications, MemberProperties props, PlatformTransactionManager tm) {
+                                        NotificationService notifications, MemberProperties props, PlatformTransactionManager tm,
+                                        DailyChecks checks) {
         this.runner = runner;
         this.mapper = mapper;
         this.history = history;
         this.notifications = notifications;
         this.props = props;
         this.tx = new TransactionTemplate(tm);
+        this.checks = checks;
     }
 
     @Scheduled(cron = "${shop.batch.schedule.mbr-withdrawal-batch:0 0 3 * * *}", zone = "Asia/Seoul")
@@ -63,6 +70,8 @@ public class MemberWithdrawalBatchService {
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
             }
+            // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음 (C-190 A, 구현 IM-249 A)
+            checks.run(ctx, JOB, "회원 매일 검증", CHECK_RULES, mapper::countCheck, mapper::check, null);
         });
     }
 

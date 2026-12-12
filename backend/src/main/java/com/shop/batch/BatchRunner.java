@@ -28,12 +28,14 @@ import java.util.function.Function;
  *   <li>본문은 대상마다 자기 트랜잭션으로 처리한다 (IM-76 A). 실행 행은 업무 트랜잭션 밖이다 (BT-18 A).</li>
  *   <li>건수·실패 건 목록·상태로 실행 행을 끝내고 같은 트랜잭션에서 잠금을 푼다.</li>
  * </ol>
- * 행위자는 BATCH + 작업 코드 (BT-22 A).
+ * 행위자는 BATCH + 작업 코드 (BT-22 A). 만료된 잠금을 넘겨받으면 앞 실행 중 행을 중단으로 끝낸다 (BT-17 A, 구현 IM-256 A).
  */
 @Service
 public class BatchRunner {
 
     private static final Logger log = LoggerFactory.getLogger(BatchRunner.class);
+    /** 죽은 실행을 중단으로 끝낼 때 오류 요약 (BT-17 A) */
+    public static final String ABORT_SUMMARY = "진행 없음 한도 초과";
 
     /** 배치 본문 */
     public interface Body {
@@ -77,7 +79,11 @@ public class BatchRunner {
             }
             run.batchRunStatusCd = "RUNNING";
             Boolean locked = tx.execute(s -> {
+                // 작업 행을 먼저 잠근다: 실행 행 INSERT의 FK 공유 잠금 뒤 작업 행 UPDATE로 두 서버가 교착하지 않게 (구현 IM-257 A 동시성 테스트에서 찾음)
+                mapper.lockJobRow(job.batchJobId);
                 mapper.insertRun(run);
+                // 만료된 잠금을 잡을 때 앞 실행이 아직 실행 중이면 중단으로 끝낸다 (BT-17 A, 구현 IM-256 A)
+                mapper.abortExpiredCurrentRun(job.batchJobId, start, ABORT_SUMMARY, jobCd);
                 if (mapper.acquireLock(job.batchJobId, run.batchRunId, instance, start.plusMinutes(job.executionLimitMinuteCnt), start, start, jobCd) == 0) {
                     s.setRollbackOnly();
                     return false;

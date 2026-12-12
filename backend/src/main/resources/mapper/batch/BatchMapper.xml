@@ -7,6 +7,10 @@
           FROM SYS_BATCH_JOB WHERE JOB_CD = #{jobCd} AND DELETED_AT IS NULL
     </select>
 
+    <select id="lockJobRow" resultType="long">
+        SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = #{jobId} FOR UPDATE
+    </select>
+
     <insert id="insertRun" useGeneratedKeys="true" keyProperty="batchRunId">
         INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, ATTEMPT_SN,
                                    ONCE_PER_BASE_DATE_YN, TARGET_CNT, SUCCESS_CNT, FAILURE_CNT, SKIP_CNT, ERROR_SUMMARY_CN,
@@ -47,4 +51,60 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE BATCH_RUN_ID = #{batchRunId} AND BATCH_RUN_STATUS_CD = 'RUNNING'
     </update>
+
+    <update id="abortExpiredCurrentRun">
+        UPDATE SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.CURRENT_BATCH_RUN_ID = r.BATCH_RUN_ID
+           SET r.BATCH_RUN_STATUS_CD = 'ABORTED', r.ENDED_AT = #{now}, r.ERROR_SUMMARY_CN = #{summary},
+               r.UPDATED_BY_TYPE_CD = 'BATCH', r.UPDATED_BY = #{updatedBy}, r.UPDATED_AT = #{now}
+         WHERE j.BATCH_JOB_ID = #{jobId} AND j.LOCK_EXPIRES_AT &lt; #{now} AND r.BATCH_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <select id="findMonitorJobs" resultType="com.shop.batch.MonitorJob">
+        SELECT j.BATCH_JOB_ID, j.JOB_CD, j.EXPECTED_INTERVAL_MINUTE_CNT, j.PII_PURGE_YN, j.LAST_ALERTED_AT, j.LAST_ALERT_REASON_CD,
+               (SELECT MAX(r.STARTED_AT) FROM SYS_BATCH_RUN r WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID) AS LAST_STARTED_AT,
+               (SELECT MAX(r.BATCH_RUN_ID) FROM SYS_BATCH_RUN r WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID) AS LAST_RUN_ID
+          FROM SYS_BATCH_JOB j
+         WHERE j.USE_YN = 'Y' AND j.DELETED_AT IS NULL
+         ORDER BY j.BATCH_JOB_ID
+    </select>
+
+    <select id="findRunningRuns" resultType="com.shop.batch.MonitorRun">
+        SELECT r.BATCH_RUN_ID, r.BATCH_JOB_ID, j.JOB_CD, r.STARTED_AT, r.LAST_PROGRESS_AT,
+               j.EXECUTION_LIMIT_MINUTE_CNT, j.NO_PROGRESS_LIMIT_MINUTE_CNT
+          FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+         WHERE r.BATCH_RUN_STATUS_CD = 'RUNNING' AND j.DELETED_AT IS NULL
+         ORDER BY r.BATCH_RUN_ID
+    </select>
+
+    <select id="findRecentFinishedStatuses" resultType="string">
+        SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN
+         WHERE BATCH_JOB_ID = #{jobId} AND BATCH_RUN_STATUS_CD NOT IN ('RUNNING', 'SKIPPED')
+         ORDER BY STARTED_AT DESC, BATCH_RUN_ID DESC LIMIT #{limit}
+    </select>
+
+    <update id="abortRun">
+        UPDATE SYS_BATCH_RUN
+           SET BATCH_RUN_STATUS_CD = 'ABORTED', ENDED_AT = #{now}, ERROR_SUMMARY_CN = #{summary},
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{now}
+         WHERE BATCH_RUN_ID = #{runId} AND BATCH_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <update id="releaseLockOfRun">
+        UPDATE SYS_BATCH_JOB
+           SET LOCK_EXPIRES_AT = NULL, LOCK_OWNER_INSTANCE_NM = NULL, CURRENT_BATCH_RUN_ID = NULL,
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{jobId} AND CURRENT_BATCH_RUN_ID = #{runId}
+    </update>
+
+    <update id="claimAlert">
+        UPDATE SYS_BATCH_JOB
+           SET LAST_ALERTED_AT = #{now}, LAST_ALERT_REASON_CD = #{reason},
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{now}
+         WHERE BATCH_JOB_ID = #{jobId}
+           AND NOT (LAST_ALERT_REASON_CD &lt;=&gt; #{reason} AND LAST_ALERTED_AT &gt; #{repeatFrom})
+    </update>
+
+    <select id="findResponsibleAdmin" resultType="long">
+        SELECT RESPONSIBLE_ADMIN_USER_ID FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = #{jobId}
+    </select>
 </mapper>

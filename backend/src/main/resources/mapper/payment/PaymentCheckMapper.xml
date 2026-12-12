@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 결제 매일 검증 PAY_DAILY_CHECK (구현 IM-248 A·IM-250 A·IM-251 A). 규칙 출처는 DDL 백엔드 구현 목록의 결제 매일 검증 항목.
+     결제 행 규칙(PAY_PAYMENT:ID)은 결제 처리 정보, 취소 상세 규칙(PAY_PAYMENT_CANCEL:ID)은 취소 상세에 예외 수동 처리를 표시한다 (PYC-89 A, PYC-125 A). -->
+<mapper namespace="com.shop.payment.mapper.PaymentCheckMapper">
+
+    <sql id="base">
+        FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pp ON pp.PAYMENT_ID = p.PAYMENT_ID
+    </sql>
+    <sql id="baseMd">
+        FROM PAY_PAYMENT p JOIN PAY_PAYMENT_METHOD_DETAIL md ON md.PAYMENT_ID = p.PAYMENT_ID
+    </sql>
+    <sql id="baseCancel">
+        FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT_CANCEL_DETAIL cd ON cd.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+    </sql>
+
+    <sql id="rule">
+        <choose>
+            <!-- 원클릭이면 저장 결제수단 ID, MID 용도 BILLING (1-4 A, 8-2 B) -->
+            <when test="rule == 'ONE_CLICK_SAVED_METHOD'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.PAYMENT_METHOD_CD = 'ONE_CLICK' AND (pp.SAVED_PAYMENT_METHOD_ID IS NULL OR NOT (pp.MID_PURPOSE_CD &lt;=&gt; 'BILLING'))
+            </when>
+            <!-- 결제 수단 NULL이면 통합 결제창이고 READY·AUTHENTICATED·UNKNOWN·FAILED·EXPIRED (PYC-79 B) -->
+            <when test="rule == 'NULL_METHOD_INTEGRATED'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.PAYMENT_METHOD_CD IS NULL
+                   AND (NOT (pp.PAYMENT_WINDOW_TYPE_CD &lt;=&gt; 'PG_INTEGRATED') OR p.PAYMENT_STATUS_CD NOT IN ('READY', 'AUTHENTICATED', 'UNKNOWN', 'FAILED', 'EXPIRED'))
+            </when>
+            <!-- 간편결제 승인이면 간편결제사(또는 원래 값)·안의 수단, 간편결제가 아니면 간편결제 칸 NULL (2-5 A, PYC-60 A, PYC-63 A) -->
+            <when test="rule == 'EASY_PAY_COLUMNS'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE (p.PAYMENT_METHOD_CD = 'EASY_PAY' AND p.PAYMENT_STATUS_CD = 'APPROVED'
+                        AND (COALESCE(pp.EASY_PAY_PROVIDER_CD, pp.PG_EASY_PAY_PROVIDER_RAW_VAL) IS NULL OR pp.EASY_PAY_INNER_METHOD_CD IS NULL))
+                    OR (NOT (p.PAYMENT_METHOD_CD &lt;=&gt; 'EASY_PAY')
+                        AND (pp.EASY_PAY_PROVIDER_CD IS NOT NULL OR pp.PG_EASY_PAY_PROVIDER_RAW_VAL IS NOT NULL OR pp.EASY_PAY_INNER_METHOD_CD IS NOT NULL
+                             OR pp.EASY_PAY_INNER_CARD_AMT IS NOT NULL OR pp.EASY_PAY_INNER_CASH_AMT IS NOT NULL))
+            </when>
+            <!-- 간편결제 승인이면 안의 카드·현금성 금액이 있고 합 = 승인 금액 (2-5 A, PYC-61 A). 수단별 0·> 0 세부는 다음 검증 범위 -->
+            <when test="rule == 'EASY_PAY_INNER_AMT'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.PAYMENT_METHOD_CD = 'EASY_PAY' AND p.PAYMENT_STATUS_CD = 'APPROVED'
+                   AND (pp.EASY_PAY_INNER_CARD_AMT IS NULL OR pp.EASY_PAY_INNER_CASH_AMT IS NULL
+                        OR pp.EASY_PAY_INNER_CARD_AMT + pp.EASY_PAY_INNER_CASH_AMT &lt;&gt; p.APPROVED_AMT)
+            </when>
+            <!-- 결제창 BILLING ⇔ 원클릭, DIRECT_CARD이면 CARD, DIRECT_EASY_PAY이면 EASY_PAY (PYC-66 A, PYC-83 A) -->
+            <when test="rule == 'WINDOW_METHOD'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE (pp.PAYMENT_WINDOW_TYPE_CD &lt;=&gt; 'BILLING') &lt;&gt; (p.PAYMENT_METHOD_CD &lt;=&gt; 'ONE_CLICK')
+                    OR (pp.PAYMENT_WINDOW_TYPE_CD = 'DIRECT_CARD' AND NOT (p.PAYMENT_METHOD_CD &lt;=&gt; 'CARD'))
+                    OR (pp.PAYMENT_WINDOW_TYPE_CD = 'DIRECT_EASY_PAY' AND NOT (p.PAYMENT_METHOD_CD &lt;=&gt; 'EASY_PAY'))
+            </when>
+            <!-- 승인이면 PG 승인 거래번호·정산 방식 (PYC-74 A, PYC-76 A) -->
+            <when test="rule == 'APPROVED_TRANSACTION'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.PAYMENT_STATUS_CD = 'APPROVED' AND (pp.PG_APPROVAL_TRANSACTION_NO IS NULL OR pp.SETTLEMENT_METHOD_CD IS NULL)
+            </when>
+            <!-- 정산 방식 CARD_DIRECT이면 수단 CARD·ONE_CLICK (1-7 C, PYC-76 A) -->
+            <when test="rule == 'CARD_DIRECT_METHOD'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE pp.SETTLEMENT_METHOD_CD = 'CARD_DIRECT' AND NOT (COALESCE(p.PAYMENT_METHOD_CD, '') IN ('CARD', 'ONE_CLICK'))
+            </when>
+            <!-- MID 용도 BILLING ⇔ 원클릭, 수단 NULL이면 BILLING 불가 (2-6 A, PYC-80 A) -->
+            <when test="rule == 'MID_BILLING'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE pp.MID_PURPOSE_CD IS NOT NULL AND (pp.MID_PURPOSE_CD = 'BILLING') &lt;&gt; (p.PAYMENT_METHOD_CD &lt;=&gt; 'ONE_CLICK')
+            </when>
+            <!-- 결과 확정 경로 MANUAL이면 확정 사유·예외 완료 일시 (3-2 C, PYC-48 A) -->
+            <when test="rule == 'MANUAL_CONFIRM_REASON'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.RESULT_CONFIRM_ROUTE_CD = 'MANUAL' AND (pp.RESULT_CONFIRM_REASON_CN IS NULL OR pp.MANUAL_CHECK_RESOLVED_AT IS NULL)
+            </when>
+            <!-- 승인이 아니면 현금영수증 대상 금액 0 (PYC-70 A) -->
+            <when test="rule == 'CASH_RECEIPT_NOT_APPROVED'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.PAYMENT_STATUS_CD &lt;&gt; 'APPROVED' AND pp.CASH_RECEIPT_TARGET_AMT &lt;&gt; 0
+            </when>
+            <!-- 현금영수증 대상 금액 ≤ 승인 금액 (PYC-70 A, PYC-84 A). 수단별로 더 좁히는 것은 다음 검증 범위 -->
+            <when test="rule == 'CASH_RECEIPT_LIMIT'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="base"/>
+                 WHERE p.PAYMENT_STATUS_CD = 'APPROVED' AND pp.CASH_RECEIPT_TARGET_AMT &gt; COALESCE(p.APPROVED_AMT, 0)
+            </when>
+            <!-- 카드 계열 승인이면 카드사(또는 원래 값)·마스킹 카드번호·승인번호 (2-5 A, PYC-62 A) -->
+            <when test="rule == 'CARD_APPROVAL_COLUMNS'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="baseMd"/>
+                 WHERE p.PAYMENT_METHOD_CD IN ('CARD', 'ONE_CLICK') AND p.PAYMENT_STATUS_CD = 'APPROVED'
+                   AND (COALESCE(md.CARD_COMPANY_CD, md.PG_CARD_COMPANY_RAW_VAL) IS NULL OR md.MASKED_CARD_NUMBER_VAL IS NULL OR md.CARD_APPROVAL_NO IS NULL)
+            </when>
+            <!-- 카드·원클릭 승인이면 본인 확인 방식이 있고 NONE 아님 (9-5 A) -->
+            <when test="rule == 'CARD_IDENTITY_METHOD'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="baseMd"/>
+                 WHERE p.PAYMENT_METHOD_CD IN ('CARD', 'ONE_CLICK') AND p.PAYMENT_STATUS_CD = 'APPROVED'
+                   AND (md.IDENTITY_VERIFICATION_METHOD_CD IS NULL OR md.IDENTITY_VERIFICATION_METHOD_CD = 'NONE')
+            </when>
+            <!-- 가상계좌가 아니면 가상계좌 칸, 휴대폰 결제가 아니면 휴대폰 칸 모두 NULL (2-4 A, PYC-79 B) -->
+            <when test="rule == 'OTHER_METHOD_COLUMNS'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="baseMd"/>
+                 WHERE (NOT (p.PAYMENT_METHOD_CD &lt;=&gt; 'VIRTUAL_ACCOUNT')
+                        AND (md.VIRTUAL_ACCOUNT_BANK_CD IS NOT NULL OR md.VIRTUAL_ACCOUNT_NUMBER_VAL IS NOT NULL OR md.DEPOSIT_DUE_AT IS NOT NULL
+                             OR md.DEPOSITOR_NM IS NOT NULL OR md.VIRTUAL_ACCOUNT_WEBHOOK_SECRET_HASH IS NOT NULL))
+                    OR (NOT (p.PAYMENT_METHOD_CD &lt;=&gt; 'MOBILE_PHONE')
+                        AND (md.MOBILE_CARRIER_CD IS NOT NULL OR md.MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR md.MASKED_MOBILE_PHONE_NUMBER_VAL IS NOT NULL))
+            </when>
+            <!-- 원클릭 승인이면 본인 확인 주체 MERCHANT·방식 PAYMENT_PIN (1-4 A, 9-5 A) -->
+            <when test="rule == 'ONE_CLICK_IDENTITY'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="baseMd"/>
+                 WHERE p.PAYMENT_METHOD_CD = 'ONE_CLICK' AND p.PAYMENT_STATUS_CD = 'APPROVED'
+                   AND (NOT (md.IDENTITY_VERIFIER_CD &lt;=&gt; 'MERCHANT') OR NOT (md.IDENTITY_VERIFICATION_METHOD_CD &lt;=&gt; 'PAYMENT_PIN'))
+            </when>
+            <!-- 간편결제 승인이면 본인 확인 주체 EASY_PAY_PROVIDER (2-5 A, 9-5 A) -->
+            <when test="rule == 'EASY_PAY_IDENTITY'">
+                SELECT CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) AS K <include refid="baseMd"/>
+                 WHERE p.PAYMENT_METHOD_CD = 'EASY_PAY' AND p.PAYMENT_STATUS_CD = 'APPROVED'
+                   AND NOT (md.IDENTITY_VERIFIER_CD &lt;=&gt; 'EASY_PAY_PROVIDER')
+            </when>
+            <!-- 취소 사유 ↔ 환불 요청 근거 (PYC-182 A). 결품 취소는 요청 사유 OUT_OF_STOCK_REFUND (PYC-190 A), FDS 검토 취소는 운영자가 정하는 사유라 뺌 (반영 해석) -->
+            <when test="rule == 'CANCEL_REASON_BASIS'">
+                SELECT CONCAT('PAY_PAYMENT_CANCEL:', c.PAYMENT_CANCEL_ID) AS K FROM PAY_PAYMENT_CANCEL c
+                  JOIN PAY_REFUND_REQUEST rr ON rr.REFUND_REQUEST_ID = c.REFUND_REQUEST_ID
+                 WHERE c.PAYMENT_CANCEL_REASON_CD &lt;&gt; 'FDS_REVIEW_CANCEL'
+                   AND NOT (CASE c.PAYMENT_CANCEL_REASON_CD
+                                WHEN 'CLAIM_REFUND' THEN rr.CLAIM_ID IS NOT NULL
+                                WHEN 'ORDER_CHANGE_ADJUSTMENT' THEN rr.ORDER_CHANGE_HIST_ID IS NOT NULL
+                                WHEN 'OUT_OF_STOCK_CANCEL' THEN rr.PAYMENT_REFUND_REASON_CD &lt;=&gt; 'OUT_OF_STOCK_REFUND'
+                                ELSE rr.PAYMENT_REFUND_REASON_CD &lt;=&gt; c.PAYMENT_CANCEL_REASON_CD END)
+            </when>
+            <!-- 이체 참조 번호가 있으면 환불 방법 BANK_TRANSFER (PYC-212 A, PYC-125 A) -->
+            <when test="rule == 'TRANSFER_METHOD'">
+                SELECT CONCAT('PAY_PAYMENT_CANCEL:', c.PAYMENT_CANCEL_ID) AS K <include refid="baseCancel"/>
+                 WHERE cd.TRANSFER_REFERENCE_NO IS NOT NULL AND NOT (c.REFUND_METHOD_CD &lt;=&gt; 'BANK_TRANSFER')
+            </when>
+            <!-- 환불 방법 BANK_TRANSFER이면 환불 계좌(파기 전), DEPOSIT_CREDIT이면 동의 일시 (5-5 A, 5-6 A, PYC-125 A) -->
+            <when test="rule == 'REFUND_ACCOUNT'">
+                SELECT CONCAT('PAY_PAYMENT_CANCEL:', c.PAYMENT_CANCEL_ID) AS K <include refid="baseCancel"/>
+                 WHERE (c.REFUND_METHOD_CD = 'BANK_TRANSFER' AND c.PII_PURGED_AT IS NULL
+                        AND (cd.REFUND_BANK_CD IS NULL OR cd.REFUND_ACCOUNT_NUMBER_ENC IS NULL OR cd.REFUND_ACCOUNT_HOLDER_NM IS NULL))
+                    OR (c.REFUND_METHOD_CD = 'DEPOSIT_CREDIT' AND cd.DEPOSIT_CREDIT_CONSENTED_AT IS NULL)
+            </when>
+            <!-- 계좌 이체 완료면 예금주 확인 결과 MATCHED (5-6 A, PYC-125 A) -->
+            <otherwise>
+                SELECT CONCAT('PAY_PAYMENT_CANCEL:', c.PAYMENT_CANCEL_ID) AS K <include refid="baseCancel"/>
+                 WHERE c.REFUND_METHOD_CD = 'BANK_TRANSFER' AND c.CANCEL_PROCESS_STATUS_CD = 'COMPLETED'
+                   AND NOT (cd.ACCOUNT_HOLDER_VERIFY_RESULT_CD &lt;=&gt; 'MATCHED')
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="check" resultType="string">
+        SELECT K FROM (<include refid="rule"/>) x ORDER BY K LIMIT #{limit}
+    </select>
+
+    <select id="countCheck" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="rule"/>) x
+    </select>
+
+    <select id="allKeys" resultType="string">
+        SELECT DISTINCT K FROM (<include refid="rule"/>) x ORDER BY K
+    </select>
+
+    <!-- 결제 예외 수동 처리 표시: 아직 예외가 아닐 때만, 사유 OTHER (IM-251 A) -->
+    <update id="flagPayment">
+        UPDATE PAY_PAYMENT_PROCESSING
+           SET MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'OTHER',
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PAYMENT_ID = #{id} AND MANUAL_CHECK_REQUIRED_YN = 'N'
+    </update>
+
+    <update id="flagCancel">
+        UPDATE PAY_PAYMENT_CANCEL_DETAIL
+           SET MANUAL_CHECK_REQUIRED_YN = 'Y', CANCEL_MANUAL_CHECK_REASON_CD = 'OTHER',
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PAYMENT_CANCEL_ID = #{id} AND MANUAL_CHECK_REQUIRED_YN = 'N'
+    </update>
+</mapper>
