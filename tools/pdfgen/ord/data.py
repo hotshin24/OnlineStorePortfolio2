@@ -216,7 +216,7 @@ table(t='ORD_ORDER_DETAIL', ko='주문 상세 (주문과 1:1)', en='Order Detail
   ('ORDER_RECEIPT_NOTIFIED_AT','청약 수신 확인 통지 일시','Order Receipt Confirmation Notified At',TS,'Y','','','청약(주문)을 받았다는 확인과 판매 가능 여부를 통지한 발송 성공 일시 (전자상거래법 14조 1항). 계약 서면과 따로 보낸다 (OC-121 B).'),
   ('CONTRACT_DOCUMENT_ISSUED_AT','계약 내용 서면 교부 일시','Contract Document Issued At',TS,'Y','','CK (테이블 수준)','계약 내용 서면(주문 완료 알림톡·문자·이메일) 발송이 성공한 시각. 청약철회 기간 시작점 (3-9 A, 전자상거래법 13조 2항, 17조 1항). 알림톡이 실패하면 문자·이메일로 바꿔 다시 보내고, 정책값 `ORDER_POLICY.CONTRACT_DOC_RESEND_MAX` 횟수까지 실패하면 관리자에게 알린다. 출고 요청은 결제 완료(선물은 수락) 트랜잭션에서 만들어지고, 이 값이 NULL이면 배송이 창고 작업 지시(`DLV_SHIPMENT_REQUEST.WAREHOUSE_RELEASED_AT`)를 막는다(13조 2항 "공급할 때까지 교부", 애플리케이션 검사, OC-239 A로 OC-118 A의 "출고 요청을 막음"을 바꿈). 미교부 주문은 함수 인덱스로 찾는다 (OC-117 A, OC-118 A, 표기 OC-269 A).'),
   ('CONTRACT_DOCUMENT_CHANNEL_CD','계약 서면 교부 수단 코드','Contract Document Delivery Channel Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)','발송에 성공한 수단(알림톡 / 문자 / 이메일). 다른 수단으로 다시 보내면 성공한 수단을 남긴다. 알림 기록의 보관 기간에 기대지 않고 주문과 같이 보관한다 (OC-119 A).'),
-  ('CONTRACT_DOCUMENT_TEMPLATE_VER','계약 서면 양식 버전','Contract Document Template Version','VARCHAR(20)','Y','','CK (테이블 수준)','서면 내용은 주문 데이터와 양식 버전으로 다시 만든다 (3-9 A).'),
+  ('CONTRACT_DOCUMENT_TEMPLATE_VER','계약 서면 양식 버전','Contract Document Template Version','VARCHAR(20)','Y','','CK (테이블 수준)','서면 내용은 주문 데이터와 양식 버전으로 다시 만든다 (3-9 A). 값은 교부에 성공한 알림 발송의 계약 서면 템플릿 버전 번호 `SYS_NOTIFICATION_TEMPLATE.TEMPLATE_VERSION_NO`를 복사한다 (알림 NT-10 A, 2026-12-13).'),
  ]),
  ('주문 요청·유입', [  # 주문 유입 정보에서 옮김 (OC-136 A, OC-138 B)
   ('ORDER_REQUEST_IP','주문 요청 IP 주소','Order Request IP Address','VARCHAR(45)','Y','','','주문을 만든 요청의 IP (IPv6까지 45자). 재판매 의심 합산(8-3 A)과 결제 도용 분쟁 소명에 쓴다. 회원 도메인과 같이 평문 + 저장 암호화 (선행 5). '
@@ -880,7 +880,7 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
   ('IDENTITY_CHECK_METHOD_CD','본인 확인 방법 코드','Identity Check Method Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)',
    '배송지 변경·회원 연결·조회 잠금 해제·선물 수락이면 NOT NULL, 그 밖에는 NULL (OC-206 A). 잠금 해제 수단은 이 값으로 본다: 휴대폰 본인인증 = 인증 해제, 없음 + 행위자 `ADMIN` = 관리자 해제 (OC-208 C).'),
   ('IDENTITY_VERIFICATION_LOG_ID','근거 본인인증 로그 식별 번호','Source Identity Verification Log Identifier',ID,'Y','','IX, CK (테이블 수준)',
-   '`MBR_IDENTITY_VERIFICATION_LOG`의 행. 본인 확인 방법이 휴대폰 본인인증이면 NOT NULL, 그 밖에는 NULL. FK 없는 값 참조이고 로그는 1년 보관이다. 1회 사용은 로그의 `USED_AT`이 막는다 (C-107 A, OC-207 C).'),
+   '회원 외부 인증 연동 로그 `MBR_EXTERNAL_AUTHENTICATION_LOG`의 본인인증 행 `EXTERNAL_AUTHENTICATION_LOG_ID` (회원 C-193 B로 본인인증 로그·소셜 로그를 합침). 본인 확인 방법이 휴대폰 본인인증이면 NOT NULL, 그 밖에는 NULL. FK 없는 값 참조이고 로그는 기록한 달의 말일부터 1년 보관이다. 1회 사용은 로그의 `USED_AT`이 막는다 (C-107 A, OC-207 C).'),
   ('VERIFICATION_CODE_ID','근거 인증번호 식별 번호','Source Verification Code Identifier',ID,'Y','','CK (테이블 수준)','`SYS_VERIFICATION_CODE`의 행(선물 수락 본인 확인, OC-111 A). 본인 확인 방법이 인증번호 문자이면 NOT NULL. FK 없는 값 참조 (`SYS` 미설계, OC-207 C).'),
   ('REQUEST_IP','변경 요청 IP 주소','Change Request IP Address','VARCHAR(45)','Y','','CK (테이블 수준)','접수 경로가 고객 화면인 행만 채운다 (배송지 가로채기 조사). 주문 요청 IP와 같은 배치로 기록 일시 3개월 뒤 NULL (OC-92 C, OC-210 A).'),
   ('REQUEST_DEVICE_IDENTIFIER_VAL','변경 요청 기기 식별 값','Change Request Device Identifier Value','VARCHAR(100)','Y','','CK (테이블 수준)',
@@ -936,7 +936,7 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
 
 table(t='ORD_GUEST_LOOKUP_ATTEMPT_LOG', ko='비회원 주문 조회 시도 로그', en='Guest Order Lookup Attempt Log',
  desc=('비회원 주문 비밀번호 조회(주문번호 + 비밀번호)를 시도할 때마다 성공·실패 모두 1행 (OC-174 A, 2026-12-01 실패 로그 `ORD_GUEST_LOOKUP_FAIL_LOG`에서 이름을 바꿈). '
-  '휴대폰 인증 조회는 회원 본인인증 로그(`MBR_IDENTITY_VERIFICATION_LOG`, 목적 `GUEST_ORDER`)에만 남는다 (OC-184 C). '
+  '휴대폰 인증 조회는 회원 외부 인증 연동 로그(`MBR_EXTERNAL_AUTHENTICATION_LOG`의 본인인증 행, 목적 `GUEST_ORDER`, 회원 C-193 B)에만 남는다 (OC-184 C). '
   '판정 순서: IP·대역 차단 확인 → 자동 입력 방지 확인 → 주문번호 형식 → 주문·비밀번호 확인. IP·대역 차단은 이 로그의 집계로 판정하고 동시 요청 수만큼의 초과는 허용한다 (OC-177 A). '
   '지금 차단 중인지는 마지막 차단 시작 행의 해제 예정 일시로 본다 (OC-187 A). 차단 중 요청은 남기되 집계에서 뺀다 (OC-176 A). '
   '고객 화면은 사유와 상관없이 같은 문구를 보여 주문이 있는지 드러내지 않는다 (OC-183 A). 주문 잠금 해제는 주문 처리 기록에 남긴다 (OC-189 B).'),
@@ -960,7 +960,7 @@ table(t='ORD_GUEST_LOOKUP_ATTEMPT_LOG', ko='비회원 주문 조회 시도 로�
  ('요청 환경', [
   ('REQUEST_IP','조회 요청 IP 주소','Lookup Request IP Address','VARCHAR(45)','N','','IX1','서버가 판정한 실제 접속 IP를 정규화한 표기(IPv6 표기 통일). IP별 실패 집계 기준 (OC-87 B, OC-180 A).'),
   ('REQUEST_IP_PREFIX_VAL','조회 요청 IP 대역','Lookup Request IP Prefix Value','VARCHAR(45)','N','','IX2','IPv4는 /24, IPv6는 /64로 정규화한 대역. 주소를 바꿔 가며 시도하는 공격을 대역 기준으로 집계·차단한다 (OC-180 A).'),
-  ('DEVICE_IDENTIFIER_VAL','기기 또는 브라우저 고유 식별 값','Device or Browser Identifier Value','VARCHAR(100)','Y','','IX3','앱 설치 ID 또는 브라우저 쿠키 ID (회원 `MBR_DEVICE`와 같은 방식). 쿠키 거부·첫 요청은 NULL. 차단 기준이 아니라 같은 기기의 실패·성공을 잇는 분석용 (OC-178 B).'),
+  ('DEVICE_IDENTIFIER_VAL','기기 또는 브라우저 고유 식별 값','Device or Browser Identifier Value','VARCHAR(100)','Y','','IX3','앱 설치 ID 또는 브라우저 쿠키 ID (회원 기기·세션 `MBR_DEVICE_SESSION`과 같은 방식, 회원 C-205 A). 쿠키 거부·첫 요청은 NULL. 차단 기준이 아니라 같은 기기의 실패·성공을 잇는 분석용 (OC-178 B).'),
   ('SALES_CHANNEL_CD','조회 판매 채널 코드','Lookup Sales Channel Code','VARCHAR(20)','N','','CK (PC/MOBILE_WEB/APP)','선행 10.'),
   ('OS_CD','조회 기기 운영체제 코드','Lookup Device Operating System Code','VARCHAR(20)','Y','','','회원 OS 코드 그룹을 함께 쓴다 (주문 `OS_CD`와 같음, OC-179 A).'),
   ('APP_VER','조회 앱 버전','Lookup App Version','VARCHAR(30)','Y','','CK (테이블 수준)','판매 채널이 앱일 때만 (OC-179 A).'),

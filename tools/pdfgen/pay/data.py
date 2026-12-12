@@ -796,7 +796,7 @@ table(t='PAY_PG_API_LOG', ko='PG 호출 요약 로그', en='PG API Call Summary 
   pgcd(),
   cd('PG_API_TYPE_CD','PG API 종류 코드','PG API Type Code',n=30),
   cd('PAYMENT_METHOD_SCOPE_CD','호출 시점 결제 수단 범위 코드','Payment Method Scope Code at Call Time',
-     desc='호출한 순간의 결제 수단(6개), 수단과 무관한 API면 `ALL`, 수단이 아직 정해지지 않은 결제의 호출(통합 결제창에서 수단 선택 전 준비 행 조회 등)이면 `UNDETERMINED`. '
+     desc='호출한 순간의 결제 수단(6개, 2차에 외부 상품권 `GIFT_CERTIFICATE`, PYC-216 A), 수단과 무관한 API면 `ALL`, 수단이 아직 정해지지 않은 결제의 호출(통합 결제창에서 수단 선택 전 준비 행 조회 등)이면 `UNDETERMINED`. '
           '5분 집계는 이 값으로 그대로 묶어, 다시 집계해도 결과가 같다 (PYC-108 A, 7-6 B).'),
  ]),
  ('결과', [
@@ -1030,7 +1030,7 @@ table(t='PAY_PG_METRIC_5MIN', ko='PG 성능 5분 집계', en='PG Performance 5-M
  cols=[
  ('식별', [
   pgcd(),
-  cd('PAYMENT_METHOD_SCOPE_CD','집계 결제 수단 범위 코드','Aggregated Payment Method Scope Code',desc='결제 수단 6개 + 수단과 무관한 API용 `ALL` + 수단 확정 전 `UNDETERMINED`. 호출 로그의 같은 컬럼 값으로 묶는다 (PYC-108 A).'),
+  cd('PAYMENT_METHOD_SCOPE_CD','집계 결제 수단 범위 코드','Aggregated Payment Method Scope Code',desc='결제 수단 6개(2차에 외부 상품권, PYC-216 A) + 수단과 무관한 API용 `ALL` + 수단 확정 전 `UNDETERMINED`. 호출 로그의 같은 컬럼 값으로 묶는다 (PYC-108 A).'),
   cd('PG_API_TYPE_CD','PG API 종류 코드','PG API Type Code',n=30),
   ('AGGREGATION_START_AT','집계 시작 일시','Aggregation Start At',TS,'N','','PK','5분 단위.'),
  ]),
@@ -1055,7 +1055,7 @@ TABLE_GROUPS = [
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
 METHOD = vals(('CARD','카드','Card','PG 결제창'),('ONE_CLICK','원클릭 (저장 카드)','One-Click Saved Card','빌링키 결제'),('EASY_PAY','간편결제','Easy Pay','제공사 코드 필수'),
-              ('VIRTUAL_ACCOUNT','가상계좌','Virtual Account',''),('ACCOUNT_TRANSFER','계좌이체','Account Transfer',''),('MOBILE_PHONE','휴대폰 결제','Mobile Phone Payment','1-4 A'))
+              ('VIRTUAL_ACCOUNT','가상계좌','Virtual Account',''),('ACCOUNT_TRANSFER','계좌이체','Account Transfer',''),('MOBILE_PHONE','휴대폰 결제','Mobile Phone Payment','1-4 A'),('GIFT_CERTIFICATE','외부 상품권','External Gift Certificate','PG 결제창의 문화상품권 등. 상품권 종류는 PG 응답 원문 로그에만 남긴다. 2차 (PYC-216 A, 회원 45-2)'))
 # 카드사·휴대폰 통신사는 회원 공통코드 그룹(`CARD_COMPANY` 1004, `MOBILE_CARRIER` 1024)을 그대로 쓴다: 값·순서·이름을 회원에 맞춤 (2026-12-05 사용자 답 2 A, 전에는 `KB`·`NH`·`LGU`·`MVNO`)
 CARD_CO = vals(('SHINHAN','신한카드','Shinhan Card',''),('SAMSUNG','삼성카드','Samsung Card',''),('KB_KOOKMIN','KB국민카드','KB Kookmin Card',''),('HYUNDAI','현대카드','Hyundai Card',''),
                ('LOTTE','롯데카드','Lotte Card',''),('HANA','하나카드','Hana Card',''),('WOORI','우리카드','Woori Card',''),('BC','BC카드','BC Card',''),('NH_NONGHYUP','NH농협카드','NH Nonghyup Card',''),
@@ -1522,6 +1522,7 @@ for _t, _c in [('PAY_PAYMENT_CANCEL', 'REFUND_REQUEST_ID'), ('PAY_POINT_LEDGER',
 UNCONFIRMED_COLS = {('PAY_PAYMENT_CANCEL_DETAIL', c) for c in ('TRANSFER_REFERENCE_NO', 'TRANSFER_STARTED_AT')}  # 1차 확정 뒤 더함 (2026-12-12 PYC-212 A). 2026-12-05 PYC-195 A로 PG_CODE_GROUP_CD(PYC-192 A) 확정 (전 값은 git 이력)
 # 값 단위 차수 (2026-12-06 PYC-202 A): 1차 테이블 컬럼의 값 중 2차부터 쓰는 값. 정의서 차수 칸과 1차 확정 체크가 이것을 따른다 (키 (테이블, 컬럼, 값))
 PHASE_VAL = {('PAY_PAYMENT_CANCEL_DETAIL', 'REFUND_DEDUCTION_REASON_CD', v): '2차' for v in ('RETURN_SHIPPING_FEE', 'FREEBIE_NOT_RETURNED', 'MULTIPLE')}
+PHASE_VAL.update({(t, c, 'GIFT_CERTIFICATE'): '2차' for t, c in (('PAY_PAYMENT', 'PAYMENT_METHOD_CD'), ('PAY_PG_SETTING', 'PAYMENT_METHOD_CD'), ('PAY_PG_API_LOG', 'PAYMENT_METHOD_SCOPE_CD'), ('PAY_PG_METRIC_5MIN', 'PAYMENT_METHOD_SCOPE_CD'))})  # PYC-216 A (2026-12-13)
 UNCONFIRMED_VALS = set()  # 2026-12-05 PYC-193 A로 OUT_OF_STOCK_REFUND·OUT_OF_STOCK_CANCEL(PYC-190 A) 확정 (전 값은 git 이력)
 UNCONFIRMED_X = {'PYC-212 A'}  # 1차 확정 뒤 더한 UK·CHECK (2026-12-12). 2026-12-05 PYC-194 A로 PYC-182 A·PYC-183 A CHECK 행 확정 (전 값은 git 이력)
 REUSE_NO_ROWS = {}

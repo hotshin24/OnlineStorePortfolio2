@@ -1959,6 +1959,14 @@ C += [
   '출금 요청에 6칸: 다음 조회 예정 일시 `NEXT_INQUIRY_AT`, 조회 횟수 `INQUIRY_CNT`, 예외 수동 처리 필요 여부·사유 `WITHDRAWAL_MANUAL_CHECK_REASON_CD`·완료 일시·처리 관리자(FK). 새 코드 그룹 `WITHDRAWAL_MANUAL_CHECK_REASON`(그룹 1431, 값 101993~101995). '
   'CHECK(필요 Y ⇔ 사유, 완료 일시 ⇔ 처리 관리자, 미처리 예외이면 이체 중이고 다음 조회 NULL은 반영 해석), 인덱스 3개(관리자 FK 인덱스 이름은 64자를 넘어 `MCR_ADMIN_USER_ID`로 줄임). 횟수 기준은 공통코드 `INQUIRY_MAX_COUNT`를 같이 씀. 컬럼 615 → 621, 2차 테이블이라 1차 DDL 그대로. `CONFIRM` "은행 이체 조회"에서 표시할 칸 문장을 지움.'),
 ]
+# 2026-12-13 [일부 반영] 넘김 줄의 남은 일 정리의 결제 몫 (PYC-216). 질문 원문은 handoff/orig_2026-12-13-rest.md, 경위·질문 목록은 상품 PC-347 경위 (handoff/q1213rem.py, choineiu24 계정)
+from q1213rem import entry as _h1213r
+C += [
+ _h1213r('PYC-216', '결제 수단 값 `GIFT_CERTIFICATE` (`PAY_PAYMENT`·`PAY_PG_SETTING` `PAYMENT_METHOD_CD`, 회원 공유 그룹 `PAYMENT_METHOD`)',
+  '값 `GIFT_CERTIFICATE` 외부 상품권을 더함(2차, 값 차수 `PHASE_VAL`로 확정 칸 비움). 상품권 종류는 PG 응답 원문 로그에만(PYC-176 A 방식), 현금영수증 대상 여부 [확인 필요: 세무]. 값 목록을 재사용하는 회원 `LAST_PAYMENT_METHOD_TYPE_CD`·저장 결제수단 `PAYMENT_METHOD_TYPE_CD` 값 목록 CK도 함께 고침(회원 C-220 A 규칙, 저장 결제수단에는 앱이 막음, 회원 `PHASE_VAL` 2차). 같은 그룹을 재사용하는 프로모션 결제 수단 조건·정산 PG 건별 내역 값 목록도 함께 늘어남(모두 2차). 결제 수단 범위 그룹(호출 로그·5분 집계, 2차)에 생긴 같은 값은 결제 늦은 번호 101996(`pay/cmm.py` `PAY_LATE_VALS2`). '
+  '번호는 회원 공유 그룹 `PAYMENT_METHOD`(1164)의 V6 블록 끝 101097(`cmm/cmm.py`, 기존 번호 그대로). 정책명세 결제 수단 조 항 끝 문장. 같은 반영에서 질문 없이 적립금 원장 조에 연결된 비회원 주문 구매 적립 제외(주문 OC-89 A)와 회수 부족 알림 종류(알림 NT-54 B). '
+  '1차 테이블의 값 목록 CK가 바뀌어 구현 계정 넘김: `V6__mbr.sql`·`V10__pay.sql` 값 목록 CHECK(생성기 출력).'),
+]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)

@@ -724,7 +724,7 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
         '`NEXT_EXTRA_PRICE_AMT`와 `NEXT_EXTRA_PRICE_APPLY_START_AT`는 함께 NULL이거나 함께 NOT NULL, `MOD(NEXT_EXTRA_PRICE_AMT, 10) = 0` (PC-145 A)',
         '`BARCODE_NO` NOT NULL이면 `BARCODE_ASSIGNED_AT` NOT NULL (PC-147 A)',
         '상위(컬러·스타일) 판매 기간 안인지, 컬러가 예약 판매일 때만 SKU 예약 중지, SKU 1회 한도 ≤ 스타일 1회 한도, 현재 추가 금액 이력이 같은 SKU의 SKU 추가 금액 행인지는 테이블이 달라 애플리케이션이 검사한다 (PC-139 A, PC-141 A, PC-143 A, PC-144 A)'],
- idx=['UK `UK_PRD_SKU_STYLE_COLOR_ID_SIZE_CD`', 'UK `UK_PRD_SKU_SKU_NO`', 'UK `UK_PRD_SKU_BARCODE_NO`', 'IX `IX_PRD_SKU_CURRENT_EXTRA_PRICE_HIST_ID` (FK, PC-144 A)'])
+ idx=['UK `UK_PRD_SKU_STYLE_COLOR_ID_SIZE_CD`', 'UK `UK_PRD_SKU_SKU_NO`', 'UK `UK_PRD_SKU_BARCODE_NO`', 'UK `UK_PRD_SKU_SKU_ID_STYLE_COLOR_ID` (`SKU_ID`, `STYLE_COLOR_ID`): 회원 위시리스트 관심 사이즈 복합 FK의 참조 대상. 2차에 위시리스트와 함께 만들고 1차 DDL에는 넣지 않는다 (회원 C-215 A, PC-347 A)', 'IX `IX_PRD_SKU_CURRENT_EXTRA_PRICE_HIST_ID` (FK, PC-144 A)'])
 
 # =========================================================== 4. 상품 구성 정보
 table(t='PRD_STYLE_FABRIC', ko='스타일 사용 원단', en='Style Fabric Usage',
@@ -1454,7 +1454,7 @@ CODES = {
  'BREAKDOWN_LABEL_ACTION_CD': vals(('KEEP_LABEL','기존 라벨 유지','Keep Label','낱개 행택이 이미 달려 있음'),('APPLY_UNIT_LABEL','낱개 라벨 새로 부착','Apply Unit Label','세트 봉투에만 바코드가 있을 때. 위치는 부착 위치 컬럼'),('REPLACE_LABEL','라벨 교체','Replace Label','세트용 라벨을 떼고 낱개 라벨을 붙임')),  # PC-159 A
  'REPACK_LABEL_ACTION_CD': vals(('KEEP_LABEL','기존 라벨 유지','Keep Label',''),('COVER_UNIT_BARCODE','낱개 바코드 가림','Cover Unit Barcode','출고 스캔에서 세트 대신 낱개가 찍히지 않게'),('REMOVE_UNIT_LABEL','낱개 라벨 제거','Remove Unit Label','')),  # PC-159 A
  'RELATION_TYPE_CD': vals(('COORDINATION','코디 추천','Coordination',''),('SETUP_PAIR','셋업 짝','Setup Pair','양방향'),('SUBSTITUTE','품절 시 대체','Substitute',''),('SUCCESSOR','후속 상품','Successor','캐리오버 연결 (상품 결정 23 C)')),
- 'SEARCH_INDEX_EVENT_TYPE_CD': vals(('UPSERT','등록·수정','Upsert',''),('DELETE','삭제','Delete','')),
+ 'SEARCH_INDEX_EVENT_TYPE_CD': vals(('UPSERT','등록·수정','Upsert',''),('DELETE','삭제','Delete',''),('SOLD_OUT','품절 전환','Sold-Out Change','현재고 품절 시작 일시를 채우거나 비우는 재고 트랜잭션이 스타일 ID로 넣는다. 검색의 품절 제외 필터와 품절 상품 뒤로 정렬에 쓴다 (PC-348 A, 전시 PM-99 A)')),
  'OUTBOX_PROCESS_STATUS_CD': vals(('PENDING','대기','Pending',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','재시도 대상')),
  'DISPLAY_CONTENT_TYPE_CD': vals(('DETAIL_TEXT','상세 문구','Detail Text',''),('ITEM_NOTICE','상품정보제공고시','Item Notice',''),('WITHDRAWAL_NOTICE','청약철회 제한 고지','Withdrawal Notice',''),('MAIN_IMAGE','대표 이미지','Main Image','경로만'),('SHIPMENT_SCHEDULE','출고 예정일 고지','Shipment Schedule Notice','컬러별 예약 판매 출고 예정일 (PC-42 B). SKU별 출고 예정일이면 `SKU_ID`를 채운다 (PC-142 A)'),
    ('FUNCTIONAL_CLAIM','기능성 표시','Functional Claim','표시 문구와 시험성적서 파일·번호·기관. 스타일 범위 (PC-205 A)'),('PRODUCT_NAME','상품명','Product Name','스타일 범위는 상품명, 컬러 범위는 컬러 표시명 (PC-205 A)'),('MEDIA_GALLERY','상세 이미지·영상','Media Gallery','대표 이미지를 뺀 쇼핑몰 배치 미디어. 스타일·컬러 범위, 미디어 증빙 목록 필수 (PC-205 A)'),('SIZE_GUIDE','실측표','Size Guide','SKU 예외까지 합친 사이즈별 최종 실측. 스타일 범위 (PC-205 A)')),
@@ -1509,7 +1509,7 @@ for _t in T:
 # 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
 P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
     | {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}  # PC-331 A·PC-332 A, PC-333 A
-P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A', 'PC-344 A', 'PC-345 A']
+P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A', 'PC-344 A', 'PC-345 A', 'PC-347 A']
 P1_UNCONFIRMED_TABLES = {'PRD_SALES_DAILY_STAT'}  # 1차 확정 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (2026-12-10 PC-334 A)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}

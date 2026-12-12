@@ -78,11 +78,13 @@ PAY_LATE_VALS = [('ADDITIONAL_PAYMENT_REASON', 'RETURN_SHIPPING_FEE'), ('ADDITIO
 PAY_RETIRED_AFTER = {('POINT_ACCRUAL_REASON', 'PURCHASE'): 'REVIEW', ('MISMATCH_TYPE', 'RESTORE_MISSING'): 'WITHDRAWAL_DIFF'}  # WITHDRAWAL_DIFF는 2026-12-12 PYC-214 B
 # 2026-12-12 PYC-215 A: 나중에 더한 새 그룹은 기존 번호를 밀지 않게 값은 늦은 값 뒤(101993~), 그룹은 결제 그룹 끝(1431~)에서 받는다
 PAY_LATE_NEW = ['WITHDRAWAL_MANUAL_CHECK_REASON']
+# 2026-12-13 PYC-216 A: 결제 수단 목록을 따라 쓰는 수단 범위 그룹에 생긴 외부 상품권 값은 새 그룹 값 뒤(101996)에서 받는다 (결제 수단 값 자체는 회원 그룹 1164)
+PAY_LATE_VALS2 = [('PAYMENT_METHOD_SCOPE', 'GIFT_CERTIFICATE')]
 for x in G:
     if x[0] in PAY_LATE_NEW: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in PAY_LATE_VALS: continue
+        if (x[0], v[0]) in PAY_LATE_VALS or (x[0], v[0]) in PAY_LATE_VALS2: continue
         CODEID[(x[0], v[0])] = c; c += 1
         if (x[0], v[0]) in PAY_RETIRED_AFTER: c += 1
 for k in sorted(DLV_ADD): CODEID[k] = c; c += 1
@@ -92,6 +94,7 @@ for k in PAY_LATE_VALS: assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[
 assert c == 101993, c
 for gn in PAY_LATE_NEW:
     for v in next(x for x in G if x[0] == gn)[7]: CODEID[(gn, v[0])] = c; c += 1
+for k in PAY_LATE_VALS2: assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[7]) for x in G), k; CODEID[k] = c; c += 1
 assert c - 1 <= 102000, '결제 늦은 값이 상품 PRD_LATE6 블록(102001~)과 겹침'
 # 2026-12-06 PYC-204 A: 값 없는 새 그룹(관리자가 값을 더함). 기존 그룹 번호를 밀지 않게 결제 그룹 끝(1430)에서 받는다. 값은 관리자 추가 때 AUTO_INCREMENT(CM-10 A)
 PAY_LATE_GROUPS = [('MERCHANT_FUNDED_EXTERNAL_PROMOTION', 'MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD', '우리 부담 외부 적립 행사', 'Merchant-Funded External Accrual Promotion',
