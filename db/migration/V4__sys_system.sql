@@ -1,4 +1,4 @@
--- V4__sys_system.sql: SYS 1차 테이블 3개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 6개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE SYS_STATUS_HIST (
@@ -24,6 +24,42 @@ CREATE TABLE SYS_STATUS_HIST (
   KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT (TARGET_TABLE_NM, TARGET_ID, CHANGED_AT),
   KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_CHANGED_AT (TARGET_TABLE_NM, CHANGED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='범용 상태 이력 | Generic Status History | 전용 상태 이력이 없는 테이블의 상태 컬럼이 바뀔 때마다 1행 (선행 6). 주문·주문 상품처럼 대량인 곳은 전용 이력을 쓴다. 대상은 테이블 물리명 + 행 ID로 가리키고 FK는 걸지 않는다(SY-1 B, 선행 6 "대상별 FK 컬럼"의 예외, 선행결정 6번 변경 안내). 대상 테이블 목록은 공통코드 STATUS_HIST_TARGET이다 (SY-4 A). 예: 스타일 5(MS26STS001)의 판매 상태 ON_SALE → SUSPENDED, 사유 품질 문제, 관리자 7번, 12-05 14:00 → (PRD_STYLE, 5, SALE_STATUS_CD) 1행.';
+
+CREATE TABLE SYS_ADMIN_ACTION_LOG (
+  ADMIN_ACTION_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 작업 로그 고유 식별 번호 | Administrator Action Log Unique Identifier | 데이터 변경 로그, 접속 기록, 결제 환불 요청(PYC-146 A의 마지막 작업 로그 ID)이 이 값을 값 참조로 가리킨다 (SY-8 A).',
+  LOGGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '관리자 작업 기록 일시 | Administrator Action Logged At | 월 파티션 키 (SY-8 A).',
+  ADMIN_USER_ID BIGINT NOT NULL COMMENT '작업 관리자 식별 번호 | Acting Administrator Identifier | 작업한 관리자. 관리자 계정 SYS_ADMIN_USER(관리자 도메인, AD-1)의 PK 값(값 참조, 파티션 테이블이라 FK 없음). 대리 작업도 실제 작업한 관리자 (선행 8).',
+  ACTION_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 작업 유형 코드 | Administrator Action Type Code | 한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 16개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A, 통계 ST-33 C).',
+  SCREEN_FUNCTION_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 화면 기능 코드 | Administrator Screen Function Code | 작업한 화면·기능. 관리자 권한 SYS_ADMIN_PERMISSION의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A). 예: PAYMENT_EXCEPTION.',
+  TARGET_TABLE_NM VARCHAR(64) NULL COMMENT '작업 대상 테이블 물리명 | Action Target Table Physical Name | 작업한 대상 행의 테이블. 대상이 없는 작업(설정 화면 일괄 저장 등)은 NULL (SY-7 A).',
+  TARGET_ID BIGINT NULL COMMENT '작업 대상 행 식별 번호 | Action Target Row Identifier | 대상 행 PK 값(값 참조). 대상 테이블과 함께 NULL / NOT NULL (CK).',
+  ACTION_REASON_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '관리자 작업 사유 코드 | Administrator Action Reason Code | 작업 유형이 정한 사유 그룹의 값(예: 결제 예외 처리 사유). 사유 그룹이 없는 작업은 NULL. 그룹이 작업마다 달라 DB CHECK 없음 (SY-7 A).',
+  ACTION_REASON_DESC VARCHAR(500) NULL COMMENT '관리자 작업 사유 상세 | Administrator Action Reason Description | 관리자가 적은 사유 문장 (SY-7 A).',
+  REQUEST_IP VARCHAR(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '작업 요청 IP | Action Request IP Address | 관리자 접속 IP. IPv6까지 45자.',
+  RESULT_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '처리 결과 코드 | Processing Result Code | 성공 / 실패 (SY-7 A). 실패면 사유를 참고 JSON에 둔다.',
+  REFERENCE_JSON JSON NULL COMMENT '작업 참고 정보 | Action Reference Information | 업무별 참고 값. 예: 장애 식별 번호(결제 7-5 A), 바꾼 PG 설정 이름(1-5 A), 이전 예외 처리 기록(3-2 C), 입고 예정일 중간 변경 경로(재고 T-9 A) (SY-7 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_ADMIN_ACTION_LOG PRIMARY KEY (ADMIN_ACTION_LOG_ID, LOGGED_AT),
+  CONSTRAINT CK_SYS_ADMIN_ACTION_LOG_RESULT_CD CHECK (RESULT_CD IN ('SUCCESS', 'FAILURE')),
+  CONSTRAINT CK_SYS_ADMIN_ACTION_LOG_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_ADMIN_ACTION_LOG_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_ADMIN_ACTION_LOG_TARGET CHECK ((TARGET_TABLE_NM IS NULL AND TARGET_ID IS NULL) OR (TARGET_TABLE_NM IS NOT NULL AND TARGET_ID IS NOT NULL)),
+  KEY IX_SYS_ADMIN_ACTION_LOG_ADMIN_USER_ID_LOGGED_AT (ADMIN_USER_ID, LOGGED_AT),
+  KEY IX_SYS_ADMIN_ACTION_LOG_TARGET_TABLE_NM_TARGET_ID_LOGGED_AT (TARGET_TABLE_NM, TARGET_ID, LOGGED_AT)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 작업 로그 | Administrator Action Log | 관리자가 화면에서 한 작업 1번마다 1행 (SY-7 A, 선행 6-3, 관리자 세션이 SYS로 넘김). 누가, 어느 화면·기능에서, 어떤 작업을, 무슨 사유로, 결과가 어땠는지를 남긴다. 값이 바뀐 지정 항목은 데이터 변경 로그가 이 행 ID를 값으로 가리킨다. 값 변경 없는 작업(재전송, 예외 수동 처리 확인)도 이 로그에 남는다. 개인정보 조회·다운로드와 로그인은 접속 기록에 남긴다 (SY-9 A). DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 접속 기록 정기 점검을 마친 일도 작업 유형 PII_ACCESS_REVIEW 1행으로 남긴다(대상 NULL, 참고 JSON에 점검 기간·유형별 건수·조치 내용, SY-34 A). 예: 운영자 12번이 결제 3번의 예외를 "PG 대사 확인 완료"로 처리 → (작업 유형 MANUAL_RESOLVE, 대상 PAY_PAYMENT 3, 결과 SUCCESS, 참고 {"incidentNo":"INC-1205-01"}).'
+PARTITION BY RANGE COLUMNS (LOGGED_AT) (
+  PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
+  PARTITION p202701 VALUES LESS THAN ('2027-02-01'),
+  PARTITION p202702 VALUES LESS THAN ('2027-03-01'),
+  PARTITION p202703 VALUES LESS THAN ('2027-04-01'),
+  PARTITION p202704 VALUES LESS THAN ('2027-05-01'),
+  PARTITION pmax VALUES LESS THAN (MAXVALUE)
+);
 
 CREATE TABLE SYS_PII_ACCESS_LOG (
   PII_ACCESS_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '개인정보 접속 기록 고유 식별 번호 | Personal Information Access Log Unique Identifier',
@@ -118,3 +154,91 @@ CREATE TABLE SYS_VERIFICATION_CODE (
   KEY IX_SYS_VERIFICATION_CODE_VP_CD_VTT_CD_TGT_ID_CREATED_AT (VERIFICATION_PURPOSE_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, CREATED_AT),
   KEY IX_SYS_VERIFICATION_CODE_RECIPIENT_HASH_CREATED_AT (RECIPIENT_HASH, CREATED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='인증번호 | Verification Code | 우리가 보낸 인증번호 1개마다 1행 (SY-16 A, 선행 9: Redis 대신 DB). 이메일 변경, 환불 계좌 1원 인증, 선물 받는 사람 확인, 관리자 로그인 2차 인증, 비회원 주문 조회 비밀번호 재설정을 목적 코드로 담는다. 외부 업체 본인인증(CI)은 회원 외부 인증 연동 로그가 맡는다. 번호는 HMAC 해시로만 두고, 확인은 조건부 UPDATE로 한 번만 성공한다 (SY-17 A). 대상은 유형 + ID 값 참조 (SY-18 A). 예: 선물 받는 사람에게 482913(유효 3분, 시도 5회) → 두 번 틀리고 세 번째 성공이면 틀린 횟수 2, 사용 일시 기록. 문자·이메일은 알림 대기열을 거치지 않는다: 이 행을 커밋한 같은 요청이 알림 발송 행(알림 종류 SYS_VERIFICATION_CODE, 채널은 이 행의 전달 채널, SY-49 A)을 발송 중으로 넣고 업체를 바로 호출하며, 번호 원문은 그 요청의 메모리에만 있다. 실패해도 재시도·채널 대체 없이 다시 받기로 새 행을 만든다 (SY-47 A).';
+
+CREATE TABLE SYS_STAT_DAILY_SALES (
+  SALES_DT DATE NOT NULL COMMENT '매출 일자 | Sales Date | 주문 결제 완료 일시 ORD_ORDER.PAYMENT_COMPLETED_AT의 날짜 (ST-14 A, KST). 결제 기한이 지나 만료된 주문은 들어가지 않는다. 상품 판매 일 집계도 같은 결제 완료 일자 기준이다(상품 PC-335 A). 예: 12-09 23:50 주문 → 12-10 00:05 결제 완료는 12-10.',
+  SALES_CHANNEL_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '판매 채널 코드 | Sales Channel Code | 주문의 판매 채널 ORD_ORDER.SALES_CHANNEL_CD (ST-9 A). 회원 그룹 SALES_CHANNEL(1001) 재사용 (선행 10, 값 목록 CK를 함께 고친다). 주문이 없는 날도 채널마다 0 행을 넣어 추이 화면이 날짜를 빠뜨리지 않는다.',
+  PAID_ORDER_CNT INT NOT NULL DEFAULT 0 COMMENT '결제 완료 주문 건수 | Paid Order Count | 그날 결제를 마친 주문 수 (ST-15 A). 테스트 계정 주문은 뺀다(회원 주문 상세의 주문 당시 사본 ORDER_TEST_ACCOUNT_YN = Y, ST-25 A). 예: 8.',
+  PAID_ITEM_QTY INT NOT NULL DEFAULT 0 COMMENT '결제 완료 주문 상품 수량 | Paid Order Item Quantity | 그 주문들의 주문 상품 주문 수량 합 (ST-15 A). 예: 11.',
+  REFUND_CNT INT NOT NULL DEFAULT 0 COMMENT '취소·환불 완료 건수 | Cancellation and Refund Completed Count | 그날 완료된 환불 요청 수 (ST-20 B). 1차는 피킹 결품 환불(결제 IM-81 A 계열)만이고 2차에 클레임 환불이 더해진다. 결제 완료로 센 주문의 환불만 센다(이상 승인 자동 취소처럼 주문을 결제 완료로 세지 않은 돈은 뺌, 반영 해석). 예: 1.',
+  PRODUCT_SALES_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '상품 판매가 합계 | Product Sales Amount | 주문 PRODUCT_TOTAL_AMT(판매가 + SKU 추가 금액 × 수량)의 합 (ST-15 A). 정가 기준이 아니다(주문 6-1 A). 예: 1,000,000원.',
+  GRADE_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '등급 할인 금액 | Grade Discount Amount | 주문 GRADE_DISCOUNT_AMT의 합 (ST-15 A). 예: 30,000원.',
+  COUPON_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '쿠폰 할인 금액 | Coupon Discount Amount | 주문 COUPON_DISCOUNT_AMT의 합 (ST-15 A, 쿠폰은 2차라 1차 값은 0). 예: 50,000원.',
+  PROMOTION_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '프로모션 할인 금액 | Promotion Discount Amount | 주문 PROMOTION_DISCOUNT_AMT의 합 (ST-15 A, 프로모션은 2차라 1차 값은 0).',
+  EMPLOYEE_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '임직원 할인 금액 | Employee Discount Amount | 주문 EMPLOYEE_DISCOUNT_AMT의 합 (ST-15 A).',
+  PAYMENT_METHOD_DISCOUNT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '결제 수단 행사 할인 금액 | Payment Method Discount Amount | 주문 상품 상세 ITEM_PAYMENT_METHOD_DISCOUNT_AMT의 합 (ST-15 A). 주문 행에 합계 컬럼이 없어 주문 상품 상세에서 더한다.',
+  DELIVERY_FEE_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '배송비 금액 | Delivery Fee Amount | 주문 BASE_DELIVERY_FEE_AMT + REMOTE_AREA_DELIVERY_FEE_AMT − DELIVERY_FEE_DISCOUNT_AMT의 합 (고객이 낸 배송비, ST-15 A). 예: 6,000원.',
+  PAID_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '결제 금액 합계 | Paid Amount | PG 결제 금액 + 예치금 사용 + 적립금 사용 (CHECK, ST-15 A). 적립금·예치금도 결제 수단으로 보고 순매출에 넣는다 (ST-17 A). 예: 926,000원.',
+  PG_PAID_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT 'PG 결제 금액 | PG Paid Amount | 주문 PAYMENT_AMT(PG 결제 금액 합계)의 합 (ST-15 A). 예: 896,000원.',
+  DEPOSIT_USED_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '예치금 사용 금액 | Deposit Used Amount | 주문 DEPOSIT_USED_AMT의 합 (ST-17 A, 고객 돈). 예: 20,000원.',
+  POINT_USED_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '적립금 사용 금액 | Point Used Amount | 주문 POINT_USED_AMT의 합 (ST-17 A, 몰이 준 혜택). 회계 처리(매출 에누리 여부)는 정산 설계 때 (ST-19 A). 예: 10,000원.',
+  CANCEL_REFUND_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '취소·환불 금액 | Cancellation and Refund Amount | 그날 완료된 환불 요청 PAY_REFUND_REQUEST.REFUND_TOTAL_AMT의 합 (완료 일시 COMPLETED_AT의 날짜, 채널은 그 주문의 채널, ST-20 B). 원래 결제일 행은 바꾸지 않는다. 결제일 기준 반품률은 2차 클레임 통계 (ST-4 A). 예: 12-01 결제한 코트 239,000원이 12-12 결품 환불되면 12-12 행에 더함.',
+  NET_SALES_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '순매출 금액 | Net Sales Amount | 결제 금액 합계 − 취소·환불 금액 (CHECK, ST-15 A, ST-20 B). 환불이 큰 날은 음수일 수 있다(0 이상 CHECK 없음). 정산 매출과 정의가 다르다(기준 시각·적립금·반품 반영 일자, 대사는 정산 설계, ST-19 A). 예: 870,000원.',
+  GUEST_PAID_ORDER_CNT INT NOT NULL DEFAULT 0 COMMENT '비회원 결제 완료 주문 건수 | Guest Paid Order Count | 결제 완료 주문 중 비회원 주문(GUEST_ORDER_YN = Y) 수 (ST-18 A). 회원 몫 = 전체 − 비회원. 결제 완료 주문 건수 이하 (CHECK). 비회원 주문에는 테스트 표시가 없어 모두 넣는다. 예: 3.',
+  GUEST_NET_SALES_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '비회원 순매출 금액 | Guest Net Sales Amount | 비회원 주문의 결제 금액 − 그날 완료된 비회원 주문 환불 (ST-18 A, ST-20 B). 음수일 수 있다. 비회원 몫의 할인·수단별 금액은 두지 않는다. 예: 310,000원.',
+  AGGREGATED_AT DATETIME(6) NOT NULL COMMENT '통계 집계 일시 | Statistics Aggregated At | 이 행을 마지막으로 만든(다시 만든) 배치의 처리 시각 (ST-21 A). 재집계(ST-8 A)는 날짜 범위를 지우고 다시 넣으므로 시스템 컬럼 CREATED_AT도 같은 날 바뀐다. 예: 2026-12-11 01:30:12.',
+  BATCH_RUN_ID BIGINT NOT NULL COMMENT '배치 실행 식별 번호 | Batch Run Identifier | 이 행을 만든 배치 실행 SYS_BATCH_RUN.BATCH_RUN_ID (ST-21 A, 배치 BT-21 A의 값 참조). 숫자가 바뀐 이유를 실행 이력의 건수·파라미터와 바로 잇는다. 수동 재실행도 구분된다. 예: 5021.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_STAT_DAILY_SALES PRIMARY KEY (SALES_DT, SALES_CHANNEL_CD),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_SALES_CHANNEL_CD CHECK (SALES_CHANNEL_CD IN ('PC', 'MOBILE_WEB', 'APP')),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PAID_ORDER_CNT CHECK (PAID_ORDER_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PAID_ITEM_QTY CHECK (PAID_ITEM_QTY >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_REFUND_CNT CHECK (REFUND_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PRODUCT_SALES_AMT CHECK (PRODUCT_SALES_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_GRADE_DISCOUNT_AMT CHECK (GRADE_DISCOUNT_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_COUPON_DISCOUNT_AMT CHECK (COUPON_DISCOUNT_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PROMOTION_DISCOUNT_AMT CHECK (PROMOTION_DISCOUNT_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_EMPLOYEE_DISCOUNT_AMT CHECK (EMPLOYEE_DISCOUNT_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PAYMENT_METHOD_DISCOUNT_AMT CHECK (PAYMENT_METHOD_DISCOUNT_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_DELIVERY_FEE_AMT CHECK (DELIVERY_FEE_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PAID_AMT CHECK (PAID_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PG_PAID_AMT CHECK (PG_PAID_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_DEPOSIT_USED_AMT CHECK (DEPOSIT_USED_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_POINT_USED_AMT CHECK (POINT_USED_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_CANCEL_REFUND_AMT CHECK (CANCEL_REFUND_AMT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_GUEST_PAID_ORDER_CNT CHECK (GUEST_PAID_ORDER_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_PAID_AMT_SUM CHECK (PAID_AMT = PG_PAID_AMT + DEPOSIT_USED_AMT + POINT_USED_AMT),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_NET_SALES_AMT CHECK (NET_SALES_AMT = PAID_AMT - CANCEL_REFUND_AMT),
+  CONSTRAINT CK_SYS_STAT_DAILY_SALES_GUEST_PAID_ORDER_CNT_MAX CHECK (GUEST_PAID_ORDER_CNT <= PAID_ORDER_CNT)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='일 매출 통계 | Daily Sales Statistics | 결제 완료 일자 × 판매 채널마다 1행 (ST-9 A), 하루 3행. 매일 01:30 DB 이벤트가 전날과 최근 7일(정책값 STAT_REAGGREGATE_DAYS)의 날짜 범위를 지우고 원천(주문·결제)에서 다시 넣는다 (ST-5 A, ST-7 A, ST-8 A). 매출 기준 시각은 주문의 결제 완료 일시이고(ST-14 A), 그날 생긴 취소·환불은 그날 행의 취소·환불 금액에 더한다(발생일 기준, ST-20 B). 오늘 숫자는 저장하지 않고 화면이 원천을 같은 조회식으로 직접 읽는다 (ST-6 A). 건수·금액만 두고 회원을 가리키는 값이 없어 개인정보가 아니다 (ST-26 A, 개인정보 보호법 58조의2, ST-36 A). 과세·면세는 나누지 않는다(정산 설계, ST-16 B). 예: 12-10 APP 행 — 결제 완료 8건, 상품 판매가 1,000,000원, 등급 할인 30,000원, 쿠폰 할인 50,000원, 배송비 6,000원, 결제 금액 926,000원(PG 896,000, 예치금 20,000, 적립금 10,000), 취소·환불 56,000원, 순매출 870,000원.';
+
+CREATE TABLE SYS_STAT_DAILY_MEMBER (
+  STAT_DT DATE NOT NULL COMMENT '통계 일자 | Statistics Date | 사건(가입·탈퇴 확정·휴면 전환·해제)이 일어난 날짜, 상태별 수는 그날 끝 기준 (ST-11 A, KST).',
+  JOIN_SALES_CHANNEL_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '가입 판매 채널 코드 | Join Sales Channel Code | 회원 가입 유입 경로 MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD(탈퇴 뒤에도 통계용으로 유지, 회원 28-1) (ST-11 A). 회원 그룹 SALES_CHANNEL(1001) 재사용 (값 목록 CK를 함께 고친다). 매출 표(ST-9 A)와 채널 기준이 같다.',
+  JOIN_CNT INT NOT NULL DEFAULT 0 COMMENT '가입 회원 수 | Joined Member Count | 그날 가입 MBR_MEMBER.JOINED_AT (ST-11 A). 예: 3.',
+  WITHDRAWAL_CONFIRMED_CNT INT NOT NULL DEFAULT 0 COMMENT '탈퇴 확정 회원 수 | Withdrawal Confirmed Member Count | 그날 탈퇴 확정 WITHDRAWN_AT (탈퇴 신청·유예는 세지 않음, ST-11 A). 예: 0.',
+  DORMANT_CONVERTED_CNT INT NOT NULL DEFAULT 0 COMMENT '휴면 전환 회원 수 | Dormant Converted Member Count | 그날 휴면 전환 DORMANT_AT (ST-11 A). 예: 1.',
+  DORMANT_RELEASED_CNT INT NOT NULL DEFAULT 0 COMMENT '휴면 해제 회원 수 | Dormant Released Member Count | 그날 휴면 해제 DORMANT_RELEASED_AT (ST-11 A). 예: 0.',
+  ACTIVE_MEMBER_CNT INT NOT NULL DEFAULT 0 COMMENT '정상 회원 수 | Active Member Count | 상태 ACTIVE 회원 수 (ST-11 A). 그날 행을 처음 만드는 실행(다음 날 01:30)이 집계 시각의 회원 상태로 센다. 00:00~01:30 사이에 바뀐 회원은 다음 날 행의 사건 수에 들어간다. 지난 날의 상태는 원천에서 다시 만들 수 없으므로 재집계(ST-8 A)는 이 칸과 아래 상태별 수·등급 분포를 고치지 않는다(반영 해석). 예: 12,050.',
+  DORMANT_MEMBER_CNT INT NOT NULL DEFAULT 0 COMMENT '휴면 회원 수 | Dormant Member Count | 상태 DORMANT 회원 수 (ST-11 A).',
+  WITHDRAWAL_PENDING_MEMBER_CNT INT NOT NULL DEFAULT 0 COMMENT '탈퇴 유예 회원 수 | Withdrawal Pending Member Count | 상태 WITHDRAWAL_PENDING 회원 수 (ST-11 A).',
+  SUSPENDED_MEMBER_CNT INT NOT NULL DEFAULT 0 COMMENT '정지 회원 수 | Suspended Member Count | 상태 SUSPENDED 회원 수 (ST-11 A). 탈퇴·병합된 회원은 세지 않는다.',
+  GRADE_MEMBER_COUNT_JSON JSON NOT NULL COMMENT '등급별 정상 회원 수 | Grade Member Count JSON | 그날 끝 정상 회원의 등급별 수. 키 = 회원 등급 코드 MBR_GRADE.GRADE_CD, 값 = 회원 수 (ST-22 B). 등급이 늘어도 컬럼은 그대로다. 합계 = 정상 회원 수는 DB CHECK로 지킬 수 없어 시스템 매일 검증이 대조한다 (ST-35 A). 성별·연령대는 두지 않는다(외부 분석 도구, 선행 12). 예: {"WELCOME":7500,"SILVER":3100,"GOLD":1200,"PLATINUM":220,"BLACK":30}.',
+  AGGREGATED_AT DATETIME(6) NOT NULL COMMENT '통계 집계 일시 | Statistics Aggregated At | 이 행을 마지막으로 만든(다시 만든) 배치의 처리 시각 (ST-21 A). 재집계(ST-8 A)는 날짜 범위를 지우고 다시 넣으므로 시스템 컬럼 CREATED_AT도 같은 날 바뀐다. 예: 2026-12-11 01:30:12.',
+  BATCH_RUN_ID BIGINT NOT NULL COMMENT '배치 실행 식별 번호 | Batch Run Identifier | 이 행을 만든 배치 실행 SYS_BATCH_RUN.BATCH_RUN_ID (ST-21 A, 배치 BT-21 A의 값 참조). 숫자가 바뀐 이유를 실행 이력의 건수·파라미터와 바로 잇는다. 수동 재실행도 구분된다. 예: 5021.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_STAT_DAILY_MEMBER PRIMARY KEY (STAT_DT, JOIN_SALES_CHANNEL_CD),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_JOIN_SALES_CHANNEL_CD CHECK (JOIN_SALES_CHANNEL_CD IN ('PC', 'MOBILE_WEB', 'APP')),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_JOIN_CNT CHECK (JOIN_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_WITHDRAWAL_CONFIRMED_CNT CHECK (WITHDRAWAL_CONFIRMED_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_DORMANT_CONVERTED_CNT CHECK (DORMANT_CONVERTED_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_DORMANT_RELEASED_CNT CHECK (DORMANT_RELEASED_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_ACTIVE_MEMBER_CNT CHECK (ACTIVE_MEMBER_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_DORMANT_MEMBER_CNT CHECK (DORMANT_MEMBER_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_WITHDRAWAL_PENDING_MEMBER_CNT CHECK (WITHDRAWAL_PENDING_MEMBER_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_SUSPENDED_MEMBER_CNT CHECK (SUSPENDED_MEMBER_CNT >= 0),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_STAT_DAILY_MEMBER_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='일 회원 통계 | Daily Member Statistics | 통계 일자 × 가입 판매 채널마다 1행 (ST-11 A), 하루 3행. 그날 가입·탈퇴 확정·휴면 전환·휴면 해제 수와 그날 끝 기준 상태별 회원 수·등급 분포를 남긴다. 탈퇴 확정으로 회원 상세 행이 지워지고(회원 C-189 B) 지난 날의 누적 수는 원천에서 다시 만들 수 없어서 스냅샷으로 둔다(재고 스냅샷과 같은 이유). 회원 ID를 두지 않아 개인정보가 아니고, 탈퇴 뒤에도 누적 수·등급 분포를 남기는 것은 파기 대상이 아니다 (ST-26 A, 개인정보 보호법 58조의2·21조, ST-36 A). 테스트 계정(회원 TEST_ACCOUNT_YN = Y)은 뺀다 (ST-25 A). 예: 12-10 APP 행 — 가입 3명, 탈퇴 확정 0명, 휴면 전환 1명, 그날 끝 정상 12,050명.';

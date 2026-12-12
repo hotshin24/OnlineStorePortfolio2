@@ -1,4 +1,4 @@
--- V6__mbr.sql: MBR 1차 테이블 7개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V6__mbr.sql: MBR 1차 테이블 8개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE MBR_MEMBER (
@@ -383,6 +383,32 @@ CREATE TABLE MBR_GRADE (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 등급 기준 및 등급 혜택 (적용 기간별 버전) | Member Grade Criteria and Benefits (Versioned by Application Period) | 등급별 산정 기준(최근 12개월 구매 확정 금액)과 혜택을 담는 마스터. 기준이 바뀌면 같은 등급 코드로 새 행을 추가해 적용 기간으로 버전을 관리한다. 등급은 5단계(웰컴, 실버, 골드, 플래티넘, 블랙)이고 초기 데이터 5행은 표 아래에 있다 (C-158 A, C-163 A). 새 버전의 시작일 0시에 배치가 같은 등급 코드의 회원을 새 버전으로 옮긴다 (C-164 A, 회원 GRADE_ID 설명).';
 -- [APP] 같은 등급 코드의 적용 기간 겹침과 같은 날 사용 중 버전끼리 서열(GRADE_ORDER_SN) 겹침은 등록 때 애플리케이션이 검증 (35-2, C-102 A)
 
+CREATE TABLE MBR_JOIN_ATTRIBUTION (
+  MEMBER_ID BIGINT NOT NULL COMMENT '가입 유입 경로의 회원 식별 번호 | Attributed Member Identifier | 회원 PK를 그대로 PK로 쓴다. 회원 1명당 1행이 구조로 보장된다 (C-21). 가입을 완료할 때 회원 행과 같은 트랜잭션에서 만든다.',
+  JOIN_CHANNEL_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '가입 판매 채널 코드 | Join Sales Channel Code | 선행 결정 10-1. 탈퇴 후에도 통계용으로 유지 (28-1). 2026-11-23 회원 테이블에서 옮김 (C-20).',
+  JOIN_LOGIN_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '가입 로그인 수단 유형 코드 | Join Login Method Type Code | 가입할 때 쓴 로그인 수단 (이메일, 카카오, 네이버, 구글, 애플). 값은 로그인 수단 코드를 함께 쓴다. 나중에 그 소셜 연결을 해제해도 남는다. 탈퇴 후에도 통계용으로 유지 (28-1, C-65 A).',
+  JOIN_AGE_GROUP_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '가입 당시 5년 단위 연령대 코드 | Five-Year Age Group Code at Join | 가입할 때 본인인증 생년월일로 한 번 계산해 채우고 갱신하지 않는다. 연령대별 가입 분석용이고, 탈퇴 후에도 가입 통계로 남는다 (C-20, C-81). 생년월일이 정정되면(C-18) 정정된 생년월일로 가입 당시 연령대를 다시 계산한다. 현재 연령대가 필요하면 MBR_MEMBER.BIRTH_DT로 계산한다. 값은 SYS_CODE(연령대 그룹). 예: AGE_20_24. [확정 2026-11-23]',
+  JOIN_UTM_SOURCE_VAL VARCHAR(200) NULL COMMENT '가입 직전 방문 UTM 유입 출처 | Join Session UTM Source Value | 가입한 세션의 UTM (20-2 C).',
+  JOIN_UTM_MEDIUM_VAL VARCHAR(200) NULL COMMENT '가입 직전 방문 UTM 유입 매체 | Join Session UTM Medium Value',
+  JOIN_UTM_CAMPAIGN_VAL VARCHAR(200) NULL COMMENT '가입 직전 방문 UTM 캠페인 | Join Session UTM Campaign Value',
+  FIRST_VISIT_UTM_SOURCE_VAL VARCHAR(200) NULL COMMENT '첫 방문 UTM 유입 출처 | First Visit UTM Source Value | 쿠키에 저장해 둔 최초 방문 UTM (20-2 C).',
+  FIRST_VISIT_UTM_MEDIUM_VAL VARCHAR(200) NULL COMMENT '첫 방문 UTM 유입 매체 | First Visit UTM Medium Value',
+  FIRST_VISIT_UTM_CAMPAIGN_VAL VARCHAR(200) NULL COMMENT '첫 방문 UTM 캠페인 | First Visit UTM Campaign Value',
+  REFERRER_DOMAIN_VAL VARCHAR(255) NULL COMMENT '가입 유입 사이트 도메인 | Join Referrer Domain Value | UTM이 없는 자연 유입의 출처 도메인. 전체 URL은 저장하지 않음 (20-3 B).',
+  JOIN_OS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '가입 기기 운영체제 코드 | Join Device Operating System Code | 선행 결정 10-1. 값은 SYS_CODE(OS 그룹).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_MBR_JOIN_ATTRIBUTION PRIMARY KEY (MEMBER_ID),
+  CONSTRAINT CK_MBR_JOIN_ATTRIBUTION_JOIN_CHANNEL_CD CHECK (JOIN_CHANNEL_CD IN ('PC', 'MOBILE_WEB', 'APP')),
+  CONSTRAINT CK_MBR_JOIN_ATTRIBUTION_JOIN_LOGIN_TYPE_CD CHECK (JOIN_LOGIN_TYPE_CD IN ('EMAIL', 'KAKAO', 'NAVER', 'GOOGLE', 'APPLE')),
+  CONSTRAINT CK_MBR_JOIN_ATTRIBUTION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_JOIN_ATTRIBUTION_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 가입 유입 경로 | Member Join Attribution | 회원 1명당 1행. 가입 채널·OS·로그인 수단, 첫 방문과 가입 직전 방문의 UTM, 유입 사이트 도메인 (20, 선행 결정 10-1·12-3). 가입 때 한 번 쓰고 유입 성과 분석에만 읽어서 회원 테이블에서 떼어 냈다 (C-20, 지시 규칙 5 예외).';
+
 -- FK (같은 도메인·앞 도메인 부모)
 ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_WITHDRAWAL_ADMIN_USER_ID FOREIGN KEY (WITHDRAWAL_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_GRADE_ID FOREIGN KEY (GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);
@@ -391,3 +417,4 @@ ALTER TABLE MBR_LOGIN_ACCOUNT ADD CONSTRAINT FK_MBR_LOGIN_ACCOUNT_MEMBER_ID FORE
 ALTER TABLE MBR_CONSENT ADD CONSTRAINT FK_MBR_CONSENT_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_PARENT_DEVICE_SESSION_ID FOREIGN KEY (PARENT_DEVICE_SESSION_ID, MEMBER_ID, PARENT_DEVICE_SESSION_TYPE_CD) REFERENCES MBR_DEVICE_SESSION (DEVICE_SESSION_ID, MEMBER_ID, DEVICE_SESSION_TYPE_CD);
+ALTER TABLE MBR_JOIN_ATTRIBUTION ADD CONSTRAINT FK_MBR_JOIN_ATTRIBUTION_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);

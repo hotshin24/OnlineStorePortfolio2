@@ -37,6 +37,12 @@
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <insert id="insertJoinAttribution">
+        INSERT INTO MBR_JOIN_ATTRIBUTION (MEMBER_ID, JOIN_CHANNEL_CD, JOIN_LOGIN_TYPE_CD, JOIN_AGE_GROUP_CD, JOIN_OS_CD,
+                                          CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{joinChannelCd}, #{joinLoginTypeCd}, #{joinAgeGroupCd}, #{joinOsCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
     <select id="findIdByEmailHashes" resultType="long">
         SELECT MEMBER_ID FROM MBR_MEMBER_DETAIL
          WHERE EMAIL_HASH IN <foreach collection="hashes" item="h" open="(" separator="," close=")">#{h}</foreach>

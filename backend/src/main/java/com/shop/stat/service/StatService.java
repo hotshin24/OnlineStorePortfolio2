@@ -1,0 +1,236 @@
+package com.shop.stat.service;
+
+import com.shop.admin.service.ActionLogWriter;
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.stat.StatProperties;
+import com.shop.stat.mapper.StatMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+/**
+ * 관리자 통계 조회 (통계 ST-6 A·ST-31 B~ST-33 C, 구현 IM-212 A·IM-217 A·IM-221 A·IM-222 A).
+ * <ul>
+ *   <li>저장된 날짜는 통계 테이블을 읽고, 아직 집계되지 않은 날짜(오늘, 그리고 집계 작업이 전날을 아직 성공하지 않았으면 전날)는
+ *       V15 계산 프로시저를 같은 시각 기준으로 CALL해 붙인다. 붙인 행은 live = true (ST-6 A).</li>
+ *   <li>상품 판매 순위는 지금 관리 분류·브랜드로 묶는다 (ST-24 A). 정렬은 판매 금액(할인 전) 큰 순, 같으면 수량 (반영 해석).</li>
+ *   <li>엑셀 내려받기는 같은 조회 결과를 시트 하나로 만들고 관리자 작업 로그 STAT_DOWNLOAD 1행을 남긴다 (ST-33 C, IM-215 A).
+ *       개인정보 접속 기록에는 남기지 않는다 (ST-37 A).</li>
+ * </ul>
+ */
+@Service
+public class StatService {
+
+    public static final String JOB_STAT = "SYS_STAT_DAILY_AGGREGATE";
+    public static final String JOB_PRD = "PRD_SALES_AGGREGATE";
+    private static final Set<String> CHANNELS = Set.of("PC", "MOBILE_WEB", "APP");
+    private static final Set<String> GROUP_BY = Set.of("SKU", "STYLE", "CATEGORY", "BRAND");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    public record Period(LocalDate from, LocalDate to) {}
+
+    private final StatMapper mapper;
+    private final StatProperties props;
+    private final AdminAuthorization authz;
+    private final ActionLogWriter actionLog;
+    private final Clock clock;
+
+    public StatService(StatMapper mapper, StatProperties props, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+        this.mapper = mapper;
+        this.props = props;
+        this.authz = authz;
+        this.actionLog = actionLog;
+        this.clock = clock;
+    }
+
+    // ------------------------------------------------------------------ 조회
+
+    /** 첫 화면 요약 카드: 오늘·어제 매출(매출 조회 권한), 오늘·어제 가입(회원 조회 권한) (ST-31 B, ST-32 B 반영 해석) */
+    @Transactional
+    public Map<String, Object> summary(long adminUserId) {
+        List<String> perms = authz.permissions(adminUserId);
+        LocalDate today = LocalDate.now(clock);
+        Period p = new Period(today.minusDays(1), today);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("today", today);
+        if (perms.contains("SYS_STAT_SALES:READ")) {
+            List<Map<String, Object>> rows = salesRows(p, null);
+            out.put("sales", Map.of("today", salesCard(rows, today), "yesterday", salesCard(rows, today.minusDays(1))));
+        }
+        if (perms.contains("SYS_STAT_MEMBER:READ")) {
+            List<Map<String, Object>> rows = memberRows(p, null);
+            out.put("members", Map.of("today", joinCard(rows, today), "yesterday", joinCard(rows, today.minusDays(1))));
+        }
+        return out;
+    }
+
+    @Transactional
+    public List<Map<String, Object>> sales(LocalDate from, LocalDate to, String channel) {
+        return salesRows(period(from, to, props.maxSalesDays()), channel(channel));
+    }
+
+    @Transactional
+    public List<Map<String, Object>> members(LocalDate from, LocalDate to, String channel) {
+        return memberRows(period(from, to, props.maxMemberDays()), channel(channel));
+    }
+
+    @Transactional
+    public List<Map<String, Object>> products(LocalDate from, LocalDate to, String groupBy, Integer limit) {
+        Period p = period(from, to, props.maxProductDays());
+        String g = groupBy == null ? "STYLE" : groupBy;
+        if (!GROUP_BY.contains(g)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "묶음 기준은 SKU, STYLE, CATEGORY, BRAND 중 하나입니다.");
+        int n = limit == null ? 100 : limit;
+        if (n < 1 || n > props.productLimitMax())
+            throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "행 수는 1~" + props.productLimitMax() + "입니다.");
+        LocalDate liveFrom = liveFrom(JOB_PRD, p);
+        boolean live = liveFrom != null;
+        if (live) mapper.prepareProductCalc(liveFrom, p.to(), now());
+        LocalDate storedTo = live ? liveFrom.minusDays(1) : p.to();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        int rank = 0;
+        for (Map<String, Object> r : mapper.productRank(p.from(), storedTo, live, g, n)) {
+            Map<String, Object> m = camel(r);
+            m.put("rank", ++rank);
+            rows.add(m);
+        }
+        return rows;
+    }
+
+    // ------------------------------------------------------------------ 내려받기 (ST-33 C)
+
+    public record Export(String fileName, byte[] body) {}
+
+    @Transactional
+    public Export exportSales(long adminUserId, LocalDate from, LocalDate to, String channel, String ip) {
+        List<Map<String, Object>> rows = sales(from, to, channel);
+        return export(adminUserId, "SYS_STAT_SALES", "sales", from, to, rows, StatExcel.SALES, Map.of("channel", String.valueOf(channel)), ip);
+    }
+
+    @Transactional
+    public Export exportMembers(long adminUserId, LocalDate from, LocalDate to, String channel, String ip) {
+        List<Map<String, Object>> rows = members(from, to, channel);
+        return export(adminUserId, "SYS_STAT_MEMBER", "members", from, to, rows, StatExcel.MEMBERS, Map.of("channel", String.valueOf(channel)), ip);
+    }
+
+    @Transactional
+    public Export exportProducts(long adminUserId, LocalDate from, LocalDate to, String groupBy, Integer limit, String ip) {
+        List<Map<String, Object>> rows = products(from, to, groupBy, limit);
+        return export(adminUserId, "SYS_STAT_PRODUCT", "products", from, to, rows, StatExcel.PRODUCTS,
+                Map.of("groupBy", groupBy == null ? "STYLE" : groupBy), ip);
+    }
+
+    private Export export(long adminUserId, String menu, String name, LocalDate from, LocalDate to, List<Map<String, Object>> rows,
+                          List<StatExcel.Col> cols, Map<String, String> extra, String ip) {
+        byte[] body = StatExcel.write(name, cols, rows);
+        Map<String, Object> ref = new LinkedHashMap<>();
+        ref.put("screen", menu);
+        ref.put("from", from.toString());
+        ref.put("to", to.toString());
+        ref.putAll(extra);
+        ref.put("rows", rows.size());
+        actionLog.write(adminUserId, "STAT_DOWNLOAD", menu, ip, JSON.writeValueAsString(ref), now());
+        return new Export("stat_" + name + "_" + from.toString().replace("-", "") + "_" + to.toString().replace("-", "") + ".xlsx", body);
+    }
+
+    // ------------------------------------------------------------------ 저장 행 + 계산 행
+
+    private List<Map<String, Object>> salesRows(Period p, String channel) {
+        LocalDate liveFrom = liveFrom(JOB_STAT, p);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : mapper.findSales(p.from(), liveFrom == null ? p.to() : liveFrom.minusDays(1))) out.add(row(r, false));
+        if (liveFrom != null) for (Map<String, Object> r : mapper.calcSales(liveFrom, p.to(), now())) out.add(row(r, true));
+        return out.stream().filter(m -> channel == null || channel.equals(m.get("salesChannelCd"))).toList();
+    }
+
+    private List<Map<String, Object>> memberRows(Period p, String channel) {
+        LocalDate liveFrom = liveFrom(JOB_STAT, p);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : mapper.findMembers(p.from(), liveFrom == null ? p.to() : liveFrom.minusDays(1))) out.add(row(r, false));
+        if (liveFrom != null) for (Map<String, Object> r : mapper.calcMembers(liveFrom, p.to(), now())) out.add(row(r, true));
+        return out.stream().filter(m -> channel == null || channel.equals(m.get("joinSalesChannelCd"))).toList();
+    }
+
+    /** 계산으로 붙일 첫 날짜: 오늘, 전날을 집계 작업이 아직 성공하지 않았으면 전날. 기간 밖이면 NULL */
+    private LocalDate liveFrom(String jobCd, Period p) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate first = mapper.aggregated(jobCd, today.minusDays(1)) ? today : today.minusDays(1);
+        LocalDate f = first.isBefore(p.from()) ? p.from() : first;
+        return f.isAfter(p.to()) ? null : f;
+    }
+
+    private Period period(LocalDate from, LocalDate to, int maxDays) {
+        LocalDate today = LocalDate.now(clock);
+        if (from == null || to == null || to.isBefore(from) || to.isAfter(today))
+            throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "기간(from, to)을 오늘까지 바르게 주세요.");
+        if (ChronoUnit.DAYS.between(from, to) + 1 > maxDays)
+            throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "한 번에 " + maxDays + "일까지 조회할 수 있습니다.");
+        return new Period(from, to);
+    }
+
+    private static String channel(String c) {
+        if (c == null || c.isBlank()) return null;
+        if (!CHANNELS.contains(c)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "판매 채널은 PC, MOBILE_WEB, APP 중 하나입니다.");
+        return c;
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private static Map<String, Object> row(Map<String, Object> r, boolean live) {
+        Map<String, Object> m = camel(r);
+        Object js = m.get("gradeMemberCountJson");
+        if (js != null) {
+            m.remove("gradeMemberCountJson");
+            m.put("gradeMemberCount", JSON.readValue(js.toString(), LinkedHashMap.class));
+        }
+        m.put("live", live);
+        return m;
+    }
+
+    /** 컬럼 이름 SALES_DT → salesDt, 숫자는 long, 날짜는 LocalDate */
+    static Map<String, Object> camel(Map<String, Object> r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : r.entrySet()) {
+            StringBuilder b = new StringBuilder();
+            boolean up = false;
+            for (char ch : e.getKey().toLowerCase(Locale.ROOT).toCharArray()) {
+                if (ch == '_') { up = true; continue; }
+                b.append(up ? Character.toUpperCase(ch) : ch);
+                up = false;
+            }
+            Object v = e.getValue();
+            if (v instanceof BigDecimal d) v = d.longValueExact();
+            else if (v instanceof Integer i) v = i.longValue();
+            else if (v instanceof java.sql.Date d) v = d.toLocalDate();
+            m.put(b.toString(), v);
+        }
+        return m;
+    }
+
+    private static Map<String, Object> salesCard(List<Map<String, Object>> rows, LocalDate d) {
+        long cnt = 0, paid = 0, net = 0;
+        for (Map<String, Object> r : rows) {
+            if (!d.equals(r.get("salesDt"))) continue;
+            cnt += (Long) r.get("paidOrderCnt");
+            paid += (Long) r.get("paidAmt");
+            net += (Long) r.get("netSalesAmt");
+        }
+        return Map.of("paidOrderCnt", cnt, "paidAmt", paid, "netSalesAmt", net);
+    }
+
+    private static Map<String, Object> joinCard(List<Map<String, Object>> rows, LocalDate d) {
+        long join = 0;
+        for (Map<String, Object> r : rows) if (d.equals(r.get("statDt"))) join += (Long) r.get("joinCnt");
+        return Map.of("joinCnt", join);
+    }
+}

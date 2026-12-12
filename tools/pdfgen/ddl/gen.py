@@ -101,7 +101,7 @@ class Gen:
             for x in split_top(str(c[6])):
                 if x == 'PK' or x.startswith('PK (') or re.fullmatch(r'PK\d', x):
                     m = re.search(r'(\d+)번째', x) or re.fullmatch(r'PK(\d)', x); r.append((int(m.group(1)) if m else 0, c[0]))
-        out = [n for _, n in sorted(r)]
+        out = [n for _, n in sorted(r, key=lambda x: x[0])]  # 번호 없는 PK 컬럼은 정의서 순서 (통계 (SALES_DT, SALES_CHANNEL_CD), IM-213 A 때 이름순 정렬을 고침)
         first = t['biz'][0][0]  # 대리 PK + 파티션 키 복합 PK는 AUTO_INCREMENT 대리 PK가 앞 (MySQL 1075, 시스템 접속 기록 IM-118 A)
         if 'AUTO_INCREMENT' in str(t.get('pk', '')) and len(out) > 1 and first in out and all(k == 0 for k, _ in r):
             out = [first] + [n for n in out if n != first]
@@ -110,7 +110,7 @@ class Gen:
     def table(self, t):
         pre, tn = t['dom'], t['t']
         codes = {}
-        for k, v in (getattr(next(m for p, _, m, _ in self.doms if p == pre), 'CODES', {}) or {}).items():
+        for k, v in (t.get('_codes') or getattr(next(m for p, _, m, _ in self.doms if p == pre), 'CODES', {}) or {}).items():  # 다른 단일 출처에서 붙인 테이블은 그 모듈 CODES (IM-213 A)
             for kk in k.split(' / '): codes.setdefault(kk.strip(), v)
         idxtxt = ' '.join(str(x) for x in (t.get('idx') or []))
         in_idx = lambda n: re.search(r'(?<![A-Z0-9_])' + n + r'(?![A-Z0-9_])', idxtxt)

@@ -152,7 +152,7 @@ CONFIRMED_GROUPS = {
 
 # 차수 (1차 범위, 2026-11-28 사용자 결정): 1차 테이블 9개 (2026-11-30 1차-9 B로 가입 유입 경로·배송지를 2차로, 10 → 8. 2026-12-02 C-188 B로 회원 상세를 더해 9, C-198 A로 동의 이력을 동의에 합쳐 8, C-205 A로 리프레시 토큰과 기기를 합쳐 7). 나머지는 2차. 차수 칸은 확정 칸과 따로다 (차수 표시는 확정이 아님).
 PHASE = {t: '1차' for t in ('MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_EXTERNAL_AUTHENTICATION_LOG', 'MBR_GRADE',
-                            'MBR_DEVICE_SESSION', 'MBR_CONSENT')}
+                            'MBR_DEVICE_SESSION', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION')}  # 가입 유입 경로는 C-288 A(2026-12-11, 구현 IM-214 A)로 1차
 # 1차-6 A: 부모가 2차 이후 테이블인 FK는 컬럼·CHECK는 1차, FK 제약은 부모를 만드는 차수에 건다
 L2 = '1차 생성 (2차 사용)'  # C-121 A: 1차에 만들고(NOT NULL·기본값·CHECK도 1차 확정, 1차-4 A) 1차 흐름에서는 채우지 않는 컬럼
 _MBR2 = (['MANUAL_VIP_REASON_DESC', 'MANUAL_VIP_END_DT', 'EMPLOYEE_YN', 'EMPLOYEE_VERIFIED_AT', 'EMPLOYEE_COMPANY_EMAIL_HASH', 'EMPLOYEE_REVERIFICATION_DUE_DT',

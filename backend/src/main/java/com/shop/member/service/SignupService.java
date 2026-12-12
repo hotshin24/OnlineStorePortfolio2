@@ -112,6 +112,12 @@ public class SignupService {
                     .setHashKeyVer(ver).setBirthMonthDayVal(ticket.birthDate().format(DateTimeFormatter.ofPattern("MMdd")))
                     .setGenderCd(ticket.genderCd()).setForeignerYn(ticket.foreigner() ? "Y" : "N")
                     .setNicknameNm(blankToNull(cmd.nickname())).setLastIdentityVerifiedAt(idv.getCompletedAt()));
+            com.shop.member.domain.JoinAttributionRow ja = new com.shop.member.domain.JoinAttributionRow();
+            ja.memberId = memberId;
+            ja.joinChannelCd = cmd.channelCd();
+            ja.joinLoginTypeCd = "EMAIL";   // 1차 가입은 이메일만 (소셜은 2차)
+            ja.joinAgeGroupCd = com.shop.member.domain.JoinAttributionRow.ageGroup(Period.between(ticket.birthDate(), today).getYears());
+            members.insertJoinAttribution(ja);   // 통계 가입 채널 (구현 IM-214 A, 회원 C-288 A)
             accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
                     .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)
                     .setPasswordChangeNextNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));

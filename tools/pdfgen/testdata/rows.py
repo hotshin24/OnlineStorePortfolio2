@@ -1943,9 +1943,12 @@ R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_AC
  (10, 'SHIPMENT', 'WRITE', '출고 처리', 50), (11, 'PAYMENT_CANCEL', 'WRITE', '결제 취소 처리', 60), (12, 'ADMIN_USER', 'WRITE', '관리자 계정', 90),
  (13, 'ADMIN_ROLE', 'WRITE', '역할·권한', 91),
  (14, 'PRD_PRICE_CHANGE', 'WRITE', '가격 변경 요청', 20),  # 14: 가격 변경 요청·철회 (구현 IM-149 재확인 A)
- (15, 'ADMIN_USER', 'READ', '관리자 계정', 90)]]  # 15: 관리자 계정 조회 (구현 IM-203 A)
+ (15, 'ADMIN_USER', 'READ', '관리자 계정', 90),  # 15: 관리자 계정 조회 (구현 IM-203 A)
+ (16, 'SYS_STAT_SALES', 'READ', '매출 통계', 70), (17, 'SYS_STAT_SALES', 'EXPORT', '매출 통계', 70),  # 16~21: 통계 메뉴 3개 × 조회·내려받기 (통계 ST-32 B·ST-33 C, 구현 IM-220 A)
+ (18, 'SYS_STAT_PRODUCT', 'READ', '상품 판매 통계', 71), (19, 'SYS_STAT_PRODUCT', 'EXPORT', '상품 판매 통계', 71),
+ (20, 'SYS_STAT_MEMBER', 'READ', '회원 통계', 72), (21, 'SYS_STAT_MEMBER', 'EXPORT', '회원 통계', 72)]]
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
- (1, range(1, 16)), (2, [12, 13, 15]), (3, [1, 2, 14]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11]), (7, [5, 7])] for p in ps]
+ (1, range(1, 22)), (2, [12, 13, 15]), (3, [1, 2, 14, 18, 19]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11, 16, 17]), (7, [5, 7, 20])] for p in ps]  # 통계: MD 상품, 결제 운영 매출, 고객 응대 회원 조회 (구현 IM-220 A)
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,

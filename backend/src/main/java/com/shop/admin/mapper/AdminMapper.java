@@ -73,4 +73,7 @@ public interface AdminMapper {
     /** 브랜드 범위: 전체 담당, 그 브랜드, 또는 그 브랜드의 상위 브랜드를 담당하면 1 이상 (AD-13 A, IM-149 A) */
     int countBrandScope(@org.apache.ibatis.annotations.Param("adminUserId") long adminUserId, @org.apache.ibatis.annotations.Param("brandId") long brandId,
                         @org.apache.ibatis.annotations.Param("now") java.time.LocalDateTime now);
+
+    /** 관리자 작업 로그 (구현 IM-215 A) */
+    int insertActionLog(com.shop.admin.domain.ActionLogRow row);
 }

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.stat.mapper.StatMapper">
+
+    <select id="aggregated" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+                        WHERE j.JOB_CD = #{jobCd} AND r.BASE_DT = #{baseDt} AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED')
+    </select>
+
+    <select id="findSales" resultType="map">
+        SELECT SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_ITEM_QTY, REFUND_CNT, PRODUCT_SALES_AMT, GRADE_DISCOUNT_AMT, COUPON_DISCOUNT_AMT,
+               PROMOTION_DISCOUNT_AMT, EMPLOYEE_DISCOUNT_AMT, PAYMENT_METHOD_DISCOUNT_AMT, DELIVERY_FEE_AMT, PAID_AMT, PG_PAID_AMT, DEPOSIT_USED_AMT,
+               POINT_USED_AMT, CANCEL_REFUND_AMT, NET_SALES_AMT, GUEST_PAID_ORDER_CNT, GUEST_NET_SALES_AMT
+          FROM SYS_STAT_DAILY_SALES
+         WHERE SALES_DT BETWEEN #{from} AND #{to}
+         ORDER BY SALES_DT, FIELD(SALES_CHANNEL_CD, 'PC', 'MOBILE_WEB', 'APP')
+    </select>
+
+    <select id="calcSales" statementType="CALLABLE" resultType="map">
+        {CALL SYS_STAT_SALES_CALC(#{from}, #{to}, #{until}, 1)}
+    </select>
+
+    <select id="findMembers" resultType="map">
+        SELECT STAT_DT, JOIN_SALES_CHANNEL_CD, JOIN_CNT, WITHDRAWAL_CONFIRMED_CNT, DORMANT_CONVERTED_CNT, DORMANT_RELEASED_CNT, ACTIVE_MEMBER_CNT,
+               DORMANT_MEMBER_CNT, WITHDRAWAL_PENDING_MEMBER_CNT, SUSPENDED_MEMBER_CNT, GRADE_MEMBER_COUNT_JSON
+          FROM SYS_STAT_DAILY_MEMBER
+         WHERE STAT_DT BETWEEN #{from} AND #{to}
+         ORDER BY STAT_DT, FIELD(JOIN_SALES_CHANNEL_CD, 'PC', 'MOBILE_WEB', 'APP')
+    </select>
+
+    <select id="calcMembers" statementType="CALLABLE" resultType="map">
+        {CALL SYS_STAT_MEMBER_CALC(#{from}, #{to}, #{until}, 1)}
+    </select>
+
+    <update id="prepareProductCalc" statementType="CALLABLE">
+        {CALL PRD_SALES_CALC(#{from}, #{to}, #{until}, 0)}
+    </update>
+
+    <select id="productRank" resultType="map">
+        SELECT
+        <choose>
+            <when test="groupBy == 'SKU'">x.SKU_ID AS KEY_ID, sk.SKU_NO AS KEY_CD, CONCAT(st.STYLE_NM, ' ', sc.COLOR_DISPLAY_NM, ' ', sk.SIZE_CD) AS KEY_NM,</when>
+            <when test="groupBy == 'STYLE'">st.STYLE_ID AS KEY_ID, st.STYLE_NO AS KEY_CD, st.STYLE_NM AS KEY_NM,</when>
+            <when test="groupBy == 'CATEGORY'">c.CATEGORY_ID AS KEY_ID, c.CATEGORY_PATH_KEY_VAL AS KEY_CD, c.CATEGORY_NM AS KEY_NM,</when>
+            <otherwise>b.BRAND_ID AS KEY_ID, b.BRAND_CD AS KEY_CD, b.BRAND_NM AS KEY_NM,</otherwise>
+        </choose>
+               SUM(x.ORDER_QTY) AS ORDER_QTY, SUM(x.ORDER_AMT) AS ORDER_AMT, SUM(x.CANCEL_QTY) AS CANCEL_QTY, SUM(x.CANCEL_AMT) AS CANCEL_AMT,
+               SUM(x.ORDER_QTY) - SUM(x.CANCEL_QTY) AS NET_QTY, SUM(x.ORDER_AMT) - SUM(x.CANCEL_AMT) AS NET_AMT
+          FROM (SELECT SKU_ID, STYLE_ID, STYLE_COLOR_ID, ORDER_QTY, ORDER_AMT, CANCEL_QTY, CANCEL_AMT
+                  FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN #{from} AND #{storedTo}
+                <if test="live">
+                UNION ALL
+                SELECT SKU_ID, STYLE_ID, STYLE_COLOR_ID, ORDER_QTY, ORDER_AMT, CANCEL_QTY, CANCEL_AMT FROM tmp_prd_sales
+                </if>
+               ) x
+          JOIN PRD_SKU sk ON sk.SKU_ID = x.SKU_ID
+          JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = x.STYLE_COLOR_ID
+          JOIN PRD_STYLE st ON st.STYLE_ID = x.STYLE_ID
+          JOIN PRD_CATEGORY c ON c.CATEGORY_ID = st.CATEGORY_ID
+          JOIN PRD_BRAND b ON b.BRAND_ID = st.BRAND_ID
+        <choose>
+            <when test="groupBy == 'SKU'">GROUP BY x.SKU_ID, sk.SKU_NO, st.STYLE_NM, sc.COLOR_DISPLAY_NM, sk.SIZE_CD</when>
+            <when test="groupBy == 'STYLE'">GROUP BY st.STYLE_ID, st.STYLE_NO, st.STYLE_NM</when>
+            <when test="groupBy == 'CATEGORY'">GROUP BY c.CATEGORY_ID, c.CATEGORY_PATH_KEY_VAL, c.CATEGORY_NM</when>
+            <otherwise>GROUP BY b.BRAND_ID, b.BRAND_CD, b.BRAND_NM</otherwise>
+        </choose>
+         ORDER BY ORDER_AMT DESC, ORDER_QTY DESC, KEY_ID
+         LIMIT #{limit}
+    </select>
+</mapper>

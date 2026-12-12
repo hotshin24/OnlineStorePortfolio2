@@ -112,6 +112,13 @@ class MemberAuthTest {
         assertThat(m.get("CREATED_BY_TYPE_CD")).isEqualTo("MEMBER");
         assertThat(m.get("CREATED_BY")).isEqualTo(Long.toString(id)); // 본인 ID (공통 결정 8번)
 
+        // 가입 유입 경로 (구현 IM-214 A, 회원 C-288 A): 판매 채널 머리글, 이메일 가입, 가입 당시 연령대
+        Map<String, Object> ja = jdbc.queryForMap("SELECT * FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", id);
+        assertThat(ja.get("JOIN_CHANNEL_CD")).isEqualTo("PC");
+        assertThat(ja.get("JOIN_LOGIN_TYPE_CD")).isEqualTo("EMAIL");
+        assertThat((String) ja.get("JOIN_AGE_GROUP_CD")).matches("AGE_(\\d{2}_\\d{2}|65_OVER)");
+        assertThat(ja.get("CREATED_BY")).isEqualTo(Long.toString(id));
+
         Map<String, Object> d = jdbc.queryForMap("SELECT * FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", id);
         assertThat(cipher.decryptToString((byte[]) d.get("EMAIL_ENC"))).startsWith("kim.minji+").endsWith("@example.com"); // 정규화
         assertThat((byte[]) d.get("EMAIL_HASH")).hasSize(32);

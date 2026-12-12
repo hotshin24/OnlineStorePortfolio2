@@ -169,6 +169,13 @@
                 #{accessTypeCd}, 'NONE', #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <insert id="insertActionLog">
+        INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ID, REQUEST_IP,
+               RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{loggedAt}, #{adminUserId}, #{actionTypeCd}, #{screenFunctionCd}, #{targetTableNm}, #{targetId}, #{requestIp},
+                #{resultCd}, #{referenceJson}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
     <!-- 효력 있는 권한: 회수되지 않았고 지금이 유효 기간 안인 역할, 사용 중·삭제 안 된 역할, 사용 중인 권한의 합집합 (AD-10 A, AD-11 A, AD-12 A) -->
     <select id="findEffectivePermissions" resultType="string">
         SELECT DISTINCT CONCAT(p.MENU_CD, ':', p.PERMISSION_ACTION_CD)

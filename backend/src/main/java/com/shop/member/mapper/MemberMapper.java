@@ -22,6 +22,9 @@ public interface MemberMapper {
 
     int insertDetail(MemberDetailRow row);
 
+    /** 가입 유입 경로 (구현 IM-214 A, 통계 ST-11 A의 가입 채널) */
+    int insertJoinAttribution(com.shop.member.domain.JoinAttributionRow row);
+
     /** 이메일 해시로 회원 ID를 찾는다. 키 교체 기간에는 버전마다 계산한 해시를 함께 넘긴다(C-25). */
     Long findIdByEmailHashes(@Param("hashes") List<byte[]> hashes);
 

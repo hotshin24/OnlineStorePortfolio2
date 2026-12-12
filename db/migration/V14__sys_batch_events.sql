@@ -4,7 +4,7 @@
 -- 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다 (값은 각 정의서 정책값과 같음):
 --   종료 세션 90일, 회수·종료 부여 행 1년, 권한 변경 이력 3년 (관리자 ADMIN_POLICY, AD-11 A·AD-15 A·AD-20 A)
 --   인증번호 행 7일 (시스템 SYSTEM_POLICY VERIFICATION_ROW_RETENTION, SY-19 A)
---   접속 기록 3년, 외부 인증 연동 로그 1년 (기록한 달의 말일부터, SY-11 A·C-261 A·BT-30 A)
+--   접속 기록 3년, 관리자 작업 로그 3년, 외부 인증 연동 로그 1년 (기록한 달의 말일부터, SY-11 A·SY-43 A·C-261 A·BT-30 A, 작업 로그는 구현 IM-215 A로 더함)
 
 DELIMITER $$
 
@@ -196,7 +196,7 @@ BEGIN
   END LOOP;
 END$$
 
--- 월 파티션 추가·제거 PARTITION_MAINTENANCE (매월 1일 01:00, BT-19 A, BT-34 A): 1차 DDL의 월 파티션 테이블 2개. 대상 목록은 이 프로시저에 둔다
+-- 월 파티션 추가·제거 PARTITION_MAINTENANCE (매월 1일 01:00, BT-19 A, BT-34 A): 1차 DDL의 월 파티션 테이블 3개 (관리자 작업 로그는 IM-215 A). 대상 목록은 이 프로시저에 둔다
 CREATE PROCEDURE PARTITION_MAINTENANCE_RUN()
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
@@ -204,6 +204,8 @@ BEGIN
   DECLARE d1 INT DEFAULT 0;
   DECLARE a2 INT DEFAULT 0;
   DECLARE d2 INT DEFAULT 0;
+  DECLARE a3 INT DEFAULT 0;
+  DECLARE d3 INT DEFAULT 0;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -215,9 +217,12 @@ BEGIN
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a1 + d1);
     CALL SYS_PARTITION_MAINTAIN('MBR_EXTERNAL_AUTHENTICATION_LOG', 12, a2, d2);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a2 + d2);
+    CALL SYS_PARTITION_MAINTAIN('SYS_ADMIN_ACTION_LOG', 36, a3, d3);
+    CALL SYS_BATCH_RUN_PROGRESS(v_run, a3 + d3);
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
          JSON_OBJECT('SYS_PII_ACCESS_LOG', JSON_OBJECT('added', a1, 'dropped', d1),
-                     'MBR_EXTERNAL_AUTHENTICATION_LOG', JSON_OBJECT('added', a2, 'dropped', d2)));
+                     'MBR_EXTERNAL_AUTHENTICATION_LOG', JSON_OBJECT('added', a2, 'dropped', d2),
+                     'SYS_ADMIN_ACTION_LOG', JSON_OBJECT('added', a3, 'dropped', d3)));
   END IF;
 END$$
 

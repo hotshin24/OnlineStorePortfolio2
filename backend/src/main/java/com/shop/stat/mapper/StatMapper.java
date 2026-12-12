@@ -1,0 +1,37 @@
+package com.shop.stat.mapper;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 통계 조회 (구현 IM-217 A). 저장된 날짜는 통계 테이블을, 아직 집계되지 않은 날짜(오늘, 01:30 전의 전날)는 V15 계산 프로시저를 CALL로 읽는다.
+ * 계산 프로시저와 집계 프로시저가 같은 정의를 쓰므로 두 숫자가 어긋나지 않는다 (ST-6 A).
+ */
+@Mapper
+public interface StatMapper {
+
+    /** 이 작업이 이 기준 일자로 성공한 실행이 있는지 (전날 행이 이미 집계됐는지) */
+    boolean aggregated(@Param("jobCd") String jobCd, @Param("baseDt") LocalDate baseDt);
+
+    List<Map<String, Object>> findSales(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** CALL SYS_STAT_SALES_CALC(from, to, until, 1) */
+    List<Map<String, Object>> calcSales(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
+
+    List<Map<String, Object>> findMembers(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** CALL SYS_STAT_MEMBER_CALC(from, to, until, 1) */
+    List<Map<String, Object>> calcMembers(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
+
+    /** CALL PRD_SALES_CALC(from, to, until, 0): 세션 임시 테이블 tmp_prd_sales만 만든다. 같은 트랜잭션(연결)에서 productRank가 읽는다 */
+    void prepareProductCalc(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
+
+    /** 상품 판매 순위: 저장 행 [from, storedTo] + (live면) 임시 테이블. 묶음 기준 SKU·STYLE·CATEGORY·BRAND, 판매 금액(할인 전) 큰 순 */
+    List<Map<String, Object>> productRank(@Param("from") LocalDate from, @Param("storedTo") LocalDate storedTo, @Param("live") boolean live,
+                                          @Param("groupBy") String groupBy, @Param("limit") int limit);
+}

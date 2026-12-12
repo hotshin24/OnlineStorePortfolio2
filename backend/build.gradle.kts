@@ -24,6 +24,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-mysql")
     implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
+    // 통계 엑셀 내려받기 (구현 IM-223 A, 스트리밍 SXSSF)
+    implementation("org.apache.poi:poi-ooxml:5.4.1")
     runtimeOnly("com.mysql:mysql-connector-j")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
