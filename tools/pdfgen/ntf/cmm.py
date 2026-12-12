@@ -156,7 +156,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 알림 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자·(시스템)·배치 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 배치 블록은 그룹 1640·값 102720까지 고정)를 넣은 뒤, 알림 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1660까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 클레임·프로모션 넘김 늦은 값 {LATE2_FIRST_C}~{c2 - 1}(값 자리 {LATE2_LAST_C}까지, NT-38 A~NT-42 A), 전시·리뷰·고객센터 넘김 늦은 값 {LATE3_FIRST_C}~{c3 - 1}(값 자리 {LATE3_LAST_C}까지, NT-44 A~NT-50 A), 창고 본 설계 넘김 늦은 값 {LATE4_FIRST_C}~{c4 - 1}(값 자리 {LATE4_LAST_C}까지, NT-51 A).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1660까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 클레임·프로모션 넘김 늦은 값 {LATE2_FIRST_C}~{c2 - 1}(값 자리 {LATE2_LAST_C}까지, NT-38 A~NT-42 A), 전시·리뷰·고객센터 넘김 늦은 값 {LATE3_FIRST_C}~{c3 - 1}(값 자리 {LATE3_LAST_C}까지, NT-44 A~NT-50 A), 창고 본 설계·법률 검토 넘김 늦은 값 {LATE4_FIRST_C}~{c4 - 1}(값 자리 {LATE4_LAST_C}까지, NT-51 A~NT-52 A).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

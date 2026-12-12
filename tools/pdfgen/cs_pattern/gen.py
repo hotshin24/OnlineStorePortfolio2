@@ -11,7 +11,7 @@ _s = _u.spec_from_file_location('cs_col_review', os.path.join(HERE, '..', 'cs', 
 R = _u.module_from_spec(_s)
 _s.loader.exec_module(R)
 S.META0 = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS'
-LEGAL = {f'CL-{n}' for n in range(86, 99)}  # 법률 검토 질문(CL-86~CL-91)은 패턴 검토 세부에 없어 세부 대조에서 뺀다. 넘김 받기(CL-92~CL-98)도 같음 (리뷰 LEGAL과 같은 방식)
+LEGAL = {f'CL-{n}' for n in range(86, 103)}  # 넘김 받기 CL-99~CL-102(2026-12-12~13)도 같음. 법률 검토 질문(CL-86~CL-91)은 패턴 검토 세부에 없어 세부 대조에서 뺀다. 넘김 받기(CL-92~CL-98)도 같음 (리뷰 LEGAL과 같은 방식)
 DEC = {c[0]: c for c in R.C if c[0] not in LEGAL}
 PAT = R.ORIG[0]
 

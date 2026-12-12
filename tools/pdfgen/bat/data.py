@@ -362,6 +362,8 @@ JOBS = [
  ('SCM_WAREHOUSE_DELAY_MONITOR', '창고 작업 지연 감시 (목표 시각을 넘긴 작업, 창고 책임자에게 하루 요약)', 'SCM', _M, '매일 08:20', 1440, 10, 5, 'Y', 0, None, None, '창고 WC-155 A, WC-191 A, WC-192 A, 알림 NT-51 A, BT-53 A'),
  ('SCM_WAREHOUSE_DAILY_CHECK', '창고 매일 검증 (재고 원장 ↔ 창고 작업 대조, 출고 중지 로트 ↔ 보류 건 짝, 선반 재고 합계 등)', 'SCM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '창고 WC-191 A, 재고 IC-533 A·IC-534 A, BT-53 A'),
  ('SCM_WAREHOUSE_RETENTION_PURGE', '창고 보관 정리 (보관 기한 지난 작업·입고·로트 행, 반출 뒤 고객 물품 설명·사진 파기)', 'SCM', _D, '매일 04:20', 1440, 30, 10, 'Y', 0, None, None, '창고 WC-191 A, WC-193 A, WC-266 A, BT-53 A'),
+ # 미확인 물품 감시 2차 작업 1개 (BT-54 A, 2026-12-13 창고 법률 검토 넘김)
+ ('SCM_UNIDENTIFIED_GOODS_MONITOR', '미확인 물품 감시 (클레임과 잇지 못하고 반출되지 않은 미확인 입고, 입고 7일·그 뒤 30일마다·365일)', 'SCM', _M, '매일 08:30', 1440, 10, 5, 'Y', 0, None, None, '창고 WC-147 A, WC-197 A, WC-199 A, 알림 NT-52 A·NT-53 A, BT-54 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -376,6 +378,7 @@ JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'C
                                'DLV_ACCIDENT_DEADLINE_MONITOR', 'SCM_EXCHANGE_RATE_COLLECT', 'SCM_DELAY_MONITOR', 'SCM_PAYMENT_DUE_MONITOR', 'SCM_LEADTIME_MONITOR',
                                'SCM_SOURCING_DAILY_CHECK', 'SCM_SOURCING_RETENTION_PURGE',
                                'SCM_REPLENISHMENT_CREATE', 'SCM_CYCLE_COUNT_CREATE', 'SCM_MANUFACTURED_YM_CALC', 'SCM_PACKAGING_DEDUCT',
-                               'SCM_WAREHOUSE_DELAY_MONITOR', 'SCM_WAREHOUSE_DAILY_CHECK', 'SCM_WAREHOUSE_RETENTION_PURGE')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A, BT-53 A
+                               'SCM_WAREHOUSE_DELAY_MONITOR', 'SCM_WAREHOUSE_DAILY_CHECK', 'SCM_WAREHOUSE_RETENTION_PURGE',
+                               'SCM_UNIDENTIFIED_GOODS_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A, BT-53 A, BT-54 A
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

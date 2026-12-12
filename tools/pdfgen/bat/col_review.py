@@ -486,6 +486,12 @@ C += [
   '`JOBS` 끝에 2차 작업 7개(`SCM_REPLENISHMENT_CREATE` 한 시간마다 정각, `SCM_CYCLE_COUNT_CREATE` 매일 05:30, `SCM_MANUFACTURED_YM_CALC` 매일 05:40, `SCM_PACKAGING_DEDUCT` 매일 00:30, `SCM_WAREHOUSE_DELAY_MONITOR` 매일 08:20, `SCM_WAREHOUSE_DAILY_CHECK` 매일 06:20 앱 배치, `SCM_WAREHOUSE_RETENTION_PURGE` 매일 04:20 DB 이벤트), `JOB_PHASE` 2차, 작업 83 → 90개(1차 47 그대로), '
   '파기 작업 16 → 17개. 정책명세 새 조 "창고 작업 (2차)", 넘김(창고) 줄, 부록. 1차 시드 그대로. 창고 정책명세 넘김(배치) 줄 [반영].'),
 ]
+from q1213b import entry as _h1213b  # 2026-12-13 창고 법률 검토 넘김 받기(알림·클레임 몫) 질문 원문 (bellashoes24 계정)
+C += [
+ _h1213b('BT-54', '`bat/data.py` `JOBS`·`JOB_PHASE`, 정책명세 창고 작업 조 새 항',
+  '`JOBS` 끝에 2차 작업 `SCM_UNIDENTIFIED_GOODS_MONITOR`(앱 배치, 매일 08:30), 작업 90 → 91개(1차 47 그대로, 파기 작업 아님). 정책명세 "창고 작업 (2차)" 조 새 항, 넘김(창고) 줄, 부록. 1차 시드 그대로.'),
+
+]
 
 CHANGED = {
  'BT-23': '2026-12-06 법률 검토 BT-25 A·BT-26 A로 바뀜: 개인정보 파기 작업은 작업 행 `PII_PURGE_YN = Y`로 표시하고, 실행 이력을 시드 60개월 대신 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 둔다(법정 기간이 아니라 연 1회 이행 점검 증빙 기준). 아래 본문의 60개월·[확인 필요: 법무]는 당시 기록이다.',
