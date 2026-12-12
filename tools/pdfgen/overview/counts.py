@@ -28,7 +28,7 @@ DOM = [  # (도메인·묶음, 접두어, 폴더 목록(묶음은 부 순서), �
     ('운영 기반', 'SYS', ['common', 'adm', 'sys', 'bat', 'ntf', 'stat'], '후보 · 공통코드 3, 관리자 8, 시스템 13, 배치 2, 알림 2, 통계 2'),
     ('마케팅·전시', 'PRM', ['prm', 'dsp', 'rvw'], '후보 · 프로모션 7·전시 16·리뷰 4 (모두 2차)'),
     ('고객 지원', 'CLM', ['clm', 'cs'], '후보 · 클레임 4·고객센터 7 (모두 2차)'),
-    ('공급·정산', 'SCM', ['wms'], '후보 · 창고·로케이션 마스터 2, 사은품·운영자재 품목 마스터 2 (2차, WC-101~WC-128) (생산·소싱·정산·창고 본 설계는 설계 전)'),
+    ('공급·정산', 'SCM', ['wms', 'stl'], '후보 · 창고 4(창고·로케이션 마스터 2, 사은품·운영자재 품목 마스터 2(2차, WC-101~WC-128))·정산 19(모두 2차) (생산·소싱·창고 본 설계는 설계 전)'),
 ]
 rows = []; seen = {}; dup = []
 for ko, pre, ds, st in DOM:
@@ -66,7 +66,7 @@ th { background: #edf0f4; font-size: 8.5pt; } td.r, th.r { text-align: right; } 
 .big td { font-size: 10pt; } .big td.r { font-weight: 600; } tr.sum td { background: #f6f7f9; font-weight: 700; } tr.sum2 td { background: #fbfbfc; color: #555; }
 td.p1 { color: #0b5; } .muted { color: #777; font-size: 8pt; } code { font-family: Monaco, monospace; font-size: 7.6pt; }
 .note { font-size: 8pt; color: #444; margin-top: 6px; line-height: 1.5; }
-.grid { display: flex; gap: 12px; align-items: flex-start; } .grid table { flex: 1; font-size: 7pt; table-layout: fixed; } .grid th, .grid td { padding: 0 3px; line-height: 1.05; } .grid .muted { font-size: 6.6pt; } .grid code { font-size: 6.8pt; }
+.grid { display: flex; gap: 12px; align-items: flex-start; } .grid table { flex: 1; font-size: 6.7pt; table-layout: fixed; } .grid th, .grid td { padding: 0 3px; line-height: 1; } .grid .muted { font-size: 6.3pt; } .grid code { font-size: 6.4pt; }
 .grid caption { text-align: left; font-weight: 700; color: #1f4e79; font-size: 9pt; padding: 2px 0; }
 .pg { break-before: page; }'''
 
@@ -97,7 +97,7 @@ body.append('<div class="note">'
             '· <b>업무</b> = 도메인이 정한 컬럼, <b>공통</b> = 규칙 1의 공통 컬럼(시스템 6은 모든 테이블, 개인정보 보유 4는 행 단위로 파기하는 테이블, 논리 삭제 3은 논리 삭제 테이블).<br>'
             '· <b>1차 테이블의 컬럼 수</b>는 1차 테이블에 든 컬럼 전부다. 그중 "1차 생성 (2차 사용)"처럼 2차에 쓰는 컬럼도 1차에 만들므로 함께 센다(회원 C-121 A, 재고 IC-121 A).<br>'
             '· 1차 테이블은 각 도메인 정의서 차수 칸과 같은 목록(<code>PHASE</code>)이다.<br>'
-            '· 확정 여부는 이 표에 넣지 않았다. 확정 상태는 각 도메인 정의서의 확정 칸과 CLAUDE.md 진행 상황에 있다. 클레임 테이블(<code>CLM</code>)은 모두 2차다(CL-42 A). 고객센터 테이블도 모두 2차다(CL-85 A). 프로모션 테이블(<code>PRM</code>)도 모두 2차다(PM-41 A).</div>')
+            '· 확정 여부는 이 표에 넣지 않았다. 확정 상태는 각 도메인 정의서의 확정 칸과 CLAUDE.md 진행 상황에 있다. 클레임 테이블(<code>CLM</code>)은 모두 2차다(CL-42 A). 고객센터 테이블도 모두 2차다(CL-85 A). 프로모션 테이블(<code>PRM</code>)도 모두 2차다(PM-41 A). 정산 테이블도 모두 2차다(WC-15 A).</div>')
 # 테이블별
 _parts = [rows[i:i + 3] for i in range(0, len(rows), 3)]  # 한 쪽에 3개씩 (2026-12-06, 한 줄에 10개를 늘어놓으면 칸이 좁아 글자가 세로로 쌓임)
 for k, part in enumerate(_parts, 1):

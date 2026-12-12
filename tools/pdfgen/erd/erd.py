@@ -43,6 +43,8 @@ _spec = importlib.util.spec_from_file_location('erd_cs', os.path.join(HERE, '..'
 CSD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(CSD)
 _spec = importlib.util.spec_from_file_location('erd_stat', os.path.join(HERE, '..', 'stat', 'erd_stat.py'))  # 통계 (2026-12-10 ST-1~ST-38)
 STD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(STD)
+_spec = importlib.util.spec_from_file_location('erd_stl', os.path.join(HERE, '..', 'stl', 'erd_stl.py'))  # 정산 (2026-12-12 WC-14~WC-58)
+STL = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(STL)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -336,6 +338,7 @@ def drawio():
             + diagram('dsp-summary', '마케팅·전시 · 전시 (PRM_) 관계 요약', DSPD.summary_cells(), 2300, 1400)
             + diagram('rvw-summary', '마케팅·전시 · 리뷰 (PRM_) 관계 요약', RVWD.summary_cells(), 1500, 700)
             + diagram('stat-summary', '운영 기반 · 통계 (SYS_STAT_) 관계 요약', STD.summary_cells(), 1000, 300)  # 기존 쪽 번호를 지키려고 끝에 (2026-12-10)
+            + diagram('stl-summary', '공급·정산 · 정산 (SCM_SETTLEMENT_) 관계 요약', STL.summary_cells(), 1700, 1150)  # 끝에 (2026-12-12)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -381,6 +384,8 @@ if __name__ == '__main__':
     open(p18, 'w', encoding='utf-8').write(CSD.mmd_summary())
     p19 = os.path.join(ROOT, 'docs', 'mmd', '운영기반_통계_관계요약.mmd')
     open(p19, 'w', encoding='utf-8').write(STD.mmd_summary())
+    p20 = os.path.join(ROOT, 'docs', 'mmd', '공급정산_정산_관계요약.mmd')
+    open(p20, 'w', encoding='utf-8').write(STL.mmd_summary())
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')

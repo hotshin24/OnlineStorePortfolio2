@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import GROUPS, PART_CSS, split
 
 # 묶음 설계패턴 파일 이름의 개수 (도메인 패턴 수·축 수의 합)
-PAT = {'운영기반': (177, 37), '마케팅전시': (137, 24), '고객지원': (90, 16)}
+PAT = {'운영기반': (177, 37), '마케팅전시': (137, 24), '고객지원': (90, 16), '공급정산': (39, 8)}  # 공급·정산은 정산만 (창고 마스터는 설계패턴 문서가 없음)
 def rename_refs(b, gname):
     if gname in PAT:
         n, ax = PAT[gname]
