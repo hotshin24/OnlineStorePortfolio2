@@ -9,6 +9,7 @@ CREATE TABLE SCM_WAREHOUSE (
   CUSTOMER_SHIPMENT_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '고객 출고 가능 여부 | Customer Shipment Allowed Flag | Y이면 이 창고에서 고객 출고 요청을 처리한다. 보관 센터는 N (CK, 재고 IC-351 B). Y이면 택배사 고객 코드 필수 (CK, WC-5 A).',
   USE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '사용 여부 | Use Flag | N으로 바꾸려면 이 창고의 모든 현재고·사은품 현재고·운영자재 현재고의 실물·예약·할당이 0이고, 진행 중인 확보·입고 예정·출고 요청·회수가 없어야 한다(애플리케이션 검사, 창고 행을 FOR UPDATE로 잠근 트랜잭션). N이면 새 현재고 행, 입고 예정, 출고 요청을 만들 수 없다. 출고 센터 교체는 한 트랜잭션에서 옛 센터 N → 새 센터 Y (WC-6 A).',
   USE_STATUS_CHANGED_AT DATETIME(6) NOT NULL COMMENT '창고 사용 상태 변경 일시 | Warehouse Use Status Changed At | 등록 때와 USE_YN이 실제로 바뀔 때만 기록한다. 주소만 고쳐 UPDATED_AT이 바뀌어도 그대로다. 지난 중지·재개는 데이터 변경 감사 로그에서 찾는다 (WC-6 A, 상품 PC-213 A와 같은 방식).',
+  LOCATION_STOCK_STARTED_AT DATETIME(6) NULL COMMENT '선반 재고 시작 일시 | Location Stock Started At | 이 창고가 선반 재고를 쓰기 시작한 시각. NULL이면 1차 방식(창고 합계와 대표 로케이션)으로 움직인다. 전수 실사 합계가 재고와 같을 때만 채운다. 부산 먼저, 이천 나중 (WC-188 A). 2차부터 쓴다.',
   WAYBILL_SENDER_NM VARCHAR(34) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '송장 표시 이름 (보내는 사람) | Waybill Sender Display Name | 출고 송장의 보내는 사람 이름. 회수 접수의 받는 사람 이름으로도 쓴다 (WC-2 A). 예: ○○몰 이천센터. 회사 정보라 평문이다(선행 5 암호화 대상 아님).',
   POSTAL_CODE_VAL VARCHAR(5) NOT NULL COMMENT '창고 우편번호 | Warehouse Postal Code | REGEXP_LIKE(POSTAL_CODE_VAL, ''^[0-9]{5}$'') (WC-2 A).',
   ROAD_ADDR VARCHAR(100) NOT NULL COMMENT '창고 도로명 주소 | Warehouse Road Name Address | 출고 송장의 보내는 곳, 회수 도착지 주소 (WC-2 A). 평문. 바꾸면 데이터 변경 감사 로그에 이전·이후 값을 남긴다.',
@@ -40,15 +41,18 @@ CREATE TABLE SCM_LOCATION (
   LOCATION_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '로케이션 고유 식별 번호 | Location Unique Identifier',
   WAREHOUSE_ID BIGINT NOT NULL COMMENT '창고 식별 번호 | Warehouse Identifier',
   LOCATION_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (CONCAT_WS('-', ZONE_CD, AISLE_CD, LEVEL_CD, BIN_CD)) STORED NOT NULL COMMENT '로케이션 코드 (생성) | Location Code (Generated) | GENERATED ALWAYS AS (CONCAT_WS(''-'', ZONE_CD, AISLE_CD, LEVEL_CD, BIN_CD)) STORED. 칸이 NULL이면 빠진다. UK에 쓰므로 STORED (MY-10 A). 창고 안에서 고유 (WC-7 A, IC-354 A). 예: A-01-03, B-12-02-1.',
-  ZONE_CD VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '구역 코드 | Zone Code | 영문 대문자·숫자 1~5자 (REGEXP_LIKE(ZONE_CD, ''^[A-Z0-9]{1,5}$'')). 2차 실사 구역 배정에 쓴다 (WC-7 A). 예: A, R.',
+  ZONE_CD VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '구역 코드 | Zone Code | 영문 대문자·숫자 1~5자 (REGEXP_LIKE(ZONE_CD, ''^[A-Z0-9]{1,5}$'')). 2차 실사 구역 배정에 쓴다 (WC-7 A). 예: A, R. 2차에 (WAREHOUSE_ID, ZONE_CD)가 구역 SCM_ZONE UK를 복합 FK로 가리킨다 (WC-168 A).',
   AISLE_CD VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '열 코드 | Aisle Code | 구역과 같은 형식 (WC-7 A). 예: 01.',
   LEVEL_CD VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '단 코드 | Level Code | 구역과 같은 형식 (WC-7 A). 예: 03.',
   BIN_CD VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '칸 코드 | Bin Code | 칸으로 나눈 선반만. NULL 허용, 값이 있으면 구역과 같은 형식 (WC-7 A). 예: 소형 잡화 선반 1.',
-  LOCATION_USAGE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '로케이션 용도 코드 | Location Usage Code | 보관·피킹, 검수 대기, 보류, 불량, 반품 입고 (재고 IC-354 A). 대응하는 재고 수량 구분은 SYS_CODE의 ATTR1(재고 대사 버킷 값)이다 (WC-8 A). 현재고 대표 로케이션은 보관·피킹만 (애플리케이션 검사 + 매일 검증).',
+  LOCATION_USAGE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '로케이션 용도 코드 | Location Usage Code | 보관·피킹, 검수 대기, 보류, 불량, 반품 입고 (재고 IC-354 A). 대응하는 재고 수량 구분은 SYS_CODE의 ATTR1(재고 대사 버킷 값)이다 (WC-8 A). 현재고 대표 로케이션은 보관·피킹만 (애플리케이션 검사 + 매일 검증). 2차에 포장 대기와 고객 물품 보관을 더한다 (WC-147 A, WC-179 A).',
   USE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '사용 여부 | Use Flag | N이면 대표 로케이션으로 새로 지정하지 않는다 (선행 4). 대표 로케이션으로 지정된 현재고가 있으면 N으로 바꿀 수 없다(애플리케이션 검사 + 매일 검증, WC-10 A).',
   USE_STATUS_CHANGED_AT DATETIME(6) NOT NULL COMMENT '로케이션 사용 상태 변경 일시 | Location Use Status Changed At | 등록 때와 USE_YN이 실제로 바뀔 때만 기록한다 (WC-10 A).',
   LOCATION_STOP_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '로케이션 사용 중지 사유 코드 | Location Stop Reason Code | USE_YN = N일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다 (WC-10 A).',
   LOCATION_STOP_REASON_CN VARCHAR(334) NULL COMMENT '로케이션 사용 중지 상세 사유 | Location Stop Reason Content | 사유가 OTHER면 필수 (CHECK). 다시 쓰면 비운다 (WC-10 A). 예: 12월 실사 뒤 C 구역 선반 교체.',
+  MIXED_ITEM_RULE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'FREE' COMMENT '혼적 규칙 코드 | Mixed Item Rule Code | 이 선반에 함께 둘 수 있는 범위. 같은 품목의 다른 로트는 언제나 함께 둔다. 적치를 저장할 때 검사한다 (WC-136 A, WC-172 A). 2차부터 쓴다.',
+  CAPACITY_QTY INT NULL COMMENT '적치 한도 수량 | Capacity Quantity | 이 선반에 둘 수 있는 개수. NULL이면 검사하지 않는다. 주로 두는 상품 기준으로 관리자가 넣는다 (WC-150 A, WC-172 A). 2차부터 쓴다. 예: 코트 30, 양말 300.',
+  PICK_SEQUENCE_SN INT NULL COMMENT '피킹 순번 | Pick Sequence Number | 구역 안에서 도는 순서. 작은 것부터 (WC-161 A, WC-172 A). 2차부터 쓴다.',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
   CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
@@ -59,13 +63,16 @@ CREATE TABLE SCM_LOCATION (
   DELETED_BY VARCHAR(100) NULL COMMENT '삭제 행위자 식별자 | Deleted By Actor Identifier',
   DELETED_AT DATETIME(6) NULL COMMENT '논리 삭제 일시 | Deleted At | NULL이면 삭제되지 않은 행. 조회 시 DELETED_AT IS NULL.',
   CONSTRAINT PK_SCM_LOCATION PRIMARY KEY (LOCATION_ID),
-  CONSTRAINT CK_SCM_LOCATION_LOCATION_USAGE_CD CHECK (LOCATION_USAGE_CD IN ('STORAGE_PICKING', 'INSPECTION_PENDING', 'HOLD', 'DEFECTIVE', 'RETURN_RECEIVING')),
+  CONSTRAINT CK_SCM_LOCATION_LOCATION_USAGE_CD CHECK (LOCATION_USAGE_CD IN ('STORAGE_PICKING', 'INSPECTION_PENDING', 'HOLD', 'DEFECTIVE', 'RETURN_RECEIVING', 'PACKING_WAITING', 'CUSTOMER_GOODS')),
   CONSTRAINT CK_SCM_LOCATION_USE_YN CHECK (USE_YN IN ('Y', 'N')),
   CONSTRAINT CK_SCM_LOCATION_LOCATION_STOP_REASON_CD CHECK (LOCATION_STOP_REASON_CD IN ('RACK_REMOVED', 'LAYOUT_CHANGED', 'DAMAGED_REPAIR', 'OTHER')),
+  CONSTRAINT CK_SCM_LOCATION_MIXED_ITEM_RULE_CD CHECK (MIXED_ITEM_RULE_CD IN ('SINGLE_ITEM', 'SAME_STYLE', 'FREE')),
+  CONSTRAINT CK_SCM_LOCATION_CAPACITY_QTY CHECK (CAPACITY_QTY >= 1),
+  CONSTRAINT CK_SCM_LOCATION_PICK_SEQUENCE_SN CHECK (PICK_SEQUENCE_SN >= 1),
   CONSTRAINT CK_SCM_LOCATION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SCM_LOCATION_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SCM_LOCATION_DELETED_BY_TYPE_CD CHECK (DELETED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='로케이션 (창고 안 선반 위치) | Warehouse Location | (창고, 로케이션 코드)마다 1행 (재고 IC-354 A). 1차에 재고가 로케이션에서 쓰는 것은 "어느 창고의, 어떤 용도 선반인가"뿐이다. 현재고의 대표 로케이션이 FK로 가리킨다 (재고 IC-353 재확인 A). 구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으로 만드는 생성 컬럼이다 (WC-7 A). 용도는 2차 INV·WMS 대사 때 재고 수량 구분과 짝을 맞춘다 (WC-8 A). 피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 2차 WMS 본 설계에서 정한다 (WC-9 C). 예: 이천 A-01-03 보관·피킹, Q-01-01 검수 대기, D-01-01 불량, R-01-01 반품 입고.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='로케이션 (창고 안 선반 위치) | Warehouse Location | (창고, 로케이션 코드)마다 1행 (재고 IC-354 A). 1차에 재고가 로케이션에서 쓰는 것은 "어느 창고의, 어떤 용도 선반인가"뿐이다. 현재고의 대표 로케이션이 FK로 가리킨다 (재고 IC-353 재확인 A). 구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으로 만드는 생성 컬럼이다 (WC-7 A). 용도는 2차 INV·WMS 대사 때 재고 수량 구분과 짝을 맞춘다 (WC-8 A). 혼적 규칙·적치 한도·피킹 순번은 2차부터 쓰고(WC-172 A), 선반별 수량은 선반 재고 SCM_LOCATION_STOCK이 갖는다 (WC-129 A). 예: 이천 A-01-03 보관·피킹, Q-01-01 검수 대기, D-01-01 불량, R-01-01 반품 입고.';
 
 -- FK (같은 도메인·앞 도메인 부모)
 ALTER TABLE SCM_WAREHOUSE ADD CONSTRAINT FK_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
