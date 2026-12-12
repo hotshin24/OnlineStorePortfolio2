@@ -2,7 +2,7 @@ package com.shop.stat;
 
 import com.jayway.jsonpath.JsonPath;
 import com.shop.TestcontainersConfiguration;
-import com.shop.admin.sms.FakeSmsSender;
+import com.shop.notification.vendor.FakeNotificationVendorClient;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -83,7 +83,7 @@ class StatTest {
     @Autowired MovableClock clock;
     @Autowired StatService stats;
     @Autowired StatMapper mapper;
-    @Autowired FakeSmsSender sms;
+    @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
 

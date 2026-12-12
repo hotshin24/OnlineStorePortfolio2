@@ -1,0 +1,18 @@
+package com.shop.notification.service;
+
+import com.shop.notification.domain.NotificationSendRow;
+
+import java.time.LocalDateTime;
+
+/**
+ * 알림 결과를 업무 행에 돌려주는 곳 (NT-19 A). 업무 모듈이 구현한다 (주문: 청약 수신 확인·계약 서면 교부·공급 곤란 통지 일시).
+ * 결과 반영 트랜잭션 안의 저장점(NESTED)에서 부르므로, 실패하면 업무 쪽만 되돌리고 발송 결과는 남긴다. 업무 반영 다시 처리 배치가 다시 부른다.
+ * 같은 행을 두 번 불러도 결과가 같아야 한다 (이미 채운 일시는 덮어쓰지 않음).
+ */
+public interface NotificationBusinessApplier {
+
+    boolean supports(String notificationTypeCd);
+
+    /** @param at 도달 시각, 도달 결과가 없는 채널(이메일)은 접수 시각 (회원 C-265 A와 같은 기준) */
+    void apply(NotificationSendRow row, LocalDateTime at);
+}

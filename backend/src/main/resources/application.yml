@@ -59,9 +59,19 @@ shop:
     long-inactive-lock-period: 90d    # LONG_INACTIVE_LOCK_PERIOD (AD-6 A, 값 [미정]이라 제안값 [확인 필요])
     retired-contact-retention: 0d     # RETIRED_PII_RETENTION_PERIOD 0일 (AD-27 A)
     temporary-password-length: 12     # 임시 비밀번호 길이 (IM-205 A)
-    # 인증번호 문자 어댑터 (IM-117 A). 알림 구현 전이라 가짜 구현(fake)만 있다
-    sms:
-      client: fake
+  # 알림 (구현 IM-225 A~IM-233 A). 공통코드 NOTIFICATION_POLICY 값이 [미정]이라 제안값 [확인 필요]
+  notification:
+    vendor:
+      client: fake                    # 알림 업체 어댑터 (IM-229 A, 업체 계약 전이라 가짜 구현만, 인증번호·임시 비밀번호 문자도 이것으로 IM-233 A)
+    lock-timeout: 2m                  # SEND_LOCK_TIMEOUT (NT-22 A)
+    retry-count: 3                    # SAME_CHANNEL_RETRY_COUNT (NT-22 A)
+    retry-interval: 1m                # SAME_CHANNEL_RETRY_INTERVAL (NT-22 A)
+    result-inquiry-wait: 5m           # RESULT_INQUIRY_WAIT (NT-18 A)
+    default-retention-months: 12      # DEFAULT_SEND_RETENTION_PERIOD (NT-23 A)
+    contract-doc-resend-max: 3        # ORDER_POLICY CONTRACT_DOC_RESEND_MAX (OC-118 A)
+    message-vendor-id: 5              # 알림톡·문자 업체 SYS_EXTERNAL_VENDOR ID (테스트 데이터 업체 5) [확인 필요: 알림 업체 계약]
+    email-vendor-id: 6                # 이메일 업체 ID (테스트 데이터 업체 6)
+    page-size: 100
   order:
     base-delivery-fee: 3000           # [확인 필요: 정책값 없음] 기본 배송비 제안값 (IM-48 A)
     return-delivery-fee: 3000         # [확인 필요: 정책값 없음] 단순 변심 반품 배송비 편도 제안값 (OC-94 A)
@@ -112,6 +122,9 @@ shop:
       sys-admin-inactive-lock: "0 0 3 * * *"   # 관리자 장기 미사용 잠금 (작업 목록 매일 03:00, AD-6 A, IM-209 A)
       prd-display-start: PT1M         # 상품 공개 시작 (IM-169 A, 작업 목록 1분마다)
       prd-daily-check: "0 10 5 * * *" # 상품 매일 검증 (IM-175 A, 매일 05:10)
+      sys-notification-send: PT10S    # 알림 발송 (NT-28 A, 작업 목록 10초마다)
+      sys-notification-result-inquiry: PT5M   # 알림 결과 조회 (NT-18 A, 5분마다)
+      sys-notification-apply-retry: PT10M     # 알림 업무 반영 다시 처리 (NT-19 A, 10분마다)
   # 통계 조회 기간 상한 (구현 IM-222 A) [확인 필요]. 넘으면 400 STAT_PERIOD_INVALID
   stat:
     max-sales-days: 366

@@ -1,7 +1,7 @@
 package com.shop.product;
 
 import com.shop.TestcontainersConfiguration;
-import com.shop.admin.sms.FakeSmsSender;
+import com.shop.notification.vendor.FakeNotificationVendorClient;
 import com.shop.batch.BatchRunRow;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
@@ -92,7 +92,7 @@ class PriceChangeTest {
     @Autowired PriceChangeService prices;
     @Autowired PriceBatchService batch;
     @Autowired MockMvc mvc;
-    @Autowired FakeSmsSender sms;
+    @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
 

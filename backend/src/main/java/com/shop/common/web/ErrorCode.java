@@ -128,7 +128,10 @@ public enum ErrorCode {
     ADMIN_ACCOUNT_STATE(HttpStatus.CONFLICT),              // 지금 계정 상태에서 할 수 없음 (퇴사, 잠금 사유가 다름 등, AD-4 A)
     ADMIN_GRANT_CONFLICT(HttpStatus.CONFLICT),             // 이미 부여됨·이미 회수됨·기간이 지나 회수로 처리해야 함 (AD-11 A, AD-14 A)
     // 통계 (IM-212 A~IM-223 A)
-    STAT_PERIOD_INVALID(HttpStatus.BAD_REQUEST);           // 기간이 비었거나 거꾸로이거나 상한(설정값 shop.stat.*)을 넘음, 묶음 기준·채널 값이 틀림 (IM-222 A)
+    STAT_PERIOD_INVALID(HttpStatus.BAD_REQUEST),           // 기간이 비었거나 거꾸로이거나 상한(설정값 shop.stat.*)을 넘음, 묶음 기준·채널 값이 틀림 (IM-222 A)
+    // 알림 (IM-225 A~IM-236 A)
+    CONTRACT_DOC_RESEND_NOT_ALLOWED(HttpStatus.CONFLICT),  // 결제 완료 전이거나 비회원 주문이라 계약 서면을 다시 보낼 수 없음 (IM-234 A)
+    CONTRACT_DOC_RESEND_LIMIT(HttpStatus.CONFLICT);        // 계약 서면 다시 보내기 최대 횟수(CONTRACT_DOC_RESEND_MAX)를 넘음 (OC-118 A, IM-231 A)
 
     private final HttpStatus status;
 

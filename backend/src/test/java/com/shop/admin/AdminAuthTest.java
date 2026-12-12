@@ -1,8 +1,10 @@
 package com.shop.admin;
 
+import com.shop.notification.NotificationTestSupport;
+import com.shop.notification.service.NotificationSender;
 import com.jayway.jsonpath.JsonPath;
 import com.shop.TestcontainersConfiguration;
-import com.shop.admin.sms.FakeSmsSender;
+import com.shop.notification.vendor.FakeNotificationVendorClient;
 import com.shop.admin.tool.AdminSecrets;
 import com.shop.common.crypto.CryptoProperties;
 import com.shop.common.crypto.FieldCipher;
@@ -101,8 +103,10 @@ class AdminAuthTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired NotificationSender ntfSender;
+    @Autowired FieldCipher ntfCipher;
     @Autowired MovableClock clock;
-    @Autowired FakeSmsSender sms;
+    @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
     @Autowired CryptoProperties cryptoProps;
@@ -212,8 +216,7 @@ class AdminAuthTest {
         String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
         payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + UUID.randomUUID(), AMOUNT));
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
-        jdbc.update("UPDATE ORD_ORDER_DETAIL SET CONTRACT_DOCUMENT_ISSUED_AT = ?, CONTRACT_DOCUMENT_CHANNEL_CD = 'ALIMTALK', CONTRACT_DOCUMENT_TEMPLATE_VER = 'v1'"
-                + " WHERE ORDER_ID = ?", NOW, orderId);
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, orderId);   // 알림 발송·결과 조회로 교부 (IM-235 A)
         return jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
     }
 
@@ -517,6 +520,7 @@ class AdminAuthTest {
             jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
             jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID IN (" + ids + ")");
             jdbc.update("DELETE FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_ID IN (" + ids + ")");
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE ADMIN_USER_ID > ?", before);   // 인증번호 발송 행 (IM-233 A)
             jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > ?", before);
         }
     }

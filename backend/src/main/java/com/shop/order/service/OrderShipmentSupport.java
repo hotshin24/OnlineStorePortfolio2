@@ -35,10 +35,12 @@ public class OrderShipmentSupport {
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
+    private final OrderNotices notices;
 
-    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary) {
+    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices) {
         this.mapper = mapper;
         this.summary = summary;
+        this.notices = notices;
     }
 
     /** 주문 행을 잠그고 출고에 필요한 값을 읽는다 */
@@ -124,6 +126,7 @@ public class OrderShipmentSupport {
             it.orderItemStatusCd = "CANCELED";
         }
         summary.resummarize(o, items);
+        notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
         return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
     }
 

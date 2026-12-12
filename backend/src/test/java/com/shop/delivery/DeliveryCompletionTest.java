@@ -1,5 +1,8 @@
 package com.shop.delivery;
 
+import com.shop.notification.NotificationTestSupport;
+import com.shop.notification.service.NotificationSender;
+import com.shop.common.crypto.FieldCipher;
 import com.shop.TestcontainersConfiguration;
 import com.shop.batch.BatchRunRow;
 import com.shop.common.actor.Actor;
@@ -80,6 +83,8 @@ class DeliveryCompletionTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired NotificationSender ntfSender;
+    @Autowired FieldCipher ntfCipher;
     @Autowired MovableClock clock;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
@@ -175,8 +180,7 @@ class DeliveryCompletionTest {
         String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
         payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
-        jdbc.update("UPDATE ORD_ORDER_DETAIL SET CONTRACT_DOCUMENT_ISSUED_AT = ?, CONTRACT_DOCUMENT_CHANNEL_CD = 'ALIMTALK', CONTRACT_DOCUMENT_TEMPLATE_VER = 'v1'"
-                + " WHERE ORDER_ID = ?", NOW, orderId);
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, orderId);   // 알림 발송·결과 조회로 교부 (IM-235 A)
         Map<String, Object> oi = jdbc.queryForMap("SELECT ORDER_ITEM_ID, ORDER_ITEM_NO FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", orderId);
         long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
         long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);

@@ -1,0 +1,161 @@
+package com.shop.notification.service;
+
+import com.shop.notification.NotificationProperties;
+import com.shop.notification.domain.NotificationSendRow;
+import com.shop.notification.domain.NotificationTemplateRow;
+import com.shop.notification.domain.NotificationType;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.mapper.NotificationMapper;
+import com.shop.notification.vendor.NotificationVendorClient;
+import com.shop.notification.vendor.NotificationVendorClient.Request;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 다른 모듈이 알림을 요청하는 곳 (구현 IM-225 A~IM-233 A).
+ * 업무 트랜잭션 안에서 대기 행(시도 1, 첫 채널)을 INSERT하고, 보내는 일은 발송 배치가 한다 (NT-2 A).
+ * 같은 발송 키의 시도 1 행이 이미 있으면 새로 만들지 않는다 (UK 발송 키 + 시도 순번, NT-4 A).
+ */
+@Service
+public class NotificationService {
+
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final NotificationMapper mapper;
+    private final NotificationSender sender;
+    private final NotificationVendorClient vendor;
+    private final NotificationProperties props;
+    private final Clock clock;
+
+    public NotificationService(NotificationMapper mapper, NotificationSender sender, NotificationVendorClient vendor,
+                               NotificationProperties props, Clock clock) {
+        this.mapper = mapper;
+        this.sender = sender;
+        this.vendor = vendor;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    /**
+     * 알림 요청. 호출자 트랜잭션 필수 (업무 행과 함께 커밋, 결제 승인 트랜잭션 IM-230 A).
+     *
+     * @param refTypeCd  업무 참조 유형 (값 참조, NT-25 A)
+     * @param variables  템플릿 치환 변수. 개인정보를 넣지 않는다 (NT-11 A)
+     * @return 시도 1 행 ID (이미 있으면 그 행)
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long request(NotificationType type, Recipient to, String sendKey, String refTypeCd, Long refId, Map<String, String> variables) {
+        Long existing = mapper.findFirstAttemptId(sendKey);
+        if (existing != null) return existing;
+        LocalDateTime now = now();
+        String channel = type.channels.get(0);
+        NotificationTemplateRow t = mapper.findCurrentTemplate(type.name(), channel, now);
+        if (t == null) throw new IllegalStateException("사용 중인 알림 템플릿이 없습니다: " + type + " " + channel);
+        NotificationSendRow r = new NotificationSendRow();
+        r.sendKeyVal = sendKey;
+        r.sendAttemptSn = 1;
+        r.notificationTypeCd = type.name();
+        r.notificationChannelCd = channel;
+        r.notificationTemplateId = t.notificationTemplateId;
+        r.notificationSendStatusCd = "PENDING";
+        r.statusChangedAt = now;
+        r.scheduledSendAt = now;
+        setRecipient(r, to);
+        r.advertisingYn = type.advertising ? "Y" : "N";
+        r.templateVariableJson = JSON.writeValueAsString(variables);
+        r.sendPriorityNo = type.priority;
+        r.businessRefTypeCd = refTypeCd;
+        r.businessRefId = refId;
+        r.businessApplyRequiredYn = type.applyRequired ? "Y" : "N";
+        mapper.insertSend(r);
+        return r.notificationSendId;
+    }
+
+    /** 같은 접두어로 시작하는 발송 키의 시도 1 행 수 (공급 곤란 통지 차수, 계약 서면 다시 보내기 차수) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int countRequests(String sendKeyPrefix) {
+        return mapper.countFirstAttempts(sendKeyPrefix);
+    }
+
+    /**
+     * 인증번호 문자·이메일 (시스템 SY-47 A, SY-49 A, 구현 IM-233 A). 대기열을 거치지 않는다:
+     * 인증번호 행과 같은 트랜잭션에서 발송 행을 발송 중으로 넣고, 커밋 뒤 업체를 바로 부른다. 번호 원문은 메모리에만 둔다.
+     * 실패해도 재시도·대체하지 않는다. 잠금이 만료돼 남은 행은 발송 배치가 부르지 않고 업체 오류로 끝낸다 (SY-47 A 반영 때 더한 해석).
+     *
+     * @param recipient 정규화한 휴대폰 번호(숫자만) 또는 이메일
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sendVerificationCode(Recipient to, String channelCd, String recipient, long verificationCodeId, String code) {
+        LocalDateTime now = now();
+        NotificationTemplateRow t = mapper.findCurrentTemplate(NotificationType.SYS_VERIFICATION_CODE.name(), channelCd, now);
+        if (t == null) throw new IllegalStateException("사용 중인 인증번호 템플릿이 없습니다: " + channelCd);
+        NotificationSendRow r = new NotificationSendRow();
+        r.sendKeyVal = NotificationType.SYS_VERIFICATION_CODE.name() + ":" + verificationCodeId;
+        r.sendAttemptSn = 1;
+        r.notificationTypeCd = NotificationType.SYS_VERIFICATION_CODE.name();
+        r.notificationChannelCd = channelCd;
+        r.notificationTemplateId = t.notificationTemplateId;
+        r.notificationSendStatusCd = "SENDING";
+        r.statusChangedAt = now;
+        r.scheduledSendAt = now;
+        r.lockExpiresAt = now.plus(props.lockTimeout());
+        r.lockOwnerInstanceNm = NotificationSender.INSTANCE;
+        setRecipient(r, to);
+        r.templateVariableJson = "{}";
+        r.sendPriorityNo = NotificationType.SYS_VERIFICATION_CODE.priority;
+        r.businessRefTypeCd = "SYS_VERIFICATION_CODE";
+        r.businessRefId = verificationCodeId;
+        mapper.insertSend(r);
+        long id = r.notificationSendId;
+        LocalDateTime claim = r.lockExpiresAt;
+        Map<String, String> vars = Map.of("인증번호", code);
+        Runnable send = () -> sender.sendDirect(id, claim, recipient, vars);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { send.run(); }
+            });
+        } else {
+            send.run();
+        }
+    }
+
+    /**
+     * 임시 비밀번호 문자 (관리자 계정 관리 IM-205 A). 알림 종류가 없어 발송 행을 남기지 않고 업체를 바로 부른다 (구현 IM-233 A 반영 해석).
+     * 실패는 호출자에게 그대로 던진다.
+     */
+    public void sendTemporaryPassword(String phone, String temporaryPassword) {
+        Map<String, String> vars = new LinkedHashMap<>();
+        vars.put("임시비밀번호", temporaryPassword);
+        vendor.send(new Request(props.messageVendorId(), "TEMP_PW:" + UUID.randomUUID(), "SMS", phone, null, null,
+                "[예시몰] 관리자 임시 비밀번호 #{임시비밀번호}. 로그인 뒤 바로 바꾸세요.", vars));
+    }
+
+    /** 템플릿 버전 번호 (계약 서면 교부 템플릿 버전 사본, OC-118 A) */
+    public int templateVersion(long notificationTemplateId) {
+        return mapper.findTemplate(notificationTemplateId).templateVersionNo;
+    }
+
+    private void setRecipient(NotificationSendRow r, Recipient to) {
+        r.recipientTypeCd = to.typeCd();
+        switch (to.typeCd()) {
+            case "MEMBER" -> r.memberId = to.id();
+            case "ADMIN" -> r.adminUserId = to.id();
+            default -> r.orderId = to.id();
+        }
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+}

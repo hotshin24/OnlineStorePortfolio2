@@ -32,10 +32,12 @@ public class OrderPaymentSupport {
 
     private final OrderMapper mapper;
     private final StockCommitmentService stock;
+    private final OrderNotices notices;
 
-    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock) {
+    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices) {
         this.mapper = mapper;
         this.stock = stock;
+        this.notices = notices;
     }
 
     /** 주문 행을 잠근다. 없으면 null */
@@ -61,6 +63,7 @@ public class OrderPaymentSupport {
             ids.add(it.orderItemId);
         }
         stock.allocate(ids);
+        notices.requestPaidNotices(o.orderId, o.orderNo, o.memberId, o.representativeProductNm, o.paymentAmt);   // 청약 수신 확인·계약 서면 교부 (IM-230 A)
     }
 
     /**

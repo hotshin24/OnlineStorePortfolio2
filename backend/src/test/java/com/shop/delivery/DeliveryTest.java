@@ -1,5 +1,8 @@
 package com.shop.delivery;
 
+import com.shop.notification.NotificationTestSupport;
+import com.shop.notification.service.NotificationSender;
+import com.shop.common.crypto.FieldCipher;
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
@@ -74,6 +77,8 @@ class DeliveryTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired NotificationSender ntfSender;
+    @Autowired FieldCipher ntfCipher;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
@@ -142,10 +147,9 @@ class DeliveryTest {
         return UUID.randomUUID().toString();
     }
 
-    /** 알림 발송 결과가 채우는 계약 서면 교부 (3-9 A). 알림 구현 전이라 SQL로 */
+    /** 알림 발송 결과가 채우는 계약 서면 교부 (3-9 A, IM-235 A) */
     private void issueContract(long orderId) {
-        jdbc.update("UPDATE ORD_ORDER_DETAIL SET CONTRACT_DOCUMENT_ISSUED_AT = ?, CONTRACT_DOCUMENT_CHANNEL_CD = 'ALIMTALK', CONTRACT_DOCUMENT_TEMPLATE_VER = 'v1'"
-                + " WHERE ORDER_ID = ?", NOW, orderId);
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, orderId);   // 알림 발송·결과 조회로 교부 (IM-235 A)
     }
 
     private long requestId(long orderId) {

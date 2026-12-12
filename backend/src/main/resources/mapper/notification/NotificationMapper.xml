@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 알림 발송 (구현 결정 IM-225 A~IM-236 A, 알림 NT-1~NT-28): 발송 행이 대기열이고 이력이다 (NT-2 A) -->
+<mapper namespace="com.shop.notification.mapper.NotificationMapper">
+
+    <sql id="sendCols">
+        NOTIFICATION_SEND_ID, SEND_KEY_VAL, SEND_ATTEMPT_SN, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, NOTIFICATION_TEMPLATE_ID,
+        NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, SENT_AT, RESULT_AT, SUPPRESS_REASON_CD, FAILURE_REASON_CD,
+        RECIPIENT_TYPE_CD, MEMBER_ID, ORDER_ID, ADMIN_USER_ID, RECIPIENT_HASH, RECIPIENT_HASH_KEY_VER, ADVERTISING_YN, TEMPLATE_VARIABLE_JSON,
+        CONTENT_HASH, FALLBACK_OF_NOTIFICATION_SEND_ID, VENDOR_AUTO_FALLBACK_YN, EXTERNAL_VENDOR_ID, VENDOR_REQUEST_NO, VENDOR_RESULT_CD,
+        VENDOR_RESULT_MESSAGE_CN, SEND_PRIORITY_NO, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, RETRY_CNT, BUSINESS_REF_TYPE_CD, BUSINESS_REF_ID,
+        BUSINESS_APPLY_REQUIRED_YN, BUSINESS_APPLIED_AT, RETAIN_UNTIL_AT
+    </sql>
+
+    <select id="findFirstAttemptId" resultType="long">
+        SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = #{sendKey} AND SEND_ATTEMPT_SN = 1
+    </select>
+
+    <select id="countFirstAttempts" resultType="int">
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
+    </select>
+
+    <!-- 지금 쓰는 템플릿: 승인, 사용 시작 ≤ 지금, 사용 종료 NULL 또는 지금보다 뒤 (NT-10 A) -->
+    <select id="findCurrentTemplate" resultType="com.shop.notification.domain.NotificationTemplateRow">
+        SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,
+               TITLE_CN, BODY_CN
+          FROM SYS_NOTIFICATION_TEMPLATE
+         WHERE NOTIFICATION_TYPE_CD = #{typeCd} AND NOTIFICATION_CHANNEL_CD = #{channelCd} AND TEMPLATE_APPROVAL_STATUS_CD = 'APPROVED'
+           AND USE_START_AT &lt;= #{now} AND (USE_END_AT IS NULL OR USE_END_AT &gt; #{now})
+         ORDER BY USE_START_AT DESC
+         LIMIT 1
+    </select>
+
+    <select id="findTemplate" resultType="com.shop.notification.domain.NotificationTemplateRow">
+        SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,
+               TITLE_CN, BODY_CN
+          FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TEMPLATE_ID = #{id}
+    </select>
+
+    <insert id="insertSend" useGeneratedKeys="true" keyProperty="notificationSendId">
+        INSERT INTO SYS_NOTIFICATION_SEND (SEND_KEY_VAL, SEND_ATTEMPT_SN, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, NOTIFICATION_TEMPLATE_ID,
+               NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, SENT_AT, RESULT_AT, FAILURE_REASON_CD, RECIPIENT_TYPE_CD, MEMBER_ID, ORDER_ID,
+               ADMIN_USER_ID, RECIPIENT_HASH, RECIPIENT_HASH_KEY_VER, ADVERTISING_YN, TEMPLATE_VARIABLE_JSON, CONTENT_HASH,
+               FALLBACK_OF_NOTIFICATION_SEND_ID, VENDOR_AUTO_FALLBACK_YN, EXTERNAL_VENDOR_ID, SEND_PRIORITY_NO, LOCK_EXPIRES_AT,
+               LOCK_OWNER_INSTANCE_NM, RETRY_CNT, BUSINESS_REF_TYPE_CD, BUSINESS_REF_ID, BUSINESS_APPLY_REQUIRED_YN,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{sendKeyVal}, #{sendAttemptSn}, #{notificationTypeCd}, #{notificationChannelCd}, #{notificationTemplateId},
+                #{notificationSendStatusCd}, #{statusChangedAt}, #{scheduledSendAt}, #{sentAt}, #{resultAt}, #{failureReasonCd}, #{recipientTypeCd}, #{memberId}, #{orderId},
+                #{adminUserId}, #{recipientHash}, #{recipientHashKeyVer}, #{advertisingYn}, #{templateVariableJson}, #{contentHash},
+                #{fallbackOfNotificationSendId}, #{vendorAutoFallbackYn}, #{externalVendorId}, #{sendPriorityNo}, #{lockExpiresAt},
+                #{lockOwnerInstanceNm}, #{retryCnt}, #{businessRefTypeCd}, #{businessRefId}, #{businessApplyRequiredYn},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 발송 배치가 잡을 행 (NT-21 A, NT-22 A): 예정 일시가 지난 대기 행 + 잠금이 만료된 발송 중 행. 다른 인스턴스가 잡은 행은 건너뜀. keyScope는 테스트가 한 업무의 행만 보낼 때: 그 키와 그 키 + ':' 하위 키 (운영은 NULL) -->
+    <select id="lockClaimable" resultType="long">
+        SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND
+         WHERE ((NOTIFICATION_SEND_STATUS_CD = 'PENDING' AND SCHEDULED_SEND_AT &lt;= #{now})
+            OR (NOTIFICATION_SEND_STATUS_CD = 'SENDING' AND LOCK_EXPIRES_AT &lt;= #{now}))
+           <if test="keyScope != null">AND (SEND_KEY_VAL = #{keyScope} OR SEND_KEY_VAL LIKE CONCAT(#{keyScope}, ':%'))</if>
+         ORDER BY SEND_PRIORITY_NO, SCHEDULED_SEND_AT, NOTIFICATION_SEND_ID
+         LIMIT #{limit}
+           FOR UPDATE SKIP LOCKED
+    </select>
+
+    <update id="markSending">
+        UPDATE SYS_NOTIFICATION_SEND
+           SET NOTIFICATION_SEND_STATUS_CD = 'SENDING', STATUS_CHANGED_AT = #{now}, LOCK_EXPIRES_AT = #{lockExpiresAt}, LOCK_OWNER_INSTANCE_NM = #{instance},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{now}
+         WHERE NOTIFICATION_SEND_ID = #{id}
+    </update>
+
+    <select id="findSend" resultType="com.shop.notification.domain.NotificationSendRow">
+        SELECT <include refid="sendCols"/> FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = #{id}
+    </select>
+
+    <select id="lockSend" resultType="com.shop.notification.domain.NotificationSendRow">
+        SELECT <include refid="sendCols"/> FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = #{id} FOR UPDATE
+    </select>
+
+    <update id="updateState">
+        UPDATE SYS_NOTIFICATION_SEND
+           SET NOTIFICATION_SEND_STATUS_CD = #{notificationSendStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, SCHEDULED_SEND_AT = #{scheduledSendAt},
+               SENT_AT = #{sentAt}, RESULT_AT = #{resultAt}, SUPPRESS_REASON_CD = #{suppressReasonCd}, FAILURE_REASON_CD = #{failureReasonCd},
+               RECIPIENT_HASH = #{recipientHash}, RECIPIENT_HASH_KEY_VER = #{recipientHashKeyVer}, CONTENT_HASH = #{contentHash},
+               EXTERNAL_VENDOR_ID = #{externalVendorId}, VENDOR_REQUEST_NO = #{vendorRequestNo}, VENDOR_RESULT_CD = #{vendorResultCd},
+               VENDOR_RESULT_MESSAGE_CN = #{vendorResultMessageCn}, LOCK_EXPIRES_AT = #{lockExpiresAt}, LOCK_OWNER_INSTANCE_NM = #{lockOwnerInstanceNm},
+               RETRY_CNT = #{retryCnt}, BUSINESS_APPLIED_AT = #{businessAppliedAt}, RETAIN_UNTIL_AT = #{retainUntilAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE NOTIFICATION_SEND_ID = #{notificationSendId} AND NOTIFICATION_SEND_STATUS_CD = #{previousStatusCd}
+    </update>
+
+    <update id="markApplied">
+        UPDATE SYS_NOTIFICATION_SEND
+           SET BUSINESS_APPLIED_AT = #{appliedAt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE NOTIFICATION_SEND_ID = #{id} AND BUSINESS_APPLY_REQUIRED_YN = 'Y' AND BUSINESS_APPLIED_AT IS NULL
+    </update>
+
+    <!-- 결과 조회 대상 (NT-18 A): 도달 결과가 오는 채널(알림톡·SMS·LMS)의 접수 행 중 결과 조회 대기 시간이 지난 행 -->
+    <select id="findInquiryTargets" resultType="long">
+        SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND
+         WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND SENT_AT &lt;= #{sentBefore}
+           AND NOTIFICATION_CHANNEL_CD IN ('ALIMTALK', 'SMS', 'LMS') AND NOTIFICATION_SEND_ID &gt; #{afterId}
+         ORDER BY NOTIFICATION_SEND_ID
+         LIMIT #{limit}
+    </select>
+
+    <!-- 업무 반영 다시 처리 대상 (NT-19 A): 성공으로 끝났는데(도달, 또는 결과가 접수인 이메일·앱 푸시) 반영 완료 일시가 비어 있는 행 -->
+    <select id="findApplyPending" resultType="long">
+        SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND
+         WHERE BUSINESS_APPLY_REQUIRED_YN = 'Y' AND BUSINESS_APPLIED_AT IS NULL AND RESULT_AT IS NOT NULL
+           AND NOTIFICATION_SEND_STATUS_CD IN ('DELIVERED', 'ACCEPTED') AND NOTIFICATION_SEND_ID &gt; #{afterId}
+         ORDER BY NOTIFICATION_SEND_ID
+         LIMIT #{limit}
+    </select>
+
+    <select id="findMemberContact" resultType="com.shop.notification.domain.RecipientContact">
+        SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findAdminContact" resultType="com.shop.notification.domain.RecipientContact">
+        SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
+    </select>
+
+    <!-- 효력 있는 권한을 가진 사용 중 관리자 (관리자 AdminMapper.findEffectivePermissions와 같은 조건, 최종 실패 알림 받는 사람 IM-232 A) -->
+    <select id="findActiveAdminsWithPermission" resultType="long">
+        SELECT DISTINCT u.ADMIN_USER_ID
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL
+               AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
+          JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID AND p.USE_YN = 'Y'
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND p.MENU_CD = #{menu} AND p.PERMISSION_ACTION_CD = #{action}
+         ORDER BY u.ADMIN_USER_ID
+    </select>
+
+    <!-- 업무 행의 발송 이력 (NT-25 A, 관리자 조회 IM-234 A). refs: '테이블:ID' 목록 -->
+    <select id="findByBusinessRef" resultType="com.shop.notification.domain.NotificationSendRow">
+        SELECT <include refid="sendCols"/>, CREATED_AT
+          FROM SYS_NOTIFICATION_SEND
+         WHERE CONCAT(BUSINESS_REF_TYPE_CD, ':', BUSINESS_REF_ID) IN
+               <foreach collection="refs" item="r" open="(" separator="," close=")">#{r}</foreach>
+         ORDER BY NOTIFICATION_SEND_ID
+    </select>
+</mapper>

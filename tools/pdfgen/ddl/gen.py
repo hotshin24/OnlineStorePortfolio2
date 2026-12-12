@@ -144,7 +144,7 @@ class Gen:
                 if p == 'UK': keys.append(('UK', nm(f'UK_{tn}_{name}', tn), name)); continue
                 if re.fullmatch(r'IX \((FK[^)]*|FK 없음[^)]*)\)', p) and in_idx(name): continue
                 if p == 'IX' or re.fullmatch(r'IX \((FK[^)]*|FK 없음[^)]*)\)', p): keys.append(('IX', nm(f'IX_{tn}_{name}', tn), name)); continue
-                m = re.fullmatch(r'FK → `(\w+)`(?: \((?:후보[^()]*|PK 이름[^()]*|관리자[^()]*)\))?', p)
+                m = re.fullmatch(r'FK → `(\w+)`(?: \((?:후보[^()]*|PK 이름[^()]*|관리자[^()]*|자기 참조)\))?', p)
                 if m: fks.append((nm(f'FK_{tn}_{name}', tn), name, m.group(1), None, None)); continue
                 if p.startswith('FK →') and '복합 FK' in p: continue
                 m = re.fullmatch(r'FK → `(\w+)` \(`(\w+)`\)', p)

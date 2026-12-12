@@ -1,0 +1,102 @@
+package com.shop.order.service;
+
+import com.shop.common.persistence.Audited;
+import com.shop.notification.domain.NotificationSendRow;
+import com.shop.notification.domain.NotificationType;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.service.NotificationBusinessApplier;
+import com.shop.notification.service.NotificationService;
+import com.shop.order.mapper.OrderMapper;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 주문 법정 통지 3종 (구현 IM-225 A, IM-230 A, 주문 OC-118 A·OC-324 A, 알림 정책명세 부록):
+ * 청약 수신 확인 ORD_ORDER_RECEIPT·계약 서면 교부 ORD_CONTRACT_DOCUMENT는 결제 승인 트랜잭션에서, 공급 곤란 통지 ORD_SUPPLY_DIFFICULTY는 결품 트랜잭션에서 요청한다.
+ * 결과는 알림 모듈이 이 클래스(업무 반영 처리기)로 돌려준다: 도달(이메일은 접수) 시각을 주문 행에 쓴다.
+ * 1차는 회원 주문만 (비회원 주문은 1차 구현 밖, 수신 대상 GUEST_ORDERER는 그때).
+ */
+@Component
+public class OrderNotices implements NotificationBusinessApplier {
+
+    private static final Set<String> TYPES = Set.of(NotificationType.ORD_ORDER_RECEIPT.name(), NotificationType.ORD_CONTRACT_DOCUMENT.name(),
+            NotificationType.ORD_SUPPLY_DIFFICULTY.name());
+
+    private final NotificationService notifications;
+    private final OrderMapper mapper;
+
+    public OrderNotices(NotificationService notifications, OrderMapper mapper) {
+        this.notifications = notifications;
+        this.mapper = mapper;
+    }
+
+    /** 결제 승인 반영 때 (IM-230 A): 청약 수신 확인과 계약 서면 교부 대기 행 2개 [확인 필요: 법무, 두 통지를 결제 완료 시점에 함께 보내도 되는지] */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requestPaidNotices(long orderId, String orderNo, Long memberId, String productNm, long paymentAmt) {
+        if (memberId == null) return;
+        Map<String, String> receipt = new LinkedHashMap<>();
+        receipt.put("주문번호", orderNo);
+        receipt.put("상품명", productNm);
+        receipt.put("결제금액", String.format("%,d", paymentAmt));
+        notifications.request(NotificationType.ORD_ORDER_RECEIPT, Recipient.member(memberId),
+                NotificationType.ORD_ORDER_RECEIPT.name() + ":" + orderId, "ORD_ORDER", orderId, receipt);
+        notifications.request(NotificationType.ORD_CONTRACT_DOCUMENT, Recipient.member(memberId),
+                NotificationType.ORD_CONTRACT_DOCUMENT.name() + ":" + orderId, "ORD_ORDER", orderId, Map.of("주문번호", orderNo));
+    }
+
+    /**
+     * 계약 서면 다시 보내기 (관리자, IM-234 A): 발송 키 ORD_CONTRACT_DOCUMENT:{주문 ID}:{재발송 차수}, 차수 = 지금까지 다시 보낸 수 + 1.
+     * 최대 횟수는 ORDER_POLICY.CONTRACT_DOC_RESEND_MAX (설정값). 넘으면 null.
+     * @return 새 발송 행 ID
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long resendContract(long orderId, String orderNo, long memberId, int resendMax) {
+        String prefix = NotificationType.ORD_CONTRACT_DOCUMENT.name() + ":" + orderId + ":";
+        int n = notifications.countRequests(prefix);
+        if (n >= resendMax) return null;
+        return notifications.request(NotificationType.ORD_CONTRACT_DOCUMENT, Recipient.member(memberId), prefix + (n + 1),
+                "ORD_ORDER", orderId, Map.of("주문번호", orderNo));
+    }
+
+    /** 결품 트랜잭션에서 (OC-324 A): 통지 차수 = 그 주문 상품에 지금까지 요청한 수 + 1 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requestSupplyDifficulty(long orderItemId, String orderNo, Long memberId, int qty) {
+        if (memberId == null) return;
+        String prefix = NotificationType.ORD_SUPPLY_DIFFICULTY.name() + ":" + orderItemId + ":";
+        int seq = notifications.countRequests(prefix) + 1;
+        Map<String, String> vars = new LinkedHashMap<>();
+        vars.put("주문번호", orderNo);
+        vars.put("상품명", mapper.findItemStyleNm(orderItemId));
+        vars.put("수량", Integer.toString(qty));
+        notifications.request(NotificationType.ORD_SUPPLY_DIFFICULTY, Recipient.member(memberId), prefix + seq, "ORD_ORDER_ITEM", orderItemId, vars);
+    }
+
+    // ------------------------------------------------------------------ 업무 반영 (NT-19 A)
+
+    @Override
+    public boolean supports(String notificationTypeCd) {
+        return TYPES.contains(notificationTypeCd);
+    }
+
+    @Override
+    public void apply(NotificationSendRow row, LocalDateTime at) {
+        Audited audit = new Audited() {};
+        switch (row.type()) {
+            case ORD_ORDER_RECEIPT -> mapper.markReceiptNotified(row.businessRefId, at, audit);
+            case ORD_CONTRACT_DOCUMENT -> mapper.markContractIssued(row.businessRefId, at,
+                    "LMS".equals(row.notificationChannelCd) ? "SMS" : row.notificationChannelCd, "v" + templateVersion(row), audit);
+            case ORD_SUPPLY_DIFFICULTY -> mapper.markSupplyDifficultyNotified(row.businessRefId, at, audit);
+            default -> throw new IllegalArgumentException(row.notificationTypeCd);
+        }
+    }
+
+    private int templateVersion(NotificationSendRow row) {
+        return notifications.templateVersion(row.notificationTemplateId);
+    }
+}

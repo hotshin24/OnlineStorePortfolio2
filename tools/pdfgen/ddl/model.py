@@ -11,7 +11,8 @@ DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('BAT', 'bat'), ('SYS', 'sys'), ('
 # 시스템(sys)은 1차 테이블 10개 중 관리자 로그인에 쓰는 2개만 (구현 결정 IM-116 A, IM-118 A). 나머지는 그대로 1차 DDL 밖
 ONLY = {'sys': ('SYS_STATUS_HIST', 'SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG', 'SYS_ADMIN_ACTION_LOG')}  # 상태 이력: 상품 검수 (구현 IM-178 A), 작업 로그: 통계 내려받기 (IM-215 A)
 # 같은 V 파일에 이어 붙이는 다른 단일 출처의 1차 테이블: 통계(stat)는 운영 기반 묶음 안의 부라 시스템 V4에 (구현 IM-213 A)
-EXTRA = {'sys': [('stat', ('SYS_STAT_DAILY_SALES', 'SYS_STAT_DAILY_MEMBER'))]}
+EXTRA = {'sys': [('stat', ('SYS_STAT_DAILY_SALES', 'SYS_STAT_DAILY_MEMBER')),
+                 ('ntf', ('SYS_NOTIFICATION_TEMPLATE', 'SYS_NOTIFICATION_SEND'))]}  # 알림 2개 (구현 IM-226 A, 템플릿을 먼저: 발송 복합 FK)
 LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A). 관리자·공통코드는 도메인 통합으로 SYS_ 이름이지만 1차 DDL에 있어 FK를 건다
 
 TS = 'DATETIME(6)'

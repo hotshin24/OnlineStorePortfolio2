@@ -80,4 +80,17 @@ public interface OrderMapper {
     Long findMemberOrderId(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
 
     List<Long> findOverduePaymentOrderIds(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
+    int markReceiptNotified(@Param("orderId") long orderId, @Param("at") LocalDateTime at, @Param("audit") com.shop.common.persistence.Audited audit);
+
+    int markContractIssued(@Param("orderId") long orderId, @Param("at") LocalDateTime at, @Param("channelCd") String channelCd,
+                           @Param("templateVer") String templateVer, @Param("audit") com.shop.common.persistence.Audited audit);
+
+    int markSupplyDifficultyNotified(@Param("orderItemId") long orderItemId, @Param("at") LocalDateTime at,
+                                     @Param("audit") com.shop.common.persistence.Audited audit);
+
+    String findItemStyleNm(@Param("orderItemId") long orderItemId);
+
+    Long findOrderIdByNo(@Param("orderNo") String orderNo);
+
+    List<Long> findOrderItemIds(@Param("orderId") long orderId);
 }

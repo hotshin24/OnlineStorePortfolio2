@@ -5,7 +5,8 @@ import com.shop.admin.domain.AdminAccountRows.*;
 import com.shop.admin.domain.AdminSessionRow;
 import com.shop.admin.mapper.AdminAccountMapper;
 import com.shop.admin.mapper.AdminMapper;
-import com.shop.admin.sms.SmsSender;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.service.NotificationService;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
@@ -68,7 +69,7 @@ public class AdminAccountService {
 
     private final AdminAccountMapper mapper;
     private final AdminMapper auth;
-    private final SmsSender sms;
+    private final NotificationService notifications;   // 인증번호·임시 비밀번호 문자 (구현 IM-233 A, 전에는 SmsSender)
     private final PasswordEncoder passwords;
     private final FieldCipher cipher;
     private final Hasher hasher;
@@ -76,11 +77,11 @@ public class AdminAccountService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public AdminAccountService(AdminAccountMapper mapper, AdminMapper auth, SmsSender sms, PasswordEncoder passwords, FieldCipher cipher,
+    public AdminAccountService(AdminAccountMapper mapper, AdminMapper auth, NotificationService notifications, PasswordEncoder passwords, FieldCipher cipher,
                                Hasher hasher, AdminProperties props, Clock clock) {
         this.mapper = mapper;
         this.auth = auth;
-        this.sms = sms;
+        this.notifications = notifications;
         this.passwords = passwords;
         this.cipher = cipher;
         this.hasher = hasher;
@@ -150,7 +151,7 @@ public class AdminAccountService {
             roleIds.add(insertRole(actorId, u.adminUserId, g, reason, in.reasonCn(), now).id());
         for (ScopeGrant g : in.scopes() == null ? List.<ScopeGrant>of() : in.scopes())
             scopeIds.add(insertScope(actorId, u.adminUserId, g, reason, in.reasonCn(), now).id());
-        sms.sendTemporaryPassword(phone, temp);
+        notifications.sendTemporaryPassword(phone, temp);
         return new Created(u.adminUserId, u.loginId, "PENDING", roleIds, scopeIds);
     }
 
@@ -344,7 +345,7 @@ public class AdminAccountService {
             h.afterValueJson = json(map("ADMIN_USER_STATUS_CD", "PENDING"));
             mapper.insertHist(h);
         }
-        sms.sendTemporaryPassword(phone, temp);
+        notifications.sendTemporaryPassword(phone, temp);
         return new Changed(adminUserId, "PENDING", null, ended);
     }
 

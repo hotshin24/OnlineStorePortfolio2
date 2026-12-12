@@ -281,4 +281,39 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
     </update>
+    <!-- 알림 결과 업무 반영 (구현 IM-225 A, 알림 NT-19 A): 이미 채운 일시는 덮어쓰지 않는다 (같은 알림을 두 번 반영해도 같은 결과) -->
+    <update id="markReceiptNotified">
+        UPDATE ORD_ORDER_DETAIL
+           SET ORDER_RECEIPT_NOTIFIED_AT = #{at}, UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ORDER_RECEIPT_NOTIFIED_AT IS NULL
+    </update>
+
+    <!-- 계약 서면 교부 (OC-118 A, DC-69 A): 교부 일시·채널(LMS는 SMS로)·템플릿 버전을 함께 (CK_ORD_ORDER_DETAIL_CONTRACT_DOCUMENT) -->
+    <update id="markContractIssued">
+        UPDATE ORD_ORDER_DETAIL
+           SET CONTRACT_DOCUMENT_ISSUED_AT = #{at}, CONTRACT_DOCUMENT_CHANNEL_CD = #{channelCd}, CONTRACT_DOCUMENT_TEMPLATE_VER = #{templateVer},
+               UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND CONTRACT_DOCUMENT_ISSUED_AT IS NULL
+    </update>
+
+    <!-- 공급 곤란 통지 일시 (OC-324 A): 통지 차수가 여럿이면 가장 늦은 도달 시각. 화면 컬럼이라 행 버전을 올린다 -->
+    <update id="markSupplyDifficultyNotified">
+        UPDATE ORD_ORDER_ITEM_DETAIL
+           SET SUPPLY_DIFFICULTY_NOTIFIED_AT = #{at}, ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND (SUPPLY_DIFFICULTY_NOTIFIED_AT IS NULL OR SUPPLY_DIFFICULTY_NOTIFIED_AT &lt; #{at})
+    </update>
+
+    <select id="findItemStyleNm" resultType="string">
+        SELECT STYLE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}
+    </select>
+
+    <!-- 관리자 알림 조회·계약 서면 다시 보내기 (IM-234 A): 주문과 그 주문 상품 ID -->
+    <select id="findOrderIdByNo" resultType="long">
+        SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo}
+    </select>
+
+    <select id="findOrderItemIds" resultType="long">
+        SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId} ORDER BY ORDER_ITEM_ID
+    </select>
 </mapper>

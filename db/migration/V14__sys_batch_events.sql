@@ -1,9 +1,10 @@
--- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 4개 (구현 결정 IM-209 A·IM-210 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
+-- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 5개 (구현 결정 IM-209 A·IM-210 A, 알림 보관 정리 IM-225 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
 -- 이 파일은 생성기 출력이 아니라 손으로 쓴 구현 파일이다 (ddl/gen.py는 V1~V12, ddl/seed.py는 V13).
 -- 작업 행(SYS_BATCH_JOB)은 V13 시드에 있고, 실행 이력(SYS_BATCH_RUN)은 공통 프로시저가 쓴다. 행위자는 BATCH + 작업 코드 (BT-22 A).
 -- 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다 (값은 각 정의서 정책값과 같음):
 --   종료 세션 90일, 회수·종료 부여 행 1년, 권한 변경 이력 3년 (관리자 ADMIN_POLICY, AD-11 A·AD-15 A·AD-20 A)
 --   인증번호 행 7일 (시스템 SYSTEM_POLICY VERIFICATION_ROW_RETENTION, SY-19 A)
+--   알림 발송 행은 행마다 채운 보관 기한 일시(RETAIN_UNTIL_AT, 결과 확정 + 알림 종류 보관 개월, NT-23 A)를 따른다
 --   접속 기록 3년, 관리자 작업 로그 3년, 외부 인증 연동 로그 1년 (기록한 달의 말일부터, SY-11 A·SY-43 A·C-261 A·BT-30 A, 작업 로그는 구현 IM-215 A로 더함)
 
 DELIMITER $$
@@ -155,6 +156,39 @@ BEGIN
   END IF;
 END$$
 
+-- 알림 발송 보관 기한 정리 SYS_NOTIFICATION_PURGE (매일 04:50, NT-3 B, NT-23 A, 구현 IM-225 A): 같은 발송 키의 행이 모두 보관 기한을 넘었을 때 함께 지운다.
+-- 결과가 끝나지 않은 행(보관 기한 NULL)이 하나라도 있는 발송 키는 남긴다. 대체 발송 자기 FK 때문에 시도 순번이 큰 행부터 지운다. 발송 키 500개씩
+CREATE PROCEDURE SYS_NOTIFICATION_PURGE_RUN()
+BEGIN
+  DECLARE v_run BIGINT DEFAULT NULL;
+  DECLARE n INT DEFAULT 0;
+  DECLARE v_keys INT DEFAULT 0;
+  DECLARE v_rows INT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
+    DROP TEMPORARY TABLE IF EXISTS tmp_ntf_purge_key;
+    CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
+  END;
+  CALL SYS_BATCH_RUN_START('SYS_NOTIFICATION_PURGE', CURDATE(), v_run);
+  IF v_run IS NOT NULL THEN
+    REPEAT
+      DROP TEMPORARY TABLE IF EXISTS tmp_ntf_purge_key;
+      CREATE TEMPORARY TABLE tmp_ntf_purge_key (SEND_KEY_VAL VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PRIMARY KEY);
+      INSERT INTO tmp_ntf_purge_key (SEND_KEY_VAL)
+        SELECT SEND_KEY_VAL FROM SYS_NOTIFICATION_SEND
+         GROUP BY SEND_KEY_VAL
+        HAVING SUM(RETAIN_UNTIL_AT IS NULL OR RETAIN_UNTIL_AT >= NOW(6)) = 0
+         LIMIT 500;
+      SET n = ROW_COUNT(); SET v_keys = v_keys + n;
+      DELETE FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL IN (SELECT SEND_KEY_VAL FROM tmp_ntf_purge_key) ORDER BY SEND_ATTEMPT_SN DESC;
+      SET v_rows = v_rows + ROW_COUNT(); CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+    UNTIL n < 500 END REPEAT;
+    DROP TEMPORARY TABLE IF EXISTS tmp_ntf_purge_key;
+    CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL, JSON_OBJECT('sendKeys', v_keys, 'sendRows', v_rows));
+  END IF;
+END$$
+
 -- 테이블 하나의 월 파티션 추가·제거 (BT-19 A, BT-30 A, 회원 C-237 A): 이번 달 + 3개월 파티션까지 pmax를 나눠 더하고,
 -- 파티션 달의 말일 + 보관 개월이 오늘보다 앞인 파티션을 지운다. 파티션 이름은 pYYYYMM (VALUES LESS THAN 다음 달 1일)
 CREATE PROCEDURE SYS_PARTITION_MAINTAIN(IN p_table VARCHAR(64), IN p_keep_months INT, OUT p_added INT, OUT p_dropped INT)
@@ -233,6 +267,8 @@ CREATE EVENT EV_SYS_ADMIN_RETIRED_PII_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMES
   COMMENT '퇴사 관리자 연락처 파기 (AD-7 A)' DO CALL SYS_ADMIN_RETIRED_PII_PURGE_RUN();
 CREATE EVENT EV_SYS_ADMIN_RETENTION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:40:00')
   COMMENT '관리자 세션·부여 행·권한 이력 정리 (AD-11 A, AD-15 A, AD-20 A)' DO CALL SYS_ADMIN_RETENTION_PURGE_RUN();
+CREATE EVENT EV_SYS_NOTIFICATION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:50:00')
+  COMMENT '알림 발송 보관 기한 정리 (NT-23 A)' DO CALL SYS_NOTIFICATION_PURGE_RUN();
 CREATE EVENT EV_SYS_RETENTION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:55:00')
   COMMENT '시스템 보관 기한 정리 (SY-19 A)' DO CALL SYS_RETENTION_PURGE_RUN();
 CREATE EVENT EV_PARTITION_MAINTENANCE ON SCHEDULE EVERY 1 MONTH STARTS TIMESTAMP(DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL 1 MONTH, '01:00:00')

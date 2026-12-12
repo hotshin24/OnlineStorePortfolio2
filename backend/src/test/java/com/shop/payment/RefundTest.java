@@ -1,5 +1,8 @@
 package com.shop.payment;
 
+import com.shop.notification.NotificationTestSupport;
+import com.shop.notification.service.NotificationSender;
+import com.shop.common.crypto.FieldCipher;
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
@@ -87,6 +90,8 @@ class RefundTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired NotificationSender ntfSender;
+    @Autowired FieldCipher ntfCipher;
     @Autowired OrderCreateService orders;
     @Autowired OrderQueryService orderQuery;
     @Autowired PaymentService payments;
@@ -610,8 +615,7 @@ class RefundTest {
     @DisplayName("동시성: 결품과 출발 확정이 같은 요청에 동시에 와도 잠금 순서(주문 → 요청)로 둘 다 반영되고 요청은 출고 완료")
     void concurrentShortageAndDispatch() throws Exception {
         Paid p = paidOrder(1, 2);
-        jdbc.update("UPDATE ORD_ORDER_DETAIL SET CONTRACT_DOCUMENT_ISSUED_AT = ?, CONTRACT_DOCUMENT_CHANNEL_CD = 'ALIMTALK', CONTRACT_DOCUMENT_TEMPLATE_VER = 'v1'"
-                + " WHERE ORDER_ID = ?", NOW, p.orderId());
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, p.orderId());   // 알림 발송·결과 조회로 교부 (IM-235 A)
         long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, p.orderId());
         long item = requestItems(p.orderId()).get(0);
         assertThat(asWorker(() -> work.release(req)).done()).isTrue();

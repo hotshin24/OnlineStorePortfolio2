@@ -5,7 +5,7 @@ import com.shop.TestcontainersConfiguration;
 import com.shop.admin.service.AdminAccountService;
 import com.shop.admin.service.AdminAccountService.*;
 import com.shop.admin.service.AdminInactiveLockService;
-import com.shop.admin.sms.FakeSmsSender;
+import com.shop.notification.vendor.FakeNotificationVendorClient;
 import com.shop.batch.BatchRunRow;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
@@ -94,7 +94,7 @@ class AdminAccountTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired DataSource ds;
     @Autowired MovableClock clock;
-    @Autowired FakeSmsSender sms;
+    @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
     @Autowired AdminAccountService accounts;
@@ -131,6 +131,7 @@ class AdminAccountTest {
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID > ?", maxRole);
         jdbc.update("DELETE FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_SCOPE_ID > ?", maxScope);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE ADMIN_USER_ID > ?", maxUser);   // 인증번호·임시 비밀번호 발송 행 (IM-233 A)
         jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > ?", maxUser);
         for (Map<String, Object> r : savedAdmins)
             jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = ?, LOCK_REASON_CD = ?, STATUS_CHANGED_AT = ?, MOBILE_PHONE_NUMBER_ENC = ?, PASSWORD_HASH = ?,"
@@ -409,10 +410,12 @@ class AdminAccountTest {
             st.execute("SELECT RELEASE_LOCK('BAT:SYS_RETENTION_PURGE')");
         }
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);   // 같은 기준 일자 건너뜀을 피함
+        // 지울 행 수: 이 테스트의 행 1 + 실제 DB 시각으로 7일이 지난 테스트 데이터 인증번호 행 (인증번호 행 1, 알림 IM-233 A 테스트 데이터)
+        int due = count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE COALESCE(VERIFIED_AT, INVALIDATED_AT, EXPIRES_AT) < NOW(6) - INTERVAL 7 DAY");
         jdbc.execute("CALL SYS_RETENTION_PURGE_RUN()");
         Map<String, Object> r3 = lastRun("SYS_RETENTION_PURGE");
         assertThat(r3.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
-        assertThat(r3.get("RESULT_SUMMARY_JSON").toString()).contains("\"verificationCodes\": 1").contains("statusHist");
+        assertThat(r3.get("RESULT_SUMMARY_JSON").toString()).contains("\"verificationCodes\": " + due).contains("statusHist");
         assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE TARGET_ID = ? AND VERIFICATION_TARGET_TYPE_CD = 'ADMIN'", id)).isZero();
 
         // 월 파티션: 시험 테이블에 40개월 전·이번 달 파티션 → 3개월 앞까지 3개 추가, 36개월 지난 1개 제거

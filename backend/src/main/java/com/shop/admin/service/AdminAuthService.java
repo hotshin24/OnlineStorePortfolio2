@@ -7,7 +7,8 @@ import com.shop.admin.domain.PermissionChangeHistRow;
 import com.shop.admin.domain.VerificationCodeRow;
 import com.shop.admin.mapper.AdminMapper;
 import com.shop.admin.service.AccessLogWriter.Request;
-import com.shop.admin.sms.SmsSender;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.service.NotificationService;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
@@ -46,7 +47,7 @@ public class AdminAuthService {
 
     private final AdminMapper mapper;
     private final AccessLogWriter log;
-    private final SmsSender sms;
+    private final NotificationService notifications;   // 인증번호·임시 비밀번호 문자 (구현 IM-233 A, 전에는 SmsSender)
     private final PasswordEncoder passwords;
     private final FieldCipher cipher;
     private final Hasher hasher;
@@ -56,11 +57,11 @@ public class AdminAuthService {
     /** 없는 로그인 ID에도 해시 비교를 한 번 해서 응답 시간으로 계정 유무를 알 수 없게 한다 */
     private final String dummyHash;
 
-    public AdminAuthService(AdminMapper mapper, AccessLogWriter log, SmsSender sms, PasswordEncoder passwords, FieldCipher cipher,
+    public AdminAuthService(AdminMapper mapper, AccessLogWriter log, NotificationService notifications, PasswordEncoder passwords, FieldCipher cipher,
                             Hasher hasher, AdminProperties props, Clock clock) {
         this.mapper = mapper;
         this.log = log;
-        this.sms = sms;
+        this.notifications = notifications;
         this.passwords = passwords;
         this.cipher = cipher;
         this.hasher = hasher;
@@ -268,7 +269,7 @@ public class AdminAuthService {
         c.expiresAt = now.plus(props.verificationExpiry());
         c.attemptLimitCnt = props.verificationAttemptLimit();
         mapper.insertVerificationCode(c);
-        sms.sendVerificationCode(phone, code);
+        notifications.sendVerificationCode(Recipient.admin(u.adminUserId), "SMS", phone, c.verificationCodeId, code);   // 커밋 뒤 바로 업체 호출 (SY-47 A, IM-233 A)
     }
 
     private void endSession(long adminSessionId, String reason, LocalDateTime now) {

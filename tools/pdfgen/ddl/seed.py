@@ -20,12 +20,16 @@ SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, 
         ('SYS_BATCH_JOB', None, '배치 작업 (BT-12 A, 구현 IM-73 A·IM-74 A·IM-94 A)'),
         ('SYS_ADMIN_ROLE', None, '관리자 역할 7개 (AD-12 A, 구현 IM-120 A)'),
         ('SYS_ADMIN_PERMISSION', lambda r: (r['MENU_CD'], r['PERMISSION_ACTION_CD']) in SEED_PERMISSIONS, '관리자 권한: 이번 관리자 API가 쓰는 것만 (구현 IM-119 A·IM-120 A)'),
-        ('SYS_ADMIN_ROLE_PERMISSION', lambda r: r['PERMISSION_ID'] in _seed_perm_ids() and r['ROLE_ID'] in _seed_role_ids(), '역할별 권한: 시드 권한만 (구현 IM-120 A)')]
+        ('SYS_ADMIN_ROLE_PERMISSION', lambda r: r['PERMISSION_ID'] in _seed_perm_ids() and r['ROLE_ID'] in _seed_role_ids(), '역할별 권한: 시드 권한만 (구현 IM-120 A)'),
+        ('SYS_NOTIFICATION_TEMPLATE', lambda r: r['NOTIFICATION_TEMPLATE_ID'] in SEED_TEMPLATES, '알림 템플릿: 이번 범위 종류의 사용 중인 행 (구현 IM-228 A)')]
+# 시드 알림 템플릿 (구현 IM-228 A): 청약 수신 확인·계약 서면·공급 곤란 × 알림톡·LMS·이메일, 최종 실패 관리자 알림, 인증번호 문자·이메일(IM-233 A). 끝난 버전(2·3)과 그 밖 종류는 테스트 데이터에만
+SEED_TEMPLATES = {1, 4, 5, 6, 11, 15, 16, 17, 18, 19, 20, 21}
 # 시드 권한 (메뉴, 동작): 관리자 작업 API(출고 작업·피킹 결품·배송 완료 입력·되돌림)가 요구하는 것 (구현 IM-119 A). 나머지 권한 행은 테스트 데이터에만([확인 필요: 화면 설계])
 SEED_PERMISSIONS = {('SHIPMENT', 'WRITE'), ('PRD_PRICE_CHANGE', 'APPROVE'), ('PRD_PRICE_CHANGE', 'WRITE'),  # 가격 권한: 구현 IM-149 재확인 A
                     ('PRD_STYLE', 'READ'), ('PRD_STYLE', 'WRITE'), ('PRD_STYLE', 'APPROVE'),  # 스타일 관리 권한: 구현 IM-180 A
                     ('ADMIN_USER', 'READ'), ('ADMIN_USER', 'WRITE'),  # 관리자 계정 권한: 구현 IM-203 A
-                    *((m, a) for m in ('SYS_STAT_SALES', 'SYS_STAT_PRODUCT', 'SYS_STAT_MEMBER') for a in ('READ', 'EXPORT'))}  # 통계 권한: 구현 IM-220 A
+                    *((m, a) for m in ('SYS_STAT_SALES', 'SYS_STAT_PRODUCT', 'SYS_STAT_MEMBER') for a in ('READ', 'EXPORT')),  # 통계 권한: 구현 IM-220 A
+                    ('SYS_NOTIFICATION', 'READ'), ('SYS_NOTIFICATION', 'WRITE')}  # 알림 발송 권한: 구현 IM-232 A·IM-234 A
 _ids = {}
 def _seed_perm_ids():
     return _ids.get('perm', set())
@@ -35,7 +39,8 @@ def _seed_role_ids():
 # 키: 테이블, 값: {컬럼: 처음 값}. 수정 행위자 3칸은 NULL(수정 전, 규칙 1).
 STATE = {'SYS_BATCH_JOB': {'USE_YN': 'Y', 'USE_STATUS_CHANGED_AT': None, 'STOP_REASON_CN': None, 'RESPONSIBLE_ADMIN_USER_ID': None,
                            'LAST_ALERTED_AT': None, 'LAST_ALERT_REASON_CD': None, 'LOCK_EXPIRES_AT': None, 'LOCK_OWNER_INSTANCE_NM': None,
-                           'CURRENT_BATCH_RUN_ID': None}}
+                           'CURRENT_BATCH_RUN_ID': None},
+         'SYS_NOTIFICATION_TEMPLATE': {'WRITTEN_BY_ADMIN_USER_ID': None, 'APPROVED_BY_ADMIN_USER_ID': None}}  # 시드에 관리자 행이 없어 비우고, 테스트 데이터가 시드 뒤 채움 (IM-228 A, IM-30 A와 같은 이유)
 UPD = ('UPDATED_BY_TYPE_CD', 'UPDATED_BY', 'UPDATED_AT')
 
 

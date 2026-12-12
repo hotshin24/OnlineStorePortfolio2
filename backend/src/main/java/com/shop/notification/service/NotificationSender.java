@@ -1,0 +1,408 @@
+package com.shop.notification.service;
+
+import com.shop.common.actor.ActorContext;
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.crypto.Hasher;
+import com.shop.notification.NotificationProperties;
+import com.shop.notification.domain.NotificationSendRow;
+import com.shop.notification.domain.NotificationTemplateRow;
+import com.shop.notification.domain.NotificationType;
+import com.shop.notification.domain.RecipientContact;
+import com.shop.notification.mapper.NotificationMapper;
+import com.shop.notification.vendor.NotificationVendorClient;
+import com.shop.notification.vendor.NotificationVendorClient.Accepted;
+import com.shop.notification.vendor.NotificationVendorClient.Request;
+import com.shop.notification.vendor.NotificationVendorClient.Result;
+import com.shop.notification.vendor.NotificationVendorClient.VendorFailure;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+
+import java.lang.management.ManagementFactory;
+import java.net.InetAddress;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 발송 행 한 건을 보내고 결과를 반영한다 (알림 NT-2 A, NT-6 A, NT-18 A~NT-22 A, 구현 IM-229 A).
+ * 순서: 잡기 트랜잭션(대기 → 발송 중, 잠금 만료 일시가 잡은 표시) → 커밋 → 수신처 복호화·업체 호출(트랜잭션 밖) → 결과 트랜잭션.
+ * 결과 트랜잭션은 발송 행을 잠그고, 아직 발송 중이고 잠금 만료 일시가 잡을 때 값과 같을 때만 쓴다(잠금이 만료돼 다른 실행이 다시 잡았으면 쓰지 않음).
+ * 같은 행을 다시 보낼 때 업체 요청 키는 발송 ID라 업체가 같은 접수로 본다.
+ * 잠금 순서: 발송 행 → 업무 행 (업무 반영, 업무 반영 다시 처리 모두).
+ */
+@Component
+public class NotificationSender {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationSender.class);
+
+    /** 같은 채널에서 다시 보낼 실패 (NT-22 A). 나머지는 다음 채널로 (NT-20 A) */
+    static final Set<String> RETRY_REASONS = Set.of("TEMPORARY_ERROR", "VENDOR_ERROR");
+
+    static final String INSTANCE = instanceName();
+
+    private final NotificationMapper mapper;
+    private final NotificationVendorClient vendor;
+    private final NotificationProperties props;
+    private final FieldCipher cipher;
+    private final Hasher hasher;
+    private final ObjectProvider<NotificationBusinessApplier> appliers;   // 업무 모듈 → 알림 서비스 → 발송기 순환을 피해 늦게 찾는다
+    private final Clock clock;
+    private final TransactionTemplate tx;
+    private final TransactionTemplate nested;
+
+    public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationProperties props, FieldCipher cipher,
+                              Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm) {
+        this.mapper = mapper;
+        this.vendor = vendor;
+        this.props = props;
+        this.cipher = cipher;
+        this.hasher = hasher;
+        this.appliers = appliers;
+        this.clock = clock;
+        this.tx = new TransactionTemplate(tm);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.nested = new TransactionTemplate(tm);
+        this.nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+    }
+
+    /** 잡은 행: ID와 잡을 때 쓴 잠금 만료 일시 */
+    public record Claim(long id, LocalDateTime lockExpiresAt) {}
+
+    // ------------------------------------------------------------------ 잡기
+
+    /**
+     * 보낼 행을 잡는다 (NT-22 A): 예정 일시가 지난 대기 행과 잠금이 만료된 발송 중 행, 우선순위 순, 다른 실행이 잠근 행은 건너뜀(SKIP LOCKED).
+     * 잠금이 만료된 인증번호 행은 다시 보내지 않고 업체 오류로 끝낸다 (시스템 SY-47 A 반영 해석).
+     */
+    public List<Claim> claim(int limit) {
+        return claim(limit, null);
+    }
+
+    /** keyScope: 이 발송 키와 그 하위 키(키 + ':')만 잡는다 (테스트가 한 업무의 행만 보낼 때) */
+    public List<Claim> claim(int limit, String keyScope) {
+        return tx.execute(s -> {
+            LocalDateTime now = now();
+            List<Claim> out = new ArrayList<>();
+            for (long id : mapper.lockClaimable(now, limit, keyScope)) {
+                NotificationSendRow r = mapper.findSend(id);
+                if (NotificationType.SYS_VERIFICATION_CODE.name().equals(r.notificationTypeCd)) {
+                    fail(r, "VENDOR_ERROR", null, "인증번호 발송 잠금 만료", now);
+                    continue;
+                }
+                LocalDateTime lock = now.plus(props.lockTimeout());
+                mapper.markSending(id, lock, INSTANCE, now, ActorContext.current().type().name(), ActorContext.current().id());
+                out.add(new Claim(id, lock));
+            }
+            return out;
+        });
+    }
+
+    // ------------------------------------------------------------------ 보내기
+
+    /** 잡은 행 하나를 보낸다. 반환: 접수 여부 */
+    public boolean send(Claim c) {
+        NotificationSendRow r = mapper.findSend(c.id());
+        if (!"SENDING".equals(r.notificationSendStatusCd) || !c.lockExpiresAt().equals(r.lockExpiresAt)) return false;
+        String recipient = recipientOf(r);
+        if (recipient == null)   // 수신처가 없거나 비어 있으면 이 채널은 실패로 끝내고 다음 채널로 (구현 IM-225 반영 해석)
+            return finishFailure(c, "RECIPIENT_INVALID", null, "수신처 없음", true);
+        Map<String, String> vars = NotificationService.JSON.readValue(r.templateVariableJson == null ? "{}" : r.templateVariableJson,
+                new TypeReference<LinkedHashMap<String, String>>() {});
+        return call(c, r, recipient, vars, true);
+    }
+
+    /** 인증번호 바로 보내기 (SY-47 A): 재시도·대체 없음 */
+    public void sendDirect(long id, LocalDateTime lockExpiresAt, String recipient, Map<String, String> vars) {
+        try {
+            call(new Claim(id, lockExpiresAt), mapper.findSend(id), recipient, vars, false);
+        } catch (RuntimeException e) {
+            log.warn("인증번호 발송 {} 결과 반영 실패", id, e);
+        }
+    }
+
+    private boolean call(Claim c, NotificationSendRow r, String recipient, Map<String, String> vars, boolean retryAndFallback) {
+        NotificationTemplateRow t = mapper.findTemplate(r.notificationTemplateId);
+        String title = render(t.titleCn, vars);
+        String body = render(t.bodyCn, vars);
+        long vendorId = t.externalVendorId != null ? t.externalVendorId
+                : "EMAIL".equals(r.notificationChannelCd) ? props.emailVendorId() : props.messageVendorId();
+        byte[] contentHash = Hasher.sha256((title == null ? "" : title) + "\n" + body);
+        String ver = hasher.currentVersion();
+        byte[] recipientHash = hasher.hmac(ver, recipient);
+        Accepted a;
+        try {
+            a = vendor.send(new Request(vendorId, Long.toString(r.notificationSendId), r.notificationChannelCd, recipient, t.vendorTemplateCd,
+                    title, body, vars));
+        } catch (VendorFailure f) {
+            return finishFailure(c, f.failureReasonCd, f.vendorResultCd, f.getMessage(), retryAndFallback);
+        } catch (RuntimeException e) {   // 응답 없음 등: 접수됐는지 모르므로 같은 요청 키로 다시 보낸다
+            log.warn("알림 발송 {} 업체 호출 실패", r.notificationSendId, e);
+            return finishFailure(c, "TEMPORARY_ERROR", null, e.getClass().getSimpleName(), retryAndFallback);
+        }
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            NotificationSendRow cur = lockClaimed(c);
+            if (cur == null) return false;
+            LocalDateTime now = now();
+            cur.previousStatusCd = "SENDING";
+            cur.notificationSendStatusCd = "ACCEPTED";
+            cur.statusChangedAt = now;
+            cur.sentAt = a.acceptedAt();
+            cur.externalVendorId = vendorId;
+            cur.vendorRequestNo = a.vendorRequestNo();
+            cur.contentHash = contentHash;
+            cur.recipientHash = recipientHash;
+            cur.recipientHashKeyVer = Integer.valueOf(ver);
+            cur.lockExpiresAt = null;
+            cur.lockOwnerInstanceNm = null;
+            if (Set.of("EMAIL", "APP_PUSH").contains(cur.notificationChannelCd)) {   // 도달 결과가 없는 채널은 접수가 결과 (CK_SYS_NOTIFICATION_SEND_RESULT_AT)
+                cur.resultAt = a.acceptedAt();
+                cur.retainUntilAt = retainUntil(cur);
+                applyInResult(cur, a.acceptedAt());
+            }
+            write(cur, now);
+            return true;
+        }));
+    }
+
+    private boolean finishFailure(Claim c, String reason, String vendorCd, String message, boolean retryAndFallback) {
+        tx.executeWithoutResult(s -> {
+            NotificationSendRow cur = lockClaimed(c);
+            if (cur == null) return;
+            LocalDateTime now = now();
+            if (retryAndFallback && RETRY_REASONS.contains(reason) && cur.retryCnt < props.retryCount()) {
+                cur.previousStatusCd = "SENDING";
+                cur.notificationSendStatusCd = "PENDING";
+                cur.statusChangedAt = now;
+                cur.scheduledSendAt = now.plus(props.retryInterval());
+                cur.retryCnt++;
+                cur.vendorResultCd = vendorCd;
+                cur.vendorResultMessageCn = cut(message);
+                cur.lockExpiresAt = null;
+                cur.lockOwnerInstanceNm = null;
+                write(cur, now);
+                return;
+            }
+            fail(cur, reason, vendorCd, message, now);
+            if (retryAndFallback) afterFailure(cur, now);
+        });
+        return false;
+    }
+
+    private NotificationSendRow lockClaimed(Claim c) {
+        NotificationSendRow cur = mapper.lockSend(c.id());
+        if (!"SENDING".equals(cur.notificationSendStatusCd) || !c.lockExpiresAt().equals(cur.lockExpiresAt)) return null;
+        return cur;
+    }
+
+    // ------------------------------------------------------------------ 결과 조회 (NT-18 A)
+
+    /** 접수 행의 결과를 업체에 묻고 반영한다. 반환: 결과가 있었는지 */
+    public boolean inquire(long id) {
+        NotificationSendRow r = mapper.findSend(id);
+        if (!"ACCEPTED".equals(r.notificationSendStatusCd) || r.resultAt != null) return false;
+        Result res = vendor.inquire(r.externalVendorId, r.vendorRequestNo);
+        if (res == null) return false;
+        tx.executeWithoutResult(s -> {
+            NotificationSendRow cur = mapper.lockSend(id);
+            if (!"ACCEPTED".equals(cur.notificationSendStatusCd) || cur.resultAt != null) return;
+            LocalDateTime now = now();
+            cur.vendorResultCd = res.vendorResultCd();
+            cur.vendorResultMessageCn = cut(res.vendorResultMessage());
+            if (res.delivered()) {
+                cur.previousStatusCd = "ACCEPTED";
+                cur.notificationSendStatusCd = "DELIVERED";
+                cur.statusChangedAt = now;
+                cur.resultAt = res.resultAt();
+                cur.retainUntilAt = retainUntil(cur);
+                applyInResult(cur, res.resultAt());
+                write(cur, now);
+            } else {
+                cur.previousStatusCd = "ACCEPTED";
+                fail(cur, res.failureReasonCd() == null ? "OTHER" : res.failureReasonCd(), res.vendorResultCd(), res.vendorResultMessage(), now);
+                afterFailure(cur, now);
+            }
+        });
+        return true;
+    }
+
+    // ------------------------------------------------------------------ 업무 반영 (NT-19 A)
+
+    /** 업무 반영 다시 처리 (작업 SYS_NOTIFICATION_APPLY_RETRY). 반환: 이번에 반영했는지 */
+    public boolean applyRetry(long id) {
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            NotificationSendRow cur = mapper.lockSend(id);
+            if (!"Y".equals(cur.businessApplyRequiredYn) || cur.businessAppliedAt != null || cur.resultAt == null || applier(cur) == null) return false;
+            LocalDateTime at = "DELIVERED".equals(cur.notificationSendStatusCd) ? cur.resultAt : cur.sentAt;
+            applier(cur).apply(cur, at);   // 다시 처리는 저장점 없이: 실패하면 이 트랜잭션 전체를 되돌리고 다음 실행에서 다시
+            return mapper.markApplied(id, now(), new NotificationSendRow()) == 1;   // 행위자 칸은 AuditInterceptor가 채움
+        }));
+    }
+
+    /** 결과 트랜잭션 안의 저장점에서 업무 반영. 실패하면 업무 쪽만 되돌리고 반영 완료 일시를 비워 둔다 (다시 처리 배치) */
+    private void applyInResult(NotificationSendRow cur, LocalDateTime at) {
+        if (!"Y".equals(cur.businessApplyRequiredYn) || applier(cur) == null) return;   // 처리기가 아직 없는 종류는 반영 대기로 남김
+        try {
+            nested.executeWithoutResult(s -> applier(cur).apply(cur, at));
+            cur.businessAppliedAt = now();
+        } catch (RuntimeException e) {
+            log.warn("알림 발송 {} 업무 반영 실패, 다시 처리 배치가 처리", cur.notificationSendId, e);
+        }
+    }
+
+    private NotificationBusinessApplier applier(NotificationSendRow r) {
+        return appliers.orderedStream().filter(a -> a.supports(r.notificationTypeCd)).findFirst().orElse(null);   // 1차 구현은 주문 3종만
+    }
+
+    // ------------------------------------------------------------------ 실패·대체 (NT-6 A, NT-20 A)
+
+    private void fail(NotificationSendRow cur, String reason, String vendorCd, String message, LocalDateTime now) {
+        if (cur.previousStatusCd == null) cur.previousStatusCd = cur.notificationSendStatusCd;
+        cur.notificationSendStatusCd = "FAILED";
+        cur.statusChangedAt = now;
+        cur.failureReasonCd = reason;
+        if (vendorCd != null) cur.vendorResultCd = vendorCd;
+        if (message != null) cur.vendorResultMessageCn = cut(message);
+        cur.resultAt = now;
+        cur.retainUntilAt = retainUntil(cur);
+        cur.lockExpiresAt = null;
+        cur.lockOwnerInstanceNm = null;
+        write(cur, now);
+    }
+
+    /** 다음 채널이 있으면 대체 행(시도 + 1, 원래 행을 가리킴), 없고 법정 통지면 관리자에게 최종 실패 알림 */
+    private void afterFailure(NotificationSendRow failed, LocalDateTime now) {
+        NotificationType type = failed.type();
+        for (String ch = type.nextChannel(failed.notificationChannelCd); ch != null; ch = type.nextChannel(ch)) {
+            NotificationTemplateRow t = mapper.findCurrentTemplate(type.name(), ch, now);
+            if (t == null) continue;
+            NotificationSendRow n = copyRequest(failed, ch, t.notificationTemplateId, now);
+            n.sendAttemptSn = failed.sendAttemptSn + 1;
+            n.fallbackOfNotificationSendId = failed.notificationSendId;
+            mapper.insertSend(n);
+            return;
+        }
+        if (!type.legalNotice) return;
+        NotificationTemplateRow t = mapper.findCurrentTemplate(NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.name(), "EMAIL", now);
+        if (t == null) {
+            log.error("법정 통지 최종 실패 {} 관리자 알림 템플릿이 없습니다", failed.notificationSendId);
+            return;
+        }
+        Map<String, String> vars = new LinkedHashMap<>();
+        vars.put("알림종류", type.name());
+        vars.put("업무번호", failed.businessRefTypeCd + ":" + failed.businessRefId);
+        vars.put("발송번호", Long.toString(failed.notificationSendId));
+        for (long admin : mapper.findActiveAdminsWithPermission("SYS_NOTIFICATION", "READ", now)) {
+            NotificationSendRow a = new NotificationSendRow();
+            a.sendKeyVal = NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.name() + ":" + failed.notificationSendId + ":" + admin;
+            a.sendAttemptSn = 1;
+            a.notificationTypeCd = NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.name();
+            a.notificationChannelCd = "EMAIL";
+            a.notificationTemplateId = t.notificationTemplateId;
+            a.notificationSendStatusCd = "PENDING";
+            a.statusChangedAt = now;
+            a.scheduledSendAt = now;
+            a.recipientTypeCd = "ADMIN";
+            a.adminUserId = admin;
+            a.templateVariableJson = NotificationService.JSON.writeValueAsString(vars);
+            a.sendPriorityNo = NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.priority;
+            a.businessRefTypeCd = "SYS_NOTIFICATION_SEND";
+            a.businessRefId = failed.notificationSendId;
+            mapper.insertSend(a);
+        }
+    }
+
+    private static NotificationSendRow copyRequest(NotificationSendRow f, String channel, long templateId, LocalDateTime now) {
+        NotificationSendRow n = new NotificationSendRow();
+        n.sendKeyVal = f.sendKeyVal;
+        n.notificationTypeCd = f.notificationTypeCd;
+        n.notificationChannelCd = channel;
+        n.notificationTemplateId = templateId;
+        n.notificationSendStatusCd = "PENDING";
+        n.statusChangedAt = now;
+        n.scheduledSendAt = now;
+        n.recipientTypeCd = f.recipientTypeCd;
+        n.memberId = f.memberId;
+        n.orderId = f.orderId;
+        n.adminUserId = f.adminUserId;
+        n.advertisingYn = f.advertisingYn;
+        n.templateVariableJson = f.templateVariableJson;
+        n.sendPriorityNo = f.sendPriorityNo;
+        n.businessRefTypeCd = f.businessRefTypeCd;
+        n.businessRefId = f.businessRefId;
+        n.businessApplyRequiredYn = f.businessApplyRequiredYn;
+        return n;
+    }
+
+    // ------------------------------------------------------------------ 도우미
+
+    private void write(NotificationSendRow cur, LocalDateTime now) {
+        if (mapper.updateState(cur) == 0)
+            throw new IllegalStateException("알림 발송 " + cur.notificationSendId + "이 다른 처리에서 바뀌었습니다.");
+    }
+
+    private LocalDateTime retainUntil(NotificationSendRow r) {
+        Integer m = r.type().retentionMonths;
+        return r.resultAt.plusMonths(m == null ? props.defaultRetentionMonths() : m);
+    }
+
+    /** 수신처 원문 (휴대폰은 숫자만, 이메일은 소문자). 회원·관리자만 (비회원 주문은 1차 구현 밖) */
+    private String recipientOf(NotificationSendRow r) {
+        RecipientContact c = switch (r.recipientTypeCd) {
+            case "MEMBER" -> mapper.findMemberContact(r.memberId);
+            case "ADMIN" -> mapper.findAdminContact(r.adminUserId);
+            default -> null;
+        };
+        if (c == null) return null;
+        try {
+            return contact(c, r.notificationChannelCd);
+        } catch (RuntimeException e) {   // 복호화 실패 (키 교체 누락 등): 이 채널은 수신처 오류로
+            log.warn("알림 발송 {} 수신처 복호화 실패", r.notificationSendId, e);
+            return null;
+        }
+    }
+
+    private String contact(RecipientContact c, String channelCd) {
+        if ("EMAIL".equals(channelCd)) {
+            if (c.emailEnc == null) return null;
+            String e = cipher.decryptToString(c.emailEnc).trim().toLowerCase();
+            return e.isEmpty() ? null : e;
+        }
+        if (c.mobilePhoneNumberEnc == null) return null;
+        String p = cipher.decryptToString(c.mobilePhoneNumberEnc).replaceAll("[^0-9]", "");
+        return p.isEmpty() ? null : p;
+    }
+
+    static String render(String text, Map<String, String> vars) {
+        if (text == null) return null;
+        String s = text;
+        for (Map.Entry<String, String> e : vars.entrySet()) s = s.replace("#{" + e.getKey() + "}", e.getValue() == null ? "" : e.getValue());
+        return s;
+    }
+
+    private static String cut(String s) {
+        return s == null || s.length() <= 500 ? s : s.substring(0, 500);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private static String instanceName() {
+        try {
+            return InetAddress.getLocalHost().getHostName() + ":" + ManagementFactory.getRuntimeMXBean().getPid();
+        } catch (Exception e) {
+            return "app:" + ManagementFactory.getRuntimeMXBean().getPid();
+        }
+    }
+}

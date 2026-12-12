@@ -1972,9 +1972,10 @@ R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_AC
  (15, 'ADMIN_USER', 'READ', '관리자 계정', 90),  # 15: 관리자 계정 조회 (구현 IM-203 A)
  (16, 'SYS_STAT_SALES', 'READ', '매출 통계', 70), (17, 'SYS_STAT_SALES', 'EXPORT', '매출 통계', 70),  # 16~21: 통계 메뉴 3개 × 조회·내려받기 (통계 ST-32 B·ST-33 C, 구현 IM-220 A)
  (18, 'SYS_STAT_PRODUCT', 'READ', '상품 판매 통계', 71), (19, 'SYS_STAT_PRODUCT', 'EXPORT', '상품 판매 통계', 71),
- (20, 'SYS_STAT_MEMBER', 'READ', '회원 통계', 72), (21, 'SYS_STAT_MEMBER', 'EXPORT', '회원 통계', 72)]]
+ (20, 'SYS_STAT_MEMBER', 'READ', '회원 통계', 72), (21, 'SYS_STAT_MEMBER', 'EXPORT', '회원 통계', 72),
+ (22, 'SYS_NOTIFICATION', 'READ', '알림 발송', 80), (23, 'SYS_NOTIFICATION', 'WRITE', '알림 발송', 80)]]  # 22·23: 알림 발송 조회·계약 서면 다시 보내기, 최종 실패 알림 받는 관리자 = 22 (구현 IM-232 A·IM-234 A)
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
- (1, range(1, 22)), (2, [12, 13, 15]), (3, [1, 2, 14, 18, 19]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11, 16, 17]), (7, [5, 7, 20])] for p in ps]  # 통계: MD 상품, 결제 운영 매출, 고객 응대 회원 조회 (구현 IM-220 A)
+ (1, range(1, 24)), (2, [12, 13, 15]), (3, [1, 2, 14, 18, 19]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11, 16, 17]), (7, [5, 7, 20, 22, 23])] for p in ps]  # 통계: MD 상품, 결제 운영 매출, 고객 응대 회원 조회 (구현 IM-220 A), 알림: 최고 관리자·고객 응대 (구현 IM-232 A)
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,
@@ -2191,8 +2192,26 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
       WRITTEN_BY_ADMIN_USER_ID=3, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-11-25 09:50:00'),
  _tpl(15, 'SYS_VERIFICATION_CODE', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 이메일 변경 인증번호', body='<p>인증번호 #{인증번호}를 입력해 주세요.</p>',
       VARIABLE_KEY_JSON='[{"key":"인증번호","pii":true,"source":"SYS_VERIFICATION_CODE"}]'),  # 시스템 SY-49 A: 이메일 변경 인증번호
+ # 16~21: 주문 법정 통지 3종의 대체 채널(알림톡 → LMS → 이메일)과 법정 통지 최종 실패 관리자 알림 (구현 IM-228 A). 문구는 가상, 업체 템플릿 코드는 [확인 필요: 카카오 검수·업체 계약]
+ _tpl(16, 'ORD_ORDER_RECEIPT', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_receipt_v1', title='[예시몰] 주문 접수 안내',
+      body='주문이 접수되었습니다. 주문번호 #{주문번호}, 상품 #{상품명}, 결제 금액 #{결제금액}원',
+      VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false},{"key":"상품명","pii":false},{"key":"결제금액","pii":false}]'),
+ _tpl(17, 'ORD_ORDER_RECEIPT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 주문이 접수되었습니다 (#{주문번호})',
+      body='<p>주문번호 #{주문번호}</p><p>상품: #{상품명}</p><p>결제 금액: #{결제금액}원</p>',
+      VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false},{"key":"상품명","pii":false},{"key":"결제금액","pii":false}]'),
+ _tpl(18, 'ORD_CONTRACT_DOCUMENT', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_contract_v1', title='[예시몰] 주문 계약 내용',
+      body='주문 계약 내용을 알려 드립니다. 주문번호 #{주문번호}. 청약 철회는 상품을 받은 날부터 7일 안에 할 수 있습니다.',
+      VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false}]'),
+ _tpl(19, 'ORD_CONTRACT_DOCUMENT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 주문 계약 내용 (#{주문번호})',
+      body='<p>주문 계약 내용을 알려 드립니다. 주문번호 #{주문번호}</p><p>청약 철회는 상품을 받은 날부터 7일 안에 할 수 있습니다.</p>',
+      VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false}]'),
+ _tpl(20, 'ORD_SUPPLY_DIFFICULTY', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 공급 곤란 안내 (#{주문번호})',
+      body='<p>주문하신 #{상품명} #{수량}개를 공급하기 어려워 취소하고 환불해 드립니다. 주문번호 #{주문번호}</p>',
+      VARIABLE_KEY_JSON='[{"key":"주문번호","pii":false},{"key":"상품명","pii":false},{"key":"수량","pii":false}]'),
+ _tpl(21, 'SYS_NOTIFICATION_FINAL_FAILURE_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[알림 최종 실패] #{알림종류} #{업무번호}',
+      body='<p>#{알림종류} 알림을 모든 채널로 보내지 못했습니다. 업무 #{업무번호}, 마지막 발송 #{발송번호}. 고객에게 직접 연락하거나 다시 보내 주세요.</p>',
+      VARIABLE_KEY_JSON='[{"key":"알림종류","pii":false},{"key":"업무번호","pii":false},{"key":"발송번호","pii":false}]'),
 ]
-
 # 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).
 def _plus_months(ts, n):
     y, m = int(ts[:4]), int(ts[5:7]) + n
@@ -2266,12 +2285,20 @@ R['SYS_NOTIFICATION_SEND'] = [
      RETRY_CNT=1, FAILURE_REASON_CD='TEMPORARY_ERROR', VENDOR_RESULT_CD='9999', VENDOR_RESULT_MESSAGE_CN='일시적인 시스템 오류',
      TEMPLATE_VARIABLE_JSON='{"처리일자":"2026-12-05","채널":"문자","동의여부":"동의"}'),
 ]
+# 발송 10이 가리키는 인증번호 행 1 (관리자 7 로그인, 12-04 09:29:00 발급·09:29:40 확인). 이 행이 없으면 첫 실제 인증번호가 ID 1을 받아
+# 발송 키 SYS_VERIFICATION_CODE:1이 발송 10과 겹친다 (구현 IM-233 A 테스트에서 찾음)
+R['SYS_VERIFICATION_CODE'] = [
+ dict(VERIFICATION_CODE_ID=1, VERIFICATION_PURPOSE_CD='ADMIN_LOGIN', VERIFICATION_CHANNEL_CD='SMS', VERIFICATION_TARGET_TYPE_CD='ADMIN', TARGET_ID=7,
+      RECIPIENT_HASH=H('01090000007'), RECIPIENT_ENC=E('010-9000-0007'), HASH_KEY_VER='1', PENDING_VALUE_ENC=None, VERIFICATION_CODE_HASH=H('482913'),
+      EXPIRES_AT='2026-12-04 09:32:00', ATTEMPT_LIMIT_CNT=5, FAILED_ATTEMPT_CNT=0, VERIFIED_AT='2026-12-04 09:29:40', INVALIDATED_AT=None, INVALID_REASON_CD=None,
+      CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-12-04 09:29:00', UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='7', UPDATED_AT='2026-12-04 09:29:40'),
+]
 
-SCENARIO.append('알림 (NTF): 템플릿 1~15 = 알림 종류 × 채널 × 버전(15 = 인증번호 이메일, 시스템 SY-49 A, 계약 서면 알림톡 v1·v2 종료, v3 사용 중 = 주문 서면 양식 버전 v3, 광고 수신 처리 결과 v2 카카오 반려·v3 검수 중). '
+SCENARIO.append('알림 (NTF): 템플릿 1~21 = (16~21 = 법정 통지 3종 LMS·이메일 대체 템플릿과 최종 실패 관리자 알림, 구현 IM-228 A) 알림 종류 × 채널 × 버전(15 = 인증번호 이메일, 시스템 SY-49 A, 계약 서면 알림톡 v1·v2 종료, v3 사용 중 = 주문 서면 양식 버전 v3, 광고 수신 처리 결과 v2 카카오 반려·v3 검수 중). '
                 '발송 1·2 = 주문 1 청약 수신 확인·계약 서면 알림톡 도달(주문 상세 통지·교부 일시와 같은 시각, 업무 반영), 3·4 = 주문 5 주문 상품 6 검수 양품 부족 결품(재고 IC-487 A) 공급 곤란 통지가 알림톡 카카오톡 미사용으로 실패하고 '
                 '같은 발송 키 시도 2의 LMS로 대체해 15:01:00 도달(주문 상품 공급 곤란 통지 일시), 5 = 비회원 주문 2 청약 수신 확인, 6 = 출고 1 출고 안내, 7 = 출고 2 지연 안내를 발송 직전 판단으로 보내지 않음, '
                 '8 = 출고 2 배송 출발 안내 발송 중(잠금), 9 = 배치 실행 8 PG 대사 연속 실패 감시 이메일(관리자 7, 이메일은 접수가 결과), 10 = 관리자 7 로그인 인증번호 문자, '
-                '11 = 회원 2 광고 문자 동의 처리 결과 통지가 업체 일시 오류로 같은 채널 재시도 대기. 업체 ID 5(문자·알림톡)·6(이메일)과 인증번호 행 1은 시스템 테스트 데이터가 없어 값만 둔다.')
+                '11 = 회원 2 광고 문자 동의 처리 결과 통지가 업체 일시 오류로 같은 채널 재시도 대기. 업체 ID 5(문자·알림톡)·6(이메일)은 시스템 테스트 데이터가 없어 값만 두고, 인증번호 행 1은 시스템 테스트 데이터에 둔다.')
 
 # ============================================================ 프로모션 (PRM, 2026-12-06 프로모션 PM-1~PM-41 반영, 모두 2차, 새 파일 테스트데이터_마케팅전시.xlsx)
 # 주문 테스트 데이터가 이미 쓰는 번호에 맞춤: 주문 1 코트 상품 쿠폰 = 회원 쿠폰 8801(20,000원), 주문 1 사은품 = 사은품 행사 정책 301(사은품 901).
