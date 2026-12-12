@@ -71,11 +71,22 @@ GID, CODEID = {}, {}
 # 늦은 값 (DC-171 A): 기존 그룹에 나중에 더한 값은 차례 번호 매김에서 빼고 배송 블록 끝(101467~)에서 받아 기존 번호를 밀지 않는다.
 DLV_LATE_VALS = [('LAST_OUT_OF_STOCK_REASON', 'INSPECTION_SHORTAGE'), ('STATUS_CHANGE_REASON', 'WAREHOUSE_WORK_CANCELED')]  # DC-169 A, DC-184 A
 DLV_LATE_LIMIT_C = 101480  # 그 뒤는 상품 PRD_LATE5 블록(101481~)
+# 2026-12-12 배송 사고 보강 (DC-210 A, DC-213~DC-218): 사고 상태에서 뺀 값 2개는 번호 자리를 비워 두고(뒤 번호가 밀리지 않게),
+# 새 상태 값 2개는 늦은 값(101469~), 새 그룹 4개는 다음 빈 블록 `DLV_LATE2`(그룹 1821~1840, 값 104041~104060)에서 받는다.
+DLV_LATE_VALS += [('ACCIDENT_STATUS', 'COURIER_ACCEPTED'), ('ACCIDENT_STATUS', 'COMPENSATION_DECIDED')]
+DLV_RETIRED = {'ACCIDENT_STATUS': ['RECEIVED', 'COURIER_NOTIFIED', 'COMPENSATION_CLAIMED', 'COMPENSATED', 'COMPENSATION_REJECTED', 'CLOSED']}  # 번호 매길 때의 옛 순서
+DLV_RETIRED_VALS = {('ACCIDENT_STATUS', 'COMPENSATED'), ('ACCIDENT_STATUS', 'COMPENSATION_REJECTED')}
+DLV_LATE2_GROUPS = ['DEADLINE_BASE_TYPE', 'COMPENSATION_DECISION', 'EXPECTED_COMPENSATION_METHOD', 'ACCIDENT_CLOSE_REASON']
+DLV_LATE2_G, DLV_LATE2_C, DLV_LATE2_LAST_G, DLV_LATE2_LAST_C = 1821, 104041, 1840, 104060
 for x in G:
+    if x[0] in DLV_LATE2_GROUPS: continue
     GID[x[0]] = g; g += 1
-    for v in x[7]:
-        if (x[0], v[0]) in DLV_LATE_VALS: continue
-        CODEID[(x[0], v[0])] = c; c += 1
+    _cur = {v[0] for v in x[7]}
+    for v in DLV_RETIRED.get(x[0], [v[0] for v in x[7]]):
+        if (x[0], v) in DLV_RETIRED_VALS: assert v not in _cur, v; c += 1; continue
+        if (x[0], v) in DLV_LATE_VALS: continue
+        CODEID[(x[0], v)] = c; c += 1
+    assert set(DLV_RETIRED.get(x[0], [])) - {r for _, r in DLV_RETIRED_VALS} <= _cur
 CODEID[(PII_GROUP, 'NON_ORDER_DELIVERY')] = c; c += 1
 assert c == 101467, c  # 늦은 값 전 배송 값은 101466에서 끝남 (기존 번호를 지킴)
 for k in DLV_LATE_VALS:
@@ -83,8 +94,15 @@ for k in DLV_LATE_VALS:
     CODEID[k] = c; c += 1
 assert c - 1 <= DLV_LATE_LIMIT_C, f'배송 늦은 값이 {DLV_LATE_LIMIT_C}를 넘음: 다음 빈 블록에서 받게 고친다'
 LG, LC = g - 1, c - 1
-_og = sorted(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) if G0 <= v['gid'] <= LG)
-_oc = sorted(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values() if C0 <= x <= LC)
+g2, c2 = DLV_LATE2_G, DLV_LATE2_C
+for x in G:
+    if x[0] not in DLV_LATE2_GROUPS: continue
+    GID[x[0]] = g2; g2 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c2; c2 += 1
+assert len([x for x in G if x[0] in DLV_LATE2_GROUPS]) == len(DLV_LATE2_GROUPS)
+assert g2 - 1 <= DLV_LATE2_LAST_G and c2 - 1 <= DLV_LATE2_LAST_C, (g2, c2)
+_og = sorted(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) if G0 <= v['gid'] <= LG or DLV_LATE2_G <= v['gid'] <= DLV_LATE2_LAST_G)
+_oc = sorted(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values() if C0 <= x <= LC or DLV_LATE2_C <= x <= DLV_LATE2_LAST_C)
 assert not _og and not _oc, f'회원·상품 번호가 배송 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 회원·상품 생성기에서 배송 블록 뒤 번호를 받게 고친다'
 
 # 컬럼 → 값 → CODE_ID (없으면 None: 주문 그룹 값, 주문 값 복사)

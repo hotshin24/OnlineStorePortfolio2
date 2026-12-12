@@ -33,7 +33,7 @@ for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = set()
-DOM = {'PRD': '상품 도메인', 'SYS': '운영 기반 묶음', 'SCM': '공급·정산 묶음'}
+DOM = {'PRD': '상품 도메인', 'SYS': '운영 기반 묶음', 'SCM': '공급·정산 묶음', 'CLM': '고객 지원 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -43,7 +43,7 @@ def mmd_summary():
     L = ['---', 'title: 배송 도메인 (DLV) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 운송장 ID(파티션 테이블, DC-100 A)와 정정 대상)는 그리지 않았다',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼',
-         '%% 다른 도메인 상자: 상품·시스템·창고 (모두 후보)',
+         '%% 다른 도메인 상자: 상품·시스템·창고·고객센터 (모두 후보)',
          'erDiagram']
     for g, ns in GROUPS:
         L.append(f'    %% ---- {g}')
@@ -77,7 +77,8 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'DLV_TRACKING_EVENT': (1980, 600, SW, SH), 'DLV_WAYBILL_ACCIDENT': (1980, 760, SW, SH),
     'DLV_REMOTE_AREA_POSTCODE': (1980, 120, SW, SH), 'DLV_COURIER_RATE': (1980, 316, SW, SH),
     'DLV_COURIER_INTERFACE_LOG': (2540, 600, SW, SH),
-    'SYS_ADMIN_USER': (2540, 1000, SW, SH),  # DC-196 A 관리자 FK 5개 (2026-12-07)
+    'SYS_ADMIN_USER': (2540, 1000, SW, SH),  # DC-196 A 관리자 FK 5개 (2026-12-07), 사고 담당 관리자 DC-209 A (2026-12-12)
+    'CLM_INQUIRY': (2540, 1440, SW, SH),  # 사고 근거 고객 문의 DC-220 A (2026-12-12)
     # 회수 (DC-84 재확인 B~DC-90 A, 2026-12-03): 출고 띠 아래에 같은 배치로 둔다
     'DLV_PICKUP_STATUS_HIST': (860, 1040, SW, SH), 'DLV_PICKUP_REQUEST': (300, 1220, 360, 90), 'DLV_PICKUP': (1440, 1236, SW, SH),
     'DLV_PICKUP_REQUEST_ITEM': (320, 1440, SW, SH), 'DLV_PICKUP_WAYBILL_ITEM': (860, 1440, SW, SH), 'DLV_PICKUP_WAYBILL': (1420, 1424, 360, 90),
@@ -117,6 +118,9 @@ ROUTE = {
     ('DLV_STATUS_HIST', 'DLV_STATUS_HIST'): ([(1148, 290), (1230, 290), (1230, 349)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([(1920, 1286), (1920, 1894)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST'): ([(1148, 1210), (1230, 1210), (1230, 1269)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
+    # 사고 담당 관리자 (DC-209 A, 2026-12-12): 운송장 → 관리자 사선·회수 추적 이벤트 상자와 겹치지 않게 오른쪽으로 나가 꺾는다
+    ('DLV_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2700, 989)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;', (-0.3, -10)),
+    ('DLV_PICKUP_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2480, 1897), (2480, 1241)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.7;', (0.2, 0)),
     ('DLV_PICKUP_WAYBILL', 'SYS_EXTERNAL_VENDOR'): ([(1860, 1660), (1860, 1120), (2900, 1120), (2900, 545)], 'exitX=1;exitY=0.4;entryX=1;entryY=0.5;'),
 }
 def pts(ch, p, col=None):

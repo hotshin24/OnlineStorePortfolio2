@@ -4321,3 +4321,45 @@ CHANGED['DC-52'] = '2026-12-05 DC-170 A로 덧붙음: 재고 입고 대기의 [�
 CHANGED['DC-108'] = '2026-12-05 DC-169 A로 덧붙음: 최근 결품 사유 값에 검수 양품 부족 `INSPECTION_SHORTAGE`(결품 처리 키 `INSPECT_SHORT:{입고 예정 ID}:`)를 더해 4개다. 아래 본문은 당시 기록이다.'
 CHANGED['DC-69'] = CHANGED['DC-69'].replace(' 아래 본문은 당시 기록이다.', ' 2026-12-05 DC-169 A로 덧붙음: 검수 양품 부족 결품도 같은 트랜잭션으로 받고 결품 처리 키는 `INSPECT_SHORT:{입고 예정 ID}:`다. 재고 해제의 확보는 출고 요청 상품 ID가 이 줄인 확보, 없으면 줄의 주문 상품 ID로 잡은 확보 순서로 찾는다(재고 IC-483 A).' + ' 아래 본문은 당시 기록이다.')
 CHANGED['DC-24'] = CHANGED['DC-24'].replace(' 아래 본문은 당시 기록이다.', ' 2026-12-06 DC-192 A로 덧붙음: 회수 요청끼리 합치는 것은 클레임 신청 묶음 번호가 같고 둘 다 접수 전일 때만이다(클레임 CL-1 A). 아래 본문은 당시 기록이다.') if 'DC-24' in CHANGED else '2026-12-06 DC-192 A로 덧붙음: 회수 요청끼리 합치는 것은 클레임 신청 묶음 번호가 같고 둘 다 접수 전일 때만이다(클레임 CL-1 A). 아래 본문은 당시 기록이다.'
+# 2026-12-12 배송 사고 보강 (DC-207~DC-222, 질문 원문 dlv/orig/accident_2026-12-12.md, 경위·질문 목록은 DC-207 경위, choineiu24 계정)
+from acc1212 import entry as _a1212, RECONF as _RC1212
+_AT = '`DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT` (DC-222 A로 같게)'
+C += [
+ _a1212('DC-207', _AT + ' `COURIER_CASE_NO`, `COURIER_CASE_ACCEPTED_AT`',
+  '`COURIER_CASE_NO`(`VARCHAR(50)`, 키 값이라 `utf8mb4_bin`, 일반 IX, UK 없음 [확인 필요: 택배사 계약])와 `COURIER_CASE_ACCEPTED_AT`을 새 묶음 "택배사 접수와 담당"에. 둘은 함께 NULL / NOT NULL, 상태가 택배사 접수 확인·배상 청구·배상 결정이면 NOT NULL(CHECK). `CONFIRM` 새 항목 "택배사 사고 처리 계약".'),
+ _a1212('DC-208', _AT + ' `NEXT_FOLLOWUP_AT`',
+  '`NEXT_FOLLOWUP_AT`, 종결이면 NULL(CHECK), IX. 담당자가 확인할 때마다 덮어쓴다. 기한 감시(DC-221 A)가 지난 일정을 알린다.'),
+ _a1212('DC-209', _AT + ' `RESPONSIBLE_ADMIN_ID`',
+  '`RESPONSIBLE_ADMIN_ID` FK → `SYS_ADMIN_USER`(NULL = 미배정, IX, 상품과 같은 이름). 바꾼 기록은 시스템 데이터 변경 로그 대상(시스템 넘김). ERD 배송 쪽에 관리자 선 2개.'),
+ _a1212('DC-210', _AT + ' `ACCIDENT_STATUS_CD`',
+  '상태 값을 진행 단계 6개로: `RECEIVED`, `COURIER_NOTIFIED`, `COURIER_ACCEPTED`(새), `COMPENSATION_CLAIMED`, `COMPENSATION_DECIDED`(새), `CLOSED`. `COMPENSATED`·`COMPENSATION_REJECTED`는 빼고 번호 101367·101368은 빈 자리(`dlv/cmm.py` `DLV_RETIRED`), 새 값 2개는 늦은 값 101469·101470. 거절 사유 필수 CHECK는 결정 코드 조건으로 옮김(DC-216 A). 정책명세 부록에 사고 전이표 [제안], 관련 정보 상자 다시 씀.'),
+ _a1212('DC-211', _AT + ' `STATUS_CHANGED_AT`, `ROW_VER`',
+  '`STATUS_CHANGED_AT`(NOT NULL, 등록·상태 변경 때만 고침)과 `ROW_VER`(배송 공용 `rowver()`, 묶음 "동시 갱신"). '
+  '[재확인] 반영 전에 질문의 "우리 규칙의 `INT`" 문장이 틀렸음을 알려(배송 행 버전은 모두 `rowver()`의 `BIGINT`, `INT`는 결제·주문 등 다른 도메인) 다시 물었다. 재확인 원문: ' + _RC1212.replace('\n', ' ') + ' → 답 "a" (A, 추천안). 그래서 `BIGINT` 기본 0, `CK (>= 0)`.'),
+ _a1212('DC-212', _AT + ' 상태 이력',
+  '상태를 바꾸는 트랜잭션이 범용 상태 이력 `SYS_STATUS_HIST`에 1행(대상 유형 2개는 시스템 넘김, 시스템을 다시 열 때 SY 번호로), 원래 행을 지울 때 함께 지움(보관 칸). 상태 코드 설명에 적음.'),
+ _a1212('DC-213', _AT + ' `DEADLINE_BASE_DT`, `DEADLINE_BASE_TYPE_CD`, `LIABILITY_EXPIRY_DT`',
+  '기산 일자·기산 구분(새 그룹 `DEADLINE_BASE_TYPE` 1821, 값 104041~104042), 책임 소멸일 NULL 허용. CHECK: 세 칸 함께 NULL / NOT NULL, 소멸일 = 기산일 + 1년, 전부 멸실 ⇔ 인도 예정일. 받지 못한 연착은 비우고 "기한 미산정", 도착하면 배송 완료 트랜잭션이 채움, 끝내 오지 않으면 전부 멸실로 바꿈.'),
+ _a1212('DC-214', _AT + ' `SUPPLEMENT_REQUESTED_AT`, `SUPPLEMENT_DUE_DT`, `SUPPLEMENT_SUBMITTED_AT`',
+  '보완 요청 일시·보완 기한·보완 제출 일시 3칸. 기한이나 제출 일시가 있으면 요청 일시 NOT NULL, 제출 ≥ 요청(CHECK). 여러 번이면 마지막 요청으로 덮어씀. 첫 제출 일시와 우선 배상 기한은 그대로, 보완으로 다시 세는지는 [확인 필요: 법무](`CONFIRM`).'),
+ _a1212('DC-215', _AT + ' `COMPENSATION_CLAIMED_AT`',
+  '`COMPENSATION_CLAIMED_AT`. 청구 일시가 있으면 청구액 NOT NULL, 상태가 배상 청구·배상 결정이면 NOT NULL(CHECK). 청구액 설명에 "청구 전에 적어 둘 수 있다".'),
+ _a1212('DC-216', _AT + ' `COMPENSATION_DECIDED_AT`, `COMPENSATION_DECISION_CD`, `COMPENSATION_APPROVED_AMT`',
+  '결정 일시·결정 코드(새 그룹 `COMPENSATION_DECISION` 1822, 값 104043~104045)·승인 배상액. 세 칸 함께 NULL / NOT NULL, 상태가 배상 결정이면 NOT NULL, 전액 = 청구액, 일부 0 < 승인 < 청구, 거절 0 + 거절 사유 필수(CHECK). 다시 결정되면 덮어쓰고 지난 값은 데이터 변경 로그(시스템 넘김).'),
+ _a1212('DC-217', _AT + ' `COMPENSATION_RECEIVED_AMT`, `COMPENSATION_RECEIVED_AT`, `EXPECTED_COMPENSATION_METHOD_CD`',
+  '받은 금액 = 정산이 대사로 확인한 실수령 누계(입금 + 운임 상계), 정산 대사 트랜잭션이 사고 행을 잠근 뒤 더함(정산 넘김), 받은 일시는 마지막 갱신 시각, 받은 금액 ≤ 승인액(CHECK). 배상 예정 방식(새 그룹 `EXPECTED_COMPENSATION_METHOD` 1823, 값 104046~104048). 옛 "배상 완료면 받은 금액 필수" CHECK는 지움.'),
+ _a1212('DC-218', _AT + ' `ACCIDENT_CLOSED_AT`, `ACCIDENT_CLOSE_REASON_CD`',
+  '종결 일시·종결 사유(새 그룹 `ACCIDENT_CLOSE_REASON` 1824, 값 104049~104054: 대사 완료, 거절 수용, 청구 철회, 손해 없음, 책임 기간 경과, 중복 접수). 상태 종결 ⇔ 둘 다 NOT NULL, 대사 완료면 받은 금액 = 승인액, 거절 수용이면 결정 코드 거절(CHECK). 종결하면 다음 확인 예정을 비움.'),
+ _a1212('DC-219', _AT + ' `CLAIM_ID` (지움)',
+  '두 사고 테이블의 `CLAIM_ID`와 인덱스를 지움. 사고 → 클레임은 클레임의 원인 사고 ID(`COMPENSATION_WAYBILL_ACCIDENT_ID`, `COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID`, 클레임 CL-31 A)로 찾음(1 : N). DC-195에 변경 안내. 넘김: 클레임 정의서 두 칸 설명의 "배송 사고 테이블이 이 클레임 ID를 값으로 가리키는 것과 짝"·매일 검증 문구(클레임을 다시 열 때 CL 번호로), 배치 `CLM_DAILY_CHECK` 설명(배치를 다시 열 때 BT 번호로).'),
+ _a1212('DC-220', _AT + ' `SOURCE_INQUIRY_ID`',
+  '근거 고객 문의 `SOURCE_INQUIRY_ID` FK → `CLM_INQUIRY`(NULL 허용, 부모 2차, IX). 고객 신고 사고는 그 문의 첨부를 증빙으로 쓰고, 문의를 파기하면 NULL. 고객센터 넘김(문의 파기 때 사고 칸 비움). ERD 배송 쪽에 `CLM_INQUIRY` 상자·선 2개.'),
+ _a1212('DC-221', '배치 작업 `DLV_ACCIDENT_DEADLINE_MONITOR`(2차), 관리자 알림 종류 `DLV_ACCIDENT_DEADLINE_ALERT`, 배송 정책 키',
+  '테이블 변경 없음(IX 두 개를 감시가 씀). 배송 정책값 표에 새 줄 "배송 사고 기한 감시 일수"(키 `DELIVERY_POLICY.ACCIDENT_NOTICE_ALERT_DAYS` 3·`ACCIDENT_SUPPLEMENT_ALERT_DAYS` 2·`ACCIDENT_LIABILITY_ALERT_DAYS` 30, 제안값, 값 [미정]). 정책명세 사고 장 새 항. 넘김: 배치(작업 행), 알림(알림 종류, 이메일, 발송 키 `DLV_ACCIDENT_DEADLINE_ALERT:{기준 일자}:{관리자 ID}`), 공통코드(정책 키 3개).'),
+ _a1212('DC-222', '`DLV_PICKUP_WAYBILL_ACCIDENT`, 테스트 데이터',
+  '회수 사고에 DC-207~DC-221을 같게(값 목록은 같은 그룹, `CLAIM_ID`도 지움, 문의 FK 설명은 원인 회수 운송장 사고 ID로). 테스트 데이터: 연착 사고(운송장 2)의 책임 소멸일을 비우고 기산 칸도 비움, 상태 택배사 통지 그대로, 담당 7, 다음 확인 예정. 출고 사고 사례 1행 추가(운송장 1, 훼손, 접수 확인, 청구 120,000원 → 일부 승인 80,000원, 받은 금액 50,000원, 배상 예정 방식 혼합, 배상 결정 상태). 클레임·정산 행은 만들지 않음. '
+  '두 테이블 모두 업무 컬럼 17 → 35개(새 19개, `CLAIM_ID` 삭제), 배송 전체 539 → 575개(업무 447 + 공통 128). 기록 주: 반영 전 범위 안내에서 36개·577개로 알린 것은 틀린 수다. '
+  'CHECK 12개는 임시 MySQL 8.4에서 테스트 행 2개 적재, 정상 변경 5개 통과, 위반 19개 거부로 확인했다(출고 사고 테이블로, 회수 사고는 같은 문장).'),
+]
+CHANGED['DC-195'] = ('2026-12-12 DC-219 A로 바뀜: 사고 행의 `CLAIM_ID`(출고·회수)를 지웠다. 합포장 박스 하나에 보상 클레임이 여럿 생길 수 있어, 사고 → 클레임은 클레임의 보상 원인 사고 ID로만 찾는다(1 : N). '
+ '"보상 클레임을 만드는 트랜잭션이 사고 행을 함께 채운다"는 없어지고, 매일 검증은 클레임이 가리키는 사고가 있고 같은 운송장의 주문인지를 본다(클레임·배치 넘김). 아래 본문은 당시 기록이다.')

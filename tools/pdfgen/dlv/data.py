@@ -1,5 +1,5 @@
 # 배송 도메인 테이블·컬럼 정의 (제안, 확정 전)
-# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-202, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
+# 근거: 배송 결정 (2026-11-26, 대화로 결정. 전제·축 7개, 테이블 T-1~T-7, 컬럼 DC-1~DC-222, DC-64~DC-83은 2026-12-02, DC-84~DC-114는 2026-12-03, DC-115~DC-167은 2026-12-04, DC-168~DC-190은 2026-12-05, DC-191은 2026-12-06)과 `docs/pdf/설계패턴/배송도메인_설계패턴_81.pdf`의 세부 번호.
 # 결정 기록은 dlv/col_review.py. 테이블 이름은 모두 후보다.
 # 2026-12-03 DC-84 재확인 B~DC-96 C: 회수를 출고 테이블에서 떼어 회수 전용 테이블 8개(2차)로 나눴다 (2-1 B 변경). 출고 쪽 물리명은 그대로다 (DC-87 A).
 # 2026-12-04 DC-140~DC-147: 출고 요청·출고 상태 이력에 사건 유형·처리 사유, 반영 직후 행 버전 UK, 겹친 보류의 해제 연결·해제 사유·남은 보류 수(출고 요청 `ACTIVE_HOLD_CNT`), 원인 연결 8개, 정정 행, 판정 수량 사본 6개. 회수 상태 이력에 보류·수량 사본을 뺀 나머지.
@@ -690,49 +690,122 @@ table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상�
         '`WAYBILL_STATUS_CD`가 NOT NULL이고 `DELIVERED`가 아니면 `RECEIPT_METHOD_CD`, `DELIVERY_PROOF_REF_VAL` NULL (대응 상태가 NULL이면 통과, DC-138 A)'])
 
 # =========================================================== 7. 배송 사고
+# 배송 사고 보강 (2026-12-12 DC-207~DC-222, 출고·회수 같은 모양 DC-89 B·DC-222 A)
+def _acc_groups(pickup):
+    who = '회수 ' if pickup else ''
+    return [
+ ('사고', [
+  cd('ACCIDENT_TYPE_CD','배송 사고 유형 코드','Delivery Accident Type Code',n=30,
+     desc='택배 표준약관 18조.' + (' 출고 배송 사고와 같은 값 목록.' if pickup else '')),
+  cd('ACCIDENT_STATUS_CD','배송 사고 처리 상태 코드','Delivery Accident Status Code',n=30,
+     desc='진행 단계만 담는다: 접수 → 택배사 통지 → 택배사 접수 확인 → 배상 청구 → 배상 결정 → 종결. '
+          '택배사가 얼마를 인정했는지는 배상 결정 코드, 왜 닫았는지는 종결 사유에 둔다 (DC-210 A). 전이표는 정책명세 부록 [제안]. '
+          '상태를 바꾸는 트랜잭션이 범용 상태 이력 `SYS_STATUS_HIST`에 1행을 쓴다 (대상 유형은 시스템 넘김, DC-212 A).'),
+  ('STATUS_CHANGED_AT','배송 사고 상태 변경 일시','Delivery Accident Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
+   '등록할 때와 상태가 바뀔 때만 고친다. 같은 상태로 며칠째인지 본다 (DC-211 A).'),
+  cd('DETECTED_BY_CD','사고 발견 경로 코드','Accident Detected By Code'),
+  ('DETECTED_AT','사고 발견 일시','Accident Detected At',TS,'N','','',''),
+  ('ACCIDENT_DESC','사고 내용','Accident Description','VARCHAR(334)','Y','','','개인정보를 적지 않는다.'),
+ ]),
+ ('택배사 접수와 담당', [
+  ('COURIER_CASE_NO','택배사 사고 접수 번호','Courier Accident Case Number','VARCHAR(50)','Y','','',
+   '택배사가 준 사고 번호. 배상 회신·청구서 상계 줄에서 이 사고를 찾는 열쇠라 일반 IX를 둔다. 형식·재사용을 몰라 UK는 걸지 않는다 [확인 필요: 택배사 계약]. '
+   '접수 확인 일시와 함께 NULL이거나 함께 NOT NULL (CK, DC-207 A).'),
+  ('COURIER_CASE_ACCEPTED_AT','택배사 사고 접수 확인 일시','Courier Accident Case Accepted At',TS,'Y','','',
+   '택배사가 사고를 받았다고 확인한 시각. 우리가 통지한 시각 `COURIER_NOTIFIED_AT`과 다르다. 상태가 택배사 접수 확인 이후면 NOT NULL (CK, DC-207 A).'),
+  ('RESPONSIBLE_ADMIN_ID','배송 사고 담당 관리자 식별 번호','Delivery Accident Responsible Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+   'NULL이면 미배정. 넘길 때 덮어쓰고, 누가 언제 바꿨는지는 시스템 데이터 변경 로그 대상으로 남긴다 (시스템 넘김, DC-209 A).'),
+  ('NEXT_FOLLOWUP_AT','사고 다음 확인 예정 일시','Delivery Accident Next Follow-up At',TS,'Y','','',
+   '택배사 회신·서류·배상을 기다릴 때 담당자가 정해 덮어쓴다. 종결이면 NULL (CK). 기한 감시 작업이 지난 일정을 알린다 (DC-208 A, DC-221 A).'),
+ ]),
+ ('택배사 기한', [
+  ('COURIER_NOTICE_DEADLINE_DT','택배사 통지 기한 일자','Courier Notice Deadline Date','DATE','Y','','',
+   '수령일 + 14일. 일부 멸실·훼손이면 NOT NULL (CK, 택배 표준약관 25조 1항).' + ('' if pickup else ' 지나면 택배사 책임이 소멸한다.')),
+  ('COURIER_NOTIFIED_AT','택배사 통지 일시','Courier Notified At',TS,'Y','','',''),
+  ('DEADLINE_BASE_DT','택배사 기한 기산 일자','Courier Deadline Base Date','DATE','Y','','',
+   '책임 소멸일을 계산한 날짜. 받지 못한 연착은 비우고 화면에 "기한 미산정"으로 보인다. 박스가 도착하면 그 배송 완료 트랜잭션이 채우고, '
+   '끝내 오지 않으면 유형을 전부 멸실로 바꾸고 인도 예정일로 채운다 (DC-213 A, 택배 표준약관 25조 2항).'),
+  cd('DEADLINE_BASE_TYPE_CD','택배사 기한 기산 구분 코드','Courier Deadline Base Type Code','Y',
+     desc='실제 수령일 / 인도 예정일. 유형이 전부 멸실이면 인도 예정일, 다른 유형이면 실제 수령일 (CK, DC-213 A).'),
+  ('LIABILITY_EXPIRY_DT','택배사 책임 소멸 일자','Courier Liability Expiry Date','DATE','Y','','',
+   '기산 일자 + 1년 (CK, 택배 표준약관 25조 2항).' + ('' if pickup else ' 사고증명서 발행 기한(19조)과 같다.')
+   + ' 기산 일자·기산 구분과 함께 NULL이거나 함께 NOT NULL (CK, DC-213 A로 NULL 허용).'),
+ ]),
+ ('배상 청구', [
+  amt('COMPENSATION_CLAIM_AMT','배상 청구액','Compensation Claim Amount',
+      '택배 표준약관 22조.' + ('' if pickup else ' 신고 가액이 있으면 그 금액이 한도다.') + ' 청구 전에 적어 둘 수 있다.', null='Y', d=''),
+  ('COMPENSATION_CLAIMED_AT','배상 청구 일시','Compensation Claimed At',TS,'Y','','',
+   '택배사에 실제로 청구한 시각. 상태가 배상 청구·배상 결정이면 NOT NULL, 청구 일시가 있으면 청구액도 NOT NULL (CK, DC-215 A). 청구 전에 종결하면 NULL로 남는다.'),
+  ('PROOF_SUBMITTED_AT','손해 입증 서류 제출 일시','Loss Proof Submitted At',TS,'Y','','','처음 낸 시각. 보완 제출로 바꾸지 않는다 (DC-214 B).'),
+  ('COMPENSATION_DUE_DT','우선 배상 기한 일자','Priority Compensation Due Date','DATE','Y','','',
+   '서류 제출일 + 30일 (택배 표준약관 22조 5항). 제출 일시가 있으면 NOT NULL (CK). 보완 요청으로 다시 세지 않는다 [확인 필요: 법무] (DC-214 B).'),
+  ('SUPPLEMENT_REQUESTED_AT','택배사 서류 보완 요청 일시','Courier Supplement Requested At',TS,'Y','','',
+   '보완이 여러 번이면 마지막 요청으로 덮어쓰고 지난 값은 데이터 변경 로그로 본다 (DC-214 B).'),
+  ('SUPPLEMENT_DUE_DT','택배사 서류 보완 기한 일자','Courier Supplement Due Date','DATE','Y','','',
+   '택배사가 정했을 때만. 있으면 보완 요청 일시 NOT NULL (CK, DC-214 B).'),
+  ('SUPPLEMENT_SUBMITTED_AT','택배사 서류 보완 제출 일시','Courier Supplement Submitted At',TS,'Y','','',
+   '보완 요청 일시 이후 (CK, NULL이면 통과). 요청 일시가 있고 이 칸이 비면 "보완 미제출" (DC-214 B).'),
+ ]),
+ ('배상 결정과 수령', [
+  ('COMPENSATION_DECIDED_AT','택배사 배상 결정 일시','Courier Compensation Decided At',TS,'Y','','',
+   '결정 코드·승인 배상액과 함께 NULL이거나 함께 NOT NULL. 상태가 배상 결정이면 NOT NULL (CK, DC-216 A). '
+   '이의 제기로 다시 결정되면 세 칸을 덮어쓰고 지난 값은 데이터 변경 로그로 본다 (시스템 넘김).'),
+  cd('COMPENSATION_DECISION_CD','택배사 배상 결정 코드','Courier Compensation Decision Code','Y',
+     desc='전액 승인 / 일부 승인 / 전액 거절. 택배사가 알린 사실이라 금액에서 계산하지 않고 저장한다 (DC-216 A).'),
+  amt('COMPENSATION_APPROVED_AMT','택배사 승인 배상액','Courier Approved Compensation Amount',
+      '전액 승인이면 청구액과 같고, 일부 승인이면 0보다 크고 청구액보다 작고, 전액 거절이면 0 (CK, DC-216 A). 결정 전에는 NULL.', null='Y', d=''),
+  ('COMPENSATION_REJECT_REASON_DESC','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','결정 코드가 전액 거절이면 NOT NULL (CK, DC-216 A로 상태 조건을 옮김).'),
+  cd('EXPECTED_COMPENSATION_METHOD_CD','택배사 배상 예정 방식 코드','Expected Courier Compensation Method Code','Y',
+     desc='계좌 입금 / 운임 상계 / 혼합. 택배사 회신 때 채운다. 정산이 입금과 청구서 상계 중 무엇을 기다릴지 안다 (DC-217 A).'),
+  amt('COMPENSATION_RECEIVED_AMT','배상 받은 금액 (정산 확인 누계)','Compensation Received Amount (Settlement Confirmed Total)',
+      '정산이 대사로 확인한 실수령 누계(입금 + 운임 상계). 정산 대사 트랜잭션이 이 행을 잠근 뒤 더하고, 건별 내역은 정산(청구서 행·계좌 거래·조정 원장)에만 둔다 '
+      '(DC-217 A, 정산 WC-33 A, 정산 넘김). 승인 배상액 이하이고, 승인 배상액이 NULL이면 NULL (CK). 미수령 = 승인 배상액 − 이 값.', null='Y', d=''),
+  ('COMPENSATION_RECEIVED_AT','배상 받은 금액 갱신 일시','Compensation Received Updated At',TS,'Y','','','정산이 마지막으로 더한 시각. 받은 금액과 함께 채운다 (CK).'),
+ ]),
+ ('종결', [
+  ('ACCIDENT_CLOSED_AT','배송 사고 종결 일시','Delivery Accident Closed At',TS,'Y','','',
+   '종결 사유와 함께 상태가 종결이면 NOT NULL, 아니면 NULL (CK, DC-218 A). 종결하면 다음 확인 예정 일시를 비운다.'),
+  cd('ACCIDENT_CLOSE_REASON_CD','배송 사고 종결 사유 코드','Delivery Accident Close Reason Code','Y',n=30,
+     desc='배상 대사 완료(받은 금액 = 승인 배상액), 거절 수용(결정 코드 전액 거절), 청구 철회, 손해 없음, 책임 기간 경과, 중복 접수 (CK, DC-218 A).'),
+ ]),
+ ('고객 쪽 연결', [
+  fk('SOURCE_INQUIRY_ID','근거 고객 문의 식별 번호','Source Customer Inquiry Identifier','CLM_INQUIRY','Y','',
+     '고객 신고로 등록한 사고면 그 1:1 문의. 고객이 올린 사진은 문의 첨부 `CLM_INQUIRY_ATTACHMENT`를 증빙으로 쓴다 (고객센터 CL-71 A). '
+     '택배사 통지·회수 검수로 발견하면 NULL. 문의를 파기하면 NULL로 바꾼다 (주문 OC-354 A와 같음). 부모가 2차라 FK 제약도 2차 (DC-220 A). '
+     '고객 보상 클레임은 이 행을 가리키는 클레임의 보상 원인 ' + who + '운송장 사고 ID로 찾는다 (사고 1 : 클레임 N, 클레임 CL-31 A, DC-219 A로 사고 쪽 `CLAIM_ID`를 지움).'),
+ ]),
+ ('동시 갱신', [rowver()]),
+    ]
+
+_ACC_CHECK = [
+ '유형이 일부 멸실·훼손이면 `COURIER_NOTICE_DEADLINE_DT` NOT NULL. 다른 유형이면 제약 없음 (NULL이면 통과)',
+ '`COURIER_CASE_NO`와 `COURIER_CASE_ACCEPTED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. 상태가 `COURIER_ACCEPTED`·`COMPENSATION_CLAIMED`·`COMPENSATION_DECIDED`이면 둘 다 NOT NULL (DC-207 A)',
+ '상태가 `CLOSED`이면 `NEXT_FOLLOWUP_AT` IS NULL (DC-208 A)',
+ '`DEADLINE_BASE_DT`, `DEADLINE_BASE_TYPE_CD`, `LIABILITY_EXPIRY_DT`는 셋 다 NULL이거나 셋 다 NOT NULL. NOT NULL이면 `LIABILITY_EXPIRY_DT = DEADLINE_BASE_DT + INTERVAL 1 YEAR` (DC-213 A)',
+ '`DEADLINE_BASE_TYPE_CD`가 NOT NULL이면 유형 `TOTAL_LOSS` ⇔ `EXPECTED_DELIVERY`, 다른 유형 ⇔ `ACTUAL_RECEIPT` (NULL이면 통과, DC-213 A)',
+ '`PROOF_SUBMITTED_AT`이 NOT NULL이면 `COMPENSATION_DUE_DT` NOT NULL',
+ '`SUPPLEMENT_DUE_DT` 또는 `SUPPLEMENT_SUBMITTED_AT`이 NOT NULL이면 `SUPPLEMENT_REQUESTED_AT` NOT NULL. `SUPPLEMENT_SUBMITTED_AT >= SUPPLEMENT_REQUESTED_AT` (둘 중 하나가 NULL이면 통과, DC-214 B)',
+ '`COMPENSATION_CLAIMED_AT`이 NOT NULL이면 `COMPENSATION_CLAIM_AMT` NOT NULL. 상태가 `COMPENSATION_CLAIMED`·`COMPENSATION_DECIDED`이면 `COMPENSATION_CLAIMED_AT` NOT NULL (DC-215 A)',
+ '`COMPENSATION_DECIDED_AT`, `COMPENSATION_DECISION_CD`, `COMPENSATION_APPROVED_AMT`는 셋 다 NULL이거나 셋 다 NOT NULL. 상태가 `COMPENSATION_DECIDED`이면 셋 다 NOT NULL (DC-216 A)',
+ '결정 코드 `APPROVED_FULL`이면 승인액 = 청구액, `APPROVED_PARTIAL`이면 0 < 승인액 < 청구액, `REJECTED`이면 승인액 = 0이고 `COMPENSATION_REJECT_REASON_DESC` NOT NULL (결정 코드가 NULL이면 통과, 청구액이 NULL인데 결정 코드가 전액·일부 승인이면 막힘, DC-216 A)',
+ '`COMPENSATION_RECEIVED_AMT`와 `COMPENSATION_RECEIVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. `COMPENSATION_RECEIVED_AMT`가 NOT NULL이면 `COMPENSATION_APPROVED_AMT` IS NOT NULL AND `COMPENSATION_RECEIVED_AMT <= COMPENSATION_APPROVED_AMT` (DC-217 A)',
+ '상태가 `CLOSED`이면 `ACCIDENT_CLOSED_AT`과 `ACCIDENT_CLOSE_REASON_CD` NOT NULL, 아니면 둘 다 NULL. 종결 사유 `SETTLEMENT_CONFIRMED`이면 받은 금액 = 승인 배상액(둘 다 NOT NULL), `REJECTION_ACCEPTED`이면 결정 코드 `REJECTED` (DC-218 A)',
+]
+_ACC_IX = '(`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시), `COURIER_CASE_NO` (택배사 번호로 찾기, DC-207 A), `NEXT_FOLLOWUP_AT` (오늘 볼 사고, DC-208 A), `RESPONSIBLE_ADMIN_ID` (FK, DC-209 A), `SOURCE_INQUIRY_ID` (FK, 부모 2차, DC-220 A)'
+
 table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사 배상 청구)', en='Delivery Accident per Waybill',
- desc='출고 박스 1개에 생긴 사고 1건 (운송장 1 : 사고 N). 택배사와의 배상 청구 과정을 담는다. 고객 보상과 상품 단위 처리는 클레임이 맡는다 (T-3 A, DC-15 A, 세부 1-29). 배상 상계는 정산. 회수 박스 사고는 회수 배송 사고 `DLV_PICKUP_WAYBILL_ACCIDENT` (DC-89 B).',
- basis='T-3 A, DC-15 A, DC-63 A, DC-89 B, DC-105 A, 택배 표준약관 18·19·22·25조',
+ desc='출고 박스 1개에 생긴 사고 1건 (운송장 1 : 사고 N). 택배사와의 배상 청구 과정(통지, 접수 확인, 청구, 결정, 수령, 종결)을 담는다. 고객 보상과 상품 단위 처리는 클레임이 맡는다 (T-3 A, DC-15 A, 세부 1-29). 배상 상계는 정산. 회수 박스 사고는 회수 배송 사고 `DLV_PICKUP_WAYBILL_ACCIDENT` (DC-89 B). 2026-12-12 DC-207~DC-222로 보강.',
+ basis='T-3 A, DC-15 A, DC-63 A, DC-89 B, DC-105 A, DC-207~DC-222, 택배 표준약관 18·19·22·25조',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete=CORE_DEL, part=CORE_PART, keep='행: 부모 운송장과 함께 지운다. 재발송 요청이 가리키면 그 요청을 먼저 지운다',
+ delete=CORE_DEL, part=CORE_PART, keep='행: 부모 운송장과 함께 지운다. 재발송 요청이 가리키면 그 요청을 먼저 지운다. 범용 상태 이력의 이 사고 행도 함께 지운다 (DC-212 A)',
  cols=[
  ('식별', [
   ('WAYBILL_ACCIDENT_ID','배송 사고 고유 식별 번호','Delivery Accident Unique Identifier',ID,'N','','PK',''),
   fk('WAYBILL_ID','사고 운송장 식별 번호','Accident Waybill Identifier','DLV_WAYBILL'),
  ]),
- ('사고', [
-  cd('ACCIDENT_TYPE_CD','배송 사고 유형 코드','Delivery Accident Type Code',n=30,desc='택배 표준약관 18조.'),
-  cd('ACCIDENT_STATUS_CD','배송 사고 처리 상태 코드','Delivery Accident Status Code',n=30),
-  cd('DETECTED_BY_CD','사고 발견 경로 코드','Accident Detected By Code'),
-  ('DETECTED_AT','사고 발견 일시','Accident Detected At',TS,'N','','',''),
-  ('ACCIDENT_DESC','사고 내용','Accident Description','VARCHAR(334)','Y','','','개인정보를 적지 않는다.'),
- ]),
- ('택배사 통지 기한', [
-  ('COURIER_NOTICE_DEADLINE_DT','택배사 통지 기한 일자','Courier Notice Deadline Date','DATE','Y','','',
-   '수령일 + 14일. 일부 멸실·훼손이면 NOT NULL (CK, 택배 표준약관 25조 1항). 지나면 택배사 책임이 소멸한다.'),
-  ('COURIER_NOTIFIED_AT','택배사 통지 일시','Courier Notified At',TS,'Y','','',''),
-  ('LIABILITY_EXPIRY_DT','택배사 책임 소멸 일자','Courier Liability Expiry Date','DATE','N','','',
-   '수령일(전부 멸실이면 인도 예정일) + 1년 (택배 표준약관 25조 2항). 사고증명서 발행 기한(19조)과 같다.'),
- ]),
- ('배상', [
-  amt('COMPENSATION_CLAIM_AMT','배상 청구액','Compensation Claim Amount','택배 표준약관 22조. 신고 가액이 있으면 그 금액이 한도다.', null='Y', d=''),
-  ('PROOF_SUBMITTED_AT','손해 입증 서류 제출 일시','Loss Proof Submitted At',TS,'Y','','',''),
-  ('COMPENSATION_DUE_DT','우선 배상 기한 일자','Priority Compensation Due Date','DATE','Y','','',
-   '서류 제출일 + 30일 (택배 표준약관 22조 5항). 제출 일시가 있으면 NOT NULL (CK).'),
-  amt('COMPENSATION_RECEIVED_AMT','배상 받은 금액','Compensation Received Amount','', null='Y', d=''),
-  ('COMPENSATION_RECEIVED_AT','배상 받은 일시','Compensation Received At',TS,'Y','','','받은 금액과 함께 채운다 (CK).'),
-  ('COMPENSATION_REJECT_REASON_DESC','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','상태가 배상 거절이면 NOT NULL (CK).'),
- ]),
- ('고객 쪽 연결', [
-  ref('CLAIM_ID','고객 보상 클레임 식별 번호','Customer Compensation Claim Identifier',
-      desc='고객 보상은 클레임이 맡는다 (세부 1-29). 재발송은 출고 요청의 `SOURCE_WAYBILL_ACCIDENT_ID`가, 일부 분실·훼손으로 확정한 상품 줄은 운송장 상품의 `WAYBILL_ACCIDENT_ID`가 이 행을 가리킨다 (DC-105 A). 보상 클레임(`CLM_CLAIM`, 이름 후보)을 만드는 트랜잭션이 함께 채우고, 클레임의 보상 원인 출고 운송장 사고 ID와 짝이 맞는지는 클레임 매일 검증 `CLM_DAILY_CHECK`가 본다 (클레임 CL-31 A·CL-39 A, DC-195 A).'),
- ]),
- ],
- idx=['IX `WAYBILL_ID` (FK), `CLAIM_ID` (값 참조), (`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시)'],
- check=['유형이 일부 멸실·훼손이면 `COURIER_NOTICE_DEADLINE_DT` NOT NULL. 다른 유형이면 제약 없음 (NULL이면 통과)',
-        '`PROOF_SUBMITTED_AT`이 NOT NULL이면 `COMPENSATION_DUE_DT` NOT NULL',
-        '`COMPENSATION_RECEIVED_AMT`와 `COMPENSATION_RECEIVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. 상태가 배상 완료이면 둘 다 NOT NULL',
-        '상태가 배상 거절이면 `COMPENSATION_REJECT_REASON_DESC` NOT NULL'])
+ ] + _acc_groups(False),
+ idx=['IX `WAYBILL_ID` (FK), ' + _ACC_IX],
+ check=_ACC_CHECK)
 
 # =========================================================== 8. 상태 이력
 table(t='DLV_STATUS_HIST', ko='출고 요청·출고 상태 이력', en='Shipment Request and Shipment Status History',
@@ -1142,41 +1215,18 @@ table(t='DLV_PICKUP_TRACKING_EVENT', ko='회수 추적 이벤트 (회수 운송�
         '`PICKUP_WAYBILL_STATUS_CD`가 NOT NULL이고 `PICKUP_FAILED`이 아니면 `COURIER_FAILURE_REASON_CD`, `PICKUP_FAIL_REASON_CD`, `PICKUP_ATTEMPT_NO`, `REVISIT_SCHEDULED_DT` 모두 NULL (대응 상태가 NULL이면 통과, DC-139 A)'])
 
 table(t='DLV_PICKUP_WAYBILL_ACCIDENT', ko='회수 배송 사고 (회수 운송장의 택배사 배상 청구)', en='Delivery Accident per Pickup Waybill',
- desc='회수 박스 1개에 생긴 사고 1건 (회수 운송장 1 : 사고 N). 출고 배송 사고와 같은 모양으로 따로 둔다 (DC-89 B). 고객 환급·보상은 클레임이 맡는다. 회수 사고는 재발송이 없어 출고 요청이 이 행을 가리키지 않는다.',
- basis='T-3 A, DC-15 A, DC-89 B, 택배 표준약관 18·19·22·25조',
+ desc='회수 박스 1개에 생긴 사고 1건 (회수 운송장 1 : 사고 N). 출고 배송 사고와 같은 모양으로 따로 둔다 (DC-89 B, 2026-12-12 DC-222 A로 같은 보강). 고객 환급·보상은 클레임이 맡는다. 회수 사고는 재발송이 없어 출고 요청이 이 행을 가리키지 않는다.',
+ basis='T-3 A, DC-15 A, DC-89 B, DC-207~DC-222, 택배 표준약관 18·19·22·25조',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete=CORE_DEL, part=CORE_PART, keep='행: 부모 회수 운송장과 함께 지운다',
+ delete=CORE_DEL, part=CORE_PART, keep='행: 부모 회수 운송장과 함께 지운다. 범용 상태 이력의 이 사고 행도 함께 지운다 (DC-212 A)',
  cols=[
  ('식별', [
   ('PICKUP_WAYBILL_ACCIDENT_ID','회수 배송 사고 고유 식별 번호','Pickup Delivery Accident Unique Identifier',ID,'N','','PK',''),
   fk('PICKUP_WAYBILL_ID','사고 회수 운송장 식별 번호','Accident Pickup Waybill Identifier','DLV_PICKUP_WAYBILL'),
  ]),
- ('사고', [
-  cd('ACCIDENT_TYPE_CD','배송 사고 유형 코드','Delivery Accident Type Code',n=30,desc='택배 표준약관 18조. 출고 배송 사고와 같은 값 목록.'),
-  cd('ACCIDENT_STATUS_CD','배송 사고 처리 상태 코드','Delivery Accident Status Code',n=30),
-  cd('DETECTED_BY_CD','사고 발견 경로 코드','Accident Detected By Code'),
-  ('DETECTED_AT','사고 발견 일시','Accident Detected At',TS,'N','','',''),
-  ('ACCIDENT_DESC','사고 내용','Accident Description','VARCHAR(334)','Y','','','개인정보를 적지 않는다.'),
- ]),
- ('택배사 통지 기한', [
-  ('COURIER_NOTICE_DEADLINE_DT','택배사 통지 기한 일자','Courier Notice Deadline Date','DATE','Y','','','수령일 + 14일. 일부 멸실·훼손이면 NOT NULL (CK, 택배 표준약관 25조 1항).'),
-  ('COURIER_NOTIFIED_AT','택배사 통지 일시','Courier Notified At',TS,'Y','','',''),
-  ('LIABILITY_EXPIRY_DT','택배사 책임 소멸 일자','Courier Liability Expiry Date','DATE','N','','','수령일(전부 멸실이면 인도 예정일) + 1년 (택배 표준약관 25조 2항).'),
- ]),
- ('배상', [
-  amt('COMPENSATION_CLAIM_AMT','배상 청구액','Compensation Claim Amount','택배 표준약관 22조.', null='Y', d=''),
-  ('PROOF_SUBMITTED_AT','손해 입증 서류 제출 일시','Loss Proof Submitted At',TS,'Y','','',''),
-  ('COMPENSATION_DUE_DT','우선 배상 기한 일자','Priority Compensation Due Date','DATE','Y','','','서류 제출일 + 30일 (택배 표준약관 22조 5항). 제출 일시가 있으면 NOT NULL (CK).'),
-  amt('COMPENSATION_RECEIVED_AMT','배상 받은 금액','Compensation Received Amount','', null='Y', d=''),
-  ('COMPENSATION_RECEIVED_AT','배상 받은 일시','Compensation Received At',TS,'Y','','','받은 금액과 함께 채운다 (CK).'),
-  ('COMPENSATION_REJECT_REASON_DESC','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','상태가 배상 거절이면 NOT NULL (CK).'),
- ]),
- ('고객 쪽 연결', [
-  ref('CLAIM_ID','고객 처리 클레임 식별 번호','Customer Handling Claim Identifier',desc='회수 중 분실·훼손된 반품의 환급·보상은 클레임이 맡는다. 보상 클레임을 만드는 트랜잭션이 함께 채우고, 클레임의 보상 원인 회수 운송장 사고 ID와 짝이 맞는지는 `CLM_DAILY_CHECK`가 본다 (클레임 CL-31 A·CL-39 A, DC-195 A).'),
- ]),
- ],
- idx=['IX `PICKUP_WAYBILL_ID` (FK), `CLAIM_ID` (값 참조), (`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시)'],
- check=['출고 배송 사고와 같은 4개: 일부 멸실·훼손이면 통지 기한 NOT NULL, 서류 제출 일시가 있으면 우선 배상 기한 NOT NULL, 받은 금액·일시는 함께, 배상 거절이면 거절 사유 NOT NULL'])
+ ] + _acc_groups(True),
+ idx=['IX `PICKUP_WAYBILL_ID` (FK), ' + _ACC_IX],
+ check=_ACC_CHECK)
 
 table(t='DLV_PICKUP_STATUS_HIST', ko='회수 요청·회수 접수 상태 이력', en='Pickup Request and Pickup Status History',
  desc=('회수 요청과 회수 접수의 상태 전이와 정정마다 1행. 출고 쪽 상태 이력(1차)을 고치지 않고 회수 쪽을 따로 둔다 (DC-90 A). 회수 운송장 상태는 회수 추적 이벤트가 이력이다. '
@@ -1532,9 +1582,15 @@ CODES = {
  'EVENT_SOURCE_CD': vals(('COURIER','택배사','Courier','웹훅·주기 조회 (DC-20 B)'),('ADMIN_CORRECTION','관리자 정정','Admin Correction','정정 대상·사유 필수 (세부 4-9)'),('SYSTEM','시스템','System','송장 발번·취소 등')),
  'ACCIDENT_TYPE_CD': vals(('TOTAL_LOSS','전부 멸실','Total Loss',''),('PARTIAL_LOSS','일부 멸실','Partial Loss','14일 통지 기한'),('DAMAGE','훼손','Damage','14일 통지 기한'),
    ('DELAY','연착','Delay',''),('MISDELIVERY','오배송','Misdelivery','택배사가 다른 곳에 배달. 창고가 다른 상품을 넣은 오출고는 사고가 아니라 클레임 교환(판매자 귀책) (DC-38 A)')),
- 'ACCIDENT_STATUS_CD': vals(('RECEIVED','접수','Received',''),('COURIER_NOTIFIED','택배사 통지','Courier Notified',''),('COMPENSATION_CLAIMED','배상 청구','Compensation Claimed',''),
-   ('COMPENSATED','배상 완료','Compensated',''),('COMPENSATION_REJECTED','배상 거절','Compensation Rejected','거절 사유 필수'),('CLOSED','종결','Closed','배상 없이 끝냄')),
+ 'ACCIDENT_STATUS_CD': vals(('RECEIVED','접수','Received',''),('COURIER_NOTIFIED','택배사 통지','Courier Notified',''),('COURIER_ACCEPTED','택배사 접수 확인','Courier Accepted','접수 번호·확인 일시 필수 (DC-207 A, DC-210 A)'),
+   ('COMPENSATION_CLAIMED','배상 청구','Compensation Claimed','청구 일시 필수'),('COMPENSATION_DECIDED','배상 결정','Compensation Decided','결정 3칸 필수. 받은 금액이 승인액보다 적으면 미수령 (DC-210 A)'),
+   ('CLOSED','종결','Closed','종결 일시·사유 필수 (DC-218 A). 배상 완료 `COMPENSATED`·배상 거절 `COMPENSATION_REJECTED`는 DC-210 A로 빼고 결정 코드로 옮김')),
  'DETECTED_BY_CD': vals(('COURIER_NOTICE','택배사 통지','Courier Notice',''),('CUSTOMER_REPORT','고객 신고','Customer Report',''),('RETURN_INSPECTION','회수 검수','Return Inspection','')),
+ 'DEADLINE_BASE_TYPE_CD': vals(('ACTUAL_RECEIPT','실제 수령일','Actual Receipt Date','전부 멸실이 아닌 유형'),('EXPECTED_DELIVERY','인도 예정일','Expected Delivery Date','전부 멸실 (택배 표준약관 25조 2항)')),
+ 'COMPENSATION_DECISION_CD': vals(('APPROVED_FULL','전액 승인','Approved in Full','승인액 = 청구액'),('APPROVED_PARTIAL','일부 승인','Approved in Part','0 < 승인액 < 청구액'),('REJECTED','전액 거절','Rejected','승인액 0, 거절 사유 필수')),
+ 'EXPECTED_COMPENSATION_METHOD_CD': vals(('BANK_TRANSFER','계좌 입금','Bank Transfer',''),('FREIGHT_OFFSET','운임 상계','Freight Offset','청구서 상계 줄 (정산 WC-33 A)'),('MIXED','입금·상계 혼합','Mixed','')),
+ 'ACCIDENT_CLOSE_REASON_CD': vals(('SETTLEMENT_CONFIRMED','배상 대사 완료','Settlement Confirmed','받은 금액 = 승인 배상액'),('REJECTION_ACCEPTED','거절 수용','Rejection Accepted','결정 코드 전액 거절'),
+   ('CLAIM_WITHDRAWN','청구 철회','Claim Withdrawn','물건을 찾음 등'),('NO_LOSS','손해 없음','No Loss','연착 박스 도착 등'),('LIABILITY_EXPIRED','책임 기간 경과','Liability Expired','택배 표준약관 25조'),('DUPLICATE_CASE','중복 접수','Duplicate Case','같은 사고를 두 번 등록')),
  'COURIER_API_TYPE_CD': vals(('ISSUE_TRACKING_NO','송장 발번','Issue Tracking Number','T-6 A'),('BOOK_PICKUP','집화 접수','Book Pickup',''),('BOOK_RETURN_PICKUP','회수 접수','Book Return Pickup','회수 요청·회수 운송장 ID를 채움 (DC-95 A)'),
    ('STOP_SHIPMENT','운송 중지','Stop Shipment','출고 뒤 취소'),('CANCEL_TRACKING_NO','송장 취소','Cancel Tracking Number','DC-8 A'),('TRACKING_INQUIRY','추적 조회','Tracking Inquiry','누락 보완 주기 조회'),
    ('TRACKING_WEBHOOK','추적 수신 (웹훅)','Tracking Webhook','DC-20 B')),
@@ -1598,6 +1654,7 @@ POLICY = [
  ('출고 기한 임박 시간, 추적 멈춤 시간', '예외 수동 처리 사유를 켜는 기준 · 키 `DELIVERY_POLICY.SHIP_DUE_APPROACHING_HOURS`·`DELIVERY_POLICY.TRACKING_STALLED_HOURS`, 출발 대기·취소 확인 정체는 `DELIVERY_POLICY.DISPATCH_STALLED_HOURS`·`DELIVERY_POLICY.CANCEL_STALLED_HOURS` (DC-199 A)', 'DC-25 A, 세부 4-10'),
  ('연동 로그 보관 개월', '12개월 (결제와 같음) · 키 `DELIVERY_POLICY.COURIER_LOG_RETENTION` (DC-199 A)', 'DC-19 A'),
  ('송장번호 이름 잠금 대기 시간', '`GET_LOCK` 대기 초. 이 안에 잠금을 얻지 못하면 송장 등록을 실패로 돌려 재시도 또는 연동 예외 · 키 `DELIVERY_POLICY.WAYBILL_LOCK_WAIT_SECONDS` (DC-199 A)', 'DC-158 A'),
+ ('배송 사고 기한 감시 일수', '감시 작업 `DLV_ACCIDENT_DEADLINE_MONITOR`(2차)가 알리는 기준: 통지 기한 D-3, 보완 기한 D-2, 책임 소멸일 D-30 (제안값, 값은 [미정]) · 키 `DELIVERY_POLICY.ACCIDENT_NOTICE_ALERT_DAYS`·`ACCIDENT_SUPPLEMENT_ALERT_DAYS`·`ACCIDENT_LIABILITY_ALERT_DAYS` (공통코드 넘김)', 'DC-221 A'),
 ]
 
 CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST', '상태')}
@@ -1631,6 +1688,7 @@ CONFIRM = [
  ('다른 도메인 FK', '비판매 품목 마스터는 2026-12-12 DC-204 A로 FK → `SCM_FREEBIE_ITEM`(창고, 2차)로 닫음. 창고는 1차 `SCM_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
  ('회수 테이블의 2차 컬럼 상세', '회수 테이블 8개(2차)는 출고 쪽과 같은 모양으로 옮겨 만든 제안이다 (DC-85 A). 회수 운송장의 포장 확인·신고 가액, 회수 운송장 상품의 미수령 확정은 두지 않았다(검수는 클레임·재고). 2차 확정 검토 때 컬럼을 정한다.', '`DLV_PICKUP_*`'),
  ('택배 집화 가능 여부', '시스템 영업일 달력 `SYS_BUSINESS_CALENDAR.CARRIER_PICKUP_YN`이 N인 날을 건너뛴다 (DC-26 A, 시스템 SY-21 A, DC-198 A).', '도착 예정일 계산'),
+ ('택배사 사고 처리 계약', '택배사 사고 접수 번호 형식과 재사용 여부(UK를 걸지), 서류 보완 뒤 우선 배상 기한을 다시 세는지(22조 5항), 배상 지급 방식(입금·운임 상계) (DC-207 A, DC-214 B, DC-217 A).', '`DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT` · 택배사 계약·법무'),
 ]
 
 # 차수 (1차 범위 2026-11-28, 1차-9 B 2026-11-30. 정의서 차수 칸은 확정 칸 옆, 회원·상품·주문·결제·재고와 같은 형식). 차수 표시는 확정이 아니다.
