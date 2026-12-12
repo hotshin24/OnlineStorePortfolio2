@@ -1967,6 +1967,14 @@ C += [
   '번호는 회원 공유 그룹 `PAYMENT_METHOD`(1164)의 V6 블록 끝 101097(`cmm/cmm.py`, 기존 번호 그대로). 정책명세 결제 수단 조 항 끝 문장. 같은 반영에서 질문 없이 적립금 원장 조에 연결된 비회원 주문 구매 적립 제외(주문 OC-89 A)와 회수 부족 알림 종류(알림 NT-54 B). '
   '1차 테이블의 값 목록 CK가 바뀌어 구현 계정 넘김: `V6__mbr.sql`·`V10__pay.sql` 값 목록 CHECK(생성기 출력).'),
 ]
+# 2026-12-13 [일부 반영] 넘김 줄 중 1차에 걸린 남은 일의 결제 몫 (PYC-217, 질문 때 PYC-216). 질문 원문은 handoff/orig_2026-12-13-p1rest.md, 경위·질문 목록은 재고 IC-539 경위 (handoff/q1213rest.py, hotshin24 계정)
+from q1213rest import entry as _h1213p1r
+C += [
+ _h1213p1r('PYC-217', '정책명세 감시 조, 공통코드 `PAYMENT_POLICY` 새 키 2개, 배치 작업 `PAY_MONITOR`',
+  '1차 앱 배치 `PAY_MONITOR`(5분마다, 배치 BT-55 A)가 결제 원래 테이블에서 결과 불명 승인·취소, 웹훅 미처리, 환불 재시도 대기 밀림과 기타 실패 비율을 세어 기준을 넘으면 `PAY_MONITOR_ALERT` 1건. PG 응답 시간 기준은 2차. '
+  '정책값 `MONITOR_BACKLOG_MINUTES` 10분·`MONITOR_BACKLOG_COUNT` 5건(1차, 공통코드 정책 값 블록 끝 102428·102429, `common/data.py` `POLICY_LATE`, 기존 번호 그대로). 정책명세 감시 조 새 항(1차). 알림 종류 `PAY_MONITOR_ALERT` 보내는 작업 칸. '
+  '기록 주: 질문에서 정책값 3개라 했으나 기타 실패 비율은 기존 키 `FAILURE_OTHER_RATE_ALERT`(CM-50 A)라 새 키는 2개. 구현 계정 넘김: 작업 시드 1행과 감시 서비스.'),
+]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)

@@ -42,6 +42,7 @@ _B13 = {'NT-52', 'NT-53', 'BT-54', 'CL-102'}; DAY13 |= _B13; LATE_FIRST.update({
 _C13 = {f'AD-{n}' for n in range(36, 46)}; DAY13 |= _C13; LATE_FIRST.update({k: 'AD-36' for k in _C13})  # 2026-12-13 1차 관리자 메뉴와 역할별 권한 (handoff/orig_2026-12-13c.md, 경위·질문 목록은 AD-36 경위)
 DAY13 |= {'CM-40'}; LATE_FIRST['CM-40'] = '시스템 SY-69'  # 2026-12-13 1차 설계에 남은 빈 곳 메우기 (handoff/orig_2026-12-13-p1gap.md, 경위·질문 목록은 시스템 SY-69 경위)
 _P13 = {f'CM-{n}' for n in range(41, 52)}; DAY13 |= _P13; LATE_FIRST.update({k: 'CM-41' for k in _P13})  # 2026-12-13 1차 정책값 [미정] 정하기 (handoff/orig_2026-12-13-policy.md, 경위·질문 목록은 공통코드 CM-41 경위)
+_Q13 = {'BT-55', 'NT-55'}; DAY13 |= _Q13; LATE_FIRST.update({k: '재고 IC-539' for k in _Q13})  # 2026-12-13 [일부 반영] 넘김 줄 중 1차 남은 일 (handoff/orig_2026-12-13-p1rest.md, 경위·질문 목록은 재고 IC-539 경위)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md

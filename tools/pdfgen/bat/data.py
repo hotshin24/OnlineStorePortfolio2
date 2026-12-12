@@ -366,6 +366,7 @@ JOBS = [
  ('SCM_UNIDENTIFIED_GOODS_MONITOR', '미확인 물품 감시 (클레임과 잇지 못하고 반출되지 않은 미확인 입고, 입고 7일·그 뒤 30일마다·365일)', 'SCM', _M, '매일 08:30', 1440, 10, 5, 'Y', 0, None, None, '창고 WC-147 A, WC-197 A, WC-199 A, 알림 NT-52 A·NT-53 A, BT-54 A'),
  # 비주문 출고 정리 1차 작업 1개 (배송 DC-229 A, 2026-12-13): 기존 작업 ID를 지키려고 끝에 둔다(1차 48번째)
  ('DLV_NON_ORDER_PURGE', '비주문 출고 정리 (배송 완료 1년 뒤 개인정보 NULL, 법인세 신고기한 + 5년 뒤 행 삭제)', 'DLV', _D, '매일 04:25', 1440, 30, 10, 'Y', 0, None, None, '배송 DC-229 A, DC-41 A, 재고 IC-291 A'),
+ ('PAY_MONITOR', '결제 감시 (결과 불명·웹훅 미처리·환불 재시도 밀림, 기타 실패 비율)', 'PAY', 'APPLICATION', '5분마다', 5, 3, 3, 'N', 0, None, None, '결제 PYC-217 A, 7-6 B, BT-55 A'),  # 2026-12-13 1차 작업 끝에 더해 시드 번호를 지킴
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A

@@ -182,7 +182,8 @@ _PM = [('CARD', '카드', 'Card'), ('ONE_CLICK', '원클릭', 'One-Click'), ('EA
        ('ACCOUNT_TRANSFER', '계좌이체', 'Account Transfer'), ('MOBILE_PHONE', '휴대폰 결제', 'Mobile Phone')]  # 회원 1164 PAYMENT_METHOD 값 (CM-27 A)
 # 그룹을 처음 만든 뒤 더한 값은 기존 번호를 지키려고 그 그룹 번호 뒤가 아니라 정책 값 블록 끝(102422~)에서 받는다 (CM-36 A, CM-37 A, common/cmm.py).
 POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_DELIVERY_FEE'), ('ORDER_POLICY', 'ORDER_LIST_DEFAULT_PERIOD'),
-               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_SUPPLEMENT_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_LIABILITY_ALERT_DAYS')]  # 끝 3개는 2026-12-12 CM-39 A
+               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_SUPPLEMENT_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_LIABILITY_ALERT_DAYS'),  # 이 3개는 2026-12-12 CM-39 A
+               ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT')]  # 끝 2개는 2026-12-13 결제 PYC-217 A
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -245,6 +246,10 @@ POLICY_GROUPS = [
   _p('RECON_UNRESOLVED_ALERT_DAYS', '미해결 불일치 알림 일수', 'Unresolved Mismatch Alert Days', '', 'DAY', ['PAY_RECONCILIATION_MISMATCH'], '7-3 B'),
   _p('PG_PERF_AGG_RETENTION', 'PG 5분 성능 집계 보관 기간', 'PG 5-Minute Metric Retention', '3', 'YEAR', ['PAY_PG_METRIC_5MIN'], '7-6 B'),
   _p('FAILURE_OTHER_RATE_ALERT', '기타 실패 사유 비율 알림 기준', 'Other Failure Reason Rate Alert', '10', 'PERCENT', ['PAY_PAYMENT'], '7-6 B, PYC-43 A, CM-50 A', '하루 실패·만료 가운데 기타 비율. 그날 실패가 20건 미만이면 판단하지 않는다'),
+  _p('MONITOR_BACKLOG_MINUTES', '결제 감시 밀림 기준 시간', 'Payment Monitor Backlog Minutes', '10', 'MINUTE', ['PAY_PAYMENT'], 'PYC-217 A',
+     '결과 불명 승인·취소, 웹훅 미처리, 환불 재시도 대기 행이 이 시간보다 오래되면 밀림으로 셈. 감시 작업 `PAY_MONITOR`(배치 BT-55 A)'),
+  _p('MONITOR_BACKLOG_COUNT', '결제 감시 밀림 알림 건수', 'Payment Monitor Backlog Count', '5', 'COUNT', ['PAY_PAYMENT'], 'PYC-217 A',
+     '항목마다 밀린 행이 이 수 이상이면 결제 담당 관리자에게 `PAY_MONITOR_ALERT`'),
  ]),
  ('DELIVERY_POLICY', '배송 정책 기준값', 'Delivery Policy Threshold', 'DLV', [
   _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '14:00', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A, CM-46 A', '창고 행에 두지 않음 (WC-4 A). [확인 필요: 택배사 계약 집화 시각]'),

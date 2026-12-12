@@ -232,7 +232,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
   ref('SHIPMENT_ID','재고를 바꾼 배송 출고 식별 번호','Stock-Changing Delivery Shipment Identifier',
       desc='판매 출고·재발송 출고·비주문 출고 (1-5 A). 배송 출고 행을 만드는 트랜잭션에서 넣는다. 출고 원인은 배송 출고 요청의 원인 코드에서 옮겨 사유를 고른다 (7-1 A). 합포장 출고는 출고 요청마다 행을 나눈다 (IC-106 A).'),
   ref('WAYBILL_ID','재고를 바꾼 운송장 식별 번호 (회수 또는 반송된 출고)','Stock-Changing Waybill Identifier (Pickup or Returned Shipment)',
-      desc='반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(`RETURNED`)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 어느 운송장인지는 사유로 정해진다. 결정 원문의 "배송 패키지 ID"는 배송 DC-61 A로 운송장이 됐다.'),
+      desc='반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(`RETURNED`)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 어느 운송장인지는 사유로 정해진다: 반품 입고면 회수 운송장 `DLV_PICKUP_WAYBILL`, 반송 입고면 출고 운송장 `DLV_WAYBILL`. 컬럼은 하나로 두고, 재고 매일 검증이 사유에 맞는 운송장 테이블에 그 ID가 있는지 대조한다 (배송 DC-94 B, IC-539 A). 결정 원문의 "배송 패키지 ID"는 배송 DC-61 A로 운송장이 됐다.'),
   ref('CLAIM_ITEM_ID','재고를 바꾼 클레임 상품 식별 번호','Stock-Changing Claim Item Identifier',
       desc='반품 검수 (7-2 A). 클레임은 검수 결과 테이블을 따로 두지 않고 클레임 상품 행에 검수 수량을 두므로 처리 ID는 클레임 상품 `CLM_CLAIM_ITEM`(이름 후보) ID다. 값 참조, FK 없음 (클레임 CL-29 A·CL-39 A, IC-507 A, 전 이름 `CLAIM_INSPECTION_ID`).'),
   ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',

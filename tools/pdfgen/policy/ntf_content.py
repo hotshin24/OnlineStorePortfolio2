@@ -5,7 +5,7 @@ _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ntf', 'data
 _s = importlib.util.spec_from_file_location('ntf_data_for_policy', _p); _N = importlib.util.module_from_spec(_s); _s.loader.exec_module(_N)
 
 TITLE = '알림 도메인 정책 명세 (발송·템플릿·수신 동의·결과 반영)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 기준 · 알림 컬럼 검토 결정(NT-1~NT-54, NT-29~NT-37은 법률 검토, NT-38~NT-40은 클레임 넘김, NT-41~NT-43은 프로모션 넘김, NT-44~NT-48은 전시·리뷰·고객센터 넘김, NT-49는 2026-12-12 배송 사고 넘김, NT-50은 같은 날 생산·소싱 넘김, NT-51은 2026-12-13 창고 본 설계 넘김, NT-52~NT-53은 같은 날 창고 법률 검토 넘김), '
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 기준 · 알림 컬럼 검토 결정(NT-1~NT-55, NT-29~NT-37은 법률 검토, NT-38~NT-40은 클레임 넘김, NT-41~NT-43은 프로모션 넘김, NT-44~NT-48은 전시·리뷰·고객센터 넘김, NT-49는 2026-12-12 배송 사고 넘김, NT-50은 같은 날 생산·소싱 넘김, NT-51은 2026-12-13 창고 본 설계 넘김, NT-52~NT-53은 같은 날 창고 법률 검토 넘김), '
         '선행 결정 13번(외부 업체, 13-4 A는 NT-3 B로 변경)·9번·11번과 MY-7 A의 명문화 · 테이블 이름은 모두 후보')
 INTRO = ('이 문서는 알림(NTF) 도메인의 1차 범위인 알림 발송과 템플릿, 수신 대상과 동의 판단, 대체 발송·재시도, 업체 결과와 업무 반영, 보관에 대해 사용자가 고른 안을 조문 형식으로 정리한 것이다. '
          '각 항 끝의 [번호]는 근거 결정이다("NT-"는 알림 컬럼 검토 결정, "선행"은 선행 결정). 정책값의 숫자는 공통코드 `NOTIFICATION_POLICY` 그룹에 둔다. '
@@ -159,7 +159,7 @@ HANDOFF = [
  ('배송', '출고, 배송 출발, 배송 완료, 지연 안내 요청을 출고 확정·추적 반영 트랜잭션에서 대기 행으로 넣음 (NT-2 A, 부록 발송 키). 배송 사고 기한 감시 관리자 알림 (배송 DC-221 A) [반영] NT-49 A(2026-12-12)'),
  ('생산·소싱', '관리자 알림 3종 `SCM_DELAY_ALERT`·`SCM_PAYMENT_DUE_ALERT`·`SCM_LEADTIME_ALERT` (생산·소싱 WC-256 A) [반영] NT-50 A(2026-12-12), 생산·소싱 정책명세 넘김(알림) 줄'),
  ('창고', '관리자 알림 3종 `SCM_WAREHOUSE_DELAY_ALERT`·`SCM_PACKAGING_SHORTAGE_ALERT`·`SCM_LOT_SHIPMENT_STOP_ALERT` (창고 WC-192 A) [반영] NT-51 A(2026-12-13), 창고 정책명세 넘김(알림) 줄. 미확인 물품 알림 2종 `SCM_UNIDENTIFIED_GOODS_ALERT`·`SCM_UNIDENTIFIED_LONG_KEEP_ALERT` (창고 WC-147 A·WC-199 A) [반영] NT-52 A·NT-53 A(2026-12-13), 창고 정책명세 넘김(알림) 줄'),
- ('결제', '이상 승인 자동 취소 안내, 환불 계좌 요청, 결제 감시 관리자 알림 요청 (NT-2 A, NT-17 A) [일부 반영] 이상 승인 자동 취소 안내(구현 IM-261 A). 남은 것: 환불 계좌 요청·결제 감시 알림 요청(결제를 다시 열 때) (2026-12-13 점검)'),
+ ('결제', '이상 승인 자동 취소 안내, 환불 계좌 요청, 결제 감시 관리자 알림 요청 (NT-2 A, NT-17 A) [반영] 이상 승인 자동 취소 안내(구현 IM-261 A), 결제 감시 알림은 1차 작업 `PAY_MONITOR`가 보냄(결제 PYC-217 A, 배치 BT-55 A), 환불 계좌 요청은 보내는 흐름이 모두 2차라 2차(NT-55 A) (2026-12-13 점검)'),
  ('클레임 (2차)', '접수·승인·거절·철회·완료·수선 완료 안내 요청은 그 상태로 바꾸는 클레임 트랜잭션에서 대기 행으로 넣음(고객 직접 철회는 넣지 않음) (NT-38 A, NT-39 A, 부록 발송 키). [반영] 클레임 정책명세 넘김(알림) 줄'),
  ('배치', '감시 작업에 광고 수신 처리 결과 통지 기한 감시 항목(정책값 `AD_CONSENT_RESULT_ALERT_DAYS`)을 더함 (NT-36 A) · 알림 작업 4개(`SYS_NOTIFICATION_SEND`, `SYS_NOTIFICATION_RESULT_INQUIRY`, `SYS_NOTIFICATION_APPLY_RETRY`, `SYS_NOTIFICATION_PURGE`)는 배치 작업 목록에 더했다. 배치 감시 알림은 알림 종류 `SYS_BATCH_MONITOR_ALERT` (BT-16 A, NT-28 A). [반영] 기한 감시는 배치 BT-36 A로 작업 `SYS_NOTIFICATION_DEADLINE_MONITOR`(매일 09:10)'),
  ('시스템', '외부 업체 마스터 유형 `NOTIFICATION` 행, 인증번호 문자는 알림 종류 `SYS_VERIFICATION_CODE`로 요청(번호는 변수 JSON에 넣지 않음), 업체 결과 코드 대응 그룹 (NT-7 A, NT-8 A, NT-17 A) · 개인정보 유출 통지의 사고 번호 체계와 홈페이지 게시는 사고 대응 절차에서 정함 (NT-31 A). [반영] 시스템 SY-20 A(업체 유형 `NOTIFICATION`), SY-44 A(사고 번호 `PIB` + 인지 일자 + 순번, 단계별 작업 로그, 게시 화면은 전시 2차). SY-47 A(인증번호 문자는 대기열을 거치지 않고 요청이 바로 호출), SY-48 A(업체 결과 코드 대응은 공통코드 그룹 `SYS_NOTIFICATION_RESULT_` + 업체 코드)'),
