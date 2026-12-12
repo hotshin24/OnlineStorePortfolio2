@@ -86,7 +86,7 @@ class DailyCheckMonitorTest {
     static final String JOB_COLS = "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN,"
             + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
     static final String RUN_COLS = "BATCH_RUN_STATUS_CD, ENDED_AT, ERROR_SUMMARY_CN, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
-    long maxRun, maxSend;
+    long maxRun, maxSend, maxRecon, maxExc;
     List<Map<String, Object>> savedJobs, savedRuns;
 
     @BeforeEach
@@ -94,6 +94,8 @@ class DailyCheckMonitorTest {
         clock.set(NOW);
         maxRun = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
         maxSend = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
+        maxRecon = jdbc.queryForObject("SELECT COALESCE(MAX(RECONCILIATION_RUN_ID), 0) FROM INV_RECONCILIATION_RUN", Long.class);
+        maxExc = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, " + JOB_COLS + " FROM SYS_BATCH_JOB");
         savedRuns = jdbc.queryForList("SELECT BATCH_RUN_ID, " + RUN_COLS + " FROM SYS_BATCH_RUN");
     }
@@ -101,6 +103,8 @@ class DailyCheckMonitorTest {
     @AfterEach
     void restore() {
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? ORDER BY NOTIFICATION_SEND_ID DESC", maxSend);
+        jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ? AND STOCK_EXCEPTION_ID <> 9001", maxExc);   // 재고 대사가 만든 예외 (구현 IM-301 A)
+        jdbc.update("DELETE FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_ID > ?", maxRecon);
         put("SYS_BATCH_JOB", "BATCH_JOB_ID", JOB_COLS, savedJobs);
         put("SYS_BATCH_RUN", "BATCH_RUN_ID", RUN_COLS, savedRuns);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);

@@ -150,6 +150,9 @@ public enum ErrorCode {
     TRANSFER_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST), // 도착 검수 Idempotency-Key 없음·UUID 아님
     TRANSFER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),      // 같은 요청 키에 다른 내용
     TRANSFER_LOSS_APPROVAL_REQUIRED(HttpStatus.CONFLICT),  // 분실이 실사 조정 승인 기준 수량을 넘음 (승인 흐름은 뒤로, IM-287 A 반영 해석)
+    STOCK_EXCEPTION_NOT_FOUND(HttpStatus.NOT_FOUND),        // 재고 예외 없음 (구현 IM-300 A)
+    STOCK_EXCEPTION_STATE_CONFLICT(HttpStatus.CONFLICT),   // 확인 중이 아니거나 그 처리(조정 없음·처리 완료)를 할 수 없는 유형
+    STOCK_EXCEPTION_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 처리 내용 누락·초과
     // 수정 검수·미디어 (IM-190 A~IM-199 A)
     STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음 (IM-191 A, IM-192 A)
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음

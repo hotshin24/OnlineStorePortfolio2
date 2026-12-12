@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 재고 대사 실행·재고 예외 (구현 IM-293 A~IM-300 A). 1차 대사는 ② 예약·할당, ③ 입고 예정 확보, ⑥ 창고 이동 (IM-294 B) -->
+<mapper namespace="com.shop.inventory.mapper.ReconMapper">
+
+    <sql id="runCols">
+        RECONCILIATION_RUN_ID, RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD, RECONCILIATION_DT, RECONCILIATION_SCOPE_CD, RECONCILIATION_RUN_KEY_VAL,
+        RECONCILIATION_RUN_STATUS_CD, RUN_OUTCOME_CD, STARTED_AT, COMPARISON_CUTOFF_AT, ENDED_AT, EXPECTED_COMPARISON_CNT, COMPARED_CNT,
+        SKIPPED_COMPARISON_CNT, DIFFERENCE_CNT, NEW_EXCEPTION_CNT, MAX_ABS_DIFFERENCE_QTY, TOTAL_ABS_DIFFERENCE_QTY, COMPARISON_RULE_VER,
+        EXECUTION_TRIGGER_CD, BATCH_RUN_ID, FAILURE_REASON_CD, FAILURE_CN
+    </sql>
+
+    <select id="findRunByKey" resultType="com.shop.inventory.domain.ReconRunRow">
+        SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL = #{key}
+    </select>
+
+    <select id="findRun" resultType="com.shop.inventory.domain.ReconRunRow">
+        SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_ID = #{id}
+    </select>
+
+    <update id="failStaleRunning">
+        UPDATE INV_RECONCILIATION_RUN
+           SET RECONCILIATION_RUN_STATUS_CD = 'FAILED', ENDED_AT = #{endedAt}, FAILURE_REASON_CD = 'OTHER',
+               FAILURE_CN = '앞 실행이 끝나지 않은 채 멈춰 다음 실행이 실패로 닫음',
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECONCILIATION_RUN_STATUS_CD = 'RUNNING' AND RECONCILIATION_TYPE_CD = #{reconciliationTypeCd}
+           AND RECONCILIATION_TARGET_CD = #{reconciliationTargetCd} AND RECONCILIATION_SCOPE_CD = #{reconciliationScopeCd}
+    </update>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="reconciliationRunId">
+        INSERT INTO INV_RECONCILIATION_RUN (RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD, RECONCILIATION_DT, RECONCILIATION_SCOPE_CD,
+                                            RECONCILIATION_RUN_KEY_VAL, RECONCILIATION_RUN_STATUS_CD, STARTED_AT, COMPARISON_RULE_VER,
+                                            EXECUTION_TRIGGER_CD, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reconciliationTypeCd}, #{reconciliationTargetCd}, #{reconciliationDt}, #{reconciliationScopeCd},
+                #{reconciliationRunKeyVal}, 'RUNNING', #{startedAt}, #{comparisonRuleVer},
+                #{executionTriggerCd}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="completeRun">
+        UPDATE INV_RECONCILIATION_RUN
+           SET RECONCILIATION_RUN_STATUS_CD = 'COMPLETED', COMPARISON_CUTOFF_AT = #{comparisonCutoffAt}, ENDED_AT = #{endedAt},
+               EXPECTED_COMPARISON_CNT = #{expectedComparisonCnt}, COMPARED_CNT = #{comparedCnt}, SKIPPED_COMPARISON_CNT = #{skippedComparisonCnt},
+               DIFFERENCE_CNT = #{differenceCnt}, NEW_EXCEPTION_CNT = #{newExceptionCnt},
+               MAX_ABS_DIFFERENCE_QTY = #{maxAbsDifferenceQty}, TOTAL_ABS_DIFFERENCE_QTY = #{totalAbsDifferenceQty},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECONCILIATION_RUN_ID = #{reconciliationRunId} AND RECONCILIATION_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <update id="failRun">
+        UPDATE INV_RECONCILIATION_RUN
+           SET RECONCILIATION_RUN_STATUS_CD = 'FAILED', ENDED_AT = #{endedAt}, FAILURE_REASON_CD = #{failureReasonCd}, FAILURE_CN = #{failureCn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECONCILIATION_RUN_ID = #{reconciliationRunId} AND RECONCILIATION_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <!-- ② 판매 상품 현재고 × (예약, 할당). 입고 대기·입고 예정 예약 확보는 입고 예정 확보 수량으로 세므로 여기 넣지 않는다 (2-3 C) -->
+    <select id="commitmentDiffs" resultType="com.shop.inventory.domain.ReconDiff">
+        SELECT s.STOCK_ID AS stockId,
+               CASE b.N WHEN 1 THEN 'RESERVED' ELSE 'ALLOCATED' END AS bucketCd,
+               CASE b.N WHEN 1 THEN s.RESERVED_QTY ELSE s.ALLOCATED_QTY END AS bookQty,
+               COALESCE((SELECT SUM(c.REMAINING_COMMITTED_QTY) FROM INV_STOCK_COMMITMENT c
+                          WHERE c.STOCK_ID = s.STOCK_ID
+                            AND c.STOCK_COMMITMENT_STATUS_CD = CASE b.N WHEN 1 THEN 'RESERVED' ELSE 'ALLOCATED' END), 0) AS comparedQty
+          FROM INV_STOCK s CROSS JOIN (SELECT 1 AS N UNION ALL SELECT 2) b
+         ORDER BY s.STOCK_ID, b.N
+    </select>
+
+    <!-- 대상: 창고 이동 입고 예정 중 정리 전 + 기준일 0시 뒤 정리 (IM-296 A) -->
+    <sql id="planScope">
+        p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND (p.QTY_SETTLED_AT IS NULL OR p.QTY_SETTLED_AT &gt;= #{dt})
+    </sql>
+
+    <select id="inboundPlanDiffs" resultType="com.shop.inventory.domain.ReconDiff">
+        SELECT p.INBOUND_PLAN_ID AS inboundPlanId, 'INBOUND_PLAN_COMMITTED' AS bucketCd, p.COMMITTED_QTY AS bookQty,
+               COALESCE((SELECT SUM(c.REMAINING_COMMITTED_QTY) FROM INV_STOCK_COMMITMENT c
+                          WHERE c.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND c.STOCK_COMMITMENT_STATUS_CD IN ('RESERVED_INBOUND', 'WAITING_INBOUND')), 0) AS comparedQty
+          FROM INV_INBOUND_PLAN p
+         WHERE <include refid="planScope"/>
+         ORDER BY p.INBOUND_PLAN_ID
+    </select>
+
+    <select id="transferDiffs" resultType="com.shop.inventory.domain.ReconDiff">
+        SELECT t.INBOUND_PLAN_ID AS inboundPlanId,
+               CASE WHEN t.SETTLED THEN 'TRANSFER_RECEIVED' ELSE 'TRANSFER_SHIPPED' END AS bucketCd,
+               CASE WHEN t.SETTLED THEN t.SHIP_SUM
+                    WHEN t.TRANSFER_SHIPPED_QTY &lt;&gt; t.SHIP_SUM THEN t.TRANSFER_SHIPPED_QTY
+                    WHEN t.SHIP_SUM &gt; t.PLANNED_QTY THEN t.PLANNED_QTY
+                    ELSE t.TRANSFER_SHIPPED_QTY END AS bookQty,
+               CASE WHEN t.SETTLED THEN t.IN_SUM ELSE t.SHIP_SUM END AS comparedQty
+          FROM (SELECT p.INBOUND_PLAN_ID, p.TRANSFER_SHIPPED_QTY, p.PLANNED_QTY, p.QTY_SETTLED_AT IS NOT NULL AS SETTLED,
+                       COALESCE((SELECT -SUM(COALESCE(l.NORMAL_DELTA_QTY, 0) + COALESCE(l.DEFECTIVE_DELTA_QTY, 0)) FROM INV_STOCK_LEDGER l
+                                  WHERE l.TRANSFER_INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND l.STOCK_LEDGER_REASON_CD = 'TRANSFER_OUT'), 0) AS SHIP_SUM,
+                       COALESCE((SELECT SUM(COALESCE(l.NORMAL_DELTA_QTY, 0) + COALESCE(l.DEFECTIVE_DELTA_QTY, 0)) FROM INV_STOCK_LEDGER l
+                                  WHERE l.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND l.STOCK_LEDGER_REASON_CD = 'TRANSFER_IN'), 0) AS IN_SUM
+                  FROM INV_INBOUND_PLAN p
+                 WHERE <include refid="planScope"/>) t
+         ORDER BY t.INBOUND_PLAN_ID
+    </select>
+
+    <sql id="excCols">
+        e.STOCK_EXCEPTION_ID, e.STOCK_EXCEPTION_TYPE_CD, e.STOCK_ID, e.INBOUND_PLAN_ID, COALESCE(s.WAREHOUSE_ID, ps.WAREHOUSE_ID) AS WAREHOUSE_ID,
+        e.STOCK_EXCEPTION_STATUS_CD, e.DETECTED_AT, e.FIRST_RECONCILIATION_RUN_ID, e.LAST_RECONCILIATION_RUN_ID, e.RECONCILIATION_BUCKET_CD,
+        e.RECONCILIATION_DT, e.BOOK_QTY, e.COMPARED_QTY, e.DIFFERENCE_QTY, e.LAST_BOOK_QTY, e.LAST_COMPARED_QTY, e.LAST_DIFFERENCE_QTY,
+        e.HANDLED_ADMIN_ID, e.HANDLED_AT, e.HANDLING_CN, e.ROW_VER,
+        CASE WHEN e.LAST_RECONCILIATION_RUN_ID IS NULL THEN NULL
+             ELSE EXISTS (SELECT 1 FROM INV_RECONCILIATION_RUN lr JOIN INV_RECONCILIATION_RUN nr
+                                 ON nr.RECONCILIATION_TYPE_CD = lr.RECONCILIATION_TYPE_CD AND nr.RECONCILIATION_TARGET_CD = lr.RECONCILIATION_TARGET_CD
+                                AND nr.RECONCILIATION_SCOPE_CD = 'ALL' AND nr.RECONCILIATION_RUN_STATUS_CD = 'COMPLETED'
+                                AND (nr.RECONCILIATION_DT, nr.COMPARISON_CUTOFF_AT) &gt; (lr.RECONCILIATION_DT, lr.COMPARISON_CUTOFF_AT)
+                           WHERE lr.RECONCILIATION_RUN_ID = e.LAST_RECONCILIATION_RUN_ID) END AS OUTDATED
+          FROM INV_STOCK_EXCEPTION e
+          LEFT JOIN INV_STOCK s ON s.STOCK_ID = e.STOCK_ID
+          LEFT JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = e.INBOUND_PLAN_ID
+          LEFT JOIN INV_STOCK ps ON ps.STOCK_ID = p.STOCK_ID
+    </sql>
+
+    <select id="lockChecking" resultType="com.shop.inventory.domain.StockExceptionView">
+        SELECT e.STOCK_EXCEPTION_ID, e.STOCK_EXCEPTION_TYPE_CD, e.LAST_RECONCILIATION_RUN_ID, e.ROW_VER
+          FROM INV_STOCK_EXCEPTION e
+         WHERE e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING' AND e.STOCK_EXCEPTION_TYPE_CD = #{typeCd}
+           AND COALESCE(e.STOCK_ID, 0) = COALESCE(#{stockId}, 0) AND COALESCE(e.INBOUND_PLAN_ID, 0) = COALESCE(#{inboundPlanId}, 0)
+           AND e.FREEBIE_STOCK_ID IS NULL AND e.SUPPLY_STOCK_ID IS NULL AND e.STOCK_COMMITMENT_ID IS NULL AND e.STOCK_HOLD_ID IS NULL
+           AND COALESCE(e.RECONCILIATION_BUCKET_CD, '-') = COALESCE(#{bucketCd}, '-')
+         FOR UPDATE
+    </select>
+
+    <insert id="insertReconException" useGeneratedKeys="true" keyProperty="stockExceptionId">
+        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT,
+                                         FIRST_RECONCILIATION_RUN_ID, LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT,
+                                         BOOK_QTY, COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{typeCd}, #{stockId}, #{inboundPlanId}, 'CHECKING', #{now}, #{runId}, #{runId}, #{bucketCd}, #{reconciliationDt},
+                #{bookQty}, #{comparedQty}, #{bookQty}, #{comparedQty}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="refindException">
+        UPDATE INV_STOCK_EXCEPTION e
+           SET e.LAST_RECONCILIATION_RUN_ID = #{runId}, e.LAST_BOOK_QTY = #{bookQty}, e.LAST_COMPARED_QTY = #{comparedQty}, e.ROW_VER = e.ROW_VER + 1,
+               e.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, e.UPDATED_BY = #{updatedBy}, e.UPDATED_AT = #{updatedAt}
+         WHERE e.STOCK_EXCEPTION_ID = #{stockExceptionId} AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+           AND EXISTS (SELECT 1 FROM INV_RECONCILIATION_RUN r
+                        WHERE r.RECONCILIATION_RUN_ID = e.LAST_RECONCILIATION_RUN_ID
+                          AND (r.RECONCILIATION_DT, COALESCE(r.COMPARISON_CUTOFF_AT, r.STARTED_AT)) &lt; (#{runDt}, #{runCutoffAt}))
+    </update>
+
+    <select id="overdueTransfers" resultType="long">
+        SELECT p.INBOUND_PLAN_ID FROM INV_INBOUND_PLAN p
+         WHERE p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+           AND p.TRANSFER_ARRIVAL_DUE_AT &lt; #{now} AND p.RECEIVED_QTY + COALESCE(p.TRANSFER_LOST_QTY, 0) &lt; p.TRANSFER_SHIPPED_QTY
+         ORDER BY p.INBOUND_PLAN_ID
+    </select>
+
+    <insert id="insertSignal" useGeneratedKeys="true" keyProperty="stockExceptionId">
+        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, ROW_VER,
+                                         CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{typeCd}, #{stockId}, #{inboundPlanId}, 'CHECKING', #{now}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="listExceptions" resultType="com.shop.inventory.domain.StockExceptionView">
+        SELECT <include refid="excCols"/>
+         WHERE 1 = 1
+        <if test="typeCd != null"> AND e.STOCK_EXCEPTION_TYPE_CD = #{typeCd}</if>
+        <if test="statusCd != null"> AND e.STOCK_EXCEPTION_STATUS_CD = #{statusCd}</if>
+        <if test="from != null"> AND e.DETECTED_AT &gt;= #{from}</if>
+        <if test="to != null"> AND e.DETECTED_AT &lt; #{to}</if>
+        <if test="warehouseIds != null"> AND COALESCE(s.WAREHOUSE_ID, ps.WAREHOUSE_ID) IN
+            <foreach collection="warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach></if>
+         ORDER BY e.DETECTED_AT DESC, e.STOCK_EXCEPTION_ID DESC
+         LIMIT 500
+    </select>
+
+    <select id="findException" resultType="com.shop.inventory.domain.StockExceptionView">
+        SELECT <include refid="excCols"/> WHERE e.STOCK_EXCEPTION_ID = #{id}
+    </select>
+
+    <update id="closeException">
+        UPDATE INV_STOCK_EXCEPTION
+           SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, HANDLED_ADMIN_ID = #{handledAdminId}, HANDLED_AT = #{now},
+               HANDLING_CN = LEFT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND ROW_VER = #{rowVer} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+    </update>
+
+    <select id="listRuns" resultType="com.shop.inventory.domain.ReconRunRow">
+        SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN
+         WHERE 1 = 1
+        <if test="typeCd != null"> AND RECONCILIATION_TYPE_CD = #{typeCd}</if>
+        <if test="from != null"> AND RECONCILIATION_DT &gt;= #{from}</if>
+        <if test="to != null"> AND RECONCILIATION_DT &lt;= #{to}</if>
+         ORDER BY RECONCILIATION_RUN_ID DESC
+         LIMIT 500
+    </select>
+</mapper>
