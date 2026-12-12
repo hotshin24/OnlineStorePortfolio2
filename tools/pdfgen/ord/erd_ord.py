@@ -79,6 +79,7 @@ POS = {
     'MBR_LEGAL_GUARDIAN_CONSENT': (300, 360, SW, SH), 'MBR_MEMBER': (300, 520, SW, SH),
     'PRD_STYLE': (300, 820, SW, SH), 'PRD_SKU': (300, 1000, SW, SH), 'PRD_PRICE_HIST': (300, 1140, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (300, 1280, SW, SH), 'PRM_DISPLAY_CONTENT': (1000, 1440, SW, SH), 'PRM_EXHIBITION': (660, 1700, SW, SH),  # 장바구니 FK (OC-352 A)
     'CLM_INQUIRY': (2180, 1100, SW, SH),  # 상태 이력·처리 기록 문의 FK (OC-354 A, OC-355 A)
+    'SCM_SETTLEMENT_AFFILIATE': (1560, 1160, SW, SH),  # 장바구니·주문 상품 제휴처 FK (OC-360 A)
    
     'SCM_FREEBIE_ITEM': (1020, 236, SW, SH), 'PRM_DISCOUNT_POLICY': (2180, 600, SW, SH),
     'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT': (2180, 760, SW, SH), 'PRM_MEMBER_COUPON': (2180, 900, SW, SH),
@@ -90,6 +91,7 @@ ROUTE = {
     ('ORD_ORDER', 'PRM_MEMBER_COUPON'): ([(1324, 765), (2140, 765), (2140, 915)], 'exitX=0.9;exitY=1;entryX=0;entryY=0.25;'),  # 배송비 쿠폰 FK (OC-343 A): 처리 기록 상자 아래, 주문 상품 상세 위 통로로 (2026-12-06)
     ('ORD_CART', 'PRM_DISPLAY_CONTENT'): ([(-164, 1469)], 'exitX=0.3;exitY=1;entryX=0;entryY=0.5;'),
     ('ORD_CART', 'PRM_EXHIBITION'): ([(-300, 789), (-300, 1729)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.5;'),  # OC-352 A: 장바구니 왼쪽으로 나가 범례 아래로
+    ('ORD_CART', 'SCM_SETTLEMENT_AFFILIATE'): ([(-100, 1520), (1720, 1520)], 'exitX=0.5;exitY=1;entryX=0.5;entryY=1;'),  # 제휴처 FK (OC-360 A): 장바구니 아래로 나가 상품 상자들 밑을 지남
     ('ORD_CART', 'PRM_MEMBER_COUPON'): ([(-36, 1540), (2560, 1540), (2560, 929)], 'exitX=0.7;exitY=1;entryX=1;entryY=0.5;'),
     ('ORD_ORDER_ITEM_STATUS_HIST', 'ORD_ORDER_RECORD'): ([(2060, 1035), (2060, 699)], 'exitX=1;exitY=0.6;entryX=1;entryY=0.67;'),  # 자동 확정 기준 처리 기록 (OC-293 A): 주문 상품 상세 상자를 피해 오른쪽으로 돈다
 }

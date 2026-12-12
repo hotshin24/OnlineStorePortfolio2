@@ -1,7 +1,7 @@
 ---
 title: 공급·정산 묶음 · 정산 (SCM_SETTLEMENT_) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/stl/erd_stl.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 정산 테이블 19개(모두 2차, 이름 후보, WC-14~WC-58). 다른 도메인 상자는 정산 FK가 가리키는 테이블이다. 주문 상품·결제·운송장·SKU는 값 참조(WC-50 A)라, 관리자 FK는 선이 많아 그리지 않았다.
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/stl/erd_stl.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 정산 테이블 19개(모두 2차, 이름 후보, WC-14~WC-63). 다른 도메인 상자는 정산 FK가 가리키는 테이블이다. 주문 상품·결제·운송장·SKU는 값 참조(WC-50 A)라, 관리자 FK는 선이 많아 그리지 않았다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--|| 1:1(공유 PK). 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께, 관리자 FK는 개수)
 erDiagram
     %% ---- 매출·원가
@@ -9,9 +9,9 @@ erDiagram
     }
     SCM_SETTLEMENT_MONTHLY_REVENUE["SCM_SETTLEMENT_MONTHLY_REVENUE 월 매출 집계"] {
     }
-    SCM_SETTLEMENT_SHIPPING_COST_ALLOCATION["SCM_SETTLEMENT_SHIPPING_COST_ALLOCATION 출고 운임 배분"] {
+    SCM_SETTLEMENT_SHIPPING_COST_ALLOCATION["SCM_SETTLEMENT_SHIPPING_COST_ALLOCATION 운임 배분"] {
     }
-    SCM_SETTLEMENT_SKU_MONTHLY_COST["SCM_SETTLEMENT_SKU_MONTHLY_COST SKU 월 원가"] {
+    SCM_SETTLEMENT_SKU_MONTHLY_COST["SCM_SETTLEMENT_SKU_MONTHLY_COST 품목 월 원가"] {
     }
     SCM_SETTLEMENT_ADJUSTMENT_LEDGER["SCM_SETTLEMENT_ADJUSTMENT_LEDGER 손실·조정 원장"] {
     }

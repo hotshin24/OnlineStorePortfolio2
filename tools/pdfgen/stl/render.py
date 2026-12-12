@@ -1,4 +1,4 @@
-# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 테이블 이름·컬럼 정의서 HTML (cs/render.py에서 가져옴, 2026-12-12 WC-14~WC-58). 공통코드 CODE_ID는 stl/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_stl.json에서 읽는다.
+# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 테이블 이름·컬럼 정의서 HTML (cs/render.py에서 가져옴, 2026-12-12 WC-14~WC-63). 공통코드 CODE_ID는 stl/cmm.py가 같은 출력 폴더에 먼저 만든 code_ids_stl.json에서 읽는다.
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

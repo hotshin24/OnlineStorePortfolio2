@@ -48,7 +48,7 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','어디에서 담았는지. 기획전별 매출과 크리에이터·제휴 수수료 정산처럼 돈이 걸린 계산에 쓴다. 검색·추천 같은 나머지 경로는 `DIRECT`로 두고 외부 분석 도구가 맡는다 (선행 12, OC-34 B, OC-35 A). 같은 SKU를 다른 경로로 다시 담으면 유형과 대상 FK를 마지막 경로로 바꾼다 (OC-44). 주문하면 주문 상품에 복사한다.'),
   ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','FK → `PRM_EXHIBITION`, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 `PRM_EXHIBITION`을 가리키는 FK다(전시 PM-87 A, OC-352 A). 기획전을 지우는 배치가 먼저 이 칸을 비우고 담은 경로를 `DIRECT`로 바꾼다 (OC-36 B, OC-345 A).'),
   ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','FK → `PRM_DISPLAY_CONTENT`, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. 전시 콘텐츠 `PRM_DISPLAY_CONTENT`를 가리키는 FK다(전시 PM-87 A, OC-352 A). 콘텐츠를 지우는 배치가 먼저 이 칸을 비우고 담은 경로를 `DIRECT`로 바꾼다 (OC-36 B).'),
-  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).'),
+  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','FK → `SCM_SETTLEMENT_AFFILIATE`, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 정산의 제휴처 마스터 `SCM_SETTLEMENT_AFFILIATE`(2차)를 가리키는 FK다. 제휴처는 계약이 끝나도 논리 삭제로 행이 남고 개인정보만 지우므로 이 칸을 비우지 않는다 (정산 WC-38 A·WC-56 A, OC-360 A, OC-36 B)'),
  ]),
  ('쿠폰 선택', [
   fk('SELECTED_MEMBER_COUPON_ID','장바구니에서 고른 회원 쿠폰 식별 번호','Selected Member Coupon Identifier','PRM_MEMBER_COUPON','Y','UK, CK (테이블 수준)','상품 행에서 "쿠폰 사용"으로 고른 쿠폰. 고른 것을 기억할 뿐 확보가 아니고, 확보는 결제 대기 주문을 만들 때 한다 (1-4 A). 한 쿠폰을 두 행에 쓰지 못하게 단일 컬럼 UK를 건다 (NULL은 비교하지 않음). 비회원 행은 NULL. 쿠폰이 만료되거나 다른 주문에 쓰이거나 옵션을 바꾸면 NULL로 돌리고, 주문서에서 다시 검사한다 (OC-38 B). 장바구니는 열 때 쓸 수 없는 쿠폰을 정리하고(프로모션 PM-15 B), 쿠폰을 지우기 전에 이 칸을 먼저 비운다 (OC-343 A).'),
@@ -68,7 +68,7 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
       'UK `UK_ORD_CART_GUEST_CART_KEY_HASH_SKU_ID` (`GUEST_CART_KEY_HASH`, `SKU_ID`) (비회원 행, 비회원 조회·병합·결제 완료 정리를 겸함, 2-1 A, OC-251 A). '
       '회원 ID와 비회원 키 중 하나만 값이 있어(CHECK), 각 UK는 다른 쪽 행을 NULL로 건너뛰고 자기 쪽 행만 막는다. 세 컬럼 UK 하나로는 MySQL에서 모든 행에 NULL이 있어 아무것도 막지 못한다',
       'UK `UK_ORD_CART_SELECTED_MEMBER_COUPON_ID` (한 쿠폰은 한 행에만, OC-38 B)', 'IX `IX_ORD_CART_LAST_CART_ACTIVITY_AT` (정리 배치, 10-5 A)', 'IX `IX_ORD_CART_SKU_ID` (FK)',
-      'IX `IX_ORD_CART_EXHIBITION_ID`, `IX_ORD_CART_DISPLAY_CONTENT_ID` (FK, 기획전·콘텐츠 삭제 배치가 비울 행 찾기, OC-352 A)'],
+      'IX `IX_ORD_CART_EXHIBITION_ID`, `IX_ORD_CART_DISPLAY_CONTENT_ID` (FK, 기획전·콘텐츠 삭제 배치가 비울 행 찾기, OC-352 A)', 'IX `IX_ORD_CART_AFFILIATE_ID` (FK, OC-360 A)'],
  check=['`MEMBER_ID`와 `GUEST_CART_KEY_HASH` 중 정확히 하나만 NOT NULL (선행 14)',
         '`PRICE_DROP_NOTIFIED_AT`과 `PRICE_DROP_NOTIFIED_PRICE_AMT`는 함께 NULL이거나 함께 NOT NULL (OC-32 B)',
         '`ADDED_SOURCE_TYPE_CD`에 맞는 FK 하나만 NOT NULL: `EXHIBITION` → `EXHIBITION_ID`, `CONTENT` → `DISPLAY_CONTENT_ID`, `AFFILIATE` → `AFFILIATE_ID`, `DIRECT` → 셋 다 NULL (OC-34 B, OC-36 B)',
@@ -485,7 +485,7 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. 전시 콘텐츠 `PRM_DISPLAY_CONTENT`의 값 참조(FK 없음), 주문 당시 번호는 `DISPLAY_CONTENT_NO` 사본 (전시 PM-87 A, OC-351 A, OC-36 B).'),
   ('EXHIBITION_NO','주문 당시 기획전 번호 사본','Exhibition Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 기획전 `PRM_EXHIBITION.EXHIBITION_NO`를 복사한다(예: `EXH2611-0004`). 기획전 행이 지워진 뒤에도 경로별 매출을 설명하려고 남긴다. `EXHIBITION_ID`와 함께 NULL / NOT NULL (CHECK). 기획전이 2차라 값은 2차부터 들어간다 (전시 PM-87 A, OC-351 A).'),
   ('DISPLAY_CONTENT_NO','주문 당시 콘텐츠 번호 사본','Display Content Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 전시 콘텐츠 `PRM_DISPLAY_CONTENT.CONTENT_NO`를 복사한다(예: `CNT2612-0001`). `DISPLAY_CONTENT_ID`와 함께 NULL / NOT NULL (CHECK). 값은 2차부터 (전시 PM-87 A, OC-351 A).'),
-  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보·원천징수는 정산 도메인을 설계할 때 정하고, 정해지면 FK를 건다 (OC-36 B, OC-46 C).'),
+  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','FK → `SCM_SETTLEMENT_AFFILIATE`, IX, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 정산의 제휴처 마스터 `SCM_SETTLEMENT_AFFILIATE`(2차)를 가리키는 FK다(마스터가 2차라 제약은 2차, 1차-6 A). 수수료는 이 번호로 제휴 지급 대장이 계산한다. 주문이 남은 10년 동안 제휴처 행은 지우지 않고 개인정보만 지운다 (정산 WC-38 A·WC-56 A, OC-360 A, OC-36 B).'),
  ]),
  ('상품 스냅샷', [
   ('STYLE_NO','주문 당시 품번','Style Number at Order','VARCHAR(30)','N','','',''),
@@ -511,7 +511,7 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
  idx=['UK `UK_ORD_ORDER_ITEM_ORDER_ID_SKU_ID` (4-2 A)', 'UK `UK_ORD_ORDER_ITEM_ORDER_ID_ORDER_ITEM_SN`', 'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_NO`',
       'UK `UK_ORD_ORDER_ITEM_ORDER_ITEM_ID_ORDER_QTY` (주문 상품 상세 복합 FK의 대상, OC-243 A)',
       'UK `UK_ORD_ORDER_ITEM_ORDER_ID_ORDER_ITEM_ID` (`ORDER_ID`, `ORDER_ITEM_ID`) (주문 처리 기록 대상 주문 상품 복합 FK의 대상, 다른 주문의 상품을 막음, OC-305 A)', 'IX `IX_ORD_ORDER_ITEM_SKU_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_STYLE_ID` (FK)', 'IX `IX_ORD_ORDER_ITEM_PRICE_HIST_ID` (FK)',
-      'IX `IX_ORD_ORDER_ITEM_EXHIBITION_ID`, `IX_ORD_ORDER_ITEM_DISPLAY_CONTENT_ID`, `IX_ORD_ORDER_ITEM_AFFILIATE_ID` (경로별 매출·수수료 정산, FK 연결 뒤)',
+      'IX `IX_ORD_ORDER_ITEM_EXHIBITION_ID`, `IX_ORD_ORDER_ITEM_DISPLAY_CONTENT_ID`, `IX_ORD_ORDER_ITEM_AFFILIATE_ID` (경로별 매출·수수료 정산, 제휴처는 FK 인덱스를 겸함, OC-360 A)',
       ('테이블 간 조건 (OC-131 A, OC-231 A): `ITEM_PAYMENT_AMT = PRODUCT_AMT − ORD_ORDER_ITEM_DETAIL의 (ITEM_DISCOUNT_AMT + ITEM_PURCHASE_POINT_USED_AMT + ITEM_OTHER_POINT_USED_AMT + ITEM_DEPOSIT_USED_AMT)`'
        '. 할인 배분과 결제 분담액은 주문을 만드는 트랜잭션에서 함께 쓰고 결제 요청 전에 두 행을 함께 읽어 검사하며, 매일 검증 배치가 어긋난 행을 찾는다 (6-1 A, OC-157 A)'),
       '테이블 간 조건 (OC-131 A, OC-231 A): 모든 주문 상품에 `ORD_ORDER_ITEM_DETAIL` 행이 하나 있다. 주문 상품과 같은 트랜잭션에서 만든다',
@@ -1105,7 +1105,7 @@ P1_UNCONFIRMED_VALS = set()
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
- ('다른 도메인 FK', '장바구니·주문 상품의 `AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다 (사은품 `FREEBIE_ITEM_ID`는 2026-12-12 OC-358 A로 `SCM_FREEBIE_ITEM` FK, 제약 2차. 쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차. 장바구니 기획전·콘텐츠는 OC-352 A로 FK, 주문 상품 기획전·콘텐츠는 OC-351 A로 값 참조 + 번호 사본, 상태 이력·처리 기록의 문의는 OC-354 A·OC-355 A로 `CLM_INQUIRY` FK). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, STL'),
+ ('다른 도메인 FK', '장바구니·주문 상품의 `AFFILIATE_ID`는 2026-12-12 OC-360 A로 `SCM_SETTLEMENT_AFFILIATE` FK, 제약 2차. 다른 도메인 칸도 모두 정해졌다 (사은품 `FREEBIE_ITEM_ID`는 2026-12-12 OC-358 A로 `SCM_FREEBIE_ITEM` FK, 제약 2차. 쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차. 장바구니 기획전·콘텐츠는 OC-352 A로 FK, 주문 상품 기획전·콘텐츠는 OC-351 A로 값 참조 + 번호 사본, 상태 이력·처리 기록의 문의는 OC-354 A·OC-355 A로 `CLM_INQUIRY` FK). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, STL'),
  ('기획전·제휴처 소속', '기획전 테이블의 소속(DSP / PRM)은 전시·프로모션 도메인을 설계할 때 정한다 (OC-45 C). 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보 항목·보유 기간·원천징수(세무 확인)는 정산 도메인을 설계할 때 정한다 (OC-46 C).', 'DSP, PRM, SYS, STL'),
  ('회원 배송지 다시 열 때', '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 생성 컬럼(VIRTUAL)으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
  ('재입고 알림 신청 경로', '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),

@@ -526,7 +526,10 @@ CODES = {
   ('PRM_DISPLAY_CONTENT', '전시 콘텐츠', 'Display Content', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이 (SY-57 A). 2차'),
   ('PRM_NOTICE', '공지', 'Notice', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A, PM-75 A). 보관: 원래 행과 같이 (SY-57 A). 2차'),
   ('PRM_REVIEW', '리뷰', 'Review', '리뷰 상태 `REVIEW_STATUS_CD` (리뷰 PM-121 A). 보관: 원래 행과 같이, 주문 10년 삭제의 리뷰 단계가 함께 지움 (SY-57 A). 2차'),
-  ('CLM_INQUIRY', '1:1 문의', 'One-to-One Inquiry', '문의 상태 `INQUIRY_STATUS_CD` (고객센터 CL-60 A). 보관: 원래 행과 같이, 문의 파기(종료 + 3년) 때 함께 지움 (SY-57 A). 2차')),
+  ('CLM_INQUIRY', '1:1 문의', 'One-to-One Inquiry', '문의 상태 `INQUIRY_STATUS_CD` (고객센터 CL-60 A). 보관: 원래 행과 같이, 문의 파기(종료 + 3년) 때 함께 지움 (SY-57 A). 2차'),
+  ('SCM_SETTLEMENT_AFFILIATE', '제휴처', 'Affiliate', '제휴 상태 `AFFILIATE_STATUS_CD` (정산 WC-38 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
+  ('SCM_SETTLEMENT_AFFILIATE_PAYOUT', '제휴 지급 대장', 'Affiliate Payout', '지급 상태 `AFFILIATE_PAYOUT_STATUS_CD` (정산 WC-38 A, WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
+  ('SCM_SETTLEMENT_MONTHLY_CLOSING', '월 정산 마감', 'Monthly Settlement Closing', '정산 마감 상태 `SETTLEMENT_CLOSING_STATUS_CD` (정산 WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -547,7 +550,8 @@ CODES = {
                         ('LOGOUT', '로그아웃', 'Logout', '관리자 AD-18 A. 세션 만료 강제 종료 포함'), ('MFA_SUCCESS', '2차 인증 성공', 'MFA Success', '관리자 AD-16·AD-18 A'),
                         ('MFA_FAILURE', '2차 인증 실패', 'MFA Failure', '관리자 AD-16·AD-18 A')),
  'SUBJECT_TYPE_CD': vals(('MEMBER', '회원', 'Member', '참조 값 = 회원 ID'), ('GUEST_ORDER', '비회원 주문', 'Guest Order', '참조 값 = 주문번호'),
-                         ('ADMIN_SELF', '관리자 본인', 'Administrator Self', '참조 값 = 관리자 ID (관리자 개인정보 조회)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회(대상은 상세 테이블)')),
+                         ('ADMIN_SELF', '관리자 본인', 'Administrator Self', '참조 값 = 관리자 ID (관리자 개인정보 조회)'),
+                         ('AFFILIATE', '제휴처', 'Affiliate', '참조 값 = 제휴처 ID. 제휴 지급명세서 파일을 만들 때 (관리자 AD-33 A, SY-63 A, 2차)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회(대상은 상세 테이블)')),
  'ACCESS_REASON_CD': vals(('CUSTOMER_INQUIRY', '고객 문의 응대', 'Customer Inquiry', ''), ('ORDER_DELIVERY', '주문·배송 처리', 'Order and Delivery', ''),
                           ('CLAIM', '취소·교환·반품·환불 처리', 'Claim', ''), ('FRAUD_CHECK', '부정 이용 확인', 'Fraud Check', ''),
                           ('LEGAL_REQUEST', '법령에 따른 제공 요청', 'Legal Request', '수사기관 등'), ('MARKETING', '마케팅 대상 추출', 'Marketing', '수신 동의 회원만'),
@@ -562,7 +566,8 @@ CODES = {
                            ('WITHDRAWN_ORDER', '탈퇴 주문', 'Withdrawn Order', '탈퇴 회원 주문의 개인정보 컬럼 (주문 10-11 A)'),
                            ('WITHDRAWN_PAYMENT', '탈퇴 결제', 'Withdrawn Payment', '결제 개인정보 5년 (28-10, 법률 L3)'),
                            ('WITHDRAWN_INQUIRY', '탈퇴 문의', 'Withdrawn Inquiry', '문의·Q&A 본문과 작성자 3년 (28-11). 고객센터 설계 전'),
-                           ('UNREFUNDED_DEPOSIT', '미반환 예치금', 'Unrefunded Deposit', '연락용 휴대폰, 출금 요청 연결. 반환 완료 즉시 파기 (법률 L2-4)')),
+                           ('UNREFUNDED_DEPOSIT', '미반환 예치금', 'Unrefunded Deposit', '연락용 휴대폰, 출금 요청 연결. 반환 완료 즉시 파기 (법률 L2-4)'),
+                           ('AFFILIATE_TAX_RECORD', '제휴 원천징수 기록', 'Affiliate Tax Record', '계약이 끝난 제휴처의 이름·주민등록번호. 회원 ID 없이 원래 행 값 참조로, 신고 기한 + 5년 뒤 파기 (정산 WC-56 A, SY-63 A, 국세기본법 85조의3 2항, 2차)')),
  'RESERVED_KEY_TYPE_CD': vals(('STYLE_NO', '상품 품번', 'Style Number', '상품 PC-122 A, M-9 B (접두어 범위 검색)'), ('BRAND_ABBREVIATION', '브랜드 품번 약어', 'Brand Abbreviation', '상품 PC-223 A'),
                               ('BRAND_SHOP_PATH_KEY', '브랜드관 경로 키', 'Brand Shop Path Key', '상품 PC-223 A'), ('SEASON_ABBREVIATION', '시즌 약어', 'Season Abbreviation', '상품 PC-237 A'),
                               ('COLOR_CD', '컬러 코드', 'Color Code', '상품 PC-250 A'), ('ORDER_NO', '주문번호', 'Order Number', '주문 3-5 A, 10-10 C'),
@@ -578,7 +583,8 @@ CODES = {
                               ('DISPLAY_PAGE_PATH', '편성 페이지 랜딩 경로 키', 'Display Page Landing Path Key', '고객 주소 `/p/{키}`. 전시 PM-64 A, SY-56 A (2차)'),
                               ('INQUIRY_NO', '문의 번호', 'Inquiry Number', '고객센터 CL-46 A, SY-56 A (문의 파기 때, 2차)'),
                               ('FREEBIE_ITEM_CD', '사은품 품목 코드', 'Free Gift Item Code', '창고 WC-104 A, WC-126 A (사은품 품목 논리 삭제 뒤 물리 삭제 때, 2차)'),
-                              ('SUPPLY_ITEM_CD', '운영자재 품목 코드', 'Operating Supply Item Code', '창고 WC-104 A, WC-126 A (운영자재 품목 물리 삭제 때, 2차)')),
+                              ('SUPPLY_ITEM_CD', '운영자재 품목 코드', 'Operating Supply Item Code', '창고 WC-104 A, WC-126 A (운영자재 품목 물리 삭제 때, 2차)'),
+                              ('AFFILIATE_CD', '제휴처 코드', 'Affiliate Code', '제휴 링크 코드. 옛 링크 주문이 새 제휴처에 잡히지 않게 (정산 WC-38 A, SY-63 A, 제휴처 물리 삭제 때, 2차)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -722,7 +728,18 @@ DCT_LATE6 = [
  ('SCM_SUPPLY_ITEM', 'USE_YN', '운영자재 품목 · 사용 여부', 'Operating Supply Item · Use Flag', 'VALUE', '창고 WC-123 A, WC-126 A'),
  ('SCM_SUPPLY_ITEM', 'ITEM_STOP_REASON_CD', '운영자재 품목 · 사용 중지 사유', 'Operating Supply Item · Stop Reason', 'VALUE', '창고 WC-123 A, WC-126 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6
+# 정산 제휴처·PG 수수료 계약 (2026-12-12 SY-62 A, 정산 WC-35 A·WC-38 A, 2차): 번호는 늦은 블록 6(104021~104040)의 LATE_VALS8 뒤
+DCT_LATE7 = [
+ ('SCM_SETTLEMENT_AFFILIATE', 'COMMISSION_RT', '제휴처 · 현재 수수료율', 'Affiliate · Current Commission Rate', 'VALUE', '정산 WC-38 A, SY-62 A'),
+ ('SCM_SETTLEMENT_AFFILIATE', 'NEXT_COMMISSION_RT', '제휴처 · 다음 수수료율', 'Affiliate · Next Commission Rate', 'VALUE', '정산 WC-38 A, SY-62 A'),
+ ('SCM_SETTLEMENT_AFFILIATE', 'CONTRACT_END_DT', '제휴처 · 계약 종료 일자', 'Affiliate · Contract End Date', 'VALUE', '정산 WC-38 A, SY-62 A'),
+ ('SCM_SETTLEMENT_AFFILIATE', 'ACCOUNT_NUMBER_ENC', '제휴처 · 지급 계좌번호', 'Affiliate · Payout Account Number', 'FACT', '정산 WC-38 A, WC-53 A, SY-62 A'),
+ ('SCM_SETTLEMENT_PG_FEE_CONTRACT', 'FEE_RT', 'PG 수수료 계약 · 수수료율', 'PG Fee Contract · Fee Rate', 'VALUE', '정산 WC-35 A, SY-62 A'),
+ ('SCM_SETTLEMENT_PG_FEE_CONTRACT', 'INTEREST_FREE_SHARE_JSON', 'PG 수수료 계약 · 무이자 개월별 분담률', 'PG Fee Contract · Interest Free Share Rate', 'VALUE', '정산 WC-35 A, SY-62 A'),
+ ('SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_START_DT', 'PG 수수료 계약 · 적용 시작 일자', 'PG Fee Contract · Apply Start Date', 'VALUE', '정산 WC-35 A, SY-62 A'),
+ ('SCM_SETTLEMENT_PG_FEE_CONTRACT', 'APPLY_END_DT', 'PG 수수료 계약 · 적용 종료 일자', 'PG Fee Contract · Apply End Date', 'VALUE', '정산 WC-35 A, SY-62 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -763,6 +780,9 @@ LATE_VALS5 = ([('RESERVED_KEY_TYPE', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONT
               + [('VENDOR_TYPE', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')])  # SY-56 A, SY-57 A, SY-60 A
 LATE_VALS6 = [('ACTION_TYPE', 'STAT_DOWNLOAD')]  # 통계 ST-33 C (2026-12-10): 늦은 블록 5에서 데이터 변경 대상 뒤 번호(기존 번호 그대로)
 LATE_VALS7 = [('RESERVED_KEY_TYPE', 'FREEBIE_ITEM_CD'), ('RESERVED_KEY_TYPE', 'SUPPLY_ITEM_CD'), ('VENDOR_TYPE', 'NON_SALE_ITEM_SUPPLIER')]  # 창고 WC-126 A (2026-12-12): 늦은 블록 5에서 STAT_DOWNLOAD 다음, 그 뒤 DCT_LATE6
+# 늦은 블록 6 (2026-12-12 SY-62 A·SY-63 A): 늦은 블록 5가 8자리만 남아 정산 블록(104020까지) 뒤 104021~104040에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE7
+LATE_VALS8 = ([('STATUS_HIST_TARGET', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
+              + [('RESERVED_KEY_TYPE', 'AFFILIATE_CD'), ('ARCHIVE_REASON', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE', 'AFFILIATE')])
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -776,6 +796,8 @@ CODE_PHASE.update({k: '2차' for k in [('RESERVED_KEY_TYPE_CD', c) for c in ('EX
                    + [('VENDOR_TYPE_CD', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')]})  # SY-56 A, SY-57 A, SY-60 A
 CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'FREEBIE_ITEM_CD'): '2차', ('RESERVED_KEY_TYPE_CD', 'SUPPLY_ITEM_CD'): '2차', ('VENDOR_TYPE_CD', 'NON_SALE_ITEM_SUPPLIER'): '2차'})  # 창고 WC-126 A
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
+CODE_PHASE.update({k: '2차' for k in [('TARGET_TABLE_NM', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
+                   + [('RESERVED_KEY_TYPE_CD', 'AFFILIATE_CD'), ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE_CD', 'AFFILIATE')]})  # SY-62 A, SY-63 A
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

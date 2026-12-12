@@ -28,7 +28,8 @@ LATE_FIRST.update({**{f'PM-{n}': 'PM-148' for n in range(148, 151)}, **{f'CL-{n}
 DAY10 |= {'CL-95'}; LATE_FIRST['CL-95'] = 'CL-95'  # 2026-12-10 통계 넘김 받기 (질문 원문 handoff/orig_2026-12-10e.md, 상품 PC-334~PC-338과 같은 질문)
 DAY12 = {f'WC-{n}' for n in range(101, 129)}  # 2026-12-12 사은품·운영자재 품목 마스터 (질문 원문 wms/orig/*.md, 패턴 검토·질문 목록은 WC-101 경위)
 LATE_FIRST.update({f'WC-{n}': 'WC-101' for n in range(101, 129)})
-DAY12 |= {'PM-151', 'PM-152'}; LATE_FIRST.update({'PM-151': 'IC-525', 'PM-152': 'IC-525'})  # 2026-12-12 사은품·운영자재 넘김 받기 (handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위)
+DAY12 |= {'PM-151', 'PM-152'}; LATE_FIRST.update({'PM-151': 'IC-525', 'PM-152': 'IC-525'})
+DAY12 |= {'AD-32', 'AD-33', 'BT-49', 'BT-50'}; LATE_FIRST.update({k: 'WC-59' for k in ('AD-32', 'AD-33', 'BT-49', 'BT-50')})  # 2026-12-12 정산 넘김 받기 (handoff/orig_2026-12-12b.md, 경위·질문 목록은 정산 WC-59 경위)  # 2026-12-12 사은품·운영자재 넘김 받기 (handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
@@ -133,6 +134,7 @@ def main(dom, out):
             box = ('질문과 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. 굵은 기호가 추천안, 파란 행이 고른 안이다. '
                    f'넘김 받기 질문의 경위와 질문 목록 원문은 {f0} 경위 칸(같은 폴더의 PDF)에 있다.')
             if f0.startswith('IC-'): box = box.replace('(같은 폴더의 PDF)', '(재고 결정 PDF)')
+        if f0.startswith('WC-') and dom != 'stl': box = box.replace(f'(같은 폴더의 {f0} PDF)', f'(공급정산결정 폴더의 정산 {f0} PDF)')
         body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + (m.one(c) if dom in ('clm', 'prm', 'dsp', 'rvw', 'cs', 'stl') else one(c, changed, dom == 'common'))
         page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{doc} 결정 {no}. {html.escape(ti)}</title>'
                 f'<style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:14px}}</style></head><body>{body}</body></html>')

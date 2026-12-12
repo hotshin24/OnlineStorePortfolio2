@@ -989,7 +989,7 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
   adm('PRE_CLOSED_ADMIN_ID','가마감 관리자 식별 번호','Pre-Closing Administrator Identifier',desc='마지막으로 가마감한 관리자 (IC-264 A). NULL 조건은 가마감 일시와 같다: 상태와 상관없이 둘 다 있거나 둘 다 없다 (CK, IC-281 A). ' + ADM),
  ]),
  ('결산 확정', [
-  ('FINALIZED_AT','결산 확정 일시','Finalized At',TS,'Y','','','회계 결산(법인세 신고·감사)이 끝나 이 달을 잠근 시각 (IC-265 A). 결산 확정이면 NOT NULL이고 마감 일시보다 뒤, 아니면 NULL (CK). 되돌리지 않으며, 그 뒤 찾은 오류 중 원장 오기는 같은 사유의 정정·재기록 행을 미마감 달 업무 일자로 넣는다. 원장 없이 실물이 다른 차이는 실사 조정을 열기 전에는 원장으로 넣지 않고 마감 메모·관리자 작업 로그에 남겨 실사 조정을 열 때 넣는다 (IC-287 A, IC-329 A). 앞 달이 결산 확정이어야(첫 달은 예외, IC-272 A), 재계산 대기가 아니어야(CK, IC-271 A, IC-283 A) 확정할 수 있다. 관리자가 화면에서 확정한다 (IC-270 A, IC-329 A).'),
+  ('FINALIZED_AT','결산 확정 일시','Finalized At',TS,'Y','','','회계 결산(법인세 신고·감사)이 끝나 이 달을 잠근 시각 (IC-265 A). 결산 확정이면 NOT NULL이고 마감 일시보다 뒤, 아니면 NULL (CK). 되돌리지 않으며, 그 뒤 찾은 오류 중 원장 오기는 같은 사유의 정정·재기록 행을 미마감 달 업무 일자로 넣는다. 원장 없이 실물이 다른 차이는 실사 조정을 열기 전에는 원장으로 넣지 않고 마감 메모·관리자 작업 로그에 남겨 실사 조정을 열 때 넣는다 (IC-287 A, IC-329 A). 앞 달이 결산 확정이어야(첫 달은 예외, IC-272 A), 재계산 대기가 아니어야(CK, IC-271 A, IC-283 A), 같은 달 정산 월 마감 `SCM_SETTLEMENT_MONTHLY_CLOSING`이 결산 확정이어야(앱 검사 + 매일 검증, IC-528 A) 확정할 수 있다. 관리자가 화면에서 확정한다 (IC-270 A, IC-329 A).'),
   adm('FINALIZED_ADMIN_ID','결산 확정 관리자 식별 번호','Finalizing Administrator Identifier',desc='결산 확정한 관리자 (IC-265 A). 결산 확정이면 NOT NULL, 아니면 NULL (CK). 누가 언제 확정을 요청하는지는 정산 넘김. ' + ADM),
  ]),
  ('마감 수정', [

@@ -91,7 +91,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
      '회수 요청이 2차 테이블 `DLV_PICKUP_REQUEST`로 옮겨 FK 대상만 바꿨다. 컬럼과 CK는 1차, FK 제약은 2차 (DC-92 A, 1차-6 A). '
      '원인이 교환 재발송이 아니면 NULL (CK). 가리킨 행이 같은 클레임의 교환 회수인지는 애플리케이션이 검사한다. 맞교환 여부는 클레임 정책 (세부 2-7). 수선 재발송은 수선 완료 때 만들어 쓰지 않는다 (DC-43 B).'),
   cd('NON_ORDER_TYPE_CD','비주문 출고 유형 코드','Non-Order Shipment Type Code','Y',
-     desc='협찬, 임직원 샘플, 보상품, 기타. 원인이 비주문 출고이면 NOT NULL, 다른 원인이면 NULL (CK) (DC-42 A). 유형별 출고 수·비용 집계에 쓴다.'),
+     desc='협찬, 임직원 샘플, 보상품, 기타. 원인이 비주문 출고이면 NOT NULL, 다른 원인이면 NULL (CK) (DC-42 A). 유형별 출고 수·비용 집계에 쓴다. 값 행 `ATTR1`이 정산 전기 계정(`SETTLEMENT_ACCOUNT` 값)이고, 정산 운임 배분이 출고 운임과 물건값(원가)을 이 계정으로 보낸다 (DC-206 A, 정산 WC-32 A).'),
   ('NON_ORDER_REASON_DESC','비주문 출고 사유 설명','Non-Order Shipment Reason Description','VARCHAR(167)','Y','','',
    '어느 캠페인, 누구의 요청으로 보내는지 (예: "12월 겨울 코트 인플루언서 협찬, 마케팅팀 요청"). 매출 없이 재고가 나가는 출고라 정산·재고 감사의 근거가 된다. '
    '원인이 비주문 출고이면 NOT NULL, 다른 원인이면 NULL (CK) (DC-45 A). 집계는 유형 코드로 하고, 받는 사람 개인정보는 적지 않는다.'),
@@ -1375,10 +1375,10 @@ CODES = {
    ('CANCELED','취소','Canceled','클레임 철회 등')),
  'DELIVERY_SERVICE_TYPE_CD': vals(('STANDARD','일반 배송','Standard',''),('GUARANTEED_ARRIVAL','도착 보장','Guaranteed Arrival','약정 도착일 필수. 조건은 `ATTR1`~`ATTR3`(주문 마감 시각, 약정 일수, 보상 방식) (DC-4 A)')),
  'NON_ORDER_TYPE_CD': vals(
-   ('SPONSORSHIP','협찬','Sponsorship','인플루언서 등 협찬품'),
-   ('EMPLOYEE_SAMPLE','임직원 샘플','Employee Sample',''),
-   ('COMPENSATION','보상품','Compensation Item','클레임 보상으로 보내는 물건. `CLAIM_ID` 필수 (CK)'),
-   ('OTHER','기타','Other','사유는 관리자 작업 로그')),
+   ('SPONSORSHIP','협찬','Sponsorship','인플루언서 등 협찬품. `ATTR1` = `ADVERTISING_EXPENSE`(광고선전비, DC-206 A)'),
+   ('EMPLOYEE_SAMPLE','임직원 샘플','Employee Sample','`ATTR1` = `SAMPLE_EXPENSE`(견본비, DC-206 A)'),
+   ('COMPENSATION','보상품','Compensation Item','클레임 보상으로 보내는 물건. `CLAIM_ID` 필수 (CK). `ATTR1` = `CUSTOMER_COMPENSATION`(고객 보상비, DC-206 A)'),
+   ('OTHER','기타','Other','사유는 관리자 작업 로그. `ATTR1` = `FREIGHT_EXPENSE`(운반비, DC-206 A)')),
  'TARGET_TYPE_CD': vals(
    ('ORDER_ITEM','주문 상품','Order Item','생성 컬럼 계산값 (DC-48 B, 표기 DC-131 A)'),
    ('ORDER_FREEBIE','주문 사은품','Order Freebie',''),
@@ -1593,6 +1593,7 @@ POLICY = [
  ('신고 가액 기준 금액', '이 금액을 넘는 박스만 신고 가액을 채운다 (지금 50만 원) · 키 `DELIVERY_POLICY.DECLARED_VALUE_THRESHOLD` (DC-199 A)', 'DC-10 B'),
  ('회수 재접수 한도', '넘으면 회수 요청 예외 수동 처리 (`PICKUP_RETRY_LIMIT_EXCEEDED`) · 키 `DELIVERY_POLICY.PICKUP_RETRY_MAX` (DC-199 A)', 'DC-22 A, DC-93 A'),
  ('출고 마감 시각', '이 시각까지 결제된 주문을 당일 출고 대상으로 본다 · 키 `DELIVERY_POLICY.SHIP_CUTOFF_TIME` (DC-199 A)', '세부 1-10'),
+ ('비주문 유형별 비용 계정', '`NON_ORDER_TYPE_CD` 값의 `ATTR1`에 정산 전기 계정: 협찬 `ADVERTISING_EXPENSE`, 임직원 샘플 `SAMPLE_EXPENSE`, 보상품 `CUSTOMER_COMPENSATION`, 기타 `FREIGHT_EXPENSE`. 출고 운임과 물건값(원가)에 같은 계정을 쓴다. 계정 번호는 [확인 필요: 회계] (코드 그룹 `ATTR` 그대로)', 'DC-206 A, 정산 WC-32 A'),
  ('원인별 내부 목표 영업일 수', '`REQUEST_REASON_CD` 값(주문 제외)의 `ATTR1`. 요청일에 더해 `INTERNAL_SHIP_TARGET_DT`를 계산한다. 회수는 `PICKUP_REASON_CD`의 `ATTR1`로 `INTERNAL_PICKUP_TARGET_DT` (코드 그룹 `ATTR` 그대로, 공통 CM-29 A, DC-199 A)', 'DC-54 A'),
  ('출고 기한 임박 시간, 추적 멈춤 시간', '예외 수동 처리 사유를 켜는 기준 · 키 `DELIVERY_POLICY.SHIP_DUE_APPROACHING_HOURS`·`DELIVERY_POLICY.TRACKING_STALLED_HOURS`, 출발 대기·취소 확인 정체는 `DELIVERY_POLICY.DISPATCH_STALLED_HOURS`·`DELIVERY_POLICY.CANCEL_STALLED_HOURS` (DC-199 A)', 'DC-25 A, 세부 4-10'),
  ('연동 로그 보관 개월', '12개월 (결제와 같음) · 키 `DELIVERY_POLICY.COURIER_LOG_RETENTION` (DC-199 A)', 'DC-19 A'),

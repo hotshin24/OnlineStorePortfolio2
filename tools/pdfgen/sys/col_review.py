@@ -199,6 +199,14 @@ for g in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]:
             why = f'그룹 {g if g < 13 else g - 12}의 앞부분 원문은 {_first[g]} 경위.\n\n[질문 원문]\n' + why
         gl = f'그룹 {g}' if g < 8 else '추가 질문 (SY-27·SY-28)' if g == 8 else '법률 검토 (SY-29~SY-32)' if g == 10 else '화면 질문 (SY-33~SY-35)' if g == 11 else '확인 사항 (SY-36~SY-40)' if g == 12 else f'법률 검토 넘김 그룹 {g - 12} (SY-41~SY-45)' if g < 15 else '넘김 그룹 3 (SY-46~SY-48)' if g == 15 else '이메일 인증번호 (SY-49)' if g == 16 else '클레임 넘김 (SY-50~SY-51, 그룹 2의 질문)' if g == 17 else '프로모션 넘김 (SY-52~SY-54, 그룹 1의 질문)' if g == 18 else '넘김 닫기 (SY-55, 그룹 2의 질문 5, 되물은 답)' if g == 19 else '운영 기반 넘김 받기 그룹 1 (SY-56~SY-61)'
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{gl} 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+sys.path.insert(0, os.path.join(HERE, '..', 'handoff'))
+from q1212b import entry as _h1212b  # 2026-12-12 정산 넘김 받기 질문 원문 (reviewelio24 계정)
+C += [
+ _h1212b('SY-62', '공통코드 `STATUS_HIST_TARGET`·`DATA_CHANGE_TARGET` (정산)',
+  '`STATUS_HIST_TARGET`에 `SCM_SETTLEMENT_AFFILIATE`·`SCM_SETTLEMENT_AFFILIATE_PAYOUT`·`SCM_SETTLEMENT_MONTHLY_CLOSING`(2차, 원래 행과 같이 지움), `DATA_CHANGE_TARGET` 새 목록 `DCT_LATE7` 8행(제휴처 `COMMISSION_RT`·`NEXT_COMMISSION_RT`·`CONTRACT_END_DT` 값 기록·`ACCOUNT_NUMBER_ENC` 사실만, PG 수수료 계약 `FEE_RT`·`INTEREST_FREE_SHARE_JSON`·`APPLY_START_DT`·`APPLY_END_DT` 값 기록). 늦은 블록 5에 8자리만 남아 새 늦은 블록 6(104021~104040, `sys/data.py` `LATE_VALS8`·`DCT_LATE7`, `sys/cmm.py` `L6_FIRST_C`·`L6_LAST_C`)에서 번호, 기존 번호 그대로. 정책명세 상태 이력·데이터 변경 로그 항, 코드 번호 조 새 항, 넘김(정산) 줄, 정산 정책명세 넘김(시스템) 줄 [반영].'),
+ _h1212b('SY-63', '공통코드 `RESERVED_KEY_TYPE`·`ARCHIVE_REASON`·`SUBJECT_TYPE` 값',
+  '재사용 금지 값 유형 `AFFILIATE_CD`, 분리 보관 사유 `AFFILIATE_TAX_RECORD`(회원 ID NULL, 원래 행 값 참조, 신고 기한 + 5년), 정보주체 유형 `AFFILIATE`(참조 값 = 제휴처 ID), 모두 2차(`CODE_PHASE`), 값 목록 CHECK는 정의서 생성 때 값 행을 따라 고쳐짐. 번호는 늦은 블록 6. 정책명세 재사용 금지·분리 보관·접속 기록 항.'),
+]
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

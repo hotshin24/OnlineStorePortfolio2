@@ -335,14 +335,26 @@ JOBS = [
  ('SYS_STAT_DAILY_AGGREGATE', '통계 일 집계 (일 매출·일 회원, 전날 + 최근 n일 재집계)', 'SYS', _D, '매일 01:30', 1440, 60, 10, 'Y', 0, None, None, '통계 ST-5 A, ST-7 A, ST-8 A, ST-35 A'),
  # 상품 판매 일 집계 (2026-12-10 상품 PC-338 A, 1차): 판매 일 집계를 1차로 당김(PC-334 A). 같은 이유로 BT 번호 없이 상품 결정 근거로 끝에 더함(1차 시드 47번)
  ('PRD_SALES_AGGREGATE', '상품 판매 일 집계 (SKU × 결제 완료 일자, 전날 + 최근 n일 재집계)', 'PRD', _D, '매일 01:20', 1440, 60, 10, 'Y', 0, None, None, '상품 39 D, PC-334 A, PC-337 A, PC-338 A'),
+ # 정산·이체 2차 작업 9개 (BT-49 A·BT-50 A, 2026-12-12): 기존 작업 ID를 지키려고 끝에 둔다. 이름·시각은 제안값
+ ('SCM_SETTLEMENT_REVENUE', '정산 매출 인식 (배송 완료·취소·반품 사건을 매출 인식 원장으로, 운임 배분)', 'SCM', _M, '매일 02:30', 1440, 60, 10, 'Y', 0, None, None, '정산 WC-19 C, WC-31 A, WC-51 A, WC-62 A, WC-63 B, BT-49 A'),
+ ('SCM_SETTLEMENT_PG_RECON', 'PG 정산 자료 수집·대사 (건별 내역·지급 합계 ↔ 결제·취소)', 'SCM', _M, '매일 05:00', 1440, 60, 10, 'Y', 2, 15, None, '정산 WC-24 A, WC-25 A, WC-27 A, WC-51 A, BT-49 A'),
+ ('SCM_SETTLEMENT_BANK_RECON', '회사 계좌 거래 대사 (PG 지급·이체 참조 번호 ↔ 계좌 거래)', 'SCM', _M, '매일 06:30', 1440, 60, 10, 'Y', 2, 15, None, '정산 WC-36 A, WC-51 A, 결제 PYC-212 A, BT-49 A'),
+ ('SCM_SETTLEMENT_DAILY_CHECK', '정산 매일 검증 (값 참조 대상, 원장 합계, 마감 달 변경 없음)', 'SCM', _M, '매일 07:00', 1440, 60, 10, 'Y', 0, None, None, '정산 WC-51 A, 재고 IC-528 A, BT-49 A'),
+ ('SCM_SETTLEMENT_MONTHLY', '정산 월 집계·마감 준비 (월 매출·원가·부가세·잔액, 가마감)', 'SCM', _M, '매월 1일 05:30', 44640, 120, 10, 'Y', 0, None, None, '정산 WC-38 A, WC-43 A, WC-45 A, WC-51 A, WC-60 A, BT-49 A'),
+ ('SCM_SETTLEMENT_PURGE', '정산 보관 기한 정리 (장부 10년, 계좌 거래 내역)', 'SCM', _D, '매월 1일 06:00', 44640, 60, 10, 'Y', 0, None, None, '정산 WC-49 A, WC-57 A, BT-49 A·BT-50 A'),
+ ('SCM_SETTLEMENT_AFFILIATE_PURGE', '제휴처 개인정보 파기 (계좌·연락처 파기, 이름·주민등록번호 분리 보관)', 'SCM', _M, '매일 04:05', 1440, 30, 10, 'Y', 0, None, None, '정산 WC-56 A, 시스템 SY-63 A, BT-50 A'),
+ ('PAY_TRANSFER_SEND', '은행 이체 보내기 (출금 요청·계좌 송금 환불)', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-213 A, 정산 WC-52 A, BT-49 A'),
+ ('PAY_TRANSFER_INQUIRY', '은행 이체 결과 조회·같은 번호 재전송', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-213 A, PYC-172 A, BT-49 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
-PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE']  # BT-25 A, BT-32 A, BT-40 A
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
-# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A)
+# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A)
 JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'CLM_PII_PURGE', 'CLM_DAILY_CHECK',
                                'PRM_COUPON_EXPIRE', 'PRM_COUPON_PACK_ISSUE', 'PRM_BUDGET_AGGREGATE', 'PRM_DAILY_CHECK', 'PRM_RETENTION_PURGE',
                                'PRM_DISPLAY_PUBLISH', 'PRM_DISPLAY_MAPPING', 'PRM_DISPLAY_USAGE_EXPIRE', 'PRM_DISPLAY_PURGE', 'PRM_DISPLAY_DAILY_CHECK',
-                               'PRM_REVIEW_AGGREGATE', 'PRM_REVIEW_PURGE', 'PRM_REVIEW_DAILY_CHECK', 'CLM_INQUIRY_DEADLINE_MONITOR', 'CLM_INQUIRY_AUTO_CLOSE', 'CLM_INQUIRY_PURGE')}  # BT-42 A, BT-46 A
+                               'PRM_REVIEW_AGGREGATE', 'PRM_REVIEW_PURGE', 'PRM_REVIEW_DAILY_CHECK', 'CLM_INQUIRY_DEADLINE_MONITOR', 'CLM_INQUIRY_AUTO_CLOSE', 'CLM_INQUIRY_PURGE',
+                               'SCM_SETTLEMENT_REVENUE', 'SCM_SETTLEMENT_PG_RECON', 'SCM_SETTLEMENT_BANK_RECON', 'SCM_SETTLEMENT_DAILY_CHECK', 'SCM_SETTLEMENT_MONTHLY',
+                               'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'PAY_TRANSFER_SEND', 'PAY_TRANSFER_INQUIRY')}  # BT-42 A, BT-46 A, BT-49 A
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

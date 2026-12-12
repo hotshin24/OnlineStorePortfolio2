@@ -3528,6 +3528,12 @@ C += [
  _h1212('OC-359', '`ORD_ORDER_SUPPLEMENT.FREEBIE_UNIT_VALUE_AMT` 설명, 정책명세 사은품 조',
   '컬럼 없음. 가액 사본 원천을 `SCM_FREEBIE_ITEM.FREEBIE_VALUE_AMT`로(OC-340 A "마스터 가액 컬럼은 사은품 마스터 설계 때"를 닫음), 주문 생성 트랜잭션이 상품 행 뒤·주문 행 INSERT 앞에 품목 행을 `FOR SHARE`로 읽어 사용 여부 Y 확인 뒤 복사, 사용 여부 N이면 사은품을 넣지 않음. 정책명세 사은품 조 새 항(2차).'),
 ]
+from q1212b import entry as _h1212b  # 2026-12-12 정산 넘김 받기 (handoff/orig_2026-12-12b.md, 경위·질문 목록은 정산 WC-59 경위, reviewelio24 계정)
+C += [
+ _h1212b('OC-360', '`ORD_CART.AFFILIATE_ID`, `ORD_ORDER_ITEM.AFFILIATE_ID`',
+  '두 칸 제약 칸을 FK → `SCM_SETTLEMENT_AFFILIATE`(정산 제휴처 마스터, 2차라 제약 2차, 1차-6 A), 장바구니 IX `IX_ORD_CART_AFFILIATE_ID`, 주문 상품은 기존 IX `IX_ORD_ORDER_ITEM_AFFILIATE_ID`가 FK 인덱스를 겸함. 설명의 "정산 도메인을 설계할 때 정하고" 문장을 바꿈. 주문 상품은 1차 컬럼이나 제약·설명 칸만 바뀌어 확정 체크 유지(OC-343 A와 같은 기준). '
+  '`CONFIRM` 다른 도메인 FK 문장, 정책명세 넘김(정산 STL) 과세 금액·공급 시기·임직원 할인·기타 적립분 줄과 넘김(시스템·정산) 제휴처 줄 [반영], 미결 목록의 제휴처 줄 지움. ERD 주문 관계 요약에 제휴처 상자·선 2개. 1차 DDL(`V9__ord.sql`, `V12__cross_fk.sql` 1차 밖 부모 FK 주석)은 구현 계정 넘김. 정산 정책명세 넘김(주문) 줄 [반영].'),
+]
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

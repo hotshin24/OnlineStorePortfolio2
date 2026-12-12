@@ -14,7 +14,8 @@ ORD_PII = _ORDJ['pii_values']['codes'] if _ORDJ else {}
 import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
 ATTR_FMT = {'REQUEST_REASON_CD': [(1, 'INTEGER')], 'PICKUP_REASON_CD': [(1, 'INTEGER')], 'DELIVERY_SERVICE_TYPE_CD': [(1, 'TIME'), (2, 'INTEGER'), (3, 'TEXT')],
             'REMOTE_AREA_CD': [(1, 'INTEGER')], 'REQUEST_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')],
-            'SHIPMENT_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')]}  # 2026-12-07 DC-200 A
+            'SHIPMENT_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')],
+            'NON_ORDER_TYPE_CD': [(1, 'CODE', 'SETTLEMENT_ACCOUNT')]}  # 2026-12-07 DC-200 A, 비주문 유형 비용 계정 DC-206 A (2026-12-12)
 SHARED_CMM = {'API_CALL_RESULT': '결제가 같은 그룹을 씀', 'SIGNATURE_VERIFICATION_RESULT': '결제가 같은 그룹을 쓰고 검증 대기 `PENDING`을 더함 (배송 CHECK에는 없음, 번호는 결제 공통코드 문서)'}  # 결제 답 3 A (2026-12-05)
 
 _by = {t['t']: t for t in T}

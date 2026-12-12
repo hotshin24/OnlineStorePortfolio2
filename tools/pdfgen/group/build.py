@@ -15,7 +15,7 @@ GROUPS = [
  ('마케팅전시', '마케팅·전시', 'Marketing and Display', 'PRM', [('prm', 'prm', '프로모션', 'PRM', 'PM', 'prm_content'), ('dsp', 'dsp', '전시', 'PRM', 'PM', 'dsp_content'), ('rvw', 'rvw', '리뷰', 'RVW', 'PM', 'rvw_content')]),
  ('고객지원', '고객 지원', 'Customer Support', 'CLM', [('clm', 'clm', '클레임', 'CLM', 'CL', 'clm_content'), ('cs', 'cs', '고객센터', 'CLM', 'CL', 'cs_content')]),
  ('공급정산', '공급·정산', 'Supply and Settlement', 'SCM', [('wms', 'wms', '창고', 'WMS', 'WC', 'wms_content'),
-   ('stl', 'stl', '정산', 'SCM', 'WC', 'stl_content')]),  # 정산 (2026-12-12 WC-14~WC-58, 통합 뒤 설계한 부)
+   ('stl', 'stl', '정산', 'SCM', 'WC', 'stl_content')]),  # 정산 (2026-12-12 WC-14~WC-63, 통합 뒤 설계한 부)
 ]
 LATER = {'운영기반': '', '마케팅전시': '', '고객지원': '', '공급정산': '생산·소싱'}
 DOCS = [  # (작업 파일, 문서 이름, 출력 방식, 저장 경로 폴더, 저장 파일 이름 형식)
