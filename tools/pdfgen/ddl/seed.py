@@ -30,7 +30,8 @@ SEED_PERMISSIONS = {('SHIPMENT', 'WRITE'), ('PRD_PRICE_CHANGE', 'APPROVE'), ('PR
                     ('ADMIN_USER', 'READ'), ('ADMIN_USER', 'WRITE'),  # 관리자 계정 권한: 구현 IM-203 A
                     *((m, a) for m in ('SYS_STAT_SALES', 'SYS_STAT_PRODUCT', 'SYS_STAT_MEMBER') for a in ('READ', 'EXPORT')),  # 통계 권한: 구현 IM-220 A
                     ('SYS_NOTIFICATION', 'READ'), ('SYS_NOTIFICATION', 'WRITE'),  # 알림 발송 권한: 구현 IM-232 A·IM-234 A
-                    ('SYS_BATCH', 'READ')}  # 배치 감시·매일 검증 알림 받는 사람: 구현 IM-254 A
+                    ('SYS_BATCH', 'READ'),  # 배치 감시·매일 검증 알림 받는 사람: 구현 IM-254 A
+                    ('STOCK_ADJUST', 'WRITE')}  # 세트 풀기·되묶기: 구현 IM-281 A
 _ids = {}
 def _seed_perm_ids():
     return _ids.get('perm', set())
@@ -41,7 +42,8 @@ def _seed_role_ids():
 STATE = {'SYS_BATCH_JOB': {'USE_YN': 'Y', 'USE_STATUS_CHANGED_AT': None, 'STOP_REASON_CN': None, 'RESPONSIBLE_ADMIN_USER_ID': None,
                            'LAST_ALERTED_AT': None, 'LAST_ALERT_REASON_CD': None, 'LOCK_EXPIRES_AT': None, 'LOCK_OWNER_INSTANCE_NM': None,
                            'CURRENT_BATCH_RUN_ID': None},
-         'SYS_NOTIFICATION_TEMPLATE': {'WRITTEN_BY_ADMIN_USER_ID': None, 'APPROVED_BY_ADMIN_USER_ID': None}}  # 시드에 관리자 행이 없어 비우고, 테스트 데이터가 시드 뒤 채움 (IM-228 A, IM-30 A와 같은 이유)
+         'SYS_NOTIFICATION_TEMPLATE': {'WRITTEN_BY_ADMIN_USER_ID': None, 'APPROVED_BY_ADMIN_USER_ID': None},  # 시드에 관리자 행이 없어 비우고, 테스트 데이터가 시드 뒤 채움 (IM-228 A, IM-30 A와 같은 이유)
+         'SCM_WAREHOUSE': {'LOCATION_STOCK_STARTED_AT': None}}  # 선반 재고 시작(2차, 창고 WC-188 A)은 처음에 비우고 테스트 데이터가 시드 뒤 채움 (IM-80 B와 같은 방식)
 UPD = ('UPDATED_BY_TYPE_CD', 'UPDATED_BY', 'UPDATED_AT')
 
 

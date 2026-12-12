@@ -174,11 +174,48 @@
     <insert id="insertLedger" useGeneratedKeys="true" keyProperty="stockLedgerId">
         INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY,
                                       SHIPMENT_ID, SHIPMENT_REQUEST_ID, STOCK_EXCEPTION_ID, ADJUSTMENT_DETAIL_REASON_CD,
-                                      REQUESTED_ADMIN_ID, APPROVAL_THRESHOLD_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                      REQUESTED_ADMIN_ID, APPROVAL_THRESHOLD_QTY, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, REASON_NOTE_CN,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty},
                 #{shipmentId}, #{shipmentRequestId}, #{stockExceptionId}, #{adjustmentDetailReasonCd},
-                #{requestedAdminId}, #{approvalThresholdQty}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{requestedAdminId}, #{approvalThresholdQty}, #{reversedStockLedgerId}, #{repostedFromStockLedgerId}, #{reasonNoteCn},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <!-- ================= 세트 풀기·되묶기 (구현 IM-277 A~IM-280 A) ================= -->
+
+    <select id="findStockId" resultType="java.lang.Long">
+        SELECT STOCK_ID FROM INV_STOCK WHERE SKU_ID = #{skuId} AND WAREHOUSE_ID = #{warehouseId}
+    </select>
+
+    <!-- 정상 수량 증감. 줄일 때는 판매 가능 수량(정상 − 예약 − 할당) 이내만 (IC-375 A, 안전 재고는 보지 않음 IM-279 A). 0행이면 부족 -->
+    <update id="changeNormalSellable">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+           AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY + #{normalDelta} &gt;= 0
+    </update>
+
+    <select id="findNormalQty" resultType="map">
+        SELECT STOCK_ID, SKU_ID, NORMAL_QTY FROM INV_STOCK
+         WHERE STOCK_ID IN <foreach collection="stockIds" item="id" open="(" separator="," close=")">#{id}</foreach> ORDER BY STOCK_ID
+    </select>
+
+    <!-- 한 요청 키의 세트 원장(정정·재기록 행 제외)과 정정 여부. 키는 {사유}:{요청 키}:{현재고 ID} (IC-374 A), 사유 4개 앞부분 범위 검색 (원장 키 UK) -->
+    <select id="findSetLedgers" resultType="map">
+        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, st.SKU_ID, st.WAREHOUSE_ID, l.STOCK_LEDGER_REASON_CD, l.NORMAL_DELTA_QTY,
+               EXISTS (SELECT 1 FROM INV_STOCK_LEDGER r WHERE r.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID) AS REVERSED
+          FROM INV_STOCK_LEDGER l JOIN INV_STOCK st ON st.STOCK_ID = l.STOCK_ID
+         WHERE l.LEDGER_KEY_VAL LIKE CONCAT('SET\_BREAKDOWN\_OUT:', #{requestKey}, ':%')
+            OR l.LEDGER_KEY_VAL LIKE CONCAT('SET\_BREAKDOWN\_IN:', #{requestKey}, ':%')
+            OR l.LEDGER_KEY_VAL LIKE CONCAT('SET\_ASSEMBLY\_OUT:', #{requestKey}, ':%')
+            OR l.LEDGER_KEY_VAL LIKE CONCAT('SET\_ASSEMBLY\_IN:', #{requestKey}, ':%')
+         ORDER BY l.STOCK_LEDGER_ID
+    </select>
 
     <!-- ================= 재발송 확보 (IM-134 A): 출고 요청 상품 대상, 바로 할당 (4-10 A), 안전 재고까지 (5-1 B) ================= -->
 

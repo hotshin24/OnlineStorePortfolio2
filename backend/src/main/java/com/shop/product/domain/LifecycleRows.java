@@ -62,6 +62,16 @@ public final class LifecycleRows {
         public boolean clearVerification;
     }
 
+    /** 세트 풀기·되묶기 사용 기록 (구현 IM-279 A, IM-280 A): 누적 증감(0 미만이면 CHECK가 막음) */
+    public static class ComponentUse extends Audited {
+        public long setSkuId;
+        public long componentSkuId;
+        public int breakdownDelta;
+        public int repackDelta;
+        public boolean use;
+        public LocalDateTime at;
+    }
+
     /** 구성 확인 (조건부 UPDATE) */
     public static class Verify extends Audited {
         public long setSkuId;

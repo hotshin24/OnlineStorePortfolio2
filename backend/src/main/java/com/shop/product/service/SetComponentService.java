@@ -131,6 +131,48 @@ public class SetComponentService {
         return new Verified(setSkuId, mapper.verifyComponents(v));
     }
 
+    // ================================================================ 세트 풀기·되묶기 지원 (재고 모듈이 부름, 구현 IM-277 A~IM-280 A)
+
+    public record Component(long componentSkuId, int componentQty, int breakdownTotalQty, int repackTotalQty) {}
+
+    /**
+     * 풀기·되묶기·정정 트랜잭션의 앞부분 (IC-503 A ②③④): 세트 SKU 행 FOR UPDATE → 구성 행 FOR UPDATE.
+     * check면 세트 스타일·구성품 순번 1~구성품 수 완결·모든 행 다른 관리자 확인을 검사한다 (IC-378 C, PC-121 A, PC-154 A). 정정은 원래 처리가 이미 검사를 통과했으므로 건너뛴다.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public List<Component> lockForConversion(long setSkuId, boolean check) {
+        Map<String, Object> set = mapper.lockSetSku(setSkuId);
+        if (set == null) throw new BusinessException(ErrorCode.SET_CONVERSION_INVALID, "SKU가 없습니다: " + setSkuId);
+        List<Map<String, Object>> rows = mapper.lockComponents(setSkuId);
+        if (check) {
+            if (!"SET".equals(set.get("STYLE_COMPOSITION_TYPE_CD")))
+                throw new BusinessException(ErrorCode.SET_CONVERSION_INVALID, "세트 스타일의 SKU만 풀고 묶을 수 있습니다 (구성 유형 " + set.get("STYLE_COMPOSITION_TYPE_CD") + ").");
+            int pieceQty = num(set.get("PIECE_QTY"));
+            Set<Integer> pieces = new TreeSet<>(), want = new TreeSet<>();
+            for (Map<String, Object> r : rows) pieces.add(num(r.get("PIECE_SN")));
+            for (int i = 1; i <= pieceQty; i++) want.add(i);
+            if (rows.size() != pieceQty || !pieces.equals(want))
+                throw new BusinessException(ErrorCode.SET_CONVERSION_INVALID, "구성품 순번이 1부터 구성품 수 " + pieceQty + "까지 빠짐없이 있어야 합니다: " + pieces);
+            if (rows.stream().anyMatch(r -> r.get("VERIFIED_AT") == null))
+                throw new BusinessException(ErrorCode.SET_CONVERSION_INVALID, "다른 관리자의 구성 확인을 마치지 않은 세트입니다.");
+        }
+        return rows.stream().map(r -> new Component(((Number) r.get("COMPONENT_SKU_ID")).longValue(), num(r.get("COMPONENT_QTY")),
+                num(r.get("BREAKDOWN_COMPONENT_TOTAL_QTY")), num(r.get("REPACK_COMPONENT_TOTAL_QTY")))).toList();
+    }
+
+    /** 구성 행 누적 수량 반영 (IC-503 A ⑦, IC-504 A). use = 풀기·되묶기(사용 일시도), 정정은 누적만 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void recordUse(long setSkuId, long componentSkuId, int breakdownDelta, int repackDelta, boolean use, LocalDateTime at) {
+        LifecycleRows.ComponentUse u = new LifecycleRows.ComponentUse();
+        u.setSkuId = setSkuId;
+        u.componentSkuId = componentSkuId;
+        u.breakdownDelta = breakdownDelta;
+        u.repackDelta = repackDelta;
+        u.use = use;
+        u.at = at;
+        if (mapper.addComponentUse(u) != 1) throw new BusinessException(ErrorCode.SET_CONVERSION_INVALID, "세트 구성 행이 없습니다: 구성 SKU " + componentSkuId);
+    }
+
     public List<Map<String, Object>> list(long setSkuId) {
         return mapper.findComponents(setSkuId);
     }

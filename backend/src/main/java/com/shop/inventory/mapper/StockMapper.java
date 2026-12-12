@@ -75,4 +75,15 @@ public interface StockMapper {
     int findSafetyStockUsed(@Param("stockId") long stockId, @Param("qty") int qty);
 
     void insertDirectCommitment(CommitmentRow row);
+
+    // ---- 세트 풀기·되묶기 (구현 IM-277 A~IM-280 A)
+
+    Long findStockId(@Param("skuId") long skuId, @Param("warehouseId") long warehouseId);
+
+    /** 정상 수량 증감, 줄일 때는 판매 가능 수량 이내만 (IC-375 A). 0행이면 부족 */
+    int changeNormalSellable(StockChange change);
+
+    List<java.util.Map<String, Object>> findNormalQty(@Param("stockIds") Collection<Long> stockIds);
+
+    List<java.util.Map<String, Object>> findSetLedgers(@Param("requestKey") String requestKey);
 }

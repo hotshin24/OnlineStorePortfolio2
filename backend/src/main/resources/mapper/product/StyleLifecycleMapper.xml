@@ -195,4 +195,13 @@
         UPDATE PRD_SET_COMPONENT SET VERIFIED_AT = #{at}, VERIFIED_BY_ADMIN_ID = #{adminId}, <include refid="setUpdated"/>
          WHERE SET_SKU_ID = #{setSkuId} AND VERIFIED_AT IS NULL
     </update>
+
+    <update id="addComponentUse">
+        UPDATE PRD_SET_COMPONENT
+           SET BREAKDOWN_COMPONENT_TOTAL_QTY = BREAKDOWN_COMPONENT_TOTAL_QTY + #{breakdownDelta},
+               REPACK_COMPONENT_TOTAL_QTY = REPACK_COMPONENT_TOTAL_QTY + #{repackDelta},
+               <if test="use">FIRST_USED_AT = COALESCE(FIRST_USED_AT, #{at}), LAST_USED_AT = #{at},</if>
+               <include refid="setUpdated"/>
+         WHERE SET_SKU_ID = #{setSkuId} AND COMPONENT_SKU_ID = #{componentSkuId}
+    </update>
 </mapper>

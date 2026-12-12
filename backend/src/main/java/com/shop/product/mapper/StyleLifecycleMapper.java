@@ -83,4 +83,7 @@ public interface StyleLifecycleMapper {
     int deleteComponent(@Param("setSkuId") long setSkuId, @Param("componentSkuId") long componentSkuId);
 
     int verifyComponents(LifecycleRows.Verify v);
+
+    /** 세트 풀기·되묶기·정정이 쓴 구성품 누적 수량 (IC-503 A ⑦, IC-504 A). use면 최초(비었을 때)·마지막 사용 일시도 */
+    int addComponentUse(LifecycleRows.ComponentUse u);
 }
