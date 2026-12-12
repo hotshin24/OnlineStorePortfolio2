@@ -126,6 +126,12 @@ for g in [1, 2, 3, 4, 5, 6, 7, 9]:
             why = (f'그룹 {g}의 앞부분 원문은 {_first[g]} 경위.' if g < 9 else f'법률 대조 메시지 앞부분은 {_first[g]} 경위.') + '\n\n[질문 원문]\n' + why
         gl = f'그룹 {g}' if g < 9 else '법률 검토 (ST-36~ST-38)'
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{gl} 답 "{ANS[g]}" ({ANS_AT[g]}, {no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
+# 2026-12-12 생산·소싱 넘김 받기 (ST-39, bellashoes24 계정 질문·hotshin24 계정 반영). 질문 원문은 handoff/orig_2026-12-12d.md, 경위·질문 목록은 재고 IC-530 경위
+import importlib.util as _iu
+_sp = _iu.spec_from_file_location('q1212d', os.path.join(HERE, '..', 'handoff', 'q1212d.py')); _q = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q)
+_e = _q.entry('ST-39', '`stat/data.py` `LATER_STATS` "원가·이익 통계", 정책명세 적용 범위 2차 항',
+  '2차 목록 "원가·이익 통계" 항의 원천을 정산 매출 인식 원장(순매출·원가, 결산 확정한 달만)과 상품 시즌 목표 이익률로, 지표 예에 시즌 × 브랜드 매출총이익률(상품 PC-246 A, 생산·소싱 WC-251 A). 정책명세 적용 범위 2차 항 끝 문장. 집계 테이블은 2차 통계 설계 때. 생산·소싱 정책명세 넘김(통계) 줄 [반영].')
+C.append(_e[:8] + ('그룹 3 답 "a, a, a, a, a, a, a" (생산·소싱 넘김 받기, 2026-12-12, ST-39 A), 추천안',) + _e[9:])
 assert [c[0] for c in C] == [f'ST-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

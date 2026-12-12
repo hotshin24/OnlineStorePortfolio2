@@ -474,6 +474,12 @@ C += [
  _h1212c('BT-51', '`bat/data.py` `JOBS`·`JOB_PHASE`, `CLM_DAILY_CHECK` 설명',
   '`JOBS` 끝에 2차 작업 `DLV_ACCIDENT_DEADLINE_MONITOR`(앱 배치, 매일 09:00, 한도 10·5분은 클레임 기한 감시와 같은 제안값). 작업 76 → 77개(1차 47 그대로, 테스트 데이터 시드·V13 그대로, 2차 30개). 정책명세 새 조 "배송 사고 작업 (2차)". `CLM_DAILY_CHECK` 이름과 정책명세 문장을 고객센터 CL-96 A대로 고침. 배송 정책명세 넘김(배치) 줄 [반영].'),
 ]
+from q1212d import entry as _h1212d  # 2026-12-12 생산·소싱 넘김 받기 질문 원문 (bellashoes24 계정 질문·hotshin24 계정 반영)
+C += [
+ _h1212d('BT-52', '`bat/data.py` `JOBS`·`JOB_PHASE`·`PII_PURGE_JOBS`, 정책명세 새 조·부록',
+  '`JOBS` 끝에 2차 작업 6개(`SCM_EXCHANGE_RATE_COLLECT` 평일 09:30, `SCM_DELAY_MONITOR` 매일 08:00, `SCM_PAYMENT_DUE_MONITOR` 매일 08:10, `SCM_LEADTIME_MONITOR` 매주 월 07:00, `SCM_SOURCING_DAILY_CHECK` 매일 06:10 앱 배치, `SCM_SOURCING_RETENTION_PURGE` 매일 04:15 DB 이벤트), `JOB_PHASE` 2차, 작업 77 → 83개(1차 47 그대로), '
+  '파기 작업 15 → 16개. 기록 주: 질문 예시의 지급 기한 감시 "법정 기한 D-3"은 생산·소싱 정책값 `PAYMENT_DUE_ALERT_DAYS`(WC-244 A, 5일 [제안])와 달라, 작업 설명은 정책값을 따르게 적음. 정책명세 새 조 "생산·소싱 작업 (2차)", 넘김(생산·소싱) 줄, 부록. 1차 시드 그대로. 생산·소싱 정책명세 넘김(배치) 줄 [반영].'),
+]
 
 CHANGED = {
  'BT-23': '2026-12-06 법률 검토 BT-25 A·BT-26 A로 바뀜: 개인정보 파기 작업은 작업 행 `PII_PURGE_YN = Y`로 표시하고, 실행 이력을 시드 60개월 대신 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 둔다(법정 기간이 아니라 연 1회 이행 점검 증빙 기준). 아래 본문의 60개월·[확인 필요: 법무]는 당시 기록이다.',

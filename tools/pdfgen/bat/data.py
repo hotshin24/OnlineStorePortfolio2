@@ -347,17 +347,25 @@ JOBS = [
  ('PAY_TRANSFER_INQUIRY', '은행 이체 결과 조회·같은 번호 재전송', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-213 A, PYC-172 A, PYC-215 A, BT-49 A'),
  # 배송 사고 기한 감시 2차 작업 1개 (BT-51 A, 2026-12-12): 출고·회수 사고를 한 작업이 함께 본다
  ('DLV_ACCIDENT_DEADLINE_MONITOR', '배송 사고 기한 감시 (통지·보완 기한, 책임 소멸일, 다음 확인 예정일, 출고·회수)', 'DLV', _M, '매일 09:00', 1440, 10, 5, 'Y', 0, None, None, '배송 DC-221 A, 알림 NT-49 A, BT-51 A'),
+ # 생산·소싱 2차 작업 6개 (BT-52 A, 2026-12-12): 기존 작업 ID를 지키려고 끝에 둔다. 시각은 질문 표의 제안값
+ ('SCM_EXCHANGE_RATE_COLLECT', '환율 수집 (평일 고시 매매기준율, 주 1회 과세환율)', 'SCM', _M, '평일 09:30', 1440, 30, 10, 'Y', 2, 15, None, '생산·소싱 WC-232 A, WC-255 A, BT-52 A'),
+ ('SCM_DELAY_MONITOR', '입고 지연 감시 (납기 확인 없이 예정일이 지난 입고 예정, 공정 일정 지연)', 'SCM', _M, '매일 08:00', 1440, 10, 5, 'Y', 0, None, None, '생산·소싱 WC-247 A, WC-255 A, 재고 5-9 A, 알림 NT-50 A, BT-52 A'),
+ ('SCM_PAYMENT_DUE_MONITOR', '협력사 지급 기한 감시 (법정 지급 기한 정책값 `PAYMENT_DUE_ALERT_DAYS` 전부터 매일)', 'SCM', _M, '매일 08:10', 1440, 10, 5, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-263 A, 알림 NT-50 A, BT-52 A'),
+ ('SCM_LEADTIME_MONITOR', '리드타임 감시 (약정·실제 리드타임과 재고 등급 표준 조달 일수 차이)', 'SCM', _M, '매주 월 07:00', 10080, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-229 A, WC-255 A, 재고 IC-461 A·IC-532 A, 알림 NT-50 A, BT-52 A'),
+ ('SCM_SOURCING_DAILY_CHECK', '생산·소싱 매일 검증 (발주 라인 수량, 발주 제조국, 서면 발급, 협력사 업체 유형 등)', 'SCM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '생산·소싱 WC-224 A, WC-235 A, WC-255 A, WC-259 A, 상품 PC-341 A, 시스템 SY-66 A, BT-52 A'),
+ ('SCM_SOURCING_RETENTION_PURGE', '생산·소싱 보관 정리 (협력사 담당자 연락처 파기, 보관 기한 지난 서면·원장)', 'SCM', _D, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-257 A, 회원 C-290 A, BT-52 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
-PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
-# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A), 배송 사고 감시 1개(BT-51 A)
+# 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A), 배송 사고 감시 1개(BT-51 A), 생산·소싱 작업 6개(BT-52 A)
 JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'CLM_PII_PURGE', 'CLM_DAILY_CHECK',
                                'PRM_COUPON_EXPIRE', 'PRM_COUPON_PACK_ISSUE', 'PRM_BUDGET_AGGREGATE', 'PRM_DAILY_CHECK', 'PRM_RETENTION_PURGE',
                                'PRM_DISPLAY_PUBLISH', 'PRM_DISPLAY_MAPPING', 'PRM_DISPLAY_USAGE_EXPIRE', 'PRM_DISPLAY_PURGE', 'PRM_DISPLAY_DAILY_CHECK',
                                'PRM_REVIEW_AGGREGATE', 'PRM_REVIEW_PURGE', 'PRM_REVIEW_DAILY_CHECK', 'CLM_INQUIRY_DEADLINE_MONITOR', 'CLM_INQUIRY_AUTO_CLOSE', 'CLM_INQUIRY_PURGE',
                                'SCM_SETTLEMENT_REVENUE', 'SCM_SETTLEMENT_PG_RECON', 'SCM_SETTLEMENT_BANK_RECON', 'SCM_SETTLEMENT_DAILY_CHECK', 'SCM_SETTLEMENT_MONTHLY',
                                'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'PAY_TRANSFER_SEND', 'PAY_TRANSFER_INQUIRY',
-                               'DLV_ACCIDENT_DEADLINE_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A
+                               'DLV_ACCIDENT_DEADLINE_MONITOR', 'SCM_EXCHANGE_RATE_COLLECT', 'SCM_DELAY_MONITOR', 'SCM_PAYMENT_DUE_MONITOR', 'SCM_LEADTIME_MONITOR',
+                               'SCM_SOURCING_DAILY_CHECK', 'SCM_SOURCING_RETENTION_PURGE')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

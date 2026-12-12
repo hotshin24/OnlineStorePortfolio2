@@ -430,6 +430,12 @@ C += [
  _h1212c('NT-49', '공통코드 `NOTIFICATION_TYPE` 값 `DLV_ACCIDENT_DEADLINE_ALERT`',
   '2차 알림 종류 `DLV_ACCIDENT_DEADLINE_ALERT`(이메일, 우선순위 3, 정책값 기본 보관, 키 `{종류}:{기준 일자 YYYYMMDD}:{관리자 ID}`), 수신자는 담당 관리자·없으면 출고 권한 (`SHIPMENT`, `WRITE`) 관리자 모두. 번호 103716(`LATE_TYPES5`), 기존 번호 그대로, 종류 46 → 47개. 정책명세 알림 종류 조 새 항(2차)과 부록 표. 배송 정책명세 넘김(알림) 줄 [반영].'),
 ]
+from q1212d import entry as _h1212d  # 2026-12-12 생산·소싱 넘김 받기 질문 원문 (bellashoes24 계정 질문·hotshin24 계정 반영)
+C += [
+ _h1212d('NT-50', '공통코드 `NOTIFICATION_TYPE` 값 `SCM_DELAY_ALERT`·`SCM_PAYMENT_DUE_ALERT`·`SCM_LEADTIME_ALERT`',
+  '2차 알림 종류 3개(이메일, 대체 없음, 우선순위 3, 정책값 기본 보관, 키 `{종류}:{기준 일자 YYYYMMDD}:{관리자 ID}`, 건 목록은 템플릿 변수), 수신자는 발주 담당 관리자(지연·리드타임)와 매입·지급 `WRITE` 권한 관리자마다(지급 기한). '
+  '번호는 알림 늦은 블록 3 끝 103717~103719(`LATE_TYPES6`, 블록 103720까지), 기존 번호 그대로. 기록 주: 추천 이유의 "D-3부터 매일"은 생산·소싱 정책값 `PAYMENT_DUE_ALERT_DAYS`(5일 [제안]) 전부터로 적음. 정책명세 알림 종류 조 새 항·넘김(생산·소싱) 줄·부록. 생산·소싱 정책명세 넘김(알림) 줄 [반영].'),
+]
 
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {

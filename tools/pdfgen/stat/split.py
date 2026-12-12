@@ -17,8 +17,11 @@ def main(out):
     for c in C:
         no, ti = c[0], c[1]
         grp = c[8].split(' 답 ')[0]
-        g0 = next(f for g, f in _first.items() if grp == (f'그룹 {g}' if g < 9 else '법률 검토 (ST-36~ST-38)'))
-        meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 운영 기반 묶음 통계 결정 · {grp} · 2026-12-10 대화로 결정'
+        if no == 'ST-39':  # 2026-12-12 생산·소싱 넘김 받기 (경위·질문 목록은 재고 IC-530 경위)
+            grp, g0 = '생산·소싱 넘김 받기 그룹 3', '재고 IC-530'
+        else:
+            g0 = next(f for g, f in _first.items() if grp == (f'그룹 {g}' if g < 9 else '법률 검토 (ST-36~ST-38)'))
+        meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 운영 기반 묶음 통계 결정 · {grp} · {"2026-12-12" if no == "ST-39" else "2026-12-10"} 대화로 결정'
         body = (f'<h1>통계 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'
                 '<div class="box">질문과 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
                 f'굵은 기호가 추천안, 파란 행이 고른 안이다. 패턴 검토 원문은 ST-1 경위 칸, 이 그룹 질문 메시지의 앞부분은 {g0} 경위 칸(같은 폴더의 PDF)에 있다.</div>' + one(c))

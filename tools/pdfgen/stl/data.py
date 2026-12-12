@@ -204,7 +204,8 @@ table(t='SKU_MONTHLY_COST', ko='품목 월 원가 (상품·사은품·운영자�
   cnt('OPENING_QTY', '월초 수량', 'Opening Quantity', '앞 달 월말 수량.'),
   won0('OPENING_AMT', '월초 금액', 'Opening Amount', '앞 달 월말 금액.'),
   cnt('INBOUND_QTY', '입고 수량', 'Inbound Quantity', '생산·구매 입고 합계.'),
-  won0('INBOUND_AMT', '입고 금액', 'Inbound Amount', '상품·사은품·운영자재 모두 생산·소싱의 확정 매입 단가 × 수량 + 관세·운임 배분 (생산·소싱 넘김).'),
+  won0('INBOUND_AMT', '입고 금액', 'Inbound Amount', '그 달 재고 생산·구매 입고 원장 행마다 (수량 × 그 입고 예정·자재 입고 행의 생산·소싱 입고 원가 `SCM_RECEIPT_COST.CONFIRMED_UNIT_COST_AMT`)의 합. 원 미만 반올림, 끝수는 금액이 가장 큰 행. '
+   '상품·사은품·운영자재 모두 같은 경로 (WC-67 A, 생산·소싱 WC-236 A·WC-238 A·WC-239 A). 예: 200 × 98,400 + 100 × 99,000(임시 확정) = 29,580,000원.'),
   ('SOLD_QTY', '순 판매 수량', 'Net Sold Quantity', 'INT', 'N', '0', '', '그 달 매출 인식 원장의 인식 수량 합계. 반품이 더 많으면 음수. 사은품·운영자재는 0 (CHECK).'),
   won('COST_OF_GOODS_SOLD_AMT', '매출원가', 'Cost of Goods Sold Amount', '원장 원가 합계. 반품은 처음 인식 단가로 되돌린다 (WC-46 A).'),
   ('OTHER_OUT_QTY', '기타 순 출고 수량', 'Net Other Outbound Quantity', 'INT', 'N', '0', '', '폐기, 실사 조정, 비주문 출고, 재발송 등. 사은품 주문 출고와 운영자재 사용도 여기 든다. 실사 초과면 음수.'),
@@ -231,7 +232,7 @@ table(t='ADJUSTMENT_LEDGER', ko='손실·조정 원장', en='Settlement Adjustme
  cols=[
  ('식별', [
   ('ADJUSTMENT_LEDGER_ID', '손실·조정 원장 고유 식별 번호', 'Adjustment Ledger Unique Identifier', ID, 'N', '', 'PK', ''),
-  ('LEDGER_KEY_VAL', '원장 중복 방지 키', 'Ledger Idempotency Key', 'VARCHAR(100)', 'N', '', 'UK', '예: `CHARGEBACK:{차지백 ID}`, `COMPENSATION:{WAYBILL 또는 PICKUP}:{사고 ID}:{순번}`(배상 수익, 나눠 받으면 순번마다 1행, WC-65 A), `MANUAL:{요청 화면 키}`.'),
+  ('LEDGER_KEY_VAL', '원장 중복 방지 키', 'Ledger Idempotency Key', 'VARCHAR(100)', 'N', '', 'UK', '예: `CHARGEBACK:{차지백 ID}`, `COMPENSATION:{WAYBILL 또는 PICKUP}:{사고 ID}:{순번}`(배상 수익, 나눠 받으면 순번마다 1행, WC-65 A), `LANDED_COST:{부대비 청구 ID}`(늦은 부대비, WC-68 A), `FX:{지급 건 ID}`(환차손익, WC-69 A), `MANUAL:{요청 화면 키}`.'),
   cd('ADJUSTMENT_TYPE_CD', '조정 유형 코드', 'Adjustment Type Code', ck='CK (값 목록), CK (테이블 수준)', desc='무슨 금액인지.'),
  ]),
  ('금액·달', [
@@ -250,8 +251,8 @@ table(t='ADJUSTMENT_LEDGER', ko='손실·조정 원장', en='Settlement Adjustme
  ]),
  ('승인', [
   fk('REQUEST_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requesting Administrator Identifier', 'SYS_ADMIN_USER', 'Y', extra='CK (테이블 수준)', desc='배치가 만든 행이면 NULL. ' + _ADM),
-  fk('APPROVER_ADMIN_USER_ID', '승인 관리자 식별 번호', 'Approving Administrator Identifier', 'SYS_ADMIN_USER', extra='CK (테이블 수준)', desc='재무 승인자. 요청자와 다른 사람 (CHECK, WC-51 A). 승인된 뒤에만 행을 넣는다 (반영 해석).'),
-  ts('APPROVED_AT', '승인 일시', 'Approved At', '', null='N'),
+  fk('APPROVER_ADMIN_USER_ID', '승인 관리자 식별 번호', 'Approving Administrator Identifier', 'SYS_ADMIN_USER', 'Y', extra='CK (테이블 수준)', desc='재무 승인자. 요청자와 다른 사람 (CHECK, WC-51 A). 승인된 뒤에만 행을 넣는다 (반영 해석). 환차손익(`FOREIGN_EXCHANGE_DIFFERENCE`)은 계산 값이라 승인 없이 배치가 넣어 NULL이고, 다른 유형은 NOT NULL (CHECK, WC-69 A).'),
+  ts('APPROVED_AT', '승인 일시', 'Approved At', '승인 관리자와 함께 NULL / NOT NULL (CHECK, WC-69 A).', null='Y', ck='CK (테이블 수준)'),
  ]),
  ],
  idx=['UK `UK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_LEDGER_KEY_VAL` (`LEDGER_KEY_VAL`)', 'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_YM_TYPE` (`ADJUSTMENT_YM`, `ADJUSTMENT_TYPE_CD`)',
@@ -260,6 +261,7 @@ table(t='ADJUSTMENT_LEDGER', ko='손실·조정 원장', en='Settlement Adjustme
       'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_APPROVER_ADMIN` (`APPROVER_ADMIN_USER_ID`, FK)'],
  check=['`REQUEST_ADMIN_USER_ID IS NULL OR REQUEST_ADMIN_USER_ID <> APPROVER_ADMIN_USER_ID` (WC-51 A)',
         '`(SOURCE_TABLE_NM IS NULL) = (SOURCE_ROW_ID IS NULL)`',
+        '`(ADJUSTMENT_TYPE_CD = \'FOREIGN_EXCHANGE_DIFFERENCE\') = (APPROVER_ADMIN_USER_ID IS NULL) AND (APPROVER_ADMIN_USER_ID IS NULL) = (APPROVED_AT IS NULL)` (환차손익만 승인 없음, WC-69 A)',
         '`(ADJUSTMENT_TYPE_CD = \'LOSS_RECOVERY\') = (ORIGINAL_ADJUSTMENT_LEDGER_ID IS NOT NULL) AND (ADJUSTMENT_TYPE_CD <> \'LOSS_RECOVERY\' OR ADJUSTMENT_AMT < 0)` (회수는 처음 손실의 반대 금액)',
         '`ORIGINAL_YM <= ADJUSTMENT_YM AND (ADJUSTMENT_TYPE_CD <> \'CLOSED_MONTH_ADJUSTMENT\' OR ORIGINAL_YM < ADJUSTMENT_YM)` (마감 뒤 조정은 지난 달 것, WC-48 A)'])
 
@@ -461,7 +463,7 @@ table(t='BANK_TRANSACTION', ko='회사 계좌 거래 내역', en='Settlement Ban
  ('대사', [
   cd('MATCH_STATUS_CD', '맞춤 상태 코드', 'Match Status Code', n=20, ck='CK (값 목록), CK (테이블 수준)', desc='외부 자료 행과 같은 그룹.', d="'UNMATCHED'"),
   cd('BANK_MATCH_TARGET_CD', '맞춘 대상 구분 코드', 'Bank Match Target Code', 'Y', ck='CK (값 목록), CK (테이블 수준)', desc='맞춤이면 필수 (CHECK).'),
-  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '값 참조 (WC-36 A). 예: `PAY_DEPOSIT_WITHDRAWAL_REQUEST`, 택배사 배상 입금이면 `DLV_WAYBILL_ACCIDENT` 또는 `DLV_PICKUP_WAYBILL_ACCIDENT` (WC-66 A). 업체 대금처럼 우리 행이 없으면 NULL.'),
+  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '값 참조 (WC-36 A). 예: `PAY_DEPOSIT_WITHDRAWAL_REQUEST`, `SCM_SUPPLIER_PAYMENT`(협력사 대금, WC-70 A), 택배사 배상 입금이면 `DLV_WAYBILL_ACCIDENT` 또는 `DLV_PICKUP_WAYBILL_ACCIDENT` (WC-66 A). 업체 대금처럼 우리 행이 없으면 NULL.'),
   ref('MATCHED_ROW_ID', '맞춘 행 식별 번호', 'Matched Row Identifier', extra='CK (테이블 수준)', desc='은행이 여러 이체를 한 줄로 합쳐 적는지는 [확인 필요: 은행 계약].'),
   ts('MATCHED_AT', '맞춘 일시', 'Matched At', ''),
  ]),
@@ -719,15 +721,15 @@ table(t='MONTHLY_BALANCE', ko='월 잔액', en='Settlement Monthly Balance',
 
 # =========================================================== 18. 월 부가세 신고 집계
 table(t='MONTHLY_VAT', ko='월 부가세 신고 집계', en='Settlement Monthly Value Added Tax',
- desc='귀속 월 × 과세 구분 × 증빙 구분 × 줄 구분 1행. 세무 담당에게 넘길 자료다 (WC-41 A). 귀속 월은 증빙 발급일 기준이라 회계 매출과 다를 수 있다 (WC-43 A). 예: 2027-01 과세 카드전표 공급가액 330억 원 + 부가세 33억 원. '
+ desc='귀속 월 × 과세 구분 × 증빙 구분 × 줄 구분 1행. 세무 담당에게 넘길 자료다 (WC-41 A). 매출 줄(매출세액)과 매입 줄(수입 매입, 국내 매입의 매입세액, WC-71 A)을 함께 둔다. 귀속 월은 증빙 발급일 기준이라 회계 매출과 다를 수 있다 (WC-43 A). 예: 2027-01 과세 카드전표 공급가액 330억 원 + 부가세 33억 원. '
       '110,000원 니트에 쿠폰 11,000원·구매 적립금 2,200원을 쓰면 과세 금액 96,800원(공급가액 88,000원).',
- basis='주문 OC-19 A·OC-26 A·OC-28 A, 결제 6-5 A, WC-41 A~WC-44 A, WC-61 A', pk='복합 PK (`VAT_YM`, `TAXATION_TYPE_CD`, `VAT_EVIDENCE_TYPE_CD`, `VAT_LINE_KIND_CD`)', delete='마감 전에는 다시 계산해 덮어쓴다. 마감 뒤에는 지우지 않는다', part='없음', keep=_BOOK,
+ basis='주문 OC-19 A·OC-26 A·OC-28 A, 결제 6-5 A, WC-41 A~WC-44 A, WC-61 A, WC-71 A', pk='복합 PK (`VAT_YM`, `TAXATION_TYPE_CD`, `VAT_EVIDENCE_TYPE_CD`, `VAT_LINE_KIND_CD`)', delete='마감 전에는 다시 계산해 덮어쓴다. 마감 뒤에는 지우지 않는다', part='없음', keep=_BOOK,
  cols=[
  ('식별', [
   ym('VAT_YM', '귀속 연월', 'Value Added Tax Year Month', '카드전표·현금영수증은 발급일(카드는 승인일), 세금계산서는 작성 일자, 증빙 없는 금액은 배송 완료일의 달, 무상 제공은 출발한 달 (부가가치세법 15조·17조 1항·36조 5항, WC-43 A). 최종 기준 [확인 필요: 세무].', ck='PK, CK (YYYYMM 형식)'),
   cd('TAXATION_TYPE_CD', '과세 구분 코드', 'Taxation Type Code', n=20, ck='PK, CK (값 목록), CK (테이블 수준)', desc='상품 `TAXATION_TYPE` 재사용, 값 목록 CK를 함께 고친다. 영세율은 없다(해외 판매 없음).'),
   cd('VAT_EVIDENCE_TYPE_CD', '증빙 구분 코드', 'VAT Evidence Type Code', n=20, ck='PK, CK (값 목록)', desc='한 주문을 나눠 냈으면 결제 수단별 금액 비율로 나눈다.'),
-  cd('VAT_LINE_KIND_CD', '신고 줄 구분 코드', 'VAT Line Kind Code', ck='PK, CK (값 목록), CK (테이블 수준)', desc='일반 매출 / 임직원 할인 차액 (WC-44 A) / 무상 제공 (협찬·보상품, WC-61 A).'),
+  cd('VAT_LINE_KIND_CD', '신고 줄 구분 코드', 'VAT Line Kind Code', ck='PK, CK (값 목록), CK (테이블 수준)', desc='일반 매출 / 임직원 할인 차액 (WC-44 A) / 무상 제공 (협찬·보상품, WC-61 A) / 수입 매입·국내 매입 (매입세액, 신고 합계 포함 Y, 과세 구분 과세, WC-71 A).'),
  ]),
  ('금액', [
   won('SUPPLY_AMT', '공급가액', 'Supply Amount', '취소·반품은 취소 증빙일의 달에 뺀다. 쿠폰·할인과 구매 적립금은 빼고 예치금은 넣는다 (시행령 61조, WC-42 A). 무상 제공 줄은 나간 물건의 시가에서 부가세를 나눈 값이다. 주문에 딸려 나간 사은품은 어느 줄에도 넣지 않는다 (부가가치세법 10조 5항 단서, WC-61 A) [확인 필요: 세무].'),
@@ -739,12 +741,15 @@ table(t='MONTHLY_VAT', ko='월 부가세 신고 집계', en='Settlement Monthly 
   ts('CALCULATED_AT', '계산 일시', 'Calculated At', '', null='N'),
  ]),
  ],
- check=['`TAXATION_TYPE_CD <> \'TAX_EXEMPT\' OR VAT_AMT = 0`', '`VAT_LINE_KIND_CD <> \'SALES\' OR INCLUDED_IN_TOTAL_YN = \'Y\'` (일반 매출은 늘 포함)'])
+ check=['`TAXATION_TYPE_CD <> \'TAX_EXEMPT\' OR VAT_AMT = 0`', '`VAT_LINE_KIND_CD NOT IN (\'SALES\', \'IMPORT_PURCHASE\', \'DOMESTIC_PURCHASE\') OR INCLUDED_IN_TOTAL_YN = \'Y\'` (일반 매출과 매입 줄은 늘 포함, WC-71 A)',
+        '`VAT_LINE_KIND_CD NOT IN (\'IMPORT_PURCHASE\', \'DOMESTIC_PURCHASE\') OR TAXATION_TYPE_CD = \'TAXABLE\'` (매입 줄은 과세, WC-71 A)',
+        '`(VAT_LINE_KIND_CD = \'IMPORT_PURCHASE\') = (VAT_EVIDENCE_TYPE_CD = \'IMPORT_TAX_INVOICE\')` (수입 매입은 수입세금계산서, WC-71 A)'])
 
 # =========================================================== 19. 회계 전기 자료
 table(t='JOURNAL_SUMMARY', ko='회계 전기 자료', en='Settlement Journal Summary',
- desc='전기 연월 × 계정 × 차변·대변 × 차원 1행. 회계 시스템에 넘기는 월 요약이고 엑셀·CSV로 내려받는다 (WC-22 A). 분개·원장은 두지 않는다 (WC-14 B). 예: 2027-01 상품 매출(과세) 대변 41억 원, 지급수수료 차변 1억 원.',
- basis='WC-14 B, WC-22 A, WC-28 A, WC-40 A, WC-46 A, WC-48 A', pk='대리 PK `JOURNAL_SUMMARY_ID` `AUTO_INCREMENT`. 업무 키는 함수 UK', delete='마감 취소 때 그 달 행을 지우고 다시 만든다. 회계에 넘긴 뒤에는 지우지 않는다', part='없음', keep=_BOOK,
+ desc='전기 연월 × 계정 × 차변·대변 × 차원 1행. 회계 시스템에 넘기는 월 요약이고 엑셀·CSV로 내려받는다 (WC-22 A). 분개·원장은 두지 않는다 (WC-14 B). '
+      '생산·소싱 매입 확정 원장(매입·차감·선급 상계, 발생 일시의 달)과 지급 완료 지급 건(지급·지연 이자, 지급 완료 일시의 달)도 계정별로 넣는다. 계정은 매입 원장 사건·지급 건 유형 공통코드 `ATTR1`(계정)·`ATTR2`(차대) (WC-72 A). 예: 2027-01 상품 매출(과세) 대변 41억 원, 지급수수료 차변 1억 원.',
+ basis='WC-14 B, WC-22 A, WC-28 A, WC-40 A, WC-46 A, WC-48 A, WC-72 A', pk='대리 PK `JOURNAL_SUMMARY_ID` `AUTO_INCREMENT`. 업무 키는 함수 UK', delete='마감 취소 때 그 달 행을 지우고 다시 만든다. 회계에 넘긴 뒤에는 지우지 않는다', part='없음', keep=_BOOK,
  cols=[
  ('식별', [
   ('JOURNAL_SUMMARY_ID', '회계 전기 자료 고유 식별 번호', 'Journal Summary Unique Identifier', ID, 'N', '', 'PK', ''),
@@ -805,7 +810,9 @@ CODES = {
    ('AFFILIATE_CARRYOVER_LOSS', '제휴 이월 손실', 'Affiliate Carryover Loss', '계약 종료 때 남은 마이너스 수수료 (WC-55 A)'),
    ('INVENTORY_VALUATION', '재고 평가 차이', 'Inventory Valuation Difference', '재고 마감 수정, 사업연도 총평균과의 연말 차이 (WC-45 A, WC-48 A)'),
    ('CLOSED_MONTH_ADJUSTMENT', '마감 뒤 조정', 'Closed Month Adjustment', '지난 달에 빠진 비용 등. 원래 달 필수 (WC-48 A)'),
-   ('OTHER', '기타', 'Other', '')),
+   ('OTHER', '기타', 'Other', ''),
+   ('LATE_LANDED_COST', '늦은 부대비', 'Late Landed Cost', '입고 원가 확정 뒤 온 부대비 청구. 키 `LANDED_COST:{부대비 청구 ID}`, 금액 = 청구 원화 − 임시 확정 때 그 유형 배분 합계(음수 가능), 청구를 받은 달, 계정 매출원가. 확정된 달의 월 원가는 다시 계산하지 않음 (WC-68 A, 생산·소싱 WC-238 A)'),
+   ('FOREIGN_EXCHANGE_DIFFERENCE', '환차손익', 'Foreign Exchange Difference', '외화 지급 건이 계좌 대사로 지급 완료되는 달에 1행. 키 `FX:{지급 건 ID}`, 금액 = 지급 원화 − 그 지급 건을 가리키는 매입 원장 행 원화 합계(+ 손실, − 이익), 계정 외환차손·외환차익. 승인 없이 자동 (WC-69 A)')),
  'EXTERNAL_FILE_TYPE_CD': vals(
    ('PG_SETTLEMENT', 'PG 정산', 'PG Settlement', '매일'), ('COURIER_BILL', '택배 청구서', 'Courier Bill', '월'), ('NOTIFICATION_BILL', '알림 업체 청구서', 'Notification Bill', '월'),
    ('EASY_PAY_PROMOTION_BILL', '외부 적립 청구서', 'Easy Pay Promotion Bill', '간편결제사, 월 (결제 10-3 B)'), ('BANK_STATEMENT', '은행 거래 내역', 'Bank Statement', '업체 NULL')),
@@ -823,7 +830,7 @@ CODES = {
  'BANK_DIRECTION_CD': vals(('DEPOSIT', '입금', 'Deposit', ''), ('WITHDRAWAL', '출금', 'Withdrawal', '')),
  'BANK_MATCH_TARGET_CD': vals(
    ('PG_PAYOUT', 'PG 지급', 'PG Payout', 'PG 지급 합계'), ('DEPOSIT_WITHDRAWAL', '예치금 출금', 'Deposit Withdrawal', '결제 예치금 출금 요청'), ('REFUND_TRANSFER', '계좌 송금 환불', 'Refund Transfer', '결제 취소 (환불 방법 계좌 송금)'),
-   ('AFFILIATE_PAYOUT', '제휴 지급', 'Affiliate Payout', '제휴 지급 대장'), ('VENDOR_BILL', '업체 대금', 'Vendor Bill', '택배·알림·외부 적립 청구'), ('SUPPLIER_PAYMENT', '생산 협력사 대금', 'Supplier Payment', '생산·소싱 (WC-39 A)'),
+   ('AFFILIATE_PAYOUT', '제휴 지급', 'Affiliate Payout', '제휴 지급 대장'), ('VENDOR_BILL', '업체 대금', 'Vendor Bill', '택배·알림·외부 적립 청구'), ('SUPPLIER_PAYMENT', '생산 협력사 대금', 'Supplier Payment', '생산·소싱 지급 건. 이체 참조 번호 = 지급 번호로 맞추고 금액이 지급 원화와 같으면 지급 완료, 다르면 차이 건 (WC-39 A, WC-70 A)'),
    ('COMPANY_TRANSFER', '회사 계좌 간 이체', 'Company Transfer', ''),
    ('COURIER_COMPENSATION', '택배사 배상', 'Courier Compensation', '택배사가 보낸 배상 입금. 맞춘 테이블은 출고 또는 회수 사고, 맞춘 행은 사고 ID (WC-66 A). 우리가 낸 업체 대금과 나눈다'), ('OTHER', '기타', 'Other', '세금, 이자 등')),
  'RECONCILIATION_KIND_CD': vals(
@@ -851,15 +858,20 @@ CODES = {
    ('PAID', '지급 완료', 'Paid', ''), ('CARRIED_OVER', '이월', 'Carried Over', '지급 대상 0원 (WC-55 A)')),
  'SETTLEMENT_CLOSING_STATUS_CD': vals(('OPEN', '미마감', 'Open', ''), ('PRE_CLOSED', '가마감', 'Pre Closed', '집계 완료, 확인 중'), ('CLOSED', '마감', 'Closed', '회계 전달 전에만 취소'), ('FINALIZED', '결산 확정', 'Finalized', '되돌리지 않음 (WC-47 A)')),
  'BALANCE_TYPE_CD': vals(('DEPOSIT', '예치금', 'Deposit', ''), ('POINT_CONFIRMED', '적립금 확정', 'Confirmed Point', ''), ('POINT_EXPECTED', '적립금 예정', 'Expected Point', ''), ('UNRECOGNIZED_FREIGHT', '미인식 운임', 'Unrecognized Freight', '출발했지만 배송 완료 전이거나, 회수했지만 클레임 완료 전 (WC-46 A, WC-63 B)')),
- 'VAT_EVIDENCE_TYPE_CD': vals(('CARD_SLIP', '카드전표', 'Card Slip', '승인일'), ('CASH_RECEIPT', '현금영수증', 'Cash Receipt', '발급일'), ('TAX_INVOICE', '세금계산서', 'Tax Invoice', '작성 일자'), ('NONE', '증빙 없음', 'None', '예치금 등, 배송 완료일')),
+ 'VAT_EVIDENCE_TYPE_CD': vals(('CARD_SLIP', '카드전표', 'Card Slip', '승인일'), ('CASH_RECEIPT', '현금영수증', 'Cash Receipt', '발급일'), ('TAX_INVOICE', '세금계산서', 'Tax Invoice', '작성 일자'), ('NONE', '증빙 없음', 'None', '예치금 등, 배송 완료일'),
+   ('IMPORT_TAX_INVOICE', '수입세금계산서', 'Import Tax Invoice', '세관장이 발급, 수입 신고 수리 일자 (WC-71 A)')),
  'VAT_LINE_KIND_CD': vals(('SALES', '일반 매출', 'Sales', ''), ('EMPLOYEE_DISCOUNT', '임직원 할인 차액', 'Employee Discount', '시가 − 판매가 (부가가치세법 10조 4항·29조 4항, [확인 필요: 세무])'),
-   ('FREE_SUPPLY', '무상 제공', 'Free Supply', '협찬·보상품의 시가 (부가가치세법 10조 5항, WC-61 A, [확인 필요: 세무])')),
+   ('FREE_SUPPLY', '무상 제공', 'Free Supply', '협찬·보상품의 시가 (부가가치세법 10조 5항, WC-61 A, [확인 필요: 세무])'),
+   ('IMPORT_PURCHASE', '수입 매입', 'Import Purchase', '매입세액. 생산·소싱 선적 행의 수입 부가세·수입세금계산서, 수입 신고 수리 일자의 달 (WC-71 A, 생산·소싱 WC-234 A, [확인 필요: 세무])'),
+   ('DOMESTIC_PURCHASE', '국내 매입', 'Domestic Purchase', '매입세액. 생산·소싱 지급 건의 세금계산서 공급가액·세액, 작성 일자의 달 (WC-71 A, 생산·소싱 WC-245 A, [확인 필요: 세무])')),
  'DEBIT_CREDIT_CD': vals(('DEBIT', '차변', 'Debit', ''), ('CREDIT', '대변', 'Credit', '')),
 }
 CODE_PHASE = {}
 # 2026-12-12 정산 넘김 받기(WC-59~WC-63)로 더한 값. 기존 번호를 지키려고 stl/cmm.py가 보유 사유 값 다음에 이 순서로 번호를 매긴다
 LATE_VALS = [('REVENUE_EVENT', 'PICKUP_COST'), ('FREIGHT_TARGET', 'PICKUP'), ('VAT_LINE_KIND', 'FREE_SUPPLY'), ('SETTLEMENT_ACCOUNT', 'SALES_PROMOTION_EXPENSE'), ('SETTLEMENT_ACCOUNT', 'REPAIR_EXPENSE'), ('SETTLEMENT_POLICY', 'FREE_SUPPLY_VAT_YN'),
-             ('BANK_MATCH_TARGET', 'COURIER_COMPENSATION')]  # 끝 1개는 2026-12-12 배송 사고 넘김 받기 WC-66 A
+             ('BANK_MATCH_TARGET', 'COURIER_COMPENSATION'),  # 이 1개는 2026-12-12 배송 사고 넘김 받기 WC-66 A
+             ('ADJUSTMENT_TYPE', 'LATE_LANDED_COST'), ('ADJUSTMENT_TYPE', 'FOREIGN_EXCHANGE_DIFFERENCE'), ('VAT_EVIDENCE_TYPE', 'IMPORT_TAX_INVOICE'), ('VAT_LINE_KIND', 'IMPORT_PURCHASE'), ('VAT_LINE_KIND', 'DOMESTIC_PURCHASE')]
+LATE_VALS += [('SETTLEMENT_ACCOUNT', c) for c in ('ACCOUNTS_PAYABLE', 'PREPAYMENT', 'BANK_DEPOSIT', 'INTEREST_EXPENSE', 'FOREIGN_EXCHANGE_LOSS', 'FOREIGN_EXCHANGE_GAIN', 'VAT_RECEIVABLE')]  # 2026-12-12 생산·소싱 넘김 받기 WC-68 A~WC-72 A
 REUSE = {'SALES_CHANNEL_CD': ('MBR', 'SALES_CHANNEL'), 'PAYMENT_METHOD_CD': ('MBR', 'PAYMENT_METHOD'), 'CARD_COMPANY_CD': ('MBR', 'CARD_COMPANY'), 'TAXATION_TYPE_CD': ('PRD', 'TAXATION_TYPE')}
 PII_NEW = vals(('AFFILIATE_CONTRACT', '제휴 계약 정보', 'Affiliate Contract', '제휴처 행의 계좌번호·연락처. 기산은 마지막 지급·이월 정리 확인일, 기간 0일 (WC-56 A)'),
                ('AFFILIATE_TAX_RECORD', '제휴 원천징수 기록', 'Affiliate Tax Record', '분리 보관한 이름·주민등록번호. 신고 기한 + 60개월 (국세기본법 85조의3 2항, WC-56 A). 기산 [확인 필요: 세무]'))
@@ -873,7 +885,11 @@ EXTRA_GROUPS = [
        ('AFFILIATE_COMMISSION', '제휴 수수료', 'Affiliate Commission', '차변'), ('ADVERTISING_EXPENSE', '광고선전비', 'Advertising Expense', '차변. 협찬 물건값과 출고 운임 (배송 DC-206 A)'), ('SAMPLE_EXPENSE', '견본비', 'Sample Expense', '차변. 임직원 샘플 물건값과 출고 운임 (배송 DC-206 A)'),
        ('CUSTOMER_COMPENSATION', '고객 보상비', 'Customer Compensation', '차변. 보상품 물건값과 출고 운임 (배송 DC-206 A)'),
        ('SALES_PROMOTION_EXPENSE', '판매촉진비', 'Sales Promotion Expense', '차변. 주문에 딸려 나간 사은품 (WC-59 A)'), ('REPAIR_EXPENSE', '수선비', 'Repair Expense', '차변. 수선에 쓴 부자재 (WC-59 A)'), ('LOSS', '잡손실·대손', 'Loss', '차변. 차지백·과다 환불, 재고·사은품·운영자재 폐기와 실사 부족 (WC-59 A)'), ('COMPENSATION_INCOME', '배상 수익', 'Compensation Income', '대변. 택배사 배상'),
-       ('DEPOSIT_LIABILITY', '예치금 부채', 'Deposit Liability', '대변'), ('POINT_LIABILITY', '적립금 부채', 'Point Liability', '대변'), ('WITHHOLDING_TAX_PAYABLE', '원천세 예수금', 'Withholding Tax Payable', '대변'), ('RECEIVABLE', '미수금 (PG)', 'Receivable', '차변'))),
+       ('DEPOSIT_LIABILITY', '예치금 부채', 'Deposit Liability', '대변'), ('POINT_LIABILITY', '적립금 부채', 'Point Liability', '대변'), ('WITHHOLDING_TAX_PAYABLE', '원천세 예수금', 'Withholding Tax Payable', '대변'), ('RECEIVABLE', '미수금 (PG)', 'Receivable', '차변'),
+       ('ACCOUNTS_PAYABLE', '외상매입금', 'Accounts Payable', '대변. 생산·소싱 매입 확정 (WC-72 A)'), ('PREPAYMENT', '선급금', 'Prepayment', '차변. 선급 지급, 선급 상계 때 대변 (WC-72 A)'),
+       ('BANK_DEPOSIT', '보통예금', 'Bank Deposit', '대변. 협력사 지급 (WC-72 A)'), ('INTEREST_EXPENSE', '이자비용', 'Interest Expense', '차변. 하도급 지연 이자 (WC-72 A)'),
+       ('FOREIGN_EXCHANGE_LOSS', '외환차손', 'Foreign Exchange Loss', '차변. 환차손 (WC-69 A)'), ('FOREIGN_EXCHANGE_GAIN', '외환차익', 'Foreign Exchange Gain', '대변. 환차익 (WC-69 A)'),
+       ('VAT_RECEIVABLE', '부가세 대급금', 'VAT Receivable', '차변. 매입세액 (WC-72 A)'))),
  ('COMPANY_BANK_ACCOUNT', '회사 계좌', 'Company Bank Account', 'WC-36 A',
   '회사 계좌 거래 내역 `COMPANY_ACCOUNT_CD`. `ATTR1` 은행 코드, `ATTR2` 마스킹 계좌번호, `ATTR3` 용도. 전체 계좌번호는 두지 않는다. 값은 [제안]',
   vals(('OPERATING', '운영 계좌', 'Operating Account', 'PG 입금, 업체 대금'), ('REFUND', '환불·출금 계좌', 'Refund Account', '예치금 출금, 계좌 송금 환불, 제휴 지급'))),

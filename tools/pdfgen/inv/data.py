@@ -755,7 +755,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
 table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='Inbound Plan',
  desc='(판매 상품·사은품·운영자재 현재고 행 중 하나, 입고 차수)마다 1행 (6-1 A, IC-49 C). 대상 현재고 3개 중 정확히 하나를 채운다. 예약 판매 한도와 예정일 고지, 실물이 모자랄 때 기다릴 수 있는지를 판단하는 근거다 (6-2 A, 4-8 B). '
       '창고 간 이동 1건도 도착 창고 행의 입고 예정(유형 창고 이동, 출발 현재고)으로 만든다: 출발 때 출발 창고 행에 창고 이동 출고, 도착 검수 때 도착 창고 행에 창고 이동 입고를 남기고, 이동 중 수량 = 출발 원장 합계 − 도착 원장 합계다 (IC-358 C). 차수 상태와 관계없이 기준 시각까지 출발한 모든 이동을 그 시각까지의 원장으로 세고 도착에는 분실 정리 행도 넣는다 (IC-484 A). 1차에는 창고 이동 유형만 쓰고 생산 입고는 2차다 (IC-363 재확인 A). '
-      'SCM 발주가 확정되면 만들고, SCM 설계 전까지는 관리자가 직접 등록한다. 생산 입고 원장이 이 행을 가리켜 원가 경로가 이어진다 (T-5 A, 6-5 A). 예약 판매 확보와 입고 검수 누계는 판매 상품 행에만 쓴다 (CK). '
+      '생산·소싱 발주가 확정되면 그 트랜잭션이 만들고(IC-531 A, 2차), 1차에는 관리자가 직접 등록한다. 생산 입고 원장이 이 행을 가리켜 원가 경로가 이어진다 (T-5 A, 6-5 A). 예약 판매 확보와 입고 검수 누계는 판매 상품 행에만 쓴다 (CK). '
       '사은품·운영자재 행은 리오더 판정에서 오는 중인 물량을 빼는 데 쓴다 (IC-49 C). '
       '차수를 닫을 때(완료·취소) 원인을 종료 사유로, 미입고 잔량의 처분(취소·다음 차수로 이월·이동 중 분실)과 그 정리를 마친 시각을 따로 남긴다. 접수를 닫은 뒤 분실을 정리하는 창고 이동처럼 종료와 정리 시각이 다를 수 있다 (IC-435 A, IC-436 A).',
  basis='4-8 B, 5-9 A, 6-1 A~6-5 A, 8-3 A, T-3 A, T-5 A, T-9 A, T-10 A, T-11 A, IC-6 A, IC-8 A, IC-49 C, IC-358 C, IC-359 A, IC-363 재확인 A, IC-365 B, IC-366 A, IC-371 A, IC-434 A~IC-436 A, IC-437 B, IC-438 B, IC-439 A, IC-440 B, IC-441 A~IC-448 A, IC-466 B, IC-471 A, IC-473 A, IC-474 A, IC-477 A~IC-479 A',
@@ -767,7 +767,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
  ('식별', [
   ('INBOUND_PLAN_ID','입고 예정 고유 식별 번호','Inbound Plan Unique Identifier',ID,'N','','PK',''),
   cd('INBOUND_PLAN_TYPE_CD','입고 예정 유형 코드','Inbound Plan Type Code',
-     desc='생산·구매 입고 / 창고 이동 (IC-358 C). 기본값을 두지 않아 입고 예정을 만드는 경로(SCM 연동, 창고 이동, 사은품·운영자재 구매)마다 유형을 적는다 (IC-371 A). 창고 이동은 판매 상품만이다 (CK).', n=20),
+     desc='생산·구매 입고 / 창고 이동 (IC-358 C). 기본값을 두지 않아 입고 예정을 만드는 경로(생산·소싱 발주 확정, 창고 이동, 사은품·운영자재 구매)마다 유형을 적는다 (IC-371 A). 창고 이동은 판매 상품만이다 (CK).', n=20),
   fk('STOCK_ID','판매 상품 현재고 식별 번호','Stock on Hand Identifier','INV_STOCK','Y','',
      '판매 상품 입고(생산), 창고 이동이면 도착 창고 행. 대상 현재고 3개 중 정확히 하나 (CK, IC-49 C, IC-358 C).'),
   fk('FROM_STOCK_ID','출발 현재고 식별 번호 (창고 이동)','From Stock on Hand Identifier (Warehouse Transfer)','INV_STOCK','Y','',
@@ -781,8 +781,9 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
      '포장재·수선 부자재 구매 입고 (IC-49 C).'),
   ('INBOUND_ROUND_NO','입고 차수','Inbound Round Number','INT','N','','CK (>= 1)',
    '같은 대상 현재고 행 안에서 1부터 매긴다. 대상마다 UK (대상 ID, 차수) (IC-399 A). WMS의 입고 차수(로트, 1-4 A)와는 다른 번호이고 맞추지 않는다. WMS 입고 지시와는 `WMS_INBOUND_ORDER_ID`로 잇는다 (IC-447 A).'),
-  ref('PURCHASE_ORDER_LINE_ID','SCM 발주 라인 식별 번호','SCM Purchase Order Line Identifier',
-      desc='SCM 발주에서 만들면 채운다 (6-1 A). 관리자가 직접 등록하거나 창고 이동이면 NULL (창고 이동은 CK, IC-358 C). SCM 설계 뒤 이름 확정. 매입 단가는 이 경로로 SCM에서 읽는다 (6-5 A).'),
+  fk('PURCHASE_ORDER_LINE_ID','발주 라인 식별 번호','Purchase Order Line Identifier','SCM_PURCHASE_ORDER_LINE','Y','',
+      '생산·소싱 발주 확정 트랜잭션이 만들면 채운다 (6-1 A, 생산·소싱 WC-223 A). 관리자가 직접 등록하거나 창고 이동이면 NULL (창고 이동은 CK, IC-358 C). '
+      '발주 라인 `SCM_PURCHASE_ORDER_LINE`(생산·소싱, 2차)을 가리키고, 부모가 2차라 FK 제약은 2차에 건다 (1차-6 A, IC-530 A). 매입 단가는 이 경로로 생산·소싱 입고 원가에서 읽는다 (6-5 A, 생산·소싱 WC-236 A). 예: 발주 라인 9002(코트 블랙 M 300장)의 1차 200장·2차 100장 두 행이 같은 값.'),
   ref('WMS_INBOUND_ORDER_ID','WMS 입고 지시 식별 번호','WMS Inbound Order Identifier',
       desc='WMS가 도착 전에 만든 입고 지시(사전 입고 통지, 도착 때 스캔하는 번호)의 ID (IC-447 A). WMS가 입고 지시를 만들면 채우고, 창고 이동처럼 지시 없이 생기는 차수와 WMS 설계 전에는 NULL. '
            '재고 입고 차수 번호는 WMS 번호와 맞추지 않는다(확인 사항 "입고 차수 번호"를 닫음). SCM 발주 라인과 같은 값 참조이고 이름·FK는 WMS 설계 뒤. 예: 발주 라인 9002의 2차 50장 → 입고 지시 IB-20261220-0007의 ID.'),
@@ -802,13 +803,13 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
      desc='마지막 예정일 변경의 사유 (T-9 A). 현재 예정일이 최초보다 늦으면 NOT NULL (CK). 중간 변경 경로는 관리자 작업 로그로 본다.'),
   ('LAST_PLANNED_DT_CHANGED_AT','마지막 입고 예정일 변경 일시','Last Planned Inbound Date Changed At',TS,'Y','','',
    '현재 예정일을 실제로 바꿀 때마다 그 시각으로 고친다. 바꾼 적 없으면 NULL (IC-441 A). 예정일이 최초값으로 돌아와도 바뀐 적이 있음을 알고 작업 로그(T-9 A)를 찾는다. '
-   '예: 12/20 → 12/27 → 12/20이면 현재 = 최초이고 마지막 변경 시각이 남는다(그 사이 지연 통지 2번, 5-9 A). 공급처가 예정일을 확답한 일시와 다음 확인 예정은 SCM 넘김.'),
+   '예: 12/20 → 12/27 → 12/20이면 현재 = 최초이고 마지막 변경 시각이 남는다(그 사이 지연 통지 2번, 5-9 A). 공급처가 예정일을 확답한 일시와 다음 확인 예정은 생산·소싱 납기 확인 기록 `SCM_DELIVERY_CONFIRMATION`이 갖고, 납기 변경 트랜잭션이 이 행의 현재 예정일·지연 사유·마지막 변경 일시를 함께 고친다 (생산·소싱 WC-225 A, IC-531 A).'),
   ('TRANSFER_ARRIVAL_DUE_AT','창고 이동 도착 확인 기한 일시','Warehouse Transfer Arrival Due At',TS,'Y','','',
    '창고 이동이 출발하는 트랜잭션에서 출발 일시 + 공통코드 정책값 `STOCK_POLICY.TRANSFER_ARRIVAL_DUE_HOURS`(시간)으로 채운다 (IC-438 B). 생산·구매 입고이면 NULL (CK). 출발 전 NULL·출발 뒤 NOT NULL과 기한 > 출발 일시는 애플리케이션 검사(출발 일시는 이동 출고 원장 '
    '`TRANSFER_OUT:{입고 예정 ID}:{현재고 ID}`의 시각, 행에 두지 않음). 기한이 지나도 입고 수량이 0이면 감시 신호. 예: 11/21 10:00 부산 출발, 기한 11/21 18:00 → 18시가 지나면 그날 저녁 운송사 확인.'),
  ]),
  ('수량', [
-  qty('PLANNED_QTY','예정 수량','Planned Quantity','현재 예정 수량. SCM 발주 변경과 다른 차수의 잔량 이월로 바뀐다. 예정보다 많이 받으려면 받기 전에 관리자가 이 값을 늘린다(초과분 수락은 매입 수량 변경, 원래 값은 최초 예정 수량, 받지 않을 초과분은 공장 반송으로 SCM). '
+  qty('PLANNED_QTY','예정 수량','Planned Quantity','현재 예정 수량. 생산·소싱 발주 변경과 다른 차수의 잔량 이월로 바뀐다(발주 라인 수량 = 입고 예정 합계 + 취소, 생산·소싱 WC-224 A). 예정보다 많이 받으려면 받기 전에 관리자가 이 값을 늘린다(초과분 수락은 매입 수량 변경, 원래 값은 최초 예정 수량, 받지 않을 초과분은 공장 반송으로 생산·소싱 `UNRECEIVED_RETURN`, WC-226 A). '
       '입고 수량 ≤ 예정 (CK, IC-444 A). 예: 100장 예정에 103장이 오면 예정을 103으로 늘린 뒤 받는다.',d='',ck='CK (>= 1)'),
   qty('INITIAL_PLANNED_QTY','최초 입고 예정 수량','Initial Planned Inbound Quantity',
       '만들 때 예정 수량과 같은 값을 넣고 고치지 않는다 (IC-434 A, T-9 A 최초 예정일과 같은 방식). 공장 납품 충족률과 감소량(최초 − 현재)을 본다. 중간 경로는 작업 로그. 예: 100장 등록 → 공장 원단 부족으로 80장 → 최초 100, 현재 80, 입고 70.',d='',ck='CK (>= 1)'),
@@ -821,7 +822,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       '판매 상품 행만 쓴다(사은품·운영자재 행은 0, CK). 이 차수에 배정된 진행 중 확보(`INBOUND_PLAN_ID`가 이 행)의 남은 수량(확보 − 출고 − 해제) 합계 (6-2 A, 내부 대사 ③, IC-9 A). 현재고처럼 증감 UPDATE 한 문장으로만 바꾼다. '
       '새 예약 판매 한도는 GREATEST(LEAST(COALESCE(예약 판매 허용 수량, 예정), 예정) − 입고 − 확보, 0)이고(IC-443 A, 허용 수량이 NULL이면 IC-8 A 식과 같음) 차수 신규 예약 중지가 있으면 0이며, 애플리케이션이 차수 행을 잠그고 검사한다(IC-442 A). 도착했지만 검수 전인 수량은 기존 확보만 받치고 새 예약에는 열지 않는다 (IC-8 A). 창고 이동은 출발 수량 − 분실 − 검수 누계를 넘지 못한다 (CK, IC-473 A). 검수 양품이 이동 확보보다 적으면 검수 마감 트랜잭션에서 출고 기한이 이른 순으로 줄 세워 넘는 확보를 뒤에서부터 공급 곤란 해제한 뒤 남은 확보를 실물 전환하고 차수를 닫는다 (IC-471 A).'),
   qty('INSPECTED_NORMAL_QTY','검수 양품 수량 (누계)','Inspected Normal Quantity (Cumulative)',
-      '판매 상품 행만 쓴다(사은품·운영자재는 구매 입고에 검수 단계가 없어 0) [확인 필요]. 입고 검수 원장과 같은 트랜잭션에서 늘린다 (IC-6 A). 차수별 불량률, 업체 반품·매입 차감(SCM)의 근거. 원장(입고 검수, 이 차수)의 정상 증감 합계와 같다.'),
+      '판매 상품 행만 쓴다(사은품·운영자재는 구매 입고에 검수 단계가 없어 0) [확인 필요]. 입고 검수 원장과 같은 트랜잭션에서 늘린다 (IC-6 A). 차수별 불량률, 업체 반품·매입 차감(생산·소싱 업체 반품·차감 `SCM_VENDOR_RETURN` WC-228 A, 매입 원장 차감 행 WC-243 A)의 근거. 원장(입고 검수, 이 차수)의 정상 증감 합계와 같다.'),
   qty('INSPECTED_DEFECTIVE_QTY','검수 불량 수량 (누계)','Inspected Defective Quantity (Cumulative)',
       '입고 검수 원장과 같은 트랜잭션에서 늘린다 (IC-6 A). 입고 − 양품 − 불량 = 아직 검수하지 않은 수량.'),
  ]),
@@ -863,7 +864,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
      desc='상품 그룹 `PREORDER_SUSPEND_REASON`(입고 지연, 품질 확인 중, 기타)을 다시 쓴다 (IC-442 A). 중지 일시와 함께 채우거나 비운다 (CK).'),
  ]),
  ('담당·행 버전', [
-  adm('OWNER_ADMIN_ID','담당 관리자 식별 번호','Owner Administrator Identifier',desc='이 차수를 맡은 관리자 (IC-446 A, 보류 건 IC-304 A와 같은 방식). 관리자가 등록하면 등록 때, SCM 자동 등록이면 배정 전 NULL. 배정 일시와 짝 (CK). 인계 이력은 작업 로그. '
+  adm('OWNER_ADMIN_ID','담당 관리자 식별 번호','Owner Administrator Identifier',desc='이 차수를 맡은 관리자 (IC-446 A, 보류 건 IC-304 A와 같은 방식). 관리자가 등록하면 등록 때, 생산·소싱 발주 확정이 자동 등록하면 배정 전 NULL (IC-531 A). 배정 일시와 짝 (CK). 인계 이력은 작업 로그. '
       '예: 부산 → 이천 이동의 분실 조사는 물류 담당, 니트 L 2차 생산 입고 지연은 MD. ' + ADM),
   ('OWNER_ASSIGNED_AT','담당 배정 일시','Owner Assigned At',TS,'Y','','','담당을 배정하거나 바꾼 시각. 담당과 함께 채우거나 비운다 (CK, IC-446 A).'),
   ('ROW_VER','행 버전','Row Version','BIGINT','N','0','CK (>= 0)',
@@ -876,7 +877,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       'UK (`INBOUND_PLAN_ID`, `FROM_STOCK_ID`): 수불 원장 이동 출고의 복합 FK (`TRANSFER_INBOUND_PLAN_ID`, `STOCK_ID`)가 가리키는 키 (IC-365 B). 생산 입고 행은 `FROM_STOCK_ID`가 NULL이라 UK 검사에서 빠진다',
       '복합 FK (`STOCK_ID`, `SKU_ID`) → `INV_STOCK` UK (`STOCK_ID`, `SKU_ID`), 복합 FK (`FROM_STOCK_ID`, `SKU_ID`) → 같은 UK (도착·출발 현재고가 같은 SKU, IC-366 A). 어느 한 컬럼이 NULL이면 검사하지 않는다',
       'IX `FREEBIE_STOCK_ID`, `SUPPLY_STOCK_ID`, `FROM_STOCK_ID` (FK). 복합 FK (`STOCK_ID`, `SKU_ID`)·(`FROM_STOCK_ID`, `SKU_ID`)는 MySQL이 FK 컬럼을 앞에 둔 인덱스를 요구해 IX (`STOCK_ID`, `SKU_ID`)·(`FROM_STOCK_ID`, `SKU_ID`)를 둔다 (FK를 만들 때 없으면 MySQL이 저절로 만든다)',
-      'IX `PURCHASE_ORDER_LINE_ID` (값 참조)',
+      'IX `PURCHASE_ORDER_LINE_ID` (FK, 제약 2차, IC-530 A)',
       '복합 자기 FK (`ROLLED_TO_INBOUND_PLAN_ID`, `STOCK_ID`) → 이 테이블 UK (`INBOUND_PLAN_ID`, `STOCK_ID`): 잔량을 같은 현재고의 차수로만 넘김 (IC-437 B). 어느 한 컬럼이 NULL이면 검사하지 않는다. MySQL이 요구하는 FK 인덱스 IX (`ROLLED_TO_INBOUND_PLAN_ID`, `STOCK_ID`)를 둔다',
       'IX `WMS_INBOUND_ORDER_ID` (값 참조, IC-447 A)', 'IX `OWNER_ADMIN_ID` (FK, 담당자별 미결 목록, IC-446 A, IC-513 A)',
       'IX (`INBOUND_PLAN_STATUS_CD`, `PLANNED_DT`) (예정일 지난 미입고 감시, 신호 4)'],
@@ -1573,7 +1574,7 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
      '고정 수량(기본 리오더 기준 그대로, NULL이면 감시 안 함)이나 조달 소요 기준(올림(일평균 판매 × 조달 일수) + 그 행 안전 재고) (IC-461 A). 기본 고정 수량, 등급 없음은 고정 수량만 (CK). 감시 안 함 값은 두지 않는다(기본 리오더 NULL이 이미 그 뜻, IC-3 A). '
           '계산값은 수동 지정 N인 출고 센터 행에 넣는다. 경보 판정의 입고 기간은 IC-20 B 정책값 `STOCK_POLICY.REORDER_LEAD_DAYS_SALE` 그대로.'),
   ('REORDER_CALC_LEAD_DAY_CNT','리오더 산정 표준 조달 일수','Reorder Calculation Lead Day Count','INT','Y','','CK (>= 1)',
-   '조달 소요 기준이면 NOT NULL, 아니면 NULL (CK, IC-461 A). 등급별 고정 입력값이고 품목별 실제 리드타임(IC-20 B, SCM)과 별개다. 예: 일평균 3장, 14일, 안전 재고 6 → 48.'),
+   '조달 소요 기준이면 NOT NULL, 아니면 NULL (CK, IC-461 A). 등급별 고정 입력값이고 품목별 실제 리드타임(IC-20 B, 생산·소싱 협력사 약정 리드타임과 실제 조회 WC-229 A)과 별개다. 예: 일평균 3장, 14일, 안전 재고 6 → 48.'),
  ]),
  ('개정·승인', [
   ('PREVIOUS_GRADE_STANDARD_ID','직전 등급 기준 식별 번호','Previous Grade Standard Identifier',ID,'Y','','복합 FK (아래 제약 행)',
@@ -2039,7 +2040,7 @@ PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차', ('INV_STOCK_LEDGER
 # 새 1차 테이블에서 2차 테이블을 가리키는 FK 컬럼 (1차-6 A)
 PHASE_COL.update({('INV_STOCK_EXCEPTION', c): '1차 생성 (2차 사용, FK 2차)' for c in ('STOCK_HOLD_ID', 'FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용, FK 2차)' for c in ('FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
-PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
+PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용, FK 2차)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용)' for c in ('ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'WMS_INBOUND_ORDER_ID')})  # IC-437 B, IC-442 A, IC-443 A, IC-447 A (생산 입고·WMS는 2차)
 PHASE_COL.update({('INV_STOCK_GRADE_STANDARD', c): '1차 생성 (2차 사용)' for c in ('GRADE_BAND_BASIS_CD', 'CUMULATIVE_BOUNDARY_RULE_CD', 'SALES_LOOKBACK_MONTH_CNT', 'SALES_MEASURE_CD', 'GRADE_COHORT_SCOPE_CD', 'SALES_TIE_RULE_CD', 'MIN_COHORT_SKU_CNT', 'NEW_SKU_GRACE_DAY_CNT', 'GRADE_UP_CONFIRM_MONTH_CNT', 'GRADE_DOWN_CONFIRM_MONTH_CNT', 'SAFETY_STOCK_METHOD_CD', 'SAFETY_STOCK_COVER_DAY_VAL', 'SAFETY_STOCK_MIN_QTY', 'SAFETY_STOCK_MAX_QTY', 'REORDER_POINT_METHOD_CD', 'REORDER_CALC_LEAD_DAY_CNT', 'NO_OUTBOUND_REVIEW_DAY_CNT')})  # IC-464 A: A·B·C 월 배치·자동 계산·장기 재고 추출은 2차
@@ -2075,7 +2076,7 @@ PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 
 EXTERNAL_SOURCED = set()
 
 CONFIRM = [
- ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 실사, 2026-12-12 창고 본 설계 WC-129~WC-194로 정해졌고 원장은 작업 헤더 값 참조 그대로 WC-139 A, 포장재 사용 집계는 IC-529 A로 뺌), 클레임(검수 결과, 수선), SCM(발주 라인), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 FK, 사은품·운영자재 품목은 2026-12-12 IC-525 A로 FK `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM` (1-6 A, IC-40 B).', '원천·참조 컬럼'),
+ ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 실사, 2026-12-12 창고 본 설계 WC-129~WC-194로 정해졌고 원장은 작업 헤더 값 참조 그대로 WC-139 A, 포장재 사용 집계는 IC-529 A로 뺌), 클레임(검수 결과, 수선), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 생산·소싱 발주 라인은 2026-12-12 IC-530 A로 FK `SCM_PURCHASE_ORDER_LINE`(제약 2차). 창고는 FK, 사은품·운영자재 품목은 2026-12-12 IC-525 A로 FK `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM` (1-6 A, IC-40 B).', '원천·참조 컬럼'),
  ('보류 건·안전 재고 이력 컬럼', '보류 건 컬럼은 2026-12-02 IC-294~IC-308로 보강했다(업무 13 → 27, 보류 수량은 정정 때만 고침, 발생 경로·보류 계기 문서, 담당·검토 일정, 행 버전). 이름은 후보이고 확정 검토 전이다. 안전 재고 변경 이력은 2026-11-29 확정했다.', '`INV_STOCK_HOLD`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
  ('사은품 예약 대사', '사은품 예약 수량 = 주문 부가 정보에서 예약 중인 사은품 수량의 사은품 현재고별 합계를 맞춰 볼지(내부 대사 ②와 같은 방식). 주문 쪽에 사은품 현재고 식별 번호와 예약 상태가 있어야 한다 (주문 넘김 사항, IC-395 A).', '`INV_FREEBIE_STOCK.RESERVED_QTY`'),

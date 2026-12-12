@@ -1,4 +1,4 @@
-# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 컬럼 검토 결정 기록 (WC-14~WC-66, 2026-12-11~12). cs/col_review.py 방식.
+# 정산(공급·정산 묶음, 접두어 SCM_SETTLEMENT_) 컬럼 검토 결정 기록 (WC-14~WC-72, 2026-12-11~12). cs/col_review.py 방식.
 # 질문 원문은 줄이지 않고 orig/*.md(대화에서 낸 메시지 그대로)에 두고, 이 파일이 그 원문을 질문별로 나눠 결정 튜플을 만든다.
 #   orig/0_패턴검토.md: 패턴 검토 원문 (WC-14 경위) / 1_그룹1.md ~ 7_그룹7.md: 결정 단계 질문 원문 (5_그룹5_처음.md는 고치기 전 판이라 쓰지 않음)
 #   orig/8_반영범위.md: 답을 모두 받은 뒤 알린 반영 범위와 해석 5개 (WC-53 경위) / orig/9_법률질문.md: 법령 대조 질문 WC-53~WC-58
@@ -153,6 +153,20 @@ _G11 = [
 for _no, _tg, _rf in _G11:
     C.append(_q.entry(_no, _tg, _rf)); GROUP_OF[_no] = 11; TARGET[_no] = _tg; REF[_no] = _rf
 _first[11] = '고객센터 CL-96'  # 경위·질문 목록은 고객 지원 묶음 고객센터 CL-96 경위
+# 그룹 12: 2026-12-12 생산·소싱 넘김 받기의 정산 몫 WC-67~WC-72. 원문은 handoff/orig_2026-12-12d.md (handoff/q1212d.py, bellashoes24 계정 질문·hotshin24 계정 반영)
+_sp = _iu.spec_from_file_location('q1212d', os.path.join(HERE, '..', 'handoff', 'q1212d.py')); _q = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q)
+GNAME[12] = '생산·소싱 넘김 받기'; DAY[12] = '2026-12-12'
+_G12 = [
+ ('WC-67', q('SKU_MONTHLY_COST') + ' `INBOUND_AMT`', '입고 금액 설명: 그 달 재고 생산·구매 입고 원장 행마다 (수량 × 입고 원가 `CONFIRMED_UNIT_COST_AMT`)의 합, 원 미만 반올림·끝수는 가장 큰 행, 사은품·운영자재도 같은 경로. 정책명세 원가 조 새 첫 항(가마감 때 입고 원가 행이 없거나 임시 확정 전인 입고가 있으면 결산 확정을 막고 마감 화면에 목록). 컬럼 그대로.'),
+ ('WC-68', q('ADJUSTMENT_LEDGER') + ' `ADJUSTMENT_TYPE_CD`', '조정 유형 새 값 `LATE_LANDED_COST`(늦은 부대비), 키 예시 `LANDED_COST:{부대비 청구 ID}`, 청구를 받은 달·매출원가 계정, 확정된 달은 다시 계산하지 않음, 재무 승인 뒤 행. 정책명세 비용 장 새 조 "생산·소싱 매입" 1항. 생산·소싱 부대비 청구 `SETTLEMENT_ADJUSTMENT_KEY_VAL` 설명.'),
+ ('WC-69', q('ADJUSTMENT_LEDGER') + ' `ADJUSTMENT_TYPE_CD`, 승인 칸', '조정 유형 새 값 `FOREIGN_EXCHANGE_DIFFERENCE`(환차손익), 키 `FX:{지급 건 ID}`, 금액 = 지급 원화 − 지급 건을 가리키는 매입 원장 원화 합계. 승인 관리자·승인 일시를 NULL 허용으로 바꾸고 CHECK "환차손익 ⇔ 승인 관리자 NULL, 승인 관리자 ⇔ 승인 일시 함께 NULL"(질문의 "예외 한 줄"). 전기 계정 새 값 외환차손 `FOREIGN_EXCHANGE_LOSS`·외환차익 `FOREIGN_EXCHANGE_GAIN`. 정책명세 "생산·소싱 매입" 조 2항. 생산·소싱 매입 원장 환율 사본 설명.'),
+ ('WC-70', '생산·소싱 `SCM_SUPPLIER_PAYMENT` `BANK_REFERENCE_NO`, ' + q('BANK_TRANSACTION'), '생산·소싱 지급 건 칸 이름을 `TRANSFER_REFERENCE_NO`(이체 참조 번호)로, 인덱스 이름도. 값은 지급 번호 그대로(지급 요청 트랜잭션, 송금 전에 정함), [확인 필요: 은행 계약]. 계좌 대사 대상 `SUPPLIER_PAYMENT` 값 설명과 맞춘 테이블 예시에 `SCM_SUPPLIER_PAYMENT`, 정책명세 회사 계좌 조 새 항. 테스트 데이터 지급 건 1·2·4의 값을 지급 번호로(1은 `TT26101500123` → `SP2610-0001`).'),
+ ('WC-71', q('MONTHLY_VAT'), '줄 구분 새 값 수입 매입 `IMPORT_PURCHASE`·국내 매입 `DOMESTIC_PURCHASE`, 증빙 구분 새 값 수입세금계산서 `IMPORT_TAX_INVOICE`. CHECK: 매입 줄은 신고 합계 포함 Y(일반 매출 CHECK를 넓힘)·과세, 수입 매입 ⇔ 수입세금계산서. 테이블 설명·basis, 정책명세 부가세 신고 집계 조 새 항. 기준 일자 [확인 필요: 세무]. 생산·소싱 선적 수입 부가세 설명.'),
+ ('WC-72', q('JOURNAL_SUMMARY'), '테이블 설명에 매입 확정 원장(발생 일시의 달)·지급 완료 지급 건(지급 완료 일시의 달). 전기 계정 새 값 외상매입금 `ACCOUNTS_PAYABLE`·선급금 `PREPAYMENT`·보통예금 `BANK_DEPOSIT`·이자비용 `INTEREST_EXPENSE`·부가세 대급금 `VAT_RECEIVABLE`(반영 해석: 매입 차변은 재고자산 `INVENTORY`). 생산·소싱 매입 원장 사건·지급 건 유형 값 설명에 `ATTR1` 계정과 차대. 정책명세 회계 전기 자료 조 새 항. 계정 번호 [확인 필요: 회계].'),
+]
+for _no, _tg, _rf in _G12:
+    C.append(_q.entry(_no, _tg, _rf)); GROUP_OF[_no] = 12; TARGET[_no] = _tg; REF[_no] = _rf
+_first[12] = '재고 IC-530'  # 경위·질문 목록은 재고 IC-530 경위
 C.sort(key=lambda c: int(c[0][3:]))
 assert [c[0] for c in C] == [f'WC-{i}' for i in range(14, 14 + len(C))], [c[0] for c in C]
 assert set(TARGET) == set(REF) == {c[0] for c in C}
@@ -213,7 +227,7 @@ if __name__ == '__main__':
     nb = sum(1 for c in C if c[7] != c[5])
     b = ['<h1>정산 (공급·정산) 컬럼 검토 결정 (WC-14~%s)</h1>' % C[-1][0],
          f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-11~12 · {len(C)}개 결정 · 추천과 다른 선택 {nb}개</div>',
-         '<div class="box">공급·정산 묶음의 정산 부 테이블 19개(모두 2차)의 결정이다. 패턴 검토(축 8개, 세부 39개) 뒤 7개 그룹으로 물은 질문 39개(WC-14~WC-52), 법령 대조로 더한 질문 6개(WC-53~WC-58), 다른 도메인 넘김을 받으며 더한 질문 5개(WC-59~WC-63), 배송 사고 넘김을 받으며 더한 질문 3개(WC-64~WC-66)다. '
+         '<div class="box">공급·정산 묶음의 정산 부 테이블 19개(모두 2차)의 결정이다. 패턴 검토(축 8개, 세부 39개) 뒤 7개 그룹으로 물은 질문 39개(WC-14~WC-52), 법령 대조로 더한 질문 6개(WC-53~WC-58), 다른 도메인 넘김을 받으며 더한 질문 5개(WC-59~WC-63), 배송 사고 넘김을 받으며 더한 질문 3개(WC-64~WC-66), 생산·소싱 넘김을 받으며 더한 질문 6개(WC-67~WC-72)다. '
          '패턴 검토 원문과 전체 질문 목록은 WC-14 경위에, 반영 범위와 해석 5개는 WC-53 경위에 있다. 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다. 반영 칸의 "반영 해석"은 질문에 없어 반영할 때 정리한 것이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:

@@ -531,7 +531,12 @@ CODES = {
   ('SCM_SETTLEMENT_AFFILIATE_PAYOUT', '제휴 지급 대장', 'Affiliate Payout', '지급 상태 `AFFILIATE_PAYOUT_STATUS_CD` (정산 WC-38 A, WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
   ('SCM_SETTLEMENT_MONTHLY_CLOSING', '월 정산 마감', 'Monthly Settlement Closing', '정산 마감 상태 `SETTLEMENT_CLOSING_STATUS_CD` (정산 WC-51 A). 보관: 원래 행과 같이 (SY-62 A). 2차'),
   ('DLV_WAYBILL_ACCIDENT', '출고 운송장 사고', 'Waybill Accident', '사고 처리 상태 `ACCIDENT_STATUS_CD` (배송 DC-212 A). 보관: 원래 행과 같이, 운송장을 지울 때 함께 지움 (SY-64 A). 2차'),
-  ('DLV_PICKUP_WAYBILL_ACCIDENT', '회수 운송장 사고', 'Pickup Waybill Accident', '사고 처리 상태 `ACCIDENT_STATUS_CD` (배송 DC-212 A). 보관: 원래 행과 같이, 회수 운송장을 지울 때 함께 지움 (SY-64 A). 2차')),
+  ('DLV_PICKUP_WAYBILL_ACCIDENT', '회수 운송장 사고', 'Pickup Waybill Accident', '사고 처리 상태 `ACCIDENT_STATUS_CD` (배송 DC-212 A). 보관: 원래 행과 같이, 회수 운송장을 지울 때 함께 지움 (SY-64 A). 2차'),
+  ('SCM_SUPPLIER', '생산 협력사 상세', 'Production Supplier Detail', '거래 상태 (생산·소싱 WC-206 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
+  ('SCM_PRODUCTION_PLAN', '생산 계획', 'Production Plan', '생산 계획 상태 (생산·소싱 WC-215 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
+  ('SCM_PURCHASE_ORDER', '발주', 'Purchase Order', '발주 상태 (생산·소싱 WC-216 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
+  ('SCM_SUPPLIER_PAYMENT', '협력사 지급 건', 'Supplier Payment', '지급 상태 (생산·소싱 WC-241 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
+  ('SCM_COLOR_SWATCH', '기준 견본', 'Color Reference Swatch', '견본 상태 (생산·소싱 WC-249 A). 보관: 원래 행과 같이 (SY-67 A). 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -553,7 +558,8 @@ CODES = {
                         ('MFA_FAILURE', '2차 인증 실패', 'MFA Failure', '관리자 AD-16·AD-18 A')),
  'SUBJECT_TYPE_CD': vals(('MEMBER', '회원', 'Member', '참조 값 = 회원 ID'), ('GUEST_ORDER', '비회원 주문', 'Guest Order', '참조 값 = 주문번호'),
                          ('ADMIN_SELF', '관리자 본인', 'Administrator Self', '참조 값 = 관리자 ID (관리자 개인정보 조회)'),
-                         ('AFFILIATE', '제휴처', 'Affiliate', '참조 값 = 제휴처 ID. 제휴 지급명세서 파일을 만들 때 (관리자 AD-33 A, SY-63 A, 2차)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회(대상은 상세 테이블)')),
+                         ('AFFILIATE', '제휴처', 'Affiliate', '참조 값 = 제휴처 ID. 제휴 지급명세서 파일을 만들 때 (관리자 AD-33 A, SY-63 A, 2차)'),
+                         ('SUPPLIER', '생산 협력사', 'Production Supplier', '참조 값 = 협력사(외부 업체) ID. 담당자 연락처 가림을 풀 때 (권한 `PII_UNMASK`, 관리자 AD-34 A, SY-67 A, 2차)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회(대상은 상세 테이블)')),
  'ACCESS_REASON_CD': vals(('CUSTOMER_INQUIRY', '고객 문의 응대', 'Customer Inquiry', ''), ('ORDER_DELIVERY', '주문·배송 처리', 'Order and Delivery', ''),
                           ('CLAIM', '취소·교환·반품·환불 처리', 'Claim', ''), ('FRAUD_CHECK', '부정 이용 확인', 'Fraud Check', ''),
                           ('LEGAL_REQUEST', '법령에 따른 제공 요청', 'Legal Request', '수사기관 등'), ('MARKETING', '마케팅 대상 추출', 'Marketing', '수신 동의 회원만'),
@@ -586,7 +592,9 @@ CODES = {
                               ('INQUIRY_NO', '문의 번호', 'Inquiry Number', '고객센터 CL-46 A, SY-56 A (문의 파기 때, 2차)'),
                               ('FREEBIE_ITEM_CD', '사은품 품목 코드', 'Free Gift Item Code', '창고 WC-104 A, WC-126 A (사은품 품목 논리 삭제 뒤 물리 삭제 때, 2차)'),
                               ('SUPPLY_ITEM_CD', '운영자재 품목 코드', 'Operating Supply Item Code', '창고 WC-104 A, WC-126 A (운영자재 품목 물리 삭제 때, 2차)'),
-                              ('AFFILIATE_CD', '제휴처 코드', 'Affiliate Code', '제휴 링크 코드. 옛 링크 주문이 새 제휴처에 잡히지 않게 (정산 WC-38 A, SY-63 A, 제휴처 물리 삭제 때, 2차)')),
+                              ('AFFILIATE_CD', '제휴처 코드', 'Affiliate Code', '제휴 링크 코드. 옛 링크 주문이 새 제휴처에 잡히지 않게 (정산 WC-38 A, SY-63 A, 제휴처 물리 삭제 때, 2차)'),
+                              ('PURCHASE_ORDER_NO', '발주 번호', 'Purchase Order Number', '하도급 서면·세금계산서에 찍힌 번호 (생산·소싱 WC-216 A, SY-66 A, 보관 기한 뒤 발주를 지울 때, 2차)'),
+                              ('SUPPLIER_PAYMENT_NO', '협력사 지급 번호', 'Supplier Payment Number', '계좌 대사 이체 참조 번호 (정산 WC-70 A, SY-66 A, 지급 건을 지울 때, 2차)')),
  'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
@@ -606,7 +614,10 @@ CODES = {
                         ('CONSULTATION_SOLUTION', '상담 솔루션', 'Consultation Solution', '카카오톡 상담 채널·채팅 솔루션. 문의 외부 상담 업체 FK (고객센터 CL-67 A, SY-60 A, 2차)'),
                         ('CALL_SYSTEM', '전화 시스템', 'Call System', '콜센터 전화·녹취 시스템. 문의 통화 번호 (고객센터 CL-68 A, SY-60 A, 2차)'),
                         ('FILE_SCAN', '파일 검사', 'File Scan', '문의 첨부 악성코드 검사 (고객센터 CL-74 A, SY-60 A, 2차)'),
-                        ('NON_SALE_ITEM_SUPPLIER', '비판매 품목 공급처', 'Non-Sale Item Supplier', '사은품·운영자재 품목 마스터의 기본 공급처 (창고 WC-118 A, WC-119 A, WC-126 A, 2차). 생산 공급처는 생산·소싱 설계 때')),
+                        ('NON_SALE_ITEM_SUPPLIER', '비판매 품목 공급처', 'Non-Sale Item Supplier', '사은품·운영자재 품목 마스터의 기본 공급처 (창고 WC-118 A, WC-119 A, WC-126 A, 2차). 생산 공급처는 생산·소싱 설계 때'),
+                        ('PRODUCTION_SUPPLIER', '생산 협력사', 'Production Supplier', '협력사 상세 `SCM_SUPPLIER`가 가리킬 수 있는 유일한 유형(앱 검사 + 매일 검증) (생산·소싱 WC-202 A, SY-66 A, 2차)'),
+                        ('FORWARDER', '포워더', 'Freight Forwarder', '선적 (생산·소싱 WC-233 A, SY-66 A, 2차)'), ('CUSTOMS_BROKER', '관세사', 'Customs Broker', '수입 통관 (생산·소싱 WC-234 A, SY-66 A, 2차)'),
+                        ('INSPECTION_AGENCY', '검사 업체', 'Inspection Agency', '공장 출고 전 검품 (생산·소싱 WC-227 A, SY-66 A, 2차)')),
  'HOLIDAY_TYPE_CD': vals(('WEEKEND', '주말', 'Weekend', ''), ('PUBLIC_HOLIDAY', '공휴일', 'Public Holiday', ''), ('SUBSTITUTE_HOLIDAY', '대체 공휴일', 'Substitute Holiday', ''),
                          ('TEMPORARY_HOLIDAY', '임시 공휴일', 'Temporary Holiday', '관리자 화면에서 고침'), ('COMPANY_HOLIDAY', '회사 휴무', 'Company Holiday', '법정 영업일은 Y, 출고 작업일만 N'),
                          ('CARRIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
@@ -754,7 +765,13 @@ DCT_LATE8 = [
  ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_APPROVED_AMT', '회수 사고 · 승인 배상액', 'Pickup Waybill Accident · Approved Compensation Amount', 'VALUE', '배송 DC-216 A, SY-65 A'),
  ('DLV_PICKUP_WAYBILL_ACCIDENT', 'SUPPLEMENT_REQUESTED_AT', '회수 사고 · 보완 요청 일시', 'Pickup Waybill Accident · Supplement Requested At', 'VALUE', '배송 DC-214 B, SY-65 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8
+# 생산·소싱 협력사 거래 조건 9칸 (2026-12-12 SY-67 A, 생산·소싱 WC-204 A, 2차): 번호는 늦은 블록 8(104601~104640)의 LATE_VALS10 뒤
+_SUP9 = [('PRODUCTION_COUNTRY_CD', '생산 국가', 'Production Country'), ('TRADE_CURRENCY_CD', '거래 통화', 'Trade Currency'), ('PAYMENT_TERM_CD', '결제 조건', 'Payment Term'),
+         ('PAYMENT_DAY_CNT', '지급 일수', 'Payment Day Count'), ('PREPAYMENT_RT', '선급 비율', 'Prepayment Rate'), ('INCOTERMS_CD', '기본 인도 조건', 'Default Delivery Term'),
+         ('DEFAULT_PRODUCTION_METHOD_CD', '기본 생산 방식', 'Default Production Method'), ('TAX_INVOICE_DAY_AGREED_YN', '세금계산서 발행일 약정 여부', 'Tax Invoice Day Agreed'),
+         ('TAX_INVOICE_AGREED_DAY_NO', '약정 세금계산서 발행일', 'Agreed Tax Invoice Day')]
+DCT_LATE9 = [('SCM_SUPPLIER', c, f'생산 협력사 · {k}', f'Production Supplier · {e}', 'VALUE', '생산·소싱 WC-204 A, SY-67 A') for c, k, e in _SUP9]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -800,6 +817,11 @@ LATE_VALS8 = ([('STATUS_HIST_TARGET', t) for t in ('SCM_SETTLEMENT_AFFILIATE', '
               + [('RESERVED_KEY_TYPE', 'AFFILIATE_CD'), ('ARCHIVE_REASON', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE', 'AFFILIATE')])
 # 늦은 블록 7 (2026-12-12 SY-64 A·SY-65 A): 늦은 블록 6이 6자리만 남아 배송 늦은 블록 2(104060까지) 뒤 104061~104080에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE8
 LATE_VALS9 = [('STATUS_HIST_TARGET', t) for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')]
+# 늦은 블록 8 (2026-12-12 SY-66 A·SY-67 A, 생산·소싱 넘김 받기): 늦은 블록 7이 8자리만 남아 창고 본 설계 블록(104600까지) 뒤 104601~104640에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE9
+_SOU_ST = ('SCM_SUPPLIER', 'SCM_PRODUCTION_PLAN', 'SCM_PURCHASE_ORDER', 'SCM_SUPPLIER_PAYMENT', 'SCM_COLOR_SWATCH')
+LATE_VALS10 = ([('VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
+               + [('RESERVED_KEY_TYPE', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
+               + [('STATUS_HIST_TARGET', t) for t in _SOU_ST] + [('SUBJECT_TYPE', 'SUPPLIER')])
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -816,6 +838,9 @@ CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE
 CODE_PHASE.update({k: '2차' for k in [('TARGET_TABLE_NM', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
                    + [('RESERVED_KEY_TYPE_CD', 'AFFILIATE_CD'), ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE_CD', 'AFFILIATE')]})  # SY-62 A, SY-63 A
 CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')})  # SY-64 A
+CODE_PHASE.update({k: '2차' for k in [('VENDOR_TYPE_CD', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
+                   + [('RESERVED_KEY_TYPE_CD', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
+                   + [('TARGET_TABLE_NM', t) for t in _SOU_ST] + [('SUBJECT_TYPE_CD', 'SUPPLIER')]})  # SY-66 A, SY-67 A
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

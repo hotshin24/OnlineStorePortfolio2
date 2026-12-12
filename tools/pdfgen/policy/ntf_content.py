@@ -5,7 +5,7 @@ _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ntf', 'data
 _s = importlib.util.spec_from_file_location('ntf_data_for_policy', _p); _N = importlib.util.module_from_spec(_s); _s.loader.exec_module(_N)
 
 TITLE = '알림 도메인 정책 명세 (발송·템플릿·수신 동의·결과 반영)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 기준 · 알림 컬럼 검토 결정(NT-1~NT-49, NT-29~NT-37은 법률 검토, NT-38~NT-40은 클레임 넘김, NT-41~NT-43은 프로모션 넘김, NT-44~NT-48은 전시·리뷰·고객센터 넘김, NT-49는 2026-12-12 배송 사고 넘김), '
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-12 기준 · 알림 컬럼 검토 결정(NT-1~NT-50, NT-29~NT-37은 법률 검토, NT-38~NT-40은 클레임 넘김, NT-41~NT-43은 프로모션 넘김, NT-44~NT-48은 전시·리뷰·고객센터 넘김, NT-49는 2026-12-12 배송 사고 넘김, NT-50은 같은 날 생산·소싱 넘김), '
         '선행 결정 13번(외부 업체, 13-4 A는 NT-3 B로 변경)·9번·11번과 MY-7 A의 명문화 · 테이블 이름은 모두 후보')
 INTRO = ('이 문서는 알림(NTF) 도메인의 1차 범위인 알림 발송과 템플릿, 수신 대상과 동의 판단, 대체 발송·재시도, 업체 결과와 업무 반영, 보관에 대해 사용자가 고른 안을 조문 형식으로 정리한 것이다. '
          '각 항 끝의 [번호]는 근거 결정이다("NT-"는 알림 컬럼 검토 결정, "선행"은 선행 결정). 정책값의 숫자는 공통코드 `NOTIFICATION_POLICY` 그룹에 둔다. '
@@ -66,6 +66,7 @@ P = [
   ('권리침해 조치 통지는 받는 사람마다 종류를 나눈다: 신청인 `CLM_RIGHTS_ACTION_NOTICE`(고객센터 소유, 신청인이 고른 문자·이메일 하나로 대체 없이, 업무 반영 `CLM_INQUIRY.APPLICANT_NOTIFIED_AT`)와 리뷰 작성자 `PRM_REVIEW_RIGHTS_ACTION`(알림톡 → LMS)이다(2차).', 'NT-46 A, 고객센터 CL-83 A·CL-89 A, 리뷰 PM-143 A, 정보통신망법 44조의2'),
   ('고객센터 알림(2차)은 답변 알림 `CLM_INQUIRY_ANSWERED`(알림톡 → LMS, 비회원은 고른 수단 하나), 개인정보 요구 처리 결과 통지 `CLM_PRIVACY_REQUEST_RESULT`(한 종류, 수용·일부 제한·연기·거절과 사유·이의제기 방법은 템플릿 변수, 업무 반영 `PRIVACY_RESULT_NOTIFIED_AT`, 연기는 `PRIVACY_DEFER_NOTIFIED_AT`), 기한 감시 관리자 알림 `CLM_INQUIRY_DEADLINE_ALERT`(이메일, 관리자·날짜마다 1건)다. 법정 통지 2종류의 발송 행 보관은 정책값 기본이고 통지 증빙은 문의 행(종료 + 3년)이다.', 'NT-47 A, NT-34 A, 고객센터 CL-62 A·CL-65 A·CL-82 A·CL-86 A'),
   ('배송 사고 기한 감시 관리자 알림 `DLV_ACCIDENT_DEADLINE_ALERT`(2차, 이메일)는 기한 감시 작업이 하루에 관리자별 1건을 요청한다. 수신자는 사고 담당 관리자이고, 담당이 비어 있으면 출고 권한(메뉴 `SHIPMENT`, 동작 `WRITE`)을 가진 관리자 모두다. 발송 키는 `DLV_ACCIDENT_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`이다.', 'NT-49 A, NT-17 A, 배치 BT-51 A, 배송 DC-221 A'),
+  ('생산·소싱 관리자 알림 3종(2차, 이메일, 대체 없음)은 입고 지연 `SCM_DELAY_ALERT`, 지급 기한 `SCM_PAYMENT_DUE_ALERT`, 리드타임 차이 `SCM_LEADTIME_ALERT`다. 감시 작업이 하루에 관리자별 1건을 요청하고 건 목록은 템플릿 변수다. 발송 키는 `{종류}:{기준 일자 YYYYMMDD}:{관리자 ID}`, 보관은 정책값 기본이다. 수신자는 지연·리드타임은 발주 담당 관리자, 지급 기한은 매입·지급 등록 권한(메뉴 `SCM_SUPPLIER_PAYMENT`, 동작 `WRITE`)을 가진 관리자마다다. 법정 지급 기한은 생산·소싱 정책값 `PAYMENT_DUE_ALERT_DAYS`(5일 [제안]) 전부터 매일 알려 이메일로도 여러 번 기회가 있다.', 'NT-50 A, NT-17 A, 생산·소싱 WC-256 A·WC-263 A, 배치 BT-52 A, 관리자 AD-34 A'),
  ]),
  ('템플릿 버전', [
   ('템플릿은 알림 종류 × 채널의 문구 한 버전마다 한 행이다. 문구를 고치면 새 버전 행을 만들고 옛 행은 고치지 않는다.', 'NT-10 A'),
@@ -152,6 +153,7 @@ HANDOFF = [
  ('회원', '탈퇴 확정 트랜잭션에서 알림 대기 행 취소·수신처 해시 NULL (NT-24 A) · 앱 푸시 토큰 만료 실패 때 기기 행 토큰 정리 (NT-16 A) · 휴면 안내 일시는 발송 안 함(수신처 없음) 행 시각 (NT-15 A) · 광고 수신 처리 결과 통지 일시·위시 가격 인하 발송 일시는 알림 결과 반영이 채움 (NT-19 A) · 2년 확인 안내·이용·제공 내역 통지 요청과 `MBR_CONSENT.NOTICE_SENT_AT` 반영 (NT-29 A, NT-30 A, 2차) · 광고 수신 처리 결과 통지 요청에 의사 표시 일시를 남김(14일 감시 기준, NT-36 A) · 광고 수신거부·동의 철회 링크는 로그인 없이 처리 (NT-37 A, 별표 6 공통 2호). '
   '[반영] 회원 C-262 A(탈퇴 확정 트랜잭션), C-263 A(토큰이 같을 때만 비움), C-264 A, C-265 A(도달, 없으면 접수, 실패면 비움), C-266 A, C-267 A(변수 JSON에 동의 행 ID·`CONSENT_CHANGED_AT`), C-268 A(서명 토큰, 동의 경로 `UNSUBSCRIBE_LINK`, 정책값 `UNSUBSCRIBE_LINK_VALID_PERIOD`)'),
  ('배송', '출고, 배송 출발, 배송 완료, 지연 안내 요청을 출고 확정·추적 반영 트랜잭션에서 대기 행으로 넣음 (NT-2 A, 부록 발송 키). 배송 사고 기한 감시 관리자 알림 (배송 DC-221 A) [반영] NT-49 A(2026-12-12)'),
+ ('생산·소싱', '관리자 알림 3종 `SCM_DELAY_ALERT`·`SCM_PAYMENT_DUE_ALERT`·`SCM_LEADTIME_ALERT` (생산·소싱 WC-256 A) [반영] NT-50 A(2026-12-12), 생산·소싱 정책명세 넘김(알림) 줄'),
  ('결제', '이상 승인 자동 취소 안내, 환불 계좌 요청, 결제 감시 관리자 알림 요청 (NT-2 A, NT-17 A)'),
  ('클레임 (2차)', '접수·승인·거절·철회·완료·수선 완료 안내 요청은 그 상태로 바꾸는 클레임 트랜잭션에서 대기 행으로 넣음(고객 직접 철회는 넣지 않음) (NT-38 A, NT-39 A, 부록 발송 키). [반영] 클레임 정책명세 넘김(알림) 줄'),
  ('배치', '감시 작업에 광고 수신 처리 결과 통지 기한 감시 항목(정책값 `AD_CONSENT_RESULT_ALERT_DAYS`)을 더함 (NT-36 A) · 알림 작업 4개(`SYS_NOTIFICATION_SEND`, `SYS_NOTIFICATION_RESULT_INQUIRY`, `SYS_NOTIFICATION_APPLY_RETRY`, `SYS_NOTIFICATION_PURGE`)는 배치 작업 목록에 더했다. 배치 감시 알림은 알림 종류 `SYS_BATCH_MONITOR_ALERT` (BT-16 A, NT-28 A). [반영] 기한 감시는 배치 BT-36 A로 작업 `SYS_NOTIFICATION_DEADLINE_MONITOR`(매일 09:10)'),

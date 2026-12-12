@@ -93,9 +93,12 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'SYS_ADMIN_USER': (1200, 980, SW, SH),
     # 보류 건 위: 고객센터 1:1 문의 (IC-523 A, 2026-12-10 보류 건 문의 ID를 FK로)
     'CLM_INQUIRY': (-655, -40, SW, SH),
+    # 입고 예정 오른쪽 위: 생산·소싱 발주 라인 (IC-530 A, 2026-12-12 입고 예정 발주 라인 칸을 FK로, 제약 2차)
+    'SCM_PURCHASE_ORDER_LINE': (1880, 60, SW, SH),
 }.items()}
 # 꺾는 선 (좌표는 Y0를 더한 절대 좌표): (자식, 부모[, 컬럼]) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 거리]).
 ROUTE = {
+    ('INV_INBOUND_PLAN', 'SCM_PURCHASE_ORDER_LINE'): ([(1860, 548), (1860, 289)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.5;', (0.5, -10)),  # IC-530 A
     ('INV_STOCK_LEDGER', 'INV_STOCK'): ([(800, 389), (800, 545)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.25;'),
     ('INV_STOCK_COMMITMENT', 'INV_STOCK'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
     # 재고 스냅샷 → 현재고 선은 IC-404 A(2026-12-03, 스냅샷은 MySQL 파티션 테이블이라 FK 없음)로 없앴다.

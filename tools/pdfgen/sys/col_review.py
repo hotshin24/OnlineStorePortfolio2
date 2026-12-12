@@ -214,6 +214,15 @@ C += [
  _h1212c('SY-65', '공통코드 `DATA_CHANGE_TARGET` (배송 사고)',
   '`DATA_CHANGE_TARGET` 새 목록 `DCT_LATE8` 10행(두 테이블마다 `RESPONSIBLE_ADMIN_ID`, `COMPENSATION_DECIDED_AT`, `COMPENSATION_DECISION_CD`, `COMPENSATION_APPROVED_AMT`, `SUPPLEMENT_REQUESTED_AT`, 모두 값 기록, 2차), 번호 104063~104072. 정책명세 데이터 변경 로그 조 새 항.'),
 ]
+from q1212d import entry as _h1212d  # 2026-12-12 생산·소싱 넘김 받기 질문 원문 (bellashoes24 계정 질문·hotshin24 계정 반영)
+C += [
+ _h1212d('SY-66', '공통코드 `VENDOR_TYPE`·`RESERVED_KEY_TYPE` 값 (생산·소싱)',
+  '외부 업체 유형 `PRODUCTION_SUPPLIER`·`FORWARDER`·`CUSTOMS_BROKER`·`INSPECTION_AGENCY`, 재사용 금지 값 유형 `PURCHASE_ORDER_NO`·`SUPPLIER_PAYMENT_NO`(모두 2차, `CODE_PHASE`). 번호는 새 늦은 블록 8 104601~104640(`LATE_VALS10`, `sys/cmm.py` `L8_FIRST_C`·`L8_LAST_C`). '
+  '협력사 상세 FK 대상 유형은 앱 검사 + 매일 검증(생산·소싱 정의서 설명). 정책명세 외부 업체·옮기기 항 끝 문장, 발번과 보관 조 새 항, 넘김(생산·소싱) 줄. 생산·소싱 정책명세 넘김(시스템) 줄 [반영].'),
+ _h1212d('SY-67', '공통코드 `STATUS_HIST_TARGET`·`DATA_CHANGE_TARGET`·`SUBJECT_TYPE` (생산·소싱)',
+  '상태 이력 대상 `SCM_SUPPLIER`·`SCM_PRODUCTION_PLAN`·`SCM_PURCHASE_ORDER`·`SCM_SUPPLIER_PAYMENT`·`SCM_COLOR_SWATCH`(원래 행과 같이 보관), 데이터 변경 대상 새 목록 `DCT_LATE9` 9행(협력사 거래 조건, 모두 값 기록), 정보주체 유형 `SUPPLIER`(참조 값 = 협력사 ID), 모두 2차. 번호는 늦은 블록 8의 `LATE_VALS10` 뒤(104601~104621). '
+  '정책명세 상태 이력 대상 항 끝 문장, 데이터 변경 로그 조 새 항, 접속 기록 기록 단위 조 새 항.'),
+]
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
