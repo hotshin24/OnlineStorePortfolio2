@@ -110,7 +110,7 @@ NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사, 시스템 json이 있으면 시스템 그룹도). 겹치면 `GROUP_NAME`에 다른 이름을 준다.'),
  ('소유 도메인 재사용', '작업 소유 도메인 `OWNER_DOMAIN_CD`는 공통코드 그룹 `OWNER_DOMAIN`을 재사용해 원래 번호를 쓴다 (BT-9 A). 값을 더하면 공통코드 단일 출처를 고친다.'),
- ('정책값 [예]', f'배치 정책 그룹 `BATCH_POLICY` 값 {NPV}개 중 [미정]은 {NPU}개다. [예]는 백엔드가 지금 쓰는 제안값이고 확정한 값이 아니다 (CM-40 A, CM-26 A). 출시 전에 확정한다.'),
+ ('정책값', f'배치 정책 그룹 `BATCH_POLICY` 값 {NPV}개 중 [미정]은 {NPU}개다. 구현 설정값으로 [예]였던 값은 공통코드 CM-51 A로 확정했다 (CM-40 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 배치 도메인 코드 (제안)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 배치 컬럼 검토 BT-1~BT-36 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, CM-1~CM-30)를 따른다</div>'
@@ -148,7 +148,7 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
     body += vtable(GID[gc], gc, ko, ck, col, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3], v[4]) for v in vals])
 body += '<h2 class="g t">3. 배치 정책 그룹 (CM-15 A~CM-17 A, CM-26 A)</h2>'
 body += ('<div class="box">· 그룹 행의 추가 속성은 공통코드 정의서의 다른 정책 그룹과 같다: <code>ATTR1_VAL</code> 정책값, <code>ATTR2_VAL</code> 단위(<code>POLICY_UNIT</code>), <code>ATTR3_VAL</code> 값 형식 (CM-17 A).<br>'
-         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). [예]는 구현이 지금 쓰는 제안값이다 (CM-40 A). 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
+         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). 구현 제안값이던 [예]는 공통코드 CM-51 A로 확정했다. 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
 body += (f'<h3>CODE_GROUP_ID {PGID} · BATCH_POLICY — 배치 정책 기준값 <span style="font-weight:400;color:#666">· 소유 SYS · 값 {NPV}개 (그중 [미정] {NPU}개)</span></h3>'
          '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:20%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:27%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
          + th('CODE_ID','코드 ID') + th('CODE_CD','정책 키') + th('CODE_NM','한글 이름 (영문 이름)') + th('ATTR1_VAL','값') + th('ATTR2_VAL','단위') + th('ATTR3_VAL','형식')

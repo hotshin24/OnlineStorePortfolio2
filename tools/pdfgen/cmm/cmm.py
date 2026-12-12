@@ -192,7 +192,7 @@ add('PII_RETENTION_REASON','개인정보 보유 사유','Personal Information Re
 add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치·애플리케이션 판단 로직 (컬럼 없음). 칸 형식은 공통 정책 그룹과 같다 (공통 CM-15~CM-17 A, C-276 A)','N',['정책값','단위 (`POLICY_UNIT`)','값 형식 (`ATTR_VALUE_TYPE`)','허용 최소','허용 최대'],
     [('DORMANT_AFTER_NO_LOGIN','휴면 전환 기준','Dormant After No Login','',['12','개월']),('DORMANT_ADVANCE_NOTICE','휴면 사전 안내','Dormant Advance Notice','휴면 전환은 안내 + 이 기간이 지난 뒤. `MBR_MEMBER` 휴면 CHECK에 30일을 같은 값으로 적었으므로 30일보다 줄이면 CHECK도 함께 고친다 (C-148 B, 재확인 A)',['30','일 전']),
      ('WITHDRAWAL_GRACE_PERIOD','탈퇴 철회 유예','Withdrawal Grace Period','',['7','일']),('PASSWORD_CHANGE_NOTICE_CYCLE','비밀번호 변경 안내 주기','Password Change Notice Cycle','',['90','일']),
-     ('LOGIN_FAIL_LOCK_COUNT','로그인 잠금 실패 횟수','Login Fail Lock Count','',['5','회 [확인 필요: 결정 항목 없음]']),
+     ('LOGIN_FAIL_LOCK_COUNT','로그인 잠금 실패 횟수','Login Fail Lock Count','관리자 `LOGIN_FAIL_LIMIT`와 같은 기준. 잠기면 본인인증으로 푼다 (C-291 A)',['5','회']),
      ('PAYMENT_PIN_LOCK_COUNT','결제 PIN 잠금 실패 횟수','Payment PIN Lock Count','',['5','회']),
      ('DELIVERY_ADDRESS_MAX_COUNT','회원당 배송지 최대 개수','Max Delivery Addresses per Member','애플리케이션이 등록 때 검사 (C-64) [확정 2026-11-23]',['20','개']),
      ('PAYMENT_FAIL_WINDOW','결제 실패 집계 시간','Payment Failure Window','',['1','시간']),('PAYMENT_FAIL_LIMIT','결제 실패 허용 횟수','Payment Failure Limit','',['5','회']),

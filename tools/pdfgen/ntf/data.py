@@ -465,10 +465,10 @@ CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
  ('DEFAULT_SEND_RETENTION_PERIOD', '발송 기본 보관 기간', 'Default Send Retention Period', '12', 'MONTH', 'NT-23 A', '알림 종류 ATTR5가 비면 결과 확정 + 이 기간 뒤 지움'),
- ('SEND_LOCK_TIMEOUT', '발송 잠금 시간', 'Send Lock Timeout', '2', 'MINUTE', 'NT-22 A', '발송 중 행을 이 시간 뒤 다시 잡음. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
- ('SAME_CHANNEL_RETRY_COUNT', '같은 채널 재시도 횟수', 'Same Channel Retry Count', '3', 'COUNT', 'NT-22 A', '일시 오류·업체 오류 재시도 횟수. 넘으면 실패 → 대체 (NT-20 A). 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
- ('SAME_CHANNEL_RETRY_INTERVAL', '같은 채널 재시도 간격', 'Same Channel Retry Interval', '1', 'MINUTE', 'NT-22 A', '재시도 다음 예정 일시 = 지금 + 이 간격. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
- ('RESULT_INQUIRY_WAIT', '결과 조회 대기 시간', 'Result Inquiry Wait', '5', 'MINUTE', 'NT-18 A', '접수 뒤 이 시간 안에 콜백이 없으면 업체 조회. 질문 예시의 30분은 예시. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
+ ('SEND_LOCK_TIMEOUT', '발송 잠금 시간', 'Send Lock Timeout', '2', 'MINUTE', 'NT-22 A', '발송 중 행을 이 시간 뒤 다시 잡음. 값은 구현 IM-231 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('SAME_CHANNEL_RETRY_COUNT', '같은 채널 재시도 횟수', 'Same Channel Retry Count', '3', 'COUNT', 'NT-22 A', '일시 오류·업체 오류 재시도 횟수. 넘으면 실패 → 대체 (NT-20 A). 값은 구현 IM-231 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('SAME_CHANNEL_RETRY_INTERVAL', '같은 채널 재시도 간격', 'Same Channel Retry Interval', '1', 'MINUTE', 'NT-22 A', '재시도 다음 예정 일시 = 지금 + 이 간격. 값은 구현 IM-231 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('RESULT_INQUIRY_WAIT', '결과 조회 대기 시간', 'Result Inquiry Wait', '5', 'MINUTE', 'NT-18 A', '접수 뒤 이 시간 안에 콜백이 없으면 업체 조회. 질문 예시의 30분은 예시. 값은 구현 IM-231 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('NIGHT_AD_START_TIME', '야간 광고 제한 시작 시각', 'Night Advertising Start Time', '21:00', 'TIME_OF_DAY', '회원 17-3, 정보통신망법 50조 3항', '이 시각부터 다음 날 끝 시각까지 야간 동의 없는 광고를 보내지 않음'),
  ('NIGHT_AD_END_TIME', '야간 광고 제한 끝 시각', 'Night Advertising End Time', '08:00', 'TIME_OF_DAY', '회원 17-3, 정보통신망법 시행령 61조 2항', '미룬 광고의 발송 예정 일시 (NT-21 A)'),
  ('AD_CONSENT_RESULT_ALERT_DAYS', '광고 수신 처리 결과 통지 감시 일수', 'Advertising Consent Result Alert Days', '10', 'DAY', 'NT-36 A, 정보통신망법 시행령 62조의2',
@@ -482,7 +482,7 @@ CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_NOTIFICATION_SEND`, `SYS_NOTIFICATION_TEMPLATE`, NT-26 B). 선행 13-4·ERD 개요의 후보 이름 `NTF_SEND_HIST`를 바꿨다. 다른 도메인은 발송 ID를 값으로만 가리킨다.', '테이블 2개'),
  ('알림 업체 계약', '업체 자동 대체 사용 여부(NT-6 A), 콜백 서명 방식(NT-18 A), 업체 결과 코드 → 실패 사유 대응표의 값(NT-8 A, 그룹 모양은 시스템 SY-48 A로 `SYS_NOTIFICATION_RESULT_` + 업체 코드)은 업체 계약 때 정한다.', '`VENDOR_AUTO_FALLBACK_YN`, `FAILURE_REASON_CD`'),
  ('법정 통지 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호(NT-32 A), 선물 알림은 선물 받는 사람 정보 파기 때까지(NT-33 A), 의무 통지 4종은 의무 이행 증빙 내부 기준 60개월·휴면 안내는 기본 12개월(NT-34 A).', '알림 종류 ATTR5'),
- ('정책값', '발송 잠금 시간, 같은 채널 재시도 횟수·간격, 결과 조회 대기 시간은 값을 정하지 않았다 (질문 예시의 2분·1분·30분은 예시). 출시 전에 정한다 (CM-26 A).', '`NOTIFICATION_POLICY`'),
+ ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 발송 잠금 2분, 같은 채널 재시도 3회·1분, 결과 조회 대기 5분.', '`NOTIFICATION_POLICY`'),
  ('알림 종류 목록', '정책명세 부록의 알림 종류, 대체 순서, 우선순위, 발송 키 형식, 업무 반영 대상은 넘김 사항에서 모은 제안이다. 알림 종류는 Flyway 시드라 구현 때 코드와 함께 확정한다. 1차·2차 판단도 Claude 판단이라 고칠 수 있다.', '`NOTIFICATION_TYPE` 시드'),
  ('2차 항목', '광고 대량 발송(캠페인), 클릭·열람 추적(회원 C-214 클릭 일시), 앱 알림함은 2차 때 묻는다 (NT-27 A). 대량 발송을 발송 테이블과 따로 둘지(NT-3 C)도 그때 다시 본다. 대량 발송 행에 캠페인 ID(`PRM_CAMPAIGN`)를 둘 위치도 그때 정한다 (프로모션 PM-31 B, NT-43 A).', '2차'),
 ]

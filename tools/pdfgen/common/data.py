@@ -189,14 +189,14 @@ POLICY_GROUPS = [
   _p('CART_GUEST_RETENTION', '비회원 장바구니 보관 기간', 'Guest Cart Retention', '30', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
   _p('CART_MEMBER_MAX_ROWS', '회원 장바구니 행 수 상한', 'Member Cart Max Rows', '', 'COUNT', ['ORD_CART'], '2-5 A', '애플리케이션이 담을 때 검사'),
   _p('CART_GUEST_MAX_ROWS', '비회원 키당 장바구니 행 수 상한', 'Guest Cart Max Rows', '', 'COUNT', ['ORD_CART'], 'OC-40 A', '회원과 따로'),
- ] + [_p(f'PAYMENT_DUE_{c}', f'결제 기한 ({k})', f'Payment Due ({e})', '', 'MINUTE', ['ORD_ORDER'], '3-4 A, CM-27 A',
-         '주문 일시 + 이 값 = 결제 만료 일시' + ('. PG 입금 기한을 넘지 않는다' if c == 'VIRTUAL_ACCOUNT' else '')) for c, k, e in _PM] + [
+ ] + [_p(f'PAYMENT_DUE_{c}', f'결제 기한 ({k})', f'Payment Due ({e})', '1440' if c == 'VIRTUAL_ACCOUNT' else '30', 'MINUTE', ['ORD_ORDER'], '3-4 A, CM-27 A, CM-41 A',
+         '주문 일시 + 이 값 = 결제 만료 일시' + ('. PG 입금 기한을 넘지 않는다. 가상계좌는 2차' if c == 'VIRTUAL_ACCOUNT' else '. 1차 결제 수단은 카드·간편결제(구현 IM-55 A)')) for c, k, e in _PM] + [
   _p('PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '30', 'MINUTE', ['ORD_ORDER'], 'OC-241 A', '수단을 정하지 않고 연 통합 결제창 주문. 값은 구현 IM-49 A 설정값 [예] (CM-34 A)', ex=True),
-  _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '', 'DAY', ['ORD_ORDER'], '3-5 A', '지나면 자식 행과 함께 물리 삭제'),
+  _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '30', 'DAY', ['ORD_ORDER'], '3-5 A, CM-42 A', '지나면 자식 행과 함께 물리 삭제'),
   _p('AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '7', 'DAY', ['ORD_ORDER_ITEM_DETAIL'], '7-4 B', '배송 완료 + 이 값. 7일 이상. 값은 구현 IM-110 A 설정값 [예] (CM-40 A)', ex=True, mn='7'),
-  _p('MIN_PAYMENT_AMOUNT', '최소 결제 금액', 'Minimum Payment Amount', '', 'KRW', ['ORD_ORDER'], '3-8 C', '애플리케이션 검사. 작아지면 적립금·예치금 사용액을 줄인다'),
-  _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A'),
-  _p('RESALE_DETECT_PERIOD', '재판매 탐지 기간', 'Resale Detection Period', '', 'DAY', ['ORD_ORDER_DETAIL'], '8-3 A'),
+  _p('MIN_PAYMENT_AMOUNT', '최소 결제 금액', 'Minimum Payment Amount', '1000', 'KRW', ['ORD_ORDER'], '3-8 C, CM-43 A', '애플리케이션 검사. 작아지면 적립금·예치금 사용액을 줄인다. 0원 결제(전액 적립금)는 2차 적립금 결제 때 정한다. [확인 필요: PG 계약 최소 금액]'),
+  _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '10', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A, CM-44 A', '탐지 기간 안 같은 스타일 합계. 표시만 하고 주문은 막지 않는다(관리자 확인)'),
+  _p('RESALE_DETECT_PERIOD', '재판매 탐지 기간', 'Resale Detection Period', '7', 'DAY', ['ORD_ORDER_DETAIL'], '8-3 A, CM-44 A'),
   _p('FREE_SHIPPING_THRESHOLD', '몰 전체 무료배송 기준 금액', 'Free Shipping Threshold', '50000', 'KRW', ['ORD_ORDER'], '회원 C-158·C-163 넘김', '회원 등급 정책 초안의 값', ex=True),
   _p('BASE_DELIVERY_FEE', '기본 배송비', 'Base Delivery Fee', '3000', 'KRW', ['ORD_ORDER'], '6-6 A, CM-36 A', '주문 생성이 주문 `BASE_DELIVERY_FEE_AMT`에 복사한다. 값은 구현 IM-48 A 설정값 [예] (CM-34 A)', ex=True),
   _p('RETURN_DELIVERY_FEE', '단순 변심 반품 배송비 (편도)', 'Return Delivery Fee (One Way)', '3000', 'KRW', ['ORD_ORDER'], 'OC-94 A, CM-36 A', '주문 생성이 주문 당시 반품 배송비 `RETURN_DELIVERY_FEE_AMT`에 복사하고 클레임은 그 사본을 쓴다. 교환은 편도 × 2. 값은 구현 설정값 [예] (CM-34 A)', ex=True),
@@ -213,7 +213,7 @@ POLICY_GROUPS = [
   _p('GUEST_LOOKUP_CAPTCHA_COUNT', '자동 입력 방지 확인 요구 실패 횟수', 'Guest Lookup CAPTCHA Failure Count', '', 'COUNT', ['ORD_GUEST_LOOKUP_ATTEMPT_LOG'], 'OC-185 A'),
   _p('ORDER_REQUEST_IP_RETENTION', '주문 요청 IP 보관 기간', 'Order Request IP Retention', '3', 'MONTH', ['ORD_ORDER_DETAIL'], 'OC-92 C', '지나면 매일 배치가 NULL'),
   _p('ORDER_LIST_DEFAULT_PERIOD', '고객 주문 목록 기본 조회 기간', 'Customer Order List Default Period', '3', 'MONTH', ['ORD_ORDER'], 'OC-90 A, CM-37 A', '기간을 고르지 않으면 최근 이 기간. 최대 조회 기간 이하(앱 검사). 값은 구현 IM-44 B 주문 목록 설정값 [예] (CM-34 A)', ex=True),
-  _p('ORDER_LIST_MAX_PERIOD', '고객 주문 목록 최대 조회 기간', 'Customer Order List Max Period', '', 'MONTH', ['ORD_ORDER'], 'OC-90 A', '기본 조회 기간은 `ORDER_LIST_DEFAULT_PERIOD` (CM-37 A)'),
+  _p('ORDER_LIST_MAX_PERIOD', '고객 주문 목록 최대 조회 기간', 'Customer Order List Max Period', '12', 'MONTH', ['ORD_ORDER'], 'OC-90 A, CM-45 A', '한 번에 조회하는 기간. 시작일은 최근 5년 안(전자상거래법 기록 보존 5년), 넘으면 400. 기본 조회 기간은 `ORDER_LIST_DEFAULT_PERIOD` (CM-37 A)'),
  ]),
  ('PAYMENT_POLICY', '결제 정책 기준값', 'Payment Policy Threshold', 'PAY', [
   _p('APPROVAL_PENDING_TIMEOUT', '승인 요청 뒤 결과 불명 전환 시간', 'Approval Pending Timeout', '2', 'MINUTE', ['PAY_PAYMENT'], '3-6 A, 3-7 A, PYC-102 B', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
@@ -244,16 +244,16 @@ POLICY_GROUPS = [
   _p('RECON_RETENTION', '대사 실행·불일치 보관 기간', 'Reconciliation Retention', '5', 'YEAR', ['PAY_RECONCILIATION_RUN', 'PAY_RECONCILIATION_MISMATCH'], '11-2 A'),
   _p('RECON_UNRESOLVED_ALERT_DAYS', '미해결 불일치 알림 일수', 'Unresolved Mismatch Alert Days', '', 'DAY', ['PAY_RECONCILIATION_MISMATCH'], '7-3 B'),
   _p('PG_PERF_AGG_RETENTION', 'PG 5분 성능 집계 보관 기간', 'PG 5-Minute Metric Retention', '3', 'YEAR', ['PAY_PG_METRIC_5MIN'], '7-6 B'),
-  _p('FAILURE_OTHER_RATE_ALERT', '기타 실패 사유 비율 알림 기준', 'Other Failure Reason Rate Alert', '', 'PERCENT', ['PAY_PAYMENT'], '7-6 B, PYC-43 A'),
+  _p('FAILURE_OTHER_RATE_ALERT', '기타 실패 사유 비율 알림 기준', 'Other Failure Reason Rate Alert', '10', 'PERCENT', ['PAY_PAYMENT'], '7-6 B, PYC-43 A, CM-50 A', '하루 실패·만료 가운데 기타 비율. 그날 실패가 20건 미만이면 판단하지 않는다'),
  ]),
  ('DELIVERY_POLICY', '배송 정책 기준값', 'Delivery Policy Threshold', 'DLV', [
-  _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A', '창고 행에 두지 않음 (WC-4 A)'),
+  _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '14:00', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A, CM-46 A', '창고 행에 두지 않음 (WC-4 A). [확인 필요: 택배사 계약 집화 시각]'),
   _p('DECLARED_VALUE_THRESHOLD', '신고 가액 기준 금액', 'Declared Value Threshold', '500000', 'KRW', ['DLV_WAYBILL'], 'DC-10 B', '넘는 박스만 신고 가액'),
   _p('PICKUP_RETRY_MAX', '회수 재접수 한도', 'Pickup Retry Max', '', 'COUNT', ['DLV_PICKUP_REQUEST'], 'DC-22 A, DC-93 A'),
-  _p('SHIP_DUE_APPROACHING_HOURS', '출고 기한 임박 시간', 'Ship Due Approaching Hours', '', 'HOUR', ['DLV_SHIPMENT_REQUEST'], 'DC-25 A'),
+  _p('SHIP_DUE_APPROACHING_HOURS', '출고 기한 임박 시간', 'Ship Due Approaching Hours', '24', 'HOUR', ['DLV_SHIPMENT_REQUEST'], 'DC-25 A, CM-47 A'),
   _p('TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '', 'HOUR', ['DLV_WAYBILL'], '세부 4-10', '배송 추적은 2차', ph='2차'),
-  _p('DISPATCH_STALLED_HOURS', '출발 대기 정체 시간', 'Dispatch Stalled Hours', '', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A'),
-  _p('CANCEL_STALLED_HOURS', '취소 확인 지연 시간', 'Cancellation Stalled Hours', '', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A'),
+  _p('DISPATCH_STALLED_HOURS', '출발 대기 정체 시간', 'Dispatch Stalled Hours', '24', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A, CM-48 A'),
+  _p('CANCEL_STALLED_HOURS', '취소 확인 지연 시간', 'Cancellation Stalled Hours', '4', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A, CM-48 A'),
   _p('COURIER_LOG_RETENTION', '택배사 연동 로그 보관 기간', 'Courier Interface Log Retention', '12', 'MONTH', ['DLV_COURIER_INTERFACE_LOG'], 'DC-19 A'),
   _p('WAYBILL_LOCK_WAIT_SECONDS', '송장번호 이름 잠금 대기 시간', 'Waybill Number Named Lock Wait', '', 'SECOND', ['DLV_WAYBILL'], 'DC-158 A, CM-30 A', '`GET_LOCK` 대기', ph='2차'),
   _p('ACCIDENT_NOTICE_ALERT_DAYS', '배송 사고 통지 기한 알림 일수', 'Accident Notice Deadline Alert Days', '3', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '택배사 통지 기한이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
@@ -267,15 +267,19 @@ POLICY_GROUPS = [
   _p('RESTOCK_NOTIFY_MIN_QTY', '재입고 알림 기준 수량', 'Restock Notification Min Quantity', '3', 'PIECE', ['INV_STOCK'], '5-5 B', ex=True),
   _p('STOCKTAKE_APPROVAL_QTY', '실사 조정 승인 기준 수량', 'Stocktake Approval Threshold', '10', 'PIECE', ['INV_STOCK_LEDGER'], '7-7 A, IC-111 A', '원장에 넣을 때 적용 승인 기준 수량으로 복사. 값은 구현 IM-97 A 설정값 [예] (CM-40 A)', ex=True),
   _p('DAILY_CLOSING_TIME', '재고 마감 시각', 'Daily Stock Closing Time', '00:00', 'TIME_OF_DAY', ['INV_RECONCILIATION_RUN', 'INV_STOCK_SNAPSHOT'], '8-1 A', ex=True),
-  _p('INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', '', 'DAY', ['INV_STOCK_EXCEPTION'], '8-8 B, CM-29 A'),
+  _p('INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', '3', 'DAY', ['INV_STOCK_EXCEPTION'], '8-8 B, CM-29 A, CM-49 A'),
   _p('STALE_HOLD_DAYS', '오래된 보류 일수', 'Stale Hold Days', '', 'DAY', ['INV_STOCK_HOLD'], 'IC-56 A, CM-29 A', '해제 예정일이 없는 보류 건'),
-  _p('RESTOCK_DEMAND_COUNT', '재입고 수요 신청 수', 'Restock Demand Request Count', '', 'COUNT', ['INV_STOCK_EXCEPTION'], '8-8 B, CM-29 A'),
+  _p('RESTOCK_DEMAND_COUNT', '재입고 수요 신청 수', 'Restock Demand Request Count', '30', 'COUNT', ['INV_STOCK_EXCEPTION'], '8-8 B, CM-29 A, CM-49 A'),
   _p('INBOUND_WAIT_DUE_DAYS', '차수 배정 대기 기한', 'Inbound Plan Wait Due Days', '14', 'DAY', ['INV_STOCK_COMMITMENT'], 'IC-180 A', ex=True),
   _p('TRANSFER_ARRIVAL_DUE_HOURS', '창고 이동 도착 확인 기한', 'Warehouse Transfer Arrival Due Hours', '48', 'HOUR', ['INV_INBOUND_PLAN'], 'IC-438 B', '출발 일시 + 이 값. 값은 구현 IM-289 A 설정값 [예] (CM-40 A)', ex=True),
   _p('INBOUND_MOVE_CONSENT_DUE', '입고 차수 이동 동의 응답 기한', 'Inbound Plan Move Consent Due', '', 'DAY', ['INV_STOCK_COMMITMENT_EVENT'], 'IC-293 A', '입고 차수 이동은 2차', ph='2차'),
   _p('CORPORATE_TAX_FILING_DUE', '법인세 신고기한 (12월 결산)', 'Corporate Tax Filing Due', '03-31', None, ['INV_STOCK_LEDGER'], 'IC-291 A', '월-일. 원장 보관 기산', ex=True, ty='TEXT'),
  ]),
 ]
+# CM-51 A (2026-12-13): 결제 말고 구현이 쓰는 제안값 [예]를 지금 값으로 확정한다. 결제 14개는 PG 계약을 확인할 때까지 [예]로 둔다.
+_CM51 = {'ORDER_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY'}
+POLICY_GROUPS = [(g[:4] + ([(r[:4] + (False,) + r[5:10] + (r[10] + ', CM-51 A',) + ((r[11].replace(' [예]', '') + ' (CM-51 A로 확정)').strip(),) + r[12:]) if r[4] else r for r in g[4]],) + g[5:])
+                 if g[0] in _CM51 else g for g in POLICY_GROUPS]
 
 
 CODE_PHASE = {}
@@ -283,8 +287,8 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
 
 CONFIRM = [
- ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 출시 전에 값을 정한다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
- ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 키가 없던 주문 설정값 3개는 키를 새로 만들어 같은 [예]로 넣었다(CM-36 A, CM-37 A). 확정한 값이 아니다.', '정책 그룹'),
+ ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 1차에 쓰는 [미정]은 2026-12-13 CM-41~CM-50으로 모두 정했고, 남은 [미정]은 2차에 쓰는 값이다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
+ ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 키가 없던 주문 설정값 3개는 키를 새로 만들어 같은 [예]로 넣었다(CM-36 A, CM-37 A). 2026-12-13 CM-51 A로 결제 말고 모두 지금 값으로 확정했다. 남은 [예]는 결제 14개이고 PG 계약을 확인할 때 확정한다.', '정책 그룹'),
  ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`SYS_CODE_GROUP_COLUMN`'),
 ]
 

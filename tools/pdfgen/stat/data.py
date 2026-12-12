@@ -132,13 +132,13 @@ CODES = {'SALES_CHANNEL_CD': _CH, 'JOIN_SALES_CHANNEL_CD': list(_CH)}
 REUSE = {'SALES_CHANNEL_CD': 'SALES_CHANNEL', 'JOIN_SALES_CHANNEL_CD': 'SALES_CHANNEL'}  # 회원 그룹 1001 재사용 (원래 번호)
 CODE_PHASE = {}
 
-# 통계 정책값 (공통코드 정책 그룹 `STAT_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). [예]는 질문에 예시로 나온 값이다.
+# 통계 정책값 (공통코드 정책 그룹 `STAT_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 두 값은 질문의 제안값이었고 2026-12-13 공통코드 CM-51 A로 확정했다.
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
  ('STAT_REAGGREGATE_DAYS', '통계 재집계 일수', 'Statistics Reaggregate Days', '7', 'DAY', 'ST-8 A',
-  '매일 배치가 전날과 함께 다시 집계하는 최근 일수. 늦게 확정된 결제 결과(결과 불명 → 승인)를 원래 결제일 행에 반영한다. 그보다 오래된 날짜는 관리자 수동 재실행 (배치 BT-13 A) [예]'),
+  '매일 배치가 전날과 함께 다시 집계하는 최근 일수. 늦게 확정된 결제 결과(결과 불명 → 승인)를 원래 결제일 행에 반영한다. 그보다 오래된 날짜는 관리자 수동 재실행 (배치 BT-13 A). CM-51 A로 확정'),
  ('STAT_UTM_QUERY_MAX_PERIOD', 'UTM 조회 최대 기간', 'UTM Query Max Period', '3', 'MONTH', 'ST-23 A',
-  '통계 화면이 주문·가입 행의 UTM 컬럼을 바로 묶어 조회할 때 한 번에 고를 수 있는 최대 기간. 캠페인 성과 분석은 외부 분석 도구 (선행 12) [예]'),
+  '통계 화면이 주문·가입 행의 UTM 컬럼을 바로 묶어 조회할 때 한 번에 고를 수 있는 최대 기간. 캠페인 성과 분석은 외부 분석 도구 (선행 12). CM-51 A로 확정'),
 ]
 
 CONFIRMED_GROUPS = set()
@@ -146,7 +146,6 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_STAT_DAILY_SALES`, `SYS_STAT_DAILY_MEMBER`, ST-2 A). 아무도 가리키지 않아 이름을 바꿔도 FK는 없다.', '테이블 2개'),
- ('정책값', '재집계 7일·UTM 조회 3개월은 질문의 제안값이다 [예]. 출시 전에 정한다 (CM-26 A).', '`STAT_POLICY`'),
  ('처리방침 문구', '처리방침 이용 목적의 "서비스 이용 통계 작성(개인을 알아볼 수 없는 집계만 저장)" 문구는 수집 목적 안의 이용이라는 회사 해석이다 (ST-36 A). [확인 필요: 법무] 처리방침 본문은 고객센터 법정 문서(2차)에 넘김.', '처리방침'),
  ('구현 단계', '1차 DDL(시스템 V 파일, `ddl/sql_SYS.py`)에 두 테이블, 배치 시드에 작업 `SYS_STAT_DAILY_AGGREGATE`(1차 46번), 관리자 권한 동작 `EXPORT`·통계 메뉴 권한 3개, 집계 프로시저와 오늘 조회 매퍼 SQL은 구현 계정이 만든다.', '구현 넘김'),
 ]

@@ -149,6 +149,19 @@ from q1213p1gap import entry as _h1213p
 C.append(_h1213p('CM-40', '정책 그룹 값 칸: `ADMIN_POLICY`, `SYSTEM_POLICY`, `NOTIFICATION_POLICY`, `BATCH_POLICY`, `ORDER_POLICY`, `STOCK_POLICY`, `PRODUCT_POLICY`',
   '26개의 `ATTR1`을 구현 설정값 [예]로 채움(관리자 8, 시스템 6, 알림 4, 배치 3, 주문 2, 재고 2, 상품 1, 설명에 구현 결정 번호). 남은 [미정]: 공통 정책 그룹 39개, 시스템 10개, 관리자·배치·알림 0개. 상품 `PRODUCT_POLICY`는 값 칸을 공통 정책 그룹과 같은 5칸으로 맞추고 새 키 `NOTICE_REGULATION_REVISION_DT`(2023-12-29, 형식 `DATE`, 번호 102035)를 더함. '
   '기록 주: 질문에서 새 키 2개라고 했으나 출고 누락 재발송 목표 일수는 이미 원인 코드 `MISSING_RESHIP`의 `ATTR1`이 맡기로 정해져 있어(CM-29 A, 배송 DC-54 A) 새 키를 만들지 않고 그 칸에 2 [예]를 적음. 그래서 정책 키는 1개만 늘었다. 관리자·배치·알림 공통코드 문서도 [예]를 표시. 기존 번호 그대로.'))
+# 2026-12-13 1차 정책값 [미정] 정하기 (CM-41~CM-51, hotshin24 계정). 질문 원문은 handoff/orig_2026-12-13-policy.md
+from q1213pol import entry as _h1213pol
+C.append(_h1213pol('CM-41', '`ORDER_POLICY` `PAYMENT_DUE_*` 6개', '카드·원클릭·간편결제·계좌이체·휴대폰 30분, 가상계좌 1,440분(2차, PG 입금 기한 이하). 1차 결제 수단은 카드·간편결제(구현 IM-55 A)라 1차 동작은 지금(기본 30분)과 같다.'))
+C.append(_h1213pol('CM-42', '`ORDER_POLICY.EXPIRED_ORDER_RETENTION`', '30일.'))
+C.append(_h1213pol('CM-43', '`ORDER_POLICY.MIN_PAYMENT_AMOUNT`', '1,000원. 0원 결제는 2차 적립금 결제 때 정한다는 문장과 [확인 필요: PG 계약 최소 금액]을 설명에.'))
+C.append(_h1213pol('CM-44', '`ORDER_POLICY.RESALE_DETECT_QTY`·`RESALE_DETECT_PERIOD`', '7일 동안 같은 스타일 10개. 표시만 하고 주문은 막지 않음(관리자 확인)을 설명에.'))
+C.append(_h1213pol('CM-45', '`ORDER_POLICY.ORDER_LIST_MAX_PERIOD`', '한 번에 12개월, 시작일은 최근 5년 안(전자상거래법 기록 보존 5년), 넘으면 400을 설명에.'))
+C.append(_h1213pol('CM-46', '`DELIVERY_POLICY.SHIP_CUTOFF_TIME`', '14:00. [확인 필요: 택배사 계약 집화 시각]을 설명에.'))
+C.append(_h1213pol('CM-47', '`DELIVERY_POLICY.SHIP_DUE_APPROACHING_HOURS`', '24시간.'))
+C.append(_h1213pol('CM-48', '`DELIVERY_POLICY.DISPATCH_STALLED_HOURS`·`CANCEL_STALLED_HOURS`', '출발 대기 정체 24시간, 취소 확인 지연 4시간.'))
+C.append(_h1213pol('CM-49', '`STOCK_POLICY.INSPECTION_BACKLOG_DAYS`·`RESTOCK_DEMAND_COUNT`', '검수 대기 적체 3일, 재입고 수요 30건.'))
+C.append(_h1213pol('CM-50', '`PAYMENT_POLICY.FAILURE_OTHER_RATE_ALERT`', '10%. 그날 실패가 20건 미만이면 판단하지 않음을 설명에. 이로써 1차에 쓰는 공통 정책 그룹 [미정]은 0개, 남은 [미정] 21개는 2차 값이다.'))
+C.append(_h1213pol('CM-51', '정책 그룹 값 칸 [예] 표시: 공통 `ORDER_POLICY`·`DELIVERY_POLICY`·`STOCK_POLICY`, `ADMIN_POLICY`, `SYSTEM_POLICY`, `BATCH_POLICY`, `NOTIFICATION_POLICY`, `STAT_POLICY`', '[예] 42개를 지금 값으로 확정: 주문 7, 재고 9, 배송 사고 3(`common/data.py` 정책 그룹 뒤 후처리 `_CM51`), 관리자 8·배치 3·알림 4(설명의 "[예]"), 시스템 6(`sys/data.py` 후처리), 통계 2(`stat/data.py`·`stat/cmm.py`). 결제 14개는 PG 계약을 확인할 때까지 [예] 그대로. 관리자·배치·알림·통계 `CONFIRM` "정책값" 항목을 닫음(통계는 지움), 공통코드 `CONFIRM` 정책값 두 항목 문장을 고침. 기록 주: 상품 `PRODUCT_POLICY`의 [예](CM-40 A로 적은 기본 최대 할인율 등)와 시스템의 오래된 [예] 3개(인증번호 행 보관 7일, 회원 상태 이력 3년, 접속 기록 점검 주기 1개월)는 질문 때 센 42개에 들지 않아 그대로 둔다.'))
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

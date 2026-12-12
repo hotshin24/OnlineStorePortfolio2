@@ -236,6 +236,11 @@ C += [
   '질문의 "36개 안팎"은 정책명세의 시즌 운영 계획 항목(PC-242 A~PC-245 A)과 맞춰 37개가 되었다. 번호는 새 늦은 블록 9 104661~104700(`sys/cmm.py` `L9_FIRST_C`·`L9_LAST_C`)의 104661~104697, 기존 번호 그대로. 정책명세 데이터 변경 대상 지정 조 새 항, 코드 번호 조 새 항, `CONFIRM` "데이터 변경 대상 목록"에서 1차 몫을 닫음. '
   '상품 정의서의 "변경 기록은 감사 로그" 문장은 이제 실제 대상이 있다. 구현 계정 넘김: 백엔드 `DataChangeLog.TARGETS`에 37개(마스터 관리 API를 만들 때, 가격 이력은 종료 변경 반영 때).'),
 ]
+# 2026-12-13 1차 정책값 [미정] 정하기 (SY-70~SY-72, hotshin24 계정). 질문 원문은 handoff/orig_2026-12-13-policy.md, 경위·질문 목록은 공통코드 CM-41 경위
+from q1213pol import entry as _h1213pol
+C.append(_h1213pol('SY-70', '`SYSTEM_POLICY.PII_ACCESS_REVIEW_WORK_START_TIME`·`_END_TIME`', '08:00~20:00. 영업일 달력의 법정 영업일이 아닌 날은 하루 종일 업무 시간 밖을 설명에.'))
+C.append(_h1213pol('SY-71', '`SYSTEM_POLICY.PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT`', '1,000명.'))
+C.append(_h1213pol('SY-72', '`SYSTEM_POLICY.PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT`', '3회. 잠금 기준(관리자 `LOGIN_FAIL_LIMIT` 5)보다 낮게 둔다는 문장을 설명에. 이로써 1차 시스템 정책값 [미정]은 0개.'))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

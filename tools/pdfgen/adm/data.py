@@ -408,19 +408,19 @@ CODE_PHASE = {}
 # 관리자 정책값 (공통코드 정책 그룹 `ADMIN_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
- ('LOGIN_FAIL_LIMIT', '연속 인증 실패 허용 횟수', 'Login Failure Limit', '5', 'COUNT', 'AD-6 A, 5조 6항', '이 횟수에 닿으면 잠금. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
- ('PASSWORD_EXPIRE_PERIOD', '비밀번호 만료 기간', 'Password Expiration Period', '90', 'DAY', 'AD-5 A', '변경 일시 + 이 기간이 지나면 로그인 때 변경. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
- ('PASSWORD_HISTORY_COUNT', '재사용 금지 최근 비밀번호 수', 'Password History Count', '3', 'COUNT', 'AD-5 A', '최근 해시 목록 개수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
- ('LONG_INACTIVE_LOCK_PERIOD', '장기 미사용 잠금 기간', 'Long Inactive Lock Period', '90', 'DAY', 'AD-6 A', '마지막 로그인 뒤 이 기간이 지나면 잠금. 값은 구현 IM-209 A 설정값 [예] (CM-40 A)'),
- ('SESSION_IDLE_TIMEOUT', '세션 비활동 한도', 'Session Idle Timeout', '30', 'MINUTE', 'AD-15 A, 6조 4항', '마지막 활동 뒤 이 시간이 지나면 자동 차단. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
- ('SESSION_ABSOLUTE_TIMEOUT', '세션 절대 만료 시간', 'Session Absolute Timeout', '12', 'HOUR', 'AD-15 A', '발급 뒤 이 시간이 지나면 다시 로그인. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('LOGIN_FAIL_LIMIT', '연속 인증 실패 허용 횟수', 'Login Failure Limit', '5', 'COUNT', 'AD-6 A, 5조 6항', '이 횟수에 닿으면 잠금. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('PASSWORD_EXPIRE_PERIOD', '비밀번호 만료 기간', 'Password Expiration Period', '90', 'DAY', 'AD-5 A', '변경 일시 + 이 기간이 지나면 로그인 때 변경. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('PASSWORD_HISTORY_COUNT', '재사용 금지 최근 비밀번호 수', 'Password History Count', '3', 'COUNT', 'AD-5 A', '최근 해시 목록 개수. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('LONG_INACTIVE_LOCK_PERIOD', '장기 미사용 잠금 기간', 'Long Inactive Lock Period', '90', 'DAY', 'AD-6 A', '마지막 로그인 뒤 이 기간이 지나면 잠금. 값은 구현 IM-209 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('SESSION_IDLE_TIMEOUT', '세션 비활동 한도', 'Session Idle Timeout', '30', 'MINUTE', 'AD-15 A, 6조 4항', '마지막 활동 뒤 이 시간이 지나면 자동 차단. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('SESSION_ABSOLUTE_TIMEOUT', '세션 절대 만료 시간', 'Session Absolute Timeout', '12', 'HOUR', 'AD-15 A', '발급 뒤 이 시간이 지나면 다시 로그인. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('ENDED_SESSION_RETENTION_PERIOD', '종료 세션 보관 기간', 'Ended Session Retention Period', '90', 'DAY', 'AD-15 A', '종료 뒤 이 기간이 지나면 세션 행 삭제'),
  ('REVOKED_GRANT_RETENTION_PERIOD', '회수·종료 부여 행 보관 기간', 'Revoked Grant Retention Period', '1', 'YEAR', 'AD-11 A, AD-14 A', '관리자-역할·담당 범위 행 삭제'),
  ('PERMISSION_HISTORY_RETENTION_PERIOD', '권한 변경 이력 보관 기간', 'Permission History Retention Period', '3', 'YEAR', 'AD-20 A, 5조 3항', '법정 최소 3년'),
  ('RETIRED_PII_RETENTION_PERIOD', '퇴사자 연락처 보유 기간', 'Retired Administrator Contact Retention Period', '0', 'DAY', 'AD-7 A, AD-27 A, 개인정보 보호법 21조 1항', '퇴사일 + 이 기간 뒤 일 배치가 연락처 파기 (0 = 퇴사 다음 날)'),
  # 2026-12-06 법률 검토로 더함 (AD-24 A, AD-25 A). CODE_ID는 adm/cmm.py 늦은 블록(102821~)에서 받는다.
- ('PASSWORD_MIN_LENGTH', '비밀번호 최소 길이', 'Password Minimum Length', '10', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
- ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '3', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('PASSWORD_MIN_LENGTH', '비밀번호 최소 길이', 'Password Minimum Length', '10', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '3', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('PERMISSION_REVIEW_CYCLE', '접근 권한 정기 점검 주기', 'Permission Review Cycle', '12', 'MONTH', 'AD-25 A, 4조 4항, 5조 1·2항', '권한 보유 현황 점검 간격 (법정 연 1회 이상, 12개월이 최대)'),
 ]
 
@@ -429,7 +429,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('테이블 이름', '8개 모두 후보. 다른 도메인이 `SYS_ADMIN_USER`로 FK를 걸고 있어, 이름을 바꾸면 6개 도메인과 WMS 정의서를 함께 고친다. 다른 도메인 정의서의 "관리자 도메인에서 확정" 문구는 그 도메인을 다시 열 때 고친다 (AD-21 A).', '테이블 8개'),
- ('정책값', '연속 인증 실패 허용 횟수, 비밀번호 만료 기간, 재사용 금지 수, 장기 미사용 잠금 기간, 세션 비활동 한도·절대 만료 시간은 값을 정하지 않았다 (질문의 5회·90일·30분은 예시). 출시 전 내부 관리계획으로 정한다 (CM-26 A).', '`ADMIN_POLICY`'),
+ ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 연속 실패 5회, 만료 90일, 재사용 금지 3개, 장기 미사용 90일, 세션 30분·12시간, 최소 10자·3종류.', '`ADMIN_POLICY`'),
  ('이름 파기 [닫힘]', '2026-12-06 법률 검토로 닫음: 이름·사번·로그인 ID는 다른 도메인 기록과 법정 기록이 가리키는 동안 처리 목적이 남아 계정 행과 함께 남긴다 (AD-28 A).', '`ADMIN_NM`'),
  ('1차 메뉴 목록 [닫힘]', '2026-12-13 닫음: 1차 메뉴 22개와 동작, 시드 역할 8개의 권한을 정했다 (AD-36 A~AD-45 A, `MENUS`·`ROLES`, 정책명세 부록).', '`SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`'),
  ('SYS 넘김', '로그인·로그아웃·2차 인증 성공·실패는 SYS 접속기록(`SYS_PII_ACCESS_LOG`, 3년, SY-11 A·AD-23 A)의 업무 유형으로 남긴다(AD-18 A). 인증번호는 `SYS_VERIFICATION_CODE`의 목적 "관리자 로그인"(AD-16 A). 관리자 작업 로그는 `SYS_ADMIN_ACTION_LOG`(선행 6-3).', 'SYS 도메인'),

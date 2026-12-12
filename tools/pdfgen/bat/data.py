@@ -231,9 +231,9 @@ CODE_PHASE = {}
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
  ('FAILED_ITEM_MAX_COUNT', '실패 건 목록 최대 개수', 'Failed Item Max Count', '100', 'COUNT', 'BT-6 A', '실행 행 실패 건 JSON에 담는 최대 개수. 넘는 건은 애플리케이션 로그'),
- ('CONSECUTIVE_FAILURE_ALERT_COUNT', '연속 실패 알림 기준 횟수', 'Consecutive Failure Alert Count', '3', 'COUNT', 'BT-16 A', '이 횟수만큼 연속 실패하면 알림. 값은 구현 IM-253 A 설정값 [예] (CM-40 A)'),
- ('MISSED_RUN_MARGIN', '빠진 실행 감시 여유 시간', 'Missed Run Margin', '10', 'MINUTE', 'BT-16 A', '마지막 시작 + 기대 간격 + 이 시간 < 지금이면 빠진 실행. 값은 구현 IM-253 A 설정값 [예] (CM-40 A)'),
- ('ALERT_REPEAT_INTERVAL', '같은 사유 재알림 간격', 'Alert Repeat Interval', '60', 'MINUTE', 'BT-16 A', '작업 행의 마지막 알림 일시 + 이 시간 안에는 같은 사유로 다시 알리지 않음. 값은 구현 IM-253 A 설정값 [예] (CM-40 A)'),
+ ('CONSECUTIVE_FAILURE_ALERT_COUNT', '연속 실패 알림 기준 횟수', 'Consecutive Failure Alert Count', '3', 'COUNT', 'BT-16 A', '이 횟수만큼 연속 실패하면 알림. 값은 구현 IM-253 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('MISSED_RUN_MARGIN', '빠진 실행 감시 여유 시간', 'Missed Run Margin', '10', 'MINUTE', 'BT-16 A', '마지막 시작 + 기대 간격 + 이 시간 < 지금이면 빠진 실행. 값은 구현 IM-253 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('ALERT_REPEAT_INTERVAL', '같은 사유 재알림 간격', 'Alert Repeat Interval', '60', 'MINUTE', 'BT-16 A', '작업 행의 마지막 알림 일시 + 이 시간 안에는 같은 사유로 다시 알리지 않음. 값은 구현 IM-253 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('DEFAULT_RUN_RETENTION_PERIOD', '실행 이력 기본 보관 기간', 'Default Run Retention Period', '12', 'MONTH', 'BT-23 A', '작업 행 보관 개월 수가 NULL이면 이 값'),
  ('PII_PURGE_RUN_RETENTION_PERIOD', '개인정보 파기 작업 실행 이력 보관 기간', 'Personal Information Purge Run Retention Period', '36', 'MONTH', 'BT-26 A, 안전성 확보조치 기준 4조 4항', '`PII_PURGE_YN = Y` 작업의 실행 이력 보관 기간. 파기 기록(표준 개인정보 보호지침 10조 3항, 기간 규정 없음)이고 연 1회 이행 점검 증빙 기준 (2026-12-06 법률 검토)'),
  ('PII_PURGE_REVIEW_CYCLE', '파기 결과 확인 주기', 'Personal Information Purge Review Cycle', '1', 'MONTH', 'BT-31 A, 표준 개인정보 보호지침 10조 4항', '개인정보 보호책임자가 파기 작업 실행 이력을 확인하는 간격. 확인 완료는 관리자 작업 로그 작업 유형 `PII_PURGE_REVIEW`'),
@@ -245,7 +245,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_BATCH_JOB`, `SYS_BATCH_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
  ('파기 기록 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 법정 보관 기간은 없고, 연 1회 내부 관리계획 이행 점검(안전성 확보조치 기준 4조 4항) 증빙 기준으로 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 (BT-25 A, BT-26 A).', '`PII_PURGE_YN`'),
- ('정책값', '연속 실패 알림 기준 횟수, 빠진 실행 감시 여유, 재알림 간격은 값을 정하지 않았다 (질문의 3회·60분은 예시). 출시 전에 정한다 (CM-26 A).', '`BATCH_POLICY`'),
+ ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 연속 실패 3회, 빠진 실행 여유 10분, 재알림 60분.', '`BATCH_POLICY`'),
  ('1차 작업 목록', '정책명세 부록의 작업 코드·주기·기대 간격·한도 시간은 넘김 사항에서 모은 제안이다 (BT-12 A). 작업 행은 Flyway 시드로 넣으므로 구현 때 코드와 함께 확정한다. 차수 판단(1차 작업인지)도 Claude 판단이라 고칠 수 있다.', '`SYS_BATCH_JOB` 시드'),
  ('알림 넘김', '감시 결과는 알림(NTF)으로 담당 관리자에게 보낸다 (BT-16 A). 알림 설계(NT-1~NT-28)에서 알림 종류 `SYS_BATCH_MONITOR_ALERT`로 정했고, 알림 작업 4개(`SYS_NOTIFICATION_SEND`, `SYS_NOTIFICATION_RESULT_INQUIRY`, `SYS_NOTIFICATION_APPLY_RETRY`, `SYS_NOTIFICATION_PURGE`)를 이 목록에 더했다 (NT-28 A). 대체 채널·템플릿 문구는 알림 정책명세 부록.', 'NTF 도메인'),
  ('공통 프로시저', '이벤트용 공통 프로시저 3개(`SYS_BATCH_RUN_START`, `SYS_BATCH_RUN_PROGRESS`, `SYS_BATCH_RUN_END`)와 오류 핸들러 SQL은 구현 단계 DDL 작업에서 만든다 (BT-18 A, BT-24 A).', '구현 단계'),

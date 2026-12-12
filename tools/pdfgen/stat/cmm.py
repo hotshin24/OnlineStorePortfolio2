@@ -56,7 +56,7 @@ NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('재사용 그룹', '판매 채널 `SALES_CHANNEL_CD`·가입 판매 채널 `JOIN_SALES_CHANNEL_CD`는 회원 그룹 `SALES_CHANNEL`(1001)을 원래 번호로 쓴다. 새 코드 그룹은 없다.'),
  ('다른 부에 더한 값', '통계 결정이 더한 시스템 관리자 작업 유형 `STAT_DOWNLOAD`(ST-33 C)와 관리자 권한 동작 `EXPORT`(ST-38 B)는 그 부의 공통코드 문서에 있고 번호도 그 부의 늦은 블록이다(시스템 늦은 블록 5, 관리자 늦은 블록).'),
- ('정책값 [예]', f'통계 정책 그룹 `STAT_POLICY` 값 {NPV}개는 질문의 제안값이다 (CM-26 A, ST-8 A, ST-23 A).'),
+ ('정책값', f'통계 정책 그룹 `STAT_POLICY` 값 {NPV}개는 질문의 제안값이었고 공통코드 CM-51 A로 확정했다 (ST-8 A, ST-23 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 통계 코드 (제안)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-10 · 통계 결정 ST-1~ST-38 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, CM-1~CM-38)를 따른다</div>'
@@ -80,13 +80,13 @@ body += (f'<tr><td class="n">{gid}</td><td class="p">{pn("SALES_CHANNEL")}</td><
 body += '</table>'
 body += '<h2 class="g t">2. 통계 정책 그룹 (CM-15 A~CM-17 A, CM-26 A)</h2>'
 body += ('<div class="box">· 추가 속성은 다른 정책 그룹과 같다: <code>ATTR1_VAL</code> 정책값, <code>ATTR2_VAL</code> 단위(<code>POLICY_UNIT</code>), <code>ATTR3_VAL</code> 값 형식 (CM-17 A).<br>'
-         '· [예]는 질문에 예시로 나온 값이다. 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
+         '· 값은 모두 확정이다 (공통코드 CM-51 A). 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
 body += (f'<h3>CODE_GROUP_ID {PGID} · STAT_POLICY — 통계 정책 기준값 <span style="font-weight:400;color:#666">· 소유 SYS · 값 {NPV}개</span></h3>'
          '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:20%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:27%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
          + th('CODE_ID','코드 ID') + th('CODE_CD','정책 키') + th('CODE_NM','한글 이름 (영문 이름)') + th('ATTR1_VAL','값') + th('ATTR2_VAL','단위') + th('ATTR3_VAL','형식')
          + th('CODE_DESC','설명 (근거)') + th('SORT_SN','정렬') + '<th>확정</th><th>메모</th></tr>')
 for n, (k, rko, ren, v, u, basis, desc) in enumerate(POLICY, 1):
-    body += (f'<tr><td class="n">{CODEID[k]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il(v + " [예]")}</td>'
+    body += (f'<tr><td class="n">{CODEID[k]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il(v)}</td>'
              f'<td class="n">{pn(u)}</td><td class="n">INTEGER</td><td>{il(desc.replace(" [예]", "") + f" ({basis})")}</td><td class="n">{n * 10}</td>{CKS}</tr>')
 body += '</table>'
 open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 통계 코드</title><style>{CSS}</style></head><body>{body}</body></html>')

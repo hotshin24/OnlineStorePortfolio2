@@ -824,10 +824,12 @@ POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'V
              ('SEARCH_KEYWORD_LOG_RETENTION', '검색어 로그 보관 기간', 'Search Keyword Log Retention', '1', False, 'YEAR', 'INTEGER', 'SYS_SEARCH_KEYWORD_LOG', '회원 28-16, SY-23 A, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '2차'),
              ('PARTITION_PRECREATE_MONTHS', '월 파티션 미리 만드는 개월 수', 'Partition Pre-Create Months', '3', False, 'MONTH', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 C-237 A, SY-8 A', '네 로그 공통', '1차'),
              ('PII_ACCESS_LOG_REVIEW_CYCLE', '개인정보 접속 기록 점검 주기', 'PII Access Log Review Cycle', '1', True, 'MONTH', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-30 A', '내부 관리계획이 정하는 주기, 다운로드는 사유 확인 (안전성 확보조치 기준 8조 2항)', '1차'),
-             ('PII_ACCESS_REVIEW_WORK_START_TIME', '접속 기록 점검 업무 시작 시각', 'PII Access Review Work Start Time', '', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A', '이 시각 전 조회를 업무 시간 밖으로 점검 요약에 표시', '1차'),
-             ('PII_ACCESS_REVIEW_WORK_END_TIME', '접속 기록 점검 업무 종료 시각', 'PII Access Review Work End Time', '', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A', '이 시각 뒤 조회를 업무 시간 밖으로 표시', '1차'),
-             ('PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT', '다량 다운로드 대상 수 기준', 'Bulk Download Subject Count Threshold', '', False, 'PIECE', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A', '대상 정보주체 수가 이 값 이상인 다운로드를 따로 표시(명)', '1차'),
-             ('PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT', '연속 로그인 실패 표시 기준', 'Consecutive Login Failure Review Threshold', '', False, 'COUNT', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A', '한 아이디의 연속 로그인 실패가 이 횟수 이상이면 표시', '1차')])
+             ('PII_ACCESS_REVIEW_WORK_START_TIME', '접속 기록 점검 업무 시작 시각', 'PII Access Review Work Start Time', '08:00', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-70 A', '이 시각 전 조회를 업무 시간 밖으로 점검 요약에 표시. 영업일 달력의 법정 영업일이 아닌 날은 하루 종일 업무 시간 밖', '1차'),
+             ('PII_ACCESS_REVIEW_WORK_END_TIME', '접속 기록 점검 업무 종료 시각', 'PII Access Review Work End Time', '20:00', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-70 A', '이 시각 뒤 조회를 업무 시간 밖으로 표시', '1차'),
+             ('PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT', '다량 다운로드 대상 수 기준', 'Bulk Download Subject Count Threshold', '1000', False, 'PIECE', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-71 A', '대상 정보주체 수가 이 값 이상인 다운로드를 따로 표시(명)', '1차'),
+             ('PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT', '연속 로그인 실패 표시 기준', 'Consecutive Login Failure Review Threshold', '3', False, 'COUNT', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-72 A', '한 아이디의 연속 로그인 실패가 이 횟수 이상이면 표시. 잠금 기준(관리자 `LOGIN_FAIL_LIMIT` 5)보다 낮게 둔다', '1차')])
+# CM-51 A (2026-12-13): 구현 설정값 [예](CM-40 A) 6개를 지금 값으로 확정한다
+POLICY = [(r[:4] + (False,) + r[5:9] + (r[9].replace(' 설정값 [예] (CM-40 A)', ' 설정값 (CM-40 A, CM-51 A로 확정)'),) + r[10:]) if ' 설정값 [예] (CM-40 A)' in r[9] else r for r in POLICY]
 
 # 나중에 더한 값 (2026-12-06 SY-34 A·SY-35 A): 기존 CODE_ID를 지키려고 sys/cmm.py가 정책 그룹 뒤에서 이 순서로 번호를 준다. (그룹 키, 값 코드)
 LATE_VALS = [('ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_START_TIME'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_END_TIME'),

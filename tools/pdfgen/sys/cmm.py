@@ -257,7 +257,7 @@ for cd, tn, cn, ko, en, mode, basis, ph, sn in DCT:
 body += '</table>'
 body += '<h2 class="g t">4. 시스템 정책 그룹 (CM-15 A~CM-17 A, SY-26 A)</h2>'
 body += ('<div class="box">· 추가 속성은 다른 정책 그룹과 같다: <code>ATTR1_VAL</code> 정책값, <code>ATTR2_VAL</code> 단위(<code>POLICY_UNIT</code>), <code>ATTR3_VAL</code> 값 형식 (CM-17 A).<br>'
-         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). [예]는 질문에 예시로 나온 값이나 구현이 지금 쓰는 제안값이다 (CM-40 A). 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
+         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). [예]는 질문에 예시로 나온 값이다. 구현 제안값이던 [예](CM-40 A)는 공통코드 CM-51 A로 확정했다. 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
 body += (f'<h3>CODE_GROUP_ID {GID["SYSTEM_POLICY"]} · SYSTEM_POLICY — 시스템 정책 기준값 <span style="font-weight:400;color:#666">· 소유 SYS · 값 {NPV}개 (그중 [미정] {NPU}개)</span></h3>'
          '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:18%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:25%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
          + th('CODE_ID','코드 ID') + th('CODE_CD','정책 키') + th('CODE_NM','한글 이름 (영문 이름)') + th('ATTR1_VAL','값') + th('ATTR2_VAL','단위') + th('ATTR3_VAL','형식')
