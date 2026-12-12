@@ -1,0 +1,499 @@
+package com.shop.inventory.service;
+
+import com.shop.common.actor.ActorContext;
+import com.shop.common.actor.ActorType;
+import com.shop.common.persistence.IdRow;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.inventory.InventoryProperties;
+import com.shop.inventory.domain.LedgerRow;
+import com.shop.inventory.domain.StockChange;
+import com.shop.inventory.domain.StockExceptionRow;
+import com.shop.inventory.domain.TransferCommitment;
+import com.shop.inventory.domain.TransferCommitmentChange;
+import com.shop.inventory.domain.TransferEventRow;
+import com.shop.inventory.domain.TransferPlanRow;
+import com.shop.inventory.mapper.StockMapper;
+import com.shop.inventory.mapper.TransferMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * 창고 이동 (구현 결정 IM-283 A~IM-292 A, 재고 정책명세 "창고 이동"·"입고 예정", IC-358 C·IC-359 A·IC-361 B·IC-362 B·IC-436 A·IC-438 B·IC-466 B·IC-471 A·IC-473 A·IC-476 A).
+ * <ul>
+ *   <li>이동 1건 = 도착 창고 행의 입고 예정(유형 TRANSFER) 1행. 출발은 한 번(원장 키 TRANSFER_OUT:{입고 예정 ID}:{현재고 ID}), 도착 검수는 여러 번(요청 키마다 1행).</li>
+ *   <li>출발: 부산 행의 결제 끝난 확보(할당)만 넘긴다(IM-292 A). 확보는 통째로만 넘기므로(활성 확보 UK, 전환 해제는 종결) 출발 수량 안에 들어가는 확보를
+ *       출고 기한 → 확보 일시 순으로 고르고, 안 들어가면 건너뛴다(IM-285 A 반영 해석). 넘긴 확보는 도착 행의 입고 대기 대체 확보가 된다.</li>
+ *   <li>도착 검수: 이동 입고 원장, 입고·검수 누계, 양품이 확보 전체를 채우면 실물 전환(입고 대기 → 할당, IM-286 A). 더 올 수량이 남은 확보보다 적으면 그 트랜잭션에서
+ *       넘는 만큼 검수 양품 부족 해제·결품(IC-471 A, CK_INV_INBOUND_PLAN_TRANSFER_COMMITTED가 도착마다 걸려서, IM-288 A 반영 해석).</li>
+ *   <li>접수 종료: 남은 확보 해제·결품, 종료 사유. 입고 = 출발이면 수량 정리까지 한 번에. 분실 정리는 따로 (IM-287 A).</li>
+ *   <li>잠금 순서: 주문 → 출고 요청(배송 모듈) → 입고 예정 → 현재고 ID 순 → 확보 (DC-148 A, IC-503 A). 격리 READ COMMITTED (피킹 결품과 같은 이유: 잠근 뒤 읽기가 앞 트랜잭션 결과를 보게).</li>
+ * </ul>
+ * 권한·창고 범위는 컨트롤러가 검사한다 (IM-290 A).
+ */
+@Service
+public class StockTransferService {
+
+    private static final java.util.regex.Pattern UUID_RE = SetConversionService.UUID_RE;
+    private static final Set<String> OPEN = Set.of("PLANNED", "PARTIALLY_RECEIVED");
+    private static final Set<String> DELAY_REASONS = Set.of("PRODUCTION_DELAY", "SHIPPING_DELAY", "QUALITY_ISSUE", "OTHER");
+
+    public record TransferView(long inboundPlanId, long skuId, long fromWarehouseId, long toWarehouseId, long fromStockId, long toStockId, int roundNo,
+                               String statusCd, String closeReasonCd, LocalDate plannedDt, LocalDate firstPlannedDt, String delayReasonCd,
+                               int plannedQty, int shippedQty, int receivedQty, int inspectedNormalQty, int inspectedDefectiveQty, int committedQty,
+                               Integer canceledQty, Integer lostQty, LocalDateTime shippedAt, LocalDateTime arrivalDueAt, LocalDateTime closedAt,
+                               LocalDateTime settledAt, long rowVer) {}
+
+    public record Moved(long orderItemId, long fromCommitmentId, long replacementCommitmentId, int qty) {}
+
+    public record Converted(long orderItemId, long stockCommitmentId, int qty) {}
+
+    public record Short(long orderItemId, long stockCommitmentId, int qty, String eventKey) {}
+
+    public record DispatchResult(TransferView transfer, long ledgerId, List<Moved> moved) {}
+
+    public record ArrivalResult(TransferView transfer, long ledgerId, List<Converted> converted, List<Short> shortages, boolean replayed) {}
+
+    public record CloseResult(TransferView transfer, List<Short> shortages) {}
+
+    public record LossResult(TransferView transfer, long stockExceptionId, List<Long> ledgerIds) {}
+
+    public record Detail(TransferView transfer, List<Map<String, Object>> ledgers, List<Map<String, Object>> events) {}
+
+    private final TransferMapper mapper;
+    private final StockMapper stocks;
+    private final TransferOutcomeHandler outcome;
+    private final InventoryProperties props;
+    private final Clock clock;
+
+    public StockTransferService(TransferMapper mapper, StockMapper stocks, TransferOutcomeHandler outcome, InventoryProperties props, Clock clock) {
+        this.mapper = mapper;
+        this.stocks = stocks;
+        this.outcome = outcome;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    // ---------------------------------------------------------------- 등록·수정
+
+    /** 등록 (IC-358 C): 도착 창고 행의 입고 예정, 차수 = 그 행의 마지막 + 1, 담당 = 등록한 관리자 (IC-446 A) */
+    @Transactional
+    public TransferView register(long skuId, long fromWarehouseId, long toWarehouseId, int plannedQty, LocalDate plannedDt) {
+        long admin = requireAdmin();
+        if (fromWarehouseId == toWarehouseId) throw invalid("출발 창고와 도착 창고가 같습니다.");
+        if (plannedQty < 1 || plannedQty > 100_000) throw invalid("예정 수량은 1~100000입니다.");
+        if (plannedDt == null) throw invalid("예정일을 넣어야 합니다.");
+        for (long w : List.of(fromWarehouseId, toWarehouseId)) {
+            Map<String, Object> wh = mapper.findWarehouse(w);
+            if (wh == null || !"Y".equals(wh.get("USE_YN")) || wh.get("DELETED_AT") != null) throw invalid("사용 중인 창고가 아닙니다: " + w);
+        }
+        Long from = stocks.findStockId(skuId, fromWarehouseId), to = stocks.findStockId(skuId, toWarehouseId);
+        if (from == null || to == null)
+            throw new BusinessException(ErrorCode.TRANSFER_STOCK_ROW_MISSING, "출발·도착 창고에 SKU " + skuId + "의 현재고 행이 없습니다.");
+        LocalDateTime now = now();
+        stocks.lockStocks(new TreeSet<>(List.of(from, to)));
+        if (mapper.existsOpenTransfer(to, from))
+            throw new BusinessException(ErrorCode.TRANSFER_DUPLICATE, "같은 경로에 아직 출발하지 않은 이동이 있습니다.");
+        TransferPlanRow p = new TransferPlanRow();
+        p.stockId = to;
+        p.fromStockId = from;
+        p.skuId = skuId;
+        p.inboundRoundNo = mapper.maxRoundNo(to) + 1;
+        p.plannedDt = plannedDt;
+        p.plannedQty = plannedQty;
+        p.ownerAdminId = admin;
+        p.ownerAssignedAt = now;
+        mapper.insertPlan(p);
+        return view(mapper.findPlan(p.inboundPlanId));
+    }
+
+    /** 수정: 출발 전만 예정 수량·예정일. 처음 예정일보다 늦추면 지연 사유 필수 (CK_INV_INBOUND_PLAN_DELAY_REASON, IC-441 A). 읽은 행 버전 조건 (IC-445 A) */
+    @Transactional
+    public TransferView edit(long id, int plannedQty, LocalDate plannedDt, String delayReasonCd, long rowVer) {
+        requireAdmin();
+        TransferPlanRow p = locked(id);
+        if (!"PLANNED".equals(p.inboundPlanStatusCd) || p.transferShippedQty > 0)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "출발 전 이동만 고칠 수 있습니다.");
+        if (plannedQty < 1 || plannedQty > 100_000 || plannedDt == null) throw invalid("예정 수량 1~100000과 예정일이 필요합니다.");
+        if (delayReasonCd != null && !DELAY_REASONS.contains(delayReasonCd)) throw invalid("지연 사유 값이 아닙니다: " + delayReasonCd);
+        if (plannedDt.isAfter(p.firstPlannedDt) && delayReasonCd == null) throw invalid("처음 예정일보다 늦추면 지연 사유가 필요합니다.");
+        p.plannedQty = plannedQty;
+        p.plannedDt = plannedDt;
+        p.delayReasonCd = delayReasonCd;
+        p.expectRowVer = rowVer;
+        if (mapper.updatePlanEdit(p) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        return view(mapper.findPlan(id));
+    }
+
+    // ---------------------------------------------------------------- 출발
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public DispatchResult dispatch(long id, int shippedQty) {
+        requireAdmin();
+        TransferPlanRow p0 = found(id);
+        List<TransferCommitment> candidates = mapper.findMovable(p0.fromStockId);
+        outcome.lock(orderItemIds(candidates));
+        TransferPlanRow p = locked(id);
+        if (!"PLANNED".equals(p.inboundPlanStatusCd) || p.transferShippedQty > 0)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이미 출발했거나 닫힌 이동입니다.");
+        if (shippedQty < 1 || shippedQty > p.plannedQty) throw invalid("출발 수량은 1~예정 수량 " + p.plannedQty + "입니다.");
+        LocalDateTime now = now();
+        stocks.lockStocks(new TreeSet<>(List.of(p.fromStockId, p.stockId)));
+        List<TransferCommitment> locked = candidates.isEmpty() ? List.of() : mapper.lockCommitments(ids(candidates)).stream()
+                .filter(c -> "ALLOCATED".equals(c.stockCommitmentStatusCd) && c.stockId == p.fromStockId && c.orderItemId != null).toList();
+
+        // 넘길 확보: 출고 기한 → 확보 일시 순, 출발 수량 안에 통째로 들어가는 것만 (IM-285 A, IM-292 A)
+        List<TransferCommitment> pick = new ArrayList<>();
+        int left = shippedQty;
+        for (TransferCommitment c : prioritized(locked)) {
+            if (c.remainingCommittedQty <= left) { pick.add(c); left -= c.remainingCommittedQty; }
+        }
+        int moved = shippedQty - left;
+        IdRow audit = new IdRow(p.fromStockId);
+        if (mapper.transferOutStock(p.fromStockId, shippedQty, moved, now, audit) == 0)
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "출발 창고 판매 가능 수량이 출발 수량보다 적습니다.");
+        LedgerRow out = new LedgerRow();
+        out.stockId = p.fromStockId;
+        out.stockLedgerReasonCd = "TRANSFER_OUT";
+        out.ledgerKeyVal = "TRANSFER_OUT:" + id + ":" + p.fromStockId;
+        out.businessDt = now.toLocalDate();
+        out.normalDeltaQty = -shippedQty;
+        out.transferInboundPlanId = id;
+        stocks.insertLedger(out);
+
+        List<Moved> result = new ArrayList<>();
+        for (TransferCommitment c : pick) {
+            // 원래 확보를 먼저 종결해야 대체 확보를 넣을 수 있다 (주문 상품당 진행 중 확보 하나, UK_INV_STOCK_COMMITMENT_ACTIVE_ORDER_ITEM)
+            TransferCommitmentChange x = new TransferCommitmentChange();
+            x.stockCommitmentId = c.stockCommitmentId;
+            x.qty = c.remainingCommittedQty;
+            x.now = now;
+            if (mapper.closeByTransfer(x) == 0)
+                throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            TransferCommitmentChange w = new TransferCommitmentChange();
+            w.stockId = p.stockId;
+            w.orderItemId = c.orderItemId;
+            w.inboundPlanId = id;
+            w.qty = c.remainingCommittedQty;
+            w.now = now;
+            mapper.insertWaiting(w);
+            TransferEventRow e = event(c.stockCommitmentId, "RELEASE", "TRANSFER:" + id, "ALLOCATED", "CLOSED", c.remainingCommittedQty, c.remainingCommittedQty, 0);
+            e.releaseReasonCd = "WAREHOUSE_TRANSFER";
+            e.replacementStockCommitmentId = w.stockCommitmentId;
+            mapper.insertEvent(e);
+            result.add(new Moved(c.orderItemId, c.stockCommitmentId, w.stockCommitmentId, c.remainingCommittedQty));
+        }
+        p.transferShippedQty = shippedQty;
+        p.committedDelta = moved;
+        p.transferArrivalDueAt = now.plusHours(props.transferArrivalDueHours());   // 출발 일시 + 정책값 (IC-438 B, IM-289 A)
+        if (mapper.updatePlanDispatch(p) == 0) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        return new DispatchResult(view(mapper.findPlan(id)), out.stockLedgerId, result);
+    }
+
+    // ---------------------------------------------------------------- 도착 검수
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ArrivalResult arrive(long id, int good, int defective, String requestKey) {
+        requireAdmin();
+        String key = requireKey(requestKey);
+        if (good < 0 || defective < 0 || good + defective < 1 || good + defective > 100_000) throw invalid("양품·불량 수는 0 이상이고 합계 1 이상입니다.");
+        TransferPlanRow p0 = found(id);
+        String ledgerKey = "TRANSFER_IN:" + key + ":" + p0.stockId;
+        LedgerRow done = mapper.findLedgerByKey(ledgerKey);
+        if (done != null) return replay(id, good, defective, done);
+        List<TransferCommitment> waiting0 = mapper.findWaiting(id);
+        outcome.lock(orderItemIds(waiting0));
+        TransferPlanRow p = locked(id);
+        done = mapper.findLedgerByKey(ledgerKey);
+        if (done != null) return replay(id, good, defective, done);
+        if (!OPEN.contains(p.inboundPlanStatusCd) || p.transferShippedQty == 0)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "출발했고 닫히지 않은 이동만 도착을 받습니다.");
+        int lost = p.transferLostQty == null ? 0 : p.transferLostQty;
+        if (p.receivedQty + good + defective + lost > p.transferShippedQty)
+            throw new BusinessException(ErrorCode.TRANSFER_QTY_EXCEEDED, "입고 " + (p.receivedQty + good + defective) + "이 출발 수량 " + p.transferShippedQty + "을 넘습니다.",
+                    Map.of("availableQty", p.transferShippedQty - lost - p.receivedQty));
+        LocalDateTime now = now();
+        stocks.lockStocks(List.of(p.stockId));
+
+        LedgerRow in = new LedgerRow();
+        in.stockId = p.stockId;
+        in.stockLedgerReasonCd = "TRANSFER_IN";
+        in.ledgerKeyVal = ledgerKey;
+        in.businessDt = now.toLocalDate();
+        in.normalDeltaQty = good;
+        in.defectiveDeltaQty = defective;
+        in.inboundPlanId = id;
+        stocks.insertLedger(in);
+        mapper.transferInStock(p.stockId, good, defective, now, new IdRow(p.stockId));
+
+        // 실물 전환 (IM-286 A): 이 이동의 남은 양품(검수 양품 − 전환한 수량)과 도착 행 판매 가능 수량 중 작은 값까지, 확보를 통째로
+        List<TransferCommitment> waiting = waiting0.isEmpty() ? List.of() : mapper.lockCommitments(ids(waiting0)).stream()
+                .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
+        List<TransferCommitment> order = prioritized(waiting);
+        int avail = Math.min(p.inspectedNormalQty + good - mapper.sumConverted(id), mapper.sellableQty(p.stockId));
+        List<Converted> converted = new ArrayList<>();
+        List<TransferCommitment> rest = new ArrayList<>();
+        int conv = 0;
+        for (TransferCommitment c : order) {
+            if (c.remainingCommittedQty > avail) { rest.add(c); continue; }
+            TransferEventRow e = event(c.stockCommitmentId, "TO_ON_HAND", "WMS_INSPECT:" + id + ":" + in.stockLedgerId, "WAITING_INBOUND", "ALLOCATED",
+                    c.remainingCommittedQty, c.remainingCommittedQty, c.remainingCommittedQty);
+            e.fromInboundPlanId = id;
+            e.inspectionNormalQtyLeftAtDecision = avail;
+            mapper.insertEvent(e);
+            TransferCommitmentChange x = new TransferCommitmentChange();
+            x.stockCommitmentId = c.stockCommitmentId;
+            x.inboundPlanId = id;
+            x.qty = c.remainingCommittedQty;
+            x.now = now;
+            if (mapper.toOnHand(x) == 0) throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            if (stocks.allocateDirect(new StockChange(p.stockId, 0, c.remainingCommittedQty, null, now)) == 0)
+                throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고 판매 가능 수량이 모자랍니다.");
+            avail -= c.remainingCommittedQty;
+            conv += c.remainingCommittedQty;
+            converted.add(new Converted(c.orderItemId, c.stockCommitmentId, c.remainingCommittedQty));
+        }
+        // 더 올 수량(출발 − 분실 − 검수 누계)보다 남은 확보가 많으면 기한이 늦은 확보부터 넘는 만큼 해제 (IC-471 A, IC-473 A)
+        int capacity = p.transferShippedQty - lost - (p.inspectedNormalQty + p.inspectedDefectiveQty + good + defective);
+        int excess = p.committedQty - conv - capacity;
+        List<Short> shortages = shortages(id, rest, excess, avail, String.valueOf(in.stockLedgerId), now);
+        int released = shortages.stream().mapToInt(Short::qty).sum();
+        if (mapper.updatePlanArrival(id, good, defective, -conv - released, now, new IdRow(id)) == 0)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        outcome.stockSecured(converted.stream().map(Converted::orderItemId).toList(), now);
+        return new ArrivalResult(view(mapper.findPlan(id)), in.stockLedgerId, converted, shortages, false);
+    }
+
+    // ---------------------------------------------------------------- 접수 종료
+
+    /**
+     * 접수 종료 (IM-287 A ①): 남은 확보를 검수 양품 부족으로 풀고(IC-471 A) 상태·종료 사유(IC-435 A, IC-477 A)를 정한다. 출발 전이면 등록 취소(입고 계획 철회).
+     * 입고 = 출발이면 수량 정리까지 한 번에(취소 = 예정 − 출발, 분실 0). 아니면 분실 정리를 기다린다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CloseResult close(long id) {
+        requireAdmin();
+        TransferPlanRow p0 = found(id);
+        List<TransferCommitment> waiting0 = mapper.findWaiting(id);
+        outcome.lock(orderItemIds(waiting0));
+        TransferPlanRow p = locked(id);
+        if (!OPEN.contains(p.inboundPlanStatusCd)) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이미 닫힌 이동입니다.");
+        LocalDateTime now = now();
+        List<TransferCommitment> waiting = waiting0.isEmpty() ? List.of() : mapper.lockCommitments(ids(waiting0)).stream()
+                .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
+        int left = Math.max(p.inspectedNormalQty - mapper.sumConverted(id), 0);
+        List<TransferCommitment> rest = prioritized(waiting);
+        int total = rest.stream().mapToInt(c -> c.remainingCommittedQty).sum();
+        List<Short> shortages = shortages(id, rest, total, left, "CLOSE", now);
+        boolean received = p.receivedQty > 0;
+        p.inboundPlanStatusCd = received ? "COMPLETED" : "CANCELED";
+        p.inboundCloseReasonCd = !received ? "PLAN_WITHDRAWN" : p.receivedQty == p.transferShippedQty ? "FULL_RECEIPT" : "TRANSFER_SHORTAGE";
+        p.closedAt = now;
+        p.committedDelta = -shortages.stream().mapToInt(Short::qty).sum();
+        if (p.receivedQty == p.transferShippedQty) {   // 출발 전 취소 포함: 분실 없음
+            p.unreceivedCanceledQty = p.plannedQty - p.transferShippedQty;
+            p.rolledOverQty = 0;
+            p.transferLostQty = 0;
+            p.qtySettledAt = now;
+        }
+        if (mapper.updatePlanClose(p) == 0) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        return new CloseResult(view(mapper.findPlan(id)), shortages);
+    }
+
+    // ---------------------------------------------------------------- 분실 정리
+
+    /**
+     * 분실 정리 (IM-287 A ②, IC-361 B·IC-362 B·IC-436 A): 분실 = 출발 − 입고. 도착 행에 현장 발견 예외(조정 완료) 1건과 원장 2행
+     * (이동 입고 +n 분실 정리 행, 실사 조정 −n 세부 사유 TRANSFER_LOSS)을 남기고 분실 확정·취소·정리 완료 일시를 채운다. 실물은 그대로다.
+     * 분실이 실사 조정 승인 기준 수량을 넘으면 승인 관리자가 필요하다(CK_INV_STOCK_LEDGER_APPROVAL_THRESHOLD, 자기 승인 금지). 승인 흐름은 뒤로 미뤄 409 (반영 해석).
+     */
+    @Transactional
+    public LossResult settleLoss(long id, String reason) {
+        long admin = requireAdmin();
+        String note = reason == null ? "" : reason.trim();
+        if (note.isEmpty() || note.length() > 334) throw invalid("분실 정리 사유는 1~334자입니다.");
+        TransferPlanRow p = locked(id);
+        if (OPEN.contains(p.inboundPlanStatusCd) || p.qtySettledAt != null)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "접수를 닫았고 아직 정리하지 않은 이동만 분실을 정리합니다.");
+        int lost = p.transferShippedQty - p.receivedQty;
+        if (lost < 1) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "분실할 수량이 없습니다.");
+        if (lost > props.stocktakeApprovalQty())
+            throw new BusinessException(ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED, "분실 " + lost + "개가 실사 조정 승인 기준 " + props.stocktakeApprovalQty() + "개를 넘어 승인이 필요합니다.");
+        LocalDateTime now = now();
+        stocks.lockStocks(List.of(p.stockId));
+        StockExceptionRow ex = new StockExceptionRow();
+        ex.stockId = p.stockId;
+        ex.detectedAt = now;
+        ex.handlingCn = cut("창고 이동 " + id + " 출발 " + p.transferShippedQty + ", 도착 " + p.receivedQty + ". 분실 " + lost + " 정리: " + note, 667);
+        ex.handledAdminId = admin;
+        mapper.insertAdjustedException(ex);
+        LedgerRow in = new LedgerRow();
+        in.stockId = p.stockId;
+        in.stockLedgerReasonCd = "TRANSFER_IN";
+        in.ledgerKeyVal = "TRANSFER_IN:EXC:" + ex.stockExceptionId + ":" + p.stockId;
+        in.businessDt = now.toLocalDate();
+        in.normalDeltaQty = lost;
+        in.stockExceptionId = ex.stockExceptionId;
+        in.inboundPlanId = id;
+        stocks.insertLedger(in);
+        LedgerRow adj = new LedgerRow();
+        adj.stockId = p.stockId;
+        adj.stockLedgerReasonCd = "STOCKTAKE_ADJUSTMENT";
+        adj.adjustmentDetailReasonCd = "TRANSFER_LOSS";
+        adj.ledgerKeyVal = "STOCKTAKE_ADJUSTMENT:EXC:" + ex.stockExceptionId + ":" + p.stockId;
+        adj.businessDt = now.toLocalDate();
+        adj.normalDeltaQty = -lost;
+        adj.stockExceptionId = ex.stockExceptionId;
+        adj.requestedAdminId = admin;
+        adj.approvalThresholdQty = props.stocktakeApprovalQty();
+        adj.reasonNoteCn = note;
+        stocks.insertLedger(adj);
+        p.transferLostQty = lost;
+        p.unreceivedCanceledQty = p.plannedQty - p.transferShippedQty;
+        p.qtySettledAt = now;
+        if (mapper.updatePlanSettle(p) == 0) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        return new LossResult(view(mapper.findPlan(id)), ex.stockExceptionId, List.of(in.stockLedgerId, adj.stockLedgerId));
+    }
+
+    // ---------------------------------------------------------------- 조회
+
+    @Transactional(readOnly = true)
+    public List<TransferView> list(String status, boolean overdue, java.util.Collection<Long> warehouseIds, int limit) {
+        return mapper.list(status, overdue, now(), warehouseIds, Math.max(1, Math.min(limit, 200))).stream().map(StockTransferService::view).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Detail detail(long id) {
+        return new Detail(view(found(id)), mapper.ledgersOf(id), mapper.eventsOf(id));
+    }
+
+    /** 컨트롤러 범위 검사용 (출발 창고, 도착 창고) */
+    @Transactional(readOnly = true)
+    public long[] warehousesOf(long id) {
+        TransferPlanRow p = found(id);
+        return new long[]{p.fromWarehouseId, p.toWarehouseId};
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    /**
+     * 검수 양품 부족 해제 (IC-471 A, IC-476 A): rest(우선순위 순)의 뒤에서부터 excess만큼 공급 곤란으로 풀고, 배송·주문·결제 결품을 부른다.
+     * 키 INSPECT_SHORT:{입고 예정 ID}: (IC-481 A). 같은 확보가 이 이동에서 이미 한 번 풀렸으면 키 끝에 suffix(도착 원장 ID, 접수 종료면 CLOSE)를 붙인다 (해제 이력 UK, 반영 해석)
+     */
+    private List<Short> shortages(long planId, List<TransferCommitment> rest, int excess, int normalLeft, String suffix, LocalDateTime now) {
+        List<Short> out = new ArrayList<>();
+        for (int i = rest.size() - 1; i >= 0 && excess > 0; i--) {
+            TransferCommitment c = rest.get(i);
+            int q = Math.min(c.remainingCommittedQty, excess);
+            String base = "INSPECT_SHORT:" + planId + ":";
+            String key = mapper.existsEvent(c.stockCommitmentId, base) ? base + suffix : base;
+            int after = c.remainingCommittedQty - q;
+            TransferCommitmentChange x = new TransferCommitmentChange();
+            x.stockCommitmentId = c.stockCommitmentId;
+            x.inboundPlanId = planId;
+            x.qty = q;
+            x.now = now;
+            if (mapper.releaseInbound(x) == 0) throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            TransferEventRow e = event(c.stockCommitmentId, "RELEASE", key, "WAITING_INBOUND", after == 0 ? "CLOSED" : "WAITING_INBOUND", q, c.remainingCommittedQty, after);
+            e.releaseReasonCd = "SUPPLY_UNAVAILABLE";
+            e.fromInboundPlanId = planId;
+            e.inspectionNormalQtyLeftAtDecision = Math.max(normalLeft, 0);
+            mapper.insertEvent(e);
+            outcome.inspectionShortage(c.orderItemId, q, key, now);
+            out.add(new Short(c.orderItemId, c.stockCommitmentId, q, key));
+            excess -= q;
+        }
+        return out;
+    }
+
+    /** 출고 기한 → 확보 일시 → 확보 ID 순 (출고 요청이 없는 확보는 뒤, IM-285 A) */
+    private List<TransferCommitment> prioritized(List<TransferCommitment> list) {
+        Map<Long, LocalDate> due = list.isEmpty() ? Map.of() : outcome.dueDates(orderItemIds(list));
+        return list.stream().sorted(Comparator.comparing((TransferCommitment c) -> due.get(c.orderItemId), Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(c -> c.committedAt).thenComparing(c -> c.stockCommitmentId)).toList();
+    }
+
+    private ArrivalResult replay(long id, int good, int defective, LedgerRow done) {
+        if (!Objects.equals(done.inboundPlanId, id) || done.normalDeltaQty != good || done.defectiveDeltaQty != defective)
+            throw new BusinessException(ErrorCode.TRANSFER_REQUEST_KEY_REUSED, "같은 요청 키로 다른 도착 검수가 이미 있습니다.");
+        return new ArrivalResult(view(mapper.findPlan(id)), done.stockLedgerId, List.of(), List.of(), true);
+    }
+
+    private static TransferEventRow event(long commitmentId, String type, String key, String before, String after, int qty, int beforeRemaining, int afterRemaining) {
+        TransferEventRow e = new TransferEventRow();
+        e.stockCommitmentId = commitmentId;
+        e.eventTypeCd = type;
+        e.eventKeyVal = key;
+        e.beforeStatusCd = before;
+        e.afterStatusCd = after;
+        e.eventQty = qty;
+        e.beforeRemainingCommittedQty = beforeRemaining;
+        e.afterRemainingCommittedQty = afterRemaining;
+        return e;
+    }
+
+    private TransferPlanRow found(long id) {
+        TransferPlanRow p = mapper.findPlan(id);
+        if (p == null) throw new BusinessException(ErrorCode.TRANSFER_NOT_FOUND, "창고 이동이 없습니다: " + id);
+        return p;
+    }
+
+    private TransferPlanRow locked(long id) {
+        TransferPlanRow p = mapper.lockPlan(id);
+        if (p == null) throw new BusinessException(ErrorCode.TRANSFER_NOT_FOUND, "창고 이동이 없습니다: " + id);
+        return p;
+    }
+
+    private static List<Long> orderItemIds(List<TransferCommitment> list) {
+        return list.stream().map(c -> c.orderItemId).filter(Objects::nonNull).distinct().toList();
+    }
+
+    private static List<Long> ids(List<TransferCommitment> list) {
+        return list.stream().map(c -> c.stockCommitmentId).toList();
+    }
+
+    static TransferView view(TransferPlanRow p) {
+        return new TransferView(p.inboundPlanId, p.skuId, p.fromWarehouseId, p.toWarehouseId, p.fromStockId, p.stockId, p.inboundRoundNo,
+                p.inboundPlanStatusCd, p.inboundCloseReasonCd, p.plannedDt, p.firstPlannedDt, p.delayReasonCd, p.plannedQty, p.transferShippedQty,
+                p.receivedQty, p.inspectedNormalQty, p.inspectedDefectiveQty, p.committedQty, p.unreceivedCanceledQty, p.transferLostQty,
+                p.shippedAt, p.transferArrivalDueAt, p.closedAt, p.qtySettledAt, p.rowVer);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private static long requireAdmin() {
+        var a = ActorContext.current();
+        if (a.type() != ActorType.ADMIN) throw new BusinessException(ErrorCode.ADMIN_ACTOR_REQUIRED, "창고 이동은 관리자만 처리합니다.");
+        return Long.parseLong(a.id());
+    }
+
+    private static String requireKey(String key) {
+        if (key == null || !UUID_RE.matcher(key).matches())
+            throw new BusinessException(ErrorCode.TRANSFER_REQUEST_KEY_REQUIRED, "요청 키 머리글 Idempotency-Key에 UUID가 필요합니다.");
+        return key.toLowerCase(Locale.ROOT);
+    }
+
+    private static String cut(String s, int n) {
+        return s.length() <= n ? s : s.substring(0, n);
+    }
+
+    private static BusinessException invalid(String m) {
+        return new BusinessException(ErrorCode.TRANSFER_INPUT_INVALID, m);
+    }
+}

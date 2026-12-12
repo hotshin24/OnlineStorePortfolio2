@@ -1,0 +1,481 @@
+package com.shop.inventory;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import com.shop.delivery.domain.ShipmentRow;
+import com.shop.delivery.service.WarehouseWorkService;
+import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
+import com.shop.delivery.service.WarehouseWorkService.PackLine;
+import com.shop.inventory.service.StockTransferService;
+import com.shop.inventory.service.StockTransferService.ArrivalResult;
+import com.shop.inventory.service.StockTransferService.DispatchResult;
+import com.shop.inventory.service.StockTransferService.TransferView;
+import com.shop.notification.NotificationTestSupport;
+import com.shop.notification.service.NotificationSender;
+import com.shop.notification.vendor.FakeNotificationVendorClient;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
+import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.PaymentService;
+import com.shop.payment.service.PaymentStartRequest;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 창고 이동 (구현 IM-283 A~IM-292 A). 코트 블랙 M(SKU 1): 이천(창고 1) 현재고 1, 부산(창고 2) 현재고 6. 테스트마다 이천 일반 주문 가능 수량을 0으로,
+ * 부산 정상 수량을 20으로 맞춰 주문이 부산 재고로 확보되게 한다(IC-356 A). 시각은 2026-12-06 12:00 고정.
+ * 관리자 7 md.kim(물류 담당 아님, 재고 권한 없음), 21 wh.ich(이천), 22 wh.bsn(부산). 모두 커밋되므로 끝나면 이번 행을 지우고 현재고를 되돌린다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, StockTransferTest.FixedClock.class})
+class StockTransferTest {
+
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final long MEMBER = 1, SKU = 1, ICH = 1, BSN = 2, ICH_STOCK = 1, BSN_STOCK = 6;
+    static final Actor WORKER = Actor.admin(21);
+    static final String PW = "Shop!Pass2026";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(ZonedDateTime.of(NOW, KST).toInstant(), KST);
+        }
+    }
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired StockTransferService transfers;
+    @Autowired OrderCreateService orders;
+    @Autowired PaymentService payments;
+    @Autowired WarehouseWorkService work;
+    @Autowired NotificationSender ntfSender;
+    @Autowired FakeNotificationVendorClient sms;
+    @Autowired FieldCipher cipher;
+    @Autowired PasswordEncoder passwords;
+    @Autowired MockMvc mvc;
+
+    long maxOrder, maxPlan, maxLedger, maxException, maxShipment, maxSend, maxRun, maxSession, maxCode, maxLog;
+    List<Map<String, Object>> savedStocks, savedAdmins, savedJobs;
+
+    @BeforeEach
+    void save() {
+        maxOrder = max("ORDER_ID", "ORD_ORDER");
+        maxPlan = max("INBOUND_PLAN_ID", "INV_INBOUND_PLAN");
+        maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
+        maxException = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
+        maxShipment = max("SHIPMENT_ID", "DLV_SHIPMENT");
+        maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
+        maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
+        maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
+        maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
+        maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+                + " STOCK_QUANTITY_CHANGED_AT, LAST_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+                + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
+        savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD,"
+                + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
+        // 이천 일반 주문 가능 0, 부산 정상 20 → 주문은 부산 재고로 확보
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + SAFETY_STOCK_QTY, FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, ?),"
+                + " SOLD_OUT_AT = COALESCE(SOLD_OUT_AT, ?) WHERE STOCK_ID = ?", NOW.minusDays(30), NOW.minusHours(1), ICH_STOCK);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
+                NOW.minusDays(30), BSN_STOCK);
+    }
+
+    @AfterEach
+    void restore() {
+        String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrder;
+        String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrder;
+        String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrder;
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND FALLBACK_OF_NOTIFICATION_SEND_ID IS NOT NULL", maxSend);
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedger);
+        jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxException);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipment);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
+        restoreRows("INV_STOCK", "STOCK_ID", savedStocks);
+        restoreRows("SYS_ADMIN_USER", "ADMIN_USER_ID", savedAdmins);
+        restoreRows("SYS_BATCH_JOB", "BATCH_JOB_ID", savedJobs);
+        jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
+        jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
+        jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
+    }
+
+    // ---------------------------------------------------------------- 통합
+
+    @Test
+    @DisplayName("부산 재고 주문: 재고 입고 대기 → 출발(확보 전환·원장·출발 수량·도착 기한) → 도착 검수(실물 전환·출고 대기) → 같은 키 200 → 접수 종료 → 분실 정리 → 출발 확정")
+    void fullFlow() {
+        Paid a = paid(2);
+        assertThat(requestStatus(a.requestId())).isEqualTo("WAITING_STOCK");
+        assertThat(commitment(a.orderItemId())).containsEntry("STOCK_ID", BSN_STOCK).containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED");
+
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 5, LocalDate.of(2026, 12, 8)));
+        assertThat(t.statusCd()).isEqualTo("PLANNED");
+        assertThat(t.roundNo()).isGreaterThanOrEqualTo(1);
+        int bsnNormal = normal(BSN_STOCK), bsnAlloc = allocated(BSN_STOCK);
+
+        DispatchResult d = as(() -> transfers.dispatch(t.inboundPlanId(), 4));
+        assertThat(d.moved()).hasSize(1).first().satisfies(m -> assertThat(m.qty()).isEqualTo(2));
+        assertThat(normal(BSN_STOCK)).isEqualTo(bsnNormal - 4);
+        assertThat(allocated(BSN_STOCK)).isEqualTo(bsnAlloc - 2);
+        assertThat(d.transfer().shippedQty()).isEqualTo(4);
+        assertThat(d.transfer().committedQty()).isEqualTo(2);
+        assertThat(d.transfer().arrivalDueAt()).isEqualTo(NOW.plusHours(48));
+        assertThat(commitment(a.orderItemId())).containsEntry("STOCK_ID", ICH_STOCK).containsEntry("STOCK_COMMITMENT_STATUS_CD", "WAITING_INBOUND")
+                .containsEntry("INBOUND_PLAN_ID", t.inboundPlanId());
+        assertThat(jdbc.queryForObject("SELECT CONCAT(RELEASE_REASON_CD, ':', AFTER_STATUS_CD) FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?",
+                String.class, d.moved().get(0).fromCommitmentId())).isEqualTo("WAREHOUSE_TRANSFER:CLOSED");
+        assertThat(requestStatus(a.requestId())).isEqualTo("WAITING_STOCK");
+
+        String key = UUID.randomUUID().toString();
+        int ichNormal = normal(ICH_STOCK), ichAlloc = allocated(ICH_STOCK);
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, key));
+        assertThat(r.converted()).hasSize(1);
+        assertThat(r.shortages()).isEmpty();
+        assertThat(normal(ICH_STOCK)).isEqualTo(ichNormal + 3);
+        assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc + 2);
+        assertThat(commitment(a.orderItemId())).containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED");
+        assertThat(r.transfer()).satisfies(v -> {
+            assertThat(v.receivedQty()).isEqualTo(3);
+            assertThat(v.committedQty()).isZero();
+            assertThat(v.statusCd()).isEqualTo("PARTIALLY_RECEIVED");
+        });
+        assertThat(requestStatus(a.requestId())).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CD FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1",
+                String.class, a.requestId())).isEqualTo("STOCK_SECURED");
+        assertThat(as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, key)).replayed()).isTrue();
+        assertError(() -> as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, key)), ErrorCode.TRANSFER_REQUEST_KEY_REUSED);
+
+        // 접수 종료: 3 < 4라 이동 도착 차이, 정리는 아직 → 분실 1 정리
+        var c = as(() -> transfers.close(t.inboundPlanId()));
+        assertThat(c.transfer().statusCd()).isEqualTo("COMPLETED");
+        assertThat(c.transfer().closeReasonCd()).isEqualTo("TRANSFER_SHORTAGE");
+        assertThat(c.transfer().settledAt()).isNull();
+        var loss = as(() -> transfers.settleLoss(t.inboundPlanId(), "운송사 확인 결과 1장 분실"));
+        assertThat(loss.transfer().lostQty()).isEqualTo(1);
+        assertThat(loss.transfer().canceledQty()).isEqualTo(1);
+        assertThat(loss.ledgerIds()).hasSize(2);
+        assertThat(normal(ICH_STOCK)).isEqualTo(ichNormal + 3);   // 이동 입고 +1, 실사 조정 −1
+        assertThat(jdbc.queryForObject("SELECT STOCK_EXCEPTION_STATUS_CD FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = ?", String.class,
+                loss.stockExceptionId())).isEqualTo("ADJUSTED");
+        assertError(() -> as(() -> transfers.settleLoss(t.inboundPlanId(), "다시")), ErrorCode.TRANSFER_STATE_CONFLICT);
+
+        // 출고 대기가 된 요청은 기존 흐름으로 출발 확정
+        assertThat(as(() -> work.release(a.requestId())).done()).isTrue();
+        ShipmentRow s = as(() -> work.createShipment(List.of(a.requestId())));
+        IssuedWaybill w = as(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(a.requestItemId(), 2)), "MEDIUM"));
+        as(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(as(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc);
+    }
+
+    @Test
+    @DisplayName("검수 양품 부족: 2장 이동에 양품 1·불량 1 → 그 도착에서 공급 곤란 해제 2·출고 요청 결품·취소·주문 취소·QUALITY_ISSUE·환불 요청 → 접수 종료 전량 입고·정리")
+    void inspectionShortage() {
+        Paid b = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 2));
+        int ichDefective = defective(ICH_STOCK);
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 1, 1, UUID.randomUUID().toString()));
+        assertThat(r.converted()).isEmpty();
+        assertThat(r.shortages()).hasSize(1).first().satisfies(s -> {
+            assertThat(s.qty()).isEqualTo(2);
+            assertThat(s.eventKey()).isEqualTo("INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        });
+        assertThat(defective(ICH_STOCK)).isEqualTo(ichDefective + 1);
+        assertThat(commitment(b.orderItemId())).isNull();   // 종결 (진행 중 확보 없음)
+        assertThat(jdbc.queryForMap("SELECT OUT_OF_STOCK_QTY, LAST_OUT_OF_STOCK_REASON_CD FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", b.requestItemId()))
+                .containsEntry("OUT_OF_STOCK_QTY", 2).containsEntry("LAST_OUT_OF_STOCK_REASON_CD", "INSPECTION_SHORTAGE");
+        assertThat(requestStatus(b.requestId())).isEqualTo("CANCELED");
+        assertThat(jdbc.queryForMap("SELECT ORDER_ITEM_STATUS_CD, CANCELED_QTY, SUPPLY_DIFFICULTY_REASON_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", b.orderItemId()))
+                .containsEntry("ORDER_ITEM_STATUS_CD", "CANCELED").containsEntry("CANCELED_QTY", 2).containsEntry("SUPPLY_DIFFICULTY_REASON_CD", "QUALITY_ISSUE");
+        assertThat(jdbc.queryForObject("SELECT OUT_OF_STOCK_PROCESS_KEY_VAL FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", String.class, b.orderId()))
+                .isEqualTo("INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        assertThat(jdbc.queryForObject("SELECT INSPECTION_NORMAL_QTY_LEFT_AT_DECISION FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", Integer.class,
+                "INSPECT_SHORT:" + t.inboundPlanId() + ":")).isEqualTo(1);
+
+        var c = as(() -> transfers.close(t.inboundPlanId()));
+        assertThat(c.transfer().closeReasonCd()).isEqualTo("FULL_RECEIPT");
+        assertThat(c.transfer().settledAt()).isNotNull();
+        assertThat(c.transfer().lostQty()).isZero();
+    }
+
+    @Test
+    @DisplayName("거부와 등록 취소: 중복 등록 409, 출발 수량 > 판매 가능 409, 출발 뒤 수정 409, 입고 > 출발 409, 키 없음 400, 출발 전 접수 종료 = 입고 계획 철회·정리")
+    void rejections() {
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 30, LocalDate.of(2026, 12, 8)));
+        assertError(() -> as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8))), ErrorCode.TRANSFER_DUPLICATE);
+        assertError(() -> as(() -> transfers.register(SKU, BSN, BSN, 3, LocalDate.of(2026, 12, 8))), ErrorCode.TRANSFER_INPUT_INVALID);
+        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 30, LocalDate.of(2026, 12, 10), null, t.rowVer())), ErrorCode.TRANSFER_INPUT_INVALID);
+        TransferView e = as(() -> transfers.edit(t.inboundPlanId(), 25, LocalDate.of(2026, 12, 10), "SHIPPING_DELAY", t.rowVer()));
+        assertThat(e.plannedQty()).isEqualTo(25);
+        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 20, LocalDate.of(2026, 12, 10), "SHIPPING_DELAY", t.rowVer())), ErrorCode.ROW_VERSION_CONFLICT);
+        assertError(() -> as(() -> transfers.dispatch(t.inboundPlanId(), 21)), ErrorCode.STOCK_NOT_ENOUGH);   // 부산 판매 가능 20
+        assertThat(normal(BSN_STOCK)).isEqualTo(20);
+        as(() -> transfers.dispatch(t.inboundPlanId(), 5));
+        assertError(() -> as(() -> transfers.dispatch(t.inboundPlanId(), 5)), ErrorCode.TRANSFER_STATE_CONFLICT);
+        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 25, LocalDate.of(2026, 12, 10), "SHIPPING_DELAY", e.rowVer() + 1)), ErrorCode.TRANSFER_STATE_CONFLICT);
+        assertError(() -> as(() -> transfers.arrive(t.inboundPlanId(), 6, 0, UUID.randomUUID().toString())), ErrorCode.TRANSFER_QTY_EXCEEDED);
+        assertError(() -> as(() -> transfers.arrive(t.inboundPlanId(), 1, 0, null)), ErrorCode.TRANSFER_REQUEST_KEY_REQUIRED);
+        assertError(() -> ActorContext.callAs(Actor.member(MEMBER), () -> transfers.close(t.inboundPlanId())), ErrorCode.ADMIN_ACTOR_REQUIRED);
+
+        TransferView u = as(() -> transfers.register(SKU, ICH, BSN, 4, LocalDate.of(2026, 12, 9)));
+        var c = as(() -> transfers.close(u.inboundPlanId()));
+        assertThat(c.transfer().statusCd()).isEqualTo("CANCELED");
+        assertThat(c.transfer().closeReasonCd()).isEqualTo("PLAN_WITHDRAWN");
+        assertThat(c.transfer().canceledQty()).isEqualTo(4);
+        assertThat(c.transfer().settledAt()).isNotNull();
+    }
+
+    // ---------------------------------------------------------------- 동시성
+
+    @Test
+    @DisplayName("동시성 ① 같은 이동에 도착 검수 두 건(각 3장, 출발 4): 입고 예정 잠금으로 차례로, 하나만 받고 다른 하나는 409")
+    void concurrentArrivals() throws Exception {
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 4, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 4));
+        List<String> out = run2(() -> outcome(() -> as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, UUID.randomUUID().toString()))),
+                () -> outcome(() -> as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, UUID.randomUUID().toString()))));
+        assertThat(out).containsExactlyInAnyOrder("OK", "TRANSFER_QTY_EXCEEDED");
+        assertThat(transfers.detail(t.inboundPlanId()).transfer().receivedQty()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ?", Integer.class, t.inboundPlanId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("동시성 ② 같은 이동의 출발 두 건: 한 번만 출발, 확보 전환·원장 1번 (결제 대기 확보는 넘기지 않아(IM-292 A) 결제 만료와 겹치는 경로 대신)")
+    void concurrentDispatch() throws Exception {
+        Paid a = paid(1);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
+        int bsnNormal = normal(BSN_STOCK);
+        List<String> out = run2(() -> outcome(() -> as(() -> transfers.dispatch(t.inboundPlanId(), 3))),
+                () -> outcome(() -> as(() -> transfers.dispatch(t.inboundPlanId(), 3))));
+        assertThat(out).containsExactlyInAnyOrder("OK", "TRANSFER_STATE_CONFLICT");
+        assertThat(normal(BSN_STOCK)).isEqualTo(bsnNormal - 3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ? AND STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'",
+                Integer.class, a.orderItemId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE TRANSFER_INBOUND_PLAN_ID = ?", Integer.class, t.inboundPlanId())).isEqualTo(1);
+    }
+
+    // ---------------------------------------------------------------- HTTP
+
+    @Test
+    @DisplayName("HTTP: 재고 권한 없는 MD 403, 부산 담당의 도착 검수 403, 부산 담당 등록 201·출발 200, 이천 담당 도착 201 → 같은 키 200")
+    void http() throws Exception {
+        String hash = passwords.encode(PW);
+        for (long id : new long[]{7, 21, 22})
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+                    hash, cipher.encrypt(phone(id)), id);
+        String body = "{\"skuId\": 1, \"fromWarehouseId\": 2, \"toWarehouseId\": 1, \"plannedQty\": 3, \"plannedDt\": \"2026-12-08\"}";
+        Login kim = login("md.kim", 7);
+        mvc.perform(kim.with(post("/api/admin/stock-transfers")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        Login bsn = login("wh.bsn", 22);
+        MvcResult reg = mvc.perform(bsn.with(post("/api/admin/stock-transfers")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn();
+        long id = Long.parseLong(reg.getResponse().getContentAsString().replaceAll(".*\"inboundPlanId\":(\\d+).*", "$1"));
+        mvc.perform(bsn.with(post("/api/admin/stock-transfers/" + id + "/dispatch")).contentType(MediaType.APPLICATION_JSON).content("{\"shippedQty\": 3}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.transfer.shippedQty").value(3));
+        String key = UUID.randomUUID().toString();
+        String arrival = "{\"goodQty\": 3, \"defectiveQty\": 0}";
+        mvc.perform(bsn.with(post("/api/admin/stock-transfers/" + id + "/arrivals")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(arrival))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        Login ich = login("wh.ich", 21);
+        mvc.perform(ich.with(post("/api/admin/stock-transfers/" + id + "/arrivals")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(arrival))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.transfer.receivedQty").value(3));
+        mvc.perform(ich.with(post("/api/admin/stock-transfers/" + id + "/arrivals")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(arrival))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    record Paid(long orderId, long orderItemId, long requestId, long requestItemId) {}
+
+    /** 회원 1이 코트 블랙 M을 qty벌 사서 결제하고 계약 서면을 교부한다 (부산 재고로 확보 → 재고 입고 대기) */
+    private Paid paid(int qty) {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                "101동 1001호", "DOOR", null, null, null, null);
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(SKU, qty));
+        long amount;
+        try {
+            orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, 1L, ad, "TERMS-2026-11"));
+            throw new IllegalStateException("금액 1원 주문이 통과됨");
+        } catch (BusinessException e) {
+            assertThat(e.code()).isEqualTo(ErrorCode.ORDER_AMOUNT_CHANGED);
+            amount = ((Number) e.properties().get("paymentAmt")).longValue();
+        }
+        String orderNo = orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1",
+                new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
+        String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+        payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        NotificationTestSupport.issueContract(ntfSender, jdbc, cipher, orderId);
+        long item = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, orderId);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
+        long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        return new Paid(orderId, item, req, reqItem);
+    }
+
+    private Map<String, Object> commitment(long orderItemId) {
+        List<Map<String, Object>> r = jdbc.queryForList("SELECT STOCK_ID, STOCK_COMMITMENT_STATUS_CD, INBOUND_PLAN_ID FROM INV_STOCK_COMMITMENT"
+                + " WHERE ORDER_ITEM_ID = ? AND STOCK_COMMITMENT_STATUS_CD <> 'CLOSED'", orderItemId);
+        if (r.isEmpty()) return null;
+        Map<String, Object> m = new HashMap<>(r.get(0));
+        m.put("STOCK_ID", ((Number) m.get("STOCK_ID")).longValue());
+        if (m.get("INBOUND_PLAN_ID") != null) m.put("INBOUND_PLAN_ID", ((Number) m.get("INBOUND_PLAN_ID")).longValue());
+        return m;
+    }
+
+    private String requestStatus(long id) {
+        return jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, id);
+    }
+
+    private int normal(long id) { return qty("NORMAL_QTY", id); }
+    private int allocated(long id) { return qty("ALLOCATED_QTY", id); }
+    private int defective(long id) { return qty("DEFECTIVE_QTY", id); }
+
+    private int qty(String col, long id) {
+        return jdbc.queryForObject("SELECT " + col + " FROM INV_STOCK WHERE STOCK_ID = ?", Integer.class, id);
+    }
+
+    private <T> T as(Callable<T> c) {
+        return ActorContext.callAs(WORKER, () -> {
+            try {
+                return c.call();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private void restoreRows(String table, String pk, List<Map<String, Object>> rows) {
+        for (Map<String, Object> r : rows) {
+            List<String> cols = r.keySet().stream().filter(c -> !c.equals(pk)).toList();
+            List<Object> args = new ArrayList<>();
+            cols.forEach(c -> args.add(r.get(c)));
+            args.add(r.get(pk));
+            jdbc.update("UPDATE " + table + " SET " + cols.stream().map(c -> c + " = ?").collect(Collectors.joining(", ")) + " WHERE " + pk + " = ?", args.toArray());
+        }
+    }
+
+    private static String outcome(Runnable r) {
+        try {
+            r.run();
+            return "OK";
+        } catch (BusinessException e) {
+            return e.code().name();
+        }
+    }
+
+    private static <T> List<T> run2(Callable<T> a, Callable<T> b) throws Exception {
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            Future<T> fa = ex.submit(() -> { go.await(); return a.call(); });
+            Future<T> fb = ex.submit(() -> { go.await(); return b.call(); });
+            go.countDown();
+            return List.of(fa.get(60, TimeUnit.SECONDS), fb.get(60, TimeUnit.SECONDS));
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
+    private static void assertError(Runnable r, ErrorCode code) {
+        try {
+            r.run();
+        } catch (BusinessException e) {
+            assertThat(e.code()).as(e.getMessage()).isEqualTo(code);
+            return;
+        }
+        throw new AssertionError("오류가 나지 않음: " + code);
+    }
+
+    record Login(Cookie session, Cookie csrf) {
+        MockHttpServletRequestBuilder with(MockHttpServletRequestBuilder b) {
+            return b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue());
+        }
+    }
+
+    private Login login(String loginId, long adminId) throws Exception {
+        MvcResult r = mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\": \"" + loginId + "\", \"password\": \"" + PW + "\"}")).andReturn();
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(200);
+        Login l = new Login(r.getResponse().getCookie("SHOP_ADMIN_SESSION"), r.getResponse().getCookie("SHOP_ADMIN_CSRF"));
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\": \"" + sms.lastCode(phone(adminId)) + "\"}")).andExpect(status().isNoContent());
+        return l;
+    }
+
+    private static String phone(long id) {
+        return String.format("0109000%04d", id);
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
+    }
+
+    private long max(String col, String table) {
+        return jdbc.queryForObject("SELECT COALESCE(MAX(" + col + "), 0) FROM " + table, Long.class);
+    }
+}

@@ -100,6 +100,12 @@ public class OrderShipmentSupport {
     /** 결품 (IM-81 A, 8-4 A). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다 */
     public ShortageApplied applyShortage(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
                                          long shipmentRequestId, long shipmentRequestItemId, String shortageKey, LocalDateTime now) {
+        return applyShortage(o, items, orderItemId, qty, shipmentRequestId, shipmentRequestItemId, shortageKey, "OUT_OF_STOCK", now);
+    }
+
+    /** 결품 원인별 공급 곤란 사유 (OC-324 A): 피킹·실사 부족·입고 무산 OUT_OF_STOCK, 검수 양품 부족 QUALITY_ISSUE (구현 IM-288 A) */
+    public ShortageApplied applyShortage(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
+                                         long shipmentRequestId, long shipmentRequestItemId, String shortageKey, String supplyReasonCd, LocalDateTime now) {
         OrderShipmentItem it = items.stream().filter(i -> i.orderItemId == orderItemId).findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "이 주문에 없습니다."));
         if (!java.util.Set.of("SHIPMENT_REQUESTED", "SHIPPED").contains(it.orderItemStatusCd) || it.canceledQty + qty > it.orderQty)
@@ -112,6 +118,7 @@ public class OrderShipmentSupport {
         c.previousStatusCd = it.orderItemStatusCd;
         c.newStatusCd = all ? "CANCELED" : it.orderItemStatusCd;
         c.rowVersionNo = it.rowVersionNo;
+        c.supplyDifficultyReasonCd = supplyReasonCd;
         if (mapper.addItemShortage(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
         it.rowVersionNo++;

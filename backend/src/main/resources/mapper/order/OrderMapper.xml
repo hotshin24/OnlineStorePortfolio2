@@ -239,7 +239,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{newStatusCd},
-               SUPPLY_DIFFICULTY_REASON_CD = 'OUT_OF_STOCK',
+               SUPPLY_DIFFICULTY_REASON_CD = #{supplyDifficultyReasonCd},
                ROW_VERSION_NO = ROW_VERSION_NO + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}

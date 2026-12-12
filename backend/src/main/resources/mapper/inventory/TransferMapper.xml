@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 창고 이동 (구현 IM-283 A~IM-290 A, 재고 정책명세 "창고 이동", IC-358 C·IC-359 A·IC-361 B·IC-362 B·IC-436 A·IC-466 B·IC-471 A·IC-473 A).
+     수량 누계는 상대값으로 고친다(IC-158 A). 행 버전은 관리자 화면이 고치는 칸(예정·종료·정리·도착 기한)만 올린다(IC-445 A) -->
+<mapper namespace="com.shop.inventory.mapper.TransferMapper">
+
+    <sql id="orderable">NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY - SAFETY_STOCK_QTY</sql>
+
+    <select id="findWarehouse" resultType="map">
+        SELECT WAREHOUSE_ID, WAREHOUSE_ROLE_CD, USE_YN, DELETED_AT FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId}
+    </select>
+
+    <select id="maxRoundNo" resultType="int">
+        SELECT COALESCE(MAX(INBOUND_ROUND_NO), 0) FROM INV_INBOUND_PLAN WHERE STOCK_ID = #{stockId}
+    </select>
+
+    <!-- 같은 경로(출발·도착 현재고)에 출발 전 이동이 있으면 중복 등록으로 본다 (요청 키 칸이 없어서, 구현 IM-290 A 반영 해석) -->
+    <select id="existsOpenTransfer" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_INBOUND_PLAN
+                        WHERE STOCK_ID = #{stockId} AND FROM_STOCK_ID = #{fromStockId} AND INBOUND_PLAN_TYPE_CD = 'TRANSFER'
+                          AND INBOUND_PLAN_STATUS_CD = 'PLANNED' AND TRANSFER_SHIPPED_QTY = 0)
+    </select>
+
+    <insert id="insertPlan" useGeneratedKeys="true" keyProperty="inboundPlanId">
+        INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, STOCK_ID, FROM_STOCK_ID, SKU_ID, INBOUND_ROUND_NO, INBOUND_PLAN_STATUS_CD,
+                                      PLANNED_DT, FIRST_PLANNED_DT, PLANNED_QTY, INITIAL_PLANNED_QTY, RECEIVED_QTY, TRANSFER_SHIPPED_QTY,
+                                      COMMITTED_QTY, INSPECTED_NORMAL_QTY, INSPECTED_DEFECTIVE_QTY, OWNER_ADMIN_ID, OWNER_ASSIGNED_AT, ROW_VER,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('TRANSFER', #{stockId}, #{fromStockId}, #{skuId}, #{inboundRoundNo}, 'PLANNED',
+                #{plannedDt}, #{plannedDt}, #{plannedQty}, #{plannedQty}, 0, 0, 0, 0, 0, #{ownerAdminId}, #{ownerAssignedAt}, 0,
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="planCols">
+        p.INBOUND_PLAN_ID, p.STOCK_ID, p.FROM_STOCK_ID, p.SKU_ID, ts.WAREHOUSE_ID AS TO_WAREHOUSE_ID, fs.WAREHOUSE_ID AS FROM_WAREHOUSE_ID,
+        p.INBOUND_ROUND_NO, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_CLOSE_REASON_CD, p.PLANNED_DT, p.FIRST_PLANNED_DT, p.DELAY_REASON_CD,
+        p.LAST_PLANNED_DT_CHANGED_AT, p.TRANSFER_ARRIVAL_DUE_AT, p.PLANNED_QTY, p.INITIAL_PLANNED_QTY, p.RECEIVED_QTY, p.TRANSFER_SHIPPED_QTY,
+        p.COMMITTED_QTY, p.INSPECTED_NORMAL_QTY, p.INSPECTED_DEFECTIVE_QTY, p.CLOSED_AT, p.UNRECEIVED_CANCELED_QTY, p.ROLLED_OVER_QTY,
+        p.TRANSFER_LOST_QTY, p.QTY_SETTLED_AT, p.FIRST_RECEIVED_AT, p.LAST_RECEIVED_AT, p.INSPECTION_COMPLETED_AT, p.OWNER_ADMIN_ID,
+        p.OWNER_ASSIGNED_AT, p.ROW_VER,
+        (SELECT l.CREATED_AT FROM INV_STOCK_LEDGER l WHERE l.LEDGER_KEY_VAL = CONCAT('TRANSFER_OUT:', p.INBOUND_PLAN_ID, ':', p.FROM_STOCK_ID)) AS SHIPPED_AT
+          FROM INV_INBOUND_PLAN p
+          JOIN INV_STOCK ts ON ts.STOCK_ID = p.STOCK_ID
+          JOIN INV_STOCK fs ON fs.STOCK_ID = p.FROM_STOCK_ID
+    </sql>
+
+    <select id="findPlan" resultType="com.shop.inventory.domain.TransferPlanRow">
+        SELECT <include refid="planCols"/> WHERE p.INBOUND_PLAN_ID = #{id} AND p.INBOUND_PLAN_TYPE_CD = 'TRANSFER'
+    </select>
+
+    <select id="lockPlan" resultType="com.shop.inventory.domain.TransferPlanRow">
+        SELECT <include refid="planCols"/> WHERE p.INBOUND_PLAN_ID = #{id} AND p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' FOR UPDATE OF p
+    </select>
+
+    <!-- 관리자 수정: 예정 수량·예정일·지연 사유 (출발 전만, 구현 IM-290 A). 예정일을 실제로 바꿀 때만 마지막 변경 일시 (IC-441 A) -->
+    <update id="updatePlanEdit">
+        UPDATE INV_INBOUND_PLAN
+           SET PLANNED_QTY = #{plannedQty},
+               LAST_PLANNED_DT_CHANGED_AT = CASE WHEN PLANNED_DT &lt;&gt; #{plannedDt} THEN #{updatedAt} ELSE LAST_PLANNED_DT_CHANGED_AT END,
+               PLANNED_DT = #{plannedDt},
+               DELAY_REASON_CD = #{delayReasonCd},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INBOUND_PLAN_ID = #{inboundPlanId} AND ROW_VER = #{expectRowVer} AND INBOUND_PLAN_STATUS_CD = 'PLANNED' AND TRANSFER_SHIPPED_QTY = 0
+    </update>
+
+    <!-- 출발 (IC-466 B, IC-438 B): 출발 수량 캐시, 넘긴 확보 수량, 도착 확인 기한 -->
+    <update id="updatePlanDispatch">
+        UPDATE INV_INBOUND_PLAN
+           SET TRANSFER_SHIPPED_QTY = #{transferShippedQty},
+               COMMITTED_QTY = COMMITTED_QTY + #{committedDelta},
+               TRANSFER_ARRIVAL_DUE_AT = #{transferArrivalDueAt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INBOUND_PLAN_ID = #{inboundPlanId} AND INBOUND_PLAN_STATUS_CD = 'PLANNED' AND TRANSFER_SHIPPED_QTY = 0
+    </update>
+
+    <!-- 도착 검수 (IC-362 B, IC-439 A): 입고·검수 누계, 첫·마지막 도착, 검수 완료(1차는 도착과 검수가 한 번이라 늘 입고 = 검수 누계, 구현 IM-284 A),
+         확보 수량 증감(실물 전환 −, 검수 양품 부족 해제 −). 한 문장이라 CHECK(입고 + 분실 ≤ 출발, 확보 ≤ 출발 − 분실 − 검수)를 바뀐 값으로 본다 -->
+    <update id="updatePlanArrival">
+        UPDATE INV_INBOUND_PLAN
+           SET RECEIVED_QTY = RECEIVED_QTY + #{good} + #{defective},
+               INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + #{good},
+               INSPECTED_DEFECTIVE_QTY = INSPECTED_DEFECTIVE_QTY + #{defective},
+               COMMITTED_QTY = COMMITTED_QTY + #{committedDelta},
+               FIRST_RECEIVED_AT = COALESCE(FIRST_RECEIVED_AT, #{now}),
+               LAST_RECEIVED_AT = #{now},
+               INSPECTION_COMPLETED_AT = #{now},
+               INBOUND_PLAN_STATUS_CD = 'PARTIALLY_RECEIVED',
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE INBOUND_PLAN_ID = #{id} AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+    </update>
+
+    <!-- 접수 종료 (IC-435 A, IC-477 A): 상태·종료 사유·종료 일시, 남은 확보 해제(→ 0). 입고 = 출발이면 정리까지 한 번에 (구현 IM-287 A) -->
+    <update id="updatePlanClose">
+        UPDATE INV_INBOUND_PLAN
+           SET INBOUND_PLAN_STATUS_CD = #{inboundPlanStatusCd},
+               INBOUND_CLOSE_REASON_CD = #{inboundCloseReasonCd},
+               CLOSED_AT = #{closedAt},
+               COMMITTED_QTY = COMMITTED_QTY + #{committedDelta},
+               UNRECEIVED_CANCELED_QTY = #{unreceivedCanceledQty},
+               ROLLED_OVER_QTY = #{rolledOverQty},
+               TRANSFER_LOST_QTY = #{transferLostQty},
+               QTY_SETTLED_AT = #{qtySettledAt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INBOUND_PLAN_ID = #{inboundPlanId} AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+    </update>
+
+    <!-- 분실 정리 (IC-361 B, IC-436 A): 분실 확정·취소·이월 0·정리 완료 일시 -->
+    <update id="updatePlanSettle">
+        UPDATE INV_INBOUND_PLAN
+           SET UNRECEIVED_CANCELED_QTY = #{unreceivedCanceledQty}, ROLLED_OVER_QTY = 0, TRANSFER_LOST_QTY = #{transferLostQty},
+               QTY_SETTLED_AT = #{qtySettledAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INBOUND_PLAN_ID = #{inboundPlanId} AND INBOUND_PLAN_STATUS_CD IN ('COMPLETED', 'CANCELED') AND QTY_SETTLED_AT IS NULL
+    </update>
+
+    <sql id="tcCols">
+        c.STOCK_COMMITMENT_ID, c.STOCK_ID, c.ORDER_ITEM_ID, c.STOCK_COMMITMENT_STATUS_CD, c.REMAINING_COMMITTED_QTY, c.SAFETY_STOCK_USED_QTY,
+        c.COMMITTED_AT, c.INBOUND_PLAN_ID
+    </sql>
+
+    <select id="findMovable" resultType="com.shop.inventory.domain.TransferCommitment">
+        SELECT <include refid="tcCols"/> FROM INV_STOCK_COMMITMENT c
+         WHERE c.STOCK_ID = #{stockId} AND c.STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED' AND c.ORDER_ITEM_ID IS NOT NULL
+         ORDER BY c.COMMITTED_AT, c.STOCK_COMMITMENT_ID
+    </select>
+
+    <select id="findWaiting" resultType="com.shop.inventory.domain.TransferCommitment">
+        SELECT <include refid="tcCols"/> FROM INV_STOCK_COMMITMENT c
+         WHERE c.INBOUND_PLAN_ID = #{planId} AND c.STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'
+         ORDER BY c.COMMITTED_AT, c.STOCK_COMMITMENT_ID
+    </select>
+
+    <select id="lockCommitments" resultType="com.shop.inventory.domain.TransferCommitment">
+        SELECT <include refid="tcCols"/> FROM INV_STOCK_COMMITMENT c
+         WHERE c.STOCK_COMMITMENT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY c.STOCK_COMMITMENT_ID FOR UPDATE
+    </select>
+
+    <!-- 이동 출고 (IC-375 A와 같은 판매 가능 조건): 정상 −출발, 할당 −넘긴 확보. 판매 가능(정상 − 예약 − 할당)이 출발 − 넘긴 확보 이상이어야 -->
+    <update id="transferOutStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY - #{shipped},
+               ALLOCATED_QTY = ALLOCATED_QTY - #{moved},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               LAST_OUTBOUND_AT = #{now},
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE STOCK_ID = #{stockId}
+           AND ALLOCATED_QTY &gt;= #{moved}
+           AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY &gt;= #{shipped} - #{moved}
+    </update>
+
+    <!-- 이동 입고: 정상 +양품, 불량 +불량, 마지막 입고 일시 (IC-1 A) -->
+    <update id="transferInStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{good},
+               DEFECTIVE_QTY = DEFECTIVE_QTY + #{defective},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               LAST_INBOUND_AT = #{now},
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE STOCK_ID = #{stockId}
+    </update>
+
+    <!-- 창고 이동 전환 해제 (IC-359 A): 할당 → 종결, 남은 수량 전부 (CK_INV_STOCK_COMMITMENT_EVENT_REPLACE_CLOSED) -->
+    <update id="closeByTransfer">
+        UPDATE INV_STOCK_COMMITMENT
+           SET RELEASED_QTY = RELEASED_QTY + #{qty}, RELEASE_REASON_CD = 'WAREHOUSE_TRANSFER', LAST_RELEASED_AT = #{now},
+               STOCK_COMMITMENT_STATUS_CD = 'CLOSED', CLOSED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED' AND REMAINING_COMMITTED_QTY = #{qty}
+    </update>
+
+    <!-- 대체 확보: 도착 창고 행, 입고 대기 (결제 뒤 대체 행, IC-359 A). 확보 일시는 앱이 넣는다 (IM-15 A) -->
+    <insert id="insertWaiting" useGeneratedKeys="true" keyProperty="stockCommitmentId">
+        INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, ORDER_ITEM_ID, INBOUND_PLAN_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, WAITING_INBOUND_AT,
+                                          CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockId}, #{orderItemId}, #{inboundPlanId}, 'WAITING_INBOUND', #{qty}, 0, 0, 0, #{now}, #{now},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 실물 전환 (IC-205 A): 입고 대기 → 할당, 입고 예정 비움 (CK_INV_STOCK_COMMITMENT_INBOUND_PLAN_ID) -->
+    <update id="toOnHand">
+        UPDATE INV_STOCK_COMMITMENT
+           SET STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED', INBOUND_PLAN_ID = NULL,
+               FIRST_ALLOCATED_AT = COALESCE(FIRST_ALLOCATED_AT, #{now}), ALLOCATED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'
+           AND INBOUND_PLAN_ID = #{inboundPlanId} AND REMAINING_COMMITTED_QTY = #{qty}
+    </update>
+
+    <!-- 검수 양품 부족 해제 (IC-471 A): 입고 대기에서 공급 곤란. 종결이면 입고 예정을 비운다 -->
+    <update id="releaseInbound">
+        UPDATE INV_STOCK_COMMITMENT
+           SET RELEASED_QTY = RELEASED_QTY + #{qty}, RELEASE_REASON_CD = 'SUPPLY_UNAVAILABLE', LAST_RELEASED_AT = #{now},
+               STOCK_COMMITMENT_STATUS_CD = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN 'CLOSED' ELSE STOCK_COMMITMENT_STATUS_CD END,
+               CLOSED_AT = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN #{now} ELSE CLOSED_AT END,
+               INBOUND_PLAN_ID = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN NULL ELSE INBOUND_PLAN_ID END,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'
+           AND INBOUND_PLAN_ID = #{inboundPlanId} AND REMAINING_COMMITTED_QTY &gt;= #{qty}
+    </update>
+
+    <insert id="insertEvent" useGeneratedKeys="true" keyProperty="stockCommitmentEventId">
+        INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD,
+                                                FROM_INBOUND_PLAN_ID, REPLACEMENT_STOCK_COMMITMENT_ID, INSPECTION_NORMAL_QTY_LEFT_AT_DECISION,
+                                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockCommitmentId}, #{eventTypeCd}, #{eventKeyVal}, #{beforeStatusCd}, #{afterStatusCd},
+                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{releaseReasonCd},
+                #{fromInboundPlanId}, #{replacementStockCommitmentId}, #{inspectionNormalQtyLeftAtDecision},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="existsEvent" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = #{commitmentId} AND EVENT_KEY_VAL = #{key})
+    </select>
+
+    <!-- 이 이동에서 실물 전환한 수량 합계 (전환 이력의 해제·전환 전 차수 = 이 이동, IC-207 A) -->
+    <select id="sumConverted" resultType="int">
+        SELECT CAST(COALESCE(SUM(EVENT_QTY), 0) AS SIGNED) FROM INV_STOCK_COMMITMENT_EVENT
+         WHERE FROM_INBOUND_PLAN_ID = #{planId} AND STOCK_COMMITMENT_EVENT_TYPE_CD = 'TO_ON_HAND'
+    </select>
+
+    <!-- 판매 가능 수량 (정상 − 예약 − 할당, 안전 재고는 빼지 않음 5-1 B). 잠근 뒤 읽는다 -->
+    <select id="sellableQty" resultType="int">
+        SELECT CAST(NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY AS SIGNED) FROM INV_STOCK WHERE STOCK_ID = #{stockId}
+    </select>
+
+    <select id="findLedgerByKey" resultType="com.shop.inventory.domain.LedgerRow">
+        SELECT STOCK_LEDGER_ID, STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, DEFECTIVE_DELTA_QTY,
+               INBOUND_PLAN_ID, TRANSFER_INBOUND_PLAN_ID, STOCK_EXCEPTION_ID
+          FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = #{key}
+    </select>
+
+    <!-- 이동 중 분실 정리의 현장 발견 예외 (구현 IM-287 A): 결론을 낸 뒤 만들어 바로 조정 완료 -->
+    <insert id="insertAdjustedException" useGeneratedKeys="true" keyProperty="stockExceptionId">
+        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, HANDLING_CN,
+                                         HANDLED_ADMIN_ID, HANDLED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('FIELD_DISCOVERY', #{stockId}, 'ADJUSTED', #{detectedAt}, #{handlingCn}, #{handledAdminId}, #{detectedAt}, 0,
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="list" resultType="com.shop.inventory.domain.TransferPlanRow">
+        SELECT <include refid="planCols"/>
+         WHERE p.INBOUND_PLAN_TYPE_CD = 'TRANSFER'
+        <if test="status != null"> AND p.INBOUND_PLAN_STATUS_CD = #{status}</if>
+        <if test="overdue"> AND p.TRANSFER_ARRIVAL_DUE_AT &lt; #{now} AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+                            AND p.RECEIVED_QTY &lt; p.TRANSFER_SHIPPED_QTY</if>
+        <if test="warehouseIds != null">
+           AND (ts.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach>
+                OR fs.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach>)
+        </if>
+         ORDER BY p.INBOUND_PLAN_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="ledgersOf" resultType="map">
+        SELECT STOCK_LEDGER_ID, STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, NORMAL_DELTA_QTY, DEFECTIVE_DELTA_QTY, STOCK_EXCEPTION_ID, CREATED_AT
+          FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = #{planId} OR TRANSFER_INBOUND_PLAN_ID = #{planId}
+         ORDER BY STOCK_LEDGER_ID
+    </select>
+
+    <!-- 이 이동과 관련된 해제·전환 이력: 출발 때 전환(대체 확보가 이 이동), 실물 전환·양품 부족 해제(전 차수가 이 이동) -->
+    <select id="eventsOf" resultType="map">
+        SELECT e.STOCK_COMMITMENT_EVENT_ID, e.STOCK_COMMITMENT_ID, e.STOCK_COMMITMENT_EVENT_TYPE_CD, e.EVENT_KEY_VAL, e.BEFORE_STATUS_CD,
+               e.AFTER_STATUS_CD, e.EVENT_QTY, e.RELEASE_REASON_CD, e.REPLACEMENT_STOCK_COMMITMENT_ID, e.CREATED_AT
+          FROM INV_STOCK_COMMITMENT_EVENT e
+         WHERE e.FROM_INBOUND_PLAN_ID = #{planId}
+            OR e.REPLACEMENT_STOCK_COMMITMENT_ID IN (SELECT c.STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT c
+                                                      WHERE c.INBOUND_PLAN_ID = #{planId}
+                                                         OR EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT_EVENT x
+                                                                     WHERE x.STOCK_COMMITMENT_ID = c.STOCK_COMMITMENT_ID AND x.FROM_INBOUND_PLAN_ID = #{planId}))
+         ORDER BY e.STOCK_COMMITMENT_EVENT_ID
+    </select>
+</mapper>

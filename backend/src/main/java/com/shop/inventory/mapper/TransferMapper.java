@@ -1,0 +1,84 @@
+package com.shop.inventory.mapper;
+
+import com.shop.inventory.domain.LedgerRow;
+import com.shop.inventory.domain.StockExceptionRow;
+import com.shop.inventory.domain.TransferCommitment;
+import com.shop.inventory.domain.TransferCommitmentChange;
+import com.shop.inventory.domain.TransferEventRow;
+import com.shop.inventory.domain.TransferPlanRow;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+/** 창고 이동 입고 예정·원장·확보 전환 (구현 IM-283 A~IM-290 A) */
+@Mapper
+public interface TransferMapper {
+
+    Map<String, Object> findWarehouse(@Param("warehouseId") long warehouseId);
+
+    int maxRoundNo(@Param("stockId") long stockId);
+
+    boolean existsOpenTransfer(@Param("stockId") long stockId, @Param("fromStockId") long fromStockId);
+
+    void insertPlan(TransferPlanRow row);
+
+    TransferPlanRow findPlan(@Param("id") long id);
+
+    TransferPlanRow lockPlan(@Param("id") long id);
+
+    int updatePlanEdit(TransferPlanRow row);
+
+    int updatePlanDispatch(TransferPlanRow row);
+
+    int updatePlanArrival(@Param("id") long id, @Param("good") int good, @Param("defective") int defective, @Param("committedDelta") int committedDelta,
+                          @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.Audited audit);
+
+    int updatePlanClose(TransferPlanRow row);
+
+    int updatePlanSettle(TransferPlanRow row);
+
+    /** 출발 창고 행의 결제 끝난 주문 확보 (구현 IM-292 A) */
+    List<TransferCommitment> findMovable(@Param("stockId") long stockId);
+
+    /** 이 이동 입고 예정에 걸린 입고 대기 확보 */
+    List<TransferCommitment> findWaiting(@Param("planId") long planId);
+
+    List<TransferCommitment> lockCommitments(@Param("ids") Collection<Long> ids);
+
+    int transferOutStock(@Param("stockId") long stockId, @Param("shipped") int shipped, @Param("moved") int moved,
+                         @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.Audited audit);
+
+    int transferInStock(@Param("stockId") long stockId, @Param("good") int good, @Param("defective") int defective,
+                        @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.Audited audit);
+
+    int closeByTransfer(TransferCommitmentChange c);
+
+    void insertWaiting(TransferCommitmentChange c);
+
+    int toOnHand(TransferCommitmentChange c);
+
+    int releaseInbound(TransferCommitmentChange c);
+
+    void insertEvent(TransferEventRow row);
+
+    boolean existsEvent(@Param("commitmentId") long commitmentId, @Param("key") String key);
+
+    int sumConverted(@Param("planId") long planId);
+
+    int sellableQty(@Param("stockId") long stockId);
+
+    LedgerRow findLedgerByKey(@Param("key") String key);
+
+    void insertAdjustedException(StockExceptionRow row);
+
+    List<TransferPlanRow> list(@Param("status") String status, @Param("overdue") boolean overdue, @Param("now") LocalDateTime now,
+                               @Param("warehouseIds") Collection<Long> warehouseIds, @Param("limit") int limit);
+
+    List<Map<String, Object>> ledgersOf(@Param("planId") long planId);
+
+    List<Map<String, Object>> eventsOf(@Param("planId") long planId);
+}

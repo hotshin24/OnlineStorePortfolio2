@@ -14,4 +14,6 @@ public class StockExceptionRow extends Audited {
     public LocalDateTime detectedAt;
     public String handlingCn;
     public long rowVer;
+    /** 처리 관리자 (조정 완료로 만드는 이동 중 분실 정리, 구현 IM-287 A) */
+    public Long handledAdminId;
 }

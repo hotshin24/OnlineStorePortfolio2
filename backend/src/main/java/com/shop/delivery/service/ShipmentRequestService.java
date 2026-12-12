@@ -86,7 +86,7 @@ public class ShipmentRequestService {
             for (OrderShipmentItem it : g.getValue()) {
                 CommitmentPlace p = places.get(it.orderItemId);
                 if (p == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + it.orderItemId + "의 재고 확보가 없습니다.");
-                storage |= "STORAGE".equals(p.warehouseRoleCd);
+                storage |= waiting(p);
             }
             ShipmentRequestRow r = new ShipmentRequestRow();
             r.requestReasonCd = "ORDER";
@@ -123,5 +123,10 @@ public class ShipmentRequestService {
     static String key(long orderId, OrderShipmentItem it) {
         return "ORDER:" + orderId + ":" + it.deliveryServiceTypeCd + ":"
                 + (it.currentPromisedSupplyDt == null ? "NONE" : it.currentPromisedSupplyDt.format(YMD));
+    }
+
+    /** 재고 입고 대기로 둘 확보: 보관 센터 확보, 또는 이동 입고 대기 확보 (DC-170 A, 구현 IM-286 A) */
+    public static boolean waiting(CommitmentPlace p) {
+        return "STORAGE".equals(p.warehouseRoleCd) || "WAITING_INBOUND".equals(p.stockCommitmentStatusCd) || "RESERVED_INBOUND".equals(p.stockCommitmentStatusCd);
     }
 }

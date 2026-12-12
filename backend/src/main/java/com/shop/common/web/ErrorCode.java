@@ -140,6 +140,16 @@ public enum ErrorCode {
     SET_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),           // 같은 요청 키에 다른 내용 (IM-278 A)
     SET_CONVERSION_NOT_FOUND(HttpStatus.NOT_FOUND),        // 정정할 풀기·되묶기 요청이 없음 (IM-280 A)
     SET_CONVERSION_CORRECTED(HttpStatus.CONFLICT),         // 이미 정정한 요청 (IM-280 A)
+    // 창고 이동 (구현 IM-283 A~IM-290 A)
+    TRANSFER_NOT_FOUND(HttpStatus.NOT_FOUND),             // 창고 이동 입고 예정이 없음
+    TRANSFER_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 수량·예정일·창고·사유 입력 오류
+    TRANSFER_STOCK_ROW_MISSING(HttpStatus.CONFLICT),       // 출발·도착 창고에 그 SKU 현재고 행이 없음 (IM-279 A와 같은 방식)
+    TRANSFER_DUPLICATE(HttpStatus.CONFLICT),               // 같은 경로에 출발 전 이동이 이미 있음 (IM-290 A 반영 해석)
+    TRANSFER_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없는 처리 (출발 뒤 수정·두 번째 출발·닫힌 이동의 도착 등)
+    TRANSFER_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 입고 + 분실 > 출발 수량 (IC-466 B)
+    TRANSFER_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST), // 도착 검수 Idempotency-Key 없음·UUID 아님
+    TRANSFER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),      // 같은 요청 키에 다른 내용
+    TRANSFER_LOSS_APPROVAL_REQUIRED(HttpStatus.CONFLICT),  // 분실이 실사 조정 승인 기준 수량을 넘음 (승인 흐름은 뒤로, IM-287 A 반영 해석)
     // 수정 검수·미디어 (IM-190 A~IM-199 A)
     STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음 (IM-191 A, IM-192 A)
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음

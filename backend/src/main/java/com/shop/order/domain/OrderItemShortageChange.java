@@ -9,4 +9,6 @@ public class OrderItemShortageChange extends Audited {
     public String previousStatusCd;
     public String newStatusCd;
     public long rowVersionNo;
+    /** 공급 곤란 사유: 피킹 결품 OUT_OF_STOCK, 검수 양품 부족 QUALITY_ISSUE (OC-324 A) */
+    public String supplyDifficultyReasonCd = "OUT_OF_STOCK";
 }
