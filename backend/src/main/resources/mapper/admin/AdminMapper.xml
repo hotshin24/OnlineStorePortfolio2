@@ -169,6 +169,15 @@
                 #{accessTypeCd}, 'NONE', #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <insert id="insertQueryAccessLog">
+        INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ADMIN_SESSION_ID, ACCESS_IP, USER_AGENT_VAL, ACCESS_TYPE_CD, SCREEN_FUNCTION_CD,
+               ACCESS_REASON_CD, ACCESS_REASON_DESC, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, QUERY_CONDITION_CN, QUERY_BASE_AT, SUBJECT_CNT,
+               RESULT_CD, FAILURE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{accessedAt}, #{adminUserId}, #{adminSessionId}, #{accessIp}, #{userAgentVal}, #{accessTypeCd}, #{screenFunctionCd},
+                #{accessReasonCd}, #{accessReasonDesc}, #{subjectTypeCd}, #{subjectRefVal}, #{queryConditionCn}, #{queryBaseAt}, #{subjectCnt},
+                #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
     <insert id="insertActionLog">
         INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ID, REQUEST_IP,
                RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)

@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 주문·회원·출고 조회 (구현 IM-317 A~IM-319 A). 암호문(_ENC)·해시(_HASH)·요청 IP는 목록·상세에서 고르지 않는다 (IM-316 A) -->
+<mapper namespace="com.shop.admin.query.AdminQueryMapper">
+
+    <!-- ================================================================ 주문 -->
+    <sql id="orderWhere">
+        <where>
+            <if test="f.from != null"> AND o.ORDERED_AT &gt;= #{f.from}</if>
+            <if test="f.to != null"> AND o.ORDERED_AT &lt; #{f.to}</if>
+            <if test="f.status != null"> AND o.ORDER_STATUS_CD = #{f.status}</if>
+            <if test="f.orderNo != null"> AND o.ORDER_NO = #{f.orderNo}</if>
+            <if test="f.memberNo != null"> AND m.MEMBER_NO = #{f.memberNo}</if>
+            <if test="f.recipientPhoneHashes != null"> AND d.RECIPIENT_MOBILE_PHONE_NUMBER_HASH IN
+                <foreach collection="f.recipientPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
+            <if test="f.ordererPhoneHashes != null"> AND md.MOBILE_PHONE_NUMBER_HASH IN
+                <foreach collection="f.ordererPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
+        </where>
+    </sql>
+
+    <sql id="orderFrom">
+        FROM ORD_ORDER o
+        JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+        LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID
+        LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = o.MEMBER_ID
+    </sql>
+
+    <select id="countOrders" resultType="long">
+        SELECT COUNT(*) <include refid="orderFrom"/> <include refid="orderWhere"/>
+    </select>
+
+    <select id="findOrders" resultType="java.util.LinkedHashMap">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.ORDERED_AT, o.ORDER_STATUS_CD, o.SALES_CHANNEL_CD, o.GUEST_ORDER_YN, o.GIFT_ORDER_YN, o.HOLD_YN,
+               o.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, d.RECIPIENT_NM, o.PAYMENT_AMT, o.REPRESENTATIVE_PRODUCT_NM, o.ORDER_ITEM_CNT, o.PAYMENT_COMPLETED_AT
+        <include refid="orderFrom"/> <include refid="orderWhere"/>
+         ORDER BY o.ORDERED_AT DESC, o.ORDER_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findOrder" resultType="java.util.LinkedHashMap">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.ORDER_STATUS_CD, o.ORDERED_AT, o.PAYMENT_DUE_AT, o.PAYMENT_COMPLETED_AT, o.PAYMENT_EXPIRED_AT,
+               o.HOLD_YN, o.HOLD_REASON_CD, o.HOLD_AT, o.HOLD_RELEASED_AT, o.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, o.GUEST_ORDER_YN, o.GIFT_ORDER_YN,
+               o.MINOR_ORDER_YN, o.SALES_CHANNEL_CD, o.ORDER_ENTRY_PATH_CD, o.OS_CD, o.PAYMENT_AMT, o.PRODUCT_TOTAL_AMT, o.COUPON_DISCOUNT_AMT,
+               o.PROMOTION_DISCOUNT_AMT, o.GRADE_DISCOUNT_AMT, o.EMPLOYEE_DISCOUNT_AMT, o.POINT_USED_AMT, o.DEPOSIT_USED_AMT, o.BASE_DELIVERY_FEE_AMT,
+               o.REMOTE_AREA_DELIVERY_FEE_AMT, o.DELIVERY_FEE_DISCOUNT_AMT, o.DELIVERY_FEE_DISCOUNT_REASON_CD, o.RETURN_DELIVERY_FEE_AMT,
+               o.PG_TAXABLE_AMT, o.PG_VAT_AMT, o.PG_TAX_EXEMPT_AMT, o.REPRESENTATIVE_PRODUCT_NM, o.ORDER_ITEM_CNT,
+               d.RECIPIENT_NM, d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.DELIVERY_PLACE_CD, d.ENTRANCE_ACCESS_METHOD_CD, d.REMOTE_AREA_CD,
+               d.ORDER_CONTENT_CONFIRMED_AT, d.APPLIED_TERMS_VER, d.ORDER_RECEIPT_NOTIFIED_AT, d.CONTRACT_DOCUMENT_ISSUED_AT,
+               d.CONTRACT_DOCUMENT_CHANNEL_CD, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC,
+               md.ORDER_GRADE_CD, md.ORDER_MEMBER_TYPE_CD, md.ORDER_GRADE_DISCOUNT_RT, md.GRADE_DISCOUNT_RESULT_CD, md.GRADE_POINT_RESULT_CD
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+          LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID
+         WHERE o.ORDER_NO = #{orderNo}
+    </select>
+
+    <select id="findOrderItems" resultType="java.util.LinkedHashMap">
+        SELECT i.ORDER_ITEM_ID, i.ORDER_ITEM_SN, i.ORDER_ITEM_NO, i.SKU_ID, i.SKU_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
+               i.ORDER_QTY, i.LIST_PRICE_AMT, i.SALE_PRICE_AMT, i.SKU_EXTRA_PRICE_AMT, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, i.ITEM_PAYMENT_AMT,
+               i.TAXATION_TYPE_CD, i.WITHDRAWAL_RESTRICTION_CD, d.ORDER_ITEM_STATUS_CD, d.CANCELED_QTY, d.RETURNED_QTY, d.ITEM_DISCOUNT_AMT,
+               d.ITEM_GRADE_DISCOUNT_AMT, d.EXPECTED_POINT_AMT, d.DELIVERY_SERVICE_TYPE_CD, d.SUPPLY_ACTION_DUE_DT, d.SUPPLY_DIFFICULTY_REASON_CD,
+               d.SUPPLY_DIFFICULTY_NOTIFIED_AT, d.SHIPMENT_REQUESTED_AT, d.SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT,
+               d.PURCHASE_CONFIRMATION_METHOD_CD, d.ROW_VERSION_NO
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId}
+         ORDER BY i.ORDER_ITEM_SN
+    </select>
+
+    <select id="findOrderPayments" resultType="java.util.LinkedHashMap">
+        SELECT PAYMENT_ID, PAYMENT_NO, PAYMENT_SN, PAYMENT_PURPOSE_CD, PAYMENT_STATUS_CD, PAYMENT_CANCEL_STATUS_CD, PAYMENT_DISPLAY_STATUS_CD,
+               PAYMENT_FAILURE_REASON_CD, RESULT_CONFIRM_ROUTE_CD, ABNORMAL_APPROVAL_YN, PAYMENT_METHOD_CD, REQUEST_AMT, APPROVED_AMT, CANCELED_AMT,
+               CANCEL_PENDING_AMT, CANCELABLE_AMT, PG_CD, PG_TRANSACTION_NO, APPROVAL_REQUESTED_AT, APPROVED_AT, FAILED_AT, EXPIRED_AT, UNKNOWN_OCCURRED_AT
+          FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} ORDER BY PAYMENT_SN
+    </select>
+
+    <select id="findOrderRefunds" resultType="java.util.LinkedHashMap">
+        SELECT REFUND_REQUEST_ID, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SHIPMENT_REQUEST_ITEM_ID, REFUND_TOTAL_AMT, PG_REFUND_AMT,
+               POINT_RESTORE_AMT, DEPOSIT_RESTORE_AMT, REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT, REQUESTED_AT, COMPLETED_AT,
+               REFUND_HOLD_REASON_CD, REFUND_BASE_DT, REFUND_DUE_DT
+          FROM PAY_REFUND_REQUEST WHERE ORDER_ID = #{orderId} ORDER BY REFUND_REQUEST_ID
+    </select>
+
+    <select id="findOrderShipmentRequests" resultType="java.util.LinkedHashMap">
+        SELECT r.SHIPMENT_REQUEST_ID, r.REQUEST_REASON_CD, r.SHIPMENT_REQUEST_STATUS_CD, r.REQUESTED_AT, r.STATUS_CHANGED_AT, r.WAREHOUSE_ID,
+               w.WAREHOUSE_CD, r.LEGAL_SHIP_DEADLINE_DT, r.SHIP_DUE_DT, r.SHIPMENT_HOLD_REASON_CD, r.ACTIVE_HOLD_CNT, r.CANCELED_AT,
+               r.REQUEST_COMPLETED_AT
+          FROM DLV_SHIPMENT_REQUEST r JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
+         WHERE r.ORDER_ID = #{orderId} ORDER BY r.SHIPMENT_REQUEST_ID
+    </select>
+
+    <sql id="shipmentCols">
+        s.SHIPMENT_ID, s.SHIPMENT_NO, s.SHIPMENT_STATUS_CD, s.STATUS_CHANGED_AT, s.SHIPPED_AT, s.DELIVERED_AT, s.CLOSED_AT, s.VALID_WAYBILL_CNT,
+        s.DELIVERED_WAYBILL_CNT, s.RETURNED_WAYBILL_CNT, s.LOST_WAYBILL_CNT, s.CANCELED_AT, s.SHIPMENT_CANCEL_REASON_CD, s.DISPATCH_VOIDED_AT,
+        s.RECIPIENT_NM, s.POSTAL_CODE_VAL, s.ROAD_ADDR, s.DELIVERY_ADDRESS_VER, s.REMOTE_AREA_CD, s.WAREHOUSE_ID, s.SHIPMENT_MANUAL_CHECK_REASON_CD
+    </sql>
+
+    <sql id="waybillCols">
+        w.WAYBILL_ID, w.SHIPMENT_ID, w.TRACKING_NO, w.WAYBILL_STATUS_CD, w.INVOICE_ISSUED_AT, w.DELIVERED_AT, w.MANUAL_DELIVERY_INPUT_AT,
+        w.PACK_VERIFIED_AT, w.BOX_SIZE_CD, w.WAYBILL_MANUAL_CHECK_REASON_CD
+    </sql>
+
+    <select id="findOrderShipments" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="shipmentCols"/>
+          FROM DLV_SHIPMENT s
+         WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_WAYBILL wb
+                                   JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = wb.WAYBILL_ID
+                                   JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                                   JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+                                  WHERE r.ORDER_ID = #{orderId})
+         ORDER BY s.SHIPMENT_ID
+    </select>
+
+    <select id="findOrderWaybills" resultType="java.util.LinkedHashMap">
+        SELECT DISTINCT <include refid="waybillCols"/>
+          FROM DLV_WAYBILL w
+          JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+         WHERE r.ORDER_ID = #{orderId}
+         ORDER BY w.WAYBILL_ID
+    </select>
+
+    <select id="findOrderItemHists" resultType="java.util.LinkedHashMap">
+        SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.ORDER_ITEM_ID, h.PREVIOUS_STATUS_CD, h.NEW_STATUS_CD, h.STATUS_CHANGED_AT, h.STATUS_CHANGE_REASON_CD,
+               h.STATUS_CORRECTION_TYPE_CD, h.STATUS_CHANGE_REASON_CN, h.CHANGE_CANCELED_QTY, h.CHANGE_SHIPPED_QTY, h.SHIPMENT_ID,
+               h.DELIVERY_JUDGMENT_TRIGGER_CD, h.CREATED_BY_TYPE_CD, h.CREATED_BY, h.CREATED_AT
+          FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId}
+         ORDER BY h.CREATED_AT, h.ORDER_ITEM_STATUS_HIST_ID
+    </select>
+
+    <!-- 가림 해제용 원문 (복호화는 서비스, IM-316 A) -->
+    <select id="findOrderPii" resultType="java.util.LinkedHashMap">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.LOT_NUMBER_ADDR,
+               d.DETAIL_ADDRESS_ENC, d.ENTRANCE_ACCESS_ENC, d.DELIVERY_REQUEST_ENC, m.MEMBER_NM, md.MOBILE_PHONE_NUMBER_ENC, md.EMAIL_ENC
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID
+          LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = o.MEMBER_ID
+         WHERE o.ORDER_ID = #{orderId}
+    </select>
+
+    <!-- ================================================================ 회원 -->
+    <sql id="memberWhere">
+        <where>
+            <if test="f.from != null"> AND m.JOINED_AT &gt;= #{f.from}</if>
+            <if test="f.to != null"> AND m.JOINED_AT &lt; #{f.to}</if>
+            <if test="f.status != null"> AND m.MEMBER_STATUS_CD = #{f.status}</if>
+            <if test="f.memberNo != null"> AND m.MEMBER_NO = #{f.memberNo}</if>
+            <if test="f.emailHashes != null"> AND md.EMAIL_HASH IN
+                <foreach collection="f.emailHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
+            <if test="f.phoneHashes != null"> AND md.MOBILE_PHONE_NUMBER_HASH IN
+                <foreach collection="f.phoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
+        </where>
+    </sql>
+
+    <select id="countMembers" resultType="long">
+        SELECT COUNT(*) FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = m.MEMBER_ID <include refid="memberWhere"/>
+    </select>
+
+    <select id="findMembers" resultType="java.util.LinkedHashMap">
+        SELECT m.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, m.MEMBER_STATUS_CD, m.JOINED_AT, m.TEST_ACCOUNT_YN, m.MEMBER_TYPE_CD, g.GRADE_CD,
+               md.LAST_LOGIN_AT
+          FROM MBR_MEMBER m
+          LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = m.MEMBER_ID
+          LEFT JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+        <include refid="memberWhere"/>
+         ORDER BY m.JOINED_AT DESC, m.MEMBER_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findMember" resultType="java.util.LinkedHashMap">
+        SELECT m.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, m.BIRTH_DT, m.MEMBER_STATUS_CD, m.MEMBER_STATUS_CHANGED_AT, m.JOINED_AT, m.TEST_ACCOUNT_YN,
+               m.LAST_ACTIVITY_AT, m.WITHDRAWAL_REQUESTED_AT, m.WITHDRAWAL_SCHEDULED_AT, m.WITHDRAWN_AT, m.WITHDRAWAL_TYPE_CD, m.WITHDRAWAL_REASON_CD,
+               m.DORMANT_AT, m.DORMANT_RELEASED_AT, m.GRADE_ID, g.GRADE_CD, g.GRADE_NM, m.GRADE_APPLIED_AT, m.MANUAL_GRADE_YN, m.MANUAL_GRADE_END_DT,
+               m.MEMBER_TYPE_CD, md.MOBILE_CARRIER_CD, md.GENDER_CD, md.FOREIGNER_YN, md.NICKNAME_NM, md.LAST_LOGIN_AT, md.LAST_LOGIN_CHANNEL_CD,
+               md.EMAIL_VERIFIED_YN, md.LAST_IDENTITY_VERIFIED_AT, md.EMAIL_ENC, md.MOBILE_PHONE_NUMBER_ENC
+          FROM MBR_MEMBER m
+          LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = m.MEMBER_ID
+          LEFT JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+         WHERE m.MEMBER_NO = #{memberNo}
+    </select>
+
+    <select id="findMemberConsents" resultType="java.util.LinkedHashMap">
+        SELECT CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CHANNEL_CD
+          FROM MBR_CONSENT WHERE MEMBER_ID = #{memberId} AND CURRENT_YN = 'Y' ORDER BY CONSENT_ITEM_CD
+    </select>
+
+    <select id="countActiveDevices" resultType="long">
+        SELECT COUNT(DISTINCT PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION   <!-- 살아 있는 리프레시 토큰이 있는 기기 수 -->
+         WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REVOKED_AT IS NULL AND ROTATED_AT IS NULL
+           AND TOKEN_EXPIRES_AT &gt; #{now}
+    </select>
+
+    <select id="findMemberRecentOrders" resultType="java.util.LinkedHashMap">
+        SELECT ORDER_NO, ORDERED_AT, ORDER_STATUS_CD, PAYMENT_AMT, REPRESENTATIVE_PRODUCT_NM, ORDER_ITEM_CNT
+          FROM ORD_ORDER WHERE MEMBER_ID = #{memberId} ORDER BY ORDERED_AT DESC, ORDER_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="findMemberPii" resultType="java.util.LinkedHashMap">
+        SELECT m.MEMBER_ID, m.MEMBER_NM, m.BIRTH_DT, md.EMAIL_ENC, md.MOBILE_PHONE_NUMBER_ENC
+          FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = m.MEMBER_ID
+         WHERE m.MEMBER_ID = #{memberId}
+    </select>
+
+    <!-- ================================================================ 출고 (출고 요청 단위) -->
+    <sql id="shipmentWhere">
+        <where>
+            <if test="f.from != null"> AND r.REQUESTED_AT &gt;= #{f.from}</if>
+            <if test="f.to != null"> AND r.REQUESTED_AT &lt; #{f.to}</if>
+            <if test="f.status != null"> AND r.SHIPMENT_REQUEST_STATUS_CD = #{f.status}</if>
+            <if test="f.warehouseId != null"> AND r.WAREHOUSE_ID = #{f.warehouseId}</if>
+            <if test="f.warehouseIds != null"> AND r.WAREHOUSE_ID IN
+                <foreach collection="f.warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach></if>
+            <if test="f.orderNo != null"> AND o.ORDER_NO = #{f.orderNo}</if>
+            <if test="f.shipmentNo != null or f.trackingNo != null">
+               AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri
+                             JOIN DLV_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                             JOIN DLV_WAYBILL wb ON wb.WAYBILL_ID = wi.WAYBILL_ID
+                             JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = wb.SHIPMENT_ID
+                            WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+                              <if test="f.shipmentNo != null"> AND s.SHIPMENT_NO = #{f.shipmentNo}</if>
+                              <if test="f.trackingNo != null"> AND wb.TRACKING_NO = #{f.trackingNo}</if>)
+            </if>
+        </where>
+    </sql>
+
+    <select id="countShipments" resultType="long">
+        SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID <include refid="shipmentWhere"/>
+    </select>
+
+    <select id="findShipments" resultType="java.util.LinkedHashMap">
+        SELECT r.SHIPMENT_REQUEST_ID, r.REQUEST_REASON_CD, r.SHIPMENT_REQUEST_STATUS_CD, r.REQUESTED_AT, r.WAREHOUSE_ID, w.WAREHOUSE_CD,
+               r.ORDER_ID, o.ORDER_NO, r.MEMBER_ID, r.LEGAL_SHIP_DEADLINE_DT, r.SHIP_DUE_DT, r.SHIPMENT_HOLD_REASON_CD, r.ACTIVE_HOLD_CNT,
+               d.RECIPIENT_NM
+          FROM DLV_SHIPMENT_REQUEST r
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+          LEFT JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = r.ORDER_ID
+        <include refid="shipmentWhere"/>
+         ORDER BY r.REQUESTED_AT DESC, r.SHIPMENT_REQUEST_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findShipmentRequest" resultType="java.util.LinkedHashMap">
+        SELECT r.SHIPMENT_REQUEST_ID, r.REQUEST_REASON_CD, r.SHIPMENT_REQUEST_KEY_VAL, r.ORDER_ID, o.ORDER_NO, r.SOURCE_WAYBILL_ID, r.NON_ORDER_TYPE_CD,
+               r.NON_ORDER_REASON_DESC, r.MEMBER_ID, r.SHIPMENT_REQUEST_STATUS_CD, r.REQUESTED_AT, r.STATUS_CHANGED_AT, r.WAREHOUSE_RELEASED_AT,
+               r.REQUEST_COMPLETED_AT, r.DEADLINE_BASE_DT, r.LEGAL_SHIP_DEADLINE_DT, r.AGREED_SUPPLY_DT, r.INTERNAL_SHIP_TARGET_DT, r.SHIP_DUE_DT,
+               r.DELIVERY_SERVICE_TYPE_CD, r.WAREHOUSE_ID, w.WAREHOUSE_CD, r.SHIPMENT_HOLD_REASON_CD, r.HELD_AT, r.HOLD_RELEASED_AT, r.ACTIVE_HOLD_CNT,
+               r.CANCELED_AT, r.SHIPMENT_REQUEST_CANCEL_REASON_CD, r.REQUEST_MANUAL_CHECK_REASON_CD, r.ROW_VER, d.RECIPIENT_NM
+          FROM DLV_SHIPMENT_REQUEST r
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+          LEFT JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = r.ORDER_ID
+         WHERE r.SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+    </select>
+
+    <select id="findShipmentRequestItems" resultType="java.util.LinkedHashMap">
+        SELECT SHIPMENT_REQUEST_ITEM_ID, REQUEST_REASON_CD, ORDER_ITEM_ID, TARGET_TYPE_CD, ORIGINAL_WAYBILL_ID, RESHIP_BASIS_CD, SKU_ID,
+               FREEBIE_ITEM_ID, BUNDLE_DELIVERY_YN, REQUEST_QTY, PACKED_TOTAL_QTY, SHIPPED_QTY, OUT_OF_STOCK_QTY, CANCELED_QTY, REMAINING_SHIP_QTY,
+               OUT_OF_STOCK_EVENT_CNT, LAST_OUT_OF_STOCK_AT, LAST_OUT_OF_STOCK_REASON_CD, ROW_VER
+          FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId} ORDER BY SHIPMENT_REQUEST_ITEM_ID
+    </select>
+
+    <sql id="requestWaybillIds">
+        SELECT wi.WAYBILL_ID FROM DLV_WAYBILL_ITEM wi
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+         WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+    </sql>
+
+    <select id="findRequestShipments" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="shipmentCols"/>
+          FROM DLV_SHIPMENT s
+         WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_WAYBILL wb WHERE wb.WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
+         ORDER BY s.SHIPMENT_ID
+    </select>
+
+    <select id="findRequestWaybills" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="waybillCols"/>
+          FROM DLV_WAYBILL w WHERE w.WAYBILL_ID IN (<include refid="requestWaybillIds"/>) ORDER BY w.WAYBILL_ID
+    </select>
+
+    <select id="findRequestWaybillItems" resultType="java.util.LinkedHashMap">
+        SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, wi.PACKED_QTY, wi.NET_SHIPPED_QTY, wi.NET_DELIVERED_QTY, wi.CONFIRMED_SHORTAGE_QTY,
+               wi.SHORTAGE_CONFIRMED_AT, wi.SHORTAGE_CAUSE_CD, wi.SHORTAGE_RESHIPPED_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER
+          FROM DLV_WAYBILL_ITEM wi
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+         WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+         ORDER BY wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID
+    </select>
+
+    <select id="findRequestStatusHists" resultType="java.util.LinkedHashMap">
+        SELECT STATUS_HIST_ID, SHIPMENT_REQUEST_ID, SHIPMENT_ID, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
+               CHANGED_AT, CHANGE_REASON_DESC, SHIPMENT_HOLD_REASON_CD, SOURCE_WAYBILL_ID, SOURCE_SHIPMENT_REQUEST_ITEM_ID, CREATED_BY_TYPE_CD, CREATED_BY
+          FROM DLV_STATUS_HIST
+         WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId}
+            OR SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_WAYBILL wb WHERE wb.WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
+         ORDER BY CHANGED_AT, STATUS_HIST_ID
+    </select>
+
+    <!-- 출고 가림 해제: 출고가 있으면 출고 행(송장 배송지), 출고 전이면 주문 배송지 (IM-319 A 반영 해석) -->
+    <select id="findRequestShipmentPii" resultType="java.util.LinkedHashMap">
+        SELECT s.SHIPMENT_ID, s.SHIPMENT_NO, s.RECIPIENT_NM, s.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, s.POSTAL_CODE_VAL, s.ROAD_ADDR, s.LOT_NUMBER_ADDR,
+               s.DETAIL_ADDRESS_ENC, s.DELIVERY_REQUEST_ENC
+          FROM DLV_SHIPMENT s
+         WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_WAYBILL wb WHERE wb.WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
+         ORDER BY s.SHIPMENT_ID
+    </select>
+</mapper>

@@ -41,4 +41,16 @@ public class AccessLogWriter {
         r.failureReasonCd = failureReasonCd;
         mapper.insertAccessLog(r);
     }
+
+    /**
+     * 주문·회원·출고 조회와 가림 해제 1번 = 1행 (IM-320 A). 응답을 만든 뒤 따로 커밋하고, 기록을 못 남기면 조회를 실패(500)로 돌려
+     * 기록 없는 열람을 막는다. 권한·담당 범위 거부도 실패 행(NO_PERMISSION)으로 남긴다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void writeQuery(AccessLogRow r) {
+        r.userAgentVal = r.userAgentVal == null ? null : r.userAgentVal.length() > 500 ? r.userAgentVal.substring(0, 500) : r.userAgentVal;
+        if (r.queryConditionCn != null && r.queryConditionCn.length() > 2000) r.queryConditionCn = r.queryConditionCn.substring(0, 2000);
+        r.resultCd = r.failureReasonCd == null ? "SUCCESS" : "FAILURE";
+        mapper.insertQueryAccessLog(r);
+    }
 }

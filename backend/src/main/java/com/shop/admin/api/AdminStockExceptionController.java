@@ -21,9 +21,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 재고 예외·대사 실행 관리자 API (구현 IM-300 A). 조회는 재고 현황 권한 (STOCK, READ), 종결은 재고 조정 권한 (STOCK_ADJUST, WRITE).
+ * 재고 예외·대사 실행 관리자 API (구현 IM-300 A). 조회는 재고 현황 권한 (INV_STOCK, READ), 종결은 재고 조정 권한 (INV_STOCK, WRITE).
  * 창고 범위는 대상 현재고의 창고, 입고 예정 대상은 도착 창고 (403 ADMIN_SCOPE_DENIED). 창고를 알 수 없는 대상은 전체 담당만.
- * 현장 발견 등록·실사 조정·관리자 정정은 (STOCK_ADJUST, WRITE), 본문에 요청 관리자를 지정한 승인 호출은 (STOCK_ADJUST, APPROVE)도 확인 (구현 IM-311 A).
+ * 현장 발견 등록·실사 조정·관리자 정정은 (INV_STOCK, WRITE), 본문에 요청 관리자를 지정한 승인 호출은 (INV_STOCK, APPROVE)도 확인 (구현 IM-311 A).
  */
 @RestController
 public class AdminStockExceptionController {
@@ -48,7 +48,7 @@ public class AdminStockExceptionController {
     public record CorrectionBody(long stockCommitmentId, String noteCn, Long requestedAdminId) {}
 
     @PostMapping("/api/admin/stock-exceptions")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public ResponseEntity<StockExceptionView> register(@AuthenticationPrincipal AdminPrincipal p, @RequestBody RegisterRequest b) {
         authz.requireWarehouses(p.adminUserId(), List.of(b.warehouseId()));
         StocktakeService.RegisterResult r = stocktake.registerFieldDiscovery(b.stockId(), b.warehouseId(), b.handlingCn());
@@ -56,7 +56,7 @@ public class AdminStockExceptionController {
     }
 
     @PostMapping("/api/admin/stock-exceptions/{id}/stocktake-adjustment")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StocktakeService.AdjustResult adjust(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody AdjustBody b) {
         scope(p, exceptions.detail(id));
         approver(p, b.requestedAdminId());
@@ -65,7 +65,7 @@ public class AdminStockExceptionController {
     }
 
     @PostMapping("/api/admin/stock-exceptions/{id}/commitment-correction")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StocktakeService.CorrectionResult correct(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody CorrectionBody b) {
         scope(p, exceptions.detail(id));
         approver(p, b.requestedAdminId());
@@ -73,11 +73,11 @@ public class AdminStockExceptionController {
     }
 
     private void approver(AdminPrincipal p, Long requestedAdminId) {
-        if (requestedAdminId != null) authz.requirePermission(p.adminUserId(), "STOCK_ADJUST", "APPROVE");
+        if (requestedAdminId != null) authz.requirePermission(p.adminUserId(), "INV_STOCK", "APPROVE");
     }
 
     @GetMapping("/api/admin/stock-exceptions")
-    @AdminPermission(menu = "STOCK", action = "READ")
+    @AdminPermission(menu = "INV_STOCK", action = "READ")
     public List<StockExceptionView> list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String type,
                                          @RequestParam(required = false) String status, @RequestParam(required = false) Long warehouseId,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
@@ -88,11 +88,12 @@ public class AdminStockExceptionController {
             authz.requireWarehouses(p.adminUserId(), List.of(warehouseId));
             ids = List.of(warehouseId);
         } else ids = scopes.contains(-1L) ? null : scopes;
+        if (ids != null && ids.isEmpty()) return List.of();   // 담당 창고가 없으면 빈 목록 (구현 IM-313 A 때 찾은 빈 IN 오류)
         return exceptions.list(type, status, ids, from, to);
     }
 
     @GetMapping("/api/admin/stock-exceptions/{id}")
-    @AdminPermission(menu = "STOCK", action = "READ")
+    @AdminPermission(menu = "INV_STOCK", action = "READ")
     public StockExceptionView detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
         StockExceptionView v = exceptions.detail(id);
         scope(p, v);
@@ -100,21 +101,21 @@ public class AdminStockExceptionController {
     }
 
     @PostMapping("/api/admin/stock-exceptions/{id}/no-adjustment")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockExceptionView noAdjustment(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody CloseRequest b) {
         scope(p, exceptions.detail(id));
         return exceptions.close(id, Close.NO_ADJUSTMENT, b.handlingCn(), b.rowVer());
     }
 
     @PostMapping("/api/admin/stock-exceptions/{id}/resolve")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockExceptionView resolve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody CloseRequest b) {
         scope(p, exceptions.detail(id));
         return exceptions.close(id, Close.RESOLVED, b.handlingCn(), b.rowVer());
     }
 
     @GetMapping("/api/admin/stock-reconciliation-runs")
-    @AdminPermission(menu = "STOCK", action = "READ")
+    @AdminPermission(menu = "INV_STOCK", action = "READ")
     public List<ReconRunRow> runs(@RequestParam(required = false) String type,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {

@@ -59,6 +59,15 @@ shop:
     long-inactive-lock-period: 90d    # LONG_INACTIVE_LOCK_PERIOD (AD-6 A, 값 [미정]이라 제안값 [확인 필요])
     retired-contact-retention: 0d     # RETIRED_PII_RETENTION_PERIOD 0일 (AD-27 A)
     temporary-password-length: 12     # 임시 비밀번호 길이 (IM-205 A)
+    # 관리자 주문·회원·출고 조회 (구현 IM-317 A·IM-318 A). 기간 상한은 대량 조회 통제용 제안값 [확인 필요]
+    query:
+      order-default-days: 7           # 주문 목록 기본 기간 (최근 7일)
+      order-max-days: 92              # 주문 일시 기간 상한
+      shipment-max-days: 92           # 출고 요청 일시 기간 상한 (기본은 주문과 같은 7일)
+      member-default-days: 30         # 회원 가입 기간 기본 [확인 필요]
+      member-max-days: 366            # 회원 가입 기간 상한
+      page-default-size: 50
+      page-max-size: 100
   # 알림 (구현 IM-225 A~IM-233 A). 공통코드 NOTIFICATION_POLICY 값이 [미정]이라 제안값 [확인 필요]
   notification:
     vendor:

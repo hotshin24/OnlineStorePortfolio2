@@ -100,12 +100,12 @@ CREATE TABLE SYS_ADMIN_ROLE (
   CONSTRAINT CK_SYS_ADMIN_ROLE_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SYS_ADMIN_ROLE_DELETED_BY_TYPE_CD CHECK (DELETED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   UNIQUE KEY UK_SYS_ADMIN_ROLE_ROLE_CD (ROLE_CD)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 역할 | Administrator Role | 역할마다 1행 (RBAC, 선행 16-2 B). 역할 계층은 없고, 관리자에게 여러 역할을 겹쳐 준다. 실제 권한 = 가진 역할 권한의 합집합 (AD-10 A). 역할과 역할-권한 매핑은 관리자 화면에서 계정·권한 관리 권한이 있는 관리자가 고친다(본인 역할 변경 금지, AD-12 A). 1차 시드 역할 7개: 최고 관리자, 계정·권한 관리, MD(상품 등록·검수), 가격 결재, 물류(재고·배송), 결제 운영, 고객 응대 (AD-12 A).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 역할 | Administrator Role | 역할마다 1행 (RBAC, 선행 16-2 B). 역할 계층은 없고, 관리자에게 여러 역할을 겹쳐 준다. 실제 권한 = 가진 역할 권한의 합집합 (AD-10 A). 역할과 역할-권한 매핑은 관리자 화면에서 계정·권한 관리 권한이 있는 관리자가 고친다(본인 역할 변경 금지, AD-12 A). 1차 시드 역할 8개: 최고 관리자, 계정·권한 관리, MD(상품 등록), 가격 결재, 물류(재고·배송), 결제 운영, 고객 응대, 개인정보 보호 담당 (AD-12 A, AD-41 A). 역할별 권한은 정책명세 부록 (AD-40 B).';
 
 CREATE TABLE SYS_ADMIN_PERMISSION (
   PERMISSION_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 권한 고유 식별 번호 | Administrator Permission Unique Identifier',
-  MENU_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 메뉴 코드 | Administrator Menu Code | 화면 하나의 코드. 영문 대문자·숫자·밑줄 (CK REGEXP_LIKE(MENU_CD, ''^[A-Z][A-Z0-9_]{1,49}$'', ''c'')). 앞부분을 도메인 접두어로 쓴다 (AD-8 A). 예: PRD_STYLE_APPROVAL, ORDER_LIST.',
-  PERMISSION_ACTION_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '권한 동작 코드 | Permission Action Code | 조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). ATTR1이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항).',
+  MENU_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 메뉴 코드 | Administrator Menu Code | 업무 대상 하나의 코드(목록·상세·처리 화면을 합치고 할 수 있는 일은 동작으로 나눔, AD-37 A). 영문 대문자·숫자·밑줄 (CK REGEXP_LIKE(MENU_CD, ''^[A-Z][A-Z0-9_]{1,49}$'', ''c'')). 도메인 접두어로 시작한다 (AD-8 A, AD-36 A). 예: PRD_STYLE, ORD_ORDER, INV_STOCK.',
+  PERMISSION_ACTION_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '권한 동작 코드 | Permission Action Code | 조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). ATTR1이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항). 모든 메뉴에 READ 행을 두고, 조회 API는 언제나 READ를 요구한다 (AD-39 A).',
   MENU_NM VARCHAR(34) NOT NULL COMMENT '관리자 메뉴 이름 | Administrator Menu Name | 화면 이름. 예: 주문 목록.',
   PERMISSION_DESC VARCHAR(334) NULL COMMENT '관리자 권한 설명 | Administrator Permission Description | 이 권한으로 할 수 있는 일. 예: 주문 목록을 엑셀로 내려받는다 (수령인 연락처 포함).',
   MENU_SORT_SN INT NOT NULL COMMENT '관리자 메뉴 표시 순서 | Administrator Menu Sort Sequence | 관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).',
@@ -125,7 +125,7 @@ CREATE TABLE SYS_ADMIN_PERMISSION (
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   UNIQUE KEY UK_SYS_ADMIN_PERMISSION_MENU_CD_PERMISSION_ACTION_CD (MENU_CD, PERMISSION_ACTION_CD)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 권한 (메뉴 × 동작) | Administrator Permission | (메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). 개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). 메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (ORDER_LIST, READ), (ORDER_LIST, DOWNLOAD), (STOCK_ADJUST, WRITE).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 권한 (메뉴 × 동작) | Administrator Permission | (메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). 개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). 메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (ORD_ORDER, READ), (ORD_ORDER, DOWNLOAD), (INV_STOCK, WRITE). 1차 메뉴는 22개다 (AD-38 A, 정책명세 부록).';
 
 CREATE TABLE SYS_ADMIN_ROLE_PERMISSION (
   ROLE_ID BIGINT NOT NULL COMMENT '관리자 역할 식별 번호 | Administrator Role Identifier',
@@ -140,7 +140,7 @@ CREATE TABLE SYS_ADMIN_ROLE_PERMISSION (
   CONSTRAINT CK_SYS_ADMIN_ROLE_PERMISSION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SYS_ADMIN_ROLE_PERMISSION_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   KEY IX_SYS_ADMIN_ROLE_PERMISSION_PERMISSION_ID (PERMISSION_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 역할별 권한 | Administrator Role Permission | (역할, 권한)마다 1행. 단순 연결이라 복합 PK (선행 1). 관리자 화면에서 추가·삭제하고, 추가·삭제마다 권한 변경 이력에 역할-권한 추가·삭제 사건을 같은 트랜잭션에서 남긴다 (AD-12 A, AD-19 A). 역할에 권한을 더하면 그 역할을 가진 모든 관리자의 권한이 바뀐다. 예: 고객 응대 역할 + (ORDER_LIST, READ).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 역할별 권한 | Administrator Role Permission | (역할, 권한)마다 1행. 단순 연결이라 복합 PK (선행 1). 관리자 화면에서 추가·삭제하고, 추가·삭제마다 권한 변경 이력에 역할-권한 추가·삭제 사건을 같은 트랜잭션에서 남긴다 (AD-12 A, AD-19 A). 역할에 권한을 더하면 그 역할을 가진 모든 관리자의 권한이 바뀐다. 예: 고객 응대 역할 + (ORD_ORDER, READ). 다른 동작을 주려면 같은 메뉴의 READ도 있어야 한다 (앱 검사 + 매일 검증, AD-39 A).';
 
 CREATE TABLE SYS_ADMIN_USER_ROLE (
   ADMIN_USER_ROLE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 역할 부여 고유 식별 번호 | Administrator User Role Assignment Unique Identifier',
@@ -177,10 +177,10 @@ CREATE TABLE SYS_ADMIN_USER_ROLE (
 CREATE TABLE SYS_ADMIN_USER_SCOPE (
   ADMIN_USER_SCOPE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 담당 범위 고유 식별 번호 | Administrator User Scope Unique Identifier',
   ADMIN_USER_ID BIGINT NOT NULL COMMENT '관리자 식별 번호 | Administrator User Identifier',
-  SCOPE_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '담당 범위 유형 코드 | Data Scope Type Code | 창고 / 브랜드 (AD-13 A). 화면마다 어떤 유형을 볼지 정한다: 재고·출고 화면은 창고, 상품 화면은 브랜드. 협력사 등은 그 도메인 설계 때 값과 FK 컬럼을 더한다.',
+  SCOPE_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '담당 범위 유형 코드 | Data Scope Type Code | 창고 / 브랜드 (AD-13 A). 메뉴마다 어떤 유형을 볼지 정한다: 재고·출고·창고 기준은 창고, 상품·가격은 브랜드이고 조회에도 적용한다 (AD-44 B, 메뉴별 표는 정책명세 부록). 협력사 등은 그 도메인 설계 때 값과 FK 컬럼을 더한다.',
   ALL_TARGET_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '유형 전체 담당 여부 | All Targets of Scope Type Flag | Y이면 그 유형의 모든 대상(대상 FK 모두 NULL, CHECK). 최고 관리자·정산 담당처럼 전체를 보는 관리자에게 준다 (AD-14 A).',
   WAREHOUSE_ID BIGINT NULL COMMENT '담당 창고 식별 번호 | Scope Warehouse Identifier | 범위 유형이 창고이고 전체가 아닐 때만 값 (CHECK, AD-13 A).',
-  BRAND_ID BIGINT NULL COMMENT '담당 브랜드 식별 번호 | Scope Brand Identifier | 범위 유형이 브랜드이고 전체가 아닐 때만 값 (CHECK, AD-13 A). 라인을 주면 그 라인만, 브랜드를 주면 하위 라인도 포함 (애플리케이션 판단). [확인 필요: 상품 브랜드·라인 2단(PC-222 A)에서 상위 브랜드 범위가 하위 라인을 포함하는지는 상품 화면 설계 때]',
+  BRAND_ID BIGINT NULL COMMENT '담당 브랜드 식별 번호 | Scope Brand Identifier | 범위 유형이 브랜드이고 전체가 아닐 때만 값 (CHECK, AD-13 A). 라인을 주면 그 라인만, 브랜드를 주면 하위 라인도 포함 (애플리케이션 판단). 라인은 상위 브랜드를 가리키는 브랜드 행이다 (상품 PC-222 A, AD-44 B).',
   VALID_FROM_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '담당 범위 유효 시작 일시 | Scope Valid From At | 이 시각부터 효력이 있다. 기본은 부여 시각. 마감 기간에만 주는 임시 권한은 미래 시각도 된다 (AD-11 A).',
   VALID_TO_AT DATETIME(6) NULL COMMENT '담당 범위 유효 종료 일시 | Scope Valid To At | NULL이면 기한 없음. 이 시각이 지나면 행을 고치지 않아도 효력이 없다 (AD-11 A, 5조 2항을 사람 손에 맡기지 않음). 값이 있으면 유효 시작보다 뒤 (CHECK).',
   GRANTED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '담당 범위 부여 관리자 식별 번호 | Scope Granted By Administrator Identifier | 부여한 관리자. 본인에게 부여할 수 없다(애플리케이션 검사, AD-12 A). Flyway 시드 행(최고 관리자 첫 계정)만 NULL.',

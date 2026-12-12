@@ -1,0 +1,94 @@
+package com.shop.admin.query;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 관리자 주문·회원·출고 조회 (구현 IM-319 A). 응답 행은 컬럼 이름 그대로의 맵이고, 암호문·해시·IP 칸은 고르지 않는다.
+ * 가린 값은 서비스가 만든다(IM-316 A). 원문은 가림 해제 조회(find*Pii)로만 읽는다.
+ */
+@Mapper
+public interface AdminQueryMapper {
+
+    // 주문
+    long countOrders(@Param("f") Filter f);
+
+    List<Map<String, Object>> findOrders(@Param("f") Filter f, @Param("offset") int offset, @Param("size") int size);
+
+    Map<String, Object> findOrder(String orderNo);
+
+    List<Map<String, Object>> findOrderItems(long orderId);
+
+    List<Map<String, Object>> findOrderPayments(long orderId);
+
+    List<Map<String, Object>> findOrderRefunds(long orderId);
+
+    List<Map<String, Object>> findOrderShipmentRequests(long orderId);
+
+    List<Map<String, Object>> findOrderShipments(long orderId);
+
+    List<Map<String, Object>> findOrderWaybills(long orderId);
+
+    List<Map<String, Object>> findOrderItemHists(long orderId);
+
+    Map<String, Object> findOrderPii(long orderId);
+
+    // 회원
+    long countMembers(@Param("f") Filter f);
+
+    List<Map<String, Object>> findMembers(@Param("f") Filter f, @Param("offset") int offset, @Param("size") int size);
+
+    Map<String, Object> findMember(String memberNo);
+
+    List<Map<String, Object>> findMemberConsents(long memberId);
+
+    long countActiveDevices(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
+
+    List<Map<String, Object>> findMemberRecentOrders(@Param("memberId") long memberId, @Param("limit") int limit);
+
+    Map<String, Object> findMemberPii(long memberId);
+
+    // 출고 (출고 요청 단위)
+    long countShipments(@Param("f") Filter f);
+
+    List<Map<String, Object>> findShipments(@Param("f") Filter f, @Param("offset") int offset, @Param("size") int size);
+
+    Map<String, Object> findShipmentRequest(long shipmentRequestId);
+
+    List<Map<String, Object>> findShipmentRequestItems(long shipmentRequestId);
+
+    List<Map<String, Object>> findRequestShipments(long shipmentRequestId);
+
+    List<Map<String, Object>> findRequestWaybills(long shipmentRequestId);
+
+    List<Map<String, Object>> findRequestWaybillItems(long shipmentRequestId);
+
+    List<Map<String, Object>> findRequestStatusHists(long shipmentRequestId);
+
+    List<Map<String, Object>> findRequestShipmentPii(long shipmentRequestId);
+
+    /**
+     * 목록 검색 조건 (IM-317 A). 해시 조건은 정규화 뒤 HMAC의 모든 키 버전(키 교체 기간). from·to는 [from, to).
+     * 한 건을 가리키는 조건(번호·해시)이 있으면 서비스가 기간을 비운다.
+     */
+    class Filter {
+        public LocalDateTime from;
+        public LocalDateTime to;
+        public String status;
+        public String orderNo;
+        public String memberNo;
+        public List<byte[]> recipientPhoneHashes;
+        public List<byte[]> ordererPhoneHashes;
+        public List<byte[]> emailHashes;
+        public List<byte[]> phoneHashes;
+        public String shipmentNo;
+        public String trackingNo;
+        public Long warehouseId;
+        /** 담당 창고 범위 (전체 담당이면 null) */
+        public List<Long> warehouseIds;
+    }
+}

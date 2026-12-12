@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 실사 조정·관리자 정정 해제·분실 정리 승인 (구현 IM-302 A~IM-312 A). 이천 현재고 1(코트 블랙 M), 부산 현재고 6(테스트마다 정상 20).
- * 관리자 7 md.kim(재고 권한 없음), 21 wh.ich(이천), 22 wh.bsn(부산). 승인 권한 (STOCK_ADJUST, APPROVE)은 최고 관리자 역할만이라 서비스 테스트에서는 호출자가 승인자로 들어간다
+ * 관리자 7 md.kim(재고 권한 없음), 21 wh.ich(이천), 22 wh.bsn(부산). 승인 권한 (INV_STOCK, APPROVE)은 최고 관리자 역할만이라 서비스 테스트에서는 호출자가 승인자로 들어간다
  * (권한 검사는 컨트롤러, HTTP 테스트에서 확인). 시각 2026-12-06 12:00 고정. 모두 커밋되므로 끝나면 이번 행을 지우고 현재고를 되돌린다.
  */
 @SpringBootTest

@@ -18,22 +18,13 @@ FILE = 'V13__seed.sql'  # 배치를 V3(IM-72 A), 시스템 2개를 V4(IM-116 A·
 SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
         ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)'),
         ('SYS_BATCH_JOB', None, '배치 작업 (BT-12 A, 구현 IM-73 A·IM-74 A·IM-94 A)'),
-        ('SYS_ADMIN_ROLE', None, '관리자 역할 7개 (AD-12 A, 구현 IM-120 A)'),
-        ('SYS_ADMIN_PERMISSION', lambda r: (r['MENU_CD'], r['PERMISSION_ACTION_CD']) in SEED_PERMISSIONS, '관리자 권한: 이번 관리자 API가 쓰는 것만 (구현 IM-119 A·IM-120 A)'),
-        ('SYS_ADMIN_ROLE_PERMISSION', lambda r: r['PERMISSION_ID'] in _seed_perm_ids() and r['ROLE_ID'] in _seed_role_ids(), '역할별 권한: 시드 권한만 (구현 IM-120 A)'),
+        ('SYS_ADMIN_ROLE', None, '관리자 역할 8개 (AD-12 A, AD-41 A, 구현 IM-120 A·IM-313 A)'),
+        ('SYS_ADMIN_PERMISSION', None, '관리자 권한: 1차 메뉴 22개의 권한 54행 + 재고 조정 승인 1행 (AD-38 A·AD-45 A, 구현 IM-313 A·IM-314 A)'),
+        ('SYS_ADMIN_ROLE_PERMISSION', None, '역할별 권한: 1차 전부 (AD-40 B·AD-45 A, 구현 IM-313 A)'),
         ('SYS_NOTIFICATION_TEMPLATE', lambda r: r['NOTIFICATION_TEMPLATE_ID'] in SEED_TEMPLATES, '알림 템플릿: 이번 범위 종류의 사용 중인 행 (구현 IM-228 A)')]
 # 시드 알림 템플릿 (구현 IM-228 A): 청약 수신 확인·계약 서면·공급 곤란 × 알림톡·LMS·이메일, 최종 실패 관리자 알림, 인증번호 문자·이메일(IM-233 A), 배치 감시 알림(IM-252 A). 끝난 버전(2·3)과 그 밖 종류는 테스트 데이터에만
 SEED_TEMPLATES = {1, 4, 5, 6, 7, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26}  # 10: 배치 감시 알림 (구현 IM-252 A), 7·22~26: 배송·결제 고객 안내 (구현 IM-262 A)
-# 시드 권한 (메뉴, 동작): 관리자 작업 API(출고 작업·피킹 결품·배송 완료 입력·되돌림)가 요구하는 것 (구현 IM-119 A). 나머지 권한 행은 테스트 데이터에만([확인 필요: 화면 설계])
-SEED_PERMISSIONS = {('SHIPMENT', 'WRITE'), ('PRD_PRICE_CHANGE', 'APPROVE'), ('PRD_PRICE_CHANGE', 'WRITE'),  # 가격 권한: 구현 IM-149 재확인 A
-                    ('PRD_STYLE', 'READ'), ('PRD_STYLE', 'WRITE'), ('PRD_STYLE', 'APPROVE'),  # 스타일 관리 권한: 구현 IM-180 A
-                    ('ADMIN_USER', 'READ'), ('ADMIN_USER', 'WRITE'),  # 관리자 계정 권한: 구현 IM-203 A
-                    *((m, a) for m in ('SYS_STAT_SALES', 'SYS_STAT_PRODUCT', 'SYS_STAT_MEMBER') for a in ('READ', 'EXPORT')),  # 통계 권한: 구현 IM-220 A
-                    ('SYS_NOTIFICATION', 'READ'), ('SYS_NOTIFICATION', 'WRITE'),  # 알림 발송 권한: 구현 IM-232 A·IM-234 A
-                    ('SYS_BATCH', 'READ'),  # 배치 감시·매일 검증 알림 받는 사람: 구현 IM-254 A
-                    ('STOCK_ADJUST', 'WRITE'),  # 세트 풀기·되묶기: 구현 IM-281 A, 창고 이동 처리: 구현 IM-290 A
-                    ('STOCK', 'READ'),  # 창고 이동 조회: 구현 IM-290 A
-                    ('STOCK_ADJUST', 'APPROVE')}  # 실사 조정·관리자 정정 승인: 구현 IM-304 A
+# 시드 권한은 2026-12-13 구현 IM-313 A로 1차 전부를 넣는다(AD-45 A). 그전 이번 API가 쓰는 것만 고르던 SEED_PERMISSIONS는 없앴다
 _ids = {}
 def _seed_perm_ids():
     return _ids.get('perm', set())

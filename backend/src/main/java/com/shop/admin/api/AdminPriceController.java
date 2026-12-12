@@ -30,6 +30,7 @@ import java.util.Map;
  * 요청·철회는 (PRD_PRICE_CHANGE, WRITE), 결재는 (PRD_PRICE_CHANGE, APPROVE) 권한이 필요하고(IM-149 재확인 A),
  * 종료 변경(IM-158 A~IM-165 A)도 같은 권한이고, 대상 가격 행 스타일의 브랜드로 범위를 본다.
  * 대상 스타일의 브랜드가 담당 범위 안이어야 한다(상위 브랜드 담당이면 그 라인 포함, 전체 담당은 통과, IM-149 A). 목록은 권한만 본다.
+ * 목록·상세 조회는 (PRD_PRICE_CHANGE, READ)이라 가격 결재 역할도 볼 수 있다 (AD-39 A, 구현 IM-313 A).
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -73,7 +74,7 @@ public class AdminPriceController {
     }
 
     @GetMapping("/price-change-requests")
-    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "READ")
     public List<Map<String, Object>> list(@RequestParam(required = false) String status, @RequestParam(required = false) String approvalStatusCd,
                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
@@ -82,7 +83,7 @@ public class AdminPriceController {
     }
 
     @GetMapping("/price-change-requests/{requestNo}")
-    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "READ")
     public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
         return prices.detail(requestNo);

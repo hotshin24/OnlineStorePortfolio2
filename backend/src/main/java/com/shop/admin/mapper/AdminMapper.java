@@ -62,6 +62,9 @@ public interface AdminMapper {
     // 접속 기록
     int insertAccessLog(AccessLogRow row);
 
+    /** 조회·가림 해제 접속 기록 (정보주체·사유·대량 조회 칸까지, IM-320 A) */
+    int insertQueryAccessLog(AccessLogRow row);
+
     // 권한·담당 범위
     List<String> findEffectivePermissions(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
 

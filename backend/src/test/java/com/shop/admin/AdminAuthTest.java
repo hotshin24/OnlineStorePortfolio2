@@ -277,7 +277,7 @@ class AdminAuthTest {
 
         mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.loginId").value("wh.ich")).andExpect(jsonPath("$.stage").value("ACTIVE"))
-                .andExpect(jsonPath("$.permissions[0]").value("SHIPMENT:WRITE")).andExpect(jsonPath("$.warehouseScopes[0]").value(1));
+                .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("DLV_SHIPMENT:WRITE"))).andExpect(jsonPath("$.warehouseScopes[0]").value(1));
 
         mvc.perform(l.with(post("/api/admin/shipment-requests/" + req + "/release"))).andExpect(status().isOk()).andExpect(jsonPath("$.done").value(true));
         MvcResult s = mvc.perform(l.with(post("/api/admin/shipments")).contentType(MediaType.APPLICATION_JSON).content("{\"shipmentRequestIds\": [" + req + "]}"))
@@ -512,7 +512,7 @@ class AdminAuthTest {
             mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", sms.lastCode("01099990001"))))
                     .andExpect(status().isNoContent());
             mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk()).andExpect(jsonPath("$.stage").value("PASSWORD_CHANGE"))
-                    .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("SHIPMENT:WRITE"))).andExpect(jsonPath("$.warehouseScopes[0]").value(-1));
+                    .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("DLV_SHIPMENT:WRITE"))).andExpect(jsonPath("$.warehouseScopes[0]").value(-1));
         } finally {
             String ids = "SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > " + before;
             jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);

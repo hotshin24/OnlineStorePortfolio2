@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 관리자 계정 관리 API 13개 (구현 결정 IM-211 A). 조회는 (ADMIN_USER, READ), 나머지는 (ADMIN_USER, WRITE) (IM-203 A).
+ * 관리자 계정 관리 API 13개 (구현 결정 IM-211 A). 조회는 (SYS_ADMIN_USER, READ), 나머지는 (SYS_ADMIN_USER, WRITE) (IM-203 A).
  * 관리자 정지 해제는 최고 관리자 역할을 서비스가 따로 본다 (IM-204 A). 담당 범위 검사는 하지 않는다 (계정은 창고·브랜드 데이터가 아님).
  */
 @RestController
@@ -47,20 +47,20 @@ public class AdminAccountController {
     public record PeriodBody(LocalDateTime validFromAt, LocalDateTime validToAt, String reasonCd, String reasonCn) {}
 
     @GetMapping
-    @AdminPermission(menu = "ADMIN_USER", action = "READ")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "READ")
     public List<Map<String, Object>> list(@RequestParam(required = false) String status, @RequestParam(required = false) String q,
                                           @RequestParam(required = false) Integer limit) {
         return accounts.list(status, q, limit);
     }
 
     @GetMapping("/{adminUserId}")
-    @AdminPermission(menu = "ADMIN_USER", action = "READ")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "READ")
     public Map<String, Object> detail(@PathVariable long adminUserId) {
         return accounts.detail(adminUserId);
     }
 
     @PostMapping
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @RequestBody CreateBody b) {
         Created c = accounts.create(p.adminUserId(), new CreateInput(b.loginId(), b.employeeNo(), b.adminNm(), b.mobilePhone(), b.email(),
                 b.roles(), b.scopes(), b.reasonCd(), b.reasonCn()));
@@ -68,7 +68,7 @@ public class AdminAccountController {
     }
 
     @PostMapping("/{adminUserId}/roles")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public ResponseEntity<Granted> grantRole(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody RoleBody b) {
         Granted g = accounts.grantRole(p.adminUserId(), adminUserId, new RoleGrant(b.roleId(), b.validFromAt(), b.validToAt()),
                 new Reason(b.reasonCd(), b.reasonCn()));
@@ -76,14 +76,14 @@ public class AdminAccountController {
     }
 
     @PostMapping("/{adminUserId}/roles/{adminUserRoleId}/revoke")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed revokeRole(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @PathVariable long adminUserRoleId,
                               @RequestBody RevokeBody b) {
         return accounts.revokeRole(p.adminUserId(), adminUserId, adminUserRoleId, b.revokeReasonCd(), new Reason(b.reasonCd(), b.reasonCn()));
     }
 
     @PutMapping("/{adminUserId}/roles/{adminUserRoleId}/period")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Granted changeRolePeriod(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @PathVariable long adminUserRoleId,
                                     @RequestBody PeriodBody b) {
         return accounts.changeRolePeriod(p.adminUserId(), adminUserId, adminUserRoleId, b.validFromAt(), b.validToAt(),
@@ -91,7 +91,7 @@ public class AdminAccountController {
     }
 
     @PostMapping("/{adminUserId}/scopes")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public ResponseEntity<Granted> grantScope(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody ScopeBody b) {
         Granted g = accounts.grantScope(p.adminUserId(), adminUserId,
                 new ScopeGrant(b.scopeTypeCd(), b.allTargetYn(), b.warehouseId(), b.brandId(), b.validFromAt(), b.validToAt()),
@@ -100,14 +100,14 @@ public class AdminAccountController {
     }
 
     @PostMapping("/{adminUserId}/scopes/{adminUserScopeId}/revoke")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed revokeScope(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @PathVariable long adminUserScopeId,
                                @RequestBody RevokeBody b) {
         return accounts.revokeScope(p.adminUserId(), adminUserId, adminUserScopeId, b.revokeReasonCd(), new Reason(b.reasonCd(), b.reasonCn()));
     }
 
     @PutMapping("/{adminUserId}/scopes/{adminUserScopeId}/period")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Granted changeScopePeriod(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @PathVariable long adminUserScopeId,
                                      @RequestBody PeriodBody b) {
         return accounts.changeScopePeriod(p.adminUserId(), adminUserId, adminUserScopeId, b.validFromAt(), b.validToAt(),
@@ -115,25 +115,25 @@ public class AdminAccountController {
     }
 
     @PostMapping("/{adminUserId}/suspend")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed suspend(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody ReasonBody b) {
         return accounts.suspend(p.adminUserId(), adminUserId, b.reason());
     }
 
     @PostMapping("/{adminUserId}/unlock")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed unlock(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody ReasonBody b) {
         return accounts.unlock(p.adminUserId(), adminUserId, b.reason());
     }
 
     @PostMapping("/{adminUserId}/password-reset")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed resetPassword(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody ReasonBody b) {
         return accounts.resetPassword(p.adminUserId(), adminUserId, b.reason());
     }
 
     @PostMapping("/{adminUserId}/retire")
-    @AdminPermission(menu = "ADMIN_USER", action = "WRITE")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Retired retire(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody(required = false) ReasonBody b) {
         return accounts.retire(p.adminUserId(), adminUserId, new Reason("RETIRED", b == null ? null : b.reasonCn()));
     }

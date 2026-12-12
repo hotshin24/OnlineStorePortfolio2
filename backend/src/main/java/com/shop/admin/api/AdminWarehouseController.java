@@ -30,7 +30,7 @@ import java.util.List;
 /**
  * 창고 작업 관리자 API (IM-124 A): 지금 서비스만 있던 출고 작업·피킹 결품·배송 완료 입력·되돌림을 연다.
  * 미수령 확정·출고 누락 재발송도 같은 권한·범위로 연다 (IM-137 A, 고객센터 역할 권한은 화면 설계 때).
- * 모두 출고 처리 권한 (SHIPMENT, WRITE)이 필요하고(IM-119 A), 대상의 출고 창고가 담당 범위 안이어야 한다(IM-121 A).
+ * 모두 출고 처리 권한 (DLV_SHIPMENT, WRITE)이 필요하고(IM-119 A), 대상의 출고 창고가 담당 범위 안이어야 한다(IM-121 A).
  * 행위자는 세션의 관리자라 서비스의 관리자 검사(IM-66 A·IM-102 A)도 그대로 통과한다.
  */
 @RestController
@@ -78,14 +78,14 @@ public class AdminWarehouseController {
     public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
 
     @PostMapping("/shipment-requests/{id}/release")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public WorkResult release(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofRequest(id))));
         return work.release(id);
     }
 
     @PostMapping("/shipments")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ResponseEntity<ShipmentResponse> createShipment(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateShipmentRequest body) {
         authz.requireWarehouses(p.adminUserId(), warehouses.ofRequests(body.shipmentRequestIds()));
         ShipmentRow s = work.createShipment(body.shipmentRequestIds());
@@ -93,7 +93,7 @@ public class AdminWarehouseController {
     }
 
     @PostMapping("/shipments/{id}/waybills")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ResponseEntity<IssuedWaybill> issueWaybill(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
                                                       @Valid @RequestBody IssueWaybillRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofShipment(id))));
@@ -102,7 +102,7 @@ public class AdminWarehouseController {
     }
 
     @PostMapping("/waybills/{id}/pack-verification")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ResponseEntity<Void> verifyPack(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
                                            @Valid @RequestBody PackVerificationRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
@@ -111,35 +111,35 @@ public class AdminWarehouseController {
     }
 
     @PostMapping("/shipments/{id}/dispatch")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public WorkResult dispatch(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofShipment(id))));
         return work.dispatch(id);
     }
 
     @PostMapping("/shipment-request-items/{id}/pick-shortage")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ShortageResult pickShortage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody PickShortageRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofRequestItem(id))));
         return work.reportPickShortage(id, body.qty(), body.noticeNo());
     }
 
     @PostMapping("/waybills/{id}/delivery")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public CompletionResult deliver(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody DeliveryRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         return completion.markDelivered(id, body.deliveredAt(), body.basisDesc());
     }
 
     @PostMapping("/waybills/{id}/delivery-revert")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public CompletionResult revert(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody DeliveryRevertRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         return completion.revertDelivered(id, body.reasonDesc());
     }
 
     @PostMapping("/waybills/{id}/shortage-confirmation")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ConfirmResult confirmShortage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
                                          @Valid @RequestBody ShortageConfirmRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
@@ -148,7 +148,7 @@ public class AdminWarehouseController {
     }
 
     @PostMapping("/waybills/{id}/missing-reshipments")
-    @AdminPermission(menu = "SHIPMENT", action = "WRITE")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ResponseEntity<ReshipResult> requestMissingReship(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
                                                              @Valid @RequestBody MissingReshipRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));

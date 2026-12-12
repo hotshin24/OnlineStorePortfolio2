@@ -1968,28 +1968,22 @@ R['SYS_ADMIN_USER'] = [
  _au(22, 'wh.bsn', 'E20220090', '오세린', '010-9000-0022', 'sr.oh@example-mall.com', '2026-10-01 10:00:00', last='2026-12-04 08:15:00'),
 ]
 _AS = dict(CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='FLYWAY', CREATED_AT='2026-10-01 09:00:00')
-R['SYS_ADMIN_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=d, USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00') for i, c, n, d in [
- (1, 'SUPER_ADMIN', '최고 관리자', '모든 메뉴. 계정 정지 해제'), (2, 'ACCOUNT_ADMIN', '계정·권한 관리', '관리자 계정 발급, 역할·범위 부여·회수'),
- (3, 'MD', 'MD', '상품 등록·수정, 가격 변경 요청'), (4, 'PRICE_APPROVER', '가격 결재', '스타일 승인, 할인 한도 초과 가격 변경 결재'),
- (5, 'LOGISTICS', '물류', '재고 조회·조정, 출고 처리'), (6, 'PAYMENT_OPERATOR', '결제 운영', '결제 취소 재전송·예외 처리'),
- (7, 'CUSTOMER_SERVICE', '고객 응대', '주문 조회, 수령인 연락처 마스킹 해제')]]
+# 역할·권한·역할별 권한은 관리자 설계 adm/data.py의 MENUS·ROLES·ISOLATION에서 만든다 (AD-36 A~AD-45 A, 구현 IM-313 A). 권한 ID는 MENUS 순서대로 1부터.
+# 설계에 없는 (INV_STOCK, APPROVE)는 실사 조정·관리자 정정·분실 정리 승인 (구현 IM-304 A → IM-314 A)으로 끝에 더하고 최고 관리자에게만 준다 (관리자 설계 넘김, 권한 행 54 → 55)
+_as = _ilu.spec_from_file_location('adm_data_for_rows', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'adm', 'data.py'))
+_AD = _ilu.module_from_spec(_as); _as.loader.exec_module(_AD)
+_ROLE_DESC = {'SUPER_ADMIN': '모든 메뉴. 계정 정지 해제', 'ACCOUNT_ADMIN': '관리자 계정 발급, 역할·범위 부여·회수', 'MD': '상품 등록·수정, 가격 변경 요청',
+              'PRICE_APPROVER': '스타일 승인, 할인 한도 초과 가격 변경 결재', 'LOGISTICS': '재고 조회·조정, 출고 처리', 'PAYMENT_OPERATOR': '결제 취소 재전송·예외 처리',
+              'CUSTOMER_SERVICE': '주문·회원 조회, 수령인 연락처 마스킹 해제', 'PRIVACY_OFFICER': '개인정보 접속 기록 점검, 파기 결과 확인'}
+R['SYS_ADMIN_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=_ROLE_DESC[c], USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00')
+                       for i, (c, n, _sc, _p) in enumerate(_AD.ROLES, 1)]
+_PERMS = [(m, a, n, k * 10) for k, (m, n, _sc, acts) in enumerate(_AD.MENUS, 1) for a in acts] + [('INV_STOCK', 'APPROVE', '재고 현황·조정·창고 이동·예외', 70)]
+_PID = {(m, a): i for i, (m, a, _n, _s) in enumerate(_PERMS, 1)}
+assert len(_PERMS) == _AD.PERMISSION_ROW_CNT + 1 == 55
 R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
-                           INTERNET_ISOLATION_REQUIRED_YN='Y' if i in (6, 12, 13) else 'N') for i, m, a, n, s in [  # 6 다운로드, 12·13 권한 설정 = 인터넷망 차단 대상 (AD-26 A)
- (1, 'PRD_STYLE', 'READ', '스타일 관리', 10), (2, 'PRD_STYLE', 'WRITE', '스타일 관리', 10), (3, 'PRD_STYLE', 'APPROVE', '스타일 관리', 10),
- (4, 'PRD_PRICE_CHANGE', 'APPROVE', '가격 변경 결재', 20), (5, 'ORDER_LIST', 'READ', '주문 목록', 30), (6, 'ORDER_LIST', 'DOWNLOAD', '주문 목록', 30),
- (7, 'ORDER_DETAIL', 'PII_UNMASK', '주문 상세', 31), (8, 'STOCK', 'READ', '재고 현황', 40), (9, 'STOCK_ADJUST', 'WRITE', '재고 조정', 41),
- (10, 'SHIPMENT', 'WRITE', '출고 처리', 50), (11, 'PAYMENT_CANCEL', 'WRITE', '결제 취소 처리', 60), (12, 'ADMIN_USER', 'WRITE', '관리자 계정', 90),
- (13, 'ADMIN_ROLE', 'WRITE', '역할·권한', 91),
- (14, 'PRD_PRICE_CHANGE', 'WRITE', '가격 변경 요청', 20),  # 14: 가격 변경 요청·철회 (구현 IM-149 재확인 A)
- (15, 'ADMIN_USER', 'READ', '관리자 계정', 90),  # 15: 관리자 계정 조회 (구현 IM-203 A)
- (16, 'SYS_STAT_SALES', 'READ', '매출 통계', 70), (17, 'SYS_STAT_SALES', 'EXPORT', '매출 통계', 70),  # 16~21: 통계 메뉴 3개 × 조회·내려받기 (통계 ST-32 B·ST-33 C, 구현 IM-220 A)
- (18, 'SYS_STAT_PRODUCT', 'READ', '상품 판매 통계', 71), (19, 'SYS_STAT_PRODUCT', 'EXPORT', '상품 판매 통계', 71),
- (20, 'SYS_STAT_MEMBER', 'READ', '회원 통계', 72), (21, 'SYS_STAT_MEMBER', 'EXPORT', '회원 통계', 72),
- (22, 'SYS_NOTIFICATION', 'READ', '알림 발송', 80), (23, 'SYS_NOTIFICATION', 'WRITE', '알림 발송', 80),  # 22·23: 알림 발송 조회·계약 서면 다시 보내기, 최종 실패 알림 받는 관리자 = 22 (구현 IM-232 A·IM-234 A)
- (24, 'SYS_BATCH', 'READ', '배치 실행 이력', 81),  # 24: 배치 감시·매일 검증 알림 받는 관리자 (담당 관리자가 없을 때, 구현 IM-254 A)
- (25, 'STOCK_ADJUST', 'APPROVE', '재고 조정', 41)]]  # 25: 실사 조정·관리자 정정·분실 정리 승인 (구현 IM-304 A)
-R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=p) for r, ps in [
- (1, range(1, 26)), (2, [12, 13, 15]), (3, [1, 2, 14, 18, 19]), (4, [1, 3, 4]), (5, [8, 9, 10]), (6, [5, 11, 16, 17]), (7, [5, 7, 20, 22, 23])] for p in ps]  # 통계: MD 상품, 결제 운영 매출, 고객 응대 회원 조회 (구현 IM-220 A), 알림: 최고 관리자·고객 응대 (구현 IM-232 A)
+                                  INTERNET_ISOLATION_REQUIRED_YN='Y' if (m, a) in _AD.ISOLATION else 'N') for i, (m, a, n, s) in enumerate(_PERMS, 1)]
+R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=_PID[(m, a)]) for r, (c, _n, _sc, ps) in enumerate(_AD.ROLES, 1)
+                                  for m, acts in ps.items() for a in acts] + [dict(_AS, ROLE_ID=1, PERMISSION_ID=_PID[('INV_STOCK', 'APPROVE')])]
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,
@@ -2046,11 +2040,11 @@ R['SYS_ADMIN_PERMISSION_CHANGE_HIST'] = [
  _ph2(8, 'ACCOUNT_LOCKED', '2026-12-01 03:00:00', by=None, why='LONG_INACTIVE', TARGET_ADMIN_USER_ID=15, AFTER_VALUE_JSON='{"LOCK_REASON_CD": "LONG_INACTIVE"}'),
  _ph2(9, 'SCOPE_GRANTED', '2026-11-30 16:00:00', why='TEMPORARY_DUTY', TARGET_ADMIN_USER_ID=22, SCOPE_TYPE_CD='WAREHOUSE', ALL_TARGET_YN='N', WAREHOUSE_ID=1, ADMIN_USER_SCOPE_ID=11,
       AFTER_VALUE_JSON='{"VALID_FROM_AT": "2026-12-01 00:00:00", "VALID_TO_AT": "2026-12-05 23:59:59"}', PERMISSION_CHANGE_REASON_CN='12월 재고 마감 지원'),
- _ph2(10, 'ROLE_PERMISSION_ADDED', '2026-10-15 11:00:00', why='PERMISSION_STRUCTURE_CHANGED', ROLE_ID=7, PERMISSION_ID=7),
+ _ph2(10, 'ROLE_PERMISSION_ADDED', '2026-10-15 11:00:00', why='PERMISSION_STRUCTURE_CHANGED', ROLE_ID=7, PERMISSION_ID=_PID[('ORD_ORDER', 'PII_UNMASK')]),
 ]
 SCENARIO.append('관리자 (ADM): 관리자 1 = Flyway 시드 최고 관리자, 3 = 상품기획팀장(MD + 가격 결재, 브랜드 전체), 7 = MD(MD + 고객 응대 + 결제 운영, 브랜드 1·2), 9 = 검수·가격 결재(브랜드 전체), '
                 '12 = MD(브랜드 3, 11-24~11-30 가격 결재 대행은 기한이 지나 효력 없음), 21·22 = 이천·부산 물류(22는 12-01~12-05 이천 창고 임시 범위), '
-                '14 = 11-30 퇴사(역할·범위 회수, 세션 종료, 연락처 2029-11-30 파기 예정), 15 = 장기 미사용 잠금(12-01 배치), 16 = 발급 뒤 첫 로그인 전(대기). 역할 시드 7개, 권한 13행은 예시.')
+                '14 = 11-30 퇴사(역할·범위 회수, 세션 종료, 연락처 2029-11-30 파기 예정), 15 = 장기 미사용 잠금(12-01 배치), 16 = 발급 뒤 첫 로그인 전(대기). 역할 8개·권한 55행·역할별 권한은 관리자 설계 MENUS·ROLES(AD-36 A~AD-45 A) + 재고 조정 승인(구현 IM-314 A).')
 
 # ---------------------------------------------------------------- 배치 (BAT, 2026-12-05 BT-1~BT-24, 새 파일 테스트데이터_운영기반.xlsx)
 # 작업 행은 bat/data.py의 JOBS 중 1차 작업(JOBS_P1, 2차 클레임 작업은 빼고 BT-37 A)을 그대로 시드로 넣는다 (BT-12 A). 실행 1·2는 재고 대사 실행의 BATCH_RUN_ID 1·2(값 참조, BT-21 A, IC-514 A)와 같은 번호다.

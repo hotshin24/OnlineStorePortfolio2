@@ -16,7 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 창고 이동 관리자 API (구현 IM-290 A). 처리는 재고 조정 권한 (STOCK_ADJUST, WRITE), 조회는 재고 현황 권한 (STOCK, READ).
+ * 창고 이동 관리자 API (구현 IM-290 A). 처리는 재고 조정 권한 (INV_STOCK, WRITE), 조회는 재고 현황 권한 (INV_STOCK, READ).
  * 창고 범위: 등록·수정·출발·접수 종료(출발 전 = 등록 취소)는 출발 창고 담당, 도착 검수·접수 종료(출발 뒤)·분실 정리는 도착 창고 담당 (403 ADMIN_SCOPE_DENIED).
  * 도착 검수 요청 키는 머리글 Idempotency-Key(UUID): 새 처리 201, 같은 키 재요청 200.
  */
@@ -43,28 +43,28 @@ public class AdminStockTransferController {
     public record LossRequest(String reasonCn, Long requestedAdminId) {}
 
     @PostMapping
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public ResponseEntity<StockTransferService.TransferView> register(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody RegisterRequest b) {
         authz.requireWarehouses(p.adminUserId(), List.of(b.fromWarehouseId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(transfers.register(b.skuId(), b.fromWarehouseId(), b.toWarehouseId(), b.plannedQty(), b.plannedDt()));
     }
 
     @PatchMapping("/{id}")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.TransferView edit(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody EditRequest b) {
         scope(p, id, false);
         return transfers.edit(id, b.plannedQty(), b.plannedDt(), b.delayReasonCd(), b.rowVer());
     }
 
     @PostMapping("/{id}/dispatch")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.DispatchResult dispatch(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody DispatchRequest b) {
         scope(p, id, false);
         return transfers.dispatch(id, b.shippedQty());
     }
 
     @PostMapping("/{id}/arrivals")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public ResponseEntity<StockTransferService.ArrivalResult> arrive(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
                                                                      @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                                                      @Valid @RequestBody ArrivalRequest b) {
@@ -74,7 +74,7 @@ public class AdminStockTransferController {
     }
 
     @PostMapping("/{id}/close")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.CloseResult close(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
         StockTransferService.TransferView v = transfers.detail(id).transfer();
         scope(p, id, v.shippedQty() > 0);   // 출발 전 = 등록 취소는 출발 창고, 출발 뒤 = 접수 종료는 도착 창고
@@ -82,23 +82,29 @@ public class AdminStockTransferController {
     }
 
     @PostMapping("/{id}/loss-settlement")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.LossResult settleLoss(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody LossRequest b) {
         scope(p, id, true);
-        if (b.requestedAdminId() != null) authz.requirePermission(p.adminUserId(), "STOCK_ADJUST", "APPROVE");   // 승인 호출 (IM-310 A)
+        if (b.requestedAdminId() != null) authz.requirePermission(p.adminUserId(), "INV_STOCK", "APPROVE");   // 승인 호출 (IM-310 A)
         return transfers.settleLoss(id, b.reasonCn(), b.requestedAdminId());
     }
 
     @GetMapping
-    @AdminPermission(menu = "STOCK", action = "READ")
-    public List<StockTransferService.TransferView> list(@RequestParam(required = false) String status, @RequestParam(defaultValue = "false") boolean overdue,
-                                                        @RequestParam(defaultValue = "100") int limit) {
-        return transfers.list(status, overdue, null, limit);
+    @AdminPermission(menu = "INV_STOCK", action = "READ")
+    public List<StockTransferService.TransferView> list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String status,
+                                                        @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "100") int limit) {
+        List<Long> scopes = authz.warehouseScopes(p.adminUserId());   // 조회에도 담당 창고 범위: 출발·도착 중 하나가 담당 창고인 이동만 (AD-44 B, 구현 IM-313 A)
+        if (scopes.isEmpty()) return List.of();
+        return transfers.list(status, overdue, scopes.contains(-1L) ? null : scopes, limit);
     }
 
     @GetMapping("/{id}")
-    @AdminPermission(menu = "STOCK", action = "READ")
-    public StockTransferService.Detail detail(@PathVariable long id) {
+    @AdminPermission(menu = "INV_STOCK", action = "READ")
+    public StockTransferService.Detail detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+        long[] w = transfers.warehousesOf(id);
+        List<Long> scopes = authz.warehouseScopes(p.adminUserId());
+        if (!scopes.contains(-1L) && !scopes.contains(w[0]) && !scopes.contains(w[1]))   // 출발·도착 중 하나라도 담당이면 볼 수 있음 (AD-44 B)
+            authz.requireWarehouses(p.adminUserId(), List.of(w[1]));
         return transfers.detail(id);
     }
 

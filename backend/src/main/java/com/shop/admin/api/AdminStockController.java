@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 세트 풀기·되묶기 관리자 API (구현 IM-281 A). 재고 조정 권한 (STOCK_ADJUST, WRITE)과 대상 창고 담당 범위(403 ADMIN_SCOPE_DENIED)가 필요하다.
+ * 세트 풀기·되묶기 관리자 API (구현 IM-281 A). 재고 조정 권한 (INV_STOCK, WRITE)과 대상 창고 담당 범위(403 ADMIN_SCOPE_DENIED)가 필요하다.
  * 요청 키는 머리글 Idempotency-Key(UUID). 새 처리는 201, 같은 키 재요청은 200.
  */
 @RestController
@@ -39,21 +39,21 @@ public class AdminStockController {
     public record CorrectionRequest(@Min(0) int setQty, @NotBlank String reasonCn) {}
 
     @PostMapping("/set-breakdowns")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public ResponseEntity<SetConversionService.Result> breakdown(@AuthenticationPrincipal AdminPrincipal p, @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                                                  @Valid @RequestBody ConversionRequest body) {
         return run(p, Kind.BREAKDOWN, key, body);
     }
 
     @PostMapping("/set-assemblies")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public ResponseEntity<SetConversionService.Result> assemble(@AuthenticationPrincipal AdminPrincipal p, @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                                                 @Valid @RequestBody ConversionRequest body) {
         return run(p, Kind.ASSEMBLY, key, body);
     }
 
     @PostMapping("/set-conversions/{requestKey}/correction")
-    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public SetConversionService.Corrected correct(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestKey, @Valid @RequestBody CorrectionRequest body) {
         Long warehouse = conversions.warehouseOf(requestKey);
         if (warehouse == null) throw new BusinessException(ErrorCode.SET_CONVERSION_NOT_FOUND, "이 요청 키의 풀기·되묶기가 없습니다: " + requestKey);

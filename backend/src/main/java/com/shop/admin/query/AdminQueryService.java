@@ -1,0 +1,374 @@
+package com.shop.admin.query;
+
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.crypto.Hasher;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.member.service.Normalize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+/**
+ * 관리자 주문·회원·출고 조회 (구현 IM-313 A~IM-319 A).
+ * <ul>
+ *   <li>목록·상세는 늘 가린 값이다. 이름은 가운데, 휴대폰은 가운데 4자리, 이메일은 앞 2자 뒤, 생년월일은 월·일, 상세 주소는 숨김.
+ *       휴대폰·이메일을 가리려면 앱이 복호화해 가린 값만 응답에 넣고 원문은 넣지 않는다(공통 결정 5번 마스킹은 앱, IM-316 A 반영 해석).
+ *       목록은 복호화하지 않고 이름만 가린다.</li>
+ *   <li>원문은 가림 해제(unmask*)로만 주고, 고른 항목 그룹만 복호화한다 (IM-316 A).</li>
+ *   <li>검색은 번호·해시가 정확히 같은 것만, 이름 부분 검색은 없다. 휴대폰·이메일은 정규화 뒤 HMAC의 모든 키 버전 (IM-317 A).</li>
+ *   <li>쪽 번호 page(1부터)·size(기본 50, 최대 100)와 총건수 (IM-318 A).</li>
+ * </ul>
+ */
+@Service
+@Transactional(readOnly = true)
+public class AdminQueryService {
+
+    public static final Set<String> ORDER_GROUPS = Set.of("RECIPIENT_CONTACT", "DELIVERY_ADDRESS", "ORDERER");
+    public static final Set<String> MEMBER_GROUPS = Set.of("CONTACT", "IDENTITY");
+    public static final Set<String> SHIPMENT_GROUPS = Set.of("RECIPIENT_CONTACT", "DELIVERY_ADDRESS");
+    static final int RECENT_ORDERS = 10;
+
+    /** 목록 결과와 접속 기록에 남길 조건 원문(개인정보 원문은 넣지 않음) */
+    public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items, String condition) {}
+
+    /** 상세·가림 해제 결과와 접속 기록 정보주체 */
+    public record Result(Map<String, Object> body, PiiAccessLogger.Subject subject, Long warehouseId) {}
+
+    public record Paging(Integer page, Integer size) {}
+
+    public record OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone) {}
+
+    public record MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone) {}
+
+    public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo) {}
+
+    private final AdminQueryMapper mapper;
+    private final AdminQueryProperties props;
+    private final FieldCipher cipher;
+    private final Hasher hasher;
+    private final Clock clock;
+
+    public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock) {
+        this.mapper = mapper;
+        this.props = props;
+        this.cipher = cipher;
+        this.hasher = hasher;
+        this.clock = clock;
+    }
+
+    // ================================================================ 주문
+
+    public Page orders(OrderSearch s, Paging p) {
+        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
+        StringBuilder c = new StringBuilder("주문 목록");
+        f.status = cond(c, "상태", blankToNull(s.status()));
+        f.orderNo = cond(c, "주문번호", blankToNull(s.orderNo()));
+        f.memberNo = cond(c, "회원번호", blankToNull(s.memberNo()));
+        f.recipientPhoneHashes = phone(c, "수령인 휴대폰", s.recipientPhone());
+        f.ordererPhoneHashes = phone(c, "주문자 휴대폰", s.ordererPhone());
+        boolean exact = f.orderNo != null || f.memberNo != null || f.recipientPhoneHashes != null || f.ordererPhoneHashes != null;
+        period(f, c, "주문 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.orderMaxDays());
+        int[] pg = paging(p, c);
+        long total = mapper.countOrders(f);
+        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findOrders(f, (pg[0] - 1) * pg[1], pg[1]);
+        rows.forEach(r -> {
+            r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM")));
+            r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM")));
+        });
+        return new Page(pg[0], pg[1], total, rows, c.toString());
+    }
+
+    public Result order(String orderNo) {
+        Map<String, Object> o = mapper.findOrder(orderNo);
+        if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
+        long orderId = ((Number) o.get("ORDER_ID")).longValue();
+        o.put("MEMBER_NM", maskName((String) o.get("MEMBER_NM")));
+        o.put("RECIPIENT_NM", maskName((String) o.get("RECIPIENT_NM")));
+        o.put("RECIPIENT_MOBILE_PHONE_MASKED", maskPhone(decrypt(o.remove("RECIPIENT_MOBILE_PHONE_NUMBER_ENC"))));
+        o.put("DETAIL_ADDRESS_MASKED", "(상세 주소 가림)");
+        List<Map<String, Object>> shipments = mapper.findOrderShipments(orderId);
+        shipments.forEach(AdminQueryService::maskShipment);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("order", o);
+        body.put("items", mapper.findOrderItems(orderId));
+        body.put("payments", mapper.findOrderPayments(orderId));
+        body.put("refunds", mapper.findOrderRefunds(orderId));
+        body.put("shipmentRequests", mapper.findOrderShipmentRequests(orderId));
+        body.put("shipments", shipments);
+        body.put("waybills", mapper.findOrderWaybills(orderId));
+        body.put("itemStatusHists", mapper.findOrderItemHists(orderId));
+        return new Result(body, PiiAccessLogger.Subject.order(asLong(o.get("MEMBER_ID")), orderNo), null);
+    }
+
+    public Result unmaskOrder(String orderNo, Collection<String> groups) {
+        Set<String> g = groups(groups, ORDER_GROUPS);
+        Map<String, Object> o = mapper.findOrder(orderNo);
+        if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
+        Map<String, Object> pii = mapper.findOrderPii(((Number) o.get("ORDER_ID")).longValue());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("orderNo", orderNo);
+        if (g.contains("RECIPIENT_CONTACT")) body.put("recipientContact", contact(pii));
+        if (g.contains("DELIVERY_ADDRESS")) body.put("deliveryAddress", address(pii, true));
+        if (g.contains("ORDERER") && pii.get("MEMBER_ID") != null) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("memberNm", pii.get("MEMBER_NM"));
+            m.put("mobilePhone", decrypt(pii.get("MOBILE_PHONE_NUMBER_ENC")));
+            m.put("email", decrypt(pii.get("EMAIL_ENC")));
+            body.put("orderer", m);
+        }
+        body.put("groups", new TreeSet<>(g));
+        return new Result(body, PiiAccessLogger.Subject.order(asLong(pii.get("MEMBER_ID")), orderNo), null);
+    }
+
+    // ================================================================ 회원
+
+    public Page members(MemberSearch s, Paging p) {
+        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
+        StringBuilder c = new StringBuilder("회원 목록");
+        f.status = cond(c, "상태", blankToNull(s.status()));
+        f.memberNo = cond(c, "회원번호", blankToNull(s.memberNo()));
+        String email = blankToNull(s.email());
+        if (email != null) {
+            f.emailHashes = hasher.hmacAllVersions(Normalize.email(email));
+            c.append(", 이메일(해시 검색)");
+        }
+        f.phoneHashes = phone(c, "휴대폰", s.phone());
+        boolean exact = f.memberNo != null || f.emailHashes != null || f.phoneHashes != null;
+        period(f, c, "가입 일시", s.from(), s.to(), exact, props.memberDefaultDays(), props.memberMaxDays());
+        int[] pg = paging(p, c);
+        long total = mapper.countMembers(f);
+        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findMembers(f, (pg[0] - 1) * pg[1], pg[1]);
+        rows.forEach(r -> r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM"))));
+        return new Page(pg[0], pg[1], total, rows, c.toString());
+    }
+
+    public Result member(String memberNo) {
+        Map<String, Object> m = mapper.findMember(memberNo);
+        if (m == null) throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND, "회원을 찾을 수 없습니다.");
+        long memberId = ((Number) m.get("MEMBER_ID")).longValue();
+        m.put("MEMBER_NM", maskName((String) m.get("MEMBER_NM")));
+        m.put("BIRTH_DT", maskBirth(m.get("BIRTH_DT")));
+        m.put("EMAIL_MASKED", maskEmail(decrypt(m.remove("EMAIL_ENC"))));
+        m.put("MOBILE_PHONE_MASKED", maskPhone(decrypt(m.remove("MOBILE_PHONE_NUMBER_ENC"))));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("member", m);
+        body.put("consents", mapper.findMemberConsents(memberId));
+        body.put("activeDeviceCnt", mapper.countActiveDevices(memberId, LocalDateTime.now(clock)));
+        body.put("recentOrders", mapper.findMemberRecentOrders(memberId, RECENT_ORDERS));
+        return new Result(body, PiiAccessLogger.Subject.member(memberId), null);
+    }
+
+    public Result unmaskMember(String memberNo, Collection<String> groups) {
+        Set<String> g = groups(groups, MEMBER_GROUPS);
+        Map<String, Object> m = mapper.findMember(memberNo);
+        if (m == null) throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND, "회원을 찾을 수 없습니다.");
+        long memberId = ((Number) m.get("MEMBER_ID")).longValue();
+        Map<String, Object> pii = mapper.findMemberPii(memberId);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("memberNo", memberNo);
+        if (g.contains("CONTACT")) {
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("email", decrypt(pii.get("EMAIL_ENC")));
+            c.put("mobilePhone", decrypt(pii.get("MOBILE_PHONE_NUMBER_ENC")));
+            body.put("contact", c);
+        }
+        if (g.contains("IDENTITY")) {
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("memberNm", pii.get("MEMBER_NM"));
+            c.put("birthDt", pii.get("BIRTH_DT"));
+            body.put("identity", c);
+        }
+        body.put("groups", new TreeSet<>(g));
+        return new Result(body, PiiAccessLogger.Subject.member(memberId), null);
+    }
+
+    // ================================================================ 출고 (출고 요청 단위)
+
+    /** warehouseScopes: 담당 창고(전체 담당이면 null). 빈 목록이면 결과도 비어 있다 */
+    public Page shipments(ShipmentSearch s, Paging p, List<Long> warehouseScopes) {
+        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
+        StringBuilder c = new StringBuilder("출고 목록");
+        f.status = cond(c, "상태", blankToNull(s.status()));
+        f.warehouseId = s.warehouseId();
+        if (f.warehouseId != null) c.append(", 창고=").append(f.warehouseId);
+        f.orderNo = cond(c, "주문번호", blankToNull(s.orderNo()));
+        f.shipmentNo = cond(c, "출고 번호", blankToNull(s.shipmentNo()));
+        f.trackingNo = cond(c, "송장번호", blankToNull(s.trackingNo()));
+        f.warehouseIds = warehouseScopes;
+        boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null;
+        period(f, c, "출고 요청 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.shipmentMaxDays());
+        int[] pg = paging(p, c);
+        if (warehouseScopes != null && warehouseScopes.isEmpty()) return new Page(pg[0], pg[1], 0, List.of(), c.toString());
+        long total = mapper.countShipments(f);
+        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findShipments(f, (pg[0] - 1) * pg[1], pg[1]);
+        rows.forEach(r -> r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM"))));
+        return new Page(pg[0], pg[1], total, rows, c.toString());
+    }
+
+    /** 출고 요청의 창고와 정보주체 (컨트롤러가 담당 범위를 먼저 본다) */
+    public Result shipmentTarget(long shipmentRequestId) {
+        Map<String, Object> r = mapper.findShipmentRequest(shipmentRequestId);
+        if (r == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청을 찾을 수 없습니다.");
+        return new Result(r, PiiAccessLogger.Subject.order(asLong(r.get("MEMBER_ID")), (String) r.get("ORDER_NO")), asLong(r.get("WAREHOUSE_ID")));
+    }
+
+    public Result shipment(long shipmentRequestId) {
+        Result t = shipmentTarget(shipmentRequestId);
+        Map<String, Object> r = t.body();
+        r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM")));
+        List<Map<String, Object>> shipments = mapper.findRequestShipments(shipmentRequestId);
+        shipments.forEach(AdminQueryService::maskShipment);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("request", r);
+        body.put("items", mapper.findShipmentRequestItems(shipmentRequestId));
+        body.put("shipments", shipments);
+        body.put("waybills", mapper.findRequestWaybills(shipmentRequestId));
+        body.put("waybillItems", mapper.findRequestWaybillItems(shipmentRequestId));
+        body.put("statusHists", mapper.findRequestStatusHists(shipmentRequestId));
+        return new Result(body, t.subject(), t.warehouseId());
+    }
+
+    /** 출고가 있으면 출고 행마다 송장 수령인, 출고 전이면 주문 배송지 (IM-319 A 반영 해석) */
+    public Result unmaskShipment(long shipmentRequestId, Collection<String> groups) {
+        Set<String> g = groups(groups, SHIPMENT_GROUPS);
+        Result t = shipmentTarget(shipmentRequestId);
+        List<Map<String, Object>> sources = new ArrayList<>(mapper.findRequestShipmentPii(shipmentRequestId));
+        Long orderId = asLong(t.body().get("ORDER_ID"));
+        if (sources.isEmpty() && orderId != null) sources.add(mapper.findOrderPii(orderId));
+        List<Map<String, Object>> recipients = new ArrayList<>();
+        for (Map<String, Object> pii : sources) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("shipmentNo", pii.get("SHIPMENT_NO"));
+            if (g.contains("RECIPIENT_CONTACT")) m.put("recipientContact", contact(pii));
+            if (g.contains("DELIVERY_ADDRESS")) m.put("deliveryAddress", address(pii, false));
+            recipients.add(m);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("shipmentRequestId", shipmentRequestId);
+        body.put("recipients", recipients);
+        body.put("groups", new TreeSet<>(g));
+        return new Result(body, t.subject(), t.warehouseId());
+    }
+
+    // ================================================================ 도우미
+
+    private Map<String, Object> contact(Map<String, Object> pii) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("recipientNm", pii.get("RECIPIENT_NM"));
+        m.put("recipientMobilePhone", decrypt(pii.get("RECIPIENT_MOBILE_PHONE_NUMBER_ENC")));
+        return m;
+    }
+
+    private Map<String, Object> address(Map<String, Object> pii, boolean entrance) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("postalCode", pii.get("POSTAL_CODE_VAL"));
+        m.put("roadAddr", pii.get("ROAD_ADDR"));
+        m.put("lotNumberAddr", pii.get("LOT_NUMBER_ADDR"));
+        m.put("detailAddress", decrypt(pii.get("DETAIL_ADDRESS_ENC")));
+        if (entrance) m.put("entranceAccess", decrypt(pii.get("ENTRANCE_ACCESS_ENC")));
+        m.put("deliveryRequest", decrypt(pii.get("DELIVERY_REQUEST_ENC")));
+        return m;
+    }
+
+    private static void maskShipment(Map<String, Object> s) {
+        s.put("RECIPIENT_NM", maskName((String) s.get("RECIPIENT_NM")));
+    }
+
+    private static Set<String> groups(Collection<String> groups, Set<String> allowed) {
+        if (groups == null || groups.isEmpty() || !allowed.containsAll(groups))
+            throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, "가림 해제 항목 그룹은 " + new TreeSet<>(allowed) + " 중에서 하나 이상 골라 주세요.");
+        return new HashSet<>(groups);
+    }
+
+    private List<byte[]> phone(StringBuilder c, String label, String phone) {
+        String n = Normalize.phone(blankToNull(phone));
+        if (n == null) return null;
+        if (n.length() < 10 || n.length() > 11) throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, label + " 번호가 틀립니다.");
+        c.append(", ").append(label).append("(해시 검색)");
+        return hasher.hmacAllVersions(n);
+    }
+
+    private static String cond(StringBuilder c, String label, String v) {
+        if (v != null) c.append(", ").append(label).append('=').append(v);
+        return v;
+    }
+
+    /**
+     * 기간 [from, to] (일자 포함). 둘 다 비었으면 한 건 조건이 있을 때는 기간 없음, 없을 때는 오늘까지 기본 일수.
+     * 한쪽만 주면 다른 쪽은 기본 일수로 채운다. 상한을 넘거나 거꾸로면 400 (IM-317 A).
+     */
+    private void period(AdminQueryMapper.Filter f, StringBuilder c, String label, LocalDate from, LocalDate to, boolean exact, int defaultDays, int maxDays) {
+        if (from == null && to == null && exact) return;
+        LocalDate today = LocalDate.now(clock);
+        LocalDate t = to != null ? to : from != null ? from.plusDays(defaultDays - 1) : today;
+        LocalDate fr = from != null ? from : t.minusDays(defaultDays - 1);
+        if (fr.isAfter(t)) throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, "조회 시작일이 종료일보다 늦습니다.");
+        if (ChronoUnit.DAYS.between(fr, t) + 1 > maxDays)
+            throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, label + " 기간은 " + maxDays + "일까지입니다.");
+        f.from = fr.atStartOfDay();
+        f.to = t.plusDays(1).atStartOfDay();
+        c.append(", ").append(label).append('=').append(fr).append('~').append(t);
+    }
+
+    private int[] paging(Paging p, StringBuilder c) {
+        int page = p.page() == null ? 1 : p.page();
+        int size = p.size() == null ? props.pageDefaultSize() : p.size();
+        if (page < 1 || size < 1 || size > props.pageMaxSize())
+            throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, "쪽 번호는 1부터, 쪽 크기는 1~" + props.pageMaxSize() + "입니다.");
+        c.append(", 쪽=").append(page).append('/').append(size);
+        return new int[]{page, size};
+    }
+
+    private String decrypt(Object enc) {
+        return enc instanceof byte[] b ? cipher.decryptToString(b) : null;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    private static Long asLong(Object v) {
+        return v == null ? null : ((Number) v).longValue();
+    }
+
+    /** 홍길동 → 홍*동, 김수 → 김*, 남궁민수 → 남**수 */
+    static String maskName(String n) {
+        if (n == null || n.isEmpty()) return n;
+        int len = n.codePointCount(0, n.length());
+        if (len == 1) return "*";
+        String first = n.substring(0, n.offsetByCodePoints(0, 1));
+        if (len == 2) return first + "*";
+        String last = n.substring(n.offsetByCodePoints(0, len - 1));
+        return first + "*".repeat(len - 2) + last;
+    }
+
+    /** 01012345678 → 010-****-5678 */
+    static String maskPhone(String phone) {
+        if (phone == null) return null;
+        String d = phone.replaceAll("[^0-9]", "");
+        if (d.length() < 8) return "***";
+        return d.substring(0, 3) + "-****-" + d.substring(d.length() - 4);
+    }
+
+    /** kim1234@example.com → ki*****@example.com */
+    static String maskEmail(String email) {
+        if (email == null) return null;
+        int at = email.indexOf('@');
+        if (at <= 0) return "***";
+        int keep = Math.min(2, at);
+        return email.substring(0, keep) + "*".repeat(at - keep) + email.substring(at);
+    }
+
+    /** 1990-05-17 → 1990-**-** */
+    static String maskBirth(Object birth) {
+        if (birth == null) return null;
+        String s = birth.toString();
+        return s.length() >= 4 ? s.substring(0, 4) + "-**-**" : "****";
+    }
+}

@@ -174,7 +174,12 @@ public enum ErrorCode {
     STAT_PERIOD_INVALID(HttpStatus.BAD_REQUEST),           // 기간이 비었거나 거꾸로이거나 상한(설정값 shop.stat.*)을 넘음, 묶음 기준·채널 값이 틀림 (IM-222 A)
     // 알림 (IM-225 A~IM-236 A)
     CONTRACT_DOC_RESEND_NOT_ALLOWED(HttpStatus.CONFLICT),  // 결제 완료 전이거나 비회원 주문이라 계약 서면을 다시 보낼 수 없음 (IM-234 A)
-    CONTRACT_DOC_RESEND_LIMIT(HttpStatus.CONFLICT);        // 계약 서면 다시 보내기 최대 횟수(CONTRACT_DOC_RESEND_MAX)를 넘음 (OC-118 A, IM-231 A)
+    CONTRACT_DOC_RESEND_LIMIT(HttpStatus.CONFLICT),        // 계약 서면 다시 보내기 최대 횟수(CONTRACT_DOC_RESEND_MAX)를 넘음 (OC-118 A, IM-231 A)
+    // 관리자 주문·회원·출고 조회 (IM-313 A~IM-321 A)
+    ACCESS_REASON_REQUIRED(HttpStatus.BAD_REQUEST),        // 개인정보 조회에 조회 사유 머리글 X-Access-Reason이 없거나 값이 틀림, 기타인데 설명 없음 (IM-315 A)
+    ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음 (IM-317 A·IM-318 A)
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원번호 (IM-319 A)
+    ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR);   // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림 (IM-320 A)
 
     private final HttpStatus status;
 
