@@ -28,7 +28,7 @@ for t in O.T:
         pks = [x for x in _cols(t) if re.search(r'\bPK\d*\b', x[6])]
         if p: RELS.append((t['t'], c[0], p, c[4] == 'N', len(pks) == 1 and pks[0][0] == c[0]))
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
-REF = [('DLV_SHIPMENT_REQUEST_ITEM', 'FREEBIE_ITEM_ID', 'SCM_FREEBIE_ITEM')]  # 창고는 DC-66 A로 FK (SCM_WAREHOUSE 1차)
+REF = []  # 사은품 품목은 2026-12-12 DC-204 A로 FK(`SCM_FREEBIE_ITEM`)가 되어 RELS로 그린다. 창고는 DC-66 A로 FK (SCM_WAREHOUSE 1차)
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
@@ -108,6 +108,7 @@ ROUTE = {
     ('DLV_PICKUP_REQUEST', 'SCM_WAREHOUSE'): ([(-340, 1483), (-340, 530)], 'exitX=0;exitY=0.7;entryX=0;entryY=0.25;'),
     ('DLV_PICKUP', 'SCM_WAREHOUSE'): ([(1600, 1380), (-320, 1380), (-320, 551)], 'exitX=0.5;exitY=0;entryX=0;entryY=0.6;', (-0.5, -10)),
     ('DLV_PICKUP_REQUEST_ITEM', 'PRD_SKU'): ([(-380, 1669), (-380, 749)], 'exitX=0;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('DLV_PICKUP_REQUEST_ITEM', 'SCM_FREEBIE_ITEM'): ([(-100, 1652), (-100, 938)], 'exitX=0;exitY=0.2;entryX=0.5;entryY=1;'),  # DC-204 A (2026-12-12)
     ('DLV_PICKUP', 'DLV_REMOTE_AREA_POSTCODE'): ([(1900, 1465), (1900, 349)], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_PICKUP_WAYBILL', 'DLV_COURIER_RATE'): ([(1880, 1642), (1880, 560)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.75;'),
     # 상태 이력 원인·자기 참조 (DC-142~DC-147, 2026-12-04): 요청 상품은 출고 요청 상자 아래로 돌고, 사고는 운송장 오른쪽 여백으로 내려간다. 자기 참조는 위 고리
@@ -138,7 +139,7 @@ def summary_cells():
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="ptitle" value="{esc("배송 도메인 (DLV) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → dlv/erd_dlv.py ({TODAY}) · 배송 테이블 {len(BY)}개, 이름은 모두 후보 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 값만 두는 참조(주문·클레임 ID 5-1 B, 로그·정정 이벤트 ID, 파티션 테이블인 추적 이벤트의 운송장 ID DC-100 A)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
-            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인 · 회색 가는 점선 = FK 예정 참조 (WMS 테이블이 정해지면 FK)')
+            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인')
     cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="2760" height="30" as="geometry"/></mxCell>')
     lx = -260
     for gi, (g, ns) in enumerate(GROUPS):

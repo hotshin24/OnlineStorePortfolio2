@@ -227,8 +227,9 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.'),
-  ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `SCM_FREEBIE_ITEM` (후보)',
-   '사은품 등 (상품 M-12 C). 품목 마스터(후보 `SCM_FREEBIE_ITEM`)는 창고 도메인(공급·정산 `SCM`)에서 만들고 그때 FK를 건다 (DC-202 A).'),
+  fk('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier','SCM_FREEBIE_ITEM','Y','',
+     '사은품 등 (상품 M-12 C). 창고의 사은품 품목 마스터(2차, WC-101~WC-128)를 가리킨다. 컬럼은 1차이고 부모가 2차라 FK 제약은 2차에 건다 (1차-6 A, DC-202 A, DC-204 A). '
+     '포장 확인에서 바코드가 있는 사은품은 스캔, 없는 품목은 작업자 수량 확인으로 확인한다 (DC-205 A, 2차).'),
   yn('BUNDLE_DELIVERY_YN','묶음 배송 가능 여부 (요청 때 사본)','Bundle Delivery Allowed Flag (Copied at Request)','Y',
      '출고 요청을 만들 때 실물 SKU의 상품 판매 상세 `PRD_STYLE_SALE_DETAIL.BUNDLE_DELIVERY_YN`을 복사하고 바꾸지 않는다(단독 배송 `SEPARATE`이면 상품 CHECK로 N). 사은품·비주문 실물 줄은 `Y`. '
      'N이면 이 줄을 담은 운송장에는 이 줄 하나만 담는다(같은 줄 수량 여러 개는 허용, 출고 합포장은 허용). 포장 판단과 매일 검증은 상품 현재 값이 아니라 이 사본을 본다 (상품 PC-298 A, DC-175 A, DC-176 A). '
@@ -273,7 +274,8 @@ table(t='DLV_SHIPMENT_REQUEST_ITEM', ko='출고 요청 상품 (요청 안의 대
       'UK 함수 인덱스 3개 (같은 요청 안 같은 대상·같은 원래 줄 중복 방지, DC-114 A·재확인 A): (`SHIPMENT_REQUEST_ID`, `ORDER_ITEM_ID`, `(COALESCE(ORIGINAL_SHIPMENT_REQUEST_ITEM_ID, 0))`), '
       '(`SHIPMENT_REQUEST_ID`, `FREEBIE_ORDER_ID`, `(COALESCE(ORIGINAL_SHIPMENT_REQUEST_ITEM_ID, 0))`), (`SHIPMENT_REQUEST_ID`, `CLAIM_ITEM_ID`, `(COALESCE(ORIGINAL_SHIPMENT_REQUEST_ITEM_ID, 0))`). '
       '대상이 NULL인 행은 걸리지 않는다. 원래 줄이 없으면 0이라 같은 대상 두 줄을 막고, 재발송은 원래 줄마다 한 줄을 허용한다(합포장 박스 전체 재발송)',
-      'IX `SHIPMENT_REQUEST_ID` (FK), `SKU_ID` (FK), `ORDER_ITEM_ID`, `FREEBIE_ORDER_ID`, `CLAIM_ITEM_ID` (값 참조), (`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`) (FK)'],
+      'IX `SHIPMENT_REQUEST_ID` (FK), `SKU_ID` (FK), `ORDER_ITEM_ID`, `FREEBIE_ORDER_ID`, `CLAIM_ITEM_ID` (값 참조), (`ORIGINAL_WAYBILL_ID`, `ORIGINAL_SHIPMENT_REQUEST_ITEM_ID`) (FK)',
+      'IX `IX_DLV_SHIPMENT_REQUEST_ITEM_FREEBIE_ITEM_ID` (`FREEBIE_ITEM_ID`) (FK, 부모 2차라 FK 제약은 2차, DC-204 A)'],
  check=['대상 3개(`ORDER_ITEM_ID`, `FREEBIE_ORDER_ID`, `CLAIM_ITEM_ID`): 원인이 비주문 출고이면 셋 다 NULL, 다른 원인이면 정확히 하나만 NOT NULL (선행 6, DC-40 A)',
         '실물 2개(`SKU_ID`, `FREEBIE_ITEM_ID`) 중 정확히 하나만 NOT NULL. `FREEBIE_ORDER_ID`가 NOT NULL이면 `FREEBIE_ITEM_ID` NOT NULL, `ORDER_ITEM_ID`가 NOT NULL이면 `SKU_ID` NOT NULL (DC-67 A)',
         '`PACKED_TOTAL_QTY + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY <= REQUEST_QTY`, `SHIPPED_QTY <= PACKED_TOTAL_QTY` (DC-111 A, DC-109 A. 출고 수량은 포장 수량 합계에 들어 있어 따로 더하지 않는다)',
@@ -914,8 +916,8 @@ table(t='DLV_PICKUP_REQUEST_ITEM', ko='회수 요청 상품 (요청 안의 회�
  ]),
  ('실물', [
   fk('SKU_ID','실물 SKU 식별 번호','Physical SKU Identifier','PRD_SKU','Y','','판매 상품. 실물 둘 중 정확히 하나 (CK).'),
-  ('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier',ID,'Y','','FK 예정 → `SCM_FREEBIE_ITEM` (후보)',
-   '돌려받는 사은품 (DC-46 A). 품목 마스터(후보 `SCM_FREEBIE_ITEM`)는 창고 도메인(공급·정산 `SCM`)에서 만들고 그때 FK를 건다 (DC-202 A).'),
+  fk('FREEBIE_ITEM_ID','실물 사은품 식별 번호','Physical Free Gift Item Identifier','SCM_FREEBIE_ITEM','Y','',
+     '돌려받는 사은품 (DC-46 A). 창고의 사은품 품목 마스터(2차, WC-101~WC-128)를 가리킨다. 출고 요청 상품과 같은 방식이다 (DC-202 A, DC-204 A, DC-90 A).'),
  ]),
  ('수량', [
   qty('REQUEST_QTY','회수 요청 수량','Pickup Requested Quantity',d='',ck='CK (>= 1)'),
@@ -924,7 +926,7 @@ table(t='DLV_PICKUP_REQUEST_ITEM', ko='회수 요청 상품 (요청 안의 회�
   qty('CANCELED_QTY','취소 수량','Canceled Quantity','회수 접수 전 클레임 철회·변경으로 빠진 수량.'),
  ]),
  ],
- idx=['IX `PICKUP_REQUEST_ID`, `SKU_ID` (FK), `CLAIM_ITEM_ID` (값 참조)'],
+ idx=['IX `PICKUP_REQUEST_ID`, `SKU_ID` (FK), `CLAIM_ITEM_ID` (값 참조)', 'IX `IX_DLV_PICKUP_REQUEST_ITEM_FREEBIE_ITEM_ID` (`FREEBIE_ITEM_ID`) (FK, DC-204 A)'],
  check=['실물 2개(`SKU_ID`, `FREEBIE_ITEM_ID`) 중 정확히 하나만 NOT NULL',
         '`BOOKED_QTY + CANCELED_QTY <= REQUEST_QTY`'])
 
@@ -1601,7 +1603,7 @@ CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST',
 CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
 UNCONFIRMED_VALS = {('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'WAREHOUSE_WORK_CANCELED'), ('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'DISPATCH_VOIDED')}  # DC-184 A 새 값, DC-185 A 뜻 넓힘 (2026-12-05 DC-179 A로 INSPECTION_SHORTAGE 확정, 전 값은 git 이력)
-P1_UNCONFIRMED_X = {'DC-196 A'}  # DC-196 A (2026-12-07) 관리자 FK 인덱스 (2026-12-05 DC-180 A로 DC-175 A 행 확정, 전 값은 git 이력)
+P1_UNCONFIRMED_X = {'DC-196 A', 'DC-204 A'}  # DC-196 A (2026-12-07) 관리자 FK 인덱스 (2026-12-05 DC-180 A로 DC-175 A 행 확정, 전 값은 git 이력)
 P1_UNCONFIRMED_COLS = {('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'), ('DLV_WAYBILL', 'WAYBILL_MANUAL_CHECK_REASON_CD'),  # DC-203 A (2026-12-08) 길이 30 → 40
                       
                        ('DLV_WAYBILL', 'MANUAL_DELIVERY_INPUT_ADMIN_ID'), ('DLV_WAYBILL', 'PACK_VERIFIED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'SHORTAGE_CONFIRMED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID')}  # DC-196 A (2026-12-07) 관리자 FK  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
@@ -1625,7 +1627,7 @@ CONFIRM = [
  ('신고 가액 할증', '신고 가액 구간별 할증이 있는지와 기준 금액 (DC-10 B).', '`DLV_WAYBILL.DECLARED_VALUE_AMT` · 택배사 계약'),
  ('웹훅 서명', '택배사가 추적 웹훅에 서명을 주는지.', '`DLV_COURIER_INTERFACE_LOG` · 택배사 API'),
  ('시퀀스 CACHE', '[닫힘] MySQL `AUTO_INCREMENT`라 CACHE가 없다 (MY-1 A, 2026-12-03). 당시 제안: 고빈도(100): 출고 요청, 요청 상품, 출고, 운송장, 추적 이벤트(출고·회수), 상태 이력, 연동 로그. 나머지 20 (회수 요청·접수·운송장·상태 이력은 2026-12-03 제안).', '전체'),
- ('다른 도메인 FK', '비판매 품목 마스터(WMS)는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 1차 `SCM_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
+ ('다른 도메인 FK', '비판매 품목 마스터는 2026-12-12 DC-204 A로 FK → `SCM_FREEBIE_ITEM`(창고, 2차)로 닫음. 창고는 1차 `SCM_WAREHOUSE`에 FK를 건다 (DC-66 A). 클레임·클레임 상품은 2026-12-06 DC-194 A로 `CLM_CLAIM`·`CLM_CLAIM_ITEM`(이름 후보) 값 참조로 닫음.', '`FREEBIE_ITEM_ID`'),
  ('회수 테이블의 2차 컬럼 상세', '회수 테이블 8개(2차)는 출고 쪽과 같은 모양으로 옮겨 만든 제안이다 (DC-85 A). 회수 운송장의 포장 확인·신고 가액, 회수 운송장 상품의 미수령 확정은 두지 않았다(검수는 클레임·재고). 2차 확정 검토 때 컬럼을 정한다.', '`DLV_PICKUP_*`'),
  ('택배 집화 가능 여부', '시스템 영업일 달력 `SYS_BUSINESS_CALENDAR.CARRIER_PICKUP_YN`이 N인 날을 건너뛴다 (DC-26 A, 시스템 SY-21 A, DC-198 A).', '도착 예정일 계산'),
 ]
@@ -1637,7 +1639,7 @@ PHASE = {t: '1차' for t in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM'
 # 운임표·도서산간 기준표 FK는 1차-9 B로 1차 흐름에서 늘 NULL이라(운임 4개 모두 NULL, 도서산간 주문은 막음) "1차 생성 (2차 사용, FK 2차)".
 # 2026-12-04 사용자 지시 "1차 생성 (2차 사용)은 '1차' 라고 변경해줘.": 차수 칸의 "1차 생성 (2차 사용)"은 "1차", "1차 생성 (2차 사용, FK 2차)"는 "1차 (FK 2차)"로 적는다. 2차에 쓰기 시작한다는 사정은 각 결정 기록(DC-n)에 남아 있다. 키는 그대로 두어 어느 컬럼이었는지 남긴다.
 # 2026-12-05 사용자 지시 "(FK 2차)조 삭제": "1차 (FK 2차)" 6개도 "1차"로 적는다. FK 제약을 부모 테이블(2차)을 만들 때 거는 것(1차-6 A)은 그대로이고 정의서 검토 방법 상자에 적는다.
-# 창고 FK는 `SCM_WAREHOUSE`가 1차라 FK도 1차다 (DC-66 A). 비판매 품목 FK(WMS)는 "FK 예정"이라 따로 표시하지 않는다. 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
+# 창고 FK는 `SCM_WAREHOUSE`가 1차라 FK도 1차다 (DC-66 A). 사은품 품목 FK는 부모가 2차라 FK 제약 2차다 (DC-204 A, 1차-6 A). 1차 테이블 안에서 2차에만 쓰는 나머지 컬럼은 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
 PHASE_COL = {('DLV_STATUS_HIST', 'SOURCE_TRACKING_EVENT_ID'): '1차', ('DLV_STATUS_HIST', 'SOURCE_ORDER_RECORD_ID'): '1차', ('DLV_STATUS_HIST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차', ('DLV_WAYBILL', 'DELIVERY_EVIDENCE_PROOF_REF_VAL'): '1차', ('DLV_SHIPMENT_REQUEST', 'SOURCE_WAYBILL_ACCIDENT_ID'): '1차',
              ('DLV_SHIPMENT_REQUEST', 'PRECEDING_PICKUP_REQUEST_ID'): '1차',  # DC-92 A
              ('DLV_SHIPMENT', 'REMOTE_AREA_POSTCODE_ID'): '1차',

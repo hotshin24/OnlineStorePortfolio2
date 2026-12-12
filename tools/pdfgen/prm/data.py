@@ -36,7 +36,7 @@ def table(**kw):
     T.append(kw)
 
 _ADM = '관리자 FK 제약은 관리자 테이블 뒤 별도 Flyway 파일 (구현결정 IM-8 A).'
-_FRB = 'FK 예정 → `SCM_FREEBIE_ITEM` (후보)'
+_FRB = 'FK → `SCM_FREEBIE_ITEM`'  # PM-151 A (2026-12-12): 창고 WC-101~WC-128로 마스터가 생겨 FK
 
 # =========================================================== 1. 캠페인
 table(t='PRM_CAMPAIGN', ko='프로모션 캠페인', en='Promotion Campaign', ldel=True,
@@ -169,9 +169,9 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
  ]),
  ('사은품 (유형 사은품 행사만)', [
   ('FREEBIE_ITEM_ID', '사은품 식별 번호', 'Free Gift Item Identifier', ID, 'Y', '', _FRB + ', CK (테이블 수준)',
-   '줄 사은품 (PM-29 A). 사은품 행사면 필수, 아니면 NULL (CK). 사은품 마스터는 WMS 2차 설계 때 만들고 FK를 건다(재고 `FREEBIE_ITEM_ID`와 같은 대상). 증정 기간 = 정책 기간.'),
+   '줄 사은품 (PM-29 A). 사은품 행사면 필수, 아니면 NULL (CK). 창고 사은품 품목 마스터를 FK로 가리킨다(재고 `FREEBIE_ITEM_ID`와 같은 대상, PM-151 A). 사용 여부 N인 품목은 새 행사에 걸지 않는다(앱 검사, 창고 WC-123 A). 증정 기간 = 정책 기간.'),
   ('SUBSTITUTE_FREEBIE_ITEM_ID', '대체 사은품 식별 번호', 'Substitute Free Gift Item Identifier', ID, 'Y', '', _FRB + ', CK (테이블 수준)',
-   '사은품 재고가 없을 때 주는 것 1개 (PM-29 A). 둘 다 없으면 사은품 없이 주문하고 주문서에 안내. 사은품 행사가 아니면 NULL, 사은품과 같으면 안 됨 (CK).'),
+   '사은품 재고가 없을 때 주는 것 1개 (PM-29 A). 둘 다 없으면 사은품 없이 주문하고 주문서에 안내. 사은품 행사가 아니면 NULL, 사은품과 같으면 안 됨 (CK). 사은품과 같이 FK (PM-151 A). 행사 중 사은품이 사용 중지되면 새 주문은 사용 중인 대체 사은품을 받는다 (PM-152 A).'),
   qty('FREEBIE_QTY', '증정 수량', 'Free Gift Quantity', '사은품 행사면 1 이상 필수, 아니면 NULL (CK).', null='Y', df='', ck='CK (테이블 수준)'),
  ]),
  ('결재', [
@@ -202,7 +202,7 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
       'IX `IX_PRM_DISCOUNT_POLICY_EXHIBITION_ID` (`EXHIBITION_ID`, FK, PM-60 A)',
       'IX `IX_PRM_DISCOUNT_POLICY_AUTHOR_ADMIN_USER_ID` (`AUTHOR_ADMIN_USER_ID`, FK)',
       'IX `IX_PRM_DISCOUNT_POLICY_APPROVAL_ADMIN_USER_ID` (`APPROVAL_ADMIN_USER_ID`, FK)',
-      'IX `IX_PRM_DISCOUNT_POLICY_FREEBIE_ITEM_ID` (`FREEBIE_ITEM_ID`), `IX_PRM_DISCOUNT_POLICY_SUBSTITUTE_FREEBIE_ITEM_ID` (`SUBSTITUTE_FREEBIE_ITEM_ID`) (FK 예정)',
+      'IX `IX_PRM_DISCOUNT_POLICY_FREEBIE_ITEM_ID` (`FREEBIE_ITEM_ID`), `IX_PRM_DISCOUNT_POLICY_SUBSTITUTE_FREEBIE_ITEM_ID` (`SUBSTITUTE_FREEBIE_ITEM_ID`) (FK, PM-151 A)',
       '테이블 간 조건 (PM-1 A): 주문 상품 상세 `PROMOTION_ID`는 즉시 할인·함께 구매 할인, `PAYMENT_METHOD_PROMOTION_ID`는 결제 수단 행사, 주문 부가 정보 `PROMOTION_ID`는 사은품 행사, 회원 쿠폰은 쿠폰 유형 정책만 (애플리케이션 검사 + 매일 검증)',
       '테이블 간 조건 (PM-24 A): 함께 구매 할인은 포함 대상 행에 구성 그룹 번호가 2개 이상 (애플리케이션 검사 + 매일 검증)'],
  check=['`POLICY_END_AT` > `POLICY_START_AT` (PM-5 A)',
@@ -525,7 +525,6 @@ CONFIRM = [
  ('정책값', '`PROMOTION_POLICY` 5개는 제안값이고 결재 필요 예산 금액은 [미정]이다. 출시 전에 정한다 (CM-26 A).', '`PROMOTION_POLICY`'),
  ('다른 도메인 반영', '프로모션이 넘긴 일(주문 FK 대상·OC-45 C 닫힘, 상품 표시 가격 캐시·캠페인 FK·신상품 선구매 규칙, 재고 기획전 ID, 결제 적립 근거 정책 ID·외부 적립 행사 코드 그룹, 회원 16-1 문구, '
   '시스템 재사용 금지 유형·데이터 변경 대상, 배치 작업 5개, 전시 기획전, 알림 캠페인 ID)은 각 도메인을 다시 열 때 그 도메인 결정 번호로 묻는다.', '정책명세 넘김 사항'),
- ('사은품 마스터', '`SCM_FREEBIE_ITEM`(후보)은 WMS 2차 본 설계 때 만든다. 그때 사은품·대체 사은품 FK를 건다 (PM-29 A).', '`FREEBIE_ITEM_ID`, `SUBSTITUTE_FREEBIE_ITEM_ID`'),
  ('2차 DDL', '모두 2차라 1차 DDL(63개)에 없다 (PM-41 A). DDL 대응 파일은 2차 때 만든다. 테스트 데이터는 컬럼 검토용으로만 만들었다(DB 적재 검증은 2차).', '구현 2차'),
 ]
 

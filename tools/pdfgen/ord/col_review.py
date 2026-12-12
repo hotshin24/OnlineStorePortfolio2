@@ -3521,6 +3521,13 @@ C += [
  _h1210b('OC-357', '주문 정책명세 주문서 항', 'A', '"a, a, a, a, a, a, a" (그룹 1)',
   '주문 정책명세 배송비 조에 "결제 전 주문서에 배송비를 포함한 총금액을 보인다" 항 끝 문장(컬럼 없음, 전시 PM-100 A). 전시 정책명세 넘김(주문) 줄 [반영].', first='OC-351'),
 ]
+from q1212 import entry as _h1212  # 2026-12-12 사은품·운영자재 넘김 받기 (handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위)
+C += [
+ _h1212('OC-358', '`ORD_ORDER_SUPPLEMENT.FREEBIE_ITEM_ID`',
+  'FK → `SCM_FREEBIE_ITEM`(창고, 2차, 주문 부가 정보도 2차라 제약 2차), IX `IX_ORD_ORDER_SUPPLEMENT_FREEBIE_ITEM_ID`. 설명의 [확인 필요: 재고·창고 도메인 테이블이 정해지면 FK]를 지우고 가리키는 품목은 지울 수 없음(창고 WC-124 A). `CONFIRM` 다른 도메인 FK에서 사은품을 뺌. 정책명세 사은품 조 새 항. ERD 주문 관계 요약에 사은품 품목 상자·선 1개.'),
+ _h1212('OC-359', '`ORD_ORDER_SUPPLEMENT.FREEBIE_UNIT_VALUE_AMT` 설명, 정책명세 사은품 조',
+  '컬럼 없음. 가액 사본 원천을 `SCM_FREEBIE_ITEM.FREEBIE_VALUE_AMT`로(OC-340 A "마스터 가액 컬럼은 사은품 마스터 설계 때"를 닫음), 주문 생성 트랜잭션이 상품 행 뒤·주문 행 INSERT 앞에 품목 행을 `FOR SHARE`로 읽어 사용 여부 Y 확인 뒤 복사, 사용 여부 N이면 사은품을 넣지 않음. 정책명세 사은품 조 새 항(2차).'),
+]
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

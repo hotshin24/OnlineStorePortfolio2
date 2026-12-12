@@ -46,8 +46,8 @@ def table(**kw):
     T.append(kw)
 
 WH = 'FK 예정 → `SCM_WAREHOUSE` (후보)'
-FRB = 'FK 예정 → `SCM_FREEBIE_ITEM` (후보)'
-SUP = 'FK 예정 → `SCM_SUPPLY_ITEM` (후보)'
+FRB = 'FK → `SCM_FREEBIE_ITEM`'  # IC-525 A (2026-12-12): 창고 WC-101~WC-128로 마스터가 생겨 FK (전에는 "FK 예정 (후보)")
+SUP = 'FK → `SCM_SUPPLY_ITEM`'  # IC-525 A
 ADM = '관리자 `SYS_ADMIN_USER.ADMIN_USER_ID` FK (관리자 AD-1 A, IC-513 A).'
 
 # =========================================================== 1. 현재고
@@ -1225,7 +1225,7 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
      '같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치). '
      '선반별 수량은 담지 않는다. 지정 전이면 NULL. FK 제약은 이 테이블과 같은 2차에 만든다. 예: 이천 에코백은 `A-01-03`.'),
   ('FREEBIE_ITEM_ID','사은품 식별 번호','Free Gift Item Identifier',ID,'N','',FRB,
-   '사은품 마스터는 WMS가 갖는다 (상품 M-12 C, IC-40 B). 판매 상품을 사은품으로 주는 일은 없다 (주문 4-4 A).'),
+   '사은품 품목 마스터 `SCM_FREEBIE_ITEM`(창고, 2차, WC-101~WC-128)을 가리킨다 (상품 M-12 C, IC-40 B, IC-525 A). 사용 여부 N인 품목에는 새 현재고 행을 만들지 않는다(앱 검사, 창고 WC-123 A). 판매 상품을 사은품으로 주는 일은 없다 (주문 4-4 A).'),
  ]),
  ('증정 가능·소진', [
   ('GENERAL_ISSUABLE_QTY','신규 증정 가능 수량 (생성 컬럼)','General Issuable Quantity (Generated)',QTY,'N','','생성 컬럼 (VIRTUAL)',
@@ -1290,7 +1290,8 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
  ]),
  ],
  idx=['UK `UK_INV_FREEBIE_STOCK_WAREHOUSE_FREEBIE_ITEM` (`WAREHOUSE_ID`, `FREEBIE_ITEM_ID`)',
-      'IX `LOCATION_ID` (FK, 로케이션을 지우거나 사용 중지하기 전 검사, IC-389 A)'],
+      'IX `LOCATION_ID` (FK, 로케이션을 지우거나 사용 중지하기 전 검사, IC-389 A)',
+      'IX `IX_INV_FREEBIE_STOCK_FREEBIE_ITEM_ID` (`FREEBIE_ITEM_ID`) (FK, 품목을 지우기 전 검사, IC-525 A)'],
  check=['`AVAILABLE_QTY >= 0` (정상 >= 예약, IC-45 C). 수량 4개(정상, 불량, 예약, 안전 재고)는 각각 >= 0. 생성 컬럼 3개는 세지 않는다',
         '`FREEBIE_ISSUE_STATUS_CD` = ACTIVE이면 `ISSUE_STOP_REASON_CD` NULL, 아니면 NOT NULL (IC-382 A)',
         '`ISSUE_STOP_REASON_CD` = ETC이면 `ISSUE_STOP_REASON_DESC` NOT NULL. 사유가 NULL이면 조건이 거짓이라 설명은 NULL이어도 통과한다 (IC-382 A)',
@@ -1394,7 +1395,7 @@ table(t='INV_SUPPLY_STOCK', ko='운영자재 현재고 (창고별 포장재·수
   ('SUPPLY_STOCK_ID','운영자재 현재고 고유 식별 번호','Operating Supply Stock Unique Identifier',ID,'N','','PK',
    '운영자재 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
   fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','창고 정의서 (IC-381 A, WC-1~WC-12)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).'),
-  ('SUPPLY_ITEM_ID','운영자재 식별 번호','Operating Supply Item Identifier',ID,'N','',SUP,'운영자재 마스터는 WMS가 갖는다 (IC-40 B).'),
+  ('SUPPLY_ITEM_ID','운영자재 식별 번호','Operating Supply Item Identifier',ID,'N','',SUP,'운영자재 품목 마스터 `SCM_SUPPLY_ITEM`(창고, 2차, WC-101~WC-128)을 가리킨다 (IC-40 B, IC-525 A). 사용 여부 N인 품목에는 새 현재고 행을 만들지 않는다(앱 검사, 창고 WC-123 A).'),
  ]),
  ('수량', [
   qty('NORMAL_QTY','정상 수량','Normal Quantity','쓸 수 있는 수 (IC-44 B). 못 쓰는 것은 바로 폐기 원장으로 뺀다. 예: 비에 젖은 박스 50개.'),
@@ -1409,7 +1410,8 @@ table(t='INV_SUPPLY_STOCK', ko='운영자재 현재고 (창고별 포장재·수
    '장기 미사용 자재를 뽑는다. 원장이 보존 기간 뒤 지워져도 남는다. 예: 지난 시즌 전용 박스는 폐기가 있어도 8월 사용 일시 그대로다.'),
  ]),
  ],
- idx=['UK `UK_INV_SUPPLY_STOCK_WAREHOUSE_SUPPLY_ITEM` (`WAREHOUSE_ID`, `SUPPLY_ITEM_ID`)'],
+ idx=['UK `UK_INV_SUPPLY_STOCK_WAREHOUSE_SUPPLY_ITEM` (`WAREHOUSE_ID`, `SUPPLY_ITEM_ID`)',
+      'IX `IX_INV_SUPPLY_STOCK_SUPPLY_ITEM_ID` (`SUPPLY_ITEM_ID`) (FK, 품목을 지우기 전 검사, IC-525 A)'],
  check=['`NORMAL_QTY >= 0`'])
 
 # =========================================================== 12. 운영자재 원장
@@ -1463,7 +1465,8 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
  check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 기초 재고는 모두 NULL (IC-497 A)', '사유별 증감 방향 고정. 정정 행은 반대', '증감이 0인 행은 막는다',
         '구매 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL', '`BUSINESS_DT <= DATE(CREATED_AT)`',
         '실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID` 모두 NULL (IC-118 A). 자기 승인 금지. `ABS(NORMAL_DELTA_QTY)` > 기준이면 `APPROVED_ADMIN_ID` NOT NULL (IC-110 A, IC-111 A)',
-        '세부 사유가 분실·파손이면 정상 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_SUPPLY_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)'])
+        '세부 사유가 분실·파손이면 정상 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_SUPPLY_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)',
+        '테이블 간 조건 (애플리케이션 검사 + 매일 검증 배치, IC-526 A): 포장재 사용이면 현재고의 운영자재 품목 종류 대분류(`SUPPLY_ITEM_TYPE` `ATTR1`)가 `PACKAGING`, 수선 사용이면 `REPAIR_MATERIAL` (창고 WC-114 A). 정정 행은 원래 행의 사유를 따른다'])
 
 # =========================================================== 13. 운영자재 월말 스냅샷
 table(t='INV_SUPPLY_MONTHLY_SNAPSHOT', ko='운영자재 월말 스냅샷 (월말 수량과 월 수불)', en='Operating Supply Month-End Snapshot',
@@ -1674,8 +1677,8 @@ CODES = {
    ('OPENING_STOCK','기초 재고','Opening Stock','정상 +, 불량 +(각 0 이상). 재고를 바꾼 처리 5개와 속한 입고 예정 모두 NULL. 사은품 현재고 행마다 1회, 키 `OPENING:{사은품 현재고 ID}`. 2차 시작 때 이미 창고에 있는 사은품을 넣는다. `ATTR2` N (IC-497 A, 판매 상품 IC-82 A와 같은 방식)')),
  'SUPPLY_LEDGER_REASON_CD': vals(
    ('PURCHASE_INBOUND','구매 입고','Purchase Inbound','정상 +. 재고를 바꾼 처리 WMS 입고, 속한 입고 예정 필수 (IC-49 C)'),
-   ('PACKAGING_USE','포장재 사용','Packaging Material Use','정상 −. 하루 사용량 일괄 차감. 재고를 바꾼 처리 WMS 포장재 사용 집계 (T-7 A). `ATTR1` 판관비 (운반비)'),
-   ('REPAIR_MATERIAL_USE','수선 사용','Repair Material Use','정상 −. 수선 건마다. 재고를 바꾼 처리 클레임 상품 (3-8 A, T-7 A, IC-511 A). `ATTR1` 판관비 (수선비)'),
+   ('PACKAGING_USE','포장재 사용','Packaging Material Use','정상 −. 하루 사용량 일괄 차감. 재고를 바꾼 처리 WMS 포장재 사용 집계 (T-7 A). 품목 종류 대분류 포장재만 (IC-526 A). 박스는 운송장 박스 규격별 수를 배치 실행 때 사용 중인 그 규격 품목에서 빼고, 모자라면 0까지만 뺀다 (IC-527 A). `ATTR1` 판관비 (운반비)'),
+   ('REPAIR_MATERIAL_USE','수선 사용','Repair Material Use','정상 −. 수선 건마다. 재고를 바꾼 처리 클레임 상품 (3-8 A, T-7 A, IC-511 A). 품목 종류 대분류 수선 부자재만 (IC-526 A). `ATTR1` 판관비 (수선비)'),
    ('DISPOSAL','폐기','Disposal','정상 −. 재고를 바꾼 처리 WMS 처분 작업'),
    ('STOCKTAKE_ADJUSTMENT','실사 조정','Stocktake Adjustment','정상 ±. 재고를 바꾼 처리 재고 예외 (7-7 A, IC-48 A)'),
    ('OPENING_STOCK','기초 재고','Opening Stock','정상 + (0 이상). 재고를 바꾼 처리 5개와 속한 입고 예정 모두 NULL. 운영자재 현재고 행마다 1회, 키 `OPENING:{운영자재 현재고 ID}`. 2차 시작 때 이미 창고에 있는 자재를 넣는다. `ATTR2` N (IC-497 A, 판매 상품 IC-82 A와 같은 방식)')),
@@ -2073,7 +2076,7 @@ PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 
 EXTERNAL_SOURCED = set()
 
 CONFIRM = [
- ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 포장재 사용 집계, 실사), 클레임(검수 결과, 수선), SCM(발주 라인), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고·사은품·운영자재는 FK 예정 (1-6 A, IC-40 B).', '원천·참조 컬럼'),
+ ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 포장재 사용 집계, 실사), 클레임(검수 결과, 수선), SCM(발주 라인), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 창고는 FK, 사은품·운영자재 품목은 2026-12-12 IC-525 A로 FK `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM` (1-6 A, IC-40 B).', '원천·참조 컬럼'),
  ('보류 건·안전 재고 이력 컬럼', '보류 건 컬럼은 2026-12-02 IC-294~IC-308로 보강했다(업무 13 → 27, 보류 수량은 정정 때만 고침, 발생 경로·보류 계기 문서, 담당·검토 일정, 행 버전). 이름은 후보이고 확정 검토 전이다. 안전 재고 변경 이력은 2026-11-29 확정했다.', '`INV_STOCK_HOLD`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
  ('사은품 예약 대사', '사은품 예약 수량 = 주문 부가 정보에서 예약 중인 사은품 수량의 사은품 현재고별 합계를 맞춰 볼지(내부 대사 ②와 같은 방식). 주문 쪽에 사은품 현재고 식별 번호와 예약 상태가 있어야 한다 (주문 넘김 사항, IC-395 A).', '`INV_FREEBIE_STOCK.RESERVED_QTY`'),

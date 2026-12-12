@@ -409,18 +409,18 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
   ('MINOR_CANCELLATION_RIGHT_NOTIFIED_AT','미성년자 계약 취소권 고지 일시','Minor Cancellation Right Notified At',TS,'Y','','CK (테이블 수준)','회원 C-83. 전자상거래법 13조 3항. 계약 전 고지라 결제 완료 일시보다 늦을 수 없다 (OC-120 A).'),
  ]),
  ('사은품', [  # OC-139 A, OC-143 A (미성년 주문 다음, 개인정보 파기 앞)
-  ('FREEBIE_ITEM_ID','사은품 식별 번호','Free Gift Item Identifier',ID,'Y','','CK (테이블 수준)','주문 하나에 사은품 1종 (OC-139 A, 4-4 A의 주문 1 : N을 바꿈). 사은품 마스터를 가리킨다 (상품 M-12 C, 재고 IC-38 A). '
-   '사은품 현재고 예약에 성공했을 때만 채우고, 소진되면 비워 두고 주문은 진행한다 (5-6 A, 재고 IC-45 C). 출고 요청에 함께 넘긴다. [확인 필요: 재고·창고 도메인 테이블이 정해지면 FK]'),
+  ('FREEBIE_ITEM_ID','사은품 식별 번호','Free Gift Item Identifier',ID,'Y','','FK → `SCM_FREEBIE_ITEM`, CK (테이블 수준)','주문 하나에 사은품 1종 (OC-139 A, 4-4 A의 주문 1 : N을 바꿈). 창고의 사은품 품목 마스터(2차)를 가리킨다 (상품 M-12 C, 재고 IC-38 A, OC-358 A). '
+   '사은품 현재고 예약에 성공했을 때만 채우고, 소진되면 비워 두고 주문은 진행한다 (5-6 A, 재고 IC-45 C). 출고 요청에 함께 넘긴다. 주문이 가리키는 품목은 지울 수 없다(창고 WC-124 A).'),
   ('FREEBIE_QTY','사은품 수량','Free Gift Quantity','INT','Y','','CK (테이블 수준)','사은품이 있을 때만 채운다. 1 이상 (NULL이면 통과).'),
   ('FREEBIE_UNIT_VALUE_AMT','사은품 1개 가액','Free Gift Unit Value Amount','DECIMAL(15,0)','Y','','CK (테이블 수준)','주문 생성 때 사은품 마스터의 가액을 복사한 값. 마스터 가액이 뒤에 바뀌어도 그대로 둔다. '
-   '클레임의 사은품 미반환 차감액 = 미반환 수량 × 이 값 (클레임 CL-20 A). 사은품이 있으면 NOT NULL, 0 이상. 마스터 가액 컬럼은 사은품 마스터 설계 때 정한다 (OC-340 A).'),
+   '클레임의 사은품 미반환 차감액 = 미반환 수량 × 이 값 (클레임 CL-20 A). 사은품이 있으면 NOT NULL, 0 이상. 원천은 창고 `SCM_FREEBIE_ITEM.FREEBIE_VALUE_AMT`(고지 가액, 창고 WC-111 A)이고, 주문 생성 트랜잭션이 품목 행을 `FOR SHARE`로 읽어 사용 여부 Y를 확인한 뒤 그 시점 값을 복사한다 (OC-340 A, OC-359 A).'),
   fk('PROMOTION_ID','사은품 근거 프로모션 식별 번호','Free Gift Basis Promotion Identifier','PRM_DISCOUNT_POLICY','Y','IX, CK (테이블 수준)','사은품을 준 사은품 행사 정책(유형 `FREEBIE`). 사은품이 없으면 NULL. 두 테이블 모두 2차 (OC-343 A).'),
  ]),
  ('개인정보 파기', [
   ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','`ORD_ORDER_DETAIL`의 파기 예정 일자가 지나 파기 배치가 이 행의 개인정보(선물 받는 사람 이름·휴대폰)를 NULL로 바꾼 시각. 주문 상세와 같은 트랜잭션에서 채운다. 선물이 거절·배송지 입력 기한 만료로 끝나면 그 처리 트랜잭션에서 받는 사람 정보를 NULL로 바꾸고 이 값을 채운다 (OC-4 B). 보유 사유·기산일·예정일은 두지 않는다 (규칙 7 예외, OC-133 B).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_SUPPLEMENT_GIFT_ACCEPT_TOKEN_HASH`', 'IX `IX_ORD_ORDER_SUPPLEMENT_PROMOTION_ID` (FK, OC-343 A)',
+ idx=['UK `UK_ORD_ORDER_SUPPLEMENT_GIFT_ACCEPT_TOKEN_HASH`', 'IX `IX_ORD_ORDER_SUPPLEMENT_PROMOTION_ID` (FK, OC-343 A)', 'IX `IX_ORD_ORDER_SUPPLEMENT_FREEBIE_ITEM_ID` (FK, OC-358 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_GIFT_RECIPIENT_MOBILE_PHONE_NUMBER_HASH` (받은 선물함, OC-110 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_GIFT_PENDING_INPUT_DUE_AT` (선물 기한 배치, 함수 인덱스 `((CASE WHEN GIFT_ACCEPTED_AT IS NULL AND GIFT_REJECTED_AT IS NULL THEN GIFT_ADDRESS_INPUT_DUE_AT END))`. 선물 수락 대기 상태는 `ORD_ORDER`와 조인해 거른다, OC-70 A, OC-131 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_LEGAL_GUARDIAN_CONSENT_ID` (FK, OC-78 A)',
@@ -1105,7 +1105,7 @@ P1_UNCONFIRMED_VALS = set()
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
- ('다른 도메인 FK', '`FREEBIE_ITEM_ID`, 장바구니·주문 상품의 `AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다 (쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차. 장바구니 기획전·콘텐츠는 OC-352 A로 FK, 주문 상품 기획전·콘텐츠는 OC-351 A로 값 참조 + 번호 사본, 상태 이력·처리 기록의 문의는 OC-354 A·OC-355 A로 `CLM_INQUIRY` FK). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, STL'),
+ ('다른 도메인 FK', '장바구니·주문 상품의 `AFFILIATE_ID`는 해당 도메인 테이블이 정해지면 FK로 건다 (사은품 `FREEBIE_ITEM_ID`는 2026-12-12 OC-358 A로 `SCM_FREEBIE_ITEM` FK, 제약 2차. 쿠폰·프로모션 칸 7개는 OC-343 A로 `PRM_MEMBER_COUPON`·`PRM_DISCOUNT_POLICY` FK, 제약 2차. 장바구니 기획전·콘텐츠는 OC-352 A로 FK, 주문 상품 기획전·콘텐츠는 OC-351 A로 값 참조 + 번호 사본, 상태 이력·처리 기록의 문의는 OC-354 A·OC-355 A로 `CLM_INQUIRY` FK). 상태 이력의 원인 컬럼(결제, 출고 요청, 출고, 클레임, 대체 주문)은 FK 없는 값 참조다 (OC-163 A, OC-171 A).', 'WMS, STL'),
  ('기획전·제휴처 소속', '기획전 테이블의 소속(DSP / PRM)은 전시·프로모션 도메인을 설계할 때 정한다 (OC-45 C). 크리에이터·제휴처 마스터의 소속(SYS / STL)과 개인 크리에이터의 개인정보 항목·보유 기간·원천징수(세무 확인)는 정산 도메인을 설계할 때 정한다 (OC-46 C).', 'DSP, PRM, SYS, STL'),
  ('회원 배송지 다시 열 때', '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 생성 컬럼(VIRTUAL)으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
  ('재입고 알림 신청 경로', '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),

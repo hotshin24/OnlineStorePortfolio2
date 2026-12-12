@@ -1,6 +1,6 @@
 # 프로모션(PRM) 도메인 관계 요약 ERD (컬럼 없이 테이블과 관계만, clm/erd_clm.py와 같은 구조, 2026-12-06 PM-1~PM-41). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
 # 단일 출처: tools/pdfgen/prm/data.py. 주문·장바구니·회원 등급이 프로모션 테이블을 가리키는 FK(그 도메인 정의서 쪽, 2차)와 값 참조(클레임, 주문 사본)는 그리지 않고 설명 줄에 적는다.
-# 사은품 FK(`SCM_FREEBIE_ITEM`, WMS 2차 설계 전)는 "FK 예정"이라 그리지 않는다. 관리자 FK가 여럿이면 선 이름을 "관리자 FK n개"로 줄인다.
+# 사은품·대체 사은품 FK는 2026-12-12 PM-151 A로 창고 `SCM_FREEBIE_ITEM` FK가 되어 그린다. 관리자 FK가 여럿이면 선 이름을 "관리자 FK n개"로 줄인다.
 import os, re, sys, html, importlib.util
 from datetime import date
 
@@ -30,7 +30,7 @@ RELS = [(ch, (f'관리자 FK {len(cols)}개' if p == 'SYS_ADMIN_USER' else ', '.
 RELS = [(ch, ('복합 FK (팩·연월·정책)' if p == 'PRM_COUPON_PACK_ITEM' else col), p, req) for ch, col, p, req in RELS]
 ONE = set()
 EXT = sorted({r[2] for r in RELS if r[2] not in BY})
-DOM = {'SYS': '운영 기반 묶음', 'MBR': '회원 도메인', 'PRD': '상품 도메인', 'PRM': '전시 도메인'}
+DOM = {'SYS': '운영 기반 묶음', 'MBR': '회원 도메인', 'PRD': '상품 도메인', 'PRM': '전시 도메인', 'SCM': '공급·정산 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
@@ -38,7 +38,7 @@ def esc(s): return html.escape(s, quote=True)
 def mmd_summary():
     L = ['---', 'title: 마케팅·전시 묶음 · 프로모션 (PRM_) 관계 요약', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prm/erd_prm.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 프로모션 테이블 {len(BY)}개(모두 2차, 이름 후보, PM-1~PM-41). 다른 도메인 상자는 프로모션 FK가 가리키는 테이블이다. '
-         '주문·장바구니·회원 등급이 프로모션 테이블을 가리키는 FK(2차, 그 도메인 쪽)와 값 참조(클레임, 주문 사본), 사은품 FK 예정(`SCM_FREEBIE_ITEM`)은 그리지 않았다. 할인 정책 → 기획전은 전시 설계 때 FK(PM-60 A).',
+         '주문·장바구니·회원 등급이 프로모션 테이블을 가리키는 FK(2차, 그 도메인 쪽)와 값 참조(클레임, 주문 사본). 사은품·대체 사은품은 창고 `SCM_FREEBIE_ITEM` FK(PM-151 A). 할인 정책 → 기획전은 전시 설계 때 FK(PM-60 A).',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께, 관리자 FK는 개수)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -60,10 +60,12 @@ POS = {
     'PRM_CAMPAIGN': (0, 400, SW, SH), 'PRM_DISCOUNT_POLICY': (510, 400, SW, SH), 'SYS_ADMIN_USER': (1020, 400, SW, SH),
     'PRM_COUPON_PACK_ITEM': (0, 620, SW, SH), 'PRM_MEMBER_COUPON': (510, 620, SW, SH), 'MBR_MEMBER': (1020, 620, SW, SH),
     'PRM_COUPON_PACK': (0, 820, SW, SH), 'PRM_MEMBER_COUPON_HIST': (510, 820, SW, SH),
+    'SCM_FREEBIE_ITEM': (1420, 760, SW, SH),  # 사은품·대체 사은품 FK (PM-151 A, 2026-12-12)
 }
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
     ('PRM_DISCOUNT_POLICY_TARGET', 'PRM_DISCOUNT_POLICY'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
+    ('PRM_DISCOUNT_POLICY', 'SCM_FREEBIE_ITEM'): ([(780, 700), (1570, 700)], 'exitX=0.9;exitY=1;entryX=0.5;entryY=0;', (0.4, -10)),  # PM-151 A
     ('PRM_DISCOUNT_POLICY_TARGET', 'PRD_STYLE'): ([(560, 130), (150, 130)], 'exitX=0.17;exitY=0;entryX=0.5;entryY=1;'),
     ('PRM_DISCOUNT_POLICY_TARGET', 'PRD_CATEGORY'): ([(600, 110), (490, 110)], 'exitX=0.3;exitY=0;entryX=0.5;entryY=1;'),
     ('PRM_DISCOUNT_POLICY_TARGET', 'PRD_BRAND'): ([], 'exitX=0.5;exitY=0;entryX=0.3;entryY=1;'),
@@ -99,7 +101,7 @@ def summary_cells():
     assert not missing, missing
     cells.append(f'<mxCell id="pmtitle" value="{esc("마케팅·전시 묶음 · 프로모션 (PRM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py → prm/erd_prm.py ({TODAY}) · 프로모션 테이블 {len(BY)}개(모두 2차, 이름 후보, PM-1~PM-41) · 회색 점선 상자 = 다른 도메인 · '
-            '주문 상품 상세·주문·장바구니·회원 등급이 할인 정책·회원 쿠폰·쿠폰팩을 가리키는 FK(2차, 그 도메인 쪽)와 값 참조(클레임, 주문 사본), 사은품 FK 예정은 그리지 않음 · 할인 정책 → 기획전 FK는 PM-60 A · '
+            '주문 상품 상세·주문·장바구니·회원 등급이 할인 정책·회원 쿠폰·쿠폰팩을 가리키는 FK(2차, 그 도메인 쪽)와 값 참조(클레임, 주문 사본), 사은품·대체 사은품 FK는 창고 품목 마스터(PM-151 A) · 할인 정책 → 기획전 FK는 PM-60 A · '
             '회원 쿠폰 → 쿠폰팩 월별 구성은 복합 FK · 선 이름 = FK 컬럼(관리자 FK는 개수) · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="pmnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1500" height="56" as="geometry"/></mxCell>')
     vid = {}

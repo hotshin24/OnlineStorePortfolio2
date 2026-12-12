@@ -138,6 +138,14 @@ C += [
  _h('PM-149', '전시 `PRM_DISPLAY_CONTENT` `BODY_BLOCK_JSON`·`USAGE_ALLOWED_UNTIL_AT`', '테이블·컬럼 추가 없음. 본문 블록 설명에 출처 키 `reviewMediaId`와 저장 때 동의 검사(앱), 사용 허용 종료 설명에 동의 철회 때 철회 시각으로 당김. 전시 정책명세 전시 콘텐츠 조 새 항(2차), 리뷰 미디어 `MARKETING_USE_CONSENT_YN` 설명 끝 문장.', first='PM-148'),
  _h('PM-150', '프로모션 `PRM_DISCOUNT_POLICY` `ACCRUAL_TRIGGER_CD`, 테이블 수준 CHECK', '새 CHECK: 리뷰 계기(`REVIEW_WRITTEN`, `PHOTO_REVIEW_WRITTEN`)면 `EMPLOYEE_EXCLUDED_YN = Y`. 적립 계기 설명 끝 문장, 프로모션 정책명세 이벤트 적립 조 새 항(2차, 임직원 구매 리뷰 적립 안 함 앱 검사·별점·내용 조건 없음·적립 금액 공지).', first='PM-148'),
 ]
+# 2026-12-12 사은품·운영자재 넘김 받기 (PM-151~PM-152, 프로모션 결정이지만 묶음 마지막 번호 뒤라 PM-148~PM-150처럼 이 기록에). 질문 원문은 handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위
+from q1212 import entry as _h1212
+C += [
+ _h1212('PM-151', '프로모션 `PRM_DISCOUNT_POLICY` `FREEBIE_ITEM_ID`, `SUBSTITUTE_FREEBIE_ITEM_ID`',
+  '두 칸을 FK → `SCM_FREEBIE_ITEM`(창고, 둘 다 2차)로, IX 설명의 "(FK 예정)"을 FK로. 사은품 설명에 사용 여부 N 품목은 새 행사에 걸지 않음(앱 검사, 창고 WC-123 A). `CONFIRM` "사은품 마스터" 항목과 정책명세 `OPEN` 같은 문장을 지움. 정책명세 총칙 범위 항 문장. ERD 프로모션 관계 요약에 사은품 품목 상자·선 2개.'),
+ _h1212('PM-152', '프로모션 정책명세 사은품 행사 조, `SUBSTITUTE_FREEBIE_ITEM_ID` 설명',
+  '컬럼 없음. 정책명세 사은품 행사 조에 새 항(품목 중지를 막지 않고 정책도 자동으로 바꾸지 않음, 중지 트랜잭션이 진행 중 정책 목록을 보이고 MD 알림, 그 뒤 새 주문은 사용 중인 대체 사은품 → 없으면 사은품 없이, 유의 사항 "소진 시 종료·대체"로 안내, 정책 수정은 PM-37 A대로). 대체 사은품 설명 끝 문장. 중지 화면의 정책 목록과 MD 알림 종류는 창고·알림 구현 때.'),
+]
 assert [c[0] for c in C] == [f'PM-{i}' for i in range(101, 101 + len(C))], [c[0] for c in C]
 CHANGED = {}
 

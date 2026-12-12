@@ -4218,6 +4218,18 @@ C = [
  ('`WAYBILL_MANUAL_CHECK_REASON_CD`와 회수 운송장 `PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD`를 `VARCHAR(40)`으로. 1차 확정 뒤 바뀐 출고 운송장 컬럼은 `P1_UNCONFIRMED_COLS`로 확정 칸 비움(값 행 포함). '
   'DDL V11을 생성기로 다시 만듦. 값·코드 번호 그대로.')),
 ]
+# 2026-12-12 사은품·운영자재 넘김 받기 (DC-204~DC-205, 질문 원문 handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위)
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'handoff'))
+from q1212 import entry as _h1212
+C += [
+ _h1212('DC-204', '`DLV_SHIPMENT_REQUEST_ITEM.FREEBIE_ITEM_ID`, `DLV_PICKUP_REQUEST_ITEM.FREEBIE_ITEM_ID`',
+  '두 칸을 FK → `SCM_FREEBIE_ITEM`(창고, 2차)로. 출고 요청 상품은 1차 테이블이라 컬럼 1차·FK 제약 2차(1차-6 A, 차수 칸은 1차), 회수 요청 상품은 2차. FK 인덱스 `IX_DLV_SHIPMENT_REQUEST_ITEM_FREEBIE_ITEM_ID`(1차 테이블의 새 행이라 `P1_UNCONFIRMED_X` `DC-204 A`로 확정 칸 비움)·`IX_DLV_PICKUP_REQUEST_ITEM_FREEBIE_ITEM_ID`. '
+  '설명의 "FK를 건다 (DC-202 A)"를 닫고, `CONFIRM` 다른 도메인 FK의 비판매 품목 문장을 닫음. 정책명세 FK 범위 항 문장. ERD 배송 관계 요약에 사은품 품목 상자·선 2개. '
+  '구현 계정 넘김: 1차 DDL `V11__dlv.sql`의 새 인덱스와 `V12__cross_fk.sql` "1차 밖 부모 FK" 주석 한 줄(`ddl/sql_DLV.py` 키).'),
+ _h1212('DC-205', '포장 확인 (운송장 `PACK_VERIFIED_*`), 정책명세 출고와 공급 기록 조',
+  '컬럼 없음. 정책명세 출고와 공급 기록 조에 새 항(2차, 바코드 있는 사은품은 스캔·없는 품목은 작업자 수량 확인, 바코드 없는 줄이 있으면 그 박스는 수기 실물 확인, `P1`에서 뺌), 출고 요청 상품 `FREEBIE_ITEM_ID` 설명 끝 문장.'),
+]
 CHANGED = {
  'DC-182': '2026-12-05 DC-183~DC-188로 [확인 필요] 6칸을 정했다(출고 가능일 도래는 약정일 0시 일 배치, 창고 작업 중 → 출고 대기 되돌림 허용, 무효 뒤 요청은 수량으로 다시 판정, 집화 이상이면 출고 배송 중, 모두 반송 중일 때만 출고 반송 중, 배송 완료는 직전 진행 상태로만 되돌림). 부록 표 제목의 [제안] 표시는 뗐다. 아래 본문은 당시 기록이다.',
  'DC-47': '2026-12-03 DC-103 C·재확인 B로 바뀜: 같은 원래 행의 재발송 수량 합계를 애플리케이션만 검사하던 것을, 원래 운송장 상품의 재발송 수량 캐시 2개(미수령·훼손 재발송 수량, 박스 전체 재발송 수량)와 CK로 DB가 막는다. 원래 행을 복합 FK로 가리키는 이 결정의 내용은 그대로다. 아래 본문은 당시 기록이다.',

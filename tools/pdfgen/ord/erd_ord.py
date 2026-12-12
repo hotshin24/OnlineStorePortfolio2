@@ -30,7 +30,7 @@ for t in O.T:
 MAND_ONE = {('ORD_ORDER_DETAIL', 'ORDER_ID'), ('ORD_ORDER_ITEM_DETAIL', 'ORDER_ITEM_ID')}  # 주문 상품 상세는 모든 주문 상품에 1행 (OC-231 A)
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보). 상태 이력의 원인 컬럼은 FK 없는 값 참조라 그리지 않는다 (OC-163 A)
 REF = [('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_HIST_ID', 'PRD_DISPLAY_CONTENT_HIST'),
-       ('ORD_ORDER_SUPPLEMENT', 'FREEBIE_ITEM_ID', 'SCM_FREEBIE_ITEM'),  # 사은품 (OC-139 A). 쿠폰·프로모션 칸 7개는 OC-343 A로 FK(제약 2차)가 되어 RELS로 그린다 (2026-12-06)
+       # 사은품 (OC-139 A)은 2026-12-12 OC-358 A로 FK(`SCM_FREEBIE_ITEM`, 제약 2차)가 되어 RELS로 그린다. 쿠폰·프로모션 칸 7개는 OC-343 A로 FK(제약 2차)가 되어 RELS로 그린다 (2026-12-06)
        ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_ID', 'PRM_DISPLAY_CONTENT')]
 # 장바구니 기획전·콘텐츠는 OC-352 A로 FK가 되어 RELS로 그린다. 주문 상품 기획전 ID는 값 참조 + 번호 사본(OC-351 A)이라 그리지 않는다(콘텐츠 참조 선 하나로 대표). AFFILIATE_ID(소속 SYS / STL 미정)는 대상 도메인이 정해지면 넣는다 (OC-36 B)
 for ch, col, p in REF:

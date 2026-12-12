@@ -1,7 +1,7 @@
 ---
 title: 주문 도메인 (ORD) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py (2026-12-10). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도. 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행(주문 상세, 주문 상품 상세), 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 회원(확정 이름), 상품·관리자·창고·프로모션·전시(이름 후보)
 erDiagram
@@ -81,6 +81,7 @@ erDiagram
     ORD_ORDER ||--o| ORD_GUEST_ORDER_DETAIL : "ORDER_ID"
     ORD_ORDER ||--o| ORD_ORDER_SUPPLEMENT : "ORDER_ID"
     MBR_LEGAL_GUARDIAN_CONSENT |o--o{ ORD_ORDER_SUPPLEMENT : "LEGAL_GUARDIAN_CONSENT_ID"
+    SCM_FREEBIE_ITEM |o--o{ ORD_ORDER_SUPPLEMENT : "FREEBIE_ITEM_ID"
     PRM_DISCOUNT_POLICY |o--o{ ORD_ORDER_SUPPLEMENT : "PROMOTION_ID"
     ORD_ORDER ||--o{ ORD_ORDER_ITEM : "ORDER_ID"
     PRD_SKU ||--o{ ORD_ORDER_ITEM : "SKU_ID"
@@ -100,5 +101,4 @@ erDiagram
     CLM_INQUIRY |o--o{ ORD_ORDER_RECORD : "CS_INQUIRY_ID"
     %% ---- FK 미정 참조
     PRD_DISPLAY_CONTENT_HIST |o..o{ ORD_ORDER_ITEM : "DISPLAY_CONTENT_HIST_ID (FK 미정)"
-    SCM_FREEBIE_ITEM |o..o{ ORD_ORDER_SUPPLEMENT : "FREEBIE_ITEM_ID (FK 미정)"
     PRM_DISPLAY_CONTENT |o..o{ ORD_ORDER_ITEM : "DISPLAY_CONTENT_ID (FK 미정)"

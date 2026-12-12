@@ -9037,6 +9037,23 @@ C = [
  ], 'A', (),
  'A', '"a, a, a, a, a" (그룹 2), 추천안', ('값 참조 그대로, 설명을 "재고 매일 점검이 기획전 행이 남아 있는 동안 대조(전시 PM-88 A)"로, 재고 정책명세 매일 점검 항 끝 문장. IC-512 반영 칸의 "FK와 매일 점검 대조는 전시 설계 때"를 닫음(IC-416 변경 안내 덧붙임). 전시 정책명세 넘김(재고) 줄 [반영].')),
 ]
+# 2026-12-12 사은품·운영자재 넘김 받기 (IC-525~IC-527, 질문 원문 handoff/orig_2026-12-12.md, handoff/q1212.py)
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'handoff'))
+from q1212 import entry as _h1212
+for _no, _tg, _ref in (
+ ('IC-525', '`INV_FREEBIE_STOCK` `FREEBIE_ITEM_ID`, `INV_SUPPLY_STOCK` `SUPPLY_ITEM_ID`',
+  '두 칸을 FK → `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`(창고, 2차, 제약도 2차)로. UK 첫 컬럼이 창고라 FK 인덱스 `IX_INV_FREEBIE_STOCK_FREEBIE_ITEM_ID`·`IX_INV_SUPPLY_STOCK_SUPPLY_ITEM_ID`를 따로 둠. '
+  '설명에 사용 여부 N 품목에는 새 현재고 행을 만들지 않음(앱 검사, 창고 WC-123 A). 정책명세 수량 조 새 항, 넘김(WMS) "사은품 마스터, 운영자재 마스터 (FK 예정)" 문장 끝에 [반영], `CONFIRM` 다른 도메인 이름 문장. ERD 재고 관계 요약에 품목 상자 2개·선 2개.'),
+ ('IC-526', '`INV_SUPPLY_LEDGER` 테이블 간 조건, `SUPPLY_LEDGER_REASON_CD` 값 설명',
+  '컬럼 없음. 운영자재 원장 CHECK 목록에 테이블 간 조건 행(포장재 사용 ⇒ 품목 종류 대분류 `PACKAGING`, 수선 사용 ⇒ `REPAIR_MATERIAL`, 앱 검사 + 매일 검증 배치, 정정 행은 원래 행의 사유), 포장재 사용·수선 사용 값 설명 끝 문장, 정책명세 원장 조 새 항. '
+  '기록 주: 질문에 수선 사용 값을 `REPAIR_USE`로 적었으나 실제 값은 `REPAIR_MATERIAL_USE`.'),
+ ('IC-527', '포장재 사용 일괄 차감 (운영자재 원장 `PACKAGING_USE`)',
+  '컬럼 없음. 정책명세 원장 조 새 항(배치 실행 때 사용 중인 규격 품목에서 모두 뺌, 품목·현재고 행이 없으면 그 규격은 빼지 않음, 모자라면 0까지만, 빼지 못한 수량은 결과 요약·관리자 알림, 실사 조정으로 맞춤), 포장재 사용 값 설명 끝 문장. '
+  '"같은 키로 한 번만"은 지금 키 `PACK:{포장재 사용 집계 ID}:{운영자재 현재고 ID}` 그대로(집계 행은 WMS 2차 본 설계).'),
+):
+    _e = _h1212(_no, _tg, _ref)
+    C.append(_e[:4] + ((),) + _e[4:])  # 재고 튜플은 설명·예시 칸이 하나 더 있음
 CHANGED = {
  '1-2': ('2026-11-28 컬럼 검토 IC-35~IC-40으로 바뀜: 비판매 품목은 사은품(`FREEBIE_ITEM_ID`, 마스터 후보 `WMS_FREEBIE_ITEM`)과 운영자재(포장재·수선 부자재, `SUPPLY_ITEM_ID`, 마스터 후보 `WMS_SUPPLY_ITEM`)로 나뉘어, 현재고 대상 컬럼은 SKU를 포함한'
          ' 3개 중 정확히 하나이고 함수 기반 UK도 3개다(IC-40 B). 수량을 현재고에서 함께 센다는 내용은 그대로다(IC-34 A). 2026-11-28 컬럼 검토 IC-42 B로 다시 바뀜: 현재고는 판매 상품(SKU)만 세고 UK는 (창고, SKU)다. 사은품과 운영자재는 INV 안의 전용 테이블(사은품·운영자재 현재'
@@ -9520,8 +9537,9 @@ EXTRA_CSS = (' body{font-size:9.4pt} h2.t{page-break-before:auto;margin-top:22px
 
 
 def day(no):
-    """결정 날짜. IC-523부터 2026-12-10, IC-513부터 2026-12-07, IC-507부터 2026-12-06, IC-410부터 2026-12-05, IC-408부터 2026-12-04, IC-396부터 2026-12-03, IC-294부터 2026-12-02, IC-130부터 2026-11-29, IC-30부터 2026-11-28, 나머지는 2026-11-27."""
+    """결정 날짜. IC-525부터 2026-12-12, IC-523부터 2026-12-10, IC-513부터 2026-12-07, IC-507부터 2026-12-06, IC-410부터 2026-12-05, IC-408부터 2026-12-04, IC-396부터 2026-12-03, IC-294부터 2026-12-02, IC-130부터 2026-11-29, IC-30부터 2026-11-28, 나머지는 2026-11-27."""
     m = re.match(r'IC-(\d+)$', no)
+    if m and int(m.group(1)) >= 525: return '2026-12-12'
     if m and int(m.group(1)) >= 523: return '2026-12-10'
     if m and int(m.group(1)) >= 513: return '2026-12-07'
     if m and int(m.group(1)) >= 507: return '2026-12-06'

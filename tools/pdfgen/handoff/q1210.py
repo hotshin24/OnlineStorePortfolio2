@@ -3,7 +3,7 @@
 질문 안 선택지가 아닌 표는 "열 이름 값;" 문장으로 옮긴다(결정 기록 규칙)."""
 import re, os
 P = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orig_2026-12-10.md')
-_RX = r'^### ((?:SY|BT|CM|AD|NT|OC|IC|PYC|PC|PM|CL|C)-\d+)\.? ([^\n]+)\n(.*?)(?=^### |^---|^## |^그룹 \d 답을|^답을 받으면|\Z)'
+_RX = r'^### ((?:SY|BT|CM|AD|NT|OC|IC|PYC|PC|PM|CL|DC|C)-\d+)\.? ([^\n]+)\n(.*?)(?=^### |^---|^## |^그룹 \d 답을|^답을 받으면|\Z)'
 _S = open(P, encoding='utf-8').read()
 SECS = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(
     _RX, _S, re.S | re.M)}
