@@ -1,0 +1,87 @@
+package com.shop.member.mapper;
+
+import com.shop.member.domain.AccountRows.EmailCode;
+import com.shop.member.domain.AccountRows.MemberState;
+import com.shop.member.domain.AccountRows.Write;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 회원 탈퇴·내 정보 변경 (회원결정 39·28·6·2, 구현 IM-237 A~IM-246 A).
+ * 상태를 바꾸는 UPDATE는 모두 이전 상태를 조건에 넣는 조건부 UPDATE이고, 0행이면 서비스가 거절한다.
+ */
+@Mapper
+public interface MemberAccountMapper {
+
+    /** 요청마다 회원 상태만 읽는다 (탈퇴 유예 차단 필터, IM-240 A) */
+    String findStatus(long memberId);
+
+    MemberState lockMember(long memberId);
+
+    MemberState findMember(long memberId);
+
+    /** 정상 회원만 탈퇴 유예로 (39-3, C-127, C-153). 기타 사유의 내용은 서비스가 검사한다 */
+    int requestWithdrawal(@Param("w") Write w);
+
+    /** 유예 중 첫 조회 때 한 번만 철회 안내 (39-4, C-129, C-146): 비어 있고 예정 시각 전일 때만 */
+    int promptRevocation(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    /** 철회: 예정 시각 전 유예 회원만 (C-125, C-146). 1차에는 제재 테이블이 없어 늘 정상으로 (C-130) */
+    int revokeWithdrawal(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    /** 탈퇴 확정 대상: 예정 시각이 지난 유예 회원 (C-138) */
+    List<Long> findWithdrawalTargets(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
+
+    /** 국외 이전 동의 이력이 한 번이라도 있는지 (28-6, C-135 A, 구현 IM-242 A) */
+    int countAnalyticsTransferConsent(long memberId);
+
+    /** 탈퇴 확정 비식별화 (28-1, 28-2, C-133, C-140): 예정 시각이 지난 유예 회원만 */
+    int confirmWithdrawal(@Param("w") Write w);
+
+    int deleteDetail(long memberId);
+
+    int deleteLoginAccounts(long memberId);
+
+    /** 기기·세션은 토큰 행 먼저, 기기 행 나중 (자기 참조 FK, 28-4, C-205) */
+    int deleteTokens(long memberId);
+
+    int deleteDevices(long memberId);
+
+    /** 이 기기를 뺀 다른 기기의 살아 있는 토큰 행 폐기 (탈퇴 신청 C-184, 비밀번호 변경 IM-244 A). keepDeviceId가 NULL이면 모두 */
+    int revokeOtherDevices(@Param("memberId") long memberId, @Param("keepDeviceId") Long keepDeviceId, @Param("reason") String reason,
+                           @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    Long findIdByNickname(String nickname);
+
+    int updateNickname(@Param("memberId") long memberId, @Param("nickname") String nickname, @Param("w") Write audit);
+
+    String findPreviousPasswordHash(long memberId);
+
+    int updatePassword(@Param("memberId") long memberId, @Param("hash") String hash, @Param("previousHash") String previousHash,
+                       @Param("now") LocalDateTime now, @Param("nextNotice") java.time.LocalDate nextNotice, @Param("w") Write audit);
+
+    int postponePasswordNotice(@Param("memberId") long memberId, @Param("nextNotice") java.time.LocalDate nextNotice, @Param("w") Write audit);
+
+    int updateEmail(@Param("memberId") long memberId, @Param("emailEnc") byte[] emailEnc, @Param("emailHash") byte[] emailHash,
+                    @Param("hashKeyVer") String hashKeyVer, @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    // ---- 이메일 변경 인증번호 (SYS_VERIFICATION_CODE, 목적 EMAIL_CHANGE, SY-16 A·SY-17 A) ----
+
+    LocalDateTime findLastEmailCodeAt(long memberId);
+
+    int invalidateOpenEmailCodes(@Param("memberId") long memberId, @Param("reason") String reason, @Param("now") LocalDateTime now,
+                                 @Param("w") Write audit);
+
+    int insertEmailCode(EmailCode row);
+
+    EmailCode lockLatestOpenEmailCode(long memberId);
+
+    int verifyEmailCode(@Param("id") long id, @Param("hash") byte[] hash, @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    int recordEmailCodeFailure(@Param("id") long id, @Param("now") LocalDateTime now, @Param("w") Write audit);
+
+    int expireEmailCode(@Param("id") long id, @Param("now") LocalDateTime now, @Param("w") Write audit);
+}

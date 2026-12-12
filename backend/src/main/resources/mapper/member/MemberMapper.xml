@@ -13,12 +13,18 @@
         SELECT MEMBER_ID FROM MBR_MEMBER WHERE CI_HASH = #{ciHash}
     </select>
 
+    <!-- 재가입 신규 혜택 제한: 같은 CI 탈퇴 행 중 만료일이 가입일 이후인 가장 늦은 값 (39-2, C-134 A, 구현 IM-243 A) -->
+    <select id="findRejoinRestrictionEnd" resultType="java.time.LocalDate">
+        SELECT MAX(REJOIN_BENEFIT_RESTRICTION_END_DT) FROM MBR_MEMBER
+         WHERE REJOIN_CHECK_CI_HASH = #{ciHash} AND MEMBER_STATUS_CD = 'WITHDRAWN' AND REJOIN_BENEFIT_RESTRICTION_END_DT &gt;= #{today}
+    </select>
+
     <insert id="insertMember" useGeneratedKeys="true" keyProperty="memberId">
         INSERT INTO MBR_MEMBER (MEMBER_NO, MEMBER_STATUS_CD, MEMBER_STATUS_CHANGED_AT, JOINED_AT, ANALYTICS_IDENTIFIER_VAL,
-                                CI_HASH, MEMBER_NM, BIRTH_DT, LAST_ACTIVITY_AT, GRADE_ID, GRADE_APPLIED_AT,
+                                CI_HASH, MEMBER_NM, BIRTH_DT, LAST_ACTIVITY_AT, GRADE_ID, GRADE_APPLIED_AT, NEW_MEMBER_BENEFIT_RESTRICTION_END_DT,
                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{memberNo}, #{memberStatusCd}, #{memberStatusChangedAt}, #{joinedAt}, #{analyticsIdentifierVal},
-                #{ciHash}, #{memberNm}, #{birthDt}, #{lastActivityAt}, #{gradeId}, #{gradeAppliedAt},
+                #{ciHash}, #{memberNm}, #{birthDt}, #{lastActivityAt}, #{gradeId}, #{gradeAppliedAt}, #{newMemberBenefitRestrictionEndDt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 

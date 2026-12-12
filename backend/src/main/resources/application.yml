@@ -125,6 +125,7 @@ shop:
       sys-notification-send: PT10S    # 알림 발송 (NT-28 A, 작업 목록 10초마다)
       sys-notification-result-inquiry: PT5M   # 알림 결과 조회 (NT-18 A, 5분마다)
       sys-notification-apply-retry: PT10M     # 알림 업무 반영 다시 처리 (NT-19 A, 10분마다)
+      mbr-withdrawal-batch: "0 0 3 * * *"     # 회원 탈퇴 확정 (작업 목록 매일 03:00, 구현 IM-241 A)
   # 통계 조회 기간 상한 (구현 IM-222 A) [확인 필요]. 넘으면 400 STAT_PERIOD_INVALID
   stat:
     max-sales-days: 366
@@ -150,6 +151,13 @@ shop:
     identity-result-validity: 30m     # MEMBER_POLICY IDENTITY_VERIFICATION_RESULT_VALID_PERIOD (C-108)
     password-change-notice-cycle: 90d # MEMBER_POLICY PASSWORD_CHANGE_NOTICE_CYCLE (6-1)
     identity-vendor-id: 1             # SYS_EXTERNAL_VENDOR 값 참조 (SYS 테이블 전이라 설정값)
+    withdrawal-grace-period: 7d       # MEMBER_POLICY WITHDRAWAL_GRACE_PERIOD 7일 (39-3, C-127)
+    rejoin-benefit-restriction-months: 6   # MEMBER_POLICY REJOIN_BENEFIT_RESTRICTION 6개월 (39-2, C-128 B)
+    # 이메일 변경 인증번호 (구현 IM-245 A). 정책값이 없어 제안값 [확인 필요]
+    email-change:
+      code-validity: 10m
+      attempt-limit: 5
+      resend-interval: 60s
     # 본인인증 업체 (IM-24 A). 업체 계약 전이라 가짜 구현(fake)만 있다
     identity-verification:
       client: fake

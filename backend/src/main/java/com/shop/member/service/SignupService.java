@@ -35,7 +35,8 @@ import java.util.UUID;
 
 /**
  * 회원 가입 (4-2, C-107, C-183, C-188). 본인인증 결과 소비, 회원·회원 상세·이메일 로그인 계정·동의 행을 한 트랜잭션에서 만든다.
- * 회원 자격·실적과 개인 설정 테이블은 2차라 만들지 않는다(C-168, C-171). 상태 이력(SYS_STATUS_HIST)은 SYS 설계 뒤(IM-8 A).
+ * 회원 자격·실적과 개인 설정 테이블은 2차라 만들지 않는다(C-168, C-171). 가입도 상태 이력(없음 → 정상) 1행 (구현 IM-238 A).
+ * 같은 CI의 탈퇴 회원 중 재가입 신규 혜택 제한이 끝나지 않은 사람이 있으면 가장 늦은 만료일을 새 회원 행에 복사한다 (39-2, C-134 A, IM-243 A).
  */
 @Service
 public class SignupService {
@@ -52,11 +53,13 @@ public class SignupService {
     private final Hasher hasher;
     private final PasswordEncoder passwords;
     private final MemberProperties props;
+    private final com.shop.common.history.StatusHistory history;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
-                         FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberProperties props, Clock clock) {
+                         FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberProperties props,
+                         com.shop.common.history.StatusHistory history, Clock clock) {
         this.members = members;
         this.accounts = accounts;
         this.consents = consents;
@@ -65,6 +68,7 @@ public class SignupService {
         this.hasher = hasher;
         this.passwords = passwords;
         this.props = props;
+        this.history = history;
         this.clock = clock;
     }
 
@@ -92,7 +96,8 @@ public class SignupService {
 
         MemberRow m = new MemberRow().setMemberStatusCd("ACTIVE").setMemberStatusChangedAt(now).setJoinedAt(now)
                 .setAnalyticsIdentifierVal(UUID.randomUUID().toString()).setCiHash(idv.getCiHash()).setMemberNm(ticket.name())
-                .setBirthDt(ticket.birthDate()).setLastActivityAt(now).setGradeId(gradeId).setGradeAppliedAt(now);
+                .setBirthDt(ticket.birthDate()).setLastActivityAt(now).setGradeId(gradeId).setGradeAppliedAt(now)
+                .setNewMemberBenefitRestrictionEndDt(members.findRejoinRestrictionEnd(idv.getCiHash(), today));
         m.setCreatedByTypeCd(ActorType.MEMBER);
         m.setCreatedBy("0"); // INSERT 직후 본인 ID로 바꾼다
         insertWithMemberNo(m);
@@ -100,6 +105,7 @@ public class SignupService {
         members.fillCreatedByMemberSelf(memberId);
 
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
+            history.record("MBR_MEMBER", memberId, "MEMBER_STATUS_CD", null, "ACTIVE", "회원 가입", now);
             String ver = hasher.currentVersion();
             String phone = ticket.mobilePhone();
             members.insertDetail(new MemberDetailRow().setMemberId(memberId)

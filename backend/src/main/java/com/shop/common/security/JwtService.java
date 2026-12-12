@@ -28,6 +28,8 @@ import java.util.UUID;
 public class JwtService {
 
     public static final String TYP = "typ";
+    /** 회원 토큰의 기기 행 ID (탈퇴 신청·비밀번호 변경 때 이 기기 말고 다른 기기 계열을 폐기, 구현 IM-240 A·IM-244 A) */
+    public static final String DEVICE = "dsid";
     private final JwtProperties props;
     private final Clock clock;
     private final SecretKey memberKey;
@@ -50,11 +52,17 @@ public class JwtService {
     }
 
     public IssuedToken issue(TokenAudience aud, long subjectId) {
+        return issue(aud, subjectId, null);
+    }
+
+    public IssuedToken issue(TokenAudience aud, long subjectId, Long deviceSessionId) {
         Instant now = clock.instant();
         Instant exp = now.plus(props.accessTokenTtl());
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        JWTClaimsSet.Builder b = new JWTClaimsSet.Builder()
                 .issuer(props.issuer()).subject(Long.toString(subjectId)).claim(TYP, aud.name())
-                .issueTime(Date.from(now)).expirationTime(Date.from(exp)).jwtID(UUID.randomUUID().toString()).build();
+                .issueTime(Date.from(now)).expirationTime(Date.from(exp)).jwtID(UUID.randomUUID().toString());
+        if (deviceSessionId != null) b.claim(DEVICE, deviceSessionId);
+        JWTClaimsSet claims = b.build();
         SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
         try {
             jwt.sign(new MACSigner(keyOf(aud)));

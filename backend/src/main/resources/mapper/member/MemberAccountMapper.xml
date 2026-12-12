@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 회원 탈퇴·내 정보 변경 (구현 IM-237 A~IM-246 A). 상태 변경은 이전 상태를 조건에 넣은 조건부 UPDATE -->
+<mapper namespace="com.shop.member.mapper.MemberAccountMapper">
+
+    <sql id="upd">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+
+    <sql id="stateCols">
+        MEMBER_ID, MEMBER_STATUS_CD, WITHDRAWAL_REQUESTED_AT, WITHDRAWAL_SCHEDULED_AT, WITHDRAWAL_REVOCATION_PROMPTED_AT,
+        WITHDRAWAL_REASON_CD, CI_HASH, ANALYTICS_IDENTIFIER_VAL
+    </sql>
+
+    <select id="findStatus" resultType="string">
+        SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="lockMember" resultType="com.shop.member.domain.AccountRows$MemberState">
+        SELECT <include refid="stateCols"/> FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE
+    </select>
+
+    <select id="findMember" resultType="com.shop.member.domain.AccountRows$MemberState">
+        SELECT <include refid="stateCols"/> FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <update id="requestWithdrawal">
+        UPDATE MBR_MEMBER
+           SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', MEMBER_STATUS_CHANGED_AT = #{w.now},
+               WITHDRAWAL_REQUESTED_AT = #{w.now}, WITHDRAWAL_SCHEDULED_AT = #{w.scheduledAt}, WITHDRAWAL_TYPE_CD = 'SELF',
+               WITHDRAWAL_REASON_CD = #{w.reasonCd}, WITHDRAWAL_REASON_DESC = #{w.reasonDesc}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{w.memberId} AND MEMBER_STATUS_CD = 'ACTIVE'
+    </update>
+
+    <update id="promptRevocation">
+        UPDATE MBR_MEMBER SET WITHDRAWAL_REVOCATION_PROMPTED_AT = #{now}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING'
+           AND WITHDRAWAL_REVOCATION_PROMPTED_AT IS NULL AND WITHDRAWAL_SCHEDULED_AT &gt; #{now}
+    </update>
+
+    <update id="revokeWithdrawal">
+        UPDATE MBR_MEMBER
+           SET MEMBER_STATUS_CD = 'ACTIVE', MEMBER_STATUS_CHANGED_AT = #{now}, WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL,
+               WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REASON_CD = NULL, WITHDRAWAL_REASON_DESC = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
+               WITHDRAWAL_REVOKED_AT = #{now}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' AND WITHDRAWAL_SCHEDULED_AT &gt; #{now}
+    </update>
+
+    <select id="findWithdrawalTargets" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER
+         WHERE MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' AND WITHDRAWAL_SCHEDULED_AT &lt;= #{now} AND MEMBER_ID &gt; #{afterId}
+         ORDER BY MEMBER_ID LIMIT #{limit}
+    </select>
+
+    <!-- 현재 행만이 아니라 이력 행까지: 한 번이라도 동의했으면 외부로 보냈을 수 있다 (28-6, 법률 L7-2) -->
+    <select id="countAnalyticsTransferConsent" resultType="int">
+        SELECT COUNT(*) FROM MBR_CONSENT
+         WHERE MEMBER_ID = #{memberId} AND CONSENT_ITEM_CD = 'ANALYTICS_OVERSEAS_TRANSFER' AND AGREED_YN = 'Y'
+    </select>
+
+    <!-- 회원 행은 남기고 개인정보 칸을 비운다. CI 해시는 재가입 판별 해시로 옮긴다 (28-1, 28-2, C-133, C-140, CK_MBR_MEMBER_WITHDRAWN) -->
+    <update id="confirmWithdrawal">
+        UPDATE MBR_MEMBER
+           SET REJOIN_CHECK_CI_HASH = CI_HASH, CI_HASH = NULL, MEMBER_NM = NULL, BIRTH_DT = NULL, LAST_ACTIVITY_AT = NULL,
+               MEMBER_STATUS_CD = 'WITHDRAWN', MEMBER_STATUS_CHANGED_AT = #{w.now}, WITHDRAWN_AT = #{w.now},
+               WITHDRAWAL_REASON_DESC = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
+               REJOIN_BENEFIT_RESTRICTION_END_DT = #{w.rejoinRestrictionEndDt},
+               ANALYTICS_DATA_DELETION_STATUS_CD = #{w.analyticsStatusCd},
+               ANALYTICS_IDENTIFIER_VAL = CASE WHEN #{w.clearAnalyticsId} THEN NULL ELSE ANALYTICS_IDENTIFIER_VAL END, <include refid="upd"/>
+         WHERE MEMBER_ID = #{w.memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' AND WITHDRAWAL_SCHEDULED_AT &lt;= #{w.now}
+    </update>
+
+    <delete id="deleteDetail">DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}</delete>
+
+    <delete id="deleteLoginAccounts">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId}</delete>
+
+    <delete id="deleteTokens">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'</delete>
+
+    <delete id="deleteDevices">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'DEVICE'</delete>
+
+    <update id="revokeOtherDevices">
+        UPDATE MBR_DEVICE_SESSION SET REVOKED_AT = #{now}, REVOCATION_REASON_CD = #{reason}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REVOKED_AT IS NULL
+           <if test="keepDeviceId != null">AND PARENT_DEVICE_SESSION_ID &lt;&gt; #{keepDeviceId}</if>
+    </update>
+
+    <select id="findIdByNickname" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER_DETAIL WHERE NICKNAME_NM = #{nickname}
+    </select>
+
+    <update id="updateNickname">
+        UPDATE MBR_MEMBER_DETAIL SET NICKNAME_NM = #{nickname}, <include refid="upd"/> WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <select id="findPreviousPasswordHash" resultType="string">
+        SELECT PREVIOUS_PASSWORD_HASH FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
+    </select>
+
+    <update id="updatePassword">
+        UPDATE MBR_LOGIN_ACCOUNT
+           SET PREVIOUS_PASSWORD_HASH = #{previousHash}, PASSWORD_HASH = #{hash}, PASSWORD_CHANGED_AT = #{now},
+               PASSWORD_CHANGE_NEXT_NOTICE_DT = #{nextNotice}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
+    </update>
+
+    <update id="postponePasswordNotice">
+        UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_CHANGE_NEXT_NOTICE_DT = #{nextNotice}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
+    </update>
+
+    <update id="updateEmail">
+        UPDATE MBR_MEMBER_DETAIL
+           SET EMAIL_ENC = #{emailEnc}, EMAIL_HASH = #{emailHash}, HASH_KEY_VER = #{hashKeyVer},
+               EMAIL_VERIFIED_YN = 'Y', EMAIL_VERIFIED_AT = #{now}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!-- ===== 이메일 변경 인증번호 (SY-16 A, SY-17 A) ===== -->
+
+    <select id="findLastEmailCodeAt" resultType="java.time.LocalDateTime">
+        SELECT MAX(CREATED_AT) FROM SYS_VERIFICATION_CODE
+         WHERE VERIFICATION_PURPOSE_CD = 'EMAIL_CHANGE' AND VERIFICATION_TARGET_TYPE_CD = 'MEMBER' AND TARGET_ID = #{memberId}
+    </select>
+
+    <update id="invalidateOpenEmailCodes">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = #{reason}, <include refid="upd"/>
+         WHERE VERIFICATION_PURPOSE_CD = 'EMAIL_CHANGE' AND VERIFICATION_TARGET_TYPE_CD = 'MEMBER' AND TARGET_ID = #{memberId}
+           AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+
+    <insert id="insertEmailCode" useGeneratedKeys="true" keyProperty="verificationCodeId">
+        INSERT INTO SYS_VERIFICATION_CODE (VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID,
+               RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, PENDING_VALUE_ENC, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT,
+               FAILED_ATTEMPT_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('EMAIL_CHANGE', 'EMAIL', 'MEMBER', #{targetId}, #{recipientHash}, #{recipientEnc}, #{hashKeyVer}, #{pendingValueEnc},
+                #{verificationCodeHash}, #{expiresAt}, #{attemptLimitCnt}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lockLatestOpenEmailCode" resultType="com.shop.member.domain.AccountRows$EmailCode">
+        SELECT VERIFICATION_CODE_ID, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, PENDING_VALUE_ENC, VERIFICATION_CODE_HASH,
+               EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT
+          FROM SYS_VERIFICATION_CODE
+         WHERE VERIFICATION_PURPOSE_CD = 'EMAIL_CHANGE' AND VERIFICATION_TARGET_TYPE_CD = 'MEMBER' AND TARGET_ID = #{memberId}
+           AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+         ORDER BY VERIFICATION_CODE_ID DESC LIMIT 1 FOR UPDATE
+    </select>
+
+    <update id="verifyEmailCode">
+        UPDATE SYS_VERIFICATION_CODE SET VERIFIED_AT = #{now}, <include refid="upd"/>
+         WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL AND EXPIRES_AT &gt; #{now}
+           AND FAILED_ATTEMPT_CNT &lt; ATTEMPT_LIMIT_CNT AND VERIFICATION_CODE_HASH = #{hash}
+    </update>
+
+    <!-- MySQL은 SET을 왼쪽부터 바뀐 값으로 계산하므로 횟수 증가를 맨 뒤에 둔다 (관리자 recordCodeFailure와 같음) -->
+    <update id="recordEmailCodeFailure">
+        UPDATE SYS_VERIFICATION_CODE SET
+               INVALID_REASON_CD = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN 'ATTEMPT_EXCEEDED' ELSE NULL END,
+               INVALIDATED_AT = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN #{now} ELSE NULL END,
+               FAILED_ATTEMPT_CNT = FAILED_ATTEMPT_CNT + 1, <include refid="upd"/>
+         WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+
+    <update id="expireEmailCode">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = 'EXPIRED', <include refid="upd"/>
+         WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+</mapper>

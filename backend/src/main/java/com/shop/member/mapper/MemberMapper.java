@@ -15,6 +15,8 @@ public interface MemberMapper {
 
     Long findIdByCiHash(byte[] ciHash);
 
+    LocalDate findRejoinRestrictionEnd(@Param("ciHash") byte[] ciHash, @Param("today") LocalDate today);
+
     int insertMember(MemberRow row);
 
     /** 가입 행의 생성 행위자를 본인 회원 ID로 채운다(공통 결정 8번, MY-1 A). 생성 컬럼을 고치는 것이라 감사 대상 인자가 아니다. */

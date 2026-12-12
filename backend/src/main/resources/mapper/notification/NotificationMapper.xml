@@ -144,4 +144,21 @@
                <foreach collection="refs" item="r" open="(" separator="," close=")">#{r}</foreach>
          ORDER BY NOTIFICATION_SEND_ID
     </select>
+
+    <update id="cancelPendingForMember">
+        UPDATE SYS_NOTIFICATION_SEND
+           SET NOTIFICATION_SEND_STATUS_CD = 'CANCELED', STATUS_CHANGED_AT = #{now}, RESULT_AT = #{now},
+               RETAIN_UNTIL_AT = CASE WHEN NOTIFICATION_TYPE_CD IN <foreach collection="longTypes" item="t" open="(" separator="," close=")">#{t}</foreach>
+                                      THEN #{retainLong} ELSE #{retainDefault} END,
+               RECIPIENT_HASH = NULL, RECIPIENT_HASH_KEY_VER = NULL,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND NOTIFICATION_SEND_STATUS_CD = 'PENDING'
+    </update>
+
+    <update id="clearRecipientHashForMember">
+        UPDATE SYS_NOTIFICATION_SEND
+           SET RECIPIENT_HASH = NULL, RECIPIENT_HASH_KEY_VER = NULL,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND NOTIFICATION_SEND_STATUS_CD NOT IN ('PENDING', 'SENDING') AND RECIPIENT_HASH IS NOT NULL
+    </update>
 </mapper>

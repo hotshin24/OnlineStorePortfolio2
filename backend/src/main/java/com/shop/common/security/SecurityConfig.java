@@ -30,12 +30,14 @@ public class SecurityConfig {
 
     @Bean
     @Order(1)
-    SecurityFilterChain memberChain(HttpSecurity http, JwtService jwt) throws Exception {
+    SecurityFilterChain memberChain(HttpSecurity http, JwtService jwt,
+                                    org.springframework.beans.factory.ObjectProvider<MemberAccessGuard> guard) throws Exception {
         http.securityMatcher("/api/members/**")
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/members/identity-verifications/**", "/api/members/signup",
                                 "/api/members/login", "/api/members/token/**").permitAll()
                         .anyRequest().authenticated());
+        http.addFilterAfter(new MemberGuardFilter(guard.getIfAvailable()), BearerTokenAuthenticationFilter.class);   // 탈퇴 유예 차단 (IM-240 A)
         return common(http, jwt, TokenAudience.MEMBER);
     }
 

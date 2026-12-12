@@ -1,8 +1,14 @@
-# 시스템 DDL 대응 파일 (구현 결정 IM-10 A, IM-11 A, IM-116 A, IM-118 A: 관리자 로그인에 쓰는 SYS_VERIFICATION_CODE·SYS_PII_ACCESS_LOG 2개만, IM-178 A: 상품 검수 SYS_STATUS_HIST, IM-213 A: 통계 2개, IM-215 A: 관리자 작업 로그, IM-226 A: 알림 2개). ddl/gen.py --stub이 키를 더하고, 값은 손으로 적는다.
+# 시스템 DDL 대응 파일 (구현 결정 IM-10 A, IM-11 A, IM-116 A, IM-118 A: 관리자 로그인에 쓰는 SYS_VERIFICATION_CODE·SYS_PII_ACCESS_LOG 2개만, IM-178 A: 상품 검수 SYS_STATUS_HIST, IM-213 A: 통계 2개, IM-215 A: 관리자 작업 로그, IM-239 A: 데이터 변경 로그, IM-226 A: 알림 2개). ddl/gen.py --stub이 키를 더하고, 값은 손으로 적는다.
 # 값: [('CK', 이름, 식) | ('UK'|'IX', 이름, '컬럼, 컬럼' 또는 '(식)') | ('FK', 이름, '컬럼', 부모 테이블, '부모 컬럼')
 #      | ('APP'|'BATCH'|'NOTE', 설명) | ('AUTO', 설명)] 의 목록. None = 아직 안 옮김. APP 앱 검사, BATCH 매일 검증, NOTE 설명, AUTO 다른 칸에서 만듦.
 # 키 해시는 정의서 문장 sha1 앞 10자라, 문장이 바뀌면 새 키가 생기고 옛 키는 --stub 출력에 "사라진 키"로 나온다.
 ROWS = {
+    # IX IX_SYS_DATA_CHANGE_LOG_TARGET_TABLE_NM_TARGET_ID_LOGGED_AT (TARGET_TABLE_NM, TARGET_ID, LOGGED_AT) (대상 행의 변경 기록)
+    ('SYS_DATA_CHANGE_LOG', 'ix', 'cf5f7104ac'): [('IX', 'IX_SYS_DATA_CHANGE_LOG_TARGET_TABLE_NM_TARGET_ID_LOGGED_AT', 'TARGET_TABLE_NM, TARGET_ID, LOGGED_AT')],
+    # IX IX_SYS_DATA_CHANGE_LOG_CHANGED_COLUMN_JSON ((CAST(CHANGED_COLUMN_JSON AS CHAR(64) ARRAY))) (다값 인덱스, SY-5 A, SY-36 A 시험)
+    ('SYS_DATA_CHANGE_LOG', 'ix', 'e326b56601'): [('IX', 'IX_SYS_DATA_CHANGE_LOG_CHANGED_COLUMN_JSON', '(CAST(CHANGED_COLUMN_JSON AS CHAR(64) ARRAY))')],
+    # IX IX_SYS_DATA_CHANGE_LOG_ADMIN_ACTION_LOG_ID (ADMIN_ACTION_LOG_ID) (작업 로그에서 값 변경 찾기, SY-7 A)
+    ('SYS_DATA_CHANGE_LOG', 'ix', 'fd001297eb'): [('IX', 'IX_SYS_DATA_CHANGE_LOG_ADMIN_ACTION_LOG_ID', 'ADMIN_ACTION_LOG_ID')],
     # IX IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT (TARGET_TABLE_NM, TARGET_ID, CHANGED_AT) (대상별 이력 조회, SY-1 B)
     ('SYS_STATUS_HIST', 'ix', 'cb65e36144'): [('IX', 'IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT', 'TARGET_TABLE_NM, TARGET_ID, CHANGED_AT')],
     # IX IX_SYS_STATUS_HIST_TARGET_TABLE_NM_CHANGED_AT (TARGET_TABLE_NM, CHANGED_AT) (대상 테이블별 보관 기간 삭제 배치, SY-3 A)
@@ -162,6 +168,7 @@ ROWS = {
     ('SYS_NOTIFICATION_SEND', 'ix', '638589e8c8'): [('IX', 'IX_SYS_NOTIFICATION_SEND_RETAIN_UNTIL_AT', 'RETAIN_UNTIL_AT')],
 }
 COL = {
+    ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON', '다값 IX'): [('AUTO', '인덱스 행 IX_SYS_DATA_CHANGE_LOG_CHANGED_COLUMN_JSON이 만듦')],
     # 알림 종류 ATTR4의 사본 (NT-22 A). 1이 가장 먼저(인증번호), 법정 통지 2. 발송 배치가 우선순위·예정 일시 순으로 잡는다.
     ('SYS_NOTIFICATION_SEND', 'SEND_PRIORITY_NO', 'CK (1~9)'): [('CK', 'CK_SYS_NOTIFICATION_SEND_SEND_PRIORITY_NO', 'SEND_PRIORITY_NO BETWEEN 1 AND 9')],
     # 일시 오류·업체 오류로 같은 채널에 다시 보낸 횟수 (NT-22 A). 정책값 횟수를 넘으면 실패로 끝내고 대체 순서로 넘어간다 (NT-20 A).

@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/pdfg
 DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('BAT', 'bat'), ('SYS', 'sys'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
            ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv')]
 # 시스템(sys)은 1차 테이블 10개 중 관리자 로그인에 쓰는 2개만 (구현 결정 IM-116 A, IM-118 A). 나머지는 그대로 1차 DDL 밖
-ONLY = {'sys': ('SYS_STATUS_HIST', 'SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG', 'SYS_ADMIN_ACTION_LOG')}  # 상태 이력: 상품 검수 (구현 IM-178 A), 작업 로그: 통계 내려받기 (IM-215 A)
+ONLY = {'sys': ('SYS_STATUS_HIST', 'SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_DATA_CHANGE_LOG')}  # 상태 이력: 상품 검수 (구현 IM-178 A), 작업 로그: 통계 내려받기 (IM-215 A), 데이터 변경 로그: 회원 변경 (IM-239 A)
 # 같은 V 파일에 이어 붙이는 다른 단일 출처의 1차 테이블: 통계(stat)는 운영 기반 묶음 안의 부라 시스템 V4에 (구현 IM-213 A)
 EXTRA = {'sys': [('stat', ('SYS_STAT_DAILY_SALES', 'SYS_STAT_DAILY_MEMBER')),
                  ('ntf', ('SYS_NOTIFICATION_TEMPLATE', 'SYS_NOTIFICATION_SEND'))]}  # 알림 2개 (구현 IM-226 A, 템플릿을 먼저: 발송 복합 FK)

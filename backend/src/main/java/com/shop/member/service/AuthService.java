@@ -156,7 +156,7 @@ public class AuthService {
         LocalDateTime exp = now.plus(props.refreshTokenTtl());
         sessions.insertToken(new DeviceSessionRow().setMemberId(memberId).setParentDeviceSessionId(deviceRowId)
                 .setTokenHash(Hasher.sha256(token)).setTokenFamilyIdentifierVal(family).setIssuedAt(now).setTokenExpiresAt(exp).setIssuedIp(ip));
-        JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId);
+        JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId);
         return new AuthTokens(access.value(), access.expiresAt(), token, exp.atZone(ZoneId.of("Asia/Seoul")).toInstant());
     }
 

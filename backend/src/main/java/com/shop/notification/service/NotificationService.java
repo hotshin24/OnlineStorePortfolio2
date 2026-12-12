@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -139,6 +140,26 @@ public class NotificationService {
         vars.put("임시비밀번호", temporaryPassword);
         vendor.send(new Request(props.messageVendorId(), "TEMP_PW:" + UUID.randomUUID(), "SMS", phone, null, null,
                 "[예시몰] 관리자 임시 비밀번호 #{임시비밀번호}. 로그인 뒤 바로 바꾸세요.", vars));
+    }
+
+    /**
+     * 탈퇴 확정 트랜잭션에서 그 회원의 알림 정리 (알림 NT-24 A, 회원 C-262 A, 구현 IM-241 A): 대기 행은 취소하고,
+     * 끝난 행은 수신처 해시와 키 버전을 NULL로 바꾼다. 발송 중인 행은 결과가 나면 다음 탈퇴 정리 대상이 아니므로 건드리지 않는다
+     * (발송 중은 잠금 만료 2분 안에 끝나고, 확정 뒤 새 대기 행은 생기지 않는다).
+     * @return {취소한 행 수, 해시를 비운 행 수}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int[] forgetMember(long memberId) {
+        LocalDateTime now = now();
+        List<String> longTypes = new java.util.ArrayList<>();
+        Integer longMonths = null;
+        for (NotificationType t : NotificationType.values()) {
+            if (t.retentionMonths != null) { longTypes.add(t.name()); longMonths = t.retentionMonths; }
+        }
+        int canceled = mapper.cancelPendingForMember(memberId, now, longTypes, now.plusMonths(longMonths == null ? props.defaultRetentionMonths() : longMonths),
+                now.plusMonths(props.defaultRetentionMonths()), new NotificationSendRow());
+        int cleared = mapper.clearRecipientHashForMember(memberId, new NotificationSendRow());
+        return new int[] {canceled, cleared};
     }
 
     /** 템플릿 버전 번호 (계약 서면 교부 템플릿 버전 사본, OC-118 A) */

@@ -1,11 +1,12 @@
--- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 5개 (구현 결정 IM-209 A·IM-210 A, 알림 보관 정리 IM-225 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
+-- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 6개 (구현 결정 IM-209 A·IM-210 A, 알림 보관 정리 IM-225 A, 회원 개인정보 파기·데이터 변경 로그 파티션 IM-239 A·IM-243 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
 -- 이 파일은 생성기 출력이 아니라 손으로 쓴 구현 파일이다 (ddl/gen.py는 V1~V12, ddl/seed.py는 V13).
 -- 작업 행(SYS_BATCH_JOB)은 V13 시드에 있고, 실행 이력(SYS_BATCH_RUN)은 공통 프로시저가 쓴다. 행위자는 BATCH + 작업 코드 (BT-22 A).
 -- 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다 (값은 각 정의서 정책값과 같음):
 --   종료 세션 90일, 회수·종료 부여 행 1년, 권한 변경 이력 3년 (관리자 ADMIN_POLICY, AD-11 A·AD-15 A·AD-20 A)
 --   인증번호 행 7일 (시스템 SYSTEM_POLICY VERIFICATION_ROW_RETENTION, SY-19 A)
 --   알림 발송 행은 행마다 채운 보관 기한 일시(RETAIN_UNTIL_AT, 결과 확정 + 알림 종류 보관 개월, NT-23 A)를 따른다
---   접속 기록 3년, 관리자 작업 로그 3년, 외부 인증 연동 로그 1년 (기록한 달의 말일부터, SY-11 A·SY-43 A·C-261 A·BT-30 A, 작업 로그는 구현 IM-215 A로 더함)
+--   접속 기록 3년, 관리자 작업 로그 3년, 데이터 변경 로그 3년, 외부 인증 연동 로그 1년 (기록한 달의 말일부터, SY-11 A·SY-43 A·C-261 A·BT-30 A, 작업 로그는 구현 IM-215 A, 변경 로그는 IM-239 A로 더함)
+--   재가입 판별 해시는 재가입 신규 혜택 제한 만료일 다음 날부터 지운다 (회원 28-2, C-100 A·C-140 A)
 
 DELIMITER $$
 
@@ -133,6 +134,30 @@ BEGIN
   END IF;
 END$$
 
+-- 회원 개인정보 파기 MBR_PII_PURGE (매일 03:30, 선행 7·11, 구현 IM-243 A): 이번에는 탈퇴 회원 재가입 판별 해시 정리 한 단계만.
+-- 만료일 당일까지 제한하고 다음 날부터 지운다 (C-140 A). 법정대리인 동의 등 다른 파기 단계는 그 테이블이 생길 때 더한다
+CREATE PROCEDURE MBR_PII_PURGE_RUN()
+BEGIN
+  DECLARE v_run BIGINT DEFAULT NULL;
+  DECLARE n INT DEFAULT 0;
+  DECLARE v_rejoin INT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
+    CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
+  END;
+  CALL SYS_BATCH_RUN_START('MBR_PII_PURGE', CURDATE(), v_run);
+  IF v_run IS NOT NULL THEN
+    REPEAT
+      UPDATE MBR_MEMBER
+         SET REJOIN_CHECK_CI_HASH = NULL, UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = 'MBR_PII_PURGE', UPDATED_AT = NOW(6)
+       WHERE MEMBER_STATUS_CD = 'WITHDRAWN' AND REJOIN_CHECK_CI_HASH IS NOT NULL AND REJOIN_BENEFIT_RESTRICTION_END_DT < CURDATE() LIMIT 1000;
+      SET n = ROW_COUNT(); SET v_rejoin = v_rejoin + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+    UNTIL n < 1000 END REPEAT;
+    CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL, JSON_OBJECT('rejoinCiHashCleared', v_rejoin));
+  END IF;
+END$$
+
 -- 시스템 보관 기한 정리 SYS_RETENTION_PURGE (매일 04:55, SY-19 A, BT-32 A, IM-210 A): 이번에는 인증번호 7일만.
 -- 상태 이력은 대상별 보관 기간이 [미정]이라 건너뛰고, 분리 보관 테이블은 1차 DDL에 없다. 결과 요약에 적는다
 CREATE PROCEDURE SYS_RETENTION_PURGE_RUN()
@@ -230,7 +255,7 @@ BEGIN
   END LOOP;
 END$$
 
--- 월 파티션 추가·제거 PARTITION_MAINTENANCE (매월 1일 01:00, BT-19 A, BT-34 A): 1차 DDL의 월 파티션 테이블 3개 (관리자 작업 로그는 IM-215 A). 대상 목록은 이 프로시저에 둔다
+-- 월 파티션 추가·제거 PARTITION_MAINTENANCE (매월 1일 01:00, BT-19 A, BT-34 A): 1차 DDL의 월 파티션 테이블 4개 (관리자 작업 로그는 IM-215 A, 데이터 변경 로그는 IM-239 A). 대상 목록은 이 프로시저에 둔다
 CREATE PROCEDURE PARTITION_MAINTENANCE_RUN()
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
@@ -240,6 +265,8 @@ BEGIN
   DECLARE d2 INT DEFAULT 0;
   DECLARE a3 INT DEFAULT 0;
   DECLARE d3 INT DEFAULT 0;
+  DECLARE a4 INT DEFAULT 0;
+  DECLARE d4 INT DEFAULT 0;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -253,16 +280,21 @@ BEGIN
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a2 + d2);
     CALL SYS_PARTITION_MAINTAIN('SYS_ADMIN_ACTION_LOG', 36, a3, d3);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a3 + d3);
+    CALL SYS_PARTITION_MAINTAIN('SYS_DATA_CHANGE_LOG', 36, a4, d4);
+    CALL SYS_BATCH_RUN_PROGRESS(v_run, a4 + d4);
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
          JSON_OBJECT('SYS_PII_ACCESS_LOG', JSON_OBJECT('added', a1, 'dropped', d1),
                      'MBR_EXTERNAL_AUTHENTICATION_LOG', JSON_OBJECT('added', a2, 'dropped', d2),
-                     'SYS_ADMIN_ACTION_LOG', JSON_OBJECT('added', a3, 'dropped', d3)));
+                     'SYS_ADMIN_ACTION_LOG', JSON_OBJECT('added', a3, 'dropped', d3),
+                     'SYS_DATA_CHANGE_LOG', JSON_OBJECT('added', a4, 'dropped', d4)));
   END IF;
 END$$
 
 DELIMITER ;
 
 -- 이벤트 (작업 목록의 주기, BT-11 A). event_scheduler = ON (db/conf/my.cnf)
+CREATE EVENT EV_MBR_PII_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '03:30:00')
+  COMMENT '회원 개인정보 파기 (선행 7, C-140 A)' DO CALL MBR_PII_PURGE_RUN();
 CREATE EVENT EV_SYS_ADMIN_RETIRED_PII_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '03:35:00')
   COMMENT '퇴사 관리자 연락처 파기 (AD-7 A)' DO CALL SYS_ADMIN_RETIRED_PII_PURGE_RUN();
 CREATE EVENT EV_SYS_ADMIN_RETENTION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:40:00')

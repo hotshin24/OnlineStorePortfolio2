@@ -1,4 +1,4 @@
--- V4__sys_system.sql: SYS 1차 테이블 8개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 9개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE SYS_STATUS_HIST (
@@ -24,6 +24,40 @@ CREATE TABLE SYS_STATUS_HIST (
   KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT (TARGET_TABLE_NM, TARGET_ID, CHANGED_AT),
   KEY IX_SYS_STATUS_HIST_TARGET_TABLE_NM_CHANGED_AT (TARGET_TABLE_NM, CHANGED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='범용 상태 이력 | Generic Status History | 전용 상태 이력이 없는 테이블의 상태 컬럼이 바뀔 때마다 1행 (선행 6). 주문·주문 상품처럼 대량인 곳은 전용 이력을 쓴다. 대상은 테이블 물리명 + 행 ID로 가리키고 FK는 걸지 않는다(SY-1 B, 선행 6 "대상별 FK 컬럼"의 예외, 선행결정 6번 변경 안내). 대상 테이블 목록은 공통코드 STATUS_HIST_TARGET이다 (SY-4 A). 예: 스타일 5(MS26STS001)의 판매 상태 ON_SALE → SUSPENDED, 사유 품질 문제, 관리자 7번, 12-05 14:00 → (PRD_STYLE, 5, SALE_STATUS_CD) 1행.';
+
+CREATE TABLE SYS_DATA_CHANGE_LOG (
+  DATA_CHANGE_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '데이터 변경 로그 고유 식별 번호 | Data Change Log Unique Identifier',
+  LOGGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '데이터 변경 기록 일시 | Data Change Logged At | 저장 트랜잭션이 기록한 시각. 월 파티션 키 (SY-8 A). INSERT는 이 컬럼을 언제나 직접 넣는다(처리 시각 또는 DEFAULT 키워드). 빼서 기본값으로 채우면 MySQL 8.4.13이 다값 인덱스 때문에 오류 3903으로 행을 거부한다 (SY-36 A, IM-15 A와 같은 계열).',
+  TARGET_TABLE_NM VARCHAR(64) NOT NULL COMMENT '대상 테이블 물리명 | Target Table Physical Name | 바뀐 행의 테이블. DATA_CHANGE_TARGET의 ATTR1에 있는 테이블이다 (SY-5 A, SY-6 A).',
+  TARGET_ID BIGINT NOT NULL COMMENT '대상 행 식별 번호 | Target Row Identifier | 바뀐 행의 PK 값(값 참조, SY-1 B와 같은 방식).',
+  CHANGED_COLUMN_JSON JSON NOT NULL COMMENT '바뀐 컬럼 목록 | Changed Column List | 이번 저장에서 바뀐 지정 항목 컬럼 물리명 배열. 예: ["NICKNAME_NM","EMAIL_ENC"]. 다값 인덱스로 "닉네임을 바꾼 기록"을 찾는다 (SY-5 A). MySQL 8.4.13 시험: 월 파티션 테이블에서 다값 인덱스를 만들고 MEMBER OF·JSON_OVERLAPS 조회가 인덱스를 쓰며 파티션 제거·추가 뒤에도 유지된다 (SY-36 A).',
+  BEFORE_VALUE_JSON JSON NULL COMMENT '변경 전 값 | Before Value | 컬럼 물리명 → 값. 기록 방식이 값(VALUE)인 컬럼만 값을 넣고, 변경 사실(FACT, 암호화 항목·실명)인 컬럼은 키만 두고 null (SY-5 A, 26-1, C-16, C-72). 처음 만든 행이면 NULL.',
+  AFTER_VALUE_JSON JSON NULL COMMENT '변경 후 값 | After Value | 같은 규칙. 지운 행이면 NULL (SY-5 A).',
+  CHANGE_CHANNEL_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '데이터 변경 경로 코드 | Data Change Channel Code | 화면, 배치, API 중 어디서 바꿨는지 (SY-5 A). 고객 화면과 관리자 화면은 행위자 유형(시스템 컬럼)으로 나뉜다. Flyway 변경은 Git과 Flyway 적용 이력에 남고 이 로그에는 없다 (CM-20 A).',
+  ADMIN_ACTION_LOG_ID BIGINT NULL COMMENT '관련 관리자 작업 로그 식별 번호 | Related Administrator Action Log Identifier | 관리자 작업으로 바뀐 경우 그 작업 로그 행(값 참조). 작업 로그는 파티션 테이블이라 FK를 걸 수 없다 (SY-7 A, SY-8 A). 고객·배치 변경은 NULL.',
+  CHANGE_REASON_DESC VARCHAR(500) NULL COMMENT '데이터 변경 사유 상세 | Data Change Reason Description | 관리자가 적은 변경 사유 (SY-5 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_DATA_CHANGE_LOG PRIMARY KEY (DATA_CHANGE_LOG_ID, LOGGED_AT),
+  CONSTRAINT CK_SYS_DATA_CHANGE_LOG_CHANGE_CHANNEL_CD CHECK (CHANGE_CHANNEL_CD IN ('SCREEN', 'BATCH', 'API')),
+  CONSTRAINT CK_SYS_DATA_CHANGE_LOG_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_DATA_CHANGE_LOG_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  KEY IX_SYS_DATA_CHANGE_LOG_TARGET_TABLE_NM_TARGET_ID_LOGGED_AT (TARGET_TABLE_NM, TARGET_ID, LOGGED_AT),
+  KEY IX_SYS_DATA_CHANGE_LOG_CHANGED_COLUMN_JSON ((CAST(CHANGED_COLUMN_JSON AS CHAR(64) ARRAY))),
+  KEY IX_SYS_DATA_CHANGE_LOG_ADMIN_ACTION_LOG_ID (ADMIN_ACTION_LOG_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='데이터 변경 로그 | Data Change Log | 지정 항목을 바꾼 저장 1번마다 1행 (SY-5 A). 지정 항목은 공통코드 DATA_CHANGE_TARGET의 (테이블, 컬럼) 목록이다 (SY-6 A). 평문 항목은 이전·이후 값을, 암호화 항목과 실명은 키만 넣고 값은 넣지 않는다(변경 사실, 회원 26-1, C-16). 배치가 갱신하는 캐시는 남기지 않는다 (26-2). DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 관리자 작업이면 관리자 작업 로그 ID를 값으로 가리킨다 (SY-7 A). 예: 회원 1001 닉네임 봄바람 → 여름비와 휴대폰 변경을 한 번에 저장 → 1행, 바뀐 컬럼 ["NICKNAME_NM","MOBILE_PHONE_NUMBER_ENC"], 이후 값 {"NICKNAME_NM":"여름비","MOBILE_PHONE_NUMBER_ENC":null}.'
+PARTITION BY RANGE COLUMNS (LOGGED_AT) (
+  PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
+  PARTITION p202701 VALUES LESS THAN ('2027-02-01'),
+  PARTITION p202702 VALUES LESS THAN ('2027-03-01'),
+  PARTITION p202703 VALUES LESS THAN ('2027-04-01'),
+  PARTITION p202704 VALUES LESS THAN ('2027-05-01'),
+  PARTITION pmax VALUES LESS THAN (MAXVALUE)
+);
 
 CREATE TABLE SYS_ADMIN_ACTION_LOG (
   ADMIN_ACTION_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 작업 로그 고유 식별 번호 | Administrator Action Log Unique Identifier | 데이터 변경 로그, 접속 기록, 결제 환불 요청(PYC-146 A의 마지막 작업 로그 ID)이 이 값을 값 참조로 가리킨다 (SY-8 A).',

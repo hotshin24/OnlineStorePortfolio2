@@ -28,6 +28,17 @@ public enum ErrorCode {
     REFRESH_RETRY(HttpStatus.CONFLICT),                    // 동시 재발급, 잠시 뒤 다시 (C-111 B)
     NO_DEFAULT_GRADE(HttpStatus.INTERNAL_SERVER_ERROR),    // 적용 중인 기본 등급 행이 없음 (등급 시드 확인)
 
+    // 회원 탈퇴·내 정보 (구현 IM-237 A~IM-246 A)
+    MEMBER_WITHDRAWAL_PENDING(HttpStatus.FORBIDDEN),       // 탈퇴 유예 중: 탈퇴 상태 조회·철회·내 정보 조회만 (39-3, C-184, IM-240 A)
+    WITHDRAWAL_NOT_ALLOWED(HttpStatus.CONFLICT),           // 정상 회원이 아니라 탈퇴를 신청할 수 없음 (휴면은 해제 뒤, 27-3)
+    WITHDRAWAL_NOT_REVOCABLE(HttpStatus.CONFLICT),         // 유예가 아니거나 확정 예정 시각이 지나 철회할 수 없음 (C-146)
+    WITHDRAWAL_REASON_INVALID(HttpStatus.BAD_REQUEST),     // 없는 탈퇴 사유이거나 기타인데 내용이 없음 (C-132, C-153)
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST),             // 지금 비밀번호가 맞지 않음
+    PASSWORD_REUSED(HttpStatus.BAD_REQUEST),               // 지금·직전 비밀번호와 같음 (6-2)
+    NICKNAME_IN_USE(HttpStatus.CONFLICT),                  // 다른 회원이 쓰는 닉네임 (37-2)
+    EMAIL_CHANGE_CODE_INVALID(HttpStatus.BAD_REQUEST),     // 이메일 변경 인증번호가 맞지 않음
+    EMAIL_CHANGE_CODE_EXPIRED(HttpStatus.BAD_REQUEST),     // 이메일 변경 인증번호가 없음·만료·시도 초과
+
     // 상품
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 품번이거나 고객에게 보이지 않는 상품 (IM-33 A, PC-304 A)
     INVALID_CURSOR(HttpStatus.BAD_REQUEST),                // 목록 커서가 잘못됐거나 정렬과 맞지 않음 (IM-35 B)

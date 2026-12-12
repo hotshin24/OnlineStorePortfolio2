@@ -18,6 +18,8 @@ public class MemberRow extends Audited {
     private LocalDateTime lastActivityAt;
     private Long gradeId;
     private LocalDateTime gradeAppliedAt;
+    /** 재가입 회원의 신규 혜택 제한 만료일 (39-2, C-134 A, 구현 IM-243 A) */
+    private LocalDate newMemberBenefitRestrictionEndDt;
 
     public Long getMemberId() { return memberId; }
     public MemberRow setMemberId(Long v) { this.memberId = v; return this; }
@@ -43,4 +45,6 @@ public class MemberRow extends Audited {
     public MemberRow setGradeId(Long v) { this.gradeId = v; return this; }
     public LocalDateTime getGradeAppliedAt() { return gradeAppliedAt; }
     public MemberRow setGradeAppliedAt(LocalDateTime v) { this.gradeAppliedAt = v; return this; }
+    public LocalDate getNewMemberBenefitRestrictionEndDt() { return newMemberBenefitRestrictionEndDt; }
+    public MemberRow setNewMemberBenefitRestrictionEndDt(LocalDate v) { this.newMemberBenefitRestrictionEndDt = v; return this; }
 }

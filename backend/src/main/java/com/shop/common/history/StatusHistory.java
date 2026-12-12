@@ -6,14 +6,14 @@ import java.time.LocalDateTime;
 import java.util.Set;
 
 /**
- * 범용 상태 이력 기록 (SYS_STATUS_HIST, 선행 6, SY-1 B·SY-2 A, 구현 IM-178 A). 호출자 트랜잭션 안에서 상태 컬럼 UPDATE와 함께 쓴다.
+ * 범용 상태 이력 기록 (SYS_STATUS_HIST, 선행 6, SY-1 B·SY-2 A, 구현 IM-178 A, 회원 상태 IM-238 A). 호출자 트랜잭션 안에서 상태 컬럼 UPDATE와 함께 쓴다.
  * 대상 테이블은 공통코드 STATUS_HIST_TARGET 값만 쓴다(앱 검사, CM-12 A). 공통코드 시드 전이라 지금 쓰는 대상만 상수로 둔다.
  */
 @Component
 public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
-    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU");
+    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER");
 
     private final StatusHistMapper mapper;
 

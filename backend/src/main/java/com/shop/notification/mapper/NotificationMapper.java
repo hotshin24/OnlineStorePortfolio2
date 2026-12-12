@@ -47,4 +47,12 @@ public interface NotificationMapper {
     List<Long> findActiveAdminsWithPermission(@Param("menu") String menu, @Param("action") String action, @Param("now") LocalDateTime now);
 
     List<NotificationSendRow> findByBusinessRef(@Param("refs") List<String> refs);
+
+    /** 탈퇴 확정: 그 회원의 대기 행 취소 (NT-24 A, 회원 C-262 A, 구현 IM-241 A). 보관 기한은 법정 통지 종류 60개월, 나머지 기본 */
+    int cancelPendingForMember(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("longTypes") List<String> longTypes,
+                               @Param("retainLong") LocalDateTime retainLong, @Param("retainDefault") LocalDateTime retainDefault,
+                               @Param("row") NotificationSendRow audit);
+
+    /** 탈퇴 확정: 끝난 행의 수신처 해시·키 버전 NULL (회원 ID와 결과는 법정 통지 증빙으로 남김, C-262 A) */
+    int clearRecipientHashForMember(@Param("memberId") long memberId, @Param("row") NotificationSendRow audit);
 }

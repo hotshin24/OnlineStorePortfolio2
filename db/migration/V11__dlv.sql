@@ -103,7 +103,7 @@ CREATE TABLE DLV_SHIPMENT_REQUEST_ITEM (
   ORIGINAL_SHIPMENT_REQUEST_ITEM_ID BIGINT NULL COMMENT '원래 출고 요청 상품 식별 번호 | Original Shipment Request Item Identifier | 재발송하는 원래 상품 행. 원래 행과 같은 대상인지, 재발송 수량 합계는 원래 운송장 상품의 재발송 수량 캐시 2개(SHORTAGE_RESHIPPED_QTY, WHOLE_BOX_RESHIPPED_QTY)와 그 CK가 막는다 (DC-47 B, DC-103 C·재확인 B). 창고 오류율을 상품 행 단위로 센다.',
   RESHIP_BASIS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '재발송 근거 코드 | Reshipment Basis Code | 이 재발송이 원래 박스의 무엇을 메우는지 등록할 때 고정한다: 미수령 보충 / 훼손 대체 / 박스 전체. 원래 운송장 상품의 미수령 보충 재발송 수량 / 훼손 대체 재발송 수량 / 박스 전체 재발송 수량 캐시 중 하나를 늘리고(DC-123 A), 이 줄의 결품·취소·취소 대기만큼 같은 캐시를 줄인다(DC-124 A). 등록 뒤 원래 운송장 상태가 바뀌어도 캐시를 정확히 되돌린다. 주문 상품 배송 완료 집계에서는 훼손 대체 줄만 뺀다 (DC-106 A). CK: 출고 누락 재발송 = 미수령 보충, 반송 재발송 = 박스 전체, 사고 재발송 = 셋 중 하나(NOT NULL), 다른 원인 = NULL.',
   SKU_ID BIGINT NULL COMMENT '실물 SKU 식별 번호 | Physical SKU Identifier | 판매 상품. 실물 둘 중 정확히 하나 (CK). 상품 마스터라 FK를 건다.',
-  FREEBIE_ITEM_ID BIGINT NULL COMMENT '실물 사은품 식별 번호 | Physical Free Gift Item Identifier | 사은품 등 (상품 M-12 C). 품목 마스터(후보 SCM_FREEBIE_ITEM)는 창고 도메인(공급·정산 SCM)에서 만들고 그때 FK를 건다 (DC-202 A).',
+  FREEBIE_ITEM_ID BIGINT NULL COMMENT '실물 사은품 식별 번호 | Physical Free Gift Item Identifier | 사은품 등 (상품 M-12 C). 창고의 사은품 품목 마스터(2차, WC-101~WC-128)를 가리킨다. 컬럼은 1차이고 부모가 2차라 FK 제약은 2차에 건다 (1차-6 A, DC-202 A, DC-204 A). 포장 확인에서 바코드가 있는 사은품은 스캔, 없는 품목은 작업자 수량 확인으로 확인한다 (DC-205 A, 2차).',
   BUNDLE_DELIVERY_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '묶음 배송 가능 여부 (요청 때 사본) | Bundle Delivery Allowed Flag (Copied at Request) | 출고 요청을 만들 때 실물 SKU의 상품 판매 상세 PRD_STYLE_SALE_DETAIL.BUNDLE_DELIVERY_YN을 복사하고 바꾸지 않는다(단독 배송 SEPARATE이면 상품 CHECK로 N). 사은품·비주문 실물 줄은 Y. N이면 이 줄을 담은 운송장에는 이 줄 하나만 담는다(같은 줄 수량 여러 개는 허용, 출고 합포장은 허용). 포장 판단과 매일 검증은 상품 현재 값이 아니라 이 사본을 본다 (상품 PC-298 A, DC-175 A, DC-176 A). 예: 유리병 향수(N) 1개와 니트 1벌을 한 주문으로 사면 같은 출고에 운송장 2개.',
   REQUEST_QTY INT NOT NULL COMMENT '요청 수량 | Requested Quantity',
   PACKED_TOTAL_QTY INT NOT NULL DEFAULT 0 COMMENT '포장 수량 합계 | Packed Total Quantity | 송장이 취소되지 않은 운송장(출발 대기 포함)의 운송장 상품 PACKED_QTY 합계의 캐시. 운송장 상품 저장, 송장 취소, 출고 되돌림 트랜잭션에서 고친다. CK 포장 수량 합계 + 결품 + 취소 + 취소 대기 <= 요청으로, 마지막 1벌을 두 박스에 담는 것을 박스를 저장할 때 막는다 (DC-111 A).',
@@ -157,7 +157,8 @@ CREATE TABLE DLV_SHIPMENT_REQUEST_ITEM (
   KEY IX_DLV_SHIPMENT_REQUEST_ITEM_ORDER_ITEM_ID (ORDER_ITEM_ID),
   KEY IX_DLV_SHIPMENT_REQUEST_ITEM_FREEBIE_ORDER_ID (FREEBIE_ORDER_ID),
   KEY IX_DLV_SHIPMENT_REQUEST_ITEM_CLAIM_ITEM_ID (CLAIM_ITEM_ID),
-  KEY IX_DLV_SHIPMENT_REQUEST_ITEM_ORIGINAL (ORIGINAL_WAYBILL_ID, ORIGINAL_SHIPMENT_REQUEST_ITEM_ID)
+  KEY IX_DLV_SHIPMENT_REQUEST_ITEM_ORIGINAL (ORIGINAL_WAYBILL_ID, ORIGINAL_SHIPMENT_REQUEST_ITEM_ID),
+  KEY IX_DLV_SHIPMENT_REQUEST_ITEM_FREEBIE_ITEM_ID (FREEBIE_ITEM_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='출고 요청 상품 (요청 안의 대상과 수량) | Shipment Request Item | 출고 요청 1건 안의 대상 1개. 주문 상품, 주문 사은품, 클레임 상품(교환·수선 재발송) 중 하나를 가리키고, 실물은 SKU나 비판매 품목 중 하나다 (DC-5 A). 주문 1-5 A의 "주문 상품 단위"는 이 행으로 지켜진다.';
 -- [NOTE] 부모 취소 사유 값 목록에서 결품 OUT_OF_STOCK만 뺌 (DC-110 B)
 -- [APP] 사고·반송 재발송 줄이 원래 행과 같은 대상 구분인지는 ORIGINAL_SHIPMENT_REQUEST_ITEM_ID로 검사

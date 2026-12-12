@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.common.history.DataChangeLogMapper">
+
+    <!-- LOGGED_AT은 파티션 키라 언제나 직접 넣는다 (SY-36 A) -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="dataChangeLogId">
+        INSERT INTO SYS_DATA_CHANGE_LOG (LOGGED_AT, TARGET_TABLE_NM, TARGET_ID, CHANGED_COLUMN_JSON, BEFORE_VALUE_JSON, AFTER_VALUE_JSON,
+                                         CHANGE_CHANNEL_CD, ADMIN_ACTION_LOG_ID, CHANGE_REASON_DESC, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{loggedAt}, #{targetTableNm}, #{targetId}, #{changedColumnJson}, #{beforeValueJson}, #{afterValueJson},
+                #{changeChannelCd}, #{adminActionLogId}, #{changeReasonDesc}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>
