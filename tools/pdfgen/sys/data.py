@@ -25,7 +25,7 @@ table(t='SYS_STATUS_HIST', ko='범용 상태 이력', en='Generic Status History
       '예: 스타일 5(`MS26STS001`)의 판매 상태 `ON_SALE` → `SUSPENDED`, 사유 품질 문제, 관리자 7번, 12-05 14:00 → (`PRD_STYLE`, 5, `SALE_STATUS_CD`) 1행.',
  basis='SY-1 B, SY-2 A, SY-3 A, SY-4 A, 선행 6, 선행 8, 규칙 5(이력)',
  pk='대리 PK `AUTO_INCREMENT`',
- delete='행 DELETE. 보관 기간은 대상 테이블마다 다르고(`STATUS_HIST_TARGET` 값 행의 `ATTR1`·`ATTR2`), 일 배치가 지난 행을 나눠서 지운다. 회원 대상 행은 탈퇴 확정 + 3년 [제안] (SY-3 A)',
+ delete='행 DELETE. 보관 기간은 대상 테이블마다 다르고(`STATUS_HIST_TARGET` 값 행의 `ATTR1`·`ATTR2`), 일 배치가 지난 행을 나눠서 지운다. 회원 대상 행은 탈퇴 확정 + 3년 (SY-3 A, SY-73 A). 나머지 대상은 원래 행과 같이: 상품 마스터는 지우지 않고(승인 전 삭제 스타일만 + 1년, SY-74 A), 표시 내용 이력·입고 예정·2차 대상은 원래 행을 지우는 트랜잭션이 함께 지운다 (SY-57 A, SY-75 A, SY-76 A)',
  part='없음 (상품 표시 내용 이력 `APPROVAL_STATUS_HIST_ID`가 FK로 가리킴, SY-3 A. 파티션 테이블은 FK를 받을 수 없음, MY-7 A)', keep='대상 테이블별 (`STATUS_HIST_TARGET` `ATTR1`)',
  cols=[
  ('식별', [
@@ -512,13 +512,13 @@ TABLE_GROUPS = [
 def vals(*rows): return [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(rows, 1)]
 CODES = {
  'TARGET_TABLE_NM': vals(
-  ('MBR_MEMBER', '회원', 'Member', '회원 상태 `MEMBER_STATUS_CD`, 탈퇴 신청·철회 (회원 C-125 A). 보관: 탈퇴 확정 + 3년 [제안] (SY-3 A)'),
-  ('PRD_SEASON', '상품 시즌', 'Product Season', '운영 상태 `SEASON_STATUS_CD` (상품 PC-240 A). 보관 [미정]'),
-  ('PRD_STYLE', '상품 스타일', 'Product Style', '판매 등록 검수 상태 `REGISTRATION_STATUS_CD`, 판매 상태 `SALE_STATUS_CD`. 보관 [미정]'),
-  ('PRD_STYLE_COLOR', '상품 스타일 컬러', 'Product Style Color', '컬러 판매 상태, 신규 예약 중지·재개 (상품 PC-130 A). 보관 [미정]'),
-  ('PRD_SKU', '상품 SKU', 'Product SKU', 'SKU 판매 상태, 신규 예약 중지·재개 (상품 PC-140 A). 보관 [미정]'),
-  ('PRD_DISPLAY_CONTENT_HIST', '상품 표시 내용 이력', 'Product Display Content History', '표시 내용 검수 상태 (상품 PC-201 A). 표시 내용 이력이 이 행을 FK로 가리킴 (SY-3 A). 보관 [미정]'),
-  ('INV_INBOUND_PLAN', '입고 예정', 'Inbound Plan', '입고 차수 신규 예약 중지 (재고 IC-442 A). 보관 [미정]'),
+  ('MBR_MEMBER', '회원', 'Member', '회원 상태 `MEMBER_STATUS_CD`, 탈퇴 신청·철회 (회원 C-125 A). 보관: 탈퇴 확정 + 3년, 일 배치 (SY-3 A, SY-73 A)'),
+  ('PRD_SEASON', '상품 시즌', 'Product Season', '운영 상태 `SEASON_STATUS_CD` (상품 PC-240 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 시즌은 스타일이 가리키면 물리 삭제하지 않는다 (SY-74 A)'),
+  ('PRD_STYLE', '상품 스타일', 'Product Style', '판매 등록 검수 상태 `REGISTRATION_STATUS_CD`, 판매 상태 `SALE_STATUS_CD`. 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
+  ('PRD_STYLE_COLOR', '상품 스타일 컬러', 'Product Style Color', '컬러 판매 상태, 신규 예약 중지·재개 (상품 PC-130 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
+  ('PRD_SKU', '상품 SKU', 'Product SKU', 'SKU 판매 상태, 신규 예약 중지·재개 (상품 PC-140 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
+  ('PRD_DISPLAY_CONTENT_HIST', '상품 표시 내용 이력', 'Product Display Content History', '표시 내용 검수 상태 (상품 PC-201 A). 표시 내용 이력이 승인 근거로 스타일 대상 행을 FK로 가리킴 (SY-3 A). 보관: 원래 행과 같이, 표시 내용 이력 삭제 배치(최소 보존 일시 경과)가 같은 트랜잭션에서 표시 내용 이력 행 → 그 행 대상 상태 이력 순으로 지운다. 스타일 대상 승인 행은 SY-74 A로 지우지 않아 FK 오류가 없다 (SY-75 A)'),
+  ('INV_INBOUND_PLAN', '입고 예정', 'Inbound Plan', '입고 차수 신규 예약 중지 (재고 IC-442 A). 보관: 원래 행과 같이, 입고 예정 삭제 배치(종료 + 5년, 가리키는 행 없을 때)가 같은 트랜잭션에서 함께 지운다 (SY-76 A)'),
   ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`. 2차'),
   ('INV_FREEBIE_STOCK', '사은품 현재고', 'Freebie Stock', '증정 운영 상태 (재고 IC-382~IC-395). 2차'),
   ('INV_MONTHLY_CLOSING', '재고 월 마감', 'Monthly Stock Closing', '월 마감 상태와 정정. 10년 보존 (재고 IC-256 A). 2차'),
@@ -817,7 +817,7 @@ POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'V
           + [('VERIFICATION_RESEND_MIN_INTERVAL', '인증번호 다시 보내기 최소 간격', 'Verification Resend Min Interval', '60', True, 'SECOND', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '같은 수신처 해시의 마지막 행 생성 일시부터. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 발송 수', 'Verification Daily Send Limit', '20', True, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_ROW_RETENTION', '인증번호 행 보관 일수', 'Verification Row Retention', '7', True, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A', '사용·무효·만료 뒤', '1차'),
-             ('STATUS_HIST_MEMBER_RETENTION', '회원 상태 이력 보관 기간', 'Member Status History Retention', '3', True, 'YEAR', 'INTEGER', 'SYS_STATUS_HIST', 'SY-3 A', '탈퇴 확정부터 [제안]', '1차'),
+             ('STATUS_HIST_MEMBER_RETENTION', '회원 상태 이력 보관 기간', 'Member Status History Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_STATUS_HIST', 'SY-3 A, SY-73 A', '탈퇴 확정부터', '1차'),
              ('DATA_CHANGE_LOG_RETENTION', '데이터 변경 로그 보관 기간', 'Data Change Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 26-3, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
              ('ADMIN_ACTION_LOG_RETENTION', '관리자 작업 로그 보관 기간', 'Administrator Action Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_ADMIN_ACTION_LOG', '회원 28-14, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
              ('PII_ACCESS_LOG_RETENTION', '개인정보 접속 기록 보관 기간', 'PII Access Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_PII_ACCESS_LOG', '회원 28-14, SY-11 A', '상세 테이블 함께', '1차'),
@@ -887,7 +887,7 @@ CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
 
 CONFIRM = [
- ('상태 이력 대상별 보관 기간', '회원 대상만 탈퇴 확정 + 3년 [제안](SY-3 A)이고, 상품·재고 대상의 보관 기간은 정하지 않았다([미정]). `STATUS_HIST_TARGET` 값 행 `ATTR1`·`ATTR2`에 둔다.', '`STATUS_HIST_TARGET`'),
+ ('상태 이력 대상별 보관 기간 [닫힘]', '2026-12-13 닫음: 회원 탈퇴 확정 + 3년(SY-73 A), 상품 마스터는 지우지 않고 승인 전 삭제 스타일만 + 1년(SY-74 A), 표시 내용 이력·입고 예정은 원래 행과 같이(SY-75 A, SY-76 A). 2차 대상은 모두 원래 행과 같이(SY-57 A 등).', '`STATUS_HIST_TARGET`'),
  ('데이터 변경 대상 목록', '1차 테이블에서 남은 것은 없다(상품 16 B 항목은 PC-326 A, 상품 마스터·창고·가격 이력 종료 일시는 SY-69 A로 더함). 회원 2차 항목 13개(환불 계좌, 체형, 알림 설정, 임직원 여부)는 회원 2차 컬럼 검토 때 컬럼 단위로 더한다 (회원 C-257 B, SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
  ('관리자 테이블 이름', '`SYS_ADMIN_USER`·`SYS_ADMIN_SESSION`·`SYS_ADMIN_PERMISSION`은 관리자 도메인(AD-1~AD-22)의 후보 이름이다. 이름이 바뀌면 FK 문구를 고친다.', '`SYS_EXTERNAL_VENDOR`, `SYS_IP_ACCESS_EXCEPTION`, 로그 3개'),
  ('보유 사유 값', '분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
