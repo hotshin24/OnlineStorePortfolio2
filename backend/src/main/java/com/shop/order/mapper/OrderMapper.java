@@ -93,4 +93,7 @@ public interface OrderMapper {
     Long findOrderIdByNo(@Param("orderNo") String orderNo);
 
     List<Long> findOrderItemIds(@Param("orderId") long orderId);
+
+    /** 주문 상품 SKU (결제 시작 때 판매 상태 다시 확인, 구현 IM-268 A) */
+    List<Long> findOrderSkuIds(@Param("orderId") long orderId);
 }

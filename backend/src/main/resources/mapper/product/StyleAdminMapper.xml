@@ -27,11 +27,16 @@
          WHERE c.CATEGORY_ID = #{categoryId} AND c.DELETED_AT IS NULL
     </select>
 
-    <!-- 같은 접두어 + 3자리 일련번호의 최대값. 삭제된 품번 보관(SYS_RESERVED_KEY)은 삭제 API 때 더함 (IM-179 A) -->
+    <!-- 같은 접두어 + 3자리 일련번호의 최대값: 지금 품번과 보관된 품번(SYS_RESERVED_KEY 유형 STYLE_NO, UK 앞부분 범위 검색) 중 큰 값 (M-9 B, PC-122 A, 구현 IM-272 A) -->
     <select id="maxSerial" resultType="java.lang.Integer">
-        SELECT MAX(CAST(SUBSTRING(STYLE_NO, #{len} + 1) AS UNSIGNED)) FROM PRD_STYLE
-         WHERE STYLE_NO LIKE CONCAT(#{prefix}, '%') AND CHAR_LENGTH(STYLE_NO) = #{len} + 3
-           AND SUBSTRING(STYLE_NO, #{len} + 1) REGEXP '^[0-9]{3}$'
+        SELECT MAX(n) FROM (
+            SELECT CAST(SUBSTRING(STYLE_NO, #{len} + 1) AS UNSIGNED) AS n FROM PRD_STYLE
+             WHERE STYLE_NO LIKE CONCAT(#{prefix}, '%') AND CHAR_LENGTH(STYLE_NO) = #{len} + 3
+               AND SUBSTRING(STYLE_NO, #{len} + 1) REGEXP '^[0-9]{3}$'
+            UNION ALL
+            SELECT CAST(SUBSTRING(RESERVED_KEY_VAL, #{len} + 1) AS UNSIGNED) FROM SYS_RESERVED_KEY
+             WHERE RESERVED_KEY_TYPE_CD = 'STYLE_NO' AND RESERVED_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND CHAR_LENGTH(RESERVED_KEY_VAL) = #{len} + 3
+               AND SUBSTRING(RESERVED_KEY_VAL, #{len} + 1) REGEXP '^[0-9]{3}$') t
     </select>
 
     <insert id="insertStyle" useGeneratedKeys="true" keyProperty="styleId">

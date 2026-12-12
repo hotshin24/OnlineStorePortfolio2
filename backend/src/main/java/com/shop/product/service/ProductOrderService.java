@@ -57,6 +57,17 @@ public class ProductOrderService {
         return List.copyOf(out.values());
     }
 
+    /**
+     * 결제 시작 때 다시 확인 (구현 IM-268 A): 주문 뒤 판매 중지·단종·출시 전 취소된 SKU가 있으면 PRODUCT_NOT_ORDERABLE.
+     * 진행 중 주문·확보는 그대로 두고 결제만 막으며, 막힌 주문은 결제 기한이 지나면 만료 배치가 확보를 푼다.
+     */
+    public void requireStillSellable(Collection<Long> skuIds) {
+        if (skuIds.isEmpty()) return;
+        List<Long> blocked = mapper.findBlockedSkus(skuIds);
+        if (!blocked.isEmpty())
+            throw new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, "판매가 중지된 상품이 있어 결제할 수 없습니다. SKU " + blocked, Map.of("skuIds", blocked));
+    }
+
     /** 출고 요청 상품에 복사할 묶음 배송 가능 여부 (배송 DC-176 A). 판매 상세가 없는 SKU는 오류 (1:1 필수, PC-297 A) */
     public Map<Long, String> bundleDeliveryYn(Collection<Long> skuIds) {
         Map<Long, String> out = new LinkedHashMap<>();

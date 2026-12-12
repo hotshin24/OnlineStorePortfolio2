@@ -45,6 +45,11 @@ public class OrderPaymentSupport {
         return mapper.lockForPaymentByNo(orderNo);
     }
 
+    /** 주문 상품 SKU (결제 시작 때 판매 상태 다시 확인, 구현 IM-268 A) */
+    public List<Long> skuIds(long orderId) {
+        return mapper.findOrderSkuIds(orderId);
+    }
+
     public OrderPaymentState lockById(long orderId) {
         OrderPaymentState o = mapper.lockForPaymentById(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);

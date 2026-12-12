@@ -7,4 +7,7 @@ public interface MediaStorage {
     record Stored(String path, String objectVersion) {}
 
     Stored put(String path, byte[] bytes);
+
+    /** 파일 삭제 (승인 전 스타일 삭제의 커밋 뒤, 구현 IM-271 A). 없으면 아무것도 안 함 */
+    void delete(String path);
 }

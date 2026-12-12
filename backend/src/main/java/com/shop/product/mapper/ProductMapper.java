@@ -37,4 +37,7 @@ public interface ProductMapper {
 
     /** SKU → 스타일 판매 상세의 묶음 배송 가능 여부 (배송 DC-176 A) */
     List<com.shop.product.domain.SkuBundle> findSkuBundles(@Param("skuIds") java.util.Collection<Long> skuIds);
+
+    /** 스타일·컬러·SKU 중 하나라도 판매 중지·단종이거나 스타일이 출시 전 취소인 SKU (결제 시작 다시 확인, 구현 IM-268 A) */
+    List<Long> findBlockedSkus(@Param("skuIds") java.util.Collection<Long> skuIds);
 }

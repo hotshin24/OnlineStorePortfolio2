@@ -45,9 +45,12 @@ public class StyleAdminService {
     private final DisplayPublisher publisher;
     private final ProductDisplayService display;
     private final StatusHistory history;
+    private final ProductChangeLog changes;
     private final Clock clock;
 
-    public StyleAdminService(StyleAdminMapper mapper, DisplayPublisher publisher, ProductDisplayService display, StatusHistory history, Clock clock) {
+    public StyleAdminService(StyleAdminMapper mapper, DisplayPublisher publisher, ProductDisplayService display, StatusHistory history, Clock clock,
+                             ProductChangeLog changes) {
+        this.changes = changes;
         this.mapper = mapper;
         this.publisher = publisher;
         this.display = display;
@@ -159,10 +162,12 @@ public class StyleAdminService {
             if (!Objects.equals(cat.get("PARENT_CATEGORY_PATH_KEY_VAL"), st.parentCategoryPathKeyVal))
                 throw invalid("소분류는 같은 중분류 안에서만 옮길 수 있습니다 (PC-22 A).");
         }
+        Object beforeName = mapper.findStyle(styleId).get("STYLE_NM");
         StyleAdminRows.Style s = row(b);
         s.styleId = styleId;
         s.rowVersionNo = rowVersionNo;
         RowVersions.requireUpdated(mapper.updateStyleBasic(s), "PRD_STYLE", styleId);
+        changes.styleName(styleId, beforeName, s.styleNm);   // 데이터 변경 로그 (IM-274 A)
         return new Saved(styleId, rowVersionNo + 1);
     }
 
@@ -170,6 +175,7 @@ public class StyleAdminService {
     public Saved updateContent(long adminId, long styleId, ContentInput in) {
         requireAdmin();
         requireEditable(lockState(styleId));
+        Map<String, Object> before = mapper.findContent(styleId);
         StyleAdminRows.Content c = new StyleAdminRows.Content();
         c.styleId = styleId;
         c.rowVersionNo = in.rowVersionNo();
@@ -201,6 +207,7 @@ public class StyleAdminService {
         c.metaTitleNm = in.metaTitleNm();
         c.metaDesc = in.metaDesc();
         RowVersions.requireUpdated(mapper.updateContent(c), "PRD_STYLE_CONTENT", styleId);
+        changes.content(styleId, before, mapper.findContent(styleId));
         return new Saved(styleId, in.rowVersionNo() + 1);
     }
 
@@ -208,6 +215,7 @@ public class StyleAdminService {
     public Saved updateSaleDetail(long adminId, long styleId, SaleDetailInput in) {
         requireAdmin();
         requireEditable(lockState(styleId));
+        Map<String, Object> before = mapper.findSaleDetail(styleId);
         StyleAdminRows.SaleDetail d = new StyleAdminRows.SaleDetail();
         d.styleId = styleId;
         d.rowVersionNo = in.rowVersionNo();
@@ -227,6 +235,7 @@ public class StyleAdminService {
         d.bundleDeliveryYn = yn(in.bundleDeliveryYn(), "Y");
         d.boxSizeCd = in.boxSizeCd();
         RowVersions.requireUpdated(mapper.updateSaleDetail(d), "PRD_STYLE_SALE_DETAIL", styleId);
+        changes.saleDetail(styleId, before, mapper.findSaleDetail(styleId));
         return new Saved(styleId, in.rowVersionNo() + 1);
     }
 
@@ -453,6 +462,7 @@ public class StyleAdminService {
         k.barcodeAssignedAt = barcodeChanged ? (k.barcodeNo == null ? null : now) : (LocalDateTime) norm(cur.get("BARCODE_ASSIGNED_AT"));
         if (colorEditable(st, color)) {
             RowVersions.requireUpdated(mapper.updateSku(k), "PRD_SKU", skuId);
+            changes.skuOverride(skuId, cur.get("SIZE_MEASUREMENT_OVERRIDE_JSON"), k.sizeMeasurementOverrideJson);
             rv++;
         } else {
             if (barcodeChanged && cur.get("BARCODE_NO") != null) throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "배정된 바코드는 바꿀 수 없습니다.");

@@ -316,4 +316,7 @@
     <select id="findOrderItemIds" resultType="long">
         SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId} ORDER BY ORDER_ITEM_ID
     </select>
+    <select id="findOrderSkuIds" resultType="long">
+        SELECT DISTINCT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId}
+    </select>
 </mapper>

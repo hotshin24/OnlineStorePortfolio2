@@ -48,9 +48,11 @@ public class StyleRevisionService {
     private final DisplayVersioner versioner;
     private final StatusHistory history;
     private final Clock clock;
+    private final ProductChangeLog changes;
 
     public StyleRevisionService(StyleAdminMapper mapper, StyleAdminService styles, DisplayPublisher publisher, DisplayVersioner versioner,
-                                StatusHistory history, Clock clock) {
+                                StatusHistory history, Clock clock, ProductChangeLog changes) {
+        this.changes = changes;
         this.mapper = mapper;
         this.styles = styles;
         this.publisher = publisher;
@@ -121,6 +123,8 @@ public class StyleRevisionService {
             throw new BusinessException(ErrorCode.STYLE_SELF_APPROVAL, "수정 검수를 요청한 관리자는 승인할 수 없습니다.");
         Map<String, Object> rev = readMap(mapper.findPendingRevision(styleId));
         StyleAdminRows.Transition t = new StyleAdminRows.Transition();
+        Object beforeName = mapper.findStyle(styleId).get("STYLE_NM");
+        Map<String, Object> beforeContent = mapper.findContent(styleId), beforeSale = mapper.findSaleDetail(styleId);
         if (rev.get("style") instanceof Map<?, ?> s && s.get("STYLE_NM") != null)
             mapper.updateStyleName(styleId, s.get("STYLE_NM").toString(), t);
         if (rev.get("content") instanceof Map<?, ?> c) {
@@ -141,6 +145,10 @@ public class StyleRevisionService {
         if (!missing.isEmpty())
             throw new BusinessException(ErrorCode.STYLE_APPROVAL_BLOCKED, "필수 항목이 맞지 않습니다: " + String.join(", ", missing), Map.of("missing", missing));
         if (mapper.finishRevision(styleId, t) != 1) throw conflict("수정 검수 요청 상태가 아닙니다.");
+        // 데이터 변경 로그: 수정안 반영으로 바뀐 지정 항목 (IM-274 A)
+        changes.styleName(styleId, beforeName, mapper.findStyle(styleId).get("STYLE_NM"));
+        changes.content(styleId, beforeContent, mapper.findContent(styleId));
+        changes.saleDetail(styleId, beforeSale, mapper.findSaleDetail(styleId));
         StatusHistRow h = history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "MODIFICATION_REQUESTED", "APPROVED", blank(comment), l.at);
         DisplayVersioner.Result r = versioner.refresh(l, new DisplayVersioner.Meta("REVISION_APPROVED", null, requester, adminId, h.statusHistId));
         return new Result(styleId, "APPROVED", r.total());

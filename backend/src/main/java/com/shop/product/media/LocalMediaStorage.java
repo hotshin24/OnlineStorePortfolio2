@@ -32,4 +32,15 @@ public class LocalMediaStorage implements MediaStorage {
         }
         return new Stored(path, null);
     }
+
+    @Override
+    public void delete(String path) {
+        Path target = root.resolve(path).normalize();
+        if (!target.startsWith(root)) throw new IllegalArgumentException("저장 경로가 저장소 밖입니다: " + path);
+        try {
+            Files.deleteIfExists(target);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 }

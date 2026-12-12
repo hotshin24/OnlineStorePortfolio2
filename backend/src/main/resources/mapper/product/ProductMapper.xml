@@ -198,4 +198,10 @@
           JOIN PRD_STYLE_SALE_DETAIL sd ON sd.STYLE_ID = sc.STYLE_ID
          WHERE k.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <select id="findBlockedSkus" resultType="long">
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE k.SKU_ID IN <foreach collection="skuIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+           AND (s.STYLE_STAGE_CD = 'DROPPED' OR s.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED') OR c.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED')
+                OR k.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED'))
+    </select>
 </mapper>

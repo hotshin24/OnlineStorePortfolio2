@@ -49,9 +49,11 @@ public class StyleMediaService {
     private final DisplayPublisher publisher;
     private final DisplayVersioner versioner;
     private final Clock clock;
+    private final ProductChangeLog changes;
 
     public StyleMediaService(StyleAdminMapper mapper, MediaStorage storage, MediaProperties props, DisplayPublisher publisher,
-                             DisplayVersioner versioner, Clock clock) {
+                             DisplayVersioner versioner, Clock clock, ProductChangeLog changes) {
+        this.changes = changes;
         this.mapper = mapper;
         this.storage = storage;
         this.props = props;
@@ -221,6 +223,7 @@ public class StyleMediaService {
         StyleAdminRows.Media m = live(mediaId);
         if (mapper.stopMedia(mediaId, l.at, reasonCd, new StyleAdminRows.Transition()) != 1)
             throw new BusinessException(ErrorCode.MEDIA_STATE_CONFLICT, "이미 사용 중지된 파일입니다.");
+        changes.mediaUsage(mediaId, true, reasonCd);   // 데이터 변경 로그 (IM-274 A)
         return new Result(mediaId, m.fileReviewStatusCd, refresh(l, "OTHER", "미디어 사용 중지: " + STOP_NM.get(reasonCd) + " (미디어 " + mediaId + ")", adminId, null));
     }
 
@@ -231,6 +234,7 @@ public class StyleMediaService {
         StyleAdminRows.Media m = live(mediaId);
         if (mapper.resumeMedia(mediaId, new StyleAdminRows.Transition()) != 1)
             throw new BusinessException(ErrorCode.MEDIA_STATE_CONFLICT, "사용 중지된 파일이 아닙니다.");
+        changes.mediaUsage(mediaId, false, null);
         return new Result(mediaId, m.fileReviewStatusCd, refresh(l, "OTHER", "미디어 사용 재개 (미디어 " + mediaId + ")", adminId, null));
     }
 

@@ -1,4 +1,4 @@
--- V4__sys_system.sql: SYS 1차 테이블 9개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 10개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE SYS_STATUS_HIST (
@@ -147,6 +147,28 @@ PARTITION BY RANGE COLUMNS (ACCESSED_AT) (
   PARTITION p202704 VALUES LESS THAN ('2027-05-01'),
   PARTITION pmax VALUES LESS THAN (MAXVALUE)
 );
+
+CREATE TABLE SYS_RESERVED_KEY (
+  RESERVED_KEY_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '재사용 금지 값 고유 식별 번호 | Reserved Key Unique Identifier',
+  RESERVED_KEY_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '재사용 금지 값 유형 코드 | Reserved Key Type Code | 어느 종류의 값인지 (SY-14 A). 유형이 늘면 값 행만 더한다.',
+  RESERVED_KEY_VAL VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '재사용 금지 값 | Reserved Key Value | 원래 값 그대로. 대소문자를 가린다(utf8mb4_bin, MY-5 A). (유형, 값) UK가 같은 값을 두 번 옮기는 것을 막는다. 현재 테이블과의 중복은 앱 검사 + 매일 검증 (SY-14 A).',
+  SOURCE_TABLE_NM VARCHAR(64) NOT NULL COMMENT '원래 테이블 물리명 | Source Table Physical Name | 예: PRD_STYLE (SY-15 A).',
+  SOURCE_ROW_ID BIGINT NOT NULL COMMENT '원래 행 식별 번호 | Source Row Identifier | 지운 행의 PK 값(값 참조). 고객센터가 "이 번호가 무엇이었나"를 추적한다 (SY-15 A).',
+  RESERVE_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '재사용 금지 값 이동 사유 코드 | Reserved Key Move Reason Code | 왜 원래 행을 지웠는지 (SY-15 A). 옮긴 일시·행위자는 시스템 컬럼.',
+  SOURCE_CREATED_AT DATETIME(6) NOT NULL COMMENT '원래 행 생성 일시 | Source Row Created At | 원래 행의 CREATED_AT (SY-15 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_RESERVED_KEY PRIMARY KEY (RESERVED_KEY_ID),
+  CONSTRAINT CK_SYS_RESERVED_KEY_RESERVED_KEY_TYPE_CD CHECK (RESERVED_KEY_TYPE_CD IN ('STYLE_NO', 'BRAND_ABBREVIATION', 'BRAND_SHOP_PATH_KEY', 'SEASON_ABBREVIATION', 'COLOR_CD', 'ORDER_NO', 'PAYMENT_NO', 'PAYMENT_CANCEL_NO', 'WAREHOUSE_CD', 'ADMIN_ROLE_CD', 'EXTERNAL_VENDOR_CD', 'BATCH_JOB_CD', 'CLAIM_NO', 'PROMOTION_NO', 'EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO', 'FREEBIE_ITEM_CD', 'SUPPLY_ITEM_CD', 'AFFILIATE_CD')),
+  CONSTRAINT CK_SYS_RESERVED_KEY_RESERVE_REASON_CD CHECK (RESERVE_REASON_CD IN ('PRE_APPROVAL_DELETE', 'PAYMENT_EXPIRED_DELETE', 'RETENTION_EXPIRED', 'MASTER_PHYSICAL_DELETE')),
+  CONSTRAINT CK_SYS_RESERVED_KEY_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_RESERVED_KEY_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  UNIQUE KEY UK_SYS_RESERVED_KEY_RESERVED_KEY_TYPE_CD_RESERVED_KEY_VAL (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='재사용 금지 값 | Reserved Key | 지운 행의 재사용 금지 값(업무 코드, 번호) 1개마다 1행 (선행 4, SY-14 A). 원래 행을 지우기 전에 같은 트랜잭션에서 옮긴다. 새 값을 만들 때 현재 테이블 UK와 이 테이블을 함께 확인한다(앱 검사, 발번은 부모 행 잠금 뒤). 품번 발번은 "같은 접두어의 현재 품번과 보관 품번 중 최대 일련번호 + 1"(상품 M-9 B)이라 이 UK의 앞부분 범위 검색(LIKE ''MS26STS%'')을 쓴다. 개인정보는 없다. 예: 승인 전에 삭제된 MS26STS003 → (STYLE_NO, MS26STS003, PRD_STYLE, 원래 ID 9, 사유 승인 전 삭제). 다음 발번은 MS26STS004.';
 
 CREATE TABLE SYS_VERIFICATION_CODE (
   VERIFICATION_CODE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '인증번호 고유 식별 번호 | Verification Code Unique Identifier | 주문 처리 기록 VERIFICATION_CODE_ID(선물 수락, 주문 OC-207 C)가 값으로 가리킨다. 행이 7일 뒤 지워지므로 FK는 걸지 않는다.',

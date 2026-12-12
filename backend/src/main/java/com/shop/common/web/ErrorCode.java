@@ -126,6 +126,11 @@ public enum ErrorCode {
     STYLE_APPROVAL_BLOCKED(HttpStatus.CONFLICT),           // 승인 때 다시 본 필수 조건이 맞지 않음 (IM-183 A, 속성 missing)
     STYLE_PRICE_NOT_READY(HttpStatus.CONFLICT),            // 승인 전에 최초 가격이 반영돼 있지 않음 (PC-75 A, IM-183 A)
     STYLE_SELF_APPROVAL(HttpStatus.CONFLICT),              // 검수 요청자(컬러는 추가한 관리자)가 직접 승인 (IM-183 A, IM-184 A)
+    // 판매 상태·출시 전 취소·삭제·세트 구성 (IM-265 A~IM-276 A)
+    STYLE_DELETE_BLOCKED(HttpStatus.CONFLICT),             // 승인 뒤이거나 다른 업무 행(가격·표시 이력·재고·주문·다른 세트)이 가리켜 지울 수 없음 (IM-271 A, 출시 전 취소로)
+    SET_COMPONENT_INVALID(HttpStatus.BAD_REQUEST),         // 세트 구성 검사 실패: 세트·단품 구성 유형, 자기 자신, 순번 완결, 역할 (IM-273 A)
+    SET_COMPONENT_LOCKED(HttpStatus.CONFLICT),             // 최초 사용한 구성 행의 구성 칸을 고치거나 지우려 함 (PC-155 A, IM-273 A)
+    SET_VERIFY_SELF(HttpStatus.CONFLICT),                  // 구성을 저장한 관리자가 확인하려 함 (PC-154 A, IM-273 A)
     // 수정 검수·미디어 (IM-190 A~IM-199 A)
     STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음 (IM-191 A, IM-192 A)
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음

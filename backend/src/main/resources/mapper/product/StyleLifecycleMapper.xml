@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 판매 상태·출시 전 취소·승인 전 삭제·세트 구성 (구현 IM-265 A~IM-276 A) -->
+<mapper namespace="com.shop.product.mapper.StyleLifecycleMapper">
+
+    <sql id="setUpdated">
+        UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+    </sql>
+
+    <!-- ============================================================ 판매 상태 -->
+    <select id="findStyleStatus" resultType="map">
+        SELECT STYLE_ID, STYLE_NO, STYLE_STAGE_CD, REGISTRATION_STATUS_CD, SALE_STATUS_CD, FIRST_REGISTRATION_APPROVED_AT, FIRST_SALE_STARTED_AT
+          FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <select id="findColorStatus" resultType="map">
+        SELECT c.STYLE_COLOR_ID, c.STYLE_ID, c.SALE_STATUS_CD, c.FIRST_APPROVED_AT, c.FIRST_SALE_STARTED_AT
+          FROM PRD_STYLE_COLOR c WHERE c.STYLE_COLOR_ID = #{styleColorId}
+    </select>
+
+    <select id="findSkuStatus" resultType="map">
+        SELECT k.SKU_ID, k.STYLE_COLOR_ID, c.STYLE_ID, k.SALE_STATUS_CD, k.FIRST_SALE_STARTED_AT, c.FIRST_APPROVED_AT AS COLOR_FIRST_APPROVED_AT
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE k.SKU_ID = #{skuId}
+    </select>
+
+    <select id="findColorsOfStyle" resultType="map">
+        SELECT STYLE_COLOR_ID, SALE_STATUS_CD, FIRST_APPROVED_AT FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} ORDER BY STYLE_COLOR_ID
+    </select>
+
+    <select id="findSkusOfColor" resultType="map">
+        SELECT SKU_ID, SALE_STATUS_CD FROM PRD_SKU WHERE STYLE_COLOR_ID = #{styleColorId} ORDER BY SKU_ID
+    </select>
+
+    <!-- 판매 상태는 화면에서 바꾸는 칸이라 행 버전을 올린다. 단종이면 일시·사유를 함께 (CK_*_DISCONTINUED) -->
+    <update id="updateStyleSaleStatus">
+        UPDATE PRD_STYLE
+           SET SALE_STATUS_CD = #{toCd}, DISCONTINUED_AT = #{discontinuedAt}, DISCONTINUATION_REASON_CD = #{discontinuationReasonCd},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{id} AND SALE_STATUS_CD = #{fromCd}
+    </update>
+
+    <update id="updateColorSaleStatus">
+        UPDATE PRD_STYLE_COLOR
+           SET SALE_STATUS_CD = #{toCd}, SALE_STATUS_CHANGED_AT = #{at}, DISCONTINUED_AT = #{discontinuedAt},
+               DISCONTINUATION_REASON_CD = #{discontinuationReasonCd}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{id} AND SALE_STATUS_CD = #{fromCd}
+    </update>
+
+    <update id="updateSkuSaleStatus">
+        UPDATE PRD_SKU
+           SET SALE_STATUS_CD = #{toCd}, SALE_STATUS_CHANGED_AT = #{at}, DISCONTINUED_AT = #{discontinuedAt},
+               DISCONTINUATION_REASON_CD = #{discontinuationReasonCd}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{id} AND SALE_STATUS_CD = #{fromCd}
+    </update>
+
+    <!-- ============================================================ 출시 전 취소: 검수 요청 중이면 작성 중으로 거둔다 (IM-269 A).
+         가격 행은 판매가·추가 금액 행을 정가 행보다 먼저 철회한다 (정가를 먼저 빼면 PC-287 A 검사에 걸림), 복귀 행은 특가와 함께 빠지므로 맨 뒤 -->
+    <update id="dropStyle">
+        UPDATE PRD_STYLE
+           SET STYLE_STAGE_CD = 'DROPPED', PRE_LAUNCH_DROPPED_AT = #{at}, PRE_LAUNCH_DROP_REASON_CD = #{reasonCd},
+               <if test="cancelInspection">REGISTRATION_STATUS_CD = 'DRAFT',</if>
+               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND STYLE_STAGE_CD = #{fromStageCd} AND FIRST_REGISTRATION_APPROVED_AT IS NULL
+    </update>
+
+    <select id="findWaitingPriceHists" resultType="map">
+        SELECT PRICE_HIST_ID, PRICE_CHANGE_REASON_CD FROM PRD_PRICE_HIST
+         WHERE STYLE_ID = #{styleId} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+         ORDER BY (PRICE_CHANGE_REASON_CD = 'RESTORE'), (PRICE_ROW_TYPE_CD = 'LIST_PRICE'), PRICE_HIST_ID
+    </select>
+
+    <!-- ============================================================ 승인 전 삭제 (IM-271 A): 발번과 같은 시즌 잠금 먼저 (IM-272 A) -->
+    <select id="lockSeasonOfStyle" resultType="map">
+        SELECT se.SEASON_ID FROM PRD_SEASON se JOIN PRD_STYLE s ON s.SEASON_ID = se.SEASON_ID WHERE s.STYLE_ID = #{styleId} FOR UPDATE OF se
+    </select>
+
+    <select id="findStyleForDelete" resultType="map">
+        SELECT STYLE_ID, STYLE_NO, FIRST_REGISTRATION_APPROVED_AT, CREATED_AT FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <!-- 다른 업무 행: 가격 이력·표시 내용 이력·재고 현재고·주문 상품·출고 요청 상품·판매 일 집계·이 스타일을 원래 스타일로 가리키는 스타일·이 스타일 SKU를 구성품으로 쓰는 다른 세트 -->
+    <select id="countBlockingRefs" resultType="map">
+        SELECT (SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE STYLE_ID = #{styleId}) AS PRICE_HIST,
+               (SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = #{styleId}) AS DISPLAY_CONTENT_HIST,
+               (SELECT COUNT(*) FROM INV_STOCK st JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                 WHERE c.STYLE_ID = #{styleId}) AS STOCK,
+               (SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE STYLE_ID = #{styleId}) AS ORDER_ITEM,
+               (SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN PRD_SKU k ON k.SKU_ID = ri.SKU_ID
+                  JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId}) AS SHIPMENT_REQUEST_ITEM,
+               (SELECT COUNT(*) FROM PRD_SALES_DAILY_STAT WHERE STYLE_ID = #{styleId}) AS SALES_DAILY_STAT,
+               (SELECT COUNT(*) FROM PRD_STYLE WHERE ORIGINAL_STYLE_ID = #{styleId}) AS DERIVED_STYLE,
+               (SELECT COUNT(*) FROM PRD_SET_COMPONENT sc
+                  JOIN PRD_SKU k ON k.SKU_ID = sc.COMPONENT_SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                  JOIN PRD_SKU sk ON sk.SKU_ID = sc.SET_SKU_ID JOIN PRD_STYLE_COLOR scl ON scl.STYLE_COLOR_ID = sk.STYLE_COLOR_ID
+                 WHERE c.STYLE_ID = #{styleId} AND scl.STYLE_ID &lt;&gt; #{styleId}) AS OTHER_SET
+    </select>
+
+    <select id="findMediaPaths" resultType="string">
+        SELECT MEDIA_URL FROM PRD_STYLE_MEDIA WHERE STYLE_ID = #{styleId} AND MEDIA_URL IS NOT NULL
+    </select>
+
+    <delete id="deleteSetComponentsOfStyle">
+        DELETE sc FROM PRD_SET_COMPONENT sc JOIN PRD_SKU k ON k.SKU_ID = sc.SET_SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId}
+    </delete>
+
+    <delete id="deleteSkusOfStyle">
+        DELETE k FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId}
+    </delete>
+
+    <!-- 교체본·편집본이 원본을 가리키는 자기 FK가 있어 늦게 만든 행부터 -->
+    <delete id="deleteMediaOfStyle">
+        DELETE FROM PRD_STYLE_MEDIA WHERE STYLE_ID = #{styleId} ORDER BY STYLE_MEDIA_ID DESC
+    </delete>
+
+    <delete id="deleteColorsOfStyle">
+        DELETE FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId}
+    </delete>
+
+    <delete id="deleteSaleDetail">
+        DELETE FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = #{styleId}
+    </delete>
+
+    <delete id="deleteContent">
+        DELETE FROM PRD_STYLE_CONTENT WHERE STYLE_ID = #{styleId}
+    </delete>
+
+    <delete id="deleteStyle">
+        DELETE FROM PRD_STYLE WHERE STYLE_ID = #{styleId} AND FIRST_REGISTRATION_APPROVED_AT IS NULL
+    </delete>
+
+    <insert id="insertReserved" useGeneratedKeys="true" keyProperty="reservedKeyId">
+        INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reservedKeyTypeCd}, #{reservedKeyVal}, #{sourceTableNm}, #{sourceRowId}, #{reserveReasonCd}, #{sourceCreatedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- ============================================================ 세트 구성 (IM-273 A) -->
+    <select id="lockSetSku" resultType="map">
+        SELECT k.SKU_ID, c.STYLE_ID, s.STYLE_COMPOSITION_TYPE_CD, s.PIECE_QTY
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE k.SKU_ID = #{skuId} FOR UPDATE OF k
+    </select>
+
+    <select id="findSkuStyles" resultType="map">
+        SELECT k.SKU_ID, s.STYLE_COMPOSITION_TYPE_CD
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE k.SKU_ID IN <foreach collection="skuIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <select id="lockComponents" resultType="map">
+        SELECT * FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = #{setSkuId} ORDER BY PIECE_SN, COMPONENT_SKU_ID FOR UPDATE
+    </select>
+
+    <select id="findComponents" resultType="map">
+        SELECT * FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = #{setSkuId} ORDER BY PIECE_SN, COMPONENT_SKU_ID
+    </select>
+
+    <select id="findMediaStyle" resultType="long">
+        SELECT STYLE_ID FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = #{mediaId}
+    </select>
+
+    <insert id="insertComponent">
+        INSERT INTO PRD_SET_COMPONENT (SET_SKU_ID, COMPONENT_SKU_ID, COMPONENT_QTY, PIECE_SN, COMPONENT_ROLE_CD, BREAKDOWN_LABEL_ACTION_CD,
+                                       BREAKDOWN_LABEL_POSITION_CN, REPACK_LABEL_ACTION_CD, BREAKDOWN_WORK_SORT_SN, REPACK_WORK_SORT_SN,
+                                       BREAKDOWN_WORK_INSTRUCTION_CN, REPACK_WORK_INSTRUCTION_CN, COMPONENT_DISPLAY_NM, COMPONENT_DISPLAY_SORT_SN,
+                                       COMPONENT_PURCHASE_LINK_YN, SET_PURCHASE_LINK_YN, COMPONENT_PREVIEW_MEDIA_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{setSkuId}, #{componentSkuId}, #{componentQty}, #{pieceSn}, #{componentRoleCd}, #{breakdownLabelActionCd},
+                #{breakdownLabelPositionCn}, #{repackLabelActionCd}, #{breakdownWorkSortSn}, #{repackWorkSortSn},
+                #{breakdownWorkInstructionCn}, #{repackWorkInstructionCn}, #{componentDisplayNm}, #{componentDisplaySortSn},
+                #{componentPurchaseLinkYn}, #{setPurchaseLinkYn}, #{componentPreviewMediaId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateComponent">
+        UPDATE PRD_SET_COMPONENT
+           SET COMPONENT_QTY = #{componentQty}, PIECE_SN = #{pieceSn}, COMPONENT_ROLE_CD = #{componentRoleCd},
+               BREAKDOWN_LABEL_ACTION_CD = #{breakdownLabelActionCd}, BREAKDOWN_LABEL_POSITION_CN = #{breakdownLabelPositionCn},
+               REPACK_LABEL_ACTION_CD = #{repackLabelActionCd}, BREAKDOWN_WORK_SORT_SN = #{breakdownWorkSortSn}, REPACK_WORK_SORT_SN = #{repackWorkSortSn},
+               BREAKDOWN_WORK_INSTRUCTION_CN = #{breakdownWorkInstructionCn}, REPACK_WORK_INSTRUCTION_CN = #{repackWorkInstructionCn},
+               COMPONENT_DISPLAY_NM = #{componentDisplayNm}, COMPONENT_DISPLAY_SORT_SN = #{componentDisplaySortSn},
+               COMPONENT_PURCHASE_LINK_YN = #{componentPurchaseLinkYn}, SET_PURCHASE_LINK_YN = #{setPurchaseLinkYn},
+               COMPONENT_PREVIEW_MEDIA_ID = #{componentPreviewMediaId},
+               <if test="clearVerification">VERIFIED_AT = NULL, VERIFIED_BY_ADMIN_ID = NULL,</if>
+               <include refid="setUpdated"/>
+         WHERE SET_SKU_ID = #{setSkuId} AND COMPONENT_SKU_ID = #{componentSkuId}
+    </update>
+
+    <delete id="deleteComponent">
+        DELETE FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = #{setSkuId} AND COMPONENT_SKU_ID = #{componentSkuId} AND FIRST_USED_AT IS NULL
+    </delete>
+
+    <update id="verifyComponents">
+        UPDATE PRD_SET_COMPONENT SET VERIFIED_AT = #{at}, VERIFIED_BY_ADMIN_ID = #{adminId}, <include refid="setUpdated"/>
+         WHERE SET_SKU_ID = #{setSkuId} AND VERIFIED_AT IS NULL
+    </update>
+</mapper>

@@ -7,6 +7,8 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.product.service.StyleAdminService;
 import com.shop.product.service.StyleMediaService;
+import com.shop.product.service.StyleLifecycleService;
+import com.shop.product.service.SetComponentService;
 import com.shop.product.service.StyleRevisionService;
 import com.shop.product.service.StyleAdminService.Basic;
 import com.shop.product.service.StyleAdminService.ColorInput;
@@ -45,8 +47,13 @@ public class AdminStyleController {
     private final StyleRevisionService revisions;
     private final StyleMediaService media;
     private final AdminAuthorization authz;
+    private final StyleLifecycleService lifecycle;
+    private final SetComponentService sets;
 
-    public AdminStyleController(StyleAdminService styles, StyleRevisionService revisions, StyleMediaService media, AdminAuthorization authz) {
+    public AdminStyleController(StyleAdminService styles, StyleRevisionService revisions, StyleMediaService media, AdminAuthorization authz,
+                                StyleLifecycleService lifecycle, SetComponentService sets) {
+        this.lifecycle = lifecycle;
+        this.sets = sets;
         this.styles = styles;
         this.revisions = revisions;
         this.media = media;
@@ -337,7 +344,86 @@ public class AdminStyleController {
         return media.delete(p.adminUserId(), mediaId);
     }
 
+    // ---------------------------------------------------------------- 판매 상태·출시 전 취소·삭제 (IM-265 A~IM-272 A, IM-275 A)
+
+    /** action: SUSPEND·RESUME(WRITE), DISCONTINUE(APPROVE). reasonCd는 판매 중지·단종 사유, reasonDesc는 상세 */
+    public record SaleStatusRequest(@NotNull StyleLifecycleService.Action action, String reasonCd, String reasonDesc) {}
+
+    public record DropRequest(@NotBlank String reasonCd, String reasonDesc) {}
+
+    @PostMapping("/styles/{styleId}/sale-status")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleLifecycleService.Result styleSaleStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+                                                        @Valid @RequestBody SaleStatusRequest body) {
+        styleScope(p, styleId);
+        requireActionPermission(p, body.action());
+        return lifecycle.changeStyle(styleId, body.action(), body.reasonCd(), body.reasonDesc());
+    }
+
+    @PostMapping("/style-colors/{styleColorId}/sale-status")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleLifecycleService.Result colorSaleStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId,
+                                                        @Valid @RequestBody SaleStatusRequest body) {
+        scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
+        requireActionPermission(p, body.action());
+        return lifecycle.changeColor(styleColorId, body.action(), body.reasonCd(), body.reasonDesc());
+    }
+
+    @PostMapping("/skus/{skuId}/sale-status")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public StyleLifecycleService.Result skuSaleStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId,
+                                                      @Valid @RequestBody SaleStatusRequest body) {
+        scope(p, styles.brandOfSku(skuId), "SKU", skuId);
+        requireActionPermission(p, body.action());
+        return lifecycle.changeSku(skuId, body.action(), body.reasonCd(), body.reasonDesc());
+    }
+
+    @PostMapping("/styles/{styleId}/drop")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public StyleLifecycleService.Dropped drop(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody DropRequest body) {
+        styleScope(p, styleId);
+        return lifecycle.drop(p.adminUserId(), styleId, body.reasonCd(), body.reasonDesc());
+    }
+
+    @DeleteMapping("/styles/{styleId}")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public StyleLifecycleService.Deleted deleteStyle(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId) {
+        styleScope(p, styleId);
+        return lifecycle.delete(styleId);
+    }
+
+    // ---------------------------------------------------------------- 세트 구성 (IM-273 A, IM-275 A)
+
+    public record SetComponentsRequest(@NotNull List<SetComponentService.Line> components) {}
+
+    @GetMapping("/skus/{skuId}/set-components")
+    @AdminPermission(menu = "PRD_STYLE", action = "READ")
+    public List<Map<String, Object>> setComponents(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId) {
+        scope(p, styles.brandOfSku(skuId), "SKU", skuId);
+        return sets.list(skuId);
+    }
+
+    @PutMapping("/skus/{skuId}/set-components")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public SetComponentService.Saved saveSetComponents(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId,
+                                                       @Valid @RequestBody SetComponentsRequest body) {
+        scope(p, styles.brandOfSku(skuId), "SKU", skuId);
+        return sets.save(skuId, body.components());
+    }
+
+    @PostMapping("/skus/{skuId}/set-components/verify")
+    @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
+    public SetComponentService.Verified verifySetComponents(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId) {
+        scope(p, styles.brandOfSku(skuId), "SKU", skuId);
+        return sets.verify(p.adminUserId(), skuId);
+    }
+
     // ---------------------------------------------------------------- 도우미
+
+    /** 단종은 승인 권한 (IM-275 A) */
+    private void requireActionPermission(AdminPrincipal p, StyleLifecycleService.Action action) {
+        if (action == StyleLifecycleService.Action.DISCONTINUE) authz.requirePermission(p.adminUserId(), "PRD_STYLE", "APPROVE");
+    }
 
     private void mediaScope(AdminPrincipal p, long mediaId) {
         Long brand = media.brandOfMedia(mediaId);
