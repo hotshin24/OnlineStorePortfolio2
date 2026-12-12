@@ -40,8 +40,8 @@ class MigrationTest {
                 .containsExactlyInAnyOrder("SHIPMENT:WRITE", "PRD_PRICE_CHANGE:APPROVE", "PRD_PRICE_CHANGE:WRITE",
                         "PRD_STYLE:READ", "PRD_STYLE:WRITE", "PRD_STYLE:APPROVE", "ADMIN_USER:READ", "ADMIN_USER:WRITE",
                         "SYS_STAT_SALES:READ", "SYS_STAT_SALES:EXPORT", "SYS_STAT_PRODUCT:READ", "SYS_STAT_PRODUCT:EXPORT",
-                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ", "STOCK_ADJUST:WRITE", "STOCK:READ");   // IM-149 재확인 A, IM-180 A, IM-203 A, IM-220 A, IM-232 A, IM-254 A, IM-281 A
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(37);   // 재고 조정 권한 → 최고 관리자·물류 (IM-281 A), 재고 현황 권한 → 최고 관리자·물류 (IM-290 A)
+                        "SYS_STAT_MEMBER:READ", "SYS_STAT_MEMBER:EXPORT", "SYS_NOTIFICATION:READ", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ", "STOCK_ADJUST:WRITE", "STOCK:READ", "STOCK_ADJUST:APPROVE");   // IM-149 재확인 A, IM-180 A, IM-203 A, IM-220 A, IM-232 A, IM-254 A, IM-281 A
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(38);   // 재고 조정 승인 → 최고 관리자 (IM-304 A), 재고 조정 권한 → 최고 관리자·물류 (IM-281 A), 재고 현황 권한 → 최고 관리자·물류 (IM-290 A)
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(19);   // 배송·결제 고객 안내 6행 (구현 IM-262 A)
     }

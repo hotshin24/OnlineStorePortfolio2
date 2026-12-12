@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 실사 조정과 관리자 정정 해제 (구현 IM-302 A~IM-311 A). 잠금 순서: 현재고(또는 입고 예정) → 재고 예외 → 확보 -->
+<mapper namespace="com.shop.inventory.mapper.StocktakeMapper">
+
+    <select id="lockStock" resultType="com.shop.inventory.domain.AdjustStockRow">
+        SELECT STOCK_ID, WAREHOUSE_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY
+          FROM INV_STOCK WHERE STOCK_ID = #{stockId} FOR UPDATE
+    </select>
+
+    <update id="adjustStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
+               DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveDelta},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+    </update>
+
+    <select id="lockException" resultType="com.shop.inventory.domain.StockExceptionView">
+        SELECT STOCK_EXCEPTION_ID, STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, STOCK_EXCEPTION_STATUS_CD, RECONCILIATION_BUCKET_CD,
+               HANDLING_CN, ROW_VER
+          FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = #{id} FOR UPDATE
+    </select>
+
+    <update id="appendNote">
+        UPDATE INV_STOCK_EXCEPTION
+           SET HANDLING_CN = LEFT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+    </update>
+
+    <select id="lockCommitment" resultType="com.shop.inventory.domain.CorrectionRow">
+        SELECT STOCK_COMMITMENT_ID, STOCK_ID, INBOUND_PLAN_ID, STOCK_COMMITMENT_STATUS_CD, REMAINING_COMMITTED_QTY
+          FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockPlanCommitted" resultType="java.lang.Integer">
+        SELECT COMMITTED_QTY FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = #{planId} FOR UPDATE
+    </select>
+
+    <select id="sumStockActive" resultType="int">
+        SELECT COALESCE(SUM(REMAINING_COMMITTED_QTY), 0) FROM INV_STOCK_COMMITMENT
+         WHERE STOCK_ID = #{stockId} AND STOCK_COMMITMENT_STATUS_CD = #{statusCd}
+        <if test="excludeId != null"> AND STOCK_COMMITMENT_ID &lt;&gt; #{excludeId}</if>
+    </select>
+
+    <select id="sumPlanActive" resultType="int">
+        SELECT COALESCE(SUM(REMAINING_COMMITTED_QTY), 0) FROM INV_STOCK_COMMITMENT
+         WHERE INBOUND_PLAN_ID = #{planId} AND STOCK_COMMITMENT_STATUS_CD IN ('RESERVED_INBOUND', 'WAITING_INBOUND')
+        <if test="excludeId != null"> AND STOCK_COMMITMENT_ID &lt;&gt; #{excludeId}</if>
+    </select>
+
+    <!-- 남은 수량 전부 해제·종결 (부분 정정 없음, IC-226 A). 종결이면 입고 예정 비움 (CK_INV_STOCK_COMMITMENT_INBOUND_PLAN_ID) -->
+    <update id="releaseForCorrection">
+        UPDATE INV_STOCK_COMMITMENT
+           SET RELEASED_QTY = RELEASED_QTY + #{remainingCommittedQty}, RELEASE_REASON_CD = 'ADMIN_CORRECTION', LAST_RELEASED_AT = #{now},
+               STOCK_COMMITMENT_STATUS_CD = 'CLOSED', CLOSED_AT = #{now}, INBOUND_PLAN_ID = NULL,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = #{stockCommitmentStatusCd}
+           AND REMAINING_COMMITTED_QTY = #{remainingCommittedQty}
+    </update>
+
+
+    <update id="reducePlanCommitted">
+        UPDATE INV_INBOUND_PLAN
+           SET COMMITTED_QTY = COMMITTED_QTY - #{qty}, UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, UPDATED_BY = #{r.updatedBy}, UPDATED_AT = #{r.updatedAt}
+         WHERE INBOUND_PLAN_ID = #{planId} AND COMMITTED_QTY &gt;= #{qty}
+    </update>
+
+    <insert id="insertCorrectionEvent">
+        INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD,
+                                                FROM_INBOUND_PLAN_ID, STOCK_APPLIED_YN, EVENT_NOTE_CN, CHECKED_BUCKET_QTY, OTHER_ACTIVE_COMMITTED_QTY,
+                                                APPROVED_ADMIN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockCommitmentId}, 'RELEASE', #{eventKeyVal}, #{stockCommitmentStatusCd}, 'CLOSED',
+                #{remainingCommittedQty}, #{remainingCommittedQty}, 0, 'ADMIN_CORRECTION',
+                #{inboundPlanId}, #{stockAppliedYn}, #{eventNoteCn}, #{checkedBucketQty}, #{otherActiveCommittedQty},
+                #{approvedAdminId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="existsEventKey" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = #{commitmentId} AND EVENT_KEY_VAL = #{key})
+    </select>
+</mapper>

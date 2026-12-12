@@ -319,11 +319,17 @@ public class StockTransferService {
     /**
      * 분실 정리 (IM-287 A ②, IC-361 B·IC-362 B·IC-436 A): 분실 = 출발 − 입고. 도착 행에 현장 발견 예외(조정 완료) 1건과 원장 2행
      * (이동 입고 +n 분실 정리 행, 실사 조정 −n 세부 사유 TRANSFER_LOSS)을 남기고 분실 확정·취소·정리 완료 일시를 채운다. 실물은 그대로다.
-     * 분실이 실사 조정 승인 기준 수량을 넘으면 승인 관리자가 필요하다(CK_INV_STOCK_LEDGER_APPROVAL_THRESHOLD, 자기 승인 금지). 승인 흐름은 뒤로 미뤄 409 (반영 해석).
+     * 분실이 실사 조정 승인 기준 수량을 넘으면 승인 관리자가 필요하다(CK_INV_STOCK_LEDGER_APPROVAL_THRESHOLD, 자기 승인 금지). 그때는 승인 관리자가 요청 관리자를 지정해 넣는다 (구현 IM-310 A).
      */
     @Transactional
     public LossResult settleLoss(long id, String reason) {
-        long admin = requireAdmin();
+        return settleLoss(id, reason, null);
+    }
+
+    /** 분실이 승인 기준을 넘으면 승인 관리자가 요청 관리자를 지정해 넣는다 (구현 IM-310 A, IM-303 A와 같은 규칙) */
+    @Transactional
+    public LossResult settleLoss(long id, String reason, Long requestedAdminId) {
+        long caller = requireAdmin();
         String note = reason == null ? "" : reason.trim();
         if (note.isEmpty() || note.length() > 334) throw invalid("분실 정리 사유는 1~334자입니다.");
         TransferPlanRow p = locked(id);
@@ -331,8 +337,9 @@ public class StockTransferService {
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "접수를 닫았고 아직 정리하지 않은 이동만 분실을 정리합니다.");
         int lost = p.transferShippedQty - p.receivedQty;
         if (lost < 1) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "분실할 수량이 없습니다.");
-        if (lost > props.stocktakeApprovalQty())
-            throw new BusinessException(ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED, "분실 " + lost + "개가 실사 조정 승인 기준 " + props.stocktakeApprovalQty() + "개를 넘어 승인이 필요합니다.");
+        Signers who = Signers.resolve(caller, requestedAdminId, lost > props.stocktakeApprovalQty(), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED,
+                "실사 조정 승인 기준 " + props.stocktakeApprovalQty() + "개를 넘는 분실 " + lost + "개 정리");
+        long admin = who.requester();
         LocalDateTime now = now();
         stocks.lockStocks(List.of(p.stockId));
         StockExceptionRow ex = new StockExceptionRow();
@@ -359,6 +366,7 @@ public class StockTransferService {
         adj.normalDeltaQty = -lost;
         adj.stockExceptionId = ex.stockExceptionId;
         adj.requestedAdminId = admin;
+        adj.approvedAdminId = who.approver();
         adj.approvalThresholdQty = props.stocktakeApprovalQty();
         adj.reasonNoteCn = note;
         stocks.insertLedger(adj);

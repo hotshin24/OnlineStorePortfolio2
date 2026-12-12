@@ -9,6 +9,9 @@ import com.shop.inventory.domain.ReconRunRow;
 import com.shop.inventory.domain.StockExceptionView;
 import com.shop.inventory.service.StockExceptionService;
 import com.shop.inventory.service.StockExceptionService.Close;
+import com.shop.inventory.service.StocktakeService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -20,19 +23,58 @@ import java.util.List;
 /**
  * 재고 예외·대사 실행 관리자 API (구현 IM-300 A). 조회는 재고 현황 권한 (STOCK, READ), 종결은 재고 조정 권한 (STOCK_ADJUST, WRITE).
  * 창고 범위는 대상 현재고의 창고, 입고 예정 대상은 도착 창고 (403 ADMIN_SCOPE_DENIED). 창고를 알 수 없는 대상은 전체 담당만.
+ * 현장 발견 등록·실사 조정·관리자 정정은 (STOCK_ADJUST, WRITE), 본문에 요청 관리자를 지정한 승인 호출은 (STOCK_ADJUST, APPROVE)도 확인 (구현 IM-311 A).
  */
 @RestController
 public class AdminStockExceptionController {
 
     private final StockExceptionService exceptions;
+    private final StocktakeService stocktake;
     private final AdminAuthorization authz;
 
-    public AdminStockExceptionController(StockExceptionService exceptions, AdminAuthorization authz) {
+    public AdminStockExceptionController(StockExceptionService exceptions, StocktakeService stocktake, AdminAuthorization authz) {
         this.exceptions = exceptions;
+        this.stocktake = stocktake;
         this.authz = authz;
     }
 
     public record CloseRequest(String handlingCn, long rowVer) {}
+
+    public record RegisterRequest(long stockId, long warehouseId, String handlingCn) {}
+
+    public record AdjustBody(int normalDelta, int defectiveDelta, String reasonCd, int expectedNormalQty, int expectedDefectiveQty,
+                             String noteCn, Long requestedAdminId) {}
+
+    public record CorrectionBody(long stockCommitmentId, String noteCn, Long requestedAdminId) {}
+
+    @PostMapping("/api/admin/stock-exceptions")
+    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    public ResponseEntity<StockExceptionView> register(@AuthenticationPrincipal AdminPrincipal p, @RequestBody RegisterRequest b) {
+        authz.requireWarehouses(p.adminUserId(), List.of(b.warehouseId()));
+        StocktakeService.RegisterResult r = stocktake.registerFieldDiscovery(b.stockId(), b.warehouseId(), b.handlingCn());
+        return ResponseEntity.status(r.created() ? HttpStatus.CREATED : HttpStatus.OK).body(r.exception());
+    }
+
+    @PostMapping("/api/admin/stock-exceptions/{id}/stocktake-adjustment")
+    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    public StocktakeService.AdjustResult adjust(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody AdjustBody b) {
+        scope(p, exceptions.detail(id));
+        approver(p, b.requestedAdminId());
+        return stocktake.adjust(id, new StocktakeService.AdjustRequest(b.normalDelta(), b.defectiveDelta(), b.reasonCd(), b.expectedNormalQty(),
+                b.expectedDefectiveQty(), b.noteCn(), b.requestedAdminId()));
+    }
+
+    @PostMapping("/api/admin/stock-exceptions/{id}/commitment-correction")
+    @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
+    public StocktakeService.CorrectionResult correct(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody CorrectionBody b) {
+        scope(p, exceptions.detail(id));
+        approver(p, b.requestedAdminId());
+        return stocktake.correct(id, b.stockCommitmentId(), b.noteCn(), b.requestedAdminId());
+    }
+
+    private void approver(AdminPrincipal p, Long requestedAdminId) {
+        if (requestedAdminId != null) authz.requirePermission(p.adminUserId(), "STOCK_ADJUST", "APPROVE");
+    }
 
     @GetMapping("/api/admin/stock-exceptions")
     @AdminPermission(menu = "STOCK", action = "READ")

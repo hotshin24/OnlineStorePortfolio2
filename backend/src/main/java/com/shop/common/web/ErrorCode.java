@@ -153,6 +153,11 @@ public enum ErrorCode {
     STOCK_EXCEPTION_NOT_FOUND(HttpStatus.NOT_FOUND),        // 재고 예외 없음 (구현 IM-300 A)
     STOCK_EXCEPTION_STATE_CONFLICT(HttpStatus.CONFLICT),   // 확인 중이 아니거나 그 처리(조정 없음·처리 완료)를 할 수 없는 유형
     STOCK_EXCEPTION_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 처리 내용 누락·초과
+    STOCK_ADJUST_INPUT_INVALID(HttpStatus.BAD_REQUEST),     // 실사 조정·관리자 정정 입력 오류 (구현 IM-306 A·IM-309 A)
+    STOCK_ADJUST_QTY_CHANGED(HttpStatus.CONFLICT),         // 화면에서 본 정상·불량 수량이 지금과 다름 (IM-306 A)
+    STOCK_APPROVAL_REQUIRED(HttpStatus.CONFLICT),          // 승인 기준 초과·현재고 반영 정정은 승인 관리자가 요청 관리자를 지정해 넣어야 함 (IM-303 A)
+    STOCK_SELF_APPROVAL(HttpStatus.BAD_REQUEST),           // 요청 관리자와 승인 관리자가 같음 (IC-110 A)
+    STOCK_CORRECTION_MISMATCH(HttpStatus.CONFLICT),        // 관리자 정정 판정 불일치: 현재고 칸이 이 행 포함·제외 합계 어느 쪽과도 같지 않음 (IC-215 A)
     // 수정 검수·미디어 (IM-190 A~IM-199 A)
     STYLE_REVISION_INVALID(HttpStatus.BAD_REQUEST),        // 수정안 칸이 아니거나 바꾼 칸이 없음 (IM-191 A, IM-192 A)
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 스타일 미디어 없음

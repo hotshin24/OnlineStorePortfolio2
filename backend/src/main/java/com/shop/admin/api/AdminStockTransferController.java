@@ -40,7 +40,7 @@ public class AdminStockTransferController {
 
     public record ArrivalRequest(@Min(0) int goodQty, @Min(0) int defectiveQty) {}
 
-    public record LossRequest(String reasonCn) {}
+    public record LossRequest(String reasonCn, Long requestedAdminId) {}
 
     @PostMapping
     @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
@@ -85,7 +85,8 @@ public class AdminStockTransferController {
     @AdminPermission(menu = "STOCK_ADJUST", action = "WRITE")
     public StockTransferService.LossResult settleLoss(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody LossRequest b) {
         scope(p, id, true);
-        return transfers.settleLoss(id, b.reasonCn());
+        if (b.requestedAdminId() != null) authz.requirePermission(p.adminUserId(), "STOCK_ADJUST", "APPROVE");   // 승인 호출 (IM-310 A)
+        return transfers.settleLoss(id, b.reasonCn(), b.requestedAdminId());
     }
 
     @GetMapping
