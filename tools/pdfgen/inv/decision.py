@@ -9060,6 +9060,16 @@ _e = _h1212b('IC-528', '`INV_MONTHLY_CLOSING` 결산 확정 (`FINALIZED_AT`), �
  '컬럼 없음. 결산 확정 일시 설명과 정책명세 월 마감 조 새 항(2차): 결산 확정 트랜잭션이 월 마감 행을 잠근 뒤 같은 달 `SCM_SETTLEMENT_MONTHLY_CLOSING`이 `FINALIZED`가 아니면 거절(앱 검사), 재고 매일 검증이 대조, 정산 확정 뒤에도 재고는 관리자가 따로 확정. '
  '함께 닫음: 평가 방식(IC-29 D)은 정산 WC-45 A 월 총평균(현재고 단가 컬럼 없음), 결산 확정 해제(IC-265 A)는 두지 않음(정산 WC-47 A). 정책명세 넘김(정산) 줄 [반영]. 월 마감이 2차라 1차 DDL 영향 없음. 정산 정책명세 넘김(재고) 줄 [반영].')
 C.append(_e[:4] + ((),) + _e[4:])
+# 2026-12-12 창고 본 설계 (IC-529, 질문은 창고 WC-166으로 물음, 원문 wms/orig/16_본설계_그룹6.md, reviewelio24 계정 질문·choineiu24 계정 반영)
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'wms'))
+from core_review import build as _wcb
+_sys.path.pop(0)  # wms/data.py가 재고 data.py를 가리지 않게
+_w = [x for x in _wcb() if x[0] == 'WC-166'][0]
+_e = ('IC-529', '운영자재 원장의 포장재 사용 집계 칸 (창고 WC-166 B)', '`INV_SUPPLY_LEDGER` `PACKAGING_USAGE_ID`, `LEDGER_KEY_VAL`, 사유 `PACKAGING_USE`',
+      '경위: 창고 본 설계에서 창고 결정 WC-166으로 물은 질문이고, 고른 B가 재고 운영자재 원장 칸을 바꿔 재고 번호로도 남긴다. 아래는 그 질문 원문이다 (경위 전체는 창고 WC-129 경위).\n\n' + _w[3].split('[질문 원문]\n', 1)[-1],
+      _w[4], _w[5], _w[6], 'B', _w[8],
+      '운영자재 원장의 재고를 바꾼 처리 컬럼 `PACKAGING_USAGE_ID`를 지움(처리 컬럼 5개 → 4개, IX 4개 → 3개). 포장재 사용 행은 처리 컬럼을 모두 비우고(기초 재고와 같음), 중복 방지 키를 `PACK:{사용 일자}:{운영자재 현재고 ID}`로(하루 한 번, IC-527 A 배치). 사유 `PACKAGING_USE` 설명과 `ATTR2` 설명, `CONFIRM` 다른 도메인 이름 목록에서 포장재 사용 집계를 뺌, 정책명세 운영자재 원장 항·넘김(WMS). 테스트 데이터 운영자재 원장 2행의 `PACKAGING_USAGE_ID`를 지우고 키를 바꿈. 2차 테이블이라 1차 DDL 영향 없음.')
+C.append(_e[:4] + ((),) + _e[4:])
 CHANGED = {
  '1-2': ('2026-11-28 컬럼 검토 IC-35~IC-40으로 바뀜: 비판매 품목은 사은품(`FREEBIE_ITEM_ID`, 마스터 후보 `WMS_FREEBIE_ITEM`)과 운영자재(포장재·수선 부자재, `SUPPLY_ITEM_ID`, 마스터 후보 `WMS_SUPPLY_ITEM`)로 나뉘어, 현재고 대상 컬럼은 SKU를 포함한'
          ' 3개 중 정확히 하나이고 함수 기반 UK도 3개다(IC-40 B). 수량을 현재고에서 함께 센다는 내용은 그대로다(IC-34 A). 2026-11-28 컬럼 검토 IC-42 B로 다시 바뀜: 현재고는 판매 상품(SKU)만 세고 UK는 (창고, SKU)다. 사은품과 운영자재는 INV 안의 전용 테이블(사은품·운영자재 현재'

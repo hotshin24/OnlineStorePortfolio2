@@ -1,7 +1,7 @@
 ---
 title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 4개(1차 창고·로케이션 마스터, 2차 사은품·운영자재 품목 마스터, 이름 후보). 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-12). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 23개(1차 창고·로케이션 마스터, 2차 사은품·운영자재 품목 마스터, 2차 창고 본 설계 WC-129~WC-194, 이름 후보). 본 설계 테이블에서 선을 뺀 FK: 창고 7개, 상품 마스터 5개, 사은품·운영자재 품목 6개, 자기 참조 10개, 로케이션 13개, 로트 9개, 관리자 18개, 외부 업체 1개. 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼
 erDiagram
     %% ---- 창고·로케이션
@@ -14,12 +14,61 @@ erDiagram
     }
     SCM_SUPPLY_ITEM["SCM_SUPPLY_ITEM 운영자재 품목 마스터"] {
     }
+    %% ---- 선반 재고와 로트
+    SCM_ZONE["SCM_ZONE 구역"] {
+    }
+    SCM_STOCK_LOT["SCM_STOCK_LOT 로트"] {
+    }
+    SCM_LOCATION_STOCK["SCM_LOCATION_STOCK 선반 재고"] {
+    }
+    SCM_STOCK_MOVEMENT["SCM_STOCK_MOVEMENT 선반 이동 기록"] {
+    }
+    %% ---- 입고와 검수
+    SCM_RECEIPT["SCM_RECEIPT 입고 작업"] {
+    }
+    SCM_RECEIPT_LINE["SCM_RECEIPT_LINE 입고 줄"] {
+    }
+    SCM_RECEIPT_INSPECTION["SCM_RECEIPT_INSPECTION 입고 검수 작업"] {
+    }
+    SCM_RECEIPT_INSPECTION_LINE["SCM_RECEIPT_INSPECTION_LINE 입고 검수 줄"] {
+    }
+    %% ---- 피킹과 포장
+    SCM_PICKING["SCM_PICKING 피킹 작업"] {
+    }
+    SCM_PICKING_LINE["SCM_PICKING_LINE 피킹 줄"] {
+    }
+    SCM_PACK_VERIFICATION["SCM_PACK_VERIFICATION 포장 확인 기록"] {
+    }
+    %% ---- 선반 이동 작업
+    SCM_RELOCATION["SCM_RELOCATION 선반 이동 작업"] {
+    }
+    SCM_RELOCATION_LINE["SCM_RELOCATION_LINE 선반 이동 작업 줄"] {
+    }
+    %% ---- 실사
+    SCM_STOCKTAKE["SCM_STOCKTAKE 실사 작업"] {
+    }
+    SCM_STOCKTAKE_LINE["SCM_STOCKTAKE_LINE 실사 줄"] {
+    }
+    %% ---- 처분
+    SCM_DISPOSAL_WORK["SCM_DISPOSAL_WORK 처분 작업"] {
+    }
+    SCM_DISPOSAL_WORK_LINE["SCM_DISPOSAL_WORK_LINE 처분 작업 줄"] {
+    }
+    %% ---- 세트 가공
+    SCM_SET_WORK["SCM_SET_WORK 세트 작업"] {
+    }
+    SCM_SET_WORK_STANDARD["SCM_SET_WORK_STANDARD 세트 가공 기준"] {
+    }
     %% ---- 다른 도메인
+    CLM_CLAIM_ITEM["CLM_CLAIM_ITEM (고객 지원 묶음)"] {
+    }
     DLV_PICKUP["DLV_PICKUP (배송 도메인)"] {
     }
     DLV_PICKUP_REQUEST["DLV_PICKUP_REQUEST (배송 도메인)"] {
     }
     DLV_PICKUP_REQUEST_ITEM["DLV_PICKUP_REQUEST_ITEM (배송 도메인)"] {
+    }
+    DLV_PICKUP_WAYBILL["DLV_PICKUP_WAYBILL (배송 도메인)"] {
     }
     DLV_SHIPMENT["DLV_SHIPMENT (배송 도메인)"] {
     }
@@ -27,11 +76,19 @@ erDiagram
     }
     DLV_SHIPMENT_REQUEST_ITEM["DLV_SHIPMENT_REQUEST_ITEM (배송 도메인)"] {
     }
+    DLV_WAYBILL["DLV_WAYBILL (배송 도메인)"] {
+    }
     INV_FREEBIE_STOCK["INV_FREEBIE_STOCK (재고 도메인)"] {
+    }
+    INV_INBOUND_PLAN["INV_INBOUND_PLAN (재고 도메인)"] {
     }
     INV_STOCK["INV_STOCK (재고 도메인)"] {
     }
+    INV_STOCK_EXCEPTION["INV_STOCK_EXCEPTION (재고 도메인)"] {
+    }
     INV_SUPPLY_STOCK["INV_SUPPLY_STOCK (재고 도메인)"] {
+    }
+    SCM_VENDOR_RETURN["SCM_VENDOR_RETURN (공급·정산 묶음 생산·소싱 부)"] {
     }
     SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음)"] {
     }
@@ -42,6 +99,40 @@ erDiagram
     SCM_WAREHOUSE ||--o{ SCM_LOCATION : "WAREHOUSE_ID"
     SYS_EXTERNAL_VENDOR |o--o{ SCM_FREEBIE_ITEM : "DEFAULT_VENDOR_ID"
     SYS_EXTERNAL_VENDOR |o--o{ SCM_SUPPLY_ITEM : "DEFAULT_VENDOR_ID"
+    INV_INBOUND_PLAN |o--o{ SCM_STOCK_LOT : "INBOUND_PLAN_ID"
+    SCM_RECEIPT_LINE |o--o{ SCM_STOCK_MOVEMENT : "RECEIPT_LINE_ID"
+    SCM_RELOCATION_LINE |o--o{ SCM_STOCK_MOVEMENT : "RELOCATION_LINE_ID"
+    SCM_PICKING_LINE |o--o{ SCM_STOCK_MOVEMENT : "PICKING_LINE_ID"
+    SCM_STOCKTAKE_LINE |o--o{ SCM_STOCK_MOVEMENT : "STOCKTAKE_LINE_ID"
+    SCM_DISPOSAL_WORK_LINE |o--o{ SCM_STOCK_MOVEMENT : "DISPOSAL_WORK_LINE_ID"
+    SCM_SET_WORK |o--o{ SCM_STOCK_MOVEMENT : "SET_WORK_ID"
+    DLV_PICKUP_WAYBILL |o--o{ SCM_RECEIPT : "PICKUP_WAYBILL_ID"
+    DLV_WAYBILL |o--o{ SCM_RECEIPT : "RETURNED_WAYBILL_ID"
+    SCM_RECEIPT ||--o{ SCM_RECEIPT_LINE : "RECEIPT_ID"
+    INV_INBOUND_PLAN |o--o{ SCM_RECEIPT_LINE : "INBOUND_PLAN_ID"
+    CLM_CLAIM_ITEM |o--o{ SCM_RECEIPT_LINE : "CLAIM_ITEM_ID"
+    DLV_WAYBILL |o--o{ SCM_RECEIPT_LINE : "RELEASED_WAYBILL_ID"
+    SCM_RECEIPT ||--o{ SCM_RECEIPT_INSPECTION : "RECEIPT_ID"
+    SCM_RECEIPT_INSPECTION ||--o{ SCM_RECEIPT_INSPECTION_LINE : "RECEIPT_INSPECTION_ID"
+    SCM_RECEIPT_LINE ||--o{ SCM_RECEIPT_INSPECTION_LINE : "RECEIPT_LINE_ID"
+    SCM_ZONE |o--o{ SCM_PICKING : "ZONE_ID"
+    SCM_PICKING ||--o{ SCM_PICKING_LINE : "PICKING_ID"
+    DLV_SHIPMENT_REQUEST_ITEM |o--o{ SCM_PICKING_LINE : "SHIPMENT_REQUEST_ITEM_ID"
+    INV_INBOUND_PLAN |o--o{ SCM_PICKING_LINE : "TRANSFER_INBOUND_PLAN_ID"
+    DLV_WAYBILL ||--o{ SCM_PACK_VERIFICATION : "WAYBILL_ID"
+    SCM_RECEIPT_INSPECTION |o--o{ SCM_RELOCATION : "RECEIPT_INSPECTION_ID"
+    SCM_RELOCATION ||--o{ SCM_RELOCATION_LINE : "RELOCATION_ID"
+    SCM_RECEIPT_LINE |o--o{ SCM_RELOCATION_LINE : "RECEIPT_LINE_ID"
+    SCM_PICKING_LINE |o--o{ SCM_RELOCATION_LINE : "PICKING_LINE_ID"
+    SCM_ZONE |o--o{ SCM_STOCKTAKE : "ZONE_ID"
+    SCM_PICKING_LINE |o--o{ SCM_STOCKTAKE : "PICKING_LINE_ID"
+    INV_STOCK_EXCEPTION |o--o{ SCM_STOCKTAKE : "STOCK_EXCEPTION_ID"
+    SCM_STOCKTAKE ||--o{ SCM_STOCKTAKE_LINE : "STOCKTAKE_ID"
+    INV_STOCK_EXCEPTION |o--o{ SCM_STOCKTAKE_LINE : "STOCK_EXCEPTION_ID"
+    SCM_VENDOR_RETURN |o--o{ SCM_DISPOSAL_WORK : "VENDOR_RETURN_ID"
+    SCM_DISPOSAL_WORK ||--o{ SCM_DISPOSAL_WORK_LINE : "DISPOSAL_WORK_ID"
+    SCM_RECEIPT_LINE |o--o{ SCM_DISPOSAL_WORK_LINE : "RECEIPT_LINE_ID"
+    SCM_SET_WORK_STANDARD ||--o{ SCM_SET_WORK : "SET_WORK_STANDARD_ID"
     SCM_WAREHOUSE ||--o{ INV_STOCK : "WAREHOUSE_ID"
     SCM_LOCATION |o--o{ INV_STOCK : "LOCATION_ID"
     SCM_WAREHOUSE ||--o{ INV_FREEBIE_STOCK : "WAREHOUSE_ID"

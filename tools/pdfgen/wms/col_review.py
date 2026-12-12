@@ -281,6 +281,11 @@ for _n in range(101, 129):
     else: _pre = '경위·질문 목록은 WC-101 경위.\n\n[질문 원문]\n'
     C.append((_no, _ti, _TGT[_n], _pre + _w, _opts, _rec, _rs, 'A', _ANS[_g] + ', 추천안', _REF[_n]))
 
+# ---- 창고 본 설계 (2026-12-12, reviewelio24 계정 질문, choineiu24 계정 이어서 반영, WC-129~WC-194, 원문 orig/10~21, wms/core_review.py) ----
+_sys.path.insert(0, _HERE)
+from core_review import build as _core_build
+C += _core_build()
+
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'
@@ -291,10 +296,10 @@ if __name__ == '__main__':
         return s.replace('\n', '<br>')
     done = sum(1 for c in C if c[7])
     b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-13, WC-101~WC-%d)</h1>' % int(C[-1][0][3:]),
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 도메인 창고·로케이션 마스터(1차)와 사은품·운영자재 품목 마스터(2차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 도메인 창고·로케이션 마스터(1차), 사은품·운영자재 품목 마스터(2차), 본 설계(2차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
          '<div class="box">1차 범위의 WMS 테이블은 창고 <code>WMS_WAREHOUSE</code>와 로케이션 <code>WMS_LOCATION</code> 두 개다. 재고·배송이 FK를 걸고 있고, 정의는 재고 IC-381 A로 WMS 도메인에 넘겨져 있었다. '
          'WC-1~WC-12는 패턴 검토(축 6개, 세부 W-1~W-10, L-1~L-7, C-1~C-3) 뒤 결정 단계에서 3개 그룹으로 물은 질문이다 (2026-12-05). 패턴 검토와 질문 목록 원문은 WC-1 경위 칸에 있다. '
-         'WC-101~WC-128(2026-12-12)은 사은품·운영자재 품목 마스터 2개(2차)를 패턴 검토(축 8개, 세부 28개) 뒤 6개 그룹으로 물은 질문이다. 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 썼다(WC-101 A). 패턴 검토·반영 범위 원문은 WC-101 경위 칸에 있다. 굵은 글씨가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
+         'WC-101~WC-128(2026-12-12)은 사은품·운영자재 품목 마스터 2개(2차)를 패턴 검토(축 8개, 세부 28개) 뒤 6개 그룹으로 물은 질문이다. 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 썼다(WC-101 A). 패턴 검토·반영 범위 원문은 WC-101 경위 칸에 있다. WC-129~WC-194(2026-12-12)는 창고 본 설계(선반 재고·로트, 입고·검수·피킹·포장·보충·실사·처분·세트 작업, 테이블 19개, 2차)를 패턴 검토(축 9개, 세부 68개) 뒤 10개 그룹으로 물은 질문이다. 패턴 검토·반영 범위 원문은 WC-129 경위 칸에 있다. 굵은 글씨가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:
         b.append(f'<tr><td class="n">{c[0]}</td><td>{il(c[1])}</td><td>{il(c[2])}</td><td class="n">{c[5]}</td><td class="n">{c[7] or "답변 전"}</td></tr>')

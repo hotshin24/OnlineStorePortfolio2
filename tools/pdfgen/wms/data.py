@@ -1,4 +1,5 @@
 # WMS(창고·입출고 작업) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차는 창고·로케이션 마스터 2개만 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계").
+# 2026-12-12 WC-129~WC-194: 2차 창고 본 설계 19개 테이블은 core.py (로트, 선반 재고, 입고·검수, 피킹·포장, 선반 이동, 실사, 처분, 세트 가공).
 # 근거: 재고 IC-351 B~IC-372 A(창고 2곳), IC-381 A(정의를 WMS로 넘김), 배송 DC-66 A, WMS 컬럼 검토 WC-1~WC-12 (2026-12-05). 테이블 이름은 후보다.
 # 2026-12-12 WC-101~WC-128: 2차 사은품·운영자재 품목 마스터 2개(`SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`, 재고 IC-40 B·상품 M-12 C가 창고로 넘긴 마스터). 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 (WC-101 A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
@@ -270,3 +271,10 @@ CONFIRM = [
 
 PHASE = {'SCM_WAREHOUSE': '1차', 'SCM_LOCATION': '1차'}
 PHASE_COL = {}
+
+# 창고 본 설계 19개 테이블(2차, WC-129~WC-194)은 core.py에 있다. 여기서 테이블·코드·확인 사항과 로케이션·창고의 2차 칸을 더한다.
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import importlib.util as _iu
+_sp = _iu.spec_from_file_location('wms_core', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'core.py')); _core = _iu.module_from_spec(_sp); _sp.loader.exec_module(_core)
+POLICY = _core.POLICY
+_core.install(globals())

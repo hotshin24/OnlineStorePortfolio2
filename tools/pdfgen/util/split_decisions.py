@@ -29,6 +29,7 @@ LATE_FIRST.update({**{f'PM-{n}': 'PM-148' for n in range(148, 151)}, **{f'CL-{n}
 DAY10 |= {'CL-95'}; LATE_FIRST['CL-95'] = 'CL-95'  # 2026-12-10 통계 넘김 받기 (질문 원문 handoff/orig_2026-12-10e.md, 상품 PC-334~PC-338과 같은 질문)
 DAY12 = {f'WC-{n}' for n in range(101, 129)}  # 2026-12-12 사은품·운영자재 품목 마스터 (질문 원문 wms/orig/*.md, 패턴 검토·질문 목록은 WC-101 경위)
 LATE_FIRST.update({f'WC-{n}': 'WC-101' for n in range(101, 129)})
+DAY12 |= {f'WC-{n}' for n in range(129, 195)}; LATE_FIRST.update({f'WC-{n}': 'WC-129' for n in range(129, 195)})  # 2026-12-12 창고 본 설계 (wms/orig/10~21, 패턴 검토·반영 범위는 WC-129 경위)
 DAY12 |= {'PM-151', 'PM-152'}; LATE_FIRST.update({'PM-151': 'IC-525', 'PM-152': 'IC-525'})
 DAY12 |= {'AD-32', 'AD-33', 'BT-49', 'BT-50'}; LATE_FIRST.update({k: 'WC-59' for k in ('AD-32', 'AD-33', 'BT-49', 'BT-50')})  # 2026-12-12 정산 넘김 받기 (handoff/orig_2026-12-12b.md, 경위·질문 목록은 정산 WC-59 경위)  # 2026-12-12 사은품·운영자재 넘김 받기 (handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위)
 _A12 = {'CL-96', 'CL-97', 'CL-98', 'CM-39', 'BT-51', 'NT-49'}; DAY12 |= _A12; LATE_FIRST.update({k: 'CL-96' for k in _A12})  # 2026-12-12 배송 사고 넘김 받기 (handoff/orig_2026-12-12c.md, 경위·질문 목록은 고객센터 CL-96 경위, 정산 WC-64~WC-66은 stl/col_review.py 그룹 11)
