@@ -422,7 +422,7 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
   ('MANUFACTURER_NM','제조자 이름','Manufacturer Name','VARCHAR(67)','Y','','','판매 등록 전 필수 (애플리케이션 검증).'),
   ('IMPORTER_NM','수입자 이름','Importer Name','VARCHAR(67)','Y','','','고시 (1)~(4) “수입품의 경우 수입자를 함께 표기”. 제조국에 `KR`이 아닌 나라가 있으면 필수 (애플리케이션 검사, 법률 검토 L14 B).'),
   ('MANUFACTURING_COUNTRY_JSON','제조국 목록 (ISO 3166-1 alpha-2)','Manufacturing Country List JSON','JSON','Y','','','예: `["CN","VN"]`. 생산 차수마다 제조국이 다를 수 있어 목록으로 두고 화면에는 “중국, 베트남 (입고 시기에 따라 다름)”처럼 표시 (대외무역법 33조④1호 오인 표시 금지, 법률 검토 L13 B). 값은 공통코드 `COUNTRY`(소유 `SYS`, 파일 적재, 컬럼 검토 PC-15 A). 코드 검사는 애플리케이션. 판매 등록 전 필수.'),
-  ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 재고 입고 차수의 제조연월에서 배치로 계산 (법률 검토 L15 B). 입고 차수별 제조연월은 재고·창고 도메인에서 설계.'),
+  ('EARLIEST_STOCK_MANUFACTURED_YM','보유 재고 중 가장 빠른 제조연월 캐시','Earliest Stock Manufactured Year-Month Cache','VARCHAR(6)','Y','','CK (YYYYMM)','고시 (1) 의류 “제조연월”을 고시 Ⅱ-4 가(보유한 동일 상품 중 가장 빠른 날짜) 방식으로 표시. 창고 배치 `SCM_MANUFACTURED_YM_CALC`(배치 BT-53 A)가 선반 수량 1 이상인 로트(출고 중지·불량 제외)의 가장 빠른 제조연월로 계산하고, 미상 로트가 남으면 늦은 값으로 바꾸지 않는다 (법률 검토 L15 B, 창고 WC-131 A·WC-187 A). 값이 바뀌면 같은 트랜잭션에서 고시 표시 내용을 사유 원천 값 변경으로 교체한다(PC-265 A 순서, 잠금 SKU(ID 순) → 스타일, PC-342 A).'),
   ('ITEM_NOTICE_JSON','고시 항목 값','Product Information Notice Item JSON','JSON','Y','','','품목군(관리 분류)별 항목. 소재는 원단, 세탁 방법은 세탁 기호에서 만들 수 있다 (상품 결정 7 C).'),
   ('CARE_SYMBOL_JSON','세탁·취급 표시 기호 목록','Care Label Symbol List JSON','JSON','Y','','','세탁 기호 코드 배열, 배열 순서가 표시 순서. 코드는 공통코드 `CARE_SYMBOL` (컬럼 검토 M-2 B, 상품 결정 46 B 변경). 판매 등록 전 필수.'),
   ('SIZE_MEASUREMENT_JSON','사이즈별 실측 (cm)','Size Measurement JSON','JSON','Y','','','예: `{"M":{"TOTAL_LENGTH":70,"CHEST_WIDTH":56},…}`. 키는 사이즈 코드와 측정 부위 코드 (공통코드 `MEASUREMENT_PART`). 사이즈 추천은 회원 체형과 이 값으로 화면에서 계산 (컬럼 검토 M-4 B·M-13 B, 상품 결정 13 B·51 B 변경). 세트는 맨 바깥 키를 구성품 순번(원단 `PIECE_SN`)으로 둔다. 예: `{"1":{"M":{…}},"2":{"M":{…}}}` (PC-96 A).'),
@@ -638,7 +638,7 @@ table(t='PRD_SKU', ko='상품 SKU (컬러 × 사이즈, 재고 단위)', en='Pro
   ('SKU_NO','SKU 코드 (품번-컬러-사이즈)','SKU Code','VARCHAR(40)','N','','UK','예: `MS26STS001-BK-L`. 재사용 금지.'),
   ('BARCODE_NO','GS1 바코드 (EAN-13)','GS1 Barcode (EAN-13)','VARCHAR(13)','Y','','UK, CK (숫자 13자리)','상품 결정 2 C. 업체 코드 발급 전에는 NULL.'),
   ('BARCODE_ASSIGNED_AT','SKU 바코드 배정 일시','SKU Barcode Assigned At',TS,'Y','','','이 SKU에 바코드 번호를 배정한 시각. 바코드 번호가 있으면 필수(CHECK). 협력사에 라벨 제작 파일을 다시 보낼 때 "이 시각 이후 배정분"을 고른다. '
-   '실물 라벨 스캔 검증(결과, 일시, 입고 로트, 실패 수량)은 라벨이 입고 로트마다 다시 찍히므로 창고(WMS) 입고 검수 기록에 둔다 (PC-147 A, WMS 넘김). 예: XXL SKU는 11-20에 만들고 바코드는 11-27에 배정.'),
+   '실물 라벨 스캔 검증(결과, 일시, 입고 로트, 실패 수량)은 라벨이 입고 로트마다 다시 찍히므로 창고 입고 검수 줄 `SCM_RECEIPT_INSPECTION_LINE`의 라벨 확인 칸에 둔다 (PC-147 A, 창고 WC-157 A, PC-343 A). 예: XXL SKU는 11-20에 만들고 바코드는 11-27에 배정.'),
  ]),
  ('상태', [
   ('SALE_STATUS_CD','SKU 판매 상태 코드','SKU Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','사이즈 단위 수동 판매 중지 (상품 결정 9 B). 상위(스타일, 컬러)가 중지면 판매하지 않는다. '
@@ -1145,8 +1145,8 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
       '같은 트랜잭션에서 구성 행의 사용 일시와 누적 수량을 갱신한다 (PC-155 A). '
       '구성 행을 넣거나 고칠 때도 같은 세트 SKU 행을 먼저 잠근다. 매일 검증 배치가 구성이 덜 된 세트 SKU를 목록으로 낸다 (PC-121 A). 구성 수량 합계가 아니라 순번으로 보는 것은 같은 구성품이 2개인 세트(상의 1 + 레깅스 2)가 있어서다. '
       '세트 페이지의 낱개 구매 링크와 낱개 페이지의 세트 구매 링크도 이 행에서 찾고, 운영자가 행마다 켜고 끈다 (PC-109 A, PC-157 A). 따로 생산하는 셋업은 대상이 아니다(단품 + 함께 구매 할인, 15 D). '
-      '라벨 서식, 포장 사양, 검수 기준, 스캔 필수, 생산 묶음 짝맞춤은 창고(WMS) 설계 때 정한다 (PC-162 A). 세트 원가의 구성품 배분은 생산·소싱, 일부 반품 환불 배분은 주문·클레임에서 정한다 (PC-163 A).',
- basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A, PC-121 A, PC-153~PC-164', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID). 사용 뒤 잠기는 업무 키라 바뀌지 않는다. 창고(WMS) 작업 기록이 가리키게 되면 복합 FK로 가리킨다 (PC-164 A)', cache='-',
+      '라벨 서식, 포장 사양, 검수 기준, 스캔 필수, 생산 묶음 짝맞춤은 창고 세트 가공 기준 `SCM_SET_WORK_STANDARD`와 세트 작업 `SCM_SET_WORK`가 갖는다 (PC-162 A, 창고 WC-183 A·WC-184 A, PC-343 A). 세트 원가의 구성품 배분은 생산·소싱, 일부 반품 환불 배분은 주문·클레임에서 정한다 (PC-163 A).',
+ basis='15 D, PC-105 A, PC-106 A, PC-107 A, PC-108 A, PC-109 A, PC-121 A, PC-153~PC-164', pk='복합 PK (SET_SKU_ID, COMPONENT_SKU_ID). 사용 뒤 잠기는 업무 키라 바뀌지 않는다. 창고 세트 작업이 가리킬 때는 (세트 SKU, 구성 SKU) 복합 키로 가리킨다 (PC-164 A, 창고 WC-183 A)', cache='-',
  delete='사용 전(`FIRST_USED_AT` NULL)에만 물리 삭제. 한 번 쓴 행은 지우지 못한다 (PC-156 A, PC-164 A). 구성 기준 + 사용 기록이라 단순 매핑은 아니지만, 이 행을 가리키는 테이블이 없어 복합 PK를 유지한다', part='없음', keep='-', ldel=False,
  cols=[
  ('식별', [
@@ -1173,7 +1173,7 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
  ]),
  ('풀기·되묶기 작업 기준', [
   ('BREAKDOWN_LABEL_ACTION_CD','세트 풀기 라벨 처리 코드','Set Breakdown Label Action Code','VARCHAR(30)','N',"'KEEP_LABEL'",'CK (값 목록)','세트를 풀 때 이 낱개의 라벨 처리. 관리자 풀기 화면이 구성품별 체크리스트로 보여 준다. '
-   '실제로 했는지(출력, 스캔, 작업자)는 창고(WMS) 작업 기록에 남긴다 (PC-159 A, PC-162 A). 예: 상의는 낱개 행택이 이미 있어 유지, 하의는 세트 봉투에만 바코드가 있어 낱개 라벨 부착.'),
+   '실제로 했는지(출력, 스캔, 작업자)는 창고 세트 작업 `SCM_SET_WORK`에 남긴다 (PC-159 A, PC-162 A, 창고 WC-183 A). 예: 상의는 낱개 행택이 이미 있어 유지, 하의는 세트 봉투에만 바코드가 있어 낱개 라벨 부착.'),
   ('BREAKDOWN_LABEL_POSITION_CN','세트 풀기 라벨 부착 위치','Set Breakdown Label Position','VARCHAR(167)','Y','','','풀기 라벨을 붙이는 위치. 풀기 라벨 처리가 부착·교체일 때만 쓸 수 있다(CHECK). NULL이면 기본 위치 (PC-159 A). 예: 낱개 봉투 오른쪽 아래 (원단에 직접 붙이지 않음).'),
   ('REPACK_LABEL_ACTION_CD','세트 되묶기 라벨 처리 코드','Set Repack Label Action Code','VARCHAR(30)','N',"'KEEP_LABEL'",'CK (값 목록)','다시 세트로 묶을 때 이 낱개의 라벨 처리. 낱개 바코드가 겉으로 보이면 출고 스캔에서 세트 대신 낱개가 찍히므로 가리거나 뗀다 (PC-159 A). '
    '예: 상의는 낱개 바코드 가림, 하의는 낱개 라벨 제거.'),

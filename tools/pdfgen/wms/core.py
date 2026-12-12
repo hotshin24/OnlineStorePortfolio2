@@ -147,7 +147,7 @@ table(t='SCM_STOCK_MOVEMENT', ko='선반 이동 기록 (선반 수량이 바뀐 
 
 # ---- 입고·검수
 table(t='SCM_RECEIPT', ko='입고 작업 (도착 1번)', en='Warehouse Receipt',
- desc='도착 1번 = 1행 (WC-145 A). 도착 전에 관리자가 입고 예정 여러 건을 골라 입고 지시로 먼저 만들고 그 ID를 재고 입고 예정 `WMS_INBOUND_ORDER_ID`에 적는다. 예고 없이 온 물건은 도착 때 만든다 (WC-144 A, 재고 IC-447 A). '
+ desc='도착 1번 = 1행 (WC-145 A). 도착 전에 관리자가 입고 예정 여러 건을 골라 입고 지시로 먼저 만들고 그 ID를 재고 입고 예정 `PLANNED_RECEIPT_ID`(재고 IC-535 A, 전 이름 `WMS_INBOUND_ORDER_ID`)에 적는다. 예고 없이 온 물건은 도착 때 만든다 (WC-144 A, 재고 IC-447 A). '
       '생산·소싱 납품 수령 기록이 이 행을 가리키고, 수령 일시와 수량은 이 행과 줄이 원본이다. 재고 원장 `RECEIPT_ID`가 이 ID다 (WC-139 A). 예: 코트 100벌이 60벌·40벌로 두 번 오면 2행.',
  basis='재고 IC-94 A, IC-105 A, IC-107 A, IC-447 A, 7-3 A, 생산·소싱 WC-261 A, WC-137 A, WC-139 A~WC-147 A, WC-171 A, WC-193 A', keep=K5,
  cols=[

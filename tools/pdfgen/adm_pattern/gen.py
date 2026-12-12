@@ -111,7 +111,7 @@ def main(out):
     n = sum(len(v) for v in D.values())
     assert n == 30, n
     used = {r[3] for v in D.values() for r in v if r[3]}
-    LEGAL = {f'AD-{k}' for k in range(22, 34)}  # AD-22(구현 전 점검)·AD-23(시스템 넘김)·AD-24~AD-29(2026-12-06 법률 검토)·AD-30~AD-31(2026-12-10 운영 기반 넘김 받기)은 패턴 세부가 아니라 결정 기록·정책명세에만 있다
+    LEGAL = {f'AD-{k}' for k in range(22, 36)}  # AD-32~AD-35(2026-12-12~13 정산·생산·소싱·창고 넘김 받기)도. AD-22(구현 전 점검)·AD-23(시스템 넘김)·AD-24~AD-29(2026-12-06 법률 검토)·AD-30~AD-31(2026-12-10 운영 기반 넘김 받기)은 패턴 세부가 아니라 결정 기록·정책명세에만 있다
     assert used == set(DEC) - LEGAL, sorted(set(DEC) - LEGAL - used)
     b = [S.head('관리자', len(AXES), '축', n, '패턴 검토·결정 2026-12-05 · 테이블 이름은 모두 후보', [
         f'관리자(ADM) 최소 설계의 설계 패턴 {n}개({len(AXES)}개 축)다. 패턴 검토 원문(결정 기록 AD-1 경위에 옮긴 것)과 결정 AD-1~AD-21을 패턴마다 실었다. AD-22(구현 전 점검)·AD-23(시스템 넘김)과 2026-12-06 법률 검토 결정 AD-24~AD-29는 결정 기록과 정책명세에 있다.',

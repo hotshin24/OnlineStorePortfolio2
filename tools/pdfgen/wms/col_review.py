@@ -290,6 +290,14 @@ C += _core_build()
 from legal_review import build as _legal_build
 C += _legal_build()
 
+# ---- 창고 본 설계 넘김 받기 나머지 몫 (2026-12-13, bellashoes24 계정, WC-267, 원문 handoff/orig_2026-12-13.md, handoff/q1213.py) ----
+_sys_h = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff')
+if _sys_h not in sys.path: sys.path.insert(0, _sys_h)
+from q1213 import entry as _h1213
+C.append(_h1213('WC-267', '창고 정책명세 넘김 사항(`HANDOFF`) 18줄',
+  '이미 반영된 옛 줄 10개(배송 DC-189·DC-190, 재고 창고 사용 중지 검사, 관리자 AD-1, 사은품·운영자재 줄 6개, 정산 WC-59~WC-61)와 창고 본 설계 줄 8개(재고 IC-533~IC-536, 생산·소싱(창고 본 설계 때 반영), 시스템 SY-68, 배치 BT-53, 알림 NT-51, 관리자 AD-35, 상품 PC-342~PC-343, 통계 ST-40, 구현 `32fac05`) 끝에 [반영: … WC-267 A]. '
+  '창고 법률 검토가 넘긴 줄 3개(알림 미확인 물품 2종, 정산 일괄 매각, 클레임)는 그대로. 창고 원본 `wms/core.py` 입고 작업 설명의 재고 칸 이름을 `PLANNED_RECEIPT_ID`로(재고 IC-535 A). 컬럼·코드 그대로.'))
+
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'
@@ -299,7 +307,7 @@ if __name__ == '__main__':
         s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
         return s.replace('\n', '<br>')
     done = sum(1 for c in C if c[7])
-    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-13, WC-101~WC-200, WC-266)</h1>',
+    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-13, WC-101~WC-200, WC-266~WC-267)</h1>',
          f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12~13 · 창고 도메인 창고·로케이션 마스터(1차), 사은품·운영자재 품목 마스터(2차), 본 설계(2차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
          '<div class="box">1차 범위의 WMS 테이블은 창고 <code>WMS_WAREHOUSE</code>와 로케이션 <code>WMS_LOCATION</code> 두 개다. 재고·배송이 FK를 걸고 있고, 정의는 재고 IC-381 A로 WMS 도메인에 넘겨져 있었다. '
          'WC-1~WC-12는 패턴 검토(축 6개, 세부 W-1~W-10, L-1~L-7, C-1~C-3) 뒤 결정 단계에서 3개 그룹으로 물은 질문이다 (2026-12-05). 패턴 검토와 질문 목록 원문은 WC-1 경위 칸에 있다. '

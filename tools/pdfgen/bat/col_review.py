@@ -480,6 +480,12 @@ C += [
   '`JOBS` 끝에 2차 작업 6개(`SCM_EXCHANGE_RATE_COLLECT` 평일 09:30, `SCM_DELAY_MONITOR` 매일 08:00, `SCM_PAYMENT_DUE_MONITOR` 매일 08:10, `SCM_LEADTIME_MONITOR` 매주 월 07:00, `SCM_SOURCING_DAILY_CHECK` 매일 06:10 앱 배치, `SCM_SOURCING_RETENTION_PURGE` 매일 04:15 DB 이벤트), `JOB_PHASE` 2차, 작업 77 → 83개(1차 47 그대로), '
   '파기 작업 15 → 16개. 기록 주: 질문 예시의 지급 기한 감시 "법정 기한 D-3"은 생산·소싱 정책값 `PAYMENT_DUE_ALERT_DAYS`(WC-244 A, 5일 [제안])와 달라, 작업 설명은 정책값을 따르게 적음. 정책명세 새 조 "생산·소싱 작업 (2차)", 넘김(생산·소싱) 줄, 부록. 1차 시드 그대로. 생산·소싱 정책명세 넘김(배치) 줄 [반영].'),
 ]
+from q1213 import entry as _h1213  # 2026-12-13 창고 본 설계 넘김 받기 나머지 몫 질문 원문 (bellashoes24 계정)
+C += [
+ _h1213('BT-53', '`bat/data.py` `JOBS`·`JOB_PHASE`·`PII_PURGE_JOBS`, 정책명세 새 조·부록',
+  '`JOBS` 끝에 2차 작업 7개(`SCM_REPLENISHMENT_CREATE` 한 시간마다 정각, `SCM_CYCLE_COUNT_CREATE` 매일 05:30, `SCM_MANUFACTURED_YM_CALC` 매일 05:40, `SCM_PACKAGING_DEDUCT` 매일 00:30, `SCM_WAREHOUSE_DELAY_MONITOR` 매일 08:20, `SCM_WAREHOUSE_DAILY_CHECK` 매일 06:20 앱 배치, `SCM_WAREHOUSE_RETENTION_PURGE` 매일 04:20 DB 이벤트), `JOB_PHASE` 2차, 작업 83 → 90개(1차 47 그대로), '
+  '파기 작업 16 → 17개. 정책명세 새 조 "창고 작업 (2차)", 넘김(창고) 줄, 부록. 1차 시드 그대로. 창고 정책명세 넘김(배치) 줄 [반영].'),
+]
 
 CHANGED = {
  'BT-23': '2026-12-06 법률 검토 BT-25 A·BT-26 A로 바뀜: 개인정보 파기 작업은 작업 행 `PII_PURGE_YN = Y`로 표시하고, 실행 이력을 시드 60개월 대신 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 둔다(법정 기간이 아니라 연 1회 이행 점검 증빙 기준). 아래 본문의 60개월·[확인 필요: 법무]는 당시 기록이다.',

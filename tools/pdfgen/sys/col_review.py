@@ -223,6 +223,12 @@ C += [
   '상태 이력 대상 `SCM_SUPPLIER`·`SCM_PRODUCTION_PLAN`·`SCM_PURCHASE_ORDER`·`SCM_SUPPLIER_PAYMENT`·`SCM_COLOR_SWATCH`(원래 행과 같이 보관), 데이터 변경 대상 새 목록 `DCT_LATE9` 9행(협력사 거래 조건, 모두 값 기록), 정보주체 유형 `SUPPLIER`(참조 값 = 협력사 ID), 모두 2차. 번호는 늦은 블록 8의 `LATE_VALS10` 뒤(104601~104621). '
   '정책명세 상태 이력 대상 항 끝 문장, 데이터 변경 로그 조 새 항, 접속 기록 기록 단위 조 새 항.'),
 ]
+from q1213 import entry as _h1213  # 2026-12-13 창고 본 설계 넘김 받기 나머지 몫 질문 원문 (bellashoes24 계정)
+C += [
+ _h1213('SY-68', '공통코드 `STATUS_HIST_TARGET` 값 (창고 작업 헤더)',
+  '상태 이력 대상 `SCM_RECEIPT`·`SCM_RECEIPT_INSPECTION`·`SCM_RELOCATION`·`SCM_STOCKTAKE`·`SCM_DISPOSAL_WORK`·`SCM_SET_WORK` 6개(피킹 제외, 창고 WC-140 B, 원래 행과 같이 보관, 처분은 정산 장부 기간, 모두 2차 `CODE_PHASE`). '
+  '번호는 늦은 블록 8의 데이터 변경 대상 뒤 104622~104627(새 목록 `LATE_VALS11`, 기존 번호 그대로). 정책명세 상태 이력 대상 항 끝 문장·코드 번호 항 끝 문장, 넘김(창고) 줄. 창고 정책명세 넘김(시스템) 줄 [반영].'),
+]
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

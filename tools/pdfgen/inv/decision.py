@@ -9085,6 +9085,24 @@ for _no, _tg, _ref in (
 ):
     _e = _h1212d(_no, _tg, _ref)
     C.append(_e[:4] + ((),) + _e[4:])
+# 2026-12-13 창고 본 설계 넘김 받기 나머지 몫 (IC-533~IC-536, 질문 원문 handoff/orig_2026-12-13.md, handoff/q1213.py, bellashoes24 계정)
+from q1213 import entry as _h1213
+for _no, _tg, _ref in (
+ ('IC-533', '수불 원장 `RECEIPT_ID`·`RECEIPT_INSPECTION_ID`·`DISPOSAL_WORK_ID`·`STOCKTAKE_ID`, 사은품·운영자재 원장 `RECEIPT_ID`·`DISPOSAL_WORK_ID`, 보류 건 `RECEIPT_INSPECTION_ID`',
+  '값 참조 그대로. 논리명의 "WMS"를 "창고 … 작업"으로, 영문명 "Warehouse"로, 설명의 "WMS 설계 뒤 이름 확정"을 대상 테이블(`SCM_RECEIPT`, `SCM_RECEIPT_INSPECTION`, `SCM_DISPOSAL_WORK`, `SCM_STOCKTAKE`)과 "창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남아 FK를 걸지 않음, 창고 매일 검증이 대조"로. '
+  '수불 원장 테이블 설명의 "WMS·클레임 설계 때 다시 본다"를 창고 WC-139 A·IC-533 A로. 정책명세 값 참조 항·처리 컬럼 이름 항, 넘김(WMS) IC-101 C [반영]. 설명만 바뀐 1차 행은 확정 체크 유지(IC-241 A). 1차 DDL `V8__inv.sql` COMMENT가 바뀜(구현 계정 넘김).'),
+ ('IC-534', '`INV_STOCK_HOLD` `HOLD_ORIGIN_TYPE_CD`·`STOCK_LOT_ID`',
+  '발생 경로 값 `LOT_SHIPMENT_STOP`(로트 출고 중지, 2차, 번호는 `inv/cmm.py` 늦은 값 `INV_LATE_VALS` 102277, 기존 번호 그대로), 보류 계기 문서 그룹에 `STOCK_LOT_ID`(값 참조, 2차, IX 행에 더함), 발생 경로 CHECK 문장에 로트 출고 중지면 로트만 NOT NULL. '
+  '정책명세 보류 조 끝에 새 항(2차): 보류 수량은 그 로트의 그 창고 선반 수량 중 할당되지 않은 수량, 할당분은 피킹에서만 빠짐, 끌 때 정상 해제·불량 전환으로 닫음, 창고 매일 검증 대조. 컬럼 +1.'),
+ ('IC-535', '`INV_INBOUND_PLAN` `WMS_INBOUND_ORDER_ID` → `PLANNED_RECEIPT_ID`',
+  '이름을 `PLANNED_RECEIPT_ID`(입고 지시로 만든 창고 입고 작업 식별 번호)로, 값 참조·IX 유지(IX 이름도 바뀜). 첫 지시만 적고 나눠 도착한 입고 작업은 입고 줄 → 입고 예정 FK로 찾음. 입고 차수 번호 설명·정책명세 입고 예정 항·넘김(WMS) [반영]. '
+  '1차 생성 (2차 사용) 컬럼의 이름이 바뀌어 `P1_UNCONFIRMED_COLS`로 확정 칸을 비움. 테스트 데이터 칸 이름. 1차 DDL `V8__inv.sql` 컬럼·인덱스 이름이 바뀜(구현 계정 넘김, 창고 원본 `wms/core.py` 입고 작업 설명의 옛 이름도 함께 고침).'),
+ ('IC-536', '`INV_RECONCILIATION_RUN` `OPEN_WMS_TASK_CNT` → `OPEN_WAREHOUSE_WORK_CNT`',
+  '이름을 `OPEN_WAREHOUSE_WORK_CNT`(진행 중 창고 작업 수)로, 정의는 대사 기준 시각에 대상 창고 작업 헤더 7종(입고, 입고 검수, 피킹, 선반 이동, 실사, 처분, 세트 작업) 중 상태가 진행 중(대기·완료·취소 제외)인 행 수, 포장장 대기 수량은 세지 않음. '
+  'CHECK 문장 2곳의 이름. 정책명세 대사 실행 항·넘김(WMS) [반영]. 1차 컬럼 이름이 바뀌어 `P1_UNCONFIRMED_COLS`로 확정 칸을 비움. 테스트 데이터 칸 이름. 1차 DDL `V8__inv.sql` 컬럼·CHECK 이름이 바뀜(구현 계정 넘김).'),
+):
+    _e = _h1213(_no, _tg, _ref)
+    C.append(_e[:4] + ((),) + _e[4:])
 CHANGED = {
  '1-2': ('2026-11-28 컬럼 검토 IC-35~IC-40으로 바뀜: 비판매 품목은 사은품(`FREEBIE_ITEM_ID`, 마스터 후보 `WMS_FREEBIE_ITEM`)과 운영자재(포장재·수선 부자재, `SUPPLY_ITEM_ID`, 마스터 후보 `WMS_SUPPLY_ITEM`)로 나뉘어, 현재고 대상 컬럼은 SKU를 포함한'
          ' 3개 중 정확히 하나이고 함수 기반 UK도 3개다(IC-40 B). 수량을 현재고에서 함께 센다는 내용은 그대로다(IC-34 A). 2026-11-28 컬럼 검토 IC-42 B로 다시 바뀜: 현재고는 판매 상품(SKU)만 세고 UK는 (창고, SKU)다. 사은품과 운영자재는 INV 안의 전용 테이블(사은품·운영자재 현재'
@@ -9568,8 +9586,9 @@ EXTRA_CSS = (' body{font-size:9.4pt} h2.t{page-break-before:auto;margin-top:22px
 
 
 def day(no):
-    """결정 날짜. IC-525부터 2026-12-12, IC-523부터 2026-12-10, IC-513부터 2026-12-07, IC-507부터 2026-12-06, IC-410부터 2026-12-05, IC-408부터 2026-12-04, IC-396부터 2026-12-03, IC-294부터 2026-12-02, IC-130부터 2026-11-29, IC-30부터 2026-11-28, 나머지는 2026-11-27."""
+    """결정 날짜. IC-533부터 2026-12-13, IC-525부터 2026-12-12, IC-523부터 2026-12-10, IC-513부터 2026-12-07, IC-507부터 2026-12-06, IC-410부터 2026-12-05, IC-408부터 2026-12-04, IC-396부터 2026-12-03, IC-294부터 2026-12-02, IC-130부터 2026-11-29, IC-30부터 2026-11-28, 나머지는 2026-11-27."""
     m = re.match(r'IC-(\d+)$', no)
+    if m and int(m.group(1)) >= 533: return '2026-12-13'
     if m and int(m.group(1)) >= 525: return '2026-12-12'
     if m and int(m.group(1)) >= 523: return '2026-12-10'
     if m and int(m.group(1)) >= 513: return '2026-12-07'

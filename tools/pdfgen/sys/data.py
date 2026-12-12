@@ -536,7 +536,13 @@ CODES = {
   ('SCM_PRODUCTION_PLAN', '생산 계획', 'Production Plan', '생산 계획 상태 (생산·소싱 WC-215 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
   ('SCM_PURCHASE_ORDER', '발주', 'Purchase Order', '발주 상태 (생산·소싱 WC-216 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
   ('SCM_SUPPLIER_PAYMENT', '협력사 지급 건', 'Supplier Payment', '지급 상태 (생산·소싱 WC-241 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
-  ('SCM_COLOR_SWATCH', '기준 견본', 'Color Reference Swatch', '견본 상태 (생산·소싱 WC-249 A). 보관: 원래 행과 같이 (SY-67 A). 2차')),
+  ('SCM_COLOR_SWATCH', '기준 견본', 'Color Reference Swatch', '견본 상태 (생산·소싱 WC-249 A). 보관: 원래 행과 같이 (SY-67 A). 2차'),
+  ('SCM_RECEIPT', '창고 입고 작업', 'Warehouse Receipt', '입고 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 2차'),
+  ('SCM_RECEIPT_INSPECTION', '창고 입고 검수 작업', 'Receipt Inspection', '검수 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 2차'),
+  ('SCM_RELOCATION', '창고 선반 이동 작업', 'Relocation Work', '선반 이동 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 2차'),
+  ('SCM_STOCKTAKE', '창고 실사 작업', 'Stocktake Work', '실사 상태, 재실사 대기·확정 대기 포함 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 2차'),
+  ('SCM_DISPOSAL_WORK', '창고 처분 작업', 'Disposal Work', '처분 상태, 승인 대기·반려 포함 (창고 WC-140 B). 보관은 정산 장부 기간. 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 2차'),
+  ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -822,6 +828,9 @@ _SOU_ST = ('SCM_SUPPLIER', 'SCM_PRODUCTION_PLAN', 'SCM_PURCHASE_ORDER', 'SCM_SUP
 LATE_VALS10 = ([('VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
                + [('RESERVED_KEY_TYPE', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
                + [('STATUS_HIST_TARGET', t) for t in _SOU_ST] + [('SUBJECT_TYPE', 'SUPPLIER')])
+# 늦은 블록 8 이어서 (2026-12-13 SY-68 A, 창고 본 설계 넘김 받기): 데이터 변경 대상 DCT_LATE9 뒤 104622~에서 받는다(기존 번호 그대로)
+_WMS_ST = ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')
+LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
@@ -838,6 +847,7 @@ CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE
 CODE_PHASE.update({k: '2차' for k in [('TARGET_TABLE_NM', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
                    + [('RESERVED_KEY_TYPE_CD', 'AFFILIATE_CD'), ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE_CD', 'AFFILIATE')]})  # SY-62 A, SY-63 A
 CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')})  # SY-64 A
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for t in ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')})  # SY-68 A
 CODE_PHASE.update({k: '2차' for k in [('VENDOR_TYPE_CD', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
                    + [('RESERVED_KEY_TYPE_CD', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
                    + [('TARGET_TABLE_NM', t) for t in _SOU_ST] + [('SUBJECT_TYPE_CD', 'SUPPLIER')]})  # SY-66 A, SY-67 A

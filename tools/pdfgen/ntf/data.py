@@ -363,6 +363,13 @@ TYPES = [
   '`SCM_PAYMENT_DUE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '생산·소싱 WC-256 A·WC-263 A, 배치 BT-52 A, 관리자 AD-34 A, NT-50 A (법정 기한 정책값 `PAYMENT_DUE_ALERT_DAYS` 전부터 매일)'),
  ('SCM_LEADTIME_ALERT', '리드타임 차이 관리자 알림 (하루 1건)', 'Sourcing Lead Time Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (발주 담당 관리자)', '', '',
   '`SCM_LEADTIME_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '생산·소싱 WC-229 A·WC-256 A, 배치 BT-52 A, NT-50 A'),
+ # 2026-12-13 창고 본 설계 넘김으로 더함 (NT-51 A, 2차). 번호는 늦은 블록 3이 차서 새 블록 104641~104660
+ ('SCM_WAREHOUSE_DELAY_ALERT', '창고 작업 지연 관리자 알림 (하루 1건)', 'Warehouse Work Delay Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자)', '', '',
+  '`SCM_WAREHOUSE_DELAY_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '창고 WC-155 A·WC-192 A, 배치 BT-53 A, 관리자 AD-35 A, NT-51 A (건 목록은 템플릿 변수)'),
+ ('SCM_PACKAGING_SHORTAGE_ALERT', '포장재 차감 부족 관리자 알림', 'Packaging Material Shortage Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자)', '', '',
+  '`SCM_PACKAGING_SHORTAGE_ALERT:{사용 일자 YYYYMMDD}:{운영자재 현재고 ID}`', '창고 WC-166 B·WC-192 A, 재고 IC-527 A, 배치 BT-53 A, NT-51 A'),
+ ('SCM_LOT_SHIPMENT_STOP_ALERT', '로트 출고 중지 관리자 알림 (켜고 끌 때마다)', 'Lot Shipment Stop Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자와 스타일 담당 MD)', '', '',
+  '`SCM_LOT_SHIPMENT_STOP_ALERT:{로트 ID}:{변경 일시 YYYYMMDDHHMISS}`', '창고 WC-133 B·WC-192 A, 재고 IC-534 A, 관리자 AD-35 A, NT-51 A (출고 중지를 바꾸는 트랜잭션이 요청)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -378,6 +385,7 @@ LATE_TYPES4 = ['PRM_CONTENT_USAGE_EXPIRING', 'PRM_CONTENT_USAGE_ENDED', 'PRM_DIS
 LATE_REF_TYPES4 = ['PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']
 LATE_TYPES5 = ['DLV_ACCIDENT_DEADLINE_ALERT']  # 2026-12-12 배송 사고 넘김 받기 (NT-49 A), 같은 블록에서 LATE_REF_TYPES4 뒤
 LATE_TYPES6 = ['SCM_DELAY_ALERT', 'SCM_PAYMENT_DUE_ALERT', 'SCM_LEADTIME_ALERT']  # 2026-12-12 생산·소싱 넘김 받기 (NT-50 A), 같은 블록 끝 103717~103719
+LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM_LOT_SHIPMENT_STOP_ALERT']  # 2026-12-13 창고 본 설계 넘김 받기 (NT-51 A), 늦은 블록 3이 1자리뿐이라 새 블록 104641~104660
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'

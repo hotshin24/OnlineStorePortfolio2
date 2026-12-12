@@ -132,6 +132,10 @@ _sp = _iu.spec_from_file_location('q1212d', os.path.join(HERE, '..', 'handoff', 
 _e = _q.entry('ST-39', '`stat/data.py` `LATER_STATS` "원가·이익 통계", 정책명세 적용 범위 2차 항',
   '2차 목록 "원가·이익 통계" 항의 원천을 정산 매출 인식 원장(순매출·원가, 결산 확정한 달만)과 상품 시즌 목표 이익률로, 지표 예에 시즌 × 브랜드 매출총이익률(상품 PC-246 A, 생산·소싱 WC-251 A). 정책명세 적용 범위 2차 항 끝 문장. 집계 테이블은 2차 통계 설계 때. 생산·소싱 정책명세 넘김(통계) 줄 [반영].')
 C.append(_e[:8] + ('그룹 3 답 "a, a, a, a, a, a, a" (생산·소싱 넘김 받기, 2026-12-12, ST-39 A), 추천안',) + _e[9:])
+# 2026-12-13 창고 본 설계 넘김 받기 나머지 몫 (ST-40, bellashoes24 계정). 질문 원문은 handoff/orig_2026-12-13.md, 경위·질문 목록은 재고 IC-533 경위
+_sp = _iu.spec_from_file_location('q1213', os.path.join(HERE, '..', 'handoff', 'q1213.py')); _q13 = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q13)
+C.append(_q13.entry('ST-40', '`stat/data.py` `LATER_STATS` "창고 작업 통계", 정책명세 적용 범위 2차 항',
+  '2차 목록에 "창고 작업 통계"(원천 창고 작업 헤더·줄과 포장 확인 기록, 창고·구역·작업 종류·일자별 처리량·처리 시간·지연 건수, 작업자 차원 없음·개인별 평가 금지 [확인 필요: 법무]). 정책명세 적용 범위 2차 항 끝 문장, 넘김(창고) 줄. 집계 테이블은 2차 통계 설계 때. 창고 정책명세 넘김(통계) 줄 [반영].'))
 assert [c[0] for c in C] == [f'ST-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

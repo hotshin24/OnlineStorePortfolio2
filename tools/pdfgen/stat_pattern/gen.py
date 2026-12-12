@@ -11,7 +11,7 @@ _s = _u.spec_from_file_location('stat_col_review', os.path.join(HERE, '..', 'sta
 R = _u.module_from_spec(_s)
 _s.loader.exec_module(R)
 S.META0 = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS'
-LEGAL = {'ST-36', 'ST-37', 'ST-38'}  # 법률 검토 질문은 패턴 검토 세부에 없어 세부 대조에서 뺀다 (고객센터 LEGAL과 같은 방식)
+LEGAL = {'ST-36', 'ST-37', 'ST-38', 'ST-39', 'ST-40'}  # ST-39·ST-40(2026-12-12~13 생산·소싱·창고 넘김 받기)도. 법률 검토 질문은 패턴 검토 세부에 없어 세부 대조에서 뺀다 (고객센터 LEGAL과 같은 방식)
 DEC = {c[0]: c for c in R.C if c[0] not in LEGAL}
 PAT = R.ORIG[0]
 

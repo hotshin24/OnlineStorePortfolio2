@@ -175,8 +175,8 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
 # =========================================================== 2. 수불 원장
 table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='Stock Ledger',
  desc='재고 원장이라고도 부른다(같은 테이블). 판매 상품 현재고의 실물 쪽 수량(정상, 검수 대기, 불량, 보류)이 바뀐 사건 1건에 1행 (2-3 C). 사은품·운영자재는 전용 원장 (IC-43 B). 예약·할당 변화는 확보 테이블이 갖는다. 현재고 UPDATE와 같은 트랜잭션에서 INSERT하고 (2-1 A), 고치거나 지우지 않는다. '
-      '잘못 넣은 행은 같은 사유의 반대 행으로 정정한다 (T-6 B, 선행 4). 재고를 바꾼 처리 기록은 종류마다 컬럼을 두고 사유에 맞는 하나만 채운다 (2-4 A). 수불부와 회계 구분은 사유별 합계로 낸다 (7-8 A). 재고를 바꾼 처리 기록은 원장 행을 만드는 처리이고, 관련 기록(이 출고가 처리한 출고 요청, 조정 수량을 센 WMS 실사, 이 입고·검수가 속한 입고 예정)은 그 처리와 함께 보는 요청·실사·계획으로 원장은 이 단위로 회계·누계를 센다 (IC-109 A). 1행의 단위는 (재고를 바꾼 처리 1건, 현재고 1개, 사유 1개, 생산 입고·입고 검수는 입고 예정 1개, 출고 3사유는 출고 요청 1건)이고, 처리 안의 상품 줄 상세는 처리 테이블에 남는다. '
-      '매일 검증은 처리 줄 합계와 원장 증감을 이 단위로 맞춰 본다. 줄 단위 처리 ID는 두지 않고, WMS·클레임 설계 때 재고를 바꾼 처리 컬럼을 상세 행 ID로 바꿀지 다시 본다 (IC-101 C, IC-105 A). '
+      '잘못 넣은 행은 같은 사유의 반대 행으로 정정한다 (T-6 B, 선행 4). 재고를 바꾼 처리 기록은 종류마다 컬럼을 두고 사유에 맞는 하나만 채운다 (2-4 A). 수불부와 회계 구분은 사유별 합계로 낸다 (7-8 A). 재고를 바꾼 처리 기록은 원장 행을 만드는 처리이고, 관련 기록(이 출고가 처리한 출고 요청, 조정 수량을 센 창고 실사, 이 입고·검수가 속한 입고 예정)은 그 처리와 함께 보는 요청·실사·계획으로 원장은 이 단위로 회계·누계를 센다 (IC-109 A). 1행의 단위는 (재고를 바꾼 처리 1건, 현재고 1개, 사유 1개, 생산 입고·입고 검수는 입고 예정 1개, 출고 3사유는 출고 요청 1건)이고, 처리 안의 상품 줄 상세는 처리 테이블에 남는다. '
+      '매일 검증은 처리 줄 합계와 원장 증감을 이 단위로 맞춰 본다. 줄 단위 처리 ID는 두지 않고, 창고 작업은 헤더 ID 그대로·클레임은 클레임 상품 ID다 (IC-101 C, IC-105 A, 창고 WC-139 A, IC-533 A). '
       '1차 재고는 기초 재고 사유로 들어온다 (IC-79 A, 1차-8 A, IC-82 A). 실제 사건 시각 컬럼은 두지 않는다: 날짜 귀속은 업무 일자가, '
       '검수 대기 적체 판정은 처리 시각(`CREATED_AT`)이 맡고, 실제 시각은 처리 테이블에서 읽는다 (IC-2 B, IC-90 B). '
       '변경 후 수량(보유, 보류, 불량 등)은 저장하지 않고 수불부 조회가 계산한다: 1차는 기초 재고부터의 원장 누계, 2차부터는 가장 가까운 일 스냅샷 + 그 사이 원장 (8-1 A, IC-100 A).',
@@ -235,12 +235,12 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
       desc='반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(`RETURNED`)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 어느 운송장인지는 사유로 정해진다. 결정 원문의 "배송 패키지 ID"는 배송 DC-61 A로 운송장이 됐다.'),
   ref('CLAIM_ITEM_ID','재고를 바꾼 클레임 상품 식별 번호','Stock-Changing Claim Item Identifier',
       desc='반품 검수 (7-2 A). 클레임은 검수 결과 테이블을 따로 두지 않고 클레임 상품 행에 검수 수량을 두므로 처리 ID는 클레임 상품 `CLM_CLAIM_ITEM`(이름 후보) ID다. 값 참조, FK 없음 (클레임 CL-29 A·CL-39 A, IC-507 A, 전 이름 `CLAIM_INSPECTION_ID`).'),
-  ref('RECEIPT_ID','재고를 바꾼 WMS 입고 식별 번호','Stock-Changing WMS Receipt Identifier',
-      desc='생산 입고 (도착, 6-3 B)와 고객 직접 반품 입고 (WMS 미확인 입고를 클레임에 연결할 때, IC-107 A). WMS 설계 뒤 이름 확정. 계획은 아래 `INBOUND_PLAN_ID`에 따로 남는다 (T-5 A).'),
-  ref('RECEIPT_INSPECTION_ID','재고를 바꾼 WMS 입고 검수 식별 번호','Stock-Changing WMS Receipt Inspection Identifier',
-      desc='입고 검수 (6-3 B)와 반송 검수 (IC-94 A, 반송 박스도 WMS 입고 검수로 기록하는 것은 WMS 넘김 사항). WMS 설계 뒤 이름 확정.'),
-  ref('DISPOSAL_WORK_ID','재고를 바꾼 WMS 처분 작업 식별 번호','Stock-Changing WMS Disposal Work Identifier',
-      desc='수선 복귀, 폐기, 업체 반품, 일괄 매각 (7-4 A). 화물 출고는 배송을 거치지 않는다. 폐기 증빙 첨부는 WMS 넘김 사항. WMS 설계 뒤 이름 확정.'),
+  ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',
+      desc='생산 입고 (도착, 6-3 B)와 고객 직접 반품 입고 (창고 미확인 입고를 클레임에 연결할 때, IC-107 A). 대상은 창고 입고 작업 `SCM_RECEIPT`(2차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'+' 계획은 아래 `INBOUND_PLAN_ID`에 따로 남는다 (T-5 A).'),
+  ref('RECEIPT_INSPECTION_ID','재고를 바꾼 창고 입고 검수 작업 식별 번호','Stock-Changing Warehouse Receipt Inspection Identifier',
+      desc='입고 검수 (6-3 B)와 반송 검수 (IC-94 A, 반송 박스도 창고 입고 검수로 기록). 대상은 창고 입고 검수 작업 `SCM_RECEIPT_INSPECTION`(2차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'),
+  ref('DISPOSAL_WORK_ID','재고를 바꾼 창고 처분 작업 식별 번호','Stock-Changing Warehouse Disposal Work Identifier',
+      desc='수선 복귀, 폐기, 업체 반품, 일괄 매각 (7-4 A). 화물 출고는 배송을 거치지 않는다. 폐기 증빙은 창고 처분 작업에 둔다. 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK`(2차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'),
   fk('STOCK_HOLD_ID','재고를 바꾼 보류 건 식별 번호','Stock-Changing Stock Hold Case Identifier','INV_STOCK_HOLD','Y','',
      '보류 설정, 보류 해제, 보류에서의 불량 전환(보류 증감 ≠ 0) (IC-55 A, IC-86 A). 같은 INV 안이라 FK다 (2-4 A). (`STOCK_HOLD_ID`, `STOCK_ID`)가 보류 건 UK1을 가리키는 복합 FK라 다른 현재고의 보류 건을 가리킬 수 없다 (IC-297 A, FK는 2차). '
      '보류 건의 해제 누계를 같은 트랜잭션에서 고치고, 보류 설정을 정정·재기록하면 보류 건의 보류 수량을 고친다 (IC-54 A, IC-294 A).'),
@@ -250,8 +250,8 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '판매·재발송·비주문 출고이면 NOT NULL, 다른 사유이면 NULL (CK, IC-106 A). 합포장 출고는 출고 요청마다 행을 나눈다. 회계 구분을 정하는 값(재발송의 클레임 귀책, 비주문 유형)이 출고 요청에 있어 7-8 A가 행 단위로 작동한다. '
    '예: 교환 재발송(고객 귀책)과 사고 재발송(회사 귀책) 티셔츠가 한 박스로 나가면 원장 2행. 다른 도메인이라 FK 없이 두고, 조회는 출고 ID 인덱스로 찾아 이 값으로 거른다. 재고를 바꾼 처리가 아니라 관련 기록이라 "처리는 정확히 하나" CK에 넣지 않는다. 정정·재기록 행은 원래 행과 같은 값. '
    '값의 출처: 출고 처리 트랜잭션이 출고 → 운송장 상품 → 출고 요청 상품을 따라 요청과 요청별·SKU별 수량을 구해 넣는다. 화면이나 호출 값으로 받지 않는다. 배송 ID라 DB 제약으로 맞는지 검사할 수 없어, 매일 검증이 (출고, 출고 요청, 현재고, 사유) 단위로 배송과 맞춰 본다 (IC-120 A).'),
-  refn('STOCKTAKE_ID','조정 수량을 센 WMS 실사 식별 번호','WMS Stocktake Identifier That Counted the Adjusted Quantity',
-      desc='실사 조정에서 실물을 센 WMS 실사 (1-3 A). 재고를 바꾼 처리는 재고 예외 ID(필수)이고 이 컬럼은 선택이라 "처리는 정확히 하나" CK에 넣지 않는다. '
+  refn('STOCKTAKE_ID','조정 수량을 센 창고 실사 작업 식별 번호','Warehouse Stocktake Identifier That Counted the Adjusted Quantity',
+      desc='실사 조정에서 실물을 센 창고 실사 작업 `SCM_STOCKTAKE`(2차, 값 참조, IC-533 A) (1-3 A). 재고를 바꾼 처리는 재고 예외 ID(필수)이고 이 컬럼은 선택이라 "처리는 정확히 하나" CK에 넣지 않는다. '
            '실사가 없는 예외(대사 차이, 현장 발견)의 조정이면 NULL. 실사 조정이 아니면 NULL (CK, IC-91 A). 인덱스는 두지 않는다: 실사에서 원장으로는 재고 예외 FK 인덱스로 찾는다 (IC-116 A).'),
   fk('INBOUND_PLAN_ID','이 입고·검수가 속한 입고 예정 식별 번호','Inbound Plan Identifier This Receipt or Inspection Belongs To','INV_INBOUND_PLAN','Y','',
      '사유가 생산 입고, 입고 검수, 창고 이동 입고이면 NOT NULL, 다른 사유이면 NULL (CK, T-5 A, IC-6 A로 입고 검수 추가, IC-358 C로 창고 이동 입고 추가). '
@@ -321,7 +321,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
   ('STOCK_HOLD_ID','보류 건 고유 식별 번호','Stock Hold Case Unique Identifier',ID,'N','','PK, UK1','원장의 보류 설정·해제·불량 전환 행이 (`STOCK_HOLD_ID`, `STOCK_ID`) 복합 FK로 가리킨다 (IC-55 A, IC-297 A).'),
   fk('STOCK_ID','현재고 식별 번호','Stock on Hand Identifier','INV_STOCK','N','UK1','보류한 판매 상품 현재고 행. UK1은 원장 복합 FK의 대상이라 다른 현재고의 보류 건을 가리키는 원장 행을 막는다 (IC-297 A, IC-199 A와 같은 방식).'),
   cd('HOLD_REASON_CD','보류 사유 코드','Hold Reason Code',desc='품질 확인, 촬영 대기, 기타 (3-6 A). 원장에서 이 테이블로 옮겼다 (IC-55 A). 왜 막는지(해제 판단 기준)이고, 어디서 시작했는지는 발생 경로 코드다.'),
-  cd('HOLD_ORIGIN_TYPE_CD','보류 발생 경로 코드','Hold Origin Type Code',desc='창고 현장 발견, 고객 불만, 입고 검수, 반품 검수, 촬영 요청, 기타 (IC-299 A). 사유와 따로 둔다. 예: 고객 불만 + 품질 확인.'),
+  cd('HOLD_ORIGIN_TYPE_CD','보류 발생 경로 코드','Hold Origin Type Code',desc='창고 현장 발견, 고객 불만, 입고 검수, 반품 검수, 촬영 요청, 로트 출고 중지(IC-534 A, 2차), 기타 (IC-299 A). 사유와 따로 둔다. 예: 고객 불만 + 품질 확인.'),
   cd('HOLD_STATUS_CD','보류 상태 코드','Hold Status Code',desc='진행 / 종결 (IC-54 A). 남은 수량이 0이 되는 UPDATE에서 종결로 바꾼다. 진행 ⇔ 남은 수량 > 0 (CK, IC-296 A).'),
  ]),
  ('수량', [
@@ -337,9 +337,12 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
      desc='1:1 문의 `CLM_INQUIRY`를 가리키는 FK (고객센터 CL-53 A, IC-523 A). 발생 경로가 고객 불만이 아니면 NULL (CK). 고객 불만이면 보류 건을 만드는 트랜잭션이 필수로 확인하고(앱 검사, IC-300 A의 필수 CHECK를 IC-523 A로 바꿈), '
           '문의가 종료 + 3년에 파기되면 문의 파기 배치가 이 칸을 NULL로 바꾼다(보류 건은 종결 + 5년까지 남음). 예: 보풀 신고 문의 5521.'),
   ref('RECEIPT_INSPECTION_ID','보류 계기가 된 입고 검수 식별 번호','Hold-Triggering Receipt Inspection Identifier',
-      desc='발생 경로가 입고 검수이면 필수, 그 밖에는 NULL (CK, IC-300 A). 검수에서 불량이 나와 같은 입고분 중 이미 정상에 들어간 실물을 막을 때. 원장과 같은 이름이고 WMS 설계 뒤 이름 확정.'),
+      desc='발생 경로가 입고 검수이면 필수, 그 밖에는 NULL (CK, IC-300 A). 검수에서 불량이 나와 같은 입고분 중 이미 정상에 들어간 실물을 막을 때. 원장과 같은 이름이고 대상은 창고 입고 검수 작업 `SCM_RECEIPT_INSPECTION`(값 참조, IC-533 A).'),
   ref('CLAIM_ITEM_ID','보류 계기가 된 반품 검수 클레임 상품 식별 번호','Hold-Triggering Return Inspection Claim Item Identifier',
       desc='발생 경로가 반품 검수이면 필수, 그 밖에는 NULL (CK, IC-300 A). 원장과 같은 이름이고 값은 검수한 클레임 상품 ID다 (클레임 CL-29 A, IC-507 A, 전 이름 `CLAIM_INSPECTION_ID`).'),
+  ref('STOCK_LOT_ID','보류 계기가 된 로트 식별 번호','Hold-Triggering Stock Lot Identifier',
+      desc='창고 로트 `SCM_STOCK_LOT`(2차)의 출고 중지를 켜는 트랜잭션이 보류 건을 만들 때 채운다 (창고 WC-133 B, IC-534 A). 발생 경로가 로트 출고 중지이면 필수, 그 밖에는 NULL (CK). 값 참조, FK 없음(로트 보관 기간이 다름). '
+           '보류 수량은 그 로트의 그 창고 선반 수량 중 할당되지 않은 수량이고, 할당분은 피킹에서만 빠진다. 출고 중지를 끄는 트랜잭션이 이 보류 건을 정상 해제로, 불량 판정이면 불량 전환으로 닫는다. 예: 코트 블랙 M 로트 LT261220-0003 이천 40장.'),
  ]),
  ('기간', [
   ('HOLD_STARTED_AT','보류 시작 일시','Hold Started At',TS,'N','','',
@@ -377,13 +380,13 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
       'UK1 (`STOCK_HOLD_ID`, `STOCK_ID`) (원장 복합 FK의 대상, IC-297 A)',
       'IX (`HOLD_STATUS_CD`, `EXPECTED_RELEASE_DT`) (오래된 보류 감시, IC-56 A)',
       'IX (`HOLD_STATUS_CD`, `NEXT_REVIEW_AT`) (검토 대기열, IC-305 A)',
-      'IX `CS_INQUIRY_ID` (FK, 문의 파기 배치가 비울 행 찾기, IC-523 A), `RECEIPT_INSPECTION_ID`, `CLAIM_ITEM_ID` (보류 계기 문서로 묶어 보기, FK 없음, IC-300 A, IC-301 A, 이름은 IC-507 A)'],
+      'IX `CS_INQUIRY_ID` (FK, 문의 파기 배치가 비울 행 찾기, IC-523 A), `RECEIPT_INSPECTION_ID`, `CLAIM_ITEM_ID`, `STOCK_LOT_ID` (보류 계기 문서로 묶어 보기, FK 없음, IC-300 A, IC-301 A, 이름은 IC-507 A, 로트는 IC-534 A)'],
  check=['`REMAINING_HOLD_QTY >= 0`. 수량 3개는 각각 >= 0이고 `HOLD_QTY > 0`',
         '진행 ⇔ `REMAINING_HOLD_QTY > 0` AND `CLOSED_AT` IS NULL, 종결 ⇔ `REMAINING_HOLD_QTY = 0` AND `CLOSED_AT` IS NOT NULL (IC-296 A)',
         '`CLOSED_AT >= HOLD_STARTED_AT` (종결 일시가 NULL이면 통과, IC-296 A)',
         '`EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)`, `INITIAL_EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)` (각각 NULL이면 통과)',
         '`EXPECTED_RELEASE_CHANGE_CNT >= 0`',
-        '발생 경로와 보류 계기 문서 (IC-300 A, IC-523 A): 고객 불만이 아니면 `CS_INQUIRY_ID` NULL, 입고 검수면 `RECEIPT_INSPECTION_ID`만, 반품 검수면 `CLAIM_ITEM_ID`만 NOT NULL(이름은 IC-507 A), 창고 현장 발견·촬영 요청·기타면 셋 다 NULL. 고객 불만일 때 `CS_INQUIRY_ID` 필수는 앱 검사(문의 파기 뒤 NULL이 되므로 CHECK에 두지 않음)',
+        '발생 경로와 보류 계기 문서 (IC-300 A, IC-523 A, IC-534 A): 고객 불만이 아니면 `CS_INQUIRY_ID` NULL, 입고 검수면 `RECEIPT_INSPECTION_ID`만, 반품 검수면 `CLAIM_ITEM_ID`만, 로트 출고 중지면 `STOCK_LOT_ID`만 NOT NULL(이름은 IC-507 A), 창고 현장 발견·촬영 요청·기타면 넷 다 NULL. 고객 불만일 때 `CS_INQUIRY_ID` 필수는 앱 검사(문의 파기 뒤 NULL이 되므로 CHECK에 두지 않음)',
         '`OWNER_ADMIN_ID`와 `OWNER_ASSIGNED_AT`은 함께 NULL이거나 함께 NOT NULL (IC-304 A)',
         '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (IC-306 B)'])
 
@@ -780,13 +783,13 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
   fk('SUPPLY_STOCK_ID','운영자재 현재고 식별 번호','Operating Supply Stock Identifier','INV_SUPPLY_STOCK','Y','',
      '포장재·수선 부자재 구매 입고 (IC-49 C).'),
   ('INBOUND_ROUND_NO','입고 차수','Inbound Round Number','INT','N','','CK (>= 1)',
-   '같은 대상 현재고 행 안에서 1부터 매긴다. 대상마다 UK (대상 ID, 차수) (IC-399 A). WMS의 입고 차수(로트, 1-4 A)와는 다른 번호이고 맞추지 않는다. WMS 입고 지시와는 `WMS_INBOUND_ORDER_ID`로 잇는다 (IC-447 A).'),
+   '같은 대상 현재고 행 안에서 1부터 매긴다. 대상마다 UK (대상 ID, 차수) (IC-399 A). WMS의 입고 차수(로트, 1-4 A)와는 다른 번호이고 맞추지 않는다. 창고 입고 지시와는 `PLANNED_RECEIPT_ID`로 잇는다 (IC-447 A, IC-535 A).'),
   fk('PURCHASE_ORDER_LINE_ID','발주 라인 식별 번호','Purchase Order Line Identifier','SCM_PURCHASE_ORDER_LINE','Y','',
       '생산·소싱 발주 확정 트랜잭션이 만들면 채운다 (6-1 A, 생산·소싱 WC-223 A). 관리자가 직접 등록하거나 창고 이동이면 NULL (창고 이동은 CK, IC-358 C). '
       '발주 라인 `SCM_PURCHASE_ORDER_LINE`(생산·소싱, 2차)을 가리키고, 부모가 2차라 FK 제약은 2차에 건다 (1차-6 A, IC-530 A). 매입 단가는 이 경로로 생산·소싱 입고 원가에서 읽는다 (6-5 A, 생산·소싱 WC-236 A). 예: 발주 라인 9002(코트 블랙 M 300장)의 1차 200장·2차 100장 두 행이 같은 값.'),
-  ref('WMS_INBOUND_ORDER_ID','WMS 입고 지시 식별 번호','WMS Inbound Order Identifier',
-      desc='WMS가 도착 전에 만든 입고 지시(사전 입고 통지, 도착 때 스캔하는 번호)의 ID (IC-447 A). WMS가 입고 지시를 만들면 채우고, 창고 이동처럼 지시 없이 생기는 차수와 WMS 설계 전에는 NULL. '
-           '재고 입고 차수 번호는 WMS 번호와 맞추지 않는다(확인 사항 "입고 차수 번호"를 닫음). SCM 발주 라인과 같은 값 참조이고 이름·FK는 WMS 설계 뒤. 예: 발주 라인 9002의 2차 50장 → 입고 지시 IB-20261220-0007의 ID.'),
+  ref('PLANNED_RECEIPT_ID','입고 지시로 만든 창고 입고 작업 식별 번호','Planned Warehouse Receipt Identifier',
+      desc='창고가 도착 전에 입고 지시로 먼저 만든 대기 상태 입고 작업 `SCM_RECEIPT`(2차)의 ID (IC-447 A, 창고 WC-144 A, IC-535 A, 전 이름 `WMS_INBOUND_ORDER_ID`). 첫 지시만 적고, 나눠 도착한 다음 입고 작업은 입고 줄 `SCM_RECEIPT_LINE` → 입고 예정 FK로 찾는다. 창고 이동처럼 지시 없이 생기는 차수는 NULL. '
+           '재고 입고 차수 번호는 창고 번호와 맞추지 않는다(확인 사항 "입고 차수 번호"를 닫음). 값 참조이고 FK는 걸지 않는다(입고 작업은 60개월 뒤 지워짐, 창고 WC-193 A). 예: 발주 라인 9002의 2차 50장 → 입고 작업 RC261218-0004의 ID.'),
  ]),
  ('상태', [
   cd('INBOUND_PLAN_STATUS_CD','입고 예정 상태 코드','Inbound Plan Status Code',desc='예정, 일부 입고, 완료, 취소 (6-1 A).'),
@@ -879,7 +882,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       'IX `FREEBIE_STOCK_ID`, `SUPPLY_STOCK_ID`, `FROM_STOCK_ID` (FK). 복합 FK (`STOCK_ID`, `SKU_ID`)·(`FROM_STOCK_ID`, `SKU_ID`)는 MySQL이 FK 컬럼을 앞에 둔 인덱스를 요구해 IX (`STOCK_ID`, `SKU_ID`)·(`FROM_STOCK_ID`, `SKU_ID`)를 둔다 (FK를 만들 때 없으면 MySQL이 저절로 만든다)',
       'IX `PURCHASE_ORDER_LINE_ID` (FK, 제약 2차, IC-530 A)',
       '복합 자기 FK (`ROLLED_TO_INBOUND_PLAN_ID`, `STOCK_ID`) → 이 테이블 UK (`INBOUND_PLAN_ID`, `STOCK_ID`): 잔량을 같은 현재고의 차수로만 넘김 (IC-437 B). 어느 한 컬럼이 NULL이면 검사하지 않는다. MySQL이 요구하는 FK 인덱스 IX (`ROLLED_TO_INBOUND_PLAN_ID`, `STOCK_ID`)를 둔다',
-      'IX `WMS_INBOUND_ORDER_ID` (값 참조, IC-447 A)', 'IX `OWNER_ADMIN_ID` (FK, 담당자별 미결 목록, IC-446 A, IC-513 A)',
+      'IX `PLANNED_RECEIPT_ID` (값 참조, IC-447 A, 이름은 IC-535 A)', 'IX `OWNER_ADMIN_ID` (FK, 담당자별 미결 목록, IC-446 A, IC-513 A)',
       'IX (`INBOUND_PLAN_STATUS_CD`, `PLANNED_DT`) (예정일 지난 미입고 감시, 신호 4)'],
  check=['대상 3개(`STOCK_ID`, `FREEBIE_STOCK_ID`, `SUPPLY_STOCK_ID`) 중 정확히 하나만 NOT NULL (IC-49 C)',
         '`STOCK_ID`가 NULL이면 `COMMITTED_QTY`, `INSPECTED_NORMAL_QTY`, `INSPECTED_DEFECTIVE_QTY`가 0 (예약 판매·입고 검수는 판매 상품만, IC-49 C)',
@@ -1170,9 +1173,9 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
    '이 실행이 쓴 비교 규칙 판 (IC-342 A). 애플리케이션 상수를 실행 시작 때 넣는다 (예: `2027.03-1`). 규칙을 바꾸면 버전을 올린다. 예: 보류 건별 대사(IC-298 B)를 배포한 뒤 ⑤의 비교 건수가 300 → 1,200으로 늘어난 이유를 가른다.'),
   ('SCOPE_FILTER_JSON','일부 대사 대상 조건','Partial Reconciliation Scope Filter','JSON','Y','','',
    '범위가 `ALL`이면 NULL, 아니면 NOT NULL (CK, IC-339 A). 예: `{"sku_ids":[4,7,9]}`, `{"style_ids":[12]}`, `{"warehouse_id":2}`(창고 지정, IC-369 A). 내용은 애플리케이션이 검사한다.'),
-  ('OPEN_WMS_TASK_CNT','진행 중 WMS 작업 수','Open WMS Task Count at Cutoff','INT','Y','','CK (>= 0)',
-   '비교 기준 시각에 진행 중이던 WMS 작업 수 (IC-341 A). 선반은 먼저 바뀌고 원장은 작업이 끝날 때 쌓여(피킹 완료 → 출고 확정, 입고 검수 중) 생기는 시차의 단서다. '
-   'INV·WMS 대사 완료면 NOT NULL, 내부 대사는 늘 NULL (CK). "진행 중 작업"의 정의는 WMS 설계 때 정한다. 예: 니트 L 차이 −1, 그 시각 피킹 1건 출고 확정 전.'),
+  ('OPEN_WAREHOUSE_WORK_CNT','진행 중 창고 작업 수','Open Warehouse Work Count at Cutoff','INT','Y','','CK (>= 0)',
+   '비교 기준 시각에 대상 창고의 작업 헤더 7종(입고, 입고 검수, 피킹, 선반 이동, 실사, 처분, 세트 작업) 중 상태가 진행 중(대기·완료·취소 제외, 창고 WC-140 B)인 행 수 (IC-341 A, 창고 WC-179 A, IC-536 A, 전 이름 `OPEN_WAREHOUSE_WORK_CNT`). 포장장 대기 로케이션의 수량은 세지 않는다(선반 수량에 이미 있음). 선반은 먼저 바뀌고 원장은 작업이 끝날 때 쌓여(피킹 완료 → 출고 확정, 입고 검수 중) 생기는 시차의 단서다. '
+   'INV·WMS 대사 완료면 NOT NULL, 내부 대사는 늘 NULL (CK). 예: 니트 L 차이 −1, 그 시각 피킹 1건(출고 확정 전)·선반 이동 1건·입고 검수 1건이면 3.'),
  ]),
  ('실행 계기', [
   cd('EXECUTION_TRIGGER_CD','대사 실행 계기 코드','Reconciliation Execution Trigger Code',
@@ -1196,11 +1199,11 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
       'UK 함수 인덱스: 실행 중일 때만 (`RECONCILIATION_TYPE_CD`, `RECONCILIATION_TARGET_CD`, `RECONCILIATION_SCOPE_CD`) (같은 대사의 동시 실행 막기, 전체 대사와 일부 대사는 함께 돌 수 있음, IC-336 A, IC-339 A)',
       'IX `RETRY_OF_RECONCILIATION_RUN_ID`, `BATCH_RUN_ID` (값 참조, IC-337 A, IC-348 A, IC-514 A)'],
  check=['`RECONCILIATION_TYPE_CD`는 대사 7개 값만, 유형-대상 조합 고정 (⑥ = 입고 예정, IC-361 B)',
-        '실행 중이면 `ENDED_AT`, 건수 5개(예정, 비교, 미비교, 차이, 새 예외), `COUNTERPART_ONLY_CNT`, `MAX_ABS_DIFFERENCE_QTY`, `TOTAL_ABS_DIFFERENCE_QTY`, `OPEN_WMS_TASK_CNT`, `FAILURE_REASON_CD`, `FAILURE_CN` 모두 NULL (IC-346 A)',
+        '실행 중이면 `ENDED_AT`, 건수 5개(예정, 비교, 미비교, 차이, 새 예외), `COUNTERPART_ONLY_CNT`, `MAX_ABS_DIFFERENCE_QTY`, `TOTAL_ABS_DIFFERENCE_QTY`, `OPEN_WAREHOUSE_WORK_CNT`, `FAILURE_REASON_CD`, `FAILURE_CN` 모두 NULL (IC-346 A)',
         '완료이면 `ENDED_AT`, `COMPARISON_CUTOFF_AT`, 건수 5개, `MAX_ABS_DIFFERENCE_QTY`, `TOTAL_ABS_DIFFERENCE_QTY` NOT NULL, `EXPECTED_COMPARISON_CNT` = `COMPARED_CNT` + `SKIPPED_COMPARISON_CNT`, '
         '`NEW_EXCEPTION_CNT` <= `DIFFERENCE_CNT` <= `COMPARED_CNT`, `MAX_ABS_DIFFERENCE_QTY` <= `TOTAL_ABS_DIFFERENCE_QTY`, `FAILURE_REASON_CD`·`FAILURE_CN` NULL (IC-65 B, IC-332 A, IC-333 A, IC-346 A, IC-347 A)',
         '실패이면 `ENDED_AT`, `FAILURE_REASON_CD`, `FAILURE_CN` NOT NULL, `NEW_EXCEPTION_CNT` NULL. 예정·비교·미비교·차이는 계산한 데까지 채울 수 있다 (IC-345 A, IC-346 A)',
-        'INV·WMS 대사 완료이면 `COUNTERPART_ONLY_CNT`, `OPEN_WMS_TASK_CNT` NOT NULL, 내부 대사이면 둘 다 NULL (IC-334 A, IC-341 A)',
+        'INV·WMS 대사 완료이면 `COUNTERPART_ONLY_CNT`, `OPEN_WAREHOUSE_WORK_CNT` NOT NULL, 내부 대사이면 둘 다 NULL (IC-334 A, IC-341 A)',
         '`COMPARISON_CUTOFF_AT` >= `STARTED_AT` (NULL이면 통과, IC-340 A)',
         '`RECONCILIATION_SCOPE_CD` = `ALL`이면 `SCOPE_FILTER_JSON` NULL, 아니면 NOT NULL (IC-339 A)',
         '`EXECUTION_TRIGGER_CD` = `RETRY`이면 `RETRY_OF_RECONCILIATION_RUN_ID` NOT NULL, 아니면 NULL (IC-337 A)',
@@ -1325,10 +1328,10 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   dqty('DEFECTIVE_DELTA_QTY','불량 수량 증감','Defective Quantity Delta','반품 입고(불량)·불량 전환은 +, 폐기·업체 반품은 −.'),
  ]),
  ('재고를 바꾼 처리', [  # IC-321 A
-  ref('RECEIPT_ID','재고를 바꾼 WMS 입고 식별 번호','Stock-Changing WMS Receipt Identifier',desc='구매 입고. WMS 설계 뒤 이름 확정.'),
+  ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',desc='구매 입고. 대상은 창고 입고 작업 `SCM_RECEIPT` (값 참조, IC-533 A).'),
   ref('SHIPMENT_ID','재고를 바꾼 배송 출고 식별 번호','Stock-Changing Delivery Shipment Identifier',desc='주문 출고. 배송 출고 트랜잭션에서 넣는다 (1-5 A와 같은 방식).'),
   ref('WAYBILL_ID','재고를 바꾼 회수 운송장 식별 번호','Stock-Changing Pickup Waybill Identifier',desc='반품 입고(정상·불량). 검수 대기 없이 검수 결과로 바로 넣는다 (IC-44 B).'),
-  ref('DISPOSAL_WORK_ID','재고를 바꾼 WMS 처분 작업 식별 번호','Stock-Changing WMS Disposal Work Identifier',desc='폐기, 업체 반품.'),
+  ref('DISPOSAL_WORK_ID','재고를 바꾼 창고 처분 작업 식별 번호','Stock-Changing Warehouse Disposal Work Identifier',desc='폐기, 업체 반품. 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK` (값 참조, IC-533 A).'),
   fk('STOCK_EXCEPTION_ID','재고를 바꾼 재고 예외 식별 번호','Stock-Changing Stock Exception Identifier','INV_STOCK_EXCEPTION','Y','','실사 조정 (7-7 A, IC-48 A).'),
  ]),
  ('속한 입고 예정', [  # IC-321 A
@@ -1439,9 +1442,9 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
   dqty('NORMAL_DELTA_QTY','정상 수량 증감','Normal Quantity Delta','부호 있음. 예: 포장재 사용 −380, 수선 사용 −2.'),
  ]),
  ('재고를 바꾼 처리', [  # IC-321 A
-  ref('RECEIPT_ID','재고를 바꾼 WMS 입고 식별 번호','Stock-Changing WMS Receipt Identifier',desc='구매 입고. WMS 설계 뒤 이름 확정.'),
+  ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',desc='구매 입고. 대상은 창고 입고 작업 `SCM_RECEIPT` (값 참조, IC-533 A).'),
   ref('CLAIM_ITEM_ID','재고를 바꾼 클레임 상품 식별 번호','Stock-Changing Claim Item Identifier',desc='수선 사용 (3-8 A, T-7 A). 수선은 클레임 유형이고 처리 ID는 수선 클레임 상품 `CLM_CLAIM_ITEM`(이름 후보) ID다. 값 참조, FK 없음 (클레임 CL-29 A·CL-30 A, IC-511 A, 전 이름 `CLAIM_REPAIR_ID`).'),
-  ref('DISPOSAL_WORK_ID','재고를 바꾼 WMS 처분 작업 식별 번호','Stock-Changing WMS Disposal Work Identifier',desc='폐기.'),
+  ref('DISPOSAL_WORK_ID','재고를 바꾼 창고 처분 작업 식별 번호','Stock-Changing Warehouse Disposal Work Identifier',desc='폐기. 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK` (값 참조, IC-533 A).'),
   fk('STOCK_EXCEPTION_ID','재고를 바꾼 재고 예외 식별 번호','Stock-Changing Stock Exception Identifier','INV_STOCK_EXCEPTION','Y','','실사 조정 (7-7 A, IC-48 A).'),
  ]),
  ('속한 입고 예정', [  # IC-321 A
@@ -1719,6 +1722,7 @@ CODES = {
    ('RECEIPT_INSPECTION','입고 검수','Receipt Inspection','입고 검수 결과로 같은 입고분 중 정상에 들어간 실물을 막음. 보류 계기 입고 검수 필수'),
    ('RETURN_INSPECTION','반품 검수','Return Inspection','반품 검수 결과로 같은 SKU를 막음. 보류 계기 반품 검수 필수'),
    ('PHOTO_REQUEST','촬영 요청','Photo Shoot Request','촬영용으로 정상품 일부를 빼 둠. 보류 계기 문서 없음'),
+   ('LOT_SHIPMENT_STOP','로트 출고 중지','Lot Shipment Stop','창고 로트의 출고 중지를 켜며 그 로트 수량을 막음. 보류 계기 로트 필수 (창고 WC-133 B, IC-534 A, 2차)'),
    ('OTHER','기타','Other','위 경로에 맞지 않음. 메모에 적는다')),
  'HOLD_PRIORITY_CD': vals(
    ('NORMAL','일반','Normal','통상 순서로 확인 (기본값, IC-305 A)'),
@@ -1980,7 +1984,8 @@ P1_UNCONFIRMED_COLS = {('INV_STOCK_LEDGER', 'CLAIM_ITEM_ID'),  # IC-507 A (2026-
                        # IC-513 A (2026-12-07): 값 참조 → 관리자 FK가 된 1차 컬럼
                        ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_ID'), ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_ID'), ('INV_STOCK_COMMITMENT_EVENT', 'APPROVED_ADMIN_ID'),
                        ('INV_INBOUND_PLAN', 'OWNER_ADMIN_ID'), ('INV_STOCK_EXCEPTION', 'HANDLED_ADMIN_ID'), ('INV_STOCK_GRADE_STANDARD', 'APPROVED_ADMIN_ID'),
-                       ('INV_RECONCILIATION_RUN', 'BATCH_RUN_ID')}  # IC-514 A (2026-12-07): 이름이 바뀐 1차 컬럼
+                       ('INV_RECONCILIATION_RUN', 'BATCH_RUN_ID'),  # IC-514 A (2026-12-07): 이름이 바뀐 1차 컬럼
+                       ('INV_INBOUND_PLAN', 'PLANNED_RECEIPT_ID'), ('INV_RECONCILIATION_RUN', 'OPEN_WAREHOUSE_WORK_CNT')}  # IC-535 A·IC-536 A (2026-12-13): 이름이 바뀐 1차 컬럼
 UNCONFIRMED_COLS = {# 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2026-12-05), 맨 앞 2개: IC-458 A
                     ('INV_STOCK', 'STOCK_GRADE_CANDIDATE_CD'), ('INV_STOCK', 'STOCK_GRADE_CANDIDATE_MONTH_CNT'),
                     ('INV_STOCK_COMMITMENT_EVENT', 'BEFORE_REMAINING_COMMITTED_QTY'), ('INV_STOCK_COMMITMENT_EVENT', 'AFTER_REMAINING_COMMITTED_QTY'), ('INV_STOCK_COMMITMENT_EVENT', 'REVERSED_WAYBILL_ID'),
@@ -2042,7 +2047,7 @@ PHASE_COL.update({('INV_STOCK_EXCEPTION', c): '1차 생성 (2차 사용, FK 2차
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용, FK 2차)' for c in ('FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
 PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용, FK 2차)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
-PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용)' for c in ('ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'WMS_INBOUND_ORDER_ID')})  # IC-437 B, IC-442 A, IC-443 A, IC-447 A (생산 입고·WMS는 2차)
+PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용)' for c in ('ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'PLANNED_RECEIPT_ID')})  # IC-437 B, IC-442 A, IC-443 A, IC-447 A (생산 입고·WMS는 2차)
 PHASE_COL.update({('INV_STOCK_GRADE_STANDARD', c): '1차 생성 (2차 사용)' for c in ('GRADE_BAND_BASIS_CD', 'CUMULATIVE_BOUNDARY_RULE_CD', 'SALES_LOOKBACK_MONTH_CNT', 'SALES_MEASURE_CD', 'GRADE_COHORT_SCOPE_CD', 'SALES_TIE_RULE_CD', 'MIN_COHORT_SKU_CNT', 'NEW_SKU_GRACE_DAY_CNT', 'GRADE_UP_CONFIRM_MONTH_CNT', 'GRADE_DOWN_CONFIRM_MONTH_CNT', 'SAFETY_STOCK_METHOD_CD', 'SAFETY_STOCK_COVER_DAY_VAL', 'SAFETY_STOCK_MIN_QTY', 'SAFETY_STOCK_MAX_QTY', 'REORDER_POINT_METHOD_CD', 'REORDER_CALC_LEAD_DAY_CNT', 'NO_OUTBOUND_REVIEW_DAY_CNT')})  # IC-464 A: A·B·C 월 배치·자동 계산·장기 재고 추출은 2차
 PHASE_COL.update({('INV_STOCK', c): '1차 생성 (2차 사용)' for c in ('STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})  # IC-464 A
 PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('INBOUND_PLAN_MOVE_REASON_CD', 'BLOCKING_STOCK_COMMITMENT_ID', 'GENERAL_ORDERABLE_QTY_BEFORE_EARLY_ALLOC')})  # IC-426 A~IC-429 A
