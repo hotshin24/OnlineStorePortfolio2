@@ -32,8 +32,7 @@ SEED_PERMISSIONS = {('SHIPMENT', 'WRITE'), ('PRD_PRICE_CHANGE', 'APPROVE'), ('PR
                     ('SYS_NOTIFICATION', 'READ'), ('SYS_NOTIFICATION', 'WRITE'),  # 알림 발송 권한: 구현 IM-232 A·IM-234 A
                     ('SYS_BATCH', 'READ'),  # 배치 감시·매일 검증 알림 받는 사람: 구현 IM-254 A
                     ('STOCK_ADJUST', 'WRITE'),  # 세트 풀기·되묶기: 구현 IM-281 A, 창고 이동 처리: 구현 IM-290 A
-                    ('STOCK', 'READ'),  # 창고 이동 조회: 구현 IM-290 A
-                    ('STOCK_ADJUST', 'APPROVE')}  # 실사 조정·관리자 정정 승인: 구현 IM-304 A
+                    ('STOCK', 'READ')}  # 창고 이동 조회: 구현 IM-290 A
 _ids = {}
 def _seed_perm_ids():
     return _ids.get('perm', set())
