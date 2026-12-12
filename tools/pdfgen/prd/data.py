@@ -359,7 +359,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   ('STYLE_STAGE_CD','스타일 단계 코드','Style Stage Code','VARCHAR(30)','N',"'PLANNING'",'CK (값 목록)','기획 → 생산 → 판매 등록, 또는 최초 승인 전에 출시 전 취소로 끝난다 (상품 결정 18 C, 컬럼 검토 PC-24 A, PC-62 A). 판매 등록은 “판매 등록 작업을 시작함”을 뜻하고 생산 완료 여부와 관계없다. 그래서 생산 중인 예약 판매 상품도 판매 등록 단계다. 생산 완료는 생산 도메인의 생산 차수로 판단한다 (PC-26 A). 판매 화면은 판매 등록 단계만 조회. 단계는 앞으로만 가고 출시 전 취소는 되돌릴 수 없다 (애플리케이션, PC-27 A). 출시 전 취소 때 가격 처리: 미반영 가격 행은 철회(사유 `PLAN_CHANGED`, 취소한 관리자)하고, 작성 중·결재 '
                                                                                               '대기인 가격 변경 요청은 요청 전체를 철회한다. 이미 반영된 행은 실제 종료 일시를 취소 시각으로 채우고, 가격 캐시는 마지막 가격 기록으로 그대로 둔다 (컬럼 검토 PC-78 A).'),
   ('REGISTRATION_STATUS_CD','판매 등록 검수 상태 코드','Registration Inspection Status Code','VARCHAR(30)','N',"'DRAFT'",'CK (값 목록)','상품 결정 19 C. 검수 요청·반려·승인 기록과 반려 사유는 `SYS_STATUS_HIST`에만 남긴다 (컬럼 검토 M-5 C). `SYS_STATUS_HIST`에 사유 컬럼이 필요하다 (SYS 도메인에서 설계). 최초 승인 뒤에는 승인과 수정 검수 요청만 오가며, 수정 검수 중에도 기존 승인 내용으로 계속 판매한다 (PC-25 A).'),
-  ('SALE_STATUS_CD','스타일 판매 상태 코드','Style Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 `SYS_STATUS_HIST`의 사유에 둔다 (PC-29 B).'),
+  ('SALE_STATUS_CD','스타일 판매 상태 코드','Style Sale Status Code','VARCHAR(20)','N',"'READY'",'CK (값 목록)','품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 `SYS_STATUS_HIST`의 사유에 둔다 (PC-29 B). 값은 공통코드 `SALE_SUSPEND_REASON` 6개이고 컬러·SKU도 함께 쓴다 (PC-346 A).'),
   ('PENDING_REVISION_JSON','수정 검수 중인 수정안','Pending Revision Content JSON','JSON','Y','','','최초 승인 뒤 판매 중 상품의 수정안 (상세 문구, 고시 등 바꿀 항목만). 승인되면 스타일 행과 콘텐츠 행(`PRD_STYLE_CONTENT`), 판매 상세 행(`PRD_STYLE_SALE_DETAIL`, PC-294 A)에 반영하고, 같은 트랜잭션에서 바뀐 유형마다 표시 내용 이력의 진행 중 행을 끝내고 새 버전 행(작성·승인 관리자 포함)을 넣은 뒤 NULL (PC-194 A, PC-201 A). 반려되면 NULL. 한 스타일에 수정 검수는 한 번에 하나다. 요청·반려 기록과 사유는 `SYS_STATUS_HIST` (컬럼 검토 PC-25-1 B).'),
   ('FIRST_REGISTRATION_APPROVED_AT','최초 판매 등록 승인 일시','First Registration Approved At',TS,'Y','','','처음 승인될 때 한 번 채우고 바꾸지 않는다. NULL이면 판매 준비만 허용 (PC-25 A, PC-28 A). 승인 전에 최초 가격(`INITIAL`) 요청이 승인·반영되어 가격 캐시가 채워져 있어야 한다 (테이블 CHECK와 애플리케이션 검사). 사전 예약과 판매는 모두 최초 승인 뒤라서, 공개·예약·판매 어느 시점에도 반영된 가격이 있다 (컬럼 검토 PC-75 A).'),
   ('FIRST_SALE_STARTED_AT','최초 판매 개시 일시 (출시일)','First Sale Started At',TS,'Y','','','처음 판매 중이 된 시각. 예약 오픈 일시(`SALE_START_AT`)와 달리 고정. 신상품 기준, 출시 후 N일 판매율, 리오더 판단에 쓴다 (PC-28 A).'),
@@ -975,6 +975,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
     '기간 겹침과 공백은 행 종류별로, 대상 단위(스타일 전체, 컬러, SKU)마다 스타일 행을 잠그고 검사한다. 컬러 판매가 행은 종료 뒤 스타일 전체 판매가로 돌아가므로 공백 검사 대상이 아니다 (PC-65 A) (인덱스로는 막을 수 없음, PC-60 재확인 A). 아직 끝나지 않은 판매가 행은 이 값만 바꿀 수 있다 (할인 연장·조기 종료, 컬러 예외 조기 종료). 원장 원칙의 유일한 예외이고, 처음 고지한 값은 `ORIGINAL_APPLY_END_AT`에, 변경 요청은 `APPLY_END_CHANGE_REQUEST_ID`에 남긴다. '
     '변경은 새 가격 변경 요청으로 하고 한도를 넘으면 결재를 받는다 (PC-71 A). 스타일 전체 판매가 행의 복귀 행은 새 종료 시각으로 요청 저장 때 새로 만들고, 이 행의 종료 일시 변경과 기존 복귀 행 철회(사유 `DISCOUNT_EXTENDED`)는 승인 트랜잭션(결재가 필요 없으면 요청 완료 트랜잭션)에서 스타일 행을 잠근 뒤 함께 한다. 결재 대기·반려·기한 경과 동안 기존 복귀 행은 살아 있어 원래 종료 시각에 복귀한다. '
     '새 복귀 행은 연장 대상 행(`EXTENDED_SALE_PRICE_HIST_ID`)과 대체할 기존 복귀 행(`REPLACED_RESTORE_PRICE_HIST_ID`)을 가리키고, 연장 구간 할인율로 한도·결재를 받는다 (PC-281 A). 요청의 결재 기한에는 이 행의 지금 종료 일시가 들어가고, 승인 때 기존 복귀 행이 이미 반영됐거나 철회됐으면 승인하지 않는다. 예: 니트 특가 12-07 종료 → 12-14 연장 요청이 반려되면 12-07 복귀 행이 그대로 129,000원으로 돌린다 (PC-66 A, PC-277 A로 철회 시점 변경). '
+    '앞당기기는 새 종료에 시작하는 복귀 행을 만들고 기존 복귀 행을 대체로 철회하며, 종료 없이 시작한 할인은 새 복귀 행만 만든다. 둘 다 한도 검사와 결재가 없다. 예: 12-20 종료 니트 특가를 12-15로 앞당기면 이 값이 12-15가 되고 처음 고지한 12-20은 `ORIGINAL_APPLY_END_AT`에 남는다 (PC-345 A). '
     '컬러 판매가 행은 복귀 행이 없어, 요청의 종료 변경 행(`PRD_PRICE_END_CHANGE`)에 대상 행과 변경 전·후 종료 일시를 두고 승인 뒤 반영한다 (PC-120 A).'),
   ('ORIGINAL_APPLY_END_AT','처음 고지한 적용 종료 일시','Originally Announced Apply End At',TS,'Y','','','종료 시각을 처음 바꿀 때 바꾸기 전 값을 복사한다. 여러 번 바꿔도 처음 값만 둔다 (중간 값은 데이터 변경 감사 로그). NULL이면 처음에는 종료 없이 고지했거나 바꾼 적이 없다. “12/7까지 고지 → 12/14로 연장” 같은 표시·광고 증빙 (PC-66 A).'),
   fk('APPLY_END_CHANGE_REQUEST_ID','종료 변경 근거 가격 변경 요청 식별 번호','Apply End Change Request Identifier','PRD_PRICE_CHANGE_REQUEST',null='Y',desc='마지막으로 종료 시각을 바꾼 요청. 변경 일시·요청자·결재는 그 요청에 있다. 그 요청이 만든 새 복귀 행도 같은 요청에 속한다. 결재가 필요한 종료 변경은 승인 뒤에 이 행에 반영한다 (컬럼 검토 PC-71 A, PC-66 A의 변경 일시·변경 관리자 컬럼을 대체). '
@@ -991,8 +992,10 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
   ('EXTENDED_SALE_PRICE_HIST_ID','연장 대상 판매가 이력 식별 번호','Extended Sale Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 종료 일시를 늘리는 대상 판매가 행(스타일 전체 판매가 행). 같은 스타일 행만 가리킨다. 이 특가가 반영 전에 어떤 경로로든 철회되면(자동 철회, MD 철회, 반려, 결재 기한 경과, 다른 변경으로 대체) 이 복귀 행도 같은 사유·관리자로 함께 철회한다(다른 요청이라도, PC-291 A, PC-292 A, PC-293 A). 요청 완료 때 이 행의 기존 종료 ~ 새 종료 구간 최대 할인율을 결재 근거에 넣는다. '
      '승인(결재 불필요면 요청 완료) 트랜잭션은 스타일 행을 잠근 뒤 대상 행이 끝나지 않고 철회되지 않았으며 종료 일시가 대체할 복귀 행의 적용 시작과 같은지 확인한다. '
      '같은 트랜잭션에서 이 행이 스타일 전체 판매가 행(`SALE_PRICE`, 컬러 NULL, 사유 `RESTORE` 아님)인지 확인하고(요청 저장 때도, 매일 검증 배치도 대조, PC-283 A), 결재가 필요한 요청이면 기존 종료 ~ 새 종료 구간 최대 할인율을 그 시점 정가 행으로 다시 계산해 결재 근거 금액과 정수 곱셈으로 비교하고 커지거나 한도 초과가 새로 생기면 요청 전체를 승인하지 않는다(기존 종료 일시와 기존 복귀 행 유지, PC-282 A). '
-     '예: 니트 58,000원 특가 12-07 종료 → 12-14 연장이면 새 복귀 행(12-14)이 이 특가 행을 가리키고 12-07~12-14의 42%로 결재를 받는다 (PC-281 A).'),
+     '예: 니트 58,000원 특가 12-07 종료 → 12-14 연장이면 새 복귀 행(12-14)이 이 특가 행을 가리키고 12-07~12-14의 42%로 결재를 받는다 (PC-281 A). '
+     '스타일 전체 특가의 앞당기기와 처음 종료 정하기로 만든 복귀 행도 이 칸으로 대상 판매가 행을 가리킨다. 할인이 줄어드는 변경이라 할인율 계산과 결재는 없고, 대상 확인과 함께 철회 규칙은 연장과 같다 (PC-345 A).'),
   ('REPLACED_RESTORE_PRICE_HIST_ID','대체할 기존 복귀 이력 식별 번호','Replaced Restore Price History Identifier',ID,'Y','','FK → `PRD_PRICE_HIST` (복합 FK (이 컬럼, `STYLE_ID`) → UK), IX','스타일 전체 특가 연장으로 만든 복귀 행이면 승인 때 철회(사유 `DISCOUNT_EXTENDED`)할 기존 복귀 행. 승인 트랜잭션에서 그 행이 반영·철회되지 않았는지 확인하고, 하나라도 다르면 승인하지 않는다. 그 행이 스타일 전체 복귀 행(`SALE_PRICE`, 컬러 NULL, 사유 `RESTORE`)이고 적용 시작이 연장 대상 행의 지금 종료 일시와 같은지도 같은 잠금 안에서 확인한다(요청 저장 때도, 매일 검증 배치도 대조, PC-283 A). '
+     '앞당기기면 기존 복귀 행을 사유 `SUPERSEDED`(대체한 행 = 새 복귀 행)로 철회하고, 처음 종료 정하기면 기존 복귀 행이 없어 이 칸만 NULL이다 (PC-345 A). '
      '반려·기한 경과면 그 행은 그대로 남아 원래 종료 시각에 복귀한다 (PC-277 A, PC-281 A). 자기 행을 가리키지 않는지는 애플리케이션 검사와 매일 검증 배치 (PC-118 A).'),
  ]),
  ('반영·종료·철회', [
@@ -1015,7 +1018,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
         '`MOD(LIST_PRICE_AMT, 10) = 0`, `MOD(SALE_PRICE_AMT, 10) = 0`, `MOD(EXTRA_PRICE_AMT, 10) = 0` (PC-39 A)',
         '`PRICE_CHANGE_REASON_CD = \'MARKDOWN\'`이면 `MARKDOWN_ROUND_SN >= 1` (PC-37 B)',
         '`PRICE_CHANGE_REASON_CD = \'CORRECTION\'` ⇔ `CORRECTED_PRICE_HIST_ID` NOT NULL, `PRICE_CHANGE_REASON_CD = \'RESTORE\'` ⇔ `PREVIOUS_PRICE_HIST_ID` NOT NULL (PC-51 B)',
-        '`EXTENDED_SALE_PRICE_HIST_ID`와 `REPLACED_RESTORE_PRICE_HIST_ID`는 함께 NULL이거나 함께 NOT NULL이고, NOT NULL이면 `PRICE_CHANGE_REASON_CD = \'RESTORE\'` (스타일 전체 특가 연장 복귀 행, PC-281 A)',
+        '`REPLACED_RESTORE_PRICE_HIST_ID` NOT NULL이면 `EXTENDED_SALE_PRICE_HIST_ID` NOT NULL이고, `EXTENDED_SALE_PRICE_HIST_ID` NOT NULL이면 `PRICE_CHANGE_REASON_CD = \'RESTORE\'` (스타일 전체 특가 종료 변경의 복귀 행, PC-281 A. 처음 종료 정하기는 대체할 복귀 행이 없어 앞 칸만 NULL, PC-345 A)',
         '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`, `DISCOUNT_BASIS_AUTO_WITHDRAWN`(배치 자동 철회), `APPLY_PERIOD_EXPIRED`(적용 기간 경과 자동 철회, PC-290 A)일 때 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖의 사유(`DISCOUNT_BASIS_CHANGED` MD 수동 철회 포함)는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A, PC-279 A, 한 문장으로 PC-284 A)',
         '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
         '`PRICE_WITHDRAWAL_REASON_CD = \'SUPERSEDED\'` ⇔ `SUPERSEDED_BY_PRICE_HIST_ID` NOT NULL (PC-58 A)',
@@ -1169,7 +1172,7 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
   ('LAST_USED_AT','세트 구성 최근 사용 일시','Set Component Last Used At',TS,'Y','','','마지막으로 풀기·되묶기를 반영한 시각. 최초 사용 일시와 함께 NULL이거나 함께 값이 있고 최초 이후다(CHECK) (PC-155 A).'),
   ('BREAKDOWN_COMPONENT_TOTAL_QTY','세트 풀기 누적 구성품 수량','Set Breakdown Cumulative Component Quantity','INT','N','0','CK (>= 0)','세트 풀기로 늘어난 이 낱개 SKU의 누적 수량(푼 세트 수 × 구성 수량). 풀기 트랜잭션이 같은 트랜잭션에서 더한다. '
    '원장을 지운 뒤에도 이 구성으로 몇 벌을 풀었는지 답한다 (PC-155 A). 구성 행마다 수량이 달라도(레깅스 × 2) 정확하다. 예: 세트 3개를 풀면 상의 3.'),
-  ('REPACK_COMPONENT_TOTAL_QTY','세트 되묶기 누적 구성품 수량','Set Repack Cumulative Component Quantity','INT','N','0','CK (>= 0)','되묶기로 줄어든 이 낱개 SKU의 누적 수량. 되묶기 트랜잭션이 같은 트랜잭션에서 더한다 (PC-155 A). 예: 1벌을 다시 묶으면 상의 1.'),
+  ('REPACK_COMPONENT_TOTAL_QTY','세트 되묶기 누적 구성품 수량','Set Repack Cumulative Component Quantity','INT','N','0','CK (>= 0)','되묶기로 줄어든 이 낱개 SKU의 누적 수량. 되묶기 트랜잭션이 같은 트랜잭션에서 더한다 (PC-155 A). 누적 풀기 수량을 넘을 수 없다 (CHECK, PC-344 A). 예: 1벌을 다시 묶으면 상의 1.'),
  ]),
  ('풀기·되묶기 작업 기준', [
   ('BREAKDOWN_LABEL_ACTION_CD','세트 풀기 라벨 처리 코드','Set Breakdown Label Action Code','VARCHAR(30)','N',"'KEEP_LABEL'",'CK (값 목록)','세트를 풀 때 이 낱개의 라벨 처리. 관리자 풀기 화면이 구성품별 체크리스트로 보여 준다. '
@@ -1192,6 +1195,7 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
  ]),
  ],
  check=['`SET_SKU_ID <> COMPONENT_SKU_ID`',
+        '`REPACK_COMPONENT_TOTAL_QTY <= BREAKDOWN_COMPONENT_TOTAL_QTY` (푼 것보다 많이 되묶을 수 없음. 풀기를 정정해 이보다 작아지면 정정을 거부한다, PC-344 A, 재고 IC-505 A)',
         '`VERIFIED_AT`과 `VERIFIED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-154 A)',
         '`FIRST_USED_AT` NOT NULL이면 `VERIFIED_AT` NOT NULL (확인 전 사용 불가, PC-154 A)',
         '`FIRST_USED_AT`과 `LAST_USED_AT`은 함께 NULL이거나 함께 NOT NULL이고, NOT NULL이면 `FIRST_USED_AT <= LAST_USED_AT`. `FIRST_USED_AT` NULL이면 `BREAKDOWN_COMPONENT_TOTAL_QTY = 0`, `REPACK_COMPONENT_TOTAL_QTY = 0` (PC-155 A, 제안, 반영 때 더함)',
@@ -1296,7 +1300,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
   ('ITEM_NOTICE_GROUP_CD','게시 당시 상품정보제공고시 품목군 코드','Item Notice Group Code at Publication','VARCHAR(30)','Y','','CK (값 목록)',
    '관리 분류 `PRD_CATEGORY.ITEM_NOTICE_GROUP_CD`와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 나중에 관리 분류를 바꿔도 당시 품목군이 남는다. 유형 `ITEM_NOTICE`이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).'),
   ('NOTICE_REGULATION_REVISION_DT','적용 상품정보제공고시 개정 시행일','Applied Item Notice Regulation Revision Date','DATE','Y','','',
-   '고시 항목 목록이 따른 「전자상거래 등에서의 상품 등의 정보제공에 관한 고시」 개정 시행일. 개정 시행일 목록은 공통코드 정책값. 유형 `ITEM_NOTICE`이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).'),
+   '고시 항목 목록이 따른 「전자상거래 등에서의 상품 등의 정보제공에 관한 고시」 개정 시행일. 시행일은 공통코드 정책값 `PRODUCT_POLICY.NOTICE_REGULATION_REVISION_DT`에서 복사한다 (공통 CM-40 A). 유형 `ITEM_NOTICE`이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).'),
   ('SOURCE_VERSION_REFS_JSON','표시 내용 구성 원천 버전 목록','Display Content Source Version References JSON','JSON','Y','','',
    '최종 값을 합친 원천과 그 시점. 예: `{"PRD_STYLE_CONTENT.ROW_VERSION_NO": 3, "PRD_BRAND.NOTICE_DEFAULT_VERSION_NO": 2, "EARLIEST_STOCK_MANUFACTURED_YM": "202608"}`. 원천을 합치지 않는 유형은 NULL (PC-202 A). 브랜드 고시 기본값은 시각 대신 개정 번호로 남긴다 (PC-230 A).'),
  ]),
@@ -1407,7 +1411,7 @@ CODES = {
  'TEST_TARGET_CD': vals(('FINISHED_GOODS','완제품','Finished Goods',''),('FABRIC','원단','Fabric','')),
  'STYLE_OPERATION_TYPE_CD': vals(('CORE','상시','Core','시즌을 넘어 계속 판매. 시즌마다 캐리오버 새 스타일 (상품 결정 23 C)'),('SEASONAL','시즌','Seasonal','한 시즌 판매'),('LIMITED','한정','Limited','수량·기간 한정'),('COLLABORATION','협업','Collaboration','다른 브랜드·작가와 협업')),
  'PRICE_CHANGE_APPROVAL_STATUS_CD': vals(('NOT_REQUIRED','결재 불필요','Not Required','한도 안의 변경. 바로 예약 효력'),('PENDING','결재 대기','Pending','스케줄러가 반영하지 않음'),('APPROVED','승인','Approved',''),('REJECTED','반려','Rejected','미반영 행 모두 철회 (PC-63 A)'),('EXPIRED','결재 기한 경과','Expired','결재 대기 중 적용 시작이 지남. 배치가 처리 (PC-63 A)')),
- 'PRICE_WITHDRAWAL_REASON_CD': vals(('INPUT_ERROR','입력 오류','Input Error','적용 전에 오입력 발견'),('PLAN_CHANGED','계획 변경','Plan Changed',''),('DISCOUNT_EXTENDED','할인 연장','Discount Extended','복귀 행만 철회'),('SUPERSEDED','다른 변경으로 대체','Superseded','`SUPERSEDED_BY_PRICE_HIST_ID` 필수 (PC-58 A)'),('APPROVAL_REJECTED','결재 반려','Approval Rejected','가격 변경 요청 반려 때 자동 (PC-63 A)'),('APPROVAL_EXPIRED','결재 기한 경과','Approval Expired','배치 처리, 철회 관리자 NULL (PC-63 A)'),
+ 'PRICE_WITHDRAWAL_REASON_CD': vals(('INPUT_ERROR','입력 오류','Input Error','적용 전에 오입력 발견'),('PLAN_CHANGED','계획 변경','Plan Changed',''),('DISCOUNT_EXTENDED','할인 연장','Discount Extended','복귀 행만 철회'),('SUPERSEDED','다른 변경으로 대체','Superseded','`SUPERSEDED_BY_PRICE_HIST_ID` 필수 (PC-58 A). 스타일 전체 특가를 앞당길 때 기존 복귀 행도 이 사유 (PC-345 A)'),('APPROVAL_REJECTED','결재 반려','Approval Rejected','가격 변경 요청 반려 때 자동 (PC-63 A)'),('APPROVAL_EXPIRED','결재 기한 경과','Approval Expired','배치 처리, 철회 관리자 NULL (PC-63 A)'),
  ('DISCOUNT_BASIS_CHANGED','할인 근거 변경','Discount Basis Changed','결재 대기 중 정가 예약이 바뀌어 승인 때 다시 계산한 할인율이 스타일별 결재 근거보다 커 MD가 철회. 철회 관리자 필수 (PC-267 A, PC-275 A, PC-279 A)'),('DISCOUNT_BASIS_AUTO_WITHDRAWN','할인 근거 변경 자동 철회','Discount Basis Changed Auto Withdrawn','반영 때 스케줄러가 다시 계산해 결재 근거·한도를 넘은 원인 행, 또는 반영 직후 판매가가 정가를 넘는 원인 행을 자동 철회. 가격 이력 행에만, 철회 관리자 NULL (PC-276 A, PC-279 A, PC-288 B)'),
  ('APPLY_PERIOD_EXPIRED','적용 기간 경과 자동 철회','Apply Period Expired Auto Withdrawn','반영 전에 적용 종료 일시가 지난 판매가 행과, 그 특가의 복귀 행(같은 저장 + `EXTENDED_SALE_PRICE_HIST_ID`로 가리키는 연장 복귀 행)을 스케줄러가 자동 철회 (배치 지연 등). 가격 이력 행에만, 철회 관리자 NULL (PC-290 A, PC-291 A)'),('OTHER','기타','Other','상세 사유 필수')),
  'PRICE_ROW_TYPE_CD': vals(('LIST_PRICE','정가 행','List Price Row','`LIST_PRICE_AMT`만, 종료 일시 없음'),('SALE_PRICE','판매가 행','Sale Price Row','`SALE_PRICE_AMT`만. 마크다운·복귀는 이 행'),('SKU_EXTRA_PRICE','SKU 추가 금액 행','SKU Extra Price Row','`SKU_ID`, `EXTRA_PRICE_AMT`만')),
@@ -1486,10 +1490,26 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST
                     ('PRD_PRICE_HIST', 'EXTENDED_SALE_PRICE_HIST_ID'), ('PRD_PRICE_HIST', 'REPLACED_RESTORE_PRICE_HIST_ID'),  # PC-281 A
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),
                     ('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}  # 확정 그룹 가격: 비교 기준가 대비 할인율(PC-320 A)·즉시 할인가 반영(PC-321 A)  # 집계 대상 PC-281 A  # PC-275 A 새 컬럼, PC-277 A 복귀 행 철회 시점
+# 데이터 변경 로그 대상 (시스템 SY-69 A, 2026-12-13): 옛 값이 `SYS_DATA_CHANGE_LOG`에 남는 컬럼의 설명 끝에 표시한다 (대상 목록의 원본은 sys/data.py DCT_LATE10)
+_DCL = {'PRD_BRAND': ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'QUALITY_ASSURANCE_STANDARD_CN', 'AFTER_SERVICE_MANAGER_NM', 'AFTER_SERVICE_PHONE_NO'),
+        'PRD_SEASON': ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'STYLE_NO_ISSUE_UNTIL_DT', 'FIRST_RELEASE_TARGET_DT', 'LAST_RELEASE_TARGET_DT', 'SEASON_OFF_START_DT', 'SEASON_OFF_END_DT', 'POST_SEASON_STOCK_REVIEW_DT',
+                       'RELEASE_PLAN_CN', 'TARGET_NET_SALES_AMT', 'TARGET_SELL_THROUGH_RT', 'TARGET_GROSS_MARGIN_RT'),
+        'PRD_CATEGORY': ('USE_YN', 'RESPONSIBLE_ADMIN_ID'),
+        'PRD_COLOR': ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'COLOR_HEX_VAL', 'EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
+                      'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL'),
+        'PRD_PRICE_HIST': ('APPLY_END_AT',)}
+for _t in T:
+    if _t['t'] in _DCL:
+        _n = 0
+        for _g, _cs in _t['cols']:
+            for _i, _c in enumerate(_cs):
+                if _c[0] in _DCL[_t['t']]:
+                    _cs[_i] = tuple(_c[:7]) + ((_c[7] + ' ' if _c[7] else '') + '데이터 변경 로그 대상 (SY-69 A).',) + tuple(_c[8:]); _n += 1
+        assert _n == len(_DCL[_t['t']]), _t['t']
 # 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
 P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
     | {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}  # PC-331 A·PC-332 A, PC-333 A
-P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A']
+P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A', 'PC-344 A', 'PC-345 A']
 P1_UNCONFIRMED_TABLES = {'PRD_SALES_DAILY_STAT'}  # 1차 확정 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (2026-12-10 PC-334 A)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
 CONFIRMED_TABLES = {'PRD_PRICE_CHANGE_REQUEST', 'PRD_PRICE_HIST'}
@@ -1623,7 +1643,7 @@ CONFIRM = [
  ('비판매 품목', '[닫힘] 2026-12-12 PC-339 A: 사은품·포장재·부자재 품목 마스터는 창고(공급·정산 `SCM`)의 `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`(2차, WC-101~WC-128)이다. 재고는 SKU와 비판매 품목을 따로 세는 현재고 테이블로 나눠(재고 IC-40 B·IC-42 B) 각 품목 마스터를 FK로 가리킨다(재고 IC-525 A) (M-12 C, PC-328 A).', '창고 도메인 (SCM)'),
  ('제조연월 원천', '`EARLIEST_STOCK_MANUFACTURED_YM`은 재고 입고 차수별 제조연월에서 계산한다 (L15 B). 재고·창고 도메인에서 입고 차수에 제조연월을 받아야 한다 (PC-328 A).', '창고 도메인 (SCM)'),
  ('실증자료 보관 기간', '기능성 표시를 내린 뒤 실증자료 행을 얼마나 보관할지 (L18 C).', '`PRD_STYLE_FUNCTIONAL_CLAIM`'),
- ('판매 중지 사유', '판매 중지 사유는 `SYS_STATUS_HIST`의 사유 컬럼에 둔다 (PC-29 B). 값 후보: 품질, 가격 오류, 표시 정보 오류, 법적 문제(리콜 포함), 재고, 기타. 코드 그룹은 SYS 도메인에서 사유 컬럼과 함께 정한다.', '`SYS_STATUS_HIST`'),
+ ('판매 중지 사유', '[닫힘] 2026-12-13 PC-346 A: 상품 공통코드 그룹 `SALE_SUSPEND_REASON` 6개(품질 문제, 표시 정보 오류, 가격 오류, 재고 문제, 법적 문제·리콜, 기타)를 스타일·컬러·SKU가 함께 쓰고 `SYS_STATUS_HIST`의 사유 칸에 넣는다 (PC-29 B).', '`SYS_STATUS_HIST`'),
  ('예약 판매 한도', '예약 가능 수량은 재고 도메인에서 SKU별로 “입고 예정 수량 − 예약 주문 수량”으로 계산한다 (PC-41 C).', 'INV·SCM 도메인'),
  ('예약 판매 출고 지연', '주문별 약속 출고일 스냅샷, 지연 통지 일시, 15조 2항의 3영업일 환급 기한 계산은 주문 도메인에서 정한다 (PC-42 B).', '주문 도메인'),
  ('발매 알림 신청', '발매 전 공개 상품의 알림 신청 테이블(재입고 알림 신청과 같은 방식)은 회원 도메인에서 정한다 (PC-43 A).', '회원 도메인'),
@@ -1659,6 +1679,12 @@ ATTRS = {
 JSON_CODES = {'COMPOSITION_JSON': 'FIBER_CD', 'CARE_SYMBOL_JSON': 'CARE_SYMBOL_CD', 'SIZE_MEASUREMENT_JSON': 'MEASUREMENT_PART_CD', 'SIZE_MEASUREMENT_PART_JSON': 'MEASUREMENT_PART_CD'}  # 소분류 실측 부위 목록 PC-219 A
 # 파일로 적재하는 공통코드 그룹 (값을 문서에 나열하지 않음). 컬럼 → (그룹 코드, 한글, 영문, 예상 값 수, 소유 도메인)
 # 컬럼 없는 정책값 그룹 (그룹 코드, 한글, 영문, 쓰는 곳, ATTR 의미, 값)
-POLICY_GROUPS = [('PRODUCT_POLICY', '상품 정책 기준값', 'Product Policy Threshold', '애플리케이션 판단 로직 (컬럼 없음)', ['기준값', '단위'],
-  [('MAX_DISCOUNT_RATE_DEFAULT', '기본 최대 할인율', 'Default Maximum Discount Rate', '`PRD_STYLE.MAX_DISCOUNT_RT`가 NULL일 때. 넘는 변경은 결재 대상 (PC-35 A, PC-48 재확인 A)', ['[확인 필요: 값]', '%'])])]
+# 칸 5개는 공통 정책 그룹과 같다 (공통 CM-17 A). 값은 백엔드가 쓰는 제안값 [예] (공통 CM-40 A, 2026-12-13)
+POLICY_GROUPS = [('PRODUCT_POLICY', '상품 정책 기준값', 'Product Policy Threshold', '애플리케이션 판단 로직 (컬럼 없음)', ['정책값', '단위 (`POLICY_UNIT`)', '값 형식 (`ATTR_VALUE_TYPE`)', '허용 최소', '허용 최대'],
+  [('MAX_DISCOUNT_RATE_DEFAULT', '기본 최대 할인율', 'Default Maximum Discount Rate', '`PRD_STYLE.MAX_DISCOUNT_RT`가 NULL일 때. 넘는 변경은 결재 대상 (PC-35 A, PC-48 재확인 A). 값은 구현 IM-150 A 설정값 [예] (공통 CM-40 A)', ['40', 'PERCENT', 'INTEGER', '0', '99']),
+   ('NOTICE_REGULATION_REVISION_DT', '적용 상품정보제공고시 개정 시행일', 'Applied Item Notice Regulation Revision Date', '고시 표시 내용 버전을 만들 때 `PRD_DISPLAY_CONTENT_HIST.NOTICE_REGULATION_REVISION_DT`에 복사. 고시가 바뀌면 관리자가 고친다 (PC-202 A). 값은 구현 IM-174 A 설정값 [예] (공통 CM-40 A)', ['2023-12-29', '', 'DATE', '', ''])]),
+  # 컬럼 없는 그룹: 판매 중지 사유 (PC-346 A). 범용 상태 이력 `SYS_STATUS_HIST`의 사유 칸에 들어가 업무 컬럼이 없다
+  ('SALE_SUSPEND_REASON', '판매 중지 사유', 'Sale Suspend Reason', '`SYS_STATUS_HIST`의 사유 칸 (대상 `PRD_STYLE`·`PRD_STYLE_COLOR`·`PRD_SKU`, 컬럼 없음, PC-346 A)', [],
+   [('QUALITY_ISSUE', '품질 문제', 'Quality Issue', '예: 세탁 뒤 줄어듦', []), ('CONTENT_ERROR', '표시 정보 오류', 'Content Error', '예: 혼용률을 잘못 적음', []), ('PRICE_ERROR', '가격 오류', 'Price Error', '예: 129,000원을 12,900원으로 올림', []),
+    ('STOCK_ISSUE', '재고 문제', 'Stock Issue', '예: 실사 중 수량이 크게 어긋남', []), ('LEGAL_ISSUE', '법적 문제·리콜', 'Legal Issue or Recall', '예: 안전 기준 미달로 회수. 다시 팔기 전에 확인할 것이 달라 따로 둔다', []), ('OTHER', '기타', 'Other', '상세 사유 필수 (애플리케이션)', [])])]
 FILE_CODES = {'MANUFACTURING_COUNTRY_JSON': ('COUNTRY', '국가 (ISO 3166-1 alpha-2)', 'Country (ISO 3166-1 alpha-2)', 250, 'CMM')}

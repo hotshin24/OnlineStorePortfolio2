@@ -1,5 +1,5 @@
 # 공통코드(CMM) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차 테이블 3개: 공통코드 그룹, 공통코드 값, 공통코드 그룹 사용 컬럼.
-# 근거: 공통코드 컬럼 검토 CM-1~CM-37 (2026-12-05, CM-34~CM-37은 2026-12-07), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
+# 근거: 공통코드 컬럼 검토 CM-1~CM-40 (2026-12-05, CM-34~CM-37은 2026-12-07, CM-40은 2026-12-13), 규칙 4, 코드 저장 방식 A (2026-11-22), 선행 1·4·8. 테이블 이름은 후보다.
 # 회원 공통코드 생성기(cmm/cmm.py) 앞쪽에 있던 두 테이블 초안(Oracle 시절)을 이 파일로 옮겨 결정대로 고쳤다 (반영 방법 R-A A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
@@ -193,14 +193,14 @@ POLICY_GROUPS = [
          '주문 일시 + 이 값 = 결제 만료 일시' + ('. PG 입금 기한을 넘지 않는다' if c == 'VIRTUAL_ACCOUNT' else '')) for c, k, e in _PM] + [
   _p('PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '30', 'MINUTE', ['ORD_ORDER'], 'OC-241 A', '수단을 정하지 않고 연 통합 결제창 주문. 값은 구현 IM-49 A 설정값 [예] (CM-34 A)', ex=True),
   _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '', 'DAY', ['ORD_ORDER'], '3-5 A', '지나면 자식 행과 함께 물리 삭제'),
-  _p('AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '', 'DAY', ['ORD_ORDER_ITEM_DETAIL'], '7-4 B', '배송 완료 + 이 값. 7일 이상', mn='7'),
+  _p('AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '7', 'DAY', ['ORD_ORDER_ITEM_DETAIL'], '7-4 B', '배송 완료 + 이 값. 7일 이상. 값은 구현 IM-110 A 설정값 [예] (CM-40 A)', ex=True, mn='7'),
   _p('MIN_PAYMENT_AMOUNT', '최소 결제 금액', 'Minimum Payment Amount', '', 'KRW', ['ORD_ORDER'], '3-8 C', '애플리케이션 검사. 작아지면 적립금·예치금 사용액을 줄인다'),
   _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A'),
   _p('RESALE_DETECT_PERIOD', '재판매 탐지 기간', 'Resale Detection Period', '', 'DAY', ['ORD_ORDER_DETAIL'], '8-3 A'),
   _p('FREE_SHIPPING_THRESHOLD', '몰 전체 무료배송 기준 금액', 'Free Shipping Threshold', '50000', 'KRW', ['ORD_ORDER'], '회원 C-158·C-163 넘김', '회원 등급 정책 초안의 값', ex=True),
   _p('BASE_DELIVERY_FEE', '기본 배송비', 'Base Delivery Fee', '3000', 'KRW', ['ORD_ORDER'], '6-6 A, CM-36 A', '주문 생성이 주문 `BASE_DELIVERY_FEE_AMT`에 복사한다. 값은 구현 IM-48 A 설정값 [예] (CM-34 A)', ex=True),
   _p('RETURN_DELIVERY_FEE', '단순 변심 반품 배송비 (편도)', 'Return Delivery Fee (One Way)', '3000', 'KRW', ['ORD_ORDER'], 'OC-94 A, CM-36 A', '주문 생성이 주문 당시 반품 배송비 `RETURN_DELIVERY_FEE_AMT`에 복사하고 클레임은 그 사본을 쓴다. 교환은 편도 × 2. 값은 구현 설정값 [예] (CM-34 A)', ex=True),
-  _p('CONTRACT_DOC_RESEND_MAX', '계약 서면 다시 보내기 최대 횟수', 'Contract Document Resend Max', '', 'COUNT', ['ORD_ORDER_DETAIL'], 'OC-118 A', '넘으면 관리자에게 알림'),
+  _p('CONTRACT_DOC_RESEND_MAX', '계약 서면 다시 보내기 최대 횟수', 'Contract Document Resend Max', '3', 'COUNT', ['ORD_ORDER_DETAIL'], 'OC-118 A', '넘으면 관리자에게 알림. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)', ex=True),
   _p('GIFT_ADDRESS_INPUT_DAYS', '선물 배송지 입력 기한 일수', 'Gift Address Input Days', '', 'DAY', ['ORD_ORDER_SUPPLEMENT'], 'OC-113 A', '결제 완료 일시 + 이 값'),
   _p('GIFT_LINK_MAX_SEND', '선물 링크 최대 발송 횟수', 'Gift Link Max Sends', '', 'COUNT', ['ORD_ORDER_SUPPLEMENT'], 'OC-112 A', '처음 발송 포함'),
   _p('GIFT_LINK_MIN_INTERVAL', '선물 링크 다시 보내기 최소 간격', 'Gift Link Min Resend Interval', '', 'MINUTE', ['ORD_ORDER_SUPPLEMENT'], 'OC-112 A'),
@@ -265,13 +265,13 @@ POLICY_GROUPS = [
   _p('REORDER_LEAD_DAYS_SUPPLY', '리오더 입고 기간 (사은품·운영자재)', 'Reorder Inbound Window (Freebie, Supply)', '7', 'DAY', ['INV_FREEBIE_STOCK', 'INV_SUPPLY_STOCK'], 'IC-49 C, IC-390 A', ex=True),
   _p('LOW_REMAINING_DISPLAY_QTY', '"n개 남음" 표시 임계값', 'Low Remaining Display Quantity', '5', 'PIECE', ['INV_STOCK'], '5-4 A', ex=True),
   _p('RESTOCK_NOTIFY_MIN_QTY', '재입고 알림 기준 수량', 'Restock Notification Min Quantity', '3', 'PIECE', ['INV_STOCK'], '5-5 B', ex=True),
-  _p('STOCKTAKE_APPROVAL_QTY', '실사 조정 승인 기준 수량', 'Stocktake Approval Threshold', '', 'PIECE', ['INV_STOCK_LEDGER'], '7-7 A, IC-111 A', '원장에 넣을 때 적용 승인 기준 수량으로 복사'),
+  _p('STOCKTAKE_APPROVAL_QTY', '실사 조정 승인 기준 수량', 'Stocktake Approval Threshold', '10', 'PIECE', ['INV_STOCK_LEDGER'], '7-7 A, IC-111 A', '원장에 넣을 때 적용 승인 기준 수량으로 복사. 값은 구현 IM-97 A 설정값 [예] (CM-40 A)', ex=True),
   _p('DAILY_CLOSING_TIME', '재고 마감 시각', 'Daily Stock Closing Time', '00:00', 'TIME_OF_DAY', ['INV_RECONCILIATION_RUN', 'INV_STOCK_SNAPSHOT'], '8-1 A', ex=True),
   _p('INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', '', 'DAY', ['INV_STOCK_EXCEPTION'], '8-8 B, CM-29 A'),
   _p('STALE_HOLD_DAYS', '오래된 보류 일수', 'Stale Hold Days', '', 'DAY', ['INV_STOCK_HOLD'], 'IC-56 A, CM-29 A', '해제 예정일이 없는 보류 건'),
   _p('RESTOCK_DEMAND_COUNT', '재입고 수요 신청 수', 'Restock Demand Request Count', '', 'COUNT', ['INV_STOCK_EXCEPTION'], '8-8 B, CM-29 A'),
   _p('INBOUND_WAIT_DUE_DAYS', '차수 배정 대기 기한', 'Inbound Plan Wait Due Days', '14', 'DAY', ['INV_STOCK_COMMITMENT'], 'IC-180 A', ex=True),
-  _p('TRANSFER_ARRIVAL_DUE_HOURS', '창고 이동 도착 확인 기한', 'Warehouse Transfer Arrival Due Hours', '', 'HOUR', ['INV_INBOUND_PLAN'], 'IC-438 B'),
+  _p('TRANSFER_ARRIVAL_DUE_HOURS', '창고 이동 도착 확인 기한', 'Warehouse Transfer Arrival Due Hours', '48', 'HOUR', ['INV_INBOUND_PLAN'], 'IC-438 B', '출발 일시 + 이 값. 값은 구현 IM-289 A 설정값 [예] (CM-40 A)', ex=True),
   _p('INBOUND_MOVE_CONSENT_DUE', '입고 차수 이동 동의 응답 기한', 'Inbound Plan Move Consent Due', '', 'DAY', ['INV_STOCK_COMMITMENT_EVENT'], 'IC-293 A', '입고 차수 이동은 2차', ph='2차'),
   _p('CORPORATE_TAX_FILING_DUE', '법인세 신고기한 (12월 결산)', 'Corporate Tax Filing Due', '03-31', None, ['INV_STOCK_LEDGER'], 'IC-291 A', '월-일. 원장 보관 기산', ex=True, ty='TEXT'),
  ]),

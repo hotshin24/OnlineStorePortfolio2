@@ -45,7 +45,7 @@ table(t='SYS_STATUS_HIST', ko='범용 상태 이력', en='Generic Status History
    '바뀌기 전 값. 대상 행의 첫 이력이면 NULL. 값은 그 상태 컬럼의 공통코드 그룹 값이고 DB CHECK는 걸지 않는다(대상마다 그룹이 달라서, 앱 검사 + 매일 검증) (SY-2 A).'),
   ('AFTER_STATUS_CD','다음 상태 코드','After Status Code','VARCHAR(50)','N','','','바뀐 뒤 값. 이전 상태와 같은 그룹 (SY-2 A).'),
   ('CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR(50)','Y','','',
-   '대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 `SEASON_END_REASON`(상품 PC-241 A), 판매 중지 사유. 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).'),
+   '대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 `SEASON_END_REASON`(상품 PC-241 A), 판매 중지 사유 `SALE_SUSPEND_REASON`(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).'),
   ('CHANGE_REASON_DESC','상태 변경 사유 상세','Status Change Reason Description','VARCHAR(500)','Y','','',
    '관리자가 적은 문장. 회원 상태 변경에는 개인 사정이 들어갈 수 있어 회원 대상 행은 보관 기간이 지나면 행째 지운다 (SY-3 A).'),
   ('CHANGED_AT','업무 발생 일시','Business Event Occurred At',TS,'N','','',
@@ -777,16 +777,45 @@ _SUP9 = [('PRODUCTION_COUNTRY_CD', '생산 국가', 'Production Country'), ('TRA
          ('DEFAULT_PRODUCTION_METHOD_CD', '기본 생산 방식', 'Default Production Method'), ('TAX_INVOICE_DAY_AGREED_YN', '세금계산서 발행일 약정 여부', 'Tax Invoice Day Agreed'),
          ('TAX_INVOICE_AGREED_DAY_NO', '약정 세금계산서 발행일', 'Agreed Tax Invoice Day')]
 DCT_LATE9 = [('SCM_SUPPLIER', c, f'생산 협력사 · {k}', f'Production Supplier · {e}', 'VALUE', '생산·소싱 WC-204 A, SY-67 A') for c, k, e in _SUP9]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9
+# 2026-12-13 SY-69 A: 정의서가 "옛 값은 변경 로그에서 찾는다"고 적은 상품 마스터 4개·창고·가격 이력 종료 일시 (37개, 모두 1차). 번호는 늦은 블록 9
+_MST = [('PRD_BRAND', '상품 브랜드', 'Product Brand', '상품 PC-226 A·PC-229 A·PC-230 A', [
+          ('USE_YN', '브랜드 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '운영 담당 관리자', 'Responsible Administrator'),
+          ('QUALITY_ASSURANCE_STANDARD_CN', '품질보증기준 문구', 'Quality Assurance Standard'), ('AFTER_SERVICE_MANAGER_NM', 'A/S 책임자 이름', 'After-Service Manager Name'),
+          ('AFTER_SERVICE_PHONE_NO', 'A/S 전화번호', 'After-Service Phone Number')]),
+        ('PRD_SEASON', '상품 시즌', 'Product Season', '상품 PC-236 A·PC-242 A', [
+          ('USE_YN', '시즌 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '운영 담당 관리자', 'Responsible Administrator'),
+          ('STYLE_NO_ISSUE_UNTIL_DT', '신규 품번 발급 마감 일자', 'New Style Number Issue Until Date'),
+          ('FIRST_RELEASE_TARGET_DT', '첫 상품 출시 목표 일자', 'First Release Target Date'), ('LAST_RELEASE_TARGET_DT', '마지막 신규 상품 출시 목표 일자', 'Last New Release Target Date'),
+          ('SEASON_OFF_START_DT', '시즌오프 시작 예정 일자', 'Season-Off Start Planned Date'), ('SEASON_OFF_END_DT', '시즌오프 종료 예정 일자', 'Season-Off End Planned Date'),
+          ('POST_SEASON_STOCK_REVIEW_DT', '잔여재고 검토 예정 일자', 'Remaining Stock Review Date'), ('RELEASE_PLAN_CN', '출시 계획 메모', 'Release Plan Content'),
+          ('TARGET_NET_SALES_AMT', '순매출 목표 금액', 'Target Net Sales Amount'), ('TARGET_SELL_THROUGH_RT', '재고 판매율 목표', 'Target Sell-Through Rate'),
+          ('TARGET_GROSS_MARGIN_RT', '매출총이익률 목표', 'Target Gross Margin Rate')]),
+        ('PRD_CATEGORY', '상품 관리 분류', 'Product Category', '상품 PC-213 A·PC-217 A', [
+          ('USE_YN', '관리 분류 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '담당 관리자', 'Responsible Administrator')]),
+        ('PRD_COLOR', '상품 컬러', 'Product Color', '상품 PC-251 A·PC-253 A·PC-254 A', [
+          ('USE_YN', '컬러 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '담당 관리자', 'Responsible Administrator'), ('COLOR_HEX_VAL', '컬러칩 HEX 값', 'Color Chip Hex Value'),
+          ('EXTERNAL_COLOR_STANDARD_CD', '외부 색 기준 체계', 'External Color Standard System'), ('EXTERNAL_COLOR_REFERENCE_NO', '외부 색 기준 번호', 'External Color Reference Number'),
+          ('REFERENCE_LAB_L_VAL', '기준 견본 명도 값', 'Reference Lab L Value'), ('REFERENCE_LAB_A_VAL', '기준 견본 적색·녹색 축 값', 'Reference Lab a Value'),
+          ('REFERENCE_LAB_B_VAL', '기준 견본 황색·청색 축 값', 'Reference Lab b Value'), ('COLOR_MEASUREMENT_CONDITION_CD', '색상 측정 조건', 'Color Measurement Condition'),
+          ('REFERENCE_SWATCH_IMAGE_URL', '기준 견본 이미지 경로', 'Reference Swatch Image URL')]),
+        ('SCM_WAREHOUSE', '창고', 'Warehouse', '창고 WC-2 A·WC-3 A·WC-6 A', [
+          ('USE_YN', '창고 사용 여부', 'Use Flag'), ('RESPONSIBLE_ADMIN_ID', '운영 담당 관리자', 'Responsible Administrator'), ('WAYBILL_SENDER_NM', '송장 표시 이름', 'Waybill Sender Display Name'),
+          ('POSTAL_CODE_VAL', '창고 우편번호', 'Postal Code'), ('ROAD_ADDR', '창고 도로명 주소', 'Road Name Address'), ('DETAIL_ADDR', '창고 상세 주소', 'Detail Address'),
+          ('REPRESENTATIVE_PHONE_NUMBER_VAL', '창고 대표 전화번호', 'Representative Phone Number')]),
+        ('PRD_PRICE_HIST', '상품 가격 이력', 'Product Price History', '상품 PC-66 A', [('APPLY_END_AT', '적용 종료 일시', 'Apply End At')])]
+DCT_LATE10 = [(t, c, f'{tk} · {k}', f'{te} · {e}', 'VALUE', f'{b}, SY-69 A') for t, tk, te, b, cs in _MST for c, k, e in cs]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
        ('GIFT_RECIPIENT', '선물 받는 사람 확인', 'Gift Recipient', '2차'), ('ADMIN_LOGIN', '관리자 로그인', 'Administrator Login', '1차'),
        ('GUEST_ORDER_PASSWORD_RESET', '비회원 조회 비밀번호 재설정', 'Guest Order Password Reset', '2차')]
-POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', '', False, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A', '발급 일시 + 이 값 = 만료 일시', ph) for c, k, e, ph in _VP]
-          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '', False, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A', '발급 때 행에 복사', ph) for c, k, e, ph in _VP]
-          + [('VERIFICATION_RESEND_MIN_INTERVAL', '인증번호 다시 보내기 최소 간격', 'Verification Resend Min Interval', '', False, 'SECOND', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '같은 수신처 해시의 마지막 행 생성 일시부터', '1차'),
-             ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 발송 수', 'Verification Daily Send Limit', '', False, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수', '1차'),
+# 구현 설정값을 [예]로 (2026-12-13 CM-40 A): 목적 → (유효 시간 분, 설명 끝 문장). 시도 한도는 두 목적 모두 5회
+_VEX = {'ADMIN_LOGIN': ('3', '. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'), 'EMAIL_CHANGE': ('10', '. 값은 구현 IM-245 A 설정값 [예] (CM-40 A)')}
+POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, ('', ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A', '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5' if c in _VEX else '', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A', '발급 때 행에 복사' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+          + [('VERIFICATION_RESEND_MIN_INTERVAL', '인증번호 다시 보내기 최소 간격', 'Verification Resend Min Interval', '60', True, 'SECOND', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '같은 수신처 해시의 마지막 행 생성 일시부터. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
+             ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 발송 수', 'Verification Daily Send Limit', '20', True, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_ROW_RETENTION', '인증번호 행 보관 일수', 'Verification Row Retention', '7', True, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A', '사용·무효·만료 뒤', '1차'),
              ('STATUS_HIST_MEMBER_RETENTION', '회원 상태 이력 보관 기간', 'Member Status History Retention', '3', True, 'YEAR', 'INTEGER', 'SYS_STATUS_HIST', 'SY-3 A', '탈퇴 확정부터 [제안]', '1차'),
              ('DATA_CHANGE_LOG_RETENTION', '데이터 변경 로그 보관 기간', 'Data Change Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 26-3, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
@@ -857,7 +886,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('상태 이력 대상별 보관 기간', '회원 대상만 탈퇴 확정 + 3년 [제안](SY-3 A)이고, 상품·재고 대상의 보관 기간은 정하지 않았다([미정]). `STATUS_HIST_TARGET` 값 행 `ATTR1`·`ATTR2`에 둔다.', '`STATUS_HIST_TARGET`'),
- ('데이터 변경 대상 목록', '`DATA_CHANGE_TARGET` 시드는 각 도메인 원본이 컬럼 이름으로 적은 12개와 회원 26-1의 1차 항목 8개(2026-12-06 회원 C-257 B·재확인 A)다. 회원 2차 항목 13개(환불 계좌, 체형, 알림 설정, 임직원 여부)는 회원 2차 컬럼 검토 때, 상품 16 B(상품명, 고시, 판매 조건, 철회 제한)의 나머지 지정 항목은 상품을 다시 열 때 컬럼 단위로 더한다(SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
+ ('데이터 변경 대상 목록', '1차 테이블에서 남은 것은 없다(상품 16 B 항목은 PC-326 A, 상품 마스터·창고·가격 이력 종료 일시는 SY-69 A로 더함). 회원 2차 항목 13개(환불 계좌, 체형, 알림 설정, 임직원 여부)는 회원 2차 컬럼 검토 때 컬럼 단위로 더한다 (회원 C-257 B, SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
  ('관리자 테이블 이름', '`SYS_ADMIN_USER`·`SYS_ADMIN_SESSION`·`SYS_ADMIN_PERMISSION`은 관리자 도메인(AD-1~AD-22)의 후보 이름이다. 이름이 바뀌면 FK 문구를 고친다.', '`SYS_EXTERNAL_VENDOR`, `SYS_IP_ACCESS_EXCEPTION`, 로그 3개'),
  ('보유 사유 값', '분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RESERVED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),

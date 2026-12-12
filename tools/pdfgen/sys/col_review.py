@@ -229,6 +229,13 @@ C += [
   '상태 이력 대상 `SCM_RECEIPT`·`SCM_RECEIPT_INSPECTION`·`SCM_RELOCATION`·`SCM_STOCKTAKE`·`SCM_DISPOSAL_WORK`·`SCM_SET_WORK` 6개(피킹 제외, 창고 WC-140 B, 원래 행과 같이 보관, 처분은 정산 장부 기간, 모두 2차 `CODE_PHASE`). '
   '번호는 늦은 블록 8의 데이터 변경 대상 뒤 104622~104627(새 목록 `LATE_VALS11`, 기존 번호 그대로). 정책명세 상태 이력 대상 항 끝 문장·코드 번호 항 끝 문장, 넘김(창고) 줄. 창고 정책명세 넘김(시스템) 줄 [반영].'),
 ]
+from q1213p1gap import entry as _h1213p  # 2026-12-13 1차 설계에 남은 빈 곳 메우기 질문 원문 (reviewelio24 계정)
+C += [
+ _h1213p('SY-69', '공통코드 `DATA_CHANGE_TARGET` (상품 마스터 4개, 창고, 가격 이력)',
+  '새 목록 `DCT_LATE10` 37행, 모두 1차·값 기록 `VALUE`: 브랜드 5(사용 여부, 담당, 고시 기본값 3), 시즌 12(사용 여부, 담당, 발급 마감, 출시 목표 2, 시즌오프 2, 잔여재고 검토, 출시 계획 메모, 목표 3), 관리 분류 2, 컬러 10(사용 여부, 담당, 기준색 8), 창고 7(사용 여부, 담당, 송장 이름·우편번호·도로명·상세·전화), 가격 이력 1(`APPLY_END_AT`). '
+  '질문의 "36개 안팎"은 정책명세의 시즌 운영 계획 항목(PC-242 A~PC-245 A)과 맞춰 37개가 되었다. 번호는 새 늦은 블록 9 104661~104700(`sys/cmm.py` `L9_FIRST_C`·`L9_LAST_C`)의 104661~104697, 기존 번호 그대로. 정책명세 데이터 변경 대상 지정 조 새 항, 코드 번호 조 새 항, `CONFIRM` "데이터 변경 대상 목록"에서 1차 몫을 닫음. '
+  '상품 정의서의 "변경 기록은 감사 로그" 문장은 이제 실제 대상이 있다. 구현 계정 넘김: 백엔드 `DataChangeLog.TARGETS`에 37개(마스터 관리 API를 만들 때, 가격 이력은 종료 변경 반영 때).'),
+]
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

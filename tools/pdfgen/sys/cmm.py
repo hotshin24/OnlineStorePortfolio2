@@ -6,7 +6,7 @@
 # 컬럼 없는 그룹: 데이터 변경 대상 DATA_CHANGE_TARGET과 기록 방식 DATA_CHANGE_RECORD_MODE(SY-6 A), 시스템 정책 SYSTEM_POLICY(CM-15 A 형식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3, DCT_LATE4, LATE_VALS5, DCT_LATE5, LATE_VALS6, DCT_LATE6, LATE_VALS7, LATE_VALS8, LATE_VALS9, LATE_VALS10, LATE_VALS11, DCT_LATE7, DCT_LATE8, DCT_LATE9
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3, DCT_LATE4, LATE_VALS5, DCT_LATE5, LATE_VALS6, DCT_LATE6, LATE_VALS7, LATE_VALS8, LATE_VALS9, LATE_VALS10, LATE_VALS11, DCT_LATE7, DCT_LATE8, DCT_LATE9, DCT_LATE10
 OUT = sys.argv[1]
 J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[2:11]]
 MBR = J[0]
@@ -47,6 +47,7 @@ def _dct_phase(tn):  # 대상 테이블 차수
             'PRM_DISPLAY_SECTION': '2차', 'PRM_DISPLAY_SECTION_ITEM': '2차', 'PRM_REVIEW': '2차', 'CLM_INQUIRY': '2차', 'SCM_FREEBIE_ITEM': '2차', 'SCM_SUPPLY_ITEM': '2차',
             'SCM_SETTLEMENT_AFFILIATE': '2차', 'SCM_SETTLEMENT_PG_FEE_CONTRACT': '2차',  # SY-62 A (2026-12-12)
             'SCM_SUPPLIER': '2차',  # SY-67 A (2026-12-12)
+            'PRD_BRAND': '1차', 'PRD_SEASON': '1차', 'PRD_CATEGORY': '1차', 'PRD_COLOR': '1차', 'PRD_PRICE_HIST': '1차', 'SCM_WAREHOUSE': '1차',  # SY-69 A (2026-12-13)
             'DLV_WAYBILL_ACCIDENT': '2차', 'DLV_PICKUP_WAYBILL_ACCIDENT': '2차'}[tn]  # SY-65 A (2026-12-12)
     # 차수: 상품 PC-326 A (2026-12-07), SY-58 A·SY-59 A (2026-12-10)
 MODE_G = ('DATA_CHANGE_RECORD_MODE', None, '데이터 변경 기록 방식', 'Data Change Record Mode',
@@ -75,7 +76,7 @@ for x in G:
         CODEID[(x[0], v[0])] = c; c += 1
     c += len(RETIRED_VALS.get(x[0], []))  # 뺀 값의 번호는 다시 쓰지 않는다 (SY-39 B)
 GID['DATA_CHANGE_TARGET'] = g; g += 1
-NDCT0 = len(DATA_CHANGE_TARGET) - len(DCT_LATE) - len(DCT_LATE3) - len(DCT_LATE4) - len(DCT_LATE5) - len(DCT_LATE6) - len(DCT_LATE7) - len(DCT_LATE8) - len(DCT_LATE9)  # 처음 시드 수, 뒤는 늦은 블록
+NDCT0 = len(DATA_CHANGE_TARGET) - len(DCT_LATE) - len(DCT_LATE3) - len(DCT_LATE4) - len(DCT_LATE5) - len(DCT_LATE6) - len(DCT_LATE7) - len(DCT_LATE8) - len(DCT_LATE9) - len(DCT_LATE10)  # 처음 시드 수, 뒤는 늦은 블록
 NDCT2 = NDCT0 + len(DCT_LATE)  # 늦은 블록 3 시작
 NDCT3 = NDCT2 + len(DCT_LATE3)  # 늦은 블록 4 시작 (상품 PC-326 A)
 NDCT4 = NDCT3 + len(DCT_LATE4)  # 늦은 블록 5 시작 (SY-58 A·SY-59 A)
@@ -83,6 +84,7 @@ NDCT5 = NDCT4 + len(DCT_LATE5)  # 늦은 블록 5의 창고 WC-126 A 몫 시작
 NDCT6 = NDCT5 + len(DCT_LATE6)  # 늦은 블록 6 (SY-62 A)
 NDCT7 = NDCT6 + len(DCT_LATE7)  # 늦은 블록 7 (SY-65 A)
 NDCT8 = NDCT7 + len(DCT_LATE8)  # 늦은 블록 8 (SY-67 A)
+NDCT9 = NDCT8 + len(DCT_LATE9)  # 늦은 블록 9 (SY-69 A)
 for r in DCT[:NDCT0]: CODEID[('DATA_CHANGE_TARGET', r[0])] = c; c += 1
 GID['SYSTEM_POLICY'] = g; g += 1
 for r in POLICY:
@@ -160,11 +162,17 @@ _l8 = L8_FIRST_C
 for k in LATE_VALS10:
     assert k not in CODEID, k
     CODEID[k] = _l8; _l8 += 1
-for r in DCT[NDCT8:]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _l8; _l8 += 1
+for r in DCT[NDCT8:NDCT9]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _l8; _l8 += 1
 for k in LATE_VALS11:  # 2026-12-13 SY-68 A: 창고 작업 헤더 상태 이력 대상 6개 (104622~)
     assert k not in CODEID, k
     CODEID[k] = _l8; _l8 += 1
 assert _l8 - 1 <= L8_LAST_C, '시스템 늦은 블록 8 값 자리를 넘음'
+# 늦은 블록 9 (2026-12-13 SY-69 A): 늦은 블록 8이 13자리만 남아 알림 늦은 블록 4(값 104641~104660) 뒤 104661~104700에서 받는다. 상품 마스터·창고·가격 이력 데이터 변경 대상 37개.
+L9_FIRST_C, L9_LAST_C = 104661, 104700
+assert not any(L9_FIRST_C <= x <= L9_LAST_C for x in _other), f'다른 도메인 번호가 시스템 늦은 블록 9({L9_FIRST_C}~{L9_LAST_C})와 겹침'
+_l9 = L9_FIRST_C
+for r in DCT[NDCT9:]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _l9; _l9 += 1
+assert _l9 - 1 <= L9_LAST_C, '시스템 늦은 블록 9 값 자리를 넘음'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= SYS_LAST_C)
@@ -194,7 +202,7 @@ CONFIRM = [
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 시스템 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-54 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-69 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'
@@ -205,7 +213,8 @@ body += '<h2 class="g t">1. 시스템 도메인 코드 그룹 (SYS_CODE_GROUP �
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드·관리자 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 관리자 값 자리는 102520까지) 뒤 블록에서 번호를 받는다 (시작 번호 고정, SY-26 A).<br>'
          f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1620까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {SYS_LAST_C}까지), 늦은 블록 {DCT_LATE_FIRST_C}~{_lc - 1}(데이터 변경 대상 회원 1차 항목(회원 C-257 재확인 A)과 관리자 작업 유형 3개(SY-45 A), 값 자리 {DCT_LATE_LAST_C}까지), 늦은 블록 3 {L3_FIRST_C}~{_l3 - 1}(프로모션 정책 번호 유형과 할인 정책 데이터 변경 대상 6개, SY-54 A, 값 자리 {L3_LAST_C}까지), 늦은 블록 4 {L4_FIRST_C}~{_l4 - 1}(상품 데이터 변경 대상 29개, 상품 PC-326 A, 값 자리 {L4_LAST_C}까지), 늦은 블록 5 {L5_FIRST_C}~{_l5 - 1}(전시·리뷰·고객센터 넘김의 재사용 금지 유형 5개·상태 이력 대상 5개·외부 업체 유형 3개와 데이터 변경 대상 28개, SY-56~SY-60 A, NT-48 A, '
-         f'끝에 통계 ST-33 C 작업 유형 1개와 창고 WC-126 A 재사용 금지 유형 2개·외부 업체 유형 1개·데이터 변경 대상 7개, 값 자리 {L5_LAST_C}까지), 늦은 블록 6 {L6_FIRST_C}~{_l6 - 1}(정산 넘김의 상태 이력 대상 3개·재사용 금지 유형·분리 보관 사유·정보주체 유형과 데이터 변경 대상 8개, SY-62 A·SY-63 A, 값 자리 {L6_LAST_C}까지), 늦은 블록 7 {L7_FIRST_C}~{_l7 - 1}(배송 사고 넘김의 상태 이력 대상 2개와 데이터 변경 대상 10개, SY-64 A·SY-65 A, 값 자리 {L7_LAST_C}까지), 늦은 블록 8 {L8_FIRST_C}~{_l8 - 1}(생산·소싱 넘김의 외부 업체 유형 4개·재사용 금지 유형 2개·상태 이력 대상 5개·정보 주체 유형과 데이터 변경 대상 9개, SY-66 A·SY-67 A, 그 뒤 창고 작업 헤더 상태 이력 대상 6개, SY-68 A, 값 자리 {L8_LAST_C}까지).</div>')
+         f'끝에 통계 ST-33 C 작업 유형 1개와 창고 WC-126 A 재사용 금지 유형 2개·외부 업체 유형 1개·데이터 변경 대상 7개, 값 자리 {L5_LAST_C}까지), 늦은 블록 6 {L6_FIRST_C}~{_l6 - 1}(정산 넘김의 상태 이력 대상 3개·재사용 금지 유형·분리 보관 사유·정보주체 유형과 데이터 변경 대상 8개, SY-62 A·SY-63 A, 값 자리 {L6_LAST_C}까지), 늦은 블록 7 {L7_FIRST_C}~{_l7 - 1}(배송 사고 넘김의 상태 이력 대상 2개와 데이터 변경 대상 10개, SY-64 A·SY-65 A, 값 자리 {L7_LAST_C}까지), 늦은 블록 8 {L8_FIRST_C}~{_l8 - 1}(생산·소싱 넘김의 외부 업체 유형 4개·재사용 금지 유형 2개·상태 이력 대상 5개·정보 주체 유형과 데이터 변경 대상 9개, SY-66 A·SY-67 A, 그 뒤 창고 작업 헤더 상태 이력 대상 6개, SY-68 A, 값 자리 {L8_LAST_C}까지), '
+         f'늦은 블록 9 {L9_FIRST_C}~{_l9 - 1}(상품 마스터 4개·창고·가격 이력 종료 일시 데이터 변경 대상, SY-69 A, 값 자리 {L9_LAST_C}까지).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
@@ -248,7 +257,7 @@ for cd, tn, cn, ko, en, mode, basis, ph, sn in DCT:
 body += '</table>'
 body += '<h2 class="g t">4. 시스템 정책 그룹 (CM-15 A~CM-17 A, SY-26 A)</h2>'
 body += ('<div class="box">· 추가 속성은 다른 정책 그룹과 같다: <code>ATTR1_VAL</code> 정책값, <code>ATTR2_VAL</code> 단위(<code>POLICY_UNIT</code>), <code>ATTR3_VAL</code> 값 형식 (CM-17 A).<br>'
-         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). [예]는 질문에 예시로 나온 값이다. 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
+         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다 (CM-26 A, {NPU}개). [예]는 질문에 예시로 나온 값이나 구현이 지금 쓰는 제안값이다 (CM-40 A). 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
 body += (f'<h3>CODE_GROUP_ID {GID["SYSTEM_POLICY"]} · SYSTEM_POLICY — 시스템 정책 기준값 <span style="font-weight:400;color:#666">· 소유 SYS · 값 {NPV}개 (그중 [미정] {NPU}개)</span></h3>'
          '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:18%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:25%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
          + th('CODE_ID','코드 ID') + th('CODE_CD','정책 키') + th('CODE_NM','한글 이름 (영문 이름)') + th('ATTR1_VAL','값') + th('ATTR2_VAL','단위') + th('ATTR3_VAL','형식')

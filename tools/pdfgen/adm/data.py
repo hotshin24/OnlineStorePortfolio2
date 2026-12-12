@@ -408,19 +408,19 @@ CODE_PHASE = {}
 # 관리자 정책값 (공통코드 정책 그룹 `ADMIN_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
- ('LOGIN_FAIL_LIMIT', '연속 인증 실패 허용 횟수', 'Login Failure Limit', '', 'COUNT', 'AD-6 A, 5조 6항', '이 횟수에 닿으면 잠금. [미정]'),
- ('PASSWORD_EXPIRE_PERIOD', '비밀번호 만료 기간', 'Password Expiration Period', '', 'DAY', 'AD-5 A', '변경 일시 + 이 기간이 지나면 로그인 때 변경. [미정]'),
- ('PASSWORD_HISTORY_COUNT', '재사용 금지 최근 비밀번호 수', 'Password History Count', '', 'COUNT', 'AD-5 A', '최근 해시 목록 개수. [미정]'),
- ('LONG_INACTIVE_LOCK_PERIOD', '장기 미사용 잠금 기간', 'Long Inactive Lock Period', '', 'DAY', 'AD-6 A', '마지막 로그인 뒤 이 기간이 지나면 잠금. [미정]'),
- ('SESSION_IDLE_TIMEOUT', '세션 비활동 한도', 'Session Idle Timeout', '', 'MINUTE', 'AD-15 A, 6조 4항', '마지막 활동 뒤 이 시간이 지나면 자동 차단. [미정]'),
- ('SESSION_ABSOLUTE_TIMEOUT', '세션 절대 만료 시간', 'Session Absolute Timeout', '', 'HOUR', 'AD-15 A', '발급 뒤 이 시간이 지나면 다시 로그인. [미정]'),
+ ('LOGIN_FAIL_LIMIT', '연속 인증 실패 허용 횟수', 'Login Failure Limit', '5', 'COUNT', 'AD-6 A, 5조 6항', '이 횟수에 닿으면 잠금. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('PASSWORD_EXPIRE_PERIOD', '비밀번호 만료 기간', 'Password Expiration Period', '90', 'DAY', 'AD-5 A', '변경 일시 + 이 기간이 지나면 로그인 때 변경. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('PASSWORD_HISTORY_COUNT', '재사용 금지 최근 비밀번호 수', 'Password History Count', '3', 'COUNT', 'AD-5 A', '최근 해시 목록 개수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('LONG_INACTIVE_LOCK_PERIOD', '장기 미사용 잠금 기간', 'Long Inactive Lock Period', '90', 'DAY', 'AD-6 A', '마지막 로그인 뒤 이 기간이 지나면 잠금. 값은 구현 IM-209 A 설정값 [예] (CM-40 A)'),
+ ('SESSION_IDLE_TIMEOUT', '세션 비활동 한도', 'Session Idle Timeout', '30', 'MINUTE', 'AD-15 A, 6조 4항', '마지막 활동 뒤 이 시간이 지나면 자동 차단. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('SESSION_ABSOLUTE_TIMEOUT', '세션 절대 만료 시간', 'Session Absolute Timeout', '12', 'HOUR', 'AD-15 A', '발급 뒤 이 시간이 지나면 다시 로그인. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
  ('ENDED_SESSION_RETENTION_PERIOD', '종료 세션 보관 기간', 'Ended Session Retention Period', '90', 'DAY', 'AD-15 A', '종료 뒤 이 기간이 지나면 세션 행 삭제'),
  ('REVOKED_GRANT_RETENTION_PERIOD', '회수·종료 부여 행 보관 기간', 'Revoked Grant Retention Period', '1', 'YEAR', 'AD-11 A, AD-14 A', '관리자-역할·담당 범위 행 삭제'),
  ('PERMISSION_HISTORY_RETENTION_PERIOD', '권한 변경 이력 보관 기간', 'Permission History Retention Period', '3', 'YEAR', 'AD-20 A, 5조 3항', '법정 최소 3년'),
  ('RETIRED_PII_RETENTION_PERIOD', '퇴사자 연락처 보유 기간', 'Retired Administrator Contact Retention Period', '0', 'DAY', 'AD-7 A, AD-27 A, 개인정보 보호법 21조 1항', '퇴사일 + 이 기간 뒤 일 배치가 연락처 파기 (0 = 퇴사 다음 날)'),
  # 2026-12-06 법률 검토로 더함 (AD-24 A, AD-25 A). CODE_ID는 adm/cmm.py 늦은 블록(102821~)에서 받는다.
- ('PASSWORD_MIN_LENGTH', '비밀번호 최소 길이', 'Password Minimum Length', '', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. [미정]'),
- ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. [미정]'),
+ ('PASSWORD_MIN_LENGTH', '비밀번호 최소 길이', 'Password Minimum Length', '10', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
+ ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '3', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'),
  ('PERMISSION_REVIEW_CYCLE', '접근 권한 정기 점검 주기', 'Permission Review Cycle', '12', 'MONTH', 'AD-25 A, 4조 4항, 5조 1·2항', '권한 보유 현황 점검 간격 (법정 연 1회 이상, 12개월이 최대)'),
 ]
 

@@ -274,6 +274,11 @@ CONFIRM = [
  ('2차 WMS 본 설계', '선반별 재고((로케이션, 품목, 입고 차수)별 수량), 입고·검수·피킹·처분·실사 작업, 포장재 하루 사용량 집계(박스 규격 연결은 WC-116 A), 구역 테이블, 로케이션 물리 속성(피킹 순번, 혼적 허용, 적치 한도, WC-9 C)은 2차 WMS 도메인 설계에서 정한다. 재고 넘김 사항(선입선출 피킹, 제조연월, 작업 취소, 처분 증빙)과 상품 넘김(라벨·포장 사양)도 그때 본다.', '2차'),
 ]
 
+# 데이터 변경 로그 대상 (시스템 SY-69 A, 2026-12-13): 옛 값이 `SYS_DATA_CHANGE_LOG`에 남는 창고 컬럼의 설명 끝에 표시한다 (대상 목록의 원본은 sys/data.py DCT_LATE10)
+_DCL = ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'WAYBILL_SENDER_NM', 'POSTAL_CODE_VAL', 'ROAD_ADDR', 'DETAIL_ADDR', 'REPRESENTATIVE_PHONE_NUMBER_VAL')
+for _g, _cs in next(_t for _t in T if _t['t'] == 'SCM_WAREHOUSE')['cols']:
+    for _i, _c in enumerate(_cs):
+        if _c[0] in _DCL: _cs[_i] = tuple(_c[:7]) + (_c[7] + ' 데이터 변경 로그 대상 (SY-69 A).',) + tuple(_c[8:])
 PHASE = {'SCM_WAREHOUSE': '1차', 'SCM_LOCATION': '1차'}
 PHASE_COL = {}
 

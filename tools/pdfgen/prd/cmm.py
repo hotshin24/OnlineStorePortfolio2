@@ -80,13 +80,16 @@ PRD_LATE6_FIRST_G, PRD_LATE6_FIRST_C = 1441, 102001
 PRD_LATE6_VALS = [('PRICE_WITHDRAWAL_REASON', 'DISCOUNT_BASIS_CHANGED'), ('PRICE_END_CHANGE_FAILURE_REASON', 'DISCOUNT_BASIS_CHANGED'),
                   ('PRICE_WITHDRAWAL_REASON', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'),  # PC-279 A: 102027
                   ('PRICE_WITHDRAWAL_REASON', 'APPLY_PERIOD_EXPIRED')]  # PC-290 A: 102028
+PRD_LATE7 = ['SALE_SUSPEND_REASON']  # PC-346 A
+PRD_LATE7_VALS = [('PRODUCT_POLICY', 'NOTICE_REGULATION_REVISION_DT')]  # 공통 CM-40 A
 for x in G:
+    if x[0] in PRD_LATE7: continue
     if x[0] in PRD_LATE or x[0] in PRD_LATE2 or x[0] in PRD_LATE3 or x[0] in PRD_LATE4 or x[0] in PRD_LATE5 or x[0] in PRD_LATE6: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
         n = next(f[3] for f in FILE_CODES.values() if f[0] == x[0]); FSTART[x[0]] = c; c += n; continue
     for v in x[6]:
-        if (x[0], v[0]) in PRD_LATE_VALS or (x[0], v[0]) in PRD_LATE2_VALS or (x[0], v[0]) in PRD_LATE3_VALS or (x[0], v[0]) in PRD_LATE6_VALS: continue
+        if (x[0], v[0]) in PRD_LATE_VALS or (x[0], v[0]) in PRD_LATE2_VALS or (x[0], v[0]) in PRD_LATE3_VALS or (x[0], v[0]) in PRD_LATE6_VALS or (x[0], v[0]) in PRD_LATE7_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
 LG, LC = g - 1, c - 1
 # 회원 V6(2026-12-02 C-193 B, 그룹 1161~·값 101081~)는 이 블록 뒤에 넣었으므로 계산에서 뺀다 (cmm/cmm.py PRD_LATE_LAST_G·PRD_LATE_LAST_C)
@@ -124,6 +127,12 @@ for gc0 in PRD_LATE6:
     for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
 for gc0, v0 in PRD_LATE6_VALS:
     CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
+# PC-346 A·공통 CM-40 A (2026-12-13): 판매 중지 사유 그룹 1개(1448, 값 102029~102034)와 상품 정책 그룹에 더한 값 1개(102035). 같은 블록에서 위 값 뒤에 받는다
+for gc0 in PRD_LATE7:
+    x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
+    for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
+for gc0, v0 in PRD_LATE7_VALS:
+    CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
 assert lg - 1 < 1461 and lc - 1 < 102041, '상품 PRD_LATE6 블록이 그룹 1441~1460·값 102001~102040을 넘음'
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
@@ -131,7 +140,7 @@ SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
     s = ''.join(f'<code>{x.replace("_", "_<wbr>").replace(".", ".<wbr>")}</code>' if i % 2 else x for i, x in enumerate(p))
-    return re.sub(r'\[(확인 필요[^\]]*|제안[^\]]*|미정|가정)\]', r'<span class="warn">[\1]</span>', s)
+    return re.sub(r'\[(확인 필요[^\]]*|제안[^\]]*|미정|가정|예)\]', r'<span class="warn">[\1]</span>', s)
 def ln(ko, en): return f'{il(ko)} <span class="en" style="display:inline-block">({il(en)})</span>'
 def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
@@ -147,7 +156,7 @@ CONFIRM = [
  ('추가 속성', '관계 유형의 양방향 여부, 측정 부위별 사이즈 체계, 사이즈 체계의 값 그룹을 `ATTR1`에 담는 방식.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 상품 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-323, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-346, 법률 검토 L13~L18 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {LC - C0 + 1 + NLATE - sum(f[3] for f in FILE_CODES.values())}개 (국가 코드 파일 적재 제외) · 회원 도메인 그룹 재사용 {len(REUSED) + len(SIZE_REUSE)}개</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -176,11 +185,11 @@ body += '</table></div>'
 # 3. 값
 body += '<h2 class="g t">3. 코드 값 (SYS_CODE 행)</h2>'
 for gc, ko, en, cols, ck, attrs, vals in G:
-    nA = len(attrs); w = 37 - 8 * nA
+    nA = len(attrs); aw = 8 if nA < 4 else 5; w = 37 - aw * nA
     if gc in FSTART:
         body += f'<div><h3>CODE_GROUP_ID {GID[gc]} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3><p>ISO 3166-1 alpha-2 국가 코드를 파일로 적재한다 (컬럼 검토 PC-15 A). 값은 문서에 나열하지 않는다. <code>CODE_ID</code> {FSTART[gc]}~{FSTART[gc]+249} 차지 <span class="warn">[가정]</span>.</p></div>'; continue
     body += f'<div style="page-break-inside:avoid"><h3>CODE_GROUP_ID {GID[gc]} · {gc} — {il(ko)} <span style="font-weight:400;color:#666">· CHECK {ck}</span></h3>'
-    body += ('<table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:16%"><col style="width:18%">' + f'<col style="width:{w}%">' + ''.join('<col style="width:8%">' for _ in attrs) +
+    body += ('<table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:16%"><col style="width:18%">' + f'<col style="width:{w}%">' + ''.join(f'<col style="width:{aw}%">' for _ in attrs) +
              '<col style="width:5%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><tr>'
              + th('CODE_ID','코드 ID') + th('CODE_GROUP_ID','그룹 ID') + th('CODE_CD','코드 값') + th('CODE_NM','한글 이름 (영문 이름)') + th('CODE_DESC','설명')
              + ''.join(th(f'ATTR{i+1}_VAL', a) for i, a in enumerate(attrs)) + th('SORT_SN','정렬') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')

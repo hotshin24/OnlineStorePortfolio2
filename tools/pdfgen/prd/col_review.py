@@ -3801,6 +3801,23 @@ for _no, _tg, _ref in (
     _e = _h1213(_no, _tg, _ref)
     C += [(_e[0], _e[1] + ' (2026-12-13)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
 
+# 2026-12-13 1차 설계에 남은 빈 곳 메우기의 상품 몫 (PC-344~PC-346). 질문 원문은 handoff/orig_2026-12-13-p1gap.md, 경위·질문 목록은 시스템 SY-69 경위 (handoff/q1213p1gap.py, reviewelio24 계정)
+from q1213p1gap import entry as _h1213p
+for _no, _tg, _ref, _chg in (
+ ('PC-344', '`PRD_SET_COMPONENT` CHECK',
+  'CHECK `REPACK_COMPONENT_TOTAL_QTY <= BREAKDOWN_COMPONENT_TOTAL_QTY`를 더함(1차 확정 뒤 더한 행이라 `P1_UNCONFIRMED_X`로 확정 칸 비움), 누적 되묶기 수량 설명과 정책명세 세트 풀기 조 사용 일시·누적 수량 항 끝 문장. 재고 정책명세 넘김(상품) IC-505 A 몫을 닫음. '
+  '구현 계정 넘김: 1차 DDL `V7__prd.sql`·`ddl/sql_PRD.py`·위반 사례. 정정은 UPDATE 한 번에 두 누적 칸을 함께 고치므로 지금 백엔드 흐름(구현 IM-280 A)과 부딪히지 않음.', '없음'),
+ ('PC-345', '`PRD_PRICE_HIST.APPLY_END_AT`, `EXTENDED_SALE_PRICE_HIST_ID`, `REPLACED_RESTORE_PRICE_HIST_ID`, 정책명세 가격 변경과 예약 조',
+  '테이블·컬럼은 그대로이고 새 복귀 행이 `EXTENDED_SALE_PRICE_HIST_ID`로 대상 특가를 가리킴. 앞당기기는 기존 복귀 행을 `REPLACED_RESTORE_PRICE_HIST_ID`로 가리켜 `SUPERSEDED`로 철회하고, 처음 종료 정하기는 대체할 복귀 행이 없음. 반영 해석: 두 칸이 함께 NULL이거나 함께 값이어야 한다는 PC-281 A의 CHECK가 처음 종료 정하기를 막으므로, '
+  '"기존 복귀 칸이 있으면 대상 칸도 있다"로 한 방향만 강제하게 고침(1차 확정 뒤 바뀐 행이라 확정 칸 비움). 정책명세 새 항(새 종료는 처리 시각과 적용 시작 뒤, 돌아갈 판매가가 없으면 거부, 한도 검사·결재 없음). 구현 계정 넘김: `V7__prd.sql` CHECK와 백엔드 종료 변경(구현 IM-158 A가 400으로 막던 두 가지).',
+  '[변경] PC-281 A의 CHECK (두 칸 함께 → 한 방향)'),
+ ('PC-346', '공통코드 `SALE_SUSPEND_REASON`, `SYS_STATUS_HIST` 사유 칸',
+  '컬럼 없는 상품 공통코드 그룹 1448 `SALE_SUSPEND_REASON` 값 6개(102029~102034, `prd/cmm.py` `PRD_LATE7`, 기존 번호 그대로, `prd/data.py` `POLICY_GROUPS` 끝). 스타일·컬러·SKU가 함께 쓰고 기타는 상세 필수(앱 검사). `CONFIRM` "판매 중지 사유" [닫힘], 정책명세 판매 상태 조 끝 문장, 미결 목록에서 뺌, 시스템 상태 이력 사유 칸 설명에 그룹 이름. '
+  '구현 계정 넘김: 백엔드 판매 중지 사유 상수에 `LEGAL_ISSUE`(구현 IM-266 A는 5개).', '없음'),
+):
+    _e = _h1213p(_no, _tg, _ref)
+    C += [(_e[0], _e[1] + ' (2026-12-13)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], _chg)]
+
 # 구조 조정 결정 (2026-11-24). 질문 당시 사용자 지시: 아래 ORDER_NOTE
 ORDER_NOTE = '"테이블수가 너무 많다. 통합할건 통합해라. 그리고 원단이 2번에 있는건 말이 안 돼. 3번 상품 계층이 1번으로 와야지. 전체적으로 조절이 필요해 보인다."'
 A1 = '"g-1 a, m-1 b, m-2 b, m-3 b, m-4 b, m-5 c, m-6 b"'
@@ -3984,7 +4001,7 @@ R = [
   'B', '한 달 표시, 한 시즌 유효, 봇 차단 수준의 상한이다.', 'B', RA2, ['회원 정책 기준값 `MEMBER_POLICY`에 4개 추가 (2026-11-24 회원 공통코드 문서 반영).'], '없음'),
 ]
 
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-343, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-346, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')

@@ -57,7 +57,7 @@ CORE_DEL = ('삭제하지 않음 (거래 기록). 보존 기간이 지난 행을
 CORE_PART = ('없음 (DC-28 A). 배송 테이블끼리 FK가 있어 행 단위로 지운다. '
              'MySQL 파티션 테이블은 FK를 걸 수도 받을 수도 없다 (MY-7 A)')
 CORE_KEEP = ('행: 이 요청이 만든 출고가 모두 지워진 뒤 지운다. 출고 없이 취소된 요청은 취소 일시 `CANCELED_AT` + 5년이 지나면 일 배치가 지운다. '
-             '요청 행에는 개인정보가 없다 (DC-173 A)')
+             '요청 행에는 개인정보가 없다 (DC-173 A). 비주문 출고(협찬, 임직원 샘플, 보상품, 기타)는 재고 원장과 같은 때까지 둔다 (DC-229 A)')
 
 # =========================================================== 1. 출고 요청
 table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보낼 것)', en='Shipment Request',
@@ -295,7 +295,8 @@ table(t='DLV_SHIPMENT', ko='출고 (실제로 나간 단위, 공급 기록)', en
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, pii=True,
  keep=('개인정보: 주문(재발송이면 원래 주문)의 보유 사유·기산일·파기 예정일을 복사해 주문과 같은 날 NULL로 바꾼다. 주문 파기 예정일이 바뀌면 같은 트랜잭션에서 고친다. '
-       '합포장 출고는 묶인 주문 중 가장 늦은 날을 복사한다. 배송 요청 사항은 주문 규칙(5-8 B)처럼 먼저 지운다 (DC-27 B). 비주문 출고는 배송 완료(반송이면 반송 완료) 일자 + 1년을 파기 예정일로 둔다. 주문 출고와 합포장되면 가장 늦은 날 (DC-40 A, DC-41 A). 행: 파기 예정일이 지난 뒤 개인정보를 지우고 같은 배치에서 행을 지운다 (DC-28 A)'),
+       '합포장 출고는 묶인 주문 중 가장 늦은 날을 복사한다. 배송 요청 사항은 주문 규칙(5-8 B)처럼 먼저 지운다 (DC-27 B). 비주문 출고는 배송 완료(반송이면 반송 완료) 일자 + 1년을 파기 예정일로 둔다. 주문 출고와 합포장되면 가장 늦은 날 (DC-40 A, DC-41 A). 행: 파기 예정일이 지난 뒤 개인정보를 지우고 같은 배치에서 행을 지운다 (DC-28 A). '
+       '비주문 출고만 든 출고는 1년 뒤 개인정보만 지우고, 행은 재고 원장과 같은 때(출고 일자가 속한 사업연도의 법인세 신고기한 + 5년, 정책값 `STOCK_POLICY.CORPORATE_TAX_FILING_DUE`)까지 둔다. 두 일 모두 배치 `DLV_NON_ORDER_PURGE`가 한다 (DC-229 A, 재고 IC-291 A)'),
  cols=[
  ('식별', [
   ('SHIPMENT_ID','출고 고유 식별 번호','Shipment Unique Identifier',ID,'N','','PK',''),
@@ -1400,7 +1401,7 @@ CODES = {
    ('EXCHANGE_RESHIP','교환 재발송','Exchange Reshipment','클레임 상품 대상. 선행 회수 요청을 기다릴 수 있음 (DC-34 A, DC-92 A)'),
    ('ACCIDENT_RESHIP','사고 재발송','Accident Reshipment','원인 사고 ID 필수'),
    ('RETURNED_RESHIP','반송 재발송','Returned Waybill Reshipment','수령 거절·주소 불명으로 반송 완료된 운송장을 다시 보냄. 원인 운송장 ID 필수 (DC-33 A)'),
-   ('MISSING_RESHIP','출고 누락 재발송','Missing Item Reshipment','창고가 박스에 빠뜨린 주문 상품·사은품을 다시 보냄. 원인 운송장 ID 필수. 택배사 사고가 아니다 (DC-37 A)'),
+   ('MISSING_RESHIP','출고 누락 재발송','Missing Item Reshipment','창고가 박스에 빠뜨린 주문 상품·사은품을 다시 보냄. 원인 운송장 ID 필수. 택배사 사고가 아니다 (DC-37 A). 내부 목표 영업일 수 `ATTR1` = 2 (구현 IM-135 A 설정값 [예], 공통 CM-40 A)'),
    ('REPAIR_RESHIP','수선 재발송','Repair Reshipment','수선을 마친 상품을 고객에게 보냄. 클레임 상품 대상. 수선 완료 때 만든다 (DC-39 B, DC-43 B)'),
    ('NON_ORDER','비주문 출고','Non-Order Shipment','협찬·임직원 샘플·보상품. 주문 없이 실물(SKU·비판매 품목)만 지정 (DC-40 A)'),
    ('FREEBIE_FOLLOW_UP','사은품 후속 발송','Free Gift Follow-up Shipment','창고 피킹 때 모자라 결품 처리한 주문 사은품을 나중에 따로 보냄. 대상은 주문 사은품, 원인 운송장 없음, 요청 키 `FREEBIE:{주문 ID}:{순번}`. 2차 (DC-227 A, 창고 WC-167 A)')),
@@ -1598,7 +1599,7 @@ CODES = {
  'API_CALL_RESULT_CD': vals(('SUCCESS','성공','Success',''),('FAILURE','실패 응답','Failure',''),('TIMEOUT','시간 초과','Timeout',''),('NETWORK_ERROR','통신 오류','Network Error','')),
  'SIGNATURE_VERIFICATION_RESULT_CD': vals(('VALID','일치','Valid',''),('INVALID','불일치','Invalid','이벤트를 쓰지 않음'),('NOT_APPLICABLE','해당 없음','Not Applicable','택배사가 서명을 주지 않음 [확인 필요: 택배사 API]')),
  'PII_RETENTION_REASON_CD': vals(('ORDER_TRANSACTION','거래 기록 5년 (주문 값 복사)','Order Transaction Record','전자상거래법 시행령 6조. 주문 값 복사 (DC-27 B)'),('MINOR_ORDER','미성년 주문 (주문 값 복사)','Minor Order','주문 10-2 A 계산식'),
-   ('NON_ORDER_DELIVERY','비주문 출고 (배송 완료 + 1년)','Non-Order Shipment Delivery','판매 거래가 아니라 공급 기록 5년 의무가 없다는 해석. 택배사 책임 1년에 맞춤 (DC-41 A) [확인 필요: 법무]')),
+   ('NON_ORDER_DELIVERY','비주문 출고 (배송 완료 + 1년)','Non-Order Shipment Delivery','판매 거래가 아니라 공급 기록 5년 의무가 없다는 해석. 택배사 책임 1년에 맞춤 (DC-41 A) [확인 필요: 법무]. 이 기간은 개인정보에만 쓰고 행은 재고 원장과 같은 때까지 둔다 (DC-229 A)')),
 }
 CODES['PICKUP_PLACE_CD'] = CODES['DELIVERY_PLACE_CD']  # 회수 장소: 회원 수령 장소 그룹 재사용 (DC-85 A)
 CODES['SHIPMENT_CANCEL_REASON_CD'] = vals(('ORDER_CANCELED','주문 취소','Order Canceled','묶인 주문 상품이 모두 취소됨 (DC-115 A)'),

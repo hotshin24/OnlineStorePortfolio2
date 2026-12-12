@@ -144,6 +144,11 @@ sys.path.insert(0, os.path.join(HERE, '..', 'handoff'))
 from q1212c import entry as _h1212c
 C.append(_h1212c('CM-39', '`DELIVERY_POLICY` 배송 사고 감시 일수 키 3개',
   '`DELIVERY_POLICY`에 `ACCIDENT_NOTICE_ALERT_DAYS` 3, `ACCIDENT_SUPPLEMENT_ALERT_DAYS` 2, `ACCIDENT_LIABILITY_ALERT_DAYS` 30(단위 `DAY`, [예], 2차). 번호는 정책 값 블록 끝 102425~102427(`common/data.py` `POLICY_LATE`), 기존 번호 그대로. 배송 정책값 표의 [미정]을 [예]로. 배송 정책명세 넘김(공통코드) 줄 [반영]. 결제 `INQUIRY_MAX_COUNT` 쓰는 테이블에 예치금 출금 요청을 더함(결제 PYC-215 A).'))
+# 2026-12-13 1차 설계에 남은 빈 곳 메우기 (CM-40). 질문 원문은 handoff/orig_2026-12-13-p1gap.md (reviewelio24 계정)
+from q1213p1gap import entry as _h1213p
+C.append(_h1213p('CM-40', '정책 그룹 값 칸: `ADMIN_POLICY`, `SYSTEM_POLICY`, `NOTIFICATION_POLICY`, `BATCH_POLICY`, `ORDER_POLICY`, `STOCK_POLICY`, `PRODUCT_POLICY`',
+  '26개의 `ATTR1`을 구현 설정값 [예]로 채움(관리자 8, 시스템 6, 알림 4, 배치 3, 주문 2, 재고 2, 상품 1, 설명에 구현 결정 번호). 남은 [미정]: 공통 정책 그룹 39개, 시스템 10개, 관리자·배치·알림 0개. 상품 `PRODUCT_POLICY`는 값 칸을 공통 정책 그룹과 같은 5칸으로 맞추고 새 키 `NOTICE_REGULATION_REVISION_DT`(2023-12-29, 형식 `DATE`, 번호 102035)를 더함. '
+  '기록 주: 질문에서 새 키 2개라고 했으나 출고 누락 재발송 목표 일수는 이미 원인 코드 `MISSING_RESHIP`의 `ATTR1`이 맡기로 정해져 있어(CM-29 A, 배송 DC-54 A) 새 키를 만들지 않고 그 칸에 2 [예]를 적음. 그래서 정책 키는 1개만 늘었다. 관리자·배치·알림 공통코드 문서도 [예]를 표시. 기존 번호 그대로.'))
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

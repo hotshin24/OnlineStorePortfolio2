@@ -231,9 +231,9 @@ CODE_PHASE = {}
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
  ('FAILED_ITEM_MAX_COUNT', '실패 건 목록 최대 개수', 'Failed Item Max Count', '100', 'COUNT', 'BT-6 A', '실행 행 실패 건 JSON에 담는 최대 개수. 넘는 건은 애플리케이션 로그'),
- ('CONSECUTIVE_FAILURE_ALERT_COUNT', '연속 실패 알림 기준 횟수', 'Consecutive Failure Alert Count', '', 'COUNT', 'BT-16 A', '이 횟수만큼 연속 실패하면 알림. [미정]'),
- ('MISSED_RUN_MARGIN', '빠진 실행 감시 여유 시간', 'Missed Run Margin', '', 'MINUTE', 'BT-16 A', '마지막 시작 + 기대 간격 + 이 시간 < 지금이면 빠진 실행. [미정]'),
- ('ALERT_REPEAT_INTERVAL', '같은 사유 재알림 간격', 'Alert Repeat Interval', '', 'MINUTE', 'BT-16 A', '작업 행의 마지막 알림 일시 + 이 시간 안에는 같은 사유로 다시 알리지 않음. [미정]'),
+ ('CONSECUTIVE_FAILURE_ALERT_COUNT', '연속 실패 알림 기준 횟수', 'Consecutive Failure Alert Count', '3', 'COUNT', 'BT-16 A', '이 횟수만큼 연속 실패하면 알림. 값은 구현 IM-253 A 설정값 [예] (CM-40 A)'),
+ ('MISSED_RUN_MARGIN', '빠진 실행 감시 여유 시간', 'Missed Run Margin', '10', 'MINUTE', 'BT-16 A', '마지막 시작 + 기대 간격 + 이 시간 < 지금이면 빠진 실행. 값은 구현 IM-253 A 설정값 [예] (CM-40 A)'),
+ ('ALERT_REPEAT_INTERVAL', '같은 사유 재알림 간격', 'Alert Repeat Interval', '60', 'MINUTE', 'BT-16 A', '작업 행의 마지막 알림 일시 + 이 시간 안에는 같은 사유로 다시 알리지 않음. 값은 구현 IM-253 A 설정값 [예] (CM-40 A)'),
  ('DEFAULT_RUN_RETENTION_PERIOD', '실행 이력 기본 보관 기간', 'Default Run Retention Period', '12', 'MONTH', 'BT-23 A', '작업 행 보관 개월 수가 NULL이면 이 값'),
  ('PII_PURGE_RUN_RETENTION_PERIOD', '개인정보 파기 작업 실행 이력 보관 기간', 'Personal Information Purge Run Retention Period', '36', 'MONTH', 'BT-26 A, 안전성 확보조치 기준 4조 4항', '`PII_PURGE_YN = Y` 작업의 실행 이력 보관 기간. 파기 기록(표준 개인정보 보호지침 10조 3항, 기간 규정 없음)이고 연 1회 이행 점검 증빙 기준 (2026-12-06 법률 검토)'),
  ('PII_PURGE_REVIEW_CYCLE', '파기 결과 확인 주기', 'Personal Information Purge Review Cycle', '1', 'MONTH', 'BT-31 A, 표준 개인정보 보호지침 10조 4항', '개인정보 보호책임자가 파기 작업 실행 이력을 확인하는 간격. 확인 완료는 관리자 작업 로그 작업 유형 `PII_PURGE_REVIEW`'),
@@ -364,9 +364,11 @@ JOBS = [
  ('SCM_WAREHOUSE_RETENTION_PURGE', '창고 보관 정리 (보관 기한 지난 작업·입고·로트 행, 반출 뒤 고객 물품 설명·사진 파기)', 'SCM', _D, '매일 04:20', 1440, 30, 10, 'Y', 0, None, None, '창고 WC-191 A, WC-193 A, WC-266 A, BT-53 A'),
  # 미확인 물품 감시 2차 작업 1개 (BT-54 A, 2026-12-13 창고 법률 검토 넘김)
  ('SCM_UNIDENTIFIED_GOODS_MONITOR', '미확인 물품 감시 (클레임과 잇지 못하고 반출되지 않은 미확인 입고, 입고 7일·그 뒤 30일마다·365일)', 'SCM', _M, '매일 08:30', 1440, 10, 5, 'Y', 0, None, None, '창고 WC-147 A, WC-197 A, WC-199 A, 알림 NT-52 A·NT-53 A, BT-54 A'),
+ # 비주문 출고 정리 1차 작업 1개 (배송 DC-229 A, 2026-12-13): 기존 작업 ID를 지키려고 끝에 둔다(1차 48번째)
+ ('DLV_NON_ORDER_PURGE', '비주문 출고 정리 (배송 완료 1년 뒤 개인정보 NULL, 법인세 신고기한 + 5년 뒤 행 삭제)', 'DLV', _D, '매일 04:25', 1440, 30, 10, 'Y', 0, None, None, '배송 DC-229 A, DC-41 A, 재고 IC-291 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
-PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
 # 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A), 배송 사고 감시 1개(BT-51 A), 생산·소싱 작업 6개(BT-52 A)
 JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'CLM_PII_PURGE', 'CLM_DAILY_CHECK',

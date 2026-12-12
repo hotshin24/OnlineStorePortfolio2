@@ -465,10 +465,10 @@ CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
  ('DEFAULT_SEND_RETENTION_PERIOD', '발송 기본 보관 기간', 'Default Send Retention Period', '12', 'MONTH', 'NT-23 A', '알림 종류 ATTR5가 비면 결과 확정 + 이 기간 뒤 지움'),
- ('SEND_LOCK_TIMEOUT', '발송 잠금 시간', 'Send Lock Timeout', '', 'MINUTE', 'NT-22 A', '발송 중 행을 이 시간 뒤 다시 잡음. [미정]'),
- ('SAME_CHANNEL_RETRY_COUNT', '같은 채널 재시도 횟수', 'Same Channel Retry Count', '', 'COUNT', 'NT-22 A', '일시 오류·업체 오류 재시도 횟수. 넘으면 실패 → 대체 (NT-20 A). [미정]'),
- ('SAME_CHANNEL_RETRY_INTERVAL', '같은 채널 재시도 간격', 'Same Channel Retry Interval', '', 'MINUTE', 'NT-22 A', '재시도 다음 예정 일시 = 지금 + 이 간격. [미정]'),
- ('RESULT_INQUIRY_WAIT', '결과 조회 대기 시간', 'Result Inquiry Wait', '', 'MINUTE', 'NT-18 A', '접수 뒤 이 시간 안에 콜백이 없으면 업체 조회. 질문 예시의 30분은 예시. [미정]'),
+ ('SEND_LOCK_TIMEOUT', '발송 잠금 시간', 'Send Lock Timeout', '2', 'MINUTE', 'NT-22 A', '발송 중 행을 이 시간 뒤 다시 잡음. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
+ ('SAME_CHANNEL_RETRY_COUNT', '같은 채널 재시도 횟수', 'Same Channel Retry Count', '3', 'COUNT', 'NT-22 A', '일시 오류·업체 오류 재시도 횟수. 넘으면 실패 → 대체 (NT-20 A). 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
+ ('SAME_CHANNEL_RETRY_INTERVAL', '같은 채널 재시도 간격', 'Same Channel Retry Interval', '1', 'MINUTE', 'NT-22 A', '재시도 다음 예정 일시 = 지금 + 이 간격. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
+ ('RESULT_INQUIRY_WAIT', '결과 조회 대기 시간', 'Result Inquiry Wait', '5', 'MINUTE', 'NT-18 A', '접수 뒤 이 시간 안에 콜백이 없으면 업체 조회. 질문 예시의 30분은 예시. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)'),
  ('NIGHT_AD_START_TIME', '야간 광고 제한 시작 시각', 'Night Advertising Start Time', '21:00', 'TIME_OF_DAY', '회원 17-3, 정보통신망법 50조 3항', '이 시각부터 다음 날 끝 시각까지 야간 동의 없는 광고를 보내지 않음'),
  ('NIGHT_AD_END_TIME', '야간 광고 제한 끝 시각', 'Night Advertising End Time', '08:00', 'TIME_OF_DAY', '회원 17-3, 정보통신망법 시행령 61조 2항', '미룬 광고의 발송 예정 일시 (NT-21 A)'),
  ('AD_CONSENT_RESULT_ALERT_DAYS', '광고 수신 처리 결과 통지 감시 일수', 'Advertising Consent Result Alert Days', '10', 'DAY', 'NT-36 A, 정보통신망법 시행령 62조의2',
