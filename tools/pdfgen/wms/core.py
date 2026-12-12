@@ -166,7 +166,7 @@ table(t='SCM_RECEIPT_LINE', ko='입고 줄 (품목별 도착 수량)', en='Wareh
  desc='입고 작업 × 품목·입고 예정마다 1행. 예정 수량, 실제로 센 수량, 받은 수량을 따로 둔다 (WC-148 A). 예정보다 많거나 주문하지 않은 품목은 "처리 대기"로 남기고 생산 담당이 정한 뒤 받거나 돌려보낸다. '
       '누가 보냈는지 모르는 물건, 수선품, 반품 거절분처럼 회사 재고가 아닌 고객 물품은 이 줄에 보관 로케이션과 설명을 적고 선반 재고에는 넣지 않는다 (WC-147 A, WC-154 A, WC-185 A). '
       '예: 코트 M 예정 100, 센 수량 103, 받은 수량 100 + 처리 대기 줄 3.',
- basis='재고 7-3 A, 3-8 A, IC-105 A, IC-107 A, IC-444 A, 클레임 CL-26 A, WC-137 A, WC-143 A, WC-147 A, WC-148 A, WC-173 A, WC-182 A, WC-185 A, WC-193 A', keep=K5 + '. 고객 물품의 설명·사진은 반출 뒤 정리 배치가 NULL로 바꾼다 (WC-193 A)',
+ basis='재고 7-3 A, 3-8 A, IC-105 A, IC-107 A, IC-444 A, 클레임 CL-26 A, WC-137 A, WC-143 A, WC-147 A, WC-148 A, WC-173 A, WC-182 A, WC-185 A, WC-193 A, WC-197 A, WC-198 B, WC-266 A', keep=K5 + '. 고객 물품의 설명·사진은 반출 뒤 정리 배치가 NULL로 바꾼다 (WC-193 A). 법적 절차 처리 결과는 지우지 않는다 (WC-266 A)',
  cols=[
  ('식별', [pk('RECEIPT_LINE_ID', '입고 줄', 'Receipt Line'), fk('RECEIPT_ID', '입고 작업 식별 번호', 'Receipt Identifier', 'SCM_RECEIPT', 'N', '', 'UK'), q('RECEIPT_LINE_SN', '입고 줄 순번', 'Receipt Line Sequence Number', '', ck='UK, CK (>= 1)', d=''),
   cd('RECEIPT_LINE_HANDLING_CD', '입고 줄 처리 구분 코드', 'Receipt Line Handling Code', d='RECEIVE', desc='받음, 처리 대기, 미입고 반송, 미확인, 고객 물품 (WC-147 A, WC-148 A, WC-185 A). 받음만 재고와 선반 재고에 들어간다.', ck='CK (값 목록), CK (테이블 수준)')]),
@@ -179,14 +179,16 @@ table(t='SCM_RECEIPT_LINE', ko='입고 줄 (품목별 도착 수량)', en='Wareh
   fk('CLAIM_ITEM_ID', '연결된 클레임 상품 식별 번호', 'Linked Claim Item Identifier', 'CLM_CLAIM_ITEM', 'Y', '회수 운송장으로 온 고객 반품과 수선품의 클레임 상품 (WC-154 A, WC-185 A). 미확인 입고는 비워 두고 클레임 상품의 미확인 입고 번호로만 잇는다(한 입고를 여러 상품 행에 나눔, 클레임 CL-100 A).'),
   fk('KEEPING_LOCATION_ID', '고객 물품 보관 로케이션 식별 번호', 'Customer Goods Keeping Location Identifier', 'SCM_LOCATION', 'Y', '용도가 고객 물품 보관인 로케이션(앱 검사). 수선처로 나가 있으면 NULL이고 위치는 클레임 수선처로 안다 (WC-185 A).'),
   txt('GOODS_DESC', '고객 물품 설명', 'Customer Goods Description', 167, '겉모습과 상자 표시. 보낸 사람 이름·전화번호는 적지 않는다. 반출 뒤 NULL (WC-193 A). 예: 회색 니트 1벌, 메모 없음.'), js('GOODS_PHOTO_JSON', '고객 물품 사진 목록', 'Customer Goods Photo List', '경로, 크기, 해시, 올린 일시·관리자. 반출 뒤 NULL (WC-147 A, WC-193 A).'),
-  ts('RELEASED_AT', '고객 물품 반출 일시', 'Customer Goods Released At', '고객에게 돌려보냈거나 회사 재고로 옮긴 시각 (WC-185 A).'), fk('RELEASED_WAYBILL_ID', '고객 물품 반출 운송장 식별 번호', 'Released Waybill Identifier', 'DLV_WAYBILL', 'Y', '고객에게 보낸 운송장 (WC-185 A).'),
+  ts('RELEASED_AT', '고객 물품 반출 일시', 'Customer Goods Released At', '고객에게 돌려보냈거나 회사 재고로 옮긴 시각 (WC-185 A). 회사 재고로 옮기는 것은 클레임 상품의 미확인 입고 번호로 연결되고 반품 검수가 끝난 경우만이다(앱 검사 + 매일 검증, 클레임 CL-100 A·CL-101 A). 그 밖의 반출은 고객 반송(반출 운송장)과 시스템 밖 법적 절차(결과 칸)뿐이다 (WC-198 B, WC-266 A). 주인을 못 찾은 물품은 법적 절차를 밟지 않으면 반출하지 않고 계속 보관한다 (WC-197 A).'), fk('RELEASED_WAYBILL_ID', '고객 물품 반출 운송장 식별 번호', 'Released Waybill Identifier', 'DLV_WAYBILL', 'Y', '고객에게 보낸 운송장 (WC-185 A).'),
+  txt('LEGAL_DISPOSAL_RESULT_DESC', '법적 절차 처리 결과', 'Legal Disposal Result Description', 167, '주인을 끝내 찾지 못해 시스템 밖 법적 절차(법원 허가 자조매각·공탁, 민법 490조)로 내보냈으면 그 결과. 법원 허가 번호, 매각 금액, 공탁 번호를 적고 사람 이름·연락처는 적지 않는다. 값이 있으면 반출 일시가 있고 반출 운송장은 NULL (CHECK). 정리 배치가 지우지 않고 행 보관 기간까지 남긴다 (WC-266 A).', ck='CK (테이블 수준)'),
   ts('GOODS_INFO_PURGED_AT', '고객 물품 정보 파기 일시', 'Customer Goods Information Purged At', '정리 배치가 설명과 사진을 지운 시각. 개인정보 보유 공통 컬럼 4개는 두지 않고 이 칸으로 대신한다(고객 물품 줄이 하루 몇 건이라, 반영 해석).')]),
  ],
  idx=['UK `UK_SCM_RECEIPT_LINE_RECEIPT_ID_RECEIPT_LINE_SN` (`RECEIPT_ID`, `RECEIPT_LINE_SN`)', 'UK `UK_SCM_RECEIPT_LINE_REVERSED_RECEIPT_LINE_ID` (`REVERSED_RECEIPT_LINE_ID`)', 'UK `UK_SCM_RECEIPT_LINE_UNIDENTIFIED_INBOUND_NO` (`UNIDENTIFIED_INBOUND_NO`)',
       'IX `IX_SCM_RECEIPT_LINE_RECEIPT_LINE_HANDLING_CD` (`RECEIPT_LINE_HANDLING_CD`, `DECIDED_AT`) (처리 대기·미확인 감시)', *[f'IX `IX_SCM_RECEIPT_LINE_{c}` (`{c}`, FK)' for c in ('SKU_ID', 'FREEBIE_ITEM_ID', 'SUPPLY_ITEM_ID', 'INBOUND_PLAN_ID', 'CLAIM_ITEM_ID', 'KEEPING_LOCATION_ID', 'RELEASED_WAYBILL_ID', 'DECIDED_ADMIN_USER_ID')]],
  check=[ITEMS + " <= 1`이고 처리 구분이 `UNIDENTIFIED`, `CUSTOMER_GOODS`가 아니면 = 1 (WC-130 A, WC-147 A)",
   '`REVERSED_RECEIPT_LINE_ID IS NULL`이면 `0 <= RECEIVED_QTY AND RECEIVED_QTY <= COUNTED_QTY`, NOT NULL이면 `COUNTED_QTY <= RECEIVED_QTY AND RECEIVED_QTY <= 0` (WC-143 A, WC-148 A)',
-  "처리 구분이 `RECEIVE`가 아니면 `RECEIVED_QTY = 0` (WC-147 A, WC-148 A)", "`RECEIPT_LINE_HANDLING_CD <> 'UNIDENTIFIED' OR (UNIDENTIFIED_INBOUND_NO IS NOT NULL AND KEEPING_LOCATION_ID IS NOT NULL)` (WC-147 A)", "`REGEXP_LIKE(UNIDENTIFIED_INBOUND_NO, '^UI[0-9]{6}-[0-9]{4}$')` (NULL이면 통과, 클레임 CL-99 A)", '`(DECIDED_ADMIN_USER_ID IS NULL) = (DECIDED_AT IS NULL)` (WC-148 A)'])
+  "처리 구분이 `RECEIVE`가 아니면 `RECEIVED_QTY = 0` (WC-147 A, WC-148 A)", "`RECEIPT_LINE_HANDLING_CD <> 'UNIDENTIFIED' OR (UNIDENTIFIED_INBOUND_NO IS NOT NULL AND KEEPING_LOCATION_ID IS NOT NULL)` (WC-147 A)", "`REGEXP_LIKE(UNIDENTIFIED_INBOUND_NO, '^UI[0-9]{6}-[0-9]{4}$')` (NULL이면 통과, 클레임 CL-99 A)", '`(DECIDED_ADMIN_USER_ID IS NULL) = (DECIDED_AT IS NULL)` (WC-148 A)',
+  "`LEGAL_DISPOSAL_RESULT_DESC IS NULL OR (RECEIPT_LINE_HANDLING_CD IN ('UNIDENTIFIED', 'CUSTOMER_GOODS') AND RELEASED_AT IS NOT NULL AND RELEASED_WAYBILL_ID IS NULL)` (WC-266 A)"])
 
 table(t='SCM_RECEIPT_INSPECTION', ko='입고 검수 작업', en='Receipt Inspection',
  desc='입고 작업의 검수 1번 = 1행. 생산·구매 입고는 표본, 택배 반송·창고 이동은 전수가 기본이다. 표본 불량이 기준을 넘으면 같은 작업을 전수로 바꾼다 (WC-152 A). 완료할 때마다 재고 원장·검수 줄·선반 재고를 한 트랜잭션에서 저장하고 적치 작업을 만들며 기다리던 확보를 바로 할당한다. '
@@ -333,27 +335,31 @@ table(t='SCM_STOCKTAKE_LINE', ko='실사 줄 (선반·로트별 센 수량)', en
 table(t='SCM_DISPOSAL_WORK', ko='처분 작업 (폐기·업체 반품·매각·수선 복귀)', en='Disposal Work',
  desc='처분 1건 = 1행. 배송을 거치지 않고 창고에서 끝낸다 (재고 7-4 A). 종류 코드는 재고 원장 처분 사유와 같은 값이고, 사은품·운영자재도 같은 작업에 담는다 (WC-180 A). 폐기와 일괄 매각은 수량과 상관없이 요청자와 다른 관리자의 승인과 증빙이 있어야 한다 (WC-181 A). '
       '업체 반품은 생산 담당이 만든 반품·차감 건을 가리켜 실물을 내보낸다 (WC-182 A). 재고 원장 `DISPOSAL_WORK_ID`가 이 ID다 (WC-139 A). 예: 불량 니트 30벌 폐기 → 승인 → 폐기 확인서 → 재고 −30.',
- basis='재고 7-4 A, IC-97 A, IC-104 A, 생산·소싱 WC-226 A·WC-228 A·WC-262 A, WC-137 A, WC-139 A~WC-143 A, WC-180 A~WC-182 A, WC-189 A, WC-193 A', keep=K10,
+ basis='재고 7-4 A, IC-97 A, IC-104 A, 생산·소싱 WC-226 A·WC-228 A·WC-262 A, WC-137 A, WC-139 A~WC-143 A, WC-180 A~WC-182 A, WC-189 A, WC-193 A, WC-197 A, WC-200 A', keep=K10,
  cols=[
  ('식별', [pk('DISPOSAL_WORK_ID', '처분 작업', 'Disposal Work'), workno('DISPOSAL_NO', '처분 번호', 'Disposal Number', 'DP'), W, cd('DISPOSAL_TYPE_CD', '처분 종류 코드', 'Disposal Type Code', n=20, desc='폐기, 업체 반품, 일괄 매각, 수선 복귀 (WC-180 A).', ck='CK (값 목록), CK (테이블 수준)'),
   status('DISPOSAL_STATUS_CD', '처분 상태 코드', 'Disposal Status Code', '공통 4개에 승인 대기와 반려를 더한다 (WC-140 B, 반영 해석). 바꾼 기록은 공통 상태 이력.'), txt('DISPOSAL_REASON_CN', '처분 사유', 'Disposal Reason', 334, '예: 2025년 겨울 불량 니트, 수선 불가.', 'N'), orig('Disposal Work', 'DISPOSAL_WORK_ID', '처분 작업')]),
  ('요청·승인', [adm('REQUESTED_ADMIN_USER_ID', '처분 요청 관리자 식별 번호', 'Requested By Administrator Identifier', '', 'N'), adm('APPROVED_ADMIN_USER_ID', '처분 승인 관리자 식별 번호', 'Approved By Administrator Identifier', '창고 책임자. 요청 관리자와 같을 수 없다 (CHECK, WC-181 A, WC-189 A).'), ts('APPROVED_AT', '처분 승인 일시', 'Approved At', '폐기·매각을 진행하거나 완료하려면 필수 (CHECK).', ck='CK (테이블 수준)'), txt('REJECT_REASON_CN', '처분 반려 사유', 'Reject Reason', 167, '반려이면 필수 (CHECK).', ck='CK (테이블 수준)')]),
  ('반출·증빙', [fk('VENDOR_RETURN_ID', '업체 반품·차감 식별 번호', 'Vendor Return Identifier', 'SCM_VENDOR_RETURN', 'Y', '업체 반품이면 필수, 아니면 NULL (CHECK). 생산·소싱 승인이 먼저다 (WC-182 A).', 'CK (테이블 수준)'), fk('DISPOSAL_VENDOR_ID', '처분 업체 식별 번호', 'Disposal Vendor Identifier', 'SYS_EXTERNAL_VENDOR', 'Y', '폐기 처리 업체 또는 매수 업체.'),
-  ('SALE_AMT', '매각 금액', 'Bulk Sale Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '일괄 매각을 완료하려면 매수 업체와 함께 필수 (CHECK, WC-181 A). 부가가치세 포함 금액. 매출·세금 처리는 정산 넘김 [확인 필요: 세무].'),
+  ('SALE_AMT', '매각 금액', 'Bulk Sale Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '일괄 매각을 완료하려면 매수 업체와 함께 필수 (CHECK, WC-181 A). 부가가치세 포함 금액. 과세 공급이고(부가가치세법 9조) 공급가액·부가세·세금계산서는 아래 그룹에 둔다 (WC-200 A). 매출 계정과 월 부가세 반영은 정산 넘김 [확인 필요: 회계].'),
   js('EVIDENCE_JSON', '처분 증빙 목록', 'Disposal Evidence List', '종류(폐기 확인서, 매각 인수증, 반품 인수증), 경로, 크기, 해시, 올린 일시·관리자. 폐기·매각·업체 반품을 완료하려면 필수 (CHECK, WC-181 A).'), ts('CARRIED_OUT_AT', '반출 일시', 'Carried Out At', '물건이 창고를 떠난 시각. 수선 복귀는 NULL.')]),
+ ('세금계산서', [('SALE_SUPPLY_AMT', '매각 공급가액', 'Bulk Sale Supply Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '일괄 매각을 완료하려면 필수, 매각이 아니면 NULL (CHECK). 공급가액 + 부가세 = 매각 금액 (CHECK, WC-200 A). 예: 1000000.'),
+  ('SALE_VAT_AMT', '매각 부가가치세', 'Bulk Sale VAT Amount', 'DECIMAL(15,0)', 'Y', '', 'CK (>= 0), CK (테이블 수준)', '공급가액과 함께 채운다 (WC-200 A). 예: 100000.'),
+  txt('TAX_INVOICE_APPROVAL_NO', '세금계산서 승인번호', 'Tax Invoice Approval Number', 30, '매수 업체에 발급한 전자세금계산서 승인번호. 값이 있으면 UK. 발급 일자와 함께 NULL / NOT NULL, 매각이 아니면 NULL (CHECK). 매수 업체가 사업자라 발급한다(부가가치세법 32조, 소매업 면제 시행령 71조 1항 2호는 받는 쪽이 요구하지 않을 때만, WC-200 A).', ck='UK, CK (테이블 수준)'),
+  ('TAX_INVOICE_ISSUED_DT', '세금계산서 발급 일자', 'Tax Invoice Issued Date', 'DATE', 'Y', '', 'CK (테이블 수준)', '작성 일자는 공급시기인 인도일(반출 일자, 부가가치세법 15조 1항 1호)이다 (WC-200 A). 정산 월 부가세가 이 일자로 묶는다(정산 넘김).')]),
  assign(), worktime('DISPOSAL_STATUS_CD'),
  ],
- idx=['UK `UK_SCM_DISPOSAL_WORK_DISPOSAL_NO` (`DISPOSAL_NO`)', 'IX `IX_SCM_DISPOSAL_WORK_WAREHOUSE_ID_DISPOSAL_STATUS_CD` (`WAREHOUSE_ID`, `DISPOSAL_STATUS_CD`) (작업 목록, FK)', *[f'IX `IX_SCM_DISPOSAL_WORK_{c}` (`{c}`, FK)' for c in ('VENDOR_RETURN_ID', 'DISPOSAL_VENDOR_ID', 'ORIGINAL_DISPOSAL_WORK_ID', 'REQUESTED_ADMIN_USER_ID', 'APPROVED_ADMIN_USER_ID', 'ASSIGNED_ADMIN_USER_ID')]],
+ idx=['UK `UK_SCM_DISPOSAL_WORK_DISPOSAL_NO` (`DISPOSAL_NO`)', 'UK `UK_SCM_DISPOSAL_WORK_TAX_INVOICE_APPROVAL_NO` (`TAX_INVOICE_APPROVAL_NO`) (WC-200 A)', 'IX `IX_SCM_DISPOSAL_WORK_WAREHOUSE_ID_DISPOSAL_STATUS_CD` (`WAREHOUSE_ID`, `DISPOSAL_STATUS_CD`) (작업 목록, FK)', *[f'IX `IX_SCM_DISPOSAL_WORK_{c}` (`{c}`, FK)' for c in ('VENDOR_RETURN_ID', 'DISPOSAL_VENDOR_ID', 'ORIGINAL_DISPOSAL_WORK_ID', 'REQUESTED_ADMIN_USER_ID', 'APPROVED_ADMIN_USER_ID', 'ASSIGNED_ADMIN_USER_ID')]],
  check=wck('DISPOSAL_STATUS_CD') + ["`REGEXP_LIKE(DISPOSAL_NO, '^DP[0-9]{6}-[0-9]{4}$')` (WC-142 A)", '`(APPROVED_ADMIN_USER_ID IS NULL) = (APPROVED_AT IS NULL)`이고 `APPROVED_ADMIN_USER_ID IS NULL OR APPROVED_ADMIN_USER_ID <> REQUESTED_ADMIN_USER_ID` (WC-181 A)',
   "`DISPOSAL_TYPE_CD NOT IN ('DISPOSAL', 'BULK_SALE') OR DISPOSAL_STATUS_CD NOT IN ('IN_PROGRESS', 'COMPLETED') OR APPROVED_AT IS NOT NULL` (WC-181 A)", "`DISPOSAL_STATUS_CD <> 'COMPLETED' OR DISPOSAL_TYPE_CD = 'REPAIR_RETURN' OR EVIDENCE_JSON IS NOT NULL` (WC-181 A)",
-  "`DISPOSAL_STATUS_CD <> 'COMPLETED' OR DISPOSAL_TYPE_CD <> 'BULK_SALE' OR (SALE_AMT IS NOT NULL AND DISPOSAL_VENDOR_ID IS NOT NULL)`이고 매각이 아니면 `SALE_AMT IS NULL` (WC-181 A)", "`(DISPOSAL_TYPE_CD = 'VENDOR_RETURN') = (VENDOR_RETURN_ID IS NOT NULL)` (WC-182 A)", "`DISPOSAL_STATUS_CD <> 'REJECTED' OR REJECT_REASON_CN IS NOT NULL` (WC-181 A)"])
+  "`DISPOSAL_STATUS_CD <> 'COMPLETED' OR DISPOSAL_TYPE_CD <> 'BULK_SALE' OR (SALE_AMT IS NOT NULL AND DISPOSAL_VENDOR_ID IS NOT NULL)`이고 매각이 아니면 `SALE_AMT IS NULL` (WC-181 A)", "`(DISPOSAL_TYPE_CD = 'VENDOR_RETURN') = (VENDOR_RETURN_ID IS NOT NULL)` (WC-182 A)", "`DISPOSAL_TYPE_CD = 'BULK_SALE' OR (SALE_SUPPLY_AMT IS NULL AND SALE_VAT_AMT IS NULL AND TAX_INVOICE_APPROVAL_NO IS NULL AND TAX_INVOICE_ISSUED_DT IS NULL)`이고 `(SALE_SUPPLY_AMT IS NULL) = (SALE_VAT_AMT IS NULL)`이고 `(TAX_INVOICE_APPROVAL_NO IS NULL) = (TAX_INVOICE_ISSUED_DT IS NULL)` (WC-200 A)", "`DISPOSAL_STATUS_CD <> 'COMPLETED' OR DISPOSAL_TYPE_CD <> 'BULK_SALE' OR (SALE_SUPPLY_AMT IS NOT NULL AND SALE_SUPPLY_AMT + SALE_VAT_AMT = SALE_AMT)` (WC-200 A)", "`DISPOSAL_STATUS_CD <> 'REJECTED' OR REJECT_REASON_CN IS NOT NULL` (WC-181 A)"])
 
 table(t='SCM_DISPOSAL_WORK_LINE', ko='처분 작업 줄', en='Disposal Work Line',
  desc='로트 × 선반마다 1행. 재고 원장은 작업 × 품목으로 1행이라 줄이 더 잘게 나뉠 수 있다 (WC-139 A, 재고 IC-104 A). 재고에 넣지 않고 돌려보내는 초과·오배송분은 입고 줄을 가리키고 재고 원장을 쓰지 않는다 (WC-182 A). 예: 불량 코트 M 5벌 = `D-01-01` 3벌 + `D-01-02` 2벌.',
  basis='재고 IC-104 A, WC-139 A, WC-143 A, WC-180 A, WC-182 A', keep=K10,
  cols=[
  ('식별', [pk('DISPOSAL_WORK_LINE_ID', '처분 작업 줄', 'Disposal Work Line'), fk('DISPOSAL_WORK_ID', '처분 작업 식별 번호', 'Disposal Work Identifier', 'SCM_DISPOSAL_WORK', 'N', '', 'UK'), q('DISPOSAL_WORK_LINE_SN', '처분 줄 순번', 'Disposal Work Line Sequence Number', '', ck='UK, CK (>= 1)', d='')]),
- ('대상', [fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '입고 줄과 둘 중 하나 (CHECK).', 'CK (테이블 수준)'), fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_LOCATION', 'Y', '로트와 함께 NULL / NOT NULL (CHECK). 정상·불량은 이 로케이션 용도로 안다.', 'CK (테이블 수준)'), fk('RECEIPT_LINE_ID', '미입고 입고 줄 식별 번호', 'Unreceived Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', '재고에 넣지 않은 초과·오배송분 (WC-182 A).', 'CK (테이블 수준)'),
+ ('대상', [fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '입고 줄과 둘 중 하나 (CHECK).', 'CK (테이블 수준)'), fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_LOCATION', 'Y', '로트와 함께 NULL / NOT NULL (CHECK). 정상·불량은 이 로케이션 용도로 안다.', 'CK (테이블 수준)'), fk('RECEIPT_LINE_ID', '미입고 입고 줄 식별 번호', 'Unreceived Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', '재고에 넣지 않은 초과·오배송분 (WC-182 A). 처리 구분이 미입고 반송인 입고 줄만 가리킨다. 미확인·고객 물품 줄은 회사 것이 아니라 처분하지 않는다(앱 검사 + 매일 검증, WC-197 A).', 'CK (테이블 수준)'),
   fk('TO_LOCATION_ID', '복귀 로케이션 식별 번호', 'Restored Location Identifier', 'SCM_LOCATION', 'Y', '수선 복귀이면 정상으로 돌아간 선반(앱 검사).')]),
  ('수량', [q('DISPOSED_QTY', '처분 수량', 'Disposed Quantity', '1 이상. 정정의 반대 줄이면 −1 이하 (CHECK, WC-143 A).', ck='CK (테이블 수준)', d=''), rev('DISPOSAL_WORK_LINE_ID', '처분 줄', 'Disposal Work Line', 'SCM_DISPOSAL_WORK_LINE')]),
  ],
@@ -444,12 +450,13 @@ POLICY = [
  ('RECEIPT_RETENTION_PERIOD', '입고·검수 기록 보관 기간', 'Receipt Retention Period', '60', 'MONTH', 'WC-193 A', '거래 종료 뒤. 해외 협력사는 생산·소싱 84개월 [예]'),
  ('LOT_RETENTION_PERIOD', '로트 보관 기간', 'Lot Retention Period', '120', 'MONTH', 'WC-193 A', '마지막 출고 뒤 [예]'),
  ('EMPTY_LOCATION_STOCK_RETENTION_PERIOD', '빈 선반 재고 행 보관 기간', 'Empty Location Stock Retention Period', '', 'DAY', 'WC-129 A', '수량 0인 행을 지우기까지 [미정]'),
+ ('UNIDENTIFIED_RECHECK_DAYS', '미확인 물품 재확인 주기', 'Unidentified Goods Recheck Cycle Days', '30', 'DAY', 'WC-199 A', '첫 알림 뒤에도 클레임과 잇지 못한 미확인 입고를 이 주기마다 고객센터에 다시 대조하라고 알린다 [예]'),
+ ('UNIDENTIFIED_LONG_KEEP_DAYS', '미확인 물품 장기 보관 기준', 'Unidentified Goods Long Keep Days', '365', 'DAY', 'WC-199 A', '입고부터 이 일수가 지나면 법무 검토를 알린다. 처분은 하지 않는다(WC-197 A) [예]'),
 ]
 CONFIRM = [
  ('본 설계 테이블 이름', '19개 모두 후보다 (WC-194 A). 재고 원장의 `RECEIPT_ID`, `RECEIPT_INSPECTION_ID`, `DISPOSAL_WORK_ID`와 맞는 이름이다.', '테이블 19개'),
- ('본 설계 정책값', '정책 그룹 `WAREHOUSE_POLICY` 15개 중 값 [미정] 3개(표본 불량 허용 비율, 포장 무게 허용 차이 비율, 빈 선반 행 보관 기간), 나머지는 [예]다.', '`WAREHOUSE_POLICY`'),
- ('주인을 못 찾은 고객 물품', '미확인 입고를 끝내 찾지 못했을 때의 보관 의무와 처분 방법은 법령을 대조하지 않았다 [확인 필요: 법무] (WC-147 A, WC-185 A).', '`SCM_RECEIPT_LINE`'),
- ('일괄 매각의 매출·부가가치세', '매각 금액의 매출 인식과 세금계산서는 정산과 세무 확인 뒤 정한다 [확인 필요: 세무] (WC-181 A).', '`SCM_DISPOSAL_WORK` `SALE_AMT`'),
+ ('본 설계 정책값', '정책 그룹 `WAREHOUSE_POLICY` 17개(WC-199 A로 2개 더함) 중 값 [미정] 3개(표본 불량 허용 비율, 포장 무게 허용 차이 비율, 빈 선반 행 보관 기간), 나머지는 [예]다.', '`WAREHOUSE_POLICY`'),
+ ('일괄 매각의 매출 계정', '과세 공급·세금계산서 칸은 정했다(WC-200 A). 매각 금액을 매출로 볼지 영업외수익으로 볼지와 정산 월 부가세 반영은 정산을 다시 열 때 정한다 [확인 필요: 회계].', '`SCM_DISPOSAL_WORK` `SALE_AMT`'),
  ('다른 도메인 반영', '재고 원장·보류 건·입고 예정의 창고 작업 ID를 FK로 바꿀지, 재고 보류 건과 로트 출고 중지 연결, 배치 7개, 알림 3개, 창고 책임자 역할, 시스템 상태 이력·데이터 변경 대상은 각 도메인을 다시 열 때 그 도메인 번호로 묻는다.', '정책명세 넘김 사항'),
 ]
 

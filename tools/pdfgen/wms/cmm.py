@@ -142,7 +142,7 @@ CONFIRM = [
 ]
 def vphase_cell(col, code): return vph(col, code)
 body = ('<h1>공통코드 (SYS_CODE) — 창고 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 컬럼 검토 WC-1~WC-13, WC-101~WC-194 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE.pdf</code>)</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 컬럼 검토 WC-1~WC-13, WC-101~WC-200, WC-266 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_CMM_CODE.pdf</code>)</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 창고 정책 그룹 1개 · 새 코드 값 {NV}개 + 정책값 {NPV}개 · '
         f'다른 도메인 그룹 재사용 2개(상품 공유 그룹 BOX_SIZE, 배송 PACK_VERIFICATION_METHOD, 원래 번호, WC-116 A, WC-164 A, WC-165 A)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'

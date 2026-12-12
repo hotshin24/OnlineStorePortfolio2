@@ -286,6 +286,10 @@ _sys.path.insert(0, _HERE)
 from core_review import build as _core_build
 C += _core_build()
 
+# ---- 창고 법률 검토 (2026-12-12, choineiu24 계정, WC-195~WC-200, 원문 orig/22_법률검토.md, wms/legal_review.py) ----
+from legal_review import build as _legal_build
+C += _legal_build()
+
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'
@@ -295,8 +299,8 @@ if __name__ == '__main__':
         s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
         return s.replace('\n', '<br>')
     done = sum(1 for c in C if c[7])
-    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-13, WC-101~WC-%d)</h1>' % int(C[-1][0][3:]),
-         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12 · 창고 도메인 창고·로케이션 마스터(1차), 사은품·운영자재 품목 마스터(2차), 본 설계(2차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
+    b = ['<h1>창고 도메인 컬럼 검토 결정 (WC-1~WC-13, WC-101~WC-200, WC-266)</h1>',
+         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05, 2026-12-12~13 · 창고 도메인 창고·로케이션 마스터(1차), 사은품·운영자재 품목 마스터(2차), 본 설계(2차) 기준 · {done}개 결정, {len(C)-done}개 답변 전</div>',
          '<div class="box">1차 범위의 WMS 테이블은 창고 <code>WMS_WAREHOUSE</code>와 로케이션 <code>WMS_LOCATION</code> 두 개다. 재고·배송이 FK를 걸고 있고, 정의는 재고 IC-381 A로 WMS 도메인에 넘겨져 있었다. '
          'WC-1~WC-12는 패턴 검토(축 6개, 세부 W-1~W-10, L-1~L-7, C-1~C-3) 뒤 결정 단계에서 3개 그룹으로 물은 질문이다 (2026-12-05). 패턴 검토와 질문 목록 원문은 WC-1 경위 칸에 있다. '
          'WC-101~WC-128(2026-12-12)은 사은품·운영자재 품목 마스터 2개(2차)를 패턴 검토(축 8개, 세부 28개) 뒤 6개 그룹으로 물은 질문이다. 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 썼다(WC-101 A). 패턴 검토·반영 범위 원문은 WC-101 경위 칸에 있다. WC-129~WC-194(2026-12-12)는 창고 본 설계(선반 재고·로트, 입고·검수·피킹·포장·보충·실사·처분·세트 작업, 테이블 19개, 2차)를 패턴 검토(축 9개, 세부 68개) 뒤 10개 그룹으로 물은 질문이다. 패턴 검토·반영 범위 원문은 WC-129 경위 칸에 있다. 굵은 글씨가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
