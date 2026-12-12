@@ -37,7 +37,7 @@ for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'MBR_MEMBER', 'MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'}
-DOM = {'MBR': '회원 도메인', 'PRD': '상품 도메인', 'CLM': '고객 지원 묶음', 'SCM': '공급·정산 묶음', 'PRM': '마케팅·전시 묶음', 'SYS': '운영 기반 묶음'}
+DOM = {'MBR': '회원 도메인', 'PRD': '상품 도메인', 'INV': '재고 도메인', 'CLM': '고객 지원 묶음', 'SCM': '공급·정산 묶음', 'PRM': '마케팅·전시 묶음', 'SYS': '운영 기반 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
@@ -81,12 +81,14 @@ POS = {
     'CLM_INQUIRY': (2180, 1100, SW, SH),  # 상태 이력·처리 기록 문의 FK (OC-354 A, OC-355 A)
     'SCM_SETTLEMENT_AFFILIATE': (1560, 1160, SW, SH),  # 장바구니·주문 상품 제휴처 FK (OC-360 A)
    
-    'SCM_FREEBIE_ITEM': (1020, 236, SW, SH), 'PRM_DISCOUNT_POLICY': (2180, 600, SW, SH),
+    'SCM_FREEBIE_ITEM': (1020, 236, SW, SH), 'INV_FREEBIE_STOCK': (1380, 236, SW, SH),  # 사은품 현재고 FK (OC-362 A)
+    'PRM_DISCOUNT_POLICY': (2180, 600, SW, SH),
     'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT': (2180, 760, SW, SH), 'PRM_MEMBER_COUPON': (2180, 900, SW, SH),
     'MBR_CONSENT': (2180, 360, SW, SH), 'MBR_GRADE': (2180, 460, SW, SH),  # 회원 주문 상세 FK (OC-261 A, OC-268 A)
 }
 # 꺾는 선: (자식, 부모) → (꺾는 점, 나가고 들어가는 위치). 장바구니의 FK 미정 참조 2개는 그림 아래로 돌려 다른 상자·선을 지나지 않게 한다.
 ROUTE = {
+    ('ORD_ORDER_SUPPLEMENT', 'INV_FREEBIE_STOCK'): ([(1240, 300), (1540, 300)], 'exitX=0.667;exitY=0;entryX=0.5;entryY=1;'),  # 사은품 현재고 FK (OC-362 A): 프로모션 선(x 0.833)과 다른 자리로 나감
     ('ORD_ORDER_SUPPLEMENT', 'PRM_DISCOUNT_POLICY'): ([(1300, 316), (2600, 316), (2600, 629)], 'exitX=0.833;exitY=0;entryX=1;entryY=0.5;'),  # 사은품 근거 프로모션: 사은품 상자와 부가 정보 사이로 나가 비회원 주문 상세 위를 지나 오른쪽에서 들어감 (OC-228 C, OC-261 A로 등급·동의 상자를 피함)
     ('ORD_ORDER', 'PRM_MEMBER_COUPON'): ([(1324, 765), (2140, 765), (2140, 915)], 'exitX=0.9;exitY=1;entryX=0;entryY=0.25;'),  # 배송비 쿠폰 FK (OC-343 A): 처리 기록 상자 아래, 주문 상품 상세 위 통로로 (2026-12-06)
     ('ORD_CART', 'PRM_DISPLAY_CONTENT'): ([(-164, 1469)], 'exitX=0.3;exitY=1;entryX=0;entryY=0.5;'),

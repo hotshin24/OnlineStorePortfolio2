@@ -9103,6 +9103,12 @@ for _no, _tg, _ref in (
 ):
     _e = _h1213(_no, _tg, _ref)
     C.append(_e[:4] + ((),) + _e[4:])
+# 2026-12-13 주문 사은품 예약 상태의 재고 몫 (IC-537, 질문 원문 handoff/orig_2026-12-13-freebie.md, handoff/q1213ord.py, 경위·질문 목록은 주문 OC-362 경위(질문 때 OC-361), bellashoes24 계정)
+from q1213ord import entry as _h1213ord
+_e = _h1213ord('IC-537', '`INV_STOCK_EXCEPTION`·`INV_RECONCILIATION_RUN` 유형 값 `INTERNAL_RECON_FREEBIE`, `INV_FREEBIE_STOCK.RESERVED_QTY` 설명',
+  '재고 예외 유형(= 대사 유형)에 내부 대사 ⑦ 사은품 예약 `INTERNAL_RECON_FREEBIE`(2차, 대상 사은품 현재고, 번호는 `inv/cmm.py` `INV_LATE_VALS` 102278, 기존 번호 그대로), 대사 유형 설명·CHECK 문장 "대사 8개", 대상 종류 설명. 예약 수량 설명의 [확인 필요]를 주문 OC-362 A~OC-364 A로 닫음, `CONFIRM` "사은품 예약 대사"와 정책명세 `OPEN` 문장 닫음. '
+  '정책명세 내부 대사 조 새 항(2차, `P1` (10, 내부 대사) 5 → 6), 넘김(주문) 사은품 문장 [반영].')
+C.append(_e[:4] + ((),) + _e[4:])
 CHANGED = {
  '1-2': ('2026-11-28 컬럼 검토 IC-35~IC-40으로 바뀜: 비판매 품목은 사은품(`FREEBIE_ITEM_ID`, 마스터 후보 `WMS_FREEBIE_ITEM`)과 운영자재(포장재·수선 부자재, `SUPPLY_ITEM_ID`, 마스터 후보 `WMS_SUPPLY_ITEM`)로 나뉘어, 현재고 대상 컬럼은 SKU를 포함한'
          ' 3개 중 정확히 하나이고 함수 기반 UK도 3개다(IC-40 B). 수량을 현재고에서 함께 센다는 내용은 그대로다(IC-34 A). 2026-11-28 컬럼 검토 IC-42 B로 다시 바뀜: 현재고는 판매 상품(SKU)만 세고 UK는 (창고, SKU)다. 사은품과 운영자재는 INV 안의 전용 테이블(사은품·운영자재 현재'

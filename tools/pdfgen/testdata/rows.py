@@ -984,7 +984,8 @@ R['ORD_ORDER_ITEM_STATUS_HIST'] = [
  _sh(6, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-27 10:02:30', 'SHIPMENT_REQUESTED', 'SYSTEM', 'DLV_REQUEST', SHIPMENT_REQUEST_ID=4),
 ]
 R['ORD_ORDER_ITEM_STATUS_HIST'].sort(key=lambda r: (r['ORDER_ITEM_ID'], r['ORDER_ITEM_ROW_VER']))
-R['ORD_ORDER_FREEBIE'] = [dict(ORDER_ID=1, FREEBIE_ITEM_ID=901, FREEBIE_QTY=1, PROMOTION_ID=301)]
+R['ORD_ORDER_FREEBIE'] = [dict(ORDER_ID=1, FREEBIE_ITEM_ID=901, FREEBIE_QTY=1, PROMOTION_ID=301,
+                              FREEBIE_STOCK_ID=1, FREEBIE_RESERVATION_STATUS_CD='SHIPPED', FREEBIE_RESERVATION_CHANGED_AT='2026-11-11 17:20:00')]  # 사은품 현재고 1 출고 (주문 OC-362 A·OC-363 A, 재고 원장 출고 시각)
 # 주문 1:1 테이블 (2026-12-01 OC-130 B, OC-136 A, OC-139 A, OC-228 C): 위 주문 행에 적은 값을 주문 상세·회원 주문 상세·비회원 주문 상세·주문 부가 정보 행으로 옮긴다.
 # 유입 정보(OC-136 A)와 사은품(OC-139 A)은 먼저 주문 행에 합친 뒤 나눈다. 회원·비회원 상세는 GUEST_ORDER_YN으로 한쪽만 만든다 (OC-229 A)
 _so = _ilu.spec_from_file_location('ord_data_rows', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'ord', 'data.py'))

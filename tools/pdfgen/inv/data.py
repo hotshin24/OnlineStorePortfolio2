@@ -1040,7 +1040,7 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
  ('식별', [
   ('STOCK_EXCEPTION_ID','재고 예외 고유 식별 번호','Stock Exception Unique Identifier',ID,'N','','PK',''),
   cd('STOCK_EXCEPTION_TYPE_CD','재고 예외 유형 코드','Stock Exception Type Code',
-     desc='대사 7개(창고 이동 ⑥ IC-361 B), 현장 발견, 감시 신호 6개 (T-8 A, IC-3 A, IC-7 A, IC-52 C). 신호 3번(입고 대기 기한 위험)은 배송 출고 요청의 예외 수동 처리로, 신호 8번(반복 확보 실패)은 애플리케이션 로그로 본다. 유형마다 대상 컬럼이 정해져 있다 (`ATTR1`).'),
+     desc='대사 8개(창고 이동 ⑥ IC-361 B, 사은품 예약 ⑦ IC-537 A), 현장 발견, 감시 신호 6개 (T-8 A, IC-3 A, IC-7 A, IC-52 C). 신호 3번(입고 대기 기한 위험)은 배송 출고 요청의 예외 수동 처리로, 신호 8번(반복 확보 실패)은 애플리케이션 로그로 본다. 유형마다 대상 컬럼이 정해져 있다 (`ATTR1`).'),
  ]),
  ('대상', [
   fk('STOCK_ID','대상 판매 상품 현재고 식별 번호','Target Stock on Hand Identifier','INV_STOCK','Y','',
@@ -1122,9 +1122,9 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
  ('식별', [
   ('RECONCILIATION_RUN_ID','재고 대사 실행 고유 식별 번호','Stock Reconciliation Run Unique Identifier',ID,'N','','PK',''),
   cd('RECONCILIATION_TYPE_CD','대사 유형 코드','Reconciliation Type Code',
-     desc='재고 예외 유형 중 대사 7개(INV·WMS 대사, 내부 대사 ①~⑥)만 쓴다 (CK, ⑥ IC-361 B). 값은 `STOCK_EXCEPTION_TYPE_CD`와 같다 (IC-64 A).'),
+     desc='재고 예외 유형 중 대사 8개(INV·WMS 대사, 내부 대사 ①~⑦)만 쓴다 (CK, ⑥ IC-361 B, ⑦ IC-537 A). 값은 `STOCK_EXCEPTION_TYPE_CD`와 같다 (IC-64 A).'),
   cd('RECONCILIATION_TARGET_CD','대사 대상 종류 코드','Reconciliation Target Kind Code',
-     desc='판매 상품 현재고, 사은품 현재고, 운영자재 현재고, 입고 예정. 유형-대상 조합은 CK로 고정한다: INV·WMS 대사는 현재고 3종, 내부 대사 ①②④⑤는 판매 상품 현재고, ③⑥은 입고 예정 (IC-64 A, IC-361 B). '
+     desc='판매 상품 현재고, 사은품 현재고, 운영자재 현재고, 입고 예정. 유형-대상 조합은 CK로 고정한다: INV·WMS 대사는 현재고 3종, 내부 대사 ①②④⑤는 판매 상품 현재고, ③⑥은 입고 예정, ⑦은 사은품 현재고 (IC-64 A, IC-361 B, IC-537 A). '
           '⑤의 보류 건별 비교도 판매 상품 현재고 실행 1행이 맡는다 (IC-349 A).', n=20),
   ('RECONCILIATION_DT','대사 기준일','Reconciliation Base Date','DATE','N','','',
    '비교한 재고의 날짜(업무 일자, IC-13 A와 같은 뜻). 마감 수정 뒤 지난 날짜를 다시 대사하면 실행 일시와 다르다. UK에 넣지 않는다 (같은 날 다시 돌린 실행은 행이 따로).'),
@@ -1198,7 +1198,7 @@ table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결�
       'UK `RECONCILIATION_RUN_KEY_VAL` (같은 실행 요청의 재전달, IC-336 A)',
       'UK 함수 인덱스: 실행 중일 때만 (`RECONCILIATION_TYPE_CD`, `RECONCILIATION_TARGET_CD`, `RECONCILIATION_SCOPE_CD`) (같은 대사의 동시 실행 막기, 전체 대사와 일부 대사는 함께 돌 수 있음, IC-336 A, IC-339 A)',
       'IX `RETRY_OF_RECONCILIATION_RUN_ID`, `BATCH_RUN_ID` (값 참조, IC-337 A, IC-348 A, IC-514 A)'],
- check=['`RECONCILIATION_TYPE_CD`는 대사 7개 값만, 유형-대상 조합 고정 (⑥ = 입고 예정, IC-361 B)',
+ check=['`RECONCILIATION_TYPE_CD`는 대사 8개 값만, 유형-대상 조합 고정 (⑥ = 입고 예정, IC-361 B, ⑦ = 사은품 현재고, IC-537 A)',
         '실행 중이면 `ENDED_AT`, 건수 5개(예정, 비교, 미비교, 차이, 새 예외), `COUNTERPART_ONLY_CNT`, `MAX_ABS_DIFFERENCE_QTY`, `TOTAL_ABS_DIFFERENCE_QTY`, `OPEN_WAREHOUSE_WORK_CNT`, `FAILURE_REASON_CD`, `FAILURE_CN` 모두 NULL (IC-346 A)',
         '완료이면 `ENDED_AT`, `COMPARISON_CUTOFF_AT`, 건수 5개, `MAX_ABS_DIFFERENCE_QTY`, `TOTAL_ABS_DIFFERENCE_QTY` NOT NULL, `EXPECTED_COMPARISON_CNT` = `COMPARED_CNT` + `SKIPPED_COMPARISON_CNT`, '
         '`NEW_EXCEPTION_CNT` <= `DIFFERENCE_CNT` <= `COMPARED_CNT`, `MAX_ABS_DIFFERENCE_QTY` <= `TOTAL_ABS_DIFFERENCE_QTY`, `FAILURE_REASON_CD`·`FAILURE_CN` NULL (IC-65 B, IC-332 A, IC-333 A, IC-346 A, IC-347 A)',
@@ -1272,7 +1272,7 @@ table(t='INV_FREEBIE_STOCK', ko='사은품 현재고 (창고별 사은품 수량
  ('예약 수량', [
   qty('RESERVED_QTY','예약 수량','Reserved Quantity',
       '주문이 잡았지만 아직 출고하지 않은 수 (IC-45 C). 주문 때 +, 출고 때 정상과 함께 −, 취소·결제 만료 때 −. 확보 기록은 주문 부가 정보의 사은품 컬럼이다 (주문 OC-139 A). '
-      '같은 주문의 만료 통지가 두 번 와도 한 번만 줄이려면 주문 쪽에 사은품 현재고와 예약 상태가 있어야 한다 [확인 필요: 주문 넘김 사항 (IC-395 A)].'),
+      '같은 주문의 만료·취소 통지가 두 번 와도 한 번만 줄이도록 주문 부가 정보에 사은품 현재고 ID와 예약 상태(예약 중·출고·해제)를 두고, 예약 중에서 처음 바뀐 1행일 때만 이 칸을 줄인다 (주문 OC-362 A~OC-364 A). 내부 대사 ⑦이 예약 중 수량 합계와 맞춘다 (IC-537 A).'),
   ('STOCK_QUANTITY_CHANGED_AT','재고 수량 변경 일시','Stock Quantity Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '정상·불량·예약·안전 재고 중 하나라도 바꾸는 UPDATE에서 같은 문장으로 고친다 (IC-386 A, 판매 상품 IC-24 A와 같은 방식). '
    '예약 변화는 원장에 남지 않으므로(IC-45 C) 수량이 마지막으로 움직인 때는 이 값으로 본다. 리오더 기준·증정 운영 상태만 바꾸면 고치지 않는다. 예: 결제 만료로 예약 1개가 풀린 시각.'),
@@ -1829,6 +1829,7 @@ CODES = {
    ('INTERNAL_RECON_INBOUND_PLAN','내부 대사 ③ 입고 예정','Internal Reconciliation (Inbound Plan)','대사. 대상 입고 예정. 확보 수량 = 배정된 확보 합계'),
    ('INTERNAL_RECON_HOLD','내부 대사 ⑤ 보류','Internal Reconciliation (Hold)','대사. 대상 현재고. 보류 = 진행 중 보류 건의 남은 수량 합계 (IC-52 C). 보류 건별로 보류 설정·정상 해제·불량 전환도 맞춘다 (IC-298 B, 대상 보류 건 IC-349 A)'),
    ('INTERNAL_RECON_TRANSFER','내부 대사 ⑥ 창고 이동','Internal Reconciliation (Warehouse Transfer)','대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 = 출발 수량 캐시 ≤ 예정 수량이고 도착 원장 합계 ≤ 출발 원장 합계, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B, IC-466 B)'),
+   ('INTERNAL_RECON_FREEBIE','내부 대사 ⑦ 사은품 예약','Internal Reconciliation (Free Gift Reservation)','대사. 대상 사은품 현재고. 예약 수량 = 주문 부가 정보에서 이 현재고를 가리키고 예약 상태가 예약 중인 사은품 수량 합계 (내부 대사 ②와 같은 방식, 주문 OC-362 A~OC-364 A, IC-537 A)'),
    ('INTERNAL_RECON_MONTHLY','내부 대사 ④ 월 수불','Internal Reconciliation (Monthly Movement)','대사. 대상 현재고. 비교 구분 실물 합계. 전월말 실물 + 월 누계 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 당월말 실물 (월 마감 때, IC-7 A, IC-380 A)'),
    ('FIELD_DISCOVERY','현장 발견','Field Discovery','대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A). 1차는 피킹 결품만: 결품 트랜잭션이 확인 중으로 만들고(같은 현재고에 확인 중 행이 있으면 처리 내용에 덧붙임), 담당자가 위치를 다시 찾아 초과 발견 조정 또는 못 찾음으로 종결한다 (IC-518 B, IC-519 A, IC-522 A)'),
    ('EXPIRED_RESERVATION','만료 지난 예약','Expired Reservation Remaining','신호 1. 대상 확보. 만료 배치 실패'),
@@ -1881,7 +1882,7 @@ CODES = {
    ('RESOLVED','처리 완료','Resolved','감시 신호')),
  'RECONCILIATION_TARGET_CD': vals(
    ('STOCK','판매 상품 현재고','Stock on Hand','INV·WMS 대사, 내부 대사 ①②④⑤'),
-   ('FREEBIE_STOCK','사은품 현재고','Free Gift Stock','INV·WMS 대사 (IC-48 A)'),
+   ('FREEBIE_STOCK','사은품 현재고','Free Gift Stock','INV·WMS 대사 (IC-48 A), 내부 대사 ⑦ (IC-537 A)'),
    ('SUPPLY_STOCK','운영자재 현재고','Operating Supply Stock','INV·WMS 대사 (IC-48 A)'),
    ('INBOUND_PLAN','입고 예정','Inbound Plan','내부 대사 ③⑥')),
  'RECONCILIATION_RUN_STATUS_CD': vals(
@@ -1928,7 +1929,7 @@ CODES = {
 CODES['APPLIED_STOCK_GRADE_CD'] = CODES['STOCK_GRADE_CD']
 CODES['STOCK_GRADE_CANDIDATE_CD'] = CODES['STANDARD_GRADE_CD']  # IC-458 A
 CODES['BEFORE_STOCK_GRADE_CD'] = CODES['STOCK_GRADE_CD']
-CODES['RECONCILIATION_TYPE_CD'] = CODES['STOCK_EXCEPTION_TYPE_CD']  # 대사 7개만 CK로 씀
+CODES['RECONCILIATION_TYPE_CD'] = CODES['STOCK_EXCEPTION_TYPE_CD']  # 대사 8개만 CK로 씀
 CODES['BEFORE_STATUS_CD'] = CODES['AFTER_STATUS_CD'] = CODES['STOCK_COMMITMENT_STATUS_CD']  # 확보 해제·전환 이력 해제·전환 전·후 상태 (IC-201 A)
 REUSE = {'APPLIED_STOCK_GRADE_CD': 'STOCK_GRADE', 'BEFORE_STOCK_GRADE_CD': 'STOCK_GRADE', 'RECONCILIATION_TYPE_CD': 'STOCK_EXCEPTION_TYPE',
          'BEFORE_STATUS_CD': 'STOCK_COMMITMENT_STATUS', 'AFTER_STATUS_CD': 'STOCK_COMMITMENT_STATUS', 'PREORDER_SUSPEND_REASON_CD': 'PREORDER_SUSPEND_REASON', 'STOCK_GRADE_CANDIDATE_CD': 'STANDARD_GRADE'}  # IC-442 A 상품 그룹, IC-458 A
@@ -2084,7 +2085,6 @@ CONFIRM = [
  ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 실사, 2026-12-12 창고 본 설계 WC-129~WC-194로 정해졌고 원장은 작업 헤더 값 참조 그대로 WC-139 A, 포장재 사용 집계는 IC-529 A로 뺌), 클레임(검수 결과, 수선), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 생산·소싱 발주 라인은 2026-12-12 IC-530 A로 FK `SCM_PURCHASE_ORDER_LINE`(제약 2차). 창고는 FK, 사은품·운영자재 품목은 2026-12-12 IC-525 A로 FK `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM` (1-6 A, IC-40 B).', '원천·참조 컬럼'),
  ('보류 건·안전 재고 이력 컬럼', '보류 건 컬럼은 2026-12-02 IC-294~IC-308로 보강했다(업무 13 → 27, 보류 수량은 정정 때만 고침, 발생 경로·보류 계기 문서, 담당·검토 일정, 행 버전). 이름은 후보이고 확정 검토 전이다. 안전 재고 변경 이력은 2026-11-29 확정했다.', '`INV_STOCK_HOLD`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
- ('사은품 예약 대사', '사은품 예약 수량 = 주문 부가 정보에서 예약 중인 사은품 수량의 사은품 현재고별 합계를 맞춰 볼지(내부 대사 ②와 같은 방식). 주문 쪽에 사은품 현재고 식별 번호와 예약 상태가 있어야 한다 (주문 넘김 사항, IC-395 A).', '`INV_FREEBIE_STOCK.RESERVED_QTY`'),
 ]
 
 # IC-363 재확인 A (2026-12-02): 창고 이동을 1차에 연다. 1차에 원천이 없는 값(WMS, SCM, 보류 건, 월 마감, 사은품·운영자재)은 2차, 일부 용도만 1차인 값은 "1차 (…만)" (IC-372 A)
@@ -2095,7 +2095,7 @@ CODE_PHASE.update({('STOCK_LEDGER_REASON_CD', 'TRANSFER_OUT'): '1차', ('STOCK_L
 CODE_PHASE.update({('ADJUSTMENT_DETAIL_REASON_CD', v): '2차' for v in ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN')})
 CODE_PHASE.update({('ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'): '1차', ('ADJUSTMENT_DETAIL_REASON_CD', 'FOUND'): '1차 (피킹 결품 예외의 초과 발견만)'})  # IC-520 A, IC-522 A (2026-12-07)
 for _c in ('STOCK_EXCEPTION_TYPE_CD', 'RECONCILIATION_TYPE_CD'):
-    CODE_PHASE.update({(_c, v): '2차' for v in ('INV_WMS_RECONCILIATION', 'INTERNAL_RECON_MONTHLY', 'INTERNAL_RECON_HOLD', 'FIELD_DISCOVERY', 'INSPECTION_BACKLOG', 'LONG_HOLD')})
+    CODE_PHASE.update({(_c, v): '2차' for v in ('INV_WMS_RECONCILIATION', 'INTERNAL_RECON_MONTHLY', 'INTERNAL_RECON_HOLD', 'INTERNAL_RECON_FREEBIE', 'FIELD_DISCOVERY', 'INSPECTION_BACKLOG', 'LONG_HOLD')})
 CODE_PHASE[('STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY')] = '1차 (피킹 결품만)'  # IC-518 B (2026-12-07): 피킹 결품 확인 업무
 CODE_PHASE.update({('RECONCILIATION_TARGET_CD', v): '2차' for v in ('FREEBIE_STOCK', 'SUPPLY_STOCK')})
 CODE_PHASE.update({('RECONCILIATION_BUCKET_CD', v): '2차' for v in ('PHYSICAL_TOTAL', 'HOLD_SET', 'HOLD_RELEASE', 'HOLD_TO_DEFECT')})

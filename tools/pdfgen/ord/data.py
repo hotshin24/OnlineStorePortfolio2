@@ -414,13 +414,16 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
   ('FREEBIE_QTY','사은품 수량','Free Gift Quantity','INT','Y','','CK (테이블 수준)','사은품이 있을 때만 채운다. 1 이상 (NULL이면 통과).'),
   ('FREEBIE_UNIT_VALUE_AMT','사은품 1개 가액','Free Gift Unit Value Amount','DECIMAL(15,0)','Y','','CK (테이블 수준)','주문 생성 때 사은품 마스터의 가액을 복사한 값. 마스터 가액이 뒤에 바뀌어도 그대로 둔다. '
    '클레임의 사은품 미반환 차감액 = 미반환 수량 × 이 값 (클레임 CL-20 A). 사은품이 있으면 NOT NULL, 0 이상. 원천은 창고 `SCM_FREEBIE_ITEM.FREEBIE_VALUE_AMT`(고지 가액, 창고 WC-111 A)이고, 주문 생성 트랜잭션이 품목 행을 `FOR SHARE`로 읽어 사용 여부 Y를 확인한 뒤 그 시점 값을 복사한다 (OC-340 A, OC-359 A).'),
+  fk('FREEBIE_STOCK_ID','사은품 현재고 식별 번호','Free Gift Stock Identifier','INV_FREEBIE_STOCK','Y','IX, CK (테이블 수준)','이 주문이 예약을 늘린 사은품 현재고 행. 해제·출고·대사가 이 칸으로 같은 행을 찾는다. 사은품 ID와 함께 NULL / NOT NULL (CHECK), 현재고 행의 사은품 품목이 사은품 ID와 같은지는 앱 검사 + 매일 검증. 두 테이블 모두 2차 (재고 IC-395 A, OC-362 A).'),
+  ('FREEBIE_RESERVATION_STATUS_CD','사은품 예약 상태 코드','Free Gift Reservation Status Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)','예약 중 → 출고 또는 해제. 사은품이 있으면 NOT NULL (CHECK). 결제 만료·주문 전체 취소·출고 처리는 주문 행 잠금 뒤 `UPDATE … WHERE 상태 = RESERVED`로 바꾸고 1행이 바뀐 경우에만 같은 트랜잭션에서 사은품 현재고(예약 −, 출고면 정상도 −)를 고친다. 0행이면 아무것도 안 한다. 잠금은 판매 상품 현재고 → 사은품 현재고 (재고 IC-501 A, OC-363 A, OC-364 A). 주문 일부 취소·결품으로는 해제하지 않는다 (OC-365 A).'),
+  ('FREEBIE_RESERVATION_CHANGED_AT','사은품 예약 상태 변경 일시','Free Gift Reservation Status Changed At',TS,'Y','','CK (테이블 수준)','예약한 시각, 출고·해제로 바꾼 시각. 사은품이 있으면 NOT NULL (CHECK, OC-363 A).'),
   fk('PROMOTION_ID','사은품 근거 프로모션 식별 번호','Free Gift Basis Promotion Identifier','PRM_DISCOUNT_POLICY','Y','IX, CK (테이블 수준)','사은품을 준 사은품 행사 정책(유형 `FREEBIE`). 사은품이 없으면 NULL. 두 테이블 모두 2차 (OC-343 A).'),
  ]),
  ('개인정보 파기', [
   ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','`ORD_ORDER_DETAIL`의 파기 예정 일자가 지나 파기 배치가 이 행의 개인정보(선물 받는 사람 이름·휴대폰)를 NULL로 바꾼 시각. 주문 상세와 같은 트랜잭션에서 채운다. 선물이 거절·배송지 입력 기한 만료로 끝나면 그 처리 트랜잭션에서 받는 사람 정보를 NULL로 바꾸고 이 값을 채운다 (OC-4 B). 보유 사유·기산일·예정일은 두지 않는다 (규칙 7 예외, OC-133 B).'),
  ]),
  ],
- idx=['UK `UK_ORD_ORDER_SUPPLEMENT_GIFT_ACCEPT_TOKEN_HASH`', 'IX `IX_ORD_ORDER_SUPPLEMENT_PROMOTION_ID` (FK, OC-343 A)', 'IX `IX_ORD_ORDER_SUPPLEMENT_FREEBIE_ITEM_ID` (FK, OC-358 A)',
+ idx=['UK `UK_ORD_ORDER_SUPPLEMENT_GIFT_ACCEPT_TOKEN_HASH`', 'IX `IX_ORD_ORDER_SUPPLEMENT_PROMOTION_ID` (FK, OC-343 A)', 'IX `IX_ORD_ORDER_SUPPLEMENT_FREEBIE_ITEM_ID` (FK, OC-358 A)', 'IX `IX_ORD_ORDER_SUPPLEMENT_FREEBIE_STOCK_ID` (FK, OC-362 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_GIFT_RECIPIENT_MOBILE_PHONE_NUMBER_HASH` (받은 선물함, OC-110 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_GIFT_PENDING_INPUT_DUE_AT` (선물 기한 배치, 함수 인덱스 `((CASE WHEN GIFT_ACCEPTED_AT IS NULL AND GIFT_REJECTED_AT IS NULL THEN GIFT_ADDRESS_INPUT_DUE_AT END))`. 선물 수락 대기 상태는 `ORD_ORDER`와 조인해 거른다, OC-70 A, OC-131 A)',
       'IX `IX_ORD_ORDER_SUPPLEMENT_LEGAL_GUARDIAN_CONSENT_ID` (FK, OC-78 A)',
@@ -441,7 +444,8 @@ table(t='ORD_ORDER_SUPPLEMENT', ko='주문 부가 정보 (선물·미성년 주�
         '`FREEBIE_ITEM_ID`와 `FREEBIE_UNIT_VALUE_AMT`는 함께 NULL이거나 함께 NOT NULL (OC-340 A)',
         '`FREEBIE_UNIT_VALUE_AMT` >= 0 (NULL이면 통과, 사은품이 없는 행, OC-340 A)',
         '`FREEBIE_QTY` >= 1 (NULL이면 통과, 사은품이 없는 행, OC-139 A)',
-        '`FREEBIE_ITEM_ID` IS NULL이면 `PROMOTION_ID` IS NULL (OC-139 A)'])
+        '`FREEBIE_ITEM_ID` IS NULL이면 `PROMOTION_ID` IS NULL (OC-139 A)',
+        '`FREEBIE_ITEM_ID`, `FREEBIE_STOCK_ID`, `FREEBIE_RESERVATION_STATUS_CD`, `FREEBIE_RESERVATION_CHANGED_AT`는 함께 NULL이거나 함께 NOT NULL (OC-362 A, OC-363 A)'])
 
 
 # =========================================================== 주문 상품
@@ -1015,6 +1019,7 @@ ITEM_STATUS_VALS = vals(
  ('CANCELED','취소 완료','Canceled','끝 상태. 취소 수량 = 주문 수량 (7-2 C). 선물 거절·기한 만료, 1차 전량 결품 포함 (OC-191 B, OC-192 A, OC-322 A)'),
  ('RETURNED','반품 완료','Returned','끝 상태. 취소 + 반품 수량 = 주문 수량이고 반품이 있으면 (7-2 C)'))
 CODES = {
+ 'FREEBIE_RESERVATION_STATUS_CD': vals(('RESERVED','예약 중','Reserved','주문 때 사은품 현재고 예약 +. 재고 내부 대사 ⑦이 이 상태의 수량 합계를 맞춘다 (재고 IC-537 A)'), ('SHIPPED','출고','Shipped','출고 확정 때 사은품 현재고 정상·예약 −'), ('RELEASED','해제','Released','결제 만료·주문 전체 취소 때 사은품 현재고 예약 −. 일부 취소·결품으로는 해제하지 않음 (OC-365 A)')),
  'MEMBER_LINK_METHOD_CD': vals(('CUSTOMER_ACCEPTED','고객 수락','Customer Accepted','본인인증 CI 해시가 같은 주문 목록을 보고 수락 (9-2 A, OC-83 A)')),
  'ORDER_STATUS_CD': vals(('PAYMENT_PENDING','결제 대기','Payment Pending','판정 1: 모든 상품이 결제 대기'),
    ('PAYMENT_EXPIRED','결제 만료','Payment Expired','판정 2: 모든 상품이 결제 만료'),

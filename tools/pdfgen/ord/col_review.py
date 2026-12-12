@@ -3534,12 +3534,23 @@ C += [
   '두 칸 제약 칸을 FK → `SCM_SETTLEMENT_AFFILIATE`(정산 제휴처 마스터, 2차라 제약 2차, 1차-6 A), 장바구니 IX `IX_ORD_CART_AFFILIATE_ID`, 주문 상품은 기존 IX `IX_ORD_ORDER_ITEM_AFFILIATE_ID`가 FK 인덱스를 겸함. 설명의 "정산 도메인을 설계할 때 정하고" 문장을 바꿈. 주문 상품은 1차 컬럼이나 제약·설명 칸만 바뀌어 확정 체크 유지(OC-343 A와 같은 기준). '
   '`CONFIRM` 다른 도메인 FK 문장, 정책명세 넘김(정산 STL) 과세 금액·공급 시기·임직원 할인·기타 적립분 줄과 넘김(시스템·정산) 제휴처 줄 [반영], 미결 목록의 제휴처 줄 지움. ERD 주문 관계 요약에 제휴처 상자·선 2개. 1차 DDL(`V9__ord.sql`, `V12__cross_fk.sql` 1차 밖 부모 FK 주석)은 구현 계정 넘김. 정산 정책명세 넘김(주문) 줄 [반영].'),
 ]
+from q1213ord import entry as _h1213ord  # 2026-12-13 주문 사은품 예약 상태 (handoff/orig_2026-12-13-freebie.md, 경위·질문 목록은 OC-362 경위, 질문 때 번호 OC-361~OC-364, bellashoes24 계정 질문·hotshin24 계정 반영)
+C += [
+ _h1213ord('OC-362', '`ORD_ORDER_SUPPLEMENT` 새 칸 `FREEBIE_STOCK_ID`',
+  '사은품 그룹에 사은품 현재고 ID FK → `INV_FREEBIE_STOCK`(2차)·IX `IX_ORD_ORDER_SUPPLEMENT_FREEBIE_STOCK_ID`. 사은품 ID와 함께 NULL / NOT NULL(CHECK), 현재고 행의 품목이 같은지는 앱 검사 + 매일 검증. 컬럼 +1. ERD 주문 관계 요약에 사은품 현재고 상자·선.'),
+ _h1213ord('OC-363', '`ORD_ORDER_SUPPLEMENT` 새 칸 `FREEBIE_RESERVATION_STATUS_CD`·`FREEBIE_RESERVATION_CHANGED_AT`',
+  '사은품 예약 상태 코드(예약 중 `RESERVED`, 출고 `SHIPPED`, 해제 `RELEASED`, 새 그룹 `FREEBIE_RESERVATION_STATUS`, 주문 블록이 차서 새 블록 그룹 1941·값 104701~104703(질문 때 알린 104661~는 시스템 늦은 블록 9와 겹쳐 옮김), `ord/cmm.py` `ORD_LATE_GROUPS`)와 상태 변경 일시. 사은품 ID·현재고 ID와 함께 NULL / NOT NULL(CHECK 하나로 합침). 컬럼 +2.'),
+ _h1213ord('OC-364', '`ORD_ORDER_SUPPLEMENT` `FREEBIE_RESERVATION_STATUS_CD` 설명, 정책명세 사은품 조',
+  '주문 행 잠금 뒤 `UPDATE … WHERE 상태 = RESERVED`로 바꾸고 1행이 바뀐 경우에만 같은 트랜잭션에서 사은품 현재고를 고침(0행이면 아무것도 안 함), 잠금 판매 상품 현재고 → 사은품 현재고(재고 IC-501 A). 정책명세 사은품 조 새 항(2차).'),
+ _h1213ord('OC-365', '정책명세 사은품 조',
+  '칸 변경 없음. 주문 전체가 취소·만료될 때만 해제, 일부 취소·결품으로는 해제하지 않고 사은품도 그대로 보냄, 일부 반품의 미반환 차감은 클레임 CL-20 A 그대로. 정책명세 사은품 조 새 항 끝 문장. 재고 정책명세 넘김(주문) 사은품 문장 [반영].'),
+]
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
     s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
     return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
-b = ['<h1>주문 도메인 컬럼 검토 결정 (OC-1~OC-%d)</h1>' % len(C),
+b = ['<h1>주문 도메인 컬럼 검토 결정 (OC-1~OC-%d)</h1>' % max(int(re.match(r'OC-(\d+)', c[0]).group(1)) for c in C),
      '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (OC-249부터 MySQL 8.4 LTS) · 2026-11-25 · 주문 도메인 결정 1-1~10-11과 컬럼 정의서(제안) 기준 · OC-10, OC-15, OC-16~OC-122 결정 (2026-11-25), OC-123·OC-124 결정 (2026-11-30), OC-125~OC-237 결정 (2026-12-01), OC-1~OC-9·OC-11~OC-14 답과 OC-238~OC-248 결정 (2026-12-02), OC-249~OC-255 결정 (2026-12-03, DB 전환 MySQL 8.4 LTS 주문 적용), OC-256~OC-260 결정 (2026-12-03, `ba69430` 기준 외부 검토), OC-261~OC-268 결정 (2026-12-04, 회원 주문 상세 보강), OC-269 결정 (2026-12-04, 남은 일 문답), OC-270~OC-284 결정 (2026-12-04, 주문 상품 상태 이력 보강, OC-282~OC-284는 다시 연 질문), OC-285~OC-298 결정 (2026-12-04, 주문 상품 상태 이력 2차 외부 검토),'
      ' OC-299~OC-307 결정 (2026-12-04, 주문 도메인 무결성 검토), OC-308~OC-311 결정 (2026-12-04, 주문 무결성 재검토), OC-312~OC-315 결정 (2026-12-04, 주문 무결성 4차 검토), OC-316~OC-320 결정 (2026-12-04, 주문 무결성 5차 검토), OC-321 결정 (2026-12-05, 주문 정의서 옛 문장 정리), OC-322~OC-324 결정 (2026-12-05, 재고 검수 결품 받기), OC-325~OC-326 결정 (2026-12-05, 구현 전 남은 확인 사항), OC-327~OC-334 결정 (2026-12-05, 상품 넘김 받기), OC-335~OC-337 결정 (2026-12-05, 1차 확정 칸 정리), OC-343~OC-345 결정 (2026-12-06, 프로모션 넘김 받기)</div>',
      ('<div class="box">주문 컬럼 정의서를 만들며 결정 단계에서 정할 사항을 질문으로 정리했다. '

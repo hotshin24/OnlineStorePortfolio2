@@ -51,12 +51,18 @@ GROUPS, COLMAP = {}, {}
 # 다른 도메인 블록에서 번호를 받은 주문 그룹 값 (2026-12-10 OC-356 A): 접수 경로 `EMAIL`은 고객센터가 더한 값이라 번호는 고객센터 블록(cs/cmm.py LATE_ADD)이고,
 # 주문 블록 번호를 밀지 않게 여기서는 매기지 않는다. 다른 도메인이 읽는 그룹 번호(groups)에도 넣지 않고 주문 정의서용 col_codes에만 넣는다.
 OTHER_BLOCK_VALS = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569}
+# 주문 블록(값 101660까지)이 차서 나중에 더한 그룹은 다른 도메인 블록 뒤 새 블록에서 받는다 (2026-12-13 OC-363 A: 그룹 1941, 값 104701~. 값 104661~104700은 시스템 늦은 블록 9가 먼저 잡아 그 뒤 20 단위 블록 104701~104720에서 받는다)
+ORD_LATE_GROUPS = {'FREEBIE_RESERVATION_STATUS_CD': (1941, 104701)}
 for col in G:
+    if col in ORD_LATE_GROUPS: continue
     codes = {}
     for v in CODES[col]:
         if (col, v[0]) in OTHER_BLOCK_VALS: continue
         codes[v[0]] = c; c += 1
     GROUPS[NAME[col]] = {'gid': g, 'codes': codes}; COLMAP[col] = dict(codes); g += 1
+for col, (lg, lc) in ORD_LATE_GROUPS.items():
+    codes = {v[0]: lc + i for i, v in enumerate(CODES[col])}
+    GROUPS[NAME[col]] = {'gid': lg, 'codes': codes}; COLMAP[col] = dict(codes)
 for (col, v), n in OTHER_BLOCK_VALS.items():
     assert any(x[0] == v for x in CODES[col]), (col, v)
     COLMAP[col][v] = n
