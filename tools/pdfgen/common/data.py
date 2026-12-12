@@ -193,7 +193,7 @@ POLICY_GROUPS = [
  ] + [_p(f'PAYMENT_DUE_{c}', f'결제 기한 ({k})', f'Payment Due ({e})', '1440' if c == 'VIRTUAL_ACCOUNT' else '30', 'MINUTE', ['ORD_ORDER'], '3-4 A, CM-27 A, CM-41 A',
          '주문 일시 + 이 값 = 결제 만료 일시' + ('. PG 입금 기한을 넘지 않는다. 가상계좌는 2차' if c == 'VIRTUAL_ACCOUNT' else '. 1차 결제 수단은 카드·간편결제(구현 IM-55 A)')) for c, k, e in _PM] + [
   _p('PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '30', 'MINUTE', ['ORD_ORDER'], 'OC-241 A', '수단을 정하지 않고 연 통합 결제창 주문. 값은 구현 IM-49 A 설정값 [예] (CM-34 A)', ex=True),
-  _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '30', 'DAY', ['ORD_ORDER'], '3-5 A, CM-42 A', '지나면 자식 행과 함께 물리 삭제'),
+  _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '30', 'DAY', ['ORD_ORDER'], '3-5 A, CM-42 A, CM-53 A', '지나면 자식 행과 함께 물리 삭제. 결제 전 만료 주문은 대금결제가 없고 계약이 성립하기 전(청약 수신 확인 전)이라 전자상거래법 시행령 6조 1항의 5년 보존 대상이 아니라고 본다 [확인 필요: 법무]'),
   _p('AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '7', 'DAY', ['ORD_ORDER_ITEM_DETAIL'], '7-4 B', '배송 완료 + 이 값. 7일 이상. 값은 구현 IM-110 A 설정값 [예] (CM-40 A)', ex=True, mn='7'),
   _p('MIN_PAYMENT_AMOUNT', '최소 결제 금액', 'Minimum Payment Amount', '1000', 'KRW', ['ORD_ORDER'], '3-8 C, CM-43 A', '애플리케이션 검사. 작아지면 적립금·예치금 사용액을 줄인다. 0원 결제(전액 적립금)는 2차 적립금 결제 때 정한다. [확인 필요: PG 계약 최소 금액]'),
   _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '10', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A, CM-44 A', '탐지 기간 안 같은 스타일 합계. 표시만 하고 주문은 막지 않는다(관리자 확인)'),
@@ -278,7 +278,7 @@ POLICY_GROUPS = [
   _p('INBOUND_WAIT_DUE_DAYS', '차수 배정 대기 기한', 'Inbound Plan Wait Due Days', '14', 'DAY', ['INV_STOCK_COMMITMENT'], 'IC-180 A', ex=True),
   _p('TRANSFER_ARRIVAL_DUE_HOURS', '창고 이동 도착 확인 기한', 'Warehouse Transfer Arrival Due Hours', '48', 'HOUR', ['INV_INBOUND_PLAN'], 'IC-438 B', '출발 일시 + 이 값. 값은 구현 IM-289 A 설정값 [예] (CM-40 A)', ex=True),
   _p('INBOUND_MOVE_CONSENT_DUE', '입고 차수 이동 동의 응답 기한', 'Inbound Plan Move Consent Due', '', 'DAY', ['INV_STOCK_COMMITMENT_EVENT'], 'IC-293 A', '입고 차수 이동은 2차', ph='2차'),
-  _p('CORPORATE_TAX_FILING_DUE', '법인세 신고기한 (12월 결산)', 'Corporate Tax Filing Due', '03-31', None, ['INV_STOCK_LEDGER'], 'IC-291 A', '월-일. 원장 보관 기산', ex=True, ty='TEXT'),
+  _p('CORPORATE_TAX_FILING_DUE', '법인세 신고기한 (12월 결산)', 'Corporate Tax Filing Due', '04-30', None, ['INV_STOCK_LEDGER'], 'IC-291 A, CM-52 A', '월-일. 원장 보관 기산. 외부감사 법인의 신고기한 연장 1개월(법인세법 60조 7항)까지 넣은 가장 늦은 기한이라 연장하지 않은 해에도 한 달 더 보관한다 [확인 필요: 세무]', ex=True, ty='TEXT'),
  ]),
 ]
 # CM-51 A (2026-12-13): 결제 말고 구현이 쓰는 제안값 [예]를 지금 값으로 확정한다. 결제 14개는 PG 계약을 확인할 때까지 [예]로 둔다.

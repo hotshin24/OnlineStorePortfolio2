@@ -162,6 +162,13 @@ C.append(_h1213pol('CM-48', '`DELIVERY_POLICY.DISPATCH_STALLED_HOURS`·`CANCEL_S
 C.append(_h1213pol('CM-49', '`STOCK_POLICY.INSPECTION_BACKLOG_DAYS`·`RESTOCK_DEMAND_COUNT`', '검수 대기 적체 3일, 재입고 수요 30건.'))
 C.append(_h1213pol('CM-50', '`PAYMENT_POLICY.FAILURE_OTHER_RATE_ALERT`', '10%. 그날 실패가 20건 미만이면 판단하지 않음을 설명에. 이로써 1차에 쓰는 공통 정책 그룹 [미정]은 0개, 남은 [미정] 21개는 2차 값이다.'))
 C.append(_h1213pol('CM-51', '정책 그룹 값 칸 [예] 표시: 공통 `ORDER_POLICY`·`DELIVERY_POLICY`·`STOCK_POLICY`, `ADMIN_POLICY`, `SYSTEM_POLICY`, `BATCH_POLICY`, `NOTIFICATION_POLICY`, `STAT_POLICY`', '[예] 42개를 지금 값으로 확정: 주문 7, 재고 9, 배송 사고 3(`common/data.py` 정책 그룹 뒤 후처리 `_CM51`), 관리자 8·배치 3·알림 4(설명의 "[예]"), 시스템 6(`sys/data.py` 후처리), 통계 2(`stat/data.py`·`stat/cmm.py`). 결제 14개는 PG 계약을 확인할 때까지 [예] 그대로. 관리자·배치·알림·통계 `CONFIRM` "정책값" 항목을 닫음(통계는 지움), 공통코드 `CONFIRM` 정책값 두 항목 문장을 고침. 기록 주: 상품 `PRODUCT_POLICY`의 [예](CM-40 A로 적은 기본 최대 할인율 등)와 시스템의 오래된 [예] 3개(인증번호 행 보관 7일, 회원 상태 이력 3년, 접속 기록 점검 주기 1개월)는 질문 때 센 42개에 들지 않아 그대로 둔다.'))
+# 2026-12-13 공통코드 법률 검토 (CM-52~CM-53, choineiu24 계정). 질문 원문은 handoff/orig_2026-12-13-cmlaw.md (handoff/q1213cmlaw.py)
+from q1213cmlaw import entry as _h1213cm
+C.append(_h1213cm('CM-52', '`STOCK_POLICY.CORPORATE_TAX_FILING_DUE`',
+ '값 `03-31` → `04-30`(외부감사 법인 신고기한 연장 1개월, 법인세법 60조 7항, 가장 늦은 기한), 설명과 [확인 필요: 세무]. 재고 원장·사은품·운영자재 원장 보존 칸 3곳, 재고 정책명세 원장 보관 항, 배송 정책명세 비주문 출고 예시(2033년 4월 말). '
+ '구현 계정 넘김: `V16__dlv_batch_events.sql`이 03-31을 상수로 씀(정책값으로 읽거나 04-30으로). 1차 공통코드 시드는 아직 없음.'))
+C.append(_h1213cm('CM-53', '`ORDER_POLICY.EXPIRED_ORDER_RETENTION`, 주문 정책명세 결제 만료 주문 조',
+ '30일 삭제 그대로. 정책값 설명과 주문 정책명세 결제 만료 주문 항 끝 문장에 해석(결제 전 만료 주문은 대금결제·공급이 없고 청약 수신 확인 전이라 전자상거래법 시행령 6조 1항 5년 보존 대상이 아님)과 [확인 필요: 법무]. 주문결정 3-5 A 그대로, 구현 그대로.'))
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []
