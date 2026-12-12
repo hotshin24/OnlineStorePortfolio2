@@ -33,6 +33,7 @@ DAY12 |= {f'WC-{n}' for n in range(129, 195)}; LATE_FIRST.update({f'WC-{n}': 'WC
 DAY12 |= {'PM-151', 'PM-152'}; LATE_FIRST.update({'PM-151': 'IC-525', 'PM-152': 'IC-525'})
 DAY12 |= {'AD-32', 'AD-33', 'BT-49', 'BT-50'}; LATE_FIRST.update({k: 'WC-59' for k in ('AD-32', 'AD-33', 'BT-49', 'BT-50')})  # 2026-12-12 정산 넘김 받기 (handoff/orig_2026-12-12b.md, 경위·질문 목록은 정산 WC-59 경위)  # 2026-12-12 사은품·운영자재 넘김 받기 (handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위)
 _A12 = {'CL-96', 'CL-97', 'CL-98', 'CM-39', 'BT-51', 'NT-49'}; DAY12 |= _A12; LATE_FIRST.update({k: 'CL-96' for k in _A12})  # 2026-12-12 배송 사고 넘김 받기 (handoff/orig_2026-12-12c.md, 경위·질문 목록은 고객센터 CL-96 경위, 정산 WC-64~WC-66은 stl/col_review.py 그룹 11)
+_E12 = {'CL-99', 'CL-100', 'CL-101'}; DAY12 |= _E12; LATE_FIRST.update({k: 'DC-223' for k in _E12})  # 2026-12-12 창고 본 설계 넘김 받기 클레임 몫 (handoff/orig_2026-12-12e.md, 경위·질문 목록은 배송 DC-223 경위)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
@@ -138,6 +139,7 @@ def main(dom, out):
                    f'넘김 받기 질문의 경위와 질문 목록 원문은 {f0} 경위 칸(같은 폴더의 PDF)에 있다.')
             if f0.startswith('IC-'): box = box.replace('(같은 폴더의 PDF)', '(재고 결정 PDF)')
         if f0.startswith('WC-') and dom not in ('stl', 'sou'): box = box.replace(f'(같은 폴더의 {f0} PDF)', f'(공급정산결정 폴더의 정산 {f0} PDF)')
+        if f0 == 'DC-223': box = box.replace(f'{f0} 경위 칸(같은 폴더의 PDF)', '배송 DC-223 경위 칸(배송결정 폴더의 PDF)')
         if 'CL-96' in f0 and dom != 'cs': box = box.replace(f'(같은 폴더의 {f0} PDF)', '(고객지원결정 폴더의 고객센터 CL-96 PDF)').replace(f'{f0} 경위 칸(같은 폴더의 PDF)', '고객센터 CL-96 경위 칸(고객지원결정 폴더의 PDF)')
         body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + (m.one(c) if dom in ('clm', 'prm', 'dsp', 'rvw', 'cs', 'stl', 'sou') else one(c, changed, dom == 'common'))
         page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{doc} 결정 {no}. {html.escape(ti)}</title>'

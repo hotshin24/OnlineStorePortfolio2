@@ -334,8 +334,9 @@ table(t='CLM_CLAIM_ITEM', ko='클레임 상품', en='Claim Item',
   ('INSPECTION_MEMO_DESC', '검수 메모', 'Inspection Memo Description', 'VARCHAR(334)', 'Y', '', '', '예: 왼쪽 소매 안쪽 화장품 얼룩.'),
  ]),
  ('고객 직접 반품 입고 연결', [
-  ('UNIDENTIFIED_INBOUND_NO', '미확인 입고 번호', 'Unidentified Inbound Number', 'VARCHAR(30)', 'Y', '', 'CK (테이블 수준)',
-   'WMS가 받은 미확인 입고의 번호 (재고 7-3 A, CL-26 A). 2차 WMS 본 설계 전이라 값 참조. 클레임 회수 방식이 고객 직접 발송일 때만 채운다. 예: `UIB-1234`.'),
+  ('UNIDENTIFIED_INBOUND_NO', '미확인 입고 번호', 'Unidentified Inbound Number', 'VARCHAR(13)', 'Y', '', 'CK (형식), CK (테이블 수준)',
+   '창고가 받은 미확인 입고의 번호 (재고 7-3 A, CL-26 A). 창고 입고 줄 `SCM_RECEIPT_LINE.UNIDENTIFIED_INBOUND_NO`(UK)의 값을 가리키는 값 참조다. 형식은 `UI` + 연월일 6자리 + `-` + 순번 4자리(CK `^UI[0-9]{6}-[0-9]{4}$`, 창고와 같은 길이·형식, CL-99 A, 창고 WC-147 A). '
+   '미확인 입고는 창고 입고 줄의 클레임 칸을 비우고 이 번호로만 잇는다. 한 입고를 여러 상품 행에 나눌 수 있다(CL-26 A). 회수 운송장으로 온 반품은 창고 입고 줄이 클레임 상품을 FK로 가리킨다 (CL-100 A, 창고 WC-154 A). 클레임 회수 방식이 고객 직접 발송일 때만 채운다. 예: `UI261212-0002`.'),
   qty('LINKED_INBOUND_QTY', '연결 입고 수량', 'Linked Inbound Quantity', '미확인 입고 중 이 상품 행에 연결한 수량. 입고 번호가 있으면 1 이상, 없으면 0 (CK). 한 입고를 여러 상품 행에 나눠 연결한 합계 ≤ 입고 수량은 앱 검사 + 매일 검증 (CL-26 A).', ck='CK (0 이상), CK (테이블 수준)'),
   fk('INBOUND_LINKED_BY_ADMIN_USER_ID', '입고 연결 관리자 식별 번호', 'Inbound Linked By Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)', desc='입고 번호와 함께 NULL / NOT NULL (CK). ' + _ADM),
   ts('INBOUND_LINKED_AT', '입고 연결 일시', 'Inbound Linked At', '연결 트랜잭션 시각. 재고 고객 직접 반품 입고 원장과 같은 트랜잭션이고, 환급 기산 일시가 된다 (CL-23 A, CL-26 A).', ck='CK (테이블 수준)'),
@@ -385,12 +386,13 @@ table(t='CLM_CLAIM_ITEM', ko='클레임 상품', en='Claim Item',
         '`APPROVED_QTY + REJECTED_QTY <= REQUESTED_QTY`. `ITEM_RESULT_CD <> \'PENDING\'`이면 `APPROVED_QTY + REJECTED_QTY = REQUESTED_QTY`. `\'APPROVED\'`이면 `REJECTED_QTY = 0`, `\'REJECTED\'`이면 `APPROVED_QTY = 0`, `\'PARTIALLY_APPROVED\'`이면 둘 다 1 이상 (CL-8 A)',
         '`INSPECTED_AT IS NOT NULL`이면 `INSPECTED_NORMAL_QTY + INSPECTED_SELLER_DEFECT_QTY + INSPECTED_CUSTOMER_REJECT_QTY + INSPECTED_NOT_ARRIVED_QTY = REQUESTED_QTY`, '
         '`APPROVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_SELLER_DEFECT_QTY`, `REJECTED_QTY = INSPECTED_CUSTOMER_REJECT_QTY + INSPECTED_NOT_ARRIVED_QTY`. NULL이면 검수 수량 4개 모두 0 (CL-27 A)',
+        "`REGEXP_LIKE(UNIDENTIFIED_INBOUND_NO, '^UI[0-9]{6}-[0-9]{4}$')` (NULL이면 통과, CL-99 A)",
         '`INSPECTED_AT`과 `INSPECTED_BY_ADMIN_USER_ID`, `UNIDENTIFIED_INBOUND_NO`와 `INBOUND_LINKED_BY_ADMIN_USER_ID`·`INBOUND_LINKED_AT`은 각각 함께 NULL / NOT NULL. 입고 번호가 있으면 `LINKED_INBOUND_QTY >= 1`, 없으면 0 (CL-26 A, CL-27 A)',
         '`ITEM_RESULT_CD <> \'PENDING\' AND CLAIM_ITEM_KIND_CD = \'ORDER_ITEM\'`이면 `CONFIRMED_REASON_CD IS NOT NULL` (CL-5 A)',
         '`EXCHANGE_SKU_ID IS NOT NULL`이면 `EXCHANGE_SKU_PRICE_AMT = ORIGINAL_UNIT_PRICE_AMT AND ORIGINAL_UNIT_PRICE_AMT >= 1`, NULL이면 두 금액 0 (CL-14 A). 교환 클레임의 주문 상품 행이면 교환 SKU 필수(앱 검사, 유형은 클레임 행)',
         '`CLAIM_ITEM_KIND_CD = \'ORDER_ITEM\'`이면 `WITHDRAWAL_BASIS_CD`, `DEADLINE_JUDGMENT_CD`, `RESTRICTION_JUDGMENT_CD`, `TAXATION_TYPE_CD` NOT NULL. `DEADLINE_JUDGMENT_CD = \'ADMIN_EXCEPTION\'`이면 `DEADLINE_EXCEPTION_REASON_DESC IS NOT NULL`, 아니면 NULL (CL-32 A, CL-33 A)',
         '`PURCHASE_LIMIT_RESTORE_QTY <= APPROVED_QTY` (CL-35 A)',
-        '테이블 간 조건 (앱 검사 + 매일 검증, CL-39 A): 교환 SKU가 원래 SKU와 같은 스타일, 주문 상품이 클레임의 주문, 완료 클레임 승인 수량 합 = 주문 상품 상세 취소·반품 수량, 검수 수량 = 재고 반품 검수 원장 증감, 한 미확인 입고 연결 합계 ≤ 입고 수량'])
+        '테이블 간 조건 (앱 검사 + 매일 검증, CL-39 A): 교환 SKU가 원래 SKU와 같은 스타일, 주문 상품이 클레임의 주문, 완료 클레임 승인 수량 합 = 주문 상품 상세 취소·반품 수량, 검수 수량 = 재고 반품 검수 원장 증감, 한 미확인 입고 연결 합계 ≤ 창고 입고 줄 받은 수량(CL-100 A), 검수 수량 합계(정상 + 판매자 불량 + 고객 귀책 거절) ≤ 연결된 창고 입고 받은 수량(검수 저장 때 앱 검사, CL-101 A)'])
 
 # =========================================================== 4. 클레임 상태 이력
 table(t='CLM_CLAIM_STATUS_HIST', ko='클레임 상태 이력', en='Claim Status History',
@@ -592,7 +594,6 @@ CONFIRM = [
  ('정책값', '관리자 승인 기한, 회수 기한, 추가 결제 대기 기한은 값을 정하지 않았다 (질문의 14일은 예시). 출시 전에 정한다 (CM-26 A).', '`CLAIM_POLICY`'),
  ('다른 도메인 반영', '클레임이 넘긴 일(결제 추가 결제 사유 "반품 배송비"·"수선비", 예치금 원장 사유 "지연배상금 지급"·보상 적립금·예치금, 결제 `CLAIM_ID` [확인 필요] 닫기와 FK 2차, 주문 사은품 가액 사본·자동 구매 확정 건너뜀·한도 조회, '
   '재고 원장 처리 ID에 클레임 상품 ID·확보 대상, 배송 회수 합치기, 프로모션 쿠폰 복원·보상 쿠폰, 알림 수선 완료·기한 감시, 배치 `CLM_DAILY_CHECK`·자동 철회·파기 작업)은 각 도메인을 다시 열 때 그 도메인 결정 번호로 묻는다.', '정책명세 넘김 사항'),
- ('미확인 입고 번호', 'WMS 미확인 입고의 번호 형식·길이(`VARCHAR(30)`)는 2차 WMS 본 설계 때 맞춘다 (CL-26 A).', '`UNIDENTIFIED_INBOUND_NO`'),
  ('2차 DDL', '모두 2차라 1차 DDL(63개)에 없다 (CL-42 A). DDL 대응 파일과 테스트 데이터는 2차 때 만든다.', '구현 2차'),
 ]
 

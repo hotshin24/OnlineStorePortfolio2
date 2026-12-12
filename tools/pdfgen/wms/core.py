@@ -175,8 +175,8 @@ table(t='SCM_RECEIPT_LINE', ko='입고 줄 (품목별 도착 수량)', en='Wareh
   q('RECEIVED_QTY', '받은 수량', 'Received Quantity', '재고에 넣은 수량. 센 수량 이하 (CHECK). 초과분은 입고 예정 수량을 늘린 뒤 받는다 (재고 IC-444 A).', ck='CK (테이블 수준)'), txt('CARTON_NO', '이동 상자 번호', 'Transfer Carton Number', 30, '창고 이동이면 피킹 줄에 적은 상자 번호. 찍으면 그 상자의 줄이 열린다 (WC-173 A).'),
   rev('RECEIPT_LINE_ID', '입고 줄', 'Receipt Line', 'SCM_RECEIPT_LINE')]),
  ('초과·오배송 처리', [adm('DECIDED_ADMIN_USER_ID', '처리 결정 관리자 식별 번호', 'Decided By Administrator Identifier', '처리 대기 줄을 받거나 돌려보내기로 정한 생산 담당. 수락하면 발주 변경 뒤 받는다 (WC-148 A, 생산·소싱 WC-226 A).'), ts('DECIDED_AT', '처리 결정 일시', 'Decided At', '결정 관리자와 함께 NULL / NOT NULL (CHECK).', ck='CK (테이블 수준)')]),
- ('고객 물품', [('UNIDENTIFIED_INBOUND_NO', '미확인 입고 번호', 'Unidentified Inbound Number', 'VARCHAR(30)', 'Y', '', 'UK, CK (테이블 수준)', '미확인이면 필수 (CHECK). `UI` + 연월일 6자리 + `-` + 순번 4자리. 클레임 상품의 미확인 입고 번호가 이 값이다 (클레임 CL-26 A, WC-147 A). 예: `UI261212-0002`.'),
-  fk('CLAIM_ITEM_ID', '연결된 클레임 상품 식별 번호', 'Linked Claim Item Identifier', 'CLM_CLAIM_ITEM', 'Y', '고객 반품·수선품의 클레임 상품. 미확인 입고는 고객센터가 이은 때 채운다 (WC-147 A, WC-185 A).'),
+ ('고객 물품', [('UNIDENTIFIED_INBOUND_NO', '미확인 입고 번호', 'Unidentified Inbound Number', 'VARCHAR(13)', 'Y', '', 'UK, CK (형식), CK (테이블 수준)', '미확인이면 필수 (CHECK). 형식 CK `^UI[0-9]{6}-[0-9]{4}$`(클레임 CL-99 A). `UI` + 연월일 6자리 + `-` + 순번 4자리. 클레임 상품의 미확인 입고 번호가 이 값이다 (클레임 CL-26 A, WC-147 A). 예: `UI261212-0002`.'),
+  fk('CLAIM_ITEM_ID', '연결된 클레임 상품 식별 번호', 'Linked Claim Item Identifier', 'CLM_CLAIM_ITEM', 'Y', '회수 운송장으로 온 고객 반품과 수선품의 클레임 상품 (WC-154 A, WC-185 A). 미확인 입고는 비워 두고 클레임 상품의 미확인 입고 번호로만 잇는다(한 입고를 여러 상품 행에 나눔, 클레임 CL-100 A).'),
   fk('KEEPING_LOCATION_ID', '고객 물품 보관 로케이션 식별 번호', 'Customer Goods Keeping Location Identifier', 'SCM_LOCATION', 'Y', '용도가 고객 물품 보관인 로케이션(앱 검사). 수선처로 나가 있으면 NULL이고 위치는 클레임 수선처로 안다 (WC-185 A).'),
   txt('GOODS_DESC', '고객 물품 설명', 'Customer Goods Description', 167, '겉모습과 상자 표시. 보낸 사람 이름·전화번호는 적지 않는다. 반출 뒤 NULL (WC-193 A). 예: 회색 니트 1벌, 메모 없음.'), js('GOODS_PHOTO_JSON', '고객 물품 사진 목록', 'Customer Goods Photo List', '경로, 크기, 해시, 올린 일시·관리자. 반출 뒤 NULL (WC-147 A, WC-193 A).'),
   ts('RELEASED_AT', '고객 물품 반출 일시', 'Customer Goods Released At', '고객에게 돌려보냈거나 회사 재고로 옮긴 시각 (WC-185 A).'), fk('RELEASED_WAYBILL_ID', '고객 물품 반출 운송장 식별 번호', 'Released Waybill Identifier', 'DLV_WAYBILL', 'Y', '고객에게 보낸 운송장 (WC-185 A).'),
@@ -186,7 +186,7 @@ table(t='SCM_RECEIPT_LINE', ko='입고 줄 (품목별 도착 수량)', en='Wareh
       'IX `IX_SCM_RECEIPT_LINE_RECEIPT_LINE_HANDLING_CD` (`RECEIPT_LINE_HANDLING_CD`, `DECIDED_AT`) (처리 대기·미확인 감시)', *[f'IX `IX_SCM_RECEIPT_LINE_{c}` (`{c}`, FK)' for c in ('SKU_ID', 'FREEBIE_ITEM_ID', 'SUPPLY_ITEM_ID', 'INBOUND_PLAN_ID', 'CLAIM_ITEM_ID', 'KEEPING_LOCATION_ID', 'RELEASED_WAYBILL_ID', 'DECIDED_ADMIN_USER_ID')]],
  check=[ITEMS + " <= 1`이고 처리 구분이 `UNIDENTIFIED`, `CUSTOMER_GOODS`가 아니면 = 1 (WC-130 A, WC-147 A)",
   '`REVERSED_RECEIPT_LINE_ID IS NULL`이면 `0 <= RECEIVED_QTY AND RECEIVED_QTY <= COUNTED_QTY`, NOT NULL이면 `COUNTED_QTY <= RECEIVED_QTY AND RECEIVED_QTY <= 0` (WC-143 A, WC-148 A)',
-  "처리 구분이 `RECEIVE`가 아니면 `RECEIVED_QTY = 0` (WC-147 A, WC-148 A)", "`RECEIPT_LINE_HANDLING_CD <> 'UNIDENTIFIED' OR (UNIDENTIFIED_INBOUND_NO IS NOT NULL AND KEEPING_LOCATION_ID IS NOT NULL)` (WC-147 A)", '`(DECIDED_ADMIN_USER_ID IS NULL) = (DECIDED_AT IS NULL)` (WC-148 A)'])
+  "처리 구분이 `RECEIVE`가 아니면 `RECEIVED_QTY = 0` (WC-147 A, WC-148 A)", "`RECEIPT_LINE_HANDLING_CD <> 'UNIDENTIFIED' OR (UNIDENTIFIED_INBOUND_NO IS NOT NULL AND KEEPING_LOCATION_ID IS NOT NULL)` (WC-147 A)", "`REGEXP_LIKE(UNIDENTIFIED_INBOUND_NO, '^UI[0-9]{6}-[0-9]{4}$')` (NULL이면 통과, 클레임 CL-99 A)", '`(DECIDED_ADMIN_USER_ID IS NULL) = (DECIDED_AT IS NULL)` (WC-148 A)'])
 
 table(t='SCM_RECEIPT_INSPECTION', ko='입고 검수 작업', en='Receipt Inspection',
  desc='입고 작업의 검수 1번 = 1행. 생산·구매 입고는 표본, 택배 반송·창고 이동은 전수가 기본이다. 표본 불량이 기준을 넘으면 같은 작업을 전수로 바꾼다 (WC-152 A). 완료할 때마다 재고 원장·검수 줄·선반 재고를 한 트랜잭션에서 저장하고 적치 작업을 만들며 기다리던 확보를 바로 할당한다. '
