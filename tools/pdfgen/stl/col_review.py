@@ -100,7 +100,11 @@ def _rec(body):
     m = re.search(r'^\*\*추천:? ([A-D])[.:]\*\*(.*)\Z', body, re.M | re.S)
     return m.group(1), m.group(2).strip()
 def _why(body):
-    return re.split(r'\n\| (?:기호|안) \|', body)[0].strip()
+    w = re.split(r'\n\| (?:기호|안) \|', body)[0].strip()
+    # 선택지 표와 추천 사이에 쓴 문장(WC-51 배치 작업 6개)도 옮긴다 (2026-12-14 질문 원문 점검)
+    after = re.split(r'^\*\*추천', re.split(r'\n\| (?:기호|안) \|', body, maxsplit=1)[1], flags=re.M)[0] if re.search(r'\n\| (?:기호|안) \|', body) else ''
+    after = '\n'.join(l for l in after.split('\n')[1:] if not l.startswith('|')).strip()  # 첫 줄은 표 머리 나머지
+    return w + ('\n\n[선택지 표 아래 문장]\n' + after if after else '')
 
 C = []
 _first = {}
