@@ -28,6 +28,7 @@ P1_CONFIRMED = True
 P1_UNCONFIRMED_TABLES = getattr(__import__('data'), 'P1_UNCONFIRMED_TABLES', set())  # C-288 A
 def c1(t, ph): return P1_CONFIRMED and tphase(t) == '1차' and ph.startswith('1차') and t not in P1_UNCONFIRMED_TABLES
 UNCONFIRMED_X = getattr(__import__('data'), 'UNCONFIRMED_X', set())  # C-246 A
+P1_UNCONFIRMED_VALS = getattr(__import__('data'), 'P1_UNCONFIRMED_VALS', set())  # C-296 B
 for _k in PHASE_COL: assert any(t['t'] == _k[0] and any(c[0] == _k[1] for c in t['cols']) for t in T), _k
 _ALLT = list(T)
 if P1:
@@ -323,7 +324,7 @@ for i, t in enumerate(T, 1):
             _vals = CODE_MAP.get((t['t'], p), [])
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(_vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + ('' if _same else _related(t['t'], p, v[0])) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) or c1(t['t'], vphase(t['t'], p, v[0])) else f'<td class="ck">{BOX}</td>') + phcell(vphase(t['t'], p, v[0])) + f'<td class="memo">{_cid(_vals, v)}</td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if re.sub(r'\s*\[확정[^\]]*\]', '', v[3]).strip() else '') + ('' if _same else _related(t['t'], p, v[0])) + '</td>' + ('<td class="ck on">☑</td>' if ('[확정' in v[3] and '[확정' in ds) or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS) or (c1(t['t'], vphase(t['t'], p, v[0])) and (t['t'], p, v[0]) not in P1_UNCONFIRMED_VALS) else f'<td class="ck">{BOX}</td>') + phcell(vphase(t['t'], p, v[0])) + f'<td class="memo">{_cid(_vals, v)}</td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'

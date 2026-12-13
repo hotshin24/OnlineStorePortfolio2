@@ -378,6 +378,8 @@ TYPES = [
  # 2026-12-13 [일부 반영] 넘김 줄의 남은 일 정리로 더함 (NT-54 B, 2차). 번호는 같은 블록 104646
  ('PAY_POINT_CLAWBACK_SHORTAGE', '리뷰 적립 회수 부족 관리자 알림 (건마다)', 'Review Point Clawback Shortage Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (결제 메뉴 `PAY_PAYMENT` 권한이 있는 관리자)', '', '',
   '`PAY_POINT_CLAWBACK_SHORTAGE:{적립금 원장 ID}`', '결제 PYC-210 A, NT-17 A, NT-54 B (회수 트랜잭션이 요청, 회원·부족 금액은 템플릿 변수)'),
+ ('MBR_PASSWORD_RESET_LINK', '비밀번호 재설정 링크', 'Password Reset Link', '1차', 'N', (_E,), '', 1, None, '회원', 'MBR_LOGIN_ACCOUNT', '',
+  '`MBR_PASSWORD_RESET_LINK:{로그인 계정 ID}:{토큰 발급 일시 YYYYMMDDHHMISS}`', '회원 6-3 C, C-295 A, NT-57 A (인증번호처럼 대기열 없이 요청이 바로 호출, 토큰 원문은 변수 JSON에 넣지 않음)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -393,7 +395,7 @@ LATE_TYPES4 = ['PRM_CONTENT_USAGE_EXPIRING', 'PRM_CONTENT_USAGE_ENDED', 'PRM_DIS
 LATE_REF_TYPES4 = ['PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']
 LATE_TYPES5 = ['DLV_ACCIDENT_DEADLINE_ALERT']  # 2026-12-12 배송 사고 넘김 받기 (NT-49 A), 같은 블록에서 LATE_REF_TYPES4 뒤
 LATE_TYPES6 = ['SCM_DELAY_ALERT', 'SCM_PAYMENT_DUE_ALERT', 'SCM_LEADTIME_ALERT']  # 2026-12-12 생산·소싱 넘김 받기 (NT-50 A), 같은 블록 끝 103717~103719
-LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM_LOT_SHIPMENT_STOP_ALERT', 'SCM_UNIDENTIFIED_GOODS_ALERT', 'SCM_UNIDENTIFIED_LONG_KEEP_ALERT', 'PAY_POINT_CLAWBACK_SHORTAGE']  # PAY_POINT_CLAWBACK_SHORTAGE: NT-54 B 104646. 2026-12-13 창고 본 설계 넘김 받기 (NT-51 A), 늦은 블록 3이 1자리뿐이라 새 블록 104641~104660
+LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM_LOT_SHIPMENT_STOP_ALERT', 'SCM_UNIDENTIFIED_GOODS_ALERT', 'SCM_UNIDENTIFIED_LONG_KEEP_ALERT', 'PAY_POINT_CLAWBACK_SHORTAGE', 'MBR_PASSWORD_RESET_LINK']  # PAY_POINT_CLAWBACK_SHORTAGE: NT-54 B 104646. MBR_PASSWORD_RESET_LINK: NT-57 A 104647. 2026-12-13 창고 본 설계 넘김 받기 (NT-51 A), 늦은 블록 3이 1자리뿐이라 새 블록 104641~104660
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'
@@ -402,7 +404,7 @@ def retain_label(v):
     return f'{v}개월 (전자상거래법 시행령 6조)'
 assert len({x[0] for x in TYPES}) == len(TYPES)
 # 채널을 대체 순서가 아니라 "보낼 수 있는 채널"로 읽는 종류: 인증번호 행의 전달 채널 하나로만 보내고 대체하지 않는다 (시스템 SY-47 A, SY-49 A)
-NO_FALLBACK = {'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)'}
+NO_FALLBACK = {'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)', 'MBR_PASSWORD_RESET_LINK': '이메일 하나 (NT-57 A)'}
 def channel_label(x, names=None):
     ch = [names[c] if names else c for c in x[5]]
     return (', '.join(ch) + f' (대체 없음, {NO_FALLBACK[x[0]]})') if x[0] in NO_FALLBACK else ' → '.join(ch)

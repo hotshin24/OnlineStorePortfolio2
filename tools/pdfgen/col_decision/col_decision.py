@@ -3143,7 +3143,23 @@ from q1213yes import entry as _h1213yes
 _e = _h1213yes('C-293', '`MEMBER_POLICY.REFRESH_TOKEN_VALID_PERIOD`', '14일로 확정하고 "[예], 가정 [확인 필요]"를 지움. 회원 정책명세 7-2 항 끝 문장과 근거에 C-293. 구현 IM-25 A 그대로.')
 C += [(_e[0], _e[1] + ' (2026-12-13)', [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
 
-h = '<h1>회원 컬럼정의서 검토 결정 (C-1~C-293)</h1>'
+# 2026-12-13 가입·로그인·계정 찾기 화면 빈 곳 (C-294~C-296, choineiu24 계정). 질문 원문은 tools/pdfgen/handoff/orig_2026-12-13-login.md
+from q1213login import entry as _h1213login
+for _no, _tg, _rf in [
+    ('C-294', '`MEMBER_POLICY.PASSWORD_MIN_LENGTH`·`PASSWORD_MIN_CHAR_TYPES` (새 정책값)',
+     '정책값 2개(8개·2개, 회원 V8 블록 102984·102985), `MBR_LOGIN_ACCOUNT.PASSWORD_HASH` 설명, 회원 정책명세 비밀번호 조 새 항(1차). '
+     '구현 계정 넘김: 가입·비밀번호 변경·재설정 때 작성 규칙 검사(지금은 길이를 보지 않음).'),
+    ('C-295', '`MEMBER_POLICY.PASSWORD_RESET_LINK_VALID_PERIOD` (새 정책값), `MBR_LOGIN_ACCOUNT.PASSWORD_RESET_TOKEN_EXPIRES_AT`',
+     '정책값 30분(102986), 만료 일시 설명에 발급 일시 + 이 기간·다시 요청하면 덮어씀, 회원 정책명세 비밀번호 조 재설정 토큰 항 끝 문장. 링크 메일의 알림 종류는 같은 날 알림 NT-57 A(`MBR_PASSWORD_RESET_LINK`, 대기열 없이 바로 호출).'),
+    ('C-296', '`MBR_LOGIN_ACCOUNT` 비밀번호·잠금 칸, `MBR_DEVICE_SESSION.REVOCATION_REASON_CD` 새 값 `PASSWORD_RESET`',
+     '폐기 사유 값 `PASSWORD_RESET`(102987, 1차 확정 뒤 더한 값이라 `P1_UNCONFIRMED_VALS`로 확정 칸 비움), `LOGIN_LOCKED_AT`·연속 실패 횟수 설명, '
+     '회원 정책명세 계정 복구 조 새 항(1차). 반영 해석: 본인인증으로 재설정하는 목적은 `RESET_PASSWORD`이고 잠긴 계정이면 같은 결과로 잠금도 풂(목적 `UNLOCK_LOGIN`을 따로 받지 않음). '
+     '구현 계정 넘김: 재설정 API(아직 없음).'),
+]:
+    _e = _h1213login(_no, _tg, _rf)
+    C += [(_e[0], _e[1] + ' (2026-12-13)', [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
+
+h = '<h1>회원 컬럼정의서 검토 결정 (C-1~C-296)</h1>'
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 결정일 2026-11-22~23, 2026-11-30, 2026-12-01 · 모든 결정은 사용자가 선택함 '
       '(파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')
 h += ('<div class="box">회원 도메인 결정 1~47번 뒤, 컬럼정의서(<code>회원_컬럼정의서_검토용.pdf</code>)를 그룹별로 검토하며 정한 것이다. '

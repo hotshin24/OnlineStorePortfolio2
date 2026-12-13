@@ -470,6 +470,14 @@ C += [
  _h1213conf('NT-56', '`ntf/data.py` `TYPES` 1차 14종, `CONFIRM` "알림 종류 목록", 정책명세 맺음 문장',
   '지금 1차 14종과 속성(채널·대체 순서·우선순위·보관·발송 키·반영 대상)을 그대로 확정. `CONFIRM` "알림 종류 목록" [닫힘], 정책명세 맺음 문장. 앱 `NotificationType`·템플릿 시드 그대로.'),
 ]
+# 2026-12-13 비밀번호 재설정 링크 메일 (NT-57, choineiu24 계정). 질문 원문은 handoff/orig_2026-12-13-login2.md (handoff/q1213login.py)
+from q1213login import entry2 as _h1213login2
+C += [
+ _h1213login2('NT-57', '공통코드 `NOTIFICATION_TYPE` 새 값 `MBR_PASSWORD_RESET_LINK`, `ntf/data.py` `TYPES`·`NO_FALLBACK`',
+  '1차 종류(이메일, 대체 없음, 정보성, 우선순위 1, 반영 대상 없음), 발송 키 `MBR_PASSWORD_RESET_LINK:{로그인 계정 ID}:{토큰 발급 일시}`, 번호 104647(알림 늦은 블록 4, 질문 때 알린 104721보다 앞의 빈 자리). '
+  '정책명세 잡기와 재시도 조 새 항(인증번호와 같은 대기열 예외)과 맺음 문장(1차 15종). 회원 정책명세 비밀번호 조 재설정 토큰 항 끝 문장. '
+  '구현 계정 넘김: 앱 `NotificationType`, 발송 행 알림 종류 CHECK(V4), 이메일 템플릿 시드.'),
+]
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {
  'NT-23': ('2026-12-06 법률 검토 NT-32 A~NT-34 A로 보관 기간 근거가 바뀌었다: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호로 확정([확인 필요: 법무] 닫음), '

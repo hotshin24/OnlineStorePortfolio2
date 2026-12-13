@@ -209,8 +209,11 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정',['14','일']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
      ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일']),
-     ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일'])],
-    '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135·C-268·C-277')
+     ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일']),
+     ('PASSWORD_MIN_LENGTH','회원 비밀번호 최소 길이','Member Password Minimum Length','가입·비밀번호 변경·재설정 때 이 글자 수보다 짧은 새 비밀번호는 거부 (C-294 A). 관리자 기준(10자, AD-24 A)과 따로',['8','개']),
+     ('PASSWORD_MIN_CHAR_TYPES','회원 비밀번호 최소 문자 종류 수','Member Password Minimum Character Types','영문·숫자·특수문자 중 이 수 이상을 섞어야 한다. 로그인 이메일과 같은 문자열은 앱이 막는다 (C-294 A)',['2','개']),
+     ('PASSWORD_RESET_LINK_VALID_PERIOD','비밀번호 재설정 링크 유효 시간','Password Reset Link Valid Period','재설정 토큰 만료 일시 = 발급 일시 + 이 시간. 다시 요청하면 이전 토큰을 덮어쓴다 (C-295 A)',['30','분'])],
+    '27-2, 27-4, 39-3, 6-1, 41-2, 46-2, 12-4, 32-4, 23-3, 상품 컬럼 검토 R-1·R-3·R-4·R-5·R-9 B, 컬럼 검토 C-108·C-111·C-113·C-135·C-268·C-277·C-294·C-295')
 NOT_CMM = [
  ('`MBR_ADVERTISING_PLATFORM_SHARE_HIST.SEGMENT_CD`', '마케팅 세그먼트 관리 위치 미정 (프로모션·마케팅 도메인)'),
  ('`MBR_DELIVERY_ADDRESS.LEGAL_DONG_CD`', '행정표준코드 법정동 코드(외부 표준, 약 2만 건)를 주소 검색 결과에서 그대로 저장하고 DB가 목록으로 검사하지 않음 (C-228 B)'),
@@ -307,7 +310,7 @@ LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
-LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD')]  # 102983은 2026-12-07 C-277 A
+LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
 CMM_SHARED |= {'MOBILE_CARRIER', 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD'}  # 2026-12-07 C-275 A: 결제·주문·배송이 함께 씀 (공통 CM-3 B). 번호는 그대로
@@ -448,6 +451,7 @@ body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값�
   f' 컬럼 검토 C-224(2026-12-03)의 회원 등급 <code>MEMBER_GRADE</code>(그룹 {GID["MEMBER_GRADE"]}, 값 {CID["MEMBER_GRADE"]}~)과 회원 마케팅 태그 <code>MEMBER_TAG</code>(그룹 {GID["MEMBER_TAG"]}, 값 {CID["MEMBER_TAG"]}~)는 V6 값 블록이 다 차서 그 뒤 블록(V7)에서 받는다. 두 그룹의 값은 마스터 테이블 초기 데이터와 같고, 마스터 행이 바뀌면 함께 고친다.'
   f' 컬럼 검토 C-268(2026-12-06)의 동의 경로 <code>UNSUBSCRIBE_LINK</code> {CODEID[("CONSENT_PATH", "UNSUBSCRIBE_LINK")]}와 정책값 <code>UNSUBSCRIBE_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "UNSUBSCRIBE_LINK_VALID_PERIOD")]}는 회원 V7 뒤 자리가 다른 도메인 블록으로 차 있어 클레임 블록(값 102980까지) 뒤 V8 블록(값 102981~103000)에서 받는다.'
   f' 컬럼 검토 C-277(2026-12-07)의 정책값 <code>REFRESH_TOKEN_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "REFRESH_TOKEN_VALID_PERIOD")]}도 같은 V8 블록에서 받는다.'
+  f' 컬럼 검토 C-294~C-296(2026-12-13)의 정책값 <code>PASSWORD_MIN_LENGTH</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_LENGTH")]}, <code>PASSWORD_MIN_CHAR_TYPES</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_CHAR_TYPES")]}, <code>PASSWORD_RESET_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "PASSWORD_RESET_LINK_VALID_PERIOD")]}와 토큰 폐기 사유 <code>PASSWORD_RESET</code> {CODEID[("TOKEN_REVOCATION_REASON", "PASSWORD_RESET")]}도 같은 V8 블록에서 받는다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>SYS</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 회원 정책 그룹에서 결제 <code>PAYMENT_POLICY</code>로 옮긴 결제 실패 3개(' + ', '.join(f'<code>{k}</code> {v}' for k, v in RETIRED_POLICY_IDS.items()) + ')의 번호는 빈 자리로 남겨 다시 쓰지 않는다 (공통 CM-28 B, C-276 A).<br>'
   f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}, V8 {V8_FIRST_C}~{c - 1}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
