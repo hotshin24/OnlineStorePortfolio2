@@ -334,7 +334,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
  ]),
  ('보류 계기 문서', [  # IC-321 A
   fk('CS_INQUIRY_ID','보류 계기가 된 고객 문의 식별 번호','Hold-Triggering Customer Inquiry Identifier','CLM_INQUIRY','Y','IX',
-     desc='1:1 문의 `CLM_INQUIRY`를 가리키는 FK (고객센터 CL-53 A, IC-523 A). 발생 경로가 고객 불만이 아니면 NULL (CK). 고객 불만이면 보류 건을 만드는 트랜잭션이 필수로 확인하고(앱 검사, IC-300 A의 필수 CHECK를 IC-523 A로 바꿈), '
+     desc='1:1 문의 `CLM_INQUIRY`를 가리키는 FK (고객센터 CL-53 A, IC-523 A). 발생 경로가 고객 불만이 아니면 NULL (CK). 고객 불만이면 보류 건을 만드는 트랜잭션이 필수로 확인하고(앱 검사, IC-300 A의 필수 CHECK를 IC-523 A로 바꿈. 문의가 3차라 2차에는 문의 ID 없이 만들고 접수 경로·내용을 보류 사유 상세에 적으며, 필수 검사는 3차부터 켠다, 차수-12 A), '
           '문의가 종료 + 3년에 파기되면 문의 파기 배치가 이 칸을 NULL로 바꾼다(보류 건은 종결 + 5년까지 남음). 예: 보풀 신고 문의 5521.'),
   ref('RECEIPT_INSPECTION_ID','보류 계기가 된 입고 검수 식별 번호','Hold-Triggering Receipt Inspection Identifier',
       desc='발생 경로가 입고 검수이면 필수, 그 밖에는 NULL (CK, IC-300 A). 검수에서 불량이 나와 같은 입고분 중 이미 정상에 들어간 실물을 막을 때. 원장과 같은 이름이고 대상은 창고 입고 검수 작업 `SCM_RECEIPT_INSPECTION`(값 참조, IC-533 A).'),
@@ -786,7 +786,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
    '같은 대상 현재고 행 안에서 1부터 매긴다. 대상마다 UK (대상 ID, 차수) (IC-399 A). WMS의 입고 차수(로트, 1-4 A)와는 다른 번호이고 맞추지 않는다. 창고 입고 지시와는 `PLANNED_RECEIPT_ID`로 잇는다 (IC-447 A, IC-535 A).'),
   fk('PURCHASE_ORDER_LINE_ID','발주 라인 식별 번호','Purchase Order Line Identifier','SCM_PURCHASE_ORDER_LINE','Y','',
       '생산·소싱 발주 확정 트랜잭션이 만들면 채운다 (6-1 A, 생산·소싱 WC-223 A). 관리자가 직접 등록하거나 창고 이동이면 NULL (창고 이동은 CK, IC-358 C). '
-      '발주 라인 `SCM_PURCHASE_ORDER_LINE`(생산·소싱, 2차)을 가리키고, 부모가 2차라 FK 제약은 2차에 건다 (1차-6 A, IC-530 A). 매입 단가는 이 경로로 생산·소싱 입고 원가에서 읽는다 (6-5 A, 생산·소싱 WC-236 A). 예: 발주 라인 9002(코트 블랙 M 300장)의 1차 200장·2차 100장 두 행이 같은 값.'),
+      '발주 라인 `SCM_PURCHASE_ORDER_LINE`(생산·소싱, 4차)을 가리키고, 부모가 4차라 FK 제약은 4차에 건다 (1차-6 A, IC-530 A, 차수-8 A). 매입 단가는 이 경로로 생산·소싱 입고 원가에서 읽는다 (6-5 A, 생산·소싱 WC-236 A). 예: 발주 라인 9002(코트 블랙 M 300장)의 1차 200장·2차 100장 두 행이 같은 값.'),
   ref('PLANNED_RECEIPT_ID','입고 지시로 만든 창고 입고 작업 식별 번호','Planned Warehouse Receipt Identifier',
       desc='창고가 도착 전에 입고 지시로 먼저 만든 대기 상태 입고 작업 `SCM_RECEIPT`(2차)의 ID (IC-447 A, 창고 WC-144 A, IC-535 A, 전 이름 `WMS_INBOUND_ORDER_ID`). 첫 지시만 적고, 나눠 도착한 다음 입고 작업은 입고 줄 `SCM_RECEIPT_LINE` → 입고 예정 FK로 찾는다. 창고 이동처럼 지시 없이 생기는 차수는 NULL. '
            '재고 입고 차수 번호는 창고 번호와 맞추지 않는다(확인 사항 "입고 차수 번호"를 닫음). 값 참조이고 FK는 걸지 않는다(입고 작업은 60개월 뒤 지워짐, 창고 WC-193 A). 예: 발주 라인 9002의 2차 50장 → 입고 작업 RC261218-0004의 ID.'),
@@ -2113,3 +2113,22 @@ UNCONFIRMED_VALS |= {('INV_STOCK_COMMITMENT', 'RELEASE_REASON_CD', 'ADMIN_CORREC
                      ('INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'OVERDUE_INBOUND_PLAN'), ('INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY'),
                      ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD', 'STOCKTAKE_ADJUSTMENT')} | {('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD', v) for v in ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN')}
 P1_UNCONFIRMED_COLS |= {('INV_STOCK_COMMITMENT_EVENT', c) for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')}  # IC-541 A
+
+# 2026-12-13 차수-1 B~차수-10 A: 1차가 아닌 값과 "1차 생성 (n차 사용)" 컬럼을 기능의 차수로 다시 매긴다 (차수-8 A).
+# 생산 입고·입고 예정 예약·WMS 작업(입고·검수·처분·실사·선반)·리오더·운영자재는 4차(차수-2 A, 차수-6 A, 차수-7 A), 재입고 수요는 3차(차수-10 A), 나머지는 2차
+_LATER4 = {('STOCK_LEDGER_REASON_CD', v) for v in ('PRODUCTION_INBOUND', 'INBOUND_INSPECTION', 'DIRECT_RETURN_INBOUND', 'REPAIR_RETURN', 'DISPOSAL', 'VENDOR_RETURN', 'BULK_SALE')}
+_LATER4 |= {('STOCK_COMMITMENT_STATUS_CD', 'WAITING_INBOUND_PLAN')} | {('STOCK_COMMITMENT_EVENT_TYPE_CD', v) for v in ('TO_WAITING_INBOUND_PLAN', 'TO_WAITING_INBOUND', 'INBOUND_PLAN_MOVE', 'WAIT_EXTEND', 'EARLY_ON_HAND')}
+_LATER4 |= {('RELEASE_REASON_CD', 'INBOUND_PLAN_WAIT_EXPIRED'), ('INBOUND_CLOSE_REASON_CD', 'SUPPLY_SHORTAGE'), ('INBOUND_PLAN_TYPE_CD', 'PRODUCTION'), ('REORDER_POINT_METHOD_CD', 'LEAD_TIME_DEMAND'), ('RECONCILIATION_TARGET_CD', 'SUPPLY_STOCK')}
+_LATER4 |= {(c, v) for c in ('STOCK_EXCEPTION_TYPE_CD', 'RECONCILIATION_TYPE_CD') for v in ('EXPIRED_RESERVATION', 'LOW_STOCK', 'INV_WMS_RECONCILIATION')}
+_LATER3 = {(c, 'RESTOCK_DEMAND') for c in ('STOCK_EXCEPTION_TYPE_CD', 'RECONCILIATION_TYPE_CD')}
+for _k in list(CODE_PHASE):
+    if CODE_PHASE[_k] == '2차' and _k in _LATER4: CODE_PHASE[_k] = '4차'
+    elif CODE_PHASE[_k] == '2차' and _k in _LATER3: CODE_PHASE[_k] = '3차'
+_COL4 = {('INV_STOCK_LEDGER', c) for c in ('RECEIPT_ID', 'RECEIPT_INSPECTION_ID', 'DISPOSAL_WORK_ID', 'STOCKTAKE_ID')}
+_COL4 |= {('INV_STOCK_EXCEPTION', c) for c in ('SUPPLY_STOCK_ID', 'WMS_LOCATION_QTY_JSON')} | {('INV_INBOUND_PLAN', c) for c in ('SUPPLY_STOCK_ID', 'PURCHASE_ORDER_LINE_ID', 'ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'PLANNED_RECEIPT_ID')}
+_COL4 |= {('INV_STOCK_COMMITMENT', c) for c in ('INBOUND_PLAN_WAIT_AT', 'INBOUND_PLAN_WAIT_DUE_DT')} | {('INV_STOCK_COMMITMENT_EVENT', c) for c in ('INBOUND_PLAN_MOVE_REASON_CD', 'BLOCKING_STOCK_COMMITMENT_ID', 'GENERAL_ORDERABLE_QTY_BEFORE_EARLY_ALLOC')}
+_COL4 |= {('INV_STOCK_GRADE_STANDARD', c) for c in ('REORDER_POINT_METHOD_CD', 'REORDER_CALC_LEAD_DAY_CNT')}
+for _k in _COL4:
+    assert '2차' in PHASE_COL[_k], _k
+    PHASE_COL[_k] = PHASE_COL[_k].replace('2차 사용', '4차 사용').replace('FK 2차', 'FK 4차')
+

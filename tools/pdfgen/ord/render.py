@@ -58,7 +58,8 @@ def c1(t, ph): return P1_CONFIRMED and PHASE.get(t, '2차') == '1차' and ph.sta
 P2_BLANK = True
 def on2(t, on): return on and not (P2_BLANK and PHASE.get(t, '2차') != '1차')
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
 assert set(PHASE) <= {t['t'] for t in T} and all(any(c[0] == k[1] for c in _by[k[0]]['cols']) for k in PHASE_COL)
@@ -110,7 +111,7 @@ body = ('<h1>주문 도메인 테이블 이름 (검토용)</h1>'
         + '<h2 class="t">테이블 상세</h2>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-381 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">주문 도메인 결정 1-1~10-11과 컬럼 검토에서 나온 테이블 {len(T)}개다 (모두 <code>ORD_</code>). 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
-        f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
+        f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), ' + _PP.NOTE_HTML + '.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
@@ -137,7 +138,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, OC-249 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다. 값 행의 <b>관련 정보</b>는 그 값일 때 함께 채우거나 확인하는 컬럼이다 (회원 정의서와 같은 방식, <code>ord/related.py</code>, 2026-12-05).<br>'
-        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 주문 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. 1차 테이블 안에서 부모가 2차 이후인 FK 3개(주문 상품 상세·회원 주문 상세 <code>EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID</code>, 상태 이력 <code>AUTO_CONFIRM_BASIS_ORDER_RECORD_ID</code>)도 차수는 "1차"로 적는다. 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차에 만들고 2차부터 쓰는 컬럼도 차수는 "1차"로 적는다(2026-12-05 사용자 지시, 전에는 "1차 생성 (2차 사용)", 결정 기록 원문의 옛 표시는 그대로). '
+        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 주문 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). ' + _PP.NOTE_HTML + '. 1차 테이블 안에서 부모가 2차 이후인 FK 3개(주문 상품 상세·회원 주문 상세 <code>EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID</code>, 상태 이력 <code>AUTO_CONFIRM_BASIS_ORDER_RECORD_ID</code>)도 차수는 "1차"로 적는다. 컬럼과 CHECK는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차에 만들고 2차부터 쓰는 컬럼도 차수는 "1차"로 적는다(2026-12-05 사용자 지시, 전에는 "1차 생성 (2차 사용)", 결정 기록 원문의 옛 표시는 그대로). '
         '그 밖의 1차 테이블 안 컬럼 차수는 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.<br>'
         '· "테이블 간 조건" 행(주문, 주문 상세, 주문 부가 정보)은 DB CHECK가 아니다. 애플리케이션이 같은 트랜잭션에서 검사하고 매일 검증 배치가 어긋난 행을 찾는다 (OC-131 A).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')

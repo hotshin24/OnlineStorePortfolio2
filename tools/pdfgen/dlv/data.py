@@ -773,7 +773,7 @@ def _acc_groups(pickup):
  ('고객 쪽 연결', [
   fk('SOURCE_INQUIRY_ID','근거 고객 문의 식별 번호','Source Customer Inquiry Identifier','CLM_INQUIRY','Y','',
      '고객 신고로 등록한 사고면 그 1:1 문의. 고객이 올린 사진은 문의 첨부 `CLM_INQUIRY_ATTACHMENT`를 증빙으로 쓴다 (고객센터 CL-71 A). '
-     '택배사 통지·회수 검수로 발견하면 NULL. 문의를 파기하면 NULL로 바꾼다 (주문 OC-354 A와 같음). 부모가 2차라 FK 제약도 2차 (DC-220 B). '
+     '택배사 통지·회수 검수로 발견하면 NULL. 문의를 파기하면 NULL로 바꾼다 (주문 OC-354 A와 같음). 부모가 3차라 FK 제약은 3차 (DC-220 B, 차수-8 A). '
      '고객 보상 클레임은 이 행을 가리키는 클레임의 보상 원인 ' + who + '운송장 사고 ID로 찾는다 (사고 1 : 클레임 N, 클레임 CL-31 A, DC-219 A로 사고 쪽 `CLAIM_ID`를 지움).'),
  ]),
  ('동시 갱신', [rowver()]),

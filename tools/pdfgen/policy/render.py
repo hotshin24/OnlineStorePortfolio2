@@ -1,6 +1,7 @@
 import sys, os, re, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from content import P, HANDOFF, OPEN, P1, P1_NOTE
+import content as _CM  # 차수-9 B: PN·PN_CLAUSE·PDEFAULT
 def il(s):
     s = html.escape(s); p = s.split('`')
     return ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
@@ -20,6 +21,7 @@ th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .toc td { border:none; padding:1px 6px; }
 .p1 { color:#1a7f37; } .p1 .b { color:#5f9e72; }
+.p2 { color:#1f4e9e; } .p2 .b { color:#6b86b8; } .p3 { color:#8a4b08; } .p3 .b { color:#b08154; } .p4 { color:#6f42c1; } .p4 .b { color:#9c85cf; }
 """
 CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'
 art = 0; body = ''; toc = ''
@@ -30,11 +32,15 @@ for ci, (ch, arts) in enumerate(P, 1):
         art += 1
         sec += f'<h3>제{art}조 ({il(title)})</h3>'
         on = set(P1.get((ci, title), []))  # 1차 표시 (content의 P1)
+        def cl(k):  # 항 차수 색 (차수-9 B, 2026-12-13): 1차는 P1, 나머지는 PN → PN_CLAUSE → PDEFAULT (policy/render_domain.py와 같음)
+            if k in on: return ' class=p1'
+            ph = getattr(_CM, 'PN', {}).get((ci, title), {}).get(k) or getattr(_CM, 'PN_CLAUSE', {}).get((ci, title)) or getattr(_CM, 'PDEFAULT', None)
+            return f' class=p{ph[0]}' if ph else ''
         if len(cls) == 1:
-            t, b = cls[0]; sec += f'<p{" class=p1" if 1 in on else ""}>{il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</p>'
+            t, b = cls[0]; sec += f'<p{cl(1)}>{il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</p>'
         else:
             sec += '<ol class="c" style="list-style:none;padding-left:4px">' + ''.join(
-                f'<li{" class=p1" if k + 1 in on else ""}>{CIRC[k]} {il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
+                f'<li{cl(k + 1)}>{CIRC[k]} {il(t)} ' + (f'<span class="b">[{il(b)}]</span>' if b else '') + '</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
     toc += f'<tr><td>제{ci}장</td><td>{il(ch)}</td><td>제{first}조 ~ 제{art}조</td></tr>'
     body += sec
 body += '<h2>부칙</h2><h3>제1조 (다른 도메인으로 넘기는 사항)</h3><p>아래 사항은 회원 도메인에서 정한 기준이며, 상세 구조는 해당 도메인에서 정한다.</p><table><tr><th>도메인</th><th>내용</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(b)}</td></tr>' for a, b in HANDOFF) + '</table>'

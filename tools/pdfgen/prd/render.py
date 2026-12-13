@@ -56,16 +56,20 @@ def cat_vals(col):  # 관리 분류 기준 데이터를 코드 컬럼 아래 값
                    f' · 사이즈 체계 {_cv("SIZE_SYSTEM_CD", r["SIZE_SYSTEM_CD"])}')
         out.append((r[col], r['CATEGORY_NM'], r['CATEGORY_ENGLISH_NM'], d, r['SORT_SN'], 'seed'))
     return out
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 assert len(PHASE) == 16  # 1차 범위 상품 11 + PC-93 A 콘텐츠 1 + PC-108 A 세트 구성 1 + PC-120 A 가격 종료 변경 1 + PC-294 A 판매 상세 1 + PC-334 A 판매 일 집계 1
 def phshow(p): return '1차' if p.startswith('1차') else p  # PC-318 A: 차수 칸은 1차·2차만 (자세한 차수는 `PHASE_COL`, 테이블 머리 차수 줄)
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{phshow(p)}</td>'
 def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))  # PC-312 A
+def _use(t, c): return re.search(r'(\d차) 사용', PHASE_COL[(t, c)]).group(1)  # 차수-8 A
 def tphase_line(t):  # 테이블 머리 차수 줄 (PC-318 A)
     l2 = [c for (tt, c) in PHASE_COL if tt == t]
     vv = [f'{c} = {v}' for (tt, c, v) in PHASE_VAL if tt == t]
-    return tphase(t) + (f' · 1차 생성 · 2차 사용 {len(l2)}개 (' + ', '.join(f'`{c}`' for c in l2) + ')' if l2 else '') + (' · 2차부터 쓰는 값: ' + ', '.join(f'`{x}`' for x in vv) if vv else '')
+    by = {}
+    for c in l2: by.setdefault(re.search(r'(\d차) 사용', PHASE_COL[(t, c)]).group(1), []).append(c)  # 차수-8 A: 사용 차수별
+    return tphase(t) + ''.join(f' · 1차 생성 · {m} 사용 {len(cs)}개 (' + ', '.join(f'`{c}`' for c in cs) + ')' for m, cs in sorted(by.items())) + (' · 2차부터 쓰는 값: ' + ', '.join(f'`{x}`' for x in vv) if vv else '')
 # 1차 확정 (2026-12-05 사용자 지시 "상품 컬럼정의서 확정 1차 체크, 2차에 체크되어 있는건 빈칸으로 변경"): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약)을 체크한다.
 # `UNCONFIRMED_COLS`·`UNCONFIRMED_VALS`·`UNCONFIRMED_X`도 다시 체크된다(주문 `ord/render.py`의 `P1_CONFIRMED`와 같은 기준). 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
 P1_CONFIRMED = True
@@ -120,7 +124,7 @@ body = ('<h1>상품 도메인 테이블 이름 (검토용)</h1>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-357, 법률 검토 L13~L18 기준 · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">상품 도메인 결정 1~53에서 나온 테이블 {len(T)}개다 (<code>PRD_</code> {nprd}개, 회원 도메인에 둘 <code>MBR_</code> {nmbr}개). '
         '회원 도메인과 달리 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
-        f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), 나머지는 2차다.</div>'
+        f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), ' + _PP.NOTE_HTML + '.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
@@ -140,7 +144,9 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, PC-110 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), NULL이 들어가는 복합 UK는 <code>COALESCE</code> 함수 UK다(PC-112 A, PC-113 A).<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 판매 등록 전에 채우면 되는 컬럼은 NULL 허용으로 두고 단계 전환 때 애플리케이션이 검증한다.<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다 (코드 저장 방식 A, 2026-11-22).<br>'
-        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 상품 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). 나머지는 2차. 1차 테이블 안에서 2차부터 쓰는 컬럼 ' + str(len(PHASE_COL)) + '개는 1차-4 A 기준으로 PC-310~PC-317(모두 A)에서 정했다: 1차에 만들고(NOT NULL·기본값·CHECK도 1차, 확정 체크 유지) 1차 흐름은 채우거나 읽지 않는다(회원 C-121 A, 재고와 같은 방식). 차수 칸에는 "1차"만 보이고 테이블 정보의 차수 줄과 설명 끝 "(2차부터 사용, PC-n A)"로 구분한다(PC-318 A). 임직원 전용 구매 대상 값 <code>EMPLOYEE</code>는 값과 CHECK를 1차에 두고 2차부터 쓰며 확정 칸을 비운다(PC-312 A).<br>'
+        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 상품 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위, 2026-11-28). ' + _PP.NOTE_HTML + 
+        '. 1차 테이블 안에서 나중 차수부터 쓰는 컬럼 ' + str(len(PHASE_COL)) + '개(2차 ' + str(sum(1 for v in PHASE_COL.values() if '2차 사용' in v)) + ', 3차 ' + str(sum(1 for v in PHASE_COL.values() if '3차 사용' in v)) + ', 4차 ' + str(sum(1 for v in PHASE_COL.values() if '4차 사용' in v)) + 
+        ', 차수-8 A)는 1차-4 A 기준으로 PC-310~PC-317(모두 A)에서 정했다: 1차에 만들고(NOT NULL·기본값·CHECK도 1차, 확정 체크 유지) 1차 흐름은 채우거나 읽지 않는다(회원 C-121 A, 재고와 같은 방식). 차수 칸에는 "1차"만 보이고 테이블 정보의 차수 줄과 설명 끝 "(2차부터 사용, PC-n A)"로 구분한다(PC-318 A). 임직원 전용 구매 대상 값 <code>EMPLOYEE</code>는 값과 CHECK를 1차에 두고 2차부터 쓰며 확정 칸을 비운다(PC-312 A).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄, 그룹 안은 중요도 순, 그룹 순서는 스타일·상세 콘텐츠만 중요도 순(PC-100 A)이고 나머지는 업무 흐름 순). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
@@ -167,7 +173,7 @@ for i, t in enumerate(T, 1):
         if t['t'] == 'PRD_CATEGORY' and p in CAT_LEVEL: vals = cat_vals(p)  # 마스터 행 값 (PC-87 A, 표시 위치 PC-92 A)
         if vals: ds = (ds + ' ' if ds else '') + ('값 목록은 아래 행 (회원 도메인 그룹 `' + REUSE[p] + '` 재사용).' if p in REUSE else 'JSON 안의 코드 값 목록은 아래 행.' if p in JSON_CODES else '값 목록은 아래 행.')
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS  # 확정 그룹에 나중에 더한 컬럼, 확정 뒤 뜻이 바뀐 컬럼은 비움 (PC-95 B, PC-120 A·PC-123 A)
-        if kind == 'b' and (t['t'], p) in PHASE_COL_BASIS: ds = (ds + ' ' if ds else '') + f'(2차부터 사용, {PHASE_COL_BASIS[(t["t"], p)]})'
+        if kind == 'b' and (t['t'], p) in PHASE_COL_BASIS: ds = (ds + ' ' if ds else '') + f'({_use(t["t"], p)}부터 사용, {PHASE_COL_BASIS[(t["t"], p)]}, 차수-8 A)'
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on2(t['t'], on) or (c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) and (t['t'], p) not in P1_UNCONFIRMED_COLS)) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')

@@ -1691,3 +1691,14 @@ POLICY_GROUPS = [('PRODUCT_POLICY', '상품 정책 기준값', 'Product Policy T
    [('QUALITY_ISSUE', '품질 문제', 'Quality Issue', '예: 세탁 뒤 줄어듦', []), ('CONTENT_ERROR', '표시 정보 오류', 'Content Error', '예: 혼용률을 잘못 적음', []), ('PRICE_ERROR', '가격 오류', 'Price Error', '예: 129,000원을 12,900원으로 올림', []),
     ('STOCK_ISSUE', '재고 문제', 'Stock Issue', '예: 실사 중 수량이 크게 어긋남', []), ('LEGAL_ISSUE', '법적 문제·리콜', 'Legal Issue or Recall', '예: 안전 기준 미달로 회수. 다시 팔기 전에 확인할 것이 달라 따로 둔다', []), ('OTHER', '기타', 'Other', '상세 사유 필수 (애플리케이션)', [])])]
 FILE_CODES = {'MANUFACTURING_COUNTRY_JSON': ('COUNTRY', '국가 (ISO 3166-1 alpha-2)', 'Country (ISO 3166-1 alpha-2)', 250, 'CMM')}
+
+# 2026-12-13 차수-8 A: "1차 생성 (n차 사용)"의 n은 그 기능의 차수. 리뷰·위시리스트·재입고 알림·고객센터 A/S·외부 게시·광고 피드는 3차(차수-2 A, 차수-5 B, 차수-10 A),
+# 컬러 생산 기준·시즌 목표(이익률은 정산)는 4차(차수-2 A), 나머지(판매 집계, 쿠폰·적립금, 반품, 즉시 할인)는 2차 그대로
+_COL3 = {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}
+_COL3 |= {('PRD_STYLE_COLOR', 'WISHLIST_CNT'), ('PRD_SKU', 'RESTOCK_REQUEST_CNT'), ('PRD_SKU', 'WISHLIST_PREFERRED_CNT'), ('PRD_SKU', 'ADVERTISING_FEED_ITEM_NO')}
+_COL3 |= {(t, c) for (t, c), d in PHASE_COL_BASIS.items() if d in ('PC-315 A', 'PC-316 A')}
+_COL4 = {(t, c) for (t, c), d in PHASE_COL_BASIS.items() if d in ('PC-313 A', 'PC-314 A')}
+for _k in _COL3: PHASE_COL[_k] = '1차 생성 (3차 사용)'
+for _k in _COL4: PHASE_COL[_k] = '1차 생성 (4차 사용)'
+assert len(_COL3) == 18 and len(_COL4) == 13, (len(_COL3), len(_COL4))
+

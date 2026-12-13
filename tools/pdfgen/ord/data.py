@@ -48,7 +48,7 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','어디에서 담았는지. 기획전별 매출과 크리에이터·제휴 수수료 정산처럼 돈이 걸린 계산에 쓴다. 검색·추천 같은 나머지 경로는 `DIRECT`로 두고 외부 분석 도구가 맡는다 (선행 12, OC-34 B, OC-35 A). 같은 SKU를 다른 경로로 다시 담으면 유형과 대상 FK를 마지막 경로로 바꾼다 (OC-44). 주문하면 주문 상품에 복사한다.'),
   ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','FK → `PRM_EXHIBITION`, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 `PRM_EXHIBITION`을 가리키는 FK다(전시 PM-87 A, OC-352 A). 기획전을 지우는 배치가 먼저 이 칸을 비우고 담은 경로를 `DIRECT`로 바꾼다 (OC-36 B, OC-345 A).'),
   ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','FK → `PRM_DISPLAY_CONTENT`, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. 전시 콘텐츠 `PRM_DISPLAY_CONTENT`를 가리키는 FK다(전시 PM-87 A, OC-352 A). 콘텐츠를 지우는 배치가 먼저 이 칸을 비우고 담은 경로를 `DIRECT`로 바꾼다 (OC-36 B).'),
-  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','FK → `SCM_SETTLEMENT_AFFILIATE`, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 정산의 제휴처 마스터 `SCM_SETTLEMENT_AFFILIATE`(2차)를 가리키는 FK다. 제휴처는 계약이 끝나도 논리 삭제로 행이 남고 개인정보만 지우므로 이 칸을 비우지 않는다 (정산 WC-38 A·WC-56 A, OC-360 A, OC-36 B)'),
+  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','FK → `SCM_SETTLEMENT_AFFILIATE`, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 정산의 제휴처 마스터 `SCM_SETTLEMENT_AFFILIATE`(4차)를 가리키는 FK다(제약은 4차, 차수-8 A). 제휴처는 계약이 끝나도 논리 삭제로 행이 남고 개인정보만 지우므로 이 칸을 비우지 않는다 (정산 WC-38 A·WC-56 A, OC-360 A, OC-36 B)'),
  ]),
  ('쿠폰 선택', [
   fk('SELECTED_MEMBER_COUPON_ID','장바구니에서 고른 회원 쿠폰 식별 번호','Selected Member Coupon Identifier','PRM_MEMBER_COUPON','Y','UK, CK (테이블 수준)','상품 행에서 "쿠폰 사용"으로 고른 쿠폰. 고른 것을 기억할 뿐 확보가 아니고, 확보는 결제 대기 주문을 만들 때 한다 (1-4 A). 한 쿠폰을 두 행에 쓰지 못하게 단일 컬럼 UK를 건다 (NULL은 비교하지 않음). 비회원 행은 NULL. 쿠폰이 만료되거나 다른 주문에 쓰이거나 옵션을 바꾸면 NULL로 돌리고, 주문서에서 다시 검사한다 (OC-38 B). 장바구니는 열 때 쓸 수 없는 쿠폰을 정리하고(프로모션 PM-15 B), 쿠폰을 지우기 전에 이 칸을 먼저 비운다 (OC-343 A).'),
@@ -487,9 +487,9 @@ table(t='ORD_ORDER_ITEM', ko='주문 상품 (SKU 단위)', en='Order Item',
   ('ADDED_SOURCE_TYPE_CD','담은 경로 유형 코드','Added Source Type Code','VARCHAR(20)','N',"'DIRECT'",'CK (값 목록)','상품을 담은 경로. 장바구니 주문이면 장바구니 행에서 복사하고, 바로 구매면 주문 요청에서 받은 경로를 넣는다 (2-9 A). 기획전별 매출과 크리에이터·제휴 수수료 정산의 근거다 (OC-34 B, OC-35 A).'),
   ('EXHIBITION_ID','담은 기획전 식별 번호','Added Exhibition Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `EXHIBITION`일 때만 채운다. 기획전 `PRM_EXHIBITION`의 값 참조(FK 없음)다. 주문은 10년, 기획전은 종료 + 6개월 뒤 지울 수 있어 FK를 걸지 않고, 주문 당시 번호는 `EXHIBITION_NO`에 사본으로 남긴다. 매일 검증이 기획전 행이 남아 있는 동안 대조한다 (전시 PM-87 A, OC-351 A, OC-36 B, OC-345 A).'),
   ('DISPLAY_CONTENT_ID','담은 전시 콘텐츠 식별 번호','Added Display Content Identifier',ID,'Y','','IX, CK (테이블 수준)','유형이 `CONTENT`(스냅·코디 콘텐츠)일 때만 채운다. 전시 콘텐츠 `PRM_DISPLAY_CONTENT`의 값 참조(FK 없음), 주문 당시 번호는 `DISPLAY_CONTENT_NO` 사본 (전시 PM-87 A, OC-351 A, OC-36 B).'),
-  ('EXHIBITION_NO','주문 당시 기획전 번호 사본','Exhibition Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 기획전 `PRM_EXHIBITION.EXHIBITION_NO`를 복사한다(예: `EXH2611-0004`). 기획전 행이 지워진 뒤에도 경로별 매출을 설명하려고 남긴다. `EXHIBITION_ID`와 함께 NULL / NOT NULL (CHECK). 기획전이 2차라 값은 2차부터 들어간다 (전시 PM-87 A, OC-351 A).'),
-  ('DISPLAY_CONTENT_NO','주문 당시 콘텐츠 번호 사본','Display Content Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 전시 콘텐츠 `PRM_DISPLAY_CONTENT.CONTENT_NO`를 복사한다(예: `CNT2612-0001`). `DISPLAY_CONTENT_ID`와 함께 NULL / NOT NULL (CHECK). 값은 2차부터 (전시 PM-87 A, OC-351 A).'),
-  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','FK → `SCM_SETTLEMENT_AFFILIATE`, IX, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 정산의 제휴처 마스터 `SCM_SETTLEMENT_AFFILIATE`(2차)를 가리키는 FK다(마스터가 2차라 제약은 2차, 1차-6 A). 수수료는 이 번호로 제휴 지급 대장이 계산한다. 주문이 남은 10년 동안 제휴처 행은 지우지 않고 개인정보만 지운다 (정산 WC-38 A·WC-56 A, OC-360 A, OC-36 B).'),
+  ('EXHIBITION_NO','주문 당시 기획전 번호 사본','Exhibition Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 기획전 `PRM_EXHIBITION.EXHIBITION_NO`를 복사한다(예: `EXH2611-0004`). 기획전 행이 지워진 뒤에도 경로별 매출을 설명하려고 남긴다. `EXHIBITION_ID`와 함께 NULL / NOT NULL (CHECK). 기획전이 3차라 값은 3차부터 들어간다 (전시 PM-87 A, OC-351 A, 차수-2 A).'),
+  ('DISPLAY_CONTENT_NO','주문 당시 콘텐츠 번호 사본','Display Content Number at Order','VARCHAR(12)','Y','','CK (테이블 수준)','주문 때 전시 콘텐츠 `PRM_DISPLAY_CONTENT.CONTENT_NO`를 복사한다(예: `CNT2612-0001`). `DISPLAY_CONTENT_ID`와 함께 NULL / NOT NULL (CHECK). 값은 3차부터 (전시 PM-87 A, OC-351 A, 차수-2 A).'),
+  ('AFFILIATE_ID','담은 크리에이터·제휴처 식별 번호','Added Affiliate Identifier',ID,'Y','','FK → `SCM_SETTLEMENT_AFFILIATE`, IX, CK (테이블 수준)','유형이 `AFFILIATE`일 때만 채운다. 정산의 제휴처 마스터 `SCM_SETTLEMENT_AFFILIATE`(4차)를 가리키는 FK다(마스터가 4차라 제약은 4차, 1차-6 A, 차수-8 A). 수수료는 이 번호로 제휴 지급 대장이 계산한다. 주문이 남은 10년 동안 제휴처 행은 지우지 않고 개인정보만 지운다 (정산 WC-38 A·WC-56 A, OC-360 A, OC-36 B).'),
  ]),
  ('상품 스냅샷', [
   ('STYLE_NO','주문 당시 품번','Style Number at Order','VARCHAR(30)','N','','',''),
@@ -661,7 +661,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
    '관리자가 배송 상태를 반영한 행이면 무엇을 보고 시각을 넣었는지 필수 (예: "CJ 조회 11/4 18:20 배달 완료", OC-196 C).')),
   ('CS_INQUIRY_ID','근거 고객 문의 식별 번호','Basis Customer Inquiry Identifier',ID,'Y','','FK → `CLM_INQUIRY`, CK (테이블 수준)',
    ('관리자가 쓴 행(등록 행위자 유형 `ADMIN`: 관리자 처리, 정정, 1차 관리자 배송 완료 입력, 기타 등)에서 그 처리를 하게 만든 고객 문의 (OC-297 A). '
-    '문의 없이 하는 관리자 처리도 있어 필수가 아니고, 등록 행위자가 관리자가 아니면 NULL (CHECK). 1:1 문의 `CLM_INQUIRY`를 가리키는 FK다(문의가 2차라 FK 제약은 2차, 1차-6 A). '
+    '문의 없이 하는 관리자 처리도 있어 필수가 아니고, 등록 행위자가 관리자가 아니면 NULL (CHECK). 1:1 문의 `CLM_INQUIRY`를 가리키는 FK다(문의가 3차라 FK 제약은 3차, 1차-6 A, 차수-8 A). '
     '문의는 종료 + 3년에 파기되고 이력은 10년 남으므로, 문의 파기 배치가 이 칸을 NULL로 바꾼다. 이때 수정 컬럼·행 버전은 바꾸지 않는다(OC-85 A와 같은 예외) (고객센터 CL-53 A, OC-354 A). 예: 고객 문의 CS-3301 "배송 완료로 떴는데 안 받았다"를 확인하고 관리자 입력 오류를 정정한 행이면 그 문의.')),
  ]),
  ('원인', [  # OC-163 A: FK 없는 값 참조 (결제·배송 파티션 제거, 결제 11-1 A, OC-77 B)

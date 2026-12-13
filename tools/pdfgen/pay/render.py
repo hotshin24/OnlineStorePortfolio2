@@ -58,7 +58,8 @@ def page(title, body): return f'<!doctype html><html lang="ko"><head><meta chars
 BOX = '☐'
 ON = '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 # 1차 확정 (2026-12-05 사용자 지시 "결제 컬럼정의서 1차는 확정 체크하고, 만약에 2차 중에 확정 체크한게 있다면 빈칸으로 바꿔줘."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK 포함)은 체크하고, 차수가 2차인 행은 확정 그룹이어도 비운다. 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
 P1_CONFIRMED = True
@@ -120,7 +121,7 @@ body = ('<h1>결제 도메인 테이블 이름 (검토용)</h1>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
         f'<div class="box">결제 도메인 결정 76개와 컬럼 검토 PYC-1~PYC-{NPYC}에서 나온 테이블 {len(T)}개다 (모두 <code>PAY_</code>). 물리명도 아직 확정하지 않았다. 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. '
-        f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), 나머지는 2차다.</div>'
+        f'<b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블 {len(PHASE)}개는 코드로 처음 구현할 범위이고(1차 범위 2026-11-28, 1차-9 B 2026-11-30), ' + _PP.NOTE_HTML + '.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
@@ -141,7 +142,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다. 값 행의 <b>관련 정보</b>는 그 값일 때 함께 채우거나 확인하는 컬럼이다 (회원 정의서와 같은 방식, <code>pay/related.py</code>, 2026-12-05).<br>'
         f'· <b>굵은 번호</b>: PG사에서 오는 값 ({len(PG_SOURCED)}개). PG 응답·웹훅·거래 파일·차지백 통보로 받거나(PG를 거쳐 온 카드사·국세청 값 포함), PG 계약서·코드표에서 옮겨 적는 값이다. 카드사 가맹점번호는 카드사 직가맹 계약서에서 온다.<br>'
-        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 결제 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). 나머지는 2차. 1차 테이블 안에서 부모가 2차 이후인 FK(환불 요청·결제 취소의 <code>ORDER_CHANGE_HIST_ID</code>, 결제 취소의 <code>CHARGEBACK_ID</code>)는 차수 칸에 "1차"로 적고, 컬럼과 CHECK는 1차에 만들며 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.'
+        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 결제 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). ' + _PP.NOTE_HTML + '. 1차 테이블 안에서 부모가 2차 이후인 FK(환불 요청·결제 취소의 <code>ORDER_CHANGE_HIST_ID</code>, 결제 취소의 <code>CHARGEBACK_ID</code>)는 차수 칸에 "1차"로 적고, 컬럼과 CHECK는 1차에 만들며 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.'
         f' PG 설정의 코드 대응 컬럼 4개(<code>PG_CODE_GROUP_CD</code>, <code>PG_CODE_VAL</code>, <code>STANDARD_CODE_VAL</code>, <code>OUTBOUND_USE_YN</code>)는 1차에 만들고 코드 대응 행은 2차부터 쓴다(PYC-99 B, 1차-9 B). 차수 칸은 "1차"로 적는다(2026-12-05 사용자 지시).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'

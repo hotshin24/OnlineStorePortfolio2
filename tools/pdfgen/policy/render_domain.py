@@ -22,6 +22,7 @@ th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .toc td { border:none; padding:1px 6px; }
 .p1 { color:#1a7f37; } .p1 .b { color:#5f9e72; }
+.p2 { color:#1f4e9e; } .p2 .b { color:#6b86b8; } .p3 { color:#8a4b08; } .p3 .b { color:#b08154; } .p4 { color:#6f42c1; } .p4 .b { color:#9c85cf; }
 """
 
 CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'
@@ -34,10 +35,14 @@ for ci, (ch, arts) in enumerate(m.P, 1):
         art += 1
         sec += f'<h3>제{art}조 ({il(title)})</h3>'
         on = set(getattr(m, 'P1', {}).get((ci, title), []))  # 1차 표시 (inv_content의 P1)
+        def cl(k):  # 항 차수 색 (차수-9 B, 2026-12-13): 1차는 P1, 나머지는 PN(항별) → PN_CLAUSE(조별) → PDEFAULT(문서). 셋 다 없는 도메인은 지금처럼 검정
+            if k in on: return ' class=p1'
+            ph = getattr(m, 'PN', {}).get((ci, title), {}).get(k) or getattr(m, 'PN_CLAUSE', {}).get((ci, title)) or getattr(m, 'PDEFAULT', None)
+            return f' class=p{ph[0]}' if ph else ''
         if len(cls) == 1:
-            t, b = cls[0]; sec += f'<p{" class=p1" if 1 in on else ""}>{il(t)}{b_(b)}</p>'
+            t, b = cls[0]; sec += f'<p{cl(1)}>{il(t)}{b_(b)}</p>'
         else:
-            sec += '<ol class="c" style="list-style:none;padding-left:4px">' + ''.join(f'<li{" class=p1" if k + 1 in on else ""}>{CIRC[k]} {il(t)}{b_(b)}</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
+            sec += '<ol class="c" style="list-style:none;padding-left:4px">' + ''.join(f'<li{cl(k + 1)}>{CIRC[k]} {il(t)}{b_(b)}</li>' for k, (t, b) in enumerate(cls)) + '</ol>'
     toc += f'<tr><td>제{ci}장</td><td>{il(ch)}</td><td>제{first}조 ~ 제{art}조</td></tr>'
     body += sec
 dom = m.TITLE.split()[0]
