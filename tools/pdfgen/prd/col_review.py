@@ -4033,7 +4033,18 @@ for _no, _tg, _ref in (
 ):
     _e = _h1213d(_no, _tg, _ref)
     C += [(_e[0], _e[1] + ' (2026-12-13)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-352, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+# 2026-12-13 관리자 1차 화면 ② 상품 전 빈 곳 (PC-353~PC-354, 질문 원문 handoff/orig_2026-12-13-mst.md, reviewelio24 계정)
+from q1213mst import entry as _h1213m
+for _no, _tg, _ref in (
+ ('PC-353', '`PRD_BRAND`·`PRD_SEASON` 행을 만드는 경로, 관리자 `PRD_MASTER` 담당 범위',
+  '브랜드·시즌 테이블 설명, 정책명세 마스터 조 새 17항(1차): 브랜드·라인·시즌 행은 관리자 화면(`PRD_MASTER` `WRITE`)에서 사용 시작 전으로 만들고, 라인은 상위 브랜드가 담당 범위 안일 때, 새 상위 브랜드는 브랜드 전체 범위만, 시즌은 범위 없음, 관리 분류 행 추가는 Flyway 그대로. 컬럼 그대로. 관리자 상품 마스터 화면. 구현 계정 넘김: 상품 마스터 관리자 API(지금 없음).'),
+ ('PC-354', '`PRD_COLOR.COLOR_APPROVED_AT`·`COLOR_APPROVED_BY_ADMIN_ID`, 관리자 권한 (`PRD_MASTER`, `APPROVE`)',
+  '컬러 테이블·승인 일시 설명, 정책명세 컬러 조 3항, 관리자 설계 `adm/data.py` `LATE_ACTIONS`에 (`PRD_MASTER`, `APPROVE`)(권한 55 → 56행, 권한 ID 56)와 새 `LATE_GRANTS`·`ROLE_ACTIONS`(최고 관리자·가격 결재), 관리자 정책명세 부록 1·2, 테스트 데이터 권한·역할별 권한(113 → 115행)을 단일 출처에서 만들게 고침. '
+  '관리자 AD-38·AD-40에 변경 안내. 구현 계정 넘김: 시드 `V13__seed.sql`·`afterMigrate.sql` 권한 56번·역할별 권한 2행, 컬러 승인 API의 (`PRD_MASTER`, `APPROVE`) 검사와 등록자 ≠ 승인자.'),
+):
+    _e = _h1213m(_no, _tg, _ref)
+    C += [(_e[0], _e[1] + ' (2026-12-13)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-354, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')

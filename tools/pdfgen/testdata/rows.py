@@ -1977,13 +1977,13 @@ _ROLE_DESC = {'SUPER_ADMIN': '모든 메뉴. 계정 정지 해제', 'ACCOUNT_ADM
               'CUSTOMER_SERVICE': '주문·회원 조회, 수령인 연락처 마스킹 해제', 'PRIVACY_OFFICER': '개인정보 접속 기록 점검, 파기 결과 확인'}
 R['SYS_ADMIN_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=_ROLE_DESC[c], USE_YN='Y', USE_STATUS_CHANGED_AT='2026-10-01 09:00:00')
                        for i, (c, n, _sc, _p) in enumerate(_AD.ROLES, 1)]
-_PERMS = [(m, a, n, k * 10) for k, (m, n, _sc, acts) in enumerate(_AD.MENUS, 1) for a in acts] + [('INV_STOCK', 'APPROVE', '재고 현황·조정·창고 이동·예외', 70)]
+_PERMS = [(m, a, n, k * 10) for k, (m, n, _sc, acts) in enumerate(_AD.MENUS, 1) for a in acts] + [(m, a, *next((n, k * 10) for k, (mm, n, _sc, _a) in enumerate(_AD.MENUS, 1) if mm == m)) for m, a in _AD.LATE_ACTIONS]  # 늦게 더한 동작 (AD-46 A, 상품 PC-354 A)
 _PID = {(m, a): i for i, (m, a, _n, _s) in enumerate(_PERMS, 1)}
-assert len(_PERMS) == _AD.PERMISSION_ROW_CNT == 55  # AD-46 A 뒤 PERMISSION_ROW_CNT가 LATE_ACTIONS를 포함
+assert len(_PERMS) == _AD.PERMISSION_ROW_CNT == 56  # LATE_ACTIONS 포함 (AD-46 A 55, 상품 PC-354 A 56)
 R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
                                   INTERNET_ISOLATION_REQUIRED_YN='Y' if (m, a) in _AD.ISOLATION else 'N') for i, (m, a, n, s) in enumerate(_PERMS, 1)]
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=_PID[(m, a)]) for r, (c, _n, _sc, ps) in enumerate(_AD.ROLES, 1)
-                                  for m, acts in ps.items() for a in acts] + [dict(_AS, ROLE_ID=1, PERMISSION_ID=_PID[('INV_STOCK', 'APPROVE')])]
+                                  for m, acts in ps.items() for a in acts] + [dict(_AS, ROLE_ID=r, PERMISSION_ID=_PID[ma]) for r, (c, _n, _sc, _ps) in enumerate(_AD.ROLES, 1) for ma in _AD.LATE_GRANTS.get(c, [])]
 def _ur(i, u, r, frm, to=None, by=1, rev=None, revby=None, why=None, cn=None):
     return dict(ADMIN_USER_ROLE_ID=i, ADMIN_USER_ID=u, ROLE_ID=r, VALID_FROM_AT=frm, VALID_TO_AT=to, GRANTED_BY_ADMIN_USER_ID=by,
                 REVOKED_AT=rev, REVOKED_BY_ADMIN_USER_ID=revby, REVOKE_REASON_CD=why, REVOKE_REASON_CN=cn,

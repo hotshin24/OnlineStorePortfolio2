@@ -30,7 +30,7 @@ def table(**kw):
 
 # =========================================================== 1. 기준 정보
 table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
- desc='브랜드·라인 마스터. 한 행은 브랜드(`BRAND`)나 그 아래 상품 라인(`LINE`) 하나이고, 라인은 상위 브랜드를 가리킨다(2단 고정, PC-222 A). 품번의 브랜드 약어, 고시 기본값(품질보증기준·A/S), 고객 A/S 안내, 브랜드관 화면용 기본 정보를 담는다. '
+ desc='브랜드·라인 마스터. 행은 관리자 화면(`PRD_MASTER` `WRITE`)에서 사용 시작 전(사용 중지 + 사유 `PREPARING`)으로 만든다. 라인은 상위 브랜드가 담당 범위 안일 때, 새 상위 브랜드는 브랜드 전체 범위를 가진 관리자만 만든다 (PC-353 A). 한 행은 브랜드(`BRAND`)나 그 아래 상품 라인(`LINE`) 하나이고, 라인은 상위 브랜드를 가리킨다(2단 고정, PC-222 A). 품번의 브랜드 약어, 고시 기본값(품질보증기준·A/S), 고객 A/S 안내, 브랜드관 화면용 기본 정보를 담는다. '
       '브랜드관 화면 편성·기획전 배색·옛 주소 안내는 전시 도메인이 맡는다 (상품 결정 20 C). 상위 브랜드를 가리켜도 고시 기본값·A/S 안내는 물려받지 않는다.',
  basis='20 C, 2 C, 법률 검토 L16 B, 컬럼 검토 PC-98 A, PC-222~PC-233', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='논리 삭제 (마스터). 스타일·하위 라인·후속 브랜드 FK가 참조하면 물리 삭제 불가, 사용 중지(사유)로 한다. 지우기 전에 브랜드 약어와 브랜드관 경로 키를 `SYS_RESERVED_KEY`로 옮긴다 (선행 4, PC-223 A)', part='없음', keep='-', ldel=True,
@@ -101,7 +101,7 @@ table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
       'IX `IX_PRD_BRAND_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'])
 
 table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
- desc='26SS 같은 시즌 마스터. 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). '
+ desc='26SS 같은 시즌 마스터. 행은 관리자 화면(`PRD_MASTER` `WRITE`, 담당 범위 없음)에서 만든다 (PC-353 A). 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). '
       '일정 컬럼은 관리·안내용이고 판매 상태나 가격을 바꾸지 않는다. 실제 출시는 스타일·컬러·SKU, 실제 할인은 가격 이력이 집행한다 (상품 결정 8 B, 32 B). 매입 예산·리오더 마감·디자인 확정·초도 입고 목표는 생산·소싱 도메인으로 넘겼다 (PC-247 A).',
  basis='10 B, 2 C, 43 B(M-9로 변경), PC-235~PC-249', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='논리 삭제 (마스터). 스타일이 참조하면 삭제 불가. 물리 삭제 전에 시즌 약어를 `SYS_RESERVED_KEY`로 옮긴다 (선행 4, PC-237 A)', part='없음', keep='-', ldel=True,
@@ -232,7 +232,7 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
 
 table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
  desc='브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 `NONE` 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). '
-      '새 컬러는 사용 시작 전(`USE_YN = N`, 사유 `PREPARING`)으로 등록하고, 담당 관리자가 승인하면 사용한다 (PC-250 A, 관리 분류·브랜드와 같은 장치). 표준색의 기준(HEX, 외부 색 기준 번호, Lab 값·측정 조건, 기준 견본 사진)이 바뀌면 기준 개정 번호를 올리고 옛 값은 데이터 변경 감사 로그에서 찾는다 (PC-254 A). '
+      '새 컬러는 사용 시작 전(`USE_YN = N`, 사유 `PREPARING`)으로 등록하고, 승인 권한(`PRD_MASTER`, `APPROVE`)을 가진 관리자 중 등록한 관리자가 아닌 사람이 승인하면 사용한다 (PC-250 A, PC-354 A). 표준색의 기준(HEX, 외부 색 기준 번호, Lab 값·측정 조건, 기준 견본 사진)이 바뀌면 기준 개정 번호를 올리고 옛 값은 데이터 변경 감사 로그에서 찾는다 (PC-254 A). '
       '원단·로트별 허용 색차, 입고 측정값과 합격 판정, 견본 대장(여러 장·대여·폐기)은 생산·소싱 도메인이 맡는다 (PC-258 A, PC-259 A). 스타일별 화면 표시명·컬러칩은 `PRD_STYLE_COLOR`가 맡는다 (PC-134 A).',
  basis='21 D, 47 A, PC-250~PC-264', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='논리 삭제 (마스터). 첫 사용(`FIRST_USED_AT`) 뒤에는 물리 삭제와 컬러 코드 수정을 막는다(애플리케이션 검사 + 매일 검증 배치, PC-263 A). 쓰지 않게 할 때는 사용 중지(사유)로 한다. 사용 전 반려한 초안은 물리 삭제하고 컬러 코드는 지우기 전에 `SYS_RESERVED_KEY`로 옮긴다 (PC-250 A, 선행 4)', part='없음', keep='-', ldel=True,
@@ -257,7 +257,7 @@ table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
   ('COLOR_STOP_REASON_CN','컬러 사용 중지 상세 사유','Color Stop Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다. 예: 기존 네이비와 이름만 달라 신규 배정 중지, 기존 SKU는 유지 (PC-251 A).'),
   ('SUCCESSOR_COLOR_ID','후속 표준 컬러 식별 번호','Successor Color Identifier',ID,'Y','','FK → `PRD_COLOR`','중지한 컬러 대신 새 상품에 쓰라고 안내할 컬러. 사유가 `DUPLICATE_MERGED`이면 필수, `DUPLICATE_MERGED`·`PALETTE_RETIRED`일 때만 값 (CHECK). 자기 자신이 아닐 것과 후속이 사용 중일 것은 애플리케이션 검사 + 매일 검증 배치 (`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). '
    '기존 SKU·스타일 컬러는 자동으로 옮기지 않는다. 예: 딥 네이비 `DN` → 네이비 `NV` (PC-252 A).'),
-  ('COLOR_APPROVED_AT','표준 컬러 승인 일시','Color Approved At',TS,'Y','','','담당 관리자가 표준색으로 승인한 시각. 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 `NONE` 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).'),
+  ('COLOR_APPROVED_AT','표준 컬러 승인 일시','Color Approved At',TS,'Y','','','승인 권한(`PRD_MASTER`, `APPROVE`)을 가진, 초안을 등록한 관리자가 아닌 관리자가 표준색으로 승인한 시각(PC-354 A, 등록자 ≠ 승인자는 애플리케이션 검사). 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 `NONE` 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).'),
   ('COLOR_APPROVED_BY_ADMIN_ID','표준 컬러 승인 관리자 식별 번호','Color Approved By Administrator Identifier',ID,'Y','',f'FK → {ADM}','값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 `NONE` 시드 행뿐이다 (CHECK, PC-250 A).'),
   ('FIRST_USED_AT','컬러 첫 사용 일시','Color First Used At',TS,'Y','','','이 컬러로 처음 스타일 컬러 행을 만든 시각. 한 번 채우면 바꾸지 않는다. 값이 있으면 컬러 코드 수정과 물리 삭제를 막는다(애플리케이션 검사 + 매일 검증 배치). 이름·계열·HEX는 고칠 수 있다. 세트 구성 첫 사용 일시(PC-154 A)와 같은 방식. 사용 중인 스타일 수는 조회로 본다 (PC-263 A).'),
   ('RESPONSIBLE_ADMIN_ID','표준 컬러 담당 관리자 식별 번호','Color Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그.'),
@@ -1549,7 +1549,7 @@ CATEGORY_TREE = [
   ('SHOULDER', '숄더·크로스', 'Shoulder & Crossbody Bag', 'SB', 'FREE_SIZE', [('SHOULDER', '숄더백', 'Shoulder Bag'), ('CROSS', '크로스백', 'Crossbody Bag')]),
   ('TOTE', '토트', 'Tote Bag', 'TB', 'FREE_SIZE', [('TOTE', '토트백', 'Tote Bag')]),
   ('BACKPACK', '백팩', 'Backpack', 'BP', 'FREE_SIZE', [('BACKPACK', '백팩', 'Backpack')])]),
- ('ACC', '패션잡화', 'Fashion Accessories', 'FASHION_ACCESSORY', [
+ ('ACC', '패션잡화', 'Accessories', 'FASHION_ACCESSORY', [
   ('HAT', '모자', 'Hat', 'HT', 'FREE_SIZE', [('BALL_CAP', '볼캡', 'Ball Cap'), ('BUCKET', '버킷햇', 'Bucket Hat'), ('BEANIE', '비니', 'Beanie')]),
   ('BELT', '벨트', 'Belt', 'BL', 'FREE_SIZE', [('BELT', '벨트', 'Belt')]),
   ('SCARF', '머플러·스카프', 'Muffler & Scarf', 'MF', 'FREE_SIZE', [('MUFFLER', '머플러', 'Muffler'), ('SCARF', '스카프', 'Scarf')]),
