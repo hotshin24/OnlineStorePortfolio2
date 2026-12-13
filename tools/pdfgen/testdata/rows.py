@@ -2053,7 +2053,7 @@ _bs = _ilu.spec_from_file_location('bat_data_for_rows', _os.path.join(_os.path.d
 _BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
 # 구현에서 더한 결제 작업 2개(구현 IM-74 A)는 배치 BT-44 A(2026-12-07)로 bat/data.py JOBS 끝에 옮겼다. 1차 행만 세므로 43·44번 그대로다
 _BJOBS = list(_BD.JOBS_P1)
-assert [j[0] for j in _BJOBS[35:38]] == ['PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS', 'PAY_REFUND_PROCESS']  # 2026-12-13 배치 BT-65 A로 다시 매겨 36~38번(그전 43~45번). 45번은 배치 BT-45 A(2026-12-07)로 bat/data.py JOBS에 옮김 (구현 IM-94 A)
+assert [j[0] for j in _BJOBS[34:37]] == ['PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS', 'PAY_REFUND_PROCESS']  # 2026-12-13 배치 BT-65 A로 다시 매기고 BT-68 A로 재고 등급 월 산정이 2차가 되어 35~37번(그전 43~45번). 45번은 배치 BT-45 A(2026-12-07)로 bat/data.py JOBS에 옮김 (구현 IM-94 A)
 _BJ = {j[0]: k for k, j in enumerate(_BJOBS, 1)}
 R['SYS_BATCH_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
                      EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],

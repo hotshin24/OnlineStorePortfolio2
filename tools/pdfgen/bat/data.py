@@ -80,7 +80,7 @@ table(t='SYS_BATCH_JOB', ko='배치 작업', en='Batch Job',
    '월 정리 작업이 시작 일시 + 이 기간이 지난 실행 행을 지운다.'),
   yn('PII_PURGE_YN', '개인정보 파기 작업 여부', 'Personal Information Purge Job Yes or No', 'N',
      '개인정보를 지우거나 NULL로 만드는 작업이면 Y (BT-25 A, 개인정보 보호법 21조). 실행 이력 보관 기간(정책값 36개월, BT-26 A), 실패 즉시 알림(BT-27 A), 백업 복원 뒤 다시 파기(BT-28 A)가 이 값을 따른다. '
-     '시드 Y 10개: 회원 개인정보 파기, 회원 탈퇴 확정, 주문 요청 IP 지움, 주문 10년 삭제, 출고 없이 취소된 출고 요청 삭제, 관리자 세션·부여 행 정리, 퇴사 관리자 연락처 파기, 알림 발송 정리, 시스템 보관 기한 정리(분리 보관 포함, BT-32 A), 월 파티션 제거(로그·이력).'),
+     '시드 Y 13개(2026-12-13 BT-67 A 기준): 회원 개인정보 파기, 회원 탈퇴 확정, 주문 요청 IP 지움, 주문 10년 삭제, 결제 만료 주문 삭제, 주문·결제·출고 개인정보 파기, 비주문 출고 정리, 출고 없이 취소된 출고 요청 삭제, 관리자 세션·부여 행 정리, 퇴사 관리자 연락처 파기, 알림 발송 정리, 시스템 보관 기한 정리(분리 보관 포함, BT-32 A), 월 파티션 제거(로그·이력).'),
  ]),
  ('동시 실행 잠금 (앱 배치)', [
   ('LOCK_EXPIRES_AT', '배치 잠금 만료 일시', 'Batch Lock Expires At', TS, 'Y', '', 'CK (테이블 수준)',
@@ -246,7 +246,7 @@ CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_BATCH_JOB`, `SYS_BATCH_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
  ('파기 기록 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 법정 보관 기간은 없고, 연 1회 내부 관리계획 이행 점검(안전성 확보조치 기준 4조 4항) 증빙 기준으로 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 (BT-25 A, BT-26 A).', '`PII_PURGE_YN`'),
  ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 연속 실패 3회, 빠진 실행 여유 10분, 재알림 60분.', '`BATCH_POLICY`'),
- ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A). 같은 날 1차 테이블과 대조해 5개를 2차로, 2개를 지워 1차 42개 (BT-58~BT-65).', '`SYS_BATCH_JOB` 시드'),
+ ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A). 같은 날 1차 테이블과 대조해 5개를 2차로, 2개를 지워 1차 42개 (BT-58~BT-65), 이어 파기 작업 2개를 더하고 재고 등급 월 산정을 2차로 내려 1차 43개 (BT-66~BT-68).', '`SYS_BATCH_JOB` 시드'),
  ('알림 넘김 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 알림 종류 `SYS_BATCH_MONITOR_ALERT`와 알림 작업 4개로 반영됐다 (알림 NT-28 A, 구현 IM-252 A).', 'NTF 도메인'),
  ('공통 프로시저 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 구현 `V14__sys_batch_events.sql`이 공통 프로시저 3개를 만들었다 (구현 IM-209 A, IM-210 A).', '구현 단계'),
 ]
@@ -365,9 +365,12 @@ JOBS = [
  # 비주문 출고 정리 1차 작업 1개 (배송 DC-229 A, 2026-12-13): 기존 작업 ID를 지키려고 끝에 둔다(1차 48번째)
  ('DLV_NON_ORDER_PURGE', '비주문 출고 정리 (배송 완료 1년 뒤 개인정보 NULL, 법인세 신고기한 + 5년 뒤 행 삭제)', 'DLV', _D, '매일 04:25', 1440, 30, 10, 'Y', 0, None, None, '배송 DC-229 A, DC-41 A, 재고 IC-291 A'),
  ('PAY_MONITOR', '결제 감시 (결과 불명·웹훅 미처리·환불 재시도 밀림, 기타 실패 비율)', 'PAY', 'APPLICATION', '5분마다', 5, 3, 3, 'N', 0, None, None, '결제 PYC-217 A, 7-6 B, BT-55 A'),  # 2026-12-13 1차 작업 끝에 더해 시드 번호를 지킴
+ # 2026-12-13 1차 통합 시나리오에서 찾은 파기 작업 2개 (BT-66 A, BT-67 A): 1차 시드 번호를 지키려고 1차 끝(PAY_MONITOR 뒤)에 둔다
+ ('ORD_EXPIRED_ORDER_PURGE', '결제 만료 주문 삭제 (만료일 + 30일, 결제 거래 행 포함, 주문번호·결제번호는 재사용 금지 값으로)', 'ORD', _D, '매일 03:45', 1440, 60, 10, 'Y', 0, None, None, '주문 3-5 A, 공통코드 CM-42 A·CM-53 A, 결제 파티션과 행 삭제 1항, BT-66 A'),
+ ('ORD_PII_PURGE', '주문·결제·출고 개인정보 파기 (파기 예정일, 같은 날 같은 트랜잭션, 탈퇴 회원 주문 분리 보관 포함)', 'ORD', _D, '매일 03:50', 1440, 60, 10, 'Y', 0, None, None, '주문 10-1 A·10-11 A, 결제 보유와 파기 3항, 배송 개인정보 보유와 파기 2·4항, BT-67 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
-PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
+PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
 assert set(PII_PURGE_JOBS) <= {j[0] for j in JOBS}
 # 작업 차수 (BT-37 A, 2026-12-06): 없으면 1차. 2차 작업은 클레임 작업 4개, 프로모션 작업 5개(BT-42 A), 전시·리뷰·고객센터 작업 11개(BT-46 A), 정산·이체 작업 9개(BT-49 A), 배송 사고 감시 1개(BT-51 A), 생산·소싱 작업 6개(BT-52 A)
 JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'CLM_PII_PURGE', 'CLM_DAILY_CHECK',
@@ -382,7 +385,7 @@ JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'C
                                'SCM_WAREHOUSE_DELAY_MONITOR', 'SCM_WAREHOUSE_DAILY_CHECK', 'SCM_WAREHOUSE_RETENTION_PURGE',
                                'SCM_UNIDENTIFIED_GOODS_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A, BT-53 A, BT-54 A
 # 2026-12-13 1차 작업 목록 다시 맞추기: 2차 테이블에 기대는 작업 5개를 2차로(BT-58 A, BT-60 A, BT-61 A, BT-62 A, BT-63 A), 재고 마감 직후 검사는 재고 대사 `INV_RECON`에 합쳐 지우고(BT-59 A), 출고 요청 생성은 결제 완료 트랜잭션이 만들어 지움(BT-64 A). 1차 시드는 다시 매김(BT-65 A)
-JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC', 'MBR_GRADE_BATCH', 'ORD_GIFT_INPUT_EXPIRY')})
+JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC', 'MBR_GRADE_BATCH', 'ORD_GIFT_INPUT_EXPIRY', 'INV_GRADE')})  # INV_GRADE는 BT-68 A
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 42, len(JOBS_P1)
+assert len(JOBS_P1) == 43, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}
