@@ -236,4 +236,50 @@ class ProductQueryTest {
         assertThat((String) read(r, "$.code")).isEqualTo("INVALID_CURSOR");
         assertThat((String) read(mvc.perform(get("/api/products?cursor=zzz").header(CH, "PC")).andReturn(), "$.code")).isEqualTo("INVALID_CURSOR");
     }
+
+    @Test
+    @Transactional
+    @DisplayName("목록: 성별 조건, 공용은 남성·여성 모두에 보인다 (IM-355 A)")
+    void listByGender() throws Exception {
+        assertThat(allPages("gender=FEMALE", 40)).hasSize(5); // 테스트 데이터 5개 모두 여성
+        assertThat(allPages("gender=MALE", 40)).isEmpty();
+        jdbc.update("UPDATE PRD_STYLE SET TARGET_GENDER_CD = 'UNISEX' WHERE STYLE_ID = 1");
+        jdbc.update("UPDATE PRD_STYLE SET TARGET_GENDER_CD = 'MALE' WHERE STYLE_ID = 2");
+        assertThat(allPages("gender=MALE", 40)).containsExactly(2, 1); // 신상품순: 니트 → 코트
+        assertThat(allPages("gender=FEMALE", 40)).contains(1).doesNotContain(2);
+        assertThat(allPages("category=TOP&gender=MALE", 40)).containsExactly(2);
+        assertThat(mvc.perform(get("/api/products?gender=KIDS").header(CH, "PC")).andReturn().getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("목록 카드 사이즈: 컬러마다 보이는 SKU와 최종가·품절·구매 가능, 판정은 상세와 같다 (IM-356 B)")
+    void cardSizes() throws Exception {
+        MvcResult r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
+        assertThat((List<String>) read(r, "$.items[0].colors[0].sizes[*].sizeCd")).containsExactly("M", "L", "XXL");
+        assertThat((List<String>) read(r, "$.items[0].colors[1].sizes[*].sizeCd")).containsExactly("M"); // XS 숨김
+        assertThat(((Number) read(r, "$.items[0].colors[0].sizes[2].salePriceAmt")).intValue()).isEqualTo(359000 + 5000);
+        assertThat((Boolean) read(r, "$.items[0].colors[0].sizes[2].soldOut")).isTrue();
+        assertThat((Boolean) read(r, "$.items[0].colors[0].sizes[2].purchasable")).isFalse();
+        assertThat((Boolean) read(r, "$.items[0].colors[0].sizes[0].purchasable")).isTrue();
+        assertThat(r.getResponse().getContentAsString()).doesNotContain("saleStatusCd");
+        // 상세와 같은 SKU ID
+        MvcResult d = detail("MW26FWCT001", "PC");
+        assertThat((List<Integer>) read(r, "$.items[0].colors[0].sizes[*].skuId")).isEqualTo(read(d, "$.colors[0].skus[*].skuId"));
+    }
+
+    // ---- 카테고리 트리 (IM-350 A) ----
+
+    @Test
+    @DisplayName("카테고리 트리: 사용 중 대·중·소를 정렬 순으로, 영문 이름과 하위 포함 보이는 스타일 수")
+    void categoryTree() throws Exception {
+        MvcResult r = mvc.perform(get("/api/categories").header(CH, "PC")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat((List<String>) read(r, "$[*].pathKey")).containsExactly("OUTER", "TOP", "BOTTOM", "DRESS", "SHOES", "BAG", "ACC");
+        assertThat((String) read(r, "$[0].name")).isEqualTo("Outer");
+        assertThat((String) read(r, "$[0].children[0].children[1].pathKey")).isEqualTo("OUTER/COAT/SINGLE");
+        assertThat(((Number) read(r, "$[0].children[0].children[1].styleCnt")).intValue()).isEqualTo(1); // 울 블렌드 싱글 코트
+        assertThat(((Number) read(r, "$[0].styleCnt")).intValue()).isEqualTo(1);                       // 대분류는 하위 합계
+        assertThat(((Number) read(r, "$[6].styleCnt")).intValue()).isZero();                            // 패션잡화에는 상품 없음
+        assertThat(mvc.perform(get("/api/categories")).andReturn().getResponse().getStatus()).isEqualTo(400);
+    }
 }

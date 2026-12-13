@@ -1,0 +1,51 @@
+/* 메인 히어로 (시안 index 첫 블록 + index_bg_main 배경) */
+.hero {
+  position: relative;
+  min-height: 60vh;
+  display: flex;
+  align-items: flex-end;
+  color: var(--c-paper);
+  background: var(--c-text-strong);
+  overflow: hidden;
+}
+
+.heroImage {
+  object-fit: cover;
+  opacity: 0.85;
+}
+
+.heroText {
+  position: relative;
+  padding-block: var(--sp60);
+}
+
+.heroText h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-xxl);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.heroText p {
+  max-width: 460px;
+  margin: var(--sp15) 0 var(--sp25);
+  line-height: 1.6;
+}
+
+.heroBtn {
+  display: inline-block;
+  padding: var(--sp10) var(--sp25);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-text-strong);
+  background: var(--c-paper);
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    min-height: 72vh;
+  }
+}

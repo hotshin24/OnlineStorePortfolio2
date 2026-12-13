@@ -1,0 +1,164 @@
+/* 상품 카드 (시안 .sliderNew li: 이미지 → 이름 → 컬러 → 사이즈 → 가격, 가운데 정렬) */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--sp10);
+}
+
+.media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.media img {
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.card:hover .media img {
+  transform: scale(1.03);
+}
+
+.badge {
+  position: absolute;
+  left: var(--sp10);
+  top: var(--sp10);
+  padding: 2px var(--sp05);
+  background: var(--c-paper);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.name {
+  margin: var(--sp05) 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-m);
+  font-weight: 700;
+  line-height: 1.4;
+  min-height: 2.8em;
+}
+
+.colors {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp05);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+  background-size: cover;
+  background-position: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  outline: 1px solid var(--c-text-strong);
+  outline-offset: 2px;
+}
+
+.colorName {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--c-text-sub);
+}
+
+.price {
+  margin: 0;
+  display: flex;
+  gap: var(--sp10);
+  align-items: baseline;
+  justify-content: center;
+  font-size: var(--fs-m);
+}
+
+.price s {
+  color: var(--c-text-muted);
+  font-size: var(--fs-s);
+}
+
+.price strong {
+  font-weight: 500;
+}
+
+.price em {
+  font-style: normal;
+  color: var(--c-accent);
+  font-size: var(--fs-s);
+}
+
+/* 사이즈 선택과 담기: 좁은 카드(모바일·태블릿)는 위아래로, PC는 한 줄 */
+.buy {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: var(--sp05);
+}
+
+@media (min-width: 1024px) {
+  .buy {
+    flex-direction: row;
+  }
+}
+
+.size {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--sp10);
+  font: inherit;
+  font-size: var(--fs-s);
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-line);
+  border-radius: 0;
+}
+
+.add {
+  flex: none;
+  height: 36px;
+  padding: 0 var(--sp15);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-paper);
+  background: var(--c-text-strong);
+  border: 0;
+  cursor: pointer;
+}
+
+.add:disabled {
+  background: var(--c-text-muted);
+  cursor: not-allowed;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

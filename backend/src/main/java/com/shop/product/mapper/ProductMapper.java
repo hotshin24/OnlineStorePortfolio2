@@ -8,24 +8,24 @@ import org.apache.ibatis.annotations.Param;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 /** 고객 상품 조회. 보이는지는 SQL 조각 visibleStyle·visibleColor·visibleMedia가 판정한다 (IM-33 A). */
 @Mapper
 public interface ProductMapper {
 
     List<ProductCard> findCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
+                                @Param("gender") String gender,
                                 @Param("sort") String sort, @Param("afterTime") LocalDateTime afterTime, @Param("afterPrice") BigDecimal afterPrice,
                                 @Param("afterId") Long afterId, @Param("limit") int limit);
 
     List<ProductCard.ColorChip> findColorChips(@Param("now") LocalDateTime now, @Param("styleIds") List<Long> styleIds);
 
+    /** 사용 중 관리 분류와 분류마다 지금 보이는 스타일 수 (하위 분류 포함, 보이는 컬러가 있는 스타일만, IM-350 A) */
+    List<com.shop.product.domain.CategoryNode> findCategoryNodes(@Param("now") LocalDateTime now, @Param("channel") String channel);
+
     ProductDetail findDetail(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("styleNo") String styleNo);
 
     List<ProductDetail.Color> findColors(@Param("now") LocalDateTime now, @Param("styleId") long styleId);
-
-    /** 카드 품절 판정용: 보이는 컬러의 보이는 SKU (스타일 ID, SKU ID) */
-    List<Map<String, Long>> findCardSkus(@Param("now") LocalDateTime now, @Param("styleIds") List<Long> styleIds);
 
     List<ProductDetail.Sku> findSkus(@Param("styleColorIds") List<Long> styleColorIds);
 

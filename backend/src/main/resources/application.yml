@@ -25,7 +25,7 @@ springdoc:
     enabled: ${SHOP_OPENAPI_ENABLED:false}
   group-configs:
     - group: customer
-      paths-to-match: /api/members/**, /api/products/**
+      paths-to-match: /api/members/**, /api/products/**, /api/categories
     - group: admin
       paths-to-match: /api/admin/**
 

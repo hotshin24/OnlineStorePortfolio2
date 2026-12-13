@@ -1,0 +1,132 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 01 공통 레이아웃 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+</style></head><body>
+
+<h1>고객 01. 공통 레이아웃 (헤더 · 메가 메뉴 · 장바구니 서랍 · 푸터) 태그 트리</h1>
+<div class="meta">확정 2026-12-13 · 구현 결정 IM-347~IM-352 (모두 추천안), 바탕 IM-336~IM-346 · 참고: 시안 <code>jw-anderson/listPageMens.html</code> header·footer, 화면 <code>상품목록_화면.pdf</code> ① 카테고리 메뉴 (상품 PC-351 A, PC-352 A) · 코드 <code>frontend/customer/src/app/layout.tsx</code>, <code>src/components/layout/</code></div>
+
+<div class="wrap">
+<div class="tree">
+<pre>body                                         (app/layout.tsx)
+├─ a.skip-link "Skip to content"             → #content (키보드 접근)
+├─ header.header  [sticky]                   SiteHeader.tsx ← 시안 header
+│  ├─ div.container.utilityBar
+│  │  ├─ nav.utilityLeft [aria-label=Help]
+│  │  │  └─ a "Customer Service"             → /customer-service   (모바일 숨김)
+│  │  └─ nav.utilityRight [aria-label=Account]
+│  │     ├─ a "Account"                      → /account
+│  │     └─ button "Bag (n)" [aria-haspopup=dialog]
+│  │                                         ← localStorage 수량 합 (IM-339 A)
+│  ├─ div.container.brandRow
+│  │  ├─ button.menuToggle [aria-expanded, aria-controls=primary-nav]
+│  │  │                                      (모바일·태블릿만)
+│  │  └─ a.logo "MONOWAVE"                   → /
+│  └─ nav#primary-nav.nav [aria-label=Main]  PrimaryNav.tsx → MegaMenu.tsx
+│     └─ ul.container.navList
+│        └─ li.navItem × 대분류               ← GET /api/categories (IM-350 A)
+│           ├─ button.trigger [aria-expanded, aria-controls=mega-{pathKey}]
+│           │                                ← name (Outer, Top …)
+│           └─ div#mega-{pathKey}.panel [hidden]
+│              └─ div.container.panelInner
+│                 ├─ div.catBlock
+│                 │  ├─ a.seeAll "See all {name}"  → /category/{pathKey}
+│                 │  └─ ul.columns
+│                 │     └─ li.group × 중분류
+│                 │        ├─ a.groupTitle  ← name → /category/OUTER/COAT
+│                 │        └─ ul > li > a × 소분류
+│                 │                         ← name → /category/OUTER/COAT/…
+│                 └─ div.tiles  (PC만, navTiles에 있는 대분류만)
+│                    ├─ a.tile > img + span "New In"   → ?sort=NEW
+│                    └─ a.tile > img + span "All {name}"
+├─ dialog.drawer [aria-labelledby=bag-title] BagDrawer.tsx ← 시안 panelMyCart
+│  ├─ div.head > h2#bag-title "Your Bag (n)" + button "Close"
+│  ├─ p "Your bag is empty." | "n item(s) in your bag."
+│  │                                         (목록은 장바구니 쪽 차례)
+│  └─ a.cta "View Bag"                       → /bag
+├─ main#content                              ← 각 쪽 (02 메인부터)
+└─ footer.footer                             SiteFooter.tsx ← 시안 footer
+   └─ div.container
+      ├─ div.top
+      │  ├─ div.brand > a.logo "MONOWAVE" + small "© 2026 MONOWAVE"
+      │  ├─ section > h2 "Shop" + ul > li > a × 대분류 ← 같은 트리 API
+      │  ├─ section > h2 "Customer Service" + ul
+      │  │     (Track Your Order → /account/orders,
+      │  │      Shipping &amp; Returns → /shipping-returns, Contact)
+      │  └─ section > h2 "Legal" + ul (Terms &amp; Conditions, Privacy Policy)
+      └─ dl.business > div × 6 > dt + dd      ← config/site.ts (IM-349 A)
+         Company, CEO, Address, Business Reg. No.,
+         Mail-order Reg. No., Customer Service</pre>
+</div>
+
+<div class="side">
+<h2>읽는 API와 값</h2>
+<table>
+<colgroup><col style="width:27%"><col style="width:73%"></colgroup>
+<tr><th>부분</th><th>원천</th></tr>
+<tr><td>메가 메뉴·푸터 Shop</td><td><code>GET /api/categories</code> (머리글 <code>X-Sales-Channel</code>, IM-36 A). 응답 <code>CategoryNode</code>: <code>pathKey</code>(경로 키 <code>CATEGORY_PATH_KEY_VAL</code>), <code>parentPathKey</code>, <code>name</code>(<code>CATEGORY_ENGLISH_NM</code>), 한글 이름, 정렬, <code>styleCount</code>(하위 포함 지금 보이는 스타일 수), <code>children</code>. 사용 중 분류만, 상위가 중지된 하위는 뺌. 고객 앱은 서버에서 <code>'use cache'</code> + <code>cacheLife('minutes')</code>로 읽고 <code>styleCount</code> 0인 분류를 숨김 (<code>lib/catalog.ts</code>, <code>lib/category.ts</code>)</td></tr>
+<tr><td>판매 채널</td><td>요청 User-Agent로 <code>PC</code>·<code>MOBILE_WEB</code> (<code>lib/channel.ts</code>). 푸터는 <code>PC</code> 트리</td></tr>
+<tr><td>Bag (n)</td><td><code>localStorage</code> 장바구니 줄 수량 합 (<code>components/layout/bag.ts</code>, IM-339 A, 서버 장바구니 2차 그대로)</td></tr>
+<tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지 2장). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 맞는 이미지가 없어 타일 없음</td></tr>
+<tr><td>사업자 정보</td><td><code>config/site.ts</code> <code>business</code> (데모 값, 전자상거래법 10조 표시 항목)</td></tr>
+</table>
+
+<h2>정한 것</h2>
+<table>
+<colgroup><col style="width:12%"><col style="width:88%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-347 A</td><td>헤더 메뉴 = 관리 분류 대분류 7개. 펼치면 See all · 중분류 제목 · 소분류 링크 · 타일 2장. 성별 탭은 상품 목록 쪽 차례에 다시 정함</td></tr>
+<tr><td>IM-348 A</td><td>헤더에 검색 버튼 없음 (1차는 검색어 검색 없음, PC-351 A)</td></tr>
+<tr><td>IM-349 A</td><td>푸터: Shop · Customer Service · Legal 링크 + 사업자 정보, 뉴스레터 없음</td></tr>
+<tr><td>IM-350 A</td><td>백엔드 <code>GET /api/categories</code> (PC-352 A 구현 넘김)</td></tr>
+<tr><td>IM-351 A</td><td>공통 <code>.container</code> 최대 1280px 가운데, 헤더·메뉴 패널·본문·푸터가 같은 폭. 메가 메뉴 타일은 분류 바로 옆, 푸터는 4칸 격자, 본문과 푸터 사이 90px, 짧은 쪽에서도 푸터가 화면 아래</td></tr>
+<tr><td>IM-352 A</td><td>모바일 우선, <code>min-width: 768px</code>·<code>1024px</code>에서 덧입힘 (아래 표, 값은 <code>frontend/tokens.css</code>)</td></tr>
+</table>
+
+<h2>반응형 구간 (IM-352 A)</h2>
+<table>
+<colgroup><col style="width:22%"><col style="width:26%"><col style="width:26%"><col style="width:26%"></colgroup>
+<tr><th>항목</th><th>모바일 ~767</th><th>태블릿 768~1023</th><th>PC 1024~</th></tr>
+<tr><td>컨테이너 좌우 여백</td><td>20px</td><td>32px</td><td>40px, 최대 1280px</td></tr>
+<tr><td>헤더 메뉴</td><td>햄버거 → 세로 펼침</td><td>햄버거 → 세로 펼침</td><td>대분류 줄 + 메가 메뉴</td></tr>
+<tr><td>유틸리티 줄</td><td>Account, Bag</td><td colspan="2">Customer Service, Account, Bag</td></tr>
+<tr><td>로고</td><td>20px</td><td>24px</td><td>28px</td></tr>
+<tr><td>상품 그리드 (<code>--grid-cols</code>)</td><td>2열</td><td>3열</td><td>4열</td></tr>
+<tr><td>푸터</td><td>로고 → 링크 2열 → 사업자 정보</td><td colspan="2">로고 + 링크 3묶음 같은 폭 4칸 격자</td></tr>
+</table>
+</div>
+</div>
+
+<div class="pg">
+<h2>실제 화면 (2026-12-13, 데모 데이터, 백엔드 8089 + 고객 앱 3000)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_01_pc_menu.png" style="width:118mm">PC 1440px · TOP 메가 메뉴 펼침</div>
+<div class="shot"><img src="img/customer_01_tablet_menu.png" style="height:118mm">태블릿 820px · 햄버거 메뉴 펼침</div>
+<div class="shot"><img src="img/customer_01_mobile_menu.png" style="height:118mm">모바일 390px · 햄버거 메뉴 펼침</div>
+</div>
+<ul class="note">
+<li>시안과 다른 점: 시안은 체크박스로 메뉴를 여닫지만, 여기서는 진짜 <code>button</code> + <code>aria-expanded</code>로 키보드로 열고 Esc·바깥 클릭·링크 클릭으로 닫습니다. 시안의 Collaboration·Stores·Email Sign Up은 설계에 없어 두지 않았습니다.</li>
+<li>Account는 지금 로그인 여부와 관계없이 같은 글자입니다. 로그인 쪽 차례에 로그인 상태(Sign in / Account)를 붙입니다.</li>
+<li>메뉴·푸터 링크가 가리키는 <code>/category/…</code>, <code>/account</code>, <code>/bag</code>, <code>/terms</code> 등은 그 쪽 차례에 만듭니다.</li>
+</ul>
+</div>
+</body></html>

@@ -50,8 +50,14 @@
   --sp90: 90px;
   --sp120: 120px;
   --gutter: 10px;
-  --gutter-header: 2.9%;
   --section-y: 60px;
+
+  /* 반응형 (구현 IM-351 A, IM-352 A): 모바일 우선, 구간 768px(태블릿)·1024px(PC).
+     미디어 쿼리는 변수를 읽지 못해 각 CSS가 같은 숫자(768, 1024)를 쓴다. 바꾸면 frontend 안에서 "768px"·"1024px"을 함께 고친다. */
+  --container-max: 1280px;
+  --container-pad: 20px; /* 모바일. 태블릿 32px, PC 40px는 아래 미디어 쿼리 */
+  --logo-size: 20px;
+  --grid-cols: 2;
 
   /* 글꼴: 각 앱이 웹 글꼴 변수(--font-serif-face, --font-sans-face)를 채운다 */
   --font-serif: var(--font-serif-face, "Old Standard TT"), Georgia, serif;
@@ -62,4 +68,20 @@
   --fs-l: 20px;
   --fs-xl: 28px;
   --fs-xxl: 40px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --container-pad: 32px;
+    --logo-size: 24px;
+    --grid-cols: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --container-pad: 40px;
+    --logo-size: 28px;
+    --grid-cols: 4;
+  }
 }

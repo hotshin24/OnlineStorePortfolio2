@@ -1,0 +1,56 @@
+/* 장바구니 서랍 (시안 panelMyCart): 오른쪽에서 열리는 dialog */
+.drawer {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: none;
+  width: min(420px, 100vw);
+  border: 0;
+  padding: var(--sp30);
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+
+.drawer::backdrop {
+  background: var(--c-overlay);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--c-line);
+  padding-bottom: var(--sp15);
+}
+
+.head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: var(--fs-l);
+}
+
+.close {
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.empty {
+  margin: var(--sp30) 0;
+  color: var(--c-text-sub);
+}
+
+.cta {
+  display: block;
+  text-align: center;
+  padding: var(--sp15);
+  background: var(--c-text-strong);
+  color: var(--c-paper);
+  font-size: var(--fs-s);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}

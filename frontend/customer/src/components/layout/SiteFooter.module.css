@@ -1,0 +1,88 @@
+/* 공통 푸터 (시안 footer). 모바일: 로고 → 링크 2열 → 사업자 정보, 태블릿 이상: 로고 1칸 + 링크 3칸 격자 (IM-351 A, IM-352 A) */
+.footer {
+  margin-top: var(--sp90);
+  padding-block: var(--sp50) var(--sp40);
+  background: var(--c-surface);
+  font-size: var(--fs-s);
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp30) var(--sp20);
+}
+
+.brand {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--sp10);
+  align-content: start;
+}
+
+.logo {
+  font-family: var(--font-serif);
+  font-size: var(--fs-l);
+  letter-spacing: 0.3em;
+  color: var(--c-text-strong);
+}
+
+.brand small {
+  color: var(--c-text-muted);
+}
+
+.top h2 {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-text-strong);
+}
+
+.top ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp10);
+  color: var(--c-text-sub);
+}
+
+.top a:hover {
+  color: var(--c-text-strong);
+  text-decoration: underline;
+}
+
+.business {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp40) 0 0;
+  padding-top: var(--sp20);
+  border-top: 1px solid var(--c-line);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.business div {
+  display: flex;
+  gap: var(--sp05);
+}
+
+.business dt::after {
+  content: ":";
+}
+
+.business dd {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .top {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .brand {
+    grid-column: auto;
+  }
+}

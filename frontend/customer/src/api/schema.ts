@@ -356,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -583,6 +599,7 @@ export interface components {
             compareBaseFromAt?: string;
             /** Format: int32 */
             discountRt?: number;
+            sizes?: components["schemas"]["Size"][];
         };
         Page: {
             items?: components["schemas"]["ProductCard"][];
@@ -603,6 +620,14 @@ export interface components {
             firstDisplayedAt?: string;
             soldOut?: boolean;
             colors?: components["schemas"]["ColorChip"][];
+        };
+        Size: {
+            /** Format: int64 */
+            skuId?: number;
+            sizeCd?: string;
+            salePriceAmt?: number;
+            soldOut?: boolean;
+            purchasable?: boolean;
         };
         Color: {
             /** Format: int64 */
@@ -726,6 +751,21 @@ export interface components {
             nickname?: string;
             memberStatusCd?: string;
             gradeCd?: string;
+        };
+        CategoryNode: {
+            /** Format: int64 */
+            categoryId?: number;
+            /** Format: int32 */
+            level?: number;
+            pathKey?: string;
+            parentPathKey?: string;
+            name?: string;
+            nameKo?: string;
+            /** Format: int32 */
+            sortSn?: number;
+            /** Format: int64 */
+            styleCnt?: number;
+            children?: components["schemas"]["CategoryNode"][];
         };
     };
     responses: never;
@@ -1246,6 +1286,7 @@ export interface operations {
         parameters: {
             query?: {
                 category?: string;
+                gender?: "MALE" | "FEMALE";
                 sort?: "NEW" | "PRICE_ASC";
                 cursor?: string;
                 size?: number;
@@ -1333,6 +1374,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    categories: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CategoryNode"][];
                 };
             };
         };

@@ -1,0 +1,63 @@
+/* 가로 스크롤 줄 (IM-357 A): 한 화면에 모바일 2.5개, 태블릿 3개, PC 4개 */
+.rail {
+  position: relative;
+}
+
+.list {
+  --visible: 2.5;
+  --gap: var(--sp15);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--gap) * (var(--visible) - 1)) / var(--visible));
+  gap: var(--gap);
+  margin: 0;
+  padding: 0 0 var(--sp10);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  scroll-snap-align: start;
+}
+
+.arrows {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .list {
+    --visible: 3;
+    --gap: var(--sp20);
+  }
+}
+
+@media (min-width: 1024px) {
+  .list {
+    --visible: 4;
+    --gap: var(--sp30);
+  }
+
+  .arrows {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--sp10);
+    margin-top: var(--sp10);
+  }
+
+  .arrows button {
+    width: 36px;
+    height: 36px;
+    font-size: var(--fs-l);
+    line-height: 1;
+    color: var(--c-text);
+    background: none;
+    border: 1px solid var(--c-line);
+    cursor: pointer;
+  }
+}

@@ -1,0 +1,150 @@
+/* 메인 블록 (시안 .indexContainer). 모바일 우선, 768px·1024px 구간 (IM-352 A) */
+.section {
+  margin-top: var(--sp60);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-l);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.text {
+  margin: var(--sp10) 0 0;
+  max-width: 560px;
+  color: var(--c-text-sub);
+  font-size: var(--fs-s);
+  line-height: 1.6;
+}
+
+.center {
+  text-align: center;
+}
+
+.railHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--sp20);
+  margin-bottom: var(--sp25);
+}
+
+.more,
+.btn {
+  flex: none;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 2px;
+}
+
+.skeleton {
+  height: 420px;
+  background: var(--c-surface);
+  opacity: 0.5;
+}
+
+/* 에디토리얼 배너: 모바일은 이미지 → 글, PC는 좌우 (시안 floatingBox lCapRimg / lImgRcap) */
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp25);
+}
+
+.bannerImage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.bannerImage img {
+  object-fit: cover;
+}
+
+.bannerText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp15);
+}
+
+.bannerText .text {
+  margin: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp15);
+  margin: var(--sp25) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+}
+
+.tileImage {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.tileImage img {
+  object-fit: cover;
+}
+
+.tileName {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .section {
+    margin-top: var(--sp90);
+  }
+
+  .title {
+    font-size: var(--fs-xl);
+  }
+
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--sp20);
+  }
+}
+
+@media (min-width: 1024px) {
+  .banner {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--sp60);
+  }
+
+  .imageRight {
+    flex-direction: row-reverse;
+  }
+
+  .bannerImage {
+    flex: 3;
+  }
+
+  .bannerText {
+    flex: 2;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(7, 1fr);
+  }
+}

@@ -14,6 +14,9 @@ body {
 }
 
 body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--c-bg);
   color: var(--c-text);
   font-family: var(--font-sans);
@@ -34,4 +37,32 @@ img {
 :focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
+}
+
+/* 짧은 쪽에서도 푸터가 화면 아래에 붙도록 본문이 남은 높이를 채운다 */
+#content {
+  flex: 1;
+}
+
+/* 공통 컨테이너 (구현 IM-351 A): 최대 1280px 가운데, 좌우 여백은 구간별 토큰 (IM-352 A) */
+.container {
+  width: 100%;
+  max-width: calc(var(--container-max) + var(--container-pad) * 2);
+  margin-inline: auto;
+  padding-inline: var(--container-pad);
+}
+
+/* 키보드 사용자를 위한 본문 바로가기 (시안 README §6의 키보드 접근 한계 보완) */
+.skip-link {
+  position: absolute;
+  left: var(--sp10);
+  top: -100px;
+  z-index: 100;
+  padding: var(--sp10) var(--sp15);
+  background: var(--c-text-strong);
+  color: var(--c-paper);
+}
+
+.skip-link:focus {
+  top: var(--sp10);
 }

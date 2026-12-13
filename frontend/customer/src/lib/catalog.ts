@@ -1,0 +1,43 @@
+import "server-only";
+import { cacheLife } from "next/cache";
+import type { CategoryNode } from "./category";
+import type { Gender, ProductCardData } from "./product";
+import type { SalesChannel } from "./channel";
+
+// 서버에서 백엔드를 바로 부른다(브라우저는 같은 출처 /api/**를 부르고 Next가 넘김, IM-343 A).
+const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8089";
+
+/** 메뉴용 관리 분류 트리 (구현 IM-350 A). 분류는 자주 바뀌지 않아 몇 분 캐시한다. 백엔드가 꺼져 있으면 빈 메뉴 */
+export async function getCategories(channel: SalesChannel): Promise<CategoryNode[]> {
+  "use cache";
+  cacheLife("minutes");
+  try {
+    const res = await fetch(`${backendUrl}/api/categories`, { headers: { "X-Sales-Channel": channel } });
+    if (!res.ok) return [];
+    return (await res.json()) as CategoryNode[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 상품 목록 첫 쪽 (GET /api/products, IM-32 B). 메인 New In 줄은 성별 조건 + 신상품순 (IM-353 B, IM-355 A).
+ * 가격·품절이 바뀌므로 짧게(초 단위) 캐시한다. 백엔드가 꺼져 있으면 빈 목록
+ */
+export async function getProducts(
+  channel: SalesChannel,
+  q: { gender?: Gender; category?: string; sort?: "NEW" | "PRICE_ASC"; size?: number },
+): Promise<ProductCardData[]> {
+  "use cache";
+  cacheLife("seconds");
+  const params = new URLSearchParams({ sort: q.sort ?? "NEW", size: String(q.size ?? 8) });
+  if (q.gender) params.set("gender", q.gender);
+  if (q.category) params.set("category", q.category);
+  try {
+    const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
+    if (!res.ok) return [];
+    return ((await res.json()).items ?? []) as ProductCardData[];
+  } catch {
+    return [];
+  }
+}

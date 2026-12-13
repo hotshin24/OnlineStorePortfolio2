@@ -21,14 +21,15 @@ public class ProductController {
         this.service = service;
     }
 
-    /** 목록: category = 관리 분류 경로 키(`TOP`, `TOP/KNIT`), sort = NEW(신상품순)·PRICE_ASC(낮은 가격순), cursor = 이전 응답의 nextCursor */
+    /** 목록: category = 관리 분류 경로 키(`TOP`, `TOP/KNIT`), gender = MALE·FEMALE(공용 포함, IM-355 A), sort = NEW(신상품순)·PRICE_ASC(낮은 가격순), cursor = 이전 응답의 nextCursor */
     @GetMapping
     public ProductQueryService.Page list(@RequestHeader(SalesChannel.HEADER) SalesChannel channel,
                                          @RequestParam(required = false) String category,
+                                         @RequestParam(required = false) ProductQueryService.Gender gender,
                                          @RequestParam(defaultValue = "NEW") ProductQueryService.Sort sort,
                                          @RequestParam(required = false) String cursor,
                                          @RequestParam(defaultValue = "40") int size) {
-        return service.list(channel, category, sort, cursor, size);
+        return service.list(channel, category, gender, sort, cursor, size);
     }
 
     @GetMapping("/{styleNo}")

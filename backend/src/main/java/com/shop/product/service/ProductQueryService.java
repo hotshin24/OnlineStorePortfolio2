@@ -46,28 +46,62 @@ public class ProductQueryService {
         this.orderProps = orderProps;
     }
 
-    public Page list(SalesChannel channel, String categoryPath, Sort sort, String cursor, int size) {
+    /** 성별 조건 (구현 IM-355 A): 공용 상품은 양쪽에 보인다 */
+    public enum Gender { MALE, FEMALE }
+
+    public Page list(SalesChannel channel, String categoryPath, Gender gender, Sort sort, String cursor, int size) {
         int n = Math.min(Math.max(size, 1), MAX_SIZE);
         LocalDateTime now = LocalDateTime.now(clock);
         Cursor c = cursor == null || cursor.isBlank() ? null : Cursor.decode(cursor, sort);
-        List<ProductCard> rows = mapper.findCards(now, channel.name(), blankToNull(categoryPath), sort.name(),
+        List<ProductCard> rows = mapper.findCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name(), sort.name(),
                 c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1);
         boolean more = rows.size() > n;
         List<ProductCard> items = more ? rows.subList(0, n) : rows;
         if (!items.isEmpty()) {
             Map<Long, ProductCard> byId = items.stream().collect(Collectors.toMap(p -> p.styleId, Function.identity()));
+            Map<Long, ProductCard.ColorChip> chips = new java.util.LinkedHashMap<>();
             mapper.findColorChips(now, List.copyOf(byId.keySet())).forEach(ch -> {
                 ch.discountRt = PriceBatchService.rate(ch.compareBasePriceAmt, ch.salePriceAmt);
                 byId.get(ch.styleId).colors.add(ch);
+                chips.put(ch.styleColorId, ch);
             });
-            // 품절: 보이는 사이즈가 하나도 없거나 모두 품절 (IM-41 A)
-            List<Map<String, Long>> skus = mapper.findCardSkus(now, List.copyOf(byId.keySet()));
-            Map<Long, Availability> av = stock.availability(skus.stream().map(m -> m.get("skuId")).collect(Collectors.toSet()));
+            // 사이즈와 품절: 보이는 컬러의 보이는 SKU. 판정은 상세와 같다 (IM-41 A, 카드 담기 IM-356 B)
             items.forEach(p -> p.soldOut = true);
-            for (Map<String, Long> m : skus) if (!av.get(m.get("skuId")).soldOut()) byId.get(m.get("styleId")).soldOut = false;
+            if (!chips.isEmpty()) {
+                List<ProductDetail.Sku> skus = mapper.findSkus(List.copyOf(chips.keySet()));
+                Map<Long, Availability> av = stock.availability(skus.stream().map(k -> k.skuId).collect(Collectors.toSet()));
+                for (ProductDetail.Sku k : skus) {
+                    ProductCard.ColorChip ch = chips.get(k.styleColorId);
+                    ProductCard p = byId.get(ch.styleId);
+                    judge(now, k, ch.salePriceAmt, av.get(k.skuId), worst(p.saleStatusCd, ch.saleStatusCd, k.saleStatusCd),
+                            first(k.saleStartAt, ch.saleStartAt, p.saleStartAt), first(k.saleEndAt, ch.saleEndAt, p.saleEndAt));
+                    ProductCard.Size z = new ProductCard.Size();
+                    z.skuId = k.skuId;
+                    z.sizeCd = k.sizeCd;
+                    z.salePriceAmt = k.salePriceAmt;
+                    z.soldOut = k.soldOut;
+                    z.purchasable = k.purchasable;
+                    ch.sizes.add(z);
+                    if (!k.soldOut) p.soldOut = false;
+                }
+            }
         }
         String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
         return new Page(List.copyOf(items), next);
+    }
+
+    /** 고객 메뉴 트리 (IM-350 A): 대 → 중 → 소, 정렬 순. 스타일 수 0인 분류도 담고 화면이 숨긴다 */
+    public List<com.shop.product.domain.CategoryNode> categories(SalesChannel channel) {
+        List<com.shop.product.domain.CategoryNode> rows = mapper.findCategoryNodes(LocalDateTime.now(clock), channel.name());
+        Map<String, com.shop.product.domain.CategoryNode> byPath = new java.util.HashMap<>();
+        List<com.shop.product.domain.CategoryNode> roots = new java.util.ArrayList<>();
+        for (var n : rows) {
+            byPath.put(n.pathKey, n);
+            var parent = n.parentPathKey == null ? null : byPath.get(n.parentPathKey);
+            if (parent != null) parent.children.add(n);
+            else if (n.level == 1) roots.add(n);  // 상위가 중지된 하위 분류는 메뉴에 걸 곳이 없어 뺀다
+        }
+        return roots;
     }
 
     public ProductDetail detail(SalesChannel channel, String styleNo) {
@@ -85,16 +119,8 @@ public class ProductQueryService {
             Map<Long, Availability> av = stock.availability(skus.stream().map(k -> k.skuId).collect(Collectors.toSet()));
             for (ProductDetail.Sku k : skus) {
                 ProductDetail.Color c = byId.get(k.styleColorId);
-                k.salePriceAmt = c.salePriceAmt == null ? null : c.salePriceAmt.add(k.extraPriceAmt == null ? BigDecimal.ZERO : k.extraPriceAmt);
-                // 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (NULL이면 상위를 따름, PC-126 A, PC-139 A), 상위가 중지면 판매하지 않는다
-                LocalDateTime start = first(k.saleStartAt, c.saleStartAt, d.styleSaleStartAt);
-                LocalDateTime end = first(k.saleEndAt, c.saleEndAt, d.styleSaleEndAt);
-                String status = worst(d.styleSaleStatusCd, c.saleStatusCd, k.saleStatusCd);
-                k.saleState = state(now, status, start, end);
-                Availability a = av.get(k.skuId);
-                k.soldOut = a.soldOut();
-                k.remainingQty = a.remainingQty();
-                k.purchasable = "ON_SALE".equals(k.saleState) && k.salePriceAmt != null && !k.soldOut;
+                judge(now, k, c.salePriceAmt, av.get(k.skuId), worst(d.styleSaleStatusCd, c.saleStatusCd, k.saleStatusCd),
+                        first(k.saleStartAt, c.saleStartAt, d.styleSaleStartAt), first(k.saleEndAt, c.saleEndAt, d.styleSaleEndAt));
                 c.skus.add(k);
             }
             for (ProductDetail.Color c : d.colors) {
@@ -108,6 +134,19 @@ public class ProductQueryService {
         d.media = mapper.findMedia(now, channel.name(), d.styleId).stream()
                 .filter(m -> m.styleColorId == null || colorIds.contains(m.styleColorId)).toList();
         return d;
+    }
+
+    /**
+     * SKU 한 줄의 최종가·판매 상태·품절·구매 가능 (상세와 카드가 같이 씀).
+     * 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (NULL이면 상위를 따름, PC-126 A, PC-139 A), 상위가 중지면 판매하지 않는다
+     */
+    private static void judge(LocalDateTime now, ProductDetail.Sku k, BigDecimal colorPrice, Availability a,
+                              String status, LocalDateTime start, LocalDateTime end) {
+        k.salePriceAmt = colorPrice == null ? null : colorPrice.add(k.extraPriceAmt == null ? BigDecimal.ZERO : k.extraPriceAmt);
+        k.saleState = state(now, status, start, end);
+        k.soldOut = a.soldOut();
+        k.remainingQty = a.remainingQty();
+        k.purchasable = "ON_SALE".equals(k.saleState) && k.salePriceAmt != null && !k.soldOut;
     }
 
     /** 표시용 판매 상태. 상태 코드가 판매 중이어도 기간 밖이면 시작 전·종료 (PC-45 A: 종료 뒤에도 상태 코드는 그대로) */

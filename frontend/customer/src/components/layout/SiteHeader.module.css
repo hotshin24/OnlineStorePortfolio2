@@ -1,0 +1,135 @@
+/* 공통 헤더 (시안 header: 유틸리티 줄 → 로고 → 메가 메뉴). 모바일 우선, 768px·1024px 구간 (IM-352 A) */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--c-bg);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.utilityBar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding-block: var(--sp10);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-sub);
+}
+
+.utilityLeft {
+  display: none; /* 모바일에서는 Account, Bag만 */
+}
+
+.utilityRight {
+  display: flex;
+  gap: var(--sp20);
+  align-items: center;
+}
+
+.utilityButton {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.utilityLeft a:hover,
+.utilityRight a:hover,
+.utilityButton:hover {
+  color: var(--c-text-strong);
+}
+
+.brandRow {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-block: var(--sp05) var(--sp15);
+}
+
+.logo {
+  font-family: var(--font-serif);
+  font-size: var(--logo-size);
+  letter-spacing: 0.3em;
+  padding-left: 0.3em; /* 자간만큼 가운데 맞춤 */
+  color: var(--c-text-strong);
+}
+
+.menuToggle {
+  position: absolute;
+  left: calc(var(--container-pad) - 6px);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.burger,
+.burger::before,
+.burger::after {
+  display: block;
+  width: 20px;
+  height: 1px;
+  background: var(--c-text-strong);
+  content: "";
+}
+
+.burger {
+  position: relative;
+}
+
+.burger::before {
+  position: absolute;
+  top: -6px;
+}
+
+.burger::after {
+  position: absolute;
+  top: 6px;
+}
+
+.navPlaceholder {
+  display: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 태블릿: 유틸리티 줄 양쪽 */
+@media (min-width: 768px) {
+  .utilityBar {
+    justify-content: space-between;
+  }
+
+  .utilityLeft {
+    display: flex;
+    gap: var(--sp20);
+  }
+}
+
+/* PC: 햄버거 대신 대분류 줄 + 메가 메뉴 */
+@media (min-width: 1024px) {
+  .menuToggle {
+    display: none;
+  }
+
+  .navPlaceholder {
+    display: block;
+    height: 41px;
+  }
+}

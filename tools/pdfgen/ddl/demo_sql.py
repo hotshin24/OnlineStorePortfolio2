@@ -84,6 +84,15 @@ COLOR_WORDS = [('Black', 'BLACK', '#111111'), ('White', 'WHITE', '#F7F5F0'), ('I
   ('Charcoal', 'GRAY', '#3C3C3C'), ('CharcoalMelange', 'GRAY', '#4A4A4A'), ('OatmealMelange', 'BEIGE', '#CFC3AE'), ('DarkBrownMelange', 'BROWN', '#4B3628'),
   ('Gold', 'YELLOW', '#C8A951'), ('Silver', 'GRAY', '#BFC1C2')]
 _CW = {n: (f, h) for n, f, h in COLOR_WORDS}
+# 메가 메뉴 타일 이미지 (고객 화면 공통 레이아웃, 구현 IM-336 A): 대분류 경로 키 → 시안 에디토리얼 이미지. 없는 대분류는 나중에 넣음 (사용자 2026-12-13)
+EDITORIAL = {'OUTER': ['index_category_mens_01.webp', 'index_category_womens_01.webp'],
+             'TOP': ['listPage_mens_knitwear.webp', 'index_category_womens_02.webp'],
+             'BOTTOM': ['listPage_mens_trousers.webp', 'listPage_womens_trousers.webp'],
+             'DRESS': ['listPage_womens_dresses.webp', 'listPage_womens_bg_01.webp'],
+             'BAG': ['index_category_bags_01.webp', 'listPage_bags_loafer.webp'],
+             'ACC': ['index_category_acc_01.webp', 'index_category_acc_02.webp']}
+# 메인 히어로·배너 이미지 (고객 02 메인, 구현 IM-354 A). 고객 앱 config/home.ts가 같은 이름을 쓴다
+HOME_EDITORIAL = ['index_bg_main.webp', 'index_collaboration_japanese.webp', 'index_bag_loafer.webp']
 MATERIAL = {'Leather': 'Leather', 'Suede': 'Suede', 'Denim': 'Denim', 'Canvas': 'Canvas'}
 
 NOW = '2026-11-01 10:00:00'
@@ -117,7 +126,22 @@ def image_index(src):
     return {k: sorted(v) for k, v in files.items()}
 
 
+def launch_times():
+    """스타일마다 출시(공개) 시각 (메인 New In, 구현 IM-359 A). 가장 최근부터 여성·남성·공용을 번갈아 6시간 간격으로 놓아
+    신상품순이 성별마다 다르게 보이게 한다. 가장 이른 출시가 11-01 10:00, 늦어도 11-13 (12-01 마크다운 전)"""
+    from datetime import datetime, timedelta
+    by = {g: [i for i, st in enumerate(STYLES) if st[4] == g] for g in ('FEMALE', 'MALE', 'UNISEX')}
+    order = []  # 가장 최근 → 오래된 순
+    while any(by.values()):
+        for g in ('FEMALE', 'MALE', 'FEMALE', 'MALE', 'UNISEX'):
+            if by[g]: order.append(by[g].pop())
+    base = datetime(2026, 11, 1, 10, 0)
+    n = len(order)
+    return {i: (base + timedelta(hours=6 * (n - 1 - rank))).strftime('%Y-%m-%d %H:%M:%S') for rank, i in enumerate(order)}
+
+
 def build(src):
+    launch = launch_times()
     data, warn = SEED.TD.build()
     if warn: sys.exit('테스트 데이터 경고: ' + '; '.join(warn[:5]))
     T = {t['t']: t for _, t, _ in data}
@@ -195,6 +219,8 @@ def build(src):
         st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, CATEGORY_ID=small['CATEGORY_ID'], TARGET_GENDER_CD=gender,
                   LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=sale, CURRENT_DISCOUNT_RT=md_pct or 0, LOWEST_SALE_PRICE_AMT=sale,
                   LOWEST_PRICE_DISCOUNT_RT=md_pct or 0, MAX_DISCOUNT_RT=50, **CREATED)
+        at = launch[n]
+        st.update(SALE_START_AT=at, DISPLAY_START_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
         rows['PRD_STYLE'].append(st)
         ct = copy.deepcopy(tmpl['PRD_STYLE_CONTENT']); ct.update(STYLE_ID=sid, MANUFACTURER_NM='MONOWAVE Co., Ltd.')
         rows['PRD_STYLE_CONTENT'].append(ct)
@@ -227,7 +253,7 @@ def build(src):
             sc = copy.deepcopy(tmpl['PRD_STYLE_COLOR'])
             sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, COLOR_ID=cm['COLOR_ID'], COLOR_DISPLAY_NM=disp, SORT_SN=ci + 1,
                       CURRENT_SALE_PRICE_AMT=sale, CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT=st['PRICE_CACHE_UPDATED_AT'],
-                      COLOR_HEX_VAL=None)
+                      COLOR_HEX_VAL=None, SALE_STATUS_CHANGED_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
             if md_pct: sc.update(COMPARE_BASE_PRICE_AMT=price, COMPARE_BASE_FROM_AT='2026-12-01 00:00:00')
             rows['PRD_STYLE_COLOR'].append(sc)
             files = imgs[(dept, key, cname)]
@@ -249,7 +275,8 @@ def build(src):
             for si, size in enumerate(sizes):
                 skid = nxt('SKU')
                 sk = copy.deepcopy(tmpl['PRD_SKU'])
-                sk.update(SKU_ID=skid, STYLE_COLOR_ID=scid, SIZE_CD=size, SKU_NO=f'{style_no}-{cm["COLOR_CD"]}-{size}', SORT_SN=si + 1)
+                sk.update(SKU_ID=skid, STYLE_COLOR_ID=scid, SIZE_CD=size, SKU_NO=f'{style_no}-{cm["COLOR_CD"]}-{size}', SORT_SN=si + 1,
+                          SALE_STATUS_CHANGED_AT=at, FIRST_SALE_STARTED_AT=at, CREATED_AT=at)
                 rows['PRD_SKU'].append(sk)
                 # 재고: 대부분 넉넉히, 일부는 품절·남은 수량 표시가 보이게 (상품 API 남은 수량 표시 기준 5개)
                 h = (sid * 31 + scid * 7 + si * 13) % 17
@@ -265,6 +292,7 @@ def build(src):
                 rows['INV_STOCK'].append(sk_st)
         nt = copy.deepcopy(tmpl['NOTICE'])
         group = small['ITEM_NOTICE_GROUP_CD']
+        nt.update(DISPLAY_START_AT=at, CREATED_AT=at)
         nt.update(DISPLAY_CONTENT_HIST_ID=nxt('DISPLAY'), STYLE_ID=sid, ITEM_NOTICE_GROUP_CD=group, CONTENT_HASH=f'SHA256(demo_{style_no}_notice_v1)',
                   CONTENT_JSON='{' + ', '.join(f'"{k}": "{v}"' for k, v in [('품목군', group), ('제조자', 'MONOWAVE Co., Ltd.'), ('제조국', 'Korea'),
                       ('제조연월', '2026-09'), ('품질보증기준', '1 year from purchase'), ('A/S 책임자와 전화번호', 'Customer Service 1588-0000'),
@@ -281,6 +309,8 @@ def build(src):
     rows['PRD_PRICE_CHANGE_REQUEST'] = [r1, r2]
     order = KEEP + ['PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_PRICE_HIST', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_STYLE_MEDIA',
                     'PRD_DISPLAY_CONTENT_HIST', 'INV_STOCK']
+    image_list += [(f, f'editorial/{f}') for fs in EDITORIAL.values() for f in fs]
+    image_list += [(f, f'editorial/{f}') for f in HOME_EDITORIAL]
     return T, rows, order, image_list
 
 
