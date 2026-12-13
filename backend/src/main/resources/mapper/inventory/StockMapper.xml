@@ -50,7 +50,7 @@
 
     <sql id="commitmentCols">
         c.STOCK_COMMITMENT_ID, c.STOCK_ID, st.SKU_ID, c.ORDER_ITEM_ID, c.STOCK_COMMITMENT_STATUS_CD,
-        c.COMMITTED_QTY, c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY, c.COMMITTED_AT
+        c.COMMITTED_QTY, c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY, c.COMMITTED_AT, c.INBOUND_PLAN_ID
     </sql>
 
     <!-- 진행 중 확보는 주문 상품당 하나 (UK_INV_STOCK_COMMITMENT_ACTIVE_ORDER_ITEM) -->
@@ -85,6 +85,7 @@
                LAST_RELEASED_AT = #{now},
                STOCK_COMMITMENT_STATUS_CD = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN 'CLOSED' ELSE STOCK_COMMITMENT_STATUS_CD END,
                CLOSED_AT = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN #{now} ELSE CLOSED_AT END,
+               INBOUND_PLAN_ID = CASE WHEN COMMITTED_QTY - SHIPPED_QTY - RELEASED_QTY = 0 THEN NULL ELSE INBOUND_PLAN_ID END,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = #{beforeStatusCd}
            AND REMAINING_COMMITTED_QTY &gt;= #{releaseQty}
@@ -97,10 +98,10 @@
 
     <insert id="insertEvent" useGeneratedKeys="true" keyProperty="stockCommitmentEventId">
         INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
-                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD,
+                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD, FROM_INBOUND_PLAN_ID,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockCommitmentId}, 'RELEASE', #{eventKeyVal}, #{beforeStatusCd}, #{afterStatusCd},
-                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{releaseReasonCd},
+                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{releaseReasonCd}, #{fromInboundPlanId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -183,6 +184,33 @@
                 #{inboundPlanId}, #{transferInboundPlanId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <!-- 입고 대기 확보를 주문 취소로 풀 때 입고 예정 확보 수량을 줄인다 (구현 IM-389 B, 창고 이동 확보 IC-362 B) -->
+    <update id="subtractInboundCommitted">
+        UPDATE INV_INBOUND_PLAN
+           SET COMMITTED_QTY = COMMITTED_QTY - #{qty},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE INBOUND_PLAN_ID = #{planId} AND COMMITTED_QTY &gt;= #{qty}
+    </update>
+
+    <!-- 고객 철회 반품 순번 = 그 주문 상품의 앞 반품 원장 수 + 1 (반품 확인 1번 = 원장 1행, 구현 IM-390 A) -->
+    <select id="countWithdrawalReturns" resultType="int">
+        SELECT COUNT(*) FROM INV_STOCK_LEDGER
+         WHERE STOCK_LEDGER_REASON_CD = 'CUSTOMER_WITHDRAWAL_RETURN' AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
+           AND REVERSED_STOCK_LEDGER_ID IS NULL
+    </select>
+
+    <!-- 고객 철회 반품 (IC-544 A, 구현 IM-391 A): 정상·불량 + -->
+    <update id="addReturnedStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
+               DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveDelta},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+    </update>
 
     <!-- ================= 세트 풀기·되묶기 (구현 IM-277 A~IM-280 A) ================= -->
 

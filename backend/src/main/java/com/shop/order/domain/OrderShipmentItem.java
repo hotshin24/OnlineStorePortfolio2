@@ -11,6 +11,7 @@ public class OrderShipmentItem {
     public String orderItemStatusCd;
     public int orderQty;
     public int canceledQty;
+    public int returnedQty;
     public long rowVersionNo;
     public String deliveryServiceTypeCd;
     public LocalDate guaranteedArrivalDt;

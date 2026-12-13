@@ -47,6 +47,7 @@ public enum ErrorCode {
 
     // 상품
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 품번이거나 고객에게 보이지 않는 상품 (IM-33 A, PC-304 A)
+    BAG_SKU_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST),       // 장바구니 줄 조회 SKU가 50개 초과 (구현 IM-388 A, OC-369 A)
     INVALID_CURSOR(HttpStatus.BAD_REQUEST),                // 목록 커서가 잘못됐거나 정렬과 맞지 않음 (IM-35 B)
 
     // 재고
@@ -71,6 +72,10 @@ public enum ErrorCode {
     PAYMENT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),       // 같은 결제 요청 키를 다른 주문·용도에 씀 (PYC-23 A)
     ORDER_NOT_PAYABLE(HttpStatus.CONFLICT),                // 결제 대기가 아니거나 결제 기한이 지난 주문
     ORDER_ITEM_NOT_CONFIRMABLE(HttpStatus.CONFLICT),       // 배송 완료가 아닌 주문 상품의 고객 구매 확정 (IM-112 A)
+    ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT),             // 고객 주문 취소: 결제 완료 전이거나 창고 작업이 시작된 주문 (OC-370 A, IM-389 B)
+    WITHDRAWAL_RETURN_INVALID(HttpStatus.BAD_REQUEST),      // 반품 확인 입력 오류: 수량·정상·불량 합, 접수 경로·일시, 도착 일자 (IM-390 A, 결제 PYC-219 B)
+    WITHDRAWAL_RETURN_NOT_ALLOWED(HttpStatus.CONFLICT),    // 반품 확인을 받지 않는 주문 상품: 배송 완료·구매 확정이 아니거나 접수가 배송 완료 + 7일 뒤, 남은 수량 초과 (OC-371 A, OC-372 A)
+    WITHDRAWAL_STOCK_ROW_MISSING(HttpStatus.CONFLICT),     // 반품을 넣을 출고 창고에 그 SKU 현재고 행이 없음 (IM-391 A)
     PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음 (PYC-102 B)
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과 (9-2 A, IM-59 A)
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)

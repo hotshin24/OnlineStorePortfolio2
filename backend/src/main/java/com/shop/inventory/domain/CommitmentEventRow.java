@@ -13,4 +13,6 @@ public class CommitmentEventRow extends Audited {
     public int beforeRemainingCommittedQty;
     public int afterRemainingCommittedQty;
     public String releaseReasonCd;
+    /** 해제 전이 입고 대기·입고 예정 예약이면 그 입고 예정 (CK_INV_STOCK_COMMITMENT_EVENT_FROM_PLAN) */
+    public Long fromInboundPlanId;
 }

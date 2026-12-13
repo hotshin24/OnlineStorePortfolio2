@@ -66,12 +66,29 @@
          WHERE ri.SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId}
     </select>
 
+    <!-- 주문 상품의 앞 환불 합계: 결품 환불(출고 요청 상품으로)과 고객 철회 반품 환불(키 WITHDRAW:{주문 상품 ID}:, 구현 IM-392 A) -->
     <select id="sumItemOutOfStockRefunds" resultType="long">
         SELECT COALESCE(SUM(r.REFUND_TOTAL_AMT), 0)
           FROM PAY_REFUND_REQUEST r
-          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = r.SHIPMENT_REQUEST_ITEM_ID
-         WHERE r.PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND' AND ri.ORDER_ITEM_ID = #{orderItemId}
+          LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = r.SHIPMENT_REQUEST_ITEM_ID
+         WHERE ((r.PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND' AND ri.ORDER_ITEM_ID = #{orderItemId})
+                OR (r.PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')))
            <if test="beforeId != null">AND r.REFUND_REQUEST_ID &lt; #{beforeId}</if>
+    </select>
+
+    <!-- 반품 환불 금액 근거 (구현 IM-392 A): 결품 근거와 같은 값을 주문 상품으로 읽는다 -->
+    <select id="findItemRefundBasis" resultType="com.shop.payment.domain.OutOfStockBasis">
+        SELECT o.ORDER_ID, i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, d.ORDER_QTY, i.TAXATION_TYPE_CD,
+               o.BASE_DELIVERY_FEE_AMT + o.REMOTE_AREA_DELIVERY_FEE_AMT - o.DELIVERY_FEE_DISCOUNT_AMT AS NET_DELIVERY_FEE_AMT
+          FROM ORD_ORDER_ITEM i
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+         WHERE i.ORDER_ITEM_ID = #{orderItemId}
+    </select>
+
+    <!-- 결제에 걸린 환불 요청 합계 (고객 출고 전 취소의 남은 금액, 구현 IM-388 A) -->
+    <select id="sumPaymentRefunds" resultType="long">
+        SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST WHERE TARGET_PAYMENT_ID = #{paymentId}
     </select>
 
     <sql id="balanceCols">

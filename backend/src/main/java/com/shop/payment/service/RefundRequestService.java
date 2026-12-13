@@ -65,6 +65,48 @@ public class RefundRequestService {
         return insert(r, pay, amount, pay.approvedAt.toLocalDate(), now);
     }
 
+    /**
+     * 고객 출고 전 주문 전체 취소 환불 (주문 OC-370 A, 결제 PYC-218 A). 금액 = 정상 승인 결제의 승인 금액 − 그 결제에 이미 걸린 환불 요청 합계(결품 환불 등).
+     * 키 CANCEL:{주문 ID}:{결제 ID}, 기산일 = 취소 트랜잭션 일자(청약철회를 한 날, 결제 PYC-219 B). 남은 금액이 0이면 만들지 않고 null.
+     */
+    public RefundRequestRow createCustomerCancel(long orderId, LocalDateTime now) {
+        CancelBalance pay = mapper.findApprovedOrderPayment(orderId);
+        if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문 " + orderId + "의 승인된 결제가 없습니다.");
+        String key = "CANCEL:" + orderId + ":" + pay.paymentId;
+        RefundRequestRow same = mapper.findRefundByKey(key);
+        if (same != null) return same;
+        long amount = pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId);
+        if (amount <= 0) return null;
+        RefundRequestRow r = new RefundRequestRow();
+        r.orderId = orderId;
+        r.refundRequestKeyVal = key;
+        r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
+        return insert(r, pay, amount, now.toLocalDate(), now);
+    }
+
+    /**
+     * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면
+     * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]).
+     * 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null.
+     */
+    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, LocalDate arrivedDt, LocalDateTime now) {
+        String key = "WITHDRAW:" + orderItemId + ":" + seq;
+        RefundRequestRow same = mapper.findRefundByKey(key);
+        if (same != null) return same;
+        OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
+        if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
+        CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
+        if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문 " + b.orderId + "의 승인된 결제가 없습니다.");
+        long remaining = b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(orderItemId, null);
+        long amount = itemFinished ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * qty, (long) b.orderQty));
+        if (amount <= 0) return null;
+        RefundRequestRow r = new RefundRequestRow();
+        r.orderId = b.orderId;
+        r.refundRequestKeyVal = key;
+        r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
+        return insert(r, pay, amount, arrivedDt, now);
+    }
+
     /** 이상 승인·승인 금액 불일치 자동 전액 취소 (IM-92 A). 호출자가 결제 행을 승인으로 쓴 같은 트랜잭션 */
     public RefundRequestRow createAutoCancel(long orderId, long paymentId, long approvedAmt, boolean amountMismatch,
                                              LocalDate approvedDt, LocalDateTime now) {

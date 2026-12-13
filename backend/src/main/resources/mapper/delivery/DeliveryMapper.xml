@@ -140,6 +140,23 @@
            AND PACKED_TOTAL_QTY + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY + #{qty} &lt;= REQUEST_QTY
     </update>
 
+    <!-- 주문의 출고 요청 (고객 주문 취소, 구현 IM-389 B) -->
+    <select id="findRequestIdsByOrder" resultType="long">
+        SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = #{orderId} ORDER BY SHIPMENT_REQUEST_ID
+    </select>
+
+    <!-- 요청 상품 줄 취소 (DC-109 A): 남은 수량 조건으로 CK_DLV_SHIPMENT_REQUEST_ITEM_QTY 위반을 0행으로 받는다 -->
+    <update id="cancelRequestItem">
+        UPDATE DLV_SHIPMENT_REQUEST_ITEM
+           SET CANCELED_QTY = CANCELED_QTY + #{qty},
+               LAST_CANCELED_AT = #{at},
+               LAST_CANCEL_REASON_CD = #{reasonCd},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId} AND ROW_VER = #{expectRowVer}
+           AND PACKED_TOTAL_QTY + OUT_OF_STOCK_QTY + CANCELED_QTY + CANCEL_PENDING_QTY + #{qty} &lt;= REQUEST_QTY
+    </update>
+
     <update id="addShippedQty">
         UPDATE DLV_SHIPMENT_REQUEST_ITEM
            SET SHIPPED_QTY = SHIPPED_QTY + #{qty}, ROW_VER = ROW_VER + 1,
@@ -227,6 +244,14 @@
     <select id="lockWaybill" resultType="com.shop.delivery.domain.WaybillRow">
         SELECT <include refid="waybillCols"/> FROM DLV_WAYBILL WHERE WAYBILL_ID = #{waybillId} FOR UPDATE
     </select>
+
+    <!-- 1차 도착 예정일 (DC-231 A, 구현 IM-393 A): 출발 확정 트랜잭션이 유효 운송장 모두에 -->
+    <update id="setExpectedDeliveryDt">
+        UPDATE DLV_WAYBILL
+           SET EXPECTED_DELIVERY_DT = #{dt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE SHIPMENT_ID = #{shipmentId} AND WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED'
+    </update>
 
     <update id="updatePackVerified">
         UPDATE DLV_WAYBILL

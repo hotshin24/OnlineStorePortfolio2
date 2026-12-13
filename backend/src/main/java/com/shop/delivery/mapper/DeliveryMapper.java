@@ -42,6 +42,13 @@ public interface DeliveryMapper {
     /** 결품 반영 (DC-107 A). 0행이면 행 버전이 바뀌었거나 남은 수량을 넘음 */
     int addOutOfStock(ItemShortageChange change);
 
+    int setExpectedDeliveryDt(@Param("shipmentId") long shipmentId, @Param("dt") java.time.LocalDate dt, @Param("row") com.shop.common.persistence.Audited row);
+
+    List<Long> findRequestIdsByOrder(@Param("orderId") long orderId);
+
+    /** 줄 취소: shipmentRequestItemId, qty, at, reasonCd, expectRowVer (ItemShortageChange 모양을 그대로 쓴다) */
+    int cancelRequestItem(ItemShortageChange change);
+
     List<ShipmentRequestItemRow> findOpenRequestItemsByOrderItems(@Param("ids") Collection<Long> ids);
 
     List<java.util.Map<String, Object>> findLegalDeadlines(@Param("ids") Collection<Long> ids);

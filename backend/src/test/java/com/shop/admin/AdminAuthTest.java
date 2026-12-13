@@ -245,6 +245,10 @@ class AdminAuthTest {
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
+        // 반품 확인 환불 요청과 PG 취소 (IM-390 A)
+        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrderId);
@@ -297,6 +301,40 @@ class AdminAuthTest {
         assertThat(jdbc.queryForObject("SELECT LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", LocalDateTime.class)).isEqualTo(NOW);
         // 인증번호 행: 확인 완료, 원문은 저장하지 않음 (해시만)
         assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND VERIFIED_AT IS NOT NULL", maxCode)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("고객 철회 반품 확인 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 200·환불 요청 WITHDRAW, 같은 행 버전 재전송 409 (AD-51 A, IM-390 A)")
+    void withdrawalReturnHttp() throws Exception {
+        long req = paidRequest();
+        long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        long orderItem = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, item);
+        ActorContext.callAs(Actor.admin(21), () -> {
+            work.release(req);
+            ShipmentRow sh = work.createShipment(List.of(req));
+            IssuedWaybill w = work.issueWaybill(sh.shipmentId, List.of(new PackLine(item, 1)), "MEDIUM");
+            work.verifyPack(w.waybillId(), "BARCODE_SCAN");
+            work.dispatch(sh.shipmentId);
+            completion.markDelivered(w.waybillId(), NOW, "택배사 조회 화면");
+            return null;
+        });
+        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, orderItem);
+        String body = "{\"qty\": 1, \"normalQty\": 1, \"defectiveQty\": 0, \"receiptChannelCd\": \"PHONE\", \"receivedAt\": \"" + NOW
+                + "\", \"arrivedDt\": \"" + NOW.toLocalDate() + "\", \"memo\": \"단순 변심\", \"rowVersion\": " + ver + "}";
+        String url = "/api/admin/order-items/" + orderItem + "/withdrawal-returns";
+        Login md = fullLogin("md.kim", 7);
+        mvc.perform(md.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        Login bsn = fullLogin("wh.bsn", 22);
+        mvc.perform(bsn.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        Login ich = fullLogin("wh.ich", 21);
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderItemStatusCd").value("RETURNED")).andExpect(jsonPath("$.seq").value(1));
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL = ?", Integer.class, "WITHDRAW:" + orderItem + ":1"))
+                .isEqualTo(1);
     }
 
     @Test

@@ -226,7 +226,9 @@ public class StockCommitmentService {
             CommitmentRow c = mapper.findActiveByOrderItem(l.orderItemId());
             if (c == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + l.orderItemId() + "의 진행 중 재고 확보가 없습니다.");
             boolean ok = "RESERVED".equals(c.stockCommitmentStatusCd)
-                    || (reason == ReleaseReason.ORDER_CANCELED || reason == ReleaseReason.OUT_OF_STOCK) && "ALLOCATED".equals(c.stockCommitmentStatusCd);
+                    || (reason == ReleaseReason.ORDER_CANCELED || reason == ReleaseReason.OUT_OF_STOCK) && "ALLOCATED".equals(c.stockCommitmentStatusCd)
+                    // 재고 입고 대기 주문의 고객 취소 (구현 IM-389 B): 창고 이동 입고 대기 확보도 풀고 입고 예정 확보 수량을 줄인다
+                    || reason == ReleaseReason.ORDER_CANCELED && "WAITING_INBOUND".equals(c.stockCommitmentStatusCd);
             if (!ok) throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH,
                     "확보 상태 " + c.stockCommitmentStatusCd + "는 " + reason + "로 풀 수 없습니다.");
             int q = l.qty() == null ? c.remainingCommittedQty : l.qty();
@@ -259,6 +261,14 @@ public class StockCommitmentService {
             e.beforeRemainingCommittedQty = c.remainingCommittedQty;
             e.afterRemainingCommittedQty = after;
             e.releaseReasonCd = reason.name();
+            if ("WAITING_INBOUND".equals(c.stockCommitmentStatusCd)) {
+                // 입고 대기는 현재고 칸이 아니라 입고 예정 확보 수량에 잡혀 있다 (IC-362 B)
+                e.fromInboundPlanId = c.inboundPlanId;
+                mapper.insertEvent(e);
+                if (mapper.subtractInboundCommitted(c.inboundPlanId, w.qty(), new com.shop.inventory.domain.AdjustStockRow()) == 0)
+                    throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "입고 예정 " + c.inboundPlanId + "의 확보 수량이 맞지 않습니다.");
+                continue;
+            }
             mapper.insertEvent(e);
             int[] d = deltaByStock.computeIfAbsent(c.stockId, k -> new int[3]);
             if ("RESERVED".equals(c.stockCommitmentStatusCd)) d[0] -= w.qty(); else d[1] -= w.qty();

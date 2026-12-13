@@ -1,5 +1,6 @@
 package com.shop.inventory.mapper;
 
+import com.shop.inventory.domain.AdjustStockRow;
 import com.shop.inventory.domain.CommitmentChange;
 import com.shop.inventory.domain.CommitmentEventRow;
 import com.shop.inventory.domain.CommitmentPlace;
@@ -41,6 +42,14 @@ public interface StockMapper {
     boolean existsEvent(@Param("orderItemId") long orderItemId, @Param("eventKeyVal") String eventKeyVal);
 
     void insertEvent(CommitmentEventRow row);
+
+    /** 입고 대기 확보 해제만큼 입고 예정 확보 수량을 줄인다 (구현 IM-389 B) */
+    int subtractInboundCommitted(@Param("planId") long planId, @Param("qty") int qty, @Param("row") com.shop.common.persistence.Audited row);
+
+    /** 고객 철회 반품 정상·불량 + (IC-544 A) */
+    int addReturnedStock(AdjustStockRow row);
+
+    int countWithdrawalReturns(@Param("orderItemId") long orderItemId);
 
     /** 이 현재고의 확인 중 현장 발견 예외 (UK_INV_STOCK_EXCEPTION_CHECKING, 같은 대상에 하나) */
     StockExceptionRow lockCheckingFieldException(@Param("stockId") long stockId);

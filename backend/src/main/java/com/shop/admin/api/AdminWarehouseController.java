@@ -17,6 +17,11 @@ import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
 import com.shop.delivery.service.WarehouseWorkService.PackLine;
 import com.shop.delivery.service.WarehouseWorkService.ShortageResult;
 import com.shop.delivery.service.WarehouseWorkService.WorkResult;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.order.service.WithdrawalReturnService;
+import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
+import com.shop.order.service.WithdrawalReturnService.ReturnResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -24,6 +29,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -42,9 +48,11 @@ public class AdminWarehouseController {
     private final WaybillShortageService shortages;
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
+    private final WithdrawalReturnService returns;
 
     public AdminWarehouseController(WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
-                                    DeliveryWarehouses warehouses, AdminAuthorization authz) {
+                                    DeliveryWarehouses warehouses, AdminAuthorization authz, WithdrawalReturnService returns) {
+        this.returns = returns;
         this.work = work;
         this.completion = completion;
         this.shortages = shortages;
@@ -76,6 +84,10 @@ public class AdminWarehouseController {
     public record ReshipLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty) {}
 
     public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
+
+    /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
+    public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
+                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion) {}
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
@@ -154,6 +166,22 @@ public class AdminWarehouseController {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         ReshipResult r = shortages.requestMissingReship(id, body.lines().stream().map(l -> new ReshipInput(l.shipmentRequestItemId(), l.qty())).toList());
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
+    }
+
+    /**
+     * 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 관리자 AD-51 A, 구현 IM-390 A·IM-391 A). 출고 권한과, 그 주문 상품을 내보낸 출고의 창고가
+     * 담당 범위 안이어야 한다. 반품 재고도 그 창고에 넣는다.
+     */
+    @PostMapping("/order-items/{id}/withdrawal-returns")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public ReturnResult confirmWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                                @Valid @RequestBody WithdrawalReturnBody body) {
+        Long shipmentId = returns.shipmentOf(id);
+        if (shipmentId == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "출고되지 않은 주문 상품입니다.");
+        Long warehouseId = warehouses.ofShipment(shipmentId);
+        authz.requireWarehouses(p.adminUserId(), one(warehouseId));
+        return returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
+                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion()));
     }
 
     /** 없는 행은 창고 검사를 건너뛰고 서비스가 404를 낸다 */

@@ -122,6 +122,7 @@
                                 WHEN 'CLAIM_REFUND' THEN rr.CLAIM_ID IS NOT NULL
                                 WHEN 'ORDER_CHANGE_ADJUSTMENT' THEN rr.ORDER_CHANGE_HIST_ID IS NOT NULL
                                 WHEN 'OUT_OF_STOCK_CANCEL' THEN rr.PAYMENT_REFUND_REASON_CD &lt;=&gt; 'OUT_OF_STOCK_REFUND'
+                                WHEN 'CUSTOMER_WITHDRAWAL_CANCEL' THEN rr.PAYMENT_REFUND_REASON_CD &lt;=&gt; 'CUSTOMER_WITHDRAWAL_REFUND'
                                 ELSE rr.PAYMENT_REFUND_REASON_CD &lt;=&gt; c.PAYMENT_CANCEL_REASON_CD END)
             </when>
             <!-- 이체 참조 번호가 있으면 환불 방법 BANK_TRANSFER (PYC-212 A, PYC-125 A) -->

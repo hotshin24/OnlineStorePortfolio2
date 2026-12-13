@@ -171,6 +171,11 @@ public class WarehouseWorkService {
         return history.hold(r, reasonCd, now);
     }
 
+    /** 출발 일자에서 일반 2일, 도서산간(제주·도서산간) 3일 뒤 영업일 (택배 표준약관 14조, DC-26 A) */
+    static java.time.LocalDate expectedDeliveryDt(java.time.LocalDate shippedDt, String remoteAreaCd) {
+        return com.shop.common.time.BusinessDays.plus(shippedDt, "NONE".equals(remoteAreaCd) ? 2 : 3);
+    }
+
     private void transition(ShipmentRequestRow r, String newStatus, String reasonCd, Long sourceShipmentId, LocalDateTime now) {
         String before = r.shipmentRequestStatusCd;
         r.expectStatusCd = before;
@@ -533,6 +538,8 @@ public class WarehouseWorkService {
         if (mapper.updateShipment(s) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고가 다른 처리에서 바뀌었습니다.");
         s.rowVer++;
         history.shipment(s, "AWAITING_DISPATCH", "DISPATCHED", now);
+        // 도착 예정일 (DC-231 A, 구현 IM-393 A): 1차는 집화 이벤트가 없어 출발 일자 + 일반 2·도서산간 3영업일(토·일만 뺌, 영업일 달력 전 [확인 필요])
+        mapper.setExpectedDeliveryDt(shipmentId, expectedDeliveryDt(now.toLocalDate(), s.remoteAreaCd), new ShipmentRow());
 
         // 요청: 완료 = 모든 줄 출고 + 결품 + 확정 취소 = 요청 수량, 취소 대기 없음, 출고 합계 1 이상 (DC-50 A, DC-150 A)
         Map<Long, List<ShipmentRequestItemRow>> itemsByRequest = new TreeMap<>();

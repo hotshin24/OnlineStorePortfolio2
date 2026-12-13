@@ -18,4 +18,6 @@ public class CommitmentRow extends Audited {
     public int releasedQty;
     public int remainingCommittedQty;
     public LocalDateTime committedAt;
+    /** 입고 대기·입고 예정 예약이면 그 입고 예정 (CK_INV_STOCK_COMMITMENT_INBOUND_PLAN_ID) */
+    public Long inboundPlanId;
 }

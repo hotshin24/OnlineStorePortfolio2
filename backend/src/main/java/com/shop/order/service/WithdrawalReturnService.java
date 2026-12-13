@@ -1,0 +1,152 @@
+package com.shop.order.service;
+
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.inventory.service.StockWithdrawalService;
+import com.shop.order.domain.OrderItemShortageChange;
+import com.shop.order.domain.OrderItemStatusHistRow;
+import com.shop.order.domain.OrderShipmentItem;
+import com.shop.order.domain.OrderShipmentOrder;
+import com.shop.order.mapper.OrderMapper;
+import com.shop.payment.domain.RefundRequestRow;
+import com.shop.payment.service.RefundRequestService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 1차 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 재고 IC-544 A, 결제 PYC-218 A·PYC-219 B, 구현 IM-390 A~IM-392 A).
+ * 한 트랜잭션에서 주문 행 → 주문 상품 상세 잠금 → 검사 → 주문 상품 반품 수량(전량이면 RETURNED, 이력 ADMIN_ACTION)
+ * → 재고 원장 고객 철회 반품(정상·불량 +, 출고 창고) → 환불 요청(WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 창고 도착 일자).
+ * <ul>
+ *   <li>받는 주문 상품: 배송 완료 또는 구매 확정(OC-372 A, 접수가 7일 안이면 구매 확정 뒤에도 받고 구매 확정 → 반품 완료).</li>
+ *   <li>철회 기한은 고객센터 접수 일시로 본다: 접수 일자 ≤ 배송 완료 일자 + 7일, 배송 완료 일시 ≤ 접수 일시 ≤ 지금 (OC-372 A).</li>
+ *   <li>창고 도착 일자: 배송 완료 일자 ≤ 도착 일자 ≤ 오늘 (결제 PYC-219 B).</li>
+ *   <li>화면에서 본 주문 상품 상세 행 버전이 다르면 409 (두 번 눌러도 반품·환불 1건, IM-390 A). 순번 = 그 상품의 앞 반품 원장 수 + 1.</li>
+ *   <li>접수 경로·일시·도착 일자·메모는 재고 원장 사유 설명과 (상태가 바뀌면) 주문 상품 상태 이력 상세 사유에 남긴다(1차에는 문의 테이블이 없음, 반영 해석).</li>
+ * </ul>
+ */
+@Service
+public class WithdrawalReturnService {
+
+    public static final int WITHDRAWAL_DAYS = 7;   // 전자상거래법 17조 1항 (OC-371 A)
+    private static final Set<String> CHANNELS = Set.of("PHONE", "EMAIL");
+    private static final DateTimeFormatter MD_HM = DateTimeFormatter.ofPattern("MM-dd HH:mm");
+
+    public record ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt,
+                                LocalDate arrivedDt, String memo, long rowVersion) {}
+
+    public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
+                               long stockLedgerId, Long refundRequestId, Long refundAmt) {}
+
+    private final OrderMapper mapper;
+    private final OrderSummaryWriter summary;
+    private final StockWithdrawalService stock;
+    private final RefundRequestService refunds;
+    private final Clock clock;
+
+    public WithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockWithdrawalService stock,
+                                   RefundRequestService refunds, Clock clock) {
+        this.mapper = mapper;
+        this.summary = summary;
+        this.stock = stock;
+        this.refunds = refunds;
+        this.clock = clock;
+    }
+
+    /** 반품을 받을 창고 (그 주문 상품을 내보낸 출고의 창고, IM-391 A). 출고가 없으면 null */
+    public Long shipmentOf(long orderItemId) {
+        Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
+        if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
+        Object s = t.get("SHIPMENT_ID");
+        return s == null ? null : ((Number) s).longValue();
+    }
+
+    @Transactional
+    public ReturnResult confirm(long orderItemId, long warehouseId, ReturnRequest in) {
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        validate(in, now);
+        Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
+        if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
+        long orderId = ((Number) t.get("ORDER_ID")).longValue();
+        long skuId = ((Number) t.get("SKU_ID")).longValue();
+        Object sh = t.get("SHIPMENT_ID");
+        if (sh == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "출고되지 않은 주문 상품입니다.");
+        long shipmentId = ((Number) sh).longValue();
+        OrderShipmentOrder o = mapper.lockForShipment(orderId);
+        List<OrderShipmentItem> items = mapper.lockShipmentItems(orderId);
+        OrderShipmentItem it = items.stream().filter(i -> i.orderItemId == orderItemId).findFirst().orElseThrow();
+        if (it.rowVersionNo != in.rowVersion())
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품이 다른 처리에서 바뀌었습니다. 화면을 다시 읽어 주세요.");
+        if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || it.deliveredAt == null)
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송 완료·구매 확정 주문 상품만 반품 확인을 받습니다. 지금 " + it.orderItemStatusCd);
+        LocalDate deliveredDt = it.deliveredAt.toLocalDate();
+        if (in.receivedAt().isBefore(it.deliveredAt) || in.receivedAt().toLocalDate().isAfter(deliveredDt.plusDays(WITHDRAWAL_DAYS)))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "청약철회 접수는 배송 완료(" + deliveredDt + ")부터 " + WITHDRAWAL_DAYS + "일 안이어야 합니다.");
+        if (in.arrivedDt().isBefore(deliveredDt))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "창고 도착 일자는 배송 완료 일자(" + deliveredDt + ") 이후입니다.");
+        int left = it.orderQty - it.canceledQty - it.returnedQty;
+        if (in.qty() > left)
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 수량 " + in.qty() + "이 남은 수량 " + left + "을 넘습니다.", Map.of("availableQty", left));
+        boolean finished = in.qty() == left;
+        String newStatus = finished ? "RETURNED" : it.orderItemStatusCd;
+        int seq = stock.nextSeq(orderItemId);
+        String note = "고객 철회 반품 확인 " + seq + "회차 (접수 " + in.receiptChannelCd() + " " + in.receivedAt().format(MD_HM)
+                + ", 창고 도착 " + in.arrivedDt() + ", 수량 " + in.qty() + ")" + (in.memo() == null || in.memo().isBlank() ? "" : " " + in.memo().strip());
+        // 주문 상품
+        OrderItemShortageChange c = new OrderItemShortageChange();
+        c.orderItemId = orderItemId;
+        c.qty = in.qty();
+        c.previousStatusCd = it.orderItemStatusCd;
+        c.newStatusCd = newStatus;
+        c.rowVersionNo = it.rowVersionNo;
+        if (mapper.returnItemByAdmin(c) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품이 다른 처리에서 바뀌었습니다.");
+        it.rowVersionNo++;
+        it.returnedQty += in.qty();
+        if (finished) {
+            OrderItemStatusHistRow h = new OrderItemStatusHistRow();
+            h.orderItemId = orderItemId;
+            h.orderItemRowVer = it.rowVersionNo;
+            h.previousStatusCd = it.orderItemStatusCd;
+            h.newStatusCd = "RETURNED";
+            h.statusChangeReasonCd = "ADMIN_ACTION";
+            h.statusChangedAt = now;
+            h.statusChangeReasonCn = cut(note, 334);
+            mapper.insertStatusHist(h);
+            it.orderItemStatusCd = "RETURNED";
+        }
+        // 재고
+        long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
+        summary.resummarize(o, items);
+        // 환불
+        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, in.arrivedDt(), now);
+        return new ReturnResult(orderItemId, it.orderItemStatusCd, it.returnedQty, it.rowVersionNo, seq, ledgerId,
+                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt);
+    }
+
+    private static void validate(ReturnRequest in, LocalDateTime now) {
+        if (in.qty() < 1 || in.normalQty() < 0 || in.defectiveQty() < 0 || in.normalQty() + in.defectiveQty() != in.qty())
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "반품 수량은 1 이상이고 정상 + 불량 = 수량입니다.");
+        if (in.receiptChannelCd() == null || !CHANNELS.contains(in.receiptChannelCd()))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "접수 경로는 PHONE·EMAIL입니다.");
+        if (in.receivedAt() == null || in.receivedAt().isAfter(now))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "접수 일시가 없거나 지금보다 늦습니다.");
+        if (in.arrivedDt() == null || in.arrivedDt().isAfter(now.toLocalDate()))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "창고 도착 일자가 없거나 오늘보다 늦습니다.");
+        if (in.memo() != null && in.memo().length() > 100)
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "메모는 100자까지입니다.");
+    }
+
+    private static String cut(String s, int n) {
+        return s.length() <= n ? s : s.substring(0, n);
+    }
+}

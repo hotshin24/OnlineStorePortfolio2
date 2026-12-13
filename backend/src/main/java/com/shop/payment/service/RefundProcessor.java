@@ -52,11 +52,13 @@ public class RefundProcessor {
     private static final Map<String, String> CANCEL_REASON = Map.of(
             "OUT_OF_STOCK_REFUND", "OUT_OF_STOCK_CANCEL",
             "ABNORMAL_APPROVAL_AUTO_CANCEL", "ABNORMAL_APPROVAL_AUTO_CANCEL",
-            "AMOUNT_MISMATCH_AUTO_CANCEL", "AMOUNT_MISMATCH_AUTO_CANCEL");
+            "AMOUNT_MISMATCH_AUTO_CANCEL", "AMOUNT_MISMATCH_AUTO_CANCEL",
+            "CUSTOMER_WITHDRAWAL_REFUND", "CUSTOMER_WITHDRAWAL_CANCEL");   // 1차 고객 취소·청약철회 (PYC-218 A)
     private static final Map<String, String> PG_REASON = Map.of(
             "OUT_OF_STOCK_CANCEL", "상품 결품",
             "ABNORMAL_APPROVAL_AUTO_CANCEL", "이상 승인 자동 취소",
-            "AMOUNT_MISMATCH_AUTO_CANCEL", "승인 금액 불일치 자동 취소");
+            "AMOUNT_MISMATCH_AUTO_CANCEL", "승인 금액 불일치 자동 취소",
+            "CUSTOMER_WITHDRAWAL_CANCEL", "고객 취소·청약철회");
 
     private final RefundMapper mapper;
     private final List<PgClient> pgClients;
@@ -388,8 +390,11 @@ public class RefundProcessor {
      * 분담액 − 같은 주문 상품의 앞 결품 환불 합계) (배송비는 주문 상품이 모두 취소된 마지막 결품 환불에만 붙으므로). 자동 전액 취소는 남은 면세 전부.
      */
     private long taxFreeWanted(RefundRequestRow r, long outstanding) {
-        if (!"OUT_OF_STOCK_REFUND".equals(r.paymentRefundReasonCd)) return Long.MAX_VALUE;
-        OutOfStockBasis b = mapper.findOutOfStockBasis(r.shipmentRequestItemId);
+        OutOfStockBasis b;
+        if ("OUT_OF_STOCK_REFUND".equals(r.paymentRefundReasonCd)) b = mapper.findOutOfStockBasis(r.shipmentRequestItemId);
+        else if (r.refundRequestKeyVal != null && r.refundRequestKeyVal.startsWith("WITHDRAW:"))   // 반품 환불은 그 주문 상품 몫 (구현 IM-392 A)
+            b = mapper.findItemRefundBasis(Long.parseLong(r.refundRequestKeyVal.split(":")[1]));
+        else return Long.MAX_VALUE;   // 자동 전액 취소·고객 출고 전 취소는 남은 면세 전부
         if (b == null || !"TAX_EXEMPT".equals(b.taxationTypeCd)) return 0;
         long itemPart = Math.min(r.refundTotalAmt, b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(b.orderItemId, r.refundRequestId));
         long sentFree = mapper.findCancelsOfRefund(r.refundRequestId).stream()

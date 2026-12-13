@@ -68,6 +68,17 @@ public interface OrderMapper {
     /** 주문 상태만 다시 계산한 값으로 (결제 완료·만료 일시는 그대로) */
     int addItemShortage(OrderItemShortageChange change);
 
+    /** 고객 출고 전 취소 (OC-370 A). qty = 남은 수량, newStatusCd = CANCELED */
+    int cancelItemByCustomer(OrderItemShortageChange change);
+
+    boolean existsCustomerCancel(@Param("orderId") long orderId);
+
+    /** 고객 철회 반품 확인 (OC-371 A). qty = 반품 수량 */
+    int returnItemByAdmin(OrderItemShortageChange change);
+
+    /** ORDER_ID, SKU_ID, SHIPMENT_ID(그 주문 상품을 담은 마지막 출고) */
+    java.util.Map<String, Object> findWithdrawalTarget(@Param("orderItemId") long orderItemId);
+
     int updateOrderSummaryStatus(OrderStatusChange change);
 
     // ---- 배송 완료·구매 확정 (IM-101~IM-113)
