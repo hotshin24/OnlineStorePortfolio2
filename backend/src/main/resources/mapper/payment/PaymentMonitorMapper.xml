@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 결제 감시 PAY_MONITOR (결제 PYC-217 A, 7-6 B, 배치 BT-55 A, 구현 IM-330 A). 결과 불명 승인·결과 불명 취소·웹훅 미처리·환불 재시도 대기와 그날 기타 실패 비율 -->
+<mapper namespace="com.shop.payment.mapper.PaymentMonitorMapper">
+
+    <select id="countBacklog" resultType="long">
+        <choose>
+            <!-- 결과 불명 승인: 결과 불명이 된 시각 기준 -->
+            <when test="item == 'UNKNOWN_APPROVAL'">
+                SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_STATUS_CD = 'UNKNOWN' AND UNKNOWN_OCCURRED_AT &lt; #{before}
+            </when>
+            <!-- 결과 불명 취소: 취소 요청 시각 기준 -->
+            <when test="item == 'UNKNOWN_CANCEL'">
+                SELECT COUNT(*) FROM PAY_PAYMENT_CANCEL WHERE CANCEL_PROCESS_STATUS_CD = 'UNKNOWN' AND REQUESTED_AT &lt; #{before}
+            </when>
+            <!-- 웹훅 미처리: 처리 대상 상태(수신, 조회 실패, 매칭 대기)로 남은 수신 행, 수신 시각 기준 -->
+            <when test="item == 'WEBHOOK_BACKLOG'">
+                SELECT COUNT(*) FROM PAY_PG_WEBHOOK_INBOX
+                 WHERE WEBHOOK_PROCESSING_STATUS_CD IN ('RECEIVED', 'INQUIRY_FAILED', 'WAITING_MATCH') AND RECEIVED_AT &lt; #{before}
+            </when>
+            <!-- 환불 재시도 대기: 명확한 실패 뒤 다시 보낼 예정인 취소 행, 실패 시각 기준 -->
+            <when test="item == 'REFUND_RETRY_BACKLOG'">
+                SELECT COUNT(*) FROM PAY_PAYMENT_CANCEL
+                 WHERE CANCEL_PROCESS_STATUS_CD = 'FAILED' AND NEXT_RETRY_AT IS NOT NULL AND FAILED_AT &lt; #{before}
+            </when>
+        </choose>
+    </select>
+
+    <select id="failureCounts" resultType="map">
+        SELECT COUNT(*) AS TOTAL, COALESCE(SUM(PAYMENT_FAILURE_REASON_CD = 'OTHER'), 0) AS OTHER_CNT
+          FROM PAY_PAYMENT
+         WHERE (PAYMENT_STATUS_CD = 'FAILED' AND FAILED_AT &gt;= #{from} AND FAILED_AT &lt; #{to})
+            OR (PAYMENT_STATUS_CD = 'EXPIRED' AND EXPIRED_AT &gt;= #{from} AND EXPIRED_AT &lt; #{to})
+    </select>
+</mapper>

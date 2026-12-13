@@ -28,6 +28,13 @@
                             AND MAX(CASE g.STANDARD_GRADE_CD WHEN 'C' THEN g.SALES_TOP_CUMULATIVE_RT END) = 100)
                     OR SUM(g.PREVIOUS_GRADE_STANDARD_ID &lt;=&gt; g.STOCK_GRADE_STANDARD_ID) &gt; 0
             </when>
+            <!-- 반송 입고·반송 검수 원장의 운송장은 출고 운송장에 있음 (IC-539 A, 배송 DC-94 B, 구현 IM-334 A).
+                 반품 입고의 회수 운송장(DLV_PICKUP_WAYBILL)은 2차 테이블이라 2차에 더한다 -->
+            <when test="rule == 'LEDGER_WAYBILL'">
+                SELECT CONCAT('INV_STOCK_LEDGER:', l.STOCK_LEDGER_ID) AS K FROM INV_STOCK_LEDGER l
+                 WHERE l.STOCK_LEDGER_REASON_CD IN ('RETURNED_INBOUND', 'RETURNED_INSPECTION') AND l.WAYBILL_ID IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM DLV_WAYBILL w WHERE w.WAYBILL_ID = l.WAYBILL_ID)
+            </when>
             <!-- 같은 등급의 적용 기간은 겹치지 않음 (IC-314 B). 지난 버전을 고치지 않는 것은 수정 이력 대조라 다음 검증 범위 -->
             <otherwise>
                 SELECT CONCAT('INV_STOCK_GRADE_STANDARD:', a.STOCK_GRADE_STANDARD_ID) AS K

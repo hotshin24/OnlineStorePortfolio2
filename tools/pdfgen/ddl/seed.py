@@ -23,7 +23,7 @@ SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, 
         ('SYS_ADMIN_ROLE_PERMISSION', None, '역할별 권한: 1차 전부 (AD-40 B·AD-45 A, 구현 IM-313 A)'),
         ('SYS_NOTIFICATION_TEMPLATE', lambda r: r['NOTIFICATION_TEMPLATE_ID'] in SEED_TEMPLATES, '알림 템플릿: 이번 범위 종류의 사용 중인 행 (구현 IM-228 A)')]
 # 시드 알림 템플릿 (구현 IM-228 A): 청약 수신 확인·계약 서면·공급 곤란 × 알림톡·LMS·이메일, 최종 실패 관리자 알림, 인증번호 문자·이메일(IM-233 A), 배치 감시 알림(IM-252 A). 끝난 버전(2·3)과 그 밖 종류는 테스트 데이터에만
-SEED_TEMPLATES = {1, 4, 5, 6, 7, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26}  # 10: 배치 감시 알림 (구현 IM-252 A), 7·22~26: 배송·결제 고객 안내 (구현 IM-262 A)
+SEED_TEMPLATES = {1, 4, 5, 6, 7, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}  # 10: 배치 감시 알림 (구현 IM-252 A), 7·22~26: 배송·결제 고객 안내 (구현 IM-262 A), 27: 결제 감시 (구현 IM-332 A)
 # 시드 권한은 2026-12-13 구현 IM-313 A로 1차 전부를 넣는다(AD-45 A). 그전 이번 API가 쓰는 것만 고르던 SEED_PERMISSIONS는 없앴다
 _ids = {}
 def _seed_perm_ids():

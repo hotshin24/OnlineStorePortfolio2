@@ -96,6 +96,23 @@ class NonOrderPurgeTest {
     }
 
     @Test
+    @DisplayName("신고기한은 04-30 (공통코드 CM-52 A, 구현 IM-331 A): 2019년 출고는 2025-04-30까지 남고 그다음 날 지움")
+    void taxDeadlineIsApril30() {
+        delivered("'2019-03-01 10:00:00'", "'2019-03-02 10:00:00'");
+        try {
+            // 세션 시각을 바꿔 CURDATE()를 정한다 (테스트 트랜잭션과 같은 연결)
+            jdbc.execute("SET TIMESTAMP = UNIX_TIMESTAMP('2025-04-15 05:00:00')");   // 03-31 + 5년은 지났지만 04-30 + 5년 전
+            jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3")).isEqualTo(1);
+            jdbc.execute("SET TIMESTAMP = UNIX_TIMESTAMP('2025-05-01 05:00:00')");
+            jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3")).isZero();
+        } finally {
+            jdbc.execute("SET TIMESTAMP = DEFAULT");
+        }
+    }
+
+    @Test
     @DisplayName("주문 요청과 합포장된 비주문 출고는 개인정보도 행도 건드리지 않음 (주문 쪽 기한, 구현 IM-326 A)")
     void skipsShipmentMergedWithOrder() {
         delivered("'2019-03-01 10:00:00'", "'2019-03-02 10:00:00'");

@@ -3,9 +3,9 @@
 -- 대상은 비주문 요청(REQUEST_REASON_CD = NON_ORDER)만 담긴 출고다. 주문 요청과 합포장된 출고는 개인정보도 행도 건드리지 않고
 -- 주문 쪽 기한에 맡긴다 (설계의 "두 기준 중 늦은 날", IM-326 A). 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다:
 --   개인정보: 출고 종결 일시(배송 완료·반송 완료 등 CLOSED_AT) + 1년이 지나면 수령인·연락처·주소·요청 사항을 비운다 (DC-41 A)
---   행: 출고 일시(없으면 종결 일시)가 속한 사업연도의 법인세 신고기한(STOCK_POLICY.CORPORATE_TAX_FILING_DUE 03-31, 12월 결산) + 5년이
+--   행: 출고 일시(없으면 종결 일시)가 속한 사업연도의 법인세 신고기한(STOCK_POLICY.CORPORATE_TAX_FILING_DUE 04-30, 12월 결산·외부감사 법인, 공통코드 CM-52 A, 구현 IM-331 A) + 5년이
 --       지나면 자식부터 지운다 (재고 수불 원장과 같은 때, IC-291 A). 다른 요청·이력이 이 출고의 운송장·줄을 가리키면 건너뛰고 결과 요약에 센다
--- 예: 2027년 3월 협찬 출고(3월 배송 완료)는 2028년 3월에 수령인 정보를 지우고, 행은 2028-03-31 + 5년인 2033-03-31이 지나면 지운다.
+-- 예: 2027년 3월 협찬 출고(3월 배송 완료)는 2028년 3월에 수령인 정보를 지우고, 행은 2028-04-30 + 5년인 2033-04-30이 지나면 지운다.
 
 DELIMITER $$
 
@@ -52,13 +52,13 @@ BEGIN
     SET v_pii = ROW_COUNT();
     CALL SYS_BATCH_RUN_PROGRESS(v_run, v_pii);
 
-    -- ③ 행 삭제 대상 출고: 사업연도 법인세 신고기한(다음 해 03-31) + 5년이 지남 (IC-291 A)
+    -- ③ 행 삭제 대상 출고: 사업연도 법인세 신고기한(다음 해 04-30) + 5년이 지남 (IC-291 A, CM-52 A)
     CREATE TEMPORARY TABLE TMP_DLV_NO_DEL (SHIPMENT_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
     INSERT INTO TMP_DLV_NO_DEL (SHIPMENT_ID)
       SELECT s.SHIPMENT_ID
         FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
        WHERE COALESCE(s.SHIPPED_AT, s.CLOSED_AT) IS NOT NULL
-         AND MAKEDATE(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, 1) + INTERVAL 2 MONTH + INTERVAL 30 DAY + INTERVAL 5 YEAR < CURDATE();
+         AND MAKEDATE(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, 1) + INTERVAL 3 MONTH + INTERVAL 29 DAY + INTERVAL 5 YEAR < CURDATE();
     -- 그 출고에 담긴 비주문 요청 (요청의 모든 출고가 지울 대상일 때만)
     CREATE TEMPORARY TABLE TMP_DLV_NO_REQ (SHIPMENT_REQUEST_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
     INSERT INTO TMP_DLV_NO_REQ (SHIPMENT_REQUEST_ID)
@@ -84,7 +84,7 @@ BEGIN
                      AND (h.SHIPMENT_REQUEST_ID IS NULL OR h.SHIPMENT_REQUEST_ID NOT IN (SELECT SHIPMENT_REQUEST_ID FROM TMP_DLV_NO_REQ)));
     SET v_skip = (SELECT COUNT(*) FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
                    WHERE COALESCE(s.SHIPPED_AT, s.CLOSED_AT) IS NOT NULL
-                     AND MAKEDATE(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, 1) + INTERVAL 2 MONTH + INTERVAL 30 DAY + INTERVAL 5 YEAR < CURDATE())
+                     AND MAKEDATE(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, 1) + INTERVAL 3 MONTH + INTERVAL 29 DAY + INTERVAL 5 YEAR < CURDATE())
                  - (SELECT COUNT(*) FROM TMP_DLV_NO_DEL);
     -- 남은 출고에 담긴 요청만 지운다
     DELETE q FROM TMP_DLV_NO_REQ q

@@ -503,6 +503,8 @@ ROWS = {
     # IX IX_PRD_SALES_DAILY_STAT_SKU_ID (FK, PK가 SALES_DT로 시작해 SKU FK에 따로 둔다)
     ('PRD_SALES_DAILY_STAT', 'ix', '39e9ce22c4'): [('IX', 'IX_PRD_SALES_DAILY_STAT_SKU_ID', 'SKU_ID')],
     # IX IX_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, STYLE_COLOR_ID) (복합 FK, PC-302 A)
+    # UK (SKU_ID, STYLE_COLOR_ID): 2차에 위시리스트와 함께 만들고 1차 DDL에는 넣지 않는다 (회원 C-215 A, PC-347 A)
+    ('PRD_SKU', 'ix', 'adfefbd5ce'): [('NOTE', '2차 위시리스트 관심 사이즈 복합 FK의 참조 대상 UK (SKU_ID, STYLE_COLOR_ID)는 1차 DDL에 넣지 않음 (PC-347 A)')],
     ('PRD_SALES_DAILY_STAT', 'ix', 'b6418b7243'): [('IX', 'IX_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID', 'STYLE_ID, STYLE_COLOR_ID'), ('FK', 'FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID', 'STYLE_ID, STYLE_COLOR_ID', 'PRD_STYLE_COLOR', 'STYLE_ID, STYLE_COLOR_ID')],
     # 단계 1이면 중·소 코드 NULL, 단계 2면 중 코드 NOT NULL·소 코드 NULL, 단계 3이면 셋 다 NOT NULL
     ('PRD_CATEGORY', 'ck', '9aefcbe985'): [('CK',

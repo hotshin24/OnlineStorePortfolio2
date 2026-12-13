@@ -386,6 +386,7 @@ CREATE TABLE PRD_SKU (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 SKU (컬러 × 사이즈, 재고 단위) | Product SKU (Color by Size, Stock Unit) | 재고 단위. 실제 생산하는 조합만 만든다 (상품 결정 22 B). 사이즈가 없는 상품은 FREE (47 A). 판매 상품만 담는다. 사은품·포장재·부자재는 재고·창고(WMS) 도메인에 둔다 (컬럼 검토 M-12 C). 판매·공개 일정, 신규 예약 중지, 출고 예정일은 스타일 → 컬러 → SKU 순으로 상위가 기본이고 SKU는 예외만 가진다(NULL이면 컬러를 따름, PC-139 A, PC-141 A, PC-142 A). 예: 울 코트 블랙 XXL은 입고 뒤 사이즈표 검수가 끝나는 12-05 10시에 열고, 니트 네이비 L은 추가 생산분 납품 지연으로 신규 예약만 막는다.';
 -- [BATCH] 공개됐는데 출고 예정 고지 시작이 빈 SKU 행 (PC-300 A)
 -- [APP] SKU 판매 기간이 컬러·스타일 기간 안, 컬러가 예약 판매일 때만 SKU 예약 중지, SKU 1회 한도 ≤ 스타일 1회 한도, 현재 추가 금액 이력이 같은 SKU의 추가 금액 행 (PC-139 A, PC-141 A, PC-143 A, PC-144 A)
+-- [NOTE] 2차 위시리스트 관심 사이즈 복합 FK의 참조 대상 UK (SKU_ID, STYLE_COLOR_ID)는 1차 DDL에 넣지 않음 (PC-347 A)
 
 CREATE TABLE PRD_SET_COMPONENT (
   SET_SKU_ID BIGINT NOT NULL COMMENT '세트 SKU 식별 번호 | Set SKU Identifier | 풀리는 세트 SKU. 역할 이름 FK (같은 테이블 두 번 참조). 그 스타일의 구성 유형이 SET인지는 테이블을 넘는 조건이라 애플리케이션이 검사한다 (PC-107 A). 사용 뒤 잠긴다 (PC-156 A).',

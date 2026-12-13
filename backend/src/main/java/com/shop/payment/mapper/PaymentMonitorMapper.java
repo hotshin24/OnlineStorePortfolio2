@@ -1,0 +1,18 @@
+package com.shop.payment.mapper;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+
+/** 결제 감시 PAY_MONITOR: 결제 원래 테이블에서 바로 센다 (결제 PYC-217 A, 구현 IM-330 A) */
+@Mapper
+public interface PaymentMonitorMapper {
+
+    /** 항목(UNKNOWN_APPROVAL, UNKNOWN_CANCEL, WEBHOOK_BACKLOG, REFUND_RETRY_BACKLOG)마다 before보다 오래된 행 수 */
+    long countBacklog(@Param("item") String item, @Param("before") LocalDateTime before);
+
+    /** [from, to) 실패·만료 결제 수(TOTAL)와 그중 기타 사유 수(OTHER_CNT) */
+    Map<String, Object> failureCounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+}
