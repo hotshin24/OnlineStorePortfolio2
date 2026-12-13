@@ -656,7 +656,7 @@ DATA_CHANGE_TARGET = [  # (테이블, 컬럼, 한글, 영문, 기록 방식, 근
 ] + [('SYS_CODE', f'ATTR{i}_VAL', f'공통코드 값 · 추가 속성 {i}', f'Common Code · Attribute {i}', 'VALUE', '공통 CM-16 A, CM-20 A') for i in range(1, 6)]
 # 회원 26-1의 1차 지정 항목 8개 (2026-12-06 회원 C-257 B·재확인 A): 기존 번호를 지키려고 sys/cmm.py가 알림 블록 뒤 늦은 블록(DCT_LATE_FIRST_C~)에서 번호를 준다
 DCT_LATE = [
- ('MBR_MEMBER_DETAIL', 'BIRTH_DT', '회원 상세 · 생년월일', 'Member Detail · Birth Date', 'FACT', '26-1, 회원 C-257'),
+ ('MBR_MEMBER', 'BIRTH_DT', '회원 · 생년월일', 'Member · Birth Date', 'FACT', '26-1, 회원 C-257 (2026-12-13 테이블 칸 바로잡음: 생년월일은 회원 행 컬럼, 구현 IM-377 넘김)'),
  ('MBR_MEMBER_DETAIL', 'GENDER_CD', '회원 상세 · 성별', 'Member Detail · Gender', 'FACT', '26-1, 회원 C-257'),
  ('MBR_MEMBER_DETAIL', 'FOREIGNER_YN', '회원 상세 · 외국인 여부', 'Member Detail · Foreigner Flag', 'FACT', '26-1, 회원 C-257'),
  ('MBR_LOGIN_ACCOUNT', 'PASSWORD_HASH', '로그인 계정 · 비밀번호', 'Login Account · Password', 'FACT', '26-1, 회원 C-257'),
