@@ -77,6 +77,32 @@ public class SignupService {
         this.clock = clock;
     }
 
+    /**
+     * 가입 진행 쿠키의 본인인증 결과를 가입 전에 보여 준다 (구현 IM-463 A, 설계 로그인·가입 화면 ①).
+     * 가입과 같은 검사로 쓸 수 있는 결과인지 확인하고 소비하지 않는다. 같은 CI 회원이 있으면 가린 이메일(탈퇴로 지워졌으면 NULL)을 준다.
+     */
+    @Transactional(readOnly = true)
+    public JoinPreview preview(JoinTicket ticket) {
+        if (ticket == null) throw invalid();
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        IdentityVerificationLogRow idv = logs.find(ticket.logId(), ticket.occurredAt());
+        if (idv == null || !"SUCCESS".equals(idv.getVerificationResultCd()) || !"JOIN".equals(idv.getVerificationPurposeCd())
+                || idv.getUsedAt() != null || idv.getMemberId() != null
+                || idv.getCompletedAt().isBefore(now.minus(props.identityResultValidity()))) throw invalid();
+        Long memberId = members.findIdByCiHash(idv.getCiHash());
+        String maskedEmail = null;
+        if (memberId != null) {
+            MemberDetailRow d = members.findDetail(memberId);
+            if (d != null && d.getEmailEnc() != null) maskedEmail = MemberQueryService.maskEmail(cipher.decryptToString(d.getEmailEnc()));
+        }
+        boolean under14 = Period.between(ticket.birthDate(), now.toLocalDate()).getYears() < 14;
+        return new JoinPreview(MemberQueryService.maskName(ticket.name()), ticket.birthDate(),
+                MemberQueryService.maskPhone(ticket.mobilePhone()), under14, memberId != null, maskedEmail);
+    }
+
+    public record JoinPreview(String maskedName, LocalDate birthDate, String maskedMobilePhone, boolean under14,
+                              boolean alreadyMember, String maskedEmail) {}
+
     /** @return 공개 회원번호 */
     @Transactional
     public String signup(JoinTicket ticket, SignupCommand cmd) {

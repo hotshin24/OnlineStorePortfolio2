@@ -1,0 +1,142 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 06 로그인·가입 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style></head><body>
+<h1>고객 06. 로그인·가입 태그 트리</h1>
+<div class="meta">확정 2026-12-13 · 구현 결정 IM-462~IM-467 (모두 추천안, IM-462~IM-466은 nif 계정 질문, ddh096200 계정 구현, IM-467 A로 팝업이 기본) · 참고: 시안 <code>jw-anderson/index.html</code>의 팝업 <code>#popupSignIn</code>·<code>#popupCreateAccount</code>(팝업이 기본, 주소로 바로 들어오면 같은 폼을 쪽으로), 화면 <code>로그인_가입_화면.pdf</code> ①②, 회원 인증 API(IM-20~IM-26, IM-366~IM-380)</div>
+
+<div class="wrap">
+<div class="tree">
+<pre>app/layout.tsx > Suspense > AuthPopup (client)     (IM-467 A, 기본)
+└─ dialog.popup [aria-labelledby]  570px · 바탕 --be01 · 뒤 가림막
+   ├─ button.close "Close" (×)  · 바깥 누름·Esc·다른 쪽 이동이면 닫힘
+   ├─ h2 "Sign in" | "Create an account"
+   └─ LoginForm | JoinForm  (next, modal)  ← useShell().openAuth(mode, next)
+        여는 곳: 헤더 Sign in(a href=/login), 장바구니 Checkout(next=/checkout),
+        로그인 ↔ 가입 링크(같은 자리에서 바뀜)
+        끝나면 flow.finish: 팝업 닫음 → next 있으면 그 주소, 없으면 그대로
+
+app/login/page.tsx  (주소로 바로 들어올 때, ?next=/checkout)  ← 메타 "Sign in"
+└─ div.container.page > section.panel  (570px, 태블릿·PC 베이지 띠)
+   ├─ h1 "Sign in"
+   └─ Suspense > AuthPageForm mode=login > LoginForm (팝업과 같은 폼)
+      ├─ p.lead "Required fields are marked with an (*)."
+      ├─ p.alert [role=alert]                    (IM-465 A)
+      │     LOGIN_FAILED · LOGIN_LOCKED(+ Unlock → /find-account#unlock)
+      │     · MEMBER_NOT_ACTIVE · 그 밖
+      ├─ form
+      │  ├─ Field "Email address*"  [autocomplete=username]
+      │  ├─ Field "Password*"  [current-password] + 눈 아이콘
+      │  ├─ a "Forgotten email or password?"  → /find-account (다음 작업)
+      │  └─ button.btnForm "Sign in"  (다 채우면 진하게)
+      │        POST /api/members/login {email, password, deviceIdentifier}
+      │        → session.signedIn(token) → next (사이트 안 경로만)
+      ├─ p.legal  privacy policy · terms and conditions
+      ├─ p.divider "or"
+      ├─ p "New to MONOWAVE?"  a "Create an account" → /join?next=…
+      └─ [재요구 회원] div.notice                 (IM-465 A)
+            "Please verify your mobile number" + Go to My Account · Continue
+
+app/join/page.tsx                              ← 메타 "Create an account"
+└─ section.panel > h1 + Suspense > AuthPageForm mode=join > JoinForm
+   ├─ ol.steps  1 Verify identity · 2 Your details · 3 Agreements
+   ├─ section "Verify your identity"
+   │  ├─ [인증 전] button "Mobile phone" · "Simple authentication"
+   │  │     → IdentityDialog (데모 업체 창)            (IM-464 A)
+   │  │        POST /identity-verifications {method, purpose: JOIN}
+   │  │        → Complete → POST …/{txn}/complete → 쿠키 SHOP_JOIN
+   │  ├─ [인증 뒤] GET /api/members/signup/identity  (IM-463 A)
+   │  │     p.verified "Verified: 김*늘 · 1998-04-12 · 010-****-5678"
+   │  ├─ [이미 회원] div.notice "You already have an account"
+   │  │     ha****@example.com + Sign in · Find my email
+   │  └─ [14세 미만] p.alert
+   ├─ form (인증 뒤)
+   │  ├─ Field "Email* (your sign-in ID)"  (EMAIL_IN_USE는 칸 아래)
+   │  ├─ Field "Password*"  규칙 8자·2종류·이메일과 다름 (C-294 A)
+   │  ├─ Field "Confirm password*"  (화면만)
+   │  ├─ Field "Nickname (optional)"
+   │  ├─ fieldset "Agreements"
+   │  │  ├─ Agree to all
+   │  │  ├─ (Required) Terms of Service  a View → /terms
+   │  │  ├─ (Required) Collection and use of personal info  → /privacy
+   │  │  ├─ (Optional) Marketing · Promotional messages by
+   │  │  │     SMS · Email · App push · At night(다른 채널 고를 때만)
+   │  │  ├─ (Optional) Body · Ad platforms · Analytics abroad
+   │  │  └─ small  이용·제공 내역 통지는 받음
+   │  └─ button.btnForm "Create account"
+   │        POST /api/members/signup (동의 12항목) → 201
+   │        → POST /login (같은 값) → next
+   └─ p "Already have an account?"  a "Sign in"
+
+헤더 위쪽 줄 (HeaderActions)                       (IM-466 A)
+  로그인 전 "Sign in" · 뒤 "Account" + button "Sign out"
+  Sign out → POST /token/logout → session.signedOut()
+           → bag.clearBag() (OC-368 A) → /</pre>
+</div>
+<div class="side">
+<h2>읽는 API와 값</h2>
+<table>
+<colgroup><col style="width:38%"><col style="width:62%"></colgroup>
+<tr><th>API</th><th>쓰는 값</th></tr>
+<tr><td><code>POST /api/members/login</code></td><td>요청 email·password·deviceIdentifier(브라우저 <code>localStorage</code> <code>monowave.device</code> UUID), 응답 accessToken·identityReverificationRequired, 리프레시 토큰은 HttpOnly 쿠키 <code>SHOP_RT</code></td></tr>
+<tr><td><code>POST /api/members/identity-verifications</code>, <code>…/{txn}/complete</code></td><td>method·purpose → transactionNo, 완료 204 + 쿠키 <code>SHOP_JOIN</code>(30분)</td></tr>
+<tr><td><code>GET /api/members/signup/identity</code> (새, IM-463 A)</td><td>maskedName·birthDate·maskedMobilePhone·under14·alreadyMember·maskedEmail, 결과를 소비하지 않음</td></tr>
+<tr><td><code>POST /api/members/signup</code></td><td>email·password·nickname·consents[item, agreed] 12개(문서 버전은 서버 C-299 A) → 201 memberNo</td></tr>
+<tr><td><code>POST /api/members/token/logout</code></td><td>쿠키 토큰 계열 폐기 → 204</td></tr>
+</table>
+<h2>정한 것</h2>
+<table>
+<colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><td>IM-462 A</td><td><code>/login</code>·<code>/join</code> 두 쪽, <code>?next=</code> 이어 넘김(사이트 안 경로만), 모양은 시안 팝업 값</td></tr>
+<tr><td>IM-463 A</td><td>본인인증 직후 결과 미리 보기 API, 이미 가입한 회원이면 가린 이메일과 Sign in</td></tr>
+<tr><td>IM-464 A</td><td>쪽 안 데모 업체 창(시작 → 창 → 완료), 어댑터 자리 <code>lib/identity.ts</code></td></tr>
+<tr><td>IM-465 A</td><td>오류 안내 3가지 + 본인인증 재요구 안내만, 탈퇴 철회·비밀번호 90일은 내 계정 쪽 때</td></tr>
+<tr><td>IM-466 A</td><td>헤더 위쪽 줄 Sign out, 로그아웃하면 장바구니 비움</td></tr>
+<tr><td>IM-467 A</td><td>시안처럼 팝업이 기본, <code>/login</code>·<code>/join</code> 주소는 같은 폼을 쪽으로 (IM-462 A 변경)</td></tr>
+</table>
+<h2>시안 값과 반응형</h2>
+<table>
+<colgroup><col style="width:28%"><col style="width:72%"></colgroup>
+<tr><td>팝업</td><td>570px, 안쪽 60px 70px(모바일 폭 전체, 50px 20px 40px), 바탕 <code>--be01</code>, 오른쪽 위 ×, 안에서 스크롤</td></tr>
+<tr><td>쪽</td><td>최대 570px, 태블릿·PC는 베이지 띠(<code>--be02</code>) + 안쪽 60px 70px, 모바일은 바탕 그대로 폭 전체</td></tr>
+<tr><td>제목·안내</td><td>Roboto 31px 400 가운데 / 14px 20px</td></tr>
+<tr><td>입력 칸</td><td>47px, 1px #333, 안쪽 15px 20px, 라벨 14px #666이 값이 있거나 초점이면 위로(11px), 비밀번호 눈 아이콘 23px(시안 <code>visibility_off.svg</code>)</td></tr>
+<tr><td>버튼</td><td>50px, 1px #333, 17px 500, 다 채우면 #333 바탕(시안 <code>.btnForm.active</code>)</td></tr>
+<tr><td>2차</td><td>간편 로그인(소셜), 로그인 유지 체크는 그리지 않음</td></tr>
+</table>
+</div>
+</div>
+
+<div class="pg"></div>
+<h2>실제 화면 (2026-12-13, 데모 데이터)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_06_login.png" style="width:78mm">로그인 팝업 (상품 상세 위)</div>
+<div class="shot"><img src="img/customer_06_dialog.png" style="width:78mm">데모 본인인증 창</div>
+<div class="shot"><img src="img/customer_06_mobile.png" style="height:120mm">모바일 390px · 로그인 팝업</div>
+</div>
+<div class="pg"></div>
+<div class="shots">
+<div class="shot"><img src="img/customer_06_join.png" style="height:170mm">가입 팝업 · 인증 뒤 입력과 동의 (안에서 스크롤)</div>
+</div>
+</body></html>

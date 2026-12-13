@@ -1,0 +1,90 @@
+/* 데모 업체 창: 시안 팝업과 같은 베이지 바탕·1px 선 버튼, 뒤는 --c-overlay */
+.dialog {
+  width: min(440px, calc(100vw - 40px));
+  padding: var(--sp30);
+  color: var(--c-text);
+  background: var(--c-bg);
+  border: 1px solid var(--c-text);
+}
+
+.dialog::backdrop {
+  background: var(--c-overlay);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp10);
+  margin-bottom: var(--sp15);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.demo {
+  padding: 2px 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-bg);
+  background: var(--c-accent);
+}
+
+.method {
+  margin: 0 0 var(--sp10);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.text {
+  margin: 0 0 var(--sp15);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.txn {
+  margin: 0 0 var(--sp15);
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--c-text-sub);
+}
+
+.error {
+  margin: 0 0 var(--sp15);
+  font-size: 14px;
+  color: var(--c-error);
+}
+
+.buttons {
+  display: grid;
+  gap: var(--sp10);
+}
+
+.primary,
+.secondary {
+  height: 50px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  border: 1px solid var(--c-text);
+  cursor: pointer;
+}
+
+.primary {
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.primary:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.secondary {
+  color: var(--c-text);
+  background: var(--c-bg);
+}

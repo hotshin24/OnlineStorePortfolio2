@@ -5,7 +5,12 @@ import { channelFromUserAgent } from "@/lib/channel";
 
 // 회원 로그인 상태 (구현 IM-382 A): 앱을 열 때 재발급 API를 한 번 불러 성공하면 로그인.
 // 리프레시 토큰은 HttpOnly 쿠키(IM-25 A)라 화면이 읽지 못하고, 액세스 토큰은 메모리에만 둔다.
-export type Session = { status: "unknown" | "signedIn" | "signedOut"; accessToken?: string };
+// identityReverificationRequired: 휴대폰 본인인증을 다시 해야 하는 회원 (C-15, 구현 IM-379 B·IM-465 A)
+export type Session = {
+  status: "unknown" | "signedIn" | "signedOut";
+  accessToken?: string;
+  identityReverificationRequired?: boolean;
+};
 
 let state: Session = { status: "unknown" };
 let started = false;
@@ -24,7 +29,12 @@ async function refresh(retry: boolean): Promise<void> {
       headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) },
     });
     if (res.ok) {
-      set({ status: "signedIn", accessToken: (await res.json()).accessToken });
+      const body = await res.json();
+      set({
+        status: "signedIn",
+        accessToken: body.accessToken,
+        identityReverificationRequired: body.identityReverificationRequired,
+      });
       return;
     }
     // 다른 탭이 같은 순간 재발급하면 409 REFRESH_RETRY: 잠깐 뒤 한 번 더 (C-111 B)
@@ -54,4 +64,19 @@ export function useSession(): Session {
     () => state,
     () => state,
   );
+}
+
+/** 로그인·가입 뒤 (구현 IM-462 A): 받은 액세스 토큰으로 로그인 상태를 바꾼다 */
+export function signedIn(
+  accessToken: string,
+  identityReverificationRequired: boolean,
+): void {
+  started = true;
+  set({ status: "signedIn", accessToken, identityReverificationRequired });
+}
+
+/** 로그아웃 (구현 IM-466 A) */
+export function signedOut(): void {
+  started = true;
+  set({ status: "signedOut" });
 }

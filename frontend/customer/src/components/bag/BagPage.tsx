@@ -10,6 +10,7 @@ import { productHref } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
 import { BAG_MAX_QTY, removeFromBag, replaceBagSku, setBagQty, useBagLines } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
+import { useShell } from "@/components/layout/ShellProvider";
 import styles from "./BagPage.module.css";
 
 type BagSku = components["schemas"]["BagSku"];
@@ -20,6 +21,7 @@ type DeliveryPolicy = components["schemas"]["DeliveryPolicy"];
 export function BagPage() {
   const lines = useBagLines();
   const session = useSession();
+  const { openAuth } = useShell();
   const [skus, setSkus] = useState<Record<number, BagSku>>({});
   const [loaded, setLoaded] = useState(false);
   const [policy, setPolicy] = useState<DeliveryPolicy | null>(null);
@@ -186,7 +188,16 @@ export function BagPage() {
                 </div>
               )}
               {anyUsable ? (
-                <Link href={checkoutHref} className={styles.btnConfirm}>
+                <Link
+                  href={checkoutHref}
+                  className={styles.btnConfirm}
+                  onClick={(e) => {
+                    // 로그인 전이면 로그인 팝업을 열고 끝나면 /checkout으로 (구현 IM-452 A·IM-467 A)
+                    if (session.status === "signedIn" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    e.preventDefault();
+                    openAuth("login", "/checkout");
+                  }}
+                >
                   Proceed to secure checkout
                 </Link>
               ) : (

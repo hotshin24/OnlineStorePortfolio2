@@ -173,6 +173,27 @@ class MemberAuthTest {
         assertThat(code(noConsent)).isEqualTo("REQUIRED_CONSENT_MISSING");
     }
 
+    @Test
+    @DisplayName("가입 전 본인인증 결과: 가린 이름·휴대폰, 같은 CI 회원이면 가린 이메일, 결과는 소비하지 않음 (구현 IM-463 A)")
+    void signupIdentityPreview() throws Exception {
+        String ci = "CI-" + UUID.randomUUID();
+        Cookie first = verify(person(ci, LocalDate.of(1990, 1, 1)));
+        MvcResult p = mvc.perform(get("/api/members/signup/identity").cookie(first)).andExpect(status().isOk()).andReturn();
+        String json = p.getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(json, "$.maskedName")).isEqualTo("김*지");
+        assertThat((String) JsonPath.read(json, "$.birthDate")).isEqualTo("1990-01-01");
+        assertThat((String) JsonPath.read(json, "$.maskedMobilePhone")).startsWith("010-****-");
+        assertThat((Boolean) JsonPath.read(json, "$.alreadyMember")).isFalse();
+        String email = "pv" + UUID.randomUUID().toString().substring(0, 6) + "@example.com";
+        assertThat(signup(first, email).getResponse().getStatus()).isEqualTo(201);   // 미리보기가 소비하지 않음
+
+        MvcResult again = mvc.perform(get("/api/members/signup/identity").cookie(verify(person(ci, LocalDate.of(1990, 1, 1))))).andReturn();
+        assertThat((Boolean) JsonPath.read(again.getResponse().getContentAsString(), "$.alreadyMember")).isTrue();
+        assertThat((String) JsonPath.read(again.getResponse().getContentAsString(), "$.maskedEmail")).isEqualTo("pv" + "*".repeat(6) + "@example.com");
+        assertThat(code(mvc.perform(get("/api/members/signup/identity").cookie(first)).andReturn())).isEqualTo("IDENTITY_VERIFICATION_INVALID");
+        assertThat(code(mvc.perform(get("/api/members/signup/identity")).andReturn())).isEqualTo("IDENTITY_VERIFICATION_INVALID");
+    }
+
     // ---- 로그인·내 정보 ----
 
     @Test

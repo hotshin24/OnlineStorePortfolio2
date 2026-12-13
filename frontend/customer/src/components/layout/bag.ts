@@ -68,6 +68,11 @@ export function removeFromBag(skuId: number): void {
   writeBag(readBag().filter((l) => l.skuId !== skuId));
 }
 
+/** 로그아웃하면 장바구니를 비운다 (주문 OC-368 A, 구현 IM-466 A) */
+export function clearBag(): void {
+  writeBag([]);
+}
+
 function subscribe(onChange: () => void) {
   const on = () => {
     cache = null;

@@ -1,0 +1,78 @@
+/* 시안 #popupSignIn: 가운데 570px, 안쪽 60px 70px, 바탕 --be01, 오른쪽 위 닫기 ×, 뒤 가림막 */
+.popup {
+  width: min(570px, 100vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--c-text);
+  background: var(--c-bg);
+  border: 0;
+}
+
+.popup::backdrop {
+  background: var(--c-overlay);
+}
+
+.inner {
+  position: relative;
+  padding: var(--sp50) var(--sp20) var(--sp40);
+}
+
+@media (min-width: 768px) {
+  .popup {
+    max-height: calc(100dvh - 30px);
+  }
+
+  .inner {
+    padding: var(--sp60) 70px;
+  }
+}
+
+.title {
+  margin: 0 0 var(--sp30);
+  font-family: var(--font-sans);
+  font-size: 31px;
+  font-weight: 400;
+  line-height: 37px;
+  text-align: center;
+}
+
+/* 닫기: 시안 material-symbols close 자리, 선 두 개로 × */
+.close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.close::before,
+.close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 18px;
+  height: 1.5px;
+  background: var(--c-text);
+}
+
+.close::before {
+  transform: rotate(45deg);
+}
+
+.close::after {
+  transform: rotate(-45deg);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--c-text-strong);
+  outline-offset: 2px;
+}

@@ -14220,3 +14220,139 @@ A에 로컬 DB 다시 만들기와 데모 시드 확인까지
 #choice A
 #answer "a/ a, a/ a, a, a, a, a" (질문 때 IM-450~IM-457, 기록 IM-454~IM-461)
 #apply 통합: 보류·해제 행(`holdThenRelease`), 자동 해제·보유 기산일(`holdAutoReleasedOnClose`), 배송지 변경 행·암호문·400 사례(`changeAddress`), 면제 배송비 차감과 되돌리지 않음(`waivedFeeDeducted`), 등급 무료배송은 안 뺌(`gradeFreeNotDeducted`), 파기(`piiPurge`), 결제 만료 삭제(`expiredOrderPurge`). 동시성 2개: 같은 주문 반품 두 건 동시 → 차감 한 번(`waivedFeeOnceConcurrent`, 테스트 주문이 한 상품 2벌이라 같은 주문 상품 두 회차로 시험, 기록 주), 보류 vs 배송지 변경 → 하나만·처리 기록 1행(`holdVersusAddressRecords`). HTTP 1개: `AdminAuthTest.addressChangeHttp`, 보류 HTTP에 처리 기록 2행 확인. 회원 1은 등급 무료배송이라 면제 배송비 테스트는 주문을 SQL로 `FREE_THRESHOLD`로 바꿔 시험(반영 해석). 로컬 DB 다시 만들기는 하지 않음(다른 계정 백엔드가 붙어 있음).
+
+@@IM-462
+#title 로그인·가입 쪽 나누기
+#target 고객 로그인 `/login`·가입 `/join` (`app/login/page.tsx`, `app/join/page.tsx`, `components/auth/`) (구현)
+#what
+**경위.** 2026-12-13 nif 계정, 사용자 "다른 계정 검토하고 다음 프론트 작업 제안해" → 제안 A(로그인·가입 `/login`, 설계 화면 `로그인_가입_화면.pdf` ①②) "a" → 설계 화면 ①②, 회원 인증 API, 지금 세션 코드(`session.ts`)를 대조한 고객 06 태그 트리 초안과 질문 5개 → 답 "a, a, a, a, a"(모두 추천안)을 받은 직후 5시간 한도로 멈춘 것을 ddh096200 계정이 사용자 "nif 계정 검토하고 이어서 작업 진행해"로 이어 구현. 질문 때 번호는 IM-454부터였으나 그사이 다른 계정의 주문 처리 기록 작업(커밋 전)이 IM-454~IM-461을 써서 IM-462~IM-466으로 기록(기록 주). 시안(jw-anderson)에는 로그인·가입 쪽이 없고 팝업 `#popupSignIn`·`#popupCreateAccount`가 있어, 쪽 구성은 답대로 두 쪽이고 입력 칸·버튼 모양은 그 팝업 값을 따름(반영 해석).
+
+질문 목록(원문): 질문 1. 로그인과 가입을 한 쪽에 둘까요, 나눌까요? / 질문 2. 본인인증을 마친 뒤 결과(이름·생년월일, 이미 가입한 회원)를 가입 전에 보여 줄까요? / 질문 3. 가짜 본인인증 업체 창은 어떻게 보여 줄까요? / 질문 4. 로그인 뒤 안내는 어디까지 넣을까요? / 질문 5. 로그아웃은 어디에 둘까요?
+
+무엇을 정하나: 주소와 쪽 구성입니다.
+#ex
+예시: 장바구니에서 Checkout → `/login?next=/checkout` → Create account → `/join?next=/checkout` → 가입 뒤 바로 `/checkout`.
+#opt A
+`/login`과 `/join` 두 쪽. `next`를 이어 넘김
+쪽마다 할 일이 하나라 단순하고, 설계 화면 ①②와 같음
+쪽이 2개
+#opt B
+`/login` 한 쪽에 Sign in / Create account 탭
+이동이 적음
+가입은 단계가 길어 탭 안에서 길어지고, 주소로 가입 쪽을 바로 열기 어려움
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a" (IM-462~IM-466)
+#apply `/login`·`/join` 두 쪽, 가운데 570px 칸(태블릿·PC는 베이지 띠 바탕, 안쪽 60px 70px), 제목 31px 400 가운데, 입력 칸 47px 1px #333 + 떠 있는 라벨(값이 있거나 초점이면 위로, `placeholder=" "`로 판단), 비밀번호 눈 아이콘, 버튼 50px 1px #333(다 채우면 진하게) — 시안 팝업 값. `?next=`는 이 사이트 안 경로만(`lib/auth.ts` `safeNext`, 열린 리다이렉트 막기), 로그인 ↔ 가입 링크가 이어 넘김. 이미 로그인한 채로 `/login`에 오면 돌아갈 주소로 바로 보냄. 간편 로그인(소셜)·로그인 유지 체크는 2차라 그리지 않음. 로그인 오류 안내: 틀림(5회면 잠김 안내), 잠김(`/find-account#unlock` 링크, 계정 찾기 쪽은 다음 작업이라 지금 404), 로그인할 수 없는 상태. 가입: 단계 표시 1 Verify identity · 2 Your details · 3 Agreements, 이메일·비밀번호(규칙 C-294 A를 화면에서 먼저 검사, 최종은 서버)·비밀번호 확인(시안 Confirm password, 화면만)·닉네임(선택, 20자), 동의 12항목을 모두 보냄(필수 2, 선택 7은 체크한 것만 Y, 야간 광고는 다른 광고 채널을 고른 때만, 이용·제공 내역 통지 Y, 환불 계좌 보관은 가입 때 묻지 않아 N, 문서 버전은 서버 C-299 A), 가입 201 뒤 같은 이메일·비밀번호로 로그인하고 `next`로. 오류 코드별 안내(EMAIL_IN_USE는 이메일 칸, 결과 만료면 본인인증 단계로 되돌림). 화면 확인: 틀린 비밀번호 안내 → 가입(데모 본인인증) → `/bag`로 돌아감 → Sign out 때 장바구니 비움 → 다시 로그인(PC·모바일).
+
+@@IM-463
+#title 가입 전 본인인증 결과 보이기
+#target 백엔드 `GET /api/members/signup/identity` (`MemberAuthController`, `SignupService.preview`), 고객 가입 쪽 (구현)
+#what
+무엇을 정하나: 지금 인증 완료 API는 쿠키만 주고(204) 결과를 돌려주지 않습니다. 그래서 이미 가입한 회원이라는 것도 마지막 가입 버튼을 누를 때에야 알 수 있습니다(409 `ALREADY_MEMBER`). 설계 화면 ①은 인증 직후 결과와 "이미 가입한 회원입니다(ha****@example.com)"를 보여 줍니다.
+#ex
+예시: 이미 가입한 김하늘이 인증하면 바로 "You already have an account (ha****@example.com)." + Sign in 버튼이 나오고, 이메일·비밀번호를 입력하지 않아도 됩니다.
+#opt A
+새 API `GET /api/members/signup/identity`: 가입 진행 쿠키(`SHOP_JOIN`)를 읽어 가린 이름·생년월일·가린 휴대폰과, 같은 CI 회원이 있으면 가린 이메일을 돌려줌
+설계 화면 ①과 같고, 이미 가입한 고객이 입력을 낭비하지 않음
+백엔드 API가 하나 늘어남
+#opt B
+API 없이 "Verified" 표시만, 이미 가입한 회원은 가입 버튼 때 오류로 안내
+백엔드를 고치지 않음
+다 입력한 뒤에야 "이미 가입"을 알게 됨
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a" (IM-462~IM-466)
+#apply `SignupService.preview`: 가입과 같은 검사(행 있음, 성공, 목적 JOIN, 쓰지 않음, 유효 시간 안)로 쓸 수 있는 결과인지 보고 소비하지 않음(읽기 전용 트랜잭션), 응답 `JoinPreview`(가린 이름 `MemberQueryService.maskName` 김하늘 → 김*늘·가운데 글자 모두 *, 생년월일, 가린 휴대폰 010-****-5678, 만 14세 미만 여부, 같은 CI 회원 여부, 가린 이메일(회원 상세가 지워졌으면 NULL)). 쿠키 경로 `/api/members/signup` 아래라 쿠키가 따라감, `SecurityConfig` permitAll에 경로 추가. 쿠키가 없거나 만료면 400 `IDENTITY_VERIFICATION_INVALID`. 만 14세 미만 여부를 함께 준 것은 반영 해석(가입 버튼 전에 막음). 화면: 새로 고침해도 쿠키(30분)가 살아 있으면 결과를 다시 보임, 이미 가입한 회원이면 Sign in·Find my email 버튼만. 테스트 `MemberAuthTest.signupIdentityPreview`(미리 보기 뒤에도 가입됨, 같은 CI 두 번째 인증이면 가린 이메일, 쓴 결과·쿠키 없음은 400).
+
+@@IM-464
+#title 데모 본인인증 창
+#target 고객 가입 쪽 (`components/auth/IdentityDialog.tsx`, `lib/identity.ts`) (구현)
+#what
+무엇을 정하나: 실제 업체는 팝업 창을 띄우지만 지금은 가짜 구현(IM-24 A)뿐입니다. 가짜 업체는 거래 번호마다 가상 인물(김테스트, 30세 전후)을 만듭니다.
+#ex
+예시: Mobile phone을 누르면 쪽 안에 "Identity verification (demo)" 창이 열리고, "Complete verification"을 누르면 인증이 완료됩니다.
+#opt A
+쪽 안의 dialog로 데모 업체 창을 그림(시작 → 창 → 완료 API). 업체 어댑터 자리는 `lib/identity.ts` 하나로 두어 실제 업체 계약 때 그 함수만 바꿈
+실제 흐름(시작 → 업체 창 → 완료)이 화면에서 보임
+데모 창 화면이 하나 더 생김
+#opt B
+버튼을 누르면 창 없이 바로 완료
+빠름
+실제 흐름과 달라 포트폴리오 설명이 어색함
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a" (IM-462~IM-466)
+#apply 브라우저 기본 `dialog`(`showModal`, Esc·Cancel로 닫힘, 뒤 `--c-overlay`), 머리에 주황 "Demo provider" 표지, 고른 수단, 업체 창을 대신한다는 설명, 거래 번호 앞부분, Complete verification(진함)·Cancel. 창이 열리면 시작 API(목적 JOIN)를 부르고, 완료를 누르면 완료 API → 가입 진행 쿠키 → 결과 미리 보기(IM-463 A). 시작·완료 호출은 `lib/identity.ts`(목적 5개 타입, 계정 찾기에서 그대로 씀). 가짜 업체는 거래마다 CI가 달라 데모 가입은 늘 새 회원.
+
+@@IM-465
+#title 로그인 뒤 안내
+#target 고객 로그인 쪽 (`components/auth/LoginForm.tsx`), 로그인 상태 `session.ts` (구현)
+#what
+무엇을 정하나: 설계 화면 ① ④~⑥의 안내는 4가지입니다. 잠김, 탈퇴 유예 중 철회, 비밀번호 변경 90일, 휴대폰 본인인증 재요구. 지금 로그인 응답에는 마지막 것(`identityReverificationRequired`)만 있습니다.
+#ex
+예시: 5회 틀려 잠기면 "Your account is locked. Verify your identity to unlock it." + Unlock 링크(계정 찾기 쪽, 다음 작업)가 나옵니다.
+#opt A
+이번에는 오류 안내(틀림, 잠김, 로그인할 수 없는 상태)와 본인인증 재요구 배너만. 탈퇴 철회와 비밀번호 90일 안내는 내 계정 쪽 작업 때 응답 칸을 더해 넣음
+지금 API로 끝나고, 철회·비밀번호 변경 화면이 생길 때 함께 넣는 편이 자연스러움
+설계 ① ④⑤가 이번에는 빠짐
+#opt B
+4가지 모두. 로그인 응답에 탈퇴 확정 예정 일시·비밀번호 변경 안내 여부를 더함
+설계 ①을 한 번에 다 넣음
+안내 버튼이 가리킬 철회·비밀번호 변경 쪽이 아직 없음
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a" (IM-462~IM-466)
+#apply 오류 3가지(`LOGIN_FAILED`, `LOGIN_LOCKED`, `MEMBER_NOT_ACTIVE`)와 그 밖은 "잠시 뒤 다시"를 `role=alert` 상자로, 실패하면 비밀번호 칸을 비움. 재요구 회원은 로그인 뒤 돌아가지 않고 안내 상자(휴대폰 번호를 다시 확인해야 하고 그때까지 내 정보만 볼 수 있음, Go to My Account·Continue shopping)를 보임. 실제 재인증 버튼은 내 계정 쪽 작업 때(가짜 업체는 거래마다 CI가 달라 재인증이 `IDENTITY_MISMATCH`가 됨, 반영 해석). 로그인 상태(`session.ts`)에 재요구 여부를 함께 둠(재발급 응답에도 있음).
+
+@@IM-466
+#title 로그아웃 자리
+#target 헤더 위쪽 줄 (`components/layout/HeaderActions.tsx`), 장바구니 `bag.ts` (구현)
+#what
+무엇을 정하나: 내 계정 쪽(`/account`)은 아직 없습니다. 로그인을 만들면 로그아웃할 곳도 필요합니다.
+#ex
+예시: 로그인 뒤 헤더 위쪽 줄이 "Account · Sign out · Bag (2)"가 됩니다.
+#opt A
+로그인 뒤 헤더 위쪽 줄에 "Sign out" 글자 링크를 둠(로그아웃 API → 세션 비움 → 장바구니 비움(OC-368 A) → 메인으로)
+지금 바로 쓸 수 있고, 장바구니를 비우는 1차 규칙도 이번에 넣음
+헤더 위쪽 줄 글자가 하나 늘어남
+#opt B
+내 계정 쪽을 만들 때 그 안에만 둠
+헤더가 그대로
+그때까지 로그아웃할 방법이 없음
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a" (IM-462~IM-466)
+#apply 로그인 뒤 헤더 위쪽 줄 Account · Sign out · Bag. Sign out은 버튼: `POST /api/members/token/logout`(토큰이 이미 끝났어도 화면은 로그아웃) → `session.ts` `signedOut()` → `bag.ts` `clearBag()`(새 함수, OC-368 A) → 메인. 기기 식별값(`monowave.device`, 처음 로그인 때 만든 UUID)은 지우지 않음(같은 기기 행을 다시 씀, C-205 A).
+
+@@IM-467
+#title 로그인·가입 팝업
+#target 고객 로그인·가입 (`components/auth/AuthPopup.tsx`·`flow.ts`·`AuthPageForm.tsx`, `ShellProvider` `openAuth`, 헤더 Sign in, 장바구니 Checkout) (구현)
+#what
+**경위.** 2026-12-13 ddh096200 계정, 고객 06을 두 쪽(IM-462 A)으로 만든 뒤 사용자 "팝업이 아니고 페이지네.." → 시안에는 로그인 쪽이 없고 헤더 Sign in이 여는 팝업 `#popupSignIn`과 그 안의 `#popupCreateAccount`만 있으며, IM-462 질문에는 팝업 선택지가 없었다고 알리고 물음. 답 "a"(추천안).
+
+무엇을 정하나: 헤더 Sign in, 장바구니 Checkout을 눌렀을 때 쪽으로 이동할지, 지금 쪽 위에 팝업을 띄울지입니다.
+#ex
+예시: 상품 상세에서 헤더 Sign in → 지금 쪽 위에 Sign in 팝업 → Create an account → 같은 자리에서 가입 팝업으로 바뀜 → 가입·로그인이 끝나면 팝업이 닫히고 보던 상품 상세에 그대로 남음.
+#opt A
+시안처럼 팝업이 기본입니다. 헤더 Sign in·장바구니 Checkout·가입 링크가 팝업을 열고, 성공하면 팝업이 닫힙니다(Checkout에서 왔으면 `/checkout`으로 이동). `/login`·`/join` 주소는 남겨 두고, 그 주소로 바로 들어오면 같은 폼을 쪽으로 보여 줍니다.
+시안과 같습니다. 보던 쪽을 떠나지 않습니다. 메일 링크·새로 고침·직접 입력한 주소도 동작합니다.
+팝업과 쪽 두 가지 모양을 유지해야 합니다.
+#opt B
+팝업만 둡니다. `/login`·`/join`을 지우고, 로그인이 필요한 쪽은 팝업을 띄웁니다.
+시안과 가장 같고 화면이 하나입니다.
+주소로 로그인 화면을 열 수 없습니다. 가입은 단계(본인인증 → 입력 → 동의)가 길어 팝업 안 스크롤이 깁니다.
+#opt C
+지금처럼 쪽만 둡니다.
+바꿀 것이 없습니다.
+시안과 다릅니다.
+#rec A
+#reason 시안 모양을 따르면서, 보던 쪽에 그대로 남고, 주소로도 열 수 있습니다. 가입은 팝업 안에서 길어지지만 시안 가입 팝업도 세로로 긴 모양이라 그대로 따르면 됩니다.
+#choice A
+#answer "a"
+#apply `ShellProvider`에 팝업 상태(`auth` = 모드 login·join + next, `openAuth`·`closeAuth`, 열면 메뉴·서랍을 닫음), 레이아웃에 `AuthPopup`(브라우저 `dialog`, 시안 값: 570px, 안쪽 60px 70px(모바일 50px 20px 40px, 폭 전체), 바탕 --be01, 오른쪽 위 ×, 뒤 가림막, 바깥을 누르거나 Esc면 닫힘, 안에서 스크롤, 다른 쪽으로 이동하면 닫힘). 폼은 `LoginForm`·`JoinForm` 하나를 팝업과 쪽이 함께 쓰고 `next`·`modal`을 받음, 끝난 뒤 동작은 `flow.ts` `useAuthFlow`(팝업이면 닫고 next가 있으면 그 주소, 쪽이면 next 또는 메인), 로그인 ↔ 가입 링크는 팝업이면 같은 자리에서 바꾸고 쪽이면 주소 이동(href는 둘 다 `/login?next=`·`/join?next=`라 새 탭으로 열면 쪽). 헤더 Sign in은 `/login` 링크 + 누르면 팝업, 장바구니 Checkout은 로그인 전이면 팝업(next `/checkout`). `/login`·`/join` 쪽은 `AuthPageForm`이 `?next=`를 읽어 같은 폼, 이미 로그인했으면 돌아갈 주소로. 데모 본인인증 창은 가입 팝업 위에 겹쳐 뜸. 화면 확인(PC·모바일): 상품 상세에서 Sign in 팝업 → 틀린 비밀번호 안내 → 가입 팝업으로 바꿈 → 데모 인증 → 가입 → 팝업 닫히고 상품 상세 그대로 → Sign out → 장바구니 Checkout → 로그인 팝업 → `/checkout`. 기록 주: 화면 확인 중 테스트가 데모 회원(`demo@monowave.test`, 회원 1)에 틀린 비밀번호를 5번 넣어 로컬 DB에서 잠겨, 실패 횟수 0·잠금 NULL로 되돌림. [보완] 같은 날 사용자 "팝업 or에 걸친 라인 컬러 블랙으로 통일~"로 "or" 가로줄과 가입 동의의 Agree to all 아래 구분선을 연회색(#d9dbdd, 시안은 기본 hr)에서 입력 칸·버튼 테두리와 같은 #333(--c-text)으로.

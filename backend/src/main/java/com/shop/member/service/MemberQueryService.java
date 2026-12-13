@@ -40,6 +40,17 @@ public class MemberQueryService {
         return email.substring(0, keep) + "*".repeat(at - keep) + email.substring(at);
     }
 
+    /** 김하늘 → 김*늘, 김하 → 김*, 남궁하늘 → 남**늘 */
+    static String maskName(String name) {
+        if (name == null || name.isEmpty()) return name;
+        int n = name.codePointCount(0, name.length());
+        if (n == 1) return "*";
+        String first = new String(Character.toChars(name.codePointAt(0)));
+        if (n == 2) return first + "*";
+        String last = new String(Character.toChars(name.codePointBefore(name.length())));
+        return first + "*".repeat(n - 2) + last;
+    }
+
     /** 01012345678 → 010-****-5678 */
     static String maskPhone(String phone) {
         if (phone == null || phone.length() < 8) return phone == null ? null : "***";

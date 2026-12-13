@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -71,6 +72,12 @@ public class MemberAuthController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clear(AuthCookies.JOIN, AuthCookies.JOIN_PATH).toString())
                 .body(new SignupResponse(memberNo));
+    }
+
+    /** 가입 진행 쿠키(SHOP_JOIN)의 본인인증 결과: 가린 이름·생년월일·휴대폰, 14세 미만, 이미 가입한 회원과 가린 이메일 (구현 IM-463 A) */
+    @GetMapping("/signup/identity")
+    public SignupService.JoinPreview signupIdentity(HttpServletRequest req) {
+        return signup.preview(codec.decode(AuthCookies.read(req, AuthCookies.JOIN)));
     }
 
     @PostMapping("/login")

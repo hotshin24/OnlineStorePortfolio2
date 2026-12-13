@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Suspense } from "react";
+import { AuthPopup } from "@/components/auth/AuthPopup";
 import { BagDrawer } from "@/components/layout/BagDrawer";
 import { ShellProvider } from "@/components/layout/ShellProvider";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -20,6 +22,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </a>
           <SiteHeader />
           <BagDrawer />
+          <Suspense fallback={null}>
+            <AuthPopup />
+          </Suspense>
           <main id="content">{children}</main>
           <SiteFooter />
         </ShellProvider>

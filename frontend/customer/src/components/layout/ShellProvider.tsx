@@ -2,12 +2,17 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-// 화면 껍데기 상태: 모바일 메뉴와 장바구니 서랍 (공통 레이아웃 태그 트리)
+// 화면 껍데기 상태: 모바일 메뉴, 장바구니 서랍, 로그인·가입 팝업 (공통 레이아웃 태그 트리, 구현 IM-467 A)
+export type AuthPopup = { mode: "login" | "join"; next: string | null } | null;
 type Shell = {
   menuOpen: boolean;
   setMenuOpen: (open: boolean) => void;
   bagOpen: boolean;
   setBagOpen: (open: boolean) => void;
+  /** 로그인·가입 팝업. next가 있으면 성공 뒤 그 주소로, 없으면 보던 쪽에 그대로 */
+  auth: AuthPopup;
+  openAuth: (mode: "login" | "join", next?: string | null) => void;
+  closeAuth: () => void;
 };
 
 const ShellContext = createContext<Shell | null>(null);
@@ -15,8 +20,24 @@ const ShellContext = createContext<Shell | null>(null);
 export function ShellProvider({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
+  const [auth, setAuth] = useState<AuthPopup>(null);
+  const openAuth = (mode: "login" | "join", next: string | null = null) => {
+    setMenuOpen(false);
+    setBagOpen(false);
+    setAuth({ mode, next });
+  };
   return (
-    <ShellContext value={{ menuOpen, setMenuOpen, bagOpen, setBagOpen }}>
+    <ShellContext
+      value={{
+        menuOpen,
+        setMenuOpen,
+        bagOpen,
+        setBagOpen,
+        auth,
+        openAuth,
+        closeAuth: () => setAuth(null),
+      }}
+    >
       {children}
     </ShellContext>
   );

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { logout } from "@/lib/auth";
 import { useShell } from "./ShellProvider";
-import { useSession } from "./session";
-import { useBagCount } from "./bag";
+import { signedOut, useSession } from "./session";
+import { clearBag, useBagCount } from "./bag";
 import styles from "./SiteHeader.module.css";
 
 export function MenuToggle() {
@@ -39,10 +41,56 @@ export function BagButton() {
   );
 }
 
-/** 로그인했으면 Account, 아니면 Sign in (구현 IM-382 A). 확인 전에는 자리만 둔다 */
+/** 로그인했으면 Account · Sign out, 아니면 Sign in (구현 IM-382 A, IM-466 A). 확인 전에는 자리만 둔다 */
 export function AccountLink() {
   const { status } = useSession();
-  if (status === "signedIn") return <Link href="/account">Account</Link>;
-  if (status === "signedOut") return <Link href="/login">Sign in</Link>;
+  if (status === "signedIn")
+    return (
+      <>
+        <Link href="/account">Account</Link>
+        <SignOutButton />
+      </>
+    );
+  if (status === "signedOut") return <SignInLink />;
   return <span className={styles.accountPending} aria-hidden="true">Sign in</span>;
+}
+
+/** Sign in: 팝업을 연다 (구현 IM-467 A). 주소는 /login이라 새 탭으로 열면 쪽으로 보인다 */
+function SignInLink() {
+  const { openAuth } = useShell();
+  return (
+    <a
+      href="/login"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        openAuth("login");
+      }}
+    >
+      Sign in
+    </a>
+  );
+}
+
+/** 로그아웃 (구현 IM-466 A): 로그아웃 API → 로그인 상태 비움 → 장바구니 비움(주문 OC-368 A) → 메인으로 */
+function SignOutButton() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className={styles.utilityButton}
+      onClick={async () => {
+        try {
+          await logout();
+        } catch {
+          // 이미 끝난 토큰이어도 화면은 로그아웃
+        }
+        signedOut();
+        clearBag();
+        router.push("/");
+      }}
+    >
+      Sign out
+    </button>
+  );
 }

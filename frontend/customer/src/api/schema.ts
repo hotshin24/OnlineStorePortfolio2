@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/signup/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["signupIdentity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/payments/{paymentNo}": {
         parameters: {
             query?: never;
@@ -949,6 +965,15 @@ export interface components {
             returnDeliveryFeeAmt?: number;
             /** Format: int32 */
             withdrawalDays?: number;
+        };
+        JoinPreview: {
+            maskedName?: string;
+            /** Format: date */
+            birthDate?: string;
+            maskedMobilePhone?: string;
+            under14?: boolean;
+            alreadyMember?: boolean;
+            maskedEmail?: string;
         };
         OrderSummary: {
             orderNo?: string;
@@ -1739,6 +1764,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DeliveryPolicy"];
+                };
+            };
+        };
+    };
+    signupIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JoinPreview"];
                 };
             };
         };
