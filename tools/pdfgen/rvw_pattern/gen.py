@@ -11,7 +11,7 @@ _s = _u.spec_from_file_location('rvw_col_review', os.path.join(HERE, '..', 'rvw'
 R = _u.module_from_spec(_s)
 _s.loader.exec_module(R)
 S.META0 = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS'
-LEGAL = {'PM-142'} | {f'PM-{n}' for n in range(143, 151)}  # 반영 범위 확인 질문(PM-142)과 법률 검토 질문(PM-143~PM-147)은 패턴 검토 세부에 없어 세부 대조에서 뺀다. 넘김 받기 2-3(PM-148~PM-150)도 같음 (전시 LEGAL과 같은 방식)
+LEGAL = {'PM-142'} | {f'PM-{n}' for n in range(143, 154)}  # 2026-12-12~13 PM-151~PM-153(사은품 넘김, 1차 메인 쪽)도 같음. 반영 범위 확인 질문(PM-142)과 법률 검토 질문(PM-143~PM-147)은 패턴 검토 세부에 없어 세부 대조에서 뺀다. 넘김 받기 2-3(PM-148~PM-150)도 같음 (전시 LEGAL과 같은 방식)
 DEC = {c[0]: c for c in R.C if c[0] not in LEGAL}
 PAT = R.ORIG[0]
 
