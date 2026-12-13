@@ -963,7 +963,7 @@ R['ORD_ORDER_ITEM_STATUS_HIST'] = [
  *[r for i in (1, 2) for r in (
    _sh(i, 0, None, 'PAYMENT_PENDING', '2026-11-10 14:00:00', 'ORDER_CREATED', 'MEMBER', '1'),
    _sh(i, 1, 'PAYMENT_PENDING', 'PAID', '2026-11-10 14:04:12', 'PAYMENT_APPROVED', 'SYSTEM', 'ORD_PAID', PAYMENT_ID=2),
-   _sh(i, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-10 15:00:00', 'SHIPMENT_REQUESTED', 'BATCH', 'DLV_REQUEST', SHIPMENT_REQUEST_ID=1),
+   _sh(i, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-10 15:00:00', 'SHIPMENT_REQUESTED', 'MEMBER', '1', SHIPMENT_REQUEST_ID=1),
    _sh(i, 3, 'SHIPMENT_REQUESTED', 'SHIPPED', '2026-11-11 17:20:00', 'DELIVERY_UPDATE', 'SYSTEM', 'DLV_SHIP', SHIPMENT_ID=1, CHANGE_SHIPPED_QTY=1),  # OC-288 A
    _sh(i, 4, 'SHIPPED', 'DELIVERED', '2026-11-12 13:40:00', 'DELIVERY_UPDATE', 'ADMIN', '7', SHIPMENT_ID=1, STATUS_CHANGE_REASON_CN=_DLV_CN,
        DELIVERY_JUDGMENT_TRIGGER_CD='ADMIN_ENTRY', DELIVERY_BASIS_WAYBILL_ID=1, JUDGMENT_DELIVERED_QTY=1, JUDGMENT_REQUIRED_QTY=1,
@@ -972,7 +972,7 @@ R['ORD_ORDER_ITEM_STATUS_HIST'] = [
  _sh(2, 5, 'DELIVERED', 'RETURNED', '2026-11-20 16:00:00', 'CLAIM_COMPLETED', 'SYSTEM', 'CLM_RETURN', CLAIM_ID=1, CHANGE_RETURNED_QTY=1),  # OC-294 A
  _sh(3, 0, None, 'PAYMENT_PENDING', '2026-11-12 10:00:00', 'ORDER_CREATED', 'GUEST', '20261112-P3X8RT'),
  _sh(3, 1, 'PAYMENT_PENDING', 'PAID', '2026-11-12 18:22:40', 'PAYMENT_APPROVED', 'SYSTEM', 'ORD_PAID', PAYMENT_ID=3),
- _sh(3, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-12 18:30:00', 'SHIPMENT_REQUESTED', 'BATCH', 'DLV_REQUEST', SHIPMENT_REQUEST_ID=2),
+ _sh(3, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-12 18:30:00', 'SHIPMENT_REQUESTED', 'GUEST', '20261112-P3X8RT', SHIPMENT_REQUEST_ID=2),
  _sh(3, 3, 'SHIPMENT_REQUESTED', 'SHIPPED', '2026-11-13 16:00:00', 'DELIVERY_UPDATE', 'SYSTEM', 'DLV_SHIP', SHIPMENT_ID=2, CHANGE_SHIPPED_QTY=1),
  _sh(4, 0, None, 'PAYMENT_PENDING', '2026-11-12 18:30:00', 'ORDER_CREATED', 'MEMBER', '3'),
  _sh(4, 1, 'PAYMENT_PENDING', 'PAID', '2026-11-12 18:31:55', 'PAYMENT_APPROVED', 'SYSTEM', 'ORD_PAID', PAYMENT_ID=4),
@@ -981,7 +981,7 @@ R['ORD_ORDER_ITEM_STATUS_HIST'] = [
  # 재고 IC-487 A: 일부 결품 취소는 상태가 그대로라 이력 행을 남기지 않는다(전·후 상태가 같은 행 금지, OC-168 A). 결품 사유 이력 행은 전량 결품 취소 때만
  _sh(6, 0, None, 'PAYMENT_PENDING', '2026-11-27 10:00:00', 'ORDER_CREATED', 'MEMBER', '1'),
  _sh(6, 1, 'PAYMENT_PENDING', 'PAID', '2026-11-27 10:02:00', 'PAYMENT_APPROVED', 'SYSTEM', 'ORD_PAID', PAYMENT_ID=6),
- _sh(6, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-27 10:02:30', 'SHIPMENT_REQUESTED', 'SYSTEM', 'DLV_REQUEST', SHIPMENT_REQUEST_ID=4),
+ _sh(6, 2, 'PAID', 'SHIPMENT_REQUESTED', '2026-11-27 10:02:30', 'SHIPMENT_REQUESTED', 'MEMBER', '1', SHIPMENT_REQUEST_ID=4),
 ]
 R['ORD_ORDER_ITEM_STATUS_HIST'].sort(key=lambda r: (r['ORDER_ITEM_ID'], r['ORDER_ITEM_ROW_VER']))
 R['ORD_ORDER_FREEBIE'] = [dict(ORDER_ID=1, FREEBIE_ITEM_ID=901, FREEBIE_QTY=1, PROMOTION_ID=301,
@@ -1496,7 +1496,7 @@ R['INV_STOCK_COMMITMENT'] = [
  # IC-433 A: 협찬 출고 요청 상품 5 (주문 없음, 할당으로 생성). 6은 5장 → 해제 1·2 → 출고 2로 종결, 7은 종결 행 되돌림을 담은 새 행(할당 1, IC-244 A)
  dict(_cm(1, None, 'CLOSED', '2026-11-25 10:00:00', SHIPPED_QTY=2, RELEASED_QTY=3, REMAINING_COMMITTED_QTY=0, RELEASE_REASON_CD='SHIPMENT_REQUEST_CANCELED',
          FIRST_ALLOCATED_AT='2026-11-25 10:00:00', ALLOCATED_AT='2026-11-25 10:00:00', LAST_RELEASED_AT='2026-11-25 13:00:00', LAST_SHIPPED_AT='2026-11-25 17:00:00', CLOSED_AT='2026-11-25 17:00:00'),
-      SHIPMENT_REQUEST_ITEM_ID=5, COMMITTED_QTY=5, CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='DLV_REQUEST'),
+      SHIPMENT_REQUEST_ITEM_ID=5, COMMITTED_QTY=5, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7'),
  dict(_cm(1, None, 'ALLOCATED', '2026-11-25 18:00:00', SHIPPED_QTY=0, RELEASED_QTY=0, REMAINING_COMMITTED_QTY=1, FIRST_ALLOCATED_AT='2026-11-25 18:00:00', ALLOCATED_AT='2026-11-25 18:00:00'),
       SHIPMENT_REQUEST_ITEM_ID=5, CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='DLV_SHIP'),
  # IC-487 A: 8 = 주문 상품 6(코트 BK-M 2장)의 부산 확보 → 11-27 이동 9 출발 때 창고 이동 전환으로 종결, 9 = 이천 대체 확보(입고 대기, 이동 9)
@@ -1513,9 +1513,9 @@ R['INV_STOCK_COMMITMENT_EVENT'] = [dict(STOCK_COMMITMENT_ID=4, STOCK_COMMITMENT_
      CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='ORD_CANCEL', CREATED_AT='2026-11-12 19:02:00'),
  # IC-433 A: 협찬 5장을 두 번 줄임(5 → 4 → 2, 상태 할당 그대로라 남은 수량으로 구분, IC-422 A). 키 끝은 취소 뒤 누적 취소 수량 1 → 3 (IC-538 A)
  dict(STOCK_COMMITMENT_ID=6, STOCK_COMMITMENT_EVENT_TYPE_CD='RELEASE', EVENT_KEY_VAL='DLV_REQ:5:1', BEFORE_STATUS_CD='ALLOCATED', AFTER_STATUS_CD='ALLOCATED', EVENT_QTY=1,
-      RELEASE_REASON_CD='SHIPMENT_REQUEST_CANCELED', BEFORE_REMAINING_COMMITTED_QTY=5, AFTER_REMAINING_COMMITTED_QTY=4, CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='DLV_REQUEST', CREATED_AT='2026-11-25 11:00:00'),
+      RELEASE_REASON_CD='SHIPMENT_REQUEST_CANCELED', BEFORE_REMAINING_COMMITTED_QTY=5, AFTER_REMAINING_COMMITTED_QTY=4, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-11-25 11:00:00'),
  dict(STOCK_COMMITMENT_ID=6, STOCK_COMMITMENT_EVENT_TYPE_CD='RELEASE', EVENT_KEY_VAL='DLV_REQ:5:3', BEFORE_STATUS_CD='ALLOCATED', AFTER_STATUS_CD='ALLOCATED', EVENT_QTY=2,
-      RELEASE_REASON_CD='SHIPMENT_REQUEST_CANCELED', BEFORE_REMAINING_COMMITTED_QTY=4, AFTER_REMAINING_COMMITTED_QTY=2, CREATED_BY_TYPE_CD='SYSTEM', CREATED_BY='DLV_REQUEST', CREATED_AT='2026-11-25 13:00:00'),
+      RELEASE_REASON_CD='SHIPMENT_REQUEST_CANCELED', BEFORE_REMAINING_COMMITTED_QTY=4, AFTER_REMAINING_COMMITTED_QTY=2, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-11-25 13:00:00'),
  # 종결 행 6의 출고 되돌림 1장을 새 할당 행 7에 담음(직전 0 → 직후 1), 운송장 3의 요청 상품 5 줄 (IC-423 A, IC-430 A)
  dict(STOCK_COMMITMENT_ID=7, STOCK_COMMITMENT_EVENT_TYPE_CD='SHIPMENT_REVERSAL', EVENT_KEY_VAL=f'LEDGER_REV:{_SPN + 1}:', BEFORE_STATUS_CD='ALLOCATED', AFTER_STATUS_CD='ALLOCATED', EVENT_QTY=1,
       REPLACEMENT_STOCK_COMMITMENT_ID=6, REVERSED_WAYBILL_ID=3, REVERSED_SHIPMENT_REQUEST_ITEM_ID=5, BEFORE_REMAINING_COMMITTED_QTY=0, AFTER_REMAINING_COMMITTED_QTY=1,
@@ -1681,7 +1681,7 @@ SCENARIO.append('재고 (창고 2곳: 이천 출고 센터 현재고 1~5 = SKU 1
 # 택배사는 외부 업체 41(CJ대한통운 가정), 창고 1. 클레임·클레임 상품·주문 사은품 ID는 그 테이블이 이 엑셀에 없어 번호만 넣는다.
 _COURIER = 41
 def _dsr(**kw):
-    return dict(dict(WAREHOUSE_ID=1, DELIVERY_SERVICE_TYPE_CD='STANDARD', CREATED_BY_TYPE_CD='BATCH', CREATED_BY='DLV_REQUEST'), **kw)
+    return dict(dict(WAREHOUSE_ID=1, DELIVERY_SERVICE_TYPE_CD='STANDARD', CREATED_BY_TYPE_CD='MEMBER', CREATED_BY='1'), **kw)  # 결제 완료 트랜잭션에서 만들어 결제한 사람이 행위자 (배치 BT-64 A, 주문 OC-239 A)
 R['DLV_SHIPMENT_REQUEST'] = [
  _dsr(REQUEST_REASON_CD='ORDER', SHIPMENT_REQUEST_KEY_VAL='ORDER:1:1', ORDER_ID=1, SHIPMENT_REQUEST_STATUS_CD='SHIPPED',
       REQUESTED_AT='2026-11-10 15:00:00', STATUS_CHANGED_AT='2026-11-11 17:20:00', WAREHOUSE_RELEASED_AT='2026-11-11 09:00:00', REQUEST_COMPLETED_AT='2026-11-11 17:20:00',
@@ -1689,7 +1689,7 @@ R['DLV_SHIPMENT_REQUEST'] = [
  _dsr(REQUEST_REASON_CD='ORDER', SHIPMENT_REQUEST_KEY_VAL='ORDER:2:1', ORDER_ID=2, SHIPMENT_REQUEST_STATUS_CD='SHIPPED',
       REQUESTED_AT='2026-11-12 18:30:00', STATUS_CHANGED_AT='2026-11-13 16:00:00', WAREHOUSE_RELEASED_AT='2026-11-13 09:00:00', REQUEST_COMPLETED_AT='2026-11-13 16:00:00',
       DEADLINE_BASE_DT='2026-11-12', LEGAL_SHIP_DEADLINE_DT='2026-11-17', SHIP_DUE_DT='2026-11-17',
-      SHIPMENT_HOLD_REASON_CD='ADDRESS_CHECK', HELD_AT='2026-11-12 19:00:00', HOLD_RELEASED_AT='2026-11-13 08:30:00', ACTIVE_HOLD_CNT=0, ROW_VER=4, CREATED_AT='2026-11-12 18:30:00'),
+      SHIPMENT_HOLD_REASON_CD='ADDRESS_CHECK', HELD_AT='2026-11-12 19:00:00', HOLD_RELEASED_AT='2026-11-13 08:30:00', ACTIVE_HOLD_CNT=0, ROW_VER=4, CREATED_BY_TYPE_CD='GUEST', CREATED_BY='20261112-P3X8RT', CREATED_AT='2026-11-12 18:30:00'),
  # 재고 IC-433 A: 협찬 비주문 출고 5장 → 3장 취소, 2장 출고 확정 뒤 1장 포장 누락으로 출고 되돌림, 1장 남음
  _dsr(REQUEST_REASON_CD='NON_ORDER', SHIPMENT_REQUEST_KEY_VAL='NON_ORDER:SPN-20261125-01', NON_ORDER_TYPE_CD='SPONSORSHIP', NON_ORDER_REASON_DESC='12월호 화보 협찬 (스타일리스트 요청)',
       SHIPMENT_REQUEST_STATUS_CD='PARTIALLY_SHIPPED', REQUESTED_AT='2026-11-25 10:00:00', STATUS_CHANGED_AT='2026-11-25 18:00:00', WAREHOUSE_RELEASED_AT='2026-11-25 14:00:00',
@@ -1697,7 +1697,7 @@ R['DLV_SHIPMENT_REQUEST'] = [
  # 재고 IC-487 A: 주문 5(부산 확보) 결제 완료 때 입고 대기로 생성(DC-65 C, DC-170 A) → 11-28 검수 마감에서 1장 결품(검수 양품 부족)·1장 할당으로 출고 대기
  _dsr(REQUEST_REASON_CD='ORDER', SHIPMENT_REQUEST_KEY_VAL='ORDER:5:1', ORDER_ID=5, SHIPMENT_REQUEST_STATUS_CD='READY',
       REQUESTED_AT='2026-11-27 10:02:30', STATUS_CHANGED_AT='2026-11-28 15:00:00', DEADLINE_BASE_DT='2026-11-27', LEGAL_SHIP_DEADLINE_DT='2026-12-02',
-      SHIP_DUE_DT='2026-12-02', ACTIVE_HOLD_CNT=0, ROW_VER=1, CREATED_BY_TYPE_CD='SYSTEM', CREATED_AT='2026-11-27 10:02:30'),
+      SHIP_DUE_DT='2026-12-02', ACTIVE_HOLD_CNT=0, ROW_VER=1, CREATED_AT='2026-11-27 10:02:30'),
 ]
 R['DLV_SHIPMENT_REQUEST_ITEM'] = [
  dict(SHIPMENT_REQUEST_ID=1, REQUEST_REASON_CD='ORDER', ORDER_ITEM_ID=1, TARGET_TYPE_CD='ORDER_ITEM', SKU_ID=1, REQUEST_QTY=1, SHIPPED_QTY=1, OUT_OF_STOCK_QTY=0, CANCELED_QTY=0),
@@ -1708,11 +1708,11 @@ R['DLV_SHIPMENT_REQUEST_ITEM'] = [
  dict(SHIPMENT_REQUEST_ID=4, REQUEST_REASON_CD='ORDER', ORDER_ITEM_ID=6, TARGET_TYPE_CD='ORDER_ITEM', SKU_ID=1, REQUEST_QTY=2, SHIPPED_QTY=0, OUT_OF_STOCK_QTY=1, CANCELED_QTY=0),  # 재고 IC-487 A
 ]
 for _r in R['DLV_SHIPMENT_REQUEST_ITEM']:
-    _r.update(CREATED_BY_TYPE_CD='BATCH', CREATED_BY='DLV_REQUEST', CREATED_AT={1: '2026-11-10 15:00:00', 2: '2026-11-12 18:30:00', 3: '2026-11-25 10:00:00', 4: '2026-11-27 10:02:30'}[_r['SHIPMENT_REQUEST_ID']])
+    _r.update(**dict(zip(('CREATED_BY_TYPE_CD', 'CREATED_BY'), {1: ('MEMBER', '1'), 2: ('GUEST', '20261112-P3X8RT'), 3: ('ADMIN', '7'), 4: ('MEMBER', '1')}[_r['SHIPMENT_REQUEST_ID']])), CREATED_AT={1: '2026-11-10 15:00:00', 2: '2026-11-12 18:30:00', 3: '2026-11-25 10:00:00', 4: '2026-11-27 10:02:30'}[_r['SHIPMENT_REQUEST_ID']])
     _r.update(PACKED_TOTAL_QTY=_r['SHIPPED_QTY'], CANCEL_PENDING_QTY=0, REMAINING_SHIP_QTY=0, OUT_OF_STOCK_EVENT_CNT=0, ROW_VER=3)  # DC-107~DC-113
 R['DLV_SHIPMENT_REQUEST_ITEM'][4].update(REMAINING_SHIP_QTY=1, LAST_CANCELED_AT='2026-11-25 13:00:00', LAST_CANCEL_REASON_CD='OTHER', ROW_VER=4)  # 5 − 취소 3 − 출고 1
 R['DLV_SHIPMENT_REQUEST_ITEM'][5].update(REMAINING_SHIP_QTY=1, OUT_OF_STOCK_EVENT_CNT=1, LAST_OUT_OF_STOCK_AT='2026-11-28 15:00:00',  # 재고 IC-487 A: 2 − 결품 1
-                                         LAST_OUT_OF_STOCK_REASON_CD='INSPECTION_SHORTAGE', CREATED_BY_TYPE_CD='SYSTEM', ROW_VER=1)  # 결품 처리 키 `INSPECT_SHORT:9:` (DC-169 A)
+                                         LAST_OUT_OF_STOCK_REASON_CD='INSPECTION_SHORTAGE', ROW_VER=1)  # 결품 처리 키 `INSPECT_SHORT:9:` (DC-169 A)
 _d_addr1 = dict(RECIPIENT_NM='김지은', RECIPIENT_MOBILE_PHONE_NUMBER_ENC=E('010-2345-6789'), POSTAL_CODE_VAL='06236', ROAD_ADDR='서울특별시 강남구 테헤란로 152',
                 LOT_NUMBER_ADDR='서울특별시 강남구 역삼동 737', DETAIL_ADDRESS_ENC=E('1203동 801호'), DELIVERY_PLACE_CD='DOOR', REMOTE_AREA_CD='NONE')
 R['DLV_SHIPMENT'] = [
@@ -1806,7 +1806,7 @@ def _dh(req=None, ship=None, before=None, after=None, at=None, by_type='SYSTEM',
     return d
 # DC-140~DC-146: 사건 유형·처리 사유, 반영 직후 행 버전, 원인, 판정 수량. 요청 2는 배송지 확인 보류 적용(ID 9)·해제(ID 10) 예시 (DC-142 A)
 R['DLV_STATUS_HIST'] = [
- _dh(req=1, after='READY', at='2026-11-10 15:00:00', by_type='BATCH', by='DLV_REQUEST', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 3)),
+ _dh(req=1, after='READY', at='2026-11-10 15:00:00', by_type='MEMBER', by='1', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 3)),
  _dh(req=1, before='READY', after='WAREHOUSE_WORKING', at='2026-11-11 09:00:00', by='WMS', why='WAREHOUSE_RELEASED', ver=1, qty=(0, 3)),
  _dh(req=1, before='WAREHOUSE_WORKING', after='SHIPPED', at='2026-11-11 17:20:00', by='WMS', why='SHIPPED', ver=2, qty=(3, 0), SOURCE_SHIPMENT_ID=1),
  _dh(ship=1, after='AWAITING_DISPATCH', at='2026-11-11 16:50:00', by='WMS', ev='CREATED', why='INVOICE_ISSUED', ver=0, cnt=(1, 0, 0, 0)),
@@ -1815,7 +1815,7 @@ R['DLV_STATUS_HIST'] = [
      SOURCE_WAYBILL_ID=1, SOURCE_TRACKING_EVENT_ID=1),
  _dh(ship=1, before='IN_TRANSIT', after='DELIVERED', at='2026-11-12 13:40:50', by='DLV_TRACKING', why='COURIER_EVENT_APPLIED', ver=3, cnt=(1, 1, 0, 0),
      SOURCE_WAYBILL_ID=1, SOURCE_TRACKING_EVENT_ID=4),
- _dh(req=2, after='READY', at='2026-11-12 18:30:00', by_type='BATCH', by='DLV_REQUEST', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 1)),
+ _dh(req=2, after='READY', at='2026-11-12 18:30:00', by_type='GUEST', by='20261112-P3X8RT', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 1)),
  _dh(req=2, before='READY', after='READY', at='2026-11-12 19:00:00', by_type='ADMIN', by='7', ev='HOLD_APPLIED', why='HOLD_CHANGED', ver=1,
      SHIPMENT_HOLD_REASON_CD='ADDRESS_CHECK', AFTER_ACTIVE_HOLD_CNT=1, CHANGE_REASON_DESC='상세 주소 동·호수 누락 의심, 고객 확인 요청'),
  _dh(req=2, before='READY', after='READY', at='2026-11-13 08:30:00', by_type='ADMIN', by='7', ev='HOLD_RELEASED', why='HOLD_CHANGED', ver=2,
@@ -1827,7 +1827,7 @@ R['DLV_STATUS_HIST'] = [
  _dh(ship=2, before='SHIPPED', after='IN_TRANSIT', at='2026-11-13 18:00:35', by='DLV_TRACKING', why='COURIER_EVENT_APPLIED', ver=2, cnt=(1, 0, 0, 0),
      SOURCE_WAYBILL_ID=2, SOURCE_TRACKING_EVENT_ID=5),
  # 재고 IC-487 A: 입고 대기 → 출고 대기. 검수 양품 부족 결품 1장과 실물 전환 1장이 한 트랜잭션이라 결품 처리 키와 원인 줄을 남긴다 (DC-143 A)
- _dh(req=4, after='WAITING_STOCK', at='2026-11-27 10:02:30', by='DLV_REQUEST', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 2)),
+ _dh(req=4, after='WAITING_STOCK', at='2026-11-27 10:02:30', by_type='MEMBER', by='1', ev='CREATED', why='REQUEST_CREATED', ver=0, qty=(0, 2)),
  _dh(req=4, before='WAITING_STOCK', after='READY', at='2026-11-28 15:00:00', by='WMS', why='OUT_OF_STOCK', ver=1, qty=(0, 1),
      SOURCE_SHIPMENT_REQUEST_ITEM_ID=6, OUT_OF_STOCK_PROCESS_KEY_VAL='INSPECT_SHORT:9:'),
 ]
@@ -2053,7 +2053,7 @@ _bs = _ilu.spec_from_file_location('bat_data_for_rows', _os.path.join(_os.path.d
 _BD = _ilu.module_from_spec(_bs); _bs.loader.exec_module(_BD)
 # 구현에서 더한 결제 작업 2개(구현 IM-74 A)는 배치 BT-44 A(2026-12-07)로 bat/data.py JOBS 끝에 옮겼다. 1차 행만 세므로 43·44번 그대로다
 _BJOBS = list(_BD.JOBS_P1)
-assert [j[0] for j in _BJOBS[42:45]] == ['PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS', 'PAY_REFUND_PROCESS']  # 45번은 배치 BT-45 A(2026-12-07)로 bat/data.py JOBS에 옮김 (구현 IM-94 A)
+assert [j[0] for j in _BJOBS[35:38]] == ['PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS', 'PAY_REFUND_PROCESS']  # 2026-12-13 배치 BT-65 A로 다시 매겨 36~38번(그전 43~45번). 45번은 배치 BT-45 A(2026-12-07)로 bat/data.py JOBS에 옮김 (구현 IM-94 A)
 _BJ = {j[0]: k for k, j in enumerate(_BJOBS, 1)}
 R['SYS_BATCH_JOB'] = [dict(BATCH_JOB_ID=k, JOB_CD=j[0], JOB_NM=j[1], JOB_DESC=f'{j[1]} ({j[12]})', OWNER_DOMAIN_CD=j[2], EXECUTION_MEANS_CD=j[3], USE_YN='Y',
                      EXECUTION_LIMIT_MINUTE_CNT=j[6], NO_PROGRESS_LIMIT_MINUTE_CNT=j[7], SCHEDULE_DESC=j[4], EXPECTED_INTERVAL_MINUTE_CNT=j[5], ONCE_PER_BASE_DATE_YN=j[8],
@@ -2065,7 +2065,7 @@ def _bjob(code, **kw):
 _bjob('ORD_WRITTEN_NOTICE_RESEND', USE_YN='N', USE_STATUS_CHANGED_AT='2026-12-05 08:55:00', STOP_REASON_CN='알림톡 업체 점검 12-05 09:00~12:00', RESPONSIBLE_ADMIN_USER_ID=7)
 _bjob('PRD_DAILY_CHECK', RESPONSIBLE_ADMIN_USER_ID=3, LAST_ALERTED_AT='2026-12-04 05:25:00', LAST_ALERT_REASON_CD='STALLED_RUN', _by_type='BATCH', _by='BATCH_MONITOR')
 _bjob('ORD_PAYMENT_EXPIRY', LOCK_EXPIRES_AT='2026-12-05 10:05:00', LOCK_OWNER_INSTANCE_NM='app-batch-1', CURRENT_BATCH_RUN_ID=15, _by_type='BATCH', _by='ORD_PAYMENT_EXPIRY')
-_bjob('PAY_RECON', RESPONSIBLE_ADMIN_USER_ID=7, LAST_ALERTED_AT='2026-12-04 04:20:05', LAST_ALERT_REASON_CD='CONSECUTIVE_FAILURE', _by_type='BATCH', _by='BATCH_MONITOR')
+_bjob('PAY_DAILY_CHECK', RESPONSIBLE_ADMIN_USER_ID=7, LAST_ALERTED_AT='2026-12-04 05:45:05', LAST_ALERT_REASON_CD='CONSECUTIVE_FAILURE', _by_type='BATCH', _by='BATCH_MONITOR')
 def _br(i, code, status, start, end, trig='SCHEDULED', base=None, tgt=0, ok=0, ng=0, skip=0, rerun=None, att=1, admin=None, server=None, **kw):
     j = _BJOBS[_BJ[code] - 1]; ev = j[3] == 'DB_EVENT'
     r = dict(BATCH_RUN_ID=i, BATCH_JOB_ID=_BJ[code], BATCH_RUN_STATUS_CD=status, STARTED_AT=start, ENDED_AT=end, LAST_PROGRESS_AT=end or start,
@@ -2077,16 +2077,16 @@ def _br(i, code, status, start, end, trig='SCHEDULED', base=None, tgt=0, ok=0, n
 R['SYS_BATCH_RUN'] = [
  _br(1, 'INV_RECON', 'SUCCEEDED', '2026-11-20 01:00:00', '2026-11-20 01:02:10', base='2026-11-19', tgt=3, ok=3, RESULT_SUMMARY_JSON=J({'reconciliation_run_ids': [1, 2, 3], 'exception': 1})),
  _br(2, 'INV_RECON', 'SUCCEEDED', '2026-11-23 01:00:00', '2026-11-23 01:05:20', base='2026-11-22', tgt=1, ok=1, RESULT_SUMMARY_JSON=J({'reconciliation_run_ids': [4], 'exception': 1})),
- _br(3, 'INV_SNAPSHOT', 'SUCCEEDED', '2026-11-20 00:10:00', '2026-11-20 00:10:40', base='2026-11-19', tgt=16, ok=16),
+ _br(3, 'ORD_DAILY_CHECK', 'SUCCEEDED', '2026-11-20 05:20:00', '2026-11-20 05:20:40', base='2026-11-19', tgt=16, ok=16),
  _br(4, 'PARTITION_MAINTENANCE', 'PARTIAL_FAILED', '2026-12-01 01:00:00', '2026-12-01 01:00:12', base='2026-12-01', tgt=4, ok=3, ng=1,
      ERROR_SUMMARY_CN='1 테이블 실패: 3526 파티션 이름 중복', FAILED_ITEM_JSON=J([{'key': 'TABLE:ORD_GUEST_LOOKUP_ATTEMPT_LOG', 'error': '1517'}]),
-     RESULT_SUMMARY_JSON=J({'MBR_EXTERNAL_AUTHENTICATION_LOG': {'added': 'p202703', 'dropped': 'p202411', 'rows_dropped_est': 18400}, 'INV_STOCK_SNAPSHOT': {'added': 'p202703', 'dropped': None}})),
+     RESULT_SUMMARY_JSON=J({'MBR_EXTERNAL_AUTHENTICATION_LOG': {'added': 'p202703', 'dropped': 'p202411', 'rows_dropped_est': 18400}, 'SYS_PII_ACCESS_LOG': {'added': 'p202703', 'dropped': None}})),
  _br(5, 'SYS_ADMIN_INACTIVE_LOCK', 'SUCCEEDED', '2026-12-01 03:00:00', '2026-12-01 03:00:02', base='2026-12-01', tgt=1, ok=1),
- _br(6, 'PAY_RECON', 'FAILED', '2026-12-04 04:00:00', '2026-12-04 04:00:31', base='2026-12-03', tgt=0, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
- _br(7, 'PAY_RECON', 'FAILED', '2026-12-04 04:10:00', '2026-12-04 04:10:30', trig='RERUN', base='2026-12-03', rerun=6, att=2, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
- _br(8, 'PAY_RECON', 'FAILED', '2026-12-04 04:20:00', '2026-12-04 04:20:30', trig='RERUN', base='2026-12-03', rerun=7, att=3, ERROR_SUMMARY_CN='PG 거래 내역 조회 시간 초과 (PG 정기 점검)'),
- _br(9, 'PAY_RECON', 'SUCCEEDED', '2026-12-04 09:30:00', '2026-12-04 09:31:05', trig='RERUN', base='2026-12-03', rerun=8, att=4, admin=7, tgt=212, ok=212,
-     RESULT_SUMMARY_JSON=J({'mismatch': 0})),
+ _br(6, 'PAY_DAILY_CHECK', 'FAILED', '2026-12-02 05:30:00', '2026-12-02 05:45:00', base='2026-12-01', tgt=20, ok=7, ERROR_SUMMARY_CN='검증 쿼리 시간 초과 (DB 백업 중 잠금 대기)'),
+ _br(7, 'PAY_DAILY_CHECK', 'FAILED', '2026-12-03 05:30:00', '2026-12-03 05:45:00', base='2026-12-02', tgt=20, ok=7, ERROR_SUMMARY_CN='검증 쿼리 시간 초과 (DB 백업 중 잠금 대기)'),
+ _br(8, 'PAY_DAILY_CHECK', 'FAILED', '2026-12-04 05:30:00', '2026-12-04 05:45:00', base='2026-12-03', tgt=20, ok=7, ERROR_SUMMARY_CN='검증 쿼리 시간 초과 (DB 백업 중 잠금 대기)'),
+ _br(9, 'PAY_DAILY_CHECK', 'SUCCEEDED', '2026-12-04 09:30:00', '2026-12-04 09:34:05', trig='RERUN', base='2026-12-03', rerun=8, att=2, admin=7, tgt=20, ok=20,
+     RESULT_SUMMARY_JSON=J({'rules': 20, 'violation': 0})),
  _br(10, 'PRD_DAILY_CHECK', 'ABORTED', '2026-12-04 05:10:00', '2026-12-04 05:25:00', base='2026-12-03', tgt=2400, ok=600, LAST_PROGRESS_AT='2026-12-04 05:12:00',
      ERROR_SUMMARY_CN='진행 없음 한도 초과 (감시 작업이 정리)', UPDATED_BY_TYPE_CD='BATCH', UPDATED_BY='BATCH_MONITOR', UPDATED_AT='2026-12-04 05:25:00'),
  _br(11, 'PRD_DAILY_CHECK', 'SUCCEEDED', '2026-12-04 09:00:00', '2026-12-04 09:04:10', trig='RERUN', base='2026-12-03', rerun=10, att=2, admin=3, server='app-batch-2', tgt=2400, ok=2400,
@@ -2099,10 +2099,10 @@ R['SYS_BATCH_RUN'] = [
  _br(16, 'SYS_STAT_DAILY_AGGREGATE', 'SUCCEEDED', '2026-12-10 01:30:00', '2026-12-10 01:30:40', base='2026-12-09', tgt=48, ok=48,  # 통계 ST-5 A·ST-8 A (2026-12-10)
      RESULT_SUMMARY_JSON=J({'from': '2026-12-02', 'to': '2026-12-09', 'SYS_STAT_DAILY_SALES': 24, 'SYS_STAT_DAILY_MEMBER': 24})),
 ]
-SCENARIO.append('배치 (BAT): 작업 시드는 정책명세 부록 1차 작업 목록 그대로(Flyway, 행위자 SYSTEM). 실행 1·2 = 재고 대사(재고 대사 실행의 배치 실행 번호 1·2), 3 = 재고 일 스냅샷, '
-                '4 = 12-01 파티션 관리 일부 실패(한 테이블 실패), 5 = 관리자 장기 미사용 잠금(관리자 15 잠금 행과 같은 시각), 6~9 = PG 대사가 PG 점검으로 실패하고 자동 재시도 2번(차수 2·3)도 실패해 감시가 연속 실패를 알린 뒤 관리자 7이 재실행(차수 4) 성공, '
+SCENARIO.append('배치 (BAT): 작업 시드는 정책명세 부록 1차 작업 목록 그대로(Flyway, 행위자 SYSTEM). 실행 1·2 = 재고 대사(재고 대사 실행의 배치 실행 번호 1·2), 3 = 주문 매일 검증(재고 일 스냅샷은 2026-12-13 배치 BT-58 A로 2차), '
+                '4 = 12-01 파티션 관리 일부 실패(한 테이블 실패), 5 = 관리자 장기 미사용 잠금(관리자 15 잠금 행과 같은 시각), 6~9 = 결제 매일 검증이 DB 백업 중 잠금 대기로 사흘 연속 실패해 감시가 연속 실패를 알린 뒤 관리자 7이 마지막 실패를 재실행(차수 2) 성공(2026-12-13 배치 BT-60 A로 PG 대사가 2차가 되어 작업을 바꿈, 결제 매일 검증은 자동 재시도 없음), '
                 '10·11 = 상품 매일 검증이 05:12 뒤 진행이 멈춰 감시가 중단 처리하고 관리자 3이 재실행, 12 = 결제 만료 일부 실패(2건 잠금 대기), 13 = 사용 중지한 서면 재발송의 건너뜀, '
-                '14 = 개인정보 파기 이벤트가 GET_LOCK을 못 잡은 건너뜀, 15 = 결제 만료 실행 중(작업 행 잠금 보유). 작업 행 중 서면 재발송은 사용 중지, 결제 만료는 잠금 보유, 상품 매일 검증·PG 대사는 마지막 알림이 있다.')
+                '14 = 개인정보 파기 이벤트가 GET_LOCK을 못 잡은 건너뜀, 15 = 결제 만료 실행 중(작업 행 잠금 보유). 작업 행 중 서면 재발송은 사용 중지, 결제 만료는 잠금 보유, 상품 매일 검증·결제 매일 검증은 마지막 알림이 있다.')
 
 # ---------------------------------------------------------------- 통계 (운영 기반 SYS_STAT_, 2026-12-10 ST-1~ST-38, 테스트데이터_운영기반.xlsx)
 # 12-10 01:30 일 집계(배치 실행 16)가 넣은 12-09 행. 판매 채널마다 1행(주문 없는 PC도 0 행), 관리자 통계 화면 예시와 같은 숫자.
@@ -2303,10 +2303,10 @@ R['SYS_NOTIFICATION_SEND'] = [
  # 8 출고 2 운송장 2 배송 출발 안내: 발송 배치가 잡아 발송 중 (잠금 만료·인스턴스, NT-22 A)
  _ns(8, 'DLV_OUT_FOR_DELIVERY:2', 1, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 8, 'SENDING', 'GUEST_ORDERER', ('DLV_WAYBILL', 2), order=2, rhash='01030307070',
      CREATED_AT='2026-11-14 08:59:50', STATUS_CHANGED_AT='2026-11-14 09:00:03', LOCK_EXPIRES_AT='2026-11-14 09:05:03', LOCK_OWNER_INSTANCE_NM='app-batch-1'),
- # 9 배치 감시: PG 대사 연속 실패를 담당 관리자 7에게 이메일 (배치 실행 8, 작업 행 마지막 알림 시각과 같음, BT-16 A, NT-17 A). 이메일은 접수가 결과
- _ns(9, 'SYS_BATCH_MONITOR_ALERT:20:CONSECUTIVE_FAILURE:202612040420:7', 1, 'SYS_BATCH_MONITOR_ALERT', 'EMAIL', 10, 'ACCEPTED', 'ADMIN', ('SYS_BATCH_JOB', 20), admin=7, rhash='hn.kim@example-mall.com', prio=3,
-     sent='2026-12-04 04:20:05', result='2026-12-04 04:20:06', CREATED_AT='2026-12-04 04:20:05',
-     TEMPLATE_VARIABLE_JSON='{"작업코드":"PAY_RECON","사유":"연속 실패 3회","실행번호":"8"}'),
+ # 9 배치 감시: 결제 매일 검증 연속 실패를(2026-12-13 배치 BT-60 A로 PG 대사에서 바꿈, 작업 ID는 다시 매긴 번호 20) 담당 관리자 7에게 이메일 (배치 실행 8, 작업 행 마지막 알림 시각과 같음, BT-16 A, NT-17 A). 이메일은 접수가 결과
+ _ns(9, 'SYS_BATCH_MONITOR_ALERT:20:CONSECUTIVE_FAILURE:202612040545:7', 1, 'SYS_BATCH_MONITOR_ALERT', 'EMAIL', 10, 'ACCEPTED', 'ADMIN', ('SYS_BATCH_JOB', 20), admin=7, rhash='hn.kim@example-mall.com', prio=3,
+     sent='2026-12-04 05:45:05', result='2026-12-04 05:45:06', CREATED_AT='2026-12-04 05:45:05',
+     TEMPLATE_VARIABLE_JSON='{"작업코드":"PAY_DAILY_CHECK","사유":"연속 실패 3회","실행번호":"8"}'),
  # 10 관리자 7 로그인 2차 인증번호 문자 (변수의 인증번호는 넣지 않고 인증번호 행에서 읽음, NT-11 A)
  _ns(10, 'SYS_VERIFICATION_CODE:1', 1, 'SYS_VERIFICATION_CODE', 'SMS', 11, 'DELIVERED', 'ADMIN', ('SYS_VERIFICATION_CODE', 1), admin=7, rhash='01090000007', prio=1,
      sent='2026-12-04 09:29:01', result='2026-12-04 09:29:04', CREATED_AT='2026-12-04 09:29:00', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
@@ -2328,7 +2328,7 @@ R['SYS_VERIFICATION_CODE'] = [
 SCENARIO.append('알림 (NTF): 템플릿 1~21 = (16~21 = 법정 통지 3종 LMS·이메일 대체 템플릿과 최종 실패 관리자 알림, 구현 IM-228 A) 알림 종류 × 채널 × 버전(15 = 인증번호 이메일, 시스템 SY-49 A, 계약 서면 알림톡 v1·v2 종료, v3 사용 중 = 주문 서면 양식 버전 v3, 광고 수신 처리 결과 v2 카카오 반려·v3 검수 중). '
                 '발송 1·2 = 주문 1 청약 수신 확인·계약 서면 알림톡 도달(주문 상세 통지·교부 일시와 같은 시각, 업무 반영), 3·4 = 주문 5 주문 상품 6 검수 양품 부족 결품(재고 IC-487 A) 공급 곤란 통지가 알림톡 카카오톡 미사용으로 실패하고 '
                 '같은 발송 키 시도 2의 LMS로 대체해 15:01:00 도달(주문 상품 공급 곤란 통지 일시), 5 = 비회원 주문 2 청약 수신 확인, 6 = 출고 1 출고 안내, 7 = 출고 2 지연 안내를 발송 직전 판단으로 보내지 않음, '
-                '8 = 출고 2 배송 출발 안내 발송 중(잠금), 9 = 배치 실행 8 PG 대사 연속 실패 감시 이메일(관리자 7, 이메일은 접수가 결과), 10 = 관리자 7 로그인 인증번호 문자, '
+                '8 = 출고 2 배송 출발 안내 발송 중(잠금), 9 = 배치 실행 8 결제 매일 검증 연속 실패 감시 이메일(관리자 7, 이메일은 접수가 결과), 10 = 관리자 7 로그인 인증번호 문자, '
                 '11 = 회원 2 광고 문자 동의 처리 결과 통지가 업체 일시 오류로 같은 채널 재시도 대기. 업체 ID 5(문자·알림톡)·6(이메일)은 시스템 테스트 데이터가 없어 값만 두고, 인증번호 행 1은 시스템 테스트 데이터에 둔다.')
 
 # ============================================================ 프로모션 (PRM, 2026-12-06 프로모션 PM-1~PM-41 반영, 모두 2차, 새 파일 테스트데이터_마케팅전시.xlsx)

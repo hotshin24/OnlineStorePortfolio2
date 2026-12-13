@@ -53,6 +53,7 @@ _D13 = {'AD-47', 'AD-48', 'AD-49'}; DAY13 |= _D13; LATE_FIRST.update({k: 'AD-47'
 _O13 = {'NT-58', 'NT-59', 'BT-57'}; DAY13 |= _O13; LATE_FIRST.update({k: 'NT-58' for k in _O13})  # 2026-12-13 관리자 1차 화면 ③ 재고·운영 전 빈 곳 (handoff/orig_2026-12-13-ops.md, 경위·질문 목록은 알림 NT-58 경위)
 _Q13 = {'AD-50', 'AD-51'}; DAY13 |= _Q13; LATE_FIRST.update({k: 'AD-50' for k in _Q13})  # 2026-12-13 관리자 주문 화면 전 빈 곳 (handoff/orig_2026-12-13-ordperm.md)
 _W13 = {'NT-60', 'NT-61'}; DAY13 |= _W13; LATE_FIRST.update({k: 'NT-60' for k in _W13})  # 2026-12-13 1차 청약철회 환불 마무리 (handoff/orig_2026-12-13-wref.md, 질문 목록은 결제 PYC-219 경위)
+_J13 = {f'BT-{n}' for n in range(58, 66)}; DAY13 |= _J13; LATE_FIRST.update({k: 'BT-58' for k in _J13})  # 2026-12-13 1차 배치 작업 목록 다시 맞추기 (handoff/orig_2026-12-13-batjob.md, 경위·질문 목록은 BT-58 경위)
 _F13 = {'PM-153', 'CL-103'}; DAY13 |= _F13; LATE_FIRST.update({'PM-153': 'PM-153', 'CL-103': '전시 PM-153'})  # 2026-12-13 프론트엔드 구현이 앞서 간 설계 반영 (handoff/orig_2026-12-13-fe.md, 경위·질문 목록은 전시 PM-153 경위, PM-153은 리뷰 기록 끝)
 DAY13 |= {'CL-104'}; LATE_FIRST['CL-104'] = '주문 OC-370'  # 2026-12-13 1차 청약철회 경로 (handoff/orig_2026-12-13-wdr.md, 경위·질문 목록은 주문 OC-370 경위)
 _V13 = {'CL-105', 'CL-106'}; DAY13 |= _V13; LATE_FIRST.update({k: 'CL-105' for k in _V13})  # 2026-12-13 1차 처리방침·약관 내용 (handoff/orig_2026-12-13-priv.md, 경위·질문 목록은 CL-105 경위)

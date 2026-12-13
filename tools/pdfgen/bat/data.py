@@ -246,7 +246,7 @@ CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_BATCH_JOB`, `SYS_BATCH_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
  ('파기 기록 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 법정 보관 기간은 없고, 연 1회 내부 관리계획 이행 점검(안전성 확보조치 기준 4조 4항) 증빙 기준으로 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 (BT-25 A, BT-26 A).', '`PII_PURGE_YN`'),
  ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 연속 실패 3회, 빠진 실행 여유 10분, 재알림 60분.', '`BATCH_POLICY`'),
- ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A).', '`SYS_BATCH_JOB` 시드'),
+ ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A). 같은 날 1차 테이블과 대조해 5개를 2차로, 2개를 지워 1차 42개 (BT-58~BT-65).', '`SYS_BATCH_JOB` 시드'),
  ('알림 넘김 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 알림 종류 `SYS_BATCH_MONITOR_ALERT`와 알림 작업 4개로 반영됐다 (알림 NT-28 A, 구현 IM-252 A).', 'NTF 도메인'),
  ('공통 프로시저 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 구현 `V14__sys_batch_events.sql`이 공통 프로시저 3개를 만들었다 (구현 IM-209 A, IM-210 A).', '구현 단계'),
 ]
@@ -255,7 +255,7 @@ PHASE = {t['t']: '1차' for t in T}
 PHASE_COL = {}
 
 # 1차 작업 목록 (BT-12 A, 정책명세 부록과 테스트 데이터 시드가 읽는다). 넘김 사항에서 모은 제안.
-# 다른 도메인 테스트 데이터가 이미 행위자 값으로 쓰는 이름(INV_SNAPSHOT, INV_RECON, INV_GRADE, PAY_RECON, PAY_METRIC, MBR_GRADE_BATCH, MBR_WITHDRAWAL_BATCH, DLV_REQUEST, SYS_ADMIN_INACTIVE_LOCK)은 그대로 작업 코드로 쓴다 (BT-22 A).
+# 다른 도메인 테스트 데이터가 이미 행위자 값으로 쓰는 이름(INV_SNAPSHOT, INV_RECON, INV_GRADE, PAY_RECON, PAY_METRIC, MBR_GRADE_BATCH, MBR_WITHDRAWAL_BATCH, DLV_REQUEST(2026-12-13 BT-64 A로 지움), SYS_ADMIN_INACTIVE_LOCK)은 그대로 작업 코드로 쓴다 (BT-22 A).
 # (작업 코드, 이름, 도메인, 실행 수단, 주기 설명, 기대 간격(분), 실행 한도(분), 진행 없음 한도(분), 한 번만, 재시도 횟수, 재시도 간격, 보관 개월, 근거)
 # 개인정보 파기 작업(`PII_PURGE_YN = Y`, BT-25 A)은 아래 PII_PURGE_JOBS이고 보관 개월을 비운다(정책값 36개월, BT-26 A).
 _D, _M = 'DB_EVENT', 'APPLICATION'
@@ -284,11 +284,9 @@ JOBS = [
  ('PAY_METRIC', 'PG 호출 5분 집계', 'PAY', _D, '5분마다', 5, 3, 3, 'N', 0, None, None, '결제 7-6 B, MY-12 A'),
  ('PAY_WEBHOOK_INBOX_PURGE', '웹훅 수신함 1년 정리', 'PAY', _D, '매일 03:50', 1440, 30, 10, 'Y', 0, None, None, '결제 7-1 C, PYC-153 A'),
  ('PAY_DAILY_CHECK', '결제 매일 검증', 'PAY', _M, '매일 05:30', 1440, 60, 10, 'Y', 0, None, None, '결제 PYC-89 A, PYC-160 A'),
- ('DLV_REQUEST', '출고 요청 생성', 'DLV', _M, '5분마다', 5, 5, 3, 'N', 0, None, None, '배송 DC-65 C, DC-176 A, 주문 OC-239 A'),
  ('DLV_CANCELED_REQUEST_PURGE', '출고 없이 취소된 출고 요청 5년 삭제', 'DLV', _D, '매일 04:10', 1440, 30, 10, 'Y', 0, None, None, '배송 DC-173 A'),
  ('DLV_DAILY_CHECK', '배송 매일 검증', 'DLV', _M, '매일 05:40', 1440, 60, 10, 'Y', 0, None, None, '배송 DC-88 A, DC-174 A, DC-177 A'),
  ('INV_SNAPSHOT', '재고 일 스냅샷', 'INV', _D, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '재고 IC-24 A, IC-61 A'),
- ('INV_DAILY_CLOSING_CHECK', '재고 마감 직후 검사', 'INV', _M, '매일 00:40', 1440, 30, 10, 'Y', 0, None, None, '재고 8-3 A, IC-176 B, IC-298 B'),
  ('INV_RECON', '재고 대사', 'INV', _M, '매일 01:00', 1440, 60, 10, 'Y', 2, 15, None, '재고 IC-50 A, IC-51 A, IC-337 A, IC-348 A'),
  ('INV_GRADE', '재고 등급 월 산정', 'INV', _M, '매월 1일 02:30', 44640, 60, 10, 'Y', 0, None, None, '재고 IC-458 A, IC-469 A'),
  ('INV_COMMITMENT_PURGE', '재고 확보 5년 삭제', 'INV', _D, '매일 04:20', 1440, 30, 10, 'Y', 0, None, None, '재고 IC-209 A, IC-403 A'),
@@ -383,5 +381,8 @@ JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'C
                                'SCM_REPLENISHMENT_CREATE', 'SCM_CYCLE_COUNT_CREATE', 'SCM_MANUFACTURED_YM_CALC', 'SCM_PACKAGING_DEDUCT',
                                'SCM_WAREHOUSE_DELAY_MONITOR', 'SCM_WAREHOUSE_DAILY_CHECK', 'SCM_WAREHOUSE_RETENTION_PURGE',
                                'SCM_UNIDENTIFIED_GOODS_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A, BT-53 A, BT-54 A
+# 2026-12-13 1차 작업 목록 다시 맞추기: 2차 테이블에 기대는 작업 5개를 2차로(BT-58 A, BT-60 A, BT-61 A, BT-62 A, BT-63 A), 재고 마감 직후 검사는 재고 대사 `INV_RECON`에 합쳐 지우고(BT-59 A), 출고 요청 생성은 결제 완료 트랜잭션이 만들어 지움(BT-64 A). 1차 시드는 다시 매김(BT-65 A)
+JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC', 'MBR_GRADE_BATCH', 'ORD_GIFT_INPUT_EXPIRY')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
+assert len(JOBS_P1) == 42, len(JOBS_P1)
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}
