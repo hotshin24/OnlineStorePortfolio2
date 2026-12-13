@@ -247,6 +247,9 @@ C.append(_h1213sth('SY-73', '공통코드 `STATUS_HIST_TARGET` 값 `MBR_MEMBER`,
 C.append(_h1213sth('SY-74', '공통코드 `STATUS_HIST_TARGET` 값 `PRD_SEASON`, `PRD_STYLE`, `PRD_STYLE_COLOR`, `PRD_SKU`', '보관 [미정] → "원래 행과 같이, 마스터를 지우지 않으므로 지우지 않음, 승인 전 삭제된 스타일(과 그 컬러·SKU) 이력만 삭제 + 1년 뒤 일 배치". 시즌은 스타일이 가리키면 물리 삭제하지 않는다는 문장. 정책명세 상태 이력 조 새 항(1차). 구현 계정 넘김: 승인 전 삭제(IM-271 A)가 남긴 이력의 + 1년 삭제 단계를 보관 정리 배치에.'))
 C.append(_h1213sth('SY-75', '공통코드 `STATUS_HIST_TARGET` 값 `PRD_DISPLAY_CONTENT_HIST`', '보관 [미정] → 원래 행과 같이, 표시 내용 이력 삭제 배치가 같은 트랜잭션에서 표시 내용 이력 행 → 그 행 대상 상태 이력 순. 정책명세 상태 이력 조 새 항(1차, SY-76과 한 항). 상품 정의서·정책명세는 상품을 다시 열 때 이 순서를 적는다(지금은 시스템 쪽만).'))
 C.append(_h1213sth('SY-76', '공통코드 `STATUS_HIST_TARGET` 값 `INV_INBOUND_PLAN`', '보관 [미정] → 원래 행과 같이, 입고 예정 삭제 배치(종료 + 5년, 가리키는 행 없을 때)가 같은 트랜잭션에서 함께 지움. `CONFIRM` "상태 이력 대상별 보관 기간"을 [닫힘]으로. 이로써 1차 상태 이력 대상의 보관 기간은 모두 정해짐. 재고 정의서·정책명세는 재고를 다시 열 때 이 단계를 적는다.'))
+# 2026-12-13 남은 [예] 값 확정 (SY-77). 질문 원문은 handoff/orig_2026-12-13-yes.md, 경위·질문 목록은 상품 PC-349 경위 (handoff/q1213yes.py, hotshin24 계정)
+from q1213yes import entry as _h1213yes
+C.append(_h1213yes('SY-77', '`SYSTEM_POLICY` `VERIFICATION_ROW_RETENTION`·`PII_ACCESS_LOG_REVIEW_CYCLE`', '인증번호 행 보관 7일, 접속 기록 점검 주기 1개월을 지금 값으로 확정([예] 표시를 지움, 근거 칸에 SY-77 A). 정책명세 미정 문장, 시스템 공통코드 머리말. 이로써 1차 시스템 정책값에 [예]·[미정]이 남지 않음.'))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

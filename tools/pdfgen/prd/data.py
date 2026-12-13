@@ -1643,13 +1643,13 @@ CONFIRM = [
  ('비판매 품목', '[닫힘] 2026-12-12 PC-339 A: 사은품·포장재·부자재 품목 마스터는 창고(공급·정산 `SCM`)의 `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`(2차, WC-101~WC-128)이다. 재고는 SKU와 비판매 품목을 따로 세는 현재고 테이블로 나눠(재고 IC-40 B·IC-42 B) 각 품목 마스터를 FK로 가리킨다(재고 IC-525 A) (M-12 C, PC-328 A).', '창고 도메인 (SCM)'),
  ('제조연월 원천 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 창고 로트 제조연월에서 계산한다 (PC-342 A, 창고 WC-187 A).', '창고 도메인 (SCM)'),
  ('실증자료 보관 기간', '기능성 표시를 내린 뒤 실증자료 행을 얼마나 보관할지 (L18 C).', '`PRD_STYLE_FUNCTIONAL_CLAIM`'),
- ('판매 중지 사유', '[닫힘] 2026-12-13 PC-346 A: 상품 공통코드 그룹 `SALE_SUSPEND_REASON` 6개(품질 문제, 표시 정보 오류, 가격 오류, 재고 문제, 법적 문제·리콜, 기타)를 스타일·컬러·SKU가 함께 쓰고 `SYS_STATUS_HIST`의 사유 칸에 넣는다 (PC-29 B).', '`SYS_STATUS_HIST`'),
+ ('판매 중지 사유 [닫힘]', '[닫힘] 2026-12-13 PC-346 A: 상품 공통코드 그룹 `SALE_SUSPEND_REASON` 6개(품질 문제, 표시 정보 오류, 가격 오류, 재고 문제, 법적 문제·리콜, 기타)를 스타일·컬러·SKU가 함께 쓰고 `SYS_STATUS_HIST`의 사유 칸에 넣는다 (PC-29 B).', '`SYS_STATUS_HIST`'),
  ('예약 판매 한도 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 재고 입고 예정의 예약 판매 허용 수량과 한도 식으로 정했다 (재고 IC-443 A).', 'INV·SCM 도메인'),
  ('예약 판매 출고 지연 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 주문 약정 공급 예정일과 공급 기한 조로 정했다 (주문 OC-332 A, 공급 기한 조).', '주문 도메인'),
  ('발매 알림 신청 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 회원 `MBR_LAUNCH_NOTIFICATION_REQUEST`(2차)로 정했다 (회원 C-249 A).', '회원 도메인'),
  ('수정 검수 반려 기록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 반려·철회는 상태 이력 사유 코드로 구분한다(구현 IM-192 A·IM-193 A의 사유 `REVISION_REJECTED`·`REVISION_WITHDRAWN`, 시스템 `CHANGE_REASON_CD`).', '`SYS_STATUS_HIST`'),
  ('가격 행 동시 반영 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 가격 반영 배치가 스타일 1개 = 트랜잭션 1개로 같은 시각 행을 함께 반영하고 캐시를 한 번 갱신한다 (구현 IM-141 A).', '배치 도메인 (`BAT`), `PRD_PRICE_HIST`'),
- ('JSON 코드 검사', '혼용률, 세탁 기호, 실측 JSON 안의 코드 값은 애플리케이션이 검사한다 (M-1·M-2·M-4).', '`COMPOSITION_JSON`, `CARE_SYMBOL_JSON`, `SIZE_MEASUREMENT_JSON`, `PRD_CATEGORY.SIZE_MEASUREMENT_PART_JSON`'),
+ ('JSON 코드 검사 [닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 애플리케이션 검사만, 매일 검증은 두지 않음(PC-350 A, 공통코드 값은 지우지 않고 상품 정보는 관리자 API로만 바뀜). 원래 내용: 혼용률, 세탁 기호, 실측 JSON 안의 코드 값은 애플리케이션이 검사한다 (M-1·M-2·M-4).', '`COMPOSITION_JSON`, `CARE_SYMBOL_JSON`, `SIZE_MEASUREMENT_JSON`, `PRD_CATEGORY.SIZE_MEASUREMENT_PART_JSON`'),
  ('회원 도메인 반영 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 재입고 알림 신청은 회원 정의서가 기준이다(2026-11-24 반영).', '`MBR_RESTOCK_NOTIFICATION_REQUEST`'),
 ]
 
@@ -1679,10 +1679,10 @@ ATTRS = {
 JSON_CODES = {'COMPOSITION_JSON': 'FIBER_CD', 'CARE_SYMBOL_JSON': 'CARE_SYMBOL_CD', 'SIZE_MEASUREMENT_JSON': 'MEASUREMENT_PART_CD', 'SIZE_MEASUREMENT_PART_JSON': 'MEASUREMENT_PART_CD'}  # 소분류 실측 부위 목록 PC-219 A
 # 파일로 적재하는 공통코드 그룹 (값을 문서에 나열하지 않음). 컬럼 → (그룹 코드, 한글, 영문, 예상 값 수, 소유 도메인)
 # 컬럼 없는 정책값 그룹 (그룹 코드, 한글, 영문, 쓰는 곳, ATTR 의미, 값)
-# 칸 5개는 공통 정책 그룹과 같다 (공통 CM-17 A). 값은 백엔드가 쓰는 제안값 [예] (공통 CM-40 A, 2026-12-13)
+# 칸 5개는 공통 정책 그룹과 같다 (공통 CM-17 A). 값은 백엔드가 쓰던 제안값(공통 CM-40 A)을 2026-12-13 PC-349 A로 확정
 POLICY_GROUPS = [('PRODUCT_POLICY', '상품 정책 기준값', 'Product Policy Threshold', '애플리케이션 판단 로직 (컬럼 없음)', ['정책값', '단위 (`POLICY_UNIT`)', '값 형식 (`ATTR_VALUE_TYPE`)', '허용 최소', '허용 최대'],
-  [('MAX_DISCOUNT_RATE_DEFAULT', '기본 최대 할인율', 'Default Maximum Discount Rate', '`PRD_STYLE.MAX_DISCOUNT_RT`가 NULL일 때. 넘는 변경은 결재 대상 (PC-35 A, PC-48 재확인 A). 값은 구현 IM-150 A 설정값 [예] (공통 CM-40 A)', ['40', 'PERCENT', 'INTEGER', '0', '99']),
-   ('NOTICE_REGULATION_REVISION_DT', '적용 상품정보제공고시 개정 시행일', 'Applied Item Notice Regulation Revision Date', '고시 표시 내용 버전을 만들 때 `PRD_DISPLAY_CONTENT_HIST.NOTICE_REGULATION_REVISION_DT`에 복사. 고시가 바뀌면 관리자가 고친다 (PC-202 A). 값은 구현 IM-174 A 설정값 [예] (공통 CM-40 A)', ['2023-12-29', '', 'DATE', '', ''])]),
+  [('MAX_DISCOUNT_RATE_DEFAULT', '기본 최대 할인율', 'Default Maximum Discount Rate', '`PRD_STYLE.MAX_DISCOUNT_RT`가 NULL일 때. 넘는 변경은 결재 대상 (PC-35 A, PC-48 재확인 A). 값은 구현 IM-150 A 설정값 (공통 CM-40 A, PC-349 A로 확정)', ['40', 'PERCENT', 'INTEGER', '0', '99']),
+   ('NOTICE_REGULATION_REVISION_DT', '적용 상품정보제공고시 개정 시행일', 'Applied Item Notice Regulation Revision Date', '고시 표시 내용 버전을 만들 때 `PRD_DISPLAY_CONTENT_HIST.NOTICE_REGULATION_REVISION_DT`에 복사. 고시가 바뀌면 관리자가 고친다 (PC-202 A). 값은 구현 IM-174 A 설정값 (공통 CM-40 A, PC-349 A로 확정)', ['2023-12-29', '', 'DATE', '', ''])]),
   # 컬럼 없는 그룹: 판매 중지 사유 (PC-346 A). 범용 상태 이력 `SYS_STATUS_HIST`의 사유 칸에 들어가 업무 컬럼이 없다
   ('SALE_SUSPEND_REASON', '판매 중지 사유', 'Sale Suspend Reason', '`SYS_STATUS_HIST`의 사유 칸 (대상 `PRD_STYLE`·`PRD_STYLE_COLOR`·`PRD_SKU`, 컬럼 없음, PC-346 A)', [],
    [('QUALITY_ISSUE', '품질 문제', 'Quality Issue', '예: 세탁 뒤 줄어듦', []), ('CONTENT_ERROR', '표시 정보 오류', 'Content Error', '예: 혼용률을 잘못 적음', []), ('PRICE_ERROR', '가격 오류', 'Price Error', '예: 129,000원을 12,900원으로 올림', []),

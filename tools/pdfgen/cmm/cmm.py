@@ -206,7 +206,7 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('RESTOCK_SEND_MULTIPLIER','재입고 알림 발송 배수','Restock Notification Send Multiplier','입고 수량 × 배수까지 신청 순서대로 발송 (R-5 B)',['5','배']),
      ('ANALYTICS_DATA_DELETION_MAX_ATTEMPT','외부 분석 데이터 삭제 요청 최대 시도 횟수','External Analytics Data Deletion Max Attempts','넘기면 최종 실패로 두고 운영자 수동 처리 (C-135 A, 소셜 토큰 폐기 C-54와 같은 3회). 값은 가정 [확인 필요]',['3','회']),
      ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD','본인인증 결과 유효 시간','Identity Verification Result Valid Period','인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]',['30','분']),
-     ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일 [예], 가정 [확인 필요]',['14','일']),
+     ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정',['14','일']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
      ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일']),
      ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일'])],
