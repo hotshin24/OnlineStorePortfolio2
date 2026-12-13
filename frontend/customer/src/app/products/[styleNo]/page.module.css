@@ -1,0 +1,68 @@
+/* 고객 04 상품 상세 겉 (시안 .detailPageContainer). 모바일 우선, 768px·1024px (IM-352 A) */
+.page {
+  padding-block: 20px 80px;
+}
+
+.skeleton {
+  min-height: 900px;
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-sub);
+}
+
+.breadcrumb li:not(:last-child)::after {
+  content: "/";
+  padding-inline: 10px;
+  color: var(--c-text-muted);
+}
+
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.breadcrumb [aria-current] {
+  color: var(--c-text);
+}
+
+/* You may also like (IM-416 A): 시안처럼 화면 폭 전체 베이지 띠 --be02, 위아래 60px·95px (PC 110px·145px).
+   카드 사이즈 라벨 바탕(--c-bg)도 띠 색으로 */
+.related {
+  --c-bg: var(--c-surface);
+  padding-block: 60px 95px;
+  background: var(--c-surface);
+}
+
+.relatedTitle {
+  margin: 0 0 30px;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+@media (min-width: 1024px) {
+  .page {
+    padding-block: 30px 110px;
+  }
+
+  .related {
+    padding-block: 110px 145px;
+  }
+}

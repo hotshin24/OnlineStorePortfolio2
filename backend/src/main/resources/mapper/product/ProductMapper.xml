@@ -137,7 +137,7 @@
 
     <!-- 상세: 스타일 + 1:1 판매 상세·콘텐츠 두 행을 PK로 읽음 (PC-294 A, PC-93 A) -->
     <select id="findDetail" resultType="com.shop.product.domain.ProductDetail">
-        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, cat.CATEGORY_PATH_KEY_VAL, cat.CATEGORY_NM,
+        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, cat.CATEGORY_PATH_KEY_VAL, cat.CATEGORY_NM, s.TARGET_GENDER_CD,
                s.SALE_STATUS_CD AS STYLE_SALE_STATUS_CD, s.SALE_START_AT AS STYLE_SALE_START_AT, s.SALE_END_AT AS STYLE_SALE_END_AT,
                s.DISPLAY_START_AT AS STYLE_DISPLAY_START_AT,
                s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT, s.TAXATION_TYPE_CD,
@@ -145,12 +145,20 @@
                d.COUPON_EXCLUDED_YN, d.POINT_USE_EXCLUDED_YN, d.WITHDRAWAL_RESTRICTION_CD, d.WITHDRAWAL_RESTRICTION_NOTICE_CN,
                d.DELIVERY_TYPE_CD, d.BUNDLE_DELIVERY_YN, d.REVIEW_CNT, d.REVIEW_AVERAGE_RATING_VAL,
                t.MANUFACTURER_NM, t.IMPORTER_NM, t.MANUFACTURING_COUNTRY_JSON, t.ITEM_NOTICE_JSON, t.CARE_SYMBOL_JSON, t.SIZE_MEASUREMENT_JSON,
-               t.FIT_CD, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN
+               t.FIT_CD, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN,
+               n.DISPLAY_CONTENT_HIST_ID AS ITEM_NOTICE_HIST_ID, n.CONTENT_JSON AS ITEM_NOTICE
           FROM PRD_STYLE s
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
           JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
           JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
           JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID
+          <!-- 상품정보제공고시: 스타일 단위 진행 중 고시 버전 = 주문이 남기는 버전 (PC-195 A, PC-304 A, 구현 IM-413 A) -->
+          LEFT JOIN PRD_DISPLAY_CONTENT_HIST n ON n.DISPLAY_CONTENT_HIST_ID = (
+               SELECT h.DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST h
+                WHERE h.STYLE_ID = s.STYLE_ID AND h.DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'
+                  AND h.STYLE_COLOR_ID IS NULL AND h.SKU_ID IS NULL
+                  AND h.DISPLAY_START_AT &lt;= #{now} AND h.DISPLAY_END_AT IS NULL
+                ORDER BY h.DISPLAY_START_AT DESC, h.DISPLAY_CONTENT_HIST_ID DESC LIMIT 1)
          WHERE s.STYLE_NO = #{styleNo} AND <include refid="visibleStyle"/>
     </select>
 
@@ -159,10 +167,19 @@
                c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT, c.COMPARE_BASE_PRICE_AMT, c.COMPARE_BASE_FROM_AT, c.PREORDER_YN,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
                  WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
-               COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL
+               COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL,
+               <!-- 지금 가격이 끝나는 일시와 그 뒤 가격 (화면 ④, 구현 IM-418 A): 종료는 지금 근거 가격 행의 적용 종료.
+                    컬러 특가는 복귀 행 없이 끝나면 스타일 판매가로 (PC-119 A), 스타일 가격은 스타일 다음 가격 캐시 -->
+               ph.APPLY_END_AT AS PRICE_APPLY_END_AT,
+               CASE WHEN ph.APPLY_END_AT IS NULL THEN NULL
+                    ELSE COALESCE(c.NEXT_SALE_PRICE_AMT,
+                                  CASE WHEN ph.STYLE_COLOR_ID IS NOT NULL THEN s.CURRENT_SALE_PRICE_AMT ELSE s.NEXT_SALE_PRICE_AMT END)
+               END AS NEXT_SALE_PRICE_AMT,
+               c.FITTING_MODEL_HEIGHT_CM_VAL, c.FITTING_MODEL_WEIGHT_KG_VAL, c.FITTING_SIZE_CD
           FROM PRD_STYLE_COLOR c
           JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
           JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+          LEFT JOIN PRD_PRICE_HIST ph ON ph.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID
          WHERE c.STYLE_ID = #{styleId} AND <include refid="visibleColor"/>
          ORDER BY c.SORT_SN, c.STYLE_COLOR_ID
     </select>

@@ -4,6 +4,10 @@ import type { components } from "@/api/schema";
 export type ProductCardData = components["schemas"]["ProductCard"];
 export type ColorChip = components["schemas"]["ColorChip"];
 export type CardSize = components["schemas"]["Size"];
+export type ProductDetailData = components["schemas"]["ProductDetail"];
+export type DetailColor = components["schemas"]["Color"];
+export type DetailSku = components["schemas"]["Sku"];
+export type DetailMedia = components["schemas"]["Media"];
 export type Gender = "MALE" | "FEMALE";
 export type ProductSort = "NEW" | "PRICE_ASC";
 /** 목록 한 쪽: 상품, 다음 쪽 커서, 전체 수(첫 쪽만, IM-396 A) */

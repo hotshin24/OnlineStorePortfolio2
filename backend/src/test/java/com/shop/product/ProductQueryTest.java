@@ -90,6 +90,33 @@ class ProductQueryTest {
     }
 
     @Test
+    @Transactional
+    @DisplayName("상세: 진행 중 고시 버전, 가격 종료·그 뒤 가격, 착용 모델 (IM-413 A, IM-418 A)")
+    void detailNoticeAndPriceEnd() throws Exception {
+        MvcResult r = detail("MW26FWCT001", "PC");
+        Long histId = jdbc.queryForObject("SELECT DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'"
+                + " AND STYLE_COLOR_ID IS NULL AND SKU_ID IS NULL AND DISPLAY_END_AT IS NULL", Long.class);
+        assertThat(((Number) read(r, "$.itemNoticeHistId")).longValue()).isEqualTo(histId);
+        assertThat((String) read(r, "$.targetGenderCd")).isEqualTo(jdbc.queryForObject("SELECT TARGET_GENDER_CD FROM PRD_STYLE WHERE STYLE_ID = 1", String.class));
+        assertThat(r.getResponse().getContentAsString()).contains("\"itemNotice\":{");
+        assertThat((Object) read(r, "$.colors[0].priceApplyEndAt")).isNull(); // 종료 없는 가격이면 둘 다 없음
+        assertThat((Object) read(r, "$.colors[0].nextSalePriceAmt")).isNull();
+
+        // 블랙 근거 가격 행에 종료를 주면: 스타일 전체 가격이면 스타일 다음 가격, 컬러 특가면 스타일 판매가로 돌아감
+        Long ph = jdbc.queryForObject("SELECT CURRENT_PRICE_HIST_ID FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = (SELECT MIN(STYLE_COLOR_ID) FROM PRD_STYLE_COLOR WHERE STYLE_ID = 1)", Long.class);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET APPLY_END_AT = '2026-12-14 23:59:59' WHERE PRICE_HIST_ID = ?", ph);
+        jdbc.update("UPDATE PRD_STYLE SET NEXT_SALE_PRICE_AMT = 399000, NEXT_PRICE_APPLY_START_AT = '2026-12-15 00:00:00' WHERE STYLE_ID = 1");
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET NEXT_SALE_PRICE_AMT = NULL, NEXT_PRICE_APPLY_START_AT = NULL, FITTING_MODEL_HEIGHT_CM_VAL = 185, FITTING_SIZE_CD = 'L' WHERE STYLE_ID = 1");
+        r = detail("MW26FWCT001", "PC");
+        assertThat((String) read(r, "$.colors[0].priceApplyEndAt")).startsWith("2026-12-14T23:59:59");
+        Number expected = jdbc.queryForObject("SELECT CASE WHEN STYLE_COLOR_ID IS NULL THEN 399000 ELSE (SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE WHERE STYLE_ID = 1) END"
+                + " FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", Number.class, ph);
+        assertThat(((Number) read(r, "$.colors[0].nextSalePriceAmt")).intValue()).isEqualTo(expected.intValue());
+        assertThat((Integer) read(r, "$.colors[0].fittingModelHeightCmVal")).isEqualTo(185);
+        assertThat((String) read(r, "$.colors[0].fittingSizeCd")).isEqualTo("L");
+    }
+
+    @Test
     @DisplayName("상세: 공개를 내린 컬러와 검수 대기·반려 미디어는 빠진다")
     void knitDetail() throws Exception {
         MvcResult r = detail("MW26FWKN002", "APP");

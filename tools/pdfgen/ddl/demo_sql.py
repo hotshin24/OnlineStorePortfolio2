@@ -5,7 +5,7 @@
 #   - 회원·관리자의 암호문·해시·비밀번호는 여기서 만들 수 없어(.env 키) 백엔드 ./gradlew demoSeed가 SQL을 넣은 뒤 덮어쓴다.
 # 출력: db/demo/demo.sql (시드 V13 뒤, 빈 DB에 한 번). 이미지 목록: db/demo/demo_images.tsv (원본 파일 이름 → 저장소 상대 경로)
 # 실행: python3 tools/pdfgen/ddl/demo_sql.py db/demo
-import copy, os, re, sys
+import copy, html, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seed as SEED
@@ -148,6 +148,93 @@ def launch_times():
     return {i: (base + timedelta(hours=6 * (n - 1 - rank))).strftime('%Y-%m-%d %H:%M:%S') for rank, i in enumerate(order)}
 
 
+# ---------------------------------------------------------------- 상세 문구 (구현 IM-417 A)
+# 시안 상세 쪽(시안 폴더의 {접두어}{스타일}In{컬러}.html)에서 DESCRIPTION, Composition, Made in, Model [Wears], Dimensions를 읽는다.
+# 세탁 기호·실측은 시안에 없어 대분류별 예시 값을 만든다 (코드는 공통코드 CARE_SYMBOL·MEASUREMENT_PART).
+COUNTRY = {'Italy': 'IT', 'Portugal': 'PT', 'United Kingdom': 'GB', 'Japan': 'JP', 'Spain': 'ES', 'Romania': 'RO', 'China': 'CN',
+           'Turkey': 'TR', 'France': 'FR', 'Bulgaria': 'BG', 'Morocco': 'MA', 'India': 'IN', 'Scotland': 'GB', 'Korea': 'KR'}
+CARE = {'OUTER': ['DRY_CLEAN', 'DO_NOT_WASH', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'IRON_LOW'],
+        'TOP': ['WASH_30', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'FLAT_DRY', 'IRON_LOW'],
+        'BOTTOM': ['WASH_30', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'LINE_DRY', 'IRON_MEDIUM'],
+        'DRESS': ['HAND_WASH', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'LINE_DRY', 'IRON_LOW'],
+        'SHOES': ['DO_NOT_WASH', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'DO_NOT_IRON', 'DO_NOT_DRY_CLEAN'],
+        'BAG': ['DO_NOT_WASH', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'DO_NOT_IRON', 'DO_NOT_DRY_CLEAN'],
+        'ACC': ['HAND_WASH', 'DO_NOT_BLEACH', 'DO_NOT_TUMBLE_DRY', 'FLAT_DRY', 'DO_NOT_IRON']}
+# 실측 예시: 대분류 → 부위 → (가운데 사이즈 값 cm, 한 사이즈마다 더하는 값)
+MEASURE = {'OUTER': {'TOTAL_LENGTH': (80, 2), 'SHOULDER_WIDTH': (47, 2), 'CHEST_WIDTH': (58, 3), 'SLEEVE_LENGTH': (63, 1.5)},
+           'TOP': {'TOTAL_LENGTH': (70, 2), 'SHOULDER_WIDTH': (45, 2), 'CHEST_WIDTH': (54, 3), 'SLEEVE_LENGTH': (61, 1.5)},
+           'DRESS': {'TOTAL_LENGTH': (112, 1), 'SHOULDER_WIDTH': (38, 1.5), 'CHEST_WIDTH': (46, 3), 'SLEEVE_LENGTH': (58, 1)},
+           'BOTTOM': {'TOTAL_LENGTH': (102, 1), 'WAIST_WIDTH': (39, 2.5), 'HIP_WIDTH': (51, 2.5), 'THIGH_WIDTH': (31, 1.5), 'RISE': (29, 0.5),
+                      'HEM_WIDTH': (21, 0.5)},
+           'SHOES': {'HEEL_HEIGHT': (3, 0)}}
+
+
+def _text(s):
+    t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', s))).strip()
+    # 시안 브랜드 이름은 쓰지 않는다 (IM-337 A): JW Anderson·JWA → MONOWAVE·MW
+    return re.sub(r'\bJWA\b', 'MW', re.sub(r'\bJW ANDERSON\b', 'MONOWAVE', t, flags=re.I))
+
+
+def mockup_detail(src, dept, key, cname):
+    """시안 상세 쪽 한 개 → 설명, 상세 항목(이름 → 값 목록), 없으면 None"""
+    f = os.path.join(os.path.dirname(src), f'{dept}{key}In{cname}.html')
+    if not os.path.exists(f): return None
+    s = open(f, encoding='utf-8').read()
+    s = s[s.index('<main'):s.index('</main>')]
+    d = re.search(r'<span>DESCRIPTION</span>.*?<p>(.*?)</p>', s, re.S)
+    det = s[s.index('<span>DETAILS</span>'):]
+    det = det[:det.index('SHIPPING')]
+    items = {}
+    for b, m in re.findall(r'<b>([^<]*)</b>\s*<mark>([^<]*)</mark>', det):
+        items[_text(b)] = _text(m)
+    return {'desc': _text(d.group(1)) if d else None, 'items': items}
+
+
+def split_desc(text, limit=334):
+    """요약 칸(334자)에 들어가는 문장까지 요약, 나머지는 디자이너 노트"""
+    if not text or len(text) <= limit: return text, None
+    sents = re.split(r'(?<=\.) ', text)
+    head = ''
+    for i, t in enumerate(sents):
+        if len(head) + len(t) + 1 > limit: return head.strip(), ' '.join(sents[i:])
+        head += t + ' '
+    return head.strip(), None
+
+
+def composition(items):
+    parts = [(k[len('Composition ['):-1], v) for k, v in items.items() if k.startswith('Composition [')]
+    if not parts: return None
+    if len(parts) == 1: return parts[0][1]
+    return '; '.join(f'{p}: {v}' for p, v in parts)
+
+
+def measurements(large, parts, sizes):
+    base = MEASURE.get(large)
+    if not base or not parts or sizes == ['FREE']: return None
+    mid = (len(sizes) - 1) / 2
+    out = {}
+    for i, sz in enumerate(sizes):
+        row = {}
+        for p in parts:
+            if p == 'FOOT_LENGTH' and sz.startswith('S'):
+                row[p] = round(int(sz[1:]) / 10 + 1, 1)
+            elif p in base:
+                v, step = base[p]
+                row[p] = round(v + (i - mid) * step, 1)
+        out[sz] = {k: (int(v) if float(v).is_integer() else v) for k, v in row.items()}
+    return out
+
+
+def model_wears(text, sizes):
+    """'Size M | 189cm Tall' → (키, 우리 사이즈 중 같은 값 또는 가운데 사이즈)"""
+    m = re.search(r'(\d{3})\s*cm', text or '')
+    s = re.search(r'Size\s+(\S+)', text or '')
+    if not m: return None, None
+    size = s.group(1) if s and s.group(1) in sizes else sizes[len(sizes) // 2]
+    return int(m.group(1)), size
+
+
+
 def build(src):
     os.makedirs(THUMB_DIR, exist_ok=True)
     launch = launch_times()
@@ -231,7 +318,21 @@ def build(src):
         at = launch[n]
         st.update(SALE_START_AT=at, DISPLAY_START_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
         rows['PRD_STYLE'].append(st)
-        ct = copy.deepcopy(tmpl['PRD_STYLE_CONTENT']); ct.update(STYLE_ID=sid, MANUFACTURER_NM='MONOWAVE Co., Ltd.')
+        sizes = SIZES[small['SIZE_SYSTEM_CD']]
+        chosen = avail[:max_colors]
+        large = path.split('/')[0]
+        details = {c: mockup_detail(src, dept, key, c) for c in chosen}
+        first = next((v for v in details.values() if v), {'desc': None, 'items': {}})
+        summary, note = split_desc(first['desc'])
+        made = first['items'].get('Made in')
+        comp = composition(first['items'])
+        parts = json.loads(small['SIZE_MEASUREMENT_PART_JSON']) if small.get('SIZE_MEASUREMENT_PART_JSON') else []
+        meas = measurements(large, parts, sizes)
+        ct = copy.deepcopy(tmpl['PRD_STYLE_CONTENT'])
+        ct.update(STYLE_ID=sid, MANUFACTURER_NM='MONOWAVE Co., Ltd.', SUMMARY_DESC=summary, DESIGNER_NOTE_CN=note,
+                  MANUFACTURING_COUNTRY_JSON=json.dumps([COUNTRY.get(made, 'KR')]),
+                  ITEM_NOTICE_JSON=json.dumps({k: v for k, v in [('소재', comp), ('크기', first['items'].get('Dimensions'))] if v}, ensure_ascii=False) if comp else None,
+                  CARE_SYMBOL_JSON=json.dumps(CARE[large]), SIZE_MEASUREMENT_JSON=json.dumps(meas) if meas else None)
         rows['PRD_STYLE_CONTENT'].append(ct)
         sd = copy.deepcopy(tmpl['PRD_STYLE_SALE_DETAIL']); sd.update(STYLE_ID=sid, BOX_SIZE_CD=small.get('DEFAULT_BOX_SIZE_CD') or 'SMALL')
         rows['PRD_STYLE_SALE_DETAIL'].append(sd)
@@ -250,8 +351,6 @@ def build(src):
         basis_init.append({'스타일 ID': sid, '최대 할인율': 0.0, '판매가 행 ID': sale_id, '근거 정가 행 ID': list_id, '적용 한도': 50,
                            '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'N'})
         st.update(CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT='2026-12-01 00:00:00' if md_pct else '2026-10-20 11:00:00')
-        sizes = SIZES[small['SIZE_SYSTEM_CD']]
-        chosen = avail[:max_colors]
         notice_colors = []
         for ci, cname in enumerate(chosen):
             base, material = split_color(cname)
@@ -264,6 +363,9 @@ def build(src):
                       CURRENT_SALE_PRICE_AMT=sale, CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT=st['PRICE_CACHE_UPDATED_AT'],
                       COLOR_HEX_VAL=None, SALE_STATUS_CHANGED_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
             if md_pct: sc.update(COMPARE_BASE_PRICE_AMT=price, COMPARE_BASE_FROM_AT='2026-12-01 00:00:00')
+            # 착용 모델 (시안 Model [Wears], IM-417 A): 키와 착용 사이즈만 (상품 결정 26 B)
+            h_cm, fit = model_wears((details.get(cname) or {}).get('items', {}).get('Model [Wears]'), sizes)
+            sc.update(FITTING_MODEL_HEIGHT_CM_VAL=h_cm, FITTING_MODEL_WEIGHT_KG_VAL=None, FITTING_SIZE_CD=fit)
             rows['PRD_STYLE_COLOR'].append(sc)
             files = imgs[(dept, key, cname)]
             all_a = [f for k, i, f in files if k == 'a']
@@ -312,11 +414,13 @@ def build(src):
         group = small['ITEM_NOTICE_GROUP_CD']
         nt.update(DISPLAY_START_AT=at, CREATED_AT=at)
         nt.update(DISPLAY_CONTENT_HIST_ID=nxt('DISPLAY'), STYLE_ID=sid, ITEM_NOTICE_GROUP_CD=group, CONTENT_HASH=f'SHA256(demo_{style_no}_notice_v1)',
-                  CONTENT_JSON='{' + ', '.join(f'"{k}": "{v}"' for k, v in [('품목군', group), ('제조자', 'MONOWAVE Co., Ltd.'), ('제조국', 'Korea'),
-                      ('제조연월', '2026-09'), ('품질보증기준', '1 year from purchase'), ('A/S 책임자와 전화번호', 'Customer Service 1588-0000'),
-                      ('색상', ', '.join(notice_colors))]) + '}')
+                  CONTENT_JSON=json.dumps(dict(
+                      [('품목군', group)] + ([('소재', comp)] if comp else []) + [('색상', ', '.join(notice_colors))]
+                      + ([('치수', ', '.join(sizes))] if sizes != ['FREE'] else ([('크기', first['items']['Dimensions'])] if first['items'].get('Dimensions') else []))
+                      + [('제조자', 'MONOWAVE Co., Ltd.'), ('제조국', made or 'Korea'), ('제조연월', '2026-09'),
+                         ('세탁방법 및 취급 시 주의사항', 'See care symbols' if large not in ('SHOES', 'BAG') else 'Keep away from water and direct sunlight'),
+                         ('품질보증기준', '1 year from purchase'), ('A/S 책임자와 전화번호', 'Customer Service 1588-0000')]), ensure_ascii=False))
         rows['PRD_DISPLAY_CONTENT_HIST'].append(nt)
-    import json
     r1 = copy.deepcopy(tmpl['REQUEST'])
     r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
               TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))

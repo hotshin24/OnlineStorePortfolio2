@@ -16,6 +16,8 @@ public class ProductDetail {
     public String brandNm;
     public String categoryPathKeyVal;
     public String categoryNm;
+    /** 대상 성별 (MALE·FEMALE·UNISEX), 상세 아래 추천 줄의 성별 조건 (구현 IM-416 A) */
+    public String targetGenderCd;
     @JsonIgnore public String styleSaleStatusCd;
     @JsonIgnore public LocalDateTime styleSaleStartAt;
     @JsonIgnore public LocalDateTime styleSaleEndAt;
@@ -51,6 +53,9 @@ public class ProductDetail {
     public String summaryDesc;
     public String designerNoteCn;
     public String stylingTipCn;
+    /** 상품정보제공고시: 진행 중 고시 버전 행 ID와 그 내용 JSON (항목 이름 → 값, 구현 IM-413 A). 없으면 null */
+    public Long itemNoticeHistId;
+    @JsonRawValue public String itemNotice;
 
     /** 판매 상태 표시: COMING_SOON(판매 시작 전), ON_SALE, SUSPENDED, ENDED(판매 기간 끝). 재고 품절은 soldOut으로 따로 (IM-41 A) */
     public String saleState;
@@ -96,6 +101,13 @@ public class ProductDetail {
         public String swatchImageUrl;
         public String swatchHexVal;
         public String preorderYn;
+        /** 지금 가격이 끝나는 일시와 그 뒤 가격. 종료가 정해지지 않았으면 둘 다 null (구현 IM-418 A) */
+        public LocalDateTime priceApplyEndAt;
+        public BigDecimal nextSalePriceAmt;
+        /** 착용 모델 키·몸무게·착용 사이즈 (화면 ⑬) */
+        public Integer fittingModelHeightCmVal;
+        public Integer fittingModelWeightKgVal;
+        public String fittingSizeCd;
         public String saleState;
         /** 보이는 모든 사이즈가 품절 */
         public boolean soldOut;

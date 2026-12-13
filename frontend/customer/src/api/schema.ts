@@ -798,6 +798,14 @@ export interface components {
             swatchImageUrl?: string;
             swatchHexVal?: string;
             preorderYn?: string;
+            /** Format: date-time */
+            priceApplyEndAt?: string;
+            nextSalePriceAmt?: number;
+            /** Format: int32 */
+            fittingModelHeightCmVal?: number;
+            /** Format: int32 */
+            fittingModelWeightKgVal?: number;
+            fittingSizeCd?: string;
             saleState?: string;
             soldOut?: boolean;
             skus?: components["schemas"]["Sku"][];
@@ -833,6 +841,7 @@ export interface components {
             brandNm?: string;
             categoryPathKeyVal?: string;
             categoryNm?: string;
+            targetGenderCd?: string;
             listPriceAmt?: number;
             currentSalePriceAmt?: number;
             taxationTypeCd?: string;
@@ -863,6 +872,9 @@ export interface components {
             summaryDesc?: string;
             designerNoteCn?: string;
             stylingTipCn?: string;
+            /** Format: int64 */
+            itemNoticeHistId?: number;
+            itemNotice?: string;
             saleState?: string;
             soldOut?: boolean;
             deliveryFee?: components["schemas"]["DeliveryFee"];

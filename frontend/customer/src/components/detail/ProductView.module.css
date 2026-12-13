@@ -1,0 +1,270 @@
+/* 사진 + 구매 칸 (시안 .detailPageContainer > div:nth-of-type(2)). 모바일·태블릿은 위아래, PC는 사진 55% · 구매 칸 */
+.top {
+  display: grid;
+  gap: 30px;
+}
+
+.buy {
+  min-width: 0;
+}
+
+.brand {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-sub);
+}
+
+.name {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  color: var(--c-text);
+}
+
+.styleNo {
+  margin: 0 0 18px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+
+.price {
+  margin-bottom: 24px;
+}
+
+.price p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+
+.price s {
+  font-size: 15px;
+  color: var(--c-text-muted);
+}
+
+.price strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.price em {
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-accent);
+}
+
+.price small {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.colors,
+.sizes {
+  position: relative;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.sizeHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.colors legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.colors legend span {
+  font-weight: 400;
+}
+
+.colors ul,
+.sizes ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 컬러칩: 카드와 같은 모양, 고른 칩은 1px 띄운 테두리 */
+.chip {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  outline: 1px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+.guide {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+.sizes button {
+  min-width: 52px;
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c-text);
+  background: transparent;
+  border: 1px solid var(--c-line);
+  cursor: pointer;
+}
+
+.sizes button:hover:not(:disabled) {
+  border-color: var(--c-text);
+}
+
+.sizes button[aria-pressed="true"] {
+  color: var(--c-paper);
+  background: var(--c-text);
+  border-color: var(--c-text);
+}
+
+.sizes button:disabled {
+  color: var(--c-text-muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.left {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--c-accent);
+}
+
+.qty {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 14px;
+  border: 1px solid var(--c-line);
+}
+
+.qty button {
+  width: 40px;
+  height: 40px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--c-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.qty button:disabled {
+  color: var(--c-text-muted);
+  cursor: not-allowed;
+}
+
+.qty output {
+  min-width: 36px;
+  font-size: 15px;
+  text-align: center;
+}
+
+/* 버튼 하나 (시안 global.css .btnSelectSize / .btnAddToCart): 높이 50px, 15px 500 */
+.selectButton,
+.addButton {
+  width: 100%;
+  height: 50px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 사이즈 전: 회색 바탕(--gs02) 진한 글자 */
+.selectButton {
+  color: var(--c-text);
+  background: var(--c-line);
+}
+
+/* 사이즈를 고른 뒤: 진한 바탕(--gs05) 밝은 글자, 올리면 더 진하게 */
+.addButton {
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.addButton:hover {
+  background: var(--c-text-strong);
+}
+
+.selectButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.message {
+  min-height: 18px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--c-text);
+}
+
+.note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-sub);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .top {
+    grid-template-columns: 55% 1fr;
+    gap: 60px;
+    align-items: start;
+  }
+
+  .buy {
+    position: sticky;
+    top: 20px;
+  }
+
+  .name {
+    font-size: 28px;
+    line-height: 34px;
+  }
+}

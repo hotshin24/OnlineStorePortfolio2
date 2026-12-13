@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { Suspense } from "react";
+import { getCategories, getProductDetail, getProducts } from "@/lib/catalog";
+import { categoryHref, categoryTrail } from "@/lib/category";
+import { channelFromUserAgent } from "@/lib/channel";
+import type { Gender } from "@/lib/product";
+import { ProductView } from "@/components/detail/ProductView";
+import { ProductRail } from "@/components/product/ProductRail";
+import styles from "./page.module.css";
+
+// 고객 04 상품 상세 (시안 detailPageContainer, 화면 상품상세_화면.pdf ①~⑭, 구현 IM-411~IM-418).
+// 주소 /products/{품번}?color={컬러 코드}: 처음 고를 컬러 (IM-414 A). 경로·머리글을 읽으므로 Suspense 안에서 그린다.
+
+type Props = {
+  params: Promise<{ styleNo: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+export default function ProductPage(props: Props) {
+  return (
+    <Suspense
+      fallback={
+        <div className={`container ${styles.skeleton}`} aria-hidden="true" />
+      }
+    >
+      <Detail {...props} />
+    </Suspense>
+  );
+}
+
+async function Detail({ params, searchParams }: Props) {
+  const { styleNo } = await params;
+  const sp = await searchParams;
+  const color = Array.isArray(sp.color) ? sp.color[0] : sp.color;
+  const channel = channelFromUserAgent((await headers()).get("user-agent"));
+
+  const product = await getProductDetail(channel, decodeURIComponent(styleNo));
+  if (!product) notFound();
+  // 경로 표시는 카테고리 트리의 영문 이름 (상세 API의 분류 이름은 한글)
+  const trail = categoryTrail(
+    await getCategories(channel),
+    product.categoryPathKeyVal ?? "",
+  );
+
+  return (
+    <>
+      <div className={`container ${styles.page}`}>
+        <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+          <ol>
+            <li>
+              <Link href="/">Home</Link>
+            </li>
+            {trail.map((n) => (
+              <li key={n.pathKey}>
+                <Link href={categoryHref(n.pathKey!)}>{n.name}</Link>
+              </li>
+            ))}
+            <li aria-current="page">{product.styleNm}</li>
+          </ol>
+        </nav>
+
+        <ProductView product={product} initialColorCd={color ?? null} />
+      </div>
+
+      {/* 추천 줄은 화면 폭 전체 베이지 띠 (시안 .detailPageContainer > div:nth-of-type(4) background --be02) */}
+      <Suspense fallback={null}>
+        <Related
+          channel={channel}
+          styleNo={product.styleNo!}
+          category={trail[0]?.pathKey ?? null}
+          gender={
+            product.targetGenderCd === "MALE" ||
+            product.targetGenderCd === "FEMALE"
+              ? product.targetGenderCd
+              : undefined
+          }
+        />
+      </Suspense>
+    </>
+  );
+}
+
+/** You may also like: 같은 대분류·같은 성별(공용 상품이면 성별 조건 없음) 신상품 8개, 지금 상품 제외 (IM-416 A, 2차에 연관 상품으로 바꿀 자리) */
+async function Related(props: {
+  channel: "PC" | "MOBILE_WEB";
+  styleNo: string;
+  category: string | null;
+  gender?: Gender;
+}) {
+  const { channel, styleNo, category, gender } = props;
+  if (!category) return null;
+  const items = (
+    await getProducts(channel, { category, gender, sort: "NEW", size: 9 })
+  )
+    .filter((p) => p.styleNo !== styleNo)
+    .slice(0, 8);
+  if (items.length === 0) return null;
+  return (
+    <section className={styles.related} aria-labelledby="related-title">
+      <div className="container">
+        <h2 id="related-title" className={styles.relatedTitle}>
+          You may also like
+        </h2>
+        <ProductRail products={items} label="You may also like" />
+      </div>
+    </section>
+  );
+}

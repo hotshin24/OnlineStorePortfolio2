@@ -11465,8 +11465,7 @@ A + 마우스를 올리면 두 번째 이미지(시안 hover 이미지)
 #reason 카드가 지금 API만으로 완성되고, 사이즈·재고·추가 금액은 상세 쪽에서 한 번만 다룹니다. 두 번째 이미지(C)는 상품 목록 쪽 차례에 다시 물을 수 있습니다.
 #choice B
 #answer "b, a, a" (그룹 2, IM-356~IM-358)
-#apply 카드 응답 `ProductCard.colors[].sizes[]`(SKU ID, 사이즈 코드, 최종가 = 컬러 판매가 + 추가 금액, 품절, 구매 가능). 판정은 상세와 같은 함수 `ProductQueryService.judge`로 합침(스타일 ∩ 컬러 ∩ SKU 판매 상태·기간, 재고), 카드 품절 판정용 매퍼 `findCardSkus`는 지우고 상세의 `findSkus`를 씀. 고객 앱 `components/product/ProductCard.tsx`: 썸네일·품절 표시·이름·컬러칩(button aria-pressed)·컬러 이름·가격·사이즈 선택(구매 불가 사이즈는 고를 수 없음)·Add to Bag(`bag.ts` `addToBag`, 같은 SKU는 수량 더함, 담으면 장바구니 서랍 열림). 카드 사진은 스타일 썸네일 하나(컬러를 바꿔도 그대로). 모바일·태블릿은 사이즈 선택과 버튼을 위아래로(반영 해석). `ProductQueryTest.cardSizes`.
-
+#apply 카드 응답 `ProductCard.colors[].sizes[]`(SKU ID, 사이즈 코드, 최종가 = 컬러 판매가 + 추가 금액, 품절, 구매 가능). 판정은 상세와 같은 함수 `ProductQueryService.judge`로 합침(스타일 ∩ 컬러 ∩ SKU 판매 상태·기간, 재고), 카드 품절 판정용 매퍼 `findCardSkus`는 지우고 상세의 `findSkus`를 씀. 고객 앱 `components/product/ProductCard.tsx`: 썸네일·품절 표시·이름·컬러칩(button aria-pressed)·컬러 이름·가격·사이즈 선택(구매 불가 사이즈는 고를 수 없음)·Add to Bag(`bag.ts` `addToBag`, 같은 SKU는 수량 더함, 담으면 장바구니 서랍 열림). 카드 사진은 스타일 썸네일 하나(컬러를 바꿔도 그대로). 모바일·태블릿은 사이즈 선택과 버튼을 위아래로(반영 해석). `ProductQueryTest.cardSizes`. [보완] 2026-12-13 ddh096200 계정, 사용자 "size select 클릭했을 때 나오는 ui도 시안 사이트처럼 번경해줘."로 카드 사이즈를 브라우저 기본 select에서 시안 .selectComponent.size 모양의 공용 드롭다운 `components/ui/ListboxSelect.tsx`로 바꿈: 열리면 상자 안 값을 감추고 목록을 테두리에 이어 펼침(15px 500, 줄 30px, 고른 값 진하게·나머지 회색·올린 줄 밑줄), 가로 줄 카드(`ProductRail`)는 위로 열리고 라벨이 아래 테두리로 내려감(시안 translateY 35px), 목록 격자는 아래로, 구매 불가 사이즈는 고를 수 없음. 접근성은 정렬(IM-399 B)과 같은 select-only combobox.
 @@IM-357
 #title New In 줄 배치
 #target 고객 앱 메인 (구현, 프론트엔드)
@@ -12753,8 +12752,7 @@ PC에서 왼쪽 세로 메뉴(화면 PDF ①과 같음), 모바일은 접기
 #reason 정렬 값이 둘뿐이라 기본 요소로 충분합니다.
 #choice B
 #answer "a, a, a, a, b" (IM-395~IM-399)
-#apply 새 `components/listing/SortSelect.tsx`: 시안 `.selectComponent.sort` 값(1px 테두리 40px 상자, 위에 떠 있는 "Sort by" 13px, 값 15px 500, 꺾쇠, PC 260px·그 밖 200px, 펼친 목록은 상자 아래 위 테두리 없이, 마우스를 올린 줄 밑줄). 접근성은 WAI-ARIA select-only combobox(버튼 `role=combobox`·`aria-expanded`·`aria-activedescendant`, 목록 `role=listbox`·옵션 `aria-selected`), 키 ↓/↑(닫혀 있으면 엶)·Home/End·Enter/Space·Esc·Tab, 바깥 누르면 닫음, 고르면 `router.push`(스크롤 그대로). 정렬 목록은 `lib/product.ts` `SORT_OPTIONS`(1차 둘, PC-351 A).
-
+#apply 새 `components/listing/SortSelect.tsx`: 시안 `.selectComponent.sort` 값(1px 테두리 40px 상자, 위에 떠 있는 "Sort by" 13px, 값 15px 500, 꺾쇠, PC 260px·그 밖 200px, 펼친 목록은 상자 아래 위 테두리 없이, 마우스를 올린 줄 밑줄). 접근성은 WAI-ARIA select-only combobox(버튼 `role=combobox`·`aria-expanded`·`aria-activedescendant`, 목록 `role=listbox`·옵션 `aria-selected`), 키 ↓/↑(닫혀 있으면 엶)·Home/End·Enter/Space·Esc·Tab, 바깥 누르면 닫음, 고르면 `router.push`(스크롤 그대로). 정렬 목록은 `lib/product.ts` `SORT_OPTIONS`(1차 둘, PC-351 A). [보완] 2026-12-13 카드 사이즈 드롭다운과 같은 공용 컴포넌트 `components/ui/ListboxSelect.tsx`로 옮김(정렬은 아래로 열림, 폭 200px·PC 260px), 모양·키 동작 그대로.
 @@IM-400
 #title 출고 요청에 보류를 거는 시점
 #target 주문 보류와 출고 요청 보류 (구현)
@@ -13113,3 +13111,203 @@ A에 출발 확정 vs 보류 동시성까지 더합니다.
 #choice A
 #answer "a, a, a, a" (그룹 3)
 #apply `CustomerCancelReturnTest`에 7개(환불 완료 안내, 보류·해제, 자동 해제, 배송지 변경, 동시성 2), `RefundTest` 결품 안내 1건·금액 불일치 0건, `AdminAuthTest` HTTP 1개, `MigrationTest`. 질문의 동시성 "보류 vs 작업 지시"는 어느 쪽이 먼저여도 요청에 ORDER_HOLD 보류 1건이 남는지로 확인. `verify.py` 186/186, 전체 테스트(묶음).
+
+@@IM-411
+#title 사진 배치
+#target 고객 앱 상품 상세 (구현)
+#what
+**경위.** 2026-12-13 ddh096200 계정, 고객 03 상품 목록 커밋(`fd5e5b0`) 뒤 사용자 "다음 진행해" → 시안 `mensWideSleeveBlazerInBlack.html`(경로 표시 → 왼쪽 사진 슬라이더 → 오른쪽 이름·가격·컬러 사진·사이즈 → 아코디언 Description / Details / Shipping & Returns → You may also like), 화면 `상품상세_화면.pdf` ①~⑭, 상세 API `GET /api/products/{품번}`을 대조해 태그 트리 초안과 질문 8개 그룹 1개. 대조에서 알린 빈 곳: 상품정보제공고시 표시 버전은 DB에 49개 모두 있으나 API가 주지 않음, 데모 상품의 설명·실측·세탁·모델 정보가 비어 있음, 특가 종료·그 뒤 가격은 API에 없음, 관리 분류 이름은 API가 한글로 줌(경로 표시는 카테고리 트리의 영문 이름).
+
+태그 트리 초안(요약): `main#content` > Suspense(없는 품번·안 보이는 상품 → notFound()) > `div.container.detail` > `nav.breadcrumb`(Home / Outer / Jacket / Blazer / 상품명) → `div.top`(`section.gallery` 고른 컬러 사진 + 공통 사진, ul.slides + ol.thumbs / `section.buy` ProductBuyBox: 브랜드·상품명·품번, 가격(비교 기준가·판매가·할인율·"vs. lowest price in the 20 days before Dec 1"·"Until Dec 14 · then ₩1,290,000"), fieldset.colors 컬러칩, fieldset.sizes + Size guide·"Only 3 left", 예약 판매 문구, 수량 −/+, Add to Bag·Buy Now, 1회 한도·청약철회 제한·혜택 제외 문구) → `div.info`(Description, Details, Size & Fit, Product Information, Shipping & Returns) → `section.related` "You may also like". 주소 `/products/{품번}?color={컬러 코드}`. 2차라 넣지 않는 것: 찜 수, 재입고 알림, 리뷰 탭, 즉시 할인가, 도서산간 추가 배송비(1차-9 B).
+
+질문 목록(원문): IM-411 사진 배치 / IM-412 상세 정보 배치 / IM-413 상품정보제공고시의 원천 / IM-414 컬러를 고를 때 / IM-415 구매 버튼과 수량 / IM-416 You may also like / IM-417 데모 상품 상세 문구 채우기 / IM-418 특가 종료 일시와 그 뒤 가격
+
+무엇을 정하나: 상품 사진 여러 장(데모는 컬러마다 3~5장)을 어떻게 보일지입니다.
+#ex
+예시: Wide Sleeve Blazer 블랙은 착용 사진 4장과 제품 컷이 있습니다.
+#opt A
+시안처럼 큰 사진 한 장 + 아래 썸네일 줄, 모바일은 손으로 밀기(scroll-snap)
+시안과 같음, 메인 슬라이더와 같은 방식
+한 번에 한 장만 보임
+#opt B
+PC는 사진을 2열 세로로 모두 펼치고 오른쪽 구매 칸이 따라 내려옴(sticky), 모바일은 밀기
+사진을 한 번에 다 봄(요즘 패션몰 흔한 방식)
+시안과 다름, 쪽이 길어짐
+#opt C
+큰 사진 + 썸네일 + 눌러서 크게 보기 창
+소재를 자세히 볼 수 있음
+확대 창까지 만들어야 함
+#rec A
+#reason 시안을 따르고, 확대는 필요하면 뒤에 더할 수 있습니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply 새 `components/detail/Gallery.tsx`: 4:5 큰 사진을 가로 scroll-snap으로 밀고 아래 썸네일 버튼 줄(`aria-current`), 영상은 소리 없이 자동 재생. 사진 목록은 고른 컬러 + 공통 행, 카드용 썸네일·컬러칩은 빼고 착용 → 상세 → 제품 컷 순(`ProductView.tsx` `galleryFor`). 컬러가 바뀌면 key로 처음 사진부터. PC는 사진 55% · 구매 칸(따라 내려옴), 모바일·태블릿은 위아래. [보완] 같은 날 사용자 "왜 큰 이미지 좌우에 흰색 선이 보이냐?"로 사진 칸을 4:5에서 시안 사진 비율 700:880으로 바꾸고 사진이 칸을 채우게(`cover`), 칸 바탕은 흰색 대신 베이지(--c-surface). 4:5 칸에 `contain`으로 넣어 좌우 2~3px 흰 바탕이 보였음. 썸네일·상세 설명 안 사진도 같게.
+
+@@IM-412
+#title 상세 정보 배치
+#target 고객 앱 상품 상세 (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 설명, 소재·세탁, 실측, 상품정보제공고시, 배송·반품을 어떤 모양으로 담을지입니다. 시안은 아코디언, 화면 PDF는 탭입니다.
+#ex
+예시: 모바일에서 "Size & Fit"을 누르면 실측표가 펼쳐집니다.
+#opt A
+시안처럼 아코디언 5칸(Description 처음 펼침, 나머지 접힘), 네이티브 `details`/`summary`
+시안과 같음, 모바일에서 편함, 키보드 기본 지원
+접힌 내용은 한 번 눌러야 보임
+#opt B
+화면 PDF처럼 탭 4~5개
+PC에서 한눈에 전환
+시안과 다름, 모바일에서 탭이 좁음
+#opt C
+접지 않고 모두 펼침
+모든 정보가 바로 보임
+쪽이 아주 길어짐
+#rec A
+#reason 고시는 "Product Information" 칸 제목으로 바로 찾을 수 있게 둡니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply 새 `components/detail/ProductInfo.tsx`: Description(요약·디자이너 노트·스타일링 팁·공통 상세 이미지, 처음 펼침), Details(컬러, 착용 모델 "Size M | 185cm tall", 소재, 제조국, 품번, 세탁 기호 영문), Size & Fit(실측표, `id="size-fit"`, 구매 칸 Size guide가 펼치고 옮겨 감), Product Information(고시 표, IM-413 A), Shipping & Returns(배송비 조건·따로 배송비·반품 배송비 7일, `/shipping-returns` 링크). 값이 없는 칸은 그리지 않음. 코드값 영문 글자는 `lib/detailLabels.ts`(세탁 기호, 실측 부위, 고시 항목 순서, 품목군, 청약철회 제한 사유). 반영 해석: 화면 확인에서 Size guide가 모바일 XL 버튼과 겹쳐 사이즈 묶음을 `role="group"` + 제목 줄로 바꿈.
+
+@@IM-413
+#title 상품정보제공고시의 원천
+#target 상품 상세 API, 고객 앱 상품 상세 (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 고시 표를 어디서 읽을지입니다. 지금 API는 상세 콘텐츠의 원천 칸(`ITEM_NOTICE_JSON`)을 주는데, 데모는 이 칸이 비어 있습니다. 표시 내용 이력의 진행 중 고시 버전(49개 모두 있음)은 주지 않습니다.
+#ex
+예시: Wide Sleeve Blazer 진행 중 고시 버전: 품목군 CLOTHING, 색상 "Black, Chocolate Brown", 제조국 Korea, 제조연월 2026-09, 품질보증 1년, A/S 1588-0000.
+#opt A
+상세 API에 표시 내용 이력의 진행 중 `ITEM_NOTICE` 버전(`itemNotice` JSON + 버전 ID)을 더해 그대로 표로 보임
+설계와 같음(화면 PDF ⑭, PC-195 A·PC-304 A), 주문이 남기는 고시 버전과 화면이 같음
+백엔드 조회 하나를 더해야 함
+#opt B
+원천 칸 `ITEM_NOTICE_JSON` + 제조자·제조국을 화면이 조합
+백엔드 그대로
+주문에 남는 버전과 어긋날 수 있음, 데모는 비어 있음
+#rec A
+#reason 고객에게 보인 내용과 주문 기록이 같아야 합니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply 상세 API `ProductDetail.itemNoticeHistId`·`itemNotice`(JSON 그대로): 매퍼 `findDetail`이 스타일 단위(컬러·SKU 없음) `ITEM_NOTICE` 행 중 게시 시작 ≤ 지금·종료 없음을 LEFT JOIN(가장 늦게 시작한 행). 화면은 항목을 `NOTICE_KEYS` 순서로(MySQL JSON은 키 순서를 바꿈), 목록에 없는 키는 끝에 그대로. `ProductQueryTest.detailNoticeAndPriceEnd`.
+
+@@IM-414
+#title 컬러를 고를 때
+#target 고객 앱 상품 상세 (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 컬러를 바꾸면 쪽을 옮길지, 같은 쪽 안에서 바꿀지입니다. 시안은 컬러마다 다른 쪽입니다.
+#ex
+예시: 블랙을 보다가 Chocolate Brown을 누르면 사진·가격·사이즈 재고가 그 컬러로 바뀝니다.
+#opt A
+같은 쪽 안에서 바꾸고 주소의 `?color=`만 바꿈(뒤로 가기 기록을 쌓지 않음), 처음 열 때는 `?color=` 컬러 먼저
+빠름, 카드의 컬러 링크와 맞음, 링크를 공유하면 그 컬러로 열림
+컬러마다 별도 쪽 제목은 없음
+#opt B
+시안처럼 컬러마다 쪽 이동
+시안과 같음
+쪽을 다시 읽어 느림, 고른 사이즈가 사라짐
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply `ProductView.tsx`: 처음 컬러는 `?color=`와 같은 컬러 코드(없으면 첫 컬러), 컬러칩을 누르면 사이즈·수량을 비우고 `window.history.replaceState`로 `?color=`만 바꿈(서버를 다시 부르지 않음). 컬러 이름은 "Colour: Black", 칩은 카드와 같은 모양.
+
+@@IM-415
+#title 구매 버튼과 수량
+#target 고객 앱 상품 상세 (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 버튼 구성과 수량 고르기입니다. 화면 PDF는 "바로 구매" + "장바구니 담기"이고, 주문서 쪽은 아직 없습니다.
+#ex
+예시: 사이즈 M을 고르고 수량 2로 Add to Bag을 누르면 서랍이 열립니다. Buy Now는 주문서로 갑니다.
+#opt A
+수량 −/+ (1~1회 한도, 한도가 없으면 99) + Add to Bag + Buy Now. Buy Now는 주문서 주소 `/checkout?sku=&qty=`로 감(주문서 쪽은 그 차례에 만듦)
+화면 PDF와 같음, 주문서 진입 경로 `BUY_NOW`(OC-366 A)와 맞음
+주문서 전까지 Buy Now가 빈 쪽으로 감
+#opt B
+수량 + Add to Bag만, Buy Now는 주문서 쪽 때 더함
+지금 동작하는 것만 보임
+그때 다시 고쳐야 함
+#opt C
+수량 없이 Add to Bag(1개씩) + Buy Now
+단순함(시안은 수량 없음)
+여러 개를 사려면 여러 번 눌러야 함
+#rec A
+#reason 주문서를 만들 때 주소만 받으면 됩니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply 사이즈 버튼(`aria-pressed`, 구매 불가는 눌리지 않음, 남은 수량 1~5면 "Only n left"), 수량 −/+ 최대 = 스타일·SKU 1회 한도 중 작은 값과 99, Add to Bag은 `addToBag(SKU, 수량)` 뒤 서랍 열기(50줄이면 문구), Buy Now는 `/checkout?sku=&qty=`, 사이즈 없이 누르면 "Please select a size"와 첫 사이즈 버튼으로 초점. 예약 판매 컬러는 두 버튼을 막고 안내(1차 주문 거부 IM-46 A). 1회 한도가 있으면 "Maximum n per order", 청약철회 제한은 상품 고지 문구 → 사유 문구, 쿠폰·적립금 사용 제외 문구. [변경] 같은 날 사용자 "상품 상세 페이지 시안 보면 버튼이 두 개가 아니라 1개임.. 그리고 사이즈를 선택하면 버튼 상태가 변경됨. 찾아서 반영해." (ddh096200 계정이 받고 한도로 멈춘 것을 nif 계정이 이어서): 시안 `tabUI`(사이즈 탭을 누르면 같은 버튼의 `btnSelectSize` → `btnAddToCart`)대로 버튼을 하나로. 사이즈를 고르기 전에는 회색(--gs02) 바탕 "Select size"(누르면 "Please select a size"와 첫 사이즈 초점), 구매 가능한 사이즈를 고르면 진한(--gs05) 바탕 "Add to Bag"(담고 서랍 열기), 높이 50px·15px·500. Buy Now(`/checkout?sku=&qty=`)는 뺌: 주문서는 장바구니(진입 경로 `CART`, OC-366 A)로만 들어가고, 바로 구매 진입 경로 `BUY_NOW`는 설계 값으로 남지만 1차 화면에서 쓰지 않음. 품절은 "Sold out", 예약 판매 컬러는 막음 그대로.
+
+@@IM-416
+#title You may also like
+#target 고객 앱 상품 상세 (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 시안 아래 추천 줄을 둘지입니다. 연관 상품 테이블은 2차입니다.
+#ex
+예시: 블레이저 쪽 아래에 같은 대분류(Outer) 신상품 8개(지금 상품 제외)가 메인 같은 가로 줄로 나옵니다.
+#opt A
+같은 대분류 신상품 8개(목록 API, 같은 성별, 지금 상품 제외), 메인 `ProductRail` 재사용
+시안 구성 유지, 백엔드 그대로
+진짜 "연관"은 아님(2차에 연관 상품으로 바꿀 자리)
+#opt B
+두지 않음
+단순함
+시안보다 짧고 이어 보기 어려움
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply 쪽 `app/products/[styleNo]/page.tsx` `Related`(Suspense): 경로 표시 첫 단계(대분류) + 같은 성별(공용 상품이면 성별 조건 없음) 신상품 9개를 읽어 지금 상품을 빼고 8개, `ProductRail`. 반영 중 상세 API에 성별 칸이 없어 `ProductDetail.targetGenderCd`를 더함(질문의 "백엔드 그대로"와 다름, 기록 주). 데모는 남성 아우터가 둘뿐이라 블레이저 쪽 추천은 1개. [보완] 같은 날 사용자 "you may also 배경 컬러가 빠졌다"로 시안처럼 칸을 화면 폭 전체 베이지 띠(`--be02` = `--c-surface`, 위아래 60px·95px, PC 110px·145px)로 바꾸고 칸 안의 카드 사이즈 라벨 바탕(`--c-bg`)도 띠 색으로.
+
+@@IM-417
+#title 데모 상품 상세 문구 채우기
+#target 데모 데이터 생성기 `tools/pdfgen/ddl/demo_sql.py` (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 지금 데모 49개는 설명·소재·모델 정보·세탁·실측이 비어 있어 Description·Details 칸이 거의 빕니다. 시안 상세 쪽에는 상품마다 DESCRIPTION, Composition, Made in, Model wears가 있습니다.
+#ex
+예시: 시안 Wide Sleeve Blazer: "Bell-sleeved jacket in black wool, tailored in Italy…", Composition 100% Wool, Made in Italy, Model 185cm · Size 46.
+#opt A
+`demo_sql.py`가 시안 상세 쪽에서 설명·소재·모델 키를 읽어 상세 콘텐츠·컬러 모델 정보에 채움. 세탁 기호·실측은 대분류별 예시 값
+화면이 실제 쇼핑몰처럼 채워짐, 데모 다시 만들기 한 번
+데모 생성기를 고쳐야 함, 로컬 DB 다시 만들기 필요
+#opt B
+그대로 두고 화면은 값이 없는 칸을 숨김
+할 일 없음
+상세 쪽이 거의 비어 보임
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply `demo_sql.py` `mockup_detail`: 시안 `{접두어}{스타일}In{컬러}.html`의 DESCRIPTION(334자 넘으면 문장 단위로 요약·디자이너 노트에 나눔), Composition [Main·Outer·Lining·Outsole·Trim·Contrast](여럿이면 "부위: 값; …"), Made in(국가 코드로 `MANUFACTURING_COUNTRY_JSON`), Model [Wears](키, 우리 사이즈에 같은 값이 없으면 가운데 사이즈), Dimensions(가방 크기). 세탁 기호는 대분류별 예시(`CARE`), 실측은 소분류 실측 부위와 대분류별 가운데 값·한 사이즈 증감(`MEASURE`, 신발은 발 길이 = 사이즈 mm ÷ 10 + 1), FREE 사이즈는 실측 없음. 고시 버전 내용에 소재·치수(또는 크기)·제조국·세탁 주의를 더함. 시안 브랜드 이름(JW Anderson, JWA)은 MONOWAVE·MW로 바꿈(IM-337 A). `db/demo/demo.sql` 다시 생성(행 수 그대로, 이미지 목록 같음). 로컬 DB는 다른 계정 백엔드가 붙어 있어 지우지 않고 바뀐 칸만 UPDATE(상세 콘텐츠 49, 컬러 127, 고시 49).
+
+@@IM-418
+#title 특가 종료 일시와 그 뒤 가격
+#target 상품 상세 API, 고객 앱 상품 상세 (구현)
+#what
+경위·질문 목록은 IM-411.
+
+무엇을 정하나: 화면 PDF ④의 "12.14(일) 23:59까지 특가 · 이후 129,000원"을 보일지입니다. 지금 상세 API에는 이 값이 없습니다(캐시 칸 `CURRENT_PRICE_APPLY_END_AT`·`NEXT_SALE_PRICE_AMT`는 DB에 있음).
+#ex
+예시: 마크다운 중인 Striped Scarf: "₩189,000 −30% · Until Dec 14 · then ₩270,000".
+#opt A
+상세 API 컬러에 지금 가격 종료 일시·다음 가격(컬러 특가면 컬러 값, 아니면 스타일 값)을 더해 보임
+설계(④)와 같음, 고객에게 기한을 알림
+백엔드 칸 두 개와 테스트를 더해야 함
+#opt B
+보이지 않음
+단순함
+화면 PDF와 다름
+#rec A
+#reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
+#choice A
+#answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
+#apply 상세 API 컬러 `priceApplyEndAt`·`nextSalePriceAmt`: 종료는 컬러 근거 가격 행(`CURRENT_PRICE_HIST_ID`)의 적용 종료, 그 뒤 가격은 컬러 다음 판매가 → 근거 행이 컬러 특가면 스타일 판매가(복귀 행 없이 끝남, PC-119 A) → 아니면 스타일 다음 판매가, 종료가 없으면 둘 다 null. 같은 조회에 착용 모델 키·몸무게·사이즈(화면 ⑬). 화면 "Until 14 Dec, 23:59 · then ₩270,000". 데모 마크다운은 종료가 없어 지금 화면에는 나오지 않음(테스트가 종료를 넣어 확인).

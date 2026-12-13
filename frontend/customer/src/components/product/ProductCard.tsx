@@ -2,25 +2,26 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import { addToBag, BAG_MAX_LINES } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
+import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import styles from "./ProductCard.module.css";
 
 // 상품 카드 (시안 .sliderNew li, 구현 IM-356 B): 이미지(상품 부분을 자른 정사각형 썸네일 IM-364 A, 호버 때 제품 컷 IM-365 A) → 이름 → 컬러 → 사이즈 상자 → 가격 → 담기 버튼.
 // 컬러는 시안처럼 "Black | Beige" 글자이고, 누르면 그 컬러의 사이즈로 바뀐다. 판정(품절·구매 가능)은 서버 응답 그대로.
 // eager: 목록 첫 줄처럼 화면 위에 바로 보이는 카드는 썸네일을 미루지 않고 읽는다 (LCP)
-export function ProductCard({ product, eager = false }: { product: ProductCardData; eager?: boolean }) {
+// sizeOpen: 사이즈 목록이 열리는 쪽 — 가로 줄 카드는 위(up), 목록 격자는 아래(down) (시안 .selectComponent.size)
+export function ProductCard({ product, eager = false, sizeOpen = "down" }: { product: ProductCardData; eager?: boolean; sizeOpen?: "up" | "down" }) {
   const colors = product.colors ?? [];
   const [colorIdx, setColorIdx] = useState(0);
   const [skuId, setSkuId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
-  const selectRef = useRef<HTMLSelectElement>(null);
+  const selectRef = useRef<HTMLButtonElement>(null);
   const { setBagOpen } = useShell();
-  const sizeId = useId();
   const color = colors[colorIdx];
   const sizes = color?.sizes ?? [];
   const size = sizes.find((s) => s.skuId === skuId);
@@ -42,7 +43,7 @@ export function ProductCard({ product, eager = false }: { product: ProductCardDa
       setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
       return;
     }
-    setMessage(`${product.styleNm} added to your bag`);
+    setMessage("");
     setBagOpen(true);
   }
 
@@ -99,30 +100,23 @@ export function ProductCard({ product, eager = false }: { product: ProductCardDa
         </ul>
         <p className={styles.colorName}>{color?.colorDisplayNm}</p>
       </div>
-      <div className={styles.sizeBox}>
-        <label htmlFor={sizeId} className={styles.sizeLabel}>
-          Size
-        </label>
-        <select
-          id={sizeId}
-          ref={selectRef}
-          className={styles.size}
-          value={skuId ?? ""}
-          disabled={soldOut}
-          onChange={(e) => {
-            setSkuId(e.target.value ? Number(e.target.value) : null);
-            setMessage("");
-          }}
-        >
-          <option value="">Select</option>
-          {sizes.map((s) => (
-            <option key={s.skuId} value={s.skuId} disabled={!s.purchasable}>
-              {s.sizeCd}
-              {s.soldOut ? " — Sold out" : !s.purchasable ? " — Unavailable" : ""}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ListboxSelect
+        className={styles.sizeBox}
+        label="Size"
+        direction={sizeOpen}
+        buttonRef={selectRef}
+        disabled={soldOut}
+        value={skuId == null ? null : String(skuId)}
+        options={sizes.map((z) => ({
+          value: String(z.skuId),
+          label: `${z.sizeCd}${z.soldOut ? " — Sold out" : !z.purchasable ? " — Unavailable" : ""}`,
+          disabled: !z.purchasable,
+        }))}
+        onChange={(v) => {
+          setSkuId(Number(v));
+          setMessage("");
+        }}
+      />
       <p className={styles.price}>
         {discount > 0 && color?.compareBasePriceAmt != null && (
           <s>

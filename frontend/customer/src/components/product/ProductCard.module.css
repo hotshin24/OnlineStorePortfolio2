@@ -104,67 +104,9 @@
   color: var(--c-text-sub);
 }
 
-/* 사이즈 상자: 1px 테두리 위에 떠 있는 "Size" 라벨 (시안 .selectComponent.size) */
+/* 사이즈 상자: 시안 .selectComponent.size, 모양은 components/ui/ListboxSelect.module.css */
 .sizeBox {
-  position: relative;
-  height: 40px;
   margin-bottom: var(--sp15);
-  border: 1px solid var(--c-text);
-  text-align: left;
-}
-
-.sizeLabel {
-  position: absolute;
-  top: -7px;
-  left: 15px;
-  padding: 0 var(--sp05);
-  font-size: 13px;
-  line-height: 13px;
-  color: var(--c-text-sub);
-  background: var(--c-bg);
-}
-
-.size {
-  width: 100%;
-  height: 100%;
-  padding: 0 44px 0 var(--sp20);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--c-text);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  appearance: none;
-  cursor: pointer;
-}
-
-.sizeBox::after {
-  content: "";
-  position: absolute;
-  right: 18px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-right: 1px solid var(--c-text);
-  border-bottom: 1px solid var(--c-text);
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
-}
-
-/* 선택 칸 초점: 전역 오렌지 초점선 대신 상자 테두리를 진하게 (사용자 지시 2026-12-13) */
-.size:focus,
-.size:focus-visible {
-  outline: none;
-}
-
-.sizeBox:focus-within {
-  border-color: var(--c-text-strong);
-}
-
-.size:disabled {
-  color: var(--c-text-muted);
-  cursor: not-allowed;
 }
 
 .price {
