@@ -246,9 +246,9 @@ CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_BATCH_JOB`, `SYS_BATCH_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
  ('파기 기록 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 법정 보관 기간은 없고, 연 1회 내부 관리계획 이행 점검(안전성 확보조치 기준 4조 4항) 증빙 기준으로 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 (BT-25 A, BT-26 A).', '`PII_PURGE_YN`'),
  ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 연속 실패 3회, 빠진 실행 여유 10분, 재알림 60분.', '`BATCH_POLICY`'),
- ('1차 작업 목록', '정책명세 부록의 작업 코드·주기·기대 간격·한도 시간은 넘김 사항에서 모은 제안이다 (BT-12 A). 작업 행은 Flyway 시드로 넣으므로 구현 때 코드와 함께 확정한다. 차수 판단(1차 작업인지)도 Claude 판단이라 고칠 수 있다.', '`SYS_BATCH_JOB` 시드'),
- ('알림 넘김', '감시 결과는 알림(NTF)으로 담당 관리자에게 보낸다 (BT-16 A). 알림 설계(NT-1~NT-28)에서 알림 종류 `SYS_BATCH_MONITOR_ALERT`로 정했고, 알림 작업 4개(`SYS_NOTIFICATION_SEND`, `SYS_NOTIFICATION_RESULT_INQUIRY`, `SYS_NOTIFICATION_APPLY_RETRY`, `SYS_NOTIFICATION_PURGE`)를 이 목록에 더했다 (NT-28 A). 대체 채널·템플릿 문구는 알림 정책명세 부록.', 'NTF 도메인'),
- ('공통 프로시저', '이벤트용 공통 프로시저 3개(`SYS_BATCH_RUN_START`, `SYS_BATCH_RUN_PROGRESS`, `SYS_BATCH_RUN_END`)와 오류 핸들러 SQL은 구현 단계 DDL 작업에서 만든다 (BT-18 A, BT-24 A).', '구현 단계'),
+ ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A).', '`SYS_BATCH_JOB` 시드'),
+ ('알림 넘김 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 알림 종류 `SYS_BATCH_MONITOR_ALERT`와 알림 작업 4개로 반영됐다 (알림 NT-28 A, 구현 IM-252 A).', 'NTF 도메인'),
+ ('공통 프로시저 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 구현 `V14__sys_batch_events.sql`이 공통 프로시저 3개를 만들었다 (구현 IM-209 A, IM-210 A).', '구현 단계'),
 ]
 
 PHASE = {t['t']: '1차' for t in T}

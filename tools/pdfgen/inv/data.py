@@ -2077,12 +2077,12 @@ CODE_PHASE.update({(c, v): '2차' for c, vs in (('GRADE_BAND_BASIS_CD', ('SKU_CO
     ('SALES_MEASURE_CD', ('ORDER_QTY', 'NET_QTY')), ('GRADE_COHORT_SCOPE_CD', ('ALL_SKU', 'MID_CATEGORY')), ('SALES_TIE_RULE_CD', ('SAME_SCORE_GROUP', 'SKU_ID_ASC')),
     ('SAFETY_STOCK_METHOD_CD', ('SALES_COVER_DAYS',)), ('REORDER_POINT_METHOD_CD', ('LEAD_TIME_DEMAND',)), ('STOCK_GRADE_CANDIDATE_CD', ('A', 'B', 'C', 'NONE')),
     ('SAFETY_STOCK_CHANGE_REASON_CD', ('CALCULATED_SAFETY_STOCK',))) for v in vs})  # IC-464 A: 방식 기본값 FIXED_QTY와 개정 사유는 1차  # IC-435 A: 생산·구매 입고는 2차  # IC-317 A: 1차는 등급 없음 행만
-PHASE_Q = {'다른 도메인 이름': '1차', '보류 건·안전 재고 이력 컬럼': '1차'}  # 수량 타입은 IC-495 A로 닫음
+PHASE_Q = {'다른 도메인 이름 [닫힘]': '1차', '보류 건·안전 재고 이력 컬럼': '1차'}  # 수량 타입은 IC-495 A로 닫음
 # 다른 도메인 문서에서 오는 값. 재고는 외부 업체 값이 없다.
 EXTERNAL_SOURCED = set()
 
 CONFIRM = [
- ('다른 도메인 이름', 'WMS(창고, 사은품, 운영자재, 입고, 입고 검수, 처분 작업, 실사, 2026-12-12 창고 본 설계 WC-129~WC-194로 정해졌고 원장은 작업 헤더 값 참조 그대로 WC-139 A, 포장재 사용 집계는 IC-529 A로 뺌), 클레임(검수 결과, 수선), 관리자 ID는 그 도메인 설계 뒤 이름과 FK 여부를 정한다. 생산·소싱 발주 라인은 2026-12-12 IC-530 A로 FK `SCM_PURCHASE_ORDER_LINE`(제약 2차). 창고는 FK, 사은품·운영자재 품목은 2026-12-12 IC-525 A로 FK `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM` (1-6 A, IC-40 B).', '원천·참조 컬럼'),
+ ('다른 도메인 이름 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 창고 작업은 창고 본 설계 테이블 값 참조(창고 WC-139 A, IC-533 A), 클레임은 클레임 상품 ID(IC-507 A), 관리자는 `SYS_ADMIN_USER` FK(IC-513 A), 발주 라인은 FK(IC-530 A)로 모두 정했다. 테이블 이름 자체는 테이블 이름 확정 때.', '원천·참조 컬럼'),
  ('보류 건·안전 재고 이력 컬럼', '보류 건 컬럼은 2026-12-02 IC-294~IC-308로 보강했다(업무 13 → 27, 보류 수량은 정정 때만 고침, 발생 경로·보류 계기 문서, 담당·검토 일정, 행 버전). 이름은 후보이고 확정 검토 전이다. 안전 재고 변경 이력은 2026-11-29 확정했다.', '`INV_STOCK_HOLD`'),
  ('사은품·운영자재 테이블 컬럼', 'IC-42 B~IC-49 C로 더한 6개 테이블의 컬럼은 모두 제안이다 (판매 상품 테이블과 같은 방식으로 적음). 이름 6개도 후보.', '`INV_FREEBIE_*`, `INV_SUPPLY_*`'),
 ]

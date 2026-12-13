@@ -267,7 +267,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '4개 모두 후보 (`SCM_WAREHOUSE`, `SCM_LOCATION`, `SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`). 재고·배송이 창고·로케이션 이름으로 FK를 걸고 있어, 바꾸면 두 도메인 정의서·ERD를 함께 고친다. 사은품·운영자재 마스터는 재고·배송·주문·프로모션이 FK 예정으로 가리킨다 (WC-103 A).', '테이블 4개'),
  ('택배사 계약 값', '택배사 고객 코드·집화 영업소 코드의 형식·자리수는 택배사 계약 뒤 확인한다 (WC-5 A). 배송 `CONFIRM`의 택배사 계약·API 항목과 함께 본다.', '`CARRIER_CUSTOMER_CD`, `CARRIER_PICKUP_BRANCH_CD`'),
- ('관리자 FK', '담당 관리자 FK의 대상 `SYS_ADMIN_USER`는 관리자 도메인 최소 설계에서 이름을 확정한다 (WC-3 A).', '`RESPONSIBLE_ADMIN_ID`'),
+ ('관리자 FK [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): `SYS_ADMIN_USER.ADMIN_USER_ID` FK로 정했다 (관리자 AD-1 A).', '`RESPONSIBLE_ADMIN_ID`'),
  ('사은품 KC 인증 의무', '인증 대상 사은품의 무상 증정이 전안법·어린이제품법의 "유통"(판매·대여)에 들어가 표시·인증 확인 의무가 생기는지 [확인 필요: 법무]. 지금은 인증번호 칸 하나만 두고 필수 여부는 앱 검사로 둔다 (WC-196 A). 상품정보 고시 칸은 두지 않기로 닫음 (WC-195 A).', '`SCM_FREEBIE_ITEM` `KC_CERTIFICATION_NO`'),
  ('사은품 부가가치세·비용 계정', '사은품 증정분 부가가치세 [확인 필요: 세무](프로모션 법률 검토), 사은품 출고 원장의 비용 계정(`ATTR1` [확인 필요: 판촉비 등])은 정산 반영 때 정한다 (WC-121 A, WC-122 A).', '`SCM_FREEBIE_ITEM`, 재고 사은품 원장'),
  ('운영자재 종류 값', '종류 9개는 [제안]이다. 운영하며 Flyway로 늘린다 (WC-114 A).', '`SUPPLY_ITEM_TYPE_CD`'),
