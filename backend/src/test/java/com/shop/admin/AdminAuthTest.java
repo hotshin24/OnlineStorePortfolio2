@@ -379,6 +379,42 @@ class AdminAuthTest {
     }
 
     @Test
+    @DisplayName("상품 마스터 HTTP: MD 컬러 초안 201·승인 403, 최고 관리자 자기 초안 승인 409·MD 초안 승인 200, 읽을 수 없는 본문 400 (구현 IM-489 A)")
+    void productMasterHttp() throws Exception {
+        long maxColor = max("COLOR_ID", "PRD_COLOR");
+        long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        long maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
+        try {
+            Login md = fullLogin("md.kim", 7);
+            String created = mvc.perform(md.with(post("/api/admin/product-masters/colors")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"colorCd\": \"WI\", \"colorNm\": \"와인\", \"colorEnglishNm\": \"Wine\", \"colorFamilyCd\": \"RED\"}"))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.useYn").value("N")).andExpect(jsonPath("$.colorStopReasonCd").value("PREPARING"))
+                    .andReturn().getResponse().getContentAsString();
+            long id = ((Number) com.jayway.jsonpath.JsonPath.read(created, "$.colorId")).longValue();
+            String expect = "{\"expectUpdatedAt\": null}";
+            mvc.perform(md.with(post("/api/admin/product-masters/colors/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content(expect))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+            Login root = fullLogin("admin.root", 1);
+            String own = mvc.perform(root.with(post("/api/admin/product-masters/colors")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"colorCd\": \"OL\", \"colorNm\": \"올리브\", \"colorEnglishNm\": \"Olive\", \"colorFamilyCd\": \"KHAKI\"}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            long ownId = ((Number) com.jayway.jsonpath.JsonPath.read(own, "$.colorId")).longValue();
+            mvc.perform(root.with(post("/api/admin/product-masters/colors/" + ownId + "/approve")).contentType(MediaType.APPLICATION_JSON).content(expect))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MASTER_SELF_APPROVAL"));
+            mvc.perform(root.with(post("/api/admin/product-masters/colors/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content(expect))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.useYn").value("Y")).andExpect(jsonPath("$.colorApprovedByAdminId").value(1));
+            mvc.perform(md.with(post("/api/admin/product-masters/colors")).contentType(MediaType.APPLICATION_JSON).content("{\"colorCd\": "))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+            assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'PRD_COLOR' AND ACTION_TYPE_CD = 'APPROVE'",
+                    maxAction)).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
+            jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
+            jdbc.update("DELETE FROM PRD_COLOR WHERE COLOR_ID > ?", maxColor);
+        }
+    }
+
+    @Test
     @DisplayName("주문 보류·해제 HTTP: 주문 쓰기 권한 없음(물류) 403, 고객 응대는 보류 200·옛 행 버전 409·해제 200, 작업 로그 2행 (관리자 AD-50 A, 구현 IM-409 A)")
     void orderHoldHttp() throws Exception {
         long req = paidRequest();

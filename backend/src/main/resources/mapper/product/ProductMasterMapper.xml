@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.mapper.ProductMasterMapper">
+
+    <select id="findRow" resultType="map">
+        SELECT * FROM ${table} WHERE ${idCol} = #{id} AND DELETED_AT IS NULL
+    </select>
+
+    <select id="lockRow" resultType="map">
+        SELECT * FROM ${table} WHERE ${idCol} = #{id} AND DELETED_AT IS NULL FOR UPDATE
+    </select>
+
+    <select id="shareRow" resultType="map">
+        SELECT * FROM ${table} WHERE ${idCol} = #{id} AND DELETED_AT IS NULL FOR SHARE
+    </select>
+
+    <insert id="insertRow" parameterType="com.shop.product.domain.MasterInsertRow" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ${table} (<foreach collection="values" index="k" item="v" separator=", ">${k}</foreach>, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (<foreach collection="values" index="k" item="v" separator=", ">#{v}</foreach>, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateRow">
+        UPDATE ${table}
+           SET <foreach collection="sets" index="k" item="v" separator=", ">${k} = #{v}</foreach>,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ${idCol} = #{id} AND DELETED_AT IS NULL
+    </update>
+
+    <delete id="deleteRow">
+        DELETE FROM ${table} WHERE ${idCol} = #{id}
+    </delete>
+
+    <insert id="insertReserved">
+        INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{typeCd}, #{val}, #{table}, #{rowId}, #{reasonCd}, #{sourceCreatedAt}, #{row.createdByTypeCd}, #{row.createdBy}, #{row.createdAt})
+    </insert>
+
+    <select id="countReserved" resultType="int">
+        SELECT COUNT(*) FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = #{typeCd} AND RESERVED_KEY_VAL = #{val}
+    </select>
+
+    <!-- ============================================================ 목록 -->
+
+    <select id="brands" resultType="map">
+        SELECT BRAND_ID, BRAND_CD, BRAND_KIND_CD, PARENT_BRAND_ID, BRAND_NM, BRAND_ENGLISH_NM, USE_YN, BRAND_STOP_REASON_CD, RESPONSIBLE_ADMIN_ID,
+               NOTICE_DEFAULT_VERSION_NO, SORT_SN, UPDATED_AT
+          FROM PRD_BRAND
+         WHERE DELETED_AT IS NULL <if test="useYn != null">AND USE_YN = #{useYn}</if>
+         ORDER BY COALESCE(PARENT_BRAND_ID, BRAND_ID), PARENT_BRAND_ID IS NOT NULL, SORT_SN, BRAND_CD
+    </select>
+
+    <select id="lines" resultType="map">
+        SELECT BRAND_ID, BRAND_CD, BRAND_NM, USE_YN, BRAND_STOP_REASON_CD, SORT_SN
+          FROM PRD_BRAND WHERE PARENT_BRAND_ID = #{parentId} AND DELETED_AT IS NULL ORDER BY SORT_SN, BRAND_CD
+    </select>
+
+    <select id="seasons" resultType="map">
+        SELECT SEASON_ID, SEASON_CD, SEASON_NM, SEASON_YEAR_VAL, SEASON_TYPE_CD, SEASON_STATUS_CD, STYLE_NO_ISSUE_UNTIL_DT, USE_YN,
+               SEASON_START_DT, SEASON_END_DT, SEASON_PLAN_DUE_DT, SEASON_PLAN_CONFIRMED_AT, UPDATED_AT
+          FROM PRD_SEASON
+         WHERE DELETED_AT IS NULL <if test="statusCd != null">AND SEASON_STATUS_CD = #{statusCd}</if>
+         ORDER BY SEASON_YEAR_VAL DESC, SEASON_TYPE_CD DESC
+    </select>
+
+    <select id="categories" resultType="map">
+        SELECT CATEGORY_ID, CATEGORY_LEVEL_VAL, CATEGORY_PATH_KEY_VAL, PARENT_CATEGORY_PATH_KEY_VAL, CATEGORY_NM, CATEGORY_ENGLISH_NM,
+               USE_YN, CATEGORY_STOP_REASON_CD, RESPONSIBLE_ADMIN_ID, NEXT_REVIEW_DUE_DT, SORT_SN, UPDATED_AT
+          FROM PRD_CATEGORY
+         WHERE DELETED_AT IS NULL <if test="reviewDueBy != null">AND NEXT_REVIEW_DUE_DT &lt; #{reviewDueBy}</if>
+         ORDER BY CATEGORY_PATH_KEY_VAL
+    </select>
+
+    <select id="colors" resultType="map">
+        SELECT COLOR_ID, COLOR_CD, COLOR_NM, COLOR_ENGLISH_NM, COLOR_FAMILY_CD, COLOR_PALETTE_TYPE_CD, USE_YN, COLOR_STOP_REASON_CD,
+               SUCCESSOR_COLOR_ID, COLOR_APPROVED_AT, FIRST_USED_AT, COLOR_HEX_VAL, SORT_SN, CREATED_BY, UPDATED_AT
+          FROM PRD_COLOR
+         WHERE DELETED_AT IS NULL
+           <if test="useYn != null">AND USE_YN = #{useYn}</if>
+           <if test="familyCd != null">AND COLOR_FAMILY_CD = #{familyCd}</if>
+           <if test="q != null">AND (COLOR_CD = UPPER(#{q}) OR COLOR_NM LIKE CONCAT('%', #{q}, '%') OR #{q} MEMBER OF (COLOR_SEARCH_ALIASES_JSON))</if>
+         ORDER BY SORT_SN, COLOR_CD
+    </select>
+
+    <select id="colorNames" resultType="map">
+        SELECT COLOR_ID, COLOR_CD, COLOR_NM, COLOR_SEARCH_ALIASES_JSON FROM PRD_COLOR WHERE DELETED_AT IS NULL
+    </select>
+
+    <!-- ============================================================ 검사 -->
+
+    <select id="countAllBrandScope" resultType="int">
+        SELECT COUNT(*) FROM SYS_ADMIN_USER_SCOPE
+         WHERE ADMIN_USER_ID = #{adminUserId} AND SCOPE_TYPE_CD = 'BRAND' AND ALL_TARGET_YN = 'Y' AND REVOKED_AT IS NULL
+           AND VALID_FROM_AT &lt;= #{now} AND (VALID_TO_AT IS NULL OR VALID_TO_AT &gt; #{now})
+    </select>
+
+    <select id="countActiveLines" resultType="int">
+        SELECT COUNT(*) FROM (SELECT BRAND_ID FROM PRD_BRAND WHERE PARENT_BRAND_ID = #{parentId} AND USE_YN = 'Y' AND DELETED_AT IS NULL FOR SHARE) x
+    </select>
+
+    <select id="countActiveChildren" resultType="int">
+        SELECT COUNT(*) FROM (SELECT CATEGORY_ID FROM PRD_CATEGORY WHERE PARENT_CATEGORY_PATH_KEY_VAL = #{pathKey} AND USE_YN = 'Y' AND DELETED_AT IS NULL FOR SHARE) x
+    </select>
+
+    <select id="findCategoryIdByPath" resultType="long">
+        SELECT CATEGORY_ID FROM PRD_CATEGORY WHERE CATEGORY_PATH_KEY_VAL = #{pathKey}
+    </select>
+
+    <select id="countPublishedStyles" resultType="int">
+        SELECT COUNT(*) FROM PRD_STYLE WHERE BRAND_ID = #{brandId} AND FIRST_DISPLAYED_AT IS NOT NULL
+    </select>
+
+    <select id="countLiveSeasonStyles" resultType="int">
+        SELECT COUNT(*) FROM PRD_STYLE WHERE SEASON_ID = #{seasonId} AND STYLE_STAGE_CD &lt;&gt; 'DROPPED'
+    </select>
+</mapper>

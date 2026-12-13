@@ -72,7 +72,42 @@ public class DataChangeLog {
             Map.entry("PRD_SET_COMPONENT.BREAKDOWN_WORK_INSTRUCTION_CN", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.REPACK_WORK_INSTRUCTION_CN", "VALUE"),
             Map.entry("PRD_STYLE_MEDIA.USAGE_STOPPED_AT", "FACT"),
-            Map.entry("PRD_PRICE_HIST.APPLY_END_AT", "VALUE"));   // 가격 이력 종료 일시 (SY-69 A, 구현 IM-327 A)
+            Map.entry("PRD_PRICE_HIST.APPLY_END_AT", "VALUE"),   // 가격 이력 종료 일시 (SY-69 A, 구현 IM-327 A)
+            // 상품 마스터 4개 (시스템 SY-69 A, 구현 IM-481 A)
+            Map.entry("PRD_BRAND.USE_YN", "VALUE"),
+            Map.entry("PRD_BRAND.RESPONSIBLE_ADMIN_ID", "VALUE"),
+            Map.entry("PRD_BRAND.QUALITY_ASSURANCE_STANDARD_CN", "VALUE"),
+            Map.entry("PRD_BRAND.AFTER_SERVICE_MANAGER_NM", "VALUE"),
+            Map.entry("PRD_BRAND.AFTER_SERVICE_PHONE_NO", "VALUE"),
+            Map.entry("PRD_SEASON.USE_YN", "VALUE"),
+            Map.entry("PRD_SEASON.RESPONSIBLE_ADMIN_ID", "VALUE"),
+            Map.entry("PRD_SEASON.STYLE_NO_ISSUE_UNTIL_DT", "VALUE"),
+            Map.entry("PRD_SEASON.FIRST_RELEASE_TARGET_DT", "VALUE"),
+            Map.entry("PRD_SEASON.LAST_RELEASE_TARGET_DT", "VALUE"),
+            Map.entry("PRD_SEASON.SEASON_OFF_START_DT", "VALUE"),
+            Map.entry("PRD_SEASON.SEASON_OFF_END_DT", "VALUE"),
+            Map.entry("PRD_SEASON.POST_SEASON_STOCK_REVIEW_DT", "VALUE"),
+            Map.entry("PRD_SEASON.RELEASE_PLAN_CN", "VALUE"),
+            Map.entry("PRD_SEASON.TARGET_NET_SALES_AMT", "VALUE"),
+            Map.entry("PRD_SEASON.TARGET_SELL_THROUGH_RT", "VALUE"),
+            Map.entry("PRD_SEASON.TARGET_GROSS_MARGIN_RT", "VALUE"),
+            Map.entry("PRD_CATEGORY.USE_YN", "VALUE"),
+            Map.entry("PRD_CATEGORY.RESPONSIBLE_ADMIN_ID", "VALUE"),
+            Map.entry("PRD_COLOR.USE_YN", "VALUE"),
+            Map.entry("PRD_COLOR.RESPONSIBLE_ADMIN_ID", "VALUE"),
+            Map.entry("PRD_COLOR.COLOR_HEX_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.EXTERNAL_COLOR_STANDARD_CD", "VALUE"),
+            Map.entry("PRD_COLOR.EXTERNAL_COLOR_REFERENCE_NO", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_LAB_L_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_LAB_A_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_LAB_B_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.COLOR_MEASUREMENT_CONDITION_CD", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_SWATCH_IMAGE_URL", "VALUE"));   // 가격 이력 종료 일시 (SY-69 A, 구현 IM-327 A)
+
+    /** 데이터 변경 대상 항목인가 (상품 마스터 API가 바뀐 칸 중 대상만 고를 때, 구현 IM-481 A) */
+    public static boolean isTarget(String table, String column) {
+        return TARGETS.containsKey(table + "." + column);
+    }
 
     public static final Set<String> CHANNELS = Set.of("SCREEN", "BATCH", "API");
 

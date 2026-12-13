@@ -61,6 +61,12 @@ public class GlobalExceptionHandler {
         return p;
     }
 
+    /** 본문 JSON을 읽지 못하거나 칸 타입이 틀림: 400 (구현 IM-489 A, 전에는 처리하지 못한 오류 500) */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ProblemDetail unreadable(org.springframework.http.converter.HttpMessageNotReadableException e) {
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "요청 본문을 읽을 수 없습니다.");
+    }
+
     /** 판매 채널 헤더가 없거나 값이 PC·MOBILE_WEB·APP이 아님 (IM-36 A) */
     @ExceptionHandler({org.springframework.web.bind.MissingRequestHeaderException.class,
             org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
