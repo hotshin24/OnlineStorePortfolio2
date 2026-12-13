@@ -27,6 +27,8 @@ dependencies {
     // 통계 엑셀 내려받기 (구현 IM-223 A, 스트리밍 SXSSF)
     implementation("org.apache.poi:poi-ooxml:5.4.1")
     runtimeOnly("com.mysql:mysql-connector-j")
+    // API 문서 (구현 IM-342 A): OpenAPI 명세 → 화면 앱의 openapi-typescript 타입. 로컬에서만 켬 (shop.openapi.enabled)
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -56,4 +58,10 @@ tasks.withType<Test> {
 tasks.register<JavaExec>("adminSecrets") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.admin.tool.AdminSecrets")
+}
+
+// 로컬 화면용 데모 데이터 (구현 IM-337 A, IM-344 A): db/demo/demo.sql + 시안 이미지 복사 + 데모 회원·관리자 비밀번호. 빈 로컬 DB에 한 번
+tasks.register<JavaExec>("demoSeed") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.DemoSeed")
 }

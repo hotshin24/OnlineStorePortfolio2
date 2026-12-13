@@ -1,0 +1,26 @@
+/* 전역 스타일 (구현 IM-341 A): 토큰과 기본값만. 화면 스타일은 각 CSS Module에 둔다. 관리자 화면 문구는 한글 (IM-345 B). */
+@import "./styles/tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--c-paper);
+  color: var(--c-text);
+  font-family: var(--font-sans), "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-size: var(--fs-s);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}

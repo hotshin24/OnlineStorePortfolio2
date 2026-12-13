@@ -1,0 +1,65 @@
+/*
+ * 디자인 토큰 (구현 IM-341 A). 단일 출처: frontend/tokens.css
+ * 각 앱의 src/styles/tokens.css는 scripts/sync-tokens.mjs가 복사한 사본이라 직접 고치지 않는다.
+ * 값은 시안 jw-anderson의 css/module.css에서 가져왔다 (IM-336 A). 컴포넌트는 원시 토큰(--gs05)이 아니라 의미 토큰(--c-text)을 쓴다.
+ */
+:root {
+  /* 원시 토큰: 회색 8단계, 웜 베이지 2단계, 강조, 오류 */
+  --gs00: #ffffff;
+  --gs01: #d9dbdd;
+  --gs02: #cccccc;
+  --gs03: #999999;
+  --gs04: #666666;
+  --gs05: #333333;
+  --gs06: #252525;
+  --gs07: #000000;
+  --be01: #f3ede3;
+  --be02: #ece3d5;
+  --ac01: #ff7605;
+  --ac02: #ffff99;
+  --rd01: #da0000;
+  --ov40: rgba(0, 0, 0, 0.4);
+  --ov10: rgba(0, 0, 0, 0.1);
+
+  /* 의미 토큰: 컴포넌트는 이것만 쓴다 */
+  --c-bg: var(--be01);
+  --c-surface: var(--be02);
+  --c-paper: var(--gs00);
+  --c-text: var(--gs05);
+  --c-text-strong: var(--gs07);
+  --c-text-sub: var(--gs04);
+  --c-text-muted: var(--gs03);
+  --c-line: var(--gs02);
+  --c-line-cool: var(--gs01);
+  --c-accent: var(--ac01);
+  --c-highlight: var(--ac02);
+  --c-error: var(--rd01);
+  --c-overlay: var(--ov40);
+  --c-shadow: var(--ov10);
+
+  /* 간격: 5px 단위 */
+  --sp05: 5px;
+  --sp10: 10px;
+  --sp15: 15px;
+  --sp20: 20px;
+  --sp25: 25px;
+  --sp30: 30px;
+  --sp40: 40px;
+  --sp50: 50px;
+  --sp60: 60px;
+  --sp90: 90px;
+  --sp120: 120px;
+  --gutter: 10px;
+  --gutter-header: 2.9%;
+  --section-y: 60px;
+
+  /* 글꼴: 각 앱이 웹 글꼴 변수(--font-serif-face, --font-sans-face)를 채운다 */
+  --font-serif: var(--font-serif-face, "Old Standard TT"), Georgia, serif;
+  --font-sans: var(--font-sans-face, "Roboto"), "Helvetica Neue", Arial, sans-serif;
+  --fs-xs: 11px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --fs-l: 20px;
+  --fs-xl: 28px;
+  --fs-xxl: 40px;
+}

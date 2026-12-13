@@ -1,0 +1,28 @@
+{
+  "name": "customer",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "node ../scripts/sync-tokens.mjs",
+    "dev": "next dev",
+    "prebuild": "node ../scripts/sync-tokens.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "api:types": "openapi-typescript http://localhost:8089/v3/api-docs/customer -o src/api/schema.ts"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5"
+  }
+}

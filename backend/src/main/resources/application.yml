@@ -17,6 +17,18 @@ spring:
     locations: classpath:db/migration
     validate-on-migrate: true
 
+# API 문서 (구현 IM-342 A). 기본은 꺼 두고 로컬 실행 때만 SHOP_OPENAPI_ENABLED=true (.env). 회원·관리자 명세를 따로 둬 두 화면 앱이 자기 타입만 생성한다
+springdoc:
+  api-docs:
+    enabled: ${SHOP_OPENAPI_ENABLED:false}
+  swagger-ui:
+    enabled: ${SHOP_OPENAPI_ENABLED:false}
+  group-configs:
+    - group: customer
+      paths-to-match: /api/members/**, /api/products/**
+    - group: admin
+      paths-to-match: /api/admin/**
+
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
   configuration:

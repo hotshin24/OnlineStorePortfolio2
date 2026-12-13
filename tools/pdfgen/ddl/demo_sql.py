@@ -1,0 +1,305 @@
+# 로컬 화면용 데모 데이터 SQL (구현 결정 IM-337 A, IM-338 A, IM-344 A). 백엔드 테스트 데이터(afterMigrate.sql)와 따로 둔다.
+#   - 테스트 데이터에서 기준 행(회원·관리자·브랜드·시즌·컬러·관리 분류·창고 로케이션·PG 설정·재고 등급 기준)만 가져오고,
+#     상품·주문·결제·배송·재고 거래 행은 넣지 않는다.
+#   - 상품은 시안 jw-anderson 이미지에서 고른 스타일을 영문 이름으로 새로 만든다 (브랜드는 MONOWAVE, 시안 브랜드 이름은 쓰지 않음).
+#   - 회원·관리자의 암호문·해시·비밀번호는 여기서 만들 수 없어(.env 키) 백엔드 ./gradlew demoSeed가 SQL을 넣은 뒤 덮어쓴다.
+# 출력: db/demo/demo.sql (시드 V13 뒤, 빈 DB에 한 번). 이미지 목록: db/demo/demo_images.tsv (원본 파일 이름 → 저장소 상대 경로)
+# 실행: python3 tools/pdfgen/ddl/demo_sql.py db/demo
+import copy, os, re, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import seed as SEED
+import testdata_sql as TSQL
+
+# ---------------------------------------------------------------- 고른 스타일
+# (시안 이름 접두어, 시안 스타일 이름, 영문 상품명, 관리 분류 경로, 성별, 판매가, 컬러 최대 수)
+STYLES = [
+ ('mens', 'ChelseaLoaferBoots', 'Chelsea Loafer Boots', 'SHOES/BOOTS/ANKLE', 'MALE', 790000, 3),
+ ('mens', 'CircularTshirt', 'Circular T-Shirt', 'TOP/TSHIRT/SHORT_SLV', 'MALE', 120000, 3),
+ ('mens', 'CloseToeSlides', 'Closed-Toe Slides', 'SHOES/SANDALS/SLIPPER', 'MALE', 290000, 3),
+ ('mens', 'ContrastCollarSweatshirt', 'Contrast Collar Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'MALE', 390000, 2),
+ ('mens', 'ContrastStripedCrewNeckJumper', 'Contrast Striped Crew Neck Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 520000, 2),
+ ('mens', 'CuffedSweatpants', 'Cuffed Sweatpants', 'BOTTOM/PANTS/JOGGER', 'MALE', 320000, 3),
+ ('mens', 'DrawstringShorts', 'Drawstring Shorts', 'BOTTOM/PANTS/SHORTS', 'MALE', 260000, 2),
+ ('mens', 'FrontZipHoodie', 'Front Zip Hoodie', 'TOP/SWEAT/HOODIE', 'MALE', 450000, 3),
+ ('mens', 'GradientCheckeredShirt', 'Gradient Checkered Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 380000, 2),
+ ('mens', 'KnittedStripedRugbyPoloTop', 'Knitted Striped Rugby Polo', 'TOP/KNIT/PULLOVER', 'MALE', 490000, 3),
+ ('mens', 'LoaferMoccasins', 'Loafer Moccasins', 'SHOES/FORMAL/LOAFER', 'MALE', 690000, 2),
+ ('mens', 'OversizedDenimShirt', 'Oversized Denim Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 410000, 3),
+ ('mens', 'PatchPocketJacket', 'Patch Pocket Jacket', 'OUTER/JACKET/BLOUSON', 'MALE', 980000, 2),
+ ('mens', 'RibVest', 'Rib Vest', 'TOP/TSHIRT/SLEEVELESS', 'MALE', 150000, 2),
+ ('mens', 'RibbonAnchorTShirt', 'Ribbon Anchor T-Shirt', 'TOP/TSHIRT/SHORT_SLV', 'MALE', 160000, 3),
+ ('mens', 'SleeveEmbroideredCrewNeckJumper', 'Sleeve Embroidered Crew Neck Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 560000, 3),
+ ('mens', 'StraightLegDenimJeans', 'Straight Leg Denim Jeans', 'BOTTOM/DENIM/STRAIGHT', 'MALE', 390000, 2),
+ ('mens', 'StraightLegTrousers', 'Straight Leg Trousers', 'BOTTOM/PANTS/SLACKS', 'MALE', 450000, 3),
+ ('mens', 'TwistedWorkwearJeans', 'Twisted Workwear Jeans', 'BOTTOM/DENIM/WIDE_DENIM', 'MALE', 420000, 4),
+ ('mens', 'VNeckCardigan', 'V-Neck Cardigan', 'TOP/KNIT/CARDIGAN', 'MALE', 590000, 2),
+ ('mens', 'WideSleeveBlazer', 'Wide Sleeve Blazer', 'OUTER/JACKET/BLAZER', 'MALE', 1290000, 2),
+ ('womens', 'BeadedSleeveMidiDress', 'Beaded Sleeve Midi Dress', 'DRESS/ONEPIECE/MIDI', 'FEMALE', 1450000, 2),
+ ('womens', 'CableKnitTankTop', 'Cable Knit Tank Top', 'TOP/TSHIRT/SLEEVELESS', 'FEMALE', 290000, 2),
+ ('womens', 'CroppedSilkTwillShirt', 'Cropped Silk Twill Shirt', 'TOP/SHIRT/BLOUSE', 'FEMALE', 690000, 2),
+ ('womens', 'CurvedHemCroppedBikerJacket', 'Curved Hem Cropped Biker Jacket', 'OUTER/JACKET/LEATHER', 'FEMALE', 1890000, 2),
+ ('womens', 'CurvedHemHoodie', 'Curved Hem Hoodie', 'TOP/SWEAT/HOODIE', 'FEMALE', 450000, 2),
+ ('womens', 'FittedWaistTailoredJacket', 'Fitted Waist Tailored Jacket', 'OUTER/JACKET/BLAZER', 'FEMALE', 1350000, 3),
+ ('womens', 'FoldOverTrousers', 'Fold Over Trousers', 'BOTTOM/PANTS/WIDE_PANTS', 'FEMALE', 590000, 2),
+ ('womens', 'HemKnotDress', 'Hem Knot Dress', 'DRESS/ONEPIECE/MINI', 'FEMALE', 420000, 2),
+ ('womens', 'KnittedPointelleCamiTop', 'Knitted Pointelle Cami Top', 'TOP/TSHIRT/SLEEVELESS', 'FEMALE', 260000, 3),
+ ('womens', 'KnottedWaistLonglineDress', 'Knotted Waist Longline Dress', 'DRESS/ONEPIECE/LONG', 'FEMALE', 520000, 3),
+ ('womens', 'LoaferMuleHeeledSandal', 'Loafer Mule Heeled Sandal', 'SHOES/SANDALS/MULE', 'FEMALE', 750000, 3),
+ ('womens', 'LongSleeveCrewNecklineTop', 'Long Sleeve Crew Neck Top', 'TOP/TSHIRT/LONG_SLV', 'FEMALE', 180000, 3),
+ ('womens', 'LonglineWrapFrontCoat', 'Longline Wrap Front Coat', 'OUTER/COAT/SINGLE', 'FEMALE', 1990000, 2),
+ ('womens', 'RuffleBallerinaFlats', 'Ruffle Ballerina Flats', 'SHOES/FORMAL/PUMPS', 'FEMALE', 620000, 3),
+ ('womens', 'RuffleBoots', 'Ruffle Boots', 'SHOES/BOOTS/LONG', 'FEMALE', 990000, 2),
+ ('womens', 'SleeveTieWaistedJumper', 'Sleeve Tie Waisted Jumper', 'TOP/KNIT/PULLOVER', 'FEMALE', 540000, 3),
+ ('womens', 'StraightLegJeans', 'Straight Leg Jeans', 'BOTTOM/DENIM/STRAIGHT', 'FEMALE', 390000, 4),
+ ('womens', 'TuxedoDrapeSilkDress', 'Tuxedo Drape Silk Dress', 'DRESS/ONEPIECE/LONG', 'FEMALE', 1690000, 2),
+ ('bags', 'LargeAnchorCanvasAndLeatherTote', 'Large Anchor Canvas and Leather Tote', 'BAG/TOTE/TOTE', 'UNISEX', 790000, 3),
+ ('bags', 'LoaferBag', 'Loafer Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1450000, 4),
+ ('bags', 'MediumTwisterBag', 'Medium Twister Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1890000, 3),
+ ('bags', 'MessengerLoaferBag', 'Messenger Loafer Bag', 'BAG/SHOULDER/CROSS', 'UNISEX', 1350000, 3),
+ ('bags', 'SmallAnchorCanvasAndLeatherTote', 'Small Anchor Canvas and Leather Tote', 'BAG/TOTE/TOTE', 'UNISEX', 590000, 3),
+ ('acc', 'CheckeredLogoScarf', 'Checkered Scarf', 'ACC/SCARF/SCARF', 'UNISEX', 290000, 3),
+ ('acc', 'KnottedBeanieHat', 'Knotted Beanie', 'ACC/HAT/BEANIE', 'UNISEX', 190000, 2),
+ ('acc', 'StripedBeanieHat', 'Striped Beanie', 'ACC/HAT/BEANIE', 'UNISEX', 170000, 2),
+ ('acc', 'StripedScarf', 'Striped Scarf', 'ACC/SCARF/MUFFLER', 'UNISEX', 270000, 2),
+ ('acc', 'WaxedCottonBaseballCap', 'Waxed Cotton Baseball Cap', 'ACC/HAT/BALL_CAP', 'UNISEX', 180000, 3),
+]
+# 이 스타일들의 할인 (판매가 = 정가 × (1 − 할인율), 12-01부터. 그 전 20일은 정가로 팔아 비교 기준가가 정가)
+MARKDOWN = {'CircularTshirt': 30, 'CuffedSweatpants': 20, 'RibVest': 40, 'KnottedBeanieHat': 25, 'HemKnotDress': 30,
+            'CableKnitTankTop': 20, 'LoaferMoccasins': 15, 'StripedScarf': 30}
+SIZES = {'TOP_SIZE': ['XS', 'S', 'M', 'L', 'XL'], 'BOTTOM_SIZE': ['S', 'M', 'L', 'XL'], 'WAIST_SIZE': ['W28', 'W30', 'W32', 'W34'],
+         'SHOE_SIZE': ['S230', 'S240', 'S250', 'S260', 'S270', 'S280'], 'FREE_SIZE': ['FREE']}
+# 컬러 이름 → (계열, HEX 또는 None(멀티))
+COLOR_WORDS = [('Black', 'BLACK', '#111111'), ('White', 'WHITE', '#F7F5F0'), ('Ivory', 'WHITE', '#F3EEDF'), ('Ecru', 'BEIGE', '#E8DFC9'),
+  ('OffWhite', 'WHITE', '#EFEBE3'), ('Natural', 'BEIGE', '#E4D8C2'), ('Beige', 'BEIGE', '#D8C7A8'), ('Biscuit', 'BEIGE', '#CDB18C'), ('Taupe', 'BROWN', '#8E7F70'),
+  ('Tan', 'BROWN', '#B07B4F'), ('Cumin', 'BROWN', '#9C6B30'), ('Brown', 'BROWN', '#5C3A24'), ('ChocolateBrown', 'BROWN', '#3E2418'),
+  ('Navy', 'NAVY', '#1F2A44'), ('Indigo', 'BLUE', '#2E3A6B'), ('DarkBlue', 'BLUE', '#22325C'), ('MidBlue', 'BLUE', '#5878A8'), ('MistyBlue', 'BLUE', '#9DB3CC'),
+  ('AirforceBlue', 'BLUE', '#5D8AA8'), ('RoyalBlue', 'BLUE', '#2F4FB0'), ('CornflowerBlue', 'BLUE', '#6F8FD8'), ('Cobalt', 'BLUE', '#2448A0'), ('Blue', 'BLUE', '#3A62B5'),
+  ('Green', 'GREEN', '#3D7A4E'), ('ForestGreen', 'GREEN', '#2E4B33'), ('HunterGreen', 'GREEN', '#355E3B'), ('Emerald', 'GREEN', '#1F8A5B'), ('Sage', 'GREEN', '#A3AE8F'),
+  ('Moss', 'KHAKI', '#6B6B3A'), ('WashedGreen', 'GREEN', '#7E9478'), ('WashedTeal', 'GREEN', '#4F8A86'), ('Mint', 'GREEN', '#B8DCC6'), ('LimeGreen', 'GREEN', '#9CC14A'),
+  ('Khaki', 'KHAKI', '#7A7354'), ('Red', 'RED', '#B5262C'), ('BrightRed', 'RED', '#D52A2A'), ('Burgundy', 'RED', '#6D1F2B'), ('Pink', 'PINK', '#E9A8B9'),
+  ('HotPink', 'PINK', '#E0418A'), ('Bubblegum', 'PINK', '#F2A6C4'), ('Violet', 'PURPLE', '#7A5AA6'), ('Purple', 'PURPLE', '#5E3A86'),
+  ('Yellow', 'YELLOW', '#EFCB3A'), ('Citrine', 'YELLOW', '#D9C23A'), ('Mustard', 'YELLOW', '#C49A26'), ('Orange', 'ORANGE', '#E8742A'), ('NeonOrange', 'ORANGE', '#FF6A1A'),
+  ('BrightOrange', 'ORANGE', '#F26522'), ('Grey', 'GRAY', '#8C8C8C'), ('GreyMelange', 'GRAY', '#9A9A9A'), ('MidGreyMelange', 'GRAY', '#8F8F8F'),
+  ('Charcoal', 'GRAY', '#3C3C3C'), ('CharcoalMelange', 'GRAY', '#4A4A4A'), ('OatmealMelange', 'BEIGE', '#CFC3AE'), ('DarkBrownMelange', 'BROWN', '#4B3628'),
+  ('Gold', 'YELLOW', '#C8A951'), ('Silver', 'GRAY', '#BFC1C2')]
+_CW = {n: (f, h) for n, f, h in COLOR_WORDS}
+MATERIAL = {'Leather': 'Leather', 'Suede': 'Suede', 'Denim': 'Denim', 'Canvas': 'Canvas'}
+
+NOW = '2026-11-01 10:00:00'
+CREATED = dict(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-20 11:00:00')
+# 데모 행 번호는 테스트 데이터와 겹치지 않게 큰 번호에서 시작한다 (나중에 테스트 데이터를 함께 넣어도 부딪히지 않음)
+ID0 = {'STYLE': 1001, 'COLOR': 101, 'STYLE_COLOR': 2001, 'SKU': 5001, 'PRICE': 3001, 'MEDIA': 7001, 'DISPLAY': 4001, 'STOCK': 9001}
+# 테스트 데이터에서 그대로 가져오는 기준 테이블 (상품·거래 행은 가져오지 않음)
+KEEP = ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION',
+        'PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'PAY_PG_SETTING', 'SCM_LOCATION', 'INV_STOCK_GRADE_STANDARD',
+        'SYS_ADMIN_USER', 'SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER_SCOPE', 'SYS_ADMIN_PERMISSION_CHANGE_HIST']
+BRAND_EN = {'MW': 'MONOWAVE', 'MWS': 'MONOWAVE STUDIO', 'MWA': 'MW ATELIER', 'MWL': 'MW LAB'}
+
+
+def split_color(c):
+    """시안 컬러 이름 'BlackLeather' → ('Black', 'Leather'), 'EcruAndNavy' → ('EcruAndNavy', None)"""
+    for m in MATERIAL:
+        if c.endswith(m) and c != m:
+            return c[:-len(m)].replace('InWaxed', ''), m
+    return c, None
+
+
+def words(c):
+    return re.sub(r'(?<!^)(?=[A-Z])', ' ', c).replace(' And ', ' and ')
+
+
+def image_index(src):
+    files = {}
+    for f in os.listdir(src):
+        m = re.match(r'^(mens|womens|bags|acc)(.+?)In([A-Z][A-Za-z0-9]+?)_([ac])(\d+)\.webp$', f)
+        if m: files.setdefault((m.group(1), m.group(2), m.group(3)), []).append((m.group(4), int(m.group(5)), f))
+    return {k: sorted(v) for k, v in files.items()}
+
+
+def build(src):
+    data, warn = SEED.TD.build()
+    if warn: sys.exit('테스트 데이터 경고: ' + '; '.join(warn[:5]))
+    T = {t['t']: t for _, t, _ in data}
+    D = {t['t']: [r for r, _ in d] for _, t, d in data}
+    seed_keys = SEED.seed_rows(data)[1]
+    rows = {}  # 테이블 → 행 목록 (넣는 순서는 KEEP 다음 상품)
+    for tn in KEEP:
+        rows[tn] = [copy.deepcopy(r) for i, (r, _) in enumerate(next(d for _, t, d in data if t['t'] == tn)) if (tn, i) not in seed_keys]
+    for b in rows['PRD_BRAND']:
+        b['BRAND_NM'] = BRAND_EN.get(b['BRAND_CD'], b['BRAND_NM'])
+    cat = {r['CATEGORY_PATH_KEY_VAL']: r for r in D['PRD_CATEGORY']}
+    mid = {r['CATEGORY_PATH_KEY_VAL']: r for r in D['PRD_CATEGORY'] if r['CATEGORY_LEVEL_VAL'] == 2}
+    imgs = image_index(src)
+
+    # ---- 컬러 마스터: 이미 있는 영문 이름은 그대로, 없으면 새 행 (코드 2~4자 대문자, 표준 이름 = 영문 표시 이름)
+    color_by_name = {r['COLOR_ENGLISH_NM'].replace(' ', ''): r for r in rows['PRD_COLOR'] if r['USE_YN'] == 'Y'}
+    used_cd = {r['COLOR_CD'] for r in rows['PRD_COLOR']}
+    tmpl_c = next(r for r in D['PRD_COLOR'] if r['COLOR_CD'] == 'BK')
+    nid = [ID0['COLOR']]
+
+    def color(name):
+        if name in color_by_name: return color_by_name[name]
+        parts = name.split('And')
+        multi = len(parts) > 1
+        fam, hexv = ('MULTI', None) if multi else _CW.get(name, ('MULTI', None))
+        cap = re.findall(r'[A-Z]', name)
+        for cand in [''.join(cap)[:4] if len(cap) > 1 else name[:2].upper(), name[:3].upper(), name[:4].upper()] + [f'{name[:2].upper()}{i}' for i in range(10)]:
+            if len(cand) >= 2 and cand not in used_cd and re.fullmatch(r'[A-Z0-9]{2,4}', cand): break
+        used_cd.add(cand)
+        r = copy.deepcopy(tmpl_c)
+        r.update(COLOR_ID=nid[0], COLOR_CD=cand, COLOR_NM=words(name), COLOR_ENGLISH_NM=words(name), COLOR_FAMILY_CD=fam, COLOR_HEX_VAL=hexv,
+                 COLOR_PALETTE_TYPE_CD='SEASONAL', COLOR_LIGHTNESS_BAND_CD=None, COLOR_SATURATION_BAND_CD=None, COLOR_UNDERTONE_CD=None,
+                 EXTERNAL_COLOR_STANDARD_CD=None, EXTERNAL_COLOR_REFERENCE_NO=None, SORT_SN=nid[0], FIRST_USED_AT='2026-10-20 11:00:00',
+                 DYE_TRANSFER_CAUTION_YN='N', METAMERISM_CHECK_YN='N')
+        nid[0] += 1
+        rows['PRD_COLOR'].append(r); color_by_name[name] = r
+        return r
+
+    tmpl = {t: next(r for r in D[t] if r.get('STYLE_ID') == 4) for t in ('PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL')}
+    tmpl['PRD_STYLE_COLOR'] = next(r for r in D['PRD_STYLE_COLOR'] if r['STYLE_COLOR_ID'] == 5)
+    tmpl['PRD_SKU'] = next(r for r in D['PRD_SKU'] if r['SKU_ID'] == 7)
+    tmpl['LIST'] = next(r for r in D['PRD_PRICE_HIST'] if r['PRICE_HIST_ID'] == 15)
+    tmpl['SALE'] = next(r for r in D['PRD_PRICE_HIST'] if r['PRICE_HIST_ID'] == 16)
+    tmpl['NOTICE'] = next(r for r in D['PRD_DISPLAY_CONTENT_HIST'] if r['DISPLAY_CONTENT_HIST_ID'] == 18)
+    tmpl['MEDIA'] = next(r for r in D['PRD_STYLE_MEDIA'] if r['STYLE_MEDIA_ID'] == 1)
+    tmpl['STOCK'] = next(r for r in D['INV_STOCK'] if r['STOCK_ID'] == 1)
+    tmpl['REQUEST'] = next(r for r in D['PRD_PRICE_CHANGE_REQUEST'] if r['PRICE_CHANGE_REQUEST_ID'] == 9)
+    loc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
+    req_init, req_md = 801, 802  # 가격 변경 요청 2건: 최초 가격 등록(전 스타일), 12월 마크다운(할인 스타일)
+    basis_init, basis_md = [], []
+    for t in ('PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_PRICE_HIST', 'PRD_STYLE_MEDIA',
+              'PRD_DISPLAY_CONTENT_HIST', 'INV_STOCK'):
+        rows[t] = []
+    ids = dict(ID0)
+    seq_by_item = {}
+    image_list = []
+
+    def nxt(k):
+        ids[k] += 1
+        return ids[k] - 1
+
+    for n, (dept, key, name, path, gender, price, max_colors) in enumerate(STYLES):
+        avail = sorted(c for (d, s, c) in imgs if d == dept and s == key)
+        if not avail: sys.exit(f'이미지 없음: {dept}{key}')
+        small = cat[path]; md = mid[path.rsplit('/', 1)[0]]
+        item = md['STYLE_NO_ITEM_CD']
+        seq_by_item[item] = seq_by_item.get(item, 0) + 1
+        style_no = f"MW26FW{item}{seq_by_item[item] + 100:03d}"
+        sid = nxt('STYLE')
+        md_pct = MARKDOWN.get(key)
+        sale = price if not md_pct else int(price * (100 - md_pct) / 100) // 1000 * 1000
+        list_id, sale_id = nxt('PRICE'), nxt('PRICE')
+        cur_sale_id = sale_id
+        st = copy.deepcopy(tmpl['PRD_STYLE'])
+        st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, CATEGORY_ID=small['CATEGORY_ID'], TARGET_GENDER_CD=gender,
+                  LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=sale, CURRENT_DISCOUNT_RT=md_pct or 0, LOWEST_SALE_PRICE_AMT=sale,
+                  LOWEST_PRICE_DISCOUNT_RT=md_pct or 0, MAX_DISCOUNT_RT=50, **CREATED)
+        rows['PRD_STYLE'].append(st)
+        ct = copy.deepcopy(tmpl['PRD_STYLE_CONTENT']); ct.update(STYLE_ID=sid, MANUFACTURER_NM='MONOWAVE Co., Ltd.')
+        rows['PRD_STYLE_CONTENT'].append(ct)
+        sd = copy.deepcopy(tmpl['PRD_STYLE_SALE_DETAIL']); sd.update(STYLE_ID=sid, BOX_SIZE_CD=small.get('DEFAULT_BOX_SIZE_CD') or 'SMALL')
+        rows['PRD_STYLE_SALE_DETAIL'].append(sd)
+        lr = copy.deepcopy(tmpl['LIST']); lr.update(PRICE_HIST_ID=list_id, STYLE_ID=sid, LIST_PRICE_AMT=price, PRICE_CHANGE_REQUEST_ID=req_init)
+        sr = copy.deepcopy(tmpl['SALE']); sr.update(PRICE_HIST_ID=sale_id, STYLE_ID=sid, SALE_PRICE_AMT=price, PRICE_CHANGE_REQUEST_ID=req_init)
+        rows['PRD_PRICE_HIST'] += [lr, sr]
+        if md_pct:  # 11-01 정가 판매가 행을 12-01에 끝내고, 할인 판매가 행을 12-01부터
+            sr.update(APPLY_END_AT='2026-12-01 00:00:00', ENDED_AT='2026-12-01 00:00:00')
+            cur_sale_id = nxt('PRICE')
+            mr = copy.deepcopy(tmpl['SALE'])
+            mr.update(PRICE_HIST_ID=cur_sale_id, STYLE_ID=sid, SALE_PRICE_AMT=sale, APPLY_START_AT='2026-12-01 00:00:00', APPLIED_AT='2026-12-01 00:00:00',
+                      PRICE_CHANGE_REASON_CD='MARKDOWN', MARKDOWN_ROUND_SN=1, PRICE_CHANGE_REQUEST_ID=req_md, CREATED_AT='2026-11-25 10:00:00')
+            rows['PRD_PRICE_HIST'].append(mr)
+            basis_md.append({'스타일 ID': sid, '최대 할인율': float(round((price - sale) * 100 / price, 1)), '판매가 행 ID': cur_sale_id,
+                             '근거 정가 행 ID': list_id, '적용 한도': 50, '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'N'})
+        basis_init.append({'스타일 ID': sid, '최대 할인율': 0.0, '판매가 행 ID': sale_id, '근거 정가 행 ID': list_id, '적용 한도': 50,
+                           '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'N'})
+        st.update(CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT='2026-12-01 00:00:00' if md_pct else '2026-10-20 11:00:00')
+        sizes = SIZES[small['SIZE_SYSTEM_CD']]
+        chosen = avail[:max_colors]
+        notice_colors = []
+        for ci, cname in enumerate(chosen):
+            base, material = split_color(cname)
+            cm = color(base)
+            disp = words(base) + (f' {material}' if material else '')
+            notice_colors.append(disp)
+            scid = nxt('STYLE_COLOR')
+            sc = copy.deepcopy(tmpl['PRD_STYLE_COLOR'])
+            sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, COLOR_ID=cm['COLOR_ID'], COLOR_DISPLAY_NM=disp, SORT_SN=ci + 1,
+                      CURRENT_SALE_PRICE_AMT=sale, CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT=st['PRICE_CACHE_UPDATED_AT'],
+                      COLOR_HEX_VAL=None)
+            if md_pct: sc.update(COMPARE_BASE_PRICE_AMT=price, COMPARE_BASE_FROM_AT='2026-12-01 00:00:00')
+            rows['PRD_STYLE_COLOR'].append(sc)
+            files = imgs[(dept, key, cname)]
+            photos = [f for k, i, f in files if k == 'a'][:4]
+            swatch = [f for k, i, f in files if k == 'c'][:1]
+            plan = [(f, 'THUMBNAIL' if j == 0 else ('MAIN' if j == 1 else 'DETAIL')) for j, f in enumerate(photos)] + [(f, 'SWATCH') for f in swatch]
+            for j, (f, typ) in enumerate(plan):
+                mid_ = nxt('MEDIA')
+                if typ == 'THUMBNAIL' and ci > 0: typ = 'WEARING'  # 카드 썸네일은 스타일마다 첫 컬러의 첫 사진 하나
+                rel = f'demo/{style_no}/{f}'
+                image_list.append((f, rel))
+                m = copy.deepcopy(tmpl['MEDIA'])
+                m.update(STYLE_MEDIA_ID=mid_, STYLE_ID=sid, STYLE_COLOR_ID=scid, MEDIA_TYPE_CD=typ, MEDIA_TITLE_NM=f'{name} {disp} {j + 1}',
+                         ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=f, MIME_TYPE_VAL='image/webp',
+                         FILE_BYTE_SIZE_VAL=os.path.getsize(os.path.join(src, f)), FILE_SHA256_HASH=f'SHA256({f})', PIXEL_WIDTH_VAL=None, PIXEL_HEIGHT_VAL=None,
+                         FILE_RETAIN_UNTIL_AT=None, DELETED_BY_TYPE_CD=None, DELETED_BY=None, DELETED_AT=None, CAPTURED_AT=None,
+                         FOCAL_X_RT=None, FOCAL_Y_RT=None, CREATED_AT='2026-10-20 11:00:00', FILE_REVIEWED_AT='2026-10-20 11:00:00')
+                rows['PRD_STYLE_MEDIA'].append(m)
+            for si, size in enumerate(sizes):
+                skid = nxt('SKU')
+                sk = copy.deepcopy(tmpl['PRD_SKU'])
+                sk.update(SKU_ID=skid, STYLE_COLOR_ID=scid, SIZE_CD=size, SKU_NO=f'{style_no}-{cm["COLOR_CD"]}-{size}', SORT_SN=si + 1)
+                rows['PRD_SKU'].append(sk)
+                # 재고: 대부분 넉넉히, 일부는 품절·남은 수량 표시가 보이게 (상품 API 남은 수량 표시 기준 5개)
+                h = (sid * 31 + scid * 7 + si * 13) % 17
+                normal = 0 if h == 0 else (5 if h in (1, 2) else 8 + h * 2)
+                sk_st = copy.deepcopy(tmpl['STOCK'])
+                orderable = max(normal - 2, 0)
+                sk_st.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=1, LOCATION_ID=loc['LOCATION_ID'], SKU_ID=skid, NORMAL_QTY=normal, DEFECTIVE_QTY=0,
+                             INSPECTION_PENDING_QTY=0, HOLD_QTY=0, RESERVED_QTY=0, ALLOCATED_QTY=0, SAFETY_STOCK_QTY=2, SAFETY_STOCK_MANUAL_YN='N',
+                             SAFETY_STOCK_MANUAL_END_DT=None, REORDER_POINT_QTY=4, FIRST_SELLABLE_AT='2026-11-01 00:00:00',
+                             SOLD_OUT_AT='2026-11-01 00:00:00' if orderable == 0 else None, STOCK_GRADE_CANDIDATE_CD=None,
+                             STOCK_GRADE_CANDIDATE_MONTH_CNT=None, STOCK_QUANTITY_CHANGED_AT='2026-11-01 00:00:00', LAST_INBOUND_AT='2026-10-30 15:00:00',
+                             LAST_OUTBOUND_AT=None, CREATED_AT='2026-10-30 15:00:00')
+                rows['INV_STOCK'].append(sk_st)
+        nt = copy.deepcopy(tmpl['NOTICE'])
+        group = small['ITEM_NOTICE_GROUP_CD']
+        nt.update(DISPLAY_CONTENT_HIST_ID=nxt('DISPLAY'), STYLE_ID=sid, ITEM_NOTICE_GROUP_CD=group, CONTENT_HASH=f'SHA256(demo_{style_no}_notice_v1)',
+                  CONTENT_JSON='{' + ', '.join(f'"{k}": "{v}"' for k, v in [('품목군', group), ('제조자', 'MONOWAVE Co., Ltd.'), ('제조국', 'Korea'),
+                      ('제조연월', '2026-09'), ('품질보증기준', '1 year from purchase'), ('A/S 책임자와 전화번호', 'Customer Service 1588-0000'),
+                      ('색상', ', '.join(notice_colors))]) + '}')
+        rows['PRD_DISPLAY_CONTENT_HIST'].append(nt)
+    import json
+    r1 = copy.deepcopy(tmpl['REQUEST'])
+    r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
+              TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))
+    r2 = copy.deepcopy(tmpl['REQUEST'])
+    r2.update(PRICE_CHANGE_REQUEST_ID=req_md, PRICE_CHANGE_REQUEST_NO='PCR-20261125-802', PRICE_CHANGE_TITLE_NM='26FW demo December markdown',
+              TARGET_STYLE_CNT=len(basis_md), TARGET_PRICE_ROW_CNT=len(basis_md), REQUESTED_AT='2026-11-25 10:00:00', CREATED_AT='2026-11-25 10:00:00',
+              MAX_REQUESTED_DISCOUNT_RT=max(b['최대 할인율'] for b in basis_md), APPROVAL_BASIS_JSON=json.dumps(basis_md, ensure_ascii=False))
+    rows['PRD_PRICE_CHANGE_REQUEST'] = [r1, r2]
+    order = KEEP + ['PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_PRICE_HIST', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_STYLE_MEDIA',
+                    'PRD_DISPLAY_CONTENT_HIST', 'INV_STOCK']
+    return T, rows, order, image_list
+
+
+if __name__ == '__main__':
+    out_dir = sys.argv[1]
+    src = os.environ.get('SHOP_DEMO_IMAGE_SOURCE')
+    if not src or not os.path.isdir(src): sys.exit('SHOP_DEMO_IMAGE_SOURCE = 시안 저장소 jw-anderson의 images 폴더 경로가 필요합니다')
+    have = TSQL.migration_columns()
+    T, rows, order, image_list = build(src)
+    out = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 0;']
+    n = 0
+    for tn in order:
+        t = dict(T[tn], cols=[c for c in T[tn]['cols'] if c[0] in have[tn]])
+        for r in rows[tn]:
+            out.append(SEED.insert(t, r)); n += 1
+    out.append('SET FOREIGN_KEY_CHECKS = 1;')
+    head = ('-- 로컬 화면용 데모 데이터 (구현 결정 IM-337 A, IM-344 A). 생성기 tools/pdfgen/ddl/demo_sql.py 출력이라 직접 고치지 않는다.\n'
+            '-- 빈 DB(V1~V16)에 한 번 넣는다. 회원·관리자 비밀번호·암호문은 backend ./gradlew demoSeed가 .env 키로 덮어쓴다.\n')
+    os.makedirs(out_dir, exist_ok=True)
+    open(os.path.join(out_dir, 'demo.sql'), 'w', encoding='utf-8').write(head + '\n'.join(out) + '\n')
+    open(os.path.join(out_dir, 'demo_images.tsv'), 'w', encoding='utf-8').write(''.join(f'{a}\t{b}\n' for a, b in image_list))
+    print(f'demo.sql {n}행 (스타일 {len(rows["PRD_STYLE"])}, 컬러 {len(rows["PRD_STYLE_COLOR"])}, SKU {len(rows["PRD_SKU"])}, 미디어 {len(rows["PRD_STYLE_MEDIA"])}), 이미지 {len(image_list)}개')

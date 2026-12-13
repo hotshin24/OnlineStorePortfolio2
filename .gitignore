@@ -3,3 +3,6 @@
 
 # 로컬 DB 접속 비밀번호 (compose.yaml, .env.example을 복사해 씀)
 .env
+
+# 로컬 미디어 저장소(데모 이미지 포함, IM-338 A로 올리지 않음)
+local-media/
