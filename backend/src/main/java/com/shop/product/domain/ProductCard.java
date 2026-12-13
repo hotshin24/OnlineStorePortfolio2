@@ -21,6 +21,8 @@ public class ProductCard {
     /** 컬러별 비교 기준가 대비 할인율의 최대값 (%), 할인 표시가 없으면 0 */
     public Integer discountRt;
     public String thumbnailUrl;
+    /** 마우스를 올렸을 때 보일 제품 컷: 보이는 컬러 중 앞 컬러의 메인 이미지 (구현 IM-365 A). 없으면 NULL */
+    public String hoverImageUrl;
     public LocalDateTime firstDisplayedAt;
     @JsonIgnore public String saleStatusCd;
     @JsonIgnore public LocalDateTime saleStartAt;

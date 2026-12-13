@@ -48,7 +48,12 @@
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
                  WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
                    AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
-                 ORDER BY m.STYLE_COLOR_ID IS NOT NULL, m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL
+                 ORDER BY m.STYLE_COLOR_ID IS NOT NULL, m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                  JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = m.STYLE_COLOR_ID
+                 WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'MAIN' AND <include refid="visibleMedia"/> AND <include refid="visibleColor"/>
+                   AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+                 ORDER BY c.SORT_SN, c.STYLE_COLOR_ID, m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS HOVER_IMAGE_URL
           FROM PRD_STYLE s
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
           JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
@@ -56,9 +61,9 @@
         <if test="categoryPath != null">
            AND (cat.CATEGORY_PATH_KEY_VAL = #{categoryPath} OR cat.CATEGORY_PATH_KEY_VAL LIKE CONCAT(#{categoryPath}, '/%'))
         </if>
-        <!-- 성별: 공용은 남성·여성 모두에 보인다 (구현 IM-355 A) -->
+        <!-- 성별: 그 성별 상품만, 공용은 성별 조건이 없을 때만 보인다 (구현 IM-363 B, IM-355 A 변경) -->
         <if test="gender != null">
-           AND s.TARGET_GENDER_CD IN (#{gender}, 'UNISEX')
+           AND s.TARGET_GENDER_CD = #{gender}
         </if>
         <choose>
             <when test="sort == 'PRICE_ASC'">

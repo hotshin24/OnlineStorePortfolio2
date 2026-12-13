@@ -616,6 +616,7 @@ export interface components {
             /** Format: int32 */
             discountRt?: number;
             thumbnailUrl?: string;
+            hoverImageUrl?: string;
             /** Format: date-time */
             firstDisplayedAt?: string;
             soldOut?: boolean;

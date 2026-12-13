@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
@@ -10,13 +10,14 @@ import { addToBag } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import styles from "./ProductCard.module.css";
 
-// 상품 카드 (시안 sliderNew li, 구현 IM-356 B): 컬러를 고르고 사이즈를 골라 카드에서 바로 담는다.
-// 메인 New In 줄과 상품 목록 쪽이 같이 쓴다. 판정(품절·구매 가능)은 서버 응답 그대로.
+// 상품 카드 (시안 .sliderNew li, 구현 IM-356 B): 이미지(상품 부분을 자른 정사각형 썸네일 IM-364 A, 호버 때 제품 컷 IM-365 A) → 이름 → 컬러 → 사이즈 상자 → 가격 → 담기 버튼.
+// 컬러는 시안처럼 "Black | Beige" 글자이고, 누르면 그 컬러의 사이즈로 바뀐다. 판정(품절·구매 가능)은 서버 응답 그대로.
 export function ProductCard({ product }: { product: ProductCardData }) {
   const colors = product.colors ?? [];
   const [colorIdx, setColorIdx] = useState(0);
   const [skuId, setSkuId] = useState<number | null>(null);
-  const [added, setAdded] = useState(false);
+  const [message, setMessage] = useState("");
+  const selectRef = useRef<HTMLSelectElement>(null);
   const { setBagOpen } = useShell();
   const sizeId = useId();
   const color = colors[colorIdx];
@@ -25,17 +26,16 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const href = productHref(product.styleNo!);
   const price = size?.salePriceAmt ?? color?.salePriceAmt ?? product.salePriceAmt;
   const discount = color?.discountRt ?? 0;
-
-  function pickColor(i: number) {
-    setColorIdx(i);
-    setSkuId(null);
-    setAdded(false);
-  }
+  const soldOut = product.soldOut || sizes.length === 0;
 
   function add() {
-    if (!size?.purchasable || size.skuId == null) return;
+    if (!size?.purchasable || size.skuId == null) {
+      setMessage("Please select a size");
+      selectRef.current?.focus();
+      return;
+    }
     addToBag(size.skuId);
-    setAdded(true);
+    setMessage(`${product.styleNm} added to your bag`);
     setBagOpen(true);
   }
 
@@ -43,34 +43,65 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     <article className={styles.card}>
       <Link href={href} className={styles.media} tabIndex={-1} aria-hidden="true">
         {product.thumbnailUrl && (
-          <Image src={mediaSrc(product.thumbnailUrl)!} alt="" fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 45vw" unoptimized />
+          <Image src={mediaSrc(product.thumbnailUrl)!} alt="" fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw" unoptimized />
+        )}
+        {/* 마우스를 올리면 제품 컷 (구현 IM-365 A) */}
+        {product.hoverImageUrl && (
+          <Image
+            className={styles.hover}
+            src={mediaSrc(product.hoverImageUrl)!}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw"
+            unoptimized
+          />
         )}
         {product.soldOut && <span className={styles.badge}>Sold out</span>}
       </Link>
       <h3 className={styles.name}>
         <Link href={href}>{product.styleNm}</Link>
       </h3>
-      {colors.length > 0 && (
-        <div className={styles.colors}>
-          <ul className={styles.chips} aria-label="Colour">
-            {colors.map((c, i) => (
-              <li key={c.styleColorId}>
-                <button
-                  type="button"
-                  className={styles.chip}
-                  aria-pressed={i === colorIdx}
-                  title={c.colorDisplayNm}
-                  onClick={() => pickColor(i)}
-                  style={c.swatchImageUrl ? { backgroundImage: `url(${mediaSrc(c.swatchImageUrl)})` } : { background: c.swatchHexVal ?? undefined }}
-                >
-                  <span className={styles.srOnly}>{c.colorDisplayNm}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className={styles.colorName}>{color?.colorDisplayNm}</p>
-        </div>
-      )}
+      <div className={styles.colors} role="group" aria-label="Colour">
+        {colors.map((c, i) => (
+          <button
+            key={c.styleColorId}
+            type="button"
+            className={styles.color}
+            aria-pressed={i === colorIdx}
+            onClick={() => {
+              setColorIdx(i);
+              setSkuId(null);
+              setMessage("");
+            }}
+          >
+            {c.colorDisplayNm}
+          </button>
+        ))}
+      </div>
+      <div className={styles.sizeBox}>
+        <label htmlFor={sizeId} className={styles.sizeLabel}>
+          Size
+        </label>
+        <select
+          id={sizeId}
+          ref={selectRef}
+          className={styles.size}
+          value={skuId ?? ""}
+          disabled={soldOut}
+          onChange={(e) => {
+            setSkuId(e.target.value ? Number(e.target.value) : null);
+            setMessage("");
+          }}
+        >
+          <option value="">Select</option>
+          {sizes.map((s) => (
+            <option key={s.skuId} value={s.skuId} disabled={!s.purchasable}>
+              {s.sizeCd}
+              {s.soldOut ? " — Sold out" : !s.purchasable ? " — Unavailable" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
       <p className={styles.price}>
         {discount > 0 && color?.compareBasePriceAmt != null && (
           <s>
@@ -78,38 +109,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             {formatPrice(color.compareBasePriceAmt)}
           </s>
         )}
-        <strong>{formatPrice(price)}</strong>
+        <span>{formatPrice(price)}</span>
         {discount > 0 && <em>-{discount}%</em>}
       </p>
-      {!product.soldOut && sizes.length > 0 && (
-        <div className={styles.buy}>
-          <label htmlFor={sizeId} className={styles.srOnly}>
-            Size
-          </label>
-          <select
-            id={sizeId}
-            className={styles.size}
-            value={skuId ?? ""}
-            onChange={(e) => {
-              setSkuId(e.target.value ? Number(e.target.value) : null);
-              setAdded(false);
-            }}
-          >
-            <option value="">Size</option>
-            {sizes.map((s) => (
-              <option key={s.skuId} value={s.skuId} disabled={!s.purchasable}>
-                {s.sizeCd}
-                {s.soldOut ? " — Sold out" : !s.purchasable ? " — Unavailable" : ""}
-              </option>
-            ))}
-          </select>
-          <button type="button" className={styles.add} disabled={!size?.purchasable} onClick={add}>
-            Add to Bag
-          </button>
-        </div>
-      )}
-      <p className={styles.srOnly} aria-live="polite">
-        {added ? `${product.styleNm} added to your bag` : ""}
+      <button type="button" className={styles.add} disabled={soldOut} onClick={add}>
+        {soldOut ? "Sold out" : "Add to Bag"}
+      </button>
+      <p className={styles.message} aria-live="polite">
+        {message}
       </p>
     </article>
   );

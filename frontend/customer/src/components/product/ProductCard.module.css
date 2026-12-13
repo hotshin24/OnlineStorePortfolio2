@@ -1,28 +1,36 @@
-/* 상품 카드 (시안 .sliderNew li: 이미지 → 이름 → 컬러 → 사이즈 → 가격, 가운데 정렬) */
+/* 상품 카드: 시안 global.css .product-* 값 (이름 17/23 굵게 2줄, 컬러 14/20 2줄, 사이즈 상자 40px, 가격 17, 버튼 50px #333) */
 .card {
+  position: relative; /* 숨김 글자(srOnly)가 스크롤 상자 밖을 기준으로 놓여 문서 폭을 늘리지 않게 */
   display: flex;
   flex-direction: column;
-  align-items: center;
   text-align: center;
-  gap: var(--sp10);
+  color: var(--c-text);
 }
 
 .media {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
+  margin-bottom: var(--sp15);
   background: var(--c-surface);
   overflow: hidden;
 }
 
 .media img {
   object-fit: cover;
-  transition: transform 0.4s ease;
 }
 
-.card:hover .media img {
-  transform: scale(1.03);
+/* 제품 컷 (IM-365 A): 마우스를 올리거나 카드 안에 초점이 있을 때 겹쳐 보임 */
+.media .hover {
+  object-fit: cover; /* 제품 컷은 위아래 여백이 넉넉해 정사각형으로 채워도 제품이 잘리지 않음 */
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.card:hover .media .hover,
+.card:focus-within .media .hover {
+  opacity: 1;
 }
 
 .badge {
@@ -31,127 +39,160 @@
   top: var(--sp10);
   padding: 2px var(--sp05);
   background: var(--c-paper);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .name {
-  margin: var(--sp05) 0 0;
-  font-family: var(--font-serif);
-  font-size: var(--fs-m);
+  height: 46px;
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-sans);
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.4;
-  min-height: 2.8em;
+  line-height: 23px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.name a:hover {
+  text-decoration: underline;
 }
 
 .colors {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp05);
+  height: 40px;
+  margin-bottom: var(--sp15);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-sub);
+  overflow: hidden;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.chip {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid var(--c-line);
-  background-size: cover;
-  background-position: center;
+.color {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
   padding: 0;
   cursor: pointer;
 }
 
-.chip[aria-pressed="true"] {
-  outline: 1px solid var(--c-text-strong);
-  outline-offset: 2px;
+.color + .color::before {
+  content: " | ";
+  white-space: pre;
+  text-decoration: none;
+  display: inline-block;
 }
 
-.colorName {
-  margin: 0;
-  font-size: var(--fs-s);
+.color[aria-pressed="true"] {
+  color: var(--c-text);
+  text-decoration: underline;
+}
+
+/* 사이즈 상자: 1px 테두리 위에 떠 있는 "Size" 라벨 (시안 .selectComponent.size) */
+.sizeBox {
+  position: relative;
+  height: 40px;
+  margin-bottom: var(--sp15);
+  border: 1px solid var(--c-text);
+  text-align: left;
+}
+
+.sizeLabel {
+  position: absolute;
+  top: -7px;
+  left: 15px;
+  padding: 0 var(--sp05);
+  font-size: 13px;
+  line-height: 13px;
   color: var(--c-text-sub);
+  background: var(--c-bg);
+}
+
+.size {
+  width: 100%;
+  height: 100%;
+  padding: 0 44px 0 var(--sp20);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--c-text);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.sizeBox::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid var(--c-text);
+  border-bottom: 1px solid var(--c-text);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.size:disabled {
+  color: var(--c-text-muted);
+  cursor: not-allowed;
 }
 
 .price {
-  margin: 0;
+  margin: 0 0 var(--sp20);
   display: flex;
-  gap: var(--sp10);
-  align-items: baseline;
   justify-content: center;
-  font-size: var(--fs-m);
+  align-items: baseline;
+  gap: var(--sp10);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 17px;
 }
 
 .price s {
+  font-size: 15px;
+  font-weight: 400;
   color: var(--c-text-muted);
-  font-size: var(--fs-s);
-}
-
-.price strong {
-  font-weight: 500;
 }
 
 .price em {
   font-style: normal;
+  font-size: 15px;
   color: var(--c-accent);
-  font-size: var(--fs-s);
-}
-
-/* 사이즈 선택과 담기: 좁은 카드(모바일·태블릿)는 위아래로, PC는 한 줄 */
-.buy {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  gap: var(--sp05);
-}
-
-@media (min-width: 1024px) {
-  .buy {
-    flex-direction: row;
-  }
-}
-
-.size {
-  flex: 1;
-  min-width: 0;
-  min-height: 36px;
-  padding: 0 var(--sp10);
-  font: inherit;
-  font-size: var(--fs-s);
-  color: var(--c-text);
-  background: var(--c-paper);
-  border: 1px solid var(--c-line);
-  border-radius: 0;
 }
 
 .add {
-  flex: none;
-  height: 36px;
-  padding: 0 var(--sp15);
+  width: 100%;
+  height: 50px;
   font: inherit;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--c-paper);
-  background: var(--c-text-strong);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--c-bg);
+  background: var(--c-text);
   border: 0;
   cursor: pointer;
+}
+
+.add:hover {
+  background: var(--c-text-strong);
 }
 
 .add:disabled {
   background: var(--c-text-muted);
   cursor: not-allowed;
+}
+
+.message {
+  min-height: 20px;
+  margin: var(--sp05) 0 0;
+  font-size: 13px;
+  color: var(--c-text-sub);
 }
 
 .srOnly {

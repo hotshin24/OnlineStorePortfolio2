@@ -1,4 +1,4 @@
-/* 가로 스크롤 줄 (IM-357 A): 한 화면에 모바일 2.5개, 태블릿 3개, PC 4개 */
+/* 가로 스크롤 줄 (IM-357 A, IM-360 B): 한 화면에 모바일 2.5개, 태블릿 3개, PC 4개. 화살표·페이저는 시안 bx-controls 값 */
 .rail {
   position: relative;
 }
@@ -11,7 +11,7 @@
   grid-auto-columns: calc((100% - var(--gap) * (var(--visible) - 1)) / var(--visible));
   gap: var(--gap);
   margin: 0;
-  padding: 0 0 var(--sp10);
+  padding: 0;
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -26,38 +26,81 @@
   scroll-snap-align: start;
 }
 
-.arrows {
+/* 화살표: 시안 chevron 아이콘 32px, 줄 양옆 바깥 세로 가운데 (모바일·태블릿은 숨김, 손으로 밂) */
+.arrow {
   display: none;
+  position: absolute;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  padding: 0;
+  border: 0;
+  background: no-repeat center / 32px;
+  cursor: pointer;
+}
+
+.arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.prev {
+  left: -34px;
+  background-image: url("/icons/chevron_backward.svg");
+}
+
+.next {
+  right: -34px;
+  background-image: url("/icons/chevron_forward.svg");
+}
+
+/* 막대 페이저: 지금 쪽 45×4px 진한 회색, 나머지 30×2px */
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--sp25);
+}
+
+.bar {
+  width: 30px;
+  height: 14px;
+  margin: 0 6px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--c-text-muted), var(--c-text-muted)) no-repeat center / 30px 2px;
+  cursor: pointer;
+}
+
+.bar[aria-current="true"] {
+  width: 45px;
+  background: linear-gradient(var(--c-text-sub), var(--c-text-sub)) no-repeat center / 45px 4px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (min-width: 768px) {
   .list {
     --visible: 3;
-    --gap: var(--sp20);
+    --gap: 20px;
   }
 }
 
 @media (min-width: 1024px) {
   .list {
     --visible: 4;
-    --gap: var(--sp30);
+    --gap: 22px;
   }
 
-  .arrows {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--sp10);
-    margin-top: var(--sp10);
-  }
-
-  .arrows button {
-    width: 36px;
-    height: 36px;
-    font-size: var(--fs-l);
-    line-height: 1;
-    color: var(--c-text);
-    background: none;
-    border: 1px solid var(--c-line);
-    cursor: pointer;
+  .arrow {
+    display: block;
   }
 }

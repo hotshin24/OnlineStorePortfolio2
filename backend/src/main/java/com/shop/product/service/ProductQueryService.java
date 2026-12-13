@@ -46,7 +46,7 @@ public class ProductQueryService {
         this.orderProps = orderProps;
     }
 
-    /** 성별 조건 (구현 IM-355 A): 공용 상품은 양쪽에 보인다 */
+    /** 성별 조건 (구현 IM-355 A, IM-363 B): 그 성별 상품만, 공용은 조건이 없을 때만 */
     public enum Gender { MALE, FEMALE }
 
     public Page list(SalesChannel channel, String categoryPath, Gender gender, Sort sort, String cursor, int size) {

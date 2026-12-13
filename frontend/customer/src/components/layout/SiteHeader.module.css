@@ -7,6 +7,24 @@
   border-bottom: 1px solid var(--c-line);
 }
 
+/* 메인 헤더 겹침 (구현 IM-361 A): 히어로 위에 고정, 맨 위에서 메뉴가 닫혀 있으면 투명·흰 글자 */
+.overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.clear:not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) {
+  --c-text: #fff;
+  --c-text-strong: #fff;
+  --c-text-sub: #fff;
+  --c-line: transparent;
+  background: transparent;
+  border-bottom-color: transparent;
+  text-shadow: 0 0 5px var(--c-overlay);
+}
+
 .utilityBar {
   display: flex;
   justify-content: flex-end;

@@ -59,9 +59,9 @@
   --logo-size: 20px;
   --grid-cols: 2;
 
-  /* 글꼴: 각 앱이 웹 글꼴 변수(--font-serif-face, --font-sans-face)를 채운다 */
-  --font-serif: var(--font-serif-face, "Old Standard TT"), Georgia, serif;
-  --font-sans: var(--font-sans-face, "Roboto"), "Helvetica Neue", Arial, sans-serif;
+  /* 글꼴: 시안 jw-anderson과 같은 지정 (css/global.css). 웹 글꼴은 고객 앱 globals.css가 시안과 같은 Google Fonts @import로 불러온다 */
+  --font-serif: "Old Standard TT", serif;
+  --font-sans: "Roboto", sans-serif;
   --fs-xs: 11px;
   --fs-s: 13px;
   --fs-m: 15px;

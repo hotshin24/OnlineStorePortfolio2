@@ -239,14 +239,15 @@ class ProductQueryTest {
 
     @Test
     @Transactional
-    @DisplayName("목록: 성별 조건, 공용은 남성·여성 모두에 보인다 (IM-355 A)")
+    @DisplayName("목록: 성별 조건은 그 성별 상품만, 공용은 조건 없을 때만 (IM-363 B)")
     void listByGender() throws Exception {
         assertThat(allPages("gender=FEMALE", 40)).hasSize(5); // 테스트 데이터 5개 모두 여성
         assertThat(allPages("gender=MALE", 40)).isEmpty();
         jdbc.update("UPDATE PRD_STYLE SET TARGET_GENDER_CD = 'UNISEX' WHERE STYLE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE SET TARGET_GENDER_CD = 'MALE' WHERE STYLE_ID = 2");
-        assertThat(allPages("gender=MALE", 40)).containsExactly(2, 1); // 신상품순: 니트 → 코트
-        assertThat(allPages("gender=FEMALE", 40)).contains(1).doesNotContain(2);
+        assertThat(allPages("gender=MALE", 40)).containsExactly(2);
+        assertThat(allPages("gender=FEMALE", 40)).doesNotContain(1, 2).hasSize(3);
+        assertThat(allPages("sort=NEW", 40)).contains(1, 2); // 성별 조건이 없으면 공용도
         assertThat(allPages("category=TOP&gender=MALE", 40)).containsExactly(2);
         assertThat(mvc.perform(get("/api/products?gender=KIDS").header(CH, "PC")).andReturn().getResponse().getStatus()).isEqualTo(400);
     }
@@ -265,6 +266,18 @@ class ProductQueryTest {
         // 상세와 같은 SKU ID
         MvcResult d = detail("MW26FWCT001", "PC");
         assertThat((List<Integer>) read(r, "$.items[0].colors[0].sizes[*].skuId")).isEqualTo(read(d, "$.colors[0].skus[*].skuId"));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("목록 카드 제품 컷: 보이는 컬러의 메인 이미지, 없으면 null (IM-365 A)")
+    void cardHoverImage() throws Exception {
+        MvcResult r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
+        assertThat((Object) read(r, "$.items[0].hoverImageUrl")).isNull(); // 테스트 데이터에 메인 이미지 없음
+        jdbc.update("UPDATE PRD_STYLE_MEDIA SET MEDIA_TYPE_CD = 'MAIN', MALL_DISPLAY_CHANNEL_CD = NULL WHERE STYLE_MEDIA_ID = 6");
+        r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
+        assertThat((String) read(r, "$.items[0].hoverImageUrl")).endsWith("bk_detail_m.jpg");
+        assertThat((String) read(r, "$.items[0].thumbnailUrl")).endsWith("bk_thumb_v2.jpg");
     }
 
     // ---- 카테고리 트리 (IM-350 A) ----

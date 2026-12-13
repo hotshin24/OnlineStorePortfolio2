@@ -6,3 +6,6 @@
 
 # 로컬 미디어 저장소(데모 이미지 포함, IM-338 A로 올리지 않음)
 local-media/
+
+# 데모 카드 썸네일 (tools/pdfgen/ddl/demo_sql.py가 시안 사진을 잘라 만듦, IM-364 A)
+db/demo/thumbs/

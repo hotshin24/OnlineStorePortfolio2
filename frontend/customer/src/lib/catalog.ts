@@ -21,7 +21,7 @@ export async function getCategories(channel: SalesChannel): Promise<CategoryNode
 }
 
 /**
- * 상품 목록 첫 쪽 (GET /api/products, IM-32 B). 메인 New In 줄은 성별 조건 + 신상품순 (IM-353 B, IM-355 A).
+ * 상품 목록 첫 쪽 (GET /api/products, IM-32 B). 메인 New In 줄은 성별 조건(그 성별만, IM-363 B) + 신상품순 (IM-353 B, IM-355 A).
  * 가격·품절이 바뀌므로 짧게(초 단위) 캐시한다. 백엔드가 꺼져 있으면 빈 목록
  */
 export async function getProducts(

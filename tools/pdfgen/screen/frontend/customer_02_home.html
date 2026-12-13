@@ -20,60 +20,63 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shots { display: flex; gap: 10px; align-items: flex-start; }
 .shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
 .shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.5pt; } .side td { padding: 1px 3px; } pre { font-size: 6.6pt; line-height: 1.32; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 </style></head><body>
 <h1>고객 02. 메인 태그 트리</h1>
-<div class="meta">확정 2026-12-13 · 구현 결정 IM-353~IM-359 (IM-353 B, IM-356 B, 나머지 A) · 바탕 고객 01 공통 레이아웃 (IM-347~IM-352) · 참고: 시안 <code>jw-anderson/index.html</code> (히어로 → 성별 New In → 배너 → 카테고리), 화면 <code>전시_화면.pdf</code> (메인 편성은 2차) · 코드 <code>frontend/customer/src/app/page.tsx</code>, <code>src/components/home/</code>, <code>src/components/product/</code></div>
+<div class="meta">확정 2026-12-13 · 구현 결정 IM-353~IM-365 (IM-353·IM-356·IM-360·IM-362·IM-363 B, 나머지 A) · 바탕 고객 01 공통 레이아웃 (IM-347~IM-352) · 참고: 시안 <code>jw-anderson/index.html</code> (히어로 → 성별 New In → 배너 → 카테고리), 화면 <code>전시_화면.pdf</code> (메인 편성은 2차) · 코드 <code>frontend/customer/src/app/page.tsx</code>, <code>src/components/home/</code>, <code>src/components/product/</code></div>
 
 <div class="wrap">
 <div class="tree">
-<pre>main#content                                 (app/page.tsx)
-├─ section.hero [aria-labelledby=hero-title]  ← config/home.ts hero (IM-354 A)
+<pre>body (공통 레이아웃) — header는 메인에서만 히어로 위에 겹침 (IM-361 A, HeaderFrame.tsx)
+main#content                                 (app/page.tsx)
+├─ section.hero [aria-labelledby=hero-title]  ← config/home.ts hero (IM-354 A, IM-362 B)
 │  ├─ img (fill, priority)                    ← editorial/index_bg_main.webp
-│  └─ div.container.heroText
-│     ├─ h1#hero-title "New Season"
-│     ├─ p 한 줄 소개
-│     └─ a.heroBtn "Shop New In"              → /category?sort=NEW
+│  ├─ h1#hero-title "The Mono Bag"
+│  ├─ p 2문장 소개
+│  └─ a.heroBtn "SHOP THE COLLECTION" + 화살표  → /category/BAG
 ├─ Suspense (fallback: div.skeleton)
-│  └─ section.container [aria-labelledby=rail-female]   NewInRail
-│     │                ← GET /api/products?gender=FEMALE&sort=NEW&size=8
-│     ├─ div.railHead
-│     │  ├─ div > h2#rail-female "Women's New In" + p 소개
-│     │  └─ a.more "View all"            → /category?gender=FEMALE&sort=NEW
-│     └─ div.rail                           ProductRail.tsx (IM-357 A)
+│  └─ section.container [aria-labelledby=rail-male]   NewInRail
+│     │                ← GET /api/products?gender=MALE&sort=NEW&size=8
+│     ├─ h2#rail-male "Men’s New In" (가운데, 대문자)
+│     ├─ p.lead 소개 (가운데)
+│     └─ div.rail                            ProductRail.tsx (IM-357 A, IM-360 B)
 │        ├─ ul.list [aria-label] (가로 스크롤, scroll-snap)
-│        │  └─ li.item × 8 > article.card   ProductCard.tsx (IM-356 B)
-│        │     ├─ a.media [aria-hidden] → /products/{styleNo}
-│        │     │  ├─ img                   ← thumbnailUrl
-│        │     │  └─ span.badge "Sold out" ← soldOut
-│        │     ├─ h3.name > a             ← styleNm
-│        │     ├─ div.colors
-│        │     │  ├─ ul.chips [aria-label=Colour]
-│        │     │  │  └─ li > button.chip [aria-pressed] × colors
-│        │     │  │        ← swatchImageUrl | swatchHexVal, colorDisplayNm
-│        │     │  └─ p.colorName          ← 고른 컬러 colorDisplayNm
-│        │     ├─ p.price  s "Was ₩…"(할인 때) + strong ₩… + em "-n%"
+│        │  └─ li.item × 8 > article.card    ProductCard.tsx (IM-356 B)
+│        │     ├─ a.media [aria-hidden] (정사각형) → /products/{styleNo}
+│        │     │  ├─ img                     ← thumbnailUrl (상품 부분 자른 썸네일)
+│        │     │  ├─ img.hover (호버·초점 때) ← hoverImageUrl (제품 컷)
+│        │     │  └─ span.badge "Sold out"   ← soldOut
+│        │     ├─ h3.name > a                ← styleNm (17px 굵게 2줄)
+│        │     ├─ div.colors [role=group, aria-label=Colour]
+│        │     │  └─ button.color [aria-pressed] × colors  "Black | Beige"
+│        │     │        ← colorDisplayNm, 누르면 그 컬러의 sizes
+│        │     ├─ div.sizeBox
+│        │     │  ├─ label.sizeLabel "Size" (테두리 위에 뜬 라벨)
+│        │     │  └─ select.size > option "Select" + option × sizes
+│        │     │        [disabled=!purchasable] ← skuId, sizeCd, soldOut
+│        │     ├─ p.price  s "Was ₩…"(할인 때) + span ₩… + em "-n%"
 │        │     │        ← compareBasePriceAmt, 고른 사이즈 salePriceAmt, discountRt
-│        │     ├─ div.buy  (품절 카드는 없음)
-│        │     │  ├─ label.srOnly "Size" + select.size
-│        │     │  │  └─ option "Size" + option × sizes [disabled=!purchasable]
-│        │     │  │        ← colors[i].sizes: skuId, sizeCd, soldOut
-│        │     │  └─ button.add "Add to Bag" [disabled=사이즈 없음]
-│        │     │        → localStorage addToBag(skuId) + 장바구니 서랍 열기
-│        │     └─ p.srOnly [aria-live=polite] "… added to your bag"
-│        └─ div.arrows (PC만) > button "‹" + button "›"
-├─ figure.container.banner (이미지 왼쪽)      EditorialBanner ← config/home.ts
-│  ├─ div.bannerImage > img               ← index_collaboration_japanese.webp
-│  └─ figcaption.bannerText > h2 "Denim, Washed Slowly" + p
-│        + a.btn "Shop Bottoms"            → /category/BOTTOM
-├─ Suspense > section NewInRail "Men's New In"  ← gender=MALE (위와 같은 모양)
-├─ figure.banner.imageRight (이미지 오른쪽)  ← index_bag_loafer.webp
-│  └─ … h2 "The Leather Bag Edit" + a.btn "Shop Bags" → /category/BAG
+│        │     ├─ button.add "Add to Bag" | "Sold out" (폭 전체 50px)
+│        │     │        → 사이즈 없으면 "Please select a size",
+│        │     │          있으면 addToBag(skuId) + 장바구니 서랍
+│        │     └─ p.message [aria-live=polite]
+│        ├─ button.arrow.prev / button.arrow.next (PC만, 줄 양옆 바깥)
+│        └─ div.pager > button.bar [aria-current] × 쪽 수
+├─ figure.banner (글 왼쪽, 이미지 오른쪽 화면 끝까지)  EditorialBanner
+│  ├─ figcaption.bannerText
+│  │  ├─ h2.bannerTitle "Washed Denim"
+│  │  ├─ p.bannerBody 5문장
+│  │  └─ a.btn "SHOP THE COLLECTION" + 화살표   → /category/BOTTOM
+│  └─ div.bannerImage > img               ← index_collaboration_japanese.webp
+├─ Suspense > section NewInRail "Women’s New In"  ← gender=FEMALE (위와 같은 모양)
+├─ figure.banner.imageLeft (이미지 왼쪽)    ← index_bag_loafer.webp
+│  └─ … h2 "The Leather Bag Story" + a.btn → /category/BAG
 └─ Suspense > section.container [aria-labelledby=shop-by-category]  ShopByCategory
-   ├─ h2#shop-by-category "Shop by Category"
+   ├─ h2#shop-by-category "Shop by Category" + p.lead
    └─ ul.tiles > li × 대분류                ← GET /api/categories (styleCnt &gt; 0)
       └─ a.tile → /category/{pathKey}
-         ├─ span.tileImage > img           ← navTiles 첫 장 (Shoes 없음)
-         └─ span.tileName                  ← name</pre>
+         ├─ span.tileImage > img (가로 220:175) ← categoryTiles 또는 navTiles 첫 장
+         └─ span.tileName (굵은 대문자)      ← name</pre>
 </div>
 
 <div class="side">
@@ -81,36 +84,42 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <table>
 <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
 <tr><th>부분</th><th>원천</th></tr>
-<tr><td>New In 줄</td><td><code>GET /api/products?gender=&amp;sort=NEW&amp;size=8</code> (머리글 <code>X-Sales-Channel</code>). <code>gender</code>는 <code>MALE</code>·<code>FEMALE</code>, 공용(<code>UNISEX</code>)은 양쪽에 (IM-355 A). 서버에서 <code>'use cache'</code> + <code>cacheLife('seconds')</code> (<code>lib/catalog.ts</code> <code>getProducts</code>), 빈 줄은 숨김</td></tr>
-<tr><td>카드</td><td><code>ProductCard</code>: <code>styleNo</code>, <code>styleNm</code>, <code>thumbnailUrl</code>, <code>soldOut</code>, <code>colors[]</code> (<code>colorDisplayNm</code>, <code>swatchImageUrl</code>·<code>swatchHexVal</code>, <code>salePriceAmt</code>, <code>compareBasePriceAmt</code>, <code>discountRt</code>, <code>sizes[]</code>). <code>sizes[]</code> = <code>skuId</code>, <code>sizeCd</code>, <code>salePriceAmt</code>(컬러 판매가 + 추가 금액), <code>soldOut</code>, <code>purchasable</code> — 판정은 상세 API와 같은 함수 (IM-356 B)</td></tr>
+<tr><td>New In 줄</td><td><code>GET /api/products?gender=&amp;sort=NEW&amp;size=8</code> (머리글 <code>X-Sales-Channel</code>). <code>gender</code>는 <code>MALE</code>·<code>FEMALE</code>, 그 성별 상품만 — 공용(<code>UNISEX</code>, 액세서리 전부)은 빠짐 (IM-355 A, IM-363 B). 서버에서 <code>'use cache'</code> + <code>cacheLife('seconds')</code> (<code>lib/catalog.ts</code> <code>getProducts</code>), 빈 줄은 숨김</td></tr>
+<tr><td>카드</td><td><code>ProductCard</code>: <code>styleNo</code>, <code>styleNm</code>, <code>thumbnailUrl</code>(상품 부분을 자른 정사각형, IM-364 A), <code>hoverImageUrl</code>(제품 컷 = 앞 컬러의 <code>MAIN</code>, IM-365 A), <code>soldOut</code>, <code>colors[]</code> (<code>colorDisplayNm</code>, <code>swatchImageUrl</code>·<code>swatchHexVal</code>, <code>salePriceAmt</code>, <code>compareBasePriceAmt</code>, <code>discountRt</code>, <code>sizes[]</code>). <code>sizes[]</code> = <code>skuId</code>, <code>sizeCd</code>, <code>salePriceAmt</code>(컬러 판매가 + 추가 금액), <code>soldOut</code>, <code>purchasable</code> — 판정은 상세 API와 같은 함수 (IM-356 B)</td></tr>
+<tr><td>글꼴</td><td>시안과 같은 Google Fonts <code>@import</code> (<code>globals.css</code>): Roboto(본문·버튼), Old Standard TT(섹션·배너 제목, 로고)</td></tr>
 <tr><td>가격 표기</td><td><code>lib/format.ts</code> <code>formatPrice</code> → <code>₩199,000</code> (IM-358 A). 줄 그은 가격은 비교 기준가 (PC-320 A)</td></tr>
 <tr><td>담기</td><td><code>components/layout/bag.ts</code> <code>addToBag</code>: <code>localStorage</code> <code>monowave.bag</code>에 <code>{skuId, qty}</code>, 같은 SKU는 수량 더함 (IM-339 A). 한도·재고는 체크아웃 때 서버가 다시 확인</td></tr>
 <tr><td>히어로·배너</td><td><code>config/home.ts</code> (IM-354 A, 2차 전시 편성 API로 바꿀 자리). 이미지는 데모 시드가 <code>local-media/editorial/</code>에 복사 (<code>demo_sql.py</code> <code>HOME_EDITORIAL</code>)</td></tr>
-<tr><td>카테고리 타일</td><td><code>GET /api/categories</code>와 <code>config/site.ts</code> <code>navTiles</code> (공통 레이아웃과 같음)</td></tr>
+<tr><td>카테고리 타일</td><td><code>GET /api/categories</code>, 이미지·보일 위치는 <code>config/home.ts</code> <code>categoryTiles</code>, 없으면 <code>config/site.ts</code> <code>navTiles</code> 첫 장</td></tr>
 </table>
 
 <h2>정한 것</h2>
 <table>
 <colgroup><col style="width:12%"><col style="width:88%"></colgroup>
 <tr><th>결정</th><th>내용</th></tr>
-<tr><td>IM-353 B</td><td>시안 흐름: 히어로 → Women's New In → 배너 → Men's New In → 배너 → Shop by Category</td></tr>
+<tr><td>IM-353 B</td><td>시안 흐름: 히어로 → Men’s New In → 배너 → Women’s New In → 배너 → Shop by Category (순서는 IM-360 반영 때 시안대로 남성 먼저)</td></tr>
 <tr><td>IM-354 A</td><td>정적 콘텐츠는 고객 앱 <code>config/home.ts</code></td></tr>
-<tr><td>IM-355 A</td><td>목록 API <code>gender</code> 조건, 공용은 양쪽</td></tr>
+<tr><td>IM-355 A</td><td>목록 API <code>gender</code> 조건</td></tr>
+<tr><td>IM-363 B</td><td>성별 조건은 그 성별 상품만, 공용은 조건이 없을 때만 (IM-355 A의 "공용은 양쪽"을 바꿈)</td></tr>
 <tr><td>IM-356 B</td><td>카드에서 컬러·사이즈를 골라 바로 담기 (추천은 A였음), 목록 API에 사이즈 목록</td></tr>
 <tr><td>IM-357 A</td><td>가로 스크롤 줄, 라이브러리 없음</td></tr>
 <tr><td>IM-358 A</td><td><code>₩199,000</code></td></tr>
-<tr><td>IM-359 A</td><td>데모 상품마다 출시 시각을 다르게 (6시간 간격, 성별을 번갈아) — 두 줄에 함께 나오는 것은 공용 2개</td></tr>
+<tr><td>IM-360 B</td><td>PC 한 화면 4개 유지, 카드·슬라이더·배너·섹션 크기와 배치는 시안 계산값 (북마크는 2차라 뺌)</td></tr>
+<tr><td>IM-361 A</td><td>메인에서만 헤더를 히어로 위에 투명·흰 글자로 겹침, 스크롤·메뉴 열림·마우스 올림이면 보통 헤더</td></tr>
+<tr><td>IM-362 B</td><td>히어로·배너 문구는 시안과 같은 구성·길이로 우리 몰 문구 (히어로 "The Mono Bag"). [보완] 버튼 호버·글꼴(Google Fonts @import)은 시안 값</td></tr>
+<tr><td>IM-364 A</td><td>데모 생성기가 대분류별 영역으로 정사각형 썸네일을 잘라 <code>THUMBNAIL</code>로</td></tr>
+<tr><td>IM-365 A</td><td>제품 컷을 <code>MAIN</code>으로, 카드 응답 <code>hoverImageUrl</code>, 호버 때 보임</td></tr>
+<tr><td>IM-359 A</td><td>데모 상품마다 출시 시각을 다르게 (6시간 간격, 성별을 번갈아)</td></tr>
 </table>
 
-<h2>반응형 (IM-352 A 구간)</h2>
+<h2>반응형 (IM-352 A 구간, 값은 시안 계산값, 카테고리 타일 2·4·7열)</h2>
 <table>
 <colgroup><col style="width:22%"><col style="width:26%"><col style="width:26%"><col style="width:26%"></colgroup>
 <tr><th>항목</th><th>모바일 ~767</th><th>태블릿 768~1023</th><th>PC 1024~</th></tr>
-<tr><td>New In 줄 한 화면</td><td>2.5개</td><td>3개</td><td>4개 + 좌우 버튼</td></tr>
-<tr><td>카드 사이즈·담기</td><td colspan="2">위아래로 쌓음</td><td>한 줄</td></tr>
-<tr><td>배너</td><td colspan="2">이미지 → 글</td><td>좌우 (이미지 3 : 글 2)</td></tr>
-<tr><td>카테고리 타일</td><td>2열</td><td>4열</td><td>7열</td></tr>
-<tr><td>블록 사이</td><td>60px</td><td colspan="2">90px</td></tr>
+<tr><td>히어로 높이·글 위치</td><td>680px, 제목 49.5%</td><td>864px, 제목 69.5%</td><td>1080px, 제목 73.5%</td></tr>
+<tr><td>New In 한 화면</td><td>2.5개</td><td>3개</td><td>4개 + 양옆 화살표</td></tr>
+<tr><td>섹션 위아래 · 제목</td><td>60px · 28px</td><td colspan="2">110px · 31px</td></tr>
+<tr><td>배너</td><td colspan="2">글 → 폭 전체 버튼 → 이미지</td><td>글 26% + 이미지 65% 화면 끝까지</td></tr>
 </table>
 </div>
 </div>
@@ -123,8 +132,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="shot"><img src="img/customer_02_mobile.png" style="height:155mm">모바일 390px · 위쪽</div>
 </div>
 <ul class="note">
-<li>시안과 다른 점: 시안 카드는 사이즈 드롭다운 아래 가격이고 담기 버튼이 없지만, 여기서는 Add to Bag 버튼을 두고 품절·판매 전 사이즈는 고를 수 없게 했습니다. 시안의 Collaborations·Men's/Women's Collection 블록은 설계에 없어 두지 않았습니다.</li>
-<li>View all·배너·타일 링크가 가리키는 <code>/category…</code>, 카드의 <code>/products/{styleNo}</code>는 다음 쪽(상품 목록·상세) 차례에 만듭니다.</li>
+<li>시안과 다른 점: PC 카드 4개(시안 3개, IM-360 B), 북마크 없음(위시리스트 2차), 버튼 글자 "Add to Bag"(헤더 Bag과 맞춤), 컬러 글자를 누르면 그 컬러 사이즈로 바뀜, 시안의 Accessories·Collection 블록 대신 Shop by Category(IM-353 B), 헤더 글자 모양은 공통 레이아웃 그대로.</li>
+<li>배너·타일 링크가 가리키는 <code>/category…</code>, 카드의 <code>/products/{styleNo}</code>는 다음 쪽(상품 목록·상세) 차례에 만듭니다.</li>
 </ul>
 </div>
 </body></html>

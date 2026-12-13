@@ -25,7 +25,7 @@ import java.util.Map;
  * <ol>
  *   <li>빈 DB(bootRun으로 Flyway V1~V16만 적용, 테스트 데이터를 넣지 않은 상태)인지 확인한다.</li>
  *   <li>db/demo/demo.sql(생성기 tools/pdfgen/ddl/demo_sql.py)을 넣는다.</li>
- *   <li>db/demo/demo_images.tsv의 시안 이미지를 SHOP_DEMO_IMAGE_SOURCE에서 SHOP_MEDIA_ROOT/demo/로 복사한다 (이미지는 저장소에 올리지 않음, IM-338 A).</li>
+ *   <li>db/demo/demo_images.tsv의 시안 이미지를 SHOP_DEMO_IMAGE_SOURCE에서, 카드 썸네일(thumbs/…)은 db/demo/thumbs에서 SHOP_MEDIA_ROOT/demo/로 복사한다 (이미지는 저장소에 올리지 않음, IM-338 A, IM-364 A). 썸네일은 데모 생성기를 먼저 돌려 만든다.</li>
  *   <li>데모 회원·관리자의 이메일·휴대폰 암호문과 해시, 비밀번호 해시를 .env 키로 다시 쓴다 (테스트 데이터 값은 테스트 키 기준이라 로그인이 안 됨).</li>
  * </ol>
  * 실행: backend 폴더에서 set -a; . ../.env; set +a; ./gradlew -q demoSeed
@@ -51,7 +51,7 @@ public final class DemoSeed {
         try (Connection c = DriverManager.getConnection(url, env("MYSQL_USER"), env("MYSQL_PASSWORD"))) {
             checkEmpty(c);
             int n = runSql(c, Files.readString(sqlFile, StandardCharsets.UTF_8));
-            int images = copyImages(imageList, imageSource, mediaRoot);
+            int images = copyImages(imageList, imageSource, repo.resolve("db/demo"), mediaRoot);
             secrets(c, p);
             System.out.printf("데모 데이터: SQL %d문, 이미지 %d개 → %s%n", n, images, mediaRoot);
             System.out.printf("회원 로그인: %s / %s%n", MEMBER_EMAIL, MEMBER_PASSWORD);
@@ -82,7 +82,7 @@ public final class DemoSeed {
         return n;
     }
 
-    private static int copyImages(Path list, Path source, Path mediaRoot) throws IOException {
+    private static int copyImages(Path list, Path source, Path demoDir, Path mediaRoot) throws IOException {
         int n = 0;
         for (String line : Files.readAllLines(list, StandardCharsets.UTF_8)) {
             if (line.isBlank()) continue;
@@ -90,7 +90,9 @@ public final class DemoSeed {
             Path target = mediaRoot.resolve(f[1]).normalize();
             if (!target.startsWith(mediaRoot)) throw new IllegalArgumentException("미디어 경로가 저장소 밖입니다: " + f[1]);
             Files.createDirectories(target.getParent());
-            Files.copy(source.resolve(f[0]), target, StandardCopyOption.REPLACE_EXISTING);
+            // thumbs/…는 데모 생성기가 잘라 만든 카드 썸네일 (db/demo/thumbs, IM-364 A), 나머지는 시안 images 폴더
+            Path from = f[0].startsWith("thumbs/") ? demoDir.resolve(f[0]) : source.resolve(f[0]);
+            Files.copy(from, target, StandardCopyOption.REPLACE_EXISTING);
             n++;
         }
         return n;

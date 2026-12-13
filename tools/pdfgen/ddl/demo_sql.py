@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seed as SEED
 import testdata_sql as TSQL
+import demo_crop as DC  # 카드 썸네일 자르기·제품 컷 고르기 (IM-364 A, IM-365 A)
 
 # ---------------------------------------------------------------- 고른 스타일
 # (시안 이름 접두어, 시안 스타일 이름, 영문 상품명, 관리 분류 경로, 성별, 판매가, 컬러 최대 수)
@@ -89,13 +90,16 @@ EDITORIAL = {'OUTER': ['index_category_mens_01.webp', 'index_category_womens_01.
              'TOP': ['listPage_mens_knitwear.webp', 'index_category_womens_02.webp'],
              'BOTTOM': ['listPage_mens_trousers.webp', 'listPage_womens_trousers.webp'],
              'DRESS': ['listPage_womens_dresses.webp', 'listPage_womens_bg_01.webp'],
+             'SHOES': ['listCardSlotPage_mens_jackets_a03.webp', 'listCardSlotPage_mens_shoes_a02.webp'],
              'BAG': ['index_category_bags_01.webp', 'listPage_bags_loafer.webp'],
              'ACC': ['index_category_acc_01.webp', 'index_category_acc_02.webp']}
 # 메인 히어로·배너 이미지 (고객 02 메인, 구현 IM-354 A). 고객 앱 config/home.ts가 같은 이름을 쓴다
-HOME_EDITORIAL = ['index_bg_main.webp', 'index_collaboration_japanese.webp', 'index_bag_loafer.webp']
+HOME_EDITORIAL = ['index_bg_main.webp', 'index_collaboration_japanese.webp', 'index_bag_loafer.webp', 'listCardSlotPage_womens_shoes_a01.webp']  # 끝은 Shop by Category 아우터 타일
 MATERIAL = {'Leather': 'Leather', 'Suede': 'Suede', 'Denim': 'Denim', 'Canvas': 'Canvas'}
 
 NOW = '2026-11-01 10:00:00'
+# 잘라 만든 카드 썸네일을 두는 곳 (저장소에 올리지 않음, .gitignore). demo_images.tsv에서 'thumbs/…'는 이 폴더, 나머지는 시안 images 폴더 (DemoSeed)
+THUMB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'db', 'demo', 'thumbs')
 CREATED = dict(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-20 11:00:00')
 # 데모 행 번호는 테스트 데이터와 겹치지 않게 큰 번호에서 시작한다 (나중에 테스트 데이터를 함께 넣어도 부딪히지 않음)
 ID0 = {'STYLE': 1001, 'COLOR': 101, 'STYLE_COLOR': 2001, 'SKU': 5001, 'PRICE': 3001, 'MEDIA': 7001, 'DISPLAY': 4001, 'STOCK': 9001}
@@ -141,6 +145,7 @@ def launch_times():
 
 
 def build(src):
+    os.makedirs(THUMB_DIR, exist_ok=True)
     launch = launch_times()
     data, warn = SEED.TD.build()
     if warn: sys.exit('테스트 데이터 경고: ' + '; '.join(warn[:5]))
@@ -257,18 +262,27 @@ def build(src):
             if md_pct: sc.update(COMPARE_BASE_PRICE_AMT=price, COMPARE_BASE_FROM_AT='2026-12-01 00:00:00')
             rows['PRD_STYLE_COLOR'].append(sc)
             files = imgs[(dept, key, cname)]
-            photos = [f for k, i, f in files if k == 'a'][:4]
+            all_a = [f for k, i, f in files if k == 'a']
             swatch = [f for k, i, f in files if k == 'c'][:1]
-            plan = [(f, 'THUMBNAIL' if j == 0 else ('MAIN' if j == 1 else 'DETAIL')) for j, f in enumerate(photos)] + [(f, 'SWATCH') for f in swatch]
+            # 카드 썸네일 (IM-364 A): 스타일마다 첫 컬러의 첫 사진을 상품 부분으로 자른 정사각형 파일 (THUMB_DIR, 저장소 밖)
+            # 제품 컷 (IM-365 A): 컬러마다 MAIN, 카드에 마우스를 올리면 보임. 나머지 사진은 착용·상세 3장까지
+            plan = []
+            cut = os.path.basename(DC.product_cut([os.path.join(src, f) for f in all_a], path.split('/')[0])) if all_a else None
+            if ci == 0 and all_a:
+                tf = f'{style_no}_{cm["COLOR_CD"]}_thumb.webp'
+                DC.make_thumb(os.path.join(src, all_a[0]), os.path.join(THUMB_DIR, tf), path.split('/')[0])
+                plan.append(('thumbs/' + tf, 'THUMBNAIL'))
+            if cut: plan.append((cut, 'MAIN'))
+            rest = [f for f in all_a if f != cut][:3]
+            plan += [(f, 'WEARING' if j == 0 else 'DETAIL') for j, f in enumerate(rest)] + [(f, 'SWATCH') for f in swatch]
             for j, (f, typ) in enumerate(plan):
                 mid_ = nxt('MEDIA')
-                if typ == 'THUMBNAIL' and ci > 0: typ = 'WEARING'  # 카드 썸네일은 스타일마다 첫 컬러의 첫 사진 하나
-                rel = f'demo/{style_no}/{f}'
+                rel = f'demo/{style_no}/{os.path.basename(f)}'
                 image_list.append((f, rel))
                 m = copy.deepcopy(tmpl['MEDIA'])
                 m.update(STYLE_MEDIA_ID=mid_, STYLE_ID=sid, STYLE_COLOR_ID=scid, MEDIA_TYPE_CD=typ, MEDIA_TITLE_NM=f'{name} {disp} {j + 1}',
-                         ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=f, MIME_TYPE_VAL='image/webp',
-                         FILE_BYTE_SIZE_VAL=os.path.getsize(os.path.join(src, f)), FILE_SHA256_HASH=f'SHA256({f})', PIXEL_WIDTH_VAL=None, PIXEL_HEIGHT_VAL=None,
+                         ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=os.path.basename(f), MIME_TYPE_VAL='image/webp',
+                         FILE_BYTE_SIZE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else os.path.join(src, f)), FILE_SHA256_HASH=f'SHA256({os.path.basename(f)})', PIXEL_WIDTH_VAL=None, PIXEL_HEIGHT_VAL=None,
                          FILE_RETAIN_UNTIL_AT=None, DELETED_BY_TYPE_CD=None, DELETED_BY=None, DELETED_AT=None, CAPTURED_AT=None,
                          FOCAL_X_RT=None, FOCAL_Y_RT=None, CREATED_AT='2026-10-20 11:00:00', FILE_REVIEWED_AT='2026-10-20 11:00:00')
                 rows['PRD_STYLE_MEDIA'].append(m)

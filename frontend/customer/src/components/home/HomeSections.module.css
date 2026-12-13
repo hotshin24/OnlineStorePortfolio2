@@ -1,87 +1,96 @@
-/* 메인 블록 (시안 .indexContainer). 모바일 우선, 768px·1024px 구간 (IM-352 A) */
+/* 메인 블록 (시안 .indexContainer). 값은 시안 1440·820·390px 계산값. 모바일 우선, 768px·1024px 구간 (IM-352 A) */
 .section {
-  margin-top: var(--sp60);
+  padding-block: 60px;
 }
 
 .title {
-  margin: 0;
+  margin: 0 0 25px;
   font-family: var(--font-serif);
-  font-size: var(--fs-l);
+  font-size: 28px;
   font-weight: 400;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.text {
-  margin: var(--sp10) 0 0;
-  max-width: 560px;
-  color: var(--c-text-sub);
-  font-size: var(--fs-s);
-  line-height: 1.6;
-}
-
-.center {
+  line-height: 34px;
   text-align: center;
-}
-
-.railHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--sp20);
-  margin-bottom: var(--sp25);
-}
-
-.more,
-.btn {
-  flex: none;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border-bottom: 1px solid currentColor;
-  padding-bottom: 2px;
+  color: var(--c-text);
+}
+
+.lead {
+  margin: 0 auto 30px;
+  max-width: 720px;
+  font-size: 13px;
+  line-height: 19px;
+  text-align: center;
+  color: var(--c-text);
 }
 
 .skeleton {
-  height: 420px;
-  background: var(--c-surface);
-  opacity: 0.5;
+  height: 760px;
 }
 
-/* 에디토리얼 배너: 모바일은 이미지 → 글, PC는 좌우 (시안 floatingBox lCapRimg / lImgRcap) */
+/* 에디토리얼 배너 (시안 .floatingBox): 화면 폭 전체 베이지 띠, 모바일·태블릿은 글 → 버튼 → 이미지 */
 .banner {
   display: flex;
   flex-direction: column;
-  gap: var(--sp25);
-}
-
-.bannerImage {
-  position: relative;
-  aspect-ratio: 16 / 9;
+  margin: 0;
+  padding-block: 60px;
   background: var(--c-surface);
-  overflow: hidden;
-}
-
-.bannerImage img {
-  object-fit: cover;
 }
 
 .bannerText {
+  padding-inline: var(--container-pad);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp15);
 }
 
-.bannerText .text {
-  margin: 0;
+.bannerTitle {
+  margin: 0 0 20px;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 34px;
+  text-transform: uppercase;
+  color: var(--c-text);
 }
 
+.bannerBody {
+  margin: 0 0 45px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+
+.btn {
+  height: 50px;
+  margin-bottom: 45px;
+  padding-right: 35px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 48px;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--c-text);
+  border: 1px solid var(--c-text);
+  background: url("/icons/arrow_right_alt_2D2D2D.svg") no-repeat right 25px center / 30px;
+}
+
+/* 시안 floatingBox .btnShop:hover: 배경 #333, 글자 #ECE3D5, 밝은 화살표(F6F5E8) */
+.btn:hover {
+  color: var(--c-surface);
+  background-color: var(--c-text);
+  background-image: url("/icons/arrow_right_alt_F6F5E8.svg");
+}
+
+.bannerImage img {
+  width: 100%;
+  height: auto;
+}
+
+/* 카테고리 타일 (시안 Accessories: 가로 사진 + 굵은 대문자 이름) */
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--sp15);
-  margin: var(--sp25) 0 0;
+  gap: 15px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -89,13 +98,13 @@
 .tile {
   display: flex;
   flex-direction: column;
-  gap: var(--sp10);
+  gap: 15px;
 }
 
 .tileImage {
   position: relative;
   display: block;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 220 / 175;
   background: var(--c-surface);
   overflow: hidden;
 }
@@ -105,43 +114,97 @@
 }
 
 .tileName {
-  font-size: var(--fs-xs);
-  letter-spacing: 0.08em;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
   text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.tile:hover .tileName {
+  text-decoration: underline;
 }
 
 @media (min-width: 768px) {
   .section {
-    margin-top: var(--sp90);
+    padding-block: 110px;
   }
 
   .title {
-    font-size: var(--fs-xl);
+    margin-bottom: 50px;
+    font-size: 31px;
+    line-height: 37px;
+  }
+
+  .lead {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .banner {
+    padding-block: 110px;
+  }
+
+  .bannerTitle {
+    font-size: 31px;
+    line-height: 37px;
+  }
+
+  .bannerBody {
+    font-size: 17px;
+    line-height: 23px;
+  }
+
+  .btn {
+    background-position: right 45px center;
   }
 
   .tiles {
     grid-template-columns: repeat(4, 1fr);
-    gap: var(--sp20);
+  }
+
+  .tileName {
+    font-size: 17px;
   }
 }
 
+/* PC: 글 칸 26% + 이미지 65%(화면 끝까지), 둘째 배너는 좌우 반대 (시안 lCapRimg / lImgRcap) */
 @media (min-width: 1024px) {
   .banner {
     flex-direction: row;
-    align-items: center;
-    gap: var(--sp60);
+    align-items: flex-start;
+    gap: 3.3%;
   }
 
-  .imageRight {
+  .imageLeft {
     flex-direction: row-reverse;
   }
 
-  .bannerImage {
-    flex: 3;
+  .bannerText {
+    flex: 0 0 26%;
+    padding: 0;
+    margin-left: 5.7%;
   }
 
-  .bannerText {
-    flex: 2;
+  .imageLeft .bannerText {
+    margin-left: 0;
+    margin-right: 5.7%;
+  }
+
+  .btn {
+    align-self: flex-end;
+    width: 300px;
+    margin-bottom: 0;
+  }
+
+  .bannerImage {
+    flex: 0 0 65%;
+    margin-left: auto;
+  }
+
+  .imageLeft .bannerImage {
+    margin-left: 0;
+    margin-right: auto;
   }
 
   .tiles {

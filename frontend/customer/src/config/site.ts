@@ -29,6 +29,7 @@ export const navTiles: Record<string, [string, string] | undefined> = {
   TOP: ["editorial/listPage_mens_knitwear.webp", "editorial/index_category_womens_02.webp"],
   BOTTOM: ["editorial/listPage_mens_trousers.webp", "editorial/listPage_womens_trousers.webp"],
   DRESS: ["editorial/listPage_womens_dresses.webp", "editorial/listPage_womens_bg_01.webp"],
+  SHOES: ["editorial/listCardSlotPage_mens_jackets_a03.webp", "editorial/listCardSlotPage_mens_shoes_a02.webp"],
   BAG: ["editorial/index_category_bags_01.webp", "editorial/listPage_bags_loafer.webp"],
   ACC: ["editorial/index_category_acc_01.webp", "editorial/index_category_acc_02.webp"],
 };
