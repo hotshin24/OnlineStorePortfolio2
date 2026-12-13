@@ -1,0 +1,397 @@
+/* 고객 05 장바구니 (시안 .cartContainer.cartFull, 값은 시안 계산 값) */
+.bag {
+  padding-bottom: 110px;
+  color: var(--c-text);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp15);
+  padding: var(--sp60) 0 35px;
+}
+
+.head h1 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 29px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.count {
+  font-size: var(--fs-m);
+  color: var(--c-text-muted);
+}
+
+.empty {
+  padding: var(--sp30) 0 var(--sp60);
+}
+
+.empty p {
+  margin: 0 0 var(--sp30);
+  color: var(--c-text-sub);
+}
+
+.btnLine {
+  display: inline-block;
+  padding: 0 var(--sp30);
+  line-height: 48px;
+  border: 1px solid var(--c-text);
+  color: var(--c-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+/* 모바일은 위아래, 1024px부터 왼쪽 줄 + 오른쪽 요약 (시안 766 : 371) */
+.body {
+  display: grid;
+  gap: var(--sp30);
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 줄: 테두리 상자 안에 사진 + 정보 (시안 li 1px #666, 안쪽 10px, 줄 사이 15px) */
+.line {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: var(--sp15);
+  padding: var(--sp10);
+  margin-bottom: var(--sp15);
+  border: 1px solid var(--gs04);
+}
+
+.thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  background: var(--c-paper);
+  overflow: hidden;
+}
+
+.thumb img {
+  object-fit: cover;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp15);
+  min-width: 0;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp10);
+}
+
+.name {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.name:hover {
+  text-decoration: underline;
+}
+
+.option {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--c-text-sub);
+}
+
+.remove {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--c-text);
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp15) var(--sp20);
+}
+
+/* 사이즈: 글자만, 고른 것은 #333·나머지 #999 (시안 ul li 15px 500, 칸 높이 40px) */
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp15);
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sizes button {
+  min-width: 20px;
+  height: 40px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-m);
+  font-weight: 500;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.sizes button:hover:not(:disabled) {
+  color: var(--c-text);
+}
+
+.sizes button.sizeOn {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.sizes button.soldOut {
+  text-decoration: line-through;
+  cursor: default;
+}
+
+.sizes button:focus-visible,
+.qty button:focus-visible,
+.remove:focus-visible {
+  outline: 1px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+/* 수량: 테두리 상자 위에 "Quantity" 라벨 (시안 qtyComponent 90 × 39) */
+.qty {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 24px 1fr 24px;
+  align-items: center;
+  width: 90px;
+  height: 39px;
+  padding: 0 6px;
+  border: 1px solid var(--c-text);
+}
+
+.qty i {
+  position: absolute;
+  top: -8px;
+  left: 5px;
+  padding: 0 var(--sp05);
+  background: var(--c-bg);
+  font-style: normal;
+  font-size: 13px;
+  line-height: 14px;
+}
+
+.qty button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 17px;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.qty button:disabled {
+  color: var(--c-line);
+  cursor: default;
+}
+
+.qty output {
+  text-align: center;
+  font-size: var(--fs-m);
+  font-weight: 500;
+}
+
+.price {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.unavailable {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 14px;
+  color: var(--c-error);
+}
+
+.off .thumb,
+.off .name,
+.off .option {
+  opacity: 0.5;
+}
+
+/* 오른쪽 요약 (시안 aside > div 베이지 #ece3d5, 안쪽 20px, 칸 사이 10px) */
+.aside {
+  display: grid;
+  gap: var(--sp10);
+  align-content: start;
+}
+
+.summary,
+.info2 {
+  padding: var(--sp20);
+  background: var(--c-surface);
+}
+
+.summary h2 {
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp15) var(--sp10);
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text-sub);
+}
+
+.summary dd {
+  margin: 0;
+  text-align: right;
+}
+
+.summary hr {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.summary .total {
+  align-items: baseline;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.note {
+  margin: var(--sp10) 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.unavailableBox {
+  margin-top: var(--sp15);
+  font-size: 13px;
+}
+
+.unavailableBox p {
+  margin: 0 0 var(--sp05);
+  color: var(--c-error);
+}
+
+.unavailableBox button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+/* 버튼: 시안 btnConfirm #333 바탕, 베이지 글자 17px 500, 높이 50px */
+.btnConfirm {
+  display: block;
+  margin-top: var(--sp20);
+  background: var(--c-text);
+  color: var(--c-bg);
+  text-align: center;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 50px;
+  text-decoration: none;
+}
+
+.btnConfirm:hover {
+  background: var(--c-text-strong);
+}
+
+.btnConfirm.disabled {
+  background: var(--c-line);
+  color: var(--c-text-sub);
+  cursor: not-allowed;
+}
+
+/* 안내 2칸: 왼쪽 아이콘 + 제목·문구 (시안 안쪽 왼쪽 75px, 문구 12px #666) */
+.info2 {
+  display: flex;
+  gap: var(--sp20);
+  align-items: flex-start;
+}
+
+.icon {
+  flex: none;
+  color: var(--c-text);
+}
+
+.info2 h3 {
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.info2 p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.info2 a {
+  color: var(--c-text);
+}
+
+@media (min-width: 768px) {
+  .line {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 0 var(--sp40);
+  }
+
+  .sizes {
+    flex: 1 1 auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .head {
+    padding-top: 100px;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 766fr) minmax(320px, 371fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .aside {
+    position: sticky;
+    top: var(--sp20);
+  }
+}

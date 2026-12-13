@@ -38,4 +38,6 @@ public class BagSku {
     public boolean soldOut;
     public Integer remainingQty;
     public boolean purchasable;
+    /** 같은 컬러의 보이는 사이즈 (장바구니 쪽에서 사이즈 바꾸기, 구현 IM-450 A). 판정은 상세와 같다 */
+    public java.util.List<ProductCard.Size> sizes = new java.util.ArrayList<>();
 }

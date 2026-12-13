@@ -49,6 +49,21 @@ export function setBagQty(skuId: number, qty: number): void {
   writeBag(readBag().map((l) => (l.skuId === skuId ? { ...l, qty: clampQty(qty) } : l)));
 }
 
+/** 사이즈 바꾸기 (장바구니 쪽, 구현 IM-450 A): 줄의 SKU를 같은 컬러의 다른 SKU로. 그 SKU 줄이 이미 있으면 그 줄에 수량을 합친다(99까지) (주문 OC-48 A의 합침) */
+export function replaceBagSku(fromSkuId: number, toSkuId: number): void {
+  if (fromSkuId === toSkuId) return;
+  const lines = readBag();
+  const from = lines.find((l) => l.skuId === fromSkuId);
+  if (!from) return;
+  const to = lines.find((l) => l.skuId === toSkuId);
+  if (to) {
+    to.qty = clampQty(to.qty + from.qty);
+    writeBag(lines.filter((l) => l !== from));
+  } else {
+    writeBag(lines.map((l) => (l === from ? { ...l, skuId: toSkuId } : l)));
+  }
+}
+
 export function removeFromBag(skuId: number): void {
   writeBag(readBag().filter((l) => l.skuId !== skuId));
 }

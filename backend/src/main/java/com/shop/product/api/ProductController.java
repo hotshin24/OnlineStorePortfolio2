@@ -39,6 +39,12 @@ public class ProductController {
         return service.bagSkus(channel, ids);
     }
 
+    /** 장바구니 쪽 배송비·반품 안내 (구현 IM-451 A). 금액은 주문 생성과 같은 설정값이고 등급 무료배송·도서산간은 주문서에서 */
+    @GetMapping("/delivery-policy")
+    public ProductQueryService.DeliveryPolicy deliveryPolicy() {
+        return service.deliveryPolicy();
+    }
+
     @GetMapping("/{styleNo}")
     public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
         return service.detail(channel, styleNo);

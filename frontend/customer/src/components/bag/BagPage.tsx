@@ -1,0 +1,243 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { components } from "@/api/schema";
+import { channelFromUserAgent } from "@/lib/channel";
+import { formatPrice } from "@/lib/format";
+import { productHref } from "@/lib/product";
+import { mediaSrc } from "@/config/site";
+import { BAG_MAX_QTY, removeFromBag, replaceBagSku, setBagQty, useBagLines } from "@/components/layout/bag";
+import { useSession } from "@/components/layout/session";
+import styles from "./BagPage.module.css";
+
+type BagSku = components["schemas"]["BagSku"];
+type DeliveryPolicy = components["schemas"]["DeliveryPolicy"];
+
+// 고객 05 장바구니 쪽 (시안 cartContainer cartFull): 왼쪽 상품 줄, 오른쪽 주문 요약과 안내 2칸.
+// 2차 항목(위시리스트, 쿠폰, 담았을 때보다 할인, 셋업 할인, 발송 예정일 지연)은 뺐다.
+export function BagPage() {
+  const lines = useBagLines();
+  const session = useSession();
+  const [skus, setSkus] = useState<Record<number, BagSku>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [policy, setPolicy] = useState<DeliveryPolicy | null>(null);
+  const idKey = lines.map((l) => l.skuId).join(",");
+
+  // 담긴 SKU가 바뀔 때마다 지금 가격·품절·사이즈를 다시 읽는다 (OC-369 A, IM-450 A)
+  useEffect(() => {
+    if (!idKey) return;
+    let alive = true;
+    fetch(`/api/products/skus?ids=${idKey}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } })
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => [])
+      .then((rows: BagSku[]) => {
+        if (!alive) return;
+        setSkus(Object.fromEntries(rows.map((r) => [r.skuId!, r])));
+        setLoaded(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [idKey]);
+
+  // 배송비·반품 안내 값: 주문 생성과 같은 설정값 (IM-451 A, IM-453 A)
+  useEffect(() => {
+    fetch("/api/products/delivery-policy", { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then(setPolicy);
+  }, []);
+
+  const usable = (skuId: number) => {
+    const k = skus[skuId];
+    return !!k?.purchasable && k.salePriceAmt != null;
+  };
+  // 구매할 수 없는 줄(판매 종료·품절·안 보임)은 합계에서 뺀다 (OC-369 A)
+  const subtotal = lines.reduce((sum, l) => (usable(l.skuId) ? sum + skus[l.skuId].salePriceAmt! * l.qty : sum), 0);
+  const itemCount = lines.reduce((sum, l) => sum + l.qty, 0);
+  const unavailable = loaded ? lines.filter((l) => !usable(l.skuId)) : [];
+  const anyUsable = lines.some((l) => usable(l.skuId));
+  const threshold = policy?.freeShippingThresholdAmt ?? null;
+  // 예상 배송비: 기본 배송비, 무료 기준 이상이면 0 (IM-451 A). 등급 무료배송·도서산간은 주문서에서
+  const shipping = !policy || subtotal === 0 ? 0 : threshold != null && subtotal >= threshold ? 0 : policy.baseDeliveryFeeAmt!;
+  const checkoutHref = session.status === "signedIn" ? "/checkout" : "/login?next=%2Fcheckout";
+
+  return (
+    <main className={`container ${styles.bag}`}>
+      <div className={styles.head}>
+        <h1>Your bag</h1>
+        {lines.length > 0 && <span className={styles.count}>({itemCount} {itemCount === 1 ? "item" : "items"})</span>}
+      </div>
+
+      {lines.length === 0 ? (
+        <div className={styles.empty}>
+          <p>Your bag is empty.</p>
+          <Link href="/category" className={styles.btnLine}>
+            Continue shopping
+          </Link>
+        </div>
+      ) : (
+        <div className={styles.body}>
+          <ol className={styles.lines}>
+            {lines.map((l) => {
+              const k = skus[l.skuId];
+              const href = k ? productHref(k.styleNo!, k.colorCd) : null;
+              const off = loaded && !usable(l.skuId);
+              const max = Math.min(BAG_MAX_QTY, k?.perOrderLimitQty ?? BAG_MAX_QTY);
+              return (
+                <li key={l.skuId} className={`${styles.line} ${off ? styles.off : ""}`}>
+                  {href && k?.thumbnailUrl ? (
+                    <Link href={href} className={styles.thumb} tabIndex={-1} aria-hidden="true">
+                      <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="170px" unoptimized />
+                    </Link>
+                  ) : (
+                    <span className={styles.thumb} aria-hidden="true" />
+                  )}
+                  <div className={styles.info}>
+                    <div className={styles.top}>
+                      <div>
+                        {href ? (
+                          <Link href={href} className={styles.name}>
+                            {k!.styleNm}
+                          </Link>
+                        ) : (
+                          <span className={styles.name}>{loaded ? "This item is no longer available" : " "}</span>
+                        )}
+                        {k && <small className={styles.option}>{k.colorDisplayNm}</small>}
+                      </div>
+                      <button type="button" className={styles.remove} onClick={() => removeFromBag(l.skuId)} aria-label={`Remove ${k?.styleNm ?? "item"}`}>
+                        <TrashIcon />
+                      </button>
+                    </div>
+                    <div className={styles.bottom}>
+                      {k && (k.sizes?.length ?? 0) > 0 && (
+                        <ul className={styles.sizes} role="radiogroup" aria-label={`Size of ${k.styleNm}`}>
+                          {k.sizes!.map((z) => {
+                            const on = z.skuId === l.skuId;
+                            const can = on || z.purchasable;
+                            return (
+                              <li key={z.skuId}>
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={on}
+                                  disabled={!can}
+                                  className={`${on ? styles.sizeOn : ""} ${z.soldOut ? styles.soldOut : ""}`}
+                                  onClick={() => replaceBagSku(l.skuId, z.skuId!)}
+                                  title={z.soldOut ? `${z.sizeCd} — sold out` : undefined}
+                                >
+                                  {z.sizeCd}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      <span className={styles.qty} role="group" aria-label={`Quantity of ${k?.styleNm ?? "item"}`}>
+                        <i>Quantity</i>
+                        <button type="button" onClick={() => setBagQty(l.skuId, l.qty - 1)} disabled={l.qty <= 1} aria-label="Decrease quantity">
+                          −
+                        </button>
+                        <output aria-live="polite">{l.qty}</output>
+                        <button type="button" onClick={() => setBagQty(l.skuId, Math.min(l.qty + 1, max))} disabled={l.qty >= max || off} aria-label="Increase quantity">
+                          +
+                        </button>
+                      </span>
+                      {off ? (
+                        <em className={styles.unavailable}>Unavailable</em>
+                      ) : (
+                        <strong className={styles.price}>{k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</strong>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <aside className={styles.aside}>
+            <div className={styles.summary}>
+              <h2>Order summary</h2>
+              <dl>
+                <dt>Subtotal</dt>
+                <dd>{formatPrice(subtotal)}</dd>
+                <dt>Shipping</dt>
+                <dd>{shipping === 0 ? "Free" : formatPrice(shipping)}</dd>
+              </dl>
+              {threshold != null && subtotal > 0 && subtotal < threshold && (
+                <p className={styles.note}>Add {formatPrice(threshold - subtotal)} more for free delivery.</p>
+              )}
+              <hr />
+              <dl className={styles.total}>
+                <dt>Estimated total</dt>
+                <dd>
+                  <strong>{formatPrice(subtotal + shipping)}</strong>
+                </dd>
+              </dl>
+              <p className={styles.note}>VAT included. Member benefits and remote-area fees are applied at checkout.</p>
+              {unavailable.length > 0 && (
+                <div className={styles.unavailableBox}>
+                  <p>Unavailable items are not included.</p>
+                  <button type="button" onClick={() => unavailable.forEach((l) => removeFromBag(l.skuId))}>
+                    Remove unavailable items
+                  </button>
+                </div>
+              )}
+              {anyUsable ? (
+                <Link href={checkoutHref} className={styles.btnConfirm}>
+                  Proceed to secure checkout
+                </Link>
+              ) : (
+                <span className={`${styles.btnConfirm} ${styles.disabled}`} aria-disabled="true">
+                  Proceed to secure checkout
+                </span>
+              )}
+            </div>
+            <div className={styles.info2}>
+              <DeliveryIcon />
+              <div>
+                <h3>Free standard delivery</h3>
+                <p>{threshold != null ? `On orders over ${formatPrice(threshold)}.` : "On every order."}</p>
+              </div>
+            </div>
+            <div className={styles.info2}>
+              <ReturnIcon />
+              <div>
+                <h3>Easy returns</h3>
+                <p>
+                  Within {policy?.withdrawalDays ?? 7} days of delivery. <Link href="/shipping-returns">Shipping &amp; Returns</Link>
+                </p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function DeliveryIcon() {
+  return (
+    <svg className={styles.icon} width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2">
+      <path d="M2 6h12v10H2zM14 10h4l3 3v3h-7zM5.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+    </svg>
+  );
+}
+
+function ReturnIcon() {
+  return (
+    <svg className={styles.icon} width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2">
+      <path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    </svg>
+  );
+}

@@ -13897,3 +13897,97 @@ A에 관리자 앱 화면 연결까지
 #choice A
 #answer "a, a, a" (그룹 3)
 #apply 새 AdminRoleTest 6개(통합 3, 동시성 2, HTTP 1, 두 번 더 통과), 전체 테스트 3묶음 통과·verify.py 186/186(HEAD + 이 작업 파일의 작업 트리, 알림 템플릿 작업 계정의 커밋 전 테스트가 컴파일되지 않아). verify.py의 V9·V10·V12·V13 생성기 차이 경고는 다른 계정이 커밋한 설계(배치 BT-58~BT-65, 주문 OC-376~OC-378)의 구현 넘김이라 이 작업 몫이 아님.
+
+@@IM-450
+#title 장바구니 쪽 사이즈 바꾸기
+#target 고객 장바구니 쪽 `/bag` (`app/bag/page.tsx`, `components/bag/BagPage.tsx`), 장바구니 줄 API `GET /api/products/skus` (구현)
+#what
+**경위.** 2026-12-13 nif 계정, 사용자 "다른 계정 검토하고 프론트 구현 다음 작업 제안해" → 제안 A(장바구니 쪽 `/bag`, 시안 `cartFull.html`, 정해 둔 화면 순서 IM-346 A의 다음 쪽) "a" → 시안 `cartFull.html`, 설계 장바구니 화면(`장바구니_화면.pdf`, 저장 칸 `ORD_CART`는 2차), 지금 서랍(`BagDrawer.tsx`·`bag.ts`)을 대조한 태그 트리 초안(2차 항목 Wishlist·쿠폰·담았을 때보다 할인·셋업 할인·발송 예정일 지연은 뺌)과 질문 4개 그룹 1개. 답 "a, a, a, a".
+
+질문 목록(원문): 질문 1. 줄에서 사이즈를 바꿀 수 있게 할까요? / 질문 2. 배송비를 장바구니에서 미리 계산할까요? / 질문 3. Checkout 버튼은 지금 어디로 보낼까요? / 질문 4. 오른쪽 안내 2칸에 무엇을 쓸까요?
+
+무엇을 정하나: 시안은 줄마다 사이즈 칩을 보여 주고 고르면 바뀝니다. 1차 장바구니는 SKU ID만 저장하므로, 사이즈를 바꾸면 그 줄의 SKU를 같은 컬러의 다른 사이즈 SKU로 바꿉니다.
+#ex
+예시: 블레이저 Black M 1개 줄에서 L을 누르면 그 줄이 Black L 1개가 됩니다. 이미 Black L 2개 줄이 있으면 두 줄을 합쳐 3개가 됩니다(설계 OC-48 A의 합침 규칙).
+#opt A
+사이즈 칩으로 바꿈. `GET /api/products/skus` 응답에 같은 컬러의 사이즈 목록(`sizes[]`: SKU ID, 사이즈, 품절, 구매 가능)을 더함
+시안과 같고, 상세로 돌아가지 않고 바꿀 수 있음
+백엔드 응답에 칸이 늘어남 (서랍은 쓰지 않음)
+#opt B
+사이즈는 글자로만 보여 주고 바꾸려면 상세로 이동
+API를 고치지 않음
+시안의 칩이 빠지고, 고객이 지우고 다시 담아야 함
+#rec A
+#reason 시안을 따르면서, 설계에서 이미 정한 옵션 변경·합침 규칙(OC-48 A)을 그대로 옮깁니다.
+#choice A
+#answer "a, a, a, a" (IM-450~IM-453)
+#apply `BagSku.sizes`(상품 카드 `Size` 모양: SKU ID·사이즈·최종가·품절·구매 가능, 같은 컬러의 보이는 SKU, 판정은 상세와 같은 `judge`, 스타일·컬러 상태는 그 줄 값), `bag.ts` `replaceBagSku`(같은 SKU 줄이 있으면 그 줄에 수량을 합치고 99까지, 없으면 줄의 SKU만 바꿈, 담은 시각 그대로). 화면은 시안처럼 사이즈 글자만(고른 것 #333 밑줄, 나머지 #999), 품절 사이즈는 취소선·비활성(지금 고른 사이즈는 품절이어도 표시). 수량 + 는 99와 SKU 1회 한도 중 작은 값까지(반영 해석). `ProductQueryTest.bagSizesAndDeliveryPolicy`. 신발 사이즈는 코드 그대로(`S250`), 고객 표시 표기(회원 C-278 C 사이즈 그룹 ATTR)는 공통코드 시드 뒤.
+
+@@IM-451
+#title 장바구니 예상 배송비
+#target 장바구니 쪽 주문 요약, 새 API `GET /api/products/delivery-policy` (구현)
+#what
+경위·질문 목록은 IM-450.
+
+무엇을 정하나: 주문 생성은 기본 배송비 3,000원, 50,000원 이상이면 무료, 등급 무료배송을 서버에서 계산합니다(IM-48 A, 값은 설정값). 장바구니에도 같은 숫자를 보일지 정합니다.
+#ex
+예시: 니트 39,000원 1개를 담으면 Shipping ₩3,000, Estimated total ₩42,000입니다. 회원 등급이 무료배송이어도 장바구니에서는 ₩3,000으로 보이고, 주문서에서 0원이 됩니다.
+#opt A
+기본 배송비와 무료 기준으로 계산해 보여 줌. 값은 새 API `GET /api/shop/delivery-fee`가 주문 설정값(상품 상세 `deliveryFee`와 같은 출처, IM-167 A)에서 줌. "Estimated" 표시
+시안의 Shipping 줄이 실제 숫자로 나오고, 기준 금액을 한 곳에서 관리함
+새 API가 하나 생김. 등급·도서산간 배송비는 주문서에서야 반영됨
+#opt B
+배송비는 "Calculated at checkout"으로만 표시
+API가 필요 없음
+합계가 상품 금액뿐이라 고객이 총액을 알 수 없음
+#rec A
+#reason 무료 기준까지 얼마 남았는지가 장바구니에서 가장 쓸모 있는 정보이고, 숫자 출처는 서버 한 곳으로 둡니다.
+#choice A
+#answer "a, a, a, a" (IM-450~IM-453)
+#apply API 경로는 질문의 `/api/shop/delivery-fee` 대신 `GET /api/products/delivery-policy`(반영 해석: 고객 OpenAPI 그룹 `/api/products/**`와 보안 설정을 그대로 쓰려고), 응답 `baseDeliveryFeeAmt`·`freeShippingThresholdAmt`·`returnDeliveryFeeAmt`·`withdrawalDays`(주문 설정값 `OrderProperties`, 철회 기한 `WithdrawalReturnService.WITHDRAWAL_DAYS`). 요약: Subtotal(구매 가능한 줄만), Shipping(합계 0이면 0, 무료 기준 이상 "Free", 아니면 기본 배송비), 기준 미만이면 "Add ₩n more for free delivery.", Estimated total, "VAT included. Member benefits and remote-area fees are applied at checkout."(시안의 Estimated tax 줄은 뺌). 데모 상품은 모두 84,000원 이상이라 화면에서는 늘 Free.
+
+@@IM-452
+#title 장바구니 Checkout 버튼
+#target 장바구니 쪽 "Proceed to secure checkout" (구현)
+#what
+경위·질문 목록은 IM-450.
+
+무엇을 정하나: 로그인 쪽과 주문서 쪽은 다음 작업(B, C)입니다. 그 전까지 버튼 동작을 정합니다. 체크아웃은 로그인 회원만 할 수 있습니다(OC-368 A).
+#ex
+예시: 로그인하지 않은 고객이 누르면 `/login?next=/checkout`, 로그인한 고객은 `/checkout`으로 갑니다. 두 쪽이 생기기 전까지는 404입니다.
+#opt A
+위 예시대로 링크를 지금 걸어 둠. 구매 가능한 줄이 없으면 비활성
+다음 쪽을 만들면 바로 이어지고, 고칠 곳이 없음
+로그인·주문서 쪽을 만들기 전까지 누르면 404
+#opt B
+지금은 비활성으로 두고 "Checkout coming soon" 표시
+404가 나지 않음
+다음 작업 때 다시 고쳐야 함
+#rec A
+#reason 바로 다음 작업이 로그인과 주문서입니다.
+#choice A
+#answer "a, a, a, a" (IM-450~IM-453)
+#apply 로그인 상태는 헤더와 같은 `useSession()`(IM-382 A), 로그인 전·확인 중이면 `/login?next=%2Fcheckout`. 구매 불가 줄이 있으면 "Unavailable items are not included." + "Remove unavailable items" 버튼(반영 해석, 체크아웃에서 빼는 OC-369 A를 화면에 미리 알림).
+
+@@IM-453
+#title 장바구니 안내 2칸
+#target 장바구니 쪽 오른쪽 안내 (구현)
+#what
+경위·질문 목록은 IM-450.
+
+무엇을 정하나: 시안의 "Complimentary standard delivery"와 "Easy online returns(30일)" 자리에 이 몰 정책을 쓸지 정합니다. 청약철회 기한은 배송 완료 7일입니다(OC-371 A).
+#ex
+예시: "Free standard delivery — On orders over ₩50,000." / "Easy returns — Within 7 days of delivery." + Shipping & Returns 링크
+#opt A
+이 몰 정책 문구로 두 칸 모두 넣음. 무료 기준 금액은 질문 2의 API 값을 씀
+시안 구성을 유지하면서 문구가 실제 정책과 맞음
+`/shipping-returns` 쪽이 생기기 전까지 링크는 404
+#opt B
+안내 칸을 빼고 요약 상자만 둠
+작업이 적음
+시안 구성과 달라짐
+#rec A
+#reason 
+#choice A
+#answer "a, a, a, a" (IM-450~IM-453)
+#apply 시안 칸의 왼쪽 빈 자리(안쪽 75px, 시안은 배경 아이콘)에 선 아이콘(배송 트럭, 되돌림 화살표)을 그림. 기한 일수는 IM-451 API의 `withdrawalDays`. 시안 값: 칸 베이지 #ece3d5·안쪽 20px·칸 사이 10px, 줄 상자 1px #666·안쪽 10px, 사진 170px, 상품명 17px 700, 사이즈 15px 500, 수량 상자 90×39, 버튼 #333 높이 50px 17px 500. PC 왼쪽 줄 766 : 오른쪽 371, 1024px 미만은 위아래. 태그 트리 `docs/pdf/화면/프론트엔드/고객_05_장바구니_태그트리.pdf`.

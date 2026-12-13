@@ -106,6 +106,20 @@ public class ProductQueryService {
         return roots;
     }
 
+    /** 장바구니 쪽 배송비 안내 (구현 IM-451 A·IM-453 A): 주문 생성과 같은 설정값, 청약철회 기한 일수 */
+    public DeliveryPolicy deliveryPolicy() {
+        return new DeliveryPolicy(orderProps.baseDeliveryFee(), orderProps.freeShippingThreshold(), orderProps.returnDeliveryFee(),
+                com.shop.order.service.WithdrawalReturnService.WITHDRAWAL_DAYS);
+    }
+
+    /**
+     * @param baseDeliveryFeeAmt       기본 배송비 (IM-48 A)
+     * @param freeShippingThresholdAmt 무료배송 기준 금액. null이면 기준 없음
+     * @param returnDeliveryFeeAmt     단순 변심 반품 배송비 편도
+     * @param withdrawalDays           청약철회 기한 (배송 완료부터 일수, OC-371 A)
+     */
+    public record DeliveryPolicy(long baseDeliveryFeeAmt, Long freeShippingThresholdAmt, long returnDeliveryFeeAmt, int withdrawalDays) {}
+
     public ProductDetail detail(SalesChannel channel, String styleNo) {
         LocalDateTime now = LocalDateTime.now(clock);
         ProductDetail d = mapper.findDetail(now, channel.name(), styleNo);
@@ -182,6 +196,27 @@ public class ProductQueryService {
             r.soldOut = k.soldOut;
             r.remainingQty = k.remainingQty;
             r.purchasable = k.purchasable;
+        }
+        // 같은 컬러의 보이는 사이즈 (구현 IM-450 A): 스타일·컬러 상태는 그 줄 값을 쓴다
+        if (!rows.isEmpty()) {
+            Map<Long, com.shop.product.domain.BagSku> byColor = new java.util.HashMap<>();
+            rows.forEach(r -> byColor.putIfAbsent(r.styleColorId, r));
+            List<ProductDetail.Sku> skus = mapper.findSkus(List.copyOf(byColor.keySet()));
+            Map<Long, Availability> sav = stock.availability(skus.stream().map(k -> k.skuId).collect(Collectors.toSet()));
+            Map<Long, List<ProductCard.Size>> sizes = new java.util.HashMap<>();
+            for (ProductDetail.Sku k : skus) {
+                var r = byColor.get(k.styleColorId);
+                judge(now, k, r.colorSalePriceAmt, sav.get(k.skuId), worst(r.styleSaleStatusCd, r.colorSaleStatusCd, k.saleStatusCd),
+                        first(k.saleStartAt, r.colorSaleStartAt, r.styleSaleStartAt), first(k.saleEndAt, r.colorSaleEndAt, r.styleSaleEndAt));
+                ProductCard.Size z = new ProductCard.Size();
+                z.skuId = k.skuId;
+                z.sizeCd = k.sizeCd;
+                z.salePriceAmt = k.salePriceAmt;
+                z.soldOut = k.soldOut;
+                z.purchasable = k.purchasable;
+                sizes.computeIfAbsent(k.styleColorId, x -> new java.util.ArrayList<>()).add(z);
+            }
+            rows.forEach(r -> r.sizes = sizes.getOrDefault(r.styleColorId, new java.util.ArrayList<>()));
         }
         return rows;
     }

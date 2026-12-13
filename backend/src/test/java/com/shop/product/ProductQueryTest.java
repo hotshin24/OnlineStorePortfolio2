@@ -346,6 +346,24 @@ class ProductQueryTest {
     }
 
     @Test
+    @DisplayName("장바구니 쪽: 줄마다 같은 컬러 사이즈 목록(품절 표시)과 배송비·반품 안내 값 (IM-450 A, IM-451 A)")
+    void bagSizesAndDeliveryPolicy() throws Exception {
+        MvcResult r = mvc.perform(get("/api/products/skus?ids=1").header(CH, "PC")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        java.util.List<String> sizes = read(r, "$[0].sizes[*].sizeCd");
+        assertThat(sizes).contains("M", "L", "XXL");                     // 코트 블랙의 보이는 사이즈
+        java.util.List<Boolean> xxl = read(r, "$[0].sizes[?(@.sizeCd == 'XXL')].soldOut");
+        assertThat(xxl).containsExactly(true);                            // 현재고 행 없음 → 품절
+        java.util.List<Boolean> m = read(r, "$[0].sizes[?(@.sizeCd == 'M')].purchasable");
+        assertThat(m).containsExactly(true);
+        r = mvc.perform(get("/api/products/delivery-policy").header(CH, "PC")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat(((Number) read(r, "$.baseDeliveryFeeAmt")).longValue()).isEqualTo(3000L);
+        assertThat(((Number) read(r, "$.freeShippingThresholdAmt")).longValue()).isEqualTo(50000L);
+        assertThat((Integer) read(r, "$.withdrawalDays")).isEqualTo(7);
+    }
+
+    @Test
     @Transactional
     @DisplayName("목록 카드 제품 컷: 보이는 컬러의 메인 이미지, 없으면 null (IM-365 A)")
     void cardHoverImage() throws Exception {

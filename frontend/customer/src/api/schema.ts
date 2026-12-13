@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/delivery-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deliveryPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/payments/{paymentNo}": {
         parameters: {
             query?: never;
@@ -922,6 +938,17 @@ export interface components {
             /** Format: int32 */
             remainingQty?: number;
             purchasable?: boolean;
+            sizes?: components["schemas"]["Size"][];
+        };
+        DeliveryPolicy: {
+            /** Format: int64 */
+            baseDeliveryFeeAmt?: number;
+            /** Format: int64 */
+            freeShippingThresholdAmt?: number;
+            /** Format: int64 */
+            returnDeliveryFeeAmt?: number;
+            /** Format: int32 */
+            withdrawalDays?: number;
         };
         OrderSummary: {
             orderNo?: string;
@@ -1692,6 +1719,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BagSku"][];
+                };
+            };
+        };
+    };
+    deliveryPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeliveryPolicy"];
                 };
             };
         };
