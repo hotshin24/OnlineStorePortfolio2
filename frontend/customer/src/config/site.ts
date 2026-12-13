@@ -11,10 +11,21 @@ export const site = {
     { label: "Mail-order Reg. No.", value: "2026-Seoul Gangnam-0000" },
     { label: "Customer Service", value: "1588-0000 (Weekdays 10:00–17:00)" },
   ],
+  // 포트폴리오 안내문 (시안 푸터 맨 아래 두 줄, 사용자 지시 2026-12-13)
+  notice: [
+    "This is a non-commercial web publishing portfolio for educational purposes. Not affiliated with JW Anderson. No real payments or personal data are collected.",
+    "본 사이트는 학습용 포트폴리오이며 실제 결제·개인정보 수집이 이루어지지 않습니다.",
+  ],
   customerService: [
     { label: "Track Your Order", href: "/account/orders" },
     { label: "Shipping & Returns", href: "/shipping-returns" },
     { label: "Contact", href: "/customer-service" },
+  ],
+  // Follow us on (시안 푸터 넷째 열): 만든 사람 링크
+  follow: [
+    { label: "GitHub", href: "https://github.com/hotshin24" },
+    { label: "Project Repository", href: "https://github.com/hotshin24/OnlineStorePortfolio2" },
+    { label: "Publishing Portfolio", href: "https://hotshin24.github.io/jw-anderson/" },
   ],
   legal: [
     { label: "Terms & Conditions", href: "/terms" },

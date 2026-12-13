@@ -20,6 +20,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shots { display: flex; gap: 10px; align-items: flex-start; }
 .shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
 .shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 7.1pt; } .side h2 { margin: 5px 0 3px; } pre { font-size: 6.6pt; line-height: 1.32; }
 </style></head><body>
 
 <h1>고객 01. 공통 레이아웃 (헤더 · 메가 메뉴 · 장바구니 서랍 · 푸터) 태그 트리</h1>
@@ -72,10 +73,13 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │  ├─ section > h2 "Customer Service" + ul
       │  │     (Track Your Order → /account/orders,
       │  │      Shipping &amp; Returns → /shipping-returns, Contact)
-      │  └─ section > h2 "Legal" + ul (Terms &amp; Conditions, Privacy Policy)
-      └─ dl.business > div × 6 > dt + dd      ← config/site.ts (IM-349 A)
-         Company, CEO, Address, Business Reg. No.,
-         Mail-order Reg. No., Customer Service</pre>
+      │  ├─ section > h2 "Legal" + ul (Terms &amp; Conditions, Privacy Policy)
+      │  └─ section > h2 "Follow us on" + ul > li > a [target=_blank] × 3
+      │        (GitHub, Project Repository, Publishing Portfolio) ← site.ts follow
+      ├─ dl.business > div × 6 > dt + dd      ← config/site.ts (IM-349 A)
+      │  Company, CEO, Address, Business Reg. No.,
+      │  Mail-order Reg. No., Customer Service
+      └─ div.notice (위 얇은 선) > p × 2       ← site.ts notice (포트폴리오 안내)</pre>
 </div>
 
 <div class="side">
@@ -87,6 +91,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>판매 채널</td><td>요청 User-Agent로 <code>PC</code>·<code>MOBILE_WEB</code> (<code>lib/channel.ts</code>). 푸터는 <code>PC</code> 트리</td></tr>
 <tr><td>Bag (n)</td><td><code>localStorage</code> 장바구니 줄 수량 합 (<code>components/layout/bag.ts</code>, IM-339 A, 서버 장바구니 2차 그대로)</td></tr>
 <tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지 2장). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 맞는 이미지가 없어 타일 없음</td></tr>
+<tr><td>푸터 링크·안내문</td><td><code>config/site.ts</code> <code>follow</code>(만든 사람 링크, 새 탭), <code>notice</code>(학습용 포트폴리오 안내 영문·한글)</td></tr>
 <tr><td>사업자 정보</td><td><code>config/site.ts</code> <code>business</code> (데모 값, 전자상거래법 10조 표시 항목)</td></tr>
 </table>
 
@@ -98,7 +103,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>IM-348 A</td><td>헤더에 검색 버튼 없음 (1차는 검색어 검색 없음, PC-351 A)</td></tr>
 <tr><td>IM-349 A</td><td>푸터: Shop · Customer Service · Legal 링크 + 사업자 정보, 뉴스레터 없음</td></tr>
 <tr><td>IM-350 A</td><td>백엔드 <code>GET /api/categories</code> (PC-352 A 구현 넘김)</td></tr>
-<tr><td>IM-351 A</td><td>공통 <code>.container</code> 최대 1280px 가운데, 헤더·메뉴 패널·본문·푸터가 같은 폭. 메가 메뉴 타일은 분류 바로 옆, 푸터는 4칸 격자, 본문과 푸터 사이 90px, 짧은 쪽에서도 푸터가 화면 아래</td></tr>
+<tr><td>IM-351 A</td><td>공통 <code>.container</code> 최대 1280px 가운데, 헤더·메뉴 패널·본문·푸터가 같은 폭. 메가 메뉴 타일은 분류 바로 옆, 짧은 쪽에서도 푸터가 화면 아래. [보완] 시안 값: 헤더 아래 선 2px #ECE3D5, 메가 메뉴는 그림자, 메뉴 밑줄 3px #333, 푸터 배경 #252525·글자 #F3EDE3·제목 19px·링크 14px·안내문 14px #999 가운데</td></tr>
 <tr><td>IM-352 A</td><td>모바일 우선, <code>min-width: 768px</code>·<code>1024px</code>에서 덧입힘 (아래 표, 값은 <code>frontend/tokens.css</code>)</td></tr>
 </table>
 
@@ -111,7 +116,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>유틸리티 줄</td><td>Account, Bag</td><td colspan="2">Customer Service, Account, Bag</td></tr>
 <tr><td>로고</td><td>20px</td><td>24px</td><td>28px</td></tr>
 <tr><td>상품 그리드 (<code>--grid-cols</code>)</td><td>2열</td><td>3열</td><td>4열</td></tr>
-<tr><td>푸터</td><td>로고 → 링크 2열 → 사업자 정보</td><td colspan="2">로고 + 링크 3묶음 같은 폭 4칸 격자</td></tr>
+<tr><td>푸터</td><td colspan="2">로고 → 링크 2칸 → 사업자 정보</td><td>로고 → 링크 4칸 → 사업자 정보</td></tr>
 </table>
 </div>
 </div>

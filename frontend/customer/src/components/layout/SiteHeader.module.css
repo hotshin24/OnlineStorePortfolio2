@@ -4,7 +4,7 @@
   top: 0;
   z-index: 50;
   background: var(--c-bg);
-  border-bottom: 1px solid var(--c-line);
+  border-bottom: 2px solid var(--c-surface); /* 시안 header>div: 2px solid var(--be02) */
 }
 
 /* 메인 헤더 겹침 (구현 IM-361 A): 히어로 위에 고정, 맨 위에서 메뉴가 닫혀 있으면 투명·흰 글자 */

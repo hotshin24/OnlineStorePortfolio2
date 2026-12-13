@@ -11192,7 +11192,7 @@ A + 뉴스레터 입력
 #reason 법정 문서 테이블(`CLM_POLICY_DOCUMENT`)은 2차라 1차는 정적 쪽으로 둡니다.
 #choice A
 #answer "a, a, a, a" (그룹 1, IM-347~IM-350)
-#apply 푸터: Shop(대분류, 같은 트리 API) · Customer Service(Track Your Order, Shipping & Returns, Contact) · Legal(Terms & Conditions, Privacy Policy) 링크와 사업자 정보 블록(상호·대표자·주소·사업자등록번호·통신판매업 신고번호·고객센터, 데모 값, `src/config/site.ts` 한 곳). 뉴스레터 없음. 링크가 가리키는 정적 쪽은 그 쪽 차례에 만듦.
+#apply 푸터: Shop(대분류, 같은 트리 API) · Customer Service(Track Your Order, Shipping & Returns, Contact) · Legal(Terms & Conditions, Privacy Policy) 링크와 사업자 정보 블록(상호·대표자·주소·사업자등록번호·통신판매업 신고번호·고객센터, 데모 값, `src/config/site.ts` 한 곳). 뉴스레터 없음. 링크가 가리키는 정적 쪽은 그 쪽 차례에 만듦. [보완] 같은 날 사용자 지시(nif 계정): 시안처럼 Legal 옆 "Follow us on" 열(GitHub, Project Repository, Publishing Portfolio, 새 탭, `site.ts` `follow`), 사업자 정보 아래 포트폴리오 안내문 두 줄(사용자가 준 영문·한글 그대로, `site.ts` `notice`, 시안 안내문 모양 14/20px #999 가운데, 위에 얇은 선 1px 글자색 15%와 위아래 30px).
 
 @@IM-350
 #title 카테고리 트리 API
@@ -11259,7 +11259,7 @@ API 없음
 답을 주시면 반영한 뒤, 데스크톱 스크린샷을 첨부해 드리겠습니다.
 #choice A
 #answer "a... 븐응형웹으로 계획해.. pc, 태블릿, 모바일 3단계 너비도 제안해.."
-#apply `frontend/tokens.css`에 `--container-max: 1280px`·`--container-pad`(모바일 20, 태블릿 32, PC 40), 전역 `.container`(최대 1280px + 좌우 여백, 가운데). 헤더 유틸리티 줄·로고 줄·메뉴 줄, 메가 메뉴 패널 안쪽, 본문, 푸터가 모두 이 폭. 메가 메뉴: See all을 묶음 위로 빼고 묶음 간격 50px, 타일은 분류 바로 옆(간격 60px). 푸터: 태블릿 이상 로고 + 링크 3묶음 같은 폭 4칸 격자, 본문과의 간격 90px(질문 때 80px로 알림, 기록 주), 짧은 쪽에서도 푸터가 화면 아래(본문 flex 1). 답의 "븐응형웹"은 반응형 웹 오타로 해석(IM-352로 물음).
+#apply `frontend/tokens.css`에 `--container-max: 1280px`·`--container-pad`(모바일 20, 태블릿 32, PC 40), 전역 `.container`(최대 1280px + 좌우 여백, 가운데). 헤더 유틸리티 줄·로고 줄·메뉴 줄, 메가 메뉴 패널 안쪽, 본문, 푸터가 모두 이 폭. 메가 메뉴: See all을 묶음 위로 빼고 묶음 간격 50px, 타일은 분류 바로 옆(간격 60px). 푸터: 태블릿 이상 로고 + 링크 3묶음 같은 폭 4칸 격자, 본문과의 간격 90px(질문 때 80px로 알림, 기록 주), 짧은 쪽에서도 푸터가 화면 아래(본문 flex 1). 답의 "븐응형웹"은 반응형 웹 오타로 해석(IM-352로 물음). [보완] 같은 날 사용자 지시 "헤더 아래 보더 컬러 체크해. 그레이 아님.. 그리고 메가메뉴 아래 보더가 아니라 그림자임."·"푸터도 원본 보고 다시 반영해라. 배경 컬러, 폰트 컬러, 폰트 크기... 다 틀렸다." (nif 계정): 시안 global.css 값으로 헤더 아래 선 2px #ECE3D5(`--be02`), 메가 메뉴 패널은 선 없이 그림자 `0 10px 10px rgba(0,0,0,.1)`, 메뉴 항목 밑줄 3px #333. 푸터는 배경 #252525(`--gs06`)·글자 #F3EDE3(`--be01`)·위아래 60px, 저작권 세리프 12px, 링크 열 제목 19px 굵게 아래 30px·링크 14/20px 줄 사이 20px(모바일·태블릿 2칸, PC 4칸), 사업자 정보는 시안 맨 아래 안내문 자리(14/20px #999 가운데), 본문과 푸터 사이 여백 없음(시안).
 
 @@IM-352
 #title 반응형 3단계 구간

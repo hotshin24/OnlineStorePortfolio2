@@ -5,7 +5,7 @@ import { getCategories } from "@/lib/catalog";
 import { categoryHref, visibleTree } from "@/lib/category";
 import styles from "./SiteFooter.module.css";
 
-// 공통 레이아웃 푸터 (시안 footer, IM-336 A). 뉴스레터는 두지 않고 사업자 정보를 표시한다 (IM-349 A).
+// 공통 레이아웃 푸터 (시안 footer, IM-336 A). 뉴스레터는 두지 않고 사업자 정보를 시안 안내문 자리에 표시한다 (IM-349 A). 색·글자 크기는 시안 global.css 값
 async function ShopLinks() {
   const tree = visibleTree(await getCategories("PC"));
   return (
@@ -56,6 +56,19 @@ export function SiteFooter() {
               ))}
             </ul>
           </section>
+          <section>
+            <h2>Follow us on</h2>
+            <ul>
+              {site.follow.map((l) => (
+                <li key={l.href}>
+                  <a href={l.href} target="_blank" rel="noopener noreferrer">
+                    {l.label}
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
         <dl className={styles.business}>
           {site.business.map((b) => (
@@ -65,6 +78,11 @@ export function SiteFooter() {
             </div>
           ))}
         </dl>
+        <div className={styles.notice}>
+          {site.notice.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+        </div>
       </div>
     </footer>
   );

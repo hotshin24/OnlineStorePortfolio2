@@ -133,24 +133,23 @@
   .trigger {
     width: auto;
     padding: var(--sp10) 0 var(--sp15);
-    border-bottom: 1px solid transparent;
+    border-bottom: 3px solid transparent; /* 시안 nav>ul>li: 3px, 호버 때 var(--gs05) */
   }
 
   .trigger[aria-expanded="true"],
   .trigger:hover {
     color: var(--c-text-strong);
-    border-bottom-color: var(--c-text-strong);
+    border-bottom-color: var(--c-text);
   }
 
   .panel {
     position: absolute;
     left: 0;
     right: 0;
-    top: 100%;
+    top: calc(100% + 2px); /* 헤더 아래 2px 선 밑에서 시작 */
     padding: var(--sp30) 0 var(--sp40);
     background: var(--c-bg);
-    border-top: 1px solid var(--c-line);
-    border-bottom: 1px solid var(--c-line);
+    box-shadow: 0 10px 10px var(--c-shadow); /* 시안 nav>ul>li>ol: 선 없이 0 10px 10px var(--ov10) */
   }
 
   .panelInner {

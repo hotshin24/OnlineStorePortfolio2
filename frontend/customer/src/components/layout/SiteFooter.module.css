@@ -1,67 +1,80 @@
-/* 공통 푸터 (시안 footer). 모바일: 로고 → 링크 2열 → 사업자 정보, 태블릿 이상: 로고 1칸 + 링크 3칸 격자 (IM-351 A, IM-352 A) */
+/* 공통 푸터 (시안 global.css footer 값): 배경 #252525(--gs06), 글자 #F3EDE3(--be01), 위아래 60px.
+   위 줄 로고·저작권 → 링크 열(제목 19px 굵게, 링크 14/20px, 줄 사이 20px) → 아래 안내문 14/20px #999 가운데.
+   링크 열은 모바일 2칸, 태블릿 2칸, PC 4칸 (시안 390·820·1440px 계산값, IM-352 A 구간) */
 .footer {
-  margin-top: var(--sp90);
-  padding-block: var(--sp50) var(--sp40);
-  background: var(--c-surface);
-  font-size: var(--fs-s);
+  --footer-text: var(--be01);
+  background: var(--gs06);
+  color: var(--footer-text);
+  padding-block: var(--section-y);
 }
 
 .top {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp30) var(--sp20);
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--section-y) 0;
+  margin-bottom: var(--sp50);
 }
 
 .brand {
   grid-column: 1 / -1;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--sp10);
-  align-content: start;
 }
 
 .logo {
   font-family: var(--font-serif);
-  font-size: var(--fs-l);
+  font-size: 20px;
   letter-spacing: 0.3em;
-  color: var(--c-text-strong);
+  color: var(--footer-text);
 }
 
 .brand small {
-  color: var(--c-text-muted);
+  font-family: var(--font-serif);
+  font-size: 12px;
+  line-height: 12px;
+  color: var(--footer-text);
 }
 
 .top h2 {
-  margin: 0 0 var(--sp15);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--c-text-strong);
+  margin: 0 0 var(--sp30);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 19px;
+  color: var(--footer-text);
 }
 
 .top ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: var(--sp10);
-  color: var(--c-text-sub);
+}
+
+.top li {
+  padding-bottom: var(--sp20);
+}
+
+.top a {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--footer-text);
 }
 
 .top a:hover {
-  color: var(--c-text-strong);
   text-decoration: underline;
 }
 
+/* 사업자 정보 (IM-349 A): 시안 맨 아래 안내문 자리, 14/20px #999 가운데 */
 .business {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp05) var(--sp20);
-  margin: var(--sp40) 0 0;
-  padding-top: var(--sp20);
-  border-top: 1px solid var(--c-line);
-  font-size: var(--fs-xs);
-  color: var(--c-text-muted);
+  justify-content: center;
+  gap: 0 var(--sp20);
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--gs03);
+  text-align: center;
 }
 
 .business div {
@@ -77,12 +90,32 @@
   margin: 0;
 }
 
-@media (min-width: 768px) {
+/* 포트폴리오 안내문: 시안 footer>div p (14/20px #999 가운데) */
+.notice {
+  margin-top: var(--sp30); /* 사업자 정보와 구분: 얇은 선 + 위아래 30px */
+  padding-top: var(--sp30);
+  border-top: 1px solid rgb(243 237 227 / 15%); /* 어두운 배경 위 글자색(--be01)을 옅게 */
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--gs03);
+  text-align: center;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
   .top {
     grid-template-columns: repeat(4, 1fr);
-  }
-
-  .brand {
-    grid-column: auto;
   }
 }
