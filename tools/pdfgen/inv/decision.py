@@ -9137,6 +9137,12 @@ for _no, _tg, _ref in (
 ):
     _e = _h1213d(_no, _tg, _ref)
     C.append(_e[:4] + ((),) + _e[4:])
+# 2026-12-13 1차 청약철회 경로의 재고 몫 (IC-544, 반영 전 추가 질문, 질문 원문 handoff/orig_2026-12-13-wdr.md, handoff/q1213wdr.py, 경위·질문 목록은 주문 OC-370 경위, bellashoes24 계정)
+from q1213wdr import entry as _h1213wdr
+_e = _h1213wdr('IC-544', '원장 사유 새 값 `CUSTOMER_WITHDRAWAL_RETURN`, 원장 처리 칸·증감 방향 CHECK, 키 형식',
+ '새 1차 원장 사유 고객 철회 반품(정상·불량 ≥ 0, 하나 이상 > 0, 검수 대기·보류 0, 처리 칸 출고 `SHIPMENT_ID`, 키 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`, `ATTR1` 매출원가 되돌림, 가마감 입력 가능 Y). 2차 반품 입고·검수는 그대로. '
+ '번호 102279(`inv/cmm.py` `INV_LATE_VALS`, 기존 번호 그대로). 새 값은 `UNCONFIRMED_VALS`, 바뀐 처리 칸·방향 CHECK 2행은 `UNCONFIRMED_X` `IC-544 A`로 확정 칸 비움. 정책명세 수불 원장 조 새 항(1차). 구현 계정 넘김: `V8__inv.sql` 사유 값 목록·처리 칸·방향 CHECK(`ddl/sql_INV.py` 키), 관리자 반품 확인 트랜잭션.')
+C.append(_e[:4] + ((),) + _e[4:])
 CHANGED = {
  '1-2': ('2026-11-28 컬럼 검토 IC-35~IC-40으로 바뀜: 비판매 품목은 사은품(`FREEBIE_ITEM_ID`, 마스터 후보 `WMS_FREEBIE_ITEM`)과 운영자재(포장재·수선 부자재, `SUPPLY_ITEM_ID`, 마스터 후보 `WMS_SUPPLY_ITEM`)로 나뉘어, 현재고 대상 컬럼은 SKU를 포함한'
          ' 3개 중 정확히 하나이고 함수 기반 UK도 3개다(IC-40 B). 수량을 현재고에서 함께 센다는 내용은 그대로다(IC-34 A). 2026-11-28 컬럼 검토 IC-42 B로 다시 바뀜: 현재고는 판매 상품(SKU)만 세고 UK는 (창고, SKU)다. 사은품과 운영자재는 INV 안의 전용 테이블(사은품·운영자재 현재'

@@ -348,7 +348,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   fk('BRAND_ID','브랜드 식별 번호','Brand Identifier','PRD_BRAND'),
   fk('SEASON_ID','시즌 식별 번호','Season Identifier','PRD_SEASON'),
   fk('CATEGORY_ID','관리 분류(소분류) 식별 번호','Small Category Identifier','PRD_CATEGORY',desc='소분류 행만 참조 (애플리케이션 검증).'),
-  ('TARGET_GENDER_CD','상품 대상 성별 코드','Target Gender Code','VARCHAR(10)','N','','CK (값 목록)','상품 결정 25 A. 1차 고객 목록의 성별 조건이 읽고, 공용 `UNISEX`는 두 성별 목록에 모두 나온다 (PC-355 A).'),
+  ('TARGET_GENDER_CD','상품 대상 성별 코드','Target Gender Code','VARCHAR(10)','N','','CK (값 목록)','상품 결정 25 A. 1차 고객 목록의 성별 조건이 읽고, 성별을 고르면 그 값과 같은 상품만, 공용 `UNISEX`는 성별을 고르지 않았을 때만 보인다 (PC-355 A, PC-356 B).'),
   ('STYLE_OPERATION_TYPE_CD','스타일 운영 구분 코드','Style Operation Type Code','VARCHAR(20)','N',"'SEASONAL'",'CK (값 목록)','상시, 시즌, 한정, 협업. 리오더 대상, 시즌오프 할인 대상, 재고 소진 목표, 생산 계획을 이 값으로 나눈다 (컬럼 검토 PC-20 A).'),
   fk('ORIGINAL_STYLE_ID','캐리오버 첫 세대 스타일 식별 번호','Original Style Identifier (First Carry-over Generation)','PRD_STYLE',null='Y',desc='시즌을 넘는 캐리오버로 새로 만든 스타일이면 첫 세대 스타일 ID, 첫 세대 자신이면 NULL (자기 참조). 바로 앞 세대는 연관 상품 `SUCCESSOR`가 기록하고, 이 컬럼은 전 세대를 한 번에 묶는 데 쓴다. 후속 상품 연결을 기록할 때 애플리케이션이 앞 세대의 값(NULL이면 앞 세대 ID)을 함께 넣는다 (컬럼 검토 PC-21 B, 상품 결정 23 C).'
        ' 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 `AUTO_INCREMENT` 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).'),

@@ -291,7 +291,7 @@ table(t='PAY_REFUND_REQUEST', ko='환불 요청', en='Refund Request',
   ('CLAIM_ID','근거 클레임 식별 번호','Source Claim Identifier',ID,'Y','','FK → `CLM_CLAIM`','환불을 만든 클레임. 출고 전 취소는 승인, 반품·보증 환급은 검수 완료 트랜잭션에서 결제마다 1건 만든다(클레임 CL-22 A). 부모가 2차라 FK 제약은 2차 (1차-6 A, 클레임 CL-38 A, PYC-200 A).'),
   fk('ORDER_CHANGE_HIST_ID','근거 주문 변경 이력 식별 번호','Source Order Change History Identifier','ORD_ORDER_RECORD','Y','복합 FK (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`)','주문 처리 기록 `ORD_ORDER_RECORD`의 배송지 변경 행을 가리킨다 (주문 OC-145 B, OC-252 A). '
    '환불 대상 주문 `ORDER_ID`와 함께 복합 FK `FK_PAY_REFUND_REQUEST_ORDER_ID_ORDER_CHANGE_HIST_ID`로 처리 기록의 UK (`ORDER_ID`, `ORDER_CHANGE_HIST_ID`)를 가리켜, 다른 주문의 처리 기록을 근거로 쓰지 못하게 DB가 막는다. 이 컬럼이 NULL이면 FK를 검사하지 않는다 (주문 OC-260 A).'),
-  cd('PAYMENT_REFUND_REASON_CD','결제 자체 환불 사유 코드','Payment-Originated Refund Reason Code','Y','클레임·주문 변경이 아닌 환불 (자동 취소, 만료 뒤 입금, 차지백, PG 관리자 화면 취소 들여오기, 결품(피킹, 실사 부족, 입고 무산, 검수 양품 부족, PYC-190 A), 운영자 조정).',30),
+  cd('PAYMENT_REFUND_REASON_CD','결제 자체 환불 사유 코드','Payment-Originated Refund Reason Code','Y','클레임·주문 변경이 아닌 환불 (자동 취소, 만료 뒤 입금, 차지백, PG 관리자 화면 취소 들여오기, 결품(피킹, 실사 부족, 입고 무산, 검수 양품 부족, PYC-190 A), 1차 고객 취소·청약철회(PYC-218 A), 운영자 조정).',30),
   ('SHIPMENT_REQUEST_ITEM_ID','근거 출고 요청 상품 식별 번호 (결품)','Source Shipment Request Item Identifier (Out-of-Stock)',ID,'Y','','UK (앞 컬럼, FK 없음), CK (테이블 수준)',
       '사유가 결품 환불(`OUT_OF_STOCK_REFUND`)이면 NOT NULL, 아니면 NULL (CHECK). 환불 요청은 (출고 요청 상품, 결품 처리 키)마다 하나다 (PYC-157 A, PYC-103 B의 출고 요청 상품 하나당 하나를 바꿈). '
       '같은 출고 요청 상품에서 결품이 두 번 확정되면 환불 요청도 두 건이다. 이 컬럼의 인덱스는 UK의 앞 컬럼이 겸한다. '
@@ -1139,6 +1139,7 @@ CODES = {
  'ACCOUNT_HOLDER_VERIFY_RESULT_CD': vals(('MATCHED','일치','Matched','송금 가능'),('MISMATCHED','불일치','Mismatched','계좌 다시 받음'),('ERROR','조회 오류','Error','다시 조회')),
  'CASH_RECEIPT_ISSUE_ROUTE_CD': vals(('PG_AGENT','PG 대행 발급','PG Agent',''),('MERCHANT_DIRECT','자사 직접 발급','Merchant Direct','')),
  'PAYMENT_REFUND_REASON_CD': vals(('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A. 가상계좌 금액 불일치 입금의 환불도 이 값 (PYC-71 A)'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('CHARGEBACK','차지백 인용','Chargeback Accepted','9-3 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),
+   ('CUSTOMER_WITHDRAWAL_REFUND','고객 취소·청약철회 환불','Customer Withdrawal Refund','1차에 클레임 없이 받는 고객 출고 전 주문 전체 취소(키 `CANCEL:{주문 ID}:{결제 ID}`)와 청약철회 반품(키 `WITHDRAW:{주문 상품 ID}:{순번}`)의 환불. 클레임 ID는 NULL이고 2차에 클레임이 생기면 클레임 환불로 옮긴다 (PYC-218 A, 주문 OC-370 A·OC-371 A)'),
    ('OUT_OF_STOCK_REFUND','결품 환불','Out-of-Stock Refund','결품(피킹, 실사 부족, 입고 무산, 검수 양품 부족) 환불. 원인은 결품 처리 키 접두어로 가린다 (PYC-190 A). (출고 요청 상품, 결품 처리 키) 하나당 하나. `SHIPMENT_REQUEST_ITEM_ID`·`OUT_OF_STOCK_PROCESS_KEY_VAL` 필수 (PYC-103 B, PYC-157 A, PYC-158 A, 주문 OC-193 B)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
  'REFUND_REQUEST_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('PROCESSING','처리 중','Processing',''),('COMPLETED','완료','Completed','세 수단 모두 지시 금액 = 완료 누계 (PYC-143 A)'),
    ('PARTIALLY_FAILED','일부 실패','Partially Failed','일부 이행이 확인됐고 남은 지급 경로가 실패해 사람이 처리해야 함. 예외 수동 처리 (PYC-140 A로 뜻을 좁힘)'),
@@ -1154,7 +1155,7 @@ CODES = {
    ('AMOUNT_MISMATCH_AUTO_CANCEL','금액 불일치 자동 취소','Amount Mismatch Auto Cancel','3-3 A'),('ABNORMAL_APPROVAL_AUTO_CANCEL','이상 승인 자동 취소','Abnormal Approval Auto Cancel','3-8 A'),
    ('LATE_DEPOSIT_REFUND','만료 뒤 입금 환불','Late Deposit Refund','4-4 A'),('PG_CONSOLE_CANCEL','PG 관리자 화면 취소 들여오기','PG Console Cancel Import','5-7 A'),
    ('CHARGEBACK','차지백 인용','Chargeback Accepted','CHARGEBACK_ID 필수 (9-3 A)'),
-   ('OUT_OF_STOCK_CANCEL','결품 취소','Out-of-Stock Cancel','환불 요청의 사유 결품 환불(결품 원인 넷, PYC-190 A). 차지백 FK는 NULL (PYC-103 B)'),('FDS_REVIEW_CANCEL','FDS 검토 뒤 취소','Fraud Review Cancel','FDS 판정이 검토(승인 뒤 주문 보류)인 결제를 운영자가 부정으로 보고 취소. 운영자 메모 필수, 차지백 FK는 NULL. 환불 요청 사유는 운영자 조정 `MANUAL_ADJUSTMENT`. FDS 규칙 효과 집계에 쓴다 (9-1 A, PYC-183 A)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
+   ('CUSTOMER_WITHDRAWAL_CANCEL','고객 취소·청약철회 취소','Customer Withdrawal Cancel','환불 요청의 사유 고객 취소·청약철회 환불 `CUSTOMER_WITHDRAWAL_REFUND`. 차지백 FK는 NULL (PYC-218 A)'),('OUT_OF_STOCK_CANCEL','결품 취소','Out-of-Stock Cancel','환불 요청의 사유 결품 환불(결품 원인 넷, PYC-190 A). 차지백 FK는 NULL (PYC-103 B)'),('FDS_REVIEW_CANCEL','FDS 검토 뒤 취소','Fraud Review Cancel','FDS 판정이 검토(승인 뒤 주문 보류)인 결제를 운영자가 부정으로 보고 취소. 운영자 메모 필수, 차지백 FK는 NULL. 환불 요청 사유는 운영자 조정 `MANUAL_ADJUSTMENT`. FDS 규칙 효과 집계에 쓴다 (9-1 A, PYC-183 A)'),('MANUAL_ADJUSTMENT','운영자 조정','Manual Adjustment','')),
  'CANCEL_PROCESS_STATUS_CD': vals(('REQUESTED','요청','Requested',''),('COMPLETED','완료','Completed',''),('FAILED','실패','Failed','재시도 대상'),('UNKNOWN','결과 불명','Unknown','같은 취소번호로 조회 (5-9 A)')),
  'REFUND_METHOD_CD': vals(('PG_CANCEL','PG 취소','PG Cancel',''),('BANK_TRANSFER','계좌 송금','Bank Transfer','5-4 A'),('DEPOSIT_CREDIT','예치금 적립','Deposit Credit','동의 필요 (5-5 A)'),('CHARGEBACK','차지백 회수','Chargeback','9-3 A')),
  'REFUND_DEDUCTION_REASON_CD': vals(('EXCHANGE_SHIPPING_FEE','교환 배송비','Exchange Shipping Fee',''),('REMOTE_AREA_FEE','도서산간 추가 배송비','Remote Area Fee',''),('POINT_CLAWBACK_SHORTFALL','적립금 회수 부족분','Point Clawback Shortfall','12-3 A'),
@@ -1523,7 +1524,7 @@ UNCONFIRMED_COLS = {('PAY_PAYMENT_CANCEL_DETAIL', c) for c in ('TRANSFER_REFEREN
 # 값 단위 차수 (2026-12-06 PYC-202 A): 1차 테이블 컬럼의 값 중 2차부터 쓰는 값. 정의서 차수 칸과 1차 확정 체크가 이것을 따른다 (키 (테이블, 컬럼, 값))
 PHASE_VAL = {('PAY_PAYMENT_CANCEL_DETAIL', 'REFUND_DEDUCTION_REASON_CD', v): '2차' for v in ('RETURN_SHIPPING_FEE', 'FREEBIE_NOT_RETURNED', 'MULTIPLE')}
 PHASE_VAL.update({(t, c, 'GIFT_CERTIFICATE'): '2차' for t, c in (('PAY_PAYMENT', 'PAYMENT_METHOD_CD'), ('PAY_PG_SETTING', 'PAYMENT_METHOD_CD'), ('PAY_PG_API_LOG', 'PAYMENT_METHOD_SCOPE_CD'), ('PAY_PG_METRIC_5MIN', 'PAYMENT_METHOD_SCOPE_CD'))})  # PYC-216 A (2026-12-13)
-UNCONFIRMED_VALS = set()  # 2026-12-05 PYC-193 A로 OUT_OF_STOCK_REFUND·OUT_OF_STOCK_CANCEL(PYC-190 A) 확정 (전 값은 git 이력)
+UNCONFIRMED_VALS = {('PAY_REFUND_REQUEST', 'PAYMENT_REFUND_REASON_CD', 'CUSTOMER_WITHDRAWAL_REFUND'), ('PAY_PAYMENT_CANCEL', 'PAYMENT_CANCEL_REASON_CD', 'CUSTOMER_WITHDRAWAL_CANCEL')}  # PYC-218 A (2026-12-13) 1차 확정 뒤 더한 값. 2026-12-05 PYC-193 A로 OUT_OF_STOCK_REFUND·OUT_OF_STOCK_CANCEL(PYC-190 A) 확정 (전 값은 git 이력)
 UNCONFIRMED_X = {'PYC-212 A'}  # 1차 확정 뒤 더한 UK·CHECK (2026-12-12). 2026-12-05 PYC-194 A로 PYC-182 A·PYC-183 A CHECK 행 확정 (전 값은 git 이력)
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False

@@ -191,8 +191,8 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
   fk('STOCK_ID','현재고 식별 번호','Stock on Hand Identifier','INV_STOCK','N','',
      '창고와 품목은 현재고 행에서 읽는다 (1-6 A). 수불 조회는 현재고와 조인 한 번이다.'),
   cd('STOCK_LEDGER_REASON_CD','수불 사유 코드','Stock Ledger Reason Code',
-     desc='26개. 창고 이동 출고·입고는 1-7 A로 자리만 두었다가 IC-358 C로 열었다. 세트 풀기 출고·입고와 되묶기 출고·입고 4개는 2026-12-02 IC-373 A·IC-377 B로 더했다 (7-1 A, 기초 재고 IC-82 A, 반송 입고·검수 IC-94 A, 불량 해제 IC-98 A, 고객 직접 반품 입고 IC-107 A). 값마다 1차에 쓸 수 있는지 차수 칸에 표시한다(재고를 바꾼 처리가 1차에 없는 사유는 2차, IC-96 A). 포장재 사용·수선 사용은 운영자재 원장으로 옮겼다 (IC-46 A). 사유마다 채울 처리 컬럼과 버킷별 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1` (7-8 A).'
-     ' 가마감 달에 넣을 수 있는지는 `ATTR2`(Y/N, IC-264 A). Y는 고객·택배 쪽에서 늦게 확정되는 일과 월말 실사 9개(판매 출고, 재발송 출고, 비주문 출고, 반품 입고, 고객 직접 반품 입고, 반품 검수, 반송 입고, 반송 검수, 실사 조정)이고 나머지 17개는 N이다 (IC-277 A, 세트 풀기·되묶기 4개는 IC-373 A·IC-377 B로 N). 비주문 출고(협찬, 촬영 샘플)도 배송 출고 요청 → 택배 출고 확정 경로라 출고 확정이 늦게 들어오는 것이 판매 출고와 같아 Y다.'),
+     desc='27개. 창고 이동 출고·입고는 1-7 A로 자리만 두었다가 IC-358 C로 열었다. 세트 풀기 출고·입고와 되묶기 출고·입고 4개는 2026-12-02 IC-373 A·IC-377 B로 더했다 (7-1 A, 기초 재고 IC-82 A, 반송 입고·검수 IC-94 A, 불량 해제 IC-98 A, 고객 직접 반품 입고 IC-107 A). 값마다 1차에 쓸 수 있는지 차수 칸에 표시한다(재고를 바꾼 처리가 1차에 없는 사유는 2차, IC-96 A). 포장재 사용·수선 사용은 운영자재 원장으로 옮겼다 (IC-46 A). 사유마다 채울 처리 컬럼과 버킷별 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1` (7-8 A).'
+     ' 가마감 달에 넣을 수 있는지는 `ATTR2`(Y/N, IC-264 A). Y는 고객·택배 쪽에서 늦게 확정되는 일과 월말 실사 10개(판매 출고, 재발송 출고, 비주문 출고, 반품 입고, 고객 직접 반품 입고, 반품 검수, 반송 입고, 반송 검수, 실사 조정, 1차 고객 철회 반품 IC-544 A)이고 나머지 17개는 N이다 (IC-277 A, 세트 풀기·되묶기 4개는 IC-373 A·IC-377 B로 N). 비주문 출고(협찬, 촬영 샘플)도 배송 출고 요청 → 택배 출고 확정 경로라 출고 확정이 늦게 들어오는 것이 판매 출고와 같아 Y다.'),
   ref('REVERSED_STOCK_LEDGER_ID','이 행이 취소하는 잘못 입력 원장 식별 번호','Wrong Stock Ledger Identifier Canceled by This Row',  # IC-318 A: 이름만 바꿈
       desc='**잘못 넣은 원장 행을 반대 부호로 취소하는 행(정정 행)에, 그 잘못 넣은 행의 ID를 넣는다. 예: 95장 출고를 원장 9001에 −100으로 넣었다면 +100을 넣는 취소 행에 9001.**\nNOT NULL이면 정정 행이다. 원래 행과 같은 사유를 쓰고 증감은 모두 반대다 (T-6 B). 한 행은 한 번만 정정한다 (UK, IC-92 A, IC-400 A). FK 없이 둔다 (T-6 B. 당시 이유는 원장 파티션 제거였고, IC-400 A로 파티션을 없앤 뒤에도 값 참조 그대로, IC-408 C). '
            '원래 행과 같은 현재고·사유인지는 애플리케이션이 검사한다. 마감한 달의 행을 정정하면 정정 행의 업무 일자는 미마감 달이나 마감 수정한 달이고, 가마감 달은 정정 행의 사유(원래 행과 같음)가 가마감 입력 가능일 때만 넣는다 (8-2 C, IC-264 A). '
@@ -210,7 +210,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '예: 주문 티셔츠와 교환 재발송 티셔츠를 한 박스(출고 5501)로 합포장하면 `SALES_SHIPMENT:5501:7001:1001`과 `RESHIP_SHIPMENT:5501:7002:1001`로 갈린다(배송 DC-24 B). '
    '② 생산 입고·입고 검수는 끝에 입고 예정 ID를 붙여 입고 예정마다 1행이다: `{사유 코드}:{처리 ID}:{현재고 ID}:{입고 예정 ID}` (IC-105 A, 최대 78자. 모든 형식 중 가장 긴 키도 78자, IC-115 A). '
    '③ 처리 기록이 없거나 처리 하나가 여러 행을 만드는 사유(보류 설정·해제, 불량 전환, 불량 해제)는 `{사유 코드}:{요청 키}:{현재고 ID}`. 요청 키는 관리자 요청마다 화면이 한 번 발급하는 UUID(36자)라 이중 클릭·재시도를 막는다 (IC-103 A). 고객 직접 반품 입고는 클레임 상품마다 미확인 입고 연결이 한 번이라 `DIRECT_RETURN_INBOUND:{클레임 상품 ID}:{현재고 ID}`다(클레임 CL-26 A, IC-509 A, 전에는 연결 요청 키 IC-119 A). '
-   '세트 풀기 출고·입고와 되묶기 출고·입고도 이 형식이고, 한 번의 풀기·되묶기는 세트 행과 낱개 행이 모두 같은 요청 키를 써서 그 키로 묶인다 (IC-374 A). '
+   '1차 고객 철회 반품은 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`(순번은 그 주문 상품의 반품 확인 차례, IC-544 A). 세트 풀기 출고·입고와 되묶기 출고·입고도 이 형식이고, 한 번의 풀기·되묶기는 세트 행과 낱개 행이 모두 같은 요청 키를 써서 그 키로 묶인다 (IC-374 A). '
    '한 요청으로 SKU 여러 개를 처리하면(예: 셔츠 M 3벌과 니트 L 2벌을 한 번에 불량 전환) 원장은 현재고마다 1행이라 끝에 현재고 ID를 붙인다 (IC-122 A, 최대 78자). '
    '④ 정정 `REVERSAL:{원래 원장 ID}`, 재기록 `REPOST:{원래 원장 ID}`(IC-88 A), 기초 재고 `OPENING:{현재고 ID}`(IC-82 A). '
    '⑤ 피킹 결품 실사 조정은 결품 처리 키 뒤에 현재고 ID를 붙인 `DLV_PICK:{출고 요청 상품 ID}:{WMS 결품 통지 번호}:{현재고 ID}`다. 같은 결품 통지가 다시 오면 이 UK와 재고 해제 이력 UK가 함께 막는다. 그 뒤 실물을 찾아 늘리는 초과 발견 조정은 ① 형식(처리 ID = 현장 발견 재고 예외 ID)이다 (IC-518 B, IC-522 A). '
@@ -286,10 +286,10 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_STOCK_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-92 A, IC-400 A)',
       'IX `BUSINESS_DT` (월 마감 행 수·증감 합계 대조(IC-253 A, IC-329 A)와 신고기한 + 5년 삭제 배치가 그 달·그 해 행만 읽는다. 파티션을 없애 반영 때 더한 인덱스, IC-400 A, IC-409 A로 둠)'],
  check=['사유별 재고를 바꾼 처리: 처리 컬럼 8개(`SHIPMENT_ID`~`STOCK_EXCEPTION_ID`) 중 사유에 맞는 하나만 NOT NULL, 나머지는 NULL (2-4 A). 보류 설정·보류 해제는 `STOCK_HOLD_ID`, 불량 전환은 보류 증감 ≠ 0이면 `STOCK_HOLD_ID`이고 = 0(정상에서의 전환, 처리 기록 없음, 행위자는 `CREATED_BY`)이면 모두 NULL '
-        '(IC-55 A, IC-85 A, IC-86 A). 기초 재고와 불량 해제는 모두 NULL (IC-82 A, IC-98 A). 반송 입고는 `WAYBILL_ID`, 반송 검수는 `RECEIPT_INSPECTION_ID` (IC-94 A). 고객 직접 반품 입고는 `RECEIPT_ID` (IC-107 A). 창고 이동 출고·입고는 모두 NULL이고, 이동 중 분실을 정리하는 이동 입고만 `STOCK_EXCEPTION_ID` (WMS 이동 작업 연결은 WMS 설계 때, IC-358 C, IC-362 B, IC-367 A). 세트 풀기 출고·입고와 되묶기 출고·입고는 모두 NULL (IC-373 A, IC-377 B). 정정 행과 재기록 행은 원래 행과 같은 처리 컬럼을 채운다 (IC-88 A)',
+        '(IC-55 A, IC-85 A, IC-86 A). 기초 재고와 불량 해제는 모두 NULL (IC-82 A, IC-98 A). 반송 입고는 `WAYBILL_ID`, 반송 검수는 `RECEIPT_INSPECTION_ID` (IC-94 A). 고객 직접 반품 입고는 `RECEIPT_ID` (IC-107 A). 창고 이동 출고·입고는 모두 NULL이고, 이동 중 분실을 정리하는 이동 입고만 `STOCK_EXCEPTION_ID` (WMS 이동 작업 연결은 WMS 설계 때, IC-358 C, IC-362 B, IC-367 A). 세트 풀기 출고·입고와 되묶기 출고·입고는 모두 NULL (IC-373 A, IC-377 B). 고객 철회 반품은 `SHIPMENT_ID` (IC-544 A). 정정 행과 재기록 행은 원래 행과 같은 처리 컬럼을 채운다 (IC-88 A)',
         '사유별 증감 방향: 사유마다 + / − / 0인 버킷을 고정한다. `REVERSED_STOCK_LEDGER_ID`가 NOT NULL이면 방향을 모두 반대로 본다 (T-6 B). 기초 재고는 정상·불량 >= 0, 검수 대기·보류 = 0 (IC-82 A). 처분 3사유(폐기, 업체 반품, 일괄 매각)는 정상 ≤ 0, 불량 ≤ 0, 둘 중 하나 이상 < 0, 검수 대기·보류 = 0이라 한 작업에 섞인 정상·불량을 한 행에 담는다 (IC-97 A, IC-104 A, 7-4 A 변경). '
         '반송 입고와 고객 직접 반품 입고는 검수 대기 +, 반송 검수는 검수 대기 −·정상 +·불량 + (IC-94 A). 불량 해제는 불량 −·정상 + (IC-98 A). '
-        '창고 이동 출고는 정상·불량 ≤ 0이고 하나 이상 < 0, 창고 이동 입고는 정상·불량 ≥ 0이고 하나 이상 > 0, 둘 다 검수 대기·보류 = 0: 보류는 해제한 뒤, 검수 대기는 검수를 끝낸 뒤 옮긴다 (IC-358 C, IC-367 A). 세트 풀기 출고(세트 행)와 되묶기 출고(낱개 행)는 정상 ≤ 0, 세트 풀기 입고(낱개 행)와 되묶기 입고(세트 행)는 정상 ≥ 0, 넷 다 검수 대기·불량·보류 = 0 (IC-373 A, IC-375 A, IC-377 B)',
+        '창고 이동 출고는 정상·불량 ≤ 0이고 하나 이상 < 0, 창고 이동 입고는 정상·불량 ≥ 0이고 하나 이상 > 0, 둘 다 검수 대기·보류 = 0: 보류는 해제한 뒤, 검수 대기는 검수를 끝낸 뒤 옮긴다 (IC-358 C, IC-367 A). 세트 풀기 출고(세트 행)와 되묶기 출고(낱개 행)는 정상 ≤ 0, 세트 풀기 입고(낱개 행)와 되묶기 입고(세트 행)는 정상 ≥ 0, 넷 다 검수 대기·불량·보류 = 0 (IC-373 A, IC-375 A, IC-377 B). 고객 철회 반품은 정상·불량 ≥ 0이고 하나 이상 > 0, 검수 대기·보류 = 0 (IC-544 A)',
         '증감 4개가 모두 0인 행은 막는다',
         '상태 이동 사유(입고 검수, 반품 검수, 반송 검수, 보류 설정, 보류 해제, 불량 전환, 불량 해제, 수선 복귀)는 `PHYSICAL_TOTAL_DELTA_QTY` = 0. 정정 행도 합이 0이라 같은 식으로 통과한다 (IC-87 A, IC-94 A, IC-98 A)',
         '사유가 생산 입고, 입고 검수, 창고 이동 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL (T-5 A, IC-6 A, IC-358 C. 창고 이동 출고는 NULL, IC-365 B)',
@@ -1633,6 +1633,7 @@ CODES = {
    ('RETURN_INSPECTION','반품 검수','Return Inspection','입고. 검수 대기 −, 정상 +, 불량 +. 재고를 바꾼 처리 클레임 상품 (7-2 A, IC-507 A). `ATTR1` 해당 없음'),
    ('RETURNED_INBOUND','반송 입고','Returned Parcel Inbound','입고. 검수 대기 +. 재고를 바꾼 처리 반송 완료(`RETURNED`)된 출고 운송장, 반송 완료 처리와 같은 트랜잭션. 키 `RETURNED_INBOUND:{운송장 ID}:{현재고 ID}` (IC-102 A). 수령 거절·주소 불명 반송은 회수가 아니라 출고의 상태다(배송 세부 2-8). `ATTR1` 해당 없음 (IC-94 A)'),
    ('RETURNED_INSPECTION','반송 검수','Returned Parcel Inspection','입고. 검수 대기 −, 정상 +, 불량 + (실물 합계 증감 0). 재고를 바꾼 처리 WMS 입고 검수. `ATTR1` 해당 없음 (IC-94 A)'),
+   ('CUSTOMER_WITHDRAWAL_RETURN','고객 철회 반품','Customer Withdrawal Return','입고. 정상 +, 불량 +(각 0 이상, 하나 이상 > 0), 검수 대기·보류 0. 1차에 클레임·회수 없이 고객이 직접 보낸 청약철회 반품을 관리자 반품 확인 트랜잭션이 넣는다(주문 OC-371 A). 재고를 바꾼 처리 그 주문 상품을 내보낸 출고 `SHIPMENT_ID`. 키 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`. 2차에 클레임이 생기면 반품 입고·검수로 옮긴다. `ATTR1` 매출원가 되돌림 (IC-544 A)'),
    ('SALES_SHIPMENT','판매 출고','Sales Shipment','출고. 정상 −. 재고를 바꾼 처리 배송 출고 (1-5 A). `ATTR1` 매출원가'),
    ('RESHIP_SHIPMENT','재발송 출고','Reshipment','출고. 정상 −. 재고를 바꾼 처리 배송 출고. 교환·사고·반송·누락·수선 재발송. `ATTR1` 클레임 귀책에 따름 (7-8 A)'),
    ('NON_ORDER_SHIPMENT','비주문 출고','Non-Order Shipment','출고. 정상 −. 재고를 바꾼 처리 배송 출고. 회계 구분은 배송 `NON_ORDER_TYPE_CD`의 `ATTR` (7-8 A)'),
@@ -1998,7 +1999,7 @@ UNCONFIRMED_COLS = {# 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2
                     ('INV_SAFETY_STOCK_HIST', 'INBOUND_PLANNED_DT_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'INBOUND_UNRECEIVED_QTY_AT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_AT'), ('INV_SAFETY_STOCK_HIST', 'PLANNED_RELEASE_QTY'),
                     ('INV_SAFETY_STOCK_HIST', 'RELATED_STOCK_EXCEPTION_ID'), ('INV_SAFETY_STOCK_HIST', 'RELATED_EXHIBITION_ID'),  # IC-512 A
                     ('INV_STOCK', 'STOCK_COMPOSITION_TYPE_CD'), ('INV_STOCK_LEDGER', 'STOCK_HOLD_ID'), ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD'), ('INV_STOCK_LEDGER', 'STOCK_EXCEPTION_ID'), ('INV_STOCK_COMMITMENT', 'INITIAL_INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'), ('INV_STOCK_LEDGER', 'TRANSFER_INBOUND_PLAN_ID'), ('INV_STOCK', 'WAREHOUSE_ID'), ('INV_STOCK', 'LOCATION_ID')}  # IC-352 B 창고 FK, IC-353 재확인 A 대표 로케이션 (2026-12-02)  # IC-297 A: 보류 건 복합 FK로 바뀜 (2026-12-02). IC-129 B 수동 안전 재고 종료일, IC-199 A 입고 예정 컬럼 3개는 2026-11-29 사용자 확정 지시로 확정
-UNCONFIRMED_X = {('INV_STOCK_LEDGER', 'IC-520 A'), ('INV_STOCK_LEDGER', 'IC-521 A'),  # 2026-12-07 피킹 결품 실사 조정 CHECK
+UNCONFIRMED_X = {('INV_STOCK_LEDGER', 'IC-544 A'), ('INV_STOCK_LEDGER', 'IC-520 A'), ('INV_STOCK_LEDGER', 'IC-521 A'),  # 2026-12-07 피킹 결품 실사 조정 CHECK
                  ('INV_RECONCILIATION_RUN', 'IC-514 A'), ('INV_STOCK_LEDGER', 'IC-513 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-513 A'), ('INV_INBOUND_PLAN', 'IC-513 A'), ('INV_STOCK_EXCEPTION', 'IC-513 A'), ('INV_STOCK_GRADE_STANDARD', 'IC-513 A'),  # IC-513 A (2026-12-07)
                  ('INV_STOCK', 'IC-458 A'), ('INV_SAFETY_STOCK_HIST', 'IC-460 A'), ('INV_SAFETY_STOCK_HIST', 'IC-512 A'),  # IC-458 A·IC-460 A (2026-12-05)
                  ('INV_STOCK_COMMITMENT_EVENT', 'IC-422 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-423 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-426 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-427 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-428 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-429 A'),  # IC-422~IC-429 (2026-12-05)
@@ -2007,7 +2008,7 @@ UNCONFIRMED_X = {('INV_STOCK_LEDGER', 'IC-520 A'), ('INV_STOCK_LEDGER', 'IC-521 
                  ('INV_STOCK_LEDGER', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'IC-409 A'), ('INV_STOCK_COMMITMENT', 'MySQL은 FK 컬럼을 앞에 둔'), ('INV_STOCK_LEDGER', 'IC-373 A'), ('INV_STOCK', 'IC-353 재확인 A'), ('INV_STOCK', 'IC-366 A'), ('INV_STOCK_LEDGER', 'IC-365 B'), ('INV_STOCK_LEDGER', 'IC-367 A'), ('INV_STOCK_LEDGER', 'IC-358 C'), ('INV_STOCK_LEDGER', 'IC-362 B'), ('INV_STOCK_COMMITMENT', 'IC-359 A'), ('INV_STOCK_COMMITMENT_EVENT', 'IC-359 A')}  # 2026-12-02 창고 2곳으로 고친 확정 테이블의 인덱스·CHECK 행  # IC-281~IC-283 A·IC-288 B로 고친 CHECK·UK는 2026-11-29 IC-290 A로 확정
 # IC-240 A 확보 CK는 IC-248 A로, IC-129 B 현재고 CK는 2026-11-29 사용자 확정 지시로 확정했다
 # 확정 뒤 뜻(설명)이 바뀐 코드 값: 확정 칸을 비운다 (IC-241 A, 용어만 바뀐 값은 넣지 않음)
-UNCONFIRMED_VALS = {('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'),  # IC-520 A (2026-12-07) 새 값
+UNCONFIRMED_VALS = {('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD', 'CUSTOMER_WITHDRAWAL_RETURN'), ('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'),  # IC-520 A (2026-12-07) 새 값
                     ('INV_STOCK_COMMITMENT', 'RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE'), ('INV_STOCK_COMMITMENT_EVENT', 'RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE'),  # IC-471 A: 1차로 연 값
                     ('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'POLICY_DEFAULT_CHANGE'), ('INV_SAFETY_STOCK_HIST', 'SAFETY_STOCK_CHANGE_REASON_CD', 'CALCULATED_SAFETY_STOCK'),  # 둘째: IC-460 A 새 값
                     # IC-414 A·IC-415 A·IC-417 A·IC-418 A (2026-12-05): 관리자 변경 사유 4개에 근거 컬럼 필수·연결이 붙어 뜻이 넓어짐
