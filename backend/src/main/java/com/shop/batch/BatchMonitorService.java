@@ -52,6 +52,7 @@ public class BatchMonitorService {
     }
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.batch-monitor:PT5M}", initialDelayString = "PT2M")
+    @BatchJob(JOB)
     public BatchRunRow monitor() {
         return runner.run(JOB, this::check);
     }

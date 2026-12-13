@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
@@ -63,6 +64,7 @@ public class PaymentMonitorService {
     }
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.pay-monitor:PT5M}", initialDelayString = "PT50S")
+    @BatchJob(JOB)
     public BatchRunRow monitor() {
         return runner.run(JOB, this::run);
     }

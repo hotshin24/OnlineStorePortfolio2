@@ -1,0 +1,41 @@
+package com.shop.batch.admin;
+
+import com.shop.batch.admin.BatchViews.JobView;
+import com.shop.batch.admin.BatchViews.RunView;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** 배치 운영 API 조회와 DB 이벤트 작업 호출 (구현 IM-433 A·IM-436 A) */
+@Mapper
+public interface BatchAdminMapper {
+
+    List<JobView> findJobs();
+
+    JobView findJob(@Param("jobCd") String jobCd);
+
+    /** 작업마다 가장 최근 실행 */
+    List<RunView> findLastRuns();
+
+    List<RunView> findRecentRuns(@Param("jobId") long jobId, @Param("limit") int limit);
+
+    List<RunView> findRuns(@Param("jobCd") String jobCd, @Param("status") String status, @Param("from") LocalDateTime from,
+                           @Param("to") LocalDateTime to, @Param("offset") int offset, @Param("limit") int limit);
+
+    long countRuns(@Param("jobCd") String jobCd, @Param("status") String status, @Param("from") LocalDateTime from,
+                   @Param("to") LocalDateTime to);
+
+    RunView findRun(@Param("runId") long runId);
+
+    /** 이 실행을 원래 실행으로 가리키는 재실행 (건너뜀 포함) */
+    List<RunView> findReruns(@Param("runId") long runId);
+
+    boolean existsRunning(@Param("jobId") long jobId);
+
+    /** DB 이벤트 작업 프로시저 호출. proc은 서비스의 고정 목록에서만 온다 (IM-433 A) */
+    void callJob(@Param("proc") String proc, @Param("trigger") String trigger, @Param("adminId") Long adminId,
+                 @Param("baseDt") LocalDate baseDt, @Param("rerunOf") Long rerunOf);
+}

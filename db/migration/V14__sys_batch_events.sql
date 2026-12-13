@@ -1,4 +1,4 @@
--- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 6개 (구현 결정 IM-209 A·IM-210 A, 알림 보관 정리 IM-225 A, 회원 개인정보 파기·데이터 변경 로그 파티션 IM-239 A·IM-243 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
+-- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 6개 (구현 결정 IM-209 A·IM-210 A, 수동 실행·재실행 인자 IM-433 A, 알림 보관 정리 IM-225 A, 회원 개인정보 파기·데이터 변경 로그 파티션 IM-239 A·IM-243 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
 -- 이 파일은 생성기 출력이 아니라 손으로 쓴 구현 파일이다 (ddl/gen.py는 V1~V12, ddl/seed.py는 V13).
 -- 작업 행(SYS_BATCH_JOB)은 V13 시드에 있고, 실행 이력(SYS_BATCH_RUN)은 공통 프로시저가 쓴다. 행위자는 BATCH + 작업 코드 (BT-22 A).
 -- 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다 (값은 각 정의서 정책값과 같음):
@@ -10,12 +10,19 @@
 
 DELIMITER $$
 
--- 실행 시작 (BT-18 A): 작업 사용 중지·GET_LOCK 실패·같은 기준 일자 실행이 이미 있으면 건너뜀 행만 남기고 p_run_id = NULL
-CREATE PROCEDURE SYS_BATCH_RUN_START(IN p_job_cd VARCHAR(50), IN p_base_dt DATE, OUT p_run_id BIGINT)
+-- 실행 시작 (BT-18 A): 작업 사용 중지·GET_LOCK 실패·같은 기준 일자 실행이 이미 있음·이미 재실행된 실행이면 건너뜀 행만 남기고 p_run_id = NULL.
+-- 실행 계기·실행 관리자·원래 실행은 수동 실행·재실행 API가 넘긴다 (배치 BT-57 A, 구현 IM-433 A). 정기 이벤트는 ('SCHEDULED', NULL, …, NULL).
+-- 재실행 차수 = 원래 실행 차수 + 1 (BT-15 A). 기준 일자는 오늘 이후면 거부한다 (BT-57 A)
+CREATE PROCEDURE SYS_BATCH_RUN_START(IN p_job_cd VARCHAR(50), IN p_base_dt DATE, IN p_trigger VARCHAR(20), IN p_admin BIGINT,
+                                     IN p_rerun_of BIGINT, OUT p_run_id BIGINT)
 BEGIN
   DECLARE v_job_id BIGINT DEFAULT NULL;
   DECLARE v_use CHAR(1);
   DECLARE v_once CHAR(1);
+  DECLARE v_trigger VARCHAR(20) DEFAULT COALESCE(p_trigger, 'SCHEDULED');
+  DECLARE v_attempt INT DEFAULT 1;
+  DECLARE v_skip VARCHAR(200) DEFAULT NULL;
+  DECLARE v_locked INT DEFAULT 0;
   DECLARE v_dup INT DEFAULT 0;
   DECLARE CONTINUE HANDLER FOR 1062 SET v_dup = 1;
   SET p_run_id = NULL;
@@ -24,26 +31,42 @@ BEGIN
   IF v_job_id IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'batch job row missing';
   END IF;
-  IF v_use <> 'Y' THEN
-    INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, BASE_DT,
-           ONCE_PER_BASE_DATE_YN, ERROR_SUMMARY_CN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)
-    VALUES (v_job_id, 'SKIPPED', NOW(6), NOW(6), NOW(6), 'SCHEDULED', p_base_dt, v_once, '작업 사용 중지 (USE_YN = N)', 'DB_EVENT', 'BATCH', p_job_cd);
-  ELSEIF GET_LOCK(CONCAT('BAT:', p_job_cd), 0) <> 1 THEN
-    INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, BASE_DT,
-           ONCE_PER_BASE_DATE_YN, ERROR_SUMMARY_CN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)
-    VALUES (v_job_id, 'SKIPPED', NOW(6), NOW(6), NOW(6), 'SCHEDULED', p_base_dt, v_once, '다른 실행이 잠금을 쥐고 있음 (GET_LOCK)', 'DB_EVENT', 'BATCH', p_job_cd);
-  ELSE
-    INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, BASE_DT,
-           ONCE_PER_BASE_DATE_YN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)
-    VALUES (v_job_id, 'RUNNING', NOW(6), NOW(6), 'SCHEDULED', p_base_dt, v_once, 'DB_EVENT', 'BATCH', p_job_cd);
-    IF v_dup = 1 THEN
-      DO RELEASE_LOCK(CONCAT('BAT:', p_job_cd));
-      INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, BASE_DT,
-             ONCE_PER_BASE_DATE_YN, ERROR_SUMMARY_CN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)
-      VALUES (v_job_id, 'SKIPPED', NOW(6), NOW(6), NOW(6), 'SCHEDULED', p_base_dt, v_once, '같은 기준 일자 실행이 이미 있음 (BT-14 A)', 'DB_EVENT', 'BATCH', p_job_cd);
-    ELSE
-      SET p_run_id = LAST_INSERT_ID();
+  IF p_base_dt IS NOT NULL AND p_base_dt > CURDATE() THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'batch base date after today';
+  END IF;
+  IF p_rerun_of IS NOT NULL THEN
+    SET v_attempt = NULL;
+    SELECT ATTEMPT_SN + 1 INTO v_attempt FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = p_rerun_of AND BATCH_JOB_ID = v_job_id;
+    IF v_attempt IS NULL THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'rerun target missing';
     END IF;
+  END IF;
+  IF v_use <> 'Y' THEN
+    SET v_skip = '작업 사용 중지 (USE_YN = N)';
+  ELSEIF GET_LOCK(CONCAT('BAT:', p_job_cd), 0) <> 1 THEN
+    SET v_skip = '다른 실행이 잠금을 쥐고 있음 (GET_LOCK)';
+  ELSE
+    SET v_locked = 1;
+    IF p_rerun_of IS NOT NULL AND EXISTS (SELECT 1 FROM SYS_BATCH_RUN WHERE RERUN_OF_BATCH_RUN_ID = p_rerun_of AND BATCH_JOB_ID = v_job_id AND BATCH_RUN_STATUS_CD <> 'SKIPPED') THEN
+      SET v_skip = '이미 재실행된 실행 (구현 IM-434 A)';
+    ELSE
+      INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, EXECUTED_BY_ADMIN_USER_ID,
+             RERUN_OF_BATCH_RUN_ID, ATTEMPT_SN, BASE_DT, ONCE_PER_BASE_DATE_YN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)
+      VALUES (v_job_id, 'RUNNING', NOW(6), NOW(6), v_trigger, p_admin, p_rerun_of, v_attempt, p_base_dt, v_once, 'DB_EVENT', 'BATCH', p_job_cd);
+      IF v_dup = 1 THEN
+        SET v_skip = '같은 기준 일자 실행이 이미 있음 (BT-14 A)';
+      ELSE
+        SET p_run_id = LAST_INSERT_ID();
+      END IF;
+    END IF;
+  END IF;
+  IF v_skip IS NOT NULL THEN
+    IF v_locked = 1 THEN
+      DO RELEASE_LOCK(CONCAT('BAT:', p_job_cd));
+    END IF;
+    INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, EXECUTED_BY_ADMIN_USER_ID,
+           RERUN_OF_BATCH_RUN_ID, ATTEMPT_SN, BASE_DT, ONCE_PER_BASE_DATE_YN, ERROR_SUMMARY_CN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)
+    VALUES (v_job_id, 'SKIPPED', NOW(6), NOW(6), NOW(6), v_trigger, p_admin, p_rerun_of, v_attempt, p_base_dt, v_once, v_skip, 'DB_EVENT', 'BATCH', p_job_cd);
   END IF;
 END$$
 
@@ -72,7 +95,7 @@ BEGIN
 END$$
 
 -- 관리자 세션·부여 행·권한 이력 정리 SYS_ADMIN_RETENTION_PURGE (매일 04:40, AD-11 A, AD-14 A, AD-15 A, AD-20 A). 1,000행씩 나눠 지운다 (11-3)
-CREATE PROCEDURE SYS_ADMIN_RETENTION_PURGE_RUN()
+CREATE PROCEDURE SYS_ADMIN_RETENTION_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
@@ -85,7 +108,7 @@ BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
-  CALL SYS_BATCH_RUN_START('SYS_ADMIN_RETENTION_PURGE', CURDATE(), v_run);
+  CALL SYS_BATCH_RUN_START('SYS_ADMIN_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     REPEAT
       DELETE FROM SYS_ADMIN_SESSION WHERE ENDED_AT < NOW(6) - INTERVAL 90 DAY LIMIT 1000;
@@ -111,7 +134,7 @@ BEGIN
 END$$
 
 -- 퇴사 관리자 연락처 파기 SYS_ADMIN_RETIRED_PII_PURGE (매일 03:35, AD-7 A, AD-27 A): 파기 예정일이 지난 퇴사 계정의 휴대폰·이메일 암호문·해시 NULL
-CREATE PROCEDURE SYS_ADMIN_RETIRED_PII_PURGE_RUN()
+CREATE PROCEDURE SYS_ADMIN_RETIRED_PII_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
@@ -121,7 +144,7 @@ BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
-  CALL SYS_BATCH_RUN_START('SYS_ADMIN_RETIRED_PII_PURGE', CURDATE(), v_run);
+  CALL SYS_BATCH_RUN_START('SYS_ADMIN_RETIRED_PII_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     REPEAT
       UPDATE SYS_ADMIN_USER
@@ -136,7 +159,7 @@ END$$
 
 -- 회원 개인정보 파기 MBR_PII_PURGE (매일 03:30, 선행 7·11, 구현 IM-243 A): 이번에는 탈퇴 회원 재가입 판별 해시 정리 한 단계만.
 -- 만료일 당일까지 제한하고 다음 날부터 지운다 (C-140 A). 법정대리인 동의 등 다른 파기 단계는 그 테이블이 생길 때 더한다
-CREATE PROCEDURE MBR_PII_PURGE_RUN()
+CREATE PROCEDURE MBR_PII_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
@@ -146,7 +169,7 @@ BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
-  CALL SYS_BATCH_RUN_START('MBR_PII_PURGE', CURDATE(), v_run);
+  CALL SYS_BATCH_RUN_START('MBR_PII_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     REPEAT
       UPDATE MBR_MEMBER
@@ -160,7 +183,7 @@ END$$
 
 -- 시스템 보관 기한 정리 SYS_RETENTION_PURGE (매일 04:55, SY-19 A, BT-32 A, IM-210 A): 이번에는 인증번호 7일만.
 -- 상태 이력은 대상별 보관 기간이 [미정]이라 건너뛰고, 분리 보관 테이블은 1차 DDL에 없다. 결과 요약에 적는다
-CREATE PROCEDURE SYS_RETENTION_PURGE_RUN()
+CREATE PROCEDURE SYS_RETENTION_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
@@ -170,7 +193,7 @@ BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
-  CALL SYS_BATCH_RUN_START('SYS_RETENTION_PURGE', CURDATE(), v_run);
+  CALL SYS_BATCH_RUN_START('SYS_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     REPEAT
       DELETE FROM SYS_VERIFICATION_CODE WHERE COALESCE(VERIFIED_AT, INVALIDATED_AT, EXPIRES_AT) < NOW(6) - INTERVAL 7 DAY LIMIT 1000;
@@ -183,7 +206,7 @@ END$$
 
 -- 알림 발송 보관 기한 정리 SYS_NOTIFICATION_PURGE (매일 04:50, NT-3 B, NT-23 A, 구현 IM-225 A): 같은 발송 키의 행이 모두 보관 기한을 넘었을 때 함께 지운다.
 -- 결과가 끝나지 않은 행(보관 기한 NULL)이 하나라도 있는 발송 키는 남긴다. 대체 발송 자기 FK 때문에 시도 순번이 큰 행부터 지운다. 발송 키 500개씩
-CREATE PROCEDURE SYS_NOTIFICATION_PURGE_RUN()
+CREATE PROCEDURE SYS_NOTIFICATION_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
@@ -195,7 +218,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS tmp_ntf_purge_key;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
-  CALL SYS_BATCH_RUN_START('SYS_NOTIFICATION_PURGE', CURDATE(), v_run);
+  CALL SYS_BATCH_RUN_START('SYS_NOTIFICATION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     REPEAT
       DROP TEMPORARY TABLE IF EXISTS tmp_ntf_purge_key;
@@ -256,7 +279,7 @@ BEGIN
 END$$
 
 -- 월 파티션 추가·제거 PARTITION_MAINTENANCE (매월 1일 01:00, BT-19 A, BT-34 A): 1차 DDL의 월 파티션 테이블 4개 (관리자 작업 로그는 IM-215 A, 데이터 변경 로그는 IM-239 A). 대상 목록은 이 프로시저에 둔다
-CREATE PROCEDURE PARTITION_MAINTENANCE_RUN()
+CREATE PROCEDURE PARTITION_MAINTENANCE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE a1 INT DEFAULT 0;
@@ -272,7 +295,7 @@ BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
-  CALL SYS_BATCH_RUN_START('PARTITION_MAINTENANCE', CURDATE(), v_run);
+  CALL SYS_BATCH_RUN_START('PARTITION_MAINTENANCE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     CALL SYS_PARTITION_MAINTAIN('SYS_PII_ACCESS_LOG', 36, a1, d1);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a1 + d1);
@@ -294,14 +317,14 @@ DELIMITER ;
 
 -- 이벤트 (작업 목록의 주기, BT-11 A). event_scheduler = ON (db/conf/my.cnf)
 CREATE EVENT EV_MBR_PII_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '03:30:00')
-  COMMENT '회원 개인정보 파기 (선행 7, C-140 A)' DO CALL MBR_PII_PURGE_RUN();
+  COMMENT '회원 개인정보 파기 (선행 7, C-140 A)' DO CALL MBR_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL);
 CREATE EVENT EV_SYS_ADMIN_RETIRED_PII_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '03:35:00')
-  COMMENT '퇴사 관리자 연락처 파기 (AD-7 A)' DO CALL SYS_ADMIN_RETIRED_PII_PURGE_RUN();
+  COMMENT '퇴사 관리자 연락처 파기 (AD-7 A)' DO CALL SYS_ADMIN_RETIRED_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL);
 CREATE EVENT EV_SYS_ADMIN_RETENTION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:40:00')
-  COMMENT '관리자 세션·부여 행·권한 이력 정리 (AD-11 A, AD-15 A, AD-20 A)' DO CALL SYS_ADMIN_RETENTION_PURGE_RUN();
+  COMMENT '관리자 세션·부여 행·권한 이력 정리 (AD-11 A, AD-15 A, AD-20 A)' DO CALL SYS_ADMIN_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL);
 CREATE EVENT EV_SYS_NOTIFICATION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:50:00')
-  COMMENT '알림 발송 보관 기한 정리 (NT-23 A)' DO CALL SYS_NOTIFICATION_PURGE_RUN();
+  COMMENT '알림 발송 보관 기한 정리 (NT-23 A)' DO CALL SYS_NOTIFICATION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL);
 CREATE EVENT EV_SYS_RETENTION_PURGE ON SCHEDULE EVERY 1 DAY STARTS TIMESTAMP(CURDATE() + INTERVAL 1 DAY, '04:55:00')
-  COMMENT '시스템 보관 기한 정리 (SY-19 A)' DO CALL SYS_RETENTION_PURGE_RUN();
+  COMMENT '시스템 보관 기한 정리 (SY-19 A)' DO CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL);
 CREATE EVENT EV_PARTITION_MAINTENANCE ON SCHEDULE EVERY 1 MONTH STARTS TIMESTAMP(DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL 1 MONTH, '01:00:00')
-  COMMENT '월 파티션 추가·제거 (BT-19 A)' DO CALL PARTITION_MAINTENANCE_RUN();
+  COMMENT '월 파티션 추가·제거 (BT-19 A)' DO CALL PARTITION_MAINTENANCE_RUN('SCHEDULED', NULL, CURDATE(), NULL);

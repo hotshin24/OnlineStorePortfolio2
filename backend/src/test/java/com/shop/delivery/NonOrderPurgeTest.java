@@ -46,7 +46,7 @@ class NonOrderPurgeTest {
     @DisplayName("종결 + 1년이 지나면 수령인 정보만 비우고 행은 남김 (사업연도 신고기한 + 5년 전), 다시 돌려도 그대로")
     void purgesPiiAfterOneYear() {
         delivered("CURDATE() - INTERVAL 13 MONTH", "CURDATE() - INTERVAL 13 MONTH + INTERVAL 1 DAY");
-        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> run = lastRun();
         assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
         assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedShipments\": 1").contains("\"deletedShipments\": 0");
@@ -61,7 +61,7 @@ class NonOrderPurgeTest {
         assertThat(jdbc.queryForObject("SELECT RECIPIENT_NM FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 1", String.class)).isNotNull();
 
         Object purgedAt = s.get("PII_PURGED_AT");
-        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(jdbc.queryForObject("SELECT PII_PURGED_AT FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3", Object.class)).isEqualTo(purgedAt);
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = 3")).isEqualTo(1);
     }
@@ -70,7 +70,7 @@ class NonOrderPurgeTest {
     @DisplayName("1년이 안 되면 아무것도 바꾸지 않음")
     void keepsWithinOneYear() {
         delivered("CURDATE() - INTERVAL 2 MONTH", "CURDATE() - INTERVAL 2 MONTH + INTERVAL 1 DAY");
-        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(lastRun().get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedShipments\": 0");
         assertThat(jdbc.queryForObject("SELECT RECIPIENT_NM FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3", String.class)).isNotNull();
     }
@@ -81,7 +81,7 @@ class NonOrderPurgeTest {
         delivered("'2019-03-01 10:00:00'", "'2019-03-02 10:00:00'");   // 2019 사업연도 신고기한 2020-03-31 + 5년 = 2025-03-31
         List<Long> waybills = jdbc.queryForList("SELECT WAYBILL_ID FROM DLV_WAYBILL WHERE SHIPMENT_ID = 3", Long.class);
         assertThat(waybills).isNotEmpty();
-        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> run = lastRun();
         assertThat(run.get("BATCH_RUN_STATUS_CD")).as(String.valueOf(run.get("ERROR_SUMMARY_CN"))).isEqualTo("SUCCEEDED");
         assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"deletedShipments\": 1").contains("\"deletedRequests\": 1");
@@ -102,10 +102,10 @@ class NonOrderPurgeTest {
         try {
             // 세션 시각을 바꿔 CURDATE()를 정한다 (테스트 트랜잭션과 같은 연결)
             jdbc.execute("SET TIMESTAMP = UNIX_TIMESTAMP('2025-04-15 05:00:00')");   // 03-31 + 5년은 지났지만 04-30 + 5년 전
-            jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+            jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
             assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3")).isEqualTo(1);
             jdbc.execute("SET TIMESTAMP = UNIX_TIMESTAMP('2025-05-01 05:00:00')");
-            jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+            jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
             assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3")).isZero();
         } finally {
             jdbc.execute("SET TIMESTAMP = DEFAULT");
@@ -121,7 +121,7 @@ class NonOrderPurgeTest {
                 + " AND TABLE_NAME = 'DLV_WAYBILL_ITEM' AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION", String.class);
         String list = String.join(", ", cols);
         jdbc.update("INSERT INTO DLV_WAYBILL_ITEM (" + list + ") SELECT " + selectWith3(cols) + " FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4");
-        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> run = lastRun();
         assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"mergedWithOrderShipments\": 1").contains("\"deletedShipments\": 0")
                 .contains("\"piiPurgedShipments\": 0");

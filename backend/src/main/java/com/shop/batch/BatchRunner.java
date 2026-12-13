@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * 앱 배치 공통 실행기 (IM-75 A, 배치 BT-1~BT-8·BT-18·BT-22).
@@ -29,6 +30,9 @@ import java.util.function.Function;
  *   <li>건수·실패 건 목록·상태로 실행 행을 끝내고 같은 트랜잭션에서 잠금을 푼다.</li>
  * </ol>
  * 행위자는 BATCH + 작업 코드 (BT-22 A). 만료된 잠금을 넘겨받으면 앞 실행 중 행을 중단으로 끝낸다 (BT-17 A, 구현 IM-256 A).
+ * 실행 계기·관리자·원래 실행은 {@link #withLaunch}로 받고, 없으면 정기 실행이다 (BT-57 A, 구현 IM-430 A).
+ * 하루 한 번 작업은 기준 일자(지정 없으면 오늘)를 채우고, 작업 행 잠금 뒤 같은 기준 일자 실행(재실행 제외)이 있거나
+ * 같은 원래 실행의 재실행이 이미 있으면 건너뜀 행만 남긴다 (BT-14 A, 구현 IM-432 A·IM-434 A).
  */
 @Service
 public class BatchRunner {
@@ -36,6 +40,9 @@ public class BatchRunner {
     private static final Logger log = LoggerFactory.getLogger(BatchRunner.class);
     /** 죽은 실행을 중단으로 끝낼 때 오류 요약 (BT-17 A) */
     public static final String ABORT_SUMMARY = "진행 없음 한도 초과";
+    static final String SAME_DAY_SUMMARY = "같은 기준 일자 실행이 이미 있음 (BT-14 A)";
+    static final String RERUN_DONE_SUMMARY = "이미 재실행된 실행 (구현 IM-434 A)";
+    private static final ThreadLocal<BatchLaunch> LAUNCH = new ThreadLocal<>();
 
     /** 배치 본문 */
     public interface Body {
@@ -56,6 +63,17 @@ public class BatchRunner {
         this.instance = props.instanceName() != null && !props.instanceName().isBlank() ? props.instanceName() : host();
     }
 
+    /** 이 스레드에서 부르는 run()을 launch 계기로 실행한다 (수동 실행·재실행, 구현 IM-430 A) */
+    public static <T> T withLaunch(BatchLaunch launch, Supplier<T> work) {
+        BatchLaunch before = LAUNCH.get();
+        LAUNCH.set(launch);
+        try {
+            return work.get();
+        } finally {
+            if (before == null) LAUNCH.remove(); else LAUNCH.set(before);
+        }
+    }
+
     /** 실행한 실행 행을 돌려준다. 다른 실행이 잠금을 쥐고 있어 시작하지 않았으면 null */
     public BatchRunRow run(String jobCd, Body body) {
         return ActorContext.callAs(Actor.batch(jobCd), () -> {
@@ -70,6 +88,12 @@ public class BatchRunner {
             run.executionServerNm = instance;
             run.applicationVer = props.applicationVersion();
             run.logTraceKeyVal = "batch-" + UUID.randomUUID().toString().substring(0, 18);
+            BatchLaunch launch = LAUNCH.get() != null ? LAUNCH.get() : BatchLaunch.SCHEDULED;
+            run.executionTriggerCd = launch.triggerCd();
+            run.executedByAdminUserId = launch.adminId();
+            run.rerunOfBatchRunId = launch.rerunOf();
+            run.attemptSn = launch.attemptSn();
+            run.baseDt = launch.baseDt() != null ? launch.baseDt() : "Y".equals(job.oncePerBaseDateYn) ? start.toLocalDate() : null;
             if (!"Y".equals(job.useYn)) {
                 run.batchRunStatusCd = "SKIPPED";
                 run.endedAt = start;
@@ -78,9 +102,20 @@ public class BatchRunner {
                 return run;
             }
             run.batchRunStatusCd = "RUNNING";
+            String[] skip = new String[1];
             Boolean locked = tx.execute(s -> {
                 // 작업 행을 먼저 잠근다: 실행 행 INSERT의 FK 공유 잠금 뒤 작업 행 UPDATE로 두 서버가 교착하지 않게 (구현 IM-257 A 동시성 테스트에서 찾음)
                 mapper.lockJobRow(job.batchJobId);
+                if (run.rerunOfBatchRunId != null && mapper.existsRerunOf(run.rerunOfBatchRunId)) skip[0] = RERUN_DONE_SUMMARY;
+                else if (run.baseDt != null && "Y".equals(job.oncePerBaseDateYn) && run.rerunOfBatchRunId == null
+                        && mapper.existsOnceRun(job.batchJobId, run.baseDt)) skip[0] = SAME_DAY_SUMMARY;
+                if (skip[0] != null) {
+                    run.batchRunStatusCd = "SKIPPED";
+                    run.endedAt = start;
+                    run.errorSummaryCn = skip[0];
+                    mapper.insertRun(run);
+                    return false;
+                }
                 mapper.insertRun(run);
                 // 만료된 잠금을 잡을 때 앞 실행이 아직 실행 중이면 중단으로 끝낸다 (BT-17 A, 구현 IM-256 A)
                 mapper.abortExpiredCurrentRun(job.batchJobId, start, ABORT_SUMMARY, jobCd);
@@ -90,6 +125,10 @@ public class BatchRunner {
                 }
                 return true;
             });
+            if (skip[0] != null) {
+                log.info("배치 {}: {}", jobCd, skip[0]);
+                return run;
+            }
             if (!Boolean.TRUE.equals(locked)) {
                 log.debug("배치 {}: 다른 실행이 잠금을 쥐고 있어 건너뜀", jobCd);
                 return null;

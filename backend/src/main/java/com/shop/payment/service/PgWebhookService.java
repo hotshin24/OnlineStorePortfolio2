@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
@@ -120,6 +121,7 @@ public class PgWebhookService {
     // ================================================================ 처리
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.pay-webhook-process:PT1M}", initialDelayString = "PT50S")
+    @BatchJob(PROCESS_JOB)
     public BatchRunRow processInbox() {
         return runner.run(PROCESS_JOB, ctx -> {
             long after = 0;

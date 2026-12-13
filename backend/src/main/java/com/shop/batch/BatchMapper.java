@@ -12,6 +12,12 @@ public interface BatchMapper {
 
     int insertRun(BatchRunRow row);
 
+    /** 같은 기준 일자의 하루 한 번 실행(실행 중·성공·일부 실패, 재실행 제외)이 있는지 (BT-14 A, 구현 IM-432 A) */
+    boolean existsOnceRun(@Param("jobId") long jobId, @Param("baseDt") java.time.LocalDate baseDt);
+
+    /** 이 실행을 원래 실행으로 가리키는 재실행이 이미 있는지 (구현 IM-434 A) */
+    boolean existsRerunOf(@Param("runId") long runId);
+
     /** 작업 행 잠금 (실행 행 INSERT 전) */
     Long lockJobRow(@Param("jobId") long jobId);
 

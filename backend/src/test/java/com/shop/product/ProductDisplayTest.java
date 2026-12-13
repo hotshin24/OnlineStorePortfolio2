@@ -293,8 +293,10 @@ class ProductDisplayTest {
     @DisplayName("매일 검증: 규칙 8개를 모두 보고, 넣은 위반(자기 참조, 공개됐는데 고시 없음)이 규칙별 건수에 잡힘. 고치지는 않음 (IM-175 A)")
     @SuppressWarnings("unchecked")
     void dailyCheck() {
-        Map<String, Long> base = checks(batch.dailyCheck());
+        BatchRunRow first = batch.dailyCheck();
+        Map<String, Long> base = checks(first);
         assertThat(base.keySet()).containsExactlyElementsOf(ProductDisplayBatchService.RULES);
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", first.batchRunId);   // 하루 한 번 작업이라 같은 날 두 번째 정기 실행은 건너뜀 (BT-14 A, 구현 IM-432 A)
         jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = STYLE_ID WHERE STYLE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = '2026-11-01 10:00:00' WHERE STYLE_ID = ?", STYLE);   // 고시 이력은 지운 상태
         BatchRunRow run = batch.dailyCheck();

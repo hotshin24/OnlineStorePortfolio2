@@ -345,12 +345,12 @@ class NotificationTest {
         vendor.prepareSendFailure(PHONE, "ALIMTALK", "RECIPIENT_REJECTED");
         sendScope(scope);   // 알림톡 실패 → LMS 접수 (결과 대기)
         jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET RETAIN_UNTIL_AT = '2000-01-01' WHERE SEND_KEY_VAL = ? AND RETAIN_UNTIL_AT IS NOT NULL", scope);
-        jdbc.update("CALL SYS_NOTIFICATION_PURGE_RUN()");
+        jdbc.update("CALL SYS_NOTIFICATION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, scope)).isEqualTo(2);   // LMS 결과 전이라 남김
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);   // 기준 일자마다 한 번만 도는 작업 (BT-14 A)
         jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET NOTIFICATION_SEND_STATUS_CD = 'DELIVERED', RESULT_AT = '1999-12-01', RETAIN_UNTIL_AT = '2000-01-01'"
                 + " WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 2", scope);
-        jdbc.update("CALL SYS_NOTIFICATION_PURGE_RUN()");
+        jdbc.update("CALL SYS_NOTIFICATION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, scope)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID <= ?", Integer.class, maxSendId))
                 .isGreaterThan(0);   // 테스트 데이터 행은 기한 전이라 그대로

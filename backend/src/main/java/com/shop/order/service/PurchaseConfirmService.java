@@ -1,5 +1,6 @@
 package com.shop.order.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
@@ -81,6 +82,7 @@ public class PurchaseConfirmService {
     }
 
     @Scheduled(cron = "${shop.batch.schedule.ord-auto-purchase-confirm:0 0 2 * * *}", zone = "Asia/Seoul")
+    @BatchJob(AUTO_JOB)
     public BatchRunRow autoConfirm() {
         return runner.run(AUTO_JOB, ctx -> {
             LocalDateTime cutoff = cutoff(ctx.now());

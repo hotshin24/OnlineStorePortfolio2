@@ -1,5 +1,6 @@
 package com.shop.product.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
@@ -44,6 +45,7 @@ public class ProductDisplayBatchService {
     }
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.prd-display-start:PT1M}", initialDelayString = "PT55S")
+    @BatchJob(DISPLAY_JOB)
     public BatchRunRow startDisplay() {
         return runner.run(DISPLAY_JOB, ctx -> {
             long after = 0;
@@ -69,6 +71,7 @@ public class ProductDisplayBatchService {
     }
 
     @Scheduled(cron = "${shop.batch.schedule.prd-daily-check:0 10 5 * * *}", zone = "Asia/Seoul")
+    @BatchJob(CHECK_JOB)
     public BatchRunRow dailyCheck() {
         return runner.run(CHECK_JOB, ctx -> checks.run(ctx, CHECK_JOB, "상품 매일 검증", RULES, mapper::countCheck, mapper::check, null));
     }

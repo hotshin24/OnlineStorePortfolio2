@@ -13,12 +13,24 @@
 
     <insert id="insertRun" useGeneratedKeys="true" keyProperty="batchRunId">
         INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, ATTEMPT_SN,
+                                   EXECUTED_BY_ADMIN_USER_ID, RERUN_OF_BATCH_RUN_ID, BASE_DT,
                                    ONCE_PER_BASE_DATE_YN, TARGET_CNT, SUCCESS_CNT, FAILURE_CNT, SKIP_CNT, ERROR_SUMMARY_CN,
                                    EXECUTION_SERVER_NM, APPLICATION_VER, LOG_TRACE_KEY_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{batchJobId}, #{batchRunStatusCd}, #{startedAt}, #{endedAt}, #{lastProgressAt}, #{executionTriggerCd}, #{attemptSn},
+                #{executedByAdminUserId}, #{rerunOfBatchRunId}, #{baseDt},
                 #{oncePerBaseDateYn}, #{targetCnt}, #{successCnt}, #{failureCnt}, #{skipCnt}, #{errorSummaryCn},
                 #{executionServerNm}, #{applicationVer}, #{logTraceKeyVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <select id="existsOnceRun" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN
+                        WHERE BATCH_JOB_ID = #{jobId} AND BASE_DT = #{baseDt} AND ONCE_PER_BASE_DATE_YN = 'Y'
+                          AND BATCH_RUN_STATUS_CD IN ('RUNNING', 'SUCCEEDED', 'PARTIAL_FAILED') AND EXECUTION_TRIGGER_CD &lt;&gt; 'RERUN')
+    </select>
+
+    <select id="existsRerunOf" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN WHERE RERUN_OF_BATCH_RUN_ID = #{runId} AND BATCH_RUN_STATUS_CD &lt;&gt; 'SKIPPED')
+    </select>
 
     <update id="acquireLock">
         UPDATE SYS_BATCH_JOB

@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.DailyChecks;
@@ -43,6 +44,7 @@ public class PaymentDailyCheckService {
     }
 
     @Scheduled(cron = "${shop.batch.schedule.pay-daily-check:0 30 5 * * *}", zone = "Asia/Seoul")
+    @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
         return runner.run(JOB, ctx -> checks.run(ctx, JOB, "결제 매일 검증", RULES, mapper::countCheck, mapper::check, this::flag));
     }

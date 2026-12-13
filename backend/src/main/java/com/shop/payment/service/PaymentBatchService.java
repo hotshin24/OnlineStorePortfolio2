@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
@@ -62,6 +63,7 @@ public class PaymentBatchService {
     // ================================================================ 결제 기한 경과 주문 만료
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.ord-payment-expiry:PT5M}", initialDelayString = "PT30S")
+    @BatchJob(EXPIRY_JOB)
     public BatchRunRow expireOverdueOrders() {
         return runner.run(EXPIRY_JOB, ctx -> {
             long after = 0;
@@ -101,6 +103,7 @@ public class PaymentBatchService {
     // ================================================================ 결과 불명 승인 조회
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.pay-approval-inquiry:PT1M}", initialDelayString = "PT40S")
+    @BatchJob(INQUIRY_JOB)
     public BatchRunRow inquireUnknownApprovals() {
         return runner.run(INQUIRY_JOB, ctx -> {
             // ① 승인 요청 뒤 멈춘 인증 완료 → 결과 불명 (3-6 A)

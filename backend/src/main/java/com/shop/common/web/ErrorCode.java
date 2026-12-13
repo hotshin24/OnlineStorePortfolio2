@@ -194,7 +194,18 @@ public enum ErrorCode {
     ACCESS_REASON_REQUIRED(HttpStatus.BAD_REQUEST),        // 개인정보 조회에 조회 사유 머리글 X-Access-Reason이 없거나 값이 틀림, 기타인데 설명 없음 (IM-315 A)
     ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음 (IM-317 A·IM-318 A)
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원번호 (IM-319 A)
-    ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR);   // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림 (IM-320 A)
+    ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR),  // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림 (IM-320 A)
+    // 배치 운영 (IM-429 A~IM-436 A, 배치 BT-57 A)
+    BATCH_JOB_NOT_FOUND(HttpStatus.NOT_FOUND),             // 없는 작업 코드
+    BATCH_RUN_NOT_FOUND(HttpStatus.NOT_FOUND),             // 없는 실행
+    BATCH_JOB_NOT_IMPLEMENTED(HttpStatus.CONFLICT),        // 작업 행만 있고 코드가 없는 작업 (IM-429 A)
+    BATCH_JOB_DISABLED(HttpStatus.CONFLICT),               // 사용 중지 작업 (BT-57 A)
+    BATCH_JOB_RUNNING(HttpStatus.CONFLICT),                // 실행 중인 작업 (BT-57 A)
+    BATCH_ALREADY_RAN(HttpStatus.CONFLICT),                // 하루 한 번 작업이 같은 기준 일자에 이미 실행됨, 재실행만 (BT-14 A, BT-57 A)
+    BATCH_BASE_DATE_INVALID(HttpStatus.BAD_REQUEST),       // 이 작업이 받지 않는 기준 일자 (IM-432 A)
+    BATCH_RUN_NOT_RERUNNABLE(HttpStatus.CONFLICT),         // 실행 중·건너뜀 실행이거나 묶음의 마지막 시도가 아님 (IM-434 A)
+    BATCH_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 조회 기간·쪽 번호가 틀림 (IM-436 A)
+    BATCH_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE);      // 수동 실행 대기열이 가득 참 (IM-430 A)
 
     private final HttpStatus status;
 

@@ -6,6 +6,7 @@ import com.shop.admin.domain.AdminAccountRows.User;
 import com.shop.admin.domain.AdminSessionRow;
 import com.shop.admin.mapper.AdminAccountMapper;
 import com.shop.admin.mapper.AdminMapper;
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
@@ -43,6 +44,7 @@ public class AdminInactiveLockService {
     }
 
     @Scheduled(cron = "${shop.batch.schedule.sys-admin-inactive-lock:0 0 3 * * *}", zone = "Asia/Seoul")
+    @BatchJob(JOB)
     public BatchRunRow lockInactive() {
         return runner.run(JOB, ctx -> {
             LocalDateTime before = ctx.now().minus(props.longInactiveLockPeriod());

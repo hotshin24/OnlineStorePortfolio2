@@ -126,7 +126,7 @@ class StatTest {
     }
 
     private void run(String proc, LocalDate base) {
-        jdbc.update("CALL " + proc + "(?)", base);
+        jdbc.update("CALL " + proc + "('SCHEDULED', NULL, ?, NULL)", base);
     }
 
     private List<Map<String, Object>> runs(String jobCd) {
@@ -199,8 +199,8 @@ class StatTest {
     @DisplayName("집계 프로시저: 일 매출·상품 판매·일 회원 행이 원천을 따로 더한 값과 같고, 채널마다 0 행이 있다")
     void aggregatesMatchSources() {
         for (LocalDate base : List.of(LocalDate.of(2026, 11, 20), TO)) {
-            run("PRD_SALES_AGGREGATE_RUN_FOR", base);
-            run("SYS_STAT_DAILY_AGGREGATE_RUN_FOR", base);
+            run("PRD_SALES_AGGREGATE_RUN", base);
+            run("SYS_STAT_DAILY_AGGREGATE_RUN", base);
         }
         assertThat(runs(StatService.JOB_STAT)).extracting(r -> r.get("BATCH_RUN_STATUS_CD")).containsExactly("SUCCEEDED", "SUCCEEDED");
         assertThat(runs(StatService.JOB_PRD)).extracting(r -> r.get("BATCH_RUN_STATUS_CD")).containsExactly("SUCCEEDED", "SUCCEEDED");
@@ -249,19 +249,19 @@ class StatTest {
     @Test
     @DisplayName("다시 실행: 매출·상품은 같은 값으로 다시 넣고, 회원 상태별 수는 처음 값 그대로, 같은 기준 일자 두 번째 정기 실행은 건너뜀")
     void rerunIsIdempotent() {
-        run("SYS_STAT_DAILY_AGGREGATE_RUN_FOR", TO);
-        run("PRD_SALES_AGGREGATE_RUN_FOR", TO);
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
+        run("PRD_SALES_AGGREGATE_RUN", TO);
         String q = "SELECT SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_AMT, CANCEL_REFUND_AMT, NET_SALES_AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
         String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCEL_QTY, CANCEL_AMT FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
         List<Map<String, Object>> first = jdbc.queryForList(q, TO.minusDays(7), TO), firstP = jdbc.queryForList(qp, TO.minusDays(7), TO);
         // 같은 기준 일자 정기 실행은 UK로 건너뜀 (BT-14 A)
-        run("SYS_STAT_DAILY_AGGREGATE_RUN_FOR", TO);
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         assertThat(runs(StatService.JOB_STAT)).extracting(r -> r.get("BATCH_RUN_STATUS_CD")).containsExactly("SUCCEEDED", "SKIPPED");
         // 실행 행을 지우고 다시 (수동 재실행 대신): 매출 같음, 회원 상태 수는 고치지 않음
         jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET ACTIVE_MEMBER_CNT = 999, GRADE_MEMBER_COUNT_JSON = JSON_OBJECT('WELCOME', 999) WHERE STAT_DT = ? AND JOIN_SALES_CHANNEL_CD = 'PC'", TO.minusDays(3));
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
-        run("SYS_STAT_DAILY_AGGREGATE_RUN_FOR", TO);
-        run("PRD_SALES_AGGREGATE_RUN_FOR", TO);
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
+        run("PRD_SALES_AGGREGATE_RUN", TO);
         assertThat(jdbc.queryForList(q, TO.minusDays(7), TO)).isEqualTo(first);
         assertThat(jdbc.queryForList(qp, TO.minusDays(7), TO)).isEqualTo(firstP);
         assertThat(jdbc.queryForObject("SELECT ACTIVE_MEMBER_CNT FROM SYS_STAT_DAILY_MEMBER WHERE STAT_DT = ? AND JOIN_SALES_CHANNEL_CD = 'PC'", Integer.class, TO.minusDays(3)))
@@ -317,8 +317,8 @@ class StatTest {
         List<Map<String, Object>> liveP = stats.products(TO.minusDays(1), TO, "SKU", 100);
         List<Map<String, Object>> liveM = stats.members(TO, TO, null);
 
-        run("SYS_STAT_DAILY_AGGREGATE_RUN_FOR", TO);
-        run("PRD_SALES_AGGREGATE_RUN_FOR", TO);
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
+        run("PRD_SALES_AGGREGATE_RUN", TO);
         clock.set(TO.plusDays(1).atTime(10, 0));
         List<Map<String, Object>> stored = stats.sales(TO.minusDays(1), TO.plusDays(1), null);
         assertThat(stored).hasSize(9);
@@ -351,7 +351,7 @@ class StatTest {
         List<Future<?>> fs = new ArrayList<>();
         for (int i = 0; i < 2; i++)
             fs.add(ex.submit(() -> {
-                try (Connection c = ds.getConnection(); CallableStatement s = c.prepareCall("{CALL PRD_SALES_AGGREGATE_RUN_FOR(?)}")) {
+                try (Connection c = ds.getConnection(); CallableStatement s = c.prepareCall("{CALL PRD_SALES_AGGREGATE_RUN('SCHEDULED', NULL, ?, NULL)}")) {
                     s.setObject(1, base);
                     gate.await(10, TimeUnit.SECONDS);
                     s.execute();

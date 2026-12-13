@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배치 운영 API (배치 BT-57 A, 구현 IM-429 A~IM-436 A) -->
+<mapper namespace="com.shop.batch.admin.BatchAdminMapper">
+
+    <sql id="jobCols">
+        j.BATCH_JOB_ID, j.JOB_CD, j.JOB_NM, j.JOB_DESC, j.OWNER_DOMAIN_CD, j.EXECUTION_MEANS_CD, j.USE_YN, j.USE_STATUS_CHANGED_AT, j.STOP_REASON_CN,
+        j.EXECUTION_LIMIT_MINUTE_CNT, j.NO_PROGRESS_LIMIT_MINUTE_CNT, j.RESPONSIBLE_ADMIN_USER_ID, j.SCHEDULE_DESC, j.EXPECTED_INTERVAL_MINUTE_CNT,
+        j.ONCE_PER_BASE_DATE_YN, j.AUTO_RETRY_CNT, j.PII_PURGE_YN, j.LOCK_EXPIRES_AT, j.LOCK_OWNER_INSTANCE_NM, j.CURRENT_BATCH_RUN_ID,
+        j.LAST_ALERTED_AT, j.LAST_ALERT_REASON_CD
+    </sql>
+
+    <sql id="runCols">
+        r.BATCH_RUN_ID, r.BATCH_JOB_ID, j.JOB_CD, r.BATCH_RUN_STATUS_CD, r.STARTED_AT, r.ENDED_AT, r.LAST_PROGRESS_AT, r.EXECUTION_TRIGGER_CD,
+        r.EXECUTED_BY_ADMIN_USER_ID, r.RERUN_OF_BATCH_RUN_ID, r.ATTEMPT_SN, r.BASE_DT, r.ONCE_PER_BASE_DATE_YN, r.TARGET_CNT, r.SUCCESS_CNT,
+        r.FAILURE_CNT, r.SKIP_CNT, r.ERROR_SUMMARY_CN, r.EXECUTION_SERVER_NM
+    </sql>
+
+    <select id="findJobs" resultType="com.shop.batch.admin.BatchViews$JobView">
+        SELECT <include refid="jobCols"/> FROM SYS_BATCH_JOB j WHERE j.DELETED_AT IS NULL ORDER BY j.BATCH_JOB_ID
+    </select>
+
+    <select id="findJob" resultType="com.shop.batch.admin.BatchViews$JobView">
+        SELECT <include refid="jobCols"/> FROM SYS_BATCH_JOB j WHERE j.JOB_CD = #{jobCd} AND j.DELETED_AT IS NULL
+    </select>
+
+    <select id="findLastRuns" resultType="com.shop.batch.admin.BatchViews$RunView">
+        SELECT <include refid="runCols"/>
+          FROM SYS_BATCH_RUN r
+          JOIN (SELECT BATCH_JOB_ID, MAX(BATCH_RUN_ID) AS ID FROM SYS_BATCH_RUN GROUP BY BATCH_JOB_ID) m ON m.ID = r.BATCH_RUN_ID
+          JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+    </select>
+
+    <select id="findRecentRuns" resultType="com.shop.batch.admin.BatchViews$RunView">
+        SELECT <include refid="runCols"/>
+          FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+         WHERE r.BATCH_JOB_ID = #{jobId}
+         ORDER BY r.BATCH_RUN_ID DESC LIMIT #{limit}
+    </select>
+
+    <sql id="runWhere">
+        WHERE r.STARTED_AT &gt;= #{from} AND r.STARTED_AT &lt; #{to}
+        <if test="jobCd != null"> AND j.JOB_CD = #{jobCd}</if>
+        <if test="status != null"> AND r.BATCH_RUN_STATUS_CD = #{status}</if>
+    </sql>
+
+    <select id="findRuns" resultType="com.shop.batch.admin.BatchViews$RunView">
+        SELECT <include refid="runCols"/>
+          FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+        <include refid="runWhere"/>
+         ORDER BY r.BATCH_RUN_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countRuns" resultType="long">
+        SELECT COUNT(*) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+        <include refid="runWhere"/>
+    </select>
+
+    <select id="findRun" resultType="com.shop.batch.admin.BatchViews$RunView">
+        SELECT <include refid="runCols"/>, r.FAILED_ITEM_JSON, r.RESULT_SUMMARY_JSON, r.PARAMETER_JSON
+          FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+         WHERE r.BATCH_RUN_ID = #{runId}
+    </select>
+
+    <select id="findReruns" resultType="com.shop.batch.admin.BatchViews$RunView">
+        SELECT <include refid="runCols"/>
+          FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+         WHERE r.RERUN_OF_BATCH_RUN_ID = #{runId}
+         ORDER BY r.BATCH_RUN_ID
+    </select>
+
+    <select id="existsRunning" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = #{jobId} AND BATCH_RUN_STATUS_CD = 'RUNNING')
+    </select>
+
+    <update id="callJob" statementType="CALLABLE">
+        {CALL ${proc}(#{trigger}, #{adminId,jdbcType=BIGINT}, #{baseDt,jdbcType=DATE}, #{rerunOf,jdbcType=BIGINT})}
+    </update>
+</mapper>

@@ -14,6 +14,9 @@ public class BatchRunRow extends Audited {
     public LocalDateTime lastProgressAt;
     public String executionTriggerCd = "SCHEDULED";
     public int attemptSn = 1;
+    public Long executedByAdminUserId;
+    public Long rerunOfBatchRunId;
+    public java.time.LocalDate baseDt;
     public String oncePerBaseDateYn;
     public int targetCnt;
     public int successCnt;

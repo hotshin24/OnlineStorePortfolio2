@@ -3,6 +3,7 @@ package com.shop.inventory.service;
 import com.shop.batch.BatchAlerts;
 import com.shop.batch.BatchJobRow;
 import com.shop.batch.BatchMapper;
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
@@ -84,6 +85,7 @@ public class InventoryReconService {
     }
 
     @Scheduled(cron = "${shop.batch.schedule.inv-recon:0 0 1 * * *}", zone = "Asia/Seoul")
+    @BatchJob(JOB)
     public BatchRunRow recon() {
         return runner.run(JOB, ctx -> {
             checks.run(ctx, JOB, "재고 매일 검증", RULES, mapper::countCheck, mapper::check, this::mark);

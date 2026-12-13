@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
@@ -386,11 +387,13 @@ public class RefundProcessor {
     // ================================================================ 배치
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.pay-refund-process:PT1M}", initialDelayString = "PT50S")
+    @BatchJob(REFUND_JOB)
     public BatchRunRow processDueRefunds() {
         return runner.run(REFUND_JOB, ctx -> page(ctx, a -> mapper.findRefundDue(ctx.now(), a, ctx.pageSize()), "REFUND:", this::process));
     }
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.pay-cancel-inquiry:PT1M}", initialDelayString = "PT55S")
+    @BatchJob(CANCEL_JOB)
     public BatchRunRow inquireAndRetryCancels() {
         return runner.run(CANCEL_JOB, ctx -> {
             page(ctx, a -> mapper.findCancelInquiryDue(ctx.now(), a, ctx.pageSize()), "CANCEL_INQUIRY:", this::inquireCancel);

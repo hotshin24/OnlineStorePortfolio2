@@ -281,7 +281,7 @@ class MemberAccountTest {
         jdbc.update(back, 1, b.id());   // 어제 만료 → 지움
         jdbc.update(back, 0, a.id());   // 오늘 만료 → 당일까지 남김 (C-140 A)
         long maxRun = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
-        jdbc.execute("CALL MBR_PII_PURGE_RUN()");
+        jdbc.execute("CALL MBR_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(jdbc.queryForObject("SELECT REJOIN_CHECK_CI_HASH FROM MBR_MEMBER WHERE MEMBER_ID = ?", byte[].class, b.id())).isNull();
         assertThat(jdbc.queryForObject("SELECT REJOIN_CHECK_CI_HASH FROM MBR_MEMBER WHERE MEMBER_ID = ?", byte[].class, a.id())).isNotNull();
         assertThat(jdbc.queryForObject("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"

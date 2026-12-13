@@ -386,13 +386,13 @@ class AdminAccountTest {
                 + " RECIPIENT_ENC, HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " VALUES ('ADMIN_LOGIN', 'SMS', 'ADMIN', ?, UNHEX(SHA2('x', 256)), X'01', 'v1', UNHEX(SHA2('1', 256)), NOW(6) - INTERVAL 10 DAY, 5, 0, 'ADMIN', '1')", id);
 
-        jdbc.execute("CALL SYS_ADMIN_RETENTION_PURGE_RUN()");
+        jdbc.execute("CALL SYS_ADMIN_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> r1 = lastRun("SYS_ADMIN_RETENTION_PURGE");
         assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
         assertThat(r1.get("RESULT_SUMMARY_JSON").toString()).contains("\"sessions\": 1").contains("\"userRoles\": 1").contains("\"permissionChangeHists\": 1");
         assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID = ?", id)).isZero();
 
-        jdbc.execute("CALL SYS_ADMIN_RETIRED_PII_PURGE_RUN()");
+        jdbc.execute("CALL SYS_ADMIN_RETIRED_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> u = user(id);
         assertThat(u.get("MOBILE_PHONE_NUMBER_ENC")).isNull();
         assertThat(u.get("MOBILE_PHONE_NUMBER_HASH")).isNull();
@@ -403,7 +403,7 @@ class AdminAccountTest {
         // 다른 연결이 잠금을 쥐고 있으면 건너뜀 행만 (BT-4 A)
         try (Connection other = ds.getConnection(); Statement st = other.createStatement()) {
             st.execute("SELECT GET_LOCK('BAT:SYS_RETENTION_PURGE', 0)");
-            jdbc.execute("CALL SYS_RETENTION_PURGE_RUN()");
+            jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
             Map<String, Object> skipped = lastRun("SYS_RETENTION_PURGE");
             assertThat(skipped.get("BATCH_RUN_STATUS_CD")).isEqualTo("SKIPPED");
             assertThat(skipped.get("ERROR_SUMMARY_CN").toString()).contains("GET_LOCK");
@@ -412,7 +412,7 @@ class AdminAccountTest {
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);   // 같은 기준 일자 건너뜀을 피함
         // 지울 행 수: 이 테스트의 행 1 + 실제 DB 시각으로 7일이 지난 테스트 데이터 인증번호 행 (인증번호 행 1, 알림 IM-233 A 테스트 데이터)
         int due = count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE COALESCE(VERIFIED_AT, INVALIDATED_AT, EXPIRES_AT) < NOW(6) - INTERVAL 7 DAY");
-        jdbc.execute("CALL SYS_RETENTION_PURGE_RUN()");
+        jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> r3 = lastRun("SYS_RETENTION_PURGE");
         assertThat(r3.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
         assertThat(r3.get("RESULT_SUMMARY_JSON").toString()).contains("\"verificationCodes\": " + due).contains("statusHist");
@@ -444,7 +444,7 @@ class AdminAccountTest {
             jdbc.execute("DROP TABLE IF EXISTS T_PARTITION_TEST");
         }
         // 실제 작업: 접속 기록·외부 인증 연동 로그는 이미 앞서 있으므로 지우거나 더할 것이 없을 수 있다
-        jdbc.execute("CALL PARTITION_MAINTENANCE_RUN()");
+        jdbc.execute("CALL PARTITION_MAINTENANCE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(lastRun("PARTITION_MAINTENANCE").get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
     }
 

@@ -1,5 +1,6 @@
 package com.shop.product.service;
 
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
@@ -78,6 +79,7 @@ public class PriceBatchService {
     // ================================================================ 가격 반영
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.prd-price-apply:PT1M}", initialDelayString = "PT50S")
+    @BatchJob(APPLY_JOB)
     public BatchRunRow applyPrices() {
         return runner.run(APPLY_JOB, ctx -> {
             long after = 0;
@@ -357,6 +359,7 @@ public class PriceBatchService {
     // ================================================================ 결재 기한 경과
 
     @Scheduled(fixedDelayString = "${shop.batch.schedule.prd-price-approval-expiry:PT10M}", initialDelayString = "PT55S")
+    @BatchJob(EXPIRY_JOB)
     public BatchRunRow expireApprovals() {
         return runner.run(EXPIRY_JOB, ctx -> {
             long after = 0;

@@ -2,6 +2,7 @@ package com.shop.notification.service;
 
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
+import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.notification.NotificationProperties;
 import com.shop.notification.mapper.NotificationMapper;
@@ -36,6 +37,7 @@ public class NotificationBatchService {
 
     /** 발송 (10초마다, NT-2 A·NT-22 A): 잡을 행이 없을 때까지 묶음으로 잡아 보낸다. 대체 행은 같은 실행 안에서 다음 묶음으로 잡힌다 */
     @Scheduled(fixedDelayString = "${shop.batch.schedule.sys-notification-send:PT10S}", initialDelayString = "PT20S")
+    @BatchJob(SEND_JOB)
     public BatchRunRow send() {
         return runner.run(SEND_JOB, ctx -> {
             for (int round = 0; round < 100; round++) {
@@ -48,6 +50,7 @@ public class NotificationBatchService {
 
     /** 결과 조회 (5분마다, NT-18 A): 결과 조회 대기 시간이 지난 접수 행 */
     @Scheduled(fixedDelayString = "${shop.batch.schedule.sys-notification-result-inquiry:PT5M}", initialDelayString = "PT50S")
+    @BatchJob(INQUIRY_JOB)
     public BatchRunRow inquire() {
         return runner.run(INQUIRY_JOB, ctx -> {
             long after = 0;
@@ -63,6 +66,7 @@ public class NotificationBatchService {
 
     /** 업무 반영 다시 처리 (10분마다, NT-19 A) */
     @Scheduled(fixedDelayString = "${shop.batch.schedule.sys-notification-apply-retry:PT10M}", initialDelayString = "PT55S")
+    @BatchJob(APPLY_RETRY_JOB)
     public BatchRunRow applyRetry() {
         return runner.run(APPLY_RETRY_JOB, ctx -> {
             long after = 0;
