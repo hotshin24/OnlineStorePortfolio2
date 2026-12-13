@@ -169,6 +169,12 @@ C.append(_h1213cm('CM-52', '`STOCK_POLICY.CORPORATE_TAX_FILING_DUE`',
  '구현 계정 넘김: `V16__dlv_batch_events.sql`이 03-31을 상수로 씀(정책값으로 읽거나 04-30으로). 1차 공통코드 시드는 아직 없음.'))
 C.append(_h1213cm('CM-53', '`ORDER_POLICY.EXPIRED_ORDER_RETENTION`, 주문 정책명세 결제 만료 주문 조',
  '30일 삭제 그대로. 정책값 설명과 주문 정책명세 결제 만료 주문 항 끝 문장에 해석(결제 전 만료 주문은 대금결제·공급이 없고 청약 수신 확인 전이라 전자상거래법 시행령 6조 1항 5년 보존 대상이 아님)과 [확인 필요: 법무]. 주문결정 3-5 A 그대로, 구현 그대로.'))
+# 2026-12-13 결제 정책값 [예] 확정 (CM-54~CM-55, choineiu24 계정). 질문 원문은 handoff/orig_2026-12-13-cmpay.md (handoff/q1213cmpay.py)
+from q1213cmpay import entry as _h1213cp
+C.append(_h1213cp('CM-54', '`PAYMENT_POLICY` 구현 설정값 13개 (승인 3, 조회 2, 취소 4, 웹훅 4)',
+ '13개 모두 지금 값으로 확정, [예] 표시를 지우고 근거에 CM-54 A(`common/data.py` `_cm54`, CM-51 A와 같은 방식). 공통코드 정책명세 정책값 항. 구현 설정값은 그대로라 구현 계정에 넘길 일 없음.'))
+C.append(_h1213cp('CM-55', '`PAYMENT_POLICY.POINT_RESTORE_GRACE_DAYS`',
+ '30일로 확정, [예] 지움(2차 적립금 원장이 씀). 이로써 공통코드 정책 그룹에 [예]가 남지 않음(`common/data.py`에 assert).'))
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

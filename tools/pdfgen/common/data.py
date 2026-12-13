@@ -285,6 +285,12 @@ POLICY_GROUPS = [
 _CM51 = {'ORDER_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY'}
 POLICY_GROUPS = [(g[:4] + ([(r[:4] + (False,) + r[5:10] + (r[10] + ', CM-51 A',) + ((r[11].replace(' [예]', '') + ' (CM-51 A로 확정)').strip(),) + r[12:]) if r[4] else r for r in g[4]],) + g[5:])
                  if g[0] in _CM51 else g for g in POLICY_GROUPS]
+# CM-54 A·CM-55 A (2026-12-13): 결제 [예] 14개(구현 설정값 13개와 복원 적립금 유예 기한)도 지금 값으로 확정한다. 외부 계약 확인은 하지 않기로 한 사용자 결정에 따름.
+def _cm54(r):
+    n = 'CM-55 A' if r[0] == 'POINT_RESTORE_GRACE_DAYS' else 'CM-54 A'
+    return r[:4] + (False,) + r[5:10] + (r[10] + ', ' + n,) + ((r[11].replace(' [예]', '') + f' ({n}로 확정)').strip(),) + r[12:]
+POLICY_GROUPS = [(g[:4] + ([_cm54(r) if r[4] else r for r in g[4]],) + g[5:]) if g[0] == 'PAYMENT_POLICY' else g for g in POLICY_GROUPS]
+assert not any(r[4] for g in POLICY_GROUPS for r in g[4]), '[예]가 남음'
 
 
 CODE_PHASE = {}
@@ -293,7 +299,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('정책값 [미정]', '값을 정하지 않은 정책도 행을 만들고 `ATTR1_VAL`을 비웠다(CM-26 A). 1차에 쓰는 [미정]은 2026-12-13 CM-41~CM-50으로 모두 정했고, 남은 [미정]은 2차에 쓰는 값이다. 그룹별 개수는 공통코드 PDF 3장 머리에 있다.', '`ORDER_POLICY`, `PAYMENT_POLICY`, `DELIVERY_POLICY`, `STOCK_POLICY`'),
- ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 키가 없던 주문 설정값 3개는 키를 새로 만들어 같은 [예]로 넣었다(CM-36 A, CM-37 A). 2026-12-13 CM-51 A로 결제 말고 모두 지금 값으로 확정했다. 남은 [예]는 결제 14개이고 PG 계약을 확인할 때 확정한다.', '정책 그룹'),
+ ('정책값 [예]', '원본에 예시로만 나온 값(재고 30일·7일·5개·3개·0시·14일·3월 31일, 주문 무료배송 5만 원, 결제 적립금 복원 30일)은 값 칸에 넣고 [예]로 표시했다. 구현이 쓰는 설정값(주문 1개, 결제 13개)도 같은 [예]로 넣었다(CM-34 A). 키가 없던 주문 설정값 3개는 키를 새로 만들어 같은 [예]로 넣었다(CM-36 A, CM-37 A). 2026-12-13 CM-51 A로 결제 말고 모두 지금 값으로 확정했고, 같은 날 결제 14개도 CM-54 A·CM-55 A로 확정해 공통코드 정책 그룹에 [예]가 남지 않는다.', '정책 그룹'),
  ('업무 테이블 이름 대소문자', '`TABLE_NM`·`COLUMN_NM`은 일반 정렬(`utf8mb4_0900_ai_ci`)이라 대소문자를 가리지 않는다. 물리명은 모두 대문자라 UK에 문제가 없다(MY-14 A `lower_case_table_names = 0`).', '`SYS_CODE_GROUP_COLUMN`'),
 ]
 
