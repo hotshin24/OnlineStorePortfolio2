@@ -1982,6 +1982,13 @@ C += [
   '환불 요청 사유 `CUSTOMER_WITHDRAWAL_REFUND`(키 출고 전 취소 `CANCEL:{주문 ID}:{결제 ID}`, 반품 `WITHDRAW:{주문 상품 ID}:{순번}`, 클레임 ID NULL)와 결제 취소 사유 `CUSTOMER_WITHDRAWAL_CANCEL`(결품 취소와 같은 짝 이름, 질문의 "같은 이름 하나"를 짝 이름으로 해석) 1차. '
   '번호는 결제 늦은 값 101997·101998(`pay/cmm.py` `PAY_LATE_VALS2`, 기존 번호 그대로). 1차 확정 뒤 더한 값이라 `UNCONFIRMED_VALS`로 확정 칸 비움. 정책명세 환불 요청 조 새 항(1차). 구현 계정 넘김: `V10__pay.sql` 두 값 목록 CHECK.'),
 ]
+# 2026-12-13 1차 청약철회 환불 마무리 (PYC-219, 알림 NT-60~NT-61과 같은 질문). 질문 원문은 handoff/orig_2026-12-13-wref.md (handoff/q1213wref.py, reviewelio24 계정)
+from q1213wref import entry as _h1213wref
+C += [
+ _h1213wref('PYC-219', '`PAY_REFUND_REQUEST.REFUND_BASE_DT` 고객 취소·청약철회 환불의 기산일',
+  '설명 끝 문장(출고 전 주문 전체 취소는 취소 트랜잭션 일자, 반품은 관리자가 반품 확인 때 넣은 창고 도착 일자, 배송 완료일 이후·오늘 이전), 정책명세 환불 기한 조 1항 끝 문장(보류 없이 처리, 완료 때 환불 완료 안내 `PAY_REFUND_COMPLETED`), 주문 정책명세 1차 고객 취소와 청약철회 조 4항(반품 확인 입력에 창고 도착 일자). 새 컬럼 없음, 설명만 바뀐 1차 행이라 확정 체크 유지(PYC-196 A와 같은 기준). '
+  '구현 계정 넘김: 고객 취소 API(OC-370)와 관리자 반품 확인 API가 환불 요청을 만들 때 기산일을 채움, 반품 확인 본문에 도착 일자.'),
+]
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)

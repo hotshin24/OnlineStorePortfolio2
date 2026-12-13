@@ -487,6 +487,14 @@ C += [
  _h1213ops('NT-59', '관리자 알림 발송 조회 화면, 시스템 `SYS_PII_ACCESS_LOG`',
   '정책명세 수신 대상 조 새 4항(1차), 시스템 접속 기록 테이블 설명과 시스템 정책명세 접속 기록 점검 화면 항 끝 문장. 컬럼·값 그대로. 구현 계정 넘김: 발송 조회 API(지금은 주문별 목록만, 구현 IM-234 A)에 회원 번호 조회와 접속 기록 `BULK_VIEW`·`VIEW`.'),
 ]
+# 2026-12-13 1차 청약철회 환불 마무리 (NT-60~NT-61, 결제 PYC-219와 같은 질문, 질문 원문 handoff/orig_2026-12-13-wref.md, reviewelio24 계정)
+from q1213wref import entry as _h1213wref
+C += [
+ _h1213wref('NT-60', '공통코드 `NOTIFICATION_TYPE` 새 1차 값 `PAY_REFUND_COMPLETED`',
+  '`ntf/data.py` `TYPES` 끝(알림톡 → LMS, 정보성, 우선순위 3, 일반 보관, 업무 참조 `PAY_REFUND_REQUEST`, 키 `PAY_REFUND_COMPLETED:{환불 요청 ID}`), 번호는 알림 늦은 블록 4의 104648(`LATE_TYPES7`, 기존 번호 그대로), 정책명세 부록, 결제 정책명세 환불 기한 조. 구현 계정 넘김: 앱 `NotificationType`, `V4__sys_system.sql` 알림 종류 CHECK, 템플릿 시드, 환불 처리기 완료 지점의 발송 요청.'),
+ _h1213wref('NT-61', '공통코드 `NOTIFICATION_TYPE` `DLV_OUT_FOR_DELIVERY` 차수',
+  '`TYPES` 차수 1차 → 2차(근거 칸에 이유), 정책명세 부록과 알림 종류 확정 문장(1차 15종 그대로: 환불 완료 안내 +1, 배송 출발 안내 −1). NT-56 A 목록을 바꿈. 구현 계정 넘김: 앱 `NotificationType` 1차 표시.'),
+]
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {
  'NT-23': ('2026-12-06 법률 검토 NT-32 A~NT-34 A로 보관 기간 근거가 바뀌었다: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호로 확정([확인 필요: 법무] 닫음), '
