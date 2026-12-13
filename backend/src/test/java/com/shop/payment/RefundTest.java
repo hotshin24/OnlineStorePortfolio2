@@ -325,6 +325,9 @@ class RefundTest {
         assertThat(l(pay.get("CANCEL_PENDING_AMT"))).isZero();
         assertThat(pay.get("PAYMENT_CANCEL_STATUS_CD")).isEqualTo("PARTIAL");
         assertThat(pg.cancelCalls(p.cancelNo(1))).isEqualTo(1);
+        // 결품 환불이 완료되면 환불 완료 안내 1건 (알림 NT-60 A, 구현 IM-407 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class,
+                "PAY_REFUND_COMPLETED:" + rr.get("REFUND_REQUEST_ID"))).isEqualTo(1);
     }
 
     @Test
@@ -537,6 +540,9 @@ class RefundTest {
         // 승인 금액 불일치 자동 취소도 같은 종류로 1건 (구현 IM-261 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class,
                 "PAY_ABNORMAL_APPROVAL_CANCELED:" + pay.get("PAYMENT_ID"))).isEqualTo(1);
+        // 자동 취소는 이미 안내해 환불 완료 안내는 보내지 않는다 (구현 IM-407 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class,
+                "PAY_REFUND_COMPLETED:" + rr.get("REFUND_REQUEST_ID"))).isZero();
     }
 
     // ---------------------------------------------------------------- 과세 나누기·고객 응답

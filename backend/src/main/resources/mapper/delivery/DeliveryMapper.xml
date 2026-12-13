@@ -141,6 +141,15 @@
     </update>
 
     <!-- 주문의 출고 요청 (고객 주문 취소, 구현 IM-389 B) -->
+    <!-- 풀리지 않은 보류 적용 이력 (주문 보류 해제, 구현 IM-400 A): 이 요청의 그 사유 HOLD_APPLIED 행 중 해제 행이 가리키지 않는 것 -->
+    <select id="findActiveHoldHists" resultType="long">
+        SELECT h.STATUS_HIST_ID
+          FROM DLV_STATUS_HIST h
+         WHERE h.SHIPMENT_REQUEST_ID = #{shipmentRequestId} AND h.HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED' AND h.SHIPMENT_HOLD_REASON_CD = #{reasonCd}
+           AND NOT EXISTS (SELECT 1 FROM DLV_STATUS_HIST x WHERE x.RELEASED_STATUS_HIST_ID = h.STATUS_HIST_ID)
+         ORDER BY h.STATUS_HIST_ID
+    </select>
+
     <select id="findRequestIdsByOrder" resultType="long">
         SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = #{orderId} ORDER BY SHIPMENT_REQUEST_ID
     </select>
@@ -331,13 +340,13 @@
     </select>
     <insert id="insertHist" useGeneratedKeys="true" keyProperty="statusHistId">
         INSERT INTO DLV_STATUS_HIST (SHIPMENT_REQUEST_ID, SHIPMENT_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD,
-                                     STATUS_CHANGE_REASON_CD, CHANGED_AT, CHANGE_REASON_DESC, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, SOURCE_SHIPMENT_ID,
+                                     STATUS_CHANGE_REASON_CD, CHANGED_AT, CHANGE_REASON_DESC, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, RELEASED_STATUS_HIST_ID, HOLD_RELEASE_REASON_CD, SOURCE_SHIPMENT_ID,
                                      SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, SOURCE_WAYBILL_ID,
                                      CORRECTED_STATUS_HIST_ID, STATUS_CORRECTION_TYPE_CD,
                                      AFTER_REQUEST_SHIPPED_QTY, AFTER_REQUEST_REMAINING_QTY, AFTER_VALID_WAYBILL_CNT, AFTER_DELIVERED_WAYBILL_CNT,
                                      AFTER_RETURNED_WAYBILL_CNT, AFTER_LOST_WAYBILL_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentRequestId}, #{shipmentId}, #{targetRowVer}, #{historyEventTypeCd}, #{beforeStatusCd}, #{afterStatusCd},
-                #{statusChangeReasonCd}, #{changedAt}, #{changeReasonDesc}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{sourceShipmentId},
+                #{statusChangeReasonCd}, #{changedAt}, #{changeReasonDesc}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{releasedStatusHistId}, #{holdReleaseReasonCd}, #{sourceShipmentId},
                 #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{sourceWaybillId},
                 #{correctedStatusHistId}, #{statusCorrectionTypeCd},
                 #{afterRequestShippedQty}, #{afterRequestRemainingQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},

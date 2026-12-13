@@ -22,6 +22,8 @@ public interface RefundMapper {
 
     RefundRequestRow lockRefund(@Param("refundRequestId") long refundRequestId);
 
+    RefundNoticeInfo findRefundNoticeInfo(@Param("refundRequestId") long refundRequestId);
+
     void insertRefund(RefundRequestRow row);
 
     /** 상태 칸을 한 번에 쓴다. 조건: 상태 = expectStatusCd */

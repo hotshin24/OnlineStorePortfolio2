@@ -314,9 +314,61 @@
     <update id="updateOrderSummaryStatus">
         UPDATE ORD_ORDER
            SET ORDER_STATUS_CD = #{newStatusCd},
+               <if test="closeHold">
+               <!-- 해제 사유를 먼저 계산한다: SET은 왼쪽부터 바뀐 값으로 계산하므로 해제 일시를 채우기 전 조건을 본다 -->
+               HOLD_RELEASE_REASON_CD = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN 'ORDER_CLOSED' ELSE HOLD_RELEASE_REASON_CD END,
+               HOLD_RELEASED_ADMIN_ID = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN NULL ELSE HOLD_RELEASED_ADMIN_ID END,
+               HOLD_RELEASED_AT = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN #{updatedAt} ELSE HOLD_RELEASED_AT END,
+               </if>
                ROW_VERSION_NO = ROW_VERSION_NO + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <!-- 관리자 주문 보류 (주문 7-6 A, OC-72 A, 구현 IM-401 A): 사유·보류 일시를 새 값으로, 해제 세 값은 비운다 -->
+    <update id="holdOrder">
+        UPDATE ORD_ORDER
+           SET HOLD_REASON_CD = #{reasonCd}, HOLD_AT = #{row.updatedAt},
+               HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_ADMIN_ID = NULL,
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo} AND (HOLD_AT IS NULL OR HOLD_RELEASED_AT IS NOT NULL)
+    </update>
+
+    <!-- 관리자 주문 보류 해제 (OC-124 C, 구현 IM-409 A): 사유·보류 일시는 그대로 두고 해제 세 값 -->
+    <update id="releaseOrderHold">
+        UPDATE ORD_ORDER
+           SET HOLD_RELEASED_AT = #{row.updatedAt}, HOLD_RELEASE_REASON_CD = #{reasonCd}, HOLD_RELEASED_ADMIN_ID = #{adminId},
+               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo} AND HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
+    </update>
+
+    <!-- 배송지 변경으로 주문 행 버전만 올린다 (주문 상세에는 행 버전이 없다, 구현 IM-409 A) -->
+    <update id="touchOrder">
+        UPDATE ORD_ORDER
+           SET ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <select id="findDeliveryAddress" resultType="com.shop.order.domain.OrderDetailRow">
+        SELECT ORDER_ID, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, RECIPIENT_MOBILE_PHONE_NUMBER_HASH, POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR,
+               DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD, ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD, LEGAL_DONG_CD,
+               DELIVERY_ADDRESS_HASH, HASH_KEY_VER
+          FROM ORD_ORDER_DETAIL WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <!-- 관리자 배송지 변경 (주문 5-5 A, OC-224 C, 구현 IM-406 A): 배송지 칸 전부를 덮어쓴다 -->
+    <update id="updateDeliveryAddress">
+        UPDATE ORD_ORDER_DETAIL
+           SET RECIPIENT_NM = #{recipientNm}, RECIPIENT_MOBILE_PHONE_NUMBER_ENC = #{recipientMobilePhoneNumberEnc},
+               RECIPIENT_MOBILE_PHONE_NUMBER_HASH = #{recipientMobilePhoneNumberHash}, POSTAL_CODE_VAL = #{postalCodeVal}, ROAD_ADDR = #{roadAddr},
+               LOT_NUMBER_ADDR = #{lotNumberAddr}, DETAIL_ADDRESS_ENC = #{detailAddressEnc}, DELIVERY_PLACE_CD = #{deliveryPlaceCd},
+               ENTRANCE_ACCESS_METHOD_CD = #{entranceAccessMethodCd}, ENTRANCE_ACCESS_ENC = #{entranceAccessEnc}, DELIVERY_REQUEST_ENC = #{deliveryRequestEnc},
+               REMOTE_AREA_CD = #{remoteAreaCd}, LEGAL_DONG_CD = #{legalDongCd}, DELIVERY_ADDRESS_HASH = #{deliveryAddressHash}, HASH_KEY_VER = #{hashKeyVer},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ID = #{orderId}
     </update>
     <!-- 알림 결과 업무 반영 (구현 IM-225 A, 알림 NT-19 A): 이미 채운 일시는 덮어쓰지 않는다 (같은 알림을 두 번 반영해도 같은 결과) -->
     <update id="markReceiptNotified">

@@ -226,6 +226,7 @@ class AdminAuthTest {
                 + " AND SHIPMENT_REQUEST_ID IN (" + reqs + ")) x";
         // 미수령 재확정 근거·재발송 줄이 원래 운송장 상품을 가리키므로 먼저 지운다
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?)", maxOrderId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
@@ -335,6 +336,33 @@ class AdminAuthTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL = ?", Integer.class, "WITHDRAW:" + orderItem + ":1"))
                 .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("주문 보류·해제 HTTP: 주문 쓰기 권한 없음(물류) 403, 고객 응대는 보류 200·옛 행 버전 409·해제 200, 작업 로그 2행 (관리자 AD-50 A, 구현 IM-409 A)")
+    void orderHoldHttp() throws Exception {
+        long req = paidRequest();
+        String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM ORD_ORDER o JOIN DLV_SHIPMENT_REQUEST r ON r.ORDER_ID = o.ORDER_ID WHERE r.SHIPMENT_REQUEST_ID = ?",
+                String.class, req);
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        String url = "/api/admin/orders/" + orderNo + "/hold";
+        String body = "{\"holdReasonCd\": \"RESALE_SUSPECTED\", \"memo\": \"같은 주소 대량 주문\", \"rowVersion\": " + ver + "}";
+        long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        Login wh = fullLogin("wh.ich", 21);
+        mvc.perform(wh.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        Login cs = fullLogin("md.kim", 7);
+        mvc.perform(cs.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("Y")).andExpect(jsonPath("$.shipmentRequests[0].ACTIVE_HOLD_CNT").value(1));
+        mvc.perform(cs.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
+        String release = "{\"releaseReasonCd\": \"REVIEW_CLEARED\", \"rowVersion\": " + (ver + 1) + "}";
+        mvc.perform(cs.with(post(url + "/release")).contentType(MediaType.APPLICATION_JSON).content(release))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("N")).andExpect(jsonPath("$.order.HOLD_RELEASED_ADMIN_ID").value(7));
+        assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'ORD_ORDER' AND TARGET_ID = ?"
+                + " ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction, orderId)).containsExactly("STATUS_CHANGE", "STATUS_CHANGE");
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
     }
 
     @Test

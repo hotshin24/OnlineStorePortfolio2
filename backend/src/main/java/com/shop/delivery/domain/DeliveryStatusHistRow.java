@@ -24,6 +24,9 @@ public class DeliveryStatusHistRow extends Audited {
     public String statusCorrectionTypeCd;
     public String shipmentHoldReasonCd;
     public Integer afterActiveHoldCnt;
+    /** 보류 해제 행이 푼 보류 적용 이력 (DC-142 A) */
+    public Long releasedStatusHistId;
+    public String holdReleaseReasonCd;
     public Long sourceShipmentId;
     /** 결품으로 바뀐 요청 상태: 원인 출고 요청 상품·결품 처리 키 (DC-107 A, CK_DLV_STATUS_HIST_SOURCE) */
     public Long sourceShipmentRequestItemId;

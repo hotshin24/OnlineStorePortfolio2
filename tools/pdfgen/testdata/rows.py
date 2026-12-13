@@ -2236,6 +2236,11 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
  _tpl(28, 'MBR_PASSWORD_RESET_LINK', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 비밀번호 재설정 안내',
       body='<p>아래 링크에서 비밀번호를 다시 정해 주세요. #{만료시각}까지 쓸 수 있습니다.</p><p><a href="#{링크}">비밀번호 재설정</a></p>',
       VARIABLE_KEY_JSON='[{"key":"링크","pii":true,"source":"MBR_LOGIN_ACCOUNT"},{"key":"만료시각","pii":false,"source":"MBR_LOGIN_ACCOUNT"}]'),  # 알림 NT-57 A, 구현 IM-373 B: 비밀번호 재설정 링크 (토큰 원문은 링크에만, 발송 행에 남기지 않음)
+ # 29~30: 환불 완료 안내 알림톡·LMS (알림 NT-60 A, 구현 IM-408 A, 업체 템플릿 코드는 예시 [확인 필요: 알림 업체 계약])
+ _tpl(29, 'PAY_REFUND_COMPLETED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='pay_refund_completed_v1',
+      body='[예시몰] 주문 #{주문번호} 환불 #{환불금액}이 완료되었습니다(#{환불수단}). 카드사·결제사 사정에 따라 반영까지 3~7영업일 걸릴 수 있습니다.'),
+ _tpl(30, 'PAY_REFUND_COMPLETED', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_refund_completed_v1', title='[예시몰] 환불 완료 안내',
+      body='주문 #{주문번호} 환불 #{환불금액}이 완료되었습니다(#{환불수단}). 카드사·결제사 사정에 따라 반영까지 3~7영업일 걸릴 수 있습니다.'),
 ]
 
 # 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).

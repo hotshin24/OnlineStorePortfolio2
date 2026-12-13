@@ -22,6 +22,7 @@ public enum NotificationType {
     DLV_DELIVERED(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),
     DLV_DELAYED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),
     PAY_ABNORMAL_APPROVAL_CANCELED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),
+    PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림 NT-60 A, 구현 IM-407 A
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     PAY_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),

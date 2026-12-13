@@ -56,6 +56,18 @@ class DeliveryHistory {
         return h.statusHistId;
     }
 
+    /** 요청 보류 해제 (DC-142 A): 상태 그대로, 사유 HOLD_CHANGED, 푼 보류 적용 행과 해제 사유(주문 보류 해제 사유와 같은 값) */
+    void holdReleased(ShipmentRequestRow r, long appliedHistId, String releaseReasonCd, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, r.shipmentRequestStatusCd, r.shipmentRequestStatusCd, "HOLD_CHANGED");
+        h.shipmentRequestId = r.shipmentRequestId;
+        h.targetRowVer = r.rowVer;
+        h.historyEventTypeCd = "HOLD_RELEASED";
+        h.releasedStatusHistId = appliedHistId;
+        h.holdReleaseReasonCd = releaseReasonCd;
+        h.afterActiveHoldCnt = r.activeHoldCnt;
+        mapper.insertHist(h);
+    }
+
     /** 출고 대상 최초 생성·상태 전이 (운송장 결과 수 4개를 복사, DC-151 A) */
     void shipment(ShipmentRow s, String before, String reasonCd, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, reasonCd);

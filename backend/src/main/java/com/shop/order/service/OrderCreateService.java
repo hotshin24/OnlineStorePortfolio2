@@ -332,30 +332,9 @@ public class OrderCreateService {
     }
 
     private OrderDetailRow detailRow(long orderId, OrderCreateRequest req, String ip, LocalDateTime now) {
-        OrderCreateRequest.Address ad = req.address();
-        String ver = hasher.currentVersion();
-        String phone = Normalize.phone(ad.recipientPhone());
         OrderDetailRow d = new OrderDetailRow();
         d.orderId = orderId;
-        d.recipientNm = Normalize.name(ad.recipientNm());
-        d.recipientMobilePhoneNumberEnc = encrypt(phone, 20);
-        d.recipientMobilePhoneNumberHash = hasher.hmac(ver, phone);
-        d.postalCodeVal = ad.postalCode();
-        d.roadAddr = ad.roadAddr().strip();
-        d.lotNumberAddr = blankToNull(ad.lotNumberAddr());
-        d.detailAddressEnc = encrypt(ad.detailAddress().strip(), 200);
-        d.deliveryPlaceCd = ad.deliveryPlaceCd();
-        d.entranceAccessMethodCd = ad.entranceAccessMethodCd();
-        String entrance = blankToNull(ad.entranceAccess());
-        if (entrance != null && !("PASSWORD".equals(ad.entranceAccessMethodCd()) || "OTHER".equals(ad.entranceAccessMethodCd())))
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "공동현관 출입 정보는 출입 방법이 비밀번호·기타일 때만 적습니다.");
-        d.entranceAccessEnc = entrance == null ? null : encrypt(entrance, 100);
-        String request = blankToNull(ad.deliveryRequest());
-        d.deliveryRequestEnc = request == null ? null : encrypt(request, 300);
-        d.remoteAreaCd = "NONE";   // 도서산간 판정은 2차 우편번호 테이블 전이라 NONE (OC-103 A의 [APP] 규칙: NULL 아님)
-        d.legalDongCd = ad.legalDongCd();
-        d.deliveryAddressHash = hasher.hmac(ver, d.roadAddr + "|" + ad.detailAddress().replaceAll("\\s+", ""));
-        d.hashKeyVer = ver;
+        OrderAddresses.fill(d, req.address(), cipher, hasher);   // 관리자 배송지 변경과 같은 규칙 (구현 IM-406 A)
         d.orderContentConfirmedAt = now;
         d.appliedTermsVer = req.appliedTermsVer();
         d.orderRequestIp = ip != null && ip.length() <= 45 ? ip : null;

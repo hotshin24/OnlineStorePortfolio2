@@ -33,4 +33,21 @@ public class ActionLogWriter {
         r.referenceJson = referenceJson;
         mapper.insertActionLog(r);
     }
+
+    /** 대상 행이 있는 작업 (예: 주문 보류·해제·배송지 변경, 구현 IM-403 A·IM-405 A). 대상은 테이블 물리명 + 행 ID 값 참조 (SY-1 B) */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void write(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson, LocalDateTime at,
+                      String targetTableNm, long targetId) {
+        ActionLogRow r = new ActionLogRow();
+        r.loggedAt = at;
+        r.adminUserId = adminUserId;
+        r.actionTypeCd = actionTypeCd;
+        r.screenFunctionCd = screenFunctionCd;
+        r.targetTableNm = targetTableNm;
+        r.targetId = targetId;
+        r.requestIp = requestIp == null ? "-" : requestIp;
+        r.resultCd = "SUCCESS";
+        r.referenceJson = referenceJson;
+        mapper.insertActionLog(r);
+    }
 }

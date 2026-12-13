@@ -19,6 +19,7 @@ import com.shop.delivery.service.WarehouseWorkService.PackLine;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderCreateService;
 import com.shop.order.service.OrderCancelService;
+import com.shop.order.service.OrderHoldService;
 import com.shop.order.service.PurchaseConfirmService;
 import com.shop.order.service.WithdrawalReturnService;
 import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
@@ -96,6 +97,7 @@ class CustomerCancelReturnTest {
     @Autowired PurchaseConfirmService confirm;
     @Autowired OrderCancelService cancel;
     @Autowired WithdrawalReturnService returns;
+    @Autowired OrderHoldService holds;
 
     long maxOrderId;
     long maxShipmentId;
@@ -131,6 +133,7 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
@@ -142,6 +145,7 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
@@ -275,6 +279,31 @@ class CustomerCancelReturnTest {
 
     private long itemPaymentAmt(long orderItemId) {
         return jdbc.queryForObject("SELECT ITEM_PAYMENT_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, orderItemId);
+    }
+
+    private long orderVer(long orderId) {
+        return jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+    }
+
+    private Map<String, Object> request(long requestId) {
+        return jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", requestId);
+    }
+
+    private OrderHoldService.Done hold(Paid p, String reason, String memo) {
+        return asWorker(() -> holds.hold(p.orderNo(), reason, memo, orderVer(p.orderId())));
+    }
+
+    private OrderHoldService.Done unhold(Paid p, String reason) {
+        return asWorker(() -> holds.release(p.orderNo(), reason, null, orderVer(p.orderId()), 21));
+    }
+
+    private int notices(String typeCd, String key) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = ? AND SEND_KEY_VAL = ?", Integer.class, typeCd, key);
+    }
+
+    private static OrderCreateRequest.Address newAddress() {
+        return new OrderCreateRequest.Address("이수령", "010-9876-5432", "03925", "서울특별시 마포구 월드컵로 240", null,
+                "2층 사무실", "SECURITY_OFFICE", "PASSWORD", "1234#", "경비실에 맡겨 주세요", "1144012700");
     }
 
     private static void code(Runnable r, ErrorCode expected) {
@@ -468,5 +497,134 @@ class CustomerCancelReturnTest {
         assertThat(refunds(p.orderId())).hasSize(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'CUSTOMER_WITHDRAWAL_RETURN' AND STOCK_LEDGER_ID > ?",
                 Integer.class, maxLedgerId)).isEqualTo(1);
+    }
+
+    // ---------------------------------------------------------------- 환불 완료 안내 (알림 NT-60 A, 구현 IM-407 A·IM-408 A)
+
+    @Test
+    @DisplayName("환불 완료 안내: 고객 취소 환불이 완료되면 PAY_REFUND_COMPLETED 1건(키 환불 요청 ID, 변수 주문번호·환불금액·환불수단), 반품 환불도 1건")
+    void refundCompletedNotice() {
+        Paid p = paid(1);
+        cancelAsMember(p.orderNo());
+        Map<String, Object> r = refunds(p.orderId()).getFirst();
+        assertThat(r).containsEntry("REFUND_REQUEST_STATUS_CD", "COMPLETED");
+        long id = l(r.get("REFUND_REQUEST_ID"));
+        assertThat(notices("PAY_REFUND_COMPLETED", "PAY_REFUND_COMPLETED:" + id)).isEqualTo(1);
+        Map<String, Object> n = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "PAY_REFUND_COMPLETED:" + id);
+        assertThat(n).containsEntry("BUSINESS_REF_TYPE_CD", "PAY_REFUND_REQUEST").containsEntry("MEMBER_ID", MEMBER);
+        assertThat((String) n.get("TEMPLATE_VARIABLE_JSON")).contains(p.orderNo()).contains(String.format("%,d원", p.amount())).contains("카드");
+
+        Paid q = deliveredTwo();
+        ReturnResult rr = giveBack(q, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+        assertThat(notices("PAY_REFUND_COMPLETED", "PAY_REFUND_COMPLETED:" + rr.refundRequestId())).isEqualTo(1);
+    }
+
+    // ---------------------------------------------------------------- 주문 보류 (주문 7-6 A, OC-74 B, AD-50 A, 구현 IM-400 A~IM-403 A)
+
+    @Test
+    @DisplayName("보류: 창고 작업 중 요청에도 ORDER_HOLD를 바로 걸어 출발이 막히고, 해제하면 같은 사유로 풀려 출발된다. 다시 걸기 409, 기타 사유는 메모 필수, 옛 행 버전 409")
+    void holdThenRelease() {
+        Paid p = paid(1);
+        assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
+        code(() -> asWorker(() -> holds.hold(p.orderNo(), "OTHER", " ", orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
+        code(() -> asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, orderVer(p.orderId()) - 1)), ErrorCode.ROW_VERSION_CONFLICT);
+        assertThat(hold(p, "RESALE_SUSPECTED", "같은 주소 30분 안 8벌").shipmentRequestCnt()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_REASON_CD, HOLD_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+                .containsEntry("HOLD_YN", "Y").containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HOLD_AT", NOW);
+        assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 1).containsEntry("SHIPMENT_HOLD_REASON_CD", "ORDER_HOLD");
+        code(() -> hold(p, "PAYMENT_REVIEW", null), ErrorCode.ORDER_ALREADY_HELD);
+        // 출발이 막힘 (출고 예외 REQUEST_HELD)
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(p.requestId())));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(p.requestItemId(), 1)), "MEDIUM"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isFalse();
+        // 해제
+        assertThat(unhold(p, "REVIEW_CLEARED").shipmentRequestCnt()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_ID FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+                .containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("HOLD_RELEASED_ADMIN_ID", 21L);
+        assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0).containsEntry("HOLD_RELEASED_AT", NOW);
+        Map<String, Object> h = jdbc.queryForMap("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_RELEASED'", p.requestId());
+        assertThat(h).containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("CREATED_BY", "21");
+        code(() -> unhold(p, "REVIEW_CLEARED"), ErrorCode.ORDER_NOT_HELD);
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        // 출고가 끝난 주문은 보류를 받지 않는다
+        code(() -> hold(p, "RESALE_SUSPECTED", null), ErrorCode.ORDER_NOT_HOLDABLE);
+    }
+
+    @Test
+    @DisplayName("보류 중 고객이 취소하면 주문이 전체 취소가 되는 UPDATE에서 보류가 ORDER_CLOSED로 자동 해제된다 (OC-79 A, IM-402 A)")
+    void holdAutoReleasedOnClose() {
+        Paid p = paid(1);
+        hold(p, "CUSTOMER_REQUEST", null);
+        cancelAsMember(p.orderNo());
+        assertThat(jdbc.queryForMap("SELECT ORDER_STATUS_CD, HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_ID, HOLD_RELEASED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+                .containsEntry("ORDER_STATUS_CD", "ALL_CANCELED").containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "ORDER_CLOSED")
+                .containsEntry("HOLD_RELEASED_ADMIN_ID", null).containsEntry("HOLD_RELEASED_AT", NOW);
+    }
+
+    // ---------------------------------------------------------------- 배송지 변경 (OC-224 C, AD-50 A, 구현 IM-404 A~IM-406 A)
+
+    @Test
+    @DisplayName("배송지 변경: 작업 지시 전이면 주문 상세를 덮어쓰고 해시를 다시 계산, 나중에 만든 출고가 새 주소를 복사. 작업 지시 뒤는 409")
+    void changeAddress() {
+        Paid p = paid(1);
+        byte[] oldHash = jdbc.queryForObject("SELECT DELIVERY_ADDRESS_HASH FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", byte[].class, p.orderId());
+        long ver = orderVer(p.orderId());
+        OrderHoldService.Done d = asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), ver));
+        assertThat(d.changedItems()).contains("RECIPIENT_NM", "RECIPIENT_MOBILE_PHONE_NUMBER_ENC", "ROAD_ADDR", "DETAIL_ADDRESS_ENC", "DELIVERY_PLACE_CD",
+                "ENTRANCE_ACCESS_ENC", "DELIVERY_REQUEST_ENC").doesNotContain("REMOTE_AREA_CD");
+        Map<String, Object> det = jdbc.queryForMap("SELECT * FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", p.orderId());
+        assertThat(det).containsEntry("ROAD_ADDR", "서울특별시 마포구 월드컵로 240").containsEntry("RECIPIENT_NM", "이수령").containsEntry("REMOTE_AREA_CD", "NONE");
+        assertThat((byte[]) det.get("DELIVERY_ADDRESS_HASH")).isNotEqualTo(oldHash);
+        assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), ver)), ErrorCode.ROW_VERSION_CONFLICT);
+        assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(p.requestId())));
+        assertThat(jdbc.queryForMap("SELECT RECIPIENT_NM, ROAD_ADDR FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", s.shipmentId))
+                .containsEntry("RECIPIENT_NM", "이수령").containsEntry("ROAD_ADDR", "서울특별시 마포구 월드컵로 240");
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), orderVer(p.orderId()))), ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED);
+    }
+
+    // ---------------------------------------------------------------- 동시성 (구현 IM-410 A)
+
+    @Test
+    @DisplayName("동시성: 보류와 작업 지시가 겹쳐도 요청에는 ORDER_HOLD 보류 1건이 남는다 (주문 행 → 출고 요청 잠금)")
+    void holdVersusRelease() throws Exception {
+        Paid p = paid(1);
+        long ver = orderVer(p.orderId());
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Future<String> h = ex.submit(() -> { go.await(); try { asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, ver)); return "OK"; }
+                catch (BusinessException e) { return e.code().name(); } });
+        Future<String> r = ex.submit(() -> { go.await(); try { return asWorker(() -> work.release(p.requestId())).done() ? "OK" : "BLOCKED"; }
+                catch (BusinessException e) { return e.code().name(); } });
+        go.countDown();
+        String hr = h.get(30, TimeUnit.SECONDS);
+        String rr = r.get(30, TimeUnit.SECONDS);
+        ex.shutdown();
+        // 작업 지시가 먼저면 주문 행 버전이 그대로라 보류가 되고 창고 작업 중 요청에 걸린다. 보류가 먼저면 작업 지시가 보류된 요청이라 막힌다.
+        assertThat(hr).isEqualTo("OK");
+        assertThat(rr).isIn("OK", "BLOCKED");
+        assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED'",
+                Integer.class, p.requestId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("동시성: 같은 주문 행 버전으로 배송지 변경 두 번 → 하나만 되고 하나는 409 (IM-409 A)")
+    void doubleAddressChange() throws Exception {
+        Paid p = paid(1);
+        long ver = orderVer(p.orderId());
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Callable<String> task = () -> { go.await(); try { asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), ver)); return "OK"; }
+                catch (BusinessException e) { return e.code().name(); } };
+        Future<String> a = ex.submit(task);
+        Future<String> b = ex.submit(task);
+        go.countDown();
+        List<String> out = List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
+        ex.shutdown();
+        assertThat(out).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
+        assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
     }
 }

@@ -46,6 +46,8 @@ public interface DeliveryMapper {
 
     List<Long> findRequestIdsByOrder(@Param("orderId") long orderId);
 
+    List<Long> findActiveHoldHists(@Param("shipmentRequestId") long shipmentRequestId, @Param("reasonCd") String reasonCd);
+
     /** 줄 취소: shipmentRequestItemId, qty, at, reasonCd, expectRowVer (ItemShortageChange 모양을 그대로 쓴다) */
     int cancelRequestItem(ItemShortageChange change);
 

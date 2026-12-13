@@ -23,6 +23,15 @@
         SELECT <include refid="refundCols"/> FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_ID = #{refundRequestId} FOR UPDATE
     </select>
 
+    <!-- 환불 완료 안내 (구현 IM-408 A): 주문번호, 주문 회원, 원결제 수단 -->
+    <select id="findRefundNoticeInfo" resultType="com.shop.payment.domain.RefundNoticeInfo">
+        SELECT o.ORDER_NO, o.MEMBER_ID, p.PAYMENT_METHOD_CD
+          FROM PAY_REFUND_REQUEST r
+          JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+          LEFT JOIN PAY_PAYMENT p ON p.PAYMENT_ID = r.TARGET_PAYMENT_ID
+         WHERE r.REFUND_REQUEST_ID = #{refundRequestId}
+    </select>
+
     <!-- 1차는 원결제 환불만 있어 적립금·예치금 복원 지시·완료 금액은 기본값 0 -->
     <insert id="insertRefund" useGeneratedKeys="true" keyProperty="refundRequestId">
         INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SHIPMENT_REQUEST_ITEM_ID,

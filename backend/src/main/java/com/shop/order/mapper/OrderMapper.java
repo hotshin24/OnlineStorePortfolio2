@@ -107,6 +107,18 @@ public interface OrderMapper {
 
     Long findOrderIdByNo(@Param("orderNo") String orderNo);
 
+    int holdOrder(@Param("orderId") long orderId, @Param("rowVersionNo") long rowVersionNo, @Param("reasonCd") String reasonCd,
+                  @Param("row") com.shop.common.persistence.Audited row);
+
+    int releaseOrderHold(@Param("orderId") long orderId, @Param("rowVersionNo") long rowVersionNo, @Param("reasonCd") String reasonCd,
+                         @Param("adminId") long adminId, @Param("row") com.shop.common.persistence.Audited row);
+
+    int touchOrder(@Param("orderId") long orderId, @Param("rowVersionNo") long rowVersionNo, @Param("row") com.shop.common.persistence.Audited row);
+
+    OrderDetailRow findDeliveryAddress(@Param("orderId") long orderId);
+
+    int updateDeliveryAddress(OrderDetailRow row);
+
     List<Long> findOrderItemIds(@Param("orderId") long orderId);
 
     /** 주문 상품 SKU (결제 시작 때 판매 상태 다시 확인, 구현 IM-268 A) */

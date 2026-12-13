@@ -159,6 +159,68 @@ public class WarehouseWorkService {
         return applyHold(r, holdReasonCd, now);
     }
 
+    // ---------------------------------------------------------------- 주문 보류·배송지 변경 (구현 IM-400 A, IM-404 A)
+
+    private static final Set<String> CLOSED_REQUEST = Set.of("SHIPPED", "CANCELED");
+    private static final Set<String> BEFORE_WORK = Set.of("READY", "WAITING_STOCK", "WAITING_AVAILABLE_DATE", "WAITING_PICKUP_ARRIVAL");
+
+    /**
+     * 주문 보류 (주문 7-6 A, OC-74 B, 구현 IM-400 A): 아직 출발하지 않은 출고 요청 모두(출고 대기, 재고 입고 대기, 창고 작업 중, 일부 출고)에
+     * ORDER_HOLD 보류를 건다. 이미 풀리지 않은 ORDER_HOLD가 있는 요청은 건너뛴다. 호출자가 주문 행을 잠근 트랜잭션 안에서 부른다
+     * (잠금 순서 주문 → 출고 요청, DC-148 A). 돌려주는 값은 보류를 건 요청 수
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public int holdForOrder(long orderId) {
+        LocalDateTime now = now();
+        int n = 0;
+        for (ShipmentRequestRow r : lockOpenRequests(orderId)) {
+            if (!mapper.findActiveHoldHists(r.shipmentRequestId, "ORDER_HOLD").isEmpty()) continue;
+            applyHold(r, "ORDER_HOLD", now);
+            n++;
+        }
+        return n;
+    }
+
+    /** 주문 보류 해제 (구현 IM-400 A): 풀리지 않은 ORDER_HOLD 보류를 같은 해제 사유로 푼다. 남은 보류가 0이 되면 요청의 해제 일시를 채운다 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public int releaseOrderHold(long orderId, String releaseReasonCd) {
+        LocalDateTime now = now();
+        int n = 0;
+        for (ShipmentRequestRow r : lockOpenRequests(orderId)) {
+            for (long appliedId : mapper.findActiveHoldHists(r.shipmentRequestId, "ORDER_HOLD")) {
+                r.expectStatusCd = r.shipmentRequestStatusCd;
+                r.expectRowVer = r.rowVer;
+                r.activeHoldCnt = Math.max(0, r.activeHoldCnt - 1);
+                if (r.activeHoldCnt == 0) r.holdReleasedAt = now;
+                if (mapper.updateRequest(r) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청이 다른 처리에서 바뀌었습니다.");
+                r.rowVer++;
+                history.holdReleased(r, appliedId, releaseReasonCd, now);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * 배송지 변경을 받을 수 있는지 (구현 IM-404 A): 끝나지 않은 출고 요청이 하나 이상 있고 모두 창고 작업 지시 전이어야 한다.
+     * 출고 행은 송장을 받을 때에야 요청과 이어져, 작업 지시 뒤에는 출고가 만들어졌는지 알 수 없어 작업 지시 전까지만 받는다(반영 해석).
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireBeforeWarehouseWork(long orderId) {
+        List<ShipmentRequestRow> open = lockOpenRequests(orderId);
+        if (open.isEmpty()) throw new BusinessException(ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED, "출고 전 출고 요청이 없어 배송지를 바꿀 수 없습니다.");
+        for (ShipmentRequestRow r : open)
+            if (!BEFORE_WORK.contains(r.shipmentRequestStatusCd))
+                throw new BusinessException(ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED,
+                        "창고 작업이 시작된 출고 요청이 있어 배송지를 바꿀 수 없습니다. 창고에 연락해 주세요. 요청 " + r.shipmentRequestId + " " + r.shipmentRequestStatusCd);
+    }
+
+    private List<ShipmentRequestRow> lockOpenRequests(long orderId) {
+        List<Long> ids = mapper.findRequestIdsByOrder(orderId);
+        if (ids.isEmpty()) return List.of();
+        return mapper.lockRequests(ids).stream().filter(r -> !CLOSED_REQUEST.contains(r.shipmentRequestStatusCd)).toList();
+    }
+
     private long applyHold(ShipmentRequestRow r, String reasonCd, LocalDateTime now) {
         r.expectStatusCd = r.shipmentRequestStatusCd;
         r.expectRowVer = r.rowVer;

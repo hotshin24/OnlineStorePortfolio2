@@ -7,6 +7,9 @@ import com.shop.batch.BatchRunner.Outcome;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
+import com.shop.notification.domain.NotificationType;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.service.NotificationService;
 import com.shop.payment.PaymentProperties;
 import com.shop.payment.domain.*;
 import com.shop.payment.mapper.RefundMapper;
@@ -66,9 +69,11 @@ public class RefundProcessor {
     private final BatchRunner runner;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final NotificationService notifications;
 
     public RefundProcessor(RefundMapper mapper, List<PgClient> pgClients, PaymentProperties props, BatchRunner runner,
-                           PlatformTransactionManager tm, Clock clock) {
+                           PlatformTransactionManager tm, Clock clock, NotificationService notifications) {
+        this.notifications = notifications;
         this.mapper = mapper;
         this.pgClients = pgClients;
         this.props = props;
@@ -222,10 +227,35 @@ public class RefundProcessor {
             r.nextProcessAt = null;
             r.refundHoldReasonCd = null;
             r.refundHoldStartedAt = null;
+            writeRefund(r);
+            refundCompletedNotice(r);
+            return;
         } else if ("PROCESSING".equals(r.refundRequestStatusCd)) {
             r.nextProcessAt = now;   // 남은 금액이 있으면 처리기가 다시 본다
         }
         writeRefund(r);
+    }
+
+    /** 환불 완료 안내를 받는 사유 (구현 IM-407 A): 고객 취소·청약철회와 결품. 이상 승인·금액 불일치 자동 취소는 이미 안내해 보내지 않는다 */
+    private static final java.util.Set<String> COMPLETED_NOTICE_REASONS = java.util.Set.of("CUSTOMER_WITHDRAWAL_REFUND", "OUT_OF_STOCK_REFUND");
+    private static final Map<String, String> METHOD_NM = Map.of("CARD", "카드", "ONE_CLICK", "카드", "EASY_PAY", "간편결제",
+            "VIRTUAL_ACCOUNT", "가상계좌", "ACCOUNT_TRANSFER", "계좌이체", "MOBILE_PHONE", "휴대폰");
+
+    /**
+     * 환불 완료 안내 (알림 NT-60 A, 결제 PYC-219 B, 구현 IM-407 A·IM-408 A): 환불 요청이 완료로 바뀌는 트랜잭션에서 1건.
+     * 키 PAY_REFUND_COMPLETED:{환불 요청 ID}, 받는 사람 주문 회원(비회원 주문은 1차에 받는 사람 처리가 없어 보내지 않음).
+     * 변수 주문번호·환불금액(완료된 취소 합계)·환불수단
+     */
+    private void refundCompletedNotice(RefundRequestRow r) {
+        if (!COMPLETED_NOTICE_REASONS.contains(r.paymentRefundReasonCd)) return;
+        RefundNoticeInfo i = mapper.findRefundNoticeInfo(r.refundRequestId);
+        if (i == null || i.memberId == null) return;
+        Map<String, String> vars = new java.util.LinkedHashMap<>();
+        vars.put("주문번호", i.orderNo);
+        vars.put("환불금액", String.format("%,d원", r.paymentRefundCompletedAmt));
+        vars.put("환불수단", METHOD_NM.getOrDefault(String.valueOf(i.paymentMethodCd), "결제 수단"));
+        notifications.request(NotificationType.PAY_REFUND_COMPLETED, Recipient.member(i.memberId),
+                NotificationType.PAY_REFUND_COMPLETED.name() + ":" + r.refundRequestId, "PAY_REFUND_REQUEST", r.refundRequestId, vars);
     }
 
     private Result failed(PaymentCancelRow c, PgDeclinedException e, LocalDateTime now) {

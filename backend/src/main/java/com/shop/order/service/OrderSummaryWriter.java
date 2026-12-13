@@ -14,6 +14,9 @@ import java.util.List;
 @Component
 class OrderSummaryWriter {
 
+    /** 주문 끝 상태 (주문 OC-79 A): 완료, 전체 취소, 전체 반품, 취소·반품 종료 */
+    private static final java.util.Set<String> CLOSED = java.util.Set.of("COMPLETED", "ALL_CANCELED", "ALL_RETURNED", "CANCELED_RETURNED");
+
     private final OrderMapper mapper;
 
     OrderSummaryWriter(OrderMapper mapper) {
@@ -28,6 +31,7 @@ class OrderSummaryWriter {
         c.previousStatusCd = o.orderStatusCd;
         c.newStatusCd = s;
         c.rowVersionNo = o.rowVersionNo;
+        c.closeHold = CLOSED.contains(s);   // 끝 상태면 보류 자동 해제 ORDER_CLOSED (주문 OC-79 A, 구현 IM-402 A)
         if (mapper.updateOrderSummaryStatus(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
         o.orderStatusCd = s;
