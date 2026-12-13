@@ -85,4 +85,10 @@ public interface AdminAccountMapper {
     List<Long> findInactiveTargets(@Param("before") LocalDateTime before, @Param("after") long after, @Param("limit") int limit);
 
     int lockInactive(@Param("row") User row, @Param("before") LocalDateTime before);
+
+    /** 연락처 변경 (AD-49 A, 구현 IM-443 A) */
+    int updateContact(com.shop.admin.domain.AdminAccountRows.User u);
+
+    /** 역할 부여 때 역할 행 공유 잠금 (구현 IM-445 A) */
+    com.shop.admin.domain.AdminAccountRows.Role findRoleForShare(@Param("roleId") Long roleId);
 }

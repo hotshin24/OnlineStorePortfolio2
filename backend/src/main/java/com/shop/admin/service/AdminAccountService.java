@@ -111,6 +111,53 @@ public class AdminAccountService {
         return out;
     }
 
+    // ------------------------------------------------------------------ 연락처 변경 (AD-49 A, 구현 IM-443 A)
+
+    /** 연락처 변경 결과. changedItems는 바뀐 항목 이름(MOBILE_PHONE_NUMBER, EMAIL)이고 값은 돌려주지 않는다 */
+    public record ContactChanged(long adminUserId, List<String> changedItems, int endedSessionCnt) {}
+
+    /**
+     * 휴대폰·이메일 변경 (AD-49 A, IM-443 A). 계정·권한 관리자만(권한은 컨트롤러), 본인 계정은 409, 퇴사 계정은 409.
+     * phone·email은 바꿀 것만 준다(null = 그대로, 이메일 빈 문자열 = 지움, 휴대폰은 지울 수 없음). 바뀐 것이 없으면 400, 휴대폰 해시가 다른 계정과 같으면 409.
+     * 암호문·해시는 지금 키 버전으로 둘 다 다시 쓴다(행에 해시 키 버전이 하나라). 그 관리자의 열린 세션을 끊는다(FORCED_TERMINATION).
+     * 관리자 작업 로그 UPDATE 1행은 컨트롤러가 커밋 뒤 남긴다(바뀐 항목 이름만).
+     */
+    @Transactional
+    public ContactChanged changeContact(long actorId, long adminUserId, String phone, String email) {
+        LocalDateTime now = now();
+        notSelf(actorId, adminUserId);
+        User u = lockUser(adminUserId);
+        if ("RETIRED".equals(u.adminUserStatusCd)) throw state("퇴사한 계정의 연락처는 바꿀 수 없습니다.");
+        String curPhone = u.mobilePhoneNumberEnc == null ? null : cipher.decryptToString(u.mobilePhoneNumberEnc);
+        String curEmail = u.emailEnc == null ? null : cipher.decryptToString(u.emailEnc);
+        String newPhone = curPhone, newEmail = curEmail;
+        if (phone != null) {
+            newPhone = normalizePhone(phone);
+            if (newPhone == null) throw invalid("휴대폰 번호(숫자 10~11자리)가 아닙니다.");
+        }
+        if (email != null) {
+            newEmail = email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
+            if (newEmail != null && (!newEmail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") || newEmail.length() > 254)) throw invalid("이메일 형식이 아닙니다.");
+        }
+        List<String> changed = new ArrayList<>();
+        if (!java.util.Objects.equals(curPhone, newPhone)) changed.add("MOBILE_PHONE_NUMBER");
+        if (!java.util.Objects.equals(curEmail, newEmail)) changed.add("EMAIL");
+        if (changed.isEmpty()) throw invalid("바뀐 연락처가 없습니다.");
+        if (changed.contains("MOBILE_PHONE_NUMBER")) {
+            Long other = mapper.findUserIdByPhoneHash(hasher.hmacAllVersions(newPhone));
+            if (other != null && other != adminUserId) throw duplicate("휴대폰 번호");
+        }
+        String ver = hasher.currentVersion();
+        u.mobilePhoneNumberEnc = cipher.encrypt(newPhone);
+        u.mobilePhoneNumberHash = hasher.hmac(ver, newPhone);
+        u.emailEnc = newEmail == null ? null : cipher.encrypt(newEmail);
+        u.emailHash = newEmail == null ? null : hasher.hmac(ver, newEmail);
+        u.hashKeyVer = ver;
+        if (mapper.updateContact(u) == 0) throw state("계정이 다른 처리에서 바뀌었습니다.");
+        int ended = endSessions(adminUserId, "FORCED_TERMINATION", now);
+        return new ContactChanged(adminUserId, changed, ended);
+    }
+
     // ------------------------------------------------------------------ 발급 (IM-206 A)
 
     @Transactional
@@ -381,7 +428,7 @@ public class AdminAccountService {
 
     private Granted insertRole(long actorId, long adminUserId, RoleGrant g, String reasonCd, String reasonCn, LocalDateTime now) {
         if (g == null || g.roleId() == null) throw invalid("역할 ID가 필요합니다.");
-        Role role = mapper.findRole(g.roleId());
+        Role role = mapper.findRoleForShare(g.roleId());   // 역할 사용 중지(역할 행 FOR UPDATE)와 차례를 맞춤 (구현 IM-445 A)
         if (role == null || role.deletedAt != null || !"Y".equals(role.useYn)) throw invalid("사용 중인 역할이 아닙니다: " + g.roleId());
         UserRole open = mapper.findOpenUserRole(adminUserId, g.roleId());
         if (open != null) throw conflict(open.validToAt != null && !open.validToAt.isAfter(now)

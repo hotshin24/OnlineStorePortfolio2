@@ -14,7 +14,7 @@
 
     <sql id="userCols">
         ADMIN_USER_ID, LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, LOCK_REASON_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC,
-        PASSWORD_HASH, PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, LOGIN_FAIL_CNT, LAST_LOGIN_AT, PII_RETENTION_BASE_DT,
+        MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, LOGIN_FAIL_CNT, LAST_LOGIN_AT, PII_RETENTION_BASE_DT,
         PII_PURGED_AT, CREATED_AT
     </sql>
 
@@ -37,6 +37,14 @@
                STATUS_CHANGED_AT = #{statusChangedAt}, LOGIN_FAIL_CNT = #{loginFailCnt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
+    </update>
+
+    <update id="updateContact">
+        UPDATE SYS_ADMIN_USER
+           SET MOBILE_PHONE_NUMBER_ENC = #{mobilePhoneNumberEnc}, MOBILE_PHONE_NUMBER_HASH = #{mobilePhoneNumberHash},
+               EMAIL_ENC = #{emailEnc}, EMAIL_HASH = #{emailHash}, HASH_KEY_VER = #{hashKeyVer},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD &lt;&gt; 'RETIRED'
     </update>
 
     <update id="resetPassword">
@@ -103,6 +111,10 @@
 
     <select id="findRole" resultType="com.shop.admin.domain.AdminAccountRows$Role">
         SELECT ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ROLE_ID = #{roleId}
+    </select>
+
+    <select id="findRoleForShare" resultType="com.shop.admin.domain.AdminAccountRows$Role">
+        SELECT ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ROLE_ID = #{roleId} FOR SHARE
     </select>
 
     <select id="countWarehouse" resultType="int">SELECT COUNT(*) FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId} AND DELETED_AT IS NULL</select>

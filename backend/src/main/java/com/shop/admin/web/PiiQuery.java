@@ -14,4 +14,10 @@ import java.lang.annotation.Target;
 public @interface PiiQuery {
     /** 접속 기록 업무 유형: VIEW, BULK_VIEW, UNMASK */
     String type();
+
+    /**
+     * 조회 사유를 머리글로 받지 않고 이 값으로 고정한다 (빈 값이면 머리글 필수, IM-315 A).
+     * 관리자 계정 목록·상세는 SYSTEM_OPERATION (구현 IM-444 A, 접속 기록 CHECK가 사유를 필수로 요구해 고정값을 씀)
+     */
+    String fixedReason() default "";
 }

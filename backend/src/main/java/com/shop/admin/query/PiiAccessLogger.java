@@ -30,6 +30,11 @@ public class PiiAccessLogger {
             return memberId == null ? NONE : new Subject("MEMBER", String.valueOf(memberId));
         }
 
+        /** 관리자 계정 화면의 대상 관리자 (AD-48 A) */
+        public static Subject admin(long adminUserId) {
+            return new Subject("ADMIN_SELF", String.valueOf(adminUserId));
+        }
+
         public static Subject order(Long memberId, String orderNo) {
             return memberId != null ? member(memberId) : orderNo == null ? NONE : new Subject("GUEST_ORDER", orderNo);
         }

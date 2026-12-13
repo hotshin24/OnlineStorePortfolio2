@@ -2,7 +2,11 @@ package com.shop.admin.api;
 
 import com.shop.admin.service.AdminAccountService;
 import com.shop.admin.service.AdminAccountService.*;
+import com.shop.admin.query.PiiAccessLogger;
+import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.web.AdminPermission;
+import com.shop.admin.web.PiiQuery;
+import jakarta.servlet.http.HttpServletRequest;
 import com.shop.admin.web.AdminPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,10 +26,19 @@ import java.util.Map;
 public class AdminAccountController {
 
     private final AdminAccountService accounts;
+    private final PiiAccessLogger accessLog;
+    private final ActionLogWriter actionLog;
+    private final java.time.Clock clock;
 
-    public AdminAccountController(AdminAccountService accounts) {
+    public AdminAccountController(AdminAccountService accounts, PiiAccessLogger accessLog, ActionLogWriter actionLog, java.time.Clock clock) {
         this.accounts = accounts;
+        this.accessLog = accessLog;
+        this.actionLog = actionLog;
+        this.clock = clock;
     }
+
+    /** 바꿀 것만 준다. 이메일 빈 문자열 = 지움 (AD-49 A, 구현 IM-443 A) */
+    public record ContactBody(String mobilePhone, String email) {}
 
     public record ReasonBody(String reasonCd, String reasonCn) {
         Reason reason() {
@@ -46,17 +59,40 @@ public class AdminAccountController {
     /** 유효 종료 일시를 비우면 기한 없음. 유효 시작은 바꿀 때만 */
     public record PeriodBody(LocalDateTime validFromAt, LocalDateTime validToAt, String reasonCd, String reasonCn) {}
 
+    /** 목록: 접속 기록 대량 조회 1행(조건·건수), 사유는 SYSTEM_OPERATION 고정, 권한이 없으면 실패 행 (AD-48 A, 구현 IM-444 A) */
     @GetMapping
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "READ")
-    public List<Map<String, Object>> list(@RequestParam(required = false) String status, @RequestParam(required = false) String q,
-                                          @RequestParam(required = false) Integer limit) {
-        return accounts.list(status, q, limit);
+    @PiiQuery(type = "BULK_VIEW", fixedReason = "SYSTEM_OPERATION")
+    public List<Map<String, Object>> list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String status,
+                                          @RequestParam(required = false) String q, @RequestParam(required = false) Integer limit,
+                                          HttpServletRequest req) {
+        List<Map<String, Object>> rows = accounts.list(status, q, limit);
+        String cond = "상태=" + (status == null ? "전체" : status) + ", 검색어=" + (q == null || q.isBlank() ? "없음" : q.trim().length() + "자")
+                + ", 건수 상한=" + (limit == null ? 50 : limit);
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "SYS_ADMIN_USER", PiiAccessLogger.Subject.NONE, cond, rows.size());
+        return rows;
     }
 
+    /** 상세: 접속 기록 조회 1행, 정보주체 ADMIN_SELF + 관리자 ID (AD-48 A, 구현 IM-444 A) */
     @GetMapping("/{adminUserId}")
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "READ")
-    public Map<String, Object> detail(@PathVariable long adminUserId) {
-        return accounts.detail(adminUserId);
+    @PiiQuery(type = "VIEW", fixedReason = "SYSTEM_OPERATION")
+    public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, HttpServletRequest req) {
+        Map<String, Object> out = accounts.detail(adminUserId);
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", "SYS_ADMIN_USER", PiiAccessLogger.Subject.admin(adminUserId), null, null);
+        return out;
+    }
+
+    /** 연락처 변경 (AD-49 A, 구현 IM-443 A). 작업 로그 UPDATE 1행은 커밋 뒤, 바뀐 항목 이름만 */
+    @PutMapping("/{adminUserId}/contact")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
+    public ContactChanged contact(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody ContactBody b,
+                                  HttpServletRequest req) {
+        ContactChanged c = accounts.changeContact(p.adminUserId(), adminUserId, b.mobilePhone(), b.email());
+        actionLog.write(p.adminUserId(), "UPDATE", "SYS_ADMIN_USER", req.getRemoteAddr(),
+                "{\"changedItems\": [" + String.join(", ", c.changedItems().stream().map(x -> "\"" + x + "\"").toList()) + "], \"endedSessionCnt\": "
+                        + c.endedSessionCnt() + "}", java.time.LocalDateTime.now(clock), "SYS_ADMIN_USER", adminUserId);
+        return c;
     }
 
     @PostMapping

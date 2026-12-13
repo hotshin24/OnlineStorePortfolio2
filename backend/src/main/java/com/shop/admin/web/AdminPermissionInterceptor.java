@@ -48,7 +48,7 @@ public class AdminPermissionInterceptor implements HandlerInterceptor, WebMvcCon
             auth.requirePermission(adminUserId, p.menu(), p.action());
             return true;
         }
-        req.setAttribute(AccessReason.ATTR, AccessReason.parse(req));
+        req.setAttribute(AccessReason.ATTR, q.fixedReason().isEmpty() ? AccessReason.parse(req) : new AccessReason(q.fixedReason(), null));
         try {
             auth.requirePermission(adminUserId, p.menu(), p.action());
         } catch (BusinessException e) {

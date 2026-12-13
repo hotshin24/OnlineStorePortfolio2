@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 역할 관리·정기 점검 (관리자 AD-12 A·AD-19 A·AD-25 A, 구현 IM-445 A~IM-447 A) -->
+<mapper namespace="com.shop.admin.mapper.AdminRoleMapper">
+
+    <sql id="effective">ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})</sql>
+
+    <sql id="roleCols">
+        r.ROLE_ID, r.ROLE_CD, r.ROLE_NM, r.ROLE_DESC, r.USE_YN, r.USE_STATUS_CHANGED_AT,
+        (SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE ur WHERE ur.ROLE_ID = r.ROLE_ID AND <include refid="effective"/>) AS HOLDER_CNT
+    </sql>
+
+    <select id="findRoles" resultType="com.shop.admin.domain.AdminRoleRows$RoleRow">
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_ROLE r WHERE r.DELETED_AT IS NULL ORDER BY r.ROLE_ID
+    </select>
+
+    <select id="findRole" resultType="com.shop.admin.domain.AdminRoleRows$RoleRow">
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_ROLE r WHERE r.ROLE_ID = #{roleId} AND r.DELETED_AT IS NULL
+    </select>
+
+    <select id="lockRole" resultType="com.shop.admin.domain.AdminRoleRows$RoleRow">
+        SELECT ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT FROM SYS_ADMIN_ROLE
+         WHERE ROLE_ID = #{roleId} AND DELETED_AT IS NULL FOR UPDATE
+    </select>
+
+    <select id="findRoleIdByCd" resultType="long">SELECT ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = #{roleCd}</select>
+
+    <select id="existsReservedRoleCd" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'ADMIN_ROLE_CD' AND RESERVED_KEY_VAL = #{roleCd})
+    </select>
+
+    <insert id="insertRole" useGeneratedKeys="true" keyProperty="roleId">
+        INSERT INTO SYS_ADMIN_ROLE (ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{roleCd}, #{roleNm}, #{roleDesc}, 'Y', #{useStatusChangedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateRoleInfo">
+        UPDATE SYS_ADMIN_ROLE SET ROLE_NM = #{roleNm}, ROLE_DESC = #{roleDesc},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ROLE_ID = #{roleId} AND DELETED_AT IS NULL
+    </update>
+
+    <update id="updateRoleUse">
+        UPDATE SYS_ADMIN_ROLE SET USE_YN = #{useYn}, USE_STATUS_CHANGED_AT = #{useStatusChangedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ROLE_ID = #{roleId} AND DELETED_AT IS NULL
+    </update>
+
+    <select id="countOpenHolders" resultType="int">
+        SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ROLE_ID = #{roleId} AND REVOKED_AT IS NULL FOR SHARE
+    </select>
+
+    <select id="holdsEffectively" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.ROLE_ID = #{roleId} AND <include refid="effective"/>)
+    </select>
+
+    <select id="findPermissions" resultType="com.shop.admin.domain.AdminRoleRows$PermissionRow">
+        SELECT PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, INTERNET_ISOLATION_REQUIRED_YN,
+               CASE WHEN PERMISSION_ACTION_CD IN ('PII_UNMASK', 'DOWNLOAD') THEN 'Y' ELSE 'N' END AS PII_YN
+          FROM SYS_ADMIN_PERMISSION ORDER BY PERMISSION_ID
+    </select>
+
+    <select id="findRolePermissionIds" resultType="long">
+        SELECT PERMISSION_ID FROM SYS_ADMIN_ROLE_PERMISSION WHERE ROLE_ID = #{roleId} ORDER BY PERMISSION_ID
+    </select>
+
+    <insert id="insertRolePermission">
+        INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ROLE_ID, PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{roleId}, #{permissionId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <delete id="deleteRolePermission">
+        DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE ROLE_ID = #{roleId} AND PERMISSION_ID = #{permissionId}
+    </delete>
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="permissionChangeHistId">
+        INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ROLE_ID, PERMISSION_ID,
+               ADMIN_USER_ROLE_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, ADMIN_USER_SCOPE_ID, BEFORE_VALUE_JSON,
+               AFTER_VALUE_JSON, PERMISSION_CHANGE_REASON_CD, PERMISSION_CHANGE_REASON_CN, PROCESSED_BY_ADMIN_USER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{permissionChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{roleId}, #{permissionId},
+                #{adminUserRoleId}, #{scopeTypeCd}, #{allTargetYn}, #{warehouseId}, #{brandId}, #{adminUserScopeId}, #{beforeValueJson},
+                #{afterValueJson}, #{permissionChangeReasonCd}, #{permissionChangeReasonCn}, #{processedByAdminUserId},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 정기 점검 대상 (AD-25 A): 회수되지 않은 역할 보유 한 줄마다 관리자·역할·개인정보 권한·차단 대상 권한과 회수되지 않은 담당 범위 -->
+    <select id="findReviewTargets" resultType="com.shop.admin.domain.AdminRoleRows$ReviewTarget">
+        SELECT u.ADMIN_USER_ID, u.LOGIN_ID, u.ADMIN_NM, u.ADMIN_USER_STATUS_CD, ur.ADMIN_USER_ROLE_ID, r.ROLE_CD, r.ROLE_NM,
+               ur.VALID_FROM_AT, ur.VALID_TO_AT,
+               (ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})) AS EFFECTIVE,
+               EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID
+                        WHERE rp.ROLE_ID = r.ROLE_ID AND p.PERMISSION_ACTION_CD IN ('PII_UNMASK', 'DOWNLOAD')) AS PII_PERMISSION,
+               EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID
+                        WHERE rp.ROLE_ID = r.ROLE_ID AND p.INTERNET_ISOLATION_REQUIRED_YN = 'Y') AS ISOLATION_PERMISSION,
+               (SELECT GROUP_CONCAT(CONCAT(s.SCOPE_TYPE_CD, ':', IF(s.ALL_TARGET_YN = 'Y', 'ALL', COALESCE(s.WAREHOUSE_ID, s.BRAND_ID)))
+                                    ORDER BY s.ADMIN_USER_SCOPE_ID SEPARATOR ', ')
+                  FROM SYS_ADMIN_USER_SCOPE s WHERE s.ADMIN_USER_ID = u.ADMIN_USER_ID AND s.REVOKED_AT IS NULL) AS SCOPES
+          FROM SYS_ADMIN_USER_ROLE ur
+          JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = ur.ADMIN_USER_ID
+          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+         WHERE ur.REVOKED_AT IS NULL
+         ORDER BY u.ADMIN_USER_ID, ur.ADMIN_USER_ROLE_ID
+    </select>
+
+    <select id="findLastReviewAt" resultType="java.time.LocalDateTime">
+        SELECT MAX(LOGGED_AT) FROM SYS_ADMIN_ACTION_LOG WHERE ACTION_TYPE_CD = 'PERMISSION_REVIEW' AND RESULT_CD = 'SUCCESS'
+    </select>
+</mapper>
