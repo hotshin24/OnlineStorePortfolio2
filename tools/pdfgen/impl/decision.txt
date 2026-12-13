@@ -11138,7 +11138,7 @@ A로 두고, 목록 쪽에 Men / Women / All 탭(목록 API에 성별 조건 추
 #reason 성별 탭은 상품 목록 쪽 차례에 다시 정할 수 있습니다.
 #choice A
 #answer "a, a, a, a" (그룹 1, IM-347~IM-350)
-#apply 헤더 메뉴 = 관리 분류 대분류 7개(Outer, Top, Bottom, Dress & Jumpsuit, Shoes, Bag, Fashion Accessories, 이름은 `CATEGORY_ENGLISH_NM`), 펼치면 See all + 중분류 제목 + 소분류 링크 + 이미지 타일 2장(New In = 신상품순, All). 스타일이 없는 분류는 숨김. 성별 탭은 상품 목록 쪽 차례에 다시 정함. `MegaMenu.tsx`(button + aria-expanded, Esc·바깥 클릭·링크 클릭으로 닫힘).
+#apply 헤더 메뉴 = 관리 분류 대분류 7개(Outer, Top, Bottom, Dress & Jumpsuit, Shoes, Bag, Fashion Accessories, 이름은 `CATEGORY_ENGLISH_NM`), 펼치면 See all + 중분류 제목 + 소분류 링크 + 이미지 타일 2장(New In = 신상품순, All). 스타일이 없는 분류는 숨김. 성별 탭은 상품 목록 쪽 차례에 다시 정함. `MegaMenu.tsx`(button + aria-expanded, Esc·바깥 클릭·링크 클릭으로 닫힘). [보완] 같은 날 사용자 지시(nif 계정) "메가 메뉴 … outer, top, bottom, shoes는 all men's, all women's로 바꿔. dress & jumpsuit는 women만 해당하니까 all dress, all jumpsuit로 … 대가리 한 쪽만 나오게 넣오면 안 된다..": 타일을 이미지·글자·링크로(`site.ts` `navTiles`). 아우터·상의·하의·신발은 All Men's / All Women's(`?gender=MALE|FEMALE`, IM-363 B), 원피스·점프슈트는 All Dress(`DRESS/ONEPIECE`)만 — 점프슈트는 데모 상품 0개·시안 사진 없음이라 사진이 생기면 All Jumpsuit(`DRESS/JUMPSUIT`)를 더함, 가방·액세서리는 New In / All 그대로. 사진은 타일 비율(4:5)과 같은 데모 상품 전신 컷(옷)·한 쌍 제품 컷(신발)만. Shop by Category 타일은 가로형이라 기존 사진을 `home.ts` `categoryTiles`에 따로 고정.
 
 @@IM-348
 #title 검색 버튼
@@ -11384,7 +11384,7 @@ main#content
 #reason 시안을 따르라는 지시와 맞고, 성별 조건은 상품 목록 쪽의 성별 탭(IM-347에서 그 쪽 차례로 넘김)에서도 쓰게 됩니다.
 #choice B
 #answer "b, a, a" (그룹 1, IM-353~IM-355)
-#apply 메인 `app/page.tsx` 순서: 히어로 → Women's New In(여성 + 공용 신상품 8) → 데님 배너(이미지 왼쪽) → Men's New In → 가죽 가방 배너(이미지 오른쪽) → Shop by Category(대분류 타일, 이미지는 공통 레이아웃 `navTiles` 첫 장, Shoes는 이미지 없음). 상품 줄·카테고리는 요청 채널을 읽어 Suspense 안(`components/home/HomeSections.tsx`), 줄이 비면 숨김. View all 링크 `/category?gender=…&sort=NEW`는 상품 목록 쪽 차례에 만듦. [보완] 같은 날 사용자 지시 "shop by category에 shoes 이미지가 없다.. 그리고 outer는 다른 이미지로 바꿔라..": 신발 타일·메가 메뉴 타일에 시안 `listCardSlotPage_mens_jackets_a03`(부츠 컷)·`listCardSlotPage_mens_shoes_a02`(`site.ts` `navTiles.SHOES`), 아우터 카테고리 타일만 `listCardSlotPage_womens_shoes_a01`(브라운 재킷), 타일마다 이미지·보일 위치를 `config/home.ts` `categoryTiles`로(아우터 위쪽 15%, 신발 아래쪽). 데모 이미지 목록에 세 장(`demo_sql.py` `EDITORIAL`·`HOME_EDITORIAL`).
+#apply 메인 `app/page.tsx` 순서: 히어로 → Women's New In(여성 + 공용 신상품 8) → 데님 배너(이미지 왼쪽) → Men's New In → 가죽 가방 배너(이미지 오른쪽) → Shop by Category(대분류 타일, 이미지는 공통 레이아웃 `navTiles` 첫 장, Shoes는 이미지 없음). 상품 줄·카테고리는 요청 채널을 읽어 Suspense 안(`components/home/HomeSections.tsx`), 줄이 비면 숨김. View all 링크 `/category?gender=…&sort=NEW`는 상품 목록 쪽 차례에 만듦. [보완] 같은 날 사용자 지시 "shop by category에 shoes 이미지가 없다.. 그리고 outer는 다른 이미지로 바꿔라..": 신발 타일·메가 메뉴 타일에 시안 `listCardSlotPage_mens_jackets_a03`(부츠 컷)·`listCardSlotPage_mens_shoes_a02`(`site.ts` `navTiles.SHOES`), 아우터 카테고리 타일만 `listCardSlotPage_womens_shoes_a01`(브라운 재킷), 타일마다 이미지·보일 위치를 `config/home.ts` `categoryTiles`로(아우터 위쪽 15%, 신발 아래쪽). 데모 이미지 목록에 세 장(`demo_sql.py` `EDITORIAL`·`HOME_EDITORIAL`). [보완] 같은 날 사용자 "시안 사이트 보면 men's collection, women's collection 이 있는데 이게 빠졌다. shop by catego 밑에 반영해라." (nif 계정): Shop by Category 아래 성별 컬렉션 두 칸(`HomeSections.tsx` `GenderCollections`, `config/home.ts` `collections`, 시안 `index_menCollection`·`index_womenCollection` 사진, 데모 이미지 목록): 배경 사진 + 가운데 세리프 제목 31px(모바일 28px) 흰색 + 아래 8% 흰 테두리 버튼 300×50(모바일 260), 높이 모바일 680·태블릿 1080(위아래)·PC 1080(좌우), 링크 `/category?gender=MALE|FEMALE`.
 
 @@IM-354
 #title 정적 콘텐츠(히어로·배너)의 출처
@@ -11761,7 +11761,7 @@ IM-355 A를 바꿔 `gender`가 언제나 그 성별만: 공용은 성별 조건�
 #reason 설계를 바꾸지 않고 바로 할 수 있고, 상세 쪽에서도 메인 이미지가 제품 컷이면 자연스럽습니다.
 #choice A
 #answer "a, a" (IM-364~IM-365)
-#apply 데모: 컬러마다 제품 컷을 `MAIN`(옷·신발·액세서리는 마지막 후보, 가방은 첫 사진 다음 후보, 시안에 제품 컷이 없는 3개 상품(Rib Vest, Long Sleeve Crew Neck Top, Straight Leg Jeans)은 두 번째 사진), 나머지 사진 3장까지 `WEARING`·`DETAIL`. 백엔드 카드 응답 `hoverImageUrl`(보이는 컬러 중 정렬 앞 컬러의 보이는 `MAIN`, 채널 조건 같음, 매퍼 `findCards` 하위 조회), `ProductQueryTest.cardHoverImage`(15개 통과). 고객 앱 카드: 썸네일 위에 제품 컷을 겹쳐 두고 마우스를 올리거나 카드 안에 초점이 있으면 0.35초 동안 나타남(정사각형 채움).
+#apply 데모: 컬러마다 제품 컷을 `MAIN`(옷·신발·액세서리는 마지막 후보, 가방은 첫 사진 다음 후보, 시안에 제품 컷이 없는 3개 상품(Rib Vest, Long Sleeve Crew Neck Top, Straight Leg Jeans)은 두 번째 사진), 나머지 사진 3장까지 `WEARING`·`DETAIL`. 백엔드 카드 응답 `hoverImageUrl`(보이는 컬러 중 정렬 앞 컬러의 보이는 `MAIN`, 채널 조건 같음, 매퍼 `findCards` 하위 조회), `ProductQueryTest.cardHoverImage`(15개 통과). 고객 앱 카드: 썸네일 위에 제품 컷을 겹쳐 두고 마우스를 올리거나 카드 안에 초점이 있으면 0.35초 동안 나타남(정사각형 채움). [보완] 같은 날 사용자 "wide sleeve blaser black를 chocobrown으로 변경하면 대표 이미지와 링크도 바뀌냐?" → 제안 → "진행해" (nif 계정): 데모 생성기가 컬러마다 썸네일을 잘라 `THUMBNAIL`(미디어 671 → 748행), 카드 응답 컬러칩마다 `colorCd`·`thumbnailUrl`·`hoverImageUrl`(그 컬러의 보이는 미디어, 채널 조건), 카드는 고른 컬러의 사진·제품 컷을 보이고(없으면 스타일 대표) 링크에 `?color={컬러 코드}`(상세가 그 컬러를 먼저 고르는 것은 상세 쪽 차례). 같은 날 사용자 지시로 카드 컬러 표시는 컬러칩 + 고른 컬러 이름(처음 안)으로 되돌림, 사이즈 칸은 오렌지 초점선 대신 상자 테두리를 진하게. `ProductQueryTest.cardHoverImage`에 컬러별 확인.
 
 @@IM-366
 #title 이번 작업 범위 (회원 계정 마무리)

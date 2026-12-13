@@ -6,6 +6,7 @@ export type ColorChip = components["schemas"]["ColorChip"];
 export type CardSize = components["schemas"]["Size"];
 export type Gender = "MALE" | "FEMALE";
 
-export function productHref(styleNo: string): string {
-  return `/products/${styleNo}`;
+/** 상품 상세 경로. 컬러 코드를 주면 상세가 그 컬러를 먼저 고른 채 연다 (`?color=`) */
+export function productHref(styleNo: string, colorCd?: string | null): string {
+  return colorCd ? `/products/${styleNo}?color=${encodeURIComponent(colorCd)}` : `/products/${styleNo}`;
 }

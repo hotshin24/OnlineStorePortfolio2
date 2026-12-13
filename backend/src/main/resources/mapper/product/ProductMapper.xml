@@ -84,7 +84,15 @@
 
     <!-- 카드의 컬러칩: 컬러칩 이미지 → 스타일별 HEX → 컬러 마스터 HEX 순 (PC-134 A) -->
     <select id="findColorChips" resultType="com.shop.product.domain.ProductCard$ColorChip">
-        SELECT c.STYLE_ID, c.STYLE_COLOR_ID, c.COLOR_DISPLAY_NM, c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT,
+        SELECT c.STYLE_ID, c.STYLE_COLOR_ID, col.COLOR_CD, c.COLOR_DISPLAY_NM, c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
+                   AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+                 ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'MAIN' AND <include refid="visibleMedia"/>
+                   AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+                 ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS HOVER_IMAGE_URL,
                c.SALE_STATUS_CD, c.SALE_START_AT, c.SALE_END_AT,
                c.COMPARE_BASE_PRICE_AMT, c.COMPARE_BASE_FROM_AT,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m

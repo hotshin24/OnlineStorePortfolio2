@@ -110,25 +110,10 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
                   </div>
                   {tiles && (
                     <div className={styles.tiles}>
-                      {tiles.map((src, i) => (
-                        <Link
-                          key={src}
-                          className={styles.tile}
-                          onClick={close}
-                          href={
-                            i === 0
-                              ? `${categoryHref(top.pathKey!)}?sort=NEW`
-                              : categoryHref(top.pathKey!)
-                          }
-                        >
-                          <Image
-                            src={mediaSrc(src)!}
-                            alt=""
-                            width={240}
-                            height={300}
-                            unoptimized
-                          />
-                          <span>{i === 0 ? "New In" : `All ${top.name}`}</span>
+                      {tiles.map((t) => (
+                        <Link key={t.href} className={styles.tile} onClick={close} href={t.href}>
+                          <Image src={mediaSrc(t.image)!} alt="" width={240} height={300} unoptimized />
+                          <span>{t.label}</span>
                         </Link>
                       ))}
                     </div>

@@ -23,7 +23,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const color = colors[colorIdx];
   const sizes = color?.sizes ?? [];
   const size = sizes.find((s) => s.skuId === skuId);
-  const href = productHref(product.styleNo!);
+  // 고른 컬러의 사진과 링크 (컬러 사진이 없으면 스타일 대표 사진)
+  const href = productHref(product.styleNo!, color?.colorCd);
+  const thumb = color?.thumbnailUrl ?? product.thumbnailUrl;
+  const hover = color?.hoverImageUrl ?? product.hoverImageUrl;
   const price = size?.salePriceAmt ?? color?.salePriceAmt ?? product.salePriceAmt;
   const discount = color?.discountRt ?? 0;
   const soldOut = product.soldOut || sizes.length === 0;
@@ -42,14 +45,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   return (
     <article className={styles.card}>
       <Link href={href} className={styles.media} tabIndex={-1} aria-hidden="true">
-        {product.thumbnailUrl && (
-          <Image src={mediaSrc(product.thumbnailUrl)!} alt="" fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw" unoptimized />
+        {thumb && (
+          <Image src={mediaSrc(thumb)!} alt="" fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw" unoptimized />
         )}
         {/* 마우스를 올리면 제품 컷 (구현 IM-365 A) */}
-        {product.hoverImageUrl && (
+        {hover && (
           <Image
             className={styles.hover}
-            src={mediaSrc(product.hoverImageUrl)!}
+            src={mediaSrc(hover)!}
             alt=""
             fill
             sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw"
@@ -61,22 +64,29 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <h3 className={styles.name}>
         <Link href={href}>{product.styleNm}</Link>
       </h3>
-      <div className={styles.colors} role="group" aria-label="Colour">
-        {colors.map((c, i) => (
-          <button
-            key={c.styleColorId}
-            type="button"
-            className={styles.color}
-            aria-pressed={i === colorIdx}
-            onClick={() => {
-              setColorIdx(i);
-              setSkuId(null);
-              setMessage("");
-            }}
-          >
-            {c.colorDisplayNm}
-          </button>
-        ))}
+      {/* 컬러칩: 원단 칩 이미지 → 스타일별 HEX → 컬러 마스터 HEX (PC-134 A), 아래에 고른 컬러 이름 */}
+      <div className={styles.colors}>
+        <ul className={styles.chips} aria-label="Colour">
+          {colors.map((c, i) => (
+            <li key={c.styleColorId}>
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={i === colorIdx}
+                title={c.colorDisplayNm}
+                onClick={() => {
+                  setColorIdx(i);
+                  setSkuId(null);
+                  setMessage("");
+                }}
+                style={c.swatchImageUrl ? { backgroundImage: `url(${mediaSrc(c.swatchImageUrl)})` } : { background: c.swatchHexVal ?? undefined }}
+              >
+                <span className={styles.srOnly}>{c.colorDisplayNm}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className={styles.colorName}>{color?.colorDisplayNm}</p>
       </div>
       <div className={styles.sizeBox}>
         <label htmlFor={sizeId} className={styles.sizeLabel}>

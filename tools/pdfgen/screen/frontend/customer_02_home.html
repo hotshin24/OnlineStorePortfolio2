@@ -20,7 +20,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shots { display: flex; gap: 10px; align-items: flex-start; }
 .shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
 .shot img { display: block; border: 1px solid #eee; }
-.side table { font-size: 6.5pt; } .side td { padding: 1px 3px; } pre { font-size: 6.6pt; line-height: 1.32; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 </style></head><body>
 <h1>고객 02. 메인 태그 트리</h1>
 <div class="meta">확정 2026-12-13 · 구현 결정 IM-353~IM-365 (IM-353·IM-356·IM-360·IM-362·IM-363 B, 나머지 A) · 바탕 고객 01 공통 레이아웃 (IM-347~IM-352) · 참고: 시안 <code>jw-anderson/index.html</code> (히어로 → 성별 New In → 배너 → 카테고리), 화면 <code>전시_화면.pdf</code> (메인 편성은 2차) · 코드 <code>frontend/customer/src/app/page.tsx</code>, <code>src/components/home/</code>, <code>src/components/product/</code></div>
@@ -42,14 +42,15 @@ main#content                                 (app/page.tsx)
 │     └─ div.rail                            ProductRail.tsx (IM-357 A, IM-360 B)
 │        ├─ ul.list [aria-label] (가로 스크롤, scroll-snap)
 │        │  └─ li.item × 8 > article.card    ProductCard.tsx (IM-356 B)
-│        │     ├─ a.media [aria-hidden] (정사각형) → /products/{styleNo}
-│        │     │  ├─ img                     ← thumbnailUrl (상품 부분 자른 썸네일)
-│        │     │  ├─ img.hover (호버·초점 때) ← hoverImageUrl (제품 컷)
+│        │     ├─ a.media [aria-hidden] (정사각형) → /products/{styleNo}?color={colorCd}
+│        │     │  ├─ img                     ← 고른 컬러 thumbnailUrl (없으면 스타일 값)
+│        │     │  ├─ img.hover (호버·초점 때) ← 고른 컬러 hoverImageUrl (제품 컷)
 │        │     │  └─ span.badge "Sold out"   ← soldOut
 │        │     ├─ h3.name > a                ← styleNm (17px 굵게 2줄)
-│        │     ├─ div.colors [role=group, aria-label=Colour]
-│        │     │  └─ button.color [aria-pressed] × colors  "Black | Beige"
-│        │     │        ← colorDisplayNm, 누르면 그 컬러의 sizes
+│        │     ├─ div.colors
+│        │     │  ├─ ul.chips [aria-label=Colour] > li > button.chip [aria-pressed] × colors
+│        │     │  │     ← swatchImageUrl | swatchHexVal, 누르면 그 컬러의 사진·sizes·링크
+│        │     │  └─ p.colorName              ← 고른 컬러 colorDisplayNm
 │        │     ├─ div.sizeBox
 │        │     │  ├─ label.sizeLabel "Size" (테두리 위에 뜬 라벨)
 │        │     │  └─ select.size > option "Select" + option × sizes
@@ -71,12 +72,16 @@ main#content                                 (app/page.tsx)
 ├─ Suspense > section NewInRail "Women’s New In"  ← gender=FEMALE (위와 같은 모양)
 ├─ figure.banner.imageLeft (이미지 왼쪽)    ← index_bag_loafer.webp
 │  └─ … h2 "The Leather Bag Story" + a.btn → /category/BAG
-└─ Suspense > section.container [aria-labelledby=shop-by-category]  ShopByCategory
-   ├─ h2#shop-by-category "Shop by Category" + p.lead
-   └─ ul.tiles > li × 대분류                ← GET /api/categories (styleCnt &gt; 0)
-      └─ a.tile → /category/{pathKey}
-         ├─ span.tileImage > img (가로 220:175) ← categoryTiles 또는 navTiles 첫 장
-         └─ span.tileName (굵은 대문자)      ← name</pre>
+├─ Suspense > section.container [aria-labelledby=shop-by-category]  ShopByCategory
+│  ├─ h2#shop-by-category "Shop by Category" + p.lead
+│  └─ ul.tiles > li × 대분류                ← GET /api/categories (styleCnt &gt; 0)
+│     └─ a.tile → /category/{pathKey}
+│        ├─ span.tileImage > img (가로 220:175) ← categoryTiles 또는 navTiles 첫 장
+│        └─ span.tileName (굵은 대문자)      ← name
+└─ section.collections [aria-label=Collections]  GenderCollections ← config/home.ts
+   └─ div.collection × 2 (배경 사진)       Men’s / Women’s Collection
+      ├─ h2 (가운데, 세리프)
+      └─ a.collectionBtn "SHOP THE COLLECTION" → /category?gender=MALE|FEMALE</pre>
 </div>
 
 <div class="side">
@@ -85,7 +90,7 @@ main#content                                 (app/page.tsx)
 <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
 <tr><th>부분</th><th>원천</th></tr>
 <tr><td>New In 줄</td><td><code>GET /api/products?gender=&amp;sort=NEW&amp;size=8</code> (머리글 <code>X-Sales-Channel</code>). <code>gender</code>는 <code>MALE</code>·<code>FEMALE</code>, 그 성별 상품만 — 공용(<code>UNISEX</code>, 액세서리 전부)은 빠짐 (IM-355 A, IM-363 B). 서버에서 <code>'use cache'</code> + <code>cacheLife('seconds')</code> (<code>lib/catalog.ts</code> <code>getProducts</code>), 빈 줄은 숨김</td></tr>
-<tr><td>카드</td><td><code>ProductCard</code>: <code>styleNo</code>, <code>styleNm</code>, <code>thumbnailUrl</code>(상품 부분을 자른 정사각형, IM-364 A), <code>hoverImageUrl</code>(제품 컷 = 앞 컬러의 <code>MAIN</code>, IM-365 A), <code>soldOut</code>, <code>colors[]</code> (<code>colorDisplayNm</code>, <code>swatchImageUrl</code>·<code>swatchHexVal</code>, <code>salePriceAmt</code>, <code>compareBasePriceAmt</code>, <code>discountRt</code>, <code>sizes[]</code>). <code>sizes[]</code> = <code>skuId</code>, <code>sizeCd</code>, <code>salePriceAmt</code>(컬러 판매가 + 추가 금액), <code>soldOut</code>, <code>purchasable</code> — 판정은 상세 API와 같은 함수 (IM-356 B)</td></tr>
+<tr><td>카드</td><td><code>ProductCard</code>: <code>styleNo</code>, <code>styleNm</code>, <code>thumbnailUrl</code>(상품 부분을 자른 정사각형, IM-364 A), <code>hoverImageUrl</code>(제품 컷 = 앞 컬러의 <code>MAIN</code>, IM-365 A), <code>soldOut</code>, <code>colors[]</code> (<code>colorCd</code>, <code>colorDisplayNm</code>, 컬러별 <code>thumbnailUrl</code>·<code>hoverImageUrl</code>, <code>swatchImageUrl</code>·<code>swatchHexVal</code>, <code>salePriceAmt</code>, <code>compareBasePriceAmt</code>, <code>discountRt</code>, <code>sizes[]</code>). <code>sizes[]</code> = <code>skuId</code>, <code>sizeCd</code>, <code>salePriceAmt</code>(컬러 판매가 + 추가 금액), <code>soldOut</code>, <code>purchasable</code> — 판정은 상세 API와 같은 함수 (IM-356 B)</td></tr>
 <tr><td>글꼴</td><td>시안과 같은 Google Fonts <code>@import</code> (<code>globals.css</code>): Roboto(본문·버튼), Old Standard TT(섹션·배너 제목, 로고)</td></tr>
 <tr><td>가격 표기</td><td><code>lib/format.ts</code> <code>formatPrice</code> → <code>₩199,000</code> (IM-358 A). 줄 그은 가격은 비교 기준가 (PC-320 A)</td></tr>
 <tr><td>담기</td><td><code>components/layout/bag.ts</code> <code>addToBag</code>: <code>localStorage</code> <code>monowave.bag</code>에 <code>{skuId, qty}</code>, 같은 SKU는 수량 더함 (IM-339 A). 한도·재고는 체크아웃 때 서버가 다시 확인</td></tr>

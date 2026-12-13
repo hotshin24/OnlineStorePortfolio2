@@ -278,6 +278,11 @@ class ProductQueryTest {
         r = mvc.perform(get("/api/products?category=OUTER").header(CH, "PC")).andReturn();
         assertThat((String) read(r, "$.items[0].hoverImageUrl")).endsWith("bk_detail_m.jpg");
         assertThat((String) read(r, "$.items[0].thumbnailUrl")).endsWith("bk_thumb_v2.jpg");
+        // 컬러마다: 블랙은 자기 썸네일·제품 컷과 컬러 코드, 크림은 사진이 없어 null (화면이 스타일 값을 씀)
+        assertThat((String) read(r, "$.items[0].colors[0].colorCd")).isEqualTo("BK");
+        assertThat((String) read(r, "$.items[0].colors[0].thumbnailUrl")).endsWith("bk_thumb_v2.jpg");
+        assertThat((String) read(r, "$.items[0].colors[0].hoverImageUrl")).endsWith("bk_detail_m.jpg");
+        assertThat((Object) read(r, "$.items[0].colors[1].thumbnailUrl")).isNull();
     }
 
     // ---- 카테고리 트리 (IM-350 A) ----

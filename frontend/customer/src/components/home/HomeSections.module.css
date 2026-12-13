@@ -125,7 +125,78 @@
   text-decoration: underline;
 }
 
+/* 성별 컬렉션 (시안 .indexContainer>div:nth-of-type(7)): 모바일·태블릿 위아래, PC 좌우. 높이 680/1080/1080px */
+.collections {
+  display: flex;
+  flex-direction: column;
+}
+
+.collection {
+  position: relative;
+  height: 680px;
+  overflow: hidden;
+  background: var(--c-text-strong);
+}
+
+.collection img {
+  object-fit: cover;
+}
+
+.collection h2 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 260px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 34px;
+  text-align: center;
+  color: #fff;
+}
+
+.collectionBtn {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 260px;
+  height: 50px;
+  padding-right: 35px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 48px;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+  border: 1px solid #fff;
+  background: url("/icons/arrow_right_alt_FFFFFF.svg") no-repeat right 25px center / 30px;
+}
+
+.collectionBtn:hover {
+  background-color: var(--c-text);
+  border-color: var(--c-text);
+}
+
 @media (min-width: 768px) {
+  .collection {
+    height: 1080px;
+  }
+
+  .collection h2 {
+    width: auto;
+    white-space: nowrap;
+    font-size: 31px;
+    line-height: 37px;
+  }
+
+  .collectionBtn {
+    width: 300px;
+    background-position: right 45px center;
+  }
+
   .section {
     padding-block: 110px;
   }
@@ -170,6 +241,14 @@
 
 /* PC: 글 칸 26% + 이미지 65%(화면 끝까지), 둘째 배너는 좌우 반대 (시안 lCapRimg / lImgRcap) */
 @media (min-width: 1024px) {
+  .collections {
+    flex-direction: row;
+  }
+
+  .collection {
+    flex: 1;
+  }
+
   .banner {
     flex-direction: row;
     align-items: flex-start;

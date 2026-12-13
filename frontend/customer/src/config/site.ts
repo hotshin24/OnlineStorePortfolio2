@@ -33,16 +33,30 @@ export const site = {
   ],
 } as const;
 
-// 메가 메뉴 타일 (시안 헤더의 부서별 이미지 2장, IM-336 A). 이미지는 데모 시드가 로컬 미디어 폴더에 복사한다(저장소에 없음, IM-338 A).
-// 없는 대분류는 타일 없이 보인다. 첫 타일은 신상품순, 둘째는 그 분류 전체.
-export const navTiles: Record<string, [string, string] | undefined> = {
-  OUTER: ["editorial/index_category_mens_01.webp", "editorial/index_category_womens_01.webp"],
-  TOP: ["editorial/listPage_mens_knitwear.webp", "editorial/index_category_womens_02.webp"],
-  BOTTOM: ["editorial/listPage_mens_trousers.webp", "editorial/listPage_womens_trousers.webp"],
-  DRESS: ["editorial/listPage_womens_dresses.webp", "editorial/listPage_womens_bg_01.webp"],
-  SHOES: ["editorial/listCardSlotPage_mens_jackets_a03.webp", "editorial/listCardSlotPage_mens_shoes_a02.webp"],
-  BAG: ["editorial/index_category_bags_01.webp", "editorial/listPage_bags_loafer.webp"],
-  ACC: ["editorial/index_category_acc_01.webp", "editorial/index_category_acc_02.webp"],
+// 메가 메뉴 타일 2장 (시안 헤더의 부서별 이미지, IM-336 A): 이미지·글자·링크. 이미지는 데모 시드가 로컬 미디어 editorial/에 복사한다(저장소에 없음, IM-338 A).
+// 성별이 나뉘는 분류는 All Men's / All Women's(성별 조건, IM-363 B), 원피스·점프슈트는 중분류, 가방·액세서리는 New In / All.
+// 사진은 타일과 비율이 같은 전신 컷(4:5)이나 제품 컷만 쓴다 (2026-12-13 사용자 지시: 머리 한쪽만 나오면 안 됨)
+export type NavTile = { image: string; label: string; href: string };
+const ed = (f: string) => `editorial/${f}`;
+const byGender = (path: string, men: string, women: string): NavTile[] => [
+  { image: ed(men), label: "All Men’s", href: `/category/${path}?gender=MALE` },
+  { image: ed(women), label: "All Women’s", href: `/category/${path}?gender=FEMALE` },
+];
+export const navTiles: Record<string, NavTile[] | undefined> = {
+  OUTER: byGender("OUTER", "mensPatchPocketJacketInBeige_a01.webp", "womensFittedWaistTailoredJacketInForestGreen_a01.webp"),
+  TOP: byGender("TOP", "mensContrastStripedCrewNeckJumperInMint_a01.webp", "womensSleeveTieWaistedJumperInCobalt_a01.webp"),
+  BOTTOM: byGender("BOTTOM", "mensTwistedWorkwearJeansInBrightOrange_a01.webp", "womensFoldOverTrousersInBlack_a01.webp"),
+  SHOES: byGender("SHOES", "mensChelseaLoaferBootsInBlack_a05.webp", "womensRuffleBallerinaFlatsInBrown_a02.webp"),
+  // 점프슈트는 데모 상품·시안 사진이 없어 사진이 생기면 둘째 타일 { label: "All Jumpsuit", href: "/category/DRESS/JUMPSUIT" }를 더한다
+  DRESS: [{ image: ed("womensKnottedWaistLonglineDressInBlack_a01.webp"), label: "All Dress", href: "/category/DRESS/ONEPIECE" }],
+  BAG: [
+    { image: ed("index_category_bags_01.webp"), label: "New In", href: "/category/BAG?sort=NEW" },
+    { image: ed("listPage_bags_loafer.webp"), label: "All Bag", href: "/category/BAG" },
+  ],
+  ACC: [
+    { image: ed("index_category_acc_01.webp"), label: "New In", href: "/category/ACC?sort=NEW" },
+    { image: ed("index_category_acc_02.webp"), label: "All Accessories", href: "/category/ACC" },
+  ],
 };
 
 /** MEDIA_URL(저장소 상대 경로) → 화면 경로. 프록시가 /media/**를 백엔드로 넘긴다 (IM-343 A) */

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { mediaSrc, navTiles } from "@/config/site";
-import { categoryTiles, type Banner, type Rail } from "@/config/home";
+import { categoryTiles, collections, type Banner, type Rail } from "@/config/home";
 import { getCategories, getProducts } from "@/lib/catalog";
 import { categoryHref, visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
@@ -63,7 +63,7 @@ export async function ShopByCategory() {
       <ul className={styles.tiles}>
         {tree.map((n) => {
           const tile = categoryTiles[n.pathKey ?? ""];
-          const img = tile?.image ?? navTiles[n.pathKey ?? ""]?.[0];
+          const img = tile?.image ?? navTiles[n.pathKey ?? ""]?.[0]?.image;
           return (
             <li key={n.pathKey}>
               <Link href={categoryHref(n.pathKey!)} className={styles.tile}>
@@ -85,6 +85,23 @@ export async function ShopByCategory() {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+/** 성별 컬렉션 두 칸 (시안 Men’s / Women’s Collection): 배경 사진 + 가운데 제목 + 아래쪽 버튼 */
+export function GenderCollections() {
+  return (
+    <section className={styles.collections} aria-label="Collections">
+      {collections.map((c) => (
+        <div key={c.href} className={styles.collection}>
+          <Image src={mediaSrc(c.image)!} alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" unoptimized />
+          <h2>{c.title}</h2>
+          <Link className={styles.collectionBtn} href={c.href}>
+            {c.cta}
+          </Link>
+        </div>
+      ))}
     </section>
   );
 }

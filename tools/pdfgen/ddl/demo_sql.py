@@ -85,16 +85,20 @@ COLOR_WORDS = [('Black', 'BLACK', '#111111'), ('White', 'WHITE', '#F7F5F0'), ('I
   ('Charcoal', 'GRAY', '#3C3C3C'), ('CharcoalMelange', 'GRAY', '#4A4A4A'), ('OatmealMelange', 'BEIGE', '#CFC3AE'), ('DarkBrownMelange', 'BROWN', '#4B3628'),
   ('Gold', 'YELLOW', '#C8A951'), ('Silver', 'GRAY', '#BFC1C2')]
 _CW = {n: (f, h) for n, f, h in COLOR_WORDS}
-# 메가 메뉴 타일 이미지 (고객 화면 공통 레이아웃, 구현 IM-336 A): 대분류 경로 키 → 시안 에디토리얼 이미지. 없는 대분류는 나중에 넣음 (사용자 2026-12-13)
-EDITORIAL = {'OUTER': ['index_category_mens_01.webp', 'index_category_womens_01.webp'],
-             'TOP': ['listPage_mens_knitwear.webp', 'index_category_womens_02.webp'],
-             'BOTTOM': ['listPage_mens_trousers.webp', 'listPage_womens_trousers.webp'],
-             'DRESS': ['listPage_womens_dresses.webp', 'listPage_womens_bg_01.webp'],
-             'SHOES': ['listCardSlotPage_mens_jackets_a03.webp', 'listCardSlotPage_mens_shoes_a02.webp'],
+# 메가 메뉴·카테고리 타일 이미지 (고객 화면 공통 레이아웃, 구현 IM-336 A, 고객 앱 config/site.ts navTiles·home.ts categoryTiles와 같은 파일): 대분류 경로 키 → 시안 이미지. 없는 대분류는 나중에 넣음 (사용자 2026-12-13)
+EDITORIAL = {'OUTER': ['mensPatchPocketJacketInBeige_a01.webp', 'womensFittedWaistTailoredJacketInForestGreen_a01.webp'],
+             'TOP': ['mensContrastStripedCrewNeckJumperInMint_a01.webp', 'womensSleeveTieWaistedJumperInCobalt_a01.webp'],
+             'BOTTOM': ['mensTwistedWorkwearJeansInBrightOrange_a01.webp', 'womensFoldOverTrousersInBlack_a01.webp'],
+             'SHOES': ['mensChelseaLoaferBootsInBlack_a05.webp', 'womensRuffleBallerinaFlatsInBrown_a02.webp', 'listCardSlotPage_mens_jackets_a03.webp'],
+             'DRESS': ['womensKnottedWaistLonglineDressInBlack_a01.webp'],
              'BAG': ['index_category_bags_01.webp', 'listPage_bags_loafer.webp'],
              'ACC': ['index_category_acc_01.webp', 'index_category_acc_02.webp']}
 # 메인 히어로·배너 이미지 (고객 02 메인, 구현 IM-354 A). 고객 앱 config/home.ts가 같은 이름을 쓴다
-HOME_EDITORIAL = ['index_bg_main.webp', 'index_collaboration_japanese.webp', 'index_bag_loafer.webp', 'listCardSlotPage_womens_shoes_a01.webp']  # 끝은 Shop by Category 아우터 타일
+HOME_EDITORIAL = ['index_bg_main.webp', 'index_collaboration_japanese.webp', 'index_bag_loafer.webp',
+                  # Shop by Category 타일 (고객 앱 config/home.ts categoryTiles)
+                  'listCardSlotPage_womens_shoes_a01.webp', 'listPage_mens_knitwear.webp', 'listPage_mens_trousers.webp', 'listPage_womens_dresses.webp',
+                  # 성별 컬렉션 두 칸 (config/home.ts collections)
+                  'index_menCollection.webp', 'index_womenCollection.webp']
 MATERIAL = {'Leather': 'Leather', 'Suede': 'Suede', 'Denim': 'Denim', 'Canvas': 'Canvas'}
 
 NOW = '2026-11-01 10:00:00'
@@ -264,11 +268,11 @@ def build(src):
             files = imgs[(dept, key, cname)]
             all_a = [f for k, i, f in files if k == 'a']
             swatch = [f for k, i, f in files if k == 'c'][:1]
-            # 카드 썸네일 (IM-364 A): 스타일마다 첫 컬러의 첫 사진을 상품 부분으로 자른 정사각형 파일 (THUMB_DIR, 저장소 밖)
+            # 카드 썸네일 (IM-364 A): 컬러마다 첫 사진을 상품 부분으로 자른 정사각형 파일 (THUMB_DIR, 저장소 밖)
             # 제품 컷 (IM-365 A): 컬러마다 MAIN, 카드에 마우스를 올리면 보임. 나머지 사진은 착용·상세 3장까지
             plan = []
             cut = os.path.basename(DC.product_cut([os.path.join(src, f) for f in all_a], path.split('/')[0])) if all_a else None
-            if ci == 0 and all_a:
+            if all_a:  # 컬러마다 (카드에서 컬러를 고르면 사진도 바뀜, IM-364 A·IM-365 A [보완])
                 tf = f'{style_no}_{cm["COLOR_CD"]}_thumb.webp'
                 DC.make_thumb(os.path.join(src, all_a[0]), os.path.join(THUMB_DIR, tf), path.split('/')[0])
                 plan.append(('thumbs/' + tf, 'THUMBNAIL'))

@@ -18,7 +18,7 @@ public interface ProductMapper {
                                 @Param("sort") String sort, @Param("afterTime") LocalDateTime afterTime, @Param("afterPrice") BigDecimal afterPrice,
                                 @Param("afterId") Long afterId, @Param("limit") int limit);
 
-    List<ProductCard.ColorChip> findColorChips(@Param("now") LocalDateTime now, @Param("styleIds") List<Long> styleIds);
+    List<ProductCard.ColorChip> findColorChips(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("styleIds") List<Long> styleIds);
 
     /** 사용 중 관리 분류와 분류마다 지금 보이는 스타일 수 (하위 분류 포함, 보이는 컬러가 있는 스타일만, IM-350 A) */
     List<com.shop.product.domain.CategoryNode> findCategoryNodes(@Param("now") LocalDateTime now, @Param("channel") String channel);

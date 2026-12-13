@@ -64,31 +64,44 @@
 .colors {
   height: 40px;
   margin-bottom: var(--sp15);
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--c-text-sub);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   overflow: hidden;
 }
 
-.color {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 0; /* 선택 테두리(1px 띄운 1px 선)가 잘리지 않을 여백 */
+  list-style: none;
+}
+
+.chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+  background-size: cover;
+  background-position: center;
   padding: 0;
   cursor: pointer;
 }
 
-.color + .color::before {
-  content: " | ";
-  white-space: pre;
-  text-decoration: none;
-  display: inline-block;
+.chip[aria-pressed="true"] {
+  outline: 1px solid var(--c-text-strong);
+  outline-offset: 1px;
 }
 
-.color[aria-pressed="true"] {
-  color: var(--c-text);
-  text-decoration: underline;
+.colorName {
+  margin: 0;
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--c-text-sub);
 }
 
 /* 사이즈 상자: 1px 테두리 위에 떠 있는 "Size" 라벨 (시안 .selectComponent.size) */
@@ -137,6 +150,16 @@
   border-bottom: 1px solid var(--c-text);
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
+}
+
+/* 선택 칸 초점: 전역 오렌지 초점선 대신 상자 테두리를 진하게 (사용자 지시 2026-12-13) */
+.size:focus,
+.size:focus-visible {
+  outline: none;
+}
+
+.sizeBox:focus-within {
+  border-color: var(--c-text-strong);
 }
 
 .size:disabled {

@@ -54,8 +54,19 @@ export const sections: (({ kind: "rail" } & Rail) | ({ kind: "banner" } & Banner
   },
 ];
 
-// Shop by Category 타일 이미지와 보일 위치(CSS object-position). 이미지가 없으면 메가 메뉴 첫 타일(site.ts navTiles)을 쓴다
+// Shop by Category 타일 이미지와 보일 위치(CSS object-position). 가로형 타일이라 메가 메뉴 전신 컷과 따로 둔다. 이미지가 없으면 메가 메뉴 첫 타일(site.ts navTiles)
 export const categoryTiles: Record<string, { image?: string; position?: string } | undefined> = {
   OUTER: { image: "editorial/listCardSlotPage_womens_shoes_a01.webp", position: "center 15%" },
-  SHOES: { position: "center bottom" },
+  TOP: { image: "editorial/listPage_mens_knitwear.webp" },
+  BOTTOM: { image: "editorial/listPage_mens_trousers.webp" },
+  DRESS: { image: "editorial/listPage_womens_dresses.webp" },
+  SHOES: { image: "editorial/listCardSlotPage_mens_jackets_a03.webp", position: "center bottom" },
+  BAG: { image: "editorial/index_category_bags_01.webp" },
+  ACC: { image: "editorial/index_category_acc_01.webp" },
 };
+
+// 성별 컬렉션 두 칸 (시안 index.html 7번째 블록 Men’s / Women’s Collection): Shop by Category 아래
+export const collections = [
+  { image: "editorial/index_menCollection.webp", title: "Men’s Collection", cta: "Shop the collection", href: "/category?gender=MALE" },
+  { image: "editorial/index_womenCollection.webp", title: "Women’s Collection", cta: "Shop the collection", href: "/category?gender=FEMALE" },
+];

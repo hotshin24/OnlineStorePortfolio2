@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { hero, sections } from "@/config/home";
 import { mediaSrc } from "@/config/site";
-import { EditorialBanner, NewInRail, RailSkeleton, ShopByCategory } from "@/components/home/HomeSections";
+import { EditorialBanner, GenderCollections, NewInRail, RailSkeleton, ShopByCategory } from "@/components/home/HomeSections";
 import styles from "./page.module.css";
 
 // 고객 02 메인 (구현 IM-353 B): 시안 index.html 흐름. 정적 문구·이미지는 config/home.ts (IM-354 A, IM-362 B), 상품은 목록 API 성별 조건 (IM-355 A, 그 성별만 IM-363 B).
@@ -35,6 +35,7 @@ export default function Home() {
       <Suspense fallback={null}>
         <ShopByCategory />
       </Suspense>
+      <GenderCollections />
     </>
   );
 }

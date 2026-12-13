@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/identity-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/me/email-change": {
         parameters: {
             query?: never;
@@ -270,6 +286,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/account/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/account/password-reset/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/account/password-reset/link/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/account/password-reset/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetByIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/account/find-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["findEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -386,6 +482,7 @@ export interface components {
             refreshToken?: string;
             /** Format: date-time */
             refreshTokenExpiresAt?: string;
+            identityReverificationRequired?: boolean;
         };
         ConsentRequest: {
             item: string;
@@ -544,6 +641,7 @@ export interface components {
             easyPayProviderCd?: string;
         };
         WithdrawalRequest: {
+            password: string;
             reasonCd?: string;
             reasonDesc?: string;
         };
@@ -555,6 +653,8 @@ export interface components {
             scheduledAt?: string;
             revocable?: boolean;
             prompt?: boolean;
+            /** Format: int32 */
+            pendingTransactionCnt?: number;
         };
         PasswordRequest: {
             currentPassword: string;
@@ -578,9 +678,26 @@ export interface components {
         };
         StartRequest: {
             method?: string;
+            purpose?: string;
         };
         StartResponse: {
             transactionNo?: string;
+        };
+        EmailRequest: {
+            email: string;
+        };
+        LinkConfirmRequest: {
+            token: string;
+            newPassword: string;
+        };
+        NewPasswordRequest: {
+            newPassword: string;
+        };
+        FoundEmail: {
+            found?: boolean;
+            maskedEmail?: string;
+            /** Format: date */
+            joinedAt?: string;
         };
         NicknameRequest: {
             nickname?: string;
@@ -590,7 +707,10 @@ export interface components {
             styleId?: number;
             /** Format: int64 */
             styleColorId?: number;
+            colorCd?: string;
             colorDisplayNm?: string;
+            thumbnailUrl?: string;
+            hoverImageUrl?: string;
             swatchImageUrl?: string;
             swatchHexVal?: string;
             salePriceAmt?: number;
@@ -1038,7 +1158,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["WithdrawalRequest"];
             };
@@ -1118,6 +1238,24 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["NoticeResponse"];
                 };
+            };
+        };
+    };
+    updateIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1236,6 +1374,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    requestLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resetByIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    findEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FoundEmail"];
+                };
             };
         };
     };

@@ -60,7 +60,7 @@ public class ProductQueryService {
         if (!items.isEmpty()) {
             Map<Long, ProductCard> byId = items.stream().collect(Collectors.toMap(p -> p.styleId, Function.identity()));
             Map<Long, ProductCard.ColorChip> chips = new java.util.LinkedHashMap<>();
-            mapper.findColorChips(now, List.copyOf(byId.keySet())).forEach(ch -> {
+            mapper.findColorChips(now, channel.name(), List.copyOf(byId.keySet())).forEach(ch -> {
                 ch.discountRt = PriceBatchService.rate(ch.compareBasePriceAmt, ch.salePriceAmt);
                 byId.get(ch.styleId).colors.add(ch);
                 chips.put(ch.styleColorId, ch);

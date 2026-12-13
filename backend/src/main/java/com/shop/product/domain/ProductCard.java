@@ -34,7 +34,12 @@ public class ProductCard {
     public static class ColorChip {
         public Long styleId;
         public Long styleColorId;
+        /** 컬러 코드: 카드 링크에 붙여 상세가 이 컬러를 먼저 고른 채 열림 (`?color=`) */
+        public String colorCd;
         public String colorDisplayNm;
+        /** 이 컬러의 카드 썸네일·제품 컷. 없으면 NULL (화면은 스타일 값을 씀, IM-364 A·IM-365 A [보완]) */
+        public String thumbnailUrl;
+        public String hoverImageUrl;
         public String swatchImageUrl;
         public String swatchHexVal;
         public java.math.BigDecimal salePriceAmt;

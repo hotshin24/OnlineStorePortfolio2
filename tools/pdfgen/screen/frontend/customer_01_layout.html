@@ -56,9 +56,10 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │                 │        ├─ a.groupTitle  ← name → /category/OUTER/COAT
 │                 │        └─ ul > li > a × 소분류
 │                 │                         ← name → /category/OUTER/COAT/…
-│                 └─ div.tiles  (PC만, navTiles에 있는 대분류만)
-│                    ├─ a.tile > img + span "New In"   → ?sort=NEW
-│                    └─ a.tile > img + span "All {name}"
+│                 └─ div.tiles  (PC만) > a.tile × 1~2 > img + span  ← site.ts navTiles
+│                    아우터·상의·하의·신발: "All Men’s" / "All Women’s" → ?gender=MALE|FEMALE
+│                    원피스: "All Dress" → DRESS/ONEPIECE (점프슈트는 사진 생기면)
+│                    가방·액세서리: "New In" → ?sort=NEW / "All {name}"
 ├─ dialog.drawer [aria-labelledby=bag-title] BagDrawer.tsx ← 시안 panelMyCart
 │  ├─ div.head > h2#bag-title "Your Bag (n)" + button "Close"
 │  ├─ p "Your bag is empty." | "n item(s) in your bag."
@@ -90,7 +91,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>메가 메뉴·푸터 Shop</td><td><code>GET /api/categories</code> (머리글 <code>X-Sales-Channel</code>, IM-36 A). 응답 <code>CategoryNode</code>: <code>pathKey</code>(경로 키 <code>CATEGORY_PATH_KEY_VAL</code>), <code>parentPathKey</code>, <code>name</code>(<code>CATEGORY_ENGLISH_NM</code>), 한글 이름, 정렬, <code>styleCount</code>(하위 포함 지금 보이는 스타일 수), <code>children</code>. 사용 중 분류만, 상위가 중지된 하위는 뺌. 고객 앱은 서버에서 <code>'use cache'</code> + <code>cacheLife('minutes')</code>로 읽고 <code>styleCount</code> 0인 분류를 숨김 (<code>lib/catalog.ts</code>, <code>lib/category.ts</code>)</td></tr>
 <tr><td>판매 채널</td><td>요청 User-Agent로 <code>PC</code>·<code>MOBILE_WEB</code> (<code>lib/channel.ts</code>). 푸터는 <code>PC</code> 트리</td></tr>
 <tr><td>Bag (n)</td><td><code>localStorage</code> 장바구니 줄 수량 합 (<code>components/layout/bag.ts</code>, IM-339 A, 서버 장바구니 2차 그대로)</td></tr>
-<tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지 2장). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 맞는 이미지가 없어 타일 없음</td></tr>
+<tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지·글자·링크, 사진은 4:5 전신 컷·제품 컷만). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 맞는 이미지가 없어 타일 없음</td></tr>
 <tr><td>푸터 링크·안내문</td><td><code>config/site.ts</code> <code>follow</code>(만든 사람 링크, 새 탭), <code>notice</code>(학습용 포트폴리오 안내 영문·한글)</td></tr>
 <tr><td>사업자 정보</td><td><code>config/site.ts</code> <code>business</code> (데모 값, 전자상거래법 10조 표시 항목)</td></tr>
 </table>
