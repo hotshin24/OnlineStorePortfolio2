@@ -13168,7 +13168,7 @@ PC에서 한눈에 전환
 #reason 고시는 "Product Information" 칸 제목으로 바로 찾을 수 있게 둡니다.
 #choice A
 #answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
-#apply 새 `components/detail/ProductInfo.tsx`: Description(요약·디자이너 노트·스타일링 팁·공통 상세 이미지, 처음 펼침), Details(컬러, 착용 모델 "Size M | 185cm tall", 소재, 제조국, 품번, 세탁 기호 영문), Size & Fit(실측표, `id="size-fit"`, 구매 칸 Size guide가 펼치고 옮겨 감), Product Information(고시 표, IM-413 A), Shipping & Returns(배송비 조건·따로 배송비·반품 배송비 7일, `/shipping-returns` 링크). 값이 없는 칸은 그리지 않음. 코드값 영문 글자는 `lib/detailLabels.ts`(세탁 기호, 실측 부위, 고시 항목 순서, 품목군, 청약철회 제한 사유). 반영 해석: 화면 확인에서 Size guide가 모바일 XL 버튼과 겹쳐 사이즈 묶음을 `role="group"` + 제목 줄로 바꿈.
+#apply 새 `components/detail/ProductInfo.tsx`: Description(요약·디자이너 노트·스타일링 팁·공통 상세 이미지, 처음 펼침), Details(컬러, 착용 모델 "Size M | 185cm tall", 소재, 제조국, 품번, 세탁 기호 영문), Size & Fit(실측표, `id="size-fit"`, 구매 칸 Size guide가 펼치고 옮겨 감), Product Information(고시 표, IM-413 A), Shipping & Returns(배송비 조건·따로 배송비·반품 배송비 7일, `/shipping-returns` 링크). 값이 없는 칸은 그리지 않음. 코드값 영문 글자는 `lib/detailLabels.ts`(세탁 기호, 실측 부위, 고시 항목 순서, 품목군, 청약철회 제한 사유). 반영 해석: 화면 확인에서 Size guide가 모바일 XL 버튼과 겹쳐 사이즈 묶음을 `role="group"` + 제목 줄로 바꿈. [보완] 같은 날 사용자 "아코디언 분리선은 그레이가 아니라 블랙으로.. 시안 확인해서 컬러 통일해.." (nif 계정): 시안 `.accComponent li`는 아래 선 1px #333이라 아코디언 위·아래 선과 고시·실측 표 줄 선을 회색(--c-line #ccc)에서 #333(--c-text)으로. 같은 기준으로 구매 칸의 사이즈 버튼·수량 상자 테두리도 #333(카드 사이즈 상자와 같음). 회색으로 남긴 것은 컬러칩 테두리와 사이즈 전 버튼 바탕(시안 btnSelectSize --gs02).
 
 @@IM-413
 #title 상품정보제공고시의 원천
@@ -13264,7 +13264,7 @@ PC에서 한눈에 전환
 #reason (질문에서 추천 이유를 따로 적지 않았다. 장단점 표가 근거.)
 #choice A
 #answer "a, a, a, a, a, a, a, a" (IM-411~IM-418)
-#apply 쪽 `app/products/[styleNo]/page.tsx` `Related`(Suspense): 경로 표시 첫 단계(대분류) + 같은 성별(공용 상품이면 성별 조건 없음) 신상품 9개를 읽어 지금 상품을 빼고 8개, `ProductRail`. 반영 중 상세 API에 성별 칸이 없어 `ProductDetail.targetGenderCd`를 더함(질문의 "백엔드 그대로"와 다름, 기록 주). 데모는 남성 아우터가 둘뿐이라 블레이저 쪽 추천은 1개. [보완] 같은 날 사용자 "you may also 배경 컬러가 빠졌다"로 시안처럼 칸을 화면 폭 전체 베이지 띠(`--be02` = `--c-surface`, 위아래 60px·95px, PC 110px·145px)로 바꾸고 칸 안의 카드 사이즈 라벨 바탕(`--c-bg`)도 띠 색으로.
+#apply 쪽 `app/products/[styleNo]/page.tsx` `Related`(Suspense): 경로 표시 첫 단계(대분류) + 같은 성별(공용 상품이면 성별 조건 없음) 신상품 9개를 읽어 지금 상품을 빼고 8개, `ProductRail`. 반영 중 상세 API에 성별 칸이 없어 `ProductDetail.targetGenderCd`를 더함(질문의 "백엔드 그대로"와 다름, 기록 주). 데모는 남성 아우터가 둘뿐이라 블레이저 쪽 추천은 1개. [보완] 같은 날 사용자 "you may also 배경 컬러가 빠졌다"로 시안처럼 칸을 화면 폭 전체 베이지 띠(`--be02` = `--c-surface`, 위아래 60px·95px, PC 110px·145px)로 바꾸고 칸 안의 카드 사이즈 라벨 바탕(`--c-bg`)도 띠 색으로. [보완] 같은 날 사용자 "you may also like 는 슬라이드가 아니니까 양쪽 쉐브론 삭제하고.. 사이즈 셀렉트는 아래로 열리게 수정해. bx슬라이더 쓸 때는 셀렉트가 짤려서 방향을 바꾼거였어." (nif 계정): 가로 줄 `ProductRail`(화살표·막대 페이저) 대신 격자 `ul.relatedGrid`(목록 쪽 격자와 같은 칸 수 모바일 2·태블릿 3·PC 4, 간격 같음), 카드 사이즈 목록은 아래로 열림(`sizeOpen="down"`). 위로 여는 것은 가로 스크롤 상자 안의 메인 줄 카드만(가로 스크롤 상자가 세로로 넘친 목록을 자름).
 
 @@IM-417
 #title 데모 상품 상세 문구 채우기

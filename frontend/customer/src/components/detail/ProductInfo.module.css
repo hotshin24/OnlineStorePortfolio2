@@ -1,11 +1,11 @@
-/* 상세 정보 아코디언 (시안 .accComponent, IM-412 A) */
+/* 상세 정보 아코디언 (시안 .accComponent, IM-412 A). 분리선은 시안 li border-bottom 1px #333 (--c-text) */
 .info {
   margin-top: 50px;
-  border-top: 1px solid var(--c-line);
+  border-top: 1px solid var(--c-text);
 }
 
 .section {
-  border-bottom: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-text);
 }
 
 .section summary {
@@ -111,7 +111,7 @@
 .table td {
   padding: 8px 14px;
   text-align: center;
-  border-bottom: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-text);
 }
 
 .table thead th {

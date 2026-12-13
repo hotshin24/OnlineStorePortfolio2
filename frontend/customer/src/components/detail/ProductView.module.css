@@ -140,7 +140,7 @@
   font-weight: 500;
   color: var(--c-text);
   background: transparent;
-  border: 1px solid var(--c-line);
+  border: 1px solid var(--c-text);
   cursor: pointer;
 }
 
@@ -170,7 +170,7 @@
   display: inline-flex;
   align-items: center;
   margin-bottom: 14px;
-  border: 1px solid var(--c-line);
+  border: 1px solid var(--c-text); /* 선 색은 카드 사이즈 상자·아코디언과 같게 #333 */
 }
 
 .qty button {

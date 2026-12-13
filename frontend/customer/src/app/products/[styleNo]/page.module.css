@@ -57,7 +57,27 @@
   color: var(--c-text);
 }
 
+/* 추천 격자: 목록 쪽 격자와 같은 칸 수(모바일 2, 태블릿 3, PC 4)와 간격 */
+.relatedGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  gap: 45px var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .relatedGrid {
+    column-gap: 24px;
+  }
+}
+
 @media (min-width: 1024px) {
+  .relatedGrid {
+    column-gap: 36px;
+  }
+
   .page {
     padding-block: 30px 110px;
   }

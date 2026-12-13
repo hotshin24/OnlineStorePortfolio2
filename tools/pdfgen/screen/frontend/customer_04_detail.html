@@ -65,8 +65,10 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │     └─ details Shipping &amp; Returns  배송비·반품 배송비 + a → /shipping-returns (⑪)
       (container 밖)
       └─ Suspense > section.related  화면 폭 전체 베이지 띠 (시안 --be02)  (IM-416 A)
-         └─ div.container > h2 "You may also like" + ProductRail
-               같은 대분류·같은 성별 신상품 8개 (메인과 같은 줄·카드)</pre>
+         └─ div.container > h2 "You may also like"
+            └─ ul.relatedGrid (격자 2/3/4칸, 슬라이드 아님·화살표 없음) > li > ProductCard
+                  사이즈 목록은 아래로 열림 (가로 스크롤 상자가 아니라 잘리지 않음)
+               같은 대분류·같은 성별 신상품 8개 (메인과 같은 카드)</pre>
 </div>
 <div class="side">
 <h2>읽는 API와 값</h2>

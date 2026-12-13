@@ -7,7 +7,7 @@ import { categoryHref, categoryTrail } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
 import type { Gender } from "@/lib/product";
 import { ProductView } from "@/components/detail/ProductView";
-import { ProductRail } from "@/components/product/ProductRail";
+import { ProductCard } from "@/components/product/ProductCard";
 import styles from "./page.module.css";
 
 // 고객 04 상품 상세 (시안 detailPageContainer, 화면 상품상세_화면.pdf ①~⑭, 구현 IM-411~IM-418).
@@ -103,7 +103,14 @@ async function Related(props: {
         <h2 id="related-title" className={styles.relatedTitle}>
           You may also like
         </h2>
-        <ProductRail products={items} label="You may also like" />
+        {/* 슬라이드가 아니라 격자 (화살표·페이저 없음), 사이즈 목록은 아래로 열림 — 가로 스크롤 상자는 아래로 연 목록을 잘라서 메인 줄만 위로 연다 (IM-416 A [보완]) */}
+        <ul className={styles.relatedGrid} aria-label="You may also like">
+          {items.map((p) => (
+            <li key={p.styleId}>
+              <ProductCard product={p} sizeOpen="down" />
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
