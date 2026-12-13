@@ -824,7 +824,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
 
 # =========================================================== 주문 기록
 table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 메모)', en='Order Record (Change History and Admin Memo)',
- desc=('주문에 생긴 일을 시간순으로 쌓는다. 주문이나 주문 상품의 상태가 아닌 값이 바뀔 때(배송지·보류·선물·회원 연결·옵션) 변경 행 1행, 상담원·MD·창고 담당자가 내부 메모를 쓰거나 정정·고정 해제·철회·후속 완료할 때 메모 행 1행. 변경 행은 변경 유형, 메모 행은 메모 처리 코드에 값이 있고 정확히 하나만 채운다 (OC-217 A, OC-225 B). '
+ desc=('주문에 생긴 일을 시간순으로 쌓는다. 1차에는 관리자 배송지 변경(작업 지시 전, OC-374 A)과 주문 보류·해제 변경 행만 쓰고, 나머지 변경 유형·메모 행·고객 안내 발송 일시는 2차부터 쓴다 (OC-376 A~OC-378 A, 2026-12-13 1차로 당김). 주문이나 주문 상품의 상태가 아닌 값이 바뀔 때(배송지·보류·선물·회원 연결·옵션) 변경 행 1행, 상담원·MD·창고 담당자가 내부 메모를 쓰거나 정정·고정 해제·철회·후속 완료할 때 메모 행 1행. 변경 행은 변경 유형, 메모 행은 메모 처리 코드에 값이 있고 정확히 하나만 채운다 (OC-217 A, OC-225 B). '
   '상태 변경은 주문 상품 상태 이력에 남긴다. 메모는 고객에게 보이지 않는다. 새 행으로 덧붙이고 지우지 않는다 (결제 만료 주문 삭제와 10년 삭제 배치 때만 함께 삭제, OC-254 A). '
   '고치는 예외는 셋: 개인정보 파기, 잘못 쓴 메모 철회 때 원래 메모의 본문 NULL·철회 일시(OC-220 A), 고객 안내 발송 뒤 발송 일시(OC-223 A). '
   '2026-12-01 주문 변경 이력(OC-16 A)과 주문 관리자 메모(OC-17 A)를 합쳤고 (OC-144 A, OC-145 B), 같은 날 요청자·본인 확인·결제 조정·메모 운영 컬럼을 더했다 (OC-199~OC-224). '
@@ -891,7 +891,7 @@ table(t='ORD_ORDER_RECORD', ko='주문 처리 기록 (변경 이력·관리자 �
   ('CHANGE_REASON_CN','변경 상세 사유','Change Reason Content','VARCHAR(334)','Y','','CK (테이블 수준)','메모 행은 NULL (OC-150 A). 메모 철회 사유는 철회 행의 메모 내용에 쓴다 (OC-220 재확인 A).'),
  ]),
  ('고객 안내', [
-  ('CUSTOMER_NOTIFIED_AT','고객 안내 발송 일시','Customer Notified At',TS,'Y','','CK (테이블 수준)','배송지 변경 확인·보류 안내처럼 고객에게 알린 변경 행. 알림 발송이 성공한 뒤 이 행을 UPDATE한다 (기록을 고치는 예외, OC-223 A). 메모 행은 NULL. 발송 내용은 알림(`NTF`).'),
+  ('CUSTOMER_NOTIFIED_AT','고객 안내 발송 일시','Customer Notified At',TS,'Y','','CK (테이블 수준)','배송지 변경 확인·보류 안내처럼 고객에게 알린 변경 행. 1차에는 안내를 보내지 않아 비워 두고 2차부터 쓴다(OC-378 A). 알림 발송이 성공한 뒤 이 행을 UPDATE한다 (기록을 고치는 예외, OC-223 A). 메모 행은 NULL. 발송 내용은 알림(`NTF`).'),
  ]),
  ('메모', [  # OC-148 A: 맨 끝
   ('MEMO_ACTION_CD','메모 처리 코드','Memo Action Code','VARCHAR(20)','Y','','CK (값 목록), CK (테이블 수준)','값이 있으면 메모 행이고 변경 유형은 NULL (OC-225 B). 작성 / 정정 / 고정 해제 / 철회 / 후속 완료 (OC-217 A, OC-220·OC-222 재확인 A).'),
@@ -1107,6 +1107,9 @@ UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENE
 P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM', 'EXHIBITION_NO'), ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_NO')}  # 1차 확정 뒤 더한 컬럼(값 행 포함)
 P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
 P1_UNCONFIRMED_VALS = set()
+P1_UNCONFIRMED_TABLES = {'ORD_ORDER_RECORD'}  # 2026-12-13 OC-376 A: 1차 확정(2026-12-05) 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (상품·회원과 같은 장치)
+# 값 단위 차수 (OC-376 A): 1차 처리 기록은 배송지 변경·보류·해제 행만 쓰고, 나머지 변경 유형과 메모 행은 2차
+PHASE_VAL = {('ORD_ORDER_RECORD', 'ORDER_CHANGE_TYPE_CD', v): '2차' for v in ('GIFT_ACCEPT', 'GIFT_REJECT', 'MEMBER_LINK', 'MEMBER_UNLINK', 'OPTION_CHANGE', 'GUEST_LOOKUP_UNLOCK', 'FULFILLMENT_TIME_CORRECTION')}
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
@@ -1134,7 +1137,7 @@ CONFIRM = [
 # 1차 테이블 6개(주문 상세는 2026-12-01 OC-130 B로, 회원 주문 상세는 OC-228 C로, 주문 상품 상세는 OC-231 A로 더함, 주문 부가 정보는 OC-134 C로 2차). 장바구니는 1차-9 B로 2차. 주문 유입 정보는 OC-136 A로 없앰. 나머지(주문 처리 기록, 비회원 조회 시도 로그)는 2차. 주문 변경 이력·관리자 메모는 OC-144 A로 주문 처리 기록에 합침. 주문 사은품은 OC-139 A로 주문 부가 정보(2차)에 합침. 할인 배분은 OC-152 A로 주문 상품의 할인·사용 출처 그룹에 합침.
 # 1차 테이블 안에서 부모가 2차 이후인 FK는 1차-6 A대로 "1차 (FK 2차)". 법정대리인 동의 FK는 2차 테이블 `ORD_ORDER_SUPPLEMENT`로 옮겨 해당 없음 (OC-134 C).
 # 2026-12-01 OC-228 C: 회원 주문 상세는 1차(회원 스냅샷이 1차 주문 상세에 있었음), 비회원 주문 상세는 2차(비회원 그룹이 2차 부가 정보에 있었음).
-PHASE = {t: '1차' for t in ('ORD_ORDER', 'ORD_ORDER_DETAIL', 'ORD_MEMBER_ORDER_DETAIL', 'ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_DETAIL', 'ORD_ORDER_ITEM_STATUS_HIST')}  # 주문 상품 상세 OC-231 A
+PHASE = {t: '1차' for t in ('ORD_ORDER', 'ORD_ORDER_DETAIL', 'ORD_MEMBER_ORDER_DETAIL', 'ORD_ORDER_ITEM', 'ORD_ORDER_ITEM_DETAIL', 'ORD_ORDER_ITEM_STATUS_HIST', 'ORD_ORDER_RECORD')}  # 주문 처리 기록은 2026-12-13 OC-376 A로 1차  # 주문 상품 상세 OC-231 A
 PHASE_COL = {('ORD_ORDER_DETAIL', c): '1차' for c in ('UTM_SOURCE_VAL', 'UTM_MEDIUM_VAL', 'UTM_CAMPAIGN_VAL', 'REFERRER_DOMAIN_VAL')}  # OC-137 B
 # 할인 출처 ID(OC-152 A): 1차에는 쿠폰·프로모션·임직원 할인이 없어 2차에 쓴다. 금액 컬럼은 결제 분담액 CHECK에 들어가 1차 (1차-4 A).
 PHASE_COL.update({('ORD_ORDER_ITEM_DETAIL', c): '1차' for c in ('PRODUCT_MEMBER_COUPON_ID', 'CART_MEMBER_COUPON_ID', 'PROMOTION_ID', 'PAYMENT_METHOD_PROMOTION_ID')})

@@ -3583,6 +3583,17 @@ C += [
  _h1213oc373('OC-375', '정책명세 1차 고객 취소와 청약철회 조 2항',
   '출고 전 취소는 작업 지시 전 상태(출고 대기, 재고 입고 대기, 보류 여부와 관계없이)를 받고, 재고 입고 대기면 창고 이동 입고 대기 확보도 풀고 입고 예정 확보 수량을 줄임(문장은 구현 계정 `d8ee673`이 먼저 고쳐 둔 것에 결정 번호와 확보 해제 문장을 더함). 구현 IM-389 그대로. 배송·반품 안내 화면 ②.'),
 ]
+from q1213rec import entry as _h1213rec  # 2026-12-13 1차 주문 처리 기록 (handoff/orig_2026-12-13-rec.md, 경위·질문 목록은 OC-376 경위, bellashoes24 계정)
+C += [
+ _h1213rec('OC-376', '`ORD_ORDER_RECORD` 차수(2차 → 1차), 정책명세 주문 처리 기록 조',
+  '처리 기록을 1차로 당김(`ord/data.py` `PHASE`). 1차에는 배송지 변경·보류·해제 변경 행만 쓰고 나머지 변경 유형 7개는 값 단위 차수 2차(새 `PHASE_VAL`), 메모 행도 2차. 바꾸기 전 배송지는 설계대로 `BEFORE_PERSONAL_VALUE_ENC` 암호문, 주문 개인정보와 같은 기한에 파기. '
+  '1차 확정(2026-12-05) 뒤 당긴 테이블이라 새 장치 `P1_UNCONFIRMED_TABLES`(`ord/render.py` `c1()`)로 확정 칸 비움. 테이블 설명 첫 문장, 정책명세 주문 처리 기록 조 새 18항(1차, `P1`). '
+  '구현 계정 넘김: `V9__ord.sql`에 처리 기록 테이블(부모가 1차가 되어 결제 환불 요청·추가 결제의 `ORDER_CHANGE_HIST_ID` FK 제약도 1차, 1차-6 A), 관리자 배송지 변경 API(IM-405)가 처리 기록 변경 행과 바꾸기 전 배송지 암호문을 씀.'),
+ _h1213rec('OC-377', '정책명세 주문 처리 기록 조 18항',
+  '컬럼 없음. 보류·해제는 처리 기록 변경 행(유형 `HOLD`·`HOLD_RELEASE`, 사유, 관리자, 해제 행은 `TARGET_ORDER_RECORD_ID`로 보류 행을 가리킴)과 관리자 작업 로그를 함께 남김. 주문 종료 자동 해제(IM-402)도 해제 행. 구현 계정 넘김: 보류·해제 API(IM-400~IM-403)에 처리 기록 쓰기.'),
+ _h1213rec('OC-378', '`ORD_ORDER_RECORD.CUSTOMER_NOTIFIED_AT` 설명, 정책명세 18항',
+  '컬럼 그대로. 1차에는 배송지 변경·보류를 고객에게 따로 알리지 않고 안내 발송 일시는 비워 둠, 2차부터 씀. 알림 종류 늘지 않음.'),
+]
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
