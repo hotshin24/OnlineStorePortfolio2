@@ -145,6 +145,45 @@ public class OrderCreateService {
         });
     }
 
+    // ---------------------------------------------------------------- 금액 미리 보기 (구현 IM-490 A)
+
+    /** 주문서 금액 미리 보기 요청: 주문 생성과 같은 진입 경로·줄 (배송지·결제 금액 없음) */
+    public record QuoteRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "CART|BUY_NOW") String orderEntryPath,
+                               @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 50)
+                               @jakarta.validation.Valid List<OrderCreateRequest.Line> items) {}
+
+    /** 줄별 금액과 합계. paymentAmt를 주문 생성의 expectedPaymentAmt로, appliedTermsVer를 그대로 보낸다 */
+    public record Quote(List<QuoteLine> lines, long productTotalAmt, long gradeDiscountAmt, long baseDeliveryFeeAmt,
+                        long deliveryFeeDiscountAmt, String deliveryFeeDiscountReasonCd, long deliveryFeeAmt, long paymentAmt,
+                        long expectedPointAmt, Long freeDeliveryThresholdAmt, String appliedTermsVer) {}
+
+    public record QuoteLine(long skuId, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt) {}
+
+    /**
+     * 주문 생성의 ①회원 확인 ③판매 조건 ④구매 대상·한도 ⑤금액을 저장 없이 한다 (구현 IM-490 A, 화면 금액 = 서버 금액, IM-50 A).
+     * 회원 행 잠금은 생성과 같은 순서로 잡았다 트랜잭션 끝에 푼다. 재고는 보지 않는다(품절은 생성 때 OUT_OF_STOCK).
+     */
+    @Transactional
+    public Quote quote(long memberId, SalesChannel channel, QuoteRequest req) {
+        Set<Long> seen = new HashSet<>();
+        for (OrderCreateRequest.Line l : req.items())
+            if (!seen.add(l.skuId())) throw new BusinessException(ErrorCode.INVALID_REQUEST, "같은 상품을 두 줄로 담을 수 없습니다. SKU " + l.skuId());
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDate today = now.toLocalDate();
+        OrderMemberSnapshot m = members.lockForOrder(memberId, today);
+        List<Long> skuIds = req.items().stream().map(OrderCreateRequest.Line::skuId).toList();
+        List<OrderableSku> skus = products.requireOrderable(channel, skuIds, now);
+        Map<Long, Integer> qtyBySku = req.items().stream()
+                .collect(Collectors.toMap(OrderCreateRequest.Line::skuId, OrderCreateRequest.Line::qty, (x, y) -> x, LinkedHashMap::new));
+        checkTargetAndLimits(m, skus, qtyBySku, today);
+        Amounts a = computeAmounts(m, skus, qtyBySku);
+        List<QuoteLine> lines = a.items.stream()
+                .map(i -> new QuoteLine(i.sku().skuId, i.qty(), i.unitPriceAmt(), i.productAmt(), i.gradeDiscountAmt(), i.itemPaymentAmt())).toList();
+        return new Quote(lines, a.productTotalAmt, a.gradeDiscountAmt, a.baseDeliveryFeeAmt, a.deliveryFeeDiscountAmt,
+                a.deliveryFeeDiscountReasonCd, a.baseDeliveryFeeAmt - a.deliveryFeeDiscountAmt, a.paymentAmt, a.expectedPointTotal,
+                a.freeDeliveryThresholdAmt, members.termsOfServiceVersion());
+    }
+
     // ---------------------------------------------------------------- 구매 대상·한도
 
     private void checkTargetAndLimits(OrderMemberSnapshot m, List<OrderableSku> skus, Map<Long, Integer> qtyBySku, LocalDate today) {

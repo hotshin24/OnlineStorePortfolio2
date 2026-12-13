@@ -1,0 +1,122 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 07 체크아웃·주문 완료 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style></head><body>
+<h1>고객 07. 체크아웃·주문 완료 태그 트리</h1>
+<div class="meta">확정 2026-12-13 · 구현 결정 IM-490~IM-494 (모두 추천안) · 참고: 시안 <code>jw-anderson/checkout.html</code>·<code>checkoutCompleted.html</code>, 화면 <code>주문서_화면.pdf</code>, 주문·결제 API(IM-44~IM-61), 프론트엔드 공통 규칙(공용 <code>Field</code>·<code>ListboxSelect</code>·<code>Button</code>·<code>Form</code>·<code>DemoDialog</code>, 토큰만)</div>
+<div class="wrap">
+<div class="tree">
+<pre>app/checkout/page.tsx                         ← 메타 "Checkout", 껍데기만
+└─ CheckoutPage (client)  로그인 전이면 로그인 팝업(next=/checkout)
+   ├─ 읽기: bag.ts 줄 → GET /api/products/skus (구매 가능 줄만, OC-369 A)
+   │        → POST /api/members/orders/quote  (새, IM-490 A)
+   │        → GET /api/members/me  (받는 사람 이름, IM-494 A)
+   ├─ h1 "Checkout"
+   └─ div.layout  (PC 665 : 468, 1024px 미만 위아래)
+      ├─ div.main
+      │  ├─ section.panel "Delivery address"  "Step 1/2"
+      │  │  ├─ [1단계] form  div.grid2 (태블릿·PC 두 칸)
+      │  │  │  ├─ Field "Recipient*"(회원 이름)  Field "Phone number*"
+      │  │  │  ├─ Field "Zip code*"(읽기 전용) + button "Find address"
+      │  │  │  │     → PostcodeDialog (카카오 우편번호, IM-491 A)
+      │  │  │  │        우편번호·도로명·지번·법정동 코드 채움
+      │  │  │  ├─ Field "Street address*"(읽기 전용)  Field "Apt, suite or floor*"
+      │  │  │  ├─ ListboxSelect "Delivery place"  "Building entrance"
+      │  │  │  │     (+ Field 출입 내용: 비밀번호·기타일 때)
+      │  │  │  ├─ Field "Delivery request (optional)"
+      │  │  │  └─ button.btnLine "Continue"  (칸 검사 → 2단계)
+      │  │  └─ [2단계] p 요약 + button.textLink "Edit"
+      │  └─ section.panel "Payment method"  "Step 2/2"
+      │     ├─ fieldset radio × 7  Card · Naver · Kakao · Toss · PAYCO · Samsung · Apple
+      │     ├─ fieldset 동의 (Form.check)
+      │     │  ├─ (Required) 주문 상품·가격·배송비·공급 시기·철회 조건 확인
+      │     │  ├─ (Required) Terms of Service (version 2026-12-01)  a View
+      │     │  └─ p 택배사 위탁 안내 + 처리방침 링크
+      │     ├─ p.alert (Form.alert)  동의 없음·409·품절·한도·결제 취소
+      │     └─ button.btnDark "Pay now · ₩…"
+      │          ① POST /api/members/orders  Idempotency-Key, expectedPaymentAmt
+      │          ② POST /orders/{no}/payments  {CARD | EASY_PAY + 제공사}
+      │          ③ PaymentDialog (데모 PG, IM-492 A)
+      │             Pay → /payments/{no}/confirm  · Cancel → /fail
+      │          ④ 승인 → 주문한 SKU를 sessionStorage에 → /checkout/complete
+      └─ aside.summary "My bag"  a.textLink "Modify bag" → /bag
+         ├─ ul 줄 (사진·이름·컬러·사이즈·수량·금액)
+         ├─ dl Subtotal · Member discount · Shipping · Total
+         └─ p 적립 예정
+
+app/checkout/complete/page.tsx  ← 메타 "Order placed"   (IM-493 A)
+└─ Suspense > OrderComplete (client)  GET /api/members/orders/{no}
+   ├─ h1 "Thank you!" | "Your order is waiting for payment"
+   ├─ p 주문번호 · Order date · Order number
+   ├─ div.layout
+   │  ├─ ul.doneItems  (사진·이름·컬러·사이즈·수량·결제 금액)
+   │  └─ aside  1. Delivery address · 2. Shipping · Subtotal · Total
+   │     a.btnDark "Order details" → /account/orders/{no} (다음 작업)
+   │     a.btnLine "Continue shopping"
+   └─ 장바구니에서 주문한 SKU 줄 빼기 (OC-367 A)</pre>
+</div>
+<div class="side">
+<h2>읽는 API와 값</h2>
+<table>
+<colgroup><col style="width:40%"><col style="width:60%"></colgroup>
+<tr><th>API</th><th>쓰는 값</th></tr>
+<tr><td><code>POST /api/members/orders/quote</code> (새)</td><td>요청 orderEntryPath·items, 응답 lines[]·productTotalAmt·gradeDiscountAmt·deliveryFeeAmt·paymentAmt·expectedPointAmt·appliedTermsVer</td></tr>
+<tr><td><code>POST /api/members/orders</code></td><td>Idempotency-Key, items, expectedPaymentAmt(= 미리 보기), address(우편번호·도로명·지번·상세·수령 장소·공동현관·요청·법정동 코드), appliedTermsVer</td></tr>
+<tr><td><code>POST /orders/{no}/payments</code></td><td>paymentMethodCd CARD·EASY_PAY, easyPayProviderCd → paymentNo·requestAmt</td></tr>
+<tr><td><code>POST /payments/{no}/confirm</code>·<code>/fail</code></td><td>paymentKey(데모 <code>DEMO-</code>UUID)·amount / code <code>PAY_PROCESS_CANCELED</code></td></tr>
+<tr><td><code>GET /api/members/orders/{no}</code></td><td>주문 상품·배송지(가린 휴대폰)·금액</td></tr>
+</table>
+<h2>정한 것</h2>
+<table>
+<colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><td>IM-490 A</td><td>주문 전 금액 미리 보기 API, 약관 버전도 함께</td></tr>
+<tr><td>IM-491 A</td><td>카카오 우편번호 서비스(<code>t1.kakaocdn.net</code>), 법정동 코드를 주문에</td></tr>
+<tr><td>IM-492 A</td><td>쪽 안 데모 PG 창, 취소는 실패 API·다시 결제</td></tr>
+<tr><td>IM-493 A</td><td>시안처럼 주문 완료 쪽, 장바구니 줄 빼기</td></tr>
+<tr><td>IM-494 A</td><td>받는 사람 이름만 회원 이름으로</td></tr>
+</table>
+<h2>시안 값과 1차 범위</h2>
+<table>
+<colgroup><col style="width:26%"><col style="width:74%"></colgroup>
+<tr><td>배치</td><td>제목 29px 500, 칸 바탕 <code>--be02</code> 안쪽 20px, 칸 제목 16px 500 + Step 1/2, PC 폼 : 요약 = 665 : 468</td></tr>
+<tr><td>공용</td><td>입력 칸 <code>ui/Field</code>, 드롭다운 <code>ui/ListboxSelect</code>, 버튼 <code>ui/Button</code>, 체크·오류 <code>ui/Form</code>, 창 <code>ui/DemoDialog</code>(본인인증 창과 함께 씀). 새 공용 없음</td></tr>
+<tr><td>2차</td><td>주소록·저장된 배송지, 쿠폰·적립금·예치금, 선물하기, 비회원 주문, 도서산간 추가 배송비·판정</td></tr>
+</table>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 (2026-12-13, 데모 데이터)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_07_checkout.png" style="width:150mm">PC · 2/2 결제 수단·동의, 오른쪽 My bag</div>
+<div class="shot"><img src="img/customer_07_mobile.png" style="height:150mm">모바일 390px</div>
+</div>
+<div class="pg"></div>
+<div class="shots">
+<div class="shot"><img src="img/customer_07_zip.png" style="width:85mm">우편번호 찾기 (카카오)</div>
+<div class="shot"><img src="img/customer_07_pg.png" style="width:85mm">데모 PG 결제 창</div>
+</div>
+<div class="shots" style="margin-top:6px">
+<div class="shot"><img src="img/customer_07_done.png" style="width:170mm">주문 완료</div>
+</div>
+</body></html>

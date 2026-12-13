@@ -7,7 +7,7 @@ import {
   type IdentityMethod,
   type IdentityPurpose,
 } from "@/lib/identity";
-import styles from "./IdentityDialog.module.css";
+import styles from "@/components/ui/DemoDialog.module.css";
 
 // 데모 본인인증 업체 창 (구현 IM-464 A). 실제 흐름과 같게 ① 시작 API → ② 업체 창 → ③ 완료 API 순서를 화면에 보인다.
 // 지금 업체는 가짜(IM-24 A)라 창 안에서 "Complete verification"을 누르면 업체가 성공을 돌려준 것으로 본다.

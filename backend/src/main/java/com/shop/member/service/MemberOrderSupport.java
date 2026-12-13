@@ -23,9 +23,17 @@ public class MemberOrderSupport {
     static final int ADULT_AGE = 19;
 
     private final MemberMapper mapper;
+    private final com.shop.member.MemberProperties props;
 
-    public MemberOrderSupport(MemberMapper mapper) {
+    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberProperties props) {
         this.mapper = mapper;
+        this.props = props;
+    }
+
+    /** 주문서에 보이는 이용약관 버전 = 가입 동의와 같은 설정값 (C-299 A, 구현 IM-490 A). 주문 생성이 appliedTermsVer로 받는다 */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public String termsOfServiceVersion() {
+        return props.termsVersions().get("TERMS_OF_SERVICE");
     }
 
     /** 회원 행을 잠그고 주문 가능한지 본다: 정상 회원만, 만 19세 미만은 거부. */

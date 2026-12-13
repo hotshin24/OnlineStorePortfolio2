@@ -80,3 +80,8 @@ export function signedOut(): void {
   started = true;
   set({ status: "signedOut" });
 }
+
+/** 회원 API 머리글용 액세스 토큰 (메모리에만 있음). 로그인 전이면 null */
+export function accessToken(): string | null {
+  return state.status === "signedIn" ? (state.accessToken ?? null) : null;
+}

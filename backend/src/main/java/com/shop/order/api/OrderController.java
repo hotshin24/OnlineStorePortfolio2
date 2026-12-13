@@ -52,6 +52,13 @@ public class OrderController {
         return ResponseEntity.status(r.created() ? HttpStatus.CREATED : HttpStatus.OK).body(query.detail(memberId, r.orderNo()));
     }
 
+    /** 주문서 금액 미리 보기 (구현 IM-490 A): 저장 없이 주문 생성과 같은 계산. 응답 paymentAmt·appliedTermsVer를 주문 생성에 그대로 보낸다 */
+    @PostMapping("/quote")
+    public OrderCreateService.Quote quote(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel,
+                                          @Valid @RequestBody OrderCreateService.QuoteRequest body) {
+        return create.quote(Long.parseLong(jwt.getSubject()), channel, body);
+    }
+
     @GetMapping
     public List<OrderSummary> list(@AuthenticationPrincipal Jwt jwt,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

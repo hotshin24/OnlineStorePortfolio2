@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/orders/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/me/withdrawal": {
         parameters: {
             query?: never;
@@ -703,6 +719,45 @@ export interface components {
         PaymentStartRequest: {
             paymentMethodCd: string;
             easyPayProviderCd?: string;
+        };
+        QuoteRequest: {
+            orderEntryPath: string;
+            items: components["schemas"]["Line"][];
+        };
+        Quote: {
+            lines?: components["schemas"]["QuoteLine"][];
+            /** Format: int64 */
+            productTotalAmt?: number;
+            /** Format: int64 */
+            gradeDiscountAmt?: number;
+            /** Format: int64 */
+            baseDeliveryFeeAmt?: number;
+            /** Format: int64 */
+            deliveryFeeDiscountAmt?: number;
+            deliveryFeeDiscountReasonCd?: string;
+            /** Format: int64 */
+            deliveryFeeAmt?: number;
+            /** Format: int64 */
+            paymentAmt?: number;
+            /** Format: int64 */
+            expectedPointAmt?: number;
+            /** Format: int64 */
+            freeDeliveryThresholdAmt?: number;
+            appliedTermsVer?: string;
+        };
+        QuoteLine: {
+            /** Format: int64 */
+            skuId?: number;
+            /** Format: int32 */
+            qty?: number;
+            /** Format: int64 */
+            unitPriceAmt?: number;
+            /** Format: int64 */
+            productAmt?: number;
+            /** Format: int64 */
+            gradeDiscountAmt?: number;
+            /** Format: int64 */
+            itemPaymentAmt?: number;
         };
         WithdrawalRequest: {
             password: string;
@@ -1270,6 +1325,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    quote: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Quote"];
                 };
             };
         };

@@ -1,4 +1,4 @@
-/* 데모 업체 창: 시안 팝업과 같은 베이지 바탕·1px 선 버튼, 뒤는 --c-overlay */
+/* 공용 데모 업체 창 (본인인증·PG 결제, 프론트엔드 공통 규칙): 시안 팝업과 같은 베이지 바탕·1px 선 버튼, 뒤는 --c-overlay */
 .dialog {
   width: min(440px, calc(100vw - 40px));
   padding: var(--sp30);
@@ -65,9 +65,9 @@
 }
 
 .primary {
-  composes: btn dark from "../ui/Button.module.css";
+  composes: btn dark from "./Button.module.css";
 }
 
 .secondary {
-  composes: btn line from "../ui/Button.module.css";
+  composes: btn line from "./Button.module.css";
 }

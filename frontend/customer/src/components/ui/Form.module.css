@@ -75,3 +75,15 @@
   height: 1px;
   background: var(--c-text);
 }
+
+/* 글자 링크 버튼: 밑줄 14px (Edit, Modify bag, Forgotten email or password? 등) */
+.textLink {
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

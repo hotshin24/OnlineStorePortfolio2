@@ -193,6 +193,25 @@ class OrderCreateTest {
     }
 
     @Test
+    @DisplayName("금액 미리 보기: 주문 생성과 같은 금액·약관 버전, 저장·예약 없음, 그 금액으로 주문하면 201 (구현 IM-490 A)")
+    void quote() throws Exception {
+        long before = available(1);
+        long orders = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class);
+        MvcResult q = mvc.perform(post("/api/members/orders/quote").header("Authorization", token(1)).header(CH, "APP")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"orderEntryPath\":\"CART\",\"items\":[{\"skuId\":1,\"qty\":1}]}")).andReturn();
+        assertThat(q.getResponse().getStatus()).isEqualTo(200);
+        assertThat((Integer) read(q, "$.paymentAmt")).isEqualTo(351_820);
+        assertThat((Integer) read(q, "$.gradeDiscountAmt")).isEqualTo(7_180);
+        assertThat((Integer) read(q, "$.deliveryFeeAmt")).isEqualTo(0);
+        assertThat((String) read(q, "$.deliveryFeeDiscountReasonCd")).isEqualTo("GRADE_BENEFIT");
+        assertThat((Integer) read(q, "$.lines[0].itemPaymentAmt")).isEqualTo(351_820);
+        assertThat((String) read(q, "$.appliedTermsVer")).isEqualTo("2026-12-01");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class)).isEqualTo(orders);
+        assertThat(available(1)).isEqualTo(before);
+        assertThat(order(1, newKey(), req(351_820, 1, 1)).getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @Test
     @DisplayName("SILVER 회원: 등급 할인 없음(NO_GRADE_BENEFIT), 5만 원 이상이면 무료배송 기준, 미만이면 배송비 3,000원")
     void deliveryFee() throws Exception {
         MvcResult r = order(3, newKey(), req(69_000, 6, 1));
