@@ -27,4 +27,5 @@ public class PaymentProcessingRow extends Audited {
     public String pgReceiptUrl;
     public long cashReceiptTargetAmt;
     public LocalDateTime authenticatedAt;
+    public LocalDateTime manualCheckResolvedAt;
 }

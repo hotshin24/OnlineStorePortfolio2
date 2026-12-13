@@ -39,6 +39,7 @@ public class PaymentCancelRow extends Audited {
     public String pgResultMessageCn;
     public String manualCheckRequiredYn = "N";
     public String cancelManualCheckReasonCd;
+    public LocalDateTime manualCheckResolvedAt;
     public long cardIssuerInstantDiscountCancelAmt;
     public long easyPayProviderInstantDiscountCancelAmt;
     public long pgInstantDiscountCancelAmt;

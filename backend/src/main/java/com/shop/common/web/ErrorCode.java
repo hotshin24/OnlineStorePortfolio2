@@ -221,7 +221,15 @@ public enum ErrorCode {
     // 관리자 역할 관리 (IM-445 A, IM-446 A)
     ADMIN_ROLE_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없는 역할
     ADMIN_ROLE_DUPLICATE(HttpStatus.CONFLICT),             // 역할 코드가 이미 있거나 재사용 금지 값 (AD-12 A, AD-23 A)
-        ADMIN_ROLE_IN_USE(HttpStatus.CONFLICT);                // 회수되지 않은 보유자가 있어 사용 중지할 수 없음 (AD-12 A)
+    ADMIN_ROLE_IN_USE(HttpStatus.CONFLICT),                // 회수되지 않은 보유자가 있어 사용 중지할 수 없음 (AD-12 A)
+    // 관리자 결제·환불 예외 처리 (구현 IM-495 A~IM-502 A)
+    PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
+    PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
+    PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
+    PAYMENT_MANUAL_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 수동 확정 입력값 잘못 (확정 결과·사유·승인 금액·거래 번호·메모)
+    PAYMENT_CANCEL_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 결제 취소
+    REFUND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 환불 요청
+    REFUND_NOT_REJUDGEABLE(HttpStatus.CONFLICT);           // 금액 대사 필요 보류가 아닌 환불 요청 (IM-500 A)
 
     private final HttpStatus status;
 

@@ -63,4 +63,7 @@ public interface PaymentMapper {
     WebhookInboxRow findWebhook(@Param("id") long id);
 
     int updateWebhookResult(WebhookInboxRow row);
+
+    int resolveProcessing(@Param("paymentId") long paymentId, @Param("at") java.time.LocalDateTime at, @Param("adminId") long adminId,
+                          @Param("reasonCn") String reasonCn, @Param("row") com.shop.common.persistence.Audited row);
 }

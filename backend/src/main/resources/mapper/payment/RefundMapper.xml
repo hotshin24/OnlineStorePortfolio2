@@ -186,7 +186,7 @@
         c.PAYMENT_CANCEL_ID, c.PAYMENT_ID, c.CANCEL_SN, c.REFUND_REQUEST_ID, c.CANCEL_REQUEST_KEY_VAL, c.CANCEL_NO, c.PAYMENT_CANCEL_REASON_CD,
         c.CANCEL_PROCESS_STATUS_CD, c.REQUESTED_AT, c.COMPLETED_AT, c.FAILED_AT, c.RETRY_CNT, c.NEXT_RETRY_AT, c.INQUIRY_CNT, c.NEXT_INQUIRY_AT,
         c.LAST_INQUIRY_AT, c.PG_CANCEL_TRANSACTION_NO, c.CANCEL_AMT, c.REFUND_METHOD_CD, c.TAXABLE_SUPPLY_AMT, c.VAT_AMT, c.TAX_FREE_AMT,
-        d.PG_RESULT_CD, d.PG_RESULT_MESSAGE_CN, d.MANUAL_CHECK_REQUIRED_YN, d.CANCEL_MANUAL_CHECK_REASON_CD,
+        d.PG_RESULT_CD, d.PG_RESULT_MESSAGE_CN, d.MANUAL_CHECK_REQUIRED_YN, d.CANCEL_MANUAL_CHECK_REASON_CD, d.MANUAL_CHECK_RESOLVED_AT,
         d.CARD_ISSUER_INSTANT_DISCOUNT_CANCEL_AMT, d.EASY_PAY_PROVIDER_INSTANT_DISCOUNT_CANCEL_AMT, d.PG_INSTANT_DISCOUNT_CANCEL_AMT,
         d.REFUND_BASE_DT, d.REFUND_DUE_DT, d.REFUND_FULFILLED_AT, d.REFUND_DELAY_DAYS_CNT, d.PG_CANCEL_RECEIPT_URL,
         p.ORDER_ID, p.PG_CD, p.PG_TRANSACTION_NO
@@ -232,6 +232,34 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PAYMENT_CANCEL_ID = #{paymentCancelId} AND CANCEL_PROCESS_STATUS_CD = #{expectStatusCd}
     </update>
+
+    <!-- 취소 예외 완료 정보 (PYC-20 A, 구현 IM-498 A): 재전송 선점·완료 확정·실패 확정 때 채운다 -->
+    <update id="resolveCancelManual">
+        UPDATE PAY_PAYMENT_CANCEL_DETAIL
+           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = #{adminId},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE PAYMENT_CANCEL_ID = #{paymentCancelId} AND MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL
+    </update>
+
+    <!-- 예외를 다시 연다 (PYC-171 A): 사유를 새로 넣고 완료 정보를 비운다. 앞 처리는 관리자 작업 로그에 남아 있다 -->
+    <update id="reopenCancelManual">
+        UPDATE PAY_PAYMENT_CANCEL_DETAIL
+           SET MANUAL_CHECK_REQUIRED_YN = 'Y', CANCEL_MANUAL_CHECK_REASON_CD = #{reasonCd},
+               MANUAL_CHECK_RESOLVED_AT = NULL, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = NULL,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE PAYMENT_CANCEL_ID = #{paymentCancelId}
+    </update>
+
+    <!-- 이 환불 요청에 운영자가 끝내지 않은 예외 취소 행이 있는지 (PYC-167 A) -->
+    <select id="countOpenExceptionCancels" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT_CANCEL c
+          JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+         WHERE c.REFUND_REQUEST_ID = #{refundRequestId} AND d.MANUAL_CHECK_REQUIRED_YN = 'Y' AND d.MANUAL_CHECK_RESOLVED_AT IS NULL
+    </select>
+
+    <select id="findCancelIdByNo" resultType="java.lang.Long">
+        SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = #{cancelNo}
+    </select>
 
     <update id="updateCancelDetail">
         UPDATE PAY_PAYMENT_CANCEL_DETAIL

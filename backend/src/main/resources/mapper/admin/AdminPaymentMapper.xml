@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.admin.query.AdminPaymentMapper">
+
+    <sql id="paymentWhere">
+        <where>
+            <if test="f.from != null">AND p.CREATED_AT &gt;= #{f.from} AND p.CREATED_AT &lt; #{f.to}</if>
+            <if test="f.status != null">AND p.PAYMENT_STATUS_CD = #{f.status}</if>
+            <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
+            <if test="f.paymentNo != null">AND p.PAYMENT_NO = #{f.paymentNo}</if>
+        </where>
+    </sql>
+
+    <select id="countPayments" resultType="long">
+        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID <include refid="paymentWhere"/>
+    </select>
+
+    <select id="findPayments" resultType="java.util.LinkedHashMap">
+        SELECT p.PAYMENT_ID, p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_SN, p.PAYMENT_PURPOSE_CD, p.PAYMENT_STATUS_CD, p.PAYMENT_DISPLAY_STATUS_CD,
+               p.PAYMENT_FAILURE_REASON_CD, p.ABNORMAL_APPROVAL_YN, p.PAYMENT_METHOD_CD, p.PG_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.CANCELED_AMT,
+               p.CANCEL_PENDING_AMT, p.CANCELABLE_AMT, p.APPROVED_AT, p.FAILED_AT, p.EXPIRED_AT, p.CREATED_AT,
+               pr.MANUAL_CHECK_REQUIRED_YN, pr.MANUAL_CHECK_REASON_CD, pr.MANUAL_CHECK_RESOLVED_AT
+          FROM PAY_PAYMENT p
+          JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+          JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID
+        <include refid="paymentWhere"/>
+         ORDER BY p.PAYMENT_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findPayment" resultType="java.util.LinkedHashMap">
+        SELECT p.PAYMENT_ID, p.PAYMENT_NO, p.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, p.PAYMENT_SN, p.PAYMENT_PURPOSE_CD, p.PAYMENT_STATUS_CD,
+               p.PAYMENT_CANCEL_STATUS_CD, p.PAYMENT_DISPLAY_STATUS_CD, p.PAYMENT_FAILURE_REASON_CD, p.RESULT_CONFIRM_ROUTE_CD, p.ABNORMAL_APPROVAL_YN,
+               p.PAYMENT_METHOD_CD, p.PG_CD, p.PG_TRANSACTION_NO, p.REQUEST_AMT, p.AUTHENTICATED_AMT, p.APPROVED_AMT,
+               p.CANCELED_AMT, p.CANCEL_PENDING_AMT, p.CANCELABLE_AMT, p.PG_BALANCE_AMT, p.TAXABLE_SUPPLY_AMT, p.VAT_AMT, p.TAX_FREE_AMT,
+               p.APPROVAL_REQUESTED_AT, p.APPROVED_AT, p.FAILED_AT, p.EXPIRED_AT, p.UNKNOWN_OCCURRED_AT, p.RESULT_CONFIRMED_AT,
+               p.INQUIRY_CNT, p.NEXT_INQUIRY_AT, p.SALES_CHANNEL_CD, p.CREATED_AT
+          FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+         WHERE p.PAYMENT_NO = #{paymentNo}
+    </select>
+
+    <select id="findPaymentProcessing" resultType="java.util.LinkedHashMap">
+        SELECT PG_PAYMENT_STATUS_VAL, PG_RESULT_CD, PG_RESULT_MESSAGE_CN, RESULT_CONFIRM_REASON_CN, MANUAL_CHECK_REQUIRED_YN, MANUAL_CHECK_REASON_CD,
+               MANUAL_CHECK_RESOLVED_AT, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD, PG_EASY_PAY_PROVIDER_RAW_VAL,
+               EASY_PAY_INNER_METHOD_CD, PG_MID_VAL, SETTLEMENT_METHOD_CD, PG_APPROVAL_TRANSACTION_NO, PG_RECEIPT_URL, CASH_RECEIPT_TARGET_AMT, AUTHENTICATED_AT
+          FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = #{paymentId}
+    </select>
+
+    <!-- 마스킹 값은 PG가 준 값 그대로 보인다. 입금자명·휴대폰 원문은 가림 해제로만 -->
+    <select id="findPaymentMethodDetail" resultType="java.util.LinkedHashMap">
+        SELECT CARD_COMPANY_CD, CARD_ACQUIRER_CD, MASKED_CARD_NUMBER_VAL, CARD_TYPE_CD, INSTALLMENT_MONTHS_CNT, CARD_APPROVAL_NO,
+               MASKED_TRANSFER_ACCOUNT_NUMBER_VAL, MASKED_MOBILE_PHONE_NUMBER_VAL, DEPOSITOR_NM IS NOT NULL AS DEPOSITOR_NM_PRESENT
+          FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = #{paymentId}
+    </select>
+
+    <sql id="cancelCols">
+        c.PAYMENT_CANCEL_ID, c.CANCEL_NO, c.CANCEL_SN, c.REFUND_REQUEST_ID, c.PAYMENT_CANCEL_REASON_CD, c.CANCEL_PROCESS_STATUS_CD, c.CANCEL_AMT,
+        c.REFUND_METHOD_CD, c.REQUESTED_AT, c.COMPLETED_AT, c.FAILED_AT, c.RETRY_CNT, c.NEXT_RETRY_AT, c.INQUIRY_CNT, c.NEXT_INQUIRY_AT,
+        c.PG_CANCEL_TRANSACTION_NO, c.TAXABLE_SUPPLY_AMT, c.VAT_AMT, c.TAX_FREE_AMT,
+        d.PG_RESULT_CD, d.PG_RESULT_MESSAGE_CN, d.MANUAL_CHECK_REQUIRED_YN, d.CANCEL_MANUAL_CHECK_REASON_CD, d.MANUAL_CHECK_RESOLVED_AT,
+        d.MANUAL_CHECK_RESOLVER_ADMIN_USER_ID, d.REFUND_BASE_DT, d.REFUND_DUE_DT, d.REFUND_FULFILLED_AT, d.REFUND_DELAY_DAYS_CNT,
+        d.REFUND_BANK_CD, d.MASKED_REFUND_ACCOUNT_NUMBER_VAL
+    </sql>
+
+    <select id="findPaymentCancels" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="cancelCols"/>
+          FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+         WHERE c.PAYMENT_ID = #{paymentId} ORDER BY c.CANCEL_SN
+    </select>
+
+    <sql id="refundCols">
+        r.REFUND_REQUEST_ID, r.ORDER_ID, o.ORDER_NO, r.TARGET_PAYMENT_ID, r.REFUND_REQUEST_KEY_VAL, r.PAYMENT_REFUND_REASON_CD, r.CLAIM_ID,
+        r.ORDER_CHANGE_HIST_ID, r.SHIPMENT_REQUEST_ITEM_ID, r.REFUND_TOTAL_AMT, r.PG_REFUND_AMT, r.POINT_RESTORE_AMT, r.DEPOSIT_RESTORE_AMT,
+        r.REFUND_REQUEST_STATUS_CD, r.PAYMENT_REFUND_COMPLETED_AMT, r.REFUND_STATUS_CHANGED_AT, r.REQUESTED_AT, r.COMPLETED_AT, r.NEXT_PROCESS_AT,
+        r.PROCESS_STARTED_AT, r.REFUND_HOLD_REASON_CD, r.REFUND_HOLD_STARTED_AT, r.REFUND_BASE_DT, r.REFUND_DUE_DT
+    </sql>
+
+    <select id="findOrderRefundRequests" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="refundCols"/> FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+         WHERE r.ORDER_ID = #{orderId} ORDER BY r.REFUND_REQUEST_ID
+    </select>
+
+    <select id="findPaymentPii" resultType="java.util.LinkedHashMap">
+        SELECT DEPOSITOR_NM, MOBILE_PHONE_NUMBER_ENC FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = #{paymentId}
+    </select>
+
+    <select id="findCancelAccountPii" resultType="java.util.LinkedHashMap">
+        SELECT c.CANCEL_NO, d.REFUND_BANK_CD, d.REFUND_ACCOUNT_NUMBER_ENC, d.REFUND_ACCOUNT_HOLDER_NM
+          FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+         WHERE c.PAYMENT_ID = #{paymentId} AND d.REFUND_ACCOUNT_NUMBER_ENC IS NOT NULL ORDER BY c.CANCEL_SN
+    </select>
+
+    <sql id="refundWhere">
+        <where>
+            <if test="f.from != null">AND r.REQUESTED_AT &gt;= #{f.from} AND r.REQUESTED_AT &lt; #{f.to}</if>
+            <if test="f.status != null">AND r.REFUND_REQUEST_STATUS_CD = #{f.status}</if>
+            <if test="f.holdReasonCd != null">AND r.REFUND_HOLD_REASON_CD = #{f.holdReasonCd}</if>
+            <if test="f.dueBy != null">AND r.REFUND_DUE_DT &lt;= #{f.dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'</if>
+            <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
+        </where>
+    </sql>
+
+    <select id="countRefunds" resultType="long">
+        SELECT COUNT(*) FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID <include refid="refundWhere"/>
+    </select>
+
+    <select id="findRefunds" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="refundCols"/> FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+        <include refid="refundWhere"/>
+         ORDER BY r.REFUND_REQUEST_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findRefund" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="refundCols"/>, o.MEMBER_ID FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+         WHERE r.REFUND_REQUEST_ID = #{refundRequestId}
+    </select>
+
+    <select id="findRefundCancels" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="cancelCols"/>, p.PAYMENT_NO
+          FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+          JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
+         WHERE c.REFUND_REQUEST_ID = #{refundRequestId} ORDER BY c.PAYMENT_CANCEL_ID
+    </select>
+
+    <!-- 예외 처리함 결제 행 탭: 열린 예외(완료 일시 NULL)는 함수 인덱스 IX_PAY_PAYMENT_PROCESSING_MANUAL_CHECK_OPEN (PYC-18 A) -->
+    <select id="findPaymentExceptions" resultType="java.util.LinkedHashMap">
+        SELECT p.PAYMENT_ID, p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.UNKNOWN_OCCURRED_AT, p.INQUIRY_CNT,
+               pr.MANUAL_CHECK_REASON_CD, pr.RESULT_CONFIRM_REASON_CN, pr.MANUAL_CHECK_RESOLVED_AT, pr.MANUAL_CHECK_RESOLVER_ADMIN_USER_ID,
+               pr.PG_PAYMENT_STATUS_VAL, pr.CREATED_AT AS RAISED_BASE_AT, pr.UPDATED_AT
+          FROM PAY_PAYMENT_PROCESSING pr
+          JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+         WHERE pr.MANUAL_CHECK_REQUIRED_YN = 'Y' <if test="!includeResolved">AND pr.MANUAL_CHECK_RESOLVED_AT IS NULL</if>
+         ORDER BY pr.MANUAL_CHECK_RESOLVED_AT IS NOT NULL, pr.UPDATED_AT
+         LIMIT #{limit}
+    </select>
+
+    <!-- 예외 처리함 취소 행 탭 (IX_PAY_PAYMENT_CANCEL_DETAIL_MANUAL_CHECK_OPEN) -->
+    <select id="findCancelExceptions" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="cancelCols"/>, p.PAYMENT_NO, o.ORDER_NO, p.CANCELABLE_AMT, d.UPDATED_AT
+          FROM PAY_PAYMENT_CANCEL_DETAIL d
+          JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID
+          JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+         WHERE d.MANUAL_CHECK_REQUIRED_YN = 'Y' <if test="!includeResolved">AND d.MANUAL_CHECK_RESOLVED_AT IS NULL</if>
+         ORDER BY d.MANUAL_CHECK_RESOLVED_AT IS NOT NULL, d.REFUND_DUE_DT, d.UPDATED_AT
+         LIMIT #{limit}
+    </select>
+</mapper>

@@ -90,4 +90,14 @@ public interface RefundMapper {
 
     /** 재시도 예정이 지난 실패 행 (IX_PAY_PAYMENT_CANCEL_NEXT_RETRY_AT) */
     List<Long> findCancelRetryDue(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
+
+    int resolveCancelManual(@Param("paymentCancelId") long paymentCancelId, @Param("at") java.time.LocalDateTime at,
+                            @Param("adminId") long adminId, @Param("row") com.shop.common.persistence.Audited row);
+
+    int reopenCancelManual(@Param("paymentCancelId") long paymentCancelId, @Param("reasonCd") String reasonCd,
+                           @Param("row") com.shop.common.persistence.Audited row);
+
+    int countOpenExceptionCancels(@Param("refundRequestId") long refundRequestId);
+
+    Long findCancelIdByNo(@Param("cancelNo") String cancelNo);
 }

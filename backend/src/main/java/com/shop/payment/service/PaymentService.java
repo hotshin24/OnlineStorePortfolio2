@@ -491,7 +491,7 @@ public class PaymentService {
                 || ("AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null));
     }
 
-    private static void failRow(PaymentRow p, String reason, String route, LocalDateTime now) {
+    static void failRow(PaymentRow p, String reason, String route, LocalDateTime now) {
         p.paymentStatusCd = "FAILED";
         p.paymentFailureReasonCd = reason;
         p.resultConfirmRouteCd = route;

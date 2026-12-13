@@ -456,7 +456,7 @@ class RefundTest {
     }
 
     @Test
-    @DisplayName("명확한 실패: 처리 중 금액을 잡아 둔 채 재시도 3번 → 한도 초과면 예외 수동 처리·처리 중 금액 해제·환불 요청 실패")
+    @DisplayName("명확한 실패: 처리 중 금액을 잡아 둔 채 재시도 3번 → 한도 초과면 예외 수동 처리·처리 중 금액 해제·환불 요청 보류 EXECUTION_UNKNOWN (IM-499 A)")
     void clearFailureRetryThenLimit() {
         Paid p = paidOrder(1, 2);
         String cno = p.cancelNo(1);
@@ -481,7 +481,8 @@ class RefundTest {
         assertThat(pg.cancelCalls(cno)).isEqualTo(4);
         assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isZero();
         Map<String, Object> rr = refundOf(item);
-        assertThat(rr.get("REFUND_REQUEST_STATUS_CD")).isEqualTo("FAILED");
+        assertThat(rr.get("REFUND_REQUEST_STATUS_CD")).isEqualTo("ON_HOLD");   // 설계 PYC-167 A: 운영자 처리를 기다리는 보류
+        assertThat(rr.get("REFUND_HOLD_REASON_CD")).isEqualTo("EXECUTION_UNKNOWN");
         assertThat(rr.get("NEXT_PROCESS_AT")).isNull();
         // 예외로 넘긴 행은 재시도 대상이 아니다
         assertThat(refunds.retryCancel(cancelId(cno))).isEqualTo(Result.SKIPPED);
