@@ -54,6 +54,7 @@ _O13 = {'NT-58', 'NT-59', 'BT-57'}; DAY13 |= _O13; LATE_FIRST.update({k: 'NT-58'
 _Q13 = {'AD-50', 'AD-51'}; DAY13 |= _Q13; LATE_FIRST.update({k: 'AD-50' for k in _Q13})  # 2026-12-13 관리자 주문 화면 전 빈 곳 (handoff/orig_2026-12-13-ordperm.md)
 _F13 = {'PM-153', 'CL-103'}; DAY13 |= _F13; LATE_FIRST.update({'PM-153': 'PM-153', 'CL-103': '전시 PM-153'})  # 2026-12-13 프론트엔드 구현이 앞서 간 설계 반영 (handoff/orig_2026-12-13-fe.md, 경위·질문 목록은 전시 PM-153 경위, PM-153은 리뷰 기록 끝)
 DAY13 |= {'CL-104'}; LATE_FIRST['CL-104'] = '주문 OC-370'  # 2026-12-13 1차 청약철회 경로 (handoff/orig_2026-12-13-wdr.md, 경위·질문 목록은 주문 OC-370 경위)
+_V13 = {'CL-105', 'CL-106'}; DAY13 |= _V13; LATE_FIRST.update({k: 'CL-105' for k in _V13})  # 2026-12-13 1차 처리방침·약관 내용 (handoff/orig_2026-12-13-priv.md, 경위·질문 목록은 CL-105 경위)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
