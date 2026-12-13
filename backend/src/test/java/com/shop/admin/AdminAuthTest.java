@@ -341,6 +341,44 @@ class AdminAuthTest {
     }
 
     @Test
+    @DisplayName("알림 템플릿·발송 조회 HTTP: 운영 관리자 작성·검수 요청 201·200, 승인 403, 최고 관리자 승인 200, 발송 목록은 조회 사유 없으면 400·있으면 200과 접속 기록 (구현 IM-479 A·IM-480 A)")
+    void notificationTemplateHttp() throws Exception {
+        long maxTemplate = max("NOTIFICATION_TEMPLATE_ID", "SYS_NOTIFICATION_TEMPLATE");
+        long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        try {
+            Login md = fullLogin("md.kim", 7);
+            mvc.perform(md.with(get("/api/admin/notification-templates")).param("typeCd", "PAY_REFUND_COMPLETED")).andExpect(status().isOk());
+            String created = mvc.perform(md.with(post("/api/admin/notification-templates")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sourceTemplateId\": 29, \"changeReasonCn\": \"문구 다듬기\"}"))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.templateApprovalStatusCd").value("DRAFT")).andReturn().getResponse().getContentAsString();
+            long id = ((Number) com.jayway.jsonpath.JsonPath.read(created, "$.notificationTemplateId")).longValue();
+            Object upd = com.jayway.jsonpath.JsonPath.read(created, "$.updatedAt");   // 새 초안은 수정 일시가 비어 있다
+            String reviewed = mvc.perform(md.with(post("/api/admin/notification-templates/" + id + "/review-request")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"expectStatusCd\": \"DRAFT\", \"expectUpdatedAt\": " + (upd == null ? "null" : "\"" + upd + "\"") + "}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.templateApprovalStatusCd").value("IN_REVIEW")).andReturn().getResponse().getContentAsString();
+            String approve = "{\"expectStatusCd\": \"IN_REVIEW\", \"expectUpdatedAt\": \"" + com.jayway.jsonpath.JsonPath.read(reviewed, "$.updatedAt")
+                    + "\", \"vendorTemplateCd\": \"pay_refund_v2\"}";   // 원본 29는 알림톡이라 카카오 검수 업체 템플릿 코드 필수 (IM-473 A)
+            mvc.perform(md.with(post("/api/admin/notification-templates/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content(approve))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+            Login root = fullLogin("admin.root", 1);
+            mvc.perform(root.with(post("/api/admin/notification-templates/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content(approve))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.templateApprovalStatusCd").value("APPROVED"));
+            assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'SYS_NOTIFICATION_TEMPLATE' AND TARGET_ID = ?",
+                    maxAction, id)).isEqualTo(1);
+            // 발송 조회: 조회 사유 머리글 필수, 주문번호로 목록 → BULK_VIEW 1행
+            String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = 1", String.class);
+            mvc.perform(md.with(get("/api/admin/notification-sends")).param("orderNo", orderNo)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ACCESS_REASON_REQUIRED"));
+            mvc.perform(md.with(get("/api/admin/notification-sends")).param("orderNo", orderNo).header("X-Access-Reason", "CUSTOMER_INQUIRY"))
+                    .andExpect(status().isOk());
+            assertThat(accessLog(7)).contains("BULK_VIEW:SUCCESS:-");
+        } finally {
+            jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TEMPLATE_ID > ?", maxTemplate);
+        }
+    }
+
+    @Test
     @DisplayName("주문 보류·해제 HTTP: 주문 쓰기 권한 없음(물류) 403, 고객 응대는 보류 200·옛 행 버전 409·해제 200, 작업 로그 2행 (관리자 AD-50 A, 구현 IM-409 A)")
     void orderHoldHttp() throws Exception {
         long req = paidRequest();

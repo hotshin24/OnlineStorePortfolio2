@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 알림 템플릿·발송 조회 (구현 IM-471 A~IM-479 A, 알림 NT-10 A, NT-58 A, NT-59 A) -->
+<mapper namespace="com.shop.notification.mapper.NotificationAdminMapper">
+
+    <sql id="tplCols">
+        NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, TEMPLATE_APPROVAL_STATUS_CD, REVIEW_REQUESTED_AT,
+        APPROVED_AT, REJECT_REASON_CN, USE_START_AT, USE_END_AT, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD, TITLE_CN, BODY_CN,
+        CAST(VARIABLE_KEY_JSON AS CHAR) AS VARIABLE_KEY_JSON, CAST(BUTTON_JSON AS CHAR) AS BUTTON_JSON, CHANGE_REASON_CN,
+        WRITTEN_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT
+    </sql>
+
+    <select id="findTemplates" resultType="com.shop.notification.domain.TemplateAdminRow">
+        SELECT <include refid="tplCols"/> FROM SYS_NOTIFICATION_TEMPLATE
+        <where>
+            <if test="typeCd != null">NOTIFICATION_TYPE_CD = #{typeCd}</if>
+            <if test="channelCd != null">AND NOTIFICATION_CHANNEL_CD = #{channelCd}</if>
+            <if test="statusCd != null">AND TEMPLATE_APPROVAL_STATUS_CD = #{statusCd}</if>
+        </where>
+         ORDER BY NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO DESC
+    </select>
+
+    <select id="findTemplate" resultType="com.shop.notification.domain.TemplateAdminRow">
+        SELECT <include refid="tplCols"/> FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TEMPLATE_ID = #{id}
+    </select>
+
+    <!-- 사용 시작: 같은 종류·채널의 행을 ID 순으로 모두 잠근다 (지금 쓰는 행 함수 UK 경합을 막음, IM-472 A) -->
+    <select id="lockTypeChannel" resultType="com.shop.notification.domain.TemplateAdminRow">
+        SELECT <include refid="tplCols"/> FROM SYS_NOTIFICATION_TEMPLATE
+         WHERE NOTIFICATION_TYPE_CD = #{typeCd} AND NOTIFICATION_CHANNEL_CD = #{channelCd}
+         ORDER BY NOTIFICATION_TEMPLATE_ID
+           FOR UPDATE
+    </select>
+
+    <select id="nextVersionNo" resultType="int">
+        SELECT COALESCE(MAX(TEMPLATE_VERSION_NO), 0) + 1 FROM SYS_NOTIFICATION_TEMPLATE
+         WHERE NOTIFICATION_TYPE_CD = #{typeCd} AND NOTIFICATION_CHANNEL_CD = #{channelCd}
+    </select>
+
+    <insert id="insertTemplate" useGeneratedKeys="true" keyProperty="notificationTemplateId">
+        INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, TEMPLATE_APPROVAL_STATUS_CD,
+               TITLE_CN, BODY_CN, VARIABLE_KEY_JSON, BUTTON_JSON, CHANGE_REASON_CN, WRITTEN_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{notificationTypeCd}, #{notificationChannelCd}, #{templateVersionNo}, 'DRAFT', #{titleCn}, #{bodyCn},
+                CAST(#{variableKeyJson} AS JSON), CAST(#{buttonJson} AS JSON), #{changeReasonCn}, #{writtenByAdminUserId},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateTemplate">
+        UPDATE SYS_NOTIFICATION_TEMPLATE
+           SET TEMPLATE_APPROVAL_STATUS_CD = #{templateApprovalStatusCd}, REVIEW_REQUESTED_AT = #{reviewRequestedAt}, APPROVED_AT = #{approvedAt},
+               REJECT_REASON_CN = #{rejectReasonCn}, USE_START_AT = #{useStartAt}, USE_END_AT = #{useEndAt},
+               EXTERNAL_VENDOR_ID = #{externalVendorId}, VENDOR_TEMPLATE_CD = #{vendorTemplateCd}, TITLE_CN = #{titleCn}, BODY_CN = #{bodyCn},
+               VARIABLE_KEY_JSON = CAST(#{variableKeyJson} AS JSON), BUTTON_JSON = CAST(#{buttonJson} AS JSON), CHANGE_REASON_CN = #{changeReasonCn},
+               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE NOTIFICATION_TEMPLATE_ID = #{notificationTemplateId} AND TEMPLATE_APPROVAL_STATUS_CD = #{expectStatusCd}
+           AND UPDATED_AT &lt;=&gt; #{expectUpdatedAt}
+    </update>
+
+    <update id="endUse">
+        UPDATE SYS_NOTIFICATION_TEMPLATE
+           SET USE_END_AT = #{endAt}, UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE NOTIFICATION_TEMPLATE_ID = #{id}
+    </update>
+
+    <select id="countSendsOf" resultType="int">
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TEMPLATE_ID = #{id}
+    </select>
+
+    <delete id="deleteTemplate">
+        DELETE FROM SYS_NOTIFICATION_TEMPLATE
+         WHERE NOTIFICATION_TEMPLATE_ID = #{id} AND TEMPLATE_APPROVAL_STATUS_CD = #{expectStatusCd} AND UPDATED_AT &lt;=&gt; #{expectUpdatedAt}
+           AND TEMPLATE_APPROVAL_STATUS_CD IN ('DRAFT', 'REJECTED')
+    </delete>
+
+    <!-- ================= 발송 조회 (알림 NT-59 A, 구현 IM-476 A·IM-477 A) ================= -->
+
+    <select id="findMemberIdByNo" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}
+    </select>
+
+    <select id="findOrderIdByNo" resultType="long">
+        SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo}
+    </select>
+
+    <!-- 관리자 알림은 빼고 첫 시도 행만 목록에 (대체 시도는 상세에서). 주문번호면 그 주문을 업무 참조로 가진 발송 모두 -->
+    <sql id="sendWhere">
+        s.SEND_ATTEMPT_SN = 1 AND s.RECIPIENT_TYPE_CD &lt;&gt; 'ADMIN'
+        <if test="f.memberId != null">AND s.MEMBER_ID = #{f.memberId}</if>
+        <if test="f.orderId != null">
+        AND (s.ORDER_ID = #{f.orderId}
+             OR (s.BUSINESS_REF_TYPE_CD = 'ORD_ORDER' AND s.BUSINESS_REF_ID = #{f.orderId})
+             OR (s.BUSINESS_REF_TYPE_CD = 'ORD_ORDER_ITEM' AND s.BUSINESS_REF_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{f.orderId}))
+             OR (s.BUSINESS_REF_TYPE_CD = 'PAY_PAYMENT' AND s.BUSINESS_REF_ID IN (SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = #{f.orderId}))
+             OR (s.BUSINESS_REF_TYPE_CD = 'PAY_REFUND_REQUEST' AND s.BUSINESS_REF_ID IN (SELECT REFUND_REQUEST_ID FROM PAY_REFUND_REQUEST WHERE ORDER_ID = #{f.orderId}))
+             OR (s.BUSINESS_REF_TYPE_CD = 'DLV_WAYBILL' AND s.BUSINESS_REF_ID IN (
+                    SELECT wi.WAYBILL_ID FROM DLV_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                      JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = #{f.orderId}))
+             OR (s.BUSINESS_REF_TYPE_CD = 'DLV_SHIPMENT' AND s.BUSINESS_REF_ID IN (
+                    SELECT w.SHIPMENT_ID FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+                      JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                      JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = #{f.orderId})))
+        </if>
+        <if test="f.typeCd != null">AND s.NOTIFICATION_TYPE_CD = #{f.typeCd}</if>
+        <if test="f.channelCd != null">AND s.NOTIFICATION_CHANNEL_CD = #{f.channelCd}</if>
+        <if test="f.statusCd != null">AND s.NOTIFICATION_SEND_STATUS_CD = #{f.statusCd}</if>
+        <if test="f.from != null">AND s.CREATED_AT &gt;= #{f.from}</if>
+        <if test="f.to != null">AND s.CREATED_AT &lt; #{f.to}</if>
+    </sql>
+
+    <select id="countSends" resultType="long">
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND s WHERE <include refid="sendWhere"/>
+    </select>
+
+    <!-- 이름·연락처·수신처 해시는 돌려주지 않는다 (NT-59 A). 회원번호·주문번호로 보인다 -->
+    <select id="findSends" resultType="java.util.LinkedHashMap">
+        SELECT s.NOTIFICATION_SEND_ID, s.SEND_KEY_VAL, s.NOTIFICATION_TYPE_CD, s.NOTIFICATION_CHANNEL_CD, s.NOTIFICATION_SEND_STATUS_CD,
+               s.FAILURE_REASON_CD, s.SUPPRESS_REASON_CD, s.SCHEDULED_SEND_AT, s.SENT_AT, s.RESULT_AT, s.CREATED_AT, s.RECIPIENT_TYPE_CD,
+               m.MEMBER_NO, o.ORDER_NO, s.BUSINESS_REF_TYPE_CD, s.BUSINESS_REF_ID,
+               (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND x WHERE x.SEND_KEY_VAL = s.SEND_KEY_VAL) AS ATTEMPT_CNT
+          FROM SYS_NOTIFICATION_SEND s
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = s.ORDER_ID
+         WHERE <include refid="sendWhere"/>
+         ORDER BY s.NOTIFICATION_SEND_ID DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findSend" resultType="java.util.LinkedHashMap">
+        SELECT s.NOTIFICATION_SEND_ID, s.SEND_KEY_VAL, s.RECIPIENT_TYPE_CD, s.MEMBER_ID, m.MEMBER_NO, s.ORDER_ID, o.ORDER_NO,
+               s.BUSINESS_REF_TYPE_CD, s.BUSINESS_REF_ID
+          FROM SYS_NOTIFICATION_SEND s
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = s.ORDER_ID
+         WHERE s.NOTIFICATION_SEND_ID = #{id} AND s.RECIPIENT_TYPE_CD &lt;&gt; 'ADMIN'
+    </select>
+
+    <!-- 같은 발송 키의 시도 행 (대체 발송 포함, IM-477 A). 변수 JSON은 개인정보가 없다 (NT-11 A). 수신처 해시·업체 메시지 원문은 뺀다 -->
+    <select id="findAttempts" resultType="java.util.LinkedHashMap">
+        SELECT s.NOTIFICATION_SEND_ID, s.SEND_ATTEMPT_SN, s.NOTIFICATION_TYPE_CD, s.NOTIFICATION_CHANNEL_CD, s.NOTIFICATION_TEMPLATE_ID,
+               t.TEMPLATE_VERSION_NO, s.NOTIFICATION_SEND_STATUS_CD, s.FAILURE_REASON_CD, s.SUPPRESS_REASON_CD, s.VENDOR_RESULT_CD,
+               s.FALLBACK_OF_NOTIFICATION_SEND_ID, s.RETRY_CNT, s.SCHEDULED_SEND_AT, s.SENT_AT, s.RESULT_AT, s.CREATED_AT,
+               CAST(s.TEMPLATE_VARIABLE_JSON AS CHAR) AS TEMPLATE_VARIABLE_JSON, s.BUSINESS_APPLIED_AT
+          FROM SYS_NOTIFICATION_SEND s
+          JOIN SYS_NOTIFICATION_TEMPLATE t ON t.NOTIFICATION_TEMPLATE_ID = s.NOTIFICATION_TEMPLATE_ID
+         WHERE s.SEND_KEY_VAL = #{sendKey}
+         ORDER BY s.SEND_ATTEMPT_SN, s.NOTIFICATION_SEND_ID
+    </select>
+</mapper>

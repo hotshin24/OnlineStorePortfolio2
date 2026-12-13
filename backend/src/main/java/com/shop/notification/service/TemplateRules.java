@@ -1,0 +1,89 @@
+package com.shop.notification.service;
+
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.notification.domain.NotificationType;
+
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 템플릿 문구 검사 (구현 IM-474 A, IM-475 A).
+ * <ul>
+ *   <li>본문·제목의 #{변수}는 그 알림 종류의 발송 코드가 넘기는 변수 목록(이 클래스의 상수) 안에 있어야 한다. 종류를 더하면 상수도 함께 고친다.
+ *       발송 코드가 아직 없는 종류(2차 등)는 목록이 비어 있어 변수를 쓸 수 없다.</li>
+ *   <li>광고성 종류는 정보통신망법 시행령 별표 6의 채널별 표기를 검사한다 (알림 NT-37 A, 정보통신망법 50조 4항). 1차에는 광고성 종류가 없다.</li>
+ * </ul>
+ */
+public final class TemplateRules {
+
+    private static final Pattern VAR = Pattern.compile("#\\{([^}]+)}");
+
+    /** 알림 종류 → 발송 코드가 넘기는 변수 (OrderNotices, DeliveryNotices, PaymentService, RefundProcessor, BatchAlerts 등) */
+    static final Map<NotificationType, Set<String>> VARIABLES = new EnumMap<>(NotificationType.class);
+
+    static {
+        VARIABLES.put(NotificationType.ORD_ORDER_RECEIPT, Set.of("주문번호", "상품명", "결제금액"));
+        VARIABLES.put(NotificationType.ORD_CONTRACT_DOCUMENT, Set.of("주문번호"));
+        VARIABLES.put(NotificationType.ORD_SUPPLY_DIFFICULTY, Set.of("주문번호", "상품명", "수량"));
+        VARIABLES.put(NotificationType.DLV_SHIPPED, Set.of("주문번호", "운송장번호"));
+        VARIABLES.put(NotificationType.DLV_DELIVERED, Set.of("주문번호", "운송장번호", "배송완료일"));
+        VARIABLES.put(NotificationType.DLV_DELAYED, Set.of("예정일"));
+        VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));
+        VARIABLES.put(NotificationType.PAY_REFUND_COMPLETED, Set.of("주문번호", "환불금액", "환불수단"));
+        VARIABLES.put(NotificationType.PAY_MONITOR_ALERT, Set.of("감시항목", "건수", "기준", "확인시각"));
+        VARIABLES.put(NotificationType.SYS_BATCH_MONITOR_ALERT, Set.of("작업코드", "사유", "실행번호"));
+        VARIABLES.put(NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT, Set.of("알림종류", "업무번호", "발송번호"));
+        VARIABLES.put(NotificationType.SYS_VERIFICATION_CODE, Set.of("인증번호"));
+        VARIABLES.put(NotificationType.MBR_PASSWORD_RESET_LINK, Set.of("링크", "만료시각"));
+        VARIABLES.put(NotificationType.MBR_AD_CONSENT_RESULT, Set.of("동의여부", "채널", "처리일자"));
+    }
+
+    private TemplateRules() {
+    }
+
+    /** 문구에 쓴 변수 (나온 순서, 중복 없음) */
+    public static List<String> variables(String... texts) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (String t : texts) {
+            if (t == null) continue;
+            Matcher m = VAR.matcher(t);
+            while (m.find()) out.add(m.group(1));
+        }
+        return List.copyOf(out);
+    }
+
+    /** IM-474 A: 쓴 변수가 그 종류의 변수 목록 안인지. 어기면 400 */
+    static void checkVariables(NotificationType type, List<String> used) {
+        Set<String> allowed = VARIABLES.getOrDefault(type, Set.of());
+        List<String> bad = used.stream().filter(v -> !allowed.contains(v)).toList();
+        if (!bad.isEmpty())
+            throw new BusinessException(ErrorCode.TEMPLATE_INVALID, type.name() + " 알림이 넘기지 않는 변수입니다: " + bad + " (쓸 수 있는 변수 " + new TreeSet<>(allowed) + ")");
+    }
+
+    /**
+     * IM-475 A: 광고성 종류의 채널별 표기 (시행령 별표 6). 알림톡·문자·푸시는 본문 앞 "(광고)"와 끝 부분 무료 수신거부 안내,
+     * 이메일은 제목 앞 "(광고)"와 본문 한글·영문 수신거부 안내. 광고성이 아니면 검사하지 않는다.
+     */
+    public static void checkAdvertising(NotificationType type, String channelCd, String titleCn, String bodyCn) {
+        if (!type.advertising) return;
+        checkAdvertisingLabels(channelCd, titleCn, bodyCn);
+    }
+
+    /** 광고 표기 규칙 자체 (광고성 종류가 1차에 없어 테스트가 이 함수를 바로 시험한다) */
+    public static void checkAdvertisingLabels(String channelCd, String titleCn, String bodyCn) {
+        String body = bodyCn == null ? "" : bodyCn.strip();
+        List<String> missing = new ArrayList<>();
+        if ("EMAIL".equals(channelCd)) {
+            if (titleCn == null || !titleCn.strip().startsWith("(광고)")) missing.add("제목 앞 (광고)");
+            if (!body.contains("수신거부")) missing.add("한글 수신거부 안내");
+            if (!body.toLowerCase(Locale.ROOT).contains("unsubscribe")) missing.add("영문 수신거부(unsubscribe) 안내");
+        } else {
+            if (!body.startsWith("(광고)")) missing.add("본문 앞 (광고)");
+            String tail = body.length() > 120 ? body.substring(body.length() - 120) : body;
+            if (!(tail.contains("수신거부") && tail.contains("무료"))) missing.add("끝 부분 무료 수신거부 안내");
+        }
+        if (!missing.isEmpty()) throw new BusinessException(ErrorCode.TEMPLATE_INVALID, "광고성 알림 표기가 빠졌습니다: " + missing + " (정보통신망법 50조 4항)");
+    }
+}
