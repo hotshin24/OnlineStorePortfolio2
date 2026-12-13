@@ -37,7 +37,7 @@ td.k { width: 18px; text-align: center; }
 .badge { display:inline-block; font-size:7pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; }
 </style></head><body>
 <h1>장바구니 화면 ① 회원 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-25 (2026-12-05 보완) · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 회원 장바구니 기준 (비회원은 2쪽) · <span class="badge">2차</span> 장바구니 테이블은 2차다(1차-9 B: 1차는 상품 상세의 바로 구매만)</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-25 (2026-12-05 보완) · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 회원 장바구니 기준 (비회원은 2쪽) · <span class="badge">2차</span> 장바구니 테이블은 2차다. 1차는 고객 앱의 브라우저 장바구니(SKU ID·수량·담은 시각만 저장, 열 때 상품 API로 지금 가격·품절을 다시 읽음, 로그아웃하면 비움, 결제 승인 뒤 주문한 줄을 뺌, 체크아웃은 로그인 회원만, OC-366~OC-369 A)이고 이 화면의 저장 컬럼은 쓰지 않는다</div>
 <div class="wrap" style="zoom:.84">
 <div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps"><b>장바구니</b> &gt; 주문서 &gt; 주문 완료</span></div>

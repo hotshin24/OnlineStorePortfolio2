@@ -117,7 +117,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
  ]),
  ('주문 채널', [  # 주문 유입 정보에서 옮김 (OC-136 A, OC-138 B)
   ('SALES_CHANNEL_CD','주문 판매 채널 코드','Order Sales Channel Code','VARCHAR(20)','N','','CK (PC/MOBILE_WEB/APP)','선행 10. 주문 유입 정보 테이블을 없애고 주문으로 옮겼다 (OC-136 A).'),
-  ('ORDER_ENTRY_PATH_CD','주문 진입 경로 코드','Order Entry Path Code','VARCHAR(20)','N','','CK (값 목록)','장바구니 주문 / 바로 구매 (2-9 A).'),
+  ('ORDER_ENTRY_PATH_CD','주문 진입 경로 코드','Order Entry Path Code','VARCHAR(20)','N','','CK (값 목록)','장바구니 주문 / 바로 구매 (2-9 A). 1차에는 장바구니 테이블이 없어 `CART`는 고객 앱의 브라우저 장바구니에서 주문한 경우다 (OC-366 A).'),
   ('OS_CD','주문 기기 운영체제 코드','Order Device Operating System Code','VARCHAR(20)','Y','','','회원 OS 코드 그룹을 함께 쓴다.'),
  ]),
  ('금액·세금계산서', [
@@ -1051,7 +1051,7 @@ CODES = {
  'EMPLOYEE_DISCOUNT_RESULT_CD': vals(('APPLIED','전부 적용','Applied',''),('LIMIT_PARTIAL','한도로 일부만','Partially Applied by Limit',''),('LIMIT_EXHAUSTED','남은 한도 없음','Limit Exhausted','할인 0원'),('ITEMS_EXCLUDED','대상 상품 없음','Items Excluded','상품 임직원 할인 제외')),
  'ENTRANCE_ACCESS_METHOD_CD': vals(('PASSWORD','공동현관 비밀번호','Entrance Password','암호문 필수 입력'),('CALL_SECURITY','경비실 호출','Call Security Office',''),('FREE_ACCESS','자유 출입','Free Access',''),('OTHER','기타','Other','암호문에 방법 입력')),
  'CONTRACT_DOCUMENT_CHANNEL_CD': vals(('ALIMTALK','알림톡','KakaoTalk Notification','기본 수단'),('SMS','문자','SMS / LMS','알림톡 실패 때'),('EMAIL','이메일','Email','알림톡 실패 때')),
- 'ORDER_ENTRY_PATH_CD': vals(('CART','장바구니 주문','Cart',''),('BUY_NOW','바로 구매','Buy Now','장바구니를 거치지 않음 (2-9 A)')),
+ 'ORDER_ENTRY_PATH_CD': vals(('CART','장바구니 주문','Cart','1차는 브라우저 장바구니, 2차는 `ORD_CART` (OC-366 A)'),('BUY_NOW','바로 구매','Buy Now','장바구니를 거치지 않음 (2-9 A)')),
  'TAXATION_TYPE_CD': vals(('TAXABLE','과세','Taxable','상품 코드 그룹'),('TAX_EXEMPT','면세','Tax Exempt','')),
  'WITHDRAWAL_RESTRICTION_CD': vals(('VALUE_DECREASE_BY_USE','사용·착용으로 가치 감소','Value Decrease by Use','상품 코드 그룹. 제한 없음(`NONE`)은 NULL로 저장')),
  'DELIVERY_SERVICE_TYPE_CD': vals(('STANDARD','일반 배송','Standard',''),('GUARANTEED_ARRIVAL','도착 보장','Guaranteed Arrival','약정 도착 일자 필수. 조건은 배송 그룹 `ATTR1`~`ATTR3`(주문 마감 시각, 약정 일수, 보상 방식) (배송 DC-4 A, OC-325 A)')),
