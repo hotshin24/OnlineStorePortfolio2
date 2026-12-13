@@ -485,7 +485,8 @@ assert all(_R in a for a in _mn.values()) and all(m in _mn and set(a) <= set(_mn
 assert all(a in _mn[m] for m, a in ISOLATION) and all(a in {x[0] for x in CODES['PERMISSION_ACTION_CD']} for v in _mn.values() for a in v)
 # AD-46 A (2026-12-13): 메뉴 목록 뒤에 더한 동작. 권한 ID는 MENUS 순서 뒤 끝에 이어 매기고(구현 시드 55번), 최고 관리자에게만 준다. MENUS 튜플은 그대로 둔다.
 LATE_ACTIONS = [('INV_STOCK', _A),  # 실사 조정·관리자 정정·이동 중 분실 정리의 승인 (재고 IC-541 A·IC-542 A, 구현 IM-304 A·IM-314 A)
-                ('PRD_MASTER', _A)]  # 표준 컬러 초안 승인·반려, 등록자 ≠ 승인자 (상품 PC-354 A, 2026-12-13)
+                ('PRD_MASTER', _A),  # 표준 컬러 초안 승인·반려, 등록자 ≠ 승인자 (상품 PC-354 A, 2026-12-13)
+                ('SYS_NOTIFICATION', _A)]  # 알림 템플릿 승인·반려·카카오 검수 결과 확인, 작성자 ≠ 승인자 (알림 NT-58 A, 2026-12-13)
 assert all(m in _mn and x not in _mn[m] and x in {y[0] for y in CODES['PERMISSION_ACTION_CD']} for m, x in LATE_ACTIONS)
 MENU_ACTIONS = {m: tuple(a) + tuple(x for mm, x in LATE_ACTIONS if mm == m) for m, a in _mn.items()}
 PERMISSION_ROW_CNT = sum(len(a) for a in MENU_ACTIONS.values())

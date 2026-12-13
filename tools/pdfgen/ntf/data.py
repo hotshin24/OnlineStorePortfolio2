@@ -199,7 +199,7 @@ table(t='SYS_NOTIFICATION_TEMPLATE', ko='알림 템플릿', en='Notification Tem
  ]),
  ('승인·사용 기간', [
   cd('TEMPLATE_APPROVAL_STATUS_CD', '템플릿 승인 상태 코드', 'Template Approval Status Code', df="'DRAFT'",
-     desc='작성 중, 검수 중, 승인, 반려 (NT-10 A). 알림톡은 카카오 검수, 그 밖 채널은 관리자 승인. 승인된 행만 사용 시작할 수 있다 (CHECK).'),
+     desc='작성 중, 검수 중, 승인, 반려 (NT-10 A). 알림톡은 카카오 검수, 그 밖 채널은 관리자 승인. 승인된 행만 사용 시작할 수 있다 (CHECK). 승인·반려와 카카오 검수 결과 확인은 권한 (`SYS_NOTIFICATION`, `APPROVE`)를 가진, 작성한 관리자가 아닌 사람이 한다 (NT-58 A, 애플리케이션 검사).'),
   ('REVIEW_REQUESTED_AT', '템플릿 검수 요청 일시', 'Template Review Requested At', TS, 'Y', '', '',
    '업체(알림톡)나 승인 관리자에게 검수를 요청한 시각.'),
   ('APPROVED_AT', '템플릿 승인 일시', 'Template Approved At', TS, 'Y', '', 'CK (테이블 수준)',
@@ -233,7 +233,7 @@ table(t='SYS_NOTIFICATION_TEMPLATE', ko='알림 템플릿', en='Notification Tem
   fk('WRITTEN_BY_ADMIN_USER_ID', '템플릿 작성 관리자 식별 번호', 'Template Written By Administrator Identifier', 'SYS_ADMIN_USER', 'Y',
      desc='문구를 작성한 관리자. 시드 행은 NULL. FK 제약은 관리자 테이블 뒤 별도 Flyway (IM-8 A).'),
   fk('APPROVED_BY_ADMIN_USER_ID', '템플릿 승인 관리자 식별 번호', 'Template Approved By Administrator Identifier', 'SYS_ADMIN_USER', 'Y',
-     desc='내부 승인한 관리자 (알림톡은 카카오 승인 결과를 확인한 관리자). 시드 행은 NULL.'),
+     desc='내부 승인한 관리자 (알림톡은 카카오 승인 결과를 확인한 관리자). 작성 관리자와 달라야 한다 (NT-58 A). 시드 행은 NULL.'),
  ]),
  ],
  idx=['UK `UK_SYS_NOTIFICATION_TEMPLATE_TYPE_CHANNEL_VERSION_NO` (`NOTIFICATION_TYPE_CD`, `NOTIFICATION_CHANNEL_CD`, `TEMPLATE_VERSION_NO`) (버전, NT-10 A)',

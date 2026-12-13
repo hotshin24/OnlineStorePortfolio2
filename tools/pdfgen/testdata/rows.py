@@ -1979,7 +1979,7 @@ R['SYS_ADMIN_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=_ROL
                        for i, (c, n, _sc, _p) in enumerate(_AD.ROLES, 1)]
 _PERMS = [(m, a, n, k * 10) for k, (m, n, _sc, acts) in enumerate(_AD.MENUS, 1) for a in acts] + [(m, a, *next((n, k * 10) for k, (mm, n, _sc, _a) in enumerate(_AD.MENUS, 1) if mm == m)) for m, a in _AD.LATE_ACTIONS]  # 늦게 더한 동작 (AD-46 A, 상품 PC-354 A)
 _PID = {(m, a): i for i, (m, a, _n, _s) in enumerate(_PERMS, 1)}
-assert len(_PERMS) == _AD.PERMISSION_ROW_CNT == 56  # LATE_ACTIONS 포함 (AD-46 A 55, 상품 PC-354 A 56)
+assert len(_PERMS) == _AD.PERMISSION_ROW_CNT == 57  # LATE_ACTIONS 포함 (AD-46 A 55, 상품 PC-354 A 56, 알림 NT-58 A 57)
 R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
                                   INTERNET_ISOLATION_REQUIRED_YN='Y' if (m, a) in _AD.ISOLATION else 'N') for i, (m, a, n, s) in enumerate(_PERMS, 1)]
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=_PID[(m, a)]) for r, (c, _n, _sc, ps) in enumerate(_AD.ROLES, 1)
