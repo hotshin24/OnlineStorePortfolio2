@@ -152,7 +152,7 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
       '대량 조회·다운로드는 조건 원문·기준 시각·건수를 이 행에, 대상 회원 목록을 상세 테이블에 둔다 (SY-10 A). DB 접근제어 도구 기록과 함께 쓴다 (회원 31-1, C-238 A). '
       'DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 '
       '(시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). '
-      '접속 기록 점검 화면과 관리자 작업·데이터 변경 로그 화면의 조회도 이 테이블에 남긴다: 목록은 대량 조회(조건 원문·기준 시각·건수), 상세는 조회 (SY-33 A). '
+      '접속 기록 점검 화면과 관리자 작업·데이터 변경 로그 화면의 조회도 이 테이블에 남긴다: 목록은 대량 조회(조건 원문·기준 시각·건수), 상세는 조회 (SY-33 A). 관리자 계정 화면도 같다(상세는 정보주체 `ADMIN_SELF`, 관리자 AD-48 A). '
       '예: 상담원 21번이 10:02에 회원 1001 상세를 "배송지 변경 문의"로 조회 → 1행(`VIEW`, `MEMBER`, `1001`).',
  basis='SY-9 A, SY-10 A, SY-11 A, SY-29 A, SY-30 A, SY-33 A, SY-35 A, 회원 28-14·31-1~31-4·C-238 A, 관리자 AD-18 A, 법률 L5, 안전성 확보조치 기준 2조·8조',
  pk='복합 PK (`PII_ACCESS_LOG_ID` `AUTO_INCREMENT`, `ACCESSED_AT`) (MY-7 A)',
@@ -563,7 +563,7 @@ CODES = {
                         ('LOGOUT', '로그아웃', 'Logout', '관리자 AD-18 A. 세션 만료 강제 종료 포함'), ('MFA_SUCCESS', '2차 인증 성공', 'MFA Success', '관리자 AD-16·AD-18 A'),
                         ('MFA_FAILURE', '2차 인증 실패', 'MFA Failure', '관리자 AD-16·AD-18 A')),
  'SUBJECT_TYPE_CD': vals(('MEMBER', '회원', 'Member', '참조 값 = 회원 ID'), ('GUEST_ORDER', '비회원 주문', 'Guest Order', '참조 값 = 주문번호'),
-                         ('ADMIN_SELF', '관리자 본인', 'Administrator Self', '참조 값 = 관리자 ID (관리자 개인정보 조회)'),
+                         ('ADMIN_SELF', '관리자 본인', 'Administrator Self', '참조 값 = 관리자 ID. 관리자 계정 상세를 열 때 (관리자 AD-48 A)'),
                          ('AFFILIATE', '제휴처', 'Affiliate', '참조 값 = 제휴처 ID. 제휴 지급명세서 파일을 만들 때 (관리자 AD-33 A, SY-63 A, 2차)'),
                          ('SUPPLIER', '생산 협력사', 'Production Supplier', '참조 값 = 협력사(외부 업체) ID. 담당자 연락처 가림을 풀 때 (권한 `PII_UNMASK`, 관리자 AD-34 A, SY-67 A, 2차)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회(대상은 상세 테이블)')),
  'ACCESS_REASON_CD': vals(('CUSTOMER_INQUIRY', '고객 문의 응대', 'Customer Inquiry', ''), ('ORDER_DELIVERY', '주문·배송 처리', 'Order and Delivery', ''),
