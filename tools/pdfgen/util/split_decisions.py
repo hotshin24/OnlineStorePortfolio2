@@ -47,6 +47,7 @@ _C13 = {'BT-56', 'NT-56'}; DAY13 |= _C13; LATE_FIRST.update({k: '회원 C-292' f
 DAY13 |= {'NT-54'}; LATE_FIRST['NT-54'] = '상품 PC-347'  # 2026-12-13 넘김 남은 일 정리 (handoff/orig_2026-12-13-rest.md, 경위·질문 목록은 상품 PC-347 경위)
 _L13 = {'CM-52', 'CM-53'}; DAY13 |= _L13; LATE_FIRST.update({k: 'CM-52' for k in _L13})  # 2026-12-13 공통코드 법률 검토 (handoff/orig_2026-12-13-cmlaw.md, 경위·질문 목록은 CM-52 경위)
 _M13 = {'CM-54', 'CM-55'}; DAY13 |= _M13; LATE_FIRST.update({k: 'CM-54' for k in _M13})  # 2026-12-13 결제 정책값 [예] 확정 (handoff/orig_2026-12-13-cmpay.md, 경위·질문 목록은 CM-54 경위)
+DAY13 |= {'AD-46'}; LATE_FIRST['AD-46'] = '재고 IC-540'  # 2026-12-13 구현이 앞서 간 설계 반영 (handoff/orig_2026-12-13-drift.md, 경위·질문 목록은 재고 IC-540 경위)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md

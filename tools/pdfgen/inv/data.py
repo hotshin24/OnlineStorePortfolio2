@@ -693,17 +693,17 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
  ]),
  ('관리자 정정', [
   ('STOCK_APPLIED_YN','현재고 반영 여부','Stock Quantity Applied Flag',YN,'Y','','CK (Y/N)',
-   '관리자 정정에서 IC-200 A로 판정한 결과 (IC-202 A). Y: 현재고 예약·할당(또는 입고 예정 확보 수량)도 줄임, N: 확보 행만 고침. 어느 칸인지는 해제·전환 전 상태로 본다. 관리자 정정이면 NOT NULL, 다른 해제와 해제가 아닌 해제·전환은 NULL (CK, 보통 해제는 늘 함께 줄인다). 해제·전환 전이 차수 배정 대기이면 줄일 칸이 없어 N (CK). 1차 생성 (2차 사용).'),
+   '관리자 정정에서 IC-200 A로 판정한 결과 (IC-202 A). Y: 현재고 예약·할당(또는 입고 예정 확보 수량)도 줄임, N: 확보 행만 고침. 어느 칸인지는 해제·전환 전 상태로 본다. 관리자 정정이면 NOT NULL, 다른 해제와 해제가 아닌 해제·전환은 NULL (CK, 보통 해제는 늘 함께 줄인다). 해제·전환 전이 차수 배정 대기이면 줄일 칸이 없어 N (CK). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A).'),
   qty('CHECKED_BUCKET_QTY','정정 판단 현재고 칸 수량','Checked Bucket Quantity at Correction',
       '관리자 정정 때 현재고 행을 잠그고 읽은 현재고 예약·할당 칸(해제·전환 전이 입고 대기·입고 예정 예약이면 입고 예정 확보 수량) 값 (IC-215 A, IC-200 A). '
-      '관리자 정정이고 해제·전환 전이 차수 배정 대기가 아니면 NOT NULL, 그 밖에는 NULL (CK). 반영 Y이면 이 값 − 진행 중 확보 합계 = 해제·전환 수량, N이면 두 값이 같다 (CK). 1차 생성 (2차 사용).', d='', null='Y'),
+      '관리자 정정이고 해제·전환 전이 차수 배정 대기가 아니면 NOT NULL, 그 밖에는 NULL (CK). 반영 Y이면 이 값 − 진행 중 확보 합계 = 해제·전환 수량, N이면 두 값이 같다 (CK). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A).', d='', null='Y'),
   qty('OTHER_ACTIVE_COMMITTED_QTY','정정 대상 제외 진행 중 확보 합계','Other Active Committed Quantity at Correction',
-      '같은 칸의 진행 중 확보 합계에서 이 확보 행을 뺀 값 (IC-215 A). NULL 조건은 정정 판단 현재고 칸 수량과 같다 (CK). 진행 중 확보 인덱스로 구한다 (IC-156 A). 1차 생성 (2차 사용).', d='', null='Y'),
+      '같은 칸의 진행 중 확보 합계에서 이 확보 행을 뺀 값 (IC-215 A). NULL 조건은 정정 판단 현재고 칸 수량과 같다 (CK). 진행 중 확보 인덱스로 구한다 (IC-156 A). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A).', d='', null='Y'),
   adm('APPROVED_ADMIN_ID','정정 승인 관리자 식별 번호','Correction Approving Administrator Identifier',
        desc='관리자 정정이 현재고(또는 입고 예정 확보 수량)를 줄이면(반영 Y) 판매 가능 수량이 늘어나므로 다른 관리자의 승인을 받는다 (IC-214 A, 원장 실사 조정 7-7 A와 같은 목적). '
-            '관리자 정정이고 반영 Y이면 NOT NULL, 관리자 정정이 아니면 NULL (CK). 정정과 승인이 같은 트랜잭션이라 정정한 관리자가 생성 행위자(`CREATED_BY`)이고, 원장처럼 요청 관리자 컬럼을 두지 않고 생성 행위자와 비교해 자기 승인을 CK로 막는다 (IC-247 A, 원장은 요청 관리자와 비교, IC-110 A). 관리자의 `CREATED_BY`는 관리자 ID 숫자 문자열 그대로다(선행 결정 8). 1차 생성 (2차 사용). ' + ADM),
+            '관리자 정정이고 반영 Y이면 NOT NULL, 관리자 정정이 아니면 NULL (CK). 정정과 승인이 같은 트랜잭션이라 정정한 관리자가 생성 행위자(`CREATED_BY`)이고, 원장처럼 요청 관리자 컬럼을 두지 않고 생성 행위자와 비교해 자기 승인을 CK로 막는다 (IC-247 A, 원장은 요청 관리자와 비교, IC-110 A). 관리자의 `CREATED_BY`는 관리자 ID 숫자 문자열 그대로다(선행 결정 8). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A). ' + ADM),
   ('EVENT_NOTE_CN','해제·전환 메모 (관리자 정정 때 필수)','Release/Transition Note (Required for Administrator Correction)','VARCHAR(167)','Y','','',
-   '관리자 정정의 판단 근거 (IC-203 A). 해제 사유가 관리자 정정이면 `TRIM(EVENT_NOTE_CN) IS NOT NULL` (CK), 다른 해제·전환은 선택. 1차 생성 (2차 사용).'),
+   '관리자 정정의 판단 근거 (IC-203 A). 해제 사유가 관리자 정정이면 `TRIM(EVENT_NOTE_CN) IS NOT NULL` (CK), 다른 해제·전환은 선택. 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A).'),
  ]),
  ('입고 차수·검수·조기 할당 판단 근거', [  # IC-426 A~IC-429 A (2026-12-05), 1차 생성 (2차 사용)
   cd('INBOUND_PLAN_MOVE_REASON_CD','입고 차수 이동 사유 코드','Inbound Plan Move Reason Code','Y',
@@ -1831,7 +1831,7 @@ CODES = {
    ('INTERNAL_RECON_TRANSFER','내부 대사 ⑥ 창고 이동','Internal Reconciliation (Warehouse Transfer)','대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 = 출발 수량 캐시 ≤ 예정 수량이고 도착 원장 합계 ≤ 출발 원장 합계, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B, IC-466 B)'),
    ('INTERNAL_RECON_FREEBIE','내부 대사 ⑦ 사은품 예약','Internal Reconciliation (Free Gift Reservation)','대사. 대상 사은품 현재고. 예약 수량 = 주문 부가 정보에서 이 현재고를 가리키고 예약 상태가 예약 중인 사은품 수량 합계 (내부 대사 ②와 같은 방식, 주문 OC-362 A~OC-364 A, IC-537 A)'),
    ('INTERNAL_RECON_MONTHLY','내부 대사 ④ 월 수불','Internal Reconciliation (Monthly Movement)','대사. 대상 현재고. 비교 구분 실물 합계. 전월말 실물 + 월 누계 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 당월말 실물 (월 마감 때, IC-7 A, IC-380 A)'),
-   ('FIELD_DISCOVERY','현장 발견','Field Discovery','대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A). 1차는 피킹 결품만: 결품 트랜잭션이 확인 중으로 만들고(같은 현재고에 확인 중 행이 있으면 처리 내용에 덧붙임), 담당자가 위치를 다시 찾아 초과 발견 조정 또는 못 찾음으로 종결한다 (IC-518 B, IC-519 A, IC-522 A)'),
+   ('FIELD_DISCOVERY','현장 발견','Field Discovery','대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A). 피킹 결품은 결품 트랜잭션이 확인 중으로 만들고(같은 현재고에 확인 중 행이 있으면 처리 내용에 덧붙임), 담당자가 위치를 다시 찾아 초과 발견 조정 또는 못 찾음으로 종결한다 (IC-518 B, IC-519 A, IC-522 A). 1차에 담당자가 직접 등록해 실사 조정(분실, 파손, 초과 발견, 입력 오류 정정, 원인 불명)으로 닫는 것도 쓴다 (IC-542 A)'),
    ('EXPIRED_RESERVATION','만료 지난 예약','Expired Reservation Remaining','신호 1. 대상 확보. 만료 배치 실패'),
    ('INSPECTION_BACKLOG','검수 대기 적체','Inspection Backlog','신호 2. 대상 현재고. 기준 일수보다 오래된 생산·반품(고객 직접 반품 포함)·반송 입고분이 아직 검수 대기 (원장 입고 행의 처리 시각으로 판정, IC-2 B, IC-90 B)'),
    ('OVERDUE_INBOUND_PLAN','예정일 지난 미입고','Overdue Inbound Plan','신호 4. 대상 입고 예정'),
@@ -2047,7 +2047,7 @@ PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차', ('INV_STOCK_LEDGER
 PHASE_COL.update({('INV_STOCK_EXCEPTION', c): '1차 생성 (2차 사용, FK 2차)' for c in ('STOCK_HOLD_ID', 'FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용, FK 2차)' for c in ('FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
 PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용, FK 2차)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
-PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차 생성 (2차 사용)' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A
+PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A, 2026-12-13 IC-541 A로 1차부터 씀 (전에는 1차 생성 (2차 사용))
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용)' for c in ('ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'PLANNED_RECEIPT_ID')})  # IC-437 B, IC-442 A, IC-443 A, IC-447 A (생산 입고·WMS는 2차)
 PHASE_COL.update({('INV_STOCK_GRADE_STANDARD', c): '1차 생성 (2차 사용)' for c in ('GRADE_BAND_BASIS_CD', 'CUMULATIVE_BOUNDARY_RULE_CD', 'SALES_LOOKBACK_MONTH_CNT', 'SALES_MEASURE_CD', 'GRADE_COHORT_SCOPE_CD', 'SALES_TIE_RULE_CD', 'MIN_COHORT_SKU_CNT', 'NEW_SKU_GRACE_DAY_CNT', 'GRADE_UP_CONFIRM_MONTH_CNT', 'GRADE_DOWN_CONFIRM_MONTH_CNT', 'SAFETY_STOCK_METHOD_CD', 'SAFETY_STOCK_COVER_DAY_VAL', 'SAFETY_STOCK_MIN_QTY', 'SAFETY_STOCK_MAX_QTY', 'REORDER_POINT_METHOD_CD', 'REORDER_CALC_LEAD_DAY_CNT', 'NO_OUTBOUND_REVIEW_DAY_CNT')})  # IC-464 A: A·B·C 월 배치·자동 계산·장기 재고 추출은 2차
 PHASE_COL.update({('INV_STOCK', c): '1차 생성 (2차 사용)' for c in ('STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})  # IC-464 A
@@ -2071,6 +2071,14 @@ CODE_PHASE.update({('STOCK_COMMITMENT_STATUS_CD', 'WAITING_INBOUND'): '2차', ('
                    ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'WAIT_EXTEND'): '2차', ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'EARLY_ON_HAND'): '2차', ('STOCK_COMMITMENT_EVENT_TYPE_CD', 'STOCK_REASSIGN'): '자리만'})
 CODE_PHASE.update({('RELEASE_REASON_CD', v): '2차' for v in ('SUPPLY_UNAVAILABLE', 'ORDER_CANCELED', 'OPTION_CHANGED', 'GIFT_OPTION_CHANGED', 'GIFT_REJECTED', 'GIFT_TIMEOUT')})
 CODE_PHASE[('RELEASE_REASON_CD', 'SUPPLY_UNAVAILABLE')] = '1차 (창고 이동 양품 부족만)'  # IC-471 A
+# 2026-12-13 IC-540 A~IC-542 A: 구현이 1차로 쓰는 것을 설계 차수에 맞춤 (handoff/orig_2026-12-13-drift.md)
+CODE_PHASE[('RELEASE_REASON_CD', 'ADMIN_CORRECTION')] = '1차 (대사 ②③ 예외 정정만)'  # IC-541 A
+CODE_PHASE[('STOCK_EXCEPTION_TYPE_CD', 'OVERDUE_INBOUND_PLAN')] = '1차 (창고 이동 도착 기한만)'  # IC-540 A
+CODE_PHASE.update({('STOCK_EXCEPTION_TYPE_CD', v): '2차' for v in ('EXPIRED_RESERVATION', 'RESTOCK_DEMAND', 'LOW_STOCK')})  # IC-540 A: 나머지 감시 신호는 2차 (정책명세 감시 신호 조와 맞춤)
+CODE_PHASE[('STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY')] = '1차'  # IC-542 A (전에는 1차 (피킹 결품만))
+CODE_PHASE[('STOCK_LEDGER_REASON_CD', 'STOCKTAKE_ADJUSTMENT')] = '1차 (판매 상품 현재고, WMS 실사 제외)'  # IC-542 A (전에는 1차 (이동 중 분실, 피킹 결품과 그 초과 발견만))
+CODE_PHASE.update({('ADJUSTMENT_DETAIL_REASON_CD', v): '1차' for v in ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN')})  # IC-542 A
+
 CODE_PHASE.update({('STANDARD_GRADE_CD', v): '2차' for v in ('A', 'B', 'C')})
 CODE_PHASE.update({('INBOUND_CLOSE_REASON_CD', 'SUPPLY_SHORTAGE'): '2차'})
 CODE_PHASE.update({(c, v): '2차' for c, vs in (('GRADE_BAND_BASIS_CD', ('SKU_COUNT_SHARE', 'SALES_QTY_SHARE')), ('CUMULATIVE_BOUNDARY_RULE_CD', ('BEFORE_ACCUMULATION', 'AFTER_ACCUMULATION')),
@@ -2099,4 +2107,8 @@ for _c in ('STOCK_EXCEPTION_TYPE_CD', 'RECONCILIATION_TYPE_CD'):
 CODE_PHASE[('STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY')] = '1차 (피킹 결품만)'  # IC-518 B (2026-12-07): 피킹 결품 확인 업무
 CODE_PHASE.update({('RECONCILIATION_TARGET_CD', v): '2차' for v in ('FREEBIE_STOCK', 'SUPPLY_STOCK')})
 CODE_PHASE.update({('RECONCILIATION_BUCKET_CD', v): '2차' for v in ('PHYSICAL_TOTAL', 'HOLD_SET', 'HOLD_RELEASE', 'HOLD_TO_DEFECT')})
-
+# IC-540 A~IC-542 A: 1차로 열거나 뜻이 바뀐 값·컬럼은 확정 칸을 비움 (사용자가 확정할 때까지)
+UNCONFIRMED_VALS |= {('INV_STOCK_COMMITMENT', 'RELEASE_REASON_CD', 'ADMIN_CORRECTION'), ('INV_STOCK_COMMITMENT_EVENT', 'RELEASE_REASON_CD', 'ADMIN_CORRECTION'),
+                     ('INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'OVERDUE_INBOUND_PLAN'), ('INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY'),
+                     ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD', 'STOCKTAKE_ADJUSTMENT')} | {('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD', v) for v in ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN')}
+P1_UNCONFIRMED_COLS |= {('INV_STOCK_COMMITMENT_EVENT', c) for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')}  # IC-541 A

@@ -4,7 +4,7 @@ import os as _os, importlib.util as _iu
 _sp = _iu.spec_from_file_location('adm_data_for_policy', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'adm', 'data.py'))
 _D = _iu.module_from_spec(_sp); _sp.loader.exec_module(_D)
 TITLE = '관리자 도메인 정책 명세 (계정·권한·세션)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 기준 · 관리자 컬럼 검토 결정(AD-1~AD-45, AD-24~AD-29는 법률 검토, AD-36~AD-45는 1차 메뉴와 역할별 권한), '
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 기준 · 관리자 컬럼 검토 결정(AD-1~AD-46, AD-24~AD-29는 법률 검토, AD-36~AD-45는 1차 메뉴와 역할별 권한), '
         '선행 결정 16번(관리자)과 1~17번, 개인정보의 안전성 확보조치 기준의 명문화 · 테이블 이름은 모두 후보')
 INTRO = ('이 문서는 관리자(ADM) 도메인의 1차 범위인 관리자 계정, 역할·권한, 담당 범위, 세션, 권한 변경 이력에 대해 사용자가 고른 안을 조문 형식으로 정리한 것이다. 각 항 끝의 [번호]는 근거 결정이다 '
          '("AD-"는 관리자 컬럼 검토 결정, "선행"은 선행 결정, "5조" 등은 개인정보의 안전성 확보조치 기준). 정책값의 숫자는 공통코드 `ADMIN_POLICY` 그룹에 두고, 구현이 쓰던 제안값(공통코드 CM-40 A)은 2026-12-13 공통코드 CM-51 A로 확정했다. '
@@ -150,8 +150,8 @@ _AN['EXPORT'] = '자료 내려받기'
 _j = lambda a: ', '.join(_AN[x] for x in a)
 APPENDIX = [
  ('1. 1차 메뉴와 동작 (AD-38 A, AD-43 A, AD-44 B)', ['No', '메뉴 코드', '화면', '동작', '담당 범위', '인터넷망 차단'],
-  [(k, f'`{m}`', n, _j(a), s, _j([x for x in a if (m, x) in _D.ISOLATION]) or '-') for k, (m, n, s, a) in enumerate(_D.MENUS, 1)],
-  f'1차 메뉴 {len(_D.MENUS)}개, 권한 행 {_D.PERMISSION_ROW_CNT}개. 다운로드는 개인정보가 든 파일, 자료 내려받기는 개인정보가 없는 파일이다.'),
+  [(k, f'`{m}`', n, _j(_D.MENU_ACTIONS[m]), s, _j([x for x in a if (m, x) in _D.ISOLATION]) or '-') for k, (m, n, s, a) in enumerate(_D.MENUS, 1)],
+  f'1차 메뉴 {len(_D.MENUS)}개, 권한 행 {_D.PERMISSION_ROW_CNT}개. 재고 현황의 승인(`APPROVE`)은 2026-12-13 AD-46 A로 더했고 최고 관리자에게만 준다(실사 조정·관리자 정정·이동 중 분실 정리 승인). 다운로드는 개인정보가 든 파일, 자료 내려받기는 개인정보가 없는 파일이다.'),
  ('2. 1차 역할별 권한 (AD-40 B, AD-41 A, AD-43 A)', ['No', '역할', '권한', '함께 줄 담당 범위'],
   [(k, f'{n} `{r}`', '모든 메뉴의 모든 동작' if r == 'SUPER_ADMIN' else ' · '.join(f'{next(x[1] for x in _D.MENUS if x[0] == m)}: {_j(a)}' for m, a in p.items()), s) for k, (r, n, s, p) in enumerate(_D.ROLES, 1)],
   '관리자에게 역할을 여러 개 주면 권한은 합집합이다 (AD-10 A). 여기 없는 공통코드·정책값, 영업일 달력 수정, 외부 업체 수정, 배치 수동 실행, 재고 등급 기준 승인은 최고 관리자만 한다.'),

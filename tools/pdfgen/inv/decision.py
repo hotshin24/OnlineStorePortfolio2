@@ -9122,6 +9122,21 @@ _e = _h1213p1r('IC-539', '`INV_STOCK_LEDGER.WAYBILL_ID` 설명, 정책명세 다
   '테스트 데이터 니트 반품 입고 원장 행 `WAYBILL_ID` 3(출고 운송장) → 1(회수 운송장), 키 `RETURN_INBOUND:3:4` → `RETURN_INBOUND:1:4`. 배송 정책명세 넘김(재고) 줄 [반영]. 컬럼·DDL 그대로. '
   '기록 주: 질문에서 키를 `RETURN_INBOUND:{클레임 상품 ID}:{현재고 ID}`로 맞춘다고 했으나 반품 입고는 처리 기록 사유라 `{사유}:{처리 ID = 회수 운송장 ID}:{현재고 ID}`(IC-102 A)가 맞아 그 형식으로 고침.')
 C.append(_e[:4] + ((),) + _e[4:])
+# 2026-12-13 구현이 앞서 간 설계 반영 (IC-540~IC-543, 질문 원문 handoff/orig_2026-12-13-drift.md, handoff/q1213drift.py, 경위·질문 목록은 IC-540 경위, choineiu24 계정)
+from q1213drift import entry as _h1213d
+for _no, _tg, _ref in (
+ ('IC-540', '`STOCK_EXCEPTION_TYPE_CD` 값 `OVERDUE_INBOUND_PLAN`, 정책명세 재고 예외와 감시 신호 조',
+  '값 차수 "1차 (창고 이동 도착 기한만)", 나머지 감시 신호 `EXPIRED_RESERVATION`·`RESTOCK_DEMAND`·`LOW_STOCK`은 "2차"(정책명세 감시 신호 조와 맞춤, 1차 확정 체크도 비움). 정책명세 감시 신호 조 새 14항(1차). 바뀐 값은 `UNCONFIRMED_VALS`로 확정 칸 비움. 구현 그대로(IM-298 A).'),
+ ('IC-541', '`RELEASE_REASON_CD` 값 `ADMIN_CORRECTION`, 해제·전환 이력 관리자 정정 칸 5개',
+  '값 차수 "1차 (대사 ②③ 예외 정정만)", 칸 5개(`STOCK_APPLIED_YN`, `EVENT_NOTE_CN`, `CHECKED_BUCKET_QTY`, `OTHER_ACTIVE_COMMITTED_QTY`, `APPROVED_ADMIN_ID`) 차수 "1차"(전에는 1차 생성 (2차 사용))와 설명, '
+  '정책명세 확보 해제·전환 이력 조 5·6·10항과 내부 대사 조 3항을 1차로 표시. 값·칸은 `UNCONFIRMED_VALS`·`P1_UNCONFIRMED_COLS`로 확정 칸 비움. 구현 그대로(IM-309 A).'),
+ ('IC-542', '원장 사유 `STOCKTAKE_ADJUSTMENT`, 세부 사유 5개, 재고 예외 `FIELD_DISCOVERY`',
+  '`STOCKTAKE_ADJUSTMENT` 차수 "1차 (판매 상품 현재고, WMS 실사 제외)", 세부 사유 `LOSS`·`DAMAGE`·`FOUND`·`INPUT_ERROR`·`UNKNOWN` "1차", `FIELD_DISCOVERY` "1차"와 설명. 정책명세 실사 조정 조 새 12항(1차). 확정 칸 비움. 구현 그대로(IM-302~IM-308).'),
+ ('IC-543', '정책명세 실사 조정 조 (조정 뒤 정상 < 예약 + 할당)',
+  '1차는 거부하고 담당자가 확보를 먼저 정리, 7항 연쇄는 2차 그대로. 정책명세 실사 조정 조 새 13항(1차). 컬럼 그대로, 구현 그대로(IM-305 A).'),
+):
+    _e = _h1213d(_no, _tg, _ref)
+    C.append(_e[:4] + ((),) + _e[4:])
 CHANGED = {
  '1-2': ('2026-11-28 컬럼 검토 IC-35~IC-40으로 바뀜: 비판매 품목은 사은품(`FREEBIE_ITEM_ID`, 마스터 후보 `WMS_FREEBIE_ITEM`)과 운영자재(포장재·수선 부자재, `SUPPLY_ITEM_ID`, 마스터 후보 `WMS_SUPPLY_ITEM`)로 나뉘어, 현재고 대상 컬럼은 SKU를 포함한'
          ' 3개 중 정확히 하나이고 함수 기반 UK도 3개다(IC-40 B). 수량을 현재고에서 함께 센다는 내용은 그대로다(IC-34 A). 2026-11-28 컬럼 검토 IC-42 B로 다시 바뀜: 현재고는 판매 상품(SKU)만 세고 UK는 (창고, SKU)다. 사은품과 운영자재는 INV 안의 전용 테이블(사은품·운영자재 현재'
