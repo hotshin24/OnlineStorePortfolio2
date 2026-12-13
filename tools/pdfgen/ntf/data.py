@@ -276,7 +276,7 @@ TYPES = [
  ('PAY_REFUND_ACCOUNT_REQUEST', '환불 계좌 요청', 'Refund Account Request', '2차', 'N', (_AT, _L, _E), '', 3, None, '주문자', 'PAY_REFUND_REQUEST', '',
   '`PAY_REFUND_ACCOUNT_REQUEST:{환불 요청 ID}:{요청 차수}`', '결제 4-4 A, NT-55 A (보내는 흐름이 모두 2차: 가상계좌 만료 뒤 입금, PG 밖 계좌 환불)'),
  ('PAY_MONITOR_ALERT', '결제 감시 관리자 알림', 'Payment Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', '', '',
-  '`PAY_MONITOR_ALERT:{감시 항목}:{5분 구간 시작 YYYYMMDDHHMI}:{관리자 ID}`', '결제 7-6 B, NT-17 A, 결제 PYC-217 A (보내는 작업 `PAY_MONITOR`, 배치 BT-55 A)'),
+  '밀림 감시 `PAY_MONITOR_ALERT:{감시 항목}:{5분 구간 시작 YYYYMMDDHHMI}:{관리자 ID}`, 기타 실패 비율은 하루 한 번 `PAY_MONITOR_ALERT:OTHER_FAILURE_RATE:{YYYYMMDD}:{관리자 ID}`', '결제 7-6 B, NT-17 A, 결제 PYC-217 A (보내는 작업 `PAY_MONITOR`, 배치 BT-55 A, 기타 실패 비율 키는 구현 IM-333 A)'),
  ('SYS_BATCH_MONITOR_ALERT', '배치 감시 알림', 'Batch Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'SYS_BATCH_JOB', '',
   '`SYS_BATCH_MONITOR_ALERT:{작업 ID}:{사유}:{알림 일시 YYYYMMDDHHMI}:{관리자 ID}`', '배치 BT-16 A, NT-17 A'),
  ('SYS_NOTIFICATION_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'SYS_NOTIFICATION_SEND', '',
