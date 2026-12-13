@@ -13,3 +13,15 @@ export function visibleTree(nodes: CategoryNode[]): CategoryNode[] {
     .filter((n) => (n.styleCnt ?? 0) > 0)
     .map((n) => ({ ...n, children: visibleTree(n.children ?? []) }));
 }
+
+/** 경로 키의 분류와 그 위 단계들 (대 → 중 → 소). 없는 경로면 빈 배열 (상품 목록 경로 표시, 고객 03) */
+export function categoryTrail(nodes: CategoryNode[], pathKey: string): CategoryNode[] {
+  for (const n of nodes) {
+    if (n.pathKey === pathKey) return [n];
+    if (n.pathKey && pathKey.startsWith(`${n.pathKey}/`)) {
+      const rest = categoryTrail(n.children ?? [], pathKey);
+      if (rest.length > 0) return [n, ...rest];
+    }
+  }
+  return [];
+}

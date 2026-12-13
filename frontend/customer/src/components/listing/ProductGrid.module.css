@@ -1,0 +1,66 @@
+/* 상품 격자 (시안 .listCardContainer > div > ul): 모바일 2칸, 태블릿 3칸, PC 4칸 (IM-352 A, 토큰 --grid-cols) */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  gap: 45px var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 더 보기 (IM-395 A) */
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  margin-top: 60px;
+}
+
+.progress {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-sub);
+}
+
+.button {
+  width: 100%;
+  max-width: 300px;
+  height: 50px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--c-text);
+  background: transparent;
+  border: 1px solid var(--c-text);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  color: var(--c-paper);
+  background: var(--c-text);
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-error);
+}
+
+@media (min-width: 768px) {
+  .grid {
+    column-gap: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    column-gap: 36px;
+  }
+}

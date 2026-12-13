@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/orders/{orderNo}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/me/withdrawal": {
         parameters: {
             query?: never;
@@ -412,6 +428,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["skus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -724,6 +756,8 @@ export interface components {
         Page: {
             items?: components["schemas"]["ProductCard"][];
             nextCursor?: string;
+            /** Format: int32 */
+            totalCnt?: number;
         };
         ProductCard: {
             /** Format: int64 */
@@ -843,6 +877,24 @@ export interface components {
             /** Format: int32 */
             perOrderLimitQty?: number;
             sizeNoticeCn?: string;
+            salePriceAmt?: number;
+            saleState?: string;
+            soldOut?: boolean;
+            /** Format: int32 */
+            remainingQty?: number;
+            purchasable?: boolean;
+        };
+        BagSku: {
+            /** Format: int64 */
+            skuId?: number;
+            styleNo?: string;
+            styleNm?: string;
+            colorCd?: string;
+            colorDisplayNm?: string;
+            sizeCd?: string;
+            thumbnailUrl?: string;
+            /** Format: int32 */
+            perOrderLimitQty?: number;
             salePriceAmt?: number;
             saleState?: string;
             soldOut?: boolean;
@@ -1111,6 +1163,28 @@ export interface operations {
             path: {
                 orderNo: string;
                 orderItemNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNo: string;
             };
             cookie?: never;
         };
@@ -1573,6 +1647,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductDetail"];
+                };
+            };
+        };
+    };
+    skus: {
+        parameters: {
+            query: {
+                ids: number[];
+            };
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BagSku"][];
                 };
             };
         };

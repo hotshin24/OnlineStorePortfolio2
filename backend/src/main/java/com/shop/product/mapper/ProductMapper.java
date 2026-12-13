@@ -13,6 +13,9 @@ import java.util.List;
 @Mapper
 public interface ProductMapper {
 
+    int countCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
+                   @Param("gender") String gender);
+
     List<ProductCard> findCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
                                 @Param("gender") String gender,
                                 @Param("sort") String sort, @Param("afterTime") LocalDateTime afterTime, @Param("afterPrice") BigDecimal afterPrice,
@@ -26,6 +29,10 @@ public interface ProductMapper {
     ProductDetail findDetail(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("styleNo") String styleNo);
 
     List<ProductDetail.Color> findColors(@Param("now") LocalDateTime now, @Param("styleId") long styleId);
+
+    /** 장바구니 줄: 보이는 스타일·컬러의 숨기지 않은 SKU (구현 IM-383 A) */
+    List<com.shop.product.domain.BagSku> findBagSkus(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                     @Param("skuIds") java.util.Collection<Long> skuIds);
 
     List<ProductDetail.Sku> findSkus(@Param("styleColorIds") List<Long> styleColorIds);
 

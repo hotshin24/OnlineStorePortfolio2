@@ -30,9 +30,9 @@
   justify-content: flex-end;
   align-items: center;
   padding-block: var(--sp10);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  /* 시안 header 위쪽 줄: Roboto 700 13px, 글자 간격 기본, 대문자 변환 없음 (구현 IM-381 A) */
+  font-size: 13px;
+  font-weight: 700;
   color: var(--c-text-sub);
 }
 
@@ -44,6 +44,11 @@
   display: flex;
   gap: var(--sp20);
   align-items: center;
+}
+
+/* 로그인 확인 전: 자리만 차지해 줄이 흔들리지 않게 */
+.accountPending {
+  visibility: hidden;
 }
 
 .utilityButton {

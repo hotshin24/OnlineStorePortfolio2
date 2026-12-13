@@ -2,48 +2,81 @@
 
 import { useSyncExternalStore } from "react";
 
-// 장바구니는 브라우저 localStorage에 담고 체크아웃 때 주문 생성 API로 보낸다 (구현 IM-339 A, 서버 장바구니는 2차)
-export type BagLine = { skuId: number; qty: number };
+// 1차 브라우저 장바구니 (주문 OC-366 A, 구현 IM-339 A): localStorage에 SKU ID·수량·담은 시각만 담고 (OC-369 A, 구현 IM-385 A)
+// 열 때마다 상품 API로 다시 읽는다. 50줄, 줄마다 수량 1~99. 체크아웃 때 주문 생성 API가 다시 확인한다.
+export type BagLine = { skuId: number; qty: number; addedAt: string };
+export const BAG_MAX_LINES = 50;
+export const BAG_MAX_QTY = 99;
 const KEY = "monowave.bag";
 const EVENT = "monowave:bag";
 
+const clampQty = (q: number) => Math.min(Math.max(Math.trunc(q), 1), BAG_MAX_QTY);
+
+/** 저장된 줄. 옛 형식(담은 시각 없음)·범위 밖 수량은 읽을 때 고친다 */
 export function readBag(): BagLine[] {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((l) => Number.isInteger(l?.skuId) && Number.isInteger(l?.qty) && l.qty > 0) : [];
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((l) => Number.isInteger(l?.skuId) && Number.isFinite(l?.qty) && l.qty > 0)
+      .slice(0, BAG_MAX_LINES)
+      .map((l) => ({ skuId: l.skuId, qty: clampQty(l.qty), addedAt: typeof l.addedAt === "string" ? l.addedAt : new Date().toISOString() }));
   } catch {
     return [];
   }
 }
 
-export function writeBag(lines: BagLine[]): void {
+function writeBag(lines: BagLine[]): void {
   localStorage.setItem(KEY, JSON.stringify(lines));
+  cache = null;
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** 장바구니에 담기: 같은 SKU면 수량을 더한다. 수량 한도·재고는 체크아웃 때 서버가 다시 확인한다 (주문 생성 OC-327 A) */
-export function addToBag(skuId: number, qty = 1): void {
+export type AddResult = "added" | "full";
+
+/** 담기: 같은 SKU면 수량을 더하되 99까지, 새 줄은 50줄까지 */
+export function addToBag(skuId: number, qty = 1): AddResult {
   const lines = readBag();
   const hit = lines.find((l) => l.skuId === skuId);
-  if (hit) hit.qty += qty;
-  else lines.push({ skuId, qty });
+  if (hit) hit.qty = clampQty(hit.qty + qty);
+  else if (lines.length >= BAG_MAX_LINES) return "full";
+  else lines.push({ skuId, qty: clampQty(qty), addedAt: new Date().toISOString() });
   writeBag(lines);
+  return "added";
+}
+
+export function setBagQty(skuId: number, qty: number): void {
+  writeBag(readBag().map((l) => (l.skuId === skuId ? { ...l, qty: clampQty(qty) } : l)));
+}
+
+export function removeFromBag(skuId: number): void {
+  writeBag(readBag().filter((l) => l.skuId !== skuId));
 }
 
 function subscribe(onChange: () => void) {
-  window.addEventListener(EVENT, onChange);
-  window.addEventListener("storage", onChange);
+  const on = () => {
+    cache = null;
+    onChange();
+  };
+  window.addEventListener(EVENT, on);
+  window.addEventListener("storage", on);
   return () => {
-    window.removeEventListener(EVENT, onChange);
-    window.removeEventListener("storage", onChange);
+    window.removeEventListener(EVENT, on);
+    window.removeEventListener("storage", on);
   };
 }
 
-/** 담긴 수량 합계. 서버 렌더에서는 0 */
+// useSyncExternalStore는 같은 값이면 같은 객체를 돌려줘야 해서, 바뀔 때까지 읽은 줄을 둔다
+let cache: BagLine[] | null = null;
+const EMPTY: BagLine[] = [];
+const snapshot = () => (cache ??= readBag());
+
+/** 담긴 줄. 서버 렌더에서는 빈 목록 */
+export function useBagLines(): BagLine[] {
+  return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
+}
+
+/** 담긴 수량 합계 */
 export function useBagCount(): number {
-  return useSyncExternalStore(
-    subscribe,
-    () => readBag().reduce((sum, l) => sum + l.qty, 0),
-    () => 0,
-  );
+  return useBagLines().reduce((sum, l) => sum + l.qty, 0);
 }

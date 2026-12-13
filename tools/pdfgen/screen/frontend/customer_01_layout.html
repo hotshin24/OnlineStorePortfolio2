@@ -24,18 +24,20 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 </style></head><body>
 
 <h1>고객 01. 공통 레이아웃 (헤더 · 메가 메뉴 · 장바구니 서랍 · 푸터) 태그 트리</h1>
-<div class="meta">확정 2026-12-13 · 구현 결정 IM-347~IM-352 (모두 추천안), 바탕 IM-336~IM-346 · 참고: 시안 <code>jw-anderson/listPageMens.html</code> header·footer, 화면 <code>상품목록_화면.pdf</code> ① 카테고리 메뉴 (상품 PC-351 A, PC-352 A) · 코드 <code>frontend/customer/src/app/layout.tsx</code>, <code>src/components/layout/</code></div>
+<div class="meta">확정 2026-12-13 · 구현 결정 IM-347~IM-352, 헤더 글자·로그인 상태·장바구니 서랍 IM-381~IM-385 (모두 추천안), 바탕 IM-336~IM-346 · 참고: 시안 <code>jw-anderson/listPageMens.html</code> header·footer, 화면 <code>상품목록_화면.pdf</code> ① 카테고리 메뉴 (상품 PC-351 A, PC-352 A) · 코드 <code>frontend/customer/src/app/layout.tsx</code>, <code>src/components/layout/</code></div>
 
 <div class="wrap">
 <div class="tree">
 <pre>body                                         (app/layout.tsx)
 ├─ a.skip-link "Skip to content"             → #content (키보드 접근)
 ├─ header.header  [sticky]                   SiteHeader.tsx ← 시안 header
-│  ├─ div.container.utilityBar
+│  ├─ div.container.utilityBar  (13px·700, IM-381 A)
 │  │  ├─ nav.utilityLeft [aria-label=Help]
 │  │  │  └─ a "Customer Service"             → /customer-service   (모바일 숨김)
 │  │  └─ nav.utilityRight [aria-label=Account]
-│  │     ├─ a "Account"                      → /account
+│  │     ├─ AccountLink                      HeaderActions.tsx ← session.ts (IM-382 A)
+│  │     │    로그인: a "Account" → /account / 아님: a "Sign in" → /login
+│  │     │    확인 전: 같은 폭 빈 자리 (줄이 흔들리지 않게)
 │  │     └─ button "Bag (n)" [aria-haspopup=dialog]
 │  │                                         ← localStorage 수량 합 (IM-339 A)
 │  ├─ div.container.brandRow
@@ -60,11 +62,23 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │                    아우터·상의·하의·신발: "All Men’s" / "All Women’s" → ?gender=MALE|FEMALE
 │                    원피스: "All Dress" → DRESS/ONEPIECE (점프슈트는 사진 생기면)
 │                    가방·액세서리: "New In" → ?sort=NEW / "All {name}"
-├─ dialog.drawer [aria-labelledby=bag-title] BagDrawer.tsx ← 시안 panelMyCart
-│  ├─ div.head > h2#bag-title "Your Bag (n)" + button "Close"
-│  ├─ p "Your bag is empty." | "n item(s) in your bag."
-│  │                                         (목록은 장바구니 쪽 차례)
-│  └─ a.cta "View Bag"                       → /bag
+├─ dialog.drawer [aria-labelledby=bag-title] BagDrawer.tsx ← 시안 panelMyCart (IM-384 A)
+│  ├─ div.head > h2#bag-title "My Bag (n)" + button "Close"
+│  ├─ p "Your bag is empty."                 (줄이 없을 때)
+│  ├─ ol.lines  (서랍 높이 안에서 스크롤)    ← bag.ts + GET /api/products/skus (IM-383 A)
+│  │  └─ li.line × 담긴 SKU (최대 50줄, IM-385 A)
+│  │     ├─ a.thumb > img                    ← thumbnailUrl → 상품 상세 ?color=
+│  │     └─ div.info
+│  │        ├─ a.name                        ← styleNm (응답에 없으면
+│  │        │                                   "This item is no longer available")
+│  │        ├─ small.option "컬러 · 사이즈"  ← colorDisplayNm · sizeCd
+│  │        ├─ span.qty [role=group] > button "−" + output + button "+"
+│  │        │                                   1~99, 구매 불가면 + 막음
+│  │        └─ div.lineFoot > strong 줄 금액 | em "Unavailable" + button "Remove"
+│  └─ div.foot
+│     ├─ p.subtotal "Subtotal" + strong      ← 구매 가능 줄만 합계
+│     ├─ a "View Bag"                        → /bag
+│     └─ button "Continue shopping"          (서랍 닫기)
 ├─ main#content                              ← 각 쪽 (02 메인부터)
 └─ footer.footer                             SiteFooter.tsx ← 시안 footer
    └─ div.container
@@ -90,7 +104,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><th>부분</th><th>원천</th></tr>
 <tr><td>메가 메뉴·푸터 Shop</td><td><code>GET /api/categories</code> (머리글 <code>X-Sales-Channel</code>, IM-36 A). 응답 <code>CategoryNode</code>: <code>pathKey</code>(경로 키 <code>CATEGORY_PATH_KEY_VAL</code>), <code>parentPathKey</code>, <code>name</code>(<code>CATEGORY_ENGLISH_NM</code>), 한글 이름, 정렬, <code>styleCount</code>(하위 포함 지금 보이는 스타일 수), <code>children</code>. 사용 중 분류만, 상위가 중지된 하위는 뺌. 고객 앱은 서버에서 <code>'use cache'</code> + <code>cacheLife('minutes')</code>로 읽고 <code>styleCount</code> 0인 분류를 숨김 (<code>lib/catalog.ts</code>, <code>lib/category.ts</code>)</td></tr>
 <tr><td>판매 채널</td><td>요청 User-Agent로 <code>PC</code>·<code>MOBILE_WEB</code> (<code>lib/channel.ts</code>). 푸터는 <code>PC</code> 트리</td></tr>
-<tr><td>Bag (n)</td><td><code>localStorage</code> 장바구니 줄 수량 합 (<code>components/layout/bag.ts</code>, IM-339 A, 서버 장바구니 2차 그대로)</td></tr>
+<tr><td>Bag (n)</td><td><code>localStorage</code> 장바구니 줄(<code>{ skuId, qty, addedAt }</code>, 최대 50줄·수량 99) 수량 합 (<code>components/layout/bag.ts</code>, IM-339 A, IM-385 A·주문 OC-369 A, 서버 장바구니 2차 그대로)</td></tr>
+<tr><td>Account / Sign in</td><td><code>components/layout/session.ts</code> <code>useSession()</code>: 처음 한 번 재발급 API(<code>/api/members/token</code>, 리프레시 쿠키 <code>SHOP_RT</code>)를 불러 성공이면 로그인·액세스 토큰은 메모리, <code>REFRESH_RETRY</code>면 1.5초 뒤 한 번 더, 그 밖은 로그인 아님 (IM-382 A)</td></tr>
+<tr><td>서랍 상품 줄</td><td><code>GET /api/products/skus?ids=</code> (판매 채널 머리글, 최대 50개, 넘으면 400 <code>BAG_SKU_LIMIT_EXCEEDED</code>). 응답 <code>BagSku</code>: 품번, 상품명, 컬러 코드·이름, 사이즈, 썸네일, 1회 한도, 판매가(컬러 판매가 + 추가 금액), 판매 상태, 품절, 남은 수량, 구매 가능(판정은 상세와 같은 <code>judge</code>). 보이지 않는 SKU는 빠지고 화면이 구매 불가로 봄. 서랍을 열 때와 담긴 SKU가 바뀔 때 다시 읽음 (IM-383 A)</td></tr>
 <tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지·글자·링크, 사진은 4:5 전신 컷·제품 컷만). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 맞는 이미지가 없어 타일 없음</td></tr>
 <tr><td>푸터 링크·안내문</td><td><code>config/site.ts</code> <code>follow</code>(만든 사람 링크, 새 탭), <code>notice</code>(학습용 포트폴리오 안내 영문·한글)</td></tr>
 <tr><td>사업자 정보</td><td><code>config/site.ts</code> <code>business</code> (데모 값, 전자상거래법 10조 표시 항목)</td></tr>
@@ -105,6 +121,11 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>IM-349 A</td><td>푸터: Shop · Customer Service · Legal 링크 + 사업자 정보, 뉴스레터 없음</td></tr>
 <tr><td>IM-350 A</td><td>백엔드 <code>GET /api/categories</code> (PC-352 A 구현 넘김)</td></tr>
 <tr><td>IM-351 A</td><td>공통 <code>.container</code> 최대 1280px 가운데, 헤더·메뉴 패널·본문·푸터가 같은 폭. 메가 메뉴 타일은 분류 바로 옆, 짧은 쪽에서도 푸터가 화면 아래. [보완] 시안 값: 헤더 아래 선 2px #ECE3D5, 메가 메뉴는 그림자, 메뉴 밑줄 3px #333, 푸터 배경 #252525·글자 #F3EDE3·제목 19px·링크 14px·안내문 14px #999 가운데</td></tr>
+<tr><td>IM-381 A</td><td>헤더 유틸리티 줄 13px·700, 메뉴 줄 15px·700, 대문자 변환·글자 간격 없앰 (시안 값)</td></tr>
+<tr><td>IM-382 A</td><td>로그인 상태는 재발급 API 한 번으로 판단, 헤더 Account / Sign in</td></tr>
+<tr><td>IM-383 A</td><td>서랍 상품 정보 API <code>GET /api/products/skus?ids=</code></td></tr>
+<tr><td>IM-384 A</td><td>서랍 내용: 상품 줄(썸네일·이름·컬러·사이즈·수량·금액·Remove)·Subtotal·View Bag·Continue shopping</td></tr>
+<tr><td>IM-385 A</td><td>장바구니 저장 규칙: 50줄·수량 99·담은 시각, 같은 SKU는 더함 (주문 OC-369 A)</td></tr>
 <tr><td>IM-352 A</td><td>모바일 우선, <code>min-width: 768px</code>·<code>1024px</code>에서 덧입힘 (아래 표, 값은 <code>frontend/tokens.css</code>)</td></tr>
 </table>
 
@@ -125,13 +146,14 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="pg">
 <h2>실제 화면 (2026-12-13, 데모 데이터, 백엔드 8089 + 고객 앱 3000)</h2>
 <div class="shots">
-<div class="shot"><img src="img/customer_01_pc_menu.png" style="width:118mm">PC 1440px · TOP 메가 메뉴 펼침</div>
-<div class="shot"><img src="img/customer_01_tablet_menu.png" style="height:118mm">태블릿 820px · 햄버거 메뉴 펼침</div>
-<div class="shot"><img src="img/customer_01_mobile_menu.png" style="height:118mm">모바일 390px · 햄버거 메뉴 펼침</div>
+<div class="shot"><img src="img/customer_01_pc_menu.png" style="width:92mm">PC 1440px · TOP 메가 메뉴 펼침</div>
+<div class="shot"><img src="img/customer_01_tablet_menu.png" style="height:100mm">태블릿 820px · 햄버거 메뉴 펼침</div>
+<div class="shot"><img src="img/customer_01_mobile_menu.png" style="height:100mm">모바일 390px · 햄버거 메뉴 펼침</div>
+<div class="shot"><img src="img/customer_01_bag_pc.png" style="width:92mm">PC 1440px · 장바구니 서랍 (담긴 3줄, 마지막 줄은 없는 SKU)</div>
+<div class="shot"><img src="img/customer_01_bag_mobile.png" style="height:100mm">모바일 390px · 장바구니 서랍</div>
 </div>
 <ul class="note">
 <li>시안과 다른 점: 시안은 체크박스로 메뉴를 여닫지만, 여기서는 진짜 <code>button</code> + <code>aria-expanded</code>로 키보드로 열고 Esc·바깥 클릭·링크 클릭으로 닫습니다. 시안의 Collaboration·Stores·Email Sign Up은 설계에 없어 두지 않았습니다.</li>
-<li>Account는 지금 로그인 여부와 관계없이 같은 글자입니다. 로그인 쪽 차례에 로그인 상태(Sign in / Account)를 붙입니다.</li>
 <li>메뉴·푸터 링크가 가리키는 <code>/category/…</code>, <code>/account</code>, <code>/bag</code>, <code>/terms</code> 등은 그 쪽 차례에 만듭니다.</li>
 </ul>
 </div>

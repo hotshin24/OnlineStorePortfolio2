@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useShell } from "./ShellProvider";
+import { useSession } from "./session";
 import { useBagCount } from "./bag";
 import styles from "./SiteHeader.module.css";
 
@@ -35,4 +37,12 @@ export function BagButton() {
       Bag ({count})
     </button>
   );
+}
+
+/** 로그인했으면 Account, 아니면 Sign in (구현 IM-382 A). 확인 전에는 자리만 둔다 */
+export function AccountLink() {
+  const { status } = useSession();
+  if (status === "signedIn") return <Link href="/account">Account</Link>;
+  if (status === "signedOut") return <Link href="/login">Sign in</Link>;
+  return <span className={styles.accountPending} aria-hidden="true">Sign in</span>;
 }

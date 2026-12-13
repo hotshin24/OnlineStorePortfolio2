@@ -27,9 +27,9 @@
 .trigger {
   width: 100%;
   font: inherit;
-  font-size: var(--fs-s);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  /* 시안 nav 대분류: Roboto 700 15px, 글자 간격 기본, 대문자 변환 없음 (구현 IM-381 A) */
+  font-size: 15px;
+  font-weight: 700;
   text-align: left;
   color: var(--c-text);
   background: none;

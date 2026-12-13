@@ -5,6 +5,18 @@ export type ProductCardData = components["schemas"]["ProductCard"];
 export type ColorChip = components["schemas"]["ColorChip"];
 export type CardSize = components["schemas"]["Size"];
 export type Gender = "MALE" | "FEMALE";
+export type ProductSort = "NEW" | "PRICE_ASC";
+/** 목록 한 쪽: 상품, 다음 쪽 커서, 전체 수(첫 쪽만, IM-396 A) */
+export type ProductPage = components["schemas"]["Page"];
+
+/** 목록 정렬 (1차는 DB 정렬 둘, PC-351 A). 판매량순·이름순은 2차 */
+export const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
+  { value: "NEW", label: "New In" },
+  { value: "PRICE_ASC", label: "Price: Low to High" },
+];
+
+/** 한 번에 읽는 상품 수 (IM-35 B, 화면 PDF ③) */
+export const LIST_PAGE_SIZE = 40;
 
 /** 상품 상세 경로. 컬러 코드를 주면 상세가 그 컬러를 먼저 고른 채 연다 (`?color=`) */
 export function productHref(styleNo: string, colorCd?: string | null): string {

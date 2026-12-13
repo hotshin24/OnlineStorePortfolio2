@@ -30,7 +30,8 @@ public class ProductQueryService {
 
     public enum Sort { NEW, PRICE_ASC }
 
-    public record Page(List<ProductCard> items, String nextCursor) {}
+    /** totalCnt: 조건에 맞는 전체 상품 수, 첫 쪽(커서 없음)만 채우고 다음 쪽은 null (IM-396 A) */
+    public record Page(List<ProductCard> items, String nextCursor, Integer totalCnt) {}
 
     private static final int MAX_SIZE = 100;
     private final ProductMapper mapper;
@@ -87,7 +88,8 @@ public class ProductQueryService {
             }
         }
         String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
-        return new Page(List.copyOf(items), next);
+        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name()) : null;
+        return new Page(List.copyOf(items), next, total);
     }
 
     /** 고객 메뉴 트리 (IM-350 A): 대 → 중 → 소, 정렬 순. 스타일 수 0인 분류도 담고 화면이 숨긴다 */
@@ -134,6 +136,35 @@ public class ProductQueryService {
         d.media = mapper.findMedia(now, channel.name(), d.styleId).stream()
                 .filter(m -> m.styleColorId == null || colorIds.contains(m.styleColorId)).toList();
         return d;
+    }
+
+    /** 장바구니 줄을 한 번에 읽을 수 있는 최대 SKU 수 = 브라우저 장바구니 줄 한도 (주문 OC-369 A) */
+    public static final int BAG_MAX_SKUS = 50;
+
+    /**
+     * 장바구니 줄 (구현 IM-383 A): SKU ID 목록 → 이름·컬러·사이즈·썸네일·지금 가격·판매 상태·품절·구매 가능.
+     * 보이지 않는 SKU(숨김, 비공개, 판매 중지 스타일)는 빠지고, 화면이 구매 불가로 본다.
+     */
+    public List<com.shop.product.domain.BagSku> bagSkus(SalesChannel channel, List<Long> skuIds) {
+        List<Long> ids = skuIds == null ? List.of() : skuIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() > BAG_MAX_SKUS) throw new BusinessException(ErrorCode.BAG_SKU_LIMIT_EXCEEDED, "한 번에 " + BAG_MAX_SKUS + "개까지 읽을 수 있습니다.");
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<com.shop.product.domain.BagSku> rows = mapper.findBagSkus(now, channel.name(), ids);
+        Map<Long, Availability> av = stock.availability(rows.stream().map(r -> r.skuId).collect(Collectors.toSet()));
+        for (var r : rows) {
+            ProductDetail.Sku k = new ProductDetail.Sku();
+            k.skuId = r.skuId;
+            k.extraPriceAmt = r.extraPriceAmt;
+            judge(now, k, r.colorSalePriceAmt, av.get(r.skuId), worst(r.styleSaleStatusCd, r.colorSaleStatusCd, r.skuSaleStatusCd),
+                    first(r.skuSaleStartAt, r.colorSaleStartAt, r.styleSaleStartAt), first(r.skuSaleEndAt, r.colorSaleEndAt, r.styleSaleEndAt));
+            r.salePriceAmt = k.salePriceAmt;
+            r.saleState = k.saleState;
+            r.soldOut = k.soldOut;
+            r.remainingQty = k.remainingQty;
+            r.purchasable = k.purchasable;
+        }
+        return rows;
     }
 
     /**

@@ -1,0 +1,115 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 03 상품 목록 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+</style></head><body>
+<h1>고객 03. 상품 목록 태그 트리</h1>
+<div class="meta">확정 2026-12-13 · 구현 결정 IM-395~IM-399 (IM-399만 B, 나머지 추천안), 바탕 IM-32 B·IM-35 B·IM-336~IM-365 · 참고: 시안 <code>jw-anderson/listCardSlotPageMensJackets.html</code>, 화면 <code>상품목록_화면.pdf</code> ①②③⑨ (상품 PC-351 A, PC-352 A, PC-356 B) · 코드 <code>frontend/customer/src/app/category/[[...path]]/page.tsx</code>, <code>src/components/listing/</code></div>
+
+<div class="wrap">
+<div class="tree">
+<pre>main#content                                 app/category/[[...path]]/page.tsx ← 시안 listCardContainer
+└─ Suspense (경로·머리글을 읽음)              fallback: div.container.skeleton
+   └─ div.container.page
+      ├─ nav.breadcrumb [aria-label=Breadcrumb] > ol
+      │  ├─ li > a "Home"                     → /
+      │  ├─ li > a "Top"                      → /category/TOP   (상위 단계마다)
+      │  └─ li [aria-current=page] "Knitwear" ← categoryTrail(트리, 경로 키)
+      │                                        없는 경로 키 → notFound() (404 문구)
+      ├─ header.head
+      │  ├─ h1.title "TOP" | "ALL PRODUCTS"   ← 분류 영문 이름 (대문자 표시)
+      │  ├─ p.lead                            ← config/categoryCopy.ts (대분류·전체만, IM-397 A)
+      │  └─ nav.subcats [aria-label=Categories] > ul > li > a × 바로 아래 단계
+      │        "T-Shirt" "Shirt &amp; Blouse" …  → 같은 ?gender=&amp;sort= 유지 (IM-398 A)
+      ├─ div.toolbar
+      │  ├─ nav.genderTabs [aria-label=Gender] > a × 3 [aria-current=page]
+      │  │     "All" / "Women" / "Men"        → ?gender= 없음 | FEMALE | MALE (PC-356 B)
+      │  ├─ p.count [aria-live] "6 products"  ← totalCnt (IM-396 A)
+      │  └─ SortSelect.tsx (client)           ← 시안 .selectComponent.sort (IM-399 B)
+      │     ├─ span#label "Sort by"
+      │     ├─ button [role=combobox, aria-haspopup=listbox,
+      │     │          aria-expanded, aria-activedescendant] "New In"
+      │     └─ ul [role=listbox] [hidden] > li [role=option, aria-selected] × 2
+      │           "New In" (NEW) / "Price: Low to High" (PRICE_ASC)
+      │           고르면 router.push(?sort=), 스크롤 그대로
+      ├─ div.empty "No products found." + a "View all products"  (0개일 때)
+      └─ ProductGrid.tsx (client) [key = 분류|성별|정렬]  (IM-395 A)
+         ├─ ul.grid  (2 / 3 / 4칸)            ← 첫 40개는 서버 (getProductPage)
+         │  └─ li × 상품 > ProductCard          메인과 같은 카드 (첫 줄 4장 eager)
+         └─ div.more
+            ├─ p [aria-live] "Showing 40 of 49"
+            ├─ button "Load more"             ← nextCursor 있을 때만,
+            │                                    GET /api/products?…&amp;cursor= 붙임,
+            │                                    새 첫 상품 이름으로 초점
+            └─ p [role=alert] 실패 문구</pre>
+</div>
+<div class="side">
+<h2>읽는 API와 값</h2>
+<table>
+<colgroup><col style="width:24%"><col style="width:76%"></colgroup>
+<tr><th>부분</th><th>원천</th></tr>
+<tr><td>상품 격자</td><td><code>GET /api/products?category=&amp;gender=&amp;sort=&amp;size=40&amp;cursor=</code> (머리글 <code>X-Sales-Channel</code>, IM-36 A). 첫 쪽은 서버 <code>lib/catalog.ts</code> <code>getProductPage</code>(<code>'use cache'</code> + <code>cacheLife('seconds')</code>), 다음 쪽은 브라우저가 같은 출처 <code>/api/**</code> (IM-343 A). 응답 <code>Page</code>: <code>items</code>(카드, 메인과 같음), <code>nextCursor</code>, <code>totalCnt</code></td></tr>
+<tr><td>상품 개수</td><td><code>totalCnt</code>: 커서 없는 첫 쪽만 채우고 다음 쪽은 null. 매퍼 <code>countCards</code>는 목록과 같은 조건 조각 <code>cardFilter</code>(노출 <code>visibleStyle</code> + 분류 하위 포함 + 성별) (IM-396 A)</td></tr>
+<tr><td>경로 표시·하위 분류</td><td><code>GET /api/categories</code> 트리(보이는 스타일 있는 분류만 <code>visibleTree</code>, IM-350 A). <code>lib/category.ts</code> <code>categoryTrail</code>이 경로 키로 대 → 중 → 소를 찾음</td></tr>
+<tr><td>정렬</td><td><code>lib/product.ts</code> <code>SORT_OPTIONS</code>: <code>NEW</code> 신상품순(최초 공개 일시 내림차순), <code>PRICE_ASC</code> 낮은 가격순(목록 최저가). 판매량순·이름순은 2차 (PC-351 A)</td></tr>
+<tr><td>성별</td><td>그 성별 상품만, 공용 <code>UNISEX</code>는 All에서만 (PC-356 B, IM-363 B)</td></tr>
+<tr><td>소개 문구</td><td><code>config/categoryCopy.ts</code> (대분류 7개 + 전체 <code>ALL</code>, 2차에 전시 편성으로 옮길 자리, IM-354 A)</td></tr>
+<tr><td>주소</td><td><code>/category</code> 전체, <code>/category/OUTER/COAT</code> 분류. 성별·정렬은 <code>?gender=&amp;sort=</code>(기본값은 넣지 않음), 커서는 주소에 넣지 않음. 메인 컬렉션 링크 <code>/category?gender=MALE</code>, 메가 메뉴 타일 <code>?gender=</code>가 그대로 맞음</td></tr>
+</table>
+
+<h2>정한 것</h2>
+<table>
+<colgroup><col style="width:12%"><col style="width:88%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-395 A</td><td>"Load more" 버튼, 누를 때마다 40개 더 (화면 PDF ③)</td></tr>
+<tr><td>IM-396 A</td><td>목록 API에 <code>totalCnt</code>(첫 쪽만 COUNT 1번), "N products"와 "Showing n of N"</td></tr>
+<tr><td>IM-397 A</td><td>제목 아래 소개 문구는 대분류 7개(와 전체)만, 고객 앱 설정 파일</td></tr>
+<tr><td>IM-398 A</td><td>제목 아래 하위 분류 가로 링크 줄(바로 아래 단계만, 모바일 가로 스크롤)</td></tr>
+<tr><td>IM-399 B</td><td>정렬은 시안과 같은 직접 만든 드롭다운, 접근성은 WAI-ARIA select-only combobox (↓/↑ Home/End Enter/Space Esc Tab)</td></tr>
+</table>
+
+<h2>반응형 (IM-352 A 구간)</h2>
+<table>
+<colgroup><col style="width:22%"><col style="width:26%"><col style="width:26%"><col style="width:26%"></colgroup>
+<tr><th>항목</th><th>모바일 ~767</th><th>태블릿 768~1023</th><th>PC 1024~</th></tr>
+<tr><td>격자</td><td>2칸, 사이 15px</td><td>3칸, 사이 24px</td><td>4칸, 사이 36px (시안)</td></tr>
+<tr><td>도구 줄</td><td colspan="2">성별 탭 한 줄, 아래 개수(왼쪽)·정렬(오른쪽)</td><td>탭 · 개수 · 정렬 한 줄</td></tr>
+<tr><td>제목</td><td>21px</td><td colspan="2">24px (시안)</td></tr>
+<tr><td>정렬 상자</td><td colspan="2">200px</td><td>260px (시안)</td></tr>
+</table>
+</div>
+</div>
+
+<div class="pg"></div>
+<h2>실제 화면 (2026-12-13, 데모 데이터)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_03_pc.png" style="width:98mm">PC 1440px · /category/OUTER</div>
+<div class="shot"><img src="img/customer_03_sort_open.png" style="width:60mm">PC · 정렬 펼침 (/category)</div>
+<div class="shot"><img src="img/customer_03_tablet.png" style="height:120mm">태블릿 820px · Top · Women · 낮은 가격순</div>
+<div class="shot"><img src="img/customer_03_mobile.png" style="height:120mm">모바일 390px · Outer</div>
+</div>
+<ul class="note">
+<li>시안과 다른 점: 시안 아래쪽 고정 영상 두 개와 북마크(위시리스트 2차)는 넣지 않음, 정렬은 둘뿐(시안 Best Sellers·가격 높은 순·이름순은 2차), 시안에 없는 성별 탭(화면 ⑨)과 하위 분류 줄(화면 ①, IM-398 A), 쪽 번호 대신 Load more(IM-395 A).</li>
+<li>반영 중 고친 것: 동적 경로에서 헤더 겉 상자 <code>HeaderFrame</code>(IM-361 A)의 <code>usePathname()</code>이 Suspense 밖이라 Next 개발 오류가 나서, <code>SiteHeader</code>가 Suspense로 감싸고 대체 화면은 보통 헤더(같은 내용)로 그림.</li>
+<li>확인: 49개 → 40개 + Load more → 49개, 정렬 키보드(↓ ↓ Enter) → <code>?sort=PRICE_ASC</code>, Men 탭은 정렬 유지 21개, <code>/category/TOP/KNIT</code> 경로 표시·소개 문구 없음, <code>/category/NOPE</code> 404. 카드 링크 <code>/products/{styleNo}</code>는 다음 쪽(고객 04 상품 상세) 차례.</li>
+</ul>
+</body></html>

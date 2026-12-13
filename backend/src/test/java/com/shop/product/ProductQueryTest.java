@@ -215,6 +215,21 @@ class ProductQueryTest {
     }
 
     @Test
+    @Transactional
+    @DisplayName("목록 개수: 첫 쪽만 조건에 맞는 전체 수, 다음 쪽은 null (IM-396 A)")
+    void listTotalCount() throws Exception {
+        MvcResult first = mvc.perform(get("/api/products?category=TOP&size=2").header(CH, "PC")).andReturn();
+        assertThat((Integer) read(first, "$.totalCnt")).isEqualTo(3);
+        String cursor = read(first, "$.nextCursor");
+        MvcResult next = mvc.perform(get("/api/products?category=TOP&size=2&cursor=" + cursor).header(CH, "PC")).andReturn();
+        assertThat((Object) read(next, "$.totalCnt")).isNull();
+        assertThat((Integer) read(mvc.perform(get("/api/products").header(CH, "PC")).andReturn(), "$.totalCnt")).isEqualTo(5);
+        jdbc.update("UPDATE PRD_STYLE SET TARGET_GENDER_CD = 'MALE' WHERE STYLE_ID = 2");
+        assertThat((Integer) read(mvc.perform(get("/api/products?category=TOP&gender=MALE").header(CH, "PC")).andReturn(), "$.totalCnt")).isEqualTo(1);
+        assertThat((Integer) read(mvc.perform(get("/api/products?category=OUTER&gender=MALE").header(CH, "PC")).andReturn(), "$.totalCnt")).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("목록: 낮은 가격순 커서, 카드에 썸네일·컬러칩")
     void listByPrice() throws Exception {
         List<Integer> ids = allPages("sort=PRICE_ASC", 2);
@@ -266,6 +281,25 @@ class ProductQueryTest {
         // 상세와 같은 SKU ID
         MvcResult d = detail("MW26FWCT001", "PC");
         assertThat((List<Integer>) read(r, "$.items[0].colors[0].sizes[*].skuId")).isEqualTo(read(d, "$.colors[0].skus[*].skuId"));
+    }
+
+    @Test
+    @DisplayName("장바구니 줄: SKU 목록 → 상품 정보·지금 가격·품절, 보이지 않는 SKU는 빠지고 50개 넘으면 400 (IM-383 A)")
+    void bagSkus() throws Exception {
+        MvcResult r = mvc.perform(get("/api/products/skus?ids=1,10,999999").header(CH, "PC")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat((Integer) read(r, "$.length()")).isEqualTo(2);
+        assertThat((String) read(r, "$[0].styleNo")).isEqualTo("MW26FWCT001");
+        assertThat((String) read(r, "$[0].colorCd")).isEqualTo("BK");
+        assertThat((String) read(r, "$[0].sizeCd")).isEqualTo("M");
+        assertThat((Boolean) read(r, "$[0].purchasable")).isTrue();
+        assertThat((Object) read(r, "$[0].salePriceAmt")).isNotNull();
+        assertThat((Boolean) read(r, "$[1].soldOut")).isTrue(); // 코트 블랙 XXL: 현재고 행 없음
+        assertThat((Boolean) read(r, "$[1].purchasable")).isFalse();
+        String many = java.util.stream.IntStream.rangeClosed(1, 51).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        r = mvc.perform(get("/api/products/skus?ids=" + many).header(CH, "PC")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat((String) read(r, "$.code")).isEqualTo("BAG_SKU_LIMIT_EXCEEDED");
     }
 
     @Test

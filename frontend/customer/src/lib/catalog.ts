@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import type { CategoryNode } from "./category";
-import type { Gender, ProductCardData } from "./product";
+import type { Gender, ProductCardData, ProductPage, ProductSort } from "./product";
 import type { SalesChannel } from "./channel";
 
 // 서버에서 백엔드를 바로 부른다(브라우저는 같은 출처 /api/**를 부르고 Next가 넘김, IM-343 A).
@@ -39,5 +39,27 @@ export async function getProducts(
     return ((await res.json()).items ?? []) as ProductCardData[];
   } catch {
     return [];
+  }
+}
+
+/**
+ * 상품 목록 첫 쪽과 전체 수 (고객 03, IM-395 A·IM-396 A). 다음 쪽은 브라우저가 같은 API를 커서로 부른다.
+ * 백엔드가 꺼져 있으면 빈 쪽
+ */
+export async function getProductPage(
+  channel: SalesChannel,
+  q: { category?: string; gender?: Gender; sort: ProductSort; size: number },
+): Promise<ProductPage> {
+  "use cache";
+  cacheLife("seconds");
+  const params = new URLSearchParams({ sort: q.sort, size: String(q.size) });
+  if (q.gender) params.set("gender", q.gender);
+  if (q.category) params.set("category", q.category);
+  try {
+    const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
+    if (!res.ok) return { items: [], totalCnt: 0 };
+    return (await res.json()) as ProductPage;
+  } catch {
+    return { items: [], totalCnt: 0 };
   }
 }

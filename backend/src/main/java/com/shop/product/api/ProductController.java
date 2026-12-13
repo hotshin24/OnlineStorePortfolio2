@@ -32,6 +32,13 @@ public class ProductController {
         return service.list(channel, category, gender, sort, cursor, size);
     }
 
+    /** 장바구니 줄 (구현 IM-383 A): ids = SKU ID 쉼표 목록, 최대 50개 (OC-369 A). 경로 `/skus`는 품번 경로보다 먼저 맞는다 */
+    @GetMapping("/skus")
+    public java.util.List<com.shop.product.domain.BagSku> skus(@RequestHeader(SalesChannel.HEADER) SalesChannel channel,
+                                                               @RequestParam java.util.List<Long> ids) {
+        return service.bagSkus(channel, ids);
+    }
+
     @GetMapping("/{styleNo}")
     public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
         return service.detail(channel, styleNo);

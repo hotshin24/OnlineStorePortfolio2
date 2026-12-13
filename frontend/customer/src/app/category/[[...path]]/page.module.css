@@ -1,0 +1,175 @@
+/* 고객 03 상품 목록 (시안 .listCardContainer). 모바일 우선, 768px·1024px 구간 (IM-352 A) */
+.page {
+  padding-block: 30px 90px;
+}
+
+.skeleton {
+  min-height: 900px;
+}
+
+/* 경로 표시: 시안 nav ol, 마지막 칸은 현재 쪽 */
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0 0 30px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-sub);
+}
+
+.breadcrumb li:not(:last-child)::after {
+  content: "/";
+  padding-inline: 10px;
+  color: var(--c-text-muted);
+}
+
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.breadcrumb [aria-current] {
+  color: var(--c-text);
+}
+
+/* 제목·소개 (시안 h2 21px → PC 24px, 본문 14px) */
+.head {
+  margin-bottom: 25px;
+}
+
+.title {
+  margin: 0 0 15px;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 27px;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.lead {
+  max-width: 720px;
+  margin: 0 0 25px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+
+/* 하위 분류 이동 줄 (IM-398 A): 모바일은 가로 스크롤 */
+.subcats ul {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.subcats ul::-webkit-scrollbar {
+  display: none;
+}
+
+.subcats a {
+  display: inline-block;
+  padding: 7px 14px;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--c-text);
+  text-decoration: none;
+  border: 1px solid var(--c-line);
+}
+
+.subcats a:hover {
+  border-color: var(--c-text);
+}
+
+/* 성별 탭 · 개수 · 정렬: 모바일은 탭 한 줄, 그 아래 개수(왼쪽)와 정렬(오른쪽) */
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 20px 16px;
+  margin-bottom: 30px;
+  padding-top: 20px;
+  border-top: 1px solid var(--c-surface);
+}
+
+.genderTabs {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 24px;
+}
+
+.genderTabs a {
+  padding-bottom: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--c-text-sub);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.genderTabs a:hover {
+  color: var(--c-text);
+}
+
+.genderTabs a[aria-current="page"] {
+  color: var(--c-text);
+  border-bottom-color: var(--c-text);
+}
+
+.count {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-text);
+}
+
+.empty {
+  padding: 80px 0;
+  text-align: center;
+  font-size: 15px;
+}
+
+.empty a {
+  color: var(--c-text);
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-block: 40px 110px;
+  }
+
+  .title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* PC: 탭 · 개수 · 정렬을 한 줄로 */
+  .toolbar {
+    grid-template-columns: auto 1fr auto;
+    gap: 24px;
+  }
+
+  .genderTabs {
+    grid-column: auto;
+  }
+
+  .count {
+    justify-self: end;
+    color: var(--c-text-sub);
+  }
+}

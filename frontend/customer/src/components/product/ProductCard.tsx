@@ -6,13 +6,14 @@ import { useId, useRef, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
-import { addToBag } from "@/components/layout/bag";
+import { addToBag, BAG_MAX_LINES } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import styles from "./ProductCard.module.css";
 
 // 상품 카드 (시안 .sliderNew li, 구현 IM-356 B): 이미지(상품 부분을 자른 정사각형 썸네일 IM-364 A, 호버 때 제품 컷 IM-365 A) → 이름 → 컬러 → 사이즈 상자 → 가격 → 담기 버튼.
 // 컬러는 시안처럼 "Black | Beige" 글자이고, 누르면 그 컬러의 사이즈로 바뀐다. 판정(품절·구매 가능)은 서버 응답 그대로.
-export function ProductCard({ product }: { product: ProductCardData }) {
+// eager: 목록 첫 줄처럼 화면 위에 바로 보이는 카드는 썸네일을 미루지 않고 읽는다 (LCP)
+export function ProductCard({ product, eager = false }: { product: ProductCardData; eager?: boolean }) {
   const colors = product.colors ?? [];
   const [colorIdx, setColorIdx] = useState(0);
   const [skuId, setSkuId] = useState<number | null>(null);
@@ -37,7 +38,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       selectRef.current?.focus();
       return;
     }
-    addToBag(size.skuId);
+    if (addToBag(size.skuId) === "full") {
+      setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
+      return;
+    }
     setMessage(`${product.styleNm} added to your bag`);
     setBagOpen(true);
   }
@@ -46,7 +50,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     <article className={styles.card}>
       <Link href={href} className={styles.media} tabIndex={-1} aria-hidden="true">
         {thumb && (
-          <Image src={mediaSrc(thumb)!} alt="" fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw" unoptimized />
+          <Image
+            src={mediaSrc(thumb)!}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 40vw"
+            unoptimized
+            loading={eager ? "eager" : undefined}
+          />
         )}
         {/* 마우스를 올리면 제품 컷 (구현 IM-365 A) */}
         {hover && (
