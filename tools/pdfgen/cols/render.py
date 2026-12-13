@@ -72,7 +72,8 @@ for (_tb, _col), _gcs in _cmm_hits.items():
             _vals.append((v[0], v[1], v[2], (f'{g} · ' if len(_gcs) > 1 else '') + v[3], n, g))
     CODE_MAP[(_tb, _col)] = _vals; CODE_KEY[(_tb, _col)] = 'CMM:' + '/'.join(_gcs)
 CODE_MAP = {k: v for k, v in CODE_MAP.items() if k[0] in {t['t'] for t in T}}
-for _k in PHASE_VAL: assert any(x[0] == _k[2] for x in CODE_MAP.get(_k[:2], [])), _k
+for _k in PHASE_VAL:  # 1차 판(--phase1)은 2차 테이블을 그리지 않으므로 지금 그리는 테이블의 값만 본다 (2026-12-13, 결제 PYC-216 A 값이 2차 저장 결제수단에 있어 멈추던 것)
+    if _k[0] in {t['t'] for t in T}: assert any(x[0] == _k[2] for x in CODE_MAP.get(_k[:2], [])), _k
 _missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and (t['t'], c[0]) not in CODE_MAP]
 print('CK 값 목록인데 값 없음:', _missing)
 print('값 목록 매핑 컬럼 수:', len(CODE_MAP), '/ 코드 그룹 수:', len(CODES))
