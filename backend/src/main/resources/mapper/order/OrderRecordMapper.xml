@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.order.mapper.OrderRecordMapper">
+
+    <insert id="insertRecord" useGeneratedKeys="true" keyProperty="orderRecordId">
+        INSERT INTO ORD_ORDER_RECORD (ORDER_ID, ORDER_CHANGE_TYPE_CD, RECORDED_AT, BEFORE_VALUE_JSON, AFTER_VALUE_JSON, BEFORE_PERSONAL_VALUE_ENC,
+                                      SUPERSEDED_ORDER_RECORD_ID, PAYMENT_ADJUSTMENT_AMT, BEFORE_REMOTE_AREA_CD, AFTER_REMOTE_AREA_CD,
+                                      TARGET_ORDER_RECORD_ID, PAYMENT_ID, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, IDENTITY_CHECK_METHOD_CD,
+                                      CHANGE_REASON_CD, CHANGE_REASON_CN, IMPORTANT_YN, PII_RETENTION_REASON_CD,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{orderChangeTypeCd}, #{recordedAt}, #{beforeValueJson}, #{afterValueJson}, #{beforePersonalValueEnc},
+                #{supersededOrderRecordId}, #{paymentAdjustmentAmt}, #{beforeRemoteAreaCd}, #{afterRemoteAreaCd},
+                #{targetOrderRecordId}, #{paymentId}, #{requesterTypeCd}, #{requestChannelCd}, #{identityCheckMethodCd},
+                #{changeReasonCd}, #{changeReasonCn}, 'N', 'ORDER_TRANSACTION',
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="setSelfChangeHistId">
+        UPDATE ORD_ORDER_RECORD SET ORDER_CHANGE_HIST_ID = ORDER_RECORD_ID WHERE ORDER_RECORD_ID = #{orderRecordId}
+    </update>
+
+    <select id="findOpenHoldRecordId" resultType="java.lang.Long">
+        SELECT h.ORDER_RECORD_ID
+          FROM ORD_ORDER_RECORD h
+         WHERE h.ORDER_ID = #{orderId} AND h.ORDER_CHANGE_TYPE_CD = 'HOLD'
+           AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_RECORD r
+                            WHERE r.ORDER_ID = h.ORDER_ID AND r.ORDER_CHANGE_TYPE_CD = 'HOLD_RELEASE' AND r.TARGET_ORDER_RECORD_ID = h.ORDER_RECORD_ID)
+         ORDER BY h.ORDER_RECORD_ID DESC
+         LIMIT 1
+    </select>
+
+    <select id="findLastAddressRecordId" resultType="java.lang.Long">
+        SELECT MAX(ORDER_RECORD_ID) FROM ORD_ORDER_RECORD WHERE ORDER_ID = #{orderId} AND ORDER_CHANGE_TYPE_CD = 'DELIVERY_ADDRESS'
+    </select>
+
+    <select id="findApprovedPaymentId" resultType="java.lang.Long">
+        SELECT MAX(PAYMENT_ID) FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} AND PAYMENT_STATUS_CD = 'APPROVED'
+    </select>
+
+    <select id="findActiveHoldReasonCd" resultType="string">
+        SELECT HOLD_REASON_CD FROM ORD_ORDER WHERE ORDER_ID = #{orderId} AND HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
+    </select>
+
+    <!-- 보유 사유는 주문 생성 때 넣은 값을 지키고, 결제 만료만 EXPIRED_ORDER로 바꾼다 (IM-457 A) -->
+    <update id="setOrderRetention">
+        UPDATE ORD_ORDER_DETAIL
+           SET PII_RETENTION_REASON_CD = COALESCE(#{reasonCd}, PII_RETENTION_REASON_CD),
+               PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND PII_PURGED_AT IS NULL
+    </update>
+
+    <!-- 처리 기록 행도 주문과 같은 기산일·예정일 (구현 IM-456 A) -->
+    <update id="setRecordRetention">
+        UPDATE ORD_ORDER_RECORD
+           SET PII_RETENTION_REASON_CD = COALESCE(#{reasonCd}, PII_RETENTION_REASON_CD),
+               PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND PII_PURGED_AT IS NULL
+    </update>
+
+    <update id="setPaymentRetention">
+        UPDATE PAY_PAYMENT p
+          LEFT JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_ID = p.PAYMENT_ID AND c.PII_PURGED_AT IS NULL
+           SET p.PII_RETENTION_BASE_DT = #{baseDt}, p.PII_RETENTION_END_DT = #{endDt},
+               p.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, p.UPDATED_BY = #{row.updatedBy}, p.UPDATED_AT = #{row.updatedAt},
+               c.PII_RETENTION_BASE_DT = #{baseDt}, c.PII_RETENTION_END_DT = #{endDt}
+         WHERE p.ORDER_ID = #{orderId} AND p.PII_PURGED_AT IS NULL
+    </update>
+
+    <!-- 출고와 주문은 운송장 상품 → 출고 요청 상품 → 출고 요청으로 이어진다 (출고 요청에 출고 칸이 없음) -->
+    <select id="findShipmentRetention" resultType="map">
+        SELECT q.SHIPMENT_ID,
+               SUM(d.PII_RETENTION_END_DT IS NULL) AS OPEN_CNT,
+               MAX(d.PII_RETENTION_BASE_DT) AS BASE_DT,
+               MAX(d.PII_RETENTION_END_DT) AS END_DT
+          FROM (SELECT DISTINCT w.SHIPMENT_ID, r.ORDER_ID
+                  FROM DLV_WAYBILL w
+                  JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+                  JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                  JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+                 WHERE r.ORDER_ID IS NOT NULL
+                   AND w.SHIPMENT_ID IN (SELECT w2.SHIPMENT_ID FROM DLV_WAYBILL w2
+                                          JOIN DLV_WAYBILL_ITEM wi2 ON wi2.WAYBILL_ID = w2.WAYBILL_ID
+                                          JOIN DLV_SHIPMENT_REQUEST_ITEM ri2 ON ri2.SHIPMENT_REQUEST_ITEM_ID = wi2.SHIPMENT_REQUEST_ITEM_ID
+                                          JOIN DLV_SHIPMENT_REQUEST r2 ON r2.SHIPMENT_REQUEST_ID = ri2.SHIPMENT_REQUEST_ID
+                                         WHERE r2.ORDER_ID = #{orderId})) q
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID
+         GROUP BY q.SHIPMENT_ID
+    </select>
+
+    <update id="setShipmentRetention">
+        UPDATE DLV_SHIPMENT
+           SET PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE SHIPMENT_ID = #{shipmentId} AND PII_PURGED_AT IS NULL
+    </update>
+</mapper>

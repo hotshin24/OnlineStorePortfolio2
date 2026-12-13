@@ -7,6 +7,7 @@ import com.shop.admin.web.AdminPrincipal;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderHoldService;
 import com.shop.order.service.OrderHoldService.Done;
+import com.shop.order.service.OrderHoldService.Requester;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -33,11 +34,16 @@ public class AdminOrderController {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    public record HoldBody(@NotBlank String holdReasonCd, @Size(max = 200) String memo, @NotNull Long rowVersion) {}
+    /** 요청자·접수 경로는 생략하면 ADMIN·INTERNAL (구현 IM-455 A) */
+    public record HoldBody(@NotBlank String holdReasonCd, @Size(max = 200) String memo, String requesterTypeCd, String requestChannelCd,
+                           @NotNull Long rowVersion) {}
 
-    public record ReleaseBody(@NotBlank String releaseReasonCd, @Size(max = 200) String memo, @NotNull Long rowVersion) {}
+    public record ReleaseBody(@NotBlank String releaseReasonCd, @Size(max = 200) String memo, String requesterTypeCd, String requestChannelCd,
+                              @NotNull Long rowVersion) {}
 
-    public record AddressBody(@NotNull @Valid OrderCreateRequest.Address address, @Size(max = 200) String memo, @NotNull Long rowVersion) {}
+    /** 요청자·접수 경로·본인 확인 방법 필수 (구현 IM-455 A) */
+    public record AddressBody(@NotNull @Valid OrderCreateRequest.Address address, @Size(max = 200) String memo, String requesterTypeCd,
+                              String requestChannelCd, String identityCheckMethodCd, @NotNull Long rowVersion) {}
 
     private final OrderHoldService holds;
     private final AdminQueryService queries;
@@ -55,7 +61,7 @@ public class AdminOrderController {
     @AdminPermission(menu = "ORD_ORDER", action = "WRITE")
     public Map<String, Object> hold(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String orderNo,
                                     @Valid @RequestBody HoldBody b) {
-        Done d = holds.hold(orderNo, b.holdReasonCd(), b.memo(), b.rowVersion());
+        Done d = holds.hold(orderNo, b.holdReasonCd(), b.memo(), new Requester(b.requesterTypeCd(), b.requestChannelCd(), null), b.rowVersion());
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("작업", "주문 보류");
         ref.put("holdReasonCd", b.holdReasonCd());
@@ -69,7 +75,8 @@ public class AdminOrderController {
     @AdminPermission(menu = "ORD_ORDER", action = "WRITE")
     public Map<String, Object> release(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String orderNo,
                                        @Valid @RequestBody ReleaseBody b) {
-        Done d = holds.release(orderNo, b.releaseReasonCd(), b.memo(), b.rowVersion(), p.adminUserId());
+        Done d = holds.release(orderNo, b.releaseReasonCd(), b.memo(), new Requester(b.requesterTypeCd(), b.requestChannelCd(), null), b.rowVersion(),
+                p.adminUserId());
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("작업", "주문 보류 해제");
         ref.put("releaseReasonCd", b.releaseReasonCd());
@@ -83,10 +90,11 @@ public class AdminOrderController {
     @AdminPermission(menu = "ORD_ORDER", action = "WRITE")
     public Map<String, Object> changeAddress(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String orderNo,
                                              @Valid @RequestBody AddressBody b) {
-        Done d = holds.changeAddress(orderNo, b.address(), b.rowVersion());
+        Done d = holds.changeAddress(orderNo, b.address(), b.memo(),
+                new Requester(b.requesterTypeCd(), b.requestChannelCd(), b.identityCheckMethodCd()), b.rowVersion());
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("작업", "배송지 변경");
-        ref.put("changedItems", d.changedItems());   // 바꾸기 전·뒤 값은 남기지 않는다 (IM-405 A)
+        ref.put("changedItems", d.changedItems());   // 바꾸기 전 값은 처리 기록에만 암호화해 남긴다 (IM-405 A, IM-456 A)
         ref.put("memo", b.memo());
         log(p, req, "UPDATE", ref, d.orderId());
         return queries.order(orderNo).body();

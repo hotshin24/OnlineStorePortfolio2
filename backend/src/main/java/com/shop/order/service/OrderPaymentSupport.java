@@ -33,11 +33,13 @@ public class OrderPaymentSupport {
     private final OrderMapper mapper;
     private final StockCommitmentService stock;
     private final OrderNotices notices;
+    private final OrderRecords records;
 
-    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices) {
+    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records) {
         this.mapper = mapper;
         this.stock = stock;
         this.notices = notices;
+        this.records = records;
     }
 
     /** 주문 행을 잠근다. 없으면 null */
@@ -100,6 +102,7 @@ public class OrderPaymentSupport {
             release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
         }
         stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
+        records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)
     }
 
     private void changeOrder(OrderPaymentState o, String newStatus, LocalDateTime completedAt, LocalDateTime expiredAt) {

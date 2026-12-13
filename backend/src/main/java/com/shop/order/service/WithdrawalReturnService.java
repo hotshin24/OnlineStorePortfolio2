@@ -31,6 +31,9 @@ import java.util.Set;
  *   <li>철회 기한은 고객센터 접수 일시로 본다: 접수 일자 ≤ 배송 완료 일자 + 7일, 배송 완료 일시 ≤ 접수 일시 ≤ 지금 (OC-372 A).</li>
  *   <li>창고 도착 일자: 배송 완료 일자 ≤ 도착 일자 ≤ 오늘 (결제 PYC-219 B).</li>
  *   <li>화면에서 본 주문 상품 상세 행 버전이 다르면 409 (두 번 눌러도 반품·환불 1건, IM-390 A). 순번 = 그 상품의 앞 반품 원장 수 + 1.</li>
+ *   <li>면제 배송비 (주문 OC-373 B, 구현 IM-460 A): 무료배송 기준 충족으로 배송비를 면제받은 주문(사유 FREE_THRESHOLD)에서
+ *       이번 반품 전 남은 금액 ≥ 주문 당시 기준 > 이번 반품 뒤 남은 금액이면 기본 배송비를 이번 환불에서 한 번 뺀다(이번 환불 금액이 상한).
+ *       남은 금액 = Σ (상품 금액 − 상품 할인) × (주문 − 취소 − 반품) ÷ 주문 수량 버림. 등급·쿠폰 무료배송은 빼지 않는다.</li>
  *   <li>접수 경로·일시·도착 일자·메모는 재고 원장 사유 설명과 (상태가 바뀌면) 주문 상품 상태 이력 상세 사유에 남긴다(1차에는 문의 테이블이 없음, 반영 해석).</li>
  * </ul>
  */
@@ -45,7 +48,7 @@ public class WithdrawalReturnService {
                                 LocalDate arrivedDt, String memo, long rowVersion) {}
 
     public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
-                               long stockLedgerId, Long refundRequestId, Long refundAmt) {}
+                               long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt) {}
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
@@ -97,10 +100,12 @@ public class WithdrawalReturnService {
         if (in.qty() > left)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 수량 " + in.qty() + "이 남은 수량 " + left + "을 넘습니다.", Map.of("availableQty", left));
         boolean finished = in.qty() == left;
+        long waived = waivedFee(orderId, items, orderItemId, in.qty());
         String newStatus = finished ? "RETURNED" : it.orderItemStatusCd;
         int seq = stock.nextSeq(orderItemId);
         String note = "고객 철회 반품 확인 " + seq + "회차 (접수 " + in.receiptChannelCd() + " " + in.receivedAt().format(MD_HM)
-                + ", 창고 도착 " + in.arrivedDt() + ", 수량 " + in.qty() + ")" + (in.memo() == null || in.memo().isBlank() ? "" : " " + in.memo().strip());
+                + ", 창고 도착 " + in.arrivedDt() + ", 수량 " + in.qty() + ")"
+                + (waived > 0 ? " 면제 배송비 " + String.format("%,d", waived) + "원 차감" : "") + (in.memo() == null || in.memo().isBlank() ? "" : " " + in.memo().strip());
         // 주문 상품
         OrderItemShortageChange c = new OrderItemShortageChange();
         c.orderItemId = orderItemId;
@@ -128,9 +133,28 @@ public class WithdrawalReturnService {
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);
         // 환불
-        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, in.arrivedDt(), now);
+        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, waived, in.arrivedDt(), now);
+        long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
         return new ReturnResult(orderItemId, it.orderItemStatusCd, it.returnedQty, it.rowVersionNo, seq, ledgerId,
-                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt);
+                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, deducted);
+    }
+
+    /** 이번 반품으로 무료배송 기준 아래가 되면 기본 배송비, 아니면 0 (IM-460 A). items는 이번 반품 반영 전 수량 */
+    private long waivedFee(long orderId, List<OrderShipmentItem> items, long orderItemId, int qty) {
+        Map<String, Object> o = mapper.findFreeShippingBasis(orderId);
+        if (!"FREE_THRESHOLD".equals(o.get("DELIVERY_FEE_DISCOUNT_REASON_CD")) || o.get("FREE_DELIVERY_THRESHOLD_AMT") == null) return 0;
+        long threshold = ((Number) o.get("FREE_DELIVERY_THRESHOLD_AMT")).longValue();
+        long base = ((Number) o.get("BASE_DELIVERY_FEE_AMT")).longValue();
+        long before = 0, after = 0;
+        for (Map<String, Object> a : mapper.findFreeShippingItems(orderId)) {
+            long id = ((Number) a.get("ORDER_ITEM_ID")).longValue();
+            OrderShipmentItem i = items.stream().filter(x -> x.orderItemId == id).findFirst().orElseThrow();
+            long net = ((Number) a.get("PRODUCT_AMT")).longValue() - ((Number) a.get("ITEM_DISCOUNT_AMT")).longValue();
+            int live = i.orderQty - i.canceledQty - i.returnedQty;
+            before += Math.floorDiv(net * live, (long) i.orderQty);
+            after += Math.floorDiv(net * (live - (id == orderItemId ? qty : 0)), (long) i.orderQty);
+        }
+        return before >= threshold && threshold > after ? base : 0;
     }
 
     private static void validate(ReturnRequest in, LocalDateTime now) {

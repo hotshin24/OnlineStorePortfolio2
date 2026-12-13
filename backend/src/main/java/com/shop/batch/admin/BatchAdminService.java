@@ -44,17 +44,19 @@ import java.util.stream.Collectors;
 public class BatchAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(BatchAdminService.class);
-    /** DB 이벤트 작업 → 프로시저 (V14~V16, IM-433 A). 여기 없는 DB 작업은 코드가 없다 */
-    static final Map<String, String> PROCEDURES = Map.of(
-            "PARTITION_MAINTENANCE", "PARTITION_MAINTENANCE_RUN",
-            "MBR_PII_PURGE", "MBR_PII_PURGE_RUN",
-            "SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN",
-            "SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN",
-            "SYS_NOTIFICATION_PURGE", "SYS_NOTIFICATION_PURGE_RUN",
-            "SYS_RETENTION_PURGE", "SYS_RETENTION_PURGE_RUN",
-            "SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_AGGREGATE_RUN",
-            "PRD_SALES_AGGREGATE", "PRD_SALES_AGGREGATE_RUN",
-            "DLV_NON_ORDER_PURGE", "DLV_NON_ORDER_PURGE_RUN");
+    /** DB 이벤트 작업 → 프로시저 (V14~V17, IM-433 A). 여기 없는 DB 작업은 코드가 없다 */
+    static final Map<String, String> PROCEDURES = Map.ofEntries(
+            Map.entry("PARTITION_MAINTENANCE", "PARTITION_MAINTENANCE_RUN"),
+            Map.entry("MBR_PII_PURGE", "MBR_PII_PURGE_RUN"),
+            Map.entry("SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN"),
+            Map.entry("SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN"),
+            Map.entry("SYS_NOTIFICATION_PURGE", "SYS_NOTIFICATION_PURGE_RUN"),
+            Map.entry("SYS_RETENTION_PURGE", "SYS_RETENTION_PURGE_RUN"),
+            Map.entry("SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_AGGREGATE_RUN"),
+            Map.entry("PRD_SALES_AGGREGATE", "PRD_SALES_AGGREGATE_RUN"),
+            Map.entry("DLV_NON_ORDER_PURGE", "DLV_NON_ORDER_PURGE_RUN"),
+            Map.entry("ORD_EXPIRED_ORDER_PURGE", "ORD_EXPIRED_ORDER_PURGE_RUN"),
+            Map.entry("ORD_PII_PURGE", "ORD_PII_PURGE_RUN"));   // 주문 정리 2개는 구현 IM-454 A·IM-458 A·IM-459 A, V17
     /** 기준 일자를 골라 그날을 다시 집계하는 작업 (IM-432 A ②) */
     static final Set<String> DATE_JOBS = Set.of("SYS_STAT_DAILY_AGGREGATE", "PRD_SALES_AGGREGATE");
     private static final Set<String> RERUNNABLE = Set.of("SUCCEEDED", "PARTIAL_FAILED", "FAILED", "ABORTED");

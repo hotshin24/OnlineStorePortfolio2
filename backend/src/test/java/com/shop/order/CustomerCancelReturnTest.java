@@ -163,6 +163,7 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
@@ -290,16 +291,32 @@ class CustomerCancelReturnTest {
     }
 
     private OrderHoldService.Done hold(Paid p, String reason, String memo) {
-        return asWorker(() -> holds.hold(p.orderNo(), reason, memo, orderVer(p.orderId())));
+        return asWorker(() -> holds.hold(p.orderNo(), reason, memo, null, orderVer(p.orderId())));
     }
 
     private OrderHoldService.Done unhold(Paid p, String reason) {
-        return asWorker(() -> holds.release(p.orderNo(), reason, null, orderVer(p.orderId()), 21));
+        return asWorker(() -> holds.release(p.orderNo(), reason, null, null, orderVer(p.orderId()), 21));
+    }
+
+    private List<Map<String, Object>> records(long orderId) {
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM ORD_ORDER_RECORD WHERE ORDER_ID = ? ORDER BY ORDER_RECORD_ID", orderId);
+        rows.forEach(r -> r.replaceAll((k, v) -> v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : v));
+        return rows;
+    }
+
+    /** 무료배송 기준 충족으로 배송비를 면제받은 주문으로 바꾼다 (회원 1은 등급 무료배송이라, 기준 = 지금 남은 금액) */
+    private long makeFreeThreshold(long orderId) {
+        long net = jdbc.queryForObject("SELECT SUM(i.PRODUCT_AMT - d.ITEM_DISCOUNT_AMT) FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d"
+                + " ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ?", Long.class, orderId);
+        jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_REASON_CD = 'FREE_THRESHOLD', FREE_DELIVERY_THRESHOLD_AMT = ? WHERE ORDER_ID = ?", net, orderId);
+        return jdbc.queryForObject("SELECT BASE_DELIVERY_FEE_AMT FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
     }
 
     private int notices(String typeCd, String key) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = ? AND SEND_KEY_VAL = ?", Integer.class, typeCd, key);
     }
+
+    private static final OrderHoldService.Requester PHONE_ORDERER = new OrderHoldService.Requester("ORDERER", "PHONE", "ORDER_INFO_MATCH");
 
     private static OrderCreateRequest.Address newAddress() {
         return new OrderCreateRequest.Address("이수령", "010-9876-5432", "03925", "서울특별시 마포구 월드컵로 240", null,
@@ -526,8 +543,8 @@ class CustomerCancelReturnTest {
     void holdThenRelease() {
         Paid p = paid(1);
         assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
-        code(() -> asWorker(() -> holds.hold(p.orderNo(), "OTHER", " ", orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
-        code(() -> asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, orderVer(p.orderId()) - 1)), ErrorCode.ROW_VERSION_CONFLICT);
+        code(() -> asWorker(() -> holds.hold(p.orderNo(), "OTHER", " ", null, orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
+        code(() -> asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, null, orderVer(p.orderId()) - 1)), ErrorCode.ROW_VERSION_CONFLICT);
         assertThat(hold(p, "RESALE_SUSPECTED", "같은 주소 30분 안 8벌").shipmentRequestCnt()).isEqualTo(1);
         assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_REASON_CD, HOLD_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
                 .containsEntry("HOLD_YN", "Y").containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HOLD_AT", NOW);
@@ -546,6 +563,16 @@ class CustomerCancelReturnTest {
         Map<String, Object> h = jdbc.queryForMap("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_RELEASED'", p.requestId());
         assertThat(h).containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("CREATED_BY", "21");
         code(() -> unhold(p, "REVIEW_CLEARED"), ErrorCode.ORDER_NOT_HELD);
+        // 처리 기록: 보류 행(사유·메모·기본 요청자) → 해제 행(대상 = 보류 행, ADMIN_ACTION) (구현 IM-456 A)
+        List<Map<String, Object>> rec = records(p.orderId());
+        assertThat(rec).hasSize(2);
+        assertThat(rec.get(0)).containsEntry("ORDER_CHANGE_TYPE_CD", "HOLD").containsEntry("CHANGE_REASON_CD", "RESALE_SUSPECTED")
+                .containsEntry("CHANGE_REASON_CN", "같은 주소 30분 안 8벌").containsEntry("REQUESTER_TYPE_CD", "ADMIN").containsEntry("REQUEST_CHANNEL_CD", "INTERNAL")
+                .containsEntry("PAYMENT_ID", null).containsEntry("PII_RETENTION_REASON_CD", "ORDER_TRANSACTION").containsEntry("RECORDED_AT", NOW);
+        assertThat((String) rec.get(0).get("AFTER_VALUE_JSON")).contains("RESALE_SUSPECTED");
+        assertThat(rec.get(1)).containsEntry("ORDER_CHANGE_TYPE_CD", "HOLD_RELEASE").containsEntry("CHANGE_REASON_CD", "ADMIN_ACTION")
+                .containsEntry("TARGET_ORDER_RECORD_ID", rec.get(0).get("ORDER_RECORD_ID"));
+        assertThat((String) rec.get(1).get("AFTER_VALUE_JSON")).contains("REVIEW_CLEARED");
         assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
         // 출고가 끝난 주문은 보류를 받지 않는다
         code(() -> hold(p, "RESALE_SUSPECTED", null), ErrorCode.ORDER_NOT_HOLDABLE);
@@ -560,6 +587,16 @@ class CustomerCancelReturnTest {
         assertThat(jdbc.queryForMap("SELECT ORDER_STATUS_CD, HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_ID, HOLD_RELEASED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
                 .containsEntry("ORDER_STATUS_CD", "ALL_CANCELED").containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "ORDER_CLOSED")
                 .containsEntry("HOLD_RELEASED_ADMIN_ID", null).containsEntry("HOLD_RELEASED_AT", NOW);
+        // 자동 해제 행 (구현 IM-456 A)과 보유 기산일·예정일 (구현 IM-457 A): 주문 상세·결제·처리 기록 모두 오늘 + 5년
+        List<Map<String, Object>> rec = records(p.orderId());
+        assertThat(rec).hasSize(2);
+        assertThat(rec.get(1)).containsEntry("ORDER_CHANGE_TYPE_CD", "HOLD_RELEASE").containsEntry("CHANGE_REASON_CD", "ORDER_CLOSED")
+                .containsEntry("REQUESTER_TYPE_CD", "SYSTEM").containsEntry("REQUEST_CHANNEL_CD", "INTERNAL")
+                .containsEntry("TARGET_ORDER_RECORD_ID", rec.get(0).get("ORDER_RECORD_ID"));
+        LocalDate base = NOW.toLocalDate(), end = base.plusYears(5);
+        for (String t : List.of("ORD_ORDER_DETAIL", "PAY_PAYMENT", "ORD_ORDER_RECORD"))
+            assertThat(jdbc.queryForList("SELECT DISTINCT CONCAT(PII_RETENTION_BASE_DT, '/', PII_RETENTION_END_DT) FROM " + t + " WHERE ORDER_ID = ?",
+                    String.class, p.orderId())).as(t).containsExactly(base + "/" + end);
     }
 
     // ---------------------------------------------------------------- 배송지 변경 (OC-224 C, AD-50 A, 구현 IM-404 A~IM-406 A)
@@ -570,19 +607,157 @@ class CustomerCancelReturnTest {
         Paid p = paid(1);
         byte[] oldHash = jdbc.queryForObject("SELECT DELIVERY_ADDRESS_HASH FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", byte[].class, p.orderId());
         long ver = orderVer(p.orderId());
-        OrderHoldService.Done d = asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), ver));
+        OrderHoldService.Done d = asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, ver));
         assertThat(d.changedItems()).contains("RECIPIENT_NM", "RECIPIENT_MOBILE_PHONE_NUMBER_ENC", "ROAD_ADDR", "DETAIL_ADDRESS_ENC", "DELIVERY_PLACE_CD",
                 "ENTRANCE_ACCESS_ENC", "DELIVERY_REQUEST_ENC").doesNotContain("REMOTE_AREA_CD");
         Map<String, Object> det = jdbc.queryForMap("SELECT * FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", p.orderId());
         assertThat(det).containsEntry("ROAD_ADDR", "서울특별시 마포구 월드컵로 240").containsEntry("RECIPIENT_NM", "이수령").containsEntry("REMOTE_AREA_CD", "NONE");
         assertThat((byte[]) det.get("DELIVERY_ADDRESS_HASH")).isNotEqualTo(oldHash);
         assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
-        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), ver)), ErrorCode.ROW_VERSION_CONFLICT);
+        // 처리 기록: 바꾸기 전 배송지는 암호문 한 칸, 변경 이력 ID = 자기 행, 결제 조정 0·도서산간 NONE (구현 IM-456 A)
+        Map<String, Object> r1 = records(p.orderId()).get(0);
+        assertThat(r1).containsEntry("ORDER_CHANGE_TYPE_CD", "DELIVERY_ADDRESS").containsEntry("ORDER_CHANGE_HIST_ID", r1.get("ORDER_RECORD_ID"))
+                .containsEntry("PAYMENT_ADJUSTMENT_AMT", java.math.BigDecimal.ZERO).containsEntry("BEFORE_REMOTE_AREA_CD", "NONE").containsEntry("AFTER_REMOTE_AREA_CD", "NONE")
+                .containsEntry("SUPERSEDED_ORDER_RECORD_ID", null).containsEntry("IDENTITY_CHECK_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST");
+        assertThat(ntfCipher.decryptToString((byte[]) r1.get("BEFORE_PERSONAL_VALUE_ENC"))).contains("김주문", "01012345678", "101동 1001호");
+        // 바뀐 것이 없으면 400, 한 번 더 바꾸면 새 행이 앞 행을 대체한 기록으로 가리킨다
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, new OrderHoldService.Requester("ORDERER", "CUSTOMER_SCREEN", "NONE"),
+                orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, new OrderHoldService.Requester("ORDERER", "PHONE", "VERIFICATION_CODE"),
+                orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, ver)), ErrorCode.ROW_VERSION_CONFLICT);
         assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
         ShipmentRow s = asWorker(() -> work.createShipment(List.of(p.requestId())));
         assertThat(jdbc.queryForMap("SELECT RECIPIENT_NM, ROAD_ADDR FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", s.shipmentId))
                 .containsEntry("RECIPIENT_NM", "이수령").containsEntry("ROAD_ADDR", "서울특별시 마포구 월드컵로 240");
-        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), orderVer(p.orderId()))), ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED);
+        code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId()))), ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED);
+    }
+
+    // ---------------------------------------------------------------- 면제 배송비 차감 (주문 OC-373 B, 구현 IM-460 A)
+
+    @Test
+    @DisplayName("면제 배송비: 반품으로 남은 금액이 기준 아래가 되는 회차에서 기본 배송비를 한 번 빼고, 다음 회차·마지막 회차 보정에서 되돌리지 않는다")
+    void waivedFeeDeducted() {
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        assertThat(fee).isPositive();
+        long pay = itemPaymentAmt(p.orderItemId());
+        ReturnResult r1 = giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+        assertThat(r1.waivedDeliveryFeeDeductedAmt()).isEqualTo(fee);
+        assertThat(r1.refundAmt()).isEqualTo(Math.floorDiv(pay, 2L) - fee);
+        ReturnResult r2 = giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 30), LocalDate.of(2026, 12, 7));
+        assertThat(r2.waivedDeliveryFeeDeductedAmt()).isZero();
+        assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay - fee);
+        // 전량 반품 이력 상세 사유는 마지막 회차 문장 (차감 없음)
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND NEW_STATUS_CD = 'RETURNED'",
+                String.class, p.orderItemId())).doesNotContain("면제 배송비");
+    }
+
+    @Test
+    @DisplayName("면제 배송비: 등급 무료배송 주문은 빼지 않는다")
+    void gradeFreeNotDeducted() {
+        Paid p = deliveredTwo();
+        assertThat(giveBack(p, 2, 2, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7)).waivedDeliveryFeeDeductedAmt()).isZero();
+    }
+
+    @Test
+    @DisplayName("동시성: 같은 주문의 반품 두 건이 동시에 들어와도 면제 배송비는 한 번만 빠진다 (주문 행 잠금)")
+    void waivedFeeOnceConcurrent() throws Exception {
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        long ver = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<Long>> fs = new java.util.ArrayList<>();
+        for (int k = 0; k < 2; k++) {
+            LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, k);
+            fs.add(ex.submit(() -> { go.await();
+                for (int tries = 0; ; tries++) {
+                    try {
+                        long v = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+                        return asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, v)))
+                                .waivedDeliveryFeeDeductedAmt();
+                    } catch (BusinessException e) {
+                        if (e.code() != ErrorCode.ROW_VERSION_CONFLICT || tries > 5) throw e;
+                    }
+                }
+            }));
+        }
+        go.countDown();
+        long total = 0;
+        for (Future<Long> f : fs) total += f.get(60, TimeUnit.SECONDS);
+        ex.shutdown();
+        assertThat(total).isEqualTo(fee);
+        assertThat(ver).isPositive();
+        assertThat(jdbc.queryForObject("SELECT SUM(REFUND_TOTAL_AMT) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE ?", Long.class,
+                "WITHDRAW:" + p.orderItemId() + ":%")).isEqualTo(itemPaymentAmt(p.orderItemId()) - fee);
+    }
+
+    @Test
+    @DisplayName("동시성: 보류와 배송지 변경이 같은 행 버전으로 겹치면 하나만 되고, 처리 기록은 된 쪽 1행만 남는다 (주문 행 잠금, 구현 IM-461 A)")
+    void holdVersusAddressRecords() throws Exception {
+        Paid p = paid(1);
+        long ver = orderVer(p.orderId());
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Future<String> h = ex.submit(() -> { go.await(); try { asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, null, ver)); return "OK"; }
+                catch (BusinessException e) { return e.code().name(); } });
+        Future<String> a = ex.submit(() -> { go.await(); try { asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, ver)); return "OK"; }
+                catch (BusinessException e) { return e.code().name(); } });
+        go.countDown();
+        List<String> outs = List.of(h.get(60, TimeUnit.SECONDS), a.get(60, TimeUnit.SECONDS));
+        ex.shutdown();
+        assertThat(outs).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
+        assertThat(records(p.orderId())).hasSize(1);
+        assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
+    }
+
+    // ---------------------------------------------------------------- 개인정보 파기 (배치 BT-67 A, 구현 IM-459 A)
+
+    @Test
+    @DisplayName("개인정보 파기: 파기 예정일이 지난 주문의 정해진 칸만 NULL, 도로명 주소·금액은 남김. 출고는 예정일이 지났을 때만, 정의서 파기 칸과 프로시저 목록 대조")
+    void piiPurge() {
+        Paid p = paid(1);
+        asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId())));
+        long w = ship(p, 1, NOW);
+        long shipmentId = jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", Long.class, w);
+        // 다른 테스트 데이터 행은 건드리지 않게 이번 실행 동안 예정일을 미룬다
+        List<Map<String, Object>> others = jdbc.queryForList("SELECT ORDER_ID, PII_RETENTION_END_DT FROM ORD_ORDER_DETAIL"
+                + " WHERE PII_RETENTION_END_DT < CURDATE() AND PII_PURGED_AT IS NULL AND ORDER_ID <> ?", p.orderId());
+        List<Map<String, Object>> otherShips = jdbc.queryForList("SELECT SHIPMENT_ID, PII_RETENTION_END_DT FROM DLV_SHIPMENT"
+                + " WHERE PII_RETENTION_END_DT < CURDATE() AND PII_PURGED_AT IS NULL AND SHIPMENT_ID <> ?", shipmentId);
+        others.forEach(o -> jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_END_DT = '9999-12-31' WHERE ORDER_ID = ?", o.get("ORDER_ID")));
+        otherShips.forEach(o -> jdbc.update("UPDATE DLV_SHIPMENT SET PII_RETENTION_END_DT = '9999-12-31' WHERE SHIPMENT_ID = ?", o.get("SHIPMENT_ID")));
+        try {
+            jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = '2025-01-01' WHERE ORDER_ID = ?", p.orderId());
+            jdbc.execute("CALL ORD_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+            Map<String, Object> d = jdbc.queryForMap("SELECT * FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", p.orderId());
+            for (String c : List.of("RECIPIENT_NM", "RECIPIENT_MOBILE_PHONE_NUMBER_ENC", "RECIPIENT_MOBILE_PHONE_NUMBER_HASH", "DETAIL_ADDRESS_ENC",
+                    "ENTRANCE_ACCESS_ENC", "DELIVERY_REQUEST_ENC", "DELIVERY_ADDRESS_HASH")) assertThat(d.get(c)).as(c).isNull();
+            assertThat(d.get("ROAD_ADDR")).isEqualTo("서울특별시 마포구 월드컵로 240");
+            assertThat(d.get("PII_PURGED_AT")).isNotNull();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_RECORD WHERE ORDER_ID = ? AND PII_PURGED_AT IS NOT NULL AND BEFORE_PERSONAL_VALUE_ENC IS NULL",
+                    Integer.class, p.orderId())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT PII_PURGED_AT IS NOT NULL FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Integer.class, p.paymentId())).isEqualTo(1);
+            // 출고는 아직 예정일이 없어(주문이 끝나지 않음) 남는다
+            assertThat(jdbc.queryForObject("SELECT RECIPIENT_NM FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", String.class, shipmentId)).isEqualTo("이수령");
+            jdbc.update("UPDATE DLV_SHIPMENT SET PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = '2025-01-01' WHERE SHIPMENT_ID = ?", shipmentId);
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);   // 하루 한 번 작업이라 앞 실행 행을 지우고 다시 돌린다
+            jdbc.execute("CALL ORD_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+            Map<String, Object> s2 = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", shipmentId);
+            for (String c : List.of("RECIPIENT_NM", "RECIPIENT_MOBILE_PHONE_NUMBER_ENC", "DETAIL_ADDRESS_ENC", "DELIVERY_REQUEST_ENC")) assertThat(s2.get(c)).as(c).isNull();
+            assertThat(s2.get("ROAD_ADDR")).isNotNull();
+        } finally {
+            others.forEach(o -> jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_END_DT = ? WHERE ORDER_ID = ?", o.get("PII_RETENTION_END_DT"), o.get("ORDER_ID")));
+            otherShips.forEach(o -> jdbc.update("UPDATE DLV_SHIPMENT SET PII_RETENTION_END_DT = ? WHERE SHIPMENT_ID = ?", o.get("PII_RETENTION_END_DT"), o.get("SHIPMENT_ID")));
+        }
+        // 정의서가 파기 대상으로 적은 칸과 프로시저가 비우는 칸이 같은지 (구현 IM-459 A): 개인정보 칸 중 파기 뒤 남기는 칸은 도로명·지번·우편번호뿐
+        String proc = jdbc.queryForObject("SELECT ROUTINE_DEFINITION FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'ORD_PII_PURGE_RUN'",
+                String.class);
+        List<String> pii = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ORD_ORDER_DETAIL'"
+                + " AND (COLUMN_NAME LIKE '%\\_ENC' OR COLUMN_NAME LIKE '%\\_HASH' OR COLUMN_NAME = 'RECIPIENT_NM')", String.class);
+        assertThat(pii).isNotEmpty().allSatisfy(c -> assertThat(proc).contains(c + " = NULL"));
     }
 
     // ---------------------------------------------------------------- 동시성 (구현 IM-410 A)
@@ -594,7 +769,7 @@ class CustomerCancelReturnTest {
         long ver = orderVer(p.orderId());
         ExecutorService ex = Executors.newFixedThreadPool(2);
         CountDownLatch go = new CountDownLatch(1);
-        Future<String> h = ex.submit(() -> { go.await(); try { asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, ver)); return "OK"; }
+        Future<String> h = ex.submit(() -> { go.await(); try { asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, null, ver)); return "OK"; }
                 catch (BusinessException e) { return e.code().name(); } });
         Future<String> r = ex.submit(() -> { go.await(); try { return asWorker(() -> work.release(p.requestId())).done() ? "OK" : "BLOCKED"; }
                 catch (BusinessException e) { return e.code().name(); } });
@@ -617,7 +792,7 @@ class CustomerCancelReturnTest {
         long ver = orderVer(p.orderId());
         ExecutorService ex = Executors.newFixedThreadPool(2);
         CountDownLatch go = new CountDownLatch(1);
-        Callable<String> task = () -> { go.await(); try { asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), ver)); return "OK"; }
+        Callable<String> task = () -> { go.await(); try { asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, ver)); return "OK"; }
                 catch (BusinessException e) { return e.code().name(); } };
         Future<String> a = ex.submit(task);
         Future<String> b = ex.submit(task);

@@ -272,6 +272,16 @@
     </select>
 
     <!-- 반품 확인 대상: 주문 상품과 그 상품을 내보낸 출고·창고, 회원 (OC-371 A) -->
+    <select id="findFreeShippingBasis" resultType="map">
+        SELECT DELIVERY_FEE_DISCOUNT_REASON_CD, FREE_DELIVERY_THRESHOLD_AMT, BASE_DELIVERY_FEE_AMT FROM ORD_ORDER WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="findFreeShippingItems" resultType="map">
+        SELECT i.ORDER_ITEM_ID, i.PRODUCT_AMT, d.ITEM_DISCOUNT_AMT
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId}
+    </select>
+
     <select id="findWithdrawalTarget" resultType="map">
         SELECT i.ORDER_ID, i.SKU_ID,
                (SELECT MAX(w.SHIPMENT_ID) FROM DLV_WAYBILL_ITEM wi

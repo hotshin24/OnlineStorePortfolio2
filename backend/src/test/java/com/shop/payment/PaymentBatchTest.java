@@ -244,6 +244,51 @@ class PaymentBatchTest {
     }
 
     @Test
+    @DisplayName("결제 만료 주문: 보유 사유 EXPIRED_ORDER·만료일 + 30일, 예정일이 지나면 삭제 작업이 주문·결제를 지우고 번호를 재사용 금지 값으로. 알림이 가리키면 건너뜀 (구현 IM-457 A·IM-458 A)")
+    void expiredOrderPurge() {
+        String a = newOrder();
+        startCard(a);
+        overdue(a);
+        String b = newOrder();
+        startCard(b);
+        overdue(b);
+        batch.expireOverdueOrders();
+        long aId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, a);
+        long bId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, b);
+        assertThat(jdbc.queryForMap("SELECT PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", aId))
+                .containsEntry("PII_RETENTION_REASON_CD", "EXPIRED_ORDER")
+                .containsEntry("PII_RETENTION_BASE_DT", java.sql.Date.valueOf(NOW.toLocalDate()))
+                .containsEntry("PII_RETENTION_END_DT", java.sql.Date.valueOf(NOW.toLocalDate().plusDays(30)));
+        List<String> payNos = jdbc.queryForList("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = ?", String.class, aId);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_END_DT = '2025-01-01' WHERE ORDER_ID IN (?, ?)", aId, bId);
+        // b는 알림 발송 행이 가리킨다 (테스트 데이터 주문 알림 행을 복사)
+        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'SYS_NOTIFICATION_SEND'"
+                + " AND COLUMN_NAME <> 'NOTIFICATION_SEND_ID' AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION", String.class);
+        String sel = String.join(", ", cols.stream().map(c -> c.equals("ORDER_ID") ? String.valueOf(bId) : c.equals("SEND_KEY_VAL") ? "'PURGE-TEST'" : c.equals("VENDOR_REQUEST_NO") ? "NULL" : c).toList());
+        long maxSend = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
+        jdbc.update("INSERT INTO SYS_NOTIFICATION_SEND (" + String.join(", ", cols) + ") SELECT " + sel
+                + " FROM SYS_NOTIFICATION_SEND WHERE ORDER_ID IS NOT NULL ORDER BY NOTIFICATION_SEND_ID LIMIT 1");
+        try {
+            jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?", Integer.class, aId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?", Integer.class, aId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Integer.class, aId)).isZero();
+            assertThat(jdbc.queryForList("SELECT CONCAT(RESERVED_KEY_TYPE_CD, ':', RESERVED_KEY_VAL) FROM SYS_RESERVED_KEY WHERE RESERVE_REASON_CD = 'PAYMENT_EXPIRED_DELETE'"
+                    + " AND (RESERVED_KEY_VAL = ? OR RESERVED_KEY_VAL IN (" + String.join(",", payNos.stream().map(x -> "'" + x + "'").toList()) + "))", String.class, a))
+                    .hasSize(1 + payNos.size()).contains("ORDER_NO:" + a);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?", Integer.class, bId)).isEqualTo(1);
+            Map<String, Object> run = jdbc.queryForMap("SELECT BATCH_RUN_STATUS_CD, RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
+                    + " WHERE j.JOB_CD = 'ORD_EXPIRED_ORDER_PURGE' ORDER BY r.BATCH_RUN_ID DESC LIMIT 1");
+            assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+            assertThat(String.valueOf(run.get("RESULT_SUMMARY_JSON"))).contains("\"deletedOrders\": 1").contains("\"skippedReferencedOrders\": 1");
+        } finally {
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
+            jdbc.update("DELETE FROM SYS_RESERVED_KEY WHERE RESERVE_REASON_CD = 'PAYMENT_EXPIRED_DELETE' AND SOURCE_TABLE_NM IN ('ORD_ORDER', 'PAY_PAYMENT')"
+                    + " AND CREATED_BY = 'ORD_EXPIRED_ORDER_PURGE'");
+        }
+    }
+
+    @Test
     @DisplayName("만료 배치: 결과 불명 결제가 있는 주문은 기한이 지나도 만료하지 않는다")
     void expirySkipsUnknown() {
         String orderNo = newOrder();

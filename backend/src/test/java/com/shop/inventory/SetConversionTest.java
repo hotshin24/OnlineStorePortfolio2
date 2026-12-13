@@ -101,7 +101,7 @@ class SetConversionTest {
         assertThat(r.replayed()).isFalse();
         assertThat(normal(11)).isEqualTo(15);
         assertThat(normal(12)).isEqualTo(5);
-        assertThat(normal(13)).isEqualTo(5);
+        assertThat(normal(13)).isEqualTo(4);   // 파자마 하의 정상 1 + 3 (테스트 데이터 주문 7 반품, 주문 OC-381 A)
         assertThat(jdbc.queryForList("SELECT CONCAT(STOCK_LEDGER_REASON_CD, ' ', NORMAL_DELTA_QTY, ' ', LEDGER_KEY_VAL) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ? ORDER BY 1",
                 String.class, maxLedger)).containsExactly("SET_BREAKDOWN_IN 3 SET_BREAKDOWN_IN:" + key + ":12", "SET_BREAKDOWN_IN 3 SET_BREAKDOWN_IN:" + key + ":13",
                 "SET_BREAKDOWN_OUT -3 SET_BREAKDOWN_OUT:" + key + ":11");
@@ -135,7 +135,7 @@ class SetConversionTest {
             jdbc.update("UPDATE INV_STOCK SET ALLOCATED_QTY = 0 WHERE STOCK_ID = 12");
         }
         assertThat(normal(11)).isEqualTo(18);
-        assertThat(normal(13)).isEqualTo(2);
+        assertThat(normal(13)).isEqualTo(1);   // 테스트 데이터 정상 1 (주문 OC-381 A)
         assertThat(max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER")).isEqualTo(maxLedger);
         assertThat(totals()).containsExactly("7:3:1", "8:3:1");
 

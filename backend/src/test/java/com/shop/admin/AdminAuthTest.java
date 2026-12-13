@@ -52,6 +52,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -258,6 +259,7 @@ class AdminAuthTest {
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         for (Map<String, Object> r : savedStock)
@@ -362,6 +364,37 @@ class AdminAuthTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("N")).andExpect(jsonPath("$.order.HOLD_RELEASED_ADMIN_ID").value(7));
         assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'ORD_ORDER' AND TARGET_ID = ?"
                 + " ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction, orderId)).containsExactly("STATUS_CHANGE", "STATUS_CHANGE");
+        // 처리 기록 2행: 요청자·접수 경로를 생략하면 ADMIN·INTERNAL (구현 IM-455 A·IM-456 A)
+        assertThat(jdbc.queryForList("SELECT CONCAT(ORDER_CHANGE_TYPE_CD, '/', REQUESTER_TYPE_CD, '/', REQUEST_CHANNEL_CD) FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?"
+                + " ORDER BY ORDER_RECORD_ID", String.class, orderId)).containsExactly("HOLD/ADMIN/INTERNAL", "HOLD_RELEASE/ADMIN/INTERNAL");
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
+    }
+
+    @Test
+    @DisplayName("배송지 변경 HTTP: 요청자·접수 경로·본인 확인 방법이 없거나 고객 화면 경로면 400, 모두 맞으면 200과 처리 기록 1행 (구현 IM-455 A)")
+    void addressChangeHttp() throws Exception {
+        long req = paidRequest();
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId);
+        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        String url = "/api/admin/orders/" + orderNo + "/delivery-address";
+        String addr = "\"address\": {\"recipientNm\": \"이수령\", \"recipientPhone\": \"010-9876-5432\", \"postalCode\": \"03925\","
+                + " \"roadAddr\": \"서울특별시 마포구 월드컵로 240\", \"detailAddress\": \"2층\", \"legalDongCd\": \"1144012700\"}";
+        long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        Login cs = fullLogin("md.kim", 7);
+        mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"rowVersion\": " + ver + "}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"requesterTypeCd\": \"ORDERER\", \"requestChannelCd\": \"CUSTOMER_SCREEN\","
+                        + " \"identityCheckMethodCd\": \"ORDER_INFO_MATCH\", \"rowVersion\": " + ver + "}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"requesterTypeCd\": \"ORDERER\", \"requestChannelCd\": \"PHONE\","
+                        + " \"identityCheckMethodCd\": \"ORDER_INFO_MATCH\", \"memo\": \"고객 전화\", \"rowVersion\": " + ver + "}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForMap("SELECT ORDER_CHANGE_TYPE_CD, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, IDENTITY_CHECK_METHOD_CD, CHANGE_REASON_CD, CHANGE_REASON_CN,"
+                + " ORDER_CHANGE_HIST_ID = ORDER_RECORD_ID AS SELF_ID, BEFORE_PERSONAL_VALUE_ENC IS NOT NULL AS HAS_ENC FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?", orderId))
+                .containsEntry("ORDER_CHANGE_TYPE_CD", "DELIVERY_ADDRESS").containsEntry("REQUESTER_TYPE_CD", "ORDERER").containsEntry("REQUEST_CHANNEL_CD", "PHONE")
+                .containsEntry("IDENTITY_CHECK_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST")
+                .containsEntry("CHANGE_REASON_CN", "고객 전화").containsEntry("SELF_ID", 1L).containsEntry("HAS_ENC", 1L);
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
     }
 

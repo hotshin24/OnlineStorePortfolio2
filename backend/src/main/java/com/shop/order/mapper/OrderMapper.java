@@ -79,6 +79,12 @@ public interface OrderMapper {
     /** ORDER_ID, SKU_ID, SHIPMENT_ID(그 주문 상품을 담은 마지막 출고) */
     java.util.Map<String, Object> findWithdrawalTarget(@Param("orderItemId") long orderItemId);
 
+    /** 면제 배송비 판정 (주문 OC-373 B, 구현 IM-460 A): 주문의 배송비 할인 사유·무료배송 기준·기본 배송비 */
+    java.util.Map<String, Object> findFreeShippingBasis(@Param("orderId") long orderId);
+
+    /** 면제 배송비 판정: 주문 상품마다 상품 금액·상품 할인 합계 (호출자가 주문 상품 상세를 잠근 뒤) */
+    List<java.util.Map<String, Object>> findFreeShippingItems(@Param("orderId") long orderId);
+
     int updateOrderSummaryStatus(OrderStatusChange change);
 
     // ---- 배송 완료·구매 확정 (IM-101~IM-113)

@@ -89,7 +89,8 @@ public class RefundRequestService {
      * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]).
      * 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null.
      */
-    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, LocalDate arrivedDt, LocalDateTime now) {
+    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt,
+                                             LocalDate arrivedDt, LocalDateTime now) {
         String key = "WITHDRAW:" + orderItemId + ":" + seq;
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
@@ -98,9 +99,19 @@ public class RefundRequestService {
         CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
         if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문 " + b.orderId + "의 승인된 결제가 없습니다.");
         long remaining = b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(orderItemId, null);
+        if (itemFinished) {
+            // 앞 회차에서 뺀 면제 배송비가 마지막 회차 보정으로 되돌아오지 않게 (IM-460 A): 앞 회차 원래 금액 − 실제 환불
+            long gross = 0;
+            for (int q : mapper.findPriorWithdrawalQtys(orderItemId, seq)) gross += Math.floorDiv(b.itemPaymentAmt * q, (long) b.orderQty);
+            remaining -= Math.max(0, gross - mapper.sumItemWithdrawalRefunds(orderItemId));
+        }
         long amount = itemFinished ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * qty, (long) b.orderQty));
+        // 면제 배송비는 이번 환불 금액을 넘지 않게 뺀다 (주문 OC-373 B, 구현 IM-460 A)
+        long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), Math.max(amount, 0));
+        amount -= deducted;
         if (amount <= 0) return null;
         RefundRequestRow r = new RefundRequestRow();
+        r.waivedDeliveryFeeDeductedAmt = deducted;
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
