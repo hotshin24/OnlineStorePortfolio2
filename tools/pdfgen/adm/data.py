@@ -486,11 +486,12 @@ assert all(a in _mn[m] for m, a in ISOLATION) and all(a in {x[0] for x in CODES[
 # AD-46 A (2026-12-13): 메뉴 목록 뒤에 더한 동작. 권한 ID는 MENUS 순서 뒤 끝에 이어 매기고(구현 시드 55번), 최고 관리자에게만 준다. MENUS 튜플은 그대로 둔다.
 LATE_ACTIONS = [('INV_STOCK', _A),  # 실사 조정·관리자 정정·이동 중 분실 정리의 승인 (재고 IC-541 A·IC-542 A, 구현 IM-304 A·IM-314 A)
                 ('PRD_MASTER', _A),  # 표준 컬러 초안 승인·반려, 등록자 ≠ 승인자 (상품 PC-354 A, 2026-12-13)
-                ('SYS_NOTIFICATION', _A)]  # 알림 템플릿 승인·반려·카카오 검수 결과 확인, 작성자 ≠ 승인자 (알림 NT-58 A, 2026-12-13)
+                ('SYS_NOTIFICATION', _A),  # 알림 템플릿 승인·반려·카카오 검수 결과 확인, 작성자 ≠ 승인자 (알림 NT-58 A, 2026-12-13)
+                ('ORD_ORDER', _W)]  # 주문 보류 걸기·해제, 출고 요청 뒤 배송지 변경 (AD-50 A, 2026-12-13). 반품 확인은 (DLV_SHIPMENT, WRITE) + 담당 창고 (AD-51 A)
 assert all(m in _mn and x not in _mn[m] and x in {y[0] for y in CODES['PERMISSION_ACTION_CD']} for m, x in LATE_ACTIONS)
 MENU_ACTIONS = {m: tuple(a) + tuple(x for mm, x in LATE_ACTIONS if mm == m) for m, a in _mn.items()}
 PERMISSION_ROW_CNT = sum(len(a) for a in MENU_ACTIONS.values())
 # 늦게 더한 동작을 받는 역할 (최고 관리자는 늦게 더한 동작을 모두 받는다). ROLES 튜플은 그대로 두고 여기서 합친다 (상품 PC-354 A)
-LATE_GRANTS = {'SUPER_ADMIN': list(LATE_ACTIONS), 'PRICE_APPROVER': [('PRD_MASTER', _A)]}
+LATE_GRANTS = {'SUPER_ADMIN': list(LATE_ACTIONS), 'PRICE_APPROVER': [('PRD_MASTER', _A)], 'CUSTOMER_SERVICE': [('ORD_ORDER', _W)]}  # AD-50 A: 고객 응대에 주문 쓰기
 ROLE_ACTIONS = {r: {m: tuple(a) + tuple(x for mm, x in LATE_GRANTS.get(r, []) if mm == m) for m, a in p.items()} for r, _n, _s, p in ROLES}
 assert all(m in ROLE_ACTIONS[r] or r == 'SUPER_ADMIN' for r, g in LATE_GRANTS.items() for m, _x in g)
