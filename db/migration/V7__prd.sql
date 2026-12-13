@@ -125,6 +125,7 @@ CREATE TABLE PRD_STYLE_CONTENT (
   SUMMARY_DESC VARCHAR(334) NULL COMMENT '상품 요약 설명 | Style Summary Description | 상품 결정 12 C.',
   DESIGNER_NOTE_CN VARCHAR(667) NULL COMMENT '디자이너 노트 | Designer Note Content',
   STYLING_TIP_CN VARCHAR(667) NULL COMMENT '스타일링 팁 | Styling Tip Content',
+  STORY_JSON JSON NULL COMMENT '상세 이야기 콘텐츠 | Product Story Content JSON | 상세 쪽 편집 구간(구현 IM-439 B: KEY POINT, 소개, STYLE INFO, FIT GUIDE, DETAIL POINT, ABOUT PRODUCTION, 주의사항)의 MD 문구. 키 keyPoints[{type, title, text}], intro{title, body}, styleInfo[품번], fitGuide{options[{key, label, note, imageUrl}], current}, detailPoints[{mediaId, title, text}], production{mediaId, title, body}, notices[문장]. 미디어 ID·품번은 값 참조(같은 스타일의 미디어·보이는 스타일인지는 애플리케이션 검사). 고객 화면 글이라 영어 (컬럼 검토 PC-357 A, 구현 IM-438 A).',
   TAG_JSON JSON NULL COMMENT '상품 태그 목록 | Style Tag List JSON | 태그 이름 배열 (# 없이). 태그 검색·모아 보기는 검색 엔진, 표기 통일은 관리 화면 자동 완성 (컬럼 검토 M-7 C, 상품 결정 38 B 변경).',
   META_TITLE_NM VARCHAR(67) NULL COMMENT '검색 노출 제목 (덮어쓰기) | Meta Title Override | NULL이면 상품명으로 자동 생성 (상품 결정 40 B).',
   META_DESC VARCHAR(167) NULL COMMENT '검색 노출 설명 (덮어쓰기) | Meta Description Override | NULL이면 요약 설명으로 자동 생성.',

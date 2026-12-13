@@ -91,7 +91,8 @@ public final class DemoSeed {
             if (!target.startsWith(mediaRoot)) throw new IllegalArgumentException("미디어 경로가 저장소 밖입니다: " + f[1]);
             Files.createDirectories(target.getParent());
             // thumbs/…는 데모 생성기가 잘라 만든 카드 썸네일 (db/demo/thumbs, IM-364 A), 나머지는 시안 images 폴더
-            Path from = f[0].startsWith("thumbs/") ? demoDir.resolve(f[0]) : source.resolve(f[0]);
+            // generated/…는 생성 요청으로 받은 핏 가이드·원단 사진 (db/demo/generated, 구현 IM-441 A)
+            Path from = f[0].startsWith("thumbs/") || f[0].startsWith("generated/") ? demoDir.resolve(f[0]) : source.resolve(f[0]);
             Files.copy(from, target, StandardCopyOption.REPLACE_EXISTING);
             n++;
         }

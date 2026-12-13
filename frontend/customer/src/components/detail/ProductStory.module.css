@@ -1,0 +1,415 @@
+/* 상세 이야기 구간 (구현 IM-439 B·IM-440 C): 지금 쪽과 같은 글꼴·색(세리프 제목, #333 글자·선, 베이지 바탕).
+   가운데 한 줄 최대 760px, KEY POINT만 You may also like와 같은 베이지 띠(--c-surface) */
+.story {
+  margin-top: 60px;
+}
+
+.inner {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ① KEY POINT */
+.keyPoint {
+  padding: 50px 20px;
+  background: var(--c-surface);
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--c-text-sub);
+}
+
+.title {
+  margin: 0 0 30px;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.points {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  padding: 30px 0;
+  list-style: none;
+  background: var(--c-bg);
+}
+
+.points li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.points li + li {
+  border-left: 1px solid var(--c-text);
+}
+
+.points strong {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.points p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+
+.icon {
+  width: 48px;
+  height: 56px;
+  color: var(--c-text);
+}
+
+/* ② 이름·스펙 */
+.spec {
+  padding: 60px 0 40px;
+  border-bottom: 1px solid var(--c-text);
+}
+
+.name {
+  margin: 0 0 24px;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 36px;
+  color: var(--c-text);
+}
+
+.spec dl {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 6px 16px;
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.spec dt {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.spec dd {
+  margin: 0;
+  color: var(--c-text-sub);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatches li {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+}
+
+.swatches li[aria-current="true"] {
+  outline: 1px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+/* ③ 소개 */
+.intro {
+  padding: 40px 0 50px;
+}
+
+.intro h3 {
+  margin: 0 0 16px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 30px;
+  color: var(--c-text);
+}
+
+.intro p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--c-text);
+}
+
+/* ④ 모델 사진 */
+/* 사진은 한 줄에 한 장 (참고 상세페이지처럼 길게) */
+.model {
+  display: grid;
+  gap: 40px;
+}
+
+.model figure {
+  margin: 0;
+}
+
+.model figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--c-text-sub);
+}
+
+.model figcaption b {
+  margin-right: 6px;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.frame,
+.frameSquare,
+.frameWide {
+  position: relative;
+  overflow: hidden;
+  background: var(--c-surface);
+}
+
+/* 시안 사진 비율 700:880 (IM-411 [보완]) */
+.frame {
+  aspect-ratio: 700 / 880;
+}
+
+.frameSquare {
+  aspect-ratio: 1 / 1;
+}
+
+.frameWide {
+  aspect-ratio: 3 / 2;
+}
+
+.frame img,
+.frameSquare img,
+.frameWide img {
+  object-fit: cover;
+}
+
+/* 사진이 아직 없을 때 (생성 요청 중) */
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px dashed var(--c-text-muted);
+  font-size: 13px;
+  text-align: center;
+  color: var(--c-text-sub);
+}
+
+/* 공통 구간 */
+.block {
+  padding-top: 70px;
+}
+
+.subTitle {
+  margin: 0 0 20px;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.lead {
+  margin: -6px 0 24px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-text);
+}
+
+/* ⑤ STYLE INFO */
+.styleInfo {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.styleInfo div {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.styleInfo dt {
+  border-right: 1px solid var(--c-text);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.styleInfo dd {
+  margin: 0;
+  color: var(--c-text);
+}
+
+.styleInfo a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ⑥ FIT GUIDE: 지금 핏은 #333 테두리와 체크 */
+.fits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fits li {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--c-text-sub);
+}
+
+.fits li .frame {
+  border: 2px solid transparent;
+}
+
+.fits li[aria-current="true"] .frame {
+  border-color: var(--c-text);
+}
+
+.fits strong {
+  margin-top: 6px;
+  font-size: 14px;
+  text-transform: uppercase;
+  color: var(--c-text-sub);
+}
+
+.fits li[aria-current="true"] strong,
+.fits li[aria-current="true"] span {
+  color: var(--c-text);
+}
+
+.check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c-text);
+}
+
+.check::after {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--c-bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  content: "";
+}
+
+/* ⑦ DETAIL POINT */
+.detailPoints {
+  display: grid;
+  gap: 40px 16px;
+}
+
+.detailPoints figure {
+  margin: 0;
+}
+
+.detailPoints figcaption {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--c-text);
+}
+
+.detailPoints b {
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+/* ⑧ ABOUT PRODUCTION */
+.productionText {
+  padding: 30px;
+  background: var(--c-surface);
+}
+
+.productionText h3 {
+  margin: 0 0 12px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 30px;
+  color: var(--c-text);
+}
+
+.productionText p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--c-text);
+}
+
+/* ⑨ 주의사항: #333 머리 띠, 테두리 */
+.notice {
+  margin: 70px 0 0;
+  border: 1px solid var(--c-text);
+}
+
+.notice h2 {
+  margin: 0;
+  padding: 14px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.notice ul {
+  margin: 0;
+  padding: 24px 24px 24px 44px;
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--c-text);
+}
+
+/* 디테일 컷은 한 줄에 3장 (모바일은 한 장씩, 사용자 지시 "디테일 컷은 원래대로 가자.. 1행 3열") */
+@media (min-width: 768px) {
+  .detailPoints {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

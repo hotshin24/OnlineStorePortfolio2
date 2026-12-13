@@ -311,6 +311,22 @@ class ProductQueryTest {
     }
 
     @Test
+    @Transactional
+    @DisplayName("상세 이야기 콘텐츠: STORY_JSON 그대로, STYLE INFO 품번은 보이는 상품만 저장 순서대로 (PC-357 A, IM-438 A·IM-439 B)")
+    void detailStory() throws Exception {
+        assertThat((Object) read(detail("MW26FWCT001", "PC"), "$.story")).isNull();
+        jdbc.update("UPDATE PRD_STYLE_CONTENT SET STORY_JSON = ? WHERE STYLE_ID = 1",
+                "{\"keyPoints\": [{\"type\": \"FIT\", \"title\": \"FIT\", \"text\": \"Long length\"}], \"styleInfo\": [\"MW26FWKN002\", \"NOPE0000\", \"MW26FWCT001\"]}");
+        MvcResult r = detail("MW26FWCT001", "PC");
+        assertThat((String) read(r, "$.story.keyPoints[0].text")).isEqualTo("Long length");
+        assertThat((Integer) read(r, "$.storyStyles.length()")).isEqualTo(2);
+        assertThat((String) read(r, "$.storyStyles[0].styleNo")).isEqualTo("MW26FWKN002");
+        assertThat((Object) read(r, "$.storyStyles[0].categoryNm")).isNotNull();
+        assertThat((Object) read(r, "$.storyStyles[0].colorDisplayNm")).isNotNull();
+        assertThat((String) read(r, "$.storyStyles[1].styleNo")).isEqualTo("MW26FWCT001");
+    }
+
+    @Test
     @DisplayName("장바구니 줄: SKU 목록 → 상품 정보·지금 가격·품절, 보이지 않는 SKU는 빠지고 50개 넘으면 400 (IM-383 A)")
     void bagSkus() throws Exception {
         MvcResult r = mvc.perform(get("/api/products/skus?ids=1,10,999999").header(CH, "PC")).andReturn();

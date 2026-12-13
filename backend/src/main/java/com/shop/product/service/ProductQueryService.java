@@ -132,10 +132,29 @@ public class ProductQueryService {
                 if (!c.soldOut) d.soldOut = false;
             }
         }
+        d.storyStyles = storyStyles(now, channel, d.story);
         Set<Long> colorIds = d.colors.stream().map(x -> x.styleColorId).collect(Collectors.toSet());
         d.media = mapper.findMedia(now, channel.name(), d.styleId).stream()
                 .filter(m -> m.styleColorId == null || colorIds.contains(m.styleColorId)).toList();
         return d;
+    }
+
+    private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
+
+    /** STYLE INFO 품번 목록(`STORY_JSON.styleInfo`) → 보이는 상품, 저장 순서대로 (구현 IM-439 B). JSON이 깨졌으면 빈 목록 */
+    private List<ProductDetail.StoryStyle> storyStyles(LocalDateTime now, SalesChannel channel, String story) {
+        if (story == null || story.isBlank()) return new java.util.ArrayList<>();
+        List<String> nos = new java.util.ArrayList<>();
+        try {
+            var info = JSON.readTree(story).get("styleInfo");
+            if (info != null && info.isArray()) info.forEach(n -> { if (n.isString()) nos.add(n.asString()); });
+        } catch (RuntimeException e) {
+            return new java.util.ArrayList<>();
+        }
+        if (nos.isEmpty()) return new java.util.ArrayList<>();
+        Map<String, ProductDetail.StoryStyle> found = mapper.findStoryStyles(now, channel.name(), nos).stream()
+                .collect(Collectors.toMap(x -> x.styleNo, Function.identity()));
+        return nos.stream().map(found::get).filter(java.util.Objects::nonNull).collect(Collectors.toCollection(java.util.ArrayList::new));
     }
 
     /** 장바구니 줄을 한 번에 읽을 수 있는 최대 SKU 수 = 브라우저 장바구니 줄 한도 (주문 OC-369 A) */

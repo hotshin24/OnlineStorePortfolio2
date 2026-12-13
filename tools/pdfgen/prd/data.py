@@ -447,6 +447,9 @@ table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과
   ('SUMMARY_DESC','상품 요약 설명','Style Summary Description','VARCHAR(334)','Y','','','상품 결정 12 C.'),
   ('DESIGNER_NOTE_CN','디자이너 노트','Designer Note Content','VARCHAR(667)','Y','','',''),
   ('STYLING_TIP_CN','스타일링 팁','Styling Tip Content','VARCHAR(667)','Y','','',''),
+  ('STORY_JSON','상세 이야기 콘텐츠','Product Story Content JSON','JSON','Y','','',
+   '상세 쪽 편집 구간(구현 IM-439 B: KEY POINT, 소개, STYLE INFO, FIT GUIDE, DETAIL POINT, ABOUT PRODUCTION, 주의사항)의 MD 문구. 키 `keyPoints`[{`type`, `title`, `text`}], `intro`{`title`, `body`}, `styleInfo`[품번], `fitGuide`{`options`[{`key`, `label`, `note`, `imageUrl`}], `current`}, `detailPoints`[{`mediaId`, `title`, `text`}], `production`{`mediaId`, `title`, `body`}, `notices`[문장]. '
+   '미디어 ID·품번은 값 참조(같은 스타일의 미디어·보이는 스타일인지는 애플리케이션 검사). 고객 화면 글이라 영어 (컬럼 검토 PC-357 A, 구현 IM-438 A).'),
   ('TAG_JSON','상품 태그 목록','Style Tag List JSON','JSON','Y','','','태그 이름 배열 (`#` 없이). 태그 검색·모아 보기는 검색 엔진, 표기 통일은 관리 화면 자동 완성 (컬럼 검토 M-7 C, 상품 결정 38 B 변경).'),
   ('META_TITLE_NM','검색 노출 제목 (덮어쓰기)','Meta Title Override','VARCHAR(67)','Y','','','NULL이면 상품명으로 자동 생성 (상품 결정 40 B).'),
   ('META_DESC','검색 노출 설명 (덮어쓰기)','Meta Description Override','VARCHAR(167)','Y','','','NULL이면 요약 설명으로 자동 생성.'),
@@ -1507,7 +1510,7 @@ for _t in T:
                     _cs[_i] = tuple(_c[:7]) + ((_c[7] + ' ' if _c[7] else '') + '데이터 변경 로그 대상 (SY-69 A).',) + tuple(_c[8:]); _n += 1
         assert _n == len(_DCL[_t['t']]), _t['t']
 # 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
-P1_UNCONFIRMED_COLS = {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
+P1_UNCONFIRMED_COLS = {('PRD_STYLE_CONTENT', 'STORY_JSON')} | {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
     | {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}  # PC-331 A·PC-332 A, PC-333 A
 P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A', 'PC-344 A', 'PC-345 A', 'PC-347 A']
 P1_UNCONFIRMED_TABLES = {'PRD_SALES_DAILY_STAT'}  # 1차 확정 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (2026-12-10 PC-334 A)

@@ -13,7 +13,23 @@ import { addToBag, BAG_MAX_LINES, BAG_MAX_QTY } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
+import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
 import styles from "./ProductView.module.css";
+
+function materialOf(product: ProductDetailData): string | null {
+  const read = (v: unknown): Record<string, unknown> | null => {
+    if (typeof v === "string") {
+      try {
+        return JSON.parse(v);
+      } catch {
+        return null;
+      }
+    }
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  };
+  const m = read(product.itemNoticeJson)?.["소재"] ?? read(product.itemNotice)?.["소재"];
+  return m == null ? null : String(m);
+}
 
 // 상품 상세 본문 (고객 04): 사진(IM-411 A) · 구매 칸 · 상세 정보 아코디언(IM-412 A).
 // 컬러를 바꾸면 같은 쪽 안에서 사진·가격·사이즈가 바뀌고 주소의 ?color=만 바꾼다 (IM-414 A, 뒤로 가기 기록은 쌓지 않음).
@@ -34,10 +50,13 @@ const DAY_TIME = new Intl.DateTimeFormat("en-GB", {
 function galleryFor(
   media: DetailMedia[],
   color: DetailColor | undefined,
+  skip: Set<number>,
 ): DetailMedia[] {
   const rank: Record<string, number> = { WEARING: 0, DETAIL: 1, MAIN: 2 };
   return media
     .filter((m) => m.mediaTypeCd !== "THUMBNAIL" && m.mediaTypeCd !== "SWATCH")
+    // 이야기 구간(디테일 포인트·원단)이 쓰는 사진은 갤러리에 두지 않음 (구현 IM-439 B)
+    .filter((m) => !skip.has(m.styleMediaId!))
     .filter(
       (m) => m.styleColorId == null || m.styleColorId === color?.styleColorId,
     )
@@ -71,9 +90,10 @@ export function ProductView({
   const color = colors[colorIdx];
   const skus = color?.skus ?? [];
   const sku = skus.find((k) => k.skuId === skuId);
+  const storySkip = useMemo(() => storyMediaIds(parseStory(product.story)), [product.story]);
   const media = useMemo(
-    () => galleryFor(product.media ?? [], color),
-    [product.media, color],
+    () => galleryFor(product.media ?? [], color, storySkip),
+    [product.media, color, storySkip],
   );
 
   // 1회 한도: 스타일·SKU 중 작은 값, 없으면 장바구니 줄 최대 수량 (IM-415 A, 화면 ⑩)
@@ -310,6 +330,8 @@ export function ProductView({
       </div>
 
       <ProductInfo product={product} color={color} />
+      {/* 상세 이야기 구간: 아코디언과 You may also like 사이 (구현 IM-440 C) */}
+      <ProductStory product={product} color={color} colors={colors} material={materialOf(product)} />
     </>
   );
 }

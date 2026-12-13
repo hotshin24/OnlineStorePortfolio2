@@ -145,7 +145,7 @@
                d.COUPON_EXCLUDED_YN, d.POINT_USE_EXCLUDED_YN, d.WITHDRAWAL_RESTRICTION_CD, d.WITHDRAWAL_RESTRICTION_NOTICE_CN,
                d.DELIVERY_TYPE_CD, d.BUNDLE_DELIVERY_YN, d.REVIEW_CNT, d.REVIEW_AVERAGE_RATING_VAL,
                t.MANUFACTURER_NM, t.IMPORTER_NM, t.MANUFACTURING_COUNTRY_JSON, t.ITEM_NOTICE_JSON, t.CARE_SYMBOL_JSON, t.SIZE_MEASUREMENT_JSON,
-               t.FIT_CD, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN,
+               t.FIT_CD, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN, t.STORY_JSON AS STORY,
                n.DISPLAY_CONTENT_HIST_ID AS ITEM_NOTICE_HIST_ID, n.CONTENT_JSON AS ITEM_NOTICE
           FROM PRD_STYLE s
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
@@ -182,6 +182,20 @@
           LEFT JOIN PRD_PRICE_HIST ph ON ph.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID
          WHERE c.STYLE_ID = #{styleId} AND <include refid="visibleColor"/>
          ORDER BY c.SORT_SN, c.STYLE_COLOR_ID
+    </select>
+
+    <!-- STYLE INFO 품번 (구현 IM-439 B): 보이는 스타일만, 대분류 영문 이름과 정렬 앞 보이는 컬러 -->
+    <select id="findStoryStyles" resultType="com.shop.product.domain.ProductDetail$StoryStyle">
+        SELECT s.STYLE_NO, s.STYLE_NM, big.CATEGORY_ENGLISH_NM AS CATEGORY_NM,
+               (SELECT col.COLOR_CD FROM PRD_STYLE_COLOR c JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+                 WHERE c.STYLE_ID = s.STYLE_ID AND <include refid="visibleColor"/> ORDER BY c.SORT_SN, c.STYLE_COLOR_ID LIMIT 1) AS COLOR_CD,
+               (SELECT c.COLOR_DISPLAY_NM FROM PRD_STYLE_COLOR c
+                 WHERE c.STYLE_ID = s.STYLE_ID AND <include refid="visibleColor"/> ORDER BY c.SORT_SN, c.STYLE_COLOR_ID LIMIT 1) AS COLOR_DISPLAY_NM
+          FROM PRD_STYLE s
+          JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+          JOIN PRD_CATEGORY big ON big.CATEGORY_PATH_KEY_VAL = SUBSTRING_INDEX(cat.CATEGORY_PATH_KEY_VAL, '/', 1)
+         WHERE s.STYLE_NO IN <foreach collection="styleNos" item="no" open="(" separator="," close=")">#{no}</foreach>
+           AND <include refid="visibleStyle"/>
     </select>
 
     <!-- 장바구니 줄 (구현 IM-383 A): 고객에게 보이는 스타일·컬러의 숨기지 않은 SKU만. 보이지 않는 SKU는 돌려주지 않고 화면이 구매 불가로 본다 -->

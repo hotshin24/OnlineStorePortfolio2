@@ -30,6 +30,10 @@ public interface ProductMapper {
 
     List<ProductDetail.Color> findColors(@Param("now") LocalDateTime now, @Param("styleId") long styleId);
 
+    /** STYLE INFO 품번 → 보이는 상품 (구현 IM-439 B) */
+    List<ProductDetail.StoryStyle> findStoryStyles(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                   @Param("styleNos") java.util.Collection<String> styleNos);
+
     /** 장바구니 줄: 보이는 스타일·컬러의 숨기지 않은 SKU (구현 IM-383 A) */
     List<com.shop.product.domain.BagSku> findBagSkus(@Param("now") LocalDateTime now, @Param("channel") String channel,
                                                      @Param("skuIds") java.util.Collection<Long> skuIds);

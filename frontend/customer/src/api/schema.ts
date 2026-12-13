@@ -875,6 +875,8 @@ export interface components {
             /** Format: int64 */
             itemNoticeHistId?: number;
             itemNotice?: string;
+            story?: string;
+            storyStyles?: components["schemas"]["StoryStyle"][];
             saleState?: string;
             soldOut?: boolean;
             deliveryFee?: components["schemas"]["DeliveryFee"];
@@ -895,6 +897,13 @@ export interface components {
             /** Format: int32 */
             remainingQty?: number;
             purchasable?: boolean;
+        };
+        StoryStyle: {
+            styleNo?: string;
+            styleNm?: string;
+            categoryNm?: string;
+            colorCd?: string;
+            colorDisplayNm?: string;
         };
         BagSku: {
             /** Format: int64 */

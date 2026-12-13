@@ -10,7 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seed as SEED
 import testdata_sql as TSQL
-import demo_crop as DC  # 카드 썸네일 자르기·제품 컷 고르기 (IM-364 A, IM-365 A)
+import demo_crop as DC
+import demo_story as DS  # 카드 썸네일 자르기·제품 컷 고르기 (IM-364 A, IM-365 A)
 
 # ---------------------------------------------------------------- 고른 스타일
 # (시안 이름 접두어, 시안 스타일 이름, 영문 상품명, 관리 분류 경로, 성별, 판매가, 컬러 최대 수)
@@ -299,6 +300,7 @@ def build(src):
         ids[k] += 1
         return ids[k] - 1
 
+    stories = []  # (스타일 ID, 품번, 성별, 대분류, 콘텐츠 행, 이야기) — 코디 품번은 모든 스타일을 만든 뒤 채운다 (IM-441 A)
     for n, (dept, key, name, path, gender, price, max_colors) in enumerate(STYLES):
         avail = sorted(c for (d, s, c) in imgs if d == dept and s == key)
         if not avail: sys.exit(f'이미지 없음: {dept}{key}')
@@ -374,6 +376,9 @@ def build(src):
             # 제품 컷 (IM-365 A): 컬러마다 MAIN, 카드에 마우스를 올리면 보임. 나머지 사진은 착용·상세 3장까지
             plan = []
             cut = os.path.basename(DC.product_cut([os.path.join(src, f) for f in all_a], path.split('/')[0])) if all_a else None
+            # 디테일 포인트 확대 3장 (IM-441 A): 첫 컬러의 제품 컷(없으면 첫 사진)을 위·가운데·아래로 잘라 상세 사진 행으로. 갤러리에는 보이지 않음(화면이 story 미디어를 뺌)
+            if ci == 0 and all_a:
+                point_files = DS.detail_crops(os.path.join(src, cut or all_a[0]), THUMB_DIR, style_no, large)
             if all_a:  # 컬러마다 (카드에서 컬러를 고르면 사진도 바뀜, IM-364 A·IM-365 A [보완])
                 tf = f'{style_no}_{cm["COLOR_CD"]}_thumb.webp'
                 DC.make_thumb(os.path.join(src, all_a[0]), os.path.join(THUMB_DIR, tf), path.split('/')[0])
@@ -381,6 +386,11 @@ def build(src):
             if cut: plan.append((cut, 'MAIN'))
             rest = [f for f in all_a if f != cut][:3]
             plan += [(f, 'WEARING' if j == 0 else 'DETAIL') for j, f in enumerate(rest)] + [(f, 'SWATCH') for f in swatch]
+            if ci == 0 and all_a:
+                plan += [('thumbs/' + f, 'DETAIL') for f in point_files]
+                fam0 = DS.family(comp, name, path)
+                if DS.fabric_image(fam0): plan.append((DS.fabric_image(fam0), 'FABRIC_CLOSEUP'))
+            story_media = {}
             for j, (f, typ) in enumerate(plan):
                 mid_ = nxt('MEDIA')
                 rel = f'demo/{style_no}/{os.path.basename(f)}'
@@ -388,10 +398,13 @@ def build(src):
                 m = copy.deepcopy(tmpl['MEDIA'])
                 m.update(STYLE_MEDIA_ID=mid_, STYLE_ID=sid, STYLE_COLOR_ID=scid, MEDIA_TYPE_CD=typ, MEDIA_TITLE_NM=f'{name} {disp} {j + 1}',
                          ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=os.path.basename(f), MIME_TYPE_VAL='image/webp',
-                         FILE_BYTE_SIZE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else os.path.join(src, f)), FILE_SHA256_HASH=f'SHA256({os.path.basename(f)})', PIXEL_WIDTH_VAL=None, PIXEL_HEIGHT_VAL=None,
+                         FILE_BYTE_SIZE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else (os.path.join(DS.GEN_DIR, f[10:]) if f.startswith('generated/') else os.path.join(src, f))), FILE_SHA256_HASH=f'SHA256({os.path.basename(f)})', PIXEL_WIDTH_VAL=None, PIXEL_HEIGHT_VAL=None,
                          FILE_RETAIN_UNTIL_AT=None, DELETED_BY_TYPE_CD=None, DELETED_BY=None, DELETED_AT=None, CAPTURED_AT=None,
                          FOCAL_X_RT=None, FOCAL_Y_RT=None, CREATED_AT='2026-10-20 11:00:00', FILE_REVIEWED_AT='2026-10-20 11:00:00')
                 rows['PRD_STYLE_MEDIA'].append(m)
+                if ci == 0 and f.startswith('thumbs/') and '_point' in f: story_media.setdefault('points', []).append(mid_)
+                if ci == 0 and typ == 'FABRIC_CLOSEUP': story_media['production'] = mid_
+            if ci == 0: first_story_media = story_media
             for si, size in enumerate(sizes):
                 skid = nxt('SKU')
                 sk = copy.deepcopy(tmpl['PRD_SKU'])
@@ -410,6 +423,12 @@ def build(src):
                              STOCK_GRADE_CANDIDATE_MONTH_CNT=None, STOCK_QUANTITY_CHANGED_AT='2026-11-01 00:00:00', LAST_INBOUND_AT='2026-10-30 15:00:00',
                              LAST_OUTBOUND_AT=None, CREATED_AT='2026-10-30 15:00:00')
                 rows['INV_STOCK'].append(sk_st)
+        # 상세 이야기 콘텐츠 (상품 PC-357 A, 구현 IM-438 A·IM-439 B·IM-441 A)
+        sm = locals().get('first_story_media') or {}
+        sto, fam, fit_key = DS.story(large, name, path, comp, summary, gender, sm.get('points', []), sm.get('production'))
+        ct['FIT_CD'] = DS.fit_cd(large, fit_key)
+        stories.append((sid, style_no, gender, large, ct, sto))
+        first_story_media = None
         nt = copy.deepcopy(tmpl['NOTICE'])
         group = small['ITEM_NOTICE_GROUP_CD']
         nt.update(DISPLAY_START_AT=at, CREATED_AT=at)
@@ -421,6 +440,16 @@ def build(src):
                          ('세탁방법 및 취급 시 주의사항', 'See care symbols' if large not in ('SHOES', 'BAG') else 'Keep away from water and direct sunlight'),
                          ('품질보증기준', '1 year from purchase'), ('A/S 책임자와 전화번호', 'Customer Service 1588-0000')]), ensure_ascii=False))
         rows['PRD_DISPLAY_CONTENT_HIST'].append(nt)
+    # 코디 품번 (STYLE INFO, IM-439 B): 자기 자신 + 같은 성별(공용 포함)의 다른 대분류 상품 3개, 대분류 순서 고정, 스타일 번호로 돌려 고름
+    order_l = ['OUTER', 'TOP', 'BOTTOM', 'DRESS', 'SHOES', 'BAG', 'ACC']
+    for sid_, no_, gd, lg, ct_, sto in stories:
+        picks = [no_]
+        for lg2 in order_l:
+            if lg2 == lg or len(picks) >= 4: continue
+            cand = [x for x in stories if x[3] == lg2 and (x[2] == gd or 'UNISEX' in (x[2], gd))]
+            if cand: picks.append(cand[sid_ % len(cand)][1])
+        sto['styleInfo'] = picks
+        ct_['STORY_JSON'] = json.dumps(sto, ensure_ascii=False)
     r1 = copy.deepcopy(tmpl['REQUEST'])
     r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
               TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))
@@ -433,6 +462,8 @@ def build(src):
                     'PRD_DISPLAY_CONTENT_HIST', 'INV_STOCK']
     image_list += [(f, f'editorial/{f}') for fs in EDITORIAL.values() for f in fs]
     image_list += [(f, f'editorial/{f}') for f in HOME_EDITORIAL]
+    # 생성한 핏 가이드 사진 (db/demo/generated/fit, 있을 때만)
+    image_list += sorted({(f'generated/{o["imageUrl"][len("editorial/"):]}', o['imageUrl']) for *_, sto in stories for o in sto['fitGuide']['options'] if o['imageUrl']})
     return T, rows, order, image_list
 
 
