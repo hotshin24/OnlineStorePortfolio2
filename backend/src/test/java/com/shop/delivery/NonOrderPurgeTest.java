@@ -1,0 +1,117 @@
+package com.shop.delivery;
+
+import com.shop.TestcontainersConfiguration;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 비주문 출고 정리 DLV_NON_ORDER_PURGE (배송 DC-229 A, 재고 IC-291 A, 구현 IM-326 A·IM-329 A).
+ * 테스트 데이터 출고 요청 3(협찬) → 출고 3 → 운송장 3을 쓰고, 프로시저를 직접 부른 뒤 테스트 트랜잭션을 되돌린다.
+ */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import(TestcontainersConfiguration.class)
+@Transactional
+class NonOrderPurgeTest {
+
+    @Autowired JdbcTemplate jdbc;
+
+    /** 출고 3을 배송 완료로 바꾸고 출고·종결 일시를 준다 (오늘 기준 상대 날짜는 DB의 CURDATE()) */
+    private void delivered(String shippedAtExpr, String closedAtExpr) {
+        jdbc.update("UPDATE DLV_SHIPMENT SET SHIPMENT_STATUS_CD = 'DELIVERED', DELIVERED_WAYBILL_CNT = VALID_WAYBILL_CNT, SHIPPED_AT = " + shippedAtExpr
+                + ", DELIVERED_AT = " + closedAtExpr + ", CLOSED_AT = " + closedAtExpr + " WHERE SHIPMENT_ID = 3");
+    }
+
+    private Map<String, Object> lastRun() {
+        return jdbc.queryForMap("SELECT r.* FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
+                + " WHERE j.JOB_CD = 'DLV_NON_ORDER_PURGE' ORDER BY r.BATCH_RUN_ID DESC LIMIT 1");
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    @Test
+    @DisplayName("종결 + 1년이 지나면 수령인 정보만 비우고 행은 남김 (사업연도 신고기한 + 5년 전), 다시 돌려도 그대로")
+    void purgesPiiAfterOneYear() {
+        delivered("CURDATE() - INTERVAL 13 MONTH", "CURDATE() - INTERVAL 13 MONTH + INTERVAL 1 DAY");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        Map<String, Object> run = lastRun();
+        assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+        assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedShipments\": 1").contains("\"deletedShipments\": 0");
+        Map<String, Object> s = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3");
+        assertThat(s.get("RECIPIENT_NM")).isNull();
+        assertThat(s.get("RECIPIENT_MOBILE_PHONE_NUMBER_ENC")).isNull();
+        assertThat(s.get("ROAD_ADDR")).isNull();
+        assertThat(s.get("DETAIL_ADDRESS_ENC")).isNull();
+        assertThat(s.get("PII_PURGED_AT")).isNotNull();
+        assertThat(s.get("UPDATED_BY")).isEqualTo("DLV_NON_ORDER_PURGE");
+        // 주문 출고는 건드리지 않음
+        assertThat(jdbc.queryForObject("SELECT RECIPIENT_NM FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 1", String.class)).isNotNull();
+
+        Object purgedAt = s.get("PII_PURGED_AT");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        assertThat(jdbc.queryForObject("SELECT PII_PURGED_AT FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3", Object.class)).isEqualTo(purgedAt);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = 3")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("1년이 안 되면 아무것도 바꾸지 않음")
+    void keepsWithinOneYear() {
+        delivered("CURDATE() - INTERVAL 2 MONTH", "CURDATE() - INTERVAL 2 MONTH + INTERVAL 1 DAY");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        assertThat(lastRun().get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedShipments\": 0");
+        assertThat(jdbc.queryForObject("SELECT RECIPIENT_NM FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3", String.class)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("출고 사업연도 법인세 신고기한 + 5년이 지나면 상태 이력 → 운송장 상품 → 운송장 → 요청 상품 → 요청 → 출고를 지움")
+    void deletesRowsAfterTaxDeadlinePlusFiveYears() {
+        delivered("'2019-03-01 10:00:00'", "'2019-03-02 10:00:00'");   // 2019 사업연도 신고기한 2020-03-31 + 5년 = 2025-03-31
+        List<Long> waybills = jdbc.queryForList("SELECT WAYBILL_ID FROM DLV_WAYBILL WHERE SHIPMENT_ID = 3", Long.class);
+        assertThat(waybills).isNotEmpty();
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        Map<String, Object> run = lastRun();
+        assertThat(run.get("BATCH_RUN_STATUS_CD")).as(String.valueOf(run.get("ERROR_SUMMARY_CN"))).isEqualTo("SUCCEEDED");
+        assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"deletedShipments\": 1").contains("\"deletedRequests\": 1");
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = 3")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = 3")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = 3")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = 3 OR SHIPMENT_ID = 3")).isZero();
+        // 주문 출고·요청은 그대로
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (1, 2)")).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID IN (1, 2, 4)")).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("주문 요청과 합포장된 비주문 출고는 개인정보도 행도 건드리지 않음 (주문 쪽 기한, 구현 IM-326 A)")
+    void skipsShipmentMergedWithOrder() {
+        delivered("'2019-03-01 10:00:00'", "'2019-03-02 10:00:00'");
+        // 주문 요청 2의 요청 상품 4를 운송장 3에도 담는다 (생성 컬럼은 빼고 복사)
+        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()"
+                + " AND TABLE_NAME = 'DLV_WAYBILL_ITEM' AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION", String.class);
+        String list = String.join(", ", cols);
+        jdbc.update("INSERT INTO DLV_WAYBILL_ITEM (" + list + ") SELECT " + selectWith3(cols) + " FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4");
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN()");
+        Map<String, Object> run = lastRun();
+        assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"mergedWithOrderShipments\": 1").contains("\"deletedShipments\": 0")
+                .contains("\"piiPurgedShipments\": 0");
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3 AND RECIPIENT_NM IS NOT NULL")).isEqualTo(1);
+    }
+
+    private static String selectWith3(List<String> cols) {
+        return String.join(", ", cols.stream().map(c -> c.equals("WAYBILL_ID") ? "3" : c).toList());
+    }
+}

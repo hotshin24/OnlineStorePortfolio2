@@ -56,6 +56,11 @@ public class ProductChangeLog {
                 LocalDateTime.now(clock));
     }
 
+    /** 가격 이력 적용 종료 일시 (SY-69 A, 구현 IM-327 A): 종료 변경 반영·스타일 전체 특가 연장·앞당기기·처음 종료 정하기 */
+    public void priceEnd(long priceHistId, Object before, Object after) {
+        diff("PRD_PRICE_HIST", priceHistId, Map.of("APPLY_END_AT", pair(before, after)), null);
+    }
+
     private void diff(String table, long id, Map<String, Object[]> pairs, String desc) {
         Map<String, Object[]> changed = new LinkedHashMap<>();
         pairs.forEach((c, p) -> { if (!Objects.equals(p[0], p[1])) changed.put(c, p); });

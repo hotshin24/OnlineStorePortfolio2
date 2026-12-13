@@ -54,7 +54,11 @@ public class PriceChangeService {
     private final ProductProperties props;
     private final Clock clock;
 
-    public PriceChangeService(PriceChangeMapper mapper, PriceBatchMapper locks, PriceBatchService batch, ProductProperties props, Clock clock) {
+    private final ProductChangeLog changeLog;
+
+    public PriceChangeService(PriceChangeMapper mapper, PriceBatchMapper locks, PriceBatchService batch, ProductProperties props, Clock clock,
+                              ProductChangeLog changeLog) {
+        this.changeLog = changeLog;
         this.mapper = mapper;
         this.locks = locks;
         this.batch = batch;
@@ -70,7 +74,7 @@ public class PriceChangeService {
 
     /**
      * 종료 변경 한 줄 (IM-159 A, IM-160 A). 대상이 컬러 판매가 행이면 종료 변경 행(처음 종료 정하기·연장·앞당기기),
-     * 스타일 전체 판매가 행이면 연장만 받아 새 복귀 행을 서버가 만든다 (IM-158 A). 재요청 원래 행은 컬러만 (IM-162 A)
+     * 스타일 전체 판매가 행이면 새 복귀 행을 서버가 만든다: 연장(IM-158 A)과 앞당기기·처음 종료 정하기(PC-345 A, 구현 IM-324 A·IM-325 A). 재요청 원래 행은 컬러만 (IM-162 A)
      */
     public record EndChange(Long priceHistId, LocalDateTime newApplyEndAt, String reasonCd, String reasonCn, Long retryOfEndChangeId) {}
 
@@ -251,18 +255,31 @@ public class PriceChangeService {
             for (EndPlan p : plans) {
                 if (p.styleId() != s) continue;
                 if (p.styleWide()) {
-                    Set<Long> skip = new HashSet<>();
-                    skip.add(p.target().priceHistId);
-                    restoresOf(lk.rows, p.target()).forEach(r -> skip.add(r.priceHistId));
-                    PriceRow back = before.styleSaleExcluding(p.after(), skip);
-                    BigDecimal amt = back != null ? back.salePriceAmt : p.oldRestore().salePriceAmt;
-                    long prev = back != null ? back.priceHistId : p.oldRestore().previousPriceHistId;
+                    BigDecimal amt;
+                    long prev;
+                    if ("EXTEND".equals(p.type())) {
+                        Set<Long> skip = new HashSet<>();
+                        skip.add(p.target().priceHistId);
+                        restoresOf(lk.rows, p.target()).forEach(r -> skip.add(r.priceHistId));
+                        PriceRow back = before.styleSaleExcluding(p.after(), skip);
+                        amt = back != null ? back.salePriceAmt : p.oldRestore().salePriceAmt;
+                        prev = back != null ? back.priceHistId : p.oldRestore().previousPriceHistId;
+                    } else {
+                        // 앞당기기는 대체할 복귀 행 금액 그대로, 처음 종료 정하기는 특가 시작 직전 스타일 판매가 (구현 IM-325 A)
+                        PriceRow back = "SHORTEN".equals(p.type()) ? null : previousStyleSale(lk.rows, p.target());
+                        if (!"SHORTEN".equals(p.type()) && back == null)
+                            throw invalid("스타일 " + s + " 특가 " + p.target().priceHistId + "를 끝낸 뒤 돌아갈 판매가가 없습니다 (특가 시작 전 판매가 없음).");
+                        amt = back != null ? back.salePriceAmt : p.oldRestore().salePriceAmt;
+                        prev = back != null ? back.priceHistId : p.oldRestore().previousPriceHistId;
+                        if (amt.compareTo(before.listAmt(p.after())) > 0)
+                            throw invalid("돌아갈 판매가 " + amt + "원이 " + p.after() + " 정가보다 높습니다 (PC-5 A): 가격 이력 " + p.target().priceHistId);
+                    }
                     PriceHistInsert h = restoreRow(req.priceChangeRequestId, s, p.after(), amt, prev);
                     h.extendedSalePriceHistId = p.target().priceHistId;
-                    h.replacedRestorePriceHistId = p.oldRestore().priceHistId;
+                    h.replacedRestorePriceHistId = p.oldRestore() == null ? null : p.oldRestore().priceHistId;
                     mapper.insertHist(h);
                     histIds.add(h.priceHistId);
-                    endResults.add(new EndChangeResult(null, p.target().priceHistId, "EXTEND", "PENDING", null, h.priceHistId));
+                    endResults.add(new EndChangeResult(null, p.target().priceHistId, p.type(), "PENDING", null, h.priceHistId));
                     continue;
                 }
                 PriceEndChangeRow e = new PriceEndChangeRow();
@@ -364,11 +381,11 @@ public class PriceChangeService {
             throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "반영 마감이 지났습니다 (" + deadline + "): 이미 끝난 특가를 되살리거나 지난 시각으로 앞당기지 않습니다.");
         PriceRow oldRestore = null;
         if (t.styleColorId == null) {
-            if (!"EXTEND".equals(type))
-                throw invalid("스타일 전체 특가는 연장만 받습니다. 앞당기기·처음 종료 정하기는 상품 설계 결정 뒤에 합니다 (IM-158 A): " + t.priceHistId);
             if (e.retryOfEndChangeId() != null) throw invalid("재요청 원래 행은 컬러 종료 변경에만 둡니다 (IM-162 A).");
-            oldRestore = restoresOf(lk.rows, t).stream().filter(r -> r.applyStartAt.equals(t.applyEndAt)).findFirst()
-                    .orElseThrow(() -> new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "연장할 특가의 반영 전 복귀 행이 없습니다: " + t.priceHistId));
+            // 연장·앞당기기는 기존 복귀 행을 대체하고, 처음 종료 정하기는 대체할 복귀 행이 없다 (PC-345 A)
+            if (!"SET_END".equals(type))
+                oldRestore = restoresOf(lk.rows, t).stream().filter(r -> r.applyStartAt.equals(t.applyEndAt)).findFirst()
+                        .orElseThrow(() -> new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "종료를 바꿀 특가의 반영 전 복귀 행이 없습니다: " + t.priceHistId));
         } else if (e.retryOfEndChangeId() != null) {
             PriceEndChangeRow o = mapper.findEndChange(e.retryOfEndChangeId());
             if (o == null || !List.of("NOT_APPLIED", "WITHDRAWN").contains(o.endChangeStatusCd) || !Objects.equals(o.priceHistId, t.priceHistId))
@@ -428,7 +445,8 @@ public class PriceChangeService {
         for (PriceRow r : own) {
             if (!r.waiting() || r.extendedSalePriceHistId == null) continue;
             PriceRow t = find(rows, r.extendedSalePriceHistId), old = find(rows, r.replacedRestorePriceHistId);
-            if (t == null || old == null) continue;
+            // 앞당기기·처음 종료 정하기는 할인이 줄어드는 변경이라 한도 판정에 넣지 않음 (PC-345 A)
+            if (t == null || old == null || !r.applyStartAt.isAfter(old.applyStartAt)) continue;
             Pair e = tl.pairOver(t, old.applyStartAt, r.applyStartAt);
             if (e != null && (p == null || e.deeper(p))) p = e;
         }
@@ -451,14 +469,21 @@ public class PriceChangeService {
             for (PriceRow r : rows) {
                 if (!Objects.equals(r.priceChangeRequestId, requestId) || !r.waiting() || r.extendedSalePriceHistId == null) continue;
                 PriceRow t = byId(rows, r.extendedSalePriceHistId);
+                LocalDateTime oldEnd = t.applyEndAt;
+                String type = oldEnd == null ? "SET_END" : r.applyStartAt.isAfter(oldEnd) ? "EXTEND" : "SHORTEN";
                 if (mapper.changeHistEnd(t.priceHistId, r.applyStartAt, requestId, now, audit) != 1)
-                    throw new BusinessException(ErrorCode.PRICE_EXTENSION_TARGET_CHANGED, "연장할 특가 " + t.priceHistId + "이 끝났거나 철회됐습니다.");
-                withdrawBy(r.replacedRestorePriceHistId, adminId, "DISCOUNT_EXTENDED", null, now, audit);
+                    throw new BusinessException(ErrorCode.PRICE_EXTENSION_TARGET_CHANGED, "종료를 바꿀 특가 " + t.priceHistId + "이 끝났거나 철회됐습니다.");
+                // 기존 복귀 행: 연장이면 할인 연장으로, 앞당기기면 다른 변경으로 대체(대체 행 = 새 복귀 행)로 철회 (PC-277 A, PC-345 A)
+                if (r.replacedRestorePriceHistId != null) {
+                    if ("EXTEND".equals(type)) withdrawBy(r.replacedRestorePriceHistId, adminId, "DISCOUNT_EXTENDED", null, now, audit);
+                    else if (mapper.withdrawRowBy(r.replacedRestorePriceHistId, adminId, "SUPERSEDED", null, r.priceHistId, now, audit) != 1)
+                        throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "대체할 복귀 행 " + r.replacedRestorePriceHistId + "이 이미 반영·철회됐습니다.");
+                    byId(rows, r.replacedRestorePriceHistId).withdrawnAt = now;
+                }
                 t.applyEndAt = r.applyStartAt;
                 t.applyEndChangeRequestId = requestId;
-                PriceRow old = byId(rows, r.replacedRestorePriceHistId);
-                old.withdrawnAt = now;
-                out.add(new EndChangeResult(null, t.priceHistId, "EXTEND", "APPLIED", null, r.priceHistId));
+                changeLog.priceEnd(t.priceHistId, oldEnd, r.applyStartAt);   // 데이터 변경 로그 (SY-69 A, 구현 IM-327 A)
+                out.add(new EndChangeResult(null, t.priceHistId, type, "APPLIED", null, r.priceHistId));
             }
         }
         for (PriceEndChangeRow e : mapper.lockPendingEndChanges(requestId)) {
@@ -502,6 +527,7 @@ public class PriceChangeService {
                     throw new IllegalStateException("종료 변경 " + e.priceEndChangeId + " 반영하지 않음 기록 실패");
             } else {
                 if (mapper.markEndChangeApplied(e.priceEndChangeId, now, audit) != 1) throw new IllegalStateException("종료 변경 " + e.priceEndChangeId + " 반영 실패");
+                changeLog.priceEnd(t.priceHistId, t.applyEndAt, e.afterApplyEndAt);   // 데이터 변경 로그 (SY-69 A, 구현 IM-327 A)
                 t.applyEndAt = e.afterApplyEndAt;
                 t.applyEndChangeRequestId = requestId;
             }
@@ -520,6 +546,7 @@ public class PriceChangeService {
                 String why = null;
                 if (t == null || t.withdrawnAt != null || t.endedAt != null) why = "TARGET_CLOSED";
                 else if (!t.isSale() || t.styleColorId != null || "RESTORE".equals(t.priceChangeReasonCd)) why = "TARGET_NOT_STYLE_SALE";
+                else if (r.replacedRestorePriceHistId == null) { if (t.applyEndAt != null) why = "RESTORE_MISMATCH"; }   // 처음 종료 정하기 (PC-345 A)
                 else if (old == null || !old.waiting()) why = "RESTORE_APPLIED_OR_WITHDRAWN";
                 else if (!"RESTORE".equals(old.priceChangeReasonCd) || old.styleColorId != null || !Objects.equals(t.applyEndAt, old.applyStartAt))
                     why = "RESTORE_MISMATCH";
@@ -821,6 +848,17 @@ public class PriceChangeService {
                 && (Objects.equals(x.extendedSalePriceHistId, r.priceHistId)
                 || (Objects.equals(x.priceChangeRequestId, r.priceChangeRequestId) && x.extendedSalePriceHistId == null
                     && r.applyEndAt != null && r.applyEndAt.equals(x.applyStartAt)))).toList();
+    }
+
+    /**
+     * 스타일 전체 특가 시작 직전에 적용되던 스타일 판매가 (처음 종료 정하기의 복귀 금액, 구현 IM-325 A).
+     * 반영된 특가는 직전 행을 끝냈으므로(ENDED_AT) 끝난 행도 포함하고, 철회된 행과 컬러 행은 뺀다 (반영 해석)
+     */
+    private static PriceRow previousStyleSale(List<PriceRow> rows, PriceRow target) {
+        LocalDateTime start = PriceTimeline.eff(target);
+        return rows.stream().filter(x -> x.isSale() && x.styleColorId == null && x.withdrawnAt == null && x.priceHistId.longValue() != target.priceHistId
+                        && PriceTimeline.eff(x).isBefore(start))
+                .max(Comparator.comparing(PriceTimeline::eff).thenComparing(x -> x.priceHistId)).orElse(null);
     }
 
     /** 정가 행 철회로 판매가가 남은 정가보다 높아지면 거부 (PC-287 A). 함께 철회하는 판매가 행은 빠진다 */

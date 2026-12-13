@@ -36,12 +36,17 @@ public class OrderQueryService {
         this.clock = clock;
     }
 
-    /** from·to는 주문 일자(포함). 비우면 최근 n개월(OC-90 A 기본 3개월)부터 오늘까지 */
+    /** from·to는 주문 일자(포함). 비우면 최근 n개월(OC-90 A 기본 3개월)부터 오늘까지. 최대 12개월·시작일 최근 5년 (CM-45 A) */
     public List<OrderSummary> list(long memberId, LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now(clock);
         LocalDate t = to == null ? today : to;
         LocalDate f = from == null ? t.minusMonths(props.listDefaultMonths()) : from;
         if (f.isAfter(t)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "조회 시작일이 종료일보다 늦습니다.");
+        // 한 번에 12개월, 시작일은 최근 5년 안 (CM-45 A). 넘으면 잘라 주지 않고 400 (구현 IM-328 A)
+        if (t.isAfter(f.plusMonths(props.listMaxMonths())))
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "주문 목록은 한 번에 " + props.listMaxMonths() + "개월까지 조회할 수 있습니다.");
+        if (f.isBefore(today.minusYears(props.listMaxStartYears())))
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "조회 시작일은 최근 " + props.listMaxStartYears() + "년 안이어야 합니다.");
         return mapper.findMemberOrders(memberId, f.atStartOfDay(), t.plusDays(1).atStartOfDay(), MAX_LIST);
     }
 

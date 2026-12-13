@@ -189,6 +189,9 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForObject("SELECT SALE_STATUS_CHANGED_AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 5", LocalDateTime.class)).isEqualTo(NOW);
         as(MD, () -> lifecycle.changeSku(7, Action.SUSPEND, "STOCK_ISSUE", null));
         assertThat(saleStatus("PRD_SKU", "SKU_ID", 7)).isEqualTo("SUSPENDED");
+        // 법령 위반 사유 (상품 PC-346 A, 구현 IM-323 A)
+        as(MD, () -> lifecycle.changeSku(8, Action.SUSPEND, "LEGAL_ISSUE", "KC 인증 확인 중"));
+        assertThat(lastHist("PRD_SKU", 8).get("CHANGE_REASON_CD")).isEqualTo("LEGAL_ISSUE");
         assertError(() -> as(MD, () -> lifecycle.changeSku(7, Action.RESUME, null, "x".repeat(335))), ErrorCode.STYLE_INPUT_INVALID);
     }
 

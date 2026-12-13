@@ -113,7 +113,7 @@ class PriceEndChangeTest {
 
     final Map<String, List<Map<String, Object>>> saved = new HashMap<>();
     final String updCols = ", UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
-    long maxHist, maxReq, maxEnd, maxRun, maxSession, maxCode, maxLog;
+    long maxHist, maxReq, maxEnd, maxRun, maxSession, maxCode, maxLog, maxChange;
     List<Map<String, Object>> savedAdmins;
 
     @BeforeEach
@@ -126,6 +126,7 @@ class PriceEndChangeTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         RESTORE.forEach((k, cols) -> {
             String[] t = k.split(":");
             saved.put(k, jdbc.queryForList("SELECT " + t[1] + ", " + cols + updCols + " FROM " + t[0]));
@@ -155,6 +156,7 @@ class PriceEndChangeTest {
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
+        jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
         for (Map<String, Object> r : savedAdmins)
@@ -266,12 +268,11 @@ class PriceEndChangeTest {
     }
 
     @Test
-    @DisplayName("입력 검증: 복귀 행 대상, 스타일 전체 앞당기기 (IM-158 A), 같은 종료, 시작보다 이른 종료, 기타 사유 상세, 같은 대상 두 번")
+    @DisplayName("입력 검증: 복귀 행 대상, 같은 종료, 시작보다 이른 종료, 기타 사유 상세, 같은 대상 두 번")
     void validation() {
         Created s = create(MD, "스타일 특가", sale(3, null, 55_200, D8, D10));
         long special = s.priceHistIds().get(0), back = s.priceHistIds().get(1);
         assertError(() -> createEnd(MD, "x", null, end(back, D12, "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_INVALID);
-        assertError(() -> createEnd(MD, "x", null, end(special, D8.plusDays(1), "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_INVALID);
         assertError(() -> createEnd(MD, "x", null, end(special, D10, "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_INVALID);
         long color = create(MD, "컬러 특가", sale(5, 6L, 25_000, D8, D10)).priceHistIds().getFirst();
         assertError(() -> createEnd(MD, "x", null, end(color, D8.minusHours(1), "STOCK_SHORTAGE")), ErrorCode.PRICE_REQUEST_INVALID);
@@ -320,6 +321,94 @@ class PriceEndChangeTest {
         batch.applyPrices();
         assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
         assertThat(hist(special).get("ENDED_AT")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("스타일 전체 특가 앞당기기 (PC-345 A, 구현 IM-324 A·IM-325 A): 결재 없이 반영, 새 복귀 행은 기존 복귀 금액, 기존 복귀 행은 대체 철회, 변경 로그, 지난 시각 409")
+    void styleShorten() {
+        Created s = create(MD, "스타일 특가", sale(3, null, 55_200, D8, D12));
+        long special = s.priceHistIds().get(0), oldBack = s.priceHistIds().get(1);
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        // 반영 마감(새 종료)이 지났으면 409
+        assertError(() -> createEnd(MD, "x", null, end(special, D8.plusSeconds(30), "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
+
+        Created e = createEnd(MD, "앞당기기", null, end(special, D10, "CAMPAIGN_PLAN"));
+        assertThat(e.approvalStatusCd()).isEqualTo("NOT_REQUIRED");
+        EndChangeResult r = e.endChanges().getFirst();
+        assertThat(r.endChangeTypeCd()).isEqualTo("SHORTEN");
+        assertThat(r.statusCd()).isEqualTo("APPLIED");
+        Map<String, Object> nb = hist(r.restorePriceHistId());
+        assertThat(nb.get("PRICE_CHANGE_REASON_CD")).isEqualTo("RESTORE");
+        assertThat(l(nb.get("SALE_PRICE_AMT"))).isEqualTo(69_000);
+        assertThat(nb.get("APPLY_START_AT")).isEqualTo(D10);
+        assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
+        assertThat(l(nb.get("REPLACED_RESTORE_PRICE_HIST_ID"))).isEqualTo(oldBack);
+        assertThat(hist(oldBack).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("SUPERSEDED");
+        assertThat(l(hist(oldBack).get("SUPERSEDED_BY_PRICE_HIST_ID"))).isEqualTo(r.restorePriceHistId());
+        assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
+        assertThat(hist(special).get("ORIGINAL_APPLY_END_AT")).isEqualTo(D12);
+        // 데이터 변경 로그 (SY-69 A, 구현 IM-327 A)
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ID = ? AND DATA_CHANGE_LOG_ID > ?",
+                special, maxChange);
+        assertThat(String.valueOf(log.get("BEFORE_VALUE_JSON"))).contains("2026-12-12");
+        assertThat(String.valueOf(log.get("AFTER_VALUE_JSON"))).contains("2026-12-10");
+        assertThat(log.get("CREATED_BY")).isEqualTo(String.valueOf(MD));
+
+        clock.set(D10.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
+        assertThat(hist(special).get("ENDED_AT")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("스타일 전체 특가 처음 종료 정하기 (PC-345 A): 대체할 복귀 행 없이 특가 시작 직전 판매가로 복귀, 돌아갈 판매가가 없으면 400")
+    void styleSetEnd() {
+        // 처음 판매가(14)에는 직전 판매가가 없다
+        assertError(() -> createEnd(MD, "x", null, end(14, D12, "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_INVALID);
+
+        Created s = create(MD, "종료 없는 마크다운", sale(3, null, 59_000, D8, null));
+        assertThat(s.priceHistIds()).hasSize(1);
+        long special = s.priceHistIds().getFirst();
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        Created e = createEnd(MD, "처음 종료", null, end(special, D12, "CAMPAIGN_PLAN"));
+        EndChangeResult r = e.endChanges().getFirst();
+        assertThat(r.endChangeTypeCd()).isEqualTo("SET_END");
+        assertThat(r.statusCd()).isEqualTo("APPLIED");
+        Map<String, Object> nb = hist(r.restorePriceHistId());
+        assertThat(l(nb.get("SALE_PRICE_AMT"))).isEqualTo(69_000);
+        assertThat(l(nb.get("PREVIOUS_PRICE_HIST_ID"))).isEqualTo(14);
+        assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
+        assertThat(nb.get("REPLACED_RESTORE_PRICE_HIST_ID")).isNull();
+        assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ID = ? AND DATA_CHANGE_LOG_ID > ?",
+                Integer.class, special, maxChange)).isEqualTo(1);
+        clock.set(D12.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
+    }
+
+    @Test
+    @DisplayName("동시성 ③ 같은 스타일 전체 특가를 같은 시각으로 앞당기는 두 요청: 하나만 반영, 다른 하나는 같은 종료라 400, 살아 있는 복귀 행은 하나")
+    void concurrentShorten() throws Exception {
+        long special = create(MD, "스타일 특가", sale(3, null, 55_200, D8, D12)).priceHistIds().getFirst();
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        List<Object> out = parallel(() -> tryCreateEnd(special), () -> tryCreateEnd(special));
+        assertThat(out).containsExactlyInAnyOrder("OK", "PRICE_REQUEST_INVALID");
+        assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE STYLE_ID = 3 AND PRICE_CHANGE_REASON_CD = 'RESTORE'"
+                + " AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL AND PRICE_HIST_ID > ?", Integer.class, maxHist)).isEqualTo(1);
+    }
+
+    private String tryCreateEnd(long special) {
+        try {
+            createEnd(MD, "앞당기기", null, end(special, D10, "CAMPAIGN_PLAN"));
+            return "OK";
+        } catch (BusinessException be) {
+            return be.code().name();
+        }
     }
 
     @Test

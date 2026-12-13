@@ -281,6 +281,18 @@ class OrderCreateTest {
         assertThat((String) read(other, "$.code")).isEqualTo("ORDER_NOT_FOUND");
     }
 
+    @Test
+    @DisplayName("목록 기간: 한 번에 12개월을 넘거나 시작일이 최근 5년보다 이르면 400 (CM-45 A, 구현 IM-328 A)")
+    void listPeriodLimits() throws Exception {
+        MvcResult over = mvc.perform(get("/api/members/orders").param("from", "2025-11-01").param("to", "2026-12-01").header("Authorization", token(1))).andReturn();
+        assertThat(over.getResponse().getStatus()).isEqualTo(400);
+        assertThat((String) read(over, "$.code")).isEqualTo("INVALID_REQUEST");
+        MvcResult old = mvc.perform(get("/api/members/orders").param("from", "2020-01-01").param("to", "2020-06-01").header("Authorization", token(1))).andReturn();
+        assertThat(old.getResponse().getStatus()).isEqualTo(400);
+        MvcResult ok = mvc.perform(get("/api/members/orders").param("from", "2025-12-01").param("to", "2026-12-01").header("Authorization", token(1))).andReturn();
+        assertThat(ok.getResponse().getStatus()).isEqualTo(200);
+    }
+
     // ---------------------------------------------------------------- 동시성 (IM-52 A)
 
     private <T> List<Future<T>> race(List<Callable<T>> work) throws Exception {

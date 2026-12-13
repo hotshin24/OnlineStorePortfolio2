@@ -8,7 +8,7 @@ CREATE TABLE SYS_STATUS_HIST (
   STATUS_COLUMN_NM VARCHAR(64) NOT NULL COMMENT '상태 컬럼 물리명 | Status Column Physical Name | 같은 대상에 상태 컬럼이 여러 개일 때 어느 컬럼인지. 예: 스타일 등록 상태 REGISTRATION_STATUS_CD와 판매 상태 SALE_STATUS_CD (SY-2 A).',
   BEFORE_STATUS_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이전 상태 코드 | Before Status Code | 바뀌기 전 값. 대상 행의 첫 이력이면 NULL. 값은 그 상태 컬럼의 공통코드 그룹 값이고 DB CHECK는 걸지 않는다(대상마다 그룹이 달라서, 앱 검사 + 매일 검증) (SY-2 A).',
   AFTER_STATUS_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '다음 상태 코드 | After Status Code | 바뀐 뒤 값. 이전 상태와 같은 그룹 (SY-2 A).',
-  CHANGE_REASON_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '상태 변경 사유 코드 | Status Change Reason Code | 대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 SEASON_END_REASON(상품 PC-241 A), 판매 중지 사유. 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).',
+  CHANGE_REASON_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '상태 변경 사유 코드 | Status Change Reason Code | 대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 SEASON_END_REASON(상품 PC-241 A), 판매 중지 사유 SALE_SUSPEND_REASON(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).',
   CHANGE_REASON_DESC VARCHAR(500) NULL COMMENT '상태 변경 사유 상세 | Status Change Reason Description | 관리자가 적은 문장. 회원 상태 변경에는 개인 사정이 들어갈 수 있어 회원 대상 행은 보관 기간이 지나면 행째 지운다 (SY-3 A).',
   CHANGED_AT DATETIME(6) NOT NULL COMMENT '업무 발생 일시 | Business Event Occurred At | 상태가 실제로 바뀐 시각. 기록 시각은 CREATED_AT이고, 배치가 늦게 반영하면 둘이 다를 수 있다. 바꾼 사람은 시스템 컬럼 CREATED_BY_TYPE_CD·CREATED_BY(선행 8) (SY-2 A).',
   SOURCE_REF_VAL VARCHAR(100) NULL COMMENT '변경 출처 참조 값 | Change Source Reference Value | 바꾼 화면 기능 코드나 배치 실행 ID 등 추적용 값. 예: BATCH:812(배치 실행 812), ADMIN_ACTION:5501(관리자 작업 로그 5501) (SY-2 A).',
