@@ -106,7 +106,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
   ('HOLD_REASON_CD','주문 보류 사유 코드 (마지막 보류)','Order Hold Reason Code (Last Hold)','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','풀어도 지우지 않는다 (OC-72 A).'),
   ('HOLD_AT','주문 보류 일시 (마지막 보류)','Order Hold At (Last Hold)',TS,'Y','','CK (테이블 수준)','풀어도 지우지 않는다. 다시 보류하면 새 일시로 바꾼다 (OC-72 A). 보류는 출고 전 상품이 남은 주문에만 걸 수 있고, 거는 순간 애플리케이션이 검사한다 (OC-74 B).'),
   ('HOLD_RELEASED_AT','주문 보류 해제 일시 (마지막 보류)','Order Hold Released At (Last Hold)',TS,'Y','','CK (테이블 수준)','풀면 채우고, 다시 보류하면 NULL로 돌린다 (OC-72 A). 보류 중에 주문 상태가 끝 상태(완료, 전체 취소, 전체 반품, 취소·반품 종료)가 되면 같은 트랜잭션에서 자동으로 채우고 해제 사유 `ORDER_CLOSED`를 넣는다(주문 처리 기록에도 같은 사유, OC-79 A, OC-124 C).'),
-  ('HOLD_RELEASE_REASON_CD','주문 보류 해제 사유 코드 (마지막 보류)','Order Hold Release Reason Code (Last Hold)','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','보류를 푼 이유. 해제 일시와 함께 채우고, 다시 보류하면 함께 NULL로 돌린다 (OC-124 C). 1차에는 주문 처리 기록 테이블이 2차라 해제 이유가 이 컬럼에만 남는다. 값 그룹은 배송도 써서 공통코드 소유 `SYS` (공통 CM-3 B, OC-350 A).'),
+  ('HOLD_RELEASE_REASON_CD','주문 보류 해제 사유 코드 (마지막 보류)','Order Hold Release Reason Code (Last Hold)','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','보류를 푼 이유. 해제 일시와 함께 채우고, 다시 보류하면 함께 NULL로 돌린다 (OC-124 C). 1차에도 주문 처리 기록 해제 행에 남긴다(2026-12-13 OC-376 A·OC-377 A로 처리 기록을 1차로 당김, 그전에는 이 컬럼에만 남았다). 값 그룹은 배송도 써서 공통코드 소유 `SYS` (공통 CM-3 B, OC-350 A).'),
   fk('HOLD_RELEASED_ADMIN_ID','주문 보류 해제 관리자 식별 번호 (마지막 보류)','Order Hold Releasing Administrator Identifier (Last Hold)','SYS_ADMIN_USER','Y','','보류를 푼 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID`, 관리자 AD-1 A, OC-346 A). 주문 종료로 자동 해제(`ORDER_CLOSED`)되면 NULL. 다시 보류하면 NULL로 돌린다. 관리자가 아닌 주체(고객 등)가 푸는 경로를 둘지는 보류 화면을 정할 때 본다 [확인 필요] (OC-124 C).'),
  ]),
  ('주문자·주문 구분', [  # 구분 여부 3개는 주문에 남긴다 (OC-130 B)
