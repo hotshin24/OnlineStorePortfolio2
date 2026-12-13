@@ -1,6 +1,6 @@
 /* 상세 정보 아코디언 (시안 .accComponent, IM-412 A). 분리선은 시안 li border-bottom 1px #333 (--c-text) */
 .info {
-  margin-top: 50px;
+  margin-top: var(--sp50);
   border-top: 1px solid var(--c-text);
 }
 
@@ -12,8 +12,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 0;
-  font-size: 15px;
+  padding: var(--sp20) 0;
+  font-size: var(--fs15);
   font-weight: 700;
   text-transform: uppercase;
   color: var(--c-text);
@@ -27,7 +27,7 @@
 
 .section summary::after {
   content: "+";
-  font-size: 20px;
+  font-size: var(--fs20);
   font-weight: 400;
 }
 
@@ -36,22 +36,22 @@
 }
 
 .body {
-  padding-bottom: 24px;
-  font-size: 14px;
+  padding-bottom: var(--sp25);
+  font-size: var(--fs14);
   line-height: 22px;
   color: var(--c-text);
 }
 
 .body p {
   max-width: 760px;
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp10);
 }
 
 .detailImage {
   position: relative;
   max-width: 560px;
   aspect-ratio: 700 / 880;
-  margin-top: 16px;
+  margin-top: var(--sp15);
   background: var(--c-surface);
 }
 
@@ -62,7 +62,7 @@
 .list {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 8px 24px;
+  gap: var(--sp10) var(--sp25);
   max-width: 760px;
   margin: 0;
 }
@@ -80,15 +80,15 @@
 }
 
 .sub {
-  margin: 20px 0 8px;
-  font-size: 14px;
+  margin: var(--sp20) 0 var(--sp10);
+  font-size: var(--fs14);
   font-weight: 700;
 }
 
 .care,
 .plain {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--sp20);
 }
 
 .tableWrap {
@@ -98,18 +98,18 @@
 .table {
   min-width: 480px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs13);
 }
 
 .table caption {
-  margin-bottom: 8px;
+  margin-bottom: var(--sp10);
   text-align: left;
   color: var(--c-text-sub);
 }
 
 .table th,
 .table td {
-  padding: 8px 14px;
+  padding: var(--sp10) var(--sp15);
   text-align: center;
   border-bottom: 1px solid var(--c-text);
 }
@@ -120,13 +120,13 @@
 }
 
 .small {
-  margin-top: 10px;
-  font-size: 12px;
+  margin-top: var(--sp10);
+  font-size: var(--fs12);
   color: var(--c-text-sub);
 }
 
 .link {
   display: inline-block;
-  margin-top: 10px;
+  margin-top: var(--sp10);
   color: var(--c-text);
 }

@@ -1,6 +1,6 @@
 /* 고객 04 상품 상세 겉 (시안 .detailPageContainer). 모바일 우선, 768px·1024px (IM-352 A) */
 .page {
-  padding-block: 20px 80px;
+  padding-block: var(--sp20) var(--sp80);
 }
 
 .skeleton {
@@ -10,18 +10,18 @@
 .breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 0;
-  margin: 0 0 20px;
+  gap: var(--sp05) 0;
+  margin: 0 0 var(--sp20);
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs13);
   line-height: 19px;
   color: var(--c-text-sub);
 }
 
 .breadcrumb li:not(:last-child)::after {
   content: "/";
-  padding-inline: 10px;
+  padding-inline: var(--sp10);
   color: var(--c-text-muted);
 }
 
@@ -42,14 +42,14 @@
    카드 사이즈 라벨 바탕(--c-bg)도 띠 색으로 */
 .related {
   --c-bg: var(--c-surface);
-  padding-block: 60px 95px;
+  padding-block: var(--sp60) var(--sp95);
   background: var(--c-surface);
 }
 
 .relatedTitle {
-  margin: 0 0 30px;
+  margin: 0 0 var(--sp30);
   font-family: var(--font-serif);
-  font-size: 24px;
+  font-size: var(--fs24);
   font-weight: 400;
   line-height: 30px;
   text-align: center;
@@ -61,7 +61,7 @@
 .relatedGrid {
   display: grid;
   grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
-  gap: 45px var(--sp15);
+  gap: var(--sp45) var(--sp15);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -69,20 +69,20 @@
 
 @media (min-width: 768px) {
   .relatedGrid {
-    column-gap: 24px;
+    column-gap: var(--sp25);
   }
 }
 
 @media (min-width: 1024px) {
   .relatedGrid {
-    column-gap: 36px;
+    column-gap: var(--sp35);
   }
 
   .page {
-    padding-block: 30px 110px;
+    padding-block: var(--sp30) var(--sp110);
   }
 
   .related {
-    padding-block: 110px 145px;
+    padding-block: var(--sp110) var(--sp145);
   }
 }

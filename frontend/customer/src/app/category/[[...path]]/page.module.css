@@ -1,6 +1,6 @@
 /* 고객 03 상품 목록 (시안 .listCardContainer). 모바일 우선, 768px·1024px 구간 (IM-352 A) */
 .page {
-  padding-block: 30px 90px;
+  padding-block: var(--sp30) var(--sp90);
 }
 
 .skeleton {
@@ -11,18 +11,18 @@
 .breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 0;
-  margin: 0 0 30px;
+  gap: var(--sp05) 0;
+  margin: 0 0 var(--sp30);
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs13);
   line-height: 19px;
   color: var(--c-text-sub);
 }
 
 .breadcrumb li:not(:last-child)::after {
   content: "/";
-  padding-inline: 10px;
+  padding-inline: var(--sp10);
   color: var(--c-text-muted);
 }
 
@@ -41,13 +41,13 @@
 
 /* 제목·소개 (시안 h2 21px → PC 24px, 본문 14px) */
 .head {
-  margin-bottom: 25px;
+  margin-bottom: var(--sp25);
 }
 
 .title {
-  margin: 0 0 15px;
+  margin: 0 0 var(--sp15);
   font-family: var(--font-serif);
-  font-size: 21px;
+  font-size: var(--fs21);
   font-weight: 400;
   line-height: 27px;
   text-transform: uppercase;
@@ -56,8 +56,8 @@
 
 .lead {
   max-width: 720px;
-  margin: 0 0 25px;
-  font-size: 14px;
+  margin: 0 0 var(--sp25);
+  font-size: var(--fs14);
   line-height: 20px;
   color: var(--c-text);
 }
@@ -65,9 +65,9 @@
 /* 하위 분류 이동 줄 (IM-398 A): 모바일은 가로 스크롤 */
 .subcats ul {
   display: flex;
-  gap: 8px;
+  gap: var(--sp10);
   margin: 0;
-  padding: 0 0 4px;
+  padding: 0 0 var(--sp05);
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
@@ -79,8 +79,8 @@
 
 .subcats a {
   display: inline-block;
-  padding: 7px 14px;
-  font-size: 13px;
+  padding: var(--sp05) var(--sp15);
+  font-size: var(--fs13);
   line-height: 16px;
   white-space: nowrap;
   color: var(--c-text);
@@ -97,21 +97,21 @@
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 20px 16px;
-  margin-bottom: 30px;
-  padding-top: 20px;
+  gap: var(--sp20) var(--sp15);
+  margin-bottom: var(--sp30);
+  padding-top: var(--sp20);
   border-top: 1px solid var(--c-surface);
 }
 
 .genderTabs {
   grid-column: 1 / -1;
   display: flex;
-  gap: 24px;
+  gap: var(--sp25);
 }
 
 .genderTabs a {
-  padding-bottom: 6px;
-  font-size: 15px;
+  padding-bottom: var(--sp05);
+  font-size: var(--fs15);
   font-weight: 700;
   line-height: 18px;
   color: var(--c-text-sub);
@@ -130,16 +130,16 @@
 
 .count {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs14);
   font-weight: 500;
   line-height: 18px;
   color: var(--c-text);
 }
 
 .empty {
-  padding: 80px 0;
+  padding: var(--sp80) 0;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs15);
 }
 
 .empty a {
@@ -148,11 +148,11 @@
 
 @media (min-width: 768px) {
   .page {
-    padding-block: 40px 110px;
+    padding-block: var(--sp40) var(--sp110);
   }
 
   .title {
-    font-size: 24px;
+    font-size: var(--fs24);
     line-height: 30px;
   }
 }
@@ -161,7 +161,7 @@
   /* PC: 탭 · 개수 · 정렬을 한 줄로 */
   .toolbar {
     grid-template-columns: auto 1fr auto;
-    gap: 24px;
+    gap: var(--sp25);
   }
 
   .genderTabs {

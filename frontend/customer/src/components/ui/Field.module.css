@@ -1,0 +1,87 @@
+/*
+ * 공용 입력 칸 (프론트엔드 공통 규칙, CLAUDE.md): 시안 .popup-input + .popup-label.
+ * 높이 47px, 1px #333, 라벨은 칸 안에 있다가 값이 있거나 초점이면 위로(11px). 비밀번호는 눈 아이콘(시안 .toggleBtn).
+ * 칸 아래 도움말·오류 글자와 다음 칸까지 간격(35px)은 이 파일이 정한다.
+ */
+.wrap {
+  margin-bottom: var(--sp35);
+}
+
+.field {
+  position: relative;
+  display: block;
+}
+
+.field input {
+  width: 100%;
+  height: 47px;
+  padding: var(--sp15) var(--sp20);
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text);
+  background: var(--c-bg);
+  border: 1px solid var(--c-text);
+  border-radius: 0;
+  outline: none;
+}
+
+.field input:focus-visible {
+  border-color: var(--c-text-strong);
+  box-shadow: inset 0 0 0 1px var(--c-text-strong);
+}
+
+.field input:focus,
+.field input:not(:placeholder-shown) {
+  padding: var(--sp25) var(--sp20) var(--sp05);
+}
+
+.field label {
+  position: absolute;
+  top: 15px;
+  left: 20px;
+  font-size: var(--fs14);
+  line-height: 16px;
+  color: var(--c-text-sub);
+  pointer-events: none;
+  transition:
+    top 0.15s ease,
+    font-size 0.15s ease;
+}
+
+.field input:focus + label,
+.field input:not(:placeholder-shown) + label {
+  top: 5px;
+  font-size: var(--fs11);
+}
+
+.password input {
+  padding-right: var(--sp50);
+}
+
+.toggle {
+  position: absolute;
+  top: 13px;
+  right: 15px;
+  width: 23px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: url("/icons/visibility_off.svg") no-repeat center / 23px;
+  cursor: pointer;
+}
+
+.toggle[aria-pressed="true"] {
+  background-image: url("/icons/visibility.svg");
+}
+
+.hint,
+.error {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.error {
+  color: var(--c-error);
+}

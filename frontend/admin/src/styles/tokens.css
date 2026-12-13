@@ -36,19 +36,32 @@
   --c-error: var(--rd01);
   --c-overlay: var(--ov40);
   --c-shadow: var(--ov10);
+  --c-line-on-dark: rgb(243 237 227 / 15%); /* 어두운 바탕(푸터) 위 선: 글자색 --be01을 옅게 */
 
-  /* 간격: 5px 단위 */
+  /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.
+     margin·padding·gap은 이 토큰만 쓴다 (프론트엔드 공통 규칙, CLAUDE.md). 1~3px는 선·미세 맞춤이라 숫자 그대로 */
   --sp05: 5px;
   --sp10: 10px;
   --sp15: 15px;
   --sp20: 20px;
   --sp25: 25px;
   --sp30: 30px;
+  --sp35: 35px;
   --sp40: 40px;
+  --sp45: 45px;
   --sp50: 50px;
+  --sp55: 55px;
   --sp60: 60px;
+  --sp70: 70px;
+  --sp80: 80px;
   --sp90: 90px;
+  --sp95: 95px;
+  --sp100: 100px;
+  --sp110: 110px;
   --sp120: 120px;
+  --sp140: 140px;
+  --sp145: 145px;
+  --sp150: 150px;
   --gutter: 10px;
   --section-y: 60px;
 
@@ -62,12 +75,25 @@
   /* 글꼴: 시안 jw-anderson과 같은 지정 (css/global.css). 웹 글꼴은 고객 앱 globals.css가 시안과 같은 Google Fonts @import로 불러온다 */
   --font-serif: "Old Standard TT", serif;
   --font-sans: "Roboto", sans-serif;
-  --fs-xs: 11px;
-  --fs-s: 13px;
-  --fs-m: 15px;
-  --fs-l: 20px;
-  --fs-xl: 28px;
-  --fs-xxl: 40px;
+  /* 글자 크기: 시안 CSS가 쓰는 크기 (시안은 변수 없이 숫자로 씀). 이름 = px, 간격 --spNN과 같은 방식.
+     font-size는 이 토큰만 쓴다. 새 크기가 필요하면 시안에서 확인하고 여기에 먼저 더한다 (프론트엔드 공통 규칙) */
+  --fs11: 11px; /* 떠 있는 라벨, 작은 표지 */
+  --fs12: 12px;
+  --fs13: 13px;
+  --fs14: 14px;
+  --fs15: 15px; /* 본문 기본 */
+  --fs16: 16px;
+  --fs17: 17px; /* 시안 .btnForm·.btnConfirm·상품 이름 */
+  --fs18: 18px;
+  --fs19: 19px; /* 푸터 제목 */
+  --fs20: 20px;
+  --fs21: 21px;
+  --fs24: 24px;
+  --fs28: 28px;
+  --fs29: 29px; /* 히어로 제목 (모바일) */
+  --fs31: 31px; /* 팝업·쪽 제목 (시안 #popupSignIn h2) */
+  --fs32: 32px;
+  --fs40: 40px;
 }
 
 @media (min-width: 768px) {

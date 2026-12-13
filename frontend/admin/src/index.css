@@ -17,7 +17,7 @@ body {
   background: var(--c-paper);
   color: var(--c-text);
   font-family: var(--font-sans), "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  font-size: var(--fs-s);
+  font-size: var(--fs13);
 }
 
 :focus-visible {

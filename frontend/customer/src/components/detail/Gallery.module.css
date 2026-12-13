@@ -39,8 +39,8 @@
 
 .thumbs {
   display: flex;
-  gap: 8px;
-  margin: 12px 0 0;
+  gap: var(--sp10);
+  margin: var(--sp10) 0 0;
   padding: 0;
   list-style: none;
   overflow-x: auto;

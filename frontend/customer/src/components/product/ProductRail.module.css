@@ -33,7 +33,7 @@
   top: 50%;
   width: 32px;
   height: 32px;
-  margin-top: -16px;
+  margin-top: calc(var(--sp15) * -1);
   padding: 0;
   border: 0;
   background: no-repeat center / 32px;
@@ -66,7 +66,7 @@
 .bar {
   width: 30px;
   height: 14px;
-  margin: 0 6px;
+  margin: 0 var(--sp05);
   padding: 0;
   border: 0;
   background: linear-gradient(var(--c-text-muted), var(--c-text-muted)) no-repeat center / 30px 2px;
@@ -90,14 +90,14 @@
 @media (min-width: 768px) {
   .list {
     --visible: 3;
-    --gap: 20px;
+    --gap: var(--sp20);
   }
 }
 
 @media (min-width: 1024px) {
   .list {
     --visible: 4;
-    --gap: 22px;
+    --gap: var(--sp20);
   }
 
   .arrow {

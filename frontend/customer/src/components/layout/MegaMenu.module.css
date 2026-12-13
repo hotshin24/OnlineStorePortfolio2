@@ -28,7 +28,7 @@
   width: 100%;
   font: inherit;
   /* 시안 nav 대분류: Roboto 700 15px, 글자 간격 기본, 대문자 변환 없음 (구현 IM-381 A) */
-  font-size: 15px;
+  font-size: var(--fs15);
   font-weight: 700;
   text-align: left;
   color: var(--c-text);
@@ -63,7 +63,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--fs-s);
+  font-size: var(--fs13);
 }
 
 .columns ul {
@@ -87,13 +87,13 @@
 
 .seeAll {
   font-family: var(--font-serif);
-  font-size: var(--fs-m);
+  font-size: var(--fs15);
 }
 
 .groupTitle {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: var(--fs-xs);
+  font-size: var(--fs11);
   color: var(--c-text-strong);
 }
 
@@ -177,7 +177,7 @@
     display: grid;
     gap: var(--sp10);
     width: 180px;
-    font-size: var(--fs-xs);
+    font-size: var(--fs11);
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }

@@ -14,7 +14,7 @@
   left: 15px;
   z-index: 2;
   padding: 0 var(--sp05);
-  font-size: 13px;
+  font-size: var(--fs13);
   line-height: 13px;
   color: var(--c-text-sub);
   background: var(--c-bg);
@@ -25,9 +25,9 @@
 .button {
   width: 100%;
   height: 100%;
-  padding: 0 44px 0 var(--sp20);
+  padding: 0 var(--sp45) 0 var(--sp20);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs15);
   font-weight: 500;
   text-align: left;
   color: var(--c-text);
@@ -75,7 +75,7 @@
   right: -1px;
   z-index: 10;
   margin: 0;
-  padding: 6px 0;
+  padding: var(--sp05) 0;
   list-style: none;
   background: var(--c-bg);
   border: 1px solid var(--c-text);
@@ -98,7 +98,7 @@
 
 .list li {
   padding: 0 var(--sp20);
-  font-size: 15px;
+  font-size: var(--fs15);
   font-weight: 500;
   line-height: 30px;
   color: var(--c-text-muted);

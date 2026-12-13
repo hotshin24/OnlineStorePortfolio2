@@ -21,13 +21,13 @@
 
 .head h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs20);
   font-weight: 500;
 }
 
 .demo {
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: 2px var(--sp10);
+  font-size: var(--fs11);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-bg);
@@ -36,26 +36,26 @@
 
 .method {
   margin: 0 0 var(--sp10);
-  font-size: 15px;
+  font-size: var(--fs15);
   font-weight: 500;
 }
 
 .text {
   margin: 0 0 var(--sp15);
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 20px;
 }
 
 .txn {
   margin: 0 0 var(--sp15);
   font-family: monospace;
-  font-size: 12px;
+  font-size: var(--fs12);
   color: var(--c-text-sub);
 }
 
 .error {
   margin: 0 0 var(--sp15);
-  font-size: 14px;
+  font-size: var(--fs14);
   color: var(--c-error);
 }
 
@@ -64,27 +64,10 @@
   gap: var(--sp10);
 }
 
-.primary,
-.secondary {
-  height: 50px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  border: 1px solid var(--c-text);
-  cursor: pointer;
-}
-
 .primary {
-  color: var(--c-bg);
-  background: var(--c-text);
-}
-
-.primary:disabled {
-  cursor: progress;
-  opacity: 0.6;
+  composes: btn dark from "../ui/Button.module.css";
 }
 
 .secondary {
-  color: var(--c-text);
-  background: var(--c-bg);
+  composes: btn line from "../ui/Button.module.css";
 }

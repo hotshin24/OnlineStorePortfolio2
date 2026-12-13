@@ -15,7 +15,7 @@
 
 @media (min-width: 768px) {
   .panel {
-    padding: var(--sp60) 70px;
+    padding: var(--sp60) var(--sp70);
     background: var(--c-surface);
   }
 
@@ -28,7 +28,7 @@
 .title {
   margin: 0 0 var(--sp30);
   font-family: var(--font-sans);
-  font-size: 31px;
+  font-size: var(--fs31);
   font-weight: 400;
   line-height: 37px;
   text-align: center;
@@ -36,7 +36,7 @@
 
 .lead {
   margin: 0 0 var(--sp20);
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 20px;
 }
 
@@ -45,159 +45,29 @@
   flex-direction: column;
 }
 
-/* 입력 칸: 시안 .popup-input + .popup-label (값이 있거나 초점이면 라벨이 위로) */
-.field {
-  position: relative;
-  display: block;
-  margin-bottom: var(--sp35, 35px);
-}
-
-.field input {
-  width: 100%;
-  height: 47px;
-  padding: var(--sp15) var(--sp20);
-  font: inherit;
-  font-size: 14px;
-  color: var(--c-text);
-  background: var(--c-bg);
-  border: 1px solid var(--c-text);
-  border-radius: 0;
-  outline: none;
-}
-
-.field input:focus-visible {
-  border-color: var(--c-text-strong);
-  box-shadow: inset 0 0 0 1px var(--c-text-strong);
-}
-
-.field input:focus,
-.field input:not(:placeholder-shown) {
-  padding: var(--sp25) var(--sp20) var(--sp05);
-}
-
-.field label {
-  position: absolute;
-  top: 15px;
-  left: 20px;
-  font-size: 14px;
-  line-height: 16px;
-  color: var(--c-text-sub);
-  pointer-events: none;
-  transition:
-    top 0.15s ease,
-    font-size 0.15s ease;
-}
-
-.field input:focus + label,
-.field input:not(:placeholder-shown) + label {
-  top: 5px;
-  font-size: 11px;
-}
-
-.field.password input {
-  padding-right: 52px;
-}
-
-.toggle {
-  position: absolute;
-  top: 13px;
-  right: 15px;
-  width: 23px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  background: url("/icons/visibility_off.svg") no-repeat center / 23px;
-  cursor: pointer;
-}
-
-.toggle[aria-pressed="true"] {
-  background-image: url("/icons/visibility.svg");
-}
-
-.hint {
-  margin: -27px 0 var(--sp30);
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--c-text-sub);
-}
-
-.fieldError {
-  margin: -27px 0 var(--sp30);
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--c-error);
-}
-
-/* 오류·안내 상자 */
+/* 오류·안내 상자: 공용 (ui/Form.module.css) */
 .alert {
-  margin: 0 0 var(--sp20);
-  padding: var(--sp15);
-  font-size: 14px;
-  line-height: 20px;
-  border: 1px solid var(--c-error);
-  color: var(--c-error);
-  background: var(--c-bg);
-}
-
-.alert a {
-  color: inherit;
-  text-decoration: underline;
+  composes: alert from "../ui/Form.module.css";
 }
 
 .notice {
-  margin: 0 0 var(--sp20);
-  padding: var(--sp15) var(--sp20);
-  font-size: 14px;
-  line-height: 20px;
-  border: 1px solid var(--c-text);
-  background: var(--c-bg);
+  composes: notice from "../ui/Form.module.css";
 }
 
-.notice strong {
-  display: block;
-  margin-bottom: var(--sp05);
-  font-weight: 500;
-}
-
-/* 버튼: 시안 .btnForm (1px #333, 50px, 17px 500). 다 채우면 진하게(.btnForm.active) */
+/* 버튼: 공용 (ui/Button.module.css) 테두리 17px, 다 채우면 진하게 (시안 .btnForm, .btnForm.active) */
 .btnForm {
-  display: block;
-  width: 100%;
-  height: 50px;
-  font: inherit;
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 48px;
-  text-align: center;
-  color: var(--c-text);
-  background: var(--c-bg);
-  border: 1px solid var(--c-text);
-  cursor: pointer;
-  transition:
-    background 0.35s,
-    color 0.35s;
+  composes: btn line large full from "../ui/Button.module.css";
 }
 
-.btnForm.ready,
-.btnForm:hover:not(:disabled) {
-  color: var(--c-bg);
-  background: var(--c-text);
-}
-
-.btnForm:disabled {
-  cursor: progress;
-}
-
-.btnForm:focus-visible {
-  outline: 2px solid var(--c-text-strong);
-  outline-offset: 2px;
+.ready {
+  composes: dark from "../ui/Button.module.css";
 }
 
 .row {
   display: flex;
   justify-content: flex-end;
-  margin: -15px 0 var(--sp20);
-  font-size: 14px;
+  margin: calc(var(--sp15) * -1) 0 var(--sp20);
+  font-size: var(--fs14);
 }
 
 .textLink {
@@ -212,7 +82,7 @@
 
 .legal {
   margin: var(--sp20) 0 0;
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 20px;
 }
 
@@ -221,26 +91,14 @@
   text-decoration: underline;
 }
 
-/* "or" 가로줄 (시안 span + hr). 선 색은 입력 칸·버튼 테두리와 같은 #333 (사용자 지시, IM-467 보완) */
+/* "or" 가로줄: 공용 (ui/Form.module.css) */
 .divider {
-  display: flex;
-  align-items: center;
-  gap: var(--sp10);
-  margin: var(--sp20) 0;
-  font-size: 14px;
-}
-
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--c-text);
+  composes: divider from "../ui/Form.module.css";
 }
 
 .switch {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 20px;
 }
 
@@ -258,7 +116,7 @@
   margin: 0 0 var(--sp30);
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs13);
   color: var(--c-text-muted);
 }
 
@@ -276,7 +134,7 @@
 
 .sectionTitle {
   margin: 0 0 var(--sp15);
-  font-size: 17px;
+  font-size: var(--fs17);
   font-weight: 500;
 }
 
@@ -289,7 +147,7 @@
 .verified {
   margin: 0;
   padding: var(--sp15) var(--sp20);
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 22px;
   border: 1px solid var(--c-text);
   background: var(--c-bg);
@@ -320,31 +178,18 @@
 .consents legend {
   margin-bottom: var(--sp15);
   padding: 0;
-  font-size: 17px;
+  font-size: var(--fs17);
   font-weight: 500;
 }
 
 .check {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp10);
-  margin: 0 0 var(--sp10);
-  font-size: 14px;
-  line-height: 20px;
+  composes: check from "../ui/Form.module.css";
 }
 
-.check input {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 2px 0 0;
-  accent-color: var(--c-text);
-}
-
-.check a {
-  margin-left: var(--sp05);
-  color: inherit;
-  text-decoration: underline;
+.consentError {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs13);
+  color: var(--c-error);
 }
 
 .all {
@@ -355,7 +200,7 @@
 }
 
 .sub {
-  margin: 0 0 var(--sp10) 26px;
+  margin: 0 0 var(--sp10) var(--sp25);
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp05) var(--sp20);
@@ -367,7 +212,7 @@
 
 .small {
   margin: var(--sp10) 0 0;
-  font-size: 13px;
+  font-size: var(--fs13);
   line-height: 18px;
   color: var(--c-text-sub);
 }

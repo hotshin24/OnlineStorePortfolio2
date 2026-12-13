@@ -1,6 +1,6 @@
 /* 고객 05 장바구니 (시안 .cartContainer.cartFull, 값은 시안 계산 값) */
 .bag {
-  padding-bottom: 110px;
+  padding-bottom: var(--sp110);
   color: var(--c-text);
 }
 
@@ -8,19 +8,19 @@
   display: flex;
   align-items: baseline;
   gap: var(--sp15);
-  padding: var(--sp60) 0 35px;
+  padding: var(--sp60) 0 var(--sp35);
 }
 
 .head h1 {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 29px;
+  font-size: var(--fs29);
   font-weight: 500;
   line-height: 1;
 }
 
 .count {
-  font-size: var(--fs-m);
+  font-size: var(--fs15);
   color: var(--c-text-muted);
 }
 
@@ -34,13 +34,9 @@
 }
 
 .btnLine {
+  composes: btn line from "../ui/Button.module.css";
   display: inline-block;
   padding: 0 var(--sp30);
-  line-height: 48px;
-  border: 1px solid var(--c-text);
-  color: var(--c-text);
-  text-decoration: none;
-  font-weight: 500;
 }
 
 /* 모바일은 위아래, 1024px부터 왼쪽 줄 + 오른쪽 요약 (시안 766 : 371) */
@@ -94,7 +90,7 @@
 
 .name {
   display: block;
-  font-size: 17px;
+  font-size: var(--fs17);
   font-weight: 700;
   line-height: 1.25;
   color: var(--c-text);
@@ -107,8 +103,8 @@
 
 .option {
   display: block;
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: var(--sp05);
+  font-size: var(--fs14);
   color: var(--c-text-sub);
 }
 
@@ -150,7 +146,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: var(--fs-m);
+  font-size: var(--fs15);
   font-weight: 500;
   color: var(--c-text-muted);
   cursor: pointer;
@@ -186,7 +182,7 @@
   align-items: center;
   width: 90px;
   height: 39px;
-  padding: 0 6px;
+  padding: 0 var(--sp05);
   border: 1px solid var(--c-text);
 }
 
@@ -197,7 +193,7 @@
   padding: 0 var(--sp05);
   background: var(--c-bg);
   font-style: normal;
-  font-size: 13px;
+  font-size: var(--fs13);
   line-height: 14px;
 }
 
@@ -206,7 +202,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 17px;
+  font-size: var(--fs17);
   color: var(--c-text);
   cursor: pointer;
 }
@@ -218,20 +214,20 @@
 
 .qty output {
   text-align: center;
-  font-size: var(--fs-m);
+  font-size: var(--fs15);
   font-weight: 500;
 }
 
 .price {
   margin-left: auto;
-  font-size: 17px;
+  font-size: var(--fs17);
   font-weight: 500;
 }
 
 .unavailable {
   margin-left: auto;
   font-style: normal;
-  font-size: 14px;
+  font-size: var(--fs14);
   color: var(--c-error);
 }
 
@@ -257,7 +253,7 @@
 .summary h2 {
   margin: 0 0 var(--sp10);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--fs16);
   font-weight: 500;
 }
 
@@ -266,7 +262,7 @@
   grid-template-columns: 1fr auto;
   gap: var(--sp15) var(--sp10);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs14);
   color: var(--c-text-sub);
 }
 
@@ -276,28 +272,28 @@
 }
 
 .summary hr {
-  margin: 16px 0;
+  margin: var(--sp15) 0;
   border: 0;
   border-top: 1px solid var(--c-line);
 }
 
 .summary .total {
   align-items: baseline;
-  font-size: 17px;
+  font-size: var(--fs17);
   font-weight: 700;
   color: var(--c-text);
 }
 
 .note {
   margin: var(--sp10) 0 0;
-  font-size: 12px;
+  font-size: var(--fs12);
   line-height: 18px;
   color: var(--c-text-sub);
 }
 
 .unavailableBox {
   margin-top: var(--sp15);
-  font-size: 13px;
+  font-size: var(--fs13);
 }
 
 .unavailableBox p {
@@ -317,20 +313,10 @@
 
 /* 버튼: 시안 btnConfirm #333 바탕, 베이지 글자 17px 500, 높이 50px */
 .btnConfirm {
-  display: block;
+  composes: btn dark large from "../ui/Button.module.css";
   margin-top: var(--sp20);
-  background: var(--c-text);
-  color: var(--c-bg);
-  text-align: center;
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 50px;
-  text-decoration: none;
 }
 
-.btnConfirm:hover {
-  background: var(--c-text-strong);
-}
 
 .btnConfirm.disabled {
   background: var(--c-line);
@@ -353,13 +339,13 @@
 .info2 h3 {
   margin: 0 0 var(--sp10);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--fs16);
   font-weight: 500;
 }
 
 .info2 p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs12);
   line-height: 18px;
   color: var(--c-text-sub);
 }
@@ -381,12 +367,12 @@
 
 @media (min-width: 1024px) {
   .head {
-    padding-top: 100px;
+    padding-top: var(--sp100);
   }
 
   .body {
     grid-template-columns: minmax(0, 766fr) minmax(320px, 371fr);
-    gap: 28px;
+    gap: var(--sp30);
     align-items: start;
   }
 

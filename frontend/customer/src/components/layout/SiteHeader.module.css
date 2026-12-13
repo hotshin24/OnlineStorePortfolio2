@@ -16,9 +16,9 @@
 }
 
 .clear:not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) {
-  --c-text: #fff;
-  --c-text-strong: #fff;
-  --c-text-sub: #fff;
+  --c-text: var(--gs00);
+  --c-text-strong: var(--gs00);
+  --c-text-sub: var(--gs00);
   --c-line: transparent;
   background: transparent;
   border-bottom-color: transparent;
@@ -31,7 +31,7 @@
   align-items: center;
   padding-block: var(--sp10);
   /* 시안 header 위쪽 줄: Roboto 700 13px, 글자 간격 기본, 대문자 변환 없음 (구현 IM-381 A) */
-  font-size: 13px;
+  font-size: var(--fs13);
   font-weight: 700;
   color: var(--c-text-sub);
 }

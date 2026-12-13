@@ -27,14 +27,14 @@
   }
 
   .inner {
-    padding: var(--sp60) 70px;
+    padding: var(--sp60) var(--sp70);
   }
 }
 
 .title {
   margin: 0 0 var(--sp30);
   font-family: var(--font-sans);
-  font-size: 31px;
+  font-size: var(--fs31);
   font-weight: 400;
   line-height: 37px;
   text-align: center;

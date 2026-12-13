@@ -2,7 +2,7 @@
 .hero {
   position: relative;
   height: 680px;
-  color: #fff;
+  color: var(--c-paper);
   background: var(--c-text-strong);
   overflow: hidden;
 }
@@ -26,7 +26,7 @@
   width: 260px;
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 29px;
+  font-size: var(--fs29);
   font-weight: 400;
   line-height: 1;
 }
@@ -35,29 +35,17 @@
   top: 59.5%;
   width: 260px;
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs17);
   line-height: 23px;
 }
 
 .heroBtn {
+  composes: btn arrowLight from "../components/ui/Button.module.css";
   top: 84%;
   width: 260px;
-  height: 50px;
-  padding-right: 35px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 48px;
-  text-transform: uppercase;
-  text-shadow: none;
-  border: 1px solid #fff;
-  background: url("/icons/arrow_right_alt_FFFFFF.svg") no-repeat right 25px center / 30px;
 }
 
 /* 시안 .indexContainer div:first-of-type a.btnShop:hover: 배경·테두리 #333, 글자·화살표는 흰색 그대로 */
-.heroBtn:hover {
-  background-color: var(--c-text);
-  border-color: var(--c-text);
-}
 
 @media (min-width: 768px) {
   .hero {
@@ -67,7 +55,7 @@
   .heroTitle {
     top: 69.5%;
     width: auto;
-    font-size: 32px;
+    font-size: var(--fs32);
     white-space: nowrap;
   }
 

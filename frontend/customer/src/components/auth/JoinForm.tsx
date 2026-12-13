@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth";
 import type { IdentityMethod } from "@/lib/identity";
 import { signedIn } from "@/components/layout/session";
-import { Field } from "./Field";
+import { Field } from "@/components/ui/Field";
 import { useAuthFlow } from "./flow";
 import { IdentityDialog } from "./IdentityDialog";
 import styles from "./Auth.module.css";
@@ -386,7 +386,7 @@ export function JoinForm({
               Account.
             </p>
             {touched && !requiredOk && (
-              <p className={styles.fieldError} style={{ margin: "10px 0 0" }}>
+              <p className={styles.consentError}>
                 Please agree to the required terms.
               </p>
             )}

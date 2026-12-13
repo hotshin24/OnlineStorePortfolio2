@@ -26,7 +26,7 @@ body {
   background: var(--c-bg);
   color: var(--c-text);
   font-family: var(--font-sans);
-  font-size: var(--fs-m);
+  font-size: var(--fs15);
   -webkit-font-smoothing: antialiased;
 }
 

@@ -1,12 +1,12 @@
 /* 메인 블록 (시안 .indexContainer). 값은 시안 1440·820·390px 계산값. 모바일 우선, 768px·1024px 구간 (IM-352 A) */
 .section {
-  padding-block: 60px;
+  padding-block: var(--sp60);
 }
 
 .title {
-  margin: 0 0 25px;
+  margin: 0 0 var(--sp25);
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: var(--fs28);
   font-weight: 400;
   line-height: 34px;
   text-align: center;
@@ -15,9 +15,9 @@
 }
 
 .lead {
-  margin: 0 auto 30px;
+  margin: 0 auto var(--sp30);
   max-width: 720px;
-  font-size: 13px;
+  font-size: var(--fs13);
   line-height: 19px;
   text-align: center;
   color: var(--c-text);
@@ -32,7 +32,7 @@
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding-block: 60px;
+  padding-block: var(--sp60);
   background: var(--c-surface);
 }
 
@@ -43,9 +43,9 @@
 }
 
 .bannerTitle {
-  margin: 0 0 20px;
+  margin: 0 0 var(--sp20);
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: var(--fs28);
   font-weight: 400;
   line-height: 34px;
   text-transform: uppercase;
@@ -53,32 +53,18 @@
 }
 
 .bannerBody {
-  margin: 0 0 45px;
-  font-size: 14px;
+  margin: 0 0 var(--sp45);
+  font-size: var(--fs14);
   line-height: 20px;
   color: var(--c-text);
 }
 
 .btn {
-  height: 50px;
-  margin-bottom: 45px;
-  padding-right: 35px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 48px;
-  text-align: center;
-  text-transform: uppercase;
-  color: var(--c-text);
-  border: 1px solid var(--c-text);
-  background: url("/icons/arrow_right_alt_2D2D2D.svg") no-repeat right 25px center / 30px;
+  composes: btn arrow from "../ui/Button.module.css";
+  margin-bottom: var(--sp45);
 }
 
 /* 시안 floatingBox .btnShop:hover: 배경 #333, 글자 #ECE3D5, 밝은 화살표(F6F5E8) */
-.btn:hover {
-  color: var(--c-surface);
-  background-color: var(--c-text);
-  background-image: url("/icons/arrow_right_alt_F6F5E8.svg");
-}
 
 .bannerImage img {
   width: 100%;
@@ -89,7 +75,7 @@
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 15px;
+  gap: var(--sp15);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -98,7 +84,7 @@
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: var(--sp15);
 }
 
 .tileImage {
@@ -114,7 +100,7 @@
 }
 
 .tileName {
-  font-size: 15px;
+  font-size: var(--fs15);
   font-weight: 700;
   text-align: center;
   text-transform: uppercase;
@@ -150,35 +136,22 @@
   margin: 0;
   transform: translate(-50%, -50%);
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: var(--fs28);
   font-weight: 400;
   line-height: 34px;
   text-align: center;
-  color: #fff;
+  color: var(--c-paper);
 }
 
 .collectionBtn {
+  composes: btn arrowLight from "../ui/Button.module.css";
   position: absolute;
   bottom: 8%;
   left: 50%;
   transform: translate(-50%, -50%);
   width: 260px;
-  height: 50px;
-  padding-right: 35px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 48px;
-  text-align: center;
-  text-transform: uppercase;
-  color: #fff;
-  border: 1px solid #fff;
-  background: url("/icons/arrow_right_alt_FFFFFF.svg") no-repeat right 25px center / 30px;
 }
 
-.collectionBtn:hover {
-  background-color: var(--c-text);
-  border-color: var(--c-text);
-}
 
 @media (min-width: 768px) {
   .collection {
@@ -188,7 +161,7 @@
   .collection h2 {
     width: auto;
     white-space: nowrap;
-    font-size: 31px;
+    font-size: var(--fs31);
     line-height: 37px;
   }
 
@@ -198,31 +171,31 @@
   }
 
   .section {
-    padding-block: 110px;
+    padding-block: var(--sp110);
   }
 
   .title {
-    margin-bottom: 50px;
-    font-size: 31px;
+    margin-bottom: var(--sp50);
+    font-size: var(--fs31);
     line-height: 37px;
   }
 
   .lead {
-    font-size: 16px;
+    font-size: var(--fs16);
     line-height: 22px;
   }
 
   .banner {
-    padding-block: 110px;
+    padding-block: var(--sp110);
   }
 
   .bannerTitle {
-    font-size: 31px;
+    font-size: var(--fs31);
     line-height: 37px;
   }
 
   .bannerBody {
-    font-size: 17px;
+    font-size: var(--fs17);
     line-height: 23px;
   }
 
@@ -235,7 +208,7 @@
   }
 
   .tileName {
-    font-size: 17px;
+    font-size: var(--fs17);
   }
 }
 

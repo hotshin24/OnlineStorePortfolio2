@@ -1,7 +1,7 @@
 /* 상세 이야기 구간 (구현 IM-439 B·IM-440 C): 지금 쪽과 같은 글꼴·색(세리프 제목, #333 글자·선, 베이지 바탕).
    가운데 한 줄 최대 760px, KEY POINT만 You may also like와 같은 베이지 띠(--c-surface) */
 .story {
-  margin-top: 60px;
+  margin-top: var(--sp60);
 }
 
 .inner {
@@ -20,20 +20,20 @@
 
 /* ① KEY POINT */
 .keyPoint {
-  padding: 50px 20px;
+  padding: var(--sp50) var(--sp20);
   background: var(--c-surface);
 }
 
 .eyebrow {
-  margin: 0 0 4px;
-  font-size: 13px;
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs13);
   color: var(--c-text-sub);
 }
 
 .title {
-  margin: 0 0 30px;
+  margin: 0 0 var(--sp30);
   font-family: var(--font-serif);
-  font-size: 24px;
+  font-size: var(--fs24);
   font-weight: 400;
   line-height: 30px;
   text-transform: uppercase;
@@ -44,7 +44,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   margin: 0;
-  padding: 30px 0;
+  padding: var(--sp30) 0;
   list-style: none;
   background: var(--c-bg);
 }
@@ -53,8 +53,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px;
+  gap: var(--sp10);
+  padding: 0 var(--sp20);
   text-align: center;
 }
 
@@ -63,15 +63,15 @@
 }
 
 .points strong {
-  margin-top: 6px;
-  font-size: 15px;
+  margin-top: var(--sp05);
+  font-size: var(--fs15);
   font-weight: 700;
   color: var(--c-text);
 }
 
 .points p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 20px;
   color: var(--c-text);
 }
@@ -84,14 +84,14 @@
 
 /* ② 이름·스펙 */
 .spec {
-  padding: 60px 0 40px;
+  padding: var(--sp60) 0 var(--sp40);
   border-bottom: 1px solid var(--c-text);
 }
 
 .name {
-  margin: 0 0 24px;
+  margin: 0 0 var(--sp25);
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: var(--fs28);
   font-weight: 400;
   line-height: 36px;
   color: var(--c-text);
@@ -100,9 +100,9 @@
 .spec dl {
   display: grid;
   grid-template-columns: 80px 1fr;
-  gap: 6px 16px;
-  margin: 0 0 24px;
-  font-size: 14px;
+  gap: var(--sp05) var(--sp15);
+  margin: 0 0 var(--sp25);
+  font-size: var(--fs14);
   line-height: 20px;
 }
 
@@ -120,7 +120,7 @@
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp10);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -142,13 +142,13 @@
 
 /* ③ 소개 */
 .intro {
-  padding: 40px 0 50px;
+  padding: var(--sp40) 0 var(--sp50);
 }
 
 .intro h3 {
-  margin: 0 0 16px;
+  margin: 0 0 var(--sp15);
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: var(--fs21);
   font-weight: 400;
   line-height: 30px;
   color: var(--c-text);
@@ -156,7 +156,7 @@
 
 .intro p {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs15);
   line-height: 26px;
   color: var(--c-text);
 }
@@ -165,7 +165,7 @@
 /* 사진은 한 줄에 한 장 (참고 상세페이지처럼 길게) */
 .model {
   display: grid;
-  gap: 40px;
+  gap: var(--sp40);
 }
 
 .model figure {
@@ -173,13 +173,13 @@
 }
 
 .model figcaption {
-  margin-top: 10px;
-  font-size: 13px;
+  margin-top: var(--sp10);
+  font-size: var(--fs13);
   color: var(--c-text-sub);
 }
 
 .model figcaption b {
-  margin-right: 6px;
+  margin-right: var(--sp05);
   text-transform: uppercase;
   color: var(--c-text);
 }
@@ -217,22 +217,22 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 8px;
+  padding: var(--sp10);
   border: 1px dashed var(--c-text-muted);
-  font-size: 13px;
+  font-size: var(--fs13);
   text-align: center;
   color: var(--c-text-sub);
 }
 
 /* 공통 구간 */
 .block {
-  padding-top: 70px;
+  padding-top: var(--sp70);
 }
 
 .subTitle {
-  margin: 0 0 20px;
+  margin: 0 0 var(--sp20);
   font-family: var(--font-serif);
-  font-size: 24px;
+  font-size: var(--fs24);
   font-weight: 400;
   line-height: 30px;
   text-transform: uppercase;
@@ -240,8 +240,8 @@
 }
 
 .lead {
-  margin: -6px 0 24px;
-  font-size: 15px;
+  margin: calc(var(--sp05) * -1) 0 var(--sp25);
+  font-size: var(--fs15);
   line-height: 24px;
   color: var(--c-text);
 }
@@ -249,15 +249,15 @@
 /* ⑤ STYLE INFO */
 .styleInfo {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs14);
   line-height: 22px;
 }
 
 .styleInfo div {
   display: grid;
   grid-template-columns: 80px 1fr;
-  gap: 16px;
-  padding: 4px 0;
+  gap: var(--sp15);
+  padding: var(--sp05) 0;
 }
 
 .styleInfo dt {
@@ -280,7 +280,7 @@
 .fits {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp10);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -288,8 +288,8 @@
 
 .fits li {
   display: grid;
-  gap: 4px;
-  font-size: 13px;
+  gap: var(--sp05);
+  font-size: var(--fs13);
   color: var(--c-text-sub);
 }
 
@@ -302,8 +302,8 @@
 }
 
 .fits strong {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: var(--sp05);
+  font-size: var(--fs14);
   text-transform: uppercase;
   color: var(--c-text-sub);
 }
@@ -338,7 +338,7 @@
 /* ⑦ DETAIL POINT */
 .detailPoints {
   display: grid;
-  gap: 40px 16px;
+  gap: var(--sp40) var(--sp15);
 }
 
 .detailPoints figure {
@@ -347,28 +347,28 @@
 
 .detailPoints figcaption {
   display: grid;
-  gap: 4px;
-  margin-top: 14px;
-  font-size: 14px;
+  gap: var(--sp05);
+  margin-top: var(--sp15);
+  font-size: var(--fs14);
   line-height: 22px;
   color: var(--c-text);
 }
 
 .detailPoints b {
-  font-size: 13px;
+  font-size: var(--fs13);
   text-transform: uppercase;
 }
 
 /* ⑧ ABOUT PRODUCTION */
 .productionText {
-  padding: 30px;
+  padding: var(--sp30);
   background: var(--c-surface);
 }
 
 .productionText h3 {
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp10);
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: var(--fs21);
   font-weight: 400;
   line-height: 30px;
   color: var(--c-text);
@@ -376,21 +376,21 @@
 
 .productionText p {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs15);
   line-height: 26px;
   color: var(--c-text);
 }
 
 /* ⑨ 주의사항: #333 머리 띠, 테두리 */
 .notice {
-  margin: 70px 0 0;
+  margin: var(--sp70) 0 0;
   border: 1px solid var(--c-text);
 }
 
 .notice h2 {
   margin: 0;
-  padding: 14px 24px;
-  font-size: 15px;
+  padding: var(--sp15) var(--sp25);
+  font-size: var(--fs15);
   font-weight: 700;
   text-transform: uppercase;
   color: var(--c-bg);
@@ -399,10 +399,10 @@
 
 .notice ul {
   margin: 0;
-  padding: 24px 24px 24px 44px;
+  padding: var(--sp25) var(--sp25) var(--sp25) var(--sp45);
   display: grid;
-  gap: 12px;
-  font-size: 14px;
+  gap: var(--sp10);
+  font-size: var(--fs14);
   line-height: 22px;
   color: var(--c-text);
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { login, type ApiError } from "@/lib/auth";
 import { signedIn, useSession } from "@/components/layout/session";
-import { Field } from "./Field";
+import { Field } from "@/components/ui/Field";
 import { useAuthFlow } from "./flow";
 import styles from "./Auth.module.css";
 

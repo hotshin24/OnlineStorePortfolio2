@@ -32,12 +32,12 @@
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 400;
-  font-size: var(--fs-l);
+  font-size: var(--fs20);
 }
 
 .close {
   font: inherit;
-  font-size: var(--fs-xs);
+  font-size: var(--fs11);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   background: none;
@@ -135,7 +135,7 @@
 
 .remove {
   font: inherit;
-  font-size: var(--fs-xs);
+  font-size: var(--fs11);
   text-decoration: underline;
   color: var(--c-text-sub);
   background: none;
@@ -154,7 +154,7 @@
   display: flex;
   justify-content: space-between;
   margin: 0 0 var(--sp10);
-  font-size: var(--fs-m);
+  font-size: var(--fs15);
 }
 
 .continue {
@@ -172,7 +172,7 @@
   padding: var(--sp15);
   background: var(--c-text-strong);
   color: var(--c-paper);
-  font-size: var(--fs-s);
+  font-size: var(--fs13);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
