@@ -27,6 +27,7 @@ public enum NotificationType {
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_NOTIFICATION_FINAL_FAILURE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
+    MBR_PASSWORD_RESET_LINK(false, List.of("EMAIL"), 1, null, false, false),   // 알림 NT-57 A, 구현 IM-373 B
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
     SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
 
@@ -46,9 +47,22 @@ public enum NotificationType {
         this.legalNotice = legalNotice;
     }
 
-    /** 이 채널 다음 대체 채널 (없으면 null). 인증번호 문자는 대체 없음 (SY-49 A) */
+    /**
+     * 대기열 없이 요청이 바로 업체를 부르는 종류: 인증번호 문자(SY-47 A)와 비밀번호 재설정 링크(NT-57 A). 원문(번호·토큰)이 그 요청의
+     * 메모리에만 있어 발송 배치가 보내지 않고, 대체·재시도도 없다.
+     */
+    public boolean direct() {
+        return this == SYS_VERIFICATION_CODE || this == MBR_PASSWORD_RESET_LINK;
+    }
+
+    /** 발송 행의 종류 코드로 판단 (앱 상수에 없는 2차 종류 행도 있어 valueOf를 쓰지 않는다) */
+    public static boolean isDirect(String typeCd) {
+        return SYS_VERIFICATION_CODE.name().equals(typeCd) || MBR_PASSWORD_RESET_LINK.name().equals(typeCd);
+    }
+
+    /** 이 채널 다음 대체 채널 (없으면 null). 바로 보내는 종류는 대체 없음 (SY-49 A, NT-57 A) */
     public String nextChannel(String channel) {
-        if (this == SYS_VERIFICATION_CODE) return null;
+        if (direct()) return null;
         int i = channels.indexOf(channel);
         return i >= 0 && i + 1 < channels.size() ? channels.get(i + 1) : null;
     }

@@ -12,6 +12,10 @@ import java.util.Map;
 @Mapper
 public interface OrderMapper {
 
+    /** 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A) */
+    int countOpenMemberItems(long memberId);
+
+
     /** 주문 요청 키로 기존 주문 찾기 (OC-66 B). 회원 행 잠금 뒤 읽어 같은 회원의 동시 요청은 줄을 선다 */
     OrderKey findByRequestKey(@Param("key") String key);
 

@@ -9,6 +9,7 @@ import com.shop.common.history.StatusHistory;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.MemberProperties;
+import com.shop.member.domain.AccountRows.EmailAccount;
 import com.shop.member.domain.AccountRows.EmailCode;
 import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.domain.AccountRows.Write;
@@ -19,6 +20,8 @@ import com.shop.member.mapper.MemberAccountMapper;
 import com.shop.member.mapper.MemberMapper;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
+import com.shop.order.service.OrderMemberSupport;
+import com.shop.payment.service.PaymentMemberSupport;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,7 +40,8 @@ import java.util.Set;
 /**
  * 회원 탈퇴 신청·철회와 내 정보 변경 (구현 IM-237 A, IM-238 A~IM-240 A, IM-244 A~IM-246 A).
  * 회원 상태가 바뀔 때마다 SYS_STATUS_HIST 1행(정책명세 회원 상태 3항), 닉네임·이메일·비밀번호 변경은 SYS_DATA_CHANGE_LOG 1행(26-1).
- * 휴대폰 변경·개명 재인증, 직권·사망 탈퇴, 예치금 출금(2차)은 이번 범위 밖 (IM-237 A).
+ * 직권·사망 탈퇴, 예치금 출금(2차)은 이번 범위 밖 (IM-237 A). 본인 정보 갱신(휴대폰 변경·개명, C-14·C-15·C-18)은 구현 IM-377 A·IM-379 B,
+ * 탈퇴 신청 비밀번호 확인(C-298 A)은 IM-375 A, 진행 중 거래 수(C-297 A)는 IM-376 A.
  */
 @Service
 public class MemberAccountService {
@@ -60,12 +64,17 @@ public class MemberAccountService {
     private final Hasher hasher;
     private final PasswordEncoder passwords;
     private final MemberProperties props;
+    private final MemberPasswordPolicy policy;
+    private final IdentityVerificationService idv;
+    private final OrderMemberSupport orders;
+    private final PaymentMemberSupport payments;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
-                                PasswordEncoder passwords, MemberProperties props, Clock clock) {
+                                PasswordEncoder passwords, MemberProperties props, MemberPasswordPolicy policy, IdentityVerificationService idv,
+                                OrderMemberSupport orders, PaymentMemberSupport payments, Clock clock) {
         this.mapper = mapper;
         this.members = members;
         this.accounts = accounts;
@@ -76,6 +85,10 @@ public class MemberAccountService {
         this.hasher = hasher;
         this.passwords = passwords;
         this.props = props;
+        this.policy = policy;
+        this.idv = idv;
+        this.orders = orders;
+        this.payments = payments;
         this.clock = clock;
     }
 
@@ -83,10 +96,12 @@ public class MemberAccountService {
 
     /**
      * 탈퇴 신청 (39-3, C-127, C-153, C-184): 정상 회원만, 확정 예정 = 신청 시각 + 7×24시간.
+     * 신청 전에 비밀번호를 다시 받아 대조하고, 틀리면 로그인 연속 실패 횟수에 함께 센다(5회면 잠금, C-298 A, 구현 IM-375 A).
+     * 실패 횟수는 오류를 돌려줘도 남아야 해서 BusinessException에서 되돌리지 않는다(쓰기는 비밀번호 대조 뒤에만 있다).
      * 같은 트랜잭션에서 신청한 기기를 뺀 다른 기기의 토큰 계열을 폐기한다 (사유 WITHDRAWAL_REQUESTED, IM-240 A).
      */
-    @Transactional
-    public WithdrawalView requestWithdrawal(long memberId, Long deviceSessionId, String reasonCd, String reasonDesc) {
+    @Transactional(noRollbackFor = BusinessException.class)
+    public WithdrawalView requestWithdrawal(long memberId, Long deviceSessionId, String password, String reasonCd, String reasonDesc) {
         String desc = reasonDesc == null || reasonDesc.isBlank() ? null : reasonDesc.strip();
         if (reasonCd != null && !SELF_REASONS.contains(reasonCd))
             throw new BusinessException(ErrorCode.WITHDRAWAL_REASON_INVALID, "없는 탈퇴 사유입니다: " + reasonCd);
@@ -101,6 +116,7 @@ public class MemberAccountService {
             if (m == null || !"ACTIVE".equals(m.memberStatusCd))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_ALLOWED,
                         "탈퇴를 신청할 수 없는 회원 상태입니다: " + (m == null ? null : m.memberStatusCd));
+            checkPassword(memberId, password, now);
             Write w = Write.of(memberId, now);
             w.scheduledAt = now.plus(props.withdrawalGracePeriod());
             w.reasonCd = reasonCd;
@@ -109,7 +125,7 @@ public class MemberAccountService {
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_ALLOWED, "탈퇴를 신청할 수 없는 회원 상태입니다.");
             history.record(MEMBER, memberId, STATUS, "ACTIVE", "WITHDRAWAL_PENDING", "본인 탈퇴 신청", now);
             mapper.revokeOtherDevices(memberId, deviceSessionId, "WITHDRAWAL_REQUESTED", now, new Write());
-            return new WithdrawalView("WITHDRAWAL_PENDING", now, w.scheduledAt, true, false);
+            return new WithdrawalView("WITHDRAWAL_PENDING", now, w.scheduledAt, true, false, pendingTransactions(memberId));
         }
     }
 
@@ -123,13 +139,13 @@ public class MemberAccountService {
         MemberState m = mapper.findMember(memberId);
         if (m == null) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "회원이 없습니다.");
         if (!"WITHDRAWAL_PENDING".equals(m.memberStatusCd))
-            return new WithdrawalView(m.memberStatusCd, null, null, false, false);
+            return new WithdrawalView(m.memberStatusCd, null, null, false, false, pendingTransactions(memberId));
         boolean revocable = m.withdrawalScheduledAt.isAfter(now);
         boolean prompt;
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             prompt = revocable && mapper.promptRevocation(memberId, now, new Write()) == 1;
         }
-        return new WithdrawalView(m.memberStatusCd, m.withdrawalRequestedAt, m.withdrawalScheduledAt, revocable, prompt);
+        return new WithdrawalView(m.memberStatusCd, m.withdrawalRequestedAt, m.withdrawalScheduledAt, revocable, prompt, pendingTransactions(memberId));
     }
 
     /** 철회 (C-125, C-130, C-146): 예정 시각 전 유예 회원만. 확정 배치와 겹쳐도 조건부 UPDATE라 한쪽만 성공한다 (C-138) */
@@ -145,9 +161,31 @@ public class MemberAccountService {
     }
 
     /**
-     * @param prompt 이번 조회에서 철회 안내를 띄울지 (첫 조회 한 번만)
+     * @param prompt                이번 조회에서 철회 안내를 띄울지 (첫 조회 한 번만)
+     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
      */
-    public record WithdrawalView(String memberStatusCd, LocalDateTime requestedAt, LocalDateTime scheduledAt, boolean revocable, boolean prompt) {}
+    public record WithdrawalView(String memberStatusCd, LocalDateTime requestedAt, LocalDateTime scheduledAt, boolean revocable, boolean prompt,
+                                 int pendingTransactionCnt) {}
+
+    /** 끝나지 않은 거래 수 (C-297 A, 구현 IM-376 A): 주문·결제 모듈에 회원 ID로 묻는다 */
+    public int pendingTransactions(long memberId) {
+        return orders.countOpenItems(memberId) + payments.countOpenRefunds(memberId);
+    }
+
+    /** 비밀번호 다시 확인 (C-298 A): 잠긴 계정은 423, 틀리면 횟수 +1(5회면 잠금 일시와 423), 맞으면 0으로 */
+    private void checkPassword(long memberId, String password, LocalDateTime now) {
+        EmailAccount acc = mapper.lockEmailAccount(memberId);
+        if (acc == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "이메일 로그인 계정이 없습니다.");
+        if (acc.loginLockedAt != null) throw new BusinessException(ErrorCode.LOGIN_LOCKED, "로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
+        if (password == null || !passwords.matches(password, acc.passwordHash)) {
+            int cnt = acc.consecutiveLoginFailCnt + 1;
+            LocalDateTime locked = cnt >= props.loginFailLockCount() ? now : null;
+            mapper.recordPasswordFailure(acc.loginAccountId, cnt, locked, new Write());
+            if (locked != null) throw new BusinessException(ErrorCode.LOGIN_LOCKED, "비밀번호를 여러 번 틀려 로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 맞지 않습니다.");
+        }
+        mapper.clearPasswordFailures(acc.loginAccountId, new Write());
+    }
 
     // ------------------------------------------------------------------ 닉네임
 
@@ -175,13 +213,11 @@ public class MemberAccountService {
     // ------------------------------------------------------------------ 비밀번호
 
     /**
-     * 비밀번호 변경 (6-1, 6-2, IM-244 A): 지금 비밀번호 확인 → 작성 규칙(가입과 같음, 8~64자) → 지금·직전과 다를 것.
+     * 비밀번호 변경 (6-1, 6-2, IM-244 A): 지금 비밀번호 확인 → 작성 규칙(C-294 A: 8자·2종류·이메일과 다름) → 지금·직전과 다를 것.
      * 직전 해시를 남기고 다음 안내일 = 오늘 + 90일. 바꾼 기기 말고 다른 기기의 토큰 계열은 폐기 (사유 PASSWORD_CHANGED).
      */
     @Transactional
     public void changePassword(long memberId, Long deviceSessionId, String current, String next) {
-        if (next == null || next.length() < 8 || next.length() > 64)
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "비밀번호는 8~64자입니다.");
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             requireActive(mapper.lockMember(memberId));
@@ -189,6 +225,7 @@ public class MemberAccountService {
             if (acc == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "이메일 로그인 계정이 없습니다.");
             if (current == null || !passwords.matches(current, acc.getPasswordHash()))
                 throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "지금 비밀번호가 맞지 않습니다.");
+            policy.check(next, cipher.decryptToString(members.findDetail(memberId).getEmailEnc()));   // C-294 A, 구현 IM-374 A
             String previous = mapper.findPreviousPasswordHash(memberId);
             if (passwords.matches(next, acc.getPasswordHash()) || (previous != null && passwords.matches(next, previous)))
                 throw new BusinessException(ErrorCode.PASSWORD_REUSED, "지금이나 직전 비밀번호는 다시 쓸 수 없습니다.");
@@ -283,6 +320,81 @@ public class MemberAccountService {
     }
 
     public enum EmailChangeResult { CHANGED, INVALID, EXPIRED }
+
+    // ------------------------------------------------------------------ 본인 정보 갱신 (C-14, C-15, C-18, 구현 IM-377 A·IM-379 B)
+
+    /**
+     * 휴대폰 변경·개명·생년월일 정정: 로그인 회원이 시작한 목적 UPDATE_IDENTITY_INFO 결과로만 바꾼다. 인증 CI가 회원 CI와 같아야 하고(아니면 409),
+     * 결과 값(실명·생년월일·휴대폰·통신사·성별·내외국인)을 모두 갱신하고 파생값(휴대폰 해시, 조합 해시 2개, 생일 월일, 이메일 해시 같은 키 버전)을
+     * 다시 계산한다. 가입 당시 연령대는 생년월일이 바뀔 때만 다시 계산한다. 재인증 요구는 N.
+     * 새 번호를 다른 회원이 갖고 있으면(재할당, C-15) 그 회원의 휴대폰 값 4개를 비우고 재인증 요구 Y(행위자 SYSTEM). 두 회원 행은 ID 순으로 잠근다.
+     * 정상 회원과 재인증 요구 회원만(가드가 이 경로를 열어 둔다). 탈퇴 유예 회원은 가드가 막는다.
+     */
+    @Transactional
+    public void updateIdentity(long memberId, IdentityTicket t) {
+        com.shop.member.domain.IdentityVerificationLogRow row = idv.usable(t, IdentityVerificationService.UPDATE_IDENTITY_INFO, memberId);
+        JoinTicket r = t.result();
+        LocalDateTime now = now();
+        String ver = hasher.currentVersion();
+        String phone = r.mobilePhone();
+        java.util.List<Long> others = phone == null ? java.util.List.of()
+                : mapper.findIdsByPhoneHashes(hasher.hmacAllVersions(phone)).stream().filter(id -> id != memberId).toList();
+        java.util.TreeSet<Long> order = new java.util.TreeSet<>(others);
+        order.add(memberId);
+        MemberState self = null;
+        for (long id : order) {
+            MemberState s = mapper.lockMember(id);
+            if (id == memberId) self = s;
+        }
+        if (self == null || !"ACTIVE".equals(self.memberStatusCd))
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "정상 회원만 바꿀 수 있습니다.");
+        if (!Arrays.equals(self.ciHash, row.getCiHash()))
+            throw new BusinessException(ErrorCode.IDENTITY_MISMATCH, "본인인증 결과가 회원 정보와 다릅니다.");
+        // 재할당 회원을 먼저 비운다: 휴대폰 해시 UK라 내 행을 먼저 바꾸면 중복 오류
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.SYSTEM)) {
+            for (long other : others) {
+                mapper.clearReassignedPhone(other, new Write());
+                Map<String, Object[]> c = new LinkedHashMap<>();
+                c.put("MOBILE_PHONE_NUMBER_ENC", new Object[] {null, null});
+                c.put("IDENTITY_REVERIFICATION_REQUIRED_YN", new Object[] {"N", "Y"});
+                changes.record("MBR_MEMBER_DETAIL", other, c, "SCREEN", null, "휴대폰 번호 재할당 (회원 " + memberId + " 본인인증)", now);
+            }
+        }
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
+            idv.consume(row, IdentityVerificationService.UPDATE_IDENTITY_INFO, memberId);
+            MemberDetailRow before = members.findDetail(memberId);
+            String email = cipher.decryptToString(before.getEmailEnc());
+            com.shop.member.domain.AccountRows.IdentityWrite w = new com.shop.member.domain.AccountRows.IdentityWrite();
+            w.memberId = memberId;
+            w.memberNm = r.name();
+            w.birthDt = r.birthDate();
+            w.mobilePhoneNumberEnc = phone == null ? null : cipher.encrypt(phone);
+            w.mobilePhoneNumberHash = phone == null ? null : hasher.hmac(ver, phone);
+            w.mobileCarrierCd = r.mobileCarrierCd();
+            w.emailHash = hasher.hmac(ver, Normalize.email(email));
+            w.memberNameBirthDateHash = hasher.hmac(ver, r.name() + "|" + r.birthDate().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+            w.memberNameMobilePhoneLastFourDigitsHash = phone == null || phone.length() < 4 ? null : hasher.hmac(ver, r.name() + "|" + phone.substring(phone.length() - 4));
+            w.hashKeyVer = ver;
+            w.birthMonthDayVal = r.birthDate().format(java.time.format.DateTimeFormatter.ofPattern("MMdd"));
+            w.genderCd = r.genderCd();
+            w.foreignerYn = r.foreigner() ? "Y" : "N";
+            w.lastIdentityVerifiedAt = row.getCompletedAt();
+            mapper.updateIdentityMember(w);
+            mapper.updateIdentityDetail(w);
+            if (!r.birthDate().equals(self.birthDt))
+                mapper.updateJoinAgeGroup(memberId, com.shop.member.domain.JoinAttributionRow.ageGroup(
+                        java.time.Period.between(r.birthDate(), self.joinedAt.toLocalDate()).getYears()), new Write());
+            // 데이터 변경 로그: 바뀐 사실만 (26-1, C-16, C-18, 시스템 데이터 변경 대상)
+            if (!java.util.Objects.equals(self.memberNm, r.name())) changes.record(MEMBER, memberId, change("MEMBER_NM", null, null), "SCREEN", null, null, now);
+            Map<String, Object[]> dc = new LinkedHashMap<>();
+            if (!Arrays.equals(before.getMobilePhoneNumberHash(), hasher.hmac(before.getHashKeyVer(), phone == null ? "" : phone)))
+                dc.put("MOBILE_PHONE_NUMBER_ENC", new Object[] {null, null});
+            if (!r.birthDate().equals(self.birthDt)) dc.put("BIRTH_DT", new Object[] {null, null});
+            if (!java.util.Objects.equals(before.getGenderCd(), r.genderCd())) dc.put("GENDER_CD", new Object[] {null, null});
+            if (!java.util.Objects.equals(before.getForeignerYn(), w.foreignerYn)) dc.put("FOREIGNER_YN", new Object[] {null, null});
+            if (!dc.isEmpty()) changes.record("MBR_MEMBER_DETAIL", memberId, dc, "SCREEN", null, null, now);
+        }
+    }
 
     // ------------------------------------------------------------------ 도우미
 

@@ -11762,3 +11762,413 @@ IM-355 A를 바꿔 `gender`가 언제나 그 성별만: 공용은 성별 조건�
 #choice A
 #answer "a, a" (IM-364~IM-365)
 #apply 데모: 컬러마다 제품 컷을 `MAIN`(옷·신발·액세서리는 마지막 후보, 가방은 첫 사진 다음 후보, 시안에 제품 컷이 없는 3개 상품(Rib Vest, Long Sleeve Crew Neck Top, Straight Leg Jeans)은 두 번째 사진), 나머지 사진 3장까지 `WEARING`·`DETAIL`. 백엔드 카드 응답 `hoverImageUrl`(보이는 컬러 중 정렬 앞 컬러의 보이는 `MAIN`, 채널 조건 같음, 매퍼 `findCards` 하위 조회), `ProductQueryTest.cardHoverImage`(15개 통과). 고객 앱 카드: 썸네일 위에 제품 컷을 겹쳐 두고 마우스를 올리거나 카드 안에 초점이 있으면 0.35초 동안 나타남(정사각형 채움).
+
+@@IM-366
+#title 이번 작업 범위 (회원 계정 마무리)
+#target 백엔드 회원 계정 (구현)
+#what
+**경위.** 2026-12-13 choineiu24 계정, 사용자 "백엔드 다음 작업 제안해" → 제안 A(회원 계정 마무리: 계정 찾기·재설정·잠금 해제, 비밀번호 작성 규칙, 재설정 메일, 탈퇴 비밀번호 확인·확정 미루기, 휴대폰 변경, 가입 약관 버전) "a" → 질문 15개 4개 그룹, 답 "a, a" / "a, a, a" / "a, a, b, a" / "a, a, a, a, b, a", 모두 추천안. 기록 주: 질문 때 번호는 IM-363~IM-377이었는데, 묻는 사이 nif 계정이 IM-360~IM-365를 커밋해 번호가 겹쳐 내용은 그대로 두고 IM-366~IM-380으로 3씩 밀어 기록했다(질문 IM-n = 기록 IM-(n+3)).
+
+질문을 낼 때 알린 말(원문):
+먼저 알릴 것: 지금 V 파일은 DDL 생성기 출력과 7개(V2, V4, V6, V7, V8, V9, V10, V13 중 V3·V5를 뺀 나머지)가 다릅니다. 오늘 설계가 바뀐 몫입니다. 그중 V8을 지금 다시 만들면 재고 원장 CHECK 2개가 빠집니다. 청약철회(IC-544)로 문장이 바뀌었는데 대응 키가 아직 비어 있어서입니다. 이것은 B 작업의 몫입니다. 그래서 IM-364에서 어디까지 다시 만들지 묻습니다.
+
+전체 질문 목록 (질문 때 번호): 그룹 1 범위·DDL: IM-363 범위, IM-364 V 파일 다시 만들기 범위 / 그룹 2 본인인증 결과 쓰기: IM-365 목적별 본인인증 결과 전달, IM-366 아이디 찾기 응답, IM-367 잠금 해제만 하는 API / 그룹 3 비밀번호 재설정: IM-368 재설정 링크 토큰과 링크 주소, IM-369 재설정 API 모양, IM-370 재설정 메일 발송 구현, IM-371 비밀번호 작성 규칙 검사 위치 / 그룹 4 탈퇴·휴대폰·약관·테스트: IM-372 탈퇴 비밀번호 확인 실패 처리, IM-373 탈퇴 확정 미루기 조건 구현, IM-374 휴대폰 번호 변경, IM-375 가입 약관 버전(C-299), IM-376 휴대폰 재할당 처리 범위, IM-377 테스트
+
+무엇을 정하나: A안 가운데 이번에 만들 기능입니다.
+#ex
+예시: A안이면 이번 작업이 끝났을 때 고객 앱 계정 찾기 화면의 세 기능이 모두 동작합니다: 아이디 찾기, 이메일로 비밀번호 재설정, 본인인증으로 비밀번호 재설정. 마이 → 설정 → 회원정보 변경의 휴대폰 번호 변경도 동작합니다.
+#opt A
+전부: 아이디 찾기, 재설정(링크·본인인증), 잠금 해제, 작성 규칙, 재설정 메일 알림 종류, 탈퇴 비밀번호 확인, 탈퇴 확정 미루기, 휴대폰 번호 변경(재할당 처리 포함), 가입 약관 버전
+회원 계정 화면 3쪽(로그인·가입·계정 찾기)과 회원 계정 ②·④가 한 번에 다 동작함
+한 번에 양이 많음(API 7~8개)
+#opt B
+A에서 휴대폰 번호 변경만 뒤로
+재할당 처리(다른 회원의 휴대폰 값을 지움, C-15)라는 까다로운 부분을 따로 다룰 수 있음
+회원 계정 ② 휴대폰 변경 버튼이 아직 동작하지 않음
+#opt C
+계정 찾기(아이디 찾기·재설정·잠금 해제)와 작성 규칙만. 탈퇴 2개·휴대폰·약관 버전은 뒤로
+가장 작음
+탈퇴 비밀번호 확인이 빠져 설계(C-298)와 화면이 지금 구현과 계속 다름
+#rec A
+#reason 회원 계정에 남은 설계 넘김을 한 번에 닫습니다. 본인인증 결과를 쓰는 틀을 한 번 만들면 휴대폰 변경도 그 틀을 그대로 씁니다.
+#choice A
+#answer "a, a" (그룹 1)
+#apply 아래 IM-367~IM-380 전부. 새 API: `/api/members/account/find-email`·`unlock`·`password-reset/link`·`password-reset/link/confirm`·`password-reset/identity`, `/api/members/me/identity-update`, 본인인증 시작에 목적. 바뀐 API: 탈퇴 신청 본문 `password` 필수, 탈퇴 상태 응답 `pendingTransactionCnt`, 로그인·재발급 응답 `identityReverificationRequired`.
+
+@@IM-367
+#title V 파일 다시 만들기 범위
+#target `db/migration` V 파일 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-364).
+
+무엇을 정하나: 생성기 출력과 다른 V 파일 가운데 이번에 덮어쓸 파일입니다. 다시 만들면 로컬 DB도 지우고 다시 만들어야 합니다(Flyway 체크섬).
+#ex
+예시: V6을 다시 만들면 토큰 폐기 사유 CHECK에 `PASSWORD_RESET`이 들어갑니다. 이 값이 없으면 재설정 때 폐기 행을 넣는 순간 오류 3819가 납니다. V8을 지금 다시 만들면 원장 처리 칸 CHECK와 방향 CHECK가 빠집니다.
+#opt A
+이번 작업에 필요한 V4(알림 종류 CHECK)·V6(폐기 사유 CHECK)과, 설명만 바뀐 V2·V7·V9를 덮음. V8·V10(청약철회)·V13(권한 56·57번)은 B·C 작업 때
+이번 기능과 상관없는 시드·권한 수가 바뀌지 않아 테스트 수정이 적음. V8 CHECK가 빠지지 않음
+한동안 V8·V10·V13은 생성기 출력과 다름(`verify.py`가 경고)
+#opt B
+전부 덮고, 그 전에 `ddl/sql_INV.py`의 IC-544 키 2개와 결제 값 목록도 채움(B 작업의 DDL 부분을 당겨 옴)
+생성기 출력과 V 파일이 다시 같아짐
+B 작업 일부가 섞임. 권한 56·57번 시드로 `MigrationTest` 권한 수 등 관리자 쪽 테스트도 고쳐야 함
+#opt C
+이번에 필요한 V6·V4만 덮음
+가장 작음
+설명만 바뀐 V2·V7·V9도 생성기와 계속 다름
+#rec A
+#reason 이번 기능에 필요한 것과 설명만 바뀐 것만 맞추고, 다른 작업 몫은 그 작업 때 맞춥니다.
+#choice A
+#answer "a, a" (그룹 1)
+#apply V2·V4·V6·V7·V9를 HEAD 작업 트리(다른 계정의 커밋 전 설계 변경을 섞지 않음) 생성기 출력으로 덮음. V13은 재설정 링크 템플릿 1행(28번)과 머리 주석 행 수만 손으로 더함(생성기 출력에는 관리자 권한 56~58번도 있어 그 몫은 넣지 않음, 반영 해석). `afterMigrate.sql`은 같음. `verify.py`: 테이블·FK 고아 0, 위반 사례 182/184(재고 사례 4·5가 통과됨: HEAD 작업 트리에서도 같아 이번 작업 전부터 있던 실패, B 작업 때 확인), V8·V10·V11·V13 생성기 차이 경고.
+
+@@IM-368
+#title 목적별 본인인증 결과 전달
+#target 회원 본인인증 API, 쿠키 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-365).
+
+무엇을 정하나: 가입 말고 다른 목적(아이디 찾기, 비밀번호 재설정, 잠금 해제, 휴대폰 변경)의 본인인증 결과를 다음 요청에 어떻게 넘길지입니다. 지금 가입은 인증 완료 응답이 서명·암호화한 가입 진행 쿠키 `SHOP_JOIN`을 주고, 가입 API가 그 쿠키의 로그 행을 조건부 UPDATE로 소비합니다(C-183). 설계 조건이 세 가지 있습니다: 로그 행 ID를 화면 값으로 받지 않는다(C-183). 결과는 목적과 대상 회원이 맞을 때 한 번만 쓴다(C-107 A, C-182). 로그인한 회원의 목적은 요청 때 회원 ID를 채운다.
+#ex
+예시: 김하늘이 계정 찾기에서 휴대폰 인증을 마치면, A안에서는 응답에 쿠키 `SHOP_IDV`(목적 `RESET_PASSWORD`, 30분)가 실립니다. 이어서 새 비밀번호를 보내면 서버가 그 쿠키의 행을 소비합니다.
+#opt A
+가입과 같은 방식. 시작 API가 목적(`FIND_EMAIL`, `RESET_PASSWORD`, `UNLOCK_LOGIN`, `UPDATE_IDENTITY_INFO`)을 받고, 완료 응답이 목적별 쿠키 `SHOP_IDV`를 줌. 쿠키 내용은 행 ID·발생 일시·목적, 경로 `/api/members`, 수명은 결과 유효 시간. 로그인한 회원 목적은 시작 때 토큰의 회원 ID를 행에 채우고, 소비할 때 같은 회원인지 봄. 가입은 지금 그대로 `SHOP_JOIN`
+이미 있는 가입 구조와 코드를 다시 씀. 설계 조건 세 가지를 모두 지킴
+쿠키가 하나 늘어남
+#opt B
+완료 응답 본문에 행 ID와 서명을 넣고 다음 요청 본문으로 돌려받음
+쿠키가 없어 앱 처리가 같음
+서명이 있어도 행 ID를 화면 값으로 받는 셈이라 C-183의 취지와 다름
+#opt C
+완료 요청에서 다음 동작까지 한 번에 받음(예: 새 비밀번호를 완료 요청과 함께)
+쿠키·토큰이 필요 없음
+화면은 인증을 마친 뒤 새 비밀번호를 입력받는데(③), 그 순서와 맞지 않음
+#rec A
+#reason 가입과 같은 틀이라 구현과 테스트를 그대로 넓히면 됩니다.
+#choice A
+#answer "a, a, a" (그룹 2)
+#apply `IdentityVerificationService` 목적 5개(`JOIN` 포함), `UPDATE_IDENTITY_INFO`는 회원 토큰이 있어야 시작(없으면 401), 시작 때 회원 ID를 행에 채움. 쿠키 `SHOP_IDV`(HttpOnly·Secure·Strict, 경로 `/api/members`, 30분), 내용은 목적 + 가입 쿠키와 같은 결과 값(AES-GCM, 형식 v2, 본인 정보 갱신이 결과 값을 씀, 반영 해석). 결과를 쓰는 API는 행을 읽어 목적·성공·미사용·유효 시간·회원을 확인하고(`usable`) 조건부 UPDATE `consumeForPurpose`(회원 ID는 비어 있으면 채움)로 한 번만, 결과를 쓴 응답은 쿠키를 지움. 매퍼 요청 행 INSERT에 `MEMBER_ID`.
+
+@@IM-369
+#title 아이디 찾기 응답
+#target `POST /api/members/account/find-email` (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-366).
+
+무엇을 정하나: 아이디 찾기 결과의 응답 모양과, 찾지 못했을 때 응답입니다.
+#ex
+예시: 결과 CI로 찾은 회원이 김하늘이면 `{"found": true, "maskedEmail": "ha****@example.com", "joinedAt": "2026-03-01"}`. 가입하지 않은 사람이면 `{"found": false}`.
+#opt A
+`POST /api/members/account/find-email`, 200으로 `found`·마스킹 이메일·가입일. 대상은 정상·정지·탈퇴 유예 회원. 마스킹은 지금 내 정보 API와 같은 함수. 찾으면 인증 행에 그 회원 ID와 사용 일시를 채움. 못 찾으면 사용 일시만 채움
+화면 ③ 문구("가입 정보 없음")를 그대로 보일 수 있음. 본인인증을 마친 사람에게만 답하므로 가입 여부를 알려도 됨
+없음
+#opt B
+못 찾으면 404
+REST 관례
+앱이 404를 오류로 처리하기 쉬움
+#opt C
+A에 로그인 수단 목록까지(소셜 연결 표시)
+소셜 회원 안내에 좋음
+소셜은 2차라 지금은 늘 이메일뿐
+#rec A
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice A
+#answer "a, a, a" (그룹 2)
+#apply `AccountRecoveryService.findEmail`, `AccountRecoveryController`. 휴면·병합 등 다른 상태는 found = false(휴면 해제는 2차).
+
+@@IM-370
+#title 잠금 해제만 하는 API
+#target `POST /api/members/account/unlock` (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-367).
+
+무엇을 정하나: 비밀번호를 바꾸지 않고 본인인증으로 로그인 잠금만 푸는 API를 만들지입니다. 설계에는 목적 `UNLOCK_LOGIN`과 "잠금은 본인인증으로만 해제"(30-3)가 있습니다. 화면 ③은 본인인증 재설정 하나로 잠금도 함께 풀게 그렸습니다(C-296 B).
+#ex
+예시: 누군가 김하늘의 이메일로 비밀번호를 5번 틀려 계정이 잠긴 경우입니다. 김하늘은 비밀번호를 알고 있습니다. A안이면 본인인증만 하고 같은 비밀번호로 바로 로그인합니다. B안이면 새 비밀번호를 정해야 합니다.
+#opt A
+`POST /api/members/account/unlock`(목적 `UNLOCK_LOGIN` 쿠키 소비): `LOGIN_LOCKED_AT` NULL, 실패 횟수 0, 비밀번호와 로그인 기기는 그대로. 잠기지 않은 계정이면 결과만 소비하고 200
+남이 잠근 경우 비밀번호를 바꾸지 않아도 됨. 설계의 목적 값을 그대로 씀
+API가 하나 늘고, 화면 ③에 "잠금만 풀기" 버튼을 더해야 함
+#opt B
+만들지 않음. 잠금은 본인인증 재설정으로만 풂
+화면 ③과 같고 가장 작음
+목적 `UNLOCK_LOGIN`을 쓰는 곳이 없음. 남이 잠근 경우에도 비밀번호를 바꿔야 함
+#opt C
+본인인증 재설정 API에서 새 비밀번호를 비우면 잠금만 풂
+API 수가 그대로
+한 API가 두 가지 일을 해 오류 처리가 복잡해짐
+#rec A
+#reason 비밀번호를 아는 회원을 위한 짧은 경로이고 설계 값을 그대로 씁니다. 화면 ③에 버튼 한 줄을 더하는 것은 설계 쪽에 넘기겠습니다.
+#choice A
+#answer "a, a, a" (그룹 2)
+#apply `AccountRecoveryService.unlock`, 응답 204. 결과 CI의 회원이 없으면 404 `MEMBER_NOT_FOUND`(관리자 조회 오류 코드를 함께 씀). 설계 넘김: 로그인·가입 화면 ③에 "잠금만 풀기" 버튼.
+
+@@IM-371
+#title 재설정 링크 토큰과 링크 주소
+#target `MBR_LOGIN_ACCOUNT` 재설정 토큰, 설정값 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-368).
+
+무엇을 정하나: 이메일 링크에 넣을 토큰의 모양, 저장 방법, 링크 주소입니다. 설계는 토큰 해시와 만료 일시만 이메일 로그인 행에 둡니다(6-3 C, C-106 A). 해시 칸은 `BINARY(32)` UK이고, 만료는 발급 + 30분입니다(C-295 A).
+#ex
+예시: A안의 메일 링크는 `http://localhost:3000/account/reset-password#token=Q2x...(43자)` 모양입니다. 서버에는 이 토큰의 SHA-256만 저장됩니다.
+#opt A
+32바이트 무작위 값을 base64url(43자)로 쓰고, 해시는 리프레시 토큰과 같은 SHA-256(`Hasher` 무작위 토큰 해시). 링크 앞부분은 설정값 `shop.member.password-reset-url`. 토큰은 주소의 `#` 뒤에 둬서, 고객 앱이 읽어 본문으로 보냄
+`#` 뒤는 서버·프록시 접속 로그와 Referer에 남지 않음. 해시 방식을 다시 씀
+고객 앱이 주소 조각(fragment)을 읽어야 함
+#opt B
+A와 같지만 토큰을 `?token=` 쿼리에 둠
+고객 앱 처리가 쉬움
+웹 서버 접속 로그·Referer에 토큰이 남을 수 있음(30분 안에는 쓸 수 있는 값)
+#opt C
+링크 대신 메일로 6자리 번호를 보냄
+링크가 없음
+설계는 링크(6-3 C)이고 번호는 맞히기 쉬워 시도 횟수 칸이 따로 필요함
+#rec A
+#reason 30분 동안 쓸 수 있는 값이 로그에 남지 않게 합니다.
+#choice A
+#answer "a, a, b, a" (그룹 3)
+#apply 설정값 `shop.member.password-reset.url`(환경 변수 `SHOP_PASSWORD_RESET_URL`, 기본 `http://localhost:3000/account/reset-password`)·`link-validity: 30m`·`resend-interval: 60s`. 링크 = url + `#token=` + 토큰.
+
+@@IM-372
+#title 재설정 API 모양
+#target `/api/members/account/password-reset/**` (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-369).
+
+무엇을 정하나: 재설정 API를 몇 개, 어떤 경로로 둘지와 각 API가 하는 일입니다.
+#ex
+예시: 김하늘이 이메일을 넣으면 202가 오고 메일이 갑니다. 링크로 새 비밀번호를 보내면 200이 오고 모든 기기가 로그아웃됩니다. 잠금은 그대로입니다. 가입하지 않은 이메일을 넣어도 똑같이 202가 옵니다.
+#opt A
+API 3개: `POST /api/members/account/password-reset/link`({email}: 이메일 행이 있으면 토큰 해시·만료를 덮어쓰고 메일을 보냄, 없으면 아무것도 안 함, 언제나 202, 같은 행에 60초 안에 다시 요청하면 새로 보내지 않음), `POST …/password-reset/link/confirm`({token, newPassword}: 토큰 해시로 행을 잠그고 만료를 확인한 뒤 재설정, 잠금은 그대로 C-296 B), `POST …/password-reset/identity`({newPassword} + `SHOP_IDV` 쿠키(목적 `RESET_PASSWORD`): 쿠키를 소비해 재설정하고 잠금도 해제). 두 재설정이 같은 트랜잭션에서 하는 일: 작성 규칙 확인, 지금·직전 비밀번호와 같으면 거절(6-2 B), 직전 해시를 보관하고 새 해시·변경 일시·다음 안내일을 넣음, 토큰 2칸을 비움, 연속 실패 횟수를 0으로, 그 회원의 모든 토큰 계열 폐기(`PASSWORD_RESET`), 데이터 변경 로그에 비밀번호를 바꾼 사실만 남김
+화면 ③의 두 흐름과 1:1. 가입 여부가 새지 않음
+링크를 열었을 때 만료인지는 새 비밀번호를 보낸 뒤에야 앎
+#opt B
+A에 토큰 확인 API `POST …/link/verify`({token} → 유효 여부만, 소비 안 함)를 더함
+링크를 열자마자 "만료된 링크" 안내 가능
+API가 하나 더 늘고, 토큰을 맞혀 보는 데 쓰일 수 있어 횟수 제한이 필요함
+#opt C
+하나의 `POST …/password-reset`이 본문 모양(토큰 유무)으로 두 흐름을 나눔
+API가 하나
+오류 처리와 권한 조건이 섞임
+#rec A
+#reason 화면과 맞고 가장 작습니다. 만료 안내는 재설정 응답의 오류 코드(`PASSWORD_RESET_TOKEN_INVALID`)로 충분합니다.
+#choice A
+#answer "a, a, b, a" (그룹 3)
+#apply `AccountRecoveryService.requestLink`·`confirmLink`·`resetByIdentity`, 응답 202·204·204. 링크 재설정은 토큰 해시로 회원을 찾고 회원 행 → 이메일 행을 잠근 뒤 토큰·만료를 다시 확인(같은 링크 동시 두 번은 하나만). 새 오류 코드 `PASSWORD_RESET_TOKEN_INVALID`(400). 재설정을 받는 회원 상태는 로그인과 같은 정상·탈퇴 유예(반영 해석).
+
+@@IM-373
+#title 재설정 메일 발송 구현
+#target 알림 `NotificationService` (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-370).
+
+무엇을 정하나: NT-57 A(대기열 없이 요청이 바로 호출, 토큰 원문은 변수 JSON에 넣지 않음)를 코드로 어떻게 만들지입니다. 지금 인증번호 문자는 `NotificationService.sendVerificationCode`가 이 방식입니다: 발송 행을 발송 중으로 넣고, 커밋 뒤 `sender.sendDirect`를 부름. 어느 안이든 함께 하는 것: 앱 `NotificationType`에 이 종류를 더함(이메일 하나, 우선순위 1). V4 알림 종류 CHECK(IM-364 A로 다시 만듦). 테스트 데이터와 `V13` 시드 템플릿에 이메일 템플릿 1행. V13은 이 한 행만 바뀌어 권한 56·57번은 넣지 않음. `seed.py`가 생성기 그대로 만들면 권한 행도 함께 바뀌므로, 템플릿만 더한 판을 만들 방법도 함께 맞춥니다.
+#ex
+예시: 발송 행 하나가 생깁니다. 알림 종류 `MBR_PASSWORD_RESET_LINK`, 채널 `EMAIL`. 발송 키 `MBR_PASSWORD_RESET_LINK:{로그인 계정 ID}:{발급 일시}`. 변수 JSON은 `{"만료시각":"10:30"}`처럼 토큰 없이. 링크는 업체 호출 때 메모리에서만 본문에 들어갑니다.
+#opt A
+`sendVerificationCode`를 본떠 `sendPasswordResetLink` 메서드를 새로 둠
+기존 인증번호 경로를 건드리지 않음
+거의 같은 코드가 두 벌
+#opt B
+두 메서드가 함께 쓰는 비공개 메서드 하나로 묶음(발송 중 행 넣기 + 커밋 뒤 바로 호출). 공개 메서드 이름은 그대로 둠
+대기열 예외 규칙이 한 곳에 있음
+인증번호 경로 코드도 함께 고침(기존 테스트로 확인)
+#opt C
+일반 대기열로 보내고 변수 JSON에 토큰 암호문
+재시도가 됨
+NT-57 A와 다름
+#rec B
+#reason 대기열 예외는 같은 규칙이라 한 곳에 두는 편이 고칠 때 안전합니다.
+#choice B
+#answer "a, a, b, a" (그룹 3)
+#apply `NotificationService.sendDirectNow`(비공개) + `sendVerificationCode`·`sendPasswordResetLink`. 앱 `NotificationType.MBR_PASSWORD_RESET_LINK`(이메일, 우선순위 1), `direct()`·`isDirect()`로 두 종류를 발송 배치가 잡지 않음·대체 없음. 업무 참조는 회원 `MBR_MEMBER`(발송 행 업무 참조 유형 값에 로그인 계정이 없어서, 반영 해석). 테스트 데이터 템플릿 28(`testdata/rows.py`), 시드 `ddl/seed.py` `SEED_TEMPLATES`에 28, V13에는 이 1행만 손으로(IM-367 A). `MigrationTest` 템플릿 20 → 21.
+
+@@IM-374
+#title 비밀번호 작성 규칙 검사 위치
+#target 회원 서비스 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-371).
+
+무엇을 정하나: C-294 A 규칙(8자 이상, 영문·숫자·특수문자 중 2종류 이상, 이메일과 같으면 거절)을 어디서 검사할지입니다. 가입, 비밀번호 변경, 재설정 두 가지에서 씁니다.
+#ex
+예시: `knit2026`은 통과합니다. `abcdefgh`(1종류)는 400 `PASSWORD_RULE_VIOLATION`입니다. 이메일이 `knit2026@example.com`인 회원이 `knit2026@example.com`을 비밀번호로 넣어도 400입니다.
+#opt A
+회원 서비스 공용 검사기 `MemberPasswordPolicy`(설정값 `shop.member.password-min-length: 8`, `password-min-char-types: 2`, 정책값과 같음)를 네 곳에서 부름. 이메일 비교는 정규화(소문자, 공백 제거) 뒤 같은지. 길이 상한 64자는 지금처럼 요청 검사
+이메일을 아는 서비스 안에서 검사해 네 곳 모두 같은 규칙
+없음
+#opt B
+요청 객체에 붙이는 검사 주석(Bean Validation)
+컨트롤러에서 바로 막음
+변경·재설정 요청에는 이메일이 없어 이메일 비교를 못 함
+#opt C
+관리자 비밀번호 규칙 코드를 회원·관리자 공용으로 일반화
+코드 하나
+관리자는 같은 문자 반복·연속 문자 금지가 더 있어(AD-24 A) 규칙이 달라 분기가 생김
+#rec A
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice A
+#answer "a, a, b, a" (그룹 3)
+#apply `MemberPasswordPolicy.check`를 가입·비밀번호 변경·링크 재설정·본인인증 재설정에서 부름, 공백은 거절(반영 해석). 새 오류 코드 `PASSWORD_RULE_VIOLATION`(400). 변경 API의 8~64자 앞 검사는 지움.
+
+@@IM-375
+#title 탈퇴 비밀번호 확인 실패 처리
+#target `POST /api/members/me/withdrawal` (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-372).
+
+무엇을 정하나: C-298 A(탈퇴 신청 때 비밀번호를 다시 받고, 틀리면 로그인 연속 실패 횟수에 함께 셈)를 코드로 어떻게 할지입니다.
+#ex
+예시: 김하늘이 탈퇴 화면에서 비밀번호를 5번 틀립니다. A안이면 5번째에 이메일 로그인 행이 잠기고 423 `LOGIN_LOCKED`가 옵니다. 지금 쓰던 기기는 로그인된 채 남지만 탈퇴 신청은 더 할 수 없습니다. 다음 로그인은 본인인증으로 잠금을 풀어야 합니다.
+#opt A
+탈퇴 요청 본문에 `password` 필수. 이메일 로그인 행을 잠그고 대조. 틀리면 `CONSECUTIVE_LOGIN_FAIL_CNT` +1·400 `PASSWORD_MISMATCH`, 5회에 닿으면 `LOGIN_LOCKED_AT`·423 `LOGIN_LOCKED`. 맞으면 0으로. 실패 횟수 기록은 롤백되지 않게 함(로그인과 같음). 지금 로그인된 기기는 그대로 둠
+로그인 실패와 같은 규칙·코드를 다시 씀. 설계 문장 그대로
+잠겨도 지금 세션은 계속 쓸 수 있음
+#opt B
+A와 같지만 잠기면 그 회원의 모든 토큰 계열도 폐기
+남이 연 기기를 바로 끊음
+설계에 없는 동작. 본인이 오타를 낸 경우에도 로그아웃됨
+#opt C
+횟수를 세지 않고 틀릴 때마다 400만 줌
+가장 단순함
+C-298 A와 다름. 비밀번호를 맞혀 보는 데 쓰일 수 있음
+#rec A
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice A
+#answer "a, a, a, a, b, a" (그룹 4)
+#apply `MemberAccountService.requestWithdrawal`(`noRollbackFor = BusinessException`): 회원 행 → 이메일 행 잠금, 잠긴 계정은 423, 틀리면 매퍼 `recordPasswordFailure`, 맞으면 `clearPasswordFailures`. `WithdrawalRequest.password` `@NotBlank`(없으면 400).
+
+@@IM-376
+#title 탈퇴 확정 미루기 조건 구현
+#target `MBR_WITHDRAWAL_BATCH`, 탈퇴 상태 조회 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-373).
+
+무엇을 정하나: C-297 A의 "끝나지 않은 거래"를 탈퇴 확정 배치(`MBR_WITHDRAWAL_BATCH`)와 탈퇴 화면 조회가 어떻게 셀지입니다. 끝나지 않은 거래는 두 가지입니다: 상태가 결제 완료·출고 요청·출고·배송 완료인 회원 주문 상품, 끝나지 않은 환불 요청.
+#ex
+예시: 김하늘의 코트 주문 상품이 출고 상태면, 12-20 11:00이 지나도 배치가 그 회원을 건너뛰고 결과 요약에 "미룸 1"을 남깁니다. 탈퇴 상태 조회 응답에는 `pendingTransactionCnt: 1`이 옵니다.
+#opt A
+회원 모듈이 주문·결제 모듈의 지원 서비스에 회원 ID로 건수를 물음(주문 `OrderMemberSupport.countOpenItems`, 결제 `PaymentMemberSupport.countOpenRefunds`). 배치는 회원 행을 잠근 뒤 물어 0일 때만 확정. 미루면 실행 결과 요약에 건수. 탈퇴 상태 조회도 같은 두 서비스를 씀
+지금 구현처럼 모듈이 남의 테이블을 직접 읽지 않음(상품 ↔ 재고와 같은 방식)
+회원마다 질의 2번
+#opt B
+회원 매퍼의 배치 후보 SQL 하나에 `NOT EXISTS`(주문 상품 상세, 환불 요청)를 넣음
+질의 한 번
+회원 모듈이 주문·결제 테이블과 상태 값을 직접 앎
+#opt C
+진행 중 거래 수를 회원 행에 캐시
+조회가 빠름
+설계에 컬럼이 없음(C-297 A "컬럼은 두지 않는다")
+#rec A
+#reason 탈퇴 유예 회원은 새 주문을 만들 수 없어(유예 가드) 건수가 늘지 않으므로, 회원 행 잠금 뒤 한 번 세면 됩니다.
+#choice A
+#answer "a, a, a, a, b, a" (그룹 4)
+#apply `OrderMemberSupport`·`PaymentMemberSupport`(매퍼 `countOpenMemberItems`·`countOpenMemberRefunds`), `MemberAccountService.pendingTransactions`, 배치 결과 요약 `deferred`, 탈퇴 신청·상태 응답 `pendingTransactionCnt`. 환불 요청은 완료(`COMPLETED`)가 아닌 것을 모두 셈(실패·보류도 돈을 돌려주지 못한 것, 반영 해석). 회원 ↔ 결제는 결제 행의 회원 ID로 찾음.
+
+@@IM-377
+#title 휴대폰 번호 변경 (본인 정보 갱신)
+#target `POST /api/members/me/identity-update` (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-374).
+
+무엇을 정하나: 회원 정책명세 "회원 가입 정보" 조의 본인 정보 갱신(목적 `UPDATE_IDENTITY_INFO`)을 어떤 API로, 어디까지 바꿀지입니다.
+#ex
+예시: 김하늘이 번호를 010-1111-2222로 바꾸고 본인인증을 하면, 인증 결과의 이름·생년월일·휴대폰·통신사·성별·내외국인으로 회원 값이 바뀌고 휴대폰 해시와 조합 해시 2개가 다시 계산됩니다. 인증 CI가 김하늘의 CI와 다르면 409입니다.
+#opt A
+로그인한 회원이 시작한 목적 `UPDATE_IDENTITY_INFO` 인증. 시작 API가 이 목적이면 회원 토큰을 요구하고 행에 회원 ID를 채움. `POST /api/members/me/identity-update`가 쿠키를 소비. 한 트랜잭션에서 하는 일: CI가 회원과 같은지 확인(다르면 409 `IDENTITY_MISMATCH`), 설계대로 결과 값을 모두 갱신하고 파생값(휴대폰 해시, 조합 해시 2개, 생일 월일) 다시 계산, `LAST_IDENTITY_VERIFIED_AT`, 재인증 요구 N, 바뀐 항목은 데이터 변경 로그에 사실만. 가입 당시 연령대는 생년월일이 바뀔 때만 다시 계산
+설계 문장(C-14, C-18) 그대로. 개명·생년월일 정정도 같은 API
+한 API가 여러 칼럼을 고침
+#opt B
+휴대폰 번호·통신사만 바꿈
+작음
+설계("결과 값을 모두 갱신")와 다름
+#opt C
+가입처럼 인증 완료 응답에서 바로 갱신
+요청 하나
+IM-365 A의 쿠키 방식과 달라짐
+#rec A
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice A
+#answer "a, a, a, a, b, a" (그룹 4)
+#apply `MemberAccountService.updateIdentity`, 매퍼 `updateIdentityMember`·`updateIdentityDetail`·`updateJoinAgeGroup`. 해시 키 버전을 한 행에 하나로 두려고 이메일 해시도 지금 키로 다시 계산(반영 해석). 데이터 변경 로그 대상 6개를 `DataChangeLog.TARGETS`에 더함(실명·휴대폰·재인증 요구·생년월일·성별·내외국인). 설계 넘김: 시스템 데이터 변경 대상의 생년월일은 회원 상세로 적혀 있는데 컬럼은 회원 행에 있음(구현은 설계 대상 그대로 회원 상세로 기록). 새 오류 코드 `IDENTITY_MISMATCH`(409).
+
+@@IM-378
+#title 가입 약관 버전 (C-299)
+#target 회원 가입 API, 설정값 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-375).
+
+무엇을 정하나: C-299 A(1차 동의 행 약관 버전은 가입 트랜잭션이 백엔드 설정값의 문서별 버전 `YYYY-MM-DD`를 복사하고 요청 본문 값은 쓰지 않음)를 어떻게 반영할지입니다. 지금 가입 API는 요청 본문의 `termsVer`를 그대로 넣습니다.
+#ex
+예시: 설정값이 `TERMS_OF_SERVICE: 2026-12-01`이면, 앱이 `termsVer: "v3"`를 보내도 동의 행에는 `2026-12-01`이 들어갑니다.
+#opt A
+설정값 `shop.member.terms-versions`(동의 항목 → 버전)를 두고, 버전이 필요한 행(이용약관·고지 확인 항상, 개인정보 동의 5개는 Y일 때)에 복사. 요청 본문 `termsVer`는 받아도 무시하고 API 문서에 "쓰지 않음" 표시
+설계대로. 고객 앱 쪽 코드를 바로 깨지 않음
+쓰지 않는 칸이 요청에 남음
+#opt B
+요청 객체에서 `termsVer`를 지움
+깔끔함
+이미 만든 타입 생성(`api:types`)을 고객 앱에서 다시 돌려야 함
+#opt C
+본문 값이 설정값과 다르면 409(화면이 옛 약관을 보였음)
+옛 화면에서 동의하는 것을 잡음
+설계는 본문 값을 "쓰지 않음"이라 이 검사는 설계에 없음
+#rec A
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice A
+#answer "a, a, a, a, b, a" (그룹 4)
+#apply 설정값 `shop.member.terms-versions` 7개(모두 `2026-12-01`, 문서를 바꾸면 고침), `SignupService.termsVer`, 필수 동의는 동의 여부만 봄(본문 버전 없이도 통과). 설정이 빠진 항목이면 서버 오류(배포 설정 실수).
+
+@@IM-379
+#title 휴대폰 재할당 처리 범위
+#target 회원 본인 정보 갱신, 회원 가드 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-376).
+
+무엇을 정하나: 새 휴대폰 번호를 다른 회원이 갖고 있을 때(C-15) 처리 범위입니다. 설계는 다음과 같습니다: 본인인증한 회원이 우선한다. 이전 보유 회원의 휴대폰 값 4개를 NULL로 하고 데이터 변경 로그(행위자 `SYSTEM`)에 남긴다. 그 회원의 재인증 요구를 Y로 하고, 다음 로그인 때 본인인증을 요구한다. 휴면이면 분리 보관 값도 지운다(휴면은 2차).
+#ex
+예시: 박지민(가상)이 쓰던 010-1111-2222를 통신사가 김하늘에게 다시 줬습니다. 김하늘이 변경하면 박지민의 휴대폰 값이 비고, 박지민은 다음 로그인 때 "휴대폰 본인인증이 필요합니다"를 봅니다.
+#opt A
+같은 트랜잭션에서 두 회원 행을 회원 ID 순으로 잠그고 이전 보유 회원 처리. 로그인 응답에 `identityReverificationRequired: true`를 실어 앱이 안내만 함
+설계 처리를 모두 함. 작음
+앱이 안내를 무시하면 계속 쓸 수 있음
+#opt B
+A와 같고, 재인증 요구가 Y인 회원은 회원 가드가 내 정보·본인 정보 갱신·로그아웃만 허용(탈퇴 유예 가드와 같은 방식, 403 `IDENTITY_REVERIFICATION_REQUIRED`)
+설계의 "요구한다"를 서버가 지킴
+가드 조건이 하나 늘어남
+#opt C
+재할당은 뒤로 미루고, 같은 번호가 있으면 409로 변경을 막음
+가장 작음
+설계(본인인증한 회원 우선)와 반대. 번호를 받은 사람이 변경할 수 없음
+#rec B
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice B
+#answer "a, a, a, a, b, a" (그룹 4)
+#apply 휴대폰 해시가 UK라 이전 보유 회원을 먼저 비우고(행위자 `SYSTEM`) 내 행을 바꿈(반영 해석). `MemberGuard`: 정상 회원이어도 재인증 요구 Y면 내 정보·본인 정보 갱신·본인인증 시작·완료만 통과, 나머지 403 `IDENTITY_REVERIFICATION_REQUIRED`. 로그인·재발급 응답 `identityReverificationRequired`.
+
+@@IM-380
+#title 테스트
+#target 백엔드 테스트 (구현)
+#what
+경위·질문 목록은 IM-366 경위 (질문 때 번호 IM-377).
+
+무엇을 정하나: 이번 작업의 테스트 범위입니다.
+#ex
+예시: 같은 재설정 링크로 두 요청이 동시에 오면 하나만 성공하고 다른 하나는 400 `PASSWORD_RESET_TOKEN_INVALID`인지 봅니다.
+#opt A
+통합 테스트, 동시성 테스트 2개, HTTP 테스트 1개, `verify.py`, 전체 테스트(묶음으로 나눠 실행). 통합: 아이디 찾기(찾음, 못 찾음, 목적이 다른 결과는 거부), 링크 재설정(메일 발송 행, 토큰 한 번만, 만료, 잠금은 그대로), 본인인증 재설정(잠금 해제, 계열 폐기), 잠금만 해제하는 API, 작성 규칙, 탈퇴(비밀번호 틀림·잠김, 진행 중 주문이 있으면 미룸), 휴대폰 변경과 재할당, 약관 버전. 동시성: 같은 링크 토큰 두 번 → 한 번만 성공, 같은 `SHOP_IDV` 쿠키 두 번 → 한 번만 소비. HTTP: 쿠키 경로와 수명
+지금까지 구현 단계와 같은 기준
+시간이 듦
+#opt B
+통합 테스트만
+빠름
+동시성·쿠키 문제를 놓칠 수 있음
+#opt C
+A에 고객 앱 화면 연결까지
+끝까지 확인
+고객 앱 화면은 다른 계정이 만드는 중이라 겹침
+#rec A
+#reason (이유 문장 없음: 질문 원문이 표와 추천 기호만 줌)
+#choice A
+#answer "a, a, a, a, b, a" (그룹 4)
+#apply 새 `AccountRecoveryTest` 10개(프로필 testdata, 탈퇴 미루기는 테스트 데이터 회원 1·주문 5를 잠시 유예로 바꾸고 회원 4는 비켜 둔 뒤 되돌림, HTTP 쿠키 확인은 아이디 찾기 테스트 안), `MemberAccountTest` 탈퇴 요청에 비밀번호, `MigrationTest` 템플릿 21. 전체 테스트 4묶음 통과. `verify.py` 위반 사례 182/184(재고 4·5는 이번 작업 전부터, IM-367 반영 칸).

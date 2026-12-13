@@ -10,6 +10,10 @@ import java.util.List;
 @Mapper
 public interface PaymentMapper {
 
+    /** 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A) */
+    int countOpenMemberRefunds(long memberId);
+
+
     PaymentRow findByRequestKey(@Param("key") String key);
 
     /** 잠그지 않고 읽는다 (주문 행을 먼저 잠그려고 주문 ID를 알아낼 때) */

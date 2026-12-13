@@ -34,6 +34,14 @@ public class DataChangeLog {
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.EMAIL_ENC", "FACT"),
             Map.entry("MBR_LOGIN_ACCOUNT.PASSWORD_HASH", "FACT"),
+            // 본인 정보 갱신·휴대폰 재할당 (C-14~C-18, sys/data.py 회원 대상, 구현 IM-377 A·IM-379 B).
+            // 생년월일은 회원 행 컬럼이지만 시스템 설계 대상이 회원 상세로 적혀 있어 그대로 쓴다(설계 넘김)
+            Map.entry("MBR_MEMBER.MEMBER_NM", "FACT"),
+            Map.entry("MBR_MEMBER_DETAIL.MOBILE_PHONE_NUMBER_ENC", "FACT"),
+            Map.entry("MBR_MEMBER_DETAIL.IDENTITY_REVERIFICATION_REQUIRED_YN", "VALUE"),
+            Map.entry("MBR_MEMBER_DETAIL.BIRTH_DT", "FACT"),
+            Map.entry("MBR_MEMBER_DETAIL.GENDER_CD", "FACT"),
+            Map.entry("MBR_MEMBER_DETAIL.FOREIGNER_YN", "FACT"),
             // 상품 29개 (sys/data.py DCT_LATE4, PC-325 A, 구현 IM-274 A),
             Map.entry("PRD_STYLE.STYLE_NM", "VALUE"),
             Map.entry("PRD_STYLE_CONTENT.ITEM_NOTICE_JSON", "FACT"),

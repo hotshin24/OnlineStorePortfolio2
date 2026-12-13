@@ -8,7 +8,7 @@ CREATE TABLE PRD_STYLE (
   BRAND_ID BIGINT NOT NULL COMMENT '브랜드 식별 번호 | Brand Identifier',
   SEASON_ID BIGINT NOT NULL COMMENT '시즌 식별 번호 | Season Identifier',
   CATEGORY_ID BIGINT NOT NULL COMMENT '관리 분류(소분류) 식별 번호 | Small Category Identifier | 소분류 행만 참조 (애플리케이션 검증).',
-  TARGET_GENDER_CD VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '상품 대상 성별 코드 | Target Gender Code | 상품 결정 25 A.',
+  TARGET_GENDER_CD VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '상품 대상 성별 코드 | Target Gender Code | 상품 결정 25 A. 1차 고객 목록의 성별 조건이 읽고, 성별을 고르면 그 값과 같은 상품만, 공용 UNISEX는 성별을 고르지 않았을 때만 보인다 (PC-355 A, PC-356 B).',
   STYLE_OPERATION_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'SEASONAL' COMMENT '스타일 운영 구분 코드 | Style Operation Type Code | 상시, 시즌, 한정, 협업. 리오더 대상, 시즌오프 할인 대상, 재고 소진 목표, 생산 계획을 이 값으로 나눈다 (컬럼 검토 PC-20 A).',
   ORIGINAL_STYLE_ID BIGINT NULL COMMENT '캐리오버 첫 세대 스타일 식별 번호 | Original Style Identifier (First Carry-over Generation) | 시즌을 넘는 캐리오버로 새로 만든 스타일이면 첫 세대 스타일 ID, 첫 세대 자신이면 NULL (자기 참조). 바로 앞 세대는 연관 상품 SUCCESSOR가 기록하고, 이 컬럼은 전 세대를 한 번에 묶는 데 쓴다. 후속 상품 연결을 기록할 때 애플리케이션이 앞 세대의 값(NULL이면 앞 세대 ID)을 함께 넣는다 (컬럼 검토 PC-21 B, 상품 결정 23 C). 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 AUTO_INCREMENT 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).',
   STYLE_COMPOSITION_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'SINGLE' COMMENT '스타일 구성 유형 코드 | Style Composition Type Code | 단품, 멀티팩(같은 상품 여러 개, 2팩 등), 세트(서로 다른 구성품, 상의+하의를 한 SKU로 생산·입고). 상품 결정 15 D의 등록 기준이다. 따로 고르는 셋업은 세트가 아니라 각각 단품으로 등록하고 프로모션의 함께 구매 할인을 붙인다 (컬럼 검토 PC-95 B). 재고 현재고의 재고 구성 유형이 같은 값을 복사해 쓰므로 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다 (재고 IC-379 A).',
@@ -972,7 +972,7 @@ CREATE TABLE PRD_BRAND (
   KEY IX_PRD_BRAND_PARENT_BRAND_ID_PARENT_BRAND_KIND_CD (PARENT_BRAND_ID, PARENT_BRAND_KIND_CD),
   KEY IX_PRD_BRAND_SUCCESSOR_BRAND_ID (SUCCESSOR_BRAND_ID),
   KEY IX_PRD_BRAND_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 브랜드 마스터 | Product Brand Master | 브랜드·라인 마스터. 한 행은 브랜드(BRAND)나 그 아래 상품 라인(LINE) 하나이고, 라인은 상위 브랜드를 가리킨다(2단 고정, PC-222 A). 품번의 브랜드 약어, 고시 기본값(품질보증기준·A/S), 고객 A/S 안내, 브랜드관 화면용 기본 정보를 담는다. 브랜드관 화면 편성·기획전 배색·옛 주소 안내는 전시 도메인이 맡는다 (상품 결정 20 C). 상위 브랜드를 가리켜도 고시 기본값·A/S 안내는 물려받지 않는다.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 브랜드 마스터 | Product Brand Master | 브랜드·라인 마스터. 행은 관리자 화면(PRD_MASTER WRITE)에서 사용 시작 전(사용 중지 + 사유 PREPARING)으로 만든다. 라인은 상위 브랜드가 담당 범위 안일 때, 새 상위 브랜드는 브랜드 전체 범위를 가진 관리자만 만든다 (PC-353 A). 한 행은 브랜드(BRAND)나 그 아래 상품 라인(LINE) 하나이고, 라인은 상위 브랜드를 가리킨다(2단 고정, PC-222 A). 품번의 브랜드 약어, 고시 기본값(품질보증기준·A/S), 고객 A/S 안내, 브랜드관 화면용 기본 정보를 담는다. 브랜드관 화면 편성·기획전 배색·옛 주소 안내는 전시 도메인이 맡는다 (상품 결정 20 C). 상위 브랜드를 가리켜도 고시 기본값·A/S 안내는 물려받지 않는다.';
 
 CREATE TABLE PRD_SEASON (
   SEASON_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '상품 시즌 고유 식별 번호 | Product Season Unique Identifier',
@@ -1039,7 +1039,7 @@ CREATE TABLE PRD_SEASON (
   UNIQUE KEY UK_PRD_SEASON_SEASON_CD (SEASON_CD),
   KEY IX_PRD_SEASON_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID),
   KEY IX_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_ID (SEASON_PLAN_CONFIRMED_BY_ADMIN_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 시즌 마스터 | Product Season Master | 26SS 같은 시즌 마스터. 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 SELECT ... FOR UPDATE로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). 일정 컬럼은 관리·안내용이고 판매 상태나 가격을 바꾸지 않는다. 실제 출시는 스타일·컬러·SKU, 실제 할인은 가격 이력이 집행한다 (상품 결정 8 B, 32 B). 매입 예산·리오더 마감·디자인 확정·초도 입고 목표는 생산·소싱 도메인으로 넘겼다 (PC-247 A).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 시즌 마스터 | Product Season Master | 26SS 같은 시즌 마스터. 행은 관리자 화면(PRD_MASTER WRITE, 담당 범위 없음)에서 만든다 (PC-353 A). 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 SELECT ... FOR UPDATE로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). 일정 컬럼은 관리·안내용이고 판매 상태나 가격을 바꾸지 않는다. 실제 출시는 스타일·컬러·SKU, 실제 할인은 가격 이력이 집행한다 (상품 결정 8 B, 32 B). 매입 예산·리오더 마감·디자인 확정·초도 입고 목표는 생산·소싱 도메인으로 넘겼다 (PC-247 A).';
 
 CREATE TABLE PRD_COLOR (
   COLOR_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '상품 컬러 고유 식별 번호 | Product Color Unique Identifier',
@@ -1056,7 +1056,7 @@ CREATE TABLE PRD_COLOR (
   COLOR_STOP_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT 'PREPARING' COMMENT '컬러 사용 중지 사유 코드 | Color Stop Reason Code | USE_YN = N일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다. 기본값 PREPARING은 새 행 등록용이고, 값을 생략한 INSERT가 N·PREPARING 초안으로 들어간다 (PC-271 A). 승인 전 초안은 PREPARING이고 승인 일시가 NULL이어야 한다 (CHECK, PC-250 A, PC-251 A).',
   COLOR_STOP_REASON_CN VARCHAR(334) NULL COMMENT '컬러 사용 중지 상세 사유 | Color Stop Reason Content | 사유가 OTHER면 필수 (CHECK). 다시 쓰면 비운다. 예: 기존 네이비와 이름만 달라 신규 배정 중지, 기존 SKU는 유지 (PC-251 A).',
   SUCCESSOR_COLOR_ID BIGINT NULL COMMENT '후속 표준 컬러 식별 번호 | Successor Color Identifier | 중지한 컬러 대신 새 상품에 쓰라고 안내할 컬러. 사유가 DUPLICATE_MERGED이면 필수, DUPLICATE_MERGED·PALETTE_RETIRED일 때만 값 (CHECK). 자기 자신이 아닐 것과 후속이 사용 중일 것은 애플리케이션 검사 + 매일 검증 배치 (AUTO_INCREMENT 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). 기존 SKU·스타일 컬러는 자동으로 옮기지 않는다. 예: 딥 네이비 DN → 네이비 NV (PC-252 A).',
-  COLOR_APPROVED_AT DATETIME(6) NULL COMMENT '표준 컬러 승인 일시 | Color Approved At | 담당 관리자가 표준색으로 승인한 시각. 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 NONE 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).',
+  COLOR_APPROVED_AT DATETIME(6) NULL COMMENT '표준 컬러 승인 일시 | Color Approved At | 승인 권한(PRD_MASTER, APPROVE)을 가진, 초안을 등록한 관리자가 아닌 관리자가 표준색으로 승인한 시각(PC-354 A, 등록자 ≠ 승인자는 애플리케이션 검사). 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 NONE 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).',
   COLOR_APPROVED_BY_ADMIN_ID BIGINT NULL COMMENT '표준 컬러 승인 관리자 식별 번호 | Color Approved By Administrator Identifier | 값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 NONE 시드 행뿐이다 (CHECK, PC-250 A).',
   FIRST_USED_AT DATETIME(6) NULL COMMENT '컬러 첫 사용 일시 | Color First Used At | 이 컬러로 처음 스타일 컬러 행을 만든 시각. 한 번 채우면 바꾸지 않는다. 값이 있으면 컬러 코드 수정과 물리 삭제를 막는다(애플리케이션 검사 + 매일 검증 배치). 이름·계열·HEX는 고칠 수 있다. 세트 구성 첫 사용 일시(PC-154 A)와 같은 방식. 사용 중인 스타일 수는 조회로 본다 (PC-263 A).',
   RESPONSIBLE_ADMIN_ID BIGINT NULL COMMENT '표준 컬러 담당 관리자 식별 번호 | Color Responsible Administrator Identifier | 디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
@@ -1125,7 +1125,7 @@ CREATE TABLE PRD_COLOR (
   KEY IX_PRD_COLOR_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID),
   KEY IX_PRD_COLOR_COLOR_SEARCH_ALIASES_JSON ((CAST(COLOR_SEARCH_ALIASES_JSON AS CHAR(34) ARRAY))),
   KEY IX_PRD_COLOR_REFERENCE_SWATCH_REVIEW_DUE_DT (REFERENCE_SWATCH_REVIEW_DUE_DT)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 컬러 마스터 | Product Color Master | 브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 NONE 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). 새 컬러는 사용 시작 전(USE_YN = N, 사유 PREPARING)으로 등록하고, 담당 관리자가 승인하면 사용한다 (PC-250 A, 관리 분류·브랜드와 같은 장치). 표준색의 기준(HEX, 외부 색 기준 번호, Lab 값·측정 조건, 기준 견본 사진)이 바뀌면 기준 개정 번호를 올리고 옛 값은 데이터 변경 감사 로그에서 찾는다 (PC-254 A). 원단·로트별 허용 색차, 입고 측정값과 합격 판정, 견본 대장(여러 장·대여·폐기)은 생산·소싱 도메인이 맡는다 (PC-258 A, PC-259 A). 스타일별 화면 표시명·컬러칩은 PRD_STYLE_COLOR가 맡는다 (PC-134 A).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 컬러 마스터 | Product Color Master | 브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 NONE 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). 새 컬러는 사용 시작 전(USE_YN = N, 사유 PREPARING)으로 등록하고, 승인 권한(PRD_MASTER, APPROVE)을 가진 관리자 중 등록한 관리자가 아닌 사람이 승인하면 사용한다 (PC-250 A, PC-354 A). 표준색의 기준(HEX, 외부 색 기준 번호, Lab 값·측정 조건, 기준 견본 사진)이 바뀌면 기준 개정 번호를 올리고 옛 값은 데이터 변경 감사 로그에서 찾는다 (PC-254 A). 원단·로트별 허용 색차, 입고 측정값과 합격 판정, 견본 대장(여러 장·대여·폐기)은 생산·소싱 도메인이 맡는다 (PC-258 A, PC-259 A). 스타일별 화면 표시명·컬러칩은 PRD_STYLE_COLOR가 맡는다 (PC-134 A).';
 
 -- FK (같은 도메인·앞 도메인 부모)
 ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_BRAND_ID FOREIGN KEY (BRAND_ID) REFERENCES PRD_BRAND (BRAND_ID);

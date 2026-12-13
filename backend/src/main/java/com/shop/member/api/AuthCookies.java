@@ -16,6 +16,9 @@ final class AuthCookies {
     static final String REFRESH_PATH = "/api/members/token";
     static final String JOIN = "SHOP_JOIN";
     static final String JOIN_PATH = "/api/members/signup";
+    /** 가입 밖 목적의 본인인증 결과 (구현 IM-368 A): 계정 찾기 /api/members/account, 본인 정보 변경 /api/members/me 모두 보내야 해서 /api/members */
+    static final String IDV = "SHOP_IDV";
+    static final String IDV_PATH = "/api/members";
 
     private AuthCookies() {}
 

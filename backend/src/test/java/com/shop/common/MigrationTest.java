@@ -45,7 +45,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(20);   // 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(21);   // 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A), 비밀번호 재설정 링크 1행 (구현 IM-373 B)
     }
 
     @Test

@@ -43,6 +43,9 @@ public class SignupService {
 
     /** 필수 동의 (17-3): 이용약관, 개인정보 수집·이용. DB CHECK와 같다. */
     static final Set<String> REQUIRED = Set.of("TERMS_OF_SERVICE", "PRIVACY_NOTICE");
+    /** 동의(Y)일 때 문서 버전이 필요한 개인정보 동의 5개 (MBR_CONSENT TERMS_VER 설명) */
+    static final Set<String> VERSIONED_OPTIONAL = Set.of("MARKETING_PRIVACY_COLLECTION", "BODY_INFORMATION", "ADVERTISING_PLATFORM_SHARE",
+            "ANALYTICS_OVERSEAS_TRANSFER", "REFUND_ACCOUNT_STORAGE");
     private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
 
     private final MemberMapper members;
@@ -53,13 +56,14 @@ public class SignupService {
     private final Hasher hasher;
     private final PasswordEncoder passwords;
     private final MemberProperties props;
+    private final MemberPasswordPolicy policy;
     private final com.shop.common.history.StatusHistory history;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberProperties props,
-                         com.shop.common.history.StatusHistory history, Clock clock) {
+                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, Clock clock) {
         this.members = members;
         this.accounts = accounts;
         this.consents = consents;
@@ -68,6 +72,7 @@ public class SignupService {
         this.hasher = hasher;
         this.passwords = passwords;
         this.props = props;
+        this.policy = policy;
         this.history = history;
         this.clock = clock;
     }
@@ -86,6 +91,7 @@ public class SignupService {
         if (Period.between(ticket.birthDate(), today).getYears() < 14)
             throw new BusinessException(ErrorCode.UNDER_14, "만 14세 미만은 가입할 수 없습니다.");
         checkConsents(cmd.consents());
+        policy.check(cmd.password(), cmd.email());   // C-294 A, 구현 IM-374 A
         if (members.findIdByCiHash(idv.getCiHash()) != null)
             throw new BusinessException(ErrorCode.ALREADY_MEMBER, "이미 가입한 회원입니다. 아이디 찾기를 이용하세요.");
         String email = Normalize.email(cmd.email());
@@ -129,7 +135,7 @@ public class SignupService {
                     .setPasswordChangeNextNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));
             for (SignupCommand.ConsentItem c : cmd.consents()) {
                 consents.insert(new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
-                        .setTermsVer(blankToNull(c.termsVer())).setConsentChangedAt(now).setConsentPathCd("JOIN")
+                        .setTermsVer(termsVer(c)).setConsentChangedAt(now).setConsentPathCd("JOIN")
                         .setChannelCd(cmd.channelCd()).setRequestIp(cmd.requestIp()));
             }
             idv.setUsedAt(now).setMemberId(memberId);
@@ -155,10 +161,21 @@ public class SignupService {
         }
     }
 
+    /**
+     * 동의 행 문서 버전 (C-299 A, 구현 IM-378 A): 요청 본문 값은 쓰지 않고 서버 설정값을 복사한다.
+     * 이용약관·고지 확인은 언제나, 개인정보 동의 5개는 동의(Y)일 때만 버전이 있고 나머지는 NULL (MBR_CONSENT TERMS_VER CHECK).
+     */
+    private String termsVer(SignupCommand.ConsentItem c) {
+        boolean need = REQUIRED.contains(c.itemCd()) || (c.agreed() && VERSIONED_OPTIONAL.contains(c.itemCd()));
+        if (!need) return null;
+        String v = props.termsVersions() == null ? null : props.termsVersions().get(c.itemCd());
+        if (v == null || v.isBlank()) throw new IllegalStateException("동의 항목 문서 버전 설정이 없습니다: shop.member.terms-versions." + c.itemCd());
+        return v;
+    }
+
     private static void checkConsents(List<SignupCommand.ConsentItem> items) {
         for (String req : REQUIRED) {
-            boolean ok = items != null && items.stream().anyMatch(c -> req.equals(c.itemCd()) && c.agreed()
-                    && c.termsVer() != null && !c.termsVer().isBlank());
+            boolean ok = items != null && items.stream().anyMatch(c -> req.equals(c.itemCd()) && c.agreed());
             if (!ok) throw new BusinessException(ErrorCode.REQUIRED_CONSENT_MISSING, "필수 동의가 없습니다: " + req);
         }
         if (items.stream().map(SignupCommand.ConsentItem::itemCd).distinct().count() != items.size())

@@ -96,8 +96,8 @@ public class NotificationSender {
             List<Claim> out = new ArrayList<>();
             for (long id : mapper.lockClaimable(now, limit, keyScope)) {
                 NotificationSendRow r = mapper.findSend(id);
-                if (NotificationType.SYS_VERIFICATION_CODE.name().equals(r.notificationTypeCd)) {
-                    fail(r, "VENDOR_ERROR", null, "인증번호 발송 잠금 만료", now);
+                if (NotificationType.isDirect(r.notificationTypeCd)) {
+                    fail(r, "VENDOR_ERROR", null, "바로 보내는 알림의 잠금 만료", now);
                     continue;
                 }
                 LocalDateTime lock = now.plus(props.lockTimeout());
@@ -127,7 +127,7 @@ public class NotificationSender {
         try {
             call(new Claim(id, lockExpiresAt), mapper.findSend(id), recipient, vars, false);
         } catch (RuntimeException e) {
-            log.warn("인증번호 발송 {} 결과 반영 실패", id, e);
+            log.warn("바로 보내는 알림 {} 결과 반영 실패", id, e);
         }
     }
 

@@ -2,6 +2,7 @@ package com.shop.member.service;
 
 import com.shop.common.security.MemberAccessGuard;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.domain.AccountRows.GuardState;
 import com.shop.member.mapper.MemberAccountMapper;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,7 @@ import java.util.Set;
  * 탈퇴 유예면 허용 목록(내 정보 조회, 탈퇴 상태 조회, 철회)만 통과, 나머지는 403 MEMBER_WITHDRAWAL_PENDING.
  * 로그아웃은 토큰 없이 쓰는 경로(/api/members/token/**)라 이 필터를 거치지 않는다.
  * 정상·탈퇴 유예가 아닌 회원(탈퇴 확정 뒤 남은 15분 토큰 등)은 403 MEMBER_NOT_ACTIVE.
+ * 휴대폰 재할당으로 본인인증 재요구(C-15) 회원은 본인 정보 갱신 경로만 통과, 나머지는 403 IDENTITY_REVERIFICATION_REQUIRED (구현 IM-379 B).
  */
 @Component
 public class MemberGuard implements MemberAccessGuard {
@@ -25,12 +27,21 @@ public class MemberGuard implements MemberAccessGuard {
         this.mapper = mapper;
     }
 
+    /** 본인인증 재요구 회원이 쓸 수 있는 경로 (C-15, 구현 IM-379 B): 내 정보, 본인 정보 갱신, 본인인증 시작·완료. 로그아웃은 이 필터 밖 */
+    static final Set<String> REVERIFY_ALLOWED = Set.of("GET /api/members/me", "POST /api/members/me/identity-update",
+            "POST /api/members/identity-verifications");
+
     @Override
     public Denial check(long memberId, String method, String path) {
-        String status = mapper.findStatus(memberId);
-        if ("ACTIVE".equals(status)) return null;
+        GuardState g = mapper.findGuardState(memberId);
+        String status = g == null ? null : g.memberStatusCd;
+        String p = path.endsWith("/") && path.length() > 1 ? path.substring(0, path.length() - 1) : path;
+        if ("ACTIVE".equals(status)) {
+            if (!"Y".equals(g.identityReverificationRequiredYn) || REVERIFY_ALLOWED.contains(method + " " + p)
+                    || ("POST".equals(method) && p.startsWith("/api/members/identity-verifications/") && p.endsWith("/complete"))) return null;
+            return new Denial(ErrorCode.IDENTITY_REVERIFICATION_REQUIRED, "휴대폰 본인인증이 필요합니다.");
+        }
         if ("WITHDRAWAL_PENDING".equals(status)) {
-            String p = path.endsWith("/") && path.length() > 1 ? path.substring(0, path.length() - 1) : path;
             return PENDING_ALLOWED.contains(method + " " + p) ? null
                     : new Denial(ErrorCode.MEMBER_WITHDRAWAL_PENDING, "탈퇴 유예 중에는 탈퇴 철회만 할 수 있습니다.");
         }

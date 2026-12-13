@@ -7,8 +7,14 @@
 
     <sql id="stateCols">
         MEMBER_ID, MEMBER_STATUS_CD, WITHDRAWAL_REQUESTED_AT, WITHDRAWAL_SCHEDULED_AT, WITHDRAWAL_REVOCATION_PROMPTED_AT,
-        WITHDRAWAL_REASON_CD, CI_HASH, ANALYTICS_IDENTIFIER_VAL
+        WITHDRAWAL_REASON_CD, CI_HASH, ANALYTICS_IDENTIFIER_VAL, MEMBER_NM, BIRTH_DT, JOINED_AT
     </sql>
+
+    <select id="findGuardState" resultType="com.shop.member.domain.AccountRows$GuardState">
+        SELECT m.MEMBER_STATUS_CD, d.IDENTITY_REVERIFICATION_REQUIRED_YN
+          FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID
+         WHERE m.MEMBER_ID = #{memberId}
+    </select>
 
     <select id="findStatus" resultType="string">
         SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}
@@ -175,4 +181,85 @@
     <select id="countCheck" resultType="long">
         SELECT COUNT(*) FROM (<include refid="checkRule"/>) x
     </select>
+    <!-- ===== 계정 찾기·비밀번호 재설정·잠금 해제 (C-294~C-296, 구현 IM-369 A~IM-372 A) ===== -->
+
+    <select id="lockEmailAccount" resultType="com.shop.member.domain.AccountRows$EmailAccount">
+        SELECT LOGIN_ACCOUNT_ID, MEMBER_ID, PASSWORD_HASH, PREVIOUS_PASSWORD_HASH, PASSWORD_RESET_TOKEN_HASH, PASSWORD_RESET_TOKEN_EXPIRES_AT,
+               LOGIN_LOCKED_AT, CONSECUTIVE_LOGIN_FAIL_CNT
+          FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL' FOR UPDATE
+    </select>
+
+    <!-- 링크 토큰 해시로 회원만 찾는다(잠그지 않음). 서비스가 회원 행 → 로그인 행 순으로 잠근 뒤 토큰을 다시 확인한다 -->
+    <select id="findMemberIdByResetToken" resultType="long">
+        SELECT MEMBER_ID FROM MBR_LOGIN_ACCOUNT WHERE PASSWORD_RESET_TOKEN_HASH = #{hash}
+    </select>
+
+    <!-- 다시 요청하면 덮어쓴다: 행에 토큰 하나 (C-295 A) -->
+    <update id="setResetToken">
+        UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_RESET_TOKEN_HASH = #{hash}, PASSWORD_RESET_TOKEN_EXPIRES_AT = #{expiresAt}, <include refid="upd"/>
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
+    </update>
+
+    <!-- 재설정 (C-296 B): 직전 해시 보관, 토큰 2칸 NULL, 실패 0. 잠금은 본인인증으로 왔을 때만 푼다 -->
+    <update id="resetPassword">
+        UPDATE MBR_LOGIN_ACCOUNT
+           SET PREVIOUS_PASSWORD_HASH = #{previousHash}, PASSWORD_HASH = #{hash}, PASSWORD_CHANGED_AT = #{now},
+               PASSWORD_CHANGE_NEXT_NOTICE_DT = #{nextNotice}, PASSWORD_RESET_TOKEN_HASH = NULL, PASSWORD_RESET_TOKEN_EXPIRES_AT = NULL,
+               CONSECUTIVE_LOGIN_FAIL_CNT = 0, <if test="unlock">LOGIN_LOCKED_AT = NULL, </if><include refid="upd"/>
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
+    </update>
+
+    <!-- 잠금만 해제 (30-3, 구현 IM-370 A): 비밀번호·기기는 그대로 -->
+    <update id="unlockLogin">
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = 0, LOGIN_LOCKED_AT = NULL, <include refid="upd"/>
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
+    </update>
+
+    <!-- 탈퇴 신청 비밀번호 확인 (C-298 A, 구현 IM-375 A): 로그인 실패와 같은 횟수에 센다 -->
+    <update id="recordPasswordFailure">
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = #{cnt}, LOGIN_LOCKED_AT = #{lockedAt}, <include refid="upd"/>
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
+    </update>
+
+    <update id="clearPasswordFailures">
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = 0, <include refid="upd"/>
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId} AND CONSECUTIVE_LOGIN_FAIL_CNT &lt;&gt; 0
+    </update>
+
+    <!-- ===== 본인 정보 갱신·휴대폰 재할당 (C-14, C-15, C-18, 구현 IM-377 A·IM-379 B) ===== -->
+
+    <select id="findIdsByPhoneHashes" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER_DETAIL
+         WHERE MOBILE_PHONE_NUMBER_HASH IN <foreach collection="hashes" item="h" open="(" separator="," close=")">#{h}</foreach>
+         ORDER BY MEMBER_ID
+    </select>
+
+    <update id="updateIdentityMember">
+        UPDATE MBR_MEMBER SET MEMBER_NM = #{memberNm}, BIRTH_DT = #{birthDt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="updateIdentityDetail">
+        UPDATE MBR_MEMBER_DETAIL
+           SET MOBILE_PHONE_NUMBER_ENC = #{mobilePhoneNumberEnc}, MOBILE_PHONE_NUMBER_HASH = #{mobilePhoneNumberHash},
+               MOBILE_CARRIER_CD = #{mobileCarrierCd}, EMAIL_HASH = #{emailHash}, MEMBER_NAME_BIRTH_DATE_HASH = #{memberNameBirthDateHash},
+               MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH = #{memberNameMobilePhoneLastFourDigitsHash}, HASH_KEY_VER = #{hashKeyVer},
+               BIRTH_MONTH_DAY_VAL = #{birthMonthDayVal}, GENDER_CD = #{genderCd}, FOREIGNER_YN = #{foreignerYn},
+               LAST_IDENTITY_VERIFIED_AT = #{lastIdentityVerifiedAt}, IDENTITY_REVERIFICATION_REQUIRED_YN = 'N',
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!-- 재할당 (C-15): 이전 보유 회원의 휴대폰 값 4개 NULL, 다음 로그인 때 본인인증 요구 -->
+    <update id="clearReassignedPhone">
+        UPDATE MBR_MEMBER_DETAIL
+           SET MOBILE_PHONE_NUMBER_ENC = NULL, MOBILE_PHONE_NUMBER_HASH = NULL, MOBILE_CARRIER_CD = NULL,
+               MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH = NULL, IDENTITY_REVERIFICATION_REQUIRED_YN = 'Y', <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="updateJoinAgeGroup">
+        UPDATE MBR_JOIN_ATTRIBUTION SET JOIN_AGE_GROUP_CD = #{ageGroupCd}, <include refid="upd"/> WHERE MEMBER_ID = #{memberId}
+    </update>
 </mapper>

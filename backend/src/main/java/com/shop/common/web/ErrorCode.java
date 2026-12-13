@@ -39,6 +39,12 @@ public enum ErrorCode {
     EMAIL_CHANGE_CODE_INVALID(HttpStatus.BAD_REQUEST),     // 이메일 변경 인증번호가 맞지 않음
     EMAIL_CHANGE_CODE_EXPIRED(HttpStatus.BAD_REQUEST),     // 이메일 변경 인증번호가 없음·만료·시도 초과
 
+    // 회원 계정 찾기·재설정·본인 정보 (구현 IM-366 A~IM-380 A)
+    PASSWORD_RULE_VIOLATION(HttpStatus.BAD_REQUEST),       // 비밀번호 작성 규칙 위반: 8자·2종류·이메일과 다름 (C-294 A)
+    PASSWORD_RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST),  // 재설정 링크가 없음·만료·이미 씀 (C-295 A)
+    IDENTITY_MISMATCH(HttpStatus.CONFLICT),                // 본인 정보 갱신의 인증 CI가 회원 CI와 다름 (C-14)
+    IDENTITY_REVERIFICATION_REQUIRED(HttpStatus.FORBIDDEN), // 휴대폰 재할당으로 본인인증이 필요함 (C-15, 구현 IM-379 B)
+
     // 상품
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 품번이거나 고객에게 보이지 않는 상품 (IM-33 A, PC-304 A)
     INVALID_CURSOR(HttpStatus.BAD_REQUEST),                // 목록 커서가 잘못됐거나 정렬과 맞지 않음 (IM-35 B)

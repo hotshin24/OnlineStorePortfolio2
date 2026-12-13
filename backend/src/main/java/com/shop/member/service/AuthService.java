@@ -39,6 +39,7 @@ public class AuthService {
     static final Set<String> LOGIN_ALLOWED = Set.of("ACTIVE", "WITHDRAWAL_PENDING");
 
     private final MemberMapper members;
+    private final com.shop.member.mapper.MemberAccountMapper accountMapper;
     private final LoginAccountMapper accounts;
     private final DeviceSessionMapper sessions;
     private final Hasher hasher;
@@ -50,9 +51,10 @@ public class AuthService {
     /** 없는 이메일에도 해시 비교를 한 번 해서 응답 시간으로 가입 여부를 알 수 없게 한다. */
     private final String dummyHash;
 
-    public AuthService(MemberMapper members, LoginAccountMapper accounts, DeviceSessionMapper sessions, Hasher hasher,
+    public AuthService(MemberMapper members, com.shop.member.mapper.MemberAccountMapper accountMapper, LoginAccountMapper accounts, DeviceSessionMapper sessions, Hasher hasher,
                        PasswordEncoder passwords, JwtService jwt, MemberProperties props, Clock clock) {
         this.members = members;
+        this.accountMapper = accountMapper;
         this.accounts = accounts;
         this.sessions = sessions;
         this.hasher = hasher;
@@ -157,7 +159,9 @@ public class AuthService {
         sessions.insertToken(new DeviceSessionRow().setMemberId(memberId).setParentDeviceSessionId(deviceRowId)
                 .setTokenHash(Hasher.sha256(token)).setTokenFamilyIdentifierVal(family).setIssuedAt(now).setTokenExpiresAt(exp).setIssuedIp(ip));
         JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId);
-        return new AuthTokens(access.value(), access.expiresAt(), token, exp.atZone(ZoneId.of("Asia/Seoul")).toInstant());
+        com.shop.member.domain.AccountRows.GuardState g = accountMapper.findGuardState(memberId);
+        return new AuthTokens(access.value(), access.expiresAt(), token, exp.atZone(ZoneId.of("Asia/Seoul")).toInstant(),
+                g != null && "Y".equals(g.identityReverificationRequiredYn));
     }
 
     private LocalDateTime now() {

@@ -221,4 +221,11 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PG_WEBHOOK_INBOX_ID = #{pgWebhookInboxId} AND LAST_ATTEMPT_AT = #{claimedAt}
     </update>
+    <!-- 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A): 완료되지 않은 환불 요청 수 (실패·보류도 돈을 돌려주지 못한 것이라 센다) -->
+    <select id="countOpenMemberRefunds" resultType="int">
+        SELECT COUNT(*) FROM PAY_REFUND_REQUEST r
+         WHERE r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'
+           AND EXISTS (SELECT 1 FROM PAY_PAYMENT p WHERE p.ORDER_ID = r.ORDER_ID AND p.MEMBER_ID = #{memberId})
+    </select>
+
 </mapper>

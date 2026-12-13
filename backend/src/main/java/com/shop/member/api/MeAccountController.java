@@ -4,12 +4,15 @@ import com.shop.common.security.JwtService;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.member.service.JoinTicketCodec;
 import com.shop.member.service.MemberAccountService;
 import com.shop.member.service.MemberAccountService.EmailChangeResult;
 import com.shop.member.service.MemberAccountService.WithdrawalView;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -32,12 +35,15 @@ import java.time.LocalDate;
 public class MeAccountController {
 
     private final MemberAccountService service;
+    private final JoinTicketCodec codec;
 
-    public MeAccountController(MemberAccountService service) {
+    public MeAccountController(MemberAccountService service, JoinTicketCodec codec) {
         this.service = service;
+        this.codec = codec;
     }
 
-    public record WithdrawalRequest(@Size(max = 30) String reasonCd, @Size(max = 500) String reasonDesc) {}
+    /** password: 탈퇴 신청 전 비밀번호 다시 확인 (C-298 A, 구현 IM-375 A) */
+    public record WithdrawalRequest(@NotBlank @Size(max = 64) String password, @Size(max = 30) String reasonCd, @Size(max = 500) String reasonDesc) {}
 
     public record NicknameRequest(@Size(max = 20) String nickname) {}
 
@@ -51,8 +57,18 @@ public class MeAccountController {
 
     @PostMapping("/withdrawal")
     public WithdrawalView requestWithdrawal(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
-                                            @Valid @RequestBody(required = false) WithdrawalRequest body) {
-        return service.requestWithdrawal(memberId(jwt), deviceId(jwt), body == null ? null : body.reasonCd(), body == null ? null : body.reasonDesc());
+                                            @Valid @RequestBody WithdrawalRequest body) {
+        return service.requestWithdrawal(memberId(jwt), deviceId(jwt), body.password(), body.reasonCd(), body.reasonDesc());
+    }
+
+    /**
+     * 본인 정보 갱신 (휴대폰 변경·개명·생년월일 정정, C-14·C-18, 구현 IM-377 A): 목적 UPDATE_IDENTITY_INFO 본인인증 결과 쿠키 SHOP_IDV를 소비한다.
+     * 휴대폰 재할당 회원(C-15)도 이 경로로 재인증한다(가드가 연다).
+     */
+    @PostMapping("/identity-update")
+    public ResponseEntity<Void> updateIdentity(@AuthenticationPrincipal Jwt jwt, HttpServletRequest req) {
+        service.updateIdentity(memberId(jwt), codec.decodeIdentity(AuthCookies.read(req, AuthCookies.IDV)));
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, AuthCookies.clear(AuthCookies.IDV, AuthCookies.IDV_PATH).toString()).build();
     }
 
     @GetMapping("/withdrawal")

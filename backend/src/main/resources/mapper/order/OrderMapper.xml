@@ -319,4 +319,12 @@
     <select id="findOrderSkuIds" resultType="long">
         SELECT DISTINCT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId}
     </select>
+    <!-- 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A): 결제 완료부터 구매 확정 전까지인 회원 주문 상품 수 -->
+    <select id="countOpenMemberItems" resultType="int">
+        SELECT COUNT(*) FROM ORD_ORDER o
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE o.MEMBER_ID = #{memberId} AND d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED')
+    </select>
+
 </mapper>

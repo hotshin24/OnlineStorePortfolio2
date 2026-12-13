@@ -42,6 +42,7 @@ public class MemberAuthController {
         this.props = props;
     }
 
+    /** termsVer는 받아도 쓰지 않는다: 동의 행 문서 버전은 서버 설정값 (C-299 A, 구현 IM-378 A) */
     public record ConsentRequest(@NotBlank String item, boolean agreed, @Size(max = 20) String termsVer) {}
 
     public record SignupRequest(@NotBlank @Email @Size(max = 254) String email,
@@ -54,8 +55,9 @@ public class MemberAuthController {
     public record LoginRequest(@NotBlank String email, @NotBlank String password,
                                @NotBlank @Size(max = 100) String deviceIdentifier) {}
 
-    /** refreshToken은 앱(APP)일 때만 본문에 있다. */
-    public record TokenResponse(String accessToken, Instant accessTokenExpiresAt, String refreshToken, Instant refreshTokenExpiresAt) {}
+    /** refreshToken은 앱(APP)일 때만 본문에 있다. identityReverificationRequired: 휴대폰 본인인증이 필요한 회원 (C-15, 구현 IM-379 B) */
+    public record TokenResponse(String accessToken, Instant accessTokenExpiresAt, String refreshToken, Instant refreshTokenExpiresAt,
+                                boolean identityReverificationRequired) {}
 
     /** 앱(채널 APP)은 본문에 리프레시 토큰을 넣고, 웹은 쿠키를 쓴다. */
     public record RefreshRequest(String refreshToken) {}
@@ -96,10 +98,10 @@ public class MemberAuthController {
     }
 
     private ResponseEntity<TokenResponse> tokens(AuthTokens t, boolean app) {
-        if (app) return ResponseEntity.ok(new TokenResponse(t.accessToken(), t.accessTokenExpiresAt(), t.refreshToken(), t.refreshTokenExpiresAt()));
+        if (app) return ResponseEntity.ok(new TokenResponse(t.accessToken(), t.accessTokenExpiresAt(), t.refreshToken(), t.refreshTokenExpiresAt(), t.identityReverificationRequired()));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,
                         AuthCookies.set(AuthCookies.REFRESH, AuthCookies.REFRESH_PATH, t.refreshToken(), props.refreshTokenTtl()).toString())
-                .body(new TokenResponse(t.accessToken(), t.accessTokenExpiresAt(), null, t.refreshTokenExpiresAt()));
+                .body(new TokenResponse(t.accessToken(), t.accessTokenExpiresAt(), null, t.refreshTokenExpiresAt(), t.identityReverificationRequired()));
     }
 
 }

@@ -2233,6 +2233,9 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
  # 27: 결제 감시 관리자 알림 (결제 PYC-217 A, 배치 BT-55 A, 구현 IM-332 A)
  _tpl(27, 'PAY_MONITOR_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[결제 감시] #{감시항목} #{건수}건',
       body='<p>#{감시항목}: #{건수}건 (기준 #{기준}). 확인 시각 #{확인시각}</p>'),
+ _tpl(28, 'MBR_PASSWORD_RESET_LINK', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 비밀번호 재설정 안내',
+      body='<p>아래 링크에서 비밀번호를 다시 정해 주세요. #{만료시각}까지 쓸 수 있습니다.</p><p><a href="#{링크}">비밀번호 재설정</a></p>',
+      VARIABLE_KEY_JSON='[{"key":"링크","pii":true,"source":"MBR_LOGIN_ACCOUNT"},{"key":"만료시각","pii":false,"source":"MBR_LOGIN_ACCOUNT"}]'),  # 알림 NT-57 A, 구현 IM-373 B: 비밀번호 재설정 링크 (토큰 원문은 링크에만, 발송 행에 남기지 않음)
 ]
 
 # 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).

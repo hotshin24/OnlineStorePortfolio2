@@ -27,6 +27,8 @@ import java.util.List;
  * 외부 분석: 국외 이전 동의 이력이 한 번도 없으면 외부 전송 없음 + 식별값 NULL, 있으면 요청 대기(식별값 유지). 요청 대기 행을 처리하는
  * 업체 어댑터·재시도 배치는 분석 업체 계약 때 (IM-242 A). 동의 행·가입 유입 경로는 남긴다 (28-1).
  * 끝 단계로 회원 매일 검증 규칙(탈퇴 회원의 상세 행 남음, C-190 A)을 대조한다 (구현 IM-249 A).
+ * 끝나지 않은 거래(결제 완료~구매 확정 전 주문 상품, 완료되지 않은 환불 요청)가 있으면 확정을 미루고 다음 실행에서 다시 본다.
+ * 상태는 탈퇴 유예 그대로이고 철회할 수 있다. 미룬 회원 수는 결과 요약 deferred (C-297 A, 구현 IM-376 A).
  */
 @Service
 public class MemberWithdrawalBatchService {
@@ -42,10 +44,11 @@ public class MemberWithdrawalBatchService {
     private final MemberProperties props;
     private final TransactionTemplate tx;
     private final DailyChecks checks;
+    private final MemberAccountService accounts;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, StatusHistory history,
                                         NotificationService notifications, MemberProperties props, PlatformTransactionManager tm,
-                                        DailyChecks checks) {
+                                        DailyChecks checks, MemberAccountService accounts) {
         this.runner = runner;
         this.mapper = mapper;
         this.history = history;
@@ -53,6 +56,7 @@ public class MemberWithdrawalBatchService {
         this.props = props;
         this.tx = new TransactionTemplate(tm);
         this.checks = checks;
+        this.accounts = accounts;
     }
 
     @Scheduled(cron = "${shop.batch.schedule.mbr-withdrawal-batch:0 0 3 * * *}", zone = "Asia/Seoul")
@@ -63,9 +67,10 @@ public class MemberWithdrawalBatchService {
                 List<Long> ids = mapper.findWithdrawalTargets(ctx.now(), after, ctx.pageSize());
                 if (ids.isEmpty()) break;
                 ctx.each(ids, id -> "MEMBER:" + id, id -> tx.execute(s -> {
-                    Outcome o = confirmOne(id, ctx.now());
-                    if (o == Outcome.SUCCESS) ctx.count("withdrawn");
-                    return o;
+                    Result r = confirmOne(id, ctx.now());
+                    if (r == Result.WITHDRAWN) ctx.count("withdrawn");
+                    if (r == Result.DEFERRED) ctx.count("deferred");
+                    return r == Result.WITHDRAWN ? Outcome.SUCCESS : Outcome.SKIPPED;
                 }));
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
@@ -75,21 +80,25 @@ public class MemberWithdrawalBatchService {
         });
     }
 
-    private Outcome confirmOne(long memberId, LocalDateTime now) {
+    enum Result { WITHDRAWN, DEFERRED, SKIPPED }
+
+    private Result confirmOne(long memberId, LocalDateTime now) {
         MemberState m = mapper.lockMember(memberId);
-        if (m == null || !"WITHDRAWAL_PENDING".equals(m.memberStatusCd) || m.withdrawalScheduledAt.isAfter(now)) return Outcome.SKIPPED;
+        if (m == null || !"WITHDRAWAL_PENDING".equals(m.memberStatusCd) || m.withdrawalScheduledAt.isAfter(now)) return Result.SKIPPED;
+        // 유예 회원은 새 주문을 만들 수 없어(가드) 회원 행을 잠근 뒤 한 번 세면 된다 (구현 IM-376 A)
+        if (accounts.pendingTransactions(memberId) > 0) return Result.DEFERRED;
         boolean transferred = mapper.countAnalyticsTransferConsent(memberId) > 0;
         Write w = Write.of(memberId, now);
         w.rejoinRestrictionEndDt = now.toLocalDate().plusMonths(props.rejoinBenefitRestrictionMonths());
         w.analyticsStatusCd = transferred ? "PENDING" : "NOT_TRANSFERRED";
         w.clearAnalyticsId = !transferred;
-        if (mapper.confirmWithdrawal(w) != 1) return Outcome.SKIPPED;   // 같은 순간 철회가 먼저 커밋됨 (C-138)
+        if (mapper.confirmWithdrawal(w) != 1) return Result.SKIPPED;   // 같은 순간 철회가 먼저 커밋됨 (C-138)
         history.record(MemberAccountService.MEMBER, memberId, MemberAccountService.STATUS, "WITHDRAWAL_PENDING", "WITHDRAWN", "탈퇴 확정 배치", now);
         mapper.deleteDetail(memberId);
         mapper.deleteLoginAccounts(memberId);
         mapper.deleteTokens(memberId);
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);
-        return Outcome.SUCCESS;
+        return Result.WITHDRAWN;
     }
 }

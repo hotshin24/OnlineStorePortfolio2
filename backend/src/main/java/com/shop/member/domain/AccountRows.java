@@ -20,6 +20,45 @@ public final class AccountRows {
         public String withdrawalReasonCd;
         public byte[] ciHash;
         public String analyticsIdentifierVal;
+        public String memberNm;
+        public LocalDate birthDt;
+        public LocalDateTime joinedAt;
+    }
+
+    /** 요청마다 읽는 회원 상태와 본인인증 재요구 여부 (회원 가드, 구현 IM-240 A·IM-379 B) */
+    public static class GuardState {
+        public String memberStatusCd;
+        public String identityReverificationRequiredYn;
+    }
+
+    /** 이메일 로그인 행: 비밀번호·재설정 토큰·잠금 (구현 IM-371 A~IM-375 A) */
+    public static class EmailAccount {
+        public long loginAccountId;
+        public long memberId;
+        public String passwordHash;
+        public String previousPasswordHash;
+        public byte[] passwordResetTokenHash;
+        public LocalDateTime passwordResetTokenExpiresAt;
+        public LocalDateTime loginLockedAt;
+        public int consecutiveLoginFailCnt;
+    }
+
+    /** 본인 정보 갱신 값 (C-14, C-18, 구현 IM-377 A) */
+    public static class IdentityWrite extends Audited {
+        public long memberId;
+        public String memberNm;
+        public LocalDate birthDt;
+        public byte[] mobilePhoneNumberEnc;
+        public byte[] mobilePhoneNumberHash;
+        public String mobileCarrierCd;
+        public byte[] emailHash;
+        public byte[] memberNameBirthDateHash;
+        public byte[] memberNameMobilePhoneLastFourDigitsHash;
+        public String hashKeyVer;
+        public String birthMonthDayVal;
+        public String genderCd;
+        public String foreignerYn;
+        public LocalDateTime lastIdentityVerifiedAt;
     }
 
     /** UPDATE 인자 (감사 컬럼은 인터셉터가 채운다) */

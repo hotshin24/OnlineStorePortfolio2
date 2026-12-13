@@ -90,21 +90,43 @@ public class NotificationService {
     }
 
     /**
-     * 인증번호 문자·이메일 (시스템 SY-47 A, SY-49 A, 구현 IM-233 A). 대기열을 거치지 않는다:
-     * 인증번호 행과 같은 트랜잭션에서 발송 행을 발송 중으로 넣고, 커밋 뒤 업체를 바로 부른다. 번호 원문은 메모리에만 둔다.
-     * 실패해도 재시도·대체하지 않는다. 잠금이 만료돼 남은 행은 발송 배치가 부르지 않고 업체 오류로 끝낸다 (SY-47 A 반영 때 더한 해석).
+     * 인증번호 문자·이메일 (시스템 SY-47 A, SY-49 A, 구현 IM-233 A). 대기열을 거치지 않는다 (아래 sendDirectNow).
      *
      * @param recipient 정규화한 휴대폰 번호(숫자만) 또는 이메일
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void sendVerificationCode(Recipient to, String channelCd, String recipient, long verificationCodeId, String code) {
+        sendDirectNow(NotificationType.SYS_VERIFICATION_CODE, channelCd, to, recipient, NotificationType.SYS_VERIFICATION_CODE.name() + ":" + verificationCodeId,
+                "SYS_VERIFICATION_CODE", verificationCodeId, "{}", Map.of("인증번호", code));
+    }
+
+    /**
+     * 비밀번호 재설정 링크 메일 (회원 C-295 A, 알림 NT-57 A, 구현 IM-373 B). 인증번호와 같은 대기열 예외: 링크의 토큰 원문은 본문에만 넣고
+     * 발송 행 변수 JSON에는 만료 시각만 남긴다. 업무 참조는 회원(발송 행 업무 참조 유형 값에 로그인 계정이 없어 회원으로, 반영 해석).
+     *
+     * @param sendKeyPart 발송 키 뒤쪽 {로그인 계정 ID}:{토큰 발급 일시 yyyyMMddHHmmss}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sendPasswordResetLink(long memberId, String email, String sendKeyPart, String link, String expiresHm) {
+        sendDirectNow(NotificationType.MBR_PASSWORD_RESET_LINK, "EMAIL", Recipient.member(memberId), email,
+                NotificationType.MBR_PASSWORD_RESET_LINK.name() + ":" + sendKeyPart, "MBR_MEMBER", memberId,
+                "{\"만료시각\":\"" + expiresHm + "\"}", Map.of("링크", link, "만료시각", expiresHm));
+    }
+
+    /**
+     * 대기열을 거치지 않는 발송 (SY-47 A, NT-57 A): 업무 행과 같은 트랜잭션에서 발송 행을 발송 중으로 넣고, 커밋 뒤 업체를 바로 부른다.
+     * 원문은 메모리(vars)에만 두고 storedVariableJson에는 넣지 않는다. 실패해도 재시도·대체하지 않는다. 잠금이 만료돼 남은 행은
+     * 발송 배치가 부르지 않고 업체 오류로 끝낸다 (SY-47 A 반영 때 더한 해석).
+     */
+    private void sendDirectNow(NotificationType type, String channelCd, Recipient to, String recipient, String sendKey, String refTypeCd,
+                               long refId, String storedVariableJson, Map<String, String> vars) {
         LocalDateTime now = now();
-        NotificationTemplateRow t = mapper.findCurrentTemplate(NotificationType.SYS_VERIFICATION_CODE.name(), channelCd, now);
-        if (t == null) throw new IllegalStateException("사용 중인 인증번호 템플릿이 없습니다: " + channelCd);
+        NotificationTemplateRow t = mapper.findCurrentTemplate(type.name(), channelCd, now);
+        if (t == null) throw new IllegalStateException("사용 중인 템플릿이 없습니다: " + type + " " + channelCd);
         NotificationSendRow r = new NotificationSendRow();
-        r.sendKeyVal = NotificationType.SYS_VERIFICATION_CODE.name() + ":" + verificationCodeId;
+        r.sendKeyVal = sendKey;
         r.sendAttemptSn = 1;
-        r.notificationTypeCd = NotificationType.SYS_VERIFICATION_CODE.name();
+        r.notificationTypeCd = type.name();
         r.notificationChannelCd = channelCd;
         r.notificationTemplateId = t.notificationTemplateId;
         r.notificationSendStatusCd = "SENDING";
@@ -113,14 +135,13 @@ public class NotificationService {
         r.lockExpiresAt = now.plus(props.lockTimeout());
         r.lockOwnerInstanceNm = NotificationSender.INSTANCE;
         setRecipient(r, to);
-        r.templateVariableJson = "{}";
-        r.sendPriorityNo = NotificationType.SYS_VERIFICATION_CODE.priority;
-        r.businessRefTypeCd = "SYS_VERIFICATION_CODE";
-        r.businessRefId = verificationCodeId;
+        r.templateVariableJson = storedVariableJson;
+        r.sendPriorityNo = type.priority;
+        r.businessRefTypeCd = refTypeCd;
+        r.businessRefId = refId;
         mapper.insertSend(r);
         long id = r.notificationSendId;
         LocalDateTime claim = r.lockExpiresAt;
-        Map<String, String> vars = Map.of("인증번호", code);
         Runnable send = () -> sender.sendDirect(id, claim, recipient, vars);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

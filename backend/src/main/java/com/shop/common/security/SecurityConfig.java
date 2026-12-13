@@ -35,7 +35,7 @@ public class SecurityConfig {
         http.securityMatcher("/api/members/**")
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/members/identity-verifications/**", "/api/members/signup",
-                                "/api/members/login", "/api/members/token/**").permitAll()
+                                "/api/members/login", "/api/members/token/**", "/api/members/account/**").permitAll()
                         .anyRequest().authenticated());
         http.addFilterAfter(new MemberGuardFilter(guard.getIfAvailable()), BearerTokenAuthenticationFilter.class);   // 탈퇴 유예 차단 (IM-240 A)
         return common(http, jwt, TokenAudience.MEMBER);

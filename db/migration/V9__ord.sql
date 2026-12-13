@@ -23,7 +23,7 @@ CREATE TABLE ORD_ORDER (
   GIFT_ORDER_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '선물 주문 여부 | Gift Order Flag | 받는 사람이 배송지를 입력하는 주문 (4-6 B, 회원 34-3). Y이면 ORD_ORDER_SUPPLEMENT 행이 있다 (테이블 간 조건, OC-131 A). 구매 수량 한도가 있는 상품(한정판, 8-1 A)은 선물 주문에 담을 수 없다 (OC-5 A, 애플리케이션 검사).',
   MINOR_ORDER_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '미성년 회원 주문 여부 | Minor Member Order Flag | 주문 때 생년월일로 계산. 비회원은 본인인증 결과가 만 19세 미만이면 주문할 수 없으므로(정책명세 제52조, 회원 C-85 B) 비회원 주문은 언제나 N (9-3 A). Y이면 ORD_ORDER_SUPPLEMENT 행이 있다 (테이블 간 조건, OC-131 A). 1차는 미성년 주문을 주문 생성 전에 막아 언제나 N (1차-7 A).',
   SALES_CHANNEL_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '주문 판매 채널 코드 | Order Sales Channel Code | 선행 10. 주문 유입 정보 테이블을 없애고 주문으로 옮겼다 (OC-136 A).',
-  ORDER_ENTRY_PATH_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '주문 진입 경로 코드 | Order Entry Path Code | 장바구니 주문 / 바로 구매 (2-9 A).',
+  ORDER_ENTRY_PATH_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '주문 진입 경로 코드 | Order Entry Path Code | 장바구니 주문 / 바로 구매 (2-9 A). 1차에는 장바구니 테이블이 없어 CART는 고객 앱의 브라우저 장바구니에서 주문한 경우다 (OC-366 A).',
   OS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '주문 기기 운영체제 코드 | Order Device Operating System Code | 회원 OS 코드 그룹을 함께 쓴다.',
   PAYMENT_AMT DECIMAL(15,0) NOT NULL COMMENT '최종 결제 금액 | Final Payment Amount | PG 결제 금액 합계와 같다. 0원 주문은 받지 않는다 (3-8 C). 최소 결제 금액은 애플리케이션 검사. 결제 뒤에는 바꾸지 않는다 (6-2 A). 환불 합계가 이 금액을 넘지 않는지는 클레임 확정 때 주문 행을 잠그고 검사한다 (OC-95 B).',
   PRODUCT_TOTAL_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '상품 금액 합계 | Product Amount Total | 주문 상품 PRODUCT_AMT(단가 = 판매가 + SKU 추가 금액, × 주문 수량)의 합. 정가 기준이 아니다 (6-1 A, 6-3 A).',

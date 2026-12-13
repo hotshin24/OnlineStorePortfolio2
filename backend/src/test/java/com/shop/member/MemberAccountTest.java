@@ -173,11 +173,11 @@ class MemberAccountTest {
         login(m.email(), PW, "dev-b");
         assertThat(liveTokens(m.id())).isEqualTo(2);
 
-        MvcResult bad = call(post("/api/members/me/withdrawal"), m.access(), "{\"reasonCd\":\"OTHER\"}");
+        MvcResult bad = call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"OTHER\"}");
         assertThat(bad.getResponse().getStatus()).isEqualTo(400);
         assertThat(code(bad)).isEqualTo("WITHDRAWAL_REASON_INVALID");
 
-        MvcResult r = call(post("/api/members/me/withdrawal"), m.access(), "{\"reasonCd\":\"OTHER\",\"reasonDesc\":\"사이즈가 늘 안 맞아요\"}");
+        MvcResult r = call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"OTHER\",\"reasonDesc\":\"사이즈가 늘 안 맞아요\"}");
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM MBR_MEMBER WHERE MEMBER_ID = ?", m.id());
         assertThat(row.get("MEMBER_STATUS_CD")).isEqualTo("WITHDRAWAL_PENDING");
@@ -231,7 +231,7 @@ class MemberAccountTest {
         byte[] ciA = jdbc.queryForObject("SELECT CI_HASH FROM MBR_MEMBER WHERE MEMBER_ID = ?", byte[].class, a.id());
 
         for (Member m : List.of(a, b))
-            assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"reasonCd\":\"LOW_USAGE\"}").getResponse().getStatus()).isEqualTo(200);
+            assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"LOW_USAGE\"}").getResponse().getStatus()).isEqualTo(200);
 
         clock.offset = Duration.ofDays(6);   // 예정 전: 대상 아님
         batch.confirmWithdrawals();
@@ -365,7 +365,7 @@ class MemberAccountTest {
     @DisplayName("동시성: 확정 예정 시각 무렵 철회와 확정 배치가 함께 와도 한쪽만 성공한다")
     void revokeVersusConfirm() throws Exception {
         Member m = newMember(false);
-        call(post("/api/members/me/withdrawal"), m.access(), null);
+        call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\"}");
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch go = new CountDownLatch(1);
         try {

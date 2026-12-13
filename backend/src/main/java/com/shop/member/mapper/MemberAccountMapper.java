@@ -2,6 +2,9 @@ package com.shop.member.mapper;
 
 import com.shop.member.domain.AccountRows.EmailCode;
 import com.shop.member.domain.AccountRows.MemberState;
+import com.shop.member.domain.AccountRows.EmailAccount;
+import com.shop.member.domain.AccountRows.GuardState;
+import com.shop.member.domain.AccountRows.IdentityWrite;
 import com.shop.member.domain.AccountRows.Write;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -85,6 +88,25 @@ public interface MemberAccountMapper {
 
     int expireEmailCode(@Param("id") long id, @Param("now") LocalDateTime now, @Param("w") Write audit);
 
+    // ---- 계정 찾기·재설정·잠금 해제·탈퇴 비밀번호 확인 (구현 IM-369 A~IM-375 A) ----
+    GuardState findGuardState(long memberId);
+    EmailAccount lockEmailAccount(long memberId);
+    Long findMemberIdByResetToken(byte[] hash);
+    int setResetToken(@Param("loginAccountId") long loginAccountId, @Param("hash") byte[] hash, @Param("expiresAt") LocalDateTime expiresAt,
+                      @Param("w") Write audit);
+    int resetPassword(@Param("loginAccountId") long loginAccountId, @Param("hash") String hash, @Param("previousHash") String previousHash,
+                      @Param("now") LocalDateTime now, @Param("nextNotice") java.time.LocalDate nextNotice, @Param("unlock") boolean unlock,
+                      @Param("w") Write audit);
+    int unlockLogin(@Param("loginAccountId") long loginAccountId, @Param("w") Write audit);
+    int recordPasswordFailure(@Param("loginAccountId") long loginAccountId, @Param("cnt") int cnt, @Param("lockedAt") LocalDateTime lockedAt,
+                              @Param("w") Write audit);
+    int clearPasswordFailures(@Param("loginAccountId") long loginAccountId, @Param("w") Write audit);
+    // ---- 본인 정보 갱신·휴대폰 재할당 (구현 IM-377 A·IM-379 B) ----
+    List<Long> findIdsByPhoneHashes(@Param("hashes") List<byte[]> hashes);
+    int updateIdentityMember(IdentityWrite w);
+    int updateIdentityDetail(IdentityWrite w);
+    int clearReassignedPhone(@Param("memberId") long memberId, @Param("w") Write audit);
+    int updateJoinAgeGroup(@Param("memberId") long memberId, @Param("ageGroupCd") String ageGroupCd, @Param("w") Write audit);
     // ---- 회원 매일 검증 (구현 IM-249 A) ----
     List<String> check(@Param("rule") String rule, @Param("limit") int limit);
 
