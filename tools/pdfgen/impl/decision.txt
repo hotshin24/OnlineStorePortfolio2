@@ -15567,3 +15567,144 @@ API 하나
 #choice A
 #answer "a, a, a, a, a, b, a" (IM-510~IM-516)
 #apply 결제 대기이고 결제 기한 전인 주문에 Pay now(목록은 상태 칸에 "Pay by {시각}"과 글자 버튼, 상세는 위 안내와 아래 진한 버튼). 공용 확인 팝업에서 결제 수단(카드·간편결제 6개, 체크아웃과 같은 `PAY_METHODS`)을 고르고 → 결제 시작 API(새 요청 키) → 체크아웃에서 `components/payment/`로 옮긴 데모 PG 창 → 승인되면 목록은 상세로, 상세는 다시 읽음. 시작 409 `ORDER_NOT_PAYABLE`·`PAYMENT_IN_PROGRESS`는 영문 안내.
+
+@@IM-517
+#title 계정 찾기 쪽 구성
+#target 고객 09 계정 찾기 `/find-account` (`FindAccount`, 새 공용 `ui/Tabs`) (구현)
+#what
+경위: 2026-12-15 wyffashion 계정이 사용자 "프론트 진행사항 검토하고 다음 작업 제안해"로 프론트엔드 진행을 검토해 고객 01~08을 마쳤고 링크는 있는데 쪽이 없는 곳 7개(`/find-account`, `/account/reset-password`, `/shipping-returns`, `/privacy`, `/terms`, `/customer-service`, 내 정보 수신 동의)를 알린 뒤 제안 A(고객 09 계정 찾기와 비밀번호 재설정, 추천)·B(정적 쪽 세 개)·C(수신 동의)·D(관리자 앱 시작)를 냈고, 사용자 "a". 시안 `#popupForgottenPassword`(Reset password, 이메일 칸, Send email)와 `#popupNewPassword`(Create new password, 비밀번호 2칸, Confirm new password), 설계 화면 `로그인_가입_화면.pdf` ③의 ①~⑤(⑥ 휴면 해제·간편 로그인 복구는 2차), 백엔드 `/api/members/account` API 5개(IM-368~IM-372)와 본인인증 목적 `FIND_EMAIL`·`RESET_PASSWORD`·`UNLOCK_LOGIN`을 대조한 태그 트리 초안과 질문 4개 1개 그룹(IM-517~IM-520)을 냈다. 답 "a, a, a, b"(IM-520만 B이고 추천도 B, 모두 추천안). 만든 뒤 데모 본인인증의 빈 곳을 IM-521로 따로 물었다.
+
+[태그 트리 초안 요약, 원문은 태그 트리 PDF `고객_09_계정찾기_태그트리.pdf`] `/find-account` 쪽 틀은 `/login`과 같은 `.page > .panel`, 제목 Forgotten email or password?, tablist 탭 3개(Find email · Reset password · Unlock account, 주소 해시 `#email`·`#reset`·`#unlock`). ① 아이디 찾기: 본인인증(Mobile phone | Simple authentication → IdentityDialog, FIND_EMAIL) → 가린 이메일·가입일 + [Sign in] [Reset password] 또는 가입 정보 없음 + Create an account. ② 이메일 링크 재설정(시안 문구, 30분·잠금은 풀리지 않는다는 안내, Send email, 보낸 뒤 언제나 같은 문구 202) + or + ③ 본인인증 재설정(RESET_PASSWORD → NewPasswordFields + Confirm new password, 모든 기기 로그아웃 안내). ③ 잠금만 풀기(UNLOCK_LOGIN → Your account is unlocked + Sign in). 링크 도착 쪽(시안 popupNewPassword): Create new password, NewPasswordFields, 성공·만료 상태. 공용: ui/Field, ui/Button.module.css, ui/Form.module.css, auth/IdentityDialog, auth/Auth.module.css, 새 공용 lib/password.ts·auth/NewPasswordFields.tsx·lib/recovery.ts. 오류 문구: PASSWORD_REUSED "You can't reuse your current or previous password.", IDENTITY_VERIFICATION_INVALID "Verification expired, please verify again.", MEMBER_NOT_FOUND 가입 정보 없음, MEMBER_NOT_ACTIVE 고객센터 안내.
+
+[전체 질문 목록] ① 쪽과 팝업 구성(IM-517), ② 링크 도착 쪽의 토큰과 만료 처리(IM-518), ③ 끝난 뒤 이동(IM-519), ④ 로그인한 회원이 들어왔을 때(IM-520)
+
+무엇을 정하나: 기능 세 가지(아이디 찾기, 비밀번호 재설정, 잠금 해제)를 어디에 어떻게 놓을지 정합니다. 시안은 이메일 재설정만 팝업으로 갖고 있습니다.
+#ex
+예시: 김하늘이 로그인 팝업에서 "Forgotten email or password?"를 누르면, A는 `/find-account#reset` 쪽으로 갑니다. B는 같은 자리에 시안 Reset password 팝업이 뜹니다.
+#opt A
+`/find-account` 한 쪽에 탭 3개를 두고 해시로 탭을 고름. 재설정 탭에 이메일 링크와 본인인증 두 방법을 같이 둠. 시안 문구는 그대로 씀
+이미 깔린 링크 3곳(`/find-account`, `#unlock`)이 그대로 맞음. 세 기능이 한곳에 모임
+시안의 팝업 모양과는 다름
+#opt B
+이메일 재설정만 시안처럼 로그인 팝업 안 모드로 두고, 아이디 찾기·본인인증 재설정·잠금 해제는 `/find-account` 쪽
+시안 흐름과 가장 가까움
+재설정이 팝업과 쪽 두 곳에 나뉨. 잠긴 사람이 어디로 가야 하는지 헷갈림
+#opt C
+탭 없이 한 쪽에 세 구역을 위아래로 늘어놓음
+만들기 가장 단순함
+모바일에서 길어지고, `#unlock`으로 와도 다른 구역이 먼저 보임
+#rec A
+#reason 설계 ③이 세 기능을 한 화면에 묶어 두었습니다. 잠금은 본인인증 재설정으로만 풀린다는 안내(C-296 B)를 이메일 재설정 바로 옆에 둘 수 있어서입니다.
+#choice A
+#answer "a, a, a, b" (IM-517~IM-520)
+#apply 쪽 `app/find-account/page.tsx`(메타 noindex) + `components/auth/FindAccount.tsx`. 탭은 새 공용 `components/ui/Tabs.tsx`·`Tabs.module.css`(WAI-ARIA tabs, ←/→ Home/End, 카테고리 성별 탭과 같은 15px 700·고른 탭 3px 밑줄·탭 줄 아래 1px 선), 탭을 바꾸면 `history.replaceState`로 해시만 바꾸고 해시가 바뀌면 탭을 따라감(해시가 없으면 Find email). 재설정 탭은 이메일 링크 폼(`EmailLinkForm`, 링크 쪽 만료 상태에서도 씀) + or + 본인인증 재설정. 본인인증 재설정이 `IDENTITY_VERIFICATION_INVALID`·`MEMBER_NOT_FOUND`이면 인증 전으로 돌아감. 새 공용: `lib/password.ts`(작성 규칙 검사 `passwordProblem`과 안내 문구, 가입 `JoinForm`과 내 정보 비밀번호 변경 `EditInformation`도 이것으로 바꿈), `components/auth/NewPasswordFields.tsx`, `lib/recovery.ts`(API 5개와 오류 문구 `recoveryErrorText`). 공용 API 호출 `lib/auth.ts`의 `call`을 내보내고, 메일 요청 202처럼 빈 본문도 받게 고침(전에는 JSON으로 읽다 실패). 데모 창 "Simple authentication" 글자가 버튼 밖으로 넘치던 것(가입 쪽도)을 두 줄로 높이가 늘게 고침(`Auth.module.css`). 확인하다 찾은 공용 결함 2개도 고침: `layout/session.ts` 하이드레이션 동안 서버 스냅샷을 언제나 "모름"으로(헤더 로그인 확인이 먼저 끝나면 이 쪽이 서버 그림과 어긋나 Next 오류), `layout/ShellProvider.tsx` `openAuth`·`closeAuth`를 `useCallback`으로(로그아웃 상태 `/account`에서 "Maximum update depth exceeded"가 100번 넘게 찍히던 고객 08부터의 결함).
+
+@@IM-518
+#title 링크 도착 쪽의 토큰과 만료 처리
+#target 고객 비밀번호 재설정 링크 쪽 `/reset-password` (`ResetPasswordForm`), 설정값 `shop.member.password-reset.url` (구현)
+#what
+경위·질문 목록은 IM-517 경위.
+
+무엇을 정하나: 메일 링크의 `#token=…`을 화면이 어떻게 다루는지, 링크가 만료됐을 때 어떻게 보일지 정합니다.
+#ex
+예시: 12-15 10:00에 보낸 링크를 10:40에 열면 30분이 지나 만료입니다.
+#opt A
+쪽이 열릴 때 토큰을 메모리로 읽고 바로 `history.replaceState`로 주소에서 지움(저장소에 남기지 않음). 확인 API가 `PASSWORD_RESET_TOKEN_INVALID`를 주면 만료 문구와 같은 쪽 안 Send email 폼을 보임
+토큰이 주소창·기록에 남지 않음. 백엔드를 바꾸지 않음
+비밀번호를 다 쓰고 제출해야 만료를 알 수 있음
+#opt B
+A와 같되 만료면 `/find-account#reset`으로 보냄
+재요청하는 곳이 한 곳
+쪽이 바뀌어 사용자가 상황을 놓칠 수 있음
+#opt C
+쪽을 열 때 토큰이 유효한지 먼저 묻는 새 API를 만듦
+처음부터 만료를 알림
+백엔드 API가 하나 늘고, 토큰 확인 창구가 하나 더 생김
+#rec A
+#reason 백엔드는 그대로 두고, 토큰이 화면 밖으로 새지 않게 합니다.
+#choice A
+#answer "a, a, a, b" (IM-517~IM-520)
+#apply 쪽 `app/reset-password/page.tsx`(메타 noindex, `referrer: no-referrer`) + `components/auth/ResetPasswordForm.tsx`: 처음 한 번 `#token=`을 읽어 메모리에 두고 `history.replaceState`로 주소에서 지움(개발 모드 효과가 두 번 돌아 지운 해시를 다시 읽지 않게 ref로 한 번만), 토큰이 없거나 확인 API가 `PASSWORD_RESET_TOKEN_INVALID`면 만료 문구 + 같은 쪽 `EmailLinkForm`. 기록 주: 질문의 주소 `/account/reset-password`는 내 계정 틀(`app/account/layout.tsx`, 로그인 필요)이 감싸 로그아웃 상태 사람이 쓸 수 없어 `/reset-password`로 옮겼고, 백엔드 설정값 기본 링크 주소도 `http://localhost:3000/reset-password`로 바꿈(`application.yml`, 구현 IM-371 A의 예시 주소가 바뀜).
+
+@@IM-519
+#title 끝난 뒤 이동
+#target 고객 `/find-account` 결과 표시, `/reset-password` 완료 (구현)
+#what
+경위·질문 목록은 IM-517 경위.
+
+무엇을 정하나: 재설정, 잠금 해제, 아이디 찾기가 끝났을 때 화면이 어떻게 이어지는지 정합니다. 시안 popupNewPassword는 확인을 누르면 곧바로 로그인 팝업(`data-panel="popupSignIn"`)으로 넘어갑니다.
+#ex
+예시: 잠긴 김하늘이 메일 링크로 비밀번호를 바꿉니다. 바로 로그인 팝업이 뜨면 새 비밀번호를 넣어도 "locked"로 거부됩니다.
+#opt A
+같은 자리에 성공 문구와 [Sign in] 버튼(로그인 팝업)을 보임. 링크 재설정이면 "잠긴 계정은 Unlock 필요" 안내 줄을 붙임. 아이디 찾기는 가린 이메일 + [Sign in] [Reset password]
+잠금이 남는 경우를 설명할 수 있음
+버튼을 한 번 더 눌러야 함
+#opt B
+시안처럼 곧바로 로그인 팝업을 엶
+시안 그대로, 한 단계 짧음
+잠금이 남은 사람이 이유 없이 거부당함
+#opt C
+메인으로 보내고 위에 알림을 띄움
+단순함
+다시 로그인하러 찾아가야 함
+#rec A
+#reason (대화에서는 추천 이유를 따로 적지 않음)
+#choice A
+#answer "a, a, a, b" (IM-517~IM-520)
+#apply Sign in 버튼은 공용 로그인 팝업(`useShell().openAuth("login")`, IM-467 A). 아이디 찾기 결과: "Your sign-in email" + 가린 이메일·가입일(예 `de**@monowave.test · Joined 2024/03/02`) + [Sign in] [Reset password](재설정 탭으로). 잠금 해제: "Your account is unlocked." + [Sign in]. 본인인증 재설정 완료: 잠금도 풀렸고 모든 기기에서 로그아웃됐다는 안내 + [Sign in]. 링크 재설정 완료: 모든 기기 로그아웃 안내와 "잠긴 계정이면 아직 로그인할 수 없음" 줄 + `/find-account#unlock` 링크 + [Sign in].
+
+@@IM-520
+#title 로그인한 회원이 `/find-account`에 들어왔을 때
+#target 고객 `/find-account` 로그인 상태 (구현)
+#what
+경위·질문 목록은 IM-517 경위.
+
+무엇을 정하나: 로그인한 상태에서 이 쪽을 쓰게 둘지 정합니다. 재설정하면 모든 기기 토큰이 폐기되어, 지금 쓰는 기기도 로그아웃됩니다.
+#ex
+예시: 로그인한 김하늘이 주소를 직접 쳐서 들어와 본인인증으로 비밀번호를 바꾸면, 보던 장바구니 쪽에서 갑자기 로그아웃됩니다.
+#opt A
+그대로 쓰게 둠
+단순함
+예상하지 못한 로그아웃이 생김
+#opt B
+"You're signed in." 안내와 [Go to My Account](비밀번호는 Edit information에서 변경) 버튼을 보이고 폼은 숨김. `/account/reset-password`(메일 링크)는 로그인 여부와 관계없이 그대로 씀
+내 정보 화면과 역할이 겹치지 않음
+안내 상태 하나가 늘어남
+#opt C
+`/account`로 바로 보냄
+한 줄로 끝남
+왜 옮겨졌는지 알 수 없음
+#rec B
+#reason (대화에서는 추천 이유를 따로 적지 않음)
+#choice B
+#answer "a, a, a, b" (IM-517~IM-520)
+#apply 로그인 여부를 모르는 동안은 아무것도 그리지 않고, 로그인 상태면 "You're signed in." + 비밀번호는 Edit information에서 바꾼다는 문장(링크 `/account/edit#password`) + [Go to My Account]. 링크 쪽은 IM-518 A의 `/reset-password`로 로그인 여부와 관계없이 그대로 씀.
+
+@@IM-521
+#title 데모 본인인증의 대상 선택
+#target 고객 데모 본인인증 창 `IdentityDialog` "Verify as", 백엔드 `FakeIdentityDemoController` `POST /api/members/identity-verifications/{거래번호}/demo-subject`, `FakeIdentityVerificationClient.actAs`, 설정값 `shop.member.identity-verification.demo-member-id` (구현)
+#what
+경위: IM-517~IM-520 답대로 만든 뒤 화면을 확인하다, 데모 본인인증 업체가 기존 회원 확인이 아닌 목적(아이디 찾기, 본인인증 재설정, 잠금 풀기)에서 매번 새 사람을 돌려줘 성공 화면을 볼 수 없는 것을 찾아 만든 내용 보고 끝에 물었다. 답 "a"(추천안).
+
+지금 데모 본인인증 업체는 기존 회원 확인이 아닌 목적에서 매번 새 사람을 돌려줍니다. 그래서 데모에서는 아이디 찾기, 본인인증 재설정, 잠금 풀기가 늘 "가입 정보 없음"으로 끝나고, 성공 화면을 볼 수 없습니다.
+
+무엇을 정하나: 데모에서 성공 흐름을 보여 줄 방법입니다.
+#ex
+예시: 김하늘(데모 회원)이 아이디 찾기를 하면, A안은 데모 창에서 "Demo member"를 골라 `de****@monowave.test`를 보게 됩니다. 지금은 언제나 "We couldn't find an account"가 나옵니다.
+#opt A
+데모 업체 창에 "누구로 인증할지" 선택(데모 회원 / 새 사람)을 두고, 백엔드 가짜 업체가 데모 회원을 고르면 그 회원 CI(`DEMO-CI-{회원 ID}`, IM-513 A와 같은 규칙)를 돌려줌
+성공·실패 흐름을 모두 보여 줄 수 있음
+가짜 업체와 데모 창에 작은 변경
+#opt B
+그대로 둠 (성공 흐름은 백엔드 테스트로만 확인)
+변경 없음
+포트폴리오 화면에서 성공 화면을 볼 수 없음
+#opt C
+가짜 업체가 계정 찾기 목적이면 언제나 데모 회원 1을 돌려줌
+가장 단순함
+"가입 정보 없음" 화면을 볼 수 없음
+#rec A
+#reason 실제 업체로 바꿀 때 데모 창 자리만 바뀌는 구조(IM-464 A)를 그대로 지키면서, 성공과 실패 화면을 모두 보여 줄 수 있습니다.
+#choice A
+#answer "a"
+#apply 데모 창에 "Verify as" 라디오(Demo member (demo@monowave.test) / New person (not a member yet), 공용 `Form.module.css` fieldset·legend·check), 처음 값은 가입이 New person·나머지 목적은 Demo member, 본인 정보 다시 인증(`UPDATE_IDENTITY_INFO`)은 선택을 보이지 않음(IM-513 A 그대로). Complete를 누르면 `lib/identity.ts` `setDemoSubject`가 새 API를 부른 뒤 완료 API. 백엔드 `FakeIdentityDemoController`는 `shop.member.identity-verification.client = fake`일 때만 뜨고 본문 `{subject: DEMO_MEMBER | NEW_PERSON}`(그 밖 400), 데모 회원이면 `FakeIdentityVerificationClient.actAs(거래번호, 회원 ID)`가 그 회원의 지금 값과 CI `DEMO-CI-{회원 ID}`를 돌려주게 바꾸고 204. 회원 ID는 설정값 `demo-member-id: 1`(`DemoSeed` 회원 1). 테스트 `AccountRecoveryTest.demoSubject`(데모 회원이면 아이디 찾기 found, 새 사람이면 없음, 다른 값 400, 테스트 데이터 회원 1의 CI 해시·암호문을 잠시 실제 값으로 바꾸고 되돌림), 13개 통과.

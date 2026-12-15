@@ -18,7 +18,8 @@ DAYS.update({f'IM-{n}': '2026-12-11' for n in range(212, 225)})
 DAYS.update({f'IM-{n}': '2026-12-12' for n in range(225, 283)})
 DAYS.update({f'IM-{n}': '2026-12-13' for n in range(283, 495)})
 DAYS.update({f'IM-{n}': '2026-12-14' for n in range(495, 510)})
-DAYS.update({f'IM-{n}': '2026-12-14' for n in range(510, 517)})   # 질문 12-14, 답 12-15 (IM-504~IM-509는 choineiu24 계정 커밋 전)
+DAYS.update({f'IM-{n}': '2026-12-14' for n in range(510, 517)})
+DAYS.update({f'IM-{n}': '2026-12-15' for n in range(517, 522)})   # 질문 12-14, 답 12-15 (IM-504~IM-509는 choineiu24 계정 커밋 전)
 CHANGED = {'IM-445': '2026-12-15 관리자 AD-52 A(역할 사용 재개 이력 유형 `ROLE_RESUMED`)를 받아 재개는 작업 로그 대신 권한 변경 이력 1행을 남긴다. 본문 사유는 없어도 되고 없으면 권한 구조 변경이다. 아래 본문은 당시 기록이다.',
            'IM-462': '2026-12-13 IM-467 A로 시안처럼 팝업이 기본이 되었다. 헤더 Sign in·장바구니 Checkout이 팝업을 열고, /login·/join 주소로 바로 들어오면 같은 폼을 쪽으로 보인다. 아래 본문은 당시 기록이다.',
             'IM-355': '2026-12-13 IM-363 B로 성별 조건은 그 성별 상품만 돌려준다. 공용 상품은 성별 조건이 없을 때(All)만 보인다. 아래 본문은 당시 기록이다.',
