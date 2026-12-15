@@ -1,4 +1,4 @@
-# 생산·소싱(공급·정산 묶음 SCM) 관계 요약 ERD (컬럼 없이 테이블과 관계만, stl/erd_stl.py와 같은 구조, 2026-12-12 WC-201~WC-265). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
+# 생산·소싱(공급·정산 묶음 SCM) 관계 요약 ERD (컬럼 없이 테이블과 관계만, stl/erd_stl.py와 같은 구조, 2026-12-12 WC-201~WC-265, WC-268). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
 # 단일 출처: tools/pdfgen/sou/data.py. 재고 원장 행은 값 참조라 그리지 않는다.
 # 선이 76개라 상품 마스터·사은품·운영자재 품목·외부 업체(협력사 상세 1:1 빼고)·협력사·관리자를 가리키는 FK와 자기 FK는 선을 빼고 설명 줄에 개수를 적는다(전시 ERD가 관리자 FK를 뺀 방식).
 import os, re, sys, html, importlib.util
@@ -44,7 +44,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 공급·정산 묶음 · 생산·소싱 (SCM_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sou/erd_sou.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 생산·소싱 테이블 {len(BY)}개(모두 2차, 이름 후보, WC-201~WC-265). 다른 도메인 상자는 생산·소싱 FK가 가리키는 테이블이다. 선을 뺀 FK: {SKIP_TXT}, 관리자. 재고 원장 행은 값 참조라 그리지 않았다.',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sou/erd_sou.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 생산·소싱 테이블 {len(BY)}개(모두 4차, 이름 후보, WC-201~WC-265, WC-268). 다른 도메인 상자는 생산·소싱 FK가 가리키는 테이블이다. 선을 뺀 FK: {SKIP_TXT}, 관리자. 재고 원장 행은 값 참조라 그리지 않았다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--|| 1:1(공유 PK). 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께, 관리자 FK는 개수)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -124,7 +124,7 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="soutitle" value="{esc("공급·정산 묶음 · 생산·소싱 (SCM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → sou/erd_sou.py ({TODAY}) · 생산·소싱 테이블 {len(BY)}개(모두 2차, 이름 후보, WC-201~WC-265) · 회색 점선 상자 = 다른 도메인 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → sou/erd_sou.py ({TODAY}) · 생산·소싱 테이블 {len(BY)}개(모두 4차, 이름 후보, WC-201~WC-265, WC-268) · 회색 점선 상자 = 다른 도메인 · '
             f'선을 뺀 FK: {SKIP_TXT}, 관리자 (선이 76개라 겹침을 줄임) · 재고 원장 행은 값 참조라 그리지 않음 · 선 없는 상자(목표 원가, 세트 원가 배분, 시즌 계획, 생산 계획 일부, 견본)는 상품 마스터·협력사만 가리킴 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="sounote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1600" height="56" as="geometry"/></mxCell>')

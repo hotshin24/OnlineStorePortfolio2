@@ -150,7 +150,7 @@ _first[10] = 'WC-59'  # 정산 넘김 받기의 경위·질문 목록은 WC-59 �
 _sp = _iu.spec_from_file_location('q1212c', os.path.join(HERE, '..', 'handoff', 'q1212c.py')); _q = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q)
 GNAME[11] = '배송 사고 넘김 받기'; DAY[11] = '2026-12-12'
 _G11 = [
- ('WC-64', '배송 사고 2개 `COMPENSATION_RECEIVED_AMT`·`COMPENSATION_RECEIVED_AT`', '정책명세 택배사 배상 조 새 항 2개와 다른 도메인 경계 조 새 항(WC-17 A의 예외는 사고 행 두 칸뿐), 차이 건 유형 `COMPENSATION_MISMATCH` 설명, 외부 자료 줄 맞춘 테이블 예시에 회수 사고. 종결된 사고에 새로 맞춰진 줄도 차이 건으로 둔다(반영 해석: 질문은 "고치지 않는다"까지). 배송 정의서·정책명세의 "더한다"를 "합계를 다시 계산해 덮어쓴다"로 고치고 배송 DC-217에 변경 안내. 배송 정책명세 넘김(정산) 줄 [반영].'),
+ ('WC-64', '배송 사고 2개 `COMPENSATION_RECEIVED_AMT`·`COMPENSATION_RECEIVED_AT`', '정책명세 택배사 배상 조 새 항 2개와 다른 도메인 경계 조 새 항(WC-17 A의 예외는 사고 행 두 칸뿐), 차이 건 유형 `COMPENSATION_MISMATCH` 설명, 외부 자료 줄 맞춘 테이블 예시에 회수 사고. 종결된 사고에 새로 맞춰진 줄도 차이 건으로 둔다(반영 해석: 질문은 "고치지 않는다"까지). 배송 정의서·정책명세의 "더한다"를 "합계를 다시 계산해 덮어쓴다"로 고치고 배송 DC-217에 변경 안내. 배송 정책명세 넘김(정산) 줄 [반영]. [보완] 2026-12-15 차수-16 A: 정산이 4차라 2·3차에는 사고 담당 관리자가 두 칸을 직접 넣고, 4차를 열 때 이미 종결된 사고는 그대로 두고 열린 사고만 다시 계산함.'),
  ('WC-65', q('ADJUSTMENT_LEDGER') + ' `LEDGER_KEY_VAL`', '키 `COMPENSATION:{WAYBILL 또는 PICKUP}:{사고 ID}:{순번}`, 금액 = 사고 행 누계 − 원장에 이미 넣은 합계. 원천 테이블 예시에 `DLV_PICKUP_WAYBILL_ACCIDENT`, 조정 유형 값 설명, 정책명세 택배사 배상 조 새 항. 재무 승인 뒤 행 생성은 그대로(WC-28 A, WC-51 A).'),
  ('WC-66', q('BANK_TRANSACTION') + ' `BANK_MATCH_TARGET_CD`', '새 값 `COURIER_COMPENSATION`(번호 103945, `LATE_VALS` 끝, 기존 번호 그대로, 값 8 → 9개). 맞춘 테이블 설명과 정책명세 새 항. 여러 사고의 배상을 한 번에 보내는 경우는 [확인 필요: 택배사 계약].'),
 ]

@@ -759,10 +759,11 @@ def _acc_groups(pickup):
   ('COMPENSATION_REJECT_REASON_DESC','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','결정 코드가 전액 거절이면 NOT NULL (CK, DC-216 A로 상태 조건을 옮김).'),
   cd('EXPECTED_COMPENSATION_METHOD_CD','택배사 배상 예정 방식 코드','Expected Courier Compensation Method Code','Y',
      desc='계좌 입금 / 운임 상계 / 혼합. 택배사 회신 때 채운다. 정산이 입금과 청구서 상계 중 무엇을 기다릴지 안다 (DC-217 A).'),
-  amt('COMPENSATION_RECEIVED_AMT','배상 받은 금액 (정산 확인 누계)','Compensation Received Amount (Settlement Confirmed Total)',
-      '정산이 대사로 확인한 실수령 누계(입금 + 운임 상계). 정산 대사 트랜잭션이 이 행을 잠근 뒤 맞춰진 줄의 합계를 다시 계산해 덮어쓰고, 건별 내역은 정산(청구서 행·계좌 거래·조정 원장)에만 둔다 '
-      '(DC-217 A, 정산 WC-33 A·WC-64 A). 승인 배상액 이하이고, 승인 배상액이 NULL이면 NULL (CK). 미수령 = 승인 배상액 − 이 값.', null='Y', d=''),
-  ('COMPENSATION_RECEIVED_AT','배상 받은 금액 갱신 일시','Compensation Received Updated At',TS,'Y','','','정산이 받은 금액을 마지막으로 고친 시각. 받은 금액과 함께 채운다 (CK).'),
+  amt('COMPENSATION_RECEIVED_AMT','배상 받은 금액 (확인 누계)','Compensation Received Amount (Confirmed Total)',
+      '실제로 받은 것을 확인한 누계(입금 + 운임 상계). 2·3차에는 사고 담당 관리자가 입금·청구서를 보고 누계를 직접 넣고(나눠 받으면 덮어씀) 지난 값은 데이터 변경 로그로 본다 (차수-16 A). '
+      '4차부터는 정산 대사 트랜잭션이 이 행을 잠근 뒤 맞춰진 줄의 합계를 다시 계산해 덮어쓰고, 건별 내역은 정산(청구서 행·계좌 거래·조정 원장, 4차)에만 둔다 '
+      '(DC-217 A, 정산 WC-33 A·WC-64 A). 4차를 열 때 이미 종결된 사고는 그대로 둔다. 승인 배상액 이하이고, 승인 배상액이 NULL이면 NULL (CK). 미수령 = 승인 배상액 − 이 값.', null='Y', d=''),
+  ('COMPENSATION_RECEIVED_AT','배상 받은 금액 갱신 일시','Compensation Received Updated At',TS,'Y','','','받은 금액을 마지막으로 고친 시각(2·3차 담당 관리자, 4차부터 정산, 차수-16 A). 받은 금액과 함께 채운다 (CK).'),
  ]),
  ('종결', [
   ('ACCIDENT_CLOSED_AT','배송 사고 종결 일시','Delivery Accident Closed At',TS,'Y','','',
@@ -793,7 +794,7 @@ _ACC_CHECK = [
  '`COMPENSATION_RECEIVED_AMT`와 `COMPENSATION_RECEIVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. `COMPENSATION_RECEIVED_AMT`가 NOT NULL이면 `COMPENSATION_APPROVED_AMT` IS NOT NULL AND `COMPENSATION_RECEIVED_AMT <= COMPENSATION_APPROVED_AMT` (DC-217 A)',
  '상태가 `CLOSED`이면 `ACCIDENT_CLOSED_AT`과 `ACCIDENT_CLOSE_REASON_CD` NOT NULL, 아니면 둘 다 NULL. 종결 사유 `SETTLEMENT_CONFIRMED`이면 받은 금액 = 승인 배상액(둘 다 NOT NULL), `REJECTION_ACCEPTED`이면 결정 코드 `REJECTED` (DC-218 A)',
 ]
-_ACC_IX = '(`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시), `COURIER_CASE_NO` (택배사 번호로 찾기, DC-207 A), `NEXT_FOLLOWUP_AT` (오늘 볼 사고, DC-208 A), `RESPONSIBLE_ADMIN_ID` (FK, DC-209 A), `SOURCE_INQUIRY_ID` (FK, 부모 2차, DC-220 B)'
+_ACC_IX = '(`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시), `COURIER_CASE_NO` (택배사 번호로 찾기, DC-207 A), `NEXT_FOLLOWUP_AT` (오늘 볼 사고, DC-208 A), `RESPONSIBLE_ADMIN_ID` (FK, DC-209 A), `SOURCE_INQUIRY_ID` (FK, 부모 3차, DC-220 B)'
 
 table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사 배상 청구)', en='Delivery Accident per Waybill',
  desc='출고 박스 1개에 생긴 사고 1건 (운송장 1 : 사고 N). 택배사와의 배상 청구 과정(통지, 접수 확인, 청구, 결정, 수령, 종결)을 담는다. 고객 보상과 상품 단위 처리는 클레임이 맡는다 (T-3 A, DC-15 A, 세부 1-29). 배상 상계는 정산. 회수 박스 사고는 회수 배송 사고 `DLV_PICKUP_WAYBILL_ACCIDENT` (DC-89 B). 2026-12-12 DC-207~DC-222로 보강.',

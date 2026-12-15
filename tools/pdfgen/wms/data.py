@@ -1,7 +1,7 @@
 # WMS(창고·입출고 작업) 도메인 테이블·컬럼 정의 (제안, 확정 전). 1차는 창고·로케이션 마스터 2개만 (1차 전제 "WMS 없음, 창고·로케이션 마스터만 최소 설계").
-# 2026-12-12 WC-129~WC-194: 2차 창고 본 설계 19개 테이블은 core.py (로트, 선반 재고, 입고·검수, 피킹·포장, 선반 이동, 실사, 처분, 세트 가공).
+# 2026-12-12 WC-129~WC-194: 4차 창고 본 설계 19개 테이블은 core.py (로트, 선반 재고, 입고·검수, 피킹·포장, 선반 이동, 실사, 처분, 세트 가공).
 # 근거: 재고 IC-351 B~IC-372 A(창고 2곳), IC-381 A(정의를 WMS로 넘김), 배송 DC-66 A, WMS 컬럼 검토 WC-1~WC-12 (2026-12-05). 테이블 이름은 후보다.
-# 2026-12-12 WC-101~WC-128: 2차 사은품·운영자재 품목 마스터 2개(`SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`, 재고 IC-40 B·상품 M-12 C가 창고로 넘긴 마스터). 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 (WC-101 A).
+# 2026-12-12 WC-101~WC-128: 사은품 품목 마스터(2차)·운영자재 품목 마스터(4차, 차수-6 A) 2개(`SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`, 재고 IC-40 B·상품 M-12 C가 창고로 넘긴 마스터). 정산이 WC-14~WC-52를 쓰는 중이라 WC-101부터 (WC-101 A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다 (8-C A: 그룹도 중요도 순).
 ID = 'BIGINT'
@@ -75,8 +75,8 @@ table(t='SCM_WAREHOUSE', ko='창고', en='Warehouse',
 # =========================================================== 2. 로케이션
 table(t='SCM_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Warehouse Location',
  desc='(창고, 로케이션 코드)마다 1행 (재고 IC-354 A). 1차에 재고가 로케이션에서 쓰는 것은 "어느 창고의, 어떤 용도 선반인가"뿐이다. 현재고의 대표 로케이션이 FK로 가리킨다 (재고 IC-353 재확인 A). '
-      '구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으로 만드는 생성 컬럼이다 (WC-7 A). 용도는 2차 INV·WMS 대사 때 재고 수량 구분과 짝을 맞춘다 (WC-8 A). '
-      '피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 2차 WMS 본 설계에서 정한다 (WC-9 C). 예: 이천 `A-01-03` 보관·피킹, `Q-01-01` 검수 대기, `D-01-01` 불량, `R-01-01` 반품 입고.',
+      '구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으로 만드는 생성 컬럼이다 (WC-7 A). 용도는 4차 INV·WMS 대사 때 재고 수량 구분과 짝을 맞춘다 (WC-8 A). '
+      '피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 4차 WMS 본 설계에서 정한다 (WC-9 C). 예: 이천 `A-01-03` 보관·피킹, `Q-01-01` 검수 대기, `D-01-01` 불량, `R-01-01` 반품 입고.',
  basis='재고 1-1 A, IC-353 재확인 A, IC-354 A, IC-357 C, IC-381 A, WC-7 A~WC-12 A, 선행 4(마스터 논리 삭제)',
  pk='대리 PK `AUTO_INCREMENT`',
  delete='논리 삭제 (마스터, 선행 4). 현재고 대표 로케이션이 가리키는 로케이션은 지우지 않고, 사용 중지도 대표 지정을 먼저 바꾼 뒤에만 한다 (WC-10 A). 같은 창고에서 로케이션 코드는 재사용하지 않는다',
@@ -89,7 +89,7 @@ table(t='SCM_LOCATION', ko='로케이션 (창고 안 선반 위치)', en='Wareho
    '`GENERATED ALWAYS AS (CONCAT_WS(\'-\', ZONE_CD, AISLE_CD, LEVEL_CD, BIN_CD)) STORED`. 칸이 NULL이면 빠진다. UK에 쓰므로 `STORED` (MY-10 A). 창고 안에서 고유 (WC-7 A, IC-354 A). 예: `A-01-03`, `B-12-02-1`.'),
  ]),
  ('위치 구성', [
-  ('ZONE_CD','구역 코드','Zone Code','VARCHAR(5)','N','','CK (형식)','영문 대문자·숫자 1~5자 (`REGEXP_LIKE(ZONE_CD, \'^[A-Z0-9]{1,5}$\')`). 2차 실사 구역 배정에 쓴다 (WC-7 A). 예: `A`, `R`.'),
+  ('ZONE_CD','구역 코드','Zone Code','VARCHAR(5)','N','','CK (형식)','영문 대문자·숫자 1~5자 (`REGEXP_LIKE(ZONE_CD, \'^[A-Z0-9]{1,5}$\')`). 4차 실사 구역 배정에 쓴다 (WC-7 A). 예: `A`, `R`.'),
   ('AISLE_CD','열 코드','Aisle Code','VARCHAR(5)','N','','CK (형식)','구역과 같은 형식 (WC-7 A). 예: `01`.'),
   ('LEVEL_CD','단 코드','Level Code','VARCHAR(5)','N','','CK (형식)','구역과 같은 형식 (WC-7 A). 예: `03`.'),
   ('BIN_CD','칸 코드','Bin Code','VARCHAR(5)','Y','','CK (형식)','칸으로 나눈 선반만. NULL 허용, 값이 있으면 구역과 같은 형식 (WC-7 A). 예: 소형 잡화 선반 `1`.'),
@@ -171,10 +171,10 @@ table(t='SCM_FREEBIE_ITEM', ko='사은품 품목 마스터', en='Free Gift Item 
         '`ITEM_STOP_REASON_CD = \'OTHER\'`이면 `ITEM_STOP_REASON_CN IS NOT NULL` (WC-123 A). 사유가 NULL이면 조건이 거짓이라 통과한다',
         '`FREEBIE_VALUE_AMT >= 0` (WC-113 A)'])
 
-# =========================================================== 4. 운영자재 품목 마스터 (2차, WC-101~WC-128)
+# =========================================================== 4. 운영자재 품목 마스터 (4차, 차수-6 A, WC-101~WC-128)
 table(t='SCM_SUPPLY_ITEM', ko='운영자재 품목 마스터 (포장재·수선 부자재)', en='Operating Supply Item Master',
  desc='창고가 쓰는 포장재(택배 박스·폴리백·완충재·테이프·라벨)와 수선 부자재(단추·실·지퍼) 1종에 1행 (재고 IC-40 B, WC-102 A). 고객에게 보이지 않는다. '
-      '재고 운영자재 현재고가 이 행을 가리킨다(FK는 2차, WC-125 A). 종류의 대분류(`ATTR1`)로 운영자재 원장 사유(포장재 사용·수선 사용)를 맞게 고르는지 검사하고(WC-114 A), '
+      '재고 운영자재 현재고가 이 행을 가리킨다(FK는 4차, WC-125 A). 종류의 대분류(`ATTR1`)로 운영자재 원장 사유(포장재 사용·수선 사용)를 맞게 고르는지 검사하고(WC-114 A), '
       '박스는 박스 규격으로 운송장 박스 수와 하루 포장재 사용량을 잇는다 (WC-116 A, 재고 T-7 A, 배송 DC-178 A). 특정 스타일 전용 부자재도 스타일과 잇지 않는다 (WC-117 A). '
       '예: 701 `SP0001` 택배 박스(소), 702 `SP0002` 택배 박스(중), 711 `SP0011` 코트 단추.',
  basis='재고 IC-40 B, IC-46 A, IC-495 A, IC-511 A, T-7 A, 배송 DC-178 A, WC-101 A~WC-128 A, 선행 4(마스터 논리 삭제)',
@@ -183,7 +183,7 @@ table(t='SCM_SUPPLY_ITEM', ko='운영자재 품목 마스터 (포장재·수선 
  part='없음', keep='-', ldel=True,
  cols=[
  ('식별', [
-  ('SUPPLY_ITEM_ID','운영자재 품목 고유 식별 번호','Operating Supply Item Unique Identifier',ID,'N','','PK','재고 운영자재 현재고가 이 ID를 가리킨다 (FK 제약은 2차, WC-125 A).'),
+  ('SUPPLY_ITEM_ID','운영자재 품목 고유 식별 번호','Operating Supply Item Unique Identifier',ID,'N','','PK','재고 운영자재 현재고가 이 ID를 가리킨다 (FK 제약은 4차, WC-125 A).'),
   ('SUPPLY_ITEM_CD','운영자재 품목 코드','Operating Supply Item Code','VARCHAR(10)','N','','UK, CK (형식)',
    '`SP` + 순번 4자리 (CK `REGEXP_LIKE(SUPPLY_ITEM_CD, \'^SP[0-9]{4}$\')`). 매기는 방식·재사용 금지는 사은품 품목 코드와 같다(유형 `SUPPLY_ITEM_CD`, WC-104 A). 예: `SP0001`.'),
   ('SUPPLY_ITEM_NM','운영자재 이름','Operating Supply Item Name','VARCHAR(34)','N','','','이름 1개 (WC-107 A). 전용 부자재는 이름·설명에 적는다 (WC-117 A). 예: 택배 박스(소), 울 코트 MS26OTS001 뿔 단추.'),
@@ -217,7 +217,7 @@ table(t='SCM_SUPPLY_ITEM', ko='운영자재 품목 마스터 (포장재·수선 
 
 TABLE_GROUPS = [
  ('창고·로케이션', ['SCM_WAREHOUSE', 'SCM_LOCATION']),
- ('사은품·운영자재 품목', ['SCM_FREEBIE_ITEM', 'SCM_SUPPLY_ITEM']),  # 2차 (WC-102 A)
+ ('사은품·운영자재 품목', ['SCM_FREEBIE_ITEM', 'SCM_SUPPLY_ITEM']),  # 사은품 2차, 운영자재 4차 (WC-102 A, 차수-6 A)
 ]
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
@@ -282,7 +282,7 @@ for _g, _cs in next(_t for _t in T if _t['t'] == 'SCM_WAREHOUSE')['cols']:
 PHASE = {'SCM_WAREHOUSE': '1차', 'SCM_LOCATION': '1차'}
 PHASE_COL = {}
 
-# 창고 본 설계 19개 테이블(2차, WC-129~WC-194)은 core.py에 있다. 여기서 테이블·코드·확인 사항과 로케이션·창고의 2차 칸을 더한다.
+# 창고 본 설계 19개 테이블(4차, 차수-7 A, WC-129~WC-194)은 core.py에 있다. 여기서 테이블·코드·확인 사항과 로케이션·창고에 4차부터 쓰는 칸을 더한다.
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import importlib.util as _iu
 _sp = _iu.spec_from_file_location('wms_core', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'core.py')); _core = _iu.module_from_spec(_sp); _sp.loader.exec_module(_core)

@@ -805,7 +805,12 @@ _MST = [('PRD_BRAND', '상품 브랜드', 'Product Brand', '상품 PC-226 A·PC-
           ('REPRESENTATIVE_PHONE_NUMBER_VAL', '창고 대표 전화번호', 'Representative Phone Number')]),
         ('PRD_PRICE_HIST', '상품 가격 이력', 'Product Price History', '상품 PC-66 A', [('APPLY_END_AT', '적용 종료 일시', 'Apply End At')])]
 DCT_LATE10 = [(t, c, f'{tk} · {k}', f'{te} · {e}', 'VALUE', f'{b}, SY-69 A') for t, tk, te, b, cs in _MST for c, k, e in cs]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10
+# 배송 사고 받은 금액 2개 (2026-12-15 차수-16 A): 2·3차에는 사고 담당 관리자가 직접 넣는다. 번호는 늦은 블록 9의 LATE_VALS12 뒤 104699~104700
+DCT_LATE11 = [
+ ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_RECEIVED_AMT', '출고 사고 · 배상 받은 금액', 'Waybill Accident · Compensation Received Amount', 'VALUE', '배송 DC-217 A, 차수-16 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_RECEIVED_AMT', '회수 사고 · 배상 받은 금액', 'Pickup Waybill Accident · Compensation Received Amount', 'VALUE', '배송 DC-217 A, 차수-16 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),

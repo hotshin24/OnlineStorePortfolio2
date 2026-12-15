@@ -28,16 +28,17 @@ for c in CODES:
     n = c[:-3]
     if n in {'ACCOUNT', 'COST'}: GROUP_NAME[c] = 'SETTLEMENT_' + n
 GROUP_NAME.update({})
-def vph(col, code): return '2차'
+def vph(col, code): return DPH
+DPH = '4차'  # 모든 테이블이 4차 (차수-2 A, 5단계 공급·정산 2026-12-15)
 G = []
 for col in USES:
     if col in REUSE: continue
     gc = GROUP_NAME.get(col, col[:-3]); uses = USES[col]
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in uses)
-    G.append((gc, col, ko, en, cols, 'Y' if any('CK' in c[6] for _, c in uses) else 'N', '2차', [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
+    G.append((gc, col, ko, en, cols, 'Y' if any('CK' in c[6] for _, c in uses) else 'N', DPH, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 for gc, ko, en, basis, desc, vs in EXTRA_GROUPS:  # CHECK 없는 그룹 (WC-22 A, WC-36 A)
-    G.append((gc, None, ko, en, f'{desc} ({basis})', 'N', '2차', vs))
+    G.append((gc, None, ko, en, f'{desc} ({basis})', 'N', DPH, vs))
 assert len({x[0] for x in G}) == len(G)
 _names = set(MBR) | {n for j in _J for n in j['groups']}
 _clash = ({x[0] for x in G} | {'SETTLEMENT_POLICY'}) & _names
@@ -91,7 +92,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 정산 도메인 코드 (제안)</h1>'
         f'<div class="box">새 코드 그룹 {len(G)}개(CHECK 없는 전기 계정·회사 계좌 그룹 포함) + 정산 정책 그룹 1개 · 새 코드 값 {NV - NPV}개(보유 사유 그룹에 더하는 2개 포함) + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 4개(회원 3, 상품 1, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
-        '· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 모든 테이블이 2차라 그룹·값 차수는 모두 2차다 (WC-15 A).<br>'
+        '· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 모든 테이블이 4차라 그룹·값 차수는 모두 4차다 (WC-15 A, 차수-2 A).<br>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
@@ -105,7 +106,7 @@ body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col
 for gc, col, ko, en, cols, ck, ph, vals in G:
     body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">SCM</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
-body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("SETTLEMENT_POLICY")}</td><td>{ln("정산 정책 기준값", "Settlement Policy Threshold")}</td><td class="ty">SCM</td><td class="n">N</td><td class="n">2차</td>'
+body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("SETTLEMENT_POLICY")}</td><td>{ln("정산 정책 기준값", "Settlement Policy Threshold")}</td><td class="ty">SCM</td><td class="n">N</td><td class="n">4차</td>'
          f'<td>{il("컬럼 없음 (애플리케이션·배치 판단 로직). 쓰는 테이블은 3장 값 행 설명 (CM-15 A)")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'

@@ -20,7 +20,8 @@ REUSE = {}
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 5단계 공급·정산 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -37,9 +38,8 @@ for c, g in DLV_REUSE.items(): assert list(DLV[g]['codes']) == [v[0] for v in CO
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in WMS_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
-def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수), 표시는 1차·2차만
-    ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
-    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수)
+    return _PP.earliest(CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col])
 
 # 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서)
 G = []
@@ -50,7 +50,7 @@ for col in USES:
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     ucols = uses + [(t, c) for rc, s in WMS_SAME.items() if s == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
-    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    ph = _PP.earliest(cphase(t, c[0]) for t, c in ucols)
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
@@ -138,7 +138,7 @@ CONFIRM = [
  ('로케이션 용도 ATTR1', '`LOCATION_USAGE`의 `ATTR1`에 대응하는 재고 수량 구분(재고 대사 버킷)을 적는다: 보관·피킹 `NORMAL`, 검수 대기 `INSPECTION_PENDING`, 보류 `HOLD`, 불량 `DEFECTIVE`, 반품 입고 `INSPECTION_PENDING` (WC-8 A). 값 설명 끝에 적었다.'),
  ('창고 본 설계 번호', f'본 설계(WC-129~WC-194)의 새 그룹 {len(WMS_LATE3_COLS)}개와 정책 그룹 `WAREHOUSE_POLICY`는 생산·소싱 블록 뒤 그룹 {WMS_LATE3_FIRST_G}~{LG3}, 값 {WMS_LATE3_FIRST_C}~{LC3}에서 받았다. 로케이션 용도 새 값 2개는 창고 값 블록 끝 번호다. 기존 번호는 그대로다.'),
  ('정책값', f'`WAREHOUSE_POLICY` {NPV}개 중 [미정] {NPU}개, 나머지는 [예]다 (CM-26 A).'),
- ('값 차수', '보류·반품 입고는 재고 2차 흐름이라 값 차수 2차, 나머지 창고·로케이션 값은 1차 (WC-12 A). 사은품·운영자재 마스터와 창고 본 설계 그룹은 2차 (WC-128 A, WC-194 A).'),
+ ('값 차수', '보류·반품 입고는 재고 2차 흐름이라 값 차수 2차, 나머지 창고·로케이션 값은 1차 (WC-12 A). 사은품 품목 그룹은 2차, 운영자재 품목과 창고 본 설계 그룹은 4차 (차수-6 A, 차수-7 A). 함께 쓰는 그룹은 가장 빠른 차수다.'),
 ]
 def vphase_cell(col, code): return vph(col, code)
 body = ('<h1>공통코드 (SYS_CODE) — 창고 도메인 코드 (제안)</h1>'
@@ -147,7 +147,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 창고 도메인 코드 (제안)</h1>'
         f'다른 도메인 그룹 재사용 2개(상품 공유 그룹 BOX_SIZE, 배송 PACK_VERIFICATION_METHOD, 원래 번호, WC-116 A, WC-164 A, WC-165 A)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
-        '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 그룹 차수는 그 그룹을 쓰는 컬럼 중 가장 빠른 차수다. 차수는 1차·2차만 적는다.<br>'
+        '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 그룹 차수는 그 그룹을 쓰는 컬럼 중 가장 빠른 차수다.<br>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
@@ -162,7 +162,7 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
     cf = ' class="cf"' if col in GROUP_NAME else ''
     body += (f'<tr{cf}><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">SCM</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols + (" · " + _fmt(ATTR_FMT[col]) if col in ATTR_FMT else ""))}</td><td class="n">Y</td>{CKS}</tr>')
-body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("WAREHOUSE_POLICY")}</td><td>{ln("창고 정책 기준값", "Warehouse Policy Threshold")}</td><td class="ty">SCM</td><td class="n">N</td><td class="n">2차</td>'
+body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("WAREHOUSE_POLICY")}</td><td>{ln("창고 정책 기준값", "Warehouse Policy Threshold")}</td><td class="ty">SCM</td><td class="n">N</td><td class="n">4차</td>'
          f'<td>{il("컬럼 없음 (애플리케이션·배치 판단 로직, CM-15 A). `ATTR1` 값, `ATTR2` 단위, `ATTR3` 형식")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'

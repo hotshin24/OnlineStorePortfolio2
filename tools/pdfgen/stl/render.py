@@ -50,10 +50,11 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX, ON = '☐', '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 5단계 공급·정산 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
-def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p.split(" ")[0]}</td>'  # "1차 생성 (4차 사용)"은 칸에 1차만, 쓰는 차수는 설명에
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
  ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 관리자 ID 등. 매출 인식·배분·집계·자동 대사는 `BATCH` + 작업 코드, 청구서 올리기·손실 승인·제휴처 등록은 `ADMIN` + 관리자 ID (선행 8).'),
@@ -92,7 +93,7 @@ body = ('<h1>정산 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">정산은 공급·정산 묶음(접두어 <code>SCM_</code>, 도메인 통합 DG-1 C)의 둘째 부다. 외부 청구·입금 자료와 우리 기록을 맞추는 대사, 월 매출·비용·원가 집계, 회계 전기 자료, 제휴 수수료 지급, 부가세 신고 자료를 맡고 테이블 {len(T)}개 모두 2차다 (WC-14 B, WC-15 A). '
+        f'<div class="box">정산은 공급·정산 묶음(접두어 <code>SCM_</code>, 도메인 통합 DG-1 C)의 둘째 부다. 외부 청구·입금 자료와 우리 기록을 맞추는 대사, 월 매출·비용·원가 집계, 회계 전기 자료, 제휴 수수료 지급, 부가세 신고 자료를 맡고 테이블 {len(T)}개 모두 4차다 (WC-14 B, WC-15 A, 차수-2 A). '
         '장부(분개·원장)와 세금 신고는 외부 회계 시스템에 둔다. 입점 판매자 정산은 없다(범위 밖). 결제 대사·재고 월 마감·클레임 정산 상세는 제자리에 두고 읽기만 한다 (WC-17 A). '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -113,7 +114,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 정책값(예치 지급 확인 일수, 알림 청구 차이 비율, 계좌 대사 대기 일수, 적립금·임직원 할인 과세 여부, 원천징수 세율, 보관 기간)은 공통코드 <code>SETTLEMENT_POLICY</code> 그룹에 있다 (CM-15 A). 전기 계정은 컬럼 CHECK 없는 그룹 <code>SETTLEMENT_ACCOUNT</code> (WC-22 A), 회사 계좌는 <code>COMPANY_BANK_ACCOUNT</code> (WC-36 A).<br>'
         '· 금액 부호: 매출 인식 원장의 차감 행, PG 취소 행, 청구서의 배상 상계 줄, 손실 회수 행은 음수다.<br>'
         '· 테이블 간 조건(배분 합계 = 운송장 운임, 월 집계 = 원장 합계, 지급 합계 = 건별 합계, 값 참조 행의 존재)은 애플리케이션 검사 + 매일 검증으로 지킨다.<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 19개 테이블 모두 2차 (WC-15 A).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 19개 테이블 모두 4차 (차수-2 A, WC-15 A의 2차를 바꿈).<br>'
         '· 64자를 넘는 인덱스·제약 이름은 약어로 줄이고 원래 이름을 괄호로 적는다 (MY-6 A).<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'

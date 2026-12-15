@@ -1,5 +1,5 @@
-# 창고 본 설계(2차) 테이블 19개 (2026-12-12, WC-129~WC-194). wms/data.py가 끝에서 이 파일의 install()을 불러 T·TABLE_GROUPS·CODES·CONFIRM에 더한다.
-# 질문 원문은 wms/orig/10~21. 이름은 모두 후보이고 모두 2차다 (WC-194 A). 재고·배송·생산·소싱 테이블은 FK, 재고 원장은 이 작업 헤더를 값으로 가리킨다 (WC-139 A).
+# 창고 본 설계(4차, 차수-7 A) 테이블 19개 (2026-12-12, WC-129~WC-194). wms/data.py가 끝에서 이 파일의 install()을 불러 T·TABLE_GROUPS·CODES·CONFIRM에 더한다.
+# 질문 원문은 wms/orig/10~21. 이름은 모두 후보이고 모두 4차다 (WC-194 A, 차수-7 A). 재고·배송·생산·소싱 테이블은 FK, 재고 원장은 이 작업 헤더를 값으로 가리킨다 (WC-139 A).
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 ID = 'BIGINT'; TS = 'DATETIME(6)'
 def yn(p, ko, en, d, desc, ck='CK (Y/N)'): return (p, ko, en, 'CHAR(1)', 'N', f"'{d}'", ck, desc)
@@ -58,7 +58,7 @@ def table(**kw):
 
 # ---- 재고 위치
 table(t='SCM_ZONE', ko='구역 (창고 안 구역)', en='Warehouse Zone',
- desc='(창고, 구역 코드)마다 1행. 구역의 이름, 종류, 층, 피킹 순서를 한 곳에서 고친다 (WC-168 A). 로케이션은 지금 있는 창고 ID + 구역 코드로 가리킨다(복합 FK는 2차). '
+ desc='(창고, 구역 코드)마다 1행. 구역의 이름, 종류, 층, 피킹 순서를 한 곳에서 고친다 (WC-168 A). 로케이션은 지금 있는 창고 ID + 구역 코드로 가리킨다(복합 FK는 4차). '
       '피킹 작업을 구역별로 나누고(WC-160 A), 인기 상품 피킹 구역의 대표 로케이션만 보충 대상이 된다(WC-169 A). 예: 이천 `A` 1층 인기 상품 피킹, `B` 2층 일반 보관, `R` 입고장, `P` 포장장.',
  basis='WC-9 C, WC-160 A, WC-168 A, WC-169 A, 선행 4(마스터 논리 삭제)', delete='논리 삭제 (마스터, 선행 4). 로케이션이 있는 구역은 지우지 않고 사용 중지만 한다. 구역 코드는 같은 창고에서 재사용하지 않는다', keep='-', ldel=True,
  cols=[
@@ -465,24 +465,24 @@ def install(d):
     def grp(t, g): return [c for n, c in by[t]['cols'] if n == g][0]
     L = by['SCM_LOCATION']
     L['cols'].append(('배치 규칙', [
-      cd('MIXED_ITEM_RULE_CD', '혼적 규칙 코드', 'Mixed Item Rule Code', n=20, d='FREE', desc='이 선반에 함께 둘 수 있는 범위. 같은 품목의 다른 로트는 언제나 함께 둔다. 적치를 저장할 때 검사한다 (WC-136 A, WC-172 A). 2차부터 쓴다.'),
-      q('CAPACITY_QTY', '적치 한도 수량', 'Capacity Quantity', '이 선반에 둘 수 있는 개수. NULL이면 검사하지 않는다. 주로 두는 상품 기준으로 관리자가 넣는다 (WC-150 A, WC-172 A). 2차부터 쓴다. 예: 코트 30, 양말 300.', 'Y', 'CK (>= 1)'),
-      q('PICK_SEQUENCE_SN', '피킹 순번', 'Pick Sequence Number', '구역 안에서 도는 순서. 작은 것부터 (WC-161 A, WC-172 A). 2차부터 쓴다.', 'Y', 'CK (>= 1)')]))
+      cd('MIXED_ITEM_RULE_CD', '혼적 규칙 코드', 'Mixed Item Rule Code', n=20, d='FREE', desc='이 선반에 함께 둘 수 있는 범위. 같은 품목의 다른 로트는 언제나 함께 둔다. 적치를 저장할 때 검사한다 (WC-136 A, WC-172 A). 4차부터 쓴다.'),
+      q('CAPACITY_QTY', '적치 한도 수량', 'Capacity Quantity', '이 선반에 둘 수 있는 개수. NULL이면 검사하지 않는다. 주로 두는 상품 기준으로 관리자가 넣는다 (WC-150 A, WC-172 A). 4차부터 쓴다. 예: 코트 30, 양말 300.', 'Y', 'CK (>= 1)'),
+      q('PICK_SEQUENCE_SN', '피킹 순번', 'Pick Sequence Number', '구역 안에서 도는 순서. 작은 것부터 (WC-161 A, WC-172 A). 4차부터 쓴다.', 'Y', 'CK (>= 1)')]))
     z = grp('SCM_LOCATION', '위치 구성'); i = [c[0] for c in z].index('ZONE_CD'); c = z[i]
-    z[i] = c[:7] + (c[7] + ' 2차에 (`WAREHOUSE_ID`, `ZONE_CD`)가 구역 `SCM_ZONE` UK를 복합 FK로 가리킨다 (WC-168 A).',)
-    L['idx'].insert(1, '복합 FK `FK_SCM_LOCATION_ZONE_CD` (`WAREHOUSE_ID`, `ZONE_CD`) → `SCM_ZONE` (`WAREHOUSE_ID`, `ZONE_CD`) (제약은 2차, 인덱스 `IX_SCM_LOCATION_WAREHOUSE_ID_ZONE_CD`, WC-168 A)')
-    L['desc'] = L['desc'].replace('피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 2차 WMS 본 설계에서 정한다 (WC-9 C).', '혼적 규칙·적치 한도·피킹 순번은 2차부터 쓰고(WC-172 A), 선반별 수량은 선반 재고 `SCM_LOCATION_STOCK`이 갖는다 (WC-129 A).')
+    z[i] = c[:7] + (c[7] + ' 4차에 (`WAREHOUSE_ID`, `ZONE_CD`)가 구역 `SCM_ZONE` UK를 복합 FK로 가리킨다 (WC-168 A).',)
+    L['idx'].insert(1, '복합 FK `FK_SCM_LOCATION_ZONE_CD` (`WAREHOUSE_ID`, `ZONE_CD`) → `SCM_ZONE` (`WAREHOUSE_ID`, `ZONE_CD`) (제약은 4차, 인덱스 `IX_SCM_LOCATION_WAREHOUSE_ID_ZONE_CD`, WC-168 A)')
+    L['desc'] = L['desc'].replace('피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 4차 WMS 본 설계에서 정한다 (WC-9 C).', '혼적 규칙·적치 한도·피킹 순번은 4차부터 쓰고(WC-172 A), 선반별 수량은 선반 재고 `SCM_LOCATION_STOCK`이 갖는다 (WC-129 A).')
     assert 'WC-172 A' in L['desc']
     L['basis'] += ', WC-136 A, WC-168 A, WC-172 A'
     u = grp('SCM_LOCATION', '용도·사용'); c = u[0]; assert c[0] == 'LOCATION_USAGE_CD'
-    u[0] = c[:7] + (c[7] + ' 2차에 포장 대기와 고객 물품 보관을 더한다 (WC-147 A, WC-179 A).',)
-    grp('SCM_WAREHOUSE', '역할·사용').append(ts('LOCATION_STOCK_STARTED_AT', '선반 재고 시작 일시', 'Location Stock Started At', '이 창고가 선반 재고를 쓰기 시작한 시각. NULL이면 1차 방식(창고 합계와 대표 로케이션)으로 움직인다. 전수 실사 합계가 재고와 같을 때만 채운다. 부산 먼저, 이천 나중 (WC-188 A). 2차부터 쓴다.'))
+    u[0] = c[:7] + (c[7] + ' 4차에 포장 대기와 고객 물품 보관을 더한다 (WC-147 A, WC-179 A).',)
+    grp('SCM_WAREHOUSE', '역할·사용').append(ts('LOCATION_STOCK_STARTED_AT', '선반 재고 시작 일시', 'Location Stock Started At', '이 창고가 선반 재고를 쓰기 시작한 시각. NULL이면 1차 방식(창고 합계와 대표 로케이션)으로 움직인다. 전수 실사 합계가 재고와 같을 때만 채운다. 부산 먼저, 이천 나중 (WC-188 A). 4차부터 쓴다.'))
     by['SCM_WAREHOUSE']['basis'] += ', WC-188 A'
     for t, cs in (('SCM_LOCATION', ('MIXED_ITEM_RULE_CD', 'CAPACITY_QTY', 'PICK_SEQUENCE_SN')), ('SCM_WAREHOUSE', ('LOCATION_STOCK_STARTED_AT',))):
-        for x in cs: d['PHASE_COL'][(t, x)] = '2차'
+        for x in cs: d['PHASE_COL'][(t, x)] = '1차 생성 (4차 사용)'  # 차수-8 A
     d['T'].extend(T); d['TABLE_GROUPS'].extend(GROUPS)
     lu = d['CODES']['LOCATION_USAGE_CD']
     for v in USAGE_NEW:
-        lu.append(v + (len(lu) + 1,)); d['CODE_PHASE'][('LOCATION_USAGE_CD', v[0])] = '2차'
+        lu.append(v + (len(lu) + 1,)); d['CODE_PHASE'][('LOCATION_USAGE_CD', v[0])] = '4차'
     for k, v in CODES.items(): d['CODES'][k] = v if v is not None else list(d['CODES']['BOX_SIZE_CD'])
     d['CONFIRM'][:] = [c for c in d['CONFIRM'] if c[0] != '2차 WMS 본 설계'] + CONFIRM
