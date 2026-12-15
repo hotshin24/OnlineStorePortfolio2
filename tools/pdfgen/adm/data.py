@@ -120,8 +120,8 @@ table(t='SYS_ADMIN_ROLE', ko='관리자 역할', en='Administrator Role',
   ('ROLE_DESC','관리자 역할 설명','Administrator Role Description','VARCHAR(334)','Y','','','이 역할이 하는 업무. 권한 점검 때 부여 근거로 읽는다. 예: 스타일 전체 특가와 할인 한도 초과 가격 변경 요청을 결재한다.'),
  ]),
  ('사용', [
-  yn('USE_YN','사용 여부','Use Flag','Y','N으로 바꾸려면 이 역할을 가진 회수되지 않은 관리자-역할 행이 없어야 한다(먼저 회수, 애플리케이션 검사, AD-12 A). N이면 새로 부여하지 않는다.'),
-  ('USE_STATUS_CHANGED_AT','역할 사용 상태 변경 일시','Role Use Status Changed At',TS,'N',NOW,'','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 사용 중지는 권한 변경 이력의 역할 사용 중지 사건에도 남는다 (AD-19 A).'),
+  yn('USE_YN','사용 여부','Use Flag','Y','N으로 바꾸려면 이 역할을 가진 회수되지 않은 관리자-역할 행이 없어야 한다(먼저 회수, 애플리케이션 검사, AD-12 A). N이면 새로 부여하지 않는다. 다시 Y로 되돌리는 재개는 권한 변경 이력의 역할 사용 재개 사건으로 남긴다 (AD-52 A).'),
+  ('USE_STATUS_CHANGED_AT','역할 사용 상태 변경 일시','Role Use Status Changed At',TS,'N',NOW,'','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 사용 중지·재개는 권한 변경 이력의 역할 사용 중지·재개 사건에도 남는다 (AD-19 A, AD-52 A).'),
  ]),
  ],
  idx=['UK `UK_SYS_ADMIN_ROLE_ROLE_CD` (`ROLE_CD`) (재사용 금지, AD-12 A)'])
@@ -278,7 +278,7 @@ table(t='SYS_ADMIN_SESSION', ko='관리자 로그인 세션', en='Administrator 
 # =========================================================== 8. 권한 변경 이력
 table(t='SYS_ADMIN_PERMISSION_CHANGE_HIST', ko='관리자 권한 변경 이력', en='Administrator Permission Change History',
  desc='권한 부여·변경·말소 사건마다 1행 (선행 16-6 B, 안전성 확보조치 기준 5조 3항). 부여·회수와 같은 트랜잭션에서 쓴다. '
-      '관리자 대상 사건(계정 생성, 역할·범위 부여·회수·기간 변경, 잠금·해제, 퇴사)과 역할 사건(역할 생성·사용 중지, 역할-권한 추가·삭제)을 함께 담는다 (AD-19 A). '
+      '관리자 대상 사건(계정 생성, 역할·범위 부여·회수·기간 변경, 잠금·해제, 퇴사)과 역할 사건(역할 생성·사용 중지·재개, 역할-권한 추가·삭제)을 함께 담는다 (AD-19 A, 재개 AD-52 A). '
       '관리자-역할·범위 행은 1년 뒤 지우므로 값으로만 가리키고, FK는 지우지 않는 행(관리자, 역할, 권한, 창고, 브랜드)에만 건다 (AD-19 A). '
       '예: MD 7번 퇴사 한 번으로 퇴사 1행 + 역할 회수 3행 + 브랜드 범위 회수 2행.',
  basis='선행 16-6 B, AD-19 A, AD-20 A, 안전성 확보조치 기준 5조 3항',
@@ -292,7 +292,7 @@ table(t='SYS_ADMIN_PERMISSION_CHANGE_HIST', ko='관리자 권한 변경 이력',
   ('PROCESSED_AT','권한 변경 처리 일시','Permission Change Processed At',TS,'N',NOW,'','부여·회수 트랜잭션의 시각. 3년 보관 기산 (AD-20 A).'),
  ]),
  ('대상', [
-  fk('TARGET_ADMIN_USER_ID','대상 관리자 식별 번호','Target Administrator User Identifier','SYS_ADMIN_USER','Y','','관리자 대상 사건이면 필수, 역할 사건(역할 생성·사용 중지, 역할-권한 추가·삭제)이면 NULL (CHECK).'),
+  fk('TARGET_ADMIN_USER_ID','대상 관리자 식별 번호','Target Administrator User Identifier','SYS_ADMIN_USER','Y','','관리자 대상 사건이면 필수, 역할 사건(역할 생성·사용 중지·재개, 역할-권한 추가·삭제)이면 NULL (CHECK).'),
   fk('ROLE_ID','대상 관리자 역할 식별 번호','Target Administrator Role Identifier','SYS_ADMIN_ROLE','Y','','역할 부여·회수·기간 변경과 역할 사건이면 필수 (CHECK).'),
   fk('PERMISSION_ID','대상 관리자 권한 식별 번호','Target Administrator Permission Identifier','SYS_ADMIN_PERMISSION','Y','','역할-권한 추가·삭제이면 필수, 그 밖에는 NULL (CHECK).'),
   ('ADMIN_USER_ROLE_ID','관련 관리자 역할 부여 식별 번호 (값 참조)','Related Administrator User Role Assignment Identifier (Value Reference)',ID,'Y','','FK 없음 (값 참조)',
@@ -324,7 +324,7 @@ table(t='SYS_ADMIN_PERMISSION_CHANGE_HIST', ko='관리자 권한 변경 이력',
  check=['사건 유형별 필수 (AD-19 A): 계정 생성·잠금·해제·퇴사 = 대상 관리자 NOT NULL, 역할·권한·범위 컬럼 NULL. '
         '역할 부여·회수·기간 변경 = 대상 관리자·역할·관리자-역할 행 번호 NOT NULL, 권한·범위 컬럼 NULL. '
         '범위 부여·회수·기간 변경 = 대상 관리자·범위 유형·전체 여부·관리자-담당 범위 행 번호 NOT NULL, 역할·권한 NULL. '
-        '역할-권한 추가·삭제 = 역할·권한 NOT NULL, 대상 관리자·범위 컬럼 NULL. 역할 생성·사용 중지 = 역할 NOT NULL, 나머지 대상 NULL',
+        '역할-권한 추가·삭제 = 역할·권한 NOT NULL, 대상 관리자·범위 컬럼 NULL. 역할 생성·사용 중지·재개 = 역할 NOT NULL, 나머지 대상 NULL (재개 AD-52 A)',
         '범위 사건에서 `ALL_TARGET_YN = \'Y\'`이면 창고·브랜드 FK 모두 NULL, N이면 범위 유형에 맞는 FK 하나만 NOT NULL (관리자-담당 범위와 같은 조건)',
         '`PERMISSION_CHANGE_REASON_CD = \'OTHER\'`이면 `PERMISSION_CHANGE_REASON_CN IS NOT NULL`',
         '`PROCESSED_BY_ADMIN_USER_ID IS NULL`이면 `PERMISSION_CHANGE_REASON_CD IN (\'LOGIN_FAIL_EXCEEDED\', \'LONG_INACTIVE\')` (자동 잠금만 처리 관리자 없음)'])
@@ -386,7 +386,8 @@ CODES = {
    ('ROLE_PERMISSION_ADDED','역할-권한 추가','Role Permission Added','역할에 권한 추가. 그 역할 보유자 모두의 권한이 바뀜'),
    ('ROLE_PERMISSION_REMOVED','역할-권한 삭제','Role Permission Removed','역할에서 권한 삭제'),
    ('ROLE_CREATED','역할 생성','Role Created','새 역할'),
-   ('ROLE_STOPPED','역할 사용 중지','Role Stopped','역할 `USE_YN = N` (보유자가 없을 때만, AD-12 A)')),
+   ('ROLE_STOPPED','역할 사용 중지','Role Stopped','역할 `USE_YN = N` (보유자가 없을 때만, AD-12 A)'),
+   ('ROLE_RESUMED','역할 사용 재개','Role Resumed','중지한 역할을 `USE_YN = Y`로 되돌림. 사유 필수 (AD-52 A)')),
  'PERMISSION_CHANGE_REASON_CD': vals(
    ('HIRED','신규 입사','Hired','첫 계정·역할'),
    ('DUTY_CHANGED','업무 변경','Duty Changed','부서 이동·담당 변경'),

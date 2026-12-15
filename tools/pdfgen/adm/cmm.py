@@ -66,7 +66,7 @@ MG = max(v['gid'] for v in ALL if v['gid'] < ADM_FIRST_G); MC = max(x for v in A
 # 2026-12-06 법률 검토(AD-24 A, AD-25 A)로 더한 값 1개·정책값 3개는 첫 블록 값 자리(102520)가 모자라 알림·시스템 늦은 블록(~102820) 다음 늦은 블록(102821~102840)에서 받는다. 기존 번호는 그대로다.
 ADM_LATE_VALS = [('PERMISSION_CHANGE_REASON_CD', 'PERIODIC_REVIEW')]
 ADM_LATE_POLICY = ['PASSWORD_MIN_LENGTH', 'PASSWORD_MIN_CHAR_TYPES', 'PERMISSION_REVIEW_CYCLE']
-ADM_LATE_VALS2 = [('PERMISSION_ACTION_CD', 'EXPORT')]  # 통계 ST-38 B (2026-12-10): 늦은 블록에서 정책값 뒤 번호(기존 번호 그대로)
+ADM_LATE_VALS2 = [('PERMISSION_ACTION_CD', 'EXPORT'), ('PERMISSION_CHANGE_TYPE_CD', 'ROLE_RESUMED')]  # 통계 ST-38 B·관리자 AD-52 A (2026-12-10): 늦은 블록에서 정책값 뒤 번호(기존 번호 그대로)
 ADM_LATE2_FIRST_C, ADM_LATE2_LAST_C = 102821, 102840
 ADM_LATE_LAST_C = 102520
 g, c = ADM_FIRST_G, ADM_FIRST_C
@@ -141,7 +141,7 @@ body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th
 body += '<h2 class="g t">1. 관리자 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += ('<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
          f'· 회원·상품·배송·주문·결제·재고·WMS·공통코드 번호(마지막 그룹 {MG}, 마지막 값 {MC}, 공통코드 정책 값 자리는 102460까지)를 넣은 뒤, 관리자 마이그레이션이 다음 블록에서 번호를 받는다고 가정했다 (재고 IC-489 A와 같은 방식, 시작 번호 고정).<br>'
-         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1580까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 늦은 블록 {ADM_LATE2_FIRST_C}~{_lc - 1}(2026-12-06 법률 검토 AD-24 A·AD-25 A, 끝에 2026-12-10 통계 ST-38 B의 `EXPORT`, 값 자리 {ADM_LATE2_LAST_C}까지).</div>')
+         f'· 결과: <code>CODE_GROUP_ID</code> {G0}~{LG}(그룹 자리 1580까지), <code>CODE_ID</code> {C0}~{LC}(값 자리 {ADM_LATE_LAST_C}까지), 늦은 블록 {ADM_LATE2_FIRST_C}~{_lc - 1}(2026-12-06 법률 검토 AD-24 A·AD-25 A, 끝에 2026-12-10 통계 ST-38 B의 `EXPORT`와 2026-12-15 AD-52 A의 `ROLE_RESUMED`, 값 자리 {ADM_LATE2_LAST_C}까지).</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:18%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:33%"><col style="width:4%"><col style="width:4%"><col style="width:5%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + '<th>차수</th>' + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용') + '<th>확정</th><th>메모</th></tr>')
