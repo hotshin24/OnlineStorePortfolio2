@@ -182,7 +182,9 @@ class AdminRoleTest {
         assertThat(hist("ROLE_STOPPED", r.roleId)).isEqualTo(1);
         assertError(() -> roles.stop(ROOT, r.roleId, "PERMISSION_STRUCTURE_CHANGED", null), ErrorCode.ADMIN_ACCOUNT_STATE);
         assertError(() -> roles.savePermissions(ROOT, r.roleId, List.of(), null, null), ErrorCode.ADMIN_ACCOUNT_STATE);
-        assertThat(roles.resume(r.roleId).useYn).isEqualTo("Y");
+        assertThat(roles.resume(ROOT, r.roleId, null, null).useYn).isEqualTo("Y");
+        assertThat(hist("ROLE_RESUMED", r.roleId)).isEqualTo(1);
+        assertError(() -> roles.resume(ROOT, r.roleId, null, null), ErrorCode.ADMIN_ACCOUNT_STATE);
 
         long logistics = roleId("LOGISTICS");
         assertError(() -> roles.stop(ROOT, logistics, "PERMISSION_STRUCTURE_CHANGED", null), ErrorCode.ADMIN_ROLE_IN_USE);

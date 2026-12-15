@@ -89,13 +89,11 @@ public class AdminRoleController {
         return roles.stop(p.adminUserId(), roleId, b.reasonCd(), b.reasonCn());
     }
 
-    /** 재개: 작업 로그 STATUS_CHANGE (권한 변경 이력 유형이 없음, 구현 IM-445 A) */
+    /** 재개: 권한 변경 이력 ROLE_RESUMED (관리자 AD-52 A, 전에는 작업 로그 STATUS_CHANGE IM-445 A). 본문은 없어도 됨 */
     @PostMapping("/admin-roles/{roleId}/resume")
     @AdminPermission(menu = "SYS_ADMIN_ROLE", action = "WRITE")
-    public RoleRow resume(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long roleId, HttpServletRequest req) {
-        RoleRow r = roles.resume(roleId);
-        actionLog.write(p.adminUserId(), "STATUS_CHANGE", "SYS_ADMIN_ROLE", req.getRemoteAddr(), "{\"USE_YN\": \"Y\"}", now(), "SYS_ADMIN_ROLE", roleId);
-        return r;
+    public RoleRow resume(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long roleId, @RequestBody(required = false) ReasonBody b) {
+        return roles.resume(p.adminUserId(), roleId, b == null ? null : b.reasonCd(), b == null ? null : b.reasonCn());
     }
 
     @PutMapping("/admin-roles/{roleId}/permissions")

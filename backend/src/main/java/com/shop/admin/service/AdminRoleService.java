@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>만들기: 코드 형식·UK·재사용 금지 값(ADMIN_ROLE_CD)이면 409, 이력 ROLE_CREATED.</li>
  *   <li>이름·설명 수정과 재개는 권한 변경 이력 유형이 없어 관리자 작업 로그(UPDATE, STATUS_CHANGE)에 남긴다. 컨트롤러가 커밋 뒤 쓴다.</li>
- *   <li>사용 중지: 회수되지 않은 보유자가 있으면 409, 이력 ROLE_STOPPED. 역할 부여는 역할 행을 공유 잠금으로 읽어 중지와 차례가 맞는다.</li>
+ *   <li>사용 중지: 회수되지 않은 보유자가 있으면 409, 이력 ROLE_STOPPED, 재개는 ROLE_RESUMED(AD-52 A). 역할 부여는 역할 행을 공유 잠금으로 읽어 중지와 차례가 맞는다.</li>
  *   <li>권한 표 저장: 역할 행 잠금 뒤 지금 행과 차이만 추가·삭제, 행마다 이력. 같은 메뉴 조회 없이 다른 동작 400, 사용 중지 역할 409,
  *       요청한 관리자가 그 역할을 효력 있게 가지면 409(AD-12 A).</li>
  *   <li>정기 점검: 대상은 회수되지 않은 역할 보유 줄과 개인정보 권한·차단 대상 권한 표시. 완료는 관리자 작업 로그 PERMISSION_REVIEW (컨트롤러).</li>
@@ -136,14 +136,21 @@ public class AdminRoleService {
         return r;
     }
 
-    /** 재개: 권한 변경 이력 유형이 없어 작업 로그 STATUS_CHANGE (IM-445 A, 이력 유형 ROLE_RESUMED는 관리자 설계 넘김) */
+    /** 재개: 권한 변경 이력 ROLE_RESUMED 1행 (관리자 AD-52 A). 사유를 주지 않으면 권한 구조 변경 */
     @Transactional
-    public RoleRow resume(long roleId) {
+    public RoleRow resume(long actorId, long roleId, String reasonCd, String reasonCn) {
+        LocalDateTime now = now();
+        String reason = reasonCd == null ? "PERMISSION_STRUCTURE_CHANGED" : reasonCd;
+        checkReason(reason, reasonCn);
         RoleRow r = locked(roleId);
         if ("Y".equals(r.useYn)) throw state("사용 중인 역할입니다.");
         r.useYn = "Y";
-        r.useStatusChangedAt = now();
+        r.useStatusChangedAt = now;
         mapper.updateRoleUse(r);
+        Hist h = hist("ROLE_RESUMED", roleId, null, actorId, reason, reasonCn, now);
+        h.beforeValueJson = AdminAccountService.json(map("USE_YN", "N"));
+        h.afterValueJson = AdminAccountService.json(map("USE_YN", "Y"));
+        mapper.insertHist(h);
         return r;
     }
 
