@@ -13,10 +13,10 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 
-/** 통계 엑셀 (구현 IM-223 A): 스트리밍 xlsx 시트 하나, 머리줄은 한글 컬럼명, 금액·건수는 숫자 셀. 개인정보 칸은 없다 (ST-26 A) */
-final class StatExcel {
+/** 통계 엑셀 (구현 IM-223 A, 재고 목록 엑셀도 같이 씀 IM-504 A): 스트리밍 xlsx 시트 하나, 머리줄은 한글 컬럼명, 금액·건수는 숫자 셀. 개인정보 칸은 없다 (ST-26 A) */
+public final class StatExcel {
 
-    record Col(String key, String title) {}
+    public record Col(String key, String title) {}
 
     static final List<Col> SALES = List.of(new Col("salesDt", "매출 일자"), new Col("salesChannelCd", "판매 채널"),
             new Col("paidOrderCnt", "결제 완료 주문 건수"), new Col("paidItemQty", "결제 완료 주문 상품 수량"), new Col("refundCnt", "취소·환불 완료 건수"),
@@ -35,7 +35,7 @@ final class StatExcel {
 
     private StatExcel() {}
 
-    static byte[] write(String sheetName, List<Col> cols, List<Map<String, Object>> rows) {
+    public static byte[] write(String sheetName, List<Col> cols, List<Map<String, Object>> rows) {
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             SXSSFSheet sh = wb.createSheet(sheetName);
             CellStyle head = wb.createCellStyle();

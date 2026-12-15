@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.inventory.mapper.StockAdminMapper">
+
+    <!-- 관리자 재고 화면 ① (구현 IM-504 A). 상품 조건 없이 재고 조건만으로도 찾는다 (IM-505 A, 현재고 = SKU 수 × 창고 2곳) -->
+    <sql id="from">
+          FROM INV_STOCK st
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+          JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
+          JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
+          <if test="f.categoryPath != null">JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID</if>
+    </sql>
+
+    <sql id="where">
+        <where>
+            <if test="f.warehouseIds != null">AND st.WAREHOUSE_ID IN <foreach collection="f.warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if>
+            <if test="f.brandId != null">AND s.BRAND_ID = #{f.brandId}</if>
+            <if test="f.seasonId != null">AND s.SEASON_ID = #{f.seasonId}</if>
+            <if test="f.categoryPath != null">AND (cat.CATEGORY_PATH_KEY_VAL = #{f.categoryPath} OR cat.CATEGORY_PATH_KEY_VAL LIKE CONCAT(#{f.categoryPath}, '/%'))</if>
+            <if test="f.styleNo != null">AND s.STYLE_NO = #{f.styleNo}</if>
+            <if test="f.skuNo != null">AND k.SKU_NO = #{f.skuNo}</if>
+            <if test="f.barcodeNo != null">AND k.BARCODE_NO = #{f.barcodeNo}</if>
+            <if test="f.saleStatuses != null">AND k.SALE_STATUS_CD IN <foreach collection="f.saleStatuses" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="f.grades != null or f.gradeUnrated">
+                AND (<if test="f.grades != null">st.STOCK_GRADE_CD IN <foreach collection="f.grades" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+                     <if test="f.grades != null and f.gradeUnrated"> OR </if>
+                     <if test="f.gradeUnrated">st.STOCK_GRADE_EVAL_YM IS NULL</if>)
+            </if>
+            <if test="f.compositionTypeCd != null">AND st.STOCK_COMPOSITION_TYPE_CD = #{f.compositionTypeCd}</if>
+            <if test="f.soldOut">AND st.SOLD_OUT_AT IS NOT NULL</if>
+            <if test="f.availableZero">AND st.AVAILABLE_QTY = 0</if>
+            <if test="f.manualSafety">AND st.SAFETY_STOCK_MANUAL_YN = 'Y'</if>
+            <if test="f.inspectionPending">AND st.INSPECTION_PENDING_QTY &gt; 0</if>
+            <if test="f.defective">AND st.DEFECTIVE_QTY &gt; 0</if>
+            <if test="f.hold">AND st.HOLD_QTY &gt; 0</if>
+            <if test="f.openException">AND EXISTS (SELECT 1 FROM INV_STOCK_EXCEPTION e WHERE e.STOCK_ID = st.STOCK_ID AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING')</if>
+        </where>
+    </sql>
+
+    <sql id="stockCols">
+        st.STOCK_ID, st.WAREHOUSE_ID, w.WAREHOUSE_CD, w.WAREHOUSE_NM, st.SKU_ID, k.SKU_NO, k.BARCODE_NO, k.SIZE_CD, k.SALE_STATUS_CD AS SKU_SALE_STATUS_CD,
+        s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM, st.STOCK_COMPOSITION_TYPE_CD, st.STOCK_GRADE_CD, st.STOCK_GRADE_EVAL_YM,
+        st.AVAILABLE_QTY, st.GENERAL_ORDERABLE_QTY, st.SAFETY_STOCK_QTY, st.NORMAL_QTY, st.RESERVED_QTY, st.ALLOCATED_QTY,
+        st.INSPECTION_PENDING_QTY, st.DEFECTIVE_QTY, st.HOLD_QTY, st.PHYSICAL_TOTAL_QTY,
+        st.SAFETY_STOCK_MANUAL_YN, st.SAFETY_STOCK_MANUAL_END_DT, st.SOLD_OUT_AT, st.LAST_INBOUND_AT, st.LAST_OUTBOUND_AT, st.STOCK_QUANTITY_CHANGED_AT,
+        (SELECT COUNT(*) FROM INV_STOCK_EXCEPTION e WHERE e.STOCK_ID = st.STOCK_ID AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING') AS OPEN_EXCEPTION_CNT,
+        <!-- ⑬ 이 행으로 들어오는 진행 중 창고 이동: 출발 캐시 − 입고 − 분실 (대사 ⑥이 출발·도착 원장과 매일 맞춤, 반영 해석) -->
+        (SELECT COALESCE(SUM(p.TRANSFER_SHIPPED_QTY - p.RECEIVED_QTY - p.TRANSFER_LOST_QTY), 0) FROM INV_INBOUND_PLAN p
+          WHERE p.STOCK_ID = st.STOCK_ID AND p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')) AS TRANSFER_IN_TRANSIT_QTY,
+        (SELECT MIN(p.PLANNED_DT) FROM INV_INBOUND_PLAN p
+          WHERE p.STOCK_ID = st.STOCK_ID AND p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')) AS TRANSFER_NEXT_PLANNED_DT
+    </sql>
+
+    <select id="countStocks" resultType="long">
+        SELECT COUNT(*) <include refid="from"/> <include refid="where"/>
+    </select>
+
+    <!-- ⑮ 조회 조건 전체의 합계 (지금 쪽만이 아님, IM-506 A) -->
+    <select id="sumStocks" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(SUM(st.AVAILABLE_QTY), 0) AS AVAILABLE_QTY, COALESCE(SUM(st.GENERAL_ORDERABLE_QTY), 0) AS GENERAL_ORDERABLE_QTY,
+               COALESCE(SUM(st.SAFETY_STOCK_QTY), 0) AS SAFETY_STOCK_QTY, COALESCE(SUM(st.NORMAL_QTY), 0) AS NORMAL_QTY,
+               COALESCE(SUM(st.RESERVED_QTY), 0) AS RESERVED_QTY, COALESCE(SUM(st.ALLOCATED_QTY), 0) AS ALLOCATED_QTY,
+               COALESCE(SUM(st.INSPECTION_PENDING_QTY), 0) AS INSPECTION_PENDING_QTY, COALESCE(SUM(st.DEFECTIVE_QTY), 0) AS DEFECTIVE_QTY,
+               COALESCE(SUM(st.HOLD_QTY), 0) AS HOLD_QTY, COALESCE(SUM(st.PHYSICAL_TOTAL_QTY), 0) AS PHYSICAL_TOTAL_QTY
+        <include refid="from"/> <include refid="where"/>
+    </select>
+
+    <select id="findStocks" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="stockCols"/>
+        <include refid="from"/> <include refid="where"/>
+         ORDER BY
+        <choose>
+            <when test="f.sort == 'SOLD_OUT'">st.SOLD_OUT_AT IS NULL, st.SOLD_OUT_AT,</when>
+            <when test="f.sort == 'LAST_OUTBOUND'">st.LAST_OUTBOUND_AT IS NOT NULL, st.LAST_OUTBOUND_AT,</when>
+            <when test="f.sort == 'LAST_INBOUND'">st.LAST_INBOUND_AT IS NULL, st.LAST_INBOUND_AT DESC,</when>
+            <otherwise>st.GENERAL_ORDERABLE_QTY, st.AVAILABLE_QTY,</otherwise>
+        </choose>
+               st.STOCK_ID
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findStock" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="stockCols"/>, st.REORDER_POINT_QTY, st.REORDER_POINT_MANUAL_YN, st.FIRST_SELLABLE_AT, st.LOCATION_ID
+          FROM INV_STOCK st
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+          JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
+          JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
+         WHERE st.STOCK_ID = #{stockId}
+    </select>
+
+    <!-- ⑯ 다른 창고 행: 수량 칸만 (IM-507 A) -->
+    <select id="findSkuStocks" resultType="java.util.LinkedHashMap">
+        SELECT st.STOCK_ID, st.WAREHOUSE_ID, w.WAREHOUSE_CD, w.WAREHOUSE_NM, st.AVAILABLE_QTY, st.GENERAL_ORDERABLE_QTY, st.SAFETY_STOCK_QTY,
+               st.NORMAL_QTY, st.RESERVED_QTY, st.ALLOCATED_QTY, st.INSPECTION_PENDING_QTY, st.DEFECTIVE_QTY, st.HOLD_QTY, st.PHYSICAL_TOTAL_QTY,
+               st.SOLD_OUT_AT
+          FROM INV_STOCK st JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+         WHERE st.SKU_ID = #{skuId} AND st.STOCK_ID &lt;&gt; #{exceptStockId}
+         ORDER BY st.WAREHOUSE_ID
+    </select>
+
+    <!-- 원장: 최근부터, before(원장 ID) 앞으로 거슬러 올라감, 업무 일자 기간 (IM-508 A, IX_INV_STOCK_LEDGER_STOCK_ID_BUSINESS_DT) -->
+    <select id="findLedger" resultType="java.util.LinkedHashMap">
+        SELECT STOCK_LEDGER_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, INSPECTION_PENDING_DELTA_QTY, DEFECTIVE_DELTA_QTY,
+               HOLD_DELTA_QTY, PHYSICAL_TOTAL_DELTA_QTY, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, SHIPMENT_ID, WAYBILL_ID, CLAIM_ITEM_ID,
+               SHIPMENT_REQUEST_ID, STOCK_EXCEPTION_ID, INBOUND_PLAN_ID, TRANSFER_INBOUND_PLAN_ID, ADJUSTMENT_DETAIL_REASON_CD, DEFECT_REASON_CD,
+               REQUESTED_ADMIN_ID, APPROVED_ADMIN_ID, APPROVAL_THRESHOLD_QTY, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT
+          FROM INV_STOCK_LEDGER
+         WHERE STOCK_ID = #{stockId}
+           <if test="before != null">AND STOCK_LEDGER_ID &lt; #{before}</if>
+           <if test="from != null">AND BUSINESS_DT &gt;= #{from}</if>
+           <if test="to != null">AND BUSINESS_DT &lt;= #{to}</if>
+         ORDER BY STOCK_LEDGER_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="findCommitments" resultType="java.util.LinkedHashMap">
+        SELECT STOCK_COMMITMENT_ID, STOCK_COMMITMENT_STATUS_CD, ORDER_ITEM_ID, SHIPMENT_REQUEST_ITEM_ID, INBOUND_PLAN_ID, COMMITTED_QTY,
+               SAFETY_STOCK_USED_QTY, SHIPPED_QTY, RELEASED_QTY, REMAINING_COMMITTED_QTY, RELEASE_REASON_CD, COMMITTED_AT, ALLOCATED_AT,
+               WAITING_INBOUND_AT, LAST_SHIPPED_AT, LAST_RELEASED_AT, CLOSED_AT
+          FROM INV_STOCK_COMMITMENT
+         WHERE STOCK_ID = #{stockId}
+           <if test="statuses != null">AND STOCK_COMMITMENT_STATUS_CD IN <foreach collection="statuses" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+           <if test="before != null">AND STOCK_COMMITMENT_ID &lt; #{before}</if>
+         ORDER BY STOCK_COMMITMENT_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <!-- 진행 중 창고 이동 (이 행이 도착 또는 출발, 1차는 TRANSFER만) -->
+    <select id="findOpenTransfers" resultType="java.util.LinkedHashMap">
+        SELECT p.INBOUND_PLAN_ID, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_ROUND_NO, CASE WHEN p.STOCK_ID = #{stockId} THEN 'IN' ELSE 'OUT' END AS DIRECTION_CD,
+               fw.WAREHOUSE_NM AS FROM_WAREHOUSE_NM, tw.WAREHOUSE_NM AS TO_WAREHOUSE_NM, p.PLANNED_DT, p.FIRST_PLANNED_DT, p.TRANSFER_ARRIVAL_DUE_AT,
+               p.PLANNED_QTY, p.TRANSFER_SHIPPED_QTY, p.RECEIVED_QTY, p.TRANSFER_LOST_QTY, p.COMMITTED_QTY,
+               p.TRANSFER_SHIPPED_QTY - p.RECEIVED_QTY - p.TRANSFER_LOST_QTY AS IN_TRANSIT_QTY
+          FROM INV_INBOUND_PLAN p
+          JOIN INV_STOCK ts ON ts.STOCK_ID = p.STOCK_ID JOIN SCM_WAREHOUSE tw ON tw.WAREHOUSE_ID = ts.WAREHOUSE_ID
+          JOIN INV_STOCK fs ON fs.STOCK_ID = p.FROM_STOCK_ID JOIN SCM_WAREHOUSE fw ON fw.WAREHOUSE_ID = fs.WAREHOUSE_ID
+         WHERE (p.STOCK_ID = #{stockId} OR p.FROM_STOCK_ID = #{stockId})
+           AND p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+         ORDER BY p.PLANNED_DT, p.INBOUND_PLAN_ID
+    </select>
+
+    <select id="findCheckingExceptions" resultType="java.util.LinkedHashMap">
+        SELECT STOCK_EXCEPTION_ID, STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, BOOK_QTY, COMPARED_QTY, DIFFERENCE_QTY,
+               LAST_DIFFERENCE_QTY, HANDLING_CN, ROW_VER
+          FROM INV_STOCK_EXCEPTION
+         WHERE STOCK_ID = #{stockId} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
+         ORDER BY STOCK_EXCEPTION_ID DESC
+    </select>
+</mapper>
