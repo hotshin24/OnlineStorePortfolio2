@@ -808,7 +808,7 @@ BIZ_LEGAL = ('관리자·배치·알림', [
   '알림톡 광고 템플릿'),
  ('광고 수신 처리 결과 통지', '동의·철회 결과 알림', 'Advertising Consent Result Notice',
   '고객이 광고 수신에 동의하거나 철회했을 때 처리 결과를 알려 주는 알림.',
-  '의사 표시 일시부터 14일 안에 보내고, 정책값 `AD_CONSENT_RESULT_ALERT_DAYS` 10일이 지나도 못 보냈으면 관리자에게 알린다 (알림 NT-36 A, 정보통신망법 시행령 62조의2).',
+  '의사 표시 일시부터 14일 안에 보내고, 정책값 `AD_CONSENT_RESULT_ALERT_DAYS` 10일이 지나도 통지 일시가 빈 동의 행은 감시가 찾아 관리자에게 알린다 (알림 NT-36 A, 배치 BT-69 A, 정보통신망법 시행령 62조의2). 저장 한 번에 통지 1건이고 바뀐 항목을 한 메시지에 담는다 (회원 C-301 A, 알림 NT-62 A·NT-63 A).',
   '수신 철회 12-01 → 12-15까지 결과 통지'),
 ])
 
@@ -1262,7 +1262,7 @@ def il(s):
 
 def main(kind, out):
     title, note, chs = DOCS[kind]
-    day = {'biz': '2026-12-13'}.get(kind, '2026-12-12')  # 문서마다 마지막으로 고친 날
+    day = {'biz': '2026-12-15'}.get(kind, '2026-12-12')  # 문서마다 마지막으로 고친 날
     terms = [t for _, rows in chs for t in rows]
     names = [t[0] for t in terms]
     assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]

@@ -184,6 +184,12 @@ for _r in R['MBR_CONSENT']:
     if (_r['MEMBER_ID'], _r['CONSENT_ITEM_CD']) == (M3, 'ADVERTISING_EMAIL'): _r['CURRENT_YN'] = 'N'  # 아래 철회 행이 현재 행
 R['MBR_CONSENT'].append(dict(MEMBER_ID=M3, CONSENT_ITEM_CD='ADVERTISING_EMAIL', CURRENT_YN='Y', AGREED_YN='N', CONSENT_CHANGED_AT='2026-02-14 08:00:00',
                              CONSENT_PATH_CD='MY_PAGE', CHANNEL_CD='PC', REQUEST_IP='59.10.22.8', RESULT_NOTICE_SENT_AT='2026-02-14 08:00:05'))
+# 회원 2가 12-05 마이페이지에서 문자·이메일 광고를 켜고 한 번 저장 (행 62·63, 통지 1건 = 발송 11, 재시도 대기라 통지 일시는 아직 NULL, C-301 A, 알림 NT-62 A)
+for _it in ('ADVERTISING_SMS', 'ADVERTISING_EMAIL'):
+    next(c for c in R['MBR_CONSENT'] if (c['MEMBER_ID'], c['CONSENT_ITEM_CD'], c['CURRENT_YN']) == (M2, _it, 'Y'))['CURRENT_YN'] = 'N'
+    R['MBR_CONSENT'].append(dict(MEMBER_ID=M2, CONSENT_ITEM_CD=_it, CURRENT_YN='Y', AGREED_YN='Y', CONSENT_CHANGED_AT='2026-12-05 09:59:58',
+                                 CONSENT_PATH_CD='MY_PAGE', CHANNEL_CD='MOBILE_WEB', REQUEST_IP='175.223.10.4'))
+assert len(R['MBR_CONSENT']) == 63
 R['MBR_LEGAL_GUARDIAN_CONSENT'] = [
  dict(MEMBER_ID=M2, LEGAL_GUARDIAN_RELATION_CD='FATHER', LEGAL_GUARDIAN_NM='이민수', LEGAL_GUARDIAN_CI_HASH=H('CI-이민수(부)'),
       MONTHLY_PURCHASE_LIMIT_AMT=500000, TERMS_VER='2026.07', CONSENTED_AT='2026-09-01 19:42:00', REQUEST_IP='175.223.10.4',
@@ -2364,11 +2370,11 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
  _tpl(11, 'SYS_VERIFICATION_CODE', 'SMS', 1, start='2026-09-01 09:00:00', vendor_cd='sms_otp_v1', body='[예시몰] 인증번호 #{인증번호}',
       VARIABLE_KEY_JSON='[{"key":"인증번호","pii":true,"source":"SYS_VERIFICATION_CODE"}]'),
  _tpl(12, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='mbr_ad_consent_v1',
-      body='[예시몰] #{처리일자}에 #{채널} 광고 수신 #{동의여부} 처리되었습니다.'),
+      body='[예시몰] #{처리일자} 광고 수신 설정 처리 결과입니다.\n#{처리내용}'),  # 알림 NT-63 A
  _tpl(13, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 2, status='REJECTED', body='[예시몰] 광고 수신 처리 결과와 이번 주 할인 상품을 안내합니다.',
       REVIEW_REQUESTED_AT='2026-11-20 10:00:00', REJECT_REASON_CN='광고성 문구 포함 (카카오 검수 반려)', CHANGE_REASON_CN='할인 안내 문장 추가',
       WRITTEN_BY_ADMIN_USER_ID=3, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-11-20 09:30:00'),
- _tpl(14, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 3, status='IN_REVIEW', body='[예시몰] #{처리일자}에 #{채널} 광고 수신 #{동의여부} 처리되었습니다. 설정은 마이페이지에서 바꿀 수 있습니다.',
+ _tpl(14, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 3, status='IN_REVIEW', body='[예시몰] #{처리일자} 광고 수신 설정 처리 결과입니다.\n#{처리내용}\n설정은 마이페이지에서 바꿀 수 있습니다.',
       REVIEW_REQUESTED_AT='2026-11-25 10:00:00', CHANGE_REASON_CN='반려 문구 제거, 설정 변경 안내 추가',
       WRITTEN_BY_ADMIN_USER_ID=3, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='3', CREATED_AT='2026-11-25 09:50:00'),
  _tpl(15, 'SYS_VERIFICATION_CODE', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 이메일 변경 인증번호', body='<p>인증번호 #{인증번호}를 입력해 주세요.</p>',
@@ -2483,11 +2489,11 @@ R['SYS_NOTIFICATION_SEND'] = [
  # 10 관리자 7 로그인 2차 인증번호 문자 (변수의 인증번호는 넣지 않고 인증번호 행에서 읽음, NT-11 A)
  _ns(10, 'SYS_VERIFICATION_CODE:1', 1, 'SYS_VERIFICATION_CODE', 'SMS', 11, 'DELIVERED', 'ADMIN', ('SYS_VERIFICATION_CODE', 1), admin=7, rhash='01090000007', prio=1,
      sent='2026-12-04 09:29:01', result='2026-12-04 09:29:04', CREATED_AT='2026-12-04 09:29:00', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
- # 11 회원 2 광고 문자 수신 동의 처리 결과 통지: 업체 일시 오류로 같은 채널 재시도 대기 (재시도 1회, 다음 예정 10:05, NT-22 A)
- _ns(11, 'MBR_AD_CONSENT_RESULT:2:20261205095958', 1, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 12, 'PENDING', 'MEMBER', ('MBR_CONSENT', 17), member=2, rhash='01098765432', prio=4, apply='',
+ # 11 회원 2 광고 문자·이메일 수신 동의 처리 결과 통지 (대표 동의 행 62, 알림 NT-62 A): 업체 일시 오류로 같은 채널 재시도 대기 (재시도 1회, 다음 예정 10:05, NT-22 A)
+ _ns(11, 'MBR_AD_CONSENT_RESULT:62', 1, 'MBR_AD_CONSENT_RESULT', 'ALIMTALK', 12, 'PENDING', 'MEMBER', ('MBR_CONSENT', 62), member=2, rhash='01098765432', prio=4, apply='',
      sent='2026-12-05 10:00:01', CREATED_AT='2026-12-05 09:59:58', SCHEDULED_SEND_AT='2026-12-05 10:05:01', STATUS_CHANGED_AT='2026-12-05 10:00:03',
      RETRY_CNT=1, FAILURE_REASON_CD='TEMPORARY_ERROR', VENDOR_RESULT_CD='9999', VENDOR_RESULT_MESSAGE_CN='일시적인 시스템 오류',
-     TEMPLATE_VARIABLE_JSON='{"처리일자":"2026-12-05","채널":"문자","동의여부":"동의"}'),
+     TEMPLATE_VARIABLE_JSON='{"처리일자":"2026-12-05","처리내용":"동의: 문자, 이메일","동의행ID":[62,63],"의사표시일시":"2026-12-05 09:59:58"}'),
 ]
 # 발송 10이 가리키는 인증번호 행 1 (관리자 7 로그인, 12-04 09:29:00 발급·09:29:40 확인). 이 행이 없으면 첫 실제 인증번호가 ID 1을 받아
 # 발송 키 SYS_VERIFICATION_CODE:1이 발송 10과 겹친다 (구현 IM-233 A 테스트에서 찾음)
