@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
@@ -8,6 +7,7 @@ import { channelFromUserAgent } from "@/lib/channel";
 import type { Gender } from "@/lib/product";
 import { ProductView } from "@/components/detail/ProductView";
 import { ProductCard } from "@/components/product/ProductCard";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import styles from "./page.module.css";
 
 // 고객 04 상품 상세 (시안 detailPageContainer, 화면 상품상세_화면.pdf ①~⑭, 구현 IM-411~IM-418).
@@ -47,19 +47,14 @@ async function Detail({ params, searchParams }: Props) {
   return (
     <>
       <div className={`container ${styles.page}`}>
-        <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-          <ol>
-            <li>
-              <Link href="/">Home</Link>
-            </li>
-            {trail.map((n) => (
-              <li key={n.pathKey}>
-                <Link href={categoryHref(n.pathKey!)}>{n.name}</Link>
-              </li>
-            ))}
-            <li aria-current="page">{product.styleNm}</li>
-          </ol>
-        </nav>
+        <Breadcrumb
+          className={styles.breadcrumb}
+          items={[
+            { label: "Home", href: "/" },
+            ...trail.map((n) => ({ label: n.name ?? "", href: categoryHref(n.pathKey!) })),
+            { label: product.styleNm ?? "" },
+          ]}
+        />
 
         <ProductView product={product} initialColorCd={color ?? null} />
       </div>

@@ -45,11 +45,30 @@ public class OrderView {
 
     public List<Item> items = new ArrayList<>();
 
+    /** 고객 출고 전 주문 취소를 받는가 (구현 IM-512 A, 취소 서비스와 같은 판정: 남은 주문 상품이 모두 출고 요청이고 출고 요청이 모두 출고 대기·재고 입고 대기) */
+    public boolean cancelable;
+
+    /** 창고를 떠난 운송장 (구현 IM-511 A). 택배사 이름·조회 주소는 설정값, 도착 예정일은 DC-231 A */
+    public List<Waybill> waybills = new ArrayList<>();
+
+    public static class Waybill {
+        public String trackingNo;
+        public String carrierNm;
+        public String trackingUrl;
+        public String waybillStatusCd;
+        public LocalDateTime shippedAt;
+        public java.time.LocalDate expectedDeliveryDt;
+        public LocalDateTime deliveredAt;
+        /** 이 운송장에 담긴 주문 상품 번호 */
+        public List<String> orderItemNos = new ArrayList<>();
+    }
+
     /** 환불 (IM-95 A): 금액, 고객 상태(진행 중·완료·지연), 요청·완료 일시, 사유 */
     public List<RefundView> refunds = new ArrayList<>();
 
     public static class Item {
         @JsonIgnore public Long orderId;
+        @JsonIgnore public Long orderItemId;
         public String orderItemNo;
         public String orderItemStatusCd;
         public String styleNo;

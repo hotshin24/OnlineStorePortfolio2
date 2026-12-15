@@ -3,6 +3,7 @@ package com.shop.order.service;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.delivery.service.CustomerShipmentQuery;
 import com.shop.order.OrderProperties;
 import com.shop.order.domain.OrderSummary;
 import com.shop.order.domain.OrderView;
@@ -26,10 +27,13 @@ public class OrderQueryService {
     private final FieldCipher cipher;
     private final OrderProperties props;
     private final RefundQueryService refunds;
+    private final CustomerShipmentQuery shipments;
     private final Clock clock;
 
-    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderProperties props, RefundQueryService refunds, Clock clock) {
+    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderProperties props, RefundQueryService refunds,
+                             CustomerShipmentQuery shipments, Clock clock) {
         this.mapper = mapper;
+        this.shipments = shipments;
         this.refunds = refunds;
         this.cipher = cipher;
         this.props = props;
@@ -58,6 +62,25 @@ public class OrderQueryService {
         if (v.detailAddressEnc != null) v.detailAddress = cipher.decryptToString(v.detailAddressEnc);
         v.items = mapper.findOrderItems(v.orderId);
         v.refunds = refunds.ofOrder(v.orderId, LocalDate.now(clock));
+        // 운송장 (IM-511 A): 주문 상품 ID를 고객에게 보이는 주문 상품 번호로
+        java.util.Map<Long, String> noById = new java.util.HashMap<>();
+        for (OrderView.Item it : v.items) noById.put(it.orderItemId, it.orderItemNo);
+        for (CustomerShipmentQuery.Waybill w : shipments.waybillsOfOrder(v.orderId)) {
+            OrderView.Waybill o = new OrderView.Waybill();
+            o.trackingNo = w.trackingNo();
+            o.carrierNm = w.carrierNm();
+            o.trackingUrl = w.trackingUrl();
+            o.waybillStatusCd = w.waybillStatusCd();
+            o.shippedAt = w.shippedAt();
+            o.expectedDeliveryDt = w.expectedDeliveryDt();
+            o.deliveredAt = w.deliveredAt();
+            for (Long id : w.orderItemIds()) if (noById.containsKey(id)) o.orderItemNos.add(noById.get(id));
+            v.waybills.add(o);
+        }
+        // 취소 가능 (IM-512 A): 취소 서비스(OrderCancelService)와 같은 조건을 잠그지 않고 읽는다
+        List<OrderView.Item> open = v.items.stream().filter(i -> !"CANCELED".equals(i.orderItemStatusCd)).toList();
+        v.cancelable = !open.isEmpty() && open.stream().allMatch(i -> "SHIPMENT_REQUESTED".equals(i.orderItemStatusCd))
+                && shipments.requestsCancelable(v.orderId);
         return v;
     }
 

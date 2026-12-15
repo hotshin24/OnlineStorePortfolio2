@@ -704,6 +704,8 @@ export interface components {
             deliveryPlaceCd?: string;
             entranceAccessMethodCd?: string;
             items?: components["schemas"]["Item"][];
+            cancelable?: boolean;
+            waybills?: components["schemas"]["Waybill"][];
             refunds?: components["schemas"]["RefundView"][];
         };
         RefundView: {
@@ -715,6 +717,19 @@ export interface components {
             requestedAt?: string;
             /** Format: date-time */
             completedAt?: string;
+        };
+        Waybill: {
+            trackingNo?: string;
+            carrierNm?: string;
+            trackingUrl?: string;
+            waybillStatusCd?: string;
+            /** Format: date-time */
+            shippedAt?: string;
+            /** Format: date */
+            expectedDeliveryDt?: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            orderItemNos?: string[];
         };
         PaymentStartRequest: {
             paymentMethodCd: string;
@@ -1052,6 +1067,7 @@ export interface components {
             nickname?: string;
             memberStatusCd?: string;
             gradeCd?: string;
+            passwordChangeNoticeDue?: boolean;
         };
         CategoryNode: {
             /** Format: int64 */

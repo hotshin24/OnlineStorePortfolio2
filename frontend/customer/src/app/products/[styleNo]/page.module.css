@@ -7,35 +7,8 @@
   min-height: 900px;
 }
 
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp05) 0;
-  margin: 0 0 var(--sp20);
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs13);
-  line-height: 19px;
-  color: var(--c-text-sub);
-}
-
-.breadcrumb li:not(:last-child)::after {
-  content: "/";
-  padding-inline: var(--sp10);
-  color: var(--c-text-muted);
-}
-
-.breadcrumb a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.breadcrumb a:hover {
-  text-decoration: underline;
-}
-
-.breadcrumb [aria-current] {
-  color: var(--c-text);
+.breadcrumb {
+  margin-bottom: var(--sp20);
 }
 
 /* You may also like (IM-416 A): 시안처럼 화면 폭 전체 베이지 띠 --be02, 위아래 60px·95px (PC 110px·145px).

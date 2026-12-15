@@ -6,7 +6,7 @@ import { confirmPayment, failPayment } from "@/lib/order";
 import { demoPaymentKey, USER_CANCEL_CODE } from "@/lib/payment";
 import styles from "@/components/ui/DemoDialog.module.css";
 
-// 데모 PG 결제 창 (구현 IM-492 A). 실제 흐름과 같게 결제 시작 API가 만든 결제를 이 창에서 승인 또는 취소한다.
+// 데모 PG 결제 창 (구현 IM-492 A, 체크아웃과 내 계정의 다시 결제가 함께 씀 IM-516 A). 실제 흐름과 같게 결제 시작 API가 만든 결제를 이 창에서 승인 또는 취소한다.
 // 결제 → 승인 API(가짜 PG는 결제 키를 그대로 승인), 취소·창 닫기 → 실패 API(사용자 취소 코드). 주문은 결제 대기로 남아 다시 결제할 수 있다.
 export type PendingPayment = { paymentNo: string; orderNo: string; amount: number; methodLabel: string };
 

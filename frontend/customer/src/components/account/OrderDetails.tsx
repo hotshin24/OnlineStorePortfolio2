@@ -1,0 +1,300 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { mediaSrc } from "@/config/site";
+import type { ApiError } from "@/lib/auth";
+import { formatPrice } from "@/lib/format";
+import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/order";
+import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
+import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import form from "@/components/ui/Form.module.css";
+import styles from "./Account.module.css";
+
+// ④ Order Details (시안 .orderDetails 상태별, 설계 주문상세 화면, 구현 IM-510~IM-512·IM-516).
+// 취소 버튼은 서버 판정 cancelable일 때만 (IM-512 A), 운송장은 창고를 떠난 출고만 (IM-511 A), 결제 대기는 Pay now (IM-516 A).
+type Pending = { kind: "cancel" } | { kind: "confirm"; itemNo: string; name: string } | null;
+
+const PLACE: Record<string, string> = Object.fromEntries(DELIVERY_PLACES.map((p) => [p.value, p.label]));
+
+export function OrderDetails({ orderNo }: { orderNo: string }) {
+  const [order, setOrder] = useState<OrderView | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pay, setPay] = useState<PayTarget | null>(null);
+
+  const [now] = useState(() => Date.now());
+
+  const load = useCallback(
+    () =>
+      getOrder(orderNo)
+        .then(setOrder)
+        .catch((e: ApiError) =>
+          setFailed(
+            e?.code === "MEMBER_WITHDRAWAL_PENDING"
+              ? "Your orders aren't available while account deletion is scheduled."
+              : e?.code === "IDENTITY_REVERIFICATION_REQUIRED"
+                ? "Please verify your identity again to see your orders."
+                : "We couldn't find this order.",
+          ),
+        ),
+    [orderNo],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function act() {
+    if (!pending || !order) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setOrder(pending.kind === "cancel" ? await cancelOrder(orderNo) : await confirmPurchase(orderNo, pending.itemNo));
+      setPending(null);
+    } catch (e) {
+      const code = (e as ApiError)?.code;
+      setError(
+        code === "ORDER_NOT_CANCELABLE"
+          ? "Your order is already being prepared at our warehouse, so it can no longer be canceled. You can return it after delivery."
+          : code === "ORDER_ITEM_NOT_CONFIRMABLE"
+            ? "Purchase can be confirmed only after delivery."
+            : "Something went wrong. Please try again.",
+      );
+      if (code === "ORDER_NOT_CANCELABLE") void load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (failed)
+    return (
+      <>
+        <Link href="/account/orders" className={styles.back}>
+          Back
+        </Link>
+        <p className={form.alert} role="alert">
+          {failed}
+        </p>
+      </>
+    );
+  if (!order) return <p className={styles.text}>Loading…</p>;
+
+  const items = order.items ?? [];
+  const waybills = order.waybills ?? [];
+  const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
+  const itemName = new Map(items.map((i) => [i.orderItemNo!, i.styleNm ?? ""]));
+  const payable = order.orderStatusCd === "PAYMENT_PENDING" && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
+  const delivered = items.some((i) => ["DELIVERED", "PURCHASE_CONFIRMED"].includes(i.orderItemStatusCd ?? ""));
+  const notices = items.filter((i) => i.withdrawalRestrictionNoticeCn);
+
+  return (
+    <>
+      <Link href="/account/orders" className={styles.back}>
+        Back
+      </Link>
+      <h1 className={styles.title}>
+        <strong>Order and Returns</strong>
+        <span>
+          Order Details
+          {order.orderStatusCd === "ALL_CANCELED" && <em>Cancellation completed</em>}
+        </span>
+      </h1>
+      <div className={styles.meta}>
+        <i>Order date : {ymd(order.orderedAt)}</i>
+        <i>Order number : {order.orderNo}</i>
+        <i>Status : {ORDER_STATUS[order.orderStatusCd ?? ""] ?? order.orderStatusCd}</i>
+      </div>
+      {payable && (
+        <p className={form.notice} role="status">
+          <strong>Awaiting payment</strong>
+          Please complete your payment by {ymdHm(order.paymentDueAt)}. After that the order is canceled automatically.
+        </p>
+      )}
+
+      <div className={styles.detail}>
+        <ol className={styles.items}>
+          {items.map((i) => (
+            <li key={i.orderItemNo} className={styles.item}>
+              <Link href={`/products/${encodeURIComponent(i.styleNo!)}`} className={styles.thumb} tabIndex={-1} aria-hidden>
+                {i.productImageUrl && <Image src={mediaSrc(i.productImageUrl)!} alt="" fill sizes="100px" />}
+              </Link>
+              <dl>
+                <dt>
+                  <Link href={`/products/${encodeURIComponent(i.styleNo!)}`}>{i.styleNm}</Link>
+                </dt>
+                <dd>
+                  {i.colorDisplayNm} · Size : {i.sizeNm}
+                </dd>
+                <dd>Quantity : {i.orderQty}</dd>
+                <dd className={styles.status}>
+                  {i.orderItemStatusCd === "DELIVERED" && i.deliveredAt
+                    ? `Delivered ${ymd(i.deliveredAt)}`
+                    : `${ITEM_STATUS[i.orderItemStatusCd ?? ""] ?? i.orderItemStatusCd}${i.deliveredAt ? ` · Delivered ${ymd(i.deliveredAt)}` : ""}`}
+                  {i.purchaseConfirmedAt && ` · Confirmed ${ymd(i.purchaseConfirmedAt)}`}
+                </dd>
+                {i.canceledQty! > 0 && i.orderItemStatusCd !== "CANCELED" && (
+                  <dd className={styles.status}>
+                    {i.canceledQty} canceled{i.cancelReasonCd === "OUT_OF_STOCK" ? " (out of stock)" : ""}
+                  </dd>
+                )}
+                <dd className={styles.price}>Total price : {formatPrice(i.itemPaymentAmt)}</dd>
+                {i.orderItemStatusCd === "DELIVERED" && (
+                  <dd>
+                    <button type="button" className={styles.itemButton} onClick={() => setPending({ kind: "confirm", itemNo: i.orderItemNo!, name: i.styleNm ?? "" })}>
+                      Confirm purchase
+                    </button>
+                  </dd>
+                )}
+              </dl>
+            </li>
+          ))}
+        </ol>
+
+        <div className={styles.box}>
+          <ol>
+            <li>
+              <h4>1. Shipping option</h4>
+              <p>Standard delivery</p>
+              <address>
+                {order.recipientNm}
+                <br />({order.postalCodeVal}) {order.roadAddr} {order.detailAddress}
+                <br />
+                {order.recipientMobilePhoneMasked}
+                {order.deliveryPlaceCd && PLACE[order.deliveryPlaceCd] && (
+                  <>
+                    <br />
+                    {PLACE[order.deliveryPlaceCd]}
+                  </>
+                )}
+              </address>
+            </li>
+            <li>
+              <h4>2. Shipping method</h4>
+              <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? "Free" : formatPrice(shipping)}</p>
+              {waybills.map((w) => (
+                <p key={w.trackingNo} className={styles.waybill}>
+                  Tracking number{" "}
+                  {w.trackingUrl ? (
+                    <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
+                      {w.trackingNo}
+                    </a>
+                  ) : (
+                    w.trackingNo
+                  )}
+                  <br />
+                  {w.deliveredAt ? `Delivered ${ymd(w.deliveredAt)}` : w.expectedDeliveryDt ? `Expected by ${ymd(w.expectedDeliveryDt)}` : ""}
+                  {waybills.length > 1 && w.orderItemNos!.length > 0 && <> · {w.orderItemNos!.map((n) => itemName.get(n)).join(", ")}</>}
+                </p>
+              ))}
+            </li>
+            <li>
+              <h4>3. Payment</h4>
+              <p>{order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED" ? "Not paid" : "Paid"}</p>
+            </li>
+          </ol>
+          <dl className={styles.totals}>
+            <dt>Subtotal</dt>
+            <dd>{formatPrice(order.productTotalAmt)}</dd>
+            {order.gradeDiscountAmt! > 0 && (
+              <>
+                <dt>Member discount</dt>
+                <dd>−{formatPrice(order.gradeDiscountAmt)}</dd>
+              </>
+            )}
+            <dt>Shipping</dt>
+            <dd>{shipping === 0 ? "Free" : formatPrice(shipping)}</dd>
+            <dt className={styles.total}>Total</dt>
+            <dd className={styles.total}>{formatPrice(order.paymentAmt)}</dd>
+          </dl>
+        </div>
+      </div>
+
+      {(order.refunds ?? []).length > 0 && (
+        <section className={styles.block} aria-labelledby="od-refunds">
+          <h2 id="od-refunds" className={styles.sectionTitle}>
+            Refunds
+          </h2>
+          <ul className={styles.refunds}>
+            {order.refunds!.map((r, k) => (
+              <li key={k}>
+                <span>{formatPrice(r.refundAmt)}</span>
+                <span>{REFUND_STATUS[r.customerStatusCd ?? ""] ?? r.customerStatusCd}</span>
+                <span>{r.completedAt ? `Refunded ${ymd(r.completedAt)}` : `Requested ${ymd(r.requestedAt)}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {notices.length > 0 && (
+        <details className={styles.notice}>
+          <summary>Return restrictions</summary>
+          {notices.map((i) => (
+            <p key={i.orderItemNo}>
+              {i.styleNm}: {i.withdrawalRestrictionNoticeCn}
+            </p>
+          ))}
+        </details>
+      )}
+
+      <div className={styles.bottomButtons}>
+        {payable && (
+          <button type="button" className={styles.btnDarkFull} onClick={() => setPay({ orderNo: order.orderNo!, amount: order.paymentAmt! })}>
+            Pay now
+          </button>
+        )}
+        {waybills.length === 1 && waybills[0].trackingUrl && (
+          <a href={waybills[0].trackingUrl} target="_blank" rel="noopener noreferrer" className={styles.btnDarkFull}>
+            Track order
+          </a>
+        )}
+        {order.cancelable && (
+          <button type="button" className={styles.btnLineFull} onClick={() => setPending({ kind: "cancel" })}>
+            Cancel order
+          </button>
+        )}
+        {delivered && (
+          <Link href="/shipping-returns" className={styles.btnLineFull}>
+            Returns &amp; exchanges
+          </Link>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={pending !== null}
+        title={pending?.kind === "cancel" ? "Cancel this order?" : "Confirm purchase?"}
+        confirmLabel={pending?.kind === "cancel" ? "Cancel order" : "Confirm purchase"}
+        cancelLabel="Close"
+        busy={busy}
+        error={error}
+        onConfirm={act}
+        onClose={() => {
+          setPending(null);
+          setError(null);
+        }}
+      >
+        {pending?.kind === "cancel" ? (
+          <p>All items in this order will be canceled and {formatPrice(order.paymentAmt)} will be refunded to your original payment method.</p>
+        ) : (
+          <p>
+            Confirm that you received {pending?.kind === "confirm" ? pending.name : ""}. After confirming, returns for a change of mind are no
+            longer accepted.
+          </p>
+        )}
+      </ConfirmDialog>
+      <PayNowDialog
+        target={pay}
+        onClose={() => setPay(null)}
+        onPaid={() => {
+          setPay(null);
+          void load();
+        }}
+      />
+    </>
+  );
+}

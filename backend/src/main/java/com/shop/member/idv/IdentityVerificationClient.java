@@ -11,4 +11,7 @@ public interface IdentityVerificationClient {
 
     /** 거래번호로 결과를 조회한다. 고객 취소·실패도 결과로 돌려준다(예외 아님). */
     IdentityResult result(String transactionNo);
+
+    /** 로그인한 회원의 본인 정보 다시 인증(UPDATE_IDENTITY_INFO)을 시작했을 때 부른다. 실제 업체는 할 일 없음, 가짜 구현만 쓴다 (구현 IM-513 A) */
+    default void startedForMember(String transactionNo, long memberId) {}
 }

@@ -54,6 +54,7 @@ public class IdentityVerificationService {
         if (UPDATE_IDENTITY_INFO.equals(purposeCd) != (memberId != null))
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "본인 정보 변경 인증은 로그인한 회원만 시작합니다.");
         String txn = client.start(methodCd);
+        if (memberId != null) client.startedForMember(txn, memberId);
         LocalDateTime now = now();
         logs.insertRequested(new IdentityVerificationLogRow().setOccurredAt(now).setMemberId(memberId).setRequestIp(requestIp)
                 .setVerificationPurposeCd(purposeCd).setVerificationMethodCd(methodCd).setExternalVendorId(props.identityVendorId())

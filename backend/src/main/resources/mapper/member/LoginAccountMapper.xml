@@ -16,6 +16,10 @@
            FOR UPDATE
     </select>
 
+    <select id="findPasswordChangeNextNoticeDt" resultType="java.time.LocalDate">
+        SELECT PASSWORD_CHANGE_NEXT_NOTICE_DT FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
+    </select>
+
     <!-- 실패: 횟수 +1, 기준 횟수에 닿으면 잠금 일시 (8-1). 잠긴 계정은 본인인증으로만 풀린다 (30-3) -->
     <update id="recordFailure">
         UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = #{consecutiveLoginFailCnt}, LOGIN_LOCKED_AT = #{loginLockedAt},

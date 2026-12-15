@@ -11,13 +11,14 @@ import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
 import { PAY_METHODS } from "@/lib/payment";
+import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
 import { useBagLines } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { Field } from "@/components/ui/Field";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
-import { PaymentDialog, type PendingPayment } from "./PaymentDialog";
+import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { PostcodeDialog } from "./PostcodeDialog";
 import styles from "./Checkout.module.css";
 
@@ -27,13 +28,6 @@ type BagSku = components["schemas"]["BagSku"];
 // 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
 // 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 1차라 쿠폰·적립금·선물하기·도서산간 추가 배송비는 없다.
 
-const PLACE = [
-  { value: "DOOR", label: "At the door" },
-  { value: "SECURITY_OFFICE", label: "Security office" },
-  { value: "PARCEL_LOCKER", label: "Parcel locker" },
-  { value: "IN_PERSON", label: "Hand it to me" },
-  { value: "OTHER", label: "Other" },
-];
 const ENTRANCE = [
   { value: "PASSWORD", label: "Door code" },
   { value: "CALL_SECURITY", label: "Call security" },

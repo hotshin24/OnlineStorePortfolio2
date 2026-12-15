@@ -13,10 +13,14 @@ public class MemberQueryService {
 
     private final MemberMapper members;
     private final FieldCipher cipher;
+    private final com.shop.member.mapper.LoginAccountMapper logins;
+    private final java.time.Clock clock;
 
-    public MemberQueryService(MemberMapper members, FieldCipher cipher) {
+    public MemberQueryService(MemberMapper members, FieldCipher cipher, com.shop.member.mapper.LoginAccountMapper logins, java.time.Clock clock) {
         this.members = members;
         this.cipher = cipher;
+        this.logins = logins;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -25,11 +29,17 @@ public class MemberQueryService {
         MemberDetailRow d = members.findDetail(memberId);
         return new MyInfo(m.getMemberNo(), m.getMemberNm(), maskEmail(cipher.decryptToString(d.getEmailEnc())),
                 maskPhone(cipher.decryptToString(d.getMobilePhoneNumberEnc())), d.getNicknameNm(), m.getMemberStatusCd(),
-                members.findGradeCd(m.getGradeId()));
+                members.findGradeCd(m.getGradeId()), noticeDue(memberId));
     }
 
+    private boolean noticeDue(long memberId) {
+        java.time.LocalDate next = logins.findPasswordChangeNextNoticeDt(memberId);
+        return next != null && !next.isAfter(java.time.LocalDate.now(clock));
+    }
+
+    /** passwordChangeNoticeDue: 비밀번호 변경 안내 일자가 오늘이거나 지났다 (90일 안내, 구현 IM-513 A, Remind me later는 /me/password/notice-later) */
     public record MyInfo(String memberNo, String name, String maskedEmail, String maskedMobilePhone, String nickname,
-                         String memberStatusCd, String gradeCd) {}
+                         String memberStatusCd, String gradeCd, boolean passwordChangeNoticeDue) {}
 
     /** kim1234@example.com → ki*****@example.com */
     static String maskEmail(String email) {

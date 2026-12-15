@@ -83,6 +83,7 @@ class DeliveryTest {
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
     @Autowired FakeCarrierClient carrier;
+    @Autowired com.shop.order.service.OrderQueryService orderQuery;
 
     long maxOrderId;
     long maxShipmentId;
@@ -275,7 +276,12 @@ class DeliveryTest {
         issueContract(orderId);
         long req = requestId(orderId);
         long reqItem = requestItemId(req);
+        String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId);
+        // 고객 주문 상세 (IM-511 A·IM-512 A): 작업 지시 전에는 취소 가능, 운송장 없음
+        assertThat(orderQuery.detail(MEMBER, orderNo).cancelable).isTrue();
+        assertThat(orderQuery.detail(MEMBER, orderNo).waybills).isEmpty();
         assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+        assertThat(orderQuery.detail(MEMBER, orderNo).cancelable).isFalse();
         Map<String, Object> rr = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", req);
         assertThat(rr.get("SHIPMENT_REQUEST_STATUS_CD")).isEqualTo("WAREHOUSE_WORKING");
         assertThat(rr.get("WAREHOUSE_RELEASED_AT")).isNotNull();
@@ -347,6 +353,17 @@ class DeliveryTest {
                 "STATUS_CHANGED:WAREHOUSE_WORKING>SHIPPED:SHIPPED:2");
         assertThat(jdbc.queryForList("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', AFTER_STATUS_CD, ':', AFTER_VALID_WAYBILL_CNT) FROM DLV_STATUS_HIST"
                 + " WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID", String.class, s.shipmentId)).containsExactly("CREATED:AWAITING_DISPATCH:0", "STATUS_CHANGED:SHIPPED:1");
+
+        // 고객 주문 상세에 창고를 떠난 운송장 (IM-511 A): 송장번호·택배사·조회 주소·도착 예정일·담긴 주문 상품
+        var view = orderQuery.detail(MEMBER, orderNo);
+        assertThat(view.cancelable).isFalse();
+        assertThat(view.waybills).hasSize(1);
+        var vw = view.waybills.get(0);
+        assertThat(vw.trackingNo).isEqualTo(w.trackingNo());
+        assertThat(vw.carrierNm).isEqualTo("CJ Logistics");
+        assertThat(vw.trackingUrl).endsWith("gnbInvcNo=" + w.trackingNo());
+        assertThat(vw.expectedDeliveryDt).isNotNull();   // DC-231 A
+        assertThat(vw.orderItemNos).containsExactly(view.items.get(0).orderItemNo);
 
         // 같은 출고를 다시 출발 확정해도 그대로 (DC-121 A)
         assertThat(asWorker(() -> work.dispatch(s.shipmentId)).blockedReasonCd()).isEqualTo("ALREADY_DISPATCHED");

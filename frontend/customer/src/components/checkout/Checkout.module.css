@@ -216,12 +216,7 @@
 }
 
 .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  composes: srOnly from "../ui/Form.module.css";
 }
 
 /* 우편번호 창: 데모 창 모양에 높이만 */

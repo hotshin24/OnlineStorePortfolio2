@@ -125,12 +125,7 @@
 }
 
 .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  composes: srOnly from "../ui/Form.module.css";
 }
 
 /* 태블릿: 유틸리티 줄 양쪽 */

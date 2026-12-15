@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { logout } from "@/lib/auth";
 import { useShell } from "./ShellProvider";
-import { signedOut, useSession } from "./session";
-import { clearBag, useBagCount } from "./bag";
+import { useSession } from "./session";
+import { useBagCount } from "./bag";
+import { useSignOut } from "./useSignOut";
 import styles from "./SiteHeader.module.css";
 
 export function MenuToggle() {
@@ -72,24 +71,11 @@ function SignInLink() {
   );
 }
 
-/** 로그아웃 (구현 IM-466 A): 로그아웃 API → 로그인 상태 비움 → 장바구니 비움(주문 OC-368 A) → 메인으로 */
+/** 로그아웃 (구현 IM-466 A, 흐름은 useSignOut) */
 function SignOutButton() {
-  const router = useRouter();
+  const signOut = useSignOut();
   return (
-    <button
-      type="button"
-      className={styles.utilityButton}
-      onClick={async () => {
-        try {
-          await logout();
-        } catch {
-          // 이미 끝난 토큰이어도 화면은 로그아웃
-        }
-        signedOut();
-        clearBag();
-        router.push("/");
-      }}
-    >
+    <button type="button" className={styles.utilityButton} onClick={signOut}>
       Sign out
     </button>
   );

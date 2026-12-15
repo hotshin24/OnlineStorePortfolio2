@@ -1,0 +1,143 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 08 내 계정 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style></head><body>
+<h1>고객 08. 내 계정 태그 트리</h1>
+<div class="meta">확정 2026-12-15 · 구현 결정 IM-510~IM-516 (질문 6만 B, 나머지 추천안) · 참고: 시안 <code>jw-anderson/accountMyprofile.html</code>·<code>accountMyprofileEditInformation.html</code>·<code>accountOrderAndReturns*.html</code> 6개, 화면 <code>회원계정_화면.pdf</code>·<code>주문목록_화면.pdf</code>·<code>주문상세_화면.pdf</code>, 프론트엔드 공통 규칙(공용 컴포넌트·토큰만)</div>
+<div class="wrap">
+<div class="tree">
+<pre>app/account/layout.tsx   ← 메타 "Account", noindex, Suspense(주소를 읽음)
+└─ AccountShell (client)  로그아웃이면 로그인 팝업(next = 지금 주소, IM-467 A)
+   ├─ 새 공용 ui/Breadcrumb  Home / Account / {쪽}
+   ├─ div.layout  (PC 371 : 766, 1024px 미만 위아래)
+   │  ├─ aside
+   │  │  ├─ button.menuToggle "Your Account" (모바일만, menu_open 아이콘)
+   │  │  └─ div#account-menu
+   │  │     ├─ h2  b "Welcome {닉네임|이름}"  span "Your Account"
+   │  │     ├─ nav ul  My Profile · Order and Returns  (aria-current, chevron)
+   │  │     │          Address Book은 주소록 2차라 뺌
+   │  │     └─ button.btnDarkFull "Sign out"  (새 공용 useSignOut, 헤더와 함께)
+   │  └─ section  {재인증 필요면 Form.notice + Verify now (IM-379 B)}
+   │     └─ AccountContext(me = GET /api/members/me, reloadMe) {children}
+
+① /account  MyProfile          시안 .myProfile
+   ├─ [유예 중] Form.notice "Account deletion scheduled on {일}"
+   │     끝나지 않은 거래 수 · Cancel deletion → POST /me/withdrawal/revoke
+   ├─ [passwordChangeNoticeDue, 새 칸] Form.notice  Change now · Remind me later
+   │     → POST /me/password/notice-later  (IM-513 A)
+   ├─ h1  strong "My Profile"  span "Account Information"
+   ├─ div.actions  a.btnDarkFull "Edit information"  "Change password"(→ #password)
+   ├─ dl  Name · Email(가림) · Mobile(가림) · Nickname · Member Number · Level
+   └─ a.textLink "Delete account" → /account/delete
+   (Communication Preferences 구역은 다음 작업, IM-514 A)
+
+② /account/edit  EditInformation   시안 .editInformation  (IM-513 A)
+   ├─ a.back "Back"   h1 "My Profile" / "Edit Information"
+   ├─ form 닉네임    Field → PATCH /me
+   ├─ form 이메일    Field 새 주소 + "Send code" → POST /me/email-change
+   │                 Field 인증번호 → POST /me/email-change/confirm
+   ├─ form#password  Field ×3(눈 아이콘) → POST /me/password (C-294 A)
+   └─ section#identity  이름·휴대폰 읽기 전용
+        "Verify with mobile phone" | "simple authentication"
+        → IdentityDialog(UPDATE_IDENTITY_INFO) → POST /me/identity-update
+
+③ /account/orders  OrderList      시안 .orderList  (Suspense, ?months=)
+   ├─ h1 "Order and Returns"
+   ├─ div role=group  1 month · 3 months(기본) · 6 months · 1 year (CM-45 A)
+   ├─ table  Order date · Order number(링크) · Item* · Total amount* · Status · &gt;
+   │   (* 768px 미만 숨김)  결제 대기: "Pay by {시각}" + Pay now (IM-516 A)
+   └─ 빈 목록 "No orders in this period." / 유예·재인증이면 안내
+
+④ /account/orders/[orderNo]  OrderDetails   시안 .orderDetails
+   ├─ a.back   h1 "Order and Returns" / "Order Details" [+ em 취소 완료]
+   ├─ div.meta  Order date · Order number · Status
+   ├─ div.detail (PC 368 : 379)
+   │  ├─ ol 주문 상품  사진 100·이름·컬러·사이즈·수량·상태·취소 수량·금액
+   │  │     배송 완료면 "Confirm purchase" → ConfirmDialog → POST …/purchase-confirmation
+   │  └─ div.box (--be02)  1. Shipping option(받는 사람·주소·가린 휴대폰·수령 장소)
+   │        2. Shipping method  waybills[] 송장번호 링크·도착 예정일 (IM-511 A)
+   │        3. Payment  ·  Subtotal · Member discount · Shipping · Total
+   ├─ section Refunds (금액·상태·요청/완료일, IM-95 A)
+   ├─ details "Return restrictions" (청약철회 제한 고지)
+   └─ div.bottomButtons  Pay now · Track order(운송장 1개) ·
+        Cancel order(cancelable, IM-512 A) · Returns &amp; exchanges → /shipping-returns
+
+⑤ /account/delete  DeleteAccount   (질문 6 B, IM-515 B)
+   ├─ a.back   h1 "My Profile" / "Delete Account"
+   ├─ ul 안내 4줄  ├─ ListboxSelect 사유(선택, 14개)  [+ textarea Other]
+   ├─ Field Password (C-298 A)  ├─ Form.check 확인
+   └─ button "Delete account" → POST /me/withdrawal → 예정일·거래 수 안내</pre>
+</div>
+<div class="side">
+<h2>읽는 API와 값</h2>
+<table>
+<colgroup><col style="width:42%"><col style="width:58%"></colgroup>
+<tr><th>API</th><th>쓰는 값</th></tr>
+<tr><td><code>GET /api/members/me</code></td><td>name·maskedEmail·maskedMobilePhone·nickname·memberNo·gradeCd·memberStatusCd, 새 <code>passwordChangeNoticeDue</code></td></tr>
+<tr><td><code>GET·POST /me/withdrawal</code>, <code>/revoke</code></td><td>scheduledAt·pendingTransactionCnt·revocable / 본문 password·reasonCd·reasonDesc</td></tr>
+<tr><td><code>PATCH /me</code>, <code>/me/password</code>, <code>/notice-later</code></td><td>nickname / currentPassword·newPassword</td></tr>
+<tr><td><code>/me/email-change</code>, <code>/confirm</code></td><td>email / code</td></tr>
+<tr><td><code>/identity-verifications</code> → <code>/me/identity-update</code></td><td>목적 UPDATE_IDENTITY_INFO(회원 토큰), 결과 쿠키 SHOP_IDV</td></tr>
+<tr><td><code>GET /api/members/orders?from=&amp;to=</code></td><td>orderNo·orderedAt·orderStatusCd·paymentDueAt·paymentAmt·대표 상품·건수</td></tr>
+<tr><td><code>GET /api/members/orders/{no}</code></td><td>items[]·금액·배송지·refunds[], 새 <code>cancelable</code>·<code>waybills[]</code>(trackingNo·carrierNm·trackingUrl·expectedDeliveryDt·deliveredAt·orderItemNos)</td></tr>
+<tr><td><code>POST …/cancel</code>, <code>…/items/{no}/purchase-confirmation</code></td><td>응답 주문 상세로 다시 그림</td></tr>
+<tr><td><code>POST …/payments</code> → 데모 PG</td><td>다시 결제 (체크아웃과 같은 창)</td></tr>
+</table>
+<h2>정한 것</h2>
+<table>
+<colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><td>IM-510 A</td><td>시안대로 쪽 4개 + 공통 왼쪽 메뉴, Address Book 뺌</td></tr>
+<tr><td>IM-511 A</td><td>주문 상세에 창고를 떠난 운송장, 택배사 이름·조회 주소는 설정값(데모 상수)</td></tr>
+<tr><td>IM-512 A</td><td>취소 서비스와 같은 판정 <code>cancelable</code>, 참일 때만 버튼</td></tr>
+<tr><td>IM-513 A</td><td>수정 쪽에 폼 4개, 성별 칸 없음. 가짜 본인인증은 데모 회원 CI(<code>DEMO-CI-{회원 ID}</code>)로 맞춤</td></tr>
+<tr><td>IM-514 A</td><td>수신 동의 구역은 다음 작업 (동의 변경 API와 처리 결과 통지 NT-36 A)</td></tr>
+<tr><td>IM-515 B</td><td>탈퇴는 따로 쪽 <code>/account/delete</code></td></tr>
+<tr><td>IM-516 A</td><td>목록·상세에 Pay now, 결제 창을 <code>components/payment/</code>로 옮겨 함께 씀</td></tr>
+</table>
+<h2>시안 값과 공용</h2>
+<table>
+<colgroup><col style="width:22%"><col style="width:78%"></colgroup>
+<tr><td>배치</td><td>메뉴 줄 45px·아래 1px 선·지금 쪽 <code>--be02</code>, 제목 29px 500 + 20px 500, 표 머리 50px <code>--c-text</code> 바탕, 상세 상자 <code>--be02</code> 안쪽 20px</td></tr>
+<tr><td>새 공용</td><td><code>ui/Breadcrumb</code>(목록·상세도 이것으로), <code>ui/ConfirmDialog</code>, <code>layout/useSignOut</code>, <code>Form.srOnly</code>(같은 정의 8곳을 이것으로)·<code>fieldset</code>·<code>legend</code>, <code>payment/PaymentDialog</code>·<code>PayNowDialog</code>, <code>lib/orderStatus</code>(상태·수령 장소 문구, 체크아웃과 함께)</td></tr>
+<tr><td>2차·다음</td><td>주소록(Address Book), 수신 동의 구역, 반품·교환 신청(클레임), 비회원 주문 조회</td></tr>
+</table>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 (2026-12-15, 데모 데이터)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_08_profile.png" style="width:130mm">PC · My Profile (비밀번호 변경 안내)</div>
+<div class="shot"><img src="img/customer_08_mobile.png" style="height:130mm">모바일 390px · 주문 목록</div>
+</div>
+<div class="pg"></div>
+<div class="shots">
+<div class="shot"><img src="img/customer_08_orders.png" style="width:130mm">PC · Order and Returns (결제 대기 Pay now)</div>
+<div class="shot"><img src="img/customer_08_detail.png" style="width:130mm">PC · Order Details (운송장·구매 확정)</div>
+</div>
+<div class="pg"></div>
+<div class="shots">
+<div class="shot"><img src="img/customer_08_edit.png" style="width:130mm">PC · Edit Information</div>
+<div class="shot"><img src="img/customer_08_delete.png" style="width:130mm">PC · Delete Account</div>
+</div>
+</body></html>

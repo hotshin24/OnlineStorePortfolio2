@@ -136,7 +136,7 @@ public class ShipmentRequestService {
         List<ShipmentRequestRow> reqs = mapper.lockRequests(ids);
         for (ShipmentRequestRow r : reqs) {
             if ("CANCELED".equals(r.shipmentRequestStatusCd)) continue;
-            if (!java.util.Set.of("READY", "WAITING_STOCK").contains(r.shipmentRequestStatusCd))
+            if (!CustomerShipmentQuery.CANCELABLE.contains(r.shipmentRequestStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_CANCELABLE, "창고 작업이 시작된 주문은 취소할 수 없습니다. 출고 요청 " + r.shipmentRequestId + " " + r.shipmentRequestStatusCd);
         }
         for (ShipmentRequestRow r : reqs) {

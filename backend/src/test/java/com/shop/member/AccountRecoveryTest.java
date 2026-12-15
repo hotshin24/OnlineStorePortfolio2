@@ -82,6 +82,7 @@ class AccountRecoveryTest {
     @Autowired MemberWithdrawalBatchService batch;
     @Autowired MemberAccountService accounts;
     @Autowired TestClock clock;
+    @Autowired com.shop.common.crypto.Hasher hasher;
 
     @BeforeEach
     void reset() {
@@ -389,6 +390,27 @@ class AccountRecoveryTest {
         assertThat(mvc.perform(post("/api/members/me/identity-update").header(CH, "PC").header("Authorization", "Bearer " + access).cookie(re))
                 .andReturn().getResponse().getStatus()).isEqualTo(204);
         assertThat(call(get("/api/members/me/withdrawal"), access, null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("데모 본인 정보 다시 인증 (IM-513 A): 가짜 업체는 결과를 정하지 않으면 그 회원의 지금 값과 CI DEMO-CI-{회원 ID}를 돌려줘 데모 회원은 통과한다")
+    void demoIdentityReverification() throws Exception {
+        Member m = newMember();
+        // 데모 데이터 규칙대로 CI 해시를 맞춘다 (DemoSeed)
+        jdbc.update("UPDATE MBR_MEMBER SET CI_HASH = ? WHERE MEMBER_ID = ?", hasher.ci("DEMO-CI-" + m.id()), m.id());
+        String before = jdbc.queryForObject("SELECT MEMBER_NM FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, m.id());
+        MvcResult s = mvc.perform(post("/api/members/identity-verifications").contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + m.access()).content("{\"method\":\"MOBILE_PHONE\",\"purpose\":\"UPDATE_IDENTITY_INFO\"}")).andReturn();
+        String txn = JsonPath.read(s.getResponse().getContentAsString(), "$.transactionNo");
+        Cookie c = mvc.perform(post("/api/members/identity-verifications/" + txn + "/complete")).andReturn().getResponse().getCookie("SHOP_IDV");
+        assertThat(mvc.perform(post("/api/members/me/identity-update").header(CH, "PC").header("Authorization", "Bearer " + m.access()).cookie(c))
+                .andReturn().getResponse().getStatus()).isEqualTo(204);
+        assertThat(jdbc.queryForObject("SELECT MEMBER_NM FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, m.id())).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT MOBILE_PHONE_NUMBER_HASH FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", byte[].class, m.id())).isNotNull();
+        // 내 정보의 비밀번호 변경 안내 표시 (IM-513 A): 안내 일자가 오늘 이후면 false, 지났으면 true
+        assertThat((Boolean) JsonPath.read(call(get("/api/members/me"), m.access(), null).getResponse().getContentAsString(), "$.passwordChangeNoticeDue")).isFalse();
+        jdbc.update("UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_CHANGE_NEXT_NOTICE_DT = '2000-01-01' WHERE MEMBER_ID = ?", m.id());
+        assertThat((Boolean) JsonPath.read(call(get("/api/members/me"), m.access(), null).getResponse().getContentAsString(), "$.passwordChangeNoticeDue")).isTrue();
     }
 
     // ---- 가입 약관 버전 ----

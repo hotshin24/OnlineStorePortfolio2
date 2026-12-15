@@ -9,6 +9,7 @@ import { channelFromUserAgent } from "@/lib/channel";
 import { LIST_PAGE_SIZE, type Gender, type ProductSort } from "@/lib/product";
 import { ProductGrid } from "@/components/listing/ProductGrid";
 import { SortSelect } from "@/components/listing/SortSelect";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import styles from "./page.module.css";
 
 // 고객 03 상품 목록 (시안 listCardSlotPage*, 화면 상품목록_화면.pdf). /category = 전체, /category/OUTER/COAT = 그 분류와 하위 분류.
@@ -70,25 +71,13 @@ async function Listing({ params, searchParams }: Props) {
 
   return (
     <div className={`container ${styles.page}`}>
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <ol>
-          <li>
-            <Link href="/">Home</Link>
-          </li>
-          {!current && <li aria-current="page">All Products</li>}
-          {trail.map((n, i) =>
-            i === trail.length - 1 ? (
-              <li key={n.pathKey} aria-current="page">
-                {n.name}
-              </li>
-            ) : (
-              <li key={n.pathKey}>
-                <Link href={categoryHref(n.pathKey!)}>{n.name}</Link>
-              </li>
-            ),
-          )}
-        </ol>
-      </nav>
+      <Breadcrumb
+        className={styles.breadcrumb}
+        items={[
+          { label: "Home", href: "/" },
+          ...(current ? trail.map((n) => ({ label: n.name ?? "", href: categoryHref(n.pathKey!) })) : [{ label: "All Products" }]),
+        ]}
+      />
 
       <header className={styles.head}>
         <h1 className={styles.title}>{title}</h1>

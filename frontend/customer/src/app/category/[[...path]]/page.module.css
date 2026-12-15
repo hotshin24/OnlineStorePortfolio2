@@ -8,35 +8,8 @@
 }
 
 /* 경로 표시: 시안 nav ol, 마지막 칸은 현재 쪽 */
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp05) 0;
-  margin: 0 0 var(--sp30);
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs13);
-  line-height: 19px;
-  color: var(--c-text-sub);
-}
-
-.breadcrumb li:not(:last-child)::after {
-  content: "/";
-  padding-inline: var(--sp10);
-  color: var(--c-text-muted);
-}
-
-.breadcrumb a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.breadcrumb a:hover {
-  text-decoration: underline;
-}
-
-.breadcrumb [aria-current] {
-  color: var(--c-text);
+.breadcrumb {
+  margin-bottom: var(--sp30);
 }
 
 /* 제목·소개 (시안 h2 21px → PC 24px, 본문 14px) */
