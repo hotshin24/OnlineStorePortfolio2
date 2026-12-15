@@ -41,7 +41,7 @@ _FRB = 'FK → `SCM_FREEBIE_ITEM`'  # PM-151 A (2026-12-12): 창고 WC-101~WC-12
 # =========================================================== 1. 캠페인
 table(t='PRM_CAMPAIGN', ko='프로모션 캠페인', en='Promotion Campaign', ldel=True,
  desc='여러 할인 정책·외부 게시 건·광고 발송을 묶는 마케팅 캠페인 (PM-31 B). 캠페인 1 : N 할인 정책이라 규칙 5의 1:N이다. '
-      '상품 외부 게시 건(PC-177 A)과 알림 광고 대량 발송(NT-27 A, 2차)이 캠페인 ID를 가리킨다(상품·알림 넘김). 성과(매출·할인 비용) 집계 단위다. '
+      '상품 외부 게시 건(PC-177 A)과 알림 광고 대량 발송(NT-27 A, 3차)이 캠페인 ID를 가리킨다(상품·알림 넘김). 성과(매출·할인 비용) 집계 단위다. '
       '예: "26FW 겨울 아우터 캠페인" 11-15~12-31, 예산 3억 원 — "코트 20% 즉시 할인", 무료배송 쿠폰, 인스타그램 게시물 12건, 알림톡 광고 발송 2회.',
  basis='PM-31 B, PM-40 A, 선행 4',
  pk='대리 PK `CAMPAIGN_ID` `AUTO_INCREMENT` (MY-1 A)',
@@ -92,7 +92,7 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
      desc='상품 쿠폰, 장바구니 쿠폰, 배송비 쿠폰, 즉시 할인, 함께 구매 할인, 결제 수단 행사, 사은품 행사, 이벤트 적립 (PM-2 A). 주문 출처 칸(OC-153 A)·주문당 사은품 1종(OC-139 A)·결제 적립 원장(1-2 A)과 하나씩 맞는다. 행을 만든 뒤 바꾸지 않는다.'),
   fk('CAMPAIGN_ID', '캠페인 식별 번호', 'Campaign Identifier', 'PRM_CAMPAIGN', 'Y', desc='묶이는 캠페인 (PM-31 B). NULL이면 캠페인 없음.'),
   fk('EXHIBITION_ID', '기획전 식별 번호', 'Exhibition Identifier', 'PRM_EXHIBITION', 'Y',
-     desc='이 혜택이 걸린 기획전 (PM-30 A, 주문 OC-45 C 닫음). 전시 설계 때 FK → 전시 기획전(같은 마케팅·전시 묶음, 둘 다 2차, PM-60 A). 이 정책이 남아 있으면 기획전을 물리 삭제하지 않는다 (PM-88 A). NULL이면 기획전과 무관.'),
+     desc='이 혜택이 걸린 기획전 (PM-30 A, 주문 OC-45 C 닫음). 전시 설계 때 FK → 전시 기획전(같은 마케팅·전시 묶음, PM-60 A). 2차 생성 (3차 사용): 기획전이 3차라 컬럼은 2차, 값과 FK 제약은 3차부터다 (차수-8 A). 이 정책이 남아 있으면 기획전을 물리 삭제하지 않는다 (PM-88 A). NULL이면 기획전과 무관.'),
  ]),
  ('이름·표시', [
   ('MANAGEMENT_NM', '관리 이름', 'Management Name', 'VARCHAR(100)', 'N', '', '', '내부용 이름. 고객 화면에 내보내지 않는다 (PM-6 A). 예: 26FW 니트 재구매 고객 10%.'),
@@ -154,7 +154,7 @@ table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=Tr
  ]),
  ('이벤트 적립 (유형 이벤트 적립만)', [
   cd('ACCRUAL_TRIGGER_CD', '적립 계기 코드', 'Accrual Trigger Code', 'Y',
-     desc='구매 확정, 리뷰 작성, 포토 리뷰 작성, 가입 (PM-26 A). 이벤트 적립이면 필수, 아니면 NULL (CK). 결제 적립 원장 적립 행에 근거 정책 ID를 남긴다(결제 넘김). '
+     desc='구매 확정, 리뷰 작성, 포토 리뷰 작성, 가입 (PM-26 A). 리뷰 계기 2개는 리뷰가 열리는 3차부터 쓴다 (차수-8 A). 이벤트 적립이면 필수, 아니면 NULL (CK). 결제 적립 원장 적립 행에 근거 정책 ID를 남긴다(결제 넘김). '
           '리뷰 계기(리뷰 작성, 포토 리뷰 작성)면 임직원 제외 Y (CK, PM-150 A). 리뷰 계기 정책에는 별점·내용 조건을 두지 않는다(그런 칸 없음, 리뷰 PM-146 A).', ck='CK (값 목록), CK (테이블 수준)'),
   qty('POINT_VALID_MONTH_CNT', '적립금 유효 개월', 'Point Valid Months', '이벤트 적립이면 1 이상 필수, 아니면 NULL (CK, PM-26 A).', null='Y', df='', ck='CK (테이블 수준)'),
  ]),
@@ -505,7 +505,7 @@ _PAY = _load('pay/data.py', 'pay_data_for_prm')
 CODES['CONDITION_EASY_PAY_PROVIDER_CD'] = list(_PAY.CODES['EASY_PAY_PROVIDER_CD'])
 CODES['CONDITION_CARD_COMPANY_CD'] = list(_PAY.CODES['CARD_COMPANY_CD'])
 CODES['CONDITION_PAYMENT_METHOD_CD'] = list(_PAY.CODES['PAYMENT_METHOD_CD'])
-CODE_PHASE = {}
+CODE_PHASE = {('ACCRUAL_TRIGGER_CD', v): '3차' for v in ('REVIEW_WRITTEN', 'PHOTO_REVIEW_WRITTEN')}  # 리뷰가 3차라 리뷰 적립 계기 값도 3차 (차수-2 A, 차수-8 A)
 
 # 프로모션 정책값 (공통코드 정책 그룹 `PROMOTION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값은 모두 제안값, 정하지 않은 것은 빈 값 (CM-26 A).
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
@@ -528,5 +528,5 @@ CONFIRM = [
  ('2차 DDL', '모두 2차라 1차 DDL(63개)에 없다 (PM-41 A). DDL 대응 파일은 2차 때 만든다. 테스트 데이터는 컬럼 검토용으로만 만들었다(DB 적재 검증은 2차).', '구현 2차'),
 ]
 
-PHASE = {t['t']: '2차' for t in T}
-PHASE_COL = {}
+PHASE = {t['t']: '2차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
+PHASE_COL = {('PRM_DISCOUNT_POLICY', 'EXHIBITION_ID'): '2차 생성 (3차 사용)'}  # 기획전이 3차 (차수-8 A)

@@ -50,10 +50,11 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX, ON = '☐', '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 4단계 마케팅·전시·고객 지원 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
-def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p.split(" ")[0]}</td>'  # "2차 생성 (4차 사용)"은 칸에 2차만, 쓰는 차수는 설명에
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
  ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID 등. 회원 문의·Q&A는 `MEMBER`, 비회원 문의는 `GUEST` + 문의 번호, 상담원 답변·전화 접수·FAQ·템플릿·법정 문서는 `ADMIN`, 시스템 메시지는 그 처리 트랜잭션의 행위자, 자동 종료·기한 감시·파기·파일 정리는 `BATCH` + 작업 코드 (선행 8).'),
@@ -92,7 +93,7 @@ body = ('<h1>고객센터 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">고객센터는 고객 지원 묶음(접두어 <code>CLM_</code>, 도메인 통합 DG-1 C)의 둘째 도메인이다. 1:1 문의(전화·채팅 상담, 권리침해 요청, A/S, 개인정보 요구 포함)와 대화·첨부, 상품 Q&A, FAQ, 답변 템플릿, 약관 등 법정 문서를 맡고 테이블 {len(T)}개 모두 2차다 (CL-43~CL-85, CL-85 A). '
+        f'<div class="box">고객센터는 고객 지원 묶음(접두어 <code>CLM_</code>, 도메인 통합 DG-1 C)의 둘째 도메인이다. 1:1 문의(전화·채팅 상담, 권리침해 요청, A/S, 개인정보 요구 포함)와 대화·첨부, 상품 Q&A, FAQ, 답변 템플릿, 약관 등 법정 문서를 맡고 테이블 {len(T)}개 모두 3차다 (CL-43~CL-85, CL-85 A). '
         '공지는 전시(<code>PRM_NOTICE</code>, 전시 PM-75 A), 상태 이력은 범용 상태 이력(<code>SYS_STATUS_HIST</code>, CL-60 A), 상담원은 관리자 계정이다. 주문 상태 이력·재고 보류 건·리뷰가 1:1 문의를 가리킨다 (CL-53 A). '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -111,7 +112,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 신고 사유는 숨김 사유 그룹을 재사용하고 값 행을 펼친다.<br>'
         '· 정책값(재문의 기간, 자동 종료, 만족도 기간, 기한 알림, 첨부 한도, 민감 증빙 보관, 개인정보 요구 기한)은 공통코드 <code>INQUIRY_POLICY</code> 그룹에 있다 (CM-15 A). 문의 유형은 컬럼 없는 그룹 <code>INQUIRY_TYPE</code> (CL-75 A).<br>'
         '· 테이블 간 조건(회원 주문 소유, 신고 내역 주문 상품 소속, 캐시, 가리키는 행 검사)은 애플리케이션 검사 + 매일 검증으로 지킨다.<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 7개 테이블 모두 2차 (CL-85 A). 주문 상태 이력 <code>CS_INQUIRY_ID</code>는 1차에 컬럼만 있다.<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 7개 테이블 모두 3차 (CL-85 A, 차수-5 B). 주문 상태 이력 <code>CS_INQUIRY_ID</code>는 1차에 컬럼만 있다.<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'

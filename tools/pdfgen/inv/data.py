@@ -210,7 +210,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '예: 주문 티셔츠와 교환 재발송 티셔츠를 한 박스(출고 5501)로 합포장하면 `SALES_SHIPMENT:5501:7001:1001`과 `RESHIP_SHIPMENT:5501:7002:1001`로 갈린다(배송 DC-24 B). '
    '② 생산 입고·입고 검수는 끝에 입고 예정 ID를 붙여 입고 예정마다 1행이다: `{사유 코드}:{처리 ID}:{현재고 ID}:{입고 예정 ID}` (IC-105 A, 최대 78자. 모든 형식 중 가장 긴 키도 78자, IC-115 A). '
    '③ 처리 기록이 없거나 처리 하나가 여러 행을 만드는 사유(보류 설정·해제, 불량 전환, 불량 해제)는 `{사유 코드}:{요청 키}:{현재고 ID}`. 요청 키는 관리자 요청마다 화면이 한 번 발급하는 UUID(36자)라 이중 클릭·재시도를 막는다 (IC-103 A). 고객 직접 반품 입고는 클레임 상품마다 미확인 입고 연결이 한 번이라 `DIRECT_RETURN_INBOUND:{클레임 상품 ID}:{현재고 ID}`다(클레임 CL-26 A, IC-509 A, 전에는 연결 요청 키 IC-119 A). '
-   '1차 고객 철회 반품은 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`(순번은 그 주문 상품의 반품 확인 차례, IC-544 A). 세트 풀기 출고·입고와 되묶기 출고·입고도 이 형식이고, 한 번의 풀기·되묶기는 세트 행과 낱개 행이 모두 같은 요청 키를 써서 그 키로 묶인다 (IC-374 A). '
+   '2·3차의 반송 검수는 `RETURNED_INSPECTION:WAYBILL:{운송장 ID}:{현재고 ID}`다(4차 키의 입고 검수 ID와 운송장 ID가 같은 숫자여도 겹치지 않게 `WAYBILL`을 넣음, 차수-14 A). 1~3차 고객 철회 반품은 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`(순번은 그 주문 상품의 반품 확인 차례, IC-544 A, 차수-13 A). 세트 풀기 출고·입고와 되묶기 출고·입고도 이 형식이고, 한 번의 풀기·되묶기는 세트 행과 낱개 행이 모두 같은 요청 키를 써서 그 키로 묶인다 (IC-374 A). '
    '한 요청으로 SKU 여러 개를 처리하면(예: 셔츠 M 3벌과 니트 L 2벌을 한 번에 불량 전환) 원장은 현재고마다 1행이라 끝에 현재고 ID를 붙인다 (IC-122 A, 최대 78자). '
    '④ 정정 `REVERSAL:{원래 원장 ID}`, 재기록 `REPOST:{원래 원장 ID}`(IC-88 A), 기초 재고 `OPENING:{현재고 ID}`(IC-82 A). '
    '⑤ 피킹 결품 실사 조정은 결품 처리 키 뒤에 현재고 ID를 붙인 `DLV_PICK:{출고 요청 상품 ID}:{WMS 결품 통지 번호}:{현재고 ID}`다. 같은 결품 통지가 다시 오면 이 UK와 재고 해제 이력 UK가 함께 막는다. 그 뒤 실물을 찾아 늘리는 초과 발견 조정은 ① 형식(처리 ID = 현장 발견 재고 예외 ID)이다 (IC-518 B, IC-522 A). '
@@ -230,17 +230,17 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
  ]),
  ('재고를 바꾼 처리와 관련 기록', [  # IC-319 A
   ref('SHIPMENT_ID','재고를 바꾼 배송 출고 식별 번호','Stock-Changing Delivery Shipment Identifier',
-      desc='판매 출고·재발송 출고·비주문 출고 (1-5 A). 배송 출고 행을 만드는 트랜잭션에서 넣는다. 출고 원인은 배송 출고 요청의 원인 코드에서 옮겨 사유를 고른다 (7-1 A). 합포장 출고는 출고 요청마다 행을 나눈다 (IC-106 A).'),
+      desc='판매 출고·재발송 출고·비주문 출고 (1-5 A). 배송 출고 행을 만드는 트랜잭션에서 넣는다. 출고 원인은 배송 출고 요청의 원인 코드에서 옮겨 사유를 고른다 (7-1 A). 합포장 출고는 출고 요청마다 행을 나눈다 (IC-106 A). 고객 철회 반품은 그 주문 상품을 내보낸 출고다 (IC-544 A, 차수-13 A).'),
   ref('WAYBILL_ID','재고를 바꾼 운송장 식별 번호 (회수 또는 반송된 출고)','Stock-Changing Waybill Identifier (Pickup or Returned Shipment)',
-      desc='반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(`RETURNED`)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 어느 운송장인지는 사유로 정해진다: 반품 입고면 회수 운송장 `DLV_PICKUP_WAYBILL`, 반송 입고면 출고 운송장 `DLV_WAYBILL`. 컬럼은 하나로 두고, 재고 매일 검증이 사유에 맞는 운송장 테이블에 그 ID가 있는지 대조한다 (배송 DC-94 B, IC-539 A). 결정 원문의 "배송 패키지 ID"는 배송 DC-61 A로 운송장이 됐다.'),
+      desc='반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(`RETURNED`)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 창고 입고 검수 작업(4차)이 없는 2·3차의 반송 검수도 같은 출고 운송장을 채운다 (차수-14 A). 어느 운송장인지는 사유로 정해진다: 반품 입고면 회수 운송장 `DLV_PICKUP_WAYBILL`, 반송 입고·반송 검수면 출고 운송장 `DLV_WAYBILL`. 컬럼은 하나로 두고, 재고 매일 검증이 사유에 맞는 운송장 테이블에 그 ID가 있는지 대조한다 (배송 DC-94 B, IC-539 A). 결정 원문의 "배송 패키지 ID"는 배송 DC-61 A로 운송장이 됐다.'),
   ref('CLAIM_ITEM_ID','재고를 바꾼 클레임 상품 식별 번호','Stock-Changing Claim Item Identifier',
       desc='반품 검수 (7-2 A). 클레임은 검수 결과 테이블을 따로 두지 않고 클레임 상품 행에 검수 수량을 두므로 처리 ID는 클레임 상품 `CLM_CLAIM_ITEM`(이름 후보) ID다. 값 참조, FK 없음 (클레임 CL-29 A·CL-39 A, IC-507 A, 전 이름 `CLAIM_INSPECTION_ID`).'),
   ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',
-      desc='생산 입고 (도착, 6-3 B)와 고객 직접 반품 입고 (창고 미확인 입고를 클레임에 연결할 때, IC-107 A). 대상은 창고 입고 작업 `SCM_RECEIPT`(2차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'+' 계획은 아래 `INBOUND_PLAN_ID`에 따로 남는다 (T-5 A).'),
+      desc='생산 입고 (도착, 6-3 B)와 고객 직접 반품 입고 (창고 미확인 입고를 클레임에 연결할 때, IC-107 A, 4차부터). 대상은 창고 입고 작업 `SCM_RECEIPT`(4차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'+' 계획은 아래 `INBOUND_PLAN_ID`에 따로 남는다 (T-5 A).'),
   ref('RECEIPT_INSPECTION_ID','재고를 바꾼 창고 입고 검수 작업 식별 번호','Stock-Changing Warehouse Receipt Inspection Identifier',
-      desc='입고 검수 (6-3 B)와 반송 검수 (IC-94 A, 반송 박스도 창고 입고 검수로 기록). 대상은 창고 입고 검수 작업 `SCM_RECEIPT_INSPECTION`(2차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'),
+      desc='입고 검수 (6-3 B)와 4차부터의 반송 검수 (IC-94 A, 반송 박스도 창고 입고 검수로 기록. 2·3차의 반송 검수는 이 칸을 비우고 `WAYBILL_ID`를 채움, 차수-14 A). 대상은 창고 입고 검수 작업 `SCM_RECEIPT_INSPECTION`(4차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'),
   ref('DISPOSAL_WORK_ID','재고를 바꾼 창고 처분 작업 식별 번호','Stock-Changing Warehouse Disposal Work Identifier',
-      desc='수선 복귀, 폐기, 업체 반품, 일괄 매각 (7-4 A). 화물 출고는 배송을 거치지 않는다. 폐기 증빙은 창고 처분 작업에 둔다. 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK`(2차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'),
+      desc='수선 복귀, 폐기, 업체 반품, 일괄 매각 (7-4 A). 화물 출고는 배송을 거치지 않는다. 폐기 증빙은 창고 처분 작업에 둔다. 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK`(4차).'+' 값 참조이고 FK는 걸지 않는다(창고 작업 행은 36개월 뒤 지워지고 원장은 더 오래 남음, 창고 WC-139 A·WC-193 A). 창고 매일 검증이 작업 행이 남아 있는 동안 같은 현재고·수량인지 대조한다 (IC-533 A).'),
   fk('STOCK_HOLD_ID','재고를 바꾼 보류 건 식별 번호','Stock-Changing Stock Hold Case Identifier','INV_STOCK_HOLD','Y','',
      '보류 설정, 보류 해제, 보류에서의 불량 전환(보류 증감 ≠ 0) (IC-55 A, IC-86 A). 같은 INV 안이라 FK다 (2-4 A). (`STOCK_HOLD_ID`, `STOCK_ID`)가 보류 건 UK1을 가리키는 복합 FK라 다른 현재고의 보류 건을 가리킬 수 없다 (IC-297 A, FK는 2차). '
      '보류 건의 해제 누계를 같은 트랜잭션에서 고치고, 보류 설정을 정정·재기록하면 보류 건의 보류 수량을 고친다 (IC-54 A, IC-294 A).'),
@@ -251,7 +251,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
    '예: 교환 재발송(고객 귀책)과 사고 재발송(회사 귀책) 티셔츠가 한 박스로 나가면 원장 2행. 다른 도메인이라 FK 없이 두고, 조회는 출고 ID 인덱스로 찾아 이 값으로 거른다. 재고를 바꾼 처리가 아니라 관련 기록이라 "처리는 정확히 하나" CK에 넣지 않는다. 정정·재기록 행은 원래 행과 같은 값. '
    '값의 출처: 출고 처리 트랜잭션이 출고 → 운송장 상품 → 출고 요청 상품을 따라 요청과 요청별·SKU별 수량을 구해 넣는다. 화면이나 호출 값으로 받지 않는다. 배송 ID라 DB 제약으로 맞는지 검사할 수 없어, 매일 검증이 (출고, 출고 요청, 현재고, 사유) 단위로 배송과 맞춰 본다 (IC-120 A).'),
   refn('STOCKTAKE_ID','조정 수량을 센 창고 실사 작업 식별 번호','Warehouse Stocktake Identifier That Counted the Adjusted Quantity',
-      desc='실사 조정에서 실물을 센 창고 실사 작업 `SCM_STOCKTAKE`(2차, 값 참조, IC-533 A) (1-3 A). 재고를 바꾼 처리는 재고 예외 ID(필수)이고 이 컬럼은 선택이라 "처리는 정확히 하나" CK에 넣지 않는다. '
+      desc='실사 조정에서 실물을 센 창고 실사 작업 `SCM_STOCKTAKE`(4차, 값 참조, IC-533 A) (1-3 A). 재고를 바꾼 처리는 재고 예외 ID(필수)이고 이 컬럼은 선택이라 "처리는 정확히 하나" CK에 넣지 않는다. '
            '실사가 없는 예외(대사 차이, 현장 발견)의 조정이면 NULL. 실사 조정이 아니면 NULL (CK, IC-91 A). 인덱스는 두지 않는다: 실사에서 원장으로는 재고 예외 FK 인덱스로 찾는다 (IC-116 A).'),
   fk('INBOUND_PLAN_ID','이 입고·검수가 속한 입고 예정 식별 번호','Inbound Plan Identifier This Receipt or Inspection Belongs To','INV_INBOUND_PLAN','Y','',
      '사유가 생산 입고, 입고 검수, 창고 이동 입고이면 NOT NULL, 다른 사유이면 NULL (CK, T-5 A, IC-6 A로 입고 검수 추가, IC-358 C로 창고 이동 입고 추가). '
@@ -286,7 +286,7 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_STOCK_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-92 A, IC-400 A)',
       'IX `BUSINESS_DT` (월 마감 행 수·증감 합계 대조(IC-253 A, IC-329 A)와 신고기한 + 5년 삭제 배치가 그 달·그 해 행만 읽는다. 파티션을 없애 반영 때 더한 인덱스, IC-400 A, IC-409 A로 둠)'],
  check=['사유별 재고를 바꾼 처리: 처리 컬럼 8개(`SHIPMENT_ID`~`STOCK_EXCEPTION_ID`) 중 사유에 맞는 하나만 NOT NULL, 나머지는 NULL (2-4 A). 보류 설정·보류 해제는 `STOCK_HOLD_ID`, 불량 전환은 보류 증감 ≠ 0이면 `STOCK_HOLD_ID`이고 = 0(정상에서의 전환, 처리 기록 없음, 행위자는 `CREATED_BY`)이면 모두 NULL '
-        '(IC-55 A, IC-85 A, IC-86 A). 기초 재고와 불량 해제는 모두 NULL (IC-82 A, IC-98 A). 반송 입고는 `WAYBILL_ID`, 반송 검수는 `RECEIPT_INSPECTION_ID` (IC-94 A). 고객 직접 반품 입고는 `RECEIPT_ID` (IC-107 A). 창고 이동 출고·입고는 모두 NULL이고, 이동 중 분실을 정리하는 이동 입고만 `STOCK_EXCEPTION_ID` (WMS 이동 작업 연결은 WMS 설계 때, IC-358 C, IC-362 B, IC-367 A). 세트 풀기 출고·입고와 되묶기 출고·입고는 모두 NULL (IC-373 A, IC-377 B). 고객 철회 반품은 `SHIPMENT_ID` (IC-544 A). 정정 행과 재기록 행은 원래 행과 같은 처리 컬럼을 채운다 (IC-88 A)',
+        '(IC-55 A, IC-85 A, IC-86 A). 기초 재고와 불량 해제는 모두 NULL (IC-82 A, IC-98 A). 반송 입고는 `WAYBILL_ID`, 반송 검수는 `WAYBILL_ID`(2·3차)와 `RECEIPT_INSPECTION_ID`(4차부터) 중 정확히 하나 (IC-94 A, 차수-14 A). 고객 직접 반품 입고는 `RECEIPT_ID` (IC-107 A). 창고 이동 출고·입고는 모두 NULL이고, 이동 중 분실을 정리하는 이동 입고만 `STOCK_EXCEPTION_ID` (WMS 이동 작업 연결은 WMS 설계 때, IC-358 C, IC-362 B, IC-367 A). 세트 풀기 출고·입고와 되묶기 출고·입고는 모두 NULL (IC-373 A, IC-377 B). 고객 철회 반품은 `SHIPMENT_ID` (IC-544 A). 정정 행과 재기록 행은 원래 행과 같은 처리 컬럼을 채운다 (IC-88 A)',
         '사유별 증감 방향: 사유마다 + / − / 0인 버킷을 고정한다. `REVERSED_STOCK_LEDGER_ID`가 NOT NULL이면 방향을 모두 반대로 본다 (T-6 B). 기초 재고는 정상·불량 >= 0, 검수 대기·보류 = 0 (IC-82 A). 처분 3사유(폐기, 업체 반품, 일괄 매각)는 정상 ≤ 0, 불량 ≤ 0, 둘 중 하나 이상 < 0, 검수 대기·보류 = 0이라 한 작업에 섞인 정상·불량을 한 행에 담는다 (IC-97 A, IC-104 A, 7-4 A 변경). '
         '반송 입고와 고객 직접 반품 입고는 검수 대기 +, 반송 검수는 검수 대기 −·정상 +·불량 + (IC-94 A). 불량 해제는 불량 −·정상 + (IC-98 A). '
         '창고 이동 출고는 정상·불량 ≤ 0이고 하나 이상 < 0, 창고 이동 입고는 정상·불량 ≥ 0이고 하나 이상 > 0, 둘 다 검수 대기·보류 = 0: 보류는 해제한 뒤, 검수 대기는 검수를 끝낸 뒤 옮긴다 (IC-358 C, IC-367 A). 세트 풀기 출고(세트 행)와 되묶기 출고(낱개 행)는 정상 ≤ 0, 세트 풀기 입고(낱개 행)와 되묶기 입고(세트 행)는 정상 ≥ 0, 넷 다 검수 대기·불량·보류 = 0 (IC-373 A, IC-375 A, IC-377 B). 고객 철회 반품은 정상·불량 ≥ 0이고 하나 이상 > 0, 검수 대기·보류 = 0 (IC-544 A)',
@@ -341,7 +341,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
   ref('CLAIM_ITEM_ID','보류 계기가 된 반품 검수 클레임 상품 식별 번호','Hold-Triggering Return Inspection Claim Item Identifier',
       desc='발생 경로가 반품 검수이면 필수, 그 밖에는 NULL (CK, IC-300 A). 원장과 같은 이름이고 값은 검수한 클레임 상품 ID다 (클레임 CL-29 A, IC-507 A, 전 이름 `CLAIM_INSPECTION_ID`).'),
   ref('STOCK_LOT_ID','보류 계기가 된 로트 식별 번호','Hold-Triggering Stock Lot Identifier',
-      desc='창고 로트 `SCM_STOCK_LOT`(2차)의 출고 중지를 켜는 트랜잭션이 보류 건을 만들 때 채운다 (창고 WC-133 B, IC-534 A). 발생 경로가 로트 출고 중지이면 필수, 그 밖에는 NULL (CK). 값 참조, FK 없음(로트 보관 기간이 다름). '
+      desc='창고 로트 `SCM_STOCK_LOT`(4차)의 출고 중지를 켜는 트랜잭션이 보류 건을 만들 때 채운다 (창고 WC-133 B, IC-534 A). 발생 경로가 로트 출고 중지이면 필수, 그 밖에는 NULL (CK). 값 참조, FK 없음(로트 보관 기간이 다름). '
            '보류 수량은 그 로트의 그 창고 선반 수량 중 할당되지 않은 수량이고, 할당분은 피킹에서만 빠진다. 출고 중지를 끄는 트랜잭션이 이 보류 건을 정상 해제로, 불량 판정이면 불량 전환으로 닫는다. 예: 코트 블랙 M 로트 LT261220-0003 이천 40장.'),
  ]),
  ('기간', [
@@ -788,7 +788,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       '생산·소싱 발주 확정 트랜잭션이 만들면 채운다 (6-1 A, 생산·소싱 WC-223 A). 관리자가 직접 등록하거나 창고 이동이면 NULL (창고 이동은 CK, IC-358 C). '
       '발주 라인 `SCM_PURCHASE_ORDER_LINE`(생산·소싱, 4차)을 가리키고, 부모가 4차라 FK 제약은 4차에 건다 (1차-6 A, IC-530 A, 차수-8 A). 매입 단가는 이 경로로 생산·소싱 입고 원가에서 읽는다 (6-5 A, 생산·소싱 WC-236 A). 예: 발주 라인 9002(코트 블랙 M 300장)의 1차 200장·2차 100장 두 행이 같은 값.'),
   ref('PLANNED_RECEIPT_ID','입고 지시로 만든 창고 입고 작업 식별 번호','Planned Warehouse Receipt Identifier',
-      desc='창고가 도착 전에 입고 지시로 먼저 만든 대기 상태 입고 작업 `SCM_RECEIPT`(2차)의 ID (IC-447 A, 창고 WC-144 A, IC-535 A, 전 이름 `WMS_INBOUND_ORDER_ID`). 첫 지시만 적고, 나눠 도착한 다음 입고 작업은 입고 줄 `SCM_RECEIPT_LINE` → 입고 예정 FK로 찾는다. 창고 이동처럼 지시 없이 생기는 차수는 NULL. '
+      desc='창고가 도착 전에 입고 지시로 먼저 만든 대기 상태 입고 작업 `SCM_RECEIPT`(4차)의 ID (IC-447 A, 창고 WC-144 A, IC-535 A, 전 이름 `WMS_INBOUND_ORDER_ID`). 첫 지시만 적고, 나눠 도착한 다음 입고 작업은 입고 줄 `SCM_RECEIPT_LINE` → 입고 예정 FK로 찾는다. 창고 이동처럼 지시 없이 생기는 차수는 NULL. '
            '재고 입고 차수 번호는 창고 번호와 맞추지 않는다(확인 사항 "입고 차수 번호"를 닫음). 값 참조이고 FK는 걸지 않는다(입고 작업은 60개월 뒤 지워짐, 창고 WC-193 A). 예: 발주 라인 9002의 2차 50장 → 입고 작업 RC261218-0004의 ID.'),
  ]),
  ('상태', [
@@ -1320,7 +1320,7 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
      desc='9개 (IC-46 A, 기초 재고는 IC-497 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 `ATTR1`. 가마감 입력 가능은 `ATTR2` (IC-264 A): '
           'Y 4개는 주문 출고, 반품 입고(정상), 반품 입고(불량), 실사 조정이고, N 5개는 구매 입고, 불량 전환, 폐기, 업체 반품, 기초 재고다 (IC-496 A, 판매 상품 IC-277 A와 같은 기준).'),
   ('LEDGER_KEY_VAL','원장 중복 방지 키','Free Gift Ledger Idempotency Key Value','VARCHAR(100)','N','','UK',
-   '사유별 형식: `SHIP:{출고 ID}:{사은품 현재고 ID}` 등 (2-5 A와 같은 방식). 기초 재고는 `OPENING:{사은품 현재고 ID}`로 현재고 행마다 1회다 (IC-497 A). 업무 일자와 상관없이 한 번만이다 (IC-401 A).'),
+   '사유별 형식: `SHIP:{출고 ID}:{사은품 현재고 ID}` 등 (2-5 A와 같은 방식). 기초 재고는 `OPENING:{사은품 현재고 ID}`로 현재고 행마다 1회다 (IC-497 A). 2·3차의 구매 입고·폐기·업체 반품은 `{사유 코드}:{요청 키}:{사은품 현재고 ID}`다(요청 키는 관리자 요청마다 화면이 한 번 발급하는 UUID, 차수-15 A). 업무 일자와 상관없이 한 번만이다 (IC-401 A).'),
   ('BUSINESS_DT','업무 일자','Business Date','DATE','N','','','미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).'),
  ]),
  ('실물 증감', [
@@ -1328,10 +1328,10 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   dqty('DEFECTIVE_DELTA_QTY','불량 수량 증감','Defective Quantity Delta','반품 입고(불량)·불량 전환은 +, 폐기·업체 반품은 −.'),
  ]),
  ('재고를 바꾼 처리', [  # IC-321 A
-  ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',desc='구매 입고. 대상은 창고 입고 작업 `SCM_RECEIPT` (값 참조, IC-533 A).'),
+  ref('RECEIPT_ID','재고를 바꾼 창고 입고 작업 식별 번호','Stock-Changing Warehouse Receipt Identifier',desc='구매 입고. 창고 입고 작업이 4차라 2·3차에는 비우고(근거는 속한 입고 예정), 4차부터 필수다(앱 검사, 차수-15 A). 대상은 창고 입고 작업 `SCM_RECEIPT` (값 참조, IC-533 A).'),
   ref('SHIPMENT_ID','재고를 바꾼 배송 출고 식별 번호','Stock-Changing Delivery Shipment Identifier',desc='주문 출고. 배송 출고 트랜잭션에서 넣는다 (1-5 A와 같은 방식).'),
   ref('WAYBILL_ID','재고를 바꾼 회수 운송장 식별 번호','Stock-Changing Pickup Waybill Identifier',desc='반품 입고(정상·불량). 검수 대기 없이 검수 결과로 바로 넣는다 (IC-44 B).'),
-  ref('DISPOSAL_WORK_ID','재고를 바꾼 창고 처분 작업 식별 번호','Stock-Changing Warehouse Disposal Work Identifier',desc='폐기, 업체 반품. 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK` (값 참조, IC-533 A).'),
+  ref('DISPOSAL_WORK_ID','재고를 바꾼 창고 처분 작업 식별 번호','Stock-Changing Warehouse Disposal Work Identifier',desc='폐기, 업체 반품. 창고 처분 작업이 4차라 2·3차에는 비우고 사유 설명을 적으며, 4차부터 필수다(앱 검사, 차수-15 A). 대상은 창고 처분 작업 `SCM_DISPOSAL_WORK` (값 참조, IC-533 A).'),
   fk('STOCK_EXCEPTION_ID','재고를 바꾼 재고 예외 식별 번호','Stock-Changing Stock Exception Identifier','INV_STOCK_EXCEPTION','Y','','실사 조정 (7-7 A, IC-48 A).'),
  ]),
  ('속한 입고 예정', [  # IC-321 A
@@ -1348,12 +1348,12 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
   adm('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
   adm('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
   qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 `STOCK_POLICY.STOCKTAKE_APPROVAL_QTY` 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='INT'),
-  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(167)','Y','','','불량 전환과 정정 행이면 NOT NULL (CK, IC-5 A·IC-16 A와 같은 방식).'),
+  ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(167)','Y','','','불량 전환과 정정 행, 처분 작업 번호가 없는 폐기·업체 반품이면 NOT NULL (CK, IC-5 A·IC-16 A와 같은 방식, 차수-15 A). 예: 젖은 파우치 30개 폐기.'),
  ]),
  ],
  idx=['IX (`FREEBIE_STOCK_ID`, `BUSINESS_DT`)', 'IX `INBOUND_PLAN_ID`, `STOCK_EXCEPTION_ID` (FK)', 'IX 재고를 바꾼 처리 컬럼 4개 (값 참조)',
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_FREEBIE_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-401 A)'],
- check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 불량 전환과 기초 재고(IC-497 A)는 모두 NULL', '사유별 증감 방향 고정. 정정 행은 반대', '증감 2개가 모두 0인 행은 막는다',
+ check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 구매 입고(`RECEIPT_ID`)와 폐기·업체 반품(`DISPOSAL_WORK_ID`)은 그 칸이 NULL이어도 되고 다른 처리 컬럼은 모두 NULL이다(2·3차에는 창고 작업이 없음, 4차부터 앱 검사로 필수, 차수-15 A). 불량 전환과 기초 재고(IC-497 A)는 모두 NULL', '폐기·업체 반품이고 `DISPOSAL_WORK_ID`가 NULL이면 `REASON_NOTE_CN` NOT NULL (차수-15 A)', '사유별 증감 방향 고정. 정정 행은 반대', '증감 2개가 모두 0인 행은 막는다',
         '구매 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL', '`BUSINESS_DT <= DATE(CREATED_AT)`',
         '실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID` 모두 NULL (IC-118 A). 자기 승인 금지. 비교 수량(정상·불량의 늘어난 합과 줄어든 합 중 큰 값) > 기준이면 `APPROVED_ADMIN_ID` NOT NULL (IC-110 A, IC-111 A)',
         '세부 사유가 분실·파손이면 정상 + 불량 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_FREEBIE_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)', '불량 전환이면 `DEFECT_REASON_CD` NOT NULL, 아니면 NULL (IC-114 A)'])
@@ -1399,7 +1399,7 @@ table(t='INV_SUPPLY_STOCK', ko='운영자재 현재고 (창고별 포장재·수
   ('SUPPLY_STOCK_ID','운영자재 현재고 고유 식별 번호','Operating Supply Stock Unique Identifier',ID,'N','','PK',
    '운영자재 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.'),
   fk('WAREHOUSE_ID','창고 식별 번호','Warehouse Identifier','SCM_WAREHOUSE','N','창고 정의서 (IC-381 A, WC-1~WC-12)','창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).'),
-  ('SUPPLY_ITEM_ID','운영자재 식별 번호','Operating Supply Item Identifier',ID,'N','',SUP,'운영자재 품목 마스터 `SCM_SUPPLY_ITEM`(창고, 2차, WC-101~WC-128)을 가리킨다 (IC-40 B, IC-525 A). 사용 여부 N인 품목에는 새 현재고 행을 만들지 않는다(앱 검사, 창고 WC-123 A).'),
+  ('SUPPLY_ITEM_ID','운영자재 식별 번호','Operating Supply Item Identifier',ID,'N','',SUP,'운영자재 품목 마스터 `SCM_SUPPLY_ITEM`(창고, 4차, WC-101~WC-128)을 가리킨다 (IC-40 B, IC-525 A). 사용 여부 N인 품목에는 새 현재고 행을 만들지 않는다(앱 검사, 창고 WC-123 A).'),
  ]),
  ('수량', [
   qty('NORMAL_QTY','정상 수량','Normal Quantity','쓸 수 있는 수 (IC-44 B). 못 쓰는 것은 바로 폐기 원장으로 뺀다. 예: 비에 젖은 박스 50개.'),
@@ -1632,8 +1632,8 @@ CODES = {
    ('DIRECT_RETURN_INBOUND','고객 직접 반품 입고','Customer-Sent Return Inbound','입고. 검수 대기 +. 고객이 다른 택배로 직접 보낸 반품(배송 운송장 없음, DC-35 B)을 WMS가 미확인 입고로 받아 두었다가 클레임에 연결할 때 넣는다(7-3 A). 재고를 바꾼 처리 WMS 입고. 키는 `DIRECT_RETURN_INBOUND:{클레임 상품 ID}:{현재고 ID}`(클레임 상품마다 미확인 입고 연결은 한 번이라, 클레임 CL-26 A, IC-509 A. 전에는 연결 요청 키, IC-119 A, IC-122 A). 검수는 반품 검수. `ATTR1` 해당 없음 (IC-107 A)'),
    ('RETURN_INSPECTION','반품 검수','Return Inspection','입고. 검수 대기 −, 정상 +, 불량 +. 재고를 바꾼 처리 클레임 상품 (7-2 A, IC-507 A). `ATTR1` 해당 없음'),
    ('RETURNED_INBOUND','반송 입고','Returned Parcel Inbound','입고. 검수 대기 +. 재고를 바꾼 처리 반송 완료(`RETURNED`)된 출고 운송장, 반송 완료 처리와 같은 트랜잭션. 키 `RETURNED_INBOUND:{운송장 ID}:{현재고 ID}` (IC-102 A). 수령 거절·주소 불명 반송은 회수가 아니라 출고의 상태다(배송 세부 2-8). `ATTR1` 해당 없음 (IC-94 A)'),
-   ('RETURNED_INSPECTION','반송 검수','Returned Parcel Inspection','입고. 검수 대기 −, 정상 +, 불량 + (실물 합계 증감 0). 재고를 바꾼 처리 WMS 입고 검수. `ATTR1` 해당 없음 (IC-94 A)'),
-   ('CUSTOMER_WITHDRAWAL_RETURN','고객 철회 반품','Customer Withdrawal Return','입고. 정상 +, 불량 +(각 0 이상, 하나 이상 > 0), 검수 대기·보류 0. 1차에 클레임·회수 없이 고객이 직접 보낸 청약철회 반품을 관리자 반품 확인 트랜잭션이 넣는다(주문 OC-371 A). 재고를 바꾼 처리 그 주문 상품을 내보낸 출고 `SHIPMENT_ID`. 키 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`. 2차에 클레임이 생기면 반품 입고·검수로 옮긴다. `ATTR1` 매출원가 되돌림 (IC-544 A)'),
+   ('RETURNED_INSPECTION','반송 검수','Returned Parcel Inspection','입고. 검수 대기 −, 정상 +, 불량 + (실물 합계 증감 0). 재고를 바꾼 처리는 2·3차에 반송된 출고 운송장(키 `RETURNED_INSPECTION:WAYBILL:{운송장 ID}:{현재고 ID}`, 관리자가 검수 결과를 넣음, 차수-14 A), 4차부터 창고 입고 검수. `ATTR1` 해당 없음 (IC-94 A)'),
+   ('CUSTOMER_WITHDRAWAL_RETURN','고객 철회 반품','Customer Withdrawal Return','입고. 정상 +, 불량 +(각 0 이상, 하나 이상 > 0), 검수 대기·보류 0. 1차에 클레임·회수 없이 고객이 직접 보낸 청약철회 반품을 관리자 반품 확인 트랜잭션이 넣는다(주문 OC-371 A). 재고를 바꾼 처리 그 주문 상품을 내보낸 출고 `SHIPMENT_ID`. 키 `WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}`. 2차에 클레임이 생기면 택배 회수 반품은 반품 입고·검수로 옮기고, 고객이 직접 보낸 반품(불량·교환 포함)은 창고 입고가 열리는 4차 전까지 클레임 검수 결과 등록 트랜잭션이 이 사유로 넣는다 (차수-13 A). `ATTR1` 매출원가 되돌림 (IC-544 A)'),
    ('SALES_SHIPMENT','판매 출고','Sales Shipment','출고. 정상 −. 재고를 바꾼 처리 배송 출고 (1-5 A). `ATTR1` 매출원가'),
    ('RESHIP_SHIPMENT','재발송 출고','Reshipment','출고. 정상 −. 재고를 바꾼 처리 배송 출고. 교환·사고·반송·누락·수선 재발송. `ATTR1` 클레임 귀책에 따름 (7-8 A)'),
    ('NON_ORDER_SHIPMENT','비주문 출고','Non-Order Shipment','출고. 정상 −. 재고를 바꾼 처리 배송 출고. 회계 구분은 배송 `NON_ORDER_TYPE_CD`의 `ATTR` (7-8 A)'),
@@ -1670,13 +1670,13 @@ CODES = {
    ('ITEM_END','품목 운영 종료','Item End','이 창고에서 이 사은품 운영을 끝냄. 잔량 처분 (IC-382 A, IC-394 B)'),
    ('ETC','기타','Other','사유 설명 필수 (CK, IC-382 A)')),
  'FREEBIE_LEDGER_REASON_CD': vals(
-   ('PURCHASE_INBOUND','구매 입고','Purchase Inbound','정상 +. 재고를 바꾼 처리 WMS 입고, 속한 입고 예정 필수 (IC-49 C)'),
+   ('PURCHASE_INBOUND','구매 입고','Purchase Inbound','정상 +. 속한 입고 예정 필수 (IC-49 C). 재고를 바꾼 처리 창고 입고는 4차부터, 2·3차는 비움 (차수-15 A)'),
    ('ORDER_SHIPMENT','주문 출고','Order Shipment','정상 −. 재고를 바꾼 처리 배송 출고. 예약도 함께 − (IC-45 C). `ATTR1` [확인 필요: 판촉비 등]'),
    ('RETURN_INBOUND_NORMAL','반품 입고 (정상)','Return Inbound (Normal)','정상 +. 재고를 바꾼 처리 회수 운송장 (IC-44 B)'),
    ('RETURN_INBOUND_DEFECTIVE','반품 입고 (불량)','Return Inbound (Defective)','불량 +. 재고를 바꾼 처리 회수 운송장 (IC-44 B)'),
    ('DEFECT_TRANSFER','불량 전환','Defect Transfer','정상 −, 불량 +. 처리 기록 없음, 사유 설명 필수'),
-   ('DISPOSAL','폐기','Disposal','불량 −. 재고를 바꾼 처리 WMS 처분 작업'),
-   ('VENDOR_RETURN','업체 반품','Vendor Return','불량 −. 재고를 바꾼 처리 WMS 처분 작업'),
+   ('DISPOSAL','폐기','Disposal','불량 −. 재고를 바꾼 처리 창고 처분 작업은 4차부터, 2·3차는 비우고 사유 설명 필수 (차수-15 A)'),
+   ('VENDOR_RETURN','업체 반품','Vendor Return','불량 −. 재고를 바꾼 처리 창고 처분 작업은 4차부터, 2·3차는 비우고 사유 설명 필수 (차수-15 A)'),
    ('STOCKTAKE_ADJUSTMENT','실사 조정','Stocktake Adjustment','정상·불량 ±. 재고를 바꾼 처리 재고 예외 (7-7 A, IC-48 A)'),
    ('OPENING_STOCK','기초 재고','Opening Stock','정상 +, 불량 +(각 0 이상). 재고를 바꾼 처리 5개와 속한 입고 예정 모두 NULL. 사은품 현재고 행마다 1회, 키 `OPENING:{사은품 현재고 ID}`. 2차 시작 때 이미 창고에 있는 사은품을 넣는다. `ATTR2` N (IC-497 A, 판매 상품 IC-82 A와 같은 방식)')),
  'SUPPLY_LEDGER_REASON_CD': vals(

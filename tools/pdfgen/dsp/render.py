@@ -44,10 +44,11 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX, ON = '☐', '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 4단계 마케팅·전시·고객 지원 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
-def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p.split(" ")[0]}</td>'  # "2차 생성 (4차 사용)"은 칸에 2차만, 쓰는 차수는 설명에
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
  ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등. 카테고리·기획전·편성·콘텐츠·공지·사전 등록은 `ADMIN`, 편입 결과·아웃박스 처리·공개·종료·삭제는 `BATCH` + 작업 코드, 상품 변경 트랜잭션이 넣는 아웃박스 행은 그 트랜잭션의 행위자.'),
@@ -86,7 +87,7 @@ body = ('<h1>전시 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">전시는 마케팅·전시 묶음(접두어 <code>PRM_</code>, 도메인 통합 DG-1 C)의 한 도메인이다. 고객 메뉴(전시 카테고리)와 상품 편입, 기획전, 메인·카테고리 메인·브랜드관 화면 편성, 콘텐츠, 공지, 노출 대상, 검색 사전, 게시 버전 이력을 맡고 테이블 {len(T)}개 모두 2차다 (PM-50~PM-94, PM-92 A). '
+        f'<div class="box">전시는 마케팅·전시 묶음(접두어 <code>PRM_</code>, 도메인 통합 DG-1 C)의 한 도메인이다. 고객 메뉴(전시 카테고리)와 상품 편입, 기획전, 메인·카테고리 메인·브랜드관 화면 편성, 콘텐츠, 공지, 노출 대상, 검색 사전, 게시 버전 이력을 맡고 테이블 {len(T)}개 모두 3차다 (PM-50~PM-94, PM-92 A). '
         '상품 관리 분류는 상품 도메인이고 전시 카테고리와 따로다(상품 결정 5 C). 할인 정책은 프로모션이며 할인 정책의 기획전 칸이 이 도메인 기획전을 FK로 가리킨다(PM-60 A). '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -105,7 +106,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 재사용 그룹(상품 <code>TARGET_GENDER</code>·<code>OUTBOX_PROCESS_STATUS</code>, 프로모션 <code>DISCOUNT_TARGET_INCLUSION</code>)도 값 행을 펼친다.<br>'
         '· 정책값(게시 버전 보존 기간, 사용 허용 사전 알림, 미리보기 링크, 신규 회원 일수, 아웃박스 보관)은 공통코드 <code>DISPLAY_POLICY</code> 그룹에 있다 (CM-15 A).<br>'
         '· 배타 부모(카테고리 또는 기획전 섹션 등)는 정확히 하나만 채우는 CHECK와 생성 부모 키 UK로 지킨다 (선행 6). 테이블 간 조건은 인덱스·제약 표에 "테이블 간 조건"으로 적고 애플리케이션 검사 + 매일 검증으로 지킨다.<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 16개 테이블 모두 2차 (PM-92 A).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 16개 테이블 모두 3차 (PM-92 A, 차수-2 A).<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'

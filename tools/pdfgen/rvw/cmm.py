@@ -25,7 +25,8 @@ DSPG = json.load(open(sys.argv[16], encoding='utf-8'))['groups']
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 4단계 마케팅·전시·고객 지원 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -42,7 +43,8 @@ GROUP_NAME = {'SIZE_FEEDBACK_CD': 'REVIEW_SIZE_FEEDBACK', 'REVIEW_STATUS_CD': 'R
 MBR_REUSE, PAY_REUSE = PRD_REUSE, PRM_REUSE
 for c, s in SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
-def vph(col, code): return '2차'
+def vph(col, code): return _PP.earliest([CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]) if col else DPH  # 값 차수는 기능 차수 (차수-8 A)
+DPH = '3차'  # 컬럼 없는 그룹·정책 그룹 차수
 
 G = []
 for col in USES:
@@ -53,9 +55,9 @@ for col in USES:
     ucols = uses + [(t, c) for rc, s in SAME.items() if s == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
-    G.append((gc, col, ko, en, cols, ck, '2차', [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
+    G.append((gc, col, ko, en, cols, ck, _PP.earliest(cphase(t, c[0]) for t, c in ucols), [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 for gc, ko, en, basis, desc, vs in EXTRA_GROUPS:  # 컬럼 없는 그룹 (PM-114 A)
-    G.append((gc, None, ko, en, f'컬럼 없음. {desc} ({basis})', 'N', '2차', vs))
+    G.append((gc, None, ko, en, f'컬럼 없음. {desc} ({basis})', 'N', DPH, vs))
 assert len({x[0] for x in G}) == len(G)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV) | set(WMS) | set(CMMJ) | set(ADM) | set(SYSG) | set(BATG) | set(NTFG) | set(CLMG) | set(PRMG) | set(DSPG) | {'REVIEW_POLICY'})
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 그룹 이름을 준다)'
@@ -117,7 +119,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 리뷰 도메인 코드 (제안)</h1>'
         f'<div class="box">새 코드 그룹 {len(G)}개(컬럼 없는 세부 평가 항목 그룹 포함) + 리뷰 정책 그룹 1개 · 새 코드 값 {NV - NPV}개 + 정책값 {NPV}개 · 리뷰 안 재사용 1개(신고 사유 → 숨김 사유)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
-        '· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 모든 테이블이 2차라 그룹·값 차수는 모두 2차다 (PM-92 A).<br>'
+        '· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 모든 테이블이 3차라 그룹 차수는 모두 3차다 (PM-141 A, 차수-2 A).<br>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'
@@ -131,7 +133,7 @@ body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col
 for gc, col, ko, en, cols, ck, ph, vals in G:
     body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">PRM</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
-body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("REVIEW_POLICY")}</td><td>{ln("리뷰 정책 기준값", "Review Policy Threshold")}</td><td class="ty">PRM</td><td class="n">N</td><td class="n">2차</td>'
+body += (f'<tr><td class="n">{PGID}</td><td class="p">{pn("REVIEW_POLICY")}</td><td>{ln("리뷰 정책 기준값", "Review Policy Threshold")}</td><td class="ty">PRM</td><td class="n">N</td><td class="n">3차</td>'
          f'<td>{il("컬럼 없음 (애플리케이션·배치 판단 로직). 쓰는 테이블은 3장 값 행 설명 (CM-15 A)")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
 body += '<h2 class="g t">2. 코드 값 (SYS_CODE 행)</h2>'

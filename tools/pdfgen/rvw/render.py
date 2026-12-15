@@ -44,10 +44,11 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX, ON = '☐', '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 4단계 마케팅·전시·고객 지원 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
-def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
+def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p.split(" ")[0]}</td>'  # "2차 생성 (4차 사용)"은 칸에 2차만, 쓰는 차수는 설명에
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
  ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID 등. 리뷰·미디어·신고·도움돼요 작성은 `MEMBER`, 숨김·답글·베스트·이의제기 처리는 `ADMIN`, 자동 숨김(신고 누적·개인정보 패턴)은 그 요청의 행위자, 반품 숨김은 반품 완료 트랜잭션의 행위자, 캐시·내용 비움·파일 정리는 `BATCH` + 작업 코드.'),
@@ -86,7 +87,7 @@ body = ('<h1>리뷰 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">리뷰는 마케팅·전시 묶음(접두어 <code>PRM_</code>, 도메인 통합 DG-1 C)의 셋째 도메인이다. 주문 상품 1건당 리뷰 1개(선행 17-1 A)와 작성 당시 사본, 평가, 사진·영상, 게시 상태·신고·이의제기, 도움돼요·답글·베스트를 맡고 테이블 {len(T)}개 모두 2차다 (PM-101~PM-147, PM-141 A). '
+        f'<div class="box">리뷰는 마케팅·전시 묶음(접두어 <code>PRM_</code>, 도메인 통합 DG-1 C)의 셋째 도메인이다. 주문 상품 1건당 리뷰 1개(선행 17-1 A)와 작성 당시 사본, 평가, 사진·영상, 게시 상태·신고·이의제기, 도움돼요·답글·베스트를 맡고 테이블 {len(T)}개 모두 3차다 (PM-101~PM-147, PM-141 A). '
         '상품 화면의 리뷰 수·평점·사이즈 체감 캐시는 상품 판매 상세에 있고 리뷰 배치가 고친다(상품 결정 53 B, PM-131 A). 적립은 결제 적립 원장, 금칙어는 전시 검색 사전, 공개 정보 화면은 전시 공지를 쓴다 (PM-136 A, PM-116 A, PM-138 A). '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -105,7 +106,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 신고 사유는 숨김 사유 그룹을 재사용하고 값 행을 펼친다.<br>'
         '· 정책값(작성 기한, 본문 최소 글자 수, 미디어 개수, 신고 숨김 기준, 캐시 주기, 파일 보관)은 공통코드 <code>REVIEW_POLICY</code> 그룹에 있다 (CM-15 A). 세부 평가 항목은 컬럼 없는 그룹 <code>REVIEW_DETAIL_RATING_ITEM</code> (PM-114 A).<br>'
         '· 테이블 간 조건(작성 자격, 사본 원천, 캐시)은 애플리케이션 검사 + 매일 검증으로 지킨다.<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 4개 테이블 모두 2차 (PM-141 A).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 4개 테이블 모두 3차 (PM-141 A, 차수-2 A).<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'

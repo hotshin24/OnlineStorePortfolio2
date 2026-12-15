@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(H, '..', 'inv'))
 from decision import CSS, EXTRA_CSS, il, one
 
 DAY = '2026-11-28'
-DAYS = {'1차-9': '2026-11-30', **{f'차수-{n}': '2026-12-13' for n in range(1, 13)}}  # 다른 날 결정한 것 (차수-1~차수-11은 2·3·4차 나누기, 차수-12는 이어받은 의존 검사)
+DAYS = {'1차-9': '2026-11-30', **{f'차수-{n}': '2026-12-13' for n in range(1, 13)}, **{f'차수-{n}': '2026-12-15' for n in range(13, 16)}}  # 다른 날 결정한 것 (차수-1~차수-11은 2·3·4차 나누기, 차수-12는 이어받은 의존 검사, 차수-13~차수-15는 4단계 때 4차 창고 작업에 기대는 곳)
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자
 CHANGED = {
  '1차-3': '2026-11-30 1차-9 B로 바뀌었다. 회원 배송지(`MBR_DELIVERY_ADDRESS`)는 2차다. 1차에는 주문마다 주소를 입력하고 주문 스냅샷에만 남기며, 회원 `DEFAULT_DELIVERY_ADDRESS_ID`는 "1차 생성 (2차 사용, FK 2차)"이다.',
@@ -50,7 +50,7 @@ def main(out):
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · {db} · 차수 결정 · {tg.replace("`", "")} · {day} 대화로 결정'
         body = (f'<h1>차수 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'
                 '<div class="box">질문, 설명·예시, 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
-                '굵은 기호가 추천안, 파란 행이 고른 안이다. ' + ('2026-12-13 2·3·4차 나누기 질문 원문을 옮겨 적었다.' if no.startswith('차수') else '2026-11-28 사용자 요청으로 대화 원문을 옮겨 적었다.') + '</div>'
+                '굵은 기호가 추천안, 파란 행이 고른 안이다. ' + (f'{day} 2·3·4차 나누기 질문 원문을 옮겨 적었다.' if no.startswith('차수') else '2026-11-28 사용자 요청으로 대화 원문을 옮겨 적었다.') + '</div>'
                 + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + one(c))
         n = f"차수결정_{no}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(
