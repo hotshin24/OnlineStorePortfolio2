@@ -1,0 +1,36 @@
+/* 공용 탭 (고객 09에서 새로 만듦): 상품 목록 성별 탭과 같은 모양. 글자 15px 700 #999 → 고른 탭 #333 + 밑줄 3px */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp25);
+  margin: 0 0 var(--sp30);
+  border-bottom: 1px solid var(--c-text);
+}
+
+.tabs button {
+  margin-bottom: -1px;
+  padding: 0 0 var(--sp10);
+  font: inherit;
+  font-size: var(--fs15);
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--c-text-sub);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--c-text);
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--c-text);
+  border-bottom-color: var(--c-text);
+}
+
+.panel:focus-visible {
+  outline: 1px dotted var(--c-text);
+  outline-offset: 4px;
+}

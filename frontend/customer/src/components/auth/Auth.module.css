@@ -138,6 +138,14 @@
   gap: var(--sp20);
 }
 
+/* 수단 이름이 길면(Simple authentication) 두 줄로: 높이 50px 이상, 두 버튼 높이는 같게 */
+.methods > button {
+  height: auto;
+  min-height: 50px;
+  padding-block: var(--sp10);
+  line-height: 20px;
+}
+
 .verified {
   margin: 0;
   padding: var(--sp15) var(--sp20);
@@ -213,4 +221,22 @@
 
 .srOnly {
   composes: srOnly from "../ui/Form.module.css";
+}
+
+/* 계정 찾기 (고객 09): 버튼 하나 줄, 안내 문구 아래 버튼 간격 */
+.actionsOne {
+  margin-top: var(--sp15);
+}
+
+.actionsOne a {
+  text-decoration: none;
+}
+
+.spaced {
+  margin-top: var(--sp20);
+}
+
+/* 본인인증 확인 줄 다음 입력 칸 간격 (계정 찾기) */
+.form > .verified {
+  margin-bottom: var(--sp20);
 }

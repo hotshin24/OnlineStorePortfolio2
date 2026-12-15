@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
 // 화면 껍데기 상태: 모바일 메뉴, 장바구니 서랍, 로그인·가입 팝업 (공통 레이아웃 태그 트리, 구현 IM-467 A)
 export type AuthPopup = { mode: "login" | "join"; next: string | null } | null;
@@ -21,11 +21,13 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [auth, setAuth] = useState<AuthPopup>(null);
-  const openAuth = (mode: "login" | "join", next: string | null = null) => {
+  // 함수는 그릴 때마다 새로 만들지 않는다: 효과의 의존 값으로 쓰는 쪽(내 계정 틀이 로그아웃이면 팝업을 엶)이 끝없이 다시 돌지 않게
+  const openAuth = useCallback((mode: "login" | "join", next: string | null = null) => {
     setMenuOpen(false);
     setBagOpen(false);
     setAuth({ mode, next });
-  };
+  }, []);
+  const closeAuth = useCallback(() => setAuth(null), []);
   return (
     <ShellContext
       value={{
@@ -35,7 +37,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
         setBagOpen,
         auth,
         openAuth,
-        closeAuth: () => setAuth(null),
+        closeAuth,
       }}
     >
       {children}

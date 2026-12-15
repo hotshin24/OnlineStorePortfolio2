@@ -8,6 +8,7 @@ import type { IdentityMethod } from "@/lib/identity";
 import { accessToken, signedIn, useSession } from "@/components/layout/session";
 import { IdentityDialog } from "@/components/auth/IdentityDialog";
 import { Field } from "@/components/ui/Field";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import form from "@/components/ui/Form.module.css";
 import { useAccount } from "./AccountShell";
 import styles from "./Account.module.css";
@@ -197,7 +198,8 @@ function PasswordForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const mismatch = again.length > 0 && again !== next;
-  const ready = current && next.length >= 8 && again === next;
+  const problem = next ? passwordProblem(next) : null;
+  const ready = current && next && !problem && again === next;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -232,7 +234,8 @@ function PasswordForm({ onSaved }: { onSaved: () => Promise<void> }) {
         maxLength={64}
         value={next}
         onChange={(e) => setNext(e.target.value)}
-        hint="8+ characters with at least 2 of letters, numbers and symbols. It can't be the same as your email."
+        hint={PASSWORD_HINT}
+        error={next.length >= 8 ? (problem ?? undefined) : undefined}
       />
       <Field
         label="Confirm new password"

@@ -12,7 +12,8 @@ export type Session = {
   identityReverificationRequired?: boolean;
 };
 
-let state: Session = { status: "unknown" };
+const UNKNOWN: Session = { status: "unknown" };
+let state: Session = UNKNOWN;
 let started = false;
 const listeners = new Set<() => void>();
 
@@ -62,7 +63,8 @@ export function useSession(): Session {
       return () => listeners.delete(l);
     },
     () => state,
-    () => state,
+    // 서버 그림과 하이드레이션은 언제나 "모름"으로 맞춘다. 헤더가 재발급을 먼저 끝내도 쪽 하이드레이션이 어긋나지 않는다
+    () => UNKNOWN,
   );
 }
 

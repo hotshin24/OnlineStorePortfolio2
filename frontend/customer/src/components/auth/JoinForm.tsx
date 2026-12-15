@@ -12,6 +12,7 @@ import {
 import type { IdentityMethod } from "@/lib/identity";
 import { signedIn } from "@/components/layout/session";
 import { Field } from "@/components/ui/Field";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import { useAuthFlow } from "./flow";
 import { IdentityDialog } from "./IdentityDialog";
 import styles from "./Auth.module.css";
@@ -54,19 +55,6 @@ const LABEL: Record<string, string> = {
   ANALYTICS_OVERSEAS_TRANSFER:
     "(Optional) Transfer of browsing data abroad for analytics",
 };
-
-/** 비밀번호 작성 규칙 (C-294 A): 8자 이상, 영문·숫자·특수문자 중 2종류, 이메일과 다름. 최종 판정은 서버 */
-function passwordProblem(pw: string, email: string): string | null {
-  if (pw.length < 8) return "Use at least 8 characters.";
-  const kinds = [/[A-Za-z]/, /[0-9]/, /[^A-Za-z0-9\s]/].filter((r) =>
-    r.test(pw),
-  ).length;
-  if (kinds < 2) return "Use at least 2 of letters, numbers and symbols.";
-  if (/\s/.test(pw)) return "Spaces can't be used.";
-  if (email && pw.toLowerCase() === email.trim().toLowerCase())
-    return "Your password can't be the same as your email.";
-  return null;
-}
 
 export function JoinForm({
   next,
@@ -276,7 +264,7 @@ export function JoinForm({
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            hint="8+ characters with at least 2 of letters, numbers and symbols. It can't be the same as your email."
+            hint={PASSWORD_HINT}
             error={
               (touched || password.length >= 8) && password
                 ? (pwProblem ?? undefined)

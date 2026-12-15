@@ -83,6 +83,7 @@ class AccountRecoveryTest {
     @Autowired MemberAccountService accounts;
     @Autowired TestClock clock;
     @Autowired com.shop.common.crypto.Hasher hasher;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
 
     @BeforeEach
     void reset() {
@@ -411,6 +412,36 @@ class AccountRecoveryTest {
         assertThat((Boolean) JsonPath.read(call(get("/api/members/me"), m.access(), null).getResponse().getContentAsString(), "$.passwordChangeNoticeDue")).isFalse();
         jdbc.update("UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_CHANGE_NEXT_NOTICE_DT = '2000-01-01' WHERE MEMBER_ID = ?", m.id());
         assertThat((Boolean) JsonPath.read(call(get("/api/members/me"), m.access(), null).getResponse().getContentAsString(), "$.passwordChangeNoticeDue")).isTrue();
+    }
+
+    @Test
+    @DisplayName("데모 창 누구로 인증할지 (IM-521 A): Demo member면 설정 회원(1)의 CI DEMO-CI-1로 아이디 찾기가 찾고, New person이면 found=false")
+    void demoSubject() throws Exception {
+        // 테스트 데이터 회원 1의 암호문은 표시용 값이라, 이 테스트 동안만 실제 암호문·데모 CI로 바꾸고 되돌린다
+        byte[] ci = jdbc.queryForObject("SELECT CI_HASH FROM MBR_MEMBER WHERE MEMBER_ID = 1", byte[].class);
+        Map<String, Object> d = jdbc.queryForMap("SELECT EMAIL_ENC, MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = 1");
+        jdbc.update("UPDATE MBR_MEMBER SET CI_HASH = ? WHERE MEMBER_ID = 1", hasher.ci("DEMO-CI-1"));
+        jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE MEMBER_ID = 1",
+                cipher.encrypt("demo@monowave.test"), cipher.encrypt("01012340001"));
+        try {
+            assertThat(postJson("/api/members/account/find-email", null, demoVerify("DEMO_MEMBER")).getResponse().getContentAsString()).contains("\"found\":true");
+            assertThat(postJson("/api/members/account/find-email", null, demoVerify("NEW_PERSON")).getResponse().getContentAsString()).contains("\"found\":false");
+            assertThat(mvc.perform(post("/api/members/identity-verifications/x/demo-subject").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"subject\":\"OTHER\"}")).andReturn().getResponse().getStatus()).isEqualTo(400);
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER SET CI_HASH = ? WHERE MEMBER_ID = 1", ci);
+            jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE MEMBER_ID = 1",
+                    d.get("EMAIL_ENC"), d.get("MOBILE_PHONE_NUMBER_ENC"));
+        }
+    }
+
+    private Cookie demoVerify(String subject) throws Exception {
+        MvcResult s = mvc.perform(post("/api/members/identity-verifications").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"method\":\"MOBILE_PHONE\",\"purpose\":\"FIND_EMAIL\"}")).andReturn();
+        String txn = JsonPath.read(s.getResponse().getContentAsString(), "$.transactionNo");
+        assertThat(mvc.perform(post("/api/members/identity-verifications/" + txn + "/demo-subject").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"subject\":\"" + subject + "\"}")).andReturn().getResponse().getStatus()).isEqualTo(204);
+        return mvc.perform(post("/api/members/identity-verifications/" + txn + "/complete")).andReturn().getResponse().getCookie("SHOP_IDV");
     }
 
     // ---- 가입 약관 버전 ----

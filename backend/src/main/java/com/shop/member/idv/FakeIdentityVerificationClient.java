@@ -60,6 +60,12 @@ public class FakeIdentityVerificationClient implements IdentityVerificationClien
                 "Y".equals(d.getForeignerYn()), phone, d.getMobileCarrierCd(), "DEMO-CI-" + memberId));
     }
 
+    /** 데모 창에서 "데모 회원"을 고르면 (구현 IM-521 A): 그 회원의 지금 값과 CI DEMO-CI-{회원 ID}를 이 거래의 결과로 덮어쓴다 */
+    public void actAs(String transactionNo, long memberId) {
+        prepared.remove(transactionNo);
+        startedForMember(transactionNo, memberId);
+    }
+
     /** 테스트: 이 거래번호의 결과를 정한다(같은 CI로 두 번 가입, 만 14세 미만, 실패 등). */
     public void prepare(String transactionNo, IdentityResult result) {
         prepared.put(transactionNo, result);

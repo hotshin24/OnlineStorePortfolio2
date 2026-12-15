@@ -210,7 +210,7 @@ shop:
     # 비밀번호 재설정 링크 (C-295 A, 구현 IM-371 A·IM-372 A). 토큰은 주소의 # 뒤에 붙는다
     password-reset:
       link-validity: 30m              # MEMBER_POLICY PASSWORD_RESET_LINK_VALID_PERIOD
-      url: ${SHOP_PASSWORD_RESET_URL:http://localhost:3000/account/reset-password}
+      url: ${SHOP_PASSWORD_RESET_URL:http://localhost:3000/reset-password}
       resend-interval: 60s
     # 동의 행 문서 버전 (C-299 A, 구현 IM-378 A). 가입 트랜잭션이 복사하고 요청 본문 값은 쓰지 않는다. 문서를 바꾸면 이 값을 고친다
     terms-versions:
@@ -224,3 +224,4 @@ shop:
     # 본인인증 업체 (IM-24 A). 업체 계약 전이라 가짜 구현(fake)만 있다
     identity-verification:
       client: fake
+      demo-member-id: 1               # 데모 창 "Demo member"가 인증할 회원 (가짜 업체일 때만, 구현 IM-521 A, DemoSeed 회원 1)

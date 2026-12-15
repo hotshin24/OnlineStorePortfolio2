@@ -43,3 +43,25 @@ export async function completeVerification(
   );
   if (!res.ok) throw new Error("complete");
 }
+
+export type DemoSubject = "DEMO_MEMBER" | "NEW_PERSON";
+
+/**
+ * 데모 창의 "누구로 인증할지" (구현 IM-521 A): 실제 업체 창에서 사람이 자기 정보를 넣는 자리를 데모 창이 대신한다.
+ * 백엔드 가짜 업체가 켜져 있을 때만 있는 API이고, 실제 업체로 바꾸면 이 호출과 데모 창 선택을 함께 지운다.
+ */
+export async function setDemoSubject(
+  transactionNo: string,
+  subject: DemoSubject,
+): Promise<void> {
+  const res = await fetch(
+    `/api/members/identity-verifications/${encodeURIComponent(transactionNo)}/demo-subject`,
+    {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject }),
+    },
+  );
+  if (!res.ok) throw new Error("demo-subject");
+}

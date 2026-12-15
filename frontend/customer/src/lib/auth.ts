@@ -3,6 +3,7 @@
 import { channelFromUserAgent } from "@/lib/channel";
 
 // 회원 인증 API 호출 (고객 06, 구현 IM-462~IM-466). 리프레시 토큰은 HttpOnly 쿠키라 화면이 다루지 않는다 (IM-25 A).
+// call은 로그인 없이 부르는 회원 API(계정 찾기 lib/recovery.ts 등)도 함께 쓴다.
 
 export type ApiError = { status: number; code?: string; detail?: string };
 
@@ -10,7 +11,7 @@ function channel() {
   return channelFromUserAgent(navigator.userAgent);
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
     credentials: "same-origin",
@@ -33,7 +34,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       detail: body.detail,
     } satisfies ApiError;
   }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+  // 204·202처럼 본문이 없는 성공도 받는다 (재설정 링크 요청은 202 빈 본문)
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 /** 이 브라우저의 기기 식별값: 처음 로그인할 때 한 번 만들어 둔다 (기기·세션 행, C-205 A) */
