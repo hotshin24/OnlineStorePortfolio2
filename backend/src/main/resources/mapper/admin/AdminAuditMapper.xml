@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 감사 기록 조회: 개인정보 접속 기록 점검, 관리자 작업 로그, 데이터 변경 로그 (구현 IM-522 A~IM-529 A, 관리자 시스템 화면 ①②).
+     세 로그는 월 파티션이라 언제나 기간 조건을 건다(파티션 제거). 행 ID만으로 찾는 상세도 PK (ID, 일시)의 앞 칸으로 찾는다. -->
+<mapper namespace="com.shop.admin.query.AdminAuditMapper">
+
+    <!-- ================================================================ 접속 기록 -->
+    <sql id="accessCols">
+        a.PII_ACCESS_LOG_ID AS piiAccessLogId, a.ACCESSED_AT AS accessedAt, a.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS adminNm,
+        a.ATTEMPTED_LOGIN_ID_VAL AS attemptedLoginId, a.ACCESS_TYPE_CD AS accessTypeCd, a.SCREEN_FUNCTION_CD AS screenFunctionCd,
+        a.ACCESS_REASON_CD AS accessReasonCd, a.ACCESS_REASON_DESC AS accessReasonDesc, a.SUBJECT_TYPE_CD AS subjectTypeCd,
+        a.SUBJECT_REF_VAL AS subjectRefVal, a.SUBJECT_CNT AS subjectCnt, a.RESULT_CD AS resultCd, a.FAILURE_REASON_CD AS failureReasonCd
+    </sql>
+
+    <sql id="accessWhere">
+        <where>
+            a.ACCESSED_AT &gt;= #{f.from} AND a.ACCESSED_AT &lt; #{f.to}
+            <if test="f.accessTypes != null"> AND a.ACCESS_TYPE_CD IN
+                <foreach collection="f.accessTypes" item="t" open="(" separator="," close=")">#{t}</foreach></if>
+            <if test="f.adminUserId != null"> AND a.ADMIN_USER_ID = #{f.adminUserId}</if>
+            <if test="f.subjectTypeCd != null"> AND a.SUBJECT_TYPE_CD = #{f.subjectTypeCd}</if>
+            <if test="f.subjectRefVal != null"> AND a.SUBJECT_REF_VAL = #{f.subjectRefVal}</if>
+            <if test="f.resultCd != null"> AND a.RESULT_CD = #{f.resultCd}</if>
+        </where>
+    </sql>
+
+    <select id="countAccess" resultType="long">
+        SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG a <include refid="accessWhere"/>
+    </select>
+
+    <select id="findAccess" resultType="map">
+        SELECT <include refid="accessCols"/>
+          FROM SYS_PII_ACCESS_LOG a
+          LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = a.ADMIN_USER_ID
+          <include refid="accessWhere"/>
+         ORDER BY a.ACCESSED_AT DESC, a.PII_ACCESS_LOG_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- 회원별 열람 이력: 업무 유형별 건수 (화면 ⑤) -->
+    <select id="countAccessByType" resultType="map">
+        SELECT a.ACCESS_TYPE_CD AS accessTypeCd, COUNT(*) AS cnt
+          FROM SYS_PII_ACCESS_LOG a <include refid="accessWhere"/>
+         GROUP BY a.ACCESS_TYPE_CD
+    </select>
+
+    <select id="findAccessDetail" resultType="map">
+        SELECT <include refid="accessCols"/>, a.ADMIN_SESSION_ID AS adminSessionId, a.ACCESS_IP AS accessIp, a.USER_AGENT_VAL AS userAgent,
+               a.QUERY_CONDITION_CN AS queryConditionCn, a.QUERY_BASE_AT AS queryBaseAt, a.ADMIN_ACTION_LOG_ID AS adminActionLogId
+          FROM SYS_PII_ACCESS_LOG a
+          LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = a.ADMIN_USER_ID
+         WHERE a.PII_ACCESS_LOG_ID = #{id}
+    </select>
+
+    <!-- ================================================================ 점검 요약 (화면 ④, 구현 IM-527 A·IM-528 A) -->
+    <select id="reviewCounts" resultType="map">
+        SELECT SUM(a.ACCESS_TYPE_CD = 'DOWNLOAD' AND a.RESULT_CD = 'SUCCESS') AS downloadCnt,
+               SUM(a.ACCESS_TYPE_CD = 'DOWNLOAD' AND a.RESULT_CD = 'SUCCESS' AND a.SUBJECT_CNT &gt;= #{bulkCnt}) AS bulkDownloadCnt,
+               SUM(a.ACCESS_REASON_CD = 'OTHER') AS otherReasonCnt,
+               SUM(a.ACCESS_TYPE_CD IN ('LOGIN_FAILURE', 'MFA_FAILURE')) AS loginFailureCnt,
+               SUM(a.RESULT_CD = 'FAILURE' AND a.FAILURE_REASON_CD = 'NO_PERMISSION') AS noPermissionCnt,
+               SUM(a.ACCESS_TYPE_CD IN ('VIEW', 'UNMASK', 'UPDATE', 'DOWNLOAD', 'DELETE', 'BULK_VIEW') AND a.RESULT_CD = 'SUCCESS') AS piiAccessCnt
+          FROM SYS_PII_ACCESS_LOG a
+         WHERE a.ACCESSED_AT &gt;= #{from} AND a.ACCESSED_AT &lt; #{to}
+    </select>
+
+    <!-- 업무 시간 판정은 서비스가 한다(영업일 계산 한 곳, IM-527 A). 여기서는 개인정보 처리 유형 6개의 성공 행을 시각 순으로 -->
+    <select id="findPiiAccessForReview" resultType="map">
+        SELECT a.PII_ACCESS_LOG_ID AS piiAccessLogId, a.ACCESSED_AT AS accessedAt, a.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS adminNm,
+               a.ACCESS_TYPE_CD AS accessTypeCd, a.SCREEN_FUNCTION_CD AS screenFunctionCd, a.SUBJECT_TYPE_CD AS subjectTypeCd,
+               a.SUBJECT_REF_VAL AS subjectRefVal, a.SUBJECT_CNT AS subjectCnt
+          FROM SYS_PII_ACCESS_LOG a
+          LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = a.ADMIN_USER_ID
+         WHERE a.ACCESSED_AT &gt;= #{from} AND a.ACCESSED_AT &lt; #{to}
+           AND a.ACCESS_TYPE_CD IN ('VIEW', 'UNMASK', 'UPDATE', 'DOWNLOAD', 'DELETE', 'BULK_VIEW') AND a.RESULT_CD = 'SUCCESS'
+         ORDER BY a.ACCESSED_AT, a.PII_ACCESS_LOG_ID
+    </select>
+
+    <!-- 연속 로그인 실패: 로그인 계열 행을 아이디·시각 순으로 (IM-528 A). 로그아웃은 실패를 끊지 않으므로 뺀다 -->
+    <select id="findLoginEvents" resultType="map">
+        SELECT a.PII_ACCESS_LOG_ID AS piiAccessLogId, a.ACCESSED_AT AS accessedAt, a.ADMIN_USER_ID AS adminUserId,
+               a.ATTEMPTED_LOGIN_ID_VAL AS loginId, a.ACCESS_TYPE_CD AS accessTypeCd, a.ACCESS_IP AS accessIp
+          FROM SYS_PII_ACCESS_LOG a
+         WHERE a.ACCESSED_AT &gt;= #{from} AND a.ACCESSED_AT &lt; #{to}
+           AND a.ACCESS_TYPE_CD IN ('LOGIN_SUCCESS', 'LOGIN_FAILURE', 'MFA_SUCCESS', 'MFA_FAILURE')
+         ORDER BY a.ATTEMPTED_LOGIN_ID_VAL, a.ACCESSED_AT, a.PII_ACCESS_LOG_ID
+    </select>
+
+    <!-- 마지막 점검 완료 (작업 로그 PII_ACCESS_REVIEW, 보관 3년 안) -->
+    <select id="findLastReview" resultType="map">
+        SELECT l.ADMIN_ACTION_LOG_ID AS adminActionLogId, l.LOGGED_AT AS loggedAt, l.ADMIN_USER_ID AS adminUserId,
+               JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.periodFrom')) AS periodFrom,
+               JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.periodTo')) AS periodTo
+          FROM SYS_ADMIN_ACTION_LOG l
+         WHERE l.LOGGED_AT &gt;= #{since} AND l.ACTION_TYPE_CD = 'PII_ACCESS_REVIEW' AND l.RESULT_CD = 'SUCCESS'
+         ORDER BY l.LOGGED_AT DESC, l.ADMIN_ACTION_LOG_ID DESC
+         LIMIT 1
+    </select>
+
+    <!-- ================================================================ 관리자 작업 로그 -->
+    <sql id="actionWhere">
+        <where>
+            l.LOGGED_AT &gt;= #{f.from} AND l.LOGGED_AT &lt; #{f.to}
+            <if test="f.adminUserId != null"> AND l.ADMIN_USER_ID = #{f.adminUserId}</if>
+            <if test="f.actionTypeCd != null"> AND l.ACTION_TYPE_CD = #{f.actionTypeCd}</if>
+            <if test="f.screenFunctionCd != null"> AND l.SCREEN_FUNCTION_CD = #{f.screenFunctionCd}</if>
+            <if test="f.targetTableNm != null"> AND l.TARGET_TABLE_NM = #{f.targetTableNm}</if>
+            <if test="f.targetId != null"> AND l.TARGET_ID = #{f.targetId}</if>
+            <if test="f.resultCd != null"> AND l.RESULT_CD = #{f.resultCd}</if>
+        </where>
+    </sql>
+
+    <sql id="actionCols">
+        l.ADMIN_ACTION_LOG_ID AS adminActionLogId, l.LOGGED_AT AS loggedAt, l.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS adminNm,
+        l.ACTION_TYPE_CD AS actionTypeCd, l.SCREEN_FUNCTION_CD AS screenFunctionCd, l.TARGET_TABLE_NM AS targetTableNm, l.TARGET_ID AS targetId,
+        l.ACTION_REASON_CD AS actionReasonCd, l.ACTION_REASON_DESC AS actionReasonDesc, l.RESULT_CD AS resultCd
+    </sql>
+
+    <select id="countAction" resultType="long">
+        SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG l <include refid="actionWhere"/>
+    </select>
+
+    <select id="findAction" resultType="map">
+        SELECT <include refid="actionCols"/>
+          FROM SYS_ADMIN_ACTION_LOG l
+          LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = l.ADMIN_USER_ID
+          <include refid="actionWhere"/>
+         ORDER BY l.LOGGED_AT DESC, l.ADMIN_ACTION_LOG_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findActionDetail" resultType="map">
+        SELECT <include refid="actionCols"/>, l.REQUEST_IP AS requestIp, CAST(l.REFERENCE_JSON AS CHAR) AS referenceJson
+          FROM SYS_ADMIN_ACTION_LOG l
+          LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = l.ADMIN_USER_ID
+         WHERE l.ADMIN_ACTION_LOG_ID = #{id}
+    </select>
+
+    <!-- ================================================================ 데이터 변경 로그 -->
+    <sql id="changeWhere">
+        <where>
+            c.LOGGED_AT &gt;= #{f.from} AND c.LOGGED_AT &lt; #{f.to}
+            <if test="f.targetTableNm != null"> AND c.TARGET_TABLE_NM = #{f.targetTableNm}</if>
+            <if test="f.targetId != null"> AND c.TARGET_ID = #{f.targetId}</if>
+            <if test="f.changedColumn != null"> AND #{f.changedColumn} MEMBER OF (c.CHANGED_COLUMN_JSON)</if>
+            <if test="f.adminActionLogId != null"> AND c.ADMIN_ACTION_LOG_ID = #{f.adminActionLogId}</if>
+            <if test="f.changeChannelCd != null"> AND c.CHANGE_CHANNEL_CD = #{f.changeChannelCd}</if>
+        </where>
+    </sql>
+
+    <!-- 목록에는 값을 넣지 않는다 (구현 IM-524 A) -->
+    <sql id="changeCols">
+        c.DATA_CHANGE_LOG_ID AS dataChangeLogId, c.LOGGED_AT AS loggedAt, c.TARGET_TABLE_NM AS targetTableNm, c.TARGET_ID AS targetId,
+        CAST(c.CHANGED_COLUMN_JSON AS CHAR) AS changedColumnJson, c.CHANGE_CHANNEL_CD AS changeChannelCd, c.ADMIN_ACTION_LOG_ID AS adminActionLogId,
+        c.CREATED_BY_TYPE_CD AS changedByTypeCd, c.CREATED_BY AS changedBy
+    </sql>
+
+    <select id="countChange" resultType="long">
+        SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG c <include refid="changeWhere"/>
+    </select>
+
+    <select id="findChange" resultType="map">
+        SELECT <include refid="changeCols"/>
+          FROM SYS_DATA_CHANGE_LOG c
+          <include refid="changeWhere"/>
+         ORDER BY c.LOGGED_AT DESC, c.DATA_CHANGE_LOG_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findChangeDetail" resultType="map">
+        SELECT <include refid="changeCols"/>, CAST(c.BEFORE_VALUE_JSON AS CHAR) AS beforeValueJson, CAST(c.AFTER_VALUE_JSON AS CHAR) AS afterValueJson,
+               c.CHANGE_REASON_DESC AS changeReasonDesc
+          FROM SYS_DATA_CHANGE_LOG c
+         WHERE c.DATA_CHANGE_LOG_ID = #{id}
+    </select>
+
+    <!-- 로그인 수단 행의 회원 (변경 로그 상세의 정보주체, 구현 IM-524 A). 지워진 행이면 NULL -->
+    <select id="findLoginAccountMember" resultType="java.lang.Long">
+        SELECT MEMBER_ID FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_ACCOUNT_ID = #{id}
+    </select>
+</mapper>

@@ -232,7 +232,10 @@ public enum ErrorCode {
     PAYMENT_MANUAL_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 수동 확정 입력값 잘못 (확정 결과·사유·승인 금액·거래 번호·메모)
     PAYMENT_CANCEL_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 결제 취소
     REFUND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 환불 요청
-    REFUND_NOT_REJUDGEABLE(HttpStatus.CONFLICT);           // 금액 대사 필요 보류가 아닌 환불 요청 (IM-500 A)
+    REFUND_NOT_REJUDGEABLE(HttpStatus.CONFLICT),           // 금액 대사 필요 보류가 아닌 환불 요청 (IM-500 A)
+    AUDIT_PERIOD_INVALID(HttpStatus.BAD_REQUEST),          // 감사 기록 조회 기간이 잘못되었거나 상한을 넘음 (구현 IM-525 A)
+    AUDIT_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 감사 기록 조회 조건·점검 완료 입력값 잘못 (구현 IM-522 A, IM-529 A)
+    AUDIT_LOG_NOT_FOUND(HttpStatus.NOT_FOUND);             // 없는 접속 기록·작업 로그·데이터 변경 로그 (구현 IM-522 A)
 
     private final HttpStatus status;
 

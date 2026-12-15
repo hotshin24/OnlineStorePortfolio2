@@ -50,4 +50,21 @@ public class ActionLogWriter {
         r.referenceJson = referenceJson;
         mapper.insertActionLog(r);
     }
+
+    /** 대상 없는 작업 + 사유 상세 (접속 기록 점검 완료 PII_ACCESS_REVIEW, SY-34 A, 구현 IM-529 A). 새 작업 로그 ID를 돌려준다 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public long writeWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
+                                String reasonDesc, LocalDateTime at) {
+        ActionLogRow r = new ActionLogRow();
+        r.loggedAt = at;
+        r.adminUserId = adminUserId;
+        r.actionTypeCd = actionTypeCd;
+        r.screenFunctionCd = screenFunctionCd;
+        r.requestIp = requestIp == null ? "-" : requestIp;
+        r.resultCd = "SUCCESS";
+        r.referenceJson = referenceJson;
+        r.actionReasonDesc = reasonDesc;
+        mapper.insertActionLog(r);
+        return r.adminActionLogId;
+    }
 }

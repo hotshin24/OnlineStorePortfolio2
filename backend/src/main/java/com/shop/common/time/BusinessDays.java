@@ -22,4 +22,9 @@ public final class BusinessDays {
         }
         return x;
     }
+
+    /** 영업일인가 (토·일이 아님). 접속 기록 점검의 업무 시간 밖 판정도 이것을 쓴다 (구현 IM-527 A) */
+    public static boolean isBusinessDay(LocalDate d) {
+        return d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY;
+    }
 }
