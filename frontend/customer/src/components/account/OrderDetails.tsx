@@ -282,8 +282,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           <p>All items in this order will be canceled and {formatPrice(order.paymentAmt)} will be refunded to your original payment method.</p>
         ) : (
           <p>
-            Confirm that you received {pending?.kind === "confirm" ? pending.name : ""}. After confirming, returns for a change of mind are no
-            longer accepted.
+            Confirm that you received {pending?.kind === "confirm" ? pending.name : ""}. This can&apos;t be undone. You can still request a return
+            within the return period after delivery.
           </p>
         )}
       </ConfirmDialog>
