@@ -25,7 +25,8 @@ REUSE = {}
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 3단계 운영 기반 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -43,7 +44,7 @@ for c, s in ADM_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in 
 
 def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수), 표시는 1차·2차만
     ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
-    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+    return _PP.earliest(ps)
 
 # 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서)
 G = []
@@ -54,7 +55,7 @@ for col in USES:
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     ucols = uses + [(t, c) for rc, s in ADM_SAME.items() if s == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
-    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    ph = _PP.earliest(cphase(t, c[0]) for t, c in ucols)
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
@@ -149,7 +150,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 알림 도메인 코드 (제안)</h1>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 알림 정책 그룹 1개 · 새 코드 값 {NV - NPV}개 + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 없음</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
-        '· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 테이블은 모두 1차이고, 2차 알림 종류·업무 참조 유형·선물 받는 사람 값은 값 차수가 2차다.<br>'
+        '· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 테이블은 모두 1차이고, 2차 이후 알림 종류·업무 참조 유형·선물 받는 사람 값은 값 차수가 그 기능의 차수(2·3·4차, 차수 계획 차수-8 A)다.<br>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'

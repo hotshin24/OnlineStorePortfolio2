@@ -44,7 +44,8 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX, ON = '☐', '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 3단계 운영 기반 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
@@ -101,7 +102,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 결정 경위는 <code>운영기반_컬럼검토_결정.pdf</code>의 ST 질문에 있다. 회색 행: 공통 컬럼 (시스템 6개).<br>'
         '· MySQL 8.4 표기: 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A). 원화 금액은 <code>DECIMAL(15,0)</code>.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 판매 채널 두 컬럼은 회원 그룹 <code>SALES_CHANNEL</code>(1001)을 재사용하고 값 행을 펼친다.<br>'
-        '· 정책값(재집계 일수, UTM 조회 최대 기간)은 공통코드 <code>STAT_POLICY</code> 그룹에 있다 (CM-15 A). 2차 통계 목록은 정책명세 부록에 있다 (ST-4 A).<br>'
+        '· 정책값(재집계 일수, UTM 조회 최대 기간)은 공통코드 <code>STAT_POLICY</code> 그룹에 있다 (CM-15 A). 2차 이후 통계 목록은 정책명세 부록에 있다 (ST-4 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 2개 테이블 모두 1차.<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'

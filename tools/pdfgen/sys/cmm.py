@@ -15,7 +15,8 @@ EXTRA = [{'gid': 0, 'codes': J[3]['pii_values']['codes']}, {'gid': 0, 'codes': J
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 3단계 운영 기반 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -28,7 +29,7 @@ for c, g in REUSE.items():  # 재사용 값은 회원 그룹 값과 같아야 �
 
 def vph(col, code):
     ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
-    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+    return _PP.earliest(ps)
 
 G = []  # (그룹 코드, 컬럼, 한글, 영문, 쓰는 곳, CHECK, 차수, 값)
 for col in USES:
@@ -38,10 +39,11 @@ for col in USES:
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     if col == 'TARGET_TABLE_NM': ko, en = '범용 상태 이력 대상 테이블', 'Status History Target Table'
     ck = 'Y' if any('CK' in c[6] for _, c in uses) else 'N'
-    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in uses) else '2차'
+    ph = _PP.earliest(cphase(t, c[0]) for t, c in uses)
     G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in uses), ck, ph, list(CODES[col])))
 # 컬럼 없는 그룹 (SY-6 A): 기록 방식, 데이터 변경 대상(코드 = 일련 키 DCT_0001, ATTR1 테이블, ATTR2 컬럼, ATTR3 기록 방식, ATTR4 차수)
-def _dct_phase(tn):  # 대상 테이블 차수
+def _dct_phase(tn):  # 대상 테이블 차수: 1차 테이블은 아래 표, 나머지는 차수 계획표 (3단계 운영 기반 2026-12-15)
+    if tn in _PP.PLAN: return _PP.PLAN[tn]
     return {'MBR_MEMBER': '1차', 'MBR_MEMBER_DETAIL': '1차', 'MBR_LOGIN_ACCOUNT': '1차', 'PRD_SKU': '1차', 'INV_STOCK': '1차', 'SYS_CODE': '1차', 'PRM_DISCOUNT_POLICY': '2차',
             'PRD_STYLE': '1차', 'PRD_STYLE_CONTENT': '1차', 'PRD_STYLE_SALE_DETAIL': '1차', 'PRD_SET_COMPONENT': '1차', 'PRD_STYLE_MEDIA': '1차',
             'PRM_DISPLAY_SECTION': '2차', 'PRM_DISPLAY_SECTION_ITEM': '2차', 'PRM_REVIEW': '2차', 'CLM_INQUIRY': '2차', 'SCM_FREEBIE_ITEM': '2차', 'SCM_SUPPLY_ITEM': '2차',

@@ -60,14 +60,14 @@ P = [
   ('1차 시드 역할은 최고 관리자, 계정·권한 관리, MD, 가격 결재, 물류, 결제 운영, 고객 응대, 개인정보 보호 담당 8개다. 역할마다 가진 권한은 부록 2와 같다.', 'AD-12 A, AD-40 B, AD-41 A'),
   ('수동 등급 지정 같은 회원 등록·수정 권한은 최고 관리자만 가진다. 등급을 올리면 할인율과 무료배송이 바뀌어 비용이 생기는데 1차에는 승인 절차가 없기 때문이다. 고객 응대는 회원을 조회만 한다.', 'AD-40 B'),
   ('개인정보 보호 담당 `PRIVACY_OFFICER`는 개인정보 접속 기록 점검, 파기 결과 확인, 접근 권한 정기 점검을 맡는다. 점검하는 사람과 점검받는 사람을 나누려고 1차부터 둔다.', 'AD-41 A, AD-25 A, 배치 BT-31 A, 시스템 SY-34 A'),
-  ('2차에 개인정보 보호 담당 `PRIVACY_OFFICER`는 고객센터 문의 유형 중 개인정보 요구·권리침해 요청의 담당 팀도 맡는다(문의 유형 `ATTR3`). 나머지 문의 유형의 담당 팀은 고객 응대 `CUSTOMER_SERVICE`다.', 'AD-30 A, AD-41 A, 고객센터 CL-75 A'),
-  ('2차 권한 행 (메뉴 `CLM_INQUIRY`, 동작 개인정보 마스킹 해제 `PII_UNMASK`)은 문의 민감 증빙(위임장·가족관계증명서·신분증 사본)을 여는 권한이다. 인터넷망 차단 대상은 N이고, 개인정보 보호 담당·최고 관리자에게 준다. 열 때마다 개인정보 접속 기록 1행.', 'AD-31 A, 고객센터 CL-73 A, AD-26 A'),
-  ('2차에 역할 재무 담당 `FINANCE`와 재무 승인자 `FINANCE_APPROVER`를 더한다. 정산 메뉴는 대사 `SCM_SETTLEMENT_RECONCILIATION`, 제휴 지급 `SCM_SETTLEMENT_AFFILIATE`, 손실·조정 `SCM_SETTLEMENT_ADJUSTMENT`, 월 마감·보고 `SCM_SETTLEMENT_CLOSING` 4개다. 재무 담당은 조회·등록·자료 내려받기, 재무 승인자는 조회·승인·자료 내려받기를 가진다.', 'AD-32 A, 정산 WC-51 A'),
-  ('2차 권한 행 (메뉴 `SCM_SETTLEMENT_AFFILIATE`, 동작 다운로드 `DOWNLOAD`)은 제휴처 주민등록번호가 든 지급명세서 파일을 만드는 권한이고 재무 승인자에게 준다. 인터넷망 차단 대상은 Y다. 화면에서 원문을 보는 권한은 두지 않는다. 파일을 만들 때마다 접속 기록에 대상 제휴처가 남는다.', 'AD-33 A, 정산 WC-53 A, AD-26 A'),
-  ('2차에 역할 생산 담당 `PRODUCTION`과 생산 결재자 `PRODUCTION_APPROVER`를 더한다. 생산·소싱 메뉴는 협력사 `SCM_SUPPLIER`, 발주·변경 `SCM_PURCHASE_ORDER`, 납기·검품·견본·로트 `SCM_PRODUCTION_QUALITY`, 선적·원가 `SCM_IMPORT_COST`, 매입·지급 `SCM_SUPPLIER_PAYMENT` 5개다. '
+  ('3차에 개인정보 보호 담당 `PRIVACY_OFFICER`는 고객센터 문의 유형 중 개인정보 요구·권리침해 요청의 담당 팀도 맡는다(문의 유형 `ATTR3`). 나머지 문의 유형의 담당 팀은 고객 응대 `CUSTOMER_SERVICE`다.', 'AD-30 A, AD-41 A, 고객센터 CL-75 A'),
+  ('3차 권한 행 (메뉴 `CLM_INQUIRY`, 동작 개인정보 마스킹 해제 `PII_UNMASK`)은 문의 민감 증빙(위임장·가족관계증명서·신분증 사본)을 여는 권한이다. 인터넷망 차단 대상은 N이고, 개인정보 보호 담당·최고 관리자에게 준다. 열 때마다 개인정보 접속 기록 1행.', 'AD-31 A, 고객센터 CL-73 A, AD-26 A'),
+  ('4차에 역할 재무 담당 `FINANCE`와 재무 승인자 `FINANCE_APPROVER`를 더한다. 정산 메뉴는 대사 `SCM_SETTLEMENT_RECONCILIATION`, 제휴 지급 `SCM_SETTLEMENT_AFFILIATE`, 손실·조정 `SCM_SETTLEMENT_ADJUSTMENT`, 월 마감·보고 `SCM_SETTLEMENT_CLOSING` 4개다. 재무 담당은 조회·등록·자료 내려받기, 재무 승인자는 조회·승인·자료 내려받기를 가진다.', 'AD-32 A, 정산 WC-51 A'),
+  ('4차 권한 행 (메뉴 `SCM_SETTLEMENT_AFFILIATE`, 동작 다운로드 `DOWNLOAD`)은 제휴처 주민등록번호가 든 지급명세서 파일을 만드는 권한이고 재무 승인자에게 준다. 인터넷망 차단 대상은 Y다. 화면에서 원문을 보는 권한은 두지 않는다. 파일을 만들 때마다 접속 기록에 대상 제휴처가 남는다.', 'AD-33 A, 정산 WC-53 A, AD-26 A'),
+  ('4차에 역할 생산 담당 `PRODUCTION`과 생산 결재자 `PRODUCTION_APPROVER`를 더한다. 생산·소싱 메뉴는 협력사 `SCM_SUPPLIER`, 발주·변경 `SCM_PURCHASE_ORDER`, 납기·검품·견본·로트 `SCM_PRODUCTION_QUALITY`, 선적·원가 `SCM_IMPORT_COST`, 매입·지급 `SCM_SUPPLIER_PAYMENT` 5개다. '
    '생산 담당은 협력사·발주·품질·선적 조회·등록과 매입·지급 조회, 협력사 담당자 연락처 가림 해제(`PII_UNMASK`, 열 때마다 접속 기록)를 가진다. 생산 결재자는 발주 조회·승인(작성자와 결재자가 다른지 앱 검사)을 가진다. '
-   '재무 담당은 협력사·선적 조회와 매입·지급 조회·등록(지급 요청), 재무 승인자는 매입·지급 승인을 가진다. 담당 범위는 브랜드다. 그래서 한 사람이 발주부터 송금까지 하지 못한다. 2차라 시드에는 넣지 않는다.', 'AD-34 A, 생산·소싱 WC-254 A, AD-32 A'),
-  ('2차에 역할 창고 책임자 `WAREHOUSE_MANAGER`를 더한다. 창고 메뉴는 창고 작업 `SCM_WAREHOUSE_WORK`, 창고 확정·승인 `SCM_WAREHOUSE_APPROVAL`, 창고 기준 `SCM_WAREHOUSE_SETUP` 3개다. '
+   '재무 담당은 협력사·선적 조회와 매입·지급 조회·등록(지급 요청), 재무 승인자는 매입·지급 승인을 가진다. 담당 범위는 브랜드다. 그래서 한 사람이 발주부터 송금까지 하지 못한다. 4차라 시드에는 넣지 않는다.', 'AD-34 A, 생산·소싱 WC-254 A, AD-32 A'),
+  ('4차에 역할 창고 책임자 `WAREHOUSE_MANAGER`를 더한다. 창고 메뉴는 창고 작업 `SCM_WAREHOUSE_WORK`, 창고 확정·승인 `SCM_WAREHOUSE_APPROVAL`, 창고 기준 `SCM_WAREHOUSE_SETUP` 3개다. '
    '물류 `LOGISTICS`와 창고 책임자는 창고 작업 조회·등록(입고·검수·피킹·선반 이동·실사 줄 입력)을 가지고, 창고 책임자만 확정·승인(실사 확정, 처분 승인, 로트 출고 중지 켜기·끄기, 작업자와 확정자가 다른지 앱 검사)과 창고 기준 등록(세트 가공 기준, 로케이션 규칙)을 가진다. '
    '창고 기준 메뉴는 1차부터 있고 1차에는 물류가 등록하다가(부록 2), 창고 책임자가 생기면 등록 권한을 물류에서 옮긴다. 1차 권한 (`DLV_SHIPMENT`, `WRITE`)은 그대로이고, 창고 작업은 담당 범위에 그 창고가 있는 관리자만 한다(구현 IM-121 A). 역할과 나머지 메뉴 2개는 2차라 시드에 넣지 않는다.', 'AD-35 A, 창고 WC-189 A, AD-34 A, AD-38 A'),
   ('권한 행의 인터넷망 차단 대상 표시는 Flyway 시드가 정한다. 계정·권한 관리 메뉴의 등록·수정(권한 설정), 개인정보 다운로드, 개인정보 삭제(파기) 행이 Y다. 1차에는 회원 다운로드, 주문 다운로드, 관리자 계정 등록·수정, 역할·권한 등록·수정 4행이다. 차단 대상자는 Y 권한을 가진 역할의 회수되지 않은 보유자로 뽑고, 차단은 인프라가 한다.', 'AD-26 A, AD-43 A, 6조의2 1항, 시행령 30조 1항 3호 나목'),
@@ -148,8 +148,10 @@ OPEN = [
  '[확인 필요: 인프라] 관리자 화면 허용 대역과 VPN 구성.',
 ]
 # 1차 표시: 8개 테이블이 모두 1차라 모든 항이 1차다 (1차-4 A).
-P1 = {(ci, ti): [n for n, it in enumerate(items, 1) if not it[0].startswith('2차')] for ci, (_c, arts) in enumerate(P, 1) for ti, items in arts}  # "2차"로 시작하는 항만 뺌 (AD-30 A·AD-31 A)
-P1_NOTE = ('초록 글자는 1차(코드로 처음 구현하는 범위, 2026-11-28 사용자 결정)에 반영되는 항이다. 관리자 테이블 8개가 모두 1차라 "2차"로 시작하는 항(고객센터·정산·생산용 역할·권한, AD-30 A~AD-35 A) 말고는 모두 1차다.')
+import re as _re, os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP
+_LATER = lambda t: _re.match(r'[234]차(에 | 권한 행)', t)  # "n차에 …"·"n차 권한 행"으로 시작하는 항 (3단계 운영 기반 2026-12-15, 전에는 "2차"로 시작하는 항이라 "2차 인증 …" 항도 빠졌음)
+P1 = {(ci, ti): [n for n, it in enumerate(items, 1) if not _LATER(it[0])] for ci, (_c, arts) in enumerate(P, 1) for ti, items in arts}  # "2차"로 시작하는 항만 뺌 (AD-30 A·AD-31 A)
+P1_NOTE = ('초록 글자는 1차(코드로 처음 구현하는 범위, 2026-11-28 사용자 결정)에 반영되는 항이다. 관리자 테이블 8개가 모두 1차라 "n차에"·"n차 권한 행"으로 시작하는 항(3차 고객센터용 역할 일·권한, 4차 정산·생산·창고용 역할·권한, AD-30 A~AD-35 A, 차수 계획 차수-2 A) 말고는 모두 1차다. ' + _PP.POLICY_NOTE)
 _AN = {x[0]: x[1].split(' (')[0] for x in _D.CODES['PERMISSION_ACTION_CD']}
 _AN['EXPORT'] = '자료 내려받기'
 _j = lambda a: ', '.join(_AN[x] for x in a)
@@ -161,3 +163,9 @@ APPENDIX = [
   [(k, f'{n} `{r}`', '모든 메뉴의 모든 동작' if r == 'SUPER_ADMIN' else ' · '.join(f'{next(x[1] for x in _D.MENUS if x[0] == m)}: {_j(a)}' for m, a in _D.ROLE_ACTIONS[r].items()), s) for k, (r, n, s, p) in enumerate(_D.ROLES, 1)],
   '관리자에게 역할을 여러 개 주면 권한은 합집합이다 (AD-10 A). 여기 없는 공통코드·정책값, 영업일 달력 수정, 외부 업체 수정, 배치 수동 실행, 재고 등급 기준 승인은 최고 관리자만 한다.'),
 ]
+
+# 3단계 운영 기반 (2026-12-15, 차수-9 B): 1차가 아닌 항의 차수는 항 첫머리 "n차"
+PDEFAULT = '2차'
+PN_CLAUSE = {}
+PN = {(ci, ti): {n: it[0][:2] for n, it in enumerate(items, 1) if _LATER(it[0])} for ci, (_c, arts) in enumerate(P, 1) for ti, items in arts}
+PN = {k: v for k, v in PN.items() if v}

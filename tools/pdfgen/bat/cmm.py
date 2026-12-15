@@ -24,7 +24,8 @@ REUSE = {}
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 3단계 운영 기반 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -42,7 +43,7 @@ for c, s in ADM_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in 
 
 def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수), 표시는 1차·2차만
     ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
-    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+    return _PP.earliest(ps)
 
 # 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서)
 G = []
@@ -53,7 +54,7 @@ for col in USES:
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     ucols = uses + [(t, c) for rc, s in ADM_SAME.items() if s == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
-    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    ph = _PP.earliest(cphase(t, c[0]) for t, c in ucols)
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)

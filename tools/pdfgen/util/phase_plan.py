@@ -75,6 +75,12 @@ def later(phase):
     return max(phase, key=lambda p: int(p[0])) if isinstance(phase, (list, tuple)) else phase
 
 
+def earliest(phases):
+    """여러 곳에서 쓰는 값·그룹의 차수: 가장 빠른 차수 (3단계 운영 기반, 2026-12-15). 'n차 생성 (m차 사용)' 같은 문자열은 앞 숫자로 센다."""
+    ps = [str(p) for p in phases]
+    return min(ps, key=lambda p: int(p[0])) if ps else '2차'
+
+
 def check():
     """모든 도메인의 1차가 아닌 테이블이 표에 하나씩 있는지 확인한다."""
     import os, sys

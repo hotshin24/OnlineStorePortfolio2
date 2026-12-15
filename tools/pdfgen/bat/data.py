@@ -262,10 +262,10 @@ _D, _M = 'DB_EVENT', 'APPLICATION'
 JOBS = [
  ('BATCH_MONITOR', '배치 감시', 'SYS', _M, '5분마다', 5, 3, 3, 'N', 0, None, None, 'BT-16 A'),
  ('BATCH_RUN_PURGE', '배치 실행 이력 정리', 'SYS', _D, '매월 1일 04:00', 44640, 30, 10, 'Y', 0, None, None, 'BT-23 A'),
- ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'SYS', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, None, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A, 시스템 SY-8 A·SY-23 A(시스템 로그 4개, 검색어 로그는 2차), BT-34 A'),
+ ('PARTITION_MAINTENANCE', '월 파티션 추가·제거', 'SYS', _D, '매월 1일 01:00', 44640, 60, 10, 'Y', 0, None, None, 'BT-19 A, 회원 C-237 A, 주문 OC-255 A, 재고 IC-404 A, 시스템 SY-8 A·SY-23 A(시스템 로그 4개, 검색어 로그는 3차), BT-34 A'),
  ('SYS_CODE_DAILY_CHECK', '공통코드 매일 검증', 'SYS', _M, '매일 05:00', 1440, 30, 10, 'Y', 0, None, None, '공통코드 CM-8 A, CM-12 A, CM-14 A'),
  ('MBR_GRADE_BATCH', '회원 등급 월 산정', 'MBR', _D, '매월 1일 03:00', 44640, 120, 10, 'Y', 0, None, None, '회원결정 14-1~14-4'),
- ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B. 2차에 검색어 로그를 만들 때 회원 ID NULL 단계 추가 (시스템 SY-31 A, BT-35 A)'),
+ ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B. 3차에 검색어 로그를 만들 때 회원 ID NULL 단계 추가 (시스템 SY-31 A, BT-35 A)'),
  ('MBR_PII_PURGE', '회원 개인정보 파기', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, None, '선행 7, 11, 회원 C-89·C-93·C-96'),
  ('PRD_PRICE_APPLY', '가격 행 반영·캐시 갱신', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-77 A, PC-285 A, PC-288 B, PC-290 A'),
  ('PRD_PRICE_APPROVAL_EXPIRY', '가격 결재 기한 경과 정리', 'PRD', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '상품 PC-63 A, PC-293 A'),
@@ -277,7 +277,7 @@ JOBS = [
  ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A'),
  ('ORD_WRITTEN_NOTICE_RESEND', '서면 미교부 주문 다시 보내기', 'ORD', _M, '30분마다', 30, 10, 5, 'N', 0, None, None, '주문 OC-117 A, OC-118 A'),
  ('ORD_REQUEST_IP_PURGE', '주문 요청 IP 3개월 지움', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A'),
- ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A. 2차에 클레임 단계: 주문 행보다 먼저 클레임 번호를 `SYS_RESERVED_KEY`(유형 `CLAIM_NO`)로 옮긴 뒤 상태 이력 → 클레임 상품 → 정산 상세 → 클레임 순으로 같은 트랜잭션에서 지움 (클레임 CL-3 A·CL-40 A, 시스템 SY-50 A, BT-41 A). 2차에 리뷰 단계: 주문 상품보다 먼저 리뷰 미디어·신고·도움돼요 → 리뷰와 그 리뷰의 상태 이력 (리뷰 PM-140 A, 시스템 SY-57 A, BT-48 A)'),
+ ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A. 2차에 클레임 단계: 주문 행보다 먼저 클레임 번호를 `SYS_RESERVED_KEY`(유형 `CLAIM_NO`)로 옮긴 뒤 상태 이력 → 클레임 상품 → 정산 상세 → 클레임 순으로 같은 트랜잭션에서 지움 (클레임 CL-3 A·CL-40 A, 시스템 SY-50 A, BT-41 A). 3차에 리뷰 단계: 주문 상품보다 먼저 리뷰 미디어·신고·도움돼요 → 리뷰와 그 리뷰의 상태 이력 (리뷰 PM-140 A, 시스템 SY-57 A, BT-48 A)'),
  ('ORD_DAILY_CHECK', '주문 매일 검증', 'ORD', _M, '매일 05:20', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-131 A, OC-253 A, OC-316 A'),
  ('PAY_RECON', 'PG 대사', 'PAY', _M, '매일 04:00', 1440, 60, 10, 'Y', 3, 10, None, '결제 7-3 B'),
  ('PAY_CANCEL_INQUIRY', '결과 불명 취소 조회·재시도', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 PYC-123 A, PYC-172 A'),
@@ -305,7 +305,7 @@ JOBS = [
  ('CLM_AUTO_WITHDRAW', '클레임 기한 경과 자동 철회 (회수 기한, 추가 결제 대기 기한)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '클레임 CL-9 A, CL-16 A, CL-25 A, CL-37 A, BT-38 A'),
  ('CLM_DEADLINE_MONITOR', '클레임 기한 감시 (승인·회수·환급 기한)', 'CLM', _M, '매일 09:20', 1440, 10, 5, 'Y', 0, None, None, '클레임 CL-11 A, CL-23 A, 알림 NT-40 A, BT-39 A'),
  ('CLM_PII_PURGE', '클레임 개인정보 파기 (사유 상세·사진, 환불 계좌 마스킹 값·예금주)', 'CLM', _M, '매일 03:45', 1440, 30, 10, 'Y', 0, None, None, '클레임 CL-40 A, 회원 C-270 A, BT-40 A'),
- ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 보상 원인 사고의 존재와 주문 일치 등, 2차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 고객센터 CL-96 A, 배송 DC-219 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A, BT-51 A'),
+ ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 보상 원인 사고의 존재와 주문 일치 등, 3차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 고객센터 CL-96 A, 배송 DC-219 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A, BT-51 A'),
  # 프로모션 작업 (BT-42 A, 2026-12-06, 모두 2차): 테스트 데이터 실행 행의 작업 ID를 지키려고 끝에 더한다
  ('PRM_COUPON_EXPIRE', '회원 쿠폰 만료 (사용 기간이 끝난 발급 쿠폰을 만료로)', 'PRM', _M, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '프로모션 PM-5 A, PM-7 A, PM-8 A, BT-42 A'),
  ('PRM_COUPON_PACK_ISSUE', '등급 월 쿠폰팩 발급', 'PRM', _M, '매월 1일 00:30', 44640, 120, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, 회원 등급 월 산정 뒤, BT-42 A'),
@@ -386,6 +386,10 @@ JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'C
                                'SCM_UNIDENTIFIED_GOODS_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A, BT-53 A, BT-54 A
 # 2026-12-13 1차 작업 목록 다시 맞추기: 2차 테이블에 기대는 작업 5개를 2차로(BT-58 A, BT-60 A, BT-61 A, BT-62 A, BT-63 A), 재고 마감 직후 검사는 재고 대사 `INV_RECON`에 합쳐 지우고(BT-59 A), 출고 요청 생성은 결제 완료 트랜잭션이 만들어 지움(BT-64 A). 1차 시드는 다시 매김(BT-65 A)
 JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC', 'MBR_GRADE_BATCH', 'ORD_GIFT_INPUT_EXPIRY', 'INV_GRADE')})  # INV_GRADE는 BT-68 A
+# 3단계 운영 기반 (2026-12-15, 차수 계획 차수-2 A·차수-8 A): 작업 차수는 그 작업이 다루는 테이블의 차수. 전시·리뷰·고객센터 작업은 3차, 정산·생산·소싱·창고 작업은 4차.
+# 위 줄들은 결정 때 모두 "2차"로 적었다. 클레임·프로모션 쿠폰·결제 이체·배송 사고 작업은 2차 그대로. 미확인 물품 감시는 창고 입고(4차)를 읽어 4차.
+JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
+JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert len(JOBS_P1) == 43, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

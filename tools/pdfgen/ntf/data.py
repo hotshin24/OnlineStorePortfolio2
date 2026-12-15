@@ -328,7 +328,7 @@ TYPES = [
   '`PRM_COUPON_EXPIRING:{회원 ID}:{기준 일자 YYYYMMDD}`', '프로모션 PM-45 A, NT-41 A (정보성 여부 [확인 필요: 법무], 며칠 전은 템플릿 문구 3일)'),
  ('PRM_BUDGET_EXCEEDED', '할인 정책 예산 초과 사용 중지 관리자 알림', 'Promotion Budget Exceeded Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (정책 작성 관리자, 없으면 프로모션 권한 관리자)', '', '',
   '`PRM_BUDGET_EXCEEDED:{할인 정책 ID}`', '프로모션 PM-36 B, 배치 BT-42 A, NT-17 A, NT-42 A (정책당 1번)'),
- # 2026-12-10 운영 기반 넘김 받기로 더함 (NT-44 A~NT-47 A, 모두 2차). 끝에 두고 ntf/cmm.py가 늦은 블록 3(103701~103720, NT-48 A)에서 번호를 준다.
+ # 2026-12-10 운영 기반 넘김 받기로 더함 (NT-44 A~NT-47 A, 결정 때 2차, 차수 계획으로 3차). 끝에 두고 ntf/cmm.py가 늦은 블록 3(103701~103720, NT-48 A)에서 번호를 준다.
  ('PRM_CONTENT_USAGE_EXPIRING', '콘텐츠 사용 허용 종료 사전 알림', 'Content Usage Expiring Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (콘텐츠 담당, 없으면 전시 권한 관리자)', 'PRM_DISPLAY_CONTENT', '',
   '`PRM_CONTENT_USAGE_EXPIRING:{콘텐츠 ID}`', '전시 PM-72 A, 배치 BT-46 A, NT-17 A, NT-44 A (정책값 `USAGE_EXPIRY_NOTICE_DAYS` 7일 전)'),
  ('PRM_CONTENT_USAGE_ENDED', '콘텐츠 사용 허용 종료 알림', 'Content Usage Ended Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (콘텐츠 담당, 없으면 전시 권한 관리자)', 'PRM_DISPLAY_CONTENT', '',
@@ -356,26 +356,26 @@ TYPES = [
  # 2026-12-12 배송 사고 넘김으로 더함 (NT-49 A, 2차). 번호는 늦은 블록 3 끝(103716)
  ('DLV_ACCIDENT_DEADLINE_ALERT', '배송 사고 기한 감시 관리자 알림 (하루 1건)', 'Delivery Accident Deadline Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (사고 담당 관리자, 없으면 출고 권한 (`DLV_SHIPMENT`, `WRITE`) 관리자)', '', '',
   '`DLV_ACCIDENT_DEADLINE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '배송 DC-221 A, 배치 BT-51 A, NT-17 A, NT-49 A'),
- # 2026-12-12 생산·소싱 넘김으로 더함 (NT-50 A, 2차). 번호는 늦은 블록 3 끝(103717~103719)
+ # 2026-12-12 생산·소싱 넘김으로 더함 (NT-50 A, 결정 때 2차, 차수 계획으로 4차). 번호는 늦은 블록 3 끝(103717~103719)
  ('SCM_DELAY_ALERT', '입고 지연 관리자 알림 (하루 1건)', 'Sourcing Delivery Delay Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (발주 담당 관리자)', '', '',
   '`SCM_DELAY_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '생산·소싱 WC-256 A, 배치 BT-52 A, NT-17 A, NT-50 A (건 목록은 템플릿 변수)'),
  ('SCM_PAYMENT_DUE_ALERT', '협력사 지급 기한 관리자 알림 (하루 1건)', 'Supplier Payment Due Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (매입·지급 등록 권한 (`SCM_SUPPLIER_PAYMENT`, `WRITE`)이 있는 관리자마다)', '', '',
   '`SCM_PAYMENT_DUE_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '생산·소싱 WC-256 A·WC-263 A, 배치 BT-52 A, 관리자 AD-34 A, NT-50 A (법정 기한 정책값 `PAYMENT_DUE_ALERT_DAYS` 전부터 매일)'),
  ('SCM_LEADTIME_ALERT', '리드타임 차이 관리자 알림 (하루 1건)', 'Sourcing Lead Time Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (발주 담당 관리자)', '', '',
   '`SCM_LEADTIME_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '생산·소싱 WC-229 A·WC-256 A, 배치 BT-52 A, NT-50 A'),
- # 2026-12-13 창고 본 설계 넘김으로 더함 (NT-51 A, 2차). 번호는 늦은 블록 3이 차서 새 블록 104641~104660
+ # 2026-12-13 창고 본 설계 넘김으로 더함 (NT-51 A, 결정 때 2차, 차수 계획으로 4차). 번호는 늦은 블록 3이 차서 새 블록 104641~104660
  ('SCM_WAREHOUSE_DELAY_ALERT', '창고 작업 지연 관리자 알림 (하루 1건)', 'Warehouse Work Delay Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자)', '', '',
   '`SCM_WAREHOUSE_DELAY_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '창고 WC-155 A·WC-192 A, 배치 BT-53 A, 관리자 AD-35 A, NT-51 A (건 목록은 템플릿 변수)'),
  ('SCM_PACKAGING_SHORTAGE_ALERT', '포장재 차감 부족 관리자 알림', 'Packaging Material Shortage Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자)', '', '',
   '`SCM_PACKAGING_SHORTAGE_ALERT:{사용 일자 YYYYMMDD}:{운영자재 현재고 ID}`', '창고 WC-166 B·WC-192 A, 재고 IC-527 A, 배치 BT-53 A, NT-51 A'),
  ('SCM_LOT_SHIPMENT_STOP_ALERT', '로트 출고 중지 관리자 알림 (켜고 끌 때마다)', 'Lot Shipment Stop Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자와 스타일 담당 MD)', '', '',
   '`SCM_LOT_SHIPMENT_STOP_ALERT:{로트 ID}:{변경 일시 YYYYMMDDHHMISS}`', '창고 WC-133 B·WC-192 A, 재고 IC-534 A, 관리자 AD-35 A, NT-51 A (출고 중지를 바꾸는 트랜잭션이 요청)'),
- # 2026-12-13 창고 법률 검토 넘김으로 더함 (NT-52 A·NT-53 A, 2차). 번호는 같은 블록 104644~104645
+ # 2026-12-13 창고 법률 검토 넘김으로 더함 (NT-52 A·NT-53 A, 결정 때 2차, 차수 계획으로 4차). 번호는 같은 블록 104644~104645
  ('SCM_UNIDENTIFIED_GOODS_ALERT', '미확인 물품 클레임 대조 관리자 알림 (하루 1건, 입고 7일 첫 알림과 30일마다 재확인)', 'Unidentified Goods Claim Match Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (클레임 권한이 있는 관리자, 고객 응대 `CUSTOMER_SERVICE`)', '', '',
   '`SCM_UNIDENTIFIED_GOODS_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '창고 WC-147 A·WC-199 A, 배치 BT-54 A, NT-17 A, NT-52 A, NT-53 A (건 목록과 몇 번째 알림인지는 템플릿 변수)'),
  ('SCM_UNIDENTIFIED_LONG_KEEP_ALERT', '미확인 물품 장기 보관 법무 검토 관리자 알림 (하루 1건, 입고 365일)', 'Unidentified Goods Long Keep Legal Review Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (그 창고 책임자 `WAREHOUSE_MANAGER`, 법무 전달은 창고 책임자가 함)', '', '',
   '`SCM_UNIDENTIFIED_LONG_KEEP_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '창고 WC-197 A·WC-199 A, 배치 BT-54 A, 관리자 AD-35 A, NT-52 A, NT-53 A (처분은 하지 않음)'),
- # 2026-12-13 [일부 반영] 넘김 줄의 남은 일 정리로 더함 (NT-54 B, 2차). 번호는 같은 블록 104646
+ # 2026-12-13 [일부 반영] 넘김 줄의 남은 일 정리로 더함 (NT-54 B, 결정 때 2차, 차수 계획으로 3차). 번호는 같은 블록 104646
  ('PAY_POINT_CLAWBACK_SHORTAGE', '리뷰 적립 회수 부족 관리자 알림 (건마다)', 'Review Point Clawback Shortage Alert', '2차', 'N', (_E,), '', 3, None, '관리자 (결제 메뉴 `PAY_PAYMENT` 권한이 있는 관리자)', '', '',
   '`PAY_POINT_CLAWBACK_SHORTAGE:{적립금 원장 ID}`', '결제 PYC-210 A, NT-17 A, NT-54 B (회수 트랜잭션이 요청, 회원·부족 금액은 템플릿 변수)'),
  ('MBR_PASSWORD_RESET_LINK', '비밀번호 재설정 링크', 'Password Reset Link', '1차', 'N', (_E,), '', 1, None, '회원', 'MBR_LOGIN_ACCOUNT', '',
@@ -464,10 +464,18 @@ CODES = {
    ('APPROVED', '승인', 'Approved', '사용 시작할 수 있음 (CHECK)'),
    ('REJECTED', '반려', 'Rejected', '반려 사유 필수. 고쳐서 새 버전으로 다시 요청')),
 }
-# 값 차수: 2차 알림 종류, 2차 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
-CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): '2차' for x in TYPES if x[3] == '2차'}
+# 3단계 운영 기반 (2026-12-15, 차수 계획 차수-2 A·차수-8 A): 알림 종류 차수는 그 알림을 만드는 기능의 차수. 위 줄들은 결정 때 "2차"로 적었다.
+# 재입고·발매·위시(회원 3차 테이블), 전시·리뷰·고객센터 알림, 리뷰 적립 회수 부족은 3차, 생산·소싱·창고 알림은 4차.
+_T3 = {'MBR_RESTOCK', 'MBR_LAUNCH', 'MBR_WISH_PRICE_DROP', 'PRM_CONTENT_USAGE_EXPIRING', 'PRM_CONTENT_USAGE_ENDED', 'PRM_DISPLAY_MAPPING_FAILED',
+       'PRM_REVIEW_WRITE_REQUEST', 'PRM_REVIEW_REPLIED', 'PRM_REVIEW_OBJECTION_RESULT', 'PRM_REVIEW_TEMP_MEASURE_EXPIRING', 'PRM_REVIEW_RIGHTS_ACTION',
+       'CLM_RIGHTS_ACTION_NOTICE', 'CLM_INQUIRY_ANSWERED', 'CLM_PRIVACY_REQUEST_RESULT', 'CLM_INQUIRY_DEADLINE_ALERT', 'PAY_POINT_CLAWBACK_SHORTAGE'}
+TYPES = [x[:3] + (('3차' if x[0] in _T3 else '4차' if x[0].startswith('SCM_') else x[3]),) + x[4:] for x in TYPES]
+assert all(x[0] in {t[0] for t in TYPES} for x in [(c,) for c in _T3])
+# 값 차수: 2·3·4차 알림 종류, 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
+CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): x[3] for x in TYPES if x[3] != '1차'}
 CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']})
 CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
+CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '3차' for t in ('MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY')})  # 3단계 운영 기반 (2026-12-15)
 
 # 알림 정책값 (공통코드 정책 그룹 `NOTIFICATION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
@@ -492,7 +500,7 @@ CONFIRM = [
  ('법정 통지 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 전자상거래법 통지 3종 60개월은 시행령 6조 1항 2·3호(NT-32 A), 선물 알림은 선물 받는 사람 정보 파기 때까지(NT-33 A), 의무 통지 4종은 의무 이행 증빙 내부 기준 60개월·휴면 안내는 기본 12개월(NT-34 A).', '알림 종류 ATTR5'),
  ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 발송 잠금 2분, 같은 채널 재시도 3회·1분, 결과 조회 대기 5분.', '`NOTIFICATION_POLICY`'),
  ('알림 종류 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 14종과 속성(대체 순서·우선순위·발송 키·반영 대상)을 그대로 확정했다 (NT-56 A).', '`NOTIFICATION_TYPE` 시드'),
- ('2차 항목', '광고 대량 발송(캠페인), 클릭·열람 추적(회원 C-214 클릭 일시), 앱 알림함은 2차 때 묻는다 (NT-27 A). 대량 발송을 발송 테이블과 따로 둘지(NT-3 C)도 그때 다시 본다. 대량 발송 행에 캠페인 ID(`PRM_CAMPAIGN`)를 둘 위치도 그때 정한다 (프로모션 PM-31 B, NT-43 A).', '2차'),
+ ('3차 항목', '광고 대량 발송(캠페인), 클릭·열람 추적(회원 C-214 클릭 일시), 앱 알림함은 3차(마케팅·고객 응대, 차수 계획 차수-2 A) 때 묻는다 (NT-27 A). 대량 발송을 발송 테이블과 따로 둘지(NT-3 C)도 그때 다시 본다. 대량 발송 행에 캠페인 ID(`PRM_CAMPAIGN`)를 둘 위치도 그때 정한다 (프로모션 PM-31 B, NT-43 A).', '2차'),
 ]
 
 PHASE = {t['t']: '1차' for t in T}

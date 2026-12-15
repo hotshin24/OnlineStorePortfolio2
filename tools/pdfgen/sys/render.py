@@ -43,7 +43,8 @@ CSS += ('\n.pw { position:relative; } .ps { position:absolute; left:0; top:0; wh
 def page(title, body): return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{title}</title><style>{CSS}</style></head><body>{body}</body></html>'
 BOX, ON = '☐', '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
-def tphase(t): return PHASE.get(t, '2차')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 3단계 운영 기반 2026-12-15)
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
@@ -92,7 +93,7 @@ body = ('<h1>시스템 (SYS) 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">시스템 도메인 테이블 {len(T)}개 중 1차 {sum(1 for t in T if tphase(t["t"]) == "1차")}개, 2차 {sum(1 for t in T if tphase(t["t"]) != "1차")}개(앱 버전, 검색어 로그, 접근 차단 IP 예외, SY-25 A·SY-27 A). '
+        f'<div class="box">시스템 도메인 테이블 {len(T)}개 중 1차 {sum(1 for t in T if tphase(t["t"]) == "1차")}개, 3차 {sum(1 for t in T if tphase(t["t"]) == "3차")}개(앱 버전, 검색어 로그, 접근 차단 IP 예외, SY-25 A·SY-27 A, 차수 계획 차수-10 A). '
         '선행 결정 6·9·10·12·13이 이름을 정한 범용 테이블과 다른 도메인이 넘긴 테이블(재사용 금지 값, 인증번호, 영업일 달력)이다. 요청 중복 방지 키·공통 요청 실패 로그는 두지 않는다(SY-24 A, SY-28 A). '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
@@ -110,7 +111,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개는 분리 보관만, 시스템 6개, 논리 삭제 3개는 외부 업체·IP 예외만).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A).<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 회원 그룹을 재사용하는 판매 채널·운영체제는 값 행에 회원 번호를, 개인정보 보유 사유는 참조 행 한 줄을 둔다.<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 1차 10개, 2차 3개 (SY-25 A, SY-27 A).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 1차 10개, 3차 3개 (SY-25 A, SY-27 A, 차수 계획 차수-10 A). 값 행의 차수는 기능 차수다(2·3·4차, 차수 계획 차수-8 A, <code>tools/pdfgen/util/phase_plan.py</code>).<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'

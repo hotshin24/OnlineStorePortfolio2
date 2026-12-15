@@ -8,10 +8,11 @@ import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY_UNIT, POLICY_GROUPS, POLICY_LATE
 import importlib.util
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 3단계 운영 기반 2026-12-15)
 def _dom_phase(d):  # 정책값 차수 = 쓰는 테이블 차수 (CM-18 A)
     sp = importlib.util.spec_from_file_location(f'_{d}_data', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', d, 'data.py'))
     m = importlib.util.module_from_spec(sp); sys.path.insert(0, os.path.dirname(sp.origin)); sp.loader.exec_module(m); sys.path.pop(0)
-    return {t['t']: m.PHASE.get(t['t'], '2차') for t in m.T}
+    return {t['t']: _PP.tphase(t['t'], m.PHASE) for t in m.T}
 TPH = {}
 for _d in ('ord', 'pay', 'dlv', 'inv'): TPH.update(_dom_phase(_d))
 OUT = sys.argv[1]
@@ -25,7 +26,7 @@ WMS = json.load(open(sys.argv[8], encoding='utf-8'))['groups']
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -45,7 +46,7 @@ for col in USES:
     ko = re.sub(r'\s*코드$', '', USES[col][0][1][1]); en = re.sub(r'\s*Code$', '', USES[col][0][1][2])
     if gc == 'ATTR_VALUE_TYPE': ko, en = '추가 속성 값 형식', 'Additional Attribute Value Type'
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
-    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    ph = _PP.earliest(cphase(t, c[0]) for t, c in ucols)
     G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in ucols), ck, ph, list(CODES[col]), ''))
 G.append(('POLICY_UNIT', None, '정책값 단위', 'Policy Value Unit', '도메인 정책 그룹(`MEMBER_POLICY` 등)의 `SYS_CODE.ATTR2_VAL` (CM-17 A, 컬럼 없음)', 'N', '1차',
           [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(POLICY_UNIT, 1)], ''))
@@ -94,7 +95,7 @@ for k in POLICY_LATE:
 assert pc - 1 <= CMM_POLICY_LAST_C, f'정책값이 블록({CMM_POLICY_LAST_C})을 넘음'
 assert g - 1 <= 1560, '공통코드 그룹 블록(1541~1560)을 넘음'
 LG = g - 1; PLC = pc - 1
-def pphase(r): return r[12] or ('1차' if any(TPH[t] == '1차' for t in r[9]) else '2차')
+def pphase(r): return r[12] or _PP.earliest(TPH[t] for t in r[9])
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= CMM_POLICY_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 공통코드 블록(그룹 {G0}~{LG}, 값 {C0}~{CMM_LAST_C})과 겹침: 그룹 {_og}, 값 {_oc}'
@@ -132,7 +133,7 @@ for gc, col, ko, en, cols, ck, ph, vals, gd in G:
     body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">SYS</td><td class="n">{ck}</td><td class="n">{ph}</td>'
              f'<td>{il(cols)}</td><td class="n">Y</td>{CKS}</tr>')
 for gc, ko, en, own, rows in PG_:
-    ph = '1차' if any(pphase(r) == '1차' for r in rows) else '2차'
+    ph = _PP.earliest(pphase(r) for r in rows)
     body += (f'<tr><td class="n">{GID[gc]}</td><td class="p">{pn(gc)}</td><td>{ln(ko, en)}</td><td class="ty">{own}</td><td class="n">N</td><td class="n">{ph}</td>'
              f'<td>{il("컬럼 없음 (애플리케이션·배치 판단 로직). 쓰는 테이블은 3장 값 행 설명")}</td><td class="n">Y</td>{CKS}</tr>')
 body += '</table>'
