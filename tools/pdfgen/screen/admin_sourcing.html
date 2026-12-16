@@ -35,12 +35,12 @@ td.k { width: 18px; text-align: center; }
 .pg { break-before: page; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 .screen { width: 60%; } .map { width: 40%; } .screen .left { flex: 2.5; min-width: 0; } .screen .right { flex: 1; min-width: 0; } .screen .right td { white-space: normal; } .screen td, .screen th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; padding: 1px 3px; } .screen table { font-size: 6.3pt; }
 .screen td .warn { font-size: inherit; } .nb { white-space: nowrap; }
 </style></head><body>
-<h1>관리자 생산·소싱 화면 ① 협력사·자재·목표 원가 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b2">2차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-13 · 공급·정산 묶음 생산·소싱 정의서(이름 후보, WC-201~WC-265, WC-268) 기준 · 관리자 화면 · 테이블은 모두 2차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 협력사 사이공가먼트(91), 한빛어패럴(92), 동성텍스(96), 생산 담당 12 최유나, 결재 9 박서준</div>
+<h1>관리자 생산·소싱 화면 ① 협력사·자재·목표 원가 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b4">4차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-13 · 공급·정산 묶음 생산·소싱 정의서(이름 후보, WC-201~WC-265, WC-268) 기준 · 관리자 화면 · 테이블은 모두 4차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 협력사 사이공가먼트(91), 한빛어패럴(92), 동성텍스(96), 생산 담당 12 최유나, 결재 9 박서준</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">생산·소싱 &gt; <b>협력사·자재</b></span></div>
@@ -105,7 +105,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <div class="note">메뉴는 협력사 <code>SCM_SUPPLIER</code>. 생산 담당 <code>PRODUCTION</code>이 등록하고 재무 담당은 조회만 한다(관리자 AD-34 A). 담당 범위는 브랜드.</div></div>
 </div>
 
-<div class="pg"><h1>관리자 생산·소싱 화면 ② 생산 계획·발주·변경·서면 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 생산·소싱 화면 ② 생산 계획·발주·변경·서면 <span class="b4">4차</span></h1>
 <div class="meta">예: 니트 2차 12장을 리오더했는데 7장만 들어와 3장은 3차로 넘기고 2장은 취소 · 코트 크림 M 10장은 판매 부진으로 전량 취소하고 변경 서면 v2 발급</div>
 <div class="wrap">
 <div class="screen">
@@ -182,7 +182,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </div>
 </div>
 
-<div class="pg"><h1>관리자 생산·소싱 화면 ③ 공정·납기·검품·수령·반품 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 생산·소싱 화면 ③ 공정·납기·검품·수령·반품 <span class="b4">4차</span></h1>
 <div class="meta">예: 한빛어패럴 니트 1차 20장이 11-05 도착 → 바로 수령증명서 → 11-06 검사 1장 불합격 → 11-07 통지, 18,000원 차감 합의 · 사이공가먼트 코트는 봉제 라인 정비로 3일 늦어짐</div>
 <div class="wrap">
 <div class="screen">
@@ -246,7 +246,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </div>
 </div>
 
-<div class="pg"><h1>관리자 생산·소싱 화면 ④ 선적·통관·입고 원가 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 생산·소싱 화면 ④ 선적·통관·입고 원가 <span class="b4">4차</span></h1>
 <div class="meta">예: 코트 블랙 L 30벌이 11-20 호찌민을 떠나 11-27 부산 도착, 같은 날 수입신고(과세환율 1,388.0) · 국내 니트 1차는 공임 + 캐시미어 사용분 + 운송비로 장당 101,000원 확정</div>
 <div class="wrap">
 <div class="screen">
@@ -306,7 +306,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </div>
 </div>
 
-<div class="pg"><h1>관리자 생산·소싱 화면 ⑤ 매입·지급 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 생산·소싱 화면 ⑤ 매입·지급 <span class="b4">4차</span></h1>
 <div class="meta">예: 한빛어패럴 11월 = 공임 360,000 − 불량 차감 18,000 = 342,000원, 11-30 지급 · 사이공가먼트 잔금 = 1,860 − 선급 558 = 1,302 USD, 협력사 확인까지 끝남</div>
 <div class="wrap">
 <div class="screen">

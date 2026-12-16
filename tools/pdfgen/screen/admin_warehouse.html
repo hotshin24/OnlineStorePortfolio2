@@ -35,12 +35,12 @@ td.k { width: 18px; text-align: center; }
 .pg { break-before: page; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 .screen { width: 60%; } .map { width: 40%; } .screen .left { flex: 2.5; min-width: 0; } .screen .right { flex: 1; min-width: 0; } .screen .right td { white-space: normal; } .screen td, .screen th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; padding: 1px 3px; } .screen table { font-size: 6.3pt; }
 .screen td .warn { font-size: inherit; } .nb { white-space: nowrap; }
 </style></head><body>
-<h1>관리자 창고 화면 ① 입고·검수 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b2">2차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-13 · 공급·정산 묶음 창고 정의서(이름 후보, WC-129~WC-200, WC-266) 기준 · 관리자 화면 · 창고 작업 테이블은 모두 2차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 이천 출고 센터 <code>ICH01</code>, 2026-12-11, 작업자 21 한도윤</div>
+<h1>관리자 창고 화면 ① 입고·검수 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b4">4차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-13 · 공급·정산 묶음 창고 정의서(이름 후보, WC-129~WC-200, WC-266) 기준 · 관리자 화면 · 창고 작업 테이블은 모두 4차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 이천 출고 센터 <code>ICH01</code>, 2026-12-11, 작업자 21 한도윤</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">창고 &gt; <b>입고·검수</b></span></div>
@@ -101,7 +101,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <div class="note">메뉴는 창고 작업 <code>SCM_WAREHOUSE_WORK</code>(물류·창고 책임자), 담당 범위에 그 창고가 있는 관리자만 처리한다(관리자 AD-35 A). 하도급 적용 납품의 수령증명서와 검사 통지는 생산·소싱 화면 ③.</div></div>
 </div>
 
-<div class="pg"><h1>관리자 창고 화면 ② 선반 재고·로트·적치·보충 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 창고 화면 ② 선반 재고·로트·적치·보충 <span class="b4">4차</span></h1>
 <div class="meta">예: 니트 네이비 M은 <code>A-01-04</code>에 로트 3개로 38장, 그중 5장은 자리 정리 작업이 잡아 둠 · 코트 블랙 M은 안쪽 선반에서 인기 상품 선반 <code>A-02-01</code>로 2벌 보충</div>
 <div class="wrap">
 <div class="screen">
@@ -160,13 +160,13 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">9</td><td>이동 기록</td><td><code>SCM_STOCK_MOVEMENT</code> <code>STOCK_MOVEMENT_REASON_CD</code> 13개, <code>FROM_LOCATION_ID</code>·<code>TO_LOCATION_ID</code>(들어오면 나온 선반 NULL, 나가면 들어간 선반 NULL), <code>MOVED_QTY</code>·<code>MOVED_AT</code>·<code>MOVED_ADMIN_USER_ID</code>, 근거 작업 FK 하나. 고치지 않고 반대 행 <code>REVERSED_STOCK_MOVEMENT_ID</code></td><td><span class="nb">WC-170 A</span>, <span class="nb">WC-143 A</span></td></tr>
 <tr><td class="k">10</td><td>로트 출고 중지</td><td><code>SHIPMENT_STOP_YN</code>·<code>SHIPMENT_STOP_REASON_CN</code>·<code>SHIPMENT_STOP_CHANGED_AT</code>. 같은 트랜잭션에서 재고 보류 건 <code>INV_STOCK_HOLD</code>를 만들어 정상 수량을 보류로 옮김</td><td><span class="nb">WC-133 B</span>, 재고 <span class="nb">IC-534 A</span>, 관리자 <span class="nb">AD-35 A</span></td></tr>
 <tr><td class="k">11</td><td>구역</td><td><code>SCM_ZONE</code> UK (<code>WAREHOUSE_ID</code>, <code>ZONE_CD</code>), <code>ZONE_NM</code>, <code>ZONE_KIND_CD</code> 7개, <code>FLOOR_VAL</code>, <code>PICK_SEQUENCE_SN</code>, <code>USE_YN</code></td><td><span class="nb">WC-168 A</span></td></tr>
-<tr><td class="k">12</td><td>로케이션 규칙</td><td><code>SCM_LOCATION</code>(1차 테이블) 2차 칸 <code>MIXED_ITEM_RULE_CD</code>(품목 하나만·같은 스타일만·자유), <code>CAPACITY_QTY</code>, <code>PICK_SEQUENCE_SN</code>. 용도 <code>LOCATION_USAGE_CD</code>에 포장 대기·고객 물품 보관을 더함</td><td><span class="nb">WC-136 A</span>, <span class="nb">WC-147 A</span>, <span class="nb">WC-172 A</span>, <span class="nb">WC-179 A</span></td></tr>
+<tr><td class="k">12</td><td>로케이션 규칙</td><td><code>SCM_LOCATION</code>(1차 테이블) 4차 칸 <code>MIXED_ITEM_RULE_CD</code>(품목 하나만·같은 스타일만·자유), <code>CAPACITY_QTY</code>, <code>PICK_SEQUENCE_SN</code>. 용도 <code>LOCATION_USAGE_CD</code>에 포장 대기·고객 물품 보관을 더함</td><td><span class="nb">WC-136 A</span>, <span class="nb">WC-147 A</span>, <span class="nb">WC-172 A</span>, <span class="nb">WC-179 A</span></td></tr>
 </table>
 <div class="note">창고마다 선반 재고를 시작한 시각은 <code>SCM_WAREHOUSE</code> <code>LOCATION_STOCK_STARTED_AT</code>(부산 12-08, 이천 12-09, WC-188 A). 구역·로케이션 규칙은 메뉴 <code>SCM_WAREHOUSE_SETUP</code>, 로트 출고 중지는 <code>SCM_WAREHOUSE_APPROVAL</code>(관리자 AD-35 A).</div></div>
 </div>
 </div>
 
-<div class="pg"><h1>관리자 창고 화면 ③ 피킹·포장 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 창고 화면 ③ 피킹·포장 <span class="b4">4차</span></h1>
 <div class="meta">예: 코트 블랙 M 1벌을 <code>A-02-01</code>에서 꺼내려 했으나 선반에 없어 <code>A-01-01</code>에서 꺼냄 → 처음 선반은 이상 선반 실사로 · 고객 화면의 배송 상태는 바꾸지 않음</div>
 <div class="wrap">
 <div class="screen">
@@ -228,7 +228,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </div>
 </div>
 
-<div class="pg"><h1>관리자 창고 화면 ④ 실사·처분·세트 작업 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 창고 화면 ④ 실사·처분·세트 작업 <span class="b4">4차</span></h1>
 <div class="meta">예: 순환 실사에서 코트 크림 M이 장부 9벌인데 두 사람이 모두 8벌로 셈 → 확정 대기 · 봉제 불량 니트 1장 폐기 승인 대기 · 파자마 세트 3벌 풀기</div>
 <div class="wrap">
 <div class="screen">

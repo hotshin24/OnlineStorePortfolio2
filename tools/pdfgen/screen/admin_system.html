@@ -35,7 +35,7 @@ td.k { width: 18px; text-align: center; }
 .pg { break-before: page; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
 </head><body>
 <h1>관리자 시스템 화면 ① 개인정보 접속 기록 점검 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
@@ -172,14 +172,14 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </table></div>
 </div></div>
 
-<div class="pg"><h1>관리자 시스템 화면 ④ 접근 차단 IP 예외·앱 버전 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 시스템 화면 ④ 접근 차단 IP 예외·앱 버전 <span class="b3">3차</span></h1>
 <div class="meta">예: 고객센터 사무실 <code>203.0.113.10</code>을 비회원 주문 조회 차단에서 12-31까지 제외, iOS 최소 2.0.0·권장 2.2.0·최신 2.3.0</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">시스템 &gt; <b>IP 예외 · 앱 버전</b></span></div>
  <div class="cols">
  <div class="left">
-  <div class="sec"><h3><span class="n">14</span>접근 차단 IP 예외 <span class="b2">2차</span></h3>
+  <div class="sec"><h3><span class="n">14</span>접근 차단 IP 예외 <span class="b3">3차</span></h3>
    <table><tr><th>기능</th><th>IP·대역</th><th>사유</th><th>적용 기간</th><th>사용</th></tr>
    <tr><td>비회원 주문 조회</td><td>203.0.113.10</td><td>고객센터 대리 조회</td><td>12-06 ~ 12-31</td><td>Y</td></tr>
    <tr><td>비회원 주문 조회</td><td>198.51.100.0/24</td><td>단체 선물 기업 고객</td><td>12-10 ~ 12-12</td><td>Y</td></tr></table>
@@ -188,7 +188,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
   </div>
  </div>
  <div class="right">
-  <div class="sec"><h3><span class="n">15</span>앱 버전 <span class="b2">2차</span></h3>
+  <div class="sec"><h3><span class="n">15</span>앱 버전 <span class="b3">3차</span></h3>
    <table><tr><th>OS</th><th>최신</th><th>권장</th><th>최소</th></tr>
    <tr><td>iOS</td><td>2.3.0</td><td>2.2.0</td><td>2.0.0</td></tr>
    <tr><td>Android</td><td>2.3.1</td><td>2.2.0</td><td>2.0.0</td></tr></table>
@@ -202,6 +202,6 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">14</td><td>IP 예외</td><td><code>SYS_IP_ACCESS_EXCEPTION</code> <code>TARGET_FUNCTION_CD</code>(지금은 <code>GUEST_ORDER_LOOKUP</code> 하나), <code>IP_RANGE_VAL</code>(입력 원문), <code>RANGE_START_ADDRESS_VAL</code>·<code>RANGE_END_ADDRESS_VAL</code>(<code>INET6_ATON</code> 이진값, 길이 같고 시작 ≤ 끝 CK), <code>EXCEPTION_REASON_DESC</code>, <code>APPLY_START_AT</code>·<code>APPLY_END_AT</code>(종료 필수, 시작 &lt; 종료 CK), <code>REGISTERED_ADMIN_USER_ID</code>(FK → <code>SYS_ADMIN_USER</code>), <code>USE_YN</code>. 예외면 IP·대역 차단만 건너뛰고 주문별 잠금은 그대로. 즉시 해제는 짧은 종료 일시의 예외 행. 논리 삭제</td><td>SY-27 A, 주문 OC-189 B</td></tr>
 <tr><td class="k">15</td><td>앱 버전</td><td><code>SYS_APP_VERSION</code> <code>APP_OS_CD</code>(UK, iOS·Android), <code>LATEST_APP_VER</code>, <code>RECOMMENDED_APP_VER</code>, <code>MIN_SUPPORTED_APP_VER</code>. 최소 미만이면 강제 업데이트, 권장 미만이면 안내. 최소 ≤ 권장 ≤ 최신은 저장 때 앱 검사. 바꾼 경위는 데이터 변경 로그</td><td>SY-22 B, 선행 10</td></tr>
 </table>
-<div class="note"><b>이 화면 묶음에 없는 시스템 테이블:</b> 상태 이력·분리 보관·재사용 금지 값은 각 도메인 화면과 배치가 쓰고, 인증번호는 로그인·이메일 변경 화면 안에서 쓴다. 검색어 로그(2차)는 쌓기만 한다. 관리자 계정·역할·권한 화면은 관리자(ADM) 화면 때 그린다.</div></div>
+<div class="note"><b>이 화면 묶음에 없는 시스템 테이블:</b> 상태 이력·분리 보관·재사용 금지 값은 각 도메인 화면과 배치가 쓰고, 인증번호는 로그인·이메일 변경 화면 안에서 쓴다. 검색어 로그(3차)는 쌓기만 한다. 관리자 계정·역할·권한 화면은 관리자(ADM) 화면 때 그린다.</div></div>
 </div></div>
 </body></html>

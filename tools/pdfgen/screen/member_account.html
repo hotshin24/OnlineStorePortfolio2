@@ -33,7 +33,7 @@ code { font-family: Monaco, monospace; font-size: 6.9pt; }
 td.k { width: 18px; text-align: center; }
 .note { font-size: 7.8pt; color: #444; margin-top: 6px; }
 .pg { break-before: page; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style><style>
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; }
 .mini { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; }
@@ -72,12 +72,12 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 .sub { background: #222; color: #fff; font-size: 7.6pt; padding: 3px 8px; margin: 8px -10px 6px; }
 .tabs2 { font-size: 8pt; display: flex; gap: 10px; border-bottom: 1px solid #ddd; margin-bottom: 5px; } .tabs2 b { border-bottom: 2px solid #222; }
 </style>
-<h1>회원 계정 화면 ① 마이 (홈) (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 마이·설정·맞춤 정보)의 배치만 빌리고 값은 이 몰의 컬럼으로 바꿈 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 (1차 회원 테이블은 8개) · 회원 홍길동이 오늘 11-30에 보는 화면</div>
+<h1>회원 계정 화면 ① 마이 (홈) (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 마이·설정·맞춤 정보)의 배치만 빌리고 값은 이 몰의 컬럼으로 바꿈 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) (1차 회원 테이블은 8개) · 회원 홍길동이 오늘 11-30에 보는 화면</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps"><b>마이</b> <span class="n">9</span>⚙ 설정</span></div><div class="pbody">
 <div class="row"><span><span class="n">1</span><span class="av"></span><b>주말산책</b> &gt;</span><span class="muted">회원번호 M4829103756</span></div>
 <div class="grade"><span class="n">2</span>BLACK · 할인 3% · 적립 3% &gt;</div>
 <div class="sum3"><div><span class="n">3</span>적립금 &gt;<br><b class="dim">— <span class="b2">2차</span></b></div><div>예치금 &gt;<br><b class="dim">— <span class="b2">2차</span></b></div><div>쿠폰 &gt;<br><b class="dim">— <span class="b2">2차</span></b></div></div>
-<div class="muted" style="margin:3px 0"><span class="n">4</span>작성 가능한 후기 2개 <span class="b2">2차</span></div>
+<div class="muted" style="margin:3px 0"><span class="n">4</span>작성 가능한 후기 2개 <span class="b3">3차</span></div>
 <div class="hr"></div>
 <div class="ph2"><span class="n">5</span>진행 중 주문 (3개)</div>
 <div class="it"><div class="thumb">썸네일</div><div style="flex:1;font-size:8pt"><b style="color:#1f4e79">배송 완료</b> 11.27(금) 도착<br><b>울 블렌드 싱글 재킷</b><br><span class="muted">차콜 / M / 1개</span></div><div class="bt" style="width:44px;align-self:center">구매 확정</div></div>
@@ -86,27 +86,27 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <div class="hr"></div>
 <div class="menu"><b><span class="n">6</span>주문 내역</b><span>&gt;</span></div>
 <div class="menu dim"><span>취소·반품·교환 내역 <span class="b2">2차</span></span><span>&gt;</span></div>
-<div class="menu dim"><span>재입고 알림 내역 <span class="b2">2차</span></span><span>&gt;</span></div>
-<div class="menu dim"><span>최근 본 상품 · 찜한 상품 <span class="b2">2차</span></span><span>&gt;</span></div>
+<div class="menu dim"><span>재입고 알림 내역 <span class="b3">3차</span></span><span>&gt;</span></div>
+<div class="menu dim"><span>최근 본 상품 · 찜한 상품 <span class="b3">3차</span></span><span>&gt;</span></div>
 <div class="menu dim"><span>결제수단 관리 <span class="b2">2차</span></span><span>&gt;</span></div>
-<div class="menu dim"><span><span class="n">7</span>나의 맞춤 정보 <span class="b2">2차</span><span class="s">체형·취향을 입력하고 사이즈·상품 추천 받기</span></span><span>&gt;</span></div>
+<div class="menu dim"><span><span class="n">7</span>나의 맞춤 정보 <span class="b3">3차</span><span class="s">체형·취향을 입력하고 사이즈·상품 추천 받기</span></span><span>&gt;</span></div>
 <div class="menu"><span><span class="n">8</span>고객센터 · 1:1 문의 · 상품 문의 · 공지사항</span><span>&gt;</span></div>
 <div class="lnk" style="margin-top:5px"><span class="n">10</span>로그아웃</div>
 </div></div><div class="mapw"><table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:14%"><col style="width:66%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
 <tr><td class="k">1</td><td>프로필</td><td><code>MBR_MEMBER_DETAIL.NICKNAME_NM</code>(UK, 리뷰·Q&amp;A에 보이는 이름), 공개 회원번호 <code>MEMBER_NO</code>(M + 숫자 10자리, 고객센터 문의용). 참고 이미지의 로그인 ID 자리에 회원번호를 둠(로그인 ID는 이메일이라 화면에 그대로 보이지 않음) [제안: 화면 규칙]. 프로필 사진은 <code>MBR_PROFILE_IMAGE</code>의 <code>CURRENT_YN</code> = Y 행 <span class="b2">2차</span>, 1차는 기본 그림</td><td>5-2, 37-2 B, C-26</td></tr>
 <tr><td class="k">2</td><td>등급 띠</td><td><code>MBR_MEMBER.GRADE_ID</code> → <code>MBR_GRADE.GRADE_NM</code>, <code>DISCOUNT_RT</code>, <code>POINT_ACCUMULATION_RT</code>. 1차는 가입 때 가장 낮은 등급을 넣기만 함. 월 등급 산정(구매 실적 캐시)과 할인·적립 적용은 <span class="b2">2차</span>. 등급은 5단계이고 값은 초기 데이터 5행(운영 정책 [가정]). 월 쿠폰팩·무료 교환·반품·선구매 혜택도 2차</td><td>14-1, C-102 A, C-121 A, C-158 A, C-163 A</td></tr>
 <tr><td class="k">3</td><td>적립금·예치금·쿠폰</td><td>적립금·예치금 원장, 회원 발급 쿠폰은 다른 도메인 테이블(선행 15번) <span class="b2">2차</span>. 1차에는 칸을 두지 않거나 "—"로 둠 [제안]</td><td>선행 15</td></tr>
-<tr><td class="k">4</td><td>작성 가능한 후기</td><td>리뷰 도메인(주문 상품 1건당 리뷰 1개) <span class="b2">2차</span></td><td>선행 17</td></tr>
-<tr><td class="k">5</td><td>진행 중 주문</td><td>본인 <code>MEMBER_ID</code>의 <code>ORD_ORDER</code>·주문 상품 상태(주문 상세 화면과 같은 값). 구매 확정은 주문 상세 화면 ⑤와 같은 처리. 참고 이미지의 "후기 작성 시 적립" 문구는 <span class="b2">2차</span></td><td>주문 상세 화면</td></tr>
-<tr><td class="k">6</td><td>쇼핑 메뉴</td><td>주문 내역 1차. 클레임, 재입고 알림(<code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>), 최근 본 상품(<code>MBR_RECENTLY_VIEWED_ITEM</code>), 찜(<code>MBR_WISHLIST_ITEM</code>), 저장 결제수단(<code>MBR_SAVED_PAYMENT_METHOD</code>)은 <span class="b2">2차</span></td><td>1차-9 B, 회원 차수 칸</td></tr>
-<tr><td class="k">7</td><td>나의 맞춤 정보</td><td>③쪽. 체형·사이즈 컬럼은 "1차 생성 (2차 사용)", 선호 <code>MBR_PREFERENCE</code>는 2차 테이블 <span class="b2">2차</span></td><td>C-121 A</td></tr>
-<tr><td class="k">8</td><td>고객센터 메뉴</td><td>1:1 문의·상품 문의·FAQ·공지는 고객 지원 묶음 고객센터(<code>CLM_INQUIRY</code>, <code>CLM_PRODUCT_QNA</code>, <code>CLM_FAQ</code>)와 전시 공지(<code>PRM_NOTICE</code>)이고 모두 <span class="b2">2차</span>. 1차에는 메뉴 자리만 둠</td><td>고객센터 CL-43 A, CL-85 A, 전시 PM-75 A</td></tr>
+<tr><td class="k">4</td><td>작성 가능한 후기</td><td>리뷰 도메인(주문 상품 1건당 리뷰 1개) <span class="b3">3차</span></td><td>선행 17</td></tr>
+<tr><td class="k">5</td><td>진행 중 주문</td><td>본인 <code>MEMBER_ID</code>의 <code>ORD_ORDER</code>·주문 상품 상태(주문 상세 화면과 같은 값). 구매 확정은 주문 상세 화면 ⑤와 같은 처리. 참고 이미지의 "후기 작성 시 적립" 문구는 <span class="b3">3차</span></td><td>주문 상세 화면</td></tr>
+<tr><td class="k">6</td><td>쇼핑 메뉴</td><td>주문 내역 1차. 클레임, 재입고 알림(<code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>), 최근 본 상품(<code>MBR_RECENTLY_VIEWED_ITEM</code>), 찜(<code>MBR_WISHLIST_ITEM</code>), 저장 결제수단(<code>MBR_SAVED_PAYMENT_METHOD</code>)은 <span class="b2">2차</span><span class="b3">3차</span></td><td>1차-9 B, 회원 차수 칸</td></tr>
+<tr><td class="k">7</td><td>나의 맞춤 정보</td><td>③쪽. 체형·사이즈는 회원 개인 설정 <code>MBR_MEMBER_SETTING</code>(2차 테이블), 선호 <code>MBR_PREFERENCE</code>는 3차 테이블 <span class="b2">2차</span><span class="b3">3차</span></td><td>C-121 A</td></tr>
+<tr><td class="k">8</td><td>고객센터 메뉴</td><td>1:1 문의·상품 문의·FAQ·공지는 고객 지원 묶음 고객센터(<code>CLM_INQUIRY</code>, <code>CLM_PRODUCT_QNA</code>, <code>CLM_FAQ</code>)와 전시 공지(<code>PRM_NOTICE</code>)이고 모두 <span class="b3">3차</span>. 1차에는 메뉴 자리만 둠</td><td>고객센터 CL-43 A, CL-85 A, 전시 PM-75 A</td></tr>
 <tr><td class="k">9</td><td>설정</td><td>②쪽 회원 정보 관리 화면으로 이동</td><td>-</td></tr>
 <tr><td class="k">10</td><td>로그아웃</td><td>이 기기의 <code>MBR_DEVICE_SESSION</code> 토큰 행에 <code>REVOKED_AT</code>, <code>REVOCATION_REASON_CD</code> = <code>LOGOUT</code></td><td>회원 코드 값</td></tr>
 </table>
 <div class="note">· 참고 이미지에서 뺀 것: 스냅 프로필, 머니 충전·제휴카드·간편결제 관리, 중고 거래, 이벤트·체험단·래플, 크리에이터 메뉴, 광고 배너, 알림 종 아이콘(앱 알림함은 <span class="b2">2차</span>, 알림 NT-27 A). 이 몰 범위(자사몰 판매만)에 없거나 다른 도메인이 정할 것이다.<br>· 이 화면은 조회만 하고, 저장은 ⑩ 로그아웃 하나다.</div></div></div>
 
-<div class="pg"></div><h1>회원 계정 화면 ② 설정 (회원 정보 관리) (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 설정)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> = 2차 테이블·기능 · 각 메뉴를 누르면 열리는 화면의 저장 컬럼까지 적음</div>
+<div class="pg"></div><h1>회원 계정 화면 ② 설정 (회원 정보 관리) (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 설정)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) · 각 메뉴를 누르면 열리는 화면의 저장 컬럼까지 적음</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps">마이 &gt; <b>설정</b></span></div><div class="pbody">
 <div class="row"><span><span class="n">11</span><span class="av" style="width:34px;height:34px;border-radius:17px"></span><b>주말산책</b></span><span class="muted">회원번호 M4829103756</span></div>
 <div class="bts"><div class="bt dim"><span class="n">12</span>프로필 사진 변경 <span class="b2">2차</span></div><div class="bt"><span class="n">13</span>닉네임 변경</div></div>
@@ -114,7 +114,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <div class="menu"><b><span class="n">15</span>비밀번호 변경</b><span>&gt;</span></div>
 <div class="menu"><span><b><span class="n">16</span>보안 및 로그인</b><span class="s">로그인 수단, 로그인한 기기</span></span><span>&gt;</span></div>
 <div class="menu"><span><b><span class="n">17</span>개인정보 관리</b><span class="s">동의 내역, 광고 수신 설정</span></span><span>&gt;</span></div>
-<div class="menu dim"><span>나의 맞춤 정보 <span class="b2">2차</span></span><span>&gt;</span></div>
+<div class="menu dim"><span>나의 맞춤 정보 <span class="b3">3차</span></span><span>&gt;</span></div>
 <div class="menu dim"><span><span class="n">18</span>배송지 관리 <span class="b2">2차</span></span><span>&gt;</span></div>
 <div class="menu dim"><span><span class="n">19</span>환불 계좌 관리 <span class="b2">2차</span></span><span>&gt;</span></div>
 <div class="menu dim"><span><span class="n">20</span>알림 설정 <span class="b2">2차</span></span><span>&gt;</span></div>
@@ -139,7 +139,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <tr><td class="k">22</td><td>회원 탈퇴</td><td>④쪽 (탈퇴 신청 화면)</td><td>-</td></tr>
 </table></div></div>
 
-<div class="pg"></div><h1>회원 계정 화면 ③ 나의 맞춤 정보 <span class="b2">2차</span> (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서 기준 · 참고 이미지(타사 맞춤 정보 체형·취향, 내 사이즈)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · 이 쪽 전체가 2차 (체형·사이즈 컬럼은 1차에 만들고 2차에 씀, 선호 테이블은 2차)</div>
+<div class="pg"></div><h1>회원 계정 화면 ③ 나의 맞춤 정보 <span class="b2">2차</span><span class="b3">3차</span> (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서 기준 · 참고 이미지(타사 맞춤 정보 체형·취향, 내 사이즈)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · 체형·평소 사이즈는 2차(회원 개인 설정, C-168 C), 선호 테이블·후기 체형 공개·추천 받기는 3차(차수-8 A, 차수-10 A)</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps">마이 &gt; <b>나의 맞춤 정보</b></span></div><div class="pbody">
 <div class="tabs2"><b>체형·취향</b><span>내 사이즈</span></div>
 <div class="ph2"><span class="n">23</span>체형</div><div class="muted">나와 비슷한 체형의 후기를 모아 볼 수 있어요.</div>

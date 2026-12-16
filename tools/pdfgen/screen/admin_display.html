@@ -35,10 +35,10 @@ td.k { width: 18px; text-align: center; }
 .pg { break-before: page; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
-<h1>관리자 기획전·화면 편성 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-07 · 마케팅·전시 묶음 전시 도메인 컬럼 정의서(제안), 전시 결정 PM-50~PM-100 기준 · 테이블 16개 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 블랙프라이데이 기획전 EXH2611-0004(최대 40%), 메인 배너·주간 베스트, 출근룩 코디 콘텐츠</div>
+<h1>관리자 기획전·화면 편성 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b3">3차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-07 · 마케팅·전시 묶음 전시 도메인 컬럼 정의서(제안), 전시 결정 PM-50~PM-100 기준 · 테이블 16개 모두 3차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 블랙프라이데이 기획전 EXH2611-0004(최대 40%), 메인 배너·주간 베스트, 출근룩 코디 콘텐츠</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">전시 &gt; <b>기획전 등록·검수</b></span></div>
  <div class="cols">
@@ -103,7 +103,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">9</td><td>게시 버전</td><td><code>PRM_DISPLAY_PUBLISH_HIST</code> <code>PUBLISH_VER_NO</code>·<code>PUBLISH_START_AT</code>·<code>PUBLISH_END_AT</code>·<code>RETAIN_UNTIL_AT</code>(종료 + 6개월 이상 CK), <code>CONTENT_HASH</code></td><td>PM-85 A, PM-86 A</td></tr>
 <tr><td class="k">10</td><td>미리보기</td><td>DB 행 없음. 서명 토큰, 정책값 <code>DISPLAY_POLICY.PREVIEW_LINK_VALID_PERIOD</code></td><td>PM-79 A</td></tr>
 </table><div class="note"><b>예:</b> 처음 "최대 50%"로 공개했지만 니트 50% 특가가 11-28 09:00에 끝나 담당이 혜택 최대 할인율을 40.0으로 고쳐 다시 승인했습니다. 게시 버전 v1·v2에 각 시점의 실증 근거가 남고, 둘 다 종료 + 6개월까지 지우지 않습니다(PM-95 A, PM-86 A).</div></div></div>
-<div class="pg"><h1 style="font-size:11pt">관리자 기획전·화면 편성 화면 · 메인 편성과 콘텐츠 <span class="b2">2차</span></h1><div class="wrap"><div class="screen">
+<div class="pg"><h1 style="font-size:11pt">관리자 기획전·화면 편성 화면 · 메인 편성과 콘텐츠 <span class="b3">3차</span></h1><div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">전시 &gt; <b>메인 편성 · 콘텐츠</b></span></div>
  <div class="cols">
  <div class="left">

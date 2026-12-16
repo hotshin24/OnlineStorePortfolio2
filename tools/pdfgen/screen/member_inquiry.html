@@ -35,10 +35,10 @@ td.k { width: 18px; text-align: center; }
 .pg { break-before: page; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
-<h1>고객센터 화면 · 1:1 문의·상품 Q&amp;A·FAQ (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b2">2차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 고객 지원 묶음 고객센터 도메인 컬럼 정의서(제안), 고객센터 결정 CL-43~CL-91 기준 · 모두 2차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<h1>고객센터 화면 · 1:1 문의·상품 Q&amp;A·FAQ (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b3">3차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 고객 지원 묶음 고객센터 도메인 컬럼 정의서(제안), 고객센터 결정 CL-43~CL-91 기준 · 모두 3차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps">고객센터 · <b>1:1 문의</b> · FAQ · 내 문의</span></div>
  <div class="cols">
@@ -95,7 +95,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">1</td><td>FAQ</td><td><code>CLM_FAQ</code> 대분류 <code>INQUIRY_TYPE_GROUP_CD</code>, <code>TOP_FIXED_YN</code>·<code>SORT_SN</code> 순, 사용 중(<code>USE_YN</code> = Y, 논리 삭제 아님)만. 조회·도움 캐시 <code>VIEW_CNT</code>·<code>HELPFUL_CNT</code>·<code>NOT_HELPFUL_CNT</code></td><td>CL-76 A</td></tr>
 <tr><td class="k">2</td><td>문의 쓰기</td><td><code>CLM_INQUIRY</code> 업무 구분 <code>INQUIRY_KIND_CD</code>, 문의 유형 <code>INQUIRY_TYPE_CD</code>(공통코드 <code>INQUIRY_TYPE</code> 중분류, <code>ATTR4</code> 노출 Y만), 대상 <code>ORDER_ID</code>·<code>ORDER_ITEM_ID</code>·<code>CLAIM_ID</code>·<code>STYLE_ID</code>·<code>REVIEW_ID</code>(자기 주문만, 앱 검사 + 매일 검증), 접수 경로 <code>REQUEST_CHANNEL_CD</code> = 고객 화면 + <code>SALES_CHANNEL_CD</code>, 번호 <code>INQUIRY_NO</code>(<code>Q</code> + 날짜 + 6자리), 첫 메시지는 <code>CLM_INQUIRY_MESSAGE</code></td><td>CL-43 A, CL-44 A, CL-46 A, CL-47 A, CL-49 A~CL-51 A, CL-75 A</td></tr>
 <tr><td class="k">3</td><td>첨부</td><td><code>CLM_INQUIRY_ATTACHMENT</code> 메시지마다, JPG·PNG·HEIC·PDF, 정책값 개수·크기, 검사 <code>SCAN_STATUS_CD</code> 통과 전에는 열지 않음. 위임장·신분증 사본은 민감 증빙 <code>SENSITIVE_EVIDENCE_YN</code>·<code>EVIDENCE_KIND_CD</code>(종료 + 30일 파일 삭제)</td><td>CL-71 A~CL-74 A</td></tr>
-<tr><td class="k">4</td><td>개인정보 요구</td><td>요구 종류 <code>PRIVACY_REQUEST_TYPE_CD</code>(전송 <code>TRANSMISSION</code>은 2차 값 [확인 필요: 법무]), 요구자 <code>REQUESTER_TYPE_CD</code>(대리인이면 이름·연락처는 신청인 칸, 위임장·가족관계 증빙 첨부 필수), 기한 <code>DUE_AT</code> = 접수 + 10일(달력일). 수수료·우송료 없음</td><td>CL-82 A, CL-87 A, CL-90 A, CL-91 A, 개인정보 보호법 35~38조</td></tr>
+<tr><td class="k">4</td><td>개인정보 요구</td><td>요구 종류 <code>PRIVACY_REQUEST_TYPE_CD</code>(전송 <code>TRANSMISSION</code>은 3차 값 [확인 필요: 법무]), 요구자 <code>REQUESTER_TYPE_CD</code>(대리인이면 이름·연락처는 신청인 칸, 위임장·가족관계 증빙 첨부 필수), 기한 <code>DUE_AT</code> = 접수 + 10일(달력일). 수수료·우송료 없음</td><td>CL-82 A, CL-87 A, CL-90 A, CL-91 A, 개인정보 보호법 35~38조</td></tr>
 <tr><td class="k">5</td><td>권리침해 신고</td><td><code>REVIEW_ID</code> 필수, 결과 통지 수단 <code>RESULT_NOTICE_CHANNEL_CD</code>(회원도 고름, 연락처는 회원 계정 값을 읽음). 비회원은 이름 <code>GUEST_APPLICANT_NM</code>·연락처 암호문·해시 + 인증번호</td><td>CL-45 A, CL-79 A, CL-83 A, CL-89 A, 정보통신망법 44조의2</td></tr>
 <tr><td class="k">6</td><td>내 문의 목록</td><td><code>MEMBER_ID</code>로 조회, 상태 <code>INQUIRY_STATUS_CD</code>(접수·처리 중·고객 답변 대기·답변 완료·종료·철회), 기한 <code>DUE_AT</code></td><td>CL-59 A, CL-62 A</td></tr>
 <tr><td class="k">7</td><td>대화</td><td><code>CLM_INQUIRY_MESSAGE</code> 고객 공개 <code>CUSTOMER_VISIBLE_YN</code> = Y만(내부 메모 숨김), 보낸 메시지는 고치지 않음. 답변 완료 뒤 정책값 재문의 기간 안이면 같은 문의에, 지나면 새 문의 + <code>PARENT_INQUIRY_ID</code></td><td>CL-54 A~CL-57 A</td></tr>
@@ -104,7 +104,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">10</td><td>비회원 조회</td><td><code>INQUIRY_NO</code> + 휴대폰·이메일 해시로 찾고 인증번호(<code>SYS_VERIFICATION_CODE</code>) 확인. 비회원 주문 문의는 주문번호 + 주문 조회 비밀번호로 시작</td><td>CL-45 A</td></tr>
 </table><div class="note">탈퇴 확정 때 문의 내용은 분리 보관으로 옮기고 회원 ID를 비운다(CL-81 A). 종료 + 3년이 지나면 파기 배치가 내용을 지운다(CL-80 A).</div></div></div>
 
-<div class="pg"><h1>상품 상세 · 상품 Q&amp;A 탭 (와이어프레임) <span class="b2">2차</span></h1>
+<div class="pg"><h1>상품 상세 · 상품 Q&amp;A 탭 (와이어프레임) <span class="b3">3차</span></h1>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps">상품 상세 · 리뷰 · <b>문의 (Q&amp;A)</b></span></div>
  <div class="sec"><h3><span class="n">11</span>상품 문의 목록</h3>

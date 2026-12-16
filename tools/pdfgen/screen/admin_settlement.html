@@ -35,11 +35,11 @@ td.k { width: 18px; text-align: center; }
 .pg { break-before: page; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
-.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 .screen { width: 60%; } .map { width: 40%; } .screen .left { flex: 2.5; min-width: 0; } .screen .right { flex: 1; min-width: 0; } .screen .right td { white-space: normal; } .screen td, .screen th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; padding: 1px 3px; } .screen table { font-size: 6.3pt; }
 </style></head><body>
-<h1>관리자 정산 화면 ① 월 마감·결산 확정 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b2">2차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 · 공급·정산 묶음 정산 정의서(이름 후보, WC-14~WC-63) 기준 · 관리자 화면 · 정산 테이블은 모두 2차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 2026년 11월 (10월 마감·회계 전달, 11월 가마감), 재무 담당 31, 재무 승인자 32</div>
+<h1>관리자 정산 화면 ① 월 마감·결산 확정 (와이어프레임) · 화면 요소별 조회 컬럼 <span class="b4">4차</span></h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-12 · 공급·정산 묶음 정산 정의서(이름 후보, WC-14~WC-63) 기준 · 관리자 화면 · 정산 테이블은 모두 4차 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 테스트 데이터 2026년 11월 (10월 마감·회계 전달, 11월 가마감), 재무 담당 31, 재무 승인자 32</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">정산 &gt; <b>월 마감·보고</b></span></div>
@@ -105,7 +105,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <div class="note">재무 담당 <code>FINANCE</code>는 조회·마감 준비·자료 내려받기, 재무 승인자 <code>FINANCE_APPROVER</code>는 마감·결산 확정을 승인한다. 메뉴 코드는 월 마감·보고 <code>SCM_SETTLEMENT_CLOSING</code> (관리자 AD-32 A).</div></div>
 </div>
 
-<div class="pg"><h1>관리자 정산 화면 ② 대사 실행·차이 건 처리·손실·조정 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 정산 화면 ② 대사 실행·차이 건 처리·손실·조정 <span class="b4">4차</span></h1>
 <div class="meta">예: 11월 택배 청구서에서 송장 561234567802가 중형으로 청구돼 300원 차이(택배사 정정), 회사 계좌의 주인 없는 출금 70,000원(미처리), 10월 택배비 누락 300,000원을 11월에 조정</div>
 <div class="wrap">
 <div class="screen">
@@ -152,7 +152,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <div class="note">메뉴 코드는 대사 <code>SCM_SETTLEMENT_RECONCILIATION</code>, 손실·조정 <code>SCM_SETTLEMENT_ADJUSTMENT</code>(관리자 AD-32 A). 대사 자료는 신고 기한 + 5년 보관(국세기본법 85조의3, WC-49 A).</div></div>
 </div></div>
 
-<div class="pg"><h1>관리자 정산 화면 ③ 제휴처·제휴 지급 대장 <span class="b2">2차</span></h1>
+<div class="pg"><h1>관리자 정산 화면 ③ 제휴처·제휴 지급 대장 <span class="b4">4차</span></h1>
 <div class="meta">예: 크리에이터 "민지의 옷장"(<code>MINJI01</code>, 사업자등록 없는 개인, 수수료 5% → 2027-01부터 6%), 11월 대상 30,000원(10월 −10,000원 이월 반영), 실지급 29,010원 · 개인사업자 "코디랩" 7% 세금계산서</div>
 <div class="wrap">
 <div class="screen">
@@ -191,9 +191,9 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 </div>
 <div class="map"><table style="table-layout:fixed"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:63%"><col style="width:18%"></colgroup>
 <tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
-<tr><td class="k">12</td><td>제휴처</td><td><code>SCM_SETTLEMENT_AFFILIATE</code> <code>AFFILIATE_CD</code>(UK, 재사용 금지 <code>AFFILIATE_CD</code>), <code>AFFILIATE_NM</code>, <code>AFFILIATE_KIND_CD</code>, <code>AFFILIATE_TYPE_CD</code>(개인·개인사업자·법인), <code>AFFILIATE_STATUS_CD</code>, 계약 <code>CONTRACT_START_DT</code>·<code>CONTRACT_END_DT</code>, <code>COMMISSION_RT</code>·<code>COMMISSION_START_YM</code>·<code>NEXT_COMMISSION_RT</code>·<code>NEXT_COMMISSION_START_YM</code>, 세무 <code>LEGAL_NM</code>·<code>BUSINESS_REGISTRATION_NO</code>·<code>RESIDENT_REGISTRATION_NUMBER_ENC</code>(개인만, 화면에서 풀지 않음), 계좌 <code>BANK_CD</code>·<code>ACCOUNT_NUMBER_ENC</code>·<code>MASKED_ACCOUNT_NUMBER_VAL</code>·<code>ACCOUNT_HOLDER_NM</code>, 연락 <code>_ENC</code> 2개, <code>PII_ARCHIVED_AT</code>. 주문·장바구니가 <code>AFFILIATE_ID</code> FK로 가리킴(제약 2차)</td><td>WC-38 A, WC-53 A, WC-56 A, 시스템 SY-63 A, 주문 OC-360 A</td></tr>
+<tr><td class="k">12</td><td>제휴처</td><td><code>SCM_SETTLEMENT_AFFILIATE</code> <code>AFFILIATE_CD</code>(UK, 재사용 금지 <code>AFFILIATE_CD</code>), <code>AFFILIATE_NM</code>, <code>AFFILIATE_KIND_CD</code>, <code>AFFILIATE_TYPE_CD</code>(개인·개인사업자·법인), <code>AFFILIATE_STATUS_CD</code>, 계약 <code>CONTRACT_START_DT</code>·<code>CONTRACT_END_DT</code>, <code>COMMISSION_RT</code>·<code>COMMISSION_START_YM</code>·<code>NEXT_COMMISSION_RT</code>·<code>NEXT_COMMISSION_START_YM</code>, 세무 <code>LEGAL_NM</code>·<code>BUSINESS_REGISTRATION_NO</code>·<code>RESIDENT_REGISTRATION_NUMBER_ENC</code>(개인만, 화면에서 풀지 않음), 계좌 <code>BANK_CD</code>·<code>ACCOUNT_NUMBER_ENC</code>·<code>MASKED_ACCOUNT_NUMBER_VAL</code>·<code>ACCOUNT_HOLDER_NM</code>, 연락 <code>_ENC</code> 2개, <code>PII_ARCHIVED_AT</code>. 주문·장바구니가 <code>AFFILIATE_ID</code> FK로 가리킴(제약 4차)</td><td>WC-38 A, WC-53 A, WC-56 A, 시스템 SY-63 A, 주문 OC-360 A</td></tr>
 <tr><td class="k">13</td><td>지급 대장</td><td><code>SCM_SETTLEMENT_AFFILIATE_PAYOUT</code> UK (<code>AFFILIATE_ID</code>, <code>PAYOUT_YM</code>), <code>TARGET_REVENUE_AMT</code>·<code>RETURN_REVENUE_AMT</code>·<code>COMMISSION_RT</code>(사본)·<code>COMMISSION_AMT</code>(버림, 음수 가능), <code>CARRIED_IN_AMT</code>(0 이하)·<code>PAYABLE_AMT</code>·<code>CARRIED_OUT_AMT</code>(0 이하), 세금 <code>INCOME_TAX_RT</code>·<code>INCOME_TAX_AMT</code>·<code>LOCAL_INCOME_TAX_AMT</code>·<code>COMMISSION_VAT_AMT</code>, <code>NET_PAYOUT_AMT</code>(CHECK 식), <code>AFFILIATE_PAYOUT_STATUS_CD</code> 6개, 사업자면 <code>PURCHASE_TAX_INVOICE_NO</code></td><td>WC-38 A, WC-54 A, WC-55 A</td></tr>
-<tr><td class="k">14</td><td>승인·송금</td><td><code>REQUEST_ADMIN_USER_ID</code>·<code>REQUESTED_AT</code>, <code>APPROVER_ADMIN_USER_ID</code>·<code>APPROVED_AT</code>(요청자와 다른 사람 CHECK), <code>TRANSFER_REFERENCE_NO</code>(UK, 계좌 거래와 대사), <code>PAID_AT</code>, <code>TRANSFER_FAILURE_REASON_CN</code>, <code>ROW_VER</code>. 송금은 정산 2차 작업이 보냄</td><td>WC-37 B, WC-51 A, WC-52 A, 배치 BT-49 A</td></tr>
+<tr><td class="k">14</td><td>승인·송금</td><td><code>REQUEST_ADMIN_USER_ID</code>·<code>REQUESTED_AT</code>, <code>APPROVER_ADMIN_USER_ID</code>·<code>APPROVED_AT</code>(요청자와 다른 사람 CHECK), <code>TRANSFER_REFERENCE_NO</code>(UK, 계좌 거래와 대사), <code>PAID_AT</code>, <code>TRANSFER_FAILURE_REASON_CN</code>, <code>ROW_VER</code>. 송금은 정산 4차 작업이 보냄</td><td>WC-37 B, WC-51 A, WC-52 A, 배치 BT-49 A</td></tr>
 <tr><td class="k">15</td><td>신고 기록</td><td><code>WITHHOLDING_TAX_PAID_AT</code>(다음 달 10일, 소득세법 128조 1항), <code>PAYMENT_STATEMENT_SUBMITTED_AT</code>(개인만, 다음 달 말일, 소득세법 164조의3 1항). 기한이 지나면 정산 매일 검증이 알림</td><td>WC-54 A</td></tr>
 <tr><td class="k">16</td><td>지급명세서 파일</td><td>권한 (<code>SCM_SETTLEMENT_AFFILIATE</code>, <code>DOWNLOAD</code>)은 재무 승인자만, 인터넷망 차단 Y. 주민등록번호는 이 파일을 만들 때만 풀고 접속 기록 <code>SYS_PII_ACCESS_LOG</code>(정보 주체 <code>AFFILIATE</code>)를 남김</td><td>WC-53 A, 관리자 AD-33 A, 시스템 SY-63 A</td></tr>
 </table>
