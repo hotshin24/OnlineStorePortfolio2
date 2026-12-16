@@ -38,7 +38,13 @@ public class AdminPaymentQueryService {
             "STATUS_MISMATCH", "PG_CODE_UNMAPPED", "PG_CONSOLE_CANCEL_CHECK_FAILED", "ESCROW_REGISTRATION_FAILED", "CUSTOMER_INQUIRY", "OTHER");
     static final int EXCEPTION_LIMIT = 200;
 
-    public record PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo) {}
+    public record PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo,
+                                String memberNo, String method, String purpose, String failureReason, boolean manualOpen, boolean abnormal) {
+        /** 관리자 03 전 호출과 같은 5개 조건 */
+        public PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo) {
+            this(from, to, status, orderNo, paymentNo, null, null, null, null, false, false);
+        }
+    }
 
     public record RefundSearch(LocalDate from, LocalDate to, String status, String holdReasonCd, LocalDate dueBy, String orderNo) {}
 
@@ -60,6 +66,14 @@ public class AdminPaymentQueryService {
         f.status = cond(c, "상태", s.status());
         f.orderNo = cond(c, "주문번호", s.orderNo());
         f.paymentNo = cond(c, "결제번호", s.paymentNo());
+        f.memberNo = cond(c, "회원번호", s.memberNo());
+        f.method = cond(c, "수단", s.method());
+        f.purpose = cond(c, "용도", s.purpose());
+        f.failureReason = cond(c, "실패 사유", s.failureReason());
+        f.manualOpen = s.manualOpen();
+        if (f.manualOpen) c.append(", 예외 미처리만");
+        f.abnormal = s.abnormal();
+        if (f.abnormal) c.append(", 이상 승인만");
         period(f, c, "결제 생성 일시", s.from(), s.to(), f.orderNo != null || f.paymentNo != null);
         int[] pg = paging(p, c);
         long total = mapper.countPayments(f);

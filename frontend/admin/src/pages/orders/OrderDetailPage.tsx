@@ -16,7 +16,7 @@ import { errorText } from "../../lib/errors";
 import { AddressDialog, HoldDialog, ReleaseDialog, ResendDialog, ReturnDialog, UnmaskDialog } from "./OrderDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
-import styles from "./Orders.module.css";
+import styles from "../../components/ui/Page.module.css";
 
 // 관리자 02 주문 상세 (설계 관리자_주문_화면.pdf 상세 ①~⑮ 중 1차, 구현 IM-552 A~IM-557 A).
 // 상세를 여는 것도 개인정보 조회라 조회 사유가 있어야 읽는다 (VIEW 1행). 처리 단추는 권한이 있을 때만 보인다.
@@ -80,6 +80,8 @@ export function OrderDetailPage() {
   const canWrite = can(me, "ORD_ORDER", "WRITE");
   const canUnmask = can(me, "ORD_ORDER", "PII_UNMASK");
   const canReturn = can(me, "DLV_SHIPMENT", "WRITE");
+  // 결제·환불 요청은 결제 화면 상세로 (관리자 03, IM-565 A)
+  const canPay = can(me, "PAY_PAYMENT");
   const close = () => setOpen(null);
   const u = unmasked;
 
@@ -309,7 +311,7 @@ export function OrderDetailPage() {
               {data.payments.length === 0 && <Empty cols={7} text="결제 없음" />}
               {data.payments.map((p) => (
                 <tr key={String(p.PAYMENT_ID)}>
-                  <td className={table.nowrap}>{p.PAYMENT_NO}</td>
+                  <td className={table.nowrap}>{canPay ? <Link to={`/payments/${p.PAYMENT_NO}`}>{p.PAYMENT_NO}</Link> : p.PAYMENT_NO}</td>
                   <td>{label(PAYMENT_METHOD, p.PAYMENT_METHOD_CD)}</td>
                   <td className={table.nowrap}>
                     {label(PAYMENT_DISPLAY_STATUS, p.PAYMENT_DISPLAY_STATUS_CD)}
@@ -331,6 +333,7 @@ export function OrderDetailPage() {
             <table className={`${table.table} ${styles.gapTop}`}>
               <thead>
                 <tr>
+                  <th>환불 요청</th>
                   <th>환불 사유</th>
                   <th>상태</th>
                   <th className={table.num}>환불 금액</th>
@@ -342,6 +345,7 @@ export function OrderDetailPage() {
               <tbody>
                 {data.refunds.map((r) => (
                   <tr key={String(r.REFUND_REQUEST_ID)}>
+                    <td className={table.nowrap}>{canPay ? <Link to={`/refund-requests/${r.REFUND_REQUEST_ID}`}>#{r.REFUND_REQUEST_ID}</Link> : `#${r.REFUND_REQUEST_ID}`}</td>
                     <td>{label(PAYMENT_REFUND_REASON, r.PAYMENT_REFUND_REASON_CD)}</td>
                     <td className={table.nowrap}>{label(REFUND_REQUEST_STATUS, r.REFUND_REQUEST_STATUS_CD)}</td>
                     <td className={table.num}>{num(r.REFUND_TOTAL_AMT)}</td>

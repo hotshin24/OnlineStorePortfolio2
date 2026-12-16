@@ -1,0 +1,38 @@
+/* 쪽 위 탭 (새 공용): 고른 탭은 아래 굵은 선, 건수는 진한 작은 상자 */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp25);
+  margin: 0 0 var(--sp20);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+  padding: var(--sp10) 0;
+  margin-bottom: -1px;
+  font-size: var(--fs15);
+  color: var(--c-text-sub);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.tab:hover {
+  color: var(--c-text);
+}
+
+.active {
+  font-weight: 500;
+  color: var(--c-text);
+  border-bottom-color: var(--c-text);
+}
+
+.count {
+  padding: 0 var(--sp05);
+  font-size: var(--fs12);
+  line-height: 18px;
+  color: var(--c-bg);
+  background: var(--c-text);
+}

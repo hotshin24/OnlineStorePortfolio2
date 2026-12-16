@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
+import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { PostcodeDialog } from "../../components/ui/PostcodeDialog";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
@@ -12,7 +13,7 @@ import {
 import { ACCESS_REASON, DELIVERY_PLACE, ENTRANCE_ACCESS_METHOD, HOLD_REASON, HOLD_RELEASE_REASON, label, REQUEST_CHANNEL, REQUESTER_TYPE } from "../../config/codes";
 import { won } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
-import styles from "./Orders.module.css";
+import styles from "../../components/ui/Page.module.css";
 
 // 관리자 02 주문 상세의 처리 창 (구현 IM-552 A). 저장하면 서버가 돌려준 주문 상세로 화면을 바꾸고 목록 캐시는 무효로 (IM-539 A).
 // 행 버전이 다르면 409: 다른 사람이 먼저 바꿨다는 안내 뒤 상세를 다시 읽는다.
@@ -36,51 +37,21 @@ function useSaved(orderNo: string) {
   };
 }
 
-function Select({ label: l, value, onChange, list, empty }: { label: string; value: string; onChange: (v: string) => void; list: readonly (readonly [string, string])[]; empty?: string }) {
-  return (
-    <label className={form.field}>
-      <span>{l}</span>
-      <select className={form.control} value={value} onChange={(e) => onChange(e.target.value)}>
-        {empty !== undefined && <option value="">{empty}</option>}
-        {list.map(([c, n]) => (
-          <option key={c} value={c}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function RequesterFields({ requester, channel, onRequester, onChannel }: { requester: string; channel: string; onRequester: (v: string) => void; onChannel: (v: string) => void }) {
   return (
     <div className={styles.pair}>
-      <Select label="요청자" value={requester} onChange={onRequester} list={REQUESTERS} />
-      <Select label="접수 경로" value={channel} onChange={onChannel} list={CHANNELS} />
+      <SelectField label="요청자" value={requester} onChange={onRequester} list={REQUESTERS} />
+      <SelectField label="접수 경로" value={channel} onChange={onChannel} list={CHANNELS} />
     </div>
   );
 }
 
 function Memo({ value, onChange, required }: { value: string; onChange: (v: string) => void; required?: boolean }) {
-  return (
-    <label className={form.field}>
-      <span>메모{required ? " (기타면 필수)" : ""}</span>
-      <textarea className={form.control} rows={3} maxLength={200} value={value} onChange={(e) => onChange(e.target.value)} />
-    </label>
-  );
+  return <MemoField value={value} onChange={onChange} label={required ? "메모 (기타면 필수)" : "메모"} />;
 }
 
-function Actions({ busy, ok, okText, onCancel }: { busy: boolean; ok: boolean; okText: string; onCancel: () => void }): ReactNode {
-  return (
-    <>
-      <button type="button" className={styles.cancel} onClick={onCancel}>
-        취소
-      </button>
-      <button type="submit" form="order-dialog-form" className={styles.ok} disabled={busy || !ok}>
-        {busy ? "처리 중…" : okText}
-      </button>
-    </>
-  );
+function Actions(p: { busy: boolean; ok: boolean; okText: string; onCancel: () => void }) {
+  return <DialogActions {...p} formId="order-dialog-form" />;
 }
 
 /** 보류 걸기 (설계 상세 ②, 주문 7-6 A, AD-50 A, IM-400 A) */
@@ -105,7 +76,7 @@ export function HoldDialog({ order, onClose }: { order: Row; onClose: () => void
       <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={form.small}>아직 창고를 떠나지 않은 출고 요청이 모두 보류됩니다. 1차에는 고객 안내를 보내지 않습니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
-        <Select label="보류 사유" value={reasonCd} onChange={setReasonCd} list={HOLD_REASON} empty="고르세요" />
+        <SelectField label="보류 사유" value={reasonCd} onChange={setReasonCd} list={HOLD_REASON} empty="고르세요" />
         <RequesterFields requester={requester} channel={channel} onRequester={setRequester} onChannel={setChannel} />
         <Memo value={memo} onChange={setMemo} required />
       </form>
@@ -135,7 +106,7 @@ export function ReleaseDialog({ order, onClose }: { order: Row; onClose: () => v
       <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={form.small}>지금 보류: {label(HOLD_REASON, order.HOLD_REASON_CD)}. 해제하면 출고 요청의 주문 보류도 함께 풀립니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
-        <Select label="해제 사유" value={reasonCd} onChange={setReasonCd} list={HOLD_RELEASE_REASON.filter(([c]) => c !== "ORDER_CLOSED")} empty="고르세요" />
+        <SelectField label="해제 사유" value={reasonCd} onChange={setReasonCd} list={HOLD_RELEASE_REASON.filter(([c]) => c !== "ORDER_CLOSED")} empty="고르세요" />
         <RequesterFields requester={requester} channel={channel} onRequester={setRequester} onChannel={setChannel} />
         <Memo value={memo} onChange={setMemo} required />
       </form>
@@ -241,8 +212,8 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
           <input className={form.control} maxLength={200} value={a.detailAddress} onChange={(e) => set("detailAddress", e.target.value)} />
         </label>
         <div className={styles.pair}>
-          <Select label="배송 장소" value={a.deliveryPlaceCd} onChange={(v) => set("deliveryPlaceCd", v)} list={DELIVERY_PLACE} />
-          <Select label="공동현관 출입" value={a.entranceAccessMethodCd} onChange={(v) => set("entranceAccessMethodCd", v)} list={ENTRANCE_ACCESS_METHOD} />
+          <SelectField label="배송 장소" value={a.deliveryPlaceCd} onChange={(v) => set("deliveryPlaceCd", v)} list={DELIVERY_PLACE} />
+          <SelectField label="공동현관 출입" value={a.entranceAccessMethodCd} onChange={(v) => set("entranceAccessMethodCd", v)} list={ENTRANCE_ACCESS_METHOD} />
         </div>
         {(a.entranceAccessMethodCd === "PASSWORD" || a.entranceAccessMethodCd === "OTHER") && (
           <label className={form.field}>
@@ -255,7 +226,7 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
           <input className={form.control} maxLength={300} value={a.deliveryRequest} onChange={(e) => set("deliveryRequest", e.target.value)} />
         </label>
         <RequesterFields requester={requester} channel={channel} onRequester={setRequester} onChannel={setChannel} />
-        <Select label="본인 확인" value={identity} onChange={setIdentity} list={[["ORDER_INFO_MATCH", "주문 정보 대조"], ["NONE", "없음 (관리자 판단)"]]} />
+        <SelectField label="본인 확인" value={identity} onChange={setIdentity} list={[["ORDER_INFO_MATCH", "주문 정보 대조"], ["NONE", "없음 (관리자 판단)"]]} />
         <Memo value={memo} onChange={setMemo} />
       </form>
       <PostcodeDialog
@@ -324,7 +295,7 @@ export function ReturnDialog({ orderNo, item, onClose }: { orderNo: string; item
           </label>
         </div>
         <div className={styles.pair}>
-          <Select label="접수 경로" value={channel} onChange={setChannel} list={REQUEST_CHANNEL.filter(([c]) => c === "PHONE" || c === "EMAIL")} />
+          <SelectField label="접수 경로" value={channel} onChange={setChannel} list={REQUEST_CHANNEL.filter(([c]) => c === "PHONE" || c === "EMAIL")} />
           <label className={form.field}>
             <span>접수 일시</span>
             <input type="datetime-local" className={form.control} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />

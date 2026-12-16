@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { Pagination } from "../../components/ui/Pagination";
 import { ColumnResizer } from "../../components/ui/ColumnResizer";
 import { useColumnWidths } from "../../lib/useColumnWidths";
+import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
 import { fetchOrders, SEARCH_KEYS, type Row } from "../../lib/orders";
@@ -12,7 +12,7 @@ import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, ORDER_STATUS, SALES_CHANNEL } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
-import styles from "./Orders.module.css";
+import styles from "../../components/ui/Page.module.css";
 
 // 관리자 02 주문 목록 (설계 관리자_주문_화면.pdf 목록 ①~⑪, 구현 IM-552~IM-557).
 // 검색 조건·쪽은 주소(?from&to&…&page)에 두어 상세에서 뒤로 오면 그대로 (IM-557 A). 조회는 조회 사유가 있을 때만 (IM-553 A).
@@ -21,36 +21,17 @@ const DEFAULT_DAYS = 6;
 const COLUMNS: [string, number | null][] = [["주문번호", 170], ["주문 일시", 110], ["상품", 320], ["주문자", 130], ["결제 금액", 110], ["상태", 100], ["표시", null]];
 const NUM_COL = 4;   // 기본 7일 (서버 shop.admin.query.order-default-days와 같음, 최대 92일)
 
-type Form = Record<(typeof SEARCH_KEYS)[number], string>;
-
-function toForm(p: URLSearchParams): Form {
-  const f = Object.fromEntries(SEARCH_KEYS.map((k) => [k, p.get(k) ?? ""])) as Form;
-  if (!p.has("from") && !p.has("to") && !p.has("orderNo") && !p.has("memberNo") && !p.has("ordererPhone") && !p.has("recipientPhone")) {
-    f.from = daysAgo(DEFAULT_DAYS);
-    f.to = daysAgo(0);
-  }
-  return f;
-}
-
-function toParams(f: Form): URLSearchParams {
-  const p = new URLSearchParams();
-  for (const k of SEARCH_KEYS) if (f[k] && f[k] !== "false") p.set(k, f[k].trim());
-  return p;
+/** 주소에 기간·한 건 조건이 없으면 최근 7일 */
+function defaults(p: URLSearchParams) {
+  if (["from", "to", "orderNo", "memberNo", "ordererPhone", "recipientPhone"].some((k) => p.has(k))) return {};
+  return { from: daysAgo(DEFAULT_DAYS), to: daysAgo(0) };
 }
 
 export function OrderListPage() {
-  const [params, setParams] = useSearchParams();
   const reason = useAccessReason();
   const navigate = useNavigate();
-  const applied = toForm(params);
-  const [draft, setDraft] = useState<Form>(applied);
-  const [synced, setSynced] = useState(params.toString());
-  if (synced !== params.toString()) {
-    // 뒤로 가기 등으로 주소가 바뀌면 입력 칸도 주소 값으로
-    setSynced(params.toString());
-    setDraft(applied);
-  }
-  const query = toParams(applied);
+  const sf = useSearchForm(SEARCH_KEYS, defaults);
+  const { draft, query, set, go } = sf;
   const ready = reasonReady(reason);
   const { data, error, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["orders", query.toString(), reason?.code, reason?.desc],
@@ -60,15 +41,7 @@ export function OrderListPage() {
   });
 
   const cols = useColumnWidths("orders", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
-  const set = (k: keyof Form, v: string) => setDraft((d) => ({ ...d, [k]: v }));
-  // 검색: 조건이 그대로여도 서버에서 다시 읽는다 (같은 주소면 캐시를 써서 단추가 아무 일도 안 하는 것처럼 보였음)
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const next = toParams({ ...draft, page: "" });
-    if (next.toString() === query.toString()) void refetch();
-    else setParams(next);
-  };
-  const go = (patch: Partial<Form>) => setParams(toParams({ ...applied, ...patch }));
+  const submit = sf.submit(refetch);
 
   return (
     <>
@@ -150,7 +123,7 @@ export function OrderListPage() {
             <button type="submit" className={styles.search} disabled={!ready || isFetching}>
               {isFetching ? "검색 중…" : "검색"}
             </button>
-            <button type="button" className={styles.reset} onClick={() => setParams(new URLSearchParams())}>
+            <button type="button" className={styles.reset} onClick={sf.reset}>
               초기화
             </button>
           </div>

@@ -85,8 +85,12 @@ public class AdminPaymentController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(required = false) String status, @RequestParam(required = false) String orderNo,
                          @RequestParam(required = false) String paymentNo,
+                         @RequestParam(required = false) String memberNo, @RequestParam(required = false) String method,
+                         @RequestParam(required = false) String purpose, @RequestParam(required = false) String failureReason,
+                         @RequestParam(defaultValue = "false") boolean manualOpen, @RequestParam(defaultValue = "false") boolean abnormal,
                          @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        Page r = queries.payments(new AdminPaymentQueryService.PaymentSearch(from, to, status, orderNo, paymentNo), new Paging(page, size));
+        Page r = queries.payments(new AdminPaymentQueryService.PaymentSearch(from, to, status, orderNo, paymentNo,
+                memberNo, method, purpose, failureReason, manualOpen, abnormal), new Paging(page, size));
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "PAY_PAYMENT", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
     }

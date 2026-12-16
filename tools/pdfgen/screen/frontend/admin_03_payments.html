@@ -1,0 +1,123 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 03 결제 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<body>
+<h1>관리자 03. 결제·환불·예외 처리 태그 트리</h1>
+<div class="meta">확정 2026-12-16 · 구현 결정 IM-560~IM-565, IM-574 (모두 추천안, wyffashion 계정) · 참고: 설계 화면 <code>관리자_결제_화면.pdf</code> (1~4쪽, 6쪽 대사·감시는 2차), 결제 관리자 API 구현 IM-495~IM-503, 결제 PYC-18·PYC-19·PYC-48·PYC-166~PYC-171</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx SCREENS.PAY_PAYMENT  경로 5개 (IM-561 A)
+config/menu.ts  also: /refund-requests, /payment-exceptions → menuActive (사이드바 켜짐)
+
+PaymentTabs  ← LinkTabs (새 공용 ui)  결제 · 환불 요청 · 예외 처리함 [미처리 n]
+
+/payments  PaymentListPage  (설계 1쪽 ①~⑩)
+├─ div.pageHead  h1 &quot;결제·환불&quot; · AccessReasonBar (공용, 제목 옆 1행)
+├─ PaymentTabs
+├─ form.filters  ← useSearchForm (새 공용 lib, 주문 목록도 씀)
+│   생성 일시 from~to (기본 7일, 최대 92일) · 주문번호 · 결제번호 · 회원번호
+│   결제 상태 ▾ 7 · 수단 ▾ · 용도 ▾ · 실패·만료 사유 ▾ 19
+│   ☐ 예외 미처리만 · ☐ 이상 승인만          (백엔드 조건 IM-562 A)
+│   [검색] (같은 조건이면 다시 읽음) · [초기화]
+├─ countRow  목록 n건 · 조건 원문 · 조회 시각 · [열 너비 처음대로]
+├─ table (공용 Table fixed + ColumnResizer, localStorage &quot;payments&quot;)
+│    결제번호(Link) · 주문번호 · 차수 · 용도 · 수단/PG · 요청 · 승인(승인 전 -)
+│    · 취소 누계 · 표시 상태(+ 실패 사유) · 승인 일시 · 표시(예외 미처리/이상 승인)
+└─ Pagination (공용)                        [엑셀 다운로드 ⑨는 뒤로]
+
+/payments/:paymentNo  PaymentDetailPage  (설계 2쪽 ①~⑭ 중 1차)
+├─ Link &quot;← 결제 목록&quot; · h1 결제번호 + 표시 상태·이상 승인·예외 미처리 상자
+│   p 주문 Link(주문 READ) · n차 시도 · 용도 · 채널 · AccessReasonBar
+├─ PaymentTabs · [가림 해제] (PAY_PAYMENT PII_UNMASK)
+├─ div.grid  section.card × 5
+│   상태·결과 (③④) · 단계별 일시 (⑤) · 금액 (⑪) · 결제 수단·PG (⑫⑬)
+│   예외 수동 처리 (⑭): 사유·처리 / [PG에 다시 조회] · [예외 처리함에서 처리]
+├─ section 같은 주문의 결제 시도 (⑥)  목록 API를 주문번호로 (IM-563 A)
+├─ section 취소 내역 (⑦)  CancelTable
+└─ section 같은 주문의 환불 요청 (⑧)  #ID Link → 환불 요청 상세
+
+/refund-requests  RefundListPage   요청 일시 · 주문번호 · 상태 · 보류 사유
+│   · 환불 기한(이날까지, 미완료만) → 표 · Pagination
+/refund-requests/:id  RefundDetailPage  (설계 4쪽 ①~⑦)
+├─ 요청·근거 카드 · 금액 배분·환불 기한 카드
+│   [다시 판정] (보류 = 금액 대사 필요, PAY_PAYMENT WRITE)
+│   결과 확인 대기 보류 → 예외 처리함 안내
+└─ 결제 취소 행 CancelTable (결제번호 Link)
+
+/payment-exceptions  PaymentExceptionPage  (설계 3쪽 ①~⑧, 열람 사유 없음)
+├─ countRow  결제 행 n · 취소 행 n · ☐ 처리 완료 포함 · [다시 읽기]
+├─ section 결제 행  사유 · 결제번호 · 상태 · 금액 · 결과 불명·조회 · 올라온 때
+│    [PG에 다시 조회] → InquireDialog · [처리] → ManualConfirmDialog
+│      ◉ 수동 확정 ○ 확정 없이 완료 · 결과 ○ 실패(사유 3) ○ 승인(금액·일시·PG 거래번호)
+└─ section 취소 행  사유 · 취소번호(결제·환불 요청 Link) · 취소 사유 · 상태
+     · 금액 · 결제 잔액 · 재시도·조회 · 환불 기한
+     실패 [재전송]·[실패 확정] / 결과 불명 [완료 확정]·[실패 확정] → CancelActionDialog
+
+처리 창 (IM-574 A): 첫 줄 요약 + 메모 필수(1~167자) + seenStatusCd → 409면 다시 읽음
+새 공용: LinkTabs, useSearchForm, DialogParts(SelectField·MemoField·DialogActions),
+         Page.module.css(주문 쪽 배치를 옮김, rowTools·toolSmall 더함)</pre></div>
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-560 A</td><td>결제 목록·상세, 환불 요청 목록·상세, 예외 처리함, 처리 7개 모두</td></tr>
+<tr><td>IM-561 A</td><td>경로 3개 + 쪽 위 탭(예외 탭 미처리 건수), 사이드바 메뉴는 하나</td></tr>
+<tr><td>IM-562 A</td><td>결제 목록 API에 회원번호·수단·용도·실패 사유·예외 미처리·이상 승인 조건</td></tr>
+<tr><td>IM-563 A</td><td>같은 주문의 결제 시도는 목록 API를 주문번호로 한 번 더 (접속 기록 1행 더)</td></tr>
+<tr><td>IM-564 A</td><td>데모 주문에 예외 사례 3건 (결과 불명 결제, 재시도 한도 실패 취소, 결과 불명 취소)</td></tr>
+<tr><td>IM-565 A</td><td>주문 상세의 결제번호·환불 요청을 결제 화면 상세 링크로 (결제 READ일 때)</td></tr>
+<tr><td>IM-574 A</td><td>처리 창: 요약 + 메모 필수 + 화면에서 본 상태, 409면 다시 읽음 (질문 때 IM-566)</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminPaymentController</code>·<code>AdminPaymentQueryService.PaymentSearch</code>·<code>AdminPaymentMapper.xml</code> 조건 6개, 테스트 <code>PaymentExceptionTest.paymentListFilters</code></li>
+<li>데모: <code>DemoOrders.exceptions</code> (가짜 PG 결과 준비 → 실제 처리기·배치), 주문 47건</li>
+<li>결함: 가짜 알림 업체 요청 번호가 실행마다 1부터라 데모 발송 행과 UK 중복 → 실행 구분을 붙임 (<code>FakeNotificationVendorClient</code>)</li>
+<li>공용으로 옮김: 쪽 배치 CSS, 검색 상태, 처리 창 부품 (주문 화면도 씀), 사이드바 켜짐 규칙(주문 상세에서도 꺼져 있던 것)</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, 백엔드 알림·관리자 인증·결제 예외 테스트 43개 통과</li>
+<li>브라우저(headless Chrome): 목록·조건·상세·시도·환불 목록·상세·예외 처리함, 결과 불명 결제 실패로 수동 확정, 실패 취소 재전송 → 완료, 결과 불명 취소 완료 확정 → 완료, 주문 상세 링크 이동, 390px 넘침 없음</li>
+<li>2차라 뺀 것: 대사 불일치·PG 감시·장애 기록, 부가 정보, PG 호출 로그, 엑셀 다운로드(개인정보 다운로드 작업 때)</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-16, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_03_list.png" style="width:120mm">결제 목록 (지난 30일)</div>
+<div class="shot"><img src="img/admin_03_detail.png" style="height:150mm">결제 상세 (수동 확정 뒤)</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (예외 처리함 · 처리 창 · 환불 요청)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_03_exceptions.png" style="width:90mm">예외 처리함 (처리 전)</div>
+<div class="shot"><img src="img/admin_03_confirm.png" style="width:90mm">결제 예외 처리 창</div>
+<div class="shot"><img src="img/admin_03_refund.png" style="width:90mm">환불 요청 상세</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 3 (모바일 390px)</h2>
+<div class="shots"><div class="shot"><img src="img/admin_03_mobile.png" style="height:150mm">결제 목록 390px</div></div>
+</body></html>

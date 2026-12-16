@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
+import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, useMe } from "../../lib/session";
-import { MENU_GROUPS } from "../../config/menu";
+import { MENU_GROUPS, menuActive } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 
 // 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
@@ -62,9 +62,14 @@ export function AdminShell() {
                 <ul>
                   {g.items.map((m) => (
                     <li key={m.code}>
-                      <NavLink to={m.path} end className={({ isActive }) => (isActive ? styles.active : undefined)} onClick={() => setMenuOpen(false)}>
+                      <Link
+                        to={m.path}
+                        className={menuActive(m, location.pathname) ? styles.active : undefined}
+                        aria-current={menuActive(m, location.pathname) ? "page" : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
                         {m.name}
-                      </NavLink>
+                      </Link>
                     </li>
                   ))}
                 </ul>

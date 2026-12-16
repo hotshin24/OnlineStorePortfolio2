@@ -8,11 +8,18 @@
             <if test="f.status != null">AND p.PAYMENT_STATUS_CD = #{f.status}</if>
             <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
             <if test="f.paymentNo != null">AND p.PAYMENT_NO = #{f.paymentNo}</if>
+            <if test="f.memberNo != null">AND p.MEMBER_ID = (SELECT m.MEMBER_ID FROM MBR_MEMBER m WHERE m.MEMBER_NO = #{f.memberNo})</if>
+            <if test="f.method != null">AND p.PAYMENT_METHOD_CD = #{f.method}</if>
+            <if test="f.purpose != null">AND p.PAYMENT_PURPOSE_CD = #{f.purpose}</if>
+            <if test="f.failureReason != null">AND p.PAYMENT_FAILURE_REASON_CD = #{f.failureReason}</if>
+            <if test="f.manualOpen">AND pr.MANUAL_CHECK_REQUIRED_YN = 'Y' AND pr.MANUAL_CHECK_RESOLVED_AT IS NULL</if>
+            <if test="f.abnormal">AND p.ABNORMAL_APPROVAL_YN = 'Y'</if>
         </where>
     </sql>
 
     <select id="countPayments" resultType="long">
-        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID <include refid="paymentWhere"/>
+        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+          JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID <include refid="paymentWhere"/>
     </select>
 
     <select id="findPayments" resultType="java.util.LinkedHashMap">

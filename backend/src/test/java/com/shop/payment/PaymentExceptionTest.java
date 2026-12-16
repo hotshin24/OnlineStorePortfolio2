@@ -101,6 +101,7 @@ class PaymentExceptionTest {
     @Autowired FakePgClient pg;
     @Autowired com.shop.payment.service.PaymentExceptionService exceptions;
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired com.shop.admin.query.AdminPaymentQueryService paymentQueries;
     @Autowired com.shop.notification.vendor.FakeNotificationVendorClient sms;
     @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
 
@@ -622,5 +623,37 @@ class PaymentExceptionTest {
         Map<String, Object> act = jdbc.queryForMap("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1", maxActionLog);
         assertThat(act).containsEntry("ACTION_TYPE_CD", "STATUS_CHANGE").containsEntry("TARGET_TABLE_NM", "PAY_PAYMENT_CANCEL");
         assertThat(act.get("REFERENCE_JSON").toString()).contains("운영자 재전송").contains("카드사 복구");
+    }
+
+    @Test
+    @DisplayName("결제 목록 조건 (관리자 03, IM-562 A): 회원번호·수단·용도·실패 사유·예외 미처리·이상 승인이 SQL로 센 건수와 같다")
+    void paymentListFilters() {
+        Paid p = paidOrder(1, 1);
+        jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_ID = ?", p.paymentId());
+        java.time.LocalDate to = NOW.toLocalDate(), from = to.minusDays(30);
+        String base = " FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID WHERE p.CREATED_AT >= ? AND p.CREATED_AT < ?";
+        java.util.function.BiFunction<String, Object[], Long> sql = (w, a) -> {
+            Object[] args = new Object[a.length + 2];
+            args[0] = from.atStartOfDay();
+            args[1] = to.plusDays(1).atStartOfDay();
+            System.arraycopy(a, 0, args, 2, a.length);
+            return jdbc.queryForObject("SELECT COUNT(*)" + base + w, Long.class, args);
+        };
+        String memberNo = jdbc.queryForObject("SELECT m.MEMBER_NO FROM PAY_PAYMENT p JOIN MBR_MEMBER m ON m.MEMBER_ID = p.MEMBER_ID WHERE p.PAYMENT_ID = ?", String.class, p.paymentId());
+        var all = paymentQueries.payments(new com.shop.admin.query.AdminPaymentQueryService.PaymentSearch(from, to, null, null, null), new com.shop.admin.query.AdminQueryService.Paging(1, 50));
+        assertThat(all.totalCnt()).isEqualTo(sql.apply("", new Object[0]));
+        var byMember = paymentQueries.payments(new com.shop.admin.query.AdminPaymentQueryService.PaymentSearch(from, to, null, null, null,
+                memberNo, "CARD", "ORDER", null, false, false), new com.shop.admin.query.AdminQueryService.Paging(1, 50));
+        assertThat(byMember.totalCnt()).isPositive().isEqualTo(sql.apply(" AND p.MEMBER_ID = (SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = ?)"
+                + " AND p.PAYMENT_METHOD_CD = 'CARD' AND p.PAYMENT_PURPOSE_CD = 'ORDER'", new Object[]{memberNo}));
+        assertThat(byMember.condition()).contains("회원번호=" + memberNo).contains("수단=CARD").contains("용도=ORDER");
+        var open = paymentQueries.payments(new com.shop.admin.query.AdminPaymentQueryService.PaymentSearch(from, to, null, null, null,
+                null, null, null, null, true, false), new com.shop.admin.query.AdminQueryService.Paging(1, 50));
+        assertThat(open.totalCnt()).isPositive().isEqualTo(sql.apply(" AND pr.MANUAL_CHECK_REQUIRED_YN = 'Y' AND pr.MANUAL_CHECK_RESOLVED_AT IS NULL", new Object[0]));
+        assertThat(open.items()).anySatisfy(r -> assertThat(r.get("PAYMENT_NO")).isEqualTo(p.paymentNo()));
+        var abnormal = paymentQueries.payments(new com.shop.admin.query.AdminPaymentQueryService.PaymentSearch(from, to, null, null, null,
+                null, null, null, "PG_DECLINED", false, true), new com.shop.admin.query.AdminQueryService.Paging(1, 50));
+        assertThat(abnormal.totalCnt()).isEqualTo(sql.apply(" AND p.PAYMENT_FAILURE_REASON_CD = 'PG_DECLINED' AND p.ABNORMAL_APPROVAL_YN = 'Y'", new Object[0]));
+        assertThat(abnormal.condition()).contains("이상 승인만").contains("실패 사유=PG_DECLINED");
     }
 }

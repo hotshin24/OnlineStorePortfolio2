@@ -9,6 +9,11 @@ import { MenuPage, NotFound } from "./pages/MenuPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
+import { PaymentListPage } from "./pages/payments/PaymentListPage";
+import { PaymentDetailPage } from "./pages/payments/PaymentDetailPage";
+import { RefundListPage } from "./pages/payments/RefundListPage";
+import { RefundDetailPage } from "./pages/payments/RefundDetailPage";
+import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import type { ReactNode } from "react";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
@@ -16,6 +21,14 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },
     { path: "orders/:orderNo", element: <OrderDetailPage /> },
+  ],
+  // 관리자 03 결제 메뉴: 경로 3개 + 상세 2개, 쪽 위 탭 (IM-561 A)
+  PAY_PAYMENT: [
+    { path: "payments", element: <PaymentListPage /> },
+    { path: "payments/:paymentNo", element: <PaymentDetailPage /> },
+    { path: "refund-requests", element: <RefundListPage /> },
+    { path: "refund-requests/:id", element: <RefundDetailPage /> },
+    { path: "payment-exceptions", element: <PaymentExceptionPage /> },
   ],
 };
 

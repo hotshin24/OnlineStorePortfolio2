@@ -1,4 +1,4 @@
-/* 관리자 02 주문 목록·상세 쪽 배치 (공용 표·입력·창 부품 위에 자리만) */
+/* 관리자 목록·상세 쪽 배치 (공용, 관리자 02에서 만들고 관리자 03에서 공용으로 옮김): 제목 줄·검색 상자·건수 줄·상세 카드·창 안 배치 */
 /* 쪽 제목 줄: 제목 바로 옆에 열람 사유 상자가 남은 폭을 꽉 채움 (IM-559 A, 사용자 지시로 붙임) */
 .pageHead {
   display: flex;
@@ -75,12 +75,12 @@
 }
 
 .search {
-  composes: btn dark small from "../../components/ui/Button.module.css";
+  composes: btn dark small from "./Button.module.css";
   min-width: 100px;
 }
 
 .reset {
-  composes: btn line small from "../../components/ui/Button.module.css";
+  composes: btn line small from "./Button.module.css";
 }
 
 .countRow {
@@ -144,12 +144,12 @@
 }
 
 .ok {
-  composes: btn dark small from "../../components/ui/Button.module.css";
+  composes: btn dark small from "./Button.module.css";
   min-width: 100px;
 }
 
 .cancel {
-  composes: btn line small from "../../components/ui/Button.module.css";
+  composes: btn line small from "./Button.module.css";
 }
 
 /* 상세 */
@@ -214,7 +214,7 @@
 }
 
 .tool {
-  composes: btn line small from "../../components/ui/Button.module.css";
+  composes: btn line small from "./Button.module.css";
   display: inline-block;
   margin-top: var(--sp10);
 }
@@ -230,4 +230,16 @@
 
 .gapTop {
   margin-top: var(--sp15);
+}
+
+/* 표 줄 안의 처리 단추 (관리자 03 예외 처리함) */
+.rowTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+}
+
+.toolSmall {
+  composes: btn line small from "./Button.module.css";
+  white-space: nowrap;
 }

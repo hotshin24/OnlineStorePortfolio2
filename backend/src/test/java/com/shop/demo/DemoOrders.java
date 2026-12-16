@@ -19,7 +19,13 @@ import com.shop.order.service.OrderHoldService.Requester;
 import com.shop.order.service.PurchaseConfirmService;
 import com.shop.order.service.WithdrawalReturnService;
 import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
+import com.shop.payment.pg.FakePgClient;
+import com.shop.payment.pg.PgCancel;
+import com.shop.payment.pg.PgDeclinedException;
+import com.shop.payment.pg.PgUnknownResultException;
+import com.shop.payment.service.PaymentBatchService;
 import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.RefundProcessor;
 import com.shop.payment.service.PaymentService;
 import com.shop.payment.service.PaymentStartRequest;
 import java.io.IOException;
@@ -41,7 +47,6 @@ import java.util.function.Consumer;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.core.type.classreading.MetadataReader;
@@ -52,6 +57,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 관리자 화면용 데모 주문 (관리자 02 뒤 사용자 지시 "a": 데모 생성기에 주문 데이터). demoSeed 뒤 빈 주문에 한 번 돌린다: ./gradlew demoOrders
  * 실제 서비스(주문 생성 → 결제(가짜 PG) → 계약 서면 → 작업 지시·출고·송장·포장·출발 → 배송 완료 → 구매 확정·취소·반품·보류·배송지 변경)를
  * 시계를 옮겨 가며 부르므로 모든 CHECK·이력·재고 원장·알림 행이 실제와 같다. 일정은 지난 30일, 고정 난수(20261216)라 같은 날 돌리면 같은 모양.
+ * 결제 예외 3건(관리자 03, IM-564 A): 결과 불명 결제(조회 한도), 재시도 한도를 넘은 실패 취소, 조회 한도를 넘은 결과 불명 취소.
+ * 가짜 PG에 결과를 준비하고 실제 처리기·배치를 불러 예외 처리함에 올린다(이 프로그램 안의 가짜 PG라 백엔드를 다시 띄우면 PG 재조회는 "거래 없음").
  * 백엔드 테스트 소스의 설정 클래스(@TestConfiguration 등)는 컴포넌트 검색에서 뺀다 (테스트 출력 폴더 클래스 제외).
  */
 public final class DemoOrders {
@@ -94,7 +101,8 @@ public final class DemoOrders {
         }
     }
 
-    @Configuration(proxyBeanMethods = false)
+    /** 원천으로 직접 넘긴다. @TestConfiguration이라 테스트 컨텍스트의 컴포넌트 검색에는 끼지 않는다 (전에는 @Configuration이라 모든 테스트에 시계가 둘이 됨) */
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
     static class Config {
         @Bean
         @Primary
@@ -140,6 +148,9 @@ public final class DemoOrders {
         String orderNo;
         long orderId;
         boolean failed;
+        /** 결제 예외 사례 (IM-564 A): null 보통, UNKNOWN 결과 불명 결제 */
+        String mode;
+        String pgKey;
 
         Order(Member member, SalesChannel channel) {
             this.member = member;
@@ -161,6 +172,9 @@ public final class DemoOrders {
         final OrderHoldService holds;
         final WithdrawalReturnService returns;
         final NotificationSender sender;
+        final FakePgClient pg;
+        final RefundProcessor refunds;
+        final PaymentBatchService paymentBatch;
         final Random rnd = new Random(20261216);
         final List<Event> events = new ArrayList<>();
         final Map<String, Integer> done = new LinkedHashMap<>();
@@ -178,6 +192,9 @@ public final class DemoOrders {
             holds = c.getBean(OrderHoldService.class);
             returns = c.getBean(WithdrawalReturnService.class);
             sender = c.getBean(NotificationSender.class);
+            pg = c.getBean(FakePgClient.class);
+            refunds = c.getBean(RefundProcessor.class);
+            paymentBatch = c.getBean(PaymentBatchService.class);
         }
 
         void run() {
@@ -197,6 +214,7 @@ public final class DemoOrders {
                     plan(members.get(k++ % members.size()), at, d, i, now);
                 }
             }
+            exceptions(members, today);
             events.sort(Comparator.comparing(Event::at).thenComparingInt(Event::seq));
             for (Event e : events) {
                 if (e.order().failed && !e.what().equals("주문")) continue;
@@ -251,6 +269,85 @@ public final class DemoOrders {
             }
         }
 
+        /** 결제 예외 사례 3건 (IM-564 A). 어제·그제·사흘 전 */
+        void exceptions(List<Member> members, LocalDate today) {
+            Order a = new Order(members.get(1), SalesChannel.APP);
+            a.mode = "UNKNOWN";
+            LocalDateTime at = today.minusDays(1).atTime(10, 20);
+            add(at, "주문", a, x -> create(x, true));
+            add(at.plusMinutes(3), "결과 불명 조회", a, this::inquireUntilLimit);
+
+            Order b = new Order(members.get(2), SalesChannel.PC);
+            at = today.minusDays(2).atTime(14, 10);
+            add(at, "주문", b, x -> create(x, true));
+            add(at.plusMinutes(40), "취소 재시도 한도", b, this::cancelFailing);
+
+            Order c = new Order(members.get(3), SalesChannel.MOBILE_WEB);
+            at = today.minusDays(3).atTime(16, 30);
+            add(at, "주문", c, x -> create(x, true));
+            add(at.plusMinutes(50), "취소 결과 불명", c, this::cancelUnknown);
+        }
+
+        /** PG가 계속 응답하지 않아 결과 불명 조회 배치가 한도에 닿아 예외 처리함으로 */
+        void inquireUntilLimit(Order o) {
+            pg.prepareInquiry(o.pgKey, r -> { throw new PgUnknownResultException("timeout (데모)"); });
+            for (int i = 0; i < 30 && !open("SELECT pr.MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID"
+                    + " WHERE p.ORDER_ID = ?", o.orderId); i++) {
+                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_INQUIRY_AT FROM PAY_PAYMENT WHERE ORDER_ID = ? AND PAYMENT_STATUS_CD = 'UNKNOWN'",
+                        LocalDateTime.class, o.orderId);
+                if (next == null) break;
+                clock.set(next.plusSeconds(1));
+                paymentBatch.inquireUnknownApprovals();
+            }
+            if (!open("SELECT pr.MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID WHERE p.ORDER_ID = ?",
+                    o.orderId)) throw new IllegalStateException("결과 불명 결제가 예외로 올라가지 않음");
+        }
+
+        /** 고객 취소 뒤 카드사 오류가 이어져 재시도 한도 → 취소 행 예외 */
+        void cancelFailing(Order o) {
+            String cno = paymentNo(o) + "-C001";
+            pg.prepareCancel(cno, r -> { throw new PgDeclinedException("PROVIDER_ERROR", "카드사 일시 오류 (데모)"); });
+            cancel(o);
+            for (int i = 0; i < 10 && !cancelOpen(cno); i++) {
+                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_RETRY_AT FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", LocalDateTime.class, cno);
+                if (next != null) clock.set(next.plusSeconds(1));
+                refunds.retryCancel(cancelId(cno));
+            }
+            if (!cancelOpen(cno)) throw new IllegalStateException("실패 취소가 예외로 올라가지 않음");
+        }
+
+        /** 고객 취소 요청에 PG 응답이 없고 조회도 계속 처리 중 → 조회 한도 → 취소 행 예외 */
+        void cancelUnknown(Order o) {
+            String cno = paymentNo(o) + "-C001";
+            pg.prepareCancel(cno, r -> { throw new PgUnknownResultException("timeout (데모)"); });
+            pg.prepareCancelInquiry(cno, r -> new PgCancel("IN_PROGRESS", null, 0, null, 0, 0, 0, null, null));
+            cancel(o);
+            for (int i = 0; i < 30 && !cancelOpen(cno); i++) {
+                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_INQUIRY_AT FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", LocalDateTime.class, cno);
+                if (next != null) clock.set(next.plusSeconds(1));
+                refunds.inquireCancel(cancelId(cno));
+            }
+            if (!cancelOpen(cno)) throw new IllegalStateException("결과 불명 취소가 예외로 올라가지 않음");
+        }
+
+        String paymentNo(Order o) {
+            return jdbc.queryForObject("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = ? AND PAYMENT_STATUS_CD = 'APPROVED'", String.class, o.orderId);
+        }
+
+        long cancelId(String cancelNo) {
+            return jdbc.queryForObject("SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", Long.class, cancelNo);
+        }
+
+        boolean cancelOpen(String cancelNo) {
+            return open("SELECT d.MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID"
+                    + " WHERE c.CANCEL_NO = ?", cancelNo);
+        }
+
+        boolean open(String sql, Object arg) {
+            List<String> v = jdbc.queryForList(sql, String.class, arg);
+            return !v.isEmpty() && "Y".equals(v.get(0));
+        }
+
         void add(LocalDateTime at, String what, Order o, Consumer<Order> action) {
             events.add(new Event(at, seq++, what, o, action));
         }
@@ -278,7 +375,10 @@ public final class DemoOrders {
                     if (pay) {
                         ActorContext.runAs(Actor.member(member), () -> {
                             String paymentNo = payments.start(member, o.orderNo, o.channel, key(), "211.36.142.8", new PaymentStartRequest("CARD", null)).paymentNo();
-                            payments.confirm(member, paymentNo, new PaymentConfirmRequest("demo-" + key(), q.paymentAmt()));
+                            String pk = "demo-" + key();
+                            o.pgKey = pk;
+                            if ("UNKNOWN".equals(o.mode)) pg.prepare(pk, r -> { throw new PgUnknownResultException("timeout (데모)"); });
+                            payments.confirm(member, paymentNo, new PaymentConfirmRequest(pk, q.paymentAmt()));
                         });
                     }
                     return;

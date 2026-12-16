@@ -27,6 +27,8 @@ public class FakeNotificationVendorClient implements NotificationVendorClient {
     private static final Logger log = LoggerFactory.getLogger(FakeNotificationVendorClient.class);
 
     private final Clock clock;
+    /** 요청 번호 앞에 붙이는 이 실행의 구분 (백엔드를 다시 켜도 이전 실행·데모 프로그램이 남긴 번호와 겹치지 않게, 관리자 03 데모 주문 뒤 찾은 UK 중복) */
+    private final String run = Long.toString(System.currentTimeMillis(), 36).toUpperCase();
     private final AtomicLong seq = new AtomicLong();
     private final Map<String, Request> accepted = new ConcurrentHashMap<>();         // 업체 요청 번호 → 요청
     private final Map<String, String> byRequestKey = new ConcurrentHashMap<>();      // 우리 발송 ID → 업체 요청 번호 (같은 키 재전송은 같은 접수)
@@ -43,7 +45,7 @@ public class FakeNotificationVendorClient implements NotificationVendorClient {
         calls.add(r);
         Object next = take(r.recipient(), r.channelCd(), true);
         if (next instanceof VendorFailure f) throw f;
-        String no = byRequestKey.computeIfAbsent(r.requestKey(), k -> "FAKE" + String.format("%010d", seq.incrementAndGet()));
+        String no = byRequestKey.computeIfAbsent(r.requestKey(), k -> "FAKE" + run + String.format("%010d", seq.incrementAndGet()));
         accepted.put(no, r);
         lastVariables.put(r.recipient(), r.variables());
         if (r.variables().containsKey("인증번호") || r.variables().containsKey("임시비밀번호"))

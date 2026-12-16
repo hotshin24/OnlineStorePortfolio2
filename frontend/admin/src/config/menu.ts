@@ -1,6 +1,7 @@
 // 1차 관리자 메뉴 22개 (관리자 AD-36 A~AD-45 A, tools/pdfgen/adm/data.py MENUS와 같은 코드·이름). 그룹 6개로 묶어 왼쪽에 보인다 (IM-540 A).
 // screen은 설계 화면 PDF(docs/pdf/화면/관리자/) 이름, 아직 화면이 없는 메뉴는 "준비 중" 쪽에 보인다 (IM-541 A).
-export type MenuItem = { code: string; name: string; path: string; screen: string };
+/** also: 이 메뉴에 딸린 다른 경로(사이드바가 함께 켜짐, 관리자 03 결제 탭 IM-561 A) */
+export type MenuItem = { code: string; name: string; path: string; screen: string; also?: string[] };
 export type MenuGroup = { name: string; items: MenuItem[] };
 
 export const MENU_GROUPS: MenuGroup[] = [
@@ -17,7 +18,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
-      { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf" },
+      { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions"] },
     ],
   },
   {
@@ -59,3 +60,8 @@ export const MENU_GROUPS: MenuGroup[] = [
 ];
 
 export const MENUS: MenuItem[] = MENU_GROUPS.flatMap((g) => g.items);
+
+/** 지금 경로가 이 메뉴(또는 그 상세·딸린 경로)인지 */
+export function menuActive(m: MenuItem, pathname: string): boolean {
+  return [m.path, ...(m.also ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}

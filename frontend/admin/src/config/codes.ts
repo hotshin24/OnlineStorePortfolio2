@@ -279,6 +279,175 @@ export const NOTIFICATION_TYPE: CodeList = [
 ];
 
 /** 코드 → 이름 (모르는 값은 코드 그대로) */
+/** 관리자 03 결제 (설계 pay/data.py CODES) */
+/** PAYMENT_STATUS_CD */
+export const PAYMENT_STATUS: CodeList = [
+  ["READY", "준비 (미결제)"],
+  ["AUTHENTICATED", "인증 완료 (미결제)"],
+  ["WAITING_DEPOSIT", "입금 대기 (미결제)"],
+  ["APPROVED", "승인 (결제 완료)"],
+  ["FAILED", "실패 (결제 실패)"],
+  ["UNKNOWN", "결과 불명 (확인 중)"],
+  ["EXPIRED", "만료 (결제 기한 경과)"],
+];
+
+/** PAYMENT_PURPOSE_CD */
+export const PAYMENT_PURPOSE: CodeList = [
+  ["ORDER", "주문 결제"],
+  ["ADDITIONAL", "추가 결제"],
+];
+
+/** PAYMENT_FAILURE_REASON_CD */
+export const PAYMENT_FAILURE_REASON: CodeList = [
+  ["USER_ABORTED", "고객 중단"],
+  ["PG_DECLINED", "PG·카드사 거절"],
+  ["AUTHENTICATION_FAILED", "인증 실패"],
+  ["SAVED_CARD_INVALID", "저장 카드 사용 불가"],
+  ["CARRIER_LIMIT_EXCEEDED", "통신사 한도 초과"],
+  ["AMOUNT_MISMATCH", "금액 불일치"],
+  ["FDS_BLOCKED", "부정 결제 차단"],
+  ["ATTEMPT_LIMIT_EXCEEDED", "시도 한도 초과"],
+  ["MINOR_LIMIT_EXCEEDED", "미성년 월 한도 초과"],
+  ["PAYMENT_METHOD_MISMATCH", "조건 결제 수단 불일치"],
+  ["DUPLICATE_PAYMENT", "이미 결제된 주문"],
+  ["DEPOSIT_DEADLINE_PASSED", "입금 기한 경과"],
+  ["APPROVAL_TIME_LIMIT_PASSED", "승인 제한 시간 경과"],
+  ["ADDITIONAL_PAYMENT_TIMEOUT", "추가 결제 미완료 만료"],
+  ["ORDER_EXPIRED", "주문 만료"],
+  ["REPLACED_BY_NEW_ATTEMPT", "새 시도로 대체"],
+  ["ADDITIONAL_PAYMENT_CAUSE_WITHDRAWN", "추가 결제 원인 철회"],
+  ["PG_ERROR", "PG 오류"],
+  ["OTHER", "기타"],
+];
+
+/** 수동 확정 실패 사유: 결제사 거절·PG 오류·기타만 (만료는 우리 판정 전용, 구현 IM-497 A) */
+export const MANUAL_FAILURE_REASON: CodeList = PAYMENT_FAILURE_REASON.filter(([c]) => ["PG_DECLINED", "PG_ERROR", "OTHER"].includes(c));
+
+/** MANUAL_CHECK_REASON_CD (급한 순서, PYC-18 A) */
+export const MANUAL_CHECK_REASON: CodeList = [
+  ["DEPOSIT_CORRECTION", "은행 입금 정정"],
+  ["DEPOSIT_AMOUNT_MISMATCH", "설정과 다른 입금 금액"],
+  ["INQUIRY_LIMIT_EXCEEDED", "조회 한도 초과"],
+  ["STATUS_MISMATCH", "PG 상태 불일치"],
+  ["PG_CODE_UNMAPPED", "PG 코드 대응 없음"],
+  ["PG_CONSOLE_CANCEL_CHECK_FAILED", "PG 관리자 화면 취소 들여오기 CHECK 위반"],
+  ["ESCROW_REGISTRATION_FAILED", "에스크로 배송 등록 실패"],
+  ["CUSTOMER_INQUIRY", "고객 문의"],
+  ["OTHER", "기타"],
+];
+
+/** CANCEL_MANUAL_CHECK_REASON_CD */
+export const CANCEL_MANUAL_CHECK_REASON: CodeList = [
+  ["RETRY_LIMIT_EXCEEDED", "재시도 한도 초과"],
+  ["REFUND_DUE_APPROACHING", "환급 기한 임박"],
+  ["OTHER", "기타"],
+];
+
+/** CANCEL_PROCESS_STATUS_CD */
+export const CANCEL_PROCESS_STATUS: CodeList = [
+  ["REQUESTED", "요청"],
+  ["COMPLETED", "완료"],
+  ["FAILED", "실패"],
+  ["UNKNOWN", "결과 불명"],
+];
+
+/** PAYMENT_CANCEL_REASON_CD */
+export const PAYMENT_CANCEL_REASON: CodeList = [
+  ["CLAIM_REFUND", "클레임 환불"],
+  ["ORDER_CHANGE_ADJUSTMENT", "주문 변경 차액"],
+  ["AMOUNT_MISMATCH_AUTO_CANCEL", "금액 불일치 자동 취소"],
+  ["ABNORMAL_APPROVAL_AUTO_CANCEL", "이상 승인 자동 취소"],
+  ["LATE_DEPOSIT_REFUND", "만료 뒤 입금 환불"],
+  ["PG_CONSOLE_CANCEL", "PG 관리자 화면 취소 들여오기"],
+  ["CHARGEBACK", "차지백 인용"],
+  ["CUSTOMER_WITHDRAWAL_CANCEL", "고객 취소·청약철회 취소"],
+  ["OUT_OF_STOCK_CANCEL", "결품 취소"],
+  ["FDS_REVIEW_CANCEL", "FDS 검토 뒤 취소"],
+  ["MANUAL_ADJUSTMENT", "운영자 조정"],
+];
+
+/** REFUND_METHOD_CD */
+export const REFUND_METHOD: CodeList = [
+  ["PG_CANCEL", "PG 취소"],
+  ["BANK_TRANSFER", "계좌 송금"],
+  ["DEPOSIT_CREDIT", "예치금 적립"],
+  ["CHARGEBACK", "차지백 회수"],
+];
+
+/** REFUND_HOLD_REASON_CD */
+export const REFUND_HOLD_REASON: CodeList = [
+  ["ACCOUNT_REQUIRED", "환불 계좌 필요"],
+  ["EXECUTION_UNKNOWN", "실행 결과 확인 대기"],
+  ["DUE_BASE_UNCONFIRMED", "환급 기산일 미확정"],
+  ["RECONCILIATION_REQUIRED", "금액 대사 필요"],
+];
+
+/** RESULT_CONFIRM_ROUTE_CD */
+export const RESULT_CONFIRM_ROUTE: CodeList = [
+  ["SYNC_RESPONSE", "동기 응답"],
+  ["BROWSER_RETURN", "결제창 복귀"],
+  ["WEBHOOK", "웹훅 뒤 조회"],
+  ["RECONCILIATION_INQUIRY", "대사 뒤 조회"],
+  ["PG_INQUIRY", "PG 조회"],
+  ["INTERNAL_DECISION", "우리 판정"],
+  ["MANUAL", "수동"],
+];
+
+/** PAYMENT_CANCEL_STATUS_CD */
+export const PAYMENT_CANCEL_STATUS: CodeList = [
+  ["NONE", "취소 없음"],
+  ["PARTIAL", "부분 취소"],
+  ["FULL", "전액 취소"],
+];
+
+/** CARD_COMPANY_CD (회원 그룹 재사용) */
+export const CARD_COMPANY: CodeList = [
+  ["SHINHAN", "신한카드"],
+  ["SAMSUNG", "삼성카드"],
+  ["KB_KOOKMIN", "KB국민카드"],
+  ["HYUNDAI", "현대카드"],
+  ["LOTTE", "롯데카드"],
+  ["HANA", "하나카드"],
+  ["WOORI", "우리카드"],
+  ["BC", "BC카드"],
+  ["NH_NONGHYUP", "NH농협카드"],
+  ["OTHER", "기타"],
+];
+
+/** CARD_TYPE_CD */
+export const CARD_TYPE: CodeList = [
+  ["CREDIT", "신용"],
+  ["CHECK", "체크"],
+  ["GIFT", "기프트"],
+];
+
+/** EASY_PAY_PROVIDER_CD */
+export const EASY_PAY_PROVIDER: CodeList = [
+  ["NAVER_PAY", "네이버페이"],
+  ["KAKAO_PAY", "카카오페이"],
+  ["TOSS_PAY", "토스페이"],
+  ["PAYCO", "페이코"],
+  ["SAMSUNG_PAY", "삼성페이"],
+  ["APPLE_PAY", "애플페이"],
+];
+
+/** SETTLEMENT_METHOD_CD */
+export const SETTLEMENT_METHOD: CodeList = [
+  ["PG_SETTLEMENT", "PG 정산 (하위가맹)"],
+  ["CARD_DIRECT", "카드사 직정산 (직가맹)"],
+];
+
+/** PAYMENT_WINDOW_TYPE_CD */
+export const PAYMENT_WINDOW_TYPE: CodeList = [
+  ["PG_INTEGRATED", "PG 통합 결제창"],
+  ["DIRECT_CARD", "카드사 바로 호출"],
+  ["DIRECT_EASY_PAY", "간편결제 바로 호출"],
+  ["BILLING", "빌링 (창 없음)"],
+];
+
+/** PG_CD (1차는 토스 한 곳) */
+export const PG: CodeList = [["TOSS_PAYMENTS", "토스페이먼츠"]];
+
 export function label(list: CodeList, code: unknown): string {
   if (typeof code !== "string" || code === "") return "-";
   return list.find(([c]) => c === code)?.[1] ?? code;

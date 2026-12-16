@@ -39,6 +39,13 @@ public interface AdminPaymentMapper {
         public String status;
         public String orderNo;
         public String paymentNo;
+        /** 결제 목록 조건 (관리자 03, IM-562 A): 회원번호·수단·용도·실패 사유·예외 미처리·이상 승인 */
+        public String memberNo;
+        public String method;
+        public String purpose;
+        public String failureReason;
+        public boolean manualOpen;
+        public boolean abnormal;
         public String holdReasonCd;
         public LocalDate dueBy;
     }
