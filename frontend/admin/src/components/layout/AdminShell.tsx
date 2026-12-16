@@ -1,0 +1,82 @@
+import { useState } from "react";
+import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { adminCall } from "../../lib/api";
+import { SIGNED_IN } from "../../lib/queryClient";
+import { can, useMe } from "../../lib/session";
+import { MENU_GROUPS } from "../../config/menu";
+import styles from "./AdminShell.module.css";
+
+// 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
+// 메뉴는 권한 "메뉴:READ"이 있을 때만 보인다. /me를 읽기 전에는 틀을 그리지 않고, 401·2차 인증 전이면 lib/queryClient가 로그인 쪽으로 보낸다.
+export function AdminShell() {
+  const { data: me, isPending, isError } = useMe();
+  const location = useLocation();
+  const qc = useQueryClient();
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  if (isPending) return <p className={styles.loading}>불러오는 중…</p>;
+  if (isError || !me) return <p className={styles.loading}>로그인 정보를 확인하지 못했습니다.</p>;
+  if (me.stage !== "ACTIVE") return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+
+  async function logout() {
+    try {
+      await adminCall("/api/admin/auth/logout", { method: "POST" });
+    } finally {
+      sessionStorage.removeItem(SIGNED_IN);
+      qc.clear();   // 다른 관리자가 같은 창으로 로그인할 때 앞사람 데이터가 남지 않게
+      window.location.assign("/login?reason=logout");
+    }
+  }
+
+  const groups = MENU_GROUPS.map((g) => ({ ...g, items: g.items.filter((m) => can(me, m.code)) })).filter((g) => g.items.length > 0);
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.top}>
+        <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
+          메뉴
+        </button>
+        <Link to="/" className={styles.brand}>
+          MONOWAVE <span>관리자</span>
+        </Link>
+        <span className={styles.who}>
+          {me.adminNm} <span>({me.loginId})</span>
+        </span>
+        <button type="button" className={styles.logout} onClick={logout}>
+          로그아웃
+        </button>
+      </header>
+      <nav id="admin-nav" className={`${styles.side} ${menuOpen ? styles.sideOpen : ""}`} aria-label="관리자 메뉴">
+        {groups.map((g) => {
+          const isClosed = !!closed[g.name];
+          return (
+            <section key={g.name} className={styles.group}>
+              <h2>
+                <button type="button" aria-expanded={!isClosed} onClick={() => setClosed((c) => ({ ...c, [g.name]: !isClosed }))}>
+                  {g.name}
+                </button>
+              </h2>
+              {!isClosed && (
+                <ul>
+                  {g.items.map((m) => (
+                    <li key={m.code}>
+                      <NavLink to={m.path} end className={({ isActive }) => (isActive ? styles.active : undefined)} onClick={() => setMenuOpen(false)}>
+                        {m.name}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+        {groups.length === 0 && <p className={styles.empty}>쓸 수 있는 메뉴가 없습니다. 계정·권한 관리자에게 역할을 요청하세요.</p>}
+      </nav>
+      <main className={styles.content}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}

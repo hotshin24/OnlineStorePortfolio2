@@ -75,6 +75,8 @@
   /* 글꼴: 시안 jw-anderson과 같은 지정 (css/global.css). 웹 글꼴은 고객 앱 globals.css가 시안과 같은 Google Fonts @import로 불러온다 */
   --font-serif: "Old Standard TT", serif;
   --font-sans: "Roboto", sans-serif;
+  /* 한글 화면(관리자 앱)용: 영문·숫자 Roboto, 한글 Noto Sans KR. --font-sans는 sans-serif가 먼저라 한글이 시스템 글꼴로 가므로 따로 둔다 (관리자 앱 index.html이 Noto Sans KR을 불러옴) */
+  --font-sans-kr: "Roboto", "Noto Sans KR", sans-serif;
   /* 글자 크기: 시안 CSS가 쓰는 크기 (시안은 변수 없이 숫자로 씀). 이름 = px, 간격 --spNN과 같은 방식.
      font-size는 이 토큰만 쓴다. 새 크기가 필요하면 시안에서 확인하고 여기에 먼저 더한다 (프론트엔드 공통 규칙) */
   --fs11: 11px; /* 떠 있는 라벨, 작은 표지 */

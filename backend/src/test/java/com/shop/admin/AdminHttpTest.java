@@ -66,7 +66,7 @@ class AdminHttpTest {
     }
 
     @Test
-    @DisplayName("실제 HTTP: 로그인 응답에 세션·CSRF 쿠키 둘 다, CSRF 머리글로 로그아웃하면 두 쿠키를 지움")
+    @DisplayName("실제 HTTP: 로그인 응답에 세션·CSRF 쿠키 둘 다, 뒤이은 GET이 CSRF 쿠키를 지우지 않음, CSRF 머리글로 로그아웃하면 두 쿠키를 지움")
     void cookiesOverRealHttp() throws Exception {
         HttpClient http = HttpClient.newHttpClient();
         String base = "http://127.0.0.1:" + port + "/api/admin";
@@ -79,7 +79,13 @@ class AdminHttpTest {
         assertThat(session).isNotBlank();
         assertThat(csrf).isNotBlank();
         assertThat(cookies).anySatisfy(c -> assertThat(c).startsWith("SHOP_ADMIN_SESSION=").contains("HttpOnly").contains("SameSite=Strict").contains("Path=/api/admin"));
-        assertThat(cookies).anySatisfy(c -> assertThat(c).startsWith("SHOP_ADMIN_CSRF=").doesNotContain("HttpOnly").contains("Path=/api/admin"));
+        assertThat(cookies).anySatisfy(c -> assertThat(c).startsWith("SHOP_ADMIN_CSRF=").doesNotContain("HttpOnly").contains("Path=/;"));   // 관리자 화면이 읽는 CSRF 쿠키 (IM-538 A 반영 해석)
+
+        // 로그인 뒤 GET(화면이 단계·데모 번호를 읽는 요청)이 CSRF 쿠키를 지우지 않아야 다음 쓰기 요청이 통과한다 (관리자 01 화면 확인에서 찾음)
+        HttpResponse<String> get = http.send(HttpRequest.newBuilder(URI.create(base + "/auth/mfa/demo-code"))
+                .header("Cookie", "SHOP_ADMIN_SESSION=" + session + "; SHOP_ADMIN_CSRF=" + csrf).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(get.statusCode()).as(get.body()).isEqualTo(200);
+        assertThat(get.headers().allValues("Set-Cookie")).noneMatch(c -> c.startsWith("SHOP_ADMIN_CSRF="));
 
         HttpResponse<String> noHeader = http.send(HttpRequest.newBuilder(URI.create(base + "/auth/logout"))
                 .header("Cookie", "SHOP_ADMIN_SESSION=" + session + "; SHOP_ADMIN_CSRF=" + csrf).POST(HttpRequest.BodyPublishers.noBody()).build(),

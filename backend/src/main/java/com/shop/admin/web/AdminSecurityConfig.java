@@ -15,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -35,6 +36,8 @@ public class AdminSecurityConfig {
     public static final String CSRF_COOKIE = "SHOP_ADMIN_CSRF";
     public static final String CSRF_HEADER = "X-CSRF-Token";
     public static final String PATH = "/api/admin";
+    /** CSRF 쿠키 경로: 관리자 화면(/)의 스크립트가 읽어 머리글로 보내야 해서 "/" (세션 쿠키는 /api/admin·HttpOnly 그대로, 구현 IM-538 A 반영 해석) */
+    public static final String CSRF_COOKIE_PATH = "/";
 
     @Bean
     @Order(2)
@@ -42,16 +45,19 @@ public class AdminSecurityConfig {
         CookieCsrfTokenRepository csrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrf.setCookieName(CSRF_COOKIE);
         csrf.setHeaderName(CSRF_HEADER);
-        csrf.setCookiePath(PATH);
+        csrf.setCookiePath(CSRF_COOKIE_PATH);
         csrf.setCookieCustomizer(c -> c.secure(props.cookieSecure()).sameSite("Strict"));
         http.securityMatcher(PATH + "/**")
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, PATH + "/auth/login").permitAll()
-                        .requestMatchers(PATH + "/auth/mfa", PATH + "/auth/mfa/resend").hasAuthority("MFA_PENDING")
+                        .requestMatchers(PATH + "/auth/mfa", PATH + "/auth/mfa/resend", PATH + "/auth/mfa/demo-code").hasAuthority("MFA_PENDING")   // demo-code: 가짜 문자 업체일 때만 있는 경로 (IM-542 B)
                         .requestMatchers(PATH + "/auth/logout").authenticated()
                         .requestMatchers(PATH + "/auth/password", PATH + "/me").hasAnyAuthority("PASSWORD_CHANGE", "ACTIVE")
                         .anyRequest().hasAuthority("ACTIVE"))
+                // 세션은 요청마다 쿠키로 인증하는 DB 세션이라, 기본 CSRF 인증 전략(인증될 때마다 토큰 쿠키를 지움)을 끈다.
+                // 켜 두면 로그인 뒤 첫 GET 응답이 CSRF 쿠키를 지워 화면의 다음 쓰기 요청이 403이 된다 (관리자 01 화면 확인에서 찾음, 구현 IM-538 A 반영 해석)
                 .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
                         .ignoringRequestMatchers(PATH + "/auth/login"))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(b -> b.disable()).formLogin(f -> f.disable()).logout(l -> l.disable())

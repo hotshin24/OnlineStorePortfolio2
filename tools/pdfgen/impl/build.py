@@ -23,6 +23,7 @@ DAYS.update({f'IM-{n}': '2026-12-15' for n in range(517, 522)})   # 질문 12-14
 DAYS.update({f'IM-{n}': '2026-12-16' for n in range(522, 531)})   # 감사 기록 조회, 질문 때 IM-517~IM-525
 DAYS.update({f'IM-{n}': '2026-12-16' for n in range(531, 534)})   # 고객 10 정적 쪽
 DAYS.update({f'IM-{n}': '2026-12-16' for n in range(534, 538)})   # 고객 11 수신 동의
+DAYS.update({f'IM-{n}': '2026-12-16' for n in range(538, 544)})   # 관리자 01 기반
 DAYS.update({f'IM-{n}': '2026-12-16' for n in range(544, 552)})   # 영업일 달력·외부 업체, 질문 때 IM-538~IM-545
 CHANGED = {'IM-445': '2026-12-15 관리자 AD-52 A(역할 사용 재개 이력 유형 `ROLE_RESUMED`)를 받아 재개는 작업 로그 대신 권한 변경 이력 1행을 남긴다. 본문 사유는 없어도 되고 없으면 권한 구조 변경이다. 아래 본문은 당시 기록이다.',
            'IM-462': '2026-12-13 IM-467 A로 시안처럼 팝업이 기본이 되었다. 헤더 Sign in·장바구니 Checkout이 팝업을 열고, /login·/join 주소로 바로 들어오면 같은 폼을 쪽으로 보인다. 아래 본문은 당시 기록이다.',

@@ -14,9 +14,9 @@ body {
 }
 
 body {
-  background: var(--c-paper);
+  background: var(--c-bg);   /* 고객 사이트와 같은 베이지 바탕 */
   color: var(--c-text);
-  font-family: var(--font-sans), "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-family: var(--font-sans-kr);   /* 영문·숫자 Roboto, 한글 Noto Sans KR (index.html에서 불러옴) */
   font-size: var(--fs13);
 }
 

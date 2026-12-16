@@ -1,0 +1,61 @@
+// 1차 관리자 메뉴 22개 (관리자 AD-36 A~AD-45 A, tools/pdfgen/adm/data.py MENUS와 같은 코드·이름). 그룹 6개로 묶어 왼쪽에 보인다 (IM-540 A).
+// screen은 설계 화면 PDF(docs/pdf/화면/관리자/) 이름, 아직 화면이 없는 메뉴는 "준비 중" 쪽에 보인다 (IM-541 A).
+export type MenuItem = { code: string; name: string; path: string; screen: string };
+export type MenuGroup = { name: string; items: MenuItem[] };
+
+export const MENU_GROUPS: MenuGroup[] = [
+  {
+    name: "상품",
+    items: [
+      { code: "PRD_STYLE", name: "상품 등록·검수", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
+      { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
+      { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
+    ],
+  },
+  {
+    name: "회원·주문",
+    items: [
+      { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
+      { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
+      { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf" },
+    ],
+  },
+  {
+    name: "재고·물류",
+    items: [
+      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf" },
+      { code: "INV_GRADE_STANDARD", name: "재고 등급 기준", path: "/stocks/grade-standards", screen: "관리자_재고_화면.pdf" },
+      { code: "DLV_SHIPMENT", name: "출고·배송 완료·재발송", path: "/shipments", screen: "관리자_출고작업_화면.pdf" },
+      { code: "SCM_WAREHOUSE_SETUP", name: "창고·로케이션", path: "/warehouses", screen: "관리자_운영_화면.pdf" },
+    ],
+  },
+  {
+    name: "통계",
+    items: [
+      { code: "SYS_STAT_SALES", name: "매출 통계", path: "/stats/sales", screen: "관리자_통계_화면.pdf" },
+      { code: "SYS_STAT_PRODUCT", name: "상품 판매 통계", path: "/stats/products", screen: "관리자_통계_화면.pdf" },
+      { code: "SYS_STAT_MEMBER", name: "회원 통계", path: "/stats/members", screen: "관리자_통계_화면.pdf" },
+    ],
+  },
+  {
+    name: "운영",
+    items: [
+      { code: "SYS_NOTIFICATION", name: "알림 발송", path: "/notifications", screen: "관리자_운영_화면.pdf" },
+      { code: "SYS_BATCH", name: "배치 이력·수동 실행", path: "/batches", screen: "관리자_운영_화면.pdf" },
+      { code: "SYS_CODE", name: "공통코드·정책값", path: "/codes", screen: "관리자_운영_화면.pdf" },
+      { code: "SYS_BUSINESS_CALENDAR", name: "영업일 달력", path: "/business-calendar", screen: "관리자_시스템_화면.pdf" },
+      { code: "SYS_EXTERNAL_VENDOR", name: "외부 업체", path: "/vendors", screen: "관리자_시스템_화면.pdf" },
+    ],
+  },
+  {
+    name: "관리자·보안",
+    items: [
+      { code: "SYS_ADMIN_USER", name: "관리자 계정", path: "/admin-users", screen: "관리자_계정_화면.pdf" },
+      { code: "SYS_ADMIN_ROLE", name: "역할·권한", path: "/admin-roles", screen: "관리자_계정_화면.pdf" },
+      { code: "SYS_PII_ACCESS_LOG", name: "개인정보 접속 기록 점검", path: "/pii-access-logs", screen: "관리자_시스템_화면.pdf" },
+      { code: "SYS_ADMIN_ACTION_LOG", name: "작업 로그·데이터 변경 로그", path: "/action-logs", screen: "관리자_시스템_화면.pdf" },
+    ],
+  },
+];
+
+export const MENUS: MenuItem[] = MENU_GROUPS.flatMap((g) => g.items);

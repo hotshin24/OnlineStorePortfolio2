@@ -272,6 +272,18 @@ class AdminAuthTest {
     // ---------------------------------------------------------------- 흐름
 
     @Test
+    @DisplayName("데모 2차 인증번호 (IM-542 B): 2차 인증 단계 세션이면 방금 보낸 번호, 그 번호로 2차 인증, 인증을 마친 세션은 403")
+    void demoMfaCode() throws Exception {
+        Login l = login("wh.ich");
+        MvcResult r = mvc.perform(get("/api/admin/auth/mfa/demo-code").cookie(l.session())).andExpect(status().isOk()).andReturn();
+        String code = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.code");
+        assertThat(code).isEqualTo(sms.lastCode(phone(21))).hasSize(6);
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", code))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/auth/mfa/demo-code").cookie(l.session())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/auth/mfa/demo-code")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("로그인 → 2차 인증 → 작업 지시·출고 생성·발번·포장 확인·출발을 HTTP로, 행위자는 세션 관리자, 접속 기록 2행")
     void loginMfaDispatch() throws Exception {
         long req = paidRequest();

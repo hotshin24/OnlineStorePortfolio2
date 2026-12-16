@@ -1,0 +1,166 @@
+/*
+ * 관리자 공통 틀 (관리자 01, IM-540 A): 위쪽 줄·왼쪽 메뉴는 선 없이 진한 베이지(--c-surface), 본문은 바탕(--c-bg). 위쪽 줄 56px, 왼쪽 메뉴 240px(1024px 미만은 메뉴 단추로 펼침), 오른쪽 본문.
+ * 색·간격·글자 크기는 공용 토큰만 쓴다 (프론트엔드 공통 규칙).
+ */
+.shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+}
+
+.loading {
+  padding: var(--sp40);
+}
+
+.top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp20);
+  height: 56px;
+  padding: 0 var(--sp20);
+  background: var(--c-surface);
+}
+
+.brand {
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-size: var(--fs20);
+  letter-spacing: 0.2em;
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.brand span {
+  margin-left: var(--sp05);
+  font-family: var(--font-sans-kr);   /* 본문 글꼴 (브랜드의 세리프를 물려받지 않게 직접 지정) */
+  font-size: var(--fs13);
+  letter-spacing: 0;
+}
+
+.who {
+  margin-left: auto;
+  font-size: var(--fs13);
+}
+
+.who span {
+  color: var(--c-text-sub);
+}
+
+/* 768px 미만은 이름을 숨기고 브랜드·메뉴·로그아웃만 (이름은 홈 인사에 있음) */
+@media (max-width: 767px) {
+  .who {
+    display: none;
+  }
+
+  .logout {
+    margin-left: auto;
+  }
+
+  .brand {
+    font-size: var(--fs16);
+    letter-spacing: 0.1em;
+  }
+
+  .brand span {
+    display: none;
+  }
+}
+
+.logout,
+.menuButton {
+  composes: btn line small from "../ui/Button.module.css";
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 공용 .btn의 display: block보다 앞서도록 부모를 붙여 높임 */
+@media (min-width: 1024px) {
+  .top .menuButton {
+    display: none;
+  }
+}
+
+.side {
+  display: none;
+  padding: var(--sp20) 0;
+  background: var(--c-surface);
+}
+
+.sideOpen {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .side {
+    display: block;
+  }
+}
+
+.group h2 {
+  margin: 0;
+}
+
+.group h2 button {
+  display: block;
+  width: 100%;
+  padding: var(--sp10) var(--sp20);
+  font: inherit;
+  font-size: var(--fs15);   /* 홈 그룹 제목(Pages .groupTitle)과 같음 */
+  font-weight: 500;
+  text-align: left;
+  color: var(--c-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.group h2 button::after {
+  content: "−";
+  float: right;
+}
+
+.group h2 button[aria-expanded="false"]::after {
+  content: "+";
+}
+
+.group ul {
+  margin: 0 0 var(--sp10);
+  padding: 0;
+  list-style: none;
+}
+
+.group a {
+  display: block;
+  padding: var(--sp10) var(--sp20) var(--sp10) var(--sp30);
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.group a:hover {
+  background: var(--c-bg);
+}
+
+.group a.active {
+  font-weight: 700;
+  background: var(--c-bg);
+}
+
+.empty {
+  padding: 0 var(--sp20);
+  font-size: var(--fs13);
+}
+
+.content {
+  min-width: 0;
+  padding: var(--sp30) var(--sp40);
+}

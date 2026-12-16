@@ -87,8 +87,8 @@ public class AdminAuthController {
     @PostMapping("/auth/logout")
     public ResponseEntity<Void> logout(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, HttpServletResponse res) {
         auth.logout(p.adminSessionId(), p.adminUserId(), p.loginId(), request(req));
-        res.addHeader(HttpHeaders.SET_COOKIE, clear(AdminSessionFilter.COOKIE, true).toString());
-        res.addHeader(HttpHeaders.SET_COOKIE, clear(AdminSecurityConfig.CSRF_COOKIE, false).toString());
+        res.addHeader(HttpHeaders.SET_COOKIE, clear(AdminSessionFilter.COOKIE, true, AdminSecurityConfig.PATH).toString());
+        res.addHeader(HttpHeaders.SET_COOKIE, clear(AdminSecurityConfig.CSRF_COOKIE, false, AdminSecurityConfig.CSRF_COOKIE_PATH).toString());
         return ResponseEntity.noContent().build();
     }
 
@@ -104,9 +104,9 @@ public class AdminAuthController {
                 .sameSite("Strict").path(AdminSecurityConfig.PATH).build();
     }
 
-    private ResponseCookie clear(String name, boolean httpOnly) {
+    private ResponseCookie clear(String name, boolean httpOnly, String path) {
         return ResponseCookie.from(name, "").httpOnly(httpOnly).secure(props.cookieSecure()).sameSite("Strict")
-                .path(AdminSecurityConfig.PATH).maxAge(0).build();
+                .path(path).maxAge(0).build();
     }
 
     static Request request(HttpServletRequest req) {

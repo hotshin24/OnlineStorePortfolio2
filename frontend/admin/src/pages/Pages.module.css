@@ -1,0 +1,55 @@
+/* 관리자 홈·준비 중·권한 없음·404 쪽 (관리자 01). 글자 크기·간격은 토큰만 */
+.title {
+  margin: 0 0 var(--sp20);
+  font-size: var(--fs24);
+  font-weight: 500;
+}
+
+.text {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.muted {
+  color: var(--c-text-sub);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp15);
+  margin: var(--sp20) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards a {
+  display: block;
+  padding: var(--sp15) var(--sp20);
+  font-size: var(--fs13);
+  color: var(--c-text);
+  text-decoration: none;
+  background: var(--c-surface);   /* 선 없이 진한 베이지 */
+}
+
+.cards a:hover,
+.cards a:focus-visible {
+  box-shadow: 0 2px 8px var(--c-shadow);
+}
+
+.cards small {
+  display: block;
+  margin-bottom: var(--sp05);
+  color: var(--c-text-sub);
+}
+
+.groupTitle {
+  margin: var(--sp30) 0 0;
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+code {
+  font-size: var(--fs12);
+}

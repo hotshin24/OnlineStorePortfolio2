@@ -1,0 +1,102 @@
+/*
+ * 관리자 01 로그인 쪽: 바탕 --c-bg 위 가운데 400px 칸(--c-surface, 선 없음) (설계 관리자_계정_화면.pdf ①). 입력 칸·버튼·안내 상자는 공용 ui, 이 파일은 배치와 글자 크기만.
+ */
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--sp40) var(--sp20);
+}
+
+.panel {
+  width: 100%;
+  max-width: 400px;
+  padding: var(--sp40) var(--sp35);
+  background: var(--c-surface);   /* 선 없이 진한 베이지로 영역을 나눔 */
+}
+
+.brand {
+  margin: 0 0 var(--sp20);
+  font-family: var(--font-serif);
+  font-size: var(--fs24);
+  font-weight: 400;
+  letter-spacing: 0.2em;
+}
+
+.brand span {
+  margin-left: var(--sp05);
+  font-family: var(--font-sans-kr);   /* 본문 글꼴 (브랜드의 세리프를 물려받지 않게 직접 지정) */
+  font-size: var(--fs14);
+  letter-spacing: 0;
+}
+
+.steps {
+  display: flex;
+  gap: var(--sp10);
+  margin: 0 0 var(--sp30);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+  color: var(--c-text-muted);
+}
+
+.steps li + li::before {
+  content: "›";
+  margin-right: var(--sp10);
+}
+
+.steps li[aria-current="step"] {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.lead {
+  margin: 0 0 var(--sp25);
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.submit {
+  composes: btn muted full from "../components/ui/Button.module.css";
+  margin-top: var(--sp10);
+}
+
+/* 다 채우면 진하게 (고객 앱 로그인 팝업과 같은 규칙) */
+.ready {
+  composes: dark from "../components/ui/Button.module.css";
+}
+
+.demo {
+  margin: calc(-1 * var(--sp20)) 0 var(--sp20);
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs13);
+  background: var(--c-bg);   /* 진한 칸 안이라 연한 베이지 */
+}
+
+.demo b {
+  font-size: var(--fs16);
+  letter-spacing: 0.15em;
+}
+
+.demo span {
+  display: block;
+  margin-top: var(--sp05);
+  color: var(--c-text-sub);
+}
+
+.resend {
+  margin: var(--sp20) 0 0;
+  font-size: var(--fs13);
+}
+
+.muted {
+  color: var(--c-text-muted);
+}
+
+.rules {
+  margin: calc(-1 * var(--sp15)) 0 var(--sp20);
+  padding-left: var(--sp20);
+  font-size: var(--fs13);
+  line-height: 20px;
+  color: var(--c-text-sub);
+}
