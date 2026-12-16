@@ -5,7 +5,7 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.inventory.InventoryProperties;
+import com.shop.inventory.InventoryPolicy;
 import com.shop.inventory.domain.*;
 import com.shop.inventory.mapper.ReconMapper;
 import com.shop.inventory.mapper.StockMapper;
@@ -50,10 +50,10 @@ public class StocktakeService {
     private final StocktakeMapper mapper;
     private final StockMapper stocks;
     private final ReconMapper recon;
-    private final InventoryProperties props;
+    private final InventoryPolicy props;
     private final Clock clock;
 
-    public StocktakeService(StocktakeMapper mapper, StockMapper stocks, ReconMapper recon, InventoryProperties props, Clock clock) {
+    public StocktakeService(StocktakeMapper mapper, StockMapper stocks, ReconMapper recon, InventoryPolicy props, Clock clock) {
         this.mapper = mapper;
         this.stocks = stocks;
         this.recon = recon;

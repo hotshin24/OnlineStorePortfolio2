@@ -1,5 +1,6 @@
 # 1차 DDL 적재 검증 (구현 2단계, IM-5 A). 임시 MySQL 8.4 컨테이너 하나에서 아래 4가지를 차례로 하고 결과를 찍는다.
 #   ① ddl/gen.py가 만든 V1~V12와 ddl/seed.py가 만든 V13(기준 데이터 시드, IM-28 A)을 순서대로 실행 (오류 0이어야 함).
+#      이어서 ddl/codes.py가 만든 공통코드 시드 V18~V25 (구현 IM-567 A).
 #      저장소 db/migration/의 파일이 지금 생성기 출력과 다르면 경고(다시 만들지 않은 것)
 #   ② 테스트 데이터(testdata/gen.py build())를 INSERT로 넣음. FK 순서와 상관없이 넣으려고 FOREIGN_KEY_CHECKS = 0 (오류 0).
 #      시드가 이미 넣은 행은 건너뛰고, DB 행이 테스트 행과 같은지 모든 컬럼을 <=>로 대조한다 (IM-29 A)
@@ -18,6 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.append(os.path.join(os.path.dirname(HERE), 'testdata'))  # testdata/gen.py는 ddl/gen.py와 이름이 겹쳐 따로 읽는다
 from gen import Gen
 import seed as SEED
+import codes as CODES  # 공통코드 시드 V18~V25 (구현 IM-567 A)
 import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)
@@ -156,6 +158,8 @@ def main():
         files, counts = g.run(d)
     seed_sql, nseed, _ = SEED.build()
     files = list(files) + [(SEED.FILE, seed_sql)]
+    _cg, _cc, _ = CODES.collect()
+    files += list(CODES.files(_cg, _cc).items())  # V14~V17(프로시저·이벤트)은 손으로 쓴 파일이라 넣지 않는다
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지
         p = os.path.join(ROOT, 'db', 'migration', name)
         if not os.path.exists(p) or open(p, encoding='utf-8').read() != sql: print(f'[경고] db/migration/{name}이 지금 생성기 출력과 다름 (다시 만들지 않음)')

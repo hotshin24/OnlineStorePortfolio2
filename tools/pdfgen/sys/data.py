@@ -810,7 +810,19 @@ DCT_LATE11 = [
  ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_RECEIVED_AMT', '출고 사고 · 배상 받은 금액', 'Waybill Accident · Compensation Received Amount', 'VALUE', '배송 DC-217 A, 차수-16 A'),
  ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_RECEIVED_AMT', '회수 사고 · 배상 받은 금액', 'Pickup Waybill Accident · Compensation Received Amount', 'VALUE', '배송 DC-217 A, 차수-16 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11
+# 공통코드 화면이 고치는 칸 9개 (2026-12-16 SY-78 A, 공통코드 CM-20 A): 추가 속성 5개(CM-16 A) 말고도 이름·설명·정렬·사용 여부의 이전·이후 값을 남긴다. 번호는 새 늦은 블록 10 104721~
+DCT_LATE12 = [
+ ('SYS_CODE', 'CODE_NM', '공통코드 값 · 한글 이름', 'Common Code · Korean Name', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE', 'CODE_ENGLISH_NM', '공통코드 값 · 영문 이름', 'Common Code · English Name', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE', 'CODE_DESC', '공통코드 값 · 설명', 'Common Code · Description', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE', 'SORT_SN', '공통코드 값 · 정렬 순서', 'Common Code · Sort Order', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE', 'USE_YN', '공통코드 값 · 사용 여부', 'Common Code · In-Use Flag', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE_GROUP', 'CODE_GROUP_NM', '공통코드 그룹 · 한글 이름', 'Common Code Group · Korean Name', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE_GROUP', 'CODE_GROUP_ENGLISH_NM', '공통코드 그룹 · 영문 이름', 'Common Code Group · English Name', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE_GROUP', 'CODE_GROUP_DESC', '공통코드 그룹 · 설명', 'Common Code Group · Description', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ ('SYS_CODE_GROUP', 'USE_YN', '공통코드 그룹 · 사용 여부', 'Common Code Group · In-Use Flag', 'VALUE', '공통 CM-20 A, SY-78 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -836,6 +848,8 @@ POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'V
              ('PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT', '연속 로그인 실패 표시 기준', 'Consecutive Login Failure Review Threshold', '3', False, 'COUNT', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-72 A', '한 아이디의 연속 로그인 실패가 이 횟수 이상이면 표시. 잠금 기준(관리자 `LOGIN_FAIL_LIMIT` 5)보다 낮게 둔다', '1차')])
 # CM-51 A (2026-12-13): 구현 설정값 [예](CM-40 A) 6개를 지금 값으로 확정한다
 POLICY = [(r[:4] + (False,) + r[5:9] + (r[9].replace(' 설정값 [예] (CM-40 A)', ' 설정값 (CM-40 A, CM-51 A로 확정)'),) + r[10:]) if ' 설정값 [예] (CM-40 A)' in r[9] else r for r in POLICY]
+import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
+POLICY = _PR.apply('SYSTEM_POLICY', POLICY, 9)
 
 # 나중에 더한 값 (2026-12-06 SY-34 A·SY-35 A): 기존 CODE_ID를 지키려고 sys/cmm.py가 정책 그룹 뒤에서 이 순서로 번호를 준다. (그룹 키, 값 코드)
 LATE_VALS = [('ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_START_TIME'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_END_TIME'),

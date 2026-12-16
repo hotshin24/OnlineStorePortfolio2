@@ -1,7 +1,7 @@
 -- V14__sys_batch_events.sql: 배치 이벤트 공통 프로시저와 DB 이벤트 작업 6개 (구현 결정 IM-209 A·IM-210 A, 수동 실행·재실행 인자 IM-433 A, 알림 보관 정리 IM-225 A, 회원 개인정보 파기·데이터 변경 로그 파티션 IM-239 A·IM-243 A, 배치 BT-1 A·BT-4 A·BT-18 A·BT-19 A·BT-22 A·BT-29 A·BT-30 A, MY-12 A)
 -- 이 파일은 생성기 출력이 아니라 손으로 쓴 구현 파일이다 (ddl/gen.py는 V1~V12, ddl/seed.py는 V13).
 -- 작업 행(SYS_BATCH_JOB)은 V13 시드에 있고, 실행 이력(SYS_BATCH_RUN)은 공통 프로시저가 쓴다. 행위자는 BATCH + 작업 코드 (BT-22 A).
--- 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다 (값은 각 정의서 정책값과 같음):
+-- 정책값은 공통코드(SYS_CODE)에서 읽는다 (구현 IM-571 B, SYS_POLICY_INT). 삭제에 쓰는 보관 기간은 화면에서 고칠 수 없고(ADMIN_VALUE_EDIT_YN = N) Flyway로만 바꾼다. 처음 값:
 --   종료 세션 90일, 회수·종료 부여 행 1년, 권한 변경 이력 3년 (관리자 ADMIN_POLICY, AD-11 A·AD-15 A·AD-20 A)
 --   인증번호 행 7일 (시스템 SYSTEM_POLICY VERIFICATION_ROW_RETENTION, SY-19 A)
 --   알림 발송 행은 행마다 채운 보관 기한 일시(RETAIN_UNTIL_AT, 결과 확정 + 알림 종류 보관 개월, NT-23 A)를 따른다
@@ -9,6 +9,30 @@
 --   재가입 판별 해시는 재가입 신규 혜택 제한 만료일 다음 날부터 지운다 (회원 28-2, C-100 A·C-140 A)
 
 DELIMITER $$
+
+-- 정책값 읽기 (구현 IM-571 B): 그룹·키의 ATTR1_VAL. 행이 없거나 값이 비면 오류로 알려 그 작업을 실패로 끝낸다(기본값으로 지우지 않는다).
+-- 함수가 아니라 프로시저인 이유: binlog를 켠 서버에서 앱 계정은 저장 함수를 만들 수 없다 (MySQL 오류 1419)
+CREATE PROCEDURE SYS_POLICY_TEXT(IN p_group VARCHAR(50), IN p_code VARCHAR(50), OUT p_val VARCHAR(200))
+BEGIN
+  DECLARE v_msg VARCHAR(128);
+  SET p_val = (SELECT c.ATTR1_VAL FROM SYS_CODE c WHERE c.CODE_GROUP_CD = p_group COLLATE utf8mb4_bin AND c.CODE_CD = p_code COLLATE utf8mb4_bin);
+  IF p_val IS NULL THEN
+    SET v_msg = CONCAT('policy value missing: ', p_group, '.', p_code);
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
+  END IF;
+END$$
+CREATE PROCEDURE SYS_POLICY_INT(IN p_group VARCHAR(50), IN p_code VARCHAR(50), OUT p_val INT)
+BEGIN
+  DECLARE v_text VARCHAR(200);
+  DECLARE v_msg VARCHAR(128);
+  SET p_val = NULL;
+  CALL SYS_POLICY_TEXT(p_group, p_code, v_text);
+  IF v_text NOT REGEXP '^[0-9]{1,9}$' THEN
+    SET v_msg = CONCAT('policy value not an integer: ', p_group, '.', p_code);
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
+  END IF;
+  SET p_val = v_text;
+END$$
 
 -- 실행 시작 (BT-18 A): 작업 사용 중지·GET_LOCK 실패·같은 기준 일자 실행이 이미 있음·이미 재실행된 실행이면 건너뜀 행만 남기고 p_run_id = NULL.
 -- 실행 계기·실행 관리자·원래 실행은 수동 실행·재실행 API가 넘긴다 (배치 BT-57 A, 구현 IM-433 A). 정기 이벤트는 ('SCHEDULED', NULL, …, NULL).
@@ -103,6 +127,7 @@ BEGIN
   DECLARE v_roles INT DEFAULT 0;
   DECLARE v_scopes INT DEFAULT 0;
   DECLARE v_hists INT DEFAULT 0;
+  DECLARE k_session, k_grant, k_hist INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -110,22 +135,25 @@ BEGIN
   END;
   CALL SYS_BATCH_RUN_START('SYS_ADMIN_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
+    CALL SYS_POLICY_INT('ADMIN_POLICY', 'ENDED_SESSION_RETENTION_PERIOD', k_session);
+    CALL SYS_POLICY_INT('ADMIN_POLICY', 'REVOKED_GRANT_RETENTION_PERIOD', k_grant);
+    CALL SYS_POLICY_INT('ADMIN_POLICY', 'PERMISSION_HISTORY_RETENTION_PERIOD', k_hist);
     REPEAT
-      DELETE FROM SYS_ADMIN_SESSION WHERE ENDED_AT < NOW(6) - INTERVAL 90 DAY LIMIT 1000;
+      DELETE FROM SYS_ADMIN_SESSION WHERE ENDED_AT < NOW(6) - INTERVAL k_session DAY LIMIT 1000;
       SET n = ROW_COUNT(); SET v_sessions = v_sessions + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
     REPEAT
       DELETE FROM SYS_ADMIN_USER_ROLE
-       WHERE (REVOKED_AT IS NOT NULL AND REVOKED_AT < NOW(6) - INTERVAL 1 YEAR) OR (REVOKED_AT IS NULL AND VALID_TO_AT < NOW(6) - INTERVAL 1 YEAR) LIMIT 1000;
+       WHERE (REVOKED_AT IS NOT NULL AND REVOKED_AT < NOW(6) - INTERVAL k_grant YEAR) OR (REVOKED_AT IS NULL AND VALID_TO_AT < NOW(6) - INTERVAL k_grant YEAR) LIMIT 1000;
       SET n = ROW_COUNT(); SET v_roles = v_roles + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
     REPEAT
       DELETE FROM SYS_ADMIN_USER_SCOPE
-       WHERE (REVOKED_AT IS NOT NULL AND REVOKED_AT < NOW(6) - INTERVAL 1 YEAR) OR (REVOKED_AT IS NULL AND VALID_TO_AT < NOW(6) - INTERVAL 1 YEAR) LIMIT 1000;
+       WHERE (REVOKED_AT IS NOT NULL AND REVOKED_AT < NOW(6) - INTERVAL k_grant YEAR) OR (REVOKED_AT IS NULL AND VALID_TO_AT < NOW(6) - INTERVAL k_grant YEAR) LIMIT 1000;
       SET n = ROW_COUNT(); SET v_scopes = v_scopes + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
     REPEAT
-      DELETE FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PROCESSED_AT < NOW(6) - INTERVAL 3 YEAR LIMIT 1000;
+      DELETE FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PROCESSED_AT < NOW(6) - INTERVAL k_hist YEAR LIMIT 1000;
       SET n = ROW_COUNT(); SET v_hists = v_hists + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
@@ -188,6 +216,7 @@ BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
   DECLARE v_codes INT DEFAULT 0;
+  DECLARE k_code INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -195,8 +224,9 @@ BEGIN
   END;
   CALL SYS_BATCH_RUN_START('SYS_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
+    CALL SYS_POLICY_INT('SYSTEM_POLICY', 'VERIFICATION_ROW_RETENTION', k_code);
     REPEAT
-      DELETE FROM SYS_VERIFICATION_CODE WHERE COALESCE(VERIFIED_AT, INVALIDATED_AT, EXPIRES_AT) < NOW(6) - INTERVAL 7 DAY LIMIT 1000;
+      DELETE FROM SYS_VERIFICATION_CODE WHERE COALESCE(VERIFIED_AT, INVALIDATED_AT, EXPIRES_AT) < NOW(6) - INTERVAL k_code DAY LIMIT 1000;
       SET n = ROW_COUNT(); SET v_codes = v_codes + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
@@ -237,13 +267,15 @@ BEGIN
   END IF;
 END$$
 
--- 테이블 하나의 월 파티션 추가·제거 (BT-19 A, BT-30 A, 회원 C-237 A): 이번 달 + 3개월 파티션까지 pmax를 나눠 더하고,
+-- 테이블 하나의 월 파티션 추가·제거 (BT-19 A, BT-30 A, 회원 C-237 A): 이번 달 + 미리 만드는 개월 수(SYSTEM_POLICY PARTITION_PRECREATE_MONTHS, 3)까지 pmax를 나눠 더하고,
 -- 파티션 달의 말일 + 보관 개월이 오늘보다 앞인 파티션을 지운다. 파티션 이름은 pYYYYMM (VALUES LESS THAN 다음 달 1일)
 CREATE PROCEDURE SYS_PARTITION_MAINTAIN(IN p_table VARCHAR(64), IN p_keep_months INT, OUT p_added INT, OUT p_dropped INT)
 BEGIN
   DECLARE v_last DATE DEFAULT NULL;
   DECLARE v_target DATE;
   DECLARE v_name VARCHAR(64);
+  DECLARE k_ahead INT;
+  CALL SYS_POLICY_INT('SYSTEM_POLICY', 'PARTITION_PRECREATE_MONTHS', k_ahead);
   SET p_added = 0, p_dropped = 0;
   SELECT MAX(STR_TO_DATE(CONCAT(SUBSTRING(PARTITION_NAME, 2), '01'), '%Y%m%d')) INTO v_last
     FROM information_schema.PARTITIONS
@@ -251,7 +283,7 @@ BEGIN
   IF v_last IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no monthly partition';
   END IF;
-  SET v_target = DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL 3 MONTH;
+  SET v_target = DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL k_ahead MONTH;
   WHILE v_last < v_target DO
     SET v_last = v_last + INTERVAL 1 MONTH;
     SET @bat_sql = CONCAT('ALTER TABLE ', p_table, ' REORGANIZE PARTITION pmax INTO (PARTITION p', DATE_FORMAT(v_last, '%Y%m'),
@@ -290,6 +322,7 @@ BEGIN
   DECLARE d3 INT DEFAULT 0;
   DECLARE a4 INT DEFAULT 0;
   DECLARE d4 INT DEFAULT 0;
+  DECLARE k_pii, k_ext, k_act, k_chg INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -297,13 +330,17 @@ BEGIN
   END;
   CALL SYS_BATCH_RUN_START('PARTITION_MAINTENANCE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
-    CALL SYS_PARTITION_MAINTAIN('SYS_PII_ACCESS_LOG', 36, a1, d1);
+    CALL SYS_POLICY_INT('SYSTEM_POLICY', 'PII_ACCESS_LOG_RETENTION', k_pii);                 -- 년
+    CALL SYS_POLICY_INT('PII_RETENTION_REASON', 'EXTERNAL_INTERFACE_LOG', k_ext);           -- 개월
+    CALL SYS_POLICY_INT('SYSTEM_POLICY', 'ADMIN_ACTION_LOG_RETENTION', k_act);              -- 년
+    CALL SYS_POLICY_INT('SYSTEM_POLICY', 'DATA_CHANGE_LOG_RETENTION', k_chg);               -- 년
+    CALL SYS_PARTITION_MAINTAIN('SYS_PII_ACCESS_LOG', k_pii * 12, a1, d1);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a1 + d1);
-    CALL SYS_PARTITION_MAINTAIN('MBR_EXTERNAL_AUTHENTICATION_LOG', 12, a2, d2);
+    CALL SYS_PARTITION_MAINTAIN('MBR_EXTERNAL_AUTHENTICATION_LOG', k_ext, a2, d2);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a2 + d2);
-    CALL SYS_PARTITION_MAINTAIN('SYS_ADMIN_ACTION_LOG', 36, a3, d3);
+    CALL SYS_PARTITION_MAINTAIN('SYS_ADMIN_ACTION_LOG', k_act * 12, a3, d3);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a3 + d3);
-    CALL SYS_PARTITION_MAINTAIN('SYS_DATA_CHANGE_LOG', 36, a4, d4);
+    CALL SYS_PARTITION_MAINTAIN('SYS_DATA_CHANGE_LOG', k_chg * 12, a4, d4);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a4 + d4);
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
          JSON_OBJECT('SYS_PII_ACCESS_LOG', JSON_OBJECT('added', a1, 'dropped', d1),

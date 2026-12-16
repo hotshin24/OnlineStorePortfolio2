@@ -1,6 +1,6 @@
 package com.shop.admin.service;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +14,7 @@ final class PasswordRules {
 
     private PasswordRules() {}
 
-    static List<String> violations(String pw, String loginId, AdminProperties p) {
+    static List<String> violations(String pw, String loginId, AdminPolicy p) {
         List<String> v = new ArrayList<>();
         if (pw == null || pw.length() < p.passwordMinLength()) v.add("최소 " + p.passwordMinLength() + "자");
         if (pw == null) return v;

@@ -4,7 +4,7 @@ import com.shop.common.crypto.FieldCipher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.service.CustomerShipmentQuery;
-import com.shop.order.OrderProperties;
+import com.shop.order.OrderPolicy;
 import com.shop.order.domain.OrderSummary;
 import com.shop.order.domain.OrderView;
 import com.shop.order.mapper.OrderMapper;
@@ -25,12 +25,12 @@ public class OrderQueryService {
 
     private final OrderMapper mapper;
     private final FieldCipher cipher;
-    private final OrderProperties props;
+    private final OrderPolicy props;
     private final RefundQueryService refunds;
     private final CustomerShipmentQuery shipments;
     private final Clock clock;
 
-    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderProperties props, RefundQueryService refunds,
+    public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderPolicy props, RefundQueryService refunds,
                              CustomerShipmentQuery shipments, Clock clock) {
         this.mapper = mapper;
         this.shipments = shipments;

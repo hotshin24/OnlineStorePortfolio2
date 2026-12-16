@@ -2,7 +2,7 @@ package com.shop.order.service;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.notification.NotificationProperties;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.service.NotificationQueryService;
 import com.shop.order.domain.OrderPaymentState;
@@ -28,9 +28,9 @@ public class OrderNoticeAdminService {
     private final OrderMapper mapper;
     private final OrderNotices notices;
     private final NotificationQueryService query;
-    private final NotificationProperties props;
+    private final NotificationPolicy props;
 
-    public OrderNoticeAdminService(OrderMapper mapper, OrderNotices notices, NotificationQueryService query, NotificationProperties props) {
+    public OrderNoticeAdminService(OrderMapper mapper, OrderNotices notices, NotificationQueryService query, NotificationPolicy props) {
         this.mapper = mapper;
         this.notices = notices;
         this.query = query;

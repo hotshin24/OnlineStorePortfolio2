@@ -412,6 +412,7 @@ RETIRED_POLICY_IDS = {k: CODEID.pop(('MEMBER_POLICY', k)) for k in RETIRED_POLIC
 # 2026-12-07 C-276 A: ATTR2 단위를 `POLICY_UNIT` 코드로, ATTR3 형식(`ATTR_VALUE_TYPE`), ATTR4·ATTR5 범위(정한 것이 없으면 비움). CHECK에 같은 숫자가 든 정책값은 화면 수정 N (CM-19 A)
 _UNIT = {'개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
 EDIT_N = {'DORMANT_ADVANCE_NOTICE'}  # `MBR_MEMBER` 휴면 CHECK에 30일 (C-148 B)
+import policy_range as _PR  # 허용 범위·화면 수정 금지 (공통코드 CM-56 A, 구현 IM-571 B). util 경로는 첫 줄에서 더함
 for _i, _x in enumerate(G):
     if _x[0] != 'MEMBER_POLICY': continue
     _vals = []
@@ -425,7 +426,8 @@ for _i, _x in enumerate(G):
         if unit is None: unit = ''; note += f' 단위 "{u}"에 맞는 `POLICY_UNIT` 값이 없다 [확인 필요: 공통코드 단위 추가] (C-276 A).'
         if k in EDIT_N: note += ' 관리자 화면 수정 불가 `ADMIN_VALUE_EDIT_YN = N` (업무 CHECK에 같은 값, 공통 CM-19 A, C-276 A).'
         ty = 'DECIMAL' if unit == 'PERCENT' else 'INTEGER'
-        _vals.append((k, ko, en, (d + note).strip(), [v, unit, ty, '', '']))
+        if k not in EDIT_N: note += _PR.note('MEMBER_POLICY', k, known=True)
+        _vals.append((k, ko, en, (d + note).strip(), [v, unit, ty, *_PR.rng('MEMBER_POLICY', k)]))
     G[_i] = _x[:6] + (_vals,) + _x[7:]
 # 상품 두 번째 늦은 블록 (2026-12-04 PC-153~PC-165, prd/cmm.py PRD_LATE2): 그룹 1201~1203, 값 101121~101134. 회원이 새 블록(V8)을 더하면 이 뒤 블록에서 받는다.
 PRD_LATE2_FIRST_G, PRD_LATE2_FIRST_C = 1201, 101121

@@ -60,6 +60,7 @@ DAY13 |= {'CL-104'}; LATE_FIRST['CL-104'] = '주문 OC-370'  # 2026-12-13 1차 �
 _V13 = {'CL-105', 'CL-106'}; DAY13 |= _V13; LATE_FIRST.update({k: 'CL-105' for k in _V13})  # 2026-12-13 1차 처리방침·약관 내용 (handoff/orig_2026-12-13-priv.md, 경위·질문 목록은 CL-105 경위)
 DAY15 = {'AD-52', 'AD-53'}; LATE_FIRST.update({k: 'AD-52' for k in DAY15})  # 2026-12-15 구현이 관리자 설계로 넘긴 일 (handoff/orig_2026-12-15-admimpl.md)
 _A15 = {'NT-62', 'NT-63', 'BT-69'}; DAY15 |= _A15; LATE_FIRST.update({k: '회원 C-301' for k in _A15})  # 2026-12-15 광고 수신 처리 결과 통지 빈 곳 (handoff/orig_2026-12-15-adnotice.md, 경위·질문 목록은 회원 C-301 경위)
+DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
@@ -149,7 +150,7 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         if dom in ('stl', 'sou'): day = m.DAY[m.GROUP_OF[no]]
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)

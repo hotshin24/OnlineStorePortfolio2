@@ -4,7 +4,7 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.inventory.InventoryProperties;
+import com.shop.inventory.InventoryPolicy;
 import com.shop.inventory.domain.CommitmentChange;
 import com.shop.inventory.domain.CommitmentEventRow;
 import com.shop.inventory.domain.CommitmentRow;
@@ -63,10 +63,10 @@ public class StockCommitmentService {
 
     private static final String FULFILLMENT = "FULFILLMENT";
     private final StockMapper mapper;
-    private final InventoryProperties props;
+    private final InventoryPolicy props;
     private final Clock clock;
 
-    public StockCommitmentService(StockMapper mapper, InventoryProperties props, Clock clock) {
+    public StockCommitmentService(StockMapper mapper, InventoryPolicy props, Clock clock) {
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;

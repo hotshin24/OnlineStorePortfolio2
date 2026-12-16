@@ -3,7 +3,7 @@ package com.shop.member.service;
 import com.shop.common.persistence.Audited;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.domain.ConsentItems;
 import com.shop.member.domain.ConsentRow;
@@ -38,10 +38,10 @@ public class ConsentService {
     private final ConsentMapper consents;
     private final MemberAccountMapper members;
     private final AdConsentNotices notices;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final Clock clock;
 
-    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberProperties props, Clock clock) {
+    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock) {
         this.consents = consents;
         this.members = members;
         this.notices = notices;

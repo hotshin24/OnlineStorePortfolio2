@@ -11,7 +11,7 @@ import com.shop.common.web.SalesChannel;
 import com.shop.order.domain.OrderPaymentState;
 import com.shop.delivery.service.ShipmentRequestService;
 import com.shop.order.service.OrderPaymentSupport;
-import com.shop.payment.PaymentProperties;
+import com.shop.payment.PaymentPolicy;
 import com.shop.payment.domain.*;
 import com.shop.payment.mapper.PaymentMapper;
 import com.shop.payment.pg.PgClient;
@@ -62,12 +62,12 @@ public class PaymentService {
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
     private final List<PgClient> pgClients;
-    private final PaymentProperties props;
+    private final PaymentPolicy props;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
-                          List<PgClient> pgClients, PaymentProperties props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
+                          List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products) {
         this.notifications = notifications;
         this.products = products;

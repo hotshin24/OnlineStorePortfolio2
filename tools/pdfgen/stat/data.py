@@ -140,6 +140,8 @@ POLICY = [
  ('STAT_UTM_QUERY_MAX_PERIOD', 'UTM 조회 최대 기간', 'UTM Query Max Period', '3', 'MONTH', 'ST-23 A',
   '통계 화면이 주문·가입 행의 UTM 컬럼을 바로 묶어 조회할 때 한 번에 고를 수 있는 최대 기간. 캠페인 성과 분석은 외부 분석 도구 (선행 12). CM-51 A로 확정'),
 ]
+import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
+POLICY = _PR.apply('STAT_POLICY', POLICY, 6)
 
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

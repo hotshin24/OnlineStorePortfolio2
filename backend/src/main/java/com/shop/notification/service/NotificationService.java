@@ -1,7 +1,7 @@
 package com.shop.notification.service;
 
 import com.shop.common.vendor.ExternalVendors;
-import com.shop.notification.NotificationProperties;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationTemplateRow;
 import com.shop.notification.domain.NotificationType;
@@ -37,13 +37,13 @@ public class NotificationService {
     private final NotificationMapper mapper;
     private final NotificationSender sender;
     private final NotificationVendorClient vendor;
-    private final NotificationProperties props;
+    private final NotificationPolicy props;
     private final Clock clock;
 
     private final ExternalVendors vendors;
 
     public NotificationService(NotificationMapper mapper, NotificationSender sender, NotificationVendorClient vendor,
-                               NotificationProperties props, Clock clock, ExternalVendors vendors) {
+                               NotificationPolicy props, Clock clock, ExternalVendors vendors) {
         this.vendors = vendors;
         this.mapper = mapper;
         this.sender = sender;

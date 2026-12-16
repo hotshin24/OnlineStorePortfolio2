@@ -2,7 +2,7 @@ package com.shop.product.service;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.product.ProductProperties;
+import com.shop.product.ProductPolicy;
 import com.shop.product.domain.PendingApproval;
 import com.shop.product.domain.PriceAudit;
 import com.shop.product.domain.PriceEndChangeRow;
@@ -51,12 +51,12 @@ public class PriceChangeService {
     private final PriceChangeMapper mapper;
     private final PriceBatchMapper locks;
     private final PriceBatchService batch;
-    private final ProductProperties props;
+    private final ProductPolicy props;
     private final Clock clock;
 
     private final ProductChangeLog changeLog;
 
-    public PriceChangeService(PriceChangeMapper mapper, PriceBatchMapper locks, PriceBatchService batch, ProductProperties props, Clock clock,
+    public PriceChangeService(PriceChangeMapper mapper, PriceBatchMapper locks, PriceBatchService batch, ProductPolicy props, Clock clock,
                               ProductChangeLog changeLog) {
         this.changeLog = changeLog;
         this.mapper = mapper;

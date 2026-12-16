@@ -8,7 +8,7 @@ import com.shop.common.history.DataChangeLog;
 import com.shop.common.history.StatusHistory;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.EmailAccount;
 import com.shop.member.domain.AccountRows.EmailCode;
 import com.shop.member.domain.AccountRows.MemberState;
@@ -63,7 +63,7 @@ public class MemberAccountService {
     private final FieldCipher cipher;
     private final Hasher hasher;
     private final PasswordEncoder passwords;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final MemberPasswordPolicy policy;
     private final IdentityVerificationService idv;
     private final OrderMemberSupport orders;
@@ -73,7 +73,7 @@ public class MemberAccountService {
 
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
-                                PasswordEncoder passwords, MemberProperties props, MemberPasswordPolicy policy, IdentityVerificationService idv,
+                                PasswordEncoder passwords, MemberPolicy props, MemberPasswordPolicy policy, IdentityVerificationService idv,
                                 OrderMemberSupport orders, PaymentMemberSupport payments, Clock clock) {
         this.mapper = mapper;
         this.members = members;

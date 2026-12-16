@@ -6,7 +6,7 @@ import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
 import com.shop.common.history.StatusHistory;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.domain.AccountRows.Write;
 import com.shop.member.mapper.MemberAccountMapper;
@@ -42,13 +42,13 @@ public class MemberWithdrawalBatchService {
     private final MemberAccountMapper mapper;
     private final StatusHistory history;
     private final NotificationService notifications;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final TransactionTemplate tx;
     private final DailyChecks checks;
     private final MemberAccountService accounts;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, StatusHistory history,
-                                        NotificationService notifications, MemberProperties props, PlatformTransactionManager tm,
+                                        NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts) {
         this.runner = runner;
         this.mapper = mapper;

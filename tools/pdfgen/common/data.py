@@ -291,6 +291,15 @@ def _cm54(r):
     return r[:4] + (False,) + r[5:10] + (r[10] + ', ' + n,) + ((r[11].replace(' [예]', '') + f' ({n}로 확정)').strip(),) + r[12:]
 POLICY_GROUPS = [(g[:4] + ([_cm54(r) if r[4] else r for r in g[4]],) + g[5:]) if g[0] == 'PAYMENT_POLICY' else g for g in POLICY_GROUPS]
 assert not any(r[4] for g in POLICY_GROUPS for r in g[4]), '[예]가 남음'
+# CM-56 A (2026-12-16): 1차 정책값의 허용 최소·최대와 화면 수정 금지(IM-571 B). 범위는 최소·최대 칸에, 수정 금지는 설명 끝에 적는다
+import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
+def _cm56(gc, r):
+    mn, mx = _PR.rng(gc, r[0])
+    if not mn: mn, mx = r[7], r[8]
+    d = r[11].rstrip() + ('' if not r[11].strip() or r[11].rstrip().endswith(('.', ')')) else '.') + (_PR.note(gc, r[0], known=True))
+    return r[:7] + (mn, mx) + r[9:11] + (d.strip(),) + r[12:]
+for _gc, *_x in POLICY_GROUPS: _PR.apply(_gc, _x[3], 11)  # 키 이름 검사
+POLICY_GROUPS = [g[:4] + ([_cm56(g[0], r) for r in g[4]],) + g[5:] for g in POLICY_GROUPS]
 
 
 CODE_PHASE = {}

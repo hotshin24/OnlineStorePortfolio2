@@ -11,7 +11,7 @@ import com.shop.common.actor.ActorType;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
-import com.shop.payment.PaymentProperties;
+import com.shop.payment.PaymentPolicy;
 import com.shop.payment.domain.*;
 import com.shop.payment.mapper.RefundMapper;
 import com.shop.common.persistence.Audited;
@@ -71,13 +71,13 @@ public class RefundProcessor {
 
     private final RefundMapper mapper;
     private final List<PgClient> pgClients;
-    private final PaymentProperties props;
+    private final PaymentPolicy props;
     private final BatchRunner runner;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final NotificationService notifications;
 
-    public RefundProcessor(RefundMapper mapper, List<PgClient> pgClients, PaymentProperties props, BatchRunner runner,
+    public RefundProcessor(RefundMapper mapper, List<PgClient> pgClients, PaymentPolicy props, BatchRunner runner,
                            PlatformTransactionManager tm, Clock clock, NotificationService notifications) {
         this.notifications = notifications;
         this.mapper = mapper;

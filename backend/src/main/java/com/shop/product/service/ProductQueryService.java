@@ -5,7 +5,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
 import com.shop.inventory.service.StockQueryService;
 import com.shop.inventory.service.StockQueryService.Availability;
-import com.shop.order.OrderProperties;
+import com.shop.order.OrderPolicy;
 import com.shop.product.domain.ProductCard;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.mapper.ProductMapper;
@@ -38,9 +38,9 @@ public class ProductQueryService {
     private final Clock clock;
     private final StockQueryService stock;
     /** 배송비 조건은 주문 금액 계산과 같은 설정값을 읽는다 (IM-167 A) */
-    private final OrderProperties orderProps;
+    private final OrderPolicy orderProps;
 
-    public ProductQueryService(ProductMapper mapper, Clock clock, StockQueryService stock, OrderProperties orderProps) {
+    public ProductQueryService(ProductMapper mapper, Clock clock, StockQueryService stock, OrderPolicy orderProps) {
         this.mapper = mapper;
         this.clock = clock;
         this.stock = stock;

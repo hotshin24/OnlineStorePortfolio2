@@ -4,7 +4,7 @@ import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
-import com.shop.notification.NotificationProperties;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.mapper.NotificationMapper;
@@ -41,11 +41,11 @@ public class NotificationDeadlineMonitorService {
     private final BatchRunner runner;
     private final NotificationMapper mapper;
     private final NotificationService notifications;
-    private final NotificationProperties props;
+    private final NotificationPolicy props;
     private final TransactionTemplate tx;
 
     public NotificationDeadlineMonitorService(BatchRunner runner, NotificationMapper mapper, NotificationService notifications,
-                                              NotificationProperties props, PlatformTransactionManager tm) {
+                                              NotificationPolicy props, PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.notifications = notifications;

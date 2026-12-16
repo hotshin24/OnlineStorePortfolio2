@@ -2,7 +2,7 @@ package com.shop.member.service;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,9 +13,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class MemberPasswordPolicy {
 
-    private final MemberProperties props;
+    private final MemberPolicy props;
 
-    public MemberPasswordPolicy(MemberProperties props) {
+    public MemberPasswordPolicy(MemberPolicy props) {
         this.props = props;
     }
 

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.common.code.CodeMapper">
+
+    <!-- 바뀐 행이 있는지 (CM-21 A): 두 테이블의 가장 늦은 생성·수정 시각, 행 수, 행 버전 합 -->
+    <select id="stamp" resultType="com.shop.common.code.CodeRows$Stamp">
+        SELECT GREATEST(g.AT, v.AT) AS changedAt, g.CNT + v.CNT AS rowCnt, g.VER + v.VER AS verSum
+          FROM (SELECT MAX(COALESCE(UPDATED_AT, CREATED_AT)) AS AT, COUNT(*) AS CNT, COALESCE(SUM(ROW_VER), 0) AS VER FROM SYS_CODE_GROUP) g,
+               (SELECT MAX(COALESCE(UPDATED_AT, CREATED_AT)) AS AT, COUNT(*) AS CNT, COALESCE(SUM(ROW_VER), 0) AS VER FROM SYS_CODE) v
+    </select>
+
+    <sql id="group">
+        CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, USE_YN,
+        ATTR1_NM, ATTR1_TYPE_CD, ATTR1_REF_GROUP_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD,
+        ATTR4_NM, ATTR4_TYPE_CD, ATTR4_REF_GROUP_CD, ATTR5_NM, ATTR5_TYPE_CD, ATTR5_REF_GROUP_CD, CODE_GROUP_DESC, ROW_VER,
+        (SELECT COUNT(*) FROM SYS_CODE c WHERE c.CODE_GROUP_CD = g.CODE_GROUP_CD) AS VALUE_CNT,
+        (SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN u WHERE u.CODE_GROUP_ID = g.CODE_GROUP_ID AND u.CHECK_CONSTRAINT_YN = 'Y') AS CHECK_COLUMN_CNT
+    </sql>
+
+    <sql id="value">
+        CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, USE_YN, ADMIN_VALUE_EDIT_YN,
+        ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, ROW_VER
+    </sql>
+
+    <select id="findGroups" resultType="com.shop.common.code.CodeRows$Group">
+        SELECT <include refid="group"/> FROM SYS_CODE_GROUP g ORDER BY CODE_GROUP_CD
+    </select>
+
+    <select id="findValues" resultType="com.shop.common.code.CodeRows$Value">
+        SELECT <include refid="value"/> FROM SYS_CODE ORDER BY CODE_GROUP_CD, SORT_SN, CODE_CD
+    </select>
+
+    <select id="findColumns" resultType="com.shop.common.code.CodeRows$Column">
+        SELECT g.CODE_GROUP_CD, u.TABLE_NM, u.COLUMN_NM, u.CHECK_CONSTRAINT_YN
+          FROM SYS_CODE_GROUP_COLUMN u JOIN SYS_CODE_GROUP g ON g.CODE_GROUP_ID = u.CODE_GROUP_ID
+         ORDER BY u.TABLE_NM, u.COLUMN_NM
+    </select>
+
+    <select id="findGroup" resultType="com.shop.common.code.CodeRows$Group">
+        SELECT <include refid="group"/> FROM SYS_CODE_GROUP g WHERE CODE_GROUP_CD = #{groupCd}
+    </select>
+
+    <select id="lockGroup" resultType="com.shop.common.code.CodeRows$Group">
+        SELECT <include refid="group"/> FROM SYS_CODE_GROUP g WHERE CODE_GROUP_CD = #{groupCd} FOR UPDATE OF g
+    </select>
+
+    <select id="findGroupValues" resultType="com.shop.common.code.CodeRows$Value">
+        SELECT <include refid="value"/> FROM SYS_CODE WHERE CODE_GROUP_CD = #{groupCd} ORDER BY SORT_SN, CODE_CD
+    </select>
+
+    <select id="findValue" resultType="com.shop.common.code.CodeRows$Value">
+        SELECT <include refid="value"/> FROM SYS_CODE WHERE CODE_ID = #{codeId}
+    </select>
+
+    <select id="findGroupColumns" resultType="com.shop.common.code.CodeRows$Column">
+        SELECT g.CODE_GROUP_CD, u.TABLE_NM, u.COLUMN_NM, u.CHECK_CONSTRAINT_YN
+          FROM SYS_CODE_GROUP_COLUMN u JOIN SYS_CODE_GROUP g ON g.CODE_GROUP_ID = u.CODE_GROUP_ID
+         WHERE g.CODE_GROUP_CD = #{groupCd} ORDER BY u.TABLE_NM, u.COLUMN_NM
+    </select>
+
+    <!-- 행 버전 낙관적 잠금 (CM-25 A) -->
+    <update id="updateGroup">
+        UPDATE SYS_CODE_GROUP
+           SET CODE_GROUP_NM = #{codeGroupNm}, CODE_GROUP_ENGLISH_NM = #{codeGroupEnglishNm}, CODE_GROUP_DESC = #{codeGroupDesc}, USE_YN = #{useYn},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CODE_GROUP_ID = #{codeGroupId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <insert id="insertValue" useGeneratedKeys="true" keyProperty="codeId" keyColumn="CODE_ID">
+        INSERT INTO SYS_CODE (CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, USE_YN, ADMIN_VALUE_EDIT_YN,
+               ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{codeGroupId}, #{codeGroupCd}, #{codeCd}, #{codeNm}, #{codeEnglishNm}, #{codeDesc}, #{sortSn}, #{useYn}, #{adminValueEditYn},
+               #{attr1Val}, #{attr2Val}, #{attr3Val}, #{attr4Val}, #{attr5Val}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateValue">
+        UPDATE SYS_CODE
+           SET CODE_NM = #{codeNm}, CODE_ENGLISH_NM = #{codeEnglishNm}, CODE_DESC = #{codeDesc}, SORT_SN = #{sortSn}, USE_YN = #{useYn},
+               ATTR1_VAL = #{attr1Val}, ATTR2_VAL = #{attr2Val}, ATTR3_VAL = #{attr3Val}, ATTR4_VAL = #{attr4Val}, ATTR5_VAL = #{attr5Val},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CODE_ID = #{codeId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <select id="countUnknown" resultType="long">
+        SELECT COUNT(*) FROM ${table} t
+         WHERE t.${column} IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM SYS_CODE c WHERE c.CODE_GROUP_CD = #{groupCd} AND c.CODE_CD = t.${column} COLLATE utf8mb4_bin)
+    </select>
+
+    <select id="findUnknown" resultType="string">
+        SELECT DISTINCT t.${column} FROM ${table} t
+         WHERE t.${column} IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM SYS_CODE c WHERE c.CODE_GROUP_CD = #{groupCd} AND c.CODE_CD = t.${column} COLLATE utf8mb4_bin)
+         LIMIT #{max}
+    </select>
+
+    <select id="findExistingColumns" resultType="string">
+        SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+    </select>
+
+    <select id="findCheckClauses" resultType="map">
+        SELECT t.TABLE_NAME AS tableNm, c.CHECK_CLAUSE AS clause
+          FROM information_schema.CHECK_CONSTRAINTS c
+          JOIN information_schema.TABLE_CONSTRAINTS t ON t.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND t.CONSTRAINT_NAME = c.CONSTRAINT_NAME AND t.CONSTRAINT_TYPE = 'CHECK'
+         WHERE c.CONSTRAINT_SCHEMA = DATABASE()
+    </select>
+</mapper>

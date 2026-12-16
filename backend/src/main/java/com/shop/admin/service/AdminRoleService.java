@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Period;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,8 +39,6 @@ import java.util.stream.Collectors;
 public class AdminRoleService {
 
     private static final Pattern ROLE_CD = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");
-    /** 접근 권한 정기 점검 주기 (ADMIN_POLICY PERMISSION_REVIEW_CYCLE 12개월, AD-25 A) */
-    static final Period REVIEW_CYCLE = Period.ofMonths(12);
 
     public record RoleDetail(RoleRow role, List<Long> permissionIds) {}
 
@@ -52,8 +49,11 @@ public class AdminRoleService {
 
     private final AdminRoleMapper mapper;
     private final Clock clock;
+    /** 접근 권한 정기 점검 주기는 ADMIN_POLICY PERMISSION_REVIEW_CYCLE (12개월, AD-25 A, 구현 IM-568 A) */
+    private final com.shop.admin.AdminPolicy policy;
 
-    public AdminRoleService(AdminRoleMapper mapper, Clock clock) {
+    public AdminRoleService(AdminRoleMapper mapper, Clock clock, com.shop.admin.AdminPolicy policy) {
+        this.policy = policy;
         this.mapper = mapper;
         this.clock = clock;
     }
@@ -196,7 +196,7 @@ public class AdminRoleService {
         int admins = (int) t.stream().map(x -> x.adminUserId).distinct().count();
         int pii = (int) t.stream().filter(x -> x.piiPermission).map(x -> x.adminUserId).distinct().count();
         int iso = (int) t.stream().filter(x -> x.isolationPermission).map(x -> x.adminUserId).distinct().count();
-        LocalDate due = last == null ? LocalDate.now(clock) : last.toLocalDate().plus(REVIEW_CYCLE);
+        LocalDate due = last == null ? LocalDate.now(clock) : last.toLocalDate().plusMonths(policy.permissionReviewCycleMonths());
         return new Review(t, admins, pii, iso, last, due);
     }
 

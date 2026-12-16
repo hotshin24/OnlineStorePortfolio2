@@ -11,7 +11,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.order.domain.OrderPaymentState;
 import com.shop.order.service.OrderPaymentSupport;
-import com.shop.payment.PaymentProperties;
+import com.shop.payment.PaymentPolicy;
 import com.shop.payment.domain.PaymentProcessingRow;
 import com.shop.payment.domain.PaymentRow;
 import com.shop.payment.domain.WebhookInboxRow;
@@ -61,12 +61,12 @@ public class PgWebhookService {
     private final PaymentService payments;
     private final OrderPaymentSupport orders;
     private final BatchRunner runner;
-    private final PaymentProperties props;
+    private final PaymentPolicy props;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PgWebhookService(PaymentMapper mapper, PaymentService payments, OrderPaymentSupport orders, BatchRunner runner,
-                            PaymentProperties props, PlatformTransactionManager tm, Clock clock) {
+                            PaymentPolicy props, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.payments = payments;
         this.orders = orders;

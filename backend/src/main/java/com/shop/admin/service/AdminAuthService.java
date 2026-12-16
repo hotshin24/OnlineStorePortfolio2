@@ -1,6 +1,6 @@
 package com.shop.admin.service;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 import com.shop.admin.domain.AdminSessionRow;
 import com.shop.admin.domain.AdminUserRow;
 import com.shop.admin.domain.PermissionChangeHistRow;
@@ -51,14 +51,14 @@ public class AdminAuthService {
     private final PasswordEncoder passwords;
     private final FieldCipher cipher;
     private final Hasher hasher;
-    private final AdminProperties props;
+    private final AdminPolicy props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
     /** 없는 로그인 ID에도 해시 비교를 한 번 해서 응답 시간으로 계정 유무를 알 수 없게 한다 */
     private final String dummyHash;
 
     public AdminAuthService(AdminMapper mapper, AccessLogWriter log, NotificationService notifications, PasswordEncoder passwords, FieldCipher cipher,
-                            Hasher hasher, AdminProperties props, Clock clock) {
+                            Hasher hasher, AdminPolicy props, Clock clock) {
         this.mapper = mapper;
         this.log = log;
         this.notifications = notifications;
@@ -212,7 +212,7 @@ public class AdminAuthService {
         log.write("LOGOUT", adminUserId, loginId, adminSessionId, req, null, now);
     }
 
-    static boolean passwordChangeRequired(String statusCd, LocalDateTime changedAt, LocalDateTime now, AdminProperties p) {
+    static boolean passwordChangeRequired(String statusCd, LocalDateTime changedAt, LocalDateTime now, AdminPolicy p) {
         return "PENDING".equals(statusCd) || changedAt == null || !changedAt.plus(p.passwordExpirePeriod()).isAfter(now);
     }
 

@@ -1,6 +1,6 @@
 package com.shop.product.service;
 
-import com.shop.product.ProductProperties;
+import com.shop.product.ProductPolicy;
 import com.shop.product.domain.DisplayAudit;
 import com.shop.product.domain.DisplayHistInsert;
 import com.shop.product.domain.DisplaySource;
@@ -24,9 +24,9 @@ import java.util.*;
 public class DisplayVersioner {
 
     private final ProductDisplayMapper mapper;
-    private final ProductProperties props;
+    private final ProductPolicy props;
 
-    public DisplayVersioner(ProductDisplayMapper mapper, ProductProperties props) {
+    public DisplayVersioner(ProductDisplayMapper mapper, ProductPolicy props) {
         this.mapper = mapper;
         this.props = props;
     }

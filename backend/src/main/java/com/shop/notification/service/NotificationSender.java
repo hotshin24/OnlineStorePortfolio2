@@ -4,7 +4,7 @@ import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
-import com.shop.notification.NotificationProperties;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationTemplateRow;
 import com.shop.notification.domain.NotificationType;
@@ -54,7 +54,7 @@ public class NotificationSender {
 
     private final NotificationMapper mapper;
     private final NotificationVendorClient vendor;
-    private final NotificationProperties props;
+    private final NotificationPolicy props;
     private final FieldCipher cipher;
     private final Hasher hasher;
     private final ObjectProvider<NotificationBusinessApplier> appliers;   // 업무 모듈 → 알림 서비스 → 발송기 순환을 피해 늦게 찾는다
@@ -64,7 +64,7 @@ public class NotificationSender {
 
     private final ExternalVendors vendors;
 
-    public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationProperties props, FieldCipher cipher,
+    public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationPolicy props, FieldCipher cipher,
                               Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm,
                               ExternalVendors vendors) {
         this.vendors = vendors;

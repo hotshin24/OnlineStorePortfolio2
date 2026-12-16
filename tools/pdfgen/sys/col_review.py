@@ -250,6 +250,11 @@ C.append(_h1213sth('SY-76', '공통코드 `STATUS_HIST_TARGET` 값 `INV_INBOUND_
 # 2026-12-13 남은 [예] 값 확정 (SY-77). 질문 원문은 handoff/orig_2026-12-13-yes.md, 경위·질문 목록은 상품 PC-349 경위 (handoff/q1213yes.py, hotshin24 계정)
 from q1213yes import entry as _h1213yes
 C.append(_h1213yes('SY-77', '`SYSTEM_POLICY` `VERIFICATION_ROW_RETENTION`·`PII_ACCESS_LOG_REVIEW_CYCLE`', '인증번호 행 보관 7일, 접속 기록 점검 주기 1개월을 지금 값으로 확정([예] 표시를 지움, 근거 칸에 SY-77 A). 정책명세 미정 문장, 시스템 공통코드 머리말. 이로써 1차 시스템 정책값에 [예]·[미정]이 남지 않음.'))
+# 2026-12-16 공통코드 화면 변경 기록 (SY-78). 질문 원문은 handoff/orig_2026-12-16-code.md, 경위·질문 목록은 공통코드 CM-56 경위 (handoff/q1216code.py)
+from q1216code import entry as _h1216
+C.append(_h1216('SY-78', '공통코드 `DATA_CHANGE_TARGET` 새 9개 (`SYS_CODE` 이름·영문 이름·설명·정렬·사용 여부, `SYS_CODE_GROUP` 이름·영문 이름·설명·사용 여부)',
+ '`sys/data.py` `DCT_LATE12`(`DCT_0157`~`DCT_0165`, 새 늦은 블록 10 104721~104729, 기존 번호 그대로), 모두 이전·이후 값 `VALUE`, 1차. 새 값 추가는 작업 로그 `CREATE`. '
+ '구현: 앱 `DataChangeLog.TARGETS`에 공통코드 14칸(추가 속성 5 + 9), 관리자 공통코드 API가 바뀐 칸만 기록 (구현 IM-572 A).'))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

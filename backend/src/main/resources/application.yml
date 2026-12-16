@@ -54,22 +54,13 @@ shop:
     issuer: shop
     member-key: ${SHOP_JWT_MEMBER_KEY}
     access-token-ttl: 15m
-  # 관리자 인증 정책값 (IM-122 A). ADMIN_POLICY·SYSTEM_POLICY 값 [미정]이라 제안값 [확인 필요]
+  # 공통코드 캐시 (CM-21 A, 구현 IM-568 A~IM-570 A). 정책값(무료배송 기준, 결제 기한, 보관 기간 등)은 이 파일이 아니라 DB 공통코드(SYS_CODE)에서 읽는다.
+  # 이 주기마다 바뀐 행이 있는지 보고 다시 읽고, 관리자 화면에서 저장한 서버는 저장 직후 바로 다시 읽는다
+  code:
+    refresh-interval: 1m
+  # 관리자 설정 (정책값은 공통코드 ADMIN_POLICY·SYSTEM_POLICY, 구현 IM-568 A)
   admin:
-    login-fail-limit: 5               # LOGIN_FAIL_LIMIT (AD-6 A)
-    password-expire-period: 90d       # PASSWORD_EXPIRE_PERIOD (AD-5 A)
-    password-history-count: 3         # PASSWORD_HISTORY_COUNT (AD-5 A)
-    password-min-length: 10           # PASSWORD_MIN_LENGTH (AD-24 A)
-    password-min-char-types: 3        # PASSWORD_MIN_CHAR_TYPES (AD-24 A)
-    session-idle-timeout: 30m         # SESSION_IDLE_TIMEOUT (AD-15 A)
-    session-absolute-timeout: 12h     # SESSION_ABSOLUTE_TIMEOUT (AD-15 A)
-    verification-expiry: 3m           # VERIFICATION_EXPIRY_ADMIN_LOGIN (SY-16 A)
-    verification-attempt-limit: 5     # VERIFICATION_ATTEMPT_LIMIT_ADMIN_LOGIN (SY-16 A)
-    resend-min-interval: 60s          # VERIFICATION_RESEND_MIN_INTERVAL (SY-17 A)
-    daily-send-limit: 20              # VERIFICATION_DAILY_SEND_LIMIT (SY-17 A)
     cookie-secure: ${SHOP_ADMIN_COOKIE_SECURE:true}   # 세션·CSRF 쿠키 Secure (IM-123 A)
-    long-inactive-lock-period: 90d    # LONG_INACTIVE_LOCK_PERIOD (AD-6 A, 값 [미정]이라 제안값 [확인 필요])
-    retired-contact-retention: 0d     # RETIRED_PII_RETENTION_PERIOD 0일 (AD-27 A)
     temporary-password-length: 12     # 임시 비밀번호 길이 (IM-205 A)
     # 관리자 주문·회원·출고 조회 (구현 IM-317 A·IM-318 A). 기간 상한은 대량 조회 통제용 제안값 [확인 필요]
     query:
@@ -80,52 +71,22 @@ shop:
       member-max-days: 366            # 회원 가입 기간 상한
       page-default-size: 50
       page-max-size: 100
-  # 알림 (구현 IM-225 A~IM-233 A). 공통코드 NOTIFICATION_POLICY 값이 [미정]이라 제안값 [확인 필요]
+  # 알림 (구현 IM-225 A~IM-233 A). 정책값은 공통코드 NOTIFICATION_POLICY (구현 IM-568 A)
   notification:
     vendor:
       client: fake                    # 알림 업체 어댑터 (IM-229 A, 업체 계약 전이라 가짜 구현만, 인증번호·임시 비밀번호 문자도 이것으로 IM-233 A)
-    lock-timeout: 2m                  # SEND_LOCK_TIMEOUT (NT-22 A)
-    retry-count: 3                    # SAME_CHANNEL_RETRY_COUNT (NT-22 A)
-    retry-interval: 1m                # SAME_CHANNEL_RETRY_INTERVAL (NT-22 A)
-    result-inquiry-wait: 5m           # RESULT_INQUIRY_WAIT (NT-18 A)
-    default-retention-months: 12      # DEFAULT_SEND_RETENTION_PERIOD (NT-23 A)
-    contract-doc-resend-max: 3        # ORDER_POLICY CONTRACT_DOC_RESEND_MAX (OC-118 A)
     message-vendor-cd: DEMO_MESSAGE   # 알림톡·문자 업체 코드 SYS_EXTERNAL_VENDOR.VENDOR_CD (시드 업체 5, 구현 IM-549 A)
     email-vendor-cd: DEMO_EMAIL       # 이메일 업체 코드 (시드 업체 6)
     page-size: 100
-    ad-consent-result-alert-days: 10  # AD_CONSENT_RESULT_ALERT_DAYS (NT-36 A, 구현 IM-534 A): 의사 표시 뒤 이 일수가 지나도 통지 일시가 비면 관리자 알림
     query:                            # 관리자 발송 조회 (구현 IM-476 A) [확인 필요]
       default-days: 30
       max-days: 92
       max-page-size: 100
   order:
-    base-delivery-fee: 3000           # [확인 필요: 정책값 없음] 기본 배송비 제안값 (IM-48 A)
-    return-delivery-fee: 3000         # [확인 필요: 정책값 없음] 단순 변심 반품 배송비 편도 제안값 (OC-94 A)
-    free-shipping-threshold: 50000    # ORDER_POLICY FREE_SHIPPING_THRESHOLD [예]
-    payment-due-default: 30m          # ORDER_POLICY PAYMENT_DUE_DEFAULT 값 [미정], 제안값 (IM-49 A)
-    list-default-months: 3            # 고객 주문 목록 기본 조회 기간 (OC-90 A)
-    list-max-months: 12               # ORDER_POLICY ORDER_LIST_MAX_PERIOD 한 번에 12개월 (CM-45 A, IM-328 A)
     list-max-start-years: 5           # 같은 정책값의 시작일은 최근 5년 안 (CM-45 A)
-    auto-purchase-confirm-days: 7     # ORDER_POLICY AUTO_PURCHASE_CONFIRM_DAYS 값 [미정], 하한 7, 제안값 [확인 필요] (IM-110 A)
   payment:
-    pg-approval-time-limit: 10m       # PAYMENT_POLICY PG_APPROVAL_TIME_LIMIT 값 [미정], 제안값 (토스 인증 뒤 10분) [확인 필요: 계약 PG] (IM-59 A)
-    approval-pending-timeout: 2m      # PAYMENT_POLICY APPROVAL_PENDING_TIMEOUT 값 [미정], 제안값. 결과 불명 조회 배치가 씀 (3-6 A)
-    order-attempt-max: 10             # PAYMENT_POLICY ORDER_PAYMENT_ATTEMPT_MAX 값 [미정], 제안값 [확인 필요] (9-2 A)
-    inquiry-interval: 1m              # PAYMENT_POLICY INQUIRY_INTERVAL 값 [미정], 제안값 [확인 필요] (3-7 A, IM-77 A)
-    inquiry-max-count: 10             # PAYMENT_POLICY INQUIRY_MAX_COUNT 값 [미정], 제안값 [확인 필요] (3-7 A, IM-77 A)
-    webhook-retry-max: 5              # PAYMENT_POLICY WEBHOOK_RETRY_MAX 값 [미정], 제안값 [확인 필요] (PYC-130 A, IM-77 A)
-    webhook-retry-interval: 1m        # PAYMENT_POLICY WEBHOOK_RETRY_INTERVAL 값 [미정], 제안값 [확인 필요] (PYC-107 A, IM-77 A)
-    webhook-process-timeout: 5m       # PAYMENT_POLICY WEBHOOK_PROCESS_TIMEOUT 값 [미정], 제안값 [확인 필요] (PYC-107 A)
-    webhook-dedup-rule-ver: TOSS_HASH_V1   # PAYMENT_POLICY WEBHOOK_DEDUP_RULE_VER 값 [미정], 제안값 (PYC-134 A)
     monitor:                          # 결제 감시 PAY_MONITOR (PYC-217 A, 구현 IM-330 A)
-      backlog-age: 10m                # PAYMENT_POLICY MONITOR_BACKLOG_MINUTES 10분
-      backlog-count: 5                # PAYMENT_POLICY MONITOR_BACKLOG_COUNT 5건
-      other-failure-rate-pct: 10      # PAYMENT_POLICY FAILURE_OTHER_RATE_ALERT 10% (CM-50 A)
       other-failure-min-count: 20     # 그날 실패가 20건 미만이면 판단하지 않음 (CM-50 A)
-    cancel-retry-max: 3               # PAYMENT_POLICY CANCEL_RETRY_MAX 값 [미정], 제안값 [확인 필요] (5-9 A, IM-93 A)
-    cancel-retry-interval: 5m         # PAYMENT_POLICY CANCEL_RETRY_INTERVAL 값 [미정], 제안값 [확인 필요] (5-9 A, IM-93 A)
-    cancel-response-wait: 1m          # PAYMENT_POLICY CANCEL_RESPONSE_WAIT 값 [미정], 제안값 [확인 필요] (PYC-172 A, IM-93 A)
-    refund-request-claim-timeout: 5m  # PAYMENT_POLICY REFUND_REQUEST_CLAIM_TIMEOUT 값 [미정], 제안값 [확인 필요] (IM-93 A)
     # PG 어댑터 (IM-54 A). PG 계약 전이라 가짜 구현(fake)만 있다
     pg:
       client: fake
@@ -145,12 +106,6 @@ shop:
     instance-name: ${SHOP_BATCH_INSTANCE:}   # 비우면 호스트 이름
     application-version: ${SHOP_APP_VERSION:local}
     page-size: 100                    # 한 번에 읽는 대상 수 (IM-76 A)
-    failed-item-max: 100              # BATCH_POLICY FAILED_ITEM_MAX_COUNT 100 (BT-6 A)
-    # 배치 감시 정책값 (BATCH_POLICY 값 [미정], 구현 IM-253 A) [확인 필요]
-    monitor:
-      consecutive-failure-count: 3    # CONSECUTIVE_FAILURE_ALERT_COUNT, 개인정보 파기 작업은 1번 (BT-27 A)
-      missed-run-margin: 10m          # MISSED_RUN_MARGIN, 개인정보 파기 작업은 0
-      alert-repeat-interval: 60m      # ALERT_REPEAT_INTERVAL
     schedule:
       ord-payment-expiry: PT5M        # 결제 기한 경과 주문 만료 (작업 목록 5분마다)
       pay-approval-inquiry: PT1M      # 결과 불명 승인 조회 (IM-74 A, 1분마다)
@@ -172,6 +127,7 @@ shop:
       ord-daily-check: "0 20 5 * * *"         # 주문 매일 검증 (작업 목록 매일 05:20)
       pay-daily-check: "0 30 5 * * *"         # 결제 매일 검증 (작업 목록 매일 05:30)
       pay-monitor: PT5M                       # 결제 감시 (작업 목록 5분마다, PYC-217 A, BT-55 A, 구현 IM-330 A)
+      sys-code-daily-check: "0 0 5 * * *"     # 공통코드 매일 검증 (작업 목록 매일 05:00, CM-12 A·CM-14 A, 구현 IM-566 A)
       sys-notification-deadline-monitor: "0 10 9 * * *"   # 알림 법정 기한 감시: 광고 수신 처리 결과 통지 (작업 목록 매일 09:10, NT-36 A, BT-69 A, 구현 IM-534 A)
       dlv-daily-check: "0 40 5 * * *"         # 배송 매일 검증 (작업 목록 매일 05:40)
   # 통계 조회 기간 상한 (구현 IM-222 A) [확인 필요]. 넘으면 400 STAT_PERIOD_INVALID
@@ -181,37 +137,16 @@ shop:
     max-product-days: 92
     product-limit-max: 500
   product:
-    max-discount-rate-default: 40     # PRODUCT_POLICY MAX_DISCOUNT_RATE_DEFAULT [확인 필요] (PC-35 A, IM-150 A)
-    notice-regulation-revision-dt: 2023-12-29  # 적용 상품정보제공고시 개정 시행일, 공통코드 정책값 전까지 [확인 필요] (PC-202 A, IM-174 A)
     # 미디어 파일 저장 (IM-197 A). 로컬 폴더만, 운영 저장소는 배포 단계 [확인 필요]. 크기 한도는 제안값 [확인 필요]
     media:
       storage: local
       root: ${SHOP_MEDIA_ROOT:./build/media}
       max-image-bytes: 20971520         # 20MB
       max-video-bytes: 209715200        # 200MB
-  inventory:
-    low-remaining-display-qty: 5      # STOCK_POLICY LOW_REMAINING_DISPLAY_QTY [예] (5-4 A, IM-42 A)
-    stocktake-approval-qty: 10        # STOCK_POLICY STOCKTAKE_APPROVAL_QTY [확인 필요] (7-7 A, IM-97 A)
-    transfer-arrival-due-hours: 48    # STOCK_POLICY TRANSFER_ARRIVAL_DUE_HOURS [확인 필요] (IC-438 B, IM-289 A)
   member:
-    refresh-token-ttl: 14d            # [확인 필요: 정책값 없음]
-    refresh-reuse-grace: 10s          # MEMBER_POLICY REFRESH_TOKEN_REUSE_GRACE_PERIOD (C-111 B)
-    login-fail-lock-count: 5          # MEMBER_POLICY LOGIN_FAIL_LOCK_COUNT
-    identity-result-validity: 30m     # MEMBER_POLICY IDENTITY_VERIFICATION_RESULT_VALID_PERIOD (C-108)
-    password-change-notice-cycle: 90d # MEMBER_POLICY PASSWORD_CHANGE_NOTICE_CYCLE (6-1)
     identity-vendor-cd: DEMO_MOBILE_AUTH   # 본인인증 업체 코드 (시드 업체 21, 구현 IM-549 A)
-    withdrawal-grace-period: 7d       # MEMBER_POLICY WITHDRAWAL_GRACE_PERIOD 7일 (39-3, C-127)
-    rejoin-benefit-restriction-months: 6   # MEMBER_POLICY REJOIN_BENEFIT_RESTRICTION 6개월 (39-2, C-128 B)
-    # 이메일 변경 인증번호 (구현 IM-245 A). 정책값이 없어 제안값 [확인 필요]
-    email-change:
-      code-validity: 10m
-      attempt-limit: 5
-      resend-interval: 60s
-    password-min-length: 8            # MEMBER_POLICY PASSWORD_MIN_LENGTH (C-294 A, 구현 IM-374 A)
-    password-min-char-types: 2        # MEMBER_POLICY PASSWORD_MIN_CHAR_TYPES (C-294 A)
     # 비밀번호 재설정 링크 (C-295 A, 구현 IM-371 A·IM-372 A). 토큰은 주소의 # 뒤에 붙는다
     password-reset:
-      link-validity: 30m              # MEMBER_POLICY PASSWORD_RESET_LINK_VALID_PERIOD
       url: ${SHOP_PASSWORD_RESET_URL:http://localhost:3000/reset-password}
       resend-interval: 60s
     # 동의 행 문서 버전 (C-299 A, 구현 IM-378 A). 가입 트랜잭션이 복사하고 요청 본문 값은 쓰지 않는다. 문서를 바꾸면 이 값을 고친다

@@ -238,6 +238,8 @@ POLICY = [
  ('PII_PURGE_RUN_RETENTION_PERIOD', '개인정보 파기 작업 실행 이력 보관 기간', 'Personal Information Purge Run Retention Period', '36', 'MONTH', 'BT-26 A, 안전성 확보조치 기준 4조 4항', '`PII_PURGE_YN = Y` 작업의 실행 이력 보관 기간. 파기 기록(표준 개인정보 보호지침 10조 3항, 기간 규정 없음)이고 연 1회 이행 점검 증빙 기준 (2026-12-06 법률 검토)'),
  ('PII_PURGE_REVIEW_CYCLE', '파기 결과 확인 주기', 'Personal Information Purge Review Cycle', '1', 'MONTH', 'BT-31 A, 표준 개인정보 보호지침 10조 4항', '개인정보 보호책임자가 파기 작업 실행 이력을 확인하는 간격. 확인 완료는 관리자 작업 로그 작업 유형 `PII_PURGE_REVIEW`'),
 ]
+import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
+POLICY = _PR.apply('BATCH_POLICY', POLICY, 6)
 
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

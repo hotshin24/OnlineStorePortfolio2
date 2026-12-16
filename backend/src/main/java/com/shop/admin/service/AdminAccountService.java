@@ -1,6 +1,6 @@
 package com.shop.admin.service;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 import com.shop.admin.domain.AdminAccountRows.*;
 import com.shop.admin.domain.AdminSessionRow;
 import com.shop.admin.mapper.AdminAccountMapper;
@@ -73,12 +73,12 @@ public class AdminAccountService {
     private final PasswordEncoder passwords;
     private final FieldCipher cipher;
     private final Hasher hasher;
-    private final AdminProperties props;
+    private final AdminPolicy props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public AdminAccountService(AdminAccountMapper mapper, AdminMapper auth, NotificationService notifications, PasswordEncoder passwords, FieldCipher cipher,
-                               Hasher hasher, AdminProperties props, Clock clock) {
+                               Hasher hasher, AdminPolicy props, Clock clock) {
         this.mapper = mapper;
         this.auth = auth;
         this.notifications = notifications;

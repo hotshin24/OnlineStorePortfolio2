@@ -4,7 +4,7 @@ import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
-import com.shop.notification.NotificationProperties;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.mapper.NotificationMapper;
 import com.shop.notification.service.NotificationSender.Claim;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,9 +26,9 @@ public class NotificationBatchService {
     private final BatchRunner runner;
     private final NotificationSender sender;
     private final NotificationMapper mapper;
-    private final NotificationProperties props;
+    private final NotificationPolicy props;
 
-    public NotificationBatchService(BatchRunner runner, NotificationSender sender, NotificationMapper mapper, NotificationProperties props) {
+    public NotificationBatchService(BatchRunner runner, NotificationSender sender, NotificationMapper mapper, NotificationPolicy props) {
         this.runner = runner;
         this.sender = sender;
         this.mapper = mapper;

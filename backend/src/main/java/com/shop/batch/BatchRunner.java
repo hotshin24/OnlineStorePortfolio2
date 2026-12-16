@@ -52,10 +52,10 @@ public class BatchRunner {
     private final BatchMapper mapper;
     private final TransactionTemplate tx;
     private final Clock clock;
-    private final BatchProperties props;
+    private final BatchPolicy props;
     private final String instance;
 
-    public BatchRunner(BatchMapper mapper, PlatformTransactionManager tm, Clock clock, BatchProperties props) {
+    public BatchRunner(BatchMapper mapper, PlatformTransactionManager tm, Clock clock, BatchPolicy props) {
         this.mapper = mapper;
         this.tx = new TransactionTemplate(tm);
         this.clock = clock;

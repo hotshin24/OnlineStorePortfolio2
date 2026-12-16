@@ -1,6 +1,6 @@
 package com.shop.member.api;
 
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.service.IdentityVerificationService;
 import com.shop.member.service.IdentityTicket;
 import com.shop.member.service.JoinTicketCodec;
@@ -28,9 +28,9 @@ public class IdentityVerificationController {
 
     private final IdentityVerificationService service;
     private final JoinTicketCodec codec;
-    private final MemberProperties props;
+    private final MemberPolicy props;
 
-    public IdentityVerificationController(IdentityVerificationService service, JoinTicketCodec codec, MemberProperties props) {
+    public IdentityVerificationController(IdentityVerificationService service, JoinTicketCodec codec, MemberPolicy props) {
         this.service = service;
         this.codec = codec;
         this.props = props;

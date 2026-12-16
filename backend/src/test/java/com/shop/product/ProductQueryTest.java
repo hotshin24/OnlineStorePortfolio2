@@ -2,7 +2,7 @@ package com.shop.product;
 
 import com.jayway.jsonpath.JsonPath;
 import com.shop.TestcontainersConfiguration;
-import com.shop.order.OrderProperties;
+import com.shop.order.OrderPolicy;
 import com.shop.product.domain.ProductDetail;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,7 +53,7 @@ class ProductQueryTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
-    @Autowired OrderProperties orderProps;
+    @Autowired OrderPolicy orderProps;
 
     private MvcResult detail(String styleNo, String channel) throws Exception {
         return mvc.perform(get("/api/products/" + styleNo).header(CH, channel)).andReturn();

@@ -80,7 +80,7 @@ body += (f'<tr><td class="n">{gid}</td><td class="p">{pn("SALES_CHANNEL")}</td><
 body += '</table>'
 body += '<h2 class="g t">2. 통계 정책 그룹 (CM-15 A~CM-17 A, CM-26 A)</h2>'
 body += ('<div class="box">· 추가 속성은 다른 정책 그룹과 같다: <code>ATTR1_VAL</code> 정책값, <code>ATTR2_VAL</code> 단위(<code>POLICY_UNIT</code>), <code>ATTR3_VAL</code> 값 형식 (CM-17 A).<br>'
-         '· 값은 모두 확정이다 (공통코드 CM-51 A). 관리자 화면 값 수정 허용 여부는 모두 Y.</div>')
+         '· 값은 모두 확정이다 (공통코드 CM-51 A). 허용 범위가 있으면 설명 끝에 적었고(CM-56 A) 시드의 <code>ATTR4_VAL</code>·<code>ATTR5_VAL</code>이 된다. 삭제에 쓰는 보관 기간은 관리자 화면 값 수정 허용 여부가 N이다 (구현 IM-571 B).</div>')
 body += (f'<h3>CODE_GROUP_ID {PGID} · STAT_POLICY — 통계 정책 기준값 <span style="font-weight:400;color:#666">· 소유 SYS · 값 {NPV}개</span></h3>'
          '<table style="table-layout:fixed"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:20%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:27%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup><tr>'
          + th('CODE_ID','코드 ID') + th('CODE_CD','정책 키') + th('CODE_NM','한글 이름 (영문 이름)') + th('ATTR1_VAL','값') + th('ATTR2_VAL','단위') + th('ATTR3_VAL','형식')

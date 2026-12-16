@@ -1,6 +1,6 @@
 package com.shop.admin.api;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 import com.shop.admin.domain.AdminUserRow;
 import com.shop.admin.mapper.AdminMapper;
 import com.shop.admin.service.AccessLogWriter.Request;
@@ -35,9 +35,9 @@ public class AdminAuthController {
     private final AdminAuthService auth;
     private final AdminAuthorization authz;
     private final AdminMapper mapper;
-    private final AdminProperties props;
+    private final AdminPolicy props;
 
-    public AdminAuthController(AdminAuthService auth, AdminAuthorization authz, AdminMapper mapper, AdminProperties props) {
+    public AdminAuthController(AdminAuthService auth, AdminAuthorization authz, AdminMapper mapper, AdminPolicy props) {
         this.auth = auth;
         this.authz = authz;
         this.mapper = mapper;

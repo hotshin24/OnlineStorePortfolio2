@@ -7,7 +7,7 @@ import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.order.OrderProperties;
+import com.shop.order.OrderPolicy;
 import com.shop.order.domain.*;
 import com.shop.order.mapper.OrderMapper;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -38,11 +38,11 @@ public class PurchaseConfirmService {
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
     private final BatchRunner runner;
-    private final OrderProperties props;
+    private final OrderPolicy props;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, BatchRunner runner, OrderProperties props,
+    public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, BatchRunner runner, OrderPolicy props,
                                   PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.summary = summary;

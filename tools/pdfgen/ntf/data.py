@@ -490,6 +490,8 @@ POLICY = [
  ('AD_CONSENT_RESULT_ALERT_DAYS', '광고 수신 처리 결과 통지 감시 일수', 'Advertising Consent Result Alert Days', '10', 'DAY', 'NT-36 A, 정보통신망법 시행령 62조의2',
   '의사 표시 뒤 이 일수가 지나도 처리 결과 통지가 도달·접수되지 않았으면 관리자에게 알림 (법정 기한 14일)'),
 ]
+import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
+POLICY = _PR.apply('NOTIFICATION_POLICY', POLICY, 6)
 
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

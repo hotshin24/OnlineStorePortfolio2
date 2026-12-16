@@ -175,6 +175,12 @@ C.append(_h1213cp('CM-54', '`PAYMENT_POLICY` 구현 설정값 13개 (승인 3, �
  '13개 모두 지금 값으로 확정, [예] 표시를 지우고 근거에 CM-54 A(`common/data.py` `_cm54`, CM-51 A와 같은 방식). 공통코드 정책명세 정책값 항. 구현 설정값은 그대로라 구현 계정에 넘길 일 없음.'))
 C.append(_h1213cp('CM-55', '`PAYMENT_POLICY.POINT_RESTORE_GRACE_DAYS`',
  '30일로 확정, [예] 지움(2차 적립금 원장이 씀). 이로써 공통코드 정책 그룹에 [예]가 남지 않음(`common/data.py`에 assert).'))
+# 2026-12-16 공통코드·정책값 구현 (CM-56, bellashoes24 계정 질문, hotshin24 계정 반영). 질문 원문은 handoff/orig_2026-12-16-code.md (handoff/q1216code.py)
+from q1216code import entry as _h1216, RANGES as _R1216
+C.append(_h1216('CM-56', '8개 도메인 정책 그룹 `ATTR4_VAL`·`ATTR5_VAL` (허용 최소·최대), `ADMIN_VALUE_EDIT_YN`',
+ '허용 범위 표를 내어 확인받음(답 "a", 범위 원문은 아래). 단일 출처 새 `util/policy_range.py`(`RANGE` 89개, 화면 수정 금지 `EDIT_N` 31개: 삭제에 쓰는 보관 기간 구현 IM-571 B, 업무 CHECK와 같은 숫자 CM-19 A, 웹훅 중복 방지 규칙 버전·재가입 혜택 제한은 반영 때 더함)를 '
+ '회원 `cmm/cmm.py`, 공통·관리자·시스템·배치·알림·통계 `data.py`가 읽어 정책값 설명 끝·최소·최대 칸에 넣고, 공통코드 시드(`ddl/codes.py`, V18~V25)가 `ATTR4_VAL`·`ATTR5_VAL`·`ADMIN_VALUE_EDIT_YN`으로 넣음. '
+ '앱은 기동 때와 관리자 정책값 수정 때 같은 범위로 거부(400 `POLICY_VALUE_INVALID`, 구현 IM-569 A·IM-572 A), 매일 검증 `SYS_CODE_DAILY_CHECK`가 SQL로 바꾼 값도 찾음(구현 IM-566 A). 기존 코드 번호 그대로.\n\n[허용 범위 제안 원문]\n' + _R1216))
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

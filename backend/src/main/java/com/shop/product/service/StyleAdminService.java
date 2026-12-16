@@ -48,8 +48,12 @@ public class StyleAdminService {
     private final ProductChangeLog changes;
     private final Clock clock;
 
+    /** 사이즈 값은 사이즈 체계 공통코드 그룹(TOP_SIZE 등)에서 고를 수 있는 값 (상품 결정 3 B, 구현 IM-186 A·IM-566 A) */
+    private final com.shop.common.code.CodeCache codes;
+
     public StyleAdminService(StyleAdminMapper mapper, DisplayPublisher publisher, ProductDisplayService display, StatusHistory history, Clock clock,
-                             ProductChangeLog changes) {
+                             ProductChangeLog changes, com.shop.common.code.CodeCache codes) {
+        this.codes = codes;
         this.changes = changes;
         this.mapper = mapper;
         this.publisher = publisher;
@@ -430,7 +434,7 @@ public class StyleAdminService {
         State st = mapper.findState(styleId);
         Map<String, Object> color = mapper.findColorRow(styleColorId);
         if (!colorEditable(st, color)) throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "검수 중·승인된 컬러에는 SKU를 더할 수 없습니다.");
-        if (in.sizeCd() == null || !SizeCodes.valid(st.sizeSystemCd, in.sizeCd()))
+        if (in.sizeCd() == null || !codes.selectable(st.sizeSystemCd, in.sizeCd()))
             throw invalid("관리 분류의 사이즈 체계(" + st.sizeSystemCd + ")에 없는 사이즈입니다: " + in.sizeCd());
         LocalDateTime now = LocalDateTime.now(clock);
         StyleAdminRows.Sku k = sku(in);

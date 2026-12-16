@@ -37,10 +37,10 @@ public class BatchMonitorService {
     private final BatchRunner runner;
     private final BatchMapper mapper;
     private final BatchAlerts alerts;
-    private final BatchProperties props;
+    private final BatchPolicy props;
     private final TransactionTemplate tx;
 
-    public BatchMonitorService(BatchRunner runner, BatchMapper mapper, BatchAlerts alerts, BatchProperties props, PlatformTransactionManager tm) {
+    public BatchMonitorService(BatchRunner runner, BatchMapper mapper, BatchAlerts alerts, BatchPolicy props, PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.alerts = alerts;
@@ -59,7 +59,7 @@ public class BatchMonitorService {
 
     void check(BatchContext ctx) {
         LocalDateTime now = ctx.now();
-        BatchProperties.Monitor m = props.monitor();
+        BatchPolicy.Monitor m = props.monitor();
         Map<Long, MonitorJob> jobs = mapper.findMonitorJobs().stream().collect(Collectors.toMap(j -> j.batchJobId, j -> j));
         List<MonitorRun> running = mapper.findRunningRuns();
         List<Finding> found = new ArrayList<>();

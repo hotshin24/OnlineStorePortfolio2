@@ -1,6 +1,6 @@
 package com.shop.admin.service;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 import com.shop.admin.domain.AdminAccountRows.Hist;
 import com.shop.admin.domain.AdminAccountRows.User;
 import com.shop.admin.domain.AdminSessionRow;
@@ -32,10 +32,10 @@ public class AdminInactiveLockService {
     private final BatchRunner runner;
     private final AdminAccountMapper mapper;
     private final AdminMapper auth;
-    private final AdminProperties props;
+    private final AdminPolicy props;
     private final TransactionTemplate tx;
 
-    public AdminInactiveLockService(BatchRunner runner, AdminAccountMapper mapper, AdminMapper auth, AdminProperties props, PlatformTransactionManager tm) {
+    public AdminInactiveLockService(BatchRunner runner, AdminAccountMapper mapper, AdminMapper auth, AdminPolicy props, PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.auth = auth;

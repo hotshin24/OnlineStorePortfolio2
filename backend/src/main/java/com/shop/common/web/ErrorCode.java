@@ -245,7 +245,13 @@ public enum ErrorCode {
     VENDOR_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 업체 입력값 잘못 (코드 형식, 유형, 계약 기간, 중지 사유)
     CALENDAR_DATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 달력에 없는 날짜
     CALENDAR_PAST_DATE(HttpStatus.CONFLICT),               // 오늘 이전 날짜는 이미 기한 계산에 쓰여 고칠 수 없음 (IM-550 A)
-    CALENDAR_INPUT_INVALID(HttpStatus.BAD_REQUEST);        // 달력 입력값 잘못 (구분 Y/N, 휴일 구분·이름, 조회 월)
+    CALENDAR_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 달력 입력값 잘못 (구분 Y/N, 휴일 구분·이름, 조회 월)
+    // 공통코드·정책값 (구현 IM-566 A~IM-573 A)
+    CODE_GROUP_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없는 공통코드 그룹
+    CODE_NOT_FOUND(HttpStatus.NOT_FOUND),                  // 없는 공통코드 값
+    CODE_INPUT_INVALID(HttpStatus.BAD_REQUEST),            // 코드 형식·길이·추가 속성 형식이 틀림 (CM-8 A)
+    CODE_LOCKED(HttpStatus.CONFLICT),                      // 화면에서 고칠 수 없는 항목: CHECK 그룹의 값 추가·사용 여부·속성, 수정 금지 정책값 (CM-19 A, IM-571 B)
+    POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
 

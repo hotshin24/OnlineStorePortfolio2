@@ -5,7 +5,7 @@ import com.shop.common.actor.ActorType;
 import com.shop.common.persistence.IdRow;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.inventory.InventoryProperties;
+import com.shop.inventory.InventoryPolicy;
 import com.shop.inventory.domain.LedgerRow;
 import com.shop.inventory.domain.StockChange;
 import com.shop.inventory.domain.StockExceptionRow;
@@ -77,10 +77,10 @@ public class StockTransferService {
     private final TransferMapper mapper;
     private final StockMapper stocks;
     private final TransferOutcomeHandler outcome;
-    private final InventoryProperties props;
+    private final InventoryPolicy props;
     private final Clock clock;
 
-    public StockTransferService(TransferMapper mapper, StockMapper stocks, TransferOutcomeHandler outcome, InventoryProperties props, Clock clock) {
+    public StockTransferService(TransferMapper mapper, StockMapper stocks, TransferOutcomeHandler outcome, InventoryPolicy props, Clock clock) {
         this.mapper = mapper;
         this.stocks = stocks;
         this.outcome = outcome;

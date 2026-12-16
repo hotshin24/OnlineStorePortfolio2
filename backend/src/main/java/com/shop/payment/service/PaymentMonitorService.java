@@ -7,7 +7,7 @@ import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
-import com.shop.payment.PaymentMonitorProperties;
+import com.shop.payment.PaymentMonitorPolicy;
 import com.shop.payment.mapper.PaymentMonitorMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,11 +51,11 @@ public class PaymentMonitorService {
     private final BatchRunner runner;
     private final PaymentMonitorMapper mapper;
     private final NotificationService notifications;
-    private final PaymentMonitorProperties props;
+    private final PaymentMonitorPolicy props;
     private final TransactionTemplate tx;
 
     public PaymentMonitorService(BatchRunner runner, PaymentMonitorMapper mapper, NotificationService notifications,
-                                 PaymentMonitorProperties props, PlatformTransactionManager tm) {
+                                 PaymentMonitorPolicy props, PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.notifications = notifications;

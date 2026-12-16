@@ -102,7 +102,14 @@ public class DataChangeLog {
             Map.entry("PRD_COLOR.REFERENCE_LAB_A_VAL", "VALUE"),
             Map.entry("PRD_COLOR.REFERENCE_LAB_B_VAL", "VALUE"),
             Map.entry("PRD_COLOR.COLOR_MEASUREMENT_CONDITION_CD", "VALUE"),
-            Map.entry("PRD_COLOR.REFERENCE_SWATCH_IMAGE_URL", "VALUE"));   // 가격 이력 종료 일시 (SY-69 A, 구현 IM-327 A)
+            Map.entry("PRD_COLOR.REFERENCE_SWATCH_IMAGE_URL", "VALUE"),
+            // 공통코드 (공통 CM-16 A·CM-20 A 추가 속성 5개, 시스템 SY-78 A 이름·설명·정렬·사용 여부 9개, 구현 IM-572 A)
+            Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
+            Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),
+            Map.entry("SYS_CODE.CODE_NM", "VALUE"), Map.entry("SYS_CODE.CODE_ENGLISH_NM", "VALUE"), Map.entry("SYS_CODE.CODE_DESC", "VALUE"),
+            Map.entry("SYS_CODE.SORT_SN", "VALUE"), Map.entry("SYS_CODE.USE_YN", "VALUE"),
+            Map.entry("SYS_CODE_GROUP.CODE_GROUP_NM", "VALUE"), Map.entry("SYS_CODE_GROUP.CODE_GROUP_ENGLISH_NM", "VALUE"),
+            Map.entry("SYS_CODE_GROUP.CODE_GROUP_DESC", "VALUE"), Map.entry("SYS_CODE_GROUP.USE_YN", "VALUE"));   // 가격 이력 종료 일시 (SY-69 A, 구현 IM-327 A)
 
     /** 데이터 변경 대상 항목인가 (상품 마스터 API가 바뀐 칸 중 대상만 고를 때, 구현 IM-481 A) */
     public static boolean isTarget(String table, String column) {

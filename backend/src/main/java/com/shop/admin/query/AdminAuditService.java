@@ -99,13 +99,13 @@ public class AdminAuditService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AdminAuditMapper mapper;
-    private final AuditProperties props;
+    private final AuditPolicy props;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
     private final BusinessCalendar calendar;
 
-    public AdminAuditService(AdminAuditMapper mapper, AuditProperties props, ActionLogWriter actionLog, Clock clock, BusinessCalendar calendar) {
+    public AdminAuditService(AdminAuditMapper mapper, AuditPolicy props, ActionLogWriter actionLog, Clock clock, BusinessCalendar calendar) {
         this.calendar = calendar;
         this.mapper = mapper;
         this.props = props;

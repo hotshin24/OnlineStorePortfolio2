@@ -42,8 +42,10 @@ public class AdminRoleController {
     private final AdminRoleService roles;
     private final ActionLogWriter actionLog;
     private final Clock clock;
+    private final com.shop.admin.AdminPolicy policy;
 
-    public AdminRoleController(AdminRoleService roles, ActionLogWriter actionLog, Clock clock) {
+    public AdminRoleController(AdminRoleService roles, ActionLogWriter actionLog, Clock clock, com.shop.admin.AdminPolicy policy) {
+        this.policy = policy;
         this.roles = roles;
         this.actionLog = actionLog;
         this.clock = clock;
@@ -121,7 +123,7 @@ public class AdminRoleController {
                 + ", \"isolationHolderCnt\": " + r.isolationHolderCnt() + ", \"memo\": " + (memo == null ? "null" : "\"" + memo.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\"") + "}";
         actionLog.write(p.adminUserId(), "PERMISSION_REVIEW", "SYS_ADMIN_ROLE", req.getRemoteAddr(), json, at);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("reviewedAt", at, "targetCnt", r.targets().size(),
-                "nextDueDt", at.toLocalDate().plusMonths(12)));
+                "nextDueDt", at.toLocalDate().plusMonths(policy.permissionReviewCycleMonths())));
     }
 
     private LocalDateTime now() {

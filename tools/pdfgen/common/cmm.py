@@ -150,7 +150,7 @@ for gc, col, ko, en, cols, ck, ph, vals, gd in G:
 body += '<h2 class="g t">3. 도메인 정책 그룹 (CM-15 A~CM-18 A, CM-26~CM-30)</h2>'
 body += ('<div class="box">· 그룹 행의 추가 속성: <code>ATTR1_NM</code> 정책값(형식 <code>TEXT</code>), <code>ATTR2_NM</code> 단위(<code>CODE</code>, 참조 <code>POLICY_UNIT</code>), '
          '<code>ATTR3_NM</code> 값 형식(<code>CODE</code>, 참조 <code>ATTR_VALUE_TYPE</code>), <code>ATTR4_NM</code> 허용 최소, <code>ATTR5_NM</code> 허용 최대 (CM-17 A).<br>'
-         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다(CM-26 A, {NPU}개). [예]는 원본에 예시로만 나온 값이다. 관리자 화면 값 수정 허용 여부 <code>ADMIN_VALUE_EDIT_YN</code>은 모두 Y(업무 CHECK에 같은 숫자가 든 정책 없음, CM-19 A).<br>'
+         f'· 값이 [미정]인 행은 <code>ATTR1_VAL</code>을 비워 두었다(CM-26 A, {NPU}개). [예]는 원본에 예시로만 나온 값이다. 관리자 화면 값 수정 허용 여부 <code>ADMIN_VALUE_EDIT_YN</code>은 삭제에 쓰는 보관 기간과 웹훅 중복 방지 규칙 버전만 N이고 나머지는 Y다(CM-19 A, 구현 IM-571 B).<br>'
          '· 결제 수단별 결제 기한은 수단마다 키(CM-27 A), 결제 실패 집계 3개는 회원에서 옮김(CM-28 B, 회원 행 삭제는 회원을 다시 열 때), 재고 감시 기준 3개는 정책 그룹(CM-29 A), 초 단위 <code>SECOND</code>(CM-30 A), 비율은 퍼센트 숫자(CM-31 A).<br>'
          '· 차수는 쓰는 테이블의 차수를 따르고, 테이블은 1차라도 기능이 2차인 것(추가 결제, 배송 추적, 송장번호 이름 잠금, 입고 차수 이동)은 2차다 (CM-18 A).</div>')
 for gc, ko, en, own, rows in PG_:

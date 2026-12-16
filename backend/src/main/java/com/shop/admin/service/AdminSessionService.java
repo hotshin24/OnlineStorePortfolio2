@@ -1,6 +1,6 @@
 package com.shop.admin.service;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 import com.shop.admin.domain.AdminSessionRow;
 import com.shop.admin.mapper.AdminMapper;
 import com.shop.admin.web.AdminPrincipal;
@@ -23,10 +23,10 @@ import java.time.temporal.ChronoUnit;
 public class AdminSessionService {
 
     private final AdminMapper mapper;
-    private final AdminProperties props;
+    private final AdminPolicy props;
     private final Clock clock;
 
-    public AdminSessionService(AdminMapper mapper, AdminProperties props, Clock clock) {
+    public AdminSessionService(AdminMapper mapper, AdminPolicy props, Clock clock) {
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;

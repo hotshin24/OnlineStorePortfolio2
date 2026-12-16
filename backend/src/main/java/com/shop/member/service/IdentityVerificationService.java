@@ -4,7 +4,7 @@ import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.IdentityVerificationLogRow;
 import com.shop.member.idv.IdentityResult;
 import com.shop.member.idv.IdentityVerificationClient;
@@ -36,13 +36,13 @@ public class IdentityVerificationService {
     private final IdentityVerificationClient client;
     private final IdentityVerificationLogMapper logs;
     private final Hasher hasher;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final Clock clock;
 
     private final ExternalVendors vendors;
 
     public IdentityVerificationService(IdentityVerificationClient client, IdentityVerificationLogMapper logs, Hasher hasher,
-                                       MemberProperties props, Clock clock, ExternalVendors vendors) {
+                                       MemberPolicy props, Clock clock, ExternalVendors vendors) {
         this.vendors = vendors;
         this.client = client;
         this.logs = logs;

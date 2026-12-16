@@ -3,7 +3,7 @@ package com.shop.notification.service;
 import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.notification.NotificationProperties;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.TemplateAdminRow;
 import com.shop.notification.mapper.NotificationAdminMapper;
@@ -43,12 +43,12 @@ public class NotificationTemplateService {
     public record Expect(String statusCd, LocalDateTime updatedAt) {}
 
     private final NotificationAdminMapper mapper;
-    private final NotificationProperties props;
+    private final NotificationPolicy props;
     private final Clock clock;
 
     private final ExternalVendors vendors;
 
-    public NotificationTemplateService(NotificationAdminMapper mapper, NotificationProperties props, Clock clock, ExternalVendors vendors) {
+    public NotificationTemplateService(NotificationAdminMapper mapper, NotificationPolicy props, Clock clock, ExternalVendors vendors) {
         this.vendors = vendors;
         this.mapper = mapper;
         this.props = props;

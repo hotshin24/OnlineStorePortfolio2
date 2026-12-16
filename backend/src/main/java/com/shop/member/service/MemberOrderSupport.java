@@ -23,9 +23,9 @@ public class MemberOrderSupport {
     static final int ADULT_AGE = 19;
 
     private final MemberMapper mapper;
-    private final com.shop.member.MemberProperties props;
+    private final com.shop.member.MemberPolicy props;
 
-    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberProperties props) {
+    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props) {
         this.mapper = mapper;
         this.props = props;
     }

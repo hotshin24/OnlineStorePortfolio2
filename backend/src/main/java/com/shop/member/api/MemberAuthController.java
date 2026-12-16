@@ -1,7 +1,7 @@
 package com.shop.member.api;
 
 import com.shop.common.web.SalesChannel;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.service.AuthService;
 import com.shop.member.service.AuthTokens;
 import com.shop.member.service.JoinTicketCodec;
@@ -34,9 +34,9 @@ public class MemberAuthController {
     private final SignupService signup;
     private final AuthService auth;
     private final JoinTicketCodec codec;
-    private final MemberProperties props;
+    private final MemberPolicy props;
 
-    public MemberAuthController(SignupService signup, AuthService auth, JoinTicketCodec codec, MemberProperties props) {
+    public MemberAuthController(SignupService signup, AuthService auth, JoinTicketCodec codec, MemberPolicy props) {
         this.signup = signup;
         this.auth = auth;
         this.codec = codec;

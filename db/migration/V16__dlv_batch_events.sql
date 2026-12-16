@@ -1,7 +1,7 @@
 -- V16__dlv_batch_events.sql: 비주문 출고 정리 DLV_NON_ORDER_PURGE (배송 DC-229 A, DC-41 A, 재고 IC-291 A, 구현 결정 IM-326 A)
 -- 이 파일은 생성기 출력이 아니라 손으로 쓴 구현 파일이다 (V14·V15와 같은 방식). 작업 행은 V13 시드, 실행 이력은 V14 공통 프로시저가 쓴다.
 -- 대상은 비주문 요청(REQUEST_REASON_CD = NON_ORDER)만 담긴 출고다. 주문 요청과 합포장된 출고는 개인정보도 행도 건드리지 않고
--- 주문 쪽 기한에 맡긴다 (설계의 "두 기준 중 늦은 날", IM-326 A). 정책값은 공통코드 정책 그룹 시드가 생기기 전이라 프로시저 상수로 둔다:
+-- 주문 쪽 기한에 맡긴다 (설계의 "두 기준 중 늦은 날", IM-326 A). 신고기한은 공통코드 정책값에서 읽는다(구현 IM-571 B, SYS_POLICY_TEXT). 1년·5년은 정책 키가 없는 결정 값이라 상수다:
 --   개인정보: 출고 종결 일시(배송 완료·반송 완료 등 CLOSED_AT) + 1년이 지나면 수령인·연락처·주소·요청 사항을 비운다 (DC-41 A)
 --   행: 출고 일시(없으면 종결 일시)가 속한 사업연도의 법인세 신고기한(STOCK_POLICY.CORPORATE_TAX_FILING_DUE 04-30, 12월 결산·외부감사 법인, 공통코드 CM-52 A, 구현 IM-331 A) + 5년이
 --       지나면 자식부터 지운다 (재고 수불 원장과 같은 때, IC-291 A). 다른 요청·이력이 이 출고의 운송장·줄을 가리키면 건너뛰고 결과 요약에 센다
@@ -17,6 +17,7 @@ BEGIN
   DECLARE v_req INT DEFAULT 0;
   DECLARE v_skip INT DEFAULT 0;
   DECLARE v_merged INT DEFAULT 0;
+  DECLARE k_tax VARCHAR(200);
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -25,6 +26,7 @@ BEGIN
   END;
   CALL SYS_BATCH_RUN_START('DLV_NON_ORDER_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
+    CALL SYS_POLICY_TEXT('STOCK_POLICY', 'CORPORATE_TAX_FILING_DUE', k_tax);  -- 'MM-DD'
     -- ① 비주문 요청만 담긴 출고 (운송장 상품 → 출고 요청 상품 → 출고 요청)
     DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ;
     CREATE TEMPORARY TABLE TMP_DLV_NO_SHIP (SHIPMENT_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
@@ -58,7 +60,7 @@ BEGIN
       SELECT s.SHIPMENT_ID
         FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
        WHERE COALESCE(s.SHIPPED_AT, s.CLOSED_AT) IS NOT NULL
-         AND MAKEDATE(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, 1) + INTERVAL 3 MONTH + INTERVAL 29 DAY + INTERVAL 5 YEAR < CURDATE();
+         AND STR_TO_DATE(CONCAT(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, '-', k_tax), '%Y-%m-%d') + INTERVAL 5 YEAR < CURDATE();
     -- 그 출고에 담긴 비주문 요청 (요청의 모든 출고가 지울 대상일 때만)
     CREATE TEMPORARY TABLE TMP_DLV_NO_REQ (SHIPMENT_REQUEST_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
     INSERT INTO TMP_DLV_NO_REQ (SHIPMENT_REQUEST_ID)
@@ -84,7 +86,7 @@ BEGIN
                      AND (h.SHIPMENT_REQUEST_ID IS NULL OR h.SHIPMENT_REQUEST_ID NOT IN (SELECT SHIPMENT_REQUEST_ID FROM TMP_DLV_NO_REQ)));
     SET v_skip = (SELECT COUNT(*) FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
                    WHERE COALESCE(s.SHIPPED_AT, s.CLOSED_AT) IS NOT NULL
-                     AND MAKEDATE(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, 1) + INTERVAL 3 MONTH + INTERVAL 29 DAY + INTERVAL 5 YEAR < CURDATE())
+                     AND STR_TO_DATE(CONCAT(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, '-', k_tax), '%Y-%m-%d') + INTERVAL 5 YEAR < CURDATE())
                  - (SELECT COUNT(*) FROM TMP_DLV_NO_DEL);
     -- 남은 출고에 담긴 요청만 지운다
     DELETE q FROM TMP_DLV_NO_REQ q

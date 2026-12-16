@@ -27,17 +27,17 @@ public class OrderRecords {
 
     /** 거래 기록 보존 5년 (전자상거래법 시행령 6조 1항, 주문 10-1 A) */
     public static final int TRANSACTION_RETENTION_YEARS = 5;
-    /** 결제 만료 주문 보관 일수 (ORDER_POLICY.EXPIRED_ORDER_RETENTION, 공통코드 CM-42 A) */
-    public static final int EXPIRED_ORDER_RETENTION_DAYS = 30;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final OrderRecordMapper mapper;
     private final FieldCipher cipher;
+    private final com.shop.order.OrderPolicy policy;
 
-    public OrderRecords(OrderRecordMapper mapper, FieldCipher cipher) {
+    public OrderRecords(OrderRecordMapper mapper, FieldCipher cipher, com.shop.order.OrderPolicy policy) {
         this.mapper = mapper;
         this.cipher = cipher;
+        this.policy = policy;
     }
 
     /** 보류 행. 사유가 결제 확인이면 원인 결제 = 그 주문의 승인 결제 (OC-212 A) */
@@ -111,10 +111,10 @@ public class OrderRecords {
         retain(orderId, null, base, base.plusYears(TRANSACTION_RETENTION_YEARS));
     }
 
-    /** 결제 만료 주문의 보유 칸: 사유 EXPIRED_ORDER, 만료일 + 30일 (주문 3-5 A, 공통코드 CM-42 A) */
+    /** 결제 만료 주문의 보유 칸: 사유 EXPIRED_ORDER, 만료일 + 정책값 EXPIRED_ORDER_RETENTION(30일) (주문 3-5 A, 공통코드 CM-42 A, 구현 IM-568 A) */
     void retainExpired(long orderId, LocalDateTime expiredAt) {
         LocalDate base = expiredAt.toLocalDate();
-        retain(orderId, "EXPIRED_ORDER", base, base.plusDays(EXPIRED_ORDER_RETENTION_DAYS));
+        retain(orderId, "EXPIRED_ORDER", base, base.plusDays(policy.expiredOrderRetentionDays()));
     }
 
     private void retain(long orderId, String reasonCd, LocalDate base, LocalDate end) {

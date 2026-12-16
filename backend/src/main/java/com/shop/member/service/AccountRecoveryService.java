@@ -7,7 +7,7 @@ import com.shop.common.crypto.Hasher;
 import com.shop.common.history.DataChangeLog;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.EmailAccount;
 import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.domain.AccountRows.Write;
@@ -54,13 +54,13 @@ public class AccountRecoveryService {
     private final DataChangeLog changes;
     private final FieldCipher cipher;
     private final Hasher hasher;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public AccountRecoveryService(MemberAccountMapper mapper, MemberMapper members, IdentityVerificationService idv, MemberPasswordPolicy policy,
                                   PasswordEncoder passwords, NotificationService notifications, DataChangeLog changes, FieldCipher cipher,
-                                  Hasher hasher, MemberProperties props, Clock clock) {
+                                  Hasher hasher, MemberPolicy props, Clock clock) {
         this.mapper = mapper;
         this.members = members;
         this.idv = idv;

@@ -185,6 +185,7 @@ BEGIN
   DECLARE v_sales INT DEFAULT 0;
   DECLARE v_members INT DEFAULT 0;
   DECLARE v_new JSON;
+  DECLARE k_days INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -193,7 +194,8 @@ BEGIN
   END;
   CALL SYS_BATCH_RUN_START('SYS_STAT_DAILY_AGGREGATE', p_base_dt, p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
-    SET v_from = p_base_dt - INTERVAL 7 DAY, v_now = NOW(6);
+    CALL SYS_POLICY_INT('STAT_POLICY', 'STAT_REAGGREGATE_DAYS', k_days);  -- 통계 재집계 일수 (구현 IM-571 B, 화면에서 바꿀 수 있음)
+    SET v_from = p_base_dt - INTERVAL k_days DAY, v_now = NOW(6);
     CALL SYS_STAT_SALES_CALC(v_from, p_base_dt, v_now, 0);
     CALL SYS_STAT_MEMBER_CALC(v_from, p_base_dt, v_now, 0);
     START TRANSACTION;
@@ -241,6 +243,7 @@ BEGIN
   DECLARE v_from DATE;
   DECLARE v_now DATETIME(6);
   DECLARE v_rows INT DEFAULT 0;
+  DECLARE k_days INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -249,7 +252,8 @@ BEGIN
   END;
   CALL SYS_BATCH_RUN_START('PRD_SALES_AGGREGATE', p_base_dt, p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
-    SET v_from = p_base_dt - INTERVAL 7 DAY, v_now = NOW(6);
+    CALL SYS_POLICY_INT('STAT_POLICY', 'STAT_REAGGREGATE_DAYS', k_days);  -- 통계 재집계 일수 (구현 IM-571 B, 화면에서 바꿀 수 있음)
+    SET v_from = p_base_dt - INTERVAL k_days DAY, v_now = NOW(6);
     CALL PRD_SALES_CALC(v_from, p_base_dt, v_now, 0);
     START TRANSACTION;
     DELETE FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN v_from AND p_base_dt;

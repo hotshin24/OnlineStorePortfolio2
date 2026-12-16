@@ -63,8 +63,11 @@ class PaymentMonitorTest {
 
         @Bean
         @Primary
-        PaymentMonitorProperties testMonitorProperties() {
-            return new PaymentMonitorProperties(Duration.ofMinutes(10), 2, 10, 2);
+        PaymentMonitorPolicy testMonitorPolicy(com.shop.common.code.PolicyValues values) {
+            // 밀림 시간 10분·기타 실패 비율 10%는 공통코드 값 그대로, 기준 건수·최소 실패 수만 2 (구현 IM-568 A 뒤)
+            return new PaymentMonitorPolicy(values, 2) {
+                @Override public int backlogCount() { return 2; }
+            };
         }
     }
 

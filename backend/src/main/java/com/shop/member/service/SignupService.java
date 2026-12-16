@@ -7,7 +7,7 @@ import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.ConsentRow;
 import com.shop.member.domain.IdentityVerificationLogRow;
 import com.shop.member.domain.LoginAccountRow;
@@ -54,7 +54,7 @@ public class SignupService {
     private final FieldCipher cipher;
     private final Hasher hasher;
     private final PasswordEncoder passwords;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final MemberPasswordPolicy policy;
     private final com.shop.common.history.StatusHistory history;
     private final AdConsentNotices adNotices;
@@ -62,7 +62,7 @@ public class SignupService {
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
-                         FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberProperties props,
+                         FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, Clock clock) {
         this.members = members;
         this.accounts = accounts;

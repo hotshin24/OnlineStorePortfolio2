@@ -2,7 +2,7 @@ package com.shop.product.service;
 
 import com.shop.common.history.StatusHistRow;
 import com.shop.common.history.StatusHistory;
-import com.shop.product.ProductProperties;
+import com.shop.product.ProductPolicy;
 import com.shop.product.domain.DisplayAudit;
 import com.shop.product.domain.DisplayHistInsert;
 import com.shop.product.domain.DisplaySource;
@@ -23,11 +23,11 @@ import java.util.Objects;
 public class DisplayPublisher {
 
     private final ProductDisplayMapper mapper;
-    private final ProductProperties props;
+    private final ProductPolicy props;
     private final Clock clock;
     private final StatusHistory history;
 
-    public DisplayPublisher(ProductDisplayMapper mapper, ProductProperties props, Clock clock, StatusHistory history) {
+    public DisplayPublisher(ProductDisplayMapper mapper, ProductPolicy props, Clock clock, StatusHistory history) {
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;

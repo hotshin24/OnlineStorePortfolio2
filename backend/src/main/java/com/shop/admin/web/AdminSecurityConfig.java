@@ -1,6 +1,6 @@
 package com.shop.admin.web;
 
-import com.shop.admin.AdminProperties;
+import com.shop.admin.AdminPolicy;
 import com.shop.admin.service.AdminSessionService;
 import com.shop.common.security.ProblemResponses;
 import com.shop.common.web.ErrorCode;
@@ -41,7 +41,7 @@ public class AdminSecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain adminChain(HttpSecurity http, AdminSessionService sessions, AdminProperties props) throws Exception {
+    SecurityFilterChain adminChain(HttpSecurity http, AdminSessionService sessions, AdminPolicy props) throws Exception {
         CookieCsrfTokenRepository csrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrf.setCookieName(CSRF_COOKIE);
         csrf.setHeaderName(CSRF_HEADER);

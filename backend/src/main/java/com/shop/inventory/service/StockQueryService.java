@@ -1,6 +1,6 @@
 package com.shop.inventory.service;
 
-import com.shop.inventory.InventoryProperties;
+import com.shop.inventory.InventoryPolicy;
 import com.shop.inventory.domain.SkuStock;
 import com.shop.inventory.mapper.StockMapper;
 import org.springframework.stereotype.Service;
@@ -21,9 +21,9 @@ public class StockQueryService {
     public record Availability(int orderableQty, boolean soldOut, Integer remainingQty) {}
 
     private final StockMapper mapper;
-    private final InventoryProperties props;
+    private final InventoryPolicy props;
 
-    public StockQueryService(StockMapper mapper, InventoryProperties props) {
+    public StockQueryService(StockMapper mapper, InventoryPolicy props) {
         this.mapper = mapper;
         this.props = props;
     }

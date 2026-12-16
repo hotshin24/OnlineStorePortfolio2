@@ -7,7 +7,7 @@ import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.order.domain.OrderPaymentState;
 import com.shop.order.service.OrderPaymentSupport;
-import com.shop.payment.PaymentProperties;
+import com.shop.payment.PaymentPolicy;
 import com.shop.payment.domain.PaymentProcessingRow;
 import com.shop.payment.domain.PaymentRow;
 import com.shop.payment.mapper.PaymentMapper;
@@ -47,11 +47,11 @@ public class PaymentBatchService {
     private final PaymentService payments;
     private final PaymentMapper mapper;
     private final OrderPaymentSupport orders;
-    private final PaymentProperties props;
+    private final PaymentPolicy props;
     private final TransactionTemplate tx;
 
     public PaymentBatchService(BatchRunner runner, PaymentService payments, PaymentMapper mapper, OrderPaymentSupport orders,
-                               PaymentProperties props, PlatformTransactionManager tm) {
+                               PaymentPolicy props, PlatformTransactionManager tm) {
         this.runner = runner;
         this.payments = payments;
         this.mapper = mapper;

@@ -11,7 +11,7 @@ import com.shop.inventory.service.StockCommitmentService;
 import com.shop.member.domain.OrderMemberSnapshot;
 import com.shop.member.service.MemberOrderSupport;
 import com.shop.member.service.Normalize;
-import com.shop.order.OrderProperties;
+import com.shop.order.OrderPolicy;
 import com.shop.order.domain.*;
 import com.shop.order.mapper.OrderMapper;
 import com.shop.product.domain.OrderableSku;
@@ -53,12 +53,12 @@ public class OrderCreateService {
     private final StockCommitmentService stock;
     private final FieldCipher cipher;
     private final Hasher hasher;
-    private final OrderProperties props;
+    private final OrderPolicy props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public OrderCreateService(OrderMapper mapper, MemberOrderSupport members, ProductOrderService products,
-                              StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderProperties props, Clock clock) {
+                              StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderPolicy props, Clock clock) {
         this.mapper = mapper;
         this.members = members;
         this.products = products;

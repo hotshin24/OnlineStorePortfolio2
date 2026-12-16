@@ -424,6 +424,8 @@ POLICY = [
  ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '3', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('PERMISSION_REVIEW_CYCLE', '접근 권한 정기 점검 주기', 'Permission Review Cycle', '12', 'MONTH', 'AD-25 A, 4조 4항, 5조 1·2항', '권한 보유 현황 점검 간격 (법정 연 1회 이상, 12개월이 최대)'),
 ]
+import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
+POLICY = _PR.apply('ADMIN_POLICY', POLICY, 6)
 
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()

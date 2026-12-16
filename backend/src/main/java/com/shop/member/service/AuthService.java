@@ -7,7 +7,7 @@ import com.shop.common.security.JwtService;
 import com.shop.common.security.TokenAudience;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.MemberProperties;
+import com.shop.member.MemberPolicy;
 import com.shop.member.domain.DeviceSessionRow;
 import com.shop.member.domain.LoginAccountRow;
 import com.shop.member.domain.MemberDetailRow;
@@ -45,14 +45,14 @@ public class AuthService {
     private final Hasher hasher;
     private final PasswordEncoder passwords;
     private final JwtService jwt;
-    private final MemberProperties props;
+    private final MemberPolicy props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
     /** 없는 이메일에도 해시 비교를 한 번 해서 응답 시간으로 가입 여부를 알 수 없게 한다. */
     private final String dummyHash;
 
     public AuthService(MemberMapper members, com.shop.member.mapper.MemberAccountMapper accountMapper, LoginAccountMapper accounts, DeviceSessionMapper sessions, Hasher hasher,
-                       PasswordEncoder passwords, JwtService jwt, MemberProperties props, Clock clock) {
+                       PasswordEncoder passwords, JwtService jwt, MemberPolicy props, Clock clock) {
         this.members = members;
         this.accountMapper = accountMapper;
         this.accounts = accounts;
