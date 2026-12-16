@@ -13,7 +13,6 @@ import {
   PAYMENT_CANCEL_STATUS, PAYMENT_DISPLAY_STATUS, PAYMENT_FAILURE_REASON, PAYMENT_METHOD, PAYMENT_PURPOSE, PAYMENT_REFUND_REASON, PAYMENT_STATUS,
   PAYMENT_WINDOW_TYPE, PG, REFUND_REQUEST_STATUS, RESULT_CONFIRM_ROUTE, SALES_CHANNEL, SETTLEMENT_METHOD,
 } from "../../config/codes";
-import { PaymentTabs } from "./PaymentTabs";
 import { CancelTable, Empty } from "./CancelTable";
 import { InquireDialog, PaymentUnmaskDialog } from "./PaymentDialogs";
 import table from "../../components/ui/Table.module.css";
@@ -59,7 +58,6 @@ export function PaymentDetailPage() {
       <>
         {back}
         {head(`결제 ${paymentNo}`)}
-        <PaymentTabs />
         {!ready && <p className={form.small}>오른쪽 위 열람 사유를 고르면 결제 상세를 불러옵니다.</p>}
         {error && (
           <p className={form.alert} role="alert">
@@ -92,7 +90,6 @@ export function PaymentDetailPage() {
           {label(SALES_CHANNEL, p.SALES_CHANNEL_CD)}
         </>,
       )}
-      <PaymentTabs />
       {notice && (
         <p className={form.notice} role="status">
           {notice}

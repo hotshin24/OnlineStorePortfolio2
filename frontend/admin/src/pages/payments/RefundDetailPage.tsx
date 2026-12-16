@@ -8,7 +8,6 @@ import { errorText } from "../../lib/errors";
 import { fetchRefund } from "../../lib/payments";
 import { date, dateTime, num, won } from "../../lib/format";
 import { label, PAYMENT_REFUND_REASON, REFUND_HOLD_REASON, REFUND_REQUEST_STATUS } from "../../config/codes";
-import { PaymentTabs } from "./PaymentTabs";
 import { CancelTable } from "./CancelTable";
 import { RejudgeDialog } from "./PaymentDialogs";
 import table from "../../components/ui/Table.module.css";
@@ -45,7 +44,6 @@ export function RefundDetailPage() {
         </div>
         <AccessReasonBar />
       </div>
-      <PaymentTabs />
     </>
   );
   if (!ready) return (<>{head}<p className={form.small}>오른쪽 위 열람 사유를 고르면 환불 요청을 불러옵니다.</p></>);
