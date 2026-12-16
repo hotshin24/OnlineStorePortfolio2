@@ -53,7 +53,14 @@ public class AdminQueryService {
 
     public record MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone) {}
 
-    public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo) {}
+    public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,
+                                 String reason, String serviceType, boolean holdOnly, boolean openOnly, boolean overdue, boolean dueSoon,
+                                 boolean shortageOnly, String sort) {
+        /** 관리자 04 전 호출과 같은 7개 조건 */
+        public ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo) {
+            this(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo, null, null, false, false, false, false, false, null);
+        }
+    }
 
     private final AdminQueryMapper mapper;
     private final AdminQueryProperties props;
@@ -221,7 +228,30 @@ public class AdminQueryService {
         f.shipmentNo = cond(c, "출고 번호", blankToNull(s.shipmentNo()));
         f.trackingNo = cond(c, "송장번호", blankToNull(s.trackingNo()));
         f.warehouseIds = warehouseScopes;
-        boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null;
+        f.reason = cond(c, "원인", blankToNull(s.reason()));
+        f.serviceType = cond(c, "서비스 유형", blankToNull(s.serviceType()));
+        f.holdOnly = s.holdOnly();
+        if (f.holdOnly) c.append(", 보류 중만");
+        f.openOnly = s.openOnly();
+        if (f.openOnly) c.append(", 미출고만");
+        LocalDate today = LocalDate.now(clock);
+        if (s.overdue()) {
+            f.overdueBefore = today;
+            c.append(", 기한 초과");
+        }
+        if (s.dueSoon()) {
+            f.dueSoonFrom = today;
+            f.dueSoonTo = today.plusDays(1);
+            c.append(", 기한 임박(오늘·내일)");
+        }
+        f.shortageOnly = s.shortageOnly();
+        if (f.shortageOnly) c.append(", 결품 있음");
+        if (s.sort() != null && !s.sort().isBlank() && !"DUE".equals(s.sort()) && !"REQUESTED".equals(s.sort()))
+            throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, "정렬은 DUE 또는 REQUESTED입니다.");
+        f.sortDue = "DUE".equals(s.sort());
+        if (f.sortDue) c.append(", 기한 순");
+        // 미출고만·기한 조건은 기간 없이 (출고 요청은 파티션이 없고 (상태, 적용 기한) 인덱스로 읽음, 설계 배송 화면 ①)
+        boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null || f.openOnly || s.overdue() || s.dueSoon();
         period(f, c, "출고 요청 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.shipmentMaxDays());
         int[] pg = paging(p, c);
         if (warehouseScopes != null && warehouseScopes.isEmpty()) return new Page(pg[0], pg[1], 0, List.of(), c.toString());

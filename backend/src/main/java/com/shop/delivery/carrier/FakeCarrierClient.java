@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @ConditionalOnProperty(name = "shop.delivery.carrier.client", havingValue = "fake")
 public class FakeCarrierClient implements CarrierClient {
 
-    private final AtomicLong seq = new AtomicLong(690_000_000_000L);
+    /** 송장번호 12자리. 시작값에 이 실행의 구분(시각)을 더해 백엔드를 다시 켜도 이전 실행·데모 주문이 남긴 송장번호와 겹치지 않게 (관리자 04 확인 중 찾은 UK 중복) */
+    private final AtomicLong seq = new AtomicLong(690_000_000_000L + (System.currentTimeMillis() / 1000 % 1_000_000) * 100_000L);
     private final Map<String, String> issued = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
     private final Map<String, String> failures = new ConcurrentHashMap<>();

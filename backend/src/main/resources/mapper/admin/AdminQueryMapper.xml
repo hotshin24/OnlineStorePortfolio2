@@ -220,6 +220,15 @@
             <if test="f.warehouseIds != null"> AND r.WAREHOUSE_ID IN
                 <foreach collection="f.warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach></if>
             <if test="f.orderNo != null"> AND o.ORDER_NO = #{f.orderNo}</if>
+            <if test="f.reason != null"> AND r.REQUEST_REASON_CD = #{f.reason}</if>
+            <if test="f.serviceType != null"> AND r.DELIVERY_SERVICE_TYPE_CD = #{f.serviceType}</if>
+            <if test="f.holdOnly"> AND r.ACTIVE_HOLD_CNT &gt; 0</if>
+            <if test="f.openOnly or f.overdueBefore != null or f.dueSoonFrom != null">
+               AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')</if>
+            <if test="f.overdueBefore != null"> AND r.SHIP_DUE_DT &lt; #{f.overdueBefore}</if>
+            <if test="f.dueSoonFrom != null"> AND r.SHIP_DUE_DT BETWEEN #{f.dueSoonFrom} AND #{f.dueSoonTo}</if>
+            <if test="f.shortageOnly">
+               AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY &gt; 0)</if>
             <if test="f.shipmentNo != null or f.trackingNo != null">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri
                              JOIN DLV_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
@@ -239,13 +248,17 @@
     <select id="findShipments" resultType="java.util.LinkedHashMap">
         SELECT r.SHIPMENT_REQUEST_ID, r.REQUEST_REASON_CD, r.SHIPMENT_REQUEST_STATUS_CD, r.REQUESTED_AT, r.WAREHOUSE_ID, w.WAREHOUSE_CD,
                r.ORDER_ID, o.ORDER_NO, r.MEMBER_ID, r.LEGAL_SHIP_DEADLINE_DT, r.SHIP_DUE_DT, r.SHIPMENT_HOLD_REASON_CD, r.ACTIVE_HOLD_CNT,
-               d.RECIPIENT_NM
+               r.DELIVERY_SERVICE_TYPE_CD, d.RECIPIENT_NM,
+               (SELECT SUM(si.OUT_OF_STOCK_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID) AS OUT_OF_STOCK_QTY
           FROM DLV_SHIPMENT_REQUEST r
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
           LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
           LEFT JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = r.ORDER_ID
         <include refid="shipmentWhere"/>
-         ORDER BY r.REQUESTED_AT DESC, r.SHIPMENT_REQUEST_ID DESC
+         <choose>
+           <when test="f.sortDue"> ORDER BY r.SHIP_DUE_DT IS NULL, r.SHIP_DUE_DT, r.SHIPMENT_REQUEST_ID</when>
+           <otherwise> ORDER BY r.REQUESTED_AT DESC, r.SHIPMENT_REQUEST_ID DESC</otherwise>
+         </choose>
          LIMIT #{size} OFFSET #{offset}
     </select>
 
@@ -263,10 +276,17 @@
     </select>
 
     <select id="findShipmentRequestItems" resultType="java.util.LinkedHashMap">
-        SELECT SHIPMENT_REQUEST_ITEM_ID, REQUEST_REASON_CD, ORDER_ITEM_ID, TARGET_TYPE_CD, ORIGINAL_WAYBILL_ID, RESHIP_BASIS_CD, SKU_ID,
-               FREEBIE_ITEM_ID, BUNDLE_DELIVERY_YN, REQUEST_QTY, PACKED_TOTAL_QTY, SHIPPED_QTY, OUT_OF_STOCK_QTY, CANCELED_QTY, REMAINING_SHIP_QTY,
-               OUT_OF_STOCK_EVENT_CNT, LAST_OUT_OF_STOCK_AT, LAST_OUT_OF_STOCK_REASON_CD, ROW_VER
-          FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = #{shipmentRequestId} ORDER BY SHIPMENT_REQUEST_ITEM_ID
+        SELECT ri.SHIPMENT_REQUEST_ITEM_ID, ri.SHIPMENT_REQUEST_ID, ri.REQUEST_REASON_CD, ri.ORDER_ITEM_ID, ri.TARGET_TYPE_CD, ri.ORIGINAL_WAYBILL_ID, ri.RESHIP_BASIS_CD, ri.SKU_ID,
+               ri.FREEBIE_ITEM_ID, ri.BUNDLE_DELIVERY_YN, ri.REQUEST_QTY, ri.PACKED_TOTAL_QTY, ri.SHIPPED_QTY, ri.OUT_OF_STOCK_QTY, ri.CANCELED_QTY,
+               ri.REMAINING_SHIP_QTY, ri.OUT_OF_STOCK_EVENT_CNT, ri.LAST_OUT_OF_STOCK_AT, ri.LAST_OUT_OF_STOCK_REASON_CD, ri.ROW_VER,
+               COALESCE(oi.STYLE_NO, st.STYLE_NO) AS STYLE_NO, COALESCE(oi.STYLE_NM, st.STYLE_NM) AS STYLE_NM,
+               COALESCE(oi.COLOR_DISPLAY_NM, sc.COLOR_DISPLAY_NM) AS COLOR_DISPLAY_NM, COALESCE(oi.SIZE_NM, sk.SIZE_CD) AS SIZE_NM, sk.SKU_NO
+          FROM DLV_SHIPMENT_REQUEST_ITEM ri
+          LEFT JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ri.ORDER_ITEM_ID
+          LEFT JOIN PRD_SKU sk ON sk.SKU_ID = ri.SKU_ID
+          LEFT JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = sk.STYLE_COLOR_ID
+          LEFT JOIN PRD_STYLE st ON st.STYLE_ID = sc.STYLE_ID
+         WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId} ORDER BY ri.SHIPMENT_REQUEST_ITEM_ID
     </select>
 
     <sql id="requestWaybillIds">

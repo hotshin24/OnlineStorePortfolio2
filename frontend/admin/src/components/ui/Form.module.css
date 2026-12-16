@@ -121,3 +121,11 @@ textarea.control {
   font-size: var(--fs13);
   cursor: pointer;
 }
+
+/* 체크 상자·라디오 단추 15px (사용자 지시 2026-12-16, 브라우저 기본 13px) */
+.check input {
+  flex: none;
+  width: var(--sp15);
+  height: var(--sp15);
+  margin: 0;
+}

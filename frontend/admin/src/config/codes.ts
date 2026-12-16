@@ -448,6 +448,129 @@ export const PAYMENT_WINDOW_TYPE: CodeList = [
 /** PG_CD (1차는 토스 한 곳) */
 export const PG: CodeList = [["TOSS_PAYMENTS", "토스페이먼츠"]];
 
+/** 관리자 04 출고·배송 (설계 dlv/data.py CODES) */
+/** REQUEST_REASON_CD (출고 요청 원인) */
+export const REQUEST_REASON: CodeList = [
+  ["ORDER", "주문 출고"],
+  ["EXCHANGE_RESHIP", "교환 재발송"],
+  ["ACCIDENT_RESHIP", "사고 재발송"],
+  ["RETURNED_RESHIP", "반송 재발송"],
+  ["MISSING_RESHIP", "출고 누락 재발송"],
+  ["REPAIR_RESHIP", "수선 재발송"],
+  ["NON_ORDER", "비주문 출고"],
+  ["FREEBIE_FOLLOW_UP", "사은품 후속 발송"],
+];
+
+/** DELIVERY_SERVICE_TYPE_CD */
+export const DELIVERY_SERVICE_TYPE: CodeList = [
+  ["STANDARD", "일반 배송"],
+  ["GUARANTEED_ARRIVAL", "도착 보장"],
+];
+
+/** SHIPMENT_HOLD_REASON_CD */
+export const SHIPMENT_HOLD_REASON: CodeList = [
+  ["PAYMENT_EXCEPTION", "결제 예외"],
+  ["CANCEL_REQUESTED", "취소 접수"],
+  ["ADDRESS_CHANGE", "배송지 변경"],
+  ["ADDRESS_CHECK", "배송지 확인 필요"],
+  ["ORIGINAL_DELIVERED", "원래 박스 인도 확인"],
+  ["ORDER_HOLD", "주문 보류"],
+  ["OTHER", "기타"],
+];
+
+/** BOX_SIZE_CD */
+export const BOX_SIZE: CodeList = [
+  ["SMALL", "소"],
+  ["MEDIUM", "중"],
+  ["LARGE", "대"],
+  ["EXTRA_LARGE", "특대"],
+];
+
+/** PACK_VERIFICATION_METHOD_CD */
+export const PACK_VERIFICATION_METHOD: CodeList = [
+  ["BARCODE_SCAN", "바코드 검수"],
+  ["MANUAL_COUNT", "수기 실물 확인"],
+];
+
+/** SHORTAGE_CAUSE_CD */
+export const SHORTAGE_CAUSE: CodeList = [
+  ["WAREHOUSE_OMISSION", "창고 포장 누락"],
+  ["COURIER_PARTIAL_LOSS", "운송 중 일부 분실"],
+  ["NO_SHORTAGE", "누락 없음"],
+];
+
+/** DAMAGE_CAUSE_CD */
+export const DAMAGE_CAUSE: CodeList = [
+  ["COURIER_DAMAGE", "운송 중 훼손"],
+  ["PACKING_DAMAGE", "창고 포장 불량"],
+  ["OTHER", "기타"],
+];
+
+/** HISTORY_EVENT_TYPE_CD (배송 상태 이력 사건) */
+export const HISTORY_EVENT_TYPE: CodeList = [
+  ["CREATED", "최초 생성"],
+  ["STATUS_CHANGED", "상태 전이"],
+  ["HOLD_APPLIED", "보류 적용"],
+  ["HOLD_RELEASED", "보류 해제"],
+  ["DISPATCH_CANCEL_REQUESTED", "출발 전 취소 요청"],
+  ["DISPATCH_CANCEL_WITHDRAWN", "출발 전 취소 요청 철회"],
+  ["CORRECTION", "정정"],
+];
+
+/** STATUS_CHANGE_REASON_CD (배송 상태 이력, 주문 상태 이력과 다른 목록) */
+export const DLV_STATUS_CHANGE_REASON: CodeList = [
+  ["REQUEST_CREATED", "요청 생성"],
+  ["AVAILABLE_DATE_REACHED", "출고 가능일 도래"],
+  ["PICKUP_ARRIVED", "선행 회수 도착"],
+  ["STOCK_SECURED", "재고 확보"],
+  ["WAREHOUSE_RELEASED", "창고 작업 지시"],
+  ["WAREHOUSE_WORK_CANCELED", "창고 작업 취소"],
+  ["SHIPPED", "출고"],
+  ["OUT_OF_STOCK", "결품"],
+  ["ORDER_CANCELED", "주문 취소"],
+  ["CLAIM_WITHDRAWN", "클레임 철회"],
+  ["RESHIP_WITHDRAWN", "재발송 철회"],
+  ["INVOICE_ISSUED", "송장 발급"],
+  ["DISPATCHED", "창고 출발"],
+  ["COURIER_EVENT_APPLIED", "택배사 이벤트 반영"],
+  ["DISPATCH_CANCELED", "출발 전 취소"],
+  ["DISPATCH_VOIDED", "출고 확정 무효"],
+  ["ACCIDENT_RESULT", "사고 조사 결과"],
+  ["HOLD_CHANGED", "보류 변경"],
+  ["ADMIN_ACTION", "관리자 처리"],
+  ["CORRECTION", "정정"],
+  ["OTHER", "기타"],
+];
+
+/** SHIPMENT_MANUAL_CHECK_REASON_CD (출발이 막힌 사유 포함) */
+export const SHIPMENT_MANUAL_CHECK_REASON: CodeList = [
+  ["STOCK_MISMATCH", "재고 창고·SKU 불일치"],
+  ["REQUEST_HELD", "묶인 요청 보류"],
+  ["LABEL_ADDRESS_MISMATCH", "송장 배송지 버전 불일치"],
+  ["PACK_NOT_VERIFIED", "포장 확인 누락"],
+  ["DISPATCH_STALLED", "출발 대기 정체"],
+  ["CANCEL_STALLED", "취소 확인 지연"],
+  ["OTHER", "기타"],
+];
+
+/** WAYBILL_MANUAL_CHECK_REASON_CD */
+export const WAYBILL_MANUAL_CHECK_REASON: CodeList = [
+  ["GUARANTEE_VIOLATED", "도착 보장 위반"],
+  ["TRACKING_STALLED", "추적 멈춤"],
+  ["COURIER_CODE_UNMAPPED", "택배사 코드 대응 없음"],
+  ["COURIER_INTERFACE_FAILED", "택배사 연동 실패"],
+  ["COURIER_RECONCILIATION_MISMATCH", "택배사 대사 불일치"],
+  ["ADDRESS_CHECK", "배송지 확인 필요"],
+  ["SHORTAGE_AFTER_PURCHASE_CONFIRM", "구매 확정 뒤 미수령 확정"],
+  ["OTHER", "기타"],
+];
+
+/** 창고 (시드 SCM_WAREHOUSE: ID → 이름, 1차 2곳) */
+export const WAREHOUSE: CodeList = [
+  ["1", "이천 출고 센터 (ICH01)"],
+  ["2", "부산 보관 센터 (BSN01)"],
+];
+
 export function label(list: CodeList, code: unknown): string {
   if (typeof code !== "string" || code === "") return "-";
   return list.find(([c]) => c === code)?.[1] ?? code;

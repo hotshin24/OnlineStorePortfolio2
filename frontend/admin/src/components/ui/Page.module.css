@@ -243,3 +243,41 @@
   composes: btn line small from "./Button.module.css";
   white-space: nowrap;
 }
+
+/* 표 안의 수량 입력 칸 (관리자 04 박스·미수령·재발송 창) */
+.qty {
+  width: 72px;
+  text-align: right;
+}
+
+/* 단계 목록 (관리자 04 출고 작업): 끝난 단계는 흐리게, 지금 할 단계는 굵게 */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs14);
+}
+
+.steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp10);
+  color: var(--c-text-sub);
+}
+
+.steps li > span:first-child {
+  min-width: 140px;
+}
+
+.stepOn {
+  font-weight: 500;
+  color: var(--c-text) !important;
+}
+
+.stepDone {
+  color: var(--c-text-muted) !important;
+}

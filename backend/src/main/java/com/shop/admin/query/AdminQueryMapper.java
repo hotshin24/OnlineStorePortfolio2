@@ -95,5 +95,14 @@ public interface AdminQueryMapper {
         public java.time.LocalDate supplyDueTo;
         public boolean guestOnly;
         public String salesChannel;
+        /** 출고 목록 추가 조건 (관리자 04, IM-578 A): 원인·서비스 유형·보류 중·미출고만·기한 초과(오늘 전)·기한 임박(오늘~이날)·결품 있음, 기한 순 정렬 */
+        public String reason;
+        public String serviceType;
+        public boolean openOnly;
+        public java.time.LocalDate overdueBefore;
+        public java.time.LocalDate dueSoonFrom;
+        public java.time.LocalDate dueSoonTo;
+        public boolean shortageOnly;
+        public boolean sortDue;
     }
 }

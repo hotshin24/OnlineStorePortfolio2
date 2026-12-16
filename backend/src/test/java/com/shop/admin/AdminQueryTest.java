@@ -172,6 +172,38 @@ class AdminQueryTest {
     }
 
     @Test
+    @DisplayName("출고 목록 조건 (관리자 04, IM-578 A): 원인·서비스 유형·보류 중·미출고만·기한 초과·임박·결품 있음이 SQL 건수와 같고, 기한 순 정렬·상세 상품 이름")
+    void shipmentListFilters() throws Exception {
+        Login root = login("wh.ich", 21);   // 이천 담당 (창고 범위로 이천만)
+        String base = " FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1";
+        String open = " AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')";
+        Object[][] cases = {
+                {"openOnly=true", open},
+                {"openOnly=true&overdue=true", open + " AND r.SHIP_DUE_DT < '2026-12-06'"},
+                {"dueSoon=true", open + " AND r.SHIP_DUE_DT BETWEEN '2026-12-06' AND '2026-12-07'"},
+                {"openOnly=true&holdOnly=true", open + " AND r.ACTIVE_HOLD_CNT > 0"},
+                {"openOnly=true&reason=ORDER&serviceType=STANDARD", open + " AND r.REQUEST_REASON_CD = 'ORDER' AND r.DELIVERY_SERVICE_TYPE_CD = 'STANDARD'"},
+                {"openOnly=true&shortageOnly=true", open + " AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY > 0)"},
+        };
+        for (Object[] c : cases)
+            mvc.perform(reason(root.with(get("/api/admin/shipments?" + c[0] + "&size=100")))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + base + c[1])));
+        MvcResult due = mvc.perform(reason(root.with(get("/api/admin/shipments?from=2026-11-01&to=2026-12-06&sort=DUE&size=100"))))
+                .andExpect(status().isOk()).andReturn();
+        List<String> dues = com.jayway.jsonpath.JsonPath.read(due.getResponse().getContentAsString(), "$.items[*].SHIP_DUE_DT");
+        List<String> sorted = new java.util.ArrayList<>(dues);
+        sorted.sort(java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
+        assertThat(dues).isEqualTo(sorted);
+        mvc.perform(reason(root.with(get("/api/admin/shipments?sort=BAD")))).andExpect(status().isBadRequest());
+        long req = count("SELECT MIN(ri.SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID"
+                + " WHERE ri.ORDER_ITEM_ID IS NOT NULL AND r.WAREHOUSE_ID = 1");
+        String styleNm = jdbc.queryForObject("SELECT oi.STYLE_NM FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ri.ORDER_ITEM_ID"
+                + " WHERE ri.SHIPMENT_REQUEST_ID = ? ORDER BY ri.SHIPMENT_REQUEST_ITEM_ID LIMIT 1", String.class, req);
+        mvc.perform(reason(root.with(get("/api/admin/shipments/" + req)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].STYLE_NM").value(styleNm)).andExpect(jsonPath("$.items[0].SIZE_NM").exists());
+    }
+
+    @Test
     @DisplayName("주문 휴대폰 검색(해시)·상세 가린 값·가림 해제 원문, 기록은 VIEW·UNMASK 각 1행(정보주체 회원), 조건 원문에 번호 없음")
     void orderDetailAndUnmask() throws Exception {
         Map<String, Object> o = jdbc.queryForMap("SELECT o.ORDER_NO, o.MEMBER_ID, d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC FROM ORD_ORDER o"

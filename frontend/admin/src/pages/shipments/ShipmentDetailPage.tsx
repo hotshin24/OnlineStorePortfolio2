@@ -1,0 +1,397 @@
+import { useState, type ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
+import { reasonReady, useAccessReason } from "../../lib/accessReason";
+import { can, useMe } from "../../lib/session";
+import { isApiError } from "../../lib/api";
+import { errorText } from "../../lib/errors";
+import { fetchShipment, itemName, toPack, type ShipmentUnmasked } from "../../lib/shipments";
+import type { Row } from "../../lib/orders";
+import { date, dateTime, num, phone } from "../../lib/format";
+import {
+  BOX_SIZE, DELIVERY_SERVICE_TYPE, DLV_STATUS_CHANGE_REASON, HISTORY_EVENT_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_MANUAL_CHECK_REASON,
+  SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
+} from "../../config/codes";
+import {
+  BoxDialog, CreateShipmentDialog, DeliverDialog, DispatchDialog, PackDialog, PickShortageDialog, ReleaseDialog, ReshipDialog, RevertDialog,
+  ShipmentUnmaskDialog, ShortageDialog,
+} from "./ShipmentDialogs";
+import table from "../../components/ui/Table.module.css";
+import form from "../../components/ui/Form.module.css";
+import styles from "../../components/ui/Page.module.css";
+
+// 관리자 04 출고 요청 상세 (설계 관리자_배송_화면.pdf 2쪽 + 관리자_출고작업_화면.pdf ①~⑫ 중 1차, 구현 IM-576~IM-580).
+// 출고 작업은 이 쪽의 "출고 작업" 구역에서 지금 단계 단추만 켜진다 (IM-577 A). 처리 단추는 (DLV_SHIPMENT, WRITE)일 때만, 창고 범위는 서버가 본다.
+type Open =
+  | { k: "release" | "create" | "unmask" }
+  | { k: "box" | "dispatch"; shipment: Row }
+  | { k: "pack" | "revert"; waybill: Row }
+  | { k: "deliver"; waybill: Row; shippedAt: unknown }
+  | { k: "shortage" | "reship"; waybill: Row; lines: Row[] }
+  | { k: "pick"; item: Row }
+  | null;
+
+/** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
+const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
+
+export function ShipmentDetailPage() {
+  const { id = "" } = useParams();
+  const reason = useAccessReason();
+  const { data: me } = useMe();
+  const ready = reasonReady(reason);
+  const [open, setOpen] = useState<Open>(null);
+  const [unmasked, setUnmasked] = useState<ShipmentUnmasked | null>(null);
+  const { data, error } = useQuery({ queryKey: ["shipment", id], queryFn: () => fetchShipment(id, reason!), enabled: ready });
+
+  const head = (title: ReactNode, sub?: ReactNode) => (
+    <>
+      <Link to="/shipments" className={styles.back}>
+        ← 출고 목록
+      </Link>
+      <div className={`${styles.head} ${styles.pageHead}`}>
+        <div>
+          <h1 className={styles.title}>{title}</h1>
+          {sub && <p className={styles.sub}>{sub}</p>}
+        </div>
+        <AccessReasonBar />
+      </div>
+    </>
+  );
+  if (!ready) return (<>{head(`출고 요청 #${id}`)}<p className={form.small}>오른쪽 위 열람 사유를 고르면 출고 요청을 불러옵니다.</p></>);
+  if (error)
+    return (
+      <>
+        {head(`출고 요청 #${id}`)}
+        <p className={form.alert} role="alert">
+          {isApiError(error) && error.code === "SHIPMENT_REQUEST_NOT_FOUND" ? "출고 요청을 찾을 수 없습니다." : errorText(error)}
+        </p>
+      </>
+    );
+  if (!data) return (<>{head(`출고 요청 #${id}`)}<p className={form.small}>불러오는 중…</p></>);
+
+  const r = data.request;
+  const status = String(r.SHIPMENT_REQUEST_STATUS_CD);
+  const canWrite = can(me, "DLV_SHIPMENT", "WRITE");
+  const canUnmask = can(me, "DLV_SHIPMENT", "PII_UNMASK");
+  const itemById = new Map(data.items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), i]));
+  const pending = data.shipments.find((s) => s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH");
+  const pendingWaybills = pending ? data.waybills.filter((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID) : [];
+  const packLeft = data.items.some((i) => toPack(i) > 0);
+  const held = Number(r.ACTIVE_HOLD_CNT ?? 0) > 0;
+  const close = () => setOpen(null);
+
+  // 출고 작업 단계 (IM-577 A): 지금 할 수 있는 단계만 단추를 켠다
+  const steps: { no: string; text: string; on: boolean; done: boolean; act?: () => void; note?: string }[] = [
+    {
+      no: "①", text: "작업 지시", on: status === "READY" && !held, note: status === "READY" && held ? "보류 중이라 보류가 풀린 뒤 작업 지시" : undefined,
+      done: !["READY", "WAITING_AVAILABLE_DATE", "WAITING_PICKUP_ARRIVAL", "WAITING_STOCK"].includes(status), act: () => setOpen({ k: "release" }) },
+    { no: "②", text: "출고 생성·첫 박스", on: status === "WAREHOUSE_WORKING" && !pending && packLeft, done: data.shipments.length > 0, act: () => setOpen({ k: "create" }) },
+    { no: "③", text: "다음 박스 송장", on: !!pending && packLeft, done: data.waybills.length > 0 && !packLeft, act: () => pending && setOpen({ k: "box", shipment: pending }) },
+    {
+      no: "④", text: "포장 확인", on: pendingWaybills.some((w) => !w.PACK_VERIFIED_AT), done: data.waybills.length > 0 && data.waybills.every((w) => !!w.PACK_VERIFIED_AT),
+      note: pendingWaybills.some((w) => !w.PACK_VERIFIED_AT) ? "박스마다 아래 운송장 표에서" : undefined,
+    },
+    { no: "⑤", text: "출발 확정", on: !!pending && pendingWaybills.length > 0, done: data.shipments.some((s) => !!s.SHIPPED_AT), act: () => pending && setOpen({ k: "dispatch", shipment: pending }) },
+  ];
+
+  return (
+    <>
+      {head(
+        <>
+          출고 요청 #{String(r.SHIPMENT_REQUEST_ID)} <span className={table.badgeStrong}>{label(SHIPMENT_REQUEST_STATUS, status)}</span>
+          {Number(r.ACTIVE_HOLD_CNT ?? 0) > 0 && <span className={table.badgeStrong}>{label(SHIPMENT_HOLD_REASON, r.SHIPMENT_HOLD_REASON_CD)}</span>}
+        </>,
+        <>
+          {r.ORDER_NO ? (
+            <>
+              주문 {can(me, "ORD_ORDER") ? <Link to={`/orders/${r.ORDER_NO}`}>{String(r.ORDER_NO)}</Link> : String(r.ORDER_NO)} ·{" "}
+            </>
+          ) : null}
+          {label(REQUEST_REASON, r.REQUEST_REASON_CD)} · {label(WAREHOUSE, String(r.WAREHOUSE_ID))} · 요청 {dateTime(r.REQUESTED_AT)} · 받는 사람 {String(r.RECIPIENT_NM ?? "-")}
+        </>,
+      )}
+      {canUnmask && (
+        <div className={styles.tools}>
+          <button type="button" className={styles.tool} onClick={() => setOpen({ k: "unmask" })}>
+            가림 해제
+          </button>
+        </div>
+      )}
+      {unmasked && (
+        <div className={`${form.notice} ${styles.gapTop}`}>
+          <strong>가림 해제</strong>
+          {unmasked.recipients.map((x, i) => (
+            <div key={i}>
+              {x.shipmentNo ? `출고 ${x.shipmentNo}: ` : "주문 배송지: "}
+              {x.recipientContact && `${x.recipientContact.recipientNm} ${phone(x.recipientContact.recipientMobilePhone)} `}
+              {x.deliveryAddress && `(${x.deliveryAddress.postalCode}) ${x.deliveryAddress.roadAddr} ${x.deliveryAddress.detailAddress ?? ""}${x.deliveryAddress.entranceAccess ? ` · 공동현관 ${x.deliveryAddress.entranceAccess}` : ""}${x.deliveryAddress.deliveryRequest ? ` · ${x.deliveryAddress.deliveryRequest}` : ""}`}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className={`${styles.grid} ${styles.gapTop}`}>
+        {/* 요청·기한 (배송 2쪽 ①②) */}
+        <section className={styles.card} aria-labelledby="sec-req">
+          <h2 id="sec-req">요청·기한</h2>
+          <dl className={table.dl}>
+            <dt>기산일 → 법정 기한</dt>
+            <dd>
+              {date(r.DEADLINE_BASE_DT)} → {date(r.LEGAL_SHIP_DEADLINE_DT)}
+            </dd>
+            <dt>적용 기한</dt>
+            <dd>
+              <b>{date(r.SHIP_DUE_DT)}</b>
+              {r.AGREED_SUPPLY_DT ? ` (약정 ${date(r.AGREED_SUPPLY_DT)})` : ""}
+              {r.INTERNAL_SHIP_TARGET_DT ? ` (내부 목표 ${date(r.INTERNAL_SHIP_TARGET_DT)})` : ""}
+            </dd>
+            <dt>서비스 유형</dt>
+            <dd>{label(DELIVERY_SERVICE_TYPE, r.DELIVERY_SERVICE_TYPE_CD)}</dd>
+            <dt>작업 지시 · 완료</dt>
+            <dd>
+              {dateTime(r.WAREHOUSE_RELEASED_AT)} · {dateTime(r.REQUEST_COMPLETED_AT)}
+            </dd>
+            <dt>보류</dt>
+            <dd>{Number(r.ACTIVE_HOLD_CNT ?? 0) > 0 ? `${label(SHIPMENT_HOLD_REASON, r.SHIPMENT_HOLD_REASON_CD)} (${dateTime(r.HELD_AT)}부터, 남은 보류 ${r.ACTIVE_HOLD_CNT})` : "-"}</dd>
+            {r.SOURCE_WAYBILL_ID && (
+              <>
+                <dt>재발송 원래 운송장</dt>
+                <dd>{String(r.SOURCE_WAYBILL_ID)}</dd>
+              </>
+            )}
+            {r.CANCELED_AT && (
+              <>
+                <dt>취소</dt>
+                <dd>{dateTime(r.CANCELED_AT)}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+
+        {/* 출고 작업 (출고 작업 ①~⑤, IM-577 A) */}
+        <section className={styles.card} aria-labelledby="sec-work">
+          <h2 id="sec-work">출고 작업</h2>
+          <ol className={styles.steps}>
+            {steps.map((s) => (
+              <li key={s.no} className={s.done ? styles.stepDone : s.on ? styles.stepOn : undefined}>
+                <span>
+                  {s.no} {s.text}
+                  {s.done && " ✓"}
+                </span>
+                {s.act && canWrite && s.on && (
+                  <button type="button" className={styles.toolSmall} onClick={s.act}>
+                    {s.text}
+                  </button>
+                )}
+                {s.note && <span className={styles.muted}>{s.note}</span>}
+              </li>
+            ))}
+          </ol>
+          {pending?.SHIPMENT_MANUAL_CHECK_REASON_CD && (
+            <p className={form.alert}>출발이 막힌 사유: {label(SHIPMENT_MANUAL_CHECK_REASON, pending.SHIPMENT_MANUAL_CHECK_REASON_CD)}</p>
+          )}
+          {!canWrite && <p className={form.small}>출고 처리 권한(쓰기)이 없어 보기만 합니다.</p>}
+        </section>
+      </div>
+
+      {/* 요청 상품 (배송 2쪽 ③, IM-579 A) */}
+      <section className={styles.block} aria-labelledby="sec-items">
+        <h2 id="sec-items">요청 상품</h2>
+        <div className={table.wrap}>
+          <table className={table.table}>
+            <thead>
+              <tr>
+                <th>상품</th>
+                <th className={table.num}>요청</th>
+                <th className={table.num}>담음</th>
+                <th className={table.num}>출고</th>
+                <th className={table.num}>결품</th>
+                <th className={table.num}>취소</th>
+                <th className={table.num}>남음</th>
+                <th>처리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((i) => (
+                <tr key={String(i.SHIPMENT_REQUEST_ITEM_ID)}>
+                  <td>
+                    {itemName(i)}
+                    <div className={styles.muted}>
+                      {i.STYLE_NO ?? ""} {i.SKU_NO ? `· ${i.SKU_NO}` : ""}
+                      {i.BUNDLE_DELIVERY_YN === "N" && " · 묶음 배송 불가"}
+                      {i.LAST_OUT_OF_STOCK_AT && ` · 마지막 결품 ${dateTime(i.LAST_OUT_OF_STOCK_AT)}`}
+                    </div>
+                  </td>
+                  <td className={table.num}>{num(i.REQUEST_QTY)}</td>
+                  <td className={table.num}>{num(i.PACKED_TOTAL_QTY)}</td>
+                  <td className={table.num}>{num(i.SHIPPED_QTY)}</td>
+                  <td className={table.num}>{num(i.OUT_OF_STOCK_QTY)}</td>
+                  <td className={table.num}>{num(i.CANCELED_QTY)}</td>
+                  <td className={table.num}>{num(i.REMAINING_SHIP_QTY)}</td>
+                  <td>
+                    {canWrite && r.REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
+                      <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pick", item: i })}>
+                        피킹 결품
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 출고·운송장 (배송 2쪽 ⑤⑫, 출고 작업 ⑧~⑪) */}
+      <section className={styles.block} aria-labelledby="sec-ship">
+        <h2 id="sec-ship">출고·운송장</h2>
+        {data.shipments.length === 0 && <p className={form.small}>아직 출고가 없습니다. 작업 지시 뒤 출고를 만드세요.</p>}
+        {data.shipments.map((s) => {
+          const wbs = data.waybills.filter((w) => w.SHIPMENT_ID === s.SHIPMENT_ID);
+          const shipped = !!s.SHIPPED_AT;
+          return (
+            <div key={String(s.SHIPMENT_ID)} className={styles.gapTop}>
+              <p className={styles.lead}>
+                출고 <b>{String(s.SHIPMENT_NO)}</b> · {label(SHIPMENT_STATUS, s.SHIPMENT_STATUS_CD)} · 출고 {dateTime(s.SHIPPED_AT)} · 배송 완료 {dateTime(s.DELIVERED_AT)} · 운송장{" "}
+                {num(s.VALID_WAYBILL_CNT)}개 (배송 완료 {num(s.DELIVERED_WAYBILL_CNT)}) · {String(s.RECIPIENT_NM ?? "")} {String(s.ROAD_ADDR ?? "")}
+              </p>
+              <div className={table.wrap}>
+                <table className={table.table}>
+                  <thead>
+                    <tr>
+                      <th>송장번호</th>
+                      <th>상태</th>
+                      <th>박스</th>
+                      <th>포장 확인</th>
+                      <th>배송 완료</th>
+                      <th>담긴 상품 (담음 · 미수령 · 재발송 · 실제 인도)</th>
+                      <th>처리</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {wbs.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className={table.empty}>
+                          박스(운송장)가 없습니다.
+                        </td>
+                      </tr>
+                    )}
+                    {wbs.map((w) => {
+                      const lines = data.waybillItems.filter((l) => l.WAYBILL_ID === w.WAYBILL_ID);
+                      const delivered = w.WAYBILL_STATUS_CD === "DELIVERED";
+                      return (
+                        <tr key={String(w.WAYBILL_ID)}>
+                          <td className={table.nowrap}>{String(w.TRACKING_NO ?? "-")}</td>
+                          <td>
+                            {label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}
+                            {w.WAYBILL_MANUAL_CHECK_REASON_CD && <div className={styles.muted}>예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.WAYBILL_MANUAL_CHECK_REASON_CD)}</div>}
+                          </td>
+                          <td>{label(BOX_SIZE, w.BOX_SIZE_CD)}</td>
+                          <td className={table.nowrap}>{w.PACK_VERIFIED_AT ? dateTime(w.PACK_VERIFIED_AT) : "-"}</td>
+                          <td className={table.nowrap}>{dateTime(w.DELIVERED_AT)}</td>
+                          <td>
+                            {lines.map((l) => (
+                              <div key={String(l.SHIPMENT_REQUEST_ITEM_ID)}>
+                                {itemName(itemById.get(Number(l.SHIPMENT_REQUEST_ITEM_ID)))} · {num(l.PACKED_QTY)} · {num(l.CONFIRMED_SHORTAGE_QTY)}
+                                {l.SHORTAGE_CAUSE_CD && Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 ? ` (${label(SHORTAGE_CAUSE, l.SHORTAGE_CAUSE_CD)})` : ""} · {num(l.SHORTAGE_RESHIPPED_QTY)} ·{" "}
+                                {num(l.NET_DELIVERED_QTY)}
+                              </div>
+                            ))}
+                          </td>
+                          <td>
+                            {canWrite && (
+                              <span className={styles.rowTools}>
+                                {!shipped && !w.PACK_VERIFIED_AT && (
+                                  <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pack", waybill: w })}>
+                                    포장 확인
+                                  </button>
+                                )}
+                                {shipped && !delivered && w.WAYBILL_STATUS_CD !== "CANCELED" && (
+                                  <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "deliver", waybill: w, shippedAt: s.SHIPPED_AT })}>
+                                    배송 완료 입력
+                                  </button>
+                                )}
+                                {delivered && (
+                                  <>
+                                    <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "shortage", waybill: w, lines })}>
+                                      미수령 확정
+                                    </button>
+                                    <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "reship", waybill: w, lines })}>
+                                      출고 누락 재발송
+                                    </button>
+                                    <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "revert", waybill: w })}>
+                                      되돌림
+                                    </button>
+                                  </>
+                                )}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* 상태 이력 (출고 작업 ⑦) */}
+      <section className={styles.block} aria-labelledby="sec-hist">
+        <h2 id="sec-hist">상태 이력</h2>
+        <div className={table.wrap}>
+          <table className={table.table}>
+            <thead>
+              <tr>
+                <th>일시</th>
+                <th>대상</th>
+                <th>사건</th>
+                <th>이전 → 다음</th>
+                <th>사유</th>
+                <th>행위자</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.statusHists.map((h) => {
+                const isShipment = h.SHIPMENT_ID != null;
+                const list = isShipment ? SHIPMENT_STATUS : SHIPMENT_REQUEST_STATUS;
+                return (
+                  <tr key={String(h.STATUS_HIST_ID)}>
+                    <td className={table.nowrap}>{dateTime(h.CHANGED_AT)}</td>
+                    <td>{isShipment ? `출고 ${h.SHIPMENT_ID}` : "요청"}</td>
+                    <td>{label(HISTORY_EVENT_TYPE, h.HISTORY_EVENT_TYPE_CD)}</td>
+                    <td>
+                      {h.BEFORE_STATUS_CD ? label(list, h.BEFORE_STATUS_CD) : "-"} → {h.AFTER_STATUS_CD ? label(list, h.AFTER_STATUS_CD) : "-"}
+                    </td>
+                    <td>
+                      {label(DLV_STATUS_CHANGE_REASON, h.STATUS_CHANGE_REASON_CD)}
+                      {h.CHANGE_REASON_DESC && <div className={styles.muted}>{String(h.CHANGE_REASON_DESC)}</div>}
+                    </td>
+                    <td className={table.nowrap}>
+                      {String(h.CREATED_BY_TYPE_CD)} {String(h.CREATED_BY ?? "")}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {open?.k === "release" && <ReleaseDialog request={r} onClose={close} />}
+      {open?.k === "create" && <CreateShipmentDialog request={r} items={data.items} onClose={close} />}
+      {open?.k === "box" && <BoxDialog shipment={open.shipment} items={data.items} onClose={close} />}
+      {open?.k === "pack" && <PackDialog waybill={open.waybill} onClose={close} />}
+      {open?.k === "dispatch" && <DispatchDialog shipment={open.shipment} waybillCnt={pendingWaybills.length} onClose={close} />}
+      {open?.k === "pick" && <PickShortageDialog item={open.item} onClose={close} />}
+      {open?.k === "deliver" && <DeliverDialog waybill={open.waybill} shippedAt={open.shippedAt} onClose={close} />}
+      {open?.k === "revert" && <RevertDialog waybill={open.waybill} onClose={close} />}
+      {open?.k === "shortage" && <ShortageDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
+      {open?.k === "reship" && <ReshipDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
+      {open?.k === "unmask" && <ShipmentUnmaskDialog id={id} onClose={close} onDone={setUnmasked} />}
+    </>
+  );
+}

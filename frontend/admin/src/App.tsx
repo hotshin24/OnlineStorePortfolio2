@@ -14,6 +14,8 @@ import { PaymentDetailPage } from "./pages/payments/PaymentDetailPage";
 import { RefundListPage } from "./pages/payments/RefundListPage";
 import { RefundDetailPage } from "./pages/payments/RefundDetailPage";
 import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
+import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
+import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
 import type { ReactNode } from "react";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
@@ -29,6 +31,11 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "refund-requests", element: <RefundListPage /> },
     { path: "refund-requests/:id", element: <RefundDetailPage /> },
     { path: "payment-exceptions", element: <PaymentExceptionPage /> },
+  ],
+  // 관리자 04 출고·배송: 출고 요청 목록·상세, 출고 작업은 상세 안 (IM-577 A)
+  DLV_SHIPMENT: [
+    { path: "shipments", element: <ShipmentListPage /> },
+    { path: "shipments/:id", element: <ShipmentDetailPage /> },
   ],
 };
 

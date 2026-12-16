@@ -1,0 +1,523 @@
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Dialog } from "../../components/ui/Dialog";
+import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
+import { errorText } from "../../lib/errors";
+import { reasonReady, useAccessReason } from "../../lib/accessReason";
+import type { Row } from "../../lib/orders";
+import {
+  confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered, releaseRequest, reportPickShortage,
+  requestMissingReship, revertDelivered, unmaskShipment, verifyPack, itemName, toPack, type ShipmentUnmasked, type WorkResult,
+} from "../../lib/shipments";
+import {
+  ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS, SHORTAGE_CAUSE,
+} from "../../config/codes";
+import { dateTime, num } from "../../lib/format";
+import form from "../../components/ui/Form.module.css";
+import table from "../../components/ui/Table.module.css";
+import styles from "../../components/ui/Page.module.css";
+
+// 관리자 04 출고 작업·배송 처리 창 (IM-576 A·IM-577 A·IM-580 A). 관리자 03 처리 창(IM-574 A)과 같은 모양:
+// 첫 줄 요약 + API가 요구하는 근거·사유 칸, 성공·실패 모두 출고 상세·목록을 다시 읽는다. 막힌 처리(done = false)는 사유를 보이고 닫지 않는다.
+const FORM = "shipment-dialog-form";
+
+function useRefresh() {
+  const qc = useQueryClient();
+  return () => {
+    for (const k of ["shipment", "shipments", "order", "orders", "payments", "refunds", "paymentExceptions"]) qc.invalidateQueries({ queryKey: [k] });
+  };
+}
+
+function Blocked({ r }: { r: WorkResult | null }) {
+  if (!r || r.done) return null;
+  return (
+    <p className={form.alert} role="alert">
+      처리하지 못했습니다: {r.message ?? label(SHIPMENT_MANUAL_CHECK_REASON, r.blockedReasonCd)}
+    </p>
+  );
+}
+
+function Shell({ title, onClose, busy, ok, okText, children, wide }: { title: string; onClose: () => void; busy: boolean; ok: boolean; okText: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <Dialog title={title} open onClose={onClose} wide={wide} actions={<DialogActions formId={FORM} busy={busy} ok={ok} okText={okText} onCancel={onClose} />}>
+      {children}
+    </Dialog>
+  );
+}
+
+/** ① 작업 지시 (출고 대기 → 창고 작업 중). 계약 서면 교부 전이면 409, 주문 보류면 요청을 보류하고 done = false */
+export function ReleaseDialog({ request, onClose }: { request: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [res, setRes] = useState<WorkResult | null>(null);
+  const m = useMutation({
+    mutationFn: () => releaseRequest(Number(request.SHIPMENT_REQUEST_ID)),
+    onSuccess: (r) => (refresh(), r.done ? onClose() : setRes(r)),
+    onError: refresh,
+  });
+  return (
+    <Shell title="작업 지시" onClose={onClose} busy={m.isPending} ok okText="작업 지시">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          출고 요청 #{String(request.SHIPMENT_REQUEST_ID)} · {label(SHIPMENT_REQUEST_STATUS, request.SHIPMENT_REQUEST_STATUS_CD)} → 창고 작업 중
+        </p>
+        <p className={form.small}>계약 서면을 아직 보내지 않은 주문은 막힙니다. 주문이 보류 중이면 이 요청도 보류됩니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <Blocked r={res} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 박스에 담을 줄 표 (②·③ 창이 함께 씀). qty는 줄 ID → 입력 값 */
+function BoxLines({ items, qty, setQty }: { items: Row[]; qty: Record<number, string>; setQty: (f: (q: Record<number, string>) => Record<number, string>) => void }) {
+  return (
+    <table className={table.table}>
+      <thead>
+        <tr>
+          <th>상품</th>
+          <th className={table.num}>담을 수 있는 수량</th>
+          <th className={table.num}>이 박스에</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((i) => {
+          const id = Number(i.SHIPMENT_REQUEST_ITEM_ID);
+          return (
+            <tr key={id}>
+              <td>
+                {itemName(i)}
+                <span className={styles.muted}> · 요청 #{String(i.SHIPMENT_REQUEST_ID ?? "")}</span>
+                {i.BUNDLE_DELIVERY_YN === "N" && <span className={table.badge}>묶음 불가</span>}
+              </td>
+              <td className={table.num}>{toPack(i)}</td>
+              <td className={table.num}>
+                <input
+                  className={`${form.control} ${styles.qty}`}
+                  inputMode="numeric"
+                  aria-label={`${itemName(i)} 담을 수량`}
+                  value={qty[id] ?? "0"}
+                  onChange={(e) => setQty((q) => ({ ...q, [id]: e.target.value.replace(/[^0-9]/g, "") }))}
+                />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** 처음 값: 담을 수 있는 수량 전부, 묶음 배송 불가 줄이 있으면 그 줄 하나만 (DC-175 A) */
+function firstQty(items: Row[]): Record<number, string> {
+  const solo = items.find((i) => i.BUNDLE_DELIVERY_YN === "N");
+  return Object.fromEntries(items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), solo ? (i === solo ? String(toPack(i)) : "0") : String(toPack(i))]));
+}
+
+function linesOf(items: Row[], qty: Record<number, string>) {
+  return items.map((i) => ({ shipmentRequestItemId: Number(i.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((l) => l.qty > 0);
+}
+
+/**
+ * ② 출고 생성 + 첫 박스 송장 발번 (IM-577 A·IM-580 A 반영 해석): 출고 행은 출고 요청을 가리키지 않고 운송장 줄로만 이어지므로(설계),
+ * 출고만 만들고 닫으면 화면에서 다시 찾을 수 없다. 그래서 한 창에서 출고를 만들고 바로 첫 박스를 발번한다.
+ * 합포장(DC-24 B): 같은 주문의 창고 작업 중 요청을 고르면 그 요청 상품도 첫 박스 줄에 나오고, 고른 요청마다 한 줄 이상 담아야 한다.
+ * 택배사 발번이 실패하면 만든 출고 번호를 기억해 같은 출고로 다시 발번한다(빈 출고가 또 생기지 않게).
+ */
+export function CreateShipmentDialog({ request, items, onClose }: { request: Row; items: Row[]; onClose: () => void }) {
+  const refresh = useRefresh();
+  const reason = useAccessReason();
+  const self = Number(request.SHIPMENT_REQUEST_ID);
+  const orderNo = request.ORDER_NO ? String(request.ORDER_NO) : "";
+  const others = useQuery({
+    queryKey: ["shipments", "merge", orderNo],
+    queryFn: () => fetchShipments(new URLSearchParams({ orderNo, status: "WAREHOUSE_WORKING", size: "50" }), reason!),
+    enabled: orderNo !== "" && reasonReady(reason),
+  });
+  const candidates = (others.data?.items ?? []).filter((r) => Number(r.SHIPMENT_REQUEST_ID) !== self);
+  const [picked, setPicked] = useState<number[]>([]);
+  const pickedDetails = useQueries({
+    queries: picked.map((id) => ({ queryKey: ["shipment", String(id)], queryFn: () => fetchShipment(String(id), reason!), enabled: reasonReady(reason) })),
+  });
+  const all = [...items, ...pickedDetails.flatMap((q) => q.data?.items ?? [])].filter((i) => toPack(i) > 0);
+  const [qty, setQty] = useState<Record<number, string>>(() => firstQty(items.filter((i) => toPack(i) > 0)));
+  const [box, setBox] = useState("MEDIUM");
+  const [created, setCreated] = useState<{ shipmentId: number; shipmentNo: string } | null>(null);
+  const lines = linesOf(all, qty);
+  const tooMany = all.some((i) => Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0) > toPack(i));
+  const missing = [self, ...picked].filter((rid) => !all.some((i) => Number(i.SHIPMENT_REQUEST_ID) === rid && Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0) > 0));
+  const loading = pickedDetails.some((q) => q.isPending);
+  const m = useMutation({
+    mutationFn: async () => {
+      let s = created;
+      if (!s) {
+        const r = await createShipment([self, ...picked]);
+        s = { shipmentId: r.shipmentId, shipmentNo: r.shipmentNo };
+        setCreated(s);
+      }
+      return issueWaybill(s.shipmentId, lines, box);
+    },
+    onSuccess: () => (refresh(), onClose()),
+    onError: refresh,
+  });
+  const toggle = (id: number, on: boolean) => {
+    setPicked((s) => (on ? [...s, id] : s.filter((x) => x !== id)));
+    if (!on) setQty((q) => Object.fromEntries(Object.entries(q).filter(([k]) => !all.some((i) => Number(i.SHIPMENT_REQUEST_ITEM_ID) === Number(k) && Number(i.SHIPMENT_REQUEST_ID) === id))));
+  };
+  return (
+    <Shell title={created ? `출고 ${created.shipmentNo} 첫 박스 다시 발번` : "출고 생성 · 첫 박스 송장 발번"} onClose={onClose} busy={m.isPending || loading}
+      ok={lines.length > 0 && !tooMany && missing.length === 0} okText={created ? "다시 발번" : "출고 생성 · 송장 발번"} wide>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>출고 요청 #{self}로 출고(출발 대기)를 만들고 첫 박스 송장을 발번합니다. 출고 번호는 서버가 매깁니다.</p>
+        {created && <p className={form.notice}>출고 {created.shipmentNo}는 만들어졌고 송장 발번만 실패했습니다. 같은 출고로 다시 발번합니다.</p>}
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {candidates.length > 0 && !created && (
+          <fieldset className={form.fieldset}>
+            <legend className={form.legend}>같은 주문의 창고 작업 중 요청을 한 출고로 (합포장)</legend>
+            <div className={styles.checkList}>
+              {candidates.map((r) => {
+                const id = Number(r.SHIPMENT_REQUEST_ID);
+                return (
+                  <label key={id} className={form.check}>
+                    <input type="checkbox" checked={picked.includes(id)} onChange={(e) => toggle(id, e.target.checked)} />
+                    요청 #{id} · 요청 {dateTime(r.REQUESTED_AT)}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+        {all.find((i) => i.BUNDLE_DELIVERY_YN === "N") && <p className={form.notice}>묶음 배송 불가 상품은 그 줄 하나만 한 박스에 담습니다. 나머지는 다음 박스로 발번하세요.</p>}
+        <BoxLines items={all} qty={qty} setQty={setQty} />
+        {tooMany && <p className={form.alert}>담을 수 있는 수량보다 많습니다.</p>}
+        {missing.length > 0 && !tooMany && <p className={form.alert}>고른 요청마다 첫 박스에 한 줄 이상 담아야 합니다 (요청 #{missing.join(", #")}).</p>}
+        <SelectField label="박스 크기 (실제 쓴 박스)" value={box} onChange={setBox} list={BOX_SIZE} />
+        <p className={form.small}>받는 사람·주소·서비스 유형·창고가 다른 요청은 서버가 거절합니다.</p>
+      </form>
+    </Shell>
+  );
+}
+
+/** ③ 다음 박스 송장 발번 (IM-580 A): 박스 하나씩, 이미 이어진 출고(출발 대기)에 */
+export function BoxDialog({ shipment, items, onClose }: { shipment: Row; items: Row[]; onClose: () => void }) {
+  const refresh = useRefresh();
+  const open = items.filter((i) => toPack(i) > 0);
+  const [qty, setQty] = useState<Record<number, string>>(() => firstQty(open));
+  const [box, setBox] = useState("MEDIUM");
+  const lines = linesOf(open, qty);
+  const tooMany = open.some((i) => Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0) > toPack(i));
+  const m = useMutation({ mutationFn: () => issueWaybill(Number(shipment.SHIPMENT_ID), lines, box), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="박스·송장 발번" onClose={onClose} busy={m.isPending} ok={lines.length > 0 && !tooMany} okText="송장 발번" wide>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>출고 {String(shipment.SHIPMENT_NO)} · 다음 박스에 담을 줄과 수량</p>
+        {open.find((i) => i.BUNDLE_DELIVERY_YN === "N") && <p className={form.notice}>묶음 배송 불가 상품은 그 줄 하나만 한 박스에 담습니다.</p>}
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <BoxLines items={open} qty={qty} setQty={setQty} />
+        {tooMany && <p className={form.alert}>담을 수 있는 수량보다 많습니다.</p>}
+        <SelectField label="박스 크기 (실제 쓴 박스)" value={box} onChange={setBox} list={BOX_SIZE} />
+        <p className={form.small}>택배사 송장 발번은 박스마다 한 번 부릅니다. 실패하면 같은 박스를 다시 발번하면 같은 송장이 돌아옵니다.</p>
+      </form>
+    </Shell>
+  );
+}
+
+/** ④ 포장 확인 (운송장마다, DC-155 A) */
+export function PackDialog({ waybill, onClose }: { waybill: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [method, setMethod] = useState("BARCODE_SCAN");
+  const m = useMutation({ mutationFn: () => verifyPack(Number(waybill.WAYBILL_ID), method), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="포장 확인" onClose={onClose} busy={m.isPending} ok okText="포장 확인">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO)} · 박스 {label(BOX_SIZE, waybill.BOX_SIZE_CD)}</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <SelectField label="확인 방법" value={method} onChange={setMethod} list={PACK_VERIFICATION_METHOD} />
+      </form>
+    </Shell>
+  );
+}
+
+/** ⑤ 출발 확정: 재고 출고·주문 상품 출고를 한 번에. 막히면 출고 예외 사유를 보임 (IM-62 B) */
+export function DispatchDialog({ shipment, waybillCnt, onClose }: { shipment: Row; waybillCnt: number; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [res, setRes] = useState<WorkResult | null>(null);
+  const m = useMutation({ mutationFn: () => dispatchShipment(Number(shipment.SHIPMENT_ID)), onSuccess: (r) => (refresh(), r.done ? onClose() : setRes(r)), onError: refresh });
+  return (
+    <Shell title="출발 확정" onClose={onClose} busy={m.isPending} ok okText="출발 확정">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          출고 {String(shipment.SHIPMENT_NO)} · 박스 {waybillCnt}개가 창고를 떠납니다
+        </p>
+        <p className={form.small}>재고가 출고되고 주문 상품이 출고로 바뀌며, 고객에게 출고 안내가 갑니다. 되돌리려면 출고 확정 무효(2차)가 필요합니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <Blocked r={res} />
+      </form>
+    </Shell>
+  );
+}
+
+/** ⑥ 피킹 결품 (IM-81 A~IM-84 A): 결품 수량만 주문 취소·부분 환불 */
+export function PickShortageDialog({ item, onClose }: { item: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [qty, setQty] = useState("1");
+  const [notice, setNotice] = useState("");
+  const left = Number(item.REMAINING_SHIP_QTY ?? 0);
+  const valid = /^[A-Za-z0-9]{8,40}$/.test(notice.trim());
+  const m = useMutation({ mutationFn: () => reportPickShortage(Number(item.SHIPMENT_REQUEST_ITEM_ID), Number(qty), notice.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="피킹 결품" onClose={onClose} busy={m.isPending} ok={Number(qty) >= 1 && Number(qty) <= left && valid} okText="결품 처리">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          {itemName(item)} · 남은 출고 {left}개
+        </p>
+        <p className={form.small}>결품 수량만큼 재고 확보를 풀고 실사 조정·현장 발견 예외를 남기며, 주문 상품을 그만큼 취소하고 부분 환불을 요청합니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <div className={styles.pair}>
+          <label className={form.field}>
+            <span>결품 수량</span>
+            <input className={form.control} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, ""))} />
+          </label>
+          <label className={form.field}>
+            <span>결품 통지 번호 (영문·숫자 8~40자)</span>
+            <input className={form.control} maxLength={40} value={notice} onChange={(e) => setNotice(e.target.value)} placeholder="PS20261216A1" />
+          </label>
+        </div>
+        <p className={form.small}>같은 통지 번호로 다시 보내면 한 번만 처리됩니다.</p>
+      </form>
+    </Shell>
+  );
+}
+
+/** 지금(초까지). 분으로 자르면 같은 분에 출발한 출고보다 앞서 서버가 거절한다 */
+function nowLocal(): string {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+}
+
+/** ⑧ 배송 완료 입력 (IM-101 A~IM-105 A): 출고 일시 ~ 지금 사이, 확인 근거 필수 */
+export function DeliverDialog({ waybill, shippedAt, onClose }: { waybill: Row; shippedAt: unknown; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [at, setAt] = useState(nowLocal);
+  const [basis, setBasis] = useState("택배사 조회 화면에서 배송 완료 확인");
+  const m = useMutation({ mutationFn: () => markDelivered(Number(waybill.WAYBILL_ID), at.length === 16 ? `${at}:00` : at, basis.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="배송 완료 입력" onClose={onClose} busy={m.isPending} ok={at !== "" && basis.trim() !== ""} okText="배송 완료">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          송장 {String(waybill.TRACKING_NO)} · 출고 {dateTime(shippedAt)}
+        </p>
+        <p className={form.small}>주문 상품은 받은 수량이 필요 수량에 닿으면 배송 완료가 되고, 고객에게 배송 완료 안내가 갑니다. 7일 뒤 자동 구매 확정됩니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <label className={form.field}>
+          <span>배송 완료 일시 (출고 일시 ~ 지금)</span>
+          <input type="datetime-local" step={1} className={form.control} value={at} onChange={(e) => setAt(e.target.value)} />
+        </label>
+        <MemoField label="확인 근거 (필수)" value={basis} onChange={setBasis} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** ⑨ 배송 완료 되돌림 (DC-188 A, IM-109 A): 구매 확정 뒤면 운송장 예외로 넘어감 */
+export function RevertDialog({ waybill, onClose }: { waybill: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [reason, setReason] = useState("");
+  const [res, setRes] = useState<string | null>(null);
+  const m = useMutation({
+    mutationFn: () => revertDelivered(Number(waybill.WAYBILL_ID), reason.trim()),
+    onSuccess: (r) => (refresh(), r.done ? onClose() : setRes(r.blockedReasonCd === "PURCHASE_CONFIRMED" ? "구매 확정된 상품이 있어 되돌리지 않고 운송장 예외로 올렸습니다." : String(r.blockedReasonCd))),
+    onError: refresh,
+  });
+  return (
+    <Shell title="배송 완료 되돌림" onClose={onClose} busy={m.isPending} ok={reason.trim() !== "" && !res} okText="되돌림">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          송장 {String(waybill.TRACKING_NO)} · 배송 완료 {dateTime(waybill.DELIVERED_AT)}
+        </p>
+        <p className={form.small}>운송장을 직전 상태로 돌리고, 주문 상품이 필요 수량에 못 미치면 배송 완료 → 출고로 정정합니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {res && <p className={form.notice}>{res}</p>}
+        <MemoField label="되돌리는 사유 (필수)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** ⑩ 미수령 확정 (IM-126 A~IM-132 A): 줄마다 미수령·훼손과 원인, 근거 필수 */
+export function ShortageDialog({ waybill, lines, items, onClose }: { waybill: Row; lines: Row[]; items: Row[]; onClose: () => void }) {
+  const refresh = useRefresh();
+  type L = { shortage: string; cause: string; damaged: string; damageCause: string };
+  const [v, setV] = useState<Record<number, L>>(() =>
+    Object.fromEntries(
+      lines.map((l) => {
+        const q = Number(l.CONFIRMED_SHORTAGE_QTY ?? 0);
+        return [Number(l.SHIPMENT_REQUEST_ITEM_ID), { shortage: String(q), cause: q > 0 ? String(l.SHORTAGE_CAUSE_CD ?? "WAREHOUSE_OMISSION") : "NO_SHORTAGE", damaged: "0", damageCause: "" }];
+      }),
+    ),
+  );
+  const [basis, setBasis] = useState("");
+  const set = (id: number, k: keyof L, val: string) => setV((s) => ({ ...s, [id]: { ...s[id], [k]: val } }));
+  const m = useMutation({
+    mutationFn: () =>
+      confirmShortage(
+        Number(waybill.WAYBILL_ID),
+        lines.map((l) => {
+          const x = v[Number(l.SHIPMENT_REQUEST_ITEM_ID)];
+          return { shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), shortageQty: Number(x.shortage || 0), shortageCauseCd: x.cause, damagedQty: Number(x.damaged || 0), damageCauseCd: Number(x.damaged || 0) > 0 ? x.damageCause || null : null };
+        }),
+        basis.trim(),
+      ),
+    onSuccess: () => (refresh(), onClose()),
+    onError: refresh,
+  });
+  const byId = new Map(items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), i]));
+  return (
+    <Shell title="미수령 확정" onClose={onClose} busy={m.isPending} ok={basis.trim() !== ""} okText="확정" wide>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO)} · 배송 완료 운송장의 줄마다 받지 못한 수량</p>
+        <p className={form.small}>늘리면 주문 상품이 배송 완료 → 출고로 돌아가고, 줄이면 다시 판정합니다. 이미 재발송한 수량보다 작게 줄일 수 없습니다. 구매 확정 뒤면 운송장 예외로 올라갑니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <table className={table.table}>
+          <thead>
+            <tr>
+              <th>상품</th>
+              <th className={table.num}>담음</th>
+              <th className={table.num}>미수령</th>
+              <th>원인</th>
+              <th className={table.num}>훼손</th>
+              <th>훼손 원인</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => {
+              const id = Number(l.SHIPMENT_REQUEST_ITEM_ID);
+              const x = v[id];
+              return (
+                <tr key={id}>
+                  <td>{itemName(byId.get(id))}</td>
+                  <td className={table.num}>{num(l.PACKED_QTY)}</td>
+                  <td className={table.num}>
+                    <input className={`${form.control} ${styles.qty}`} inputMode="numeric" aria-label="미수령 수량" value={x.shortage} onChange={(e) => set(id, "shortage", e.target.value.replace(/[^0-9]/g, ""))} />
+                  </td>
+                  <td>
+                    <select className={form.control} aria-label="미수령 원인" value={x.cause} onChange={(e) => set(id, "cause", e.target.value)}>
+                      {SHORTAGE_CAUSE.map(([c, n]) => (
+                        <option key={c} value={c}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className={table.num}>
+                    <input className={`${form.control} ${styles.qty}`} inputMode="numeric" aria-label="훼손 수량" value={x.damaged} onChange={(e) => set(id, "damaged", e.target.value.replace(/[^0-9]/g, ""))} />
+                  </td>
+                  <td>
+                    <select className={form.control} aria-label="훼손 원인" value={x.damageCause} onChange={(e) => set(id, "damageCause", e.target.value)} disabled={Number(x.damaged || 0) === 0}>
+                      <option value="">-</option>
+                      {DAMAGE_CAUSE.map(([c, n]) => (
+                        <option key={c} value={c}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <MemoField label="확인 근거 (필수, 예: 고객 사진·창고 CCTV)" value={basis} onChange={setBasis} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** ⑪ 출고 누락 재발송 (IM-133 A~IM-136 A): 확정 미수령 − 이미 재발송한 수량까지, 새 출고 요청(출고 센터에서 바로 할당) */
+export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row; lines: Row[]; items: Row[]; onClose: () => void }) {
+  const refresh = useRefresh();
+  const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPPED_QTY ?? 0));
+  const open = lines.filter((l) => avail(l) > 0);
+  const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((l) => [Number(l.SHIPMENT_REQUEST_ITEM_ID), String(avail(l))])));
+  const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((x) => x.qty > 0);
+  const over = open.some((l) => Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) > avail(l));
+  const [done, setDone] = useState<number | null>(null);
+  const m = useMutation({ mutationFn: () => requestMissingReship(Number(waybill.WAYBILL_ID), body), onSuccess: (r) => (refresh(), setDone(r.shipmentRequestId)), onError: refresh });
+  const byId = new Map(items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), i]));
+  return (
+    <Dialog
+      title="출고 누락 재발송"
+      open
+      onClose={onClose}
+      wide
+      actions={done ? <button type="button" className={styles.ok} onClick={onClose}>닫기</button> : <DialogActions formId={FORM} busy={m.isPending} ok={body.length > 0 && !over} okText="재발송 요청" onCancel={onClose} />}
+    >
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO)} · 창고 포장 누락으로 확정한 수량을 다시 보냅니다</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {done ? (
+          <p className={form.notice}>
+            새 출고 요청 #{done}을 만들었습니다. <Link to={`/shipments/${done}`} onClick={onClose}>새 요청 열기</Link>
+          </p>
+        ) : open.length === 0 ? (
+          <p className={form.small}>재발송할 수 있는 미수령 수량이 없습니다. 먼저 미수령을 확정하세요.</p>
+        ) : (
+          <table className={table.table}>
+            <thead>
+              <tr>
+                <th>상품</th>
+                <th className={table.num}>재발송 가능</th>
+                <th className={table.num}>보낼 수량</th>
+              </tr>
+            </thead>
+            <tbody>
+              {open.map((l) => {
+                const id = Number(l.SHIPMENT_REQUEST_ITEM_ID);
+                return (
+                  <tr key={id}>
+                    <td>{itemName(byId.get(id))}</td>
+                    <td className={table.num}>{avail(l)}</td>
+                    <td className={table.num}>
+                      <input className={`${form.control} ${styles.qty}`} inputMode="numeric" aria-label="보낼 수량" value={qty[id] ?? "0"} onChange={(e) => setQty((q) => ({ ...q, [id]: e.target.value.replace(/[^0-9]/g, "") }))} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+const GROUPS: [string, string][] = [
+  ["RECIPIENT_CONTACT", "받는 사람 (이름·휴대폰)"],
+  ["DELIVERY_ADDRESS", "배송지 (상세 주소·공동현관·배송 요청)"],
+];
+
+/** 가림 해제 (권한 DLV_SHIPMENT PII_UNMASK, 구현 IM-316 A): 출고가 있으면 출고 행마다 송장 수령인, 출고 전이면 주문 배송지 */
+export function ShipmentUnmaskDialog({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: (u: ShipmentUnmasked) => void }) {
+  const reason = useAccessReason();
+  const [groups, setGroups] = useState<string[]>([]);
+  const m = useMutation({ mutationFn: () => unmaskShipment(id, groups, reason!), onSuccess: (u) => (onDone(u), onClose()) });
+  return (
+    <Dialog title="개인정보 가림 해제" open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={groups.length > 0 && reasonReady(reason)} okText="가림 해제" onCancel={onClose} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={form.small}>고른 항목만 원문을 보입니다. 열람 사유 "{reason ? label(ACCESS_REASON, reason.code) : "없음"}"로 개인정보 접속 기록(가림 해제)에 남습니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <fieldset className={form.fieldset}>
+          <legend className={form.legend}>볼 항목</legend>
+          <div className={styles.checkList}>
+            {GROUPS.map(([g, n]) => (
+              <label key={g} className={form.check}>
+                <input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups((s) => (e.target.checked ? [...s, g] : s.filter((x) => x !== g)))} />
+                {n}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </form>
+    </Dialog>
+  );
+}
