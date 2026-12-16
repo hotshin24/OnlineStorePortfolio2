@@ -53,4 +53,11 @@ public interface StockAdminMapper {
     List<Map<String, Object>> findOpenTransfers(@Param("stockId") long stockId);
 
     List<Map<String, Object>> findCheckingExceptions(@Param("stockId") long stockId);
+
+    /** 검색 칸 선택 목록 (관리자 05, 구현 IM-583 A): 번호·이름만. 사용 중지도 재고가 남을 수 있어 함께 주고 USE_YN으로 알린다 */
+    List<Map<String, Object>> findBrandOptions();
+
+    List<Map<String, Object>> findSeasonOptions();
+
+    List<Map<String, Object>> findCategoryOptions();
 }

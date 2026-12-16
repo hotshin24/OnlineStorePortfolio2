@@ -134,3 +134,10 @@
 .fixed .num {
   padding-right: var(--sp20);
 }
+
+/* 합계 줄 (관리자 05 재고 목록) */
+.table tfoot td {
+  font-weight: 500;
+  background: var(--c-surface);
+  border-bottom: 0;
+}

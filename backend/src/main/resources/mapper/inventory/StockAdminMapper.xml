@@ -116,14 +116,20 @@
     </select>
 
     <select id="findCommitments" resultType="java.util.LinkedHashMap">
-        SELECT STOCK_COMMITMENT_ID, STOCK_COMMITMENT_STATUS_CD, ORDER_ITEM_ID, SHIPMENT_REQUEST_ITEM_ID, INBOUND_PLAN_ID, COMMITTED_QTY,
-               SAFETY_STOCK_USED_QTY, SHIPPED_QTY, RELEASED_QTY, REMAINING_COMMITTED_QTY, RELEASE_REASON_CD, COMMITTED_AT, ALLOCATED_AT,
-               WAITING_INBOUND_AT, LAST_SHIPPED_AT, LAST_RELEASED_AT, CLOSED_AT
-          FROM INV_STOCK_COMMITMENT
-         WHERE STOCK_ID = #{stockId}
-           <if test="statuses != null">AND STOCK_COMMITMENT_STATUS_CD IN <foreach collection="statuses" item="v" open="(" separator="," close=")">#{v}</foreach></if>
-           <if test="before != null">AND STOCK_COMMITMENT_ID &lt; #{before}</if>
-         ORDER BY STOCK_COMMITMENT_ID DESC
+        SELECT c.STOCK_COMMITMENT_ID, c.STOCK_COMMITMENT_STATUS_CD, c.ORDER_ITEM_ID, c.SHIPMENT_REQUEST_ITEM_ID, c.INBOUND_PLAN_ID, c.COMMITTED_QTY,
+               c.SAFETY_STOCK_USED_QTY, c.SHIPPED_QTY, c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY, c.RELEASE_REASON_CD, c.COMMITTED_AT, c.ALLOCATED_AT,
+               c.WAITING_INBOUND_AT, c.LAST_SHIPPED_AT, c.LAST_RELEASED_AT, c.CLOSED_AT,
+               <!-- 주문번호 (구현 IM-584 A): 주문 상품 확보는 그 주문, 재발송 확보는 출고 요청의 주문. 비주문은 NULL -->
+               o.ORDER_NO, ri.SHIPMENT_REQUEST_ID
+          FROM INV_STOCK_COMMITMENT c
+          LEFT JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = c.ORDER_ITEM_ID
+          LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = c.SHIPMENT_REQUEST_ITEM_ID
+          LEFT JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = COALESCE(oi.ORDER_ID, r.ORDER_ID)
+         WHERE c.STOCK_ID = #{stockId}
+           <if test="statuses != null">AND c.STOCK_COMMITMENT_STATUS_CD IN <foreach collection="statuses" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+           <if test="before != null">AND c.STOCK_COMMITMENT_ID &lt; #{before}</if>
+         ORDER BY c.STOCK_COMMITMENT_ID DESC
          LIMIT #{limit}
     </select>
 
@@ -147,5 +153,26 @@
           FROM INV_STOCK_EXCEPTION
          WHERE STOCK_ID = #{stockId} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
          ORDER BY STOCK_EXCEPTION_ID DESC
+    </select>
+
+    <!-- 검색 칸 선택 목록 (관리자 05, 구현 IM-583 A) -->
+    <select id="findBrandOptions" resultType="java.util.LinkedHashMap">
+        SELECT BRAND_ID, BRAND_CD, BRAND_NM, USE_YN FROM PRD_BRAND WHERE DELETED_AT IS NULL ORDER BY BRAND_NM, BRAND_ID
+    </select>
+
+    <select id="findSeasonOptions" resultType="java.util.LinkedHashMap">
+        SELECT SEASON_ID, SEASON_CD, SEASON_NM, USE_YN FROM PRD_SEASON WHERE DELETED_AT IS NULL ORDER BY SEASON_YEAR_VAL DESC, SEASON_CD DESC
+    </select>
+
+    <!-- 대 → 중 → 소 차례로 (상위 정렬 순서를 따라) -->
+    <select id="findCategoryOptions" resultType="java.util.LinkedHashMap">
+        SELECT c.CATEGORY_PATH_KEY_VAL, c.CATEGORY_LEVEL_VAL, c.CATEGORY_NM, c.USE_YN
+          FROM PRD_CATEGORY c
+          LEFT JOIN PRD_CATEGORY p ON p.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN PRD_CATEGORY g ON g.CATEGORY_PATH_KEY_VAL = p.PARENT_CATEGORY_PATH_KEY_VAL
+         WHERE c.DELETED_AT IS NULL
+         ORDER BY COALESCE(g.SORT_SN, p.SORT_SN, c.SORT_SN), c.LARGE_CATEGORY_CD,
+                  CASE c.CATEGORY_LEVEL_VAL WHEN 1 THEN -1 WHEN 2 THEN c.SORT_SN ELSE p.SORT_SN END, c.MIDDLE_CATEGORY_CD,
+                  CASE c.CATEGORY_LEVEL_VAL WHEN 3 THEN c.SORT_SN ELSE -1 END, c.SMALL_CATEGORY_CD
     </select>
 </mapper>

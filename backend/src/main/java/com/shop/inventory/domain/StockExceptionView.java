@@ -30,4 +30,17 @@ public class StockExceptionView extends Audited {
     public long rowVer;
     /** 마지막으로 찾은 실행이 같은 대사의 최근 완료 실행보다 오래됐는지 (최근 대사에서 사라짐, IM-297 A) */
     public Boolean outdated;
+    /** 대상 상품과 그 현재고의 지금 수량 (관리자 05, 구현 IM-584 A). 입고 예정 대상이면 도착 현재고. 목록·상세 조회만 채운다 */
+    public Long targetStockId;
+    public String warehouseNm;
+    public Long skuId;
+    public String skuNo;
+    public String styleNo;
+    public String styleNm;
+    public String colorDisplayNm;
+    public String sizeCd;
+    public Integer normalQty;
+    public Integer defectiveQty;
+    public Integer reservedQty;
+    public Integer allocatedQty;
 }

@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 관리자 재고 현황 API 5개 (구현 IM-504 A~IM-509 A, 관리자 재고 화면 ①). 조회 (INV_STOCK, READ), 엑셀 (INV_STOCK, EXPORT).
+ * 관리자 재고 현황 API 6개 (구현 IM-504 A~IM-509 A, 선택 목록 IM-583 A, 관리자 재고 화면 ①). 조회 (INV_STOCK, READ), 엑셀 (INV_STOCK, EXPORT).
  * 목록·상세는 담당 창고 행만 (403 ADMIN_SCOPE_DENIED). 상세의 다른 창고 행은 수량만 보인다 (IM-507 A). 개인정보가 없어 조회 사유 머리글은 받지 않는다.
  */
 @RestController
@@ -45,6 +45,13 @@ public class AdminStockQueryController {
     public Page list(@AuthenticationPrincipal AdminPrincipal p, @ModelAttribute SearchParams q,
                      @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         return stocks.list(q.search(), page, size, authz.warehouseScopes(p.adminUserId()));
+    }
+
+    /** 검색 칸 선택 목록 (구현 IM-583 A). 상품 마스터 권한이 없는 물류 역할도 재고 조회 권한으로 읽는다. 번호·이름만 */
+    @GetMapping("/options")
+    @AdminPermission(menu = "INV_STOCK", action = "READ")
+    public AdminStockQueryService.Options options() {
+        return stocks.options();
     }
 
     @GetMapping("/export")

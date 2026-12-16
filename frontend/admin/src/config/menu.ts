@@ -24,7 +24,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     name: "재고·물류",
     items: [
-      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf" },
+      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/stock-exceptions", "/stock-recon-runs"] },
       { code: "INV_GRADE_STANDARD", name: "재고 등급 기준", path: "/stocks/grade-standards", screen: "관리자_재고_화면.pdf" },
       { code: "DLV_SHIPMENT", name: "출고·배송 완료·재발송", path: "/shipments", screen: "관리자_출고작업_화면.pdf" },
       { code: "SCM_WAREHOUSE_SETUP", name: "창고·로케이션", path: "/warehouses", screen: "관리자_운영_화면.pdf" },
@@ -63,5 +63,8 @@ export const MENUS: MenuItem[] = MENU_GROUPS.flatMap((g) => g.items);
 
 /** 지금 경로가 이 메뉴(또는 그 상세·딸린 경로)인지 */
 export function menuActive(m: MenuItem, pathname: string): boolean {
-  return [m.path, ...(m.also ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const on = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  // 다른 메뉴의 경로가 이 메뉴 경로 아래에 있으면(/stocks 아래 /stocks/grade-standards) 그쪽만 켠다
+  if (MENUS.some((o) => o !== m && o.path.startsWith(`${m.path}/`) && on(o.path))) return false;
+  return [m.path, ...(m.also ?? [])].some(on);
 }

@@ -3,6 +3,7 @@ package com.shop.admin.query;
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.inventory.InventoryPolicy;
 import com.shop.inventory.mapper.StockAdminMapper;
 import com.shop.inventory.mapper.StockAdminMapper.Filter;
 import com.shop.stat.service.StatExcel;
@@ -55,6 +56,10 @@ public class AdminStockQueryService {
 
     public record More(List<Map<String, Object>> items, Long nextBefore) {}
 
+    /** 화면이 처음 읽는 값 (관리자 05, 구현 IM-583 A·IM-586 A): 브랜드·시즌·관리 분류 선택 목록과 실사 조정 승인 기준 수량 */
+    public record Options(List<Map<String, Object>> brands, List<Map<String, Object>> seasons, List<Map<String, Object>> categories,
+                          int stocktakeApprovalQty) {}
+
     public record Export(String fileName, byte[] body) {}
 
     static final List<Col> EXCEL = List.of(new Col("WAREHOUSE_NM", "창고"), new Col("STYLE_NO", "품번"), new Col("STYLE_NM", "상품명"),
@@ -71,11 +76,13 @@ public class AdminStockQueryService {
 
     private final StockAdminMapper mapper;
     private final ActionLogWriter actionLog;
+    private final InventoryPolicy policy;
     private final Clock clock;
 
-    public AdminStockQueryService(StockAdminMapper mapper, ActionLogWriter actionLog, Clock clock) {
+    public AdminStockQueryService(StockAdminMapper mapper, ActionLogWriter actionLog, InventoryPolicy policy, Clock clock) {
         this.mapper = mapper;
         this.actionLog = actionLog;
+        this.policy = policy;
         this.clock = clock;
     }
 
@@ -90,6 +97,10 @@ public class AdminStockQueryService {
         long total = mapper.countStocks(f);
         if (total == 0) return new Page(pg, sz, 0, zeroTotals(), List.of());
         return new Page(pg, sz, total, mapper.sumStocks(f), mapper.findStocks(f, (pg - 1) * sz, sz));
+    }
+
+    public Options options() {
+        return new Options(mapper.findBrandOptions(), mapper.findSeasonOptions(), mapper.findCategoryOptions(), policy.stocktakeApprovalQty());
     }
 
     /** 엑셀 (IM-504 A, IM-509 A). 작업 로그는 따로 커밋 (ActionLogWriter REQUIRES_NEW) */

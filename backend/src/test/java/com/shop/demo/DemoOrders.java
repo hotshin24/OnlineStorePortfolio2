@@ -10,6 +10,8 @@ import com.shop.delivery.service.DeliveryCompletionService;
 import com.shop.delivery.service.WarehouseWorkService;
 import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
 import com.shop.delivery.service.WarehouseWorkService.PackLine;
+import com.shop.inventory.service.InventoryReconService;
+import com.shop.inventory.service.StocktakeService;
 import com.shop.notification.service.NotificationSender;
 import com.shop.order.service.OrderCancelService;
 import com.shop.order.service.OrderCreateRequest;
@@ -59,6 +61,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 시계를 옮겨 가며 부르므로 모든 CHECK·이력·재고 원장·알림 행이 실제와 같다. 일정은 지난 30일, 고정 난수(20261216)라 같은 날 돌리면 같은 모양.
  * 결제 예외 3건(관리자 03, IM-564 A): 결과 불명 결제(조회 한도), 재시도 한도를 넘은 실패 취소, 조회 한도를 넘은 결과 불명 취소.
  * 가짜 PG에 결과를 준비하고 실제 처리기·배치를 불러 예외 처리함에 올린다(이 프로그램 안의 가짜 PG라 백엔드를 다시 띄우면 PG 재조회는 "거래 없음").
+ * 재고 사례(관리자 05, IM-585 A): 현장 발견 2건, 파손 실사 조정 1건, 불량으로 확인한 반품 1건은 실제 서비스로. 대사 차이 1건은 고객이 취소한 주문의 확보 1행을
+ * 해제가 빠진 것처럼 되돌린 뒤 실제 재고 대사 배치(최근 나흘 01:00)를 돌려 찾게 한다. 관리자 정정 해제로 풀 수 있다.
  * 백엔드 테스트 소스의 설정 클래스(@TestConfiguration 등)는 컴포넌트 검색에서 뺀다 (테스트 출력 폴더 클래스 제외).
  */
 public final class DemoOrders {
@@ -175,6 +179,9 @@ public final class DemoOrders {
         final FakePgClient pg;
         final RefundProcessor refunds;
         final PaymentBatchService paymentBatch;
+        final StocktakeService stocktake;
+        final InventoryReconService recon;
+        boolean defectiveReturned;
         final Random rnd = new Random(20261216);
         final List<Event> events = new ArrayList<>();
         final Map<String, Integer> done = new LinkedHashMap<>();
@@ -195,6 +202,8 @@ public final class DemoOrders {
             pg = c.getBean(FakePgClient.class);
             refunds = c.getBean(RefundProcessor.class);
             paymentBatch = c.getBean(PaymentBatchService.class);
+            stocktake = c.getBean(StocktakeService.class);
+            recon = c.getBean(InventoryReconService.class);
         }
 
         void run() {
@@ -215,6 +224,7 @@ public final class DemoOrders {
                 }
             }
             exceptions(members, today);
+            stockCases(today, now);
             events.sort(Comparator.comparing(Event::at).thenComparingInt(Event::seq));
             for (Event e : events) {
                 if (e.order().failed && !e.what().equals("주문")) continue;
@@ -286,6 +296,45 @@ public final class DemoOrders {
             at = today.minusDays(3).atTime(16, 30);
             add(at, "주문", c, x -> create(x, true));
             add(at.plusMinutes(50), "취소 결과 불명", c, this::cancelUnknown);
+        }
+
+        /** 재고 사례 (IM-585 A). 주문과 상관없는 일이라 빈 Order를 하나씩 넘긴다 */
+        void stockCases(LocalDate today, LocalDateTime now) {
+            stockEvent(today.minusDays(4).atTime(10, 30), now, "현장 발견·실사 조정", () -> {
+                long stock = stockAt(40);
+                long ex = stocktake.registerFieldDiscovery(stock, WAREHOUSE, "보관 랙 A-03 선반에서 소매가 찢어진 1장 발견 (데모)").exception().stockExceptionId;
+                Map<String, Object> q = jdbc.queryForMap("SELECT NORMAL_QTY, DEFECTIVE_QTY FROM INV_STOCK WHERE STOCK_ID = ?", stock);
+                stocktake.adjust(ex, new StocktakeService.AdjustRequest(-1, 0, "DAMAGE", ((Number) q.get("NORMAL_QTY")).intValue(),
+                        ((Number) q.get("DEFECTIVE_QTY")).intValue(), "수선할 수 없어 폐기, 판매 수량에서 뺌 (데모)", null));
+            });
+            stockEvent(today.minusDays(2).atTime(16, 10), now, "현장 발견", () ->
+                    stocktake.registerFieldDiscovery(stockAt(120), WAREHOUSE, "랙 뒤에서 1장 발견 (데모)"));
+            stockEvent(today.minusDays(1).atTime(11, 40), now, "현장 발견", () ->
+                    stocktake.registerFieldDiscovery(stockAt(200), WAREHOUSE, "선반 수량이 장부보다 2장 적음, 다시 세는 중 (데모)"));
+            stockEvent(today.minusDays(1).atTime(21, 0), now, "해제가 빠진 확보", this::missRelease);
+            for (int d = 3; d >= 0; d--) {
+                LocalDateTime at = today.minusDays(d).atTime(1, 0);
+                events.add(new Event(at, seq++, "재고 대사", new Order(null, null), x -> recon.recon()));
+            }
+        }
+
+        void stockEvent(LocalDateTime at, LocalDateTime now, String what, Runnable action) {
+            if (at.isBefore(now)) events.add(new Event(at, seq++, what, new Order(null, null), x -> ActorContext.runAs(WORKER, action::run)));
+        }
+
+        /** 이천 정상 수량이 넉넉한 현재고 중 n번째 */
+        long stockAt(int n) {
+            return jdbc.queryForObject("SELECT STOCK_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? AND AVAILABLE_QTY >= 10 ORDER BY STOCK_ID LIMIT 1 OFFSET " + n,
+                    Long.class, WAREHOUSE);
+        }
+
+        /** 취소한 주문의 확보 1행을 할당으로 되돌림: 현재고 할당 수량은 이미 줄어 있어 내부 대사 ②가 차이를 찾는다 (데모용으로만 DB를 직접 고침) */
+        void missRelease() {
+            long id = jdbc.queryForObject("SELECT STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED'"
+                    + " AND RELEASE_REASON_CD IN ('ORDER_CANCELED', 'SHIPMENT_REQUEST_CANCELED') AND SHIPPED_QTY = 0 AND RELEASED_QTY = COMMITTED_QTY"
+                    + " ORDER BY STOCK_COMMITMENT_ID DESC LIMIT 1", Long.class);
+            jdbc.update("UPDATE INV_STOCK_COMMITMENT SET STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED', RELEASED_QTY = 0, RELEASE_REASON_CD = NULL,"
+                    + " LAST_RELEASED_AT = NULL, CLOSED_AT = NULL WHERE STOCK_COMMITMENT_ID = ?", id);
         }
 
         /** PG가 계속 응답하지 않아 결과 불명 조회 배치가 한도에 닿아 예외 처리함으로 */
@@ -460,8 +509,11 @@ public final class DemoOrders {
                     + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ? ORDER BY i.ORDER_ITEM_SN LIMIT 1", o.orderId);
             long itemId = ((Number) it.get("ORDER_ITEM_ID")).longValue();
             int qty = ((Number) it.get("ORDER_QTY")).intValue();
-            ActorContext.runAs(WORKER, () -> returns.confirm(itemId, WAREHOUSE, new ReturnRequest(qty, qty, 0, "PHONE", received,
-                    LocalDate.now(clock), "단순 변심 반품, 상품 상태 정상 (데모)", ((Number) it.get("ROW_VERSION_NO")).longValue())));
+            boolean bad = !defectiveReturned;   // 첫 반품은 불량으로 확인 (관리자 05 재고 화면의 불량 수량, IM-585 A)
+            ActorContext.runAs(WORKER, () -> returns.confirm(itemId, WAREHOUSE, new ReturnRequest(qty, bad ? 0 : qty, bad ? qty : 0, "PHONE", received,
+                    LocalDate.now(clock), bad ? "단순 변심 반품, 확인해 보니 화장품 얼룩이 있어 불량으로 (데모)" : "단순 변심 반품, 상품 상태 정상 (데모)",
+                    ((Number) it.get("ROW_VERSION_NO")).longValue())));
+            defectiveReturned = true;
         }
 
         void hold(Order o) {

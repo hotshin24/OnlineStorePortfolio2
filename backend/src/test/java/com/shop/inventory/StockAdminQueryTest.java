@@ -53,6 +53,7 @@ class StockAdminQueryTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired AdminStockQueryService stocks;
+    @Autowired com.shop.inventory.service.StockExceptionService exceptions;
     @Autowired MockMvc mvc;
     @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
@@ -190,6 +191,7 @@ class StockAdminQueryTest {
         mvc.perform(kim.with(get("/api/admin/stocks/export"))).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         Login bsn = login("wh.bsn", 22);
+        mvc.perform(bsn.with(get("/api/admin/stocks/options"))).andExpect(status().isOk()).andExpect(jsonPath("$.brands").isArray());   // 물류 역할은 상품 마스터 권한이 없다
         mvc.perform(bsn.with(get("/api/admin/stocks/" + ichStock))).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         mvc.perform(bsn.with(get("/api/admin/stocks/" + bsnStock))).andExpect(status().isOk())
@@ -210,6 +212,56 @@ class StockAdminQueryTest {
         assertThat(n(logs.get(0).get("ADMIN_USER_ID"))).isEqualTo(21);
         long rows = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_ID = 1 AND (STOCK_GRADE_CD = 'A' OR STOCK_GRADE_EVAL_YM IS NULL)", Long.class);
         assertThat(logs.get(0).get("REFERENCE_JSON").toString()).contains("\"rows\": " + rows);
+    }
+
+    @Test
+    @DisplayName("선택 목록(IM-583 A): 브랜드·시즌·관리 분류 전부, 하위 분류는 상위 바로 아래, 승인 기준 수량. 확보 행은 주문번호(IM-584 A)")
+    void optionsAndOrderNo() {
+        AdminStockQueryService.Options o = stocks.options();
+        assertThat(o.brands()).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_BRAND WHERE DELETED_AT IS NULL", Integer.class));
+        assertThat(o.seasons()).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_SEASON WHERE DELETED_AT IS NULL", Integer.class));
+        assertThat(o.categories()).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY WHERE DELETED_AT IS NULL", Integer.class));
+        assertThat(o.stocktakeApprovalQty()).isEqualTo(10);
+        Set<String> seen = new java.util.HashSet<>();
+        String large = null, middle = null;
+        for (Map<String, Object> c : o.categories()) {
+            String path = (String) c.get("CATEGORY_PATH_KEY_VAL");
+            long level = n(c.get("CATEGORY_LEVEL_VAL"));
+            if (level == 1) large = path;
+            else if (level == 2) middle = path;
+            if (level == 2) assertThat(path).startsWith(large + "/");
+            if (level == 3) assertThat(path).startsWith(middle + "/");
+            assertThat(seen.add(path)).isTrue();
+        }
+        for (Map<String, Object> r : jdbc.queryForList("SELECT c.STOCK_COMMITMENT_ID, c.STOCK_ID, c.STOCK_COMMITMENT_STATUS_CD, o.ORDER_NO FROM INV_STOCK_COMMITMENT c"
+                + " JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID"))
+            assertThat(stocks.commitments(n(r.get("STOCK_ID")), (String) r.get("STOCK_COMMITMENT_STATUS_CD"), null).items())
+                    .anySatisfy(c -> {
+                        assertThat(c.get("STOCK_COMMITMENT_ID")).isEqualTo(r.get("STOCK_COMMITMENT_ID"));
+                        assertThat(c.get("ORDER_NO")).isEqualTo(r.get("ORDER_NO"));
+                    });
+    }
+
+    @Test
+    @DisplayName("예외 대상 상품(IM-584 A): 현재고 대상은 그 행, 입고 예정 대상은 도착 현재고의 상품·수량. 목록과 상세가 같음")
+    void exceptionTarget() {
+        var list = exceptions.list(null, null, null, null, null);
+        assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION", Integer.class)).isNotEmpty();
+        boolean plan = false;
+        for (var v : list) {
+            if (v.stockId == null && v.inboundPlanId == null) continue;
+            long target = v.stockId != null ? v.stockId
+                    : jdbc.queryForObject("SELECT STOCK_ID FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Long.class, v.inboundPlanId);
+            plan |= v.stockId == null;
+            Map<String, Object> s = stocks.stock(target);
+            assertThat(v.targetStockId).isEqualTo(target);
+            assertThat(v.skuNo).isEqualTo(s.get("SKU_NO"));
+            assertThat(v.styleNm).isEqualTo(s.get("STYLE_NM"));
+            assertThat(v.warehouseNm).isEqualTo(s.get("WAREHOUSE_NM"));
+            assertThat(v.normalQty).isEqualTo(((Number) s.get("NORMAL_QTY")).intValue());
+            assertThat(exceptions.detail(v.stockExceptionId).skuNo).isEqualTo(v.skuNo);
+        }
+        assertThat(plan).as("입고 예정 대상 예외가 테스트 데이터에 있음").isTrue();
     }
 
     // ---------------------------------------------------------------- 도우미

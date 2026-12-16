@@ -16,6 +16,11 @@ import { RefundDetailPage } from "./pages/payments/RefundDetailPage";
 import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { StockListPage } from "./pages/stocks/StockListPage";
+import { StockDetailPage } from "./pages/stocks/StockDetailPage";
+import { StockExceptionListPage } from "./pages/stocks/StockExceptionListPage";
+import { StockExceptionDetailPage } from "./pages/stocks/StockExceptionDetailPage";
+import { ReconRunListPage } from "./pages/stocks/ReconRunListPage";
 import type { ReactNode } from "react";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
@@ -36,6 +41,14 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   DLV_SHIPMENT: [
     { path: "shipments", element: <ShipmentListPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
+  ],
+  // 관리자 05 재고: 재고·예외·대사 실행, 탭은 목록 3개에만 (IM-582 A). 창고 이동·세트 풀기는 관리자 06 (IM-581 B)
+  INV_STOCK: [
+    { path: "stocks", element: <StockListPage /> },
+    { path: "stocks/:stockId", element: <StockDetailPage /> },
+    { path: "stock-exceptions", element: <StockExceptionListPage /> },
+    { path: "stock-exceptions/:id", element: <StockExceptionDetailPage /> },
+    { path: "stock-recon-runs", element: <ReconRunListPage /> },
   ],
 };
 

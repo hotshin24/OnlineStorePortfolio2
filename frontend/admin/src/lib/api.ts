@@ -36,3 +36,19 @@ export async function adminCall<T>(path: string, init: RequestInit = {}): Promis
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
+
+/** 파일 내려받기 (관리자 05 엑셀): 오류는 adminCall과 같은 ApiError, 성공이면 서버가 준 파일 이름으로 저장 */
+export async function adminDownload(path: string): Promise<void> {
+  const res = await fetch(path, { credentials: "same-origin" });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string };
+    throw { status: res.status, code: body.code, detail: body.detail } satisfies ApiError;
+  }
+  const m = (res.headers.get("Content-Disposition") ?? "").match(/filename\*=UTF-8''([^;]+)/);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = m ? decodeURIComponent(m[1]) : "download.xlsx";
+  a.click();
+  URL.revokeObjectURL(url);
+}

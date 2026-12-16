@@ -1,0 +1,106 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 05 재고 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<body>
+<h1>관리자 05. 재고 태그 트리</h1>
+<div class="meta">확정 2026-12-16 · 구현 결정 IM-581~IM-586 (모두 추천안, IM-581만 B, reviewelio24 계정) · 참고: 설계 화면 <code>관리자_재고_화면.pdf</code> ①~㉒, 재고 조회 구현 IM-504~IM-509, 대사·예외 IM-293~IM-301, 실사 조정·정정 IM-302~IM-312</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx SCREENS.INV_STOCK  stocks, stocks/:stockId, stock-exceptions, stock-exceptions/:id, stock-recon-runs
+config/menu.ts  also /stock-exceptions, /stock-recon-runs
+
+/stocks  StockListPage  (설계 ①~⑪⑬⑮)
+├─ h1 &quot;재고&quot;                          [열람 사유 칸 없음: 개인정보가 없는 화면]
+├─ StockTabs (공용 LinkTabs)  재고 · 재고 예외 (확인 중 건수) · 대사 실행
+├─ form.filters  ← useSearchForm (공용)
+│   창고 ▾ · 브랜드 ▾ · 시즌 ▾ · 관리 분류 ▾(하위 포함) · 품번 · SKU 번호 · 바코드
+│   판매 상태 ▾ · 등급 ▾ · 구성 ▾ · 정렬 ▾ 4   (공용 SelectField, 목록은 options API)
+│   ☐ 일반 주문 품절 ☐ 판매 가능 0 ☐ 안전 재고 수동 ☐ 검수 대기 ☐ 불량 ☐ 보류 ☐ 확인 중 예외
+├─ countRow  목록 n건 · 조회 시각 · [열 너비 처음대로] · [엑셀 다운로드] (EXPORT)
+├─ table (공용 Table fixed + ColumnResizer, localStorage &quot;stocks&quot;)
+│    상품(Link, 컬러/사이즈·SKU) · 창고 · 등급 · 판매 가능 · 일반 주문 · 안전 · 정상
+│    · 예약 · 할당 · 검수 · 불량 · 보류 · 실물 · 표시(품절 n일째, 예외 n, 이동 중 n)
+│    └─ tfoot 조건 전체 합계 (새 공용 모양 Table.module.css)
+└─ Pagination (공용)
+
+/stocks/:stockId  StockDetailPage  (⑯ 중 1차)
+├─ Link &quot;← 재고 목록&quot; · h1 상품 컬러 / 사이즈 · p SKU·품번·바코드·창고·판매 상태
+├─ div.grid  section.card 수량(계산식) · [현장 발견 등록] (WRITE) / section.card 기본 정보·다른 창고
+├─ section 확인 중 예외 (있을 때)  → 예외 상세 Link
+├─ section 재고 확보  상태 ▾ · 주문번호(Link) · 확보·출고·해제·남음 · [더 보기]
+├─ section 진행 중 창고 이동 (있을 때)
+└─ section 수불 원장  업무 일자 ~ · 사유 · 증감 4칸 · 근거(출고 요청·예외 Link) · 메모 · 처리 · [더 보기]
+
+/stock-exceptions  StockExceptionListPage  (⑰)  처음은 확인 중만
+├─ StockTabs · form.filters  상태 ▾ · 유형 ▾ 5 · 창고 ▾ · 감지 일자 ~
+└─ table  예외 · 감지 · 유형 · 상품 · 창고 · 장부 · 비교 · 차이 · 상태 · 내용
+
+/stock-exceptions/:id  StockExceptionDetailPage  (⑱~㉑)
+├─ h1 재고 예외 #ID + 상태 · section.card 대상 재고(지금 수량) · section.card 대사 차이
+└─ section 처리 내용  현장 발견 [실사 조정] · 대사 ②③ [관리자 정정 해제] · [조정 없음] / 신호 [처리 완료]
+
+/stock-recon-runs  ReconRunListPage  (㉒)  유형 ▾ · 기준일 ~ · 상태 · 결과 · 비교·차이·새 예외
+
+StockDialogs (공용 Dialog + DialogParts)  Discovery · Stocktake · Correction · Close · RequesterField
+lib/stocks.ts · lib/api.ts adminDownload (새 공용)</pre></div>
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-581 B</td><td>재고 목록·상세·엑셀, 예외 처리 4가지, 대사 실행. 창고 이동·세트 풀기는 관리자 06</td></tr>
+<tr><td>IM-582 A</td><td>경로를 나누고 목록 3개에만 탭, 예외 탭에 확인 중 건수</td></tr>
+<tr><td>IM-583 A</td><td>브랜드·시즌·관리 분류 선택 목록을 재고 조회 권한으로 읽는 새 API</td></tr>
+<tr><td>IM-584 A</td><td>예외에 상품·창고·지금 수량, 확보에 주문번호·출고 요청 번호</td></tr>
+<tr><td>IM-585 A</td><td>데모: 현장 발견 2, 파손 실사 조정 1, 불량 반품 1, 해제가 빠진 확보로 만든 대사 차이 1</td></tr>
+<tr><td>IM-586 A</td><td>승인 기준(10장)을 넘으면 승인 권한자만, 요청 관리자를 골라 한 번에 넣음</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>GET /api/admin/stocks/options</code>, <code>StockAdminMapper.xml</code>, <code>ReconMapper.xml</code>, <code>StockExceptionView</code>, 테스트 <code>StockAdminQueryTest</code> 2개 더함</li>
+<li>데모: <code>DemoOrders.stockCases</code></li>
+<li>사이드바: 재고 등급 기준을 열면 재고 메뉴까지 켜지던 것을 고침</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, 재고 조회·대사·실사 테스트 통과</li>
+<li>브라우저(임시 DB): 물류 계정 검색·엑셀·정정 해제·실사 조정·승인 안내, 최고 관리자 승인 조정·현장 발견 등록·조정 없음, MD 조회 전용, 390px</li>
+<li>남은 것: 창고 이동·세트 풀기·되묶기(관리자 06), 기초 재고 입력(백엔드 없음), 안전 재고 일괄 변경·보류 건(2차)</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-16, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_05_list.png" style="width:130mm">재고 목록</div>
+<div class="shot"><img src="img/admin_05_detail.png" style="width:130mm">재고 상세 (불량이 있는 재고)</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (예외 · 처리 창 · 모바일 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_05_exceptions.png" style="width:68mm">재고 예외 목록</div>
+<div class="shot"><img src="img/admin_05_correct.png" style="width:68mm">관리자 정정 해제</div>
+<div class="shot"><img src="img/admin_05_approve.png" style="width:68mm">승인 기준을 넘는 실사 조정 (최고 관리자)</div>
+<div class="shot"><img src="img/admin_05_mobile.png" style="height:100mm">목록 390px</div>
+</div>
+</body></html>

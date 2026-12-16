@@ -281,3 +281,23 @@
 .stepDone {
   color: var(--c-text-muted) !important;
 }
+
+/* 체크 상자가 많아 줄이 바뀌는 검색 줄 (관리자 05 재고 목록) */
+.checksWrap {
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 36px;
+}
+
+/* 서버가 줄바꿈으로 이어 붙인 처리 내용 (관리자 05 재고 예외) */
+.lines {
+  white-space: pre-line;
+}
+
+/* 구역 제목 오른쪽의 날짜 범위 (관리자 05 수불 원장) */
+.dates {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+}

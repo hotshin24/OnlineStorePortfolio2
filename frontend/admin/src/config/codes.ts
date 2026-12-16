@@ -565,6 +565,199 @@ export const WAYBILL_MANUAL_CHECK_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
+/** STOCK_LEDGER_REASON_CD (수불 원장 사유) */
+export const STOCK_LEDGER_REASON: CodeList = [
+  ["PRODUCTION_INBOUND", "생산 입고"],
+  ["INBOUND_INSPECTION", "입고 검수"],
+  ["RETURN_INBOUND", "반품 입고"],
+  ["DIRECT_RETURN_INBOUND", "고객 직접 반품 입고"],
+  ["RETURN_INSPECTION", "반품 검수"],
+  ["RETURNED_INBOUND", "반송 입고"],
+  ["RETURNED_INSPECTION", "반송 검수"],
+  ["CUSTOMER_WITHDRAWAL_RETURN", "고객 철회 반품"],
+  ["SALES_SHIPMENT", "판매 출고"],
+  ["RESHIP_SHIPMENT", "재발송 출고"],
+  ["NON_ORDER_SHIPMENT", "비주문 출고"],
+  ["HOLD_SET", "보류 설정"],
+  ["HOLD_RELEASE", "보류 해제"],
+  ["DEFECT_TRANSFER", "불량 전환"],
+  ["DEFECT_RELEASE", "불량 해제"],
+  ["REPAIR_RETURN", "수선 복귀"],
+  ["DISPOSAL", "폐기"],
+  ["VENDOR_RETURN", "업체 반품"],
+  ["BULK_SALE", "일괄 매각"],
+  ["STOCKTAKE_ADJUSTMENT", "실사 조정"],
+  ["OPENING_STOCK", "기초 재고"],
+  ["TRANSFER_OUT", "창고 이동 출고"],
+  ["TRANSFER_IN", "창고 이동 입고"],
+  ["SET_BREAKDOWN_OUT", "세트 풀기 출고"],
+  ["SET_BREAKDOWN_IN", "세트 풀기 입고"],
+  ["SET_ASSEMBLY_OUT", "되묶기 출고"],
+  ["SET_ASSEMBLY_IN", "되묶기 입고"],
+];
+
+/** ADJUSTMENT_DETAIL_REASON_CD (실사 조정 세부 사유) */
+export const ADJUSTMENT_DETAIL_REASON: CodeList = [
+  ["LOSS", "분실"],
+  ["DAMAGE", "파손"],
+  ["FOUND", "초과 발견"],
+  ["INPUT_ERROR", "입력 오류 정정"],
+  ["UNKNOWN", "원인 불명"],
+  ["TRANSFER_LOSS", "이동 중 분실"],
+  ["PICK_SHORTAGE", "피킹 결품"],
+];
+
+/** 화면에서 고르는 실사 조정 세부 사유 (이동 중 분실·피킹 결품은 그 처리가 넣음) */
+export const STOCKTAKE_REASON: CodeList = [
+  ["LOSS", "분실"],
+  ["DAMAGE", "파손"],
+  ["FOUND", "초과 발견"],
+  ["INPUT_ERROR", "입력 오류 정정"],
+  ["UNKNOWN", "원인 불명"],
+];
+
+/** STOCK_COMMITMENT_STATUS_CD */
+export const STOCK_COMMITMENT_STATUS: CodeList = [
+  ["RESERVED", "예약"],
+  ["RESERVED_INBOUND", "입고 예정 예약"],
+  ["ALLOCATED", "할당"],
+  ["WAITING_INBOUND", "입고 대기"],
+  ["WAITING_INBOUND_PLAN", "차수 배정 대기"],
+  ["CLOSED", "종결"],
+];
+
+/** RELEASE_REASON_CD (재고 확보 해제 사유) */
+export const STOCK_RELEASE_REASON: CodeList = [
+  ["PAYMENT_EXPIRED", "결제 만료"],
+  ["PAYMENT_FAILED", "결제 실패"],
+  ["REPLACED_BY_NEW_ORDER", "새 주문으로 대체"],
+  ["ORDER_CANCELED", "주문 취소"],
+  ["GIFT_OPTION_CHANGED", "선물 옵션 변경"],
+  ["OPTION_CHANGED", "출고 전 옵션 변경"],
+  ["GIFT_REJECTED", "선물 거절"],
+  ["GIFT_TIMEOUT", "선물 입력 기한 경과"],
+  ["OUT_OF_STOCK", "결품"],
+  ["SHIPMENT_REQUEST_CANCELED", "출고 요청 취소"],
+  ["SUPPLY_UNAVAILABLE", "공급 곤란"],
+  ["INBOUND_PLAN_WAIT_EXPIRED", "차수 배정 대기 만료"],
+  ["WAREHOUSE_TRANSFER", "창고 이동 전환"],
+  ["ADMIN_CORRECTION", "관리자 정정"],
+];
+
+/** STOCK_COMPOSITION_TYPE_CD */
+export const STOCK_COMPOSITION_TYPE: CodeList = [
+  ["SINGLE", "단품"],
+  ["MULTI_PACK", "멀티팩"],
+  ["SET", "세트"],
+];
+
+/** STOCK_EXCEPTION_TYPE_CD */
+export const STOCK_EXCEPTION_TYPE: CodeList = [
+  ["INV_WMS_RECONCILIATION", "INV·WMS 대사 차이"],
+  ["INTERNAL_RECON_PHYSICAL", "내부 대사 ① 실물"],
+  ["INTERNAL_RECON_COMMITMENT", "내부 대사 ② 확보"],
+  ["INTERNAL_RECON_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
+  ["INTERNAL_RECON_HOLD", "내부 대사 ⑤ 보류"],
+  ["INTERNAL_RECON_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["INTERNAL_RECON_FREEBIE", "내부 대사 ⑦ 사은품 예약"],
+  ["INTERNAL_RECON_MONTHLY", "내부 대사 ④ 월 수불"],
+  ["FIELD_DISCOVERY", "현장 발견"],
+  ["EXPIRED_RESERVATION", "만료 지난 예약"],
+  ["INSPECTION_BACKLOG", "검수 대기 적체"],
+  ["OVERDUE_INBOUND_PLAN", "예정일 지난 미입고"],
+  ["LONG_HOLD", "오래된 보류"],
+  ["RESTOCK_DEMAND", "재입고 수요"],
+  ["LOW_STOCK", "리오더 기준 도달"],
+];
+
+/** 1차에 생기는 재고 예외 유형 (검색 칸, IC-540 A) */
+export const STOCK_EXCEPTION_TYPE_P1: CodeList = [
+  ["INTERNAL_RECON_COMMITMENT", "내부 대사 ② 확보"],
+  ["INTERNAL_RECON_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
+  ["INTERNAL_RECON_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["FIELD_DISCOVERY", "현장 발견"],
+  ["OVERDUE_INBOUND_PLAN", "예정일 지난 미입고"],
+];
+
+/** 1차 내부 대사 유형 3개 (IM-294 B) */
+export const RECON_TYPE_P1: CodeList = [
+  ["INTERNAL_RECON_COMMITMENT", "내부 대사 ② 확보"],
+  ["INTERNAL_RECON_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
+  ["INTERNAL_RECON_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+];
+
+/** STOCK_EXCEPTION_STATUS_CD */
+export const STOCK_EXCEPTION_STATUS: CodeList = [
+  ["CHECKING", "확인 중"],
+  ["ADJUSTED", "조정 완료"],
+  ["NO_ADJUSTMENT", "조정 없음"],
+  ["RESOLVED", "처리 완료"],
+];
+
+/** RECONCILIATION_BUCKET_CD (대사 수량 구분) */
+export const RECON_BUCKET: CodeList = [
+  ["PHYSICAL_TOTAL", "실물 합계"],
+  ["NORMAL", "정상"],
+  ["INSPECTION_PENDING", "검수 대기"],
+  ["DEFECTIVE", "불량"],
+  ["HOLD", "보류"],
+  ["RESERVED", "예약"],
+  ["ALLOCATED", "할당"],
+  ["INBOUND_PLAN_COMMITTED", "입고 예정 확보"],
+  ["HOLD_SET", "보류 설정"],
+  ["HOLD_RELEASE", "정상 해제"],
+  ["HOLD_TO_DEFECT", "불량 전환"],
+  ["TRANSFER_SHIPPED", "이동 출고"],
+  ["TRANSFER_RECEIVED", "이동 입고"],
+];
+
+/** RECONCILIATION_RUN_STATUS_CD */
+export const RECON_RUN_STATUS: CodeList = [
+  ["RUNNING", "실행 중"],
+  ["COMPLETED", "완료"],
+  ["FAILED", "실패"],
+];
+
+/** RUN_OUTCOME_CD (대사 결과) */
+export const RECON_OUTCOME: CodeList = [
+  ["MATCHED", "일치"],
+  ["DIFFERENCE_FOUND", "차이 발견"],
+  ["NO_TARGET", "비교 대상 없음"],
+  ["PARTIAL", "일부만 비교"],
+];
+
+/** INBOUND_PLAN_STATUS_CD (창고 이동 상태) */
+export const INBOUND_PLAN_STATUS: CodeList = [
+  ["PLANNED", "예정"],
+  ["PARTIALLY_RECEIVED", "일부 입고"],
+  ["COMPLETED", "완료"],
+  ["CANCELED", "취소"],
+];
+
+/** SKU SALE_STATUS_CD (상품 판매 상태, 재고 품절과 별개) */
+export const SKU_SALE_STATUS: CodeList = [
+  ["READY", "판매 준비"],
+  ["ON_SALE", "판매 중"],
+  ["SUSPENDED", "판매 중지"],
+  ["DISCONTINUED", "단종"],
+];
+
+/** 재고 등급 (UNRATED는 검색 칸 전용: 산정 연월이 없음) */
+export const STOCK_GRADE: CodeList = [
+  ["A", "A"],
+  ["B", "B"],
+  ["C", "C"],
+  ["UNRATED", "미산정"],
+];
+
+/** 재고 목록 정렬 (IM-506 A) */
+export const STOCK_SORT: CodeList = [
+  ["ORDERABLE", "일반 주문 가능 적은 순"],
+  ["SOLD_OUT", "품절 오래된 순"],
+  ["LAST_OUTBOUND", "오래 안 나간 순"],
+  ["LAST_INBOUND", "최근 입고 순"],
+];
+
 /** 창고 (시드 SCM_WAREHOUSE: ID → 이름, 1차 2곳) */
 export const WAREHOUSE: CodeList = [
   ["1", "이천 출고 센터 (ICH01)"],
