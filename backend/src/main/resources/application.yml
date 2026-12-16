@@ -14,7 +14,13 @@ spring:
       max-request-size: 211MB
   flyway:
     # db/migration/ = DDL 생성기 출력 V1~V12 + 시드 V13 (IM-4 A). 정식 배포 전까지 파일을 다시 생성해 덮어쓰므로, 바뀌면 로컬 DB를 docker compose down -v로 비운다
-    locations: classpath:db/migration
+    # 테이블을 만드는 소유 계정. 앱 계정(datasource)에는 구조 변경 권한이 없다 (SY-29 A)
+    user: ${MYSQL_OWNER_USER:shop_owner}
+    password: ${MYSQL_OWNER_PASSWORD:change-me-owner}
+    # db/callback: 마이그레이션 뒤마다 앱 계정 권한을 다시 준다
+    locations: classpath:db/migration,classpath:db/callback
+    placeholders:
+      appUser: ${MYSQL_USER:shop_app}
     validate-on-migrate: true
 
 # API 문서 (구현 IM-342 A). 기본은 꺼 두고 로컬 실행 때만 SHOP_OPENAPI_ENABLED=true (.env). 회원·관리자 명세를 따로 둬 두 화면 앱이 자기 타입만 생성한다

@@ -5,19 +5,29 @@
 services:
   mysql:
     image: mysql:8.4
-    container_name: shop-mysql
+    container_name: ${SHOP_MYSQL_CONTAINER:-shop-mysql}
     restart: unless-stopped
+    user: mysql   # root로 시작하면 이미지 준비 단계가 키 파일을 root 소유로 만들어 서버가 읽지 못한다
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env에 MYSQL_ROOT_PASSWORD를 적는다}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-shop}
-      MYSQL_USER: ${MYSQL_USER:-shop_app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 적는다}
+      # 이미지가 만드는 계정은 소유 계정(Flyway 전용), 앱 계정은 db/init이 만든다 (SY-29 A)
+      MYSQL_USER: ${MYSQL_OWNER_USER:-shop_owner}
+      MYSQL_PASSWORD: ${MYSQL_OWNER_PASSWORD:?.env에 MYSQL_OWNER_PASSWORD를 적는다}
+      SHOP_APP_USER: ${MYSQL_USER:-shop_app}
+      SHOP_APP_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 적는다}
       TZ: Asia/Seoul
     ports:
       - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./db/conf/my.cnf:/etc/mysql/conf.d/shop.cnf:ro
+      # 저장 암호화 (MY-11 A): 키는 데이터와 다른 볼륨에 둔다
+      - mysql-keyring:/var/lib/mysql-keyring
+      - ./db/keyring/encryption.cnf:/etc/mysql/conf.d/shop-encryption.cnf:ro
+      - ./db/keyring/mysqld.my:/usr/sbin/mysqld.my:ro
+      - ./db/keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
@@ -27,3 +37,5 @@ services:
 
 volumes:
   mysql-data:
+  # 암호화 키. 이 볼륨을 잃으면 mysql-data를 읽을 수 없다 (down -v는 둘 다 지움)
+  mysql-keyring:

@@ -42,6 +42,7 @@ dependencies {
 // Flyway 파일은 저장소의 db/migration/ (DDL 생성기 출력, IM-1 A·IM-4 A)을 classpath:db/migration으로 넣는다
 tasks.processResources {
     from("../db/migration") { into("db/migration") }
+    from("../db/callback") { into("db/callback") }   // 마이그레이션 뒤 앱 계정 권한 (SY-29 A)
 }
 // 테스트 DB 서버 설정: 로컬 DB와 같은 db/conf/my.cnf. Testcontainers MySQL은 /etc/mysql/conf.d를 통째로 덮으므로 설정 폴더로 넘긴다
 tasks.processTestResources {

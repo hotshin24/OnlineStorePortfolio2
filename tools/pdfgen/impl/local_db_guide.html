@@ -25,7 +25,7 @@ li { margin: 2px 0; }
 </style></head><body>
 
 <h1>로컬 DB 사용법</h1>
-<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-08 V1~V13·관리자 로그인 기준 보완) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
+<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-08 V1~V13·관리자 로그인 기준 보완, 2026-12-17 저장 암호화·계정 분리) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
 
 <div class="box">
 <b>요약.</b> 저장소 루트의 <code>compose.yaml</code>이 MySQL 8.4 컨테이너 <code>shop-mysql</code> 하나를 띄운다.
@@ -46,11 +46,19 @@ li { margin: 2px 0; }
 <tr><th>항목</th><th>기본값</th><th>뜻</th></tr>
 <tr><td><code>MYSQL_ROOT_PASSWORD</code></td><td><code>change-me-root</code></td><td>관리자(root) 비밀번호</td></tr>
 <tr><td><code>MYSQL_DATABASE</code></td><td><code>shop</code></td><td>만들 DB 이름</td></tr>
-<tr><td><code>MYSQL_USER</code></td><td><code>shop_app</code></td><td>앱이 쓰는 계정 (<code>shop</code> DB에만 권한)</td></tr>
+<tr><td><code>MYSQL_USER</code></td><td><code>shop_app</code></td><td>앱이 쓰는 계정. 로그 테이블은 추가·조회만, 테이블 구조 변경 불가 (SY-29 A)</td></tr>
 <tr><td><code>MYSQL_PASSWORD</code></td><td><code>change-me-app</code></td><td>앱 계정 비밀번호</td></tr>
+<tr><td><code>MYSQL_OWNER_USER</code></td><td><code>shop_owner</code></td><td>소유 계정. Flyway가 테이블·프로시저를 만들 때만 쓴다</td></tr>
+<tr><td><code>MYSQL_OWNER_PASSWORD</code></td><td><code>change-me-owner</code></td><td>소유 계정 비밀번호</td></tr>
 <tr><td><code>MYSQL_PORT</code></td><td><code>3306</code></td><td>내 컴퓨터에서 접속할 포트</td></tr>
 </table>
 <div class="warn">비밀번호·계정 이름은 <b>처음 띄우기 전에</b> 바꿔야 적용된다. 이미 띄운 뒤 바꾸면 7번 표대로 볼륨을 지우고 다시 띄운다.</div>
+
+<div class="sec"><h3>저장 암호화와 계정 두 개 (2026-12-17)</h3>
+<ul>
+<li><b>저장 암호화 (MY-11 A):</b> 테이블, redo·undo 로그, binlog를 모두 암호화한다(<code>db/keyring/encryption.cnf</code>). 키는 데이터와 다른 볼륨 <code>mysql-keyring</code>에 있다. 이 볼륨을 잃으면 데이터를 읽을 수 없고, <code>docker compose down -v</code>는 둘 다 지운다. MySQL이 잠깐 쓰는 임시 파일은 암호화되지 않으며 재시작하면 비워진다. 로컬은 파일 키링이고, 운영은 KMS 키링으로 바꾼다.</li>
+<li><b>앱 계정 권한 (SY-29 A):</b> Flyway가 마이그레이션 뒤마다 <code>db/callback/afterMigrate__app_grants.sql</code>로 권한을 다시 준다. 접속 기록·관리자 작업 로그·데이터 변경 로그는 앱 계정이 고치거나 지울 수 없다.</li>
+</ul></div>
 
 <div class="sec"><h2>2. 띄우기·멈추기</h2>
 <table>
@@ -157,7 +165,7 @@ curl -H "X-Sales-Channel: PC" http://127.0.0.1:8080/api/products/MW26FWCT001</pr
 python3 tools/pdfgen/ddl/gen.py /tmp/ddl_out
 for f in $(ls /tmp/ddl_out | sort -V) V13__seed.sql; do
   [ -f /tmp/ddl_out/$f ] &amp;&amp; src=/tmp/ddl_out/$f || src=db/migration/$f
-  docker exec -i shop-mysql mysql -ushop_app -pchange-me-app shop &lt; $src
+  docker exec -i shop-mysql mysql -ushop_owner -pchange-me-owner shop &lt; $src
 done</pre>
 <p>손으로 넣은 DB에서는 Flyway 이력이 없어 <code>bootRun</code>이 "비어 있지 않은 스키마" 오류로 멈춘다. 백엔드를 띄우기 전에 비운다. 생성기·대응 파일·테스트 데이터를 고친 뒤 전체 검증은 <code>python3 tools/pdfgen/ddl/verify.py</code>(임시 컨테이너, 로컬 DB와 별개).</p>
 

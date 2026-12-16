@@ -1,4 +1,8 @@
 # 테스트 전용 키 (실제 데이터에 쓰지 않음). classpath:config/application.yml은 application.yml 값을 덮는다.
+# 테스트 컨테이너는 계정이 하나라 앱 계정 권한 콜백(db/callback)을 뺀다. 권한은 AppAccountPrivilegeTest가 따로 확인한다 (SY-29 A)
+spring:
+  flyway:
+    locations: classpath:db/migration
 shop:
   crypto:
     encryption-keys:

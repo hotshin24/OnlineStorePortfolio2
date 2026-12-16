@@ -1,0 +1,9 @@
+# InnoDB 저장 암호화 (DB 전환 결정 MY-11 A, 2026-12-17 구현). 테이블·redo·undo·binlog를 모두 암호화한다.
+# 키는 keyring 컴포넌트(mysqld.my, component_keyring_file.cnf)가 볼륨 mysql-keyring에 둔다. 데이터 볼륨만 유출되면 읽을 수 없다.
+# 로컬용 파일 키링이다. 운영은 KMS·Vault 키링으로 바꾼다. 테스트 컨테이너와 ddl/verify.py는 키링이 없어 이 파일을 쓰지 않는다.
+[mysqld]
+default_table_encryption = ON
+table_encryption_privilege_check = ON
+innodb_redo_log_encrypt = ON
+innodb_undo_log_encrypt = ON
+binlog_encryption = ON
