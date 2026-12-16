@@ -16,8 +16,13 @@ import java.time.Duration;
  * @param messageVendorId         알림톡·문자 업체 SYS_EXTERNAL_VENDOR ID (1차 DDL 밖이라 설정값, 테스트 데이터 업체 5) [확인 필요: 알림 업체 계약]
  * @param emailVendorId           이메일 업체 ID (테스트 데이터 업체 6)
  * @param pageSize                배치가 한 번에 잡는 행 수
+ * @param adConsentResultAlertDays 광고 수신 처리 결과 통지 감시 일수 AD_CONSENT_RESULT_ALERT_DAYS 10일 (NT-36 A, 법정 기한 14일 전에 알림, 구현 IM-534 A). 없으면 10
  */
 @ConfigurationProperties("shop.notification")
 public record NotificationProperties(Duration lockTimeout, int retryCount, Duration retryInterval, Duration resultInquiryWait,
-                                     int defaultRetentionMonths, int contractDocResendMax, long messageVendorId, long emailVendorId, int pageSize) {
+                                     int defaultRetentionMonths, int contractDocResendMax, long messageVendorId, long emailVendorId, int pageSize,
+                                     int adConsentResultAlertDays) {
+    public NotificationProperties {
+        if (adConsentResultAlertDays <= 0) adConsentResultAlertDays = 10;
+    }
 }

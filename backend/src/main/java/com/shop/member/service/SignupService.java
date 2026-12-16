@@ -42,10 +42,9 @@ import java.util.UUID;
 public class SignupService {
 
     /** 필수 동의 (17-3): 이용약관, 개인정보 수집·이용. DB CHECK와 같다. */
-    static final Set<String> REQUIRED = Set.of("TERMS_OF_SERVICE", "PRIVACY_NOTICE");
+    static final Set<String> REQUIRED = com.shop.member.domain.ConsentItems.REQUIRED;
     /** 동의(Y)일 때 문서 버전이 필요한 개인정보 동의 5개 (MBR_CONSENT TERMS_VER 설명) */
-    static final Set<String> VERSIONED_OPTIONAL = Set.of("MARKETING_PRIVACY_COLLECTION", "BODY_INFORMATION", "ADVERTISING_PLATFORM_SHARE",
-            "ANALYTICS_OVERSEAS_TRANSFER", "REFUND_ACCOUNT_STORAGE");
+    static final Set<String> VERSIONED_OPTIONAL = com.shop.member.domain.ConsentItems.VERSIONED_OPTIONAL;
     private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
 
     private final MemberMapper members;
@@ -58,12 +57,13 @@ public class SignupService {
     private final MemberProperties props;
     private final MemberPasswordPolicy policy;
     private final com.shop.common.history.StatusHistory history;
+    private final AdConsentNotices adNotices;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberProperties props,
-                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, Clock clock) {
+                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, Clock clock) {
         this.members = members;
         this.accounts = accounts;
         this.consents = consents;
@@ -74,6 +74,7 @@ public class SignupService {
         this.props = props;
         this.policy = policy;
         this.history = history;
+        this.adNotices = adNotices;
         this.clock = clock;
     }
 
@@ -159,11 +160,16 @@ public class SignupService {
             accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
                     .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)
                     .setPasswordChangeNextNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));
+            java.util.List<AdConsentNotices.Changed> joined = new java.util.ArrayList<>();
             for (SignupCommand.ConsentItem c : cmd.consents()) {
-                consents.insert(new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
+                ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
                         .setTermsVer(termsVer(c)).setConsentChangedAt(now).setConsentPathCd("JOIN")
-                        .setChannelCd(cmd.channelCd()).setRequestIp(cmd.requestIp()));
+                        .setChannelCd(cmd.channelCd()).setRequestIp(cmd.requestIp());
+                consents.insert(row);
+                joined.add(new AdConsentNotices.Changed(row, null));
             }
+            // 가입 직후 광고 수신 4개의 처리 결과를 한 메시지로 (C-116 A, C-301 A, 구현 IM-534 A): 체크하지 않은 항목은 거부
+            adNotices.request(memberId, joined);
             idv.setUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();
         }

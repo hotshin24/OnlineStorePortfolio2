@@ -1,10 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shop.member.mapper.ConsentMapper">
+    <sql id="upd">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="consentId">
         INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD,
-                                 CHANNEL_CD, REQUEST_IP, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                 CHANNEL_CD, REQUEST_IP, NOTICE_SENT_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{memberId}, #{consentItemCd}, 'Y', #{agreedYn}, #{termsVer}, #{consentChangedAt}, #{consentPathCd},
-                #{channelCd}, #{requestIp}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{channelCd}, #{requestIp}, #{noticeSentAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <select id="findCurrent" resultType="com.shop.member.domain.ConsentRow">
+        SELECT CONSENT_ID, MEMBER_ID, CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, NOTICE_SENT_AT
+          FROM MBR_CONSENT
+         WHERE MEMBER_ID = #{memberId} AND CURRENT_YN = 'Y'
+    </select>
+
+    <update id="retire">
+        UPDATE MBR_CONSENT SET CURRENT_YN = 'N', NOTICE_SENT_AT = NULL, <include refid="upd"/>
+         WHERE CONSENT_ID = #{consentId} AND CURRENT_YN = 'Y'
+    </update>
+
+    <update id="markResultNotified">
+        UPDATE MBR_CONSENT SET RESULT_NOTICE_SENT_AT = #{at}, <include refid="upd"/>
+         WHERE CONSENT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'ADVERTISING_PUSH', 'NIGHT_ADVERTISING')
+           AND RESULT_NOTICE_SENT_AT IS NULL
+    </update>
 </mapper>

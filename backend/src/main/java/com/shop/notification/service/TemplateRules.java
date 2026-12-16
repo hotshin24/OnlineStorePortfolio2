@@ -37,7 +37,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT, Set.of("알림종류", "업무번호", "발송번호"));
         VARIABLES.put(NotificationType.SYS_VERIFICATION_CODE, Set.of("인증번호"));
         VARIABLES.put(NotificationType.MBR_PASSWORD_RESET_LINK, Set.of("링크", "만료시각"));
-        VARIABLES.put(NotificationType.MBR_AD_CONSENT_RESULT, Set.of("동의여부", "채널", "처리일자"));
+        VARIABLES.put(NotificationType.MBR_AD_CONSENT_RESULT, Set.of("처리일자", "처리내용"));   // 알림 NT-63 A (동의행ID·의사표시일시는 업무 반영·감시용, 본문에 쓰지 않음)
     }
 
     private TemplateRules() {

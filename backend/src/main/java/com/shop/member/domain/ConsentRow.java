@@ -14,6 +14,7 @@ public class ConsentRow extends Audited {
     private String consentPathCd;
     private String channelCd;
     private String requestIp;
+    private LocalDateTime noticeSentAt;
 
     public Long getConsentId() { return consentId; }
     public ConsentRow setConsentId(Long v) { this.consentId = v; return this; }
@@ -33,4 +34,7 @@ public class ConsentRow extends Audited {
     public ConsentRow setChannelCd(String v) { this.channelCd = v; return this; }
     public String getRequestIp() { return requestIp; }
     public ConsentRow setRequestIp(String v) { this.requestIp = v; return this; }
+    /** 안내·통지 최근 발송 일시: 현재 행이 바뀌면 새 현재 행으로 옮긴다 (C-201 A) */
+    public LocalDateTime getNoticeSentAt() { return noticeSentAt; }
+    public ConsentRow setNoticeSentAt(LocalDateTime v) { this.noticeSentAt = v; return this; }
 }

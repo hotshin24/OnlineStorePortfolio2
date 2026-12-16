@@ -46,6 +46,12 @@ public interface NotificationMapper {
 
     List<Long> findActiveAdminsWithPermission(@Param("menu") String menu, @Param("action") String action, @Param("now") LocalDateTime now);
 
+    /**
+     * 광고 수신 처리 결과 통지 기한 감시 (NT-36 A, BT-69 A): 광고 동의 행 중 통지 일시가 비었고 의사 표시가 before보다 이른 행 (탈퇴 확정 회원 제외).
+     * SEND_ID = 그 행을 동의행ID 목록에 담은 통지의 시도 1 행 (없으면 NULL = 요청 없음)
+     */
+    List<java.util.Map<String, Object>> findOverdueAdConsents(@Param("before") LocalDateTime before);
+
     List<NotificationSendRow> findByBusinessRef(@Param("refs") List<String> refs);
 
     /** 탈퇴 확정: 그 회원의 대기 행 취소 (NT-24 A, 회원 C-262 A, 구현 IM-241 A). 보관 기한은 법정 통지 종류 60개월, 나머지 기본 */

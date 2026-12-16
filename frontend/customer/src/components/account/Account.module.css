@@ -133,6 +133,30 @@
 }
 
 /* ---------- My Profile */
+
+/* Communication Preferences (시안 .myProfile 마지막 div, 구현 IM-534 A): 위 선, 항목마다 굵은 이름 + 설명 + 갱신 일자 */
+.prefs {
+  margin-top: var(--sp50);
+  padding-top: var(--sp40);
+  border-top: 1px solid var(--c-text);
+}
+
+.prefRow {
+  margin-bottom: var(--sp15);
+}
+
+.prefLabel {
+  display: block;
+  font-weight: 500;
+}
+
+.prefDate {
+  display: block;
+  margin-top: var(--sp05);
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
 .actions {
   display: grid;
   gap: var(--sp20);

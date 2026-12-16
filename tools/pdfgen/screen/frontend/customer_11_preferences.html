@@ -1,0 +1,114 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 11 수신 동의 구역 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<body>
+<h1>고객 11. 내 계정 수신 동의 구역 (Communication Preferences) 태그 트리</h1>
+<div class="meta">확정 2026-12-16 · 구현 결정 IM-534~IM-537 (모두 추천안, wyffashion 계정) · 참고: 시안 <code>accountMyprofile.html</code>의 Communication Preferences(Email·SMS 체크), 회원 동의 관리 조(C-198, C-201, C-203, C-267, C-301), 알림 NT-36·NT-62·NT-63, 배치 BT-69, 고객 08 내 계정(IM-514 A로 미룬 일)</div>
+<div class="wrap">
+<div class="tree"><pre>app/account/page.tsx  (My Profile, 고객 08 그대로)
+└─ MyProfile
+   ├─ (기존) Account Information · 탈퇴 유예·비밀번호 안내
+   ├─ CommunicationPreferences  (새 components/account/CommunicationPreferences.tsx)
+   │  [탈퇴 유예 중이면 그리지 않음: 조회가 403]
+   │  section#preferences.prefs  (위 1px #333 선)
+   │  ├─ h2.sectionTitle "Communication Preferences"
+   │  ├─ p.text 안내 (Privacy Policy · Terms &amp; Conditions 링크,
+   │  │     "Order and delivery notices are always sent.")
+   │  └─ form
+   │     ├─ fieldset.fieldset &gt; legend "Promotional messages"
+   │     │    label.check.prefRow × 4  (Email · SMS · App push · At night)
+   │     │      input[type=checkbox]
+   │     │      span &gt; b.prefLabel 이름 + 설명
+   │     │           + span.prefDate "Agreed · updated 2026/12/16"
+   │     │    At night: SMS·App push가 모두 꺼지면 disabled·해제  (IM-537 A)
+   │     ├─ fieldset.fieldset &gt; legend "Use of personal information"
+   │     │    label.check.prefRow × 5  (IM-535 C)
+   │     │      Marketing use · Body measurements (coming soon) ·
+   │     │      Sharing with ad platforms (coming soon) ·
+   │     │      Transfer abroad for analytics · Yearly notice
+   │     ├─ p.notice[role=status] "Saved. We'll send you a confirmation…"
+   │     │  / p.alert[role=alert] 409 "changed elsewhere, reload"
+   │     └─ button.btnDark "Save preferences"  (바뀐 것 없으면 disabled,
+   │          바뀐 항목만 보냄, IM-536 A)
+   └─ (기존) Delete account 링크
+
+lib/account.ts  getConsents() · saveConsents(items)
+
+백엔드 (IM-534 A)
+GET /api/members/me/consents   → {items: [{item, agreed, changedAt}] × 9}
+PUT /api/members/me/consents   ← {items: [{item, agreed, seenChangedAt}]}
+  ConsentService.change
+  ├─ 항목 검사 (EDITABLE 9개, 중복 없음) → 400 CONSENT_ITEM_INVALID
+  ├─ 회원 행 FOR UPDATE · 정상 회원만 → 현재 행 다시 읽기
+  ├─ seenChangedAt ≠ 지금 값 → 409 CONSENT_CHANGED
+  ├─ 야간 = 문자·앱 푸시 중 하나가 Y일 때만               (IM-537 A)
+  ├─ 바뀐 항목마다: 이전 현재 행 N(NOTICE_SENT_AT 비움) → 새 행 Y
+  │    (경로 MY_PAGE, 채널, IP, 같은 의사 표시 일시, 버전·안내 일시 옮김)
+  └─ AdConsentNotices.request: 바뀐 광고 행이 있으면 통지 1건
+       키 MBR_AD_CONSENT_RESULT:{가장 작은 동의 행 ID}
+       변수 처리일자 · 처리내용("동의: … / 거부: … / 철회: …")
+            · 동의행ID [목록] · 의사표시일시
+가입 (SignupService): 같은 트랜잭션에서 광고 4행 통지 1건 (C-301 A)
+결과 반영 AdConsentNotices.apply: 목록의 광고 행에 RESULT_NOTICE_SENT_AT
+감시 SYS_NOTIFICATION_DEADLINE_MONITOR (매일 09:10, BT-69 A)
+  10일 지나도 통지 일시 빈 광고 행 → 최종 실패 관리자 알림
+  요청 있음: 통지마다 …:{발송 ID}:{관리자}:DEADLINE
+  요청 없음: 관리자마다 하루 …:NOT_REQUESTED:{yyyyMMdd}:{관리자}</pre></div>
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>번호</th><th>내용</th></tr>
+<tr><td>IM-534 A</td><td>조회·변경 API, 가입 통지 요청, 결과 반영, 템플릿 변수, 14일 감시 작업, 화면까지 모두</td></tr>
+<tr><td>IM-535 C</td><td>가입 때 받은 선택 동의 8개 + 이용·제공 내역 통지 (철회는 동의만큼 쉽게, 개인정보 보호법 37조)</td></tr>
+<tr><td>IM-536 A</td><td>Save preferences 버튼, 저장 한 번 = 통지 1건 (C-301 A)</td></tr>
+<tr><td>IM-537 A</td><td>야간 광고는 문자·앱 푸시가 하나라도 동의일 때만, 서버도 막음</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>알림: <code>NotificationService.request</code> 변수에 목록(<code>동의행ID</code>), 발송기는 글자가 아닌 값을 치환에서 쓰지 않음, <code>TemplateRules</code> 변수 <code>처리일자</code>·<code>처리내용</code> (NT-63 A).</li>
+<li>템플릿: 테스트 데이터 LMS 31·이메일 32, 시드 12·31·32 (V13 템플릿 26행). 로컬 DB는 템플릿 3행만 더함.</li>
+<li>설정값 <code>shop.notification.ad-consent-result-alert-days: 10</code>, 일정 <code>sys-notification-deadline-monitor: "0 10 9 * * *"</code>.</li>
+<li>새 오류 코드 <code>CONSENT_CHANGED</code> 409, <code>CONSENT_ITEM_INVALID</code> 400.</li>
+</ul>
+<h2>공용과 모양</h2>
+<ul class="note">
+<li>기존 공용: <code>ui/Form.module.css</code> <code>check</code>·<code>fieldset</code>·<code>legend</code>·<code>notice</code>·<code>alert</code>, <code>Account.module.css</code> <code>btnDark</code>·<code>sectionTitle</code>·<code>text</code>.</li>
+<li>쪽 CSS: <code>.prefs</code>(위 선, <code>--sp50</code>·<code>--sp40</code>), <code>.prefRow</code>, <code>.prefLabel</code>, <code>.prefDate</code>(<code>--fs12</code>). px 글자 크기·간격·#색 없음.</li>
+<li>통지 문구는 템플릿 본문처럼 한글(설계 NT-63 예시), 화면 글자는 영문.</li>
+</ul>
+<h2>테스트</h2>
+<ul class="note">
+<li><code>ConsentTest</code> 6개: 가입 통지·결과 반영 4행, 변경·안내 일시 옮김·바뀐 것 없음, 야간 규칙, 409·400, 동시 저장 2건, 14일 감시. 관련 묶음 전체 통과.</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 (2026-12-16, 데모 회원, PC 1440px · 모바일 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_11_prefs.png" style="height:120mm">처음 (저장된 값)</div>
+<div class="shot"><img src="img/customer_11_saved.png" style="height:120mm">SMS 끄고 저장 뒤 (야간 비활성, 저장 안내)</div>
+<div class="shot"><img src="img/customer_11_mobile.png" style="height:150mm">모바일 390px</div>
+</div>
+</body></html>

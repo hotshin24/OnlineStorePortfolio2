@@ -16036,3 +16036,116 @@ A + 옛 버전 목록 자리(지금은 한 줄뿐)
 #choice A
 #answer "a, a, a" (IM-531~IM-533)
 #apply `config/legal.ts` `effectiveDates = { terms: "2026-12-01", privacy: "2026-12-01" }`(백엔드 `shop.member.terms-versions`의 `TERMS_OF_SERVICE`·`PRIVACY_NOTICE`와 같은 값, 본문을 바꾸면 두 곳을 함께 고친다는 주석), 쪽 제목 아래 "Effective date: 2026-12-01". 약관 8항목에 버전을 가입 때 남긴다는 문장(C-299 A).
+
+@@IM-534
+#title 수신 동의 구역 범위
+#target 고객 My Profile Communication Preferences, 회원 동의 API `/api/members/me/consents`, 가입, 알림 업무 반영, 작업 `SYS_NOTIFICATION_DEADLINE_MONITOR` (구현)
+#what
+경위: 2026-12-16 wyffashion 계정이 고객 10 정적 쪽 커밋(`f41d0707`) 뒤 사용자 "다 봤어.. 다음 작업 진행하자."로 남은 고객 앱 일인 내 계정 수신 동의 구역(IM-514 A로 미룬 일)을 골라, 회원 동의 테이블 `MBR_CONSENT`(1차)·설계(회원 C-301 A, 알림 NT-62 A·NT-63 A, 배치 BT-69 A)·지금 코드를 대조해 알렸다: 동의를 바꾸는 고객 API가 없음, 가입이 광고 수신 처리 결과 통지(C-116 A, C-301 A)를 요청하지 않음(BT-69가 막으려던 상태), 앱 템플릿 변수가 옛 것(동의여부·채널·처리일자, NT-63 A는 처리일자·처리내용), 14일 감시 작업은 시드 34번에 있지만 코드가 없음. 태그 트리 초안과 질문 4개 1개 그룹(IM-534~IM-537)을 냈다. 답 "a, c, a, a"(모두 추천안).
+
+[태그 트리 초안 요약, 원문은 태그 트리 PDF `고객_11_수신동의_태그트리.pdf`] My Profile(고객 08) 아래 새 `components/account/CommunicationPreferences.tsx`: section#preferences > h3 "Communication Preferences", p 안내(Privacy Policy·Terms 링크), form(fieldset "Promotional messages": Email · SMS · App push · At night, 줄마다 "Agreed on …" / "Not agreed"; fieldset "Use of personal information": 질문 2; p.notice 저장 안내; button "Save preferences" 바뀐 것 없으면 비활성). 백엔드: `GET /api/members/me/consents`, `PUT /api/members/me/consents`(본문 items·화면에서 본 의사 표시 일시, 회원 행 잠금 뒤 현재 행을 다시 읽고 바뀐 항목만 이전 현재 행 N + 새 행 Y(경로 MY_PAGE, 채널, IP, 같은 시각), 바뀐 광고 항목이 있으면 같은 트랜잭션에서 통지 1건, 키 `MBR_AD_CONSENT_RESULT:{가장 작은 동의 행 ID}`, 변수 처리일자·처리내용·동의행ID 목록, 본 값과 다르면 409), 가입 트랜잭션의 광고 4행 통지 1건, 결과 반영 처리기(목록의 모든 행 `RESULT_NOTICE_SENT_AT`), `TemplateRules` 변수, 14일 감시 작업. 처리내용 예: `Agreed: Email / Withdrawn: SMS`.
+
+[전체 질문 목록] ① 이번 범위(IM-534), ② 화면에서 바꿀 수 있는 항목(IM-535), ③ 저장 방식(IM-536), ④ 야간 광고의 조건(IM-537)
+
+무엇을 정하나: 백엔드를 어디까지 이번에 만들지 정합니다.
+#ex
+예시: 12-01에 가입한 회원은 동의 행 4개에 통지 요청이 없습니다. 감시까지 만들면 12-11에 관리자에게 알림이 갑니다.
+#opt A
+조회·변경 API, 가입 통지 요청, 결과 반영 처리기, 템플릿 변수, 14일 감시 작업, 화면까지 모두
+법정 통지가 처음부터 끝까지 이어지고 빠짐을 잡는 장치도 생김
+작업이 큼(백엔드 4곳 + 배치 1개)
+#opt B
+A에서 14일 감시 작업만 뒤로
+조금 작음
+요청이 빠지면 아무도 모름(BT-69가 막으려던 상황)
+#opt C
+조회·변경 API와 화면만, 통지는 뒤로
+가장 빠름
+의사 표시를 받고도 14일 통지가 나가지 않음(정보통신망법 50조 7항 위반 상태)
+#rec A
+#reason 광고 수신 동의를 바꾸는 순간 14일 안에 통지할 법정 의무가 생깁니다. 바꾸는 기능을 열 때 통지와 감시를 같이 두는 편이 맞습니다.
+#choice A
+#answer "a, c, a, a" (IM-534~IM-537)
+#apply 백엔드: 회원 `ConsentService`·`MeConsentController`(`GET`·`PUT /api/members/me/consents`, 판매 채널 머리글 필수, 응답 `{items: [{item, agreed, changedAt}]}` 9항목), 항목 묶음 상수 `member/domain/ConsentItems`(가입 `SignupService`의 필수·버전 항목도 이것으로), `ConsentMapper` 현재 행 조회·내림(`CURRENT_YN` N과 `NOTICE_SENT_AT` NULL을 한 문장)·결과 반영, 새 오류 코드 `CONSENT_CHANGED` 409·`CONSENT_ITEM_INVALID` 400. 통지 `member/service/AdConsentNotices`(요청과 업무 반영 처리기 `NotificationBusinessApplier`): 바뀐 광고 행을 문자·이메일·앱 푸시·야간 순으로 묶어 처리내용 "동의: … / 거부: … / 철회: …"(설계 예시처럼 한글, 템플릿 본문이 한글), 변수 `처리일자`(yyyy-MM-dd)·`처리내용`·`동의행ID`(JSON 숫자 목록)·`의사표시일시`, 발송 키·업무 참조는 가장 작은 동의 행 ID. 결과 반영은 목록의 광고 행 중 아직 빈 행에만 같은 시각(옛 행처럼 목록이 없으면 대표 행만). 가입은 같은 트랜잭션에서 광고 4행 통지 1건(체크하지 않은 항목은 거부). 알림 쪽: 요청 변수에 글자가 아닌 값(목록)을 받도록 `NotificationService.request`의 변수 타입을 넓히고, 발송기는 글자가 아닌 값을 JSON 글자로 두어 치환에서 쓰지 않음(테스트 데이터 발송 11도 같은 모양), 변수 JSON 매퍼를 공개(업무 반영이 읽음), `TemplateRules`의 광고 수신 결과 변수를 `처리일자`·`처리내용`으로. 템플릿: 테스트 데이터에 LMS 31·이메일 32를 더하고 12·31·32를 시드(`ddl/seed.py` `SEED_TEMPLATES`, V13 템플릿 26행). 감시 `notification/service/NotificationDeadlineMonitorService`(작업 `SYS_NOTIFICATION_DEADLINE_MONITOR`, 매일 09:10 `shop.batch.schedule.sys-notification-deadline-monitor`, 설정값 `shop.notification.ad-consent-result-alert-days: 10`): 광고 동의 행 중 통지 일시가 비었고 의사 표시 뒤 10일 지난 행(탈퇴 확정 회원 제외)을 직접 찾고, 그 행을 동의행ID 목록에 담은 통지(시도 1)가 있으면 통지마다 1건(키 `SYS_NOTIFICATION_FINAL_FAILURE_ALERT:{발송 ID}:{관리자 ID}:DEADLINE`), 없으면 관리자마다 하루 1건에 건수(키 `…:NOT_REQUESTED:{yyyyMMdd}:{관리자 ID}`). 받는 사람은 최종 실패 알림과 같은 (`SYS_NOTIFICATION`, `READ`) 관리자(반영 해석: 설계의 "담당 관리자"를 구현 IM-232 A의 수신자로 읽음). 이 작업이 코드를 가져 배치 운영 API의 코드 있는 앱 작업이 22개. 로컬 DB는 V13을 다시 넣지 않고 템플릿 3행만 SQL로 더함.
+
+@@IM-535
+#title 화면에서 바꿀 수 있는 동의 항목
+#target 고객 My Profile Communication Preferences (`ConsentItems.EDITABLE`) (구현)
+#what
+경위·질문 목록은 IM-534 경위.
+
+무엇을 정하나: My Profile에서 어떤 동의를 켜고 끌 수 있게 할지 정합니다. 시안에는 Email·SMS 두 개뿐입니다.
+#ex
+예시: 가입 때 "광고 플랫폼 제공"에 동의한 회원이 철회하려고 합니다. B면 화면에 그 항목이 없습니다.
+#opt A
+광고 수신 4개 + 마케팅 목적 이용 + 국외 이전 + 이용·제공 내역 통지 (1차에 실제로 쓰는 것)
+지금 쓰는 동의만 보임
+가입 때 받은 체형·광고 플랫폼 동의를 철회할 곳이 없음
+#opt B
+시안처럼 Email·SMS만
+시안과 같음
+앱 푸시·야간·개인정보 동의를 철회할 곳이 없음
+#opt C
+가입 때 받은 선택 동의 8개 모두 + 이용·제공 내역 통지
+동의한 것은 모두 같은 화면에서 철회할 수 있음
+체형·광고 플랫폼은 2차 기능이라 지금은 켜도 쓰이지 않음(설명 한 줄을 붙임)
+#rec C
+#reason 동의 철회는 동의만큼 쉬워야 합니다(개인정보 보호법 37조). 가입 때 받은 항목은 모두 철회할 수 있어야 합니다.
+#choice C
+#answer "a, c, a, a" (IM-534~IM-537)
+#apply 9항목: 광고 이메일·문자·앱 푸시·야간, 마케팅 목적 수집·이용, 체형 정보, 광고 플랫폼 제공, 행동 분석 국외 이전, 이용·제공 내역 통지. 환불 계좌 보관은 계좌 등록 때 받는 동의라 넣지 않음(반영 해석). 필수 2개·목록 밖 항목·같은 항목 두 번은 400 `CONSENT_ITEM_INVALID`. 화면은 두 묶음(Promotional messages, Use of personal information), 2차 기능 항목 설명에 "(coming soon)". 개인정보 동의 5개는 Y로 저장할 때 문서 버전을 설정값에서 복사(C-299 A), 안내 발송 일시를 두는 항목(이용·제공 내역 통지, 광고 4개)은 새 현재 행으로 옮김(C-201 A).
+
+@@IM-536
+#title 동의 저장 방식
+#target 고객 Communication Preferences 저장 버튼, `PUT /api/members/me/consents` (구현)
+#what
+경위·질문 목록은 IM-534 경위.
+
+무엇을 정하나: 체크를 바꿀 때마다 바로 저장할지, Save 버튼으로 모아 저장할지 정합니다. 시안은 "click on the checkbox … save automatically"입니다.
+#ex
+예시: 문자를 끄고 이메일을 켜면, A는 저장 한 번에 통지 1건이고 B는 클릭마다 통지가 1건씩 가서 2건입니다.
+#opt A
+Save preferences 버튼, 바뀐 것만 보냄
+C-301 A 예시처럼 저장 한 번에 통지 1건. 실수로 누른 것을 저장 전에 되돌릴 수 있음
+시안과 다름
+#opt B
+체크마다 바로 저장(시안)
+시안과 같음
+클릭마다 통지가 따로 감. 빠르게 두 번 누르면 통지가 2건
+#opt C
+체크마다 저장하되 2초 모아서 한 번
+시안 느낌을 지키면서 통지가 줄어듦
+화면을 떠나기 직전 바꾼 것이 저장되지 않을 수 있음
+#rec A
+#reason 법정 통지 1건 = 고객이 한 번 결정한 것이 되어 메시지가 깔끔합니다.
+#choice A
+#answer "a, c, a, a" (IM-534~IM-537)
+#apply 화면은 저장된 값과 다른 항목만 보내고(바뀐 것 없으면 버튼 비활성), 항목마다 화면에서 받은 의사 표시 일시 `seenChangedAt`을 같이 보냄. 서버는 회원 행 `FOR UPDATE` 뒤 현재 행을 다시 읽고, 본 값과 지금 값이 다르면 409 `CONSENT_CHANGED`(화면 문구 "changed elsewhere, reload"). 서버도 실제로 바뀐 항목만 새 행을 넣고, 바뀐 것이 없으면 아무것도 쓰지 않음. 광고 항목이 바뀌었으면 저장 안내에 "We'll send you a confirmation of the change."
+
+@@IM-537
+#title 야간 광고의 조건
+#target `ConsentService.change`, 고객 Communication Preferences 야간 체크 (구현)
+#what
+경위·질문 목록은 IM-534 경위.
+
+무엇을 정하나: 야간 광고는 문자·앱 푸시 광고에 붙는 동의입니다(이메일은 야간 예외, 동의 관리 조). 가입 화면은 문자·앱 푸시가 모두 꺼지면 야간을 막고 N으로 보냅니다. 이 규칙을 서버도 지킬지 정합니다.
+#ex
+예시: 문자·야간에만 동의한 회원이 문자를 끕니다.
+#opt A
+서버가 막음: 문자·앱 푸시가 모두 N이면 야간도 같은 저장에서 N(그 행도 통지에 담음). 화면도 야간 체크를 막음
+데이터가 늘 말이 됨. 앱·웹 어디서 와도 같음
+고객이 끄지 않은 야간이 함께 꺼짐(통지에 보임)
+#opt B
+화면만 막고 서버는 받은 대로 저장
+단순
+API를 직접 부르면 어긋난 상태가 생김
+#opt C
+막지 않음. 야간 동의만 남아도 그대로 둠
+가장 단순
+쓰이지 않는 야간 동의가 남음
+#rec A
+#reason 가입 화면 규칙과 같고, 서버가 지켜야 앱(2차)에서도 같습니다.
+#choice A
+#answer "a, c, a, a" (IM-534~IM-537)
+#apply 서버: 저장 뒤 값으로 문자·앱 푸시가 모두 N이면 야간을 N(지금 Y였으면 새 철회 행, 같은 통지에 "철회: 문자, 야간"). 둘 다 N인데 야간만 켜려 하면 N 그대로(오류 없음, 반영 해석). 화면: 문자·앱 푸시가 모두 꺼져 있으면 야간 체크를 비활성·해제로 보이고 그 상태로 보냄.
+

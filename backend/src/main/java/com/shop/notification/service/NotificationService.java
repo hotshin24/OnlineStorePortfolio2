@@ -31,7 +31,7 @@ import java.util.UUID;
 @Service
 public class NotificationService {
 
-    static final JsonMapper JSON = JsonMapper.builder().build();
+    public static final JsonMapper JSON = JsonMapper.builder().build();   // 변수 JSON (업무 반영 처리기도 읽음)
 
     private final NotificationMapper mapper;
     private final NotificationSender sender;
@@ -52,11 +52,11 @@ public class NotificationService {
      * 알림 요청. 호출자 트랜잭션 필수 (업무 행과 함께 커밋, 결제 승인 트랜잭션 IM-230 A).
      *
      * @param refTypeCd  업무 참조 유형 (값 참조, NT-25 A)
-     * @param variables  템플릿 치환 변수. 개인정보를 넣지 않는다 (NT-11 A)
+     * @param variables  템플릿 치환 변수. 개인정보를 넣지 않는다 (NT-11 A). 값은 글자가 기본이고, 업무 반영이 읽는 목록(광고 수신 결과 통지의 동의행ID, NT-62 A)도 넣을 수 있다
      * @return 시도 1 행 ID (이미 있으면 그 행)
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public long request(NotificationType type, Recipient to, String sendKey, String refTypeCd, Long refId, Map<String, String> variables) {
+    public long request(NotificationType type, Recipient to, String sendKey, String refTypeCd, Long refId, Map<String, ?> variables) {
         Long existing = mapper.findFirstAttemptId(sendKey);
         if (existing != null) return existing;
         LocalDateTime now = now();

@@ -63,3 +63,15 @@ export const WITHDRAWAL_REASONS: { value: string; label: string }[] = [
   { value: "REJOIN_PLANNED", label: "I will sign up again later" },
   { value: "OTHER", label: "Other" },
 ];
+
+/** 내 동의 한 항목 (GET·PUT /api/members/me/consents, 구현 IM-534 A). changedAt은 그 항목 현재 행의 의사 표시 일시 */
+export type ConsentView = { item: string; agreed: boolean; changedAt: string | null };
+
+export function getConsents(): Promise<{ items: ConsentView[] }> {
+  return memberCall("/api/members/me/consents");
+}
+
+/** 저장 한 번 (Save preferences, IM-536 A): 바뀐 항목만 보낸다. seenChangedAt이 지금 값과 다르면 409 CONSENT_CHANGED */
+export function saveConsents(items: { item: string; agreed: boolean; seenChangedAt: string | null }[]): Promise<{ items: ConsentView[] }> {
+  return memberCall("/api/members/me/consents", { method: "PUT", body: JSON.stringify({ items }) });
+}

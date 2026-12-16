@@ -117,8 +117,7 @@ public class NotificationSender {
         String recipient = recipientOf(r);
         if (recipient == null)   // 수신처가 없거나 비어 있으면 이 채널은 실패로 끝내고 다음 채널로 (구현 IM-225 반영 해석)
             return finishFailure(c, "RECIPIENT_INVALID", null, "수신처 없음", true);
-        Map<String, String> vars = NotificationService.JSON.readValue(r.templateVariableJson == null ? "{}" : r.templateVariableJson,
-                new TypeReference<LinkedHashMap<String, String>>() {});
+        Map<String, String> vars = textVariables(r.templateVariableJson);
         return call(c, r, recipient, vars, true);
     }
 
@@ -381,6 +380,14 @@ public class NotificationSender {
         if (c.mobilePhoneNumberEnc == null) return null;
         String p = cipher.decryptToString(c.mobilePhoneNumberEnc).replaceAll("[^0-9]", "");
         return p.isEmpty() ? null : p;
+    }
+
+    /** 변수 JSON → 치환용 글자 맵. 목록 등 글자가 아닌 값(동의행ID, NT-62 A)은 JSON 글자로 둔다 (템플릿 본문에는 쓰지 않는 값) */
+    static Map<String, String> textVariables(String json) {
+        Map<String, Object> raw = NotificationService.JSON.readValue(json == null ? "{}" : json, new TypeReference<LinkedHashMap<String, Object>>() {});
+        Map<String, String> out = new LinkedHashMap<>();
+        raw.forEach((k, v) -> out.put(k, v == null ? "" : v instanceof String t ? t : NotificationService.JSON.writeValueAsString(v)));
+        return out;
     }
 
     static String render(String text, Map<String, String> vars) {

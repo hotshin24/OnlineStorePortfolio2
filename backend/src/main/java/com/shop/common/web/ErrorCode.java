@@ -24,6 +24,8 @@ public enum ErrorCode {
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED),                 // 이메일·비밀번호가 맞지 않음 (어느 쪽인지 알리지 않음)
     LOGIN_LOCKED(HttpStatus.LOCKED),                       // 연속 실패로 잠김, 본인인증으로 해제 (8-1, 30-3)
     MEMBER_NOT_ACTIVE(HttpStatus.FORBIDDEN),               // 휴면·정지·탈퇴 회원
+    CONSENT_CHANGED(HttpStatus.CONFLICT),                  // 화면에서 본 뒤 동의가 다른 곳에서 바뀜 (구현 IM-536 A)
+    CONSENT_ITEM_INVALID(HttpStatus.BAD_REQUEST),          // 마이페이지에서 바꿀 수 없는 동의 항목·중복 (구현 IM-535 C)
     REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED),        // 리프레시 토큰 없음·만료·폐기·재사용
     REFRESH_RETRY(HttpStatus.CONFLICT),                    // 동시 재발급, 잠시 뒤 다시 (C-111 B)
     NO_DEFAULT_GRADE(HttpStatus.INTERNAL_SERVER_ERROR),    // 적용 중인 기본 등급 행이 없음 (등급 시드 확인)
