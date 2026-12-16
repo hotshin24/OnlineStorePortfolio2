@@ -1,0 +1,39 @@
+/* 열람 사유 칸 (새 공용, IM-553 A·IM-559 A): 쪽 제목 바로 옆의 진한 베이지 상자(폭은 놓인 줄이 정함). 검색 상자와 떨어뜨려 조건처럼 보이지 않게 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp05) var(--sp10);
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs13);
+  background: var(--c-surface);
+}
+
+.label {
+  font-weight: 500;
+}
+
+.label span {
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.select,
+.desc {
+  composes: control from "./Form.module.css";
+}
+
+.select {
+  min-width: 200px;
+}
+
+.desc {
+  flex: 1 1 240px;
+}
+
+/* 안내는 셀렉트 오른쪽 같은 줄 (상자 1행, 좁으면 아래로) */
+.hint {
+  flex: 1 1 240px;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}

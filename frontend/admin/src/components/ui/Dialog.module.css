@@ -1,0 +1,58 @@
+/* 창 (새 공용, 관리자 02): 진한 베이지 칸, 선 없음 (관리자 01 색 규칙) */
+.dialog {
+  width: min(480px, calc(100vw - 2 * var(--sp20)));
+  max-height: calc(100vh - 2 * var(--sp40));
+  padding: 0;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 0;
+}
+
+/* 열린 창: 머리·단추 줄은 늘 보이고 본문만 스크롤 */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog::backdrop {
+  background: var(--c-overlay);
+}
+
+.wide {
+  width: min(720px, calc(100vw - 2 * var(--sp20)));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp20) var(--sp25) 0;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--fs17);
+  font-weight: 500;
+}
+
+.close {
+  composes: textLink from "./Form.module.css";
+  font-size: var(--fs13);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--sp20) var(--sp25);
+  overflow-y: auto;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp10);
+  padding: 0 var(--sp25) var(--sp25);
+}

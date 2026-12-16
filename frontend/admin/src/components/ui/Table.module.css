@@ -1,0 +1,136 @@
+/*
+ * 관리자 표 (새 공용, 관리자 02): 목록·상세 표. 머리줄은 진한 베이지, 줄은 흰 바탕과 아래 선 1px.
+ * 숫자 칸은 .num(오른쪽 정렬), 표가 넓으면 .wrap이 가로 스크롤.
+ */
+.wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs13);
+  background: var(--c-paper);
+}
+
+.table th,
+.table td {
+  padding: var(--sp10);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.table th {
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--c-surface);
+  border-bottom: 0;
+}
+
+.table tbody tr.clickable {
+  cursor: pointer;
+}
+
+.table tbody tr.clickable:hover {
+  background: var(--c-bg);
+}
+
+.num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.empty {
+  padding: var(--sp30) var(--sp10) !important;
+  text-align: center !important;
+  color: var(--c-text-sub);
+}
+
+/* 상태·표시 글자 상자 */
+.badge {
+  display: inline-block;
+  margin: 0 var(--sp05) var(--sp05) 0;
+  padding: 0 var(--sp05);
+  font-size: var(--fs12);
+  line-height: 20px;
+  white-space: nowrap;
+  background: var(--c-surface);
+}
+
+.badgeStrong {
+  composes: badge;
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+/* 이름·값 두 칸 목록 (상세 머리·금액) */
+.dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp05) var(--sp20);
+  margin: 0;
+  font-size: var(--fs13);
+}
+
+.dl dt {
+  color: var(--c-text-sub);
+}
+
+.dl dd {
+  margin: 0;
+}
+
+/* 열 너비 조절 표 (ColumnResizer): 고정 레이아웃, 칸 글자는 줄바꿈 */
+.fixed {
+  table-layout: fixed;
+}
+
+.fixed th {
+  position: relative;
+  white-space: normal;
+}
+
+.fixed td {
+  overflow-wrap: anywhere;
+}
+
+/* 머리줄 칸 오른쪽 끝 손잡이: 늘 옅은 세로선, 올리거나 끌면 진한 선 */
+.resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  top: var(--sp05);
+  bottom: var(--sp05);
+  right: 3px;
+  width: 2px;
+  background: var(--c-line);   /* 잡을 자리가 늘 보이게 옅은 선, 올리면 진하게 */
+}
+
+.resizer:hover::after,
+.resizer:focus-visible::after,
+.resizing::after {
+  background: var(--c-text);
+}
+
+.resizer:focus-visible {
+  outline: none;
+}
+
+/* 오른쪽 정렬 숫자 열은 손잡이 선과 글자가 붙지 않게 오른쪽 여백을 넓힘 */
+.fixed .num {
+  padding-right: var(--sp20);
+}

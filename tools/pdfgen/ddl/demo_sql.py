@@ -115,6 +115,56 @@ KEEP = ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', '
 BRAND_EN = {'MW': 'MONOWAVE', 'MWS': 'MONOWAVE STUDIO', 'MWA': 'MW ATELIER', 'MWL': 'MW LAB'}
 
 
+# 관리자 주문 화면용 회원 (관리자 02 데모 주문, 사용자 지시 "a"): 테스트 데이터 회원 3(박서연)의 회원·상세·로그인 계정·동의·가입 유입 행을 본떠 만든다.
+# (번호, 이름, 생년월일, 성별, 등급 ID, 가입 일시, 판매 채널). 이메일·휴대폰·CI 해시는 백엔드 demoSeed가 데모 값으로 다시 쓴다.
+EXTRA_MEMBERS = [
+    (6, '정하늘', '1996-02-14', 'FEMALE', 2, '2025-03-11 20:10:00', 'MOBILE_WEB'),
+    (7, '오민준', '1990-08-21', 'MALE', 3, '2024-11-02 13:40:00', 'APP'),
+    (8, '한소율', '1999-12-03', 'FEMALE', 1, '2026-10-28 09:05:00', 'APP'),
+    (9, '윤재원', '1985-04-09', 'MALE', 4, '2023-07-19 18:22:00', 'PC'),
+    (10, '서지우', '2001-06-30', 'FEMALE', 1, '2026-09-15 22:47:00', 'MOBILE_WEB'),
+    (11, '강태호', '1993-01-25', 'MALE', 2, '2025-12-01 11:30:00', 'PC'),
+    (12, '임하은', '1997-10-17', 'FEMALE', 3, '2024-05-08 15:55:00', 'APP'),
+    (13, '조현서', '1988-03-03', 'MALE', 5, '2022-02-14 10:00:00', 'PC'),
+]
+
+
+def extra_members(rows):
+    base = {t: [r for r in rows[t] if r.get('MEMBER_ID') == 3] for t in ('MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION')}
+    assert all(base.values()), '테스트 데이터 회원 3 행이 없음'
+    consent_id = 1001
+    for i, (mid, nm, birth, gender, grade, joined, ch) in enumerate(EXTRA_MEMBERS):
+        who = dict(CREATED_BY_TYPE_CD='MEMBER', CREATED_BY=str(mid), CREATED_AT=joined)
+        m = copy.deepcopy(base['MBR_MEMBER'][0])
+        m.update(MEMBER_ID=mid, MEMBER_NO='M%010d' % (7300000000 + mid * 101), MEMBER_NM=nm, BIRTH_DT=birth, GRADE_ID=grade,
+                 MEMBER_STATUS_CHANGED_AT=joined, JOINED_AT=joined, GRADE_APPLIED_AT='2026-11-01 03:00:00', LAST_ACTIVITY_AT='2026-12-15 21:00:00',
+                 ANALYTICS_IDENTIFIER_VAL='00000000-demo-4000-8000-%012d' % mid, CI_HASH='HMAC(CI-%s)' % nm, **who)
+        for k in ('UPDATED_BY_TYPE_CD', 'UPDATED_BY', 'UPDATED_AT'):
+            m.pop(k, None)
+        rows['MBR_MEMBER'].append(m)
+        d = copy.deepcopy(base['MBR_MEMBER_DETAIL'][0])
+        email, phone = 'member%d@monowave.test' % mid, '010-7000-%04d' % mid
+        d.update(MEMBER_ID=mid, EMAIL_ENC='ENC(%s)' % email, EMAIL_HASH='HMAC(%s)' % email, MOBILE_PHONE_NUMBER_ENC='ENC(%s)' % phone,
+                 MOBILE_PHONE_NUMBER_HASH='HMAC(%s)' % phone.replace('-', ''), MEMBER_NAME_BIRTH_DATE_HASH='HMAC(%s|%s)' % (nm, birth.replace('-', '')),
+                 MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH='HMAC(%s|%04d)' % (nm, mid), BIRTH_MONTH_DAY_VAL=birth[5:7] + birth[8:10], GENDER_CD=gender,
+                 DEFAULT_DELIVERY_ADDRESS_ID=None, LAST_LOGIN_AT='2026-12-15 21:00:00', LAST_LOGIN_CHANNEL_CD=ch, LAST_IDENTITY_VERIFIED_AT=joined, **who)
+        rows['MBR_MEMBER_DETAIL'].append(d)
+        la = copy.deepcopy(base['MBR_LOGIN_ACCOUNT'][0])
+        la.update(LOGIN_ACCOUNT_ID=1000 + mid, MEMBER_ID=mid, EXTERNAL_ACCOUNT_IDENTIFIER_VAL='naver:demo%04d' % mid,
+                  PROVIDER_PROFILE_JSON_ENC='ENC({"name":"%s"})' % nm, LAST_LOGIN_AT='2026-12-15 21:00:00', **who)
+        rows['MBR_LOGIN_ACCOUNT'].append(la)
+        for c0 in base['MBR_CONSENT']:
+            c = copy.deepcopy(c0)
+            c.update(CONSENT_ID=consent_id, MEMBER_ID=mid, CONSENT_CHANGED_AT=joined, CHANNEL_CD=ch, **who)
+            consent_id += 1
+            rows['MBR_CONSENT'].append(c)
+        j = copy.deepcopy(base['MBR_JOIN_ATTRIBUTION'][0])
+        age = int(joined[:4]) - int(birth[:4])   # 가입 당시 연령대
+        j.update(MEMBER_ID=mid, JOIN_CHANNEL_CD=ch, JOIN_AGE_GROUP_CD='AGE_%d_%d' % (age // 5 * 5, age // 5 * 5 + 4) if age >= 20 else j['JOIN_AGE_GROUP_CD'],
+                 JOIN_OS_CD={'PC': 'WINDOWS', 'MOBILE_WEB': 'IOS', 'APP': 'ANDROID'}[ch], **who)
+        rows['MBR_JOIN_ATTRIBUTION'].append(j)
+
+
 def split_color(c):
     """시안 컬러 이름 'BlackLeather' → ('Black', 'Leather'), 'EcruAndNavy' → ('EcruAndNavy', None)"""
     for m in MATERIAL:
@@ -249,6 +299,7 @@ def build(src):
         rows[tn] = [copy.deepcopy(r) for i, (r, _) in enumerate(next(d for _, t, d in data if t['t'] == tn)) if (tn, i) not in seed_keys]
     for b in rows['PRD_BRAND']:
         b['BRAND_NM'] = BRAND_EN.get(b['BRAND_CD'], b['BRAND_NM'])
+    extra_members(rows)
     cat = {r['CATEGORY_PATH_KEY_VAL']: r for r in D['PRD_CATEGORY']}
     mid = {r['CATEGORY_PATH_KEY_VAL']: r for r in D['PRD_CATEGORY'] if r['CATEGORY_LEVEL_VAL'] == 2}
     imgs = image_index(src)

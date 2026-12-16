@@ -1,0 +1,102 @@
+import { adminCall } from "./api";
+import { reasonHeaders, type AccessReason } from "./accessReason";
+
+// 관리자 주문 API (관리자 02). 조회 응답 키는 DB 컬럼 이름 그대로 대문자, DATE는 "yyyy-MM-dd" (구현 IM-554 A).
+export type Row = Record<string, string | number | null>;
+
+export type OrderPage = { page: number; size: number; totalCnt: number; items: Row[]; condition: string };
+
+export type OrderDetail = {
+  order: Row;
+  items: Row[];
+  payments: Row[];
+  refunds: Row[];
+  shipmentRequests: Row[];
+  shipments: Row[];
+  waybills: Row[];
+  itemStatusHists: Row[];
+};
+
+export type Unmasked = {
+  orderNo: string;
+  groups: string[];
+  recipientContact?: { recipientNm: string; recipientMobilePhone: string | null };
+  deliveryAddress?: { postalCode: string; roadAddr: string; lotNumberAddr: string | null; detailAddress: string | null; entranceAccess: string | null; deliveryRequest: string | null };
+  orderer?: { memberNm: string; mobilePhone: string | null; email: string | null };
+};
+
+export type Notification = {
+  notificationSendId: number;
+  attempt: number;
+  type: string;
+  channel: string;
+  status: string;
+  sentAt: string | null;
+  resultAt: string | null;
+  failureReason: string | null;
+};
+
+/** 목록 검색 조건 (주소 ?… 와 같은 이름, IM-557 A) */
+export const SEARCH_KEYS = ["from", "to", "status", "orderNo", "memberNo", "ordererPhone", "recipientPhone", "holdOnly", "supplyDueDays", "guestOnly", "salesChannel", "page", "size"] as const;
+
+export function fetchOrders(params: URLSearchParams, reason: AccessReason): Promise<OrderPage> {
+  return adminCall(`/api/admin/orders?${params}`, { headers: reasonHeaders(reason) });
+}
+
+export function fetchOrder(orderNo: string, reason: AccessReason): Promise<OrderDetail> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}`, { headers: reasonHeaders(reason) });
+}
+
+export function unmaskOrder(orderNo: string, groups: string[], reason: AccessReason): Promise<Unmasked> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/unmask`, {
+    method: "POST",
+    headers: reasonHeaders(reason),
+    body: JSON.stringify({ groups }),
+  });
+}
+
+export type Requester = { memo: string; requesterTypeCd: string; requestChannelCd: string };
+
+export function holdOrder(orderNo: string, b: Requester & { holdReasonCd: string; rowVersion: number }): Promise<OrderDetail> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/hold`, { method: "POST", body: JSON.stringify(b) });
+}
+
+export function releaseOrder(orderNo: string, b: Requester & { releaseReasonCd: string; rowVersion: number }): Promise<OrderDetail> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/hold/release`, { method: "POST", body: JSON.stringify(b) });
+}
+
+export type AddressInput = {
+  recipientNm: string;
+  recipientPhone: string;
+  postalCode: string;
+  roadAddr: string;
+  lotNumberAddr: string;
+  detailAddress: string;
+  deliveryPlaceCd: string;
+  entranceAccessMethodCd: string;
+  entranceAccess: string;
+  deliveryRequest: string;
+  legalDongCd: string;
+};
+
+export function changeAddress(orderNo: string, b: Requester & { address: AddressInput; identityCheckMethodCd: string; rowVersion: number }): Promise<OrderDetail> {
+  const a = b.address;
+  const address = { ...a, lotNumberAddr: a.lotNumberAddr || null, entranceAccess: a.entranceAccess || null, deliveryRequest: a.deliveryRequest || null, legalDongCd: a.legalDongCd || null };
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/delivery-address`, { method: "PUT", body: JSON.stringify({ ...b, address }) });
+}
+
+export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number };
+
+export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number };
+
+export function confirmReturn(orderItemId: number, b: ReturnInput): Promise<ReturnResult> {
+  return adminCall(`/api/admin/order-items/${orderItemId}/withdrawal-returns`, { method: "POST", body: JSON.stringify(b) });
+}
+
+export function fetchNotifications(orderNo: string): Promise<Notification[]> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/notifications`);
+}
+
+export function resendContract(orderNo: string): Promise<{ channel: string; status: string }> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/contract-document/resend`, { method: "POST" });
+}

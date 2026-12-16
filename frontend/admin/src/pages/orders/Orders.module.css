@@ -1,0 +1,233 @@
+/* 관리자 02 주문 목록·상세 쪽 배치 (공용 표·입력·창 부품 위에 자리만) */
+/* 쪽 제목 줄: 제목 바로 옆에 열람 사유 상자가 남은 폭을 꽉 채움 (IM-559 A, 사용자 지시로 붙임) */
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp15) var(--sp20);
+  margin-bottom: var(--sp20);
+}
+
+.pageHead > :last-child {
+  flex: 1 1 320px;
+}
+
+.pageHead .title {
+  margin-bottom: 0;
+}
+
+.title {
+  margin: 0 0 var(--sp20);
+  font-size: var(--fs24);
+  font-weight: 500;
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+  margin: 0 0 var(--sp25);
+  padding: var(--sp20);
+  background: var(--c-surface);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp15) var(--sp20);
+}
+
+.range {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+}
+
+/* 768px 미만: 검색 칸을 한 줄씩 꽉 차게 (날짜 두 칸이 잘리지 않게) */
+@media (max-width: 767px) {
+  .filterRow > label {
+    flex: 1 1 100%;
+  }
+
+  .range input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+  }
+}
+
+.range {
+  width: 100%;
+}
+
+.checks {
+  display: flex;
+  gap: var(--sp15);
+  height: 36px;
+  align-items: center;
+}
+
+.buttons {
+  display: flex;
+  gap: var(--sp10);
+  margin-left: auto;
+}
+
+.search {
+  composes: btn dark small from "../../components/ui/Button.module.css";
+  min-width: 100px;
+}
+
+.reset {
+  composes: btn line small from "../../components/ui/Button.module.css";
+}
+
+.countRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp10);
+  margin-bottom: var(--sp10);
+}
+
+.countRow .count {
+  margin-bottom: 0;
+}
+
+.count {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+}
+
+.count span {
+  margin-left: var(--sp10);
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+/* 창 안 배치 */
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+}
+
+.dialogForm .field,
+.dialogForm label {
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp15);
+}
+
+.zip {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp10);
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.ok {
+  composes: btn dark small from "../../components/ui/Button.module.css";
+  min-width: 100px;
+}
+
+.cancel {
+  composes: btn line small from "../../components/ui/Button.module.css";
+}
+
+/* 상세 */
+.back {
+  display: inline-block;
+  margin-bottom: var(--sp15);
+  font-size: var(--fs13);
+  color: var(--c-text);
+}
+
+.head .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp10);
+  margin-bottom: var(--sp05);
+}
+
+.sub {
+  margin: 0 0 var(--sp20);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp20);
+  margin-bottom: var(--sp30);
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.card {
+  padding: var(--sp20);
+  background: var(--c-surface);
+}
+
+.card h2,
+.block h2 {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+.card .dl {
+  margin-bottom: var(--sp15);
+}
+
+.block {
+  margin-bottom: var(--sp30);
+}
+
+.tools {
+  display: flex;
+  gap: var(--sp10);
+  margin-top: var(--sp15);
+}
+
+.tool {
+  composes: btn line small from "../../components/ui/Button.module.css";
+  display: inline-block;
+  margin-top: var(--sp10);
+}
+
+.tools .tool {
+  margin-top: 0;
+}
+
+.muted {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.gapTop {
+  margin-top: var(--sp15);
+}

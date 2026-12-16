@@ -67,6 +67,7 @@ class AdminQueryTest {
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
     @Autowired Hasher hasher;
+    @Autowired com.shop.common.time.BusinessCalendar calendar;
 
     long maxSession, maxCode, maxLog, maxSend;
     List<Map<String, Object>> savedAdmins, savedOrderDetail, savedMemberDetail, savedShipments;
@@ -141,6 +142,33 @@ class AdminQueryTest {
         });
         assertThat(((Number) l.get(0).get("SUBJECT_CNT")).longValue()).isEqualTo(expected);
         assertThat((String) l.get(0).get("QUERY_CONDITION_CN")).contains("2026-11-01~2026-11-30");
+    }
+
+    @Test
+    @DisplayName("주문 목록 추가 조건(IM-555 A): 보류 중·비회원·판매 채널·공급 기한 n영업일 이내가 SQL 건수와 같고, DATE 칸은 \"yyyy-MM-dd\" 글자(IM-554 A)")
+    void orderListFilters() throws Exception {
+        Login kim = login("md.kim", 7);
+        String range = "from=2026-11-01&to=2026-12-06";
+        String where = " FROM ORD_ORDER o WHERE o.ORDERED_AT >= '2026-11-01' AND o.ORDERED_AT < '2026-12-07'";
+        mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&holdOnly=true")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.HOLD_YN = 'Y'")));
+        mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&guestOnly=true")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.GUEST_ORDER_YN = 'Y'")));
+        mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&salesChannel=APP")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.SALES_CHANNEL_CD = 'APP'")));
+        LocalDate dueTo = calendar.plusBusinessDays(NOW.toLocalDate(), 30);
+        long due = count("SELECT COUNT(*)" + where + " AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID"
+                + " WHERE i.ORDER_ID = o.ORDER_ID AND d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED') AND d.SUPPLY_ACTION_DUE_DT <= '" + dueTo + "')");
+        mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&supplyDueDays=30")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(due));
+        mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&supplyDueDays=31"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID"
+                + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE d.SUPPLY_ACTION_DUE_DT IS NOT NULL ORDER BY o.ORDER_ID LIMIT 1", String.class);
+        String dt = jdbc.queryForObject("SELECT DATE_FORMAT(MIN(d.SUPPLY_ACTION_DUE_DT), '%Y-%m-%d') FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID"
+                + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE o.ORDER_NO = ? AND i.ORDER_ITEM_SN = 1", String.class, orderNo);
+        mvc.perform(reason(kim.with(get("/api/admin/orders/" + orderNo)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].SUPPLY_ACTION_DUE_DT").value(dt));
     }
 
     @Test

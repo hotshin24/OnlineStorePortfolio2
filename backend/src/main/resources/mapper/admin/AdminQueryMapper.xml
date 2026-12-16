@@ -15,6 +15,12 @@
                 <foreach collection="f.recipientPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
             <if test="f.ordererPhoneHashes != null"> AND md.MOBILE_PHONE_NUMBER_HASH IN
                 <foreach collection="f.ordererPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
+            <if test="f.holdOnly"> AND o.HOLD_YN = 'Y'</if>
+            <if test="f.guestOnly"> AND o.GUEST_ORDER_YN = 'Y'</if>
+            <if test="f.salesChannel != null"> AND o.SALES_CHANNEL_CD = #{f.salesChannel}</if>
+            <!-- 공급 기한 임박 (구현 IM-555 A): 출고 전(결제 완료·출고 요청) 상품 중 공급 조치 기한이 기준 날짜 이하인 것이 있는 주문 -->
+            <if test="f.supplyDueTo != null"> AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM si JOIN ORD_ORDER_ITEM_DETAIL sd ON sd.ORDER_ITEM_ID = si.ORDER_ITEM_ID
+                 WHERE si.ORDER_ID = o.ORDER_ID AND sd.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED') AND sd.SUPPLY_ACTION_DUE_DT &lt;= #{f.supplyDueTo})</if>
         </where>
     </sql>
 

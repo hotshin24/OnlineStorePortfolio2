@@ -1,0 +1,439 @@
+package com.shop.demo;
+
+import com.shop.ShopApplication;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.SalesChannel;
+import com.shop.delivery.domain.ShipmentRow;
+import com.shop.delivery.service.DeliveryCompletionService;
+import com.shop.delivery.service.WarehouseWorkService;
+import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
+import com.shop.delivery.service.WarehouseWorkService.PackLine;
+import com.shop.notification.service.NotificationSender;
+import com.shop.order.service.OrderCancelService;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
+import com.shop.order.service.OrderHoldService;
+import com.shop.order.service.OrderHoldService.Requester;
+import com.shop.order.service.PurchaseConfirmService;
+import com.shop.order.service.WithdrawalReturnService;
+import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
+import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.PaymentService;
+import com.shop.payment.service.PaymentStartRequest;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+import java.util.function.Consumer;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.boot.context.TypeExcludeFilter;
+import org.springframework.core.type.classreading.MetadataReader;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * 관리자 화면용 데모 주문 (관리자 02 뒤 사용자 지시 "a": 데모 생성기에 주문 데이터). demoSeed 뒤 빈 주문에 한 번 돌린다: ./gradlew demoOrders
+ * 실제 서비스(주문 생성 → 결제(가짜 PG) → 계약 서면 → 작업 지시·출고·송장·포장·출발 → 배송 완료 → 구매 확정·취소·반품·보류·배송지 변경)를
+ * 시계를 옮겨 가며 부르므로 모든 CHECK·이력·재고 원장·알림 행이 실제와 같다. 일정은 지난 30일, 고정 난수(20261216)라 같은 날 돌리면 같은 모양.
+ * 백엔드 테스트 소스의 설정 클래스(@TestConfiguration 등)는 컴포넌트 검색에서 뺀다 (테스트 출력 폴더 클래스 제외).
+ */
+public final class DemoOrders {
+
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final long WAREHOUSE = 1;          // 이천 출고 센터
+    static final Actor WORKER = Actor.admin(21);   // 이천 물류 한도윤 (테스트 데이터 관리자)
+    static final Actor CS = Actor.admin(7);        // 고객 응대 (테스트 데이터 관리자)
+    static final int DAYS = 30;
+
+    public static void main(String[] args) {
+        ConfigurableApplicationContext ctx = new SpringApplicationBuilder(ShopApplication.class, Config.class)
+                // 실제 설정 파일만 (테스트 리소스 config/application.yml의 테스트 키가 .env 키를 덮지 않게), 보안 설정이 웹 빈을 써서 임의 포트로
+                .properties("spring.config.location=classpath:/application.yml", "shop.batch.scheduling.enabled=false", "spring.main.banner-mode=off",
+                        "server.port=0")
+                .initializers(c -> c.getBeanFactory().registerSingleton("demoTestClassExclude", new TestClassExclude()))
+                .run(args);
+        try {
+            new Scenario(ctx).run();
+        } finally {
+            ctx.close();
+        }
+    }
+
+    /** 테스트 출력 폴더(build/classes/java/test)의 클래스는 검색하지 않음: 테스트 설정의 고정 시계·Testcontainers가 끼지 않게 */
+    static final class TestClassExclude extends TypeExcludeFilter {
+        @Override
+        public boolean match(MetadataReader r, MetadataReaderFactory f) throws IOException {
+            return r.getResource().getURL().toString().contains("/classes/java/test/");
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof TestClassExclude;
+        }
+
+        @Override
+        public int hashCode() {
+            return TestClassExclude.class.hashCode();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class Config {
+        @Bean
+        @Primary
+        MovableClock demoClock() {
+            return new MovableClock(Instant.now());
+        }
+    }
+
+    /** 옮길 수 있는 시계 (KST) */
+    static final class MovableClock extends Clock {
+        private volatile Instant now;
+
+        MovableClock(Instant now) {
+            this.now = now;
+        }
+
+        void set(LocalDateTime t) {
+            now = t.atZone(KST).toInstant();
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return KST;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    record Member(long id, String name, String phone, OrderCreateRequest.Address address) {}
+
+    /** 한 주문의 상태: 앞 일이 만든 번호를 뒤 일이 쓴다 */
+    static final class Order {
+        final Member member;
+        final SalesChannel channel;
+        String orderNo;
+        long orderId;
+        boolean failed;
+
+        Order(Member member, SalesChannel channel) {
+            this.member = member;
+            this.channel = channel;
+        }
+    }
+
+    record Event(LocalDateTime at, int seq, String what, Order order, Consumer<Order> action) {}
+
+    static final class Scenario {
+        final JdbcTemplate jdbc;
+        final MovableClock clock;
+        final OrderCreateService orders;
+        final PaymentService payments;
+        final WarehouseWorkService work;
+        final DeliveryCompletionService completion;
+        final PurchaseConfirmService confirms;
+        final OrderCancelService cancels;
+        final OrderHoldService holds;
+        final WithdrawalReturnService returns;
+        final NotificationSender sender;
+        final Random rnd = new Random(20261216);
+        final List<Event> events = new ArrayList<>();
+        final Map<String, Integer> done = new LinkedHashMap<>();
+        int seq;
+
+        Scenario(ConfigurableApplicationContext c) {
+            jdbc = c.getBean(JdbcTemplate.class);
+            clock = c.getBean(MovableClock.class);
+            orders = c.getBean(OrderCreateService.class);
+            payments = c.getBean(PaymentService.class);
+            work = c.getBean(WarehouseWorkService.class);
+            completion = c.getBean(DeliveryCompletionService.class);
+            confirms = c.getBean(PurchaseConfirmService.class);
+            cancels = c.getBean(OrderCancelService.class);
+            holds = c.getBean(OrderHoldService.class);
+            returns = c.getBean(WithdrawalReturnService.class);
+            sender = c.getBean(NotificationSender.class);
+        }
+
+        void run() {
+            Long n = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class);
+            if (n != null && n > 0) throw new IllegalStateException("주문이 이미 " + n + "건 있습니다. 빈 DB에 demoSeed 뒤 한 번만 돌리세요.");
+            List<Member> members = members();
+            if (members.size() < 5) throw new IllegalStateException("주문할 수 있는 데모 회원이 모자랍니다. demo.sql을 다시 만들고 demoSeed를 돌리세요.");
+            LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            LocalDate today = now.toLocalDate();
+            int k = 0;
+            for (int d = DAYS; d >= 0; d--) {
+                LocalDate day = today.minusDays(d);
+                int perDay = d == 0 ? 4 : (rnd.nextInt(10) < 3 ? 2 : 1);
+                for (int i = 0; i < perDay; i++) {
+                    LocalDateTime at = day.atTime(9 + rnd.nextInt(12), rnd.nextInt(60));
+                    if (at.isAfter(now.minusMinutes(40))) at = now.minusMinutes(40 + i * 7L);
+                    plan(members.get(k++ % members.size()), at, d, i, now);
+                }
+            }
+            events.sort(Comparator.comparing(Event::at).thenComparingInt(Event::seq));
+            for (Event e : events) {
+                if (e.order().failed && !e.what().equals("주문")) continue;
+                clock.set(e.at());
+                try {
+                    e.action().accept(e.order());
+                    done.merge(e.what(), 1, Integer::sum);
+                } catch (RuntimeException ex) {
+                    System.out.printf("건너뜀 %s %s %s: %s%n", e.at(), e.what(), e.order().orderNo, message(ex));
+                    if (!e.what().equals("반품 확인") && !e.what().equals("구매 확정")) e.order().failed = true;   // 뒤 단계는 건너뜀
+                }
+                deliverNotifications();
+            }
+            clock.set(now);
+            deliverNotifications();
+            System.out.println("데모 주문: " + done);
+            System.out.println(jdbc.queryForList("SELECT ORDER_STATUS_CD, COUNT(*) N FROM ORD_ORDER GROUP BY ORDER_STATUS_CD ORDER BY 1"));
+        }
+
+        /** 주문 하나의 일정. d = 오늘부터 며칠 전 */
+        void plan(Member m, LocalDateTime at, int d, int i, LocalDateTime now) {
+            SalesChannel ch = SalesChannel.values()[rnd.nextInt(3)];
+            Order o = new Order(m, ch);
+            boolean pending = (d == 2 && i == 0) || (d == 0 && i == 3);   // 결제하지 않은 주문 (이틀 전 것은 결제 만료 배치가 만료로)
+            add(at, "주문", o, x -> create(x, !pending));
+            if (pending) return;
+            int r = rnd.nextInt(100);
+            LocalDateTime ship = workday(at.toLocalDate().plusDays(1)).atTime(15, 0);
+            LocalDateTime delivered = workday(ship.toLocalDate().plusDays(1)).atTime(11 + rnd.nextInt(7), rnd.nextInt(60));
+            if (d == 0) {
+                if (i == 1) add(at.plusMinutes(20), "보류", o, this::hold);                     // 오늘: 결제 확인 보류 중
+                if (i == 2) add(at.plusMinutes(15), "배송지 변경", o, this::changeAddress);    // 오늘: 고객 전화로 배송지 변경
+                return;
+            }
+            if (r < 8) {   // 고객이 출고 전에 취소
+                add(at.plusMinutes(30 + rnd.nextInt(90)), "고객 취소", o, this::cancel);
+                return;
+            }
+            if (d == 3 && i == 0) {   // 보류했다가 확인 뒤 해제
+                add(at.plusMinutes(40), "보류", o, this::hold);
+                add(at.plusHours(4), "보류 해제", o, this::release);
+            }
+            if (!ship.isBefore(now)) return;
+            add(ship, "출고", o, this::ship);
+            if (!delivered.isBefore(now) || d <= 3) return;   // 최근 3일 안 주문은 배송 중으로 남김
+            add(delivered, "배송 완료", o, this::deliver);
+            LocalDateTime later = delivered.plusDays(2).withHour(10 + rnd.nextInt(10));
+            if (r < 28 && later.isBefore(now)) {   // 단순 변심 반품 (배송 완료 7일 안 접수, 창고 도착 일자 = 환불 기산일)
+                add(later, "반품 확인", o, x -> withdraw(x, delivered.plusDays(1)));
+            } else if (r < 70 && later.plusDays(1).isBefore(now)) {
+                add(later.plusDays(1), "구매 확정", o, this::confirm);
+            }
+        }
+
+        void add(LocalDateTime at, String what, Order o, Consumer<Order> action) {
+            events.add(new Event(at, seq++, what, o, action));
+        }
+
+        static LocalDate workday(LocalDate d) {
+            while (d.getDayOfWeek().getValue() >= 6) d = d.plusDays(1);
+            return d;
+        }
+
+        // ---------------------------------------------------------------- 일
+
+        void create(Order o, boolean pay) {
+            long member = o.member.id();
+            for (int attempt = 0; attempt < 6; attempt++) {
+                List<OrderCreateRequest.Line> lines = lines();
+                try {
+                    var q = ActorContext.callAs(Actor.member(member), () -> orders.quote(member, o.channel, new OrderCreateService.QuoteRequest("CART", lines)));
+                    String os = switch (o.channel) {
+                        case PC -> rnd.nextBoolean() ? "WINDOWS" : "MACOS";
+                        case MOBILE_WEB, APP -> rnd.nextBoolean() ? "IOS" : "ANDROID";
+                    };
+                    var req = new OrderCreateRequest("CART", os, lines, q.paymentAmt(), o.member.address(), q.appliedTermsVer());
+                    o.orderNo = ActorContext.callAs(Actor.member(member), () -> orders.create(member, o.channel, key(), "211.36.142.8", req)).orderNo();
+                    o.orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, o.orderNo);
+                    if (pay) {
+                        ActorContext.runAs(Actor.member(member), () -> {
+                            String paymentNo = payments.start(member, o.orderNo, o.channel, key(), "211.36.142.8", new PaymentStartRequest("CARD", null)).paymentNo();
+                            payments.confirm(member, paymentNo, new PaymentConfirmRequest("demo-" + key(), q.paymentAmt()));
+                        });
+                    }
+                    return;
+                } catch (BusinessException e) {
+                    if (o.orderNo != null) throw e;   // 주문은 됐는데 결제가 실패: 그대로 알림
+                }
+            }
+            throw new IllegalStateException("살 수 있는 상품 조합을 찾지 못함");
+        }
+
+        /** 이천 출고 센터에 넉넉한 SKU 중 1~3개, 수량 1~2 */
+        List<OrderCreateRequest.Line> lines() {
+            List<Long> skus = jdbc.queryForList("SELECT s.SKU_ID FROM INV_STOCK s WHERE s.WAREHOUSE_ID = ? AND s.GENERAL_ORDERABLE_QTY >= 5 ORDER BY s.SKU_ID",
+                    Long.class, WAREHOUSE);
+            int n = 1 + (rnd.nextInt(10) < 6 ? 0 : rnd.nextInt(3));
+            List<OrderCreateRequest.Line> l = new ArrayList<>();
+            while (l.size() < n) {
+                long sku = skus.get(rnd.nextInt(skus.size()));
+                if (l.stream().noneMatch(x -> x.skuId() == sku)) l.add(new OrderCreateRequest.Line(sku, rnd.nextInt(10) < 8 ? 1 : 2));
+            }
+            return l;
+        }
+
+        void ship(Order o) {
+            ActorContext.runAs(WORKER, () -> {
+                long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ? AND SHIPMENT_REQUEST_STATUS_CD = 'READY'",
+                        Long.class, o.orderId);
+                var r = work.release(req);
+                if (!r.done()) throw new IllegalStateException("작업 지시 막힘: " + r.blockedReasonCd());
+                ShipmentRow s = work.createShipment(List.of(req));
+                List<Map<String, Object>> items = jdbc.queryForList("SELECT SHIPMENT_REQUEST_ITEM_ID, REQUEST_QTY, BUNDLE_DELIVERY_YN FROM DLV_SHIPMENT_REQUEST_ITEM"
+                        + " WHERE SHIPMENT_REQUEST_ID = ? ORDER BY SHIPMENT_REQUEST_ITEM_ID", req);
+                List<PackLine> together = new ArrayList<>();
+                List<List<PackLine>> boxes = new ArrayList<>();
+                for (Map<String, Object> it : items) {
+                    PackLine p = new PackLine(((Number) it.get("SHIPMENT_REQUEST_ITEM_ID")).longValue(), ((Number) it.get("REQUEST_QTY")).intValue());
+                    if ("N".equals(it.get("BUNDLE_DELIVERY_YN"))) boxes.add(List.of(p));
+                    else together.add(p);
+                }
+                if (!together.isEmpty()) boxes.add(0, together);
+                for (List<PackLine> box : boxes) {
+                    IssuedWaybill w = work.issueWaybill(s.shipmentId, box, box.size() > 1 ? "LARGE" : "MEDIUM");
+                    work.verifyPack(w.waybillId(), "BARCODE_SCAN");
+                }
+                var dsp = work.dispatch(s.shipmentId);
+                if (!dsp.done()) throw new IllegalStateException("출발 막힘: " + dsp.blockedReasonCd());
+            });
+        }
+
+        void deliver(Order o) {
+            ActorContext.runAs(WORKER, () -> {
+                for (long w : waybills(o)) {
+                    var r = completion.markDelivered(w, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES), "택배사 배송 조회에서 배송 완료 확인 (데모)");
+                    if (!r.done()) throw new IllegalStateException("배송 완료 막힘: " + r.blockedReasonCd());
+                }
+            });
+        }
+
+        List<Long> waybills(Order o) {
+            return jdbc.queryForList("SELECT DISTINCT w.WAYBILL_ID FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID"
+                    + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID"
+                    + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ? ORDER BY w.WAYBILL_ID", Long.class, o.orderId);
+        }
+
+        void confirm(Order o) {
+            long member = o.member.id();
+            for (String itemNo : jdbc.queryForList("SELECT i.ORDER_ITEM_NO FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID"
+                    + " WHERE i.ORDER_ID = ? AND d.ORDER_ITEM_STATUS_CD = 'DELIVERED' ORDER BY i.ORDER_ITEM_SN", String.class, o.orderId))
+                ActorContext.runAs(Actor.member(member), () -> confirms.confirmByCustomer(member, o.orderNo, itemNo));
+        }
+
+        void cancel(Order o) {
+            ActorContext.runAs(Actor.member(o.member.id()), () -> cancels.cancelByCustomer(o.member.id(), o.orderNo));
+        }
+
+        /** 첫 주문 상품 전량을 고객 철회 반품으로 확인 (접수는 전화, 하루 전) */
+        void withdraw(Order o, LocalDateTime received) {
+            Map<String, Object> it = jdbc.queryForMap("SELECT i.ORDER_ITEM_ID, i.ORDER_QTY, d.ROW_VERSION_NO FROM ORD_ORDER_ITEM i"
+                    + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ? ORDER BY i.ORDER_ITEM_SN LIMIT 1", o.orderId);
+            long itemId = ((Number) it.get("ORDER_ITEM_ID")).longValue();
+            int qty = ((Number) it.get("ORDER_QTY")).intValue();
+            ActorContext.runAs(WORKER, () -> returns.confirm(itemId, WAREHOUSE, new ReturnRequest(qty, qty, 0, "PHONE", received,
+                    LocalDate.now(clock), "단순 변심 반품, 상품 상태 정상 (데모)", ((Number) it.get("ROW_VERSION_NO")).longValue())));
+        }
+
+        void hold(Order o) {
+            long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
+            ActorContext.runAs(CS, () -> holds.hold(o.orderNo, "PAYMENT_REVIEW", "PG 이상 거래 검토 요청으로 확인 전까지 보류 (데모)",
+                    new Requester("ADMIN", "INTERNAL", null), ver));
+        }
+
+        void release(Order o) {
+            long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
+            ActorContext.runAs(CS, () -> holds.release(o.orderNo, "REVIEW_CLEARED", "PG 확인 결과 정상 거래 (데모)",
+                    new Requester("ADMIN", "INTERNAL", null), ver, 7));
+        }
+
+        void changeAddress(Order o) {
+            long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
+            var a = new OrderCreateRequest.Address(o.member.name(), o.member.phone(), "04524", "서울 중구 세종대로 110", "서울 중구 태평로1가 31",
+                    "서울시청 본관 3층 민원실", "SECURITY_OFFICE", "CALL_SECURITY", null, "경비실에 맡겨 주세요", "1114010300");
+            ActorContext.runAs(CS, () -> holds.changeAddress(o.orderNo, a, "고객 전화로 회사 주소로 변경 요청 (데모)",
+                    new Requester("ORDERER", "PHONE", "ORDER_INFO_MATCH"), ver));
+        }
+
+        /** 쌓인 알림을 보내고 결과까지 (청약 수신·계약 서면 교부 일시가 이것으로 채워짐) */
+        void deliverNotifications() {
+            for (int round = 0; round < 5; round++) {
+                List<NotificationSender.Claim> claims = sender.claim(200);
+                if (claims.isEmpty()) break;
+                for (NotificationSender.Claim c : claims) sender.send(c);
+                for (long id : jdbc.queryForList("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED'"
+                        + " AND RESULT_AT IS NULL", Long.class))
+                    sender.inquire(id);
+            }
+        }
+
+        // ---------------------------------------------------------------- 회원
+
+        static final String[][] ADDRESSES = {
+                {"06236", "서울 강남구 테헤란로 152", "서울 강남구 역삼동 737", "강남파이낸스센터 21층", "1168010100"},
+                {"04527", "서울 중구 을지로 30", "서울 중구 소공동 1", "롯데호텔 별관 5층", "1114010300"},
+                {"13529", "경기 성남시 분당구 판교역로 166", "경기 성남시 분당구 백현동 532", "카카오 판교 아지트 B동 7층", "4113510900"},
+                {"48058", "부산 해운대구 센텀중앙로 79", "부산 해운대구 우동 1505", "센텀사이언스파크 12층", "2635010500"},
+                {"03154", "서울 종로구 세종대로 209", "서울 종로구 세종로 77-6", "정부서울청사 별관 2층", "1111011900"},
+                {"21390", "인천 부평구 대정로 7", "인천 부평구 부평동 199", "부평역 앞 상가 302호", "2823710100"},
+                {"34126", "대전 유성구 대학로 99", "대전 유성구 궁동 220", "충남대학교 공과대학 3호관", "3020012200"},
+                {"61452", "광주 동구 문화전당로 38", "광주 동구 광산동 13", "국립아시아문화전당 행정동", "2911010900"},
+                {"41911", "대구 중구 동덕로 130", "대구 중구 삼덕동2가 50", "삼덕빌딩 1101호", "2711011600"},
+                {"63309", "제주특별자치도 제주시 문연로 6", "제주특별자치도 제주시 연동 312-1", "제주도청 2청사 4층", "5011011800"},
+        };
+
+        List<Member> members() {
+            List<Map<String, Object>> rows = jdbc.queryForList("SELECT m.MEMBER_ID, m.MEMBER_NM FROM MBR_MEMBER m WHERE m.MEMBER_STATUS_CD = 'ACTIVE'"
+                    + " AND m.BIRTH_DT <= DATE_SUB(CURDATE(), INTERVAL 19 YEAR) ORDER BY m.MEMBER_ID");
+            List<Member> l = new ArrayList<>();
+            for (Map<String, Object> r : rows) {
+                long id = ((Number) r.get("MEMBER_ID")).longValue();
+                String nm = (String) r.get("MEMBER_NM");
+                String phone = String.format("010-7%03d-%04d", id, 1000 + id * 37 % 9000);
+                String[] a = ADDRESSES[(int) (id % ADDRESSES.length)];
+                boolean pw = id % 3 == 0;
+                l.add(new Member(id, nm, phone, new OrderCreateRequest.Address(nm, phone, a[0], a[1], a[2], a[3],
+                        id % 2 == 0 ? "DOOR" : "SECURITY_OFFICE", pw ? "PASSWORD" : "FREE_ACCESS", pw ? "#" + (1000 + id * 7) : null,
+                        id % 4 == 0 ? "부재 시 문 앞에 두세요" : null, a[4])));
+            }
+            return l;
+        }
+
+        static String key() {
+            return UUID.randomUUID().toString();
+        }
+
+        static String message(RuntimeException e) {
+            return e instanceof BusinessException b ? b.code() + " " + b.getMessage() : e.toString();
+        }
+    }
+}

@@ -1,0 +1,8 @@
+import { isApiError } from "./api";
+
+// 처리 실패 문구 (관리자 02): 행 버전 충돌은 다시 불러왔다는 안내, 나머지는 서버 설명(detail)
+export function errorText(e: unknown): string {
+  if (!isApiError(e)) return "서버에 연결할 수 없습니다. 잠시 뒤 다시 시도하세요.";
+  if (e.code === "ROW_VERSION_CONFLICT") return "다른 사람이 먼저 바꿨습니다. 최신 내용을 다시 불러왔으니 확인 뒤 다시 하세요.";
+  return e.detail ?? "처리하지 못했습니다.";
+}

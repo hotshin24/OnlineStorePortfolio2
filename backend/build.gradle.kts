@@ -65,3 +65,9 @@ tasks.register<JavaExec>("demoSeed") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.demo.DemoSeed")
 }
+
+// 관리자 화면용 데모 주문 (관리자 02 뒤): demoSeed 뒤 빈 주문에 한 번. 실제 서비스를 시계를 옮겨 가며 부른다 (com.shop.demo.DemoOrders)
+tasks.register<JavaExec>("demoOrders") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.DemoOrders")
+}

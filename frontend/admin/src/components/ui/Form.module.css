@@ -77,3 +77,47 @@
   line-height: 18px;
   color: var(--c-text-sub);
 }
+
+/* 작은 입력 칸·고르기 (관리자 검색 조건·창 안 입력, 높이 36px). 떠 있는 라벨 Field(47px)는 로그인 쪽용 */
+.control {
+  height: 36px;
+  padding: 0 var(--sp10);
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-line);
+  border-radius: 0;
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--c-text);
+  outline-offset: -1px;
+}
+
+textarea.control {
+  height: auto;
+  padding: var(--sp10);
+  resize: vertical;
+}
+
+/* 라벨이 위에 있는 칸 하나 (검색 조건·창 안 입력) */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp05);
+  font-size: var(--fs13);
+}
+
+.field > span {
+  color: var(--c-text-sub);
+}
+
+/* 체크 상자 + 글자 한 줄 */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+  font-size: var(--fs13);
+  cursor: pointer;
+}

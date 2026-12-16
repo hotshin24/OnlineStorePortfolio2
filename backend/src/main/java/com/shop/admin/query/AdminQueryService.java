@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import com.shop.common.time.BusinessCalendar;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -42,7 +43,13 @@ public class AdminQueryService {
 
     public record Paging(Integer page, Integer size) {}
 
-    public record OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone) {}
+    public record OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone,
+                              boolean holdOnly, Integer supplyDueDays, boolean guestOnly, String salesChannel) {
+
+        public OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone) {
+            this(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone, false, null, false, null);
+        }
+    }
 
     public record MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone) {}
 
@@ -54,7 +61,11 @@ public class AdminQueryService {
     private final Hasher hasher;
     private final Clock clock;
 
-    public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock) {
+    private final BusinessCalendar calendar;
+
+    public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
+                             BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.mapper = mapper;
         this.props = props;
         this.cipher = cipher;
@@ -72,6 +83,15 @@ public class AdminQueryService {
         f.memberNo = cond(c, "회원번호", blankToNull(s.memberNo()));
         f.recipientPhoneHashes = phone(c, "수령인 휴대폰", s.recipientPhone());
         f.ordererPhoneHashes = phone(c, "주문자 휴대폰", s.ordererPhone());
+        // 추가 조건 (구현 IM-555 A): 보류 중, 공급 기한 n영업일 이내(오늘부터 법정 영업일로 셈, 출고 전 상품), 비회원, 판매 채널
+        if (s.holdOnly()) { f.holdOnly = true; c.append(", 보류 중"); }
+        if (s.supplyDueDays() != null) {
+            if (s.supplyDueDays() < 0 || s.supplyDueDays() > 30) throw new BusinessException(ErrorCode.INVALID_REQUEST, "공급 기한 일수는 0~30입니다.");
+            f.supplyDueTo = calendar.plusBusinessDays(LocalDate.now(clock), s.supplyDueDays());
+            c.append(", 공급 기한 ").append(s.supplyDueDays()).append("영업일 이내(").append(f.supplyDueTo).append("까지)");
+        }
+        if (s.guestOnly()) { f.guestOnly = true; c.append(", 비회원"); }
+        f.salesChannel = cond(c, "판매 채널", blankToNull(s.salesChannel()));
         boolean exact = f.orderNo != null || f.memberNo != null || f.recipientPhoneHashes != null || f.ordererPhoneHashes != null;
         period(f, c, "주문 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.orderMaxDays());
         int[] pg = paging(p, c);

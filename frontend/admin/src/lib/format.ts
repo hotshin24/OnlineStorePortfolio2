@@ -1,0 +1,39 @@
+// 관리자 화면 글자 모양 (관리자 02): 금액·일시·날짜. 서버 일시는 KST LocalDateTime 글자("2026-12-16T11:24:34.8"), 날짜는 "2026-12-21" (구현 IM-554 A).
+
+export function won(n: unknown): string {
+  return typeof n === "number" ? `${n.toLocaleString("ko-KR")}원` : "-";
+}
+
+export function num(n: unknown): string {
+  return typeof n === "number" ? n.toLocaleString("ko-KR") : "-";
+}
+
+/** "2026-12-16 11:24" */
+export function dateTime(s: unknown): string {
+  return typeof s === "string" && s.length >= 16 ? `${s.slice(0, 10)} ${s.slice(11, 16)}` : "-";
+}
+
+/** "12-16 11:24" (목록용) */
+export function shortDateTime(s: unknown): string {
+  return typeof s === "string" && s.length >= 16 ? `${s.slice(5, 10)} ${s.slice(11, 16)}` : "-";
+}
+
+export function date(s: unknown): string {
+  return typeof s === "string" && s.length >= 10 ? s.slice(0, 10) : "-";
+}
+
+/** 오늘(브라우저 시각) 기준 n일 전 "yyyy-MM-dd" */
+export function daysAgo(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** 휴대폰 "01023456789" → "010-2345-6789" (모양이 다르면 그대로) */
+export function phone(s: unknown): string {
+  if (typeof s !== "string" || s === "") return "-";
+  const d = s.replace(/\D/g, "");
+  if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  return s;
+}

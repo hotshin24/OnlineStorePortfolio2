@@ -1,0 +1,47 @@
+/* 쪽 번호 (새 공용, 관리자 02) */
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp05);
+  margin-top: var(--sp20);
+  font-size: var(--fs13);
+}
+
+.num,
+.step {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--sp10);
+  font: inherit;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 0;
+  cursor: pointer;
+}
+
+.num[aria-current="page"] {
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.step:disabled {
+  color: var(--c-text-muted);
+  cursor: default;
+}
+
+.gap {
+  padding: 0 var(--sp05);
+  color: var(--c-text-sub);
+}
+
+.size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+  margin-left: auto;
+}
+
+.sizeSelect {
+  composes: control from "./Form.module.css";
+}
