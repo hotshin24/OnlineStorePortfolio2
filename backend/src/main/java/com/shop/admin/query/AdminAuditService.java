@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.shop.admin.query.PiiAccessLogger.Subject;
 import com.shop.admin.service.ActionLogWriter;
-import com.shop.common.time.BusinessDays;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 
@@ -103,7 +103,10 @@ public class AdminAuditService {
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminAuditService(AdminAuditMapper mapper, AuditProperties props, ActionLogWriter actionLog, Clock clock) {
+    private final BusinessCalendar calendar;
+
+    public AdminAuditService(AdminAuditMapper mapper, AuditProperties props, ActionLogWriter actionLog, Clock clock, BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.mapper = mapper;
         this.props = props;
         this.actionLog = actionLog;
@@ -184,7 +187,7 @@ public class AdminAuditService {
     }
 
     boolean offHours(LocalDateTime at) {
-        if (!BusinessDays.isBusinessDay(at.toLocalDate())) return true;
+        if (!calendar.isBusinessDay(at.toLocalDate())) return true;   // 법정 영업일 (IM-544 A)
         LocalTime tm = at.toLocalTime();
         return tm.isBefore(props.workStartTime()) || !tm.isBefore(props.workEndTime());
     }

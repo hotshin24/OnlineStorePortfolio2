@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.system.mapper.SystemMasterMapper">
+
+    <sql id="calendarCols">
+        CALENDAR_DT AS calendarDt, BUSINESS_DAY_YN AS businessDayYn, SHIPPING_WORK_YN AS shippingWorkYn, CARRIER_PICKUP_YN AS carrierPickupYn,
+        HOLIDAY_NM AS holidayNm, HOLIDAY_TYPE_CD AS holidayTypeCd, UPDATED_BY_TYPE_CD AS updatedByTypeCd, UPDATED_BY AS updatedBy, UPDATED_AT AS updatedAt
+    </sql>
+
+    <select id="findCalendar" resultType="map">
+        SELECT <include refid="calendarCols"/> FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT BETWEEN #{from} AND #{to} ORDER BY CALENDAR_DT
+    </select>
+
+    <select id="lockCalendarDay" resultType="map">
+        SELECT <include refid="calendarCols"/> FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT = #{dt} FOR UPDATE
+    </select>
+
+    <update id="updateCalendarDay">
+        UPDATE SYS_BUSINESS_CALENDAR
+           SET BUSINESS_DAY_YN = #{r.businessDayYn}, SHIPPING_WORK_YN = #{r.shippingWorkYn}, CARRIER_PICKUP_YN = #{r.carrierPickupYn},
+               HOLIDAY_NM = #{r.holidayNm}, HOLIDAY_TYPE_CD = #{r.holidayTypeCd},
+               UPDATED_BY_TYPE_CD = #{actorType}, UPDATED_BY = #{actor}, UPDATED_AT = #{at}
+         WHERE CALENDAR_DT = #{dt}
+    </update>
+
+    <select id="countCalendar" resultType="long">
+        SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT BETWEEN #{from} AND #{to}
+    </select>
+
+    <select id="findCalendarDates" resultType="java.time.LocalDate">
+        SELECT CALENDAR_DT FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT BETWEEN #{from} AND #{to}
+    </select>
+
+    <sql id="vendorCols">
+        EXTERNAL_VENDOR_ID AS externalVendorId, VENDOR_CD AS vendorCd, VENDOR_TYPE_CD AS vendorTypeCd, VENDOR_NM AS vendorNm,
+        BUSINESS_REGISTRATION_NO AS businessRegistrationNo, CONTRACT_START_DT AS contractStartDt, CONTRACT_END_DT AS contractEndDt,
+        RESPONSIBLE_ADMIN_USER_ID AS responsibleAdminUserId, CUSTOMER_SERVICE_PHONE_NO AS customerServicePhoneNo, USE_YN AS useYn,
+        USE_STOP_REASON_DESC AS useStopReasonDesc, MEMO_CN AS memoCn, CREATED_AT AS createdAt, UPDATED_BY_TYPE_CD AS updatedByTypeCd,
+        UPDATED_BY AS updatedBy, UPDATED_AT AS updatedAt
+    </sql>
+
+    <select id="findVendors" resultType="map">
+        SELECT <include refid="vendorCols"/> FROM SYS_EXTERNAL_VENDOR
+         WHERE DELETED_AT IS NULL
+        <if test="typeCd != null">AND VENDOR_TYPE_CD = #{typeCd}</if>
+        <if test="useYn != null">AND USE_YN = #{useYn}</if>
+         ORDER BY EXTERNAL_VENDOR_ID
+    </select>
+
+    <select id="findVendor" resultType="map">
+        SELECT <include refid="vendorCols"/> FROM SYS_EXTERNAL_VENDOR WHERE EXTERNAL_VENDOR_ID = #{id} AND DELETED_AT IS NULL
+    </select>
+
+    <select id="lockVendor" resultType="map">
+        SELECT <include refid="vendorCols"/> FROM SYS_EXTERNAL_VENDOR WHERE EXTERNAL_VENDOR_ID = #{id} AND DELETED_AT IS NULL FOR UPDATE
+    </select>
+
+    <!-- 삭제된 업체의 코드도 재사용하지 않는다 (선행 4, UK가 삭제 행까지 막음) -->
+    <select id="existsVendorCode" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM SYS_EXTERNAL_VENDOR WHERE VENDOR_CD = #{vendorCd}
+    </select>
+
+    <insert id="insertVendor" useGeneratedKeys="true" keyProperty="r.externalVendorId" keyColumn="EXTERNAL_VENDOR_ID">
+        INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_TYPE_CD, VENDOR_NM, BUSINESS_REGISTRATION_NO, CONTRACT_START_DT, CONTRACT_END_DT,
+                                         RESPONSIBLE_ADMIN_USER_ID, CUSTOMER_SERVICE_PHONE_NO, USE_YN, MEMO_CN,
+                                         CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{r.vendorCd}, #{r.vendorTypeCd}, #{r.vendorNm}, #{r.businessRegistrationNo}, #{r.contractStartDt}, #{r.contractEndDt},
+                #{r.responsibleAdminUserId}, #{r.customerServicePhoneNo}, 'Y', #{r.memoCn}, #{actorType}, #{actor}, #{at})
+    </insert>
+
+    <update id="updateVendor">
+        UPDATE SYS_EXTERNAL_VENDOR
+           SET VENDOR_TYPE_CD = #{r.vendorTypeCd}, VENDOR_NM = #{r.vendorNm}, BUSINESS_REGISTRATION_NO = #{r.businessRegistrationNo},
+               CONTRACT_START_DT = #{r.contractStartDt}, CONTRACT_END_DT = #{r.contractEndDt}, RESPONSIBLE_ADMIN_USER_ID = #{r.responsibleAdminUserId},
+               CUSTOMER_SERVICE_PHONE_NO = #{r.customerServicePhoneNo}, USE_YN = #{r.useYn}, USE_STOP_REASON_DESC = #{r.useStopReasonDesc},
+               MEMO_CN = #{r.memoCn}, UPDATED_BY_TYPE_CD = #{actorType}, UPDATED_BY = #{actor}, UPDATED_AT = #{at}
+         WHERE EXTERNAL_VENDOR_ID = #{id} AND DELETED_AT IS NULL
+    </update>
+</mapper>

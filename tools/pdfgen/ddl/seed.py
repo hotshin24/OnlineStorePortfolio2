@@ -21,6 +21,8 @@ SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, 
         ('SYS_ADMIN_ROLE', None, '관리자 역할 8개 (AD-12 A, AD-41 A, 구현 IM-120 A·IM-313 A)'),
         ('SYS_ADMIN_PERMISSION', None, '관리자 권한: 1차 메뉴 22개의 권한 54행 + 늦은 권한 4행(재고 조정 승인, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A) (AD-38 A·AD-45 A, 구현 IM-313 A·IM-314 A·IM-387 A)'),
         ('SYS_ADMIN_ROLE_PERMISSION', None, '역할별 권한: 1차 전부 (AD-40 B·AD-45 A, 구현 IM-313 A)'),
+        ('SYS_EXTERNAL_VENDOR', None, '외부 업체 6행: 1차가 쓰는 업체, 데모 이름 (구현 IM-546 A). 알림 템플릿·운송장 FK보다 먼저'),
+        ('SYS_BUSINESS_CALENDAR', None, '영업일 달력 2024-01-01 ~ 2027-12-31 (구현 IM-545 A, 시스템 SY-21 A·SY-32 A)'),
         ('SYS_NOTIFICATION_TEMPLATE', lambda r: r['NOTIFICATION_TEMPLATE_ID'] in SEED_TEMPLATES, '알림 템플릿: 이번 범위 종류의 사용 중인 행 (구현 IM-228 A)')]
 # 시드 알림 템플릿 (구현 IM-228 A): 청약 수신 확인·계약 서면·공급 곤란 × 알림톡·LMS·이메일, 최종 실패 관리자 알림, 인증번호 문자·이메일(IM-233 A), 배치 감시 알림(IM-252 A). 끝난 버전(2·3)과 그 밖 종류는 테스트 데이터에만
 SEED_TEMPLATES = {1, 4, 5, 6, 7, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}  # 12·31·32: 광고 수신 처리 결과 통지 (알림 NT-63 A, 구현 IM-534 A), 29·30: 환불 완료 안내 (알림 NT-60 A, 구현 IM-408 A), 28: 비밀번호 재설정 링크 (구현 IM-373 B), 10: 배치 감시 알림 (구현 IM-252 A), 7·22~26: 배송·결제 고객 안내 (구현 IM-262 A), 27: 결제 감시 (구현 IM-332 A)

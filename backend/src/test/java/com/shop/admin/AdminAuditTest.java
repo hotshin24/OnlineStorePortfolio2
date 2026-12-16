@@ -128,7 +128,7 @@ class AdminAuditTest {
     long loginAccountId, loginAccountMember;
 
     /**
-     * 10월 행: 10-05(월) 10:00 회원 1 조회, 10-05 21:30 회원 1 가림 해제(업무 시간 밖), 10-10(토) 11:00 회원 1 조회(토요일이라 밖),
+     * 10월 행: 10-05(월, 개천절 대체공휴일) 10:00 회원 1 조회(달력으로 밖, IM-544 A), 10-05 21:30 회원 1 가림 해제(업무 시간 밖), 10-10(토) 11:00 회원 1 조회(토요일이라 밖),
      * 10-06 다운로드 4,812명(다량)과 12명, 10-07 사유 기타 조회, 10-08 권한 거부.
      * 로그인: audit.a 실패 2 → 비밀번호 통과 → 2차 인증 실패 → 2차 인증 성공(실패 3 연속 = 1건), 그 뒤 실패 1(안 셈).
      * 없는 아이디 ghost 실패 3(관리자 없음, 1건). 작업 로그 1행(PAY_PAYMENT 3)과 그 작업의 변경 로그, 회원·로그인 수단·상품 변경 로그.
@@ -191,8 +191,9 @@ class AdminAuditTest {
         assertThat(r.loginFailureCnt()).isEqualTo(7);
         assertThat(r.noPermissionCnt()).isEqualTo(1);
         assertThat(r.piiAccessCnt()).isEqualTo(6);
-        assertThat(r.offHoursCnt()).isEqualTo(2);
-        assertThat(r.offHours()).extracting(x -> x.get("accessTypeCd")).containsExactly("UNMASK", "VIEW");
+        // 10-05(월)은 개천절 대체공휴일이라 영업일 달력으로는 10:00 조회도 업무 시간 밖 (구현 IM-544 A)
+        assertThat(r.offHoursCnt()).isEqualTo(3);
+        assertThat(r.offHours()).extracting(x -> x.get("accessTypeCd")).containsExactlyInAnyOrder("VIEW", "UNMASK", "VIEW");
         assertThat(r.loginFailureStreakCnt()).isEqualTo(2);
         assertThat(r.loginFailureStreaks()).extracting(x -> x.get("loginId")).containsExactly("ghost", "audit.a");
         assertThat(r.loginFailureStreaks().get(1).get("failureCnt")).isEqualTo(3);
@@ -203,7 +204,7 @@ class AdminAuditTest {
         assertThat(row.get("ACTION_TYPE_CD")).isEqualTo("PII_ACCESS_REVIEW");
         assertThat(row.get("TARGET_TABLE_NM")).isNull();
         assertThat(row.get("ACTION_REASON_DESC").toString()).contains("2026-10-01~2026-10-31").contains("다운로드 2건(다량 1건)");
-        assertThat(row.get("REFERENCE_JSON").toString()).contains("\"offHoursCnt\": 2").contains("ghost 시도");
+        assertThat(row.get("REFERENCE_JSON").toString()).contains("\"offHoursCnt\": 3").contains("ghost 시도");
         assertThat(c.nextReviewDueDt()).isEqualTo(LocalDate.of(2027, 1, 6));
         audit.completeReview(QA, OCT1, OCT31, "추가 조치: 물류 21 권한 재교육", "10.0.0.9");
         assertThat(reviews()).isEqualTo(2);

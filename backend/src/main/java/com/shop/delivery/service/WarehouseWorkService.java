@@ -1,5 +1,7 @@
 package com.shop.delivery.service;
 
+import com.shop.common.vendor.ExternalVendors;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
@@ -91,9 +93,16 @@ public class WarehouseWorkService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
+    private final BusinessCalendar calendar;
+
+    private final ExternalVendors vendors;
+
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
                                 StockCommitmentService commitments, RefundRequestService refunds, DeliveryJudge judge,
-                                CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices) {
+                                CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices,
+                                BusinessCalendar calendar, ExternalVendors vendors) {
+        this.vendors = vendors;
+        this.calendar = calendar;
         this.notices = notices;
         this.mapper = mapper;
         this.history = history;
@@ -233,9 +242,9 @@ public class WarehouseWorkService {
         return history.hold(r, reasonCd, now);
     }
 
-    /** 출발 일자에서 일반 2일, 도서산간(제주·도서산간) 3일 뒤 영업일 (택배 표준약관 14조, DC-26 A) */
-    static java.time.LocalDate expectedDeliveryDt(java.time.LocalDate shippedDt, String remoteAreaCd) {
-        return com.shop.common.time.BusinessDays.plus(shippedDt, "NONE".equals(remoteAreaCd) ? 2 : 3);
+    /** 출발 일자에서 일반 2일, 도서산간(제주·도서산간) 3일 뒤 택배 집화일 (택배 표준약관 14조, DC-26 A, 달력 구분 IM-544 A) */
+    java.time.LocalDate expectedDeliveryDt(java.time.LocalDate shippedDt, String remoteAreaCd) {
+        return calendar.plus(shippedDt, "NONE".equals(remoteAreaCd) ? 2 : 3, BusinessCalendar.Kind.PICKUP);
     }
 
     private void transition(ShipmentRequestRow r, String newStatus, String reasonCd, Long sourceShipmentId, LocalDateTime now) {
@@ -464,7 +473,7 @@ public class WarehouseWorkService {
             wb.shipmentId = shipmentId;
             wb.labelAddressVer = s.deliveryAddressVer;
             wb.trackingNo = trackingNo;
-            wb.externalVendorId = props.carrierVendorId();
+            wb.externalVendorId = vendors.id(props.carrierVendorCd());   // 업체 코드 → 행 (IM-549 A)
             wb.carrierCustomerCd = w.carrierCustomerCd;
             wb.invoiceIssuedAt = now;
             wb.boxSizeCd = boxSizeCd;

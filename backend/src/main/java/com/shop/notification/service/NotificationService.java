@@ -1,5 +1,6 @@
 package com.shop.notification.service;
 
+import com.shop.common.vendor.ExternalVendors;
 import com.shop.notification.NotificationProperties;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationTemplateRow;
@@ -39,8 +40,11 @@ public class NotificationService {
     private final NotificationProperties props;
     private final Clock clock;
 
+    private final ExternalVendors vendors;
+
     public NotificationService(NotificationMapper mapper, NotificationSender sender, NotificationVendorClient vendor,
-                               NotificationProperties props, Clock clock) {
+                               NotificationProperties props, Clock clock, ExternalVendors vendors) {
+        this.vendors = vendors;
         this.mapper = mapper;
         this.sender = sender;
         this.vendor = vendor;
@@ -159,7 +163,7 @@ public class NotificationService {
     public void sendTemporaryPassword(String phone, String temporaryPassword) {
         Map<String, String> vars = new LinkedHashMap<>();
         vars.put("임시비밀번호", temporaryPassword);
-        vendor.send(new Request(props.messageVendorId(), "TEMP_PW:" + UUID.randomUUID(), "SMS", phone, null, null,
+        vendor.send(new Request(vendors.id(props.messageVendorCd()), "TEMP_PW:" + UUID.randomUUID(), "SMS", phone, null, null,
                 "[예시몰] 관리자 임시 비밀번호 #{임시비밀번호}. 로그인 뒤 바로 바꾸세요.", vars));
     }
 

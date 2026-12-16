@@ -1,5 +1,6 @@
 package com.shop.member.service;
 
+import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -38,8 +39,11 @@ public class IdentityVerificationService {
     private final MemberProperties props;
     private final Clock clock;
 
+    private final ExternalVendors vendors;
+
     public IdentityVerificationService(IdentityVerificationClient client, IdentityVerificationLogMapper logs, Hasher hasher,
-                                       MemberProperties props, Clock clock) {
+                                       MemberProperties props, Clock clock, ExternalVendors vendors) {
+        this.vendors = vendors;
         this.client = client;
         this.logs = logs;
         this.hasher = hasher;
@@ -57,7 +61,7 @@ public class IdentityVerificationService {
         if (memberId != null) client.startedForMember(txn, memberId);
         LocalDateTime now = now();
         logs.insertRequested(new IdentityVerificationLogRow().setOccurredAt(now).setMemberId(memberId).setRequestIp(requestIp)
-                .setVerificationPurposeCd(purposeCd).setVerificationMethodCd(methodCd).setExternalVendorId(props.identityVendorId())
+                .setVerificationPurposeCd(purposeCd).setVerificationMethodCd(methodCd).setExternalVendorId(vendors.id(props.identityVendorCd()))
                 .setVendorTransactionNo(txn));
         return txn;
     }

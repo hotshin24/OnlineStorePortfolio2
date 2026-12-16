@@ -1,5 +1,6 @@
 package com.shop.notification.service;
 
+import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.notification.NotificationProperties;
@@ -45,7 +46,10 @@ public class NotificationTemplateService {
     private final NotificationProperties props;
     private final Clock clock;
 
-    public NotificationTemplateService(NotificationAdminMapper mapper, NotificationProperties props, Clock clock) {
+    private final ExternalVendors vendors;
+
+    public NotificationTemplateService(NotificationAdminMapper mapper, NotificationProperties props, Clock clock, ExternalVendors vendors) {
+        this.vendors = vendors;
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;
@@ -126,7 +130,7 @@ public class NotificationTemplateService {
             if (blank(vendorTemplateCd) == null) throw new BusinessException(ErrorCode.TEMPLATE_INVALID, "알림톡은 카카오 검수 승인 업체 템플릿 코드가 필요합니다.");
             if (vendorTemplateCd.length() > 100) throw new BusinessException(ErrorCode.TEMPLATE_INVALID, "업체 템플릿 코드는 100자까지입니다.");
             t.vendorTemplateCd = vendorTemplateCd.strip();
-            t.externalVendorId = props.messageVendorId();
+            t.externalVendorId = vendors.id(props.messageVendorCd());
         }
         t.templateApprovalStatusCd = "APPROVED";
         t.approvedAt = now();

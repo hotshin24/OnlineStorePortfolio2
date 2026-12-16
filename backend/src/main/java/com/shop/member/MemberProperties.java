@@ -12,7 +12,7 @@ import java.time.Duration;
  * @param loginFailLockCount       연속 실패 잠금 횟수 (LOGIN_FAIL_LOCK_COUNT 5회)
  * @param identityResultValidity   본인인증 결과 유효 시간 (IDENTITY_VERIFICATION_RESULT_VALID_PERIOD 30분, C-108)
  * @param passwordChangeNoticeCycle 비밀번호 변경 안내 주기 (PASSWORD_CHANGE_NOTICE_CYCLE 90일, 6-1)
- * @param identityVendorId         본인인증 업체 ID (SYS_EXTERNAL_VENDOR 값 참조, SYS 테이블이 생기기 전이라 설정값)
+ * @param identityVendorCd         본인인증 업체 코드 (구현 IM-549 A, 시드 업체 21 DEMO_MOBILE_AUTH. 전에는 ID 1이라 테스트 데이터 21과 달랐음)
  * @param withdrawalGracePeriod    탈퇴 철회 유예 (WITHDRAWAL_GRACE_PERIOD 7일 = 7×24시간, 39-3, C-127)
  * @param rejoinBenefitRestrictionMonths 재가입 신규 혜택 제한 (REJOIN_BENEFIT_RESTRICTION 6개월, 39-2, C-128 B)
  * @param emailChange              이메일 변경 인증번호 (구현 IM-245 A, 정책값이 없어 설정값 [확인 필요])
@@ -23,7 +23,7 @@ import java.time.Duration;
  */
 @ConfigurationProperties("shop.member")
 public record MemberProperties(Duration refreshTokenTtl, Duration refreshReuseGrace, int loginFailLockCount,
-                               Duration identityResultValidity, Duration passwordChangeNoticeCycle, long identityVendorId,
+                               Duration identityResultValidity, Duration passwordChangeNoticeCycle, String identityVendorCd,
                                Duration withdrawalGracePeriod, int rejoinBenefitRestrictionMonths, EmailChange emailChange,
                                int passwordMinLength, int passwordMinCharTypes, PasswordReset passwordReset,
                                java.util.Map<String, String> termsVersions) {

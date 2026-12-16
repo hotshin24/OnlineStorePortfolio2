@@ -3,7 +3,7 @@ package com.shop.delivery.service;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
-import com.shop.common.time.BusinessDays;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.DeliveryProperties;
@@ -71,8 +71,12 @@ public class WaybillShortageService {
     private final DeliveryProperties props;
     private final Clock clock;
 
+    private final BusinessCalendar calendar;
+
     public WaybillShortageService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders,
-                                  StockCommitmentService commitments, DeliveryProperties props, Clock clock) {
+                                  StockCommitmentService commitments, DeliveryProperties props, Clock clock,
+                                  BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.mapper = mapper;
         this.history = history;
         this.judge = judge;
@@ -283,7 +287,7 @@ public class WaybillShortageService {
         r.shipmentRequestStatusCd = "READY";
         r.requestedAt = now;
         r.statusChangedAt = now;
-        r.internalShipTargetDt = BusinessDays.plus(now.toLocalDate(), props.missingReshipTargetDays());
+        r.internalShipTargetDt = calendar.plus(now.toLocalDate(), props.missingReshipTargetDays(), BusinessCalendar.Kind.SHIPPING);   // 출고 작업일 (DC-54 A, IM-544 A)
         r.deliveryServiceTypeCd = "STANDARD";
         r.warehouseId = wh.warehouseId;
         mapper.insertRequest(r);

@@ -13,14 +13,14 @@ import java.time.Duration;
  * @param resultInquiryWait       결과 조회 대기 시간 RESULT_INQUIRY_WAIT (NT-18 A). 접수 뒤 이 시간이 지나면 업체에 결과를 묻는다
  * @param defaultRetentionMonths  발송 기본 보관 기간 DEFAULT_SEND_RETENTION_PERIOD 12개월 (NT-23 A)
  * @param contractDocResendMax    계약 서면 다시 보내기 최대 횟수 ORDER_POLICY.CONTRACT_DOC_RESEND_MAX (OC-118 A). 한 발송 키의 시도 수 상한 = 대체 채널 수 3
- * @param messageVendorId         알림톡·문자 업체 SYS_EXTERNAL_VENDOR ID (1차 DDL 밖이라 설정값, 테스트 데이터 업체 5) [확인 필요: 알림 업체 계약]
- * @param emailVendorId           이메일 업체 ID (테스트 데이터 업체 6)
+ * @param messageVendorCd         알림톡·문자 업체 코드 (구현 IM-549 A, 시드 업체 5 DEMO_MESSAGE)
+ * @param emailVendorCd           이메일 업체 코드 (시드 업체 6 DEMO_EMAIL)
  * @param pageSize                배치가 한 번에 잡는 행 수
  * @param adConsentResultAlertDays 광고 수신 처리 결과 통지 감시 일수 AD_CONSENT_RESULT_ALERT_DAYS 10일 (NT-36 A, 법정 기한 14일 전에 알림, 구현 IM-534 A). 없으면 10
  */
 @ConfigurationProperties("shop.notification")
 public record NotificationProperties(Duration lockTimeout, int retryCount, Duration retryInterval, Duration resultInquiryWait,
-                                     int defaultRetentionMonths, int contractDocResendMax, long messageVendorId, long emailVendorId, int pageSize,
+                                     int defaultRetentionMonths, int contractDocResendMax, String messageVendorCd, String emailVendorCd, int pageSize,
                                      int adConsentResultAlertDays) {
     public NotificationProperties {
         if (adConsentResultAlertDays <= 0) adConsentResultAlertDays = 10;

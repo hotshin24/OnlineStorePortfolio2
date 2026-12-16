@@ -1,6 +1,6 @@
 package com.shop.payment.service;
 
-import com.shop.common.time.BusinessDays;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.payment.domain.CancelBalance;
@@ -38,7 +38,10 @@ public class RefundRequestService {
     private final RefundMapper mapper;
     private final RefundProcessor processor;
 
-    public RefundRequestService(RefundMapper mapper, RefundProcessor processor) {
+    private final BusinessCalendar calendar;
+
+    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.mapper = mapper;
         this.processor = processor;
     }
@@ -143,7 +146,7 @@ public class RefundRequestService {
         r.requestedAt = now;
         r.nextProcessAt = now;
         r.refundBaseDt = baseDt;
-        r.refundDueDt = BusinessDays.plus(baseDt, 3);   // 전자상거래법 18조 3영업일, 공휴일 [확인 필요] (IM-87 A, IM-69 A)
+        r.refundDueDt = calendar.plusBusinessDays(baseDt, 3);   // 전자상거래법 18조 3영업일, 영업일 달력 (IM-87 A, IM-544 A)
         mapper.insertRefund(r);
         long id = r.refundRequestId;
         if (TransactionSynchronizationManager.isSynchronizationActive())

@@ -1,6 +1,6 @@
 package com.shop.delivery.service;
 
-import com.shop.common.time.BusinessDays;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.domain.ItemShortageChange;
@@ -49,8 +49,11 @@ public class ShipmentRequestService {
     private final StockShipmentService stock;
     private final ProductOrderService products;
 
+    private final BusinessCalendar calendar;
+
     public ShipmentRequestService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders,
-                                  StockShipmentService stock, ProductOrderService products) {
+                                  StockShipmentService stock, ProductOrderService products, BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.mapper = mapper;
         this.history = history;
         this.orders = orders;
@@ -97,7 +100,7 @@ public class ShipmentRequestService {
             r.requestedAt = now;
             r.statusChangedAt = now;
             r.deadlineBaseDt = base;
-            r.legalShipDeadlineDt = BusinessDays.plus(base, 3);
+            r.legalShipDeadlineDt = calendar.plusBusinessDays(base, 3);   // 법정 영업일 (IM-544 A)
             r.deliveryServiceTypeCd = g.getValue().get(0).deliveryServiceTypeCd;
             r.warehouseId = wh.warehouseId;
             mapper.insertRequest(r);

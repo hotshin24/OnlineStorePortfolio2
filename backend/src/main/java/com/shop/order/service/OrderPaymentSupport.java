@@ -1,6 +1,6 @@
 package com.shop.order.service;
 
-import com.shop.common.time.BusinessDays;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inventory.service.StockCommitmentService;
@@ -35,7 +35,10 @@ public class OrderPaymentSupport {
     private final OrderNotices notices;
     private final OrderRecords records;
 
-    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records) {
+    private final BusinessCalendar calendar;
+
+    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.mapper = mapper;
         this.stock = stock;
         this.notices = notices;
@@ -61,7 +64,7 @@ public class OrderPaymentSupport {
     /** 결제 완료 반영. 공급 조치 기한 = 결제 완료일 + 3영업일 (8-4 A, IM-69 A 공통 영업일 계산) */
     public void markPaid(OrderPaymentState o, long paymentId, LocalDateTime now) {
         changeOrder(o, "PAID", now, null);
-        LocalDate due = BusinessDays.plus(now.toLocalDate(), 3);
+        LocalDate due = calendar.plusBusinessDays(now.toLocalDate(), 3);   // 법정 영업일 (IM-544 A)
         List<Long> ids = new ArrayList<>();
         for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
             if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;

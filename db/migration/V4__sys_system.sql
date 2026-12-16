@@ -1,4 +1,4 @@
--- V4__sys_system.sql: SYS 1차 테이블 10개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 12개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE SYS_STATUS_HIST (
@@ -63,7 +63,7 @@ CREATE TABLE SYS_ADMIN_ACTION_LOG (
   ADMIN_ACTION_LOG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '관리자 작업 로그 고유 식별 번호 | Administrator Action Log Unique Identifier | 데이터 변경 로그, 접속 기록, 결제 환불 요청(PYC-146 A의 마지막 작업 로그 ID)이 이 값을 값 참조로 가리킨다 (SY-8 A).',
   LOGGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '관리자 작업 기록 일시 | Administrator Action Logged At | 월 파티션 키 (SY-8 A).',
   ADMIN_USER_ID BIGINT NOT NULL COMMENT '작업 관리자 식별 번호 | Acting Administrator Identifier | 작업한 관리자. 관리자 계정 SYS_ADMIN_USER(관리자 도메인, AD-1)의 PK 값(값 참조, 파티션 테이블이라 FK 없음). 대리 작업도 실제 작업한 관리자 (선행 8).',
-  ACTION_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 작업 유형 코드 | Administrator Action Type Code | 한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 16개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A, 통계 ST-33 C).',
+  ACTION_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 작업 유형 코드 | Administrator Action Type Code | 한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 17개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A, 통계 ST-33 C, 구현 IM-509 A).',
   SCREEN_FUNCTION_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '관리자 화면 기능 코드 | Administrator Screen Function Code | 작업한 화면·기능. 관리자 권한 SYS_ADMIN_PERMISSION의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A, AD-36 A). 예: PAY_PAYMENT.',
   TARGET_TABLE_NM VARCHAR(64) NULL COMMENT '작업 대상 테이블 물리명 | Action Target Table Physical Name | 작업한 대상 행의 테이블. 대상이 없는 작업(설정 화면 일괄 저장 등)은 NULL (SY-7 A).',
   TARGET_ID BIGINT NULL COMMENT '작업 대상 행 식별 번호 | Action Target Row Identifier | 대상 행 PK 값(값 참조). 대상 테이블과 함께 NULL / NOT NULL (CK).',
@@ -210,6 +210,63 @@ CREATE TABLE SYS_VERIFICATION_CODE (
   KEY IX_SYS_VERIFICATION_CODE_VP_CD_VTT_CD_TGT_ID_CREATED_AT (VERIFICATION_PURPOSE_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, CREATED_AT),
   KEY IX_SYS_VERIFICATION_CODE_RECIPIENT_HASH_CREATED_AT (RECIPIENT_HASH, CREATED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='인증번호 | Verification Code | 우리가 보낸 인증번호 1개마다 1행 (SY-16 A, 선행 9: Redis 대신 DB). 이메일 변경, 환불 계좌 1원 인증, 선물 받는 사람 확인, 관리자 로그인 2차 인증, 비회원 주문 조회 비밀번호 재설정을 목적 코드로 담는다. 외부 업체 본인인증(CI)은 회원 외부 인증 연동 로그가 맡는다. 번호는 HMAC 해시로만 두고, 확인은 조건부 UPDATE로 한 번만 성공한다 (SY-17 A). 대상은 유형 + ID 값 참조 (SY-18 A). 예: 선물 받는 사람에게 482913(유효 3분, 시도 5회) → 두 번 틀리고 세 번째 성공이면 틀린 횟수 2, 사용 일시 기록. 문자·이메일은 알림 대기열을 거치지 않는다: 이 행을 커밋한 같은 요청이 알림 발송 행(알림 종류 SYS_VERIFICATION_CODE, 채널은 이 행의 전달 채널, SY-49 A)을 발송 중으로 넣고 업체를 바로 호출하며, 번호 원문은 그 요청의 메모리에만 있다. 실패해도 재시도·채널 대체 없이 다시 받기로 새 행을 만든다 (SY-47 A).';
+
+CREATE TABLE SYS_EXTERNAL_VENDOR (
+  EXTERNAL_VENDOR_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '외부 업체 고유 식별 번호 | External Vendor Unique Identifier | 회원·배송 테이블이 FK로 가리킨다 (SY-20 A).',
+  VENDOR_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '외부 업체 코드 | External Vendor Code | 영문 대문자 업체 코드. 예: TOSS_PAYMENTS. 행위자 식별자와 결제 PG_CD가 이 값을 쓴다. 바꾸거나 재사용하지 않는다 (SY-20 A, 선행 4).',
+  VENDOR_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '외부 업체 유형 코드 | External Vendor Type Code | 업체가 맡은 업무 (SY-20 A).',
+  VENDOR_NM VARCHAR(50) NOT NULL COMMENT '외부 업체 이름 | External Vendor Name | 예: 토스페이먼츠. 개인정보 처리방침의 처리 위탁 업체 이름으로도 쓴다.',
+  BUSINESS_REGISTRATION_NO VARCHAR(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '사업자등록번호 | Business Registration Number | 하이픈 포함 12자. 해외 업체는 NULL.',
+  CONTRACT_START_DT DATE NULL COMMENT '계약 시작 일자 | Contract Start Date',
+  CONTRACT_END_DT DATE NULL COMMENT '계약 종료 일자 | Contract End Date | 자동 연장 계약이면 NULL. 두 일자가 모두 있으면 시작 ≤ 종료 (CK).',
+  RESPONSIBLE_ADMIN_USER_ID BIGINT NULL COMMENT '담당 관리자 식별 번호 | Responsible Administrator Identifier | 계약·장애 연락을 맡은 관리자 (SY-20 A). 퇴사하면 다른 관리자로 바꾼다.',
+  CUSTOMER_SERVICE_PHONE_NO VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '업체 고객센터 전화번호 | Vendor Customer Service Phone Number | 업체 대표 연락처(개인정보 아님).',
+  USE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '외부 업체 사용 여부 | External Vendor In-Use Flag | N이면 새 연동에 쓰지 않는다. 이미 저장된 행은 그대로 가리킨다. 삭제와 별개 (선행 4).',
+  USE_STOP_REASON_DESC VARCHAR(200) NULL COMMENT '외부 업체 사용 중지 사유 | External Vendor Use Stop Reason | USE_YN = N이면 NOT NULL (CK, SY-20 A).',
+  MEMO_CN VARCHAR(1000) NULL COMMENT '외부 업체 메모 | External Vendor Memo | 운영 메모. 비밀값을 적지 않는다.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  DELETED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '삭제 행위자 유형 코드 | Deleted By Actor Type Code | 논리 삭제 테이블만 (선행 결정 4).',
+  DELETED_BY VARCHAR(100) NULL COMMENT '삭제 행위자 식별자 | Deleted By Actor Identifier',
+  DELETED_AT DATETIME(6) NULL COMMENT '논리 삭제 일시 | Deleted At | NULL이면 삭제되지 않은 행. 조회 시 DELETED_AT IS NULL.',
+  CONSTRAINT PK_SYS_EXTERNAL_VENDOR PRIMARY KEY (EXTERNAL_VENDOR_ID),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_VENDOR_TYPE_CD CHECK (VENDOR_TYPE_CD IN ('PG', 'EASY_PAY', 'IDENTITY_VERIFICATION', 'COURIER', 'NOTIFICATION', 'AD_PLATFORM', 'TAX_DOCUMENT_AGENCY', 'CAPTCHA', 'OTHER', 'REPAIR_SHOP', 'CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN', 'NON_SALE_ITEM_SUPPLIER', 'PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_USE_YN CHECK (USE_YN IN ('Y', 'N')),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_DELETED_BY_TYPE_CD CHECK (DELETED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_CONTRACT_PERIOD CHECK (CONTRACT_START_DT IS NULL OR CONTRACT_END_DT IS NULL OR CONTRACT_START_DT <= CONTRACT_END_DT),
+  CONSTRAINT CK_SYS_EXTERNAL_VENDOR_USE_STOP_REASON CHECK (USE_YN = 'Y' OR USE_STOP_REASON_DESC IS NOT NULL),
+  UNIQUE KEY UK_SYS_EXTERNAL_VENDOR_VENDOR_CD (VENDOR_CD),
+  KEY IX_SYS_EXTERNAL_VENDOR_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='외부 업체 마스터 | External Vendor | 계약한 외부 업체 1곳마다 1행 (선행 13-6, 규칙 5의 예외, SY-20 A). PG, 간편결제, 본인인증, 택배, 알림 발송, 광고 플랫폼, 현금영수증·세금계산서 대행, 자동 입력 방지 서비스(주문 OC-185 A)를 담는다. 업체 코드는 행위자 기록(EXTERNAL + 업체 코드, 선행 8)과 같은 값이다. 연동 키·비밀값은 두지 않는다(결제는 PAY_PG_SETTING, 나머지는 비밀 저장소). 다른 도메인은 지금처럼 업체 ID FK(회원 본인인증 업체·광고 플랫폼, 배송 택배사)와 업체 코드(결제 PG_CD, 현금영수증 발행 대행)로 가리키고, 코드 참조는 앱 검사 + 매일 검증 (SY-20 A). 예: 토스페이먼츠 = ID 3, TOSS_PAYMENTS. CJ대한통운 = ID 5, CJ_LOGISTICS.';
+
+CREATE TABLE SYS_BUSINESS_CALENDAR (
+  CALENDAR_DT DATE NOT NULL COMMENT '달력 일자 | Calendar Date | KST 기준 날짜 (MY-4 A).',
+  BUSINESS_DAY_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '법정 영업일 여부 | Statutory Business Day Flag | 주말·공휴일·대체·임시 공휴일이면 N. 공급 기한·환급 기한 같은 법정 "영업일" 계산에 쓴다 (주문 1-8 A). 회사 휴무·택배 휴무는 Y. 회사 휴무를 영업일로 세면 기한이 짧아지는 쪽이라 해석과 관계없이 법정 기한 안이다. 토요일·일요일·공휴일·대체공휴일(관공서의 공휴일에 관한 규정 3조)·노동절(5월 1일, 공휴일에 관한 법률 2조 5호)은 N (SY-32 A)',
+  SHIPPING_WORK_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '출고 작업일 여부 | Shipping Work Day Flag | 창고가 출고하는 날. 회사 휴무면 N (배송 DC-54 A 내부 목표일).',
+  CARRIER_PICKUP_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '택배 집화 가능 여부 | Carrier Pickup Available Flag | 택배사가 집화하는 날. 택배 없는 날이면 N. 도착 예정일 계산에 쓴다 (배송 DC-26 A).',
+  HOLIDAY_NM VARCHAR(30) NULL COMMENT '휴일 이름 | Holiday Name | 예: 성탄절, 시무식, 택배 없는 날. 세 구분이 모두 Y인 날은 NULL.',
+  HOLIDAY_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '휴일 구분 코드 | Holiday Type Code | 세 구분이 모두 Y이면 NULL, 하나라도 N이면 NOT NULL (CK, SY-21 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_BUSINESS_CALENDAR PRIMARY KEY (CALENDAR_DT),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_BUSINESS_DAY_YN CHECK (BUSINESS_DAY_YN IN ('Y', 'N')),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_SHIPPING_WORK_YN CHECK (SHIPPING_WORK_YN IN ('Y', 'N')),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_CARRIER_PICKUP_YN CHECK (CARRIER_PICKUP_YN IN ('Y', 'N')),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_HOLIDAY_TYPE_CD CHECK (HOLIDAY_TYPE_CD IN ('WEEKEND', 'PUBLIC_HOLIDAY', 'SUBSTITUTE_HOLIDAY', 'TEMPORARY_HOLIDAY', 'COMPANY_HOLIDAY', 'CARRIER_HOLIDAY')),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_BUSINESS_CALENDAR_HOLIDAY_TYPE CHECK ((BUSINESS_DAY_YN = 'Y' AND SHIPPING_WORK_YN = 'Y' AND CARRIER_PICKUP_YN = 'Y' AND HOLIDAY_TYPE_CD IS NULL) OR (NOT (BUSINESS_DAY_YN = 'Y' AND SHIPPING_WORK_YN = 'Y' AND CARRIER_PICKUP_YN = 'Y') AND HOLIDAY_TYPE_CD IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='영업일 달력 | Business Calendar | 모든 날짜마다 1행 (SY-21 A). 법정 영업일, 출고 작업일, 택배 집화일을 따로 둔다. 기한 계산은 "다음 N개 Y 날짜"다. 회사 사정 휴무는 출고 작업만 쉬고 법정 영업일로는 센다(고객에게 불리하게 기한이 늘지 않게). 매년 다음 해 행을 Flyway로 만들고 임시 공휴일은 관리자 화면에서 고친다. 이미 계산해 저장한 기한은 고치지 않는다 (배송 DC-3 A). 예: 2026-12-25 성탄절 (N, N, N, 공휴일), 2027-01-04 시무식 (Y, N, Y, 회사 휴무), 8월 택배 없는 날 (Y, Y, N, 택배 휴무).';
 
 CREATE TABLE SYS_STAT_DAILY_SALES (
   SALES_DT DATE NOT NULL COMMENT '매출 일자 | Sales Date | 주문 결제 완료 일시 ORD_ORDER.PAYMENT_COMPLETED_AT의 날짜 (ST-14 A, KST). 결제 기한이 지나 만료된 주문은 들어가지 않는다. 상품 판매 일 집계도 같은 결제 완료 일자 기준이다(상품 PC-335 A). 예: 12-09 23:50 주문 → 12-10 00:05 결제 완료는 12-10.',
@@ -442,8 +499,11 @@ CREATE TABLE SYS_NOTIFICATION_SEND (
 -- [APP] 원래 행이 같은 발송 키이고 시도 순번이 하나 작은지, 자기 자신이 아닌지는 앱 검사 + 매일 검증 (NT-6 A)
 
 -- FK (같은 도메인·앞 도메인 부모)
+ALTER TABLE SYS_EXTERNAL_VENDOR ADD CONSTRAINT FK_SYS_EXTERNAL_VENDOR_RESPONSIBLE_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE SYS_NOTIFICATION_TEMPLATE ADD CONSTRAINT FK_SYS_NOTIFICATION_TEMPLATE_EXTERNAL_VENDOR_ID FOREIGN KEY (EXTERNAL_VENDOR_ID) REFERENCES SYS_EXTERNAL_VENDOR (EXTERNAL_VENDOR_ID);
 ALTER TABLE SYS_NOTIFICATION_TEMPLATE ADD CONSTRAINT FK_SYS_NOTIFICATION_TEMPLATE_WRITTEN_BY_ADMIN_USER_ID FOREIGN KEY (WRITTEN_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE SYS_NOTIFICATION_TEMPLATE ADD CONSTRAINT FK_SYS_NOTIFICATION_TEMPLATE_APPROVED_BY_ADMIN_USER_ID FOREIGN KEY (APPROVED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE SYS_NOTIFICATION_SEND ADD CONSTRAINT FK_SYS_NOTIFICATION_SEND_ADMIN_USER_ID FOREIGN KEY (ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE SYS_NOTIFICATION_SEND ADD CONSTRAINT FK_SYS_NOTIFICATION_SEND_FALLBACK_OF_NOTIFICATION_SEND_ID FOREIGN KEY (FALLBACK_OF_NOTIFICATION_SEND_ID) REFERENCES SYS_NOTIFICATION_SEND (NOTIFICATION_SEND_ID);
+ALTER TABLE SYS_NOTIFICATION_SEND ADD CONSTRAINT FK_SYS_NOTIFICATION_SEND_EXTERNAL_VENDOR_ID FOREIGN KEY (EXTERNAL_VENDOR_ID) REFERENCES SYS_EXTERNAL_VENDOR (EXTERNAL_VENDOR_ID);
 ALTER TABLE SYS_NOTIFICATION_SEND ADD CONSTRAINT FK_SYS_NOTIFICATION_SEND_NOTIFICATION_TEMPLATE_ID FOREIGN KEY (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD) REFERENCES SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD);

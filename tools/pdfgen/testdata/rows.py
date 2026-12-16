@@ -2327,6 +2327,67 @@ def _tpl(i, typ, ch, ver, status='APPROVED', start=None, end=None, vendor_cd=Non
         r['APPROVED_AT'] = kw.pop('approved', (start or '2026-09-01 09:00:00'))
     r.update(kw); return r
 
+# 외부 업체 (구현 IM-546 A): 1차가 쓰는 업체 6행을 기존 테스트 데이터 번호 그대로, 이름은 데모 값(고객센터 CL-106 A와 같은 규칙). 시드 V13과 같은 행 (IM-29 A).
+# PG는 결제 PG_CD·행위자 식별자가 이미 TOSS_PAYMENTS를 써서 코드는 그대로 두고 이름만 데모 값 (업체 코드는 바꾸지 않는다, SY-20 A, 반영 해석)
+def _vd(i, cd, tp, nm, **k):
+    return dict(_AS, EXTERNAL_VENDOR_ID=i, VENDOR_CD=cd, VENDOR_TYPE_CD=tp, VENDOR_NM=nm, BUSINESS_REGISTRATION_NO=None, CONTRACT_START_DT='2026-09-01',
+                CONTRACT_END_DT=None, RESPONSIBLE_ADMIN_USER_ID=None, CUSTOMER_SERVICE_PHONE_NO=k.pop('tel', None), USE_YN='Y', USE_STOP_REASON_DESC=None, MEMO_CN=k.pop('memo', None), **k)
+R['SYS_EXTERNAL_VENDOR'] = [
+ _vd(5, 'DEMO_MESSAGE', 'NOTIFICATION', '데모 알림톡·문자', memo='알림톡·SMS·LMS 발송 (구현 IM-229 A 가짜 업체)'),
+ _vd(6, 'DEMO_EMAIL', 'NOTIFICATION', '데모 이메일', memo='이메일 발송'),
+ _vd(21, 'DEMO_MOBILE_AUTH', 'IDENTITY_VERIFICATION', '데모 휴대폰 본인인증', memo='휴대폰 본인인증 (구현 IM-24 A 가짜 업체)'),
+ _vd(22, 'DEMO_SIMPLE_AUTH', 'IDENTITY_VERIFICATION', '데모 간편인증'),
+ _vd(41, 'DEMO_COURIER', 'COURIER', '데모 택배', tel='1588-0000', memo='택배 1곳 (선행 13, 구현 IM-67 A 가짜 업체)'),
+ _vd(71, 'TOSS_PAYMENTS', 'PG', '데모 PG (토스페이먼츠 응답 형식)', memo='PG_CD 값과 같은 코드 (구현 IM-54 A 가짜 PG)')]
+
+# 영업일 달력 (구현 IM-545 A): 2024-01-01 ~ 2027-12-31 모든 날짜. 공휴일·대체공휴일은 관공서의 공휴일에 관한 규정 2조·3조(2026-05-01 개정)대로 계산한다.
+# 노동절은 2026-05-01부터, 제헌절(국경일 전체)은 2026-05-11부터 공휴일. 음력 날짜·선거일·임시공휴일만 표로 적는다. 회사 휴무·택배 휴무는 시드에 넣지 않는다(관리자 화면에서, SY-21 A).
+import datetime as _dtm
+_LUNAR = {2024: ('2024-02-10', '2024-05-15', '2024-09-17'), 2025: ('2025-01-29', '2025-05-05', '2025-10-06'),
+          2026: ('2026-02-17', '2026-05-24', '2026-09-25'), 2027: ('2027-02-07', '2027-05-13', '2027-09-15')}  # 설날, 부처님 오신 날, 추석 (양력)
+_ELECTION = {'2024-04-10': '국회의원 선거일', '2026-06-03': '지방선거일'}  # 임기만료에 의한 선거 (2조 10의2호)
+_TEMP = {'2024-10-01': '국군의 날 (임시공휴일)', '2025-01-27': '임시공휴일', '2025-06-03': '대통령 선거일 (임시공휴일)'}  # 정부 수시 지정 (2조 11호)
+def _calendar(y0=2024, y1=2027):
+    D = _dtm.date; hol = {}  # 날짜 → [(이름, 대체 규칙)] 대체 규칙: 'WE' 토·일, 'SUN' 일요일만, None 대체 없음
+    def put(d, nm, rule): hol.setdefault(d, []).append((nm, rule))
+    for y in range(y0, y1 + 1):
+        put(D(y, 1, 1), '1월 1일', None)
+        put(D(y, 3, 1), '3·1절', 'WE'); put(D(y, 8, 15), '광복절', 'WE'); put(D(y, 10, 3), '개천절', 'WE'); put(D(y, 10, 9), '한글날', 'WE')
+        if D(y, 7, 17) >= D(2026, 5, 11): put(D(y, 7, 17), '제헌절', 'WE')
+        if D(y, 5, 1) >= D(2026, 5, 1): put(D(y, 5, 1), '노동절', 'WE')
+        put(D(y, 5, 5), '어린이날', 'WE'); put(D(y, 6, 6), '현충일', None); put(D(y, 12, 25), '기독탄신일', 'WE')
+        sol, bud, chu = (D.fromisoformat(x) for x in _LUNAR[y])
+        for k, nm in ((-1, '설날 전날'), (0, '설날'), (1, '설날 다음 날')): put(sol + _dtm.timedelta(k), nm, 'SUN')
+        put(bud, '부처님 오신 날', 'WE')
+        for k, nm in ((-1, '추석 전날'), (0, '추석'), (1, '추석 다음 날')): put(chu + _dtm.timedelta(k), nm, 'SUN')
+    for d, nm in _ELECTION.items(): put(D.fromisoformat(d), nm, None)
+    temp = {D.fromisoformat(d): nm for d, nm in _TEMP.items()}
+    def is_hol(d): return d in hol or d in temp or d.weekday() == 6
+    sub = {}
+    for d in sorted(hol):
+        n = 0
+        rules = [r for _nm, r in hol[d]]
+        if d.weekday() == 5: n = sum(1 for r in rules if r == 'WE')
+        elif d.weekday() == 6: n = sum(1 for r in rules if r in ('WE', 'SUN'))
+        else: n = max(0, sum(1 for r in rules if r in ('WE', 'SUN')) - 1) if len(rules) > 1 else 0  # 평일에 공휴일끼리 겹침 (3조 1항 3호)
+        x = d
+        for _ in range(n):  # 다음 첫 번째 비공휴일, 토요일이면 그다음 (3조 1·2·3항)
+            x = x + _dtm.timedelta(1)
+            while is_hol(x) or x in sub or x.weekday() == 5: x = x + _dtm.timedelta(1)
+            sub[x] = hol[d][0][0] + ' 대체공휴일'
+    rows = []; d = D(y0, 1, 1)
+    while d <= D(y1, 12, 31):
+        if d in hol: nm, tp = '·'.join(n for n, _r in hol[d]), 'PUBLIC_HOLIDAY'
+        elif d in temp: nm, tp = temp[d], 'TEMPORARY_HOLIDAY'
+        elif d in sub: nm, tp = sub[d], 'SUBSTITUTE_HOLIDAY'
+        elif d.weekday() >= 5: nm, tp = ('토요일' if d.weekday() == 5 else '일요일'), 'WEEKEND'
+        else: nm, tp = None, None
+        yn = 'N' if tp else 'Y'
+        rows.append(dict(_AS, CALENDAR_DT=d.isoformat(), BUSINESS_DAY_YN=yn, SHIPPING_WORK_YN=yn, CARRIER_PICKUP_YN=yn, HOLIDAY_NM=nm, HOLIDAY_TYPE_CD=tp))
+        d = d + _dtm.timedelta(1)
+    return rows
+R['SYS_BUSINESS_CALENDAR'] = _calendar()
+
 _BTN = '[{"name":"주문 상세 보기","type":"WL","url":"https://www.example-mall.com/order/#{주문번호}"}]'
 # 범용 상태 이력 (구현 IM-189 A): 상품 표시 내용 이력 APPROVAL_STATUS_HIST_ID가 가리키는 스타일 검수 승인 행. 최초 승인은 검수 요청 → 승인(스타일 최초 승인 일시),
 # 판매 중 수정·정정·복원은 수정 검수 요청 → 승인이고 승인 시각 = 새 버전 게시 시각 (PC-25 A, M-5 C). 승인 관리자 9

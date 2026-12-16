@@ -1,5 +1,6 @@
 package com.shop.notification.service;
 
+import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
@@ -61,8 +62,12 @@ public class NotificationSender {
     private final TransactionTemplate tx;
     private final TransactionTemplate nested;
 
+    private final ExternalVendors vendors;
+
     public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationProperties props, FieldCipher cipher,
-                              Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm) {
+                              Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm,
+                              ExternalVendors vendors) {
+        this.vendors = vendors;
         this.mapper = mapper;
         this.vendor = vendor;
         this.props = props;
@@ -135,7 +140,7 @@ public class NotificationSender {
         String title = render(t.titleCn, vars);
         String body = render(t.bodyCn, vars);
         long vendorId = t.externalVendorId != null ? t.externalVendorId
-                : "EMAIL".equals(r.notificationChannelCd) ? props.emailVendorId() : props.messageVendorId();
+                : "EMAIL".equals(r.notificationChannelCd) ? vendors.id(props.emailVendorCd()) : vendors.id(props.messageVendorCd());
         byte[] contentHash = Hasher.sha256((title == null ? "" : title) + "\n" + body);
         String ver = hasher.currentVersion();
         byte[] recipientHash = hasher.hmac(ver, recipient);
