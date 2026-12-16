@@ -247,20 +247,6 @@
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
-    <select id="list" resultType="com.shop.inventory.domain.TransferPlanRow">
-        SELECT <include refid="planCols"/>
-         WHERE p.INBOUND_PLAN_TYPE_CD = 'TRANSFER'
-        <if test="status != null"> AND p.INBOUND_PLAN_STATUS_CD = #{status}</if>
-        <if test="overdue"> AND p.TRANSFER_ARRIVAL_DUE_AT &lt; #{now} AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
-                            AND p.RECEIVED_QTY &lt; p.TRANSFER_SHIPPED_QTY</if>
-        <if test="warehouseIds != null">
-           AND (ts.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach>
-                OR fs.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="w" open="(" separator="," close=")">#{w}</foreach>)
-        </if>
-         ORDER BY p.INBOUND_PLAN_ID DESC
-         LIMIT #{limit}
-    </select>
-
     <select id="ledgersOf" resultType="map">
         SELECT STOCK_LEDGER_ID, STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, NORMAL_DELTA_QTY, DEFECTIVE_DELTA_QTY, STOCK_EXCEPTION_ID, CREATED_AT
           FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = #{planId} OR TRANSFER_INBOUND_PLAN_ID = #{planId}

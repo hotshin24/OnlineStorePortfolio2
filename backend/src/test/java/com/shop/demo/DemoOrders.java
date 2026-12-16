@@ -11,6 +11,8 @@ import com.shop.delivery.service.WarehouseWorkService;
 import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
 import com.shop.delivery.service.WarehouseWorkService.PackLine;
 import com.shop.inventory.service.InventoryReconService;
+import com.shop.inventory.service.SetConversionService;
+import com.shop.inventory.service.StockTransferService;
 import com.shop.inventory.service.StocktakeService;
 import com.shop.notification.service.NotificationSender;
 import com.shop.order.service.OrderCancelService;
@@ -63,6 +65,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 가짜 PG에 결과를 준비하고 실제 처리기·배치를 불러 예외 처리함에 올린다(이 프로그램 안의 가짜 PG라 백엔드를 다시 띄우면 PG 재조회는 "거래 없음").
  * 재고 사례(관리자 05, IM-585 A): 현장 발견 2건, 파손 실사 조정 1건, 불량으로 확인한 반품 1건은 실제 서비스로. 대사 차이 1건은 고객이 취소한 주문의 확보 1행을
  * 해제가 빠진 것처럼 되돌린 뒤 실제 재고 대사 배치(최근 나흘 01:00)를 돌려 찾게 한다. 관리자 정정 해제로 풀 수 있다.
+ * 창고 이동·세트(관리자 06, IM-592 A): 부산 → 이천 이동 5건(출발 전, 이동 중, 도착 기한 지남, 분실 정리 대기, 완료)과 세트 풀기 2건(1건은 정정)·되묶기 1건도 실제 서비스로.
+ * 이동 중인 1건은 이천 품절 상품을 부산 재고로 산 주문의 확보가 실려 있다(출고 요청은 재고 입고 대기).
  * 백엔드 테스트 소스의 설정 클래스(@TestConfiguration 등)는 컴포넌트 검색에서 뺀다 (테스트 출력 폴더 클래스 제외).
  */
 public final class DemoOrders {
@@ -70,6 +74,8 @@ public final class DemoOrders {
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final long WAREHOUSE = 1;          // 이천 출고 센터
     static final Actor WORKER = Actor.admin(21);   // 이천 물류 한도윤 (테스트 데이터 관리자)
+    static final long BUSAN = 2;              // 부산 보관 센터
+    static final Actor BUSAN_WORKER = Actor.admin(22);   // 부산 물류 (테스트 데이터 관리자)
     static final Actor CS = Actor.admin(7);        // 고객 응대 (테스트 데이터 관리자)
     static final int DAYS = 30;
 
@@ -155,6 +161,8 @@ public final class DemoOrders {
         /** 결제 예외 사례 (IM-564 A): null 보통, UNKNOWN 결과 불명 결제 */
         String mode;
         String pgKey;
+        /** 정해진 상품만 살 때 (IM-592 A): null이면 고정 난수로 고름 */
+        List<OrderCreateRequest.Line> fixedLines;
 
         Order(Member member, SalesChannel channel) {
             this.member = member;
@@ -181,6 +189,8 @@ public final class DemoOrders {
         final PaymentBatchService paymentBatch;
         final StocktakeService stocktake;
         final InventoryReconService recon;
+        final StockTransferService transfers;
+        final SetConversionService sets;
         boolean defectiveReturned;
         final Random rnd = new Random(20261216);
         final List<Event> events = new ArrayList<>();
@@ -204,6 +214,8 @@ public final class DemoOrders {
             paymentBatch = c.getBean(PaymentBatchService.class);
             stocktake = c.getBean(StocktakeService.class);
             recon = c.getBean(InventoryReconService.class);
+            transfers = c.getBean(StockTransferService.class);
+            sets = c.getBean(SetConversionService.class);
         }
 
         void run() {
@@ -225,6 +237,7 @@ public final class DemoOrders {
             }
             exceptions(members, today);
             stockCases(today, now);
+            moveCases(members, today, now);
             events.sort(Comparator.comparing(Event::at).thenComparingInt(Event::seq));
             for (Event e : events) {
                 if (e.order().failed && !e.what().equals("주문")) continue;
@@ -319,7 +332,72 @@ public final class DemoOrders {
         }
 
         void stockEvent(LocalDateTime at, LocalDateTime now, String what, Runnable action) {
-            if (at.isBefore(now)) events.add(new Event(at, seq++, what, new Order(null, null), x -> ActorContext.runAs(WORKER, action::run)));
+            stockEvent(at, now, what, WORKER, action);
+        }
+
+        void stockEvent(LocalDateTime at, LocalDateTime now, String what, Actor actor, Runnable action) {
+            if (at.isBefore(now)) events.add(new Event(at, seq++, what, new Order(null, null), x -> ActorContext.runAs(actor, action::run)));
+        }
+
+        /** 창고 이동 5건과 세트 처리 3건 (IM-592 A). 등록·출발은 부산 담당, 도착 검수·접수 종료는 이천 담당 */
+        void moveCases(List<Member> members, LocalDate today, LocalDateTime now) {
+            // 완료: 열흘 전 출발, 이틀 뒤 전량 도착
+            long[] done = new long[1];
+            stockEvent(today.minusDays(10).atTime(10, 0), now, "이동 등록·출발", BUSAN_WORKER, () -> done[0] = send(0, 12, 12, today.minusDays(8)));
+            stockEvent(today.minusDays(8).atTime(11, 0), now, "이동 도착·종료", () -> {
+                transfers.arrive(done[0], 11, 1, key());
+                transfers.close(done[0]);
+            });
+            // 분실 정리 대기: 출발 10, 도착 9에서 접수를 닫음
+            long[] lost = new long[1];
+            stockEvent(today.minusDays(7).atTime(10, 0), now, "이동 등록·출발", BUSAN_WORKER, () -> lost[0] = send(1, 10, 10, today.minusDays(5)));
+            stockEvent(today.minusDays(5).atTime(14, 0), now, "이동 도착·종료", () -> {
+                transfers.arrive(lost[0], 9, 0, key());
+                transfers.close(lost[0]);
+            });
+            // 도착 기한 지남: 나흘 전 8장 중 5장만 도착 (재고 대사가 감시 신호 예외도 만듦, IM-298 A)
+            long[] late = new long[1];
+            stockEvent(today.minusDays(5).atTime(9, 30), now, "이동 등록·출발", BUSAN_WORKER, () -> late[0] = send(2, 10, 8, today.minusDays(3)));
+            stockEvent(today.minusDays(4).atTime(16, 0), now, "이동 도착 일부", () -> transfers.arrive(late[0], 5, 0, key()));
+            // 이동 중: 이천 품절 상품을 부산 재고로 산 주문이 실려 있음
+            LocalDateTime buy = now.minusHours(30);
+            Order o = new Order(members.get(0), SalesChannel.PC);
+            add(buy, "주문", o, x -> {
+                x.fixedLines = List.of(new OrderCreateRequest.Line(busanOnlySku(), 2));
+                create(x, true);
+            });
+            stockEvent(now.minusHours(5), now, "이동 등록·출발", BUSAN_WORKER, () -> {
+                long id = transfers.register(busanOnlySku(), BUSAN, WAREHOUSE, 10, today.plusDays(1)).inboundPlanId();
+                if (transfers.dispatch(id, 10).moved().isEmpty()) throw new IllegalStateException("걸린 확보가 실리지 않음");
+            });
+            // 출발 전
+            stockEvent(now.minusHours(2), now, "이동 등록", BUSAN_WORKER, () -> transfers.register(busanSku(3), BUSAN, WAREHOUSE, 15, today.plusDays(3)));
+
+            long[] set = {0};
+            String wrong = key();
+            stockEvent(today.minusDays(6).atTime(10, 20), now, "세트 풀기", () -> {
+                set[0] = jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE STOCK_COMPOSITION_TYPE_CD = 'SET' ORDER BY SKU_ID LIMIT 1", Long.class);
+                sets.convert(SetConversionService.Kind.BREAKDOWN, set[0], WAREHOUSE, 3, wrong);
+            });
+            stockEvent(today.minusDays(6).atTime(11, 5), now, "세트 정정", () -> sets.correct(wrong, 2, "실제로는 2세트만 풂 (데모)"));
+            stockEvent(today.minusDays(3).atTime(15, 0), now, "세트 풀기", () -> sets.convert(SetConversionService.Kind.BREAKDOWN, set[0], WAREHOUSE, 2, key()));
+            stockEvent(today.minusDays(2).atTime(15, 0), now, "세트 되묶기", () -> sets.convert(SetConversionService.Kind.ASSEMBLY, set[0], WAREHOUSE, 1, key()));
+        }
+
+        long send(int n, int planned, int shipped, LocalDate plannedDt) {
+            long id = transfers.register(busanSku(n), BUSAN, WAREHOUSE, planned, plannedDt).inboundPlanId();
+            transfers.dispatch(id, shipped);
+            return id;
+        }
+
+        /** 부산 재고가 있는 n번째 SKU (이천 재고도 있는 것) */
+        long busanSku(int n) {
+            return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? ORDER BY STOCK_ID LIMIT 1 OFFSET " + n, Long.class, BUSAN);
+        }
+
+        /** 부산에만 재고가 있는 SKU: demo_sql.py가 부산 행의 마지막에 넣은 이천 품절 상품 */
+        long busanOnlySku() {
+            return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? ORDER BY STOCK_ID DESC LIMIT 1", Long.class, BUSAN);
         }
 
         /** 이천 정상 수량이 넉넉한 현재고 중 n번째 */
@@ -411,7 +489,7 @@ public final class DemoOrders {
         void create(Order o, boolean pay) {
             long member = o.member.id();
             for (int attempt = 0; attempt < 6; attempt++) {
-                List<OrderCreateRequest.Line> lines = lines();
+                List<OrderCreateRequest.Line> lines = o.fixedLines != null ? o.fixedLines : lines();
                 try {
                     var q = ActorContext.callAs(Actor.member(member), () -> orders.quote(member, o.channel, new OrderCreateService.QuoteRequest("CART", lines)));
                     String os = switch (o.channel) {
@@ -440,7 +518,8 @@ public final class DemoOrders {
 
         /** 이천 출고 센터에 넉넉한 SKU 중 1~3개, 수량 1~2 */
         List<OrderCreateRequest.Line> lines() {
-            List<Long> skus = jdbc.queryForList("SELECT s.SKU_ID FROM INV_STOCK s WHERE s.WAREHOUSE_ID = ? AND s.GENERAL_ORDERABLE_QTY >= 5 ORDER BY s.SKU_ID",
+            List<Long> skus = jdbc.queryForList("SELECT s.SKU_ID FROM INV_STOCK s WHERE s.WAREHOUSE_ID = ? AND s.GENERAL_ORDERABLE_QTY >= 5"
+                            + " AND s.STOCK_COMPOSITION_TYPE_CD <> 'SET' ORDER BY s.SKU_ID",
                     Long.class, WAREHOUSE);
             int n = 1 + (rnd.nextInt(10) < 6 ? 0 : rnd.nextInt(3));
             List<OrderCreateRequest.Line> l = new ArrayList<>();

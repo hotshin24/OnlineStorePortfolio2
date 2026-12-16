@@ -380,11 +380,6 @@ public class StockTransferService {
     // ---------------------------------------------------------------- 조회
 
     @Transactional(readOnly = true)
-    public List<TransferView> list(String status, boolean overdue, java.util.Collection<Long> warehouseIds, int limit) {
-        return mapper.list(status, overdue, now(), warehouseIds, Math.max(1, Math.min(limit, 200))).stream().map(StockTransferService::view).toList();
-    }
-
-    @Transactional(readOnly = true)
     public Detail detail(long id) {
         return new Detail(view(found(id)), mapper.ledgersOf(id), mapper.eventsOf(id));
     }

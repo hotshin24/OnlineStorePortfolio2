@@ -1,5 +1,6 @@
 package com.shop.admin.api;
 
+import com.shop.admin.query.AdminStockMoveQueryService;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -7,6 +8,7 @@ import com.shop.inventory.service.StockTransferService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,10 +27,12 @@ import java.util.List;
 public class AdminStockTransferController {
 
     private final StockTransferService transfers;
+    private final AdminStockMoveQueryService queries;
     private final AdminAuthorization authz;
 
-    public AdminStockTransferController(StockTransferService transfers, AdminAuthorization authz) {
+    public AdminStockTransferController(StockTransferService transfers, AdminStockMoveQueryService queries, AdminAuthorization authz) {
         this.transfers = transfers;
+        this.queries = queries;
         this.authz = authz;
     }
 
@@ -89,23 +93,29 @@ public class AdminStockTransferController {
         return transfers.settleLoss(id, b.reasonCn(), b.requestedAdminId());
     }
 
+    /** 목록 (구현 IM-589 A): 상품·창고 이름, 조건, 쪽 번호. 출발·도착 중 하나라도 담당 창고인 이동만 (AD-44 B, IM-313 A) */
     @GetMapping
     @AdminPermission(menu = "INV_STOCK", action = "READ")
-    public List<StockTransferService.TransferView> list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String status,
-                                                        @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "100") int limit) {
-        List<Long> scopes = authz.warehouseScopes(p.adminUserId());   // 조회에도 담당 창고 범위: 출발·도착 중 하나가 담당 창고인 이동만 (AD-44 B, 구현 IM-313 A)
-        if (scopes.isEmpty()) return List.of();
-        return transfers.list(status, overdue, scopes.contains(-1L) ? null : scopes, limit);
+    public AdminStockMoveQueryService.Page list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String status,
+                                                @RequestParam(required = false) Long fromWarehouseId, @RequestParam(required = false) Long toWarehouseId,
+                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedFrom,
+                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedTo,
+                                                @RequestParam(required = false) String styleNo, @RequestParam(required = false) String skuNo,
+                                                @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "false") boolean lossPending,
+                                                @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return queries.transfers(new AdminStockMoveQueryService.TransferSearch(status, fromWarehouseId, toWarehouseId, plannedFrom, plannedTo, styleNo, skuNo,
+                overdue, lossPending), page, size, authz.warehouseScopes(p.adminUserId()));
     }
 
+    /** 상세 (구현 IM-589 A): 걸린 주문 확보(주문번호)와 원장 포함 */
     @GetMapping("/{id}")
     @AdminPermission(menu = "INV_STOCK", action = "READ")
-    public StockTransferService.Detail detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+    public AdminStockMoveQueryService.TransferDetail detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
         long[] w = transfers.warehousesOf(id);
         List<Long> scopes = authz.warehouseScopes(p.adminUserId());
         if (!scopes.contains(-1L) && !scopes.contains(w[0]) && !scopes.contains(w[1]))   // 출발·도착 중 하나라도 담당이면 볼 수 있음 (AD-44 B)
             authz.requireWarehouses(p.adminUserId(), List.of(w[1]));
-        return transfers.detail(id);
+        return queries.transfer(id);
     }
 
     private void scope(AdminPrincipal p, long id, boolean destination) {

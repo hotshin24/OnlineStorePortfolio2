@@ -326,7 +326,7 @@ class AdminQueryTest {
     @DisplayName("창고 이동 조회도 담당 창고 범위: 담당이 아닌 관리자는 빈 목록 (AD-44 B, IM-313 A)")
     void transferReadScope() throws Exception {
         Login kim = login("md.kim", 7);   // MD는 (INV_STOCK, READ)를 가지나 창고 범위가 없다
-        mvc.perform(kim.with(get("/api/admin/stock-transfers"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(kim.with(get("/api/admin/stock-transfers"))).andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0));
         mvc.perform(kim.with(get("/api/admin/stock-exceptions"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 

@@ -734,6 +734,38 @@ export const INBOUND_PLAN_STATUS: CodeList = [
   ["CANCELED", "취소"],
 ];
 
+/** INBOUND_CLOSE_REASON_CD (창고 이동 종료 사유) */
+export const INBOUND_CLOSE_REASON: CodeList = [
+  ["FULL_RECEIPT", "전량 입고"],
+  ["SUPPLY_SHORTAGE", "공급 수량 부족"],
+  ["TRANSFER_SHORTAGE", "이동 도착 차이"],
+  ["PLAN_WITHDRAWN", "입고 계획 철회"],
+  ["OTHER", "기타"],
+];
+
+/** DELAY_REASON_CD (도착 예정일을 늦춘 사유) */
+export const DELAY_REASON: CodeList = [
+  ["PRODUCTION_DELAY", "생산 지연"],
+  ["SHIPPING_DELAY", "선적 지연"],
+  ["QUALITY_ISSUE", "품질 문제"],
+  ["OTHER", "기타"],
+];
+
+/** 세트 처리 종류 (원장 사유 SET_BREAKDOWN_OUT / SET_ASSEMBLY_IN) */
+export const SET_KIND: CodeList = [
+  ["BREAKDOWN", "풀기"],
+  ["ASSEMBLY", "되묶기"],
+];
+
+/** BREAKDOWN_LABEL_ACTION_CD + REPACK_LABEL_ACTION_CD (세트 작업 라벨 처리) */
+export const SET_LABEL_ACTION: CodeList = [
+  ["KEEP_LABEL", "기존 라벨 유지"],
+  ["APPLY_UNIT_LABEL", "낱개 라벨 새로 부착"],
+  ["REPLACE_LABEL", "라벨 교체"],
+  ["COVER_UNIT_BARCODE", "낱개 바코드 가림"],
+  ["REMOVE_UNIT_LABEL", "낱개 라벨 제거"],
+];
+
 /** SKU SALE_STATUS_CD (상품 판매 상태, 재고 품절과 별개) */
 export const SKU_SALE_STATUS: CodeList = [
   ["READY", "판매 준비"],

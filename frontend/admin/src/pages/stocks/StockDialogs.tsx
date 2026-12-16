@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { errorText } from "../../lib/errors";
 import { can, useMe } from "../../lib/session";
+import { useStockRefresh } from "../../lib/useStockRefresh";
 import {
-  adjustStock, closeException, correctCommitment, fetchActiveAdmins, fetchCommitments, fetchStockOptions, registerDiscovery, signed, type StockException,
+  adjustStock, closeException, correctCommitment, fetchCommitments, fetchStockOptions, registerDiscovery, signed, type StockException,
 } from "../../lib/stocks";
 import type { Row } from "../../lib/orders";
+import { RequesterField } from "./RequesterField";
 import { dateTime, num } from "../../lib/format";
 import { label, RECON_BUCKET, STOCK_COMMITMENT_STATUS, STOCKTAKE_REASON } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
@@ -19,42 +21,13 @@ import styles from "../../components/ui/Page.module.css";
 const FORM = "stock-dialog-form";
 const MEMO_MAX = 300;
 
-function useRefresh() {
-  const qc = useQueryClient();
-  return () => {
-    for (const k of ["stock", "stocks", "stockLedger", "stockCommitments", "stockException", "stockExceptions"]) qc.invalidateQueries({ queryKey: [k] });
-  };
-}
-
 function productName(e: StockException): string {
   return `${e.styleNm ?? ""} ${e.colorDisplayNm ?? ""} / ${e.sizeCd ?? ""} · ${e.warehouseNm ?? ""}`;
 }
 
-/** 승인 권한자가 고르는 요청 관리자. 본인은 뺀다(자기 승인 금지, IC-110 A) */
-function RequesterField({ value, onChange, required }: { value: string; onChange: (v: string) => void; required: boolean }) {
-  const { data: me } = useMe();
-  const admins = useQuery({ queryKey: ["activeAdmins"], queryFn: fetchActiveAdmins, staleTime: 300_000 });
-  return (
-    <>
-      {admins.error && (
-        <p className={form.alert} role="alert">
-          {errorText(admins.error)}
-        </p>
-      )}
-      <SelectField
-        label={required ? "요청 관리자 (필수, 내가 승인)" : "요청 관리자 (고르면 내가 승인한 것으로 남음)"}
-        value={value}
-        onChange={onChange}
-        list={(admins.data ?? []).filter((a) => a.adminUserId !== me?.adminUserId).map((a) => [String(a.adminUserId), `${a.adminNm} (${a.loginId})`] as const)}
-        empty={required ? "고르세요" : "없음 (내가 요청)"}
-      />
-    </>
-  );
-}
-
 /** 현장 발견 등록 (⑱, IM-311 A): 확인 중 행이 이미 있으면 내용만 덧붙는다 */
 export function DiscoveryDialog({ stock, onClose, onDone }: { stock: Row; onClose: () => void; onDone: (exceptionId: number) => void }) {
-  const refresh = useRefresh();
+  const refresh = useStockRefresh();
   const [memo, setMemo] = useState("");
   const m = useMutation({
     mutationFn: () => registerDiscovery(Number(stock.STOCK_ID), Number(stock.WAREHOUSE_ID), memo.trim()),
@@ -79,7 +52,7 @@ const INT = /^[+-]?\d{1,6}$/;
 
 /** 실사 조정 (⑲, IM-305~IM-308 A, 승인 IM-586 A) */
 export function StocktakeDialog({ exception: e, onClose, onDone }: { exception: StockException; onClose: () => void; onDone: (text: string) => void }) {
-  const refresh = useRefresh();
+  const refresh = useStockRefresh();
   const { data: me } = useMe();
   const opt = useQuery({ queryKey: ["stockOptions"], queryFn: fetchStockOptions, staleTime: 300_000 });
   const [reason, setReason] = useState("LOSS");
@@ -143,7 +116,7 @@ export function StocktakeDialog({ exception: e, onClose, onDone }: { exception: 
 
 /** 관리자 정정 해제 (⑳, IM-309 A): 대사 ②③ 예외의 대상 확보 1행 */
 export function CorrectionDialog({ exception: e, onClose, onDone }: { exception: StockException; onClose: () => void; onDone: (text: string) => void }) {
-  const refresh = useRefresh();
+  const refresh = useStockRefresh();
   const { data: me } = useMe();
   const byStock = e.stockExceptionTypeCd === "INTERNAL_RECON_COMMITMENT";
   const [picked, setPicked] = useState<number | null>(null);
@@ -225,7 +198,7 @@ export function CorrectionDialog({ exception: e, onClose, onDone }: { exception:
 
 /** 조정 없음(대사·현장 발견)·처리 완료(감시 신호) (㉑, IM-300 A). 화면에서 본 행 버전과 다르면 409 */
 export function CloseDialog({ exception: e, kind, onClose, onDone }: { exception: StockException; kind: "no-adjustment" | "resolve"; onClose: () => void; onDone: (text: string) => void }) {
-  const refresh = useRefresh();
+  const refresh = useStockRefresh();
   const [memo, setMemo] = useState("");
   const name = kind === "resolve" ? "처리 완료" : "조정 없음";
   const m = useMutation({

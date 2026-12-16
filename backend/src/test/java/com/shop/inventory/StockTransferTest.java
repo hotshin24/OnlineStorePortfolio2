@@ -1,6 +1,9 @@
 package com.shop.inventory;
 
 import com.shop.TestcontainersConfiguration;
+import com.shop.admin.query.AdminStockMoveQueryService;
+import com.shop.admin.query.AdminStockMoveQueryService.TransferSearch;
+import com.shop.admin.query.AdminStockQueryService;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
@@ -81,6 +84,8 @@ class StockTransferTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired StockTransferService transfers;
+    @Autowired AdminStockMoveQueryService queries;
+    @Autowired AdminStockQueryService stockQueries;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
@@ -285,6 +290,74 @@ class StockTransferTest {
         assertThat(c.transfer().closeReasonCd()).isEqualTo("PLAN_WITHDRAWN");
         assertThat(c.transfer().canceledQty()).isEqualTo(4);
         assertThat(c.transfer().settledAt()).isNotNull();
+    }
+
+    // ---------------------------------------------------------------- 조회 (관리자 06)
+
+    @Test
+    @DisplayName("조회(IM-589 A): 이동 중 수량은 출발 − 도착(분실 정리 전 NULL이어도), 기한 지남·분실 정리 대기 조건, 범위, 걸린 주문번호, 정리 뒤 원장 4행")
+    void queries() {
+        Paid a = paid(2);
+        long base = inTransit(ICH_STOCK);   // 테스트 데이터의 정리 전 이동
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 5, LocalDate.of(2026, 12, 8)));
+        long id = t.inboundPlanId();
+        assertThat(inTransit(ICH_STOCK)).isEqualTo(base);
+        as(() -> transfers.dispatch(id, 4));
+        assertThat(inTransit(ICH_STOCK)).isEqualTo(base + 4);
+        assertThat(openTransfer(id)).containsEntry("IN_TRANSIT_QTY", 4L);
+        as(() -> transfers.arrive(id, 3, 0, key()));
+        assertThat(inTransit(ICH_STOCK)).isEqualTo(base + 1);
+
+        Map<String, Object> row = find(search(null, null, false, false), ALL, id);
+        assertThat(row).containsEntry("FROM_WAREHOUSE_ID", BSN).containsEntry("TO_WAREHOUSE_ID", ICH).containsEntry("IN_TRANSIT_QTY", 1L).containsEntry("OVERDUE_YN", "N");
+        assertThat(row.get("STYLE_NM")).isNotNull();
+        assertThat(find(search("PARTIALLY_RECEIVED", (String) row.get("SKU_NO"), false, false), List.of(ICH), id)).isNotNull();
+        assertThat(find(search("PLANNED", null, false, false), ALL, id)).isNull();
+        assertThat(find(search(null, "NO-SUCH-SKU", false, false), ALL, id)).isNull();
+        assertThat(find(search(null, null, true, false), ALL, id)).isNull();
+        assertThat(queries.transfers(search(null, null, false, false), 1, 50, List.of()).totalCnt()).isZero();
+        assertThat(queries.transfers(search(null, null, false, false), 1, 50, List.of(99L)).totalCnt()).isZero();
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET TRANSFER_ARRIVAL_DUE_AT = ? WHERE INBOUND_PLAN_ID = ?", NOW.minusHours(1), id);
+        assertThat(find(search(null, null, true, false), ALL, id)).containsEntry("OVERDUE_YN", "Y");
+
+        var d = queries.transfer(id);
+        assertThat(d.commitments()).hasSize(1).first().satisfies(c -> {
+            assertThat(c.get("ORDER_NO")).isEqualTo(jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, a.orderId()));
+            assertThat(c.get("STOCK_COMMITMENT_STATUS_CD")).isEqualTo("ALLOCATED");   // 실물 전환 뒤에도 이력으로 찾는다
+        });
+        assertThat(d.transfer().get("SHIPPED_AT")).isNotNull();
+
+        as(() -> transfers.close(id));
+        assertThat(find(search(null, null, false, true), ALL, id)).containsEntry("LOSS_PENDING_YN", "Y");
+        assertThat(inTransit(ICH_STOCK)).isEqualTo(base + 1);   // 접수를 닫아도 정리 전이면 이동 중 (IC-484 A)
+        as(() -> transfers.settleLoss(id, "찾지 못함"));
+        assertThat(find(search(null, null, false, true), ALL, id)).isNull();
+        assertThat(inTransit(ICH_STOCK)).isEqualTo(base);
+        assertThat(queries.transfer(id).ledgers().stream().map(l -> (String) l.get("STOCK_LEDGER_REASON_CD")).toList())
+                .containsExactly("TRANSFER_OUT", "TRANSFER_IN", "TRANSFER_IN", "STOCKTAKE_ADJUSTMENT");
+        assertError(() -> queries.transfers(search("DONE", null, false, false), 1, 50, ALL), ErrorCode.STOCK_QUERY_INVALID);
+        assertError(() -> queries.transfers(search(null, null, false, false), 0, 50, ALL), ErrorCode.STOCK_QUERY_INVALID);
+        assertError(() -> queries.transfer(999_999), ErrorCode.TRANSFER_NOT_FOUND);
+    }
+
+    static final List<Long> ALL = List.of(-1L);
+
+    private static TransferSearch search(String status, String skuNo, boolean overdue, boolean lossPending) {
+        return new TransferSearch(status, null, null, null, null, null, skuNo, overdue, lossPending);
+    }
+
+    private Map<String, Object> find(TransferSearch s, List<Long> scopes, long id) {
+        return queries.transfers(s, 1, 200, scopes).items().stream().filter(r -> ((Number) r.get("INBOUND_PLAN_ID")).longValue() == id).findFirst().orElse(null);
+    }
+
+    private long inTransit(long stockId) {
+        return ((Number) stockQueries.stock(stockId).get("TRANSFER_IN_TRANSIT_QTY")).longValue();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> openTransfer(long id) {
+        var list = (List<Map<String, Object>>) stockQueries.detail(stockQueries.stock(ICH_STOCK), ALL).get("transfers");
+        return list.stream().filter(r -> ((Number) r.get("INBOUND_PLAN_ID")).longValue() == id).findFirst().orElseThrow();
     }
 
     // ---------------------------------------------------------------- 동시성

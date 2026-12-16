@@ -34,6 +34,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,6 +58,7 @@ class SetConversionTest {
     @Autowired SetConversionService conversions;
     @Autowired SetComponentService sets;
     @Autowired MockMvc mvc;
+    @Autowired com.shop.admin.query.AdminStockMoveQueryService queries;
     @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
@@ -189,6 +191,39 @@ class SetConversionTest {
     // ---------------------------------------------------------------- 동시성
 
     @Test
+    @DisplayName("조회(IM-590 A·IM-591 A): 세트 목록, 최대 풀기·되묶기 수량이 서버 한도와 같음, 재고 행 없는 창고는 이유, 처리 목록은 요청마다 1건·정정 수량, 범위 403")
+    void queries() {
+        assertThat(queries.setSkus()).filteredOn(r -> ((Number) r.get("SKU_ID")).longValue() == SET).hasSize(1).first()
+                .satisfies(r -> assertThat(r.get("READY_YN")).isEqualTo("Y"));
+        var info = queries.setInfo(SET, ICH);
+        assertThat(info.problem()).isNull();
+        assertThat(info.components()).hasSize(2).allSatisfy(c -> assertThat(c.get("STYLE_NM")).isNotNull());
+        assertThat(info.maxBreakdownQty()).isEqualTo(18);
+        int limit = info.maxAssemblyQty();
+        assertThat(limit).isEqualTo(1);
+        assertError(() -> as(ADMIN, () -> conversions.convert(Kind.ASSEMBLY, SET, ICH, limit + 1, UUID.randomUUID().toString())), ErrorCode.STOCK_NOT_ENOUGH);   // 하의 판매 가능 1이 풀기 누적 한도보다 먼저 걸림
+        assertThat(queries.setInfo(SET, 99).problem()).contains("재고 행이 없습니다");
+        assertError(() -> queries.setInfo(1, ICH), ErrorCode.SET_CONVERSION_INVALID);
+
+        String key = UUID.randomUUID().toString(), key2 = UUID.randomUUID().toString();
+        long before = queries.conversions(ICH, null, null, null, null, 1, 50, List.of(ICH)).totalCnt();
+        as(ADMIN, () -> conversions.convert(Kind.BREAKDOWN, SET, ICH, 3, key));
+        as(ADMIN, () -> conversions.convert(Kind.ASSEMBLY, SET, ICH, 1, key2));
+        as(ADMIN, () -> conversions.correct(key, 2, "한 벌 덜 풂"));
+        var page = queries.conversions(ICH, null, null, null, null, 1, 50, List.of(ICH));
+        assertThat(page.totalCnt()).isEqualTo(before + 2);   // 정정·재기록 행은 따로 세지 않음
+        assertThat(page.items().get(0)).containsEntry("REQUEST_KEY", key2).containsEntry("KIND_CD", "ASSEMBLY").doesNotContainKey("CORRECTED_AT");   // NULL 칸은 Map에 없음
+        assertThat(page.items().get(1)).containsEntry("REQUEST_KEY", key).containsEntry("CORRECTION_CN", "한 벌 덜 풂");
+        assertThat(((Number) page.items().get(1).get("SET_QTY")).intValue()).isEqualTo(3);
+        assertThat(((Number) page.items().get(1).get("CORRECTED_SET_QTY")).intValue()).isEqualTo(2);
+        assertThat(queries.conversions(null, "BREAKDOWN", null, null, null, 1, 50, List.of(-1L)).items())
+                .allSatisfy(r -> assertThat(r.get("KIND_CD")).isEqualTo("BREAKDOWN"));
+        assertThat(queries.conversions(null, null, null, null, null, 1, 50, List.of()).totalCnt()).isZero();
+        assertError(() -> queries.conversions(ICH, null, null, null, null, 1, 50, List.of(2L)), ErrorCode.ADMIN_SCOPE_DENIED);
+        assertError(() -> queries.conversions(null, "X", null, null, null, 1, 50, List.of(-1L)), ErrorCode.STOCK_QUERY_INVALID);
+    }
+
+    @Test
     @DisplayName("동시성 ① 같은 세트 10벌 풀기 두 건: 세트 SKU 잠금으로 차례로, 판매 가능 18을 넘지 않아 하나만 성공")
     void concurrentBreakdown() throws Exception {
         List<String> out = run2(() -> outcome(() -> as(ADMIN, () -> conversions.convert(Kind.BREAKDOWN, SET, ICH, 10, UUID.randomUUID().toString()))),
@@ -234,6 +269,9 @@ class SetConversionTest {
         mvc.perform(bsn.with(post("/api/admin/stocks/set-breakdowns")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         Login ich = login("wh.ich", 21);
+        mvc.perform(ich.with(get("/api/admin/stocks/set-skus/" + SET + "?warehouseId=1"))).andExpect(status().isOk()).andExpect(jsonPath("$.components.length()").value(2));
+        mvc.perform(bsn.with(get("/api/admin/stocks/set-skus/" + SET + "?warehouseId=1"))).andExpect(status().isForbidden());
+        mvc.perform(ich.with(get("/api/admin/stocks/set-conversions"))).andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
         mvc.perform(ich.with(post("/api/admin/stocks/set-breakdowns")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SET_REQUEST_KEY_REQUIRED"));
         mvc.perform(ich.with(post("/api/admin/stocks/set-breakdowns")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body))

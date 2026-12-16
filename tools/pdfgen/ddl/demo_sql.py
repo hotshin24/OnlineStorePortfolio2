@@ -129,6 +129,80 @@ EXTRA_MEMBERS = [
 ]
 
 
+# 관리자 06 창고 이동·세트 데모 (구현 IM-592 A). 부산 보관 센터 재고: 이천 재고가 넉넉한 SKU 중 BUSAN_EVERY번째마다 1행.
+# 이천에서 품절인 SKU 1개에도 부산 재고를 둔다(부산 재고로 확보된 주문이 이동에 실려 오는 사례, DemoOrders.moveCases)
+BUSAN_EVERY = 9
+# 세트: 이미 있는 상의·하의 낱개로 만든 관리자 전용 세트 1개. 최초 공개 일시가 비고 컬러 노출이 N이라 고객 앱에는 보이지 않는다 (사진 없음)
+SET_STYLE = ('Crew Neck Top and Trousers Set', 'Long Sleeve Crew Neck Top', 'Fold Over Trousers', 690000, ['S', 'M', 'L'])
+
+
+def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
+    bloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 2)
+    iloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
+    ich = list(rows['INV_STOCK'])
+    rich = [x for x in ich if x['NORMAL_QTY'] >= 14][::BUSAN_EVERY]
+    sold = [x for x in ich if x['NORMAL_QTY'] == 0][3:4]
+    assert len(rich) >= 12 and sold, (len(rich), len(sold))
+
+    def stock(base, wid, loc, sku, normal, comp='SINGLE'):
+        s = copy.deepcopy(base)
+        s.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=wid, LOCATION_ID=loc['LOCATION_ID'], SKU_ID=sku, NORMAL_QTY=normal, SOLD_OUT_AT=None, STOCK_COMPOSITION_TYPE_CD=comp)
+        rows['INV_STOCK'].append(s)
+
+    for i, x in enumerate(rich + sold):
+        stock(x, 2, bloc, x['SKU_ID'], 20 + i % 5 * 6)
+
+    name, top_nm, bottom_nm, price, sizes = SET_STYLE
+    by = {s['STYLE_NM']: s for s in rows['PRD_STYLE']}
+    top, bottom = by[top_nm], by[bottom_nm]
+    colors = lambda st: [c for c in rows['PRD_STYLE_COLOR'] if c['STYLE_ID'] == st['STYLE_ID']]
+    item = re.match(r'MW26FW([A-Z]+)', top['STYLE_NO']).group(1)
+    seq_by_item[item] += 1
+    style_no = f"MW26FW{item}{seq_by_item[item] + 100:03d}"
+    sid, lid, pid = nxt('STYLE'), nxt('PRICE'), nxt('PRICE')
+    st = copy.deepcopy(top)
+    st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, STYLE_COMPOSITION_TYPE_CD='SET', PIECE_QTY=2, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None,
+              LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=price, CURRENT_DISCOUNT_RT=0, LOWEST_SALE_PRICE_AMT=price, LOWEST_PRICE_DISCOUNT_RT=0,
+              CURRENT_PRICE_HIST_ID=pid, SALE_START_AT='2027-02-01 10:00:00', DISPLAY_START_AT='2027-02-01 10:00:00', FIRST_DISPLAYED_AT=None,
+              PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
+    rows['PRD_STYLE'].append(st)
+    ct = copy.deepcopy(next(c for c in rows['PRD_STYLE_CONTENT'] if c['STYLE_ID'] == top['STYLE_ID']))
+    ct.update(STYLE_ID=sid, SUMMARY_DESC='Crew neck top and fold over trousers, packed as one set.', DESIGNER_NOTE_CN=None, STORY_JSON=None)
+    rows['PRD_STYLE_CONTENT'].append(ct)
+    sd = copy.deepcopy(next(c for c in rows['PRD_STYLE_SALE_DETAIL'] if c['STYLE_ID'] == top['STYLE_ID'])); sd.update(STYLE_ID=sid, BOX_SIZE_CD='MEDIUM')
+    rows['PRD_STYLE_SALE_DETAIL'].append(sd)
+    lr = copy.deepcopy(tmpl['LIST']); lr.update(PRICE_HIST_ID=lid, STYLE_ID=sid, LIST_PRICE_AMT=price, PRICE_CHANGE_REQUEST_ID=req_init)
+    sr = copy.deepcopy(tmpl['SALE']); sr.update(PRICE_HIST_ID=pid, STYLE_ID=sid, SALE_PRICE_AMT=price, PRICE_CHANGE_REQUEST_ID=req_init)
+    rows['PRD_PRICE_HIST'] += [lr, sr]
+    basis_init.append({'스타일 ID': sid, '최대 할인율': 0.0, '판매가 행 ID': pid, '근거 정가 행 ID': lid, '적용 한도': 50, '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'N'})
+    tc, bc = colors(top)[0], colors(bottom)[0]
+    sc = copy.deepcopy(tc)
+    scid = nxt('STYLE_COLOR')
+    sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, SORT_SN=1, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None, FIRST_DISPLAYED_AT=None, DISPLAY_YN='N',
+              CURRENT_SALE_PRICE_AMT=price, CURRENT_PRICE_HIST_ID=pid, COMPARE_BASE_PRICE_AMT=None, COMPARE_BASE_FROM_AT=None, PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
+    rows['PRD_STYLE_COLOR'].append(sc)
+    color_cd = next(c['COLOR_CD'] for c in rows['PRD_COLOR'] if c['COLOR_ID'] == sc['COLOR_ID'])
+    sku_of = lambda c, size: next(k for k in rows['PRD_SKU'] if k['STYLE_COLOR_ID'] == c['STYLE_COLOR_ID'] and k['SIZE_CD'] == size)
+    bsizes = [k['SIZE_CD'] for k in rows['PRD_SKU'] if k['STYLE_COLOR_ID'] == bc['STYLE_COLOR_ID']]
+    rows['PRD_SET_COMPONENT'] = []
+    for i, size in enumerate(sizes):
+        t = sku_of(tc, size)
+        b = sku_of(bc, size if size in bsizes else bsizes[min(i, len(bsizes) - 1)])
+        k = copy.deepcopy(t)
+        k.update(SKU_ID=nxt('SKU'), STYLE_COLOR_ID=scid, SIZE_CD=size, SKU_NO=f'{style_no}-{color_cd}-{size}', SORT_SN=i + 1, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None)
+        rows['PRD_SKU'].append(k)
+        base = next(x for x in ich if x['NORMAL_QTY'] >= 14)
+        stock(base, 1, iloc, k['SKU_ID'], 12 - 3 * i, 'SET')
+        common = dict(SET_SKU_ID=k['SKU_ID'], COMPONENT_QTY=1, VERIFIED_AT='2026-10-21 16:00:00', VERIFIED_BY_ADMIN_ID=9, BREAKDOWN_COMPONENT_TOTAL_QTY=0,
+                      REPACK_COMPONENT_TOTAL_QTY=0, COMPONENT_PURCHASE_LINK_YN='Y', SET_PURCHASE_LINK_YN='Y', **CREATED)
+        rows['PRD_SET_COMPONENT'] += [
+            dict(common, COMPONENT_SKU_ID=t['SKU_ID'], PIECE_SN=1, COMPONENT_ROLE_CD='TOP', COMPONENT_DISPLAY_NM='상의', BREAKDOWN_LABEL_ACTION_CD='KEEP_LABEL',
+                 REPACK_LABEL_ACTION_CD='COVER_UNIT_BARCODE', REPACK_WORK_SORT_SN=2, REPACK_WORK_INSTRUCTION_CN='소매를 안쪽으로 3단 접어 하의 위에 올린다.'),
+            dict(common, COMPONENT_SKU_ID=b['SKU_ID'], PIECE_SN=2, COMPONENT_ROLE_CD='BOTTOM', COMPONENT_DISPLAY_NM='하의', BREAKDOWN_LABEL_ACTION_CD='APPLY_UNIT_LABEL',
+                 BREAKDOWN_LABEL_POSITION_CN='낱개 봉투 오른쪽 아래', REPACK_LABEL_ACTION_CD='REMOVE_UNIT_LABEL', REPACK_WORK_SORT_SN=1,
+                 BREAKDOWN_WORK_INSTRUCTION_CN='세트 봉투에서 하의를 꺼내 낱개 봉투에 넣고 라벨을 붙인다.')]
+
+
 def extra_members(rows):
     base = {t: [r for r in rows[t] if r.get('MEMBER_ID') == 3] for t in ('MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION')}
     assert all(base.values()), '테스트 데이터 회원 3 행이 없음'
@@ -501,6 +575,7 @@ def build(src):
             if cand: picks.append(cand[sid_ % len(cand)][1])
         sto['styleInfo'] = picks
         ct_['STORY_JSON'] = json.dumps(sto, ensure_ascii=False)
+    add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init)
     r1 = copy.deepcopy(tmpl['REQUEST'])
     r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
               TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))
@@ -510,7 +585,7 @@ def build(src):
               MAX_REQUESTED_DISCOUNT_RT=max(b['최대 할인율'] for b in basis_md), APPROVAL_BASIS_JSON=json.dumps(basis_md, ensure_ascii=False))
     rows['PRD_PRICE_CHANGE_REQUEST'] = [r1, r2]
     order = KEEP + ['PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_PRICE_HIST', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_STYLE_MEDIA',
-                    'PRD_DISPLAY_CONTENT_HIST', 'INV_STOCK']
+                    'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT', 'INV_STOCK']
     image_list += [(f, f'editorial/{f}') for fs in EDITORIAL.values() for f in fs]
     image_list += [(f, f'editorial/{f}') for f in HOME_EDITORIAL]
     # 생성한 핏 가이드 사진 (db/demo/generated/fit, 있을 때만)
@@ -532,7 +607,7 @@ if __name__ == '__main__':
             out.append(SEED.insert(t, r)); n += 1
     out.append('SET FOREIGN_KEY_CHECKS = 1;')
     head = ('-- 로컬 화면용 데모 데이터 (구현 결정 IM-337 A, IM-344 A). 생성기 tools/pdfgen/ddl/demo_sql.py 출력이라 직접 고치지 않는다.\n'
-            '-- 빈 DB(V1~V16)에 한 번 넣는다. 회원·관리자 비밀번호·암호문은 backend ./gradlew demoSeed가 .env 키로 덮어쓴다.\n')
+            '-- 빈 DB(Flyway 적용 뒤)에 한 번 넣는다. 회원·관리자 비밀번호·암호문은 backend ./gradlew demoSeed가 .env 키로 덮어쓴다.\n')
     os.makedirs(out_dir, exist_ok=True)
     open(os.path.join(out_dir, 'demo.sql'), 'w', encoding='utf-8').write(head + '\n'.join(out) + '\n')
     open(os.path.join(out_dir, 'demo_images.tsv'), 'w', encoding='utf-8').write(''.join(f'{a}\t{b}\n' for a, b in image_list))

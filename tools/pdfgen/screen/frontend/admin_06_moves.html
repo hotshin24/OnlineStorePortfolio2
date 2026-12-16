@@ -1,0 +1,105 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 06 창고 이동·세트 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<body>
+<h1>관리자 06. 창고 이동·세트 풀기·되묶기 태그 트리</h1>
+<div class="meta">확정 2026-12-16 · 구현 결정 IM-587~IM-592 (모두 추천안, reviewelio24 계정) · 참고: 설계 화면 <code>관리자_재고_입고_화면.pdf</code> 3쪽 ①~⑬, <code>관리자_재고_화면.pdf</code> ㉓~㉖, 창고 이동 구현 IM-283~IM-292, 세트 IM-277~IM-282, 분실 승인 IM-310</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx SCREENS.INV_STOCK  + stock-transfers, stock-transfers/:id, set-conversions
+config/menu.ts  also + /stock-transfers, /set-conversions
+StockTabs (공용 LinkTabs)  재고 · 재고 예외(n) · 창고 이동 · 세트 풀기·되묶기 · 대사 실행
+
+/stock-transfers  TransferListPage
+├─ h1 &quot;재고&quot; · StockTabs
+├─ form.filters  ← useSearchForm (공용)
+│   상태 ▾ · 출발 창고 ▾ · 도착 창고 ▾ · 도착 예정일 ~ · 품번 · SKU 번호
+│   ☐ 도착 기한 지남 ☐ 분실 정리 대기
+├─ countRow  이동 n건 · 조회 시각 · [열 너비 처음대로] · [이동 등록] (WRITE)
+├─ table (공용 Table fixed + ColumnResizer, localStorage &quot;stockTransfers&quot;)
+│    이동(Link) · 상품 · 경로 · 도착 예정일 · 도착 확인 기한 · 예정 · 출발 · 도착
+│    · 이동 중 · 기다리는 확보 · 상태(출발 전, 이동 중, 기한 지남, 분실 정리 대기)
+└─ Pagination (공용)
+
+/stock-transfers/:id  TransferDetailPage
+├─ Link &quot;← 창고 이동 목록&quot; · h1 창고 이동 #ID + 상태 · p 상품(Link)·SKU·경로
+├─ p.notice 처리 결과 (role=status)
+├─ div.grid
+│   ├─ section.card 이동 작업  ol.steps (공용), 지금 단계에만 단추
+│   │    ① 등록 [계획 수정] [등록 취소]  ② 출발 [출발]        ← 출발 창고 담당
+│   │    ③ 도착 검수 [도착 검수] (여러 번)  ④ 접수 종료 [접수 종료]
+│   │    ⑤ 분실 정리 [분실 정리]                              ← 도착 창고 담당
+│   └─ section.card 수량·일정  이동 중 = 출발 − 도착 − 분실 · 양품·불량 · 예정 · 기한 · 종료
+├─ section 함께 넘어온 주문 확보  확보 · 주문(Link) · 상태 · 확보·출고·해제·남음 · 해제 사유
+└─ section 원장  처리 일시 · 창고 · 사유(예외 Link) · 정상 · 불량 · 메모 · 처리
+
+/set-conversions  SetConversionPage  (설계 ㉓~㉖)
+├─ h1 &quot;재고&quot; · StockTabs
+├─ section 새 처리 (WRITE)
+│   ├─ 세트 SKU ▾ · 창고 ▾(담당) · ◉ 풀기 ○ 되묶기 · 세트 수량(최대 n) · [풀기 실행]
+│   └─ table  구성(작업 순서대로) · 세트당 · 판매 가능 지금 → 처리 뒤 · 라벨 처리 · 작업 지시
+└─ section 처리 목록  form.filters 처리 일자 ~(최근 30일) · 종류 ▾ · 창고 ▾ · 세트 SKU 번호
+    ├─ table  처리 일시 · 종류 · 세트 · 창고 · 세트 수량(3 → 2) · 처리자 · 정정 사유 / [정정]
+    └─ Pagination (공용)
+
+StockDetailPage  + [창고 이동 등록] · 이동 번호 Link / StockExceptionDetailPage  이동 번호 Link
+TransferDialogs  Register · Edit · Dispatch · Arrival · Close(등록 취소) · Loss
+SetConversionPage CorrectDialog · RequesterField (StockDialogs에서 뺌) · lib/stockMoves.ts
+lib/useStockRefresh.ts (재고 처리 뒤 다시 읽기, StockDialogs와 함께 씀)</pre></div>
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-587 A</td><td>탭 2개를 더해 5개. 이동은 목록 + 상세, 세트는 한 쪽</td></tr><tr><td>IM-588 A</td><td>이동 등록은 재고 상세와 이동 목록(SKU 번호) 둘 다, 창은 하나</td></tr><tr><td>IM-589 A</td><td>이동 조회에 상품·창고 이름, 조건 9개, 쪽 번호, 주문번호</td></tr><tr><td>IM-590 A</td><td>세트 목록·구성품·최대 수량·작업 기준을 재고 조회 권한으로 읽는 새 API</td></tr><tr><td>IM-591 A</td><td>원장을 요청 키로 모은 처리 목록, 줄마다 한 번 정정</td></tr><tr><td>IM-592 A</td><td>데모: 부산 재고, 이동 5건, 고객 앱에 숨긴 세트 1개와 처리 3건</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminStockMoveQueryService</code>, <code>StockMoveAdminMapper.xml</code>, 조회 API 5개(이동 2, 세트 3)</li>
+<li>고친 결함: 재고 목록·상세·엑셀의 "이동 중" 수량이 분실 정리 전이면 0이나 빈칸이던 것. 접수를 닫은 분실 정리 대기도 셈 (재고 IC-484 A)</li>
+<li>데모: <code>demo_sql.py add_busan_and_set</code>, <code>DemoOrders.moveCases</code></li>
+<li>공용 칸 <code>.control</code>·검색 줄: 긴 선택 목록이 390px에서 상자 밖으로 나가지 않게</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, 백엔드 재고·관리자·상품·주문·배송·공통 테스트 통과(새 2개)</li>
+<li>브라우저(임시 DB): 부산 계정 등록·중복 거부·수정·출발·등록 취소, 이천 계정 나눠 받기·접수 종료·분실 정리, 세트 풀기·정정(취소), 390px</li>
+<li>남은 것: 기초 재고 입력(백엔드 없음), 안전 재고 일괄 변경·보류 건(2차), 창고 세트 작업 기록(4차)</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-17, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_06_list.png" style="width:130mm">창고 이동 목록</div>
+<div class="shot"><img src="img/admin_06_detail.png" style="width:130mm">이동 상세 (주문 확보가 실린 이동)</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (처리 창 · 세트 · 모바일 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_06_arrival.png" style="width:68mm">도착 검수: 양품이 모자라면 결품을 미리 알림</div>
+<div class="shot"><img src="img/admin_06_loss.png" style="width:68mm">분실 정리</div>
+<div class="shot"><img src="img/admin_06_set.png" style="width:68mm">세트 풀기: 처리 뒤 수량과 작업 기준</div>
+<div class="shot"><img src="img/admin_06_mobile.png" style="height:100mm">세트 390px</div>
+</div>
+</body></html>

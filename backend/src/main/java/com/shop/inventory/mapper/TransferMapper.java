@@ -75,9 +75,6 @@ public interface TransferMapper {
 
     void insertAdjustedException(StockExceptionRow row);
 
-    List<TransferPlanRow> list(@Param("status") String status, @Param("overdue") boolean overdue, @Param("now") LocalDateTime now,
-                               @Param("warehouseIds") Collection<Long> warehouseIds, @Param("limit") int limit);
-
     List<Map<String, Object>> ledgersOf(@Param("planId") long planId);
 
     List<Map<String, Object>> eventsOf(@Param("planId") long planId);

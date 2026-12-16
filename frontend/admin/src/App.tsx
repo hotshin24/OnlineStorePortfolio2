@@ -21,6 +21,9 @@ import { StockDetailPage } from "./pages/stocks/StockDetailPage";
 import { StockExceptionListPage } from "./pages/stocks/StockExceptionListPage";
 import { StockExceptionDetailPage } from "./pages/stocks/StockExceptionDetailPage";
 import { ReconRunListPage } from "./pages/stocks/ReconRunListPage";
+import { TransferListPage } from "./pages/stocks/TransferListPage";
+import { TransferDetailPage } from "./pages/stocks/TransferDetailPage";
+import { SetConversionPage } from "./pages/stocks/SetConversionPage";
 import type { ReactNode } from "react";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
@@ -42,12 +45,15 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "shipments", element: <ShipmentListPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
   ],
-  // 관리자 05 재고: 재고·예외·대사 실행, 탭은 목록 3개에만 (IM-582 A). 창고 이동·세트 풀기는 관리자 06 (IM-581 B)
+  // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [
     { path: "stocks", element: <StockListPage /> },
     { path: "stocks/:stockId", element: <StockDetailPage /> },
     { path: "stock-exceptions", element: <StockExceptionListPage /> },
     { path: "stock-exceptions/:id", element: <StockExceptionDetailPage /> },
+    { path: "stock-transfers", element: <TransferListPage /> },
+    { path: "stock-transfers/:id", element: <TransferDetailPage /> },
+    { path: "set-conversions", element: <SetConversionPage /> },
     { path: "stock-recon-runs", element: <ReconRunListPage /> },
   ],
 };

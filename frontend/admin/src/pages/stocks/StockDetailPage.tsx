@@ -12,6 +12,7 @@ import {
   STOCK_LEDGER_REASON, STOCK_RELEASE_REASON,
 } from "../../config/codes";
 import { DiscoveryDialog } from "./StockDialogs";
+import { RegisterDialog } from "./TransferDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -22,6 +23,7 @@ export function StockDetailPage() {
   const { data: me } = useMe();
   const navigate = useNavigate();
   const [discover, setDiscover] = useState(false);
+  const [move, setMove] = useState(false);
   const { data, error } = useQuery({ queryKey: ["stock", stockId], queryFn: () => fetchStock(stockId) });
   const back = (
     <Link to="/stocks" className={styles.back}>
@@ -80,9 +82,14 @@ export function StockDetailPage() {
             <dd>{num(s.REORDER_POINT_QTY)}</dd>
           </dl>
           {can(me, "INV_STOCK", "WRITE") && (
-            <button type="button" className={styles.tool} onClick={() => setDiscover(true)}>
-              현장 발견 등록
-            </button>
+            <div className={styles.tools}>
+              <button type="button" className={styles.tool} onClick={() => setDiscover(true)}>
+                현장 발견 등록
+              </button>
+              <button type="button" className={styles.tool} onClick={() => setMove(true)}>
+                창고 이동 등록
+              </button>
+            </div>
           )}
         </section>
         <section className={styles.card} aria-labelledby="sec-info">
@@ -147,7 +154,7 @@ export function StockDetailPage() {
 
       {data.transfers.length > 0 && (
         <section className={styles.block} aria-labelledby="sec-tr">
-          <h2 id="sec-tr">진행 중 창고 이동</h2>
+          <h2 id="sec-tr">끝나지 않은 창고 이동</h2>
           <div className={table.wrap}>
             <table className={table.table}>
               <thead>
@@ -165,7 +172,9 @@ export function StockDetailPage() {
               <tbody>
                 {data.transfers.map((t) => (
                   <tr key={String(t.INBOUND_PLAN_ID)}>
-                    <td>#{t.INBOUND_PLAN_ID}</td>
+                    <td>
+                      <Link to={`/stock-transfers/${t.INBOUND_PLAN_ID}`}>#{t.INBOUND_PLAN_ID}</Link>
+                    </td>
                     <td>
                       {t.FROM_WAREHOUSE_NM} → {t.TO_WAREHOUSE_NM}
                     </td>
@@ -187,6 +196,7 @@ export function StockDetailPage() {
 
       <Ledger stockId={stockId} me={me} />
 
+      {move && <RegisterDialog stock={s} onClose={() => setMove(false)} onDone={(id) => navigate(`/stock-transfers/${id}`)} />}
       {discover && <DiscoveryDialog stock={s} onClose={() => setDiscover(false)} onDone={(id) => navigate(`/stock-exceptions/${id}`)} />}
     </>
   );
@@ -340,7 +350,7 @@ function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
                   ) : l.SHIPMENT_ID ? (
                     `출고 ${l.SHIPMENT_ID}`
                   ) : (l.TRANSFER_INBOUND_PLAN_ID ?? l.INBOUND_PLAN_ID) ? (
-                    `이동 #${l.TRANSFER_INBOUND_PLAN_ID ?? l.INBOUND_PLAN_ID}`
+                    <Link to={`/stock-transfers/${l.TRANSFER_INBOUND_PLAN_ID ?? l.INBOUND_PLAN_ID}`}>이동 #{l.TRANSFER_INBOUND_PLAN_ID ?? l.INBOUND_PLAN_ID}</Link>
                   ) : (
                     "-"
                   )}

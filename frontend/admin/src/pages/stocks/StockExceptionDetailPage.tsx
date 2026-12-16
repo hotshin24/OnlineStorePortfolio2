@@ -88,7 +88,9 @@ export function StockExceptionDetailPage() {
             {e.inboundPlanId && (
               <>
                 <dt>창고 이동</dt>
-                <dd>#{e.inboundPlanId}</dd>
+                <dd>
+                  <Link to={`/stock-transfers/${e.inboundPlanId}`}>이동 #{e.inboundPlanId}</Link>
+                </dd>
               </>
             )}
             <dt>정상 · 불량</dt>
