@@ -197,25 +197,25 @@ rows = ''
 SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
          '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')
 srows = ''
-NHEAD = '<table style="table-layout:fixed"><colgroup><col style="width:3%"><col style="width:19%"><col style="width:21%"><col style="width:30%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:8%"></colgroup><tr><th>No</th><th>물리명 (확정)</th><th>논리명 (제안)</th><th>설명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>'
+NHEAD = '<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:22%"><col style="width:24%"><col style="width:50%"></colgroup><tr><th>No</th><th>물리명 (확정)</th><th>논리명 (제안)</th><th>설명 (제안)</th></tr>'  # 2026-12-16 앞장 정리: 테이블 설명 표 (재고 inv/render.py DHEAD와 같은 칸)
 for i, t in enumerate(T, 1):
     if t['t'] in GFIRST:
         g = TGRP[t['t']]
-        rows += ('</table>' if i > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + NHEAD
+        rows += ('</table>' if i > 1 else '') + f'<h3>{GNO[g]}. {g}</h3>' + NHEAD
         srows += ('</table>' if i > 1 else '') + f'<h2 class="g">{GNO[g]}. {g}</h2>' + SHEAD
     rows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
-             f'<td>{il(t["desc"])}</td><td class="n">{len(t["cols"])}</td><td class="n">{len(full_cols(t)) - len(t["cols"])}</td><td class="n">{len(full_cols(t))}</td><td class="ck">{BOX}</td>' + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
+             f'<td>{il(t["desc"])}<br><span class="en">근거: {il(t["basis"])}</span></td></tr>')
     srows += (f'<tr><td class="n">{i}</td><td class="p">{pn(t["t"])}</td><td>{ln1(t["ko"], t["en"])}</td>'
               f'<td class="n">{len(t["cols"])}</td><td class="n">{len(full_cols(t)) - len(t["cols"])}</td><td class="n">{len(full_cols(t))}</td><td class="ck">{BOX}</td>' + phcell(tphase(t['t'])) + '<td class="memo"></td></tr>')
 total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 body = (f'<h1>회원 도메인 테이블 이름 (확정){SUF}</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
-        + '<h2 class="t">테이블 상세</h2>'
+        + '<h2 class="t">테이블 설명</h2>' + rows + '</table>' + '<h2 class="t">문서 안내</h2>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 (법률 검토·컬럼 검토 반영) · 물리명은 B-1~B-14 결정과 이후 추가 결정으로 확정 · 논리명과 설명은 제안 (확인 칸으로 검토)</div>'
         f'<div class="box">' + (f'1차 판: 회원 테이블 {len(_ALLT)}개 중 차수가 1차인 {len(T)}개만 담았다 (1차 범위, 2026-11-28). 전체는 <code>회원_테이블이름_확정.pdf</code>.<br>' if P1 else '') + f'물리명 {len(_ALLT)}개 중 {len(_ALLT)-4}개는 확정했다. 2026-11-24 상품 도메인에서 추가한 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, 2026-12-02 회원 테이블에서 나눈 <code>MBR_MEMBER_DETAIL</code>(C-188 B, C-191 A), 본인인증 로그와 소셜 로그를 합친 <code>MBR_EXTERNAL_AUTHENTICATION_LOG</code>(C-193 B, C-196 A), 리프레시 토큰과 기기를 합친 <code>MBR_DEVICE_SESSION</code>(C-205 A, C-206 A)은 이름이 후보다. 논리명(한글, 괄호에 영문)과 설명은 이 문서에서 처음 제안하는 것이라 아직 후보다. '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블은 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), ' + _PP.NOTE_HTML + '.</div>'
-        + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
+        )
 B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','MBR_DELIVERY_ADDRESS'),('B-3','위시리스트 (2026-12-02 C-212 A로 대리 PK)','B','MBR_WISHLIST_ITEM'),
      ('B-4','최근 본 상품','B','MBR_RECENTLY_VIEWED_ITEM'),('B-5','저장 결제수단','B','MBR_SAVED_PAYMENT_METHOD'),('B-6','제재','A','MBR_SANCTION'),
      ('B-7','외부 광고 전송 이력','C (재확인 C)','MBR_ADVERTISING_PLATFORM_SHARE_HIST'),('B-8','회원-태그 매핑','A','MBR_MEMBER_TAG'),
