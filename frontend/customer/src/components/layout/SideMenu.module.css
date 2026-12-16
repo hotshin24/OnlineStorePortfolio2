@@ -1,0 +1,91 @@
+/*
+ * 공용 왼쪽 메뉴 틀 (프론트엔드 공통 규칙): 시안 .accountContainer·.serviceContainer·.informationContainer의 aside.
+ * 1440px에서 왼쪽 메뉴 371px + 내용 766px(시안 31.7% · 65.5%), 1024px부터 두 칸 (IM-352 A).
+ * 모바일은 메뉴 이름 단추(아이콘 menu_open)로 펼친다. 내 계정(고객 08)과 정적 쪽(고객 10)이 함께 쓴다.
+ */
+.layout {
+  display: grid;
+  gap: var(--sp30);
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 371fr) minmax(0, 766fr);
+    column-gap: var(--sp30);
+    align-items: start;
+  }
+}
+
+.toggle {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 var(--sp40);
+  font: inherit;
+  font-size: var(--fs15);
+  font-weight: 500;
+  line-height: 24px;
+  text-align: left;
+  color: var(--c-text);
+  background: url("/icons/menu_open.svg") no-repeat left center / 30px;
+  border: 0;
+  cursor: pointer;
+}
+
+.menu {
+  display: none;
+  margin-top: var(--sp30);
+}
+
+.menuOpen {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .toggle {
+    display: none;
+  }
+
+  .menu {
+    display: block;
+    margin-top: 0;
+  }
+}
+
+/* 메뉴 제목 (시안 aside h2: 16px 굵게) */
+.heading {
+  margin: 0 0 var(--sp30);
+  padding-left: var(--sp20);
+  font-size: var(--fs16);
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.nav {
+  margin: 0 0 var(--sp20);
+  padding: 0;
+  list-style: none;
+}
+
+.nav li {
+  border-bottom: 1px solid var(--c-text);
+}
+
+.nav a {
+  display: block;
+  padding-left: var(--sp20);
+  font-size: var(--fs15);
+  font-weight: 500;
+  line-height: 45px;
+  color: var(--c-text);
+  text-decoration: none;
+  background: url("/icons/chevron_forward.svg") no-repeat right var(--sp10) center / 24px;
+}
+
+.nav .active {
+  background: var(--c-surface);
+}
+
+.content {
+  min-width: 0;
+}

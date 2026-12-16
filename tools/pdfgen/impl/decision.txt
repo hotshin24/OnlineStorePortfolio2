@@ -15955,3 +15955,84 @@ A + 로그 행 수천 건 성능 확인
 #choice A
 #answer "a, a, a, a, a, a, a, a, a" (질문 때 IM-525)
 #apply `AdminAuditTest` 4개: 접속 기록·점검 요약·점검 완료 두 번, 작업·변경 로그와 정보주체, 동시성(같은 기간 점검 완료 두 건 → 두 행), HTTP(목록 `BULK_VIEW`·사유 `SYSTEM_OPERATION`·건수, 변경 로그 상세 `VIEW` 정보주체 회원, 기간 400, 물류 403·실패 행, 개인정보 보호 담당 점검 완료 201). 테스트 데이터에 세 로그 행이 없어 테스트가 2026년 10월 행을 넣고 끝나면 지움(10-05 월요일·10-10 토요일 등). 확인: 새 테스트 4개 통과, 묶음 두 개(관리자·공통·통계·재고·배치 114개, 주문·결제·배송·상품·알림·회원 238개) 통과(둘째 묶음의 `ProductMasterTest` 6개는 테스트 MySQL 컨테이너 연결이 끊겨 실패해 혼자 다시 돌려 통과).
+
+@@IM-531
+#title 정적 쪽 왼쪽 메뉴 구성
+#target 고객 10 정적 쪽 `/shipping-returns`·`/customer-service`·`/terms`·`/privacy` (`layout/InfoShell`, 새 공용 `layout/SideMenu`) (구현)
+#what
+경위: 2026-12-16 wyffashion 계정이 사용자 "프론트 다음 작업 제안해"로 고객 앱 01~09가 끝났고 푸터 링크 `/shipping-returns`·`/terms`·`/privacy`·`/customer-service`가 모두 404라는 것을 알린 뒤 제안 A(고객 10 정적 쪽: 배송·반품 안내, 이용약관, 개인정보처리방침, 문의, 추천)·B(내 계정 수신 동의 구역, IM-514 A로 미룬 일)·C(관리자 앱 기반)를 냈고, 사용자 "a". 시안 `customerServiceShippingAndReturns.html`·`generalInformationContactUs.html`·`generalInformationPrivacyAndCookiesPolicy.html`·`generalInformationTermsAndConditions.html`, 설계 화면 `배송반품안내_화면.pdf`(①~⑤)·`개인정보처리방침_화면.pdf`(처리방침 11절, 약관 9항목), 고객 앱 `config/site.ts`를 대조한 태그 트리 초안과 질문 3개 1개 그룹(IM-531~IM-533)을 냈다. 답 "a, a, a"(모두 추천안).
+
+[태그 트리 초안 요약, 원문은 태그 트리 PDF `고객_10_정적쪽_태그트리.pdf`] 시안 정적 쪽은 모두 같은 틀(경로 표시, 왼쪽 메뉴(모바일은 접힘), 본문 h3 제목, 그 아래 div > h4 + p 되풀이)이라 공용 틀 하나를 네 쪽이 함께 씀. 쪽 경로 `/shipping-returns`, `/customer-service`(푸터 Contact 링크 그대로), `/privacy`, `/terms`. InfoShell: Breadcrumb(Home › Customer Service › 쪽), aside(1024px 미만에서 메뉴 단추, h2, nav > ul > li, 지금 쪽 aria-current), article(h1 쪽 제목, privacy·terms만 시행일, section × n > h2 + p / ul / table, 내용은 config/legal.ts). ① /shipping-returns(CL-104): Shipping, Cancel before dispatch(OC-370, OC-375), Returns(배송 완료 7일, 직접 반송, 3영업일 환불, 면제 배송비 차감 OC-373 B), Items that cannot be returned(상품 33 B), Need help?. ② /customer-service(CL-103): 전화·이메일(데모 help@monowave.test)·운영 시간, Track Your Order 안내, 사업자 정보 표, 1:1 문의·FAQ는 3차라 없음. ③ /privacy(CL-105, CL-106): 대조표 11절 순서, 위탁 업체 이름은 데모 값(테스트 데이터에 외부 업체 행이 없어 config/legal.ts), 2차 기능은 고객 문장에 차수를 쓰지 않고 지금 하지 않는 것은 "제공하지 않음". ④ /terms(C-300): 1차 8항목, 직권 해지(2차)는 뺌. 공용: 기존 ui/Breadcrumb, Form.module.css srOnly, 토큰, 새 공용 layout/InfoShell, ui/Table.module.css.
+
+[전체 질문 목록] ① 왼쪽 메뉴 구성(IM-531), ② 배송·반품 안내의 금액 출처(IM-532), ③ 약관·처리방침 시행일 표시(IM-533)
+
+무엇을 정하나: 네 쪽의 왼쪽 메뉴를 어떻게 묶을지 정합니다. 시안은 메뉴 그룹이 둘입니다(Customer Service: FAQ·Track·Shipping, General Information: Support·Privacy·Terms·Contact).
+#ex
+예시: `/privacy`를 열면 왼쪽에 무엇이 보이나
+#opt A
+메뉴 하나 "Customer Service": Shipping & Returns · Track Your Order(→ /account/orders) · Contact Us · Terms & Conditions · Privacy Policy
+쪽이 4개뿐이라 한눈에 보임, 틀·코드 한 벌
+시안의 두 그룹 구분과 다름
+#opt B
+시안처럼 두 그룹: Customer Service(Track Your Order, Shipping & Returns) / General Information(Privacy, Terms, Contact Us), FAQ·Customer Support는 뺌
+시안과 같음
+그룹 하나에 쪽이 1~3개라 메뉴가 빈약함, 다른 그룹 쪽으로 가려면 푸터를 거침
+#opt C
+왼쪽 메뉴 없이 본문만
+가장 단순
+정적 쪽끼리 이동이 불편, 시안 틀과 다름
+#rec A
+#reason 쪽이 4개라 한 메뉴로 모두 닿는 편이 낫습니다. 모양(왼쪽 칸 폭, 접히는 모바일 메뉴)은 시안 그대로 따릅니다.
+#choice A
+#answer "a, a, a" (IM-531~IM-533)
+#apply 메뉴 목록은 `config/legal.ts`의 `infoMenu`, 틀은 `components/layout/InfoShell.tsx`(서버 컴포넌트, 지금 쪽은 각 쪽이 `active`로 넘김, 루트 레이아웃이 이미 `<main>`이라 틀은 div). 왼쪽 메뉴 모양(371 : 766 두 칸, 1024px 미만 메뉴 단추 `menu_open.svg`, 45px 줄, 지금 쪽 배경)은 내 계정(고객 08)과 같아 프론트엔드 공통 규칙대로 새 공용 `components/layout/SideMenu.tsx`·`SideMenu.module.css`로 옮기고 내 계정 `AccountShell`도 그것을 쓰게 바꿈(`Account.module.css`에서 두 칸·메뉴 클래스를 지움, 화면 그대로). 본문은 `components/info/InfoSections.tsx`(문단, 굵은 이름 + 문단, 목록, 표, 글 안의 `[글자](주소)`는 링크)와 `Info.module.css`(시안 값: 쪽 제목 29px, 절 제목 20px, 굵은 이름 16px, 본문 14px, 절 사이 50px, 글 안 링크 밑줄). 표는 새 공용 `components/ui/Table.module.css`(회색 머리 줄, 줄마다 아래 선)이고 같은 모양이던 상품 상세 실측·고시 표(`detail/ProductInfo.module.css`)도 composes로 바꿈. 처리방침 문안은 대조표 11절을 영문으로 쓴 데모 문안(법률 문안 아님): 보유 기간 표는 대조표 3절 값, 위탁 업체 7곳·국외 이전 받는 자·보호책임자는 데모 이름, 국외 이전 보유 기간은 설계에 값이 없어 "동의 철회·탈퇴 때 보내지 않고 삭제 요청"(회원 28-6)으로 적음. 약관은 1차 8항목. 확인: 타입 검사·린트, 1440px·390px(CDP 기기 흉내, 가로 넘침 없음) 화면, 데모 회원으로 로그인한 내 계정 화면이 전과 같음. `/account`의 Next 개발 경고 "Could not validate that a segment in your UI has instant navigation"은 바꾸기 전 파일로도 같이 나와 이 작업 전부터 있던 것.
+
+@@IM-532
+#title 배송·반품 안내의 금액 출처
+#target 고객 10 `/shipping-returns` (`lib/catalog.ts` `getDeliveryPolicy`) (구현)
+#what
+경위·질문 목록은 IM-531 경위.
+
+무엇을 정하나: `/shipping-returns`의 ₩3,000·₩50,000을 어디서 읽을지 정합니다.
+#ex
+예시: 기본 배송비 설정값(`shop.order.base-delivery-fee`)을 4,000원으로 바꾸면 이 쪽 숫자도 바뀌나
+#opt A
+장바구니가 쓰는 기존 API `GET /api/products/delivery-policy`(IM-451 A)를 서버에서 읽어 넣음
+백엔드 값과 늘 같음, 새 API 없음
+백엔드가 꺼져 있으면 숫자 자리가 빔(대체 문구를 보임)
+#opt B
+`config/legal.ts`에 숫자를 적음(설계 화면 문구대로 "손으로 맞춤")
+백엔드 없이 뜸
+설정값을 바꾸면 따로 고쳐야 함
+#rec A
+#reason 이미 있는 API라 비용이 없고, 장바구니·체크아웃과 숫자가 어긋날 일이 없습니다.
+#choice A
+#answer "a, a, a" (IM-531~IM-533)
+#apply `lib/catalog.ts`에 `getDeliveryPolicy()`(서버, `"use cache"` 분 단위, 정책값은 판매 채널과 관계없어 머리글 `PC`, 실패면 null). 기본 배송비·무료 기준·반품 참고 배송비·철회 일수(`withdrawalDays`, 섹션 제목 "Returns (within 7 days of delivery)")를 API 값으로 넣고, null이면 금액 없이 "Standard delivery fee is shown in your bag and at checkout"·철회 7일. 백엔드 변경 없음. 확인: 로컬 API 응답 3,000·50,000·3,000·7과 쪽 글이 같음.
+
+@@IM-533
+#title 약관·처리방침 시행일 표시
+#target 고객 10 `/terms`·`/privacy` (`config/legal.ts` `effectiveDates`) (구현)
+#what
+경위·질문 목록은 IM-531 경위.
+
+무엇을 정하나: 쪽에 보일 시행일 버전(C-299 A, CL-103 A)의 출처와 옛 버전 처리를 정합니다.
+#ex
+예시: 백엔드 `shop.member.terms-versions.TERMS_OF_SERVICE`가 `2026-12-01`일 때 `/terms` 머리에 무엇이 보이나
+#opt A
+`config/legal.ts`에 시행일 `2026-12-01`을 적고 "Effective date: 2026-12-01"만 표시, 옛 버전 목록은 2차(법정 문서 행 생길 때)
+단순, 백엔드 변경 없음
+백엔드 설정값과 두 곳에서 맞춰야 함
+#opt B
+백엔드에 `GET /api/legal/versions`를 새로 만들어 설정값을 내려받아 표시
+가입 동의 행 버전과 늘 같음
+정적 쪽 하나에 API와 테스트가 늘어남
+#opt C
+A + 옛 버전 목록 자리(지금은 한 줄뿐)
+법정 "옛 버전 열람" 모양을 미리 보임
+내용 없는 목록
+#rec A
+#reason 1차 약관 버전은 하나뿐이고, 버전이 바뀌면 문서 본문도 같이 고쳐야 하므로 그때 두 곳을 함께 고치면 됩니다.
+#choice A
+#answer "a, a, a" (IM-531~IM-533)
+#apply `config/legal.ts` `effectiveDates = { terms: "2026-12-01", privacy: "2026-12-01" }`(백엔드 `shop.member.terms-versions`의 `TERMS_OF_SERVICE`·`PRIVACY_NOTICE`와 같은 값, 본문을 바꾸면 두 곳을 함께 고친다는 주석), 쪽 제목 아래 "Effective date: 2026-12-01". 약관 8항목에 버전을 가입 때 남긴다는 문장(C-299 A).

@@ -17,56 +17,7 @@
   font-size: var(--fs15);
 }
 
-.layout {
-  display: grid;
-  gap: var(--sp30);
-}
-
-@media (min-width: 1024px) {
-  .layout {
-    grid-template-columns: minmax(0, 371fr) minmax(0, 766fr);
-    column-gap: var(--sp30);
-    align-items: start;
-  }
-}
-
-/* ---------- 왼쪽 메뉴 (시안 aside) */
-/* 모바일: "Your Account" 단추로 메뉴를 펼친다 (시안 #subMenu + label, 아이콘 menu_open) */
-.menuToggle {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 0 0 0 var(--sp40);
-  font: inherit;
-  font-size: var(--fs15);
-  font-weight: 500;
-  line-height: 24px;
-  text-align: left;
-  color: var(--c-text);
-  background: url("/icons/menu_open.svg") no-repeat left center / 30px;
-  border: 0;
-  cursor: pointer;
-}
-
-.menu {
-  display: none;
-  margin-top: var(--sp30);
-}
-
-.menuOpen {
-  display: block;
-}
-
-@media (min-width: 1024px) {
-  .menuToggle {
-    display: none;
-  }
-
-  .menu {
-    display: block;
-    margin-top: 0;
-  }
-}
+/* 두 칸 배치와 왼쪽 메뉴(토글·목록)는 공용 layout/SideMenu.module.css */
 
 .welcome {
   margin: 0;
@@ -89,31 +40,6 @@
   line-height: 20px;
 }
 
-.nav {
-  margin: 0 0 var(--sp20);
-  padding: 0;
-  list-style: none;
-}
-
-.nav li {
-  border-bottom: 1px solid var(--c-text);
-}
-
-.nav a {
-  display: block;
-  padding-left: var(--sp20);
-  font-size: var(--fs15);
-  font-weight: 500;
-  line-height: 45px;
-  color: var(--c-text);
-  text-decoration: none;
-  background: url("/icons/chevron_forward.svg") no-repeat right var(--sp10) center / 24px;
-}
-
-.nav .active {
-  background: var(--c-surface);
-}
-
 .btnDark {
   composes: btn dark large from "../ui/Button.module.css";
   min-width: 240px;
@@ -132,10 +58,6 @@
 }
 
 /* ---------- 내용 공통 (시안 section h2: strong 29px + span 20px) */
-.content {
-  min-width: 0;
-}
-
 .title {
   margin: 0;
 }

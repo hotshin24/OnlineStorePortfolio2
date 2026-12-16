@@ -1,0 +1,36 @@
+/*
+ * 공용 표 (프론트엔드 공통 규칙): 회색 머리 줄, 줄마다 아래 선. 상품 상세 실측·고시 표와 정적 쪽(고객 10)의 보유 기간·위탁·사업자 정보 표가 함께 쓴다.
+ * 좁은 화면에서 표가 넘치면 .wrap이 가로로 스크롤한다. 쓰는 쪽은 composes로 가져와 최소 너비·정렬만 덧붙인다.
+ */
+.wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs13);
+}
+
+.table caption {
+  margin-bottom: var(--sp10);
+  text-align: left;
+  color: var(--c-text-sub);
+}
+
+.table th,
+.table td {
+  padding: var(--sp10) var(--sp15);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--c-text);
+}
+
+.table thead th {
+  font-weight: 700;
+  background: var(--c-surface);
+}
+
+.table tbody th {
+  font-weight: 500;
+}

@@ -1,0 +1,77 @@
+/*
+ * 고객 10 정적 쪽 (시안 .serviceContainer·.informationContainer article): 쪽 제목 29px, 절 제목 20px, 굵은 이름 16px, 본문 14px.
+ * 두 칸 배치·왼쪽 메뉴는 공용 layout/SideMenu, 표는 공용 ui/Table. 이 파일은 글자 크기와 여백만.
+ */
+.page {
+  padding-block: var(--sp30) var(--sp110);
+}
+
+.breadcrumb {
+  margin-bottom: var(--sp40);
+}
+
+.title {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs29);
+  font-weight: 500;
+  line-height: 35px;
+}
+
+.effective {
+  margin: 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.intro {
+  margin-top: var(--sp45);
+}
+
+.section {
+  margin-top: var(--sp50);
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.section h2 {
+  margin: 0 0 var(--sp25);
+  font-size: var(--fs20);
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.section p {
+  margin: 0 0 var(--sp15);
+}
+
+.section a,
+.intro a {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--sp05);
+  font-size: var(--fs16);
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.list {
+  margin: 0 0 var(--sp15);
+  padding-left: var(--sp20);
+}
+
+.list li + li {
+  margin-top: var(--sp05);
+}
+
+.tableBox {
+  margin-bottom: var(--sp15);
+}
+
+.srOnly {
+  composes: srOnly from "../ui/Form.module.css";
+}

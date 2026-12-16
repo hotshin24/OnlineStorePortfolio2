@@ -92,31 +92,20 @@
 }
 
 .tableWrap {
-  overflow-x: auto;
+  composes: wrap from "../ui/Table.module.css";
 }
 
+/* 실측·고시 표: 공용 표 + 가운데 정렬·최소 너비 */
 .table {
+  composes: table from "../ui/Table.module.css";
+  width: auto;
   min-width: 480px;
-  border-collapse: collapse;
-  font-size: var(--fs13);
-}
-
-.table caption {
-  margin-bottom: var(--sp10);
-  text-align: left;
-  color: var(--c-text-sub);
 }
 
 .table th,
 .table td {
-  padding: var(--sp10) var(--sp15);
   text-align: center;
-  border-bottom: 1px solid var(--c-text);
-}
-
-.table thead th {
-  font-weight: 700;
-  background: var(--c-surface);
+  vertical-align: middle;
 }
 
 .small {
