@@ -215,6 +215,7 @@ public final class StyleAdminRows {
         public String detailAttributeJson;
         public String sizeMeasurementJson;
         public String requiredDetailAttributeJson;
+        public String sizeMeasurementPartJson;   // 소분류 측정 부위, 없으면 실측을 요구하지 않음 (IM-618 A)
         public String parentCategoryPathKeyVal;
         public String sizeSystemCd;
     }

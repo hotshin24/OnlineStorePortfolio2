@@ -187,3 +187,139 @@ export const HIST_COLUMN: Record<string, string> = {
   FIRST_APPROVED_AT: "컬러 승인",
   DISPLAY_YN: "노출",
 };
+
+// ---------------------------------------------------------------- 관리자 08: 수정 검수·미디어·판매 상태·세트 구성 (IM-611~IM-616)
+
+/** 수정안 (IM-611 A): 칸 이름은 물리명, JSON 칸은 JSON 값 그대로. 바꾸는 구역의 행 버전 필수, 서버가 지금 값과 같은 칸은 뺀다 */
+export function requestRevision(id: number, b: {
+  styleNm?: string; content?: Record<string, unknown>; saleDetail?: Record<string, unknown>; contentRowVersionNo?: number; saleDetailRowVersionNo?: number;
+}): Promise<unknown> {
+  return send("PUT", `/api/admin/styles/${id}/revision`, b);
+}
+
+export function approveRevision(id: number, comment: string): Promise<unknown> {
+  return send("POST", `/api/admin/styles/${id}/revision/approve`, { comment: comment || null });
+}
+
+export function rejectRevision(id: number, reason: string): Promise<unknown> {
+  return send("POST", `/api/admin/styles/${id}/revision/reject`, { reason });
+}
+
+export function withdrawRevision(id: number, comment: string): Promise<unknown> {
+  return send("POST", `/api/admin/styles/${id}/revision/withdraw`, { comment: comment || null });
+}
+
+/** 관리자 07 창의 본문(camelCase) → 수정안 물리명. JSON 칸은 이름 끝에 _JSON */
+const JSON_COLS: Record<string, string> = {
+  manufacturingCountry: "MANUFACTURING_COUNTRY_JSON", itemNotice: "ITEM_NOTICE_JSON", careSymbol: "CARE_SYMBOL_JSON",
+  sizeMeasurement: "SIZE_MEASUREMENT_JSON", detailAttribute: "DETAIL_ATTRIBUTE_JSON", tags: "TAG_JSON",
+};
+
+export function toRevisionColumns(b: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(b)) {
+    if (k === "rowVersionNo") continue;
+    out[JSON_COLS[k] ?? k.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase()] = v;
+  }
+  return out;
+}
+
+/** 저장된 미디어 경로(styles/…, demo/…) → 화면 주소 (백엔드 /media/**, IM-343 A) */
+export function mediaSrc(url: unknown): string {
+  return typeof url === "string" && url !== "" ? `/media/${url}` : "";
+}
+
+export type MediaMeta = {
+  styleColorId: number | null; mediaTitleNm: string; mediaTypeCd: string | null; mallDisplayChannelCd: string | null; alternativeTextCn: string | null;
+  sortSn: number | null; capturedAt: string | null; usageAllowedFromAt: string | null; usageAllowedUntilAt: string | null; usageRightsNoteCn: string | null;
+  sourceStyleMediaId: number | null; derivativeTypeCd: string | null; replacesStyleMediaId: number | null; videoPlaySecondVal: number | null;
+  videoFrameRateVal: number | null; videoHasAudioYn: string | null; focalXRt: number | null; focalYRt: number | null;
+};
+
+/** 올리기 (multipart: file + meta JSON). adminCall은 JSON 본문 전용이라 따로 (CSRF 머리글은 같음) */
+export async function uploadMedia(styleId: number, file: File, meta: MediaMeta): Promise<{ styleMediaId: number }> {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("meta", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  const token = decodeURIComponent((document.cookie.match(/(?:^|;\s*)SHOP_ADMIN_CSRF=([^;]+)/) ?? [])[1] ?? "");
+  const res = await fetch(`/api/admin/styles/${styleId}/media`, { method: "POST", body: fd, credentials: "same-origin", headers: { "X-CSRF-Token": token } });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string };
+    throw { status: res.status, code: body.code, detail: body.detail };
+  }
+  return res.json();
+}
+
+export function updateMedia(mediaId: number, b: Record<string, unknown>): Promise<unknown> {
+  return send("PUT", `/api/admin/style-media/${mediaId}`, b);
+}
+
+/** 여러 장 한 번에 통과 (IM-198 A) */
+export function approveMedia(mediaIds: number[]): Promise<unknown> {
+  return send("POST", "/api/admin/style-media/review", { mediaIds });
+}
+
+export function rejectMedia(mediaId: number, reason: string): Promise<unknown> {
+  return send("POST", `/api/admin/style-media/${mediaId}/reject`, { reason });
+}
+
+export function stopMedia(mediaId: number, usageStopReasonCd: string): Promise<unknown> {
+  return send("POST", `/api/admin/style-media/${mediaId}/stop`, { usageStopReasonCd });
+}
+
+export function resumeMedia(mediaId: number): Promise<unknown> {
+  return send("POST", `/api/admin/style-media/${mediaId}/resume`);
+}
+
+export function deleteMedia(mediaId: number): Promise<unknown> {
+  return send("DELETE", `/api/admin/style-media/${mediaId}`);
+}
+
+export type SaleAction = "SUSPEND" | "RESUME" | "DISCONTINUE";
+export type SaleTarget = "style" | "color" | "sku";
+
+export function changeSaleStatus(target: SaleTarget, id: number, action: SaleAction, reasonCd: string | null, reasonDesc: string | null)
+  : Promise<{ id: number; saleStatusCd: string; cascadedColorIds: number[]; cascadedSkuIds: number[] }> {
+  const path = target === "style" ? `styles/${id}` : target === "color" ? `style-colors/${id}` : `skus/${id}`;
+  return send("POST", `/api/admin/${path}/sale-status`, { action, reasonCd, reasonDesc });
+}
+
+export function dropStyle(id: number, reasonCd: string, reasonDesc: string | null): Promise<{ withdrawnPriceHistIds: number[] }> {
+  return send("POST", `/api/admin/styles/${id}/drop`, { reasonCd, reasonDesc });
+}
+
+export function deleteStyle(id: number): Promise<{ reservedStyleNo: string }> {
+  return send("DELETE", `/api/admin/styles/${id}`);
+}
+
+export function fetchSetComponents(skuId: number): Promise<Row[]> {
+  return adminCall(`/api/admin/skus/${skuId}/set-components`);
+}
+
+export type SetLine = {
+  componentSkuId: number | null; componentQty: number | null; pieceSn: number | null; componentRoleCd: string | null; breakdownLabelActionCd: string | null;
+  breakdownLabelPositionCn: string | null; repackLabelActionCd: string | null; breakdownWorkSortSn: number | null; repackWorkSortSn: number | null;
+  breakdownWorkInstructionCn: string | null; repackWorkInstructionCn: string | null; componentDisplayNm: string | null; componentDisplaySortSn: number | null;
+  componentPurchaseLinkYn: string | null; setPurchaseLinkYn: string | null; componentPreviewMediaId: number | null;
+};
+
+export function saveSetComponents(skuId: number, components: SetLine[]): Promise<{ lines: number; verificationCleared: number }> {
+  return send("PUT", `/api/admin/skus/${skuId}/set-components`, { components });
+}
+
+export function verifySetComponents(skuId: number): Promise<{ verifiedLines: number }> {
+  return send("POST", `/api/admin/skus/${skuId}/set-components/verify`);
+}
+
+/** 행위자가 지금 관리자인가 (자기 승인·확인 막기 안내용, 최종 판단은 서버) */
+export function byMe(typeCd: unknown, by: unknown, adminUserId: number | undefined): boolean {
+  return typeCd === "ADMIN" && adminUserId !== undefined && String(by) === String(adminUserId);
+}
+
+/** 승인된 스타일의 구역 편집은 수정안으로 (관리자 08, IM-611 A). 진행 중 수정안이 있으면 아님 */
+export function revisionMode(s: Row): boolean {
+  return s.STYLE_STAGE_CD !== "DROPPED" && !!s.FIRST_REGISTRATION_APPROVED_AT && s.REGISTRATION_STATUS_CD === "APPROVED";
+}
+
+export const REVISION_SENT = "수정 검수로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 반영됩니다.";
+

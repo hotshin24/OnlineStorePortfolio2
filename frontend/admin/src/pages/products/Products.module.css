@@ -8,11 +8,6 @@
   border: 1px solid var(--c-line);
 }
 
-.thumb {
-  width: 56px;
-  height: 56px;
-  object-fit: cover;
-}
 
 /* 체크 상자 여러 개를 줄바꿈해 늘어놓음 (제조국·세탁 기호). 공용 checksWrap은 검색 줄용(가로 flex 안의 너비 320px)이라 창 안 세로 배치에서는 쓰지 않는다 */
 .checkWrap {
@@ -24,4 +19,89 @@
 /* 표 칸을 꽉 채우는 입력 칸 (고시 항목·상세 속성 줄) */
 .cellInput {
   width: 100%;
+}
+
+/* 이미지·영상 카드 격자 (관리자 08, IM-613 A): 컬러별 묶음 → 카드. 1024px 이상 4칸, 768px 이상 3칸, 그 아래 2칸 */
+.mediaGroup {
+  margin-bottom: var(--sp20);
+}
+
+.groupTitle {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.mediaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .mediaGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .mediaGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.mediaCard {
+  display: flex;
+  flex-direction: column;
+  background: var(--c-surface);
+}
+
+.mediaThumb {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: var(--c-bg);
+}
+
+.mediaBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp05);
+  padding: var(--sp10);
+  font-size: var(--fs13);
+}
+
+.mediaTitle {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* 세트 구성 창 (관리자 08): 구성품 찾기 상자, 확인 줄 */
+.picker {
+  margin-top: var(--sp15);
+  padding: var(--sp15);
+  background: var(--c-surface);
+}
+
+.verifyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp10);
+  margin-top: var(--sp15);
+}
+
+/* 검수 구역 안 수정안 표 (관리자 08) */
+.revision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+  margin-bottom: var(--sp15);
+  padding: var(--sp15);
+  background: var(--c-bg);
 }

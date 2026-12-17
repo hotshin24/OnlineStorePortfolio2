@@ -72,3 +72,9 @@ tasks.register<JavaExec>("demoOrders") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.demo.DemoOrders")
 }
+
+// 관리자 08 검수 흐름 데모 (IM-617 B): demoOrders 뒤 한 번. 검수 대기 사진·수정 검수·판매 중지를 실제 서비스로 (com.shop.demo.DemoProducts)
+tasks.register<JavaExec>("demoProducts") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.DemoProducts")
+}

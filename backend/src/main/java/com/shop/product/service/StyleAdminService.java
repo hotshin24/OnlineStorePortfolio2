@@ -528,7 +528,7 @@ public class StyleAdminService {
         Map<String, String> columns = new LinkedHashMap<>();
         for (Map<String, Object> r : mapper.findCodeColumns()) columns.put((String) r.get("COL"), (String) r.get("CODE_GROUP_CD"));
         Set<String> groups = new LinkedHashSet<>(columns.values());
-        groups.addAll(List.of("CARE_SYMBOL", "MEASUREMENT_PART", "ITEM_NOTICE_GROUP", "SIZE_SYSTEM", "MEMBER_GRADE"));
+        groups.addAll(List.of("CARE_SYMBOL", "MEASUREMENT_PART", "ITEM_NOTICE_GROUP", "SIZE_SYSTEM", "MEMBER_GRADE", "SALE_SUSPEND_REASON"));   // 판매 중지 사유는 컬럼이 아닌 상태 이력 사유 (관리자 08)
         for (Map<String, Object> c : categories) if (c.get("SIZE_SYSTEM_CD") != null) groups.add((String) c.get("SIZE_SYSTEM_CD"));
         Map<String, List<List<String>>> out = new LinkedHashMap<>();
         for (String g : groups) {
@@ -566,8 +566,10 @@ public class StyleAdminService {
         out.put("missing", missing(st, null));
         out.put("priceReady", st.firstRegistrationApprovedAt != null
                 || (st.listPriceAmt != null && st.currentSalePriceAmt != null && st.lowestSalePriceAmt != null));
-        StatusHistRow req = "INSPECTION_REQUESTED".equals(st.registrationStatusCd)
-                ? history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "INSPECTION_REQUESTED") : null;
+        // 검수·수정 검수를 요청한 사람 (화면이 자기 승인을 막음, IM-183 A·IM-193 A, 수정 검수는 관리자 08)
+        String waiting = st.registrationStatusCd;
+        StatusHistRow req = "INSPECTION_REQUESTED".equals(waiting) || "MODIFICATION_REQUESTED".equals(waiting)
+                ? history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", waiting) : null;
         Map<String, Object> by = null;
         if (req != null) {
             by = new LinkedHashMap<>();
@@ -597,7 +599,7 @@ public class StyleAdminService {
     /**
      * 빠진 항목 목록. styleColorId가 있으면 그 컬러만 본다(나중 컬러 승인).
      * 판매 시작 일시, 컬러 1개 이상과 컬러마다 SKU 1개 이상, 제조자·제조국·국외 제조면 수입자·고시 항목(L14 B), 소분류 필수 상세 속성 키(PC-219 A),
-     * 단품이면 SKU 사이즈마다 실측(스타일 실측 또는 SKU 실측 예외).
+     * 단품이면 SKU 사이즈마다 실측(스타일 실측 또는 SKU 실측 예외). 소분류에 측정 부위가 없으면(가방·모자 등) 실측을 요구하지 않는다 (IM-618 A).
      */
     List<String> missing(State st, Long onlyColorId) {
         List<String> out = new ArrayList<>();
@@ -626,7 +628,9 @@ public class StyleAdminService {
         }
         for (Map<String, Object> c : colors)
             if (((Number) c.get("SKU_CNT")).intValue() == 0) out.add("컬러 " + c.get("STYLE_COLOR_ID") + " SKU 1개 이상");
-        if ("SINGLE".equals(st.styleCompositionTypeCd)) {
+        JsonNode parts = tree(st.sizeMeasurementPartJson);
+        boolean measured = parts != null && parts.isArray() && !parts.isEmpty();
+        if ("SINGLE".equals(st.styleCompositionTypeCd) && measured) {
             JsonNode measure = tree(st.sizeMeasurementJson);
             for (Map<String, Object> k : skus) {
                 String size = (String) k.get("SIZE_CD");

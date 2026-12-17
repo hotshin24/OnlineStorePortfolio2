@@ -1,0 +1,117 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 08 상품 이미지·수정 검수·판매 상태·세트 구성 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<body>
+<h1>관리자 08. 상품 이미지·수정 검수·판매 상태·세트 구성 태그 트리</h1>
+<div class="meta">확정 2026-12-17 · 구현 결정 IM-611~IM-617 (답 "a, a, a, a, a, a, b", 모두 추천안, hotshin24 계정), IM-618 A · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ⑧·⑩·⑬~⑱, 수정 검수·미디어 IM-190~IM-200, 판매 상태·삭제·세트 구성 IM-265~IM-276. 관리자 07(IM-593~IM-599) 상세 쪽에 더함. 가격 화면은 관리자 09</div>
+<div class="wrap">
+<div class="tree"><pre>/products/styles/:styleId  StyleDetailPage   (관리자 07 그대로 + 아래, PRD_STYLE READ)
+├ section.card 검수
+│ ├ 수정 검수 진행 중 (등록 상태 MODIFICATION_REQUESTED):
+│ │   div.revision  표 (칸 · 지금 · 수정안)   칸 이름은 REV_LABEL (물리명 → 한글)
+│ │   [수정안 승인][수정안 반려] (APPROVE, 요청자 아님)  [수정안 철회] (WRITE)
+│ │   → RevisionDecisionDialog (LifecycleDialogs.tsx)
+│ └ ① 단계 ② 검수 요청 ③ 승인·반려 ④ 공개 (관리자 07 그대로)
+├ section 기본 정보·판매 기간   [편집]  승인 뒤 상품명만 바뀌면 이어서 수정안 (IM-191 A)
+├ section 판매 조건             [편집] / 승인 뒤 [수정 요청] → SaleDetailDialog 수정안 모드
+├ 컬러·SKU 표
+│   컬러 줄 + [판매 상태] (최초 승인된 컬러)       → SaleStatusDialog target=color
+│   SKU 줄  + [판매 상태]  세트면 [세트 구성]      → SaleStatusDialog target=sku · SetComponentDialog
+├ section 상세 콘텐츠           [편집] / 승인 뒤 [수정 요청] → ContentDialog 수정안 모드
+├ section 가격 (읽기만, 관리자 09)
+├ section 판매 상태   지금 · 최초 판매 시작
+│   [판매 상태 바꾸기] (WRITE, 단종은 APPROVE)   → SaleStatusDialog target=style (함께 단종될 컬러·SKU 수)
+│   최초 승인 전: [출시 전 취소][삭제] (APPROVE)  → DropDialog · DeleteStyleDialog (품번 따라 쓰기)
+├ MediaPanel  이미지·영상 n개 검수 대기 m      [올리기] [검수 대기 모두 고르기] [선택 통과 (n)]
+│   묶음: 공통 → 컬러 순 (h3)  ul.mediaGrid 2/3/4칸
+│   li.mediaCard  img(/media/… mediaSrc) · 검수 표지 · 교체본(#원래) · 제목 · 유형·순서·#번호
+│       ☐ 통과할 것으로 고르기 (검수 대기, 본인이 올린 것 아님)
+│       [정보 편집][반려][사용 중지|재개][삭제][교체본 올리기]
+│   UploadDialog   파일 · 컬러 · 제목 · 배치 유형 · 채널 ☑3 · 대체 텍스트 · 정렬 (영상이면 재생 시간)
+│                  "더 보기": 촬영 일시 · 사용 허용 기간 · 권리 메모 · 편집 원천·유형 · 크롭 · 영상 프레임·소리
+│   InfoDialog · ReasonDialog(반려) · StopDialog · DeleteMediaDialog
+└ section 변경 이력 (관리자 07 그대로)
+
+SetComponentDialog (wide)
+├ 안내 · 순번 검사 (1~구성품 수 빠짐없이) · 역할 필수
+├ table  순번 | 구성 SKU | 수량 | 역할 | 확인·사용 | [자세히][지우기]
+│   사용한 줄(첫 사용 일시)은 순번·수량·지우기 막음
+│   펼침: 풀 때 라벨·붙이는 곳 · 되묶을 때 라벨 · 작업 순서 2 · 지시 문구 2
+│         표시 이름·순서 · 미리보기 미디어 번호 · ☐낱개 구매 링크 ☐세트 구매 링크
+├ SkuPicker  품번 [찾기] → 목록 API(keyword) → 상세 API → 컬러·사이즈 ▾ [줄에 더하기]
+└ 확인 전 n줄 [구성 확인] (APPROVE, 마지막 저장한 사람 아님)   [구성 저장] (WRITE, 목록 전체 PUT)
+
+/products/styles  StyleListPage  삭제 뒤 돌아오면 location.state 안내
+lib/products.ts  수정안 4 · 미디어 8 · 판매 상태·출시 전 취소·삭제 · 세트 3 API, toRevisionColumns, mediaSrc, byMe
+공용 그대로: Dialog · DialogParts(SelectField disabled 더함) · Form · Table · Page.module.css
+Products.module.css (크기만): mediaGrid·mediaCard·mediaThumb·revision·picker·verifyRow</pre></div>
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-611 A</td><td>구역마다 [수정 요청]이 관리자 07의 같은 창을 열고 그 구역만 수정안으로. 진행 중 수정안이 있으면 표와 승인·반려·철회</td></tr>
+<tr><td>IM-612 A</td><td>올리기 창: 기본 칸 + "더 보기" 펼침으로 18칸 모두 받음</td></tr>
+<tr><td>IM-613 A</td><td>컬러별 묶음 카드 격자, 검수 대기만 체크 상자와 [선택 통과]</td></tr>
+<tr><td>IM-614 A</td><td>스타일·컬러·SKU의 [판매 상태] → 창 하나. 단종·삭제는 품번을 따라 써야 실행</td></tr>
+<tr><td>IM-615 A</td><td>세트 구성품: 품번 [찾기] → 기존 목록·상세 API로 컬러·사이즈</td></tr>
+<tr><td>IM-616 A</td><td>세트 구성 줄: 핵심 4칸 + [자세히] 펼침 12칸</td></tr>
+<tr><td>IM-617 B</td><td>새 Gradle 작업 <code>demoProducts</code>: 검수 대기 사진 2장, 수정안 1개, 판매 중지 1개</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: 고를 값 API에 미디어·세트 구성 컬럼 코드와 <code>SALE_SUSPEND_REASON</code>, 상세 미디어 칸 4개, 수정 검수 요청자, 세트 구성 줄에 구성품 품번·이름·컬러·사이즈 (<code>StyleLifecycleMapper.xml</code> <code>findComponents</code>)</li>
+<li>데모: <code>demo_sql.py</code> 국외 제조 수입자·소분류 필수 상세 속성 데모 값 (수정안이 검수 필수 조건에 걸리던 것), <code>DemoProducts</code></li>
+<li>관리자 07 결함: 상세 썸네일 주소에 <code>/media/</code>가 빠짐 → <code>mediaSrc</code></li>
+<li>로컬 DB 순서: down -v → bootRun → demoSeed → demoOrders → <b>demoProducts</b> → bootRun</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, <code>StyleAdminTest</code>(고를 값 확인 더함)·<code>StyleLifecycleTest</code>·<code>StyleRevisionMediaTest</code>·<code>SetConversionTest</code> 28개 통과</li>
+<li>브라우저: 박서준(승인)으로 사진 2장 선택 통과, 수정안 승인(상품명 바뀜), 세트 구성 열기·자세히, 반려 스타일 출시 전 취소, 검수 요청 스타일 삭제(품번 보관). 김하늘(MD)로 판매 재개, 상세 콘텐츠 수정 요청(본인 승인 단추 없음·철회 있음), 사진 올리기. 390px 넘침 없음</li>
+<li>이어서 IM-618 A: 소분류에 측정 부위가 없으면(잡화 FREE) 검수 필수 조건에서 실측을 요구하지 않음 (<code>StyleAdminService.missing</code>), 로컬 데모 53개 스타일의 빠진 항목 0</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-17, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_08_revision.png" style="width:130mm">수정 검수 진행 중: 수정안 표 (박서준, 승인 권한)</div>
+<div class="shot"><img src="img/admin_08_media.png" style="width:130mm">이미지·영상: 검수 대기 교체본 카드</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (처리 창)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_08_set.png" style="width:88mm">세트 구성: [자세히] 펼침</div>
+<div class="shot"><img src="img/admin_08_upload.png" style="width:88mm">사진 올리기 (김하늘)</div>
+<div class="shot"><img src="img/admin_08_md_revision.png" style="width:88mm">상세 콘텐츠 수정 요청 뒤 (요청자 화면)</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 3 (판매 상태 · 모바일 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_08_status.png" style="width:120mm">판매 상태 바꾸기 (판매 중지 → 재개)</div>
+<div class="shot"><img src="img/admin_08_m_media.png" style="height:120mm">390px 이미지·영상</div>
+<div class="shot"><img src="img/admin_08_m_set.png" style="height:120mm">390px 세트 구성</div>
+</div>
+</body></html>

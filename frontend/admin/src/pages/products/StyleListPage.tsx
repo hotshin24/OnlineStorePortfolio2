@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Pagination } from "../../components/ui/Pagination";
 import { ColumnResizer } from "../../components/ui/ColumnResizer";
@@ -25,6 +25,7 @@ const NUMERIC = ["컬러"];
 
 export function StyleListPage() {
   const navigate = useNavigate();
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;   // 상세에서 삭제한 뒤 돌아오면 안내 (관리자 08)
   const { data: me } = useMe();
   const [create, setCreate] = useState(false);
   const { data: o } = useQuery({ queryKey: ["styleOptions"], queryFn: fetchStyleOptions, staleTime: 60_000 });
@@ -46,6 +47,11 @@ export function StyleListPage() {
   return (
     <>
       <h1 className={styles.title}>상품 등록·검수</h1>
+      {notice && (
+        <p className={form.notice} role="status">
+          {notice}
+        </p>
+      )}
       <form className={styles.filters} onSubmit={sf.submit(refetch)} aria-label="스타일 검색">
         <div className={styles.filterRow}>
           <SelectField label="브랜드" value={draft.brandId} onChange={(v) => set("brandId", v)} list={brands} empty="담당 전체" />

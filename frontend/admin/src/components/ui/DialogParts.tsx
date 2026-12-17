@@ -6,11 +6,13 @@ import styles from "./Page.module.css";
 
 type Codes = readonly (readonly [string, string])[];
 
-export function SelectField({ label, value, onChange, list, empty }: { label: string; value: string; onChange: (v: string) => void; list: Codes; empty?: string }) {
+export function SelectField({ label, value, onChange, list, empty, disabled }: {
+  label: string; value: string; onChange: (v: string) => void; list: Codes; empty?: string; disabled?: boolean;
+}) {
   return (
     <label className={form.field}>
       <span>{label}</span>
-      <select className={form.control} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className={form.control} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
         {empty !== undefined && <option value="">{empty}</option>}
         {list.map(([c, n]) => (
           <option key={c} value={c}>

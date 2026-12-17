@@ -151,11 +151,25 @@
     </select>
 
     <select id="lockComponents" resultType="map">
-        SELECT * FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = #{setSkuId} ORDER BY PIECE_SN, COMPONENT_SKU_ID FOR UPDATE
+        <!-- 구성 SKU 이름은 관리자 08 화면 표시용 (구성품 SKU·품번·상품명·컬러·사이즈) -->
+        SELECT sc.*, k.SKU_NO AS COMPONENT_SKU_NO, k.SIZE_CD AS COMPONENT_SIZE_CD, s.STYLE_NO AS COMPONENT_STYLE_NO,
+               s.STYLE_NM AS COMPONENT_STYLE_NM, c.COLOR_DISPLAY_NM AS COMPONENT_COLOR_DISPLAY_NM
+          FROM PRD_SET_COMPONENT sc
+          JOIN PRD_SKU k ON k.SKU_ID = sc.COMPONENT_SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE sc.SET_SKU_ID = #{setSkuId} ORDER BY sc.PIECE_SN, sc.COMPONENT_SKU_ID FOR UPDATE
     </select>
 
     <select id="findComponents" resultType="map">
-        SELECT * FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = #{setSkuId} ORDER BY PIECE_SN, COMPONENT_SKU_ID
+        <!-- 구성 SKU 이름은 관리자 08 화면 표시용 (구성품 SKU·품번·상품명·컬러·사이즈) -->
+        SELECT sc.*, k.SKU_NO AS COMPONENT_SKU_NO, k.SIZE_CD AS COMPONENT_SIZE_CD, s.STYLE_NO AS COMPONENT_STYLE_NO,
+               s.STYLE_NM AS COMPONENT_STYLE_NM, c.COLOR_DISPLAY_NM AS COMPONENT_COLOR_DISPLAY_NM
+          FROM PRD_SET_COMPONENT sc
+          JOIN PRD_SKU k ON k.SKU_ID = sc.COMPONENT_SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE sc.SET_SKU_ID = #{setSkuId} ORDER BY sc.PIECE_SN, sc.COMPONENT_SKU_ID
     </select>
 
     <select id="findMediaStyle" resultType="long">

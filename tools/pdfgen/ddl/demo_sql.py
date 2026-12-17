@@ -294,6 +294,13 @@ MEASURE = {'OUTER': {'TOTAL_LENGTH': (80, 2), 'SHOULDER_WIDTH': (47, 2), 'CHEST_
            'SHOES': {'HEEL_HEIGHT': (3, 0)}}
 
 
+def _list(v):
+    return json.loads(v) if isinstance(v, str) else (v or [])
+
+
+DEMO_ATTR = {'NECKLINE': 'CREW', 'BUTTON_TYPE': 'HORN', 'CLOSURE_TYPE': 'BUTTON', 'BELT_YN': 'Y', 'EPAULET_YN': 'Y'}
+
+
 def _text(s):
     t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', s))).strip()
     # 시안 브랜드 이름은 쓰지 않는다 (IM-337 A): JW Anderson·JWA → MONOWAVE·MW
@@ -458,8 +465,13 @@ def build(src):
         ct = copy.deepcopy(tmpl['PRD_STYLE_CONTENT'])
         ct.update(STYLE_ID=sid, MANUFACTURER_NM='MONOWAVE Co., Ltd.', SUMMARY_DESC=summary, DESIGNER_NOTE_CN=note,
                   MANUFACTURING_COUNTRY_JSON=json.dumps([COUNTRY.get(made, 'KR')]),
+                  # 국외 제조면 수입자 필수 (상품 L14 B, 검수·수정 검수 필수 조건): 데모는 브랜드가 직접 수입 (관리자 08)
+                  IMPORTER_NM=None if COUNTRY.get(made, 'KR') == 'KR' else 'MONOWAVE Co., Ltd.',
                   ITEM_NOTICE_JSON=json.dumps({k: v for k, v in [('소재', comp), ('크기', first['items'].get('Dimensions'))] if v}, ensure_ascii=False) if comp else None,
-                  CARE_SYMBOL_JSON=json.dumps(CARE[large]), SIZE_MEASUREMENT_JSON=json.dumps(meas) if meas else None)
+                  CARE_SYMBOL_JSON=json.dumps(CARE[large]), SIZE_MEASUREMENT_JSON=json.dumps(meas) if meas else None,
+                  # 소분류 필수 상세 속성 (PC-219 A, 검수·수정 검수 필수 조건): 데모 값 (관리자 08)
+                  DETAIL_ATTRIBUTE_JSON=json.dumps({k: DEMO_ATTR[k] for k in _list(small.get('REQUIRED_DETAIL_ATTRIBUTE_JSON'))}) or None
+                  if small.get('REQUIRED_DETAIL_ATTRIBUTE_JSON') else None)
         rows['PRD_STYLE_CONTENT'].append(ct)
         sd = copy.deepcopy(tmpl['PRD_STYLE_SALE_DETAIL']); sd.update(STYLE_ID=sid, BOX_SIZE_CD=small.get('DEFAULT_BOX_SIZE_CD') or 'SMALL')
         rows['PRD_STYLE_SALE_DETAIL'].append(sd)

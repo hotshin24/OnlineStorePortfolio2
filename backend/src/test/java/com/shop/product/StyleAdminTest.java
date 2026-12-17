@@ -352,12 +352,32 @@ class StyleAdminTest {
         assertThat(k.mds()).extracting(x -> x.get("ADMIN_USER_ID")).contains(MD).doesNotContain(21L);
         assertThat(k.codes().get("TOP_SIZE")).extracting(v -> v.get(0)).contains("M", "L");
         assertThat(k.columns()).containsEntry("PRD_STYLE_SALE_DETAIL.DELIVERY_TYPE_CD", "DELIVERY_TYPE");
+        // 관리자 08: 미디어·세트 구성 컬럼 코드와 판매 중지 사유
+        assertThat(k.columns()).containsEntry("PRD_STYLE_MEDIA.MEDIA_TYPE_CD", "MEDIA_TYPE").containsEntry("PRD_SET_COMPONENT.COMPONENT_ROLE_CD", "COMPONENT_ROLE");
+        assertThat(k.codes().get("SALE_SUSPEND_REASON")).extracting(v -> v.get(0)).contains("QUALITY_ISSUE", "LEGAL_ISSUE");
 
         Map<String, Object> d = styles.detail(c.styleId());
         assertThat(d.get("missing").toString()).contains("컬러 1개 이상", "제조자", "고시 항목");
         assertThat(d.get("priceReady")).isEqualTo(false);
         assertThat(d.get("inspectionRequestedBy")).isNull();
         assertThat(((Map<?, ?>) d.get("names")).get("BRAND_NM")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("측정 부위가 없는 소분류(비니, FREE)는 실측을 검수 필수 조건에 넣지 않음, 측정 부위가 있으면 넣음 (IM-618 A)")
+    void noMeasurementPartsNoMeasurement() {
+        long beanie = jdbc.queryForObject("SELECT CATEGORY_ID FROM PRD_CATEGORY WHERE CATEGORY_PATH_KEY_VAL = 'ACC/HAT/BEANIE'", Long.class);
+        assertThat(jdbc.queryForObject("SELECT SIZE_MEASUREMENT_PART_JSON FROM PRD_CATEGORY WHERE CATEGORY_ID = ?", String.class, beanie)).isNull();
+        Created c = as(MD, () -> styles.create(MD, BRAND, SEASON,
+                new Basic("울 비니", beanie, "UNISEX", null, null, null, null, MD, SALE, null, null, null, null, null)));
+        Saved bk = as(MD, () -> styles.addColor(MD, c.styleId(), color(3L, null, "네이비")));
+        as(MD, () -> styles.addSku(MD, bk.id(), sku("FREE", null, null)));
+        assertThat(styles.detail(c.styleId()).get("missing").toString()).doesNotContain("실측");
+
+        Created k = as(MD, () -> styles.create(MD, BRAND, SEASON, basic(SALE)));   // 카디건: 측정 부위 있음
+        Saved nv = as(MD, () -> styles.addColor(MD, k.styleId(), color(3L, null, "네이비")));
+        as(MD, () -> styles.addSku(MD, nv.id(), sku("M", null, null)));
+        assertThat(styles.detail(k.styleId()).get("missing").toString()).contains("실측 M");
     }
 
     // ---------------------------------------------------------------- 도우미

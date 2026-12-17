@@ -3,7 +3,10 @@ import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { errorText } from "../../lib/errors";
-import { columnCodes, groupCodes, parseJson, styleEditable, updateContent, type StyleOptions } from "../../lib/products";
+import {
+  columnCodes, groupCodes, parseJson, requestRevision, REVISION_SENT, revisionMode, styleEditable, toRevisionColumns, updateContent, type StyleOptions,
+} from "../../lib/products";
+import { RevisionNotice } from "./StyleDialogs";
 import type { Row } from "../../lib/orders";
 import { label } from "../../config/codes";
 import { useStyleRefresh } from "../../lib/useStyleRefresh";
@@ -135,7 +138,8 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
   onClose: () => void; onDone: (text: string) => void;
 }) {
   const refresh = useStyleRefresh();
-  const locked = !styleEditable(s);
+  const revising = revisionMode(s);
+  const locked = !styleEditable(s) && !revising;
   const str = (k: string) => (c[k] === null || c[k] === undefined ? "" : String(c[k]));
   const group = String(names.ITEM_NOTICE_GROUP_CD ?? "CLOTHING");
   const parts = parseJson<string[]>(names.SIZE_MEASUREMENT_PART_JSON, []);
@@ -190,8 +194,8 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
   const missingAttrs = requiredAttrs.filter((k) => !attrs.some((r) => r.key === k && r.value.trim() !== ""));
 
   const m = useMutation({
-    mutationFn: () =>
-      updateContent(Number(s.STYLE_ID), {
+    mutationFn: async () => {
+      const b = {
         rowVersionNo: Number(c.ROW_VERSION_NO), manufacturerNm: maker.trim() || null, importerNm: importer.trim() || null,
         manufacturingCountry: countries.length ? countries : null, earliestStockManufacturedYm: madeYm || null, itemNotice: fromRows(notice),
         careSymbol: care.length ? care : null, sizeMeasurement: Object.keys(measure).length ? measure : null, certificationTypeCd: certType || null,
@@ -200,22 +204,25 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
         liningCd: lining || null, springFallWearingYn: sf ? "Y" : "N", summerWearingYn: summer ? "Y" : "N", winterWearingYn: winter ? "Y" : "N",
         detailAttribute: fromRows(attrs), summaryDesc: summary.trim() || null, designerNoteCn: note.trim() || null, stylingTipCn: tip.trim() || null,
         tags: tags.length ? tags : null, metaTitleNm: metaTitle.trim() || null, metaDesc: metaDesc.trim() || null,
-      }),
-    onSuccess: () => (refresh(), onDone("상세 콘텐츠를 저장했습니다.")),
+      };
+      if (revising) await requestRevision(Number(s.STYLE_ID), { content: toRevisionColumns(b), contentRowVersionNo: Number(c.ROW_VERSION_NO) });
+      else await updateContent(Number(s.STYLE_ID), b);
+    },
+    onSuccess: () => (refresh(), onDone(revising ? REVISION_SENT : "상세 콘텐츠를 저장했습니다.")),
     onError: refresh,
   });
   const ymOk = madeYm === "" || /^\d{6}$/.test(madeYm);
   const sel = (col: string) => columnCodes(o, `PRD_STYLE_CONTENT.${col}`);
 
   return (
-    <Dialog title="상세 콘텐츠" open wide onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={!locked && ymOk} okText="저장" onCancel={onClose} />}>
+    <Dialog title={revising ? "상세 콘텐츠 수정 요청" : "상세 콘텐츠"} open wide onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={!locked && ymOk} okText={revising ? "수정 검수 요청" : "저장"} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         {(m.error || !ymOk) && (
           <p className={form.alert} role="alert">
             {m.error ? errorText(m.error) : "제조연월은 숫자 6자리(YYYYMM)입니다."}
           </p>
         )}
-        {locked && <p className={form.notice}>작성 중·반려 상태에서만 고칠 수 있습니다. 판매 중 변경은 수정 검수(관리자 08)입니다.</p>}
+        <RevisionNotice style={s} />
 
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>제조·수입</legend>

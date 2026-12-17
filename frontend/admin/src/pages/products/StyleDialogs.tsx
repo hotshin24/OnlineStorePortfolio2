@@ -7,7 +7,7 @@ import { DialogActions, MemoField, SelectField } from "../../components/ui/Dialo
 import { errorText } from "../../lib/errors";
 import {
   addColor, addSku, approveColor, approveStyle, approvedBasicEditable, changeStage, colorEditable, columnCodes, createStyle, groupCodes, rejectColor, rejectStyle,
-  requestInspection, styleEditable, toLocal, updateBasic, updateColor, updateSaleDetail, updateSku, type BasicBody, type StyleOptions,
+  requestInspection, requestRevision, REVISION_SENT, revisionMode, styleEditable, toLocal, toRevisionColumns, updateBasic, updateColor, updateSaleDetail, updateSku, type BasicBody, type StyleOptions,
 } from "../../lib/products";
 import type { Row } from "../../lib/orders";
 import { label, type CodeList } from "../../config/codes";
@@ -138,6 +138,8 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
   const opsOnly = !!s && approvedBasicEditable(s);
   const locked = !!s && !opsOnly && !styleEditable(s);
   const fixed = opsOnly || locked;
+  // 승인된 스타일의 상품명은 수정안으로 (관리자 08, IM-611 A). 진행 중 수정안이 있으면 상품명은 잠금
+  const nameByRevision = opsOnly && s.REGISTRATION_STATUS_CD === "APPROVED";
   const [today] = useState(() => daysAgo(0));
   const [brand, setBrand] = useState(String(s?.BRAND_ID ?? ""));
   const [season, setSeason] = useState(String(s?.SEASON_ID ?? ""));
@@ -191,7 +193,14 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
         const c = await createStyle(Number(brand), Number(season), body());
         return { id: c.styleId, text: `품번 ${c.styleNo}을(를) 발급했습니다.` };
       }
-      await updateBasic(Number(s.STYLE_ID), body());
+      const newName = nm.trim();
+      const nameChanged = nameByRevision && newName !== String(s.STYLE_NM);
+      // 판매 기간·공개·채널·담당 MD는 바로, 상품명은 지금 이름으로 저장한 뒤 수정안으로 (IM-191 A, IM-611 A)
+      await updateBasic(Number(s.STYLE_ID), nameChanged ? { ...body(), styleNm: String(s.STYLE_NM) } : body());
+      if (nameChanged) {
+        await requestRevision(Number(s.STYLE_ID), { styleNm: newName });
+        return { id: Number(s.STYLE_ID), text: "저장했습니다. 상품명은 수정 검수로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 바뀝니다." };
+      }
       return { id: Number(s.STYLE_ID), text: "기본 정보를 저장했습니다." };
     },
     onSuccess: (r) => (refresh(), onDone(r.id, r.text)),
@@ -212,14 +221,19 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <Problem text={m.error ? errorText(m.error) : problem} />
         {locked && <p className={form.notice}>검수 중에는 고칠 수 없습니다.</p>}
-        {opsOnly && <p className={form.notice}>승인된 스타일은 판매 기간·공개·채널·담당 MD만 바로 고칩니다. 상품명 변경은 수정 검수(관리자 08)입니다.</p>}
+        {opsOnly && (
+          <p className={form.notice}>
+            승인된 스타일은 판매 기간·공개·채널·담당 MD만 바로 고칩니다.{" "}
+            {nameByRevision ? "상품명을 바꾸면 수정 검수로 보냅니다." : "진행 중인 수정 검수가 있어 상품명은 그 검수가 끝난 뒤 바꿉니다."}
+          </p>
+        )}
         <div className={styles.pair}>
           <Pick label="브랜드" value={brand} onChange={(v) => (setBrand(v), setMd(""))} list={brands} empty="고르세요" disabled={!creating} />
           <Pick label="시즌" value={season} onChange={setSeason} list={seasons} empty="고르세요" disabled={!creating} />
         </div>
         {!creating && <p className={form.small}>품번을 발급한 뒤에는 브랜드·시즌을 바꿀 수 없고, 소분류는 같은 중분류 안에서만 옮깁니다.</p>}
         <CategoryPicker o={o} value={category} onChange={setCategory} disabled={fixed} sameMiddleOf={creating ? undefined : String(s.CATEGORY_ID)} />
-        <Text label="상품명" value={nm} onChange={setNm} disabled={fixed} maxLength={100} placeholder="예: Merino Crew Cardigan" />
+        <Text label={nameByRevision ? "상품명 (바꾸면 수정 검수)" : "상품명"} value={nm} onChange={setNm} disabled={fixed && !nameByRevision} maxLength={100} placeholder="예: Merino Crew Cardigan" />
         <div className={styles.pair}>
           <Pick label="대상 성별" value={gender} onChange={setGender} list={columnCodes(o, "PRD_STYLE.TARGET_GENDER_CD")} empty="고르세요" disabled={fixed} />
           <Pick label="운영 구분" value={op} onChange={setOp} list={columnCodes(o, "PRD_STYLE.STYLE_OPERATION_TYPE_CD")} disabled={fixed} />
@@ -248,7 +262,8 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
 
 export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onDone }: Close & { options: StyleOptions | undefined; style: Row; detail: Row }) {
   const refresh = useStyleRefresh();
-  const locked = !styleEditable(s);
+  const revising = revisionMode(s);
+  const locked = !styleEditable(s) && !revising;
   const [target, setTarget] = useState(String(d.PURCHASE_TARGET_CD ?? "ALL"));
   const [grade, setGrade] = useState(String(d.MIN_PURCHASE_GRADE_CD ?? ""));
   const [perOrder, setPerOrder] = useState(String(d.PER_ORDER_LIMIT_QTY ?? ""));
@@ -266,24 +281,28 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
   const [box, setBox] = useState(String(d.BOX_SIZE_CD ?? ""));
   const separate = delivery === "SEPARATE";
   const m = useMutation({
-    mutationFn: () =>
-      updateSaleDetail(Number(s.STYLE_ID), {
+    mutationFn: async () => {
+      const b = {
         rowVersionNo: Number(d.ROW_VERSION_NO), purchaseTargetCd: target, minPurchaseGradeCd: grade || null, perOrderLimitQty: num(perOrder),
         dailyLimitQty: num(daily), perMemberTotalLimitQty: num(total), couponExcludedYn: yn(coupon), pointUseExcludedYn: yn(pointUse),
         pointEarnExcludedYn: yn(pointEarn), employeeDiscountExcludedYn: yn(employee), gradeDiscountExcludedYn: yn(gradeEx),
         withdrawalRestrictionCd: withdrawal, withdrawalRestrictionNoticeCn: orNull(notice), deliveryTypeCd: delivery,
         bundleDeliveryYn: separate ? "N" : yn(bundle), boxSizeCd: box || null,
-      }),
-    onSuccess: () => (refresh(), onDone("판매 조건을 저장했습니다.")),
+      };
+      if (revising) await requestRevision(Number(s.STYLE_ID), { saleDetail: toRevisionColumns(b), saleDetailRowVersionNo: Number(d.ROW_VERSION_NO) });
+      else await updateSaleDetail(Number(s.STYLE_ID), b);
+    },
+    onSuccess: () => (refresh(), onDone(revising ? REVISION_SENT : "판매 조건을 저장했습니다.")),
     onError: refresh,
   });
   const restricted = withdrawal !== "NONE";
   const ok = !locked && (!restricted || notice.trim() !== "");
   return (
-    <Dialog title="판매 조건" open wide onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText="저장" onCancel={onClose} />}>
+    <Dialog title={revising ? "판매 조건 수정 요청" : "판매 조건"} open wide onClose={onClose}
+      actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText={revising ? "수정 검수 요청" : "저장"} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <Problem text={m.error ? errorText(m.error) : null} />
-        {locked && <p className={form.notice}>작성 중·반려 상태에서만 고칠 수 있습니다. 판매 중 변경은 수정 검수(관리자 08)입니다.</p>}
+        <RevisionNotice style={s} />
         <div className={styles.pair}>
           <Pick label="구매 대상" value={target} onChange={setTarget} list={columnCodes(o, "PRD_STYLE_SALE_DETAIL.PURCHASE_TARGET_CD")} disabled={locked} />
           <Pick label="최소 구매 등급" value={grade} onChange={setGrade} list={groupCodes(o, "MEMBER_GRADE")} empty="제한 없음" disabled={locked} />
@@ -311,6 +330,14 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
       </form>
     </Dialog>
   );
+}
+
+/** 창 위 안내: 수정안 모드인지, 고칠 수 없는지 */
+export function RevisionNotice({ style: s }: { style: Row }) {
+  if (revisionMode(s)) return <p className={form.notice}>판매 중인 스타일이라 바뀐 칸만 수정안으로 보냅니다. 수정안은 스타일마다 하나이고, 승인 전에는 고객 화면이 그대로입니다.</p>;
+  if (s.REGISTRATION_STATUS_CD === "MODIFICATION_REQUESTED") return <p className={form.notice}>진행 중인 수정 검수가 있습니다. 승인·반려·철회 뒤 다시 요청하세요.</p>;
+  if (!styleEditable(s)) return <p className={form.notice}>검수 중에는 고칠 수 없습니다.</p>;
+  return null;
 }
 
 // ---------------------------------------------------------------- ⑤ 단계·검수
@@ -437,7 +464,7 @@ export function ColorDialog({ options: o, style: s, color: c, onClose, onDone }:
     <Dialog title={adding ? "컬러 추가" : `컬러 ${c.COLOR_CD} 편집`} open wide onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText="저장" onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <Problem text={m.error ? errorText(m.error) : !hexOk ? "컬러칩 색은 #과 16진수 6자리입니다 (예: #1F2A44)." : null} />
-        {!full && <p className={form.notice}>승인된 컬러는 노출·정렬 순서만 바로 고칩니다. 다른 칸 변경은 수정 검수(관리자 08)입니다.</p>}
+        {!full && <p className={form.notice}>승인된 컬러는 노출·정렬 순서만 고칩니다. 판매를 멈추려면 컬러 줄의 [판매 상태]를 씁니다.</p>}
         <div className={styles.pair}>
           <Pick label="표준 컬러" value={colorId} onChange={(v) => (setColorId(v), nm === "" && setNm(String((o?.colors ?? []).find((x) => String(x.COLOR_ID) === v)?.COLOR_ENGLISH_NM ?? "")))}
             list={adding ? masters : [[colorId, `${c.COLOR_CD} ${c.COLOR_NM ?? ""}`]]} empty="고르세요" disabled={!adding} />
