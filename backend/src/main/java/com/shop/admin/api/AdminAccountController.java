@@ -73,6 +73,13 @@ public class AdminAccountController {
         return rows;
     }
 
+    /** 발급·부여 고를 값: 사용 중 역할·창고·브랜드 (구현 IM-724 A). 개인정보 없음이라 접속 기록 없음 */
+    @GetMapping("/options")
+    @AdminPermission(menu = "SYS_ADMIN_USER", action = "READ")
+    public Options options() {
+        return accounts.options();
+    }
+
     /** 상세: 접속 기록 조회 1행, 정보주체 ADMIN_SELF + 관리자 ID (AD-48 A, 구현 IM-444 A) */
     @GetMapping("/{adminUserId}")
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "READ")

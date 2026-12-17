@@ -34,6 +34,13 @@ public interface AdminAccountMapper {
     /** 퇴사: 상태·보유 사유·기산·파기 예정 (AD-7 A, AD-27 A) */
     int retire(User row);
 
+    /** 발급·부여 고를 값 (구현 IM-724 A) */
+    List<Map<String, Object>> findRoleOptions();
+
+    List<Map<String, Object>> findWarehouseOptions();
+
+    List<Map<String, Object>> findBrandOptions();
+
     List<Map<String, Object>> findUsers(@Param("status") String status, @Param("q") String q, @Param("limit") int limit);
 
     Map<String, Object> findUserDetail(long adminUserId);

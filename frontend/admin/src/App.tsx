@@ -50,10 +50,23 @@ import { BatchRunListPage } from "./pages/batches/BatchRunListPage";
 import { BatchRunDetailPage } from "./pages/batches/BatchRunDetailPage";
 import { NotificationSendPage } from "./pages/notifications/NotificationSendPage";
 import { NotificationTemplatePage } from "./pages/notifications/NotificationTemplatePage";
+import { AdminUserListPage } from "./pages/accounts/AdminUserListPage";
+import { AdminUserDetailPage } from "./pages/accounts/AdminUserDetailPage";
+import { RolePage } from "./pages/accounts/RolePage";
+import { PermissionReviewPage } from "./pages/accounts/PermissionReviewPage";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
 const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   // 관리자 14 운영: 배치 (작업 목록 + 실행 이력·상세)와 알림 (발송 조회 + 템플릿), IM-716~IM-721
+  // 관리자 15 계정·역할: 계정 목록 → 상세, 역할 목록 + 상세(권한 표)와 정기 점검 탭 (IM-722~IM-727)
+  SYS_ADMIN_USER: [
+    { path: "admin-users", element: <AdminUserListPage /> },
+    { path: "admin-users/:id", element: <AdminUserDetailPage /> },
+  ],
+  SYS_ADMIN_ROLE: [
+    { path: "admin-roles", element: <RolePage /> },
+    { path: "admin-roles/review", element: <PermissionReviewPage /> },
+  ],
   SYS_BATCH: [
     { path: "batches", element: <BatchJobPage /> },
     { path: "batches/runs", element: <BatchRunListPage /> },

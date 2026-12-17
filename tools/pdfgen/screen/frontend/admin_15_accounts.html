@@ -1,0 +1,125 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 15 계정·역할 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
+.treeFull pre { font-size: 5.5pt; line-height: 1.2; }
+</style>
+<body>
+<h1>관리자 15. 계정·역할 태그 트리</h1>
+<div class="meta">확정 2026-12-18 · 구현 결정 IM-722~IM-727 (답 "a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 <code>관리자_계정_화면.pdf</code> ②③, 계정 API IM-201~IM-211·IM-443·IM-444, 역할 API IM-445~IM-448</div>
+<div class="treeFull"><pre>App.tsx SCREENS
+  SYS_ADMIN_USER  admin-users · admin-users/:id                                   (메뉴에 있던 경로, IM-722 A)
+  SYS_ADMIN_ROLE  admin-roles · admin-roles/review
+권한: 조회 READ / 발급·역할·범위·정지·해제·재설정·퇴사·연락처, 역할 만들기·편집·중지·재개·권한 표 WRITE
+      정지 해제는 최고 관리자만(서버), 본인 계정 처리는 단추를 숨김(서버 409 ADMIN_SELF_CHANGE), 점검 완료는 (SYS_PII_ACCESS_LOG, WRITE)
+열람 사유 칸 없음: 계정 목록·상세는 접속 기록 사유 SYSTEM_OPERATION 고정 (AD-48 A, AD-53 A, IM-444 A)
+새 API: GET /api/admin/admin-users/options (사용 중 역할·창고·브랜드, 계정 READ, IM-724 A)
+새 파일: pages/accounts/useReason.tsx (사유 select + 상세, IM-726 A) · PermissionGrid (IM-725 A) · lib/adminAccounts.ts
+공용: ui/SectionCard·SplitView · ui/LinkTabs · ui/Dialog·DialogParts(SelectField·MemoField·DialogActions) · Table·Page·Form·Split .module.css
+
+/admin-users  AdminUserListPage  (설계 계정 ② 8·15)               GET /api/admin/admin-users?status&amp;q&amp;limit=200
+├─ h1 &quot;관리자 계정&quot; · [계정 발급] (WRITE) · p.small 접속 기록 안내
+├─ form.filters  SelectField 상태(대기·사용·잠금·퇴사) · input 검색어(로그인 ID·이름 앞부분, 사번) · [검색]   (?status ?q)
+└─ table 로그인 ID Link | 이름(+나) | 사번 | 상태 StatusBadge(+잠금 사유) | 역할 (지금 효력 roleNms) | 마지막 로그인 → 상세
+   IssueDialog (⑮)  로그인 ID · 사번 · 이름 · 휴대폰 · 회사 이메일
+                    fieldset 역할 줄(역할 select ← options · 시작·종료) + &quot;역할 더하기&quot;
+                    fieldset 범위 줄(유형 창고/브랜드 · 전체 · 대상 select ← options · 시작·종료) + &quot;범위 더하기&quot;
+                    useReason(처음 값 신규 입사) → POST /api/admin/admin-users → /admin-users/{id}?issued=1
+                    (임시 비밀번호는 문자로만, 화면에 보이지 않음 IM-205 A)
+
+/admin-users/:id  AdminUserDetailPage  (설계 ② 9~14, IM-723 A)    GET /api/admin/admin-users/{id}
+├─ Link 목록 · h1 이름 (로그인 ID) StatusBadge · p.sub 사번·가린 휴대폰·이메일·비밀번호 변경·마지막 로그인
+├─ p.small 내 계정이면 안내 · p.notice[role=status] 처리 결과
+├─ div.grid
+│   SectionCard 계정 상태 (⑬): 상태·바뀐 일시·연속 실패·발급·(퇴사면 연락처 파기 예정)
+│       [정지] [잠금 해제](인증 실패 초과는 없음 → 재설정 안내 AD-47 A) [비밀번호 재설정] [퇴사]
+│       → ActionDialog: useReason (장기 미사용 해제는 상세 필수), 퇴사는 로그인 ID를 그대로 적어야 실행
+│       → POST …/suspend | unlock | password-reset | retire
+│   SectionCard 연락처 (⑭): 가린 휴대폰·이메일 · [바꾸기] → ContactDialog 바꿀 칸만 → PUT …/contact (그 관리자 세션 끊김)
+├─ SectionCard 역할 (⑩): table 역할·코드 | 유효 기간 | 상태(효력 있음·시작 전·기간 끝남·회수 일시·사유) | 부여자 이름
+│       [역할 부여] → GrantRoleDialog 역할 · 시작·종료 · useReason → POST …/roles
+│       줄 [기간] → PeriodDialog (시작 전 행만 시작, 종료는 지금 이후 IM-207 A) → PUT …/roles/{id}/period
+│       줄 [회수] → RevokeDialog 회수 사유 + useReason → POST …/roles/{id}/revoke
+├─ SectionCard 담당 범위 (⑪): table 유형 | 대상(&quot;ICH01 이천 출고 센터&quot;·브랜드명·전체) | 유효 기간 | 상태 | 부여자
+│       [범위 부여] → GrantScopeDialog 유형 · 전체 · 대상 · 기간 · 사유 → POST …/scopes · 줄 [기간] [회수] (scopes)
+└─ SectionCard 권한 변경 이력 (⑫ 최근 50): 일시 | 유형 | 대상(역할명·범위) | 사유(+상세) | 처리자(없으면 &quot;시스템&quot;)
+
+RoleTabs  LinkTabs &quot;역할&quot; (/admin-roles) · &quot;정기 점검&quot; (/admin-roles/review)
+
+/admin-roles  RolePage  (설계 ③, IM-445·IM-446)                    GET /api/admin/admin-roles · /admin-permissions
+├─ h1 &quot;역할·권한&quot; · [역할 만들기] · RoleTabs
+└─ SplitView (?id=)
+    왼쪽  table 역할 이름·코드 | 보유자 수 | 사용
+    오른쪽 h2 역할 이름 (+사용 중지)                                    GET /api/admin/admin-roles/{id}
+      SectionCard 역할 정보: 코드(수정 불가)·이름·설명·상태 변경 일시
+           [편집] → EditDialog → PUT /admin-roles/{id} · [사용 중지](보유자 있으면 꺼짐)/[다시 사용] → UseDialog 사유 → POST …/stop|resume
+      SectionCard 권한 표 (IM-725 A): p.small &quot;개&quot;·&quot;망&quot; 표지 안내
+           PermissionGrid  메뉴 그룹 줄 + 메뉴 22줄 × 동작 열(조회·등록·수정·삭제·승인·다운로드·자료 내려받기·가림 해제)
+           [권한 바꾸기] → 체크 · &quot;더함 n · 뺌 n&quot; · 조회 없는 동작이면 alert + [저장…] 꺼짐 (permissionProblem)
+           [저장…] → PermsDialog 보유자 수 안내 + useReason → PUT …/{id}/permissions
+   CreateDialog 역할 코드(대문자·숫자·_ 2~30자, 다시 쓸 수 없음) · 이름 · 설명 · 사유 → POST /admin-roles → ?id=새 역할
+
+/admin-roles/review  PermissionReviewPage  (AD-25 A, IM-447 A)      GET /api/admin/permission-review
+├─ h1 · [점검 완료] ((SYS_PII_ACCESS_LOG, WRITE)) · RoleTabs · p.small 12개월 안내
+├─ p.sub 관리자 수 · 대상 · 개인정보 권한 보유 · 망 차단 권한 보유 · 마지막 점검 · 다음 점검 기한
+└─ table 관리자 Link | 상태 | 역할(효력 없음) | 유효 기간 | 담당 범위(&quot;창고 1, 브랜드 전체&quot;) | 개인정보 | 망 차단
+   CompleteDialog 점검 메모(500자) → POST /permission-review/complete (작업 로그 PERMISSION_REVIEW)</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-722 A</td><td>관리자 계정 + 역할·권한(정기 점검 포함) 두 메뉴 모두 (쪽 4개)</td></tr>
+<tr><td>IM-723 A</td><td>계정은 목록 쪽 → 상세 쪽, 역할은 공용 목록 + 상세, 정기 점검은 역할 메뉴 탭</td></tr>
+<tr><td>IM-724 A</td><td>목록 역할 이름·잠금 사유, 상세 범위 대상·부여자·처리자 이름, 새 API <code>GET /api/admin/admin-users/options</code></td></tr>
+<tr><td>IM-725 A</td><td>메뉴 × 동작 격자 체크, "개"·"망" 표지, 조회 없는 동작 바로 안내, 저장 창에 더함·뺌 개수와 사유</td></tr>
+<tr><td>IM-726 A</td><td>창마다 사유 select(처리에 맞는 처음 값)와 상세, 기타·장기 미사용 해제는 상세 필수, 회수는 회수 사유 하나 더</td></tr>
+<tr><td>IM-727 A</td><td>데모 코드는 그대로, 화면에서 새 계정 발급·부여·회수·재설정까지 확인 (로컬 데모에 남음)</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminAccountMapper.xml</code>(이름 칸·고를 값 select 3개), <code>AdminAccountMapper</code>, <code>AdminAccountService.options</code>, <code>AdminAccountController</code> <code>/options</code>, 테스트 <code>AdminAccountTest.optionsAndNames</code></li>
+<li>관리자 앱: <code>pages/accounts/</code> 8개(<code>AdminUserListPage</code>, <code>AdminUserDetailPage</code>, <code>AccountDialogs</code>, <code>RolePage</code>, <code>PermissionGrid</code>, <code>PermissionReviewPage</code>, <code>RoleTabs</code>, <code>useReason</code>), <code>lib/adminAccounts.ts</code>, <code>config/codes.ts</code>(관리자 상태·잠금 사유·범위 유형·회수 사유·권한 변경 사유·유형·권한 동작), <code>App.tsx</code></li>
+<li>반영 해석: 본인·퇴사 계정은 처리 단추 없음, 인증 실패 초과 잠금은 재설정 안내, 퇴사는 로그인 ID 확인 입력, 보유자 있는 역할 사용 중지 단추 꺼짐, 유효 기간 비교는 한국 시각 초 단위</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build 통과, <code>AdminAccountTest</code>·<code>AdminRoleTest</code> 통과</li>
+<li>브라우저 (로컬 데모, admin.root): 목록 11명·역할 이름 → 계정 발급 cs.demo(고객 응대 + 창고 이천) → 결제 운영 부여(종료 12-31) → 회수 → 비밀번호 재설정, 이력 5행. 역할 "개인정보 보호 담당"에 (주문, 등록·수정)만 고르면 안내·저장 막힘 → 조회와 함께 저장 → 되돌림. 정기 점검 대상 14건</li>
+<li>기록 주: 8089 백엔드는 다른 Gradle 데몬이 띄운 것이라 손대지 않고 이 계정 백엔드 8093(Flyway·정기 배치 끔) + 미리보기 5193으로 확인. 화면은 1024px 미만 폭(위아래 배치)</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_15_user_list.png" style="width:64mm">관리자 계정 목록</div>
+<div class="shot"><img src="img/admin_15_user_detail.png" style="width:64mm">계정 상세 (cs.demo)</div>
+<div class="shot"><img src="img/admin_15_roles.png" style="width:64mm">역할 목록</div>
+<div class="shot"><img src="img/admin_15_review.png" style="width:64mm">정기 점검</div>
+</div>
+</body></html>

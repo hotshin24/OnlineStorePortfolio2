@@ -43,6 +43,7 @@ DAYS.update({f'IM-{n}': '2026-12-17' for n in range(677, 683)})   # 관리자 12
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(697, 705)})   # 관리자 13 운영 설정 (질문 때 IM-683~IM-690)
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(705, 709)})   # 회원·주문 개인정보 다운로드 버튼
 DAYS.update({f'IM-{n}': '2026-12-18' for n in range(716, 722)})   # 관리자 14 운영 (배치·알림, 질문 때 IM-709~IM-714)
+DAYS.update({f'IM-{n}': '2026-12-18' for n in range(722, 728)})   # 관리자 15 계정·역할
 DAYS['IM-728'] = '2026-12-18'   # 출고 상세의 반품 확인
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(709, 715)})   # 1차 전체 흐름 통합 테스트
 DAYS['IM-715'] = '2026-12-18'   # 판매 시작 전이

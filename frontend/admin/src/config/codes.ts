@@ -872,3 +872,28 @@ export const HOLIDAY_TYPE: CodeList = [
   ["WEEKEND", "주말"], ["PUBLIC_HOLIDAY", "공휴일"], ["SUBSTITUTE_HOLIDAY", "대체 공휴일"],
   ["TEMPORARY_HOLIDAY", "임시 공휴일"], ["COMPANY_HOLIDAY", "회사 휴무"], ["CARRIER_HOLIDAY", "택배 휴무"],
 ];
+
+/** 관리자 15 계정·역할 (adm/data.py CODES) */
+export const ADMIN_USER_STATUS: CodeList = [["PENDING", "대기"], ["ACTIVE", "사용"], ["LOCKED", "잠금"], ["RETIRED", "퇴사"]];
+export const LOCK_REASON: CodeList = [["LOGIN_FAIL_EXCEEDED", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"], ["ADMIN_SUSPENDED", "관리자 정지"]];
+export const SCOPE_TYPE: CodeList = [["WAREHOUSE", "창고"], ["BRAND", "브랜드"]];
+/** 관리자가 고르는 회수 사유 (퇴사는 퇴사 처리만, AD-11 A) */
+export const REVOKE_REASON: CodeList = [["DUTY_CHANGED", "업무 변경"], ["PERIOD_SHORTENED", "기간 단축"], ["SECURITY_ACTION", "보안 조치"], ["OTHER", "기타"]];
+/** 관리자가 고르는 권한 변경 사유 (서버 MANUAL_REASONS, 기타면 상세 필수) */
+export const PERMISSION_CHANGE_REASON: CodeList = [
+  ["HIRED", "신규 입사"], ["DUTY_CHANGED", "업무 변경"], ["TEMPORARY_DUTY", "임시 업무"], ["SECURITY_ACTION", "보안 조치"],
+  ["PERMISSION_STRUCTURE_CHANGED", "권한 체계 변경"], ["PERIODIC_REVIEW", "정기 점검"], ["OTHER", "기타"],
+];
+/** 이력에 보이는 모든 사유 (자동 처리 포함) */
+export const PERMISSION_CHANGE_REASON_ALL: CodeList = [
+  ...PERMISSION_CHANGE_REASON, ["RETIRED", "퇴사"], ["LOGIN_FAIL_EXCEEDED", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"],
+];
+export const PERMISSION_CHANGE_TYPE: CodeList = [
+  ["ACCOUNT_CREATED", "계정 생성"], ["ROLE_GRANTED", "역할 부여"], ["ROLE_REVOKED", "역할 회수"], ["ROLE_PERIOD_CHANGED", "역할 기간 변경"],
+  ["SCOPE_GRANTED", "범위 부여"], ["SCOPE_REVOKED", "범위 회수"], ["SCOPE_PERIOD_CHANGED", "범위 기간 변경"], ["ACCOUNT_LOCKED", "계정 잠금"],
+  ["ACCOUNT_UNLOCKED", "잠금 해제"], ["ACCOUNT_RETIRED", "퇴사"], ["ROLE_PERMISSION_ADDED", "역할-권한 추가"], ["ROLE_PERMISSION_REMOVED", "역할-권한 삭제"],
+  ["ROLE_CREATED", "역할 생성"], ["ROLE_STOPPED", "역할 사용 중지"], ["ROLE_RESUMED", "역할 사용 재개"],
+];
+export const PERMISSION_ACTION: CodeList = [
+  ["READ", "조회"], ["WRITE", "등록·수정"], ["DELETE", "삭제"], ["APPROVE", "승인"], ["DOWNLOAD", "다운로드"], ["EXPORT", "자료 내려받기"], ["PII_UNMASK", "가림 해제"],
+];

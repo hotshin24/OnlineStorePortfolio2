@@ -209,6 +209,27 @@ class AdminAccountTest {
     // ---------------------------------------------------------------- 시험
 
     @Test
+    @DisplayName("고를 값(사용 중 역할·창고·브랜드)과 목록·상세의 이름: 목록 효력 역할 이름, 범위 대상 이름, 부여자·처리자 이름 (구현 IM-724 A)")
+    @SuppressWarnings("unchecked")
+    void optionsAndNames() {
+        Options o = accounts.options();
+        assertThat(o.roles()).anySatisfy(r -> assertThat(r.get("roleCd")).isEqualTo("SUPER_ADMIN"));
+        assertThat(o.warehouses()).extracting(w -> w.get("warehouseCd")).contains("ICH01", "BSN01");
+        assertThat(o.brands()).anySatisfy(b -> assertThat(b.get("brandNm")).isNotNull());
+        String phone = String.format("0107%03d%04d", ++seq, (int) (System.nanoTime() % 10000));
+        Created c = as1(() -> accounts.create(1, new CreateInput("names.t" + seq, "T" + System.nanoTime() % 100000000, "이름 시험", phone, null,
+                List.of(new RoleGrant(3L, null, null)), List.of(new ScopeGrant("BRAND", "N", null, 1L, null, null), new ScopeGrant("WAREHOUSE", "N", 1L, null, null, null)),
+                "HIRED", null)));
+        Map<String, Object> row = accounts.list(null, "names.t" + seq, 10).getFirst();
+        assertThat((String) row.get("roleNms")).contains("MD");
+        Map<String, Object> d = accounts.detail(c.adminUserId());
+        assertThat((List<Map<String, Object>>) d.get("scopes")).extracting(x -> x.get("warehouseNm")).contains("ICH01 이천 출고 센터");
+        assertThat((List<Map<String, Object>>) d.get("scopes")).anySatisfy(x -> assertThat(x.get("brandNm")).isNotNull());
+        assertThat((List<Map<String, Object>>) d.get("roles")).allSatisfy(x -> assertThat(x.get("grantedByAdminNm")).isNotNull());
+        assertThat((List<Map<String, Object>>) d.get("hists")).allSatisfy(x -> assertThat(x.get("processedByAdminNm")).isNotNull());
+    }
+
+    @Test
     @DisplayName("발급 → 첫 로그인 비밀번호 변경 → 역할·범위 부여·기간 변경·회수 → 정지·해제 → 재설정 → 퇴사, 이력과 세션")
     void lifecycle() throws Exception {
         String phone = "01077770001";

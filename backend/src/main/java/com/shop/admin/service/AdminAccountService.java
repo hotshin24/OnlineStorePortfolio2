@@ -97,6 +97,13 @@ public class AdminAccountService {
         return mapper.findUsers(status, q == null || q.isBlank() ? null : q.trim(), n);
     }
 
+    /** 발급·역할·범위 부여 고를 값 (구현 IM-724 A): 계정 메뉴 READ만으로 역할·창고·브랜드 이름을 보게 */
+    public record Options(List<Map<String, Object>> roles, List<Map<String, Object>> warehouses, List<Map<String, Object>> brands) {}
+
+    public Options options() {
+        return new Options(mapper.findRoleOptions(), mapper.findWarehouseOptions(), mapper.findBrandOptions());
+    }
+
     public Map<String, Object> detail(long adminUserId) {
         Map<String, Object> u = mapper.findUserDetail(adminUserId);
         if (u == null) throw notFound();
