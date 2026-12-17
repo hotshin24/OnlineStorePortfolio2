@@ -263,6 +263,8 @@ class GradeStandardTest {
         String url = "/api/admin/stock-grade-standards";
         mvc.perform(kim.with(get(url))).andExpect(status().isForbidden());
         mvc.perform(ich.with(get(url + "?grade=NONE"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].applyStartDt").value("2026-10-31"));
+        mvc.perform(ich.with(get(url + "/options"))).andExpect(status().isOk()).andExpect(jsonPath("$.reasons.length()").value(3))   // 관리자 11 고를 값 (IM-661 A)
+                .andExpect(jsonPath("$.codes.STANDARD_GRADE.length()").value(4));
         mvc.perform(ich.with(get(url + "/preview"))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.detail").value("필수 값이 없습니다: safetyQty"));
         mvc.perform(ich.with(get(url + "/preview?safetyQty=5&storageSafetyQty=0"))).andExpect(status().isOk()).andExpect(jsonPath("$.newSoldOutSkuCnt").isNumber());

@@ -39,8 +39,11 @@ public class AdminWarehouseSetupController {
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
+    private final com.shop.common.code.CodeCache codes;
 
-    public AdminWarehouseSetupController(WarehouseSetupService setup, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminWarehouseSetupController(WarehouseSetupService setup, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock,
+                                         com.shop.common.code.CodeCache codes) {
+        this.codes = codes;
         this.setup = setup;
         this.authz = authz;
         this.actionLog = actionLog;
@@ -52,6 +55,24 @@ public class AdminWarehouseSetupController {
     public record UsageRequest(String locationUsageCd, LocalDateTime expectUpdatedAt) {}
 
     public record StopRequest(String locationStopReasonCd, String locationStopReasonCn, LocalDateTime expectUpdatedAt) {}
+
+    /** 고를 값 (관리자 11, IM-661 A): 1차 로케이션 용도 3개, 중지 사유, 창고 역할 이름, 담당 관리자 후보. 이름은 공통코드에서 */
+    public record Options(List<List<String>> usages, List<List<String>> stopReasons, List<List<String>> roles, List<Map<String, Object>> admins) {}
+
+    @GetMapping("/warehouses/options")
+    @AdminPermission(menu = MENU, action = "READ")
+    public Options options() {
+        return new Options(named("LOCATION_USAGE", WarehouseSetupService.USAGES.keySet()), named("LOCATION_STOP_REASON", WarehouseSetupService.STOP_REASONS),
+                named("WAREHOUSE_ROLE", null), setup.activeAdmins());
+    }
+
+    /** 공통코드 그룹의 사용 중 값 [코드, 이름]. only가 있으면 그 코드만 (서버가 받는 값) */
+    private List<List<String>> named(String group, java.util.Collection<String> only) {
+        List<List<String>> out = new java.util.ArrayList<>();
+        for (com.shop.common.code.CodeRows.Value v : codes.values(group).values())
+            if ("Y".equals(v.useYn) && (only == null || only.contains(v.codeCd))) out.add(List.of(v.codeCd, v.codeNm));
+        return out;
+    }
 
     // ---------------------------------------------------------------- 창고
 

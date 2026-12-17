@@ -140,7 +140,7 @@
     <select id="findOpenings" resultType="map">
         SELECT l.STOCK_LEDGER_ID AS stockLedgerId, l.STOCK_ID AS stockId, st.WAREHOUSE_ID AS warehouseId, w.WAREHOUSE_NM AS warehouseNm, k.SKU_ID AS skuId,
                k.SKU_NO AS skuNo, s.STYLE_NM AS styleNm, c.COLOR_DISPLAY_NM AS colorNm, k.SIZE_CD AS sizeCd, l.BUSINESS_DT AS businessDt,
-               l.NORMAL_DELTA_QTY AS normalQty, l.DEFECTIVE_DELTA_QTY AS defectiveQty, l.REASON_NOTE_CN AS reasonNoteCn, l.CREATED_BY AS createdBy, l.CREATED_AT AS createdAt,
+               l.NORMAL_DELTA_QTY AS normalQty, l.DEFECTIVE_DELTA_QTY AS defectiveQty, l.REASON_NOTE_CN AS reasonNoteCn, l.CREATED_BY AS createdBy, (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE l.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = l.CREATED_BY) AS createdByNm, l.CREATED_AT AS createdAt,
                l.REPOSTED_FROM_STOCK_LEDGER_ID AS repostedFromId,
                CASE WHEN l.REPOSTED_FROM_STOCK_LEDGER_ID IS NULL
                      AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER x WHERE x.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID) THEN 'Y' ELSE 'N' END AS correctableYn

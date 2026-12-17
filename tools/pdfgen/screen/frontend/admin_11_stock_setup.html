@@ -1,0 +1,171 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 09 가격 변경 요청·결재 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
+</style>
+<body>
+<h1>관리자 11. 창고·로케이션 · 기초 재고 · 재고 등급 기준 태그 트리</h1>
+<div class="meta">확정 2026-12-17 · 구현 결정 IM-658~IM-663 (답 "a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 <code>관리자_운영_화면.pdf</code> ①, <code>관리자_재고_입고_화면.pdf</code> ①, 창고·기초 재고 API IM-619~IM-625, 재고 등급 기준 API IM-632~IM-638</div>
+<div class="treeFull"><pre>App.tsx SCREENS
+  SCM_WAREHOUSE_SETUP  warehouses · warehouses/:id                                   (메뉴에 있던 경로)
+  INV_GRADE_STANDARD   stocks/grade-standards                                        (메뉴에 있던 경로)
+  INV_STOCK            + opening-stocks · opening-stocks/new                         (재고 메뉴 탭 &quot;기초 재고&quot;, IM-659 A)
+config/menu.ts INV_STOCK also += &quot;/opening-stocks&quot; · layout/RequireMenu (메뉴별 READ) · 개인정보 없음 → 열람 사유 칸 없음
+권한: 창고·로케이션 READ·WRITE (물류·최고) / 기초 재고·대표 로케이션 = 재고 INV_STOCK WRITE (물류·최고) / 등급 기준 READ (물류·최고), 발행·취소 APPROVE (최고)
+담당 창고: 서버가 거름 (AD-44 B, 범위 밖 403)
+고를 값 (IM-661 A): useWarehouseOptions() → GET /api/admin/warehouses/options (용도 3·중지 사유 4·창고 역할·사용 중 관리자)
+                    useGradeOptions() → GET /api/admin/stock-grade-standards/options (등급 없음 개정 사유 3·산정 방식 코드 그룹 9)
+공통: 변경 본문에 expectUpdatedAt (창고·로케이션) / seenLocationId (대표 로케이션) / previousId (등급 기준) → 다르면 서버 409 문구
+      useSetupRefresh(키들) 성공·실패 모두 다시 읽음 · p.notice[role=status]
+
+/warehouses  WarehouseListPage                                     (설계 운영 ① 1, WC-1 A·WC-11 A, IM-619 A)
+├─ h1 &quot;창고·로케이션&quot; · p.small &quot;창고 행 추가·코드·역할은 Flyway (IM-619 A). 담당 창고만 보입니다.&quot;
+└─ table 코드 | 이름 | 역할 (WAREHOUSE_ROLE 이름) | 고객 출고 | 사용 (중지 badgeStrong) | 담당 관리자 | 사용 중 로케이션
+    tr.clickable → /warehouses/:id                                  GET /api/admin/warehouses
+
+/warehouses/:id  WarehouseDetailPage                               (설계 운영 ① 2~5, WC-2·3·5·6·7·10 A, IM-624 A)
+├─ Link.back &quot;← 창고 목록&quot; · h1 ICH01 이천 출고 센터 + badge 역할·사용 · p.sub 고객 출고 · 사용 중 로케이션 · 최종 수정
+│                                                                GET /api/admin/warehouses/{id}
+├─ div.grid
+│   section.card 송장·택배·담당 (②) dl 송장 보내는 곳 · 주소 · 대표 전화 · 택배사 고객 코드 · 집화 영업소 · 담당 관리자
+│        [편집] → WarehouseEditDialog (창고 이름·송장 이름·우편번호 + PostcodeDialog·도로명·상세·전화·고객 코드(고객 출고 Y면 필수)
+│                 ·집화 영업소·담당 select) → PUT /api/admin/warehouses/{id}
+│   section.card 사용 상태 dl 사용·바뀐 일시 · &quot;재고와 진행 중인 일이 모두 0일 때만 (WC-6 A)&quot;
+│        [사용 중지]/[다시 사용] → WarehouseUseDialog → POST …/{id}/stop · …/{id}/resume (막히면 서버 문구 + blockers)
+└─ section 로케이션 (③)
+    form.filters SelectField 용도 · 사용 · label.field 코드 찾기 (앞부분, 대문자) · [검색] · [로케이션 등록] · [엑셀 일괄 등록] (WRITE)
+    p.count &quot;로케이션 n개&quot;
+    table 코드 | 구역 | 열 | 단 | 칸 | 용도 | 사용 (중지·사유 badge) | 대표로 쓰는 현재고 | 처리 [용도 변경] [사용 중지]/[다시 사용]
+    Pagination (공용)                                            GET /api/admin/warehouses/{id}/locations?usage&amp;useYn&amp;keyword&amp;page&amp;size
+  창: LocationAddDialog 구역·열·단 (필수, 대문자·숫자 1~5) · 칸 (선택) · 용도 · p.notice 코드 미리보기 → POST …/{id}/locations 201
+      LocationActDialog usage → PUT /api/admin/locations/{id} / stop (사유 RACK_REMOVED·LAYOUT_CHANGED·DAMAGED_REPAIR·OTHER, 기타면 상세,
+                        &quot;대표로 쓰는 현재고 n행&quot;) → POST …/{id}/stop / resume → POST …/{id}/resume
+      ExcelUploadDialog (새 공용, IM-660 A) 양식 받기 · 파일 · [검사] → POST /api/admin/locations/excel/check
+                        → &quot;n줄 · 틀린 줄 m개 · 등록할 로케이션 k개&quot; · 틀린 줄 표(행·문제) 또는 미리보기(창고·코드·용도)
+                        → 틀린 줄 0이면 [저장] → POST /api/admin/locations/excel 201 {savedCnt}
+
+/opening-stocks  OpeningStockListPage                              (재고 메뉴 탭, IM-619~IM-623 A, IM-659 A)
+├─ h1 &quot;재고&quot; · StockTabs (재고 · 재고 예외 · 창고 이동 · 세트 풀기·되묶기 · 대사 실행 · 기초 재고)
+├─ form.filters SelectField 창고 (담당 전체) · 등록 기간 (기본 최근 30일, 최대 366일) · 품번·SKU 번호·바코드 · [검색]
+├─ div.countRow &quot;기초 재고 원장 n행&quot; · Link &quot;기초 재고 입력&quot; · [엑셀로 입력] · &quot;엑셀 양식 받기&quot; (adminDownload)
+├─ table 원장 | 창고 | SKU (→ 재고 상세) | 상품·컬러·사이즈 | 업무 일자 | 정상 | 불량 | 사유 | 등록 (이름·일시)
+│        | 정정 ([정정] = correctableYn Y / &quot;#원래 정정분&quot; / &quot;정정됨&quot;)
+│   Pagination                                                   GET /api/admin/opening-stocks?warehouseId&amp;from&amp;to&amp;keyword&amp;page&amp;size
+└─ 창: CorrectDialog 지금 정상·불량 → 새 정상·불량 · 정정 이유 (필수, 334자) → POST /api/admin/opening-stocks/{ledgerId}/correction
+         (&quot;반대 행 + 다시 넣은 행 2행, 다시 넣은 행은 다시 정정하지 않음&quot;)
+       ExcelUploadDialog (공용) → …/opening-stocks/excel/check &quot;원장 n행 · 정상 · 불량 합계&quot; → …/opening-stocks/excel 201
+
+/opening-stocks/new  OpeningStockNewPage                           (설계 입고 ①)
+├─ Link.back · h1 &quot;기초 재고 입력&quot; · p.small &quot;현재고마다 한 번, 승인 단계 없음 (IM-622 A)&quot;
+├─ section.card 기준 SelectField 창고 (담당) · 업무 일자 (기본 오늘) · 사유 설명
+├─ section SKU 찾기 label.field 품번·SKU 번호 앞부분·바코드 (3자 이상) · [찾기] → GET /api/admin/opening-stocks/targets?warehouseId&amp;keyword
+│   table 품번 | 상품 | 컬러 | 사이즈 | 지금 정상·불량 (현재고 행 없음) | 상태 (입력 가능 / 이미 원장 있음 (일자) / 수량만 있어 막힘) | [더하기]
+├─ section 입력할 줄 n줄 table SKU | 상품 | 정상 input | 불량 input | [빼기] · 합계 (빈 칸 0)
+└─ p.alert · [취소] [저장] → POST /api/admin/opening-stocks {warehouseId, items, businessDt, reasonNoteCn} 201 → 목록 state.notice
+
+/stocks/:stockId (재고 상세) 기본 정보 카드 + 대표 로케이션 (코드, 재고 상세 SQL LOCATION_CD)
+    [대표 로케이션 바꾸기] (INV_STOCK WRITE + SCM_WAREHOUSE_SETUP READ) → LocationPickDialog (그 창고 사용 중 로케이션 select, 비움 가능)
+    → PUT /api/admin/stocks/{stockId}/location {locationId, seenLocationId}
+
+/stocks/grade-standards  GradeStandardPage                        (IC-449~IC-465 A, IM-632~IM-638 A, IM-662 A)
+├─ h1 &quot;재고 등급 기준&quot; · p.small &quot;1차에는 등급 없음(NONE)만 발행, A·B·C는 2차 월 등급 배치와 함께 (IM-632 A)&quot;
+├─ div.masterGrid (관리자 10 Masters.module.css 배치)
+│  ├─ 목록 SelectField 등급 · ☐ 재검토 예정일 지난 기준만 · [등급 없음 새 버전 발행] (APPROVE, 예약 버전 없을 때)
+│  │   table 등급 | 적용 기간 | 상태 (지금 진하게·예약·끝남·취소 + 재검토 지남) | 출고 안전·리오더 | 보관 안전·리오더 → ?id=
+│  │                                                         GET /api/admin/stock-grade-standards?grade&amp;reviewOverdue
+│  └─ 상세 (GET …/{id})  h2 등급 이름 + 상태 · p.sub 적용 기간·재검토 예정
+│       card 기본값 dl 출고 센터 · 보관 센터 · 장기 무출고 검토 · 기본값 적용 (일시·바꾼 현재고)
+│       card 산정 방식 (A·B·C만, 읽기만) 누계 비율·관측·비교 범위·최소 SKU·유예·연속 개월·안전 재고·리오더 계산
+│       card 개정 dl 직전 버전 (누르면 그 버전) · 사유 · 작성 (요청) · 승인 · NONE 예약이면 [시작 전 취소] (APPROVE)
+└─ 창: IssueDialog 적용 시작일 (오늘 이후, 오늘이면 바로 적용) · 수량 4칸 · [영향 미리 보기] → GET …/preview
+         (&quot;바뀔 현재고 n행 · 새로 품절 n SKU · 품절이 풀리는 SKU n&quot;) · 개정 사유 · 상세 (기타면 필수) · 재검토 예정일
+         · RequesterField (공용, 요청 관리자 필수, 본인 제외) → POST /api/admin/stock-grade-standards {…, previousId, requestedAdminId} 201
+       CancelDialog 사유 1~300자 → POST …/{id}/cancel
+
+lib/stockSetup.ts (새) useWarehouseOptions·fetchWarehouses·fetchWarehouse·fetchLocations·updateWarehouse·warehouseAct·addLocation·changeUsage
+                       ·stopLocation·resumeLocation · LOCATION_EXCEL·OPENING_EXCEL·uploadExcel · fetchTargets·fetchOpenings·registerOpening
+                       ·correctOpening·assignLocation · useGradeOptions·fetchGrades·fetchGrade·previewGrade·issueGrade·cancelGrade · useSetupRefresh
+새 공용: components/ui/ExcelUploadDialog.tsx · lib/api adminCall이 FormData면 JSON 머리글을 안 붙임 · Page.module.css .buttons 줄바꿈 (390px)
+쓰는 공용: Page·Table·Form·Button, Dialog·DialogParts, Pagination, PostcodeDialog, LinkTabs(StockTabs), RequesterField(재고), Masters.module.css(관리자 10)
+백엔드: GET /api/admin/warehouses/options · GET /api/admin/stock-grade-standards/options · 기초 재고 목록 등록자 이름 · 재고 상세 LOCATION_CD
+</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-658 A</td><td>세 메뉴 모두: 창고·로케이션, 기초 재고 + 대표 로케이션, 재고 등급 기준</td></tr>
+<tr><td>IM-659 A</td><td>기초 재고는 재고 메뉴 탭 "기초 재고" (<code>/opening-stocks</code>), 대표 로케이션은 재고 상세 단추</td></tr>
+<tr><td>IM-660 A</td><td>새 공용 엑셀 창: 파일 → 검사 → 결과 표 → 틀린 줄이 없을 때만 저장</td></tr>
+<tr><td>IM-661 A</td><td>새 <code>GET /api/admin/warehouses/options</code>, 등급 사유는 반영 해석으로 <code>GET /api/admin/stock-grade-standards/options</code></td></tr>
+<tr><td>IM-662 A</td><td>네 등급 모두 목록·상세, 발행·취소는 등급 없음만</td></tr>
+<tr><td>IM-663 A</td><td><code>demoProducts</code>에 기초 재고 2건(1건 정정)과 등급 없음 다음 버전 예약</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminWarehouseSetupController</code> <code>/warehouses/options</code>, <code>AdminGradeStandardController</code> <code>/options</code>, <code>WarehouseSetupService.activeAdmins</code>, <code>GradeStandardService.REASONS</code> 공개, <code>StockSetupMapper.xml</code> 등록자 이름, <code>StockAdminMapper.xml</code> 재고 상세 <code>LOCATION_CD</code>, 테스트 <code>StockSetupTest.http</code>·<code>GradeStandardTest.http</code>, 데모 <code>DemoProducts</code></li>
+<li>관리자 앱: <code>pages/warehouses/</code> 3개, <code>pages/stocks/</code> <code>OpeningStockListPage</code>·<code>OpeningStockNewPage</code>·<code>LocationPickDialog</code>·<code>GradeStandardPage</code>, <code>StockTabs</code>·<code>StockDetailPage</code>, <code>lib/stockSetup.ts</code>, 새 공용 <code>ExcelUploadDialog</code>, <code>lib/api.ts</code> FormData, <code>Page.module.css</code> <code>.buttons</code> 줄바꿈</li>
+<li>반영 해석: 등급 사유를 목록 응답 대신 따로 options(목록 모양을 바꾸면 기존 소비자·테스트가 깨짐), 로케이션 표의 열 너비 조절은 넣지 않음(칸이 짧음)</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, <code>StockSetupTest</code>·<code>GradeStandardTest</code> 통과</li>
+<li>브라우저 (이 계정 백엔드 8093 + 미리보기 5193): 이천(wh.ich)으로 로케이션 A-01-09 등록 · 엑셀 틀린 파일(구역 빈 줄) → 고친 파일 3개 등록 · A-01-09 사용 중지 · 집화 영업소 수정 · 기초 재고 입력 1행 · 원장 #89 정정. 최고 관리자로 대표 로케이션 A-01-01 → A-01-02 · 예약 버전 시작 전 취소 · 영향 미리 보기 · 새 버전 예약(요청 wh.ich). 390px 네 쪽 넘침 없음</li>
+<li>확인 중 고친 것: 390px 창고 상세에서 단추 줄이 7px 넘치던 것(공용 <code>.buttons</code> 줄바꿈), 미리 보기 문구 띄어쓰기, 등급 상세 제목 중복</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-17, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_11_wh_list.png" style="width:130mm">창고 목록 (이천 담당)</div>
+<div class="shot"><img src="img/admin_11_wh_detail.png" style="width:130mm">창고 상세·로케이션</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (로케이션 창 · 엑셀)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_11_loc_add.png" style="width:88mm">로케이션 등록 창</div>
+<div class="shot"><img src="img/admin_11_excel_bad.png" style="width:88mm">엑셀 검사: 틀린 줄</div>
+<div class="shot"><img src="img/admin_11_excel_ok.png" style="width:88mm">엑셀 검사: 저장 가능</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 3 (기초 재고 · 대표 로케이션)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_11_opening_list.png" style="width:88mm">기초 재고 목록</div>
+<div class="shot"><img src="img/admin_11_opening_new.png" style="width:88mm">기초 재고 입력</div>
+<div class="shot"><img src="img/admin_11_opening_correct.png" style="width:88mm">정정 창</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 4 (재고 등급 기준 · 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_11_grade.png" style="width:66mm">A 등급 상세 (읽기만)</div>
+<div class="shot"><img src="img/admin_11_grade_issue.png" style="width:66mm">새 버전 발행 창·미리 보기</div>
+<div class="shot"><img src="img/admin_11_grade_after.png" style="width:66mm">예약 뒤</div>
+<div class="shot"><img src="img/admin_11_loc_after.png" style="width:66mm">재고 상세 대표 로케이션</div>
+<div class="shot"><img src="img/admin_11_m_wh.png" style="height:100mm">390px 창고 상세</div>
+</div>
+</body></html>

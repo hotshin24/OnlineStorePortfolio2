@@ -79,6 +79,10 @@ public class WarehouseSetupService {
     }
 
     @Transactional(readOnly = true)
+    public List<Map<String, Object>> activeAdmins() {
+        return mapper.findActiveAdmins();
+    }
+
     public Map<String, Object> warehouse(long id) {
         List<Map<String, Object>> r = mapper.findWarehouses(List.of(id));
         if (r.isEmpty()) throw new BusinessException(ErrorCode.WAREHOUSE_NOT_FOUND, "없는 창고입니다: " + id);

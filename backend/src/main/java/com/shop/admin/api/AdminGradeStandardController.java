@@ -37,8 +37,11 @@ public class AdminGradeStandardController {
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
+    private final com.shop.common.code.CodeCache codes;
 
-    public AdminGradeStandardController(GradeStandardService service, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminGradeStandardController(GradeStandardService service, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock,
+                                        com.shop.common.code.CodeCache codes) {
+        this.codes = codes;
         this.service = service;
         this.authz = authz;
         this.actionLog = actionLog;
@@ -49,6 +52,23 @@ public class AdminGradeStandardController {
                                   String reasonCd, String reasonCn, LocalDate reviewDueDt, Long previousId, Long requestedAdminId) {}
 
     public record CancelRequest(String reason) {}
+
+    /** 고를 값 (관리자 11, IM-661 A 반영 해석: 목록 응답 모양을 바꾸지 않고 따로). reasons는 등급 없음에 쓰는 개정 사유만, codes는 산정 방식 칸 이름 */
+    @GetMapping("/options")
+    @AdminPermission(menu = MENU, action = "READ")
+    public Map<String, Object> options() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        Map<String, List<List<String>>> groups = new LinkedHashMap<>();
+        for (String g : List.of("STANDARD_GRADE", "GRADE_STANDARD_CHANGE_REASON", "GRADE_BAND_BASIS", "CUMULATIVE_BOUNDARY_RULE", "SALES_MEASURE",
+                "GRADE_COHORT_SCOPE", "SALES_TIE_RULE", "SAFETY_STOCK_METHOD", "REORDER_POINT_METHOD")) {
+            List<List<String>> vals = new java.util.ArrayList<>();
+            for (com.shop.common.code.CodeRows.Value v : codes.values(g).values()) vals.add(List.of(v.codeCd, v.codeNm));
+            groups.put(g, vals);
+        }
+        out.put("codes", groups);
+        out.put("reasons", groups.get("GRADE_STANDARD_CHANGE_REASON").stream().filter(v -> GradeStandardService.REASONS.contains(v.get(0))).toList());
+        return out;
+    }
 
     /** 등급·재검토 지난 기준 조건. 버전 상태는 CURRENT·SCHEDULED·ENDED·CANCELED */
     @GetMapping

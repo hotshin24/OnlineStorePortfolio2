@@ -43,7 +43,7 @@ public class GradeStandardService {
     static final int SOLD_OUT_LIMIT = 100;
     static final int MAX_QTY = 100_000;
     /** 등급 없음에 쓰는 개정 사유 (IC-450 A). 등급 구간·산정 방식 변경은 A·B·C 사유, 최초 등록은 시드 */
-    static final Set<String> REASONS = Set.of("DEFAULT_QTY_CHANGE", "CORRECTION", "OTHER");
+    public static final Set<String> REASONS = Set.of("DEFAULT_QTY_CHANGE", "CORRECTION", "OTHER");
 
     /** previousId: 화면에서 본 지금 버전. 그사이 다른 버전이 생겼으면 막는다 */
     public record Input(LocalDate applyStartDt, int safetyQty, Integer reorderQty, int storageSafetyQty, Integer storageReorderQty,

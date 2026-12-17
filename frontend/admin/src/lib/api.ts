@@ -21,7 +21,7 @@ export async function adminCall<T>(path: string, init: RequestInit = {}): Promis
     ...init,
     credentials: "same-origin",
     headers: {
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),   // 파일 올리기(FormData)는 브라우저가 경계를 붙임 (관리자 11)
       ...(token ? { "X-CSRF-Token": token } : {}),
       ...init.headers,
     },

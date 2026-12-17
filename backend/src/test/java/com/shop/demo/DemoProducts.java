@@ -3,6 +3,8 @@ package com.shop.demo;
 import com.shop.ShopApplication;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
+import com.shop.inventory.service.GradeStandardService;
+import com.shop.inventory.service.OpeningStockService;
 import com.shop.product.service.PriceChangeService;
 import com.shop.product.service.StyleLifecycleService;
 import com.shop.product.service.StyleMediaService;
@@ -103,7 +105,29 @@ public final class DemoProducts {
         // 관리자 10 (IM-644 A): 기준 검토 예정일이 지난 관리 분류 하나 (재킷 중분류). 검토 완료 API는 오늘 뒤 날짜만 받아 데모 값은 SQL로 넣는다
         jdbc.update("UPDATE PRD_CATEGORY SET NEXT_REVIEW_DUE_DT = ? WHERE CATEGORY_PATH_KEY_VAL = 'OUTER/JACKET' AND (NEXT_REVIEW_DUE_DT IS NULL OR NEXT_REVIEW_DUE_DT >= ?)"
                 + " AND LAST_REVIEWED_AT IS NULL", LocalDate.now().minusDays(14), LocalDate.now());
-        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET)");
+        // 관리자 11 (IM-663 A): 이천 기초 재고 2건(그중 1건 정정)과 등급 없음 다음 버전 예약 1건. 같은 사유 문구의 원장·예약이 있으면 건너뜀
+        long whIch = jdbc.queryForObject("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = 'wh.ich'", Long.class);
+        long superAdmin = jdbc.queryForObject("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = 'admin.root'", Long.class);
+        Integer openings = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'OPENING_STOCK' AND REASON_NOTE_CN = '데모 기초 재고'", Integer.class);
+        if (openings == 0) {
+            List<Long> skus = jdbc.queryForList("SELECT st.SKU_ID FROM INV_STOCK st WHERE st.WAREHOUSE_ID = 1 AND COALESCE(st.PHYSICAL_TOTAL_QTY, 0) = 0"
+                    + " AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID = st.STOCK_ID) ORDER BY st.SKU_ID LIMIT 2", Long.class);
+            if (skus.size() == 2) {
+                OpeningStockService opening = ctx.getBean(OpeningStockService.class);
+                OpeningStockService.Saved saved = ActorContext.callAs(Actor.admin(whIch), () -> opening.register(1, List.of(
+                        new OpeningStockService.Item(skus.get(0), 12, 0), new OpeningStockService.Item(skus.get(1), 8, 1)), LocalDate.now(), "데모 기초 재고"));
+                ActorContext.callAs(Actor.admin(whIch), () -> opening.correct(saved.stockLedgerIds().get(1), 7, 1, "실물 다시 세어 정상 1장 줄임 (데모)"));
+            }
+        }
+        Integer reserved = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_GRADE_STANDARD WHERE STANDARD_GRADE_CD = 'NONE' AND USE_YN = 'Y' AND APPLY_START_DT > CURDATE()", Integer.class);
+        if (reserved == 0) {
+            GradeStandardService grades = ctx.getBean(GradeStandardService.class);
+            Long current = jdbc.queryForObject("SELECT STOCK_GRADE_STANDARD_ID FROM INV_STOCK_GRADE_STANDARD WHERE STANDARD_GRADE_CD = 'NONE' AND USE_YN = 'Y'"
+                    + " AND APPLY_START_DT <= CURDATE() AND (APPLY_END_DT IS NULL OR APPLY_END_DT >= CURDATE()) ORDER BY APPLY_START_DT DESC LIMIT 1", Long.class);
+            ActorContext.callAs(Actor.admin(superAdmin), () -> grades.register(superAdmin, whIch, new GradeStandardService.Input(LocalDate.now().plusDays(14), 3, null, 2, null,
+                    "DEFAULT_QTY_CHANGE", "신상품 결품이 잦아 등급 없음 안전 재고를 2 → 3으로 (데모)", LocalDate.now().plusMonths(6), current)));
+        }
+        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건");
     }
 
     /** 철회하지 않은 같은 제목의 데모 요청이 있으면 다시 만들지 않음 */

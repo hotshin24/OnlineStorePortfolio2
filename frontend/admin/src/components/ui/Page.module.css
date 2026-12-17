@@ -73,6 +73,7 @@
   display: flex;
   gap: var(--sp10);
   margin-left: auto;
+  flex-wrap: wrap;   /* 좁은 화면에서 단추가 여럿이면 줄바꿈 (관리자 11) */
 }
 
 .search {

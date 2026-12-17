@@ -7,6 +7,11 @@ import { BrandPage } from "./pages/masters/BrandPage";
 import { SeasonPage } from "./pages/masters/SeasonPage";
 import { CategoryPage } from "./pages/masters/CategoryPage";
 import { ColorPage } from "./pages/masters/ColorPage";
+import { WarehouseListPage } from "./pages/warehouses/WarehouseListPage";
+import { WarehouseDetailPage } from "./pages/warehouses/WarehouseDetailPage";
+import { OpeningStockListPage } from "./pages/stocks/OpeningStockListPage";
+import { OpeningStockNewPage } from "./pages/stocks/OpeningStockNewPage";
+import { GradeStandardPage } from "./pages/stocks/GradeStandardPage";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { queryClient } from "./lib/queryClient";
@@ -55,6 +60,13 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "products/masters/categories", element: <CategoryPage /> },
     { path: "products/masters/colors", element: <ColorPage /> },
   ],
+  // 관리자 11 창고·로케이션 (IM-658 A)
+  SCM_WAREHOUSE_SETUP: [
+    { path: "warehouses", element: <WarehouseListPage /> },
+    { path: "warehouses/:id", element: <WarehouseDetailPage /> },
+  ],
+  // 관리자 11 재고 등급 기준: 네 등급 보이고 발행·취소는 등급 없음만 (IM-662 A)
+  INV_GRADE_STANDARD: [{ path: "stocks/grade-standards", element: <GradeStandardPage /> }],
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },
     { path: "orders/:orderNo", element: <OrderDetailPage /> },
@@ -82,6 +94,9 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "stock-transfers/:id", element: <TransferDetailPage /> },
     { path: "set-conversions", element: <SetConversionPage /> },
     { path: "stock-recon-runs", element: <ReconRunListPage /> },
+    // 관리자 11 기초 재고 탭 (IM-659 A)
+    { path: "opening-stocks", element: <OpeningStockListPage /> },
+    { path: "opening-stocks/new", element: <OpeningStockNewPage /> },
   ],
 };
 

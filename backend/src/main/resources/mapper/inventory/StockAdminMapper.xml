@@ -82,7 +82,8 @@
     </select>
 
     <select id="findStock" resultType="java.util.LinkedHashMap">
-        SELECT <include refid="stockCols"/>, st.REORDER_POINT_QTY, st.REORDER_POINT_MANUAL_YN, st.FIRST_SELLABLE_AT, st.LOCATION_ID
+        SELECT <include refid="stockCols"/>, st.REORDER_POINT_QTY, st.REORDER_POINT_MANUAL_YN, st.FIRST_SELLABLE_AT, st.LOCATION_ID,
+               (SELECT lc.LOCATION_CD FROM SCM_LOCATION lc WHERE lc.LOCATION_ID = st.LOCATION_ID) AS LOCATION_CD
           FROM INV_STOCK st
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
           JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID

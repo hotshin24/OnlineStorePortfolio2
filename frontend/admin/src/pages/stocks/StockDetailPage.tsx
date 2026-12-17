@@ -13,6 +13,7 @@ import {
 } from "../../config/codes";
 import { DiscoveryDialog } from "./StockDialogs";
 import { RegisterDialog } from "./TransferDialogs";
+import { LocationPickDialog } from "./LocationPickDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -24,6 +25,8 @@ export function StockDetailPage() {
   const navigate = useNavigate();
   const [discover, setDiscover] = useState(false);
   const [move, setMove] = useState(false);
+  const [pickLoc, setPickLoc] = useState(false);
+  const [locNotice, setLocNotice] = useState("");
   const { data, error } = useQuery({ queryKey: ["stock", stockId], queryFn: () => fetchStock(stockId) });
   const back = (
     <Link to="/stocks" className={styles.back}>
@@ -61,6 +64,7 @@ export function StockDetailPage() {
         </p>
       </div>
 
+      {locNotice && <p className={form.notice} role="status">{locNotice}</p>}
       <div className={styles.grid}>
         <section className={styles.card} aria-labelledby="sec-qty">
           <h2 id="sec-qty">수량</h2>
@@ -104,6 +108,13 @@ export function StockDetailPage() {
             <dt>마지막 입고 · 출고</dt>
             <dd>
               {dateTime(s.LAST_INBOUND_AT)} · {dateTime(s.LAST_OUTBOUND_AT)}
+            </dd>
+            <dt>대표 로케이션</dt>
+            <dd>
+              {s.LOCATION_CD ?? "없음"}
+              {can(me, "INV_STOCK", "WRITE") && can(me, "SCM_WAREHOUSE_SETUP") && (
+                <> <button type="button" className={styles.toolSmall} onClick={() => setPickLoc(true)}>대표 로케이션 바꾸기</button></>
+              )}
             </dd>
             <dt>다른 창고</dt>
             <dd>
@@ -197,6 +208,7 @@ export function StockDetailPage() {
       <Ledger stockId={stockId} me={me} />
 
       {move && <RegisterDialog stock={s} onClose={() => setMove(false)} onDone={(id) => navigate(`/stock-transfers/${id}`)} />}
+      {pickLoc && <LocationPickDialog stock={s} onClose={() => setPickLoc(false)} onDone={(t) => { setPickLoc(false); setLocNotice(t); }} />}
       {discover && <DiscoveryDialog stock={s} onClose={() => setDiscover(false)} onDone={(id) => navigate(`/stock-exceptions/${id}`)} />}
     </>
   );

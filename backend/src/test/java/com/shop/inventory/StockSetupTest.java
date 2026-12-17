@@ -305,6 +305,8 @@ class StockSetupTest {
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
         Login kim = login("md.kim", 7), bsn = login("wh.bsn", 22), ich = login("wh.ich", 21);
         mvc.perform(kim.with(get("/api/admin/warehouses"))).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        mvc.perform(ich.with(get("/api/admin/warehouses/options"))).andExpect(status().isOk())   // 관리자 11 고를 값 (IM-661 A)
+                .andExpect(jsonPath("$.usages.length()").value(3)).andExpect(jsonPath("$.stopReasons.length()").value(4)).andExpect(jsonPath("$.admins").isArray());
         mvc.perform(ich.with(get("/api/admin/warehouses"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].warehouseCd").value("ICH01"));
         mvc.perform(bsn.with(get("/api/admin/warehouses/1"))).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         String open = "{\"warehouseId\": 1, \"businessDt\": \"" + LocalDate.now() + "\", \"items\": [{\"skuId\": 9, \"normalQty\": 40, \"defectiveQty\": 0}]}";
