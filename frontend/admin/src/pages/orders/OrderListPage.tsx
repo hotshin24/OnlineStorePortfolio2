@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { Pagination } from "../../components/ui/Pagination";
 import { ColumnResizer } from "../../components/ui/ColumnResizer";
 import { useColumnWidths } from "../../lib/useColumnWidths";
+import { PiiDownloadDialog } from "../../components/ui/PiiDownloadDialog";
+import type { PiiDownloadResult } from "../../lib/piiDownload";
+import { can, useMe } from "../../lib/session";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
-import { fetchOrders, SEARCH_KEYS, type Row } from "../../lib/orders";
+import { downloadOrders, fetchOrders, ORDER_DOWNLOAD_GROUPS, SEARCH_KEYS, type Row } from "../../lib/orders";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, ORDER_STATUS, SALES_CHANNEL } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
@@ -30,7 +34,7 @@ function defaults(p: URLSearchParams) {
 export function OrderListPage() {
   const reason = useAccessReason();
   const navigate = useNavigate();
-  const sf = useSearchForm(SEARCH_KEYS, defaults);
+  const sf = useSearchForm(SEARCH_KEYS, defaults, ["orderNo", "memberNo", "ordererPhone", "recipientPhone"]);
   const { draft, query, set, go } = sf;
   const ready = reasonReady(reason);
   const { data, error, isFetching, refetch, dataUpdatedAt } = useQuery({
@@ -40,6 +44,10 @@ export function OrderListPage() {
     placeholderData: keepPreviousData,
   });
 
+  const { data: me } = useMe();
+  const canDownload = can(me, "ORD_ORDER", "DOWNLOAD");
+  const [dl, setDl] = useState(false);
+  const [dlDone, setDlDone] = useState<PiiDownloadResult | null>(null);
   const cols = useColumnWidths("orders", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const submit = sf.submit(refetch);
 
@@ -137,12 +145,19 @@ export function OrderListPage() {
       )}
       {!ready && <p className={form.small}>오른쪽 위 열람 사유를 고르면 목록을 불러옵니다.</p>}
 
+      {dlDone && (
+        <p className={form.notice} role="status">
+          <strong>{dlDone.fileName}</strong> {num(dlDone.rows)}건을 받았습니다. 개인정보 접속 기록(다운로드)에 남았습니다.
+          {dlDone.marketing && " 광고에 동의하지 않은 회원의 연락처는 비워서 받았습니다."}
+        </p>
+      )}
       {data && (
         <section aria-label="주문 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
             <p className={styles.count}>
               목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
+            {canDownload && <button type="button" className={styles.toolSmall} onClick={() => { setDlDone(null); setDl(true); }}>개인정보 다운로드</button>}
             {cols.changed && (
               <button type="button" className={form.textLink} onClick={cols.resetAll}>
                 열 너비 처음대로
@@ -209,6 +224,11 @@ export function OrderListPage() {
           />
           <p className={form.small}>이름은 가려 보이고, 목록 조회는 개인정보 접속 기록(대량 조회)에 남습니다.</p>
         </section>
+      )}
+      {dl && data && (
+        <PiiDownloadDialog title="주문 개인정보 다운로드" groups={ORDER_DOWNLOAD_GROUPS} totalCnt={data.totalCnt} condition={data.condition}
+          marketingNote="주문 개인정보는 마케팅 사유로 받을 수 없습니다. 회원 명단에서 받아 주세요 (IM-694 A)." marketingBlocked
+          onDownload={(g, r, pw) => downloadOrders(query, g, r, pw)} onClose={() => setDl(false)} onDone={setDlDone} />
       )}
     </>
   );

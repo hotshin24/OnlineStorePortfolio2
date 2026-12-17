@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { Pagination } from "../../components/ui/Pagination";
 import { ColumnResizer } from "../../components/ui/ColumnResizer";
 import { useColumnWidths } from "../../lib/useColumnWidths";
+import { PiiDownloadDialog } from "../../components/ui/PiiDownloadDialog";
+import type { PiiDownloadResult } from "../../lib/piiDownload";
+import { can, useMe } from "../../lib/session";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
-import { fetchGrades, fetchManualGrades, fetchMembers, MEMBER_KEYS } from "../../lib/members";
+import { downloadMembers, fetchGrades, fetchManualGrades, fetchMembers, MEMBER_DOWNLOAD_GROUPS, MEMBER_KEYS } from "../../lib/members";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, MEMBER_STATUS, MEMBER_TYPE } from "../../config/codes";
 import { MemberTabs } from "./MemberTabs";
@@ -27,7 +31,7 @@ function defaults(p: URLSearchParams) {
 export function MemberListPage() {
   const reason = useAccessReason();
   const navigate = useNavigate();
-  const sf = useSearchForm(MEMBER_KEYS, defaults);
+  const sf = useSearchForm(MEMBER_KEYS, defaults, ["memberNo", "email", "phone"]);
   const { draft, query, set } = sf;
   const ready = reasonReady(reason);
   const grades = useQuery({ queryKey: ["memberGrades"], queryFn: fetchGrades, staleTime: 300_000 });
@@ -38,6 +42,10 @@ export function MemberListPage() {
     enabled: ready,
     placeholderData: keepPreviousData,
   });
+  const { data: me } = useMe();
+  const canDownload = can(me, "MBR_MEMBER", "DOWNLOAD");
+  const [dl, setDl] = useState(false);
+  const [dlDone, setDlDone] = useState<PiiDownloadResult | null>(null);
   const cols = useColumnWidths("members", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const gradeList = [...new Map((grades.data ?? []).map((g) => [g.gradeCd, g.gradeNm])).entries()];
   return (
@@ -91,10 +99,17 @@ export function MemberListPage() {
       </form>
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!ready && <p className={form.small}>오른쪽 위 열람 사유를 고르면 목록을 불러옵니다.</p>}
+      {dlDone && (
+        <p className={form.notice} role="status">
+          <strong>{dlDone.fileName}</strong> {num(dlDone.rows)}건을 받았습니다. 개인정보 접속 기록(다운로드)에 남았습니다.
+          {dlDone.marketing && " 광고에 동의하지 않은 회원의 연락처는 비워서 받았습니다."}
+        </p>
+      )}
       {data && (
         <section aria-label="회원 목록 결과" aria-busy={isFetching}>
           <div className={styles.countRow}>
             <p className={styles.count}>회원 <b>{num(data.totalCnt)}</b>명 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span></p>
+            {canDownload && <button type="button" className={styles.toolSmall} onClick={() => { setDlDone(null); setDl(true); }}>개인정보 다운로드</button>}
             {cols.changed && <button type="button" className={form.textLink} onClick={cols.resetAll}>열 너비 처음대로</button>}
           </div>
           <div className={table.wrap}>
@@ -127,6 +142,11 @@ export function MemberListPage() {
           </div>
           <Pagination page={data.page} size={data.size} total={data.totalCnt} sizes={[50, 100]} onPage={(p) => sf.go({ page: String(p) })} onSize={(s) => sf.go({ size: String(s), page: "1" })} />
         </section>
+      )}
+      {dl && data && (
+        <PiiDownloadDialog title="회원 개인정보 다운로드" groups={MEMBER_DOWNLOAD_GROUPS} totalCnt={data.totalCnt} condition={data.condition}
+          marketingNote="마케팅 사유: 문자 광고에 동의하지 않은 회원의 휴대폰, 이메일 광고에 동의하지 않은 회원의 이메일은 비워서 받습니다 (IM-694 A)."
+          onDownload={(g, r, pw) => downloadMembers(query, g, r, pw)} onClose={() => setDl(false)} onDone={setDlDone} />
       )}
     </>
   );

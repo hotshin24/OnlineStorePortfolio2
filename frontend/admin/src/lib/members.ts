@@ -1,4 +1,4 @@
-import { adminCall } from "./api";
+import { adminCall, adminDownload } from "./api";
 import { reasonHeaders, type AccessReason } from "./accessReason";
 import type { Row } from "./orders";
 
@@ -17,6 +17,16 @@ export function fetchMembers(p: URLSearchParams, reason: AccessReason): Promise<
   if (q.get("includeTest") !== "true") q.set("excludeTest", "true");
   q.delete("includeTest");
   return adminCall(`/api/admin/members?${q}`, { headers: reasonHeaders(reason) });
+}
+
+/** 개인정보 다운로드 (IM-690~IM-696, 화면 IM-705~IM-708): 목록과 같은 조건을 본문으로, 파일 암호도 본문(주소·기록에 남지 않게) */
+export const MEMBER_DOWNLOAD_GROUPS: [string, string][] = [["NAME", "이름"], ["MOBILE_PHONE", "휴대폰"], ["EMAIL", "이메일"]];
+
+export function downloadMembers(p: URLSearchParams, groups: string[], reason: AccessReason, filePassword: string): Promise<string> {
+  const v = (k: string) => p.get(k) || null;
+  const body = { from: v("from"), to: v("to"), status: v("status"), memberNo: v("memberNo"), email: v("email"), phone: v("phone"),
+    name: v("name"), grade: v("grade"), excludeTest: p.get("includeTest") !== "true", groups, filePassword };
+  return adminDownload("/api/admin/members/download", { method: "POST", headers: reasonHeaders(reason), body: JSON.stringify(body) });
 }
 
 export function fetchMember(memberNo: string, reason: AccessReason): Promise<MemberDetail> {

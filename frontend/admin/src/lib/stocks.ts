@@ -25,7 +25,7 @@ export function fetchStockOptions(): Promise<StockOptions> {
   return adminCall("/api/admin/stocks/options");
 }
 
-export function exportStocks(params: URLSearchParams): Promise<void> {
+export function exportStocks(params: URLSearchParams): Promise<string> {
   const p = new URLSearchParams(params);
   p.delete("page");
   p.delete("size");

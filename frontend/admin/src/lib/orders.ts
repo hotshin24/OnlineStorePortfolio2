@@ -1,4 +1,4 @@
-import { adminCall } from "./api";
+import { adminCall, adminDownload } from "./api";
 import { reasonHeaders, type AccessReason } from "./accessReason";
 
 // 관리자 주문 API (관리자 02). 조회 응답 키는 DB 컬럼 이름 그대로 대문자, DATE는 "yyyy-MM-dd" (구현 IM-554 A).
@@ -41,6 +41,22 @@ export const SEARCH_KEYS = ["from", "to", "status", "orderNo", "memberNo", "orde
 
 export function fetchOrders(params: URLSearchParams, reason: AccessReason): Promise<OrderPage> {
   return adminCall(`/api/admin/orders?${params}`, { headers: reasonHeaders(reason) });
+}
+
+/** 개인정보 다운로드 (IM-690~IM-696, 화면 IM-705~IM-708): 목록과 같은 조건을 본문으로. 마케팅 사유는 서버가 거절 (IM-694 A) */
+export const ORDER_DOWNLOAD_GROUPS: [string, string][] = [
+  ["ORDERER", "주문자 (이름·휴대폰·이메일)"],
+  ["RECIPIENT_CONTACT", "수령인 (이름·휴대폰)"],
+  ["DELIVERY_ADDRESS", "배송지 (우편번호·주소·상세 주소)"],
+];
+
+export function downloadOrders(p: URLSearchParams, groups: string[], reason: AccessReason, filePassword: string): Promise<string> {
+  const v = (k: string) => p.get(k) || null;
+  const body = { from: v("from"), to: v("to"), status: v("status"), orderNo: v("orderNo"), memberNo: v("memberNo"),
+    recipientPhone: v("recipientPhone"), ordererPhone: v("ordererPhone"), holdOnly: p.get("holdOnly") === "true",
+    supplyDueDays: p.get("supplyDueDays") ? Number(p.get("supplyDueDays")) : null, guestOnly: p.get("guestOnly") === "true",
+    salesChannel: v("salesChannel"), groups, filePassword };
+  return adminDownload("/api/admin/orders/download", { method: "POST", headers: reasonHeaders(reason), body: JSON.stringify(body) });
 }
 
 export function fetchOrder(orderNo: string, reason: AccessReason): Promise<OrderDetail> {
