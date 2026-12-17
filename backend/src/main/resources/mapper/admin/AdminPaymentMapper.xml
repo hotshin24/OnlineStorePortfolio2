@@ -112,7 +112,9 @@
     </select>
 
     <select id="findRefunds" resultType="java.util.LinkedHashMap">
-        SELECT <include refid="refundCols"/> FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+        SELECT <include refid="refundCols"/>,
+               (SELECT tp.PAYMENT_NO FROM PAY_PAYMENT tp WHERE tp.PAYMENT_ID = r.TARGET_PAYMENT_ID) AS TARGET_PAYMENT_NO
+          FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
         <include refid="refundWhere"/>
          ORDER BY r.REFUND_REQUEST_ID DESC
          LIMIT #{size} OFFSET #{offset}

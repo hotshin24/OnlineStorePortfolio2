@@ -55,6 +55,9 @@ public interface AdminQueryMapper {
     // 출고 (출고 요청 단위)
     long countShipments(@Param("f") Filter f);
 
+    /** 엑셀용: 출고 요청 1건 = 1줄 (이름·회원 번호 없음, IM-651 A·IM-652 A) */
+    List<Map<String, Object>> findShipmentExports(@Param("f") Filter f, @Param("limit") int limit);
+
     List<Map<String, Object>> findShipments(@Param("f") Filter f, @Param("offset") int offset, @Param("size") int size);
 
     Map<String, Object> findShipmentRequest(long shipmentRequestId);

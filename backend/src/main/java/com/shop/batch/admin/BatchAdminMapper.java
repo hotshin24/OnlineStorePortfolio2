@@ -33,6 +33,32 @@ public interface BatchAdminMapper {
     /** 이 실행을 원래 실행으로 가리키는 재실행 (건너뜀 포함) */
     List<RunView> findReruns(@Param("runId") long runId);
 
+    /** 운영 칸 고치기 (BT-12 A, 구현 IM-654 A·IM-657 A): 화면에서 본 값이 그대로일 때만 1행 */
+    int stopJob(StatusChange c);
+
+    int resumeJob(StatusChange c);
+
+    int updateSettings(SettingsChange c);
+
+    /** 사용 중인 관리자인지 (담당 관리자 지정) */
+    boolean isActiveAdmin(@Param("adminId") long adminId);
+
+    class StatusChange extends com.shop.common.persistence.Audited {
+        public long batchJobId;
+        public LocalDateTime changedAt;
+        public String stopReasonCn;
+        /** 화면에서 본 마지막 중지·재개 시각 */
+        public LocalDateTime seenChangedAt;
+    }
+
+    class SettingsChange extends com.shop.common.persistence.Audited {
+        public long batchJobId;
+        public int executionLimitMinuteCnt, noProgressLimitMinuteCnt;
+        public Long responsibleAdminUserId;
+        public int seenExecutionLimitMinuteCnt, seenNoProgressLimitMinuteCnt;
+        public Long seenResponsibleAdminUserId;
+    }
+
     boolean existsRunning(@Param("jobId") long jobId);
 
     /** DB 이벤트 작업 프로시저 호출. proc은 서비스의 고정 목록에서만 온다 (IM-433 A) */

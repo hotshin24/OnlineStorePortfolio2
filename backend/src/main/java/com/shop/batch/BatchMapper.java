@@ -18,6 +18,12 @@ public interface BatchMapper {
     /** 이 실행을 원래 실행으로 가리키는 재실행이 이미 있는지 (구현 IM-434 A) */
     boolean existsRerunOf(@Param("runId") long runId);
 
+    /** 멈춘 작업의 건너뜀 행이 from 이후에 이미 있는지 (구현 IM-656 A) */
+    boolean existsDisabledSkip(@Param("jobId") long jobId, @Param("summary") String summary, @Param("from") LocalDateTime from);
+
+    /** 멈춘 작업 중 before 전에 멈춘 것 (구현 IM-655 A) */
+    java.util.List<StoppedJob> findStoppedJobs(@Param("before") LocalDateTime before);
+
     /** 작업 행 잠금 (실행 행 INSERT 전) */
     Long lockJobRow(@Param("jobId") long jobId);
 

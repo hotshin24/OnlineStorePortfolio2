@@ -1,5 +1,6 @@
 package com.shop.admin.api;
 
+import com.shop.admin.query.AdminExcelExporter;
 import com.shop.admin.query.AdminPaymentQueryService;
 import com.shop.admin.query.AdminQueryService.Page;
 import com.shop.admin.query.AdminQueryService.Paging;
@@ -19,10 +20,15 @@ import com.shop.payment.service.RefundProcessor.ManualResult;
 import com.shop.payment.service.RefundProcessor.Rejudged;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -130,6 +136,39 @@ public class AdminPaymentController {
     @PiiQuery(type = "VIEW")
     public Map<String, Object> refundRequest(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long refundRequestId) {
         return logged(req, p, "VIEW", queries.refund(refundRequestId));
+    }
+
+    // ---------------------------------------------------------------- 엑셀 (구현 IM-650 A~IM-653 A): 화면 목록과 같은 조건, 사유 필수, 이름·회원 번호 없음
+
+    @GetMapping("/payments/export")
+    @AdminPermission(menu = "PAY_PAYMENT", action = "EXPORT")
+    public ResponseEntity<byte[]> exportPayments(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req,
+                         @RequestParam(required = false) String excelReason,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                         @RequestParam(required = false) String status, @RequestParam(required = false) String orderNo,
+                         @RequestParam(required = false) String paymentNo,
+                         @RequestParam(required = false) String memberNo, @RequestParam(required = false) String method,
+                         @RequestParam(required = false) String purpose, @RequestParam(required = false) String failureReason,
+                         @RequestParam(defaultValue = "false") boolean manualOpen, @RequestParam(defaultValue = "false") boolean abnormal) {
+        return xlsx(queries.exportPayments(new AdminPaymentQueryService.PaymentSearch(from, to, status, orderNo, paymentNo,
+                memberNo, method, purpose, failureReason, manualOpen, abnormal), excelReason, p.adminUserId(), req.getRemoteAddr()));
+    }
+
+    @GetMapping("/refund-requests/export")
+    @AdminPermission(menu = "PAY_PAYMENT", action = "EXPORT")
+    public ResponseEntity<byte[]> exportRefundRequests(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req,
+                               @RequestParam(required = false) String excelReason,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                               @RequestParam(required = false) String status, @RequestParam(required = false) String holdReasonCd,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueBy, @RequestParam(required = false) String orderNo) {
+        return xlsx(queries.exportRefunds(new AdminPaymentQueryService.RefundSearch(from, to, status, holdReasonCd, dueBy, orderNo),
+                excelReason, p.adminUserId(), req.getRemoteAddr()));
+    }
+
+    static ResponseEntity<byte[]> xlsx(AdminExcelExporter.File f) {
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(f.fileName(), StandardCharsets.UTF_8).build().toString())
+                .body(f.body());
     }
 
     /** 예외 처리함: 이름·연락처를 보이지 않아 접속 기록 없음 (IM-496 A) */

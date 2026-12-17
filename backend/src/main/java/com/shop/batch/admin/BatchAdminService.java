@@ -3,6 +3,7 @@ package com.shop.batch.admin;
 import com.shop.batch.BatchJobs;
 import com.shop.batch.BatchLaunch;
 import com.shop.batch.BatchMapper;
+import com.shop.batch.BatchMonitorService;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.admin.BatchViews.Accepted;
 import com.shop.batch.admin.BatchViews.JobView;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -66,6 +68,10 @@ public class BatchAdminService {
     /** 기준 일자를 골라 그날을 다시 집계하는 작업 (IM-432 A ②) */
     static final Set<String> DATE_JOBS = Set.of("SYS_STAT_DAILY_AGGREGATE", "PRD_SALES_AGGREGATE");
     private static final Set<String> RERUNNABLE = Set.of("SUCCEEDED", "PARTIAL_FAILED", "FAILED", "ABORTED");
+    /** 화면에서 멈출 수 없는 작업: 멈추면 다른 작업이 죽어도 알림이 오지 않는다 (IM-654 A) */
+    static final String MONITOR = BatchMonitorService.JOB;
+    private static final int STOP_REASON_MAX = 500;
+    private static final int LIMIT_MAX_MINUTES = 1_440;
     private static final int RECENT_RUNS = 20;
     private static final int DEFAULT_DAYS = 7;
     private static final int MAX_DAYS = 92;
@@ -94,6 +100,7 @@ public class BatchAdminService {
         Map<Long, RunView> last = mapper.findLastRuns().stream().collect(Collectors.toMap(r -> r.batchJobId, Function.identity()));
         for (JobView j : list) {
             j.runnable = runnable(j);
+            j.stoppable = !MONITOR.equals(j.jobCd);
             j.lastRun = last.get(j.batchJobId);
         }
         return list;
@@ -102,6 +109,7 @@ public class BatchAdminService {
     public JobView job(String jobCd) {
         JobView j = found(jobCd);
         j.runnable = runnable(j);
+        j.stoppable = !MONITOR.equals(j.jobCd);
         j.recentRuns = mapper.findRecentRuns(j.batchJobId, RECENT_RUNS);
         j.lastRun = j.recentRuns.isEmpty() ? null : j.recentRuns.get(0);
         return j;
@@ -163,6 +171,69 @@ public class BatchAdminService {
             throw new BusinessException(ErrorCode.BATCH_RUN_NOT_RERUNNABLE, "실행 " + runId + "은 이미 재실행됐습니다. 마지막 시도를 재실행하세요.");
         JobView j = startable(r.jobCd);
         return submit(j, BatchLaunch.rerun(adminId, r.baseDt, runId, r.attemptSn));
+    }
+
+    // ---------------------------------------------------------------- 운영 칸 (배치 BT-10 A·BT-12 A, 구현 IM-654 A~IM-657 A)
+
+    /** 사용 중지. 도는 중인 실행은 끝까지 돌고 다음 실행부터 건너뛴다. seenChangedAt: 화면에서 본 마지막 중지·재개 시각 */
+    @Transactional
+    public JobView stop(String jobCd, String reason, LocalDateTime seenChangedAt) {
+        JobView j = found(jobCd);
+        if (MONITOR.equals(jobCd)) throw new BusinessException(ErrorCode.BATCH_JOB_STOP_NOT_ALLOWED, "감시 작업은 멈출 수 없습니다.");
+        String r = reason == null ? "" : reason.strip();
+        if (r.isEmpty() || r.length() > STOP_REASON_MAX)
+            throw new BusinessException(ErrorCode.BATCH_SETTING_INVALID, "중지 사유를 1~" + STOP_REASON_MAX + "자로 적어 주세요.");
+        if (mapper.stopJob(change(j, r, seenChangedAt)) == 0) throw changed(jobCd);
+        return job(jobCd);
+    }
+
+    /** 다시 사용. 놓친 실행은 돌리지 않고 다음 예정부터 돈다 */
+    @Transactional
+    public JobView resume(String jobCd, LocalDateTime seenChangedAt) {
+        JobView j = found(jobCd);
+        if (mapper.resumeJob(change(j, null, seenChangedAt)) == 0) throw changed(jobCd);
+        return job(jobCd);
+    }
+
+    /** 실행 한도·진행 없음 한도·담당 관리자 */
+    public record Settings(Integer executionLimitMinuteCnt, Integer noProgressLimitMinuteCnt, Long responsibleAdminUserId) {}
+
+    @Transactional
+    public JobView updateSettings(String jobCd, Settings to, Settings seen) {
+        JobView j = found(jobCd);
+        if (to == null || seen == null || to.executionLimitMinuteCnt() == null || to.noProgressLimitMinuteCnt() == null
+                || seen.executionLimitMinuteCnt() == null || seen.noProgressLimitMinuteCnt() == null)
+            throw new BusinessException(ErrorCode.BATCH_SETTING_INVALID, "한도와 화면에서 본 값을 모두 보내 주세요.");
+        int limit = to.executionLimitMinuteCnt(), idle = to.noProgressLimitMinuteCnt();
+        if (limit < 1 || limit > LIMIT_MAX_MINUTES || idle < 1 || idle > limit)
+            throw new BusinessException(ErrorCode.BATCH_SETTING_INVALID, "실행 한도는 1~" + LIMIT_MAX_MINUTES + "분, 진행 없음 한도는 1분부터 실행 한도까지입니다.");
+        if (to.equals(seen)) throw new BusinessException(ErrorCode.BATCH_SETTING_INVALID, "바뀐 값이 없습니다.");
+        Long owner = to.responsibleAdminUserId();
+        if (owner != null && !owner.equals(seen.responsibleAdminUserId()) && !mapper.isActiveAdmin(owner))
+            throw new BusinessException(ErrorCode.BATCH_SETTING_INVALID, "담당 관리자는 사용 중인 관리자여야 합니다.");
+        BatchAdminMapper.SettingsChange c = new BatchAdminMapper.SettingsChange();
+        c.batchJobId = j.batchJobId;
+        c.executionLimitMinuteCnt = limit;
+        c.noProgressLimitMinuteCnt = idle;
+        c.responsibleAdminUserId = owner;
+        c.seenExecutionLimitMinuteCnt = seen.executionLimitMinuteCnt();
+        c.seenNoProgressLimitMinuteCnt = seen.noProgressLimitMinuteCnt();
+        c.seenResponsibleAdminUserId = seen.responsibleAdminUserId();
+        if (mapper.updateSettings(c) == 0) throw changed(jobCd);
+        return job(jobCd);
+    }
+
+    private BatchAdminMapper.StatusChange change(JobView j, String reason, LocalDateTime seenChangedAt) {
+        BatchAdminMapper.StatusChange c = new BatchAdminMapper.StatusChange();
+        c.batchJobId = j.batchJobId;
+        c.changedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        c.stopReasonCn = reason;
+        c.seenChangedAt = seenChangedAt;
+        return c;
+    }
+
+    private static BusinessException changed(String jobCd) {
+        return new BusinessException(ErrorCode.BATCH_JOB_CHANGED, jobCd + "를 다른 관리자가 먼저 고쳤습니다. 다시 읽은 뒤 고쳐 주세요.");
     }
 
     private volatile Future<?> lastSubmitted;

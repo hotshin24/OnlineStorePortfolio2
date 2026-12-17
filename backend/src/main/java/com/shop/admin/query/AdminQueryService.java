@@ -1,5 +1,6 @@
 package com.shop.admin.query;
 
+import com.shop.admin.query.AdminExcelExporter.Col;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
@@ -62,6 +63,16 @@ public class AdminQueryService {
         }
     }
 
+    private static final String REQ = "DLV_SHIPMENT_REQUEST";
+    static final AdminExcelExporter.Sheet SHIPMENT_SHEET = new AdminExcelExporter.Sheet("DLV_SHIPMENT", "shipment_request", List.of(
+            new Col("SHIPMENT_REQUEST_ID", "출고 요청 번호"), new Col("REQUEST_REASON_CD", "요청 원인", REQ), new Col("SHIPMENT_REQUEST_STATUS_CD", "상태", REQ),
+            new Col("WAREHOUSE_NM", "창고"), new Col("ORDER_NO", "주문번호"), new Col("DELIVERY_SERVICE_TYPE_CD", "배송 서비스", REQ),
+            new Col("REQUESTED_AT", "요청 일시"), new Col("LEGAL_SHIP_DEADLINE_DT", "법정 출고 기한"), new Col("SHIP_DUE_DT", "적용 출고 기한"),
+            new Col("SHIPMENT_HOLD_REASON_CD", "보류 사유", REQ), new Col("REQUEST_QTY", "요청 수량"), new Col("SHIPPED_QTY", "출고 수량"),
+            new Col("OUT_OF_STOCK_QTY", "결품 수량"), new Col("CANCELED_QTY", "취소 수량"), new Col("REMAINING_SHIP_QTY", "남은 수량"),
+            new Col("TRACKING_NOS", "송장번호")));
+
+    private final AdminExcelExporter exporter;
     private final AdminQueryMapper mapper;
     private final AdminQueryProperties props;
     private final FieldCipher cipher;
@@ -71,7 +82,8 @@ public class AdminQueryService {
     private final BusinessCalendar calendar;
 
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
-                             BusinessCalendar calendar) {
+                             BusinessCalendar calendar, AdminExcelExporter exporter) {
+        this.exporter = exporter;
         this.calendar = calendar;
         this.mapper = mapper;
         this.props = props;
@@ -219,8 +231,27 @@ public class AdminQueryService {
 
     /** warehouseScopes: 담당 창고(전체 담당이면 null). 빈 목록이면 결과도 비어 있다 */
     public Page shipments(ShipmentSearch s, Paging p, List<Long> warehouseScopes) {
-        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
         StringBuilder c = new StringBuilder("출고 목록");
+        AdminQueryMapper.Filter f = shipmentFilter(s, warehouseScopes, c);
+        int[] pg = paging(p, c);
+        if (warehouseScopes != null && warehouseScopes.isEmpty()) return new Page(pg[0], pg[1], 0, List.of(), c.toString());
+        long total = mapper.countShipments(f);
+        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findShipments(f, (pg[0] - 1) * pg[1], pg[1]);
+        rows.forEach(r -> r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM"))));
+        return new Page(pg[0], pg[1], total, rows, c.toString());
+    }
+
+    /** 출고 목록 엑셀: 출고 요청 1건 = 1줄, 수량 합계와 송장번호 (구현 IM-651 A). 이름·회원 번호는 읽지도 않는다 (IM-652 A) */
+    public AdminExcelExporter.File exportShipments(ShipmentSearch s, String reason, List<Long> warehouseScopes, long adminUserId, String ip) {
+        AdminExcelExporter.requireReason(reason);
+        StringBuilder c = new StringBuilder("출고 목록");
+        AdminQueryMapper.Filter f = shipmentFilter(s, warehouseScopes, c);
+        long total = warehouseScopes != null && warehouseScopes.isEmpty() ? 0 : mapper.countShipments(f);
+        return exporter.export(SHIPMENT_SHEET, reason, c.toString(), total, n -> mapper.findShipmentExports(f, n), adminUserId, ip);
+    }
+
+    private AdminQueryMapper.Filter shipmentFilter(ShipmentSearch s, List<Long> warehouseScopes, StringBuilder c) {
+        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
         f.status = cond(c, "상태", blankToNull(s.status()));
         f.warehouseId = s.warehouseId();
         if (f.warehouseId != null) c.append(", 창고=").append(f.warehouseId);
@@ -253,12 +284,7 @@ public class AdminQueryService {
         // 미출고만·기한 조건은 기간 없이 (출고 요청은 파티션이 없고 (상태, 적용 기한) 인덱스로 읽음, 설계 배송 화면 ①)
         boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null || f.openOnly || s.overdue() || s.dueSoon();
         period(f, c, "출고 요청 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.shipmentMaxDays());
-        int[] pg = paging(p, c);
-        if (warehouseScopes != null && warehouseScopes.isEmpty()) return new Page(pg[0], pg[1], 0, List.of(), c.toString());
-        long total = mapper.countShipments(f);
-        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findShipments(f, (pg[0] - 1) * pg[1], pg[1]);
-        rows.forEach(r -> r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM"))));
-        return new Page(pg[0], pg[1], total, rows, c.toString());
+        return f;
     }
 
     /** 출고 요청의 창고와 정보주체 (컨트롤러가 담당 범위를 먼저 본다) */

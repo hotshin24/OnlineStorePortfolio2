@@ -255,11 +255,36 @@
           LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
           LEFT JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = r.ORDER_ID
         <include refid="shipmentWhere"/>
+        <include refid="shipmentOrder"/>
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <sql id="shipmentOrder">
          <choose>
            <when test="f.sortDue"> ORDER BY r.SHIP_DUE_DT IS NULL, r.SHIP_DUE_DT, r.SHIPMENT_REQUEST_ID</when>
            <otherwise> ORDER BY r.REQUESTED_AT DESC, r.SHIPMENT_REQUEST_ID DESC</otherwise>
          </choose>
-         LIMIT #{size} OFFSET #{offset}
+    </sql>
+
+    <!-- 엑셀 (구현 IM-651 A): 요청 상품 수량 합계와 유효 운송장의 송장번호. 이름·회원 번호는 읽지 않는다 (IM-652 A) -->
+    <select id="findShipmentExports" resultType="java.util.LinkedHashMap">
+        SELECT r.SHIPMENT_REQUEST_ID, r.REQUEST_REASON_CD, r.SHIPMENT_REQUEST_STATUS_CD, w.WAREHOUSE_NM, o.ORDER_NO, r.DELIVERY_SERVICE_TYPE_CD,
+               r.REQUESTED_AT, r.LEGAL_SHIP_DEADLINE_DT, r.SHIP_DUE_DT, r.SHIPMENT_HOLD_REASON_CD,
+               q.REQUEST_QTY, q.SHIPPED_QTY, q.OUT_OF_STOCK_QTY, q.CANCELED_QTY, q.REMAINING_SHIP_QTY,
+               (SELECT GROUP_CONCAT(DISTINCT wb.TRACKING_NO ORDER BY wb.TRACKING_NO SEPARATOR ', ')
+                  FROM DLV_SHIPMENT_REQUEST_ITEM ti
+                  JOIN DLV_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ti.SHIPMENT_REQUEST_ITEM_ID
+                  JOIN DLV_WAYBILL wb ON wb.WAYBILL_ID = wi.WAYBILL_ID
+                 WHERE ti.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND wb.WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED') AS TRACKING_NOS
+          FROM DLV_SHIPMENT_REQUEST r
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = r.WAREHOUSE_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+          LEFT JOIN LATERAL (SELECT SUM(si.REQUEST_QTY) AS REQUEST_QTY, SUM(si.SHIPPED_QTY) AS SHIPPED_QTY, SUM(si.OUT_OF_STOCK_QTY) AS OUT_OF_STOCK_QTY,
+                                    SUM(si.CANCELED_QTY) AS CANCELED_QTY, SUM(si.REMAINING_SHIP_QTY) AS REMAINING_SHIP_QTY
+                               FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID) q ON TRUE
+        <include refid="shipmentWhere"/>
+        <include refid="shipmentOrder"/>
+         LIMIT #{limit}
     </select>
 
     <select id="findShipmentRequest" resultType="java.util.LinkedHashMap">

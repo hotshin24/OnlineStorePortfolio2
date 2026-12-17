@@ -52,6 +52,12 @@ public class NotificationService {
         this.clock = clock;
     }
 
+    /** 같은 발송 키로 이미 요청했는지 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean requested(String sendKey) {
+        return mapper.findFirstAttemptId(sendKey) != null;
+    }
+
     /**
      * 알림 요청. 호출자 트랜잭션 필수 (업무 행과 함께 커밋, 결제 승인 트랜잭션 IM-230 A).
      *

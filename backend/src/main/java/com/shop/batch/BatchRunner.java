@@ -24,7 +24,8 @@ import java.util.function.Supplier;
 /**
  * 앱 배치 공통 실행기 (IM-75 A, 배치 BT-1~BT-8·BT-18·BT-22).
  * <ol>
- *   <li>작업 행을 읽는다. 없으면 실행할 수 없다 (BT-2 A). 사용 여부 N이면 건너뜀 실행 행만 남긴다 (BT-10 A).</li>
+ *   <li>작업 행을 읽는다. 없으면 실행할 수 없다 (BT-2 A). 사용 여부 N이면 건너뜀 실행 행만 남긴다 (BT-10 A).
+ *       정기 실행의 건너뜀 행은 작업마다 하루 1행만 남기고, 그날 이미 있으면 null (구현 IM-656 A).</li>
  *   <li>실행 중 행 INSERT와 작업 행 잠금(조건부 UPDATE, BT-3 A)을 한 트랜잭션으로 커밋한다. 잠금을 못 잡으면(다른 서버가 실행 중) 둘 다 되돌려 아무것도 남기지 않는다.</li>
  *   <li>본문은 대상마다 자기 트랜잭션으로 처리한다 (IM-76 A). 실행 행은 업무 트랜잭션 밖이다 (BT-18 A).</li>
  *   <li>건수·실패 건 목록·상태로 실행 행을 끝내고 같은 트랜잭션에서 잠금을 푼다.</li>
@@ -40,6 +41,8 @@ public class BatchRunner {
     private static final Logger log = LoggerFactory.getLogger(BatchRunner.class);
     /** 죽은 실행을 중단으로 끝낼 때 오류 요약 (BT-17 A) */
     public static final String ABORT_SUMMARY = "진행 없음 한도 초과";
+    /** 멈춘 작업의 건너뜀 행 (V14 프로시저와 같은 문구) */
+    static final String DISABLED_SUMMARY = "작업 사용 중지 (USE_YN = N)";
     static final String SAME_DAY_SUMMARY = "같은 기준 일자 실행이 이미 있음 (BT-14 A)";
     static final String RERUN_DONE_SUMMARY = "이미 재실행된 실행 (구현 IM-434 A)";
     private static final ThreadLocal<BatchLaunch> LAUNCH = new ThreadLocal<>();
@@ -74,7 +77,7 @@ public class BatchRunner {
         }
     }
 
-    /** 실행한 실행 행을 돌려준다. 다른 실행이 잠금을 쥐고 있어 시작하지 않았으면 null */
+    /** 실행한 실행 행을 돌려준다. 다른 실행이 잠금을 쥐고 있어 시작하지 않았거나, 멈춘 작업의 오늘 건너뜀 행이 이미 있으면 null */
     public BatchRunRow run(String jobCd, Body body) {
         return ActorContext.callAs(Actor.batch(jobCd), () -> {
             BatchJobRow job = mapper.findJob(jobCd);
@@ -97,9 +100,17 @@ public class BatchRunner {
             if (!"Y".equals(job.useYn)) {
                 run.batchRunStatusCd = "SKIPPED";
                 run.endedAt = start;
-                run.errorSummaryCn = "작업 사용 중지 (USE_YN = N)";
-                tx.executeWithoutResult(s -> mapper.insertRun(run));
-                return run;
+                run.errorSummaryCn = DISABLED_SUMMARY;
+                boolean scheduled = run.executedByAdminUserId == null && run.rerunOfBatchRunId == null;
+                Boolean left = tx.execute(s -> {
+                    if (scheduled) {
+                        mapper.lockJobRow(job.batchJobId);
+                        if (mapper.existsDisabledSkip(job.batchJobId, DISABLED_SUMMARY, start.toLocalDate().atStartOfDay())) return false;
+                    }
+                    mapper.insertRun(run);
+                    return true;
+                });
+                return Boolean.TRUE.equals(left) ? run : null;
             }
             run.batchRunStatusCd = "RUNNING";
             String[] skip = new String[1];

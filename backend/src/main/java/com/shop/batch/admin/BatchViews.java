@@ -35,6 +35,8 @@ public final class BatchViews {
         public LocalDateTime lastAlertedAt;
         public String lastAlertReasonCd;
         public boolean runnable;
+        /** 화면에서 멈출 수 있는 작업인지 (감시만 아님, 구현 IM-654 A) */
+        public boolean stoppable;
         public RunView lastRun;
         public List<RunView> recentRuns;
     }

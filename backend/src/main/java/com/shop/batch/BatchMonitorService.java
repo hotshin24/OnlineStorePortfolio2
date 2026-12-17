@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
  *   <li>빠진 실행: 사용 중이고 실행 기록(건너뜀 포함)이 있는 작업만, 마지막 시작 + 기대 간격 + 여유 &lt; 지금이고 실행 중 행이 없으면 (IM-255 A).
  *       개인정보 파기 작업은 여유 0 (BT-27 A).</li>
  *   <li>연속 실패: 끝난 실행(건너뜀 제외) 최근 n개가 모두 실패·일부 실패·중단이면. 개인정보 파기 작업은 n = 1 (BT-27 A).</li>
+ *   <li>멈춘 작업: 사용 중지한 지 24시간이 지나면 다시 켤 때까지 하루에 한 번 알림 (구현 IM-655 A).</li>
  * </ol>
  * 알림은 작업 행 마지막 알림 칸을 조건부 UPDATE로 잡은 트랜잭션에서만 요청한다(같은 사유는 재알림 간격 안에 한 번, 감시가 둘이어도 한 번).
  * 찾은 건은 테이블에 남기지 않는다 (BT-16 A). 작업 1건 = 트랜잭션 1개.
@@ -32,6 +33,9 @@ public class BatchMonitorService {
 
     public static final String JOB = "BATCH_MONITOR";
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
+    private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("MM-dd HH:mm");
+    /** 멈춘 작업을 알리는 간격 (구현 IM-655 A) */
+    static final int STOPPED_ALERT_HOURS = 24;
     private static final List<String> FAILED = List.of("FAILED", "PARTIAL_FAILED", "ABORTED");
 
     private final BatchRunner runner;
@@ -76,7 +80,8 @@ public class BatchMonitorService {
         for (MonitorJob j : jobs.values().stream().sorted(java.util.Comparator.comparingLong(x -> x.batchJobId)).toList()) {
             if (j.jobCd.equals(JOB) || j.lastStartedAt == null) continue;
             boolean pii = "Y".equals(j.piiPurgeYn);
-            LocalDateTime due = j.lastStartedAt.plusMinutes(j.expectedIntervalMinuteCnt).plus(pii ? java.time.Duration.ZERO : m.missedRunMargin());
+            LocalDateTime base = j.useStatusChangedAt != null && j.useStatusChangedAt.isAfter(j.lastStartedAt) ? j.useStatusChangedAt : j.lastStartedAt;
+            LocalDateTime due = base.plusMinutes(j.expectedIntervalMinuteCnt).plus(pii ? java.time.Duration.ZERO : m.missedRunMargin());
             if (!runningJobs.contains(j.batchJobId) && due.isBefore(now)) {
                 found.add(new Finding(j, "MISSED_RUN", j.lastRunId, "마지막 시작 " + j.lastStartedAt.withNano(0), null));
             }
@@ -87,6 +92,20 @@ public class BatchMonitorService {
             }
         }
         ctx.each(found, f -> f.job.jobCd + ":" + f.reason, f -> handle(ctx, f, now) ? Outcome.SUCCESS : Outcome.SKIPPED);
+        ctx.each(mapper.findStoppedJobs(now.minusHours(STOPPED_ALERT_HOURS)), j -> j.jobCd + ":" + BatchAlerts.STOPPED_TOO_LONG,
+                j -> remindStopped(ctx, j, now) ? Outcome.SUCCESS : Outcome.SKIPPED);
+    }
+
+    /**
+     * 다시 켜는 것을 잊은 작업 (구현 IM-655 A): 멈춘 시각부터 24시간마다 한 번. 발송 키에 멈춘 시각과 지난 일수를 넣어 같은 날 다시 보내지 않는다
+     * (작업 행의 마지막 알림 칸은 감시 사유 값만 받아 쓰지 않는다).
+     */
+    private boolean remindStopped(BatchContext ctx, StoppedJob j, LocalDateTime now) {
+        long days = java.time.Duration.between(j.useStatusChangedAt, now).toHours() / STOPPED_ALERT_HOURS;
+        int sent = tx.execute(s -> alerts.send(j.batchJobId, j.jobCd, BatchAlerts.STOPPED_TOO_LONG, j.useStatusChangedAt.format(MINUTE) + "-" + days, null,
+                j.useStatusChangedAt.format(SHOWN) + "에 중지, 사유: " + (j.stopReasonCn.length() > 100 ? j.stopReasonCn.substring(0, 100) + "…" : j.stopReasonCn)));
+        if (sent > 0) ctx.count(BatchAlerts.STOPPED_TOO_LONG.toLowerCase());
+        return sent > 0;
     }
 
     private boolean handle(BatchContext ctx, Finding f, LocalDateTime now) {

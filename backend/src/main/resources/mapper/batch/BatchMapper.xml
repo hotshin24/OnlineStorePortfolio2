@@ -28,6 +28,17 @@
                           AND BATCH_RUN_STATUS_CD IN ('RUNNING', 'SUCCEEDED', 'PARTIAL_FAILED') AND EXECUTION_TRIGGER_CD &lt;&gt; 'RERUN')
     </select>
 
+    <select id="existsDisabledSkip" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = #{jobId} AND BATCH_RUN_STATUS_CD = 'SKIPPED'
+                          AND STARTED_AT &gt;= #{from} AND ERROR_SUMMARY_CN = #{summary})
+    </select>
+
+    <select id="findStoppedJobs" resultType="com.shop.batch.StoppedJob">
+        SELECT BATCH_JOB_ID, JOB_CD, USE_STATUS_CHANGED_AT, STOP_REASON_CN FROM SYS_BATCH_JOB
+         WHERE USE_YN = 'N' AND DELETED_AT IS NULL AND USE_STATUS_CHANGED_AT &lt;= #{before}
+         ORDER BY BATCH_JOB_ID
+    </select>
+
     <select id="existsRerunOf" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN WHERE RERUN_OF_BATCH_RUN_ID = #{runId} AND BATCH_RUN_STATUS_CD &lt;&gt; 'SKIPPED')
     </select>
@@ -72,7 +83,7 @@
     </update>
 
     <select id="findMonitorJobs" resultType="com.shop.batch.MonitorJob">
-        SELECT j.BATCH_JOB_ID, j.JOB_CD, j.EXPECTED_INTERVAL_MINUTE_CNT, j.PII_PURGE_YN, j.LAST_ALERTED_AT, j.LAST_ALERT_REASON_CD,
+        SELECT j.BATCH_JOB_ID, j.JOB_CD, j.EXPECTED_INTERVAL_MINUTE_CNT, j.PII_PURGE_YN, j.LAST_ALERTED_AT, j.LAST_ALERT_REASON_CD, j.USE_STATUS_CHANGED_AT,
                (SELECT MAX(r.STARTED_AT) FROM SYS_BATCH_RUN r WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID) AS LAST_STARTED_AT,
                (SELECT MAX(r.BATCH_RUN_ID) FROM SYS_BATCH_RUN r WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID) AS LAST_RUN_ID
           FROM SYS_BATCH_JOB j

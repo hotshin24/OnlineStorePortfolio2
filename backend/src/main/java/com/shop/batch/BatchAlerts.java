@@ -23,10 +23,13 @@ public class BatchAlerts {
 
     /** 매일 검증 위반 사유 (구현 상수, 작업 행 마지막 알림 칸 CHECK 값 목록에는 없음, 구현 IM-252 A) */
     public static final String CHECK_VIOLATION = "CHECK_VIOLATION";
+    /** 멈춘 지 24시간이 지난 작업 (구현 상수, 구현 IM-655 A) */
+    public static final String STOPPED_TOO_LONG = "STOPPED_TOO_LONG";
     public static final String MENU = "SYS_BATCH";
 
     static final Map<String, String> LABEL = Map.of(
-            "STALLED_RUN", "멈춘 실행", "MISSED_RUN", "빠진 실행", "CONSECUTIVE_FAILURE", "연속 실패", CHECK_VIOLATION, "매일 검증 위반");
+            "STALLED_RUN", "멈춘 실행", "MISSED_RUN", "빠진 실행", "CONSECUTIVE_FAILURE", "연속 실패", STOPPED_TOO_LONG, "멈춘 채 24시간 지남",
+            CHECK_VIOLATION, "매일 검증 위반");
 
     private static final Logger log = LoggerFactory.getLogger(BatchAlerts.class);
 
@@ -47,7 +50,7 @@ public class BatchAlerts {
     /**
      * 알림 요청 (호출자 트랜잭션 필수). 받는 사람이 없으면 경고 로그만.
      *
-     * @return 요청한 건수
+     * @return 새로 요청한 건수 (같은 발송 키가 이미 있으면 세지 않음)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int send(long jobId, String jobCd, String reason, String part, Long runId, String detail) {
@@ -60,10 +63,13 @@ public class BatchAlerts {
         vars.put("작업코드", jobCd);
         vars.put("사유", LABEL.getOrDefault(reason, reason) + (detail == null ? "" : " (" + detail + ")"));
         vars.put("실행번호", runId == null ? "-" : runId.toString());
+        int sent = 0;
         for (long admin : to) {
             String key = NotificationType.SYS_BATCH_MONITOR_ALERT.name() + ":" + jobId + ":" + reason + ":" + part + ":" + admin;
+            if (notifications.requested(key)) continue;
+            sent++;
             notifications.request(NotificationType.SYS_BATCH_MONITOR_ALERT, Recipient.admin(admin), key, "SYS_BATCH_JOB", jobId, vars);
         }
-        return to.size();
+        return sent;
     }
 }

@@ -13,6 +13,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -135,6 +136,26 @@ public class AdminQueryController {
                 new Paging(page, size), scopes.contains(-1L) ? null : scopes);
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "DLV_SHIPMENT", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
+    }
+
+    /** 출고 목록 엑셀 (구현 IM-650 A~IM-653 A): 화면 목록과 같은 조건, 담당 창고만, 사유 필수. 개인정보가 없어 접속 기록 없음 */
+    @GetMapping("/shipments/export")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "EXPORT")
+    public ResponseEntity<byte[]> exportShipments(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req,
+                          @RequestParam(required = false) String excelReason,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                          @RequestParam(required = false) String status, @RequestParam(required = false) Long warehouseId,
+                          @RequestParam(required = false) String orderNo, @RequestParam(required = false) String shipmentNo,
+                          @RequestParam(required = false) String trackingNo,
+                          @RequestParam(required = false) String reason, @RequestParam(required = false) String serviceType,
+                          @RequestParam(defaultValue = "false") boolean holdOnly, @RequestParam(defaultValue = "false") boolean openOnly,
+                          @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "false") boolean dueSoon,
+                          @RequestParam(defaultValue = "false") boolean shortageOnly, @RequestParam(required = false) String sort) {
+        if (warehouseId != null) authz.requireWarehouses(p.adminUserId(), List.of(warehouseId));
+        List<Long> scopes = authz.warehouseScopes(p.adminUserId());
+        return AdminPaymentController.xlsx(queries.exportShipments(new AdminQueryService.ShipmentSearch(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo,
+                        reason, serviceType, holdOnly, openOnly, overdue, dueSoon, shortageOnly, sort),
+                excelReason, scopes.contains(-1L) ? null : scopes, p.adminUserId(), req.getRemoteAddr()));
     }
 
     @GetMapping("/shipments/{shipmentRequestId}")

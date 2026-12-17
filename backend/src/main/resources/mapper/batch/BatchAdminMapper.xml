@@ -73,6 +73,31 @@
         SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = #{jobId} AND BATCH_RUN_STATUS_CD = 'RUNNING')
     </select>
 
+    <!-- 작업 행의 수정 일시는 실행할 때마다 바뀌므로, 먼저 고친 사람이 있는지는 운영 칸의 값으로 본다 (구현 IM-657 A) -->
+    <update id="stopJob">
+        UPDATE SYS_BATCH_JOB
+           SET USE_YN = 'N', USE_STATUS_CHANGED_AT = #{changedAt}, STOP_REASON_CN = #{stopReasonCn}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{batchJobId} AND USE_YN = 'Y' AND USE_STATUS_CHANGED_AT &lt;=&gt; #{seenChangedAt}
+    </update>
+
+    <update id="resumeJob">
+        UPDATE SYS_BATCH_JOB
+           SET USE_YN = 'Y', USE_STATUS_CHANGED_AT = #{changedAt}, STOP_REASON_CN = NULL, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{batchJobId} AND USE_YN = 'N' AND USE_STATUS_CHANGED_AT &lt;=&gt; #{seenChangedAt}
+    </update>
+
+    <update id="updateSettings">
+        UPDATE SYS_BATCH_JOB
+           SET EXECUTION_LIMIT_MINUTE_CNT = #{executionLimitMinuteCnt}, NO_PROGRESS_LIMIT_MINUTE_CNT = #{noProgressLimitMinuteCnt},
+               RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{batchJobId} AND EXECUTION_LIMIT_MINUTE_CNT = #{seenExecutionLimitMinuteCnt}
+           AND NO_PROGRESS_LIMIT_MINUTE_CNT = #{seenNoProgressLimitMinuteCnt} AND RESPONSIBLE_ADMIN_USER_ID &lt;=&gt; #{seenResponsibleAdminUserId}
+    </update>
+
+    <select id="isActiveAdmin" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminId} AND ADMIN_USER_STATUS_CD = 'ACTIVE')
+    </select>
+
     <update id="callJob" statementType="CALLABLE">
         {CALL ${proc}(#{trigger}, #{adminId,jdbcType=BIGINT}, #{baseDt,jdbcType=DATE}, #{rerunOf,jdbcType=BIGINT})}
     </update>
