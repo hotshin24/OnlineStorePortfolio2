@@ -1,6 +1,9 @@
 package com.shop.order.service;
 
+import com.shop.common.actor.ActorContext;
+import com.shop.common.actor.ActorType;
 import com.shop.common.persistence.Audited;
+import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
@@ -30,8 +33,10 @@ public class OrderNotices implements NotificationBusinessApplier {
 
     private final NotificationService notifications;
     private final OrderMapper mapper;
+    private final NotificationPolicy policy;
 
-    public OrderNotices(NotificationService notifications, OrderMapper mapper) {
+    public OrderNotices(NotificationService notifications, OrderMapper mapper, NotificationPolicy policy) {
+        this.policy = policy;
         this.notifications = notifications;
         this.mapper = mapper;
     }
@@ -51,17 +56,33 @@ public class OrderNotices implements NotificationBusinessApplier {
     }
 
     /**
-     * 계약 서면 다시 보내기 (관리자, IM-234 A): 발송 키 ORD_CONTRACT_DOCUMENT:{주문 ID}:{재발송 차수}, 차수 = 지금까지 다시 보낸 수 + 1.
-     * 최대 횟수는 ORDER_POLICY.CONTRACT_DOC_RESEND_MAX (설정값). 넘으면 null.
+     * 계약 서면 다시 보내기. 발송 키 ORD_CONTRACT_DOCUMENT:{주문 ID}:{재발송 차수}, 차수는 자동·관리자를 통틀어 이어서 매긴다.
+     * 한도는 부르는 쪽 행위자(배치 BATCH, 관리자 ADMIN)마다 따로 ORDER_POLICY.CONTRACT_DOC_RESEND_MAX (구현 IM-234 A, IM-601 A). 넘으면 null.
+     * 호출자가 주문 행을 잠가 차수가 겹치지 않는다.
      * @return 새 발송 행 ID
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Long resendContract(long orderId, String orderNo, long memberId, int resendMax) {
-        String prefix = NotificationType.ORD_CONTRACT_DOCUMENT.name() + ":" + orderId + ":";
-        int n = notifications.countRequests(prefix);
-        if (n >= resendMax) return null;
-        return notifications.request(NotificationType.ORD_CONTRACT_DOCUMENT, Recipient.member(memberId), prefix + (n + 1),
+    public Long resendContract(long orderId, String orderNo, long memberId) {
+        String prefix = contractPrefix(orderId);
+        if (notifications.countRequestsBy(prefix, ActorContext.current().type().name()) >= policy.contractDocResendMax()) return null;
+        return notifications.request(NotificationType.ORD_CONTRACT_DOCUMENT, Recipient.member(memberId), prefix + (notifications.countRequests(prefix) + 1),
                 "ORD_ORDER", orderId, Map.of("주문번호", orderNo));
+    }
+
+    /**
+     * 계약 서면의 최종 실패 알림 (구현 IM-602 A, 주문 OC-118 A): 이미 교부됐거나 자동 재발송이 남아 있으면 보내지 않는다.
+     * 자동 한도를 다 쓴 뒤의 실패와 관리자가 보낸 것의 실패만 알린다.
+     */
+    @Override
+    public boolean alertOnFinalFailure(NotificationSendRow failed) {
+        if (failed.type() != NotificationType.ORD_CONTRACT_DOCUMENT) return true;
+        if (mapper.existsContractIssued(failed.businessRefId)) return false;
+        if (ActorType.ADMIN.name().equals(notifications.requesterTypeCd(failed.sendKeyVal))) return true;
+        return notifications.countRequestsBy(contractPrefix(failed.businessRefId), ActorType.BATCH.name()) >= policy.contractDocResendMax();
+    }
+
+    private static String contractPrefix(long orderId) {
+        return NotificationType.ORD_CONTRACT_DOCUMENT.name() + ":" + orderId + ":";
     }
 
     /** 결품 트랜잭션에서 (OC-324 A): 통지 차수 = 그 주문 상품에 지금까지 요청한 수 + 1 */

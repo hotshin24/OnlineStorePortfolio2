@@ -31,6 +31,8 @@ import java.util.Map;
  *       키 PAY_MONITOR_ALERT:{감시 항목}:{5분 구간 시작 yyyyMMddHHmm}:{관리자 ID}</li>
  *   <li>그날 실패·만료 가운데 기타 사유 비율이 기준을 넘으면(그날 20건 미만이면 판단 안 함) 하루 한 번:
  *       키 PAY_MONITOR_ALERT:OTHER_FAILURE_RATE:{yyyyMMdd}:{관리자 ID} (구현 IM-333 A, 알림 설계 넘김)</li>
+ *   <li>보관 기한(12개월)이 지나도 처리가 끝나지 않은 웹훅(운영 검토 필요 포함)이 1건이라도 있으면 하루 한 번 (PYC-152 A, 구현 IM-609 A):
+ *       정리 작업 PAY_WEBHOOK_INBOX_PURGE는 이 행을 남기고, 알림은 여기서 보낸다. 키 PAY_MONITOR_ALERT:WEBHOOK_OVER_RETENTION:{yyyyMMdd}:{관리자 ID}</li>
  *   <li>받는 사람: 효력 있는 역할로 (PAY_PAYMENT, WRITE)를 가진 사용 중 관리자, 없으면 (SYS_BATCH, READ) 관리자 (구현 IM-332 A)</li>
  * </ul>
  * 같은 키는 알림 요청이 한 번만 만든다(발송 키 UK). 데이터는 세기만 하고 고치지 않는다.
@@ -40,9 +42,10 @@ public class PaymentMonitorService {
 
     public static final String JOB = "PAY_MONITOR";
     public static final List<String> BACKLOG_ITEMS = List.of("UNKNOWN_APPROVAL", "UNKNOWN_CANCEL", "WEBHOOK_BACKLOG", "REFUND_RETRY_BACKLOG");
+    public static final String OLD_WEBHOOK_ITEM = "WEBHOOK_OVER_RETENTION";
     public static final String RATE_ITEM = "OTHER_FAILURE_RATE";
     static final Map<String, String> LABEL = Map.of("UNKNOWN_APPROVAL", "결과 불명 승인", "UNKNOWN_CANCEL", "결과 불명 취소",
-            "WEBHOOK_BACKLOG", "웹훅 미처리", "REFUND_RETRY_BACKLOG", "환불 재시도 대기", RATE_ITEM, "기타 실패 비율");
+            "WEBHOOK_BACKLOG", "웹훅 미처리", "REFUND_RETRY_BACKLOG", "환불 재시도 대기", RATE_ITEM, "기타 실패 비율", OLD_WEBHOOK_ITEM, "보관 기한 지난 미처리 웹훅");
     private static final DateTimeFormatter MIN = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter SHOW = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -81,6 +84,9 @@ public class PaymentMonitorService {
                 note(ctx, item, n, sent);
             }
         }
+        // 보관 기한이 지난 미처리 웹훅 (하루 한 번, IM-609 A). 정리 작업과 같은 경계: 수신 일시 < 오늘 0시 − 보관 개월
+        long old = mapper.countBacklog(OLD_WEBHOOK_ITEM, now.toLocalDate().minusMonths(props.webhookRetentionMonths()).atStartOfDay());
+        if (old > 0) note(ctx, OLD_WEBHOOK_ITEM, old, alert(OLD_WEBHOOK_ITEM, now.toLocalDate().format(DAY), old, "1건, 수신 뒤 " + props.webhookRetentionMonths() + "개월 넘은 행", now));
         // 그날 기타 실패 비율 (하루 한 번, IM-333 A)
         LocalDateTime dayStart = now.toLocalDate().atStartOfDay();
         Map<String, Object> f = mapper.failureCounts(dayStart, now);

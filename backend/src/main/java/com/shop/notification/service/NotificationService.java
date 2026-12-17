@@ -93,6 +93,18 @@ public class NotificationService {
         return mapper.countFirstAttempts(sendKeyPrefix);
     }
 
+    /** 위와 같되 요청한 행위자 유형(BATCH, ADMIN)별로 센다: 계약 서면 자동·관리자 재발송 한도를 따로 (구현 IM-601 A) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int countRequestsBy(String sendKeyPrefix, String actorTypeCd) {
+        return mapper.countFirstAttemptsBy(sendKeyPrefix, actorTypeCd);
+    }
+
+    /** 발송 키의 시도 1을 요청한 행위자 유형. 대체 행은 발송 배치가 만들어 시도 1로 본다 (구현 IM-602 A) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String requesterTypeCd(String sendKey) {
+        return mapper.findRequesterTypeCd(sendKey);
+    }
+
     /**
      * 인증번호 문자·이메일 (시스템 SY-47 A, SY-49 A, 구현 IM-233 A). 대기열을 거치지 않는다 (아래 sendDirectNow).
      *

@@ -1,4 +1,4 @@
--- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 681개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 682개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A). 번호는 도메인 공통코드 생성기가 매긴 그대로다(CM-9 A).
 SET NAMES utf8mb4;
 
@@ -822,7 +822,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104645, 1641, 'NOTIFICATION_TYPE', 'SCM_UNIDENTIFIED_LONG_KEEP_ALERT', '미확인 물품 장기 보관 법무 검토 관리자 알림 (하루 1건, 입고 365일)', 'Unidentified Goods Long Keep Legal Review Alert', '광고성 N · 대체 순서 EMAIL · 우선순위 3 · 보관 정책값 기본 (12개월) (창고 WC-197 A·WC-199 A, 배치 BT-54 A, 관리자 AD-35 A, NT-52 A, NT-53 A (처분은 하지 않음))', 550, 'Y', 'N', 'EMAIL', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (104646, 1641, 'NOTIFICATION_TYPE', 'PAY_POINT_CLAWBACK_SHORTAGE', '리뷰 적립 회수 부족 관리자 알림 (건마다)', 'Review Point Clawback Shortage Alert', '광고성 N · 대체 순서 EMAIL · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 PYC-210 A, NT-17 A, NT-54 B (회수 트랜잭션이 요청, 회원·부족 금액은 템플릿 변수))', 560, 'Y', 'N', 'EMAIL', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (104647, 1641, 'NOTIFICATION_TYPE', 'MBR_PASSWORD_RESET_LINK', '비밀번호 재설정 링크', 'Password Reset Link', '광고성 N · 채널 EMAIL (대체 없음, 이메일 하나 (NT-57 A)) · 우선순위 1 · 보관 정책값 기본 (12개월) (회원 6-3 C, C-295 A, NT-57 A (인증번호처럼 대기열 없이 요청이 바로 호출, 토큰 원문은 변수 JSON에 넣지 않음))', 570, 'Y', 'N', 'EMAIL', NULL, '1', NULL, 'SYSTEM', 'FLYWAY:V18'),
-(104648, 1641, 'NOTIFICATION_TYPE', 'PAY_REFUND_COMPLETED', '환불 완료 안내', 'Refund Completed Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 PYC-219, NT-60 A, 전자상거래법 18조 3항 단서 (환불 요청이 완료되는 트랜잭션이 요청, 고객 취소·반품·결품 환불 모두, 수단별 금액은 템플릿 변수))', 580, 'Y', 'N', 'ALIMTALK,LMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18');
+(104648, 1641, 'NOTIFICATION_TYPE', 'PAY_REFUND_COMPLETED', '환불 완료 안내', 'Refund Completed Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 PYC-219, NT-60 A, 전자상거래법 18조 3항 단서 (환불 요청이 완료되는 트랜잭션이 요청, 고객 취소·반품·결품 환불 모두, 수단별 금액은 템플릿 변수))', 580, 'Y', 'N', 'ALIMTALK,LMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
+(104649, 1641, 'NOTIFICATION_TYPE', 'ORD_SUPPLY_DEADLINE_ALERT', '공급 기한 감시 관리자 알림 (하루 1건)', 'Supply Deadline Alert', '광고성 N · 대체 순서 EMAIL → SMS · 우선순위 3 · 보관 정책값 기본 (12개월) (주문 OC-247 A·OC-361 A, NT-17 A, NT-64 A (보내는 작업 ORD_SUPPLY_DEADLINE_MONITOR, 구현 IM-603 A~IM-605 A))', 590, 'Y', 'N', 'EMAIL,SMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18');
 -- NOTIFICATION_CHANNEL 알림 채널
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102742, 1642, 'NOTIFICATION_CHANNEL', 'ALIMTALK', '카카오 알림톡', 'KakaoTalk AlimTalk', '카카오 승인 템플릿으로만 보냄. 도달 결과가 옴 (선행 13-3)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),

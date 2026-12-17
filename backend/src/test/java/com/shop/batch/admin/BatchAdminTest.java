@@ -122,14 +122,15 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 24, DB 이벤트 9, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(1차 43개 모두: 앱 26, DB 이벤트 17, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(24);
+        assertThat(jobs.codes()).hasSize(26);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
-        assertThat(list.stream().filter(j -> "ORD_TEN_YEAR_PURGE".equals(j.jobCd)).allMatch(j -> !j.runnable)).isTrue();
+        assertThat(list).allMatch(j -> j.runnable);   // 1차 작업은 모두 코드가 있다 (구현 IM-600 A~IM-610 A)
+        assertThat(BatchAdminService.PROCEDURES).hasSize(17);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
                 + " WHERE r.BATCH_RUN_ID = ?", String.class, running);
@@ -165,7 +166,13 @@ class BatchAdminTest {
         assertError(() -> service.manualRun("PAY_MONITOR", TODAY, ROOT), ErrorCode.BATCH_BASE_DATE_INVALID);
         assertError(() -> service.manualRun("SYS_STAT_DAILY_AGGREGATE", TODAY, ROOT), ErrorCode.BATCH_BASE_DATE_INVALID);
         assertError(() -> service.manualRun("NO_SUCH_JOB", null, ROOT), ErrorCode.BATCH_JOB_NOT_FOUND);
-        assertError(() -> service.manualRun("ORD_TEN_YEAR_PURGE", null, ROOT), ErrorCode.BATCH_JOB_NOT_IMPLEMENTED);
+        // 코드가 없는 작업: 1차에는 없어 작업 코드를 잠시 바꿔 시험한다 (끝나면 restore가 되돌림)
+        jdbc.update("UPDATE SYS_BATCH_JOB SET JOB_CD = 'TEST_NO_CODE' WHERE JOB_CD = 'ORD_TEN_YEAR_PURGE'");
+        try {
+            assertError(() -> service.manualRun("TEST_NO_CODE", null, ROOT), ErrorCode.BATCH_JOB_NOT_IMPLEMENTED);
+        } finally {
+            jdbc.update("UPDATE SYS_BATCH_JOB SET JOB_CD = 'ORD_TEN_YEAR_PURGE' WHERE JOB_CD = 'TEST_NO_CODE'");
+        }
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
                 + " WHERE r.BATCH_RUN_ID = ?", String.class, runningRun());
         assertError(() -> service.manualRun(runningJob, null, ROOT), ErrorCode.BATCH_JOB_RUNNING);

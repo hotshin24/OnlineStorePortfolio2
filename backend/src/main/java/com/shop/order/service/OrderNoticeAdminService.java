@@ -54,9 +54,9 @@ public class OrderNoticeAdminService {
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
         if (o.memberId == null || NOT_PAID.contains(o.orderStatusCd))
             throw new BusinessException(ErrorCode.CONTRACT_DOC_RESEND_NOT_ALLOWED, "결제가 끝난 회원 주문만 계약 서면을 다시 보낼 수 있습니다.");
-        Long id = notices.resendContract(o.orderId, o.orderNo, o.memberId, props.contractDocResendMax());
+        Long id = notices.resendContract(o.orderId, o.orderNo, o.memberId);
         if (id == null)
-            throw new BusinessException(ErrorCode.CONTRACT_DOC_RESEND_LIMIT, "계약 서면은 " + props.contractDocResendMax() + "번까지 다시 보낼 수 있습니다.");
+            throw new BusinessException(ErrorCode.CONTRACT_DOC_RESEND_LIMIT, "계약 서면은 관리자가 " + props.contractDocResendMax() + "번까지 다시 보낼 수 있습니다.");
         NotificationSendRow r = query.find(id);
         return Map.of("notificationSendId", id, "sendKey", r.sendKeyVal, "channel", r.notificationChannelCd, "status", r.notificationSendStatusCd);
     }

@@ -56,7 +56,13 @@ public class BatchAdminService {
             Map.entry("PRD_SALES_AGGREGATE", "PRD_SALES_AGGREGATE_RUN"),
             Map.entry("DLV_NON_ORDER_PURGE", "DLV_NON_ORDER_PURGE_RUN"),
             Map.entry("ORD_EXPIRED_ORDER_PURGE", "ORD_EXPIRED_ORDER_PURGE_RUN"),
-            Map.entry("ORD_PII_PURGE", "ORD_PII_PURGE_RUN"));   // 주문 정리 2개는 구현 IM-454 A·IM-458 A·IM-459 A, V17
+            Map.entry("ORD_PII_PURGE", "ORD_PII_PURGE_RUN"),   // 주문 정리 2개는 구현 IM-454 A·IM-458 A·IM-459 A, V17
+            Map.entry("ORD_REQUEST_IP_PURGE", "ORD_REQUEST_IP_PURGE_RUN"),   // 아래 6개는 구현 IM-607 A·IM-608 A, V26
+            Map.entry("PAY_WEBHOOK_INBOX_PURGE", "PAY_WEBHOOK_INBOX_PURGE_RUN"),
+            Map.entry("DLV_CANCELED_REQUEST_PURGE", "DLV_CANCELED_REQUEST_PURGE_RUN"),
+            Map.entry("INV_COMMITMENT_PURGE", "INV_COMMITMENT_PURGE_RUN"),
+            Map.entry("BATCH_RUN_PURGE", "BATCH_RUN_PURGE_RUN"),
+            Map.entry("ORD_TEN_YEAR_PURGE", "ORD_TEN_YEAR_PURGE_RUN"));
     /** 기준 일자를 골라 그날을 다시 집계하는 작업 (IM-432 A ②) */
     static final Set<String> DATE_JOBS = Set.of("SYS_STAT_DAILY_AGGREGATE", "PRD_SALES_AGGREGATE");
     private static final Set<String> RERUNNABLE = Set.of("SUCCEEDED", "PARTIAL_FAILED", "FAILED", "ABORTED");

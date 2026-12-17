@@ -20,6 +20,15 @@
         SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
     </select>
 
+    <select id="countFirstAttemptsBy" resultType="int">
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND
+         WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1 AND CREATED_BY_TYPE_CD = #{actorTypeCd}
+    </select>
+
+    <select id="findRequesterTypeCd" resultType="string">
+        SELECT CREATED_BY_TYPE_CD FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = #{sendKey} AND SEND_ATTEMPT_SN = 1
+    </select>
+
     <!-- 지금 쓰는 템플릿: 승인, 사용 시작 ≤ 지금, 사용 종료 NULL 또는 지금보다 뒤 (NT-10 A) -->
     <select id="findCurrentTemplate" resultType="com.shop.notification.domain.NotificationTemplateRow">
         SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,

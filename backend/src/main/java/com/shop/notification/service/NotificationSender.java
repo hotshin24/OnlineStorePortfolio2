@@ -297,6 +297,8 @@ public class NotificationSender {
             return;
         }
         if (!type.legalNotice) return;
+        NotificationBusinessApplier business = applier(failed);
+        if (business != null && !business.alertOnFinalFailure(failed)) return;   // 업무 모듈이 다시 보낼 예정 (구현 IM-602 A)
         NotificationTemplateRow t = mapper.findCurrentTemplate(NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.name(), "EMAIL", now);
         if (t == null) {
             log.error("법정 통지 최종 실패 {} 관리자 알림 템플릿이 없습니다", failed.notificationSendId);

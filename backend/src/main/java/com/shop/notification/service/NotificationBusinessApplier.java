@@ -15,4 +15,12 @@ public interface NotificationBusinessApplier {
 
     /** @param at 도달 시각, 도달 결과가 없는 채널(이메일)은 접수 시각 (회원 C-265 A와 같은 기준) */
     void apply(NotificationSendRow row, LocalDateTime at);
+
+    /**
+     * 법정 통지의 모든 채널이 실패했을 때 관리자에게 최종 실패 알림을 보낼지 (NT-20 A). 업무 모듈이 스스로 다시 보낼 예정이면 false
+     * (계약 서면: 자동 재발송이 남아 있으면 보내지 않음, 구현 IM-602 A). 실패를 기록하는 트랜잭션 안에서 부르므로 읽기만 한다.
+     */
+    default boolean alertOnFinalFailure(NotificationSendRow failed) {
+        return true;
+    }
 }

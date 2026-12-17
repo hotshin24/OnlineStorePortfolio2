@@ -278,7 +278,7 @@ JOBS = [
  ('ORD_GIFT_INPUT_EXPIRY', '선물 입력 기한 경과 처리', 'ORD', _M, '10분마다', 10, 10, 5, 'N', 0, None, None, '주문 OC-194 A'),
  ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A'),
  ('ORD_WRITTEN_NOTICE_RESEND', '서면 미교부 주문 다시 보내기', 'ORD', _M, '30분마다', 30, 10, 5, 'N', 0, None, None, '주문 OC-117 A, OC-118 A'),
- ('ORD_REQUEST_IP_PURGE', '주문 요청 IP 3개월 지움', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A'),
+ ('ORD_REQUEST_IP_PURGE', '주문·결제 요청 IP 지움 (주문 3개월, 결제 6개월)', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A, 결제 8-5 B, BT-70 A'),
  ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A. 2차에 클레임 단계: 주문 행보다 먼저 클레임 번호를 `SYS_RESERVED_KEY`(유형 `CLAIM_NO`)로 옮긴 뒤 상태 이력 → 클레임 상품 → 정산 상세 → 클레임 순으로 같은 트랜잭션에서 지움 (클레임 CL-3 A·CL-40 A, 시스템 SY-50 A, BT-41 A). 3차에 리뷰 단계: 주문 상품보다 먼저 리뷰 미디어·신고·도움돼요 → 리뷰와 그 리뷰의 상태 이력 (리뷰 PM-140 A, 시스템 SY-57 A, BT-48 A)'),
  ('ORD_DAILY_CHECK', '주문 매일 검증', 'ORD', _M, '매일 05:20', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-131 A, OC-253 A, OC-316 A'),
  ('PAY_RECON', 'PG 대사', 'PAY', _M, '매일 04:00', 1440, 60, 10, 'Y', 3, 10, None, '결제 7-3 B'),

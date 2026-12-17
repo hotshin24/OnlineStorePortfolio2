@@ -1,0 +1,218 @@
+package com.shop.batch;
+
+import com.shop.TestcontainersConfiguration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 1차 정리 작업 6개 V26 (구현 IM-607 A·IM-608 A·IM-610 A): 작업마다 지울 행과 남길 행의 경계.
+ * 프로시저가 안에서 커밋하므로, 시작 전에 건드리는 테이블을 통째로 복사해 두고 끝나면 되돌린다. 날짜는 DB의 CURDATE() 기준 상대 값.
+ */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import(TestcontainersConfiguration.class)
+class PurgeJobsTest {
+
+    static final List<String> TABLES = List.of("ORD_ORDER", "ORD_ORDER_DETAIL", "ORD_MEMBER_ORDER_DETAIL", "ORD_ORDER_ITEM", "ORD_ORDER_ITEM_DETAIL",
+            "ORD_ORDER_ITEM_STATUS_HIST", "ORD_ORDER_RECORD", "PAY_PAYMENT", "PAY_PAYMENT_PROCESSING", "PAY_PAYMENT_METHOD_DETAIL", "PAY_PAYMENT_CANCEL",
+            "PAY_PAYMENT_CANCEL_DETAIL", "PAY_REFUND_REQUEST", "PAY_PG_WEBHOOK_INBOX", "DLV_SHIPMENT_REQUEST", "DLV_SHIPMENT_REQUEST_ITEM", "DLV_SHIPMENT",
+            "DLV_WAYBILL", "DLV_WAYBILL_ITEM", "DLV_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "SYS_NOTIFICATION_SEND",
+            "SYS_RESERVED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB");
+
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void copy() {
+        for (String t : TABLES) {
+            jdbc.execute("DROP TABLE IF EXISTS ZZ_" + t);
+            jdbc.execute("CREATE TABLE ZZ_" + t + " AS SELECT * FROM " + t);
+        }
+    }
+
+    @AfterEach
+    void restore() {
+        jdbc.execute((ConnectionCallback<Void>) c -> {
+            try (Statement s = c.createStatement()) {
+                s.execute("SET FOREIGN_KEY_CHECKS = 0");
+                try {
+                    for (String t : TABLES) {
+                        String cols;
+                        try (var rs = s.executeQuery("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS"
+                                + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" + t + "' AND EXTRA NOT IN ('VIRTUAL GENERATED', 'STORED GENERATED')")) {
+                            rs.next();
+                            cols = rs.getString(1);
+                        }
+                        s.execute("DELETE FROM " + t);
+                        s.execute("INSERT INTO " + t + " (" + cols + ") SELECT " + cols + " FROM ZZ_" + t);
+                        s.execute("DROP TABLE ZZ_" + t);
+                    }
+                } finally {
+                    s.execute("SET FOREIGN_KEY_CHECKS = 1");
+                }
+            }
+            return null;
+        });
+    }
+
+    private String run(String job) {
+        // 기준 일자마다 한 번만 도는 작업 (BT-14 A): 같은 테스트 안에서 다시 돌릴 수 있게 앞 실행을 지운다
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ? AND r.BASE_DT = CURDATE()", job);
+        jdbc.execute("CALL " + job + "_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        Map<String, Object> r = jdbc.queryForMap("SELECT r.* FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
+                + " WHERE j.JOB_CD = ? ORDER BY r.BATCH_RUN_ID DESC LIMIT 1", job);
+        assertThat(r.get("BATCH_RUN_STATUS_CD")).as(String.valueOf(r.get("ERROR_SUMMARY_CN"))).isEqualTo("SUCCEEDED");
+        return String.valueOf(r.get("RESULT_SUMMARY_JSON"));
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    @Test
+    @DisplayName("요청 IP: 주문 3개월·결제 6개월이 된 날은 남기고 다음 날 지움, 처리 기록의 IP·기기 값도 (IM-607 A)")
+    void requestIp() {
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET ORDER_REQUEST_IP = '10.0.0.1' WHERE ORDER_ID IN (1, 2)");
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = CURDATE() - INTERVAL 3 MONTH - INTERVAL 1 SECOND WHERE ORDER_ID = 1");
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = CURDATE() - INTERVAL 3 MONTH WHERE ORDER_ID = 2");
+        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_REQUEST_IP = '10.0.0.2', CREATED_AT = CURDATE() - INTERVAL 6 MONTH");
+        long old = jdbc.queryForObject("SELECT MIN(PAYMENT_ID) FROM PAY_PAYMENT", Long.class);
+        jdbc.update("UPDATE PAY_PAYMENT SET CREATED_AT = CURDATE() - INTERVAL 6 MONTH - INTERVAL 1 SECOND WHERE PAYMENT_ID = ?", old);
+        long rec = jdbc.queryForObject("SELECT MIN(ORDER_RECORD_ID) FROM ORD_ORDER_RECORD WHERE REQUEST_CHANNEL_CD IS NOT NULL", Long.class);
+        jdbc.update("UPDATE ORD_ORDER_RECORD SET REQUEST_CHANNEL_CD = 'CUSTOMER_SCREEN', REQUEST_IP = '10.0.0.3', REQUEST_DEVICE_IDENTIFIER_VAL = 'dev',"
+                + " CREATED_AT = CURDATE() - INTERVAL 4 MONTH WHERE ORDER_RECORD_ID = ?", rec);
+
+        String s = run("ORD_REQUEST_IP_PURGE");
+        assertThat(s).contains("\"payments\": 1").contains("\"orderRecords\": 1");
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID = 1 AND ORDER_REQUEST_IP IS NULL")).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID = 2 AND ORDER_REQUEST_IP IS NOT NULL")).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_REQUEST_IP IS NULL")).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_RECORD WHERE ORDER_RECORD_ID = ? AND REQUEST_IP IS NULL AND REQUEST_DEVICE_IDENTIFIER_VAL IS NULL", rec)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("웹훅 수신함: 1년이 지나고 처리가 끝난 행만 지우고 미처리 행은 남겨 건수를 적음 (PYC-152 A)")
+    void webhookInbox() {
+        jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = CURDATE() - INTERVAL 12 MONTH - INTERVAL 1 SECOND WHERE PG_WEBHOOK_INBOX_ID IN (1, 3)");
+        jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = CURDATE() - INTERVAL 12 MONTH WHERE PG_WEBHOOK_INBOX_ID IN (2, 4)");
+        assertThat(run("PAY_WEBHOOK_INBOX_PURGE")).contains("\"deletedWebhooks\": 1").contains("\"keptUnprocessed\": 1");
+        assertThat(jdbc.queryForList("SELECT PG_WEBHOOK_INBOX_ID FROM PAY_PG_WEBHOOK_INBOX ORDER BY 1", Long.class)).contains(2L, 3L, 4L).doesNotContain(1L);
+    }
+
+    @Test
+    @DisplayName("취소된 출고 요청: 취소 + 5년이 지나고 운송장에 담긴 적 없는 요청만, 이력·요청 상품과 함께 (DC-173 A)")
+    void canceledRequests() {
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET REQUESTED_AT = '2019-01-01', CANCELED_AT = CURDATE() - INTERVAL 5 YEAR WHERE SHIPMENT_REQUEST_ID = 5");
+        assertThat(run("DLV_CANCELED_REQUEST_PURGE")).contains("\"deletedRequests\": 0");
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET CANCELED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE SHIPMENT_REQUEST_ID = 5");
+        jdbc.update("UPDATE DLV_WAYBILL_ITEM SET SHIPMENT_REQUEST_ITEM_ID = 7 WHERE WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4");   // 운송장에 담긴 적이 있으면 남김
+        assertThat(run("DLV_CANCELED_REQUEST_PURGE")).contains("\"deletedRequests\": 0");
+        jdbc.update("UPDATE DLV_WAYBILL_ITEM SET SHIPMENT_REQUEST_ITEM_ID = 4 WHERE WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 7");
+        assertThat(run("DLV_CANCELED_REQUEST_PURGE")).contains("\"deletedRequests\": 1");
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = 5")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = 5")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID IN (1, 2, 3, 4, 6)")).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("재고 확보: 확보 일시 + 5년이 지난 종결 확보만 이력과 함께, 진행 중이면 오래돼도 남김 (IC-403 A)")
+    void commitments() {
+        long withEvent = jdbc.queryForObject("SELECT MIN(e.STOCK_COMMITMENT_ID) FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c"
+                + " ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.STOCK_COMMITMENT_STATUS_CD = 'CLOSED'", Long.class);
+        long edge = jdbc.queryForObject("SELECT MIN(STOCK_COMMITMENT_ID) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED' AND STOCK_COMMITMENT_ID <> ?", Long.class, withEvent);
+        long open = jdbc.queryForObject("SELECT MIN(STOCK_COMMITMENT_ID) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED'", Long.class);
+        jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE STOCK_COMMITMENT_ID IN (?, ?)", withEvent, open);
+        jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = CURDATE() - INTERVAL 5 YEAR WHERE STOCK_COMMITMENT_ID = ?", edge);
+        assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 1").contains("\"keptOpen\": 1");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = ?", withEvent)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?", withEvent)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID IN (?, ?)", edge, open)).isEqualTo(2);
+    }
+
+    private long insertRun(String job, String startedAtExpr, Long rerunOf) {
+        jdbc.update("INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, EXECUTED_BY_ADMIN_USER_ID,"
+                + " RERUN_OF_BATCH_RUN_ID, ATTEMPT_SN, ONCE_PER_BASE_DATE_YN, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT BATCH_JOB_ID, 'FAILED', " + startedAtExpr + ", " + startedAtExpr + ", " + startedAtExpr + ", ?, ?, ?, ?, 'N', 'test', 'BATCH', JOB_CD FROM SYS_BATCH_JOB WHERE JOB_CD = ?",
+                rerunOf == null ? "SCHEDULED" : "RERUN", rerunOf == null ? null : 1L, rerunOf, rerunOf == null ? 1 : 2, job);
+        return jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
+    }
+
+    @Test
+    @DisplayName("배치 실행 이력: 일반 12개월, 개인정보 파기 작업 36개월, 지울 실행을 가리키는 재실행은 기한 전이어도 함께 (BT-23 A, BT-26 A)")
+    void batchRuns() {
+        long old = insertRun("PAY_DAILY_CHECK", "CURDATE() - INTERVAL 12 MONTH - INTERVAL 1 SECOND", null);
+        long rerun = insertRun("PAY_DAILY_CHECK", "CURDATE() - INTERVAL 12 MONTH + INTERVAL 1 HOUR", old);
+        long edge = insertRun("PAY_DAILY_CHECK", "CURDATE() - INTERVAL 12 MONTH", null);
+        long pii = insertRun("ORD_PII_PURGE", "CURDATE() - INTERVAL 35 MONTH", null);
+        long piiOld = insertRun("ORD_PII_PURGE", "CURDATE() - INTERVAL 36 MONTH - INTERVAL 1 SECOND", null);
+        assertThat(run("BATCH_RUN_PURGE")).contains("\"deletedRuns\": 3");
+        assertThat(jdbc.queryForList("SELECT BATCH_RUN_ID FROM SYS_BATCH_RUN", Long.class)).contains(edge, pii).doesNotContain(old, rerun, piiOld);
+    }
+
+    private void age(long orderId, String orderedAtExpr, boolean purged) {
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = " + orderedAtExpr + " WHERE ORDER_ID = ?", orderId);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = " + (purged ? "NOW(6)" : "NULL") + " WHERE ORDER_ID = ?", orderId);
+    }
+
+    private int orderRows(long orderId) {
+        return count("SELECT (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?) + (SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?)"
+                + " + (SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?) + (SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?)"
+                + " + (SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?)", orderId, orderId, orderId, orderId, orderId);
+    }
+
+    @Test
+    @DisplayName("주문 10년: 10년이 된 날은 남기고 다음 날 주문·결제·환불·출고 행을 함께 지우고 번호 3종을 보관, 개인정보 파기 전·알림이 가리키는 주문은 건너뜀 (IM-608 A)")
+    void tenYears() {
+        List<String> payNos = jdbc.queryForList("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = 7", String.class);
+        List<String> cancelNos = jdbc.queryForList("SELECT c.CANCEL_NO FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = 7", String.class);
+        String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = 7", String.class);
+        assertThat(cancelNos).isNotEmpty();
+        age(7, "CURDATE() - INTERVAL 10 YEAR", true);
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0");
+
+        age(7, "CURDATE() - INTERVAL 10 YEAR - INTERVAL 1 SECOND", true);
+        age(1, "CURDATE() - INTERVAL 11 YEAR", false);   // 개인정보 파기 전
+        age(2, "CURDATE() - INTERVAL 11 YEAR", true);    // 알림 5·7·8이 가리킴
+        int before = orderRows(1) + orderRows(2);
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 1")
+                .contains("\"skippedReferencedOrders\": 1").contains("\"skippedPersonalInfoNotPurged\": 1");
+        assertThat(orderRows(7)).isZero();
+        assertThat(orderRows(1) + orderRows(2)).isEqualTo(before);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 4")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = 4")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = 4 OR SHIPMENT_REQUEST_ID = 6")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM SYS_RESERVED_KEY WHERE RESERVE_REASON_CD = 'RETENTION_EXPIRED' AND CREATED_BY = 'ORD_TEN_YEAR_PURGE'"))
+                .isEqualTo(1 + payNos.size() + cancelNos.size());
+        assertThat(count("SELECT COUNT(*) FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'ORDER_NO' AND RESERVED_KEY_VAL = ?", orderNo)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("주문 10년, 합포장: 먼저 기한이 된 주문은 자기 줄만 지우고 출고·운송장은 묶인 주문까지 지울 때 지움 (IM-608 A)")
+    void tenYearsMergedShipment() {
+        // 주문 7의 줄 하나를 주문 1의 운송장 1로 옮겨 합포장을 만든다 (줄 9는 운송장 4에 남아 주문 7은 출고 1·4에 걸친다)
+        jdbc.update("UPDATE DLV_WAYBILL_ITEM SET WAYBILL_ID = 1 WHERE WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8");
+        age(1, "CURDATE() - INTERVAL 11 YEAR", true);
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 0");
+        assertThat(orderRows(1)).isZero();
+        assertThat(jdbc.queryForList("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = 1", Long.class)).containsExactly(8L);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 1")).isEqualTo(1);
+        assertThat(orderRows(7)).isPositive();
+
+        age(7, "CURDATE() - INTERVAL 11 YEAR", true);
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 2");
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (1, 4)")).isZero();
+    }
+}

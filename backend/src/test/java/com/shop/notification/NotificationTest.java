@@ -3,6 +3,8 @@ package com.shop.notification;
 import com.jayway.jsonpath.JsonPath;
 import com.shop.TestcontainersConfiguration;
 import com.shop.batch.BatchRunRow;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -13,6 +15,8 @@ import com.shop.notification.service.NotificationSender.Claim;
 import com.shop.notification.vendor.FakeNotificationVendorClient;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderCreateService;
+import com.shop.order.service.ContractResendBatchService;
+import com.shop.order.service.OrderNoticeAdminService;
 import com.shop.order.service.OrderNotices;
 import com.shop.payment.service.PaymentConfirmRequest;
 import com.shop.payment.service.PaymentService;
@@ -93,6 +97,8 @@ class NotificationTest {
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
     @Autowired OrderNotices notices;
+    @Autowired ContractResendBatchService contractResend;
+    @Autowired OrderNoticeAdminService noticeAdmin;
     @Autowired NotificationSender sender;
     @Autowired NotificationBatchService batch;
     @Autowired FakeNotificationVendorClient vendor;
@@ -117,7 +123,8 @@ class NotificationTest {
         maxAccessId = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
-        savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'SYS_NOTIFICATION_%'");
+        savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'SYS_NOTIFICATION_%' OR JOB_CD = 'ORD_WRITTEN_NOTICE_RESEND'");
+        jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = 'Y', STOP_REASON_CN = NULL WHERE JOB_CD = 'ORD_WRITTEN_NOTICE_RESEND'");   // 테스트 데이터는 사용 중지 사례
         // 이번 테스트가 만들지 않은 보낼 행은 먼 뒤로 미룬다 (발송 배치가 잡지 않게)
         savedDeferred = jdbc.queryForList("SELECT NOTIFICATION_SEND_ID, SCHEDULED_SEND_AT, LOCK_EXPIRES_AT FROM SYS_NOTIFICATION_SEND"
                 + " WHERE NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING')");
@@ -174,9 +181,9 @@ class NotificationTest {
                     r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
-            jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
+            jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = ?, STOP_REASON_CN = ?, LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE BATCH_JOB_ID = ?",
-                    j.get("LOCK_EXPIRES_AT"), j.get("LOCK_OWNER_INSTANCE_NM"), j.get("CURRENT_BATCH_RUN_ID"), j.get("LAST_ALERTED_AT"),
+                    j.get("USE_YN"), j.get("STOP_REASON_CN"), j.get("LOCK_EXPIRES_AT"), j.get("LOCK_OWNER_INSTANCE_NM"), j.get("CURRENT_BATCH_RUN_ID"), j.get("LAST_ALERTED_AT"),
                     j.get("UPDATED_BY_TYPE_CD"), j.get("UPDATED_BY"), j.get("UPDATED_AT"), j.get("BATCH_JOB_ID"));
     }
 
@@ -265,7 +272,7 @@ class NotificationTest {
     @DisplayName("모든 채널이 실패한 법정 통지는 알림 발송 조회 권한이 있는 관리자마다 최종 실패 알림 대기 행 (NT-20 A, IM-232 A)")
     void finalFailureAlert() {
         Paid p = paidOrder();
-        String scope = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
+        String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
         vendor.prepareSendFailure(PHONE, "ALIMTALK", "RECIPIENT_REJECTED");
         vendor.prepareSendFailure(PHONE, "LMS", "RECIPIENT_REJECTED");
         vendor.prepareSendFailure(EMAIL, "EMAIL", "RECIPIENT_INVALID");
@@ -411,6 +418,116 @@ class NotificationTest {
         assertThat(done).containsExactlyInAnyOrder(true, false);
         assertThat(jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", LocalDateTime.class, p.orderId()))
                 .isEqualTo(ts(send(id).get("RESULT_AT")));
+    }
+
+    // ---------------------------------------------------------------- 계약 서면 자동 재발송 (구현 IM-600 A~IM-602 A)
+
+    private void failAllChannels(String scope) {
+        vendor.prepareSendFailure(PHONE, "ALIMTALK", "RECIPIENT_REJECTED");
+        vendor.prepareSendFailure(PHONE, "LMS", "RECIPIENT_REJECTED");
+        vendor.prepareSendFailure(EMAIL, "EMAIL", "RECIPIENT_INVALID");
+        sendScope(scope);
+    }
+
+    private List<String> contractKeys(long orderId) {
+        return jdbc.queryForList("SELECT SEND_KEY_VAL FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ? AND SEND_ATTEMPT_SN = 1 ORDER BY NOTIFICATION_SEND_ID",
+                String.class, "ORD_CONTRACT_DOCUMENT:" + orderId + "%");
+    }
+
+    private int failureAlerts() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'SYS_NOTIFICATION_FINAL_FAILURE_ALERT' AND NOTIFICATION_SEND_ID > ?",
+                Integer.class, maxSendId);
+    }
+
+    @Test
+    @DisplayName("계약 서면 자동 재발송: 마지막 실패 뒤 1시간·6시간·24시간, 3번까지. 최종 실패 알림은 한도를 다 쓴 때만, 그 뒤 관리자 재발송은 따로 3번 (IM-600 A~IM-602 A)")
+    void contractAutoResend() {
+        Paid p = paidOrder();
+        String first = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
+        contractResend.resend();   // 아직 보내는 중
+        assertThat(contractKeys(p.orderId())).containsExactly(first);
+        failAllChannels(first);
+        assertThat(failureAlerts()).isZero();   // 자동 재발송이 남아 있음
+
+        LocalDateTime at = NOW;
+        long[] hours = {1, 6, 24};
+        for (int i = 0; i < 3; i++) {
+            clock.set(at.plusHours(hours[i]).minusSeconds(1));
+            contractResend.resend();
+            assertThat(contractKeys(p.orderId())).hasSize(i + 1);
+            at = at.plusHours(hours[i]);
+            clock.set(at);
+            BatchRunRow run = contractResend.resend();
+            assertThat(run.successCnt).isEqualTo(1);
+            assertThat(contractKeys(p.orderId())).hasSize(i + 2).last().isEqualTo(first + ":" + (i + 1));
+            contractResend.resend();   // 보내는 중이면 또 만들지 않음
+            assertThat(contractKeys(p.orderId())).hasSize(i + 2);
+            failAllChannels(first + ":" + (i + 1));
+            if (i < 2) assertThat(failureAlerts()).isZero();
+        }
+        int alerted = failureAlerts();
+        assertThat(alerted).isPositive();
+        clock.set(at.plusDays(10));
+        contractResend.resend();
+        assertThat(contractKeys(p.orderId())).hasSize(4);   // 한도 3번
+
+        // 관리자 재발송은 따로 센다. 실패하면 그때마다 알림
+        Actor admin = Actor.admin(7);
+        ActorContext.runAs(admin, () -> noticeAdmin.resendContract(p.orderNo()));
+        assertThat(contractKeys(p.orderId())).last().isEqualTo(first + ":4");
+        failAllChannels(first + ":4");
+        assertThat(failureAlerts()).isEqualTo(alerted * 2);
+        // 다시 보낸 것이 도달하면 교부로 끝나고 대상에서 빠진다
+        ActorContext.runAs(admin, () -> noticeAdmin.resendContract(p.orderNo()));
+        vendor.clearPrepared();
+        NotificationTestSupport.deliver(sender, jdbc, cipher, p.orderId(), first + ":5");
+        assertThat(jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", LocalDateTime.class, p.orderId())).isNotNull();
+        clock.set(at.plusDays(20));
+        contractResend.resend();
+        assertThat(contractKeys(p.orderId())).hasSize(6);
+    }
+
+    private <A, B> List<Object> race(Callable<A> a, Callable<B> b) throws Exception {
+        CyclicBarrier gate = new CyclicBarrier(2);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            Future<Object> fa = ex.submit(() -> { gate.await(10, TimeUnit.SECONDS); return a.call(); });
+            Future<Object> fb = ex.submit(() -> { gate.await(10, TimeUnit.SECONDS); return b.call(); });
+            return Arrays.asList(fa.get(60, TimeUnit.SECONDS), fb.get(60, TimeUnit.SECONDS));
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("동시성 ③: 자동 재발송과 관리자 재발송이 동시에 와도 차수가 겹치지 않고 둘 다 실패하지 않는다 (IM-610 A ①)")
+    void concurrentAutoAndAdminResend() throws Exception {
+        Paid p = paidOrder();
+        String first = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
+        failAllChannels(first);
+        clock.set(NOW.plusHours(1));
+        List<Object> r = race(() -> contractResend.resend(), () -> ActorContext.callAs(Actor.admin(7), () -> noticeAdmin.resendContract(p.orderNo())));
+        BatchRunRow run = (BatchRunRow) r.get(0);
+        assertThat(run.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        List<String> keys = contractKeys(p.orderId());
+        assertThat(keys).doesNotHaveDuplicates().startsWith(first, first + ":1").hasSize(run.successCnt == 1 ? 3 : 2);   // 관리자가 먼저면 배치는 건너뜀
+    }
+
+    @Test
+    @DisplayName("동시성 ④: 자동 재발송과 교부 성공 반영이 동시에 와도 새 발송이 생기지 않고 교부 일시가 남는다 (IM-610 A ②)")
+    void concurrentAutoResendAndDelivery() throws Exception {
+        Paid p = paidOrder();
+        String first = "ORD_CONTRACT_DOCUMENT:" + p.orderId();
+        failAllChannels(first);
+        ActorContext.runAs(Actor.admin(7), () -> noticeAdmin.resendContract(p.orderNo()));
+        vendor.clearPrepared();
+        sendScope(first + ":1");
+        long id = jdbc.queryForObject("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Long.class, first + ":1");
+        clock.set(NOW.plusHours(2));
+        List<Object> r = race(() -> contractResend.resend(), () -> { sender.inquire(id); return true; });
+        assertThat(((BatchRunRow) r.get(0)).batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(contractKeys(p.orderId())).containsExactly(first, first + ":1");
+        assertThat(jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", LocalDateTime.class, p.orderId())).isNotNull();
     }
 
     // ---------------------------------------------------------------- HTTP

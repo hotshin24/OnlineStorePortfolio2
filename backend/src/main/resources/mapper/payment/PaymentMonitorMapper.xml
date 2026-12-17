@@ -18,6 +18,11 @@
                 SELECT COUNT(*) FROM PAY_PG_WEBHOOK_INBOX
                  WHERE WEBHOOK_PROCESSING_STATUS_CD IN ('RECEIVED', 'INQUIRY_FAILED', 'WAITING_MATCH') AND RECEIVED_AT &lt; #{before}
             </when>
+            <!-- 보관 기한이 지난 미처리 웹훅: 정리 작업이 남기는 상태 전부 (PYC-152 A, 구현 IM-609 A) -->
+            <when test="item == 'WEBHOOK_OVER_RETENTION'">
+                SELECT COUNT(*) FROM PAY_PG_WEBHOOK_INBOX
+                 WHERE WEBHOOK_PROCESSING_STATUS_CD IN ('RECEIVED', 'INQUIRY_FAILED', 'WAITING_MATCH', 'NEEDS_REVIEW') AND RECEIVED_AT &lt; #{before}
+            </when>
             <!-- 환불 재시도 대기: 명확한 실패 뒤 다시 보낼 예정인 취소 행, 실패 시각 기준 -->
             <when test="item == 'REFUND_RETRY_BACKLOG'">
                 SELECT COUNT(*) FROM PAY_PAYMENT_CANCEL

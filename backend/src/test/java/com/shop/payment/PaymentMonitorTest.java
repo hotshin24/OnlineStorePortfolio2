@@ -133,6 +133,29 @@ class PaymentMonitorTest {
     }
 
     @Test
+    @DisplayName("보관 기한(12개월)이 지난 미처리 웹훅은 1건이라도 하루 한 번, 운영 검토 필요도 센다. 처리가 끝난 행은 세지 않음 (구현 IM-609 A)")
+    void webhookOverRetention() {
+        List<Map<String, Object>> saved = jdbc.queryForList("SELECT PG_WEBHOOK_INBOX_ID, RECEIVED_AT FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID IN (1, 3)");
+        try {
+            jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = '2025-11-19 23:59:59' WHERE PG_WEBHOOK_INBOX_ID = 1");   // 적용됨
+            jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = '2025-11-20 00:00:00' WHERE PG_WEBHOOK_INBOX_ID = 3");   // 기한이 된 날
+            monitor.monitor();
+            assertThat(keys("WEBHOOK_OVER_RETENTION")).isEmpty();
+            jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = '2025-11-19 23:59:59' WHERE PG_WEBHOOK_INBOX_ID = 3");
+            clock.set(NOW.plusMinutes(5));
+            monitor.monitor();
+            int n = notifications.activeAdminsWithPermission("PAY_PAYMENT", "WRITE").size();
+            assertThat(keys("WEBHOOK_OVER_RETENTION")).hasSize(n).allMatch(k -> k.startsWith("PAY_MONITOR_ALERT:WEBHOOK_OVER_RETENTION:20261120:"));
+            clock.set(NOW.plusMinutes(10));
+            monitor.monitor();
+            assertThat(keys("WEBHOOK_OVER_RETENTION")).hasSize(n);
+        } finally {
+            for (Map<String, Object> r : saved)
+                jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = ? WHERE PG_WEBHOOK_INBOX_ID = ?", r.get("RECEIVED_AT"), r.get("PG_WEBHOOK_INBOX_ID"));
+        }
+    }
+
+    @Test
     @DisplayName("기타 실패 비율: 그날 실패가 최소 수 미만이면 판단 안 함, 넘으면 받는 사람마다 하루 한 번 (구현 IM-333 A)")
     void otherFailureRate() {
         // 그날 실패는 결제 1 한 건(실패 일시를 오늘로) → 기타로 바꿔도 최소 2건 미만이라 판단하지 않음

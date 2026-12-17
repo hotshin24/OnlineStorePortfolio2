@@ -543,6 +543,13 @@ C += [
   '요청 없음 알림은 같은 종류 `SYS_NOTIFICATION_FINAL_FAILURE_ALERT`에 관리자마다 하루 1건, 키 `…:NOT_REQUESTED:{기준 일자}:{관리자 ID}`, 업무 참조는 비움(발송 행이 없어서, 반영 해석). 회원 C-267에서 고르지 않은 C안을 기한 감시에 더한 것이라 C-267에 [보완], 알림 NT-36·배치 BT-36에 변경 안내. '
   '구현 계정 넘김: 이 작업 코드(아직 없음).'),
 ]
+# 2026-12-17 결제 요청 IP를 지우는 작업이 없던 빈 곳 (BT-70, 질문은 구현 결정 IM-607과 같음, 원문 handoff/orig_2026-12-17-batch.md, reviewelio24 계정)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff'))
+from q1217batch import entry as _h1217
+C += [
+ _h1217('BT-70', 'IM-607', '작업 `ORD_REQUEST_IP_PURGE` 이름·범위',
+  '작업 이름을 "주문·결제 요청 IP 지움 (주문 3개월, 결제 6개월)"로, 근거에 결제 8-5 B. 작업 코드·시드 번호·주기(매일 03:40)와 1차 작업 43개는 그대로. 결제 정책명세 요청 IP 항에 맡은 작업 이름. 구현은 `V26__purge_batch_events.sql`.'),
+]
 
 CHANGED = {
  'BT-36': '2026-12-15 BT-69 A로 이 작업이 찾는 기준이 바뀜: 발송 행 대신 처리 결과 통지 일시가 빈 광고 동의 행을 직접 본다. 작업을 따로 두는 것과 주기는 그대로다. 아래 본문은 당시 기록이다.',

@@ -33,6 +33,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));
         VARIABLES.put(NotificationType.PAY_REFUND_COMPLETED, Set.of("주문번호", "환불금액", "환불수단"));
         VARIABLES.put(NotificationType.PAY_MONITOR_ALERT, Set.of("감시항목", "건수", "기준", "확인시각"));
+        VARIABLES.put(NotificationType.ORD_SUPPLY_DEADLINE_ALERT, Set.of("기준일자", "지난건수", "오늘건수", "입고대기건수", "사유요약"));   // 구현 IM-603 A
         VARIABLES.put(NotificationType.SYS_BATCH_MONITOR_ALERT, Set.of("작업코드", "사유", "실행번호"));
         VARIABLES.put(NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT, Set.of("알림종류", "업무번호", "발송번호"));
         VARIABLES.put(NotificationType.SYS_VERIFICATION_CODE, Set.of("인증번호"));

@@ -1,5 +1,6 @@
 package com.shop.order.mapper;
 
+import java.time.LocalDate;
 import com.shop.order.domain.*;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -129,4 +130,16 @@ public interface OrderMapper {
 
     /** 주문 상품 SKU (결제 시작 때 판매 상태 다시 확인, 구현 IM-268 A) */
     List<Long> findOrderSkuIds(@Param("orderId") long orderId);
+
+    /** 계약 서면이 교부됐는지 (구현 IM-602 A) */
+    boolean existsContractIssued(@Param("orderId") long orderId);
+
+    /** 서면 재발송 후보 (구현 IM-600 A): 결제 뒤 끝나지 않은 회원 주문이고 미교부, 마지막 계약 서면 발송이 실패로 끝남 */
+    List<ContractResendTarget> findContractResendTargets(@Param("afterId") long afterId, @Param("limit") int limit);
+
+    /** 주문 행을 잠근 뒤 다시 확인 */
+    ContractResendTarget findContractResendTarget(@Param("orderId") long orderId);
+
+    /** 공급 기한 감시 (OC-247 A, OC-257 A, 구현 IM-604 A·IM-606 A) */
+    List<SupplyDeadlineItem> findSupplyDeadlineItems(@Param("today") LocalDate today, @Param("nextBusinessDay") LocalDate nextBusinessDay);
 }

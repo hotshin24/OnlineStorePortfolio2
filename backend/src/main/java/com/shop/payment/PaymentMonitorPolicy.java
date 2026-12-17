@@ -28,6 +28,9 @@ public class PaymentMonitorPolicy {
     /** MONITOR_BACKLOG_COUNT: 항목마다 밀린 행이 이 수 이상이면 알림 */
     public int backlogCount() { return p.number(PolicyKey.PAY_MONITOR_BACKLOG_COUNT); }
 
+    /** WEBHOOK_INBOX_RETENTION: 이 개월 수가 지나도 처리가 끝나지 않은 웹훅을 하루 한 번 알림 (PYC-152 A, 구현 IM-609 A) */
+    public int webhookRetentionMonths() { return p.number(PolicyKey.PAY_WEBHOOK_INBOX_RETENTION); }
+
     /** FAILURE_OTHER_RATE_ALERT (%): 그날 기타 사유 비율이 이를 넘으면 알림 */
     public int otherFailureRatePct() { return p.number(PolicyKey.PAY_FAILURE_OTHER_RATE_ALERT); }
 

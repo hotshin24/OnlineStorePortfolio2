@@ -89,6 +89,7 @@ shop:
       max-days: 92
       max-page-size: 100
   order:
+    contract-resend-intervals: 1h,6h,24h   # 계약 서면 자동 재발송 간격: 마지막 실패 뒤 차수별 (구현 IM-600 A). 횟수는 ORDER_POLICY CONTRACT_DOC_RESEND_MAX
     list-max-start-years: 5           # 같은 정책값의 시작일은 최근 5년 안 (CM-45 A)
   payment:
     monitor:                          # 결제 감시 PAY_MONITOR (PYC-217 A, 구현 IM-330 A)
@@ -130,6 +131,8 @@ shop:
       mbr-withdrawal-batch: "0 0 3 * * *"     # 회원 탈퇴 확정 (작업 목록 매일 03:00, 구현 IM-241 A)
       batch-monitor: PT5M                     # 배치 감시 (작업 목록 5분마다, BT-16 A, 구현 IM-248 A)
       inv-recon: "0 0 1 * * *"                # 재고 대사: 1차는 매일 검증 규칙만 (작업 목록 매일 01:00, 구현 IM-249 A)
+      ord-supply-deadline-monitor: "0 0 9 * * *"   # 공급 기한 감시 (작업 목록 매일 09:00, OC-247 A, 구현 IM-603 A)
+      ord-written-notice-resend: PT30M        # 서면 미교부 주문 다시 보내기 (작업 목록 30분마다, OC-118 A, 구현 IM-600 A)
       ord-daily-check: "0 20 5 * * *"         # 주문 매일 검증 (작업 목록 매일 05:20)
       pay-daily-check: "0 30 5 * * *"         # 결제 매일 검증 (작업 목록 매일 05:30)
       pay-monitor: PT5M                       # 결제 감시 (작업 목록 5분마다, PYC-217 A, BT-55 A, 구현 IM-330 A)

@@ -426,4 +426,69 @@
          WHERE o.MEMBER_ID = #{memberId} AND d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED')
     </select>
 
+
+    <select id="existsContractIssued" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ORD_ORDER_DETAIL WHERE ORDER_ID = #{orderId} AND CONTRACT_DOCUMENT_ISSUED_AT IS NOT NULL)
+    </select>
+
+    <!-- 서면 미교부 주문 다시 보내기 (OC-117 A·OC-118 A, 구현 IM-600 A). 미교부 조건은 함수 인덱스 IX_ORD_ORDER_DETAIL_CONTRACT_DOCUMENT_UNISSUED 식 그대로.
+         마지막 발송 행(대체 행 포함 가장 늦게 만든 행)이 실패면 대체 채널까지 모두 끝난 것이다. 보내는 중이면 건너뛴다 -->
+    <sql id="contractResendSelect">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, s.RESULT_AT AS LAST_FAILED_AT,
+               (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND a
+                 WHERE a.SEND_KEY_VAL LIKE CONCAT('ORD_CONTRACT_DOCUMENT:', o.ORDER_ID, ':%') AND a.SEND_ATTEMPT_SN = 1 AND a.CREATED_BY_TYPE_CD = 'BATCH') AS AUTO_RESEND_CNT
+          FROM ORD_ORDER_DETAIL d
+          JOIN ORD_ORDER o ON o.ORDER_ID = d.ORDER_ID
+          JOIN SYS_NOTIFICATION_SEND s ON s.NOTIFICATION_SEND_ID =
+               (SELECT MAX(x.NOTIFICATION_SEND_ID) FROM SYS_NOTIFICATION_SEND x
+                 WHERE x.BUSINESS_REF_TYPE_CD = 'ORD_ORDER' AND x.BUSINESS_REF_ID = d.ORDER_ID AND x.NOTIFICATION_TYPE_CD = 'ORD_CONTRACT_DOCUMENT')
+         WHERE o.MEMBER_ID IS NOT NULL AND o.ORDER_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'PARTIALLY_SHIPPED', 'SHIPPED', 'DELIVERED')
+           AND s.NOTIFICATION_SEND_STATUS_CD = 'FAILED'
+    </sql>
+
+    <select id="findContractResendTargets" resultType="com.shop.order.domain.ContractResendTarget">
+        <include refid="contractResendSelect"/>
+           AND (CASE WHEN d.CONTRACT_DOCUMENT_ISSUED_AT IS NULL THEN d.ORDER_ID END) &gt; #{afterId}
+         ORDER BY d.ORDER_ID LIMIT #{limit}
+    </select>
+
+    <select id="findContractResendTarget" resultType="com.shop.order.domain.ContractResendTarget">
+        <include refid="contractResendSelect"/>
+           AND d.ORDER_ID = #{orderId} AND d.CONTRACT_DOCUMENT_ISSUED_AT IS NULL
+    </select>
+
+    <!-- 공급 기한 감시 (OC-247 A·OC-257 A·OC-361 A, 구현 IM-604 A): 기한이 지났거나 오늘인 미출고, 재고 입고 대기는 다음 영업일까지.
+         남은 수량 = 주문 − 취소 − 주문 원인 출고 요청 상품의 출고 합계(재발송 제외). 배송 완료는 필요한 수량이 모두 인도된 것이라(DC-50 A) 출고까지의 상태만 본다.
+         차단 사유는 앞에서부터 하나. 조회·배치가 이 문장을 함께 쓴다 (구현 IM-606 A) -->
+    <select id="findSupplyDeadlineItems" resultType="com.shop.order.domain.SupplyDeadlineItem">
+        SELECT t.*,
+               CASE WHEN t.SHIPMENT_REQUEST_ID IS NULL THEN 'NO_REQUEST'
+                    WHEN t.WAREHOUSE_RELEASED_AT IS NULL AND t.CONTRACT_DOCUMENT_ISSUED_AT IS NULL THEN 'CONTRACT_NOT_ISSUED'
+                    WHEN t.ACTIVE_HOLD_CNT &gt; 0 THEN 'REQUEST_HELD'
+                    WHEN t.SHIPMENT_REQUEST_STATUS_CD = 'WAITING_STOCK' THEN 'WAITING_STOCK'
+                    WHEN t.WAREHOUSE_RELEASED_AT IS NULL THEN 'NOT_RELEASED'
+                    WHEN t.CANCEL_PENDING_QTY &gt; 0 THEN 'SHORTAGE_PENDING'
+                    ELSE 'WAREHOUSE_WORKING' END AS BLOCK_REASON_CD
+          FROM (
+            SELECT i.ORDER_ITEM_ID, o.ORDER_ID, o.ORDER_NO, i.ORDER_ITEM_NO, i.STYLE_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM, d.SUPPLY_ACTION_DUE_DT,
+                   d.ORDER_QTY, d.CANCELED_QTY,
+                   (SELECT COALESCE(SUM(x.SHIPPED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM x WHERE x.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND x.REQUEST_REASON_CD = 'ORDER') AS SHIPPED_QTY,
+                   od.CONTRACT_DOCUMENT_ISSUED_AT, r.SHIPMENT_REQUEST_ID, r.SHIPMENT_REQUEST_STATUS_CD, r.WAREHOUSE_RELEASED_AT, r.ACTIVE_HOLD_CNT,
+                   CASE WHEN r.ACTIVE_HOLD_CNT &gt; 0 THEN r.SHIPMENT_HOLD_REASON_CD END AS HOLD_REASON_CD, ri.CANCEL_PENDING_QTY
+              FROM ORD_ORDER_ITEM_DETAIL d
+              JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+              JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+              JOIN ORD_ORDER_DETAIL od ON od.ORDER_ID = o.ORDER_ID
+              LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID =
+                   (SELECT y.SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM y JOIN DLV_SHIPMENT_REQUEST yr ON yr.SHIPMENT_REQUEST_ID = y.SHIPMENT_REQUEST_ID
+                     WHERE y.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND y.REQUEST_REASON_CD = 'ORDER' AND yr.SHIPMENT_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+                     ORDER BY y.REMAINING_SHIP_QTY &gt; 0 DESC, y.SHIPMENT_REQUEST_ITEM_ID DESC LIMIT 1)
+              LEFT JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+             WHERE d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED')
+               AND d.SUPPLY_ACTION_DUE_DT &lt;= #{nextBusinessDay}
+          ) t
+         WHERE t.ORDER_QTY - t.CANCELED_QTY - t.SHIPPED_QTY &gt; 0
+           AND (t.SUPPLY_ACTION_DUE_DT &lt;= #{today} OR t.SHIPMENT_REQUEST_STATUS_CD = 'WAITING_STOCK')
+         ORDER BY t.SUPPLY_ACTION_DUE_DT, t.ORDER_ITEM_ID
+    </select>
 </mapper>

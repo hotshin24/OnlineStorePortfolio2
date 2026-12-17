@@ -20,9 +20,9 @@ class MigrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("마이그레이션 25개가 모두 적용되고 시드 행이 들어간다")
+    @DisplayName("마이그레이션 26개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(25);   // V18~V25 공통코드 시드 (구현 IM-567 A), V17 주문 정리 (IM-458 A·IM-459 A), V14 배치 이벤트 프로시저 (IM-209 A), V15 통계·상품 판매 일 집계 프로시저 (IM-216 A), V16 비주문 출고 정리 (IM-326 A)
+        assertThat(flyway.info().applied()).hasSize(26);   // V26 1차 정리 작업 6개 (구현 IM-607 A·IM-608 A), V18~V25 공통코드 시드 (구현 IM-567 A), V17 주문 정리 (IM-458 A·IM-459 A), V14 배치 이벤트 프로시저 (IM-209 A), V15 통계·상품 판매 일 집계 프로시저 (IM-216 A), V16 비주문 출고 정리 (IM-326 A)
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
@@ -34,7 +34,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_EXTERNAL_VENDOR", Integer.class)).isEqualTo(6);   // 1차 업체 (구현 IM-546 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(273);   // 공통코드 시드 V18~V25 (구현 IM-566 A·IM-567 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1778);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1779);   // 알림 종류 ORD_SUPPLY_DEADLINE_ALERT (NT-64 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(505);   // SKU 사이즈는 체계마다 그룹이 달라 뺌 (IM-566 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027 (구현 IM-545 A)
         // 배치 작업 43행 = 1차 작업 목록 (배치 BT-58~BT-68, BT-66·BT-67로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양 (IM-80 B)
@@ -51,7 +51,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(26);   // 광고 수신 처리 결과 통지 3행 (구현 IM-534 A), 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A), 비밀번호 재설정 링크 1행 (구현 IM-373 B), 환불 완료 안내 2행 (구현 IM-408 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(27);   // 공급 기한 감시 1행 (구현 IM-603 A), 광고 수신 처리 결과 통지 3행 (구현 IM-534 A), 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A), 비밀번호 재설정 링크 1행 (구현 IM-373 B), 환불 완료 안내 2행 (구현 IM-408 A)
     }
 
     @Test

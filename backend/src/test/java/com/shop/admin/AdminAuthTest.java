@@ -485,6 +485,16 @@ class AdminAuthTest {
     }
 
     @Test
+    @DisplayName("공급 기한 목록 HTTP: 주문 조회 권한이 있으면 200(주문번호 경로와 겹치지 않음), 없으면 403, 없는 사유 400 (구현 IM-606 A)")
+    void supplyDeadlinesHttp() throws Exception {
+        String url = "/api/admin/orders/supply-deadlines";
+        mvc.perform(fullLogin("wh.ich", 21).with(get(url))).andExpect(status().isForbidden());
+        Login root = fullLogin("admin.root", 1);
+        mvc.perform(root.with(get(url))).andExpect(status().isOk()).andExpect(jsonPath("$.baseDt").exists()).andExpect(jsonPath("$.items").isArray());
+        mvc.perform(root.with(get(url).param("reason", "NO_SUCH"))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     @DisplayName("미수령 확정·출고 누락 재발송 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 확정 200·재발송 201 (IM-137 A)")
     void shortageAndReshipHttp() throws Exception {
         long req = paidRequest();
