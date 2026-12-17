@@ -167,7 +167,7 @@ class AdminPiiDownloadTest {
         // 감사 조회
         AdminAuditService.Page sp = audit.accessSubjects(id, new AdminAuditService.Paging(1, 1));
         assertThat(sp.totalCnt()).isEqualTo(want.size());
-        assertThat(sp.items()).hasSize(1).allSatisfy(m -> assertThat(m).containsOnlyKeys("memberId", "memberNo", "memberStatusCd"));
+        assertThat(sp.items()).hasSize(1).allSatisfy(m -> assertThat(m).containsOnlyKeys("subjectTypeCd", "subjectRefVal", "memberId", "memberNo", "memberStatusCd"));
         String one = want.get(0).get("MEMBER_ID").toString();
         assertThat(audit.accessLogs(null, null, null, null, "MEMBER", one, null, null).typeCounts()).containsEntry("DOWNLOAD", 1L);
         assertThat(audit.accessLogs(null, null, null, null, "MEMBER", "999999", null, null).page().totalCnt()).isZero();
@@ -176,9 +176,9 @@ class AdminPiiDownloadTest {
         // 매일 검증: 상세 1행이 없어지면 어긋남, 기록 없는 상세도 어긋남
         String rule = SystemDailyCheckService.DOWNLOAD_SUBJECT_CNT;
         assertThat(dailyCheck.count(rule)).isZero();
-        jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG_SUBJECT WHERE PII_ACCESS_LOG_ID = ? AND MEMBER_ID = ?", id, one);
+        jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG_SUBJECT WHERE PII_ACCESS_LOG_ID = ? AND SUBJECT_TYPE_CD = 'MEMBER' AND SUBJECT_REF_VAL = ?", id, one);
         assertThat(dailyCheck.sample(rule, 5)).containsExactly(String.valueOf(id));
-        jdbc.update("INSERT INTO SYS_PII_ACCESS_LOG_SUBJECT (PII_ACCESS_LOG_ID, MEMBER_ID, ACCESSED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 1, '2026-12-06 12:00:00', 'ADMIN', '1')", id + 100000);
+        jdbc.update("INSERT INTO SYS_PII_ACCESS_LOG_SUBJECT (PII_ACCESS_LOG_ID, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, ACCESSED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'MEMBER', '1', '2026-12-06 12:00:00', 'ADMIN', '1')", id + 100000);
         assertThat(dailyCheck.count(rule)).isEqualTo(2);
     }
 
@@ -359,7 +359,7 @@ class AdminPiiDownloadTest {
     }
 
     private List<Long> subjects(long id) {
-        return jdbc.queryForList("SELECT MEMBER_ID FROM SYS_PII_ACCESS_LOG_SUBJECT WHERE PII_ACCESS_LOG_ID = ?", Long.class, id);
+        return jdbc.queryForList("SELECT CAST(SUBJECT_REF_VAL AS UNSIGNED) FROM SYS_PII_ACCESS_LOG_SUBJECT WHERE SUBJECT_TYPE_CD = 'MEMBER' AND PII_ACCESS_LOG_ID = ?", Long.class, id);
     }
 
     private boolean agreed(long id, String item) {

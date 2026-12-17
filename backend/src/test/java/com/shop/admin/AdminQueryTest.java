@@ -234,6 +234,9 @@ class AdminQueryTest {
         assertThat(l).extracting(r -> r.get("ACCESS_TYPE_CD")).containsExactly("BULK_VIEW", "VIEW", "UNMASK");
         assertThat(l.subList(1, 3)).allSatisfy(r -> assertThat(r).containsEntry("SUBJECT_TYPE_CD", "MEMBER")
                 .containsEntry("SUBJECT_REF_VAL", String.valueOf(o.get("MEMBER_ID"))).containsEntry("RESULT_CD", "SUCCESS"));
+        // 어느 주문을 열었는지와 가림 해제 항목 (주문 OC-382 A)
+        assertThat(l.get(1)).containsEntry("QUERY_CONDITION_CN", "order=" + orderNo);
+        assertThat(l.get(2)).containsEntry("QUERY_CONDITION_CN", "order=" + orderNo + ", groups=RECIPIENT_CONTACT");
     }
 
     @Test
@@ -343,6 +346,9 @@ class AdminQueryTest {
                 .containsExactly("BULK_VIEW:SUCCESS", "VIEW:SUCCESS", "UNMASK:SUCCESS", "VIEW:FAILURE", "BULK_VIEW:FAILURE", "BULK_VIEW:SUCCESS", "BULK_VIEW:SUCCESS");
         assertThat(l).allSatisfy(r -> assertThat(r).containsEntry("SCREEN_FUNCTION_CD", "DLV_SHIPMENT"));
         assertThat(l.get(3)).containsEntry("FAILURE_REASON_CD", "NO_PERMISSION").containsEntry("ADMIN_USER_ID", 22L);
+        String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM DLV_SHIPMENT_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE r.SHIPMENT_REQUEST_ID = 1", String.class);
+        assertThat(l.get(1)).containsEntry("QUERY_CONDITION_CN", "order=" + orderNo);   // 출고 화면도 주문번호 (OC-382 A)
+        assertThat(l.get(2)).containsEntry("QUERY_CONDITION_CN", "order=" + orderNo + ", groups=DELIVERY_ADDRESS,RECIPIENT_CONTACT");
     }
 
     @Test

@@ -424,6 +424,7 @@ def build(src):
     tmpl['NOTICE'] = next(r for r in D['PRD_DISPLAY_CONTENT_HIST'] if r['DISPLAY_CONTENT_HIST_ID'] == 18)
     tmpl['MEDIA'] = next(r for r in D['PRD_STYLE_MEDIA'] if r['STYLE_MEDIA_ID'] == 1)
     tmpl['STOCK'] = next(r for r in D['INV_STOCK'] if r['STOCK_ID'] == 1)
+    tmpl['OPENING'] = next(r for r in D['INV_STOCK_LEDGER'] if r['STOCK_LEDGER_REASON_CD'] == 'OPENING_STOCK')
     tmpl['REQUEST'] = next(r for r in D['PRD_PRICE_CHANGE_REQUEST'] if r['PRICE_CHANGE_REQUEST_ID'] == 9)
     loc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
     req_init, req_md = 801, 802  # 가격 변경 요청 2건: 최초 가격 등록(전 스타일), 12월 마크다운(할인 스타일)
@@ -608,6 +609,16 @@ def build(src):
     for x in rows['INV_STOCK']:
         x.update({c: None for c in ('STOCK_GRADE_CD', 'STOCK_GRADE_EVAL_YM', 'STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})
         assert (x['SAFETY_STOCK_QTY'], x['REORDER_POINT_QTY']) == (DEMO_SAFETY, DEMO_REORDER), x
+    # 수량이 있는 현재고마다 기초 재고 원장 1행 (재고 IC-83 A·IC-547 A): 원장 합계 = 현재고. 원장 번호는 DB가 매긴다
+    rows['INV_STOCK_LEDGER'] = []
+    for x in rows['INV_STOCK']:
+        if not (x['NORMAL_QTY'] or x['DEFECTIVE_QTY']): continue
+        g = copy.deepcopy(tmpl['OPENING'])
+        g.pop('STOCK_LEDGER_ID', None)
+        g.update(STOCK_ID=x['STOCK_ID'], LEDGER_KEY_VAL=f"OPENING:{x['STOCK_ID']}", BUSINESS_DT=x['LAST_INBOUND_AT'][:10], NORMAL_DELTA_QTY=x['NORMAL_QTY'],
+                 DEFECTIVE_DELTA_QTY=x['DEFECTIVE_QTY'], CREATED_AT=x['LAST_INBOUND_AT'])
+        assert set(g) <= {c[0] for c in T['INV_STOCK_LEDGER']['cols']}, set(g)   # 없는 컬럼은 INSERT에서 조용히 빠지므로
+        rows['INV_STOCK_LEDGER'].append(g)
     r1 = copy.deepcopy(tmpl['REQUEST'])
     r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
               TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))
@@ -617,7 +628,7 @@ def build(src):
               MAX_REQUESTED_DISCOUNT_RT=max(b['최대 할인율'] for b in basis_md), APPROVAL_BASIS_JSON=json.dumps(basis_md, ensure_ascii=False))
     rows['PRD_PRICE_CHANGE_REQUEST'] = [r1, r2]
     order = KEEP + ['PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_PRICE_HIST', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_STYLE_MEDIA',
-                    'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT', 'INV_STOCK']
+                    'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT', 'INV_STOCK', 'INV_STOCK_LEDGER']
     image_list += [(f, f'editorial/{f}') for fs in EDITORIAL.values() for f in fs]
     image_list += [(f, f'editorial/{f}') for f in HOME_EDITORIAL]
     # 생성한 핏 가이드 사진 (db/demo/generated/fit, 있을 때만)

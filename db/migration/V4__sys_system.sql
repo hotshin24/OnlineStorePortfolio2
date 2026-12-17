@@ -108,7 +108,7 @@ CREATE TABLE SYS_PII_ACCESS_LOG (
   ACCESS_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '개인정보 조회 사유 코드 | Personal Information Access Reason Code | 조회할 때 언제나 받는 사유 (31-2). 로그인 계열이 아니면 NOT NULL (CK). 값 9개 (SY-9 A, SY-38 B).',
   ACCESS_REASON_DESC VARCHAR(500) NULL COMMENT '개인정보 조회 사유 상세 | Personal Information Access Reason Description | 사유 문장. 사유가 기타(OTHER)이면 NOT NULL (CK).',
   ADMIN_ACTION_LOG_ID BIGINT NULL COMMENT '관련 관리자 작업 로그 식별 번호 | Related Administrator Action Log Identifier | 같은 행위가 관리자 작업 로그에도 남았으면 그 행 ID(값 참조). 예: 수정은 작업 로그와 접속 기록 둘 다 남는다 (SY-9 A).',
-  SUBJECT_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '정보주체 유형 코드 | Data Subject Type Code | 처리한 정보주체의 종류 (2조 "처리한 정보주체 정보", SY-9 A). 로그인 계열과 대량 조회는 NONE(대량 조회 대상은 상세 테이블).',
+  SUBJECT_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '정보주체 유형 코드 | Data Subject Type Code | 처리한 정보주체의 종류 (2조 "처리한 정보주체 정보", SY-9 A). 로그인 계열과 대량 조회·다운로드는 NONE(다운로드 대상은 상세 테이블, SY-79 A).',
   SUBJECT_REF_VAL VARCHAR(50) NULL COMMENT '정보주체 참조 값 | Data Subject Reference Value | 회원이면 회원 ID, 비회원 주문이면 주문번호, 관리자 본인이면 관리자 ID (값 참조). 유형이 NONE이면 NULL, 아니면 NOT NULL (CK).',
   QUERY_CONDITION_CN VARCHAR(2000) NULL COMMENT '대량 조회 조건 원문 | Bulk Query Condition Text | 화면이 실행한 조회 조건 원문 (31-4, 법률 L5). 예: grade=VIP&ordered_from=2026-11-05. 대량 조회·다운로드면 NOT NULL (CK, SY-10 A).',
   QUERY_BASE_AT DATETIME(6) NULL COMMENT '대량 조회 기준 시각 | Bulk Query Base At | 조건을 적용한 기준 시각. 대량 조회·다운로드면 NOT NULL (CK, SY-10 A).',
@@ -138,7 +138,7 @@ CREATE TABLE SYS_PII_ACCESS_LOG (
   KEY IX_SYS_PII_ACCESS_LOG_ADMIN_USER_ID_ACCESSED_AT (ADMIN_USER_ID, ACCESSED_AT),
   KEY IX_SYS_PII_ACCESS_LOG_SUBJECT_TP_CD_SUBJECT_REF_VAL_ACCESSED_AT (SUBJECT_TYPE_CD, SUBJECT_REF_VAL, ACCESSED_AT),
   KEY IX_SYS_PII_ACCESS_LOG_ACCESS_TYPE_CD_ACCESSED_AT (ACCESS_TYPE_CD, ACCESSED_AT)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인정보 접속 기록 | Personal Information Access Log | 관리자의 개인정보 처리 행위 1번마다 1행 (SY-9 A). 조회, 마스킹 해제, 수정, 다운로드, 삭제, 대량 조회와 관리자 로그인·로그아웃·2차 인증 결과(관리자 AD-18 A)를 남긴다. 안전성 확보조치 기준 2조의 접속기록 항목(계정, 접속 일시, 접속지, 처리한 정보주체, 수행 업무)을 담는다. 정보주체는 유형 + 참조 값으로 가리키고(SY-1 B와 같은 값 참조), 개인정보 값 자체는 남기지 않는다(31-1). 대량 조회·다운로드는 조건 원문·기준 시각·건수를 이 행에, 대상 회원 목록을 상세 테이블에 둔다 (SY-10 A). DB 접근제어 도구 기록과 함께 쓴다 (회원 31-1, C-238 A). DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 접속 기록 점검 화면과 관리자 작업·데이터 변경 로그 화면의 조회도 이 테이블에 남긴다: 목록은 대량 조회(조건 원문·기준 시각·건수), 상세는 조회 (SY-33 A). 관리자 계정 화면도 같다(상세는 정보주체 ADMIN_SELF, 사유는 묻지 않고 SYSTEM_OPERATION, 관리자 AD-48 A·AD-53 A). 알림 발송 조회 화면도 같다(상세는 정보주체 회원 또는 비회원 주문, 알림 NT-59 A). 예: 상담원 21번이 10:02에 회원 1001 상세를 "배송지 변경 문의"로 조회 → 1행(VIEW, MEMBER, 1001).'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인정보 접속 기록 | Personal Information Access Log | 관리자의 개인정보 처리 행위 1번마다 1행 (SY-9 A). 조회, 마스킹 해제, 수정, 다운로드, 삭제, 대량 조회와 관리자 로그인·로그아웃·2차 인증 결과(관리자 AD-18 A)를 남긴다. 안전성 확보조치 기준 2조의 접속기록 항목(계정, 접속 일시, 접속지, 처리한 정보주체, 수행 업무)을 담는다. 정보주체는 유형 + 참조 값으로 가리키고(SY-1 B와 같은 값 참조), 개인정보 값 자체는 남기지 않는다(31-1). 대량 조회·다운로드는 조건 원문·기준 시각·건수를 이 행에 두고, 다운로드는 대상 정보주체 목록을 상세 테이블에도 둔다 (SY-10 A, SY-79 A). 상세 조회·가림 해제는 화면이 연 대상(예: order=20261213-3792MA, 가림 해제면 고른 항목 그룹)을 조회 조건 원문 칸에 남긴다 (주문 OC-382 A). DB 접근제어 도구 기록과 함께 쓴다 (회원 31-1, C-238 A). DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 접속 기록 점검 화면과 관리자 작업·데이터 변경 로그 화면의 조회도 이 테이블에 남긴다: 목록은 대량 조회(조건 원문·기준 시각·건수), 상세는 조회 (SY-33 A). 관리자 계정 화면도 같다(상세는 정보주체 ADMIN_SELF, 사유는 묻지 않고 SYSTEM_OPERATION, 관리자 AD-48 A·AD-53 A). 알림 발송 조회 화면도 같다(상세는 정보주체 회원 또는 비회원 주문, 알림 NT-59 A). 예: 상담원 21번이 10:02에 회원 1001 상세를 "배송지 변경 문의"로 조회 → 1행(VIEW, MEMBER, 1001).'
 PARTITION BY RANGE COLUMNS (ACCESSED_AT) (
   PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
   PARTITION p202701 VALUES LESS THAN ('2027-02-01'),
@@ -150,7 +150,8 @@ PARTITION BY RANGE COLUMNS (ACCESSED_AT) (
 
 CREATE TABLE SYS_PII_ACCESS_LOG_SUBJECT (
   PII_ACCESS_LOG_ID BIGINT NOT NULL COMMENT '개인정보 접속 기록 식별 번호 | Personal Information Access Log Identifier | 부모 접속 기록 SYS_PII_ACCESS_LOG 행(값 참조). 부모가 파티션 테이블이라 FK를 걸 수 없다 (MY-7 A, SY-10 A).',
-  MEMBER_ID BIGINT NOT NULL COMMENT '대상 회원 식별 번호 | Subject Member Identifier | 다운로드된 회원(값 참조). 회원 행이 지워진 뒤에도 기록은 3년 남는다.',
+  SUBJECT_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '정보주체 유형 코드 | Data Subject Type Code | 다운로드된 정보주체의 종류 (SY-79 A). 부모 접속 기록 SUBJECT_TYPE_CD와 같은 값 목록이다 (값 목록 CK를 함께 고친다). 1차는 MEMBER만, 비회원 주문 GUEST_ORDER는 2차부터. NONE은 쓰지 않는다 (CK).',
+  SUBJECT_REF_VAL VARCHAR(50) NOT NULL COMMENT '정보주체 참조 값 | Data Subject Reference Value | 회원이면 회원 ID, 비회원 주문이면 주문번호 (값 참조, SY-79 A). 회원 행이 지워진 뒤에도 기록은 3년 남는다. 한 회원이 주문 여러 건으로 들어도 1행이다 (구현 IM-690 A).',
   ACCESSED_AT DATETIME(6) NOT NULL COMMENT '개인정보 접속 일시 | Personal Information Accessed At | 부모 행의 접속 일시를 그대로 복사 (SY-10 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
@@ -158,11 +159,12 @@ CREATE TABLE SYS_PII_ACCESS_LOG_SUBJECT (
   UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
   UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
   UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
-  CONSTRAINT PK_SYS_PII_ACCESS_LOG_SUBJECT PRIMARY KEY (PII_ACCESS_LOG_ID, MEMBER_ID, ACCESSED_AT),
+  CONSTRAINT PK_SYS_PII_ACCESS_LOG_SUBJECT PRIMARY KEY (PII_ACCESS_LOG_ID, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, ACCESSED_AT),
+  CONSTRAINT CK_SYS_PII_ACCESS_LOG_SUBJECT_SUBJECT_TYPE_CD CHECK ((SUBJECT_TYPE_CD IN ('MEMBER', 'GUEST_ORDER', 'ADMIN_SELF', 'AFFILIATE', 'SUPPLIER', 'NONE')) AND (SUBJECT_TYPE_CD <> 'NONE')),
   CONSTRAINT CK_SYS_PII_ACCESS_LOG_SUBJECT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SYS_PII_ACCESS_LOG_SUBJECT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
-  KEY IX_SYS_PII_ACCESS_LOG_SUBJECT_MEMBER_ID_ACCESSED_AT (MEMBER_ID, ACCESSED_AT)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인정보 다운로드 대상 회원 상세 | Personal Information Access Log Subject | 다운로드·대량 조회 1번의 대상 회원마다 1행 (SY-10 A, 회원 31-4 "별도 상세 행", 법률 L5). "회원 1001번 정보가 다운로드된 적이 있나"를 회원 ID 인덱스로 찾는다. 부모 접속 기록과 같은 접속 일시 월 파티션이라 FK 대신 같은 트랜잭션 기록 + 매일 검증(부모 행이 있고 대상 수가 같은지)이고, 부모와 같은 달에 함께 지운다. DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 예: 마케팅 담당 30번이 12-05 15:00에 VIP 4,812명을 엑셀로 내려받음 → 접속 기록 1행 + 이 테이블 4,812행.'
+  KEY IX_SYS_PII_ACCESS_LOG_SUBJECT_ST_CD_SR_VAL_ACCESSED_AT (SUBJECT_TYPE_CD, SUBJECT_REF_VAL, ACCESSED_AT)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인정보 다운로드 대상 상세 | Personal Information Access Log Subject | 다운로드 1번의 대상 정보주체마다 1행 (SY-10 A, 회원 31-4 "별도 상세 행", 법률 L5). 대량 조회는 상세 행을 남기지 않는다. 정보주체는 부모 접속 기록과 같은 (유형, 참조 값)이다: 회원은 (MEMBER, 회원 ID), 비회원 주문은 (GUEST_ORDER, 주문번호) (SY-79 A). "회원 1001번 정보가 다운로드된 적이 있나"를 (유형, 참조 값) 인덱스로 찾는다. 부모 접속 기록과 같은 접속 일시 월 파티션이라 FK 대신 같은 트랜잭션 기록 + 매일 검증(부모 행이 있고 대상 수가 같은지)이고, 부모와 같은 달에 함께 지운다. DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 예: 마케팅 담당 30번이 12-05 15:00에 VIP 4,812명을 엑셀로 내려받음 → 접속 기록 1행 + 이 테이블 4,812행. 2차에 비회원 주문 20건이 든 주문 다운로드면 (GUEST_ORDER, 주문번호) 20행이 함께 남는다 (SY-79 A).'
 PARTITION BY RANGE COLUMNS (ACCESSED_AT) (
   PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
   PARTITION p202701 VALUES LESS THAN ('2027-02-01'),

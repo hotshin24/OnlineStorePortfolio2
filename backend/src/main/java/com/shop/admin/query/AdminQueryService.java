@@ -41,7 +41,18 @@ public class AdminQueryService {
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items, String condition) {}
 
     /** 상세·가림 해제 결과와 접속 기록 정보주체 */
-    public record Result(Map<String, Object> body, PiiAccessLogger.Subject subject, Long warehouseId) {}
+    /** condition: 접속 기록의 조회 조건 원문. 주문·출고·결제 화면이 연 대상 주문번호 (주문 OC-382 A), 회원 화면은 정보주체로 충분해 NULL */
+    public record Result(Map<String, Object> body, PiiAccessLogger.Subject subject, Long warehouseId, String condition) {
+        public Result(Map<String, Object> body, PiiAccessLogger.Subject subject, Long warehouseId) {
+            this(body, subject, warehouseId, null);
+        }
+    }
+
+    /** 상세 조회는 "order={주문번호}", 가림 해제는 고른 항목 그룹까지. 주문이 없는 출고 요청(비주문·협찬)은 NULL (OC-382 A) */
+    static String orderCondition(Object orderNo, Collection<String> groups) {
+        if (orderNo == null) return null;
+        return "order=" + orderNo + (groups == null ? "" : ", groups=" + String.join(",", new TreeSet<>(groups)));
+    }
 
     public record Paging(Integer page, Integer size) {}
 
@@ -154,7 +165,7 @@ public class AdminQueryService {
         body.put("shipments", shipments);
         body.put("waybills", mapper.findOrderWaybills(orderId));
         body.put("itemStatusHists", mapper.findOrderItemHists(orderId));
-        return new Result(body, PiiAccessLogger.Subject.order(asLong(o.get("MEMBER_ID")), orderNo), null);
+        return new Result(body, PiiAccessLogger.Subject.order(asLong(o.get("MEMBER_ID")), orderNo), null, orderCondition(orderNo, null));
     }
 
     public Result unmaskOrder(String orderNo, Collection<String> groups) {
@@ -174,7 +185,7 @@ public class AdminQueryService {
             body.put("orderer", m);
         }
         body.put("groups", new TreeSet<>(g));
-        return new Result(body, PiiAccessLogger.Subject.order(asLong(pii.get("MEMBER_ID")), orderNo), null);
+        return new Result(body, PiiAccessLogger.Subject.order(asLong(pii.get("MEMBER_ID")), orderNo), null, orderCondition(orderNo, g));
     }
 
     // ================================================================ 회원
@@ -322,7 +333,7 @@ public class AdminQueryService {
     public Result shipmentTarget(long shipmentRequestId) {
         Map<String, Object> r = mapper.findShipmentRequest(shipmentRequestId);
         if (r == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청을 찾을 수 없습니다.");
-        return new Result(r, PiiAccessLogger.Subject.order(asLong(r.get("MEMBER_ID")), (String) r.get("ORDER_NO")), asLong(r.get("WAREHOUSE_ID")));
+        return new Result(r, PiiAccessLogger.Subject.order(asLong(r.get("MEMBER_ID")), (String) r.get("ORDER_NO")), asLong(r.get("WAREHOUSE_ID")), orderCondition(r.get("ORDER_NO"), null));
     }
 
     public Result shipment(long shipmentRequestId) {
@@ -338,7 +349,7 @@ public class AdminQueryService {
         body.put("waybills", mapper.findRequestWaybills(shipmentRequestId));
         body.put("waybillItems", mapper.findRequestWaybillItems(shipmentRequestId));
         body.put("statusHists", mapper.findRequestStatusHists(shipmentRequestId));
-        return new Result(body, t.subject(), t.warehouseId());
+        return new Result(body, t.subject(), t.warehouseId(), t.condition());
     }
 
     /** 출고가 있으면 출고 행마다 송장 수령인, 출고 전이면 주문 배송지 (IM-319 A 반영 해석) */
@@ -360,7 +371,7 @@ public class AdminQueryService {
         body.put("shipmentRequestId", shipmentRequestId);
         body.put("recipients", recipients);
         body.put("groups", new TreeSet<>(g));
-        return new Result(body, t.subject(), t.warehouseId());
+        return new Result(body, t.subject(), t.warehouseId(), orderCondition(t.body().get("ORDER_NO"), g));
     }
 
     // ================================================================ 도우미

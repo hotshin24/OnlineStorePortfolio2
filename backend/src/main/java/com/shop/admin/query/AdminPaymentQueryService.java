@@ -133,7 +133,7 @@ public class AdminPaymentQueryService {
         body.put("methodDetail", mapper.findPaymentMethodDetail(paymentId));
         body.put("cancels", mapper.findPaymentCancels(paymentId));
         body.put("refundRequests", mapper.findOrderRefundRequests(num(p.get("ORDER_ID"))));
-        return new Result(body, subject(p), null);
+        return new Result(body, subject(p), null, AdminQueryService.orderCondition(p.get("ORDER_NO"), null));
     }
 
     /** 가림 해제: DEPOSITOR 입금자명, MOBILE_PHONE 휴대폰 결제 번호, REFUND_ACCOUNT 환불 계좌·예금주 (IM-496 A) */
@@ -160,7 +160,7 @@ public class AdminPaymentQueryService {
             body.put("refundAccounts", accounts);
         }
         body.put("groups", g);
-        return new Result(body, subject(p), null);
+        return new Result(body, subject(p), null, AdminQueryService.orderCondition(p.get("ORDER_NO"), g));
     }
 
     public Page refunds(RefundSearch s, Paging p) {
@@ -191,7 +191,8 @@ public class AdminPaymentQueryService {
         Long memberId = r.get("MEMBER_ID") == null ? null : num(r.remove("MEMBER_ID"));
         body.put("refundRequest", r);
         body.put("cancels", mapper.findRefundCancels(refundRequestId));
-        return new Result(body, com.shop.admin.query.PiiAccessLogger.Subject.order(memberId, (String) r.get("ORDER_NO")), null);
+        return new Result(body, com.shop.admin.query.PiiAccessLogger.Subject.order(memberId, (String) r.get("ORDER_NO")), null,
+                AdminQueryService.orderCondition(r.get("ORDER_NO"), null));
     }
 
     /** 예외 처리함: 결제 행·취소 행 (처리 완료 포함 선택) */

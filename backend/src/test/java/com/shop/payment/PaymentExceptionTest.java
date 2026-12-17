@@ -605,7 +605,8 @@ class PaymentExceptionTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cancels[0].CANCEL_NO").value(cno));
         Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? ORDER BY PII_ACCESS_LOG_ID DESC LIMIT 1", maxAccessLog);
-        assertThat(log).containsEntry("ACCESS_TYPE_CD", "VIEW").containsEntry("SCREEN_FUNCTION_CD", "PAY_PAYMENT").containsEntry("ACCESS_REASON_CD", "CUSTOMER_INQUIRY");
+        assertThat(log).containsEntry("ACCESS_TYPE_CD", "VIEW").containsEntry("SCREEN_FUNCTION_CD", "PAY_PAYMENT").containsEntry("ACCESS_REASON_CD", "CUSTOMER_INQUIRY")
+                .containsEntry("QUERY_CONDITION_CN", "order=" + p.orderNo());   // 결제 화면도 주문번호 (주문 OC-382 A)
         mvc.perform(kim.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/payment-cancels/" + cno + "/resend"))
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"memo\": \"재전송\", \"seenStatusCd\": \"FAILED\"}"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());

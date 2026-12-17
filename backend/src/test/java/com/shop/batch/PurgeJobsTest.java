@@ -30,7 +30,8 @@ class PurgeJobsTest {
     static final List<String> TABLES = List.of("ORD_ORDER", "ORD_ORDER_DETAIL", "ORD_MEMBER_ORDER_DETAIL", "ORD_ORDER_ITEM", "ORD_ORDER_ITEM_DETAIL",
             "ORD_ORDER_ITEM_STATUS_HIST", "ORD_ORDER_RECORD", "PAY_PAYMENT", "PAY_PAYMENT_PROCESSING", "PAY_PAYMENT_METHOD_DETAIL", "PAY_PAYMENT_CANCEL",
             "PAY_PAYMENT_CANCEL_DETAIL", "PAY_REFUND_REQUEST", "PAY_PG_WEBHOOK_INBOX", "DLV_SHIPMENT_REQUEST", "DLV_SHIPMENT_REQUEST_ITEM", "DLV_SHIPMENT",
-            "DLV_WAYBILL", "DLV_WAYBILL_ITEM", "DLV_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "SYS_NOTIFICATION_SEND",
+            "DLV_WAYBILL", "DLV_WAYBILL_ITEM", "DLV_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "INV_STOCK_LEDGER", "INV_STOCK_EXCEPTION",
+            "INV_RECONCILIATION_RUN", "INV_INBOUND_PLAN", "SYS_STATUS_HIST", "SYS_NOTIFICATION_SEND",
             "SYS_RESERVED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB");
 
     @Autowired JdbcTemplate jdbc;
@@ -140,6 +141,63 @@ class PurgeJobsTest {
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = ?", withEvent)).isZero();
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?", withEvent)).isZero();
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID IN (?, ?)", edge, open)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("재고 보관 정리 (BT-76 A): 재고 예외 1년·대사 실행 5년·입고 예정 5년이 지난 날만, 가리키는 행이 있으면 남기고, 예외 → 실행, 이월한 차수 → 받은 차수 순, 상태 이력도 함께")
+    void inventoryRetention() {
+        // 다른 행이 가리키지 않는 새 행으로: 대사 실행 3개, 그 실행을 가리키는 예외 2개, 이월로 이어진 입고 예정 2개와 기한 하루 전 1개
+        long expired = reconRun("CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY", "A"), edgeRun = reconRun("CURDATE() - INTERVAL 5 YEAR", "B"),
+                heldRun = reconRun("CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY", "C");
+        long ex = exception(expired, "CURDATE() - INTERVAL 1 YEAR - INTERVAL 1 SECOND"), exEdge = exception(heldRun, "CURDATE() - INTERVAL 1 YEAR");
+        long src = jdbc.queryForObject("SELECT MIN(ROLLED_TO_INBOUND_PLAN_ID) FROM INV_INBOUND_PLAN", Long.class);
+        long from = jdbc.queryForObject("SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE ROLLED_TO_INBOUND_PLAN_ID = ?", Long.class, src);
+        String close = "UPDATE INV_INBOUND_PLAN SET INBOUND_PLAN_STATUS_CD = 'CANCELED', INBOUND_CLOSE_REASON_CD = 'PLAN_WITHDRAWN', CLOSED_AT = %s WHERE INBOUND_PLAN_ID = ?";
+
+        // 원장이 가리키는 예외·입고 예정은 기한이 지나도 남는다 (1차에는 원장을 지우지 않음, IC-548 A)
+        int ledgerEx = count("SELECT COUNT(DISTINCT STOCK_EXCEPTION_ID) FROM INV_STOCK_LEDGER WHERE STOCK_EXCEPTION_ID IS NOT NULL");
+        jdbc.update("UPDATE INV_STOCK_EXCEPTION SET HANDLED_AT = CURDATE() - INTERVAL 2 YEAR WHERE STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND STOCK_EXCEPTION_ID NOT IN (?, ?)", ex, exEdge);
+        int old = count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND HANDLED_AT < CURDATE() - INTERVAL 1 YEAR");
+        int keptEx = count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION e WHERE STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID)");
+        assertThat(ledgerEx).isPositive();
+
+        // 이월로 이어진 두 차수를 가리키는 다른 행을 떼고 5년 전에 닫는다
+        for (long id : new long[]{from, src}) {
+            jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? ORDER BY STOCK_LEDGER_ID DESC", id);
+            assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE INBOUND_PLAN_ID = ? OR INITIAL_INBOUND_PLAN_ID = ?", id, id)).isZero();
+        }
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET QTY_SETTLED_AT = CURDATE() WHERE INBOUND_PLAN_ID = ?", from);
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE INBOUND_PLAN_ID = ?", from);
+        jdbc.update(String.format(close, "CURDATE() - INTERVAL 5 YEAR"), src);
+        jdbc.update("INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES ('INV_INBOUND_PLAN', ?, 'PREORDER_SUSPEND_REASON_CD', 'NONE', 'SUSPENDED', NOW(6), 'ADMIN', '7')", src);
+
+        String s = run("INV_RETENTION_PURGE");
+        assertThat(s).contains("\"deletedExceptions\": " + (old - keptEx)).contains("\"keptExceptions\": " + keptEx)
+                .contains("\"deletedReconciliationRuns\": 1").contains("\"keptReconciliationRuns\": 1").contains("\"deletedInboundPlans\": 1").contains("\"deletedStatusHists\": 0");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = ?", ex)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = ?", exEdge)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT RECONCILIATION_RUN_ID FROM INV_RECONCILIATION_RUN", Long.class)).contains(edgeRun, heldRun).doesNotContain(expired);
+        assertThat(jdbc.queryForList("SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN", Long.class)).contains(src).doesNotContain(from);
+
+        // 받은 차수도 하루가 더 지나면 상태 이력과 함께 지워진다
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE INBOUND_PLAN_ID = ?", src);
+        assertThat(run("INV_RETENTION_PURGE")).contains("\"deletedInboundPlans\": 1").contains("\"deletedStatusHists\": 1");
+        assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'INV_INBOUND_PLAN' AND TARGET_ID = ?", src)).isZero();
+    }
+
+    private long reconRun(String dt, String key) {
+        jdbc.update("INSERT INTO INV_RECONCILIATION_RUN (RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD, RECONCILIATION_DT, RECONCILIATION_SCOPE_CD, RECONCILIATION_RUN_KEY_VAL,"
+                + " RECONCILIATION_RUN_STATUS_CD, STARTED_AT, ENDED_AT, COMPARISON_RULE_VER, EXECUTION_TRIGGER_CD, BATCH_RUN_ID, FAILURE_REASON_CD, FAILURE_CN, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES ('INTERNAL_RECON_COMMITMENT', 'STOCK', " + dt + ", 'ALL', ?, 'FAILED', NOW(6), NOW(6), 'T', 'SCHEDULED', 1, 'OTHER', 'test', 'BATCH', 'INV_RECON')", "TEST:" + key);
+        return jdbc.queryForObject("SELECT MAX(RECONCILIATION_RUN_ID) FROM INV_RECONCILIATION_RUN", Long.class);
+    }
+
+    private long exception(long runId, String handledAt) {
+        jdbc.update("INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, FIRST_RECONCILIATION_RUN_ID, LAST_RECONCILIATION_RUN_ID,"
+                + " RECONCILIATION_BUCKET_CD, RECONCILIATION_DT, BOOK_QTY, COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, HANDLED_ADMIN_ID, HANDLED_AT, HANDLING_CN, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES ('INTERNAL_RECON_COMMITMENT', 2, 'NO_ADJUSTMENT', NOW(6), ?, ?, 'RESERVED', '2020-01-01', 1, 0, 1, 0, 21, " + handledAt + ", 'test', 'BATCH', 'INV_RECON')", runId, runId);
+        return jdbc.queryForObject("SELECT MAX(STOCK_EXCEPTION_ID) FROM INV_STOCK_EXCEPTION", Long.class);
     }
 
     private long insertRun(String job, String startedAtExpr, Long rerunOf) {

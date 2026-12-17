@@ -59,7 +59,7 @@ public class PiiAccessLogger {
                 bulk ? 0 : null, "NO_PERMISSION");
     }
 
-    /** 개인정보 파일 내려받기: 대상 회원 상세까지 남긴 뒤에만 파일을 준다 (IM-690 A). 화면 기능은 메뉴 코드 */
+    /** 개인정보 파일 내려받기: 대상 상세까지 남긴 뒤에만 파일을 준다 (IM-690 A, 1차는 회원만, SY-79 A). 화면 기능은 메뉴 코드 */
     public void download(HttpServletRequest req, long adminUserId, Long sessionId, String screen, String condition, java.util.List<Long> memberIds) {
         AccessLogRow r = row(req, adminUserId, sessionId, "DOWNLOAD", screen, Subject.NONE, condition, memberIds.size(), null);
         save(() -> writer.writeDownload(r, memberIds), adminUserId, "DOWNLOAD", screen);
@@ -87,8 +87,8 @@ public class PiiAccessLogger {
         r.accessReasonDesc = reason.desc();
         r.subjectTypeCd = subject.typeCd();
         r.subjectRefVal = subject.refVal();
+        r.queryConditionCn = condition;   // 목록·다운로드는 조건 원문, 상세·가림 해제는 대상 주문번호 (주문 OC-382 A)
         if (type.equals("BULK_VIEW") || type.equals("DOWNLOAD")) {
-            r.queryConditionCn = condition;
             r.queryBaseAt = now;
             r.subjectCnt = cnt;
         }

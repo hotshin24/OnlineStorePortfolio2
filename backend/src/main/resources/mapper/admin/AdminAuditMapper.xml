@@ -31,16 +31,16 @@
                  WHERE l.SUBJECT_TYPE_CD = 'MEMBER' AND l.SUBJECT_REF_VAL = #{f.subjectRefVal} AND l.ACCESSED_AT &gt;= #{f.from} AND l.ACCESSED_AT &lt; #{f.to}
                 UNION
                 SELECT s.PII_ACCESS_LOG_ID FROM SYS_PII_ACCESS_LOG_SUBJECT s
-                 WHERE s.MEMBER_ID = #{f.subjectMemberId} AND s.ACCESSED_AT &gt;= #{f.from} AND s.ACCESSED_AT &lt; #{f.to}) k
+                 WHERE s.SUBJECT_TYPE_CD = 'MEMBER' AND s.SUBJECT_REF_VAL = #{f.subjectRefVal} AND s.ACCESSED_AT &gt;= #{f.from} AND s.ACCESSED_AT &lt; #{f.to}) k
             ON k.PII_ACCESS_LOG_ID = a.PII_ACCESS_LOG_ID</if>
     </sql>
 
-    <!-- 다운로드 1건의 대상 회원 (회원번호 순) -->
+    <!-- 다운로드 1건의 대상 (SY-79 A: 유형 + 참조 값). 회원은 회원 ID 순으로 회원번호·상태를 붙이고, 비회원 주문(2차)은 참조 값이 주문번호다 -->
     <select id="findAccessSubjects" resultType="map">
-        SELECT s.MEMBER_ID AS memberId, m.MEMBER_NO AS memberNo, m.MEMBER_STATUS_CD AS memberStatusCd
-          FROM SYS_PII_ACCESS_LOG_SUBJECT s LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+        SELECT s.SUBJECT_TYPE_CD AS subjectTypeCd, s.SUBJECT_REF_VAL AS subjectRefVal, m.MEMBER_ID AS memberId, m.MEMBER_NO AS memberNo, m.MEMBER_STATUS_CD AS memberStatusCd
+          FROM SYS_PII_ACCESS_LOG_SUBJECT s LEFT JOIN MBR_MEMBER m ON s.SUBJECT_TYPE_CD = 'MEMBER' AND m.MEMBER_ID = CAST(s.SUBJECT_REF_VAL AS UNSIGNED)
          WHERE s.PII_ACCESS_LOG_ID = #{id}
-         ORDER BY s.MEMBER_ID LIMIT #{size} OFFSET #{offset}
+         ORDER BY s.SUBJECT_TYPE_CD DESC, CAST(s.SUBJECT_REF_VAL AS UNSIGNED), s.SUBJECT_REF_VAL LIMIT #{size} OFFSET #{offset}
     </select>
 
     <select id="countAccess" resultType="long">

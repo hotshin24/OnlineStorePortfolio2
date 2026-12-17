@@ -178,10 +178,10 @@
                 #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
-    <!-- 다운로드 대상 회원 상세: 접속 일시는 부모 행 값 (SY-10 A, IM-690 A) -->
+    <!-- 다운로드 대상 상세: 접속 일시는 부모 행 값 (SY-10 A, IM-690 A). 정보주체는 (유형, 참조 값)이고 1차는 회원만 (SY-79 A) -->
     <insert id="insertAccessSubjects">
-        INSERT INTO SYS_PII_ACCESS_LOG_SUBJECT (PII_ACCESS_LOG_ID, MEMBER_ID, ACCESSED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES
-        <foreach collection="memberIds" item="m" separator=",">(#{log.piiAccessLogId}, #{m}, #{log.accessedAt}, #{log.createdByTypeCd}, #{log.createdBy}, #{log.createdAt})</foreach>
+        INSERT INTO SYS_PII_ACCESS_LOG_SUBJECT (PII_ACCESS_LOG_ID, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, ACCESSED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES
+        <foreach collection="memberIds" item="m" separator=",">(#{log.piiAccessLogId}, 'MEMBER', CAST(#{m} AS CHAR), #{log.accessedAt}, #{log.createdByTypeCd}, #{log.createdBy}, #{log.createdAt})</foreach>
     </insert>
 
     <insert id="insertActionLog" useGeneratedKeys="true" keyProperty="adminActionLogId">

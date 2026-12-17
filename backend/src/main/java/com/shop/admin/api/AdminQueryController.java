@@ -180,7 +180,7 @@ public class AdminQueryController {
     // ---------------------------------------------------------------- 도우미
 
     private Map<String, Object> logged(HttpServletRequest req, AdminPrincipal p, String type, String screen, Result r) {
-        accessLog.success(req, p.adminUserId(), p.adminSessionId(), type, screen, r.subject(), null, null);
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), type, screen, r.subject(), r.condition(), null);
         return r.body();
     }
 
