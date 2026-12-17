@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 개인정보 다운로드 (구현 IM-690 A·IM-691 A). 공동현관 출입 방법, 배송 요청 글, 환불 계좌, 생년월일은 읽지도 않는다 -->
+<mapper namespace="com.shop.admin.query.AdminPiiDownloadMapper">
+
+    <select id="findMembers" resultType="java.util.LinkedHashMap">
+        SELECT m.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, md.MOBILE_PHONE_NUMBER_ENC, md.EMAIL_ENC, m.MEMBER_STATUS_CD, g.GRADE_NM, m.JOINED_AT,
+               md.LAST_LOGIN_AT, m.TEST_ACCOUNT_YN, COALESCE(cs.AGREED_YN, 'N') AS SMS_AGREED_YN, COALESCE(ce.AGREED_YN, 'N') AS EMAIL_AGREED_YN
+          FROM MBR_MEMBER m
+          LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = m.MEMBER_ID
+          LEFT JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+          LEFT JOIN MBR_CONSENT cs ON cs.MEMBER_ID = m.MEMBER_ID AND cs.CONSENT_ITEM_CD = 'ADVERTISING_SMS' AND cs.CURRENT_YN = 'Y'
+          LEFT JOIN MBR_CONSENT ce ON ce.MEMBER_ID = m.MEMBER_ID AND ce.CONSENT_ITEM_CD = 'ADVERTISING_EMAIL' AND ce.CURRENT_YN = 'Y'
+        <include refid="com.shop.admin.query.AdminQueryMapper.memberWhere"/>
+         ORDER BY m.JOINED_AT DESC, m.MEMBER_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="findOrders" resultType="java.util.LinkedHashMap">
+        SELECT o.MEMBER_ID, o.ORDER_NO, o.ORDERED_AT, o.ORDER_STATUS_CD, o.SALES_CHANNEL_CD, m.MEMBER_NO, m.MEMBER_NM, md.MOBILE_PHONE_NUMBER_ENC,
+               md.EMAIL_ENC, d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.DETAIL_ADDRESS_ENC,
+               o.REPRESENTATIVE_PRODUCT_NM, o.ORDER_ITEM_CNT, o.PAYMENT_AMT
+        <include refid="com.shop.admin.query.AdminQueryMapper.orderFrom"/>
+        <include refid="com.shop.admin.query.AdminQueryMapper.orderWhere"/>
+         ORDER BY o.ORDERED_AT DESC, o.ORDER_ID DESC
+         LIMIT #{limit}
+    </select>
+</mapper>

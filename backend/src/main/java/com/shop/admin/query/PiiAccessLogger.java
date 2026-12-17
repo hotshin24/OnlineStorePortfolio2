@@ -54,13 +54,25 @@ public class PiiAccessLogger {
 
     public void denied(HttpServletRequest req, long adminUserId, Long sessionId, String type, String screen) {
         String q = req.getQueryString();
-        boolean bulk = type.equals("BULK_VIEW");
+        boolean bulk = type.equals("BULK_VIEW") || type.equals("DOWNLOAD");
         write(req, adminUserId, sessionId, type, screen, Subject.NONE, bulk ? (req.getRequestURI() + (q == null ? "" : "?" + q)) : null,
                 bulk ? 0 : null, "NO_PERMISSION");
     }
 
+    /** 개인정보 파일 내려받기: 대상 회원 상세까지 남긴 뒤에만 파일을 준다 (IM-690 A). 화면 기능은 메뉴 코드 */
+    public void download(HttpServletRequest req, long adminUserId, Long sessionId, String screen, String condition, java.util.List<Long> memberIds) {
+        AccessLogRow r = row(req, adminUserId, sessionId, "DOWNLOAD", screen, Subject.NONE, condition, memberIds.size(), null);
+        save(() -> writer.writeDownload(r, memberIds), adminUserId, "DOWNLOAD", screen);
+    }
+
     private void write(HttpServletRequest req, long adminUserId, Long sessionId, String type, String screen, Subject subject, String condition,
                        Integer cnt, String failure) {
+        AccessLogRow r = row(req, adminUserId, sessionId, type, screen, subject, condition, cnt, failure);
+        save(() -> writer.writeQuery(r), adminUserId, type, screen);
+    }
+
+    private AccessLogRow row(HttpServletRequest req, long adminUserId, Long sessionId, String type, String screen, Subject subject, String condition,
+                             Integer cnt, String failure) {
         AccessReason reason = AccessReason.of(req);
         LocalDateTime now = LocalDateTime.now(clock);
         AccessLogRow r = new AccessLogRow();
@@ -81,8 +93,12 @@ public class PiiAccessLogger {
             r.subjectCnt = cnt;
         }
         r.failureReasonCd = failure;
+        return r;
+    }
+
+    private static void save(Runnable write, long adminUserId, String type, String screen) {
         try {
-            writer.writeQuery(r);
+            write.run();
         } catch (RuntimeException e) {
             log.error("개인정보 접속 기록 실패 (관리자 {}, {} {})", adminUserId, type, screen, e);
             throw new BusinessException(ErrorCode.ACCESS_LOG_FAILED, "접속 기록을 남기지 못해 조회하지 않았습니다.");

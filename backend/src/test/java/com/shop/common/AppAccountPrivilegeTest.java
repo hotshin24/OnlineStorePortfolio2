@@ -50,7 +50,7 @@ class AppAccountPrivilegeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SYS_PII_ACCESS_LOG", "SYS_ADMIN_ACTION_LOG", "SYS_DATA_CHANGE_LOG"})
+    @ValueSource(strings = {"SYS_PII_ACCESS_LOG", "SYS_PII_ACCESS_LOG_SUBJECT", "SYS_ADMIN_ACTION_LOG", "SYS_DATA_CHANGE_LOG"})
     @DisplayName("로그 테이블은 조회만 되고 수정·삭제·비우기는 막힌다")
     void logsAreAppendOnly(String table) throws SQLException {
         app("SELECT COUNT(*) FROM " + table);

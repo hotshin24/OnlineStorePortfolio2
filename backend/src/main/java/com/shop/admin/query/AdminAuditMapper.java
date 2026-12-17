@@ -19,6 +19,8 @@ public interface AdminAuditMapper {
 
     Map<String, Object> findAccessDetail(@Param("id") long id);
 
+    List<Map<String, Object>> findAccessSubjects(@Param("id") long id, @Param("size") int size, @Param("offset") long offset);
+
     Map<String, Object> reviewCounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("bulkCnt") int bulkCnt);
 
     List<Map<String, Object>> findPiiAccessForReview(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);

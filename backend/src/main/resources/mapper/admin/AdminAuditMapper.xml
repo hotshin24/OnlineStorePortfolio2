@@ -18,19 +18,39 @@
             <if test="f.accessTypes != null"> AND a.ACCESS_TYPE_CD IN
                 <foreach collection="f.accessTypes" item="t" open="(" separator="," close=")">#{t}</foreach></if>
             <if test="f.adminUserId != null"> AND a.ADMIN_USER_ID = #{f.adminUserId}</if>
-            <if test="f.subjectTypeCd != null"> AND a.SUBJECT_TYPE_CD = #{f.subjectTypeCd}</if>
-            <if test="f.subjectRefVal != null"> AND a.SUBJECT_REF_VAL = #{f.subjectRefVal}</if>
+            <if test="f.subjectTypeCd != null and f.subjectMemberId == null"> AND a.SUBJECT_TYPE_CD = #{f.subjectTypeCd}</if>
+            <if test="f.subjectRefVal != null and f.subjectMemberId == null"> AND a.SUBJECT_REF_VAL = #{f.subjectRefVal}</if>
             <if test="f.resultCd != null"> AND a.RESULT_CD = #{f.resultCd}</if>
         </where>
     </sql>
 
+    <!-- 회원 1명의 열람 이력 = 그 회원이 정보주체인 기록 + 그 회원이 든 다운로드 (SY-10 A, IM-690 A). 두 인덱스로 ID를 모은 뒤 기록을 찾는다 -->
+    <sql id="accessMember">
+        <if test="f.subjectMemberId != null">
+          JOIN (SELECT l.PII_ACCESS_LOG_ID FROM SYS_PII_ACCESS_LOG l
+                 WHERE l.SUBJECT_TYPE_CD = 'MEMBER' AND l.SUBJECT_REF_VAL = #{f.subjectRefVal} AND l.ACCESSED_AT &gt;= #{f.from} AND l.ACCESSED_AT &lt; #{f.to}
+                UNION
+                SELECT s.PII_ACCESS_LOG_ID FROM SYS_PII_ACCESS_LOG_SUBJECT s
+                 WHERE s.MEMBER_ID = #{f.subjectMemberId} AND s.ACCESSED_AT &gt;= #{f.from} AND s.ACCESSED_AT &lt; #{f.to}) k
+            ON k.PII_ACCESS_LOG_ID = a.PII_ACCESS_LOG_ID</if>
+    </sql>
+
+    <!-- 다운로드 1건의 대상 회원 (회원번호 순) -->
+    <select id="findAccessSubjects" resultType="map">
+        SELECT s.MEMBER_ID AS memberId, m.MEMBER_NO AS memberNo, m.MEMBER_STATUS_CD AS memberStatusCd
+          FROM SYS_PII_ACCESS_LOG_SUBJECT s LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+         WHERE s.PII_ACCESS_LOG_ID = #{id}
+         ORDER BY s.MEMBER_ID LIMIT #{size} OFFSET #{offset}
+    </select>
+
     <select id="countAccess" resultType="long">
-        SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG a <include refid="accessWhere"/>
+        SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG a <include refid="accessMember"/> <include refid="accessWhere"/>
     </select>
 
     <select id="findAccess" resultType="map">
         SELECT <include refid="accessCols"/>
           FROM SYS_PII_ACCESS_LOG a
+          <include refid="accessMember"/>
           LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = a.ADMIN_USER_ID
           <include refid="accessWhere"/>
          ORDER BY a.ACCESSED_AT DESC, a.PII_ACCESS_LOG_ID DESC
@@ -40,7 +60,7 @@
     <!-- 회원별 열람 이력: 업무 유형별 건수 (화면 ⑤) -->
     <select id="countAccessByType" resultType="map">
         SELECT a.ACCESS_TYPE_CD AS accessTypeCd, COUNT(*) AS cnt
-          FROM SYS_PII_ACCESS_LOG a <include refid="accessWhere"/>
+          FROM SYS_PII_ACCESS_LOG a <include refid="accessMember"/> <include refid="accessWhere"/>
          GROUP BY a.ACCESS_TYPE_CD
     </select>
 

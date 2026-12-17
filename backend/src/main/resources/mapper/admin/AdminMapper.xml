@@ -169,13 +169,19 @@
                 #{accessTypeCd}, 'NONE', #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
-    <insert id="insertQueryAccessLog">
+    <insert id="insertQueryAccessLog" useGeneratedKeys="true" keyProperty="piiAccessLogId">
         INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ADMIN_SESSION_ID, ACCESS_IP, USER_AGENT_VAL, ACCESS_TYPE_CD, SCREEN_FUNCTION_CD,
                ACCESS_REASON_CD, ACCESS_REASON_DESC, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, QUERY_CONDITION_CN, QUERY_BASE_AT, SUBJECT_CNT,
                RESULT_CD, FAILURE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{accessedAt}, #{adminUserId}, #{adminSessionId}, #{accessIp}, #{userAgentVal}, #{accessTypeCd}, #{screenFunctionCd},
                 #{accessReasonCd}, #{accessReasonDesc}, #{subjectTypeCd}, #{subjectRefVal}, #{queryConditionCn}, #{queryBaseAt}, #{subjectCnt},
                 #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 다운로드 대상 회원 상세: 접속 일시는 부모 행 값 (SY-10 A, IM-690 A) -->
+    <insert id="insertAccessSubjects">
+        INSERT INTO SYS_PII_ACCESS_LOG_SUBJECT (PII_ACCESS_LOG_ID, MEMBER_ID, ACCESSED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES
+        <foreach collection="memberIds" item="m" separator=",">(#{log.piiAccessLogId}, #{m}, #{log.accessedAt}, #{log.createdByTypeCd}, #{log.createdBy}, #{log.createdAt})</foreach>
     </insert>
 
     <insert id="insertActionLog" useGeneratedKeys="true" keyProperty="adminActionLogId">

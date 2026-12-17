@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface PiiQuery {
-    /** 접속 기록 업무 유형: VIEW, BULK_VIEW, UNMASK */
+    /** 접속 기록 업무 유형: VIEW, BULK_VIEW, UNMASK, DOWNLOAD(IM-690 A) */
     String type();
 
     /**

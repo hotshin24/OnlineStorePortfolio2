@@ -1,4 +1,4 @@
--- V4__sys_system.sql: SYS 1차 테이블 12개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V4__sys_system.sql: SYS 1차 테이블 13개 (tools/pdfgen/ddl/gen.py가 sys 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE SYS_STATUS_HIST (
@@ -139,6 +139,30 @@ CREATE TABLE SYS_PII_ACCESS_LOG (
   KEY IX_SYS_PII_ACCESS_LOG_SUBJECT_TP_CD_SUBJECT_REF_VAL_ACCESSED_AT (SUBJECT_TYPE_CD, SUBJECT_REF_VAL, ACCESSED_AT),
   KEY IX_SYS_PII_ACCESS_LOG_ACCESS_TYPE_CD_ACCESSED_AT (ACCESS_TYPE_CD, ACCESSED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인정보 접속 기록 | Personal Information Access Log | 관리자의 개인정보 처리 행위 1번마다 1행 (SY-9 A). 조회, 마스킹 해제, 수정, 다운로드, 삭제, 대량 조회와 관리자 로그인·로그아웃·2차 인증 결과(관리자 AD-18 A)를 남긴다. 안전성 확보조치 기준 2조의 접속기록 항목(계정, 접속 일시, 접속지, 처리한 정보주체, 수행 업무)을 담는다. 정보주체는 유형 + 참조 값으로 가리키고(SY-1 B와 같은 값 참조), 개인정보 값 자체는 남기지 않는다(31-1). 대량 조회·다운로드는 조건 원문·기준 시각·건수를 이 행에, 대상 회원 목록을 상세 테이블에 둔다 (SY-10 A). DB 접근제어 도구 기록과 함께 쓴다 (회원 31-1, C-238 A). DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 접속 기록 점검 화면과 관리자 작업·데이터 변경 로그 화면의 조회도 이 테이블에 남긴다: 목록은 대량 조회(조건 원문·기준 시각·건수), 상세는 조회 (SY-33 A). 관리자 계정 화면도 같다(상세는 정보주체 ADMIN_SELF, 사유는 묻지 않고 SYSTEM_OPERATION, 관리자 AD-48 A·AD-53 A). 알림 발송 조회 화면도 같다(상세는 정보주체 회원 또는 비회원 주문, 알림 NT-59 A). 예: 상담원 21번이 10:02에 회원 1001 상세를 "배송지 변경 문의"로 조회 → 1행(VIEW, MEMBER, 1001).'
+PARTITION BY RANGE COLUMNS (ACCESSED_AT) (
+  PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
+  PARTITION p202701 VALUES LESS THAN ('2027-02-01'),
+  PARTITION p202702 VALUES LESS THAN ('2027-03-01'),
+  PARTITION p202703 VALUES LESS THAN ('2027-04-01'),
+  PARTITION p202704 VALUES LESS THAN ('2027-05-01'),
+  PARTITION pmax VALUES LESS THAN (MAXVALUE)
+);
+
+CREATE TABLE SYS_PII_ACCESS_LOG_SUBJECT (
+  PII_ACCESS_LOG_ID BIGINT NOT NULL COMMENT '개인정보 접속 기록 식별 번호 | Personal Information Access Log Identifier | 부모 접속 기록 SYS_PII_ACCESS_LOG 행(값 참조). 부모가 파티션 테이블이라 FK를 걸 수 없다 (MY-7 A, SY-10 A).',
+  MEMBER_ID BIGINT NOT NULL COMMENT '대상 회원 식별 번호 | Subject Member Identifier | 다운로드된 회원(값 참조). 회원 행이 지워진 뒤에도 기록은 3년 남는다.',
+  ACCESSED_AT DATETIME(6) NOT NULL COMMENT '개인정보 접속 일시 | Personal Information Accessed At | 부모 행의 접속 일시를 그대로 복사 (SY-10 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_SYS_PII_ACCESS_LOG_SUBJECT PRIMARY KEY (PII_ACCESS_LOG_ID, MEMBER_ID, ACCESSED_AT),
+  CONSTRAINT CK_SYS_PII_ACCESS_LOG_SUBJECT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SYS_PII_ACCESS_LOG_SUBJECT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  KEY IX_SYS_PII_ACCESS_LOG_SUBJECT_MEMBER_ID_ACCESSED_AT (MEMBER_ID, ACCESSED_AT)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인정보 다운로드 대상 회원 상세 | Personal Information Access Log Subject | 다운로드·대량 조회 1번의 대상 회원마다 1행 (SY-10 A, 회원 31-4 "별도 상세 행", 법률 L5). "회원 1001번 정보가 다운로드된 적이 있나"를 회원 ID 인덱스로 찾는다. 부모 접속 기록과 같은 접속 일시 월 파티션이라 FK 대신 같은 트랜잭션 기록 + 매일 검증(부모 행이 있고 대상 수가 같은지)이고, 부모와 같은 달에 함께 지운다. DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 (시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). 예: 마케팅 담당 30번이 12-05 15:00에 VIP 4,812명을 엑셀로 내려받음 → 접속 기록 1행 + 이 테이블 4,812행.'
 PARTITION BY RANGE COLUMNS (ACCESSED_AT) (
   PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
   PARTITION p202701 VALUES LESS THAN ('2027-02-01'),

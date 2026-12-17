@@ -65,6 +65,9 @@ public interface AdminMapper {
     /** 조회·가림 해제 접속 기록 (정보주체·사유·대량 조회 칸까지, IM-320 A) */
     int insertQueryAccessLog(AccessLogRow row);
 
+    /** 다운로드 대상 회원 상세 (SY-10 A). log는 insertQueryAccessLog로 넣은 행 */
+    int insertAccessSubjects(@Param("log") AccessLogRow log, @Param("memberIds") java.util.List<Long> memberIds);
+
     // 권한·담당 범위
     List<String> findEffectivePermissions(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
 

@@ -330,6 +330,8 @@ BEGIN
   DECLARE d3 INT DEFAULT 0;
   DECLARE a4 INT DEFAULT 0;
   DECLARE d4 INT DEFAULT 0;
+  DECLARE a5 INT DEFAULT 0;
+  DECLARE d5 INT DEFAULT 0;
   DECLARE k_pii, k_ext, k_act, k_chg INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -350,11 +352,14 @@ BEGIN
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a3 + d3);
     CALL SYS_PARTITION_MAINTAIN('SYS_DATA_CHANGE_LOG', k_chg * 12, a4, d4);
     CALL SYS_BATCH_RUN_PROGRESS(v_run, a4 + d4);
+    CALL SYS_PARTITION_MAINTAIN('SYS_PII_ACCESS_LOG_SUBJECT', k_pii * 12, a5, d5);           -- 다운로드 대상 상세는 접속 기록과 같은 기간 (SY-11 A)
+    CALL SYS_BATCH_RUN_PROGRESS(v_run, a5 + d5);
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
          JSON_OBJECT('SYS_PII_ACCESS_LOG', JSON_OBJECT('added', a1, 'dropped', d1),
                      'MBR_EXTERNAL_AUTHENTICATION_LOG', JSON_OBJECT('added', a2, 'dropped', d2),
                      'SYS_ADMIN_ACTION_LOG', JSON_OBJECT('added', a3, 'dropped', d3),
-                     'SYS_DATA_CHANGE_LOG', JSON_OBJECT('added', a4, 'dropped', d4)));
+                     'SYS_DATA_CHANGE_LOG', JSON_OBJECT('added', a4, 'dropped', d4),
+                     'SYS_PII_ACCESS_LOG_SUBJECT', JSON_OBJECT('added', a5, 'dropped', d5)));
   END IF;
 END$$
 

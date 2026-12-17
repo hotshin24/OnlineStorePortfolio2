@@ -53,4 +53,15 @@ public class AccessLogWriter {
         r.resultCd = r.failureReasonCd == null ? "SUCCESS" : "FAILURE";
         mapper.insertQueryAccessLog(r);
     }
+
+    static final int SUBJECT_CHUNK = 1000;
+
+    /** 다운로드 1번 = 접속 기록 1행 + 대상 회원마다 상세 1행, 한 트랜잭션 (SY-10 A, IM-690 A). 파일을 주기 전에 커밋한다 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void writeDownload(AccessLogRow r, java.util.List<Long> memberIds) {
+        r.subjectCnt = memberIds.size();
+        writeQuery(r);
+        for (int i = 0; i < memberIds.size(); i += SUBJECT_CHUNK)
+            mapper.insertAccessSubjects(r, memberIds.subList(i, Math.min(i + SUBJECT_CHUNK, memberIds.size())));
+    }
 }

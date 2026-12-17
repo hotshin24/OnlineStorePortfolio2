@@ -98,8 +98,21 @@ public class AdminQueryService {
     // ================================================================ 주문
 
     public Page orders(OrderSearch s, Paging p) {
-        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
         StringBuilder c = new StringBuilder("주문 목록");
+        AdminQueryMapper.Filter f = orderFilter(s, c);
+        int[] pg = paging(p, c);
+        long total = mapper.countOrders(f);
+        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findOrders(f, (pg[0] - 1) * pg[1], pg[1]);
+        rows.forEach(r -> {
+            r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM")));
+            r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM")));
+        });
+        return new Page(pg[0], pg[1], total, rows, c.toString());
+    }
+
+    /** 주문 목록 조건. 개인정보 다운로드도 같은 조건을 쓴다 (IM-690 A) */
+    AdminQueryMapper.Filter orderFilter(OrderSearch s, StringBuilder c) {
+        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
         f.status = cond(c, "상태", blankToNull(s.status()));
         f.orderNo = cond(c, "주문번호", blankToNull(s.orderNo()));
         f.memberNo = cond(c, "회원번호", blankToNull(s.memberNo()));
@@ -116,14 +129,7 @@ public class AdminQueryService {
         f.salesChannel = cond(c, "판매 채널", blankToNull(s.salesChannel()));
         boolean exact = f.orderNo != null || f.memberNo != null || f.recipientPhoneHashes != null || f.ordererPhoneHashes != null;
         period(f, c, "주문 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.orderMaxDays());
-        int[] pg = paging(p, c);
-        long total = mapper.countOrders(f);
-        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findOrders(f, (pg[0] - 1) * pg[1], pg[1]);
-        rows.forEach(r -> {
-            r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM")));
-            r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM")));
-        });
-        return new Page(pg[0], pg[1], total, rows, c.toString());
+        return f;
     }
 
     public Result order(String orderNo) {
@@ -171,8 +177,18 @@ public class AdminQueryService {
     // ================================================================ 회원
 
     public Page members(MemberSearch s, Paging p) {
-        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
         StringBuilder c = new StringBuilder("회원 목록");
+        AdminQueryMapper.Filter f = memberFilter(s, c);
+        int[] pg = paging(p, c);
+        long total = mapper.countMembers(f);
+        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findMembers(f, (pg[0] - 1) * pg[1], pg[1]);
+        rows.forEach(r -> r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM"))));
+        return new Page(pg[0], pg[1], total, rows, c.toString());
+    }
+
+    /** 회원 목록 조건. 개인정보 다운로드도 같은 조건을 쓴다 (IM-690 A) */
+    AdminQueryMapper.Filter memberFilter(MemberSearch s, StringBuilder c) {
+        AdminQueryMapper.Filter f = new AdminQueryMapper.Filter();
         f.status = cond(c, "상태", blankToNull(s.status()));
         f.memberNo = cond(c, "회원번호", blankToNull(s.memberNo()));
         String email = blankToNull(s.email());
@@ -183,11 +199,7 @@ public class AdminQueryService {
         f.phoneHashes = phone(c, "휴대폰", s.phone());
         boolean exact = f.memberNo != null || f.emailHashes != null || f.phoneHashes != null;
         period(f, c, "가입 일시", s.from(), s.to(), exact, props.memberDefaultDays(), props.memberMaxDays());
-        int[] pg = paging(p, c);
-        long total = mapper.countMembers(f);
-        List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findMembers(f, (pg[0] - 1) * pg[1], pg[1]);
-        rows.forEach(r -> r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM"))));
-        return new Page(pg[0], pg[1], total, rows, c.toString());
+        return f;
     }
 
     public Result member(String memberNo) {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 시스템 매일 검증 조회 (구현 IM-696 A) -->
+<mapper namespace="com.shop.system.mapper.SystemDailyCheckMapper">
+
+    <select id="findDownloadMismatches" resultType="long">
+        SELECT x.ID FROM (
+            SELECT a.PII_ACCESS_LOG_ID AS ID FROM SYS_PII_ACCESS_LOG a
+              LEFT JOIN (SELECT PII_ACCESS_LOG_ID, COUNT(*) AS CNT FROM SYS_PII_ACCESS_LOG_SUBJECT WHERE ACCESSED_AT &gt;= #{since} GROUP BY PII_ACCESS_LOG_ID) s
+                ON s.PII_ACCESS_LOG_ID = a.PII_ACCESS_LOG_ID
+             WHERE a.ACCESS_TYPE_CD = 'DOWNLOAD' AND a.RESULT_CD = 'SUCCESS' AND a.ACCESSED_AT &gt;= #{since} AND a.SUBJECT_CNT &lt;&gt; COALESCE(s.CNT, 0)
+            UNION
+            SELECT s.PII_ACCESS_LOG_ID FROM SYS_PII_ACCESS_LOG_SUBJECT s
+              LEFT JOIN SYS_PII_ACCESS_LOG a ON a.PII_ACCESS_LOG_ID = s.PII_ACCESS_LOG_ID AND a.ACCESSED_AT = s.ACCESSED_AT
+             WHERE s.ACCESSED_AT &gt;= #{since} AND a.PII_ACCESS_LOG_ID IS NULL) x
+         ORDER BY x.ID LIMIT #{max}
+    </select>
+</mapper>

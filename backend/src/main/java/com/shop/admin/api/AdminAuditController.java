@@ -77,6 +77,17 @@ public class AdminAuditController {
         return view(req, p, "SYS_PII_ACCESS_LOG", audit.accessLog(id));
     }
 
+    /** 다운로드 1건의 대상 회원 목록 (화면 ③, IM-690 A) */
+    @GetMapping("/pii-access-logs/{id}/subjects")
+    @AdminPermission(menu = "SYS_PII_ACCESS_LOG", action = "READ")
+    @PiiQuery(type = "BULK_VIEW", fixedReason = "SYSTEM_OPERATION")
+    public AdminAuditService.Page accessSubjects(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestParam(required = false) Integer page,
+                                                 @RequestParam(required = false) Integer size, HttpServletRequest req) {
+        AdminAuditService.Page r = audit.accessSubjects(id, new Paging(page, size));
+        bulk(req, p, "SYS_PII_ACCESS_LOG", r);
+        return r;
+    }
+
     /** 점검 요약 (화면 ④). 업무 시간 밖 조회·연속 로그인 실패 목록과 아이디가 들어 있어 대량 조회 1행 */
     @GetMapping("/pii-access-review")
     @AdminPermission(menu = "SYS_PII_ACCESS_LOG", action = "READ")

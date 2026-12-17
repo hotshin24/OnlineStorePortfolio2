@@ -81,7 +81,7 @@ public class AdminExcelExporter {
         return new File(sheet.name() + "_" + now.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")) + ".xlsx", body);
     }
 
-    private List<Map<String, Object>> named(List<Col> cols, List<Map<String, Object>> rows) {
+    List<Map<String, Object>> named(List<Col> cols, List<Map<String, Object>> rows) {
         Map<String, String> groups = new LinkedHashMap<>();
         for (CodeRows.Column c : codeMapper.findColumns()) groups.put(c.tableNm + "." + c.columnNm, c.codeGroupCd);
         List<Map<String, Object>> out = new ArrayList<>(rows.size());

@@ -27,7 +27,7 @@ import com.shop.common.web.ErrorCode;
  * 감사 기록 조회 (구현 IM-522 A~IM-529 A, 관리자 시스템 화면 ①②).
  * <ul>
  *   <li>범위: 접속 기록 목록·상세·회원별 열람 이력·점검 요약·점검 완료, 작업 로그 목록·상세, 데이터 변경 로그 목록·상세, 서로 연결 보기.
- *       다운로드 대상 상세(SYS_PII_ACCESS_LOG_SUBJECT)는 1차 DDL 밖이라 개인정보 다운로드 API 때 (IM-522 A).</li>
+ *       회원 1명의 이력에는 그 회원이 든 다운로드가 들어가고, 다운로드 1건의 대상 회원 목록도 본다 (IM-690 A).</li>
  *   <li>이 화면 조회도 접속 기록: 목록 BULK_VIEW, 상세 VIEW, 사유는 SYSTEM_OPERATION 고정 (SY-33 A, IM-523 A, 컨트롤러).</li>
  *   <li>변경 로그 값은 상세에서만. 상세의 정보주체는 회원 계열 테이블이면 그 회원 (IM-524 A).</li>
  *   <li>기간: 기본 1개월, 최대 3개월. 정보주체·대상 행·작업 로그 ID를 지정하면 3년 (IM-525 A). 쪽 번호 + 총건수 (IM-526 A).</li>
@@ -68,6 +68,8 @@ public class AdminAuditService {
         public List<String> accessTypes;
         public Long adminUserId;
         public String subjectTypeCd, subjectRefVal, resultCd;
+        /** 정보주체가 회원 1명이면 그 회원이 든 다운로드까지 찾는다 (IM-690 A) */
+        public Long subjectMemberId;
     }
 
     public static final class ActionFilter {
@@ -129,6 +131,7 @@ public class AdminAuditService {
         check(f.subjectRefVal == null || f.subjectRefVal.length() <= 50, "정보주체 참조 값은 50자까지입니다.");
         if (f.resultCd != null) check(RESULTS.contains(f.resultCd), "결과는 SUCCESS, FAILURE 중 하나여야 합니다.");
         boolean one = f.subjectTypeCd != null && f.subjectRefVal != null;
+        if (one && f.subjectTypeCd.equals("MEMBER") && f.subjectRefVal.matches("[0-9]{1,18}")) f.subjectMemberId = Long.valueOf(f.subjectRefVal);
         Period per = period(from, to, one);
         f.from = per.fromAt();
         f.to = per.toAt();
@@ -143,6 +146,17 @@ public class AdminAuditService {
         String cond = cond("기간", per.from() + "~" + per.to(), "업무 유형", f.accessTypes, "관리자", adminUserId, "정보주체", f.subjectTypeCd,
                 "참조 값", f.subjectRefVal, "결과", f.resultCd, "쪽", ps[0] + "/" + ps[1]);
         return new AccessPage(new Page(ps[0], ps[1], total, per.from(), per.to(), items, cond), counts);
+    }
+
+    /** 다운로드 1건의 대상 회원 (SY-10 A, IM-690 A). 이름·연락처는 없다 */
+    public Page accessSubjects(long id, Paging p) {
+        Map<String, Object> r = mapper.findAccessDetail(id);
+        if (r == null || !"DOWNLOAD".equals(r.get("accessTypeCd"))) throw new BusinessException(ErrorCode.AUDIT_LOG_NOT_FOUND, "없는 다운로드 기록입니다: " + id);
+        int[] ps = paging(p);
+        long total = r.get("subjectCnt") == null ? 0 : ((Number) r.get("subjectCnt")).longValue();
+        LocalDate d = toDateTime(r.get("accessedAt")).toLocalDate();
+        return new Page(ps[0], ps[1], total, d, d, mapper.findAccessSubjects(id, ps[1], (long) (ps[0] - 1) * ps[1]),
+                cond("다운로드 기록", id, "대상 회원 쪽", ps[0] + "/" + ps[1]));
     }
 
     /** 상세: IP·브라우저·조건 원문. 상세를 연 기록의 정보주체는 그 행의 처리 관리자 본인(관리자 접속 정보, 반영 해석) */
