@@ -1,3 +1,5 @@
+import { can, useMe } from "../../lib/session";
+import { ExcelExportButton } from "../../components/ui/ExcelExport";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
@@ -25,6 +27,7 @@ export function RefundListPage() {
   const navigate = useNavigate();
   const sf = useSearchForm(REFUND_KEYS, defaults);
   const { draft, query, set, go } = sf;
+  const { data: me } = useMe();
   const ready = reasonReady(reason);
   const { data, error, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["refunds", query.toString(), reason?.code, reason?.desc],
@@ -100,9 +103,12 @@ export function RefundListPage() {
 
       {data && (
         <section aria-label="환불 요청 목록 결과" aria-busy={isFetching}>
-          <p className={styles.count}>
-            목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
-          </p>
+          <div className={styles.countRow}>
+            <p className={styles.count}>
+              목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+            </p>
+            {can(me, "PAY_PAYMENT", "EXPORT") && <ExcelExportButton path="/api/admin/refund-requests/export" query={query} totalCnt={data.totalCnt} reason />}
+          </div>
           <div className={table.wrap}>
             <table className={table.table}>
               <thead>

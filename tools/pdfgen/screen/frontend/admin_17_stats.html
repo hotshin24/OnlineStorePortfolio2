@@ -1,0 +1,101 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 17 통계 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
+.treeFull pre { font-size: 5.5pt; line-height: 1.2; }
+</style>
+<body>
+<h1>관리자 17. 통계 태그 트리</h1>
+<div class="meta">확정 2026-12-18 · 구현 결정 IM-739~IM-745 (답 "a, a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 <code>관리자_통계_화면.pdf</code> ①②, 통계 API IM-212~IM-224, 결제·출고 엑셀 IM-650~IM-653</div>
+<div class="treeFull"><pre>App.tsx SCREENS
+  SYS_STAT_SALES    stats/sales            SYS_STAT_PRODUCT  stats/products           SYS_STAT_MEMBER  stats/members
+권한: 조회 READ / 엑셀 EXPORT (없으면 단추 숨김) · 개인정보가 없어 열람 사유·접속 기록 없음 (ST-37 A)
+새 공용: components/ui/BarChart (SVG, IM-741 A) · components/ui/ExcelExport ExcelExportButton (IM-743 A·IM-744 A)
+새 파일: lib/stats.ts (byDate·sum·thisMonth·useStatQuery) · pages/stats/StatForm (기간 + 덧붙일 칸 + 엑셀 단추)
+백엔드 수정 없음 (IM-739 A)
+
+/  HomePage  StatCards (설계 통계 ① 1, IM-739 A)                      GET /api/admin/stats/summary
+   section "오늘 요약 (날짜, 지금 기준)" · ul.cards 순매출 · 결제 완료 주문 · 신규 가입 (오늘 / 어제, 권한별로 응답에 온 것만, 누르면 통계 쪽)
+
+/stats/sales  SalesStatPage  (설계 ① 2~5, ST-6 A·ST-9 A·ST-14 A)      GET /api/admin/stats/sales?from&amp;to&amp;channel
+├─ h1 "매출 통계" · p.small 결제 완료 일시 기준·취소는 환불 끝난 날·지난 날짜는 01:30 집계·오늘은 원천
+├─ StatForm 기간(기본 이번 달 1일~오늘, 최대 366일) · 판매 채널 · [조회] · [엑셀 내려받기] (EXPORT) → GET …/sales/export
+├─ p.sub 기간 · 채널 · 순매출 · 결제 완료 주문 · 결제(PG·예치금·적립금) · 비회원
+├─ BarChart "일별 순매출" (마우스·초점이면 값, 집계 전 표시)
+└─ table 일자 | 채널 | 주문 | 상품 판매가 | 할인(title: 5개) | 배송비 | 결제(title: PG·예치금·적립금) | 취소·환불 | 순매출 | 비회원 주문
+     첫 줄 기간 합계 · 날짜 행(채널 전체 합계, 누르면 채널별 행 펼침, IM-740 A) · 오늘은 "집계 전"
+
+/stats/products  ProductStatPage  (설계 ② 8, PC-334~PC-338)            GET /api/admin/stats/products?from&amp;to&amp;groupBy&amp;limit
+├─ StatForm 기간(기본 최근 30일, 최대 92일) · 묶음 기준(스타일·SKU·관리 분류·브랜드) · 행 수(20·50·100·500) · [조회] · [엑셀]
+└─ table 순위 | 코드(스타일이면 상품 상세 Link) | 이름 | 주문 수량 | 주문 금액 | 취소 수량 | 취소 금액 | 순수량 | 순금액   (IM-742 A)
+
+/stats/members  MemberStatPage  (설계 ② 9~11, ST-16 B·ST-17 A·ST-18 A)  GET /api/admin/stats/members?from&amp;to&amp;channel
+├─ StatForm 기간(최대 366일) · 가입 채널 · [조회] · [엑셀]
+├─ div.grid  SectionCard 회원 상태 (기간 마지막 날): 정상 · 휴면 · 탈퇴 유예 · 정지
+│            SectionCard 등급 분포 (기간 마지막 날, 정상 회원): WELCOME · SILVER · GOLD · PLATINUM · BLACK
+├─ BarChart "일별 가입"
+└─ table 일자 | 가입 채널 | 가입 | 탈퇴 확정 | 휴면 전환 | 휴면 해제 (기간 합계 줄, 날짜 행 펼침)
+
+결제·환불·출고 목록 엑셀 (IM-744 A, 구현 IM-650~IM-653)
+  PaymentListPage · RefundListPage · ShipmentListPage 결과 줄 [엑셀 내려받기] (PAY_PAYMENT·DLV_SHIPMENT EXPORT)
+  → ExcelExportButton reason: 창 "지금 목록 조건 그대로 n행" · 사유(필수, 200자) · 10,000행 넘으면 막음
+  → GET /api/admin/payments/export · /refund-requests/export · /shipments/export ?…&amp;excelReason (작업 로그 DATA_EXPORT)</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-739 A</td><td>통계 3개 메뉴 + 첫 화면 요약 카드, API가 없는 UTM·집계 시각·상품 분류·브랜드 조건은 뒤로</td></tr>
+<tr><td>IM-740 A</td><td>채널 전체면 날짜마다 합계 1행(누르면 채널별), 기간 합계 줄, 할인 5개는 한 칸</td></tr>
+<tr><td>IM-741 A</td><td>새 공용 <code>BarChart</code>(SVG): 매출 일별 순매출, 회원 일별 가입</td></tr>
+<tr><td>IM-742 A</td><td>상품 순위 묶음 기준 4개와 행 수, 스타일 코드는 상품 상세 링크</td></tr>
+<tr><td>IM-743 A</td><td>각 쪽 조건 줄에 [엑셀 내려받기], 지금 조건 그대로, <code>EXPORT</code> 없으면 숨김</td></tr>
+<tr><td>IM-744 A</td><td>결제·환불 요청·출고 목록에도 [엑셀 내려받기], 사유 1~200자 창</td></tr>
+<tr><td>IM-745 A</td><td>데모 그대로 확인 (지난 날짜는 이미 집계 행이 있어 수동 집계 안 함)</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>관리자 앱: <code>pages/stats/</code> 4개, <code>lib/stats.ts</code>, 새 공용 <code>BarChart</code>·<code>ExcelExport</code>, <code>HomePage</code> 요약 카드, 결제·환불·출고 목록 결과 줄, <code>App.tsx</code>. 백엔드 수정 없음</li>
+<li>반영 해석: 할인 5개·결제 수단 3개는 칸에 마우스를 올리면 나눈 값, 엑셀 안내는 단추 옆 한 줄, 그래프는 값이 모두 0이면 기준선을 아래에, 상품 상세 링크는 스타일 기준·상품 조회 권한이 있을 때만</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build 통과</li>
+<li>브라우저 (로컬 데모, admin.root): 홈 요약 카드 → 매출 12-01~12-18 순매출 15,924,480원·그래프·집계 전 표지·엑셀 → 상품 최근 30일 스타일 22행 → 회원 상태·등급 분포 → 결제 목록 사유 창 → 엑셀. 환불 요청·출고 엑셀은 API로 200</li>
+<li>기록 주: 이 계정 백엔드 8093(Flyway·정기 배치 끔) + 미리보기 5193, 1024px 미만 폭. 유입 경로(UTM)·집계 시각·상품 분류·브랜드 조건은 남은 일</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_17_home.png" style="width:64mm">홈 요약 카드</div>
+<div class="shot"><img src="img/admin_17_sales.png" style="width:64mm">매출 통계</div>
+<div class="shot"><img src="img/admin_17_products.png" style="width:64mm">상품 판매 통계</div>
+<div class="shot"><img src="img/admin_17_members.png" style="width:64mm">회원 통계</div>
+</div>
+</body></html>

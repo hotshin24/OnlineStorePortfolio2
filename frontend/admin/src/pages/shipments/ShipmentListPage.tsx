@@ -1,3 +1,5 @@
+import { can, useMe } from "../../lib/session";
+import { ExcelExportButton } from "../../components/ui/ExcelExport";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
@@ -43,6 +45,7 @@ export function ShipmentListPage() {
   const navigate = useNavigate();
   const sf = useSearchForm(SHIPMENT_KEYS, defaults);
   const { draft, query, set, go } = sf;
+  const { data: me } = useMe();
   const ready = reasonReady(reason);
   const { data, error, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["shipments", query.toString(), reason?.code, reason?.desc],
@@ -145,6 +148,7 @@ export function ShipmentListPage() {
             <p className={styles.count}>
               목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
+            {can(me, "DLV_SHIPMENT", "EXPORT") && <ExcelExportButton path="/api/admin/shipments/export" query={query} totalCnt={data.totalCnt} reason />}
             {cols.changed && (
               <button type="button" className={form.textLink} onClick={cols.resetAll}>
                 열 너비 처음대로

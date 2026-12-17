@@ -1,10 +1,38 @@
 import { Link } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
+import { fetchSummary, type Card } from "../lib/stats";
+import { num, won } from "../lib/format";
 import { MENU_GROUPS } from "../config/menu";
 import styles from "./Pages.module.css";
 
-// 관리자 홈 (관리자 01): 인사, 담당 창고, 내 메뉴 바로가기. 업무 화면은 다음 단계부터 (IM-541 A).
+// 관리자 홈 (관리자 01): 인사, 담당 창고, 통계 요약 카드(관리자 17 IM-739 A, 설계 통계 ① 1), 내 메뉴 바로가기.
+// 요약 카드는 권한별로 응답에 들어온 것만 보임(매출 = SYS_STAT_SALES, 가입 = SYS_STAT_MEMBER 조회)
 const WAREHOUSE: Record<number, string> = { 1: "이천 출고 센터", 2: "부산 보관 센터" };
+
+function StatCards() {
+  const { data } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
+  if (!data || (!data.sales && !data.members)) return null;
+  const card = (title: string, to: string, f: (c: Card) => string, t?: Card, y?: Card) => (
+    <li key={title}>
+      <Link to={to}>
+        <small>{title}</small>
+        오늘 {t ? f(t) : "-"}
+        <small className={styles.sub}>어제 {y ? f(y) : "-"}</small>
+      </Link>
+    </li>
+  );
+  return (
+    <section>
+      <h2 className={styles.groupTitle}>오늘 요약 ({data.today}, 지금 기준)</h2>
+      <ul className={styles.cards}>
+        {data.sales && card("순매출", "/stats/sales", (c) => won(c.netSalesAmt), data.sales.today, data.sales.yesterday)}
+        {data.sales && card("결제 완료 주문", "/stats/sales", (c) => `${num(c.paidOrderCnt)}건`, data.sales.today, data.sales.yesterday)}
+        {data.members && card("신규 가입", "/stats/members", (c) => `${num(c.joinCnt)}명`, data.members.today, data.members.yesterday)}
+      </ul>
+    </section>
+  );
+}
 
 export function HomePage() {
   const { data: me } = useMe();
@@ -16,6 +44,7 @@ export function HomePage() {
       <p className={styles.text}>
         담당 창고: <b>{scopes || "없음"}</b>
       </p>
+      {(can(me, "SYS_STAT_SALES") || can(me, "SYS_STAT_MEMBER")) && <StatCards />}
       {MENU_GROUPS.map((g) => {
         const items = g.items.filter((m) => can(me, m.code));
         if (items.length === 0) return null;

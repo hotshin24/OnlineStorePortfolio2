@@ -58,6 +58,9 @@ import { AccessLogPage } from "./pages/audit/AccessLogPage";
 import { AccessReviewPage } from "./pages/audit/AccessReviewPage";
 import { ActionLogPage } from "./pages/audit/ActionLogPage";
 import { DataChangePage } from "./pages/audit/DataChangePage";
+import { SalesStatPage } from "./pages/stats/SalesStatPage";
+import { ProductStatPage } from "./pages/stats/ProductStatPage";
+import { MemberStatPage } from "./pages/stats/MemberStatPage";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
 const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
@@ -80,6 +83,10 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "action-logs", element: <ActionLogPage /> },
     { path: "action-logs/data-changes", element: <DataChangePage /> },
   ],
+  // 관리자 17 통계: 매출·상품 판매·회원 (IM-739~IM-745)
+  SYS_STAT_SALES: [{ path: "stats/sales", element: <SalesStatPage /> }],
+  SYS_STAT_PRODUCT: [{ path: "stats/products", element: <ProductStatPage /> }],
+  SYS_STAT_MEMBER: [{ path: "stats/members", element: <MemberStatPage /> }],
   SYS_BATCH: [
     { path: "batches", element: <BatchJobPage /> },
     { path: "batches/runs", element: <BatchRunListPage /> },

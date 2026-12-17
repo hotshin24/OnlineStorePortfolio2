@@ -53,3 +53,7 @@
 code {
   font-size: var(--fs12);
 }
+
+.cards .sub {
+  margin: var(--sp05) 0 0;
+}

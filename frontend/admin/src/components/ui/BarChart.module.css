@@ -1,0 +1,49 @@
+.chart {
+  margin: 0 0 var(--sp20);
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  justify-content: space-between;
+  margin-bottom: var(--sp10);
+  font-size: var(--fs14);
+}
+
+.value {
+  color: var(--c-text-sub);
+  font-size: var(--fs13);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.axis {
+  stroke: var(--c-line);
+}
+
+.bar {
+  fill: var(--c-text-sub);
+  outline: none;
+}
+
+.bar.neg {
+  fill: var(--c-error);
+}
+
+.bar.on,
+.bar:focus-visible {
+  fill: var(--c-text-strong);
+}
+
+.tick {
+  font-size: var(--fs11);
+  text-anchor: middle;
+  fill: var(--c-text-muted);
+}

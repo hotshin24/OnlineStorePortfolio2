@@ -1,0 +1,92 @@
+import { Fragment, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { BarChart } from "../../components/ui/BarChart";
+import { ExcelExportButton } from "../../components/ui/ExcelExport";
+import { SelectField } from "../../components/ui/DialogParts";
+import { can, useMe } from "../../lib/session";
+import { errorText } from "../../lib/errors";
+import { num, won } from "../../lib/format";
+import { DISCOUNT_KEYS, SALES_SUM_KEYS, byDate, fetchSales, n0, sum, thisMonth, type Row, useStatQuery } from "../../lib/stats";
+import { SALES_CHANNEL, label } from "../../config/codes";
+import { StatForm } from "./StatForm";
+import table from "../../components/ui/Table.module.css";
+import styles from "../../components/ui/Page.module.css";
+import form from "../../components/ui/Form.module.css";
+
+// 관리자 17 매출 통계 (설계 통계 ① 2~5, ST-6 A·ST-9 A·ST-14 A, 구현 IM-221 A, 화면 IM-739~IM-743).
+// 채널 전체면 날짜마다 합계 1행, 누르면 채널별 행 (IM-740 A). 오늘처럼 집계 전 날짜는 원천에서 바로 센 값(live)
+const KEYS = ["from", "to", "channel"];
+const discount = (r: Row) => DISCOUNT_KEYS.reduce((a, [k]) => a + n0(r[k]), 0);
+
+function Cells({ r }: { r: Row }) {
+  return (
+    <>
+      <td className={table.num}>{num(n0(r.paidOrderCnt))}</td>
+      <td className={table.num}>{won(n0(r.productSalesAmt))}</td>
+      <td className={table.num} title={DISCOUNT_KEYS.map(([k, l]) => `${l} ${won(n0(r[k]))}`).join(" · ")}>{won(discount(r))}</td>
+      <td className={table.num}>{won(n0(r.deliveryFeeAmt))}</td>
+      <td className={table.num} title={`PG ${won(n0(r.pgPaidAmt))} · 예치금 ${won(n0(r.depositUsedAmt))} · 적립금 ${won(n0(r.pointUsedAmt))}`}>{won(n0(r.paidAmt))}</td>
+      <td className={table.num}>{won(n0(r.cancelRefundAmt))}</td>
+      <td className={table.num}><b>{won(n0(r.netSalesAmt))}</b></td>
+      <td className={table.num}>{num(n0(r.guestPaidOrderCnt))}</td>
+    </>
+  );
+}
+
+export function SalesStatPage() {
+  const defaults = thisMonth();
+  const query = useStatQuery(KEYS, defaults);
+  const { data: me } = useMe();
+  const q = useQuery({ queryKey: ["statSales", query.toString()], queryFn: () => fetchSales(query) });
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const rows = q.data ?? [];
+  const days = byDate(rows, "salesDt", SALES_SUM_KEYS);
+  const total = sum(rows, SALES_SUM_KEYS);
+  const oneChannel = !!query.get("channel");
+  const toggle = (d: string) => setOpen((p) => { const n = new Set(p); if (n.has(d)) n.delete(d); else n.add(d); return n; });
+
+  return (
+    <>
+      <div className={styles.pageHead}><h1 className={styles.title}>매출 통계</h1></div>
+      <p className={form.small}>결제 완료 일시 기준, 테스트 계정 주문은 뺌. 취소·환불은 환불이 끝난 날 행에 들어갑니다. 지난 날짜는 매일 01:30 집계 값(최근 7일 다시 집계), 오늘은 원천에서 바로 센 값입니다.</p>
+      <StatForm keys={KEYS} defaults={defaults} hint="최대 366일" busy={q.isFetching}
+        extra={(v, set) => <SelectField label="판매 채널" value={v.channel ?? ""} onChange={(x) => set("channel", x)} list={SALES_CHANNEL} empty="전체" />}
+        tools={can(me, "SYS_STAT_SALES", "EXPORT") ? <ExcelExportButton path="/api/admin/stats/sales/export" query={query} /> : null} />
+      {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
+      {q.data && (
+        <>
+          <p className={styles.sub}>
+            {query.get("from")} ~ {query.get("to")} · {oneChannel ? label(SALES_CHANNEL, query.get("channel")) : "채널 전체"} · 순매출 <b>{won(n0(total.netSalesAmt))}</b> · 결제 완료 주문 {num(n0(total.paidOrderCnt))}건
+            · 결제 {won(n0(total.paidAmt))} (PG {won(n0(total.pgPaidAmt))}, 예치금 {won(n0(total.depositUsedAmt))}, 적립금 {won(n0(total.pointUsedAmt))})
+            · 비회원 {num(n0(total.guestPaidOrderCnt))}건 {won(n0(total.guestNetSalesAmt))}
+          </p>
+          <BarChart title="일별 순매출" format={won} bars={days.map((d) => ({ label: d.date.slice(5), value: n0(d.total.netSalesAmt), note: d.live ? "집계 전" : undefined }))} />
+          <div className={table.wrap}>
+            <table className={table.table}>
+              <thead>
+                <tr><th>일자</th><th>채널</th><th>주문</th><th>상품 판매가</th><th>할인</th><th>배송비</th><th>결제</th><th>취소·환불</th><th>순매출</th><th>비회원 주문</th></tr>
+              </thead>
+              <tbody>
+                <tr><th>기간 합계</th><td /><Cells r={total} /></tr>
+                {days.length === 0 && <tr><td colSpan={10} className={table.empty}>기간 안에 행이 없습니다.</td></tr>}
+                {days.map((d) => (
+                  <Fragment key={d.date}>
+                    <tr className={oneChannel ? undefined : table.clickable} onClick={oneChannel ? undefined : () => toggle(d.date)} aria-expanded={oneChannel ? undefined : open.has(d.date)}>
+                      <td className={table.nowrap}>{d.date}{d.live && <span className={table.badge}> 집계 전</span>}</td>
+                      <td>{oneChannel ? label(SALES_CHANNEL, query.get("channel")) : `전체 ${open.has(d.date) ? "▴" : "▾"}`}</td>
+                      <Cells r={d.total} />
+                    </tr>
+                    {!oneChannel && open.has(d.date) && d.channels.map((c) => (
+                      <tr key={String(c.salesChannelCd)}><td /><td className={styles.muted}>{label(SALES_CHANNEL, c.salesChannelCd) || String(c.salesChannelCd)}</td><Cells r={c} /></tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className={form.small}>할인·결제 칸에 마우스를 올리면 나눈 값(할인 5개, PG·예치금·적립금)이 보입니다. 유입 경로(UTM)·집계 시각은 다음 작업(IM-739 A).</p>
+        </>
+      )}
+    </>
+  );
+}
