@@ -9,6 +9,8 @@ _S = open(os.path.join(HERE, 'orig_2026-12-17-invrow.md'), encoding='utf-8').rea
 SECS = {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in re.finditer(
     r'^### (IC-\d+)\. ([^\n]+)\n(.*?)(?=^### |^---|\Z)', _S, re.S | re.M)}
 _i = _S.index('**질문 목록**')
+_a = _S.index('질문을 낼 때 알린 말(원문)')
+CTX += _S[_a:_i].strip() + '\n\n'
 LIST = _S[_i:_S.index('\n---', _i)].strip()
 def entry(no, target, ref):
     return _entry(SECS, LIST, CTX, no, target, 'A', '"a, a, a"', ref, None if no == 'IC-545' else 'IC-545')
