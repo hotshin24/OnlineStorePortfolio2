@@ -95,6 +95,34 @@ public class DisplayPublisher {
         return new Published(styleNew, colorIds, skuIds, rows);
     }
 
+    /** 판매를 시작한 스타일 여부, 컬러 ID, SKU ID */
+    public record SaleStarted(boolean style, List<Long> colorIds, List<Long> skuIds) {
+        public boolean any() {
+            return style || !colorIds.isEmpty() || !skuIds.isEmpty();
+        }
+    }
+
+    /**
+     * 잠근 스타일에서 판매 시작 시각이 된 것을 판매 준비 → 판매 중으로 바꾸고 처음이면 출시일을 쓴다 (PC-45 A, PC-126 A, PC-139 A, 구현 IM-715 A).
+     * 스타일 → 컬러 → SKU 순으로 바꿔, 같은 시각에 시작하는 하위 행도 한 번에 열린다. 이력은 행마다 1행.
+     */
+    public SaleStarted startSale(Locked l) {
+        long styleId = l.style.styleId;
+        boolean style = false;
+        for (long id : mapper.findSaleStartStyles(styleId, l.at)) style = started("PRD_STYLE", id, mapper.startStyleSale(id, l.at, new DisplayAudit()), l.at);
+        List<Long> colors = mapper.findSaleStartColors(styleId, l.at);
+        for (long id : colors) started("PRD_STYLE_COLOR", id, mapper.startColorSale(id, l.at, new DisplayAudit()), l.at);
+        List<Long> skus = mapper.findSaleStartSkus(styleId, l.at);
+        for (long id : skus) started("PRD_SKU", id, mapper.startSkuSale(id, l.at, new DisplayAudit()), l.at);
+        return new SaleStarted(style, colors, skus);
+    }
+
+    private boolean started(String table, long id, int updated, LocalDateTime at) {
+        if (updated != 1) throw new IllegalStateException("판매 시작 전이가 " + updated + "행: " + table + " " + id);
+        history.record(table, id, "SALE_STATUS_CD", "READY", "ON_SALE", "판매 시작 일시 도래", at);
+        return true;
+    }
+
     private int publishColor(Locked l, DisplaySource.Color c, List<DisplaySource.Media> media, List<Long> skuIds) {
         int rows = write(l, DisplayContents.colorEntries(c, media.stream().filter(m -> Objects.equals(m.styleColorId, c.styleColorId)).toList()));
         mapper.markColorDisplayed(c.styleColorId, l.at, c.shipmentExpectedDt != null, new DisplayAudit());

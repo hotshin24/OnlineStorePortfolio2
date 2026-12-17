@@ -56,9 +56,6 @@ public class AdminQueryService {
     /** name·grade·excludeTest는 관리자 12 (IM-678 A, 이름 부분 검색은 기간 조건을 그대로 받음) */
     public record MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone, String name, String grade,
                                boolean excludeTest) {
-        public MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone) {
-            this(from, to, status, memberNo, email, phone, null, null, false);
-        }
     }
 
     public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,

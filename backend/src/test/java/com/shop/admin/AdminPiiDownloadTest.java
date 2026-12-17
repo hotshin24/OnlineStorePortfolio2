@@ -183,6 +183,36 @@ class AdminPiiDownloadTest {
     }
 
     @Test
+    @DisplayName("회원: 이름·등급·테스트 계정 제외 조건이 목록과 같은 회원만 파일에 담음(IM-678 A), 이름 값은 접속 기록에 남기지 않음")
+    void memberFilters() throws Exception {
+        Login root = login("admin.root", 1);
+        String from = " FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID WHERE m.JOINED_AT >= '2025-01-01' AND m.JOINED_AT < '2026-01-01'";
+        long all = count("SELECT COUNT(*)" + from);
+        Map<String, Object> one = jdbc.queryForList("SELECT m.MEMBER_ID, m.MEMBER_NM, g.GRADE_CD" + from + " AND m.MEMBER_NM IS NOT NULL ORDER BY m.MEMBER_ID").get(0);
+        String name = one.get("MEMBER_NM").toString(), grade = one.get("GRADE_CD").toString();
+        String saved = jdbc.queryForObject("SELECT TEST_ACCOUNT_YN FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, one.get("MEMBER_ID"));
+        jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = 'Y' WHERE MEMBER_ID = ?", one.get("MEMBER_ID"));
+        try {
+            for (String[] c : new String[][]{
+                    {"\"name\": \"" + name + "\"", " AND m.MEMBER_NM LIKE '%" + name + "%'", "name", name},
+                    {"\"grade\": \"" + grade + "\"", " AND g.GRADE_CD = '" + grade + "'", "grade", grade},
+                    {"\"excludeTest\": true", " AND m.TEST_ACCOUNT_YN = 'N'", "excludeTest", "true"}}) {
+                List<String> want = jdbc.queryForList("SELECT m.MEMBER_NO" + from + c[1], String.class);
+                assertThat((long) want.size()).as(c[2]).isLessThan(all);   // 조건이 실제로 거르는 사례인지
+                List<List<String>> x = open(mvc.perform(dl(root, "members", "ORDER_DELIVERY", WHY, MEMBER_RANGE + c[0] + ", \"groups\": [\"NAME\"]"))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+                assertThat(x.subList(1, x.size())).extracting(l -> l.get(0)).as(c[2]).containsExactlyInAnyOrderElementsOf(want);
+                assertThat(lastLog()).containsEntry("SUBJECT_CNT", want.size());
+                assertThat(lastLog().get("QUERY_CONDITION_CN").toString()).doesNotContain(name);
+                mvc.perform(root.with(get("/api/admin/members")).param("from", "2025-01-01").param("to", "2025-12-31").param(c[2], c[3])
+                        .header("X-Access-Reason", "ORDER_DELIVERY")).andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(want.size()));
+            }
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = ? WHERE MEMBER_ID = ?", saved, one.get("MEMBER_ID"));
+        }
+    }
+
+    @Test
     @DisplayName("주문: 수령인만 원문·배송지는 (가림), 배송지를 고르면 상세 주소까지, 같은 회원 주문 여러 건은 대상 1명")
     void orders() throws Exception {
         Login root = login("admin.root", 1);

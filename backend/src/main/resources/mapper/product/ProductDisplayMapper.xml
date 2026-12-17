@@ -7,7 +7,55 @@
         UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
     </sql>
 
-    <!-- 대상: 처음 공개할 스타일과, 이미 공개된 스타일의 처음 공개할 컬러 (PC-304 A, PC-305 A). 잠근 뒤 다시 본다 -->
+    <!-- 판매 시작 조건 (PC-45 A, PC-126 A, PC-139 A, 구현 IM-715 A): 판매 준비이고 자기 일정(없으면 상위 일정)의 판매 시작이 됐고 종료 전.
+         컬러·SKU는 상위가 이미 판매를 시작한 뒤(판매 중 또는 판매 중지)에만. 승인 전 컬러와 그 SKU는 뺀다 (PC-135 A) -->
+    <sql id="styleSaleStart">
+        s.SALE_STATUS_CD = 'READY' AND s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.FIRST_REGISTRATION_APPROVED_AT IS NOT NULL
+        AND s.SALE_START_AT &lt;= #{now} AND (s.SALE_END_AT IS NULL OR s.SALE_END_AT &gt; #{now})
+    </sql>
+    <sql id="colorSaleStart">
+        c.SALE_STATUS_CD = 'READY' AND c.FIRST_APPROVED_AT IS NOT NULL AND s.SALE_STATUS_CD IN ('ON_SALE', 'SUSPENDED')
+        AND COALESCE(c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now} AND (COALESCE(c.SALE_END_AT, s.SALE_END_AT) IS NULL OR COALESCE(c.SALE_END_AT, s.SALE_END_AT) &gt; #{now})
+    </sql>
+    <sql id="skuSaleStart">
+        k.SALE_STATUS_CD = 'READY' AND c.SALE_STATUS_CD IN ('ON_SALE', 'SUSPENDED') AND s.SALE_STATUS_CD IN ('ON_SALE', 'SUSPENDED')
+        AND COALESCE(k.SALE_START_AT, c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now}
+        AND (COALESCE(k.SALE_END_AT, c.SALE_END_AT, s.SALE_END_AT) IS NULL OR COALESCE(k.SALE_END_AT, c.SALE_END_AT, s.SALE_END_AT) &gt; #{now})
+    </sql>
+
+    <select id="findSaleStartStyles" resultType="long">
+        SELECT s.STYLE_ID FROM PRD_STYLE s WHERE s.STYLE_ID = #{styleId} AND <include refid="styleSaleStart"/>
+    </select>
+
+    <select id="findSaleStartColors" resultType="long">
+        SELECT c.STYLE_COLOR_ID FROM PRD_STYLE_COLOR c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE s.STYLE_ID = #{styleId} AND <include refid="colorSaleStart"/> ORDER BY c.STYLE_COLOR_ID
+    </select>
+
+    <select id="findSaleStartSkus" resultType="long">
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE s.STYLE_ID = #{styleId} AND <include refid="skuSaleStart"/> ORDER BY k.SKU_ID
+    </select>
+
+    <!-- 출시일은 처음 한 번만. 스케줄러의 전이는 행 버전을 올리지 않는다 (PC-132 B, PC-146 B, 스타일도 공개 시작과 같음) -->
+    <update id="startStyleSale">
+        UPDATE PRD_STYLE SET SALE_STATUS_CD = 'ON_SALE', FIRST_SALE_STARTED_AT = COALESCE(FIRST_SALE_STARTED_AT, #{at}), <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{id} AND SALE_STATUS_CD = 'READY'
+    </update>
+
+    <update id="startColorSale">
+        UPDATE PRD_STYLE_COLOR
+           SET SALE_STATUS_CD = 'ON_SALE', SALE_STATUS_CHANGED_AT = #{at}, FIRST_SALE_STARTED_AT = COALESCE(FIRST_SALE_STARTED_AT, #{at}), <include refid="setUpdated"/>
+         WHERE STYLE_COLOR_ID = #{id} AND SALE_STATUS_CD = 'READY'
+    </update>
+
+    <update id="startSkuSale">
+        UPDATE PRD_SKU
+           SET SALE_STATUS_CD = 'ON_SALE', SALE_STATUS_CHANGED_AT = #{at}, FIRST_SALE_STARTED_AT = COALESCE(FIRST_SALE_STARTED_AT, #{at}), <include refid="setUpdated"/>
+         WHERE SKU_ID = #{id} AND SALE_STATUS_CD = 'READY'
+    </update>
+
+    <!-- 대상: 처음 공개할 스타일, 이미 공개된 스타일의 처음 공개할 컬러 (PC-304 A, PC-305 A), 판매를 시작할 스타일·컬러·SKU (IM-715 A). 잠근 뒤 다시 본다 -->
     <select id="findDisplayTargets" resultType="long">
         SELECT s.STYLE_ID FROM PRD_STYLE s
          WHERE s.STYLE_ID &gt; #{after}
@@ -20,7 +68,14 @@
                             WHERE c.STYLE_ID = s.STYLE_ID AND c.FIRST_DISPLAYED_AT IS NULL AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y'
                               AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now}
                               AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT &gt; #{now})))
-         ORDER BY s.STYLE_ID LIMIT #{limit}
+        UNION
+        SELECT s.STYLE_ID FROM PRD_STYLE s WHERE s.STYLE_ID &gt; #{after} AND <include refid="styleSaleStart"/>
+        UNION
+        SELECT s.STYLE_ID FROM PRD_STYLE_COLOR c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_ID &gt; #{after} AND <include refid="colorSaleStart"/>
+        UNION
+        SELECT s.STYLE_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE s.STYLE_ID &gt; #{after} AND <include refid="skuSaleStart"/>
+         ORDER BY STYLE_ID LIMIT #{limit}
     </select>
 
     <select id="findStyleIdOfColor" resultType="long">

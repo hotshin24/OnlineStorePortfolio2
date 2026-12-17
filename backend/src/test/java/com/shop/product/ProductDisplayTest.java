@@ -87,13 +87,13 @@ class ProductDisplayTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_STYLE:STYLE_ID", "FIRST_DISPLAYED_AT, SALE_STATUS_CD, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, ORIGINAL_STYLE_ID, ROW_VERSION_NO,"
+        RESTORE.put("PRD_STYLE:STYLE_ID", "FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, FIRST_DISPLAYED_AT, SALE_STATUS_CD, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, ORIGINAL_STYLE_ID, ROW_VERSION_NO,"
                 + " LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
                 + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
-        RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "FIRST_DISPLAYED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT,"
+        RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, FIRST_DISPLAYED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT,"
                 + " SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT,"
                 + " NEXT_PRICE_APPLY_START_AT, COMPARE_BASE_PRICE_AMT, COMPARE_BASE_FROM_AT, PRICE_CACHE_UPDATED_AT");
-        RESTORE.put("PRD_SKU:SKU_ID", "DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO,"
+        RESTORE.put("PRD_SKU:SKU_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO,"
                 + " EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_CONTENT:STYLE_ID", "MANUFACTURING_COUNTRY_JSON");
         RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_ID, PRICE_WITHDRAWAL_REASON_CD, SUPERSEDED_BY_PRICE_HIST_ID");
@@ -203,6 +203,69 @@ class ProductDisplayTest {
         clock.set(at.plusMinutes(1));
         batch.startDisplay();
         assertThat(newHist()).hasSize(h.size());
+    }
+
+    @Test
+    @DisplayName("판매 시작 (IM-715 A): 시각이 되면 스타일·컬러·SKU가 판매 중·출시일·이력 1행, 늦게 여는 SKU는 그 시각에, 승인 전 컬러·종료된 일정·판매 중지는 그대로, 행 버전 그대로, 다시 돌려도 그대로")
+    void saleStart() {
+        long maxStatus = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
+        LocalDateTime start = NOW.plusHours(1), skuStart = NOW.plusHours(2);
+        String skus = "SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = " + STYLE;
+        jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'READY', FIRST_SALE_STARTED_AT = NULL, SALE_START_AT = ?, SALE_END_AT = NULL WHERE STYLE_ID = ?", start, STYLE);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_STATUS_CD = 'READY', FIRST_SALE_STARTED_AT = NULL, SALE_START_AT = NULL, SALE_END_AT = NULL WHERE STYLE_ID = ?", STYLE);
+        jdbc.update("UPDATE PRD_SKU SET SALE_STATUS_CD = 'READY', FIRST_SALE_STARTED_AT = NULL, SALE_START_AT = NULL, SALE_END_AT = NULL WHERE SKU_ID IN (SELECT * FROM (" + skus + ") x)");
+        jdbc.update("UPDATE PRD_SKU SET SALE_START_AT = ? WHERE SKU_ID = ?", skuStart, SKU);
+        try {
+            long sv = l(style().get("ROW_VERSION_NO")), cv = l(color().get("ROW_VERSION_NO")), kv = l(sku().get("ROW_VERSION_NO"));
+            batch.startDisplay();
+            assertThat(style().get("SALE_STATUS_CD")).isEqualTo("READY");
+
+            clock.set(start);
+            batch.startDisplay();
+            assertThat(style()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", start).containsEntry("ROW_VERSION_NO", sv);
+            assertThat(color()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", start).containsEntry("SALE_STATUS_CHANGED_AT", start)
+                    .containsEntry("ROW_VERSION_NO", cv);
+            assertThat(sku()).containsEntry("SALE_STATUS_CD", "READY");   // 이 사이즈만 1시간 뒤 (PC-139 A)
+            assertThat(hist(maxStatus, "PRD_STYLE", STYLE)).isEqualTo(1);
+            assertThat(hist(maxStatus, "PRD_STYLE_COLOR", COLOR)).isEqualTo(1);
+
+            // 스타일이 판매 중지여도 자기 시각이 된 SKU는 열린다 (상위 중지는 조회·주문이 막음), 그 뒤 다시 돌려도 그대로
+            jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'SUSPENDED' WHERE STYLE_ID = ?", STYLE);
+            clock.set(skuStart);
+            batch.startDisplay();
+            assertThat(sku()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", skuStart).containsEntry("ROW_VERSION_NO", kv);
+            assertThat(style()).containsEntry("SALE_STATUS_CD", "SUSPENDED");
+            clock.set(skuStart.plusMinutes(1));
+            batch.startDisplay();
+            assertThat(sku()).containsEntry("FIRST_SALE_STARTED_AT", skuStart);
+            assertThat(hist(maxStatus, "PRD_SKU", SKU)).isEqualTo(1);
+
+            // 판매 종료가 이미 지난 일정과 승인 전 컬러는 시작하지 않는다
+            jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'READY', SALE_END_AT = ? WHERE STYLE_ID = ?", skuStart, STYLE);
+            batch.startDisplay();
+            assertThat(style()).containsEntry("SALE_STATUS_CD", "READY");
+            jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'ON_SALE', SALE_END_AT = NULL WHERE STYLE_ID = ?", STYLE);
+            Object approved = color().get("FIRST_APPROVED_AT");
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_STATUS_CD = 'READY', FIRST_APPROVED_AT = NULL WHERE STYLE_COLOR_ID = ?", COLOR);
+            batch.startDisplay();
+            assertThat(color()).containsEntry("SALE_STATUS_CD", "READY");
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET FIRST_APPROVED_AT = ? WHERE STYLE_COLOR_ID = ?", approved, COLOR);
+        } finally {
+            jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ?", maxStatus);
+        }
+    }
+
+    private Map<String, Object> sku() {
+        return jdbc.queryForMap("SELECT * FROM PRD_SKU WHERE SKU_ID = ?", SKU);
+    }
+
+    private long hist(long after, String table, long id) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ? AND TARGET_TABLE_NM = ? AND TARGET_ID = ? AND STATUS_COLUMN_NM = 'SALE_STATUS_CD'"
+                + " AND BEFORE_STATUS_CD = 'READY' AND AFTER_STATUS_CD = 'ON_SALE'", Long.class, after, table, id);
+    }
+
+    private static long l(Object o) {
+        return ((Number) o).longValue();
     }
 
     @Test

@@ -11,7 +11,7 @@ import html, os, re, sys, glob
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-13 기준 · 1차 범위(1차 테이블 82개, 1차 배치 작업 43개) · '
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-18 기준 · 1차 범위(1차 테이블 82개, 1차 배치 작업 45개) · '
         '테스트 데이터 번호는 `docs/테스트데이터/` 엑셀과 같다 · 진입점은 지금 백엔드 코드(`backend/`)의 API 경로와 작업 코드')
 
 INTRO = [
@@ -20,7 +20,11 @@ INTRO = [
     '읽는 법: 각 표의 한 행이 한 단계다. "바뀌는 행"은 그 단계의 트랜잭션이 넣거나 고치는 테이블과 주요 값, "진입점"은 고객·관리자 API나 배치 작업 코드, '
     '"근거"는 결정 번호(도메인 접두어: C 회원, PC 상품, OC 주문, PYC 결제, DC 배송, IC 재고, AD 관리자, SY 시스템, BT 배치, NT 알림, CM 공통코드, IM 구현), '
     '"예"는 테스트 데이터의 행이다. 테스트 데이터에는 2차 기능(쿠폰·적립금·클레임·비회원 주문)도 섞여 있어, 그 부분은 예에서 "(2차)"로 적었다.',
+    '"테스트" 칸: ○는 통합 테스트 `Phase1ScenarioTest`(IM-709~IM-714)가 상품 등록부터 실제 HTTP로 이어서 확인하는 단계이고, "기능별"은 그 기능의 테스트로만 확인하는 단계다. '
+    '통합 테스트는 울 카디건 20장으로 정상 주문, 결제 만료, 출고 전 취소, 결품, 철회 반품을 차례로 지나고 매일 검증 위반 0건과 남은 재고 16장을 본다.',
 ]
+# 통합 테스트(backend Phase1ScenarioTest)가 이어서 확인하는 단계 (IM-714 A)
+TESTED = {'1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8', '2-9', '2-10', '2-11', '3-1', '3-3', '3-4', '3-5', '3-6', '4-1', '4-2'}
 
 S = []   # (절 제목, 절 설명, 행 목록)  행 = (번호, 단계, 무엇이 일어나나, 바뀌는 행, 진입점, 근거, 예)
 
@@ -35,19 +39,19 @@ S.append(('1. 운영 준비 (관리자)', '판매 전에 관리자가 상품·�
   '`PRD_STYLE`·`PRD_STYLE_CONTENT`·`PRD_STYLE_SALE_DETAIL`·`PRD_STYLE_COLOR`·`PRD_SKU`·`PRD_STYLE_MEDIA`, `SYS_STATUS_HIST`(검수 상태), `PRD_PRICE_HIST`',
   '`POST /api/admin/styles`, `/api/admin/styles/{styleId}/inspection-request`, `/api/admin/styles/{styleId}/approve`',
   'PC-294 A, PC-304 A, IM-177~IM-189', '스타일 `MW26FWCT001` 울 블렌드 싱글 코트'),
- ('1-3', '공개 시작',
-  '공개 시각이 된 스타일·컬러를 잠그고 게시 시각 하나로 최초 공개 일시, 유형별 첫 표시 내용 이력(고시 `ITEM_NOTICE` 포함), 출고 예정 고지 시작을 쓴다. 이 값이 채워진 뒤에만 고객 화면·주문이 열린다.',
-  '`PRD_STYLE.FIRST_DISPLAYED_AT`, `PRD_STYLE_COLOR.FIRST_DISPLAYED_AT`, `PRD_DISPLAY_CONTENT_HIST` 새 행',
-  '작업 `PRD_DISPLAY_START`(1분마다)', 'PC-300 A, PC-305 A, IM-169~IM-176', '표시 내용 이력 16~19'),
+ ('1-3', '공개 시작과 판매 시작',
+  '공개 시각이 된 스타일·컬러를 잠그고 게시 시각 하나로 최초 공개 일시, 유형별 첫 표시 내용 이력(고시 `ITEM_NOTICE` 포함), 출고 예정 고지 시작을 쓴다. 이 값이 채워진 뒤에만 고객 화면·주문이 열린다. 판매 시작 시각이 되면 같은 작업이 스타일·컬러·SKU를 판매 준비에서 판매 중으로 바꾸고 출시일을 쓴다.',
+  '`PRD_STYLE.FIRST_DISPLAYED_AT`, `PRD_STYLE_COLOR.FIRST_DISPLAYED_AT`, `PRD_DISPLAY_CONTENT_HIST` 새 행, `SALE_STATUS_CD` `ON_SALE`·`FIRST_SALE_STARTED_AT`, `SYS_STATUS_HIST`',
+  '작업 `PRD_DISPLAY_START`(1분마다)', 'PC-300 A, PC-305 A, PC-45 A, IM-169~IM-176, IM-715 A', '표시 내용 이력 16~19'),
  ('1-4', '가격 변경과 반영',
   'MD가 가격 변경 요청을 만들고 한도를 넘으면 결재자가 승인한다. 반영 배치가 적용 시작 시각에 가격 행을 반영하고 스타일·컬러·SKU 가격 캐시와 컬러 비교 기준가(20일 최저가)를 고친다.',
   '`PRD_PRICE_CHANGE_REQUEST`, `PRD_PRICE_HIST`(반영 일시), `PRD_PRICE_END_CHANGE`, `PRD_STYLE_COLOR.COMPARE_BASE_PRICE_AMT`',
   '`POST /api/admin/price-change-requests`, `/api/admin/price-change-requests/{requestNo}/approve`, 작업 `PRD_PRICE_APPLY`',
   'PC-275~PC-293, PC-320 A, IM-139~IM-165', '가격 변경 요청 1~9'),
  ('1-5', '재고 시작',
-  '창고 2곳(이천 출고 센터, 부산 보관 센터)의 SKU마다 현재고 행을 두고 기초 재고 원장으로 수량을 넣는다. 보관 센터 재고는 창고 이동으로 출고 센터에 옮긴다(1-6).',
+  '창고 2곳(이천 출고 센터, 부산 보관 센터)의 SKU마다 현재고 행을 두고(SKU 등록 때 수량 0), 창고 담당이 기초 재고를 한 번 입력하면 원장과 함께 수량이 들어간다. 보관 센터 재고는 창고 이동으로 출고 센터에 옮긴다(1-6).',
   '`INV_STOCK`(정상 수량), `INV_STOCK_LEDGER` 사유 `OPENING_STOCK`, 키 `OPENING:{현재고 ID}`',
-  'Flyway 시드·테스트 데이터(1차에 기초 재고 API 없음)', 'IC-351 B, IC-497 A', '현재고 1~16'),
+  '`POST /api/admin/opening-stocks`, `/api/admin/opening-stocks/excel`', 'IC-351 B, IC-497 A, IM-619~IM-625', '현재고 1~16'),
  ('1-6', '창고 이동',
   '부산에서 이천으로 이동을 등록하고 출발하면 결제가 끝난 할당 확보를 이동 도착 행의 입고 대기 확보로 넘긴다. 이천 도착 검수 때 양품만큼 실물로 전환해 출고 요청을 출고 대기로 바꾸고, 양품이 모자라면 같은 트랜잭션에서 결품 처리(3-5).',
   '`INV_INBOUND_PLAN`(창고 이동, 출발 수량 캐시), `INV_STOCK_LEDGER` `TRANSFER_OUT`·`TRANSFER_IN`, `INV_STOCK_COMMITMENT`·`INV_STOCK_COMMITMENT_EVENT`(`WAREHOUSE_TRANSFER`, `TO_ON_HAND`)',
@@ -58,7 +62,7 @@ S.append(('1. 운영 준비 (관리자)', '판매 전에 관리자가 상품·�
 S.append(('2. 정상 주문 흐름 (회원)', '회원 1이 코트를 사서 받고 구매를 확정하기까지. 테스트 데이터의 주문 `20261110-K7Q2MA`(주문 1)는 같은 흐름이고 상품 쿠폰·적립금 사용은 2차다.', [
  ('2-1', '본인인증과 가입',
   '휴대폰 본인인증 결과를 가입 진행 쿠키로 받고 이메일·비밀번호(8자·2종류)·필수 동의로 가입한다. 만 14세 미만, 같은 CI, 같은 이메일은 거절. 등급은 사용 중인 가장 낮은 등급, 동의 문서 버전은 백엔드 설정값.',
-  '`MBR_EXTERNAL_AUTHENTICATION_LOG`(본인인증 결과 소비), `MBR_MEMBER`(`CREATED_BY` = 본인 ID), `MBR_MEMBER_DETAIL`, `MBR_LOGIN_ACCOUNT`, `MBR_CONSENT`, `MBR_JOIN_ATTRIBUTION`, `SYS_STATUS_HIST`(회원 상태)',
+  '`MBR_EXTERNAL_AUTHENTICATION_LOG`(본인인증 결과 소비), `MBR_MEMBER`(`CREATED_BY` = 본인 ID), `MBR_MEMBER_DETAIL`, `MBR_LOGIN_ACCOUNT`, `MBR_CONSENT`, `MBR_JOIN_ATTRIBUTION`, `MBR_MEMBER_GRADE_CHANGE_HIST`(첫 등급), `SYS_STATUS_HIST`(회원 상태)',
   '`POST /api/members/identity-verifications`, `/api/members/identity-verifications/{transactionNo}/complete`, `POST /api/members/signup`',
   'C-288 A, C-294 A, C-299 A, IM-20~IM-26, IM-238 A', '회원 1 `M4821097365`'),
  ('2-2', '로그인',
@@ -138,19 +142,19 @@ S.append(('3. 예외 흐름', '1차에 클레임(2차)이 없어 취소·반품�
   '`POST /api/admin/waybills/{id}/shortage-confirmation`, `/api/admin/waybills/{id}/missing-reshipments`', 'DC-152 A, OC-312~OC-315, IM-126~IM-138', ''),
 ]))
 
-S.append(('4. 매일 도는 작업', '1차 배치 작업 43개 가운데 흐름 밖에서 데이터를 지키는 작업. 위반이나 실패는 고치지 않고 배치 감시 알림으로 담당 관리자에게 알린다.', [
+S.append(('4. 매일 도는 작업', '1차 배치 작업 45개 가운데 흐름 밖에서 데이터를 지키는 작업. 위반이나 실패는 고치지 않고 배치 감시 알림으로 담당 관리자에게 알린다.', [
  ('4-1', '매일 검증',
   '도메인마다 테이블 사이 조건(앱 검사로만 지키는 규칙)을 다시 대조하고, 결제 위반은 예외 수동 처리로 표시한다.',
   '읽기 위주, 결제 `PAY_PAYMENT_PROCESSING` 예외 표시',
-  '작업 `PRD_DAILY_CHECK`, `ORD_DAILY_CHECK`, `PAY_DAILY_CHECK`, `DLV_DAILY_CHECK`, `SYS_DAILY_CHECK`', 'OC-131 A, PYC-89 A, IM-248~IM-257', '배치 실행 3·6~9'),
+  '작업 `PRD_DAILY_CHECK`, `ORD_DAILY_CHECK`, `PAY_DAILY_CHECK`, `DLV_DAILY_CHECK`, `SYS_DAILY_CHECK`, `SYS_CODE_DAILY_CHECK`', 'OC-131 A, PYC-89 A, IM-248~IM-257', '배치 실행 3·6~9'),
  ('4-2', '재고 대사',
   '예약·할당, 입고 예정 확보, 창고 이동을 장부와 확보 행으로 맞추고, 다르면 재고 예외를 남긴다. 관리자가 실사 조정·정정 해제로 닫는다.',
   '`INV_RECONCILIATION_RUN`, `INV_STOCK_EXCEPTION`',
   '작업 `INV_RECON`(01:00)', 'IC-50 A, IC-337 A, BT-59 A, IM-293~IM-312', '대사 실행 1~4'),
  ('4-3', '감시',
-  '결과 불명·웹훅 미처리·환불 재시도 밀림과 기타 실패 비율, 배치 연속 실패·빠진 실행·멈춘 실행을 보고 관리자 알림을 넣는다.',
+  '결과 불명·웹훅 미처리·환불 재시도 밀림과 기타 실패 비율, 배치 연속 실패·빠진 실행·멈춘 실행을 보고 관리자 알림을 넣는다. 공급 기한이 지났거나 다가온 미출고 주문도 매일 알린다.',
   '`SYS_NOTIFICATION_SEND` `PAY_MONITOR_ALERT`·`SYS_BATCH_MONITOR_ALERT`, `SYS_BATCH_JOB` 마지막 알림',
-  '작업 `PAY_MONITOR`, `BATCH_MONITOR`(5분마다)', 'PYC-217 A, BT-16 A, IM-253~IM-256', '알림 발송 9'),
+  '작업 `PAY_MONITOR`, `BATCH_MONITOR`(5분마다), `ORD_SUPPLY_DEADLINE_MONITOR`(매일)', 'PYC-217 A, BT-16 A, IM-253~IM-256', '알림 발송 9'),
  ('4-4', '통계 집계',
   '전날과 최근 7일의 일 매출·일 회원 통계와 상품 판매 일 집계를 다시 계산해 넣는다.',
   '`SYS_STAT_DAILY_SALES`, `SYS_STAT_DAILY_MEMBER`, `PRD_SALES_DAILY_STAT`',
@@ -164,7 +168,9 @@ S.append(('4. 매일 도는 작업', '1차 배치 작업 43개 가운데 흐름 
 FOUND = [
  ('배치 BT-66 A', '결제 만료 주문 30일 삭제를 하는 1차 작업이 없었다 → 새 1차 작업 `ORD_EXPIRED_ORDER_PURGE`(매일 03:45).'),
  ('배치 BT-67 A', '주문·결제·출고 개인정보 파기와 탈퇴 회원 주문 분리 보관을 하는 1차 작업이 없었다 → 새 1차 작업 `ORD_PII_PURGE`(매일 03:50, 주문 1건 = 트랜잭션 1개).'),
- ('배치 BT-68 A', '재고 등급 월 산정 `INV_GRADE`는 재고 정책명세에서 2차인데 1차 작업 목록에 남아 있었다 → 2차. 1차 작업은 43개.'),
+ ('배치 BT-68 A', '재고 등급 월 산정 `INV_GRADE`는 재고 정책명세에서 2차인데 1차 작업 목록에 남아 있었다 → 2차. 이때 1차 작업은 43개(지금은 재고 등급 기준 적용 BT-71, 수동 등급 만료 BT-75가 더해져 45개).'),
+ ('구현 IM-715 A', '통합 테스트로 이 흐름을 따라가다 찾음: 판매 시작 시각에 판매 중으로 바꾸는 코드가 없어 새로 등록한 상품을 살 수 없었다 → 공개 시작 작업 `PRD_DISPLAY_START`가 이어서 처리.'),
+ ('구현 IM-713 A', '통합 테스트의 매일 검증에서 찾음: 공통코드 시드가 로그 테이블 2개의 대상 칸을 상태 이력 대상 목록에 잘못 이어 거짓 위반이 나던 것 → 시드에서 뺌.'),
 ]
 
 CSS = '''@page { size: A4 landscape; margin: 10mm; }
@@ -186,12 +192,12 @@ def build():
     out = [f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>1차 통합 시나리오</title><style>{CSS}</style></head><body>',
            '<h1>1차 통합 시나리오 (업무 흐름 × 테이블 × 결정)</h1>', f'<div class="meta">{il(META)}</div>']
     out += [f'<p>{il(p)}</p>' for p in INTRO]
-    col = '<colgroup><col style="width:3.5%"><col style="width:8%"><col style="width:27%"><col style="width:25%"><col style="width:17.5%"><col style="width:11%"><col style="width:8%"></colgroup>'
+    col = '<colgroup><col style="width:3.5%"><col style="width:8%"><col style="width:26%"><col style="width:24%"><col style="width:17%"><col style="width:10.5%"><col style="width:7%"><col style="width:4%"></colgroup>'
     for title, desc, rows in S:
         out.append(f'<h2>{il(title)}</h2><p class="sec">{il(desc)}</p><table>{col}'
-                   '<tr><th>No</th><th>단계</th><th>무엇이 일어나나</th><th>바뀌는 행</th><th>진입점</th><th>근거</th><th>예 (테스트 데이터)</th></tr>')
+                   '<tr><th>No</th><th>단계</th><th>무엇이 일어나나</th><th>바뀌는 행</th><th>진입점</th><th>근거</th><th>예 (테스트 데이터)</th><th>테스트</th></tr>')
         for r in rows:
-            out.append('<tr>' + ''.join(f'<td>{il(x)}</td>' for x in r) + '</tr>')
+            out.append('<tr>' + ''.join(f'<td>{il(x)}</td>' for x in r) + f'<td>{"○" if r[0] in TESTED else "기능별"}</td></tr>')
         out.append('</table>')
     out.append('<h2>5. 이 문서를 쓰며 정한 것</h2><div class="box">')
     out += [f'<p><b>{il(a)}</b> {il(b)}</p>' for a, b in FOUND]
@@ -230,6 +236,7 @@ def check(doc):
 
 if __name__ == '__main__':
     doc = build()
+    assert TESTED <= {r[0] for _, _, rows in S for r in rows}
     raw = ''.join(''.join(map(str, r)) for _, _, rows in S for r in rows) + ''.join(b for _, b in FOUND)
     check(raw)
     open(sys.argv[1], 'w', encoding='utf-8').write(doc)

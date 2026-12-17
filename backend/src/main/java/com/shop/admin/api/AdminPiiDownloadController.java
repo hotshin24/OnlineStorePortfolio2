@@ -35,10 +35,10 @@ public class AdminPiiDownloadController {
 
     /** 조건은 회원 목록과 같다 */
     public record MemberDownload(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone,
-                                 List<String> groups, String filePassword) {
+                                 String name, String grade, Boolean excludeTest, List<String> groups, String filePassword) {
         @Override
         public String toString() {
-            return "MemberDownload" + groups;   // 조건의 연락처와 파일 암호가 기록에 찍히지 않게
+            return "MemberDownload" + groups;   // 조건의 이름·연락처와 파일 암호가 기록에 찍히지 않게
         }
     }
 
@@ -64,7 +64,8 @@ public class AdminPiiDownloadController {
     @AdminPermission(menu = "MBR_MEMBER", action = "DOWNLOAD")
     @PiiQuery(type = "DOWNLOAD")
     public ResponseEntity<byte[]> members(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestBody MemberDownload b) {
-        return logged(req, p, "MBR_MEMBER", downloads.members(new MemberSearch(b.from(), b.to(), b.status(), b.memberNo(), b.email(), b.phone()),
+        return logged(req, p, "MBR_MEMBER", downloads.members(new MemberSearch(b.from(), b.to(), b.status(), b.memberNo(), b.email(), b.phone(),
+                        b.name(), b.grade(), Boolean.TRUE.equals(b.excludeTest())),
                 b.groups(), b.filePassword(), AccessReason.of(req)));
     }
 

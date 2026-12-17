@@ -15,6 +15,19 @@ public interface ProductDisplayMapper {
 
     List<Long> findDisplayTargets(@Param("now") LocalDateTime now, @Param("after") long after, @Param("limit") int limit);
 
+    /** 판매 시작 (구현 IM-715 A): 지금 판매 준비 → 판매 중으로 바꿀 행 */
+    List<Long> findSaleStartStyles(@Param("styleId") long styleId, @Param("now") LocalDateTime now);
+
+    List<Long> findSaleStartColors(@Param("styleId") long styleId, @Param("now") LocalDateTime now);
+
+    List<Long> findSaleStartSkus(@Param("styleId") long styleId, @Param("now") LocalDateTime now);
+
+    int startStyleSale(@Param("id") long id, @Param("at") LocalDateTime at, @Param("a") DisplayAudit a);
+
+    int startColorSale(@Param("id") long id, @Param("at") LocalDateTime at, @Param("a") DisplayAudit a);
+
+    int startSkuSale(@Param("id") long id, @Param("at") LocalDateTime at, @Param("a") DisplayAudit a);
+
     Long findStyleIdOfColor(@Param("styleColorId") long styleColorId);
 
     Long findStyleIdOfSku(@Param("skuId") long skuId);

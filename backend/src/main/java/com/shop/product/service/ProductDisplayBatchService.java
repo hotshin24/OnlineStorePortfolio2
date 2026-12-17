@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 상품 공개 시작 PRD_DISPLAY_START (1분)와 상품 매일 검증 PRD_DAILY_CHECK (매일 05:10).
  * <ul>
- *   <li>공개 시작: 스타일 1개 = 트랜잭션 1개 (IM-173 A). 실패한 스타일만 되돌리고 실패 건에 남긴다.</li>
+ *   <li>공개 시작: 스타일 1개 = 트랜잭션 1개 (IM-173 A). 같은 잠금 안에서 이어서 판매 시작 시각이 된 스타일·컬러·SKU를 판매 중으로 (IM-715 A). 실패한 스타일만 되돌리고 실패 건에 남긴다.</li>
  *   <li>매일 검증: 1차 규칙 8개를 대조만 하고 고치지 않는다. 결과 요약 JSON의 checks에 규칙별 위반 건수와 행 최대 20개, 위반이 있으면 경고 로그 (IM-175 A).
  *       공통 도우미 DailyChecks로 옮기고 위반이 있으면 감시 알림 1건 (구현 IM-250 A·IM-252 A).</li>
  * </ul>
@@ -28,6 +28,9 @@ public class ProductDisplayBatchService {
     public static final String CHECK_JOB = "PRD_DAILY_CHECK";
     public static final List<String> RULES = List.of("STYLE_ONE_TO_ONE", "SELF_REFERENCE", "PRICE_CACHE", "SKU_OWNERSHIP",
             "DISPLAY_MISSING", "EXTENSION_SHAPE", "PARENT_STOPPED", "SET_INCOMPLETE");
+
+    /** 한 스타일에서 한 일: 첫 공개와 판매 시작 (IM-715 A) */
+    private record Done(DisplayPublisher.Published published, DisplayPublisher.SaleStarted sale) {}
 
     private final BatchRunner runner;
     private final ProductDisplayMapper mapper;
@@ -53,11 +56,15 @@ public class ProductDisplayBatchService {
                 List<Long> ids = mapper.findDisplayTargets(ctx.now(), after, ctx.pageSize());
                 if (ids.isEmpty()) break;
                 ctx.each(ids, id -> "STYLE:" + id, id -> {
-                    DisplayPublisher.Published p = tx.execute(s -> {
+                    Done d = tx.execute(s -> {
                         DisplayPublisher.Locked l = publisher.lock(id);
-                        return l == null ? null : publisher.publish(l);
+                        return l == null ? null : new Done(publisher.publish(l), publisher.startSale(l));
                     });
-                    if (p == null || !p.any()) return Outcome.SKIPPED;
+                    if (d == null || !d.published().any() && !d.sale().any()) return Outcome.SKIPPED;
+                    DisplayPublisher.Published p = d.published();
+                    if (d.sale().style()) ctx.count("sale_started_styles");
+                    d.sale().colorIds().forEach(c -> ctx.count("sale_started_colors"));
+                    d.sale().skuIds().forEach(k -> ctx.count("sale_started_skus"));
                     if (p.style()) ctx.count("styles");
                     p.colorIds().forEach(c -> ctx.count("colors"));
                     p.skuIds().forEach(k -> ctx.count("sku_schedules"));

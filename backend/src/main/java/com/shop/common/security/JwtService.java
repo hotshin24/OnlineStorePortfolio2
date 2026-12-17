@@ -11,6 +11,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Component;
@@ -75,8 +77,10 @@ public class JwtService {
     /** 이 종류의 키로 서명됐고, 발급자·만료·typ가 맞는 토큰만 통과시키는 검증기. */
     public JwtDecoder decoder(TokenAudience aud) {
         NimbusJwtDecoder d = NimbusJwtDecoder.withSecretKey(keyOf(aud)).macAlgorithm(MacAlgorithm.HS256).build();
+        JwtTimestampValidator expiry = new JwtTimestampValidator();
+        expiry.setClock(clock);   // 발급(issue)과 같은 시계로 만료를 본다
         d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(props.issuer()),
+                JwtValidators.createDefaultWithValidators(java.util.List.of(expiry, new JwtIssuerValidator(props.issuer()))),
                 jwt -> aud.name().equals(jwt.getClaimAsString(TYP)) ? OAuth2TokenValidatorResult.success()
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "토큰 종류가 다름", null))));
         return d;
