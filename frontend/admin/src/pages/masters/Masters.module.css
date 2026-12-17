@@ -1,0 +1,96 @@
+/* 관리자 10 상품 마스터 배치만 (IM-640 A): 왼쪽 목록 + 오른쪽 상세, 1024px 미만은 위아래. 모양은 공용 Page·Table·Form */
+.masterGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+@media (min-width: 1024px) {
+  .masterGrid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp10);
+}
+
+.cardHead h2 {
+  margin: 0;
+}
+
+.selected td {
+  font-weight: 500;
+  background: var(--c-surface);
+}
+
+.indent {
+  padding-left: var(--sp20);
+}
+
+.tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+}
+
+.tree ul {
+  margin: 0;
+  padding: 0 0 0 var(--sp20);
+  list-style: none;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+  gap: var(--sp05);
+  padding: var(--sp05) 0;
+}
+
+.toggle {
+  width: 20px;
+  padding: 0;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.nodeButton {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.nodeButton[aria-current="true"] {
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.off {
+  color: var(--c-text-sub);
+}
+
+.logo {
+  max-width: 120px;
+  max-height: 48px;
+  margin-right: var(--sp10);
+  vertical-align: middle;
+}

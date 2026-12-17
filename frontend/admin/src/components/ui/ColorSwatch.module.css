@@ -1,0 +1,13 @@
+/* 색 칩 (새 공용, 관리자 10) */
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--sp05);
+  vertical-align: middle;
+  border: 1px solid var(--c-line);
+}
+
+.none {
+  background: repeating-linear-gradient(45deg, var(--c-surface), var(--c-surface) 3px, var(--c-line) 3px, var(--c-line) 4px);
+}

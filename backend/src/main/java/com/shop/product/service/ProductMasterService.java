@@ -100,8 +100,11 @@ public class ProductMasterService {
     private final DataChangeLog changes;
     private final StatusHistory history;
     private final Clock clock;
+    private final com.shop.common.code.CodeCache codes;
 
-    public ProductMasterService(ProductMasterMapper mapper, AdminAuthorization auth, DataChangeLog changes, StatusHistory history, Clock clock) {
+    public ProductMasterService(ProductMasterMapper mapper, AdminAuthorization auth, DataChangeLog changes, StatusHistory history, Clock clock,
+                                com.shop.common.code.CodeCache codes) {
+        this.codes = codes;
         this.mapper = mapper;
         this.auth = auth;
         this.changes = changes;
@@ -122,7 +125,9 @@ public class ProductMasterService {
         Map<String, Object> v = MasterRows.view(r, Set.of());
         v.put("slugLocked", brandPublished(r));
         if ("BRAND".equals(str(r, "BRAND_KIND_CD"))) v.put("lines", MasterRows.views(mapper.lines(id), Set.of()));
-        return v;
+        if (id(r, "PARENT_BRAND_ID") != null) v.put("parent", codeName(BRAND, "BRAND_ID", "BRAND_CD", "BRAND_NM", id(r, "PARENT_BRAND_ID")));
+        if (id(r, "SUCCESSOR_BRAND_ID") != null) v.put("successor", codeName(BRAND, "BRAND_ID", "BRAND_CD", "BRAND_NM", id(r, "SUCCESSOR_BRAND_ID")));
+        return names(v, r);
     }
 
     /** 새 행은 사용 안 함·사용 시작 전 (PC-227 A, PC-353 A). 라인은 상위가 담당 범위 안, 새 브랜드는 브랜드 전체 범위만 */
@@ -237,7 +242,8 @@ public class ProductMasterService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> season(long id) {
-        return MasterRows.view(mustFind(SEASON, "SEASON_ID", id), Set.of());
+        Map<String, Object> r = mustFind(SEASON, "SEASON_ID", id);
+        return names(MasterRows.view(r, Set.of()), r);
     }
 
     /** 새 시즌은 기획 중 (PC-240 A). 약어 = 연도 끝 2자리 + 구분 (PC-237 A, CHECK), 재사용 금지 */
@@ -337,7 +343,11 @@ public class ProductMasterService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> category(long id) {
-        return MasterRows.view(mustFind(CATEGORY, "CATEGORY_ID", id), CATEGORY_JSON);
+        Map<String, Object> r = mustFind(CATEGORY, "CATEGORY_ID", id);
+        Map<String, Object> v = names(MasterRows.view(r, CATEGORY_JSON), r);
+        if (id(r, "SUCCESSOR_CATEGORY_ID") != null)
+            v.put("successor", codeName(CATEGORY, "CATEGORY_ID", "CATEGORY_PATH_KEY_VAL", "CATEGORY_NM", id(r, "SUCCESSOR_CATEGORY_ID")));
+        return v;
     }
 
     /** 운영 칸만 (PC-211 A): 행 추가·코드·품번 약어·고시 품목군·사이즈 체계는 Flyway */
@@ -421,7 +431,62 @@ public class ProductMasterService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> color(long id) {
-        return MasterRows.view(mustFind(COLOR, "COLOR_ID", id), COLOR_JSON);
+        Map<String, Object> r = mustFind(COLOR, "COLOR_ID", id);
+        Map<String, Object> v = names(MasterRows.view(r, COLOR_JSON), r);
+        if (id(r, "SUCCESSOR_COLOR_ID") != null) v.put("successor", codeName(COLOR, "COLOR_ID", "COLOR_CD", "COLOR_NM", id(r, "SUCCESSOR_COLOR_ID")));
+        return v;
+    }
+
+    // ================================================================ 관리자 10 고를 값·이름 (IM-641 A, IM-643 A)
+
+    /** 고를 값: columns "테이블.컬럼" → 코드 그룹, codes 그룹 → [코드, 이름], 담당 관리자 후보, 이 관리자의 브랜드 범위 */
+    public record Options(Map<String, String> columns, Map<String, List<List<String>>> codes, List<Map<String, Object>> admins,
+                          boolean allBrandScope, List<Long> scopeBrandIds) {}
+
+    @Transactional(readOnly = true)
+    public Options options(long adminId) {
+        LocalDateTime now = now();
+        Map<String, String> columns = new LinkedHashMap<>();
+        for (Map<String, Object> r : mapper.codeColumns()) columns.put((String) r.get("COL"), (String) r.get("CODE_GROUP_CD"));
+        Map<String, List<List<String>>> out = new LinkedHashMap<>();
+        for (String g : new java.util.LinkedHashSet<>(columns.values())) {
+            List<List<String>> vals = new java.util.ArrayList<>();
+            for (com.shop.common.code.CodeRows.Value cv : codes.values(g).values())
+                if ("Y".equals(cv.useYn)) vals.add(java.util.Arrays.asList(cv.codeCd, cv.codeNm));
+            out.put(g, vals);
+        }
+        return new Options(columns, out, mapper.adminCandidates(now), mapper.countAllBrandScope(adminId, now) > 0, mapper.scopeBrandIds(adminId, now));
+    }
+
+    /** 상세에 관리자 이름: "…_ADMIN_ID" 칸 → "…_ADMIN_NM", 관리자가 만든 행은 등록자 ID·이름 (IM-643 A) */
+    private Map<String, Object> names(Map<String, Object> v, Map<String, Object> r) {
+        Map<String, Long> ids = new LinkedHashMap<>();
+        r.forEach((k, val) -> { if (k.endsWith("_ADMIN_ID") && val instanceof Number n) ids.put(k, n.longValue()); });
+        Long creator = null;
+        if ("ADMIN".equals(str(r, "CREATED_BY_TYPE_CD"))) {
+            try { creator = Long.valueOf(str(r, "CREATED_BY")); } catch (NumberFormatException ignored) { }
+        }
+        Set<Long> all = new HashSet<>(ids.values());
+        if (creator != null) all.add(creator);
+        if (all.isEmpty()) return v;
+        Map<Long, String> nm = new HashMap<>();
+        for (Map<String, Object> a : mapper.adminNames(all)) nm.put(((Number) a.get("ADMIN_USER_ID")).longValue(), (String) a.get("ADMIN_NM"));
+        ids.forEach((k, i) -> v.put(MasterRows.camel(k.substring(0, k.length() - 3) + "_NM"), nm.get(i)));
+        if (creator != null) {
+            v.put("createdByAdminId", creator);
+            v.put("createdByAdminNm", nm.get(creator));
+        }
+        return v;
+    }
+
+    private Map<String, Object> codeName(String table, String idCol, String codeCol, String nameCol, long id) {
+        Map<String, Object> r = mapper.rowCodeName(table, idCol, codeCol, nameCol, id);
+        if (r == null) return null;
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("id", id);
+        o.put("cd", r.get("CD"));
+        o.put("nm", r.get("NM"));
+        return o;
     }
 
     /** 초안 (PC-250 A, PC-255 A, PC-256 A): 사용 안 함·사용 시작 전, 이름·별칭 겹침 검사(IM-487 A) */

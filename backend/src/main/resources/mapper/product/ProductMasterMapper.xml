@@ -43,11 +43,14 @@
     <!-- ============================================================ 목록 -->
 
     <select id="brands" resultType="map">
-        SELECT BRAND_ID, BRAND_CD, BRAND_KIND_CD, PARENT_BRAND_ID, BRAND_NM, BRAND_ENGLISH_NM, USE_YN, BRAND_STOP_REASON_CD, RESPONSIBLE_ADMIN_ID,
-               NOTICE_DEFAULT_VERSION_NO, SORT_SN, UPDATED_AT
-          FROM PRD_BRAND
-         WHERE DELETED_AT IS NULL <if test="useYn != null">AND USE_YN = #{useYn}</if>
-         ORDER BY COALESCE(PARENT_BRAND_ID, BRAND_ID), PARENT_BRAND_ID IS NOT NULL, SORT_SN, BRAND_CD
+        SELECT b.BRAND_ID, b.BRAND_CD, b.BRAND_KIND_CD, b.PARENT_BRAND_ID, pb.BRAND_CD AS PARENT_BRAND_CD, b.BRAND_NM, b.BRAND_ENGLISH_NM,
+               b.USE_YN, b.BRAND_STOP_REASON_CD, b.RESPONSIBLE_ADMIN_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM,
+               b.NOTICE_DEFAULT_VERSION_NO, b.SORT_SN, b.UPDATED_AT
+          FROM PRD_BRAND b
+          LEFT JOIN PRD_BRAND pb ON pb.BRAND_ID = b.PARENT_BRAND_ID
+          LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = b.RESPONSIBLE_ADMIN_ID
+         WHERE b.DELETED_AT IS NULL <if test="useYn != null">AND b.USE_YN = #{useYn}</if>
+         ORDER BY COALESCE(b.PARENT_BRAND_ID, b.BRAND_ID), b.PARENT_BRAND_ID IS NOT NULL, b.SORT_SN, b.BRAND_CD
     </select>
 
     <select id="lines" resultType="map">
@@ -56,30 +59,37 @@
     </select>
 
     <select id="seasons" resultType="map">
-        SELECT SEASON_ID, SEASON_CD, SEASON_NM, SEASON_YEAR_VAL, SEASON_TYPE_CD, SEASON_STATUS_CD, STYLE_NO_ISSUE_UNTIL_DT, USE_YN,
-               SEASON_START_DT, SEASON_END_DT, SEASON_PLAN_DUE_DT, SEASON_PLAN_CONFIRMED_AT, UPDATED_AT
-          FROM PRD_SEASON
-         WHERE DELETED_AT IS NULL <if test="statusCd != null">AND SEASON_STATUS_CD = #{statusCd}</if>
-         ORDER BY SEASON_YEAR_VAL DESC, SEASON_TYPE_CD DESC
+        SELECT s.SEASON_ID, s.SEASON_CD, s.SEASON_NM, s.SEASON_YEAR_VAL, s.SEASON_TYPE_CD, s.SEASON_STATUS_CD, s.STYLE_NO_ISSUE_UNTIL_DT, s.USE_YN,
+               s.SEASON_START_DT, s.SEASON_END_DT, s.SEASON_PLAN_DUE_DT, s.SEASON_PLAN_CONFIRMED_AT,
+               s.RESPONSIBLE_ADMIN_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, s.UPDATED_AT
+          FROM PRD_SEASON s
+          LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = s.RESPONSIBLE_ADMIN_ID
+         WHERE s.DELETED_AT IS NULL <if test="statusCd != null">AND s.SEASON_STATUS_CD = #{statusCd}</if>
+         ORDER BY s.SEASON_YEAR_VAL DESC, s.SEASON_TYPE_CD DESC
     </select>
 
     <select id="categories" resultType="map">
-        SELECT CATEGORY_ID, CATEGORY_LEVEL_VAL, CATEGORY_PATH_KEY_VAL, PARENT_CATEGORY_PATH_KEY_VAL, CATEGORY_NM, CATEGORY_ENGLISH_NM,
-               USE_YN, CATEGORY_STOP_REASON_CD, RESPONSIBLE_ADMIN_ID, NEXT_REVIEW_DUE_DT, SORT_SN, UPDATED_AT
-          FROM PRD_CATEGORY
-         WHERE DELETED_AT IS NULL <if test="reviewDueBy != null">AND NEXT_REVIEW_DUE_DT &lt; #{reviewDueBy}</if>
-         ORDER BY CATEGORY_PATH_KEY_VAL
+        SELECT c.CATEGORY_ID, c.CATEGORY_LEVEL_VAL, c.CATEGORY_PATH_KEY_VAL, c.PARENT_CATEGORY_PATH_KEY_VAL, c.CATEGORY_NM, c.CATEGORY_ENGLISH_NM,
+               c.USE_YN, c.CATEGORY_STOP_REASON_CD, c.RESPONSIBLE_ADMIN_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, c.NEXT_REVIEW_DUE_DT, c.SORT_SN, c.UPDATED_AT
+          FROM PRD_CATEGORY c
+          LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = c.RESPONSIBLE_ADMIN_ID
+         WHERE c.DELETED_AT IS NULL <if test="reviewDueBy != null">AND c.NEXT_REVIEW_DUE_DT &lt; #{reviewDueBy}</if>
+         ORDER BY c.CATEGORY_PATH_KEY_VAL
     </select>
 
+    <!-- 등록자는 관리자 행위자일 때만 이름이 있다 (관리자 10, IM-643 A) -->
     <select id="colors" resultType="map">
-        SELECT COLOR_ID, COLOR_CD, COLOR_NM, COLOR_ENGLISH_NM, COLOR_FAMILY_CD, COLOR_PALETTE_TYPE_CD, USE_YN, COLOR_STOP_REASON_CD,
-               SUCCESSOR_COLOR_ID, COLOR_APPROVED_AT, FIRST_USED_AT, COLOR_HEX_VAL, SORT_SN, CREATED_BY, UPDATED_AT
-          FROM PRD_COLOR
-         WHERE DELETED_AT IS NULL
-           <if test="useYn != null">AND USE_YN = #{useYn}</if>
-           <if test="familyCd != null">AND COLOR_FAMILY_CD = #{familyCd}</if>
-           <if test="q != null">AND (COLOR_CD = UPPER(#{q}) OR COLOR_NM LIKE CONCAT('%', #{q}, '%') OR #{q} MEMBER OF (COLOR_SEARCH_ALIASES_JSON))</if>
-         ORDER BY SORT_SN, COLOR_CD
+        SELECT co.COLOR_ID, co.COLOR_CD, co.COLOR_NM, co.COLOR_ENGLISH_NM, co.COLOR_FAMILY_CD, co.COLOR_PALETTE_TYPE_CD, co.USE_YN, co.COLOR_STOP_REASON_CD,
+               co.SUCCESSOR_COLOR_ID, sc.COLOR_CD AS SUCCESSOR_COLOR_CD, co.COLOR_APPROVED_AT, co.FIRST_USED_AT, co.COLOR_HEX_VAL, co.SORT_SN,
+               co.CREATED_BY_TYPE_CD, co.CREATED_BY, cu.ADMIN_NM AS CREATED_BY_ADMIN_NM, co.UPDATED_AT
+          FROM PRD_COLOR co
+          LEFT JOIN PRD_COLOR sc ON sc.COLOR_ID = co.SUCCESSOR_COLOR_ID
+          LEFT JOIN SYS_ADMIN_USER cu ON co.CREATED_BY_TYPE_CD = 'ADMIN' AND cu.ADMIN_USER_ID = co.CREATED_BY
+         WHERE co.DELETED_AT IS NULL
+           <if test="useYn != null">AND co.USE_YN = #{useYn}</if>
+           <if test="familyCd != null">AND co.COLOR_FAMILY_CD = #{familyCd}</if>
+           <if test="q != null">AND (co.COLOR_CD = UPPER(#{q}) OR co.COLOR_NM LIKE CONCAT('%', #{q}, '%') OR #{q} MEMBER OF (co.COLOR_SEARCH_ALIASES_JSON))</if>
+         ORDER BY co.SORT_SN, co.COLOR_CD
     </select>
 
     <select id="colorNames" resultType="map">
@@ -112,5 +122,47 @@
 
     <select id="countLiveSeasonStyles" resultType="int">
         SELECT COUNT(*) FROM PRD_STYLE WHERE SEASON_ID = #{seasonId} AND STYLE_STAGE_CD &lt;&gt; 'DROPPED'
+    </select>
+
+    <!-- ============================================================ 관리자 10 고를 값·이름 (IM-641 A, IM-643 A) -->
+
+    <select id="codeColumns" resultType="java.util.LinkedHashMap">
+        SELECT CONCAT(gc.TABLE_NM, '.', gc.COLUMN_NM) AS COL, g.CODE_GROUP_CD
+          FROM SYS_CODE_GROUP_COLUMN gc JOIN SYS_CODE_GROUP g ON g.CODE_GROUP_ID = gc.CODE_GROUP_ID
+         WHERE gc.TABLE_NM IN ('PRD_BRAND', 'PRD_SEASON', 'PRD_CATEGORY', 'PRD_COLOR') AND gc.COLUMN_NM NOT LIKE '%BY_TYPE_CD'
+         ORDER BY 1
+    </select>
+
+    <!-- 담당 관리자 후보: 사용 중이고 상품 메뉴(마스터·상품 등록) 권한이 있는 관리자 -->
+    <select id="adminCandidates" resultType="java.util.LinkedHashMap">
+        SELECT u.ADMIN_USER_ID, u.ADMIN_NM
+          FROM SYS_ADMIN_USER u
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE'
+           AND EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur
+                         JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+                         JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
+                         JOIN SYS_ADMIN_PERMISSION pm ON pm.PERMISSION_ID = rp.PERMISSION_ID AND pm.USE_YN = 'Y'
+                        WHERE ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL
+                          AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+                          AND pm.MENU_CD IN ('PRD_MASTER', 'PRD_STYLE') AND pm.PERMISSION_ACTION_CD = 'WRITE')
+         ORDER BY u.ADMIN_NM
+    </select>
+
+    <!-- 이 관리자의 담당 브랜드 (라인 만들기 상위 후보, 단추 판단용. 최종 검사는 서비스) -->
+    <select id="scopeBrandIds" resultType="long">
+        SELECT DISTINCT b.BRAND_ID
+          FROM SYS_ADMIN_USER_SCOPE sc
+          JOIN PRD_BRAND b ON (sc.ALL_TARGET_YN = 'Y' OR b.BRAND_ID = sc.BRAND_ID OR b.PARENT_BRAND_ID = sc.BRAND_ID) AND b.DELETED_AT IS NULL
+         WHERE sc.ADMIN_USER_ID = #{adminUserId} AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
+           AND sc.VALID_FROM_AT &lt;= #{now} AND (sc.VALID_TO_AT IS NULL OR sc.VALID_TO_AT &gt; #{now})
+    </select>
+
+    <select id="adminNames" resultType="java.util.LinkedHashMap">
+        SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN
+        <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <select id="rowCodeName" resultType="java.util.LinkedHashMap">
+        SELECT ${codeCol} AS CD, ${nameCol} AS NM FROM ${table} WHERE ${idCol} = #{id}
     </select>
 </mapper>

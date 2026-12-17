@@ -37,6 +37,7 @@ DAYS.update({f'IM-{n}': '2026-12-17' for n in range(593, 600)})   # 관리자 07
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(600, 611)})   # 1차 배치 작업 8개 (IM-593~IM-599는 관리자 07)
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(611, 619)})   # 관리자 08 (IM-618 실측 규칙 포함) 상품 이미지·수정 검수·판매 상태·세트 구성
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(626, 632)})   # 관리자 09 가격 변경 요청·결재
+DAYS.update({f'IM-{n}': '2026-12-17' for n in range(639, 645)})   # 관리자 10 상품 마스터
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(619, 626)})   # 창고·로케이션, 기초 재고, 질문 때 IM-611~IM-617
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(632, 639)})   # 재고 등급 기준 API
 CHANGED = {'IM-234': '2026-12-17 IM-601 A로 최대 3번은 관리자가 다시 보낸 것만 센다. 배치의 자동 재발송 3번은 따로 센다. 아래 본문은 당시 기록이다.',

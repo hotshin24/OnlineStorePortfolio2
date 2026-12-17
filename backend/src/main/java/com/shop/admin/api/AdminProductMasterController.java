@@ -50,6 +50,13 @@ public class AdminProductMasterController {
         this.clock = clock;
     }
 
+    /** 고를 값 (관리자 10, IM-641 A): 코드 그룹, 담당 관리자 후보, 이 관리자의 브랜드 범위 */
+    @GetMapping("/options")
+    @AdminPermission(menu = MENU, action = "READ")
+    public ProductMasterService.Options options(@AuthenticationPrincipal AdminPrincipal p) {
+        return masters.options(p.adminUserId());
+    }
+
     // ---------------------------------------------------------------- 브랜드·라인 (화면 ①)
 
     @GetMapping("/brands")

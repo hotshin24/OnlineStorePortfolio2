@@ -236,6 +236,21 @@ class ProductMasterTest {
                 String.class)).isEqualTo("PRE_APPROVAL_DELETE");
     }
 
+    @Test
+    @DisplayName("관리자 10 고를 값·이름 (IM-641 A, IM-643 A): 마스터 컬럼 코드 그룹, 담당 관리자 후보, 브랜드 범위, 목록·상세의 관리자·등록자·후속 이름")
+    void optionsAndNames() {
+        ProductMasterService.Options o = masters.options(MD);
+        assertThat(o.columns()).containsEntry("PRD_COLOR.COLOR_FAMILY_CD", "COLOR_FAMILY").containsEntry("PRD_SEASON.SEASON_STATUS_CD", "SEASON_STATUS");
+        assertThat(o.codes().get("COLOR_FAMILY")).isNotEmpty();
+        assertThat(o.admins()).anySatisfy(a -> assertThat(((Number) a.get("ADMIN_USER_ID")).longValue()).isEqualTo(MD));
+        assertThat(o.scopeBrandIds()).isNotEmpty();
+        long wine = as(MD, () -> masters.createColor(MD, body("colorCd", "WI", "colorNm", "와인", "colorEnglishNm", "Wine", "colorFamilyCd", "RED")));
+        assertThat(masters.color(wine)).containsEntry("createdByAdminId", MD).containsKey("createdByAdminNm");
+        assertThat(masters.colors(null, null, "WI")).anySatisfy(c -> assertThat(c).containsEntry("createdBy", String.valueOf(MD)).containsKey("createdByAdminNm"));
+        assertThat(masters.brands(null)).anySatisfy(b -> assertThat(b).containsKey("responsibleAdminNm"));
+        assertThat(masters.brands(null)).anySatisfy(b -> assertThat(b).containsEntry("parentBrandCd", "MW"));
+    }
+
     // ---------------------------------------------------------------- 동시성 (IM-489 A)
 
     @Test

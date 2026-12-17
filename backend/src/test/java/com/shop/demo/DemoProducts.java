@@ -100,7 +100,10 @@ public final class DemoProducts {
                     List.of(new PriceChangeService.Line("SALE_PRICE", coat, ((Number) c.get("STYLE_COLOR_ID")).longValue(), null, BigDecimal.valueOf(ten),
                             start, end, "MARKDOWN")), null)));
         }
-        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약)");
+        // 관리자 10 (IM-644 A): 기준 검토 예정일이 지난 관리 분류 하나 (재킷 중분류). 검토 완료 API는 오늘 뒤 날짜만 받아 데모 값은 SQL로 넣는다
+        jdbc.update("UPDATE PRD_CATEGORY SET NEXT_REVIEW_DUE_DT = ? WHERE CATEGORY_PATH_KEY_VAL = 'OUTER/JACKET' AND (NEXT_REVIEW_DUE_DT IS NULL OR NEXT_REVIEW_DUE_DT >= ?)"
+                + " AND LAST_REVIEWED_AT IS NULL", LocalDate.now().minusDays(14), LocalDate.now());
+        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET)");
     }
 
     /** 철회하지 않은 같은 제목의 데모 요청이 있으면 다시 만들지 않음 */

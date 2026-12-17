@@ -3,8 +3,12 @@ import { StyleDetailPage } from "./pages/products/StyleDetailPage";
 import { PriceRequestListPage } from "./pages/prices/PriceRequestListPage";
 import { PriceRequestNewPage } from "./pages/prices/PriceRequestNewPage";
 import { PriceRequestDetailPage } from "./pages/prices/PriceRequestDetailPage";
+import { BrandPage } from "./pages/masters/BrandPage";
+import { SeasonPage } from "./pages/masters/SeasonPage";
+import { CategoryPage } from "./pages/masters/CategoryPage";
+import { ColorPage } from "./pages/masters/ColorPage";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { queryClient } from "./lib/queryClient";
 import { MENUS } from "./config/menu";
 import { AdminShell } from "./components/layout/AdminShell";
@@ -42,6 +46,14 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "products/price-changes", element: <PriceRequestListPage /> },
     { path: "products/price-changes/new", element: <PriceRequestNewPage /> },
     { path: "products/price-changes/:requestNo", element: <PriceRequestDetailPage /> },
+  ],
+  // 관리자 10 상품 마스터: 탭 4개, 탭마다 왼쪽 목록 + 오른쪽 상세 한 쪽 (IM-640 A)
+  PRD_MASTER: [
+    { path: "products/masters", element: <Navigate to="/products/masters/brands" replace /> },
+    { path: "products/masters/brands", element: <BrandPage /> },
+    { path: "products/masters/seasons", element: <SeasonPage /> },
+    { path: "products/masters/categories", element: <CategoryPage /> },
+    { path: "products/masters/colors", element: <ColorPage /> },
   ],
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },

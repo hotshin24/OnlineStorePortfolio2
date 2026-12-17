@@ -1,0 +1,42 @@
+/* 칩 목록 입력 (새 공용, 관리자 10) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+  margin: 0 0 var(--sp05);
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+  padding: 0 var(--sp05) 0 var(--sp10);
+  font-size: var(--fs13);
+  line-height: 26px;
+  background: var(--c-bg);
+}
+
+.remove {
+  padding: 0 var(--sp05);
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.addRow {
+  display: flex;
+  gap: var(--sp10);
+}
+
+.addRow input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.addButton {
+  composes: btn line small from "./Button.module.css";
+}
