@@ -273,10 +273,36 @@ export const NOTIFICATION_TYPE: CodeList = [
   ["ORD_CONTRACT_DOCUMENT", "계약 서면 교부"],
   ["ORD_SUPPLY_DIFFICULTY", "공급 곤란 통지"],
   ["DLV_SHIPPED", "출고 안내"],
+  ["DLV_OUT_FOR_DELIVERY", "배송 출발 안내"],
   ["DLV_DELIVERED", "배송 완료 안내"],
+  ["DLV_DELAYED", "배송 지연 안내"],
   ["PAY_ABNORMAL_APPROVAL_CANCELED", "이상 승인 자동 취소 안내"],
   ["PAY_REFUND_COMPLETED", "환불 완료 안내"],
+  ["PAY_REFUND_ACCOUNT_REQUEST", "환불 계좌 요청"],
+  ["ORD_SUPPLY_DEADLINE_ALERT", "공급 기한 감시 관리자 알림"],
+  ["PAY_MONITOR_ALERT", "결제 감시 관리자 알림"],
+  ["SYS_BATCH_MONITOR_ALERT", "배치 감시 알림"],
+  ["SYS_NOTIFICATION_FINAL_FAILURE_ALERT", "법정 통지 최종 실패 관리자 알림"],
+  ["SYS_VERIFICATION_CODE", "인증번호 문자"],
+  ["MBR_PASSWORD_RESET_LINK", "비밀번호 재설정 링크"],
+  ["MBR_AD_CONSENT_RESULT", "광고 수신 동의·철회 처리 결과 통지"],
+  ["SYS_PII_BREACH_NOTICE", "개인정보 유출 통지"],
 ];
+
+/** 관리자 14 알림 (ntf/data.py CODES) */
+export const TEMPLATE_APPROVAL_STATUS: CodeList = [["DRAFT", "작성 중"], ["IN_REVIEW", "검수 중"], ["APPROVED", "승인"], ["REJECTED", "반려"]];
+export const NOTIFICATION_SUPPRESS_REASON: CodeList = [
+  ["AD_CONSENT_MISSING", "광고 수신 동의 없음"], ["NIGHT_CONSENT_MISSING", "야간 광고 동의 없음"], ["TOPIC_SETTING_OFF", "주제 설정 꺼짐"],
+  ["APP_PUSH_OFF", "앱 알림 꺼짐"], ["RECIPIENT_MISSING", "수신처 없음"], ["BUSINESS_CONDITION_GONE", "업무 조건 사라짐"], ["DORMANT_MEMBER", "휴면 회원"],
+];
+export const NOTIFICATION_RECIPIENT_TYPE: CodeList = [["MEMBER", "회원"], ["GUEST_ORDERER", "비회원 주문자"], ["GIFT_RECIPIENT", "선물 받는 사람"], ["ADMIN", "관리자"]];
+
+/** 관리자 14 배치 (bat/data.py CODES) */
+export const BATCH_RUN_STATUS: CodeList = [
+  ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIAL_FAILED", "일부 실패"], ["FAILED", "실패"], ["ABORTED", "중단"], ["SKIPPED", "건너뜀"],
+];
+export const EXECUTION_TRIGGER: CodeList = [["SCHEDULED", "정기"], ["MANUAL", "수동"], ["RERUN", "재실행"]];
+export const EXECUTION_MEANS: CodeList = [["APPLICATION", "앱 배치"], ["DB_EVENT", "DB 이벤트"]];
 
 /** 코드 → 이름 (모르는 값은 코드 그대로) */
 /** 관리자 03 결제 (설계 pay/data.py CODES) */

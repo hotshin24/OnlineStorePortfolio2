@@ -215,6 +215,9 @@ class BatchJobSettingsTest {
         assertThat(n.executionLimitMinuteCnt).isEqualTo(1440);
         assertThat(n.noProgressLimitMinuteCnt).isEqualTo(30);
         assertThat(n.responsibleAdminUserId).isEqualTo(7L);
+        assertThat(n.responsibleAdminNm).isNotBlank();   // 담당 관리자 이름 (구현 IM-719 A)
+        assertThat(service.activeAdmins()).anySatisfy(a -> assertThat(a.get("adminUserId")).isEqualTo(7L))
+                .noneSatisfy(a -> assertThat(a.get("adminUserId")).isEqualTo(14L));   // 퇴사 14는 고를 값에 없음
         runner.run(JOB, ctx -> { });   // 실행이 작업 행 수정 일시를 바꿔도 충돌로 보지 않는다
         n = service.updateSettings(JOB, new Settings(20, 10, null), new Settings(1440, 30, 7L));
         assertThat(n.responsibleAdminUserId).isNull();

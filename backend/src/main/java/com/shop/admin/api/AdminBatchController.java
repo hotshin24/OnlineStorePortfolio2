@@ -60,6 +60,15 @@ public class AdminBatchController {
         return service.jobs();
     }
 
+    /** 운영 칸 담당 관리자 고를 값 (구현 IM-719 A): 관리자 계정 조회 권한 없이 배치 READ로 */
+    public record JobOptions(List<Map<String, Object>> admins) {}
+
+    @GetMapping("/batch-jobs/options")
+    @AdminPermission(menu = "SYS_BATCH", action = "READ")
+    public JobOptions options() {
+        return new JobOptions(service.activeAdmins());
+    }
+
     @GetMapping("/batch-jobs/{jobCd}")
     @AdminPermission(menu = "SYS_BATCH", action = "READ")
     public JobView job(@PathVariable String jobCd) {

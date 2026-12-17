@@ -1,0 +1,28 @@
+/* 문구 미리보기 (새 공용, 관리자 14 알림 템플릿, IM-720 A): 줄바꿈 그대로, #{변수}는 강조 */
+.box {
+  margin: 0;
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs14);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--c-bg);
+  border-left: 3px solid var(--c-line);
+}
+
+.title {
+  display: block;
+  margin-bottom: var(--sp05);
+  font-weight: 500;
+}
+
+.var {
+  padding: 0 2px;
+  font-weight: 500;
+  background: var(--c-surface);
+}
+
+.unknown {
+  color: var(--c-error);
+  text-decoration: underline wavy;
+}

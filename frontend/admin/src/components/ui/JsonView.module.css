@@ -1,0 +1,20 @@
+/* JSON 칸 보기 (새 공용, 관리자 14 배치 결과 요약·실패 건, IM-718 A). 표 모양은 Table.module.css */
+.raw {
+  margin: 0;
+  padding: var(--sp10);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs12);
+  line-height: 1.5;
+  white-space: pre;
+  background: var(--c-surface);
+}
+
+.fold summary {
+  cursor: pointer;
+  font-size: var(--fs13);
+}
+
+.fold[open] summary {
+  margin-bottom: var(--sp10);
+}

@@ -43,6 +43,9 @@ public interface BatchAdminMapper {
     /** 사용 중인 관리자인지 (담당 관리자 지정) */
     boolean isActiveAdmin(@Param("adminId") long adminId);
 
+    /** 운영 칸 담당 관리자 고를 값 (구현 IM-719 A) */
+    java.util.List<java.util.Map<String, Object>> findActiveAdmins();
+
     class StatusChange extends com.shop.common.persistence.Audited {
         public long batchJobId;
         public LocalDateTime changedAt;

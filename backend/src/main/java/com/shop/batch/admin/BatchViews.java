@@ -24,6 +24,8 @@ public final class BatchViews {
         public int executionLimitMinuteCnt;
         public int noProgressLimitMinuteCnt;
         public Long responsibleAdminUserId;
+        /** 담당 관리자 이름 (구현 IM-719 A) */
+        public String responsibleAdminNm;
         public String scheduleDesc;
         public Integer expectedIntervalMinuteCnt;
         public String oncePerBaseDateYn;
@@ -52,6 +54,8 @@ public final class BatchViews {
         public LocalDateTime lastProgressAt;
         public String executionTriggerCd;
         public Long executedByAdminUserId;
+        /** 실행 관리자 이름 (구현 IM-719 A) */
+        public String executedByAdminNm;
         public Long rerunOfBatchRunId;
         public int attemptSn;
         public LocalDate baseDt;

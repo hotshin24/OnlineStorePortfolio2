@@ -6,6 +6,8 @@ import com.shop.common.actor.ActorContext;
 import com.shop.inventory.service.GradeStandardService;
 import com.shop.inventory.service.OpeningStockService;
 import com.shop.member.service.MemberGradeService;
+import com.shop.notification.domain.TemplateAdminRow;
+import com.shop.notification.service.NotificationTemplateService;
 import com.shop.product.service.PriceChangeService;
 import com.shop.product.service.StyleLifecycleService;
 import com.shop.product.service.StyleMediaService;
@@ -136,7 +138,33 @@ public final class DemoProducts {
             ActorContext.callAs(Actor.admin(superAdmin), () -> grades2.assign("M7300000808", "GOLD", LocalDate.now().plusMonths(6),
                     "협찬 촬영 참여로 6개월 GOLD (데모)", new MemberGradeService.Seen(st.gradeAppliedAt(), st.manualGradeEndDt())));
         }
-        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건, 수동 등급 회원 1명");
+        // 관리자 14 (IM-721 A): 알림 템플릿 사례 3개. 작성은 김하늘(고객 응대, 알림 WRITE), 반려는 최고 관리자. 같은 바꾼 이유의 행이 있으면 건너뜀
+        NotificationTemplateService templates = ctx.getBean(NotificationTemplateService.class);
+        template(jdbc, templates, "DLV_SHIPPED", "LMS", "출고 안내 문구에 배송 조회 안내 한 줄 더함 (데모, 작성 중)", null, superAdmin,
+                b -> b + "\n배송 조회는 주문 상세에서 할 수 있습니다.");
+        template(jdbc, templates, "DLV_DELIVERED", "ALIMTALK", "배송 완료 안내 끝인사 고침 (데모, 검수 요청)", "REVIEW", superAdmin,
+                b -> b + "\n이용해 주셔서 감사합니다.");
+        template(jdbc, templates, "DLV_DELIVERED", "LMS", "배송 완료 LMS에 반품 안내 더함 (데모, 반려)", "REJECT", superAdmin,
+                b -> b + "\n반품은 배송 완료 7일 안에 고객센터로 접수해 주세요.");
+        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건, 수동 등급 회원 1명, 알림 템플릿 사례 3개(작성 중·검수 요청·반려)");
+    }
+
+    /** 알림 템플릿 데모 (IM-721 A): 지금 쓰는 버전을 복사해 새 버전을 만들고, 단계(REVIEW, REJECT)까지 진행 */
+    static void template(JdbcTemplate jdbc, NotificationTemplateService svc, String type, String channel, String reason, String step, long superAdmin,
+                         java.util.function.UnaryOperator<String> body) {
+        Integer done = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE WHERE CHANGE_REASON_CN = ?", Integer.class, reason);
+        if (done != null && done > 0) return;
+        Map<String, Object> src = jdbc.queryForMap("SELECT NOTIFICATION_TEMPLATE_ID, BODY_CN FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TYPE_CD = ?"
+                + " AND NOTIFICATION_CHANNEL_CD = ? AND USE_START_AT IS NOT NULL AND USE_END_AT IS NULL", type, channel);
+        long md = 7;
+        TemplateAdminRow t = ActorContext.callAs(Actor.admin(md), () -> svc.create(md, new NotificationTemplateService.Draft(null, null,
+                ((Number) src.get("NOTIFICATION_TEMPLATE_ID")).longValue(), null, body.apply((String) src.get("BODY_CN")), null, null, reason)));
+        if (step == null) return;
+        TemplateAdminRow r = ActorContext.callAs(Actor.admin(md), () -> svc.requestReview(t.notificationTemplateId,
+                new NotificationTemplateService.Expect(t.templateApprovalStatusCd, t.getUpdatedAt())));
+        if ("REJECT".equals(step))
+            ActorContext.callAs(Actor.admin(superAdmin), () -> svc.reject(r.notificationTemplateId, superAdmin,
+                    "반품 기한 문구는 법정 안내 문구와 같게 고쳐 주세요 (데모)", new NotificationTemplateService.Expect(r.templateApprovalStatusCd, r.getUpdatedAt())));
     }
 
     /** 철회하지 않은 같은 제목의 데모 요청이 있으면 다시 만들지 않음 */

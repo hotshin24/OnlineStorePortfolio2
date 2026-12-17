@@ -106,6 +106,11 @@ public class BatchAdminService {
         return list;
     }
 
+    /** 운영 칸 담당 관리자 고를 값: 사용 중 관리자 (구현 IM-719 A) */
+    public List<Map<String, Object>> activeAdmins() {
+        return mapper.findActiveAdmins();
+    }
+
     public JobView job(String jobCd) {
         JobView j = found(jobCd);
         j.runnable = runnable(j);

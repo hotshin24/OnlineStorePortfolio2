@@ -1,0 +1,143 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 14 운영 (배치·알림) 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
+.treeFull pre { font-size: 5.5pt; line-height: 1.2; }
+</style>
+<body>
+<h1>관리자 14. 운영 (배치·알림) 태그 트리</h1>
+<div class="meta">확정 2026-12-18 · 구현 결정 IM-716~IM-721 (답 "a, a, a, a, a, a", 모두 추천안, 질문 때 번호 IM-709~IM-714, hotshin24 계정) · 참고: 설계 <code>관리자_운영_화면.pdf</code> ②③, 배치 API IM-429~IM-437·IM-654~IM-657, 알림 API IM-471~IM-480</div>
+<div class="treeFull"><pre>App.tsx SCREENS
+  SYS_BATCH         batches · batches/runs · batches/runs/:runId                       (메뉴에 있던 경로, IM-716 A)
+  SYS_NOTIFICATION  notifications · notifications/templates
+권한: 조회 READ / 배치 실행·중지·설정, 템플릿 작성(새 버전·고치기·검수 요청·지우기) WRITE / 템플릿 승인·반려·사용 시작 APPROVE
+      1차 시드: 배치는 최고 관리자만, 알림 READ·WRITE는 최고 관리자·고객 응대, APPROVE는 최고 관리자만 (NT-58 A)
+새 공용: components/ui/JsonView (IM-718 A) · components/ui/TextPreview (IM-720 A) · 토큰 --font-mono (frontend/tokens.css)
+공용: ui/SectionCard·SplitView (관리자 10·13) · ui/LinkTabs · ui/Pagination · ui/Dialog·DialogParts · lib/useSearchForm (+ exactKeys) · ui/AccessReasonBar
+
+BatchTabs  LinkTabs &quot;작업 목록&quot; (/batches) · &quot;실행 이력&quot; (/batches/runs)          (IM-717 A, 상세에는 탭 없음)
+
+/batches  BatchJobPage                                             (설계 운영 ③ 11·13·14, BT-57 A, IM-429~IM-437·IM-654~IM-657)
+├─ h1 &quot;배치&quot; · BatchTabs · p.small (작업 행·코드·주기는 Flyway, 실행·설정은 최고 관리자)
+├─ p.notice[role=status] 처리 결과
+└─ SplitView  (?job=코드, 조건 ?domain ?means ?q ?purge ?failed은 화면에서 거름)
+    왼쪽  div.filters SelectField 소유 도메인 · 실행 수단 · 코드·이름 / checkbox 개인정보 파기 작업만 · 마지막 실행 실패만
+          p.count &quot;작업 n개&quot; / table 코드·이름(+사용 중지·파기 badge) | 수단 | 주기 | 마지막 실행 RunBadge·시각
+                                                                 GET /api/admin/batch-jobs
+    오른쪽 h2 작업 코드 + 사용 중지·실행 중 badge                     GET /api/admin/batch-jobs/{jobCd}
+      SectionCard 작업 정보: 설명·소유 도메인·수단·주기(기대 간격)·하루 한 번·자동 재시도·개인정보 파기·마지막 알림
+      SectionCard 운영 칸 (⑭): 사용·바뀐 일시·중지 사유·실행 한도·진행 없음 한도·담당 관리자(이름)
+           [설정 바꾸기] → SettingsDialog (한도 2개 + 담당 select ← GET /api/admin/batch-jobs/options, IM-719 A)
+                           → PUT …/{jobCd}/settings {to, seen} (409 BATCH_JOB_CHANGED면 다시 읽음)
+           [사용 중지] (stoppable일 때만, 감시는 막힘) → UseDialog 사유 필수 → POST …/stop / [다시 사용] → POST …/resume
+      SectionCard 수동 실행 (⑬): 막힌 이유 안내(코드 없음·사용 중지·실행 중)
+           [수동 실행] → RunDialog (하루 한 번 작업만 기준 일자: 통계 집계 2개는 어제 이하, 나머지 오늘) → POST …/{jobCd}/runs (202)
+      SectionCard 최근 실행: table 실행 Link | 계기·차수 | 기준 일자 | 시작 | 결과 | 대상·성공·실패 · Link &quot;실행 이력 전체&quot;
+
+/batches/runs  BatchRunListPage  (⑫)                               GET /api/admin/batch-runs
+  form 작업 select · 결과 select · 시작 일자 date~date · [검색][초기화]  (조건·쪽은 주소)
+  table 실행 | 작업 | 계기(· 실행 관리자 이름) | 차수 | 기준 일자 | 시작 | 끝 | 결과 | 대상·성공·실패·건너뜀 → 행 → 상세 · Pagination
+
+/batches/runs/:runId  BatchRunDetailPage  (⑫·⑮)                   GET /api/admin/batch-runs/{runId}
+  Link.back · h1 &quot;실행 #n&quot; + RunBadge · p.sub 작업 Link · 계기 · 차수
+  SectionCard 실행: 계기·실행 관리자·원래 실행 Link·기준 일자·시작·끝·마지막 진행·서버·건수 4개·오류 요약
+      [재실행] (끝났고 재실행이 없을 때만) → RerunDialog → POST /api/admin/batch-runs/{runId}/rerun (202)
+  SectionCard 결과 요약  JsonView (맨 위 키 → 값 표, 안쪽은 들여 쓴 원문, IM-718 A)
+  SectionCard 실패 건    JsonView fold (접힌 원문)
+  SectionCard 파라미터 (있을 때) · SectionCard 재실행 목록 Link · 차수 · 결과
+
+NotificationTabs  LinkTabs &quot;발송 조회&quot; (/notifications) · &quot;템플릿&quot; (/notifications/templates)
+
+/notifications  NotificationSendPage  (설계 운영 ② 6·7, NT-59 A, IM-476~IM-478)
+├─ h1 &quot;알림&quot; + AccessReasonBar (열람 사유, 목록 BULK_VIEW·상세 VIEW 접속 기록) · NotificationTabs
+├─ form 회원번호 · 주문번호 (하나 필수) · 기간 (회원번호만, 최대 92일, 주문번호면 보내지 않음 exactKeys)
+│       종류 · 채널 · 상태 · [검색][초기화] · p.small &quot;회원번호나 주문번호로만 찾습니다. 관리자 알림은 나오지 않습니다.&quot;
+└─ table 요청 시각 | 종류 | 채널 | 상태(+실패·발송 안 함 사유) | 받는 대상 | 업무 참조 | 시도   GET /api/admin/notification-sends
+     tr[aria-expanded] 누르면 아래 줄 펼침 → SendDetail                                        GET …/notification-sends/{id}
+       발송 키 · 업무 참조 / table 차수(대체) | 채널 | 템플릿 #id v | 상태 | 업체 결과 | 발송 | 결과 | 재시도
+       템플릿 변수 JsonView (개인정보 없음, 완성 본문·수신처 없음 IM-477 A)
+
+/notifications/templates  NotificationTemplatePage  (설계 운영 ② 8·9, NT-10 A·NT-58 A, IM-471~IM-475)
+└─ SplitView  (?id=템플릿 ID, ?type ?pending)
+    왼쪽  SelectField 종류 · checkbox &quot;작성 중·검수 중·반려가 있는 것만&quot;
+          table 종류 | 채널 | 지금 버전 (USE_START_AT 있고 USE_END_AT 없음) | 진행 중 badge(v2 작성 중·검수 중·반려)
+                                                                 GET /api/admin/notification-templates
+    오른쪽 h2 종류 · 채널 vN + 상태·사용 중 badge                    GET …/notification-templates/{id} {template, variables, versions}
+      SectionCard 문구: TextPreview (제목 + 본문, #{변수} 강조, 쓸 수 없는 변수는 붉게)
+          단추 (상태·권한별, IM-720 A): [새 버전] · 작성 중 [고치기][검수 요청][지우기] · 반려 [고치기][지우기] + 반려 사유
+                검수 중 [승인][반려] (내가 쓴 버전이면 막고 안내) · 승인·시작 전 [사용 시작]
+          dl 쓸 수 있는 변수 · 바꾼 이유 · (알림톡) 업체 템플릿 코드·버튼 · 작성·승인 · 사용 기간
+      SectionCard 버전: table 버전 | 상태 | 바꾼 이유 | 사용 기간 → 행 → 그 버전
+
+DraftDialog (새 버전 = 지금 쓰는 버전 복사 / 고치기)  제목(이메일·LMS·앱 푸시) · 본문 textarea
+  · 변수 단추 #{…} (커서 자리에 넣음) · TextPreview 미리보기 · 버튼 JSON (알림톡) · 바꾼 이유 (필수)
+  쓸 수 없는 변수가 있으면 저장 막음 → POST /api/admin/notification-templates {sourceTemplateId, …} · PUT …/{id} (+ expect)
+ReviewDialog → POST …/{id}/review-request · DeleteDialog → DELETE …/{id}?expectStatusCd
+ApproveDialog (알림톡은 업체 템플릿 코드 필수, IM-473 A) → POST …/approve · RejectDialog 사유 필수 → POST …/reject
+StartDialog 지금 / 시각 지정 (지금 버전은 같은 시각에 끝남, IM-472 A) → POST …/start</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-716 A</td><td>배치 + 알림 두 메뉴 모두 (쪽 5개)</td></tr>
+<tr><td>IM-717 A</td><td>작업 목록·템플릿은 공용 목록 + 상세, 실행 이력·발송 조회는 목록 표, 쪽 위 탭</td></tr>
+<tr><td>IM-718 A</td><td>결과 요약은 키 → 값 표(안쪽은 원문), 실패 건은 접힌 원문 (새 공용 <code>JsonView</code>)</td></tr>
+<tr><td>IM-719 A</td><td>새 API <code>GET /api/admin/batch-jobs/options</code>와 작업·실행 응답의 관리자 이름</td></tr>
+<tr><td>IM-720 A</td><td>상태별 단추와 창, 새 버전은 지금 버전 복사, 변수 단추와 미리보기 (새 공용 <code>TextPreview</code>)</td></tr>
+<tr><td>IM-721 A</td><td><code>demoProducts</code>에 템플릿 사례 3개(작성 중·검수 요청·반려), 배치는 화면 수동 실행으로 확인</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminBatchController</code> <code>/batch-jobs/options</code>, <code>BatchAdminService.activeAdmins</code>, <code>BatchAdminMapper.xml</code> 담당·실행 관리자 이름, <code>BatchViews</code>, 테스트 <code>BatchJobSettingsTest</code>, 데모 <code>DemoProducts.template</code></li>
+<li>관리자 앱: <code>pages/batches/</code> 5개, <code>pages/notifications/</code> 4개, <code>lib/batches.ts</code>·<code>lib/notifications.ts</code>, <code>config/codes.ts</code>(알림 종류 18개·템플릿 상태·배치 실행 상태 등), 새 공용 <code>JsonView</code>·<code>TextPreview</code>, 토큰 <code>--font-mono</code></li>
+<li>반영 해석: 작업 목록 조건은 화면에서 거름(45개), 기준 일자는 하루 한 번 작업만, 재실행 단추는 끝났고 재실행이 없을 때만(서버가 최종 판단)</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint 통과, <code>BatchJobSettingsTest</code> 통과</li>
+<li>브라우저 (로컬 데모, admin.root): 작업 목록·상세 → PAY_MONITOR 수동 실행 #770 → 실행 이력에 "수동 · 최고관리자" → 실행 상세 결과 요약 표 → 재실행 #774(2차), 운영 칸 담당 지정(되돌림). 템플릿: 진행 중만 → 배송 완료 알림톡 v2 승인(업체 코드) → 사용 시작(v1 같은 시각 끝남), 출고 안내 LMS v2 고치기 창에서 쓸 수 없는 변수 붉게·저장 막힘. 발송 조회: 회원 M4821097365 16건, 환불 완료 안내 펼침(시도·변수)</li>
+<li>기록 주: 다른 계정이 커밋하지 않은 <code>V18__code_sys.sql</code> 변경으로 Flyway 체크섬이 맞지 않아 <code>demoProducts</code>와 8089 백엔드를 Flyway를 끄고 돌림. 화면은 1024px 미만 폭(위아래 배치)에서 확인</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (배치)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_14_job_list.png" style="width:66mm">작업 목록</div>
+<div class="shot"><img src="img/admin_14_job_detail.png" style="width:66mm">작업 상세 (PAY_MONITOR)</div>
+<div class="shot"><img src="img/admin_14_runs.png" style="width:66mm">실행 이력 (수동 실행 #770)</div>
+<div class="shot"><img src="img/admin_14_run_detail.png" style="width:66mm">실행 상세·결과 요약</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (알림)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_14_templates.png" style="width:88mm">템플릿 (진행 중만, 검수 중 v2)</div>
+<div class="shot"><img src="img/admin_14_draft.png" style="width:88mm">고치기 창 (쓸 수 없는 변수 붉게)</div>
+<div class="shot"><img src="img/admin_14_sends.png" style="width:88mm">발송 조회 펼침</div>
+</div>
+</body></html>

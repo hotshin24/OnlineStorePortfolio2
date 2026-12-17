@@ -45,9 +45,24 @@ import { TransferListPage } from "./pages/stocks/TransferListPage";
 import { TransferDetailPage } from "./pages/stocks/TransferDetailPage";
 import { SetConversionPage } from "./pages/stocks/SetConversionPage";
 import type { ReactNode } from "react";
+import { BatchJobPage } from "./pages/batches/BatchJobPage";
+import { BatchRunListPage } from "./pages/batches/BatchRunListPage";
+import { BatchRunDetailPage } from "./pages/batches/BatchRunDetailPage";
+import { NotificationSendPage } from "./pages/notifications/NotificationSendPage";
+import { NotificationTemplatePage } from "./pages/notifications/NotificationTemplatePage";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
 const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
+  // 관리자 14 운영: 배치 (작업 목록 + 실행 이력·상세)와 알림 (발송 조회 + 템플릿), IM-716~IM-721
+  SYS_BATCH: [
+    { path: "batches", element: <BatchJobPage /> },
+    { path: "batches/runs", element: <BatchRunListPage /> },
+    { path: "batches/runs/:runId", element: <BatchRunDetailPage /> },
+  ],
+  SYS_NOTIFICATION: [
+    { path: "notifications", element: <NotificationSendPage /> },
+    { path: "notifications/templates", element: <NotificationTemplatePage /> },
+  ],
   SYS_CODE: [{ path: "codes", element: <CodePage /> }],
   SYS_BUSINESS_CALENDAR: [{ path: "business-calendar", element: <CalendarPage /> }],
   SYS_EXTERNAL_VENDOR: [{ path: "vendors", element: <VendorPage /> }],
