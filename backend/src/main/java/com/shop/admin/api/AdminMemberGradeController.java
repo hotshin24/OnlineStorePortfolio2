@@ -50,6 +50,20 @@ public class AdminMemberGradeController {
         return service.grades();
     }
 
+    /** 관리자 12 수동 등급 쪽 (IM-680 C): 수동 등급 회원 목록. 이름·연락처가 없어 접속 기록 없음 */
+    @GetMapping("/manual-grades")
+    @AdminPermission(menu = "MBR_MEMBER", action = "READ")
+    public List<MemberGradeService.State> manualGrades() {
+        return service.manualMembers();
+    }
+
+    /** 회원번호로 지금 등급 상태 (지정 창이 seen 값을 얻음) */
+    @GetMapping("/{memberNo}/grade")
+    @AdminPermission(menu = "MBR_MEMBER", action = "READ")
+    public MemberGradeService.State gradeState(@PathVariable String memberNo) {
+        return service.state(memberNo);
+    }
+
     @PutMapping("/{memberNo}/manual-grade")
     @AdminPermission(menu = "MBR_MEMBER", action = "WRITE")
     public Result assign(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String memberNo, @RequestBody AssignRequest b) {

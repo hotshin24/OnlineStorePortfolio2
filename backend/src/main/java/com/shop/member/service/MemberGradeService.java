@@ -69,6 +69,25 @@ public class MemberGradeService {
         return mapper.findActiveGrades(LocalDate.now(clock));
     }
 
+    /** 등급 상태 (관리자 12 수동 등급 쪽, IM-680 C). 원래 등급 코드를 붙인다. 이름·연락처 없음 */
+    public record State(String memberNo, String memberStatusCd, String gradeCd, LocalDateTime gradeAppliedAt, String manualGradeYn,
+                        LocalDate manualGradeEndDt, String manualGradeReasonDesc, String baseGradeCd) {}
+
+    public State state(String memberNo) {
+        Current m = mapper.findByNo(memberNo == null ? "" : memberNo.strip().toUpperCase());
+        if (m == null) throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND, "회원을 찾을 수 없습니다.");
+        return state(m);
+    }
+
+    public List<State> manualMembers() {
+        return mapper.findManual().stream().map(this::state).toList();
+    }
+
+    private State state(Current m) {
+        return new State(m.memberNo, m.memberStatusCd, m.gradeCd, m.gradeAppliedAt, m.manualGradeYn, m.manualGradeEndDt, m.manualGradeReasonDesc,
+                baseGradeCd(m.memberId, m.manualGradeYn, m.gradeId));
+    }
+
     /** 수동 지정 전 등급 코드. 수동 등급이 아니면 지금 등급 */
     public String baseGradeCd(long memberId, String manualGradeYn, long gradeId) {
         Long id = "Y".equals(manualGradeYn) ? mapper.findBaseGradeId(memberId) : Long.valueOf(gradeId);

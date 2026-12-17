@@ -53,7 +53,13 @@ public class AdminQueryService {
         }
     }
 
-    public record MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone) {}
+    /** name·grade·excludeTest는 관리자 12 (IM-678 A, 이름 부분 검색은 기간 조건을 그대로 받음) */
+    public record MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone, String name, String grade,
+                               boolean excludeTest) {
+        public MemberSearch(LocalDate from, LocalDate to, String status, String memberNo, String email, String phone) {
+            this(from, to, status, memberNo, email, phone, null, null, false);
+        }
+    }
 
     public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,
                                  String reason, String serviceType, boolean holdOnly, boolean openOnly, boolean overdue, boolean dueSoon,
@@ -182,7 +188,11 @@ public class AdminQueryService {
         int[] pg = paging(p, c);
         long total = mapper.countMembers(f);
         List<Map<String, Object>> rows = total == 0 ? List.of() : mapper.findMembers(f, (pg[0] - 1) * pg[1], pg[1]);
-        rows.forEach(r -> r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM"))));
+        rows.forEach(r -> {
+            r.put("MEMBER_NM", maskName((String) r.get("MEMBER_NM")));
+            r.put("EMAIL_MASKED", maskEmail(decrypt(r.remove("EMAIL_ENC"))));   // 관리자 12 (IM-678 A): 목록에도 가린 연락처
+            r.put("MOBILE_PHONE_MASKED", maskPhone(decrypt(r.remove("MOBILE_PHONE_NUMBER_ENC"))));
+        });
         return new Page(pg[0], pg[1], total, rows, c.toString());
     }
 
@@ -197,6 +207,13 @@ public class AdminQueryService {
             c.append(", 이메일(해시 검색)");
         }
         f.phoneHashes = phone(c, "휴대폰", s.phone());
+        f.memberNamePart = blankToNull(s.name());   // 접속 기록 조건 문장에는 이름 값을 남기지 않음
+        if (f.memberNamePart != null) c.append(", 이름(부분 검색)");
+        if (f.memberNamePart != null && (f.memberNamePart.length() > 16 || f.memberNamePart.contains("%") || f.memberNamePart.contains("_")))
+            throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, "이름은 16자까지, % _ 없이 적어 주세요.");
+        f.gradeCd = cond(c, "등급", blankToNull(s.grade()));
+        f.excludeTest = s.excludeTest();
+        if (f.excludeTest) c.append(", 테스트 계정 뺌");
         boolean exact = f.memberNo != null || f.emailHashes != null || f.phoneHashes != null;
         period(f, c, "가입 일시", s.from(), s.to(), exact, props.memberDefaultDays(), props.memberMaxDays());
         return f;

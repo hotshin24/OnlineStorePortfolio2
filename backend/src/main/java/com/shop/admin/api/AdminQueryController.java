@@ -92,8 +92,10 @@ public class AdminQueryController {
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                         @RequestParam(required = false) String status, @RequestParam(required = false) String memberNo,
                         @RequestParam(required = false) String email, @RequestParam(required = false) String phone,
+                        @RequestParam(required = false) String name, @RequestParam(required = false) String grade,
+                        @RequestParam(defaultValue = "false") boolean excludeTest,
                         @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        Page r = queries.members(new AdminQueryService.MemberSearch(from, to, status, memberNo, email, phone), new Paging(page, size));
+        Page r = queries.members(new AdminQueryService.MemberSearch(from, to, status, memberNo, email, phone, name, grade, excludeTest), new Paging(page, size));
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "MBR_MEMBER", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
     }

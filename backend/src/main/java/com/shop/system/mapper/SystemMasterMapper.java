@@ -25,6 +25,9 @@ public interface SystemMasterMapper {
     List<LocalDate> findCalendarDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     // ---- 외부 업체
+    /** 외부 업체 담당 관리자 후보 (관리자 13, IM-688 A) */
+    List<Map<String, Object>> findActiveAdmins();
+
     List<Map<String, Object>> findVendors(@Param("typeCd") String typeCd, @Param("useYn") String useYn);
 
     Map<String, Object> findVendor(@Param("id") long id);

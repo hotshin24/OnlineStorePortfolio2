@@ -4,7 +4,7 @@ import { LinkTabs } from "../../components/ui/LinkTabs";
 import { fetchList } from "../../lib/productMasters";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
-import m from "./Masters.module.css";
+import { SectionCard, SplitView } from "../../components/ui/SectionCard";
 
 // 관리자 10 쪽 틀 (IM-640 A): 제목 · 탭 4개(컬러 탭에 승인 대기 건수) · 알림 · 왼쪽 목록 + 오른쪽 상세
 export function MasterShell({ notice, list, detail }: { notice: string; list: ReactNode; detail: ReactNode }) {
@@ -29,28 +29,13 @@ export function MasterShell({ notice, list, detail }: { notice: string; list: Re
           {notice}
         </p>
       )}
-      <div className={m.masterGrid}>
-        <section aria-label="목록">{list}</section>
-        <section aria-label="상세" className={m.detail} aria-live="polite">
-          {detail}
-        </section>
-      </div>
+      <SplitView list={list} detail={detail} />
     </>
   );
 }
 
-/** 구역 카드: 제목 줄 오른쪽에 [편집] 등 단추 */
-export function Card({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {
-  return (
-    <section className={styles.card}>
-      <div className={m.cardHead}>
-        <h2>{title}</h2>
-        {tools && <div className={styles.rowTools}>{tools}</div>}
-      </div>
-      <div className={styles.gapTop}>{children}</div>
-    </section>
-  );
-}
+/** 구역 카드 (공용 SectionCard) */
+export const Card = SectionCard;
 
 export function EmptyDetail({ text }: { text: string }) {
   return <p className={styles.muted}>{text}</p>;

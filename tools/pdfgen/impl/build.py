@@ -39,6 +39,8 @@ DAYS.update({f'IM-{n}': '2026-12-17' for n in range(611, 619)})   # 관리자 08
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(626, 632)})   # 관리자 09 가격 변경 요청·결재
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(639, 645)})   # 관리자 10 상품 마스터
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(658, 664)})   # 관리자 11 창고·로케이션·기초 재고·재고 등급 기준
+DAYS.update({f'IM-{n}': '2026-12-17' for n in range(677, 683)})   # 관리자 12 회원 관리
+DAYS.update({f'IM-{n}': '2026-12-17' for n in range(697, 705)})   # 관리자 13 운영 설정 (질문 때 IM-683~IM-690)
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(619, 626)})   # 창고·로케이션, 기초 재고, 질문 때 IM-611~IM-617
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(670, 677)})   # 회원 수동 등급, 질문 때 IM-658~IM-664
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(690, 697)})   # 회원·주문 개인정보 다운로드

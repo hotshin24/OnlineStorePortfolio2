@@ -1,38 +1,6 @@
-/* 관리자 10 상품 마스터 배치만 (IM-640 A): 왼쪽 목록 + 오른쪽 상세, 1024px 미만은 위아래. 모양은 공용 Page·Table·Form */
-.masterGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp20);
-}
-
-@media (min-width: 1024px) {
-  .masterGrid {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-}
-
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp15);
-}
-
-.cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp10);
-}
-
-.cardHead h2 {
-  margin: 0;
-}
-
-.selected td {
-  font-weight: 500;
-  background: var(--c-surface);
+/* 관리자 10 상품 마스터 배치 (IM-640 A). 목록 + 상세 두 칸·카드 머리·고른 행은 공용 Split.module.css로 옮김 (관리자 13) */
+.selected {
+  composes: selected from "../../components/ui/Split.module.css";
 }
 
 .indent {

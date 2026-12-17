@@ -108,5 +108,9 @@ public interface AdminQueryMapper {
         public java.time.LocalDate dueSoonTo;
         public boolean shortageOnly;
         public boolean sortDue;
+        /** 회원 목록 추가 조건 (관리자 12, IM-678 A): 이름 부분 검색, 등급 코드, 테스트 계정 빼기 */
+        public String memberNamePart;
+        public String gradeCd;
+        public boolean excludeTest;
     }
 }

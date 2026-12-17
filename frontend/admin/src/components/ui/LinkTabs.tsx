@@ -6,7 +6,7 @@ export function LinkTabs({ label, tabs }: { label: string; tabs: { to: string; t
   return (
     <nav className={styles.tabs} aria-label={label}>
       {tabs.map((t) => (
-        <NavLink key={t.to} to={t.to} className={({ isActive }) => `${styles.tab} ${isActive ? styles.active : ""}`}>
+        <NavLink key={t.to} to={t.to} end className={({ isActive }) => `${styles.tab} ${isActive ? styles.active : ""}`}>
           {t.text}
           {t.count !== undefined && t.count > 0 && <span className={styles.count}>{t.count}</span>}
         </NavLink>

@@ -800,3 +800,49 @@ export function label(list: CodeList, code: unknown): string {
   if (typeof code !== "string" || code === "") return "-";
   return list.find(([c]) => c === code)?.[1] ?? code;
 }
+
+// ---------------------------------------------------------------- 회원 (관리자 12, 회원 정의서 코드 값)
+export const MEMBER_STATUS: CodeList = [
+  ["ACTIVE", "정상"], ["DORMANT", "휴면"], ["WITHDRAWAL_PENDING", "탈퇴 유예"], ["WITHDRAWN", "탈퇴"], ["MERGED", "병합됨"], ["SUSPENDED", "정지"],
+];
+export const MEMBER_TYPE: CodeList = [["GENERAL", "일반"], ["INFLUENCER", "인플루언서·앰배서더"], ["VIP_MANUAL", "수동 지정 VIP"]];
+export const CONSENT_ITEM: CodeList = [
+  ["TERMS_OF_SERVICE", "이용약관"], ["PRIVACY_NOTICE", "개인정보 수집·이용 고지 확인"], ["PRIVACY_USAGE_NOTICE", "개인정보 이용·제공 내역 통지"],
+  ["MARKETING_PRIVACY_COLLECTION", "마케팅 목적 개인정보 수집·이용"], ["ADVERTISING_SMS", "광고성 SMS·LMS"], ["ADVERTISING_EMAIL", "광고성 이메일"],
+  ["ADVERTISING_PUSH", "광고성 앱 푸시"], ["NIGHT_ADVERTISING", "야간 광고성 정보"], ["BODY_INFORMATION", "체형 정보"],
+  ["ADVERTISING_PLATFORM_SHARE", "맞춤형 광고 제3자 제공"], ["ANALYTICS_OVERSEAS_TRANSFER", "행동 분석 국외 이전"], ["REFUND_ACCOUNT_STORAGE", "환불 계좌 보관"],
+];
+export const CONSENT_PATH: CodeList = [
+  ["JOIN", "가입"], ["MY_PAGE", "마이페이지"], ["EVENT", "이벤트"], ["RECONFIRMATION", "2년 재확인"], ["REGISTRATION", "계좌·결제수단 등록"],
+  ["ADMIN_PROXY", "관리자 대리"], ["WITHDRAWAL", "탈퇴 처리"], ["MERGE", "계정 병합"], ["UNSUBSCRIBE_LINK", "수신거부 링크"],
+];
+export const GENDER: CodeList = [["MALE", "남성"], ["FEMALE", "여성"]];
+export const MOBILE_CARRIER: CodeList = [
+  ["SKT", "SK텔레콤"], ["KT", "KT"], ["LG_UPLUS", "LG유플러스"], ["SKT_MVNO", "SKT 알뜰폰"], ["KT_MVNO", "KT 알뜰폰"], ["LG_UPLUS_MVNO", "LG유플러스 알뜰폰"],
+];
+export const WITHDRAWAL_TYPE: CodeList = [["SELF", "본인 신청"], ["ADMIN", "운영자 직권"], ["DECEASED", "사망"]];
+export const WITHDRAWAL_REASON: CodeList = [
+  ["LOW_USAGE", "이용 빈도 낮음"], ["PRICE_BENEFIT_DISSATISFACTION", "가격·혜택 불만"], ["PRODUCT_DISSATISFACTION", "상품 품질 불만"],
+  ["SIZE_FIT_DISSATISFACTION", "사이즈·핏 불만"], ["PRODUCT_ASSORTMENT_LACK", "원하는 상품 없음"], ["DELIVERY_DISSATISFACTION", "배송 불만"],
+  ["RETURN_REFUND_DISSATISFACTION", "교환·반품·환불 불만"], ["SERVICE_DISSATISFACTION", "고객센터 불만"], ["APP_WEB_INCONVENIENCE", "앱·사이트 이용 불편"],
+  ["SWITCH_TO_OTHER_MALL", "다른 쇼핑몰 이용"], ["PRIVACY_CONCERN", "개인정보 우려"], ["TOO_MANY_NOTIFICATIONS", "알림이 너무 많음"],
+  ["REJOIN_PLANNED", "재가입 예정"], ["OTHER", "기타"],
+];
+export const GRADE_CHANGE_REASON: CodeList = [["JOIN", "가입"], ["BATCH", "월 산정"], ["MANUAL", "수동 지정"], ["MANUAL_EXPIRED", "수동 등급 끝남"], ["MERGE", "계정 병합"]];
+
+// 관리자 13 운영 설정 (공통코드 그룹 OWNER_DOMAIN·ATTR_VALUE_TYPE·POLICY_UNIT·HOLIDAY_TYPE, V18 시드 값)
+export const OWNER_DOMAIN: CodeList = [
+  ["MBR", "회원"], ["PRD", "상품"], ["PRM", "마케팅·전시"], ["ORD", "주문"], ["PAY", "결제"],
+  ["CLM", "고객 지원"], ["DLV", "배송"], ["INV", "재고"], ["SCM", "공급·정산"], ["SYS", "운영 기반"],
+];
+export const ATTR_VALUE_TYPE: CodeList = [
+  ["TEXT", "문자"], ["INTEGER", "정수"], ["DECIMAL", "소수"], ["YN", "Y/N"], ["DATE", "일자"], ["TIME", "시각"], ["CODE", "코드"],
+];
+export const POLICY_UNIT: CodeList = [
+  ["DAY", "일"], ["HOUR", "시간"], ["MINUTE", "분"], ["MONTH", "개월"], ["YEAR", "년"], ["COUNT", "회"], ["PIECE", "개"],
+  ["PERCENT", "%"], ["KRW", "원"], ["TIME_OF_DAY", "시각"], ["SECOND", "초"], ["MULTIPLE", "배"], ["MEGABYTE", "메가바이트"],
+];
+export const HOLIDAY_TYPE: CodeList = [
+  ["WEEKEND", "주말"], ["PUBLIC_HOLIDAY", "공휴일"], ["SUBSTITUTE_HOLIDAY", "대체 공휴일"],
+  ["TEMPORARY_HOLIDAY", "임시 공휴일"], ["COMPANY_HOLIDAY", "회사 휴무"], ["CARRIER_HOLIDAY", "택배 휴무"],
+];

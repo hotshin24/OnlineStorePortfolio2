@@ -158,6 +158,9 @@
                 <foreach collection="f.emailHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
             <if test="f.phoneHashes != null"> AND md.MOBILE_PHONE_NUMBER_HASH IN
                 <foreach collection="f.phoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
+            <if test="f.memberNamePart != null"> AND m.MEMBER_NM LIKE CONCAT('%', #{f.memberNamePart}, '%')</if>
+            <if test="f.gradeCd != null"> AND m.GRADE_ID IN (SELECT gx.GRADE_ID FROM MBR_GRADE gx WHERE gx.GRADE_CD = #{f.gradeCd})</if>
+            <if test="f.excludeTest"> AND m.TEST_ACCOUNT_YN = 'N'</if>
         </where>
     </sql>
 
@@ -167,7 +170,7 @@
 
     <select id="findMembers" resultType="java.util.LinkedHashMap">
         SELECT m.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, m.MEMBER_STATUS_CD, m.JOINED_AT, m.TEST_ACCOUNT_YN, m.MEMBER_TYPE_CD, g.GRADE_CD,
-               md.LAST_LOGIN_AT
+               md.LAST_LOGIN_AT, m.MANUAL_GRADE_YN, md.EMAIL_ENC, md.MOBILE_PHONE_NUMBER_ENC
           FROM MBR_MEMBER m
           LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = m.MEMBER_ID
           LEFT JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID

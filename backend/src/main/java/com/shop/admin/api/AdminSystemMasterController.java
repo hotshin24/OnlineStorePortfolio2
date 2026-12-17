@@ -48,8 +48,10 @@ public class AdminSystemMasterController {
     private final SystemMasterService masters;
     private final ActionLogWriter actionLog;
     private final Clock clock;
+    private final com.shop.common.code.CodeCache codes;
 
-    public AdminSystemMasterController(SystemMasterService masters, ActionLogWriter actionLog, Clock clock) {
+    public AdminSystemMasterController(SystemMasterService masters, ActionLogWriter actionLog, Clock clock, com.shop.common.code.CodeCache codes) {
+        this.codes = codes;
         this.masters = masters;
         this.actionLog = actionLog;
         this.clock = clock;
@@ -79,6 +81,21 @@ public class AdminSystemMasterController {
     }
 
     // ---------------------------------------------------------------- 외부 업체
+
+    /** 고를 값 (관리자 13, 구현 IM-702 A): 서버가 받는 업체 유형과 그 이름(공통코드 VENDOR_TYPE, 없으면 코드), 담당 관리자 후보 */
+    public record VendorOptions(List<List<String>> types, List<Map<String, Object>> admins) {}
+
+    @GetMapping("/external-vendors/options")
+    @AdminPermission(menu = VENDOR, action = "READ")
+    public VendorOptions vendorOptions() {
+        Map<String, com.shop.common.code.CodeRows.Value> names = codes.values("VENDOR_TYPE");
+        List<List<String>> types = new java.util.ArrayList<>();
+        for (String cd : new java.util.TreeSet<>(SystemMasterService.VENDOR_TYPES)) {
+            com.shop.common.code.CodeRows.Value v = names.get(cd);
+            types.add(List.of(cd, v == null ? cd : v.codeNm));
+        }
+        return new VendorOptions(types, masters.activeAdmins());
+    }
 
     @GetMapping("/external-vendors")
     @AdminPermission(menu = VENDOR, action = "READ")

@@ -36,8 +36,14 @@
         BUSINESS_REGISTRATION_NO AS businessRegistrationNo, CONTRACT_START_DT AS contractStartDt, CONTRACT_END_DT AS contractEndDt,
         RESPONSIBLE_ADMIN_USER_ID AS responsibleAdminUserId, CUSTOMER_SERVICE_PHONE_NO AS customerServicePhoneNo, USE_YN AS useYn,
         USE_STOP_REASON_DESC AS useStopReasonDesc, MEMO_CN AS memoCn, CREATED_AT AS createdAt, UPDATED_BY_TYPE_CD AS updatedByTypeCd,
-        UPDATED_BY AS updatedBy, UPDATED_AT AS updatedAt
+        UPDATED_BY AS updatedBy, UPDATED_AT AS updatedAt,
+        (SELECT au.ADMIN_NM FROM SYS_ADMIN_USER au WHERE au.ADMIN_USER_ID = SYS_EXTERNAL_VENDOR.RESPONSIBLE_ADMIN_USER_ID) AS responsibleAdminNm
     </sql>
+
+    <!-- 외부 업체 담당 관리자 후보 (관리자 13, 구현 IM-702 A) -->
+    <select id="findActiveAdmins" resultType="map">
+        SELECT ADMIN_USER_ID AS adminUserId, ADMIN_NM AS adminNm, LOGIN_ID AS loginId FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID
+    </select>
 
     <select id="findVendors" resultType="map">
         SELECT <include refid="vendorCols"/> FROM SYS_EXTERNAL_VENDOR

@@ -1,0 +1,77 @@
+/* 관리자 13 영업일 달력 격자 배치만 (IM-700 A). 글자·색·간격은 토큰 */
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp05);
+}
+
+.weekday {
+  padding: var(--sp05);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+  text-align: center;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp05);
+  min-height: 84px;
+  padding: var(--sp05) var(--sp10);
+  font: inherit;
+  font-size: var(--fs13);
+  color: inherit;
+  text-align: left;
+  background: var(--c-surface);
+  border: 0;
+}
+
+button.day {
+  cursor: pointer;
+}
+
+button.day:hover,
+button.day:focus-visible {
+  box-shadow: 0 0 0 1px var(--c-text);
+}
+
+.blank {
+  background: none;
+}
+
+.closed {
+  color: var(--c-error);
+}
+
+.past {
+  opacity: 0.6;
+}
+
+.num {
+  font-weight: 500;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+@media (max-width: 767px) {
+  .day {
+    min-height: 64px;
+    padding: var(--sp05);
+  }
+
+  .holidayName {
+    display: none;
+  }
+}

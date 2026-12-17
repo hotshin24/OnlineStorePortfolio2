@@ -98,6 +98,11 @@ public class SystemMasterService {
 
     // ================================================================ 외부 업체
 
+    /** 담당 관리자 후보: 사용 중 관리자 (관리자 13, 구현 IM-702 A) */
+    public List<Map<String, Object>> activeAdmins() {
+        return mapper.findActiveAdmins();
+    }
+
     public List<Map<String, Object>> vendors(String typeCd, String useYn) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> r : mapper.findVendors(blankStr(typeCd), blankStr(useYn))) rows.add(norm(r));

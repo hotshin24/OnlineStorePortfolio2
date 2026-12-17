@@ -4,6 +4,9 @@ import { PriceRequestListPage } from "./pages/prices/PriceRequestListPage";
 import { PriceRequestNewPage } from "./pages/prices/PriceRequestNewPage";
 import { PriceRequestDetailPage } from "./pages/prices/PriceRequestDetailPage";
 import { BrandPage } from "./pages/masters/BrandPage";
+import { CodePage } from "./pages/ops/CodePage";
+import { CalendarPage } from "./pages/ops/CalendarPage";
+import { VendorPage } from "./pages/ops/VendorPage";
 import { SeasonPage } from "./pages/masters/SeasonPage";
 import { CategoryPage } from "./pages/masters/CategoryPage";
 import { ColorPage } from "./pages/masters/ColorPage";
@@ -12,6 +15,9 @@ import { WarehouseDetailPage } from "./pages/warehouses/WarehouseDetailPage";
 import { OpeningStockListPage } from "./pages/stocks/OpeningStockListPage";
 import { OpeningStockNewPage } from "./pages/stocks/OpeningStockNewPage";
 import { GradeStandardPage } from "./pages/stocks/GradeStandardPage";
+import { MemberListPage } from "./pages/members/MemberListPage";
+import { MemberDetailPage } from "./pages/members/MemberDetailPage";
+import { ManualGradePage } from "./pages/members/ManualGradePage";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { queryClient } from "./lib/queryClient";
@@ -42,6 +48,9 @@ import type { ReactNode } from "react";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
 const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
+  SYS_CODE: [{ path: "codes", element: <CodePage /> }],
+  SYS_BUSINESS_CALENDAR: [{ path: "business-calendar", element: <CalendarPage /> }],
+  SYS_EXTERNAL_VENDOR: [{ path: "vendors", element: <VendorPage /> }],
   // 관리자 07 상품 등록·검수: 목록·상세, 처리는 상세 안 구역마다 창 (IM-593 B, IM-594 A)
   PRD_STYLE: [
     { path: "products/styles", element: <StyleListPage /> },
@@ -67,6 +76,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   // 관리자 11 재고 등급 기준: 네 등급 보이고 발행·취소는 등급 없음만 (IM-662 A)
   INV_GRADE_STANDARD: [{ path: "stocks/grade-standards", element: <GradeStandardPage /> }],
+  // 관리자 12 회원 관리: 목록·상세 + 수동 등급 쪽 (IM-677 A, IM-680 C)
+  MBR_MEMBER: [
+    { path: "members", element: <MemberListPage /> },
+    { path: "members/manual-grades", element: <ManualGradePage /> },
+    { path: "members/:memberNo", element: <MemberDetailPage /> },
+  ],
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },
     { path: "orders/:orderNo", element: <OrderDetailPage /> },

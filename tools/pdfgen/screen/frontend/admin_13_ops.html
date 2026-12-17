@@ -1,0 +1,126 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 13 공통코드·정책값 · 영업일 달력 · 외부 업체 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
+</style>
+<body>
+<h1>관리자 13. 공통코드·정책값 · 영업일 달력 · 외부 업체 태그 트리</h1>
+<div class="meta">확정 2026-12-17 · 구현 결정 IM-697~IM-704 (답 "a, a, a, a, a, a, a, a", 모두 추천안, hotshin24 계정, 질문 때 번호 IM-683~IM-690) · 참고: 설계 <code>관리자_운영_화면.pdf</code> ④, <code>관리자_시스템_화면.pdf</code> ③, 공통코드 API IM-566~IM-573, 영업일 달력·외부 업체 API IM-544~IM-551</div>
+<div class="treeFull"><pre>App.tsx SCREENS
+  SYS_CODE               codes                                                        (메뉴에 있던 경로 /codes)
+  SYS_BUSINESS_CALENDAR  business-calendar                                            (메뉴에 있던 경로)
+  SYS_EXTERNAL_VENDOR    vendors                                                      (메뉴에 있던 경로)
+layout/RequireMenu (메뉴별 READ) · 개인정보 없음 → 열람 사유 칸 없음
+권한: 세 메뉴 READ·WRITE는 최고 관리자 (AD-40 B), 업체 READ는 결제 운영도 → 쓰기 단추는 can(me, 메뉴, "WRITE")일 때만
+새 공용: components/ui/Split.module.css (grid · detail · cardHead · selected) · SectionCard.tsx (SplitView, SectionCard)
+         ← 관리자 10 Masters.module.css·MasterShell에서 옮김, 상품 마스터·재고 등급 기준 쪽도 씀 (화면 그대로)
+API: lib/opsSettings.ts · 코드 이름 config/codes.ts OWNER_DOMAIN · ATTR_VALUE_TYPE · POLICY_UNIT · HOLIDAY_TYPE (V18 시드 값)
+공통: 성공·실패 모두 다시 읽음 (useCodeRefresh · useVendorRefresh · calendar 키) · p.notice[role=status] · 409면 최신을 보여 줌
+
+/codes  CodePage                                    (설계 운영 ④ 16~20, CM-13·CM-19·CM-21 A, IM-698 A)
+├─ div.pageHead h1 "공통코드·정책값" · p.small CHECK·정책 그룹은 Flyway, 화면 변경은 데이터 변경 로그, 앱은 1분 안에 다시 읽음
+└─ SplitView
+    ├─ list  form.filters  SelectField 소유 도메인 (OWNER_DOMAIN) · label.field 검색 (그룹 코드·이름) · check "정책 그룹만" · [검색]
+    │        조건은 주소 ?owner= &amp;q= &amp;policy=Y                          GET /api/admin/codes/groups?ownerDomainCd=&amp;keyword=
+    │        p.small "n개 그룹"
+    │        table  그룹 · 이름 (코드 아래 이름 두 줄) | 값 | 화면 수정 (badgeStrong 정책값 / badge 이름만 / "값 추가")
+    │               tr.clickable aria-selected → ?group=
+    └─ detail (?group=)                                                  GET /api/admin/codes/groups/{groupCd}
+        ├─ div.head h2 코드 이름 + badge 정책 그룹·사용 N · p.sub 소유 도메인 · 영문 이름
+        ├─ SectionCard 그룹 정보 [편집] → GroupDialog (이름 50·영문 100·설명 500·사용 여부, CHECK·정책 그룹은 사용 여부 잠금)
+        │                                                              PUT /api/admin/codes/groups/{groupCd} {…, rowVer}
+        ├─ [정책 그룹] SectionCard 정책값 (n)                                         (IM-699 A)
+        │     table 키 · 이름 | 값 + 단위 (POLICY_UNIT) | 허용 범위 ATTR4 ~ ATTR5 | [수정] 또는 badge "Flyway만" (ADMIN_VALUE_EDIT_YN = N, IM-571 B)
+        │     [수정] → PolicyDialog  dl 지금 값·형식·허용 범위 · label.field 새 값 (단위)
+        │              policyProblem() 화면 검사 (서버 PolicyKey.check와 같은 규칙) · 400 POLICY_VALUE_INVALID면 서버 문구 + min·max
+        │                                                              PUT /api/admin/codes/policies/{codeId} {value, rowVer}
+        ├─ [일반 그룹] SectionCard 값 (n) [값 추가] (CHECK 컬럼 없는 그룹만)
+        │     table 코드 | 이름 | 영문 | 정렬 | 사용 | ATTR 이름들 | [수정]
+        │     ValueDialog  코드 (추가 때만, 대문자) · 이름 · 영문 · 설명 · 정렬 · (잠기지 않으면) 사용 여부 · ATTR1~5 (형식·참조 그룹 안내)
+        │                  POST /api/admin/codes/groups/{groupCd}/values · PUT /api/admin/codes/values/{codeId} {…, rowVer}
+        ├─ SectionCard 추가 속성 정의  table 칸 | 이름 | 형식 | 참조 그룹
+        └─ SectionCard 쓰는 컬럼 (n)  table 테이블 | 컬럼 | CHECK      (SYS_CODE_GROUP_COLUMN)
+
+/business-calendar  CalendarPage                    (설계 시스템 ③ 10·11, SY-21 A·SY-32 A, IM-700 A·IM-701 A)
+├─ h1 "영업일 달력" · p.small 세 구분의 쓰임 · 화면에서는 내일 이후 임시 공휴일·회사 휴무·택배 휴무만
+├─ div.filters  [‹] b "2027년 01월" [›] [이번 달] (주소 ?month=YYYY-MM) · div.legend 표시 안내
+│                                                              GET /api/admin/business-calendar?month=
+├─ div.month[role=grid]  (배치만 pages/ops/Calendar.module.css, 7칸)
+│     div.weekday ×7 · 앞 빈칸 · 날짜마다
+│       button.day (누를 수 있는 날: WRITE · 내일 이후 · 주말·공휴일·대체 공휴일 아님, dayEditable) / div.day[role=gridcell]
+│         span.num (법정 영업일 N이면 빨강) · span.holidayName (768px 미만 숨김) · badge "출고 쉼"·"집화 쉼" · 셋 다 쉬면 휴일 구분
+│         title = 날짜 · 이름 · 법정·출고·집화 Y/N · 지난 날은 옅게
+└─ DayDialog  p.small 지금 값 · fieldset 종류 (DAY_KINDS: 임시 공휴일 NNN · 회사 휴무 YNY · 택배 휴무 YYN · 평일로 되돌리기 YYY)
+              · label.field 휴일 이름 (휴무면 필수 30자)
+              PUT /api/admin/business-calendar/{date} {세 구분, holidayNm, holidayTypeCd, expectUpdatedAt (없으면 null)}
+
+/vendors  VendorPage                                (설계 시스템 ③ 12·13, SY-20 A, IM-702 A·IM-703 A)
+├─ div.pageHead h1 "외부 업체" · [업체 등록] (WRITE) · p.small 코드 재사용 금지·중지는 새 연동만 막음·PG 설정은 결제
+└─ SplitView
+    ├─ list  SelectField 유형 (options.types) · 사용 · table 업체 코드 · 이름 | 유형 | 사용 (중지 badge) · ?type= &amp;use= &amp;id=
+    │                                                              GET /api/admin/external-vendors?vendorTypeCd=&amp;useYn=
+    └─ detail                                                      GET /api/admin/external-vendors/{id}
+        ├─ div.head h2 코드 이름 + badgeStrong 사용 중지 · p.sub 최종 수정
+        ├─ SectionCard 업체 정보 [편집] dl 코드 (수정 불가) · 유형 · 이름 · 사업자등록번호 · 계약 기간 · 담당 관리자 (이름 + ID) · 고객센터 전화 · 메모
+        │     VendorDialog (등록·편집 같은 창, 편집은 바뀐 칸만): 코드 (등록 때만 ^[A-Z][A-Z0-9_]{1,29}$) · 유형 · 이름 50 · 사업자등록번호 000-00-00000
+        │       · 계약 시작·종료 (시작 ≤ 종료) · 담당 관리자 select (options.admins) · 고객센터 전화 20 · 메모 1000
+        │       POST /api/admin/external-vendors · PUT …/{id} {…, expectUpdatedAt}
+        └─ SectionCard 사용 상태 [사용 중지]/[다시 사용] → UseDialog (중지 사유 200자 필수, 503 안내) → POST …/{id}/stop · …/resume
+고를 값 (IM-702 A, 새 API): useVendorOptions() → GET /api/admin/external-vendors/options
+   { types: [코드, 공통코드 VENDOR_TYPE 이름] (서버가 받는 18개), admins: 사용 중 관리자 } · 목록·상세 응답에 responsibleAdminNm</pre></div>
+<div class="pg"></div>
+<div class="wrap solo"><div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr><tr><td>IM-697 A</td><td>세 메뉴 모두: 공통코드·정책값, 영업일 달력, 외부 업체 (질문 때 번호 IM-683~IM-690, 다른 계정 IM-690~IM-696과 겹쳐 뒤로 밈)</td></tr><tr><td>IM-698 A</td><td>공통코드: 왼쪽 그룹 목록(소유 도메인·검색·정책 그룹만) + 오른쪽 상세, 관리자 10과 같은 배치</td></tr><tr><td>IM-699 A</td><td>정책값: 행마다 [수정] 창, 지금 값·단위·형식·허용 범위, 화면 검사 + 서버 문구, 화면 수정 불가 행은 "Flyway만"</td></tr><tr><td>IM-700 A</td><td>영업일 달력: 월 격자, 쉬는 구분만 작은 표시, 누르면 수정 창</td></tr><tr><td>IM-701 A</td><td>달력 수정 창: 종류 4개(임시 공휴일·회사 휴무·택배 휴무·평일로 되돌리기), 주말·공휴일·대체 공휴일 날은 읽기만</td></tr><tr><td>IM-702 A</td><td>새 <code>GET /api/admin/external-vendors/options</code>(유형 이름·담당 관리자 후보), 목록·상세에 담당 관리자 이름</td></tr><tr><td>IM-703 A</td><td>외부 업체: 왼쪽 목록 + 오른쪽 상세</td></tr><tr><td>IM-704 A</td><td>데모 코드는 그대로, 확인 중 화면으로 사례를 만듦</td></tr></table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminSystemMasterController</code> <code>/external-vendors/options</code>, <code>SystemMasterService.activeAdmins</code>, <code>SystemMasterMapper.xml</code> 담당 관리자 이름·후보, 테스트 <code>SystemMasterTest.http</code></li>
+<li>관리자 앱: <code>pages/ops/</code> <code>CodePage</code>·<code>CodeDialogs</code>·<code>CalendarPage</code>·<code>Calendar.module.css</code>·<code>VendorPage</code>, <code>lib/opsSettings.ts</code>, <code>config/codes.ts</code> 코드 4개, <code>App.tsx</code> 경로 3개, 새 공용 <code>Split.module.css</code>·<code>SectionCard.tsx</code>(상품 마스터·재고 등급 기준도 이것으로)</li>
+<li>반영 해석: 그룹·정책값·업체 목록은 코드 아래 이름을 두 줄로(넓은 화면에서도 칸이 좁아 글자가 세로로 쪼개짐)</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, <code>SystemMasterTest</code> 통과</li>
+<li>브라우저 (이 계정 백엔드 8093 정기 배치 끔 + 미리보기 5193): 최고 관리자로 <code>PAYMENT_DUE_CARD</code> 5 입력 → 범위 안내, 45로 저장 → 30으로 되돌림 · <code>STOCK_POLICY</code> "Flyway만" · <code>ORDER_STATUS</code> 값 수정 창은 이름·설명·정렬만 · 2027-01-04 회사 휴무 지정 → 평일로 되돌림 · <code>DEMO_SPARE_COURIER</code> 등록 → 사용 중지 · <code>DEMO_COURIER</code> 담당 관리자 지정. md.kim(결제 운영)은 업체 조회만·단추 없음. 390px 넘침 없음(표는 상자 안 가로 스크롤)</li>
+<li>확인 중 고친 것: 한 번도 고치지 않은 달력 행은 응답에 수정 일시 칸이 없어 저장이 거절되던 것(없으면 null), 되돌림 문구, 좁은 칸</li>
+<li>확인 중 로컬 DB에 남은 것: <code>DEMO_SPARE_COURIER</code>(사용 중지). <code>DEMO_COURIER</code>는 한 번 사용 중지했다가 바로 되돌리고 담당 관리자도 비움</li>
+</ul>
+</div></div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-17, PC 1440px · 공통코드·정책값)</h2>
+<div class="shots"><div class="shot"><img src="img/admin_13_code_policy.png" style="width:130mm">정책 그룹 ORDER_POLICY</div><div class="shot"><img src="img/admin_13_code_check.png" style="width:130mm">CHECK 그룹 ORDER_STATUS</div></div>
+<div class="pg"></div>
+<h2>실제 화면 2 (정책값 수정 창 · 값 추가 가능 그룹)</h2>
+<div class="shots"><div class="shot"><img src="img/admin_13_policy_dialog.png" style="width:130mm">정책값 수정 창: 범위 밖 입력</div><div class="shot"><img src="img/admin_13_code_value.png" style="width:130mm">AGE_GROUP 값과 추가 속성</div></div>
+<div class="pg"></div>
+<h2>실제 화면 3 (영업일 달력)</h2>
+<div class="shots"><div class="shot"><img src="img/admin_13_cal.png" style="width:130mm">2027-01-04 회사 휴무 저장 뒤</div><div class="shot"><img src="img/admin_13_cal_dialog.png" style="width:130mm">날짜 수정 창</div></div>
+<div class="pg"></div>
+<h2>실제 화면 4 (외부 업체 · 390px)</h2>
+<div class="shots"><div class="shot"><img src="img/admin_13_vendor.png" style="width:105mm">예비 택배 등록 → 사용 중지</div><div class="shot"><img src="img/admin_13_vendor_create.png" style="width:105mm">업체 등록 창</div></div>
+<div class="shots"><div class="shot"><img src="img/admin_13_cal_390.png" style="height:100mm">390px 달력</div></div>
+</body></html>

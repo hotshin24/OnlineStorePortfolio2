@@ -5,6 +5,7 @@ import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.inventory.service.GradeStandardService;
 import com.shop.inventory.service.OpeningStockService;
+import com.shop.member.service.MemberGradeService;
 import com.shop.product.service.PriceChangeService;
 import com.shop.product.service.StyleLifecycleService;
 import com.shop.product.service.StyleMediaService;
@@ -127,7 +128,15 @@ public final class DemoProducts {
             ActorContext.callAs(Actor.admin(superAdmin), () -> grades.register(superAdmin, whIch, new GradeStandardService.Input(LocalDate.now().plusDays(14), 3, null, 2, null,
                     "DEFAULT_QTY_CHANGE", "신상품 결품이 잦아 등급 없음 안전 재고를 2 → 3으로 (데모)", LocalDate.now().plusMonths(6), current)));
         }
-        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건");
+        // 관리자 12 (IM-682 A): 수동 등급 회원 1명 (WELCOME → GOLD, 6개월). 수동 등급 회원이 이미 있으면 건너뜀
+        Integer manual = jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER WHERE MANUAL_GRADE_YN = 'Y'", Integer.class);
+        if (manual == 0) {
+            MemberGradeService grades2 = ctx.getBean(MemberGradeService.class);
+            MemberGradeService.State st = grades2.state("M7300000808");
+            ActorContext.callAs(Actor.admin(superAdmin), () -> grades2.assign("M7300000808", "GOLD", LocalDate.now().plusMonths(6),
+                    "협찬 촬영 참여로 6개월 GOLD (데모)", new MemberGradeService.Seen(st.gradeAppliedAt(), st.manualGradeEndDt())));
+        }
+        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건, 수동 등급 회원 1명");
     }
 
     /** 철회하지 않은 같은 제목의 데모 요청이 있으면 다시 만들지 않음 */

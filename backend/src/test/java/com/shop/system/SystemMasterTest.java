@@ -245,6 +245,14 @@ class SystemMasterTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.customerServicePhoneNo").value("1588-1234"));
         assertThat(lastAction().get("REFERENCE_JSON").toString()).contains("customerServicePhoneNo").doesNotContain("1588-1234");
 
+        // 고를 값과 담당 관리자 이름 (관리자 13, 구현 IM-702 A)
+        mvc.perform(root.with(get("/api/admin/external-vendors/options"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.types.length()").value(SystemMasterService.VENDOR_TYPES.size()))
+                .andExpect(jsonPath("$.admins[0].adminUserId").exists());
+        mvc.perform(root.with(put("/api/admin/external-vendors/" + COURIER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"responsibleAdminUserId\": 21, \"expectUpdatedAt\": " + json(masters.vendor(COURIER).get("updatedAt")) + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.responsibleAdminNm").isNotEmpty());
+
         Login ich = login("wh.ich", ICH);
         mvc.perform(ich.with(get("/api/admin/external-vendors"))).andExpect(status().isForbidden());
     }

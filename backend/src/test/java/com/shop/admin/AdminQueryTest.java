@@ -285,6 +285,29 @@ class AdminQueryTest {
         assertThat(logs()).extracting(r -> r.get("ACCESS_TYPE_CD")).containsExactly("BULK_VIEW", "BULK_VIEW", "VIEW", "UNMASK");
     }
 
+    @Test
+    @DisplayName("관리자 12 회원 목록 조건 (IM-678 A): 이름 부분·등급·테스트 계정 빼기, 목록의 가린 연락처, 조건 문장에 이름 값 없음 / 수동 등급 쪽 API (IM-680 C)")
+    void memberListFilters() throws Exception {
+        Map<String, Object> m = jdbc.queryForMap("SELECT m.MEMBER_NO, m.MEMBER_NM, DATE(m.JOINED_AT) AS D, g.GRADE_CD, d.EMAIL_ENC FROM MBR_MEMBER m"
+                + " JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID WHERE m.MEMBER_ID = 1");
+        String no = (String) m.get("MEMBER_NO"), name = (String) m.get("MEMBER_NM"), day = m.get("D").toString();
+        String email = cipher.decryptToString((byte[]) m.get("EMAIL_ENC"));
+        Login kim = login("md.kim", 7);
+        MvcResult r = mvc.perform(reason(kim.with(get("/api/admin/members").param("name", name.substring(1)).param("from", day).param("to", day)
+                        .param("grade", (String) m.get("GRADE_CD")).param("excludeTest", "true"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[?(@.MEMBER_NO == '" + no + "')]").exists())
+                .andExpect(jsonPath("$.items[0].EMAIL_MASKED").exists()).andReturn();
+        assertThat(r.getResponse().getContentAsString()).doesNotContain(email).doesNotContain("EMAIL_ENC");
+        assertThat(jdbc.queryForObject("SELECT QUERY_CONDITION_CN FROM SYS_PII_ACCESS_LOG WHERE ACCESS_TYPE_CD = 'BULK_VIEW' ORDER BY ACCESSED_AT DESC LIMIT 1", String.class))
+                .contains("이름(부분 검색)").doesNotContain(name.substring(1));
+        mvc.perform(reason(kim.with(get("/api/admin/members").param("name", "a%").param("from", day).param("to", day)))).andExpect(status().isBadRequest());
+        mvc.perform(reason(kim.with(get("/api/admin/members").param("grade", "NO_SUCH").param("from", day).param("to", day))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0));
+        mvc.perform(kim.with(get("/api/admin/members/" + no + "/grade"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberNo").value(no)).andExpect(jsonPath("$.baseGradeCd").value((String) m.get("GRADE_CD")));
+        mvc.perform(kim.with(get("/api/admin/members/manual-grades"))).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    }
+
     // ---------------------------------------------------------------- 출고
 
     @Test

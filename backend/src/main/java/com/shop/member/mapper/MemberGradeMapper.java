@@ -36,4 +36,10 @@ public interface MemberGradeMapper {
     int deleteHists(@Param("memberId") long memberId);
 
     List<Long> findExpired(@Param("today") LocalDate today, @Param("afterId") long afterId, @Param("limit") int limit);
+
+    /** 관리자 12 (IM-680 C): 잠그지 않는 지금 등급 상태 */
+    Current findByNo(@Param("memberNo") String memberNo);
+
+    /** 수동 등급 회원 (탈퇴 확정 제외), 만료일 이른 순, 최대 500 */
+    List<Current> findManual();
 }

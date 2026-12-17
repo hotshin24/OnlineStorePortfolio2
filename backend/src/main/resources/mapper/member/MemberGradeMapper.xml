@@ -65,4 +65,14 @@
          WHERE MANUAL_GRADE_YN = 'Y' AND MANUAL_GRADE_END_DT &lt; #{today} AND MEMBER_STATUS_CD &lt;&gt; 'WITHDRAWN' AND MEMBER_ID &gt; #{afterId}
          ORDER BY MEMBER_ID LIMIT #{limit}
     </select>
+
+    <!-- 관리자 12 수동 등급 쪽 (IM-680 C): 잠그지 않고 읽음, 이름·연락처 없음 -->
+    <select id="findByNo" resultType="com.shop.member.domain.MemberGradeRows$Current">
+        <include refid="current"/> WHERE m.MEMBER_NO = #{memberNo}
+    </select>
+
+    <select id="findManual" resultType="com.shop.member.domain.MemberGradeRows$Current">
+        <include refid="current"/> WHERE m.MANUAL_GRADE_YN = 'Y' AND m.MEMBER_STATUS_CD &lt;&gt; 'WITHDRAWN'
+         ORDER BY m.MANUAL_GRADE_END_DT, m.MEMBER_ID LIMIT 500
+    </select>
 </mapper>
