@@ -3997,6 +3997,10 @@ C += [
   '기록 주: 질문 예시는 회원 1이었으나 회원 1은 플래티넘 등급 무료배송(`GRADE_BENEFIT`)이라 OC-373 B 차감 대상이 아니어서 비회원 주문으로 넣음. 적재 검증(verify.py) 테스트 데이터 615행 오류 0. '
   '구현 계정 넘김: 백엔드 테스트 데이터 `afterMigrate.sql`을 다시 만들면 주문·결제·출고 요청 수가 늘어 행 수를 세는 테스트를 확인.'),
 ]
+from q1217subj import entry as _h1217s  # 2026-12-17 개인정보 접속 기록 대상 (handoff/orig_2026-12-17-piisubj.md, 경위·질문 목록은 OC-382 경위, bellashoes24 계정)
+C.append(_h1217s('OC-382', '주문 정책명세 10-8 A 항, `SYS_PII_ACCESS_LOG` `QUERY_CONDITION_CN`',
+ '컬럼 그대로. 주문 정책명세 개인정보 접속 기록 항을 "대상 주문 ID와 함께" → 상세 조회·마스킹 해제는 정보주체와 함께 조회 조건 원문 칸에 화면이 연 대상 주문번호(마스킹 해제면 고른 항목 그룹까지), 목록·다운로드는 조건 원문, 출고·결제 상세도 같음. '
+ '시스템 정의서 접속 기록 테이블 설명에 같은 문장. 구현 계정 넘김: 주문·출고·결제 상세와 가림 해제 API가 `PiiAccessLogger.success`의 조건 인자에 `order={주문번호}`(가림 해제면 `&groups=…`)를 넘김(지금 null).'))
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

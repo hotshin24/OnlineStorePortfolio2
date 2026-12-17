@@ -149,7 +149,7 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
 table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Information Access Log',
  desc='관리자의 개인정보 처리 행위 1번마다 1행 (SY-9 A). 조회, 마스킹 해제, 수정, 다운로드, 삭제, 대량 조회와 관리자 로그인·로그아웃·2차 인증 결과(관리자 AD-18 A)를 남긴다. '
       '안전성 확보조치 기준 2조의 접속기록 항목(계정, 접속 일시, 접속지, 처리한 정보주체, 수행 업무)을 담는다. 정보주체는 유형 + 참조 값으로 가리키고(SY-1 B와 같은 값 참조), 개인정보 값 자체는 남기지 않는다(31-1). '
-      '대량 조회·다운로드는 조건 원문·기준 시각·건수를 이 행에, 대상 회원 목록을 상세 테이블에 둔다 (SY-10 A). DB 접근제어 도구 기록과 함께 쓴다 (회원 31-1, C-238 A). '
+      '대량 조회·다운로드는 조건 원문·기준 시각·건수를 이 행에 두고, 다운로드는 대상 정보주체 목록을 상세 테이블에도 둔다 (SY-10 A, SY-79 A). 상세 조회·가림 해제는 화면이 연 대상(예: `order=20261213-3792MA`, 가림 해제면 고른 항목 그룹)을 조회 조건 원문 칸에 남긴다 (주문 OC-382 A). DB 접근제어 도구 기록과 함께 쓴다 (회원 31-1, C-238 A). '
       'DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 '
       '(시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). '
       '접속 기록 점검 화면과 관리자 작업·데이터 변경 로그 화면의 조회도 이 테이블에 남긴다: 목록은 대량 조회(조건 원문·기준 시각·건수), 상세는 조회 (SY-33 A). 관리자 계정 화면도 같다(상세는 정보주체 `ADMIN_SELF`, 사유는 묻지 않고 `SYSTEM_OPERATION`, 관리자 AD-48 A·AD-53 A). 알림 발송 조회 화면도 같다(상세는 정보주체 회원 또는 비회원 주문, 알림 NT-59 A). '
@@ -186,7 +186,7 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
  ]),
  ('정보주체', [
   ('SUBJECT_TYPE_CD','정보주체 유형 코드','Data Subject Type Code','VARCHAR(20)','N','','CK (값 목록)',
-   '처리한 정보주체의 종류 (2조 "처리한 정보주체 정보", SY-9 A). 로그인 계열과 대량 조회는 `NONE`(대량 조회 대상은 상세 테이블).'),
+   '처리한 정보주체의 종류 (2조 "처리한 정보주체 정보", SY-9 A). 로그인 계열과 대량 조회·다운로드는 `NONE`(다운로드 대상은 상세 테이블, SY-79 A).'),
   ('SUBJECT_REF_VAL','정보주체 참조 값','Data Subject Reference Value','VARCHAR(50)','Y','','IX',
    '회원이면 회원 ID, 비회원 주문이면 주문번호, 관리자 본인이면 관리자 ID (값 참조). 유형이 `NONE`이면 NULL, 아니면 NOT NULL (CK).'),
  ]),
@@ -213,26 +213,29 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
         '`ACCESS_REASON_CD` = \'OTHER\'이면 `ACCESS_REASON_DESC` IS NOT NULL (사유가 NULL이면 통과)'])
 
 # =========================================================== 5. 개인정보 접속 대상 상세
-table(t='SYS_PII_ACCESS_LOG_SUBJECT', ko='개인정보 다운로드 대상 회원 상세', en='Personal Information Access Log Subject',
- desc='다운로드·대량 조회 1번의 대상 회원마다 1행 (SY-10 A, 회원 31-4 "별도 상세 행", 법률 L5). "회원 1001번 정보가 다운로드된 적이 있나"를 회원 ID 인덱스로 찾는다. '
+table(t='SYS_PII_ACCESS_LOG_SUBJECT', ko='개인정보 다운로드 대상 상세', en='Personal Information Access Log Subject',
+ desc='다운로드 1번의 대상 정보주체마다 1행 (SY-10 A, 회원 31-4 "별도 상세 행", 법률 L5). 대량 조회는 상세 행을 남기지 않는다. 정보주체는 부모 접속 기록과 같은 (유형, 참조 값)이다: 회원은 (`MEMBER`, 회원 ID), 비회원 주문은 (`GUEST_ORDER`, 주문번호) (SY-79 A). "회원 1001번 정보가 다운로드된 적이 있나"를 (유형, 참조 값) 인덱스로 찾는다. '
       '부모 접속 기록과 같은 접속 일시 월 파티션이라 FK 대신 같은 트랜잭션 기록 + 매일 검증(부모 행이 있고 대상 수가 같은지)이고, 부모와 같은 달에 함께 지운다. '
       'DB 권한: 앱 DB 계정은 이 테이블에 INSERT·SELECT만 갖고 UPDATE·DELETE 권한이 없다. 파티션 제거는 Event Scheduler 프로시저 정의자 계정만 한다 '
       '(시행령 30조 1항 5호 다목, 안전성 확보조치 기준 8조 3항 위조·변조 방지, SY-29 A). '
-      '예: 마케팅 담당 30번이 12-05 15:00에 VIP 4,812명을 엑셀로 내려받음 → 접속 기록 1행 + 이 테이블 4,812행.',
- basis='SY-10 A, SY-11 A, SY-29 A, 회원 31-4, 법률 L5, MY-7 A',
- pk='복합 PK (`PII_ACCESS_LOG_ID`, `MEMBER_ID`, `ACCESSED_AT`) (SY-10 A, 파티션 키 포함)',
+      '예: 마케팅 담당 30번이 12-05 15:00에 VIP 4,812명을 엑셀로 내려받음 → 접속 기록 1행 + 이 테이블 4,812행. 2차에 비회원 주문 20건이 든 주문 다운로드면 (`GUEST_ORDER`, 주문번호) 20행이 함께 남는다 (SY-79 A).',
+ basis='SY-10 A, SY-11 A, SY-29 A, SY-79 A, 회원 31-4, 법률 L5, MY-7 A',
+ pk='복합 PK (`PII_ACCESS_LOG_ID`, `SUBJECT_TYPE_CD`, `SUBJECT_REF_VAL`, `ACCESSED_AT`) (SY-10 A, SY-79 A, 파티션 키 포함)',
  delete='부모 접속 기록과 같은 달 파티션을 함께 지움 (기록한 달의 말일부터 3년, SY-11 A, SY-43 A)',
  part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`(부모 행 값 복사)'), keep='기록한 달의 말일부터 3년 (SY-11 A, SY-43 A)',
  cols=[
  ('식별', [
   ('PII_ACCESS_LOG_ID','개인정보 접속 기록 식별 번호','Personal Information Access Log Identifier',ID,'N','','PK (FK 없음)',
    '부모 접속 기록 `SYS_PII_ACCESS_LOG` 행(값 참조). 부모가 파티션 테이블이라 FK를 걸 수 없다 (MY-7 A, SY-10 A).'),
-  ('MEMBER_ID','대상 회원 식별 번호','Subject Member Identifier',ID,'N','','PK, IX (FK 없음)','다운로드된 회원(값 참조). 회원 행이 지워진 뒤에도 기록은 3년 남는다.'),
+  ('SUBJECT_TYPE_CD','정보주체 유형 코드','Data Subject Type Code','VARCHAR(20)','N','','PK, CK (값 목록)',
+   '다운로드된 정보주체의 종류 (SY-79 A). 부모 접속 기록 `SUBJECT_TYPE_CD`와 같은 값 목록이다 (값 목록 CK를 함께 고친다). 1차는 `MEMBER`만, 비회원 주문 `GUEST_ORDER`는 2차부터. `NONE`은 쓰지 않는다 (CK).'),
+  ('SUBJECT_REF_VAL','정보주체 참조 값','Data Subject Reference Value','VARCHAR(50)','N','','PK, IX (FK 없음)',
+   '회원이면 회원 ID, 비회원 주문이면 주문번호 (값 참조, SY-79 A). 회원 행이 지워진 뒤에도 기록은 3년 남는다. 한 회원이 주문 여러 건으로 들어도 1행이다 (구현 IM-690 A).'),
   ('ACCESSED_AT','개인정보 접속 일시','Personal Information Accessed At',TS,'N','','PK, 파티션 키','부모 행의 접속 일시를 그대로 복사 (SY-10 A).'),
  ]),
  ],
- idx=['IX `IX_SYS_PII_ACCESS_LOG_SUBJECT_MEMBER_ID_ACCESSED_AT` (`MEMBER_ID`, `ACCESSED_AT`) (회원별 다운로드 이력, SY-10 A)'],
- check=[])
+ idx=['IX `IX_SYS_PII_ACCESS_LOG_SUBJECT_ST_CD_SR_VAL_ACCESSED_AT` (`SUBJECT_TYPE_CD`, `SUBJECT_REF_VAL`, `ACCESSED_AT`) (정보주체별 다운로드 이력, SY-10 A, SY-79 A) (원래 이름 `IX_SYS_PII_ACCESS_LOG_SUBJECT_SUBJECT_TYPE_CD_SUBJECT_REF_VAL_ACCESSED_AT`)'],
+ check=['`SUBJECT_TYPE_CD` <> \'NONE\' (다운로드 대상은 정보주체가 있음, SY-79 A)'])
 
 # =========================================================== 6. 개인정보 분리 보관
 table(t='SYS_PII_ARCHIVE', ko='개인정보 분리 보관', en='Personal Information Archive', pii=True,
@@ -558,7 +561,7 @@ CODES = {
                         ('DATA_EXPORT', '자료 내려받기', 'Data Export', '개인정보가 없는 관리 화면의 엑셀 내려받기(재고 현황 등, 통계 화면은 `STAT_DOWNLOAD`). 대상 NULL, 참고 JSON에 화면·조건·행 수. 개인정보가 없어 접속 기록 대상이 아니다 (구현 IM-509 A)')),
  'RESULT_CD': vals(('SUCCESS', '성공', 'Success', ''), ('FAILURE', '실패', 'Failure', '')),
  'ACCESS_TYPE_CD': vals(('VIEW', '조회', 'View', '단건 조회 (31-1)'), ('UNMASK', '마스킹 해제', 'Unmask', '마스킹된 값을 원문으로 봄'), ('UPDATE', '수정', 'Update', ''),
-                        ('DOWNLOAD', '다운로드', 'Download', '엑셀 등 파일 내려받기. 대상 회원은 상세 테이블 (31-4, SY-10 A)'), ('DELETE', '삭제', 'Delete', ''),
+                        ('DOWNLOAD', '다운로드', 'Download', '엑셀 등 파일 내려받기. 대상 정보주체는 상세 테이블 (31-4, SY-10 A, SY-79 A)'), ('DELETE', '삭제', 'Delete', ''),
                         ('BULK_VIEW', '대량 조회', 'Bulk View', '목록 조회. 조건 원문·기준 시각·건수 (SY-10 A)'),
                         ('LOGIN_SUCCESS', '로그인 성공', 'Login Success', '관리자 AD-18 A'), ('LOGIN_FAILURE', '로그인 실패', 'Login Failure', '관리자 AD-18 A'),
                         ('LOGOUT', '로그아웃', 'Logout', '관리자 AD-18 A. 세션 만료 강제 종료 포함'), ('MFA_SUCCESS', '2차 인증 성공', 'MFA Success', '관리자 AD-16·AD-18 A'),
@@ -566,7 +569,7 @@ CODES = {
  'SUBJECT_TYPE_CD': vals(('MEMBER', '회원', 'Member', '참조 값 = 회원 ID'), ('GUEST_ORDER', '비회원 주문', 'Guest Order', '참조 값 = 주문번호'),
                          ('ADMIN_SELF', '관리자 본인', 'Administrator Self', '참조 값 = 관리자 ID. 관리자 계정 상세를 열 때 (관리자 AD-48 A)'),
                          ('AFFILIATE', '제휴처', 'Affiliate', '참조 값 = 제휴처 ID. 제휴 지급명세서 파일을 만들 때 (관리자 AD-33 A, SY-63 A, 4차)'),
-                         ('SUPPLIER', '생산 협력사', 'Production Supplier', '참조 값 = 협력사(외부 업체) ID. 담당자 연락처 가림을 풀 때 (권한 `PII_UNMASK`, 관리자 AD-34 A, SY-67 A, 4차)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회(대상은 상세 테이블)')),
+                         ('SUPPLIER', '생산 협력사', 'Production Supplier', '참조 값 = 협력사(외부 업체) ID. 담당자 연락처 가림을 풀 때 (권한 `PII_UNMASK`, 관리자 AD-34 A, SY-67 A, 4차)'), ('NONE', '없음', 'None', '로그인 계열, 대량 조회, 다운로드(다운로드 대상은 상세 테이블). 상세 테이블에는 쓰지 않음 (SY-79 A)')),
  'ACCESS_REASON_CD': vals(('CUSTOMER_INQUIRY', '고객 문의 응대', 'Customer Inquiry', ''), ('ORDER_DELIVERY', '주문·배송 처리', 'Order and Delivery', ''),
                           ('CLAIM', '취소·교환·반품·환불 처리', 'Claim', ''), ('FRAUD_CHECK', '부정 이용 확인', 'Fraud Check', ''),
                           ('LEGAL_REQUEST', '법령에 따른 제공 요청', 'Legal Request', '수사기관 등'), ('MARKETING', '마케팅 대상 추출', 'Marketing', '수신 동의 회원만'),

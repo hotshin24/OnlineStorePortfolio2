@@ -255,6 +255,13 @@ from q1216code import entry as _h1216
 C.append(_h1216('SY-78', '공통코드 `DATA_CHANGE_TARGET` 새 9개 (`SYS_CODE` 이름·영문 이름·설명·정렬·사용 여부, `SYS_CODE_GROUP` 이름·영문 이름·설명·사용 여부)',
  '`sys/data.py` `DCT_LATE12`(`DCT_0157`~`DCT_0165`, 새 늦은 블록 10 104721~104729, 기존 번호 그대로), 모두 이전·이후 값 `VALUE`, 1차. 새 값 추가는 작업 로그 `CREATE`. '
  '구현: 앱 `DataChangeLog.TARGETS`에 공통코드 14칸(추가 속성 5 + 9), 관리자 공통코드 API가 바뀐 칸만 기록 (구현 IM-572 A).'))
+# 2026-12-17 개인정보 다운로드 대상 상세의 정보주체 (SY-79, bellashoes24 계정). 질문 원문은 handoff/orig_2026-12-17-piisubj.md, 경위·질문 목록은 주문 OC-382 경위 (handoff/q1217subj.py)
+from q1217subj import entry as _h1217s
+C.append(_h1217s('SY-79', '`SYS_PII_ACCESS_LOG_SUBJECT` 정보주체 칸·PK·인덱스',
+ '`MEMBER_ID`를 지우고 부모 접속 기록과 같은 `SUBJECT_TYPE_CD`(값 목록 CK, `NONE` 아님 CK)·`SUBJECT_REF_VAL` `VARCHAR(50)`로. 회원 (`MEMBER`, 회원 ID), 2차 비회원 주문 (`GUEST_ORDER`, 주문번호). '
+ 'PK (`PII_ACCESS_LOG_ID`, `SUBJECT_TYPE_CD`, `SUBJECT_REF_VAL`, `ACCESSED_AT`), IX `IX_SYS_PII_ACCESS_LOG_SUBJECT_ST_CD_SR_VAL_ACCESSED_AT`(64자 넘는 이름이라 구 약어 `ST_CD`·`SR_VAL`, `util/mysql.py` `ABBR_PHRASE`, `00_conventions.md`). '
+ '질문 없이 함께: 테이블 논리명 "개인정보 다운로드 대상 상세", 설명의 "다운로드·대량 조회"를 "다운로드"로(정책명세 SY-10 A·구현과 같게, 대량 조회는 상세 행 없음), 부모 `SUBJECT_TYPE_CD`·`NONE` 값 설명. 시스템 정책명세 접속 기록 조 항. 컬럼 수 그대로(1 → 2, 회원 ID 1칸을 2칸으로 바꿔 +1). '
+ '구현 계정 넘김: `V4__sys_system.sql`(`ddl/sql_SYS.py` 키), 매퍼 `insertAccessSubjects`·감사 조회 `findAccessSubjects`·회원별 열람 이력·시스템 매일 검증 `DOWNLOAD_SUBJECT_CNT`, `AdminPiiDownloadTest`.'))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
