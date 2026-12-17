@@ -31,8 +31,26 @@ public interface StyleAdminMapper {
 
     // ---------------------------------------------------------------- 조회
 
-    List<Map<String, Object>> listStyles(@Param("brandId") Long brandId, @Param("seasonId") Long seasonId, @Param("stage") String stage,
-                                         @Param("status") String status, @Param("keyword") String keyword, @Param("limit") int limit);
+    /** 관리자 목록 (관리자 07, IM-595 A) */
+    long countStyles(@Param("f") StyleAdminRows.ListFilter f);
+
+    List<Map<String, Object>> listStyles(@Param("f") StyleAdminRows.ListFilter f, @Param("offset") int offset, @Param("size") int size);
+
+    /** 고를 값 (관리자 07, IM-596 A) */
+    List<Map<String, Object>> findBrandOptions(@Param("adminUserId") long adminUserId, @Param("now") java.time.LocalDateTime now);
+
+    List<Map<String, Object>> findSeasonOptions();
+
+    List<Map<String, Object>> findCategoryOptions();
+
+    List<Map<String, Object>> findColorOptions();
+
+    List<Map<String, Object>> findMdOptions(@Param("now") java.time.LocalDateTime now);
+
+    List<Map<String, Object>> findCodeColumns();
+
+    /** 상세의 이름 (관리자 07, IM-598 A) */
+    Map<String, Object> findStyleNames(@Param("styleId") long styleId);
 
     Map<String, Object> findStyle(@Param("styleId") long styleId);
 

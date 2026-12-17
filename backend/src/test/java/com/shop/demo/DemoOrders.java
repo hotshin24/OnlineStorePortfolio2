@@ -191,6 +191,9 @@ public final class DemoOrders {
         final InventoryReconService recon;
         final StockTransferService transfers;
         final SetConversionService sets;
+        final com.shop.product.service.StyleAdminService styles;
+        final com.shop.product.service.PriceChangeService prices;
+        final com.shop.product.service.PriceBatchService priceBatch;
         boolean defectiveReturned;
         final Random rnd = new Random(20261216);
         final List<Event> events = new ArrayList<>();
@@ -216,6 +219,9 @@ public final class DemoOrders {
             recon = c.getBean(InventoryReconService.class);
             transfers = c.getBean(StockTransferService.class);
             sets = c.getBean(SetConversionService.class);
+            styles = c.getBean(com.shop.product.service.StyleAdminService.class);
+            prices = c.getBean(com.shop.product.service.PriceChangeService.class);
+            priceBatch = c.getBean(com.shop.product.service.PriceBatchService.class);
         }
 
         void run() {
@@ -238,6 +244,7 @@ public final class DemoOrders {
             exceptions(members, today);
             stockCases(today, now);
             moveCases(members, today, now);
+            productCases(today, now);
             events.sort(Comparator.comparing(Event::at).thenComparingInt(Event::seq));
             for (Event e : events) {
                 if (e.order().failed && !e.what().equals("주문")) continue;
@@ -329,6 +336,78 @@ public final class DemoOrders {
                 LocalDateTime at = today.minusDays(d).atTime(1, 0);
                 events.add(new Event(at, seq++, "재고 대사", new Order(null, null), x -> recon.recon()));
             }
+        }
+
+        // ================================================================ 상품 검수 사례 (관리자 07, IM-599 A)
+
+        static final Actor MD = Actor.admin(7);         // 김하늘 MD (브랜드 1)
+        static final Actor APPROVER = Actor.admin(9);   // 박서준 가격 결재 (검수 승인 권한)
+        static final long BRAND_MW = 1, SEASON_27SS = 4, CARDIGAN = 27, NAVY = 3, CREAM = 2, BLACK = 1;
+
+        /** 작성 중(실측 빠짐)·검수 요청(최초 가격 반영됨, 승인 가능)·반려 3개. 검수는 MD 김하늘, 승인·반려는 박서준 */
+        void productCases(LocalDate today, LocalDateTime now) {
+            LocalDateTime sale = today.plusDays(21).atTime(10, 0);
+            stockEvent(today.minusDays(3).atTime(10, 0), now, "상품 작성 중", MD, () -> {
+                var c = styles.create(7, BRAND_MW, SEASON_27SS, basic("Wool Cable Cardigan", sale));
+                var color = styles.addColor(7, c.styleId(), color(NAVY, "Navy"));
+                for (String size : List.of("S", "M", "L")) styles.addSku(7, color.id(), sku(size));
+                styles.updateContent(7, c.styleId(), content(0, null));   // 실측을 넣지 않음
+            });
+            stockEvent(today.minusDays(2).atTime(11, 0), now, "상품 검수 요청", MD, () -> {
+                long id = complete("Merino Crew Cardigan", CREAM, "Cream", sale);
+                LocalDateTime start = LocalDateTime.now(clock).plusMinutes(1);
+                prices.create(7, new com.shop.product.service.PriceChangeService.CreateInput("최초 가격 (데모)", null, List.of(
+                        new com.shop.product.service.PriceChangeService.Line("LIST_PRICE", id, null, null, java.math.BigDecimal.valueOf(129_000), start, null, "INITIAL"),
+                        new com.shop.product.service.PriceChangeService.Line("SALE_PRICE", id, null, null, java.math.BigDecimal.valueOf(129_000), start, null, "INITIAL")), null));
+                clock.set(start.plusMinutes(1));
+                priceBatch.applyPrices();
+                styles.requestInspection(7, id, rowVersion(id));
+            });
+            long[] rejected = new long[1];
+            stockEvent(today.minusDays(1).atTime(14, 0), now, "상품 검수 요청", MD, () -> {
+                rejected[0] = complete("Linen Blend Cardigan", BLACK, "Black", sale);
+                styles.requestInspection(7, rejected[0], rowVersion(rejected[0]));
+            });
+            stockEvent(today.minusDays(1).atTime(16, 30), now, "상품 반려", APPROVER, () ->
+                    styles.reject(9, rejected[0], "고시 세탁방법이 세탁 기호와 다릅니다. 손세탁으로 맞춰 주세요 (데모)"));
+        }
+
+        /** 검수에 필요한 항목을 모두 채운 판매 등록 단계 스타일 */
+        long complete(String name, long colorId, String colorNm, LocalDateTime sale) {
+            var c = styles.create(7, BRAND_MW, SEASON_27SS, basic(name, sale));
+            var color = styles.addColor(7, c.styleId(), color(colorId, colorNm));
+            for (String size : List.of("S", "M", "L")) styles.addSku(7, color.id(), sku(size));
+            styles.updateContent(7, c.styleId(), content(0, """
+                    {"S": {"TOTAL_LENGTH": 62, "CHEST_WIDTH": 50, "SLEEVE_LENGTH": 58}, "M": {"TOTAL_LENGTH": 64, "CHEST_WIDTH": 53, "SLEEVE_LENGTH": 60},
+                     "L": {"TOTAL_LENGTH": 66, "CHEST_WIDTH": 56, "SLEEVE_LENGTH": 62}}"""));
+            styles.changeStage(7, c.styleId(), rowVersion(c.styleId()), "SALES_REGISTRATION");
+            return c.styleId();
+        }
+
+        long rowVersion(long styleId) {
+            return jdbc.queryForObject("SELECT ROW_VERSION_NO FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, styleId);
+        }
+
+        static com.shop.product.service.StyleAdminService.Basic basic(String name, LocalDateTime sale) {
+            return new com.shop.product.service.StyleAdminService.Basic(name, CARDIGAN, "UNISEX", null, null, null, null, 7L, sale, null, null,
+                    null, null, null);
+        }
+
+        static com.shop.product.service.StyleAdminService.ColorInput color(long colorId, String nm) {
+            return new com.shop.product.service.StyleAdminService.ColorInput(colorId, null, nm, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null);
+        }
+
+        static com.shop.product.service.StyleAdminService.SkuInput sku(String size) {
+            return new com.shop.product.service.StyleAdminService.SkuInput(size, null, null, null, null, null, null, null, null, null, null, null,
+                    null, null);
+        }
+
+        static com.shop.product.service.StyleAdminService.ContentInput content(long rv, String measurement) {
+            return new com.shop.product.service.StyleAdminService.ContentInput(rv, "MONOWAVE Co., Ltd.", null, "[\"KR\"]", null,
+                    "{\"소재\": \"울 100%\", \"색상\": \"상품 컬러와 같음\", \"치수\": \"S, M, L\", \"세탁방법\": \"드라이클리닝\"}",
+                    "[\"DRY_CLEAN\", \"DO_NOT_BLEACH\"]", measurement, null, null, null, null, null, null, null, null, null, null, "Y", "N", "Y",
+                    "{\"CLOSURE_TYPE\": \"BUTTON\"}", "Soft cardigan for layering (demo)", null, null, "[\"cardigan\", \"knit\"]", null, null);
         }
 
         void stockEvent(LocalDateTime at, LocalDateTime now, String what, Runnable action) {

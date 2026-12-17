@@ -316,7 +316,48 @@ class StyleAdminTest {
         mvc.perform(kim.with(post("/api/admin/styles/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         mvc.perform(kim.with(get("/api/admin/styles")).param("keyword", "MW27SS"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].STYLE_ID").value(id));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(1)).andExpect(jsonPath("$.items[0].STYLE_ID").value(id))
+                .andExpect(jsonPath("$.items[0].BRAND_NM").exists()).andExpect(jsonPath("$.items[0].CATEGORY_PATH_NM").exists());
+        // 관리자 07 (IM-595 A): 담당 브랜드 밖 스타일은 목록에 나오지 않음
+        mvc.perform(choi.with(get("/api/admin/styles")).param("keyword", "MW27SS"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0));
+        // 관리자 07 (IM-596 A, IM-598 A): 고를 값과 상세의 빠진 항목
+        mvc.perform(kim.with(get("/api/admin/styles/options")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.codes.TARGET_GENDER").isArray())
+                .andExpect(jsonPath("$.columns['PRD_STYLE.STYLE_STAGE_CD']").value("STYLE_STAGE"));
+        mvc.perform(wh.with(get("/api/admin/styles/options")))   // 물류는 상품 조회만 있고 마스터 권한이 없어도 이름을 고른다
+                .andExpect(status().isOk()).andExpect(jsonPath("$.seasons").isArray());
+        mvc.perform(kim.with(get("/api/admin/styles/" + id)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.priceReady").value(false)).andExpect(jsonPath("$.missing").isArray())
+                .andExpect(jsonPath("$.names.CATEGORY_PATH_NM").exists());
+    }
+
+    @Test
+    @DisplayName("관리자 07: 목록은 담당 브랜드 범위·쪽 번호, 고를 값은 범위 안 브랜드·사용 중 컬러·MD, 상세는 빠진 항목·가격 준비·검수 요청자")
+    void listOptionsDetail() {
+        long before = styles.list(MD, new StyleAdminService.Search(null, null, null, null, null, null, null), 1, 1).totalCnt();
+        Created c = as(MD, () -> styles.create(MD, BRAND, SEASON, basic(SALE)));
+        StyleAdminService.Page all = styles.list(MD, new StyleAdminService.Search(null, null, null, null, null, null, null), 1, 1);
+        assertThat(all.totalCnt()).isEqualTo(before + 1);
+        assertThat(all.items()).hasSize(1);
+        assertThat(all.items().get(0).get("STYLE_ID")).isEqualTo(c.styleId());   // 최신 먼저
+        assertThat(styles.list(MD, new StyleAdminService.Search(BRAND, SEASON, "PLANNING", "DRAFT", null, MD, "MW27SS"), 1, 10).totalCnt()).isEqualTo(1);
+        assertThat(styles.list(12, new StyleAdminService.Search(null, null, null, null, null, null, "MW27SS"), 1, 10).totalCnt()).isZero();
+
+        StyleAdminService.Options o = styles.options(12);
+        assertThat(o.brands()).extracting(b -> b.get("BRAND_ID")).doesNotContain(BRAND);
+        StyleAdminService.Options k = styles.options(MD);
+        assertThat(k.brands()).extracting(b -> b.get("BRAND_ID")).contains(BRAND);
+        assertThat(k.colors()).extracting(x -> x.get("COLOR_ID")).contains(3L).doesNotContain(6L);
+        assertThat(k.mds()).extracting(x -> x.get("ADMIN_USER_ID")).contains(MD).doesNotContain(21L);
+        assertThat(k.codes().get("TOP_SIZE")).extracting(v -> v.get(0)).contains("M", "L");
+        assertThat(k.columns()).containsEntry("PRD_STYLE_SALE_DETAIL.DELIVERY_TYPE_CD", "DELIVERY_TYPE");
+
+        Map<String, Object> d = styles.detail(c.styleId());
+        assertThat(d.get("missing").toString()).contains("컬러 1개 이상", "제조자", "고시 항목");
+        assertThat(d.get("priceReady")).isEqualTo(false);
+        assertThat(d.get("inspectionRequestedBy")).isNull();
+        assertThat(((Map<?, ?>) d.get("names")).get("BRAND_NM")).isNotNull();
     }
 
     // ---------------------------------------------------------------- 도우미

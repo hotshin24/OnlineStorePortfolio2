@@ -1,0 +1,111 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 07 상품 등록·검수 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<body>
+<h1>관리자 07. 상품 등록·검수 태그 트리</h1>
+<div class="meta">확정 2026-12-17 · 구현 결정 IM-593~IM-599 (답 "b, a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ①~⑫, 스타일 등록·검수 구현 IM-177~IM-189, 승인 뒤 고칠 수 있는 칸 IM-191 A. 미디어·수정 검수·판매 상태·세트 구성은 관리자 08</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx SCREENS.PRD_STYLE  products/styles, products/styles/:styleId
+
+/products/styles  StyleListPage                     (PRD_STYLE READ)
+├ h1 "상품 등록·검수"
+├ form.filters ← useSearchForm (공용)
+│   브랜드 ▾(담당 범위) · 시즌 ▾ · 단계 ▾ · 검수 상태 ▾ · 판매 상태 ▾ · 담당 MD ▾
+│   품번·상품명 · [검색] [초기화]
+├ countRow  스타일 n개 · 조회 시각 · [열 너비 처음대로] · [스타일 등록](WRITE)
+├ table (공용 Table + ColumnResizer)
+│   품번(Link) · 상품명 · 브랜드 · 시즌 · 분류 경로 · 단계 · 검수 · 판매
+│   · 컬러 수 · 담당 MD · 최초 공개 · 등록일          행 클릭 → 상세
+└ Pagination (공용)
+
+/products/styles/:styleId  StyleDetailPage
+├ ← 스타일 목록 · h1 품번 상품명 + 표지(단계·검수·판매)
+│  p 브랜드 · 시즌 · 분류 경로 · 담당 MD · 행 버전
+├ section.card 검수
+│   빠진 항목 상자 (missing, 작성 중·반려일 때) · 최초 가격 안내 (priceReady)
+│   ol.steps ① 단계 [단계 바꾸기]  ② [검수 요청]  ③ [승인] [반려] (APPROVE)  ④ 공개
+├ div.grid
+│   section.card 기본 정보·판매 기간 [편집]   section.card 판매 조건 [편집]
+├ section 컬러 n개 · SKU n개  [컬러 추가]
+│   table 컬러 줄 (컬러칩·코드·이름·승인·노출·판매·일정) [편집][SKU 추가][승인][반려]
+│         └ SKU 줄 (사이즈·SKU 코드·바코드·노출·판매·출고 예정·추가 금액·1회 한도) [편집]
+├ section 상세 콘텐츠 요약 [편집]
+├ div.grid  가격(읽기만, 관리자 09) · 이미지·영상 썸네일(읽기만, 관리자 08)
+└ section 변경 이력 (상태 이력, 최신 먼저, 처리한 관리자 이름)
+
+StyleDialogs (공용 Dialog + DialogParts)
+  StyleBasicDialog 등록(품번 발급)·수정 겸용: 브랜드·시즌·대 → 중 → 소분류·상품명·성별·
+    운영·구성·과세·담당 MD·판매 시작·종료·공개 시작·채널 (승인 뒤는 기간·공개·채널·MD만)
+  SaleDetailDialog · StageDialog · InspectionDialog · DecisionDialog(스타일·컬러)
+  ColorDialog (승인된 컬러는 노출·정렬만) · SkuDialog (사이즈 체계, EAN-13)
+ContentDialog  제조·수입 · 제조국 체크 · 고시 항목 줄 · 세탁 기호 · 실측 표(부위 × 사이즈)
+  · 속성 7 · 착용 계절 · 상세 속성(필수 키) · 안전 인증 · 문구 · 태그 · 메타
+
+lib/products.ts (API·고를 값·화면 판단) · lib/useStyleRefresh.ts
+Products.module.css (컬러칩·썸네일 크기만, 배치는 공용 Page.module.css)</pre></div>
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-593 B</td><td>07은 목록·등록·기본·판매 조건·콘텐츠·단계·검수·컬러·SKU. 미디어·수정 검수·판매 상태·삭제·세트 구성은 08, 가격 09, 마스터 10</td></tr>
+<tr><td>IM-594 A</td><td>한 쪽에 구역을 읽기로 보이고 구역마다 [편집] 창 하나 = API 하나</td></tr>
+<tr><td>IM-595 A</td><td>목록 API: 담당 브랜드 범위로 거름, 쪽 번호·총건수, 이름, 판매 상태·담당 MD 조건</td></tr>
+<tr><td>IM-596 A</td><td><code>GET /api/admin/styles/options</code>: 범위 안 브랜드·시즌·관리 분류·사용 중 컬러·MD 후보, 코드 값은 서버 공통코드에서 컬럼별로</td></tr>
+<tr><td>IM-597 A</td><td>상세 콘텐츠의 JSON 칸도 칸별 폼</td></tr>
+<tr><td>IM-598 A</td><td>상세 응답에 빠진 항목·최초 가격 반영 여부·검수 요청자·이름</td></tr>
+<tr><td>IM-599 A</td><td>데모 카디건 3개: 작성 중, 검수 요청(최초 가격 반영, 승인 가능), 반려</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminStyleController</code> 목록·고를 값, <code>StyleAdminService.list·options·detail</code>, <code>StyleAdminMapper.xml</code> <code>listFrom</code>·고를 값 쿼리 6개·<code>findStyleNames</code>, <code>StyleAdminRows.ListFilter</code></li>
+<li>데모: <code>DemoOrders.productCases</code> (MD 김하늘 7이 만들고 박서준 9가 반려)</li>
+<li>반영 해석: 새 공용 <code>StatusBadge</code>는 만들지 않고 기존 표지(badge); 제조국은 자주 쓰는 12개국 + 2자리 직접 입력(국가 공통코드 그룹이 아직 없음); 품목군별 처음 고시 항목 이름</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, <code>StyleAdminTest</code> 6개 통과(새 1개, HTTP 목록·고를 값·상세 확인 더함)</li>
+<li>브라우저: 로컬 DB를 다시 만들어(V1~V26, demoSeed, demoOrders) 김하늘 MD로 실측 입력 → 저장 → 판매 등록 단계 → 검수 요청(자기 승인 안내), 박서준으로 최초 가격 있는 스타일 승인·반려 이력 확인·가격 없는 스타일은 승인 꺼짐, 390px 넘침 없음. 고친 것: 콘텐츠 창의 체크 상자 줄이 320px 높이로 벌어지던 것, 표지 글자 중복, 컬러 판매가 열 이름, 실측 사이즈 순서</li>
+<li>남은 것(관리자 08): 미디어 올리기·검수, 판매 중 수정 검수, 판매 중지·단종·출시 전 취소·삭제, 세트 구성. 가격 화면은 관리자 09</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-17, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_07_list.png" style="width:118mm">스타일 목록 (최고 관리자, 53개 중 1쪽)</div>
+<div class="shot"><img src="img/admin_07_draft.png" style="width:120mm">작성 중 스타일: 빠진 항목 상자 (김하늘 MD)</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (처리 창 · 반려 이력 · 모바일 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_07_create.png" style="width:78mm">스타일 등록 (품번 발급)</div>
+<div class="shot"><img src="img/admin_07_content.png" style="width:78mm">상세 콘텐츠: 고시 줄·세탁 기호</div>
+<div class="shot"><img src="img/admin_07_approve_dialog.png" style="width:78mm">승인 창 (박서준)</div>
+</div>
+<div class="shots" style="margin-top:6px">
+<div class="shot"><img src="img/admin_07_rejected.png" style="width:62mm">반려된 스타일과 변경 이력</div>
+<div class="shot"><img src="img/admin_07_mobile.png" style="height:74mm">390px</div>
+</div>
+</body></html>

@@ -1,3 +1,5 @@
+import { StyleListPage } from "./pages/products/StyleListPage";
+import { StyleDetailPage } from "./pages/products/StyleDetailPage";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { queryClient } from "./lib/queryClient";
@@ -28,6 +30,11 @@ import type { ReactNode } from "react";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
 const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
+  // 관리자 07 상품 등록·검수: 목록·상세, 처리는 상세 안 구역마다 창 (IM-593 B, IM-594 A)
+  PRD_STYLE: [
+    { path: "products/styles", element: <StyleListPage /> },
+    { path: "products/styles/:styleId", element: <StyleDetailPage /> },
+  ],
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },
     { path: "orders/:orderNo", element: <OrderDetailPage /> },

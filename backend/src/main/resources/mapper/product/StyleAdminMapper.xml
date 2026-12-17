@@ -59,18 +59,124 @@
     </insert>
 
     <!-- ============================================================ 조회 -->
-    <select id="listStyles" resultType="map">
-        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, s.SEASON_ID, s.CATEGORY_ID, s.STYLE_STAGE_CD, s.REGISTRATION_STATUS_CD,
-               s.SALE_STATUS_CD, s.FIRST_REGISTRATION_APPROVED_AT, s.FIRST_DISPLAYED_AT, s.RESPONSIBLE_MD_ADMIN_ID, s.ROW_VERSION_NO, s.CREATED_AT
+    <!-- 관리자 목록 (관리자 07, IM-595 A): 담당 브랜드 범위 안만(상위 브랜드면 라인 포함, AD-13 A·AD-44 B), 쪽 번호, 이름 -->
+    <sql id="listFrom">
           FROM PRD_STYLE s
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_SEASON se ON se.SEASON_ID = s.SEASON_ID
+          JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
+          LEFT JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN PRD_CATEGORY g ON g.CATEGORY_PATH_KEY_VAL = m.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN SYS_ADMIN_USER md ON md.ADMIN_USER_ID = s.RESPONSIBLE_MD_ADMIN_ID
         <where>
-            <if test="brandId != null">AND s.BRAND_ID = #{brandId}</if>
-            <if test="seasonId != null">AND s.SEASON_ID = #{seasonId}</if>
-            <if test="stage != null">AND s.STYLE_STAGE_CD = #{stage}</if>
-            <if test="status != null">AND s.REGISTRATION_STATUS_CD = #{status}</if>
-            <if test="keyword != null">AND (s.STYLE_NO LIKE CONCAT(#{keyword}, '%') OR s.STYLE_NM LIKE CONCAT('%', #{keyword}, '%'))</if>
+            EXISTS (SELECT 1 FROM SYS_ADMIN_USER_SCOPE sc
+                     WHERE sc.ADMIN_USER_ID = #{f.adminUserId} AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
+                       AND sc.VALID_FROM_AT &lt;= #{f.now} AND (sc.VALID_TO_AT IS NULL OR sc.VALID_TO_AT &gt; #{f.now})
+                       AND (sc.ALL_TARGET_YN = 'Y' OR sc.BRAND_ID = s.BRAND_ID OR sc.BRAND_ID = b.PARENT_BRAND_ID))
+            <if test="f.brandId != null">AND (s.BRAND_ID = #{f.brandId} OR b.PARENT_BRAND_ID = #{f.brandId})</if>
+            <if test="f.seasonId != null">AND s.SEASON_ID = #{f.seasonId}</if>
+            <if test="f.stage != null">AND s.STYLE_STAGE_CD = #{f.stage}</if>
+            <if test="f.status != null">AND s.REGISTRATION_STATUS_CD = #{f.status}</if>
+            <if test="f.saleStatus != null">AND s.SALE_STATUS_CD = #{f.saleStatus}</if>
+            <if test="f.mdAdminId != null">AND s.RESPONSIBLE_MD_ADMIN_ID = #{f.mdAdminId}</if>
+            <if test="f.keyword != null">AND (s.STYLE_NO LIKE CONCAT(#{f.keyword}, '%') OR s.STYLE_NM LIKE CONCAT('%', #{f.keyword}, '%'))</if>
         </where>
-         ORDER BY s.STYLE_ID DESC LIMIT #{limit}
+    </sql>
+
+    <select id="countStyles" resultType="long">
+        SELECT COUNT(*) <include refid="listFrom"/>
+    </select>
+
+    <select id="listStyles" resultType="java.util.LinkedHashMap">
+        SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, b.BRAND_NM, s.SEASON_ID, se.SEASON_CD, s.CATEGORY_ID,
+               CONCAT_WS(' > ', g.CATEGORY_NM, m.CATEGORY_NM, c.CATEGORY_NM) AS CATEGORY_PATH_NM,
+               s.STYLE_STAGE_CD, s.REGISTRATION_STATUS_CD, s.SALE_STATUS_CD, s.FIRST_REGISTRATION_APPROVED_AT, s.FIRST_DISPLAYED_AT,
+               s.RESPONSIBLE_MD_ADMIN_ID, md.ADMIN_NM AS RESPONSIBLE_MD_ADMIN_NM, s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT,
+               (SELECT COUNT(*) FROM PRD_STYLE_COLOR x WHERE x.STYLE_ID = s.STYLE_ID) AS COLOR_CNT,
+               s.ROW_VERSION_NO, s.CREATED_AT
+        <include refid="listFrom"/>
+         ORDER BY s.STYLE_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- ============================================================ 고를 값 (관리자 07, IM-596 A): (PRD_STYLE, READ)만 있어도 읽는다 -->
+    <select id="findBrandOptions" resultType="java.util.LinkedHashMap">
+        SELECT b.BRAND_ID, b.BRAND_CD, b.BRAND_KIND_CD, b.PARENT_BRAND_ID, b.BRAND_NM, b.USE_YN
+          FROM PRD_BRAND b
+         WHERE b.DELETED_AT IS NULL
+           AND EXISTS (SELECT 1 FROM SYS_ADMIN_USER_SCOPE sc
+                        WHERE sc.ADMIN_USER_ID = #{adminUserId} AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
+                          AND sc.VALID_FROM_AT &lt;= #{now} AND (sc.VALID_TO_AT IS NULL OR sc.VALID_TO_AT &gt; #{now})
+                          AND (sc.ALL_TARGET_YN = 'Y' OR sc.BRAND_ID = b.BRAND_ID OR sc.BRAND_ID = b.PARENT_BRAND_ID))
+         ORDER BY b.SORT_SN, b.BRAND_NM, b.BRAND_ID
+    </select>
+
+    <select id="findSeasonOptions" resultType="java.util.LinkedHashMap">
+        SELECT SEASON_ID, SEASON_CD, SEASON_NM, USE_YN, SEASON_STATUS_CD, STYLE_NO_ISSUE_UNTIL_DT
+          FROM PRD_SEASON WHERE DELETED_AT IS NULL ORDER BY SEASON_YEAR_VAL DESC, SEASON_CD DESC
+    </select>
+
+    <!-- 대 → 중 → 소 차례로 (상위 정렬 순서를 따라, 재고 옵션과 같은 순서) -->
+    <select id="findCategoryOptions" resultType="java.util.LinkedHashMap">
+        SELECT c.CATEGORY_ID, c.CATEGORY_LEVEL_VAL, c.CATEGORY_PATH_KEY_VAL, c.PARENT_CATEGORY_PATH_KEY_VAL, c.CATEGORY_NM, c.USE_YN,
+               c.ITEM_NOTICE_GROUP_CD, c.SIZE_SYSTEM_CD, c.SIZE_MEASUREMENT_PART_JSON, c.REQUIRED_DETAIL_ATTRIBUTE_JSON, c.DEFAULT_BOX_SIZE_CD
+          FROM PRD_CATEGORY c
+          LEFT JOIN PRD_CATEGORY p ON p.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN PRD_CATEGORY g ON g.CATEGORY_PATH_KEY_VAL = p.PARENT_CATEGORY_PATH_KEY_VAL
+         WHERE c.DELETED_AT IS NULL
+         ORDER BY COALESCE(g.SORT_SN, p.SORT_SN, c.SORT_SN), c.LARGE_CATEGORY_CD,
+                  CASE c.CATEGORY_LEVEL_VAL WHEN 1 THEN -1 WHEN 2 THEN c.SORT_SN ELSE p.SORT_SN END, c.MIDDLE_CATEGORY_CD,
+                  CASE c.CATEGORY_LEVEL_VAL WHEN 3 THEN c.SORT_SN ELSE -1 END, c.SMALL_CATEGORY_CD
+    </select>
+
+    <!-- 새로 고를 수 있는 컬러는 사용 중(승인된) 표준 컬러만 (addColor 검사와 같음) -->
+    <select id="findColorOptions" resultType="java.util.LinkedHashMap">
+        SELECT COLOR_ID, COLOR_CD, COLOR_NM, COLOR_ENGLISH_NM, COLOR_HEX_VAL
+          FROM PRD_COLOR WHERE DELETED_AT IS NULL AND USE_YN = 'Y' ORDER BY SORT_SN, COLOR_CD
+    </select>
+
+    <!-- 담당 MD 후보: 사용 중 관리자 중 효력 있는 역할로 (PRD_STYLE, WRITE)를 가진 사람과 그 담당 브랜드 (상품 결정 41 C) -->
+    <select id="findMdOptions" resultType="java.util.LinkedHashMap">
+        SELECT u.ADMIN_USER_ID, u.ADMIN_NM,
+               MAX(CASE WHEN sc.ALL_TARGET_YN = 'Y' THEN 'Y' ELSE 'N' END) AS ALL_BRAND_YN,
+               GROUP_CONCAT(DISTINCT sc.BRAND_ID ORDER BY sc.BRAND_ID) AS BRAND_IDS
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_SCOPE sc ON sc.ADMIN_USER_ID = u.ADMIN_USER_ID AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
+               AND sc.VALID_FROM_AT &lt;= #{now} AND (sc.VALID_TO_AT IS NULL OR sc.VALID_TO_AT &gt; #{now})
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE'
+           AND EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur
+                         JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+                         JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
+                         JOIN SYS_ADMIN_PERMISSION pm ON pm.PERMISSION_ID = rp.PERMISSION_ID AND pm.USE_YN = 'Y'
+                        WHERE ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL
+                          AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+                          AND pm.MENU_CD = 'PRD_STYLE' AND pm.PERMISSION_ACTION_CD = 'WRITE')
+         GROUP BY u.ADMIN_USER_ID, u.ADMIN_NM
+         ORDER BY u.ADMIN_NM, u.ADMIN_USER_ID
+    </select>
+
+    <!-- 상품 테이블 코드 컬럼 → 공통코드 그룹 (SYS_CODE_GROUP_COLUMN, 구현 IM-567 A) -->
+    <select id="findCodeColumns" resultType="java.util.LinkedHashMap">
+        SELECT CONCAT(gc.TABLE_NM, '.', gc.COLUMN_NM) AS COL, g.CODE_GROUP_CD
+          FROM SYS_CODE_GROUP_COLUMN gc JOIN SYS_CODE_GROUP g ON g.CODE_GROUP_ID = gc.CODE_GROUP_ID
+         WHERE gc.TABLE_NM IN ('PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU')
+           AND gc.COLUMN_NM NOT LIKE '%BY_TYPE_CD'
+         ORDER BY 1
+    </select>
+
+    <!-- 상세 머리 줄 이름 (관리자 07) -->
+    <select id="findStyleNames" resultType="java.util.LinkedHashMap">
+        SELECT b.BRAND_NM, se.SEASON_CD, se.SEASON_NM, CONCAT_WS(' > ', g.CATEGORY_NM, m.CATEGORY_NM, c.CATEGORY_NM) AS CATEGORY_PATH_NM,
+               c.SIZE_SYSTEM_CD, c.ITEM_NOTICE_GROUP_CD, c.SIZE_MEASUREMENT_PART_JSON, c.REQUIRED_DETAIL_ATTRIBUTE_JSON,
+               md.ADMIN_NM AS RESPONSIBLE_MD_ADMIN_NM
+          FROM PRD_STYLE s
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_SEASON se ON se.SEASON_ID = s.SEASON_ID
+          JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
+          LEFT JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN PRD_CATEGORY g ON g.CATEGORY_PATH_KEY_VAL = m.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN SYS_ADMIN_USER md ON md.ADMIN_USER_ID = s.RESPONSIBLE_MD_ADMIN_ID
+         WHERE s.STYLE_ID = #{styleId}
     </select>
 
     <select id="findStyle" resultType="map">
@@ -93,10 +199,11 @@
     </select>
 
     <select id="findColors" resultType="map">
-        SELECT c.STYLE_COLOR_ID, c.COLOR_ID, m.COLOR_CD, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD, c.FIRST_APPROVED_AT, c.SALE_START_AT, c.SALE_END_AT,
+        SELECT c.STYLE_COLOR_ID, c.COLOR_ID, m.COLOR_CD, m.COLOR_NM, m.COLOR_HEX_VAL, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD, c.FIRST_APPROVED_AT, c.SALE_START_AT, c.SALE_END_AT,
                c.DISPLAY_YN, c.DISPLAY_START_AT, c.DISPLAY_END_AT, c.FIRST_DISPLAYED_AT, c.SORT_SN, c.COLOR_SWATCH_HEX_VAL, c.PREORDER_YN,
                c.PREORDER_START_AT, c.PREORDER_END_AT, c.SHIPMENT_EXPECTED_DT, c.SHIPMENT_EXPECTED_END_DT, c.FITTING_MODEL_HEIGHT_CM_VAL,
-               c.FITTING_MODEL_WEIGHT_KG_VAL, c.FITTING_SIZE_CD, c.CURRENT_SALE_PRICE_AMT, c.ROW_VERSION_NO
+               c.FITTING_MODEL_WEIGHT_KG_VAL, c.FITTING_SIZE_CD, c.CURRENT_SALE_PRICE_AMT, c.ROW_VERSION_NO,
+               c.CREATED_BY_TYPE_CD, c.CREATED_BY
           FROM PRD_STYLE_COLOR c JOIN PRD_COLOR m ON m.COLOR_ID = c.COLOR_ID
          WHERE c.STYLE_ID = #{styleId} ORDER BY c.SORT_SN, c.STYLE_COLOR_ID
     </select>
@@ -111,8 +218,9 @@
 
     <select id="findHistory" resultType="map">
         SELECT h.STATUS_HIST_ID, h.TARGET_TABLE_NM, h.TARGET_ID, h.STATUS_COLUMN_NM, h.BEFORE_STATUS_CD, h.AFTER_STATUS_CD, h.CHANGE_REASON_DESC,
-               h.CHANGED_AT, h.CREATED_BY_TYPE_CD, h.CREATED_BY
+               h.CHANGED_AT, h.CREATED_BY_TYPE_CD, h.CREATED_BY, a.ADMIN_NM AS CREATED_BY_ADMIN_NM
           FROM SYS_STATUS_HIST h
+          LEFT JOIN SYS_ADMIN_USER a ON h.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)
          WHERE (h.TARGET_TABLE_NM = 'PRD_STYLE' AND h.TARGET_ID = #{styleId})
             OR (h.TARGET_TABLE_NM = 'PRD_STYLE_COLOR' AND h.TARGET_ID IN (SELECT STYLE_COLOR_ID FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId}))
          ORDER BY h.CHANGED_AT, h.STATUS_HIST_ID

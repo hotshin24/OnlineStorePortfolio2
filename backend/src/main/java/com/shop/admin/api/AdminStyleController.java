@@ -123,12 +123,22 @@ public class AdminStyleController {
 
     // ---------------------------------------------------------------- 조회
 
+    /** 목록 (관리자 07, IM-595 A): 담당 브랜드 범위 안만, 쪽 번호·총건수, 이름 */
     @GetMapping("/styles")
     @AdminPermission(menu = "PRD_STYLE", action = "READ")
-    public List<Map<String, Object>> list(@RequestParam(required = false) Long brandId, @RequestParam(required = false) Long seasonId,
-                                          @RequestParam(required = false) String stage, @RequestParam(required = false) String status,
-                                          @RequestParam(required = false) String keyword, @RequestParam(required = false) Integer limit) {
-        return styles.list(brandId, seasonId, stage, status, keyword, limit);
+    public StyleAdminService.Page list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) Long brandId,
+                                       @RequestParam(required = false) Long seasonId, @RequestParam(required = false) String stage,
+                                       @RequestParam(required = false) String status, @RequestParam(required = false) String saleStatus,
+                                       @RequestParam(required = false) Long mdAdminId, @RequestParam(required = false) String keyword,
+                                       @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return styles.list(p.adminUserId(), new StyleAdminService.Search(brandId, seasonId, stage, status, saleStatus, mdAdminId, keyword), page, size);
+    }
+
+    /** 화면이 고를 값 (관리자 07, IM-596 A): 마스터 권한 없이 (PRD_STYLE, READ)로. 브랜드는 담당 범위 안만 */
+    @GetMapping("/styles/options")
+    @AdminPermission(menu = "PRD_STYLE", action = "READ")
+    public StyleAdminService.Options options(@AuthenticationPrincipal AdminPrincipal p) {
+        return styles.options(p.adminUserId());
     }
 
     @GetMapping("/styles/{styleId}")

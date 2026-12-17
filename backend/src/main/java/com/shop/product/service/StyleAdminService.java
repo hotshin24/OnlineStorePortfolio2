@@ -490,9 +490,55 @@ public class StyleAdminService {
 
     // ================================================================ 조회
 
-    public List<Map<String, Object>> list(Long brandId, Long seasonId, String stage, String status, String keyword, Integer limit) {
-        int n = limit == null ? 50 : Math.max(1, Math.min(limit, 200));
-        return mapper.listStyles(brandId, seasonId, stage, status, blank(keyword), n);
+    /** 목록 조건 (관리자 07, IM-595 A) */
+    public record Search(Long brandId, Long seasonId, String stage, String status, String saleStatus, Long mdAdminId, String keyword) {}
+
+    public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
+
+    /** 고를 값 (IM-596 A). codes: 공통코드 그룹 → [코드, 이름, ATTR1] 목록, columns: "테이블.컬럼" → 그룹 */
+    public record Options(List<Map<String, Object>> brands, List<Map<String, Object>> seasons, List<Map<String, Object>> categories,
+                          List<Map<String, Object>> colors, List<Map<String, Object>> mds, Map<String, String> columns,
+                          Map<String, List<List<String>>> codes) {}
+
+    static final int PAGE_SIZE_DEFAULT = 50, PAGE_SIZE_MAX = 200;
+
+    /** 담당 브랜드 범위 안만 (상위 브랜드면 라인 포함, AD-13 A·AD-44 B). 브랜드 조건에 상위 브랜드를 주면 라인도 */
+    public Page list(long adminUserId, Search s, Integer page, Integer size) {
+        int sz = size == null ? PAGE_SIZE_DEFAULT : Math.max(1, Math.min(size, PAGE_SIZE_MAX));
+        int pg = page == null ? 1 : Math.max(1, page);
+        StyleAdminRows.ListFilter f = new StyleAdminRows.ListFilter();
+        f.adminUserId = adminUserId;
+        f.now = LocalDateTime.now(clock);
+        f.brandId = s.brandId();
+        f.seasonId = s.seasonId();
+        f.stage = blank(s.stage());
+        f.status = blank(s.status());
+        f.saleStatus = blank(s.saleStatus());
+        f.mdAdminId = s.mdAdminId();
+        f.keyword = blank(s.keyword());
+        long total = mapper.countStyles(f);
+        List<Map<String, Object>> items = total == 0 ? List.of() : mapper.listStyles(f, (pg - 1) * sz, sz);
+        return new Page(pg, sz, total, items);
+    }
+
+    /** 화면이 고를 값 (IM-596 A): 사이즈는 관리 분류가 쓰는 사이즈 체계 그룹 모두, 그 밖은 상품 컬럼에 연결된 그룹과 세탁 기호·측정 부위·회원 등급 */
+    public Options options(long adminUserId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Map<String, Object>> categories = mapper.findCategoryOptions();
+        Map<String, String> columns = new LinkedHashMap<>();
+        for (Map<String, Object> r : mapper.findCodeColumns()) columns.put((String) r.get("COL"), (String) r.get("CODE_GROUP_CD"));
+        Set<String> groups = new LinkedHashSet<>(columns.values());
+        groups.addAll(List.of("CARE_SYMBOL", "MEASUREMENT_PART", "ITEM_NOTICE_GROUP", "SIZE_SYSTEM", "MEMBER_GRADE"));
+        for (Map<String, Object> c : categories) if (c.get("SIZE_SYSTEM_CD") != null) groups.add((String) c.get("SIZE_SYSTEM_CD"));
+        Map<String, List<List<String>>> out = new LinkedHashMap<>();
+        for (String g : groups) {
+            List<List<String>> vals = new ArrayList<>();
+            for (com.shop.common.code.CodeRows.Value v : codes.values(g).values())
+                if ("Y".equals(v.useYn)) vals.add(Arrays.asList(v.codeCd, v.codeNm, v.attr1Val));
+            out.put(g, vals);
+        }
+        return new Options(mapper.findBrandOptions(adminUserId, now), mapper.findSeasonOptions(), categories, mapper.findColorOptions(),
+                mapper.findMdOptions(now), columns, out);
     }
 
     public Map<String, Object> detail(long styleId) {
@@ -514,6 +560,21 @@ public class StyleAdminService {
         String rev = mapper.findPendingRevision(styleId);
         out.put("pendingRevision", rev == null ? null : tree(rev));   // 진행 중 수정안 (IM-200 A)
         out.put("history", mapper.findHistory(styleId));
+        out.put("names", mapper.findStyleNames(styleId));
+        // 검수 전 빠진 항목 (IM-598 A): 검수 요청과 같은 검사. 최초 가격은 승인 때 따로 본다 (PC-75 A)
+        State st = mapper.findState(styleId);
+        out.put("missing", missing(st, null));
+        out.put("priceReady", st.firstRegistrationApprovedAt != null
+                || (st.listPriceAmt != null && st.currentSalePriceAmt != null && st.lowestSalePriceAmt != null));
+        StatusHistRow req = "INSPECTION_REQUESTED".equals(st.registrationStatusCd)
+                ? history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "INSPECTION_REQUESTED") : null;
+        Map<String, Object> by = null;
+        if (req != null) {
+            by = new LinkedHashMap<>();
+            by.put("typeCd", req.getCreatedByTypeCd() == null ? null : req.getCreatedByTypeCd().name());
+            by.put("id", req.getCreatedBy());
+        }
+        out.put("inspectionRequestedBy", by);   // 검수를 요청한 사람 (화면이 자기 승인 단추를 끈다, IM-183 A)
         return out;
     }
 

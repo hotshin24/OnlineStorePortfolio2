@@ -1,0 +1,27 @@
+/* 관리자 07 상품 화면에만 있는 모양 (배치는 공용 Page.module.css): 컬러칩, 미디어 썸네일 */
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--sp05);
+  vertical-align: middle;
+  border: 1px solid var(--c-line);
+}
+
+.thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+}
+
+/* 체크 상자 여러 개를 줄바꿈해 늘어놓음 (제조국·세탁 기호). 공용 checksWrap은 검색 줄용(가로 flex 안의 너비 320px)이라 창 안 세로 배치에서는 쓰지 않는다 */
+.checkWrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp15);
+}
+
+/* 표 칸을 꽉 채우는 입력 칸 (고시 항목·상세 속성 줄) */
+.cellInput {
+  width: 100%;
+}

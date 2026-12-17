@@ -218,4 +218,17 @@ public final class StyleAdminRows {
         public String parentCategoryPathKeyVal;
         public String sizeSystemCd;
     }
+
+    /** 관리자 목록 조건 (관리자 07, IM-595 A). 범위 검사는 adminUserId의 담당 브랜드 */
+    public static class ListFilter {
+        public long adminUserId;
+        public LocalDateTime now;
+        public Long brandId;
+        public Long seasonId;
+        public String stage;
+        public String status;
+        public String saleStatus;
+        public Long mdAdminId;
+        public String keyword;
+    }
 }
