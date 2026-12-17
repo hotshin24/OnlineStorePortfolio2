@@ -48,10 +48,24 @@ public class AdminAuditController {
 
     private final AdminAuditService audit;
     private final PiiAccessLogger accessLog;
+    private final com.shop.admin.service.AdminAuthorization auth;
 
-    public AdminAuditController(AdminAuditService audit, PiiAccessLogger accessLog) {
+    public AdminAuditController(AdminAuditService audit, PiiAccessLogger accessLog, com.shop.admin.service.AdminAuthorization auth) {
         this.audit = audit;
         this.accessLog = accessLog;
+        this.auth = auth;
+    }
+
+    /**
+     * 감사 화면 고를 값: 관리자 ID·로그인 ID·이름·상태 (구현 IM-733 A). 두 감사 메뉴 중 하나의 조회 권한이면 된다(퇴사자도 기록에 남아 포함).
+     * 메뉴가 둘이라 주석 대신 여기서 확인하고, 둘 다 없으면 접속 기록 메뉴 권한 부족으로 403. 개인정보가 없어 접속 기록은 남기지 않는다
+     */
+    @GetMapping("/audit-options")
+    public AdminAuditService.Options options(@AuthenticationPrincipal AdminPrincipal p) {
+        var perms = auth.permissions(p.adminUserId());
+        if (!perms.contains("SYS_PII_ACCESS_LOG:READ") && !perms.contains("SYS_ADMIN_ACTION_LOG:READ"))
+            auth.requirePermission(p.adminUserId(), "SYS_PII_ACCESS_LOG", "READ");
+        return audit.options();
     }
 
     /** 접속 기록 목록 (화면 ①②). 정보주체 유형·참조 값을 함께 주면 회원별 열람 이력(typeCounts, 화면 ⑤)과 3년 기간 */

@@ -897,3 +897,24 @@ export const PERMISSION_CHANGE_TYPE: CodeList = [
 export const PERMISSION_ACTION: CodeList = [
   ["READ", "조회"], ["WRITE", "등록·수정"], ["DELETE", "삭제"], ["APPROVE", "승인"], ["DOWNLOAD", "다운로드"], ["EXPORT", "자료 내려받기"], ["PII_UNMASK", "가림 해제"],
 ];
+
+/** 관리자 16 감사 기록 (sys/data.py CODES) */
+export const PII_ACCESS_TYPE: CodeList = [
+  ["VIEW", "조회"], ["UNMASK", "가림 해제"], ["UPDATE", "수정"], ["DOWNLOAD", "다운로드"], ["DELETE", "삭제"], ["BULK_VIEW", "대량 조회"],
+  ["LOGIN_SUCCESS", "로그인 성공"], ["LOGIN_FAILURE", "로그인 실패"], ["LOGOUT", "로그아웃"], ["MFA_SUCCESS", "2차 인증 성공"], ["MFA_FAILURE", "2차 인증 실패"],
+];
+export const AUDIT_RESULT: CodeList = [["SUCCESS", "성공"], ["FAILURE", "실패"]];
+export const PII_SUBJECT_TYPE: CodeList = [
+  ["MEMBER", "회원"], ["GUEST_ORDER", "비회원 주문"], ["ADMIN_SELF", "관리자 본인"], ["AFFILIATE", "제휴처"], ["SUPPLIER", "생산 협력사"], ["NONE", "없음"],
+];
+export const PII_FAILURE_REASON: CodeList = [
+  ["WRONG_PASSWORD", "비밀번호 불일치"], ["ACCOUNT_LOCKED", "계정 잠김"], ["ACCOUNT_INACTIVE", "사용 중지 계정"], ["UNKNOWN_LOGIN_ID", "없는 아이디"],
+  ["MFA_CODE_MISMATCH", "인증번호 불일치"], ["MFA_CODE_EXPIRED", "인증번호 만료"], ["NO_PERMISSION", "권한 없음"],
+];
+export const ADMIN_ACTION_TYPE: CodeList = [
+  ["CREATE", "등록"], ["UPDATE", "수정"], ["STATUS_CHANGE", "상태 변경"], ["DELETE", "삭제"], ["APPROVE", "승인"], ["REJECT", "반려"], ["RESEND", "재전송"],
+  ["MANUAL_RESOLVE", "예외 수동 처리"], ["BULK_UPLOAD", "일괄 업로드"], ["PROXY_REQUEST", "대리 접수"], ["SETTING_CHANGE", "설정 변경"],
+  ["PII_ACCESS_REVIEW", "접속 기록 점검 완료"], ["PERMISSION_REVIEW", "접근 권한 점검 완료"], ["PII_PURGE_REVIEW", "파기 결과 확인 완료"],
+  ["PII_BREACH_RESPONSE", "개인정보 유출 대응"], ["STAT_DOWNLOAD", "통계 다운로드"], ["DATA_EXPORT", "자료 내려받기"],
+];
+export const CHANGE_CHANNEL: CodeList = [["SCREEN", "화면"], ["BATCH", "배치"], ["API", "API"]];

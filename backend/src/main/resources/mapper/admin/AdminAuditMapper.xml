@@ -106,6 +106,12 @@
          ORDER BY a.ATTEMPTED_LOGIN_ID_VAL, a.ACCESSED_AT, a.PII_ACCESS_LOG_ID
     </select>
 
+    <!-- 감사 화면 관리자 고를 값 (구현 IM-733 A): 퇴사자도 기록에 남으므로 모두, 상태 함께 -->
+    <select id="findAuditAdmins" resultType="map">
+        SELECT ADMIN_USER_ID AS adminUserId, LOGIN_ID AS loginId, ADMIN_NM AS adminNm, ADMIN_USER_STATUS_CD AS adminUserStatusCd
+          FROM SYS_ADMIN_USER ORDER BY ADMIN_NM, ADMIN_USER_ID
+    </select>
+
     <!-- 마지막 점검 완료 (작업 로그 PII_ACCESS_REVIEW, 보관 3년 안) -->
     <select id="findLastReview" resultType="map">
         SELECT l.ADMIN_ACTION_LOG_ID AS adminActionLogId, l.LOGGED_AT AS loggedAt, l.ADMIN_USER_ID AS adminUserId,

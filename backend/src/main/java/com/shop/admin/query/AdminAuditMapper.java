@@ -27,6 +27,9 @@ public interface AdminAuditMapper {
 
     List<Map<String, Object>> findLoginEvents(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** 감사 화면 관리자 고를 값 (구현 IM-733 A) */
+    List<Map<String, Object>> findAuditAdmins();
+
     Map<String, Object> findLastReview(@Param("since") LocalDateTime since);
 
     long countAction(@Param("f") AdminAuditService.ActionFilter f);

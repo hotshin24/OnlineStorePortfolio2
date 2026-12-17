@@ -54,6 +54,10 @@ import { AdminUserListPage } from "./pages/accounts/AdminUserListPage";
 import { AdminUserDetailPage } from "./pages/accounts/AdminUserDetailPage";
 import { RolePage } from "./pages/accounts/RolePage";
 import { PermissionReviewPage } from "./pages/accounts/PermissionReviewPage";
+import { AccessLogPage } from "./pages/audit/AccessLogPage";
+import { AccessReviewPage } from "./pages/audit/AccessReviewPage";
+import { ActionLogPage } from "./pages/audit/ActionLogPage";
+import { DataChangePage } from "./pages/audit/DataChangePage";
 
 // 화면이 생긴 메뉴 (관리자 02부터). 없는 메뉴는 MenuPage "준비 중" (IM-541 A)
 const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
@@ -66,6 +70,15 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   SYS_ADMIN_ROLE: [
     { path: "admin-roles", element: <RolePage /> },
     { path: "admin-roles/review", element: <PermissionReviewPage /> },
+  ],
+  // 관리자 16 감사 기록: 접속 기록(목록 + 상세, 점검 탭), 작업 로그·데이터 변경 로그(목록 + 상세) (IM-729~IM-734)
+  SYS_PII_ACCESS_LOG: [
+    { path: "pii-access-logs", element: <AccessLogPage /> },
+    { path: "pii-access-logs/review", element: <AccessReviewPage /> },
+  ],
+  SYS_ADMIN_ACTION_LOG: [
+    { path: "action-logs", element: <ActionLogPage /> },
+    { path: "action-logs/data-changes", element: <DataChangePage /> },
   ],
   SYS_BATCH: [
     { path: "batches", element: <BatchJobPage /> },

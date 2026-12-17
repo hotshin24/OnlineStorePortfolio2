@@ -279,7 +279,11 @@ class AdminAuditTest {
         mvc.perform(root.with(get("/api/admin/admin-action-logs").param("from", "2026-01-01").param("to", "2026-10-31")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("AUDIT_PERIOD_INVALID"));
 
+        mvc.perform(root.with(get("/api/admin/audit-options"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.admins[?(@.loginId == 'admin.root')].adminNm").exists());   // 고를 값 (구현 IM-733 A)
+
         Login ich = login("wh.ich", ICH);
+        mvc.perform(ich.with(get("/api/admin/audit-options"))).andExpect(status().isForbidden());
         mvc.perform(ich.with(get("/api/admin/admin-action-logs"))).andExpect(status().isForbidden());
         assertThat(lastAccess().get("FAILURE_REASON_CD")).isEqualTo("NO_PERMISSION");
 

@@ -117,6 +117,13 @@ public class AdminAuditService {
 
     // ------------------------------------------------------------------ 접속 기록 (화면 ①②③⑤)
 
+    /** 감사 화면 고를 값 (구현 IM-733 A) */
+    public record Options(List<Map<String, Object>> admins) {}
+
+    public Options options() {
+        return new Options(mapper.findAuditAdmins());
+    }
+
     public AccessPage accessLogs(LocalDate from, LocalDate to, List<String> accessTypes, Long adminUserId, String subjectTypeCd, String subjectRefVal,
                                  String resultCd, Paging p) {
         AccessFilter f = new AccessFilter();
