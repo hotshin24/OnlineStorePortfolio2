@@ -22,51 +22,88 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
 </style>
 <body>
 <h1>관리자 08. 상품 이미지·수정 검수·판매 상태·세트 구성 태그 트리</h1>
-<div class="meta">확정 2026-12-17 · 구현 결정 IM-611~IM-617 (답 "a, a, a, a, a, a, b", 모두 추천안, hotshin24 계정), IM-618 A · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ⑧·⑩·⑬~⑱, 수정 검수·미디어 IM-190~IM-200, 판매 상태·삭제·세트 구성 IM-265~IM-276. 관리자 07(IM-593~IM-599) 상세 쪽에 더함. 가격 화면은 관리자 09</div>
-<div class="wrap">
-<div class="tree"><pre>/products/styles/:styleId  StyleDetailPage   (관리자 07 그대로 + 아래, PRD_STYLE READ)
-├ section.card 검수
-│ ├ 수정 검수 진행 중 (등록 상태 MODIFICATION_REQUESTED):
-│ │   div.revision  표 (칸 · 지금 · 수정안)   칸 이름은 REV_LABEL (물리명 → 한글)
-│ │   [수정안 승인][수정안 반려] (APPROVE, 요청자 아님)  [수정안 철회] (WRITE)
-│ │   → RevisionDecisionDialog (LifecycleDialogs.tsx)
-│ └ ① 단계 ② 검수 요청 ③ 승인·반려 ④ 공개 (관리자 07 그대로)
-├ section 기본 정보·판매 기간   [편집]  승인 뒤 상품명만 바뀌면 이어서 수정안 (IM-191 A)
-├ section 판매 조건             [편집] / 승인 뒤 [수정 요청] → SaleDetailDialog 수정안 모드
-├ 컬러·SKU 표
-│   컬러 줄 + [판매 상태] (최초 승인된 컬러)       → SaleStatusDialog target=color
-│   SKU 줄  + [판매 상태]  세트면 [세트 구성]      → SaleStatusDialog target=sku · SetComponentDialog
-├ section 상세 콘텐츠           [편집] / 승인 뒤 [수정 요청] → ContentDialog 수정안 모드
-├ section 가격 (읽기만, 관리자 09)
-├ section 판매 상태   지금 · 최초 판매 시작
-│   [판매 상태 바꾸기] (WRITE, 단종은 APPROVE)   → SaleStatusDialog target=style (함께 단종될 컬러·SKU 수)
-│   최초 승인 전: [출시 전 취소][삭제] (APPROVE)  → DropDialog · DeleteStyleDialog (품번 따라 쓰기)
-├ MediaPanel  이미지·영상 n개 검수 대기 m      [올리기] [검수 대기 모두 고르기] [선택 통과 (n)]
-│   묶음: 공통 → 컬러 순 (h3)  ul.mediaGrid 2/3/4칸
-│   li.mediaCard  img(/media/… mediaSrc) · 검수 표지 · 교체본(#원래) · 제목 · 유형·순서·#번호
-│       ☐ 통과할 것으로 고르기 (검수 대기, 본인이 올린 것 아님)
-│       [정보 편집][반려][사용 중지|재개][삭제][교체본 올리기]
-│   UploadDialog   파일 · 컬러 · 제목 · 배치 유형 · 채널 ☑3 · 대체 텍스트 · 정렬 (영상이면 재생 시간)
-│                  "더 보기": 촬영 일시 · 사용 허용 기간 · 권리 메모 · 편집 원천·유형 · 크롭 · 영상 프레임·소리
-│   InfoDialog · ReasonDialog(반려) · StopDialog · DeleteMediaDialog
-└ section 변경 이력 (관리자 07 그대로)
+<div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-17 · 구현 결정 IM-611~IM-617 (답 "a, a, a, a, a, a, b", 모두 추천안, hotshin24 계정), IM-618 A · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ⑧·⑩·⑬~⑱, 수정 검수·미디어 IM-190~IM-200, 판매 상태·삭제·세트 구성 IM-265~IM-276. 관리자 07(IM-593~IM-599) 상세 쪽에 더함. 가격 화면은 관리자 09</div>
+<div class="treeFull"><pre>/products/styles/:styleId  StyleDetailPage (관리자 07 + 아래)            (설계 ⑧ · ⑩ · ⑬~⑱)
+├─ section.card 검수
+│   status = MODIFICATION_REQUESTED → div.revision
+│     b "수정 검수 진행 중" · table 칸 (REV_LABEL 물리명 → 한글 46개) | 지금 | 수정안(굵게, JSON은 글자로)
+│       revRows = pendingRevision.style · content · saleDetail 마다 지금 값과 짝
+│     div.rowTools  [수정안 승인] [수정안 반려] (APPROVE, inspectionRequestedBy ≠ 나) · [수정안 철회] (WRITE)
+│                   → RevisionDecisionDialog · span.muted "수정 검수를 요청한 사람은 승인할 수 없습니다"
+├─ section.card 기본 정보   [편집] 그대로, 승인 뒤 상품명만 바뀌면 저장 뒤 이어서 수정안 (IM-191 A, IM-611 A)
+├─ section.card 판매 조건   revisionMode(승인됨·출시 전 취소 아님)면 [수정 요청] → SaleDetailDialog 수정안 모드
+├─ section.card 상세 콘텐츠 revisionMode면 [수정 요청] → ContentDialog 수정안 모드
+│     수정안 모드: RevisionNotice (진행 중 수정안이 있으면 안내·저장 막음) · 바뀐 칸만 toRevisionColumns → PUT …/styles/{id}/revision
+├─ section 컬러·SKU
+│   컬러 줄 + [판매 상태] (최초 승인된 컬러) → SaleStatusDialog target=color (함께 바뀔 SKU 수)
+│   SKU 줄  div.rowTools [편집] · [판매 상태] → SaleStatusDialog target=sku · 세트 스타일이면 [세트 구성] → SetComponentDialog
+├─ section.card 판매 상태 (새 구역, 가격 옆)
+│   dl 지금 · 최초 판매 시작
+│   [판매 상태 바꾸기] (WRITE, 단종은 APPROVE) → SaleStatusDialog target=style (함께 단종될 컬러·SKU 수)
+│   최초 승인 전 + APPROVE: [출시 전 취소] → DropDialog · [삭제] → DeleteStyleDialog → navigate(목록, state.notice)
+│   p.small 권한 안내 (승인 뒤 / 승인 전)
+├─ MediaPanel (관리자 07의 썸네일 구역을 바꿈, IM-613 A)
+└─ section 변경 이력 (그대로)
 
-SetComponentDialog (wide)
-├ 안내 · 순번 검사 (1~구성품 수 빠짐없이) · 역할 필수
-├ table  순번 | 구성 SKU | 수량 | 역할 | 확인·사용 | [자세히][지우기]
-│   사용한 줄(첫 사용 일시)은 순번·수량·지우기 막음
-│   펼침: 풀 때 라벨·붙이는 곳 · 되묶을 때 라벨 · 작업 순서 2 · 지시 문구 2
-│         표시 이름·순서 · 미리보기 미디어 번호 · ☐낱개 구매 링크 ☐세트 구매 링크
-├ SkuPicker  품번 [찾기] → 목록 API(keyword) → 상세 API → 컬러·사이즈 ▾ [줄에 더하기]
-└ 확인 전 n줄 [구성 확인] (APPROVE, 마지막 저장한 사람 아님)   [구성 저장] (WRITE, 목록 전체 PUT)
+MediaPanel.tsx  section[aria-labelledby] "이미지·영상 n개 · 검수 대기 m"
+├─ div.rowTools [올리기] (WRITE) → UploadDialog · [검수 대기 모두 고르기] · [선택 통과 (n)] (APPROVE)
+│                                  → POST /api/admin/style-media/review {mediaIds} (한 스타일 묶음)
+├─ div.mediaGroup × (공통 → 컬러 순)  h3.groupTitle "공통 (컬러 없음)" / 컬러 코드 이름
+│   p.small 0장이면 "아직 이미지·영상이 없습니다 …"
+│   ul.mediaGrid (768px 2 · 1024px 3 · 그 위 4칸)
+│     li.mediaCard
+│       img / video[muted preload=metadata] .mediaThumb (aspect 4/5, src = mediaSrc → /media/…)
+│       div.mediaBody  span.badge 검수 상태 (대기 badgeStrong) · 교체본 (#원래) · 사용 중지
+│                      p.mediaTitle 관리 제목 · p.small 배치 유형 · 순서 · #번호
+│       검수 대기 + APPROVE + 올린 사람 아님(byMe): label.check ☐ "통과할 것으로 고르기" · [반려] → ReasonDialog
+│       본인이 올린 대기 사진: p.muted "올린 사람은 검수할 수 없습니다" (IM-198 A)
+│       WRITE: [정보 편집] → InfoDialog · [사용 중지]/[재개] → StopDialog / POST …/resume · [삭제] → DeleteMediaDialog
+│              · [교체본 올리기] → UploadDialog(replacesMediaId)
+├─ UploadDialog (wide, IM-612 A)  교체본이면 컬러·배치 유형·채널을 옛 파일에서 · input[type=file] accept image/*,video/* · 컬러 ▾(공통) · 관리 제목 · 배치 유형 ▾ (MEDIA_TYPE)
+│     · 채널 ☐PC ☐모바일 웹 ☐앱 · 대체 텍스트 · 정렬 · (영상) 재생 시간
+│     button.textLink "더 보기 (촬영 일시, 사용 허용 기간, …)" 펼침: 촬영 일시 · 사용 허용 시작·끝 · 권리 메모 · 편집 원천 미디어 · 편집 유형 ▾ · 크롭 기준점 X·Y
+│                               · (영상) 대표 프레임 초 · 소리
+│     → POST /api/admin/styles/{id}/media (multipart file + meta JSON Blob, CSRF 머리글 손으로)
+├─ InfoDialog     같은 정보 칸 (파일 빼고)                       → PUT /api/admin/style-media/{id}
+├─ ReasonDialog   반려 사유 (필수)                              → POST …/style-media/{id}/reject
+├─ StopDialog     중지 사유 ▾ (USAGE_STOP_REASON) · 상세                           → POST …/style-media/{id}/stop
+└─ DeleteMediaDialog  확인 · "고객에게 보였던 파일은 표시 기록 보존 기간까지 남습니다"                  → DELETE /api/admin/style-media/{id}
 
-/products/styles  StyleListPage  삭제 뒤 돌아오면 location.state 안내
-lib/products.ts  수정안 4 · 미디어 8 · 판매 상태·출시 전 취소·삭제 · 세트 3 API, toRevisionColumns, mediaSrc, byMe
-공용 그대로: Dialog · DialogParts(SelectField disabled 더함) · Form · Table · Page.module.css
-Products.module.css (크기만): mediaGrid·mediaCard·mediaThumb·revision·picker·verifyRow</pre></div>
+LifecycleDialogs.tsx (IM-614 A)
+  SaleStatusDialog  target style|color|sku · 지금 상태로 고를 동작 (판매 중 → 중지·단종 / 중지 → 재개·단종)
+                    사유 ▾ 중지 SALE_SUSPEND_REASON 6 / 단종 DISCONTINUATION_REASON (REPLACED 뺌, IM-267 A) · 상세 (기타면 필수)
+                    단종: p.alert "되돌릴 수 없습니다 · 컬러 n · SKU n 함께" + TypeToConfirm (품번 따라 쓰기)
+                    → POST /api/admin/{styles|style-colors|skus}/{id}/sale-status
+  DropDialog        사유 ▾ PRE_LAUNCH_DROP_REASON · 상세        → POST …/styles/{id}/drop
+  DeleteStyleDialog TypeToConfirm 품번 · 품번은 재사용 금지 보관 안내 → DELETE /api/admin/styles/{id}
+  RevisionDecisionDialog  승인(의견 선택) · 반려(사유 필수) · 철회(사유 선택) → POST …/styles/{id}/revision/{approve|reject|withdraw}
+
+SetComponentDialog.tsx (wide, IM-615 A · IM-616 A)
+├─ p.small 안내 · p.alert 순번 검사 (1 ~ PIECE_QTY 빠짐없이 한 번씩) · 역할 필수
+├─ table  순번 input | 구성 SKU ("SKU 번호 · 상품명 컬러 / 사이즈") | 수량 input | 역할 ▾ (COMPONENT_ROLE) | 확인 · 사용 | td.nowrap [자세히][지우기]
+│   사용한 줄 (FIRST_USED_AT): 순번·수량·지우기 막음 · "첫 사용 · 풀기 n · 되묶기 n"
+│   펼침 tr td[colSpan=6]: 풀 때 라벨 ▾ · 붙이는 곳 · 되묶을 때 라벨 ▾ · 풀기·되묶기 작업 순서 · 풀기·되묶기 지시 문구
+│                          · 세트 상세 표시 이름 · 표시 순서 · 미리보기 미디어 번호 · ☐ 낱개 구매 링크 ☐ 세트 구매 링크
+│   작성 권한이 없으면 모든 칸 disabled (SelectField disabled, DialogParts에 더함)
+├─ SkuPicker (div.picker)  품번 [찾기] → GET /api/admin/styles?keyword (담당 범위) → GET /api/admin/styles/{id}
+│     단품 아니면 안내 · SelectField 컬러·사이즈 · [줄에 더하기] (같은 SKU 중복 막음, 빈 순번 채움)
+├─ div.verifyRow  "확인 전 n줄" · [구성 확인] (APPROVE, 마지막 저장한 사람 아님) / "구성을 저장한 사람은 확인할 수 없습니다"
+└─ DialogActions [구성 저장] (WRITE, 바뀐 것 있고 문제 없을 때) → PUT /api/admin/skus/{id}/set-components (목록 전체)
+   GET /api/admin/skus/{id}/set-components (구성품 품번·이름·컬러·사이즈 포함) · POST …/set-components/verify
+
+lib/products.ts  + 수정안 4 · 미디어 8 · 판매 상태·출시 전 취소·삭제 · 세트 3 API, toRevisionColumns · mediaSrc · byMe · revisionMode
+백엔드 (관리자 08): options에 PRD_STYLE_MEDIA·PRD_SET_COMPONENT 컬럼 코드·SALE_SUSPEND_REASON · 상세 미디어 칸 4
+                   · 수정 검수 요청자 · 세트 구성 줄 이름 칸 · 측정 부위 없는 소분류 실측 면제 (IM-618 A)
+Products.module.css + mediaGroup · mediaGrid · mediaCard · mediaThumb · mediaBody · revision · picker · verifyRow
+데모 (IM-617 B): Gradle demoProducts — MW26FWKN101 검수 대기 사진 2 · MW26FWJK104 수정안 · MW26FWOP101 판매 중지</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
 <div class="side">
 <h2>정한 것</h2>
 <table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>

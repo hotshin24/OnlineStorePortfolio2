@@ -13,6 +13,8 @@ import { label } from "../../config/codes";
 import { ColorDialog, DecisionDialog, InspectionDialog, SaleDetailDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
 import { ContentDialog } from "./ContentDialog";
 import { MediaPanel } from "./MediaPanel";
+import { PriceTimeline } from "../prices/PriceTimeline";
+import { fetchStylePrices } from "../../lib/prices";
 import { SetComponentDialog } from "./SetComponentDialog";
 import { DeleteStyleDialog, DropDialog, RevisionDecisionDialog, SaleStatusDialog } from "./LifecycleDialogs";
 import table from "../../components/ui/Table.module.css";
@@ -22,7 +24,7 @@ import own from "./Products.module.css";
 
 // 관리자 07 스타일 상세 (설계 관리자_상품_화면.pdf ①~⑫, 구현 IM-594 A): 구역을 읽기로 보이고 구역마다 [편집] 창 하나.
 // 단추는 권한·상태로 보이고 최종 판단은 서버. 관리자 08(IM-611~IM-616): 승인된 스타일의 구역 편집은 수정안으로, 수정안 승인·반려·철회,
-// 이미지·영상(MediaPanel), 판매 상태·출시 전 취소·삭제, 세트 구성. 가격 변경 요청은 관리자 09.
+// 이미지·영상(MediaPanel), 판매 상태·출시 전 취소·삭제, 세트 구성. 관리자 09: 가격 행 표와 [가격 변경 요청] (IM-628 A).
 type Open =
   | { k: "basic" } | { k: "sale" } | { k: "content" } | { k: "stage" } | { k: "inspect" }
   | { k: "saleStatus"; target: SaleTarget; id: number; name: string; status: string; cascade: { colors: number; skus: number } }
@@ -57,6 +59,7 @@ export function StyleDetailPage() {
   const [notice, setNotice] = useState("");
   const { data: o } = useQuery({ queryKey: ["styleOptions"], queryFn: fetchStyleOptions, staleTime: 60_000 });
   const { data, error } = useQuery({ queryKey: ["style", id], queryFn: () => fetchStyle(id) });
+  const prices = useQuery({ queryKey: ["stylePrices", Number(id)], queryFn: () => fetchStylePrices(id), enabled: id !== "" });
   const back = (
     <Link to="/products/styles" className={styles.back}>
       ← 스타일 목록
@@ -154,7 +157,7 @@ export function StyleDetailPage() {
           </div>
         )}
         {!data.priceReady && (
-          <p className={form.small}>최초 가격이 아직 반영되지 않았습니다. 승인 전에 가격 변경 요청으로 정가·판매가를 넣어야 합니다 (가격 화면은 관리자 09).</p>
+          <p className={form.small}>최초 가격이 아직 반영되지 않았습니다. 승인 전에 가격 구역의 [가격 변경 요청]으로 정가·판매가를 넣습니다.</p>
         )}
         {status === "MODIFICATION_REQUESTED" && (
           <div className={own.revision}>
@@ -504,7 +507,12 @@ export function StyleDetailPage() {
               {s.CURRENT_PRICE_APPLY_END_AT && ` (~${dateTime(s.CURRENT_PRICE_APPLY_END_AT)})`}
             </dd>
           </dl>
-          <p className={form.small}>가격은 가격 변경 요청으로만 바뀝니다 (관리자 09에서 화면을 만듭니다).</p>
+          <p className={form.small}>가격은 가격 변경 요청으로만 바뀝니다. 예약·결재 대기 행은 아래 가격 행 표에 있습니다.</p>
+          {can(me, "PRD_PRICE_CHANGE", "WRITE") && s.STYLE_STAGE_CD !== "DROPPED" && (
+            <Link to={`/products/price-changes/new?styleId=${s.STYLE_ID}`} className={styles.tool}>
+              가격 변경 요청
+            </Link>
+          )}
         </section>
         <section className={styles.card} aria-labelledby="sec-status">
           <h2 id="sec-status">판매 상태</h2>
@@ -540,6 +548,11 @@ export function StyleDetailPage() {
           </p>
         </section>
       </div>
+
+      <section className={styles.block} aria-labelledby="sec-price-rows">
+        <h2 id="sec-price-rows">가격 행</h2>
+        {prices.error ? <p className={form.alert}>{errorText(prices.error)}</p> : <PriceTimeline options={o} rows={prices.data ?? []} limit={10} />}
+      </section>
 
       <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "DROPPED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />

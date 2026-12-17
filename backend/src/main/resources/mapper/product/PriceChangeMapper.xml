@@ -113,22 +113,52 @@
          WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} AND END_CHANGE_STATUS_CD = 'PENDING'
     </update>
 
-    <select id="findRequests" resultType="map">
+    <!-- 관리자 09 목록 (IM-627 A): 요청 안 스타일이 모두 담당 브랜드 범위 안일 때만, 쪽 번호·총건수, 품번 검색, 이름 -->
+    <sql id="requestStyles">
+        SELECT h.STYLE_ID FROM PRD_PRICE_HIST h WHERE h.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID
+        UNION
+        SELECT t.STYLE_ID FROM PRD_PRICE_END_CHANGE e JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = e.PRICE_HIST_ID
+         WHERE e.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID
+    </sql>
+    <sql id="requestFrom">
+          FROM PRD_PRICE_CHANGE_REQUEST r
+          LEFT JOIN SYS_ADMIN_USER rq ON rq.ADMIN_USER_ID = r.REQUESTED_BY_ADMIN_ID
+          LEFT JOIN SYS_ADMIN_USER ap ON ap.ADMIN_USER_ID = r.APPROVED_BY_ADMIN_ID
+         WHERE r.PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED'
+           AND NOT EXISTS (
+               SELECT 1 FROM (<include refid="requestStyles"/>) x
+                 JOIN PRD_STYLE s ON s.STYLE_ID = x.STYLE_ID
+                 JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+                WHERE NOT EXISTS (SELECT 1 FROM SYS_ADMIN_USER_SCOPE sc
+                                   WHERE sc.ADMIN_USER_ID = #{f.adminUserId} AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
+                                     AND sc.VALID_FROM_AT &lt;= #{f.now} AND (sc.VALID_TO_AT IS NULL OR sc.VALID_TO_AT &gt; #{f.now})
+                                     AND (sc.ALL_TARGET_YN = 'Y' OR sc.BRAND_ID = s.BRAND_ID OR sc.BRAND_ID = b.PARENT_BRAND_ID)))
+           <if test="f.status == 'WITHDRAWN'">AND r.WITHDRAWN_AT IS NOT NULL</if>
+           <if test="f.status == 'ACTIVE'">AND r.WITHDRAWN_AT IS NULL</if>
+           <if test="f.approval != null">AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = #{f.approval}</if>
+           <if test="f.waitingFor != null">AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.WITHDRAWN_AT IS NULL AND r.REQUESTED_BY_ADMIN_ID &lt;&gt; #{f.waitingFor}</if>
+           <if test="f.from != null">AND r.REQUESTED_AT &gt;= #{f.from}</if>
+           <if test="f.to != null">AND r.REQUESTED_AT &lt; #{f.to}</if>
+           <if test="f.styleNo != null">AND EXISTS (SELECT 1 FROM (<include refid="requestStyles"/>) y JOIN PRD_STYLE s2 ON s2.STYLE_ID = y.STYLE_ID
+                                                    WHERE s2.STYLE_NO LIKE CONCAT(#{f.styleNo}, '%'))</if>
+    </sql>
+
+    <select id="countRequests" resultType="long">
+        SELECT COUNT(*) <include refid="requestFrom"/>
+    </select>
+
+    <select id="findRequests" resultType="java.util.LinkedHashMap">
         SELECT r.PRICE_CHANGE_REQUEST_NO AS requestNo, r.PRICE_CHANGE_TITLE_NM AS title, r.PRICE_CHANGE_REQUEST_STATUS_CD AS requestStatusCd,
-               r.PRICE_CHANGE_APPROVAL_STATUS_CD AS approvalStatusCd, r.REQUESTED_BY_ADMIN_ID AS requestedByAdminId, r.REQUESTED_AT AS requestedAt,
+               r.PRICE_CHANGE_APPROVAL_STATUS_CD AS approvalStatusCd, r.APPROVAL_REQUIRED_YN AS approvalRequiredYn,
+               r.REQUESTED_BY_ADMIN_ID AS requestedByAdminId, rq.ADMIN_NM AS requestedByAdminNm, r.REQUESTED_AT AS requestedAt,
                r.TARGET_STYLE_CNT AS targetStyleCnt, r.TARGET_PRICE_ROW_CNT AS targetPriceRowCnt,
                r.MAX_REQUESTED_DISCOUNT_RT AS maxRequestedDiscountRt, r.OVER_LIMIT_STYLE_CNT AS overLimitStyleCnt,
-               r.APPROVED_BY_ADMIN_ID AS approvedByAdminId, r.APPROVAL_DECIDED_AT AS approvalDecidedAt,
-               r.WITHDRAWN_AT AS withdrawnAt, r.PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd
-          FROM PRD_PRICE_CHANGE_REQUEST r
-         WHERE r.PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED'
-           <if test="status == 'WITHDRAWN'">AND r.WITHDRAWN_AT IS NOT NULL</if>
-           <if test="status == 'ACTIVE'">AND r.WITHDRAWN_AT IS NULL</if>
-           <if test="approval != null">AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = #{approval}</if>
-           <if test="from != null">AND r.REQUESTED_AT &gt;= #{from}</if>
-           <if test="to != null">AND r.REQUESTED_AT &lt; #{to}</if>
+               r.APPROVED_BY_ADMIN_ID AS approvedByAdminId, ap.ADMIN_NM AS approvedByAdminNm, r.APPROVAL_DECIDED_AT AS approvalDecidedAt,
+               r.WITHDRAWN_AT AS withdrawnAt, r.PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd,
+               (SELECT MIN(s3.STYLE_NO) FROM (<include refid="requestStyles"/>) z JOIN PRD_STYLE s3 ON s3.STYLE_ID = z.STYLE_ID) AS firstStyleNo
+          <include refid="requestFrom"/>
          ORDER BY r.REQUESTED_AT DESC, r.PRICE_CHANGE_REQUEST_ID DESC
-         LIMIT #{limit}
+         LIMIT #{f.size} OFFSET #{f.offset}
     </select>
 
     <select id="findRequestHists" resultType="map">
@@ -137,8 +167,12 @@
                APPLY_END_AT AS applyEndAt, PRICE_CHANGE_REASON_CD AS priceChangeReasonCd, MARKDOWN_ROUND_SN AS markdownRoundSn,
                PREVIOUS_PRICE_HIST_ID AS previousPriceHistId, APPLIED_AT AS appliedAt, ENDED_AT AS endedAt, WITHDRAWN_AT AS withdrawnAt,
                WITHDRAWN_BY_ADMIN_ID AS withdrawnByAdminId, PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd,
-               SUPERSEDED_BY_PRICE_HIST_ID AS supersededByPriceHistId
-          FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} ORDER BY PRICE_HIST_ID
+               SUPERSEDED_BY_PRICE_HIST_ID AS supersededByPriceHistId,
+               (SELECT STYLE_NO FROM PRD_STYLE s WHERE s.STYLE_ID = h.STYLE_ID) AS styleNo,
+               (SELECT CONCAT(co.COLOR_CD, ' ', sc.COLOR_DISPLAY_NM) FROM PRD_STYLE_COLOR sc JOIN PRD_COLOR co ON co.COLOR_ID = sc.COLOR_ID WHERE sc.STYLE_COLOR_ID = h.STYLE_COLOR_ID) AS colorNm,
+               (SELECT SKU_NO FROM PRD_SKU k WHERE k.SKU_ID = h.SKU_ID) AS skuNo,
+               (SELECT ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = h.WITHDRAWN_BY_ADMIN_ID) AS withdrawnByAdminNm
+          FROM PRD_PRICE_HIST h WHERE PRICE_CHANGE_REQUEST_ID = #{requestId} ORDER BY PRICE_HIST_ID
     </select>
     <!-- ================================================================ 종료 변경 (IM-158 A~IM-164 A) -->
 
@@ -220,11 +254,30 @@
                e.APPLY_FAILURE_CN AS applyFailureCn, e.OBSERVED_APPLY_END_AT AS observedApplyEndAt,
                o.PRICE_CHANGE_REQUEST_NO AS observedEndChangeRequestNo, e.WITHDRAWN_AT AS withdrawnAt, e.WITHDRAWN_BY_ADMIN_ID AS withdrawnByAdminId,
                e.PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd, e.PRICE_WITHDRAWAL_REASON_CN AS withdrawalReasonCn,
-               e.RETRY_OF_PRICE_END_CHANGE_ID AS retryOfPriceEndChangeId
+               e.RETRY_OF_PRICE_END_CHANGE_ID AS retryOfPriceEndChangeId,
+               (SELECT STYLE_NO FROM PRD_STYLE s WHERE s.STYLE_ID = t.STYLE_ID) AS styleNo,
+               (SELECT CONCAT(co.COLOR_CD, ' ', sc.COLOR_DISPLAY_NM) FROM PRD_STYLE_COLOR sc JOIN PRD_COLOR co ON co.COLOR_ID = sc.COLOR_ID WHERE sc.STYLE_COLOR_ID = t.STYLE_COLOR_ID) AS colorNm
           FROM PRD_PRICE_END_CHANGE e
           JOIN PRD_PRICE_HIST t ON t.PRICE_HIST_ID = e.PRICE_HIST_ID
           LEFT JOIN PRD_PRICE_CHANGE_REQUEST o ON o.PRICE_CHANGE_REQUEST_ID = e.OBSERVED_END_CHANGE_REQUEST_ID
          WHERE e.PRICE_CHANGE_REQUEST_ID = #{requestId}
          ORDER BY e.PRICE_END_CHANGE_ID
+    </select>
+
+    <!-- 관리자 09 스타일 가격 행 (IM-628 A): 스타일·컬러·SKU 가격 행 전부, 새것 먼저 -->
+    <select id="findStylePrices" resultType="java.util.LinkedHashMap">
+        SELECT h.PRICE_HIST_ID AS priceHistId, h.PRICE_ROW_TYPE_CD AS priceRowTypeCd, h.STYLE_COLOR_ID AS styleColorId, h.SKU_ID AS skuId,
+               CONCAT(co.COLOR_CD, ' ', sc.COLOR_DISPLAY_NM) AS colorNm, k.SKU_NO AS skuNo,
+               COALESCE(h.LIST_PRICE_AMT, h.SALE_PRICE_AMT, h.EXTRA_PRICE_AMT) AS amount, h.APPLY_START_AT AS applyStartAt, h.APPLY_END_AT AS applyEndAt,
+               h.PRICE_CHANGE_REASON_CD AS priceChangeReasonCd, h.MARKDOWN_ROUND_SN AS markdownRoundSn, h.APPLIED_AT AS appliedAt, h.ENDED_AT AS endedAt,
+               h.WITHDRAWN_AT AS withdrawnAt, h.PRICE_WITHDRAWAL_REASON_CD AS withdrawalReasonCd, h.EXTENDED_SALE_PRICE_HIST_ID AS extendedSalePriceHistId,
+               r.PRICE_CHANGE_REQUEST_NO AS requestNo, r.PRICE_CHANGE_APPROVAL_STATUS_CD AS approvalStatusCd, r.WITHDRAWN_AT AS requestWithdrawnAt
+          FROM PRD_PRICE_HIST h
+          LEFT JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = h.STYLE_COLOR_ID
+          LEFT JOIN PRD_COLOR co ON co.COLOR_ID = sc.COLOR_ID
+          LEFT JOIN PRD_SKU k ON k.SKU_ID = h.SKU_ID
+          LEFT JOIN PRD_PRICE_CHANGE_REQUEST r ON r.PRICE_CHANGE_REQUEST_ID = h.PRICE_CHANGE_REQUEST_ID
+         WHERE h.STYLE_ID = #{styleId}
+         ORDER BY h.APPLY_START_AT DESC, h.PRICE_HIST_ID DESC
     </select>
 </mapper>

@@ -73,13 +73,25 @@ public class AdminPriceController {
         return ResponseEntity.status(HttpStatus.CREATED).body(c);
     }
 
+    /** 목록 (IM-627 A): 담당 브랜드 범위로 거름, status = ACTIVE(기본)·WITHDRAWN·ALL, waitingForMe = 내가 결재할 것 */
     @GetMapping("/price-change-requests")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "READ")
-    public List<Map<String, Object>> list(@RequestParam(required = false) String status, @RequestParam(required = false) String approvalStatusCd,
-                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
-                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-                                          @RequestParam(required = false) Integer limit) {
-        return prices.list(status, approvalStatusCd, from, to, limit);
+    public PriceChangeService.Page list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(defaultValue = "ACTIVE") String status,
+                                        @RequestParam(required = false) String approvalStatusCd,
+                                        @RequestParam(defaultValue = "false") boolean waitingForMe,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+                                        @RequestParam(required = false) String styleNo,
+                                        @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
+        return prices.list(p.adminUserId(), status, approvalStatusCd, waitingForMe, from, to, styleNo, page, size);
+    }
+
+    /** 스타일 가격 행 (IM-628 A): 상품 상세 가격 구역과 요청 만들기가 같이 씀. 상품 조회 권한 + 담당 브랜드 */
+    @GetMapping("/styles/{styleId}/prices")
+    @AdminPermission(menu = "PRD_STYLE", action = "READ")
+    public List<Map<String, Object>> stylePrices(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfStyles(List.of(styleId)));
+        return prices.stylePrices(styleId);
     }
 
     @GetMapping("/price-change-requests/{requestNo}")

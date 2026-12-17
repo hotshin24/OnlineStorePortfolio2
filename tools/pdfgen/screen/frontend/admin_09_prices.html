@@ -1,0 +1,166 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 09 가격 변경 요청·결재 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
+</style>
+<body>
+<h1>관리자 09. 가격 변경 요청·결재 태그 트리</h1>
+<div class="meta">확정 2026-12-17 · 구현 결정 IM-626~IM-631 (답 "a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 화면 <code>관리자_가격_화면.pdf</code> ①~⑩, 가격 변경 요청·결재 구현 IM-147~IM-157, 종료 변경 IM-158~IM-165·IM-324·IM-325. 엑셀 업로드·작성 중 저장은 뒤로</div>
+<div class="treeFull"><pre>App.tsx SCREENS.PRD_PRICE_CHANGE  products/price-changes · products/price-changes/new · products/price-changes/:requestNo
+config/menu.ts PRD_PRICE_CHANGE path /products/price-changes (메뉴에 이미 있던 경로, 태그 트리 초안의 /prices/requests 대신)
+layout/RequireMenu (PRD_PRICE_CHANGE READ) · 개인정보가 없어 열람 사유 칸 없음
+고를 값: useQuery ["styleOptions"] → GET /api/admin/styles/options (+ PRD_PRICE_HIST · PRD_PRICE_CHANGE_REQUEST · PRD_PRICE_END_CHANGE 컬럼 코드)
+
+/products/price-changes  PriceRequestListPage                  (설계 가격 1쪽 ①, IM-627 A)
+├─ div.pageHead  h1 "가격 변경 요청·결재" · p.notice[role=status] location.state.notice
+├─ form.filters [aria-label=가격 변경 요청 검색]  ← useSearchForm (공용, 주소가 비면 최근 30일)
+│   div.filterRow
+│     label.field 요청 기간 span.range input[type=date]×2 (aria-label 시작일·종료일, 끝일은 다음 날 0시 미만으로 보냄)
+│     SelectField 결재 상태 ▾ (PRICE_CHANGE_APPROVAL_STATUS 5, "전체") · label.field 품번 (대문자로, 예 MW26FWKN101)
+│   div.filterRow
+│     div.checks label.check ☐ 철회한 요청 포함 (status=ALL) · ☐ 내가 결재할 것만 (waitingForMe, APPROVE일 때만 보임)
+│     div.buttons button.search "검색" · button.reset "초기화"
+├─ section[aria-label=가격 변경 요청 목록 결과][aria-busy]
+│   div.countRow p.count "요청 n건 · 조회 시각" · button.textLink "열 너비 처음대로" · Link.toolSmall "새 요청" (WRITE)
+│   table.fixed (공용 Table + ColumnResizer, useColumnWidths "priceRequests")
+│     요청 번호(Link) | 제목 | 대상 품번 ("MW26FWFS101 외 7") | 요청자 | 요청 일시 | 스타일·행 | 최대 할인율 | 한도 초과(badgeStrong)
+│     | 결재 상태 (결재 대기 badgeStrong / 철회 · 사유) | 결재 (일시 · 결재자)
+│     tr.clickable → /products/price-changes/:requestNo · 빈 결과 td.empty
+│   Pagination (공용)   GET /api/admin/price-change-requests?status&amp;approvalStatusCd&amp;waitingForMe&amp;from&amp;to&amp;styleNo&amp;page&amp;size
+│                       (담당 브랜드 범위: 요청 안 스타일이 모두 범위 안, {page,size,totalCnt,items})
+
+/products/price-changes/new  PriceRequestNewPage               (설계 ①③④⑤, IM-629 A · IM-630 A, WRITE)
+├─ Link.back "← 요청 목록" · h1 "새 가격 변경 요청"
+├─ p.notice "할인율과 결재 필요 여부는 저장할 때 서버가 정합니다. 요청 뒤에는 금액·적용 시작을 고칠 수 없고 철회만 합니다."
+├─ form#price-request-form (onSubmit → POST /api/admin/price-change-requests)
+│  ├─ section.card 요청  label.field 제목 (필수, 66자, 예 26FW 니트 연말 특가) · MemoField 설명 (333자)
+│  ├─ section 스타일 찾기
+│  │   div.zip label.field 품번 (Enter = 찾기) · button.cancel "찾기"
+│  │       → GET /api/admin/styles?keyword (담당 범위) → GET /api/admin/styles/{id} + GET /api/admin/styles/{id}/prices (IM-628 A)
+│  │   주소 ?styleId= 이면 useQuery ["priceNewInitial", id]로 먼저 찾아 둠 (상품 상세 [가격 변경 요청])
+│  │   div.styleBox × 찾은 스타일
+│  │     p.lead 품번 상품명 · 정가 · 판매가 (· 할인 한도) · button.toolSmall "이 스타일에 가격 행 더하기"
+│  │     PriceTimeline (최근 6행 + 모두 보기, 예약·반영 중 판매가 행에 [종료 바꾸기] → 종료 변경 줄)
+│  ├─ section 가격 행 n줄  p.small 복귀 행 안내 (스타일 전체 특가 종료 → 복귀 행 자동, 컬러 특가는 복귀 행 없음)
+│  │   table 스타일 | 종류 select (정가 행·판매가 행·SKU 추가 금액 행) | 대상 select (스타일 전체 / 컬러 코드 이름 / SKU 번호)
+│  │         | 금액 input.amount inputMode=numeric | 적용 시작 · 적용 종료 input[type=datetime-local]
+│  │         | 사유 select (PRICE_CHANGE_REASON, 복귀 RESTORE 뺌) + div.problem (금액·10원 단위·시작·종료·SKU) | [지우기]
+│  ├─ section 종료 변경 n줄
+│  │   table 대상 행 (품번 · 대상 · 금액) | 지금 종료 | 새 종료 datetime-local | 유형 (처음 종료 정하기·연장·앞당기기, 화면 표시)
+│  │         | 사유 select (PRICE_END_CHANGE_REASON) | 상세 (기타면 필수) | [지우기]
+│  ├─ section.card 기존 가격 예약과 겹칩니다 (409 PRICE_SCHEDULE_OVERLAP일 때만, 오류 본문 overlaps → lib/api ApiError.body)
+│  │   fieldset × 스타일  legend 품번 · ul 기존 예약 #번호 금액 기간 ↔ 입력 기간
+│  │     radio ◉ 이 스타일 빼기 (EXCLUDE) ○ 기존 예약 철회하고 이 요청으로 (WITHDRAW_EXISTING, 종료 연장 겹침이면 막음)
+│  ├─ p.alert (겹침 아닌 오류) · div.buttons Link.cancel "취소" · button.ok "요청 저장" / "고른 대로 다시 저장" (overlapChoices)
+│  └─ p.small 요약 (가격 행 n줄 · 종류 · 종료 변경 n줄)
+│   성공 201 → 상세로 state.notice "요청 … 저장 · 결재 필요 (최대 할인율 n%, 한도 초과 n) / 결재 없이 예약"
+
+/products/price-changes/:requestNo  PriceRequestDetailPage    (설계 ③⑤⑥⑦⑧⑨)
+├─ Link.back "← 요청 목록" · h1 요청 번호 제목 + badge 결재 상태 / 철회
+│   p.sub 요청자 이름 · 요청 일시 · 스타일 n · 행 n · 설명       GET /api/admin/price-change-requests/{no} (담당 범위 403)
+├─ p.notice[role=status] 저장·결재·철회 결과
+├─ div.grid
+│   section.card 결재 근거 (⑥)  dl 요청 최대 할인율 · 한도 초과 스타일 · 기본 한도
+│     table 품번 | 최대 할인율 | 근거 행 (판매가 #n / 정가 #n) | 적용 한도 + 한도 출처 (DISCOUNT_LIMIT_SOURCE 이름) | 한도 초과
+│     p.small "화면의 %는 표시용이고 서버는 금액을 정수 곱셈으로 비교합니다 (PC-280 A)."
+│   section.card 결재 (⑦)  dl 결재 필요 · 결재자·일시 · 의견
+│     결재 대기 + APPROVE + 요청자 아님: button.tool "승인" · "반려" → DecisionDialog
+│     요청자 본인: "요청한 사람은 결재할 수 없습니다." / 결재 권한 없음: "가격 결재 권한이 있는 관리자가 결재합니다."
+│     p.small 결재 기한 안내 (가장 이른 적용 시작, 지나면 배치가 결재 기한 경과, PC-63 A)
+├─ section 가격 행 n개 (③⑨)  table 번호 | 종류 | 대상 (품번 Link → 상품 상세 · 대상) | 금액 | 적용 시작 ~ 종료 | 사유·마크다운 차수
+│     | 상태 (결재 대기·예약·반영 중·끝남·철회 + 철회 사유·관리자·일시 · 대체 행 · 반영 일시) | [행 철회] (WRITE, 반영 전, 복귀 행 아님)
+│   p.small "복귀 행은 따로 철회하지 않고 특가를 철회하면 함께 철회됩니다 (PC-292 A)."
+├─ section 종료 변경 n개 (⑤, 있을 때)  table 대상 행 | 변경 전 → 후 | 유형 | 사유 | 반영 마감 | 연장 구간 할인율·한도 초과 | 결과 | [철회]
+└─ section.card 철회 (⑧)  철회됨: dl 일시·관리자 · 사유 / 반영 전 행 있음 + WRITE: button.tool "요청 전체 철회"
+
+PriceDialogs.tsx (공용 Dialog + DialogParts, 성공·실패 모두 요청 상세·목록·스타일 가격 행·상품 상세 무효)
+  DecisionDialog  승인: 의견 (선택) · 다시 계산 안내 (PC-282 A)   → POST …/price-change-requests/{no}/approve
+                  반려: 의견 (필수) · 반영 전 행과 복귀 행 함께 철회 안내 (PC-293 A) → POST …/{no}/reject
+  WithdrawDialog  kind request | row | endChange · SelectField 철회 사유 (INPUT_ERROR · PLAN_CHANGED · DISCOUNT_BASIS_CHANGED · OTHER,
+                  자동·결재 사유는 고를 수 없음) · MemoField 상세 (기타면 필수)
+                  → POST …/price-change-requests/{no}/withdraw · /api/admin/price-hists/{id}/withdraw · /api/admin/price-end-changes/{id}/withdraw
+                  결과: 함께 철회된 가격 행 #번호 · 요청이 닫혔는지
+
+PriceTimeline.tsx (공용 표, 상품 상세와 새 요청이 씀)
+  table 종류 | 대상 (lib/prices targetText) | 금액 | 적용 시작 ~ 종료 | 사유·차수 | 상태 (priceRowState) + 철회 사유 | 요청 (Link) | [종료 바꾸기]
+  limit이 있으면 최근 n행 + button.textLink "모두 보기 (n행)"
+
+StyleDetailPage (관리자 07) 가격 구역 (IM-628 A)
+├─ section.card 가격  dl 정가 · 판매가 (~종료) · p.small · Link.tool "가격 변경 요청" (PRD_PRICE_CHANGE WRITE) → new?styleId=
+└─ section 가격 행 (새)  PriceTimeline (최근 10행)    useQuery ["stylePrices", id] → GET /api/admin/styles/{id}/prices
+
+lib/prices.ts (새, API 8개 · priceRowState · endChangeable · targetText · toServerTime) · lib/api.ts ApiError.body (오류 본문 전체)
+pages/prices/Prices.module.css (크기만: styleBox · amount · problem) · 배치는 공용 Page.module.css
+백엔드: AdminPriceController 목록 범위·쪽·조건 · GET styles/{id}/prices · PriceChangeMapper requestFrom·findStylePrices·이름 칸
+데모 (IM-631 A): demoProducts 니트 MW26FWKN103 특가 60% (결재 대기) · 코트 MW26FWCT101 컬러 특가 10% (예약)</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
+<div class="side">
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>결정</th><th>내용</th></tr>
+<tr><td>IM-626 A</td><td>목록·상세·요청 만들기(가격 행·종료 변경)·겹침 처리·결재·철회 + 상품 상세 가격 구역. 엑셀 업로드·작성 중 저장은 뒤로</td></tr>
+<tr><td>IM-627 A</td><td>목록 API: 담당 브랜드 범위, 쪽 번호·총건수, 품번 검색, 요청자·결재자 이름, 대상 품번 요약, 내가 결재할 것</td></tr>
+<tr><td>IM-628 A</td><td>새 API <code>GET /api/admin/styles/{id}/prices</code>: 상품 상세 가격 행 표와 요청 만들기가 같이 씀</td></tr>
+<tr><td>IM-629 A</td><td>따로 쪽에서 여러 스타일 줄을 한 요청에, 할인율·결재 필요 여부는 저장할 때 서버가 판정</td></tr>
+<tr><td>IM-630 A</td><td>겹침 409면 같은 화면에서 스타일마다 빼기·기존 예약 철회를 골라 다시 저장</td></tr>
+<tr><td>IM-631 A</td><td><code>demoProducts</code>에 결재 대기 요청과 컬러 특가 예약</td></tr>
+</table>
+<h2>바꾼 곳</h2>
+<ul class="note">
+<li>백엔드: <code>AdminPriceController</code> 목록·스타일 가격 행, <code>PriceChangeService.list·stylePrices</code>·상세 이름, <code>PriceChangeMapper.xml</code> <code>requestFrom</code>·<code>findStylePrices</code>·행 이름 칸, 고를 값 컬럼 3테이블</li>
+<li>관리자 앱: <code>pages/prices/</code> 5개, <code>lib/prices.ts</code>, <code>lib/api.ts</code> 오류 본문 전체, 상품 상세 가격 구역·가격 행 구역</li>
+<li>반영 해석: 경로는 메뉴에 있던 <code>/products/price-changes</code>, 데모 니트는 스타일 한도 50%라 60%로</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>tsc·oxlint·vite build, <code>PriceChangeTest</code> 10·<code>PriceEndChangeTest</code> 13·<code>PriceBatchTest</code> 7·<code>StyleAdminTest</code> 7 통과 (StyleAdminTest 동시성 ② 한 번 교착, 바꾸지 않은 경로, 다시 두 번 통과)</li>
+<li>브라우저: 김하늘로 목록·새 요청(코트 컬러 특가) → 겹침 409 → 기존 예약 철회 → 다시 저장(결재 대기) · 요청 전체 철회(특가·복귀 행 함께). 박서준으로 내가 결재할 것만 2건 · 승인 · 반려(의견 필수) · 상품 상세 가격 행 표. 390px 넘침 없음</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 1 (2026-12-17, PC 1440px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_09_list.png" style="width:130mm">요청 목록 (김하늘)</div>
+<div class="shot"><img src="img/admin_09_new.png" style="width:130mm">새 요청: 스타일 찾기·가격 행 표</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 2 (겹침 · 상세)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_09_overlap.png" style="width:88mm">겹침 409: 빼기 / 기존 예약 철회</div>
+<div class="shot"><img src="img/admin_09_detail_md.png" style="width:88mm">상세 (요청자 화면, 결재 대기)</div>
+<div class="shot"><img src="img/admin_09_withdraw.png" style="width:88mm">요청 전체 철회 창</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 3 (결재자 · 상품 상세 · 390px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_09_waiting.png" style="width:84mm">내가 결재할 것만 (박서준)</div>
+<div class="shot"><img src="img/admin_09_approve_dialog.png" style="width:84mm">승인 창</div>
+<div class="shot"><img src="img/admin_09_style_prices.png" style="width:84mm">상품 상세 가격 행</div>
+<div class="shot"><img src="img/admin_09_m_new.png" style="height:110mm">390px 새 요청</div>
+</div>
+</body></html>

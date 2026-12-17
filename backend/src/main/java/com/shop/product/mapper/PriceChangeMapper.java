@@ -52,8 +52,18 @@ public interface PriceChangeMapper {
     int withdrawEndChangesBy(@Param("requestId") long requestId, @Param("adminId") long adminId, @Param("reason") String reason, @Param("cn") String cn,
                              @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
 
-    List<Map<String, Object>> findRequests(@Param("status") String status, @Param("approval") String approval,
-                                           @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("limit") int limit);
+    /** 관리자 09 목록 조건 (IM-627 A) */
+    record RequestFilter(long adminUserId, LocalDateTime now, String status, String approval, Long waitingFor, LocalDateTime from, LocalDateTime to,
+                         String styleNo, int size, int offset) {}
+
+    long countRequests(@Param("f") RequestFilter f);
+
+    List<Map<String, Object>> findRequests(@Param("f") RequestFilter f);
+
+    List<Map<String, Object>> findStylePrices(@Param("styleId") long styleId);
+
+    @org.apache.ibatis.annotations.Select("SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id}")
+    String findAdminName(@Param("id") Long id);
 
     List<Map<String, Object>> findRequestHists(@Param("requestId") long requestId);
 

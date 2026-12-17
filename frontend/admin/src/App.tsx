@@ -1,5 +1,8 @@
 import { StyleListPage } from "./pages/products/StyleListPage";
 import { StyleDetailPage } from "./pages/products/StyleDetailPage";
+import { PriceRequestListPage } from "./pages/prices/PriceRequestListPage";
+import { PriceRequestNewPage } from "./pages/prices/PriceRequestNewPage";
+import { PriceRequestDetailPage } from "./pages/prices/PriceRequestDetailPage";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { queryClient } from "./lib/queryClient";
@@ -34,6 +37,11 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   PRD_STYLE: [
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
+  ],
+  PRD_PRICE_CHANGE: [
+    { path: "products/price-changes", element: <PriceRequestListPage /> },
+    { path: "products/price-changes/new", element: <PriceRequestNewPage /> },
+    { path: "products/price-changes/:requestNo", element: <PriceRequestDetailPage /> },
   ],
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },

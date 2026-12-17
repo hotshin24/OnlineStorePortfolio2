@@ -22,49 +22,86 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
 </style>
 <body>
 <h1>관리자 07. 상품 등록·검수 태그 트리</h1>
-<div class="meta">확정 2026-12-17 · 구현 결정 IM-593~IM-599 (답 "b, a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ①~⑫, 스타일 등록·검수 구현 IM-177~IM-189, 승인 뒤 고칠 수 있는 칸 IM-191 A. 미디어·수정 검수·판매 상태·세트 구성은 관리자 08</div>
-<div class="wrap">
-<div class="tree"><pre>App.tsx SCREENS.PRD_STYLE  products/styles, products/styles/:styleId
+<div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-17 · 구현 결정 IM-593~IM-599 (답 "b, a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ①~⑫, 스타일 등록·검수 구현 IM-177~IM-189, 승인 뒤 고칠 수 있는 칸 IM-191 A. 미디어·수정 검수·판매 상태·세트 구성은 관리자 08</div>
+<div class="treeFull"><pre>App.tsx SCREENS.PRD_STYLE  products/styles · products/styles/:styleId      layout/RequireMenu (PRD_STYLE READ)
+고를 값: useQuery ["styleOptions"] → GET /api/admin/styles/options (PRD_STYLE READ, 담당 범위 브랜드·시즌·관리 분류·사용 중 컬러·MD 후보,
+        코드 값은 SYS_CODE_GROUP_COLUMN 컬럼 → 그룹 + CodeCache, IM-596 A) → lib/products columnCodes·groupCodes
 
-/products/styles  StyleListPage                     (PRD_STYLE READ)
-├ h1 "상품 등록·검수"
-├ form.filters ← useSearchForm (공용)
-│   브랜드 ▾(담당 범위) · 시즌 ▾ · 단계 ▾ · 검수 상태 ▾ · 판매 상태 ▾ · 담당 MD ▾
-│   품번·상품명 · [검색] [초기화]
-├ countRow  스타일 n개 · 조회 시각 · [열 너비 처음대로] · [스타일 등록](WRITE)
-├ table (공용 Table + ColumnResizer)
-│   품번(Link) · 상품명 · 브랜드 · 시즌 · 분류 경로 · 단계 · 검수 · 판매
-│   · 컬러 수 · 담당 MD · 최초 공개 · 등록일          행 클릭 → 상세
-└ Pagination (공용)
+/products/styles  StyleListPage                            (설계 상품 1쪽 ①~③)
+├─ div.pageHead  h1 "상품 등록·검수" · button.dark "스타일 등록" (PRD_STYLE WRITE) → StyleBasicDialog(등록)
+│   p.notice[role=status] location.state.notice (관리자 08 삭제 뒤 돌아온 안내)
+├─ form.filters [aria-label=스타일 검색]  ← useSearchForm (공용)
+│   SelectField 브랜드 ▾ (담당 범위) · 시즌 ▾ · 단계 ▾ · 등록 상태 ▾ · 판매 상태 ▾ · 담당 MD ▾
+│   label.field 품번·상품명 (keyword)
+│   button.search "검색" · button.reset "초기화"
+├─ section[aria-label=스타일 목록 결과][aria-busy]
+│   p.count "스타일 n개 · 조회 시각" · button.textLink "열 너비 처음대로"
+│   table.fixed (공용 Table + ColumnResizer, useColumnWidths "styles")
+│     품번(Link) | 상품명 | 브랜드 | 시즌 | 분류 | 단계 | 검수 | 판매 | 컬러 | 담당 MD | 최초 공개 | 등록일
+│     tr.clickable → /products/styles/:styleId  (최신 등록 먼저)
+│   Pagination (공용)       GET /api/admin/styles?brandId&amp;seasonId&amp;stage&amp;status&amp;saleStatus&amp;mdAdminId&amp;keyword&amp;page&amp;size
+│                          (담당 브랜드 범위로 거름, {page,size,totalCnt,items}, IM-595 A)
 
-/products/styles/:styleId  StyleDetailPage
-├ ← 스타일 목록 · h1 품번 상품명 + 표지(단계·검수·판매)
-│  p 브랜드 · 시즌 · 분류 경로 · 담당 MD · 행 버전
-├ section.card 검수
-│   빠진 항목 상자 (missing, 작성 중·반려일 때) · 최초 가격 안내 (priceReady)
-│   ol.steps ① 단계 [단계 바꾸기]  ② [검수 요청]  ③ [승인] [반려] (APPROVE)  ④ 공개
-├ div.grid
-│   section.card 기본 정보·판매 기간 [편집]   section.card 판매 조건 [편집]
-├ section 컬러 n개 · SKU n개  [컬러 추가]
-│   table 컬러 줄 (컬러칩·코드·이름·승인·노출·판매·일정) [편집][SKU 추가][승인][반려]
-│         └ SKU 줄 (사이즈·SKU 코드·바코드·노출·판매·출고 예정·추가 금액·1회 한도) [편집]
-├ section 상세 콘텐츠 요약 [편집]
-├ div.grid  가격(읽기만, 관리자 09) · 이미지·영상 썸네일(읽기만, 관리자 08)
-└ section 변경 이력 (상태 이력, 최신 먼저, 처리한 관리자 이름)
+/products/styles/:styleId  StyleDetailPage                  (설계 ①~⑫, 구역마다 [편집] 창 하나 = API 하나, IM-594 A)
+├─ Link.back "← 스타일 목록" · h1 품번 상품명 + span.badge 단계 · 등록 상태 · 판매 상태
+│   p.sub 브랜드 · 시즌 · 분류 경로 · 담당 MD · 행 버전      GET /api/admin/styles/{id} (names · missing · priceReady · inspectionRequestedBy, IM-598 A)
+├─ p.notice[role=status] 처리 결과
+├─ section.card 검수 (⑩)
+│   div.alert[role=note] "검수 요청 전에 채울 것 n개" ul missing (작성 중·반려일 때, 같은 검사를 서버가 다시 함)
+│   p.small 최초 가격 안내 (priceReady = false면 승인 막힘 → 관리자 09 가격 변경 요청)
+│   (관리자 08) 수정 검수 진행 중이면 div.revision 수정안 표
+│   ol.steps  ① 단계 (기획 → 생산 → 판매 등록) [단계 바꾸기] (WRITE) → StageDialog
+│             ② 검수 요청 [검수 요청] (판매 등록 단계 + 빠진 항목 0) → InspectionDialog
+│             ③ 승인·반려 [승인] (priceReady) [반려] (APPROVE, 요청자 아님 → "요청한 사람은 승인할 수 없습니다") → DecisionDialog
+│             ④ 공개   최초 승인·최초 공개 일시
+├─ div.grid
+│   section.card 기본 정보·판매 기간 (①)  dl 성별·운영 · 구성·과세 · 판매 · 공개 시작 · 채널   [편집] → StyleBasicDialog
+│   section.card 판매 조건 (④)  dl 구매 대상 · 한도 · 혜택 제외 · 청약철회 제한 · 배송        [편집] → SaleDetailDialog
+├─ section 컬러 n개 · SKU n개 (②③)  [컬러 추가] (WRITE, 검수 중 아님) → ColorDialog
+│   table 컬러 | SKU · 사이즈 | 바코드 | 승인 | 노출 | 판매 | 일정 예외 · 출고 예정 | 판매가 · 추가 금액 | 1회 한도 | 처리
+│     컬러 줄: span.swatch 컬러칩 · 코드 이름 · SKU n개   [편집] [SKU 추가] / 나중 컬러: [승인] [반려] (APPROVE, 더한 사람 아님)
+│     SKU 줄 (사이즈 체계 순서): 사이즈 · SKU 번호 …   [편집] → SkuDialog
+├─ div.grid  section.card 상세 콘텐츠 (⑦) 요약 dl 제조·수입 · 제조국 · 고시 항목 · 세탁 기호 · 실측 · 속성 · 태그   [편집] → ContentDialog
+├─ div.grid  section.card 가격 (⑨) 정가 · 판매가 (~종료)   (관리자 09)
+└─ section 변경 이력 (⑫)  table 일시 | 대상(스타일·컬러) | 항목 | 변경 이전 → 다음 | 사유·의견 | 처리 (관리자 이름)
 
-StyleDialogs (공용 Dialog + DialogParts)
-  StyleBasicDialog 등록(품번 발급)·수정 겸용: 브랜드·시즌·대 → 중 → 소분류·상품명·성별·
-    운영·구성·과세·담당 MD·판매 시작·종료·공개 시작·채널 (승인 뒤는 기간·공개·채널·MD만)
-  SaleDetailDialog · StageDialog · InspectionDialog · DecisionDialog(스타일·컬러)
-  ColorDialog (승인된 컬러는 노출·정렬만) · SkuDialog (사이즈 체계, EAN-13)
-ContentDialog  제조·수입 · 제조국 체크 · 고시 항목 줄 · 세탁 기호 · 실측 표(부위 × 사이즈)
-  · 속성 7 · 착용 계절 · 상세 속성(필수 키) · 안전 인증 · 문구 · 태그 · 메타
+StyleDialogs.tsx (공용 Dialog + DialogParts, 파일 안 도우미 Pick · Num · When(datetime-local) · Day · Check · Text)
+  StyleBasicDialog  등록(품번 발급) 겸 수정: 브랜드 · 시즌 (등록 때만) · 대 → 중 → 소분류 (CategoryPick) · 상품명
+                    · 대상 성별 · 운영 구분 · 구성 · 구성품 수 · 과세 · 담당 MD · 판매 시작·종료 · 공개 시작 · ☐PC ☐모바일 웹 ☐앱
+                    승인 뒤는 기간·공개·채널·MD만 (IM-191 A)
+                    → POST /api/admin/styles (201 → 상세로, "품번 … 발급") / PUT …/styles/{id}/basic (행 버전)
+  SaleDetailDialog (wide)  구매 대상 · 최소 구매 등급 · 1회·1일·1인 누적 한도 · fieldset 혜택 제외 ☐×5 · 청약철회 제한 · 제한 고지 문구(필수)
+                    · 배송 유형 · 박스 규격      → PUT /api/admin/styles/{id}/sale-detail (판매 상세 행 버전)
+  StageDialog       SelectField 다음 단계 (앞으로만)                   → POST …/styles/{id}/stage
+  InspectionDialog  요약                                             → POST …/styles/{id}/inspection-request (빠진 항목 400이면 목록)
+  DecisionDialog    스타일·컬러 승인(의견 선택) / 반려(사유 필수)       → POST …/styles/{id}/approve|reject · …/style-colors/{id}/approve|reject
+  ColorDialog (wide) 표준 컬러 ▾ · 화면 표시 이름 · 컬러칩 색 #RRGGBB · 정렬 · ☐ 노출 · fieldset 일정 예외 4 · fieldset 예약 판매·출고 예정
+                    · fieldset 착용 모델 (키·몸무게·착용 사이즈)   승인된 컬러는 노출·정렬만
+                    → POST …/styles/{id}/colors / PUT /api/admin/style-colors/{id}
+  SkuDialog         사이즈 ▾ (소분류 사이즈 체계) · 바코드 (EAN-13 검사) · 정렬 · 1회 한도 · 판매 시작·종료 · 출고 예정 시작·끝
+                    · 박스 규격 예외 · 광고 피드 번호 · ☐ 노출 · 사이즈 안내 문구
+                    → POST /api/admin/style-colors/{id}/skus / PUT /api/admin/skus/{id}
+ContentDialog.tsx (wide, IM-597 A)
+  fieldset 제조·수입  제조자 · 수입자 · 최초 입고분 제조연월 · 제조국 ☐ 12개국 + 다른 나라 코드 [더하기]
+  fieldset 상품정보제공 고시 (품목군)  줄 표 항목 | 값 | [지우기] (품목군별 처음 항목 이름) · [줄 더하기]
+  fieldset 세탁·취급 기호  ☐ CARE_SYMBOL 값 (own.checkWrap)
+  fieldset 실측  표 측정 부위 × SKU 사이즈 (own.cellInput, 측정 부위 없으면 "이 소분류에는 측정 부위가 없습니다")
+  fieldset 속성  핏 · 두께감 · 무드 · 보조 무드 · 신축성 · 비침 · 안감 · 착용 계절 ☐ 3
+  fieldset 상세 속성  필수 키 줄(소분류 REQUIRED_DETAIL_ATTRIBUTE_JSON) + 키·값 줄
+  fieldset 안전 인증 · fieldset 문구 (요약 설명 · 디자이너 노트 · 스타일링 팁) · 태그 (Enter로 칩) · fieldset 검색엔진 표시
+  → PUT /api/admin/styles/{id}/content (상세 콘텐츠 행 버전)
 
-lib/products.ts (API·고를 값·화면 판단) · lib/useStyleRefresh.ts
-Products.module.css (컬러칩·썸네일 크기만, 배치는 공용 Page.module.css)</pre></div>
+lib/products.ts (API·타입·columnCodes·groupCodes·parseJson·styleEditable·colorEditable) · lib/useStyleRefresh.ts
+Products.module.css (크기만: swatch · thumb · checkWrap · cellInput) · 배치는 공용 Page.module.css
+데모 (IM-599 A): DemoOrders.productCases 27SS 카디건 1051 작성 중 · 1052 검수 요청 + 최초 가격 · 1053 반려</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
 <div class="side">
 <h2>정한 것</h2>
 <table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>

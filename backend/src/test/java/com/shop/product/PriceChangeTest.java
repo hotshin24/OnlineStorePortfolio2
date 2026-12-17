@@ -211,6 +211,17 @@ class PriceChangeTest {
         assertThat(style(4).get("NEXT_SALE_PRICE_AMT")).isNull();   // 결재 대기는 다음 예약가가 아님
         assertThat(c.priceHistIds()).hasSize(1);                    // 종료 없음 → 복귀 행 없음
 
+        // 관리자 09 목록 (IM-627 A): 내가 결재할 것은 요청자가 아닌 결재 대기, 품번 검색, 이름
+        var waiting = prices.list(APPROVER, "ACTIVE", null, true, null, null, null, 1, 50);
+        assertThat(waiting.items()).extracting(m -> m.get("requestNo")).contains(c.requestNo());
+        assertThat(prices.list(MD, "ACTIVE", null, true, null, null, null, 1, 50).items()).extracting(m -> m.get("requestNo")).doesNotContain(c.requestNo());
+        var byStyle = prices.list(MD, "ACTIVE", "PENDING", false, null, null, (String) style(4).get("STYLE_NO"), 1, 1);
+        assertThat(byStyle.totalCnt()).isEqualTo(1);
+        assertThat(byStyle.items().getFirst().get("requestedByAdminNm")).isNotNull();
+        assertThat(byStyle.items().getFirst().get("firstStyleNo")).isEqualTo(style(4).get("STYLE_NO"));
+        // 스타일 가격 행 (IM-628 A): 결재 대기 행도 요청 번호·결재 상태와 함께
+        assertThat(prices.stylePrices(4)).anyMatch(m -> c.requestNo().equals(m.get("requestNo")) && "PENDING".equals(m.get("approvalStatusCd")));
+
         clock.set(NOW.plusHours(1));
         batch.applyPrices();
         assertThat(hist(c.priceHistIds().getFirst()).get("APPLIED_AT")).isNull();
@@ -392,7 +403,14 @@ class PriceChangeTest {
         mvc.perform(kim.with(get("/api/admin/price-change-requests/" + no)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(2)).andExpect(jsonPath("$.approvalBasis[0]['한도 초과']").value("Y"));
         mvc.perform(kim.with(get("/api/admin/price-change-requests")).param("approvalStatusCd", "APPROVED"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].requestNo").value(no));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].requestNo").value(no)).andExpect(jsonPath("$.page").value(1));
+        // 담당 브랜드 밖 요청은 목록에 없음, 스타일 가격 행은 403 (IM-627 A, IM-628 A)
+        mvc.perform(choi.with(get("/api/admin/price-change-requests")).param("styleNo", "MS26"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0));
+        mvc.perform(kim.with(get("/api/admin/styles/4/prices"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].priceHistId").exists());
+        mvc.perform(choi.with(get("/api/admin/styles/4/prices"))).andExpect(status().isForbidden());
+        mvc.perform(kim.with(get("/api/admin/price-change-requests/" + no)))
+                .andExpect(jsonPath("$.rows[0].styleNo").exists()).andExpect(jsonPath("$.requestedByAdminNm").exists());
     }
 
     // ---------------------------------------------------------------- 도우미

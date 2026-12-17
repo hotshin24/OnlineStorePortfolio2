@@ -3,6 +3,7 @@ package com.shop.demo;
 import com.shop.ShopApplication;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
+import com.shop.product.service.PriceChangeService;
 import com.shop.product.service.StyleLifecycleService;
 import com.shop.product.service.StyleMediaService;
 import com.shop.product.service.StyleRevisionService;
@@ -12,6 +13,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -20,6 +25,8 @@ import java.util.Map;
  *   <li>MW26FWKN101: 검수 대기 사진 2장 (새 착용 사진, 썸네일 교체본). 파일은 이미 있는 데모 사진을 다시 올린다.</li>
  *   <li>MW26FWJK104: 수정 검수 진행 중 (상품명, 1회 한도 2).</li>
  *   <li>MW26FWOP101: 판매 중지 (재고 문제).</li>
+ *   <li>관리자 09 (IM-631 A): MW26FWKN103 스타일 전체 특가 60% (스타일 한도 50% 초과, 결재 대기), MW26FWCT101 첫 컬러 특가 10% (결재 불필요, 예약).
+ *       둘 다 내일 0시 시작·7일 뒤 종료. 같은 제목의 철회하지 않은 요청이 있으면 건너뛴다.</li>
  * </ul>
  * 승인·통과는 박서준(9) 같은 승인 권한자가 관리자 화면에서 한다. 단계마다 이미 했으면(검수 대기 사진·수정안이 있거나 판매 중지면) 건너뛴다.
  * 실행: {@code ./gradlew demoProducts} (.env 키 필요, SHOP_MEDIA_ROOT에 데모 사진이 있어야 함)
@@ -73,7 +80,33 @@ public final class DemoProducts {
         long dress = styleId(jdbc, "MW26FWOP101");
         String dressStatus = jdbc.queryForObject("SELECT SALE_STATUS_CD FROM PRD_STYLE WHERE STYLE_ID = ?", String.class, dress);
         if ("ON_SALE".equals(dressStatus)) ActorContext.runAs(MD, () -> lifecycle.changeStyle(dress, StyleLifecycleService.Action.SUSPEND, "STOCK_ISSUE", "부산 재고 수량 확인 중 (데모)"));
-        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101)");
+
+        // 관리자 09 가격 결재 데모 (IM-631 A)
+        PriceChangeService prices = ctx.getBean(PriceChangeService.class);
+        LocalDateTime start = LocalDate.now().plusDays(1).atStartOfDay(), end = start.plusDays(7);
+        if (!hasDemo(jdbc, "겨울 니트 특가 60% (데모)")) {
+            // 이 스타일은 할인 한도가 스타일 지정 50%라 60%면 한도 초과로 결재 대기
+            long knit3 = styleId(jdbc, "MW26FWKN103");
+            long amt = jdbc.queryForObject("SELECT LIST_PRICE_AMT FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, knit3) * 4 / 10 / 10 * 10;
+            ActorContext.runAs(MD, () -> prices.create(7, new PriceChangeService.CreateInput("겨울 니트 특가 60% (데모)", "한도 초과라 결재 대기",
+                    List.of(new PriceChangeService.Line("SALE_PRICE", knit3, null, null, BigDecimal.valueOf(amt), start, end, "MARKDOWN")), null)));
+        }
+        if (!hasDemo(jdbc, "코트 컬러 특가 10% (데모)")) {
+            long coat = styleId(jdbc, "MW26FWCT101");
+            Map<String, Object> c = jdbc.queryForMap("SELECT sc.STYLE_COLOR_ID, s.LIST_PRICE_AMT FROM PRD_STYLE_COLOR sc JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID"
+                    + " WHERE sc.STYLE_ID = ? ORDER BY sc.SORT_SN, sc.STYLE_COLOR_ID LIMIT 1", coat);
+            long ten = ((Number) c.get("LIST_PRICE_AMT")).longValue() * 9 / 10 / 10 * 10;
+            ActorContext.runAs(MD, () -> prices.create(7, new PriceChangeService.CreateInput("코트 컬러 특가 10% (데모)", null,
+                    List.of(new PriceChangeService.Line("SALE_PRICE", coat, ((Number) c.get("STYLE_COLOR_ID")).longValue(), null, BigDecimal.valueOf(ten),
+                            start, end, "MARKDOWN")), null)));
+        }
+        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약)");
+    }
+
+    /** 철회하지 않은 같은 제목의 데모 요청이 있으면 다시 만들지 않음 */
+    static boolean hasDemo(JdbcTemplate jdbc, String title) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_TITLE_NM = ? AND WITHDRAWN_AT IS NULL", Integer.class, title);
+        return n != null && n > 0;
     }
 
     static long styleId(JdbcTemplate jdbc, String styleNo) {

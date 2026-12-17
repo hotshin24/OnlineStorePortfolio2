@@ -739,9 +739,22 @@ public class PriceChangeService {
     // ================================================================ 조회
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> list(String status, String approval, LocalDateTime from, LocalDateTime to, Integer limit) {
-        int n = limit == null ? 50 : Math.min(Math.max(limit, 1), 200);
-        return mapper.findRequests(status, approval, from, to, n);
+    /** 관리자 09 목록 (IM-627 A): 담당 브랜드 범위, 쪽 번호·총건수 */
+    public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
+
+    public Page list(long adminUserId, String status, String approval, boolean waitingForMe, LocalDateTime from, LocalDateTime to, String styleNo,
+                     int page, int size) {
+        int sz = Math.min(Math.max(size, 1), 100), pg = Math.max(page, 1);
+        String no = styleNo == null || styleNo.isBlank() ? null : styleNo.trim().toUpperCase();
+        var f = new PriceChangeMapper.RequestFilter(adminUserId, LocalDateTime.now(clock), status, approval, waitingForMe ? adminUserId : null,
+                from, to, no, sz, (pg - 1) * sz);
+        return new Page(pg, sz, mapper.countRequests(f), mapper.findRequests(f));
+    }
+
+    /** 관리자 09 스타일 가격 행 (IM-628 A) */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> stylePrices(long styleId) {
+        return mapper.findStylePrices(styleId);
     }
 
     @Transactional(readOnly = true)
@@ -755,6 +768,7 @@ public class PriceChangeService {
         m.put("approvalStatusCd", r.priceChangeApprovalStatusCd);
         m.put("approvalRequired", "Y".equals(r.approvalRequiredYn));
         m.put("requestedByAdminId", r.requestedByAdminId);
+        m.put("requestedByAdminNm", mapper.findAdminName(r.requestedByAdminId));
         m.put("requestedAt", r.requestedAt);
         m.put("targetStyleCnt", r.targetStyleCnt);
         m.put("targetPriceRowCnt", r.targetPriceRowCnt);
@@ -763,10 +777,12 @@ public class PriceChangeService {
         m.put("requestDefaultMaxDiscountRt", r.requestDefaultMaxDiscountRt);
         m.put("approvalBasis", r.approvalBasisJson == null ? null : JSON.readTree(r.approvalBasisJson));
         m.put("approvedByAdminId", r.approvedByAdminId);
+        m.put("approvedByAdminNm", r.approvedByAdminId == null ? null : mapper.findAdminName(r.approvedByAdminId));
         m.put("approvalDecidedAt", r.approvalDecidedAt);
         m.put("approvalComment", r.approvalCommentCn);
         m.put("withdrawnAt", r.withdrawnAt);
         m.put("withdrawnByAdminId", r.withdrawnByAdminId);
+        m.put("withdrawnByAdminNm", r.withdrawnByAdminId == null ? null : mapper.findAdminName(r.withdrawnByAdminId));
         m.put("withdrawalReasonCd", r.priceWithdrawalReasonCd);
         m.put("withdrawalReasonCn", r.priceWithdrawalReasonCn);
         m.put("rows", mapper.findRequestHists(r.priceChangeRequestId));

@@ -22,48 +22,91 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
 </style>
 <body>
 <h1>관리자 05. 재고 태그 트리</h1>
-<div class="meta">확정 2026-12-16 · 구현 결정 IM-581~IM-586 (모두 추천안, IM-581만 B, reviewelio24 계정) · 참고: 설계 화면 <code>관리자_재고_화면.pdf</code> ①~㉒, 재고 조회 구현 IM-504~IM-509, 대사·예외 IM-293~IM-301, 실사 조정·정정 IM-302~IM-312</div>
-<div class="wrap">
-<div class="tree"><pre>App.tsx SCREENS.INV_STOCK  stocks, stocks/:stockId, stock-exceptions, stock-exceptions/:id, stock-recon-runs
-config/menu.ts  also /stock-exceptions, /stock-recon-runs
+<div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-16 · 구현 결정 IM-581~IM-586 (모두 추천안, IM-581만 B, reviewelio24 계정) · 참고: 설계 화면 <code>관리자_재고_화면.pdf</code> ①~㉒, 재고 조회 구현 IM-504~IM-509, 대사·예외 IM-293~IM-301, 실사 조정·정정 IM-302~IM-312</div>
+<div class="treeFull"><pre>App.tsx SCREENS.INV_STOCK  stocks · stocks/:stockId · stock-exceptions · stock-exceptions/:id · stock-recon-runs
+config/menu.ts INV_STOCK also: /stock-exceptions, /stock-recon-runs (관리자 06에서 + /stock-transfers, /set-conversions)
+layout/RequireMenu (INV_STOCK READ) · 열람 사유 칸 없음 (개인정보가 없는 화면)
 
-/stocks  StockListPage  (설계 ①~⑪⑬⑮)
-├─ h1 &quot;재고&quot;                          [열람 사유 칸 없음: 개인정보가 없는 화면]
-├─ StockTabs (공용 LinkTabs)  재고 · 재고 예외 (확인 중 건수) · 대사 실행
-├─ form.filters  ← useSearchForm (공용)
-│   창고 ▾ · 브랜드 ▾ · 시즌 ▾ · 관리 분류 ▾(하위 포함) · 품번 · SKU 번호 · 바코드
-│   판매 상태 ▾ · 등급 ▾ · 구성 ▾ · 정렬 ▾ 4   (공용 SelectField, 목록은 options API)
-│   ☐ 일반 주문 품절 ☐ 판매 가능 0 ☐ 안전 재고 수동 ☐ 검수 대기 ☐ 불량 ☐ 보류 ☐ 확인 중 예외
-├─ countRow  목록 n건 · 조회 시각 · [열 너비 처음대로] · [엑셀 다운로드] (EXPORT)
-├─ table (공용 Table fixed + ColumnResizer, localStorage &quot;stocks&quot;)
-│    상품(Link, 컬러/사이즈·SKU) · 창고 · 등급 · 판매 가능 · 일반 주문 · 안전 · 정상
-│    · 예약 · 할당 · 검수 · 불량 · 보류 · 실물 · 표시(품절 n일째, 예외 n, 이동 중 n)
-│    └─ tfoot 조건 전체 합계 (새 공용 모양 Table.module.css)
-└─ Pagination (공용)
+StockTabs ← LinkTabs (공용) [재고] [재고 예외 (확인 중 n)] [창고 이동] [세트 풀기·되묶기] [대사 실행]   목록 쪽에만 (IM-582 A)
 
-/stocks/:stockId  StockDetailPage  (⑯ 중 1차)
-├─ Link &quot;← 재고 목록&quot; · h1 상품 컬러 / 사이즈 · p SKU·품번·바코드·창고·판매 상태
-├─ div.grid  section.card 수량(계산식) · [현장 발견 등록] (WRITE) / section.card 기본 정보·다른 창고
-├─ section 확인 중 예외 (있을 때)  → 예외 상세 Link
-├─ section 재고 확보  상태 ▾ · 주문번호(Link) · 확보·출고·해제·남음 · [더 보기]
-├─ section 진행 중 창고 이동 (있을 때)
-└─ section 수불 원장  업무 일자 ~ · 사유 · 증감 4칸 · 근거(출고 요청·예외 Link) · 메모 · 처리 · [더 보기]
+/stocks  StockListPage                                    (설계 재고 1쪽 ①~⑪⑬⑮)
+├─ h1 "재고" · StockTabs
+├─ form.filters [aria-label=재고 검색]  ← useSearchForm (공용)
+│   SelectField 창고 ▾ (담당 범위) · 브랜드 ▾ · 시즌 ▾ · 관리 분류 ▾ (하위 포함)   ← GET /api/admin/stocks/options (IM-583 A)
+│   label.field 품번 · SKU 번호 · 바코드 (스캔)
+│   SelectField 판매 상태 ▾ · 등급 ▾ · 구성 ▾ · 정렬 ▾ 4 (STOCK_SORT)
+│   label.check × 7  ☐ 일반 주문 품절 ☐ 판매 가능 0 ☐ 안전 재고 수동 ☐ 검수 대기 있음 ☐ 불량 있음 ☐ 보류 있음 ☐ 확인 중 예외
+│   button.search "검색" · button.reset "초기화"
+├─ section[aria-label=재고 목록 결과][aria-busy]
+│   p.count "목록 n건 · 조회 시각" · button.textLink "열 너비 처음대로"
+│   button.toolSmall "엑셀 다운로드" (INV_STOCK EXPORT, 0건이면 막음) → lib/api adminDownload (새 공용) GET /api/admin/stocks/export
+│   table.fixed (공용 Table + ColumnResizer, useColumnWidths "stocks")
+│     상품 (컬러 / 사이즈)(Link, SKU 번호) | 창고 | 등급 | 판매 가능 | 일반 주문 | 안전 | 정상 | 예약 | 할당
+│     | 검수 | 불량 | 보류 | 실물 | 표시(품절 n일째 · 예외 n · 이동 중 n)
+│     tfoot tr th[colSpan=3][scope=row] "조건 전체 합계" + 수량 합계 (IM-506 A)
+│   Pagination (공용)     GET /api/admin/stocks?… (담당 창고 행만, AD-44 B)
 
-/stock-exceptions  StockExceptionListPage  (⑰)  처음은 확인 중만
-├─ StockTabs · form.filters  상태 ▾ · 유형 ▾ 5 · 창고 ▾ · 감지 일자 ~
-└─ table  예외 · 감지 · 유형 · 상품 · 창고 · 장부 · 비교 · 차이 · 상태 · 내용
+/stocks/:stockId  StockDetailPage                          (설계 ⑯ 중 1차)
+├─ Link.back "← 재고 목록" · h1 상품 컬러 / 사이즈 · p.sub SKU · 품번 · 바코드 · 창고 · 판매 상태 · 등급
+│   GET /api/admin/stocks/{id}
+├─ p.notice[role=status] 처리 결과 (현장 발견 등록 n번 · 이동 등록 n번)
+├─ div.grid
+│   section.card 수량  dl 판매 가능 (= 정상 − 예약 − 할당, 식을 함께) · 일반 주문 가능 · 실물 합계 · 리오더 기준
+│     (INV_STOCK WRITE) button.tool "현장 발견 등록" → DiscoveryDialog · "창고 이동 등록" → RegisterDialog (관리자 06)
+│   section.card 기본 정보·다른 창고  dl 안전 재고(수동/등급) · 최초 판매 가능 · 품절 시작 · 마지막 입고·출고
+│     다른 창고: 담당이면 Link(IN_SCOPE), 아니면 이름 · 판매 가능 · 정상만 (IM-507 A)
+├─ section 확인 중 예외 (있을 때)  table 예외(Link) | 유형 | 감지 | 차이 | 내용
+├─ section 끝나지 않은 창고 이동 (있을 때)  table 이동(Link) | 경로 | 상태 | 도착 예정·확인 기한 | 예정 | 출발 | 도착 | 이동 중
+├─ section 재고 확보  SelectField 상태 (진행 중·전체)   GET …/stocks/{id}/commitments?status&amp;before
+│   table 확보 | 주문·출고 요청(주문 Link, 비주문) | 상태 | 확보 일시 | 확보 | 출고 | 해제 | 남음 | 해제 사유·종결
+│   button.tool "더 보기" (100행씩 before, useInfiniteQuery)
+└─ section 수불 원장  label.field 업무 일자 from~to   GET …/stocks/{id}/ledger?from&amp;to&amp;before
+    table 업무 일자 | 사유 | 정상 | 검수 | 불량 | 보류 | 근거(출고 요청 Link · 예외 Link · 이동 Link) | 메모 | 처리
+    button.tool "더 보기" (최근 50행 다음 100행씩, IM-508 A)
 
-/stock-exceptions/:id  StockExceptionDetailPage  (⑱~㉑)
-├─ h1 재고 예외 #ID + 상태 · section.card 대상 재고(지금 수량) · section.card 대사 차이
-└─ section 처리 내용  현장 발견 [실사 조정] · 대사 ②③ [관리자 정정 해제] · [조정 없음] / 신호 [처리 완료]
+/stock-exceptions  StockExceptionListPage                  (설계 ⑰, 처음은 확인 중만)
+├─ h1 "재고" · StockTabs
+├─ form.filters [aria-label=재고 예외 검색]  SelectField 상태 · 유형 (1차 5개) · 창고 · label.field 감지 일자 ~
+├─ table 예외(Link) | 감지 | 유형 | 상품 (컬러 / 사이즈) | 창고 | 장부 | 비교 | 차이 | 상태 | 내용   (IM-584 A)
+└─ Pagination        GET /api/admin/stock-exceptions?…
 
-/stock-recon-runs  ReconRunListPage  (㉒)  유형 ▾ · 기준일 ~ · 상태 · 결과 · 비교·차이·새 예외
+/stock-exceptions/:id  StockExceptionDetailPage            (설계 ⑱~㉑)
+├─ Link.back "← 재고 예외 목록" · h1 "재고 예외 #ID" + 유형·상태 badge
+├─ div.grid
+│   section.card 대상 재고 (지금 수량)  재고 Link · 판매 가능·정상·예약·할당·불량 · 이동 Link
+│   section.card 대사 차이 / 처리 상태  대사 실행 · 장부 · 비교 · 차이 · 행 버전
+└─ section 처리 내용  pre 처리 내용(덧붙인 기록)
+    확인 중 + 재고 조정 WRITE:
+      현장 발견: button.ok "실사 조정" → StocktakeDialog
+      대사 ②③: button.ok "관리자 정정 해제" → CorrectionDialog
+      button.cancel "조정 없음" / 신호: "처리 완료" → CloseDialog
+    p.small "처리는 재고 조정 권한이 있는 관리자가 합니다." (WRITE 없을 때)
 
-StockDialogs (공용 Dialog + DialogParts)  Discovery · Stocktake · Correction · Close · RequesterField
-lib/stocks.ts · lib/api.ts adminDownload (새 공용)</pre></div>
+/stock-recon-runs  ReconRunListPage                        (설계 ㉒)
+├─ h1 "재고" · StockTabs · form.filters SelectField 유형 (1차) · 기준일 ~
+└─ table 기준일 | 유형 | 상태 | 결과 | 비교 | 차이 | 새 예외 | 시작 → 끝     GET /api/admin/stock-reconciliation-runs
+
+StockDialogs.tsx (공용 Dialog + DialogParts, 처리 뒤 lib/useStockRefresh로 목록·상세 무효)
+  DiscoveryDialog   MemoField 발견 내용 (필수)                → POST /api/admin/stock-exceptions
+  StocktakeDialog   SelectField 세부 사유 (STOCKTAKE_REASON) · 정상 증감 "지금 n → m" · 불량 증감
+                    조정 뒤 정상 &lt; 예약 + 할당이면 p.alert (IC-543 A) · RequesterField (승인 권한자만, 기준 초과면 필수, IM-586 A)
+                    · MemoField 확인 내용 (필수, 원장과 예외에 남음) · 단추 "조정" / "승인하고 조정"
+                                                              → POST /api/admin/stock-exceptions/{id}/stocktake-adjustment
+  CorrectionDialog (wide)  장부 버킷·확보 남은 수량 합계 · table 확보 고르기(radio) | 주문 | 상태 | 확보 일시 | 남음
+                    판정 문장 (이 확보까지 더해야 장부와 맞음 / 빼야 맞음 / 맞지 않음) · RequesterField · MemoField 판단 내용
+                                                              → POST …/stock-exceptions/{id}/commitment-correction
+  CloseDialog       조정 없음 / 처리 완료 · MemoField 확인 내용 (필수) → POST …/stock-exceptions/{id}/{no-adjustment|resolve}
+  RequesterField (새 공용, 관리자 06에서 파일로 뺌)  요청 관리자 ▾ ← GET /api/admin/admin-users?status=ACTIVE
+
+lib/stocks.ts (API 13개) · lib/api.ts adminDownload (새 공용) · config/codes.ts (설계 inv/data.py)</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
 <div class="side">
 <h2>정한 것</h2>
 <table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>

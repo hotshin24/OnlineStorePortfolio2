@@ -22,62 +22,104 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.treeFull pre { font-size: 6.3pt; line-height: 1.32; white-space: pre; }
+.treeFull + .pg + .wrap .side, .wrap.solo .side { width: 100%; }
+.wrap.solo .side table { font-size: 8pt; } .wrap.solo .side td { padding: 2px 4px; } .wrap.solo .side code { font-size: 7.4pt; } .wrap.solo .note { font-size: 8.4pt; } .wrap.solo h2 { font-size: 11pt; }
 </style>
 <body>
 <h1>관리자 03. 결제·환불·예외 처리 태그 트리</h1>
-<div class="meta">확정 2026-12-16 · 구현 결정 IM-560~IM-565, IM-574, IM-575 (모두 추천안, wyffashion 계정) · 참고: 설계 화면 <code>관리자_결제_화면.pdf</code> (1~4쪽, 6쪽 대사·감시는 2차), 결제 관리자 API 구현 IM-495~IM-503, 결제 PYC-18·PYC-19·PYC-48·PYC-166~PYC-171</div>
-<div class="wrap">
-<div class="tree"><pre>App.tsx SCREENS.PAY_PAYMENT  경로 5개 (IM-561 A)
-config/menu.ts  also: /refund-requests, /payment-exceptions → menuActive (사이드바 켜짐)
+<div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-16 · 구현 결정 IM-560~IM-565, IM-574, IM-575 (모두 추천안, wyffashion 계정) · 참고: 설계 화면 <code>관리자_결제_화면.pdf</code> (1~4쪽, 6쪽 대사·감시는 2차), 결제 관리자 API 구현 IM-495~IM-503, 결제 PYC-18·PYC-19·PYC-48·PYC-166~PYC-171</div>
+<div class="treeFull"><pre>App.tsx SCREENS.PAY_PAYMENT  payments · payments/:paymentNo · refund-requests · refund-requests/:id · payment-exceptions (IM-561 A)
+config/menu.ts PAY_PAYMENT also: /refund-requests, /payment-exceptions → menuActive (상세·다른 목록에서도 사이드바 켜짐)
+layout/RequireMenu (PAY_PAYMENT READ 없으면 안내)
 
-PaymentTabs  ← LinkTabs (새 공용 ui)  결제 · 환불 요청 · 예외 처리함 [미처리 n]  목록 3개에만
+PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처리함 (미처리 n)]   목록 3개에만, 상세에는 없음 (IM-575 A)
+  useQuery ["paymentExceptions", false] → GET /api/admin/payment-exceptions?includeResolved=false (건수)
 
-/payments  PaymentListPage  (설계 1쪽 ①~⑩)
-├─ div.pageHead  h1 &quot;결제·환불&quot; · AccessReasonBar (공용, 제목 옆 1행)
+/payments  PaymentListPage                                (설계 1쪽 ①~⑩)
+├─ div.pageHead  h1 "결제·환불" · AccessReasonBar (공용, 열람 사유 → 머리글 X-Access-Reason(-Desc), IM-559 A)
 ├─ PaymentTabs
-├─ form.filters  ← useSearchForm (새 공용 lib, 주문 목록도 씀)
-│   생성 일시 from~to (기본 7일, 최대 92일) · 주문번호 · 결제번호 · 회원번호
-│   결제 상태 ▾ 7 · 수단 ▾ · 용도 ▾ · 실패·만료 사유 ▾ 19
-│   ☐ 예외 미처리만 · ☐ 이상 승인만          (백엔드 조건 IM-562 A)
-│   [검색] (같은 조건이면 다시 읽음) · [초기화]
-├─ countRow  목록 n건 · 조건 원문 · 조회 시각 · [열 너비 처음대로]
-├─ table (공용 Table fixed + ColumnResizer, localStorage &quot;payments&quot;)
-│    결제번호(Link) · 주문번호 · 차수 · 용도 · 수단/PG · 요청 · 승인(승인 전 -)
-│    · 취소 누계 · 표시 상태(+ 실패 사유) · 승인 일시 · 표시(예외 미처리/이상 승인)
-└─ Pagination (공용)                        [엑셀 다운로드 ⑨는 뒤로]
+├─ form.filters [aria-label=결제 검색]  ← lib/useSearchForm (새 공용, 주소 ?…와 같게)
+│   div.filterRow
+│     label.field 생성 일시 input[type=date]×2 (aria-label 시작일·종료일, 주소가 비면 최근 7일, 최대 92일)
+│     label.field 주문번호 (예: 20261216-2KHP88) · 결제번호 (…001) · 회원번호 (M0000000000)
+│   div.filterRow
+│     select 결제 상태 ▾ 7 · 수단 ▾ · 용도 ▾ · 실패·만료 사유 ▾ 19   (config/codes.ts, 첫 줄 "전체")
+│     div.checks  label.check ☐ 예외 미처리만 (manualOpen) · ☐ 이상 승인만 (abnormal)   (IM-562 A)
+│     button.search "검색" (열람 사유 없으면 막음, 같은 조건이어도 refetch) · button.reset "초기화"
+├─ p.alert[role=alert] errorText · p.small "오른쪽 위 열람 사유를 고르면 목록을 불러옵니다."
+├─ section[aria-label=결제 목록 결과][aria-busy]
+│   p.count  "목록 n건 · 조건 · 조회 hh:mm:ss" · button.textLink "열 너비 처음대로"
+│   table.fixed (공용 Table + colgroup, lib/useColumnWidths "payments", 머리줄마다 ColumnResizer)
+│     결제번호(Link, stopPropagation) | 주문번호 | 차수 | 용도 | 수단 / PG | 요청 | 승인(승인 전 -)
+│     | 취소 누계 | 표시 상태(+ 실패 사유) | 승인 일시 | 표시(예외 미처리·이상 승인 badgeStrong)
+│     tr.clickable onClick → /payments/:paymentNo · 빈 결과 td.empty
+│   Pagination (공용, 50/100)   GET /api/admin/payments?… (BULK_VIEW 1행)
+└─ p.small "같은 주문의 실패·재시도·추가 결제가 모두 행으로 … 접속 기록(대량 조회)"   [엑셀 ⑨는 뒤로]
 
-/payments/:paymentNo  PaymentDetailPage  (설계 2쪽 ①~⑭ 중 1차)
-├─ Link &quot;← 결제 목록&quot; · h1 결제번호 + 표시 상태·이상 승인·예외 미처리 상자
-│   p 주문 Link(주문 READ) · n차 시도 · 용도 · 채널 · AccessReasonBar
-├─ [가림 해제] (PAY_PAYMENT PII_UNMASK)   탭 없음 (IM-575 A)
-├─ div.grid  section.card × 5
-│   상태·결과 (③④) · 단계별 일시 (⑤) · 금액 (⑪) · 결제 수단·PG (⑫⑬)
-│   예외 수동 처리 (⑭): 사유·처리 / [PG에 다시 조회] · [예외 처리함에서 처리]
-├─ section 같은 주문의 결제 시도 (⑥)  목록 API를 주문번호로 (IM-563 A)
+/payments/:paymentNo  PaymentDetailPage                   (설계 2쪽 ①~⑭ 중 1차)
+├─ Link.back "← 결제 목록" · h1 결제번호 · span.badge 표시 상태 · 이상 승인 · 예외 미처리
+│   p.sub  주문 Link(ORD_ORDER READ면, 아니면 글자) · n차 시도 · 용도 · 채널 · AccessReasonBar
+│   GET /api/admin/payments/{paymentNo} (VIEW 1행, 사유 없으면 읽지 않음)
+├─ p.notice[role=status] 처리 결과 · button.tool "가림 해제" (PAY_PAYMENT PII_UNMASK)
+├─ div.grid (1024px 이상 2칸)
+│   section.card 상태·결과 (③④)  dl 결제 상태 · PG 원래 상태 · 취소 상태 · 확정 경로 · 실패·만료 사유 · 이상 승인
+│   section.card 단계별 일시 (⑤)  dl 생성 · 인증 완료 · 승인 요청 · 승인 · 실패/만료 · 결과 불명
+│   section.card 금액 (⑪)  dl 요청 · 승인 · PG 취소 누계 · 취소 처리 중 · 취소 가능 잔액 · 과세/부가세/면세
+│   section.card 결제 수단·PG (⑫⑬)  dl 수단 · 카드(마스킹·할부) · 휴대폰 결제 · PG·가맹점 · PG 거래번호
+│                                 · 매출전표 a[target=_blank] "PG 영수증 열기"
+│                                 div.notice 가림 해제 결과: 입금자명 · 휴대폰 결제 번호 · 환불 계좌
+│   section.card 예외 수동 처리 (⑭)  dl 사유 · 처리 / "해당 없음"
+│                                 button.tool "PG에 다시 조회" (WRITE) · Link.tool "예외 처리함에서 처리"
+├─ section 같은 주문의 결제 시도 (⑥)  table 차수 | 결제번호(이 결제는 굵게, 나머지 Link) | 수단 | 표시 상태 | 사유 | 요청 | 일시
+│   useQuery → 목록 API를 주문번호로 (IM-563 A)
 ├─ section 취소 내역 (⑦)  CancelTable
-└─ section 같은 주문의 환불 요청 (⑧)  #ID Link → 환불 요청 상세
+└─ section 같은 주문의 환불 요청 (⑧)  table 환불 요청(#ID Link) | 사유 | 상태 | 총액 | 기산일·기한 | 요청 → 완료
 
-/refund-requests  RefundListPage   요청 일시 · 주문번호 · 상태 · 보류 사유
-│   · 환불 기한(이날까지, 미완료만) → 표 · Pagination
-/refund-requests/:id  RefundDetailPage  (설계 4쪽 ①~⑦)
-├─ Link "← 환불 요청 목록" · h1 #ID + 상태 · 탭 없음 (IM-575 A)
-├─ 요청·근거 카드 · 금액 배분·환불 기한 카드
-│   [다시 판정] (보류 = 금액 대사 필요, PAY_PAYMENT WRITE)
-│   결과 확인 대기 보류 → 예외 처리함 안내
-└─ 결제 취소 행 CancelTable (결제번호 Link)
+/refund-requests  RefundListPage                         (설계 4쪽 목록)
+├─ pageHead h1 "결제·환불" · AccessReasonBar · PaymentTabs
+├─ form.filters [aria-label=환불 요청 검색]  요청 일시 ~ · 주문번호 · 상태 ▾ · 보류 사유 ▾ · 환불 기한(이날까지, 미완료만)
+├─ table 환불 요청(Link) | 주문번호 | 사유 | 총액 | PG / 적립금 / 예치금 | 상태 | 기산일·기한 | 요청·완료
+├─ Pagination   GET /api/admin/refund-requests?…
+└─ p.small "환불 금액은 요청을 만든 쪽(고객 취소·반품, 결품, 이상 승인)이 정하고 여기서는 고치지 않습니다."
 
-/payment-exceptions  PaymentExceptionPage  (설계 3쪽 ①~⑧, 열람 사유 없음)
-├─ countRow  결제 행 n · 취소 행 n · ☐ 처리 완료 포함 · [다시 읽기]
-├─ section 결제 행  사유 · 결제번호 · 상태 · 금액 · 결과 불명·조회 · 올라온 때
-│    [PG에 다시 조회] → InquireDialog · [처리] → ManualConfirmDialog
-│      ◉ 수동 확정 ○ 확정 없이 완료 · 결과 ○ 실패(사유 3) ○ 승인(금액·일시·PG 거래번호)
-└─ section 취소 행  사유 · 취소번호(결제·환불 요청 Link) · 취소 사유 · 상태
-     · 금액 · 결제 잔액 · 재시도·조회 · 환불 기한
-     실패 [재전송]·[실패 확정] / 결과 불명 [완료 확정]·[실패 확정] → CancelActionDialog
+/refund-requests/:id  RefundDetailPage                   (설계 4쪽 ①~⑦)
+├─ Link.back "← 환불 요청 목록" · h1 "환불 요청 #ID" + 상태 · p 주문 Link · 결제번호 Link · AccessReasonBar
+├─ div.grid
+│   section.card 요청·근거  dl 환불 사유 · 중복 방지 키 · 결품 출고 요청 상품 · 상태 · 보류 · 처리 시작·완료
+│     보류 = 금액 대사 필요 + PAY_PAYMENT WRITE → button.tool "다시 판정" → RejudgeDialog
+│     p.small "결과 확인 대기 보류는 예외 처리함(Link)의 취소 행을 처리하면 다시 판정됩니다."
+│   section.card 금액 배분·환불 기한  dl 총 환불액 · PG 환불 · 적립금·예치금 복원 · 기산일·기한
+└─ section 결제 취소 행  CancelTable showPayment
 
-처리 창 (IM-574 A): 첫 줄 요약 + 메모 필수(1~167자) + seenStatusCd → 409면 다시 읽음
-새 공용: LinkTabs, useSearchForm, DialogParts(SelectField·MemoField·DialogActions),
-         Page.module.css(주문 쪽 배치를 옮김, rowTools·toolSmall 더함)</pre></div>
+/payment-exceptions  PaymentExceptionPage                (설계 3쪽 ①~⑧, 열람 사유 없음)
+├─ h1 "결제·환불" · PaymentTabs
+├─ p.count "결제 행 n · 취소 행 n" · label.check ☐ 처리 완료 포함 · button.reset "다시 읽기"
+├─ section 결제 행  table 사유 | 결제번호(Link) | 결제 상태 | 금액(승인 전 요청) | 결과 불명·조회 | 올라온 때 | 처리
+│   (WRITE) button.toolSmall "PG에 다시 조회" → InquireDialog · "처리" → ManualConfirmDialog
+└─ section 취소 행  table 사유 | 취소번호(결제 Link·환불 요청 Link) | 취소 사유 | 처리 상태 | 취소 금액 | 결제 잔액
+                    | 재시도·조회 | 환불 기한 | 처리
+    실패: "재전송" · "실패 확정" / 결과 불명: "완료 확정" · "실패 확정" → CancelActionDialog
+    p.small "결과 불명 취소는 재전송하지 않습니다 … PG 관리자 화면에서 확인한 뒤 완료 또는 실패로 확정"
+
+CancelTable (같은 폴더 공용)  취소번호 | (결제번호) | 사유·방법 | 금액 | 처리 상태 | 요청·완료 | 재시도·조회 | 환불 기한 | 예외
+
+PaymentDialogs.tsx (공용 ui/Dialog + DialogParts: SelectField · MemoField · DialogActions)
+  처리 창 공통 (IM-574 A): p.lead 한 줄 요약 + MemoField "처리 사유·메모 (필수, 작업 로그에 남음)" 1~167자
+                         + 화면에서 본 상태 seenStatusCd → 409면 상세·목록 다시 읽고 안내
+  InquireDialog       메모(선택)                                   → POST /api/admin/payments/{no}/inquire
+  ManualConfirmDialog (wide) fieldset 처리 방법 ◉ 수동 확정 ○ 확정 없이 완료
+                      fieldset 확정 결과 ○ 실패 → SelectField 실패 사유 3 (만료 없음)
+                                         ○ 승인 → 승인 금액 · 승인 일시(datetime-local) · PG 거래번호(64자)
+                                                                    → POST …/payments/{no}/manual-confirm
+  CancelActionDialog  재전송 / 완료 확정(PG 취소 거래번호) / 실패 확정  → POST /api/admin/payment-cancels/{no}/{action}
+  RejudgeDialog       메모 → 결과 문장("요청으로 돌림" / "보류 유지, 모자란 금액 n")  → POST /api/admin/refund-requests/{id}/rejudge
+  PaymentUnmaskDialog fieldset 볼 항목 ☐ 입금자명 ☐ 휴대폰 결제 번호 ☐ 환불 계좌  → POST …/payments/{no}/unmask (UNMASK 1행)
+
+lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · lib/format.ts · config/codes.ts (설계 pay/data.py CODES)
+새 공용: LinkTabs · useSearchForm · DialogParts · Page.module.css(주문 쪽 배치를 옮김, rowTools·toolSmall)</pre></div>
+<div class="pg"></div>
+<div class="wrap solo">
 <div class="side">
 <h2>정한 것</h2>
 <table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>

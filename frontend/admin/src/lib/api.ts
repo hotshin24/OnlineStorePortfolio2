@@ -2,7 +2,8 @@
 // 세션은 HttpOnly 쿠키 SHOP_ADMIN_SESSION(경로 /api/admin), 쓰기 요청은 쿠키 SHOP_ADMIN_CSRF 값을 머리글 X-CSRF-Token으로 (이중 제출, IM-123 A).
 // 오류는 ApiError로 던진다. 세션 만료(401)는 lib/queryClient가 로그인 쪽으로 보낸다 (IM-543 A).
 
-export type ApiError = { status: number; code?: string; detail?: string };
+/** body: 서버 오류 본문 전체 (예: 가격 겹침 409의 overlaps, 관리자 09) */
+export type ApiError = { status: number; code?: string; detail?: string; body?: Record<string, unknown> };
 
 export function isApiError(e: unknown): e is ApiError {
   return typeof e === "object" && e !== null && "status" in e;
@@ -26,13 +27,13 @@ export async function adminCall<T>(path: string, init: RequestInit = {}): Promis
     },
   });
   if (!res.ok) {
-    let body: { code?: string; detail?: string } = {};
+    let body: { code?: string; detail?: string } & Record<string, unknown> = {};
     try {
       body = await res.json();
     } catch {
       // 본문 없는 오류
     }
-    throw { status: res.status, code: body.code, detail: body.detail } satisfies ApiError;
+    throw { status: res.status, code: body.code, detail: body.detail, body } satisfies ApiError;
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

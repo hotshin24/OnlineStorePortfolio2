@@ -1,0 +1,17 @@
+/* 관리자 09 가격 화면 (크기만, 배치는 공용 Page.module.css) */
+.styleBox {
+  margin-top: var(--sp15);
+  padding: var(--sp15);
+  background: var(--c-surface);
+}
+
+.amount {
+  width: 110px;
+  text-align: right;
+}
+
+.problem {
+  margin-top: var(--sp05);
+  color: var(--c-error);
+  font-size: var(--fs13);
+}
