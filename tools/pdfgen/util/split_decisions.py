@@ -64,6 +64,7 @@ DAY17 = {'NT-64', 'BT-70'}; LATE_FIRST.update({'NT-64': '구현 결정 IM-600', 
 DAY17 |= {'BT-71'}; LATE_FIRST['BT-71'] = '구현 결정 IM-632'  # 2026-12-17 재고 등급 기준 구현 (handoff/orig_2026-12-17-grade.md)
 DAY17 |= {'BT-72', 'BT-73', 'BT-74'}; LATE_FIRST.update({k: '구현 결정 IM-650' for k in ('BT-72', 'BT-73', 'BT-74')})  # 2026-12-17 배치 운영 칸 구현 (handoff/orig_2026-12-17-excelbatch.md)
 DAY17 |= {'BT-75'}; LATE_FIRST['BT-75'] = '구현 결정 IM-670'  # 2026-12-17 회원 수동 등급 구현 (handoff/orig_2026-12-17-mgrade.md)
+DAY18 = {'BT-76'}  # 2026-12-18 1차 재고 보관 정리 (handoff/orig_2026-12-18-invpurge.md, 경위·질문 목록은 BT-76 자신)
 DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
@@ -154,7 +155,7 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-17' if no in DAY17 else '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-18' if no in DAY18 else '2026-12-17' if no in DAY17 else '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         if dom in ('stl', 'sou'): day = m.DAY[m.GROUP_OF[no]]
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)
