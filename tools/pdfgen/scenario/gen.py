@@ -11,7 +11,7 @@ import html, os, re, sys, glob
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-18 기준 · 1차 범위(1차 테이블 82개, 1차 배치 작업 45개) · '
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-18 기준 · 1차 범위(1차 테이블 82개, 1차 배치 작업 47개) · '
         '테스트 데이터 번호는 `docs/테스트데이터/` 엑셀과 같다 · 진입점은 지금 백엔드 코드(`backend/`)의 API 경로와 작업 코드')
 
 INTRO = [
@@ -142,7 +142,7 @@ S.append(('3. 예외 흐름', '1차에 클레임(2차)이 없어 취소·반품�
   '`POST /api/admin/waybills/{id}/shortage-confirmation`, `/api/admin/waybills/{id}/missing-reshipments`', 'DC-152 A, OC-312~OC-315, IM-126~IM-138', ''),
 ]))
 
-S.append(('4. 매일 도는 작업', '1차 배치 작업 45개 가운데 흐름 밖에서 데이터를 지키는 작업. 위반이나 실패는 고치지 않고 배치 감시 알림으로 담당 관리자에게 알린다.', [
+S.append(('4. 매일 도는 작업', '1차 배치 작업 47개 가운데 흐름 밖에서 데이터를 지키는 작업. 위반이나 실패는 고치지 않고 배치 감시 알림으로 담당 관리자에게 알린다.', [
  ('4-1', '매일 검증',
   '도메인마다 테이블 사이 조건(앱 검사로만 지키는 규칙)을 다시 대조하고, 결제 위반은 예외 수동 처리로 표시한다.',
   '읽기 위주, 결제 `PAY_PAYMENT_PROCESSING` 예외 표시',
@@ -160,15 +160,15 @@ S.append(('4. 매일 도는 작업', '1차 배치 작업 45개 가운데 흐름 
   '`SYS_STAT_DAILY_SALES`, `SYS_STAT_DAILY_MEMBER`, `PRD_SALES_DAILY_STAT`',
   '작업 `SYS_STAT_DAILY_AGGREGATE`, `PRD_SALES_AGGREGATE`', 'ST-8 A, PC-334~PC-338, IM-212~IM-224', '배치 실행 16'),
  ('4-5', '보존과 파기',
-  '회원 탈퇴 확정과 회원 개인정보 파기, 결제 만료 주문 삭제, 주문·결제·출고 개인정보 파기(주문 1건 = 트랜잭션 1개, 같은 날), 주문 10년 삭제, 알림·관리자·시스템 보관 정리, 월 파티션 관리. 파기 작업은 실패 한 번에 바로 알린다.',
+  '회원 탈퇴 확정과 회원 개인정보 파기, 결제 만료 주문 삭제, 주문·결제·출고 개인정보 파기(주문 1건 = 트랜잭션 1개, 같은 날), 주문 10년 삭제, 알림·관리자·시스템·재고 보관 정리, 상품 표시 내용 이력과 삭제한 사진 정리, 월 파티션 관리. 파기 작업은 실패 한 번에 바로 알린다.',
   '`MBR_MEMBER` 비식별화, `ORD_ORDER_DETAIL`·`PAY_PAYMENT`·`DLV_SHIPMENT` 개인정보 NULL·파기 일시, `SYS_PII_ARCHIVE`, `SYS_RESERVED_KEY`',
-  '작업 `MBR_WITHDRAWAL_BATCH`, `MBR_PII_PURGE`, `ORD_EXPIRED_ORDER_PURGE`, `ORD_PII_PURGE`, `ORD_TEN_YEAR_PURGE`, `SYS_RETENTION_PURGE`, `PARTITION_MAINTENANCE`', 'BT-25 A, BT-27 A, BT-66 A, BT-67 A, C-297 A', '주문 1의 파기 예정일 2031-11-20'),
+  '작업 `MBR_WITHDRAWAL_BATCH`, `MBR_PII_PURGE`, `ORD_EXPIRED_ORDER_PURGE`, `ORD_PII_PURGE`, `ORD_TEN_YEAR_PURGE`, `SYS_RETENTION_PURGE`, `INV_RETENTION_PURGE`, `PRD_RETENTION_PURGE`, `PARTITION_MAINTENANCE`', 'BT-25 A, BT-27 A, BT-66 A, BT-67 A, BT-76 A, BT-77 A, C-297 A', '주문 1의 파기 예정일 2031-11-20'),
 ]))
 
 FOUND = [
  ('배치 BT-66 A', '결제 만료 주문 30일 삭제를 하는 1차 작업이 없었다 → 새 1차 작업 `ORD_EXPIRED_ORDER_PURGE`(매일 03:45).'),
  ('배치 BT-67 A', '주문·결제·출고 개인정보 파기와 탈퇴 회원 주문 분리 보관을 하는 1차 작업이 없었다 → 새 1차 작업 `ORD_PII_PURGE`(매일 03:50, 주문 1건 = 트랜잭션 1개).'),
- ('배치 BT-68 A', '재고 등급 월 산정 `INV_GRADE`는 재고 정책명세에서 2차인데 1차 작업 목록에 남아 있었다 → 2차. 이때 1차 작업은 43개(지금은 재고 등급 기준 적용 BT-71, 수동 등급 만료 BT-75가 더해져 45개).'),
+ ('배치 BT-68 A', '재고 등급 월 산정 `INV_GRADE`는 재고 정책명세에서 2차인데 1차 작업 목록에 남아 있었다 → 2차. 이때 1차 작업은 43개(지금은 재고 등급 기준 적용 BT-71, 수동 등급 만료 BT-75, 재고·상품 보관 정리 BT-76·BT-77이 더해져 47개).'),
  ('구현 IM-715 A', '통합 테스트로 이 흐름을 따라가다 찾음: 판매 시작 시각에 판매 중으로 바꾸는 코드가 없어 새로 등록한 상품을 살 수 없었다 → 공개 시작 작업 `PRD_DISPLAY_START`가 이어서 처리.'),
  ('구현 IM-713 A', '통합 테스트의 매일 검증에서 찾음: 공통코드 시드가 로그 테이블 2개의 대상 칸을 상태 이력 대상 목록에 잘못 이어 거짓 위반이 나던 것 → 시드에서 뺌.'),
 ]

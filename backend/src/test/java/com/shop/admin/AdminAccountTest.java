@@ -436,7 +436,7 @@ class AdminAccountTest {
         jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         Map<String, Object> r3 = lastRun("SYS_RETENTION_PURGE");
         assertThat(r3.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
-        assertThat(r3.get("RESULT_SUMMARY_JSON").toString()).contains("\"verificationCodes\": " + due).contains("statusHist");
+        assertThat(r3.get("RESULT_SUMMARY_JSON").toString()).contains("\"verificationCodes\": " + due).contains("\"memberStatusHists\": 0");
         assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE TARGET_ID = ? AND VERIFICATION_TARGET_TYPE_CD = 'ADMIN'", id)).isZero();
 
         // 월 파티션: 시험 테이블에 40개월 전·이번 달 파티션 → 3개월 앞까지 3개 추가, 36개월 지난 1개 제거

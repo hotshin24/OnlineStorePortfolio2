@@ -4443,7 +4443,12 @@ _e = _h1213st('PC-357', '`PRD_STYLE_CONTENT.STORY_JSON` (새 칸), 고객 상품
  '`PRD_STYLE_CONTENT` 상세 문구 그룹에 `STORY_JSON`(JSON, NULL 허용, 1차, 확정 칸 비움 `P1_UNCONFIRMED_COLS`): 키 포인트, 소개 제목·본문, 코디 품번 목록, 핏 가이드(선택지·지금 핏, 사진 경로), 디테일 포인트(미디어 ID + 제목 + 설명), 원단 설명(미디어 ID + 제목 + 본문), 주의사항 목록. '
  '미디어 ID·품번은 값 참조(같은 스타일 미디어·보이는 스타일인지는 애플리케이션 검사). 고객 화면 글이라 영어. 표시 내용 이력 원천에 넣는 것은 상세 문구 유형을 다시 볼 때. DDL `V7__prd.sql` 새 칸, 상세 API `story`. 구현은 IM-438~IM-441.')
 C += [(_e[0], _e[1] + ' (2026-12-13)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-357, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+from q1218prdpurge import entry as _g1218  # 2026-12-18 교체한 옛 사진의 물리 삭제 (PC-358, 구현 IM-748 B, handoff/orig_2026-12-18-prdpurge.md, reviewelio24 계정)
+_e = _g1218('PC-358', 'IM-748', '`PRD_STYLE_MEDIA` 삭제 칸, `REPLACES_STYLE_MEDIA_ID`, 정책명세 미디어 보존 항',
+ 'PC-179 A의 "편집본·교체본이 가리키는 원천 행은 물리 삭제하지 않는다"에서 교체본을 뺀다. 파일 보존 일시가 지난 옛 사진은 교체본의 `REPLACES_STYLE_MEDIA_ID`와 세트 구성 `COMPONENT_PREVIEW_MEDIA_ID`를 비우고 지운다. 편집본(`SOURCE_STYLE_MEDIA_ID`)이 가리키는 원본은 남긴다. '
+ '컬럼·제약은 그대로. 지우는 작업은 배치 BT-77 A `PRD_RETENTION_PURGE`, 구현은 IM-746~IM-748.')
+C += [(_e[0], _e[1] + ' (2026-12-18)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-358, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')

@@ -124,6 +124,7 @@ shop:
       prd-price-approval-expiry: PT10M # 가격 결재 기한 경과 정리 (IM-139 A, 10분마다)
       sys-admin-inactive-lock: "0 0 3 * * *"   # 관리자 장기 미사용 잠금 (작업 목록 매일 03:00, AD-6 A, IM-209 A)
       prd-display-start: PT1M         # 상품 공개 시작 (IM-169 A, 작업 목록 1분마다)
+      prd-retention-purge: "0 35 4 * * *" # 상품 보관 정리 (IM-746 A, 매일 04:35)
       prd-daily-check: "0 10 5 * * *" # 상품 매일 검증 (IM-175 A, 매일 05:10)
       sys-notification-send: PT10S    # 알림 발송 (NT-28 A, 작업 목록 10초마다)
       sys-notification-result-inquiry: PT5M   # 알림 결과 조회 (NT-18 A, 5분마다)

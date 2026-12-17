@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 상품 보관 정리 (구현 IM-746 A~IM-748 B, 배치 BT-77 A) -->
+<mapper namespace="com.shop.product.mapper.ProductRetentionMapper">
+
+    <select id="findExpiredHists" resultType="long">
+        SELECT DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST
+         WHERE RETAIN_UNTIL_AT &lt; #{now} AND DISPLAY_CONTENT_HIST_ID &gt; #{after} ORDER BY DISPLAY_CONTENT_HIST_ID LIMIT #{limit}
+    </select>
+
+    <select id="lockExpiredHist" resultType="map">
+        SELECT DISPLAY_CONTENT_HIST_ID, CAPTURE_FILE_URL FROM PRD_DISPLAY_CONTENT_HIST
+         WHERE DISPLAY_CONTENT_HIST_ID = #{id} AND RETAIN_UNTIL_AT &lt; #{now} FOR UPDATE
+    </select>
+
+    <select id="countHistReferrers" resultType="int">
+        SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE REPLACED_BY_DISPLAY_CONTENT_HIST_ID = #{id}
+    </select>
+
+    <delete id="deleteHist">DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID = #{id}</delete>
+
+    <delete id="deleteHistStatus">DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_DISPLAY_CONTENT_HIST' AND TARGET_ID = #{id}</delete>
+
+    <select id="findExpiredMedia" resultType="long">
+        SELECT STYLE_MEDIA_ID FROM PRD_STYLE_MEDIA
+         WHERE DELETED_AT IS NOT NULL AND FILE_RETAIN_UNTIL_AT &lt; #{now} AND STYLE_MEDIA_ID &lt; #{before} ORDER BY STYLE_MEDIA_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="lockExpiredMedia" resultType="map">
+        SELECT STYLE_MEDIA_ID, MEDIA_URL, VIDEO_THUMBNAIL_URL, VIDEO_CAPTION_URL FROM PRD_STYLE_MEDIA
+         WHERE STYLE_MEDIA_ID = #{id} AND DELETED_AT IS NOT NULL AND FILE_RETAIN_UNTIL_AT &lt; #{now} FOR UPDATE
+    </select>
+
+    <select id="countDerivatives" resultType="int">SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE SOURCE_STYLE_MEDIA_ID = #{id}</select>
+
+    <select id="countOtherFileUsers" resultType="int">
+        SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID &lt;&gt; #{id} AND #{path} IN (MEDIA_URL, VIDEO_THUMBNAIL_URL, VIDEO_CAPTION_URL)
+    </select>
+
+    <update id="clearReplaces">
+        UPDATE PRD_STYLE_MEDIA SET REPLACES_STYLE_MEDIA_ID = NULL,
+               UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
+         WHERE REPLACES_STYLE_MEDIA_ID = #{id}
+    </update>
+
+    <!-- 삭제한 미디어는 화면이 이미 NULL처럼 다룬다 (PC-158 A) -->
+    <update id="clearSetPreviews">
+        UPDATE PRD_SET_COMPONENT SET COMPONENT_PREVIEW_MEDIA_ID = NULL,
+               UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
+         WHERE COMPONENT_PREVIEW_MEDIA_ID = #{id}
+    </update>
+
+    <delete id="deleteMedia">DELETE FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = #{id}</delete>
+</mapper>

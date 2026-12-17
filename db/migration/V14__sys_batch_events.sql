@@ -217,14 +217,18 @@ BEGIN
   END IF;
 END$$
 
--- 시스템 보관 기한 정리 SYS_RETENTION_PURGE (매일 04:55, SY-19 A, BT-32 A, IM-210 A): 이번에는 인증번호 7일만.
--- 상태 이력은 대상별 보관 기간이 [미정]이라 건너뛰고, 분리 보관 테이블은 1차 DDL에 없다. 결과 요약에 적는다
+-- 시스템 보관 기한 정리 SYS_RETENTION_PURGE (매일 04:55, SY-19 A, BT-32 A, IM-210 A): 인증번호 7일, 탈퇴 회원의 상태 이력(탈퇴 확정 + 3년, SY-73 A),
+-- 승인 전에 지운 스타일의 상태 이력(삭제 + 1년, SY-74 A. 승인 전에는 컬러·SKU 이력이 생기지 않는다). 나머지 대상의 이력은 원래 행을 지우는 작업이 함께 지운다.
+-- 분리 보관 테이블은 1차 DDL에 없다. 결과 요약에 적는다
 CREATE PROCEDURE SYS_RETENTION_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
   DECLARE n INT DEFAULT 0;
   DECLARE v_codes INT DEFAULT 0;
+  DECLARE v_members INT DEFAULT 0;
+  DECLARE v_styles INT DEFAULT 0;
   DECLARE k_code INT;
+  DECLARE k_member INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -237,8 +241,22 @@ BEGIN
       DELETE FROM SYS_VERIFICATION_CODE WHERE COALESCE(VERIFIED_AT, INVALIDATED_AT, EXPIRES_AT) < NOW(6) - INTERVAL k_code DAY LIMIT 1000;
       SET n = ROW_COUNT(); SET v_codes = v_codes + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
+    CALL SYS_POLICY_INT('SYSTEM_POLICY', 'STATUS_HIST_MEMBER_RETENTION', k_member);
+    REPEAT
+      DELETE FROM SYS_STATUS_HIST
+       WHERE TARGET_TABLE_NM = 'MBR_MEMBER'
+         AND TARGET_ID IN (SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN' AND WITHDRAWN_AT < CURDATE() - INTERVAL k_member YEAR) LIMIT 1000;
+      SET n = ROW_COUNT(); SET v_members = v_members + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+    UNTIL n < 1000 END REPEAT;
+    REPEAT
+      DELETE FROM SYS_STATUS_HIST
+       WHERE TARGET_TABLE_NM = 'PRD_STYLE'
+         AND TARGET_ID IN (SELECT SOURCE_ROW_ID FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'STYLE_NO' AND SOURCE_TABLE_NM = 'PRD_STYLE'
+                              AND RESERVE_REASON_CD = 'PRE_APPROVAL_DELETE' AND CREATED_AT < CURDATE() - INTERVAL 1 YEAR) LIMIT 1000;
+      SET n = ROW_COUNT(); SET v_styles = v_styles + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+    UNTIL n < 1000 END REPEAT;
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
-         JSON_OBJECT('verificationCodes', v_codes, 'statusHist', 'skipped: retention per target undecided (SY-3 A)', 'piiArchive', 'skipped: table not in phase 1 DDL'));
+         JSON_OBJECT('verificationCodes', v_codes, 'memberStatusHists', v_members, 'deletedStyleStatusHists', v_styles, 'piiArchive', 'skipped: table not in phase 1 DDL'));
   END IF;
 END$$
 
