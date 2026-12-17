@@ -61,6 +61,7 @@ _V13 = {'CL-105', 'CL-106'}; DAY13 |= _V13; LATE_FIRST.update({k: 'CL-105' for k
 DAY15 = {'AD-52', 'AD-53'}; LATE_FIRST.update({k: 'AD-52' for k in DAY15})  # 2026-12-15 구현이 관리자 설계로 넘긴 일 (handoff/orig_2026-12-15-admimpl.md)
 _A15 = {'NT-62', 'NT-63', 'BT-69'}; DAY15 |= _A15; LATE_FIRST.update({k: '회원 C-301' for k in _A15})  # 2026-12-15 광고 수신 처리 결과 통지 빈 곳 (handoff/orig_2026-12-15-adnotice.md, 경위·질문 목록은 회원 C-301 경위)
 DAY17 = {'NT-64', 'BT-70'}; LATE_FIRST.update({'NT-64': '구현 결정 IM-600', 'BT-70': '구현 결정 IM-600'})  # 2026-12-17 1차 배치 작업 8개 구현 (handoff/orig_2026-12-17-batch.md)
+DAY17 |= {'BT-71'}; LATE_FIRST['BT-71'] = '구현 결정 IM-632'  # 2026-12-17 재고 등급 기준 구현 (handoff/orig_2026-12-17-grade.md)
 DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)

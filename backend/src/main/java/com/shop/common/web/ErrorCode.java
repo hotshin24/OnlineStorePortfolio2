@@ -254,6 +254,9 @@ public enum ErrorCode {
     EXCEL_FILE_INVALID(HttpStatus.BAD_REQUEST),            // 엑셀 파일 형식·머리줄·줄 수 오류 (구현 IM-623 A)
     EXCEL_ROWS_INVALID(HttpStatus.BAD_REQUEST),            // 틀린 줄이 있어 파일 전체 거부, errors에 줄 번호와 이유 (IM-623 A, 창고 WC-11 A)
     STOCK_GRADE_STANDARD_MISSING(HttpStatus.CONFLICT),     // 오늘 유효한 "등급 없음" 기준 행이 없어 새 현재고 행을 만들 수 없음 (IM-621 A)
+    GRADE_STANDARD_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 재고 등급 기준 (구현 IM-632 A)
+    GRADE_STANDARD_INVALID(HttpStatus.BAD_REQUEST),        // 재고 등급 기준 입력 오류
+    GRADE_STANDARD_CONFLICT(HttpStatus.CONFLICT),          // 시작 전 버전이 이미 있음, 화면에서 본 버전이 아님, 같은 시작일, 이미 시작·취소한 버전 (IM-634 A, IM-635 A)
     OPENING_STOCK_INVALID(HttpStatus.BAD_REQUEST),         // 기초 재고 입력 오류 (IM-622 A)
     OPENING_STOCK_EXISTS(HttpStatus.CONFLICT),             // 이미 원장이 있는 현재고 (재고 IC-82 A)
     OPENING_STOCK_NOT_FOUND(HttpStatus.NOT_FOUND),         // 정정할 기초 재고 원장이 없음

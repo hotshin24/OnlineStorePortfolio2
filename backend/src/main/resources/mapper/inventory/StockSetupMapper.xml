@@ -8,8 +8,9 @@
         AND g.APPLY_START_DT &lt;= #{baseDt} AND (g.APPLY_END_DT IS NULL OR g.APPLY_END_DT &gt;= #{baseDt})
     </sql>
 
+    <!-- 공유 잠금: 새 기본값을 적용하는 트랜잭션(GradeStandardService)과 차례를 맞춘다 (구현 IM-634 A) -->
     <select id="countNoneStandard" resultType="int">
-        SELECT COUNT(*) FROM INV_STOCK_GRADE_STANDARD g WHERE <include refid="noneStandard"/>
+        SELECT COUNT(*) FROM INV_STOCK_GRADE_STANDARD g WHERE <include refid="noneStandard"/> FOR SHARE
     </select>
 
     <!-- 새 행의 안전 재고·리오더 기준은 "등급 없음" 기준의 값. 고객 출고를 하지 않는 창고는 보관 센터 기본값 (IC-309 A, IC-312 A, IC-459 A) -->

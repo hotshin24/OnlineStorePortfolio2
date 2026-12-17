@@ -136,6 +136,8 @@ BUSAN_EVERY = 9
 SET_STYLE = ('Crew Neck Top and Trousers Set', 'Long Sleeve Crew Neck Top', 'Fold Over Trousers', 690000, ['S', 'M', 'L'])
 
 
+DEMO_SAFETY, DEMO_REORDER = 2, 4   # 데모 현재고와 "등급 없음" 기준의 안전 재고·리오더 기준
+
 def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     bloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 2)
     iloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
@@ -554,8 +556,8 @@ def build(src):
                 sk_st = copy.deepcopy(tmpl['STOCK'])
                 orderable = max(normal - 2, 0)
                 sk_st.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=1, LOCATION_ID=loc['LOCATION_ID'], SKU_ID=skid, NORMAL_QTY=normal, DEFECTIVE_QTY=0,
-                             INSPECTION_PENDING_QTY=0, HOLD_QTY=0, RESERVED_QTY=0, ALLOCATED_QTY=0, SAFETY_STOCK_QTY=2, SAFETY_STOCK_MANUAL_YN='N',
-                             SAFETY_STOCK_MANUAL_END_DT=None, REORDER_POINT_QTY=4, FIRST_SELLABLE_AT='2026-11-01 00:00:00',
+                             INSPECTION_PENDING_QTY=0, HOLD_QTY=0, RESERVED_QTY=0, ALLOCATED_QTY=0, SAFETY_STOCK_QTY=DEMO_SAFETY, SAFETY_STOCK_MANUAL_YN='N',
+                             SAFETY_STOCK_MANUAL_END_DT=None, REORDER_POINT_QTY=DEMO_REORDER, FIRST_SELLABLE_AT='2026-11-01 00:00:00',
                              SOLD_OUT_AT='2026-11-01 00:00:00' if orderable == 0 else None, STOCK_GRADE_CANDIDATE_CD=None,
                              STOCK_GRADE_CANDIDATE_MONTH_CNT=None, STOCK_QUANTITY_CHANGED_AT='2026-11-01 00:00:00', LAST_INBOUND_AT='2026-10-30 15:00:00',
                              LAST_OUTBOUND_AT=None, CREATED_AT='2026-10-30 15:00:00')
@@ -594,9 +596,13 @@ def build(src):
         for w in (1, 2):
             if (k['SKU_ID'], w) in have_st: continue
             z = copy.deepcopy(have_st[(k['SKU_ID'], 3 - w)])
-            z.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=w, LOCATION_ID=None, NORMAL_QTY=0, SAFETY_STOCK_QTY=0, REORDER_POINT_QTY=None, FIRST_SELLABLE_AT=None,
+            z.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=w, LOCATION_ID=None, NORMAL_QTY=0, SAFETY_STOCK_QTY=DEMO_SAFETY, REORDER_POINT_QTY=DEMO_REORDER, FIRST_SELLABLE_AT=None,
                      SOLD_OUT_AT=None, LAST_INBOUND_AT=None, LAST_OUTBOUND_AT=None, STOCK_GRADE_CD=None, STOCK_GRADE_EVAL_YM=None)
             rows['INV_STOCK'].append(z)
+    # 등급은 2차 월 배치가 매긴다: 1차 데모 현재고는 모두 등급 없음 (재고 IC-317 A, 구현 IM-632 A)
+    for x in rows['INV_STOCK']:
+        x.update({c: None for c in ('STOCK_GRADE_CD', 'STOCK_GRADE_EVAL_YM', 'STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})
+        assert (x['SAFETY_STOCK_QTY'], x['REORDER_POINT_QTY']) == (DEMO_SAFETY, DEMO_REORDER), x
     r1 = copy.deepcopy(tmpl['REQUEST'])
     r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
               TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))
@@ -626,6 +632,9 @@ if __name__ == '__main__':
         t = dict(T[tn], cols=[c for c in T[tn]['cols'] if c[0] in have[tn]])
         for r in rows[tn]:
             out.append(SEED.insert(t, r)); n += 1
+    # 시드의 "등급 없음" 기준을 데모 현재고와 같은 값으로 (구현 IM-632 A). 이미 같아 적용할 것이 없으므로 적용 완료로 둔다
+    out.append(f"UPDATE INV_STOCK_GRADE_STANDARD SET DEFAULT_SAFETY_STOCK_QTY = {DEMO_SAFETY}, DEFAULT_REORDER_POINT_QTY = {DEMO_REORDER}, STORAGE_DEFAULT_SAFETY_STOCK_QTY = {DEMO_SAFETY}, "
+               f"STORAGE_DEFAULT_REORDER_POINT_QTY = {DEMO_REORDER}, DEFAULTS_APPLIED_AT = '2026-10-31 00:05:00', DEFAULTS_APPLIED_STOCK_CNT = 0 WHERE STANDARD_GRADE_CD = 'NONE';")
     out.append('SET FOREIGN_KEY_CHECKS = 1;')
     head = ('-- 로컬 화면용 데모 데이터 (구현 결정 IM-337 A, IM-344 A). 생성기 tools/pdfgen/ddl/demo_sql.py 출력이라 직접 고치지 않는다.\n'
             '-- 빈 DB(Flyway 적용 뒤)에 한 번 넣는다. 회원·관리자 비밀번호·암호문은 backend ./gradlew demoSeed가 .env 키로 덮어쓴다.\n')

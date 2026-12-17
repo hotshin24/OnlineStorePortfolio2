@@ -37,8 +37,8 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1779);   // 알림 종류 ORD_SUPPLY_DEADLINE_ALERT (NT-64 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(505);   // SKU 사이즈는 체계마다 그룹이 달라 뺌 (IM-566 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027 (구현 IM-545 A)
-        // 배치 작업 43행 = 1차 작업 목록 (배치 BT-58~BT-68, BT-66·BT-67로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양 (IM-80 B)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(43);
+        // 배치 작업 44행 = 1차 작업 목록 (재고 등급 기준 적용 BT-71, 배치 BT-58~BT-68, BT-66·BT-67로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양 (IM-80 B)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(44);
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행(AD-38 A) + 늦은 권한 4(재고 조정 승인 IM-314 A, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결 (AD-40 B·AD-45 A, 구현 IM-313 A·IM-387 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);

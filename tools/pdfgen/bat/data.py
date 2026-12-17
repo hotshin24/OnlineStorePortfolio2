@@ -248,7 +248,7 @@ CONFIRM = [
  ('테이블 이름', '2개 모두 후보 (`SYS_BATCH_JOB`, `SYS_BATCH_RUN`, BT-20 A). 다른 도메인은 실행 ID를 값으로만 가리켜 이름을 바꿔도 FK는 없다.', '테이블 2개'),
  ('파기 기록 보관 기간 [닫힘]', '2026-12-06 법률 검토로 닫음: 법정 보관 기간은 없고, 연 1회 내부 관리계획 이행 점검(안전성 확보조치 기준 4조 4항) 증빙 기준으로 정책값 `PII_PURGE_RUN_RETENTION_PERIOD` 36개월 (BT-25 A, BT-26 A).', '`PII_PURGE_YN`'),
  ('정책값 [닫힘]', '2026-12-13 닫음: 구현 설정값을 [예]로 적고(CM-40 A) 지금 값으로 확정했다(공통코드 CM-51 A). 연속 실패 3회, 빠진 실행 여유 10분, 재알림 60분.', '`BATCH_POLICY`'),
- ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A). 같은 날 1차 테이블과 대조해 5개를 2차로, 2개를 지워 1차 42개 (BT-58~BT-65), 이어 파기 작업 2개를 더하고 재고 등급 월 산정을 2차로 내려 1차 43개 (BT-66~BT-68).', '`SYS_BATCH_JOB` 시드'),
+ ('1차 작업 목록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 지금 1차 작업 49개(코드·주기·기대 간격·한도)를 그대로 확정했다. 바꿀 때는 작업 행 UPDATE (BT-56 A). 같은 날 1차 테이블과 대조해 5개를 2차로, 2개를 지워 1차 42개 (BT-58~BT-65), 이어 파기 작업 2개를 더하고 재고 등급 월 산정을 2차로 내려 1차 43개 (BT-66~BT-68). 2026-12-17 재고 등급 기준 적용 작업을 더해 44개 (BT-71).', '`SYS_BATCH_JOB` 시드'),
  ('알림 넘김 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 알림 종류 `SYS_BATCH_MONITOR_ALERT`와 알림 작업 4개로 반영됐다 (알림 NT-28 A, 구현 IM-252 A).', 'NTF 도메인'),
  ('공통 프로시저 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 구현 `V14__sys_batch_events.sql`이 공통 프로시저 3개를 만들었다 (구현 IM-209 A, IM-210 A).', '구현 단계'),
 ]
@@ -370,6 +370,8 @@ JOBS = [
  # 2026-12-13 1차 통합 시나리오에서 찾은 파기 작업 2개 (BT-66 A, BT-67 A): 1차 시드 번호를 지키려고 1차 끝(PAY_MONITOR 뒤)에 둔다
  ('ORD_EXPIRED_ORDER_PURGE', '결제 만료 주문 삭제 (만료일 + 30일, 결제 거래 행 포함, 주문번호·결제번호는 재사용 금지 값으로)', 'ORD', _D, '매일 03:45', 1440, 60, 10, 'Y', 0, None, None, '주문 3-5 A, 공통코드 CM-42 A·CM-53 A, 결제 파티션과 행 삭제 1항, BT-66 A'),
  ('ORD_PII_PURGE', '주문·결제·출고 개인정보 파기 (파기 예정일, 같은 날 같은 트랜잭션, 탈퇴 회원 주문 분리 보관 포함)', 'ORD', _D, '매일 03:50', 1440, 60, 10, 'Y', 0, None, None, '주문 10-1 A·10-11 A, 결제 보유와 파기 3항, 배송 개인정보 보유와 파기 2·4항, BT-67 A'),
+ # 2026-12-17 재고 등급 기준 구현에서 더한 작업 (BT-71 A, 구현 IM-634 A): 1차 시드 번호를 지키려고 끝에 둔다
+ ('INV_GRADE_STANDARD_APPLY', '재고 등급 기준 새 기본값 적용', 'INV', _M, '매일 00:05', 1440, 10, 5, 'Y', 0, None, None, '재고 IC-315 A, IC-463 A, BT-71 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -393,5 +395,5 @@ JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC',
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 43, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1
+assert len(JOBS_P1) == 44, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A로 +1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

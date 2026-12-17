@@ -35,6 +35,16 @@
                  WHERE l.STOCK_LEDGER_REASON_CD IN ('RETURNED_INBOUND', 'RETURNED_INSPECTION') AND l.WAYBILL_ID IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM DLV_WAYBILL w WHERE w.WAYBILL_ID = l.WAYBILL_ID)
             </when>
+            <!-- 오늘 유효한 "등급 없음" 기준이 정확히 하나이고, 시작한 지 하루가 지나도록 현재고에 적용되지 않은 기준이 없음 (IC-309 A, IC-463 A, 구현 IM-634 A) -->
+            <when test="rule == 'GRADE_STANDARD_APPLY'">
+                SELECT CONCAT('INV_STOCK_GRADE_STANDARD:', g.STOCK_GRADE_STANDARD_ID) AS K FROM INV_STOCK_GRADE_STANDARD g
+                 WHERE g.STANDARD_GRADE_CD = 'NONE' AND g.DELETED_AT IS NULL AND g.USE_YN = 'Y' AND g.DEFAULTS_APPLIED_AT IS NULL
+                   AND g.APPLY_START_DT &lt; CURRENT_DATE AND (g.APPLY_END_DT IS NULL OR g.APPLY_END_DT &gt;= CURRENT_DATE)
+                UNION ALL
+                SELECT 'INV_STOCK_GRADE_STANDARD:NONE' FROM (SELECT COUNT(*) AS N FROM INV_STOCK_GRADE_STANDARD g
+                 WHERE g.STANDARD_GRADE_CD = 'NONE' AND g.DELETED_AT IS NULL AND g.USE_YN = 'Y'
+                   AND g.APPLY_START_DT &lt;= CURRENT_DATE AND (g.APPLY_END_DT IS NULL OR g.APPLY_END_DT &gt;= CURRENT_DATE)) t WHERE t.N &lt;&gt; 1
+            </when>
             <!-- 사용 중인 창고마다 SKU의 현재고 행이 있음 (재고 2-2 A, 구현 IM-620 A) -->
             <when test="rule == 'STOCK_ROW_MISSING'">
                 SELECT CONCAT('PRD_SKU:', k.SKU_ID) AS K FROM PRD_SKU k JOIN SCM_WAREHOUSE w ON w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
@@ -46,13 +56,13 @@
                 SELECT CONCAT('INV_STOCK:', s.STOCK_ID) AS K FROM INV_STOCK s JOIN SCM_LOCATION l ON l.LOCATION_ID = s.LOCATION_ID
                  WHERE l.WAREHOUSE_ID &lt;&gt; s.WAREHOUSE_ID OR l.LOCATION_USAGE_CD &lt;&gt; 'STORAGE_PICKING' OR l.USE_YN &lt;&gt; 'Y' OR l.DELETED_AT IS NOT NULL
             </when>
-            <!-- 같은 등급의 적용 기간은 겹치지 않음 (IC-314 B). 지난 버전을 고치지 않는 것은 수정 이력 대조라 다음 검증 범위 -->
+            <!-- 같은 등급의 적용 기간은 겹치지 않음 (IC-314 B). 시작 전에 취소한 버전(사용 안 함)은 뺀다 (구현 IM-635 A). 지난 버전을 고치지 않는 것은 수정 이력 대조라 다음 검증 범위 -->
             <otherwise>
                 SELECT CONCAT('INV_STOCK_GRADE_STANDARD:', a.STOCK_GRADE_STANDARD_ID) AS K
                   FROM INV_STOCK_GRADE_STANDARD a JOIN INV_STOCK_GRADE_STANDARD b
                     ON b.STANDARD_GRADE_CD = a.STANDARD_GRADE_CD AND b.STOCK_GRADE_STANDARD_ID &gt; a.STOCK_GRADE_STANDARD_ID
-                   AND b.DELETED_AT IS NULL
-                 WHERE a.DELETED_AT IS NULL
+                   AND b.DELETED_AT IS NULL AND b.USE_YN = 'Y'
+                 WHERE a.DELETED_AT IS NULL AND a.USE_YN = 'Y'
                    AND a.APPLY_START_DT &lt;= COALESCE(b.APPLY_END_DT, '9999-12-31') AND b.APPLY_START_DT &lt;= COALESCE(a.APPLY_END_DT, '9999-12-31')
             </otherwise>
         </choose>

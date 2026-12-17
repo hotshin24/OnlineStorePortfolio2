@@ -77,6 +77,15 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "요청 값이 올바르지 않습니다.");
     }
 
+    /** 필수 조회 조건·파일이 없음: 400과 빠진 칸 이름 (전에는 처리하지 못한 오류 500, 2026-12-17) */
+    @ExceptionHandler({org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    public ProblemDetail missingParam(Exception e) {
+        String name = e instanceof org.springframework.web.bind.MissingServletRequestParameterException m ? m.getParameterName()
+                : ((org.springframework.web.multipart.support.MissingServletRequestPartException) e).getRequestPartName();
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "필수 값이 없습니다: " + name);
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ProblemDetail notFound(NoResourceFoundException e) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "없는 주소입니다.");
