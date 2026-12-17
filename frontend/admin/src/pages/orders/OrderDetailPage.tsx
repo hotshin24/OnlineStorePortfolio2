@@ -5,7 +5,7 @@ import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { can, useMe } from "../../lib/session";
 import { isApiError } from "../../lib/api";
-import { fetchNotifications, fetchOrder, type Row, type Unmasked } from "../../lib/orders";
+import { fetchNotifications, fetchOrder, RETURNABLE, type Unmasked } from "../../lib/orders";
 import { date, dateTime, num, phone, won } from "../../lib/format";
 import {
   DELIVERY_FEE_DISCOUNT_REASON, DELIVERY_PLACE, ENTRANCE_ACCESS_METHOD, HOLD_REASON, HOLD_RELEASE_REASON, ITEM_STATUS_REASON, label, ORDER_ITEM_STATUS,
@@ -13,16 +13,16 @@ import {
   SHIPMENT_STATUS, WAYBILL_STATUS, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_SEND_STATUS, NOTIFICATION_TYPE,
 } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { AddressDialog, HoldDialog, ReleaseDialog, ResendDialog, ReturnDialog, UnmaskDialog } from "./OrderDialogs";
+import { AddressDialog, HoldDialog, ReleaseDialog, ResendDialog, UnmaskDialog } from "./OrderDialogs";
+import { ReturnDialog } from "./ReturnDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
 // 관리자 02 주문 상세 (설계 관리자_주문_화면.pdf 상세 ①~⑮ 중 1차, 구현 IM-552 A~IM-557 A).
 // 상세를 여는 것도 개인정보 조회라 조회 사유가 있어야 읽는다 (VIEW 1행). 처리 단추는 권한이 있을 때만 보인다.
-type Open = "hold" | "release" | "unmask" | "address" | "resend" | { returnItem: Row } | null;
+type Open = "hold" | "release" | "unmask" | "address" | "resend" | { returnItemId: number } | null;
 
-const RETURNABLE = ["DELIVERED", "PURCHASE_CONFIRMED"];
 /** 보류를 걸 수 있는 주문 상태 (결제 완료 뒤 출고 전 상품이 남음, IM-401 A). 서버가 최종 판단 */
 const HOLDABLE = ["PAID", "SHIPMENT_REQUESTED", "PARTIALLY_SHIPPED"];
 /** 배송지를 바꿀 수 있는 주문 상태 (출고 전, 작업 지시 여부는 서버가 판단, IM-404 A) */
@@ -83,6 +83,7 @@ export function OrderDetailPage() {
   // 결제·환불 요청은 결제 화면 상세로 (관리자 03, IM-565 A)
   const canPay = can(me, "PAY_PAYMENT");
   const close = () => setOpen(null);
+  const returning = open && typeof open === "object" ? data.items.find((i) => Number(i.ORDER_ITEM_ID) === open.returnItemId) : undefined;
   const u = unmasked;
 
   return (
@@ -198,7 +199,7 @@ export function OrderDetailPage() {
                     {canReturn && (
                       <td>
                         {RETURNABLE.includes(String(i.ORDER_ITEM_STATUS_CD)) && remain > 0 && (
-                          <button type="button" className={styles.tool} onClick={() => setOpen({ returnItem: i })}>
+                          <button type="button" className={styles.tool} onClick={() => setOpen({ returnItemId: Number(i.ORDER_ITEM_ID) })}>
                             반품 확인
                           </button>
                         )}
@@ -505,7 +506,16 @@ export function OrderDetailPage() {
       {open === "unmask" && <UnmaskDialog orderNo={orderNo} guest={guest} onClose={close} onDone={(x) => setUnmasked((prev) => ({ ...prev, ...x }))} />}
       {open === "address" && <AddressDialog order={o} onClose={close} />}
       {open === "resend" && <ResendDialog orderNo={orderNo} onClose={close} />}
-      {open && typeof open === "object" && <ReturnDialog orderNo={orderNo} item={open.returnItem} onClose={close} />}
+      {returning && (
+        <ReturnDialog
+          target={{
+            orderItemId: Number(returning.ORDER_ITEM_ID), name: `${returning.STYLE_NM} ${returning.COLOR_DISPLAY_NM}/${returning.SIZE_NM}`,
+            remain: Number(returning.ORDER_QTY) - Number(returning.CANCELED_QTY ?? 0) - Number(returning.RETURNED_QTY ?? 0),
+            rowVersion: Number(returning.ROW_VERSION_NO), deliveredAt: returning.DELIVERED_AT,
+          }}
+          onClose={close}
+        />
+      )}
     </>
   );
 }

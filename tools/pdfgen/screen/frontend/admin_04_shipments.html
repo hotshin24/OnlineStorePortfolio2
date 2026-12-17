@@ -67,6 +67,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │     p.alert 출발이 막힌 사유 (SHIPMENT_MANUAL_CHECK_REASON) · WRITE 없으면 p.small 보기만
 ├─ section 요청 상품 (IM-579 A)  table 상품(상품명 · 컬러 / 사이즈 · 품번·SKU) | 요청 | 담음 | 출고 | 결품 | 취소 | 남음 | 처리
 │   [피킹 결품] (주문 원인 요청, 출고 대기·창고 작업 중·일부 출고, 남은 수량 &gt; 0) → PickShortageDialog
+│   [반품 확인] (DLV_SHIPMENT WRITE, 출고 수량 &gt; 0, 주문 상품 배송 완료·구매 확정, 남은 수량, IM-728 A) → orders/ReturnDialog
 ├─ section 출고·운송장  출고마다 p.lead 출고번호 · 상태 · 출발 일시
 │   table 송장번호 | 상태 | 박스 | 포장 확인 | 배송 완료 | 담긴 상품 (담음·미수령·재발송·실제 인도) | 처리
 │     출발 전: [포장 확인] → PackDialog

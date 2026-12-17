@@ -74,7 +74,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   UnmaskDialog   볼 항목 ☐ 주문자 · ☐ 수령인 · ☐ 배송지        → POST unmask (사유 머리글)
   AddressDialog  수령인·휴대폰 · 우편번호 찾기(ui/PostcodeDialog, 카카오)
                  · 도로명·상세 · 배송 장소·공동현관 · 요청자·경로·본인 확인 → PUT delivery-address
-  ReturnDialog   반품 수량·정상 · 접수 경로(전화·이메일)·일시 · 창고 도착 일자
+  ReturnDialog.tsx (관리자 04와 같이 씀, IM-728 A)  반품 수량·정상 · 접수 경로(전화·이메일)·고객센터 접수 일시(비워 둠, 필수) · 창고 도착 일자
                                                           → POST order-items/{id}/withdrawal-returns
   ResendDialog   → POST contract-document/resend (3번까지)
   저장 성공: 응답 상세로 캐시 교체 + 목록 무효 · 409 행 버전: 상세 다시 읽고 안내

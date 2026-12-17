@@ -7,16 +7,17 @@ import { can, useMe } from "../../lib/session";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { fetchShipment, itemName, toPack, type ShipmentUnmasked } from "../../lib/shipments";
-import type { Row } from "../../lib/orders";
+import { RETURNABLE, type Row } from "../../lib/orders";
 import { date, dateTime, num, phone } from "../../lib/format";
 import {
   BOX_SIZE, DELIVERY_SERVICE_TYPE, DLV_STATUS_CHANGE_REASON, HISTORY_EVENT_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_MANUAL_CHECK_REASON,
-  SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
+  ORDER_ITEM_STATUS, SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
 } from "../../config/codes";
 import {
   BoxDialog, CreateShipmentDialog, DeliverDialog, DispatchDialog, PackDialog, PickShortageDialog, ReleaseDialog, ReshipDialog, RevertDialog,
   ShipmentUnmaskDialog, ShortageDialog,
 } from "./ShipmentDialogs";
+import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -30,10 +31,14 @@ type Open =
   | { k: "deliver"; waybill: Row; shippedAt: unknown }
   | { k: "shortage" | "reship"; waybill: Row; lines: Row[] }
   | { k: "pick"; item: Row }
+  | { k: "return"; orderItemId: number }
   | null;
 
 /** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
 const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
+
+/** 반품할 수 있는 남은 수량: 주문 − 취소 − 이미 반품 (주문 상품 기준, 분할 출고여도 주문 상품 전체, IM-728 A) */
+const returnLeft = (i: Row) => Number(i.ORDER_QTY ?? 0) - Number(i.ORDER_CANCELED_QTY ?? 0) - Number(i.ORDER_RETURNED_QTY ?? 0);
 
 export function ShipmentDetailPage() {
   const { id = "" } = useParams();
@@ -80,6 +85,7 @@ export function ShipmentDetailPage() {
   const packLeft = data.items.some((i) => toPack(i) > 0);
   const held = Number(r.ACTIVE_HOLD_CNT ?? 0) > 0;
   const close = () => setOpen(null);
+  const returning = open?.k === "return" ? data.items.find((i) => Number(i.ORDER_ITEM_ID) === open.orderItemId) : undefined;
 
   // 출고 작업 단계 (IM-577 A): 지금 할 수 있는 단계만 단추를 켠다
   const steps: { no: string; text: string; on: boolean; done: boolean; act?: () => void; note?: string }[] = [
@@ -221,6 +227,8 @@ export function ShipmentDetailPage() {
                       {i.STYLE_NO ?? ""} {i.SKU_NO ? `· ${i.SKU_NO}` : ""}
                       {i.BUNDLE_DELIVERY_YN === "N" && " · 묶음 배송 불가"}
                       {i.LAST_OUT_OF_STOCK_AT && ` · 마지막 결품 ${dateTime(i.LAST_OUT_OF_STOCK_AT)}`}
+                      {i.ORDER_ITEM_STATUS_CD && ` · 주문 상품 ${label(ORDER_ITEM_STATUS, i.ORDER_ITEM_STATUS_CD)}`}
+                      {Number(i.ORDER_RETURNED_QTY ?? 0) > 0 && ` · 반품 ${num(i.ORDER_RETURNED_QTY)}`}
                     </div>
                   </td>
                   <td className={table.num}>{num(i.REQUEST_QTY)}</td>
@@ -233,6 +241,11 @@ export function ShipmentDetailPage() {
                     {canWrite && r.REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
                       <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pick", item: i })}>
                         피킹 결품
+                      </button>
+                    )}
+                    {canWrite && Number(i.SHIPPED_QTY ?? 0) > 0 && RETURNABLE.includes(String(i.ORDER_ITEM_STATUS_CD)) && returnLeft(i) > 0 && (
+                      <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "return", orderItemId: Number(i.ORDER_ITEM_ID) })}>
+                        반품 확인
                       </button>
                     )}
                   </td>
@@ -387,6 +400,15 @@ export function ShipmentDetailPage() {
       {open?.k === "pack" && <PackDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "dispatch" && <DispatchDialog shipment={open.shipment} waybillCnt={pendingWaybills.length} onClose={close} />}
       {open?.k === "pick" && <PickShortageDialog item={open.item} onClose={close} />}
+      {returning && (
+        <ReturnDialog
+          target={{
+            orderItemId: Number(returning.ORDER_ITEM_ID), name: itemName(returning), remain: returnLeft(returning),
+            rowVersion: Number(returning.ORDER_ITEM_ROW_VERSION_NO), deliveredAt: returning.ORDER_DELIVERED_AT,
+          }}
+          onClose={close}
+        />
+      )}
       {open?.k === "deliver" && <DeliverDialog waybill={open.waybill} shippedAt={open.shippedAt} onClose={close} />}
       {open?.k === "revert" && <RevertDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "shortage" && <ShortageDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}

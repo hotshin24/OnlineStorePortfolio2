@@ -7,11 +7,10 @@ import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import {
-  changeAddress, confirmReturn, holdOrder, releaseOrder, resendContract, unmaskOrder,
-  type AddressInput, type OrderDetail, type ReturnResult, type Row, type Unmasked,
+  changeAddress, holdOrder, releaseOrder, resendContract, unmaskOrder,
+  type AddressInput, type OrderDetail, type Row, type Unmasked,
 } from "../../lib/orders";
 import { ACCESS_REASON, DELIVERY_PLACE, ENTRANCE_ACCESS_METHOD, HOLD_REASON, HOLD_RELEASE_REASON, label, REQUEST_CHANNEL, REQUESTER_TYPE } from "../../config/codes";
-import { won } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -241,75 +240,6 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
   );
 }
 
-function nowLocal(): string {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
-}
-
-/** 고객 철회 반품 확인 (설계 화면 머리 1차 반품 확인, 출고 권한·창고 범위, OC-371 A, PYC-219 B, IC-544 A, IM-390 A) */
-export function ReturnDialog({ orderNo, item, onClose }: { orderNo: string; item: Row; onClose: () => void }) {
-  const saved = useSaved(orderNo);
-  const remain = Number(item.ORDER_QTY) - Number(item.CANCELED_QTY ?? 0) - Number(item.RETURNED_QTY ?? 0);
-  const [qty, setQty] = useState(String(remain));
-  const [normal, setNormal] = useState(String(remain));
-  const [channel, setChannel] = useState("PHONE");
-  const [receivedAt, setReceivedAt] = useState(nowLocal());
-  const [arrivedDt, setArrivedDt] = useState(nowLocal().slice(0, 10));
-  const [memo, setMemo] = useState("");
-  const [result, setResult] = useState<ReturnResult | null>(null);
-  const q = Number(qty), n = Number(normal);
-  const m = useMutation({
-    mutationFn: () => confirmReturn(Number(item.ORDER_ITEM_ID), { qty: q, normalQty: n, defectiveQty: q - n, receiptChannelCd: channel, receivedAt: `${receivedAt}:00`, arrivedDt, memo, rowVersion: Number(item.ROW_VERSION_NO) }),
-    onSuccess: (r) => {
-      setResult(r);
-      saved.reload();
-    },
-    onError: (e) => isApiError(e) && e.code === "ROW_VERSION_CONFLICT" && saved.reload(),
-  });
-  const ok = Number.isInteger(q) && q >= 1 && q <= remain && Number.isInteger(n) && n >= 0 && n <= q && arrivedDt !== "" && receivedAt !== "";
-  if (result)
-    return (
-      <Dialog title="반품 확인 완료" open onClose={onClose} actions={<button type="button" className={styles.ok} onClick={onClose}>닫기</button>}>
-        <p className={styles.lead}>
-          {result.seq}회차 반품 {result.returnedQty}개를 확인했습니다. 환불 {won(result.refundAmt ?? 0)}
-          {result.waivedDeliveryFeeDeductedAmt > 0 && ` (면제 배송비 ${won(result.waivedDeliveryFeeDeductedAmt)} 차감)`}을 요청했습니다.
-        </p>
-      </Dialog>
-    );
-  return (
-    <Dialog title="고객 철회 반품 확인" open onClose={onClose} actions={<Actions busy={m.isPending} ok={ok} okText="반품 확인" onCancel={onClose} />}>
-      <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        <p className={form.small}>
-          {String(item.STYLE_NM)} {String(item.COLOR_DISPLAY_NM)}/{String(item.SIZE_NM)} · 남은 수량 {remain}개. 같은 트랜잭션에서 주문 상품 반품, 재고 입고, 환불 요청(기산일 = 창고 도착 일자)을 만듭니다.
-        </p>
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
-        <div className={styles.pair}>
-          <label className={form.field}>
-            <span>반품 수량</span>
-            <input type="number" min={1} max={remain} className={form.control} value={qty} onChange={(e) => setQty(e.target.value)} />
-          </label>
-          <label className={form.field}>
-            <span>그중 정상 (나머지 불량)</span>
-            <input type="number" min={0} max={q || 0} className={form.control} value={normal} onChange={(e) => setNormal(e.target.value)} />
-          </label>
-        </div>
-        <div className={styles.pair}>
-          <SelectField label="접수 경로" value={channel} onChange={setChannel} list={REQUEST_CHANNEL.filter(([c]) => c === "PHONE" || c === "EMAIL")} />
-          <label className={form.field}>
-            <span>접수 일시</span>
-            <input type="datetime-local" className={form.control} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
-          </label>
-        </div>
-        <label className={form.field}>
-          <span>창고 도착 일자 (환불 기산일)</span>
-          <input type="date" className={form.control} value={arrivedDt} onChange={(e) => setArrivedDt(e.target.value)} />
-        </label>
-        <Memo value={memo} onChange={setMemo} />
-      </form>
-    </Dialog>
-  );
-}
 
 /** 계약 서면 다시 보내기 (설계 상세 ①, 알림 권한, IM-234 A, 3번까지) */
 export function ResendDialog({ orderNo, onClose }: { orderNo: string; onClose: () => void }) {

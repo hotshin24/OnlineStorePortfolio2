@@ -319,7 +319,7 @@ class AdminAuthTest {
     }
 
     @Test
-    @DisplayName("고객 철회 반품 확인 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 200·환불 요청 WITHDRAW, 같은 행 버전 재전송 409 (AD-51 A, IM-390 A)")
+    @DisplayName("고객 철회 반품 확인 HTTP: 권한 없음 403, 담당 창고 밖 403, 출고 창고 담당은 주문 조회 권한 없이 출고 상세에서 읽은 값으로 200·환불 요청 WITHDRAW, 같은 행 버전 재전송 409 (AD-51 A, IM-390 A, IM-728 A)")
     void withdrawalReturnHttp() throws Exception {
         long req = paidRequest();
         long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
@@ -344,6 +344,13 @@ class AdminAuthTest {
         mvc.perform(bsn.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         Login ich = fullLogin("wh.ich", 21);
+        String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE i.ORDER_ITEM_ID = ?", String.class, orderItem);
+        mvc.perform(ich.with(get("/api/admin/orders/" + orderNo)).header("X-Access-Reason", "CLAIM"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        mvc.perform(ich.with(get("/api/admin/shipments/" + req)).header("X-Access-Reason", "CLAIM")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].ORDER_ITEM_ID").value(orderItem)).andExpect(jsonPath("$.items[0].ORDER_ITEM_STATUS_CD").value("DELIVERED"))
+                .andExpect(jsonPath("$.items[0].ORDER_QTY").value(1)).andExpect(jsonPath("$.items[0].ORDER_RETURNED_QTY").value(0))
+                .andExpect(jsonPath("$.items[0].ORDER_DELIVERED_AT").exists()).andExpect(jsonPath("$.items[0].ORDER_ITEM_ROW_VERSION_NO").value(ver));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderItemStatusCd").value("RETURNED")).andExpect(jsonPath("$.seq").value(1));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
