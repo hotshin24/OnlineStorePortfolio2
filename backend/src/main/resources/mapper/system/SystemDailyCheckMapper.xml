@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 시스템 매일 검증 조회 (구현 IM-696 A) -->
+<!-- 시스템 매일 검증 조회 (구현 IM-696 A, IM-735 A~IM-738 A) -->
 <mapper namespace="com.shop.system.mapper.SystemDailyCheckMapper">
 
     <select id="findDownloadMismatches" resultType="long">
@@ -14,5 +14,230 @@
               LEFT JOIN SYS_PII_ACCESS_LOG a ON a.PII_ACCESS_LOG_ID = s.PII_ACCESS_LOG_ID AND a.ACCESSED_AT = s.ACCESSED_AT
              WHERE s.ACCESSED_AT &gt;= #{since} AND a.PII_ACCESS_LOG_ID IS NULL) x
          ORDER BY x.ID LIMIT #{max}
+    </select>
+
+    <!-- ① ② ③ 값 참조 대상 (SY-1 B, SY-8 A) -->
+    <select id="findTargetTables" resultType="string">
+        SELECT DISTINCT TARGET_TABLE_NM FROM ${log} WHERE ${timeCol} &gt;= #{since} AND TARGET_TABLE_NM IS NOT NULL ORDER BY TARGET_TABLE_NM
+    </select>
+
+    <select id="findPkColumn" resultType="string">
+        SELECT COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = #{table} AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY ORDINAL_POSITION LIMIT 1
+    </select>
+
+    <select id="findUnknownTableTargets" resultType="string">
+        SELECT CONCAT(h.${logIdCol}, ' → ', h.TARGET_TABLE_NM, ':', COALESCE(h.TARGET_ID, '')) FROM ${log} h
+         WHERE h.${timeCol} &gt;= #{since} AND h.TARGET_TABLE_NM = #{table} ORDER BY h.${logIdCol} LIMIT #{max}
+    </select>
+
+    <select id="findMissingTargets" resultType="string">
+        SELECT CONCAT(h.${logIdCol}, ' → ', h.TARGET_TABLE_NM, ':', h.TARGET_ID) FROM ${log} h
+         WHERE h.${timeCol} &gt;= #{since} AND h.TARGET_TABLE_NM = #{table}
+           AND NOT EXISTS (SELECT 1 FROM ${lookupTable} x WHERE x.${idCol} = h.TARGET_ID)
+        <choose>
+            <!-- 승인 전 삭제한 스타일의 컬러·SKU·미디어: 행마다 흔적이 없어, 기록 뒤에 스타일 삭제가 있었으면 뺀다 -->
+            <when test="trace == 'STYLE_CHILD'">
+           AND NOT EXISTS (SELECT 1 FROM SYS_RESERVED_KEY k WHERE k.RESERVED_KEY_TYPE_CD = 'STYLE_NO' AND k.SOURCE_TABLE_NM = 'PRD_STYLE' AND k.CREATED_AT &gt;= h.${timeCol})
+            </when>
+            <when test="trace == 'STYLE'">
+           AND NOT EXISTS (SELECT 1 FROM SYS_RESERVED_KEY k WHERE k.RESERVED_KEY_TYPE_CD = 'STYLE_NO' AND k.SOURCE_TABLE_NM = 'PRD_STYLE' AND k.SOURCE_ROW_ID = h.TARGET_ID)
+            </when>
+            <when test="trace == 'MEMBER'">
+           AND NOT EXISTS (SELECT 1 FROM MBR_MEMBER m WHERE m.MEMBER_ID = h.TARGET_ID AND m.MEMBER_STATUS_CD = 'WITHDRAWN')
+            </when>
+            <otherwise>
+           AND NOT EXISTS (SELECT 1 FROM SYS_RESERVED_KEY k WHERE k.SOURCE_TABLE_NM = h.TARGET_TABLE_NM AND k.SOURCE_ROW_ID = h.TARGET_ID)
+            </otherwise>
+        </choose>
+         ORDER BY h.${logIdCol} LIMIT #{max}
+    </select>
+
+    <!-- 상태 컬럼이 공통코드 그룹을 쓰면 이전·다음 값이 그 그룹에 있어야 한다 (SY-2 A). 코드 컬럼이 아닌 이력(컬러 최초 승인 등)은 보지 않는다 -->
+    <select id="findBadStatusValues" resultType="string">
+        SELECT CONCAT(h.STATUS_HIST_ID, ' ', h.STATUS_COLUMN_NM, ' ', COALESCE(h.BEFORE_STATUS_CD, '-'), '→', h.AFTER_STATUS_CD) FROM SYS_STATUS_HIST h
+         WHERE h.CREATED_AT &gt;= #{since}
+           AND EXISTS (SELECT 1 FROM SYS_CODE_GROUP_COLUMN gc WHERE gc.TABLE_NM = h.TARGET_TABLE_NM AND gc.COLUMN_NM = h.STATUS_COLUMN_NM)
+           AND (NOT EXISTS (SELECT 1 FROM SYS_CODE_GROUP_COLUMN gc JOIN SYS_CODE c ON c.CODE_GROUP_ID = gc.CODE_GROUP_ID
+                             WHERE gc.TABLE_NM = h.TARGET_TABLE_NM AND gc.COLUMN_NM = h.STATUS_COLUMN_NM AND c.CODE_CD = h.AFTER_STATUS_CD)
+                OR (h.BEFORE_STATUS_CD IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM SYS_CODE_GROUP_COLUMN gc JOIN SYS_CODE c ON c.CODE_GROUP_ID = gc.CODE_GROUP_ID
+                                     WHERE gc.TABLE_NM = h.TARGET_TABLE_NM AND gc.COLUMN_NM = h.STATUS_COLUMN_NM AND c.CODE_CD = h.BEFORE_STATUS_CD)))
+         ORDER BY h.STATUS_HIST_ID LIMIT #{max}
+    </select>
+
+    <select id="findMissingActionLogs" resultType="string">
+        SELECT x.K FROM (
+            SELECT CONCAT('SYS_DATA_CHANGE_LOG:', d.DATA_CHANGE_LOG_ID) AS K FROM SYS_DATA_CHANGE_LOG d
+             WHERE d.LOGGED_AT &gt;= #{since} AND d.ADMIN_ACTION_LOG_ID IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG a WHERE a.ADMIN_ACTION_LOG_ID = d.ADMIN_ACTION_LOG_ID)
+            UNION ALL
+            SELECT CONCAT('SYS_PII_ACCESS_LOG:', p.PII_ACCESS_LOG_ID) FROM SYS_PII_ACCESS_LOG p
+             WHERE p.ACCESSED_AT &gt;= #{since} AND p.ADMIN_ACTION_LOG_ID IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG a WHERE a.ADMIN_ACTION_LOG_ID = p.ADMIN_ACTION_LOG_ID)) x
+         ORDER BY x.K LIMIT #{max}
+    </select>
+
+    <select id="findMissingAdmins" resultType="string">
+        SELECT x.K FROM (
+            SELECT CONCAT('SYS_ADMIN_ACTION_LOG:', a.ADMIN_ACTION_LOG_ID) AS K FROM SYS_ADMIN_ACTION_LOG a
+             WHERE a.LOGGED_AT &gt;= #{since} AND NOT EXISTS (SELECT 1 FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = a.ADMIN_USER_ID)
+            UNION ALL
+            SELECT CONCAT('SYS_PII_ACCESS_LOG:', p.PII_ACCESS_LOG_ID) FROM SYS_PII_ACCESS_LOG p
+             WHERE p.ACCESSED_AT &gt;= #{since} AND p.ADMIN_USER_ID IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = p.ADMIN_USER_ID)) x
+         ORDER BY x.K LIMIT #{max}
+    </select>
+
+    <!-- ④ 재사용 금지 값이 지금 테이블에 다시 쓰임 (SY-14 A). 1차 유형 12개, 뒤 차수 유형은 그 테이블을 만들 때 더한다 -->
+    <select id="findReusedKeys" resultType="string">
+        SELECT CONCAT(x.T, ':', x.V) FROM (
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PRD_STYLE x ON x.STYLE_NO = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'STYLE_NO'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PRD_BRAND x ON x.BRAND_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'BRAND_ABBREVIATION'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PRD_BRAND x ON x.BRAND_SLUG_VAL = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'BRAND_SHOP_PATH_KEY'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PRD_SEASON x ON x.SEASON_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'SEASON_ABBREVIATION'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PRD_COLOR x ON x.COLOR_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'COLOR_CD'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN ORD_ORDER x ON x.ORDER_NO = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'ORDER_NO'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PAY_PAYMENT x ON x.PAYMENT_NO = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'PAYMENT_NO'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN PAY_PAYMENT_CANCEL x ON x.CANCEL_NO = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'PAYMENT_CANCEL_NO'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN SCM_WAREHOUSE x ON x.WAREHOUSE_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'WAREHOUSE_CD'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN SYS_ADMIN_ROLE x ON x.ROLE_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'ADMIN_ROLE_CD'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN SYS_EXTERNAL_VENDOR x ON x.VENDOR_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'EXTERNAL_VENDOR_CD'
+            UNION ALL
+            SELECT k.RESERVED_KEY_TYPE_CD AS T, k.RESERVED_KEY_VAL AS V FROM SYS_RESERVED_KEY k JOIN SYS_BATCH_JOB x ON x.JOB_CD = k.RESERVED_KEY_VAL WHERE k.RESERVED_KEY_TYPE_CD = 'BATCH_JOB_CD') x
+         ORDER BY x.T, x.V LIMIT #{max}
+    </select>
+
+    <!-- ⑤ 통계 = 원천을 다시 계산한 값 (ST-35 A, IM-738 A). 집계와 같은 계산 프로시저(V15)가 같은 연결의 임시 테이블에 결과를 둔다 -->
+    <select id="hasSucceeded" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = #{jobCd} AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED')
+    </select>
+
+    <select id="findReaggregateDays" resultType="int">
+        SELECT CAST(ATTR1_VAL AS SIGNED) FROM SYS_CODE WHERE CODE_GROUP_CD = 'STAT_POLICY' AND CODE_CD = 'STAT_REAGGREGATE_DAYS'
+    </select>
+
+    <update id="calcSales" statementType="CALLABLE">{CALL SYS_STAT_SALES_CALC(#{from}, #{to}, #{until}, 0)}</update>
+    <update id="calcMembers" statementType="CALLABLE">{CALL SYS_STAT_MEMBER_CALC(#{from}, #{to}, #{until}, 0)}</update>
+    <update id="calcProducts" statementType="CALLABLE">{CALL PRD_SALES_CALC(#{from}, #{to}, #{until}, 0)}</update>
+
+    <select id="findSalesDiffs" resultType="string">
+        SELECT CONCAT(t.SALES_DT, ':', t.SALES_CHANNEL_CD) FROM tmp_stat_sales t
+          LEFT JOIN SYS_STAT_DAILY_SALES s ON s.SALES_DT = t.SALES_DT AND s.SALES_CHANNEL_CD = t.SALES_CHANNEL_CD
+         WHERE s.SALES_DT IS NULL
+            OR (s.PAID_ORDER_CNT, s.PAID_ITEM_QTY, s.REFUND_CNT, s.PRODUCT_SALES_AMT, s.GRADE_DISCOUNT_AMT, s.COUPON_DISCOUNT_AMT, 
+                s.PROMOTION_DISCOUNT_AMT, s.EMPLOYEE_DISCOUNT_AMT, s.PAYMENT_METHOD_DISCOUNT_AMT, s.DELIVERY_FEE_AMT, s.PAID_AMT, 
+                s.PG_PAID_AMT, s.DEPOSIT_USED_AMT, s.POINT_USED_AMT, s.CANCEL_REFUND_AMT, s.NET_SALES_AMT, s.GUEST_PAID_ORDER_CNT, 
+                s.GUEST_NET_SALES_AMT)
+            &lt;&gt; (t.PAID_ORDER_CNT, t.PAID_ITEM_QTY, t.REFUND_CNT, t.PRODUCT_SALES_AMT, t.GRADE_DISCOUNT_AMT, t.COUPON_DISCOUNT_AMT, 
+                t.PROMOTION_DISCOUNT_AMT, t.EMPLOYEE_DISCOUNT_AMT, t.PAYMENT_METHOD_DISCOUNT_AMT, t.DELIVERY_FEE_AMT, t.PAID_AMT, 
+                t.PG_PAID_AMT, t.DEPOSIT_USED_AMT, t.POINT_USED_AMT, t.CANCEL_REFUND_AMT, t.NET_SALES_AMT, t.GUEST_PAID_ORDER_CNT, 
+                t.GUEST_NET_SALES_AMT)
+         ORDER BY t.SALES_DT, t.SALES_CHANNEL_CD LIMIT #{max}
+    </select>
+
+    <!-- 상태별 회원 수·등급 분포는 집계한 시각의 값이라 다시 계산하지 않는다 (IM-218 A) -->
+    <select id="findMemberDiffs" resultType="string">
+        SELECT CONCAT(t.STAT_DT, ':', t.JOIN_SALES_CHANNEL_CD) FROM tmp_stat_member t
+          LEFT JOIN SYS_STAT_DAILY_MEMBER s ON s.STAT_DT = t.STAT_DT AND s.JOIN_SALES_CHANNEL_CD = t.JOIN_SALES_CHANNEL_CD
+         WHERE s.STAT_DT IS NULL
+            OR (s.JOIN_CNT, s.WITHDRAWAL_CONFIRMED_CNT, s.DORMANT_CONVERTED_CNT, s.DORMANT_RELEASED_CNT)
+            &lt;&gt; (t.JOIN_CNT, t.WITHDRAWAL_CONFIRMED_CNT, t.DORMANT_CONVERTED_CNT, t.DORMANT_RELEASED_CNT)
+         ORDER BY t.STAT_DT, t.JOIN_SALES_CHANNEL_CD LIMIT #{max}
+    </select>
+
+    <select id="findProductDiffs" resultType="string">
+        SELECT CONCAT(t.SALES_DT, ':', t.SKU_ID) FROM tmp_prd_sales t
+          LEFT JOIN PRD_SALES_DAILY_STAT s ON s.SALES_DT = t.SALES_DT AND s.SKU_ID = t.SKU_ID
+         WHERE s.SALES_DT IS NULL
+            OR (s.STYLE_ID, s.STYLE_COLOR_ID, s.ORDER_QTY, s.ORDER_AMT, s.CANCEL_QTY, s.CANCEL_AMT)
+            &lt;&gt; (t.STYLE_ID, t.STYLE_COLOR_ID, t.ORDER_QTY, t.ORDER_AMT, t.CANCEL_QTY, t.CANCEL_AMT)
+         ORDER BY t.SALES_DT, t.SKU_ID LIMIT #{max}
+    </select>
+
+    <select id="findProductExtras" resultType="string">
+        SELECT CONCAT(s.SALES_DT, ':', s.SKU_ID) FROM PRD_SALES_DAILY_STAT s
+          LEFT JOIN tmp_prd_sales t ON t.SALES_DT = s.SALES_DT AND t.SKU_ID = s.SKU_ID
+         WHERE s.SALES_DT BETWEEN #{from} AND #{to} AND t.SKU_ID IS NULL ORDER BY s.SALES_DT, s.SKU_ID LIMIT #{max}
+    </select>
+
+    <select id="findGradeSumDiffs" resultType="string">
+        SELECT CONCAT(s.STAT_DT, ':', s.JOIN_SALES_CHANNEL_CD) FROM SYS_STAT_DAILY_MEMBER s
+         WHERE s.STAT_DT BETWEEN #{from} AND #{to}
+           AND s.ACTIVE_MEMBER_CNT &lt;&gt; (SELECT COALESCE(SUM(CAST(v.N AS SIGNED)), 0) FROM JSON_TABLE(COALESCE(JSON_EXTRACT(s.GRADE_MEMBER_COUNT_JSON, '$.*'), JSON_ARRAY()), '$[*]' COLUMNS (N INT PATH '$')) v)
+         ORDER BY s.STAT_DT, s.JOIN_SALES_CHANNEL_CD LIMIT #{max}
+    </select>
+
+    <!-- ⑥ 데이터 변경 대상 목록: 같은 (테이블, 컬럼)이 두 번, 또는 DB에 없는 컬럼 (SY-6 A) -->
+    <select id="findBadChangeTargets" resultType="string">
+        SELECT x.K FROM (
+            SELECT CONCAT('중복 ', c.ATTR1_VAL, '.', c.ATTR2_VAL) AS K FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'DATA_CHANGE_TARGET'
+             GROUP BY c.ATTR1_VAL, c.ATTR2_VAL HAVING COUNT(*) &gt; 1
+            UNION ALL
+            SELECT CONCAT('컬럼 없음 ', c.CODE_CD, ' ', COALESCE(c.ATTR1_VAL, '-'), '.', COALESCE(c.ATTR2_VAL, '-')) FROM SYS_CODE c
+             WHERE c.CODE_GROUP_CD = 'DATA_CHANGE_TARGET'
+               AND NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS k WHERE k.TABLE_SCHEMA = DATABASE() AND k.TABLE_NAME = c.ATTR1_VAL AND k.COLUMN_NAME = c.ATTR2_VAL)) x
+         ORDER BY x.K LIMIT #{max}
+    </select>
+
+    <!-- ⑦ 역할에 조회 없이 다른 동작만 있는 메뉴 (AD-39 A) -->
+    <select id="findRolesWithoutRead" resultType="string">
+        SELECT DISTINCT CONCAT(r.ROLE_CD, ':', p.MENU_CD) FROM SYS_ADMIN_ROLE_PERMISSION rp
+          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = rp.ROLE_ID AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID
+         WHERE NOT EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION r2 JOIN SYS_ADMIN_PERMISSION p2 ON p2.PERMISSION_ID = r2.PERMISSION_ID
+                            WHERE r2.ROLE_ID = rp.ROLE_ID AND p2.MENU_CD = p.MENU_CD AND p2.PERMISSION_ACTION_CD = 'READ')
+         ORDER BY 1 LIMIT #{max}
+    </select>
+
+    <!-- ⑧ 배치 실행 참조와 자기 자신을 가리키는 재실행 (BT-21 A, BT-13 A) -->
+    <select id="findMissingBatchRuns" resultType="string">
+        SELECT CONCAT(x.T, ':', x.ID) FROM (
+            SELECT 'SYS_STAT_DAILY_SALES' AS T, x.SALES_DT AS ID FROM SYS_STAT_DAILY_SALES x LEFT JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = x.BATCH_RUN_ID
+             WHERE x.CREATED_AT &gt;= #{since} AND x.BATCH_RUN_ID IS NOT NULL AND r.BATCH_RUN_ID IS NULL
+            UNION ALL
+            SELECT 'SYS_STAT_DAILY_MEMBER' AS T, x.STAT_DT AS ID FROM SYS_STAT_DAILY_MEMBER x LEFT JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = x.BATCH_RUN_ID
+             WHERE x.CREATED_AT &gt;= #{since} AND x.BATCH_RUN_ID IS NOT NULL AND r.BATCH_RUN_ID IS NULL
+            UNION ALL
+            SELECT 'INV_RECONCILIATION_RUN' AS T, x.RECONCILIATION_RUN_ID AS ID FROM INV_RECONCILIATION_RUN x LEFT JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = x.BATCH_RUN_ID
+             WHERE x.CREATED_AT &gt;= #{since} AND x.BATCH_RUN_ID IS NOT NULL AND r.BATCH_RUN_ID IS NULL
+            UNION ALL
+            SELECT 'ORD_ORDER_ITEM_STATUS_HIST' AS T, x.ORDER_ITEM_STATUS_HIST_ID AS ID FROM ORD_ORDER_ITEM_STATUS_HIST x LEFT JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = x.BATCH_RUN_ID
+             WHERE x.CREATED_AT &gt;= #{since} AND x.BATCH_RUN_ID IS NOT NULL AND r.BATCH_RUN_ID IS NULL) x
+         ORDER BY x.T, x.ID LIMIT #{max}
+    </select>
+
+    <select id="findSelfReruns" resultType="string">
+        SELECT BATCH_RUN_ID FROM SYS_BATCH_RUN WHERE STARTED_AT &gt;= #{since} AND RERUN_OF_BATCH_RUN_ID = BATCH_RUN_ID ORDER BY BATCH_RUN_ID LIMIT #{max}
+    </select>
+
+    <!-- ⑨ 대체 발송은 같은 발송 키의 바로 앞 시도를 가리킨다 (NT-6 A) -->
+    <select id="findBadFallbacks" resultType="string">
+        SELECT s.NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND s JOIN SYS_NOTIFICATION_SEND o ON o.NOTIFICATION_SEND_ID = s.FALLBACK_OF_NOTIFICATION_SEND_ID
+         WHERE s.CREATED_AT &gt;= #{since}
+           AND (o.NOTIFICATION_SEND_ID = s.NOTIFICATION_SEND_ID OR o.SEND_KEY_VAL &lt;&gt; s.SEND_KEY_VAL OR o.SEND_ATTEMPT_SN &lt;&gt; s.SEND_ATTEMPT_SN - 1)
+         ORDER BY s.NOTIFICATION_SEND_ID LIMIT #{max}
+    </select>
+
+    <!-- ⑩ 결제 PG 코드가 외부 업체 코드에 있는가 (SY-20 A). 설정 행은 적어 늘 전체를 본다 -->
+    <select id="findUnknownPgCodes" resultType="string">
+        SELECT CONCAT(x.T, ':', x.ID, ' ', x.PG_CD) FROM (
+            SELECT 'PAY_PAYMENT' AS T, x.PAYMENT_ID AS ID, x.PG_CD FROM PAY_PAYMENT x WHERE x.PG_CD IS NOT NULL AND x.CREATED_AT &gt;= #{since}
+            UNION ALL
+            SELECT 'PAY_PG_WEBHOOK_INBOX' AS T, x.PG_WEBHOOK_INBOX_ID AS ID, x.PG_CD FROM PAY_PG_WEBHOOK_INBOX x WHERE x.PG_CD IS NOT NULL AND x.CREATED_AT &gt;= #{since}
+            UNION ALL
+            SELECT 'PAY_PG_SETTING' AS T, x.PG_SETTING_ID AS ID, x.PG_CD FROM PAY_PG_SETTING x WHERE x.PG_CD IS NOT NULL) x
+         WHERE NOT EXISTS (SELECT 1 FROM SYS_EXTERNAL_VENDOR v WHERE v.VENDOR_CD = x.PG_CD)
+         ORDER BY x.T, x.ID LIMIT #{max}
     </select>
 </mapper>

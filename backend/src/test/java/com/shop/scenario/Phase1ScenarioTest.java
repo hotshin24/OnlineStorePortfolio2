@@ -346,6 +346,24 @@ class Phase1ScenarioTest {
         statusIs(m, o, "COMPLETED", "PURCHASE_CONFIRMED");
     }
 
+    /** 검증 전 새벽 집계 2개 (통계 01:30, 상품 판매 01:20). DB 이벤트라 세션 시각을 시나리오 날짜로 바꿔 부른다. 시스템 매일 검증이 원천과 대조한다 (IM-738 A) */
+    private void aggregate(LocalDate base) {
+        long before = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                st.execute("SET TIMESTAMP = UNIX_TIMESTAMP('" + base.plusDays(1) + " 01:30:00')");
+                try {
+                    for (String p : List.of("PRD_SALES_AGGREGATE_RUN", "SYS_STAT_DAILY_AGGREGATE_RUN")) st.execute("CALL " + p + "('SCHEDULED', NULL, '" + base + "', NULL)");
+                } finally {
+                    st.execute("SET TIMESTAMP = DEFAULT");
+                }
+            }
+            return null;
+        });
+        assertThat(jdbc.queryForList("SELECT r.BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE r.BATCH_RUN_ID > ?"
+                + " AND j.JOB_CD IN ('PRD_SALES_AGGREGATE', 'SYS_STAT_DAILY_AGGREGATE')", String.class, before)).containsExactly("SUCCEEDED", "SUCCEEDED");
+    }
+
     // ================================================================ 4. 매일 도는 작업 (4-1, 4-2)
 
     @Test
@@ -357,6 +375,7 @@ class Phase1ScenarioTest {
         assertThat(jdbc.queryForList("SELECT e.STOCK_EXCEPTION_TYPE_CD FROM INV_STOCK_EXCEPTION e JOIN INV_STOCK s ON s.STOCK_ID = e.STOCK_ID WHERE s.SKU_ID = ?", String.class, skuId))
                 .containsExactly("FIELD_DISCOVERY");
         clock.set(day(25, 6, 0));
+        aggregate(LocalDate.of(2026, 12, 24));
         Map<String, BatchRunRow> runs = new LinkedHashMap<>();
         runs.put("상품", displayBatch.dailyCheck());
         runs.put("주문", orderCheck.dailyCheck());

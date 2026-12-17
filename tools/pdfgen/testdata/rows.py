@@ -2340,7 +2340,9 @@ R['SYS_EXTERNAL_VENDOR'] = [
  _vd(21, 'DEMO_MOBILE_AUTH', 'IDENTITY_VERIFICATION', '데모 휴대폰 본인인증', memo='휴대폰 본인인증 (구현 IM-24 A 가짜 업체)'),
  _vd(22, 'DEMO_SIMPLE_AUTH', 'IDENTITY_VERIFICATION', '데모 간편인증'),
  _vd(41, 'DEMO_COURIER', 'COURIER', '데모 택배', tel='1588-0000', memo='택배 1곳 (선행 13, 구현 IM-67 A 가짜 업체)'),
- _vd(71, 'TOSS_PAYMENTS', 'PG', '데모 PG (토스페이먼츠 응답 형식)', memo='PG_CD 값과 같은 코드 (구현 IM-54 A 가짜 PG)')]
+ _vd(71, 'TOSS_PAYMENTS', 'PG', '데모 PG (토스페이먼츠 응답 형식)', memo='PG_CD 값과 같은 코드 (구현 IM-54 A 가짜 PG)'),
+ # 시드가 아닌 테스트·데모 행: PG 설정 2번(장애 시 2순위)의 PG_CD가 가리킬 업체 (SY-20 A, 구현 IM-735 A 매일 검증 PG_VENDOR가 찾음)
+ _vd(72, 'NICEPAY', 'PG', '데모 PG (2순위)', memo='PG 설정 예시 행의 2순위 PG')]
 
 # 영업일 달력 (구현 IM-545 A): 2024-01-01 ~ 2027-12-31 모든 날짜. 공휴일·대체공휴일은 관공서의 공휴일에 관한 규정 2조·3조(2026-05-01 개정)대로 계산한다.
 # 노동절은 2026-05-01부터, 제헌절(국경일 전체)은 2026-05-11부터 공휴일. 음력 날짜·선거일·임시공휴일만 표로 적는다. 회사 휴무·택배 휴무는 시드에 넣지 않는다(관리자 화면에서, SY-21 A).
