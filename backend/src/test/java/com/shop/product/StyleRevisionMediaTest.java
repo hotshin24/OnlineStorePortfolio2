@@ -144,6 +144,7 @@ class StyleRevisionMediaTest {
                 s.execute("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > " + maxPrice);
                 s.execute("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > " + maxReq);
                 s.execute("DELETE FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID > " + maxMedia);
+                s.execute("DELETE FROM INV_STOCK WHERE SKU_ID > " + maxSku);
                 s.execute("DELETE FROM PRD_SKU WHERE SKU_ID > " + maxSku);
                 s.execute("DELETE FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID > " + maxColor);
                 s.execute("DELETE FROM PRD_STYLE_CONTENT WHERE STYLE_ID > " + maxStyle);

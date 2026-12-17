@@ -59,9 +59,11 @@ public class StyleLifecycleService {
     private final PriceChangeService prices;
     private final MediaStorage storage;
     private final Clock clock;
+    private final com.shop.inventory.service.StockRowService stockRows;
 
     public StyleLifecycleService(StyleLifecycleMapper mapper, DisplayPublisher publisher, StatusHistory history, PriceChangeService prices,
-                                 MediaStorage storage, Clock clock) {
+                                 MediaStorage storage, Clock clock, com.shop.inventory.service.StockRowService stockRows) {
+        this.stockRows = stockRows;
         this.mapper = mapper;
         this.publisher = publisher;
         this.history = history;
@@ -229,6 +231,7 @@ public class StyleLifecycleService {
                     Map.of("references", blocking));
         List<String> paths = mapper.findMediaPaths(styleId);
         mapper.deleteSetComponentsOfStyle(styleId);
+        stockRows.deleteUntouched(styleId);   // SKU 등록 때 생긴 수량 0 현재고 행 (구현 IM-620 A)
         mapper.deleteSkusOfStyle(styleId);
         mapper.deleteMediaOfStyle(styleId);
         mapper.deleteColorsOfStyle(styleId);

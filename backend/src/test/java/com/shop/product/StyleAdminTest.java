@@ -136,6 +136,7 @@ class StyleAdminTest {
                 s.execute("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID > " + maxHist);
                 s.execute("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > " + maxPrice);
                 s.execute("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > " + maxReq);
+                s.execute("DELETE FROM INV_STOCK WHERE SKU_ID > " + maxSku);
                 s.execute("DELETE FROM PRD_SKU WHERE SKU_ID > " + maxSku);
                 s.execute("DELETE FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID > " + maxColor);
                 s.execute("DELETE FROM PRD_STYLE_CONTENT WHERE STYLE_ID > " + maxStyle);
@@ -176,6 +177,9 @@ class StyleAdminTest {
         Saved nv = as(MD, () -> styles.addColor(MD, id, color(3L, null, "네이비")));
         as(MD, () -> styles.addSku(MD, nv.id(), sku("M", null, null)));
         Saved l = as(MD, () -> styles.addSku(MD, nv.id(), sku("L", null, "8801234567893")));
+        // SKU를 등록하면 창고마다 수량 0 현재고 행 (재고 2-2 A, 구현 IM-620 A)
+        assertThat(jdbc.queryForList("SELECT CONCAT(WAREHOUSE_ID, ':', STOCK_COMPOSITION_TYPE_CD, ':', PHYSICAL_TOTAL_QTY, ':', SAFETY_STOCK_QTY) FROM INV_STOCK WHERE SKU_ID = ? ORDER BY WAREHOUSE_ID",
+                String.class, l.id())).containsExactly("1:SINGLE:0:2", "2:SINGLE:0:2");
         assertThat(jdbc.queryForObject("SELECT SKU_NO FROM PRD_SKU WHERE SKU_ID = ?", String.class, l.id())).isEqualTo("MW27SSKN001-NV-L");
         assertError(() -> as(MD, () -> styles.addSku(MD, nv.id(), sku("W30", null, null))), ErrorCode.STYLE_INPUT_INVALID);
         assertError(() -> as(MD, () -> styles.addSku(MD, nv.id(), sku("S", null, "8801234567890"))), ErrorCode.STYLE_INPUT_INVALID);

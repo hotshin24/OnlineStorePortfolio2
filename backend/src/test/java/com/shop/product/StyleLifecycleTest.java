@@ -144,6 +144,7 @@ class StyleLifecycleTest {
                 s.execute("DELETE FROM PRD_SET_COMPONENT");
                 s.execute("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > " + maxPrice);
                 s.execute("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > " + maxReq);
+                s.execute("DELETE FROM INV_STOCK WHERE SKU_ID > " + maxSku);
                 s.execute("DELETE FROM PRD_SKU WHERE SKU_ID > " + maxSku);
                 s.execute("DELETE FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID > " + maxColor);
                 s.execute("DELETE FROM PRD_STYLE_CONTENT WHERE STYLE_ID > " + maxStyle);
@@ -270,7 +271,13 @@ class StyleLifecycleTest {
         as(MD, () -> styles.changeStage(MD, id, 0, "SALES_REGISTRATION"));   // 상태 이력 1행
         String no = (String) style(id).get("STYLE_NO");
         assertThat(no).isEqualTo("MW27SSKN001");
+        // SKU 등록 때 생긴 수량 0 현재고 행은 함께 지우고, 재고가 들어간 행이 있으면 막는다 (구현 IM-620 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID > ?", Integer.class, maxSku)).isPositive();
+        jdbc.update("UPDATE INV_STOCK SET DEFECTIVE_QTY = 1 WHERE SKU_ID > ?", maxSku);
+        assertThat(assertError(() -> as(APPROVER, () -> lifecycle.delete(id)), ErrorCode.STYLE_DELETE_BLOCKED).properties().get("references").toString()).contains("STOCK");
+        jdbc.update("UPDATE INV_STOCK SET DEFECTIVE_QTY = 0 WHERE SKU_ID > ?", maxSku);
         StyleLifecycleService.Deleted d = as(APPROVER, () -> lifecycle.delete(id));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID > ?", Integer.class, maxSku)).isZero();
         assertThat(d.reservedStyleNo()).isEqualTo(no);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE WHERE STYLE_ID = ?", Integer.class, id)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_COLOR WHERE STYLE_ID = ?", Integer.class, id)).isZero();

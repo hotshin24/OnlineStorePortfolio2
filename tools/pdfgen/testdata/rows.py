@@ -1495,8 +1495,10 @@ R['INV_STOCK'] = [
  _st(6, 18, 7, '2026-11-24 10:00:00', comp='SET', REORDER_POINT_QTY=3, LOCATION_ID=11, SAFETY_STOCK_MANUAL_YN='Y'),  # IC-417 A 단계 오픈 남은 물량
  _st(7, 2, 2, '2026-11-27 14:00:00', REORDER_POINT_QTY=3, LOCATION_ID=12, LAST_OUTBOUND_AT='2026-11-21 16:00:00'),  # OC-381 A: 주문 7 상의 출고 −1, 청약철회 반품 +1
  _st(8, 1, 2, '2026-11-24 10:00:00', REORDER_POINT_QTY=3, LOCATION_ID=13, LAST_OUTBOUND_AT='2026-11-21 16:00:00'),  # OC-381 A: 주문 7 하의 출고 −1
-] + [_st(k, 0, 2, '2026-10-31 23:50:00', wh=2, comp='SET' if k == 6 else 'SINGLE', REORDER_POINT_QTY=3) for k in (6, 7, 8)]
-for _i in list(range(6, 10)) + [13, 14, 15]: R['INV_STOCK'][_i]['FIRST_SELLABLE_AT'] = None  # 한 번도 판매 가능한 적 없음
+] + [_st(k, 0, 2, '2026-10-31 23:50:00', wh=2, comp='SET' if k == 6 else 'SINGLE', REORDER_POINT_QTY=3) for k in (6, 7, 8)] + [
+ # 나중에 등록한 SKU 9~11의 수량 0 행 (재고 2-2 A, 구현 IM-620 A): 현재고 17~22
+ _st(k, 0, 2, '2026-10-31 23:50:00', wh=w, REORDER_POINT_QTY=3) for k in (9, 10, 11) for w in (1, 2)]
+for _i in list(range(6, 10)) + list(range(13, 22)): R['INV_STOCK'][_i]['FIRST_SELLABLE_AT'] = None  # 한 번도 판매 가능한 적 없음
 for _i in (11, 12): R['INV_STOCK'][_i].update(FIRST_SELLABLE_AT='2026-11-20 14:00:00', SOLD_OUT_AT='2026-11-20 15:00:00')  # 풀기로 처음 판매 가능(정상 3, 안전 재고 2), 11-20 15:00 주문 7 확보로 일반 주문 가능 0이라 품절 (IC-486 A, 주문 OC-381 A)
 R['INV_STOCK'][3]['STOCK_QUANTITY_CHANGED_AT'] = '2026-11-28 10:00:00'  # 주문 OC-380 A: 주문 6 확보·할당·해제
 R['INV_STOCK_LEDGER'] = [_sl(s, 'OPENING_STOCK', f'OPENING:{s}',  # IC-486 A: 키 `OPENING:{현재고 ID}` (IC-82 A)

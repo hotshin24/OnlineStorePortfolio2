@@ -79,8 +79,11 @@ public class StockTransferService {
     private final TransferOutcomeHandler outcome;
     private final InventoryPolicy props;
     private final Clock clock;
+    private final StockRowService stockRows;
 
-    public StockTransferService(TransferMapper mapper, StockMapper stocks, TransferOutcomeHandler outcome, InventoryPolicy props, Clock clock) {
+    public StockTransferService(TransferMapper mapper, StockMapper stocks, TransferOutcomeHandler outcome, InventoryPolicy props, Clock clock,
+                                StockRowService stockRows) {
+        this.stockRows = stockRows;
         this.mapper = mapper;
         this.stocks = stocks;
         this.outcome = outcome;
@@ -101,9 +104,10 @@ public class StockTransferService {
             Map<String, Object> wh = mapper.findWarehouse(w);
             if (wh == null || !"Y".equals(wh.get("USE_YN")) || wh.get("DELETED_AT") != null) throw invalid("사용 중인 창고가 아닙니다: " + w);
         }
-        Long from = stocks.findStockId(skuId, fromWarehouseId), to = stocks.findStockId(skuId, toWarehouseId);
+        Long from = stocks.findStockId(skuId, fromWarehouseId);
+        Long to = from == null ? null : stockRows.ensure(skuId, toWarehouseId);   // 도착 쪽 행이 빠졌으면 만든다 (구현 IM-620 A)
         if (from == null || to == null)
-            throw new BusinessException(ErrorCode.TRANSFER_STOCK_ROW_MISSING, "출발·도착 창고에 SKU " + skuId + "의 현재고 행이 없습니다.");
+            throw new BusinessException(ErrorCode.TRANSFER_STOCK_ROW_MISSING, "출발 창고에 SKU " + skuId + "의 현재고 행이 없습니다.");
         LocalDateTime now = now();
         stocks.lockStocks(new TreeSet<>(List.of(from, to)));
         if (mapper.existsOpenTransfer(to, from))

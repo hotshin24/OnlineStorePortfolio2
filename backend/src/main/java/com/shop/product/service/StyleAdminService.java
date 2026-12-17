@@ -50,9 +50,12 @@ public class StyleAdminService {
 
     /** 사이즈 값은 사이즈 체계 공통코드 그룹(TOP_SIZE 등)에서 고를 수 있는 값 (상품 결정 3 B, 구현 IM-186 A·IM-566 A) */
     private final com.shop.common.code.CodeCache codes;
+    private final com.shop.inventory.service.StockRowService stockRows;
 
     public StyleAdminService(StyleAdminMapper mapper, DisplayPublisher publisher, ProductDisplayService display, StatusHistory history, Clock clock,
-                             ProductChangeLog changes, com.shop.common.code.CodeCache codes) {
+                             ProductChangeLog changes, com.shop.common.code.CodeCache codes,
+                             com.shop.inventory.service.StockRowService stockRows) {
+        this.stockRows = stockRows;
         this.codes = codes;
         this.changes = changes;
         this.mapper = mapper;
@@ -171,6 +174,7 @@ public class StyleAdminService {
         s.styleId = styleId;
         s.rowVersionNo = rowVersionNo;
         RowVersions.requireUpdated(mapper.updateStyleBasic(s), "PRD_STYLE", styleId);
+        stockRows.syncComposition(styleId);   // 구성 유형이 바뀌었으면 현재고 값도 (재고 IC-325 A)
         changes.styleName(styleId, beforeName, s.styleNm);   // 데이터 변경 로그 (IM-274 A)
         return new Saved(styleId, rowVersionNo + 1);
     }
@@ -444,6 +448,7 @@ public class StyleAdminService {
         k.saleStatusChangedAt = now;
         if (k.barcodeNo != null) k.barcodeAssignedAt = now;
         mapper.insertSku(k);
+        stockRows.createForSku(k.skuId);   // 창고마다 수량 0인 현재고 행 (재고 2-2 A, 구현 IM-620 A)
         return new Saved(k.skuId, 0);
     }
 

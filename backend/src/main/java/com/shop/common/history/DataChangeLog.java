@@ -32,6 +32,15 @@ public class DataChangeLog {
     /** DATA_CHANGE_TARGET 중 지금 쓰는 (테이블, 컬럼) → 기록 방식 (sys/data.py DCT_0001~, C-257 B) */
     static final Map<String, String> TARGETS = Map.ofEntries(
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
+            // 현재고 대표 로케이션 (재고 IC-357 C), 창고 7칸 (시스템 SY-69 A), 구현 IM-619 A
+            Map.entry("INV_STOCK.LOCATION_ID", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_ID", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.WAYBILL_SENDER_NM", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.POSTAL_CODE_VAL", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.ROAD_ADDR", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.DETAIL_ADDR", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.REPRESENTATIVE_PHONE_NUMBER_VAL", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.EMAIL_ENC", "FACT"),
             Map.entry("MBR_LOGIN_ACCOUNT.PASSWORD_HASH", "FACT"),
             // 본인 정보 갱신·휴대폰 재할당 (C-14~C-18, sys/data.py 회원 대상, 구현 IM-377 A·IM-379 B).

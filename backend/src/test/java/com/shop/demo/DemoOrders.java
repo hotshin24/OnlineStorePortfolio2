@@ -474,9 +474,9 @@ public final class DemoOrders {
             return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? ORDER BY STOCK_ID LIMIT 1 OFFSET " + n, Long.class, BUSAN);
         }
 
-        /** 부산에만 재고가 있는 SKU: demo_sql.py가 부산 행의 마지막에 넣은 이천 품절 상품 */
+        /** 부산에만 재고가 있는 SKU: demo_sql.py가 재고가 있는 부산 행의 마지막에 넣은 이천 품절 상품 (그 뒤는 수량 0 행, 구현 IM-620 A) */
         long busanOnlySku() {
-            return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? ORDER BY STOCK_ID DESC LIMIT 1", Long.class, BUSAN);
+            return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? AND FIRST_SELLABLE_AT IS NOT NULL ORDER BY STOCK_ID DESC LIMIT 1", Long.class, BUSAN);
         }
 
         /** 이천 정상 수량이 넉넉한 현재고 중 n번째 */

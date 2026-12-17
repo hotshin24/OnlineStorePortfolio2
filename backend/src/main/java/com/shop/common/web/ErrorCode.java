@@ -251,6 +251,20 @@ public enum ErrorCode {
     CODE_NOT_FOUND(HttpStatus.NOT_FOUND),                  // 없는 공통코드 값
     CODE_INPUT_INVALID(HttpStatus.BAD_REQUEST),            // 코드 형식·길이·추가 속성 형식이 틀림 (CM-8 A)
     CODE_LOCKED(HttpStatus.CONFLICT),                      // 화면에서 고칠 수 없는 항목: CHECK 그룹의 값 추가·사용 여부·속성, 수정 금지 정책값 (CM-19 A, IM-571 B)
+    EXCEL_FILE_INVALID(HttpStatus.BAD_REQUEST),            // 엑셀 파일 형식·머리줄·줄 수 오류 (구현 IM-623 A)
+    EXCEL_ROWS_INVALID(HttpStatus.BAD_REQUEST),            // 틀린 줄이 있어 파일 전체 거부, errors에 줄 번호와 이유 (IM-623 A, 창고 WC-11 A)
+    STOCK_GRADE_STANDARD_MISSING(HttpStatus.CONFLICT),     // 오늘 유효한 "등급 없음" 기준 행이 없어 새 현재고 행을 만들 수 없음 (IM-621 A)
+    OPENING_STOCK_INVALID(HttpStatus.BAD_REQUEST),         // 기초 재고 입력 오류 (IM-622 A)
+    OPENING_STOCK_EXISTS(HttpStatus.CONFLICT),             // 이미 원장이 있는 현재고 (재고 IC-82 A)
+    OPENING_STOCK_NOT_FOUND(HttpStatus.NOT_FOUND),         // 정정할 기초 재고 원장이 없음
+    OPENING_STOCK_CORRECTED(HttpStatus.CONFLICT),          // 이미 정정한 기초 재고. 그 뒤 차이는 실사 조정으로
+    WAREHOUSE_NOT_FOUND(HttpStatus.NOT_FOUND),             // 없는 창고
+    WAREHOUSE_INPUT_INVALID(HttpStatus.BAD_REQUEST),       // 창고 입력 오류
+    WAREHOUSE_IN_USE(HttpStatus.CONFLICT),                 // 재고나 진행 중인 일이 남아 창고를 중지할 수 없음, blockers에 건수 (창고 WC-6 A)
+    LOCATION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 없는 로케이션
+    LOCATION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 로케이션 입력 오류
+    LOCATION_DUPLICATE(HttpStatus.CONFLICT),               // 같은 창고에 있는 로케이션 코드 (WC-7 A)
+    LOCATION_IN_USE(HttpStatus.CONFLICT),                  // 대표 로케이션으로 쓰는 현재고가 있음 (WC-10 A)
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

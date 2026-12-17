@@ -588,6 +588,15 @@ def build(src):
         sto['styleInfo'] = picks
         ct_['STORY_JSON'] = json.dumps(sto, ensure_ascii=False)
     add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init)
+    # 나머지 SKU도 창고마다 수량 0인 현재고 행이 있다 (재고 2-2 A, 구현 IM-620 A)
+    have_st = {(x['SKU_ID'], x['WAREHOUSE_ID']): x for x in rows['INV_STOCK']}
+    for k in rows['PRD_SKU']:
+        for w in (1, 2):
+            if (k['SKU_ID'], w) in have_st: continue
+            z = copy.deepcopy(have_st[(k['SKU_ID'], 3 - w)])
+            z.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=w, LOCATION_ID=None, NORMAL_QTY=0, SAFETY_STOCK_QTY=0, REORDER_POINT_QTY=None, FIRST_SELLABLE_AT=None,
+                     SOLD_OUT_AT=None, LAST_INBOUND_AT=None, LAST_OUTBOUND_AT=None, STOCK_GRADE_CD=None, STOCK_GRADE_EVAL_YM=None)
+            rows['INV_STOCK'].append(z)
     r1 = copy.deepcopy(tmpl['REQUEST'])
     r1.update(PRICE_CHANGE_REQUEST_ID=req_init, PRICE_CHANGE_REQUEST_NO='PCR-20261015-801', PRICE_CHANGE_TITLE_NM='26FW demo initial prices',
               TARGET_STYLE_CNT=len(basis_init), TARGET_PRICE_ROW_CNT=2 * len(basis_init), APPROVAL_BASIS_JSON=json.dumps(basis_init, ensure_ascii=False))

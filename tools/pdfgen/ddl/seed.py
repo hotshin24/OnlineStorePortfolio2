@@ -22,6 +22,7 @@ SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, 
         ('SYS_ADMIN_PERMISSION', None, '관리자 권한: 1차 메뉴 22개의 권한 54행 + 늦은 권한 4행(재고 조정 승인, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A) (AD-38 A·AD-45 A, 구현 IM-313 A·IM-314 A·IM-387 A)'),
         ('SYS_ADMIN_ROLE_PERMISSION', None, '역할별 권한: 1차 전부 (AD-40 B·AD-45 A, 구현 IM-313 A)'),
         ('SYS_EXTERNAL_VENDOR', None, '외부 업체 6행: 1차가 쓰는 업체, 데모 이름 (구현 IM-546 A). 알림 템플릿·운송장 FK보다 먼저'),
+        ('INV_STOCK_GRADE_STANDARD', lambda r: r['STANDARD_GRADE_CD'] == 'NONE', '재고 등급 기준: 등급 없음 1행, 안전 재고 0·리오더 감시 안 함 (재고 IC-309 A·IC-312 A, 구현 IM-621 A). 새 현재고 행의 기본값'),
         ('SYS_BUSINESS_CALENDAR', None, '영업일 달력 2024-01-01 ~ 2027-12-31 (구현 IM-545 A, 시스템 SY-21 A·SY-32 A)'),
         ('SYS_NOTIFICATION_TEMPLATE', lambda r: r['NOTIFICATION_TEMPLATE_ID'] in SEED_TEMPLATES, '알림 템플릿: 이번 범위 종류의 사용 중인 행 (구현 IM-228 A)')]
 # 시드 알림 템플릿 (구현 IM-228 A): 청약 수신 확인·계약 서면·공급 곤란 × 알림톡·LMS·이메일, 최종 실패 관리자 알림, 인증번호 문자·이메일(IM-233 A), 배치 감시 알림(IM-252 A). 끝난 버전(2·3)과 그 밖 종류는 테스트 데이터에만
@@ -38,6 +39,10 @@ STATE = {'SYS_BATCH_JOB': {'USE_YN': 'Y', 'USE_STATUS_CHANGED_AT': None, 'STOP_R
                            'LAST_ALERTED_AT': None, 'LAST_ALERT_REASON_CD': None, 'LOCK_EXPIRES_AT': None, 'LOCK_OWNER_INSTANCE_NM': None,
                            'CURRENT_BATCH_RUN_ID': None},
          'SYS_NOTIFICATION_TEMPLATE': {'WRITTEN_BY_ADMIN_USER_ID': None, 'APPROVED_BY_ADMIN_USER_ID': None},  # 시드에 관리자 행이 없어 비우고, 테스트 데이터가 시드 뒤 채움 (IM-228 A, IM-30 A와 같은 이유)
+         # 새 현재고 행 기본값 (구현 IM-621 A): 시드는 0·감시 안 함, 테스트 데이터는 시드 뒤 2·3으로 덮어씀
+         'INV_STOCK_GRADE_STANDARD': {'DEFAULT_SAFETY_STOCK_QTY': 0, 'DEFAULT_REORDER_POINT_QTY': None, 'STORAGE_DEFAULT_SAFETY_STOCK_QTY': 0,
+                                      'STORAGE_DEFAULT_REORDER_POINT_QTY': None, 'DEFAULTS_APPLIED_AT': None, 'DEFAULTS_APPLIED_STOCK_CNT': None,
+                                      'CREATED_BY_TYPE_CD': 'SYSTEM', 'CREATED_BY': 'FLYWAY'},
          'SCM_WAREHOUSE': {'LOCATION_STOCK_STARTED_AT': None}}  # 선반 재고 시작(2차, 창고 WC-188 A)은 처음에 비우고 테스트 데이터가 시드 뒤 채움 (IM-80 B와 같은 방식)
 UPD = ('UPDATED_BY_TYPE_CD', 'UPDATED_BY', 'UPDATED_AT')
 

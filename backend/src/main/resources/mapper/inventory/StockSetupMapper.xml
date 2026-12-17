@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 현재고 행 만들기, 기초 재고, 대표 로케이션 (구현 IM-619 A~IM-623 A) -->
+<mapper namespace="com.shop.inventory.mapper.StockSetupMapper">
+
+    <sql id="noneStandard">
+        g.STANDARD_GRADE_CD = 'NONE' AND g.USE_YN = 'Y' AND g.DELETED_AT IS NULL
+        AND g.APPLY_START_DT &lt;= #{baseDt} AND (g.APPLY_END_DT IS NULL OR g.APPLY_END_DT &gt;= #{baseDt})
+    </sql>
+
+    <select id="countNoneStandard" resultType="int">
+        SELECT COUNT(*) FROM INV_STOCK_GRADE_STANDARD g WHERE <include refid="noneStandard"/>
+    </select>
+
+    <!-- 새 행의 안전 재고·리오더 기준은 "등급 없음" 기준의 값. 고객 출고를 하지 않는 창고는 보관 센터 기본값 (IC-309 A, IC-312 A, IC-459 A) -->
+    <insert id="insertRows">
+        INSERT INTO INV_STOCK (WAREHOUSE_ID, SKU_ID, STOCK_COMPOSITION_TYPE_CD, SAFETY_STOCK_QTY, REORDER_POINT_QTY, STOCK_QUANTITY_CHANGED_AT,
+                               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT w.WAREHOUSE_ID, k.SKU_ID, s.STYLE_COMPOSITION_TYPE_CD,
+               CASE w.CUSTOMER_SHIPMENT_YN WHEN 'Y' THEN g.DEFAULT_SAFETY_STOCK_QTY ELSE g.STORAGE_DEFAULT_SAFETY_STOCK_QTY END,
+               CASE w.CUSTOMER_SHIPMENT_YN WHEN 'Y' THEN g.DEFAULT_REORDER_POINT_QTY ELSE g.STORAGE_DEFAULT_REORDER_POINT_QTY END,
+               #{now}, #{createdByTypeCd}, #{createdBy}, #{createdAt}
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN SCM_WAREHOUSE w ON w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
+          <if test="warehouseId != null">AND w.WAREHOUSE_ID = #{warehouseId}</if>
+          JOIN INV_STOCK_GRADE_STANDARD g ON <include refid="noneStandard"/>
+         WHERE k.SKU_ID = #{skuId}
+         ORDER BY w.WAREHOUSE_ID
+        ON DUPLICATE KEY UPDATE STOCK_ID = INV_STOCK.STOCK_ID
+    </insert>
+
+    <select id="lockStockId" resultType="java.lang.Long">
+        SELECT STOCK_ID FROM INV_STOCK WHERE SKU_ID = #{skuId} AND WAREHOUSE_ID = #{warehouseId} FOR UPDATE
+    </select>
+
+    <!-- 스타일 구성 유형을 바꾸면 같은 트랜잭션에서 그 SKU들의 현재고 값도 고친다 (IC-325 A, 상품 PC-95 B) -->
+    <update id="syncComposition">
+        UPDATE INV_STOCK st
+          JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+           SET st.STOCK_COMPOSITION_TYPE_CD = s.STYLE_COMPOSITION_TYPE_CD,
+               st.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, st.UPDATED_BY = #{row.updatedBy}, st.UPDATED_AT = #{row.updatedAt}
+         WHERE s.STYLE_ID = #{styleId} AND st.STOCK_COMPOSITION_TYPE_CD &lt;&gt; s.STYLE_COMPOSITION_TYPE_CD
+    </update>
+
+    <!-- 승인 전 삭제: SKU 등록 때 만든 뒤 한 번도 쓰지 않은 행만 함께 지운다. 쓴 행은 상품 쪽 검사(STOCK)가 먼저 막는다 -->
+    <delete id="deleteUntouchedOfStyle">
+        DELETE st FROM INV_STOCK st
+          JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} AND st.PHYSICAL_TOTAL_QTY = 0 AND st.RESERVED_QTY = 0 AND st.ALLOCATED_QTY = 0
+    </delete>
+
+    <select id="findWarehouses" resultType="map">
+        SELECT WAREHOUSE_ID AS warehouseId, WAREHOUSE_CD AS warehouseCd, WAREHOUSE_NM AS warehouseNm, USE_YN AS useYn FROM SCM_WAREHOUSE WHERE DELETED_AT IS NULL
+    </select>
+
+    <sql id="skuSelect">
+        SELECT k.SKU_ID AS skuId, k.SKU_NO AS skuNo, s.STYLE_NO AS styleNo, s.STYLE_NM AS styleNm, c.COLOR_DISPLAY_NM AS colorNm, k.SIZE_CD AS sizeCd
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+    </sql>
+
+    <select id="findSkusById" resultType="map">
+        <include refid="skuSelect"/> WHERE k.SKU_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <select id="findSkusByNo" resultType="map">
+        <include refid="skuSelect"/> WHERE k.SKU_NO IN <foreach collection="skuNos" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <select id="findUsedStocks" resultType="map">
+        SELECT st.STOCK_ID AS stockId, st.SKU_ID AS skuId, st.WAREHOUSE_ID AS warehouseId,
+               CASE WHEN EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID = st.STOCK_ID) THEN 'Y' ELSE 'N' END AS ledgerYn
+          FROM INV_STOCK st
+         WHERE st.SKU_ID IN <foreach collection="skuIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+           AND (st.PHYSICAL_TOTAL_QTY &lt;&gt; 0 OR EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID = st.STOCK_ID))
+    </select>
+
+    <!-- 최초 판매 가능·품절 시작·재고 수량 변경 일시를 같은 문장에서 (IC-71 A, IC-73 A, IC-83 A) -->
+    <update id="applyOpening">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{normalQty},
+               DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveQty},
+               LAST_INBOUND_AT = COALESCE(#{lastInboundAt}, LAST_INBOUND_AT),
+               LAST_OUTBOUND_AT = COALESCE(#{lastOutboundAt}, LAST_OUTBOUND_AT),
+               FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, #{firstSellableAt},
+                                            CASE WHEN <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &gt; 0 THEN #{now} END),
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &lt;= 0
+                                  THEN COALESCE(SOLD_OUT_AT, #{soldOutAt}, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+    </update>
+
+    <select id="findOpeningLedger" resultType="map">
+        SELECT l.STOCK_LEDGER_ID AS stockLedgerId, l.STOCK_ID AS stockId, st.WAREHOUSE_ID AS warehouseId, l.NORMAL_DELTA_QTY AS normalQty,
+               l.DEFECTIVE_DELTA_QTY AS defectiveQty, l.REVERSED_STOCK_LEDGER_ID AS reversedId, l.REPOSTED_FROM_STOCK_LEDGER_ID AS repostedFromId
+          FROM INV_STOCK_LEDGER l JOIN INV_STOCK st ON st.STOCK_ID = l.STOCK_ID
+         WHERE l.STOCK_LEDGER_ID = #{ledgerId} AND l.STOCK_LEDGER_REASON_CD = 'OPENING_STOCK'
+    </select>
+
+    <select id="isReversed" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER WHERE REVERSED_STOCK_LEDGER_ID = #{ledgerId})
+    </select>
+
+    <!-- 행이 없는 SKU도 나온다 (입력하면 만듦, IM-620 A) -->
+    <select id="findTargets" resultType="map">
+        SELECT k.SKU_ID AS skuId, k.SKU_NO AS skuNo, k.BARCODE_NO AS barcodeNo, s.STYLE_NO AS styleNo, s.STYLE_NM AS styleNm, c.COLOR_DISPLAY_NM AS colorNm,
+               k.SIZE_CD AS sizeCd, s.STYLE_COMPOSITION_TYPE_CD AS compositionTypeCd, st.STOCK_ID AS stockId, st.NORMAL_QTY AS normalQty,
+               st.DEFECTIVE_QTY AS defectiveQty, st.SAFETY_STOCK_QTY AS safetyStockQty,
+               (SELECT MIN(l.BUSINESS_DT) FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID = st.STOCK_ID) AS firstLedgerDt,
+               CASE WHEN COALESCE(st.PHYSICAL_TOTAL_QTY, 0) = 0 AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID = st.STOCK_ID) THEN 'Y' ELSE 'N' END AS enterableYn
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          LEFT JOIN INV_STOCK st ON st.SKU_ID = k.SKU_ID AND st.WAREHOUSE_ID = #{warehouseId}
+         WHERE k.BARCODE_NO = #{keyword} OR k.SKU_NO LIKE CONCAT(#{keyword}, '%') OR s.STYLE_NO LIKE CONCAT(#{keyword}, '%')
+         ORDER BY s.STYLE_NO, c.SORT_SN, k.SORT_SN, k.SKU_ID LIMIT #{limit}
+    </select>
+
+    <sql id="openingFrom">
+          FROM INV_STOCK_LEDGER l
+          JOIN INV_STOCK st ON st.STOCK_ID = l.STOCK_ID
+          JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
+          JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE l.STOCK_LEDGER_REASON_CD = 'OPENING_STOCK' AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+           AND l.CREATED_AT &gt;= #{from} AND l.CREATED_AT &lt; DATE_ADD(#{to}, INTERVAL 1 DAY)
+        <if test="warehouseIds != null">AND st.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="i" open="(" separator="," close=")">#{i}</foreach></if>
+        <if test="keyword != null">AND (k.BARCODE_NO = #{keyword} OR k.SKU_NO LIKE CONCAT(#{keyword}, '%') OR s.STYLE_NO LIKE CONCAT(#{keyword}, '%'))</if>
+    </sql>
+
+    <select id="findOpenings" resultType="map">
+        SELECT l.STOCK_LEDGER_ID AS stockLedgerId, l.STOCK_ID AS stockId, st.WAREHOUSE_ID AS warehouseId, w.WAREHOUSE_NM AS warehouseNm, k.SKU_ID AS skuId,
+               k.SKU_NO AS skuNo, s.STYLE_NM AS styleNm, c.COLOR_DISPLAY_NM AS colorNm, k.SIZE_CD AS sizeCd, l.BUSINESS_DT AS businessDt,
+               l.NORMAL_DELTA_QTY AS normalQty, l.DEFECTIVE_DELTA_QTY AS defectiveQty, l.REASON_NOTE_CN AS reasonNoteCn, l.CREATED_BY AS createdBy, l.CREATED_AT AS createdAt,
+               l.REPOSTED_FROM_STOCK_LEDGER_ID AS repostedFromId,
+               CASE WHEN l.REPOSTED_FROM_STOCK_LEDGER_ID IS NULL
+                     AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER x WHERE x.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID) THEN 'Y' ELSE 'N' END AS correctableYn
+        <include refid="openingFrom"/>
+         ORDER BY l.STOCK_LEDGER_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countOpenings" resultType="long">
+        SELECT COUNT(*) <include refid="openingFrom"/>
+    </select>
+
+    <select id="findWarehouseOfStock" resultType="java.lang.Long">
+        SELECT WAREHOUSE_ID FROM INV_STOCK WHERE STOCK_ID = #{stockId}
+    </select>
+
+    <select id="lockStockLocation" resultType="map">
+        SELECT STOCK_ID AS stockId, WAREHOUSE_ID AS warehouseId, LOCATION_ID AS locationId FROM INV_STOCK WHERE STOCK_ID = #{stockId} FOR UPDATE
+    </select>
+
+    <select id="lockLocationShare" resultType="map">
+        SELECT LOCATION_ID AS locationId, WAREHOUSE_ID AS warehouseId, LOCATION_CD AS locationCd, LOCATION_USAGE_CD AS usageCd, USE_YN AS useYn
+          FROM SCM_LOCATION WHERE LOCATION_ID = #{locationId} AND DELETED_AT IS NULL FOR SHARE
+    </select>
+
+    <!-- 수량이 바뀌지 않으므로 재고 수량 변경 일시는 그대로 (IC-24 A) -->
+    <update id="updateLocation">
+        UPDATE INV_STOCK SET LOCATION_ID = #{locationId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{stockId}
+    </update>
+</mapper>

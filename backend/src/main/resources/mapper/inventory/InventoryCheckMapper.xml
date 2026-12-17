@@ -35,6 +35,17 @@
                  WHERE l.STOCK_LEDGER_REASON_CD IN ('RETURNED_INBOUND', 'RETURNED_INSPECTION') AND l.WAYBILL_ID IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM DLV_WAYBILL w WHERE w.WAYBILL_ID = l.WAYBILL_ID)
             </when>
+            <!-- 사용 중인 창고마다 SKU의 현재고 행이 있음 (재고 2-2 A, 구현 IM-620 A) -->
+            <when test="rule == 'STOCK_ROW_MISSING'">
+                SELECT CONCAT('PRD_SKU:', k.SKU_ID) AS K FROM PRD_SKU k JOIN SCM_WAREHOUSE w ON w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
+                 WHERE NOT EXISTS (SELECT 1 FROM INV_STOCK s WHERE s.SKU_ID = k.SKU_ID AND s.WAREHOUSE_ID = w.WAREHOUSE_ID)
+                 GROUP BY k.SKU_ID
+            </when>
+            <!-- 대표 로케이션은 같은 창고의, 보관·피킹 용도의, 사용 중이고 지우지 않은 로케이션 (IC-354 A, WC-10 A) -->
+            <when test="rule == 'STOCK_LOCATION'">
+                SELECT CONCAT('INV_STOCK:', s.STOCK_ID) AS K FROM INV_STOCK s JOIN SCM_LOCATION l ON l.LOCATION_ID = s.LOCATION_ID
+                 WHERE l.WAREHOUSE_ID &lt;&gt; s.WAREHOUSE_ID OR l.LOCATION_USAGE_CD &lt;&gt; 'STORAGE_PICKING' OR l.USE_YN &lt;&gt; 'Y' OR l.DELETED_AT IS NOT NULL
+            </when>
             <!-- 같은 등급의 적용 기간은 겹치지 않음 (IC-314 B). 지난 버전을 고치지 않는 것은 수정 이력 대조라 다음 검증 범위 -->
             <otherwise>
                 SELECT CONCAT('INV_STOCK_GRADE_STANDARD:', a.STOCK_GRADE_STANDARD_ID) AS K
