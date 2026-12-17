@@ -233,6 +233,7 @@ class MemberAccountTest {
         for (Member m : List.of(a, b))
             assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"LOW_USAGE\"}").getResponse().getStatus()).isEqualTo(200);
 
+        jdbc.update("UPDATE MBR_MEMBER SET MANUAL_GRADE_YN = 'Y', MANUAL_GRADE_END_DT = '2099-01-01', MANUAL_GRADE_REASON_DESC = '보상' WHERE MEMBER_ID = ?", a.id());
         clock.offset = Duration.ofDays(6);   // 예정 전: 대상 아님
         batch.confirmWithdrawals();
         assertThat(status(a.id())).isEqualTo("WITHDRAWAL_PENDING");
@@ -255,7 +256,9 @@ class MemberAccountTest {
         Map<String, Object> rb = jdbc.queryForMap("SELECT * FROM MBR_MEMBER WHERE MEMBER_ID = ?", b.id());
         assertThat(rb.get("ANALYTICS_DATA_DELETION_STATUS_CD")).isEqualTo("PENDING");
         assertThat(rb.get("ANALYTICS_IDENTIFIER_VAL")).isNotNull();   // 삭제 확인 때 지운다 (C-135)
-        for (String t : List.of("MBR_MEMBER_DETAIL", "MBR_LOGIN_ACCOUNT", "MBR_DEVICE_SESSION"))
+        assertThat(ra.get("MANUAL_GRADE_YN")).isEqualTo("N");        // 수동 등급 사유(자유 글)도 비움 (구현 IM-671 A)
+        assertThat(ra.get("MANUAL_GRADE_REASON_DESC")).isNull();
+        for (String t : List.of("MBR_MEMBER_DETAIL", "MBR_LOGIN_ACCOUNT", "MBR_DEVICE_SESSION", "MBR_MEMBER_GRADE_CHANGE_HIST"))
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + t + " WHERE MEMBER_ID = ?", Integer.class, a.id())).as(t).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ?", Integer.class, a.id())).isEqualTo(2);   // 동의 행은 남김
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", Integer.class, a.id())).isEqualTo(1);

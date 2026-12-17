@@ -40,6 +40,7 @@ DAYS.update({f'IM-{n}': '2026-12-17' for n in range(626, 632)})   # 관리자 09
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(639, 645)})   # 관리자 10 상품 마스터
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(658, 664)})   # 관리자 11 창고·로케이션·기초 재고·재고 등급 기준
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(619, 626)})   # 창고·로케이션, 기초 재고, 질문 때 IM-611~IM-617
+DAYS.update({f'IM-{n}': '2026-12-17' for n in range(670, 677)})   # 회원 수동 등급, 질문 때 IM-658~IM-664
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(650, 658)})   # 결제·출고 엑셀, 배치 작업 운영 칸
 DAYS.update({f'IM-{n}': '2026-12-17' for n in range(632, 639)})   # 재고 등급 기준 API
 CHANGED = {'IM-234': '2026-12-17 IM-601 A로 최대 3번은 관리자가 다시 보낸 것만 센다. 배치의 자동 재발송 3번은 따로 센다. 아래 본문은 당시 기록이다.',

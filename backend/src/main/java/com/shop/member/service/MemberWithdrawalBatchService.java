@@ -10,6 +10,7 @@ import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.domain.AccountRows.Write;
 import com.shop.member.mapper.MemberAccountMapper;
+import com.shop.member.mapper.MemberGradeMapper;
 import com.shop.notification.service.NotificationService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ public class MemberWithdrawalBatchService {
 
     private final BatchRunner runner;
     private final MemberAccountMapper mapper;
+    private final MemberGradeMapper grades;
     private final StatusHistory history;
     private final NotificationService notifications;
     private final MemberPolicy props;
@@ -47,11 +49,12 @@ public class MemberWithdrawalBatchService {
     private final DailyChecks checks;
     private final MemberAccountService accounts;
 
-    public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, StatusHistory history,
+    public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts) {
         this.runner = runner;
         this.mapper = mapper;
+        this.grades = grades;
         this.history = history;
         this.notifications = notifications;
         this.props = props;
@@ -96,6 +99,7 @@ public class MemberWithdrawalBatchService {
         w.clearAnalyticsId = !transferred;
         if (mapper.confirmWithdrawal(w) != 1) return Result.SKIPPED;   // 같은 순간 철회가 먼저 커밋됨 (C-138)
         history.record(MemberAccountService.MEMBER, memberId, MemberAccountService.STATUS, "WITHDRAWAL_PENDING", "WITHDRAWN", "탈퇴 확정 배치", now);
+        grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
         mapper.deleteDetail(memberId);
         mapper.deleteLoginAccounts(memberId);
         mapper.deleteTokens(memberId);

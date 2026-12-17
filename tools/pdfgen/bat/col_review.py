@@ -552,6 +552,7 @@ C += [
 ]
 from q1217grade import entry as _g1217
 from q1217excelbatch import entry as _x1217
+from q1217mgrade import entry as _m1217
 C += [
  _g1217('BT-71', 'IM-634', '새 1차 작업 `INV_GRADE_STANDARD_APPLY`',
   '작업 목록 끝에 1차 작업 `INV_GRADE_STANDARD_APPLY`(재고 등급 기준 새 기본값 적용, 앱 배치, 매일 00:05, 하루 한 번, 한도 10분)를 더해 1차 작업 44개(시드 44번, 앞 번호 그대로). 재고 정책명세의 "그날 일 배치"에 작업 이름. 파기 작업 아님.'),
@@ -563,6 +564,8 @@ C += [
         '매일 검증 위반처럼 그 칸을 쓰지 않음(발송 키로 하루 한 번). 컬럼·알림 종류·시드는 그대로.'),
  _x1217('BT-74', 'IM-656', '실행 이력 `SYS_BATCH_RUN`의 건너뜀 행',
         '정책명세 "사용 중지와 한도" 항과 "감시" 항(빠진 실행은 마지막 시작과 재개 시각 중 늦은 것부터 셈)을 고치고 BT-5에 변경 안내를 붙임. 컬럼·CHECK는 그대로.'),
+ _m1217('BT-75', 'IM-672', '새 1차 작업 `MBR_MANUAL_GRADE_EXPIRY`',
+        '`JOBS` 끝에 앱 배치, 매일 00:10, 하루 한 번(1차 시드 45번, 1차 작업 45개). 회원 C-303과 같은 질문. 월 배치 `MBR_GRADE_BATCH`는 2차 그대로.'),
 ]
 
 CHANGED = {

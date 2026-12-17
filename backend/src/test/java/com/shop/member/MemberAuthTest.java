@@ -113,6 +113,8 @@ class MemberAuthTest {
         assertThat(m.get("CREATED_BY")).isEqualTo(Long.toString(id)); // 본인 ID (공통 결정 8번)
 
         // 가입 유입 경로 (구현 IM-214 A, 회원 C-288 A): 판매 채널 머리글, 이메일 가입, 가입 당시 연령대
+        assertThat(jdbc.queryForList("SELECT CONCAT(CHANGE_REASON_CD, ':', PREVIOUS_GRADE_ID IS NULL, ':', NEW_GRADE_ID = (SELECT GRADE_ID FROM MBR_MEMBER WHERE MEMBER_ID = h.MEMBER_ID))"
+                + " FROM MBR_MEMBER_GRADE_CHANGE_HIST h WHERE MEMBER_ID = ?", String.class, id)).containsExactly("JOIN:1:1");   // 첫 등급 이력 (구현 IM-671 A)
         Map<String, Object> ja = jdbc.queryForMap("SELECT * FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", id);
         assertThat(ja.get("JOIN_CHANNEL_CD")).isEqualTo("PC");
         assertThat(ja.get("JOIN_LOGIN_TYPE_CD")).isEqualTo("EMAIL");

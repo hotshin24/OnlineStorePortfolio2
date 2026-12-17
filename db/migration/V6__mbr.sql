@@ -1,4 +1,4 @@
--- V6__mbr.sql: MBR 1차 테이블 8개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V6__mbr.sql: MBR 1차 테이블 9개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE MBR_MEMBER (
@@ -33,9 +33,9 @@ CREATE TABLE MBR_MEMBER (
   DORMANT_RELEASED_AT DATETIME(6) NULL COMMENT '휴면 해제 일시 | Dormant Released At | 본인인증으로 휴면을 해제한 시각. DORMANT_AT은 마지막 전환 시각으로 남긴다. 다시 휴면이 되면 DORMANT_AT을 새로 쓰고 이 값은 NULL. 휴면 복귀 회원 대상 추출에 쓴다 (C-136 A). 해제 때 상태(DORMANT → ACTIVE/SUSPENDED), 이 값, 최근 이용 일시를 한 UPDATE로 바꾼다 (C-145 A). 상태가 정상·정지·탈퇴 유예이고 DORMANT_AT이 있으면 NOT NULL (C-139 A). 휴면 중 직권·사망 탈퇴한 회원은 해제 없이 탈퇴라 NULL일 수 있다 (C-149 A).',
   DORMANT_NOTICE_SENT_AT DATETIME(6) NULL COMMENT '휴면 전환 사전 안내 처리 일시 | Dormant Advance Notice Processed At | 30일 전 안내(27-4)를 처리한 시각. 연락처가 하나도 없어 보내지 못하면 그렇게 판정한 시각을 넣는다(실제 발송 결과는 알림 도메인 발송 이력) (C-144 A). 안내 대상은 DORMANT_NOTICE_SENT_AT IS NULL OR DORMANT_NOTICE_SENT_AT < LAST_ACTIVITY_AT이다. 안내 뒤 다시 이용한 회원은 다음 휴면 전에 다시 안내받는다. 휴면 판정과 같은 기준(최근 이용 일시, C-30)이라 로그인·재발급 처리는 이 값을 건드리지 않는다 (C-137 A). 휴면이면 NOT NULL이고 최근 이용 일시보다 앞설 수 없다(옛 안내로 전환 금지) (C-144 A). 휴면 전환 일시는 이 값 + 30일 이후여야 한다 (C-148 B, 재확인 A). 이름은 후보(뜻은 처리 일시). 수신처가 없으면 판정 시각은 알림 발송 안 함(수신처 없음 RECIPIENT_MISSING) 행이 만들어진 시각이고, 보낸 경우는 알림 결과 반영이 결과 확정 트랜잭션에서 도달 시각(도달 결과가 없으면 업체 접수 시각)을 쓴다 (C-264 A, C-265 A, 알림 NT-15 A·NT-19 A).',
   GRADE_ID BIGINT NOT NULL COMMENT '현재 회원 등급 기준 버전 식별 번호 | Current Member Grade Version Identifier | 현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A). 등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). 같은 등급 안의 버전 이동이라 GRADE_APPLIED_AT과 등급 변경 이력은 바꾸지 않는다 [제안: 결정 항목 아님].',
-  GRADE_APPLIED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '현재 회원 등급 적용 일시 | Current Member Grade Applied At | 현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 등급 변경 이력(2차)이 없는 1차에도 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 2차부터는 등급 변경 이력 최신 행과 같은 값을 갖는 캐시다 (C-104 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).',
+  GRADE_APPLIED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '현재 회원 등급 적용 일시 | Current Member Grade Applied At | 현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 등급이 실제로 바뀐 최근 등급 변경 이력 행과 같은 값이다(같은 등급의 기간 연장은 이력만 남기고 이 값은 그대로, C-104 A, C-302 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).',
   MANUAL_GRADE_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '관리자 수동 지정 등급 여부 | Manually Assigned Grade Flag | Y면 월 배치가 등급을 바꾸지 않는다 (35-4 B). 같은 등급 체계 안의 일시 승급(보상, 프로모션)용이다. 등급과 다른 혜택 체계를 받는 별도 회원군은 유형 VIP_MANUAL로 지정한다 (35-4, C-36).',
-  MANUAL_GRADE_END_DT DATE NULL COMMENT '수동 등급 만료 일자 | Manual Grade Expiration Date | MANUAL_GRADE_YN = Y이면 필수, N이면 NULL (C-38, C-166 A). 무기한 수동 등급은 허용하지 않는다. 만료일이 지나면 다음 월 배치가 등급 변경 이력에서 수동 지정 직전 행(가입·월 배치)의 등급을 찾고, 그 시점에 다시 산정한 등급과 비교해 높은 쪽으로 돌려놓는다. 강등이 없으므로(35-3) 수동 지정 전보다 낮아지지 않는다 (C-165 B). 이 컬럼과 사유는 NULL로 바꾼다.',
+  MANUAL_GRADE_END_DT DATE NULL COMMENT '수동 등급 만료 일자 | Manual Grade Expiration Date | MANUAL_GRADE_YN = Y이면 필수, N이면 NULL (C-38, C-166 A). 무기한 수동 등급은 허용하지 않는다. 이 날까지 수동 등급이고, 다음 날 00:10 일 배치 MBR_MANUAL_GRADE_EXPIRY가 등급 변경 이력에서 수동 지정 전 마지막 행(가입·월 배치·병합)의 등급으로 돌려놓는다 (C-303 A). 다시 산정한 등급이 더 높으면 다음 월 배치(2차)가 올린다. 강등이 없으므로(35-3) 수동 지정 전보다 낮아지지 않는다 (C-165 B). 이 컬럼과 사유는 NULL로 바꾼다. 화면은 내일부터 1년 뒤까지 받는다 (앱 검사).',
   MANUAL_GRADE_REASON_DESC VARCHAR(167) NULL COMMENT '수동 등급 지정 사유 | Manual Grade Assignment Reason Description | MANUAL_GRADE_YN = Y이면 필수 (C-44), N이면 NULL (C-166 A). 수동 등급이 끝나면 지정 사유는 등급 변경 이력 메모에 남는다.',
   MEMBER_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'GENERAL' COMMENT '회원 혜택 유형 코드 | Member Benefit Type Code | 혜택이 걸린 회원 유형 (11-1 보충 B, 11-3). 마케팅 분류는 태그로 따로 관리. VIP_MANUAL은 등급과 다른 혜택 체계를 받는 별도 회원군(셀럽, 주요 거래처 등)에 쓴다. 같은 등급 체계 안에서 일시적으로 올려 줄 때(보상, 프로모션)는 수동 등급(MANUAL_GRADE_YN)을 쓴다 (35-4, C-36).',
   MANUAL_VIP_REASON_DESC VARCHAR(167) NULL COMMENT '수동 지정 VIP 지정 사유 | Manual VIP Designation Reason Description | 관리자가 VIP_MANUAL로 지정할 때 입력한다. 유형이 VIP_MANUAL이면 필수, 아니면 NULL (C-37, C-44).',
@@ -383,6 +383,33 @@ CREATE TABLE MBR_GRADE (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 등급 기준 및 등급 혜택 (적용 기간별 버전) | Member Grade Criteria and Benefits (Versioned by Application Period) | 등급별 산정 기준(최근 12개월 구매 확정 금액)과 혜택을 담는 마스터. 기준이 바뀌면 같은 등급 코드로 새 행을 추가해 적용 기간으로 버전을 관리한다. 등급은 5단계(웰컴, 실버, 골드, 플래티넘, 블랙)이고 초기 데이터 5행은 표 아래에 있다 (C-158 A, C-163 A). 새 버전의 시작일 0시에 배치가 같은 등급 코드의 회원을 새 버전으로 옮긴다 (C-164 A, 회원 GRADE_ID 설명).';
 -- [APP] 같은 등급 코드의 적용 기간 겹침과 같은 날 사용 중 버전끼리 서열(GRADE_ORDER_SN) 겹침은 등록 때 애플리케이션이 검증 (35-2, C-102 A)
 
+CREATE TABLE MBR_MEMBER_GRADE_CHANGE_HIST (
+  MEMBER_GRADE_CHANGE_HIST_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 등급 변경 이력 고유 식별 번호 | Member Grade Change History Unique Identifier',
+  MEMBER_ID BIGINT NOT NULL COMMENT '등급이 바뀐 회원 식별 번호 | Member Identifier',
+  NEW_GRADE_ID BIGINT NOT NULL COMMENT '변경 후 등급 기준 버전 식별 번호 | New Grade Version Identifier',
+  PREVIOUS_GRADE_ID BIGINT NULL COMMENT '변경 전 등급 기준 버전 식별 번호 | Previous Grade Version Identifier | 가입 때 첫 등급은 NULL.',
+  CHANGE_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '등급 변경 사유 코드 | Grade Change Reason Code',
+  CHANGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '등급 변경 일시 | Grade Changed At | 보유 기간(3년) 삭제 배치의 조건 (C-235 B).',
+  CHANGE_MEMO_DESC VARCHAR(167) NULL COMMENT '등급 변경 메모 | Grade Change Memo | 수동 지정 사유와 만료일, 조기 종료 사유 등. 수동 등급이 끝나면 회원 행의 지정 사유·만료일은 NULL이 되므로 지난 지정 내용은 이 메모로 본다 (C-166 A).',
+  EVALUATION_YM VARCHAR(6) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '등급 산정 기준 연월 | Grade Evaluation Year Month | 월 배치 산정분. 수동·병합 변경은 NULL.',
+  EVALUATED_PURCHASE_CONFIRMED_AMT DECIMAL(15,0) NULL COMMENT '산정에 쓴 구매 확정 금액 (원화) | Evaluated Purchase Confirmed Amount (KRW) | 배치 산정 때의 최근 12개월 금액.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_MBR_MEMBER_GRADE_CHANGE_HIST PRIMARY KEY (MEMBER_GRADE_CHANGE_HIST_ID),
+  CONSTRAINT CK_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGE_REASON_CD CHECK (CHANGE_REASON_CD IN ('JOIN', 'BATCH', 'MANUAL', 'MANUAL_EXPIRED', 'MERGE')),
+  CONSTRAINT CK_MBR_MEMBER_GRADE_CHANGE_HIST_EVALUATION_YM CHECK (EVALUATION_YM REGEXP '^[0-9]{4}(0[1-9]|1[0-2])$'),
+  CONSTRAINT CK_MBR_MEMBER_GRADE_CHANGE_HIST_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_MEMBER_GRADE_CHANGE_HIST_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  KEY IX_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGED_AT (CHANGED_AT),
+  KEY IX_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID (MEMBER_ID),
+  KEY IX_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID (PREVIOUS_GRADE_ID),
+  KEY IX_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID (NEW_GRADE_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 등급 변경 이력 (산정 근거 포함) | Member Grade Change History with Evaluation Basis | 회원 등급이 바뀔 때마다 1행. 산정 월, 이전·신규 등급, 산정 금액, 변경 사유를 남긴다 (35-5 C). 대량 도메인이라 전용 이력 테이블 (선행 결정 6).';
+
 CREATE TABLE MBR_JOIN_ATTRIBUTION (
   MEMBER_ID BIGINT NOT NULL COMMENT '가입 유입 경로의 회원 식별 번호 | Attributed Member Identifier | 회원 PK를 그대로 PK로 쓴다. 회원 1명당 1행이 구조로 보장된다 (C-21). 가입을 완료할 때 회원 행과 같은 트랜잭션에서 만든다.',
   JOIN_CHANNEL_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '가입 판매 채널 코드 | Join Sales Channel Code | 선행 결정 10-1. 탈퇴 후에도 통계용으로 유지 (28-1). 2026-11-23 회원 테이블에서 옮김 (C-20).',
@@ -417,4 +444,7 @@ ALTER TABLE MBR_LOGIN_ACCOUNT ADD CONSTRAINT FK_MBR_LOGIN_ACCOUNT_MEMBER_ID FORE
 ALTER TABLE MBR_CONSENT ADD CONSTRAINT FK_MBR_CONSENT_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_PARENT_DEVICE_SESSION_ID FOREIGN KEY (PARENT_DEVICE_SESSION_ID, MEMBER_ID, PARENT_DEVICE_SESSION_TYPE_CD) REFERENCES MBR_DEVICE_SESSION (DEVICE_SESSION_ID, MEMBER_ID, DEVICE_SESSION_TYPE_CD);
+ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
+ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID FOREIGN KEY (NEW_GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);
+ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID FOREIGN KEY (PREVIOUS_GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);
 ALTER TABLE MBR_JOIN_ATTRIBUTION ADD CONSTRAINT FK_MBR_JOIN_ATTRIBUTION_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);

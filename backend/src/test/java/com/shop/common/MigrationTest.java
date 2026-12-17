@@ -26,19 +26,19 @@ class MigrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         Integer tables = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'flyway_schema_history'", Integer.class);
         Integer fks = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()", Integer.class);
-        assertThat(tables).isEqualTo(80);   // 외부 업체·영업일 달력 (구현 IM-544 A), 주문 처리 기록 (주문 OC-376 A, 구현 IM-454 A), 재사용 금지 값 (IM-270 A), 데이터 변경 로그 (IM-239 A), 알림 2개 (IM-226 A), 통계 2개 (IM-213 A), 관리자 작업 로그 (IM-215 A), 가입 유입 경로 (IM-214 A), 시스템 3개 (IM-116 A, IM-118 A, 상태 이력 IM-178 A), 상품 판매 일 집계 (PC-334 A)
-        assertThat(fks).isEqualTo(194);   // 공통코드 값 → 그룹 복합 FK (CM-2 B, 구현 IM-566 A), 외부 업체 4개 (알림 템플릿·발송·운송장 → 업체, 업체 → 담당 관리자, 구현 IM-544 A), 주문 처리 기록 5개 (주문·주문 상품 복합, 상태 이력 자동 확정 근거, 환불 요청 단일·복합, 구현 IM-454 A), 알림 7개 (템플릿 관리자 2, 발송 → 템플릿 복합·대체 자기·회원·주문·관리자, IM-226 A), 가입 유입 경로 → 회원 (IM-214 A), 판매 일 집계 → 컬러 복합 FK (IM-213 A 때 대응), 통합 뒤 넘김 정리 관리자 FK 10개 (IC-513 A, DC-196 A), 표시 내용 이력 → 상태 이력 (IM-178 A), 판매 일 집계 → 컬러 (PC-302 A)
+        assertThat(tables).isEqualTo(81);   // 회원 등급 변경 이력 (C-302 A, 구현 IM-671 A), 외부 업체·영업일 달력 (구현 IM-544 A), 주문 처리 기록 (주문 OC-376 A, 구현 IM-454 A), 재사용 금지 값 (IM-270 A), 데이터 변경 로그 (IM-239 A), 알림 2개 (IM-226 A), 통계 2개 (IM-213 A), 관리자 작업 로그 (IM-215 A), 가입 유입 경로 (IM-214 A), 시스템 3개 (IM-116 A, IM-118 A, 상태 이력 IM-178 A), 상품 판매 일 집계 (PC-334 A)
+        assertThat(fks).isEqualTo(197);   // 등급 변경 이력 3개 (회원, 이전·새 등급, 구현 IM-671 A), 공통코드 값 → 그룹 복합 FK (CM-2 B, 구현 IM-566 A), 외부 업체 4개 (알림 템플릿·발송·운송장 → 업체, 업체 → 담당 관리자, 구현 IM-544 A), 주문 처리 기록 5개 (주문·주문 상품 복합, 상태 이력 자동 확정 근거, 환불 요청 단일·복합, 구현 IM-454 A), 알림 7개 (템플릿 관리자 2, 발송 → 템플릿 복합·대체 자기·회원·주문·관리자, IM-226 A), 가입 유입 경로 → 회원 (IM-214 A), 판매 일 집계 → 컬러 복합 FK (IM-213 A 때 대응), 통합 뒤 넘김 정리 관리자 FK 10개 (IC-513 A, DC-196 A), 표시 내용 이력 → 상태 이력 (IM-178 A), 판매 일 집계 → 컬러 (PC-302 A)
         // 시드 (IM-27 B): 회원 등급 5, 창고 2, 관리 분류 88, 배치 작업 49
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_GRADE", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForList("SELECT WAREHOUSE_CD FROM SCM_WAREHOUSE ORDER BY WAREHOUSE_ID", String.class)).containsExactly("ICH01", "BSN01");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_EXTERNAL_VENDOR", Integer.class)).isEqualTo(6);   // 1차 업체 (구현 IM-546 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(273);   // 공통코드 시드 V18~V25 (구현 IM-566 A·IM-567 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1779);   // 알림 종류 ORD_SUPPLY_DEADLINE_ALERT (NT-64 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(505);   // SKU 사이즈는 체계마다 그룹이 달라 뺌 (IM-566 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(274);   // 등급 변경 사유 그룹 (구현 IM-671 A), 공통코드 시드 V18~V25 (구현 IM-566 A·IM-567 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1784);   // 등급 변경 사유 5 (구현 IM-671 A), 알림 종류 ORD_SUPPLY_DEADLINE_ALERT (NT-64 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(508);   // 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌 (IM-566 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027 (구현 IM-545 A)
-        // 배치 작업 44행 = 1차 작업 목록 (재고 등급 기준 적용 BT-71, 배치 BT-58~BT-68, BT-66·BT-67로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양 (IM-80 B)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(44);
+        // 배치 작업 45행 = 1차 작업 목록 (회원 수동 등급 만료 BT-75, 재고 등급 기준 적용 BT-71, 배치 BT-58~BT-68, BT-66·BT-67로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양 (IM-80 B)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND UPDATED_AT IS NULL", Integer.class)).isEqualTo(45);
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행(AD-38 A) + 늦은 권한 4(재고 조정 승인 IM-314 A, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결 (AD-40 B·AD-45 A, 구현 IM-313 A·IM-387 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);

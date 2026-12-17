@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 회원 수동 등급 (회원 C-36·C-38·C-165 B·C-302 A·C-303 A, 구현 IM-670 A~IM-676 A) -->
+<mapper namespace="com.shop.member.mapper.MemberGradeMapper">
+
+    <sql id="current">
+        SELECT m.MEMBER_ID, m.MEMBER_NO, m.MEMBER_STATUS_CD, m.GRADE_ID, g.GRADE_CD, g.GRADE_ORDER_SN, m.GRADE_APPLIED_AT,
+               m.MANUAL_GRADE_YN, m.MANUAL_GRADE_END_DT, m.MANUAL_GRADE_REASON_DESC
+          FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+    </sql>
+
+    <sql id="grade">GRADE_ID, GRADE_CD, GRADE_NM, GRADE_ORDER_SN, DISCOUNT_RT, POINT_ACCUMULATION_RT, FREE_SHIPPING_YN</sql>
+
+    <sql id="active">USE_YN = 'Y' AND APPLY_START_DT &lt;= #{today} AND (APPLY_END_DT IS NULL OR APPLY_END_DT &gt;= #{today})</sql>
+
+    <select id="lockByNo" resultType="com.shop.member.domain.MemberGradeRows$Current">
+        <include refid="current"/> WHERE m.MEMBER_NO = #{memberNo} FOR UPDATE OF m
+    </select>
+
+    <select id="lockById" resultType="com.shop.member.domain.MemberGradeRows$Current">
+        <include refid="current"/> WHERE m.MEMBER_ID = #{memberId} FOR UPDATE OF m
+    </select>
+
+    <select id="findActiveGrades" resultType="com.shop.member.domain.MemberGradeRows$Grade">
+        SELECT <include refid="grade"/> FROM MBR_GRADE WHERE <include refid="active"/> ORDER BY GRADE_ORDER_SN, APPLY_START_DT DESC
+    </select>
+
+    <select id="findBaseGradeId" resultType="long">
+        SELECT COALESCE(
+            (SELECT NEW_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId} AND CHANGE_REASON_CD &lt;&gt; 'MANUAL'
+              ORDER BY MEMBER_GRADE_CHANGE_HIST_ID DESC LIMIT 1),
+            (SELECT PREVIOUS_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId} AND CHANGE_REASON_CD = 'MANUAL'
+              ORDER BY MEMBER_GRADE_CHANGE_HIST_ID LIMIT 1))
+    </select>
+
+    <select id="findCurrentVersion" resultType="com.shop.member.domain.MemberGradeRows$Grade">
+        SELECT <include refid="grade"/> FROM MBR_GRADE
+         WHERE GRADE_CD = (SELECT o.GRADE_CD FROM MBR_GRADE o WHERE o.GRADE_ID = #{gradeId}) AND <include refid="active"/>
+         ORDER BY APPLY_START_DT DESC LIMIT 1
+    </select>
+
+    <select id="findGrade" resultType="com.shop.member.domain.MemberGradeRows$Grade">
+        SELECT <include refid="grade"/> FROM MBR_GRADE WHERE GRADE_ID = #{gradeId}
+    </select>
+
+    <update id="updateGrade">
+        UPDATE MBR_MEMBER
+           SET GRADE_ID = #{gradeId}, GRADE_APPLIED_AT = #{gradeAppliedAt}, MANUAL_GRADE_YN = #{manualGradeYn}, MANUAL_GRADE_END_DT = #{manualGradeEndDt},
+               MANUAL_GRADE_REASON_DESC = #{manualGradeReasonDesc},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <insert id="insertHist">
+        INSERT INTO MBR_MEMBER_GRADE_CHANGE_HIST (MEMBER_ID, PREVIOUS_GRADE_ID, NEW_GRADE_ID, CHANGE_REASON_CD, CHANGED_AT, CHANGE_MEMO_DESC,
+                                                  CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{previousGradeId}, #{newGradeId}, #{changeReasonCd}, #{changedAt}, #{changeMemoDesc},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <delete id="deleteHists">DELETE FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId}</delete>
+
+    <select id="findExpired" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER
+         WHERE MANUAL_GRADE_YN = 'Y' AND MANUAL_GRADE_END_DT &lt; #{today} AND MEMBER_STATUS_CD &lt;&gt; 'WITHDRAWN' AND MEMBER_ID &gt; #{afterId}
+         ORDER BY MEMBER_ID LIMIT #{limit}
+    </select>
+</mapper>

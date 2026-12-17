@@ -35,6 +35,7 @@ public class AdminQueryService {
     public static final Set<String> MEMBER_GROUPS = Set.of("CONTACT", "IDENTITY");
     public static final Set<String> SHIPMENT_GROUPS = Set.of("RECIPIENT_CONTACT", "DELIVERY_ADDRESS");
     static final int RECENT_ORDERS = 10;
+    static final int RECENT_GRADE_HISTS = 20;
 
     /** 목록 결과와 접속 기록에 남길 조건 원문(개인정보 원문은 넣지 않음) */
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items, String condition) {}
@@ -73,6 +74,7 @@ public class AdminQueryService {
             new Col("TRACKING_NOS", "송장번호")));
 
     private final AdminExcelExporter exporter;
+    private final com.shop.member.service.MemberGradeService grades;
     private final AdminQueryMapper mapper;
     private final AdminQueryProperties props;
     private final FieldCipher cipher;
@@ -82,7 +84,8 @@ public class AdminQueryService {
     private final BusinessCalendar calendar;
 
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
-                             BusinessCalendar calendar, AdminExcelExporter exporter) {
+                             BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades) {
+        this.grades = grades;
         this.exporter = exporter;
         this.calendar = calendar;
         this.mapper = mapper;
@@ -197,6 +200,8 @@ public class AdminQueryService {
         m.put("MOBILE_PHONE_MASKED", maskPhone(decrypt(m.remove("MOBILE_PHONE_NUMBER_ENC"))));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("member", m);
+        m.put("BASE_GRADE_CD", grades.baseGradeCd(memberId, (String) m.get("MANUAL_GRADE_YN"), ((Number) m.get("GRADE_ID")).longValue()));   // 수동 지정 전 등급 (IM-671 A)
+        body.put("gradeHists", mapper.findMemberGradeHists(memberId, RECENT_GRADE_HISTS));
         body.put("consents", mapper.findMemberConsents(memberId));
         body.put("activeDeviceCnt", mapper.countActiveDevices(memberId, LocalDateTime.now(clock)));
         body.put("recentOrders", mapper.findMemberRecentOrders(memberId, RECENT_ORDERS));

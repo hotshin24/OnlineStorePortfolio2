@@ -48,6 +48,7 @@ public class SignupService {
     private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
 
     private final MemberMapper members;
+    private final com.shop.member.mapper.MemberGradeMapper grades;
     private final LoginAccountMapper accounts;
     private final ConsentMapper consents;
     private final IdentityVerificationLogMapper logs;
@@ -61,10 +62,11 @@ public class SignupService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public SignupService(MemberMapper members, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
+    public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, Clock clock) {
         this.members = members;
+        this.grades = grades;
         this.accounts = accounts;
         this.consents = consents;
         this.logs = logs;
@@ -156,6 +158,7 @@ public class SignupService {
             ja.joinChannelCd = cmd.channelCd();
             ja.joinLoginTypeCd = "EMAIL";   // 1차 가입은 이메일만 (소셜은 2차)
             ja.joinAgeGroupCd = com.shop.member.domain.JoinAttributionRow.ageGroup(Period.between(ticket.birthDate(), today).getYears());
+            grades.insertHist(com.shop.member.domain.MemberGradeRows.Hist.of(memberId, null, gradeId, "JOIN", now, null));   // 첫 등급 (구현 IM-671 A)
             members.insertJoinAttribution(ja);   // 통계 가입 채널 (구현 IM-214 A, 회원 C-288 A)
             accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
                     .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)

@@ -134,12 +134,12 @@ M += [
  ('GRADE_ID','현재 회원 등급 기준 버전 식별 번호','Current Member Grade Version Identifier',ID,'N','','FK → `MBR_GRADE`','현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A). '
   '등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). '
   '같은 등급 안의 버전 이동이라 `GRADE_APPLIED_AT`과 등급 변경 이력은 바꾸지 않는다 [제안: 결정 항목 아님].'),
- ('GRADE_APPLIED_AT','현재 회원 등급 적용 일시','Current Member Grade Applied At',TS,'N','CURRENT_TIMESTAMP(6)','','현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 등급 변경 이력(2차)이 없는 1차에도 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 2차부터는 등급 변경 이력 최신 행과 같은 값을 갖는 캐시다 (C-104 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).'),
+ ('GRADE_APPLIED_AT','현재 회원 등급 적용 일시','Current Member Grade Applied At',TS,'N','CURRENT_TIMESTAMP(6)','','현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 등급이 실제로 바뀐 최근 등급 변경 이력 행과 같은 값이다(같은 등급의 기간 연장은 이력만 남기고 이 값은 그대로, C-104 A, C-302 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).'),
  yn('MANUAL_GRADE_YN','관리자 수동 지정 등급 여부','Manually Assigned Grade Flag','N','Y면 월 배치가 등급을 바꾸지 않는다 (35-4 B). 같은 등급 체계 안의 일시 승급(보상, 프로모션)용이다. 등급과 다른 혜택 체계를 받는 별도 회원군은 유형 `VIP_MANUAL`로 지정한다 (35-4, C-36).'),
  ('MANUAL_GRADE_REASON_DESC','수동 등급 지정 사유','Manual Grade Assignment Reason Description','VARCHAR(167)','Y','','CK (테이블 수준)','`MANUAL_GRADE_YN = Y`이면 필수 (C-44), N이면 NULL (C-166 A). 수동 등급이 끝나면 지정 사유는 등급 변경 이력 메모에 남는다.'),
  ('MANUAL_GRADE_END_DT','수동 등급 만료 일자','Manual Grade Expiration Date','DATE','Y','','CK (테이블 수준)','`MANUAL_GRADE_YN = Y`이면 필수, N이면 NULL (C-38, C-166 A). 무기한 수동 등급은 허용하지 않는다. '
-  '만료일이 지나면 다음 월 배치가 등급 변경 이력에서 수동 지정 직전 행(가입·월 배치)의 등급을 찾고, 그 시점에 다시 산정한 등급과 비교해 높은 쪽으로 돌려놓는다. '
-  '강등이 없으므로(35-3) 수동 지정 전보다 낮아지지 않는다 (C-165 B). 이 컬럼과 사유는 NULL로 바꾼다.'),
+  '이 날까지 수동 등급이고, 다음 날 00:10 일 배치 `MBR_MANUAL_GRADE_EXPIRY`가 등급 변경 이력에서 수동 지정 전 마지막 행(가입·월 배치·병합)의 등급으로 돌려놓는다 (C-303 A). 다시 산정한 등급이 더 높으면 다음 월 배치(2차)가 올린다. '
+  '강등이 없으므로(35-3) 수동 지정 전보다 낮아지지 않는다 (C-165 B). 이 컬럼과 사유는 NULL로 바꾼다. 화면은 내일부터 1년 뒤까지 받는다 (앱 검사).'),
 ]
 M += [
  ('TOTAL_PURCHASE_CONFIRMED_AMT','누적 구매 확정 금액 (원화, 실적 캐시)','Total Purchase Confirmed Amount (KRW, Statistics Cache)','DECIMAL(15,0)','N','0','CK (>= 0)','가입 이후 구매 확정 금액 합계. 일 배치 (15-3 B).'),
@@ -389,7 +389,7 @@ T.append(dict(
  ('EVALUATED_PURCHASE_CONFIRMED_AMT','산정에 쓴 구매 확정 금액 (원화)','Evaluated Purchase Confirmed Amount (KRW)','DECIMAL(15,0)','Y','','','배치 산정 때의 최근 12개월 금액.'),
  ('CHANGE_REASON_CD','등급 변경 사유 코드','Grade Change Reason Code','VARCHAR(30)','N','','CK (값 목록)',''),
  ('CHANGED_AT','등급 변경 일시','Grade Changed At',TS,'N','CURRENT_TIMESTAMP(6)','IX','보유 기간(3년) 삭제 배치의 조건 (C-235 B).'),
- ('CHANGE_MEMO_DESC','등급 변경 메모','Grade Change Memo','VARCHAR(167)','Y','','','수동 조정 사유 등. 수동 등급이 끝나면 회원 행의 지정 사유·만료일은 NULL이 되므로 지난 지정 내용은 이 메모로 본다 (C-166 A).'),
+ ('CHANGE_MEMO_DESC','등급 변경 메모','Grade Change Memo','VARCHAR(167)','Y','','','수동 지정 사유와 만료일, 조기 종료 사유 등. 수동 등급이 끝나면 회원 행의 지정 사유·만료일은 NULL이 되므로 지난 지정 내용은 이 메모로 본다 (C-166 A).'),
  ],
  idx=['IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID`', 'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGED_AT` (3년 지난 행 삭제 배치, C-235 B)',
       'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID` (`PREVIOUS_GRADE_ID`, FK 인덱스, C-246 A)', 'IX `IX_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID` (`NEW_GRADE_ID`, FK 인덱스, C-246 A)'], check=[],
@@ -953,7 +953,7 @@ T.remove(_dv)
 
 # 초기 데이터 (C-163 A, 값은 운영 정책 [가정], 2026-11-23 등급 정책 초안 PDF): 표 아래에 그린다
 # 확정 테이블에 나중에 더한 인덱스·제약 행: 행 문구에 이 표시가 있으면 1차 확정 칸을 비운다 (2026-12-05 C-246 A)
-P1_UNCONFIRMED_TABLES = {'MBR_JOIN_ATTRIBUTION'}  # 2026-12-11 C-288 A: 1차 확정(2026-12-03) 뒤 1차로 당긴 테이블은 확정 칸을 비움
+P1_UNCONFIRMED_TABLES = {'MBR_JOIN_ATTRIBUTION', 'MBR_MEMBER_GRADE_CHANGE_HIST'}  # 2026-12-11 C-288 A: 1차 확정(2026-12-03) 뒤 1차로 당긴 테이블은 확정 칸을 비움 (등급 변경 이력은 2026-12-17 C-302 A)
 UNCONFIRMED_X = set()  # 2026-12-05 C-257 A로 C-246 A 행 2개를 확정 (전에는 {'C-246 A'})
 P1_UNCONFIRMED_VALS = {('MBR_DEVICE_SESSION', 'REVOCATION_REASON_CD', 'PASSWORD_RESET')}  # 2026-12-13 C-296 B: 1차 확정(2026-12-03) 뒤 더한 1차 값은 확정 칸을 비움
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',

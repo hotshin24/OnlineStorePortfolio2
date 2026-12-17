@@ -109,7 +109,7 @@ CREATED = dict(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-2
 # 데모 행 번호는 테스트 데이터와 겹치지 않게 큰 번호에서 시작한다 (나중에 테스트 데이터를 함께 넣어도 부딪히지 않음)
 ID0 = {'STYLE': 1001, 'COLOR': 101, 'STYLE_COLOR': 2001, 'SKU': 5001, 'PRICE': 3001, 'MEDIA': 7001, 'DISPLAY': 4001, 'STOCK': 9001}
 # 테스트 데이터에서 그대로 가져오는 기준 테이블 (상품·거래 행은 가져오지 않음)
-KEEP = ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION',
+KEEP = ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION', 'MBR_MEMBER_GRADE_CHANGE_HIST',
         'PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'PAY_PG_SETTING', 'SCM_LOCATION', 'INV_STOCK_GRADE_STANDARD',
         'SYS_ADMIN_USER', 'SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER_SCOPE', 'SYS_ADMIN_PERMISSION_CHANGE_HIST']
 BRAND_EN = {'MW': 'MONOWAVE', 'MWS': 'MONOWAVE STUDIO', 'MWA': 'MW ATELIER', 'MWL': 'MW LAB'}
@@ -239,6 +239,11 @@ def extra_members(rows):
         j.update(MEMBER_ID=mid, JOIN_CHANNEL_CD=ch, JOIN_AGE_GROUP_CD='AGE_%d_%d' % (age // 5 * 5, age // 5 * 5 + 4) if age >= 20 else j['JOIN_AGE_GROUP_CD'],
                  JOIN_OS_CD={'PC': 'WINDOWS', 'MOBILE_WEB': 'IOS', 'APP': 'ANDROID'}[ch], **who)
         rows['MBR_JOIN_ATTRIBUTION'].append(j)
+        # 등급 변경 이력: 가입 1행과 (등급이 웰컴이 아니면) 월 배치 1행 (구현 IM-671 A)
+        rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1000 + mid * 2, MEMBER_ID=mid, NEW_GRADE_ID=1, CHANGE_REASON_CD='JOIN', CHANGED_AT=joined, **who))
+        if grade != 1:
+            rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1001 + mid * 2, MEMBER_ID=mid, EVALUATION_YM='202610', PREVIOUS_GRADE_ID=1, NEW_GRADE_ID=grade,
+                CHANGE_REASON_CD='BATCH', CHANGED_AT='2026-11-01 03:00:00', CREATED_BY_TYPE_CD='BATCH', CREATED_BY='MBR_GRADE_BATCH', CREATED_AT='2026-11-01 03:00:00'))
 
 
 def split_color(c):

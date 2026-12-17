@@ -307,6 +307,14 @@ ROWS = {
     ('MBR_GRADE', 'ix', '55e2883efd'): [('IX', 'IX_MBR_GRADE_BIRTHDAY_COUPON_POLICY_ID', 'BIRTHDAY_COUPON_POLICY_ID')],
     # IX IX_MBR_GRADE_GRADE_COUPON_PACK_ID (GRADE_COUPON_PACK_ID, FK 인덱스, C-246 A)
     ('MBR_GRADE', 'ix', '181e83075a'): [('IX', 'IX_MBR_GRADE_GRADE_COUPON_PACK_ID', 'GRADE_COUPON_PACK_ID')],
+    # IX IX_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'ix', '0ced597edf'): [('IX', 'IX_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID', 'MEMBER_ID')],
+    # IX IX_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGED_AT (3년 지난 행 삭제 배치, C-235 B)
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'ix', '20e8655618'): [('IX', 'IX_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGED_AT', 'CHANGED_AT')],
+    # IX IX_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID (PREVIOUS_GRADE_ID, FK 인덱스, C-246 A)
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'ix', '010e107fd2'): [('IX', 'IX_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID', 'PREVIOUS_GRADE_ID')],
+    # IX IX_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID (NEW_GRADE_ID, FK 인덱스, C-246 A)
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'ix', '36d1757f2a'): [('IX', 'IX_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID', 'NEW_GRADE_ID')],
 }
 COL = {
     # 고객센터·영수증·URL에 쓰는 번호. M + 랜덤 숫자 10자리. UK 충돌 시 다시 생성 (5-2). 탈퇴 후에도 남는 재사용 금지 값 (28-1). URL에 쓸 때는 로그인한 본인의 번호인지 반드시 검사한다. 번
@@ -319,7 +327,8 @@ COL = {
     #  이 값이 NULL이라 MySQL UK 검사에서 빠진다 (C-68 A, C-232 A).
     ('MBR_LOGIN_ACCOUNT', 'EXTERNAL_ACCOUNT_IDENTIFIER_VAL', 'CK (이메일 행은 NULL, 소셜 행은 필수)'): [('AUTO', '표 수준 CK_MBR_LOGIN_ACCOUNT_EXT_ACCT_ID')],
     # Argon2id 결과 문자열 (솔트·파라미터 포함). 이메일 행은 NOT NULL이라 비밀번호 없는 이메일 계정이 생기지 않는다 (C-105 A). 탈퇴하면 행째 지우고 휴면에도 남으므로 NULL로 바꿀 정상 경로가
-    #  없다. 비밀번호·PIN용 Argon2id 해시라 _HASH이지만 VARCHAR(255)다 (C-70 A).
+    #  없다. 비밀번호·PIN용 Argon2id 해시라 _HASH이지만 VARCHAR(255)다 (C-70 A). 새 비밀번호는 정책값 PASSWORD_MIN_LENGTH(8자) 이상, PASSWORD_MIN_CHAR_T
+    # YPES(영문·숫자·특수문자 중 2종류) 이상이고 로그인 이메일과 같으면 앱이 거부한다 (C-
     ('MBR_LOGIN_ACCOUNT', 'PASSWORD_HASH', 'CK (이메일 행은 필수, 소셜 행은 NULL)'): [('AUTO', '표 수준 CK_MBR_LOGIN_ACCOUNT_PASSWORD, CK_MBR_LOGIN_ACCOUNT_EMAIL_ONLY')],
     # 소셜 제공자 사용자 정보 응답(카카오 /v2/user/me 등) JSON 원문을 AES-256-GCM으로 암호화해 저장한다 (C-48 B). 연결할 때와 소셜 로그인할 때마다 덮어쓴다. 원문 길이가 RAW 한도(20
     # 00바이트)에 가까워 _ENC를 RAW로 두는 선행 5-7의 예외로 BLOB을 쓴다 (C-49 A). 제공자에게는 이메일, 닉네임, 프로필 이미지만 요청하므로 원문에도 이 항목만 들어온다 (C-50 A). 실명·생년
@@ -342,6 +351,9 @@ COL = {
     ('MBR_GRADE', 'APPLY_END_DT', 'CK (>= 시작 일자)'): [('CK', 'CK_MBR_GRADE_APPLY_END_DT', 'APPLY_END_DT >= APPLY_START_DT'), ('APP', '같은 등급 코드의 적용 기간 겹침과 같은 날 사용 중 버전끼리 서열(GRADE_ORDER_SN) 겹침은 등록 때 애플리케이션이 검증 (35-2, C-102 A)')],
     # 최근 몇 개월의 구매 확정 금액으로 산정할지. 결정 14-3에 따라 12.
     ('MBR_GRADE', 'EVALUATION_PERIOD_MONTH_CNT', 'CK (1~60)'): [('CK', 'CK_MBR_GRADE_EVALUATION_PERIOD_MONTH_CNT', 'EVALUATION_PERIOD_MONTH_CNT BETWEEN 1 AND 60')],
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'CHANGE_REASON_CD', 'CK (값 목록)'): [('CK', 'CK_MBR_MEMBER_GRADE_CHANGE_HIST_CHANGE_REASON_CD', "CHANGE_REASON_CD IN ('JOIN', 'BATCH', 'MANUAL', 'MANUAL_EXPIRED', 'MERGE')")],
+    # 월 배치 산정분. 수동·병합 변경은 NULL.
+    ('MBR_MEMBER_GRADE_CHANGE_HIST', 'EVALUATION_YM', 'CK (`YYYYMM`)'): [('CK', 'CK_MBR_MEMBER_GRADE_CHANGE_HIST_EVALUATION_YM', "EVALUATION_YM REGEXP '^[0-9]{4}(0[1-9]|1[0-2])$'")],
 }
 GEN = {
 }

@@ -44,6 +44,7 @@ public interface AdminQueryMapper {
 
     Map<String, Object> findMember(String memberNo);
 
+    List<Map<String, Object>> findMemberGradeHists(@Param("memberId") long memberId, @Param("limit") int limit);
     List<Map<String, Object>> findMemberConsents(long memberId);
 
     long countActiveDevices(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
