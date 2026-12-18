@@ -1,0 +1,832 @@
+[
+{
+"t": "MBR_MEMBER",
+"d": "cmm",
+"ko": "회원 기본 정보 및 계정 상태",
+"biz": 38,
+"on": 130,
+"off": 0,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "MBR_MEMBER_DETAIL",
+"d": "cmm",
+"ko": "회원 연락처·로그인 상세 (회원과 1:1)",
+"biz": 21,
+"on": 62,
+"off": 0,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "MBR_LOGIN_ACCOUNT",
+"d": "cmm",
+"ko": "회원 로그인 수단 계정 (이메일·소셜)",
+"biz": 16,
+"on": 50,
+"off": 0,
+"td": 3,
+"nm": "☐"
+},
+{
+"t": "MBR_EXTERNAL_AUTHENTICATION_LOG",
+"d": "cmm",
+"ko": "회원 외부 인증 연동 로그 (본인인증·소셜)",
+"biz": 19,
+"on": 79,
+"off": 0,
+"td": 6,
+"nm": "☐"
+},
+{
+"t": "MBR_CONSENT",
+"d": "cmm",
+"ko": "회원 약관·개인정보·광고 동의 및 변경 기록",
+"biz": 12,
+"on": 60,
+"off": 0,
+"td": 63,
+"nm": "☐"
+},
+{
+"t": "MBR_DEVICE_SESSION",
+"d": "cmm",
+"ko": "회원 로그인 기기 및 세션 토큰",
+"biz": 24,
+"on": 76,
+"off": 1,
+"td": 10,
+"nm": "☐"
+},
+{
+"t": "MBR_GRADE",
+"d": "cmm",
+"ko": "회원 등급 기준 및 등급 혜택 (적용 기간별 버전)",
+"biz": 17,
+"on": 53,
+"off": 0,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "MBR_MEMBER_GRADE_CHANGE_HIST",
+"d": "cmm",
+"ko": "회원 등급 변경 이력 (산정 근거 포함)",
+"biz": 9,
+"on": 0,
+"off": 36,
+"td": 2,
+"nm": "☐"
+},
+{
+"t": "MBR_JOIN_ATTRIBUTION",
+"d": "cmm",
+"ko": "회원 가입 유입 경로",
+"biz": 12,
+"on": 12,
+"off": 42,
+"td": 3,
+"nm": "☐"
+},
+{
+"t": "PRD_STYLE",
+"d": "prd",
+"ko": "상품 스타일 (디자인 단위)",
+"biz": 42,
+"on": 101,
+"off": 2,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PRD_STYLE_CONTENT",
+"d": "prd",
+"ko": "상품 스타일 상세 콘텐츠 (스타일과 1:1)",
+"biz": 30,
+"on": 96,
+"off": 1,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PRD_STYLE_SALE_DETAIL",
+"d": "prd",
+"ko": "상품 스타일 판매 상세 (스타일과 1:1)",
+"biz": 27,
+"on": 42,
+"off": 6,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PRD_STYLE_COLOR",
+"d": "prd",
+"ko": "상품 스타일 컬러",
+"biz": 44,
+"on": 71,
+"off": 9,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "PRD_SKU",
+"d": "prd",
+"ko": "상품 SKU (컬러 × 사이즈, 재고 단위)",
+"biz": 35,
+"on": 69,
+"off": 1,
+"td": 11,
+"nm": "☐"
+},
+{
+"t": "PRD_SET_COMPONENT",
+"d": "prd",
+"ko": "세트 구성 (세트 SKU → 낱개 구성 SKU, 세트 풀기 기준)",
+"biz": 23,
+"on": 51,
+"off": 1,
+"td": 2,
+"nm": "☐"
+},
+{
+"t": "PRD_STYLE_MEDIA",
+"d": "prd",
+"ko": "스타일 이미지·영상",
+"biz": 38,
+"on": 88,
+"off": 0,
+"td": 13,
+"nm": "☐"
+},
+{
+"t": "PRD_PRICE_HIST",
+"d": "prd",
+"ko": "상품 가격 이력 (정가·판매가·SKU 추가 금액, 예약 포함)",
+"biz": 27,
+"on": 75,
+"off": 1,
+"td": 18,
+"nm": "☑"
+},
+{
+"t": "PRD_PRICE_CHANGE_REQUEST",
+"d": "prd",
+"ko": "상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)",
+"biz": 24,
+"on": 63,
+"off": 0,
+"td": 9,
+"nm": "☑"
+},
+{
+"t": "PRD_PRICE_END_CHANGE",
+"d": "prd",
+"ko": "가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상)",
+"biz": 29,
+"on": 75,
+"off": 0,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "PRD_DISPLAY_CONTENT_HIST",
+"d": "prd",
+"ko": "상품 표시 내용 버전 이력 (표시·광고 기록)",
+"biz": 30,
+"on": 77,
+"off": 2,
+"td": 19,
+"nm": "☐"
+},
+{
+"t": "PRD_SALES_DAILY_STAT",
+"d": "prd",
+"ko": "SKU 일별 판매 집계",
+"biz": 11,
+"on": 0,
+"off": 20,
+"td": 2,
+"nm": "☐"
+},
+{
+"t": "PRD_CATEGORY",
+"d": "prd",
+"ko": "상품 관리 분류 (대·중·소 고정 깊이)",
+"biz": 27,
+"on": 166,
+"off": 0,
+"td": 91,
+"nm": "☐"
+},
+{
+"t": "PRD_BRAND",
+"d": "prd",
+"ko": "상품 브랜드 마스터",
+"biz": 34,
+"on": 69,
+"off": 0,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "PRD_SEASON",
+"d": "prd",
+"ko": "상품 시즌 마스터",
+"biz": 27,
+"on": 63,
+"off": 0,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "PRD_COLOR",
+"d": "prd",
+"ko": "상품 컬러 마스터",
+"biz": 36,
+"on": 101,
+"off": 0,
+"td": 8,
+"nm": "☐"
+},
+{
+"t": "ORD_ORDER",
+"d": "ord",
+"ko": "주문",
+"biz": 47,
+"on": 112,
+"off": 1,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "ORD_ORDER_DETAIL",
+"d": "ord",
+"ko": "주문 상세 (주문과 1:1)",
+"biz": 29,
+"on": 68,
+"off": 0,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "ORD_MEMBER_ORDER_DETAIL",
+"d": "ord",
+"ko": "회원 주문 상세 (주문 당시 회원 스냅샷, 주문과 1:1)",
+"biz": 34,
+"on": 72,
+"off": 0,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "ORD_ORDER_ITEM",
+"d": "ord",
+"ko": "주문 상품 (SKU 단위)",
+"biz": 35,
+"on": 66,
+"off": 3,
+"td": 9,
+"nm": "☐"
+},
+{
+"t": "ORD_ORDER_ITEM_DETAIL",
+"d": "ord",
+"ko": "주문 상품 상세 (할인·적립·상태·클레임 수량·공급·배송·구매 확정, 주문 상품과 1:1)",
+"biz": 36,
+"on": 73,
+"off": 0,
+"td": 9,
+"nm": "☐"
+},
+{
+"t": "ORD_ORDER_ITEM_STATUS_HIST",
+"d": "ord",
+"ko": "주문 상품 상태 이력",
+"biz": 37,
+"on": 115,
+"off": 1,
+"td": 39,
+"nm": "☐"
+},
+{
+"t": "ORD_ORDER_RECORD",
+"d": "ord",
+"ko": "주문 처리 기록 (변경 이력·관리자 메모)",
+"biz": 33,
+"on": 0,
+"off": 114,
+"td": 3,
+"nm": "☐"
+},
+{
+"t": "PAY_PAYMENT",
+"d": "pay",
+"ko": "결제 (PG 결제 시도 단위)",
+"biz": 43,
+"on": 135,
+"off": 0,
+"td": 8,
+"nm": "☐"
+},
+{
+"t": "PAY_PAYMENT_PROCESSING",
+"d": "pay",
+"ko": "결제 처리 정보 (결제와 1:1)",
+"biz": 25,
+"on": 76,
+"off": 0,
+"td": 8,
+"nm": "☐"
+},
+{
+"t": "PAY_PAYMENT_METHOD_DETAIL",
+"d": "pay",
+"ko": "결제 수단 상세 (결제와 1:1)",
+"biz": 27,
+"on": 88,
+"off": 0,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "PAY_REFUND_REQUEST",
+"d": "pay",
+"ko": "환불 요청",
+"biz": 26,
+"on": 65,
+"off": 1,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PAY_PAYMENT_CANCEL",
+"d": "pay",
+"ko": "결제 취소 (부분 취소·PG 밖 환불·차지백 포함)",
+"biz": 25,
+"on": 66,
+"off": 1,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PAY_PAYMENT_CANCEL_DETAIL",
+"d": "pay",
+"ko": "결제 취소 상세 (결제 취소와 1:1)",
+"biz": 29,
+"on": 53,
+"off": 5,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PAY_PG_SETTING",
+"d": "pay",
+"ko": "PG 설정 (라우팅·카드사 계약·코드 대응)",
+"biz": 21,
+"on": 80,
+"off": 0,
+"td": 11,
+"nm": "☐"
+},
+{
+"t": "PAY_PG_WEBHOOK_INBOX",
+"d": "pay",
+"ko": "PG 웹훅 수신함",
+"biz": 37,
+"on": 80,
+"off": 0,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "INV_STOCK",
+"d": "inv",
+"ko": "현재고 (창고별 판매 상품 수량)",
+"biz": 28,
+"on": 49,
+"off": 0,
+"td": 22,
+"nm": "☑"
+},
+{
+"t": "INV_STOCK_LEDGER",
+"d": "inv",
+"ko": "수불 원장 (실물 수량 변화 1건)",
+"biz": 30,
+"on": 81,
+"off": 3,
+"td": 35,
+"nm": "☑"
+},
+{
+"t": "INV_STOCK_COMMITMENT",
+"d": "inv",
+"ko": "출고용 재고 확보 (주문 상품·출고 요청 상품별 판매 상품 확보 건과 상태)",
+"biz": 22,
+"on": 71,
+"off": 0,
+"td": 12,
+"nm": "☑"
+},
+{
+"t": "INV_STOCK_COMMITMENT_EVENT",
+"d": "inv",
+"ko": "출고용 재고 확보 해제·전환 이력 (일반 흐름이 아닌 해제와 전환)",
+"biz": 24,
+"on": 83,
+"off": 5,
+"td": 8,
+"nm": "☑"
+},
+{
+"t": "INV_INBOUND_PLAN",
+"d": "inv",
+"ko": "입고 예정 (품목별 입고 차수)",
+"biz": 39,
+"on": 89,
+"off": 2,
+"td": 9,
+"nm": "☐"
+},
+{
+"t": "INV_STOCK_EXCEPTION",
+"d": "inv",
+"ko": "재고 예외 (대사 차이·감시 신호)",
+"biz": 25,
+"on": 60,
+"off": 1,
+"td": 2,
+"nm": "☐"
+},
+{
+"t": "INV_RECONCILIATION_RUN",
+"d": "inv",
+"ko": "재고 대사 실행 (대사 1회의 결과)",
+"biz": 28,
+"on": 75,
+"off": 2,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "INV_STOCK_GRADE_STANDARD",
+"d": "inv",
+"ko": "재고 등급 기준 (등급별 판정 비율과 안전 재고·리오더 기준 기본값)",
+"biz": 37,
+"on": 69,
+"off": 1,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "DLV_SHIPMENT_REQUEST",
+"d": "dlv",
+"ko": "출고 요청 (아직 나가지 않은 보낼 것)",
+"biz": 39,
+"on": 109,
+"off": 2,
+"td": 6,
+"nm": "☐"
+},
+{
+"t": "DLV_SHIPMENT_REQUEST_ITEM",
+"d": "dlv",
+"ko": "출고 요청 상품 (요청 안의 대상과 수량)",
+"biz": 27,
+"on": 64,
+"off": 3,
+"td": 9,
+"nm": "☐"
+},
+{
+"t": "DLV_SHIPMENT",
+"d": "dlv",
+"ko": "출고 (실제로 나간 단위, 공급 기록)",
+"biz": 32,
+"on": 90,
+"off": 0,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "DLV_WAYBILL",
+"d": "dlv",
+"ko": "출고 운송장 (택배 박스 1개에 붙인 송장 1장)",
+"biz": 35,
+"on": 76,
+"off": 5,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "DLV_WAYBILL_ITEM",
+"d": "dlv",
+"ko": "출고 운송장 상품 (어느 박스에 무엇을 몇 개)",
+"biz": 27,
+"on": 57,
+"off": 3,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "DLV_STATUS_HIST",
+"d": "dlv",
+"ko": "출고 요청·출고 상태 이력",
+"biz": 30,
+"on": 86,
+"off": 2,
+"td": 27,
+"nm": "☐"
+},
+{
+"t": "SYS_CODE_GROUP",
+"d": "common",
+"ko": "공통코드 그룹",
+"biz": 23,
+"on": 0,
+"off": 77,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_CODE",
+"d": "common",
+"ko": "공통코드 값",
+"biz": 16,
+"on": 0,
+"off": 26,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_CODE_GROUP_COLUMN",
+"d": "common",
+"ko": "공통코드 그룹 사용 컬럼",
+"biz": 5,
+"on": 0,
+"off": 13,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_USER",
+"d": "adm",
+"ko": "관리자 계정",
+"biz": 18,
+"on": 0,
+"off": 44,
+"td": 10,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_SESSION",
+"d": "adm",
+"ko": "관리자 로그인 세션",
+"biz": 11,
+"on": 0,
+"off": 27,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_ROLE",
+"d": "adm",
+"ko": "관리자 역할",
+"biz": 6,
+"on": 0,
+"off": 16,
+"td": 8,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_PERMISSION",
+"d": "adm",
+"ko": "관리자 권한 (메뉴 × 동작)",
+"biz": 8,
+"on": 0,
+"off": 22,
+"td": 58,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_ROLE_PERMISSION",
+"d": "adm",
+"ko": "관리자 역할별 권한",
+"biz": 2,
+"on": 0,
+"off": 9,
+"td": 118,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_USER_ROLE",
+"d": "adm",
+"ko": "관리자별 역할 부여",
+"biz": 10,
+"on": 0,
+"off": 30,
+"td": 14,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_USER_SCOPE",
+"d": "adm",
+"ko": "관리자별 담당 범위",
+"biz": 13,
+"on": 0,
+"off": 37,
+"td": 11,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_PERMISSION_CHANGE_HIST",
+"d": "adm",
+"ko": "관리자 권한 변경 이력",
+"biz": 17,
+"on": 0,
+"off": 61,
+"td": 10,
+"nm": "☐"
+},
+{
+"t": "SYS_STATUS_HIST",
+"d": "sys",
+"ko": "범용 상태 이력",
+"biz": 10,
+"on": 0,
+"off": 25,
+"td": 9,
+"nm": "☐"
+},
+{
+"t": "SYS_DATA_CHANGE_LOG",
+"d": "sys",
+"ko": "데이터 변경 로그",
+"biz": 10,
+"on": 0,
+"off": 22,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_ADMIN_ACTION_LOG",
+"d": "sys",
+"ko": "관리자 작업 로그",
+"biz": 12,
+"on": 0,
+"off": 40,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_PII_ACCESS_LOG",
+"d": "sys",
+"ko": "개인정보 접속 기록",
+"biz": 19,
+"on": 0,
+"off": 66,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_PII_ACCESS_LOG_SUBJECT",
+"d": "sys",
+"ko": "개인정보 다운로드 대상 상세",
+"biz": 4,
+"on": 0,
+"off": 16,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_PII_ARCHIVE",
+"d": "sys",
+"ko": "개인정보 분리 보관",
+"biz": 9,
+"on": 0,
+"off": 28,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_RESERVED_KEY",
+"d": "sys",
+"ko": "재사용 금지 값",
+"biz": 7,
+"on": 0,
+"off": 30,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_VERIFICATION_CODE",
+"d": "sys",
+"ko": "인증번호",
+"biz": 16,
+"on": 0,
+"off": 42,
+"td": 1,
+"nm": "☐"
+},
+{
+"t": "SYS_EXTERNAL_VENDOR",
+"d": "sys",
+"ko": "외부 업체 마스터",
+"biz": 12,
+"on": 0,
+"off": 34,
+"td": 7,
+"nm": "☐"
+},
+{
+"t": "SYS_BUSINESS_CALENDAR",
+"d": "sys",
+"ko": "영업일 달력",
+"biz": 6,
+"on": 0,
+"off": 19,
+"td": 1461,
+"nm": "☐"
+},
+{
+"t": "SYS_BATCH_JOB",
+"d": "bat",
+"ko": "배치 작업",
+"biz": 24,
+"on": 0,
+"off": 56,
+"td": 47,
+"nm": "☐"
+},
+{
+"t": "SYS_BATCH_RUN",
+"d": "bat",
+"ko": "배치 실행 이력",
+"biz": 23,
+"on": 0,
+"off": 52,
+"td": 17,
+"nm": "☐"
+},
+{
+"t": "SYS_NOTIFICATION_SEND",
+"d": "ntf",
+"ko": "알림 발송",
+"biz": 41,
+"on": 0,
+"off": 131,
+"td": 11,
+"nm": "☐"
+},
+{
+"t": "SYS_NOTIFICATION_TEMPLATE",
+"d": "ntf",
+"ko": "알림 템플릿",
+"biz": 19,
+"on": 0,
+"off": 61,
+"td": 33,
+"nm": "☐"
+},
+{
+"t": "SYS_STAT_DAILY_SALES",
+"d": "stat",
+"ko": "일 매출 통계",
+"biz": 22,
+"on": 0,
+"off": 34,
+"td": 3,
+"nm": "☐"
+},
+{
+"t": "SYS_STAT_DAILY_MEMBER",
+"d": "stat",
+"ko": "일 회원 통계",
+"biz": 13,
+"on": 0,
+"off": 22,
+"td": 3,
+"nm": "☐"
+},
+{
+"t": "SCM_WAREHOUSE",
+"d": "wms",
+"ko": "창고",
+"biz": 16,
+"on": 0,
+"off": 32,
+"td": 2,
+"nm": "☐"
+},
+{
+"t": "SCM_LOCATION",
+"d": "wms",
+"ko": "로케이션 (창고 안 선반 위치)",
+"biz": 15,
+"on": 0,
+"off": 39,
+"td": 21,
+"nm": "☐"
+}
+]
