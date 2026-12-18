@@ -95,6 +95,7 @@ class PriceChangeTest {
     @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
 
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
@@ -372,6 +373,37 @@ class PriceChangeTest {
             ex.shutdownNow();
         }
         assertThat(approval(c.requestNo())).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("격리 수준 (구현 IM-787 A): 승인이 스타일 잠금을 쥔 채 커밋을 기다리는 동안 시작한 가격 반영 배치가 승인 뒤 결재 상태로 다음 예약가 캐시를 씀")
+    void batchSeesApprovalCommittedWhileWaiting() throws Exception {
+        create(MD, "파자마 4 추가 금액", new Line("SKU_EXTRA_PRICE", 4L, null, 7L, won(1_000), D8, null, "EXTRA_PRICE_CHANGE"));   // 배치가 이 스타일을 처리하게
+        Created pending = create(MD, "파자마 4 41%", sale(4, null, 23_000, D12, null));
+        assertThat(pending.approvalStatusCd()).isEqualTo("PENDING");
+        clock.set(D8.plusMinutes(1));
+        org.springframework.transaction.support.TransactionTemplate tx = new org.springframework.transaction.support.TransactionTemplate(tm);
+        CountDownLatch locked = new CountDownLatch(1), commit = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> approver = ex.submit(() -> tx.executeWithoutResult(st -> {
+                as(APPROVER, () -> prices.approve(APPROVER, pending.requestNo(), "승인"));
+                locked.countDown();
+                try { commit.await(30, TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            }));
+            assertThat(locked.await(30, TimeUnit.SECONDS)).isTrue();
+            Future<?> run = ex.submit(() -> batch.applyPrices());
+            Thread.sleep(1500);                 // 배치가 스타일 잠금을 기다리게 한다
+            commit.countDown();
+            approver.get(30, TimeUnit.SECONDS);
+            run.get(30, TimeUnit.SECONDS);
+        } finally {
+            ex.shutdownNow();
+        }
+        assertThat(l(jdbc.queryForObject("SELECT EXTRA_PRICE_AMT FROM PRD_SKU WHERE SKU_ID = 7", Long.class))).isEqualTo(1_000);
+        assertThat(style(4).get("NEXT_SALE_PRICE_AMT")).as("승인한 23,000원 예약이 다음 예약가").isNotNull();
+        assertThat(l(style(4).get("NEXT_SALE_PRICE_AMT"))).isEqualTo(23_000);
+        assertThat(style(4).get("NEXT_PRICE_APPLY_START_AT")).isEqualTo(D12);
     }
 
     // ---------------------------------------------------------------- HTTP (보안 필터·권한·브랜드 범위)

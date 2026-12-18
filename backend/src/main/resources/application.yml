@@ -7,6 +7,10 @@ spring:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:shop}?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&forceConnectionTimeZoneToSession=false&allowPublicKeyRetrieval=true&useSSL=false
     username: ${MYSQL_USER:shop_app}
     password: ${MYSQL_PASSWORD:change-me-app}
+    hikari:
+      # 기본 격리 수준 READ COMMITTED (구현 IM-787 A). REPEATABLE READ면 잠금을 기다리기 전에 잡힌 스냅샷 때문에
+      # 먼저 커밋된 트랜잭션의 변경이 잠금 뒤 일반 읽기에 안 보였다(가격 요청 생성 IM-773 A, 공개 시작 배치). 일관성은 행 잠금·조건부 UPDATE로 지킨다
+      transaction-isolation: TRANSACTION_READ_COMMITTED
   servlet:
     multipart:
       # 미디어 업로드 (IM-197 A): 영상 한도(shop.product.media.max-video-bytes)보다 조금 크게

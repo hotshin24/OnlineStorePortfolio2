@@ -63,5 +63,7 @@ class MigrationTest {
         assertThat(r.get("co")).isEqualTo("utf8mb4_0900_ai_ci");
         assertThat(String.valueOf(r.get("lc"))).isEqualTo("0");
         assertThat(r.get("cc")).isEqualTo("utf8mb4");
+        // 앱 연결의 기본 격리 수준 (구현 IM-787 A)
+        assertThat(jdbc.queryForObject("SELECT @@transaction_isolation", String.class)).isEqualTo("READ-COMMITTED");
     }
 }

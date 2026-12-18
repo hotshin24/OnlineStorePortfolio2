@@ -83,6 +83,7 @@ class ProductDisplayTest {
     @Autowired PriceChangeService prices;
     @Autowired PriceBatchService priceBatch;
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
 
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
@@ -147,6 +148,35 @@ class ProductDisplayTest {
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);   // 매일 검증 위반 알림 (구현 IM-252 A)
+    }
+
+    @Test
+    @DisplayName("격리 수준 (구현 IM-787 A): 콘텐츠 수정이 SKU 잠금을 쥔 채 커밋을 기다리는 동안 시작한 공개 시작 배치가 수정된 고시 값으로 첫 버전을 만듦")
+    void publishSeesContentCommittedWhileWaiting() throws Exception {
+        String before = jdbc.queryForObject("SELECT MANUFACTURER_NM FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", String.class, STYLE);
+        clock.set(NOW.plusMinutes(3));
+        org.springframework.transaction.support.TransactionTemplate tx = new org.springframework.transaction.support.TransactionTemplate(tm);
+        CountDownLatch locked = new CountDownLatch(1), commit = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> editor = ex.submit(() -> tx.executeWithoutResult(st -> {
+                jdbc.queryForList("SELECT SKU_ID FROM PRD_SKU WHERE SKU_ID = ? FOR UPDATE", SKU);   // 수정 승인이 DisplayPublisher.lock으로 거는 첫 잠금
+                jdbc.update("UPDATE PRD_STYLE_CONTENT SET MANUFACTURER_NM = '(주)바뀐제조' WHERE STYLE_ID = ?", STYLE);
+                locked.countDown();
+                try { commit.await(30, TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            }));
+            assertThat(locked.await(30, TimeUnit.SECONDS)).isTrue();
+            Future<BatchRunRow> run = ex.submit(() -> batch.startDisplay());
+            Thread.sleep(1500);                 // 배치가 SKU 잠금을 기다리게 한다
+            commit.countDown();
+            editor.get(30, TimeUnit.SECONDS);
+            assertThat(run.get(30, TimeUnit.SECONDS).successCnt).isEqualTo(1);
+            Map<String, Object> notice = newHist().stream().filter(r -> "ITEM_NOTICE".equals(r.get("DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
+            assertThat(JSON.readValue((String) notice.get("CONTENT_JSON"), Map.class).get("제조자")).isEqualTo("(주)바뀐제조");
+        } finally {
+            ex.shutdownNow();
+            jdbc.update("UPDATE PRD_STYLE_CONTENT SET MANUFACTURER_NM = ? WHERE STYLE_ID = ?", before, STYLE);
+        }
     }
 
     // ---------------------------------------------------------------- 공개 시작 배치
