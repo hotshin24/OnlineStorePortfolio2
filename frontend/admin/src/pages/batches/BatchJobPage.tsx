@@ -90,7 +90,7 @@ export function BatchJobPage() {
                         <br /><span className={styles.muted}>{r.jobNm}</span>
                       </td>
                       <td className={table.nowrap}>{label(EXECUTION_MEANS, r.executionMeansCd)}</td>
-                      <td>{s(r.scheduleDesc)}</td>
+                      <td className={table.nowrap}>{s(r.scheduleDesc)}</td>
                       <td className={table.nowrap}><RunBadge status={r.lastRun?.batchRunStatusCd} /><br /><span className={styles.muted}>{shortDateTime(r.lastRun?.startedAt)}</span></td>
                     </tr>
                   ))}

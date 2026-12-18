@@ -1,13 +1,16 @@
-/* 공용 목록 + 상세 배치 (관리자 10에서 옮김, 관리자 13도 씀): 1024px 미만은 위아래. 모양은 Page·Table·Form */
+/*
+ * 공용 목록 + 상세 배치 (관리자 10에서 옮김, 관리자 13도 씀). 모양은 Page·Table·Form.
+ * 1280px부터 두 칸 목록 1 : 상세 1, 그 아래는 위아래 (관리자 19, IM-765 A: 전에는 1024px부터 2 : 3이라 목록 표가 잘림)
+ */
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp20);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .grid {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
 }

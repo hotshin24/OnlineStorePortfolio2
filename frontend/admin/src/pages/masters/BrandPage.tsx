@@ -104,7 +104,7 @@ export function BrandPage() {
                 {all.map((r) => (
                   <tr key={String(r.brandId)} className={`${table.clickable} ${Number(r.brandId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.brandId))}
                     aria-selected={Number(r.brandId) === id}>
-                    <td>{txt(r.brandCd)}</td>
+                    <td className={table.nowrap}>{txt(r.brandCd)}</td>
                     <td className={r.parentBrandId ? m.indent : undefined}>{r.parentBrandId ? "└ " : ""}{txt(r.brandNm)}</td>
                     <td className={table.nowrap}>{r.brandKindCd === "LINE" ? "라인" : "브랜드"}</td>
                     <td>{r.useYn === "Y" ? "사용" : <span className={table.badge}>중지 · {stopName(r.brandStopReasonCd)}</span>}</td>

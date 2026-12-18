@@ -68,9 +68,9 @@ export function ActionLogPage() {
                       <tr key={rid} className={`${table.clickable} ${rid === id ? split.selected : ""}`} aria-selected={rid === id} onClick={() => go({ id: String(rid) })}>
                         <td className={table.nowrap}>{dt(r.loggedAt)}</td>
                         <td>{s(r.adminNm)}<br /><span className={styles.muted}>{menuName(r.screenFunctionCd)}</span></td>
-                        <td>{label(ADMIN_ACTION_TYPE, r.actionTypeCd) || s(r.actionTypeCd)}</td>
+                        <td className={table.nowrap}>{label(ADMIN_ACTION_TYPE, r.actionTypeCd) || s(r.actionTypeCd)}</td>
                         <td>{target(r)}</td>
-                        <td>{r.resultCd === "SUCCESS" ? "성공" : <span className={table.badgeStrong}>실패</span>}</td>
+                        <td className={table.nowrap}>{r.resultCd === "SUCCESS" ? "성공" : <span className={table.badgeStrong}>실패</span>}</td>
                       </tr>
                     );
                   })}

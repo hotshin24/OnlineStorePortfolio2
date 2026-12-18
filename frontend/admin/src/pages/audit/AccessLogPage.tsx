@@ -76,9 +76,9 @@ export function AccessLogPage() {
                       <tr key={rid} className={`${table.clickable} ${rid === id ? split.selected : ""}`} aria-selected={rid === id} onClick={() => go({ id: String(rid) })}>
                         <td className={table.nowrap}>{dt(r.accessedAt)}</td>
                         <td>{r.adminNm ? String(r.adminNm) : <span className={styles.muted}>{s(r.attemptedLoginId)}</span>}<br /><span className={styles.muted}>{menuName(r.screenFunctionCd)}</span></td>
-                        <td>{label(PII_ACCESS_TYPE, r.accessTypeCd) || s(r.accessTypeCd)}</td>
+                        <td className={table.nowrap}>{label(PII_ACCESS_TYPE, r.accessTypeCd) || s(r.accessTypeCd)}</td>
                         <td>{subjectText(r)}</td>
-                        <td>{r.resultCd === "SUCCESS" ? "성공" : <span className={table.badgeStrong}>실패</span>}</td>
+                        <td className={table.nowrap}>{r.resultCd === "SUCCESS" ? "성공" : <span className={table.badgeStrong}>실패</span>}</td>
                       </tr>
                     );
                   })}

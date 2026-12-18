@@ -130,9 +130,9 @@ export function ColorPage() {
                       aria-selected={Number(r.colorId) === id}>
                       <td className={table.nowrap}><ColorSwatch hex={r.colorHexVal} label={String(r.colorNm)} />{txt(r.colorCd)}</td>
                       <td>{txt(r.colorNm)}</td>
-                      <td>{label(family, r.colorFamilyCd)}</td>
+                      <td className={table.nowrap}>{label(family, r.colorFamilyCd)}</td>
                       <td>{status(r)}</td>
-                      <td>{day(r.firstUsedAt)}</td>
+                      <td className={table.nowrap}>{day(r.firstUsedAt)}</td>
                     </tr>
                   ))}
                 </tbody>

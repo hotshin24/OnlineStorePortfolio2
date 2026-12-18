@@ -73,9 +73,9 @@ export function GradeStandardPage() {
                 {(list.data ?? []).map((r) => (
                   <tr key={String(r.gradeStandardId)} className={`${table.clickable} ${String(r.gradeStandardId) === id ? m.selected : ""}`}
                     onClick={() => set("id", String(r.gradeStandardId))} aria-selected={String(r.gradeStandardId) === id}>
-                    <td>{gradeName(r.standardGradeCd)}</td>
+                    <td className={table.nowrap}>{gradeName(r.standardGradeCd)}</td>
                     <td className={table.nowrap}>{txt(r.applyStartDt)} ~ {txt(r.applyEndDt)}</td>
-                    <td>{badge(r.versionStatus)}{r.reviewOverdueYn === "Y" && <span className={table.badge}>재검토 지남</span>}</td>
+                    <td className={table.nowrap}>{badge(r.versionStatus)}{r.reviewOverdueYn === "Y" && <span className={table.badge}>재검토 지남</span>}</td>
                     <td className={table.num}>{num(r.safetyQty)} · {num(r.reorderQty)}</td>
                     <td className={table.num}>{num(r.storageSafetyQty)} · {num(r.storageReorderQty)}</td>
                   </tr>

@@ -80,7 +80,7 @@ export function DataChangePage() {
                     return (
                       <tr key={rid} className={`${table.clickable} ${rid === id ? split.selected : ""}`} aria-selected={rid === id} onClick={() => go({ id: String(rid) })}>
                         <td className={table.nowrap}>{dt(r.loggedAt)}</td><td>{target(r)}</td><td>{columns(r.changedColumnJson)}</td>
-                        <td>{label(CHANGE_CHANNEL, r.changeChannelCd) || s(r.changeChannelCd)}</td>
+                        <td className={table.nowrap}>{label(CHANGE_CHANNEL, r.changeChannelCd) || s(r.changeChannelCd)}</td>
                       </tr>
                     );
                   })}
