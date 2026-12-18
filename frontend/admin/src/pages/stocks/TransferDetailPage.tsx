@@ -13,6 +13,7 @@ import { ArrivalDialog, CloseTransferDialog, DispatchTransferDialog, EditDialog,
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 06 창고 이동 상세 (설계 관리자_재고_입고_화면.pdf 3쪽, 구현 IM-587 A·IM-589 A): 등록부터 분실 정리까지 단계 구역, 걸린 주문 확보, 원장.
 // 등록·수정·출발은 출발 창고 담당, 도착 검수·접수 종료·분실 정리는 도착 창고 담당 (IM-290 A). 담당이 아니면 단추 대신 누가 하는지 보인다.
@@ -38,7 +39,7 @@ export function TransferDetailPage() {
             {errorText(error)}
           </p>
         ) : (
-          <p className={form.small}>불러오는 중…</p>
+          <Loading />
         )}
       </>
     );

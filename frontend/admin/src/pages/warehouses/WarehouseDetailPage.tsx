@@ -11,6 +11,7 @@ import { LocationActDialog, LocationAddDialog, WarehouseEditDialog, WarehouseUse
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 11 창고 상세 + 로케이션 (설계 운영 ① 2~5). 담당 창고만 (서버 403).
 const USE: [string, string][] = [["Y", "사용"], ["N", "중지"]];
@@ -35,7 +36,7 @@ export function WarehouseDetailPage() {
   const set = (k: string, v: string) => setSp((p) => { const x = new URLSearchParams(p); if (v) x.set(k, v); else x.delete(k); if (k !== "page") x.delete("page"); return x; });
   const done = (t: string) => { setOpen(null); setNotice(t); };
   const usageName = (c: unknown) => label(o.usages, c);
-  if (!w) return <p className={styles.muted}>{wq.isError ? "불러오지 못했습니다." : "불러오는 중…"}</p>;
+  if (!w) return (wq.isError ? <p className={styles.muted}>{"불러오지 못했습니다."}</p> : <Loading />);
   return (
     <>
       <Link className={styles.back} to="/warehouses">← 창고 목록</Link>
@@ -94,7 +95,7 @@ export function WarehouseDetailPage() {
               <tr><th>코드</th><th>구역</th><th>열</th><th>단</th><th>칸</th><th>용도</th><th>사용</th><th className={table.num}>대표로 쓰는 현재고</th>{write && <th>처리</th>}</tr>
             </thead>
             <tbody>
-              {locs.isPending && <tr><td colSpan={9} className={table.empty}>불러오는 중…</td></tr>}
+              {locs.isPending && <LoadingRow cols={9} />}
               {locs.data?.items.length === 0 && <tr><td colSpan={9} className={table.empty}>로케이션이 없습니다.</td></tr>}
               {(locs.data?.items ?? []).map((l) => (
                 <tr key={String(l.locationId)}>

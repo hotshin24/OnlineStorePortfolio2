@@ -12,6 +12,7 @@ import { DecisionDialog, WithdrawDialog } from "./PriceDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 09 가격 변경 요청 상세 (설계 관리자_가격_화면.pdf ③⑤⑥⑦⑧⑨). 결재는 승인 권한이 있고 요청자가 아닌 사람 (PC-48 재확인 A, IM-149).
 // 철회는 작성 권한. 최종 판단(재계산·잠금)은 서버가 하고, 화면은 결과를 다시 읽어 보인다.
@@ -32,7 +33,7 @@ export function PriceRequestDetailPage() {
     </Link>
   );
   if (error) return (<>{head}<p className={form.alert} role="alert">{errorText(error)}</p></>);
-  if (!r) return (<>{head}<p className={form.small}>불러오는 중…</p></>);
+  if (!r) return (<>{head}<Loading /></>);
 
   const approvals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_CHANGE_APPROVAL_STATUS_CD");
   const types = columnCodes(o, "PRD_PRICE_HIST.PRICE_ROW_TYPE_CD");

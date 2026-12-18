@@ -21,6 +21,7 @@ import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 04 출고 요청 상세 (설계 관리자_배송_화면.pdf 2쪽 + 관리자_출고작업_화면.pdf ①~⑫ 중 1차, 구현 IM-576~IM-580).
 // 출고 작업은 이 쪽의 "출고 작업" 구역에서 지금 단계 단추만 켜진다 (IM-577 A). 처리 단추는 (DLV_SHIPMENT, WRITE)일 때만, 창고 범위는 서버가 본다.
@@ -73,7 +74,7 @@ export function ShipmentDetailPage() {
         </p>
       </>
     );
-  if (!data) return (<>{head(`출고 요청 #${id}`)}<p className={form.small}>불러오는 중…</p></>);
+  if (!data) return (<>{head(`출고 요청 #${id}`)}<Loading /></>);
 
   const r = data.request;
   const status = String(r.SHIPMENT_REQUEST_STATUS_CD);

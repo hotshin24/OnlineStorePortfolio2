@@ -10,6 +10,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import m from "./Masters.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 10 관리 분류 (설계 상품마스터 ② 14~16, PC-209~PC-221 A). 행 추가·코드·품번 약어·고시 품목군·사이즈 체계는 Flyway만 (PC-211 A).
 type Open = { k: "criteria" | "attrs" | "review" | "stop" | "resume" } | null;
@@ -125,13 +126,13 @@ export function CategoryPage() {
                 </div>
               </div>
             </div>
-            {list.isPending ? <p className={styles.muted}>불러오는 중…</p> : shown.length === 0 ? <p className={styles.muted}>맞는 분류가 없습니다.</p> : (
+            {list.isPending ? <Loading /> : shown.length === 0 ? <p className={styles.muted}>맞는 분류가 없습니다.</p> : (
               <ul className={m.tree} role="tree" aria-label="관리 분류">{renderNodes(shown)}</ul>
             )}
           </>
         }
         detail={
-          !id ? <EmptyDetail text="트리에서 분류를 고르세요." /> : !c ? <EmptyDetail text={one.isError ? "불러오지 못했습니다." : "불러오는 중…"} /> : (
+          !id ? <EmptyDetail text="트리에서 분류를 고르세요." /> : !c ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

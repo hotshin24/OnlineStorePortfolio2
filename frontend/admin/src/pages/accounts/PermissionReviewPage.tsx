@@ -11,6 +11,7 @@ import { StatusBadge } from "./AdminUserListPage";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { LoadingRow } from "../../components/ui/Loading";
 
 /** 서버 범위 요약 "WAREHOUSE:1, BRAND:ALL" → "창고 1, 브랜드 전체" (대상 ID는 관리자 계정 상세에서 이름으로 봄) */
 const scopeText = (v: string | null) => (v ? v.replace(/WAREHOUSE:/g, "창고 ").replace(/BRAND:/g, "브랜드 ").replace(/ ALL/g, " 전체") : "-");
@@ -42,7 +43,7 @@ export function PermissionReviewPage() {
         <table className={table.table}>
           <thead><tr><th>관리자</th><th>상태</th><th>역할</th><th>유효 기간</th><th>담당 범위</th><th>개인정보</th><th>망 차단</th></tr></thead>
           <tbody>
-            {q.isPending && <tr><td colSpan={7} className={table.empty}>불러오는 중…</td></tr>}
+            {q.isPending && <LoadingRow cols={7} />}
             {q.isError && <tr><td colSpan={7} className={table.empty}>{errorText(q.error)}</td></tr>}
             {(r?.targets ?? []).map((t) => (
               <tr key={t.adminUserRoleId}>

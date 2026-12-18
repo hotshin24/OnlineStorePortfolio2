@@ -16,6 +16,7 @@ import { NotificationTabs } from "./NotificationTabs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 14 알림 발송 조회 (설계 운영 ② 6·7, NT-59 A, 구현 IM-476~IM-478). 회원번호 또는 주문번호가 있어야 찾고(이름·연락처 없음),
 // 목록은 접속 기록 대량 조회, 행을 펼치면 상세 조회 1행. 기간은 회원번호일 때만 (기본 30일, 최대 92일), 주문번호면 기간 없이
@@ -118,7 +119,7 @@ function StatusBadge({ r }: { r: SendRow }) {
 function SendDetail({ id }: { id: number }) {
   const reason = useAccessReason();
   const { data, error } = useQuery({ queryKey: ["notificationSend", id, reason?.code], queryFn: () => fetchSend(id, reason!), enabled: reasonReady(reason) });
-  if (!data) return <p className={styles.muted}>{error ? errorText(error) : "불러오는 중…"}</p>;
+  if (!data) return (error ? <p className={styles.muted}>{errorText(error)}</p> : <Loading />);
   return (
     <div className={styles.gapTop}>
       <p className={form.small}>발송 키 {s(data.send.SEND_KEY_VAL)} · 업무 참조 {s(data.send.BUSINESS_REF_TYPE_CD)} #{s(data.send.BUSINESS_REF_ID)}</p>

@@ -15,6 +15,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 16 관리자 작업 로그 (설계 시스템 ② 7·9, SY-7 A·SY-37 B, 구현 IM-522~IM-526, 화면 IM-729·IM-730 A). 고른 행은 ?id=
 const KEYS = ["from", "to", "adminUserId", "actionTypeCd", "screenFunctionCd", "targetTableNm", "targetId", "resultCd", "page", "size", "id"] as const;
@@ -79,7 +80,7 @@ export function ActionLogPage() {
             {page && page.totalCnt > 0 && <Pagination page={page.page} size={page.size} total={page.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(z) => go({ size: String(z), page: "" })} />}
           </>
         }
-        detail={!id ? <p className={styles.muted}>목록에서 작업을 고르세요.</p> : !one.data ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : <ActionDetail r={one.data} />}
+        detail={!id ? <p className={styles.muted}>목록에서 작업을 고르세요.</p> : !one.data ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : <ActionDetail r={one.data} />}
       />
     </>
   );

@@ -15,6 +15,7 @@ import { label, RECON_BUCKET, STOCK_COMMITMENT_STATUS, STOCKTAKE_REASON } from "
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 05 재고 처리 창 (설계 관리자_재고_화면.pdf ⑱~㉑, 구현 IM-581 B·IM-586 A). 요약 + 메모(필수, 서버 1~300자), 성공·실패 모두 재고·예외를 다시 읽는다.
 // 승인: 서버는 승인 관리자가 요청 관리자를 지정해 한 번에 넣는다(IM-303 A). 승인 권한자에게만 "요청 관리자" 칸을 보이고, 없는 사람이 기준을 넘기면 단추를 끈다.
@@ -160,7 +161,7 @@ export function CorrectionDialog({ exception: e, onClose, onDone }: { exception:
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={5} className={table.empty}>
-                    {q.isFetching ? "불러오는 중…" : "풀 수 있는 확보가 없습니다."}
+                    {q.isFetching ? <Loading inline /> : "풀 수 있는 확보가 없습니다."}
                   </td>
                 </tr>
               )}

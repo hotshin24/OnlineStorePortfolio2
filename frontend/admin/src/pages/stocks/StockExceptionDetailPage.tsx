@@ -10,6 +10,7 @@ import { CloseDialog, CorrectionDialog, StocktakeDialog } from "./StockDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 05 재고 예외 상세 (설계 관리자_재고_화면.pdf ⑱~㉑, 구현 IM-581 B·IM-584 A·IM-586 A).
 // 유형마다 할 수 있는 처리만 보인다: 현장 발견 = 실사 조정·조정 없음, 대사 ②③ = 관리자 정정 해제·조정 없음, 대사 ⑥ = 조정 없음, 감시 신호 = 처리 완료.
@@ -37,7 +38,7 @@ export function StockExceptionDetailPage() {
     return (
       <>
         {back}
-        <p className={form.small}>불러오는 중…</p>
+        <Loading />
       </>
     );
   const type = e.stockExceptionTypeCd;

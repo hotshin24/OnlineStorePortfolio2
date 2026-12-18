@@ -13,6 +13,7 @@ import { RejudgeDialog } from "./PaymentDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 03 환불 요청 상세 (설계 관리자_결제_화면.pdf 4쪽 ①~⑦, 계좌 환불 ⑧은 2차, 구현 IM-560 A·IM-574 A).
 // [다시 판정]은 보류 사유가 금액 대사 필요일 때만 (구현 IM-500 A). 결과 확인 대기 보류는 예외 처리함의 취소 행 처리로 풀림.
@@ -48,7 +49,7 @@ export function RefundDetailPage() {
   );
   if (!ready) return (<>{head}<p className={form.small}>오른쪽 위 열람 사유를 고르면 환불 요청을 불러옵니다.</p></>);
   if (error) return (<>{head}<p className={form.alert} role="alert">{errorText(error)}</p></>);
-  if (!data) return (<>{head}<p className={form.small}>불러오는 중…</p></>);
+  if (!data) return (<>{head}<Loading /></>);
 
   const r = data.refundRequest;
   const done = Number(r.PAYMENT_REFUND_COMPLETED_AMT ?? 0);

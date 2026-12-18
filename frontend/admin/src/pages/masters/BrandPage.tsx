@@ -12,6 +12,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import m from "./Masters.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 10 브랜드·라인 (설계 상품마스터 ①, PC-222~PC-233 A, IM-482~IM-485 A). 조회는 브랜드 범위를 보지 않고 수정·중지·재개는 담당 범위 안만(서버).
 const USE: [string, string][] = [["Y", "사용"], ["N", "중지"]];
@@ -99,7 +100,7 @@ export function BrandPage() {
                 <tr><th>약어</th><th>이름</th><th className={table.nowrap}>구분</th><th>사용</th><th className={table.nowrap}>담당</th></tr>
               </thead>
               <tbody>
-                {list.isPending && <tr><td colSpan={5} className={table.empty}>불러오는 중…</td></tr>}
+                {list.isPending && <LoadingRow cols={5} />}
                 {all.map((r) => (
                   <tr key={String(r.brandId)} className={`${table.clickable} ${Number(r.brandId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.brandId))}
                     aria-selected={Number(r.brandId) === id}>
@@ -116,7 +117,7 @@ export function BrandPage() {
         </>
       }
       detail={
-        !id ? <EmptyDetail text="목록에서 브랜드나 라인을 고르세요." /> : !b ? <EmptyDetail text={one.isError ? "불러오지 못했습니다." : "불러오는 중…"} /> : (
+        !id ? <EmptyDetail text="목록에서 브랜드나 라인을 고르세요." /> : !b ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
           <>
             <div className={styles.head}>
               <h2 className={styles.title}>

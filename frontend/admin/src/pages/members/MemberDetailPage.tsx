@@ -14,6 +14,7 @@ import { UnmaskDialog } from "./MemberDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 12 회원 상세 (설계 회원 ② 10~17, ③ 18·23, 화면 IM-679 A 한 쪽 카드). 조회는 열람 사유 있을 때만, VIEW 접속 기록.
 // 계정 처리(강제 로그아웃·동의 대리 변경·탈퇴 대리 접수·테스트 계정 지정)는 다음 작업 (IM-677 A). 수동 등급은 수동 등급 쪽에서 (IM-680 C).
@@ -28,7 +29,7 @@ export function MemberDetailPage() {
   const back = <Link className={styles.back} to="/members">← 회원 목록</Link>;
   if (!ready) return (<>{back}<div className={styles.pageHead}><h1 className={styles.title}>{memberNo}</h1><AccessReasonBar /></div><p className={form.small}>열람 사유를 고르면 회원 정보를 불러옵니다.</p></>);
   if (error) return (<>{back}<p className={form.alert} role="alert">{errorText(error)}</p></>);
-  if (!data) return (<>{back}<p className={form.small}>불러오는 중…</p></>);
+  if (!data) return (<>{back}<Loading /></>);
   const m = data.member;
   const ymd = (v: unknown) => (v ? String(v).slice(0, 10) : "-");
   return (

@@ -18,6 +18,7 @@ import { ReturnDialog } from "./ReturnDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 02 주문 상세 (설계 관리자_주문_화면.pdf 상세 ①~⑮ 중 1차, 구현 IM-552 A~IM-557 A).
 // 상세를 여는 것도 개인정보 조회라 조회 사유가 있어야 읽는다 (VIEW 1행). 처리 단추는 권한이 있을 때만 보인다.
@@ -72,7 +73,7 @@ export function OrderDetailPage() {
         </p>
       </>
     );
-  if (isPending || !data) return <p className={form.small}>불러오는 중…</p>;
+  if (isPending || !data) return <Loading />;
 
   const o = data.order;
   const guest = o.GUEST_ORDER_YN === "Y";

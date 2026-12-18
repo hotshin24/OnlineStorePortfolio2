@@ -1,4 +1,7 @@
+import { Link } from "react-router";
 import { can, useMe } from "../lib/session";
+import { StatePage } from "../components/ui/StatePage";
+import state from "../components/ui/StatePage.module.css";
 import type { MenuItem } from "../config/menu";
 import styles from "./Pages.module.css";
 
@@ -17,20 +20,25 @@ export function MenuPage({ menu }: { menu: MenuItem }) {
   );
 }
 
+// 권한 없음·404 (관리자 18, IM-756 A): 오류 쪽과 같은 공용 StatePage, 홈으로 버튼
 export function Forbidden() {
   return (
-    <>
-      <h1 className={styles.title}>권한이 없습니다</h1>
-      <p className={styles.text}>이 메뉴를 볼 권한이 없습니다. 필요하면 계정·권한 관리자에게 역할을 요청하세요.</p>
-    </>
+    <StatePage
+      code="403"
+      title="권한이 없습니다"
+      text="이 메뉴를 볼 권한이 없습니다. 필요하면 계정·권한 관리자에게 역할을 요청하세요."
+      actions={<Link className={state.secondary} to="/">홈으로</Link>}
+    />
   );
 }
 
 export function NotFound() {
   return (
-    <>
-      <h1 className={styles.title}>쪽을 찾을 수 없습니다</h1>
-      <p className={styles.text}>주소를 확인하거나 왼쪽 메뉴에서 고르세요.</p>
-    </>
+    <StatePage
+      code="404"
+      title="쪽을 찾을 수 없습니다"
+      text="주소를 확인하거나 왼쪽 메뉴에서 고르세요."
+      actions={<Link className={state.secondary} to="/">홈으로</Link>}
+    />
   );
 }

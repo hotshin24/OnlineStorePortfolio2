@@ -11,6 +11,7 @@ import { StatusBadge } from "./AdminUserListPage";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 15 관리자 계정 상세 (설계 계정 화면 ② 9~14, 화면 IM-723 A). 상세 조회는 접속 기록 VIEW, 정보주체 ADMIN_SELF (AD-48 A)
 type Open =
@@ -42,7 +43,7 @@ export function AdminUserDetailPage() {
   const u = q.data;
   const done = (t: string) => { setO(null); setNotice(t); };
   const btn = (text: string, k: Open) => <button type="button" className={styles.toolSmall} onClick={() => setO(k)}>{text}</button>;
-  if (!u) return <p className={styles.muted}>{q.isError ? errorText(q.error) : "불러오는 중…"}</p>;
+  if (!u) return (q.isError ? <p className={styles.muted}>{errorText(q.error)}</p> : <Loading />);
   const retired = u.adminUserStatusCd === "RETIRED";
   const act = write && !self && !retired;
   const roles = u.roles ?? [];

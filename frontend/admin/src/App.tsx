@@ -26,6 +26,7 @@ import { AdminShell } from "./components/layout/AdminShell";
 import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
 import { MenuPage, NotFound } from "./pages/MenuPage";
+import { PageError, RootError } from "./pages/ErrorPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
@@ -165,19 +166,26 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
 
 // 관리자 앱 (관리자 01): 쪽 이동은 React Router (IM-538 A), 서버 데이터는 TanStack Query (IM-539 A).
 // /login 밖은 모두 AdminShell 안(로그인·2차 인증·비밀번호 변경을 마친 세션만). 메뉴 22개는 화면이 생길 때까지 MenuPage (IM-541 A).
+// 오류 경계 (관리자 18, IM-753 A): 메뉴 틀 안은 경로 없는 묶음의 PageError(위쪽 줄·메뉴 그대로), 틀·로그인 쪽은 RootError.
 const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage /> },
+  { path: "/login", element: <LoginPage />, errorElement: <RootError /> },
   {
     path: "/",
     element: <AdminShell />,
+    errorElement: <RootError />,
     children: [
-      { index: true, element: <HomePage /> },
-      ...MENUS.flatMap((m) =>
-        SCREENS[m.code]
-          ? SCREENS[m.code].map((r) => ({ path: r.path, element: <RequireMenu menu={m.code}>{r.element}</RequireMenu> }))
-          : [{ path: m.path.slice(1), element: <MenuPage menu={m} /> }],
-      ),
-      { path: "*", element: <NotFound /> },
+      {
+        errorElement: <PageError />,
+        children: [
+          { index: true, element: <HomePage /> },
+          ...MENUS.flatMap((m) =>
+            SCREENS[m.code]
+              ? SCREENS[m.code].map((r) => ({ path: r.path, element: <RequireMenu menu={m.code}>{r.element}</RequireMenu> }))
+              : [{ path: m.path.slice(1), element: <MenuPage menu={m} /> }],
+          ),
+          { path: "*", element: <NotFound /> },
+        ],
+      },
     ],
   },
 ]);

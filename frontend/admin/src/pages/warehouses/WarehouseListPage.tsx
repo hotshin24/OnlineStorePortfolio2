@@ -5,6 +5,7 @@ import { label } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 11 창고 목록 (설계 운영 ① 1, WC-1 A·WC-11 A, IM-619 A). 담당 창고만 보인다 (AD-44 B). 창고 행 추가·코드·역할은 Flyway.
 export function WarehouseListPage() {
@@ -23,7 +24,7 @@ export function WarehouseListPage() {
             <tr><th>코드</th><th>이름</th><th>역할</th><th>고객 출고</th><th>사용</th><th>담당 관리자</th><th className={table.num}>사용 중 로케이션</th></tr>
           </thead>
           <tbody>
-            {list.isPending && <tr><td colSpan={7} className={table.empty}>불러오는 중…</td></tr>}
+            {list.isPending && <LoadingRow cols={7} />}
             {list.data?.length === 0 && <tr><td colSpan={7} className={table.empty}>담당 창고가 없습니다.</td></tr>}
             {(list.data ?? []).map((w) => (
               <tr key={String(w.warehouseId)} className={table.clickable} onClick={() => navigate(`/warehouses/${String(w.warehouseId)}`)}>

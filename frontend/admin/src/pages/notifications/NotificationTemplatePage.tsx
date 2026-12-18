@@ -15,6 +15,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 14 알림 템플릿 (설계 운영 ② 8·9, NT-10 A·NT-58 A, 구현 IM-471~IM-475, 화면 IM-717 A·IM-720 A).
 // 왼쪽 종류 × 채널 목록(지금 쓰는 버전, 진행 중 버전 표시) + 오른쪽 상세(버전 표·미리보기·상태별 단추). 고른 버전은 ?id=
@@ -89,7 +90,7 @@ export function NotificationTemplatePage() {
               <table className={table.table}>
                 <thead><tr><th>종류</th><th className={table.nowrap}>채널</th><th className={table.nowrap}>지금 버전</th><th>진행 중</th></tr></thead>
                 <tbody>
-                  {list.isPending && <tr><td colSpan={4} className={table.empty}>불러오는 중…</td></tr>}
+                  {list.isPending && <LoadingRow cols={4} />}
                   {list.isError && <tr><td colSpan={4} className={table.empty}>{errorText(list.error)}</td></tr>}
                   {list.data && gs.length === 0 && <tr><td colSpan={4} className={table.empty}>조건에 맞는 템플릿이 없습니다.</td></tr>}
                   {gs.map((g) => {
@@ -108,7 +109,7 @@ export function NotificationTemplatePage() {
             </div>
           </>
         }
-        detail={!id ? <p className={styles.muted}>목록에서 템플릿을 고르세요.</p> : !d || !t ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : (
+        detail={!id ? <p className={styles.muted}>목록에서 템플릿을 고르세요.</p> : !d || !t ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : (
           <>
             <div className={styles.head}>
               <h2 className={styles.title}>

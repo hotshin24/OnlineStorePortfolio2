@@ -18,6 +18,7 @@ import { InquireDialog, PaymentUnmaskDialog } from "./PaymentDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 03 결제 상세 (설계 관리자_결제_화면.pdf 2쪽 ①~⑭ 중 1차, 구현 IM-560~IM-565, IM-574). 부가 정보(⑨)·PG 호출 로그(⑩)는 2차.
 // 같은 주문의 결제 시도(⑥)는 목록 API를 주문번호로 한 번 더 부름 (IM-563 A, 접속 기록 대량 조회 1행 더).
@@ -64,7 +65,7 @@ export function PaymentDetailPage() {
             {isApiError(error) && error.code === "PAYMENT_NOT_FOUND" ? "결제를 찾을 수 없습니다." : errorText(error)}
           </p>
         )}
-        {ready && !error && <p className={form.small}>불러오는 중…</p>}
+        {ready && !error && <Loading />}
       </>
     );
 
@@ -286,7 +287,7 @@ export function PaymentDetailPage() {
               </tr>
             </thead>
             <tbody>
-              {attempts.isPending && <Empty cols={7} text="불러오는 중…" />}
+              {attempts.isPending && <LoadingRow cols={7} />}
               {attempts.error && <Empty cols={7} text={errorText(attempts.error)} />}
               {attempts.data?.items.map((a) => (
                 <tr key={String(a.PAYMENT_ID)}>

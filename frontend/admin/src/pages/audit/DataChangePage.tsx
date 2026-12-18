@@ -13,6 +13,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 16 데이터 변경 로그 (설계 시스템 ② 8·9, SY-5 A·SY-6 A·SY-36 A, 구현 IM-522~IM-526, 화면 IM-729·IM-730 A). 목록에는 값이 없고 상세에서 연다
 const KEYS = ["from", "to", "targetTableNm", "targetId", "changedColumn", "adminActionLogId", "changeChannelCd", "page", "size", "id"] as const;
@@ -89,7 +90,7 @@ export function DataChangePage() {
             {page && page.totalCnt > 0 && <Pagination page={page.page} size={page.size} total={page.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(z) => go({ size: String(z), page: "" })} />}
           </>
         }
-        detail={!id ? <p className={styles.muted}>목록에서 기록을 고르세요.</p> : !one.data ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : <ChangeDetail r={one.data} />}
+        detail={!id ? <p className={styles.muted}>목록에서 기록을 고르세요.</p> : !one.data ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : <ChangeDetail r={one.data} />}
       />
     </>
   );

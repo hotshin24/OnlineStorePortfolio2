@@ -17,6 +17,7 @@ import { LocationPickDialog } from "./LocationPickDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 05 재고 상세 (설계 관리자_재고_화면.pdf ⑯ 중 1차, 구현 IM-581 B·IM-584 A): 수량, 다른 창고, 확인 중 예외, 확보, 창고 이동, 수불 원장.
 export function StockDetailPage() {
@@ -46,7 +47,7 @@ export function StockDetailPage() {
     return (
       <>
         {back}
-        <p className={form.small}>불러오는 중…</p>
+        <Loading />
       </>
     );
   const s = data.stock;
@@ -258,7 +259,7 @@ function Commitments({ stockId, active, me }: { stockId: string; active: Row[]; 
             {rows.length === 0 && (
               <tr>
                 <td colSpan={9} className={table.empty}>
-                  {more.isFetching ? "불러오는 중…" : "확보가 없습니다."}
+                  {more.isFetching ? <Loading inline /> : "확보가 없습니다."}
                 </td>
               </tr>
             )}
@@ -338,7 +339,7 @@ function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={9} className={table.empty}>
-                  {q.isFetching ? "불러오는 중…" : "수량 변동이 없습니다."}
+                  {q.isFetching ? <Loading inline /> : "수량 변동이 없습니다."}
                 </td>
               </tr>
             )}

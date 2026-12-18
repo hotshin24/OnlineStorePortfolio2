@@ -1,0 +1,44 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>구현 결정 IM-75. 스케줄러</title><style>
+@page { size: A4; margin: 12mm 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; } /* AppleGothic에 굵은 글꼴이 없어 Chrome 흉내 굵기로 그린 큰 제목은 PDF 검색이 끊김 (2026-12-01) */
+body { font-family: 'AppleGothic', 'Apple SD Gothic Neo', sans-serif; font-size: 8.4pt; color:#222; line-height:1.4; }
+h1 { font-size: 16pt; margin:0 0 4px; border-bottom: 3px solid #1f4e79; padding-bottom:6px; color:#1f4e79; }
+.meta { color:#666; font-size:8pt; margin-bottom:10px; }
+h2 { font-size: 12pt; margin:14px 0 4px; color:#1f4e79; page-break-after: avoid; }
+h2.t { page-break-before: always; }
+h3 { font-size: 10pt; margin:10px 0 4px; page-break-after: avoid; }
+table { border-collapse: collapse; width:100%; margin:3px 0 8px; }
+tr { page-break-inside: avoid; }
+th, td { border:1px solid #bbb; padding:2px 4px; vertical-align:top; text-align:left; }
+th { background:#eef2f7; font-weight:600; }
+td.n { text-align:center; color:#666; white-space:nowrap; }
+td.p { font-family: Monaco, monospace; font-size:7.6pt; overflow-wrap:anywhere; }
+.en { color:#555; } .ok { color:#1a7f37; font-weight:600; } td.ck.on { color:#1a7f37; }
+td.ty { font-family: Monaco, monospace; font-size:7.6pt; white-space:nowrap; }
+td.wr { overflow-wrap:anywhere; }
+td.ck { text-align:center; width:26px; font-size:11pt; color:#888; }
+td.memo { width:90px; } .colspec td.memo { white-space:nowrap; }
+tr.sys td { background:#f6f6f6; color:#555; }
+h2.g { font-size:14pt; color:#fff; background:#1f4e79; padding:4px 8px; margin:16px 0 6px; page-break-after: avoid; }
+h2.g.pb { page-break-before: always; }
+tr.cv td { background:#eaf2fa; font-size:7.8pt; border-top:1px dashed #b9cde3; border-bottom:1px dashed #b9cde3; }
+tr.cv td:first-child { border-left:4px solid #3d6fa8; }
+tr.cv.first td { border-top:1px solid #3d6fa8; }
+tr.cv.last td { border-bottom:2px solid #3d6fa8; }
+tr.cv td.p { padding-left:14px; }
+.rel { margin-top:4px; border:1px solid #c5d6ea; border-left:4px solid #3d6fa8; background:#fff; border-radius:2px; padding:3px 6px 3px 7px; }
+.rel .rh { font-size:7.4pt; font-weight:700; color:#3d6fa8; letter-spacing:0.5px; margin-bottom:1px; }
+.rel ul { margin:0; padding-left:12px; } .rel li { margin:0; font-size:7.8pt; color:#333; }
+tr.grp td { background:#dde7f3; font-weight:700; color:#1f4e79; }
+.colspec tr.grp td { background:#e2f0e6; color:#1d5e3a; border-top:2px solid #3f8f5f; }
+tr.cf td { background:#fff6e0; }
+tr.ref td { background:#f7f5ee; font-size:7.8pt; border-top:2px dashed #a08a3c; border-bottom:2px dashed #a08a3c; }
+tr.ref td:first-child { border-left:4px solid #a08a3c; color:#7a6420; font-weight:700; }
+tr.ref ul { margin:2px 0 0; padding-left:14px; } tr.ref li { margin:1px 0; }
+.info td:first-child { width:110px; background:#f3f6fa; font-weight:600; }
+code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padding:0 2px; }
+.box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
+.warn { color:#b03a00; font-weight:600; }
+
+.gi td { background:#f3f6fa; } th .en { font-weight:400; font-size:7.4pt; } .pc { font-family: Monaco, monospace; font-size:7.4pt; }
+ body{font-size:9.4pt} h2.t{page-break-before:auto;margin-top:22px} .md ul,.md ol{margin:2px 0 4px 18px;padding:0} .md p{margin:3px 0} td .md p{margin:0 0 3px}</style></head><body><h1>구현 결정 IM-75. 스케줄러</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 구현 결정 · com.shop.batch.BatchRunner, BatchScheduling · 2026-12-06 대화로 결정</div><div class="box">질문, 설명·예시, 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. 굵은 기호가 추천안, 파란 행이 고른 안이다. 2026-12-05 사용자 답 "a"(IM-9 A)로 대화 원문을 옮겨 적었다(대화의 제목 줄은 굵은 글씨로).</div><h2 class="t">IM-75. 스케줄러</h2><table class="info"><tr><td>대상</td><td><code>com.shop.batch.BatchRunner</code>, <code>BatchScheduling</code></td></tr><tr><td>무엇을 정하나</td><td><div class="md"><p>(전체 목록·함께 볼 사실은 IM-71)</p><p><b>무엇을 정하나:</b> 애플리케이션 배치를 무엇으로 정해진 시각에 돌릴지 정합니다. 동시 실행은 작업 행 잠금이 막도록 이미 정해져 있습니다(BT-3 A).</p></div></td></tr><tr><td>설명·예시</td><td><div class="md"><p><b>예시:</b> A안이면 <code>@Scheduled(fixedDelay = 60초)</code>가 서버마다 1분마다 <code>PAY_APPROVAL_INQUIRY</code>를 부릅니다. 서버가 2대여도 <code>UPDATE SYS_BATCH_JOB … WHERE JOB_CD = &#x27;PAY_APPROVAL_INQUIRY&#x27; AND (LOCK_EXPIRES_AT IS NULL OR LOCK_EXPIRES_AT &lt; NOW(6))</code>로 1행을 바꾼 서버만 실행 행을 만들고 일합니다.</p></div></td></tr></table><table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr><tr style="background:#e3eefb"><td class="n" style=font-weight:700>A</td><td><div class="md"><p>스프링 <code>@Scheduled</code> + 공통 배치 실행기(작업 행 잠금, 실행 행 시작·진행·종료, 사용 여부 N이면 건너뜀). 주기는 설정값(BT-11 A)</p></div></td><td><div class="md"><p>설계된 테이블·잠금을 그대로 쓰고 의존성이 늘지 않음</p></div></td><td><div class="md"><p>재시작·재실행 화면 같은 기능은 직접 만들어야 함</p></div></td></tr><tr><td class="n">B</td><td><div class="md"><p>Spring Batch</p></div></td><td><div class="md"><p>청크·재시작 기능이 있음</p></div></td><td><div class="md"><p>자체 메타데이터 테이블(<code>BATCH_JOB_INSTANCE</code> 등)이 생겨 설계한 실행 이력과 이중이 되고, 이름 규칙에도 맞지 않음</p></div></td></tr><tr><td class="n">C</td><td><div class="md"><p>Quartz(JDBC 저장소)</p></div></td><td><div class="md"><p>클러스터 스케줄링</p></div></td><td><div class="md"><p><code>QRTZ_*</code> 테이블 11개가 더 생기고, 잠금이 설계와 이중이 됨</p></div></td></tr></table><div><b>추천: A.</b></div><div class="md"><p>실행 이력·잠금·재시도가 이미 DB 설계로 정해져 있어, 그 위에 얇은 실행기만 두는 편이 맞습니다.</p></div><table class="info"><tr><td>선택</td><td>A</td></tr><tr><td>사용자 답변</td><td>&quot;a, a, a, a, c&quot; (그룹 2)</td></tr><tr><td>반영</td><td><code>batch/BatchRunner.run(작업 코드, 본문)</code>: 행위자 <code>BATCH</code> + 작업 코드, 작업 행이 없으면 오류(BT-2 A), 사용 여부 N이면 건너뜀 실행 행(종료 = 시작, 요약 &quot;작업 사용 중지&quot;)만, 아니면 실행 중 행 INSERT와 잠금 UPDATE(잠금 만료 = 시작 + 실행 한도 분, 서버 이름, 현재 실행 ID, 조건 사용 여부 Y·잠금 없음 또는 만료, 앱 시계 기준)를 한 트랜잭션으로 커밋하고 잠금을 못 잡으면 둘 다 되돌려 아무것도 남기지 않음(Claude가 정함: 1분 작업이 서버마다 건너뜀 행을 쌓지 않게). 끝나면 상태(실패 0 성공, 실패 있고 성공·건너뜀 있으면 일부 실패, 아니면 실패, 본문 예외면 실패)·건수·실패 건 JSON(최대 100, BT-6 A)·결과 요약 JSON·오류 요약(따옴표 안 값 <code>?</code>, BT-29 A)을 쓰고 같은 트랜잭션에서 잠금을 이 실행 ID일 때만 풂. 서버 이름은 <code>shop.batch.instance-name</code>(비우면 호스트 이름), 로그 추적 키 <code>batch-…</code>(MDC). 정기 실행은 각 작업 메서드의 <code>@Scheduled(fixedDelayString)</code>이고 <code>BatchScheduling</code>(<code>@EnableScheduling</code>)이 <code>shop.batch.scheduling.enabled = true</code>일 때만 켬(테스트는 false), 주기 설정 <code>shop.batch.schedule.*</code> PT5M·PT1M·PT1M. 만료된 잠금을 넘겨받을 때 앞 실행을 중단으로 정리하는 것은 감시 작업(BT-17 A) 범위라 하지 않음.</td></tr></table></body></html>

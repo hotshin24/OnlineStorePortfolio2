@@ -12,6 +12,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import m from "./Masters.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 10 컬러 (설계 상품마스터 ③ 17~23, PC-250~PC-264 A, PC-354 A, IM-487·IM-488 A).
 // 승인·반려는 (PRD_MASTER, APPROVE)를 가진 관리자 중 초안을 등록한 사람이 아닌 사람만 (서버 409 MASTER_SELF_APPROVAL).
@@ -122,7 +123,7 @@ export function ColorPage() {
               <table className={table.table}>
                 <thead><tr><th>코드</th><th>이름</th><th>계열</th><th>상태</th><th>첫 사용</th></tr></thead>
                 <tbody>
-                  {list.isPending && <tr><td colSpan={5} className={table.empty}>불러오는 중…</td></tr>}
+                  {list.isPending && <LoadingRow cols={5} />}
                   {!list.isPending && rows.length === 0 && <tr><td colSpan={5} className={table.empty}>맞는 컬러가 없습니다.</td></tr>}
                   {rows.map((r) => (
                     <tr key={String(r.colorId)} className={`${table.clickable} ${Number(r.colorId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.colorId))}
@@ -140,7 +141,7 @@ export function ColorPage() {
           </>
         }
         detail={
-          !id ? <EmptyDetail text="목록에서 컬러를 고르세요." /> : !c ? <EmptyDetail text={one.isError ? "불러오지 못했습니다." : "불러오는 중…"} /> : (
+          !id ? <EmptyDetail text="목록에서 컬러를 고르세요." /> : !c ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

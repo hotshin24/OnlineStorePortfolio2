@@ -12,6 +12,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 13 공통코드·정책값 (설계 운영 화면 ④ 16~20, 구현 IM-698 A·IM-699 A). 왼쪽 그룹 목록 + 오른쪽 상세, 고른 그룹은 ?group=
 type Open = { k: "group" } | { k: "add" } | { k: "value"; v: CodeValue } | { k: "policy"; v: CodeValue } | null;
@@ -64,7 +65,7 @@ export function CodePage() {
                 <div className={styles.buttons}><button type="submit" className={styles.toolSmall}>검색</button></div>
               </div>
             </form>
-            <p className={form.small}>{list.isPending ? "불러오는 중…" : `${rows.length}개 그룹`}</p>
+            <p className={form.small}>{list.isPending ? <Loading inline /> : `${rows.length}개 그룹`}</p>
             <div className={table.wrap}>
               <table className={table.table}>
                 <thead><tr><th>그룹 · 이름</th><th className={table.nowrap}>값</th><th className={table.nowrap}>화면 수정</th></tr></thead>
@@ -87,7 +88,7 @@ export function CodePage() {
           </>
         }
         detail={
-          !groupCd ? <p className={styles.muted}>목록에서 그룹을 고르세요.</p> : !g ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : (
+          !groupCd ? <p className={styles.muted}>목록에서 그룹을 고르세요.</p> : !g ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

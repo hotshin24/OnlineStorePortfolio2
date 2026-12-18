@@ -11,6 +11,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import c from "./Calendar.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 13 영업일 달력 (설계 시스템 화면 ③ 10·11, SY-21 A·SY-32 A, 구현 IM-700 A·IM-701 A). 월은 ?month=YYYY-MM
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
@@ -66,7 +67,7 @@ export function CalendarPage() {
         </div>
       </div>
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
-      {q.isPending && <p className={styles.muted}>불러오는 중…</p>}
+      {q.isPending && <Loading />}
       {!q.isPending && days.length === 0 && !q.isError && <p className={styles.muted}>이 달은 달력 행이 없습니다 (다음 해 행은 Flyway로 만듭니다).</p>}
       {days.length > 0 && (
         <div className={c.month} role="grid" aria-label={`${month} 영업일 달력`}>

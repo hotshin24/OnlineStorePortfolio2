@@ -14,6 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 15 역할·권한 (설계 계정 화면 ③, 구현 IM-445·IM-446, 화면 IM-723 A·IM-725 A). 고른 역할은 ?id=
 const FORM = "role-dialog-form";
@@ -56,7 +57,7 @@ export function RolePage() {
             <table className={table.table}>
               <thead><tr><th>역할</th><th className={table.nowrap}>보유자</th><th className={table.nowrap}>사용</th></tr></thead>
               <tbody>
-                {roles.isPending && <tr><td colSpan={3} className={table.empty}>불러오는 중…</td></tr>}
+                {roles.isPending && <LoadingRow cols={3} />}
                 {roles.isError && <tr><td colSpan={3} className={table.empty}>{errorText(roles.error)}</td></tr>}
                 {(roles.data ?? []).map((x) => (
                   <tr key={x.roleId} className={`${table.clickable} ${x.roleId === id ? split.selected : ""}`} aria-selected={x.roleId === id} onClick={() => pick(x.roleId)}>
@@ -70,7 +71,7 @@ export function RolePage() {
           </div>
         }
         detail={
-          !id ? <p className={styles.muted}>목록에서 역할을 고르세요.</p> : !r ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : (
+          !id ? <p className={styles.muted}>목록에서 역할을 고르세요.</p> : !r ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>{r.roleNm} {r.useYn !== "Y" && <span className={table.badgeStrong}>사용 중지</span>}</h2>

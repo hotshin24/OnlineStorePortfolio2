@@ -11,6 +11,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import m from "./Masters.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 10 시즌 (설계 상품마스터 ② 9~13, PC-235~PC-249 A, IM-486 A). 시즌은 담당 범위를 보지 않는다 (PC-353 A).
 const FLOW = ["PLANNING", "OPERATING", "CLOSING", "CLOSED"];
@@ -82,7 +83,7 @@ export function SeasonPage() {
               <table className={table.table}>
                 <thead><tr><th>약어</th><th>이름</th><th className={table.nowrap}>운영 상태</th><th className={table.nowrap}>발급 마감</th><th>계획 확정</th></tr></thead>
                 <tbody>
-                  {list.isPending && <tr><td colSpan={5} className={table.empty}>불러오는 중…</td></tr>}
+                  {list.isPending && <LoadingRow cols={5} />}
                   {(list.data ?? []).map((r) => (
                     <tr key={String(r.seasonId)} className={`${table.clickable} ${Number(r.seasonId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.seasonId))}
                       aria-selected={Number(r.seasonId) === id}>
@@ -99,7 +100,7 @@ export function SeasonPage() {
           </>
         }
         detail={
-          !id ? <EmptyDetail text="목록에서 시즌을 고르세요." /> : !s ? <EmptyDetail text={one.isError ? "불러오지 못했습니다." : "불러오는 중…"} /> : (
+          !id ? <EmptyDetail text="목록에서 시즌을 고르세요." /> : !s ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

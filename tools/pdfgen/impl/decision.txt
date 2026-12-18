@@ -21758,3 +21758,106 @@ A + 대분류 7개 링크 줄
 #choice A
 #answer "b, b, a, a" (IM-749~IM-752)
 #apply 새 공용 `components/ui/Loading.tsx`·`Loading.module.css`(가운데 `--fs14` `--c-text-sub`, 위아래 `--sp60`, `role="status"`). 기록 주: 질문 때 5곳으로 알렸으나 다시 세니 상태 글자가 8곳(체크아웃, 주문 완료, 내 정보, 정보 변경, 탈퇴, 수신 동의, 주문 목록, 주문 상세)이라 8곳 모두 바꿈. 목록 Load more 단추 안의 "Loading…"은 단추 이름이라 그대로.
+
+@@IM-753
+#title 관리자 앱 오류 경계 위치
+#target 관리자 18 오류 쪽 (프론트엔드)
+#what
+경위: 고객 12 커밋(`6764e375`) 뒤 사용자 "프론트 다음 작업 제안해" → 제안 A(관리자 오류 쪽), B(관리자 12 회원 계정 처리), C(관리자 14~17 넓은 화면 점검), D(프론트엔드 자동 테스트 기반), E(관리자 메뉴얼의 설계 기준 장 바꾸기) → "a".
+질문을 낼 때 알린 말(원문): 지금 상태 (코드를 읽고 확인한 것): 라우터(`App.tsx`)에 `errorElement`가 없습니다. 화면을 그리다 예외가 나면 React Router 기본 화면("Unexpected Application Error!"와 영문 스택)이 메뉴까지 덮습니다. API 오류는 쪽마다 이미 처리합니다(`useQuery`의 `error` → `errorText()`, 53개 파일). 이번 범위는 그리다 난 예외와 쪽 모양입니다. 없는 주소(`NotFound`)와 권한 없음(`Forbidden`)은 `MenuPage.tsx` 안의 제목 + 문장 두 줄이고, 버튼이 없습니다. "불러오는 중…" 글자가 50곳에 있습니다. 쪽 글자 36곳(`form.small`, `styles.muted` 등 제각각)과 표 빈 칸 14곳(`table.empty`)입니다.
+태그 트리 초안: `/login`과 `/`(AdminShell)에 `errorElement: <RootError />`, 메뉴 틀 안 경로 없는 묶음에 `errorElement: <PageError />`(새 `pages/ErrorPage.tsx`, `useRouteError`, 위쪽 줄·왼쪽 메뉴 그대로) → 새 공용 `components/ui/StatePage`(p.code "오류", h1 "화면을 그리지 못했습니다", 안내 문장, 버튼 "다시 시도"·"홈으로", [Q2] details "오류 내용"), RootError는 같은 StatePage를 메뉴 없이 가운데, NotFound → StatePage "404", Forbidden → StatePage "403" [Q4], [Q3] 새 공용 `components/ui/Loading.tsx`(p[role=status])와 표 칸용 `LoadingRow`.
+질문 목록: Q1 오류 경계를 어디에 두나, Q2 오류 내용을 보이나, Q3 "불러오는 중…" 50곳을 공용으로 바꾸나, Q4 404·권한 없음도 같은 모양으로 바꾸나 (기록 번호 IM-753~IM-756).
+무엇을 정하나: 그리다 예외가 났을 때 화면의 어디까지를 오류 쪽으로 바꿀지입니다.
+#ex
+예시: 출고 상세에서 화면 코드가 `undefined.map`으로 실패하면, 왼쪽 메뉴가 남아 다른 메뉴로 바로 갈 수 있을지 정합니다.
+#opt A
+메뉴 틀 안에 경계 하나(쪽 영역만 오류) + 틀·로그인용 최상위 경계
+메뉴·위쪽 줄이 남아 다른 메뉴로 바로 이동, 파일 두 곳만 고침
+경계가 둘이라 모양을 두 번 맞춤(같은 StatePage라 작음)
+#opt B
+최상위 경계 하나
+가장 단순
+화면 하나의 오류에도 메뉴까지 사라짐
+#opt C
+메뉴마다(`RequireMenu` 안) 경계
+오류 범위가 가장 좁음
+쪽 영역 전체와 결과가 같아 얻는 것이 적고 코드만 늘어남
+#rec A
+#reason 관리자는 오류가 난 화면을 두고 다른 업무를 계속해야 하므로 메뉴가 남아야 합니다.
+#choice A
+#answer "a, a, a, a" (IM-753~IM-756)
+#apply `App.tsx`: `/login`과 `/`(AdminShell)에 `errorElement: <RootError />`, AdminShell 아래 경로 없는 묶음(홈, 메뉴 22개 화면, `*`)에 `errorElement: <PageError />`. 새 `pages/ErrorPage.tsx`(`useRouteError`, 공용 StatePage, 다시 시도·홈으로). 반영 해석: "다시 시도"는 같은 주소로 다시 이동(`navigate(지금 주소, { replace: true })`)해 라우터 오류 상태를 비우고 다시 그림, TanStack Query 캐시는 그대로(전체 새로 고침 아님). 확인: 홈 화면에 임시로 넣은 예외로 위쪽 줄·메뉴가 남은 채 쪽 영역만 오류 쪽, 다시 시도로 홈 복구(임시 코드는 지움).
+
+@@IM-754
+#title 오류 내용 표시
+#target 관리자 18 오류 쪽 (프론트엔드)
+#what
+경위·질문 목록은 IM-753 경위.
+무엇을 정하나: 오류 쪽에 예외 메시지를 보일지입니다.
+#ex
+예시: "Cannot read properties of undefined (reading 'map')"를 관리자가 볼 수 있게 할지 정합니다.
+#opt A
+접힌 "오류 내용"(메시지·주소·시각)을 늘 둠
+담당자에게 그대로 전할 수 있음, 내부 직원 화면이라 감출 이유가 적음
+화면이 조금 어수선함
+#opt B
+개발 모드에서만 보임
+운영 화면이 깔끔함
+운영에서 무슨 오류인지 전할 단서가 없음
+#opt C
+보이지 않음
+가장 단순
+B와 같음
+#rec A
+#reason 접어 두면 어수선하지 않고, 스택은 넣지 않고 메시지·주소·시각만 보입니다.
+#choice A
+#answer "a, a, a, a" (IM-753~IM-756)
+#apply `details` "오류 내용" 안 `pre`에 오류 이름·메시지(라우터 응답 오류면 상태 코드·문구), 주소, 시각(처음 그린 시각 한 번, `ko-KR` 24시간). 스택 없음. 모양은 공용 `StatePage.module.css` `.details`(`--c-surface` 바탕, `--font-mono`).
+
+@@IM-755
+#title 관리자 "불러오는 중…" 공용화
+#target 관리자 18 오류 쪽 (프론트엔드)
+#what
+경위·질문 목록은 IM-753 경위.
+무엇을 정하나: 고객 앱 IM-752 A처럼 프론트엔드 공통 규칙을 관리자 앱에도 적용할지입니다.
+#ex
+예시: 주문 상세는 `form.small`, 재고 쪽은 `styles.muted`로 각자 글자 크기가 다릅니다.
+#opt A
+공용 `Loading`(쪽 글자 36곳)과 `LoadingRow`(표 칸 14곳)로 50곳 모두
+모양이 하나, `role="status"`로 화면 읽기 프로그램에도 알림
+바꾸는 파일이 많음(약 40개)
+#opt B
+쪽 글자 36곳만, 표 칸은 그대로
+표 칸은 이미 `table.empty` 공용이라 범위가 줄어듦
+표 칸에는 `role="status"`가 없는 채로 남음
+#opt C
+이번에는 하지 않음
+범위가 가장 작음
+같은 UI가 여러 벌로 남음
+#rec A
+#reason 기계적으로 바꾸는 일이라 위험이 작고, 한 번에 끝내야 규칙대로 하나가 남습니다.
+#choice A
+#answer "a, a, a, a" (IM-753~IM-756)
+#apply 새 공용 `components/ui/Loading.tsx`·`Loading.module.css`: `Loading`(p, `--fs13` `--c-text-sub`, `role="status"`), 글 줄 안용 `Loading inline`(span), 표 본문 한 줄 `LoadingRow cols`(공용 `table.empty` 칸, `role="status"`). 50곳·36개 파일을 바꿈: 쪽 글자 → `Loading`, 표 줄 → `LoadingRow`, "오류면 문구, 아니면 불러오는 중" 삼항 → 오류 문구 p 또는 `Loading`, 표 빈 칸·설명 글자 안 삼항 → `Loading inline`. 반영 해석: 질문 때 나눈 36·14와 실제 모양별 수는 다름(표 빈 칸 안 삼항 4곳 등), 합계 50곳은 같음.
+
+@@IM-756
+#title 404·권한 없음 모양
+#target 관리자 18 오류 쪽 (프론트엔드)
+#what
+경위·질문 목록은 IM-753 경위.
+무엇을 정하나: 지금 두 줄 글자인 `NotFound`·`Forbidden`을 오류 쪽과 같은 공용 `StatePage`로 바꿀지입니다.
+#ex
+예시: `/no-such`나 권한 없는 메뉴에 들어갔을 때 "홈으로" 버튼이 보이게 할지 정합니다.
+#opt A
+셋 다 `StatePage`(코드 404·403, 제목, 문장, 홈으로)
+관리자 앱 안내 쪽 모양이 하나
+`MenuPage.tsx` 문구 자리가 조금 바뀜
+#opt B
+오류 쪽만 새로, 404·권한 없음은 그대로
+범위가 작음
+비슷한 쪽이 두 모양으로 남음
+#rec A
+#reason 고객 앱 404·오류와 같은 구성(코드, 제목, 문장, 버튼)이고, 관리자 앱 토큰과 버튼으로 만듭니다.
+#choice A
+#answer "a, a, a, a" (IM-753~IM-756)
+#apply 새 공용 `components/ui/StatePage.tsx`·`StatePage.module.css`(코드 `--fs13`, 제목 `--fs24` 500, 문장 `--fs14`, 버튼 공용 Button `dark`·`line`, 메뉴 밖에서 쓸 때 `center`). `MenuPage.tsx`의 `NotFound`(404 "쪽을 찾을 수 없습니다")·`Forbidden`(403 "권한이 없습니다")을 StatePage + 홈으로 버튼으로, 문구는 그대로. 확인: `/no-such-page` 404(위쪽 줄 그대로), 893px 폭(창이 더 넓어지지 않음).

@@ -14,6 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 16 개인정보 접속 기록 (설계 시스템 ① 1·2·3·5, 구현 IM-522~IM-526, 화면 IM-729~IM-731). 고른 기록은 ?id=
 const KEYS = ["from", "to", "accessTypeCd", "adminUserId", "subjectTypeCd", "subjectRefVal", "resultCd", "page", "size", "id"] as const;
@@ -87,7 +88,7 @@ export function AccessLogPage() {
             {page && page.totalCnt > 0 && <Pagination page={page.page} size={page.size} total={page.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(z) => go({ size: String(z), page: "" })} />}
           </>
         }
-        detail={!id ? <p className={styles.muted}>목록에서 기록을 고르세요.</p> : !one.data ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : <AccessDetail r={one.data} />}
+        detail={!id ? <p className={styles.muted}>목록에서 기록을 고르세요.</p> : !one.data ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : <AccessDetail r={one.data} />}
       />
     </>
   );

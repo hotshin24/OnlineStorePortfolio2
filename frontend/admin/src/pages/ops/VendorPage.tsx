@@ -14,6 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 13 외부 업체 (설계 시스템 화면 ③ 12·13, SY-20 A, 구현 IM-702 A·IM-703 A). 고른 업체는 ?id=
 type Open = { k: "create" } | { k: "edit" } | { k: "stop" } | { k: "resume" } | null;
@@ -67,7 +68,7 @@ export function VendorPage() {
               <table className={table.table}>
                 <thead><tr><th>업체 코드 · 이름</th><th>유형</th><th className={table.nowrap}>사용</th></tr></thead>
                 <tbody>
-                  {list.isPending && <tr><td colSpan={3} className={table.empty}>불러오는 중…</td></tr>}
+                  {list.isPending && <LoadingRow cols={3} />}
                   {list.isError && <tr><td colSpan={3} className={table.empty}>{errorText(list.error)}</td></tr>}
                   {list.data?.length === 0 && <tr><td colSpan={3} className={table.empty}>조건에 맞는 업체가 없습니다.</td></tr>}
                   {(list.data ?? []).map((r) => (
@@ -84,7 +85,7 @@ export function VendorPage() {
           </>
         }
         detail={
-          !id ? <p className={styles.muted}>목록에서 업체를 고르세요.</p> : !v ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : (
+          !id ? <p className={styles.muted}>목록에서 업체를 고르세요.</p> : !v ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

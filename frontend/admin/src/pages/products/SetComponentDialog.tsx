@@ -14,6 +14,7 @@ import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import own from "./Products.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 08 세트 구성 (설계 관리자_상품_화면.pdf 3쪽 ⑯~⑱, 구현 IM-273 A, 화면 IM-615 A·IM-616 A).
 // 줄마다 핵심 4칸(순번·구성 SKU·수량·역할) + [자세히] 펼침 12칸. 구성 SKU는 품번으로 스타일을 찾아 컬러·사이즈를 고름(단품만, 같은 브랜드 범위).
@@ -154,7 +155,7 @@ export function SetComponentDialog({ options: o, sku, pieceQty, canWrite, canApp
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={6} className={table.empty}>
-                    {cur.isLoading ? "불러오는 중…" : "구성 줄이 없습니다. 아래에서 구성품을 찾아 더하세요."}
+                    {cur.isLoading ? <Loading inline /> : "구성 줄이 없습니다. 아래에서 구성품을 찾아 더하세요."}
                   </td>
                 </tr>
               )}

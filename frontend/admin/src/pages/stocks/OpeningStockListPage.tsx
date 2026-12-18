@@ -13,6 +13,7 @@ import { StockTabs } from "./StockTabs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 11 기초 재고 (재고 메뉴 탭, IM-659 A, API IM-619~IM-623 A). 등록한 날 기준 기본 최근 30일·최대 366일. 정정은 원래 행만 (반대 행 + 다시 넣은 행).
 type OpeningCheck = { totalCnt: number; ledgerCnt: number; normalSum: number; defectiveSum: number; errors: RowError[];
@@ -75,7 +76,7 @@ export function OpeningStockListPage() {
               <th className={table.num}>불량</th><th>사유</th><th>등록</th><th>정정</th></tr>
           </thead>
           <tbody>
-            {list.isPending && <tr><td colSpan={10} className={table.empty}>불러오는 중…</td></tr>}
+            {list.isPending && <LoadingRow cols={10} />}
             {list.data?.items.length === 0 && <tr><td colSpan={10} className={table.empty}>기간 안에 등록한 기초 재고가 없습니다.</td></tr>}
             {(list.data?.items ?? []).map((r) => (
               <tr key={String(r.stockLedgerId)}>

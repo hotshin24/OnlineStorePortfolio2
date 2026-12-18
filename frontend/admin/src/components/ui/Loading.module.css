@@ -1,0 +1,7 @@
+/* 관리자 앱 공용 불러오는 중 글자 (관리자 18, IM-755 A): 작은 설명 글자(Form.module.css .small)와 같은 크기 */
+.loading {
+  margin: var(--sp10) 0;
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}

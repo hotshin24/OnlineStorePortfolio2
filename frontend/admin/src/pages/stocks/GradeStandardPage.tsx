@@ -12,6 +12,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import m from "../../components/ui/Split.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 11 재고 등급 기준 (IC-449~IC-465 A, API IM-632~IM-638 A, 화면 IM-662 A): 네 등급 모두 보이고 발행·취소는 등급 없음(NONE)에만.
 // 발행·취소는 (INV_GRADE_STANDARD, APPROVE): 승인 관리자가 요청 관리자(같은 메뉴 WRITE, 본인 아님)를 골라 한 번에 (IM-303 A와 같은 방식).
@@ -67,7 +68,7 @@ export function GradeStandardPage() {
             <table className={table.table}>
               <thead><tr><th>등급</th><th>적용 기간</th><th>상태</th><th className={table.num}>출고 안전·리오더</th><th className={table.num}>보관 안전·리오더</th></tr></thead>
               <tbody>
-                {list.isPending && <tr><td colSpan={5} className={table.empty}>불러오는 중…</td></tr>}
+                {list.isPending && <LoadingRow cols={5} />}
                 {list.data?.length === 0 && <tr><td colSpan={5} className={table.empty}>맞는 기준이 없습니다.</td></tr>}
                 {(list.data ?? []).map((r) => (
                   <tr key={String(r.gradeStandardId)} className={`${table.clickable} ${String(r.gradeStandardId) === id ? m.selected : ""}`}
@@ -84,7 +85,7 @@ export function GradeStandardPage() {
           </div>
         </section>
         <section aria-label="상세" className={m.detail} aria-live="polite">
-          {!id ? <p className={styles.muted}>목록에서 기준을 고르세요.</p> : !g ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : (
+          {!id ? <p className={styles.muted}>목록에서 기준을 고르세요.</p> : !g ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>{txt(g.gradeNm)} {badge(g.versionStatus)}</h2>

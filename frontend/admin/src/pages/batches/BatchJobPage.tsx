@@ -14,6 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading, LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 14 배치 작업 목록 (설계 운영 ③ 11·13·14, BT-57 A, 구현 IM-429~IM-437·IM-654~IM-657, 화면 IM-716~IM-719).
 // 왼쪽 목록(조건은 화면에서 거름) + 오른쪽 상세, 고른 작업은 ?job= (IM-717 A)
@@ -76,7 +77,7 @@ export function BatchJobPage() {
               <table className={table.table}>
                 <thead><tr><th>코드 · 이름</th><th className={table.nowrap}>수단</th><th>주기</th><th className={table.nowrap}>마지막 실행</th></tr></thead>
                 <tbody>
-                  {list.isPending && <tr><td colSpan={4} className={table.empty}>불러오는 중…</td></tr>}
+                  {list.isPending && <LoadingRow cols={4} />}
                   {list.isError && <tr><td colSpan={4} className={table.empty}>{errorText(list.error)}</td></tr>}
                   {list.data && rows.length === 0 && <tr><td colSpan={4} className={table.empty}>조건에 맞는 작업이 없습니다.</td></tr>}
                   {rows.map((r) => (
@@ -98,7 +99,7 @@ export function BatchJobPage() {
             </div>
           </>
         }
-        detail={!jobCd ? <p className={styles.muted}>목록에서 작업을 고르세요.</p> : !j ? <p className={styles.muted}>{one.isError ? errorText(one.error) : "불러오는 중…"}</p> : (
+        detail={!jobCd ? <p className={styles.muted}>목록에서 작업을 고르세요.</p> : !j ? (one.isError ? <p className={styles.muted}>{errorText(one.error)}</p> : <Loading />) : (
           <JobDetail j={j} write={write} btn={btn} />
         )}
       />

@@ -14,6 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 14 배치 실행 상세 (설계 운영 ③ 12·15, BT-6 A·BT-13 A, 구현 IM-434 A, 결과 요약 보기 IM-718 A).
 // 재실행은 끝난 실행의 마지막 시도만 (서버가 최종 판단)
@@ -27,7 +28,7 @@ export function BatchRunDetailPage() {
   const [notice, setNotice] = useState("");
   const { data: r, error } = useQuery({ queryKey: ["batchRun", id], queryFn: () => fetchRun(id) });
   const back = <Link className={styles.back} to="/batches/runs">← 실행 이력</Link>;
-  if (!r) return <>{back}<p className={styles.muted}>{error ? errorText(error) : "불러오는 중…"}</p></>;
+  if (!r) return <>{back}(error ? <p className={styles.muted}>{errorText(error)}</p> : <Loading />)</>;
   const ended = r.batchRunStatusCd !== "RUNNING";
   const last = (r.reruns ?? []).length === 0;
   return (

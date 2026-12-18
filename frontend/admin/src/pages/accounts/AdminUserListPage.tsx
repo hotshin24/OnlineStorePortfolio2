@@ -10,6 +10,7 @@ import { IssueDialog } from "./AccountDialogs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { LoadingRow } from "../../components/ui/Loading";
 
 // 관리자 15 관리자 계정 목록 (설계 계정 화면 ② 8·15, 구현 IM-201·IM-444, 화면 IM-722~IM-724).
 // 목록 조회는 접속 기록 BULK_VIEW, 사유 SYSTEM_OPERATION 고정이라 열람 사유 칸이 없다 (AD-48 A, AD-53 A)
@@ -56,7 +57,7 @@ export function AdminUserListPage() {
         <table className={table.table}>
           <thead><tr><th>로그인 ID</th><th>이름</th><th>사번</th><th>상태</th><th>역할 (지금 효력)</th><th className={table.nowrap}>마지막 로그인</th></tr></thead>
           <tbody>
-            {list.isPending && <tr><td colSpan={6} className={table.empty}>불러오는 중…</td></tr>}
+            {list.isPending && <LoadingRow cols={6} />}
             {list.isError && <tr><td colSpan={6} className={table.empty}>{errorText(list.error)}</td></tr>}
             {list.data?.length === 0 && <tr><td colSpan={6} className={table.empty}>조건에 맞는 계정이 없습니다.</td></tr>}
             {(list.data ?? []).map((u) => (

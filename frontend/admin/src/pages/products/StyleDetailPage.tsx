@@ -21,6 +21,7 @@ import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import own from "./Products.module.css";
+import { Loading } from "../../components/ui/Loading";
 
 // 관리자 07 스타일 상세 (설계 관리자_상품_화면.pdf ①~⑫, 구현 IM-594 A): 구역을 읽기로 보이고 구역마다 [편집] 창 하나.
 // 단추는 권한·상태로 보이고 최종 판단은 서버. 관리자 08(IM-611~IM-616): 승인된 스타일의 구역 편집은 수정안으로, 수정안 승인·반려·철회,
@@ -74,7 +75,7 @@ export function StyleDetailPage() {
             {errorText(error)}
           </p>
         ) : (
-          <p className={form.small}>불러오는 중…</p>
+          <Loading />
         )}
       </>
     );
