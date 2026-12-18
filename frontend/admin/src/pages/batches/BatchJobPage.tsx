@@ -83,7 +83,7 @@ export function BatchJobPage() {
                   {rows.map((r) => (
                     <tr key={r.jobCd} className={`${table.clickable} ${r.jobCd === jobCd ? split.selected : ""}`} aria-selected={r.jobCd === jobCd}
                       onClick={() => set("job", r.jobCd)}>
-                      <td>
+                      <td className={table.nowrap}>
                         {r.jobCd}
                         {r.useYn !== "Y" && <span className={table.badgeStrong}>사용 중지</span>}
                         {r.piiPurgeYn === "Y" && <span className={table.badge}>파기</span>}

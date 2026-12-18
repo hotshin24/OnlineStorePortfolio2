@@ -119,7 +119,7 @@ function SupplyRow({ i, shipLink }: { i: SupplyItem; shipLink: boolean }) {
         <br />
         <small className={styles.muted}>{i.orderItemNo}</small>
       </td>
-      <td>{[i.styleNm, i.colorNm, i.sizeNm].filter(Boolean).join(" · ")}</td>
+      <td className={table.nowrap}>{[i.styleNm, i.colorNm, i.sizeNm].filter(Boolean).join(" · ")}</td>
       <td className={table.num}>{num(i.orderQty)}</td>
       <td className={table.num}>{num(i.canceledQty)}</td>
       <td className={table.num}>{num(i.shippedQty)}</td>

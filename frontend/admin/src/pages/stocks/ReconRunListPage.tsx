@@ -79,7 +79,7 @@ export function ReconRunListPage() {
                 {data.map((r) => (
                   <tr key={r.reconciliationRunId}>
                     <td className={table.nowrap}>{date(r.reconciliationDt)}</td>
-                    <td>{label(RECON_TYPE_P1, r.reconciliationTypeCd)}</td>
+                    <td className={table.nowrap}>{label(RECON_TYPE_P1, r.reconciliationTypeCd)}</td>
                     <td>
                       {label(RECON_RUN_STATUS, r.reconciliationRunStatusCd)}
                       {r.failureCn && <div className={styles.muted}>{r.failureCn}</div>}

@@ -33,7 +33,7 @@ export function AccessReviewPage() {
   const toLogs = (p: Record<string, string>) => navigate(`/pii-access-logs?${new URLSearchParams({ from, to, ...p })}`);
   const row = (t: string, n: number | undefined, go?: Record<string, string>) => (
     <tr key={t}>
-      <td>{t}</td>
+      <td className={table.nowrap}>{t}</td>
       <td className={table.nowrap}>{n === undefined ? "-" : n.toLocaleString()}</td>
       <td>{go && n ? <button type="button" className={form.textLink} onClick={() => toLogs(go)}>기록 보기</button> : null}</td>
     </tr>

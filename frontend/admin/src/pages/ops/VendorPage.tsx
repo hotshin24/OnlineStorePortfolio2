@@ -75,7 +75,7 @@ export function VendorPage() {
                     <tr key={String(r.externalVendorId)} className={`${table.clickable} ${Number(r.externalVendorId) === id ? split.selected : ""}`}
                       aria-selected={Number(r.externalVendorId) === id} onClick={() => set("id", String(r.externalVendorId))}>
                       <td>{s(r.vendorCd)}<br /><span className={styles.muted}>{s(r.vendorNm)}</span></td>
-                      <td>{label(types, r.vendorTypeCd) || s(r.vendorTypeCd)}</td>
+                      <td className={table.nowrap}>{label(types, r.vendorTypeCd) || s(r.vendorTypeCd)}</td>
                       <td className={table.nowrap}>{r.useYn === "Y" ? "Y" : <span className={table.badge}>중지</span>}</td>
                     </tr>
                   ))}

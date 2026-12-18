@@ -106,6 +106,9 @@ textarea.control {
 .field {
   display: flex;
   flex-direction: column;
+  /* 긴 고르기 칸도 줄 폭 안에서 줄어듦 (IM-796 A) */
+  min-width: 0;
+  max-width: 100%;
   gap: var(--sp05);
   font-size: var(--fs13);
 }

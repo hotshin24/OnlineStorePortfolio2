@@ -129,7 +129,7 @@ export function ColorPage() {
                     <tr key={String(r.colorId)} className={`${table.clickable} ${Number(r.colorId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.colorId))}
                       aria-selected={Number(r.colorId) === id}>
                       <td className={table.nowrap}><ColorSwatch hex={r.colorHexVal} label={String(r.colorNm)} />{txt(r.colorCd)}</td>
-                      <td>{txt(r.colorNm)}</td>
+                      <td className={table.nowrap}>{txt(r.colorNm)}</td>
                       <td className={table.nowrap}>{label(family, r.colorFamilyCd)}</td>
                       <td>{status(r)}</td>
                       <td className={table.nowrap}>{day(r.firstUsedAt)}</td>

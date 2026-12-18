@@ -178,14 +178,15 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr): 칸이 안의 표보다 좁아질 수 있어 표는 .wrap 안에서 가로 스크롤 (IM-795 A) */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp20);
   margin-bottom: var(--sp30);
 }
 
 @media (min-width: 1024px) {
   .grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 

@@ -47,11 +47,11 @@ export function PermissionReviewPage() {
             {q.isError && <tr><td colSpan={7} className={table.empty}>{errorText(q.error)}</td></tr>}
             {(r?.targets ?? []).map((t) => (
               <tr key={t.adminUserRoleId}>
-                <td><Link to={`/admin-users/${t.adminUserId}`}>{t.adminNm}</Link> <span className={styles.muted}>{t.loginId}</span></td>
+                <td className={table.nowrap}><Link to={`/admin-users/${t.adminUserId}`}>{t.adminNm}</Link> <span className={styles.muted}>{t.loginId}</span></td>
                 <td><StatusBadge st={t.adminUserStatusCd} /></td>
-                <td>{t.roleNm}{!t.effective && <span className={styles.muted}> (효력 없음)</span>}</td>
+                <td className={table.nowrap}>{t.roleNm}{!t.effective && <span className={styles.muted}> (효력 없음)</span>}</td>
                 <td className={table.nowrap}>{dt(t.validFromAt)} ~ {t.validToAt ? dt(t.validToAt) : "기한 없음"}</td>
-                <td>{scopeText(t.scopes)}</td>
+                <td className={table.nowrap}>{scopeText(t.scopes)}</td>
                 <td>{t.piiPermission ? "있음" : "-"}</td>
                 <td>{t.isolationPermission ? "있음" : "-"}</td>
               </tr>

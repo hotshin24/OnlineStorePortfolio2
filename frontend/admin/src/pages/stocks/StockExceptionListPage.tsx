@@ -99,11 +99,11 @@ export function StockExceptionListPage() {
                       </Link>
                     </td>
                     <td className={table.nowrap}>{dateTime(e.detectedAt)}</td>
-                    <td>{label(STOCK_EXCEPTION_TYPE, e.stockExceptionTypeCd)}</td>
+                    <td className={table.nowrap}>{label(STOCK_EXCEPTION_TYPE, e.stockExceptionTypeCd)}</td>
                     <td>
                       {e.styleNm ?? "-"}
                       {e.skuNo && (
-                        <div className={styles.muted}>
+                        <div className={`${styles.muted} ${table.nowrap}`}>
                           {e.colorDisplayNm} / {e.sizeCd} · {e.skuNo}
                           {e.inboundPlanId && ` · 이동 #${e.inboundPlanId}`}
                         </div>

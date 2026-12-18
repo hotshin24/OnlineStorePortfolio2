@@ -254,10 +254,10 @@ function ConversionList() {
                 {data.items.map((c) => (
                   <tr key={String(c.STOCK_LEDGER_ID)}>
                     <td className={table.nowrap}>{dateTime(c.CREATED_AT)}</td>
-                    <td>{label(SET_KIND, c.KIND_CD)}</td>
+                    <td className={table.nowrap}>{label(SET_KIND, c.KIND_CD)}</td>
                     <td>
                       {c.STYLE_NM}
-                      <div className={styles.muted}>
+                      <div className={`${styles.muted} ${table.nowrap}`}>
                         {c.COLOR_DISPLAY_NM} / {c.SIZE_CD} · {c.SKU_NO}
                       </div>
                     </td>
@@ -268,7 +268,7 @@ function ConversionList() {
                       {c.CORRECTED_AT ? (
                         <>
                           {c.CORRECTION_CN}
-                          <div className={styles.muted}>
+                          <div className={`${styles.muted} ${table.nowrap}`}>
                             {dateTime(c.CORRECTED_AT)} · {c.CORRECTED_ADMIN_NM ?? "-"}
                           </div>
                         </>

@@ -14,7 +14,7 @@ import os, re, sys, subprocess, unicodedata
 from html import escape
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-DAY = '2026-12-18'
+DAY = '2026-12-19'
 HEAD = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 
 
@@ -108,10 +108,11 @@ ADMIN = [
     ('20', '회원 통계 유입 경로', '771-772', '관리자_20_'),
     ('21', '가격 변경 엑셀 업로드', '782-786', '관리자_21_'),
     ('22', '공급 기한 목록·홈 카드', '790-794', '관리자_22_'),
+    ('23', '좁은 화면 넘침과 표 칸 꺾임 (공용 .grid·.field·td.nowrap)', '803-806', '관리자_23_'),
 ]
 
 # 관리자 화면별 경로 → 한글 논리명 (생성기가 App.tsx 경로와 대조)
-ADMIN_ROUTES = {'01': [('/login', '로그인·2차 인증·비밀번호 변경'), ('/', '홈 (메뉴 바로가기)')], '02': [('/orders', '주문 목록'), ('/orders/:orderNo', '주문 상세')], '03': [('/payments', '결제 목록'), ('/payments/:paymentNo', '결제 상세'), ('/refund-requests', '환불 요청 목록'), ('/refund-requests/:id', '환불 요청 상세'), ('/payment-exceptions', '예외 처리함')], '04': [('/shipments', '출고 목록'), ('/shipments/:id', '출고 상세')], '05': [('/stocks', '재고 목록'), ('/stocks/:stockId', '재고 상세'), ('/stock-exceptions', '재고 예외 목록'), ('/stock-exceptions/:id', '재고 예외 상세'), ('/stock-recon-runs', '대사 실행')], '06': [('/stock-transfers', '창고 이동 목록'), ('/stock-transfers/:id', '창고 이동 상세'), ('/set-conversions', '세트 풀기·되묶기')], '07': [('/products/styles', '스타일 목록'), ('/products/styles/:styleId', '스타일 상세')], '08': [('/products/styles/:styleId', '스타일 상세의 이미지·수정 검수·판매 상태·세트 구성 구역')], '09': [('/products/price-changes', '가격 변경 요청 목록'), ('/products/price-changes/new', '새 요청'), ('/products/price-changes/:requestNo', '요청 상세')], '10': [('/products/masters/brands', '브랜드'), ('/products/masters/seasons', '시즌'), ('/products/masters/categories', '관리 분류'), ('/products/masters/colors', '컬러')], '11': [('/warehouses', '창고 목록'), ('/warehouses/:id', '창고 상세 (로케이션)'), ('/opening-stocks', '기초 재고 목록'), ('/opening-stocks/new', '기초 재고 입력'), ('/stocks/grade-standards', '재고 등급 기준')], '12': [('/members', '회원 목록'), ('/members/:memberNo', '회원 상세'), ('/members/manual-grades', '수동 등급')], '13': [('/codes', '공통코드·정책값'), ('/business-calendar', '영업일 달력'), ('/vendors', '외부 업체')], '14': [('/batches', '배치 작업'), ('/batches/runs', '실행 이력'), ('/batches/runs/:runId', '실행 상세'), ('/notifications', '발송 조회'), ('/notifications/templates', '알림 템플릿')], '15': [('/admin-users', '관리자 계정 목록'), ('/admin-users/:id', '관리자 계정 상세'), ('/admin-roles', '역할·권한'), ('/admin-roles/review', '권한 정기 점검')], '16': [('/pii-access-logs', '개인정보 접속 기록'), ('/pii-access-logs/review', '접속 기록 점검'), ('/action-logs', '작업 로그'), ('/action-logs/data-changes', '데이터 변경 로그')], '17': [('/stats/sales', '매출 통계'), ('/stats/products', '상품 판매 통계'), ('/stats/members', '회원 통계'), ('/', '홈 오늘 요약 카드')], '18': [('*', '없는 주소 404 (메뉴 틀 안)'), ('(모든 메뉴 화면)', '오류 경계·권한 없음 403·불러오는 중')], '19': [('(목록 + 상세 화면 10개)', '공용 두 칸 배치 Split.module.css')], '20': [('/stats/members/attribution', '회원 통계 유입 경로')], '21': [('/products/price-changes/upload', '가격 변경 엑셀 업로드')], '22': [('/orders/supply-deadlines', '공급 기한 목록'), ('/', '홈 공급 기한 카드')]}
+ADMIN_ROUTES = {'01': [('/login', '로그인·2차 인증·비밀번호 변경'), ('/', '홈 (메뉴 바로가기)')], '02': [('/orders', '주문 목록'), ('/orders/:orderNo', '주문 상세')], '03': [('/payments', '결제 목록'), ('/payments/:paymentNo', '결제 상세'), ('/refund-requests', '환불 요청 목록'), ('/refund-requests/:id', '환불 요청 상세'), ('/payment-exceptions', '예외 처리함')], '04': [('/shipments', '출고 목록'), ('/shipments/:id', '출고 상세')], '05': [('/stocks', '재고 목록'), ('/stocks/:stockId', '재고 상세'), ('/stock-exceptions', '재고 예외 목록'), ('/stock-exceptions/:id', '재고 예외 상세'), ('/stock-recon-runs', '대사 실행')], '06': [('/stock-transfers', '창고 이동 목록'), ('/stock-transfers/:id', '창고 이동 상세'), ('/set-conversions', '세트 풀기·되묶기')], '07': [('/products/styles', '스타일 목록'), ('/products/styles/:styleId', '스타일 상세')], '08': [('/products/styles/:styleId', '스타일 상세의 이미지·수정 검수·판매 상태·세트 구성 구역')], '09': [('/products/price-changes', '가격 변경 요청 목록'), ('/products/price-changes/new', '새 요청'), ('/products/price-changes/:requestNo', '요청 상세')], '10': [('/products/masters/brands', '브랜드'), ('/products/masters/seasons', '시즌'), ('/products/masters/categories', '관리 분류'), ('/products/masters/colors', '컬러')], '11': [('/warehouses', '창고 목록'), ('/warehouses/:id', '창고 상세 (로케이션)'), ('/opening-stocks', '기초 재고 목록'), ('/opening-stocks/new', '기초 재고 입력'), ('/stocks/grade-standards', '재고 등급 기준')], '12': [('/members', '회원 목록'), ('/members/:memberNo', '회원 상세'), ('/members/manual-grades', '수동 등급')], '13': [('/codes', '공통코드·정책값'), ('/business-calendar', '영업일 달력'), ('/vendors', '외부 업체')], '14': [('/batches', '배치 작업'), ('/batches/runs', '실행 이력'), ('/batches/runs/:runId', '실행 상세'), ('/notifications', '발송 조회'), ('/notifications/templates', '알림 템플릿')], '15': [('/admin-users', '관리자 계정 목록'), ('/admin-users/:id', '관리자 계정 상세'), ('/admin-roles', '역할·권한'), ('/admin-roles/review', '권한 정기 점검')], '16': [('/pii-access-logs', '개인정보 접속 기록'), ('/pii-access-logs/review', '접속 기록 점검'), ('/action-logs', '작업 로그'), ('/action-logs/data-changes', '데이터 변경 로그')], '17': [('/stats/sales', '매출 통계'), ('/stats/products', '상품 판매 통계'), ('/stats/members', '회원 통계'), ('/', '홈 오늘 요약 카드')], '18': [('*', '없는 주소 404 (메뉴 틀 안)'), ('(모든 메뉴 화면)', '오류 경계·권한 없음 403·불러오는 중')], '19': [('(목록 + 상세 화면 10개)', '공용 두 칸 배치 Split.module.css')], '23': [('(관리자 쪽 57개)', '공용 상세 카드 묶음·입력 칸 묶음·표 칸 줄바꿈 금지')], '20': [('/stats/members/attribution', '회원 통계 유입 경로')], '21': [('/products/price-changes/upload', '가격 변경 엑셀 업로드')], '22': [('/orders/supply-deadlines', '공급 기한 목록'), ('/', '홈 공급 기한 카드')]}
 
 # ---------------------------------------------------------------- 점검한 날 손으로 돌린 결과 (다시 점검하면 고침)
 MEASURED = [
@@ -123,14 +124,12 @@ MEASURED = [
     ('API 연결', '백엔드 API 309개를 프론트 코드와 대조: 화면이 없는 API는 PG가 부르는 웹훅(PG 결과 통지 수신) POST /api/pg/webhooks/{pgCd} 하나(화면 불필요)', True),
     ('고객 좁은·넓은 화면', '21개 쪽 × 390·768·1280px, 쪽 가로 넘침 0 (내 계정은 데모 회원으로 로그인해 확인, 체크아웃은 빈 장바구니)', True),
     ('관리자 넓은 화면', '관리자 19: 1100·1280·1440px 넘침 0 (IM-765~IM-767)', True),
-    ('관리자 좁은 화면', '59개 쪽 × 390·768px: 넘침 2건 — 가격 변경 요청 상세 390px(공용 Page.module.css .grid 상세 카드 묶음), 배치 실행 이력 768px(공용 Form.module.css .field 이름 + 입력 칸 묶음)', False),
+    ('관리자 좁은 화면', '관리자 23: 57개 쪽 × 390·768·1280px 넘침 0 (공용 .grid·.field, IM-803 A·IM-804 A) · 표 칸 낱말 꺾임은 짧은 칸 41곳에 td.nowrap(IM-806 B), 긴 문장 칸 2쪽만 남김', True),
     ('태그 트리', '고객 13 · 관리자 22 PDF 모두 있음, 관리자 02·09 수준에 못 미치던 5개(관리자 17·19·20·21, 고객 13)는 2026-12-18 보완', True),
 ]
 
 # ---------------------------------------------------------------- 남은 일
 REMAIN = [
-    ('관리자 좁은 화면 넘침 2건', '공용 CSS 두 곳 (.grid 상세 카드 묶음: minmax(0,1fr) · .field 이름 + 입력 칸 묶음: min-width:0)', '아주 작음', '질문 Q1~Q3 답 대기'),
-    ('관리자 21 기록 정정', 'IM-782 반영 칸과 CLAUDE.md 관리자 21 줄의 "인증번호 하루 한도" → 실제 원인 "다시 보내기 60초 간격(SY-17 A)"', '아주 작음', '기록 정확성'),
     ('고객 주문에도 OS 보내기', 'IM-770 A에서 "가입에만" 으로 미룸. 주문 행 OS 칸이 비어 있음(통계용)', '작음', '1차 필수 아님 — 사용자 결정'),
     ('회원 계정 처리 화면', '강제 로그아웃·동의 대리 변경·탈퇴 대리 접수·테스트 계정 지정 (IM-677 A로 미룸) — 백엔드 API가 먼저 있어야 함', '백엔드 선행', '1차 범위인지 사용자 결정'),
     ('프론트엔드 자동 테스트', '두 앱 모두 없음 (면접 질문 문서의 약점 목록)', '큼', '기능 범위 밖 품질 작업 — 사용자 결정'),
@@ -200,8 +199,8 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
     html = f'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>1차 프론트엔드 완료 점검표</title><style>{css}</style></head><body>
 <h1>1차 프론트엔드 완료 점검표</h1>
 <div class="meta">점검일 {DAY} · 저장소 {HEAD} · hotshin24 계정 · 대상: 고객 사이트(Next.js, frontend/customer)와 관리자 앱(React + Vite, frontend/admin) · 생성기 tools/pdfgen/checklist/frontend.py</div>
-<div class="box"><b>판정</b>: 점검 항목 {total}개 중 {done}개 완료. 1차 필수 화면(고객 13개 화면, 관리자 메뉴 22개 + 추가 화면 5개)은 모두 있고 빌드·린트·타입 검사가 통과한다.
-남은 일은 관리자 좁은 화면 넘침 2건(질문 답 대기)과 기록 정정 1건, 그리고 1차에 넣을지 사용자가 정할 항목 3건이다.
+<div class="box"><b>판정</b>: 점검 항목 {total}개 중 {done}개 완료. 1차 필수 화면(고객 13개 화면, 관리자 메뉴 22개 + 추가 화면 5개, 관리자 23은 화면 폭 정리)은 모두 있고 빌드·린트·타입 검사가 통과한다.
+남은 일은 1차에 넣을지 사용자가 정할 항목 3건이다(관리자 좁은 화면 넘침과 관리자 21 기록 정정은 2026-12-19 관리자 23으로 마침).
 1차 프론트엔드를 어디서 닫을지는 사용자가 정한다.</div>
 <div class="box"><b>판정 기준</b>: ① 화면이 코드에 있고 메뉴·경로로 들어갈 수 있음 ② 화면마다 태그 트리 PDF와 구현 결정 PDF가 있음(생성기가 파일을 확인) ③ 두 앱이 타입 검사·린트·운영 빌드를 통과
 ④ 프론트엔드 공통 규칙(토큰·공용 컴포넌트)을 지킴 ⑤ 화면 폭 측정에서 쪽 가로 넘침이 없음(표가 칸 안에서 가로 스크롤되는 것은 의도한 배치라 넘침으로 세지 않음).</div>
@@ -212,7 +211,7 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
 <div class="sec"><h2>2. 관리자 1차 메뉴 22개 (frontend/admin/src/config/menu.ts, 모두 App.tsx SCREENS에 화면 있음)</h2>
 {table(['메뉴 코드', '한글 논리명 (메뉴 이름)', '경로', '화면', '상태'], adm_menu, [24, 30, 22, 16, 8])}</div>
 
-<div class="sec"><h2>3. 관리자 화면 (관리자 01~22)</h2>
+<div class="sec"><h2>3. 관리자 화면 (관리자 01~23)</h2>
 {table(['화면', '내용', '경로 · 한글 논리명', '구현 결정', '태그 트리', '상태'], adm, [7, 20, 31, 14, 23, 5])}</div>
 
 <div class="sec"><h2>4. 품질 점검 ({DAY}, 손으로 돌린 결과)</h2>

@@ -63,7 +63,7 @@ export function AdminUserListPage() {
             {(list.data ?? []).map((u) => (
               <tr key={u.adminUserId} className={table.clickable} onClick={() => navigate(`/admin-users/${u.adminUserId}`)}>
                 <td><Link to={`/admin-users/${u.adminUserId}`} onClick={(e) => e.stopPropagation()}>{u.loginId}</Link></td>
-                <td>{u.adminNm}{me?.adminUserId === u.adminUserId && <span className={styles.muted}> (나)</span>}</td>
+                <td className={table.nowrap}>{u.adminNm}{me?.adminUserId === u.adminUserId && <span className={styles.muted}> (나)</span>}</td>
                 <td>{s(u.employeeNo)}</td>
                 <td><StatusBadge st={u.adminUserStatusCd} lock={u.lockReasonCd} /></td>
                 <td>{s(u.roleNms)}</td>

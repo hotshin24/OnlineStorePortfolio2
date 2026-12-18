@@ -135,7 +135,7 @@ export function StyleListPage() {
                     <td>{s.STYLE_NM}</td>
                     <td>{s.BRAND_NM}</td>
                     <td>{s.SEASON_CD}</td>
-                    <td>{s.CATEGORY_PATH_NM}</td>
+                    <td className={table.nowrap}>{s.CATEGORY_PATH_NM}</td>
                     <td>{label(stages, s.STYLE_STAGE_CD)}</td>
                     <td>
                       <span className={s.REGISTRATION_STATUS_CD === "INSPECTION_REQUESTED" ? table.badgeStrong : table.badge}>{label(statuses, s.REGISTRATION_STATUS_CD)}</span>

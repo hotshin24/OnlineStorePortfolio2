@@ -51,13 +51,13 @@ export function PriceTimeline({ options: o, rows, limit, onEndChange }: {
               const st = priceRowState(r);
               return (
                 <tr key={String(r.priceHistId)}>
-                  <td>{label(types, r.priceRowTypeCd)}</td>
-                  <td>{targetText(r)}</td>
+                  <td className={table.nowrap}>{label(types, r.priceRowTypeCd)}</td>
+                  <td className={table.nowrap}>{targetText(r)}</td>
                   <td className={table.num}>{num(r.amount)}</td>
                   <td className={table.nowrap}>
                     {shortDateTime(r.applyStartAt)} ~ {r.applyEndAt ? shortDateTime(r.applyEndAt) : "종료 없음"}
                   </td>
-                  <td>
+                  <td className={table.nowrap}>
                     {label(reasons, r.priceChangeReasonCd)}
                     {r.markdownRoundSn ? ` ${num(r.markdownRoundSn)}차` : ""}
                   </td>
@@ -65,7 +65,7 @@ export function PriceTimeline({ options: o, rows, limit, onEndChange }: {
                     <span className={st.strong ? table.badgeStrong : table.badge}>{st.text}</span>
                     {r.withdrawnAt && <span className={styles.muted}> {label(withdrawals, r.withdrawalReasonCd)}</span>}
                   </td>
-                  <td>{r.requestNo ? <Link to={`/products/price-changes/${r.requestNo}`}>{String(r.requestNo)}</Link> : "-"}</td>
+                  <td className={table.nowrap}>{r.requestNo ? <Link to={`/products/price-changes/${r.requestNo}`}>{String(r.requestNo)}</Link> : "-"}</td>
                   {onEndChange && (
                     <td>
                       {endChangeable(r) && (

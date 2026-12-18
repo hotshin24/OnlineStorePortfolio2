@@ -186,7 +186,7 @@ export function PriceRequestDetailPage() {
                 return (
                   <tr key={String(x.priceHistId)}>
                     <td>#{String(x.priceHistId)}</td>
-                    <td>{label(types, x.priceRowTypeCd)}</td>
+                    <td className={table.nowrap}>{label(types, x.priceRowTypeCd)}</td>
                     <td>
                       <Link to={`/products/styles/${x.styleId}`}>{String(x.styleNo)}</Link> · {targetText(x)}
                     </td>
@@ -194,7 +194,7 @@ export function PriceRequestDetailPage() {
                     <td className={table.nowrap}>
                       {shortDateTime(x.applyStartAt)} ~ {x.applyEndAt ? shortDateTime(x.applyEndAt) : "종료 없음"}
                     </td>
-                    <td>
+                    <td className={table.nowrap}>
                       {label(reasons, x.priceChangeReasonCd)}
                       {x.markdownRoundSn ? ` ${num(x.markdownRoundSn)}차` : ""}
                     </td>

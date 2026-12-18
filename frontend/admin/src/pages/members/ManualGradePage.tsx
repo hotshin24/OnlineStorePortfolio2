@@ -55,7 +55,7 @@ export function ManualGradePage() {
                 <td>{s.baseGradeCd ?? "-"}</td>
                 <td className={table.nowrap}>{shortDateTime(s.gradeAppliedAt)}</td>
                 <td className={table.nowrap}>{s.manualGradeEndDt}</td>
-                <td>{s.manualGradeReasonDesc ?? "-"}</td>
+                <td className={table.nowrap}>{s.manualGradeReasonDesc ?? "-"}</td>
                 {write && (
                   <td><div className={styles.rowTools}>
                     <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "assign", state: s })}>연장·바꾸기</button>

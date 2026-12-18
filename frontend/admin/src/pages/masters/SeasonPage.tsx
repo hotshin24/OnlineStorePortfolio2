@@ -88,10 +88,10 @@ export function SeasonPage() {
                     <tr key={String(r.seasonId)} className={`${table.clickable} ${Number(r.seasonId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.seasonId))}
                       aria-selected={Number(r.seasonId) === id}>
                       <td className={table.nowrap}>{txt(r.seasonCd)}</td>
-                      <td>{txt(r.seasonNm)}</td>
+                      <td className={table.nowrap}>{txt(r.seasonNm)}</td>
                       <td className={table.nowrap}><span className={r.seasonStatusCd === "PLANNING" ? table.badgeStrong : table.badge}>{statusName(r.seasonStatusCd)}</span></td>
                       <td className={table.nowrap}>{day(r.styleNoIssueUntilDt)}</td>
-                      <td>{r.seasonPlanConfirmedAt ? `✓ ${day(r.seasonPlanConfirmedAt)}` : `확정 전 · 목표 ${day(r.seasonPlanDueDt)}`}</td>
+                      <td className={table.nowrap}>{r.seasonPlanConfirmedAt ? `✓ ${day(r.seasonPlanConfirmedAt)}` : `확정 전 · 목표 ${day(r.seasonPlanDueDt)}`}</td>
                     </tr>
                   ))}
                 </tbody>

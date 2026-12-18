@@ -99,7 +99,7 @@ export function WarehouseDetailPage() {
               {locs.data?.items.length === 0 && <tr><td colSpan={9} className={table.empty}>로케이션이 없습니다.</td></tr>}
               {(locs.data?.items ?? []).map((l) => (
                 <tr key={String(l.locationId)}>
-                  <td>{txt(l.locationCd)}</td><td>{txt(l.zoneCd)}</td><td>{txt(l.aisleCd)}</td><td>{txt(l.levelCd)}</td><td>{txt(l.binCd)}</td>
+                  <td className={table.nowrap}>{txt(l.locationCd)}</td><td>{txt(l.zoneCd)}</td><td>{txt(l.aisleCd)}</td><td>{txt(l.levelCd)}</td><td>{txt(l.binCd)}</td>
                   <td>{usageName(l.locationUsageCd)}</td>
                   <td>{l.useYn === "Y" ? "사용" : <span className={table.badge}>중지 · {label(o.stopReasons, l.locationStopReasonCd)}</span>}</td>
                   <td className={table.num}>{num(l.stockCnt)}</td>

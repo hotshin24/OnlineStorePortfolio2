@@ -144,7 +144,7 @@ export function TransferListPage() {
                     </td>
                     <td>
                       {t.STYLE_NM}
-                      <div className={styles.muted}>
+                      <div className={`${styles.muted} ${table.nowrap}`}>
                         {t.COLOR_DISPLAY_NM} / {t.SIZE_CD} · {t.SKU_NO}
                       </div>
                     </td>

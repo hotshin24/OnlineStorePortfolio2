@@ -57,7 +57,7 @@ export function ProductStatPage() {
                   <tr key={String(r.keyId)}>
                     <td>{String(r.rank)}</td>
                     <td>{g === "STYLE" && can(me, "PRD_STYLE") ? <Link to={`/products/styles/${String(r.keyId)}`}>{String(r.keyCd)}</Link> : String(r.keyCd ?? "-")}</td>
-                    <td>{String(r.keyNm ?? "-")}</td>
+                    <td className={table.nowrap}>{String(r.keyNm ?? "-")}</td>
                     <td className={table.num}>{num(n0(r.orderQty))}</td>
                     <td className={table.num}>{won(n0(r.orderAmt))}</td>
                     <td className={table.num}>{num(n0(r.cancelQty))}</td>

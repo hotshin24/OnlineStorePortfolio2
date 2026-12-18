@@ -1,0 +1,91 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 23 좁은 화면 넘침과 꺾임 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
+</style>
+<h1>관리자 23. 좁은 화면 넘침과 표 칸 꺾임</h1>
+<div class="meta">확정 2026-12-19 · 구현 결정 IM-803~IM-806 (답 "a, a, b", 재확인 "b", hotshin24 계정) · 대상: 관리자 쪽 57개 · 390·768·1280px 확인</div>
+<div class="wrap"><div class="tree"><pre>components/ui/Page.module.css                                   공용 (관리자 02부터)
+.grid  — 상세 쪽 카드 묶음                                       (IM-803 A)
+div.grid
+├ section.card[aria-labelledby]  h2 · dl.dl · div.wrap(overflow-x: auto) &gt; table.table …
+└ section.card …
+  전   모든 폭 1fr · @media (min-width: 1024px) 1fr 1fr       ← 칸이 안의 표 최소 폭만큼 커짐
+  지금 모든 폭 minmax(0, 1fr) · 1024px부터 minmax(0, 1fr) minmax(0, 1fr)
+       → 카드는 화면 폭에 맞고, 카드 안 표는 div.wrap 안에서 가로 스크롤
+  쓰는 쪽 13: OrderDetail · PaymentDetail · RefundDetail · ShipmentDetail · StockDetail ·
+             StockExceptionDetail · TransferDetail · StyleDetail · PriceRequestDetail ·
+             WarehouseDetail · MemberDetail · AdminUserDetail · MemberStatPage
+
+components/ui/Form.module.css                                   공용
+.field — 이름 + 입력 칸 한 묶음 (label.field &gt; span + input|select.control)   (IM-804 A)
+form.filters &gt; div.filterRow(flex-wrap) &gt; label.field × n
+  전   display:flex column · gap --sp05                          ← 안의 select 글자 폭만큼 커짐
+  지금 + min-width: 0 · max-width: 100%
+       → select.control이 줄 폭 안에서 줄고, 고른 값 글자는 칸 끝에서 잘림(펼치면 전체 이름)
+  쓰는 곳: SelectField(공용 DialogParts) 21곳 · 목록 쪽 조건 줄 input 전부 · 창 안 입력 칸
+
+components/ui/Table.module.css  td.nowrap (white-space: nowrap) — 관리자 19 그대로   (IM-805 B, IM-806 B)
+꺾이던 짧은 칸에 더함 (41곳, 26개 파일)
+├ accounts  AdminUserList 이름 · AdminUserDetail 범위 유형 · PermissionReview 관리자 · 역할 · 담당 범위
+├ audit     AccessLog 관리자(+화면 이름) · 정보주체 · AccessReview 항목 · ActionLog 관리자(+화면 이름)
+├ stats     ProductStat 이름          batches  BatchJob 코드 · 이름          ops  Vendor 유형
+├ products  StyleList 분류 · StyleDetail 컬러 승인 · SKU·사이즈
+├ prices    PriceTimeline 종류 · 대상 · 사유 · 요청 · PriceRequestDetail 종류 · 사유
+├ masters   Season 이름 · 계획 확정 · Color 이름        warehouses  WarehouseDetail 로케이션 코드
+├ members   ManualGrade 사유          orders  SupplyDeadline 상품
+├ payments  PaymentException 취소 행 사유 · 취소 사유
+└ stocks    StockExceptionList 유형 · SetConversion 종류 · OpeningStockList SKU · 사유 · 등록 · 정정 ·
+            ReconRunList 유형
+여러 줄 칸은 꺾이던 둘째 줄 div에만:  div.muted.nowrap  "컬러 / 사이즈 · SKU"
+            StockList · StockExceptionList · TransferList · SetConversion 처리 목록 (+ 정정 일시 · 관리자)
+그대로 줄바꿈 (긴 문장 칸): StockExceptionList 처리 내용 · SetConversion 정정 내용
+열 너비 조절 표(관리자 02 Table.module.css .fixed, 머리줄이 열 너비 안에서 줄바꿈):
+  PriceRequestList 처음 너비 "최대 할인율" 90 → 104px · "한도 초과" 76 → 88px
+
+확인 방법: 같은 탭 안 iframe(390 · 768 · 1280px)에 57개 쪽을 차례로 열어
+  document.scrollWidth &gt; 화면 폭(쪽 넘침) · 표 칸(td·th) 안 낱말의 글자 상자가 두 줄 이상인지(꺾임)를 셈</pre></div><div class="side"><h2>측정 결과 (관리자 57개 쪽)</h2>
+<table><colgroup><col style="width:22%"><col style="width:26%"><col style="width:26%"><col style="width:26%"></colgroup>
+<tr><th></th><th>390px</th><th>768px</th><th>1280px</th></tr>
+<tr><td>쪽 넘침 (전)</td><td>1쪽 (가격 요청 상세 537px)</td><td>1쪽 (배치 실행 이력 817px)</td><td>-</td></tr>
+<tr><td>쪽 넘침 (지금)</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>꺾인 낱말 (공용 2곳 고친 뒤)</td><td>24쪽 285개</td><td>17쪽 160개</td><td>-</td></tr>
+<tr><td>꺾인 낱말 (지금)</td><td>긴 문장 칸 2쪽</td><td>긴 문장 칸 2쪽</td><td>긴 문장 칸 1쪽</td></tr>
+</table>
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>번호</th><th>내용</th></tr>
+<tr><td>IM-803 A</td><td>공용 <code>.grid</code>를 <code>minmax(0, 1fr)</code>로, 13개 쪽 같은 규칙</td></tr>
+<tr><td>IM-804 A</td><td>공용 <code>.field</code>에 <code>min-width: 0; max-width: 100%</code></td></tr>
+<tr><td>IM-805 B</td><td>넘침과 함께 좁은 화면에서 꺾이는 짧은 칸도 정리</td></tr>
+<tr><td>IM-806 B</td><td>(IM-805 재확인) 꺾이는 짧은 칸마다 공용 <code>td.nowrap</code></td></tr>
+</table>
+<h2>확인 (2026-12-19, 로컬 데모, admin.root)</h2>
+<ul class="note">
+<li>Chrome 창이 500px보다 좁아지지 않아, 같은 탭 안 iframe을 390·768·1280px로 만들어 쪽을 열고 셈(스크립트는 스크래치).</li>
+<li>관리자 앱 타입 검사(<code>tsc -b</code>)·린트(oxlint) 통과.</li>
+<li>로컬 DB가 옛 V13·V14·V18이라 백엔드는 Flyway를 끄고 띄움(DB는 다시 만들지 않음).</li>
+</ul></div></div><div class="pg"><h2>바꾸기 전 · 뒤 (왼쪽 390px 가격 변경 요청 상세, 오른쪽 768px 배치 실행 이력)</h2>
+<div class="shots"><div class="shot">전 (쪽 폭 537px · 817px)<img src="img/admin_23_before.jpg" style="width:470px"></div>
+<div class="shot">지금 (화면 폭 안)<img src="img/admin_23_after.jpg" style="width:470px"></div></div></div></body></html>

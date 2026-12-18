@@ -161,7 +161,7 @@ export function StockListPage() {
                       <Link to={`/stocks/${r.STOCK_ID}`} onClick={(e) => e.stopPropagation()}>
                         {r.STYLE_NM}
                       </Link>
-                      <div className={styles.muted}>
+                      <div className={`${styles.muted} ${table.nowrap}`}>
                         {r.COLOR_DISPLAY_NM} / {r.SIZE_CD} · {r.SKU_NO}
                       </div>
                     </td>

@@ -82,14 +82,14 @@ export function OpeningStockListPage() {
               <tr key={String(r.stockLedgerId)}>
                 <td className={table.num}>{txt(r.stockLedgerId)}</td>
                 <td>{txt(r.warehouseNm)}</td>
-                <td><Link to={`/stocks/${String(r.stockId)}`}>{txt(r.skuNo)}</Link></td>
+                <td className={table.nowrap}><Link to={`/stocks/${String(r.stockId)}`}>{txt(r.skuNo)}</Link></td>
                 <td>{txt(r.styleNm)} · {txt(r.colorNm)} · {txt(r.sizeCd)}</td>
                 <td className={table.nowrap}>{txt(r.businessDt)}</td>
                 <td className={table.num}>{num(r.normalQty)}</td>
                 <td className={table.num}>{num(r.defectiveQty)}</td>
-                <td>{txt(r.reasonNoteCn)}</td>
-                <td>{txt(r.createdByNm)} · {when(r.createdAt)}</td>
-                <td>
+                <td className={table.nowrap}>{txt(r.reasonNoteCn)}</td>
+                <td className={table.nowrap}>{txt(r.createdByNm)} · {when(r.createdAt)}</td>
+                <td className={table.nowrap}>
                   {r.repostedFromId ? `#${String(r.repostedFromId)} 정정분` : r.correctableYn === "Y"
                     ? (write && <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "correct", row: r })}>정정</button>) : "정정됨"}
                 </td>

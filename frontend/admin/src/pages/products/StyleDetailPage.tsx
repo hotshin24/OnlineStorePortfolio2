@@ -357,7 +357,7 @@ export function StyleDetailPage() {
                       </td>
                       <td>{c.SKUS.length}개</td>
                       <td />
-                      <td>{c.FIRST_APPROVED_AT ? date(c.FIRST_APPROVED_AT) : later ? <span className={table.badgeStrong}>승인 대기</span> : "스타일과 함께"}</td>
+                      <td className={table.nowrap}>{c.FIRST_APPROVED_AT ? date(c.FIRST_APPROVED_AT) : later ? <span className={table.badgeStrong}>승인 대기</span> : "스타일과 함께"}</td>
                       <td>{yn(c.DISPLAY_YN)}</td>
                       <td>{label(sales, c.SALE_STATUS_CD)}</td>
                       <td>
@@ -406,7 +406,7 @@ export function StyleDetailPage() {
                     {c.SKUS.map((k) => (
                       <tr key={String(k.SKU_ID)}>
                         <td />
-                        <td>
+                        <td className={table.nowrap}>
                           {k.SIZE_CD} <span className={styles.muted}>{k.SKU_NO}</span>
                         </td>
                         <td>{k.BARCODE_NO ?? "-"}</td>

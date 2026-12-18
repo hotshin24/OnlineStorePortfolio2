@@ -113,7 +113,7 @@ export function AdminUserDetailPage() {
               {scopes.length === 0 && <tr><td colSpan={6} className={table.empty}>담당 범위가 없습니다.</td></tr>}
               {scopes.map((r) => (
                 <tr key={String(r.adminUserScopeId)}>
-                  <td>{label(SCOPE_TYPE, r.scopeTypeCd) || s(r.scopeTypeCd)}</td>
+                  <td className={table.nowrap}>{label(SCOPE_TYPE, r.scopeTypeCd) || s(r.scopeTypeCd)}</td>
                   <td>{target(r)}</td>
                   <td className={table.nowrap}>{period(r)}</td>
                   <td>{state(r)}</td>

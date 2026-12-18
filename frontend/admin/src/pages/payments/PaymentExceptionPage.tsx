@@ -140,7 +140,7 @@ export function PaymentExceptionPage() {
               {data && data.cancels.length === 0 && <Empty cols={9} text="처리할 취소 행이 없습니다." />}
               {data?.cancels.map((c) => (
                 <tr key={String(c.PAYMENT_CANCEL_ID)}>
-                  <td>{label(CANCEL_MANUAL_CHECK_REASON, c.CANCEL_MANUAL_CHECK_REASON_CD)}</td>
+                  <td className={table.nowrap}>{label(CANCEL_MANUAL_CHECK_REASON, c.CANCEL_MANUAL_CHECK_REASON_CD)}</td>
                   <td className={table.nowrap}>
                     {c.CANCEL_NO}
                     <div className={styles.muted}>
@@ -153,7 +153,7 @@ export function PaymentExceptionPage() {
                       )}
                     </div>
                   </td>
-                  <td>{label(PAYMENT_CANCEL_REASON, c.PAYMENT_CANCEL_REASON_CD)}</td>
+                  <td className={table.nowrap}>{label(PAYMENT_CANCEL_REASON, c.PAYMENT_CANCEL_REASON_CD)}</td>
                   <td>
                     {label(CANCEL_PROCESS_STATUS, c.CANCEL_PROCESS_STATUS_CD)}
                     {c.PG_RESULT_CD && (
