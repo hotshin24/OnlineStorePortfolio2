@@ -9,6 +9,8 @@ export type Summary = { today: string; sales?: { today: Card; yesterday: Card };
 export const fetchSummary = () => adminCall<Summary>("/api/admin/stats/summary");
 export const fetchSales = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/sales?${q}`);
 export const fetchMembers = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/members?${q}`);
+/** 가입 유입 경로 (관리자 20, 백엔드 IM-761 A): basis JOIN|FIRST_VISIT, groupBy SOURCE|SOURCE_MEDIUM|CAMPAIGN, 기간 최대 3개월 */
+export const fetchAttribution = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/members/attribution?${q}`);
 export const fetchProducts = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/products?${q}`);
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

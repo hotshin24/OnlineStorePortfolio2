@@ -10,6 +10,7 @@ import { num } from "../../lib/format";
 import { MEMBER_SUM_KEYS, byDate, fetchMembers, n0, sum, thisMonth, type Row, useStatQuery } from "../../lib/stats";
 import { SALES_CHANNEL, label } from "../../config/codes";
 import { StatForm } from "./StatForm";
+import { MemberStatTabs } from "./MemberStatTabs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
@@ -44,6 +45,7 @@ export function MemberStatPage() {
   return (
     <>
       <div className={styles.pageHead}><h1 className={styles.title}>회원 통계</h1></div>
+      <MemberStatTabs />
       <p className={form.small}>가입 채널 기준, 테스트 계정은 뺌. 상태별 회원 수·등급 분포는 그날 01:30 집계 때 값이고, 다시 집계해도 고치지 않습니다. 회원 목록·상세로는 이어지지 않습니다.</p>
       <StatForm keys={KEYS} defaults={defaults} hint="최대 366일" busy={q.isFetching}
         extra={(v, set) => <SelectField label="가입 채널" value={v.channel ?? ""} onChange={(x) => set("channel", x)} list={SALES_CHANNEL} empty="전체" />}

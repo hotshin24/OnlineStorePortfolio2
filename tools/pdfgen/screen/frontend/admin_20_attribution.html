@@ -1,0 +1,71 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 20 유입 경로 통계 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+
+<h1>관리자 20. 회원 통계 · 가입 유입 경로</h1>
+<div class="meta">확정 2026-12-18 · 구현 결정 IM-771~IM-772 (답 "a, b, a, a, a" 중 뒤 2개, 모두 추천안, hotshin24 계정) · API 백엔드 IM-761 A·IM-762 A · 권한 (SYS_STAT_MEMBER, READ), 엑셀 EXPORT</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx  SCREENS.SYS_STAT_MEMBER
+├ stats/members               MemberStatPage   (관리자 17, 탭만 더함)
+└ stats/members/attribution   AttributionStatPage   새   (IM-771 A)
+
+pages/stats/AttributionStatPage.tsx
+├ div.pageHead  h1 "회원 통계"
+├ &lt;MemberStatTabs/&gt;   새: pages/stats/MemberStatTabs.tsx (공용 LinkTabs)
+│    "가입·탈퇴·휴면" /stats/members · "유입 경로" /stats/members/attribution
+├ p.small   묶는 규칙 안내 (UTM → 도메인 " (referral)" → "(direct)", 테스트 계정 제외)
+├ &lt;StatForm/&gt; (공용, 관리자 17)   ?from&amp;to&amp;basis&amp;groupBy
+│   ├ 기간 date × 2   "최대 3개월"  (기본 이번 달)
+│   ├ SelectField 기준  JOIN 가입 직전 방문 | FIRST_VISIT 첫 방문
+│   ├ SelectField 묶음  SOURCE 출처 | SOURCE_MEDIUM 출처 + 매체 | CAMPAIGN 출처 + 캠페인
+│   ├ button[type=submit] 조회
+│   └ ExcelExportButton (공용)  /api/admin/stats/members/attribution/export   EXPORT 권한일 때만
+├ p.alert[role=alert]   서버 400 문구 (3개월 초과 등)
+├ &lt;BarChart/&gt; (공용)  "가입 n명"  위 10개 + "기타 n개"            (IM-772 A)
+└ div.wrap &gt; table.table
+    thead  출처 | (매체 | 캠페인) | 가입 | 비율 (%)
+    tbody  행마다 (없으면 td.empty "기간 안에 가입이 없습니다.")
+    tfoot  합계 | n | 100.0
+
+lib/stats.ts  fetchAttribution(q) → GET /api/admin/stats/members/attribution?{q}
+사이드바: 기존 menuActive 접두어 규칙으로 "회원 통계"가 켜짐</pre></div>
+<div class="side">
+<h2>확인 (로컬 데모, md.kim = 조회 권한만)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_20_attribution_1280.png" style="width:300px">1280px · 2026-09-01~11-30 · 출처 + 매체</div>
+<div class="shot"><img src="img/admin_20_attribution_390.png" style="width:110px">390px</div>
+</div>
+<ul class="note">
+<li>3행 합계 3명(google.com (referral), instagram / paid_social, search.naver.com (referral)), 엑셀 단추 숨김.</li>
+<li>2026-08-01~12-18은 "유입 경로는 한 번에 3개월까지 조회할 수 있습니다." 안내.</li>
+<li>390px에서 표는 칸 안 가로 스크롤, 문서 가로 넘침 없음.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:16%"><col style="width:30%"><col style="width:54%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr>
+<tr><td>IM-771 A</td><td>구역 위치</td><td>회원 통계 메뉴 안 탭, 새 경로, 조건 줄 따로</td></tr>
+<tr><td>IM-772 A</td><td>표시</td><td>막대(위 10개 + 기타) + 표 전체 + 합계 줄</td></tr>
+</table>
+</div></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { attributionBody, clearFirstVisit } from "@/lib/attribution";
 import { channelFromUserAgent } from "@/lib/channel";
 
 // 회원 인증 API 호출 (고객 06, 구현 IM-462~IM-466). 리프레시 토큰은 HttpOnly 쿠키라 화면이 다루지 않는다 (IM-25 A).
@@ -78,14 +79,18 @@ export function signup(
   nickname: string,
   consents: ConsentItem[],
 ): Promise<{ memberNo: string }> {
-  return call("/api/members/signup", {
+  return call<{ memberNo: string }>("/api/members/signup", {
     method: "POST",
     body: JSON.stringify({
       email,
       password,
       nickname: nickname || null,
       consents,
+      attribution: attributionBody(), // 가입 유입 경로 (고객 13, 백엔드 IM-758 A)
     }),
+  }).then((r) => {
+    clearFirstVisit();
+    return r;
   });
 }
 
