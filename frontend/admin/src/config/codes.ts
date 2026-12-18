@@ -918,3 +918,21 @@ export const ADMIN_ACTION_TYPE: CodeList = [
   ["PII_BREACH_RESPONSE", "개인정보 유출 대응"], ["STAT_DOWNLOAD", "통계 다운로드"], ["DATA_EXPORT", "자료 내려받기"],
 ];
 export const CHANGE_CHANNEL: CodeList = [["SCREEN", "화면"], ["BATCH", "배치"], ["API", "API"]];
+
+/** 공급 기한 막힌 이유 (백엔드 SupplyDeadlineService.REASONS와 같은 순서·글자, 관리자 22) */
+export const SUPPLY_BLOCK_REASON: CodeList = [
+  ["NO_REQUEST", "출고 요청 없음"],
+  ["CONTRACT_NOT_ISSUED", "서면 미교부"],
+  ["REQUEST_HELD", "출고 요청 보류"],
+  ["WAITING_STOCK", "재고 입고 대기"],
+  ["NOT_RELEASED", "작업 지시 전"],
+  ["SHORTAGE_PENDING", "결품 대기"],
+  ["WAREHOUSE_WORKING", "창고 작업 중"],
+];
+
+/** 공급 기한 시점 */
+export const SUPPLY_TIMING: CodeList = [
+  ["OVERDUE", "기한 지남"],
+  ["DUE_TODAY", "오늘"],
+  ["UPCOMING", "다음 영업일"],
+];

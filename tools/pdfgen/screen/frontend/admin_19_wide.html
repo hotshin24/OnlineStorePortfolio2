@@ -22,35 +22,50 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
 </style>
 <h1>관리자 19. 넓은 화면 점검: 목록 + 상세 두 칸 배치</h1>
 <div class="meta">확정 2026-12-18 · 구현 결정 IM-765~IM-767 (답 "a, a, a", 모두 추천안, hotshin24 계정) · 대상: 관리자 14~17 화면과 같은 공용 배치를 쓰는 관리자 10·11·13 화면 · Chrome headless(CDP)로 1100·1280·1440px 확인</div>
 <div class="wrap">
-<div class="tree"><pre>components/ui/SectionCard.tsx  SplitView({ list, detail })   (공용, 그대로)
-└ div.grid   ← components/ui/Split.module.css                     (IM-765 A)
-   ├ section[aria-label=목록]   {list}
-   └ section.detail[aria-label=상세][aria-live=polite]   {detail}
+<div class="tree"><pre>components/ui/SectionCard.tsx  SplitView({ list, detail })   공용 (관리자 10에서 옮김) — 마크업은 그대로
+div.grid                                              ← components/ui/Split.module.css (IM-765 A)
+├ section[aria-label="목록"]                          {list}  쪽마다: 조건 줄 + p.count + div.wrap &gt; table.table + Pagination
+└ section.detail[aria-label="상세"][aria-live=polite] {detail} 쪽마다: h2 + SectionCard × n (고른 행이 없으면 안내 글)
+   목록 줄을 누르면 주소 ?id=(또는 ?job=·?group= 등) → 상세가 바뀌고 aria-live로 알림 · 고른 줄 tr.selected (굵게·--c-surface)
 
-.grid  모든 폭: 한 칸 (목록 → 상세 위아래)
-       @media (min-width: 1280px)   두 칸 minmax(0,1fr) minmax(0,1fr)
-       (전: 1024px부터 2fr : 3fr → 1280px 목록 약 250px, 1440px 약 370px)
+Split.module.css
+.grid      모든 폭: grid-template-columns minmax(0,1fr) (한 칸, 목록 → 상세 위아래) · gap --sp20
+           @media (min-width: 1280px)  minmax(0,1fr) minmax(0,1fr) · align-items: start
+           (전: @media (min-width: 1024px) 2fr : 3fr → 1280px 목록 약 250px, 1440px 약 370px)
+.detail    flex column gap --sp15 · .cardHead (제목 + 단추 줄) · .selected td
+1280px 목록 칸 약 490px · 1100px은 위아래(목록 전체 폭)
 
-목록 표: div.wrap(Table.module.css, 가로 스크롤) &gt; table.table   (IM-766 A)
-   짧은 칸 td.nowrap(공용) 더한 곳:
-   ├ 배치 작업 (BatchJobPage)        주기
-   ├ 컬러 (masters/ColorPage)         계열 · 첫 사용
-   ├ 시즌 (masters/SeasonPage)        약어 · 운영 상태
-   ├ 브랜드 (masters/BrandPage)       약어
-   ├ 재고 등급 기준 (GradeStandardPage) 등급 · 상태
-   ├ 접속 기록 (audit/AccessLogPage)  유형 · 결과
-   ├ 작업 로그 (audit/ActionLogPage)  유형 · 결과
-   └ 데이터 변경 로그 (DataChangePage) 경로
-   줄바꿈 그대로: 이름·설명 칸 (관리자 이름 + 화면 이름, 작업 설명)
+목록 표 (공용 Table.module.css)                                         (IM-766 A)
+div.wrap (overflow-x: auto — 넘치면 칸 안 가로 스크롤, 쪽은 넘치지 않음)
+└ table.table &gt; thead th · tbody tr.clickable[onClick=고르기]
+     td.nowrap (white-space: nowrap) 을 짧은 칸에 더함:
+     ├ pages/batches/BatchJobPage        주기 (scheduleDesc "5분마다")
+     ├ pages/masters/ColorPage           계열 · 첫 사용
+     ├ pages/masters/SeasonPage          약어 · 운영 상태
+     ├ pages/masters/BrandPage           약어
+     ├ pages/stocks/GradeStandardPage    등급 · 상태 badge
+     ├ pages/audit/AccessLogPage         유형 · 결과
+     ├ pages/audit/ActionLogPage         유형 · 결과
+     └ pages/audit/DataChangePage        경로
+     그대로 줄바꿈: 이름·설명 칸(관리자 이름 + 화면 이름, 작업 설명, 상품명)
 
-같은 SplitView를 쓰는 화면 9개 (IM-767 A):
-   배치 작업 · 알림 템플릿 · 역할·권한 · 접속 기록 · 작업 로그 ·
-   데이터 변경 로그 · 상품 마스터(브랜드·시즌·관리 분류·컬러) ·
-   공통코드 · 외부 업체 · 재고 등급 기준</pre></div>
+같은 배치를 쓰는 화면 (IM-767 A, 모두 1100·1280·1440px 확인)
+├ SplitView:  관리자 10 /products/masters/brands·seasons·categories·colors (MasterShell)
+│             관리자 13 /codes (CodePage) · /vendors (VendorPage)
+│             관리자 14 /batches (BatchJobPage) · /notifications/templates (NotificationTemplatePage)
+│             관리자 15 /admin-roles (RolePage)
+│             관리자 16 /pii-access-logs · /action-logs · /action-logs/data-changes (AccessLogPage · ActionLogPage · DataChangePage)
+├ Split.module.css .grid 직접: 관리자 11 /stocks/grade-standards (GradeStandardPage, div.grid &gt; 목록 · 상세)
+└ Split.module.css .detail만:   관리자 14 /batches/runs/:runId (BatchRunDetailPage, 카드 세로 간격만이라 폭 영향 없음)
+SplitView를 쓰지 않아 영향 없음: 실행 이력·관리자 계정 목록·정기 점검·통계 (넓은 폭에서 넘침 없음 확인)
+
+확인 방법: Chrome headless(CDP, 스크래치 스크립트) Emulation.setDeviceMetricsOverride 1100·1280·1440
+          쪽마다 document.scrollWidth = clientWidth(가로 넘침 0) · main 안 오른쪽으로 넘친 요소 목록</pre></div>
 <div class="side">
 <h2>찍어 보고 찾은 것 (바꾸기 전, 1280·1440px)</h2>
 <table><colgroup><col style="width:30%"><col style="width:70%"></colgroup>

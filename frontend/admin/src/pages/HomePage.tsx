@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
 import { fetchSummary, type Card } from "../lib/stats";
+import { fetchSupplyDeadlines } from "../lib/orders";
 import { num, won } from "../lib/format";
 import { MENU_GROUPS } from "../config/menu";
 import styles from "./Pages.module.css";
@@ -34,6 +35,27 @@ function StatCards() {
   );
 }
 
+/** 공급 기한 카드 (관리자 22 IM-793 A): 주문 조회 권한이 있으면 늘 보임. 탭 건수와 같은 조회를 함께 씀 */
+function SupplyCard() {
+  const { data } = useQuery({ queryKey: ["supplyDeadlines", "summary"], queryFn: () => fetchSupplyDeadlines(new URLSearchParams({ size: "1" })), staleTime: 60_000 });
+  if (!data) return null;
+  const none = data.overdueCnt + data.dueTodayCnt === 0;
+  return (
+    <section>
+      <h2 className={styles.groupTitle}>공급 기한 ({data.baseDt} 기준)</h2>
+      <ul className={styles.cards}>
+        <li>
+          <Link to="/orders/supply-deadlines">
+            <small>법정 공급 기한 (결제 완료 + 3영업일)</small>
+            {none ? "없음" : `기한 지남 ${num(data.overdueCnt)} · 오늘 ${num(data.dueTodayCnt)}`}
+            <small className={styles.sub}>다음 영업일 재고 입고 대기 {num(data.upcomingCnt)}</small>
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 export function HomePage() {
   const { data: me } = useMe();
   if (!me) return null;
@@ -44,6 +66,7 @@ export function HomePage() {
       <p className={styles.text}>
         담당 창고: <b>{scopes || "없음"}</b>
       </p>
+      {can(me, "ORD_ORDER") && <SupplyCard />}
       {(can(me, "SYS_STAT_SALES") || can(me, "SYS_STAT_MEMBER")) && <StatCards />}
       {MENU_GROUPS.map((g) => {
         const items = g.items.filter((m) => can(me, m.code));

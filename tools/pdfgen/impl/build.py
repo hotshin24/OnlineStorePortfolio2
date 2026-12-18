@@ -61,6 +61,7 @@ DAYS.update({f'IM-{n}': '2026-12-18' for n in range(753, 757)})   # 관리자 18
 DAYS.update({f'IM-{n}': '2026-12-18' for n in range(765, 768)})   # 관리자 19 넓은 화면 점검
 DAYS.update({f'IM-{n}': '2026-12-18' for n in range(768, 773)})   # 고객 13 유입 경로 수집 · 관리자 20 유입 경로 통계
 DAYS.update({f'IM-{n}': '2026-12-18' for n in range(782, 787)})   # 관리자 21 가격 변경 엑셀 업로드
+DAYS.update({f'IM-{n}': '2026-12-18' for n in range(790, 795)})   # 관리자 22 공급 기한 목록
 DAYS.update({f'IM-{n}': '2026-12-18' for n in range(757, 765)})   # 가입 유입 경로 (질문 때 IM-753~IM-760)
 DAYS.update({f'IM-{n}': '2026-12-18' for n in range(773, 782)})   # 가격 변경 엑셀 업로드 (질문 때 IM-765~IM-773)
 CHANGED = {'IM-234': '2026-12-17 IM-601 A로 최대 3번은 관리자가 다시 보낸 것만 센다. 배치의 자동 재발송 3번은 따로 센다. 아래 본문은 당시 기록이다.',

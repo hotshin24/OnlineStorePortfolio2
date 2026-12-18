@@ -22,36 +22,61 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
 </style>
 
 <h1>고객 13. 가입 유입 경로(UTM) 수집</h1>
 <div class="meta">확정 2026-12-18 · 구현 결정 IM-768~IM-770 (답 "a, b, a, a, a" 중 앞 3개, 모두 추천안, hotshin24 계정) · 백엔드 IM-757~IM-764(c7be750e)가 넘긴 고객 앱 몫 · 화면에 보이는 변화 없음</div>
 <div class="wrap">
-<div class="tree"><pre>app/layout.tsx
-└ ShellProvider
-   └ Suspense fallback=null
-      ├ AuthPopup
-      └ &lt;AttributionCapture/&gt;    새: components/layout/AttributionCapture.tsx  ("use client", 화면 없음)
-           usePathname · useSearchParams 가 바뀔 때마다 capture(search, document.referrer, origin)   (IM-768 A)
+<div class="tree"><pre>app/layout.tsx  (서버, 루트)                                               화면에 보이는 변화 없음
+└ html[lang=en] &gt; body
+   └ ShellProvider (client, 헤더·서랍·팝업 상태)
+      ├ a.skip-link "Skip to content"
+      ├ SiteHeader · BagDrawer
+      ├ Suspense fallback={null}                      ← useSearchParams를 쓰는 client 두 개를 함께 감쌈
+      │   ├ AuthPopup
+      │   └ AttributionCapture   새   components/layout/AttributionCapture.tsx ("use client")   (IM-768 A)
+      │        usePathname() · useSearchParams()
+      │        useEffect([pathname, search]) → capture(search, document.referrer, window.location.origin)
+      │        return null  (DOM 없음, aria 없음)
+      ├ main#content {children}
+      └ SiteFooter
 
-lib/attribution.ts   새
-├ capture()
-│  ├ 브라우저 저장소 mw.attr.first   {source, medium, campaign, at}
-│  │    utm_source 가 있고 값이 없을 때만 씀(덮어쓰지 않음, IM-758 A)
-│  │    90일(FIRST_VISIT_DAYS) 지나면 버림                       (IM-769 B)
-│  └ 세션 저장소 mw.attr.session   {utm, referrer}
-│       주소에 utm_source 가 있으면 utm 덮어씀(가입 직전 광고)       (IM-768 A)
-│       document.referrer 가 다른 출처면 referrer 씀(안쪽 이동은 무시)
-├ osFromUserAgent(ua, maxTouchPoints) → IOS | ANDROID | WINDOWS | MACOS | OTHER   (IM-770 A, 가입에만)
-├ attributionBody() → { firstVisitUtmSource·Medium·Campaign, joinUtmSource·Medium·Campaign, referrer, osCd }
-└ clearFirstVisit()   가입 성공 뒤                                  (IM-769 B)
+lib/attribution.ts   새   (브라우저에서만 부름, 개인정보 없음)
+├ 저장소 키
+│   localStorage   "mw.attr.first"    { source, medium, campaign, at(ms) }   첫 방문 (IM-758 A, IM-769 B)
+│   sessionStorage "mw.attr.session"  { utm: {source, medium, campaign} | null, referrer: string | null }   이번 방문
+├ capture(search, referrer, origin, now)
+│   ├ utm = search.utm_source 있으면 { source, medium?, campaign? } (앞뒤 공백만 뗌, 소문자·길이는 서버)
+│   ├ first: 90일(FIRST_VISIT_DAYS) 지났으면 지움 → utm이 있고 비어 있으면 씀 (덮어쓰지 않음)
+│   ├ ext = referrer의 origin이 지금 origin과 다를 때만 그 주소 (같은 사이트 안 이동은 무시)
+│   └ session: utm이 있으면 utm 덮어씀(가입 직전 광고, IM-768 A) · ext가 있으면 referrer 덮어씀
+│              둘 다 없고 이미 있으면 그대로
+│   저장소를 못 쓰면(사생활 보호 모드 등 예외) 조용히 건너뜀
+├ osFromUserAgent(ua, maxTouchPoints) → "IOS" | "ANDROID" | "WINDOWS" | "MACOS" | "OTHER"   (IM-770 A)
+│   iPhone·iPad·iPod → IOS · Android → ANDROID · Mac(터치 2개 넘으면 iPadOS라 IOS) → MACOS · Windows → WINDOWS
+├ attributionBody() → AttributionBody
+│   { firstVisitUtmSource, firstVisitUtmMedium, firstVisitUtmCampaign,      ← first (90일 안일 때만)
+│     joinUtmSource, joinUtmMedium, joinUtmCampaign,                       ← session.utm
+│     referrer,                                                            ← session.referrer (전체 주소, 서버가 호스트만)
+│     osCd }                                                               ← osFromUserAgent(navigator…)
+└ clearFirstVisit()  localStorage "mw.attr.first" 지움 (가입 성공 뒤, IM-769 B)
 
-lib/auth.ts  signup(email, password, nickname, consents)
-└ POST /api/members/signup  body.attribution = attributionBody()   (백엔드 IM-758 A)
-   성공하면 clearFirstVisit()
+lib/auth.ts
+└ signup(email, password, nickname, consents)
+     call("/api/members/signup", POST)  머리글 X-Sales-Channel · Content-Type JSON · credentials same-origin
+     body { email, password, nickname | null, consents[], attribution: attributionBody() }   (백엔드 IM-758 A)
+     성공(201 { memberNo }) → clearFirstVisit() → 기존처럼 같은 값으로 로그인
+     실패(4xx) → 첫 방문 값은 그대로 (다시 가입하면 다시 보냄)
 
-값 다듬기(소문자·200자·@ 거르기·호스트만·우리 도메인 비움)는 서버 JoinAttributions (IM-759 A)
-가입 폼(JoinForm)·팝업 화면은 그대로</pre></div>
+쓰는 화면 (화면 쪽 코드는 그대로)
+├ components/auth/JoinForm.tsx  [Create account] → signup(…)   (가입 팝업 AuthPopup · /join 쪽 둘 다)
+└ 그 밖의 모든 쪽: AttributionCapture가 주소만 읽음
+
+서버가 하는 일 (백엔드 JoinAttributions, IM-759 A·IM-760 A)
+   UTM 소문자·200자·제어 문자·@ 버림 · 유입 주소는 호스트만·우리 도메인(SHOP_OWN_DOMAINS)이면 비움
+   · 가입 직전 UTM 출처가 있으면 유입 도메인은 저장 안 함 · OS 5값 밖이면 비움 · 잘못된 값이 있어도 가입은 됨
+   → MBR_JOIN_ATTRIBUTION (회원 1명 1행)</pre></div>
 <div class="side">
 <h2>확인 (headless Chrome, 로컬 데모)</h2>
 <table><colgroup><col style="width:34%"><col style="width:66%"></colgroup>

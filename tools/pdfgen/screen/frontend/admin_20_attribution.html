@@ -22,35 +22,60 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
 </style>
 
 <h1>관리자 20. 회원 통계 · 가입 유입 경로</h1>
 <div class="meta">확정 2026-12-18 · 구현 결정 IM-771~IM-772 (답 "a, b, a, a, a" 중 뒤 2개, 모두 추천안, hotshin24 계정) · API 백엔드 IM-761 A·IM-762 A · 권한 (SYS_STAT_MEMBER, READ), 엑셀 EXPORT</div>
 <div class="wrap">
-<div class="tree"><pre>App.tsx  SCREENS.SYS_STAT_MEMBER
-├ stats/members               MemberStatPage   (관리자 17, 탭만 더함)
+<div class="tree"><pre>App.tsx  SCREENS.SYS_STAT_MEMBER   (RequireMenu: READ 없으면 Forbidden 403 쪽)
+├ stats/members               MemberStatPage        (관리자 17, 탭 한 줄만 더함)
 └ stats/members/attribution   AttributionStatPage   새   (IM-771 A)
+config/menu.ts  SYS_STAT_MEMBER path /stats/members → menuActive 접두어 규칙으로 새 경로에서도 "회원 통계"가 켜짐 (also 불필요)
+권한: 조회 (SYS_STAT_MEMBER, READ) · 엑셀 (…, EXPORT, 없으면 단추 숨김) · 1차 시드: 최고 관리자 READ·EXPORT, 고객 응대 READ
+개인정보 없음 (출처·매체·캠페인·건수만) → AccessReasonBar·열람 사유·접속 기록 없음, 엑셀은 작업 로그 STAT_DOWNLOAD (백엔드 IM-761 A)
 
-pages/stats/AttributionStatPage.tsx
-├ div.pageHead  h1 "회원 통계"
-├ &lt;MemberStatTabs/&gt;   새: pages/stats/MemberStatTabs.tsx (공용 LinkTabs)
-│    "가입·탈퇴·휴면" /stats/members · "유입 경로" /stats/members/attribution
-├ p.small   묶는 규칙 안내 (UTM → 도메인 " (referral)" → "(direct)", 테스트 계정 제외)
-├ &lt;StatForm/&gt; (공용, 관리자 17)   ?from&amp;to&amp;basis&amp;groupBy
-│   ├ 기간 date × 2   "최대 3개월"  (기본 이번 달)
-│   ├ SelectField 기준  JOIN 가입 직전 방문 | FIRST_VISIT 첫 방문
-│   ├ SelectField 묶음  SOURCE 출처 | SOURCE_MEDIUM 출처 + 매체 | CAMPAIGN 출처 + 캠페인
-│   ├ button[type=submit] 조회
-│   └ ExcelExportButton (공용)  /api/admin/stats/members/attribution/export   EXPORT 권한일 때만
-├ p.alert[role=alert]   서버 400 문구 (3개월 초과 등)
-├ &lt;BarChart/&gt; (공용)  "가입 n명"  위 10개 + "기타 n개"            (IM-772 A)
-└ div.wrap &gt; table.table
-    thead  출처 | (매체 | 캠페인) | 가입 | 비율 (%)
-    tbody  행마다 (없으면 td.empty "기간 안에 가입이 없습니다.")
-    tfoot  합계 | n | 100.0
+pages/stats/MemberStatTabs.tsx   새   (공용 LinkTabs, 관리자 03부터)
+nav.tabs[aria-label="회원 통계 메뉴"]
+├ NavLink.tab[end] "가입·탈퇴·휴면"  → /stats/members              고른 탭: .active (aria-current=page, NavLink가 붙임)
+└ NavLink.tab[end] "유입 경로"       → /stats/members/attribution
+   end라 /stats/members/attribution에서 첫 탭이 켜지지 않음 · 건수 표시 없음
 
-lib/stats.ts  fetchAttribution(q) → GET /api/admin/stats/members/attribution?{q}
-사이드바: 기존 menuActive 접두어 규칙으로 "회원 통계"가 켜짐</pre></div>
+pages/stats/AttributionStatPage.tsx   새                    (설계 관리자_통계_화면 ② 6, ST-23 A)
+│ 주소 상태 ?from&amp;to&amp;basis&amp;groupBy  (StatForm이 [조회] 때 setSp, 새로고침·뒤로 가기 유지)
+│ 기본: thisMonth() (이번 달 1일 ~ 오늘) · basis=JOIN · groupBy=SOURCE
+│ useQuery ["statAttribution", q] → GET /api/admin/stats/members/attribution?from&amp;to&amp;basis&amp;groupBy
+│    응답 Row[] { sourceNm, mediumNm?, campaignNm?, joinCnt, joinRt(%) }  (가입 수 많은 순, 테스트 계정 제외, 탈퇴 회원 포함)
+├ div.pageHead &gt; h1.title "회원 통계"
+├ MemberStatTabs
+├ p.small  묶는 규칙: UTM 출처 → 유입 도메인 "(referral)" → "(direct)" · 첫 방문 기준은 첫 방문 UTM이 없으면 "(direct)"  (IM-762 A)
+├ StatForm (공용 pages/stats/StatForm.tsx)  hint="최대 3개월"  busy={isFetching}
+│  form.filters &gt; div.filterRow
+│  ├ label.field 기간  input[type=date required aria-label=시작일] ~ input[type=date required aria-label=종료일]
+│  ├ extra: SelectField(공용 DialogParts) "기준"  label.field &gt; select.control
+│  │        JOIN "가입 직전 방문" · FIRST_VISIT "첫 방문"
+│  │        SelectField "묶음"  SOURCE "출처" · SOURCE_MEDIUM "출처 + 매체" · CAMPAIGN "출처 + 캠페인"
+│  ├ button[type=submit].search "조회" | "조회 중…"
+│  └ tools: can(me, SYS_STAT_MEMBER, EXPORT) &amp;&amp; ExcelExportButton (공용, 사유 없음)
+│           path=/api/admin/stats/members/attribution/export  query=지금 조건 → 파일 바로 받음, span.muted[role=status] "받았습니다: …"
+├ p.alert[role=alert]  errorText — 400 STAT_PERIOD_INVALID "유입 경로는 한 번에 3개월까지 조회할 수 있습니다."
+│                      (정책값 STAT_UTM_QUERY_MAX_PERIOD 3개월, 서버가 판정)
+└ (data 있을 때)
+   ├ BarChart (공용)  title="가입 n명"  format=n명
+   │    bars: 위에서 10개(TOP) { label: 출처 | "출처 / 매체" | "출처 / 캠페인", value: joinCnt, note: "joinRt%" }
+   │          11번째부터는 한 막대 { label: "기타 n개", value: 나머지 합계 }                         (IM-772 A)
+   │    figure.chart &gt; figcaption(span.value[aria-live=polite]) · svg[role=img aria-label="가입 n명"] &gt; rect[tabIndex=0]…
+   └ div.wrap &gt; table.table   (좁은 화면은 칸 안 가로 스크롤)
+       thead  출처 | (매체: SOURCE_MEDIUM일 때) | (캠페인: CAMPAIGN일 때) | th.num 가입 | th.num 비율 (%)
+       tbody  rows.length 0 → tr &gt; td.empty[colSpan=묶음에 맞춰 3·4] "기간 안에 가입이 없습니다."
+              tr × 행  td 출처 · (td 매체 | td 캠페인) · td.num 가입 · td.num 비율
+       tfoot  (행이 있을 때) tr &gt; td[colSpan] "합계" · td.num n · td.num "100.0"   (Table.module.css tfoot: 굵게, --c-surface)
+
+pages/stats/MemberStatPage.tsx   (관리자 17)
+└ div.pageHead 아래 &lt;MemberStatTabs/&gt; 한 줄만 더함
+
+lib/stats.ts
+└ fetchAttribution(q: URLSearchParams) → adminCall&lt;Row[]&gt;(`/api/admin/stats/members/attribution?${q}`)</pre></div>
 <div class="side">
 <h2>확인 (로컬 데모, md.kim = 조회 권한만)</h2>
 <div class="shots">

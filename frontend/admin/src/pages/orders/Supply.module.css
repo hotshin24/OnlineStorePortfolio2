@@ -1,0 +1,57 @@
+/* 관리자 22 공급 기한 쪽 배치 (값은 토큰). 건수 칸 3개와 막힌 이유 단추 줄 */
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--sp10);
+  margin: var(--sp15) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.counts li {
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+}
+
+.counts small {
+  display: block;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.counts strong {
+  font-size: var(--fs20);
+  font-weight: 500;
+}
+
+.urgent strong {
+  color: var(--c-error);
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  margin-bottom: var(--sp20);
+}
+
+.reason {
+  padding: var(--sp05) var(--sp15);
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text);
+  background: transparent;
+  border: 1px solid var(--c-line);
+  cursor: pointer;
+}
+
+.reason[aria-pressed="true"] {
+  color: var(--c-bg);
+  background: var(--c-text);
+  border-color: var(--c-text);
+}
+
+.reason:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

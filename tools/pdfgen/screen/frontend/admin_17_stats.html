@@ -30,39 +30,96 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <body>
 <h1>관리자 17. 통계 태그 트리</h1>
 <div class="meta">확정 2026-12-18 · 구현 결정 IM-739~IM-745 (답 "a, a, a, a, a, a, a", 모두 추천안, hotshin24 계정) · 참고: 설계 <code>관리자_통계_화면.pdf</code> ①②, 통계 API IM-212~IM-224, 결제·출고 엑셀 IM-650~IM-653</div>
-<div class="treeFull"><pre>App.tsx SCREENS
-  SYS_STAT_SALES    stats/sales            SYS_STAT_PRODUCT  stats/products           SYS_STAT_MEMBER  stats/members
-권한: 조회 READ / 엑셀 EXPORT (없으면 단추 숨김) · 개인정보가 없어 열람 사유·접속 기록 없음 (ST-37 A)
-새 공용: components/ui/BarChart (SVG, IM-741 A) · components/ui/ExcelExport ExcelExportButton (IM-743 A·IM-744 A)
-새 파일: lib/stats.ts (byDate·sum·thisMonth·useStatQuery) · pages/stats/StatForm (기간 + 덧붙일 칸 + 엑셀 단추)
-백엔드 수정 없음 (IM-739 A)
+<div class="treeFull"><pre>App.tsx  SCREENS (RequireMenu가 READ 없으면 403 Forbidden 쪽)
+├ SYS_STAT_SALES    stats/sales                    SalesStatPage
+├ SYS_STAT_PRODUCT  stats/products                 ProductStatPage
+└ SYS_STAT_MEMBER   stats/members                  MemberStatPage
+                    stats/members/attribution      AttributionStatPage   (관리자 20에서 더함, IM-771 A)
+권한: 조회 READ · 엑셀 EXPORT(없으면 단추 숨김) · 개인정보 없음 → 열람 사유·접속 기록 없음 (ST-37 A) · 백엔드 수정 없음 (IM-739 A)
+새 공용: components/ui/BarChart.tsx (IM-741 A) · components/ui/ExcelExport.tsx ExcelExportButton (IM-743 A·IM-744 A)
+새 파일: lib/stats.ts (fetch* · byDate · sum · thisMonth · n0 · useStatQuery) · pages/stats/StatForm.tsx
 
-/  HomePage  StatCards (설계 통계 ① 1, IM-739 A)                      GET /api/admin/stats/summary
-   section "오늘 요약 (날짜, 지금 기준)" · ul.cards 순매출 · 결제 완료 주문 · 신규 가입 (오늘 / 어제, 권한별로 응답에 온 것만, 누르면 통계 쪽)
+pages/HomePage.tsx                                              (설계 통계 ① 1, IM-739 A)
+├ h1.title "안녕하세요, {이름}님" · p.text 담당 창고
+├ {can(SYS_STAT_SALES) || can(SYS_STAT_MEMBER)} &amp;&amp; &lt;StatCards/&gt;
+│   useQuery ["statSummary"] → GET /api/admin/stats/summary  staleTime 60초 · 응답에 sales·members 둘 다 없으면 렌더 안 함
+│   └ section &gt; h2.groupTitle "오늘 요약 ({today}, 지금 기준)" &gt; ul.cards
+│        li &gt; Link /stats/sales    small "순매출"         "오늘 ₩n"  small.sub "어제 ₩n"      (sales 있을 때)
+│        li &gt; Link /stats/sales    small "결제 완료 주문"  "오늘 n건" small.sub "어제 n건"
+│        li &gt; Link /stats/members  small "신규 가입"       "오늘 n명" small.sub "어제 n명"      (members 있을 때)
+└ 메뉴 그룹 section × n (READ 있는 메뉴만) &gt; h2.groupTitle &gt; ul.cards &gt; li &gt; Link(메뉴 경로)
 
-/stats/sales  SalesStatPage  (설계 ① 2~5, ST-6 A·ST-9 A·ST-14 A)      GET /api/admin/stats/sales?from&amp;to&amp;channel
-├─ h1 "매출 통계" · p.small 결제 완료 일시 기준·취소는 환불 끝난 날·지난 날짜는 01:30 집계·오늘은 원천
-├─ StatForm 기간(기본 이번 달 1일~오늘, 최대 366일) · 판매 채널 · [조회] · [엑셀 내려받기] (EXPORT) → GET …/sales/export
-├─ p.sub 기간 · 채널 · 순매출 · 결제 완료 주문 · 결제(PG·예치금·적립금) · 비회원
-├─ BarChart "일별 순매출" (마우스·초점이면 값, 집계 전 표시)
-└─ table 일자 | 채널 | 주문 | 상품 판매가 | 할인(title: 5개) | 배송비 | 결제(title: PG·예치금·적립금) | 취소·환불 | 순매출 | 비회원 주문
-     첫 줄 기간 합계 · 날짜 행(채널 전체 합계, 누르면 채널별 행 펼침, IM-740 A) · 오늘은 "집계 전"
+pages/stats/StatForm.tsx  (세 쪽 공용 조건 줄)
+form.filters[onSubmit → setSp(조건)] &gt; div.filterRow
+├ label.field  span "기간 ({hint})"  span.range  input[type=date required aria-label=시작일] ~ input[type=date required aria-label=종료일]
+├ {extra}  SelectField(공용 DialogParts) …
+├ button[type=submit].search  "조회" | "조회 중…"
+└ {tools}  ExcelExportButton (EXPORT 권한일 때만)
+   주소 ?from&amp;to&amp;… 가 조건 (새로고침·뒤로 가기 유지), 없으면 쪽 기본값
 
-/stats/products  ProductStatPage  (설계 ② 8, PC-334~PC-338)            GET /api/admin/stats/products?from&amp;to&amp;groupBy&amp;limit
-├─ StatForm 기간(기본 최근 30일, 최대 92일) · 묶음 기준(스타일·SKU·관리 분류·브랜드) · 행 수(20·50·100·500) · [조회] · [엑셀]
-└─ table 순위 | 코드(스타일이면 상품 상세 Link) | 이름 | 주문 수량 | 주문 금액 | 취소 수량 | 취소 금액 | 순수량 | 순금액   (IM-742 A)
+pages/stats/SalesStatPage.tsx                                   (설계 ① 2~5, ST-6 A·ST-9 A·ST-14 A)
+│ useQuery ["statSales", q] → GET /api/admin/stats/sales?from&amp;to&amp;channel   기본 이번 달 1일~오늘, 최대 366일
+├ div.pageHead &gt; h1.title "매출 통계"
+├ p.small  결제 완료 일시 기준·테스트 계정 제외·취소는 환불 끝난 날·지난 날짜는 01:30 집계(최근 7일 재집계)·오늘은 원천
+├ StatForm  extra: SelectField "판매 채널" (SALES_CHANNEL, 전체)  tools: ExcelExportButton → GET …/sales/export
+├ p.alert[role=alert]  errorText (400: 기간 초과 등)
+└ (data)
+   ├ p.sub  기간 · 채널 · 순매출 b · 결제 완료 주문 · 결제(PG·예치금·적립금) · 비회원
+   ├ BarChart title="일별 순매출" bars = 날짜별 netSalesAmt, note "집계 전"(오늘)
+   ├ div.wrap &gt; table.table
+   │   thead 일자 | 채널 | 주문 | 상품 판매가 | 할인 | 배송비 | 결제 | 취소·환불 | 순매출 | 비회원 주문
+   │   tbody ├ tr &gt; th "기간 합계" · Cells(합계)
+   │         ├ tr &gt; td.empty colSpan=10 "기간 안에 행이 없습니다."
+   │         └ Fragment 날짜마다
+   │              tr.clickable[aria-expanded onClick=펼침] (채널을 고르면 클릭 없음)
+   │                td.nowrap 날짜 + span.badge "집계 전" · td "전체 ▾/▴" · Cells(날짜 합계, IM-740 A)
+   │              펼치면 tr 채널별 (td.muted 채널 이름)
+   │   Cells: td.num 주문 · 판매가 · 할인[title=등급·쿠폰·프로모션·임직원·결제 수단] · 배송비 · 결제[title=PG·예치금·적립금] · 취소 · 순매출 b · 비회원
+   └ p.small  칸 위 마우스로 나눈 값 · 유입 경로는 회원 통계 탭(관리자 20)
 
-/stats/members  MemberStatPage  (설계 ② 9~11, ST-16 B·ST-17 A·ST-18 A)  GET /api/admin/stats/members?from&amp;to&amp;channel
-├─ StatForm 기간(최대 366일) · 가입 채널 · [조회] · [엑셀]
-├─ div.grid  SectionCard 회원 상태 (기간 마지막 날): 정상 · 휴면 · 탈퇴 유예 · 정지
-│            SectionCard 등급 분포 (기간 마지막 날, 정상 회원): WELCOME · SILVER · GOLD · PLATINUM · BLACK
-├─ BarChart "일별 가입"
-└─ table 일자 | 가입 채널 | 가입 | 탈퇴 확정 | 휴면 전환 | 휴면 해제 (기간 합계 줄, 날짜 행 펼침)
+pages/stats/ProductStatPage.tsx                                 (설계 ② 8, PC-334~PC-338, IM-742 A)
+│ useQuery ["statProducts", q] → GET /api/admin/stats/products?from&amp;to&amp;groupBy&amp;limit   기본 최근 30일, 최대 92일
+├ div.pageHead &gt; h1.title "상품 판매 통계" · p.small 결제 완료 일자·할인 전 판매가 × 수량·분류·브랜드는 지금 기준
+├ StatForm  extra: SelectField "묶음 기준" STYLE·SKU·CATEGORY·BRAND · SelectField "행 수" 20·50·100·500
+│           tools: ExcelExportButton → GET …/products/export
+├ p.alert[role=alert]
+└ p.sub 기간 · 기준 · n행
+  div.wrap &gt; table.table
+    thead 순위 | 코드 | 이름 | 주문 수량 | 주문 금액 | 취소 수량 | 취소 금액 | 순수량 | 순금액
+    tbody td.empty colSpan=9 "기간 안에 판매가 없습니다." | tr
+          td 코드: 스타일 기준이고 can(PRD_STYLE)이면 Link /products/styles/{id}, 아니면 글자
 
-결제·환불·출고 목록 엑셀 (IM-744 A, 구현 IM-650~IM-653)
-  PaymentListPage · RefundListPage · ShipmentListPage 결과 줄 [엑셀 내려받기] (PAY_PAYMENT·DLV_SHIPMENT EXPORT)
-  → ExcelExportButton reason: 창 "지금 목록 조건 그대로 n행" · 사유(필수, 200자) · 10,000행 넘으면 막음
-  → GET /api/admin/payments/export · /refund-requests/export · /shipments/export ?…&amp;excelReason (작업 로그 DATA_EXPORT)</pre></div>
+pages/stats/MemberStatPage.tsx                                  (설계 ② 9~11, ST-16 B·ST-17 A·ST-18 A)
+│ useQuery ["statMembers", q] → GET /api/admin/stats/members?from&amp;to&amp;channel   최대 366일
+├ div.pageHead &gt; h1.title "회원 통계" · MemberStatTabs [가입·탈퇴·휴면 | 유입 경로] (관리자 20)
+├ p.small 가입 채널 기준·테스트 계정 제외·상태·등급은 그날 01:30 값·회원 목록으로는 이어지지 않음
+├ StatForm  extra: SelectField "가입 채널"  tools: ExcelExportButton → GET …/members/export
+├ p.alert[role=alert]
+└ (data)
+   ├ div.grid
+   │   ├ SectionCard "회원 상태 ({마지막 날}[, 집계 전])"  dl.dl  정상 · 휴면 · 탈퇴 유예 · 정지 (n명)
+   │   └ SectionCard "등급 분포 ({마지막 날}, 정상 회원)" dl.dl  WELCOME · SILVER · GOLD · PLATINUM · BLACK (없으면 "없음")
+   ├ BarChart "일별 가입"
+   └ div.wrap &gt; table.table  일자 | 가입 채널 | 가입 | 탈퇴 확정 | 휴면 전환 | 휴면 해제
+        기간 합계 줄 · td.empty colSpan=6 · 날짜 행 tr.clickable[aria-expanded] → 채널별 행
+
+components/ui/BarChart.tsx   새 공용 (IM-741 A)  props { bars[{label,value,note?}], title, format }
+figure.chart
+├ figcaption.caption  {title}  span.value[aria-live=polite] "막대에 마우스를 올리면 값이 보입니다" | "라벨 · 값 · note"
+└ svg.svg[role=img aria-label={title} viewBox 720×180]
+    line.axis (0 기준선, 음수면 위아래로) · g 막대마다 rect[tabIndex=0 onMouseEnter onFocus] &gt; title · text.tick (10개 넘으면 건너뜀)
+    bars가 비면 렌더 안 함 · 모두 0이면 기준선만
+
+components/ui/ExcelExport.tsx  ExcelExportButton  새 공용 (IM-743 A·IM-744 A)  props { path, query, totalCnt?, reason?, title? }
+├ button.toolSmall "엑셀 내려받기"[disabled=받는 중]
+│   reason 없음(통계) → useMutation adminDownload(path?query) 바로 받음
+│   reason 있음(결제·환불 요청·출고 목록) → ReasonDialog 엶
+├ span.muted[role=status] "받았습니다: 파일 이름" · span.alert[role=alert] 오류
+└ ReasonDialog  Dialog(공용) "엑셀 내려받기"
+    form.dialogForm  p "지금 목록 조건 그대로 n행 · 이름·회원 번호 없음 · 작업 로그에 남음"
+    p.alert[role=alert] totalCnt &gt; 10,000이면 막음 · MemoField "사유 (필수, 200자)" · DialogActions [취소] [내려받기]
+    → GET {path}?…&amp;excelReason=… (작업 로그 DATA_EXPORT)
+쓰는 곳: 통계 3쪽(EXPORT) · PaymentListPage · RefundListPage(PAY_PAYMENT EXPORT) · ShipmentListPage(DLV_SHIPMENT EXPORT)</pre></div>
 <div class="pg"></div>
 <div class="wrap solo">
 <div class="side">

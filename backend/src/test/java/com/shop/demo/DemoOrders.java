@@ -67,6 +67,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 해제가 빠진 것처럼 되돌린 뒤 실제 재고 대사 배치(최근 나흘 01:00)를 돌려 찾게 한다. 관리자 정정 해제로 풀 수 있다.
  * 창고 이동·세트(관리자 06, IM-592 A): 부산 → 이천 이동 5건(출발 전, 이동 중, 도착 기한 지남, 분실 정리 대기, 완료)과 세트 풀기 2건(1건은 정정)·되묶기 1건도 실제 서비스로.
  * 이동 중인 1건은 이천 품절 상품을 부산 재고로 산 주문의 확보가 실려 있다(출고 요청은 재고 입고 대기).
+ * 공급 기한(관리자 22, IM-794 A): 결제만 하고 창고 작업을 하지 않은 주문 3건(기한 지남 2: 작업 지시 전·주문 보류, 오늘 1: 작업 지시 전).
+ * 이미 데모 주문이 있는 DB에는 ./gradlew demoOrders --args=supply 로 이 사례만 더한다.
  * 백엔드 테스트 소스의 설정 클래스(@TestConfiguration 등)는 컴포넌트 검색에서 뺀다 (테스트 출력 폴더 클래스 제외).
  */
 public final class DemoOrders {
@@ -87,7 +89,8 @@ public final class DemoOrders {
                 .initializers(c -> c.getBeanFactory().registerSingleton("demoTestClassExclude", new TestClassExclude()))
                 .run(args);
         try {
-            new Scenario(ctx).run();
+            if (java.util.Arrays.asList(args).contains("supply")) new Scenario(ctx).runSupplyOnly();   // 관리자 22: 공급 기한 사례만
+            else new Scenario(ctx).run();
         } finally {
             ctx.close();
         }
@@ -245,6 +248,19 @@ public final class DemoOrders {
             stockCases(today, now);
             moveCases(members, today, now);
             productCases(today, now);
+            supplyCases(members, today);
+            play(now);
+        }
+
+        /** 공급 기한 사례만 (관리자 22 IM-794 A): 이미 데모 주문이 있는 로컬 DB에 ./gradlew demoOrders --args=supply 로 한 번 */
+        void runSupplyOnly() {
+            List<Member> members = members();
+            LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            supplyCases(members, now.toLocalDate());
+            play(now);
+        }
+
+        void play(LocalDateTime now) {
             events.sort(Comparator.comparing(Event::at).thenComparingInt(Event::seq));
             for (Event e : events) {
                 if (e.order().failed && !e.what().equals("주문")) continue;
@@ -297,6 +313,34 @@ public final class DemoOrders {
             } else if (r < 70 && later.plusDays(1).isBefore(now)) {
                 add(later.plusDays(1), "구매 확정", o, this::confirm);
             }
+        }
+
+        /**
+         * 공급 기한 사례 (관리자 22 IM-794 A): 결제만 하고 창고 작업을 하지 않은 회원 주문 3건.
+         * 영업일 5일 전 결제 2건(기한 지남: 작업 지시 전, 주문 보류로 출고 요청 보류)과 영업일 3일 전 결제 1건(오늘 기한: 작업 지시 전).
+         * 공휴일은 세지 않으므로 공휴일이 끼면 시점이 하루 밀릴 수 있다(서버는 영업일 달력으로 기한을 정함).
+         */
+        void supplyCases(List<Member> members, LocalDate today) {
+            Order a = new Order(members.get(4 % members.size()), SalesChannel.PC);
+            LocalDateTime at = workdaysBefore(today, 5).atTime(11, 5);
+            add(at, "주문", a, x -> create(x, true));
+
+            Order b = new Order(members.get(5 % members.size()), SalesChannel.MOBILE_WEB);
+            at = workdaysBefore(today, 5).atTime(13, 40);
+            add(at, "주문", b, x -> create(x, true));
+            add(at.plusMinutes(25), "보류", b, this::hold);
+
+            Order c = new Order(members.get(6 % members.size()), SalesChannel.APP);
+            at = workdaysBefore(today, 3).atTime(10, 15);
+            add(at, "주문", c, x -> create(x, true));
+        }
+
+        static LocalDate workdaysBefore(LocalDate d, int n) {
+            while (n > 0) {
+                d = d.minusDays(1);
+                if (d.getDayOfWeek().getValue() < 6) n--;
+            }
+            return d;
         }
 
         /** 결제 예외 사례 3건 (IM-564 A). 어제·그제·사흘 전 */

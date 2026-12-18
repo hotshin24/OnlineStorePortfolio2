@@ -22,42 +22,88 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .shot img { display: block; border: 1px solid #eee; }
 .side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
 </style>
 
 <h1>관리자 21. 가격 변경 엑셀 일괄 업로드</h1>
 <div class="meta">확정 2026-12-18 · 구현 결정 IM-782~IM-786 (답 "a, a, a, a, a", 모두 추천안, hotshin24 계정) · 백엔드 IM-773~IM-781(27348494)의 관리자 앱 몫 · 권한 (PRD_PRICE_CHANGE, WRITE) + 담당 브랜드</div>
 <div class="wrap">
-<div class="tree"><pre>pages/prices/PriceRequestListPage.tsx
-└ div.rowTools  [새 요청] [엑셀로 요청 만들기] (WRITE)   새 단추
+<div class="tree"><pre>App.tsx  SCREENS.PRD_PRICE_CHANGE   (RequireMenu: READ 없으면 Forbidden 403 쪽)
+├ products/price-changes            PriceRequestListPage   (관리자 09, 단추만 더함)
+├ products/price-changes/new        PriceRequestNewPage
+├ products/price-changes/upload     PriceUploadPage   새   ← :requestNo 보다 앞 (IM-782 A)
+└ products/price-changes/:requestNo PriceRequestDetailPage (원본 링크 더함)
+권한: 업로드 쪽·양식·검사·저장 (PRD_PRICE_CHANGE, WRITE) + 파일 안 품번이 모두 담당 브랜드(서버 requireBrands, 403)
+      원본 받기 (…, READ) + 담당 브랜드 · 1차 시드: 최고 관리자·MD WRITE, 가격 결재 READ·APPROVE
+개인정보 없음 → 열람 사유·접속 기록 없음
 
-App.tsx  products/price-changes/upload → PriceUploadPage   새   (IM-782 A)
+pages/prices/PriceRequestListPage.tsx
+└ div.countRow &gt; div.rowTools
+   ├ button.textLink "열 너비 처음대로" (바꿨을 때)
+   ├ can(WRITE) &amp;&amp; Link.toolSmall "새 요청"            → /products/price-changes/new
+   └ can(WRITE) &amp;&amp; Link.toolSmall "엑셀로 요청 만들기" → /products/price-changes/upload   새
 
-pages/prices/PriceUploadPage.tsx
-├ Link.back "← 요청 목록" · h1 "엑셀로 가격 변경 요청 만들기" · p.sub 범위 안내
-├ div.stack (Prices.module.css, 구역 간격)
-│  ├ form.card  1. 파일
-│  │   ├ p.small 열 8개 · 일시 형식 · [양식 받기] adminDownload(excel-template)
-│  │   ├ label 제목(필수) input · label 설명 textarea · label 엑셀 파일 input[type=file accept=.xlsx]
-│  │   └ div.tools  [검사] / [고른 대로 다시 검사]  → POST excel/check (FormData: file, title, overlapChoices)
-│  │        바꾼 뒤면 "다시 검사해야 저장" 안내 (stale)
-│  ├ CheckResult  section.card  2. 검사 결과   (IM-784 A)
-│  │   ├ dl  줄 · 품번 | 결재 필요(한도 초과 n) | 요청 최대 할인율
-│  │   ├ p.alert 틀린 줄 n · 서버 문제 문장(겹침 등)
-│  │   ├ table 줄 | 내용
-│  │   └ table 품번 | 최대 할인율 | 한도 | 한도 초과(badgeStrong "초과 · 결재")
-│  └ section.card  3. 기존 가격 예약과 겹칩니다  (overlaps가 있을 때, IM-783 A)
-│      └ fieldset 품번마다: 겹친 예약 #번호 금액 기간 ↔ 파일 기간
-│           radio 이 품번 빼기(EXCLUDE) | 기존 예약 철회하고 이 파일로(WITHDRAW_EXISTING)
-└ div.buttons  [취소]  [요청 저장] → POST excel → 201 → 요청 상세 (안내 문구)
-      막힘: 틀린 줄 · 겹침 남음 · 판정 없음 · 바꾼 뒤 검사 안 함 · 제목 없음
+pages/prices/PriceUploadPage.tsx   새
+│ 상태: title · desc · file(File|null) · choices {품번: EXCLUDE|WITHDRAW_EXISTING} · result(UploadCheck|null) · stale
+│ check = useMutation → checkPriceUpload(file, title, choices)  성공하면 result, stale=false
+│ save  = useMutation → savePriceUpload(file, title, desc, choices)
+│         성공 201 → invalidate ["priceRequests"] → navigate(/products/price-changes/{요청번호}, state.notice "엑셀 n줄로 요청을 만들었습니다…")
+│ 파일·제목·선택을 바꾸면 stale=true (설명만 바꾸면 그대로) · 파일을 바꾸면 choices·result도 비움
+├ Link.back "← 요청 목록"
+├ div.pageHead &gt; h1.title "엑셀로 가격 변경 요청 만들기"
+├ p.sub  파일 하나 = 요청 하나 · 가격 행만(종료 변경은 [새 요청]) · 한 줄이라도 틀리면 전체 거부  (IM-773 A·IM-774 A·IM-776 A)
+├ div.stack  (쪽 CSS Prices.module.css: grid, gap --sp20)
+│  ├ form.card[aria-labelledby=sec-file onSubmit=검사]                                         1. 파일
+│  │  ├ h2#sec-file "1. 파일"
+│  │  ├ p.small 열 8개 · 일시 yyyy-MM-dd HH:mm(한국 시각) · button.textLink "양식 받기"
+│  │  │        → adminDownload GET /api/admin/price-change-requests/excel-template (price-change-template.xlsx)
+│  │  ├ label.field &gt; span "제목 (필수)" + input.control[maxLength=66 required placeholder="26FW 연말 할인 (엑셀)"]
+│  │  ├ label.field &gt; span "설명" + textarea.control[rows=2 maxLength=167]
+│  │  ├ label.field &gt; span "엑셀 파일 (.xlsx)" + input.control[type=file accept=.xlsx]
+│  │  ├ div.tools &gt; button[type=submit].tool[disabled=파일 없음·검사 중]
+│  │  │      "검사" | "검사 중…" | (겹침이 나온 뒤) "고른 대로 다시 검사"                         (IM-783 A)
+│  │  │    + span.small "바꾼 내용이 있어 다시 검사해야 저장할 수 있습니다." (stale)
+│  │  │    → POST /api/admin/price-change-requests/excel/check  FormData { file, title, overlapChoices(JSON 글자, 고른 것만) }
+│  │  └ p.alert[role=alert] 검사 오류 (머리줄이 양식과 다름·파일 아님·행 수 초과 400, 담당 밖 403)
+│  ├ CheckResult  section.card[aria-labelledby=sec-check aria-live=polite]                       2. 검사 결과 (IM-784 A)
+│  │  ├ h2#sec-check "2. 검사 결과"
+│  │  ├ dl.dl  줄 · 품번 "n줄 · n개" | 결재 필요 "-" · b "필요 (한도 초과 n개)" · "불필요" | 요청 최대 할인율 "n%"
+│  │  ├ p.alert[role=alert] "틀린 줄 n개. 고친 파일로 다시 검사하세요…" (errors 있을 때)
+│  │  ├ p.alert[role=alert] {problem}  서버 문장 (겹침·요청 규칙 위반)
+│  │  ├ div.wrap &gt; table.table   thead 줄(th.num) | 내용   tbody td.num.nowrap 줄 번호 · td 메시지   (errors 있을 때)
+│  │  ├ div.wrap &gt; table.table   thead 품번 | 최대 할인율 | 한도 | 한도 초과     (판정이 나왔을 때 styles)
+│  │  │      tbody td.nowrap 품번 · td.num n% · td.num n% · span.badgeStrong "초과 · 결재" | "-"
+│  │  └ p.small 판정대로 요청이 만들어짐 · %는 표시용, 서버는 정수 곱셈 비교 (PC-280 A)
+│  └ section.card[aria-labelledby=sec-overlap]  (result.overlaps가 있을 때)                     3. 겹침 (IM-783 A)
+│     ├ h2#sec-overlap "3. 기존 가격 예약과 겹칩니다"
+│     ├ p.alert "품번마다 어떻게 할지 고른 뒤 [고른 대로 다시 검사]를 누릅니다"
+│     ├ fieldset.fieldset × 품번 &gt; legend.legend 품번
+│     │   ├ ul.small &gt; li "기존 예약 #번호 금액원 시작 ~ 종료 ↔ 파일 시작 ~ 종료"  (overlap.detail)
+│     │   └ div.checks  label.check &gt; input[type=radio name=ov-품번] "이 품번 빼기" (EXCLUDE)
+│     │                 label.check &gt; input[type=radio name=ov-품번] "기존 예약 철회하고 이 파일로" (WITHDRAW_EXISTING)
+│     └ p.small "아직 고르지 않은 품번이 있습니다." (다 고르기 전)
+│     겹침은 고른 뒤 다시 검사하면 다음 겹침이 이어서 나올 수 있음 → 고른 값은 유지
+├ p.alert[role=alert] 저장 오류 (409 PRICE_SCHEDULE_OVERLAP 등 — 검사와 저장 사이 다른 요청이 들어온 경우)
+└ div.buttons
+   ├ Link.cancel "취소" → /products/price-changes
+   └ button.ok "요청 저장" | "저장 중…"
+        disabled: 파일 없음 · 제목 없음 · 틀린 줄 · 서버 문장 · 겹침 남음 · 판정 없음 · 바꾼 뒤 검사 안 함
+        (공용 Button.module.css .btn:disabled 흐리게·not-allowed, 이번에 더함 → 관리자 앱 전체)
+        → POST /api/admin/price-change-requests/excel  FormData { file, title, desc, overlapChoices } → 201 { created.requestNo, uploadFileUrl, lineCnt }
 
-pages/prices/PriceRequestDetailPage.tsx
-└ p.sub … · 엑셀로 만든 요청 [원본 엑셀 받기] (uploadFile일 때만, IM-785 A)
-      → GET {요청번호}/upload-file
-백엔드 PriceChangeService.detail  + uploadFile (true/false)
+pages/prices/PriceRequestDetailPage.tsx                                                     (IM-785 A)
+└ p.sub "요청 {이름} · 일시 · 스타일 n · 행 n · 설명"
+     + r.uploadFile === true &amp;&amp; " · 엑셀로 만든 요청 " button.textLink "원본 엑셀 받기"
+         → adminDownload GET /api/admin/price-change-requests/{요청번호}/upload-file  (실패면 쪽 위 notice에 오류 글)
+백엔드 PriceChangeService.detail 응답 + uploadFile: boolean (PRD_PRICE_CHANGE_REQUEST.UPLOAD_FILE_URL 있음)
 
-lib/prices.ts  checkPriceUpload · savePriceUpload · priceUploadFile · PRICE_UPLOAD_TEMPLATE
-공용 Button.module.css  .btn:disabled 흐리게 (관리자 앱 전체)</pre></div>
+lib/prices.ts
+├ PRICE_UPLOAD_TEMPLATE · priceUploadFile(no)
+├ type UploadCheck { lineCnt, styleCnt, errors[{rowNo, message}], problem, overlaps[{styleNo, detail}],
+│                    approvalRequired, maxRequestedDiscountRt, overLimitStyleNos[], styles[{styleNo, maxDiscountRt, limitRt, overLimit}] }
+├ type UploadSaved { created{requestNo}, uploadFileUrl, lineCnt } · type UploadChoices
+├ checkPriceUpload(file, title, choices) · savePriceUpload(file, title, desc, choices)   (adminCall: FormData면 JSON 머리글 안 붙임)
+└ PriceRequestDetail + uploadFile?: boolean</pre></div>
 <div class="side">
 <h2>확인 (로컬 데모, headless Chrome, 파일은 스크래치에서 만듦 IM-786 A)</h2>
 <div class="shots">

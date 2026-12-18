@@ -1,3 +1,4 @@
+import { SupplyDeadlinePage } from "./pages/orders/SupplyDeadlinePage";
 import { StyleListPage } from "./pages/products/StyleListPage";
 import { StyleDetailPage } from "./pages/products/StyleDetailPage";
 import { PriceRequestListPage } from "./pages/prices/PriceRequestListPage";
@@ -136,6 +137,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   ORD_ORDER: [
     { path: "orders", element: <OrderListPage /> },
+    { path: "orders/supply-deadlines", element: <SupplyDeadlinePage /> },
     { path: "orders/:orderNo", element: <OrderDetailPage /> },
   ],
   // 관리자 03 결제 메뉴: 경로 3개 + 상세 2개, 쪽 위 탭 (IM-561 A)

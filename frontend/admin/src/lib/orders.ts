@@ -119,3 +119,21 @@ export function fetchNotifications(orderNo: string): Promise<Notification[]> {
 export function resendContract(orderNo: string): Promise<{ channel: string; status: string }> {
   return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/contract-document/resend`, { method: "POST" });
 }
+
+// ---- 공급 기한 목록 (관리자 22 IM-790~IM-794, 백엔드 IM-604 A·IM-606 A): 매일 09:00 감시와 같은 대상. 개인정보 없음 → 열람 사유 없음
+
+export type SupplyItem = {
+  orderItemId: number; orderNo: string; orderItemNo: string; styleNm: string; colorNm: string; sizeNm: string;
+  supplyActionDueDt: string; timing: "OVERDUE" | "DUE_TODAY" | "UPCOMING";
+  orderQty: number; canceledQty: number; shippedQty: number; remainingQty: number;
+  blockReasonCd: string; holdReasonCd: string | null; shipmentRequestId: number | null; shipmentRequestStatusCd: string | null;
+};
+/** 건수(overdueCnt·dueTodayCnt·upcomingCnt·reasonCnts)는 사유 조건과 상관없이 전체, totalCnt만 사유 조건을 적용한 수 */
+export type SupplyResult = {
+  baseDt: string; overdueCnt: number; dueTodayCnt: number; upcomingCnt: number; reasonCnts: Record<string, number>;
+  page: number; size: number; totalCnt: number; items: SupplyItem[];
+};
+
+export function fetchSupplyDeadlines(q: URLSearchParams): Promise<SupplyResult> {
+  return adminCall(`/api/admin/orders/supply-deadlines?${q}`);
+}

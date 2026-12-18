@@ -1,0 +1,128 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 22 공급 기한 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
+</style>
+
+<h1>관리자 22. 공급 기한 목록</h1>
+<div class="meta">확정 2026-12-18 · 구현 결정 IM-790~IM-794 (답 "a, a, a, a, a", 모두 추천안, hotshin24 계정) · API 백엔드 IM-604 A·IM-606 A · 권한 (ORD_ORDER, READ)</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx  SCREENS.ORD_ORDER   (RequireMenu: READ 없으면 Forbidden 403 쪽)
+├ orders                    OrderListPage    (관리자 02, 탭 한 줄만 더함)
+├ orders/supply-deadlines   SupplyDeadlinePage   새   ← orders/:orderNo 보다 앞 (IM-790 A)
+└ orders/:orderNo           OrderDetailPage
+config/menu.ts  ORD_ORDER "주문 목록·상세" path /orders → menuActive 접두어 규칙으로 새 경로에서도 켜짐 (also 불필요)
+권한: (ORD_ORDER, READ) — 1차 시드: 최고 관리자 · 고객 응대 · 결제 운영 / 출고 상세 링크는 (DLV_SHIPMENT, READ)일 때만
+개인정보 없음 → AccessReasonBar·열람 사유·접속 기록 없음 (백엔드 AdminSupplyDeadlineController 주석과 같음)
+백엔드 수정 없음 · API GET /api/admin/orders/supply-deadlines?reason&amp;page&amp;size (IM-606 A, 감시 ORD_SUPPLY_DEADLINE_MONITOR와 같은 대상 IM-604 A)
+
+pages/orders/OrderTabs.tsx   새   (공용 LinkTabs)
+nav.tabs[aria-label="주문 메뉴"]
+├ NavLink.tab[end] "주문"      → /orders                    고른 탭 .active (aria-current=page)
+└ NavLink.tab[end] "공급 기한" → /orders/supply-deadlines   span.count = 기한 지남 + 오늘 (0이면 표시 안 함)
+   useQuery ["supplyDeadlines","summary"] → fetchSupplyDeadlines(size=1)  staleTime 60초 (홈 카드와 같은 조회를 함께 씀)
+OrderListPage  div.pageHead(h1 "주문 목록" + AccessReasonBar) 아래 &lt;OrderTabs/&gt;
+
+pages/orders/SupplyDeadlinePage.tsx   새
+│ 주소 상태 ?reason=&amp;page=&amp;size=  (useSearchParams, 기본 page 1·size 50, 뒤로 가기·새로고침 유지)
+│ useQuery ["supplyDeadlines", q] → GET …/supply-deadlines?page&amp;size[&amp;reason]   placeholderData: keepPreviousData
+│ me = useMe() · shipLink = can(me, "DLV_SHIPMENT")
+├ div.pageHead &gt; h1.title "주문 목록·상세"
+├ OrderTabs
+├ p.small  "기준일 {baseDt} · 법정 공급 기한(결제 완료 + 3영업일)이 지났거나 오늘인 미출고 주문 상품과, 다음 영업일이 기한인
+│           재고 입고 대기입니다. 매일 09:00 감시 알림과 같은 대상 … 주문 단위로 기한만 거르려면 [주문] 탭의 공급 기한 조건(IM-555 A)"
+├ section[aria-label="공급 기한 요약"]   (data 있을 때)                                        (IM-791 A)
+│  ├ ul.counts  (쪽 CSS Supply.module.css: grid auto-fit minmax(160px,1fr), gap --sp10)
+│  │  ├ li[.urgent: 0보다 크면] small "기한 지남"  strong n "건"      .urgent strong = --c-error
+│  │  ├ li[.urgent] small "오늘 기한"  strong n "건"
+│  │  └ li small "다음 영업일 (재고 입고 대기)"  strong n "건"
+│  └ div.reasons[role=group aria-label="막힌 이유로 거르기"]  (flex-wrap, gap --sp10)
+│     ├ button.reason[aria-pressed={!reason}] "전체 n"  → setSp({size})
+│     └ button.reason × 7 [aria-pressed={reason===코드}][disabled={건수 0 &amp;&amp; 고르지 않음}] "{이름} n"  → setSp({reason, size})
+│          출고 요청 없음 · 서면 미교부 · 출고 요청 보류 · 재고 입고 대기 · 작업 지시 전 · 결품 대기 · 창고 작업 중
+│          (건수 reasonCnts는 서버가 이유 조건과 상관없이 전체를 셈) · 고른 단추: --c-text 바탕·--c-bg 글자
+├ p.alert[role=alert]  errorText (권한·서버 오류)
+├ div.countRow
+│  ├ p.count  b n "건" [· 고른 이유 이름]  span "조회 hh:mm:ss"
+│  └ button.textLink "다시 불러오기" | "불러오는 중…" [disabled=isFetching] → refetch
+├ div.wrap &gt; table.table   (좁은 화면은 칸 안 가로 스크롤)
+│  thead  기한 | 시점 | 주문번호 | 상품 | th.num 주문 | th.num 취소 | th.num 출고 | th.num 남음 | 막힌 이유 | 출고 요청
+│  tbody
+│  ├ LoadingRow cols=10  (첫 조회, 공용 td.empty[role=status])
+│  ├ tr &gt; td.empty[colSpan=10]  "공급 기한이 걸린 주문이 없습니다." | (이유를 골랐으면) "이 이유로 막힌 주문 상품이 없습니다."
+│  └ SupplyRow × items  (줄 전체 클릭 없음 — 링크 두 개가 갈 곳이 다름, IM-792 A)
+│      td.nowrap  공급 기한 MM-DD
+│      td.nowrap  span.badgeStrong "기한 지남" | span.badgeStrong "오늘" | span.badge "다음 영업일"
+│      td.nowrap  Link /orders/{orderNo}  orderNo  br  small.muted orderItemNo
+│      td         styleNm · colorNm · sizeNm
+│      td.num × 4 orderQty · canceledQty · shippedQty · b remainingQty
+│      td         label(SUPPLY_BLOCK_REASON)  [+ br small.muted "보류: " label(SHIPMENT_HOLD_REASON, holdReasonCd)]
+│      td.nowrap  shipmentRequestId 없으면 "-" · shipLink ? Link /shipments/{id} "#id" : "#id"
+│                 [+ br small.muted label(SHIPMENT_REQUEST_STATUS)]
+├ Pagination (공용)  page · size · total=totalCnt · sizes [50, 100] (서버 최대 100)  → setSp({reason?, page, size})
+└ p.small "처리(작업 지시·보류 해제·서면 다시 보내기)는 주문·출고 상세의 단추로 합니다. 이 목록은 늦는 주문을 찾는 곳입니다."
+
+pages/HomePage.tsx                                                                          (IM-793 A)
+├ h1.title "안녕하세요, {이름}님" · p.text 담당 창고
+├ can(me, "ORD_ORDER") &amp;&amp; &lt;SupplyCard/&gt;   새 (오늘 요약 위)
+│   useQuery ["supplyDeadlines","summary"]  (탭과 같은 조회)
+│   section &gt; h2.groupTitle "공급 기한 ({baseDt} 기준)" &gt; ul.cards &gt; li &gt; Link /orders/supply-deadlines
+│      small "법정 공급 기한 (결제 완료 + 3영업일)"  "기한 지남 n · 오늘 n" | "없음"  small.sub "다음 영업일 재고 입고 대기 n"
+├ StatCards (관리자 17) · 메뉴 그룹 카드 (그대로)
+
+lib/orders.ts
+├ type SupplyItem { orderItemId, orderNo, orderItemNo, styleNm, colorNm, sizeNm, supplyActionDueDt, timing(OVERDUE|DUE_TODAY|UPCOMING),
+│                   orderQty, canceledQty, shippedQty, remainingQty, blockReasonCd, holdReasonCd, shipmentRequestId, shipmentRequestStatusCd }
+├ type SupplyResult { baseDt, overdueCnt, dueTodayCnt, upcomingCnt, reasonCnts, page, size, totalCnt, items }
+└ fetchSupplyDeadlines(q) → adminCall(`/api/admin/orders/supply-deadlines?${q}`)
+config/codes.ts  SUPPLY_BLOCK_REASON 7 (백엔드 SupplyDeadlineService.REASONS 순서·글자) · SUPPLY_TIMING 3
+pages/orders/Supply.module.css   새 (쪽 배치만, 값은 토큰): .counts · .urgent · .reasons · .reason · .reason[aria-pressed=true] · .reason:disabled
+
+데모 (IM-794 A)  backend/src/test/java/com/shop/demo/DemoOrders.java
+└ supplyCases(members, today): 결제만 하고 창고 작업 없는 회원 주문 3건
+     영업일 5일 전 결제 2건 → 기한 지남: 작업 지시 전 1 · 주문 보류(출고 요청 보류) 1
+     영업일 3일 전 결제 1건 → 오늘 기한: 작업 지시 전
+   이미 데모 주문이 있는 DB: ./gradlew demoOrders --args=supply  (runSupplyOnly → play)</pre></div>
+<div class="side">
+<h2>확인 (로컬 데모, admin.root)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_22_supply_1280.png" style="width:300px">1280px · 기한 지남 3 · 오늘 1 · 다음 영업일 1</div>
+<div class="shot"><img src="img/admin_22_supply_390.png" style="width:110px">390px · 출고 요청 보류로 거름</div>
+<div class="shot"><img src="img/admin_22_home.png" style="width:260px">홈 공급 기한 카드</div>
+</div>
+<ul class="note">
+<li>데모 사례 3건은 ./gradlew demoOrders --args="supply --spring.flyway.validate-on-migrate=false"로 지금 로컬 DB에 넣음(주문 3, 보류 1). 다음 영업일 1건은 관리자 06 데모의 부산 재고 주문.</li>
+<li>공급 기한 탭 건수 4 = 기한 지남 3 + 오늘 1. 이유 단추는 건수 0이면 흐리게·막힘.</li>
+<li>1280·390px 문서 가로 넘침 없음, 390px 표는 칸 안 가로 스크롤.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:14%"><col style="width:26%"><col style="width:60%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr>
+<tr><td>IM-790 A</td><td>화면 위치</td><td>주문 메뉴 탭 [주문 | 공급 기한], 새 경로</td></tr>
+<tr><td>IM-791 A</td><td>요약·거르기</td><td>시점 건수 3칸 + 막힌 이유 단추 7개</td></tr>
+<tr><td>IM-792 A</td><td>줄에서 이어지는 곳</td><td>주문 상세·출고 상세 링크만, 처리는 상세에서</td></tr>
+<tr><td>IM-793 A</td><td>홈 카드</td><td>주문 조회 권한이면 홈에 공급 기한 카드</td></tr>
+<tr><td>IM-794 A</td><td>확인·데모</td><td>데모 생성기에 사례 3건 (--args=supply)</td></tr>
+</table>
+</div></div>

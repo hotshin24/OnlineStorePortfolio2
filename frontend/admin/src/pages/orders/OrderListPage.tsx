@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { OrderTabs } from "./OrderTabs";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { Pagination } from "../../components/ui/Pagination";
 import { ColumnResizer } from "../../components/ui/ColumnResizer";
@@ -57,6 +58,7 @@ export function OrderListPage() {
         <h1 className={styles.title}>주문 목록</h1>
         <AccessReasonBar />
       </div>
+      <OrderTabs />
       <form className={styles.filters} onSubmit={submit} aria-label="주문 검색">
         <div className={styles.filterRow}>
           <label className={form.field}>
