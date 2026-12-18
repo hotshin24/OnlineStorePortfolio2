@@ -10,4 +10,9 @@ public interface MediaStorage {
 
     /** 파일 삭제 (승인 전 스타일 삭제의 커밋 뒤, 구현 IM-271 A). 없으면 아무것도 안 함 */
     void delete(String path);
+
+    /** 파일 읽기 (가격 변경 엑셀 원본 내려받기, 구현 IM-779 A) */
+    default byte[] read(String path) {
+        throw new UnsupportedOperationException("이 저장소는 읽기를 지원하지 않습니다.");
+    }
 }

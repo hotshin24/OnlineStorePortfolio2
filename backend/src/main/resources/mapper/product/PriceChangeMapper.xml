@@ -280,4 +280,31 @@
          WHERE h.STYLE_ID = #{styleId}
          ORDER BY h.APPLY_START_AT DESC, h.PRICE_HIST_ID DESC
     </select>
+
+    <!-- 엑셀 업로드 (구현 IM-773 A~IM-781 A) -->
+    <select id="findStylesByNo" resultType="map">
+        SELECT STYLE_ID AS styleId, STYLE_NO AS styleNo FROM PRD_STYLE
+         WHERE STYLE_NO IN <foreach collection="nos" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+
+    <select id="findStyleColorCodes" resultType="map">
+        SELECT sc.STYLE_COLOR_ID AS styleColorId, sc.STYLE_ID AS styleId, c.COLOR_CD AS colorCd
+          FROM PRD_STYLE_COLOR sc JOIN PRD_COLOR c ON c.COLOR_ID = sc.COLOR_ID
+         WHERE sc.STYLE_ID IN <foreach collection="styleIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+
+    <select id="findSkusByNo" resultType="map">
+        SELECT k.SKU_ID AS skuId, k.SKU_NO AS skuNo, sc.STYLE_ID AS styleId
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE k.SKU_NO IN <foreach collection="nos" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+
+    <update id="updateUploadFile">
+        UPDATE PRD_PRICE_CHANGE_REQUEST SET UPLOAD_FILE_URL = #{url}, UPLOAD_FILE_HASH = #{hash}
+         WHERE PRICE_CHANGE_REQUEST_NO = #{requestNo} AND UPLOAD_FILE_URL IS NULL
+    </update>
+
+    <select id="findUploadFile" resultType="map">
+        SELECT UPLOAD_FILE_URL AS url, UPLOAD_FILE_HASH AS hash FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = #{requestNo}
+    </select>
 </mapper>

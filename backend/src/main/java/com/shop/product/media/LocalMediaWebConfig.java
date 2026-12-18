@@ -1,5 +1,7 @@
 package com.shop.product.media;
 
+import org.springframework.core.io.Resource;
+import org.springframework.web.servlet.resource.PathResourceResolver;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -24,6 +26,13 @@ public class LocalMediaWebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         String root = Path.of(props.root()).toAbsolutePath().normalize().toUri().toString();
+        // 가격 변경 엑셀 원본은 공개 경로로 내보내지 않는다. 관리자 API로만 내려받는다 (구현 IM-779 A 반영 해석)
+        registry.addResourceHandler("/media/price-uploads/**").resourceChain(false).addResolver(new PathResourceResolver() {
+            @Override
+            protected Resource getResource(String resourcePath, Resource location) {
+                return null;
+            }
+        });
         registry.addResourceHandler("/media/**").addResourceLocations(root.endsWith("/") ? root : root + "/");
     }
 }

@@ -43,4 +43,15 @@ public class LocalMediaStorage implements MediaStorage {
             throw new UncheckedIOException(e);
         }
     }
+
+    @Override
+    public byte[] read(String path) {
+        Path target = root.resolve(path).normalize();
+        if (!target.startsWith(root)) throw new IllegalArgumentException("저장 경로가 저장소 밖입니다: " + path);
+        try {
+            return Files.readAllBytes(target);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 }

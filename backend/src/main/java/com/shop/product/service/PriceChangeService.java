@@ -15,6 +15,7 @@ import com.shop.product.mapper.PriceChangeMapper;
 import com.shop.product.service.PriceTimeline.Pair;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -140,7 +141,11 @@ public class PriceChangeService {
         return brandsOfStyles(List.of(s));
     }
 
-    @Transactional
+    /**
+     * READ COMMITTED (구현 IM-781 A 반영 중 찾은 결함): 잠금 조회(FOR UPDATE OF k 등)가 함께 조인한 테이블은 스냅샷으로 읽는데,
+     * REPEATABLE READ면 그 스냅샷이 잠금을 기다리기 전에 잡혀 먼저 커밋된 요청의 요청 행이 안 보였다 (겹침 검사를 지나고 요청 번호가 겹침)
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Created create(long adminId, CreateInput in) {
         LocalDateTime now = LocalDateTime.now(clock);
         List<Line> inLines = in.lines() == null ? List.of() : in.lines();
@@ -985,27 +990,35 @@ public class PriceChangeService {
         }
         Set<String> keys = new HashSet<>();
         for (Line l : lines) {
-            String t = l.priceRowTypeCd();
-            if (t == null || !List.of("LIST_PRICE", "SALE_PRICE", "SKU_EXTRA_PRICE").contains(t)) throw invalid("행 종류가 잘못됐습니다: " + t);
-            if (l.styleId() == null) throw invalid("스타일 ID가 없습니다.");
-            if (l.amount() == null || l.amount().scale() > 0 && l.amount().stripTrailingZeros().scale() > 0) throw invalid("금액이 없거나 원 단위가 아닙니다.");
-            boolean extra = "SKU_EXTRA_PRICE".equals(t);
-            if (extra ? l.amount().signum() < 0 : l.amount().signum() <= 0) throw invalid("금액은 " + (extra ? "0원 이상" : "0원보다 커야") + " 합니다.");
-            if (l.amount().remainder(BigDecimal.TEN).signum() != 0) throw invalid("가격은 10원 단위입니다 (PC-39 A): " + l.amount());
-            if (l.applyStartAt() == null || !l.applyStartAt().isAfter(now))
-                throw invalid("적용 시작은 요청 시각 뒤여야 합니다 (IM-153 A): " + l.applyStartAt());
-            if (l.applyEndAt() != null && (!"SALE_PRICE".equals(t) || !l.applyEndAt().isAfter(l.applyStartAt())))
-                throw invalid("적용 종료는 판매가 행에만, 적용 시작보다 뒤로 둡니다.");
-            if ("LIST_PRICE".equals(t) && (l.styleColorId() != null || l.skuId() != null)) throw invalid("정가 행은 스타일 단위입니다.");
-            if ("SALE_PRICE".equals(t) && l.skuId() != null) throw invalid("판매가 행에는 SKU를 두지 않습니다.");
-            if (extra && (l.skuId() == null || l.styleColorId() != null)) throw invalid("추가 금액 행은 SKU 단위입니다.");
-            String r = l.priceChangeReasonCd();
-            if (r == null || !REQUEST_REASONS.contains(r)) throw invalid("가격 변경 사유가 잘못됐습니다: " + r);
-            if ("MARKDOWN".equals(r) && !"SALE_PRICE".equals(t)) throw invalid("마크다운은 판매가 행에만 씁니다.");
-            if ("EXTRA_PRICE_CHANGE".equals(r) != extra && !"INITIAL".equals(r)) throw invalid("추가 금액 변경 사유는 추가 금액 행에만 씁니다.");
-            if (!keys.add(l.styleId() + "|" + l.styleColorId() + "|" + l.skuId() + "|" + t + "|" + l.applyStartAt()))
+            String m = lineProblem(l, now);
+            if (m != null) throw invalid(m);
+            if (!keys.add(l.styleId() + "|" + l.styleColorId() + "|" + l.skuId() + "|" + l.priceRowTypeCd() + "|" + l.applyStartAt()))
                 throw invalid("같은 대상·종류·적용 시작의 가격 행이 두 번 있습니다 (PC-53 A).");
         }
+    }
+
+
+    /** 가격 행 한 줄의 값 검사. 틀리면 문구, 맞으면 null. 화면 요청과 엑셀 업로드(구현 IM-775 A)가 같이 쓴다 */
+    static String lineProblem(Line l, LocalDateTime now) {
+        String t = l.priceRowTypeCd();
+        if (t == null || !List.of("LIST_PRICE", "SALE_PRICE", "SKU_EXTRA_PRICE").contains(t)) return "행 종류가 잘못됐습니다: " + t;
+        if (l.styleId() == null) return "스타일 ID가 없습니다.";
+        if (l.amount() == null || l.amount().scale() > 0 && l.amount().stripTrailingZeros().scale() > 0) return "금액이 없거나 원 단위가 아닙니다.";
+        boolean extra = "SKU_EXTRA_PRICE".equals(t);
+        if (extra ? l.amount().signum() < 0 : l.amount().signum() <= 0) return "금액은 " + (extra ? "0원 이상" : "0원보다 커야") + " 합니다.";
+        if (l.amount().remainder(BigDecimal.TEN).signum() != 0) return "가격은 10원 단위입니다 (PC-39 A): " + l.amount();
+        if (l.applyStartAt() == null || !l.applyStartAt().isAfter(now))
+            return "적용 시작은 요청 시각 뒤여야 합니다 (IM-153 A): " + l.applyStartAt();
+        if (l.applyEndAt() != null && (!"SALE_PRICE".equals(t) || !l.applyEndAt().isAfter(l.applyStartAt())))
+            return "적용 종료는 판매가 행에만, 적용 시작보다 뒤로 둡니다.";
+        if ("LIST_PRICE".equals(t) && (l.styleColorId() != null || l.skuId() != null)) return "정가 행은 스타일 단위입니다.";
+        if ("SALE_PRICE".equals(t) && l.skuId() != null) return "판매가 행에는 SKU를 두지 않습니다.";
+        if (extra && (l.skuId() == null || l.styleColorId() != null)) return "추가 금액 행은 SKU 단위입니다.";
+        String r = l.priceChangeReasonCd();
+        if (r == null || !REQUEST_REASONS.contains(r)) return "가격 변경 사유가 잘못됐습니다: " + r;
+        if ("MARKDOWN".equals(r) && !"SALE_PRICE".equals(t)) return "마크다운은 판매가 행에만 씁니다.";
+        if ("EXTRA_PRICE_CHANGE".equals(r) != extra && !"INITIAL".equals(r)) return "추가 금액 변경 사유는 추가 금액 행에만 씁니다.";
+        return null;
     }
 
     private static void validateTarget(Line l, Locked lk) {

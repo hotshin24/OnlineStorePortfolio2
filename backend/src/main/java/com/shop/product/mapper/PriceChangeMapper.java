@@ -91,4 +91,20 @@ public interface PriceChangeMapper {
     int countWaitingHists(@Param("requestId") long requestId);
 
     List<Map<String, Object>> findRequestEndChanges(@Param("requestId") long requestId);
+
+    // ---- 엑셀 업로드 (구현 IM-773 A~IM-781 A)
+
+    /** 품번 → STYLE_ID, STYLE_NO */
+    List<Map<String, Object>> findStylesByNo(@Param("nos") Collection<String> nos);
+
+    /** 스타일들의 컬러: STYLE_COLOR_ID, STYLE_ID, COLOR_CD */
+    List<Map<String, Object>> findStyleColorCodes(@Param("styleIds") Collection<Long> styleIds);
+
+    /** SKU 코드 → SKU_ID, SKU_NO, STYLE_ID */
+    List<Map<String, Object>> findSkusByNo(@Param("nos") Collection<String> nos);
+
+    /** 원본 파일 경로·해시 (PC-73 A). 요청 행에 아직 없을 때만 */
+    int updateUploadFile(@Param("requestNo") String requestNo, @Param("url") String url, @Param("hash") byte[] hash);
+
+    Map<String, Object> findUploadFile(@Param("requestNo") String requestNo);
 }

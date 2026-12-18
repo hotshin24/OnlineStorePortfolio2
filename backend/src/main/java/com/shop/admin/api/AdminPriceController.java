@@ -11,6 +11,9 @@ import com.shop.product.service.PriceChangeService.EndChange;
 import com.shop.product.service.PriceChangeService.EndChangeWithdrawn;
 import com.shop.product.service.PriceChangeService.Line;
 import com.shop.product.service.PriceChangeService.Withdrawn;
+import com.shop.product.service.PriceUploadService;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,7 +22,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,11 +41,15 @@ import java.util.Map;
 @RequestMapping("/api/admin")
 public class AdminPriceController {
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private final PriceChangeService prices;
+    private final PriceUploadService uploads;
     private final AdminAuthorization authz;
 
-    public AdminPriceController(PriceChangeService prices, AdminAuthorization authz) {
+    public AdminPriceController(PriceChangeService prices, PriceUploadService uploads, AdminAuthorization authz) {
         this.prices = prices;
+        this.uploads = uploads;
         this.authz = authz;
     }
 
@@ -71,6 +80,56 @@ public class AdminPriceController {
         List<EndChange> ends = es.stream().map(e -> new EndChange(e.priceHistId(), e.newApplyEndAt(), e.reasonCd(), e.reasonCn(), e.retryOfEndChangeId())).toList();
         Created c = prices.create(p.adminUserId(), new CreateInput(body.title(), body.desc(), lines, body.overlapChoices(), ends));
         return ResponseEntity.status(HttpStatus.CREATED).body(c);
+    }
+
+    // ---- 엑셀 일괄 업로드 (구현 IM-773 A~IM-781 A): 양식 → 검사 → 저장, 파일 하나 = 요청 하나
+
+    @GetMapping("/price-change-requests/excel-template")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public ResponseEntity<byte[]> excelTemplate() {
+        return AdminWarehouseSetupController.excel("price-change-template.xlsx", uploads.template());
+    }
+
+    /** 검사 (IM-777 A): 줄 오류와 저장하면 생길 판정 미리 보기. 저장하지 않는다. overlapChoices는 JSON 글자 {"품번":"EXCLUDE"} */
+    @PostMapping("/price-change-requests/excel/check")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public PriceUploadService.Check excelCheck(@AuthenticationPrincipal AdminPrincipal p, @RequestPart("file") MultipartFile file,
+                                               @RequestParam(required = false) String title,
+                                               @RequestParam(required = false) String overlapChoices) throws IOException {
+        PriceUploadService.Parsed parsed = uploads.parse(file.getBytes());
+        authz.requireBrands(p.adminUserId(), prices.brandsOfStyles(parsed.styleIdList()));
+        return uploads.check(p.adminUserId(), parsed, title, choices(overlapChoices));
+    }
+
+    /** 저장 (IM-778 A, IM-779 A): 겹치면 409 + overlaps(품번), 다시 보낼 때 overlapChoices */
+    @PostMapping("/price-change-requests/excel")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
+    public ResponseEntity<PriceUploadService.Saved> excelSave(@AuthenticationPrincipal AdminPrincipal p, @RequestPart("file") MultipartFile file,
+                                                              @RequestParam String title, @RequestParam(required = false) String desc,
+                                                              @RequestParam(required = false) String overlapChoices) throws IOException {
+        byte[] bytes = file.getBytes();
+        PriceUploadService.Parsed parsed = uploads.parse(bytes);
+        authz.requireBrands(p.adminUserId(), prices.brandsOfStyles(parsed.styleIdList()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(uploads.save(p.adminUserId(), bytes, parsed, title, desc, choices(overlapChoices)));
+    }
+
+    /** 원본 파일 내려받기 (조회 권한 + 담당 브랜드). 화면 입력 요청이면 404 */
+    @GetMapping("/price-change-requests/{requestNo}/upload-file")
+    @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "READ")
+    public ResponseEntity<byte[]> uploadFile(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo) {
+        authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
+        Map<String, Object> f = uploads.uploadFile(requestNo);
+        if (f == null) return ResponseEntity.notFound().build();
+        return AdminWarehouseSetupController.excel((String) f.get("name"), (byte[]) f.get("bytes"));
+    }
+
+    private static Map<String, String> choices(String json) {
+        if (json == null || json.isBlank()) return Map.of();
+        try {
+            return JSON.readValue(json, new TypeReference<Map<String, String>>() {});
+        } catch (RuntimeException e) {
+            throw new com.shop.common.web.BusinessException(com.shop.common.web.ErrorCode.PRICE_REQUEST_INVALID, "겹침 처리 선택은 {\"품번\":\"EXCLUDE\"} 모양의 JSON입니다.");
+        }
     }
 
     /** 목록 (IM-627 A): 담당 브랜드 범위로 거름, status = ACTIVE(기본)·WITHDRAWN·ALL, waitingForMe = 내가 결재할 것 */
