@@ -17786,7 +17786,7 @@ AD-44 B와 맞고 다른 목록과 같은 모양
 변경 없음
 범위 규칙 위반이 남음
 #rec A
-#reason 다른 관리자 목록(주문·결제·출고·재고)과 같은 응답 모양이고 범위 규칙을 지킵니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "b, a, a, a, a, a, a" (IM-593~IM-599)
 #apply `GET /api/admin/styles?brandId=&seasonId=&stage=&status=&saleStatus=&mdAdminId=&keyword=&page=&size=` → `{page, size, totalCnt, items}`(기본 50·최대 200, 최신 등록 먼저). 매퍼 `StyleAdminMapper.xml` `listFrom`: 관리자의 효력 있는 브랜드 범위(전체, 그 브랜드, 상위 브랜드)와 `EXISTS`로 거름, 브랜드 조건에 상위 브랜드를 주면 라인도. 줄마다 브랜드 이름·시즌 코드·분류 경로 이름(대 > 중 > 소)·담당 MD 이름·컬러 수. 서비스 `StyleAdminService.list(관리자 ID, Search, page, size)`, 조건 행 `StyleAdminRows.ListFilter`. 테스트 `StyleAdminTest.listOptionsDetail`·`http`(md.choi는 브랜드 1 스타일이 0건).
@@ -17809,7 +17809,7 @@ AD-44 B와 맞고 다른 목록과 같은 모양
 백엔드 변경 없음
 물류·고객 응대 화면이 ID로 보임
 #rec A
-#reason 재고 고를 값(IM-583 A)과 같은 방식입니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "b, a, a, a, a, a, a" (IM-593~IM-599)
 #apply `GET /api/admin/styles/options` → 브랜드(담당 범위 안, 종류·상위 브랜드·사용 여부), 시즌(사용 여부·운영 상태·신규 품번 발급 마감), 관리 분류 전체(대 → 중 → 소 순서, 사이즈 체계·고시 품목군·측정 부위·필수 상세 속성·기본 박스), 사용 중 표준 컬러, 담당 MD 후보(효력 있는 역할로 (`PRD_STYLE`, `WRITE`)를 가진 사용 중 관리자와 담당 브랜드 목록), 코드 값. 코드는 관리자 앱에 베끼지 않고 서버 공통코드(`CodeCache`, IM-568 A)에서: `columns`는 상품 5개 테이블 코드 컬럼 → 그룹(`SYS_CODE_GROUP_COLUMN`), `codes`는 그 그룹들과 세탁 기호·측정 부위·고시 품목군·사이즈 체계·회원 등급, 관리 분류가 쓰는 사이즈 체계 그룹의 사용 중 값 [코드, 이름, ATTR1](반영 해석). 물류(wh.ich)도 200. 화면은 TanStack Query로 1분 캐시.
@@ -17859,7 +17859,7 @@ AD-44 B와 맞고 다른 목록과 같은 모양
 백엔드 변경 없음
 눌러 봐야 알 수 있음
 #rec A
-#reason 검수 규칙이 서버 한 곳(`StyleAdminService.missing`)에 그대로 있습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "b, a, a, a, a, a, a" (IM-593~IM-599)
 #apply 상세 `GET /api/admin/styles/{id}`에 `missing`(검수 요청과 같은 `missing()`), `priceReady`(최초 승인 뒤이거나 정가·판매가·최저 판매가 캐시가 있으면 true, 승인 때 검사와 같음), `inspectionRequestedBy`(검수 요청 상태면 요청한 행위자, 화면이 자기 승인을 막는 데 씀), `names`(브랜드·시즌·분류 경로 이름·사이즈 체계·고시 품목군·측정 부위·필수 상세 속성·담당 MD 이름), 컬러 줄에 표준 컬러 이름·색·추가한 행위자, 상태 이력에 처리한 관리자 이름을 더함. 화면은 작성 중·반려일 때 빠진 항목 상자를 보이고(컬러 ID는 컬러 코드·이름으로 바꿔 보임) [검수 요청]을 끔, 최초 가격이 없으면 승인 단추를 끄고 안내. 반영 해석: 질문 예시의 "최초 가격"은 검수 요청 검사가 아니라 승인 검사라 `missing`이 아닌 `priceReady`로 따로 줌.
@@ -17886,7 +17886,7 @@ AD-44 B와 맞고 다른 목록과 같은 모양
 변경 없음
 화면에서 새로 등록해야만 흐름을 볼 수 있음
 #rec A
-#reason 승인 권한자(박서준)로 로그인해 바로 승인을 눌러 볼 수 있습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "b, a, a, a, a, a, a" (IM-593~IM-599)
 #apply `DemoOrders.productCases`: MD 김하늘(7)이 브랜드 MONOWAVE·시즌 27SS·소분류 카디건(27)·판매 시작 3주 뒤로 3개를 실제 서비스로 만듦(사이즈 S·M·L). ① "Wool Cable Cardigan"(사흘 전, 기획 단계, 실측 없음) ② "Merino Crew Cardigan"(그제, 판매 등록 단계, 상세 콘텐츠 모두, 최초 가격 정가·판매가 129,000원을 가격 변경 서비스로 넣고 가격 반영 배치로 반영, 검수 요청 → 박서준(9)이 승인할 수 있음) ③ "Linen Blend Cardigan"(어제, 검수 요청 뒤 박서준이 "고시 세탁방법이 세탁 기호와 다릅니다…"로 반려). 질문 예시의 반려 사유 "고시 오류"는 구체적인 문장으로 바꿈(반영 해석).
@@ -19116,7 +19116,7 @@ API가 하나 늘고, 저장할 때는 숫자가 조금 다를 수 있음
 승인 대기 2건을 바로 처리
 나머지 셋은 "준비 중" 쪽 그대로
 #rec A
-#reason 네 탭이 같은 틀(목록 + 상세 + 구역별 편집)을 써서 하나를 만들면 나머지는 빠릅니다.
+#reason 네 탭이 같은 틀(목록 + 상세 + 구역별 편집)을 써서, 하나를 만들면 나머지는 빠르게 됩니다.
 #choice A
 #answer "a, a, a, a, a, a" (IM-639~IM-644)
 #apply 관리자 앱 `pages/masters/` 탭 쪽 4개(`BrandPage`, `SeasonPage`, `CategoryPage`, `ColorPage`)와 쪽 틀 `MasterShell`(제목·탭·알림·목록 + 상세), 처리 창 `MasterDialogs`(구역 편집 `EditDialog`, 사용 중지 `StopDialog`, 확인 `ConfirmDialog`, 시즌 전이 `TransitDialog`, 검토 완료 `ReviewDialog`), API `lib/productMasters.ts`. 경로는 메뉴에 있던 `/products/masters`(→ `/brands`)와 하위 `/brands`·`/seasons`·`/categories`·`/colors`.
@@ -20805,7 +20805,7 @@ A의 첫 번째 일은 끝났습니다. 회원 다운로드가 이름, 등급, �
 가장 읽기 좋음
 작업 45개라 일이 너무 큼
 #rec A
-#reason 자주 보는 숫자가 바로 보이고 작업마다 화면을 만들지 않아도 됩니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-716~IM-721)
 #apply 새 공용 `components/ui/JsonView`(객체면 키 → 값 표, 안쪽 객체·배열은 들여 쓴 원문, fold면 `details` 접힘, 읽을 수 없는 글은 그대로), 원문 글꼴은 새 토큰 `--font-mono`(`frontend/tokens.css`, 공통 규칙대로 토큰을 먼저 더함). 실행 상세의 결과 요약·실패 건·파라미터, 알림 발송 상세의 템플릿 변수도 같은 부품.
@@ -20832,7 +20832,7 @@ ID 숫자를 직접 넣음
 새 API 없음
 관리자 계정 조회 권한(`SYS_ADMIN_USER`)이 따로 필요하고 그 API는 접속 기록이 남음
 #rec A
-#reason 관리자 11·13(창고·외부 업체)과 같은 방식이고 권한을 더 요구하지 않습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-716~IM-721)
 #apply `AdminBatchController` `GET /api/admin/batch-jobs/options`(`JobOptions(admins)`, (`SYS_BATCH`, `READ`)), `BatchAdminService.activeAdmins`, 매퍼 `findActiveAdmins`, 작업 응답 `responsibleAdminNm`·실행 응답 `executedByAdminNm`(관리자 이름 하위 조회), 테스트 `BatchJobSettingsTest`(이름·고를 값에 퇴사 관리자 없음). 화면 운영 칸 창은 고를 값 select(없음 = 배치 조회 권한 관리자 모두에게 알림).
@@ -20859,7 +20859,7 @@ ID 숫자를 직접 넣음
 넓음
 쪽 이동이 많음
 #rec A
-#reason 변수 오타를 미리 막고 서버 규칙과 같게 보입니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-716~IM-721)
 #apply 상태별 단추: 작성 중 [고치기][검수 요청][지우기], 반려 [고치기][지우기](반려 사유 표시), 검수 중 [승인][반려](내가 쓴 버전이면 막고 안내, NT-58 A), 승인·시작 전 [사용 시작](지금 / 시각 지정), 언제나 [새 버전](지금 쓰는 버전 복사). 새 공용 `components/ui/TextPreview`(줄바꿈 그대로, #{변수} 강조, 그 종류에서 쓸 수 없는 변수는 붉게). 창: 제목(이메일·LMS·앱 푸시만), 본문, 변수 단추(커서 자리에 넣음), 미리보기, 버튼 JSON(알림톡만), 바꾼 이유(필수), 쓸 수 없는 변수가 있으면 저장 막음. 변수 목록 칸은 비워 보내 서버가 본문에서 만듦. 알림톡 승인은 업체 템플릿 코드 필수(IM-473 A). 409면 서버 문구와 다시 읽기.
@@ -20944,7 +20944,7 @@ A + 배치 실패·재실행 실행 행을 SQL로 넣음
 넓음
 역할을 바꿔 볼 때 쪽 이동이 많음
 #rec A
-#reason 계정 상세는 표가 많아 넓은 쪽이 맞고, 역할은 고르며 비교하는 일이 많습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-722~IM-727)
 #apply 계정 상세 구역: 계정 상태·연락처(두 칸 격자), 역할, 담당 범위, 권한 변경 이력(최근 50). 역할 쪽은 공용 `SplitView`(고른 역할 `?id=`)와 탭 역할 | 정기 점검(공용 `LinkTabs`). 발급하면 새 계정 상세로 옮겨 안내를 보임(`?issued=1`).
@@ -20971,7 +20971,7 @@ A + 배치 실패·재실행 실행 행을 SQL로 넣음
 새 API 없음
 계정 관리자가 역할·창고·상품 마스터 조회 권한도 가져야 함
 #rec A
-#reason 계정 관리자가 다른 메뉴 권한 없이 설계 화면대로 볼 수 있습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-722~IM-727)
 #apply 매퍼 `AdminAccountMapper.xml`: 목록 `roleNms`(회수되지 않고 기간 안인 역할 이름), 상세 역할 `grantedByAdminNm`, 범위 `warehouseNm`(코드 + 이름)·`brandNm`·`grantedByAdminNm`, 이력 `processedByAdminNm`·`roleNm`·`warehouseNm`·`brandNm`, 새 `findRoleOptions`·`findWarehouseOptions`·`findBrandOptions`. `AdminAccountService.options()`·`Options`, `AdminAccountController` `GET /api/admin/admin-users/options`((`SYS_ADMIN_USER`, `READ`), 개인정보가 없어 접속 기록 없음). 반영 해석: 사유 코드는 응답에 넣지 않고 관리자 앱 코드 이름(`config/codes.ts`, 서버 `MANUAL_REASONS`·`REVOKE_REASONS`와 같은 값)으로 둠, 브랜드는 상위 브랜드 다음에 그 라인 순서. 테스트 `AdminAccountTest.optionsAndNames`.
@@ -20998,7 +20998,7 @@ A + 배치 실패·재실행 실행 행을 SQL로 넣음
 작음
 권한 체계 변경을 화면에서 못 함
 #rec A
-#reason 설계 화면과 같은 표이고 메뉴별로 한눈에 봅니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-722~IM-727)
 #apply `PermissionGrid`(메뉴 그룹 줄 + 메뉴 줄, 동작 열은 권한이 있는 동작만, "개"·"망" 표지, 읽기 모드는 ●), [권한 바꾸기] → 체크 → 더함·뺌 개수 → [저장…] 창(보유자 수 안내 + 사유) → `PUT /api/admin/admin-roles/{id}/permissions`, 검사 `lib/adminAccounts.ts` `permissionProblem`(안내가 있으면 저장 단추를 끔), 사용 중지 역할은 [권한 바꾸기] 없음.
@@ -21025,7 +21025,7 @@ A + 배치 실패·재실행 실행 행을 SQL로 넣음
 가장 간단
 정기 점검·통계에서 사유로 거를 수 없음
 #rec A
-#reason 서버 검사와 같고 이력 사유가 정확합니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-722~IM-727)
 #apply 공용 훅 `pages/accounts/useReason.tsx`(사유 select 7개 = 서버 `MANUAL_REASONS`, 처리마다 처음 값: 발급 신규 입사, 부여·기간·회수 업무 변경, 정지·해제·재설정 보안 조치, 역할 만들기·중지·재개·권한 표 권한 체계 변경, 상세 334자, 기타·장기 미사용 해제는 상세 필수), 회수 창은 회수 사유 select(4개, 퇴사는 퇴사 처리만)를 더 받음, 퇴사 창은 사유 코드가 퇴사로 고정이라 상세만.
@@ -21148,7 +21148,7 @@ A를 고르시면 함께 바꿀 것
 쪽 이동 없음
 다운로드 대상 목록처럼 긴 내용이 표를 밀어냄
 #rec A
-#reason 관리자 앱의 다른 목록 + 상세 화면과 같은 배치입니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-729~IM-734)
 #apply 탭은 공용 `LinkTabs`(접속 기록 | 점검, 작업 로그 | 데이터 변경 로그), 검색 조건·쪽·고른 행은 공용 `useSearchForm`으로 주소에, 쪽 번호는 공용 `Pagination`, 상세는 공용 `SectionCard`. 다운로드 기록 상세의 [대상 목록 보기]는 누를 때만 대상 API를 부름(연 것도 대량 조회로 남는다는 안내).
@@ -21175,7 +21175,7 @@ A를 고르시면 함께 바꿀 것
 단순
 응답 값을 버림
 #rec A
-#reason 설계 화면 ⑤와 같고, 같은 응답 하나로 보입니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-729~IM-734)
 #apply `AccessLogPage`: 응답 `typeCounts`가 있으면 목록 위 안내 띠 "회원 1001 열람 이력 (기간): 조회 n · 다운로드 n …", 없으면 "없음".
@@ -21202,7 +21202,7 @@ A를 고르시면 함께 바꿀 것
 작음
 법정 점검 기록을 화면에서 못 남김
 #rec A
-#reason 설계 화면 ④⑥과 같고 의심 건을 바로 따라갈 수 있습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-729~IM-734)
 #apply `AccessReviewPage`(기간 `?from&to`, 기본 지난 달 1일~말일): 마지막 점검(관리자 이름은 고를 값으로)·다음 점검 기한, 점검 요약 표 8줄(다운로드·로그인 실패·권한 없음 줄은 [기록 보기]로 접속 기록 탭에 조건을 걸어 이동), 업무 시간 밖 표(행 → 그 기록을 고른 접속 기록 탭), 연속 로그인 실패 표, [점검 완료](접속 기록 `WRITE`) 창 처리·조치 내용 1~500자 → `POST /api/admin/pii-access-review/complete`. 반영 해석: 처음 그린 요약 카드 8개는 1024px 미만 폭에서 한 줄씩 길게 늘어나 한 표로 바꿈(같은 내용).
@@ -21229,7 +21229,7 @@ A를 고르시면 함께 바꿀 것
 새 API 없음
 감사 담당에게 계정 조회 권한이 필요
 #rec A
-#reason 감사 담당이 다른 메뉴 권한 없이 관리자를 고를 수 있습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a" (IM-729~IM-734)
 #apply `AdminAuditController` `GET /api/admin/audit-options`(메뉴가 둘이라 `@AdminPermission` 대신 컨트롤러에서 `SYS_PII_ACCESS_LOG:READ` 또는 `SYS_ADMIN_ACTION_LOG:READ`를 확인, 둘 다 없으면 403, 개인정보가 없어 접속 기록 없음), `AdminAuditService.options`·`Options`, 매퍼 `findAuditAdmins`(퇴사자도 기록에 남으므로 모든 관리자 + 상태). 목록 행의 관리자 이름은 이미 응답에 있었음. 테스트 `AdminAuditTest.http`(최고 관리자 200, 물류 403).
@@ -21405,7 +21405,7 @@ A + 백엔드 보강(UTM 조회 API, 집계 시각, 상품 분류·브랜드 조
 설계와 다 같음
 백엔드 일이 큼 (UTM은 구현 IM-212 A로 미룬 것을 다시 엶)
 #rec A
-#reason 지금 API로 세 메뉴가 모두 되고, 빠진 조건은 백엔드를 다시 열 때 더할 수 있습니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a, a" (IM-739~IM-745)
 #apply 관리자 앱 `pages/stats/`(`SalesStatPage`, `ProductStatPage`, `MemberStatPage`, 조건 줄 `StatForm`), API `lib/stats.ts`(날짜별 합계 `byDate`·`sum`·`thisMonth`·`useStatQuery`), 경로 `/stats/sales`·`/stats/products`·`/stats/members`, 홈 `HomePage` 요약 카드 3개(오늘·어제 순매출·결제 완료 주문·신규 가입, 권한별로 응답에 온 것만, 누르면 통계 쪽). 백엔드 수정 없음. 남긴 것: 유입 경로(UTM)·집계 시각·상품 분류·브랜드 조건.
@@ -21432,7 +21432,7 @@ A + 백엔드 보강(UTM 조회 API, 집계 시각, 상품 분류·브랜드 조
 비교 쉬움
 금액 칸이 많아 순매출만 보임
 #rec A
-#reason 일별 추이를 먼저 보고 필요할 때만 채널로 나눕니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a, a" (IM-739~IM-745)
 #apply 매출: 열 주문·상품 판매가·할인·배송비·결제·취소·환불·순매출·비회원 주문, 기간 합계 줄과 위 요약 문장(결제 PG·예치금·적립금, 비회원), 날짜 행을 누르면 채널 행, 집계 전 날짜에 "집계 전" 표지. 회원: 가입·탈퇴 확정·휴면 전환·휴면 해제 같은 방식, 위에 기간 마지막 날의 회원 상태(정상·휴면·탈퇴 유예·정지)와 등급 분포 카드. 반영 해석: 할인 5개와 결제 수단 3개는 칸에 마우스를 올리면 나눈 값(셀 `title`), 표 행을 더 늘리지 않음.
@@ -21459,7 +21459,7 @@ A + 백엔드 보강(UTM 조회 API, 집계 시각, 상품 분류·브랜드 조
 기능 많음
 의존성 추가, 토큰 색 맞추기
 #rec A
-#reason 의존성 없이 토큰 색으로 추이를 바로 보입니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a, a" (IM-739~IM-745)
 #apply 새 공용 `components/ui/BarChart.tsx`·`.module.css`(SVG, 0 기준선 위아래로 음수도, 막대마다 마우스·초점이면 위 줄에 값, 이름표는 최대 10개쯤, 색은 토큰 `--c-text-sub`·`--c-text-strong`·`--c-error`). 반영 해석: 값이 모두 0이면 기준선을 아래에 둠(확인 중 위로 붙던 것을 고침).
@@ -21486,7 +21486,7 @@ A + 백엔드에 분류·브랜드 거르기 조건
 설계와 같음
 백엔드 수정
 #rec A
-#reason 지금 API를 다 쓰고 상품 화면으로 이어집니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a, a" (IM-739~IM-745)
 #apply `ProductStatPage`: 기간(기본 최근 30일, 최대 92일)·묶음 기준·행 수(20·50·100·500), 열 순위·코드·이름·주문 수량·금액·취소 수량·금액·순수량·순금액. 반영 해석: 상품 상세 링크는 스타일 기준이고 상품 메뉴 조회 권한이 있을 때만(SKU 행은 SKU ID라 링크 없음).
@@ -21513,7 +21513,7 @@ API가 있는데 안 씀
 실수 방지
 개인정보가 없어 필요성이 낮음
 #rec A
-#reason 설계와 같고 다른 내려받기와 같은 방식입니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a, a" (IM-739~IM-745)
 #apply 새 공용 `components/ui/ExcelExport.tsx` `ExcelExportButton`(지금 조건에서 쪽·고른 행을 빼고 `adminDownload`, 받은 파일 이름을 단추 옆에, 통계는 사유 없이 바로). 반영 해석: 안내는 쪽 위가 아니라 단추 옆 한 줄.
@@ -21540,7 +21540,7 @@ API가 있는데 안 씀
 일 없음
 API가 있는데 안 씀
 #rec A
-#reason 같은 공용 단추로 남은 관리자 화면 일이 끝납니다.
+#reason 질문에서는 추천 A만 적음 (기록 주, 방식·장점 칸이 이유. 처음 기록에 있던 이유 문장은 대화에 없어 2026-12-18 원문 대조 때 지움)
 #choice A
 #answer "a, a, a, a, a, a, a" (IM-739~IM-745)
 #apply `PaymentListPage`·`RefundListPage`·`ShipmentListPage` 결과 줄에 `ExcelExportButton reason`(권한 `PAY_PAYMENT`·`DLV_SHIPMENT` `EXPORT`가 있을 때만, 사유 창 1~200자, 10,000행이 넘으면 창에서 막음, 이름·회원 번호가 들어가지 않는다는 안내). 환불 요청 목록은 결과 줄이 없어 다른 목록과 같은 `countRow`로 감쌈.
