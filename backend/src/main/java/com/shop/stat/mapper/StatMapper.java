@@ -31,6 +31,13 @@ public interface StatMapper {
     /** CALL PRD_SALES_CALC(from, to, until, 0): 세션 임시 테이블 tmp_prd_sales만 만든다. 같은 트랜잭션(연결)에서 productRank가 읽는다 */
     void prepareProductCalc(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
 
+    /**
+     * 가입 유입 경로 (ST-23 A, 구현 IM-761 A·IM-762 A): 가입 유입 경로 행을 바로 묶는다. 가입 일자 [from, to], 테스트 계정 제외, 탈퇴 회원 포함.
+     * basis JOIN(가입 직전) | FIRST_VISIT(첫 방문), groupBy SOURCE | SOURCE_MEDIUM | CAMPAIGN. 가입 수 많은 순
+     */
+    List<Map<String, Object>> attribution(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("basis") String basis,
+                                          @Param("groupBy") String groupBy);
+
     /** 상품 판매 순위: 저장 행 [from, storedTo] + (live면) 임시 테이블. 묶음 기준 SKU·STYLE·CATEGORY·BRAND, 판매 금액(할인 전) 큰 순 */
     List<Map<String, Object>> productRank(@Param("from") LocalDate from, @Param("storedTo") LocalDate storedTo, @Param("live") boolean live,
                                           @Param("groupBy") String groupBy, @Param("limit") int limit);

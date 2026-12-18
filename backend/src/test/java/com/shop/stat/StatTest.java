@@ -424,5 +424,113 @@ class StatTest {
         // 통계 화면 조회·내려받기는 개인정보 접속 기록에 남기지 않는다 (ST-37 A)
         assertThat(max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG")).isEqualTo(accessBefore);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", Integer.class, maxAction)).isEqualTo(1);
+
+        // 가입 유입 경로 (구현 IM-761 A): 회원 조회 권한으로 조회, 내려받기는 회원 내려받기 권한이 없어 403
+        List<Map<String, Object>> joins = moveJoins();
+        try {
+        String attr = mvc.perform(l.with(get("/api/admin/stats/members/attribution").param("from", "2026-11-01").param("to", "2026-12-06")
+                .param("groupBy", "SOURCE_MEDIUM"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((List<?>) JsonPath.read(attr, "$[?(@.sourceNm == 'instagram' && @.mediumNm == 'paid_social')]")).hasSize(1);
+        mvc.perform(l.with(get("/api/admin/stats/members/attribution/export").param("from", "2026-11-01").param("to", "2026-12-06")))
+                .andExpect(status().isForbidden());
+        } finally {
+            restoreJoins(joins);
+        }
+    }
+
+    // ---------------------------------------------------------------- 가입 유입 경로 (구현 IM-761 A·IM-762 A)
+
+    /** 테스트 데이터 회원 1·2·3(가입 직전 UTM instagram, 유입 도메인 search.naver.com, 둘 다 없음)의 가입 시각을 조회 기간 안(11-20)으로 옮긴다. 원래 값을 돌려준다 */
+    private List<Map<String, Object>> moveJoins() {
+        List<Map<String, Object>> saved = jdbc.queryForList("SELECT MEMBER_ID, JOINED_AT FROM MBR_MEMBER WHERE MEMBER_ID IN (1, 2, 3)");
+        jdbc.update("UPDATE MBR_MEMBER SET JOINED_AT = '2026-11-20 10:00:00' WHERE MEMBER_ID IN (1, 2, 3)");
+        return saved;
+    }
+
+    private void restoreJoins(List<Map<String, Object>> saved) {
+        for (Map<String, Object> r : saved) jdbc.update("UPDATE MBR_MEMBER SET JOINED_AT = ? WHERE MEMBER_ID = ?", r.get("JOINED_AT"), r.get("MEMBER_ID"));
+    }
+
+    /** 원천 행을 Java에서 따로 묶은 가입 직전 출처별 가입 수 (UTM 출처 → 유입 도메인 (referral) → (direct)) */
+    private Map<String, Long> expectedSources(LocalDate from, LocalDate to) {
+        Map<String, Long> out = new TreeMap<>();
+        for (Map<String, Object> r : jdbc.queryForList("SELECT a.JOIN_UTM_SOURCE_VAL, a.REFERRER_DOMAIN_VAL FROM MBR_JOIN_ATTRIBUTION a"
+                + " JOIN MBR_MEMBER m ON m.MEMBER_ID = a.MEMBER_ID WHERE m.TEST_ACCOUNT_YN = 'N' AND DATE(m.JOINED_AT) BETWEEN ? AND ?", from, to)) {
+            Object src = r.get("JOIN_UTM_SOURCE_VAL"), ref = r.get("REFERRER_DOMAIN_VAL");
+            out.merge(src != null ? src.toString() : ref != null ? ref + " (referral)" : "(direct)", 1L, Long::sum);
+        }
+        return out;
+    }
+
+    private static Map<String, Long> bySource(List<Map<String, Object>> rows) {
+        Map<String, Long> out = new TreeMap<>();
+        for (Map<String, Object> r : rows) out.merge((String) r.get("sourceNm"), n(r.get("joinCnt")), Long::sum);
+        return out;
+    }
+
+    @Test
+    @DisplayName("유입 경로: 출처·출처×매체·캠페인 묶음이 원천 행과 같고, UTM이 없으면 유입 도메인 (referral)·(direct), 테스트 계정 제외, 3개월 상한 (IM-761 A·IM-762 A)")
+    void attribution() {
+        List<Map<String, Object>> joins = moveJoins();
+        try {
+            attributionChecks();
+        } finally {
+            restoreJoins(joins);
+        }
+    }
+
+    private void attributionChecks() {
+        LocalDate from = LocalDate.of(2026, 11, 1), to = LocalDate.of(2026, 12, 6);
+        Map<String, Long> expected = expectedSources(from, to);
+        assertThat(expected).containsKeys("instagram", "search.naver.com (referral)", "(direct)");   // 테스트 데이터 회원 1·2·3
+        List<Map<String, Object>> src = stats.attribution(from, to, null, null);
+        assertThat(bySource(src)).isEqualTo(expected);
+        assertThat(src.get(0).get("mediumNm")).isNull();   // 출처만 묶으면 매체 칸 없음
+        long total = expected.values().stream().mapToLong(Long::longValue).sum();
+        assertThat(src.stream().mapToDouble(r -> ((java.math.BigDecimal) r.get("joinRt")).doubleValue()).sum()).isCloseTo(100.0, org.assertj.core.data.Offset.offset(0.5));
+        Map<String, Object> insta = src.stream().filter(r -> "instagram".equals(r.get("sourceNm"))).findFirst().orElseThrow();
+        assertThat(insta.get("joinRt")).isEqualTo(java.math.BigDecimal.valueOf(n(insta.get("joinCnt")) * 100.0 / total).setScale(1, java.math.RoundingMode.HALF_UP));
+
+        // 출처 × 매체: UTM이 있으면 매체 값, 유입 도메인만 있으면 referral, 둘 다 없으면 (none)
+        List<Map<String, Object>> sm = stats.attribution(from, to, "JOIN", "SOURCE_MEDIUM");
+        assertThat(bySource(sm)).isEqualTo(expected);
+        assertThat(sm).anyMatch(r -> "instagram".equals(r.get("sourceNm")) && "paid_social".equals(r.get("mediumNm")));
+        assertThat(sm).anyMatch(r -> "search.naver.com (referral)".equals(r.get("sourceNm")) && "referral".equals(r.get("mediumNm")));
+        assertThat(sm).anyMatch(r -> "(direct)".equals(r.get("sourceNm")) && "(none)".equals(r.get("mediumNm")));
+        assertThat(stats.attribution(from, to, "JOIN", "CAMPAIGN")).anyMatch(r -> "instagram".equals(r.get("sourceNm")) && "24ss_launch".equals(r.get("campaignNm")));
+
+        // 첫 방문 기준: 첫 방문 UTM만 보고 유입 도메인은 쓰지 않는다
+        jdbc.update("UPDATE MBR_JOIN_ATTRIBUTION SET FIRST_VISIT_UTM_SOURCE_VAL = 'naver', FIRST_VISIT_UTM_MEDIUM_VAL = 'cpc' WHERE MEMBER_ID = 2");
+        try {
+            List<Map<String, Object>> fv = stats.attribution(from, to, "FIRST_VISIT", "SOURCE_MEDIUM");
+            assertThat(fv).anyMatch(r -> "naver".equals(r.get("sourceNm")) && "cpc".equals(r.get("mediumNm")));
+            assertThat(fv).noneMatch(r -> r.get("sourceNm").toString().endsWith("(referral)"));
+            assertThat(fv.stream().mapToLong(r -> n(r.get("joinCnt"))).sum()).isEqualTo(total);
+        } finally {
+            jdbc.update("UPDATE MBR_JOIN_ATTRIBUTION SET FIRST_VISIT_UTM_SOURCE_VAL = NULL, FIRST_VISIT_UTM_MEDIUM_VAL = NULL WHERE MEMBER_ID = 2");
+        }
+
+        // 테스트 계정은 세지 않는다
+        jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = 'Y' WHERE MEMBER_ID = 1");
+        try {
+            assertThat(bySource(stats.attribution(from, to, null, null)).getOrDefault("instagram", 0L)).isEqualTo(expected.get("instagram") - 1);
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = 'N' WHERE MEMBER_ID = 1");
+        }
+
+        // 기간: 정책값 STAT_UTM_QUERY_MAX_PERIOD 3개월까지 (09-07~12-06은 됨, 09-06부터는 넘음), 기준·묶음 값 검사
+        assertThat(stats.attribution(LocalDate.of(2026, 9, 7), to, null, null)).isNotNull();
+        assertThatThrownBy(() -> stats.attribution(LocalDate.of(2026, 9, 6), to, null, null))
+                .isInstanceOf(BusinessException.class).satisfies(x -> assertThat(((BusinessException) x).code()).isEqualTo(ErrorCode.STAT_PERIOD_INVALID));
+        assertThatThrownBy(() -> stats.attribution(from, to, "LAST_CLICK", null)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> stats.attribution(from, to, null, "MEDIUM")).isInstanceOf(BusinessException.class);
+
+        // 내려받기: 작업 로그 STAT_DOWNLOAD 1행 (회원 통계 화면)
+        StatService.Export e = stats.exportAttribution(7, from, to, "JOIN", "SOURCE", "127.0.0.1");
+        assertThat(e.fileName()).isEqualTo("stat_attribution_20261101_20261206.xlsx");
+        assertThat(new String(e.body(), 0, 2)).isEqualTo("PK");
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
+        assertThat(log.get("SCREEN_FUNCTION_CD")).isEqualTo("SYS_STAT_MEMBER");
+        assertThat((String) JsonPath.read(log.get("REFERENCE_JSON").toString(), "$.basis")).isEqualTo("JOIN");
     }
 }

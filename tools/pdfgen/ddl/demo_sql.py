@@ -128,6 +128,17 @@ EXTRA_MEMBERS = [
     (13, '조현서', '1988-03-03', 'MALE', 5, '2022-02-14 10:00:00', 'PC'),
 ]
 
+# 가입 유입 경로 데모 (구현 IM-764 A): 회원 번호 → (가입 직전 UTM 출처·매체·캠페인, 첫 방문 UTM 출처·매체·캠페인, 유입 도메인). 없는 회원은 직접 유입.
+# 유입 도메인은 가입 직전 UTM이 없을 때만 (정의서 설명, IM-759 A)
+DEMO_ATTRIBUTION = {
+    6: (('instagram', 'paid_social', '26ss_teaser'), ('naver', 'cpc', 'brand_keyword'), None),
+    7: (('naver', 'cpc', 'brand_keyword'), ('naver', 'cpc', 'brand_keyword'), None),
+    8: (('instagram', 'paid_social', 'winter_outer'), ('instagram', 'paid_social', 'winter_outer'), None),
+    10: (None, None, 'google.com'),
+    11: (('kakao', 'message', 'december_coupon'), ('naver', 'cpc', 'brand_keyword'), None),
+    12: (None, ('instagram', 'paid_social', '26ss_teaser'), 'search.naver.com'),
+}
+
 
 # 관리자 06 창고 이동·세트 데모 (구현 IM-592 A). 부산 보관 센터 재고: 이천 재고가 넉넉한 SKU 중 BUSAN_EVERY번째마다 1행.
 # 이천에서 품절인 SKU 1개에도 부산 재고를 둔다(부산 재고로 확보된 주문이 이동에 실려 오는 사례, DemoOrders.moveCases)
@@ -238,6 +249,11 @@ def extra_members(rows):
         age = int(joined[:4]) - int(birth[:4])   # 가입 당시 연령대
         j.update(MEMBER_ID=mid, JOIN_CHANNEL_CD=ch, JOIN_AGE_GROUP_CD='AGE_%d_%d' % (age // 5 * 5, age // 5 * 5 + 4) if age >= 20 else j['JOIN_AGE_GROUP_CD'],
                  JOIN_OS_CD={'PC': 'WINDOWS', 'MOBILE_WEB': 'IOS', 'APP': 'ANDROID'}[ch], **who)
+        jn, fv, ref = DEMO_ATTRIBUTION.get(mid, (None, None, None))
+        for pre, v in (('JOIN_UTM_', jn), ('FIRST_VISIT_UTM_', fv)):
+            for k, x in zip(('SOURCE_VAL', 'MEDIUM_VAL', 'CAMPAIGN_VAL'), v or (None, None, None)):
+                j[pre + k] = x
+        j['REFERRER_DOMAIN_VAL'] = ref
         rows['MBR_JOIN_ATTRIBUTION'].append(j)
         # 등급 변경 이력: 가입 1행과 (등급이 웰컴이 아니면) 월 배치 1행 (구현 IM-671 A)
         rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1000 + mid * 2, MEMBER_ID=mid, NEW_GRADE_ID=1, CHANGE_REASON_CD='JOIN', CHANGED_AT=joined, **who))

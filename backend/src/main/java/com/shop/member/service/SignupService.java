@@ -59,12 +59,13 @@ public class SignupService {
     private final MemberPasswordPolicy policy;
     private final com.shop.common.history.StatusHistory history;
     private final AdConsentNotices adNotices;
+    private final JoinAttributions attributions;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
-                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, Clock clock) {
+                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions, Clock clock) {
         this.members = members;
         this.grades = grades;
         this.accounts = accounts;
@@ -77,6 +78,7 @@ public class SignupService {
         this.policy = policy;
         this.history = history;
         this.adNotices = adNotices;
+        this.attributions = attributions;
         this.clock = clock;
     }
 
@@ -159,6 +161,7 @@ public class SignupService {
             ja.joinLoginTypeCd = "EMAIL";   // 1차 가입은 이메일만 (소셜은 2차)
             ja.joinAgeGroupCd = com.shop.member.domain.JoinAttributionRow.ageGroup(Period.between(ticket.birthDate(), today).getYears());
             grades.insertHist(com.shop.member.domain.MemberGradeRows.Hist.of(memberId, null, gradeId, "JOIN", now, null));   // 첫 등급 (구현 IM-671 A)
+            attributions.fill(ja, cmd.attribution());   // UTM·유입 도메인·OS (구현 IM-758 A~IM-760 A)
             members.insertJoinAttribution(ja);   // 통계 가입 채널 (구현 IM-214 A, 회원 C-288 A)
             accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
                     .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)

@@ -29,6 +29,8 @@ public final class StatExcel {
             new Col("withdrawalConfirmedCnt", "탈퇴 확정"), new Col("dormantConvertedCnt", "휴면 전환"), new Col("dormantReleasedCnt", "휴면 해제"),
             new Col("activeMemberCnt", "정상 회원"), new Col("dormantMemberCnt", "휴면 회원"), new Col("withdrawalPendingMemberCnt", "탈퇴 유예 회원"),
             new Col("suspendedMemberCnt", "정지 회원"), new Col("gradeMemberCount", "등급별 정상 회원 수"), new Col("live", "오늘 계산 값"));
+    static final List<Col> ATTRIBUTION = List.of(new Col("sourceNm", "유입 출처"), new Col("mediumNm", "유입 매체"), new Col("campaignNm", "캠페인"),
+            new Col("joinCnt", "가입"), new Col("joinRt", "비율 (%)"));
     static final List<Col> PRODUCTS = List.of(new Col("rank", "순위"), new Col("keyCd", "코드"), new Col("keyNm", "이름"), new Col("orderQty", "주문 수량"),
             new Col("orderAmt", "주문 금액 (할인 전)"), new Col("cancelQty", "취소 수량"), new Col("cancelAmt", "취소 금액"), new Col("netQty", "순 수량"),
             new Col("netAmt", "순 금액"));

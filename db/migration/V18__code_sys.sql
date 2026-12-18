@@ -1,4 +1,4 @@
--- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 682개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 683개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A). 번호는 도메인 공통코드 생성기가 매긴 그대로다(CM-9 A).
 SET NAMES utf8mb4;
 
@@ -901,7 +901,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102797, 1649, 'NOTIFICATION_POLICY', 'AD_CONSENT_RESULT_ALERT_DAYS', '광고 수신 처리 결과 통지 감시 일수', 'Advertising Consent Result Alert Days', '의사 표시 뒤 이 일수가 지나도 처리 결과 통지가 도달·접수되지 않았으면 관리자에게 알림 (법정 기한 14일) 허용 범위 1 ~ 13 (공통코드 CM-56 A).', 60, 'Y', '10', 'DAY', 'INTEGER', '1', '13', 'SYSTEM', 'FLYWAY:V18');
 -- STAT_POLICY 통계 정책 기준값
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(103721, 1761, 'STAT_POLICY', 'STAT_REAGGREGATE_DAYS', '통계 재집계 일수', 'Statistics Reaggregate Days', '매일 배치가 전날과 함께 다시 집계하는 최근 일수. 늦게 확정된 결제 결과(결과 불명 → 승인)를 원래 결제일 행에 반영한다. 그보다 오래된 날짜는 관리자 수동 재실행 (배치 BT-13 A). CM-51 A로 확정. 허용 범위 1 ~ 31 (공통코드 CM-56 A).', 10, 'Y', '7', 'DAY', 'INTEGER', '1', '31', 'SYSTEM', 'FLYWAY:V18');
+(103721, 1761, 'STAT_POLICY', 'STAT_REAGGREGATE_DAYS', '통계 재집계 일수', 'Statistics Reaggregate Days', '매일 배치가 전날과 함께 다시 집계하는 최근 일수. 늦게 확정된 결제 결과(결과 불명 → 승인)를 원래 결제일 행에 반영한다. 그보다 오래된 날짜는 관리자 수동 재실행 (배치 BT-13 A). CM-51 A로 확정. 허용 범위 1 ~ 31 (공통코드 CM-56 A).', 10, 'Y', '7', 'DAY', 'INTEGER', '1', '31', 'SYSTEM', 'FLYWAY:V18'),
+(103722, 1761, 'STAT_POLICY', 'STAT_UTM_QUERY_MAX_PERIOD', 'UTM 조회 최대 기간', 'UTM Query Max Period', '통계 화면이 주문·가입 행의 UTM 컬럼을 바로 묶어 조회할 때 한 번에 고를 수 있는 최대 기간. 캠페인 성과 분석은 외부 분석 도구 (선행 12). CM-51 A로 확정. 허용 범위 1 ~ 12 (공통코드 CM-56 A).', 20, 'Y', '3', 'MONTH', 'INTEGER', '1', '12', 'SYSTEM', 'FLYWAY:V18');
 
 -- 그룹을 쓰는 업무 컬럼 (CM-13 A, CHECK 적용 여부 CM-14 A)
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

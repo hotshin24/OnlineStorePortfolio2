@@ -67,4 +67,43 @@
          ORDER BY ORDER_AMT DESC, ORDER_QTY DESC, KEY_ID
          LIMIT #{limit}
     </select>
+
+    <!-- 가입 유입 경로 (ST-23 A, 구현 IM-761 A). UTM 출처가 없으면 유입 도메인 + " (referral)", 둘 다 없으면 "(direct)" (IM-762 A).
+         첫 방문 기준은 유입 도메인이 가입 세션 값이라 쓰지 않는다 (반영 해석) -->
+    <sql id="attrSource">
+        <choose>
+            <when test="basis == 'FIRST_VISIT'">COALESCE(ja.FIRST_VISIT_UTM_SOURCE_VAL, '(direct)')</when>
+            <otherwise>COALESCE(ja.JOIN_UTM_SOURCE_VAL, CONCAT(ja.REFERRER_DOMAIN_VAL, ' (referral)'), '(direct)')</otherwise>
+        </choose>
+    </sql>
+    <sql id="attrMedium">
+        <choose>
+            <when test="basis == 'FIRST_VISIT'">CASE WHEN ja.FIRST_VISIT_UTM_SOURCE_VAL IS NOT NULL THEN COALESCE(ja.FIRST_VISIT_UTM_MEDIUM_VAL, '(not set)') ELSE '(none)' END</when>
+            <otherwise>CASE WHEN ja.JOIN_UTM_SOURCE_VAL IS NOT NULL THEN COALESCE(ja.JOIN_UTM_MEDIUM_VAL, '(not set)')
+                            WHEN ja.REFERRER_DOMAIN_VAL IS NOT NULL THEN 'referral' ELSE '(none)' END</otherwise>
+        </choose>
+    </sql>
+    <sql id="attrCampaign">
+        <choose>
+            <when test="basis == 'FIRST_VISIT'">CASE WHEN ja.FIRST_VISIT_UTM_SOURCE_VAL IS NOT NULL THEN COALESCE(ja.FIRST_VISIT_UTM_CAMPAIGN_VAL, '(not set)') ELSE '(none)' END</when>
+            <otherwise>CASE WHEN ja.JOIN_UTM_SOURCE_VAL IS NOT NULL THEN COALESCE(ja.JOIN_UTM_CAMPAIGN_VAL, '(not set)') ELSE '(none)' END</otherwise>
+        </choose>
+    </sql>
+
+    <select id="attribution" resultType="map">
+        SELECT x.SOURCE_NM,
+               <if test="groupBy == 'SOURCE_MEDIUM'">x.MEDIUM_NM,</if>
+               <if test="groupBy == 'CAMPAIGN'">x.CAMPAIGN_NM,</if>
+               COUNT(*) AS JOIN_CNT
+          FROM (SELECT <include refid="attrSource"/> AS SOURCE_NM, <include refid="attrMedium"/> AS MEDIUM_NM, <include refid="attrCampaign"/> AS CAMPAIGN_NM
+                  FROM MBR_JOIN_ATTRIBUTION ja
+                  JOIN MBR_MEMBER m ON m.MEMBER_ID = ja.MEMBER_ID
+                 WHERE m.TEST_ACCOUNT_YN = 'N' AND m.JOINED_AT &gt;= #{from} AND m.JOINED_AT &lt; DATE_ADD(#{to}, INTERVAL 1 DAY)) x
+         GROUP BY x.SOURCE_NM
+               <if test="groupBy == 'SOURCE_MEDIUM'">, x.MEDIUM_NM</if>
+               <if test="groupBy == 'CAMPAIGN'">, x.CAMPAIGN_NM</if>
+         ORDER BY JOIN_CNT DESC, x.SOURCE_NM
+               <if test="groupBy == 'SOURCE_MEDIUM'">, x.MEDIUM_NM</if>
+               <if test="groupBy == 'CAMPAIGN'">, x.CAMPAIGN_NM</if>
+    </select>
 </mapper>

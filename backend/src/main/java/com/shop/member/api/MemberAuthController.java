@@ -46,10 +46,25 @@ public class MemberAuthController {
     /** termsVer는 받아도 쓰지 않는다: 동의 행 문서 버전은 서버 설정값 (C-299 A, 구현 IM-378 A) */
     public record ConsentRequest(@NotBlank String item, boolean agreed, @Size(max = 20) String termsVer) {}
 
+    /**
+     * attribution: 가입 유입 경로 (구현 IM-758 A). 고객 앱이 첫 방문 UTM(브라우저 저장소)과 이번 방문 UTM·유입 주소·OS를 보낸다. 없어도 된다.
+     * 값은 서버가 다듬고 잘못되거나 긴 값은 그 칸만 비우거나 자른다(가입을 막지 않음, IM-759 A)
+     */
     public record SignupRequest(@NotBlank @Email @Size(max = 254) String email,
                                 @NotBlank @Size(min = 8, max = 64) String password,
                                 @Size(max = 20) String nickname,
-                                @NotEmpty List<@Valid ConsentRequest> consents) {}
+                                @NotEmpty List<@Valid ConsentRequest> consents,
+                                @Valid AttributionRequest attribution) {}
+
+    public record AttributionRequest(String firstVisitUtmSource, String firstVisitUtmMedium,
+                                     String firstVisitUtmCampaign, String joinUtmSource,
+                                     String joinUtmMedium, String joinUtmCampaign,
+                                     String referrer, String osCd) {
+        com.shop.member.service.JoinAttributions.Input input() {
+            return new com.shop.member.service.JoinAttributions.Input(firstVisitUtmSource, firstVisitUtmMedium, firstVisitUtmCampaign,
+                    joinUtmSource, joinUtmMedium, joinUtmCampaign, referrer, osCd);
+        }
+    }
 
     public record SignupResponse(String memberNo) {}
 
@@ -68,7 +83,8 @@ public class MemberAuthController {
                                                  @Valid @RequestBody SignupRequest body, HttpServletRequest req) {
         String memberNo = signup.signup(codec.decode(AuthCookies.read(req, AuthCookies.JOIN)), new SignupCommand(body.email(), body.password(),
                 body.nickname(), channel.name(), body.consents().stream()
-                .map(c -> new SignupCommand.ConsentItem(c.item(), c.agreed(), c.termsVer())).toList(), req.getRemoteAddr()));
+                .map(c -> new SignupCommand.ConsentItem(c.item(), c.agreed(), c.termsVer())).toList(), req.getRemoteAddr(),
+                body.attribution() == null ? null : body.attribution().input()));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clear(AuthCookies.JOIN, AuthCookies.JOIN_PATH).toString())
                 .body(new SignupResponse(memberNo));

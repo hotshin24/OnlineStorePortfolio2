@@ -21861,3 +21861,214 @@ B와 같음
 #choice A
 #answer "a, a, a, a" (IM-753~IM-756)
 #apply 새 공용 `components/ui/StatePage.tsx`·`StatePage.module.css`(코드 `--fs13`, 제목 `--fs24` 500, 문장 `--fs14`, 버튼 공용 Button `dark`·`line`, 메뉴 밖에서 쓸 때 `center`). `MenuPage.tsx`의 `NotFound`(404 "쪽을 찾을 수 없습니다")·`Forbidden`(403 "권한이 없습니다")을 StatePage + 홈으로 버튼으로, 문구는 그대로. 확인: `/no-such-page` 404(위쪽 줄 그대로), 893px 폭(창이 더 넓어지지 않음).
+
+@@IM-757
+#title 가입 유입 경로 범위
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위: 사용자 "다른 계정 검토하고 백앤드 다음 구현 제안해" → 남은 백엔드 일 5개(A 가입 유입 경로 UTM 수집과 통계 유입 경로 조회, B 가격 변경 엑셀 일괄 업로드, C 상품 마스터 사진 올리기, D 관리자 역할 삭제, E 출고 센터 교체) 중 추천 A("UTM은 가입할 때 받지 못하면 나중에 채울 방법이 없습니다. 그래서 지금 가입하는 회원부터 기록이 빠지고 있습니다. B~E는 언제 만들어도 잃는 데이터가 없습니다.") → "a".
+질문을 낼 때 알린 말(원문): 가입 유입 경로 표의 정의서, 회원·통계 정책명세, 지금 가입·주문 코드를 대조했습니다. 확인된 사실은 아래와 같습니다. `MBR_JOIN_ATTRIBUTION`에는 UTM 6칸(첫 방문 3, 가입 직전 3), 유입 사이트 도메인, OS 칸이 있습니다. 지금 가입은 채널·로그인 수단·연령대만 넣습니다(IM-214 A). 정책명세 회원 20-3은 UTM이 없으면 도메인만 저장하고 전체 URL은 저장하지 않는다고 정합니다. 통계 ST-23 A는 UTM을 통계 표에 두지 않고, 원천 행을 바로 묶어 조회하며 한 번에 최대 3개월(정책값 `STAT_UTM_QUERY_MAX_PERIOD`)이라고 정합니다. 주문 쪽 UTM 칸(`ORD_ORDER_DETAIL`)도 1차 표에 있지만 주문 OC-137 B로 "2차부터 채움"입니다. 주문 생성 API는 OS 값을 이미 받습니다. 번호는 다른 계정이 IM-749~IM-752를 쓰고 있어 IM-753부터 씁니다. 질문은 8개이고, 답을 모두 받은 뒤 한 번에 반영합니다.
+질문 목록: IM-753 범위, IM-754 UTM을 받는 방법, IM-755 값 다듬기, IM-756 OS 판정, IM-757 유입 경로 조회 API, IM-758 UTM 없는 가입을 묶는 방법, IM-759 관리자 화면, IM-760 데모·테스트.
+기록 주: 질문 때 번호는 IM-753~IM-760이었으나, 답을 받는 사이 다른 계정이 관리자 18 오류 쪽을 IM-753~IM-756으로 커밋(`bb354e47`)해 이 작업을 +4 해서 IM-757~IM-764로 기록한다(앞선 사례처럼 이쪽을 뒤로 밈). 아래 선택지 원문 안의 번호는 질문 때 번호다.
+무엇을 정하나: 이번에 가입 UTM만 다룰지, 주문 UTM까지 다룰지 정합니다.
+#ex
+예시: 인스타그램 광고(`utm_source=instagram`)로 들어온 사람이 가입하고 바로 니트를 주문했을 때, 가입 행에만 instagram이 남느냐, 주문 행에도 남느냐입니다.
+#opt A
+가입만 저장하고 회원 통계에 유입 경로 조회를 더함. 주문 UTM은 OC-137 B대로 2차
+설계를 바꾸지 않음
+광고별 매출은 아직 볼 수 없음
+#opt B
+주문 UTM도 1차로 당겨 함께 저장·조회
+광고별 주문·매출까지 봄
+주문 결정 OC-137 B를 바꿔야 함(주문 결정 번호로 따로 질문), 범위가 큼
+#opt C
+가입 저장만 하고 조회는 뒤로
+가장 작음
+저장한 값을 볼 곳이 없음
+#rec A
+#reason 잃는 데이터를 막는 것이 목적이고, 이 일은 가입만으로 됩니다. 주문은 설계 결정이 2차로 정해져 있습니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-753~IM-760, 기록 번호 IM-757~IM-764)
+#apply 가입 트랜잭션이 가입 유입 경로 행에 UTM 6칸·유입 도메인·OS를 채우고(IM-758~IM-760), 관리자 회원 통계에 유입 경로 조회·엑셀 API 2개(IM-761·IM-762). 주문 UTM은 OC-137 B대로 2차. 반영 해석: 정책값 `STAT_UTM_QUERY_MAX_PERIOD`(3개월, 값 103722)는 생성기 `ddl/codes.py`가 2차로 두어 시드에 없었으므로 1차로 바꿔 `V18__code_sys.sql`에 1행(공통코드 값 1,785), 앱 `PolicyKey.STAT_UTM_QUERY_MAX_PERIOD`로 읽는다. 고객 앱이 UTM을 읽어 보내는 일은 프론트엔드 계정 넘김.
+
+@@IM-758
+#title UTM을 받는 방법
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: 첫 방문 UTM을 누가 들고 있다가 가입 때 서버로 보내는지 정합니다.
+#ex
+예시: 12-01에 네이버 검색광고로 처음 왔다가(첫 방문), 12-05에 카카오 메시지 링크로 다시 와 가입(가입 직전)하면 첫 방문 = naver/cpc, 가입 직전 = kakao/message입니다.
+#opt A
+고객 앱이 주소의 `utm_*`와 유입 도메인을 읽어 첫 방문 값은 브라우저 저장소(덮어쓰지 않음)에, 이번 방문 값은 세션 저장소에 둠. 가입 요청 본문에 `attribution` 객체(첫 방문 3, 가입 직전 3, 유입 도메인, OS)로 보냄
+백엔드는 본문만 검사, 정의서 칸과 1:1
+수집이 고객 앱 몫(프론트엔드 계정에 넘김)
+#opt B
+백엔드가 첫 방문 쿠키를 직접 심음
+서버가 값을 쥠
+페이지 요청은 Next가 받아 백엔드에 오지 않으므로 사실상 고객 앱도 함께 고쳐야 함
+#opt C
+머리글 `X-Attribution`으로 보냄
+본문 형식이 그대로
+값이 8개라 머리글이 길고, 다른 API에 섞일 위험
+#rec A
+#reason 고객 앱이 이미 장바구니처럼 브라우저 저장소를 쓰고 있고, 서버는 받은 값을 검사·저장만 하면 됩니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-754)
+#apply `POST /api/members/signup` 본문에 선택 객체 `attribution`(`firstVisitUtmSource`·`firstVisitUtmMedium`·`firstVisitUtmCampaign`·`joinUtmSource`·`joinUtmMedium`·`joinUtmCampaign`·`referrer`·`osCd`, `MemberAuthController.AttributionRequest`), 없으면 UTM 칸은 비운 채 가입. 유입 주소는 전체 주소를 받아 서버가 호스트만 남긴다(전체 URL은 저장하지 않음, 회원 20-3 B). 고객 앱 수집(첫 방문 브라우저 저장소, 이번 방문 세션 저장소)은 프론트엔드 계정 넘김.
+
+@@IM-759
+#title 값 다듬기
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: 들어온 UTM·도메인 값을 그대로 둘지, 서버가 정리할지 정합니다.
+#ex
+예시: `utm_source=" Instagram "`, `utm_campaign=winter_sale?email=kim@test.com`, 유입 주소 `https://www.google.com/search?q=…`
+#opt A
+앞뒤 공백 제거·소문자로 바꿈, 200자 넘으면 자름, 제어 문자나 `@`가 든 값(이메일처럼 보이는 값)은 버림. 유입 도메인은 호스트만(포트·경로 뗌, 최대 255자), 우리 사이트 도메인이면 비움. 잘못된 값은 오류 대신 그 칸만 비움
+통계가 깔끔, 개인정보 섞임을 막음(20-3 취지), 가입이 막히지 않음
+대소문자를 구분한 캠페인 이름은 합쳐짐
+#opt B
+그대로 저장
+원래 값을 보존
+"Instagram"과 "instagram"이 다른 줄로 셈, 개인정보가 섞일 수 있음
+#opt C
+형식이 틀리면 가입 400
+값이 엄격
+광고 주소 실수 하나로 가입이 막힘
+#rec A
+#reason 유입 값 때문에 가입이 실패하면 안 되고, 전체 URL을 저장하지 않는 회원 20-3과도 맞습니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-755)
+#apply 새 `member/service/JoinAttributions`(UTM: 앞뒤 공백 제거·소문자·200자, 제어 문자·`@` 값은 버림 / 유입 주소: 주소든 호스트든 호스트만·소문자·255자, 사용자 정보(`@`)가 든 주소는 버림), 우리 사이트 도메인은 설정값 `shop.member.attribution.own-domains`(기본 localhost, 127.0.0.1, monowave.test, 그 하위 도메인도, 환경 변수 `SHOP_OWN_DOMAINS`). 본문 칸에 길이 검사를 두지 않아 긴 값도 400이 아니라 자르거나 비운다. 반영 해석: 유입 도메인은 정의서 설명("UTM이 없는 자연 유입의 출처 도메인")대로 가입 직전 UTM 출처가 있으면 저장하지 않는다.
+
+@@IM-760
+#title OS 판정
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: `JOIN_OS_CD`(IOS, ANDROID, WINDOWS, MACOS, OTHER)를 어디서 정할지 정합니다.
+#ex
+예시: 아이폰 사파리로 가입하면 IOS.
+#opt A
+고객 앱이 보낸 값만 씀(주문 생성의 `osCd`와 같은 방식), 없으면 비움
+주문과 같은 규칙, 서버가 단순
+보내지 않으면 빔
+#opt B
+서버가 User-Agent에서 판정
+고객 앱 변경 없이 채워짐
+판정 규칙을 서버에 새로 둠, 주문과 방식이 다름
+#opt C
+보낸 값 우선, 없으면 User-Agent
+가장 많이 채워짐
+규칙이 둘
+#rec A
+#reason 주문 생성이 이미 고객 앱에서 `osCd`를 받으므로 같은 규칙을 씁니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-756)
+#apply 본문 `attribution.osCd`가 5개 값 중 하나(대소문자 무시)일 때만 저장. 반영 해석: 주문 생성은 틀린 값이면 400이지만 가입은 IM-759 A대로 가입을 막지 않으려고 모르는 값은 칸만 비운다.
+
+@@IM-761
+#title 유입 경로 조회 API
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: 관리자 회원 통계에서 유입 경로를 어떻게 꺼내 볼지 정합니다.
+#ex
+예시: 12-01~12-17 가입을 "가입 직전 출처 × 매체"로 묶으면 instagram/paid 12명, naver/cpc 7명, (direct) 30명.
+#opt A
+새 `GET /api/admin/stats/members/attribution?from&to&basis=JOIN|FIRST_VISIT&groupBy=SOURCE|SOURCE_MEDIUM|CAMPAIGN`과 엑셀 `/export`. 가입 일자 기준, 테스트 계정 제외, 탈퇴 회원 포함(가입 통계), 기간 ≤ 정책값 3개월(넘으면 400 `STAT_PERIOD_INVALID`), 권한 (`SYS_STAT_MEMBER`, `READ`)·엑셀 `EXPORT`. 줄마다 가입 수와 비율
+기존 통계 API 규칙과 같음, 첫 방문·가입 직전을 골라 봄
+API 2개를 더함
+#opt B
+기존 `/members` 응답에 유입 경로 표를 붙임
+API 수 그대로
+회원 통계는 최대 366일이라 기간 상한이 맞지 않음
+#opt C
+A에서 엑셀은 뺌
+작음
+다른 통계와 다름
+#rec A
+#reason 다른 통계 3개와 같은 모양(조회 + 엑셀)이고, 3개월 상한을 따로 지킬 수 있습니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-757)
+#apply `AdminStatController` `GET /api/admin/stats/members/attribution`·`/attribution/export`, `StatService.attribution`·`exportAttribution`, 매퍼 `StatMapper.attribution`(가입 유입 경로 행 + 회원 행, `TEST_ACCOUNT_YN = N`, `JOINED_AT` 기간, 가입 수 많은 순), 기본 basis JOIN·groupBy SOURCE, 응답 줄 `sourceNm`·(`mediumNm` 또는 `campaignNm`)·`joinCnt`·`joinRt`(전체 대비 %, 소수 첫째 자리 반올림). 기간은 from + 3개월 − 1일까지(09-07~12-06은 됨, 09-06부터 400), 오늘 이후 400. 엑셀 `stat_attribution_{from}_{to}.xlsx`, 작업 로그 `STAT_DOWNLOAD`(화면 `SYS_STAT_MEMBER`, 참고 JSON에 basis·groupBy). 통계 표가 없어 오늘 숫자 보충(live)은 없음.
+
+@@IM-762
+#title UTM 없는 가입을 묶는 방법
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: 출처 UTM이 비어 있는 가입을 어느 줄에 셀지 정합니다.
+#ex
+예시: 구글 검색으로 와 가입(UTM 없음, 도메인 google.com), 주소를 직접 쳐서 가입(둘 다 없음).
+#opt A
+출처가 없으면 유입 도메인을 출처 자리에 "google.com (referral)"로, 둘 다 없으면 "(direct)"
+자연 유입도 어디서 왔는지 보임(GA 방식)
+출처 줄에 두 종류가 섞임
+#opt B
+모두 "(none)" 한 줄
+단순
+자연 유입을 구분하지 못함
+#opt C
+세지 않음
+광고만 보임
+합계가 가입 수와 맞지 않음
+#rec A
+#reason 유입 도메인 칸(20-3)을 둔 목적이 자연 유입 출처를 보는 것이고, 합계도 가입 수와 맞습니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-758)
+#apply 출처 = UTM 출처 → 유입 도메인 + " (referral)" → "(direct)". 매체는 UTM 출처가 있으면 매체(없으면 "(not set)"), 유입 도메인만 있으면 "referral", 둘 다 없으면 "(none)". 캠페인은 UTM 출처가 있으면 캠페인(없으면 "(not set)"), 아니면 "(none)". 반영 해석: 첫 방문 기준(`FIRST_VISIT`)은 유입 도메인이 가입 세션 값이라 쓰지 않고 첫 방문 UTM이 없으면 "(direct)".
+
+@@IM-763
+#title 관리자 화면
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: 관리자 앱 회원 통계 쪽에 유입 경로 표를 이번에 함께 붙일지 정합니다.
+#ex
+예시: 회원 통계 쪽 아래에 "유입 경로" 구역(기준·묶음 선택, 표, 엑셀 단추)을 둡니다.
+#opt A
+백엔드만, 관리자 화면은 따로
+지금 요청(백엔드) 범위
+바로 눈으로 볼 수 없음
+#opt B
+관리자 회원 통계 쪽에 구역 하나를 더함(공용 표·`ExcelExportButton`·`BarChart` 재사용)
+끝까지 확인됨
+범위가 늘고 태그 트리를 먼저 확인받아야 함
+#opt C
+뒤로 미루고 메뉴얼만 고침
+-
+볼 곳이 없음
+#rec A
+#reason 요청이 백엔드이고, 화면은 프론트엔드 순서대로 태그 트리부터 확인받는 것이 규칙입니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-759)
+#apply 백엔드만. 관리자 앱 회원 통계 유입 경로 구역과 고객 앱 UTM 수집은 프론트엔드 계정 넘김(태그 트리부터).
+
+@@IM-764
+#title 데모·테스트
+#target 가입 유입 경로 수집·통계 조회 (구현)
+#what
+경위·질문 목록은 IM-757 경위.
+무엇을 정하나: 확인용 데이터를 어디에 둘지 정합니다.
+#ex
+예시: 데모 회원 13명 중 instagram/paid 4명, naver/cpc 3명, google.com 유입 2명, 나머지 direct.
+#opt A
+통합 테스트(저장·다듬기·묶음·기간 상한·권한, HTTP 1개)와 데모 생성기 회원 가입 행에 UTM 사례
+로컬 화면에서도 숫자가 보임
+데모 생성기를 고치므로 로컬 DB를 다시 만들 때 반영
+#opt B
+테스트만
+작음
+로컬 데모는 모두 (direct)
+#opt C
+테스트 데이터(`testdata/rows.py`)에도 넣음
+엑셀까지 맞음
+시드·테스트 데이터 엑셀까지 다시 만듦
+#rec A
+#reason 확인은 테스트로 하고, 데모는 통계 숫자가 보이게만 둡니다.
+#choice A
+#answer "a, a, a, a, a, a, a, a" (질문 때 IM-760)
+#apply 테스트: `MemberAuthTest.signupStoresAttribution`(다듬기·자르기·`@` 값 버림·호스트만·우리 도메인 비움·모르는 OS·제어 문자), `StatTest.attribution`(원천 행을 Java로 따로 묶은 값과 대조, 출처×매체·캠페인·첫 방문, 테스트 계정 제외, 3개월 경계, 내려받기 작업 로그, 테스트 데이터 회원 1·2·3의 가입 시각을 잠시 11-20으로 옮김)·`StatTest.http`(회원 조회 권한 관리자 7로 조회 200·내려받기 403), `MigrationTest` 공통코드 값 1,785. 데모 생성기 `ddl/demo_sql.py` `DEMO_ATTRIBUTION`(회원 6·7·8·11 UTM, 10 google.com, 12 search.naver.com, 9·13 직접, `db/demo/demo.sql` 8행). 기록 주: 데모 회원 6~13은 가입 일시가 2022~2026년으로 흩어져 있어, 이 중 최근 3개월에 드는 회원은 8뿐이다(질문 예시의 숫자와 다름, 더 앞선 기간을 고르면 나머지가 보임).

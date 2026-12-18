@@ -45,8 +45,13 @@
 
     <insert id="insertJoinAttribution">
         INSERT INTO MBR_JOIN_ATTRIBUTION (MEMBER_ID, JOIN_CHANNEL_CD, JOIN_LOGIN_TYPE_CD, JOIN_AGE_GROUP_CD, JOIN_OS_CD,
+                                          JOIN_UTM_SOURCE_VAL, JOIN_UTM_MEDIUM_VAL, JOIN_UTM_CAMPAIGN_VAL,
+                                          FIRST_VISIT_UTM_SOURCE_VAL, FIRST_VISIT_UTM_MEDIUM_VAL, FIRST_VISIT_UTM_CAMPAIGN_VAL, REFERRER_DOMAIN_VAL,
                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{memberId}, #{joinChannelCd}, #{joinLoginTypeCd}, #{joinAgeGroupCd}, #{joinOsCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        VALUES (#{memberId}, #{joinChannelCd}, #{joinLoginTypeCd}, #{joinAgeGroupCd}, #{joinOsCd},
+                #{joinUtmSourceVal}, #{joinUtmMediumVal}, #{joinUtmCampaignVal},
+                #{firstVisitUtmSourceVal}, #{firstVisitUtmMediumVal}, #{firstVisitUtmCampaignVal}, #{referrerDomainVal},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <select id="findIdByEmailHashes" resultType="long">

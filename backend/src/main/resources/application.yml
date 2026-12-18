@@ -170,6 +170,9 @@ shop:
       ADVERTISING_PLATFORM_SHARE: "2026-12-01"
       ANALYTICS_OVERSEAS_TRANSFER: "2026-12-01"
       REFUND_ACCOUNT_STORAGE: "2026-12-01"
+    # 가입 유입 경로 (구현 IM-759 A): 우리 사이트 도메인은 유입 도메인으로 저장하지 않는다 (그 하위 도메인도)
+    attribution:
+      own-domains: ${SHOP_OWN_DOMAINS:localhost,127.0.0.1,monowave.test}
     # 본인인증 업체 (IM-24 A). 업체 계약 전이라 가짜 구현(fake)만 있다
     identity-verification:
       client: fake

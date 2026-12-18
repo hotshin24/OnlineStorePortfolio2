@@ -137,6 +137,51 @@ class MemberAuthTest {
     }
 
     @Test
+    @DisplayName("가입 유입 경로: 고객 앱이 보낸 UTM·유입 주소·OS를 다듬어 저장하고 잘못된 값은 그 칸만 비운다 (구현 IM-758 A~IM-760 A)")
+    void signupStoresAttribution() throws Exception {
+        String email = "utm" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        String body = "{\"email\":\"" + email + "\",\"password\":\"Shop!2026pw\",\"consents\":" + CONSENTS + ",\"attribution\":{"
+                + "\"firstVisitUtmSource\":\" Naver \",\"firstVisitUtmMedium\":\"CPC\",\"firstVisitUtmCampaign\":\"winter?email=kim@test.com\","
+                + "\"joinUtmSource\":\"Instagram\",\"joinUtmMedium\":\"Paid_Social\",\"joinUtmCampaign\":\"" + "x".repeat(250) + "\","
+                + "\"referrer\":\"https://www.google.com/search?q=coat\",\"osCd\":\"ios\"}}";
+        MvcResult r = mvc.perform(post("/api/members/signup").header(CH, "MOBILE_WEB").cookie(verify(person("CI-" + UUID.randomUUID(), LocalDate.of(1995, 3, 14))))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+        String memberNo = JsonPath.read(r.getResponse().getContentAsString(), "$.memberNo");
+        Map<String, Object> ja = jdbc.queryForMap("SELECT a.* FROM MBR_JOIN_ATTRIBUTION a JOIN MBR_MEMBER m ON m.MEMBER_ID = a.MEMBER_ID WHERE m.MEMBER_NO = ?", memberNo);
+        assertThat(ja.get("FIRST_VISIT_UTM_SOURCE_VAL")).isEqualTo("naver");          // 앞뒤 공백 제거·소문자
+        assertThat(ja.get("FIRST_VISIT_UTM_MEDIUM_VAL")).isEqualTo("cpc");
+        assertThat(ja.get("FIRST_VISIT_UTM_CAMPAIGN_VAL")).isNull();                   // 이메일처럼 보이는 값은 버림
+        assertThat(ja.get("JOIN_UTM_SOURCE_VAL")).isEqualTo("instagram");
+        assertThat(ja.get("JOIN_UTM_MEDIUM_VAL")).isEqualTo("paid_social");
+        assertThat((String) ja.get("JOIN_UTM_CAMPAIGN_VAL")).hasSize(200);              // 200자로 자름
+        assertThat(ja.get("REFERRER_DOMAIN_VAL")).isNull();                             // 가입 직전 UTM이 있으면 유입 도메인은 저장하지 않음 (정의서 설명)
+        assertThat(ja.get("JOIN_OS_CD")).isEqualTo("IOS");
+        assertThat(ja.get("JOIN_CHANNEL_CD")).isEqualTo("MOBILE_WEB");
+
+        // UTM 없는 자연 유입: 호스트만, 우리 사이트(localhost)에서 온 것은 비움, 모르는 OS·제어 문자는 그 칸만 비움
+        String e2 = "ref" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        String b2 = "{\"email\":\"" + e2 + "\",\"password\":\"Shop!2026pw\",\"consents\":" + CONSENTS
+                + ",\"attribution\":{\"referrer\":\"HTTPS://Search.Naver.com:443/search?query=%EC%BD%94%ED%8A%B8\",\"osCd\":\"BEOS\",\"joinUtmMedium\":\"a\\u0007b\"}}";
+        MvcResult r2 = mvc.perform(post("/api/members/signup").header(CH, "PC").cookie(verify(person("CI-" + UUID.randomUUID(), LocalDate.of(1990, 1, 1))))
+                .contentType(MediaType.APPLICATION_JSON).content(b2)).andReturn();
+        assertThat(r2.getResponse().getStatus()).as(r2.getResponse().getContentAsString()).isEqualTo(201);
+        Map<String, Object> j2 = jdbc.queryForMap("SELECT a.* FROM MBR_JOIN_ATTRIBUTION a JOIN MBR_MEMBER m ON m.MEMBER_ID = a.MEMBER_ID WHERE m.MEMBER_NO = ?",
+                (String) JsonPath.read(r2.getResponse().getContentAsString(), "$.memberNo"));
+        assertThat(j2.get("REFERRER_DOMAIN_VAL")).isEqualTo("search.naver.com");
+        assertThat(j2.get("JOIN_OS_CD")).isNull();
+        assertThat(j2.get("JOIN_UTM_MEDIUM_VAL")).isNull();
+
+        String e3 = "own" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        MvcResult r3 = mvc.perform(post("/api/members/signup").header(CH, "PC").cookie(verify(person("CI-" + UUID.randomUUID(), LocalDate.of(1990, 1, 1))))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"" + e3 + "\",\"password\":\"Shop!2026pw\",\"consents\":" + CONSENTS
+                        + ",\"attribution\":{\"referrer\":\"http://localhost:3000/category\"}}")).andReturn();
+        assertThat(r3.getResponse().getStatus()).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT a.REFERRER_DOMAIN_VAL FROM MBR_JOIN_ATTRIBUTION a JOIN MBR_MEMBER m ON m.MEMBER_ID = a.MEMBER_ID WHERE m.MEMBER_NO = ?",
+                String.class, (String) JsonPath.read(r3.getResponse().getContentAsString(), "$.memberNo"))).isNull();
+    }
+
+    @Test
     @DisplayName("가입: 본인인증 쿠키가 없거나 이미 쓴 결과면 거부")
     void signupNeedsUnusedVerification() throws Exception {
         MvcResult none = mvc.perform(post("/api/members/signup").header(CH, "PC").contentType(MediaType.APPLICATION_JSON).content(signupBody("a@example.com"))).andReturn();

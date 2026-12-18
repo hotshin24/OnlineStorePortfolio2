@@ -34,6 +34,8 @@ public class StatService {
     public static final String JOB_PRD = "PRD_SALES_AGGREGATE";
     private static final Set<String> CHANNELS = Set.of("PC", "MOBILE_WEB", "APP");
     private static final Set<String> GROUP_BY = Set.of("SKU", "STYLE", "CATEGORY", "BRAND");
+    private static final Set<String> ATTR_BASIS = Set.of("JOIN", "FIRST_VISIT");
+    private static final Set<String> ATTR_GROUP_BY = Set.of("SOURCE", "SOURCE_MEDIUM", "CAMPAIGN");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public record Period(LocalDate from, LocalDate to) {}
@@ -42,10 +44,13 @@ public class StatService {
     private final StatProperties props;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
+    private final com.shop.common.code.PolicyValues policy;
     private final Clock clock;
 
-    public StatService(StatMapper mapper, StatProperties props, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public StatService(StatMapper mapper, StatProperties props, AdminAuthorization authz, ActionLogWriter actionLog,
+                       com.shop.common.code.PolicyValues policy, Clock clock) {
         this.mapper = mapper;
+        this.policy = policy;
         this.props = props;
         this.authz = authz;
         this.actionLog = actionLog;
@@ -81,6 +86,27 @@ public class StatService {
     @Transactional
     public List<Map<String, Object>> members(LocalDate from, LocalDate to, String channel) {
         return memberRows(period(from, to, props.maxMemberDays()), channel(channel));
+    }
+
+    /**
+     * 가입 유입 경로 (ST-23 A, 구현 IM-761 A·IM-762 A). 통계 테이블 없이 가입 유입 경로 행을 바로 묶는다. 기간은 정책값
+     * STAT_UTM_QUERY_MAX_PERIOD(개월) 이하, 줄마다 가입 수와 전체 대비 비율(소수 첫째 자리, 반올림)
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> attribution(LocalDate from, LocalDate to, String basis, String groupBy) {
+        int months = policy.number(com.shop.common.code.PolicyKey.STAT_UTM_QUERY_MAX_PERIOD);
+        Period p = period(from, to, Integer.MAX_VALUE);
+        if (to.isAfter(from.plusMonths(months).minusDays(1)))
+            throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "유입 경로는 한 번에 " + months + "개월까지 조회할 수 있습니다.");
+        String b = basis == null || basis.isBlank() ? "JOIN" : basis;
+        String g = groupBy == null || groupBy.isBlank() ? "SOURCE" : groupBy;
+        if (!ATTR_BASIS.contains(b)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "기준은 JOIN, FIRST_VISIT 중 하나입니다.");
+        if (!ATTR_GROUP_BY.contains(g)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "묶음 기준은 SOURCE, SOURCE_MEDIUM, CAMPAIGN 중 하나입니다.");
+        List<Map<String, Object>> rows = mapper.attribution(p.from(), p.to(), b, g).stream().map(StatService::camel).toList();
+        long total = rows.stream().mapToLong(r -> ((Number) r.get("joinCnt")).longValue()).sum();
+        for (Map<String, Object> r : rows)
+            r.put("joinRt", BigDecimal.valueOf(((Number) r.get("joinCnt")).longValue() * 100.0 / total).setScale(1, java.math.RoundingMode.HALF_UP));
+        return rows;
     }
 
     @Transactional
@@ -119,6 +145,13 @@ public class StatService {
     public Export exportMembers(long adminUserId, LocalDate from, LocalDate to, String channel, String ip) {
         List<Map<String, Object>> rows = members(from, to, channel);
         return export(adminUserId, "SYS_STAT_MEMBER", "members", from, to, rows, StatExcel.MEMBERS, Map.of("channel", String.valueOf(channel)), ip);
+    }
+
+    @Transactional
+    public Export exportAttribution(long adminUserId, LocalDate from, LocalDate to, String basis, String groupBy, String ip) {
+        List<Map<String, Object>> rows = attribution(from, to, basis, groupBy);
+        return export(adminUserId, "SYS_STAT_MEMBER", "attribution", from, to, rows, StatExcel.ATTRIBUTION,
+                Map.of("basis", basis == null ? "JOIN" : basis, "groupBy", groupBy == null ? "SOURCE" : groupBy), ip);
     }
 
     @Transactional

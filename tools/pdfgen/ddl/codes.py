@@ -270,7 +270,7 @@ def policies(G):
                           ('ntf', 'NOTIFICATION_POLICY', '알림 정책 기준값', 'Notification Policy Threshold'), ('stat', 'STAT_POLICY', '통계 정책 기준값', 'Statistics Policy Threshold')):
         g = G[d]; gid = g['GID'].get(gc) if 'GID' in g and gc in g['GID'] else g['PGID']
         cid = lambda k: g['CODEID'].get((gc, k)) or g['CODEID'][k]
-        ph3 = {'NIGHT_AD_START_TIME': '3차', 'NIGHT_AD_END_TIME': '3차', 'STAT_UTM_QUERY_MAX_PERIOD': '2차'}
+        ph3 = {'NIGHT_AD_START_TIME': '3차', 'NIGHT_AD_END_TIME': '3차'}   # UTM 조회 기간은 구현 IM-757 A로 1차 (가입 유입 경로 조회, 주문 UTM은 2차 그대로)
         out.append(dict(gid=gid, gc=gc, ko=ko, en=en, own='SYS', vals=[row(gc, cid(r[0]), r[0], r[1], r[2], r[3], r[4], tt(r[4], r[3]), '', '', r[6], r[5], [], ph3.get(r[0], '1차')) for r in g['POLICY']]))
     g = G['sys']
     out.append(dict(gid=g['GID']['SYSTEM_POLICY'], gc='SYSTEM_POLICY', ko='시스템 정책 기준값', en='System Policy Threshold', own='SYS',
