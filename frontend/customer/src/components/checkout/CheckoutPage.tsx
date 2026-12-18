@@ -21,6 +21,7 @@ import form from "@/components/ui/Form.module.css";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { PostcodeDialog } from "./PostcodeDialog";
 import styles from "./Checkout.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 type BagSku = components["schemas"]["BagSku"];
 
@@ -162,7 +163,7 @@ export function CheckoutPage() {
   };
   const addressOk = Object.values(problems).every((p) => !p) && !!d.roadAddr;
 
-  if (session.status === "unknown") return <p className={styles.state}>Loading…</p>;
+  if (session.status === "unknown") return <Loading />;
   if (session.status === "signedOut")
     return (
       <div className={styles.state}>

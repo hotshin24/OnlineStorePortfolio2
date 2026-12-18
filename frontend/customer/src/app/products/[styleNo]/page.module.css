@@ -3,10 +3,6 @@
   padding-block: var(--sp20) var(--sp80);
 }
 
-.skeleton {
-  min-height: 900px;
-}
-
 .breadcrumb {
   margin-bottom: var(--sp20);
 }

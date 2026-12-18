@@ -12,6 +12,7 @@ import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // ④ Order Details (시안 .orderDetails 상태별, 설계 주문상세 화면, 구현 IM-510~IM-512·IM-516).
 // 취소 버튼은 서버 판정 cancelable일 때만 (IM-512 A), 운송장은 창고를 떠난 출고만 (IM-511 A), 결제 대기는 Pay now (IM-516 A).
@@ -82,7 +83,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         </p>
       </>
     );
-  if (!order) return <p className={styles.text}>Loading…</p>;
+  if (!order) return <Loading />;
 
   const items = order.items ?? [];
   const waybills = order.waybills ?? [];

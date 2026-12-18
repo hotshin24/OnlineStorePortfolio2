@@ -1,0 +1,9 @@
+/* 공용 불러오는 중 글자 (고객 12, IM-752 A) */
+.loading {
+  margin: 0;
+  padding-block: var(--sp60);
+  font-size: var(--fs14);
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-text-sub);
+}

@@ -1,0 +1,33 @@
+/* 상품 상세 뼈대 배치 (고객 12): 사진 칸은 상세 Gallery와 같은 700:880 (IM-411 A) */
+.page {
+  padding-block: var(--sp20) var(--sp80);
+}
+
+.crumb {
+  width: 220px;
+  margin-bottom: var(--sp20);
+}
+
+.image {
+  aspect-ratio: 700 / 880;
+}
+
+.buy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+}
+
+.name {
+  height: 30px;
+  width: 80%;
+}
+
+.sizes {
+  height: 40px;
+  margin-top: var(--sp20);
+}
+
+.button {
+  height: 50px;
+}

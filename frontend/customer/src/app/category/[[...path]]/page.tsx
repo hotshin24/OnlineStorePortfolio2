@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { categoryCopy } from "@/config/categoryCopy";
-import { getCategories, getProductPage } from "@/lib/catalog";
+import { BackendError, getCategories, getProductPage } from "@/lib/catalog";
 import { categoryHref, categoryTrail, visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
 import { LIST_PAGE_SIZE, type Gender, type ProductSort } from "@/lib/product";
 import { ProductGrid } from "@/components/listing/ProductGrid";
 import { SortSelect } from "@/components/listing/SortSelect";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
+import { ListingSkeleton } from "@/components/listing/ListingSkeleton";
 import styles from "./page.module.css";
 
 // 고객 03 상품 목록 (시안 listCardSlotPage*, 화면 상품목록_화면.pdf). /category = 전체, /category/OUTER/COAT = 그 분류와 하위 분류.
@@ -42,7 +43,7 @@ function listHref(pathKey: string | null, gender: Gender | null, sort: ProductSo
 
 export default function CategoryPage(props: Props) {
   return (
-    <Suspense fallback={<div className={`container ${styles.skeleton}`} aria-hidden="true" />}>
+    <Suspense fallback={<ListingSkeleton />}>
       <Listing {...props} />
     </Suspense>
   );
@@ -59,7 +60,11 @@ async function Listing({ params, searchParams }: Props) {
 
   const tree = visibleTree(await getCategories(channel));
   const trail = pathKey ? categoryTrail(tree, pathKey) : [];
-  if (pathKey && trail.length === 0) notFound();
+  if (pathKey && trail.length === 0) {
+    // 분류 트리가 비었으면 백엔드를 읽지 못한 것: 없는 분류(404)가 아니라 오류 쪽으로 (고객 12, IM-750 B)
+    if (tree.length === 0) throw new BackendError("category tree");
+    notFound();
+  }
   const current = trail.at(-1);
   const subcats = current ? (current.children ?? []) : tree;
   const title = current?.name ?? "All Products";

@@ -8,6 +8,7 @@ import type { Gender } from "@/lib/product";
 import { ProductView } from "@/components/detail/ProductView";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
+import { DetailSkeleton } from "@/components/detail/DetailSkeleton";
 import styles from "./page.module.css";
 
 // 고객 04 상품 상세 (시안 detailPageContainer, 화면 상품상세_화면.pdf ①~⑭, 구현 IM-411~IM-418).
@@ -21,9 +22,7 @@ type Props = {
 export default function ProductPage(props: Props) {
   return (
     <Suspense
-      fallback={
-        <div className={`container ${styles.skeleton}`} aria-hidden="true" />
-      }
+      fallback={<DetailSkeleton />}
     >
       <Detail {...props} />
     </Suspense>

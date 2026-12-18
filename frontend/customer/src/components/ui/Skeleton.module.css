@@ -1,0 +1,38 @@
+/*
+ * 공용 뼈대 (고객 12, IM-751 A): 쪽을 옮기는 동안 그 쪽 모양의 자리. 색은 --c-surface, 천천히 밝아졌다 어두워짐.
+ * 움직임을 줄이도록 설정한 사용자에게는 움직이지 않는다.
+ */
+.block {
+  display: block;
+  background: var(--c-surface);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.line {
+  composes: block;
+  height: 14px;
+}
+
+.short {
+  width: 40%;
+}
+
+.half {
+  width: 60%;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+  }
+}

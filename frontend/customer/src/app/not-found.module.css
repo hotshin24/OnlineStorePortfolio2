@@ -1,0 +1,15 @@
+/* 404 쪽 New In 줄 (고객 12, IM-749 B): 메인 상품 줄 제목과 같은 글자 */
+.rail {
+  padding-block: 0 var(--sp80);
+}
+
+.title {
+  margin: 0 0 var(--sp25);
+  font-family: var(--font-serif);
+  font-size: var(--fs28);
+  font-weight: 400;
+  line-height: 34px;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--c-text);
+}

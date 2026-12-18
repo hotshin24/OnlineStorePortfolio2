@@ -3,10 +3,6 @@
   padding-block: var(--sp30) var(--sp90);
 }
 
-.skeleton {
-  min-height: 900px;
-}
-
 /* 경로 표시: 시안 nav ol, 마지막 칸은 현재 쪽 */
 .breadcrumb {
   margin-bottom: var(--sp30);

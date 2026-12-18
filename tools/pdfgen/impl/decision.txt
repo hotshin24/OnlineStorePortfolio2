@@ -21654,3 +21654,107 @@ DB 이벤트라 파일을 지울 수 없다. 사진 정리는 계속 빠진다
 #choice B
 #answer "a, a, b" (IM-746~IM-748)
 #apply 교체본의 `REPLACES_STYLE_MEDIA_ID`를 비우고(수정 행위자 `BATCH`·`PRD_RETENTION_PURGE`) 옛 행을 지움. 편집본이 가리키는 원본은 남기고, 둘 다 기한이 지났으면 번호가 큰 편집본부터 지워 같은 실행에서 함께 지워짐. 반영 해석: 세트 구성의 미리보기 사진 칸도 비움(삭제한 사진은 화면이 이미 빈 칸처럼 다룸, 상품 PC-158 A). 설계는 상품 PC-358로 PC-179 A를 바꿈.
+
+@@IM-749
+#title 404 쪽에 보일 것
+#target 고객 12 오류·빈 쪽 (프론트엔드)
+#what
+경위: 사용자 "프론트 작업 다음 진행 제안해" → 제안 A(고객 12 오류·빈 쪽), B(관리자 12 회원 계정 처리), C(관리자 14~17 넓은 화면 점검), D(프론트엔드 자동 테스트 기반) → "a".
+질문을 낼 때 알린 말(원문): 고객 12 오류·빈 쪽의 태그 트리 초안과 질문 4개입니다. 시안(jw-anderson)에는 404·오류 쪽이 없어서 모양은 기존 쪽의 토큰과 공용 컴포넌트를 씁니다.
+지금 상태 (코드를 읽고 확인한 것): `app/`에 `not-found`·`error`·`loading`이 하나도 없습니다. 없는 주소, 없는 분류, 없는 품번이면 Next 기본 404(헤더·푸터가 있는 흰 화면에 "404 This page could not be found.")가 뜹니다. `lib/catalog.ts`는 백엔드 오류를 모두 삼킵니다. 백엔드가 꺼지면 메인과 목록은 상품이 0개로 보이고, 상품 상세는 404로 보입니다. 장애가 "없는 상품"처럼 보이는 셈입니다. 기다리는 동안의 표시는 쪽마다 따로 있습니다. 메인 뼈대(`HomeSections` `.skeleton`)가 1곳 있고, "Loading…" 글자는 5곳(체크아웃, 주문 완료, 내 정보, 주문 상세, 목록 Load more)에서 각자 씁니다.
+태그 트리 초안: `app/not-found.tsx`(루트 레이아웃 안, 헤더·푸터 유지, title "Page not found") → 새 공용 `components/ui/StatePage.tsx`(p.code "404", h1 "Page not found", p 안내 문장, 버튼 "Back to Home" → /, "Shop New In" → /category?sort=NEW, Q1 B면 ProductRail "New In" 4개), `app/error.tsx`("use client", StatePage, h1 "Something went wrong", 버튼 "Try again" → reset(), "Back to Home"), `app/global-error.tsx`(레이아웃까지 실패한 경우, html·body를 따로 둠), [Q3] loading.tsx, [Q4] 새 공용 `components/ui/Loading.tsx`.
+질문 목록: Q1 404 쪽에 무엇을 보이나, Q2 백엔드 장애를 "없음"과 구분하나, Q3 쪽을 옮길 때 로딩 표시, Q4 "Loading…" 글자 5곳을 공용으로 바꾸나 (기록 번호 IM-749~IM-752).
+무엇을 정하나: 404 쪽의 내용 범위입니다.
+#ex
+예시: 고객이 `/products/MW26FWXX999`(없는 품번)로 들어오면 안내 문구와 버튼만 볼지, 그 아래 신상품 4개도 볼지 정합니다.
+#opt A
+문구 + 버튼 2개
+가장 단순하고, 백엔드가 꺼져도 똑같이 보임
+다른 곳으로 이동할 계기가 버튼뿐
+#opt B
+A + New In 상품 줄 4개 (기존 `ProductRail`)
+이탈을 줄임, 새 코드 없이 공용 컴포넌트를 씀
+백엔드가 꺼지면 줄이 비므로 그때는 줄을 숨겨야 함
+#opt C
+A + 대분류 7개 링크 줄
+쇼핑을 이어 가기 쉬움
+헤더 메뉴와 같은 내용이 겹침
+#rec B
+#reason 쇼핑몰 404는 상품을 보여 주는 것이 흔하고, 메인에서 쓰는 줄을 그대로 쓰면 됩니다. 상품이 0개면 줄을 그리지 않습니다.
+#choice B
+#answer "b, b, a, a" (IM-749~IM-752)
+#apply `app/not-found.tsx`: 새 공용 `components/ui/StatePage.tsx`·`StatePage.module.css`(코드·제목·문장·버튼 줄, 버튼은 공용 Button.module.css `dark`·`line`), 버튼 Back to Home(/)·Shop New In(/category, 기본 정렬이 신상품이라 `?sort=NEW`는 넣지 않음), 아래 New In 줄은 목록 API 신상품 4개를 공용 `ProductRail`로(Suspense 안, 0개면 그리지 않음, `not-found.module.css`는 제목 글자만). 루트 레이아웃 안이라 헤더·푸터·장바구니 서랍 그대로, 없는 주소는 응답 404·쪽 제목 "Page not found | MONOWAVE". 화면 안에서 `notFound()`로 뜬 404(없는 품번·분류)는 스트리밍이 시작된 뒤라 응답 200 + noindex(Next 규칙). 확인: PC 1440px·모바일 500px.
+
+@@IM-750
+#title 백엔드 장애와 "없음" 구분
+#target 고객 12 오류·빈 쪽 (프론트엔드)
+#what
+경위·질문 목록은 IM-749 경위.
+무엇을 정하나: 서버 쪽 상품 조회(`lib/catalog.ts`)에서 오류가 났을 때의 처리입니다.
+#ex
+예시: 백엔드(8089)가 꺼진 채 `/products/MW26FWCT101`을 열면, 지금은 "Page not found"가 뜹니다.
+#opt A
+모든 조회가 오류를 던져 `error.tsx`. 상세는 응답 404일 때만 `notFound()`
+장애와 없음이 정확히 갈림
+메뉴 분류 조회 하나가 실패해도 모든 쪽이 오류 쪽이 됨
+#opt B
+상세·목록 첫 쪽만 오류를 던지고, 메뉴 분류와 메인 상품 줄은 지금처럼 빈 채로 둠
+쪽의 주인 데이터만 엄격하게 보고, 헤더·메인은 살아 있음
+메인에서는 장애가 빈 줄로만 보임
+#opt C
+지금 그대로
+고칠 것이 없음
+장애가 404로 보이는 문제가 남음
+#rec B
+#reason 상품 상세가 장애 때 404로 보이는 것만 확실히 막고, 헤더 메뉴나 메인 줄 하나 때문에 쪽 전체가 오류가 되지는 않게 합니다.
+#choice B
+#answer "b, b, a, a" (IM-749~IM-752)
+#apply `lib/catalog.ts`: 새 `BackendError`. `getProductDetail`은 응답 404면 null(쪽 404), 그 밖의 오류·연결 실패는 던짐. `getProductPage`(목록 첫 쪽)도 던짐. `app/error.tsx`(공용 StatePage, Something went wrong, Try again = Next 16의 `retry()`로 다시 읽어 그림, Back to Home), `app/global-error.tsx`(전역 CSS가 들어가지 않아 토큰 값을 글자로 적은 최소 모양). 반영 해석: ① 목록 쪽은 분류 트리가 비면(백엔드를 읽지 못함) 없는 분류(404)가 아니라 오류로 던짐. ② 확인 중 찾은 결함: 메뉴 분류·메인 줄·배송 정책 조회가 `"use cache"` 함수 안에서 실패를 빈 값으로 바꿔 빈 메뉴가 몇 분 캐시되어, 백엔드가 살아나도 메뉴가 비고 목록이 계속 오류였음(이번 작업 전부터 있던 문제). 캐시 함수는 실패를 던지고 빈 값으로 바꾸는 것은 캐시 밖 함수가 함(`fetchCategories`·`fetchProducts`·`fetchDeliveryPolicy`). 확인: 백엔드를 끄고 상세·목록 → 오류 쪽, 메인·헤더는 빈 채로 살아 있음, 백엔드를 켜고 Try again → 목록 정상.
+
+@@IM-751
+#title 쪽을 옮길 때 로딩 표시
+#target 고객 12 오류·빈 쪽 (프론트엔드)
+#what
+경위·질문 목록은 IM-749 경위.
+무엇을 정하나: 서버가 쪽을 만드는 동안 보일 자리입니다.
+#ex
+예시: 목록에서 상품 카드를 눌러 상세가 뜨기까지 0.5초 동안 보이는 화면입니다.
+#opt A
+목록·상세에 그 모양의 뼈대(`category/.../loading.tsx` 카드 격자 8칸, `products/[styleNo]/loading.tsx` 사진 칸 + 정보 칸), 나머지는 없음
+쪽 모양이 미리 보여 화면이 덜 흔들림
+쪽 모양을 바꾸면 뼈대도 함께 고쳐야 함
+#opt B
+루트 `loading.tsx` 하나(가운데 공용 Loading)
+파일 하나로 끝남
+모든 이동에서 같은 글자가 깜빡임
+#opt C
+만들지 않음(지금처럼)
+고칠 것이 없음
+느린 이동에서 앞 쪽이 멈춘 것처럼 보임
+#rec A
+#reason 이동이 가장 많은 두 쪽만 뼈대를 두고, 뼈대 색·움직임은 메인 `.skeleton`을 공용으로 옮겨 같이 씁니다.
+#choice A
+#answer "b, b, a, a" (IM-749~IM-752)
+#apply 새 공용 `components/ui/Skeleton.module.css`(`block`·`line`·`short`·`half`, 색 `--c-surface`, 1.6초 밝기 변화, 움직임 줄이기 설정이면 멈춤)와 `components/product/CardSkeleton`(정사각형 사진 + 두 줄). `listing/ListingSkeleton`(경로·제목·탭 줄·카드 8칸, 격자는 `ProductGrid.module.css` 그대로)·`detail/DetailSkeleton`(사진 칸 700:880 + 구매 칸, 배치는 `ProductView.module.css` `.top`). 두 쪽의 `loading.tsx`와 쪽 안 Suspense 대체 화면이 같은 컴포넌트를 씀(전에는 높이만 있는 빈 div). 메인 상품 줄 뼈대 `RailSkeleton`도 제목 자리 + 카드 4장으로. 반영 해석: 메인 `.skeleton`은 색·움직임 없이 높이만 있어서, 옮긴 것이 아니라 새 공용을 만들고 메인도 그것을 씀. 뼈대 안에 화면 읽기용 "Loading products…/Loading product…"(`Form.module.css` `srOnly`, role="status").
+
+@@IM-752
+#title "Loading…" 글자 공용화
+#target 고객 12 오류·빈 쪽 (프론트엔드)
+#what
+경위·질문 목록은 IM-749 경위.
+무엇을 정하나: 프론트엔드 공통 규칙(같은 UI는 공용 하나)을 이번에 적용할지입니다.
+#ex
+예시: 체크아웃은 `styles.state`, 내 정보는 `styles.text`로 각자 글자 크기·여백이 다릅니다.
+#opt A
+새 공용 `ui/Loading.tsx`(문구 + `role="status"`)로 5곳을 바꿈
+모양·접근성이 하나로 맞음
+이번 작업 범위가 조금 늘어남
+#opt B
+그대로 둠
+범위가 작음
+같은 UI가 5벌로 남음
+#rec A
+#reason 공통 규칙에 맞고, 화면 읽기 프로그램에도 "불러오는 중"이 알려집니다.
+#choice A
+#answer "b, b, a, a" (IM-749~IM-752)
+#apply 새 공용 `components/ui/Loading.tsx`·`Loading.module.css`(가운데 `--fs14` `--c-text-sub`, 위아래 `--sp60`, `role="status"`). 기록 주: 질문 때 5곳으로 알렸으나 다시 세니 상태 글자가 8곳(체크아웃, 주문 완료, 내 정보, 정보 변경, 탈퇴, 수신 동의, 주문 목록, 주문 상세)이라 8곳 모두 바꿈. 목록 Load more 단추 안의 "Loading…"은 단추 이름이라 그대로.

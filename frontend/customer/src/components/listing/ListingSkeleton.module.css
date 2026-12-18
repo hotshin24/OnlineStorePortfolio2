@@ -1,0 +1,19 @@
+/* 상품 목록 뼈대 배치 (고객 12): 목록 쪽(app/category/.../page.module.css .page)과 같은 위아래 여백 */
+.page {
+  padding-block: var(--sp30) var(--sp90);
+}
+
+.crumb {
+  width: 160px;
+  margin-bottom: var(--sp30);
+}
+
+.title {
+  width: 220px;
+  height: 34px;
+  margin: 0 auto var(--sp30);
+}
+
+.bar {
+  margin-bottom: var(--sp30);
+}

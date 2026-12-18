@@ -12,6 +12,7 @@ import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import form from "@/components/ui/Form.module.css";
 import { useAccount } from "./AccountShell";
 import styles from "./Account.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // ② Edit Information (시안 .editInformation, 구현 IM-513 A): 폼 4개. 이름·휴대폰은 본인인증 값이라 읽기만 하고 다시 인증으로 바꾼다.
 // 성별 칸은 회원 칸이 없어 두지 않음. 각 폼은 따로 저장한다.
@@ -63,7 +64,7 @@ export function EditInformation() {
     if (me && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [me]);
 
-  if (!me) return <p className={styles.text}>Loading…</p>;
+  if (!me) return <Loading />;
   const blocked = session.identityReverificationRequired === true;
   return (
     <>

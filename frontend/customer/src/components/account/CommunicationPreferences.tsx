@@ -7,6 +7,7 @@ import type { ApiError } from "@/lib/auth";
 import { ymd } from "@/lib/orderStatus";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // My Profile Communication Preferences (시안 .myProfile 마지막 div, 구현 IM-534 A~IM-537 A).
 // 가입 때 받은 선택 동의 8개 + 이용·제공 내역 통지 (IM-535 C), Save 버튼으로 바뀐 것만 한 번에 (IM-536 A),
@@ -51,7 +52,7 @@ export function CommunicationPreferences() {
   }, []);
 
   if (failed) return null;   // 탈퇴 유예 중 등 조회가 막히면 구역을 그리지 않음
-  if (!saved) return <p className={styles.text}>Loading…</p>;
+  if (!saved) return <Loading />;
 
   const nightAllowed = !!draft.ADVERTISING_SMS || !!draft.ADVERTISING_PUSH;
   const value = (item: string) => (item === "NIGHT_ADVERTISING" ? !!draft[item] && nightAllowed : !!draft[item]);

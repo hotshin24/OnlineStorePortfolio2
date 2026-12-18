@@ -12,6 +12,7 @@ import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Checkout.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // 고객 07 주문 완료 (시안 checkoutCompleted.html, 구현 IM-493 A): 주문 상세 API로 그리고,
 // 결제를 마친 주문이면 그 SKU 줄을 장바구니에서 뺀다 (주문 OC-367 A). 새로 고침해도 주문 내용이 다시 보인다.
@@ -44,7 +45,7 @@ export function OrderComplete() {
         </Link>
       </div>
     );
-  if (!order) return <p className={styles.state}>Loading…</p>;
+  if (!order) return <Loading />;
 
   const paid = order.items?.some((i) => PAID.has(i.orderItemStatusCd ?? "")) ?? false;
   const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);

@@ -1,0 +1,11 @@
+/* 상품 카드 뼈대 배치 (고객 12): 카드처럼 정사각형 사진 (IM-364 A) */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+}
+
+.image {
+  aspect-ratio: 1;
+  margin-bottom: var(--sp05);
+}

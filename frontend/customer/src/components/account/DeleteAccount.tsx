@@ -10,6 +10,7 @@ import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
 import { useAccount } from "./AccountShell";
 import styles from "./Account.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // 탈퇴 신청 쪽 /account/delete (구현 IM-515 B: 시안에 없는 쪽을 따로 둠). 비밀번호를 다시 받고(C-298 A), 사유는 고르지 않아도 된다(C-153 B).
 // 끝나지 않은 주문·환불이 있으면 확정이 미뤄진다는 안내(C-297 A)와 유예 기간 중 철회를 알린다.
@@ -23,7 +24,7 @@ export function DeleteAccount() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<WithdrawalView | null>(null);
 
-  if (!me) return <p className={styles.text}>Loading…</p>;
+  if (!me) return <Loading />;
   const ready = password.length > 0 && agree && (reason !== "OTHER" || other.trim().length > 0);
 
   async function submit(e: FormEvent) {

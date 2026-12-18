@@ -10,6 +10,7 @@ import { ORDER_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
+import { Loading } from "@/components/ui/Loading";
 
 // ③ Order and Returns (시안 .orderList, 설계 주문목록 화면, 구현 IM-510 A): 기간 1·3(기본)·6·12개월 (CM-45 A, ?months=),
 // 결제 대기 주문은 결제 기한과 Pay now (IM-516 A). 목록은 주문 행만 읽어 취소·환불·배송 조회는 상세에서 본다.
@@ -82,7 +83,7 @@ export function OrderList() {
         </p>
       )}
       {orders === null ? (
-        <p className={styles.text}>Loading…</p>
+        <Loading />
       ) : orders.length === 0 ? (
         !error && <p className={styles.empty}>No orders in this period.</p>
       ) : (

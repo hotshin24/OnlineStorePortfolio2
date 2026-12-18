@@ -7,6 +7,9 @@ import { getCategories, getProducts } from "@/lib/catalog";
 import { categoryHref, visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
 import { ProductRail } from "@/components/product/ProductRail";
+import { CardSkeleton } from "@/components/product/CardSkeleton";
+import grid from "@/components/listing/ProductGrid.module.css";
+import sk from "@/components/ui/Skeleton.module.css";
 import styles from "./HomeSections.module.css";
 
 // 메인 블록 (고객 02 메인, IM-353 B). 상품 줄은 요청 채널로 목록 API를 부르므로 Suspense 안에서 그린다.
@@ -30,8 +33,21 @@ export async function NewInRail({ rail }: { rail: Rail }) {
   );
 }
 
+/** 메인 상품 줄 뼈대 (고객 12, IM-751 A): 제목·설명 자리 + 카드 4장 (공용 Skeleton·CardSkeleton) */
 export function RailSkeleton() {
-  return <div className={`container ${styles.section} ${styles.skeleton}`} aria-hidden="true" />;
+  return (
+    <div className={`container ${styles.section}`} aria-hidden="true">
+      <span className={`${sk.block} ${styles.skeletonTitle}`} />
+      <span className={`${sk.line} ${styles.skeletonLead}`} />
+      <ul className={grid.grid}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <li key={i}>
+            <CardSkeleton />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function EditorialBanner({ banner }: { banner: Banner }) {

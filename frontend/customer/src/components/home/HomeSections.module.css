@@ -23,8 +23,16 @@
   color: var(--c-text);
 }
 
-.skeleton {
-  height: 760px;
+/* 상품 줄 뼈대 (고객 12, IM-751 A): 제목·설명 자리, 카드는 공용 CardSkeleton */
+.skeletonTitle {
+  width: 240px;
+  height: 34px;
+  margin: 0 auto var(--sp25);
+}
+
+.skeletonLead {
+  width: 60%;
+  margin: 0 auto var(--sp30);
 }
 
 /* 에디토리얼 배너 (시안 .floatingBox): 화면 폭 전체 베이지 띠, 모바일·태블릿은 글 → 버튼 → 이미지 */

@@ -1,0 +1,61 @@
+/* 공용 안내 쪽 (고객 12): 404·오류. 값은 토큰만 (프론트엔드 공통 규칙). 배치만 둔다 */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block: var(--sp100) var(--sp80);
+  text-align: center;
+}
+
+.code {
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-serif);
+  font-size: var(--fs40);
+  line-height: 1;
+  color: var(--c-text-muted);
+}
+
+.title {
+  margin: 0 0 var(--sp15);
+  font-family: var(--font-serif);
+  font-size: var(--fs28);
+  font-weight: 400;
+  line-height: 34px;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.text {
+  margin: 0 0 var(--sp40);
+  max-width: 480px;
+  font-size: var(--fs14);
+  line-height: 20px;
+  color: var(--c-text-sub);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+  width: 100%;
+  max-width: 300px;
+}
+
+.primary {
+  composes: btn dark from "./Button.module.css";
+}
+
+.secondary {
+  composes: btn line from "./Button.module.css";
+}
+
+@media (min-width: 768px) {
+  .actions {
+    flex-direction: row;
+    max-width: 520px;
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+}

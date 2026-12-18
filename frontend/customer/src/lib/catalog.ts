@@ -7,17 +7,30 @@ import type { SalesChannel } from "./channel";
 // 서버에서 백엔드를 바로 부른다(브라우저는 같은 출처 /api/**를 부르고 Next가 넘김, IM-343 A).
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8089";
 
+/** 쪽의 주인 데이터를 읽지 못했을 때 (백엔드 오류·꺼짐). 오류 쪽이 받는다 (고객 12, IM-750 B). 메뉴·메인 줄은 던지지 않고 빈 채로 둔다 */
+export class BackendError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BackendError";
+  }
+}
+
 /** 메뉴용 관리 분류 트리 (구현 IM-350 A). 분류는 자주 바뀌지 않아 몇 분 캐시한다. 백엔드가 꺼져 있으면 빈 메뉴 */
 export async function getCategories(channel: SalesChannel): Promise<CategoryNode[]> {
-  "use cache";
-  cacheLife("minutes");
+  // 실패는 캐시 밖에서 빈 목록으로 바꾼다: 캐시 안에서 바꾸면 빈 메뉴가 몇 분 캐시되어 백엔드가 살아나도 비어 있다 (고객 12)
   try {
-    const res = await fetch(`${backendUrl}/api/categories`, { headers: { "X-Sales-Channel": channel } });
-    if (!res.ok) return [];
-    return (await res.json()) as CategoryNode[];
+    return await fetchCategories(channel);
   } catch {
     return [];
   }
+}
+
+async function fetchCategories(channel: SalesChannel): Promise<CategoryNode[]> {
+  "use cache";
+  cacheLife("minutes");
+  const res = await fetch(`${backendUrl}/api/categories`, { headers: { "X-Sales-Channel": channel } });
+  if (!res.ok) throw new BackendError(`categories ${res.status}`);
+  return (await res.json()) as CategoryNode[];
 }
 
 /**
@@ -28,23 +41,30 @@ export async function getProducts(
   channel: SalesChannel,
   q: { gender?: Gender; category?: string; sort?: "NEW" | "PRICE_ASC"; size?: number },
 ): Promise<ProductCardData[]> {
-  "use cache";
-  cacheLife("seconds");
-  const params = new URLSearchParams({ sort: q.sort ?? "NEW", size: String(q.size ?? 8) });
-  if (q.gender) params.set("gender", q.gender);
-  if (q.category) params.set("category", q.category);
   try {
-    const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
-    if (!res.ok) return [];
-    return ((await res.json()).items ?? []) as ProductCardData[];
+    return await fetchProducts(channel, q);
   } catch {
     return [];
   }
 }
 
+async function fetchProducts(
+  channel: SalesChannel,
+  q: { gender?: Gender; category?: string; sort?: "NEW" | "PRICE_ASC"; size?: number },
+): Promise<ProductCardData[]> {
+  "use cache";
+  cacheLife("seconds");
+  const params = new URLSearchParams({ sort: q.sort ?? "NEW", size: String(q.size ?? 8) });
+  if (q.gender) params.set("gender", q.gender);
+  if (q.category) params.set("category", q.category);
+  const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
+  if (!res.ok) throw new BackendError(`products ${res.status}`);
+  return ((await res.json()).items ?? []) as ProductCardData[];
+}
+
 /**
  * 상품 목록 첫 쪽과 전체 수 (고객 03, IM-395 A·IM-396 A). 다음 쪽은 브라우저가 같은 API를 커서로 부른다.
- * 백엔드가 꺼져 있으면 빈 쪽
+ * 쪽의 주인 데이터라 백엔드 오류·연결 실패는 던져 오류 쪽(app/error.tsx)이 받는다 (고객 12, IM-750 B). 빈 목록은 정상 응답일 때만
  */
 export async function getProductPage(
   channel: SalesChannel,
@@ -55,26 +75,22 @@ export async function getProductPage(
   const params = new URLSearchParams({ sort: q.sort, size: String(q.size) });
   if (q.gender) params.set("gender", q.gender);
   if (q.category) params.set("category", q.category);
-  try {
-    const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
-    if (!res.ok) return { items: [], totalCnt: 0 };
-    return (await res.json()) as ProductPage;
-  } catch {
-    return { items: [], totalCnt: 0 };
-  }
+  const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
+  if (!res.ok) throw new BackendError(`product list ${res.status}`);
+  return (await res.json()) as ProductPage;
 }
 
-/** 상품 상세 (GET /api/products/{품번}, IM-32 B). 없거나 보이지 않는 상품이면 null (쪽은 404) */
+/**
+ * 상품 상세 (GET /api/products/{품번}, IM-32 B). 없거나 보이지 않는 상품(응답 404)이면 null (쪽은 404).
+ * 그 밖의 오류·연결 실패는 던진다: 장애가 "없는 상품"으로 보이지 않게 (고객 12, IM-750 B)
+ */
 export async function getProductDetail(channel: SalesChannel, styleNo: string): Promise<ProductDetailData | null> {
   "use cache";
   cacheLife("seconds");
-  try {
-    const res = await fetch(`${backendUrl}/api/products/${encodeURIComponent(styleNo)}`, { headers: { "X-Sales-Channel": channel } });
-    if (!res.ok) return null;
-    return (await res.json()) as ProductDetailData;
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${backendUrl}/api/products/${encodeURIComponent(styleNo)}`, { headers: { "X-Sales-Channel": channel } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new BackendError(`product detail ${res.status}`);
+  return (await res.json()) as ProductDetailData;
 }
 
 /** 배송비·반품 정책값 (GET /api/products/delivery-policy, 구현 IM-451 A). 주문 생성과 같은 설정값이라 배송·반품 안내 쪽(고객 10)도 이것을 쓴다. 백엔드가 꺼져 있으면 null */
@@ -86,14 +102,18 @@ export type DeliveryPolicy = {
 };
 
 export async function getDeliveryPolicy(): Promise<DeliveryPolicy | null> {
-  "use cache";
-  cacheLife("minutes");
   try {
-    // 정책값은 판매 채널과 관계없어 PC로 부른다
-    const res = await fetch(`${backendUrl}/api/products/delivery-policy`, { headers: { "X-Sales-Channel": "PC" } });
-    if (!res.ok) return null;
-    return (await res.json()) as DeliveryPolicy;
+    return await fetchDeliveryPolicy();
   } catch {
     return null;
   }
+}
+
+async function fetchDeliveryPolicy(): Promise<DeliveryPolicy> {
+  "use cache";
+  cacheLife("minutes");
+  // 정책값은 판매 채널과 관계없어 PC로 부른다
+  const res = await fetch(`${backendUrl}/api/products/delivery-policy`, { headers: { "X-Sales-Channel": "PC" } });
+  if (!res.ok) throw new BackendError(`delivery policy ${res.status}`);
+  return (await res.json()) as DeliveryPolicy;
 }
