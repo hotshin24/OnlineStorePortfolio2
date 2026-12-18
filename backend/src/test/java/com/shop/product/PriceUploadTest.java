@@ -233,6 +233,7 @@ class PriceUploadTest {
         assertThat((byte[]) req.get("UPLOAD_FILE_HASH")).isEqualTo(MessageDigest.getInstance("SHA-256").digest(f));
         assertThat(Files.readAllBytes(MEDIA.resolve(s.uploadFileUrl()))).isEqualTo(f);
         assertThat((byte[]) uploads.uploadFile(s.created().requestNo()).get("bytes")).isEqualTo(f);
+        assertThat(prices.detail(s.created().requestNo()).get("uploadFile")).isEqualTo(true);   // 상세가 원본 있음을 알림 (IM-785 A)
         Long skuHist = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE PRICE_CHANGE_REQUEST_ID = ? AND SKU_ID = 8 AND EXTRA_PRICE_AMT = 1000",
                 Long.class, req.get("PRICE_CHANGE_REQUEST_ID"));
         assertThat(skuHist).isEqualTo(1);

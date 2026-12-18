@@ -792,6 +792,8 @@ public class PriceChangeService {
         m.put("withdrawalReasonCn", r.priceWithdrawalReasonCn);
         m.put("rows", mapper.findRequestHists(r.priceChangeRequestId));
         m.put("endChanges", mapper.findRequestEndChanges(r.priceChangeRequestId));
+        Map<String, Object> up = mapper.findUploadFile(r.priceChangeRequestNo);
+        m.put("uploadFile", up != null && up.get("url") != null);   // 엑셀로 만든 요청이면 원본 파일이 있음 (관리자 21 IM-785 A, 백엔드 IM-779 A)
         return m;
     }
 

@@ -1,6 +1,7 @@
 import { StyleListPage } from "./pages/products/StyleListPage";
 import { StyleDetailPage } from "./pages/products/StyleDetailPage";
 import { PriceRequestListPage } from "./pages/prices/PriceRequestListPage";
+import { PriceUploadPage } from "./pages/prices/PriceUploadPage";
 import { PriceRequestNewPage } from "./pages/prices/PriceRequestNewPage";
 import { PriceRequestDetailPage } from "./pages/prices/PriceRequestDetailPage";
 import { BrandPage } from "./pages/masters/BrandPage";
@@ -109,6 +110,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   PRD_PRICE_CHANGE: [
     { path: "products/price-changes", element: <PriceRequestListPage /> },
     { path: "products/price-changes/new", element: <PriceRequestNewPage /> },
+    { path: "products/price-changes/upload", element: <PriceUploadPage /> },
     { path: "products/price-changes/:requestNo", element: <PriceRequestDetailPage /> },
   ],
   // 관리자 10 상품 마스터: 탭 4개, 탭마다 왼쪽 목록 + 오른쪽 상세 한 쪽 (IM-640 A)

@@ -115,6 +115,11 @@ export function PriceRequestListPage() {
                   새 요청
                 </Link>
               )}
+              {can(me, "PRD_PRICE_CHANGE", "WRITE") && (
+                <Link to="/products/price-changes/upload" className={styles.toolSmall}>
+                  엑셀로 요청 만들기
+                </Link>
+              )}
             </div>
           </div>
           <div className={table.wrap}>

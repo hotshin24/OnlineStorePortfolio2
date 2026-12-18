@@ -167,6 +167,7 @@ class PriceChangeTest {
     void createWithoutApproval() {
         Created c = create(MD, "파자마 3 특가 20%", sale(3, null, 55_200, D8, D10));
         assertThat(c.requestNo()).isEqualTo("PCR-20261206-001");
+        assertThat(prices.detail(c.requestNo()).get("uploadFile")).isEqualTo(false);   // 화면 요청은 원본 파일 없음 (IM-785 A)
         assertThat(c.approvalStatusCd()).isEqualTo("NOT_REQUIRED");
         assertThat(c.targetStyleCnt()).isEqualTo(1);
         assertThat(c.targetPriceRowCnt()).isEqualTo(2);

@@ -30,6 +30,7 @@ export type PriceRequestDetail = Row & {
   desc: string | null;
   approvalStatusCd: string;
   approvalRequired: boolean;
+  uploadFile?: boolean;   // 엑셀로 만든 요청이면 원본 파일이 있음 (IM-785 A)
   requestedByAdminId: number;
   requestedByAdminNm: string | null;
   approvalBasis: Row[] | null;
@@ -133,3 +134,44 @@ export type Overlap = Row & { styleId: number };
 export function toServerTime(v: string): string {
   return v.length === 16 ? `${v}:00` : v;
 }
+
+// ---- 엑셀 일괄 업로드 (관리자 21 IM-782~IM-786, 백엔드 IM-773~IM-781): 양식 → 검사(저장 안 함) → 저장, 파일 하나 = 요청 하나
+
+export const PRICE_UPLOAD_TEMPLATE = "/api/admin/price-change-requests/excel-template";
+
+/** 품번 → EXCLUDE(이 품번 빼기) | WITHDRAW_EXISTING(겹친 기존 예약 철회) */
+export type UploadChoices = Record<string, "EXCLUDE" | "WITHDRAW_EXISTING">;
+
+export type UploadOverlap = { styleNo: string; detail: Row };
+export type UploadStyle = { styleNo: string; maxDiscountRt: number | null; limitRt: number; overLimit: boolean };
+/** 검사 결과. errors가 있거나 overlaps를 아직 고르지 않았으면 판정 칸(approvalRequired 등)이 빈다 */
+export type UploadCheck = {
+  lineCnt: number;
+  styleCnt: number;
+  errors: { rowNo: number; message: string }[];
+  problem: string | null;
+  overlaps: UploadOverlap[];
+  approvalRequired: boolean | null;
+  maxRequestedDiscountRt: number | null;
+  overLimitStyleNos: string[];
+  styles: UploadStyle[];
+};
+export type UploadSaved = { created: { requestNo: string }; uploadFileUrl: string; lineCnt: number };
+
+function uploadForm(file: File, fields: Record<string, string | null | undefined>, choices: UploadChoices): FormData {
+  const f = new FormData();
+  f.append("file", file);
+  for (const [k, v] of Object.entries(fields)) if (v) f.append(k, v);
+  if (Object.keys(choices).length) f.append("overlapChoices", JSON.stringify(choices));
+  return f;
+}
+
+export function checkPriceUpload(file: File, title: string, choices: UploadChoices): Promise<UploadCheck> {
+  return adminCall("/api/admin/price-change-requests/excel/check", { method: "POST", body: uploadForm(file, { title }, choices) });
+}
+
+export function savePriceUpload(file: File, title: string, desc: string, choices: UploadChoices): Promise<UploadSaved> {
+  return adminCall("/api/admin/price-change-requests/excel", { method: "POST", body: uploadForm(file, { title, desc }, choices) });
+}
+
+export const priceUploadFile = (requestNo: string) => `/api/admin/price-change-requests/${encodeURIComponent(requestNo)}/upload-file`;

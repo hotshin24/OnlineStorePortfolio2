@@ -25,6 +25,12 @@
     border-color 0.35s;
 }
 
+/* 막힌 단추 (관리자 21 IM-782 A 때 더함): 누를 수 없음이 보이게 */
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .btn:focus-visible {
   outline: 2px solid var(--c-text-strong);
   outline-offset: 2px;

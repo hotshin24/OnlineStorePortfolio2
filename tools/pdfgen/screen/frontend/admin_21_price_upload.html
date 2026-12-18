@@ -1,0 +1,85 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 21 가격 변경 엑셀 업로드 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+
+<h1>관리자 21. 가격 변경 엑셀 일괄 업로드</h1>
+<div class="meta">확정 2026-12-18 · 구현 결정 IM-782~IM-786 (답 "a, a, a, a, a", 모두 추천안, hotshin24 계정) · 백엔드 IM-773~IM-781(27348494)의 관리자 앱 몫 · 권한 (PRD_PRICE_CHANGE, WRITE) + 담당 브랜드</div>
+<div class="wrap">
+<div class="tree"><pre>pages/prices/PriceRequestListPage.tsx
+└ div.rowTools  [새 요청] [엑셀로 요청 만들기] (WRITE)   새 단추
+
+App.tsx  products/price-changes/upload → PriceUploadPage   새   (IM-782 A)
+
+pages/prices/PriceUploadPage.tsx
+├ Link.back "← 요청 목록" · h1 "엑셀로 가격 변경 요청 만들기" · p.sub 범위 안내
+├ div.stack (Prices.module.css, 구역 간격)
+│  ├ form.card  1. 파일
+│  │   ├ p.small 열 8개 · 일시 형식 · [양식 받기] adminDownload(excel-template)
+│  │   ├ label 제목(필수) input · label 설명 textarea · label 엑셀 파일 input[type=file accept=.xlsx]
+│  │   └ div.tools  [검사] / [고른 대로 다시 검사]  → POST excel/check (FormData: file, title, overlapChoices)
+│  │        바꾼 뒤면 "다시 검사해야 저장" 안내 (stale)
+│  ├ CheckResult  section.card  2. 검사 결과   (IM-784 A)
+│  │   ├ dl  줄 · 품번 | 결재 필요(한도 초과 n) | 요청 최대 할인율
+│  │   ├ p.alert 틀린 줄 n · 서버 문제 문장(겹침 등)
+│  │   ├ table 줄 | 내용
+│  │   └ table 품번 | 최대 할인율 | 한도 | 한도 초과(badgeStrong "초과 · 결재")
+│  └ section.card  3. 기존 가격 예약과 겹칩니다  (overlaps가 있을 때, IM-783 A)
+│      └ fieldset 품번마다: 겹친 예약 #번호 금액 기간 ↔ 파일 기간
+│           radio 이 품번 빼기(EXCLUDE) | 기존 예약 철회하고 이 파일로(WITHDRAW_EXISTING)
+└ div.buttons  [취소]  [요청 저장] → POST excel → 201 → 요청 상세 (안내 문구)
+      막힘: 틀린 줄 · 겹침 남음 · 판정 없음 · 바꾼 뒤 검사 안 함 · 제목 없음
+
+pages/prices/PriceRequestDetailPage.tsx
+└ p.sub … · 엑셀로 만든 요청 [원본 엑셀 받기] (uploadFile일 때만, IM-785 A)
+      → GET {요청번호}/upload-file
+백엔드 PriceChangeService.detail  + uploadFile (true/false)
+
+lib/prices.ts  checkPriceUpload · savePriceUpload · priceUploadFile · PRICE_UPLOAD_TEMPLATE
+공용 Button.module.css  .btn:disabled 흐리게 (관리자 앱 전체)</pre></div>
+<div class="side">
+<h2>확인 (로컬 데모, headless Chrome, 파일은 스크래치에서 만듦 IM-786 A)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_21_upload_bad.png" style="width:180px">틀린 파일: 줄 3·4</div>
+<div class="shot"><img src="img/admin_21_upload_overlap.png" style="width:180px">겹침: 니트 KN103 #3111</div>
+<div class="shot"><img src="img/admin_21_upload_390.png" style="width:62px">390px</div>
+</div>
+<div class="shots" style="margin-top:6px">
+<div class="shot"><img src="img/admin_21_detail.png" style="width:280px">저장 → PCR-20261218-003 상세, [원본 엑셀 받기]</div>
+</div>
+<ul class="note">
+<li>겹침은 고른 뒤 다시 검사하면 다음 겹침이 이어서 나옴. 고른 값은 유지.</li>
+<li>백엔드 PriceUploadTest·PriceChangeTest 15개 통과(상세 uploadFile true / false).</li>
+<li>admin.root·md.kim은 오늘 인증번호 20건(SY-17 A)을 넘겨 plan.lee로 마저 확인.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:16%"><col style="width:28%"><col style="width:56%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr>
+<tr><td>IM-782 A</td><td>화면 형태</td><td>새 쪽 /products/price-changes/upload</td></tr>
+<tr><td>IM-783 A</td><td>겹침 고르는 시점</td><td>검사 결과에서 고르고 다시 검사</td></tr>
+<tr><td>IM-784 A</td><td>검사 결과</td><td>요약 + 틀린 줄 + 품번별 할인율·한도</td></tr>
+<tr><td>IM-785 A</td><td>원본 받기</td><td>상세 응답 uploadFile, 있을 때만 링크</td></tr>
+<tr><td>IM-786 A</td><td>확인·데모</td><td>데모 그대로, 파일 3개로 화면 확인</td></tr>
+</table>
+</div></div>

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { errorText } from "../../lib/errors";
+import { adminDownload } from "../../lib/api";
 import { can, useMe } from "../../lib/session";
 import { byMe, columnCodes, fetchStyleOptions } from "../../lib/products";
-import { fetchPriceRequest, priceRowState, targetText, type WithdrawKind } from "../../lib/prices";
+import { fetchPriceRequest, priceUploadFile, priceRowState, targetText, type WithdrawKind } from "../../lib/prices";
 import type { Row } from "../../lib/orders";
 import { dateTime, num, shortDateTime } from "../../lib/format";
 import { label } from "../../config/codes";
@@ -70,6 +71,14 @@ export function PriceRequestDetailPage() {
       <p className={styles.sub}>
         요청 {r.requestedByAdminNm ?? r.requestedByAdminId} · {dateTime(r.requestedAt)} · 스타일 {num(r.targetStyleCnt)} · 행 {num(r.targetPriceRowCnt)}
         {r.desc && ` · ${r.desc}`}
+        {r.uploadFile === true && (
+          <>
+            {" · 엑셀로 만든 요청 "}
+            <button type="button" className={form.textLink} onClick={() => void adminDownload(priceUploadFile(r.requestNo)).catch((e) => setNotice(errorText(e)))}>
+              원본 엑셀 받기
+            </button>
+          </>
+        )}
       </p>
       {notice && (
         <p className={form.notice} role="status">

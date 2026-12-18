@@ -15,3 +15,9 @@
   color: var(--c-error);
   font-size: var(--fs13);
 }
+
+/* 엑셀 업로드 쪽 구역 사이 간격 (관리자 21 IM-782 A) */
+.stack {
+  display: grid;
+  gap: var(--sp20);
+}
