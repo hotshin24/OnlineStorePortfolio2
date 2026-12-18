@@ -28,10 +28,21 @@ class DeliveryHistory {
         request(r, before, reasonCd, sourceShipmentId, null, null, items, at);
     }
 
+    /** 관리자가 사유를 적은 상태 전이 (창고 작업 취소, IM-801 A). desc가 없으면 위와 같다 */
+    void request(ShipmentRequestRow r, String before, String reasonCd, String desc, Long sourceShipmentId, List<ShipmentRequestItemRow> items, LocalDateTime at) {
+        write(r, before, reasonCd, desc, sourceShipmentId, null, null, items, at);
+    }
+
     /** 결품으로 바뀐 상태 전이: 원인 출고 요청 상품·결품 처리 키를 남긴다 (DC-107 A) */
     void request(ShipmentRequestRow r, String before, String reasonCd, Long sourceShipmentId, Long sourceItemId, String shortageKey,
                  List<ShipmentRequestItemRow> items, LocalDateTime at) {
+        write(r, before, reasonCd, null, sourceShipmentId, sourceItemId, shortageKey, items, at);
+    }
+
+    private void write(ShipmentRequestRow r, String before, String reasonCd, String desc, Long sourceShipmentId, Long sourceItemId, String shortageKey,
+                       List<ShipmentRequestItemRow> items, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, r.shipmentRequestStatusCd, reasonCd);
+        h.changeReasonDesc = desc;
         h.sourceShipmentRequestItemId = sourceItemId;
         h.outOfStockProcessKeyVal = shortageKey;
         h.shipmentRequestId = r.shipmentRequestId;
@@ -78,6 +89,25 @@ class DeliveryHistory {
         h.afterDeliveredWaybillCnt = s.deliveredWaybillCnt;
         h.afterReturnedWaybillCnt = s.returnedWaybillCnt;
         h.afterLostWaybillCnt = s.lostWaybillCnt;
+        mapper.insertHist(h);
+    }
+
+    /** 출발 전 취소 요청·철회: 상태 그대로, 사유 DISPATCH_CANCELED, 운송장 수는 비운다 (DC-140 A, CK_DLV_STATUS_HIST_JUDGED_QTY) */
+    void dispatchCancelEvent(ShipmentRow s, String eventCd, String desc, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, s.shipmentStatusCd, s.shipmentStatusCd, "DISPATCH_CANCELED");
+        h.shipmentId = s.shipmentId;
+        h.targetRowVer = s.rowVer;
+        h.historyEventTypeCd = eventCd;
+        h.changeReasonDesc = desc;
+        mapper.insertHist(h);
+    }
+
+    /** 출발 전 취소 확정 (DC-115 A) */
+    void dispatchCanceled(ShipmentRow s, String before, String desc, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "DISPATCH_CANCELED");
+        shipmentCounts(h, s);
+        h.historyEventTypeCd = "STATUS_CHANGED";
+        h.changeReasonDesc = desc;
         mapper.insertHist(h);
     }
 

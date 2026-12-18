@@ -9,6 +9,9 @@ public interface CarrierClient {
     /** 접수·발번. 거절이나 응답 없음은 CarrierException */
     String issue(WaybillIssueRequest request);
 
-    /** 송장 취소 (출발 전 취소·재발번 때, 이번 범위에서는 부르지 않음) */
+    /**
+     * 송장 취소 (출발 전 취소·재발번 때, IM-797 A). 실패·응답 없음은 CarrierException. 이미 취소한 송장을 다시 취소해도 성공이어야 한다
+     * (중간에 실패하면 처음부터 다시 보내기 때문) [확인 필요: 택배사 계약].
+     */
     void cancel(String trackingNo);
 }

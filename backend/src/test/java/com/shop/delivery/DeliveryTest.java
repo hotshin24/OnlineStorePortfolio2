@@ -83,6 +83,10 @@ class DeliveryTest {
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
     @Autowired FakeCarrierClient carrier;
+    @Autowired com.shop.delivery.service.WarehouseUndoService undo;
+    @Autowired com.shop.order.service.OrderHoldService orderHolds;
+    @Autowired com.shop.order.service.OrderCancelService orderCancel;
+    @Autowired com.shop.admin.query.AdminQueryService adminQuery;
     @Autowired com.shop.order.service.OrderQueryService orderQuery;
 
     long maxOrderId;
@@ -102,7 +106,7 @@ class DeliveryTest {
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ? ORDER BY WAYBILL_ID DESC", maxShipmentId);   // 재발번 행이 이전 행을 가리킴
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
@@ -121,6 +125,7 @@ class DeliveryTest {
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
@@ -440,5 +445,262 @@ class DeliveryTest {
             assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", x[2])).isZero();
             assertThat(jdbc.queryForObject("SELECT SHIPMENT_STATUS_CD FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", String.class, x[2])).isEqualTo("AWAITING_DISPATCH");
         }
+    }
+
+    // ---------------------------------------------------------------- 출발 전 되돌리기 (IM-795 A~IM-802 A)
+
+    private static void conflict(org.assertj.core.api.ThrowableAssert.ThrowingCallable c, ErrorCode code) {
+        assertThatThrownBy(c).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(code));
+    }
+
+    private void run(Runnable r) {
+        asWorker(() -> { r.run(); return null; });
+    }
+
+    private String requestStatus(long req) {
+        return jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, req);
+    }
+
+    private String shipmentStatus(long shipmentId) {
+        return jdbc.queryForObject("SELECT SHIPMENT_STATUS_CD FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", String.class, shipmentId);
+    }
+
+    private int packed(long req) {
+        return count("SELECT SUM(PACKED_TOTAL_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", req);
+    }
+
+    private Map<String, Object> validWaybill(long shipmentId) {
+        return jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE SHIPMENT_ID = ? AND WAYBILL_STATUS_CD <> 'INVOICE_CANCELED'", shipmentId);
+    }
+
+    private String orderNo(long orderId) {
+        return jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId);
+    }
+
+    @Test
+    @DisplayName("창고 작업 취소: 출고 대기로 돌아가 배송지를 바꾸고 다시 작업 지시, 고객은 주문을 취소할 수 있다. 송장이 있으면 409")
+    void workCancel() {
+        long orderId = paidOrder();
+        issueContract(orderId);
+        long req = requestId(orderId);
+        conflict(() -> run(() -> undo.cancelWork(req, "아직 지시 전")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        asWorker(() -> work.release(req));
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("이수령", "010-9876-5432", "03925", "서울특별시 마포구 월드컵로 240", null,
+                "2층", "DOOR", null, null, null, null);
+        var who = new com.shop.order.service.OrderHoldService.Requester("ORDERER", "PHONE", "ORDER_INFO_MATCH");
+        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        conflict(() -> asWorker(() -> orderHolds.changeAddress(orderNo(orderId), ad, "고객 전화", who, ver)), ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED);
+
+        conflict(() -> run(() -> undo.cancelWork(req, " ")), ErrorCode.INVALID_REQUEST);
+        run(() -> undo.cancelWork(req, "고객 배송지 변경"));
+        assertThat(requestStatus(req)).isEqualTo("READY");
+        assertThat(requestHist(req)).last().isEqualTo("STATUS_CHANGED:WAREHOUSE_WORKING>READY:WAREHOUSE_WORK_CANCELED:2");
+        assertThat(jdbc.queryForObject("SELECT CHANGE_REASON_DESC FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, req))
+                .isEqualTo("고객 배송지 변경");
+        asWorker(() -> orderHolds.changeAddress(orderNo(orderId), ad, "고객 전화", who, ver));
+
+        // 다시 작업 지시하면 지시 일시를 덮어쓰고, 새 출고는 새 배송지를 쓴다
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET WAREHOUSE_RELEASED_AT = ? WHERE SHIPMENT_REQUEST_ID = ?", NOW.minusHours(1), req);
+        asWorker(() -> work.release(req));
+        assertThat(jdbc.queryForObject("SELECT WAREHOUSE_RELEASED_AT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", LocalDateTime.class, req)).isEqualTo(NOW);
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
+        assertThat(s.recipientNm).isEqualTo("이수령");
+        asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(req), 1)), "MEDIUM"));
+        conflict(() -> run(() -> undo.cancelWork(req, "송장 있음")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+
+        // 출발 전 취소(창고 작업도 취소) 뒤 고객 주문 취소
+        run(() -> undo.requestCancel(s.shipmentId, "ORDER_CANCELED", "고객 변심"));
+        var r = asWorker(() -> undo.confirmCancel(s.shipmentId, true, "박스 해체 확인"));
+        assertThat(r.readyRequestIds()).containsExactly(req);
+        ActorContext.callAs(Actor.member(MEMBER), () -> { orderCancel.cancelByCustomer(MEMBER, orderNo(orderId)); return null; });
+        assertThat(requestStatus(req)).isEqualTo("CANCELED");
+        assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId)).isEqualTo("ALL_CANCELED");
+    }
+
+    @Test
+    @DisplayName("출발 전 취소: 요청하면 출발·박스 추가·재발번을 막고, 철회하면 다시 출발할 수 있고, 확정하면 송장 취소·포장 수량 0·출고 종결")
+    void dispatchCancel() {
+        long[] x = readyShipment();
+        long wb = ((Number) validWaybill(x[2]).get("WAYBILL_ID")).longValue();
+        String tracking = (String) validWaybill(x[2]).get("TRACKING_NO");
+        conflict(() -> asWorker(() -> undo.confirmCancel(x[2], false, "요청 전")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        conflict(() -> run(() -> undo.requestCancel(x[2], "NO_SUCH", "사유")), ErrorCode.INVALID_REQUEST);
+        run(() -> undo.requestCancel(x[2], "SHIPMENT_REBUILT", "박스 다시 싸기"));
+        conflict(() -> run(() -> undo.requestCancel(x[2], "OTHER", "두 번")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        assertThat(asWorker(() -> work.dispatch(x[2])).blockedReasonCd()).isEqualTo("CANCEL_REQUESTED");
+        conflict(() -> asWorker(() -> undo.reissue(wb, null, "취소 중")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        run(() -> undo.withdrawCancel(x[2], "그대로 보냄"));
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND CANCEL_REQUESTED_AT IS NULL AND SHIPMENT_CANCEL_REASON_CD IS NULL", x[2])).isEqualTo(1);
+
+        run(() -> undo.requestCancel(x[2], "SHIPMENT_REBUILT", "박스 다시 싸기"));
+        // 택배사 실패: DB는 그대로, 취소 요청은 남고 철회도 막힘 → 다시 확정하면 끝난다 (IM-797 A)
+        carrier.prepareFailure("CANCEL:" + tracking, "응답 없음");
+        conflict(() -> asWorker(() -> undo.confirmCancel(x[2], false, "박스 해체")), ErrorCode.CARRIER_ERROR);
+        assertThat(shipmentStatus(x[2])).isEqualTo("AWAITING_DISPATCH");
+        assertThat(validWaybill(x[2]).get("WAYBILL_MANUAL_CHECK_REASON_CD")).isEqualTo("COURIER_INTERFACE_FAILED");
+        assertThat(packed(x[1])).isEqualTo(1);
+        conflict(() -> run(() -> undo.withdrawCancel(x[2], "철회")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+
+        var r = asWorker(() -> undo.confirmCancel(x[2], false, "박스 해체"));
+        assertThat(r.canceledWaybillCnt()).isEqualTo(1);
+        assertThat(r.keptRequestIds()).containsExactly(x[1]);
+        assertThat(requestStatus(x[1])).isEqualTo("WAREHOUSE_WORKING");   // 창고 작업은 그대로 (IM-796 A)
+        assertThat(packed(x[1])).isZero();
+        Map<String, Object> sh = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", x[2]);
+        assertThat(sh.get("SHIPMENT_STATUS_CD")).isEqualTo("CANCELED_BEFORE_DISPATCH");
+        assertThat(sh.get("CANCELED_AT")).isEqualTo(NOW);
+        assertThat(sh.get("CLOSED_AT")).isEqualTo(NOW);
+        assertThat(((Number) sh.get("VALID_WAYBILL_CNT")).intValue()).isZero();
+        Map<String, Object> w = jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", wb);
+        assertThat(w.get("WAYBILL_STATUS_CD")).isEqualTo("INVOICE_CANCELED");
+        assertThat(w.get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", wb)).isEqualTo(1);   // 줄은 남긴다 (IM-798 A)
+        assertThat(jdbc.queryForList("SELECT HISTORY_EVENT_TYPE_CD FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID", String.class, x[2]))
+                .containsExactly("CREATED", "DISPATCH_CANCEL_REQUESTED", "DISPATCH_CANCEL_WITHDRAWN", "DISPATCH_CANCEL_REQUESTED", "STATUS_CHANGED");
+
+        // 새 출고로 다시 싸서 보낸다: 취소한 박스는 출발 수량·재고에 섞이지 않는다
+        ShipmentRow s2 = asWorker(() -> work.createShipment(List.of(x[1])));
+        IssuedWaybill w2 = asWorker(() -> work.issueWaybill(s2.shipmentId, List.of(new PackLine(requestItemId(x[1]), 1)), "LARGE"));
+        run(() -> work.verifyPack(w2.waybillId(), "BARCODE_SCAN"));
+        assertThat(asWorker(() -> work.dispatch(s2.shipmentId)).done()).isTrue();
+        assertThat(requestStatus(x[1])).isEqualTo("SHIPPED");
+        assertThat(orderQuery.detail(MEMBER, orderNo(x[0])).waybills).extracting(v -> v.trackingNo).containsExactly(w2.trackingNo());
+    }
+
+    @Test
+    @DisplayName("합포장 출고를 취소하면 묶인 두 주문의 요청이 모두 출고 대기로 돌아간다")
+    void mergedCancel() {
+        long o1 = paidOrder(), o2 = paidOrder();
+        issueContract(o1);
+        issueContract(o2);
+        long r1 = requestId(o1), r2 = requestId(o2);
+        asWorker(() -> work.release(r1));
+        asWorker(() -> work.release(r2));
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(r1, r2)));
+        asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(r1), 1), new PackLine(requestItemId(r2), 1)), "LARGE"));
+        run(() -> undo.requestCancel(s.shipmentId, "ADDRESS_CHANGED", "주문 하나만 주소 변경"));
+        var r = asWorker(() -> undo.confirmCancel(s.shipmentId, true, "박스 해체"));
+        assertThat(r.readyRequestIds()).containsExactly(r1, r2);
+        assertThat(List.of(requestStatus(r1), requestStatus(r2))).containsOnly("READY");
+        assertThat(packed(r1) + packed(r2)).isZero();
+    }
+
+    @Test
+    @DisplayName("재발번: 같은 상자면 포장 확인을 이어 쓰고, 상자를 바꾸면 비운다. 중간에 실패하면 출발을 막고 다시 보내면 같은 새 송장번호")
+    void reissue() {
+        long[] x = readyShipment();
+        Map<String, Object> old = validWaybill(x[2]);
+        long oldId = ((Number) old.get("WAYBILL_ID")).longValue();
+        String key = "REISSUE:" + oldId;
+
+        // 새 송장 발번만 실패: 이전 송장은 멀쩡하므로 표시하지 않는다
+        carrier.prepareFailure(key, "점검");
+        conflict(() -> asWorker(() -> undo.reissue(oldId, null, "송장 훼손")), ErrorCode.CARRIER_ERROR);
+        assertThat(validWaybill(x[2]).get("WAYBILL_MANUAL_CHECK_REASON_CD")).isNull();
+        // 이전 송장 취소 실패: 출발을 막는다
+        carrier.prepareFailure("CANCEL:" + old.get("TRACKING_NO"), "응답 없음");
+        conflict(() -> asWorker(() -> undo.reissue(oldId, null, "송장 훼손")), ErrorCode.CARRIER_ERROR);
+        WorkResult blocked = asWorker(() -> work.dispatch(x[2]));
+        assertThat(blocked.done()).isFalse();
+        assertThat(blocked.blockedReasonCd()).isEqualTo("OTHER");
+
+        IssuedWaybill n = asWorker(() -> undo.reissue(oldId, null, "송장 훼손"));
+        assertThat(carrier.calls(key)).isEqualTo(3);
+        Map<String, Object> w = validWaybill(x[2]);
+        assertThat(((Number) w.get("WAYBILL_ID")).longValue()).isEqualTo(n.waybillId());
+        assertThat(((Number) w.get("REISSUED_FROM_WAYBILL_ID")).longValue()).isEqualTo(oldId);
+        assertThat(w.get("TRACKING_NO")).isEqualTo(n.trackingNo()).isNotEqualTo(old.get("TRACKING_NO"));
+        assertThat(w.get("PACK_VERIFIED_AT")).isEqualTo(old.get("PACK_VERIFIED_AT"));
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", oldId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", n.waybillId())).isEqualTo(1);
+        assertThat(packed(x[1])).isEqualTo(1);
+        conflict(() -> asWorker(() -> undo.reissue(oldId, null, "이미 바뀐 송장")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+
+        asWorker(() -> undo.reissue(n.waybillId(), "LARGE", "상자 터짐"));
+        assertThat(validWaybill(x[2]).get("BOX_SIZE_CD")).isEqualTo("LARGE");
+        assertThat(asWorker(() -> work.dispatch(x[2])).blockedReasonCd()).isEqualTo("PACK_NOT_VERIFIED");
+        run(() -> work.verifyPack(((Number) validWaybill(x[2]).get("WAYBILL_ID")).longValue(), "MANUAL_COUNT"));
+        assertThat(asWorker(() -> work.dispatch(x[2])).done()).isTrue();
+        assertThat(count("SELECT VALID_WAYBILL_CNT FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
+        assertThat(count("SELECT SUM(SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", x[1])).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("출고 목록 정체 조건: 취소 요청 4시간·출발 대기 24시간이 지난 출고만 (IM-800 A)")
+    void stalledFilters() {
+        long[] x = readyShipment();
+        assertThat(stalled(x[0], true, false)).isZero();
+        assertThat(stalled(x[0], false, true)).isZero();
+        jdbc.update("UPDATE DLV_SHIPMENT SET STATUS_CHANGED_AT = ? WHERE SHIPMENT_ID = ?", NOW.minusHours(24), x[2]);
+        assertThat(stalled(x[0], false, true)).isEqualTo(1);
+        run(() -> undo.requestCancel(x[2], "OTHER", "확인 지연 시험"));
+        assertThat(stalled(x[0], true, false)).isZero();
+        jdbc.update("UPDATE DLV_SHIPMENT SET CANCEL_REQUESTED_AT = ? WHERE SHIPMENT_ID = ?", NOW.minusHours(4), x[2]);
+        assertThat(stalled(x[0], true, false)).isEqualTo(1);
+    }
+
+    private long stalled(long orderId, boolean cancel, boolean dispatch) {
+        return adminQuery.shipments(new com.shop.admin.query.AdminQueryService.ShipmentSearch(null, null, null, null, orderNo(orderId), null, null, null, null,
+                false, false, false, false, false, cancel, dispatch, null), new com.shop.admin.query.AdminQueryService.Paging(null, null), null).totalCnt();
+    }
+
+    @Test
+    @DisplayName("출발 확정과 취소 요청이 동시에 오면 하나만 성공한다")
+    void dispatchVersusCancelRequest() throws Exception {
+        long[] x = readyShipment();
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        WorkResult dispatched;
+        boolean requested;
+        try {
+            Future<WorkResult> d = ex.submit(() -> { go.await(); return asWorker(() -> work.dispatch(x[2])); });
+            Future<Boolean> c = ex.submit(() -> {
+                go.await();
+                try {
+                    run(() -> undo.requestCancel(x[2], "OTHER", "동시 요청"));
+                    return true;
+                } catch (BusinessException e) {
+                    assertThat(e.code()).isEqualTo(ErrorCode.SHIPMENT_STATE_CONFLICT);
+                    return false;
+                }
+            });
+            go.countDown();
+            dispatched = d.get();
+            requested = c.get();
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(dispatched.done()).isNotEqualTo(requested);
+        assertThat(shipmentStatus(x[2])).isEqualTo(requested ? "AWAITING_DISPATCH" : "SHIPPED");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(requested ? 0 : 1);
+    }
+
+    @Test
+    @DisplayName("같은 송장을 동시에 두 번 재발번하면 새 운송장은 하나다")
+    void concurrentReissue() throws Exception {
+        long[] x = readyShipment();
+        long oldId = ((Number) validWaybill(x[2]).get("WAYBILL_ID")).longValue();
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Callable<Boolean> task = () -> {
+            go.await();
+            try {
+                asWorker(() -> undo.reissue(oldId, null, "동시 재발번"));
+                return true;
+            } catch (BusinessException e) {
+                assertThat(e.code()).isEqualTo(ErrorCode.SHIPMENT_STATE_CONFLICT);
+                return false;
+            }
+        };
+        try {
+            Future<Boolean> a = ex.submit(task), b = ex.submit(task);
+            go.countDown();
+            assertThat(List.of(a.get(), b.get())).containsExactlyInAnyOrder(true, false);
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE REISSUED_FROM_WAYBILL_ID = ?", oldId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(2);
+        assertThat(packed(x[1])).isEqualTo(1);
     }
 }

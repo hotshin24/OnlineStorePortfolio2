@@ -238,6 +238,10 @@ class PurgeJobsTest {
         List<String> cancelNos = jdbc.queryForList("SELECT c.CANCEL_NO FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = 7", String.class);
         String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = 7", String.class);
         assertThat(cancelNos).isNotEmpty();
+        // 송장을 재발번한 출고(새 운송장이 이전 운송장을 가리킴, IM-798 A)도 한 번에 지운다
+        jdbc.update("INSERT INTO DLV_WAYBILL (SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD, INVOICE_ISSUED_AT,"
+                + " BOX_SIZE_CD, REISSUED_FROM_WAYBILL_ID, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY) SELECT SHIPMENT_ID, LABEL_ADDRESS_VER, '699999999999', EXTERNAL_VENDOR_ID,"
+                + " CARRIER_CUSTOMER_CD, 'INVOICE_CANCELED', INVOICE_ISSUED_AT, BOX_SIZE_CD, WAYBILL_ID, 0, 'ADMIN', '7' FROM DLV_WAYBILL WHERE WAYBILL_ID = 4");
         age(7, "CURDATE() - INTERVAL 10 YEAR", true);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0");
 

@@ -177,7 +177,7 @@
 
     <sql id="shipmentCols">
         SHIPMENT_ID, SHIPMENT_NO, SHIPMENT_STATUS_CD, STATUS_CHANGED_AT, SHIPPED_AT, DELIVERED_AT, CLOSED_AT, VALID_WAYBILL_CNT, DELIVERED_WAYBILL_CNT,
-        RETURNED_WAYBILL_CNT, LOST_WAYBILL_CNT, CANCEL_REQUESTED_AT, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL,
+        RETURNED_WAYBILL_CNT, LOST_WAYBILL_CNT, CANCEL_REQUESTED_AT, CANCELED_AT, SHIPMENT_CANCEL_REASON_CD, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL,
         ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD, DELIVERY_ADDRESS_VER, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD,
         WAREHOUSE_ID, SHIPMENT_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER
     </sql>
@@ -211,6 +211,9 @@
                CLOSED_AT = #{closedAt},
                VALID_WAYBILL_CNT = #{validWaybillCnt},
                DELIVERED_WAYBILL_CNT = #{deliveredWaybillCnt},
+               CANCEL_REQUESTED_AT = #{cancelRequestedAt},
+               CANCELED_AT = #{canceledAt},
+               SHIPMENT_CANCEL_REASON_CD = #{shipmentCancelReasonCd},
                SHIPMENT_MANUAL_CHECK_REASON_CD = #{shipmentManualCheckReasonCd},
                MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
                MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt},
@@ -226,9 +229,11 @@
     <!-- 고객 코드는 발번에 쓴 창고 행 값을 복사 (DC-190 A), 송장 배송지 버전 = 출고 배송지 버전 (DC-118 B) -->
     <insert id="insertWaybill" useGeneratedKeys="true" keyProperty="waybillId">
         INSERT INTO DLV_WAYBILL (SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD,
-                                 INVOICE_ISSUED_AT, BOX_SIZE_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                 INVOICE_ISSUED_AT, BOX_SIZE_CD, REISSUED_FROM_WAYBILL_ID,
+                                 PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentId}, #{labelAddressVer}, #{trackingNo}, #{externalVendorId}, #{carrierCustomerCd}, 'INVOICE_ISSUED',
-                #{invoiceIssuedAt}, #{boxSizeCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{invoiceIssuedAt}, #{boxSizeCd}, #{reissuedFromWaybillId},
+                #{packVerifiedAt}, #{packVerifiedAdminId}, #{packVerificationMethodCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertWaybillItem">
@@ -238,10 +243,18 @@
         VALUES (#{waybillId}, #{shipmentRequestItemId}, #{packedQty}, 0, 0, 0, 0, 0, 0, 0, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <update id="moveWaybillItems">
+        UPDATE DLV_WAYBILL_ITEM
+           SET WAYBILL_ID = #{id}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{id2}
+    </update>
+
     <sql id="waybillCols">
         WAYBILL_ID, SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD, INVOICE_ISSUED_AT,
         BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_DESC,
-        MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_ADMIN_ID, WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER
+        MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_ADMIN_ID, WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT,
+        REISSUED_FROM_WAYBILL_ID, ROW_VER
     </sql>
 
     <select id="findValidWaybills" resultType="com.shop.delivery.domain.WaybillRow">

@@ -32,8 +32,12 @@ public class FakeCarrierClient implements CarrierClient {
 
     @Override
     public void cancel(String trackingNo) {
+        calls.computeIfAbsent("CANCEL:" + trackingNo, k -> new AtomicInteger()).incrementAndGet();
+        String fail = failures.remove("CANCEL:" + trackingNo);
+        if (fail != null) throw new CarrierException(fail);
     }
 
+    /** 다음 한 번을 실패시킨다. 키는 발번 요청 키 또는 CANCEL:{송장번호} */
     public void prepareFailure(String requestKey, String message) {
         failures.put(requestKey, message);
     }

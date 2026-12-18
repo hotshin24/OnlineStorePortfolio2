@@ -97,13 +97,13 @@
 
     <sql id="shipmentCols">
         s.SHIPMENT_ID, s.SHIPMENT_NO, s.SHIPMENT_STATUS_CD, s.STATUS_CHANGED_AT, s.SHIPPED_AT, s.DELIVERED_AT, s.CLOSED_AT, s.VALID_WAYBILL_CNT,
-        s.DELIVERED_WAYBILL_CNT, s.RETURNED_WAYBILL_CNT, s.LOST_WAYBILL_CNT, s.CANCELED_AT, s.SHIPMENT_CANCEL_REASON_CD, s.DISPATCH_VOIDED_AT,
+        s.DELIVERED_WAYBILL_CNT, s.RETURNED_WAYBILL_CNT, s.LOST_WAYBILL_CNT, s.CANCEL_REQUESTED_AT, s.CANCELED_AT, s.SHIPMENT_CANCEL_REASON_CD, s.DISPATCH_VOIDED_AT,
         s.RECIPIENT_NM, s.POSTAL_CODE_VAL, s.ROAD_ADDR, s.DELIVERY_ADDRESS_VER, s.REMOTE_AREA_CD, s.WAREHOUSE_ID, s.SHIPMENT_MANUAL_CHECK_REASON_CD
     </sql>
 
     <sql id="waybillCols">
         w.WAYBILL_ID, w.SHIPMENT_ID, w.TRACKING_NO, w.WAYBILL_STATUS_CD, w.INVOICE_ISSUED_AT, w.DELIVERED_AT, w.MANUAL_DELIVERY_INPUT_AT,
-        w.PACK_VERIFIED_AT, w.BOX_SIZE_CD, w.WAYBILL_MANUAL_CHECK_REASON_CD
+        w.PACK_VERIFIED_AT, w.BOX_SIZE_CD, w.WAYBILL_MANUAL_CHECK_REASON_CD, w.MANUAL_CHECK_RESOLVED_AT, w.REISSUED_FROM_WAYBILL_ID
     </sql>
 
     <select id="findOrderShipments" resultType="java.util.LinkedHashMap">
@@ -239,6 +239,15 @@
             <if test="f.dueSoonFrom != null"> AND r.SHIP_DUE_DT BETWEEN #{f.dueSoonFrom} AND #{f.dueSoonTo}</if>
             <if test="f.shortageOnly">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY &gt; 0)</if>
+            <if test="f.cancelRequestedBefore != null or f.awaitingBefore != null">
+               AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri
+                             JOIN DLV_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                             JOIN DLV_WAYBILL wb ON wb.WAYBILL_ID = wi.WAYBILL_ID
+                             JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = wb.SHIPMENT_ID
+                            WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH'
+                              <if test="f.cancelRequestedBefore != null"> AND s.CANCEL_REQUESTED_AT &lt;= #{f.cancelRequestedBefore}</if>
+                              <if test="f.awaitingBefore != null"> AND s.STATUS_CHANGED_AT &lt;= #{f.awaitingBefore}</if>)
+            </if>
             <if test="f.shipmentNo != null or f.trackingNo != null">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri
                              JOIN DLV_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID

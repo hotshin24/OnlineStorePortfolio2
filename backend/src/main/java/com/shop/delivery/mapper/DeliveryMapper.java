@@ -74,6 +74,9 @@ public interface DeliveryMapper {
 
     void insertWaybillItem(WaybillItemRow row);
 
+    /** 재발번: 운송장 상품 줄을 새 운송장으로 옮긴다 (DC-8 A). id = 새 운송장, id2 = 이전 운송장 */
+    int moveWaybillItems(ItemQtyChange change);
+
     List<WaybillRow> findValidWaybills(@Param("shipmentId") long shipmentId);
 
     WaybillRow lockWaybill(@Param("waybillId") long waybillId);

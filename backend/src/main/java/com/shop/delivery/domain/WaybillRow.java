@@ -27,8 +27,15 @@ public class WaybillRow extends Audited {
     public String waybillManualCheckReasonCd;
     public LocalDateTime manualCheckFlaggedAt;
     public LocalDateTime manualCheckResolvedAt;
+    /** 재발번이면 이전 운송장 (DC-8 A) */
+    public Long reissuedFromWaybillId;
     public long rowVer;
 
     public String expectStatusCd;
     public long expectRowVer;
+
+    /** 택배사 송장 취소를 보내기 시작했지만 우리 반영이 끝나지 않음 (IM-797 A). 이 표시가 있으면 출발과 취소 요청 철회를 막는다 */
+    public boolean carrierCancelOpen() {
+        return "COURIER_INTERFACE_FAILED".equals(waybillManualCheckReasonCd) && manualCheckResolvedAt == null;
+    }
 }

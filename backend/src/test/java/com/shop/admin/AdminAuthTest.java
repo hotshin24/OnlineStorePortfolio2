@@ -238,7 +238,7 @@ class AdminAuthTest {
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ? ORDER BY WAYBILL_ID DESC", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
@@ -538,6 +538,43 @@ class AdminAuthTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESHIP_QTY_EXCEEDED"));
         assertThat(jdbc.queryForObject("SELECT CONCAT(UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", String.class, waybillId))
                 .isEqualTo("ADMIN:21");
+    }
+
+    @Test
+    @DisplayName("출발 전 되돌리기 HTTP: 권한 403, 담당 창고 밖 403, 사유 없음 400, 취소 요청·확정·재발번·작업 취소와 작업 로그 (IM-801 A)")
+    void warehouseUndoHttp() throws Exception {
+        long req = paidRequest();
+        long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        long[] ids = ActorContext.callAs(Actor.admin(21), () -> {
+            work.release(req);
+            ShipmentRow sh = work.createShipment(List.of(req));
+            return new long[]{sh.shipmentId, work.issueWaybill(sh.shipmentId, List.of(new PackLine(item, 1)), "MEDIUM").waybillId()};
+        });
+        long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        String reissue = "/api/admin/waybills/" + ids[1] + "/reissue", ship = "/api/admin/shipments/" + ids[0];
+        String why = "{\"reasonDesc\": \"송장 훼손\"}";
+        mvc.perform(fullLogin("md.kim", 7).with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        mvc.perform(fullLogin("wh.bsn", 22).with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        Login ich = fullLogin("wh.ich", 21);
+        mvc.perform(ich.with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(ich.with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why)).andExpect(status().isCreated()).andExpect(jsonPath("$.trackingNo").exists());
+        mvc.perform(ich.with(post(ship + "/cancel-confirm")).contentType(MediaType.APPLICATION_JSON).content(why)).andExpect(status().isBadRequest());
+        mvc.perform(ich.with(post(ship + "/cancel-confirm")).contentType(MediaType.APPLICATION_JSON).content("{\"cancelWork\": true, \"reasonDesc\": \"요청 전\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHIPMENT_STATE_CONFLICT"));
+        String ask = "{\"reasonCd\": \"OTHER\", \"reasonDesc\": \"다시 포장\"}";
+        mvc.perform(ich.with(post(ship + "/cancel-request")).contentType(MediaType.APPLICATION_JSON).content(ask)).andExpect(status().isNoContent());
+        mvc.perform(ich.with(post(ship + "/cancel-withdraw")).contentType(MediaType.APPLICATION_JSON).content(why)).andExpect(status().isNoContent());
+        mvc.perform(ich.with(post(ship + "/cancel-request")).contentType(MediaType.APPLICATION_JSON).content(ask)).andExpect(status().isNoContent());
+        mvc.perform(ich.with(post(ship + "/cancel-confirm")).contentType(MediaType.APPLICATION_JSON).content("{\"cancelWork\": false, \"reasonDesc\": \"해체\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.keptRequestIds[0]").value(req));
+        mvc.perform(ich.with(post("/api/admin/shipment-requests/" + req + "/work-cancel")).contentType(MediaType.APPLICATION_JSON).content(why)).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForList("SELECT CONCAT(TARGET_TABLE_NM, ':', REFERENCE_JSON->>'$.\"작업\"') FROM SYS_ADMIN_ACTION_LOG"
+                + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction))
+                .containsExactly("DLV_WAYBILL:송장 재발번", "DLV_SHIPMENT:출발 전 취소 요청", "DLV_SHIPMENT:출발 전 취소 철회", "DLV_SHIPMENT:출발 전 취소 요청",
+                        "DLV_SHIPMENT:출발 전 취소 확정", "DLV_SHIPMENT_REQUEST:창고 작업 취소");
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
     }
 
     @Test

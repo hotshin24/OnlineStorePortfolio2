@@ -18,7 +18,10 @@ public class ShipmentRow extends Audited {
     public int deliveredWaybillCnt;
     public int returnedWaybillCnt;
     public int lostWaybillCnt;
+    /** 출발 전 취소: 요청 일시·사유는 함께 NULL / NOT NULL, 확정 일시는 출발 전 취소 상태일 때만 (DC-115 A) */
     public LocalDateTime cancelRequestedAt;
+    public LocalDateTime canceledAt;
+    public String shipmentCancelReasonCd;
     public String recipientNm;
     public byte[] recipientMobilePhoneNumberEnc;
     public String postalCodeVal;

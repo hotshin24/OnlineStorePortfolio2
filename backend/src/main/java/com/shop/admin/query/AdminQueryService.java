@@ -1,6 +1,8 @@
 package com.shop.admin.query;
 
 import com.shop.admin.query.AdminExcelExporter.Col;
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
@@ -71,10 +73,10 @@ public class AdminQueryService {
 
     public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,
                                  String reason, String serviceType, boolean holdOnly, boolean openOnly, boolean overdue, boolean dueSoon,
-                                 boolean shortageOnly, String sort) {
+                                 boolean shortageOnly, boolean cancelStalled, boolean dispatchStalled, String sort) {
         /** 관리자 04 전 호출과 같은 7개 조건 */
         public ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo) {
-            this(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo, null, null, false, false, false, false, false, null);
+            this(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo, null, null, false, false, false, false, false, false, false, null);
         }
     }
 
@@ -97,8 +99,12 @@ public class AdminQueryService {
 
     private final BusinessCalendar calendar;
 
+    private final PolicyValues policies;
+
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
-                             BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades) {
+                             BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades,
+                             PolicyValues policies) {
+        this.policies = policies;
         this.grades = grades;
         this.exporter = exporter;
         this.calendar = calendar;
@@ -319,12 +325,22 @@ public class AdminQueryService {
         }
         f.shortageOnly = s.shortageOnly();
         if (f.shortageOnly) c.append(", 결품 있음");
+        // 출고 정체 (IM-800 A): 기준 시간은 정책값 DELIVERY_POLICY, 출발 전 취소 확인 지연과 출발 대기 정체
+        if (s.cancelStalled()) {
+            f.cancelRequestedBefore = LocalDateTime.now(clock).minusHours(policies.number(PolicyKey.DELIVERY_CANCEL_STALLED_HOURS));
+            c.append(", 취소 확인 지연");
+        }
+        if (s.dispatchStalled()) {
+            f.awaitingBefore = LocalDateTime.now(clock).minusHours(policies.number(PolicyKey.DELIVERY_DISPATCH_STALLED_HOURS));
+            c.append(", 출발 대기 정체");
+        }
         if (s.sort() != null && !s.sort().isBlank() && !"DUE".equals(s.sort()) && !"REQUESTED".equals(s.sort()))
             throw new BusinessException(ErrorCode.ADMIN_QUERY_INVALID, "정렬은 DUE 또는 REQUESTED입니다.");
         f.sortDue = "DUE".equals(s.sort());
         if (f.sortDue) c.append(", 기한 순");
         // 미출고만·기한 조건은 기간 없이 (출고 요청은 파티션이 없고 (상태, 적용 기한) 인덱스로 읽음, 설계 배송 화면 ①)
-        boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null || f.openOnly || s.overdue() || s.dueSoon();
+        boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null || f.openOnly || s.overdue() || s.dueSoon()
+                || s.cancelStalled() || s.dispatchStalled();
         period(f, c, "출고 요청 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.shipmentMaxDays());
         return f;
     }
