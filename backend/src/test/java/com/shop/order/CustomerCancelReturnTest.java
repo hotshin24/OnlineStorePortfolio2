@@ -919,6 +919,35 @@ class CustomerCancelReturnTest {
         assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
     }
 
+    @Test
+    @DisplayName("공동현관 출입·배송 요청은 모두 구매 확정될 때 지움 (5-8 B): 배송 완료까지는 남고, 합포장 출고의 배송 요청은 묶인 주문이 모두 끝날 때, 배송지 변경 기록에는 애초에 넣지 않음, 취소도 바로 지움")
+    void earlyPurgeOnClose() {
+        Paid a = paid(1), b = paid(1), c = paid(1);
+        for (Paid p : List.of(a, b, c)) asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId())));
+        // 두 번째 변경 행의 "바꾸기 전"에는 비밀번호·배송 요청이 있던 주소가 들어가지만 그 두 값은 넣지 않는다 (OC-202 C)
+        asWorker(() -> holds.changeAddress(c.orderNo(), new OrderCreateRequest.Address("박수령", "010-1111-2222", "03925", "서울특별시 마포구 월드컵로 240", null,
+                "3층", "DOOR", "PASSWORD", "9999#", "벨 누르지 마세요", "1144012700"), null, PHONE_ORDERER, orderVer(c.orderId())));
+        assertThat(ntfCipher.decryptToString((byte[]) records(c.orderId()).get(1).get("BEFORE_PERSONAL_VALUE_ENC"))).contains("이수령", "2층 사무실").doesNotContain("1234#", "경비실에");
+        cancelAsMember(c.orderNo());
+        assertThat(detail(c.orderId())).containsEntry("ENTRANCE_ACCESS_ENC", null).containsEntry("DELIVERY_REQUEST_ENC", null).containsEntry("RECIPIENT_NM", "박수령");
+
+        for (Paid p : List.of(a, b)) assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(a.requestId(), b.requestId())));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(a.requestItemId(), 1), new PackLine(b.requestItemId(), 1)), "MEDIUM"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "경비실 전달"));
+        assertThat(detail(a.orderId()).get("ENTRANCE_ACCESS_ENC")).isNotNull();   // 반품 회수까지는 필요할 수 있어 배송 완료로는 지우지 않음
+        confirmItem(MEMBER, a);
+        assertThat(detail(a.orderId())).containsEntry("ENTRANCE_ACCESS_ENC", null).containsEntry("DELIVERY_REQUEST_ENC", null)
+                .containsEntry("ENTRANCE_ACCESS_METHOD_CD", "PASSWORD").containsEntry("RECIPIENT_NM", "이수령");
+        assertThat(detail(b.orderId()).get("ENTRANCE_ACCESS_ENC")).isNotNull();
+        assertThat(shipmentOf(w.waybillId()).get("DELIVERY_REQUEST_ENC")).isNotNull();   // b가 아직 끝나지 않음
+        confirmItem(MEMBER, b);
+        assertThat(shipmentOf(w.waybillId())).containsEntry("DELIVERY_REQUEST_ENC", null).containsEntry("RECIPIENT_NM", "이수령");
+    }
+
     // ---------------------------------------------------------------- 탈퇴 회원 주문 분리 보관 (구현 IM-859 A~IM-865 A)
 
     /** 회원 3을 본뜬 새 회원 (이름·연락처는 실제 암호문) */

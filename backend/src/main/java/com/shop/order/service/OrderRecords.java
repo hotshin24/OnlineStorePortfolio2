@@ -19,6 +19,7 @@ import java.util.Map;
  * <ul>
  *   <li>처리 기록 (주문 OC-376 A~OC-378 A, 구현 IM-455 A·IM-456 A): 1차는 배송지 변경·보류·해제 변경 행만. 고객 안내 일시는 비워 둔다.</li>
  *   <li>보유 칸 (구현 IM-457 A): 주문이 끝 상태가 되면 기산일 = 그날, 예정일 = 기산일 + 5년(거래 기록), 결제 만료면 만료일과 + 30일.
+ *       같은 트랜잭션에서 주문의 공동현관 출입·배송 요청을 지우고, 묶인 주문이 모두 끝난 출고의 배송 요청도 지운다 (주문 5-8 B, 배송 DC-27 B).
  *       결제·결제 취소는 같은 값, 출고는 묶인 주문이 모두 정해졌을 때 가장 늦은 값 (주문 10-1 A·10-2 A, 배송 DC-27 B).</li>
  * </ul>
  */
@@ -74,7 +75,8 @@ public class OrderRecords {
     }
 
     /**
-     * 배송지 변경 행 (OC-16 A, OC-252 A, OC-307 A): 바꾸기 전 수령인·연락처·주소·수령 장소·출입 방법·요청을 JSON으로 암호화해 한 칸에.
+     * 배송지 변경 행 (OC-16 A, OC-252 A, OC-307 A): 바꾸기 전 수령인·연락처·주소·수령 장소를 JSON으로 암호화해 한 칸에.
+     * 공동현관 출입 방법과 배송 요청은 주문에서 일찍 지우는 값이라 넣지 않는다 (OC-202 C, 5-8 B).
      * 변경 이력 ID = 자기 행 번호, 대체한 기록 = 같은 주문의 이전 배송지 변경 행. 1차 도서산간은 늘 NONE이라 결제 조정 0.
      */
     public long address(long orderId, OrderDetailRow before, OrderDetailRow after, List<String> changedItems, String memo,
@@ -91,9 +93,6 @@ public class OrderRecords {
         old.put("지번주소", before.lotNumberAddr);
         old.put("상세주소", text(before.detailAddressEnc));
         old.put("수령장소", before.deliveryPlaceCd);
-        old.put("공동현관출입방법", before.entranceAccessMethodCd);
-        old.put("공동현관출입", text(before.entranceAccessEnc));
-        old.put("배송요청", text(before.deliveryRequestEnc));
         r.beforePersonalValueEnc = cipher.encrypt(json(old));
         r.afterValueJson = json(Map.of("changedItems", changedItems));
         r.paymentAdjustmentAmt = 0L;

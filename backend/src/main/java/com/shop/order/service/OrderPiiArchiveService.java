@@ -8,8 +8,6 @@ import com.shop.system.service.PiiArchive.Retention;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.Date;
 import java.time.LocalDate;
@@ -27,9 +25,6 @@ import java.util.Map;
 public class OrderPiiArchiveService {
 
     public static final String ORDER_TABLE = "ORD_ORDER_DETAIL";
-    /** 주문에서 일찍 지우는 값이라 처리 기록의 변경 전 배송지에서도 보관하지 않는다 (주문 5-8 B, OC-202 C, IM-861 A) */
-    private static final List<String> NOT_KEPT = List.of("공동현관출입", "배송요청");
-    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** 회원 행·상세 행 보관에 쓰는 기한: 결제된 주문 중 가장 늦은 파기 예정일 (IM-862 A) */
     public record MemberRetention(LocalDate baseDt, LocalDate endDt) {}
@@ -75,9 +70,7 @@ public class OrderPiiArchiveService {
             throw new IllegalStateException("분리 보관할 수령인 정보가 없습니다: 주문 " + orderId);   // 끝난 주문에는 늘 있어야 한다 (RECIPIENT_REQUIRED)
 
         for (Map<String, Object> r : mapper.findRecords(orderId)) {
-            Map<String, Object> before = JSON.readValue(plain(r.get("BEFORE_PERSONAL_VALUE_ENC")), new TypeReference<LinkedHashMap<String, Object>>() {});
-            NOT_KEPT.forEach(before::remove);
-            archive.store(memberId, "ORD_ORDER_RECORD", id(r, "ORDER_RECORD_ID"), Map.of("BEFORE_PERSONAL_VALUE", JSON.writeValueAsString(before)), order, now);
+            archive.store(memberId, "ORD_ORDER_RECORD", id(r, "ORDER_RECORD_ID"), Map.of("BEFORE_PERSONAL_VALUE", plain(r.get("BEFORE_PERSONAL_VALUE_ENC"))), order, now);
         }
         for (Map<String, Object> p : mapper.findPaymentMethods(orderId)) {
             Map<String, String> pv = new LinkedHashMap<>();

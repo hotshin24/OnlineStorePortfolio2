@@ -24313,7 +24313,7 @@ A에 더해 출고의 값도 따로 보관
 #reason 다른 회원 주문과 합포장된 출고는 묶인 주문이 모두 옮겨질 때까지 지우지 않습니다. 도로명 주소·우편번호는 지금 파기 규칙(IM-459 A)처럼 남깁니다.
 #choice A
 #answer "a, b, a, a, a, b, a" (IM-859~IM-865)
-#apply 보관 행: `ORD_ORDER_DETAIL`(수령인 이름·휴대폰·상세 주소)·`ORD_ORDER_RECORD`(변경 전 배송지)는 사유 `WITHDRAWN_ORDER`, `PAY_PAYMENT_METHOD_DETAIL`(휴대폰·입금자명)·`PAY_PAYMENT_CANCEL_DETAIL`(환불 계좌)은 `WITHDRAWN_PAYMENT`. 처리 기록의 변경 전 배송지에서도 공동현관 출입·배송 요청은 뺀다(반영 해석: 주문에서 보관하지 않는 값이라). 합포장 출고는 묶인 주문이 모두 옮겨졌을 때 지우고, 비주문 요청이 섞인 출고는 남긴다.
+#apply 보관 행: `ORD_ORDER_DETAIL`(수령인 이름·휴대폰·상세 주소)·`ORD_ORDER_RECORD`(변경 전 배송지)는 사유 `WITHDRAWN_ORDER`, `PAY_PAYMENT_METHOD_DETAIL`(휴대폰·입금자명)·`PAY_PAYMENT_CANCEL_DETAIL`(환불 계좌)은 `WITHDRAWN_PAYMENT`. 처리 기록의 변경 전 배송지에서도 공동현관 출입·배송 요청은 뺀다(반영 해석: 주문에서 보관하지 않는 값이라). [보완] 같은 날 처리 기록을 쓸 때 이 두 값을 아예 넣지 않게 고쳐(주문 OC-202 C) 옮길 때 빼는 코드는 없앴다. 합포장 출고는 묶인 주문이 모두 옮겨졌을 때 지우고, 비주문 요청이 섞인 출고는 남긴다.
 
 @@IM-862
 #title 회원 이름·연락처는 누구 것을 보관하나

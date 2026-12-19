@@ -41,11 +41,13 @@
         SELECT HOLD_REASON_CD FROM ORD_ORDER WHERE ORDER_ID = #{orderId} AND HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
     </select>
 
-    <!-- 보유 사유는 주문 생성 때 넣은 값을 지키고, 결제 만료만 EXPIRED_ORDER로 바꾼다 (IM-457 A) -->
+    <!-- 보유 사유는 주문 생성 때 넣은 값을 지키고, 결제 만료만 EXPIRED_ORDER로 바꾼다 (IM-457 A).
+         끝난 주문에는 쓸모가 없는 공동현관 출입·배송 요청은 이때 바로 지운다 (주문 5-8 B, OC-105 A) -->
     <update id="setOrderRetention">
         UPDATE ORD_ORDER_DETAIL
            SET PII_RETENTION_REASON_CD = COALESCE(#{reasonCd}, PII_RETENTION_REASON_CD),
                PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+               ENTRANCE_ACCESS_ENC = NULL, DELIVERY_REQUEST_ENC = NULL,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE ORDER_ID = #{orderId} AND PII_PURGED_AT IS NULL
     </update>
@@ -107,7 +109,7 @@
 
     <update id="setShipmentRetention">
         UPDATE DLV_SHIPMENT
-           SET PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+           SET PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt}, DELIVERY_REQUEST_ENC = NULL,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE SHIPMENT_ID = #{shipmentId} AND PII_PURGED_AT IS NULL
     </update>

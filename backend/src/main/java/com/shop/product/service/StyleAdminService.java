@@ -148,7 +148,10 @@ public class StyleAdminService {
         requireAdmin();
         Basic b = withDefaults(in);
         requireBasic(b);
-        State st = lockState(styleId);
+        // 끝에서 현재고의 구성 유형을 맞추며 SKU 행을 읽어 잠그므로 다른 처리처럼 SKU → 스타일 순으로 먼저 잠근다.
+        // 스타일만 먼저 잠그면 검수 요청·승인·공개 배치와 교착한다 (StyleAdminTest 동시성 ②에서 찾음)
+        lock(styleId);
+        State st = mapper.findState(styleId);
         if (approvedEditable(st)) {
             // 승인 뒤: 판매 기간·공개 시작·채널 노출·담당 MD만 바로 고친다. 상품명은 수정 검수, 분류·구성·과세는 고칠 수 없다 (IM-191 A)
             Map<String, Object> cur = mapper.findStyle(styleId);

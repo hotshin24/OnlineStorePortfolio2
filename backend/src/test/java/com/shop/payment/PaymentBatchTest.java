@@ -215,9 +215,14 @@ class PaymentBatchTest {
         String orderNo = newOrder();
         String no = startCard(orderNo);
         overdue(orderNo);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL d JOIN ORD_ORDER o ON o.ORDER_ID = d.ORDER_ID SET d.ENTRANCE_ACCESS_METHOD_CD = 'PASSWORD', d.ENTRANCE_ACCESS_ENC = X'01',"
+                + " d.DELIVERY_REQUEST_ENC = X'01' WHERE o.ORDER_NO = ?", orderNo);
         BatchRunRow r = batch.expireOverdueOrders();
 
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
+        // 출고 없이 끝나면 공동현관 출입·배송 요청을 바로 지운다 (주문 5-8 B)
+        assertThat(jdbc.queryForMap("SELECT d.ENTRANCE_ACCESS_ENC, d.DELIVERY_REQUEST_ENC FROM ORD_ORDER_DETAIL d JOIN ORD_ORDER o ON o.ORDER_ID = d.ORDER_ID WHERE o.ORDER_NO = ?", orderNo))
+                .containsEntry("ENTRANCE_ACCESS_ENC", null).containsEntry("DELIVERY_REQUEST_ENC", null);
         Map<String, Object> p = payment(no);
         assertThat(p.get("PAYMENT_STATUS_CD")).isEqualTo("EXPIRED");
         assertThat(p.get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("ORDER_EXPIRED");
