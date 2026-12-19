@@ -41,12 +41,12 @@ up() {
   wait_db
   cd "$E2E_BACKEND_DIR"
   # 백엔드: Flyway가 V 파일을 모두 적용, 정기 배치는 끔(테스트가 데이터를 직접 만든다, IM-849 A)
-  nohup ./gradlew -q bootRun --args="--server.port=$E2E_BACKEND_PORT --shop.batch.scheduling.enabled=false" >"$LOG" 2>&1 &
+  nohup bash ./gradlew -q bootRun --args="--server.port=$E2E_BACKEND_PORT --shop.batch.scheduling.enabled=false" >"$LOG" 2>&1 &
   echo $! >"$PIDFILE"
   wait_port "$E2E_BACKEND_PORT"
-  ./gradlew -q demoSeed
-  ./gradlew -q demoOrders >"$E2E_DIR/.logs/demoOrders.log" 2>&1 || { tail -30 "$E2E_DIR/.logs/demoOrders.log"; exit 1; }
-  ./gradlew -q demoProducts >"$E2E_DIR/.logs/demoProducts.log" 2>&1 || { tail -30 "$E2E_DIR/.logs/demoProducts.log"; exit 1; }
+  bash ./gradlew -q demoSeed
+  bash ./gradlew -q demoOrders >"$E2E_DIR/.logs/demoOrders.log" 2>&1 || { tail -30 "$E2E_DIR/.logs/demoOrders.log"; exit 1; }
+  bash ./gradlew -q demoProducts >"$E2E_DIR/.logs/demoProducts.log" 2>&1 || { tail -30 "$E2E_DIR/.logs/demoProducts.log"; exit 1; }
   echo "테스트 DB·백엔드 준비 끝: DB $MYSQL_PORT · 백엔드 $E2E_BACKEND_PORT"
 }
 
