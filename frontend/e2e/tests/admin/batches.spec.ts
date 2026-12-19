@@ -62,16 +62,21 @@ test("알림 발송 조회: 주문한 회원의 발송 → 펼침", async ({ pag
   await expect(rows.first()).toHaveAttribute("aria-expanded", "true");
 });
 
-test("알림 템플릿: 새 버전 → 검수 요청 (chromium은 김하늘 버전 승인 → 사용 시작)", async ({ page, browserName }) => {
+test("알림 템플릿: 새 버전 → 검수 요청 (chromium은 김하늘 버전 승인 → 사용 시작)", async ({ page, admin, browserName }) => {
   if (browserName === "chromium") {
-    await page.goto("/notifications/templates?id=39");
+    // 번호는 시드 템플릿이 늘면 밀리므로 바꾼 이유로 찾는다. 못 찾으면 건너뛰지 않고 실패한다
+    const all = await admin.call<{ notificationTemplateId: number; changeReasonCn: string | null; templateApprovalStatusCd: string; useStartAt: string | null }[]>(
+      "GET", "/api/admin/notification-templates");
+    const demo = all.find((x) => x.changeReasonCn === "배송 완료 안내 끝인사 고침 (데모, 검수 요청)");
+    expect(demo, "김하늘이 검수 요청한 배송 완료 알림톡 데모 버전").toBeTruthy();
+    test.skip(!!demo!.useStartAt, "이미 사용 시작함 (테스트 DB를 다시 만들지 않은 두 번째 실행)");
+    await page.goto(`/notifications/templates?id=${demo!.notificationTemplateId}`);
     const t = card(page, "문구");
-    await expect(t).toBeVisible();
-    test.skip(!(await t.getByRole("button", { name: "승인", exact: true }).isVisible()), "이미 처리됨");
-    await t.getByRole("button", { name: "승인", exact: true }).click();
-    const d = dialog(page, /v2 승인$/);
-    await d.getByRole("textbox", { name: "업체 템플릿 코드 (필수, 100자)" }).fill("dlv_done_v2");
-    await ok(page, /v2 승인$/, "승인");
+    if (demo!.templateApprovalStatusCd === "IN_REVIEW") {
+      await t.getByRole("button", { name: "승인", exact: true }).click();
+      await dialog(page, /v2 승인$/).getByRole("textbox", { name: "업체 템플릿 코드 (필수, 100자)" }).fill("dlv_done_v2");
+      await ok(page, /v2 승인$/, "승인");
+    }
     await t.getByRole("button", { name: "사용 시작" }).click();
     await ok(page, /v2 사용 시작$/, "사용 시작");
     await expect(page.getByRole("region", { name: "상세" }).getByRole("heading", { level: 2 }).first()).toContainText("사용 중");
