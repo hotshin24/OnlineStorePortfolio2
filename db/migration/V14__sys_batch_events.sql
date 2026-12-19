@@ -185,7 +185,7 @@ BEGIN
   END IF;
 END$$
 
--- 회원 개인정보 파기 MBR_PII_PURGE (매일 03:30, 선행 7·11, 구현 IM-243 A): 이번에는 탈퇴 회원 재가입 판별 해시 정리 한 단계만.
+-- 회원 개인정보 파기 MBR_PII_PURGE (매일 03:30, 선행 7·11, 구현 IM-243 A): 재가입 판별 해시, 등급 변경 이력 3년, 탈퇴 확정 + 5년 지난 동의 행(C-305 C).
 -- 만료일 당일까지 제한하고 다음 날부터 지운다 (C-140 A). 법정대리인 동의 등 다른 파기 단계는 그 테이블이 생길 때 더한다
 CREATE PROCEDURE MBR_PII_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
@@ -193,6 +193,7 @@ BEGIN
   DECLARE n INT DEFAULT 0;
   DECLARE v_rejoin INT DEFAULT 0;
   DECLARE v_grade INT DEFAULT 0;
+  DECLARE v_consent INT DEFAULT 0;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
@@ -213,13 +214,20 @@ BEGIN
          AND MEMBER_ID NOT IN (SELECT MEMBER_ID FROM MBR_MEMBER WHERE MANUAL_GRADE_YN = 'Y') LIMIT 1000;
       SET n = ROW_COUNT(); SET v_grade = v_grade + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
-    CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL, JSON_OBJECT('rejoinCiHashCleared', v_rejoin, 'gradeChangeHists', v_grade));
+    -- 동의 행: 탈퇴 확정 + 5년 (28-13 C, C-118 A, C-305 C). 탈퇴 때 비우지 못한 주문의 체형 동의 참조가 남아 있으면 그 행은 남긴다 (OC-268 A)
+    REPEAT
+      DELETE FROM MBR_CONSENT
+       WHERE MEMBER_ID IN (SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN' AND WITHDRAWN_AT < CURDATE() - INTERVAL 5 YEAR)
+         AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL o WHERE o.ORDER_BODY_CONSENT_ID = MBR_CONSENT.CONSENT_ID) LIMIT 1000;
+      SET n = ROW_COUNT(); SET v_consent = v_consent + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+    UNTIL n < 1000 END REPEAT;
+    CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL, JSON_OBJECT('rejoinCiHashCleared', v_rejoin, 'gradeChangeHists', v_grade, 'consents', v_consent));
   END IF;
 END$$
 
 -- 시스템 보관 기한 정리 SYS_RETENTION_PURGE (매일 04:55, SY-19 A, BT-32 A, IM-210 A): 인증번호 7일, 탈퇴 회원의 상태 이력(탈퇴 확정 + 3년, SY-73 A),
 -- 승인 전에 지운 스타일의 상태 이력(삭제 + 1년, SY-74 A. 승인 전에는 컬러·SKU 이력이 생기지 않는다). 나머지 대상의 이력은 원래 행을 지우는 작업이 함께 지운다.
--- 분리 보관 테이블은 1차 DDL에 없다. 결과 요약에 적는다
+-- 분리 보관은 파기 예정일이 지난 행을 지운다 (SY-13 A, SY-80 A)
 CREATE PROCEDURE SYS_RETENTION_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
@@ -227,6 +235,7 @@ BEGIN
   DECLARE v_codes INT DEFAULT 0;
   DECLARE v_members INT DEFAULT 0;
   DECLARE v_styles INT DEFAULT 0;
+  DECLARE v_archives INT DEFAULT 0;
   DECLARE k_code INT;
   DECLARE k_member INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -255,8 +264,12 @@ BEGIN
                               AND RESERVE_REASON_CD = 'PRE_APPROVAL_DELETE' AND CREATED_AT < CURDATE() - INTERVAL 1 YEAR) LIMIT 1000;
       SET n = ROW_COUNT(); SET v_styles = v_styles + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
     UNTIL n < 1000 END REPEAT;
+    REPEAT
+      DELETE FROM SYS_PII_ARCHIVE WHERE PII_RETENTION_END_DT < CURDATE() LIMIT 1000;
+      SET n = ROW_COUNT(); SET v_archives = v_archives + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+    UNTIL n < 1000 END REPEAT;
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
-         JSON_OBJECT('verificationCodes', v_codes, 'memberStatusHists', v_members, 'deletedStyleStatusHists', v_styles, 'piiArchive', 'skipped: table not in phase 1 DDL'));
+         JSON_OBJECT('verificationCodes', v_codes, 'memberStatusHists', v_members, 'deletedStyleStatusHists', v_styles, 'piiArchives', v_archives));
   END IF;
 END$$
 

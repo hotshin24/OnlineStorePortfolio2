@@ -1,4 +1,4 @@
--- V10__pay.sql: PAY 1차 테이블 8개 (tools/pdfgen/ddl/gen.py가 pay 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V10__pay.sql: PAY 1차 테이블 10개 (tools/pdfgen/ddl/gen.py가 pay 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE PAY_PAYMENT (
@@ -36,8 +36,8 @@ CREATE TABLE PAY_PAYMENT (
   PG_TRANSACTION_NO VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'PG 결제 키 (결제 단위 거래번호) | PG Payment Key (Payment-Level Transaction Number) | 승인과 모든 취소가 함께 쓰는 키 (토스 paymentKey). 승인 1번의 키는 승인 거래 번호, 취소 1번의 키는 취소 행의 취소 거래 번호 (PYC-75 A). 인증·승인 결과로 받는다. UK: (CASE WHEN PG_TRANSACTION_NO IS NOT NULL THEN PG_CD END, PG_TRANSACTION_NO) (2-8 B, 선행 13). 길이는 토스 paymentKey 최대 200자에 맞춘다 (PYC-6 A).',
   APPROVAL_REQUESTED_AT DATETIME(6) NULL COMMENT '승인 요청 선점 일시 | Approval Request Claimed At | 승인 요청을 보내기 전 WHERE APPROVAL_REQUESTED_AT IS NULL 조건부 UPDATE로 채워 한 번만 보낸다 (3-4 A). 이 값이 있는 인증 완료 행은 PG가 돈을 잡았을 수 있는 시도라, 주문당 진행 중 결제 UK에 들어가고 새 시도로 대체·주문 만료가 건너뛴다. 정책값 PAYMENT_POLICY.APPROVAL_PENDING_TIMEOUT 시간이 지나면 결과 불명으로 바꿔 조회한다 (PYC-102 B, 3-7 A).',
   APPROVED_AT DATETIME(6) NULL COMMENT '승인 일시 | Approved At | 가상계좌는 입금 확인 일시. 미성년 월 한도는 이 일시의 월로 센다 (9-4 A).',
-  FAILED_AT DATETIME(6) NULL COMMENT '실패 일시 | Failed At',
-  EXPIRED_AT DATETIME(6) NULL COMMENT '만료 일시 | Expired At',
+  FAILED_AT DATETIME(6) NULL COMMENT '실패 처리 일시 | Failure Processed At | 결제 상태를 실패로 바꾼 트랜잭션 시각. 상태가 실패이면 NOT NULL (PYC-223 B).',
+  EXPIRED_AT DATETIME(6) NULL COMMENT '만료 처리 일시 | Expiry Processed At | 결제 상태를 만료로 바꾼 트랜잭션 시각(결제 기한 시각이 아님, 만료 배치가 늦으면 기한보다 늦음). 상태가 만료이면 NOT NULL (PYC-223 B).',
   UNKNOWN_OCCURRED_AT DATETIME(6) NULL COMMENT '결과 불명 발생 일시 | Result Unknown Occurred At | 3-7 A.',
   RESULT_CONFIRMED_AT DATETIME(6) NULL COMMENT '결과 확정 일시 | Result Confirmed At | 확정 경로 코드와 함께 채운다 (3-2 C).',
   INQUIRY_CNT INT NOT NULL DEFAULT 0 COMMENT 'PG 조회 횟수 | PG Inquiry Count | 정책값 PAYMENT_POLICY.INQUIRY_MAX_COUNT 횟수를 넘으면 예외 수동 처리 필요 (3-7 A).',
@@ -257,6 +257,76 @@ CREATE TABLE PAY_PAYMENT_METHOD_DETAIL (
 -- [APP] 간편결제 승인이면 본인 확인 주체 EASY_PAY_PROVIDER (2-5 A, 9-5 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
 -- [BATCH] 간편결제 승인이면 본인 확인 주체 EASY_PAY_PROVIDER (2-5 A, 9-5 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
 
+CREATE TABLE PAY_PAYMENT_SUPPLEMENT (
+  PAYMENT_ID BIGINT NOT NULL COMMENT '결제 식별 번호 | Payment Identifier | 결제 PK를 그대로 PK로 쓴다. 결제 1건당 1행이 구조로 보장된다 (PYC-87 B). 2차부터 결제 행과 같은 트랜잭션에서 만든다 (PYC-90 B).',
+  CASH_RECEIPT_REQUESTED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '현금영수증 신청 여부 | Cash Receipt Requested Flag | 주문서에서 받는다 (4-5 A, 6-1 C). N이면 정책값 PAYMENT_POLICY.CASH_RECEIPT_WAIT_DAYS 일수 뒤 무기명 자진 발급 (6-3 C).',
+  CASH_RECEIPT_PURPOSE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 발급 용도 코드 | Cash Receipt Purpose Code | 회원 기본값 그룹 재사용 (회원 44-1 D).',
+  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 식별 번호 유형 코드 | Cash Receipt Identifier Type Code | 회원 그룹 재사용.',
+  CASH_RECEIPT_IDENTIFIER_NUMBER_ENC VARBINARY(49) NULL COMMENT '현금영수증 식별 번호 암호문 | Cash Receipt Identifier Number Ciphertext | 휴대폰·카드·사업자번호. 회원과 같은 길이 (8-3 B). 파기 대상.',
+  MASKED_CASH_RECEIPT_IDENTIFIER_NUMBER_VAL VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '마스킹 현금영수증 식별 번호 | Masked Cash Receipt Identifier Number | 파기 대상.',
+  CASH_RECEIPT_REQUESTED_AT DATETIME(6) NULL COMMENT '현금영수증 신청 일시 | Cash Receipt Requested At | 주문서 또는 입금 뒤 마이페이지 신청 (4-5 A, 6-1 C).',
+  CASH_RECEIPT_DUE_DT DATE NULL COMMENT '현금영수증 발급 기한 일자 | Cash Receipt Issue Due Date | 신청이 있으면 승인일 + 5일, 없으면 승인일 + 정책값 PAYMENT_POLICY.CASH_RECEIPT_WAIT_DAYS 일수(기본 3일). 승인일 + 5일 이하 (6-1 C, 6-3 C). 미발급 감시 배치가 본다.',
+  ESCROW_APPLIED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '결제대금예치 적용 여부 | Escrow Applied Flag | 주문 1-9 A, 6-9 A.',
+  ESCROW_DELIVERY_REGISTER_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '결제대금예치 배송 등록 상태 코드 | Escrow Delivery Registration Status Code | 적용일 때만 (6-9 A).',
+  ESCROW_INVOICE_NO VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '결제대금예치 등록 송장번호 | Escrow Registered Invoice Number | 나눠서 출고하면 마지막 출고의 송장 (6-9 A).',
+  ESCROW_DELIVERY_REGISTERED_AT DATETIME(6) NULL COMMENT '결제대금예치 배송 등록 일시 | Escrow Delivery Registered At',
+  ESCROW_REGISTER_RETRY_CNT INT NULL COMMENT '결제대금예치 배송 등록 재시도 횟수 | Escrow Registration Retry Count | 등록 실패 때 재시도 (6-9 A, 5-9 A와 같은 방식). 적용일 때만. 정책값 PAYMENT_POLICY.ESCROW_REGISTRATION_RETRY_MAX 횟수를 넘으면 예외 수동 처리(사유 ESCROW_REGISTRATION_FAILED)로 올린다 (PYC-53 A).',
+  ESCROW_NEXT_RETRY_AT DATETIME(6) NULL COMMENT '결제대금예치 다음 등록 재시도 일시 | Escrow Next Registration Retry At',
+  ESCROW_KEY_VAL VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '결제대금예치 거래 키 | Escrow Transaction Key | PG가 준 결제대금예치 거래 키 (토스 escrowKey). 배송 등록·구매 확정 API에 PG 거래번호 대신 이 키를 쓰는 PG를 위해 둔다. 쓰지 않는 PG는 NULL (PYC-13 A). 길이는 [확인 필요: 계약 PG 연동 문서].',
+  ESCROW_CONFIRM_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '결제대금예치 구매 확정 상태 코드 | Escrow Purchase Confirmation Status Code | 적용일 때만 (6-9 A).',
+  ESCROW_CONFIRMED_AT DATETIME(6) NULL COMMENT '결제대금예치 구매 확정·거절 일시 | Escrow Purchase Confirmed or Rejected At',
+  ADDITIONAL_PAYMENT_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '추가 결제 사유 코드 | Additional Payment Reason Code | 용도가 추가 결제일 때만 (5-10 A).',
+  CLAIM_ID BIGINT NULL COMMENT '추가 결제 원인 클레임 식별 번호 | Additional Payment Source Claim Identifier | 교환 배송비·반품 배송비 부족분·수선비를 받는 클레임. 부모가 2차라 FK 제약은 2차 (1차-6 A, 클레임 CL-38 A, PYC-200 A).',
+  ORDER_CHANGE_HIST_ID BIGINT NULL COMMENT '추가 결제 원인 주문 변경 이력 식별 번호 | Additional Payment Source Order Change History Identifier | 배송지 변경으로 도서산간 차액이 생긴 경우 등 (5-10 A). 주문 처리 기록 ORD_ORDER_RECORD의 UK ORDER_CHANGE_HIST_ID(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A). 처리 기록의 주문이 부모 결제의 ORDER_ID와 같은지는 저장할 때 애플리케이션이 검사하고 매일 검증 배치가 다시 본다 (주문 OC-260 A).',
+  FDS_DECISION_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'FDS 판정 코드 | Fraud Detection Decision Code | 차단이면 PG를 부르지 않고 실패, 검토면 승인 뒤 주문 보류 (9-1 A).',
+  FDS_SCORE_VAL DECIMAL(5,2) NULL COMMENT 'FDS 점수 | Fraud Detection Score',
+  FDS_MATCHED_RULE_JSON JSON NULL COMMENT '걸린 FDS 규칙과 적용 기준값 | Matched Fraud Rules with Applied Thresholds | 규칙 코드(FDS_RULE_CD)와 그때의 기준값 스냅샷 (PYC-4 A).',
+  FDS_EVALUATED_AT DATETIME(6) NULL COMMENT 'FDS 판정 일시 | Fraud Detection Evaluated At',
+  PG_FDS_RESULT_VAL VARCHAR(50) NULL COMMENT 'PG FDS 판정 원래 값 | PG Raw Fraud Detection Result',
+  MINOR_LIMIT_APPLIED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '미성년 월 한도 적용 여부 | Minor Monthly Limit Applied Flag | 주문의 미성년 주문 여부를 복사. 월 사용액 합산 대상 (9-4 A).',
+  MINOR_MONTHLY_LIMIT_AMT DECIMAL(15,0) NULL COMMENT '적용 법정대리인 월 구매 한도 | Applied Guardian Monthly Purchase Limit | 추가 결제이고 미성년 한도 적용이면 그 시점 한도를 복사한다. 주문의 GUARDIAN_MONTHLY_LIMIT_AMT와 같은 방식이고, 회원 행을 잠근 뒤 합산해 채운다 (9-4 A, PYC-187 A).',
+  MONTH_USED_BEFORE_PAYMENT_AMT DECIMAL(15,0) NULL COMMENT '이 결제 전 그 달 결제 금액 합계 | Month-to-Date Paid Amount before This Payment | 추가 결제이고 미성년 한도 적용이면 이 결제 전 그 달 사용액(승인 월 기준 순 결제액)을 복사한다. 주문의 MONTH_USED_BEFORE_ORDER_AMT와 같은 계산 (9-4 A, PYC-187 A).',
+  OS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '결제 기기 운영체제 코드 | Payment Device Operating System Code | 회원 OS 코드 그룹을 함께 쓴다.',
+  PG_PROMOTION_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'PG 행사 코드 (PG 원래 값) | PG Promotion Code (Raw) | 우리 공통코드가 아니다 (10-1 A).',
+  PG_PROMOTION_NM VARCHAR(67) NULL COMMENT 'PG 행사 이름 | PG Promotion Name',
+  MERCHANT_FUNDED_EXTERNAL_PROMOTION_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '우리 부담 외부 적립 행사 코드 | Merchant-Funded External Accrual Promotion Code | 10-3 B. 값 목록은 결제 소유 공통코드 그룹 MERCHANT_FUNDED_EXTERNAL_PROMOTION이다 (관리자 값 수정 허용, ATTR1 간편결제사(EASY_PAY_PROVIDER 값), ATTR2 시작일, ATTR3 종료일, 시드 값 없음, 행사가 생길 때 관리자가 추가). 관리자가 값을 더하므로 CHECK는 걸지 않고 앱 검사(사용 중 값만) + 매일 검증. 정산이 행사별로 값을 쓰게 되면 소유를 SYS로 옮긴다. 2026-12-12 정산 설계에는 이 코드를 담는 칸이 없어 결제 소유 그대로다 (프로모션 PM-28 A, PYC-204 A, PYC-214 B).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_PAY_PAYMENT_SUPPLEMENT PRIMARY KEY (PAYMENT_ID),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_CASH_RECEIPT_REQUESTED_YN CHECK (CASH_RECEIPT_REQUESTED_YN IN ('Y', 'N')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ESCROW_APPLIED_YN CHECK (ESCROW_APPLIED_YN IN ('Y', 'N')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ESCROW_DELIVERY_REGISTER_STATUS_CD CHECK (ESCROW_DELIVERY_REGISTER_STATUS_CD IN ('PENDING', 'REGISTERED', 'FAILED')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ESCROW_REGISTER_RETRY_CNT CHECK (ESCROW_REGISTER_RETRY_CNT >= 0),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ESCROW_CONFIRM_STATUS_CD CHECK (ESCROW_CONFIRM_STATUS_CD IN ('WAITING', 'CONFIRMED', 'REJECTED', 'AUTO_CONFIRMED')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ADDITIONAL_PAYMENT_REASON_CD CHECK (ADDITIONAL_PAYMENT_REASON_CD IN ('EXCHANGE_SHIPPING_FEE', 'REMOTE_AREA_FEE', 'OVER_REFUND_RECOVERY', 'RETURN_SHIPPING_FEE', 'REPAIR_FEE')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_FDS_DECISION_CD CHECK (FDS_DECISION_CD IN ('PASS', 'REVIEW', 'BLOCK')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_MINOR_LIMIT_APPLIED_YN CHECK (MINOR_LIMIT_APPLIED_YN IN ('Y', 'N')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_MINOR_MONTHLY_LIMIT_AMT CHECK (MINOR_MONTHLY_LIMIT_AMT >= 0),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_MONTH_USED_BEFORE_PAYMENT_AMT CHECK (MONTH_USED_BEFORE_PAYMENT_AMT >= 0),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_CASH_RECEIPT_REQUESTED CHECK (CASH_RECEIPT_REQUESTED_YN = 'N' OR (CASH_RECEIPT_PURPOSE_CD IS NOT NULL AND CASH_RECEIPT_IDENTIFIER_TYPE_CD IS NOT NULL AND CASH_RECEIPT_REQUESTED_AT IS NOT NULL)),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ESCROW CHECK ((ESCROW_APPLIED_YN = 'Y' AND ESCROW_DELIVERY_REGISTER_STATUS_CD IS NOT NULL AND ESCROW_CONFIRM_STATUS_CD IS NOT NULL) OR (ESCROW_APPLIED_YN = 'N' AND ESCROW_DELIVERY_REGISTER_STATUS_CD IS NULL AND ESCROW_INVOICE_NO IS NULL AND ESCROW_DELIVERY_REGISTERED_AT IS NULL AND ESCROW_REGISTER_RETRY_CNT IS NULL AND ESCROW_NEXT_RETRY_AT IS NULL AND ESCROW_KEY_VAL IS NULL AND ESCROW_CONFIRM_STATUS_CD IS NULL AND ESCROW_CONFIRMED_AT IS NULL)),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_ADDITIONAL_PAYMENT_CLAIM CHECK (ADDITIONAL_PAYMENT_REASON_CD IS NULL OR ADDITIONAL_PAYMENT_REASON_CD NOT IN ('RETURN_SHIPPING_FEE', 'REPAIR_FEE') OR CLAIM_ID IS NOT NULL),
+  CONSTRAINT CK_PAY_PAYMENT_SUPPLEMENT_MINOR_LIMIT CHECK ((MINOR_MONTHLY_LIMIT_AMT IS NULL) = (MONTH_USED_BEFORE_PAYMENT_AMT IS NULL) AND (MINOR_MONTHLY_LIMIT_AMT IS NULL OR MINOR_LIMIT_APPLIED_YN = 'Y')),
+  KEY IX_PAY_PAYMENT_SUPPLEMENT_CASH_RECEIPT_DUE_DT (CASH_RECEIPT_DUE_DT),
+  KEY IX_PAY_PAYMENT_SUPPLEMENT_ORDER_CHANGE_HIST_ID (ORDER_CHANGE_HIST_ID),
+  KEY IX_PAY_PAYMENT_SUPPLEMENT_CLAIM_ID (CLAIM_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='결제 부가 정보 (결제와 1:1) | Payment Supplementary Information (1:1 with Payment) | 결제 1건의 부가 정보: 현금영수증 신청, 결제대금예치, 추가 결제 원인, 부정 결제 판정, 미성년 한도·기기, 결제 혜택. 1차부터 결제 행과 같은 트랜잭션에서 항상 만든다 (PYC-225 A, 전에는 2차부터 PYC-90 B·PYC-92 재확인 B). 1차에 쓰는 칸은 현금영수증 신청과 결제대금예치이고, 추가 결제 원인·부정 결제 판정·미성년 한도·결제 혜택 칸은 2차부터 쓴다(1차에는 미성년 한도 적용 여부 N, 나머지 NULL). 결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유).';
+-- [APP] 승인 뒤 현금영수증 발급 기한 일자 ≤ 결제 승인일 + 5일 (6-3 C) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [BATCH] 승인 뒤 현금영수증 발급 기한 일자 ≤ 결제 승인일 + 5일 (6-3 C) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [APP] 결제대금예치 적용이면 결제 수단은 가상계좌·계좌이체, 수단이 NULL이면 막음 (6-9 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [BATCH] 결제대금예치 적용이면 결제 수단은 가상계좌·계좌이체, 수단이 NULL이면 막음 (6-9 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [APP] 추가 결제이면 사유 NOT NULL이고 클레임·주문 변경 이력 중 하나 이상, 주문 결제이면 셋 다 NULL (5-10 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [BATCH] 추가 결제이면 사유 NOT NULL이고 클레임·주문 변경 이력 중 하나 이상, 주문 결제이면 셋 다 NULL (5-10 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [APP] 추가 결제이고 미성년 한도 적용이면 두 복사 값 NOT NULL이고 결제 요청 금액 + 그 달 사용액 ≤ 월 한도 (9-4 A, PYC-187 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [BATCH] 추가 결제이고 미성년 한도 적용이면 두 복사 값 NOT NULL이고 결제 요청 금액 + 그 달 사용액 ≤ 월 한도 (9-4 A, PYC-187 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
+-- [NOTE] 미성년 월 사용액 합산은 결제의 (MEMBER_ID, APPROVED_AT) 인덱스로 고른 행을 이 테이블과 조인해 MINOR_LIMIT_APPLIED_YN = Y만 센다 (9-4 A, PYC-88 C)
+
 CREATE TABLE PAY_REFUND_REQUEST (
   REFUND_REQUEST_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '환불 요청 고유 식별 번호 | Refund Request Unique Identifier',
   ORDER_ID BIGINT NOT NULL COMMENT '환불 대상 주문 식별 번호 | Refunded Order Identifier | 처음에는 참조 파티션 키였고, PYC-151 A로 파티션을 없앤 뒤에는 FK만 남는다.',
@@ -336,7 +406,7 @@ CREATE TABLE PAY_PAYMENT_CANCEL (
   CHARGEBACK_ID BIGINT NULL COMMENT '취소 원인 차지백 식별 번호 | Cancellation Source Chargeback Identifier | 차지백 인용 (9-3 A). 차지백 회수는 환불 요청 없이도 생기는 원인이라 취소 행에 남긴다 (PYC-182 A).',
   CANCEL_PROCESS_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '취소 처리 상태 코드 | Cancellation Process Status Code | 5-9 A.',
   REQUESTED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '취소 요청 일시 | Cancellation Requested At',
-  COMPLETED_AT DATETIME(6) NULL COMMENT '취소 완료 일시 | Cancellation Completed At',
+  COMPLETED_AT DATETIME(6) NULL COMMENT '취소 완료 일시 | Cancellation Completed At | PG·은행이 취소(송금)를 완료로 응답한 시각. 법정 환급 기한 판정은 이 값이 아니라 결제 취소 상세의 환급 이행 일시를 쓴다 (5-8 A, PYC-222 B).',
   FAILED_AT DATETIME(6) NULL COMMENT '취소 실패 일시 | Cancellation Failed At',
   RETRY_CNT INT NOT NULL DEFAULT 0 COMMENT '취소 재시도 횟수 | Cancellation Retry Count | 정책값 PAYMENT_POLICY.CANCEL_RETRY_MAX 횟수를 넘으면 예외 수동 처리 (5-9 A).',
   NEXT_RETRY_AT DATETIME(6) NULL COMMENT '다음 재시도 예정 일시 | Next Retry Scheduled At',
@@ -413,13 +483,13 @@ CREATE TABLE PAY_PAYMENT_CANCEL_DETAIL (
   REFUND_ACCOUNT_HOLDER_NM VARCHAR(50) NULL COMMENT '환불 계좌 예금주 이름 | Refund Account Holder Name | 평문 + 저장 암호화 (C-72). 파기 대상.',
   ACCOUNT_HOLDER_VERIFY_RESULT_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '예금주 조회 결과 코드 | Account Holder Verification Result Code | 송금 전 예금주 조회 결과 (5-6 A).',
   ACCOUNT_HOLDER_VERIFIED_AT DATETIME(6) NULL COMMENT '예금주 조회 일시 | Account Holder Verified At | 송금 전 예금주 조회 (5-6 A).',
-  TRANSFER_REFERENCE_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이체 참조 번호 | Transfer Reference Number | 계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 2차부터 쓴다 (PYC-212 A).',
-  TRANSFER_STARTED_AT DATETIME(6) NULL COMMENT '이체 시작 일시 | Transfer Started At | 번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 2차부터 쓴다 (PYC-212 A).',
+  TRANSFER_REFERENCE_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이체 참조 번호 | Transfer Reference Number | 계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).',
+  TRANSFER_STARTED_AT DATETIME(6) NULL COMMENT '이체 시작 일시 | Transfer Started At | 번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).',
   TRANSFER_FAILURE_REASON_CN VARCHAR(167) NULL COMMENT '송금 실패 사유 | Bank Transfer Failure Reason | 실패하면 이 행을 실패로 두고 새 계좌로 새 취소 행을 만든다 (5-6 A).',
   DEPOSIT_CREDIT_CONSENTED_AT DATETIME(6) NULL COMMENT '예치금 환불 동의 일시 | Deposit Credit Consent At | 환불 방법이 예치금이면 NOT NULL (5-5 A, 4-4 A).',
   REFUND_BASE_DT DATE NULL COMMENT '환급 기산 일자 | Refund Base Date | 법정 3영업일의 기산일 (5-8 A, 전자상거래법 18조). 취소 행을 만들 때 환불 요청의 환급 기산 일자를 복사한다 (PYC-144 A).',
   REFUND_DUE_DT DATE NULL COMMENT '법정 환급 기한 일자 | Statutory Refund Due Date | 영업일 달력으로 계산 (주문 1-8 A). 취소 행을 만들 때 환불 요청의 기한을 복사한다 (PYC-144 A).',
-  REFUND_FULFILLED_AT DATETIME(6) NULL COMMENT '환급 이행 일시 | Refund Fulfilled At',
+  REFUND_FULFILLED_AT DATETIME(6) NULL COMMENT '환급 이행 일시 (기한 판정 기준) | Refund Fulfilled At (Deadline Basis) | PG 취소면 취소 요청 일시, 계좌 송금·예치금 적립이면 완료 일시. 법정 환급 기한 판정과 지연 일수의 기준이라 PG 취소에서는 취소 완료 일시보다 이를 수 있다 (예: 10:00 요청, 10:01 완료면 10:00) (5-8 A, PYC-222 B).',
   REFUND_DELAY_DAYS_CNT INT NULL COMMENT '환급 지연 일수 | Refund Delay Days Count | 이행할 때 기록. 지연배상금은 클레임 도메인이 계산한다 (5-8 A).',
   CUSTOMER_CAUSED_DELAY_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '고객 사유 지연 여부 | Customer-Caused Delay Flag | [확인 필요: 법무, 고객 사유 지연의 범위]',
   PG_CANCEL_RECEIPT_URL VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'PG 취소 전표 조회 URL | PG Cancellation Receipt Inquiry URL | 6-7 A.',
@@ -458,6 +528,68 @@ CREATE TABLE PAY_PAYMENT_CANCEL_DETAIL (
 -- [APP] 계좌 이체 완료면 예금주 확인 결과 MATCHED (5-6 A, PYC-125 A)
 -- [BATCH] 계좌 이체 완료면 예금주 확인 결과 MATCHED (5-6 A, PYC-125 A)
 -- [APP] IX_PAY_PAYMENT_CANCEL_DETAIL_MANUAL_CHECK_OPEN: 시각 컬럼을 + INTERVAL 0 SECOND로 감쌈(MySQL 8.4 기본값 INSERT 오류 3751 회피). 조회도 같은 식을 써야 인덱스를 탐 (IM-15 A)
+
+CREATE TABLE PAY_CASH_RECEIPT (
+  CASH_RECEIPT_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '현금영수증 발급 고유 식별 번호 | Cash Receipt Issuance Unique Identifier',
+  PAYMENT_ID BIGINT NOT NULL COMMENT '대상 결제 식별 번호 | Target Payment Identifier | 처음에는 참조 파티션 키였고, PYC-151 A로 파티션을 없앤 뒤에는 FK만 남는다.',
+  PAYMENT_CANCEL_ID BIGINT NULL COMMENT '원인 결제 취소 식별 번호 | Source Payment Cancellation Identifier | 취소에 따라 취소·재발급한 경우 (6-4 A).',
+  ORIGINAL_CASH_RECEIPT_ID BIGINT NULL COMMENT '취소 대상 원 발급 식별 번호 | Original Cash Receipt Identifier | 취소 행만.',
+  PREVIOUS_CASH_RECEIPT_ID BIGINT NULL COMMENT '재발급 직전 영수증 식별 번호 | Previous Cash Receipt Identifier for Reissue | 전액 취소 뒤 남은 금액으로 재발급한 행이 직전 영수증을 가리킨다 (6-4 A).',
+  CASH_RECEIPT_ACTION_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '현금영수증 처리 구분 코드 | Cash Receipt Action Code | 발급 / 전액 취소 / 부분 취소 (6-4 A).',
+  CASH_RECEIPT_ISSUE_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '현금영수증 발급 유형 코드 | Cash Receipt Issue Type Code | 고객 신청 / 무기명 자진 발급 (6-3 C).',
+  CASH_RECEIPT_PROCESS_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '현금영수증 처리 상태 코드 | Cash Receipt Process Status Code',
+  CASH_RECEIPT_ISSUE_ROUTE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '현금영수증 발급 경로 코드 | Cash Receipt Issue Route Code | PG 설정의 발급 주체를 복사 (6-1 C).',
+  NTS_APPROVAL_NO VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '국세청 현금영수증 승인번호 | National Tax Service Cash Receipt Approval Number',
+  ISSUE_DUE_DT DATE NULL COMMENT '법정 발급 기한 일자 | Statutory Issue Due Date | 현금 수령일부터 5일 (소득세법 시행령 210조의3 13항, 6-3 C).',
+  REQUESTED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '발급 요청 일시 | Issue Requested At',
+  ISSUED_AT DATETIME(6) NULL COMMENT '발급·취소 완료 일시 | Issued or Canceled At',
+  FAILED_AT DATETIME(6) NULL COMMENT '발급 실패 일시 | Issue Failed At',
+  RETRY_CNT INT NOT NULL DEFAULT 0 COMMENT '재시도 횟수 | Retry Count',
+  NEXT_RETRY_AT DATETIME(6) NULL COMMENT '다음 재시도 예정 일시 | Next Retry Scheduled At',
+  PG_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'PG 업체 코드 | Payment Gateway Vendor Code | 발급을 대행한 PG. 외부 업체 마스터 SYS_EXTERNAL_VENDOR.VENDOR_CD 코드 참조, FK 없음. 앱 검사 + 매일 검증이 없는 코드를 찾는다 (시스템 SY-20 A, PYC-206 A).',
+  PG_RESULT_CD VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'PG 결과 코드 (PG 원래 값) | PG Result Code (Raw)',
+  TOTAL_AMT DECIMAL(15,0) NOT NULL COMMENT '발급·취소 합계 금액 | Total Amount',
+  TAXABLE_SUPPLY_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '과세 공급가액 | Taxable Supply Amount',
+  VAT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '부가가치세 금액 | Value-Added Tax Amount',
+  TAX_FREE_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '면세 금액 | Tax-Free Amount',
+  CASH_RECEIPT_PURPOSE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 발급 용도 코드 | Cash Receipt Purpose Code | 무기명 자진 발급은 국세청 지정 번호 (6-3 C). 회원 그룹 재사용.',
+  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 식별 번호 유형 코드 | Cash Receipt Identifier Type Code | 회원 그룹 재사용.',
+  CASH_RECEIPT_IDENTIFIER_NUMBER_ENC VARBINARY(49) NULL COMMENT '현금영수증 식별 번호 암호문 | Cash Receipt Identifier Number Ciphertext | 파기 대상 (8-3 B).',
+  MASKED_CASH_RECEIPT_IDENTIFIER_NUMBER_VAL VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '마스킹 현금영수증 식별 번호 | Masked Cash Receipt Identifier Number | 파기 대상.',
+  PII_RETENTION_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '개인정보 보유 사유 코드 | Personal Information Retention Reason Code | CMM_CODE 보유 기간 코드 (선행 결정 7).',
+  PII_RETENTION_BASE_DT DATE NULL COMMENT '개인정보 보유 기간 기산 일자 | Personal Information Retention Base Date | 행의 법정 보유 사유에 따른 기산일. 이름은 후보.',
+  PII_RETENTION_END_DT DATE NULL COMMENT '개인정보 파기 예정 일자 | Personal Information Retention End Date | 지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).',
+  PII_PURGED_AT DATETIME(6) NULL COMMENT '개인정보 파기 완료 일시 | Personal Information Purged At',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_PAY_CASH_RECEIPT PRIMARY KEY (CASH_RECEIPT_ID),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_CASH_RECEIPT_ACTION_CD CHECK (CASH_RECEIPT_ACTION_CD IN ('ISSUE', 'CANCEL', 'PARTIAL_CANCEL')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_CASH_RECEIPT_ISSUE_TYPE_CD CHECK (CASH_RECEIPT_ISSUE_TYPE_CD IN ('CUSTOMER_REQUESTED', 'SELF_ISSUED')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_CASH_RECEIPT_PROCESS_STATUS_CD CHECK (CASH_RECEIPT_PROCESS_STATUS_CD IN ('REQUESTED', 'ISSUED', 'FAILED')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_CASH_RECEIPT_ISSUE_ROUTE_CD CHECK (CASH_RECEIPT_ISSUE_ROUTE_CD IN ('PG_AGENT', 'MERCHANT_DIRECT')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_RETRY_CNT CHECK (RETRY_CNT >= 0),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_TOTAL_AMT CHECK (TOTAL_AMT > 0),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_TAXABLE_SUPPLY_AMT CHECK (TAXABLE_SUPPLY_AMT >= 0),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_VAT_AMT CHECK (VAT_AMT >= 0),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_TAX_FREE_AMT CHECK (TAX_FREE_AMT >= 0),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_PII_RETENTION_REASON_CD CHECK (PII_RETENTION_REASON_CD IN ('ECOMMERCE_PAYMENT_RECORD_5Y', 'TAX_EVIDENCE_5Y_FROM_FILING_DUE')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_ORIGINAL CHECK ((CASH_RECEIPT_ACTION_CD = 'ISSUE') = (ORIGINAL_CASH_RECEIPT_ID IS NULL)),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_AMT_SUM CHECK (TAXABLE_SUPPLY_AMT + VAT_AMT + TAX_FREE_AMT = TOTAL_AMT),
+  CONSTRAINT CK_PAY_CASH_RECEIPT_ISSUED CHECK (CASH_RECEIPT_PROCESS_STATUS_CD <> 'ISSUED' OR (NTS_APPROVAL_NO IS NOT NULL AND ISSUED_AT IS NOT NULL)),
+  KEY IX_PAY_CASH_RECEIPT_PAYMENT_ID (PAYMENT_ID),
+  KEY IX_PAY_CASH_RECEIPT_PAYMENT_CANCEL_ID (PAYMENT_CANCEL_ID),
+  KEY IX_PAY_CASH_RECEIPT_ORIGINAL_CASH_RECEIPT_ID (ORIGINAL_CASH_RECEIPT_ID),
+  KEY IX_PAY_CASH_RECEIPT_PROCESSING_TARGET ((CASE WHEN CASH_RECEIPT_PROCESS_STATUS_CD IN ('REQUESTED', 'FAILED') THEN NEXT_RETRY_AT END)),
+  KEY IX_PAY_CASH_RECEIPT_ISSUE_DUE_DT (ISSUE_DUE_DT),
+  KEY IX_PAY_CASH_RECEIPT_PII_RETENTION_END_DT (PII_RETENTION_END_DT),
+  KEY IX_PAY_CASH_RECEIPT_PREVIOUS_CASH_RECEIPT_ID (PREVIOUS_CASH_RECEIPT_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='현금영수증 발급·취소 | Cash Receipt Issuance | 현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 1차부터 쓴다: 가상계좌·계좌이체와 간편결제의 현금성 금액 (PYC-224 A, 결제 PYC-220 재확인 A).';
 
 CREATE TABLE PAY_PG_SETTING (
   PG_SETTING_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT 'PG 설정 고유 식별 번호 | PG Setting Unique Identifier | 세 테이블의 대리 PK를 대신한다 (PYC-99 B).',
@@ -599,6 +731,8 @@ ALTER TABLE PAY_PAYMENT ADD CONSTRAINT FK_PAY_PAYMENT_ORDER_ID FOREIGN KEY (ORDE
 ALTER TABLE PAY_PAYMENT_PROCESSING ADD CONSTRAINT FK_PAY_PAYMENT_PROCESSING_PAYMENT_ID FOREIGN KEY (PAYMENT_ID) REFERENCES PAY_PAYMENT (PAYMENT_ID);
 ALTER TABLE PAY_PAYMENT_PROCESSING ADD CONSTRAINT FK_PAY_PAYMENT_PROCESSING_MANUAL_CHECK_RESOLVER_ADMIN_USER_ID FOREIGN KEY (MANUAL_CHECK_RESOLVER_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PAY_PAYMENT_METHOD_DETAIL ADD CONSTRAINT FK_PAY_PAYMENT_METHOD_DETAIL_PAYMENT_ID FOREIGN KEY (PAYMENT_ID) REFERENCES PAY_PAYMENT (PAYMENT_ID);
+ALTER TABLE PAY_PAYMENT_SUPPLEMENT ADD CONSTRAINT FK_PAY_PAYMENT_SUPPLEMENT_PAYMENT_ID FOREIGN KEY (PAYMENT_ID) REFERENCES PAY_PAYMENT (PAYMENT_ID);
+ALTER TABLE PAY_PAYMENT_SUPPLEMENT ADD CONSTRAINT FK_PAY_PAYMENT_SUPPLEMENT_ORDER_CHANGE_HIST_ID FOREIGN KEY (ORDER_CHANGE_HIST_ID) REFERENCES ORD_ORDER_RECORD (ORDER_RECORD_ID);
 ALTER TABLE PAY_REFUND_REQUEST ADD CONSTRAINT FK_PAY_REFUND_REQUEST_ORDER_ID FOREIGN KEY (ORDER_ID) REFERENCES ORD_ORDER (ORDER_ID);
 ALTER TABLE PAY_REFUND_REQUEST ADD CONSTRAINT FK_PAY_REFUND_REQUEST_TARGET_PAYMENT_ID FOREIGN KEY (TARGET_PAYMENT_ID) REFERENCES PAY_PAYMENT (PAYMENT_ID);
 ALTER TABLE PAY_REFUND_REQUEST ADD CONSTRAINT FK_PAY_REFUND_REQUEST_ORDER_CHANGE_HIST_ID FOREIGN KEY (ORDER_CHANGE_HIST_ID) REFERENCES ORD_ORDER_RECORD (ORDER_RECORD_ID);
@@ -607,4 +741,8 @@ ALTER TABLE PAY_PAYMENT_CANCEL ADD CONSTRAINT FK_PAY_PAYMENT_CANCEL_PAYMENT_ID F
 ALTER TABLE PAY_PAYMENT_CANCEL ADD CONSTRAINT FK_PAY_PAYMENT_CANCEL_REFUND_REQUEST_ID FOREIGN KEY (REFUND_REQUEST_ID) REFERENCES PAY_REFUND_REQUEST (REFUND_REQUEST_ID);
 ALTER TABLE PAY_PAYMENT_CANCEL_DETAIL ADD CONSTRAINT FK_PAY_PAYMENT_CANCEL_DETAIL_PAYMENT_CANCEL_ID FOREIGN KEY (PAYMENT_CANCEL_ID) REFERENCES PAY_PAYMENT_CANCEL (PAYMENT_CANCEL_ID);
 ALTER TABLE PAY_PAYMENT_CANCEL_DETAIL ADD CONSTRAINT FK_PAY_PAYMENT_CANCEL_DETAIL_MANUAL_CHECK_RESOLVER_ADMIN_USER_ID FOREIGN KEY (MANUAL_CHECK_RESOLVER_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PAY_CASH_RECEIPT ADD CONSTRAINT FK_PAY_CASH_RECEIPT_PAYMENT_ID FOREIGN KEY (PAYMENT_ID) REFERENCES PAY_PAYMENT (PAYMENT_ID);
+ALTER TABLE PAY_CASH_RECEIPT ADD CONSTRAINT FK_PAY_CASH_RECEIPT_PAYMENT_CANCEL_ID FOREIGN KEY (PAYMENT_CANCEL_ID) REFERENCES PAY_PAYMENT_CANCEL (PAYMENT_CANCEL_ID);
+ALTER TABLE PAY_CASH_RECEIPT ADD CONSTRAINT FK_PAY_CASH_RECEIPT_ORIGINAL_CASH_RECEIPT_ID FOREIGN KEY (ORIGINAL_CASH_RECEIPT_ID) REFERENCES PAY_CASH_RECEIPT (CASH_RECEIPT_ID);
+ALTER TABLE PAY_CASH_RECEIPT ADD CONSTRAINT FK_PAY_CASH_RECEIPT_PREVIOUS_CASH_RECEIPT_ID FOREIGN KEY (PREVIOUS_CASH_RECEIPT_ID) REFERENCES PAY_CASH_RECEIPT (CASH_RECEIPT_ID);
 ALTER TABLE PAY_PG_WEBHOOK_INBOX ADD CONSTRAINT FK_PAY_PG_WEBHOOK_INBOX_REVIEW_RESOLVER_ADMIN_USER_ID FOREIGN KEY (REVIEW_RESOLVER_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);

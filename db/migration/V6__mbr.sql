@@ -1,4 +1,4 @@
--- V6__mbr.sql: MBR 1차 테이블 9개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V6__mbr.sql: MBR 1차 테이블 10개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE MBR_MEMBER (
@@ -32,7 +32,7 @@ CREATE TABLE MBR_MEMBER (
   DORMANT_AT DATETIME(6) NULL COMMENT '휴면 전환 일시 | Dormant Transition At | 1년 동안 로그인이 없으면 일 배치가 전환 (27-1, 27-2). 휴면 해제 뒤에도 마지막 전환 시각으로 남긴다 (C-136 A). 상태가 정상·정지·탈퇴 유예인데 이 값이 있으면 휴면에서 돌아온 회원이라 DORMANT_RELEASED_AT이 있어야 한다 (C-139 A). 휴면 전환은 사전 안내 일시 + 30일(정책값 DORMANT_ADVANCE_NOTICE)이 지난 회원만 하고, 안내가 늦으면 전환도 늦춘다. 휴면이면 이 값 ≥ 안내 일시 + 30일 (C-148 B, 재확인 A).',
   DORMANT_RELEASED_AT DATETIME(6) NULL COMMENT '휴면 해제 일시 | Dormant Released At | 본인인증으로 휴면을 해제한 시각. DORMANT_AT은 마지막 전환 시각으로 남긴다. 다시 휴면이 되면 DORMANT_AT을 새로 쓰고 이 값은 NULL. 휴면 복귀 회원 대상 추출에 쓴다 (C-136 A). 해제 때 상태(DORMANT → ACTIVE/SUSPENDED), 이 값, 최근 이용 일시를 한 UPDATE로 바꾼다 (C-145 A). 상태가 정상·정지·탈퇴 유예이고 DORMANT_AT이 있으면 NOT NULL (C-139 A). 휴면 중 직권·사망 탈퇴한 회원은 해제 없이 탈퇴라 NULL일 수 있다 (C-149 A).',
   DORMANT_NOTICE_SENT_AT DATETIME(6) NULL COMMENT '휴면 전환 사전 안내 처리 일시 | Dormant Advance Notice Processed At | 30일 전 안내(27-4)를 처리한 시각. 연락처가 하나도 없어 보내지 못하면 그렇게 판정한 시각을 넣는다(실제 발송 결과는 알림 도메인 발송 이력) (C-144 A). 안내 대상은 DORMANT_NOTICE_SENT_AT IS NULL OR DORMANT_NOTICE_SENT_AT < LAST_ACTIVITY_AT이다. 안내 뒤 다시 이용한 회원은 다음 휴면 전에 다시 안내받는다. 휴면 판정과 같은 기준(최근 이용 일시, C-30)이라 로그인·재발급 처리는 이 값을 건드리지 않는다 (C-137 A). 휴면이면 NOT NULL이고 최근 이용 일시보다 앞설 수 없다(옛 안내로 전환 금지) (C-144 A). 휴면 전환 일시는 이 값 + 30일 이후여야 한다 (C-148 B, 재확인 A). 이름은 후보(뜻은 처리 일시). 수신처가 없으면 판정 시각은 알림 발송 안 함(수신처 없음 RECIPIENT_MISSING) 행이 만들어진 시각이고, 보낸 경우는 알림 결과 반영이 결과 확정 트랜잭션에서 도달 시각(도달 결과가 없으면 업체 접수 시각)을 쓴다 (C-264 A, C-265 A, 알림 NT-15 A·NT-19 A).',
-  GRADE_ID BIGINT NOT NULL COMMENT '현재 회원 등급 기준 버전 식별 번호 | Current Member Grade Version Identifier | 현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A). 등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). 같은 등급 안의 버전 이동이라 GRADE_APPLIED_AT과 등급 변경 이력은 바꾸지 않는다 [제안: 결정 항목 아님].',
+  GRADE_ID BIGINT NOT NULL COMMENT '현재 회원 등급 기준 버전 식별 번호 | Current Member Grade Version Identifier | 현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A). 등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). 이 배치는 2차이고, 1차에는 새 버전을 넣는 Flyway 파일이 같은 파일에서 같은 UPDATE를 한다 (C-306 B). 같은 등급 안의 버전 이동이라 GRADE_APPLIED_AT과 등급 변경 이력은 바꾸지 않는다 [제안: 결정 항목 아님].',
   GRADE_APPLIED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '현재 회원 등급 적용 일시 | Current Member Grade Applied At | 현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 등급이 실제로 바뀐 최근 등급 변경 이력 행과 같은 값이다(같은 등급의 기간 연장은 이력만 남기고 이 값은 그대로, C-104 A, C-302 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).',
   MANUAL_GRADE_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '관리자 수동 지정 등급 여부 | Manually Assigned Grade Flag | Y면 월 배치가 등급을 바꾸지 않는다 (35-4 B). 같은 등급 체계 안의 일시 승급(보상, 프로모션)용이다. 등급과 다른 혜택 체계를 받는 별도 회원군은 유형 VIP_MANUAL로 지정한다 (35-4, C-36).',
   MANUAL_GRADE_END_DT DATE NULL COMMENT '수동 등급 만료 일자 | Manual Grade Expiration Date | MANUAL_GRADE_YN = Y이면 필수, N이면 NULL (C-38, C-166 A). 무기한 수동 등급은 허용하지 않는다. 이 날까지 수동 등급이고, 다음 날 00:10 일 배치 MBR_MANUAL_GRADE_EXPIRY가 등급 변경 이력에서 수동 지정 전 마지막 행(가입·월 배치·병합)의 등급으로 돌려놓는다 (C-303 A). 다시 산정한 등급이 더 높으면 다음 월 배치(2차)가 올린다. 강등이 없으므로(35-3) 수동 지정 전보다 낮아지지 않는다 (C-165 B). 이 컬럼과 사유는 NULL로 바꾼다. 화면은 내일부터 1년 뒤까지 받는다 (앱 검사).',
@@ -290,7 +290,7 @@ CREATE TABLE MBR_DEVICE_SESSION (
   TOKEN_HASH BINARY(32) NULL COMMENT '리프레시 토큰 해시 | Refresh Token Hash | 토큰 원문은 저장하지 않음. 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A). 단일 컬럼 UK라 기기 행의 NULL끼리는 부딪히지 않는다.',
   TOKEN_FAMILY_IDENTIFIER_VAL VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '토큰 순환 계열 식별 값 | Token Rotation Family Identifier Value | 최초 로그인 때 만든 UUID. 재발급 토큰이 같은 값을 이어받는다. 재사용 감지 시 이 값으로 일괄 폐기. 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).',
   ISSUED_AT DATETIME(6) NULL COMMENT '토큰 발급 일시 | Token Issued At | 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A). 기본값 CURRENT_TIMESTAMP(6)는 기기 행에도 들어가므로 두지 않고 애플리케이션이 발급 때 넣는다 (C-208 A).',
-  TOKEN_EXPIRES_AT DATETIME(6) NULL COMMENT '토큰 만료 일시 | Token Expires At | 발급 일시 + 정책값 MEMBER_POLICY.REFRESH_TOKEN_VALID_PERIOD(14일 [예], C-277 A). 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).',
+  TOKEN_EXPIRES_AT DATETIME(6) NULL COMMENT '토큰 만료 일시 | Token Expires At | 발급 일시 + 정책값 MEMBER_POLICY.REFRESH_TOKEN_VALID_PERIOD(14일, C-277 A, C-293 A로 확정). 토큰 행은 필수, 기기 행은 NULL (유형 CHECK, C-208 A).',
   ISSUED_IP VARCHAR(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '토큰 발급 요청 IP 주소 | Token Issued Request IP Address | IPv6까지 45자. 기기 행은 NULL (유형 CHECK).',
   ROTATED_AT DATETIME(6) NULL COMMENT '토큰 재발급(사용) 처리 일시 | Token Rotated At | 새 토큰으로 바뀐 시각. 재발급은 ROTATED_AT IS NULL AND REVOKED_AT IS NULL AND 만료 전 조건부 UPDATE로 한 요청만 성공시킨다. 0행일 때 이 값이 정책값(REFRESH_TOKEN_REUSE_GRACE_PERIOD, 초) 안이면 동시 요청으로 보고 폐기하지 않은 채 재시도 오류만 돌려주고, 그보다 지났으면 재사용으로 보고 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). 회전 전에는 NULL. 기기 행은 NULL (유형 CHECK).',
   REVOKED_AT DATETIME(6) NULL COMMENT '토큰 폐기 일시 | Token Revoked At | 기기 행은 NULL (유형 CHECK).',
@@ -335,12 +335,43 @@ CREATE TABLE MBR_DEVICE_SESSION (
   KEY IX_MBR_DEVICE_SESSION_LAST_ACCESSED_AT (LAST_ACCESSED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 로그인 기기 및 세션 토큰 | Member Login Device and Session Token | 앱·PC·모바일 웹으로 로그인한 기기마다 기기 행(DEVICE) 1행을 두고, 그 기기에서 최초 발급하거나 순환 재발급한 리프레시 토큰마다 토큰 행(REFRESH_TOKEN) 1행을 둔다 (7-1 B, 7-2 A, 9-1 B, 9-2 B). 토큰 행은 같은 테이블의 같은 회원 기기 행을 자기 참조 복합 FK로 가리킨다 (C-110 A를 C-207 A로 옮김). 기기 행에는 앱 푸시 토큰, OS 알림 허용 여부, 앱 생체 인증 공개 키를 담는다. 재발급마다 새 토큰 행을 만들고 이전 행은 사용 처리하며, 이미 쓴 토큰이 다시 오면 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). 탈퇴를 신청하면 같은 트랜잭션에서 신청한 기기를 뺀 다른 기기의 토큰 계열을 모두 폐기하고(사유 WITHDRAWAL_REQUESTED), 재발급 때 회원 상태를 읽어 탈퇴 유예이면 탈퇴 처리 상태 조회·철회 권한만 준다 (C-184 A). 2026-12-02 이전에는 리프레시 토큰 MBR_REFRESH_TOKEN과 기기 MBR_DEVICE의 두 테이블이었다 (C-205 A).';
 
+CREATE TABLE MBR_SAVED_PAYMENT_METHOD (
+  SAVED_PAYMENT_METHOD_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '저장 결제수단 고유 식별 번호 | Saved Payment Method Unique Identifier',
+  MEMBER_ID BIGINT NOT NULL COMMENT '결제수단 소유 회원 식별 번호 | Owner Member Identifier',
+  SAVED_PAYMENT_METHOD_STATUS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'ACTIVE' COMMENT '저장 결제수단 상태 코드 | Saved Payment Method Status Code | 사용 중, 삭제 대기 (47-1 A).',
+  DEFAULT_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '기본 결제수단 여부 | Default Payment Method Flag | 회원당 Y는 1개 (40-3 B).',
+  PAYMENT_AGENCY_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '빌링키 발급 결제 대행사 코드 | Billing Key Issuing Payment Agency Code | 복수 PG (선행 결정 13-1). 값 목록은 결제 도메인.',
+  BILLING_KEY_ENC VARBINARY(229) NOT NULL COMMENT 'PG 빌링키 암호문 | PG Billing Key Ciphertext | 평문 최대 200바이트 (25-1 A).',
+  PAYMENT_METHOD_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '저장 결제수단 유형 코드 | Saved Payment Method Type Code | 저장한 결제수단의 결제 수단. 값 목록은 결제 PAY_PAYMENT.PAYMENT_METHOD_CD(결제결정 1-4 A)를 재사용하고, 값 목록 CK를 함께 고친다. 공통코드는 PAYMENT_METHOD 그룹(결제가 재사용, C-225 B). 저장할 수 없는 값(가상계좌, 계좌이체 등)은 애플리케이션이 막는다 (C-220 A). 신용·체크 구분은 이 컬럼이 아니다.',
+  CARD_COMPANY_CD VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '카드사 코드 | Card Company Code | SYS_CODE(카드사 그룹).',
+  MASKED_CARD_NUMBER_VAL VARCHAR(30) NULL COMMENT 'PG가 준 마스킹 카드 번호 | PG-Provided Masked Card Number | 외부에서 받은 마스킹 값을 그대로 저장 (선행 결정 5).',
+  PAYMENT_METHOD_ALIAS_NM VARCHAR(20) NULL COMMENT '결제수단 별칭 | Payment Method Alias Name',
+  BILLING_KEY_DELETION_RETRY_CNT INT NOT NULL DEFAULT 0 COMMENT '빌링키 삭제 API 재시도 횟수 | Billing Key Deletion Retry Count',
+  LAST_DELETION_ATTEMPTED_AT DATETIME(6) NULL COMMENT '빌링키 삭제 최근 시도 일시 | Billing Key Deletion Last Attempted At',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_MBR_SAVED_PAYMENT_METHOD PRIMARY KEY (SAVED_PAYMENT_METHOD_ID),
+  CONSTRAINT CK_MBR_SAVED_PAYMENT_METHOD_SAVED_PAYMENT_METHOD_STATUS_CD CHECK (SAVED_PAYMENT_METHOD_STATUS_CD IN ('ACTIVE', 'DELETION_PENDING')),
+  CONSTRAINT CK_MBR_SAVED_PAYMENT_METHOD_DEFAULT_YN CHECK (DEFAULT_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_SAVED_PAYMENT_METHOD_PAYMENT_METHOD_TYPE_CD CHECK (PAYMENT_METHOD_TYPE_CD IN ('CARD', 'ONE_CLICK', 'EASY_PAY', 'VIRTUAL_ACCOUNT', 'ACCOUNT_TRANSFER', 'MOBILE_PHONE', 'GIFT_CERTIFICATE')),
+  CONSTRAINT CK_MBR_SAVED_PAYMENT_METHOD_BILLING_KEY_DELETION_RETRY_CNT CHECK (BILLING_KEY_DELETION_RETRY_CNT >= 0),
+  CONSTRAINT CK_MBR_SAVED_PAYMENT_METHOD_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_SAVED_PAYMENT_METHOD_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  UNIQUE KEY UK_MBR_SAVED_PAYMENT_METHOD_DEFAULT_YN ((CASE WHEN DEFAULT_YN = 'Y' AND SAVED_PAYMENT_METHOD_STATUS_CD = 'ACTIVE' THEN MEMBER_ID END)),
+  KEY IX_MBR_SAVED_PAYMENT_METHOD_MEMBER_ID (MEMBER_ID),
+  KEY IX_MBR_SAVED_PAYMENT_METHOD_SAVED_PAYMENT_METHOD_STATUS_CD (SAVED_PAYMENT_METHOD_STATUS_CD)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 저장 결제수단 (PG 빌링키) | Member Saved Payment Method (PG Billing Key) | 자사 원클릭 결제용 카드 등록 정보 (40-1 D, 40-2 B). 카드번호는 PG가 보관하고 빌링키만 암호화해 저장한다. 삭제는 PG 빌링키 삭제 API 성공 후 물리 삭제, 실패하면 삭제 대기 상태로 두고 앱 배치가 재시도 (47-1 A).';
+
 CREATE TABLE MBR_GRADE (
   GRADE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 등급 기준 버전 고유 식별 번호 | Member Grade Version Unique Identifier | 등급 기준 한 버전(등급 코드 × 적용 기간)을 식별하는 대리 키. 회원 테이블과 등급 이력이 이 값을 FK로 참조한다.',
   GRADE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '회원 등급 코드 | Member Grade Code | 같은 등급의 여러 버전이 공유하는 코드. WELCOME, SILVER, GOLD, PLATINUM, BLACK 5개 (C-158 A). 값은 이 테이블의 행이고(35-1), 같은 값을 공통코드 MEMBER_GRADE 그룹에도 둔다. 등급 행을 더하거나 바꾸면 애플리케이션이 공통코드 행을 같은 트랜잭션에서 고치고, 매일 검증 배치가 두 곳을 대조한다. CK는 없다 (C-224 재확인 A). 초기 5행은 아래 값 행과 표 아래 초기 데이터 표 (C-221 A).',
   GRADE_NM VARCHAR(34) NOT NULL COMMENT '회원 등급 화면 표시 이름 | Member Grade Display Name | 고객 화면과 안내 메시지에 보이는 등급 이름. 예: 골드.',
   GRADE_ORDER_SN INT NOT NULL COMMENT '회원 등급 서열 순서 번호 (높을수록 상위 등급) | Member Grade Rank Order Sequence Number | 등급 비교와 승급 판정에 쓰는 순서. 값이 클수록 상위 등급. 강등이 없으므로(35-3) 승급 판정 때 현재 등급보다 큰 값만 적용한다. 가입할 때 넣는 첫 등급은 가입일에 적용 중이고(시작 일자 ≤ 가입일, 종료 일자가 NULL이거나 가입일 이후) 사용 중(USE_YN = Y)인 버전 중 이 값이 가장 작은 행이다 (C-102 A).',
-  APPLY_START_DT DATE NOT NULL COMMENT '등급 기준 적용 시작 일자 | Grade Criteria Application Start Date | 이 버전이 적용되기 시작하는 날. 이날 0시 배치가 같은 등급 코드의 옛 버전을 가리키는 회원을 이 버전으로 옮긴다 (C-164 A). 시각 부분은 0. = DATE(…) CHECK는 걸지 않고 날짜만 받는 것은 애플리케이션 공통 변환이 맡는다 (다른 도메인과 같음, C-103 B).',
+  APPLY_START_DT DATE NOT NULL COMMENT '등급 기준 적용 시작 일자 | Grade Criteria Application Start Date | 이 버전이 적용되기 시작하는 날. 이날 0시 배치가 같은 등급 코드의 옛 버전을 가리키는 회원을 이 버전으로 옮긴다 (C-164 A, 배치는 2차, 1차에는 새 버전을 넣는 Flyway 파일이 함께 옮김, C-306 B). 시각 부분은 0. = DATE(…) CHECK는 걸지 않고 날짜만 받는 것은 애플리케이션 공통 변환이 맡는다 (다른 도메인과 같음, C-103 B).',
   APPLY_END_DT DATE NULL COMMENT '등급 기준 적용 종료 일자 | Grade Criteria Application End Date | 이 버전의 마지막 적용일. NULL이면 현재 적용 중이고 CHECK는 통과한다. 같은 등급 코드에서 기간이 겹치지 않는지는 애플리케이션이 검증 (35-2). 같은 날 적용 중인 사용 중 버전끼리 서열(GRADE_ORDER_SN)이 겹치지 않는지도 등록할 때 함께 검증한다. 첫 등급이 하나로 정해지게 하려는 것이다 (C-102 A). 시각 부분은 0 (C-103 B).',
   USE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '등급 사용 여부 | Grade In-Use Flag | N이면 새 산정에 쓰지 않는다. 삭제와 따로 관리 (선행 결정 4).',
   MIN_PURCHASE_CONFIRMED_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '등급 달성 최소 구매 확정 금액 (원화) | Minimum Purchase Confirmed Amount for Grade (KRW) | 산정 기간 동안 이 금액 이상을 구매 확정하면 이 등급이 된다. 반품·취소 금액은 제외 (14-2).',
@@ -380,7 +411,7 @@ CREATE TABLE MBR_GRADE (
   KEY IX_MBR_GRADE_GRADE_CD (GRADE_CD, APPLY_END_DT),
   KEY IX_MBR_GRADE_BIRTHDAY_COUPON_POLICY_ID (BIRTHDAY_COUPON_POLICY_ID),
   KEY IX_MBR_GRADE_GRADE_COUPON_PACK_ID (GRADE_COUPON_PACK_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 등급 기준 및 등급 혜택 (적용 기간별 버전) | Member Grade Criteria and Benefits (Versioned by Application Period) | 등급별 산정 기준(최근 12개월 구매 확정 금액)과 혜택을 담는 마스터. 기준이 바뀌면 같은 등급 코드로 새 행을 추가해 적용 기간으로 버전을 관리한다. 등급은 5단계(웰컴, 실버, 골드, 플래티넘, 블랙)이고 초기 데이터 5행은 표 아래에 있다 (C-158 A, C-163 A). 새 버전의 시작일 0시에 배치가 같은 등급 코드의 회원을 새 버전으로 옮긴다 (C-164 A, 회원 GRADE_ID 설명).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 등급 기준 및 등급 혜택 (적용 기간별 버전) | Member Grade Criteria and Benefits (Versioned by Application Period) | 등급별 산정 기준(최근 12개월 구매 확정 금액)과 혜택을 담는 마스터. 기준이 바뀌면 같은 등급 코드로 새 행을 추가해 적용 기간으로 버전을 관리한다. 등급은 5단계(웰컴, 실버, 골드, 플래티넘, 블랙)이고 초기 데이터 5행은 표 아래에 있다 (C-158 A, C-163 A). 새 버전의 시작일 0시에 배치가 같은 등급 코드의 회원을 새 버전으로 옮긴다 (C-164 A, 회원 GRADE_ID 설명). 1차에는 등급 기준 관리와 자동 등급 배치가 없어 새 버전을 넣는 Flyway 파일이 같은 파일에서 회원을 옮기고, 배치는 2차다 (C-306 B).';
 -- [APP] 같은 등급 코드의 적용 기간 겹침과 같은 날 사용 중 버전끼리 서열(GRADE_ORDER_SN) 겹침은 등록 때 애플리케이션이 검증 (35-2, C-102 A)
 
 CREATE TABLE MBR_MEMBER_GRADE_CHANGE_HIST (
@@ -444,6 +475,7 @@ ALTER TABLE MBR_LOGIN_ACCOUNT ADD CONSTRAINT FK_MBR_LOGIN_ACCOUNT_MEMBER_ID FORE
 ALTER TABLE MBR_CONSENT ADD CONSTRAINT FK_MBR_CONSENT_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_PARENT_DEVICE_SESSION_ID FOREIGN KEY (PARENT_DEVICE_SESSION_ID, MEMBER_ID, PARENT_DEVICE_SESSION_TYPE_CD) REFERENCES MBR_DEVICE_SESSION (DEVICE_SESSION_ID, MEMBER_ID, DEVICE_SESSION_TYPE_CD);
+ALTER TABLE MBR_SAVED_PAYMENT_METHOD ADD CONSTRAINT FK_MBR_SAVED_PAYMENT_METHOD_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID FOREIGN KEY (NEW_GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);
 ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_PREVIOUS_GRADE_ID FOREIGN KEY (PREVIOUS_GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);

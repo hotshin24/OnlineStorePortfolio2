@@ -1,4 +1,4 @@
--- V18__code_sys.sql: SYS 소유 공통코드 그룹 72개, 값 684개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V18__code_sys.sql: SYS 소유 공통코드 그룹 73개, 값 693개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A). 번호는 도메인 공통코드 생성기가 매긴 그대로다(CM-9 A).
 SET NAMES utf8mb4;
 
@@ -49,6 +49,7 @@ INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GR
 (1586, 'ACCESS_REASON', '개인정보 조회 사유', 'Personal Information Access Reason', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (1587, 'SUBJECT_TYPE', '정보주체 유형', 'Data Subject Type', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (1588, 'PII_ACCESS_FAILURE_REASON', '접속 실패 사유', 'Access Failure Reason', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(1589, 'ARCHIVE_REASON', '분리 보관 사유', 'Archive Reason', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (1590, 'RESERVED_KEY_TYPE', '재사용 금지 값 유형', 'Reserved Key Type', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (1591, 'RESERVE_REASON', '재사용 금지 값 이동 사유', 'Reserved Key Move Reason', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (1592, 'VERIFICATION_PURPOSE', '인증 목적', 'Verification Purpose', 'SYS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
@@ -529,6 +530,15 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102573, 1588, 'PII_ACCESS_FAILURE_REASON', 'MFA_CODE_MISMATCH', '인증번호 불일치', 'MFA Code Mismatch', NULL, 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102574, 1588, 'PII_ACCESS_FAILURE_REASON', 'MFA_CODE_EXPIRED', '인증번호 만료', 'MFA Code Expired', NULL, 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102575, 1588, 'PII_ACCESS_FAILURE_REASON', 'NO_PERMISSION', '권한 없음', 'No Permission', '조회·다운로드 권한 없음', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18');
+-- ARCHIVE_REASON 분리 보관 사유
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(102577, 1589, 'ARCHIVE_REASON', 'DORMANT', '휴면', 'Dormant', '휴면 전환 때 회원 이름·연락처·법정대리인 이름·배송지 (27-3, C-62, C-92). 해제 때 되돌림', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102578, 1589, 'ARCHIVE_REASON', 'WITHDRAWN_TRANSACTION', '탈퇴 거래 기록', 'Withdrawn Transaction Record', '탈퇴 회원 이름·휴대폰·이메일 5년 (28-8, 주문 OC-227 B)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102579, 1589, 'ARCHIVE_REASON', 'WITHDRAWN_ORDER', '탈퇴 주문', 'Withdrawn Order', '탈퇴 회원 주문의 개인정보 컬럼 (주문 10-11 A)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102580, 1589, 'ARCHIVE_REASON', 'WITHDRAWN_PAYMENT', '탈퇴 결제', 'Withdrawn Payment', '결제 개인정보 5년 (28-10, 법률 L3)', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102581, 1589, 'ARCHIVE_REASON', 'WITHDRAWN_INQUIRY', '탈퇴 문의', 'Withdrawn Inquiry', '문의·Q&A 본문과 작성자 3년 (28-11). 고객센터 설계 전', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102582, 1589, 'ARCHIVE_REASON', 'UNREFUNDED_DEPOSIT', '미반환 예치금', 'Unrefunded Deposit', '연락용 휴대폰, 출금 요청 연결. 반환 완료 즉시 파기 (법률 L2-4)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(104025, 1589, 'ARCHIVE_REASON', 'AFFILIATE_TAX_RECORD', '제휴 원천징수 기록', 'Affiliate Tax Record', '계약이 끝난 제휴처의 이름·주민등록번호. 회원 ID 없이 원래 행 값 참조로, 신고 기한 + 5년 뒤 파기 (정산 WC-56 A, SY-63 A, 국세기본법 85조의3 2항, 4차)', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18');
 -- RESERVED_KEY_TYPE 재사용 금지 값 유형
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102583, 1590, 'RESERVED_KEY_TYPE', 'STYLE_NO', '상품 품번', 'Style Number', '상품 PC-122 A, M-9 B (접두어 범위 검색)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
@@ -771,9 +781,9 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102724, 1641, 'NOTIFICATION_TYPE', 'DLV_SHIPPED', '출고 안내', 'Shipped Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 5 · 보관 정책값 기본 (12개월) (배송 세부 4-11, DC-25 A)', 40, 'Y', 'N', 'ALIMTALK,LMS', NULL, '5', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102725, 1641, 'NOTIFICATION_TYPE', 'DLV_OUT_FOR_DELIVERY', '배송 출발 안내', 'Out for Delivery Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 5 · 보관 정책값 기본 (12개월) (배송 세부 4-11, NT-61 A (배송 출발 일시는 추적 이벤트가 채우는 2차 칸이라 1차에 보낼 계기가 없음, 배송 DC-231 A))', 50, 'Y', 'N', 'ALIMTALK,LMS', NULL, '5', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102726, 1641, 'NOTIFICATION_TYPE', 'DLV_DELIVERED', '배송 완료 안내', 'Delivered Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 5 · 보관 정책값 기본 (12개월) (배송 세부 4-11)', 60, 'Y', 'N', 'ALIMTALK,LMS', NULL, '5', NULL, 'SYSTEM', 'FLYWAY:V18'),
-(102727, 1641, 'NOTIFICATION_TYPE', 'DLV_DELAYED', '배송 지연 안내', 'Delivery Delay Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 4 · 보관 정책값 기본 (12개월) (배송 세부 4-11)', 70, 'Y', 'N', 'ALIMTALK,LMS', NULL, '4', NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102727, 1641, 'NOTIFICATION_TYPE', 'DLV_DELAYED', '배송 지연 안내', 'Delivery Delay Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 4 · 보관 정책값 기본 (12개월) (배송 세부 4-11, 배송 DC-232 B, NT-68 (공급 기한 감시 ORD_SUPPLY_DEADLINE_MONITOR가 기한 당일인데 창고 출발 전인 출고 요청마다 1번(차수 1), 관리자가 출고 요청 상세에서 다시 보내면 차수 +1. 결과 반영이 출고 요청 DELAY_NOTICED_AT을 채움. 키는 출고가 생기기 전이라 출고 요청 ID, 전에는 {출고 ID}))', 70, 'Y', 'N', 'ALIMTALK,LMS', NULL, '4', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102728, 1641, 'NOTIFICATION_TYPE', 'PAY_ABNORMAL_APPROVAL_CANCELED', '이상 승인 자동 취소 안내', 'Abnormal Approval Auto Cancel Notice', '광고성 N · 대체 순서 ALIMTALK → LMS · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 3-8 A)', 80, 'Y', 'N', 'ALIMTALK,LMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
-(102729, 1641, 'NOTIFICATION_TYPE', 'PAY_REFUND_ACCOUNT_REQUEST', '환불 계좌 요청', 'Refund Account Request', '광고성 N · 대체 순서 ALIMTALK → LMS → EMAIL · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 4-4 A, NT-55 A (보내는 흐름이 모두 2차: 가상계좌 만료 뒤 입금, PG 밖 계좌 환불))', 90, 'Y', 'N', 'ALIMTALK,LMS,EMAIL', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
+(102729, 1641, 'NOTIFICATION_TYPE', 'PAY_REFUND_ACCOUNT_REQUEST', '환불 계좌 요청', 'Refund Account Request', '광고성 N · 대체 순서 ALIMTALK → LMS → EMAIL · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 4-4 A, NT-55 A, NT-67 (2026-12-19 결제 PYC-220 재확인 A·PYC-221 재확인 A로 가상계좌·계좌이체·휴대폰 결제와 PG 밖 계좌 환불이 1차가 되어 1차로))', 90, 'Y', 'N', 'ALIMTALK,LMS,EMAIL', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102730, 1641, 'NOTIFICATION_TYPE', 'PAY_MONITOR_ALERT', '결제 감시 관리자 알림', 'Payment Monitor Alert', '광고성 N · 대체 순서 EMAIL → SMS · 우선순위 3 · 보관 정책값 기본 (12개월) (결제 7-6 B, NT-17 A, 결제 PYC-217 A (보내는 작업 PAY_MONITOR, 배치 BT-55 A, 기타 실패 비율 키는 구현 IM-333 A))', 100, 'Y', 'N', 'EMAIL,SMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102731, 1641, 'NOTIFICATION_TYPE', 'SYS_BATCH_MONITOR_ALERT', '배치 감시 알림', 'Batch Monitor Alert', '광고성 N · 대체 순서 EMAIL → SMS · 우선순위 3 · 보관 정책값 기본 (12개월) (배치 BT-16 A, NT-17 A)', 110, 'Y', 'N', 'EMAIL,SMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
 (102732, 1641, 'NOTIFICATION_TYPE', 'SYS_NOTIFICATION_FINAL_FAILURE_ALERT', '법정 통지 최종 실패 관리자 알림', 'Legal Notice Final Failure Alert', '광고성 N · 대체 순서 EMAIL → SMS · 우선순위 3 · 보관 정책값 기본 (12개월) (NT-20 A, 주문 OC-118 A, NT-36 A, 배치 BT-69 A)', 120, 'Y', 'N', 'EMAIL,SMS', NULL, '3', NULL, 'SYSTEM', 'FLYWAY:V18'),
@@ -886,7 +896,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103152, 1647, 'BUSINESS_REF_TYPE', 'PRM_MEMBER_COUPON', 'PRM_MEMBER_COUPON', 'PRM_MEMBER_COUPON', '업무 참조 테이블 (NT-25 A)', 170, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (103713, 1647, 'BUSINESS_REF_TYPE', 'PRM_DISPLAY_CONTENT', 'PRM_DISPLAY_CONTENT', 'PRM_DISPLAY_CONTENT', '업무 참조 테이블 (NT-25 A)', 180, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
 (103714, 1647, 'BUSINESS_REF_TYPE', 'PRM_REVIEW', 'PRM_REVIEW', 'PRM_REVIEW', '업무 참조 테이블 (NT-25 A)', 190, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
-(103715, 1647, 'BUSINESS_REF_TYPE', 'CLM_INQUIRY', 'CLM_INQUIRY', 'CLM_INQUIRY', '업무 참조 테이블 (NT-25 A)', 200, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18');
+(103715, 1647, 'BUSINESS_REF_TYPE', 'CLM_INQUIRY', 'CLM_INQUIRY', 'CLM_INQUIRY', '업무 참조 테이블 (NT-25 A)', 200, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
+(104651, 1647, 'BUSINESS_REF_TYPE', 'DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST', '업무 참조 테이블 (NT-25 A)', 210, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18');
 -- TEMPLATE_APPROVAL_STATUS 템플릿 승인 상태
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102786, 1648, 'TEMPLATE_APPROVAL_STATUS', 'DRAFT', '작성 중', 'Draft', '문구 작성 중. 발송에 쓸 수 없음', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V18'),
@@ -978,6 +989,10 @@ INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CON
 (1587, 'SYS_PII_ACCESS_LOG_SUBJECT', 'SUBJECT_TYPE_CD', 'N', 'SYSTEM', 'FLYWAY:V18'),
 (1183, 'SYS_PII_ACCESS_LOG_SUBJECT', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
 (1183, 'SYS_PII_ACCESS_LOG_SUBJECT', 'UPDATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
+(1589, 'SYS_PII_ARCHIVE', 'ARCHIVE_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
+(1007, 'SYS_PII_ARCHIVE', 'PII_RETENTION_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
+(1183, 'SYS_PII_ARCHIVE', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
+(1183, 'SYS_PII_ARCHIVE', 'UPDATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
 (1590, 'SYS_RESERVED_KEY', 'RESERVED_KEY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
 (1591, 'SYS_RESERVED_KEY', 'RESERVE_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),
 (1183, 'SYS_RESERVED_KEY', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V18'),

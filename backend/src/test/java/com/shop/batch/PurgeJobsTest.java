@@ -19,7 +19,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 1차 정리 작업 6개 V26 (구현 IM-607 A·IM-608 A·IM-610 A): 작업마다 지울 행과 남길 행의 경계.
+ * 1차 정리 작업 V26 (구현 IM-607 A·IM-608 A·IM-610 A, 재고 BT-76 A, 회원 BT-78 A)와 V14의 동의 행·분리 보관 단계 (C-305 C, SY-80 A): 작업마다 지울 행과 남길 행의 경계.
  * 프로시저가 안에서 커밋하므로, 시작 전에 건드리는 테이블을 통째로 복사해 두고 끝나면 되돌린다. 날짜는 DB의 CURDATE() 기준 상대 값.
  */
 @SpringBootTest
@@ -32,6 +32,7 @@ class PurgeJobsTest {
             "PAY_PAYMENT_CANCEL_DETAIL", "PAY_REFUND_REQUEST", "PAY_PG_WEBHOOK_INBOX", "DLV_SHIPMENT_REQUEST", "DLV_SHIPMENT_REQUEST_ITEM", "DLV_SHIPMENT",
             "DLV_WAYBILL", "DLV_WAYBILL_ITEM", "DLV_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "INV_STOCK_LEDGER", "INV_STOCK_EXCEPTION",
             "INV_RECONCILIATION_RUN", "INV_INBOUND_PLAN", "SYS_STATUS_HIST", "SYS_NOTIFICATION_SEND",
+            "PAY_PAYMENT_SUPPLEMENT", "PAY_CASH_RECEIPT", "MBR_MEMBER", "MBR_CONSENT", "MBR_DEVICE_SESSION", "SYS_PII_ARCHIVE", "SYS_VERIFICATION_CODE",
             "SYS_RESERVED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB");
 
     @Autowired JdbcTemplate jdbc;
@@ -242,6 +243,11 @@ class PurgeJobsTest {
         jdbc.update("INSERT INTO DLV_WAYBILL (SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD, INVOICE_ISSUED_AT,"
                 + " BOX_SIZE_CD, REISSUED_FROM_WAYBILL_ID, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY) SELECT SHIPMENT_ID, LABEL_ADDRESS_VER, '699999999999', EXTERNAL_VENDOR_ID,"
                 + " CARRIER_CUSTOMER_CD, 'INVOICE_CANCELED', INVOICE_ISSUED_AT, BOX_SIZE_CD, WAYBILL_ID, 0, 'ADMIN', '7' FROM DLV_WAYBILL WHERE WAYBILL_ID = 4");
+        // 현금영수증 발급 → 부분 취소 → 재발급이 서로를 가리켜도 한 번에 지운다 (PYC-224 A)
+        long pay = jdbc.queryForObject("SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = 7", Long.class);
+        long issue = receipt(pay, "ISSUE", null, null);
+        receipt(pay, "PARTIAL_CANCEL", issue, null);
+        receipt(pay, "ISSUE", null, issue);
         age(7, "CURDATE() - INTERVAL 10 YEAR", true);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0");
 
@@ -252,6 +258,7 @@ class PurgeJobsTest {
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 1")
                 .contains("\"skippedReferencedOrders\": 1").contains("\"skippedPersonalInfoNotPurged\": 1");
         assertThat(orderRows(7)).isZero();
+        assertThat(count("SELECT (SELECT COUNT(*) FROM PAY_CASH_RECEIPT WHERE PAYMENT_ID = ?) + (SELECT COUNT(*) FROM PAY_PAYMENT_SUPPLEMENT WHERE PAYMENT_ID = ?)", pay, pay)).isZero();
         assertThat(orderRows(1) + orderRows(2)).isEqualTo(before);
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 4")).isZero();
         assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = 4")).isZero();
@@ -276,5 +283,88 @@ class PurgeJobsTest {
         age(7, "CURDATE() - INTERVAL 11 YEAR", true);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 2");
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (1, 4)")).isZero();
+    }
+
+    private long receipt(long paymentId, String action, Long original, Long previous) {
+        jdbc.update("INSERT INTO PAY_CASH_RECEIPT (PAYMENT_ID, ORIGINAL_CASH_RECEIPT_ID, PREVIOUS_CASH_RECEIPT_ID, CASH_RECEIPT_ACTION_CD, CASH_RECEIPT_ISSUE_TYPE_CD,"
+                + " CASH_RECEIPT_PROCESS_STATUS_CD, CASH_RECEIPT_ISSUE_ROUTE_CD, PG_CD, TOTAL_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, ?, ?, ?, 'SELF_ISSUED', 'REQUESTED', 'PG_AGENT', 'TOSS_PAYMENTS', 11000, 10000, 1000, 'SYSTEM', 'TEST')", paymentId, original, previous, action);
+        return jdbc.queryForObject("SELECT MAX(CASH_RECEIPT_ID) FROM PAY_CASH_RECEIPT", Long.class);
+    }
+
+    private long device(String ident, String channel, String lastAccessed) {
+        jdbc.update("INSERT INTO MBR_DEVICE_SESSION (DEVICE_SESSION_TYPE_CD, MEMBER_ID, DEVICE_IDENTIFIER_VAL, CHANNEL_CD, LAST_ACCESSED_AT, OS_NOTIFICATION_ALLOWED_YN, BIOMETRIC_REGISTERED_YN,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('DEVICE', 1, ?, ?, " + lastAccessed + ", 'N', 'N', 'MEMBER', '1')", ident, channel);
+        return jdbc.queryForObject("SELECT MAX(DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION", Long.class);
+    }
+
+    private void token(long device, String family, int sn, String expires, String revoked) {
+        jdbc.update("INSERT INTO MBR_DEVICE_SESSION (DEVICE_SESSION_TYPE_CD, MEMBER_ID, PARENT_DEVICE_SESSION_ID, PARENT_DEVICE_SESSION_TYPE_CD, TOKEN_HASH, TOKEN_FAMILY_IDENTIFIER_VAL,"
+                + " ISSUED_AT, TOKEN_EXPIRES_AT, REVOKED_AT, REVOCATION_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('REFRESH_TOKEN', 1, ?, 'DEVICE', UNHEX(SHA2(?, 256)), ?,"
+                + " " + expires + " - INTERVAL 14 DAY, " + expires + ", " + revoked + ", " + (revoked.equals("NULL") ? "NULL" : "'LOGOUT'") + ", 'MEMBER', '1')",
+                device, family + sn, family);
+    }
+
+    private int tokens(String family) {
+        return count("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE TOKEN_FAMILY_IDENTIFIER_VAL = ?", family);
+    }
+
+    @Test
+    @DisplayName("회원 보관 정리: 계열의 마지막 토큰이 끝난 지 30일이 지나면 계열째 지우고, 토큰이 남지 않은 웹 기기만 지움 (C-305 C, C-113 A, C-119 C)")
+    void memberRetention() {
+        String old = "NOW(6) - INTERVAL 31 DAY", recent = "NOW(6) - INTERVAL 29 DAY", longAgo = "NOW(6) - INTERVAL 90 DAY", future = "NOW(6) + INTERVAL 10 DAY";
+        run("MBR_RETENTION_PURGE");   // 테스트 데이터의 오래된 기기·토큰을 먼저 정리해 아래 건수가 날짜에 따라 바뀌지 않게 한다
+        long pc = device("zz-pc", "PC", longAgo), mobile = device("zz-mobile", "MOBILE_WEB", longAgo), app = device("zz-app", "APP", longAgo),
+                live = device("zz-live", "PC", "NOW(6)"), fresh = device("zz-fresh", "PC", "NOW(6)");
+        token(pc, "zz-expired", 1, longAgo, "NULL");
+        token(pc, "zz-expired", 2, old, "NULL");
+        token(app, "zz-app", 1, future, old);          // 만료 전에 폐기: 폐기 시각이 끝난 시각
+        token(mobile, "zz-recent", 1, longAgo, "NULL");
+        token(mobile, "zz-recent", 2, recent, "NULL");  // 마지막 토큰이 끝난 지 29일
+        token(live, "zz-live", 1, longAgo, "NULL");     // 재발급으로 쓴 옛 토큰은 살아 있는 계열과 함께 남는다
+        token(live, "zz-live", 2, future, "NULL");
+
+        assertThat(run("MBR_RETENTION_PURGE")).contains("\"tokenFamilies\": 2").contains("\"tokens\": 3").contains("\"webDevices\": 1");
+        assertThat(tokens("zz-expired") + tokens("zz-app")).isZero();
+        assertThat(tokens("zz-recent")).isEqualTo(2);
+        assertThat(tokens("zz-live")).isEqualTo(2);
+        // 앱 기기와 방금 접속한 웹 기기(토큰이 아직 보이지 않음)는 남는다
+        assertThat(jdbc.queryForList("SELECT DEVICE_IDENTIFIER_VAL FROM MBR_DEVICE_SESSION WHERE DEVICE_IDENTIFIER_VAL LIKE 'zz-%' ORDER BY 1", String.class))
+                .containsExactly("zz-app", "zz-fresh", "zz-live", "zz-mobile");
+        assertThat(fresh).isPositive();
+        assertThat(run("MBR_RETENTION_PURGE")).contains("\"tokenFamilies\": 0").contains("\"webDevices\": 0");
+    }
+
+    @Test
+    @DisplayName("동의 행: 탈퇴 확정 + 5년이 된 날은 남기고 다음 날 그 회원의 행만 지움, 주문이 가리키는 행은 남김 (C-305 C, 28-13 C)")
+    void withdrawnConsents() {
+        long member = jdbc.queryForObject("SELECT MIN(MEMBER_ID) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN'", Long.class);
+        jdbc.update("DELETE FROM MBR_CONSENT WHERE MEMBER_ID = ?", member);
+        for (String item : List.of("TERMS_OF_SERVICE", "BODY_INFORMATION"))
+            jdbc.update("INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " VALUES (?, ?, 'N', 'Y', '2020.01', '2020-01-01', 'JOIN', 'MEMBER', '1')", member, item);
+        int others = count("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID <> ?", member);
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = CURDATE() - INTERVAL 6 YEAR, WITHDRAWAL_SCHEDULED_AT = CURDATE() - INTERVAL 6 YEAR + INTERVAL 7 DAY,"
+                + " WITHDRAWN_AT = CURDATE() - INTERVAL 5 YEAR WHERE MEMBER_ID = ?", member);
+        assertThat(run("MBR_PII_PURGE")).contains("\"consents\": 0");
+
+        long body = jdbc.queryForObject("SELECT CONSENT_ID FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'BODY_INFORMATION'", Long.class, member);
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = CURDATE() - INTERVAL 6 YEAR, WITHDRAWAL_SCHEDULED_AT = CURDATE() - INTERVAL 6 YEAR + INTERVAL 7 DAY,"
+                + " WITHDRAWN_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE MEMBER_ID = ?", member);
+        jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL SET BODY_SNAPSHOT_PURGED_AT = NULL, ORDER_BODY_CONSENT_ID = ? ORDER BY ORDER_ID LIMIT 1", body);
+        assertThat(run("MBR_PII_PURGE")).contains("\"consents\": 1");
+        assertThat(jdbc.queryForList("SELECT CONSENT_ID FROM MBR_CONSENT WHERE MEMBER_ID = ?", Long.class, member)).containsExactly(body);
+        assertThat(count("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID <> ?", member)).isEqualTo(others);
+    }
+
+    @Test
+    @DisplayName("분리 보관: 파기 예정일 다음 날 행째 지우고, 예정일이 없는 행은 남김 (SY-13 A, SY-80 A)")
+    void piiArchive() {
+        for (String end : List.of("CURDATE() - INTERVAL 1 DAY", "CURDATE()", "NULL"))
+            jdbc.update("INSERT INTO SYS_PII_ARCHIVE (MEMBER_ID, ARCHIVE_REASON_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ARCHIVED_PAYLOAD_ENC, ENCRYPTION_KEY_VER, PAYLOAD_SCHEMA_VER, ARCHIVED_AT,"
+                    + " PII_RETENTION_REASON_CD, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (1, 'WITHDRAWN_ORDER', 'ORD_ORDER_DETAIL', 1, 'x', '1', 'ORD_ORDER_DETAIL.v1',"
+                    + " NOW(6), 'ORDER_TRANSACTION', " + end + ", 'BATCH', 'TEST')");
+        assertThat(run("SYS_RETENTION_PURGE")).contains("\"piiArchives\": 1");
+        assertThat(count("SELECT COUNT(*) FROM SYS_PII_ARCHIVE WHERE PII_RETENTION_END_DT IS NULL OR PII_RETENTION_END_DT = CURDATE()")).isEqualTo(2);
     }
 }
