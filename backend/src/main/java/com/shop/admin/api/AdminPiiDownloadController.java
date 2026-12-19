@@ -44,7 +44,7 @@ public class AdminPiiDownloadController {
 
     /** 조건은 주문 목록과 같다 */
     public record OrderDownload(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone,
-                                Boolean holdOnly, Integer supplyDueDays, Boolean guestOnly, String salesChannel,
+                                Boolean holdOnly, Integer supplyDueDays, Boolean guestOnly, String salesChannel, Boolean resaleOnly,
                                 List<String> groups, String filePassword) {
         @Override
         public String toString() {
@@ -74,7 +74,7 @@ public class AdminPiiDownloadController {
     @PiiQuery(type = "DOWNLOAD")
     public ResponseEntity<byte[]> orders(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestBody OrderDownload b) {
         return logged(req, p, "ORD_ORDER", downloads.orders(new OrderSearch(b.from(), b.to(), b.status(), b.orderNo(), b.memberNo(), b.recipientPhone(),
-                        b.ordererPhone(), Boolean.TRUE.equals(b.holdOnly()), b.supplyDueDays(), Boolean.TRUE.equals(b.guestOnly()), b.salesChannel()),
+                        b.ordererPhone(), Boolean.TRUE.equals(b.holdOnly()), b.supplyDueDays(), Boolean.TRUE.equals(b.guestOnly()), b.salesChannel(), Boolean.TRUE.equals(b.resaleOnly())),
                 b.groups(), b.filePassword(), AccessReason.of(req)));
     }
 

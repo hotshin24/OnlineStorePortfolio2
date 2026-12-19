@@ -59,6 +59,7 @@ public class PaymentService {
     private final OrderPaymentSupport orders;
     private final ShipmentRequestService shipmentRequests;
     private final RefundRequestService refunds;
+    private final com.shop.order.service.ResaleCheckService resale;
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
     private final List<PgClient> pgClients;
@@ -68,7 +69,9 @@ public class PaymentService {
 
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
-                          com.shop.product.service.ProductOrderService products) {
+                          com.shop.product.service.ProductOrderService products,
+                          com.shop.order.service.ResaleCheckService resale) {
+        this.resale = resale;
         this.notifications = notifications;
         this.products = products;
         this.mapper = mapper;
@@ -396,6 +399,7 @@ public class PaymentService {
         if ("PAYMENT_PENDING".equals(o.orderStatusCd)) {
             orders.markPaid(o, p.paymentId, now);
             shipmentRequests.createForPaidOrder(o.orderId, now);   // 결제 완료와 같은 트랜잭션에서 출고 요청 (IM-63 A, 주문 1-5 A)
+            resale.holdIfSuspected(o.orderId);   // 재판매 의심이면 주문과 방금 만든 출고 요청을 함께 보류 (주문 8-3 A, 구현 IM-851 B)
         } else {   // 승인 요청 중인 주문은 만료하지 않으므로 오지 않는 경로. 오면 운영자가 확인
             manual(pr, "STATUS_MISMATCH", "승인됐으나 주문 상태 " + o.orderStatusCd);
             mapper.updateProcessing(pr);

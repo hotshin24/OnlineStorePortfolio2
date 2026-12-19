@@ -59,10 +59,10 @@ public class AdminQueryService {
     public record Paging(Integer page, Integer size) {}
 
     public record OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone,
-                              boolean holdOnly, Integer supplyDueDays, boolean guestOnly, String salesChannel) {
+                              boolean holdOnly, Integer supplyDueDays, boolean guestOnly, String salesChannel, boolean resaleOnly) {
 
         public OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone) {
-            this(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone, false, null, false, null);
+            this(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone, false, null, false, null, false);
         }
     }
 
@@ -100,10 +100,12 @@ public class AdminQueryService {
     private final BusinessCalendar calendar;
 
     private final PolicyValues policies;
+    private final com.shop.order.service.ResaleCheckService resale;
 
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
                              BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades,
-                             PolicyValues policies) {
+                             PolicyValues policies, com.shop.order.service.ResaleCheckService resale) {
+        this.resale = resale;
         this.policies = policies;
         this.grades = grades;
         this.exporter = exporter;
@@ -145,6 +147,7 @@ public class AdminQueryService {
             f.supplyDueTo = calendar.plusBusinessDays(LocalDate.now(clock), s.supplyDueDays());
             c.append(", 공급 기한 ").append(s.supplyDueDays()).append("영업일 이내(").append(f.supplyDueTo).append("까지)");
         }
+        if (s.resaleOnly()) { f.resaleOnly = true; c.append(", 재판매 의심 보류"); }   // 보류 중만 보려면 holdOnly와 함께 (IM-853)
         if (s.guestOnly()) { f.guestOnly = true; c.append(", 비회원"); }
         f.salesChannel = cond(c, "판매 채널", blankToNull(s.salesChannel()));
         boolean exact = f.orderNo != null || f.memberNo != null || f.recipientPhoneHashes != null || f.ordererPhoneHashes != null;
@@ -171,6 +174,7 @@ public class AdminQueryService {
         body.put("shipments", shipments);
         body.put("waybills", mapper.findOrderWaybills(orderId));
         body.put("itemStatusHists", mapper.findOrderItemHists(orderId));
+        body.put("resale", resale.check(orderId));   // 재판매 의심 근거: 기준을 넘은 상품의 회원·배송지 합계와 함께 센 주문번호 (IM-853)
         return new Result(body, PiiAccessLogger.Subject.order(asLong(o.get("MEMBER_ID")), orderNo), null, orderCondition(orderNo, null));
     }
 

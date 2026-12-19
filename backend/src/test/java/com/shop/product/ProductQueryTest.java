@@ -66,6 +66,21 @@ class ProductQueryTest {
     // ---- 상세 ----
 
     @Test
+    @Transactional
+    @DisplayName("상세 검색 노출 제목·설명: 관리자가 적은 값, 비었으면 상품명·요약 설명 (구현 IM-857 A)")
+    void metaOverride() throws Exception {
+        String style = " WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = 'MW26FWCT001')";
+        jdbc.update("UPDATE PRD_STYLE_CONTENT SET META_TITLE_NM = NULL, META_DESC = ' ', SUMMARY_DESC = '울 100% 싱글 코트'" + style);
+        MvcResult auto = detail("MW26FWCT001", "PC");
+        assertThat((String) read(auto, "$.metaTitle")).isEqualTo(read(auto, "$.styleNm"));
+        assertThat((String) read(auto, "$.metaDescription")).isEqualTo("울 100% 싱글 코트");
+        jdbc.update("UPDATE PRD_STYLE_CONTENT SET META_TITLE_NM = '울 싱글 코트 남성 겨울', META_DESC = '겨울 출근용 코트'" + style);
+        MvcResult own = detail("MW26FWCT001", "PC");
+        assertThat((String) read(own, "$.metaTitle")).isEqualTo("울 싱글 코트 남성 겨울");
+        assertThat((String) read(own, "$.metaDescription")).isEqualTo("겨울 출근용 코트");
+    }
+
+    @Test
     @DisplayName("상세: 보이는 컬러·사이즈·미디어만, 최종가 = 컬러 판매가 + 추가 금액")
     void coatDetail() throws Exception {
         MvcResult r = detail("MW26FWCT001", "PC");

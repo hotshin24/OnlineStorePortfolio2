@@ -98,6 +98,9 @@ class CustomerCancelReturnTest {
     @Autowired OrderCancelService cancel;
     @Autowired WithdrawalReturnService returns;
     @Autowired OrderHoldService holds;
+    @Autowired com.shop.order.service.ResaleCheckService resale;
+    @Autowired com.shop.order.service.ResaleHoldAlertService resaleAlerts;
+    @Autowired com.shop.notification.service.NotificationService notifications;
 
     long maxOrderId;
     long maxShipmentId;
@@ -185,21 +188,25 @@ class CustomerCancelReturnTest {
 
     /** 회원 1이 코트 블랙 M을 qty벌 사서 결제하고 계약 서면까지 교부 */
     private Paid paid(int qty) {
+        return paid(MEMBER, qty, "101동 1001호");
+    }
+
+    private Paid paid(long member, int qty, String detailAddress) {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
-                "101동 1001호", "DOOR", null, null, null, null);
+                detailAddress, "DOOR", null, null, null, null);
         List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, qty));
         long amount;
         try {
-            orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, 1L, ad, "TERMS-2026-11"));
+            orders.create(member, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, 1L, ad, "TERMS-2026-11"));
             throw new IllegalStateException("금액 1원 주문이 통과됨");
         } catch (BusinessException e) {
             assertThat(e.code()).isEqualTo(ErrorCode.ORDER_AMOUNT_CHANGED);
             amount = ((Number) e.properties().get("paymentAmt")).longValue();
         }
-        String orderNo = orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1",
+        String orderNo = orders.create(member, SalesChannel.APP, key(), "127.0.0.1",
                 new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
-        String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
-        payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
+        String paymentNo = payments.start(member, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+        payments.confirm(member, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
         NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, orderId);
         Map<String, Object> oi = jdbc.queryForMap("SELECT ORDER_ITEM_ID, ORDER_ITEM_NO FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", orderId);
@@ -534,6 +541,102 @@ class CustomerCancelReturnTest {
         Paid q = deliveredTwo();
         ReturnResult rr = giveBack(q, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
         assertThat(notices("PAY_REFUND_COMPLETED", "PAY_REFUND_COMPLETED:" + rr.refundRequestId())).isEqualTo(1);
+    }
+
+    // ---------------------------------------------------------------- 재판매 의심 자동 보류 (주문 8-3 A, CM-44 A, 구현 IM-851 B·IM-852 A·IM-853)
+
+    private boolean held(Paid p) {
+        return "Y".equals(jdbc.queryForObject("SELECT HOLD_YN FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, p.orderId()));
+    }
+
+    @Test
+    @DisplayName("재판매 의심: 다른 회원이라도 같은 배송지로 7일 안 같은 상품 10개가 되는 결제는 자동 보류(주문·출고 요청·처리 기록 SYSTEM), 작업 지시가 막히고 담당자가 풀면 진행")
+    void resaleSameAddress() {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 50 WHERE SKU_ID = 1");
+        Paid a = paid(MEMBER, 6, "777동 101호");
+        assertThat(held(a)).isFalse();
+        assertThat(records(a.orderId())).isEmpty();
+        clock.set(NOW.plusMinutes(1));
+        Paid b = paid(3, 3, "777동101호");   // 띄어쓰기만 다른 같은 집: 합계 9
+        assertThat(held(b)).isFalse();
+        clock.set(NOW.plusMinutes(2));
+        Paid c = paid(3, 1, "777동 101호");   // 합계 10 = 기준
+        assertThat(held(c)).isTrue();
+        assertThat(jdbc.queryForMap("SELECT HOLD_REASON_CD, HOLD_AT, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", c.orderId()))
+                .containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HOLD_AT", NOW.plusMinutes(2));
+        assertThat(request(c.requestId())).containsEntry("ACTIVE_HOLD_CNT", 1).containsEntry("SHIPMENT_HOLD_REASON_CD", "ORDER_HOLD");
+        assertThat(request(a.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0);   // 앞서 결제된 주문은 건드리지 않음
+        assertThat(records(c.orderId())).hasSize(1).first().satisfies(r -> {
+            assertThat(r).containsEntry("ORDER_CHANGE_TYPE_CD", "HOLD").containsEntry("REQUESTER_TYPE_CD", "SYSTEM").containsEntry("REQUEST_CHANNEL_CD", "INTERNAL")
+                    .containsEntry("CHANGE_REASON_CD", "RESALE_SUSPECTED");
+            assertThat((String) r.get("CHANGE_REASON_CN")).contains("배송지 합계 10개");
+        });
+        var basis = resale.check(c.orderId()).styles();
+        assertThat(basis).hasSize(1).first().satisfies(x -> {
+            assertThat(x.memberQty()).isEqualTo(4);
+            assertThat(x.addressQty()).isEqualTo(10);
+            assertThat(x.orderNos()).containsExactlyInAnyOrder(a.orderNo(), b.orderNo(), c.orderNo());
+        });
+        assertThat(resale.check(a.orderId()).styles()).isEmpty();   // 그 주문이 결제된 때까지만 셈
+
+        assertThat(asWorker(() -> work.release(c.requestId())).done()).isFalse();
+        unhold(c, "REVIEW_CLEARED");
+        assertThat(request(c.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0);
+        assertThat(asWorker(() -> work.release(c.requestId())).done()).isTrue();
+    }
+
+    @Test
+    @DisplayName("재판매 의심: 같은 회원이 배송지를 바꿔도 합산, 취소한 수량과 7일 지난 주문은 빼고, 결제 승인과 재고 할당은 그대로")
+    void resaleSameMember() {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 50 WHERE SKU_ID = 1");
+        Paid a = paid(3, 6, "1동 1호");
+        Paid x = paid(3, 3, "2동 2호");
+        ActorContext.callAs(Actor.member(3), () -> { cancel.cancelByCustomer(3, x.orderNo()); return null; });
+        Paid b = paid(3, 3, "3동 3호");   // 6 + (3 취소) + 3 = 9
+        assertThat(held(b)).isFalse();
+        clock.set(NOW.plusDays(1));
+        Paid c = paid(3, 2, "4동 4호");   // 11
+        assertThat(held(c)).isTrue();
+        assertThat(orderStatus(c.orderId())).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(jdbc.queryForObject("SELECT STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ?", String.class, c.orderItemId())).isEqualTo("ALLOCATED");
+        clock.set(NOW.plusDays(7).plusMinutes(1));   // a·b는 7일을 지남: 2 + 7
+        assertThat(held(paid(3, 7, "5동 5호"))).isFalse();
+        // 보류 중에도 고객은 출고 전 취소를 할 수 있다 (IM-389 B)
+        ActorContext.callAs(Actor.member(3), () -> { cancel.cancelByCustomer(3, c.orderNo()); return null; });
+        assertThat(held(c)).isFalse();
+    }
+
+    @Test
+    @DisplayName("재판매 의심 보류 알림: 보류 중이면 주문 쓰기 권한 관리자마다 하루 1건(건수·주문번호), 같은 날 두 번째는 건너뜀, 풀면 다음 날 보내지 않음 (IM-853 C)")
+    void resaleHoldAlert() {
+        String mine = "SELECT * FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'ORD_RESALE_HOLD_ALERT'";
+        try {
+            clock.set(LocalDateTime.of(2026, 12, 5, 9, 5));
+            assertThat(resaleAlerts.monitor().batchRunStatusCd).isEqualTo("SUCCEEDED");
+            assertThat(jdbc.queryForList(mine)).isEmpty();   // 보류 주문 없음 (테스트 데이터)
+            clock.set(NOW);
+            Paid p = paid(1), q = paid(1);
+            hold(p, "RESALE_SUSPECTED", "확인 필요");
+            hold(q, "ADDRESS_CHECK", null);   // 다른 사유는 세지 않음
+            clock.set(LocalDateTime.of(2026, 12, 7, 9, 5));
+            assertThat(resaleAlerts.monitor().batchRunStatusCd).isEqualTo("SUCCEEDED");
+            List<Long> to = notifications.activeAdminsWithPermission("ORD_ORDER", "WRITE").stream().distinct().toList();
+            assertThat(to).isNotEmpty();
+            List<Map<String, Object>> sends = jdbc.queryForList(mine);
+            assertThat(sends).extracting(r -> l(r.get("ADMIN_USER_ID"))).containsExactlyInAnyOrderElementsOf(to);
+            assertThat(sends).allSatisfy(r -> {
+                assertThat((String) r.get("SEND_KEY_VAL")).startsWith("ORD_RESALE_HOLD_ALERT:20261207:");
+                assertThat(r.get("TEMPLATE_VARIABLE_JSON").toString()).contains("\"보류건수\": \"1\"").contains("\"새보류건수\": \"1\"").contains(p.orderNo()).doesNotContain(q.orderNo());
+            });
+            assertThat(resaleAlerts.monitor().batchRunStatusCd).isEqualTo("SKIPPED");
+            unhold(p, "REVIEW_CLEARED");
+            clock.set(LocalDateTime.of(2026, 12, 8, 9, 5));
+            assertThat(resaleAlerts.monitor().batchRunStatusCd).isEqualTo("SUCCEEDED");
+            assertThat(jdbc.queryForList(mine)).hasSize(to.size());
+        } finally {
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'ORD_RESALE_HOLD_ALERT'");
+            jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = NULL, LOCK_OWNER_INSTANCE_NM = NULL, CURRENT_BATCH_RUN_ID = NULL WHERE JOB_CD = 'ORD_RESALE_HOLD_MONITOR'");
+        }
     }
 
     // ---------------------------------------------------------------- 주문 보류 (주문 7-6 A, OC-74 B, AD-50 A, 구현 IM-400 A~IM-403 A)

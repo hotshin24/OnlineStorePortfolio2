@@ -39,4 +39,7 @@ public interface StocktakeMapper {
     int insertCorrectionEvent(CorrectionRow r);
 
     boolean existsEventKey(@Param("commitmentId") long commitmentId, @Param("key") String key);
+
+    /** 불량 전환·해제 원장 (key가 있으면 원장 키로, 없으면 원장 ID로). 다른 사유의 원장이면 null */
+    com.shop.inventory.domain.DefectLedger findDefectLedger(@Param("key") String key, @Param("ledgerId") Long ledgerId);
 }

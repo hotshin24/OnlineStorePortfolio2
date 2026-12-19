@@ -85,6 +85,20 @@ public class OrderHoldService {
         return new Done(o.orderId, warehouse.holdForOrder(o.orderId), List.of());
     }
 
+    /**
+     * 재판매 의심 자동 보류 (주문 8-3 A, 구현 IM-851 B): 결제 승인 트랜잭션이 주문 행을 이미 잠근 상태에서 부른다.
+     * 처리 기록의 요청자는 SYSTEM, 접수 경로는 INTERNAL. 해제는 관리자가 보통 보류처럼 한다.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void holdByResaleCheck(long orderId, String memo) {
+        OrderShipmentOrder o = mapper.lockForShipment(orderId);
+        if (o.holdActive) return;
+        if (mapper.holdOrder(o.orderId, o.rowVersionNo, "RESALE_SUSPECTED", new Audited() {}) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
+        records.hold(o.orderId, "RESALE_SUSPECTED", memo, "SYSTEM", "INTERNAL", now());
+        warehouse.holdForOrder(o.orderId);
+    }
+
     /** 해제 (IM-400 A): 주문 해제 세 값과 출고 요청의 풀리지 않은 ORDER_HOLD 보류를 같은 해제 사유로 */
     @Transactional
     public Done release(String orderNo, String reasonCd, String memo, Requester who, long rowVersion, long adminId) {

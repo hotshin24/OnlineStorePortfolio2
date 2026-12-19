@@ -28,4 +28,6 @@ public class LedgerRow extends Audited {
     public Long transferInboundPlanId;
     /** 실사 조정 승인 관리자 (승인 기준 수량을 넘는 이동 중 분실 정리, 구현 IM-287 A 반영 해석) */
     public Long approvedAdminId;
+    /** 불량 사유 (불량 전환과 그 정정·재기록만, IC-114 A) */
+    public String defectReasonCd;
 }

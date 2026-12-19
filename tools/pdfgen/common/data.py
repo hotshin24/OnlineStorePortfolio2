@@ -196,7 +196,7 @@ POLICY_GROUPS = [
   _p('EXPIRED_ORDER_RETENTION', '결제 만료 주문 보관 일수', 'Expired Order Retention', '30', 'DAY', ['ORD_ORDER'], '3-5 A, CM-42 A, CM-53 A', '지나면 자식 행과 함께 물리 삭제. 결제 전 만료 주문은 대금결제가 없고 계약이 성립하기 전(청약 수신 확인 전)이라 전자상거래법 시행령 6조 1항의 5년 보존 대상이 아니라고 본다 [확인 필요: 법무]'),
   _p('AUTO_PURCHASE_CONFIRM_DAYS', '자동 구매 확정 일수', 'Auto Purchase Confirmation Days', '7', 'DAY', ['ORD_ORDER_ITEM_DETAIL'], '7-4 B', '배송 완료 + 이 값. 7일 이상. 값은 구현 IM-110 A 설정값 [예] (CM-40 A)', ex=True, mn='7'),
   _p('MIN_PAYMENT_AMOUNT', '최소 결제 금액', 'Minimum Payment Amount', '1000', 'KRW', ['ORD_ORDER'], '3-8 C, CM-43 A', '애플리케이션 검사. 작아지면 적립금·예치금 사용액을 줄인다. 0원 결제(전액 적립금)는 2차 적립금 결제 때 정한다. [확인 필요: PG 계약 최소 금액]'),
-  _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '10', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A, CM-44 A', '탐지 기간 안 같은 스타일 합계. 표시만 하고 주문은 막지 않는다(관리자 확인)'),
+  _p('RESALE_DETECT_QTY', '재판매 탐지 기준 수량', 'Resale Detection Quantity', '10', 'PIECE', ['ORD_ORDER_DETAIL'], '8-3 A, CM-44 A, OC-385', '탐지 기간 안 같은 스타일 합계(같은 회원, 같은 배송 주소 따로). 이상이면 결제 승인 때 자동 보류하고 관리자가 확인한다'),
   _p('RESALE_DETECT_PERIOD', '재판매 탐지 기간', 'Resale Detection Period', '7', 'DAY', ['ORD_ORDER_DETAIL'], '8-3 A, CM-44 A'),
   _p('FREE_SHIPPING_THRESHOLD', '몰 전체 무료배송 기준 금액', 'Free Shipping Threshold', '50000', 'KRW', ['ORD_ORDER'], '회원 C-158·C-163 넘김', '회원 등급 정책 초안의 값', ex=True),
   _p('BASE_DELIVERY_FEE', '기본 배송비', 'Base Delivery Fee', '3000', 'KRW', ['ORD_ORDER'], '6-6 A, CM-36 A', '주문 생성이 주문 `BASE_DELIVERY_FEE_AMT`에 복사한다. 값은 구현 IM-48 A 설정값 [예] (CM-34 A)', ex=True),

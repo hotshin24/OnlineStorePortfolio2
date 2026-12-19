@@ -5563,6 +5563,11 @@ C.append(_h1219v('OC-383', '`ORD_ORDER_RECORD` `ORDER_CHANGE_TYPE_CD` 값 `FULFI
 from q1219close import entry as _h1219c
 C.append(_h1219c('OC-384', '`ORD_ORDER_ITEM` `LIST_PRICE_AMT`·`SALE_PRICE_AMT`, `ORD_ORDER_ITEM_DETAIL` `ITEM_*_AMT` 한글 논리명·설명', 'B', '5',
  '정가·판매가는 논리명 끝에 "(1개)"와 설명 "1개 가격이다. 수량을 곱하지 않는다", 결제 분담액·할인·적립금·예치금 배분액 10칸과 할인 합계 생성 컬럼은 "(줄 합계)"와 설명 "이 줄 전체(주문 수량분) 금액이다". 영문 논리명에도 Per Unit·Line Total. 컬럼·CHECK 그대로, COMMENT만 바뀌어 V 파일은 물리명 정리(21-6) 때 함께 다시 만든다(구현 계정 넘김).'))
+# 2026-12-19 재판매 의심 자동 보류 구현 (OC-385, 질문은 구현 결정 IM-852와 같음, 원문 handoff/orig_2026-12-19-small.md, reviewelio24 계정)
+from q1219small import entry as _h1219s
+C.append(_h1219s('OC-385', 'IM-852', '정책명세 재판매 의심 주문 조, 공통코드 `ORDER_POLICY` `RESALE_DETECT_QTY`·`RESALE_DETECT_PERIOD` 설명',
+ '컬럼 그대로. 8-3 A의 "한도 상품 주문 때"를 모든 상품의 결제 승인 때로 바꾸고, 같은 회원 합계와 같은 배송 주소 해시 합계를 따로 세어 하나라도 기준 이상이면 자동 보류한다고 정책명세에 적음. '
+ '취소 수량과 결제 만료 주문은 빼고 반품 수량은 빼지 않는다. 공통코드 CM-44 A의 "표시만 하고 주문은 막지 않는다"는 구현 IM-851 B(설계 IM-830 A와 같음)로 자동 보류가 되어 정책값 설명을 고침(값 10개·7일 그대로). 비회원 주문의 휴대폰 해시 합산은 비회원 주문(2차)과 함께.'))
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

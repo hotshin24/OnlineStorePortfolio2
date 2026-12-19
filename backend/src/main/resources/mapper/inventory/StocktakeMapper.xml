@@ -19,6 +19,16 @@
          WHERE STOCK_ID = #{stockId}
     </update>
 
+    <!-- 불량 전환·해제 원장 1행과 정정 여부 (구현 IM-855 A). 키 또는 원장 ID로 찾는다 -->
+    <select id="findDefectLedger" resultType="com.shop.inventory.domain.DefectLedger">
+        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, st.WAREHOUSE_ID, l.STOCK_LEDGER_REASON_CD, l.DEFECTIVE_DELTA_QTY, l.DEFECT_REASON_CD, l.REASON_NOTE_CN,
+               (l.REVERSED_STOCK_LEDGER_ID IS NOT NULL OR l.REPOSTED_FROM_STOCK_LEDGER_ID IS NOT NULL) AS CORRECTION_ROW,
+               EXISTS (SELECT 1 FROM INV_STOCK_LEDGER r WHERE r.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID) AS REVERSED
+          FROM INV_STOCK_LEDGER l JOIN INV_STOCK st ON st.STOCK_ID = l.STOCK_ID
+         WHERE l.STOCK_LEDGER_REASON_CD IN ('DEFECT_TRANSFER', 'DEFECT_RELEASE')
+           <choose><when test="key != null">AND l.LEDGER_KEY_VAL = #{key}</when><otherwise>AND l.STOCK_LEDGER_ID = #{ledgerId}</otherwise></choose>
+    </select>
+
     <select id="lockException" resultType="com.shop.inventory.domain.StockExceptionView">
         SELECT STOCK_EXCEPTION_ID, STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, STOCK_EXCEPTION_STATUS_CD, RECONCILIATION_BUCKET_CD,
                HANDLING_CN, ROW_VER

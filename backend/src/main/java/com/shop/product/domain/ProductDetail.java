@@ -51,6 +51,9 @@ public class ProductDetail {
     @JsonRawValue public String sizeMeasurementJson;
     public String fitCd;
     public String summaryDesc;
+    /** 검색 노출 제목·설명의 최종 값: 관리자가 적은 값, 없으면 상품명·요약 설명 (상품 결정 40 B, 구현 IM-857 A) */
+    public String metaTitle;
+    public String metaDescription;
     public String designerNoteCn;
     public String stylingTipCn;
     /** 상품정보제공고시: 진행 중 고시 버전 행 ID와 그 내용 JSON (항목 이름 → 값, 구현 IM-413 A). 없으면 null */

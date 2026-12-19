@@ -581,6 +581,10 @@ C.append(_g1218('BT-77', 'IM-746', '새 1차 작업 `PRD_RETENTION_PURGE`',
 # 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md, handoff/q1219close.py, 경위·질문 목록은 시스템 SY-80 경위, bellashoes24 계정)
 from q1219close import entry as _h1219c
 C.append(_h1219c('BT-78', '새 1차 작업 `MBR_RETENTION_PURGE`, `MBR_PII_PURGE` 단계', 'C', '2', '회원 C-305 C와 같은 질문. `JOBS` 끝에 DB 이벤트, 매일 04:45, 하루 한 번(1차 시드 48번, 1차 작업 48개, 파기 작업 표시 N): 끝난 토큰 계열(정책값 30일) → 남은 토큰 없는 웹 기기 행. 동의 행 탈퇴 확정 + 5년 삭제는 파기 작업 `MBR_PII_PURGE`(03:30)의 새 단계(작업 이름에 표시). 질문 없이: 공급 기한 감시 `ORD_SUPPLY_DEADLINE_MONITOR` 이름·근거에 배송 지연 안내(배송 DC-232 B). 구현(V14·V26 방식 프로시저와 이벤트, V13 시드 48번, `MigrationTest` 작업 수, `BatchAdminService.PROCEDURES`)은 구현 계정 넘김.', key='C-305'))
+# 2026-12-19 재판매 의심 자동 보류 구현으로 더한 작업 (BT-79, 질문은 구현 결정 IM-853과 같음, 원문 handoff/orig_2026-12-19-small.md, reviewelio24 계정)
+from q1219small import entry as _h1219s
+C.append(_h1219s('BT-79', 'IM-853', '새 1차 작업 `ORD_RESALE_HOLD_MONITOR`',
+ '`JOBS` 끝에 앱 배치, 매일 09:05, 하루 한 번(1차 시드 49번, 1차 작업 49개, 파기 작업 표시 N). 재판매 의심으로 보류 중인 주문이 있으면 주문 쓰기 권한 관리자마다 하루 1건 알림(알림 NT-69). 데이터는 고치지 않고 결과 요약에 보류 건수·하루 안 새 건수·받는 사람 수. 구현까지 함께 반영함(`ResaleHoldAlertService`).'))
 
 CHANGED = {
  'BT-5': '2026-12-17 BT-74 A로 일부 바뀜: 사용 중지한 작업의 정기 실행은 예정 시각마다가 아니라 하루에 1행만 건너뜀을 남긴다. 상태 값과 CHECK는 그대로다. 아래 본문은 당시 기록이다.',

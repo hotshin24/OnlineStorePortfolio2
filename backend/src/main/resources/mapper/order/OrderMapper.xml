@@ -499,4 +499,34 @@
            AND (t.SUPPLY_ACTION_DUE_DT &lt;= #{today} OR t.SHIPMENT_REQUEST_STATUS_CD = 'WAITING_STOCK')
          ORDER BY t.SUPPLY_ACTION_DUE_DT, t.ORDER_ITEM_ID
     </select>
+
+    <!-- 재판매 의심 합산 (주문 8-3 A, 구현 IM-852 A). 후보 주문을 회원·주소 해시 인덱스로 먼저 찾는다. 결제 만료 주문은 결제 완료 일시가 없어 빠진다 -->
+    <select id="findResaleRows" resultType="com.shop.order.domain.ResaleRow">
+        SELECT i.STYLE_ID, i.STYLE_NO, o.ORDER_NO, o.PAYMENT_COMPLETED_AT AS PAID_AT,
+               CAST(SUM(d.ORDER_QTY - d.CANCELED_QTY) AS SIGNED) AS QTY, MAX(c.SAME_MEMBER) AS SAME_MEMBER, MAX(c.SAME_ADDRESS) AS SAME_ADDRESS
+          FROM (SELECT u.ORDER_ID, MAX(u.SAME_MEMBER) AS SAME_MEMBER, MAX(u.SAME_ADDRESS) AS SAME_ADDRESS
+                  FROM (SELECT o2.ORDER_ID, 1 AS SAME_MEMBER, 0 AS SAME_ADDRESS
+                          FROM ORD_ORDER me JOIN ORD_ORDER o2 ON o2.MEMBER_ID = me.MEMBER_ID
+                         WHERE me.ORDER_ID = #{orderId}
+                         UNION ALL
+                        SELECT d2.ORDER_ID, 0, 1
+                          FROM ORD_ORDER_DETAIL md JOIN ORD_ORDER_DETAIL d2 ON d2.DELIVERY_ADDRESS_HASH = md.DELIVERY_ADDRESS_HASH
+                         WHERE md.ORDER_ID = #{orderId}) u
+                 GROUP BY u.ORDER_ID) c
+          JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
+          JOIN ORD_ORDER m ON m.ORDER_ID = #{orderId}
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE o.PAYMENT_COMPLETED_AT &lt;= m.PAYMENT_COMPLETED_AT
+           AND o.PAYMENT_COMPLETED_AT &gt;= m.PAYMENT_COMPLETED_AT - INTERVAL #{days} DAY
+           AND i.STYLE_ID IN (SELECT mi.STYLE_ID FROM ORD_ORDER_ITEM mi WHERE mi.ORDER_ID = #{orderId})
+         GROUP BY i.STYLE_ID, i.STYLE_NO, o.ORDER_ID, o.ORDER_NO, o.PAYMENT_COMPLETED_AT
+        HAVING QTY &gt; 0
+         ORDER BY i.STYLE_ID, o.PAYMENT_COMPLETED_AT, o.ORDER_ID
+    </select>
+
+    <select id="findResaleHolds" resultType="com.shop.order.domain.ResaleHold">
+        SELECT ORDER_NO, HOLD_AT AS HELD_AT FROM ORD_ORDER
+         WHERE HOLD_REASON_CD = 'RESALE_SUSPECTED' AND HOLD_YN = 'Y' ORDER BY HOLD_AT, ORDER_ID
+    </select>
 </mapper>

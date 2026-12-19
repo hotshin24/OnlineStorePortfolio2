@@ -389,6 +389,9 @@ TYPES = [
  # 2026-12-19 출고 확정 무효 구현으로 더함 (NT-65 A, NT-66 A, 1차). 번호는 같은 블록 104650
  ('DLV_DISPATCH_VOIDED', '출고 취소 안내', 'Dispatch Voided Notice', '1차', 'N', (_AT, _L), '', 5, None, '주문자 (출고 안내를 이미 받은 주문 회원)', 'DLV_SHIPMENT', '',
   '`DLV_DISPATCH_VOIDED:{출고 ID}:{되돌린 운송장 중 가장 작은 ID}[:{회원 ID}]`', '배송 DC-119 A, NT-65 A, NT-66 A (출고 확정 무효 트랜잭션이 요청. 출고 안내가 아직 대기 중이면 그것을 취소하고 보내지 않음)'),
+ # 2026-12-19 재판매 의심 자동 보류 구현으로 더함 (NT-69, 1차). 번호는 같은 블록 104652
+ ('ORD_RESALE_HOLD_ALERT', '재판매 의심 보류 관리자 알림 (하루 1건)', 'Resale Hold Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자 (주문 쓰기 (`ORD_ORDER`, `WRITE`) 권한이 있는 관리자마다)', '', '',
+  '`ORD_RESALE_HOLD_ALERT:{기준 일자 YYYYMMDD}:{관리자 ID}`', '주문 8-3 A, 공통코드 CM-44 A, NT-17 A, NT-69 (보내는 작업 `ORD_RESALE_HOLD_MONITOR`, 구현 IM-851 B·IM-853 C)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -406,6 +409,7 @@ LATE_TYPES5 = ['DLV_ACCIDENT_DEADLINE_ALERT']  # 2026-12-12 배송 사고 넘김
 LATE_TYPES6 = ['SCM_DELAY_ALERT', 'SCM_PAYMENT_DUE_ALERT', 'SCM_LEADTIME_ALERT']  # 2026-12-12 생산·소싱 넘김 받기 (NT-50 A), 같은 블록 끝 103717~103719
 LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM_LOT_SHIPMENT_STOP_ALERT', 'SCM_UNIDENTIFIED_GOODS_ALERT', 'SCM_UNIDENTIFIED_LONG_KEEP_ALERT', 'PAY_POINT_CLAWBACK_SHORTAGE', 'MBR_PASSWORD_RESET_LINK', 'PAY_REFUND_COMPLETED', 'ORD_SUPPLY_DEADLINE_ALERT', 'DLV_DISPATCH_VOIDED']  # DLV_DISPATCH_VOIDED: NT-65 A 104650. ORD_SUPPLY_DEADLINE_ALERT: NT-64 A 104649. PAY_POINT_CLAWBACK_SHORTAGE: NT-54 B 104646. MBR_PASSWORD_RESET_LINK: NT-57 A 104647. PAY_REFUND_COMPLETED: NT-60 A 104648. 2026-12-13 창고 본 설계 넘김 받기 (NT-51 A), 늦은 블록 3이 1자리뿐이라 새 블록 104641~104660
 LATE_REF_TYPES7 = ['DLV_SHIPMENT_REQUEST']  # 2026-12-19 배송 DC-232 B·NT-68: 배송 지연 안내의 반영 대상(출고 요청). 번호는 같은 블록 104651
+LATE_TYPES8 = ['ORD_RESALE_HOLD_ALERT']  # 2026-12-19 재판매 의심 자동 보류 구현 (NT-69). 번호는 같은 블록 104652 (LATE_REF_TYPES7 뒤)
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'

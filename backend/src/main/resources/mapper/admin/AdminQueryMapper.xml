@@ -16,6 +16,7 @@
             <if test="f.ordererPhoneHashes != null"> AND md.MOBILE_PHONE_NUMBER_HASH IN
                 <foreach collection="f.ordererPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
             <if test="f.holdOnly"> AND o.HOLD_YN = 'Y'</if>
+            <if test="f.resaleOnly"> AND o.HOLD_REASON_CD = 'RESALE_SUSPECTED'</if>
             <if test="f.guestOnly"> AND o.GUEST_ORDER_YN = 'Y'</if>
             <if test="f.salesChannel != null"> AND o.SALES_CHANNEL_CD = #{f.salesChannel}</if>
             <!-- 공급 기한 임박 (구현 IM-555 A): 출고 전(결제 완료·출고 요청) 상품 중 공급 조치 기한이 기준 날짜 이하인 것이 있는 주문 -->

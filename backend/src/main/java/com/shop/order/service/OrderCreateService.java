@@ -107,6 +107,7 @@ public class OrderCreateService {
 
             // ⑤ 금액
             Amounts a = computeAmounts(m, skus, qtyBySku);
+            requireMinPayment(a.paymentAmt);
             if (a.paymentAmt != req.expectedPaymentAmt())
                 throw new BusinessException(ErrorCode.ORDER_AMOUNT_CHANGED, "주문 금액이 바뀌었습니다. 다시 확인한 뒤 주문하세요.",
                         Map.of("paymentAmt", a.paymentAmt));
@@ -177,11 +178,20 @@ public class OrderCreateService {
                 .collect(Collectors.toMap(OrderCreateRequest.Line::skuId, OrderCreateRequest.Line::qty, (x, y) -> x, LinkedHashMap::new));
         checkTargetAndLimits(m, skus, qtyBySku, today);
         Amounts a = computeAmounts(m, skus, qtyBySku);
+        requireMinPayment(a.paymentAmt);
         List<QuoteLine> lines = a.items.stream()
                 .map(i -> new QuoteLine(i.sku().skuId, i.qty(), i.unitPriceAmt(), i.productAmt(), i.gradeDiscountAmt(), i.itemPaymentAmt())).toList();
         return new Quote(lines, a.productTotalAmt, a.gradeDiscountAmt, a.baseDeliveryFeeAmt, a.deliveryFeeDiscountAmt,
                 a.deliveryFeeDiscountReasonCd, a.baseDeliveryFeeAmt - a.deliveryFeeDiscountAmt, a.paymentAmt, a.expectedPointTotal,
                 a.freeDeliveryThresholdAmt, members.termsOfServiceVersion());
+    }
+
+    /** 최소 결제 금액 (주문 3-8 C, CM-43 A, 구현 IM-854 B): 주문 생성과 금액 미리 보기에서 같은 오류로 거절 */
+    private void requireMinPayment(long paymentAmt) {
+        long min = props.minPaymentAmount();
+        if (paymentAmt < min)
+            throw new BusinessException(ErrorCode.ORDER_AMOUNT_BELOW_MIN, String.format("결제 금액이 %,d원보다 작아 주문할 수 없습니다.", min),
+                    Map.of("paymentAmt", paymentAmt, "minPaymentAmt", min));
     }
 
     // ---------------------------------------------------------------- 구매 대상·한도

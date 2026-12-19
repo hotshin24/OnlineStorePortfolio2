@@ -232,6 +232,33 @@ class OrderCreateTest {
     }
 
     @Test
+    @DisplayName("최소 결제 금액 1,000원보다 작으면 금액 미리 보기와 주문 생성 모두 400 ORDER_AMOUNT_BELOW_MIN, 1,000원이면 통과 (구현 IM-854 B)")
+    void minPayment() throws Exception {
+        long hist = jdbc.queryForObject("SELECT CURRENT_PRICE_HIST_ID FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = (SELECT STYLE_COLOR_ID FROM PRD_SKU WHERE SKU_ID = 1)", Long.class);
+        Object price = jdbc.queryForObject("SELECT SALE_PRICE_AMT FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", Object.class, hist);
+        String quote = "{\"orderEntryPath\":\"CART\",\"items\":[{\"skuId\":1,\"qty\":1}]}";
+        try {
+            jdbc.update("UPDATE PRD_PRICE_HIST SET SALE_PRICE_AMT = 900 WHERE PRICE_HIST_ID = ?", hist);
+            MvcResult q = mvc.perform(post("/api/members/orders/quote").header("Authorization", token(1)).header(CH, "APP")
+                    .contentType(MediaType.APPLICATION_JSON).content(quote)).andReturn();
+            assertThat(q.getResponse().getStatus()).as(q.getResponse().getContentAsString()).isEqualTo(400);
+            assertThat((String) read(q, "$.code")).isEqualTo("ORDER_AMOUNT_BELOW_MIN");
+            assertThat((Integer) read(q, "$.paymentAmt")).isEqualTo(882);   // 900 − 등급 할인 2% 버림
+            assertThat((Integer) read(q, "$.minPaymentAmt")).isEqualTo(1_000);
+            long before = available(1), orders = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class);
+            MvcResult r = order(1, newKey(), req(882, 1, 1));
+            assertThat(r.getResponse().getStatus()).isEqualTo(400);
+            assertThat((String) read(r, "$.code")).isEqualTo("ORDER_AMOUNT_BELOW_MIN");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class)).isEqualTo(orders);
+            assertThat(available(1)).isEqualTo(before);
+            jdbc.update("UPDATE PRD_PRICE_HIST SET SALE_PRICE_AMT = 1020 WHERE PRICE_HIST_ID = ?", hist);
+            assertThat(order(1, newKey(), req(1_000, 1, 1)).getResponse().getStatus()).isEqualTo(201);
+        } finally {
+            jdbc.update("UPDATE PRD_PRICE_HIST SET SALE_PRICE_AMT = ? WHERE PRICE_HIST_ID = ?", price, hist);
+        }
+    }
+
+    @Test
     @DisplayName("화면 금액이 다르면 409 ORDER_AMOUNT_CHANGED와 서버 금액, 주문·예약은 남지 않음")
     void amountChanged() throws Exception {
         long before = available(1);

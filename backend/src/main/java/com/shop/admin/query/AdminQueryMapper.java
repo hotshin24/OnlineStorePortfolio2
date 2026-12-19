@@ -96,6 +96,8 @@ public interface AdminQueryMapper {
         public List<Long> warehouseIds;
         /** 주문 목록 추가 조건 (구현 IM-555 A): 보류 중만, 출고 전 상품의 공급 조치 기한이 이 날짜 이하, 비회원만, 판매 채널 */
         public boolean holdOnly;
+        /** 재판매 의심으로 보류한 적이 있는 주문만 (IM-853) */
+        public boolean resaleOnly;
         public java.time.LocalDate supplyDueTo;
         public boolean guestOnly;
         public String salesChannel;

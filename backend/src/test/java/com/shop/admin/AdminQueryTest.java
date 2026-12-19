@@ -156,6 +156,9 @@ class AdminQueryTest {
                 .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.GUEST_ORDER_YN = 'Y'")));
         mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&salesChannel=APP")))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.SALES_CHANNEL_CD = 'APP'")));
+        // 재판매 의심 보류만, 보류 중만과 함께 (구현 IM-853)
+        mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&resaleOnly=true")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.HOLD_REASON_CD = 'RESALE_SUSPECTED'")));
         LocalDate dueTo = calendar.plusBusinessDays(NOW.toLocalDate(), 30);
         long due = count("SELECT COUNT(*)" + where + " AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID"
                 + " WHERE i.ORDER_ID = o.ORDER_ID AND d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED') AND d.SUPPLY_ACTION_DUE_DT <= '" + dueTo + "')");
@@ -168,7 +171,8 @@ class AdminQueryTest {
         String dt = jdbc.queryForObject("SELECT DATE_FORMAT(MIN(d.SUPPLY_ACTION_DUE_DT), '%Y-%m-%d') FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID"
                 + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE o.ORDER_NO = ? AND i.ORDER_ITEM_SN = 1", String.class, orderNo);
         mvc.perform(reason(kim.with(get("/api/admin/orders/" + orderNo)))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].SUPPLY_ACTION_DUE_DT").value(dt));
+                .andExpect(jsonPath("$.items[0].SUPPLY_ACTION_DUE_DT").value(dt))
+                .andExpect(jsonPath("$.resale.thresholdQty").value(10)).andExpect(jsonPath("$.resale.styles").isArray());
     }
 
     @Test
