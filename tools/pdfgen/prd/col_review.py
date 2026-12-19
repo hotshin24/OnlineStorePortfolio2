@@ -5814,7 +5814,16 @@ _e = _g1218('PC-358', 'IM-748', '`PRD_STYLE_MEDIA` 삭제 칸, `REPLACES_STYLE_M
  'PC-179 A의 "편집본·교체본이 가리키는 원천 행은 물리 삭제하지 않는다"에서 교체본을 뺀다. 파일 보존 일시가 지난 옛 사진은 교체본의 `REPLACES_STYLE_MEDIA_ID`와 세트 구성 `COMPONENT_PREVIEW_MEDIA_ID`를 비우고 지운다. 편집본(`SOURCE_STYLE_MEDIA_ID`)이 가리키는 원본은 남긴다. '
  '컬럼·제약은 그대로. 지우는 작업은 배치 BT-77 A `PRD_RETENTION_PURGE`, 구현은 IM-746~IM-748.')
 C += [(_e[0], _e[1] + ' (2026-12-18)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-358, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+# 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md, handoff/q1219close.py, 경위·질문 목록은 시스템 SY-80 경위, bellashoes24 계정)
+from q1219close import entry as _h1219c
+for _no, _tg, _sel, _gr, _rf in [
+ ('PC-359', '정책명세 예약 판매 조의 차수 (`P1`)', 'A', '1', '예약 판매 조 2~5항(예약 구매, 컬러·SKU 신규 예약 중지, 예약 가능 수량)을 1차 표시에서 빼 2차로(생산 입고와 함께). 1·6~9항(컬러 예약 칸, 출고 예정일과 고지)은 1차 그대로. 컬럼·CHECK 그대로(1차 테이블이라 1차 생성 그대로). 구현 IM-46 A(예약 판매 컬러 주문 거부)와 같아져 구현 변경 없음.'),
+ ('PC-360', '`PRD_CATEGORY.SIZE_MEASUREMENT_PART_JSON` 설명, 정책명세 관리 분류 조', 'A', '2', 'NULL이거나 빈 목록이면 실측을 받지 않음(검수 필수 조건에서도 뺌, 구현 IM-618 A와 같음). PC-219 A의 "비우면 체계 부위 모두"를 바꿈. 정의서 설명·정책명세 관리 분류 조 문장. 컬럼·시드·구현 그대로.'),
+ ('PC-361', '`PRD_STYLE_MEDIA`·`PRD_DISPLAY_CONTENT_HIST`·`PRD_SALES_DAILY_STAT` `STYLE_COLOR_ID` 한글 논리명', 'A', '5', '세 칸의 한글 논리명을 "스타일 컬러 식별 번호"로(괄호 말은 그대로). 컬럼·제약 그대로, COMMENT만 바뀌어 V 파일은 다음 물리명 정리(21-6) 때 함께 다시 만든다(구현 계정 넘김).'),
+]:
+    _e = _h1219c(_no, _tg, _sel, _gr, _rf)
+    C += [(_e[0], _e[1] + ' (2026-12-19)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], {'PC-360': 'PC-219 A 변경'}.get(_no, '없음'))]
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-361, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')

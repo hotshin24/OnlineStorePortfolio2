@@ -270,11 +270,11 @@ TYPES = [
  ('DLV_SHIPPED', '출고 안내', 'Shipped Notice', '1차', 'N', (_AT, _L), '', 5, None, '주문자', 'DLV_SHIPMENT', '', '`DLV_SHIPPED:{출고 ID}`', '배송 세부 4-11, DC-25 A'),
  ('DLV_OUT_FOR_DELIVERY', '배송 출발 안내', 'Out for Delivery Notice', '2차', 'N', (_AT, _L), '', 5, None, '주문자', 'DLV_WAYBILL', '', '`DLV_OUT_FOR_DELIVERY:{운송장 ID}`', '배송 세부 4-11, NT-61 A (배송 출발 일시는 추적 이벤트가 채우는 2차 칸이라 1차에 보낼 계기가 없음, 배송 DC-231 A)'),
  ('DLV_DELIVERED', '배송 완료 안내', 'Delivered Notice', '1차', 'N', (_AT, _L), '', 5, None, '주문자', 'DLV_WAYBILL', '', '`DLV_DELIVERED:{운송장 ID}`', '배송 세부 4-11'),
- ('DLV_DELAYED', '배송 지연 안내', 'Delivery Delay Notice', '1차', 'N', (_AT, _L), '', 4, None, '주문자', 'DLV_SHIPMENT', '', '`DLV_DELAYED:{출고 ID}:{안내 차수}`', '배송 세부 4-11'),
+ ('DLV_DELAYED', '배송 지연 안내', 'Delivery Delay Notice', '1차', 'N', (_AT, _L), '', 4, None, '주문자 (주문 회원)', 'DLV_SHIPMENT_REQUEST', '', '`DLV_DELAYED:{출고 요청 ID}:{안내 차수}`', '배송 세부 4-11, 배송 DC-232 B, NT-68 (공급 기한 감시 `ORD_SUPPLY_DEADLINE_MONITOR`가 기한 당일인데 창고 출발 전인 출고 요청마다 1번(차수 1), 관리자가 출고 요청 상세에서 다시 보내면 차수 +1. 결과 반영이 출고 요청 `DELAY_NOTICED_AT`을 채움. 키는 출고가 생기기 전이라 출고 요청 ID, 전에는 `{출고 ID}`)'),
  ('PAY_ABNORMAL_APPROVAL_CANCELED', '이상 승인 자동 취소 안내', 'Abnormal Approval Auto Cancel Notice', '1차', 'N', (_AT, _L), '', 3, None, '주문자', 'PAY_PAYMENT', '',
   '`PAY_ABNORMAL_APPROVAL_CANCELED:{결제 ID}`', '결제 3-8 A'),
- ('PAY_REFUND_ACCOUNT_REQUEST', '환불 계좌 요청', 'Refund Account Request', '2차', 'N', (_AT, _L, _E), '', 3, None, '주문자', 'PAY_REFUND_REQUEST', '',
-  '`PAY_REFUND_ACCOUNT_REQUEST:{환불 요청 ID}:{요청 차수}`', '결제 4-4 A, NT-55 A (보내는 흐름이 모두 2차: 가상계좌 만료 뒤 입금, PG 밖 계좌 환불)'),
+ ('PAY_REFUND_ACCOUNT_REQUEST', '환불 계좌 요청', 'Refund Account Request', '1차', 'N', (_AT, _L, _E), '', 3, None, '주문자', 'PAY_REFUND_REQUEST', '',
+  '`PAY_REFUND_ACCOUNT_REQUEST:{환불 요청 ID}:{요청 차수}`', '결제 4-4 A, NT-55 A, NT-67 (2026-12-19 결제 PYC-220 재확인 A·PYC-221 재확인 A로 가상계좌·계좌이체·휴대폰 결제와 PG 밖 계좌 환불이 1차가 되어 1차로)'),
  ('PAY_MONITOR_ALERT', '결제 감시 관리자 알림', 'Payment Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', '', '',
   '밀림 감시 `PAY_MONITOR_ALERT:{감시 항목}:{5분 구간 시작 YYYYMMDDHHMI}:{관리자 ID}`, 기타 실패 비율은 하루 한 번 `PAY_MONITOR_ALERT:OTHER_FAILURE_RATE:{YYYYMMDD}:{관리자 ID}`', '결제 7-6 B, NT-17 A, 결제 PYC-217 A (보내는 작업 `PAY_MONITOR`, 배치 BT-55 A, 기타 실패 비율 키는 구현 IM-333 A)'),
  ('SYS_BATCH_MONITOR_ALERT', '배치 감시 알림', 'Batch Monitor Alert', '1차', 'N', (_E, _S), '', 3, None, '관리자', 'SYS_BATCH_JOB', '',
@@ -405,6 +405,7 @@ LATE_REF_TYPES4 = ['PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']
 LATE_TYPES5 = ['DLV_ACCIDENT_DEADLINE_ALERT']  # 2026-12-12 배송 사고 넘김 받기 (NT-49 A), 같은 블록에서 LATE_REF_TYPES4 뒤
 LATE_TYPES6 = ['SCM_DELAY_ALERT', 'SCM_PAYMENT_DUE_ALERT', 'SCM_LEADTIME_ALERT']  # 2026-12-12 생산·소싱 넘김 받기 (NT-50 A), 같은 블록 끝 103717~103719
 LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM_LOT_SHIPMENT_STOP_ALERT', 'SCM_UNIDENTIFIED_GOODS_ALERT', 'SCM_UNIDENTIFIED_LONG_KEEP_ALERT', 'PAY_POINT_CLAWBACK_SHORTAGE', 'MBR_PASSWORD_RESET_LINK', 'PAY_REFUND_COMPLETED', 'ORD_SUPPLY_DEADLINE_ALERT', 'DLV_DISPATCH_VOIDED']  # DLV_DISPATCH_VOIDED: NT-65 A 104650. ORD_SUPPLY_DEADLINE_ALERT: NT-64 A 104649. PAY_POINT_CLAWBACK_SHORTAGE: NT-54 B 104646. MBR_PASSWORD_RESET_LINK: NT-57 A 104647. PAY_REFUND_COMPLETED: NT-60 A 104648. 2026-12-13 창고 본 설계 넘김 받기 (NT-51 A), 늦은 블록 3이 1자리뿐이라 새 블록 104641~104660
+LATE_REF_TYPES7 = ['DLV_SHIPMENT_REQUEST']  # 2026-12-19 배송 DC-232 B·NT-68: 배송 지연 안내의 반영 대상(출고 요청). 번호는 같은 블록 104651
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본
 def retain_label(v):
     if v is None: return '정책값 기본 (12개월)'
@@ -463,7 +464,7 @@ CODES = {
    ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, t, t, '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
-    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']]),
+    'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY', 'DLV_SHIPMENT_REQUEST']]),
  'TEMPLATE_APPROVAL_STATUS_CD': vals(
    ('DRAFT', '작성 중', 'Draft', '문구 작성 중. 발송에 쓸 수 없음'),
    ('IN_REVIEW', '검수 중', 'In Review', '카카오 검수 또는 내부 승인 대기'),

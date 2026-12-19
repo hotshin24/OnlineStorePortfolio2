@@ -268,7 +268,7 @@ JOBS = [
  ('SYS_CODE_DAILY_CHECK', '공통코드 매일 검증', 'SYS', _M, '매일 05:00', 1440, 30, 10, 'Y', 0, None, None, '공통코드 CM-8 A, CM-12 A, CM-14 A'),
  ('MBR_GRADE_BATCH', '회원 등급 월 산정', 'MBR', _D, '매월 1일 03:00', 44640, 120, 10, 'Y', 0, None, None, '회원결정 14-1~14-4'),
  ('MBR_WITHDRAWAL_BATCH', '회원 탈퇴 확정', 'MBR', _M, '매일 03:00', 1440, 60, 10, 'Y', 0, None, None, '회원결정 28, C-189 B. 3차에 검색어 로그를 만들 때 회원 ID NULL 단계 추가 (시스템 SY-31 A, BT-35 A)'),
- ('MBR_PII_PURGE', '회원 개인정보 파기', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, None, '선행 7, 11, 회원 C-89·C-93·C-96'),
+ ('MBR_PII_PURGE', '회원 개인정보 파기 (재가입 판별 해시, 탈퇴 확정 + 5년 동의 행)', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, None, '선행 7, 11, 회원 C-89·C-93·C-96, 28-13 C, C-305 C'),
  ('PRD_PRICE_APPLY', '가격 행 반영·캐시 갱신', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-77 A, PC-285 A, PC-288 B, PC-290 A'),
  ('PRD_PRICE_APPROVAL_EXPIRY', '가격 결재 기한 경과 정리', 'PRD', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '상품 PC-63 A, PC-293 A'),
  ('PRD_DISPLAY_START', '상품 공개 시작', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-300 A, PC-304 A, PC-305 A, PC-308 A'),
@@ -276,7 +276,7 @@ JOBS = [
  ('ORD_PAYMENT_EXPIRY', '결제 기한 경과 주문 만료', 'ORD', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '주문 OC-70 A, OC-194 A, OC-285 A'),
  ('ORD_AUTO_PURCHASE_CONFIRM', '자동 구매 확정', 'ORD', _M, '매일 02:00', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-194 A, OC-301 A, OC-309 A'),
  ('ORD_GIFT_INPUT_EXPIRY', '선물 입력 기한 경과 처리', 'ORD', _M, '10분마다', 10, 10, 5, 'N', 0, None, None, '주문 OC-194 A'),
- ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A'),
+ ('ORD_SUPPLY_DEADLINE_MONITOR', '공급 기한 감시 (관리자 알림, 기한 당일 미출발 출고 요청의 배송 지연 안내)', 'ORD', _M, '매일 09:00', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-247 A, OC-257 A, 배송 DC-232 B'),
  ('ORD_WRITTEN_NOTICE_RESEND', '서면 미교부 주문 다시 보내기', 'ORD', _M, '30분마다', 30, 10, 5, 'N', 0, None, None, '주문 OC-117 A, OC-118 A'),
  ('ORD_REQUEST_IP_PURGE', '주문·결제 요청 IP 지움 (주문 3개월, 결제 6개월)', 'ORD', _D, '매일 03:40', 1440, 30, 10, 'Y', 0, None, None, '주문 OC-92 C, OC-136 A, OC-210 A, OC-211 A, 결제 8-5 B, BT-70 A'),
  ('ORD_TEN_YEAR_PURGE', '주문 10년 삭제', 'ORD', _D, '매월 1일 04:30', 44640, 180, 10, 'Y', 0, None, None, '주문 10-10 C, OC-254 A. 2차에 클레임 단계: 주문 행보다 먼저 클레임 번호를 `SYS_RESERVED_KEY`(유형 `CLAIM_NO`)로 옮긴 뒤 상태 이력 → 클레임 상품 → 정산 상세 → 클레임 순으로 같은 트랜잭션에서 지움 (클레임 CL-3 A·CL-40 A, 시스템 SY-50 A, BT-41 A). 3차에 리뷰 단계: 주문 상품보다 먼저 리뷰 미디어·신고·도움돼요 → 리뷰와 그 리뷰의 상태 이력 (리뷰 PM-140 A, 시스템 SY-57 A, BT-48 A)'),
@@ -378,6 +378,8 @@ JOBS = [
  ('INV_RETENTION_PURGE', '재고 보관 정리 (재고 예외 1년 → 대사 실행 5년 → 입고 예정 5년 순, 2차 재고 테이블·원장은 2차에 단계로)', 'INV', _D, '매일 04:30', 1440, 30, 10, 'Y', 0, None, None, '재고 T-2 A, IC-69 A, T-3 A, IC-548 A, BT-76 A'),
  # 2026-12-18 상품 보관 정리 (BT-77 A, 구현 IM-746 A): 파일을 지워야 해서 앱 배치. 1차 시드 번호를 지키려고 끝에 둔다
  ('PRD_RETENTION_PURGE', '상품 보관 정리 (표시 내용 이력 6개월 → 삭제한 사진·영상 파일과 행)', 'PRD', _M, '매일 04:35', 1440, 30, 10, 'Y', 0, None, None, '상품 PC-204 A, PC-179 A, PC-358 B, 시스템 SY-75 A, BT-77 A'),
+ # 2026-12-19 회원 보관 정리 (BT-78 A, 회원 C-305 C): 끝난 토큰 계열과 남은 토큰 없는 웹 기기 행. 동의 행 5년 삭제는 MBR_PII_PURGE의 단계. 1차 시드 번호를 지키려고 끝에 둔다
+ ('MBR_RETENTION_PURGE', '회원 보관 정리 (끝난 토큰 계열 30일 → 남은 토큰 없는 웹 기기)', 'MBR', _D, '매일 04:45', 1440, 30, 10, 'Y', 0, None, None, '회원 C-113 A, C-119 C, C-305 C, BT-78 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -401,5 +403,5 @@ JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC',
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 47, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2
+assert len(JOBS_P1) == 48, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

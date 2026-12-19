@@ -5559,6 +5559,10 @@ from q1219void import entry as _h1219v  # 2026-12-19 출고 확정 무효 구현
 C.append(_h1219v('OC-383', '`ORD_ORDER_RECORD` `ORDER_CHANGE_TYPE_CD` 값 `FULFILLMENT_TIME_CORRECTION`의 차수',
  '컬럼·CHECK·DB 구조 그대로. 값 차수를 2차 → 1차로(`PHASE_VAL`), 값 설명·정책명세 주문 처리 기록 조·상태 이력 조·넘김(배송) 문장. OC-277 재확인 B와 OC-376 A의 "2차부터"를 이 값만 바꿨다. '
  '1차에는 첫 출고 일시만 고친다(배송 완료 일시는 지금처럼 되돌림과 다시 입력). 요청자 관리자·경로 내부·사유 관리자 처리, 전·후 JSON은 `SHIPPED_AT`. 공통코드 시드에는 이 값이 전부터 있어 설명만 바뀐다(`V21__code_ord.sql`).'))
+# 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md, handoff/q1219close.py, 경위·질문 목록은 시스템 SY-80 경위, bellashoes24 계정)
+from q1219close import entry as _h1219c
+C.append(_h1219c('OC-384', '`ORD_ORDER_ITEM` `LIST_PRICE_AMT`·`SALE_PRICE_AMT`, `ORD_ORDER_ITEM_DETAIL` `ITEM_*_AMT` 한글 논리명·설명', 'B', '5',
+ '정가·판매가는 논리명 끝에 "(1개)"와 설명 "1개 가격이다. 수량을 곱하지 않는다", 결제 분담액·할인·적립금·예치금 배분액 10칸과 할인 합계 생성 컬럼은 "(줄 합계)"와 설명 "이 줄 전체(주문 수량분) 금액이다". 영문 논리명에도 Per Unit·Line Total. 컬럼·CHECK 그대로, COMMENT만 바뀌어 V 파일은 물리명 정리(21-6) 때 함께 다시 만든다(구현 계정 넘김).'))
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

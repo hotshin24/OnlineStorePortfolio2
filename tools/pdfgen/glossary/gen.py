@@ -35,6 +35,10 @@ DB = [
   '업무에서 사람이 쓰는 식별 값. PK와 별도로 UK를 걸어 유일성을 보장한다.',
   '컬럼 분류어 `_NO`. 업무상 식별 가치가 있는 테이블에만 둔다 (선행 1, 3).',
   '`MEMBER_NO` (M + 숫자 10자리), `ORDER_NO`'),
+ ('WITHDRAW', '탈퇴 · 철회 · 청약철회 (세 뜻)', 'Withdraw',
+  '1차 물리명에서 같은 영어 단어가 세 뜻으로 쓰인다: 회원 탈퇴, 가격 행·가격 변경 요청의 반영 전 철회, 청약철회. 물리명은 그대로 두고 뜻은 테이블로 가린다.',
+  '2차 이후 새 칸은 철회 `REVOKE`, 청약철회 `CONSUMER_WITHDRAWAL`로 짓고 `WITHDRAW`는 회원 탈퇴에만 쓴다 (회원 C-307 A, 2026-12-19).',
+  '`MBR_MEMBER.WITHDRAWN_AT`(탈퇴 확정), `PRD_PRICE_HIST.WITHDRAWN_AT`(반영 전 철회), `ORD_ORDER_ITEM.WITHDRAWAL_RESTRICTION_CD`(청약철회 제한), `CUSTOMER_WITHDRAWAL_RETURN`(청약철회 반품)'),
  ('공유 PK', '공유 기본 키', 'Shared Primary Key',
   '1:1 자식 테이블이 부모의 PK를 자기 PK이자 FK로 그대로 쓰는 방식. 부모 1행에 자식은 최대 1행이다.',
   '테이블 최소화(규칙 5)의 예외로만 쓴다: 가입 유입 경로(회원 C-20·C-21), 회원 자격·실적·회원 개인 설정(회원 C-168 C), 회원 상세(회원 C-188 B), 상품 스타일 상세 콘텐츠(상품 PC-93 A), 주문 상세·주문 부가 정보(주문 OC-129 A, OC-130 B), 결제 수단 상세·결제 부가 정보(결제 PYC-87 B), 결제 처리 정보(결제 PYC-109 B), 결제 취소 상세(결제 PYC-122 A), 상품 스타일 판매 상세(상품 PC-294 A), 클레임 정산 상세(클레임 CL-41 A), 협력사 상세(생산·소싱 WC-202 A). 주문 유입 정보(3-6 B)는 OC-136 A로 없앴다.',
@@ -1264,7 +1268,7 @@ def il(s):
 
 def main(kind, out):
     title, note, chs = DOCS[kind]
-    day = '2026-12-16'  # 문서마다 마지막으로 고친 날
+    day = {'db': '2026-12-19'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-19 WITHDRAW, 회원 C-307 A)
     terms = [t for _, rows in chs for t in rows]
     names = [t[0] for t in terms]
     assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]

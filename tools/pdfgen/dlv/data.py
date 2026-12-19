@@ -1403,7 +1403,7 @@ CODES = {
    ('EXCHANGE_RESHIP','교환 재발송','Exchange Reshipment','클레임 상품 대상. 선행 회수 요청을 기다릴 수 있음 (DC-34 A, DC-92 A)'),
    ('ACCIDENT_RESHIP','사고 재발송','Accident Reshipment','원인 사고 ID 필수'),
    ('RETURNED_RESHIP','반송 재발송','Returned Waybill Reshipment','수령 거절·주소 불명으로 반송 완료된 운송장을 다시 보냄. 원인 운송장 ID 필수 (DC-33 A)'),
-   ('MISSING_RESHIP','출고 누락 재발송','Missing Item Reshipment','창고가 박스에 빠뜨린 주문 상품·사은품을 다시 보냄. 원인 운송장 ID 필수. 택배사 사고가 아니다 (DC-37 A). 내부 목표 영업일 수 `ATTR1` = 2 (구현 IM-135 A 설정값 [예], 공통 CM-40 A)'),
+   ('MISSING_RESHIP','출고 누락 재발송','Missing Item Reshipment','창고가 박스에 빠뜨린 주문 상품·사은품을 다시 보냄. 원인 운송장 ID 필수. 택배사 사고가 아니다 (DC-37 A). 내부 목표 영업일 수 `ATTR1` = 2 (구현 IM-135 A, 공통 CM-40 A, 2026-12-19 DC-233 A로 확정)'),
    ('REPAIR_RESHIP','수선 재발송','Repair Reshipment','수선을 마친 상품을 고객에게 보냄. 클레임 상품 대상. 수선 완료 때 만든다 (DC-39 B, DC-43 B)'),
    ('NON_ORDER','비주문 출고','Non-Order Shipment','협찬·임직원 샘플·보상품. 주문 없이 실물(SKU·비판매 품목)만 지정 (DC-40 A)'),
    ('FREEBIE_FOLLOW_UP','사은품 후속 발송','Free Gift Follow-up Shipment','창고 피킹 때 모자라 결품 처리한 주문 사은품을 나중에 따로 보냄. 대상은 주문 사은품, 원인 운송장 없음, 요청 키 `FREEBIE:{주문 ID}:{순번}`. 2차 (DC-227 A, 창고 WC-167 A)')),

@@ -68,7 +68,8 @@ UNCONFIRMED_VALS = getattr(__import__('data'), 'UNCONFIRMED_VALS', set())  # PYC
 UNCONFIRMED_COLS = getattr(__import__('data'), 'UNCONFIRMED_COLS', set())  # PYC-192 A
 PHASE_VAL = getattr(__import__('data'), 'PHASE_VAL', {})  # PYC-202 A
 def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))
-def c1(t, ph): return tphase(t) == '1차' and ph.startswith('1차')
+P1_UNCONFIRMED_TABLES = getattr(__import__('data'), 'P1_UNCONFIRMED_TABLES', set())  # PYC-224 A·PYC-225 A
+def c1(t, ph): return tphase(t) == '1차' and ph.startswith('1차') and t not in P1_UNCONFIRMED_TABLES
 def cf(on, t, ph): return c1(t, ph) if P1_CONFIRMED else on
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
 assert set(PHASE) <= {t['t'] for t in T} and all(any(c[0] == k[1] for c in _by[k[0]]['cols']) for k in PHASE_COL)

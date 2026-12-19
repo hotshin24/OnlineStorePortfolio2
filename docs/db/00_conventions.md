@@ -145,6 +145,7 @@
 | `_DESC` | 짧은 설명 | `VARCHAR` |
 | `_ADDR` | 주소 (평문 도로명·지번 주소) | `VARCHAR` (2026-11-23 컬럼 검토 C-76 추가) |
 
+- 영문 `WITHDRAW`는 1차 이름에서 세 뜻으로 쓰인다: 회원 탈퇴(`MBR_MEMBER.WITHDRAWN_AT`, 회원 상태 `WITHDRAWN`), 반영 전 철회(가격 이력·가격 변경 요청의 `WITHDRAWN_AT`), 청약철회(`WITHDRAWAL_RESTRICTION_CD`, `CUSTOMER_WITHDRAWAL_*`). 1차 물리명은 그대로 두고, 2차 이후 새 칸은 철회를 `REVOKE`, 청약철회를 `CONSUMER_WITHDRAWAL`로 짓는다(회원 탈퇴만 `WITHDRAW`, 2026-12-19 회원 C-307 A).
 - `VARCHAR(n)`의 n은 글자 수다(Oracle `VARCHAR2(n)`은 바이트). 2026-12-03 변환에서는 숫자를 그대로 옮겼고, 한글이 들어가는 컬럼은 바이트 수 ÷ 3(올림)으로 줄인다(MY-3 B, 한글 컬럼 목록 확인 뒤 반영).
 
 ## 4. 키 전략 [확정]

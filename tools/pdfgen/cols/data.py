@@ -13,7 +13,7 @@ T.append(dict(
  t='MBR_GRADE', ko='회원 등급 기준 및 등급 혜택 (적용 기간별 버전)', en='Member Grade Criteria and Benefits (Versioned by Application Period)',
  desc=('등급별 산정 기준(최근 12개월 구매 확정 금액)과 혜택을 담는 마스터. 기준이 바뀌면 같은 등급 코드로 새 행을 추가해 적용 기간으로 버전을 관리한다. '
       '등급은 5단계(웰컴, 실버, 골드, 플래티넘, 블랙)이고 초기 데이터 5행은 표 아래에 있다 (C-158 A, C-163 A). '
-      '새 버전의 시작일 0시에 배치가 같은 등급 코드의 회원을 새 버전으로 옮긴다 (C-164 A, 회원 `GRADE_ID` 설명).'),
+      '새 버전의 시작일 0시에 배치가 같은 등급 코드의 회원을 새 버전으로 옮긴다 (C-164 A, 회원 `GRADE_ID` 설명). 1차에는 등급 기준 관리와 자동 등급 배치가 없어 새 버전을 넣는 Flyway 파일이 같은 파일에서 회원을 옮기고, 배치는 2차다 (C-306 B).'),
  basis='14, 35-1, 35-2, 35-6, C-158~C-164', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete='논리 삭제 (마스터). 자식(회원, 등급 이력)이 있으면 삭제 불가, `USE_YN`으로 중지', part='없음', keep='-', ldel=True, pii=False,
  cols=[
  ('GRADE_ID','회원 등급 기준 버전 고유 식별 번호','Member Grade Version Unique Identifier',ID,'N','','PK','등급 기준 한 버전(등급 코드 × 적용 기간)을 식별하는 대리 키. 회원 테이블과 등급 이력이 이 값을 FK로 참조한다.'),
@@ -22,7 +22,7 @@ T.append(dict(
  ('GRADE_ORDER_SN','회원 등급 서열 순서 번호 (높을수록 상위 등급)','Member Grade Rank Order Sequence Number','INT','N','','CK (>= 1)','등급 비교와 승급 판정에 쓰는 순서. 값이 클수록 상위 등급. 강등이 없으므로(35-3) 승급 판정 때 현재 등급보다 큰 값만 적용한다. 가입할 때 넣는 첫 등급은 가입일에 적용 중이고(시작 일자 ≤ 가입일, 종료 일자가 NULL이거나 가입일 이후) 사용 중(`USE_YN = Y`)인 버전 중 이 값이 가장 작은 행이다 (C-102 A).'),
  ('EVALUATION_PERIOD_MONTH_CNT','등급 산정 대상 기간 개월 수','Grade Evaluation Period Month Count','INT','N','12','CK (1~60)','최근 몇 개월의 구매 확정 금액으로 산정할지. 결정 14-3에 따라 12.'),
  ('MIN_PURCHASE_CONFIRMED_AMT','등급 달성 최소 구매 확정 금액 (원화)','Minimum Purchase Confirmed Amount for Grade (KRW)','DECIMAL(15,0)','N','0','CK (>= 0)','산정 기간 동안 이 금액 이상을 구매 확정하면 이 등급이 된다. 반품·취소 금액은 제외 (14-2).'),
- ('APPLY_START_DT','등급 기준 적용 시작 일자','Grade Criteria Application Start Date','DATE','N','','UK1','이 버전이 적용되기 시작하는 날. 이날 0시 배치가 같은 등급 코드의 옛 버전을 가리키는 회원을 이 버전으로 옮긴다 (C-164 A). 시각 부분은 0. `= DATE(…)` CHECK는 걸지 않고 날짜만 받는 것은 애플리케이션 공통 변환이 맡는다 (다른 도메인과 같음, C-103 B).'),
+ ('APPLY_START_DT','등급 기준 적용 시작 일자','Grade Criteria Application Start Date','DATE','N','','UK1','이 버전이 적용되기 시작하는 날. 이날 0시 배치가 같은 등급 코드의 옛 버전을 가리키는 회원을 이 버전으로 옮긴다 (C-164 A, 배치는 2차, 1차에는 새 버전을 넣는 Flyway 파일이 함께 옮김, C-306 B). 시각 부분은 0. `= DATE(…)` CHECK는 걸지 않고 날짜만 받는 것은 애플리케이션 공통 변환이 맡는다 (다른 도메인과 같음, C-103 B).'),
  ('APPLY_END_DT','등급 기준 적용 종료 일자','Grade Criteria Application End Date','DATE','Y','','CK (>= 시작 일자)','이 버전의 마지막 적용일. NULL이면 현재 적용 중이고 CHECK는 통과한다. 같은 등급 코드에서 기간이 겹치지 않는지는 애플리케이션이 검증 (35-2). 같은 날 적용 중인 사용 중 버전끼리 서열(`GRADE_ORDER_SN`)이 겹치지 않는지도 등록할 때 함께 검증한다. 첫 등급이 하나로 정해지게 하려는 것이다 (C-102 A). 시각 부분은 0 (C-103 B).'),
  ('DISCOUNT_RT','등급 상품 할인율 (퍼센트)','Grade Product Discount Rate (Percent)','DECIMAL(5,2)','N','0','CK (0~100)','이 등급 회원에게 주는 상품 할인율. 예: 5.00 = 5%.'),
  ('POINT_ACCUMULATION_RT','등급 적립금 적립률 (퍼센트)','Grade Point Accumulation Rate (Percent)','DECIMAL(5,2)','N','0','CK (0~100)','구매 확정 금액 대비 적립률.'),
@@ -132,7 +132,7 @@ M += [
 ]
 M += [
  ('GRADE_ID','현재 회원 등급 기준 버전 식별 번호','Current Member Grade Version Identifier',ID,'N','','FK → `MBR_GRADE`','현재 적용 등급 버전. 월 배치나 수동 조정으로 바뀜 (14-1). 가입할 때는 가입일에 적용 중이고 사용 중인 버전 중 서열이 가장 낮은 행을 넣는다 (C-102 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A). '
-  '등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). '
+  '등급 기준 새 버전의 시작일 0시에는 배치가 같은 등급 코드의 옛 버전을 가리키는 회원(수동 등급 회원 포함)을 새 버전으로 일괄 변경한다 (C-164 A). 이 배치는 2차이고, 1차에는 새 버전을 넣는 Flyway 파일이 같은 파일에서 같은 UPDATE를 한다 (C-306 B). '
   '같은 등급 안의 버전 이동이라 `GRADE_APPLIED_AT`과 등급 변경 이력은 바꾸지 않는다 [제안: 결정 항목 아님].'),
  ('GRADE_APPLIED_AT','현재 회원 등급 적용 일시','Current Member Grade Applied At',TS,'N','CURRENT_TIMESTAMP(6)','','현재 등급이 적용된 시각. 가입 때 가입 시각을 넣고, 월 배치·수동 지정·수동 등급 만료로 등급이 바뀔 때마다 갱신한다. 마이페이지에 "실버 등급 (2027.03.01부터)"처럼 적용일을 보여 준다. 등급이 실제로 바뀐 최근 등급 변경 이력 행과 같은 값이다(같은 등급의 기간 연장은 이력만 남기고 이 값은 그대로, C-104 A, C-302 A). 탈퇴 확정 뒤에도 통계용으로 남긴다 (C-185 A).'),
  yn('MANUAL_GRADE_YN','관리자 수동 지정 등급 여부','Manually Assigned Grade Flag','N','Y면 월 배치가 등급을 바꾸지 않는다 (35-4 B). 같은 등급 체계 안의 일시 승급(보상, 프로모션)용이다. 등급과 다른 혜택 체계를 받는 별도 회원군은 유형 `VIP_MANUAL`로 지정한다 (35-4, C-36).'),
@@ -451,7 +451,7 @@ T.append(dict(
        '2026-12-02 이전에는 현재 상태(이 테이블)와 동의 이력 `MBR_CONSENT_HIST`의 두 테이블이었다 (17-1 변경, 17-2 B, 법률 L9 후속 3 C).'),
  basis='17-1 변경, 17-2, 28-13, 법률 L9 후속 3, 컬럼 검토 C-198~C-204', pk='대리 PK `AUTO_INCREMENT` + 현재 행 함수 UK', cache='-',
  delete=('탈퇴 확정 때 모든 행의 현재 표시를 N으로 바꾸고 `NOTICE_SENT_AT`과 `REQUEST_IP`를 NULL로 바꾼다(새 행은 넣지 않음, C-200 A). '
-         '일 배치가 탈퇴 확정 + 5년이 지난 회원의 행을 회원 단위로 나눠 DELETE한다. IX (`MEMBER_ID`, `CONSENT_ITEM_CD`)를 쓴다 (28-13 C, 선행 결정 11-5, C-118 A)'),
+         '파기 작업 `MBR_PII_PURGE`(매일 03:30)의 단계가 탈퇴 확정 + 5년이 지난 회원의 행을 회원 단위로 나눠 DELETE한다 (C-305 C). IX (`MEMBER_ID`, `CONSENT_ITEM_CD`)를 쓴다 (28-13 C, 선행 결정 11-5, C-118 A)'),
  part='없음 (회원마다 기한이 달라 파티션 제거 대상이 아님, C-118 A)', keep='탈퇴 후 5년. 요청 IP는 탈퇴 확정 시 NULL (법률 L4)', ldel=False, pii=False,
  cols=[
  ('CONSENT_ID','회원 동의 기록 고유 식별 번호','Member Consent Record Unique Identifier',ID,'N','','PK',''),
@@ -900,8 +900,8 @@ _DS = dict(
        '탈퇴를 신청하면 같은 트랜잭션에서 신청한 기기를 뺀 다른 기기의 토큰 계열을 모두 폐기하고(사유 `WITHDRAWAL_REQUESTED`), 재발급 때 회원 상태를 읽어 탈퇴 유예이면 탈퇴 처리 상태 조회·철회 권한만 준다 (C-184 A). '
        '2026-12-02 이전에는 리프레시 토큰 `MBR_REFRESH_TOKEN`과 기기 `MBR_DEVICE`의 두 테이블이었다 (C-205 A).'),
  basis='7, 9, 41-3, 선행 결정 9·10, 컬럼 검토 C-110~C-113, C-119, C-184, C-205~C-209', pk='대리 PK `AUTO_INCREMENT`', cache='-',
- delete=('토큰 행: 계열 단위로 나눠 DELETE. 계열의 모든 행이 만료되거나 폐기된 뒤 정책값(`REFRESH_TOKEN_FAMILY_RETENTION_PERIOD`, 일)이 지나면 그 계열을 함께 지운다 (선행 결정 11-5, C-113 A). '
-         '기기 행: 물리 삭제(회원 소유 목록). 오래 접속하지 않은 웹 기기 행은 남은 토큰 행이 없을 때만 배치로 지운다. 탈퇴 때는 토큰 행을 먼저, 기기 행을 나중에 지운다(자기 참조 FK에 ON DELETE 없음, 28-4, C-119 C)'),
+ delete=('토큰 행: 계열 단위로 나눠 DELETE. 계열의 모든 행이 만료되거나 폐기된 뒤 정책값(`REFRESH_TOKEN_FAMILY_RETENTION_PERIOD`, 일)이 지나면 그 계열을 함께 지운다 (선행 결정 11-5, C-113 A). 지우는 작업은 1차 보관 정리 `MBR_RETENTION_PURGE`(DB 이벤트, C-305 C, 배치 BT-78 A). '
+         '기기 행: 물리 삭제(회원 소유 목록). 웹 기기 행은 남은 토큰 행이 없을 때만 같은 작업 `MBR_RETENTION_PURGE`가 지운다 (C-305 C). 탈퇴 때는 토큰 행을 먼저, 기기 행을 나중에 지운다(자기 참조 FK에 ON DELETE 없음, 28-4, C-119 C)'),
  part='없음', keep='토큰 행은 계열 전체가 끝난 뒤 정책값 일수 (C-113 A), 기기 행은 -', ldel=False, pii=False,
  cols=[
   ('DEVICE_SESSION_ID', '회원 기기·세션 행 고유 식별 번호', 'Member Device Session Row Unique Identifier', ID, 'N', '', 'PK, 복합 UK',
@@ -953,7 +953,7 @@ T.remove(_dv)
 
 # 초기 데이터 (C-163 A, 값은 운영 정책 [가정], 2026-11-23 등급 정책 초안 PDF): 표 아래에 그린다
 # 확정 테이블에 나중에 더한 인덱스·제약 행: 행 문구에 이 표시가 있으면 1차 확정 칸을 비운다 (2026-12-05 C-246 A)
-P1_UNCONFIRMED_TABLES = {'MBR_JOIN_ATTRIBUTION', 'MBR_MEMBER_GRADE_CHANGE_HIST'}  # 2026-12-11 C-288 A: 1차 확정(2026-12-03) 뒤 1차로 당긴 테이블은 확정 칸을 비움 (등급 변경 이력은 2026-12-17 C-302 A)
+P1_UNCONFIRMED_TABLES = {'MBR_JOIN_ATTRIBUTION', 'MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_SAVED_PAYMENT_METHOD'}  # 2026-12-11 C-288 A: 1차 확정(2026-12-03) 뒤 1차로 당긴 테이블은 확정 칸을 비움 (등급 변경 이력은 2026-12-17 C-302 A)
 UNCONFIRMED_X = set()  # 2026-12-05 C-257 A로 C-246 A 행 2개를 확정 (전에는 {'C-246 A'})
 P1_UNCONFIRMED_VALS = {('MBR_DEVICE_SESSION', 'REVOCATION_REASON_CD', 'PASSWORD_RESET')}  # 2026-12-13 C-296 B: 1차 확정(2026-12-03) 뒤 더한 1차 값은 확정 칸을 비움
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',

@@ -262,6 +262,11 @@ C.append(_h1217s('SY-79', '`SYS_PII_ACCESS_LOG_SUBJECT` 정보주체 칸·PK·�
  'PK (`PII_ACCESS_LOG_ID`, `SUBJECT_TYPE_CD`, `SUBJECT_REF_VAL`, `ACCESSED_AT`), IX `IX_SYS_PII_ACCESS_LOG_SUBJECT_ST_CD_SR_VAL_ACCESSED_AT`(64자 넘는 이름이라 구 약어 `ST_CD`·`SR_VAL`, `util/mysql.py` `ABBR_PHRASE`, `00_conventions.md`). '
  '질문 없이 함께: 테이블 논리명 "개인정보 다운로드 대상 상세", 설명의 "다운로드·대량 조회"를 "다운로드"로(정책명세 SY-10 A·구현과 같게, 대량 조회는 상세 행 없음), 부모 `SUBJECT_TYPE_CD`·`NONE` 값 설명. 시스템 정책명세 접속 기록 조 항. 컬럼 수 그대로(1 → 2, 회원 ID 1칸을 2칸으로 바꿔 +1). '
  '구현 계정 넘김: `V4__sys_system.sql`(`ddl/sql_SYS.py` 키), 매퍼 `insertAccessSubjects`·감사 조회 `findAccessSubjects`·회원별 열람 이력·시스템 매일 검증 `DOWNLOAD_SUBJECT_CNT`, `AdminPiiDownloadTest`.'))
+# 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md, handoff/q1219close.py, 경위·질문 목록은 시스템 SY-80 경위, bellashoes24 계정)
+from q1219close import entry as _h1219c
+C.append(_h1219c('SY-80', '`SYS_PII_ARCHIVE` 차수 (1차 DDL), 회원·주문 정책명세 분리 보관 항', 'A', '1',
+ '시스템 설계 `PHASE`·정책명세 1·5장은 이미 1차라 그대로. 탈퇴 회원 주문·결제 개인정보의 분리 보관을 1차로 확정해 회원 정책명세 보유 기간 조 1·3항과 주문 정책명세 탈퇴 회원 주문 조 1·2항을 1차로 표시(`P1`). 휴면 분리 보관은 휴면 흐름(2차)과 함께. '
+ '1차 DDL에 넣는 일(`ddl/model.py` `ONLY`에 이 테이블, `ddl/sql_SYS.py` 키, `V4__sys_system.sql`)과 구현(탈퇴 확정 뒤 진행 중 주문·클레임이 끝난 회원 주문·결제 개인정보 이동, `ORD_PII_PURGE`가 보관 행 파기, 관리자 조회 경로)은 구현 계정 넘김(1차 마무리 3단계 묶음 ④).'))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

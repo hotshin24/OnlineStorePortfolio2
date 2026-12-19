@@ -524,6 +524,12 @@ C += [
   '발송 키 `DLV_DISPATCH_VOIDED:{출고 ID}:{되돌린 운송장 중 가장 작은 ID}`(합포장으로 회원이 둘 이상이면 끝에 회원 ID). 출고 안내가 대기 중이던 회원은 그 안내를 취소하고 남은 송장번호로 `DLV_SHIPPED:{출고 ID}:AFTER_VOID:{운송장 ID}`를 새로 요청한다. '
   '반영 해석: 출고 안내는 그 출고의 송장번호를 모두 적어 보내므로, 합포장이면 자기 박스가 떠난 회원도 무효가 된 번호를 받았다. 그래서 그 출고의 모든 회원에게 같은 규칙을 쓴다.'),
 ]
+# 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md, handoff/q1219close.py, 경위·질문 목록은 시스템 SY-80 경위, bellashoes24 계정)
+from q1219close import entry as _h1219c, entry_re as _h1219r
+C += [
+ _h1219r('NT-67', 'PYC-220', '공통코드 `NOTIFICATION_TYPE` 값 `PAY_REFUND_ACCOUNT_REQUEST` 차수', '환불 계좌 요청을 1차 종류로(NT-55 A의 2차를 바꿈). 결제 PYC-220 재확인 A·PYC-221 재확인 A로 가상계좌·계좌이체·휴대폰 결제와 PG 밖 계좌 환불이 1차가 되어 보낼 흐름이 생김. 키·채널(알림톡 → LMS → 이메일)·반영 대상 그대로. 1차 알림 종류 18개. 구현(템플릿 시드, 앱 `NotificationType`, V4 CHECK)은 구현 계정 넘김.'),
+ _h1219c('NT-68', '알림 종류 `DLV_DELAYED` 발송 키·반영 대상, 업무 참조 유형 새 값 `DLV_SHIPMENT_REQUEST`', 'B', '2', '배송 DC-232 B와 같은 질문. 발송 키 `DLV_DELAYED:{출고 요청 ID}:{안내 차수}`, 업무 참조 유형 `DLV_SHIPMENT_REQUEST`(번호는 알림 늦은 블록 4의 104651, `ntf/data.py` `LATE_REF_TYPES7`, 기존 번호 그대로), 받는 사람 주문 회원, 근거 칸에 보내는 작업. 결과 반영이 출고 요청 `DELAY_NOTICED_AT`을 채움.', key='DC-232'),
+]
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {
  'NT-36': '2026-12-15 배치 BT-69 A로 감시가 찾는 기준이 바뀜: 대기·실패로 남은 발송 행이 아니라 처리 결과 통지 일시가 빈 광고 동의 행을 직접 보고, 통지 요청이 없는 것과 발송이 끝나지 않은 것을 나눠 알린다. 10일·기한 컬럼 없음은 그대로다. 아래 본문은 당시 기록이다.',

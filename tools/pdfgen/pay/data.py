@@ -130,8 +130,8 @@ table(t='PAY_PAYMENT', ko='결제 (PG 결제 시도 단위)', en='Payment',
   ('APPROVAL_REQUESTED_AT','승인 요청 선점 일시','Approval Request Claimed At',TS,'Y','','','승인 요청을 보내기 전 `WHERE APPROVAL_REQUESTED_AT IS NULL` 조건부 UPDATE로 채워 한 번만 보낸다 (3-4 A). '
    '이 값이 있는 인증 완료 행은 PG가 돈을 잡았을 수 있는 시도라, 주문당 진행 중 결제 UK에 들어가고 새 시도로 대체·주문 만료가 건너뛴다. 정책값 `PAYMENT_POLICY.APPROVAL_PENDING_TIMEOUT` 시간이 지나면 결과 불명으로 바꿔 조회한다 (PYC-102 B, 3-7 A).'),
   ('APPROVED_AT','승인 일시','Approved At',TS,'Y','','','가상계좌는 입금 확인 일시. 미성년 월 한도는 이 일시의 월로 센다 (9-4 A).'),
-  ('FAILED_AT','실패 일시','Failed At',TS,'Y','','',''),
-  ('EXPIRED_AT','만료 일시','Expired At',TS,'Y','','',''),
+  ('FAILED_AT','실패 처리 일시','Failure Processed At',TS,'Y','','','결제 상태를 실패로 바꾼 트랜잭션 시각. 상태가 실패이면 NOT NULL (PYC-223 B).'),
+  ('EXPIRED_AT','만료 처리 일시','Expiry Processed At',TS,'Y','','','결제 상태를 만료로 바꾼 트랜잭션 시각(결제 기한 시각이 아님, 만료 배치가 늦으면 기한보다 늦음). 상태가 만료이면 NOT NULL (PYC-223 B).'),
   ('UNKNOWN_OCCURRED_AT','결과 불명 발생 일시','Result Unknown Occurred At',TS,'Y','','','3-7 A.'),
   ('RESULT_CONFIRMED_AT','결과 확정 일시','Result Confirmed At',TS,'Y','','','확정 경로 코드와 함께 채운다 (3-2 C).'),
  ]),
@@ -385,7 +385,7 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
  ('처리 상태', [
   cd('CANCEL_PROCESS_STATUS_CD','취소 처리 상태 코드','Cancellation Process Status Code',desc='5-9 A.'),
   ('REQUESTED_AT','취소 요청 일시','Cancellation Requested At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
-  ('COMPLETED_AT','취소 완료 일시','Cancellation Completed At',TS,'Y','','',''),
+  ('COMPLETED_AT','취소 완료 일시','Cancellation Completed At',TS,'Y','','','PG·은행이 취소(송금)를 완료로 응답한 시각. 법정 환급 기한 판정은 이 값이 아니라 결제 취소 상세의 환급 이행 일시를 쓴다 (5-8 A, PYC-222 B).'),
   ('FAILED_AT','취소 실패 일시','Cancellation Failed At',TS,'Y','','',''),
   ('RETRY_CNT','취소 재시도 횟수','Cancellation Retry Count','INT','N','0','CK (>= 0)','정책값 `PAYMENT_POLICY.CANCEL_RETRY_MAX` 횟수를 넘으면 예외 수동 처리 (5-9 A).'),
   ('NEXT_RETRY_AT','다음 재시도 예정 일시','Next Retry Scheduled At',TS,'Y','','',''),
@@ -422,15 +422,15 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   ('REFUND_ACCOUNT_HOLDER_NM','환불 계좌 예금주 이름','Refund Account Holder Name','VARCHAR(50)','Y','','','평문 + 저장 암호화 (C-72). 파기 대상.'),
   cd('ACCOUNT_HOLDER_VERIFY_RESULT_CD','예금주 조회 결과 코드','Account Holder Verification Result Code','Y','송금 전 예금주 조회 결과 (5-6 A).'),
   ('ACCOUNT_HOLDER_VERIFIED_AT','예금주 조회 일시','Account Holder Verified At',TS,'Y','','','송금 전 예금주 조회 (5-6 A).'),
-  ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 2차부터 쓴다 (PYC-212 A).'),
-  ('TRANSFER_STARTED_AT','이체 시작 일시','Transfer Started At',TS,'Y','','','번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 2차부터 쓴다 (PYC-212 A).'),
+  ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).'),
+  ('TRANSFER_STARTED_AT','이체 시작 일시','Transfer Started At',TS,'Y','','','번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).'),
   ('TRANSFER_FAILURE_REASON_CN','송금 실패 사유','Bank Transfer Failure Reason','VARCHAR(167)','Y','','','실패하면 이 행을 실패로 두고 새 계좌로 새 취소 행을 만든다 (5-6 A).'),
   ('DEPOSIT_CREDIT_CONSENTED_AT','예치금 환불 동의 일시','Deposit Credit Consent At',TS,'Y','','','환불 방법이 예치금이면 NOT NULL (5-5 A, 4-4 A).'),
  ]),
  ('환불 기한', [
   ('REFUND_BASE_DT','환급 기산 일자','Refund Base Date','DATE','Y','','','법정 3영업일의 기산일 (5-8 A, 전자상거래법 18조). 취소 행을 만들 때 환불 요청의 환급 기산 일자를 복사한다 (PYC-144 A).'),
   ('REFUND_DUE_DT','법정 환급 기한 일자','Statutory Refund Due Date','DATE','Y','','','영업일 달력으로 계산 (주문 1-8 A). 취소 행을 만들 때 환불 요청의 기한을 복사한다 (PYC-144 A).'),
-  ('REFUND_FULFILLED_AT','환급 이행 일시','Refund Fulfilled At',TS,'Y','','',''),
+  ('REFUND_FULFILLED_AT','환급 이행 일시 (기한 판정 기준)','Refund Fulfilled At (Deadline Basis)',TS,'Y','','','PG 취소면 취소 요청 일시, 계좌 송금·예치금 적립이면 완료 일시. 법정 환급 기한 판정과 지연 일수의 기준이라 PG 취소에서는 취소 완료 일시보다 이를 수 있다 (예: 10:00 요청, 10:01 완료면 10:00) (5-8 A, PYC-222 B).'),
   ('REFUND_DELAY_DAYS_CNT','환급 지연 일수','Refund Delay Days Count','INT','Y','','CK (>= 0)','이행할 때 기록. 지연배상금은 클레임 도메인이 계산한다 (5-8 A).'),
   yn('CUSTOMER_CAUSED_DELAY_YN','고객 사유 지연 여부','Customer-Caused Delay Flag','N','[확인 필요: 법무, 고객 사유 지연의 범위]'),
   ('PG_CANCEL_RECEIPT_URL','PG 취소 전표 조회 URL','PG Cancellation Receipt Inquiry URL','VARCHAR(500)','Y','','','6-7 A.'),
@@ -599,7 +599,7 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
 
 # =========================================================== 3. 증빙
 table(t='PAY_CASH_RECEIPT', ko='현금영수증 발급·취소', en='Cash Receipt Issuance',
- desc='현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 행에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C).',
+ desc='현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 1차부터 쓴다: 가상계좌·계좌이체와 간편결제의 현금성 금액 (PYC-224 A, 결제 PYC-220 재확인 A).',
  basis='4-5 A, 6-1 C~6-4 A, 6-6 A, 8-3 B, 8-6 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='삭제하지 않음 (거래). 주문 10년 삭제 배치와 결제 만료 주문 삭제가 자식부터 함께 지운다 (PYC-151 A)', part='없음 (PYC-151 A, 11-1 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 결제 거래 테이블 10개는 파티션 없이 FK를 지킨다 (MY-7 A, 주문 OC-254 A와 같음)',
  keep='개인정보: 국세 증빙 5년 (법정 신고 기한 기산, 8-6 A). 행: 주문과 함께 지운다 (PYC-151 A)', pii=True,
@@ -1342,7 +1342,7 @@ table(t='PAY_PAYMENT_METHOD_DETAIL', ko='결제 수단 상세 (결제와 1:1)', 
 
 table(t='PAY_PAYMENT_SUPPLEMENT', ko='결제 부가 정보 (결제와 1:1)', en='Payment Supplementary Information (1:1 with Payment)',
  desc=('결제 1건의 부가 정보: 현금영수증 신청, 결제대금예치, 추가 결제 원인, 부정 결제 판정, 미성년 한도·기기, 결제 혜택. '
-       '2차부터 결제 행과 같은 트랜잭션에서 항상 만든다 (PYC-90 B). 2차를 열 때 1차 결제 몫 행을 한 번에 만든다: 현금영수증 신청·결제대금예치 적용·미성년 한도 적용 여부는 N, 나머지는 NULL (PYC-92 재확인 B). '
+       '1차부터 결제 행과 같은 트랜잭션에서 항상 만든다 (PYC-225 A, 전에는 2차부터 PYC-90 B·PYC-92 재확인 B). 1차에 쓰는 칸은 현금영수증 신청과 결제대금예치이고, 추가 결제 원인·부정 결제 판정·미성년 한도·결제 혜택 칸은 2차부터 쓴다(1차에는 미성년 한도 적용 여부 N, 나머지 NULL). '
        '결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유).'),
  basis='결제 컬럼 검토 PYC-87~PYC-93, 5-10 A, 6-1 C, 6-3 C, 6-9 A, 8-3 B, 9-1 A, 9-4 A, 10-1 A, 10-3 B',
  pk='결제 PK 공유 (`PAYMENT_ID`가 PK 겸 FK, `AUTO_INCREMENT` 없음, PYC-87 B)', cache='-',
@@ -1511,6 +1511,8 @@ TABLE_GROUPS[0] = (TABLE_GROUPS[0][0], [x for x in TABLE_GROUPS[0][1] if x != 'P
 _tg = TABLE_GROUPS[0][1]; _tg.insert(_tg.index('PAY_PAYMENT_CANCEL') + 1, 'PAY_PAYMENT_CANCEL_DETAIL')
 PG_SOURCED = {(('PAY_PAYMENT_CANCEL_DETAIL' if c in _CANCEL_DC else t) if t == 'PAY_PAYMENT_CANCEL' else t, c) for t, c in PG_SOURCED}
 PHASE['PAY_PAYMENT_CANCEL_DETAIL'] = '1차'
+PHASE['PAY_CASH_RECEIPT'] = PHASE['PAY_PAYMENT_SUPPLEMENT'] = '1차'  # 2026-12-19 PYC-224 A·PYC-225 A (현금 결제 1차, PYC-220 재확인 A)
+P1_UNCONFIRMED_TABLES = {'PAY_CASH_RECEIPT', 'PAY_PAYMENT_SUPPLEMENT'}  # 1차 확정(2026-12-05) 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (다른 도메인과 같은 장치)
 
 # =========================================================== 값 행 펼치기 (PYC-137 B, 2026-12-02)
 # 값 목록 재사용 컬럼(PYC-51 A)과 같은 이름 코드 컬럼(PYC-86 A)도 참조 행으로 접지 않고 값 행을 펼친다.

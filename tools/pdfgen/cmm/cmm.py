@@ -208,7 +208,7 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD','본인인증 결과 유효 시간','Identity Verification Result Valid Period','인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]',['30','분']),
      ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정',['14','일']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
-     ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 값은 가정 [확인 필요]',['30','일']),
+     ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 30일 확정, 지우는 작업은 `MBR_RETENTION_PURGE` (C-305 C)',['30','일']),
      ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일']),
      ('PASSWORD_MIN_LENGTH','회원 비밀번호 최소 길이','Member Password Minimum Length','가입·비밀번호 변경·재설정 때 이 글자 수보다 짧은 새 비밀번호는 거부 (C-294 A). 관리자 기준(10자, AD-24 A)과 따로',['8','개']),
      ('PASSWORD_MIN_CHAR_TYPES','회원 비밀번호 최소 문자 종류 수','Member Password Minimum Character Types','영문·숫자·특수문자 중 이 수 이상을 섞어야 한다. 로그인 이메일과 같은 문자열은 앱이 막는다 (C-294 A)',['2','개']),

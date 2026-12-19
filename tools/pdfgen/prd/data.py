@@ -190,7 +190,7 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
   ('ITEM_NOTICE_GROUP_CD','상품정보제공고시 품목군 코드','Product Information Notice Item Group Code','VARCHAR(30)','Y','','CK (값 목록)','소분류 행에서 필수 (CHECK, PC-210 A). 스타일의 고시 JSON 항목을 정한다 (상품 결정 7 C).'),
   ('SIZE_SYSTEM_CD','사이즈 체계 코드','Size System Code','VARCHAR(30)','Y','','CK (값 목록)','소분류 행에서 필수 (CHECK, PC-210 A). 사이즈 값은 이 체계의 공통코드 그룹에서 고른다 (상품 결정 3 B).'),
   ('SIZE_MEASUREMENT_PART_JSON','소분류 실측 부위 목록','Small Category Measurement Part List JSON','JSON','Y','','','소분류 행에만 (CHECK). 예: 긴소매 `["TOTAL_LENGTH", "SHOULDER_WIDTH", "CHEST_WIDTH", "SLEEVE_LENGTH"]`, 민소매는 소매길이를 뺀다. 값은 측정 부위 코드이고 그 사이즈 체계(`ATTR`)의 부위만 넣는다(애플리케이션). '
-   'NULL이면 사이즈 체계의 부위를 모두 받는다. 스타일 등록과 수정 검수 때 실측표(`PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON`) 입력 항목과 검사 기준이 된다. 바꿔도 이미 게시한 스타일의 실측은 고치지 않는다 (PC-219 A).'),
+   'NULL이거나 빈 목록이면 실측을 받지 않는다(검수 필수 조건에서도 빼며, FREE 잡화 등). 부위가 필요한 소분류는 목록을 채운다 (PC-360 A, 구현 IM-618 A와 같음, 전에는 "NULL이면 체계 부위 모두"). 스타일 등록과 수정 검수 때 실측표(`PRD_STYLE_CONTENT.SIZE_MEASUREMENT_JSON`) 입력 항목과 검사 기준이 된다. 바꿔도 이미 게시한 스타일의 실측은 고치지 않는다 (PC-219 A).'),
   ('REQUIRED_DETAIL_ATTRIBUTE_JSON','소분류 필수 상세 속성 키 목록','Small Category Required Detail Attribute Keys JSON','JSON','Y','','','소분류 행에만 (CHECK). 예: 카디건 `["CLOSURE_TYPE"]`. 스타일 상세 속성(`PRD_STYLE_CONTENT.DETAIL_ATTRIBUTE_JSON`)에 이 키가 모두 있어야 등록·수정 검수를 통과한다(애플리케이션, 상품 결정 6 C). NULL = 필수 없음. 바꿔도 이미 게시한 스타일은 고치지 않는다 (PC-219 A).'),
   ('DEFAULT_BOX_SIZE_CD','소분류 기본 박스 규격 코드','Small Category Default Box Size Code','VARCHAR(20)','Y','','CK (값 목록)','소분류 행에만 (CHECK). 스타일을 등록할 때 스타일 박스 규격(`PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`)에 복사해 채우고 MD가 바꿀 수 있다. 출고 때 이 값을 대신 쓰지 않으며, 바꿔도 기존 스타일은 그대로다 (PC-220 A). '
    '값 목록은 `PRD_STYLE_SALE_DETAIL.BOX_SIZE_CD`와 같다(값 목록 CK를 함께 고친다).'),
@@ -757,7 +757,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
  ('식별', [
   ('STYLE_MEDIA_ID','스타일 미디어 고유 식별 번호','Style Media Unique Identifier',ID,'N','','PK',''),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE'),
-  ('STYLE_COLOR_ID','컬러 식별 번호 (NULL = 공통)','Style Color Identifier',ID,'Y','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK)','같은 스타일의 컬러여야 한다. 복합 FK `FK_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)가 막는다. '
+  ('STYLE_COLOR_ID','스타일 컬러 식별 번호 (NULL = 공통)','Style Color Identifier',ID,'Y','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK)','같은 스타일의 컬러여야 한다. 복합 FK `FK_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)가 막는다. '
    'NULL이면 MySQL이 복합 FK를 검사하지 않아 공통 미디어는 그대로다 (PC-266 A, 애플리케이션 검증에서 바꿈).'),
   ('MEDIA_KIND_CD','미디어 파일 종류 코드','Media File Kind Code','VARCHAR(20)','N','','CK (값 목록)','이미지·영상. 쇼핑몰 배치(`MEDIA_TYPE_CD`)와 따로 고른다. 영상이면 재생 시간이 필수다(CHECK) (PC-167 A).'),
   ('MEDIA_TITLE_NM','미디어 관리 제목','Media Management Title','VARCHAR(100)','N','','','관리자 검색·선택용 이름. 고객에게 보이지 않는다(고객용은 대체 텍스트). 예: "블랙 코트 세로 광고 문구 포함" (PC-169 A).'),
@@ -1263,7 +1263,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
  ('식별', [
   ('DISPLAY_CONTENT_HIST_ID','표시 내용 이력 고유 식별 번호','Display Content History Unique Identifier',ID,'N','','PK','주문 상품이 구매 당시 고시 버전을 값으로 가리킨다 (주문 OC-7 A, PC-196 A).'),
   fk('STYLE_ID','스타일 식별 번호','Style Identifier','PRD_STYLE',desc='컬럼 검토 PC-9 A. 승인 전 물리 삭제 스타일은 표시된 적이 없어 이력이 없으므로 FK와 충돌하지 않는다.'),
-  ('STYLE_COLOR_ID','컬러 식별 번호','Style Color Identifier',ID,'Y','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK), CK (테이블 수준)','컬러 범위 버전(대표 이미지, 상세 이미지·영상, 컬러 표시명, 출고 예정일)일 때. 고시·상세 문구·철회 제한 고지·기능성 표시·실측표는 스타일 범위라 NULL, 출고 예정일은 NOT NULL (CHECK, PC-205 A). '
+  ('STYLE_COLOR_ID','스타일 컬러 식별 번호','Style Color Identifier',ID,'Y','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK), CK (테이블 수준)','컬러 범위 버전(대표 이미지, 상세 이미지·영상, 컬러 표시명, 출고 예정일)일 때. 고시·상세 문구·철회 제한 고지·기능성 표시·실측표는 스타일 범위라 NULL, 출고 예정일은 NOT NULL (CHECK, PC-205 A). '
    '복합 FK `FK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)로 같은 스타일의 컬러만 가리킨다. 스타일 컬러는 표시된 뒤 물리 삭제하지 않아 FK와 충돌하지 않는다 (PC-266 A).'),
   fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',null='Y',desc='SKU별 출고 예정일(`PRD_SKU.SHIPMENT_EXPECTED_DT`) 고지일 때만 채운다. NULL이면 컬러 출고 예정일이다. '
      '값이 있으면 유형이 `SHIPMENT_SCHEDULE`이고 `STYLE_COLOR_ID`도 채운다(CHECK). 그 SKU의 컬러인지는 애플리케이션이 검사하고 매일 검증 배치가 다시 본다. SKU에는 스타일 ID가 없어 복합 FK로 막지 않는다 (PC-142 A, PC-266 A).'),
@@ -1348,7 +1348,7 @@ table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sal
   ('SALES_DT','판매 일자','Sales Date','DATE','N','','PK','판매는 주문 결제 완료 일시 `ORD_ORDER.PAYMENT_COMPLETED_AT`의 날짜(KST)이고 결제 완료된 주문만 센다. 통계 일 매출과 같은 날짜 기준이다. 취소·반품은 발생일(취소 처리 일시, 반품 완료 일시)의 행에 넣는다. 예: 12-09 23:50 주문, 12-10 00:05 결제면 12-10 행, 12-11 결품 취소 1장은 12-11 행 (PC-335 A, PC-337 A, 통계 ST-14 A).'),
   fk('SKU_ID','SKU 식별 번호','SKU Identifier','PRD_SKU',extra='PK'),
   ('STYLE_ID','스타일 식별 번호 (중복 저장)','Style Identifier (Denormalized)',ID,'N','','','스타일 단위 집계용.'),
-  ('STYLE_COLOR_ID','컬러 식별 번호 (중복 저장)','Style Color Identifier (Denormalized)',ID,'N','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK)','복합 FK `FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, 이 컬럼) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).'),
+  ('STYLE_COLOR_ID','스타일 컬러 식별 번호 (중복 저장)','Style Color Identifier (Denormalized)',ID,'N','','FK → `PRD_STYLE_COLOR` (복합 FK (`STYLE_ID`, 이 컬럼) → UK)','복합 FK `FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, 이 컬럼) → 스타일 컬러 UK (`STYLE_ID`, `STYLE_COLOR_ID`)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).'),
  ]),
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)','그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).'),

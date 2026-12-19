@@ -4451,3 +4451,9 @@ C += [
  _h1213eta('DC-231', '`DLV_WAYBILL` `EXPECTED_DELIVERY_DT` 1차 계산 기준',
   '설명 끝 문장(1차는 출고 출발 일자 기준, 2차에 집화 일자로 다시 계산), 정책명세 배송 완료와 증빙 조 새 5항(1차, `P1` [1, 5]). 컬럼·CHECK 그대로, 설명만 바뀐 1차 행이라 확정 체크 유지(PYC-196 A와 같은 기준). 고객 배송 조회 화면(`member_delivery.html`)에 도착 예정일. 구현 계정 넘김: 출발 확정 트랜잭션(IM-62 B)에서 운송장 `EXPECTED_DELIVERY_DT`를 출발 일자 + 2일(도서산간 3일, 택배 집화 가능일 건너뜀)로 채움.'),
 ]
+# 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md, handoff/q1219close.py, 경위·질문 목록은 시스템 SY-80 경위, bellashoes24 계정)
+from q1219close import entry as _h1219c
+C += [
+ _h1219c('DC-232', '알림 `DLV_DELAYED` 발송 계기·키, 출고 요청 `DELAY_NOTICED_AT`, 정책명세 결품과 지연 안내 조', 'B', '2', '공급 기한 감시 `ORD_SUPPLY_DEADLINE_MONITOR`가 기한 당일인데 아직 창고 출발 전인 회원 주문 출고 요청마다 1번(차수 1) 자동 요청, 관리자는 출고 요청 상세에서 다시 보냄(차수 +1). 키 `DLV_DELAYED:{출고 요청 ID}:{안내 차수}`(전에는 출고 ID), 반영 대상 출고 요청(업무 참조 유형 새 값 `DLV_SHIPMENT_REQUEST`, 알림 NT-68 A), 알림톡 → LMS. 정책명세 결품과 지연 안내 조 새 3항(1차, `P1` [1~8]), 배치 작업 이름·근거. 비회원 주문은 2차. 구현(감시 작업·관리자 다시 보내기·템플릿 시드·결과 반영 처리기)은 구현 계정 넘김.'),
+ _h1219c('DC-233', '`DLV_SHIPMENT_REQUEST.REQUEST_CAUSE_CD` 값 `MISSING_RESHIP`의 `ATTR1`', 'A', '2', '내부 목표 2영업일 확정, [예] 지움(값 설명). 값·시드·구현 그대로.'),
+]
