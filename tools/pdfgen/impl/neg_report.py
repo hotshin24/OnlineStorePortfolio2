@@ -8,7 +8,7 @@ from collections import Counter
 H = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(H, '..', '..', '..'))
 e = html.escape
-RESULT = '2026-12-19 실행: 245개 모두 기대한 제약에서 거부 (커밋 520a9c8a)'
+RESULT = '2026-12-19 실행: 245개 모두 기대한 제약에서 거부 (입고 수량이 예정보다 많은 사례를 고친 뒤 다시 실행)'
 DOMS = [('MBR', '회원'), ('PRD', '상품'), ('INV', '재고'), ('ORD', '주문'), ('PAY', '결제'), ('DLV', '배송'), ('CMM', '공통코드'),
         ('ADM', '관리자'), ('BAT', '배치'), ('SYS', '시스템·알림·통계'), ('WMS', '창고·로케이션')]
 KIND = {'CK': ('값 검사', 'CHECK', '한 행 안의 값이 규칙에 맞는지 (범위, 형식, 칸끼리의 관계)'),
@@ -26,7 +26,7 @@ EXAMPLES = [
 ]
 
 # 설명이 말하는 규칙과 실제로 막은 규칙이 다른 사례 (사례 SQL을 고치면 지운다)
-NOTE = {('INV', 16): '실제로 막은 것은 "입고 수량이 있으면 도착 일시가 있어야 한다"는 규칙입니다. "입고 ≤ 예정" 규칙 자체는 이 사례로 확인되지 않습니다.'}
+NOTE = {}
 
 
 def tables():
