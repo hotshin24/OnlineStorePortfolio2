@@ -20,10 +20,13 @@ final class AuthCookies {
     static final String IDV = "SHOP_IDV";
     static final String IDV_PATH = "/api/members";
 
+    /** Secure 속성 (기본 켬). 화면 테스트(frontend/e2e)는 http://127.0.0.1에서 돌아 WebKit이 Secure 쿠키를 받지 않으므로 끈다 (구현 IM-843 B 반영 해석) */
+    static volatile boolean secure = true;
+
     private AuthCookies() {}
 
     static ResponseCookie set(String name, String path, String value, Duration maxAge) {
-        return ResponseCookie.from(name, value).httpOnly(true).secure(true).sameSite("Strict").path(path).maxAge(maxAge).build();
+        return ResponseCookie.from(name, value).httpOnly(true).secure(secure).sameSite("Strict").path(path).maxAge(maxAge).build();
     }
 
     static ResponseCookie clear(String name, String path) {

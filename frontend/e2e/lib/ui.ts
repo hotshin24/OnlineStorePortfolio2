@@ -1,0 +1,39 @@
+import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+
+// 고객 화면 공통 동작
+
+/** 데모 본인인증 창: 방법 단추를 누르고, 누구로 인증할지 고른 뒤 완료 */
+export async function verifyIdentity(page: Page, as?: "member" | "new") {
+  await page.getByRole("button", { name: "Mobile phone" }).click();
+  const dlg = page.locator("dialog[open]").filter({ hasText: "Identity verification" });
+  await expect(dlg).toBeVisible();
+  if (as === "member") await dlg.getByLabel(/Demo member/).check();
+  if (as === "new") await dlg.getByLabel(/New person/).check();
+  await dlg.getByRole("button", { name: "Complete verification" }).click();
+  await expect(dlg).toBeHidden();
+}
+
+/** 브라우저 장바구니에 SKU를 넣어 둔다 (localStorage monowave.bag, 쪽을 열기 전에) */
+export async function seedBag(page: Page, lines: { skuId: number; qty: number }[]) {
+  await page.addInitScript((l) => {
+    if (!sessionStorage.getItem("e2e.bagSeeded")) {
+      localStorage.setItem("monowave.bag", JSON.stringify(l.map((x) => ({ ...x, addedAt: Date.now() }))));
+      sessionStorage.setItem("e2e.bagSeeded", "1");
+    }
+  }, lines);
+}
+
+/** 헤더의 계정 영역 (모바일은 메뉴 안에 있을 수 있음) */
+export async function openMenuIfMobile(page: Page) {
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (await menu.isVisible()) await menu.click();
+}
+
+/** 내 계정 왼쪽 메뉴 (1024px 미만은 "Your Account" 단추 안) */
+export async function accountMenu(page: Page) {
+  const side = page.getByRole("complementary");
+  const toggle = side.getByRole("button", { name: "Your Account" });
+  if (await toggle.isVisible()) await toggle.click();
+  return side;
+}

@@ -42,7 +42,9 @@ public final class DemoSeed {
         Path repo = Path.of("..").toAbsolutePath().normalize();
         Path sqlFile = repo.resolve("db/demo/demo.sql");
         Path imageList = repo.resolve("db/demo/demo_images.tsv");
-        Path imageSource = Path.of(env("SHOP_DEMO_IMAGE_SOURCE"));
+        // 화면 테스트·CI(frontend/e2e, 구현 IM-841 A)에는 시안 이미지가 없어 SHOP_DEMO_IMAGE_PLACEHOLDER=true면 없는 이미지를 회색 1px PNG로 채운다
+        boolean placeholder = "true".equals(System.getenv("SHOP_DEMO_IMAGE_PLACEHOLDER"));
+        Path imageSource = Path.of(placeholder ? System.getenv().getOrDefault("SHOP_DEMO_IMAGE_SOURCE", "/nonexistent") : env("SHOP_DEMO_IMAGE_SOURCE"));
         Path mediaRoot = Path.of(System.getenv().getOrDefault("SHOP_MEDIA_ROOT", "./build/media")).toAbsolutePath().normalize();
         CryptoProperties p = new CryptoProperties(Map.of(1, env("SHOP_CRYPTO_ENC_KEY_1")), 1, Map.of("1", env("SHOP_CRYPTO_HMAC_KEY_1")), "1",
                 env("SHOP_CRYPTO_CI_HMAC_KEY"));
@@ -51,7 +53,7 @@ public final class DemoSeed {
         try (Connection c = DriverManager.getConnection(url, env("MYSQL_USER"), env("MYSQL_PASSWORD"))) {
             checkEmpty(c);
             int n = runSql(c, Files.readString(sqlFile, StandardCharsets.UTF_8));
-            int images = copyImages(imageList, imageSource, repo.resolve("db/demo"), mediaRoot);
+            int images = copyImages(imageList, imageSource, repo.resolve("db/demo"), mediaRoot, placeholder);
             secrets(c, p);
             System.out.printf("데모 데이터: SQL %d문, 이미지 %d개 → %s%n", n, images, mediaRoot);
             System.out.printf("회원 로그인: %s / %s%n", MEMBER_EMAIL, MEMBER_PASSWORD);
@@ -82,7 +84,11 @@ public final class DemoSeed {
         return n;
     }
 
-    private static int copyImages(Path list, Path source, Path demoDir, Path mediaRoot) throws IOException {
+    /** 회색 1×1 PNG (대체 이미지) */
+    private static final byte[] PLACEHOLDER = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4fwgAAuMBuMjlKgEAAAAASUVORK5CYII=");
+
+    private static int copyImages(Path list, Path source, Path demoDir, Path mediaRoot, boolean placeholder) throws IOException {
         int n = 0;
         for (String line : Files.readAllLines(list, StandardCharsets.UTF_8)) {
             if (line.isBlank()) continue;
@@ -93,7 +99,8 @@ public final class DemoSeed {
             // thumbs/…는 데모 생성기가 잘라 만든 카드 썸네일 (db/demo/thumbs, IM-364 A), 나머지는 시안 images 폴더
             // generated/…는 생성 요청으로 받은 핏 가이드·원단 사진 (db/demo/generated, 구현 IM-441 A)
             Path from = f[0].startsWith("thumbs/") || f[0].startsWith("generated/") ? demoDir.resolve(f[0]) : source.resolve(f[0]);
-            Files.copy(from, target, StandardCopyOption.REPLACE_EXISTING);
+            if (placeholder && !Files.exists(from)) Files.write(target, PLACEHOLDER);
+            else Files.copy(from, target, StandardCopyOption.REPLACE_EXISTING);
             n++;
         }
         return n;

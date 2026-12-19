@@ -1,0 +1,61 @@
+# 화면 테스트 (Playwright, 구현 IM-840~IM-849): 푸시마다 전체(IM-848 B), 브라우저 3개(IM-847 B).
+# 테스트 DB(MySQL 8.4 컨테이너)·백엔드(Flyway, 데모 데이터)·두 앱을 띄우고 frontend/e2e의 테스트를 돌린다. 시안 이미지는 저장소에 없어 회색 대체 이미지를 쓴다.
+name: e2e
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            frontend/customer/package-lock.json
+            frontend/admin/package-lock.json
+            frontend/e2e/package-lock.json
+
+      - name: 앱·테스트 패키지 설치
+        run: |
+          npm ci --prefix frontend/customer
+          npm ci --prefix frontend/admin
+          npm ci --prefix frontend/e2e
+
+      - name: 브라우저 설치
+        working-directory: frontend/e2e
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: 화면 테스트
+        env:
+          CI: "true"
+        run: bash frontend/e2e/scripts/run.sh
+
+      - name: 결과 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            frontend/e2e/playwright-report
+            frontend/e2e/test-results
+            frontend/e2e/.logs
+          retention-days: 14

@@ -1,0 +1,7 @@
+node_modules/
+test-results/
+playwright-report/
+.media/
+.env.e2e
+.auth/
+.logs/

@@ -1,0 +1,99 @@
+import { test, expect } from "../../lib/fixtures";
+import { buyableSku, newMember } from "../../lib/member";
+import { seedBag } from "../../lib/ui";
+
+// 고객 05 장바구니 · 07 체크아웃·주문 완료 (IM-842 C)
+
+test("장바구니 쪽: 수량 늘리고 줄이기, 지우면 빈 장바구니", async ({ page }) => {
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/bag");
+  const qty = page.getByRole("group", { name: `Quantity of ${sku.name}` }).first();
+  await qty.getByRole("button", { name: "Increase quantity" }).click();
+  await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("2");
+  await qty.getByRole("button", { name: "Decrease quantity" }).click();
+  await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("1");
+  await expect(page.getByText("Estimated total")).toBeVisible();
+  await page.getByRole("button", { name: `Remove ${sku.name}` }).click();
+  await expect(page.getByRole("main").getByText("Your bag is empty.")).toBeVisible();
+});
+
+test("로그인 전 Proceed to secure checkout → 로그인 팝업 → 로그인하면 체크아웃 쪽", async ({ page, browser }) => {
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const m = await newMember(ctx.request);
+  await ctx.close();
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/bag");
+  await page.getByRole("link", { name: "Proceed to secure checkout" }).click();
+  const popup = page.locator("dialog[open]");
+  await popup.getByLabel("Email address*").fill(m.email);
+  await popup.getByLabel("Password*").fill(m.password);
+  await popup.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
+});
+
+async function fillAddress(page: import("@playwright/test").Page) {
+  await page.getByLabel("Recipient*").fill("테스트 받는 사람");
+  await page.getByLabel("Phone number*").fill("010-1234-5678");
+  await page.getByLabel("Street address*").click();
+  await page.locator("dialog[open]").getByRole("button", { name: "테스트 주소 고르기" }).click();
+  await expect(page.getByLabel("Zip code*")).toHaveValue("06236");
+  await page.getByLabel("Apt, suite or floor*").fill("10층");
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
+async function agreeAndPay(page: import("@playwright/test").Page) {
+  await page.getByLabel(/I have checked the items/).check();
+  await page.getByLabel(/I agree to the Terms of Service/).check();
+  await page.getByRole("button", { name: /Pay now/ }).click();
+  const pg = page.locator("dialog[open]").filter({ hasText: "Demo PG" });
+  await expect(pg).toBeVisible();
+  return pg;
+}
+
+test("체크아웃: 배송지(우편번호 찾기) → 결제 수단·동의 → 데모 PG 결제 → 주문 완료 → 주문 상세", async ({ page }) => {
+  await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/checkout");
+  await fillAddress(page);
+  await page.getByLabel("Kakao Pay").check();
+  const pg = await agreeAndPay(page);
+  await pg.getByRole("button", { name: /^Pay / }).click();
+  await expect(page.getByText("Thank you!")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Order confirmation").first()).toBeVisible();
+  const orderNo = (await page.getByText(/\d{8}-[A-Z0-9]{6}/).first().textContent())!.match(/\d{8}-[A-Z0-9]{6}/)![0];
+  // 주문한 SKU는 장바구니에서 빠짐 (IM-493 A)
+  await expect(page.getByRole("button", { name: /Bag \(0\)/ }).first()).toBeAttached();
+  await page.goto(`/account/orders/${orderNo}`);
+  await expect(page.getByText(orderNo).first()).toBeVisible();
+});
+
+test("체크아웃: 데모 PG에서 Cancel → 결제 취소 안내, 주문 목록의 Pay now로 다시 결제", async ({ page }) => {
+  await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/checkout");
+  await fillAddress(page);
+  const pg = await agreeAndPay(page);
+  await pg.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Payment canceled. You can try again.")).toBeVisible();
+  await page.goto("/account/orders");
+  await expect(page.getByRole("main").getByText("Awaiting payment").first()).toBeVisible();
+  await page.getByRole("main").getByRole("link").filter({ hasText: /\d{8}-/ }).first().click();
+  await expect(page).toHaveURL(/\/account\/orders\/\d{8}-/);
+  await expect(page.getByRole("heading", { name: /Order Details/ })).toBeVisible();
+  const choose = page.locator("dialog[open]").filter({ hasText: "Pay for your order" });
+  // 쪽이 막 뜬 직후(하이드레이션 전) 누르면 반응이 없어 창이 뜰 때까지 다시 누른다
+  await expect(async () => {
+    await page.getByRole("button", { name: "Pay now" }).click();
+    await expect(choose).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await choose.getByLabel("Credit or debit card").check();   // 데모 PG 라우팅은 카드·카카오페이만 (나머지 간편결제는 결제 시작이 실패, 사용자에게 알림)
+  await choose.getByRole("button", { name: /Continue to pay/ }).click();
+  const pg2 = page.locator("dialog[open]").filter({ hasText: "Demo PG" });
+  await pg2.getByRole("button", { name: /^Pay / }).click();
+  await expect(page.getByRole("main").getByText("Preparing").first()).toBeVisible();
+});

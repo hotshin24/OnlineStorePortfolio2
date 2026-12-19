@@ -160,6 +160,7 @@ shop:
       max-image-bytes: 20971520         # 20MB
       max-video-bytes: 209715200        # 200MB
   member:
+    cookie-secure: ${SHOP_MEMBER_COOKIE_SECURE:true}   # 회원 리프레시·본인인증 쿠키 Secure (IM-25 A, 화면 테스트만 false)
     identity-vendor-cd: DEMO_MOBILE_AUTH   # 본인인증 업체 코드 (시드 업체 21, 구현 IM-549 A)
     # 비밀번호 재설정 링크 (C-295 A, 구현 IM-371 A·IM-372 A). 토큰은 주소의 # 뒤에 붙는다
     password-reset:

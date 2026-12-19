@@ -1,0 +1,97 @@
+import { test, expect } from "../../lib/fixtures";
+import { Admin } from "../../lib/admin";
+import { buyableSku, newMember, placeOrder } from "../../lib/member";
+import { accountMenu } from "../../lib/ui";
+
+// 고객 08 내 계정 · 11 수신 동의 (IM-842 C: 쪽과 처리 모두)
+
+test("내 정보: 회원 정보 · 닉네임 저장 · 비밀번호 바꾸기", async ({ page }) => {
+  const m = await newMember(page.request);
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible();
+  await expect(page.getByText(m.memberNo)).toBeVisible();
+  await page.getByRole("link", { name: "Edit information" }).click();
+  await expect(page).toHaveURL(/\/account\/edit/);
+  const nick = `e2e${Math.random().toString(36).slice(2, 8)}`;
+  await page.getByRole("textbox", { name: "Nickname" }).fill(nick);
+  await page.getByRole("button", { name: "Save nickname" }).click();
+  await expect(page.getByText("Your nickname has been saved.")).toBeVisible();
+  await page.getByLabel("Current password").fill(m.password);
+  await page.getByLabel("New password", { exact: true }).fill("Next5678!");
+  await page.getByLabel("Confirm new password").fill("Next5678!");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText(/password has been changed|Your password/i).first()).toBeVisible();
+});
+
+test("수신 동의: 이메일 광고를 켜고 저장하면 Agreed로 바뀜", async ({ page }) => {
+  await newMember(page.request);
+  await page.goto("/account#preferences");
+  const email = page.getByRole("checkbox", { name: /News, offers and new arrivals by email/ });
+  await email.check();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText(/Saved\./).first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator("label", { hasText: "News, offers and new arrivals by email" })).toContainText("Agreed ·");
+});
+
+test("주문 목록: 기간 고르기, 주문 상세로", async ({ page }) => {
+  const m = await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  const no = await placeOrder(page.request, m, sku.skuId);
+  await page.goto("/account/orders");
+  const link = page.getByRole("link", { name: no, exact: true });
+  await expect(link).toBeVisible();
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "1 month" }).click();
+  await expect(page).toHaveURL(/months=1/);
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/account/orders/${no}`));
+  await expect(page.getByText("Preparing").first()).toBeVisible();
+});
+
+test("주문 상세: 출고 전 주문 취소", async ({ page }) => {
+  const m = await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  const no = await placeOrder(page.request, m, sku.skuId);
+  await page.goto(`/account/orders/${no}`);
+  const dlg = page.locator("dialog[open]").filter({ hasText: "Cancel this order?" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await expect(dlg).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await dlg.getByRole("button", { name: "Cancel order" }).click();
+  await expect(page.getByText("Cancellation completed")).toBeVisible();
+});
+
+test("주문 상세: 배송 완료된 상품 구매 확정과 운송장", async ({ page }) => {
+  test.setTimeout(240_000);   // 계약 서면 교부(알림 결과 조회 대기 1분)를 기다림
+  const m = await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  const no = await placeOrder(page.request, m, sku.skuId);
+  const admin = await Admin.open();
+  await admin.ship(no);
+  await admin.deliver(no);
+  await admin.close();
+  await page.goto(`/account/orders/${no}`);
+  await expect(page.getByText("Delivered").first()).toBeVisible();
+  const dlg = page.locator("dialog[open]").filter({ hasText: "Confirm purchase?" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Confirm purchase" }).click();
+    await expect(dlg).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await dlg.getByRole("button", { name: "Confirm purchase" }).click();
+  await expect(page.getByText("Purchase confirmed").first()).toBeVisible();
+});
+
+test("탈퇴: 비밀번호를 넣어 탈퇴 신청 → 내 정보에서 탈퇴 취소", async ({ page }) => {
+  const m = await newMember(page.request);
+  await page.goto("/account/delete");
+  await page.getByLabel("Password", { exact: true }).fill(m.password);
+  await page.getByLabel(/I understand the above/).check();
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByText(/Account deletion scheduled/).first()).toBeVisible();
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Cancel deletion" }).click();
+  await expect(page.getByText(/Account deletion scheduled/)).toHaveCount(0);
+  await accountMenu(page);
+});
