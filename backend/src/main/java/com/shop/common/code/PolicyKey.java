@@ -45,6 +45,11 @@ public enum PolicyKey {
     // 배송 (구현 IM-800 A)
     DELIVERY_DISPATCH_STALLED_HOURS("DELIVERY_POLICY", "DISPATCH_STALLED_HOURS", "HOUR"),
     DELIVERY_CANCEL_STALLED_HOURS("DELIVERY_POLICY", "CANCEL_STALLED_HOURS", "HOUR"),
+    /** 신고 가액을 적는 기준 금액 (DC-10 B, 구현 IM-836 A) */
+    DELIVERY_DECLARED_VALUE_THRESHOLD("DELIVERY_POLICY", "DECLARED_VALUE_THRESHOLD", "KRW"),
+    /** 정책 그룹이 아니라 출고 요청 원인 코드의 추가 속성 1(내부 목표 출고 영업일 수)이다 (DC-54 A, DC-233 A, DC-235 B) */
+    DELIVERY_TARGET_DAYS_MISSING_RESHIP("REQUEST_REASON", "MISSING_RESHIP", null),
+    DELIVERY_TARGET_DAYS_NON_ORDER("REQUEST_REASON", "NON_ORDER", null),
     // 재고·상품
     STOCK_LOW_REMAINING_DISPLAY_QTY("STOCK_POLICY", "LOW_REMAINING_DISPLAY_QTY", "PIECE"),
     STOCK_STOCKTAKE_APPROVAL_QTY("STOCK_POLICY", "STOCKTAKE_APPROVAL_QTY", "PIECE"),
@@ -114,11 +119,11 @@ public enum PolicyKey {
     /** 정책값 행이 쓸 수 있는지. 문제가 있으면 이유, 없으면 null */
     String problem(CodeRows.Value v) {
         if (v == null || v.attr1Val == null) return "값이 없음";
-        if (!"PII_RETENTION_REASON".equals(group)) {
+        if (group.endsWith("_POLICY")) {
             if (!java.util.Objects.equals(unit, v.attr2Val)) return "단위가 " + unit + "이 아니라 " + v.attr2Val;
             return check(v.attr3Val, v.attr1Val, v.attr4Val, v.attr5Val);
         }
-        return check("INTEGER", v.attr1Val, null, null);
+        return check("INTEGER", v.attr1Val, "0", null);   // 보유 사유 개월 수, 출고 요청 원인 목표일: 정책 그룹이 아니라 단위·형식·범위 칸이 없다
     }
 
     /** 값 형식과 허용 범위 검사 (CM-17 A, CM-56 A). 문제가 있으면 이유, 없으면 null */

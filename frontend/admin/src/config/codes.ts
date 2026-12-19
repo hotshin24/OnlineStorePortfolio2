@@ -487,6 +487,14 @@ export const REQUEST_REASON: CodeList = [
   ["FREEBIE_FOLLOW_UP", "사은품 후속 발송"],
 ];
 
+/** NON_ORDER_TYPE_CD 비주문 출고 유형 (설계 dlv/data.py, DC-42 A). 보상품은 클레임과 함께 2차라 등록 화면에서는 고를 수 없다 */
+export const NON_ORDER_TYPE: CodeList = [
+  ["SPONSORSHIP", "협찬"],
+  ["EMPLOYEE_SAMPLE", "임직원 샘플"],
+  ["COMPENSATION", "보상품"],
+  ["OTHER", "기타"],
+];
+
 /** DELIVERY_SERVICE_TYPE_CD */
 export const DELIVERY_SERVICE_TYPE: CodeList = [
   ["STANDARD", "일반 배송"],

@@ -102,7 +102,6 @@ shop:
     pg:
       client: fake
   delivery:
-    missing-reship-target-days: 2     # 출고 누락 재발송 내부 목표 출고 영업일 수. MISSING_RESHIP ATTR1 정책값이 [미정]이라 설정값 [확인 필요] (IM-135 A)
     carrier-vendor-cd: DEMO_COURIER   # 택배사 업체 코드 (시드 업체 41, 구현 IM-549 A)
     # 고객 주문 상세의 택배사 이름·배송 조회 주소 (구현 IM-511 A). 외부 업체 마스터가 1차 DDL 밖이라 데모 상수
     carrier-nm: CJ Logistics

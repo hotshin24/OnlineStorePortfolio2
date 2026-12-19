@@ -141,3 +141,33 @@ export function toPack(i: Row): number {
   return Math.max(0, Number(i.REQUEST_QTY ?? 0) - Number(i.PACKED_TOTAL_QTY ?? 0) - Number(i.OUT_OF_STOCK_QTY ?? 0) - Number(i.CANCELED_QTY ?? 0));
 }
 
+
+// 비주문 출고(협찬·임직원 샘플·기타, 구현 IM-835 A·IM-866~IM-869)와 배송 지연 안내 다시 보내기(배송 DC-232 B)
+
+export type NonOrderSku = { SKU_ID: number; SKU_NO: string; STYLE_NO: string; STYLE_NM: string; COLOR_DISPLAY_NM: string; SIZE_CD: string; AVAILABLE_QTY: number };
+
+export type NonOrderRecipient = {
+  recipientNm: string; mobilePhone: string; postalCode: string; roadAddr: string; lotNumberAddr: string | null; detailAddress: string;
+  deliveryPlaceCd: string | null; deliveryRequest: string | null;
+};
+
+export type NonOrderInput = {
+  typeCd: string; reasonDesc: string; memberNo: string | null; targetDt: string | null; recipient: NonOrderRecipient; lines: { skuId: number; qty: number }[];
+};
+
+export function findNonOrderSkus(no: string): Promise<NonOrderSku[]> {
+  return adminCall(`/api/admin/shipment-requests/non-order/skus?no=${encodeURIComponent(no)}`);
+}
+
+/** key: 화면이 만든 요청 키. 저장을 두 번 눌러도 요청은 한 건 */
+export function createNonOrder(key: string, input: NonOrderInput): Promise<{ shipmentRequestId: number }> {
+  return adminCall(`/api/admin/shipment-requests/non-order`, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(input) });
+}
+
+export function cancelNonOrder(requestId: number, reasonDesc: string): Promise<void> {
+  return adminCall(`/api/admin/shipment-requests/${requestId}/non-order-cancel`, { method: "POST", body: JSON.stringify({ reasonDesc }) });
+}
+
+export function sendDelayNotice(requestId: number): Promise<{ noticeSeq: number }> {
+  return adminCall(`/api/admin/shipment-requests/${requestId}/delay-notice`, { method: "POST" });
+}

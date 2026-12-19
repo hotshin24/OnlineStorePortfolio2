@@ -529,4 +529,9 @@
         SELECT ORDER_NO, HOLD_AT AS HELD_AT FROM ORD_ORDER
          WHERE HOLD_REASON_CD = 'RESALE_SUSPECTED' AND HOLD_YN = 'Y' ORDER BY HOLD_AT, ORDER_ID
     </select>
+
+    <select id="findItemUnitPrices" resultType="map">
+        SELECT ORDER_ITEM_ID, UNIT_PRICE_AMT FROM ORD_ORDER_ITEM
+         WHERE ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
 </mapper>

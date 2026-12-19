@@ -52,10 +52,12 @@ public class WarehouseUndoService {
     private final ExternalVendors vendors;
     private final DeliveryProperties props;
     private final TransactionTemplate tx;
+    private final DeclaredValues declaredValues;
     private final Clock clock;
 
     public WarehouseUndoService(DeliveryMapper mapper, DeliveryHistory history, WarehouseWorkService work, OrderShipmentSupport orders, CarrierClient carrier,
-                                ExternalVendors vendors, DeliveryProperties props, PlatformTransactionManager tm, Clock clock) {
+                                ExternalVendors vendors, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeclaredValues declaredValues) {
+        this.declaredValues = declaredValues;
         this.mapper = mapper;
         this.history = history;
         this.work = work;
@@ -76,7 +78,7 @@ public class WarehouseUndoService {
         String desc = reason(reason);
         ShipmentRequestRow r0 = mapper.findRequest(shipmentRequestId);
         if (r0 == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청이 없습니다. " + shipmentRequestId);
-        orders.lockOrder(r0.orderId);
+        if (r0.orderId != null) orders.lockOrder(r0.orderId);
         ShipmentRequestRow r = mapper.lockRequests(List.of(shipmentRequestId)).get(0);
         if (!"WAREHOUSE_WORKING".equals(r.shipmentRequestStatusCd))
             throw conflict("창고 작업 중인 출고 요청만 작업을 취소할 수 있습니다. 지금 " + r.shipmentRequestStatusCd);
@@ -190,8 +192,10 @@ public class WarehouseUndoService {
             if (found == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
             ShipmentRow s = lockAwaiting(found.shipmentId);
             WaybillRow w = lockReissuable(s, waybillId);
-            int qty = mapper.findShipmentLines(s.shipmentId).stream().filter(l -> l.waybillId == waybillId).mapToInt(l -> l.packedQty).sum();
-            WaybillIssueRequest request = work.issueRequest(s, "REISSUE:" + waybillId, boxSizeCd == null ? w.boxSizeCd : boxSizeCd, qty);
+            List<ShipmentLine> lines = mapper.findShipmentLines(s.shipmentId).stream().filter(l -> l.waybillId == waybillId).toList();
+            Long declared = declaredValues.forReissue(lines.stream().map(l -> new DeclaredValues.Line(l.orderItemId, l.skuId, l.packedQty)).toList());
+            WaybillIssueRequest request = work.issueRequest(s, "REISSUE:" + waybillId, boxSizeCd == null ? w.boxSizeCd : boxSizeCd,
+                    lines.stream().mapToInt(l -> l.packedQty).sum(), declared);
             return new Prep(w.trackingNo, request);
         });
         String trackingNo;
@@ -215,6 +219,7 @@ public class WarehouseUndoService {
             n.carrierCustomerCd = p.request().customerCd();
             n.invoiceIssuedAt = now;
             n.boxSizeCd = p.request().boxSizeCd();
+            n.declaredValueAmt = p.request().declaredValueAmt();
             n.reissuedFromWaybillId = waybillId;
             if (n.boxSizeCd.equals(old.boxSizeCd)) {
                 n.packVerifiedAt = old.packVerifiedAt;

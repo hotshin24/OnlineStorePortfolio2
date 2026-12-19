@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
  *   <li>일반 주문 조건: 일반 주문 가능 수량(판매 가능 − 안전 재고) ≥ 수량 (5-1 B). 안전 재고 사용 수량은 늘 0 (IC-190 A).</li>
  *   <li>같은 주문 상품을 다시 부르면 진행 중 확보가 같은 SKU·수량일 때 그 행을 돌려주고, 다르면 오류 (IM-40 A).</li>
  * </ul>
- * 출고 차감은 StockShipmentService (IM-68 A). 출고 누락 재발송 확보는 {@link #allocateDirect} (IM-134 A). 입고 예정 예약, 비주문 확보는 그 뒤 범위다.
+ * 출고 차감은 StockShipmentService (IM-68 A). 출고 누락 재발송 확보는 {@link #allocateDirect} (IM-134 A). 비주문 출고 확보는 {@link #allocateNonOrder} (IM-867 A). 입고 예정 예약은 그 뒤 범위다.
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
@@ -151,6 +151,15 @@ public class StockCommitmentService {
      * 한 줄이라도 모자라면 {@code OUT_OF_STOCK}으로 호출자 트랜잭션 전체가 되돌아간다. 현재고는 ID 오름차순으로 잠근다 (4-12 A).
      */
     public List<CommitmentRow> allocateDirect(List<DirectLine> lines) {
+        return allocate(lines, false);
+    }
+
+    /** 비주문 출고 요청 상품의 확보 (IM-867 A): 위와 같되 안전 재고를 뺀 일반 주문 가능 수량 안에서만 잡는다. 안전 재고 사용 수량은 늘 0 */
+    public List<CommitmentRow> allocateNonOrder(List<DirectLine> lines) {
+        return allocate(lines, true);
+    }
+
+    private List<CommitmentRow> allocate(List<DirectLine> lines, boolean keepSafetyStock) {
         LocalDateTime now = now();
         Map<DirectLine, Long> stockOf = new LinkedHashMap<>();
         List<Long> missing = new ArrayList<>();
@@ -166,7 +175,9 @@ public class StockCommitmentService {
         Map<Long, CommitmentRow> byItem = new HashMap<>();
         for (DirectLine l : ordered) {
             long stockId = stockOf.get(l);
-            if (mapper.allocateDirect(new StockChange(stockId, 0, l.qty(), null, now)) == 0)
+            int changed = keepSafetyStock ? mapper.updateStock(new StockChange(stockId, 0, l.qty(), l.qty(), now))
+                    : mapper.allocateDirect(new StockChange(stockId, 0, l.qty(), null, now));
+            if (changed == 0)
                 throw new BusinessException(ErrorCode.OUT_OF_STOCK, "출고 센터 재고가 부족합니다. SKU " + l.skuId());
             CommitmentRow c = new CommitmentRow();
             c.stockId = stockId;
@@ -183,6 +194,36 @@ public class StockCommitmentService {
         List<CommitmentRow> out = new ArrayList<>();
         for (DirectLine l : lines) out.add(byItem.get(l.shipmentRequestItemId()));
         return out;
+    }
+
+    /** 출고 요청 상품 확보를 전부 푼다: 비주문 출고 요청 취소 (재고 4-10 A, 해제 사유 SHIPMENT_REQUEST_CANCELED). 같은 요청 키가 이미 있으면 UK로 막힌다 */
+    public void releaseByRequestItems(Map<Long, String> eventKeyByRequestItem) {
+        LocalDateTime now = now();
+        List<CommitmentRow> list = new ArrayList<>();
+        for (Long id : eventKeyByRequestItem.keySet()) {
+            CommitmentRow c = mapper.findActiveByRequestItem(id);
+            if (c == null || !"ALLOCATED".equals(c.stockCommitmentStatusCd))
+                throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "출고 요청 상품 " + id + "의 할당된 재고 확보가 없습니다.");
+            list.add(c);
+        }
+        list.sort(Comparator.comparing((CommitmentRow c) -> c.stockId).thenComparing(c -> c.stockCommitmentId));
+        mapper.lockStocks(new TreeSet<>(list.stream().map(c -> c.stockId).toList()));
+        for (CommitmentRow c : list) {
+            int q = c.remainingCommittedQty;
+            if (mapper.release(new CommitmentChange(c.stockCommitmentId, "ALLOCATED", q, "SHIPMENT_REQUEST_CANCELED", now)) == 0)
+                throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            CommitmentEventRow e = new CommitmentEventRow();
+            e.stockCommitmentId = c.stockCommitmentId;
+            e.eventKeyVal = eventKeyByRequestItem.get(c.shipmentRequestItemId);
+            e.beforeStatusCd = "ALLOCATED";
+            e.afterStatusCd = "CLOSED";
+            e.eventQty = q;
+            e.beforeRemainingCommittedQty = q;
+            e.afterRemainingCommittedQty = 0;
+            e.releaseReasonCd = "SHIPMENT_REQUEST_CANCELED";
+            mapper.insertEvent(e);
+            mapper.updateStock(new StockChange(c.stockId, 0, -q, null, now));
+        }
     }
 
     // ---------------- 결제 완료 할당 ----------------

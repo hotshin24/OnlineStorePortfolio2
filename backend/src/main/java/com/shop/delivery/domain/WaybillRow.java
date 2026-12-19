@@ -15,6 +15,8 @@ public class WaybillRow extends Audited {
     public String waybillStatusCd;
     public LocalDateTime invoiceIssuedAt;
     public String boxSizeCd;
+    /** 신고 가액. 기준 금액을 넘는 박스만, 아니면 NULL (DC-10 B) */
+    public Long declaredValueAmt;
     public LocalDateTime packVerifiedAt;
     public Long packVerifiedAdminId;
     public String packVerificationMethodCd;

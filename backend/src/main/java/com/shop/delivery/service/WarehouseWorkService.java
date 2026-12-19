@@ -96,11 +96,13 @@ public class WarehouseWorkService {
     private final BusinessCalendar calendar;
 
     private final ExternalVendors vendors;
+    private final DeclaredValues declaredValues;
 
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
                                 StockCommitmentService commitments, RefundRequestService refunds, DeliveryJudge judge,
                                 CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices,
-                                BusinessCalendar calendar, ExternalVendors vendors) {
+                                BusinessCalendar calendar, ExternalVendors vendors, DeclaredValues declaredValues) {
+        this.declaredValues = declaredValues;
         this.vendors = vendors;
         this.calendar = calendar;
         this.notices = notices;
@@ -142,14 +144,14 @@ public class WarehouseWorkService {
         LocalDateTime now = now();
         ShipmentRequestRow r0 = mapper.findRequest(shipmentRequestId);
         if (r0 == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청이 없습니다. " + shipmentRequestId);
-        OrderShipmentOrder o = orders.lockOrder(r0.orderId);
+        OrderShipmentOrder o = r0.orderId == null ? null : orders.lockOrder(r0.orderId);   // 비주문 출고는 주문이 없다
         ShipmentRequestRow r = mapper.lockRequests(List.of(shipmentRequestId)).get(0);
         if (!"READY".equals(r.shipmentRequestStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "출고 대기 요청만 작업 지시할 수 있습니다. 지금 " + r.shipmentRequestStatusCd);
         if (r.activeHoldCnt > 0) return WorkResult.blocked("REQUEST_HELD", "보류 중인 출고 요청입니다.");
-        if (o.contractDocumentIssuedAt == null)
+        if (o != null && o.contractDocumentIssuedAt == null)
             throw new BusinessException(ErrorCode.CONTRACT_DOCUMENT_NOT_ISSUED, "계약 내용 서면을 교부하기 전이라 작업을 지시할 수 없습니다.");
-        if (o.holdActive) {
+        if (o != null && o.holdActive) {
             applyHold(r, "ORDER_HOLD", now);
             return WorkResult.blocked("ORDER_HOLD", "주문 보류 중이라 출고 요청을 보류했습니다.");
         }
@@ -163,7 +165,7 @@ public class WarehouseWorkService {
         LocalDateTime now = now();
         ShipmentRequestRow r0 = mapper.findRequest(shipmentRequestId);
         if (r0 == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청이 없습니다. " + shipmentRequestId);
-        orders.lockOrder(r0.orderId);
+        if (r0.orderId != null) orders.lockOrder(r0.orderId);
         ShipmentRequestRow r = mapper.lockRequests(List.of(shipmentRequestId)).get(0);
         return applyHold(r, holdReasonCd, now);
     }
@@ -298,7 +300,7 @@ public class WarehouseWorkService {
         if (found.isEmpty()) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청 상품이 없습니다. " + itemId);
         ShipmentRequestItemRow it0 = found.get(0);
         if (it0.orderItemId == null)
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품이 없는 줄(사은품·비주문)의 결품은 1차 범위 밖입니다.");
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "비주문 출고의 결품은 여기서 받지 않습니다. 창고 작업을 취소한 뒤 요청을 취소하고 다시 등록하세요.");
         OrderShipmentOrder o = orders.lockOrder(it0.orderId);
         ShipmentRequestRow r = mapper.lockRequests(List.of(it0.shipmentRequestId)).get(0);
         ShipmentRequestItemRow it = mapper.findRequestItemsByIds(List.of(itemId)).get(0);   // 요청 잠금 뒤 다시 읽음
@@ -366,26 +368,21 @@ public class WarehouseWorkService {
         List<ShipmentRequestRow> reqs = mapper.lockRequests(ids);
         if (reqs.size() != ids.size()) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "없는 출고 요청이 있습니다.");
         ShipmentRequestRow first = reqs.get(0);
-        OrderShipmentOrder o = byOrder.get(first.orderId);
+        OrderShipmentOrder o = first.orderId == null ? null : byOrder.get(first.orderId);
+        if (reqs.size() > 1 && reqs.stream().anyMatch(ShipmentRequestRow::nonOrder))
+            throw new BusinessException(ErrorCode.SHIPMENT_MERGE_NOT_ALLOWED, "비주문 출고는 다른 요청과 한 출고로 합치지 않습니다.");   // IM-869 A
         for (ShipmentRequestRow r : reqs) {
             if (!"WAREHOUSE_WORKING".equals(r.shipmentRequestStatusCd) && !"PARTIALLY_SHIPPED".equals(r.shipmentRequestStatusCd))
                 throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "창고 작업 중이거나 일부만 출고된 요청만 출고로 만들 수 있습니다. 요청 " + r.shipmentRequestId);
             if (r.warehouseId != first.warehouseId || !r.deliveryServiceTypeCd.equals(first.deliveryServiceTypeCd)
-                    || !sameAddress(o, byOrder.get(r.orderId)))
+                    || o != null && !sameAddress(o, byOrder.get(r.orderId)))
                 throw new BusinessException(ErrorCode.SHIPMENT_MERGE_NOT_ALLOWED, "수령인·주소·서비스 유형·창고가 같은 요청만 한 출고로 합칩니다.");
         }
         ShipmentRow s = new ShipmentRow();
         s.shipmentStatusCd = "AWAITING_DISPATCH";
         s.statusChangedAt = now;
-        s.recipientNm = o.recipientNm;
-        s.recipientMobilePhoneNumberEnc = o.recipientMobilePhoneNumberEnc;
-        s.postalCodeVal = o.postalCodeVal;
-        s.roadAddr = o.roadAddr;
-        s.lotNumberAddr = o.lotNumberAddr;
-        s.detailAddressEnc = o.detailAddressEnc;
-        s.deliveryPlaceCd = o.deliveryPlaceCd;
-        s.deliveryRequestEnc = o.deliveryRequestEnc;
-        s.remoteAreaCd = o.remoteAreaCd;
+        if (o == null) fillNonOrderRecipient(s, first);
+        else fillRecipient(s, o);
         s.warehouseId = first.warehouseId;
         for (int i = 0; ; i++) {
             s.shipmentNo = now.format(YMD) + "-" + randomPart();
@@ -400,7 +397,40 @@ public class WarehouseWorkService {
         return s;
     }
 
-    /** 출고 요청 원인 → 재고 원장 사유 (7-1 A). 1차는 주문 출고와 출고 누락 재발송만 출발한다 */
+    private static void fillRecipient(ShipmentRow s, OrderShipmentOrder o) {
+        s.recipientNm = o.recipientNm;
+        s.recipientMobilePhoneNumberEnc = o.recipientMobilePhoneNumberEnc;
+        s.postalCodeVal = o.postalCodeVal;
+        s.roadAddr = o.roadAddr;
+        s.lotNumberAddr = o.lotNumberAddr;
+        s.detailAddressEnc = o.detailAddressEnc;
+        s.deliveryPlaceCd = o.deliveryPlaceCd;
+        s.deliveryRequestEnc = o.deliveryRequestEnc;
+        s.remoteAreaCd = o.remoteAreaCd;
+    }
+
+    /** 비주문 출고의 받는 사람: 요청에 둔 암호문, 이미 비웠으면(출고 취소·무효 뒤, 나눠 보내기) 마지막 출고 행 (DC-234 A) */
+    private void fillNonOrderRecipient(ShipmentRow s, ShipmentRequestRow r) {
+        s.piiRetentionReasonCd = "NON_ORDER_DELIVERY";
+        if (r.nonOrderRecipientJsonEnc != null) {
+            NonOrderRecipient.decrypt(cipher, r.nonOrderRecipientJsonEnc).fill(s, cipher);
+            return;
+        }
+        ShipmentRow last = mapper.findLastShipmentOfRequest(r.shipmentRequestId);
+        if (last == null || last.detailAddressEnc == null)
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "받는 사람 정보가 남아 있지 않습니다. 요청을 취소하고 다시 등록하세요.");
+        s.recipientNm = last.recipientNm;
+        s.recipientMobilePhoneNumberEnc = last.recipientMobilePhoneNumberEnc;
+        s.postalCodeVal = last.postalCodeVal;
+        s.roadAddr = last.roadAddr;
+        s.lotNumberAddr = last.lotNumberAddr;
+        s.detailAddressEnc = last.detailAddressEnc;
+        s.deliveryPlaceCd = last.deliveryPlaceCd;
+        s.deliveryRequestEnc = last.deliveryRequestEnc;
+        s.remoteAreaCd = last.remoteAreaCd;
+    }
+
+    /** 출고 요청 원인 → 재고 원장 사유 (7-1 A) */
     static String ledgerReason(String requestReasonCd) {
         return switch (requestReasonCd) {
             case "ORDER" -> "SALES_SHIPMENT";
@@ -415,7 +445,7 @@ public class WarehouseWorkService {
         for (Long id : requestIds) {
             ShipmentRequestRow r = mapper.findRequest(id);
             if (r == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청이 없습니다. " + id);
-            orderIds.add(r.orderId);
+            if (r.orderId != null) orderIds.add(r.orderId);   // 비주문 출고는 주문이 없다
         }
         TreeMap<Long, OrderShipmentOrder> out = new TreeMap<>();
         for (Long orderId : orderIds) out.put(orderId, orders.lockOrder(orderId));
@@ -453,9 +483,14 @@ public class WarehouseWorkService {
         Prep p = tx.execute(st -> {
             ShipmentRow s = mapper.findShipment(shipmentId);
             if (s == null) throw new BusinessException(ErrorCode.SHIPMENT_NOT_FOUND, "출고가 없습니다. " + shipmentId);
-            checkPackable(s, lines, mapper.findRequestItemsByIds(lines.stream().map(PackLine::shipmentRequestItemId).toList()));
+            List<ShipmentRequestItemRow> its = mapper.findRequestItemsByIds(lines.stream().map(PackLine::shipmentRequestItemId).toList());
+            checkPackable(s, lines, its);
+            Map<Long, ShipmentRequestItemRow> byId = new HashMap<>();
+            its.forEach(i -> byId.put(i.shipmentRequestItemId, i));
+            Long declared = declaredValues.forNewBox(lines.stream().map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
+                    byId.get(l.shipmentRequestItemId()).skuId, l.qty())).toList());
             String key = "ISSUE:" + s.shipmentNo + ":" + (mapper.countWaybills(shipmentId) + 1);
-            return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum()));
+            return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum(), declared));
         });
         String trackingNo;
         try {
@@ -479,6 +514,7 @@ public class WarehouseWorkService {
             wb.carrierCustomerCd = w.carrierCustomerCd;
             wb.invoiceIssuedAt = now;
             wb.boxSizeCd = boxSizeCd;
+            wb.declaredValueAmt = p.request().declaredValueAmt();
             try {
                 mapper.insertWaybill(wb);
             } catch (DuplicateKeyException e) {
@@ -493,6 +529,9 @@ public class WarehouseWorkService {
                 wi.packedQty = l.qty();
                 mapper.insertWaybillItem(wi);
             }
+            // 출고와 요청이 이어진 지금부터 받는 사람은 출고 행에만 둔다 (DC-234 A)
+            for (Long id : new TreeSet<>(items.stream().filter(i -> "NON_ORDER".equals(i.requestReasonCd)).map(i -> i.shipmentRequestId).toList()))
+                mapper.clearNonOrderRecipient(id, new ShipmentRow());
             s.expectStatusCd = s.shipmentStatusCd;
             s.expectRowVer = s.rowVer;
             s.validWaybillCnt++;
@@ -502,12 +541,12 @@ public class WarehouseWorkService {
     }
 
     /** 택배사에 보낼 발번 요청. 보내는 곳·고객 코드는 창고 행, 받는 곳은 출고 행 (재발번도 같은 모양, DC-8 A) */
-    public WaybillIssueRequest issueRequest(ShipmentRow s, String key, String boxSizeCd, int itemQty) {
+    public WaybillIssueRequest issueRequest(ShipmentRow s, String key, String boxSizeCd, int itemQty, Long declaredValueAmt) {
         WarehouseRow w = mapper.findWarehouse(s.warehouseId);
         return new WaybillIssueRequest(key, w.carrierCustomerCd, w.carrierPickupBranchCd, w.waybillSenderNm, w.postalCodeVal,
                 w.roadAddr + (w.detailAddr == null ? "" : " " + w.detailAddr), w.representativePhoneNumberVal,
                 s.recipientNm, cipher.decryptToString(s.recipientMobilePhoneNumberEnc), s.postalCodeVal,
-                s.roadAddr + " " + cipher.decryptToString(s.detailAddressEnc), boxSizeCd, itemQty);
+                s.roadAddr + " " + cipher.decryptToString(s.detailAddressEnc), boxSizeCd, itemQty, declaredValueAmt);
     }
 
     private void checkPackable(ShipmentRow s, List<PackLine> lines, List<ShipmentRequestItemRow> items) {

@@ -22,6 +22,11 @@ public class ShipmentRequestRow extends Audited {
     public LocalDate internalShipTargetDt;
     /** 출고 누락 재발송의 원인 운송장 (DC-37 A) */
     public Long sourceWaybillId;
+    /** 비주문 출고: 유형·사유·받는 회원 (DC-42 A, DC-45 A)과 받는 사람 암호문. 암호문은 첫 송장을 받거나 취소하면 비운다 (DC-234 A) */
+    public String nonOrderTypeCd;
+    public String nonOrderReasonDesc;
+    public Long memberId;
+    public byte[] nonOrderRecipientJsonEnc;
     public String deliveryServiceTypeCd;
     public long warehouseId;
     public String shipmentHoldReasonCd;
@@ -31,6 +36,10 @@ public class ShipmentRequestRow extends Audited {
     public LocalDateTime canceledAt;
     public String shipmentRequestCancelReasonCd;
     public long rowVer;
+
+    public boolean nonOrder() {
+        return "NON_ORDER".equals(requestReasonCd);
+    }
 
     public String expectStatusCd;
     public long expectRowVer;

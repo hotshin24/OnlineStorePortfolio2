@@ -33,6 +33,8 @@ public interface StockMapper {
 
     CommitmentRow findActiveByOrderItem(@Param("orderItemId") long orderItemId);
 
+    CommitmentRow findActiveByRequestItem(@Param("shipmentRequestItemId") long shipmentRequestItemId);
+
     void insertCommitment(CommitmentRow row);
 
     int allocate(CommitmentChange change);

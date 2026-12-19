@@ -7,6 +7,7 @@ import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.delivery.service.DelayNoticeService;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
@@ -27,7 +28,8 @@ import java.util.*;
 /**
  * 공급 기한 감시 ORD_SUPPLY_DEADLINE_MONITOR (앱 배치 매일 09:00)와 공급 기한 목록 (주문 OC-247 A·OC-257 A·OC-361 A, 구현 IM-603 A~IM-606 A).
  * 대상은 기한이 지났거나 오늘인 미출고 주문 상품과, 기한이 다음 영업일까지인 재고 입고 대기 주문 상품. 배치와 목록이 같은 조회를 써 건수가 맞는다.
- * 알림은 주문 쓰기 또는 출고 쓰기 권한이 있는 관리자마다 하루 1건, 키 ORD_SUPPLY_DEADLINE_ALERT:{기준 일자}:{관리자 ID}. 데이터는 고치지 않는다.
+ * 같은 실행에서 기한 당일인 회원 주문 출고 요청마다 고객에게 배송 지연 안내를 먼저 보낸다 ({@link DelayNoticeService}).
+ * 관리자 알림은 주문 쓰기 또는 출고 쓰기 권한이 있는 관리자마다 하루 1건, 키 ORD_SUPPLY_DEADLINE_ALERT:{기준 일자}:{관리자 ID}. 데이터는 고치지 않는다.
  */
 @Service
 public class SupplyDeadlineService {
@@ -66,9 +68,11 @@ public class SupplyDeadlineService {
     private final NotificationService notifications;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final DelayNoticeService delays;
 
     public SupplyDeadlineService(BatchRunner runner, OrderMapper mapper, BusinessCalendar calendar, NotificationService notifications, Clock clock,
-                                 PlatformTransactionManager tm) {
+                                 PlatformTransactionManager tm, DelayNoticeService delays) {
+        this.delays = delays;
         this.runner = runner;
         this.mapper = mapper;
         this.calendar = calendar;
@@ -98,6 +102,8 @@ public class SupplyDeadlineService {
 
     private void run(BatchContext ctx) {
         LocalDate today = ctx.now().toLocalDate();
+        int notices = delays.noticeDueToday(today);   // 고객에게 지연 안내 (배송 DC-232 B)
+        if (notices > 0) ctx.note("delay_notices", Map.of("count", notices));
         List<SupplyDeadlineItem> items = find(today);
         if (items.isEmpty()) return;
         Counts c = count(items, today);

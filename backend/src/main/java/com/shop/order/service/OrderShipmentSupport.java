@@ -52,6 +52,15 @@ public class OrderShipmentSupport {
         return o;
     }
 
+    /** 주문 당시 1개 값 = 판매가 + 사이즈 추가 금액 (신고 가액, 배송 DC-80 B) */
+    public Map<Long, Long> unitPrices(java.util.Collection<Long> orderItemIds) {
+        Map<Long, Long> out = new java.util.HashMap<>();
+        if (orderItemIds.isEmpty()) return out;
+        for (Map<String, Object> r : mapper.findItemUnitPrices(orderItemIds))
+            out.put(((Number) r.get("ORDER_ITEM_ID")).longValue(), ((Number) r.get("UNIT_PRICE_AMT")).longValue());
+        return out;
+    }
+
     /** 주문 상품 상세를 주문 상품 ID 순으로 잠그고 읽는다 */
     public List<OrderShipmentItem> lockItems(long orderId) {
         return mapper.lockShipmentItems(orderId);

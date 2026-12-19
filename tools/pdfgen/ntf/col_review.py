@@ -535,6 +535,11 @@ from q1219small import entry as _h1219s
 C.append(_h1219s('NT-69', 'IM-853', '공통코드 `NOTIFICATION_TYPE` 새 1차 값 `ORD_RESALE_HOLD_ALERT`',
  '`ntf/data.py` `TYPES` 끝(이메일 → 문자, 정보성, 우선순위 3, 일반 보관, 업무 참조 없음), 번호는 알림 늦은 블록 4의 104652(`LATE_TYPES8`, 기존 번호 그대로), 정책명세 부록. 1차 알림 종류 18 → 19개. '
  '재판매 의심이 자동 보류로 정해져(IM-851 B) 보류 중인 주문을 알린다. 보내는 작업은 `ORD_RESALE_HOLD_MONITOR`(배치 BT-79), 받는 사람은 보류를 풀 수 있는 주문 쓰기 권한 관리자마다. 앱 `NotificationType`·템플릿 36 시드·`V4__sys_system.sql`까지 함께 반영함.'))
+# 2026-12-19 배송 지연 안내 구현 (NT-70, 질문은 구현 결정 IM-870과 같음, 원문 handoff/orig_2026-12-19-dlv3.md, choineiu24 계정 질문)
+from q1219dlv3 import entry as _h1219d
+C.append(_h1219d('NT-70', 'IM-870', '알림 종류 `DLV_DELAYED` 본문과 변수',
+ '본문 변수는 주문번호·출고기한 두 개(전에는 예정일). 새 예정일은 약속하지 않고 출발하면 운송장 번호를 알린다고만 적는다. 자동 발송과 관리자 다시 보내기가 같은 문구다. '
+ '종류 근거 칸과 반영 대상(`DLV_SHIPMENT_REQUEST` `DELAY_NOTICED_AT`), 템플릿 9(알림톡) 본문 변경·37(LMS) 추가와 시드, 앱 변수 목록 `TemplateRules`. 종류 수·코드 번호 그대로.'))
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {
  'NT-36': '2026-12-15 배치 BT-69 A로 감시가 찾는 기준이 바뀜: 대기·실패로 남은 발송 행이 아니라 처리 결과 통지 일시가 빈 광고 동의 행을 직접 보고, 통지 요청이 없는 것과 발송이 끝나지 않은 것을 나눠 알린다. 10일·기한 컬럼 없음은 그대로다. 아래 본문은 당시 기록이다.',

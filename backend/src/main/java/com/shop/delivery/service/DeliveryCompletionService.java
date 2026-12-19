@@ -239,6 +239,7 @@ public class DeliveryCompletionService {
         s.expectRowVer = s.rowVer;
         if (mapper.updateShipment(s) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고가 다른 처리에서 바뀌었습니다.");
         s.rowVer++;
+        mapper.setNonOrderRetention(s.shipmentId);   // 비주문 출고만: 배송 완료일 + 1년 (DC-41 A)
     }
 
     private static List<Long> orderItemIds(List<ShipmentLine> lines, long orderId) {

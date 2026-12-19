@@ -150,4 +150,6 @@ public interface OrderMapper {
 
     /** 재판매 의심으로 보류 중인 주문, 오래된 순 (IM-853 C) */
     List<com.shop.order.domain.ResaleHold> findResaleHolds();
+
+    List<java.util.Map<String, Object>> findItemUnitPrices(@Param("orderItemIds") java.util.Collection<Long> orderItemIds);
 }

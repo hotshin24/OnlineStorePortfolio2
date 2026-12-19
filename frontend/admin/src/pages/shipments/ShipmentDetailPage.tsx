@@ -10,11 +10,11 @@ import { carrierCancelOpen, fetchShipment, itemName, toPack, type CancelResult, 
 import { RETURNABLE, type Row } from "../../lib/orders";
 import { date, dateTime, num, phone } from "../../lib/format";
 import {
-  BOX_SIZE, DELIVERY_SERVICE_TYPE, DLV_STATUS_CHANGE_REASON, HISTORY_EVENT_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_MANUAL_CHECK_REASON,
+  BOX_SIZE, DELIVERY_SERVICE_TYPE, DLV_STATUS_CHANGE_REASON, HISTORY_EVENT_TYPE, label, NON_ORDER_TYPE, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_MANUAL_CHECK_REASON,
   ORDER_ITEM_STATUS, SHIPMENT_CANCEL_REASON, SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
 } from "../../config/codes";
 import {
-  BoxDialog, CancelConfirmDialog, CancelRequestDialog, CancelWithdrawDialog, CreateShipmentDialog, DeliverDialog, DispatchDialog, PackDialog,
+  BoxDialog, CancelConfirmDialog, CancelRequestDialog, CancelWithdrawDialog, CreateShipmentDialog, DelayNoticeDialog, DeliverDialog, DispatchDialog, NonOrderCancelDialog, PackDialog,
   PickShortageDialog, ReissueDialog, ReleaseDialog, ReshipDialog, RevertDialog, ShipmentUnmaskDialog, ShortageDialog, WorkCancelDialog,
 } from "./ShipmentDialogs";
 import { ReturnDialog } from "../orders/ReturnDialog";
@@ -27,7 +27,7 @@ import { Loading } from "../../components/ui/Loading";
 // 출고 작업은 이 쪽의 "출고 작업" 구역에서 지금 단계 단추만 켜진다 (IM-577 A). 처리 단추는 (DLV_SHIPMENT, WRITE)일 때만, 창고 범위는 서버가 본다.
 // 출발 전 되돌리기(관리자 24): 단계 아래 "되돌리기" 줄과 운송장 행의 [송장 재발번] (IM-807 A), 택배사 송장 취소가 끝나지 않으면 안내 (IM-809 A).
 type Open =
-  | { k: "release" | "create" | "unmask" | "workCancel" }
+  | { k: "release" | "create" | "unmask" | "workCancel" | "nonOrderCancel" | "delay" }
   | { k: "box" | "dispatch" | "cancelRequest" | "cancelConfirm" | "cancelWithdraw"; shipment: Row }
   | { k: "pack" | "revert" | "reissue"; waybill: Row }
   | { k: "deliver"; waybill: Row; shippedAt: unknown }
@@ -91,6 +91,9 @@ export function ShipmentDetailPage() {
   const cancelRequested = !!pending?.CANCEL_REQUESTED_AT;
   const carrierOpen = pending ? data.waybills.some((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID && carrierCancelOpen(w)) : false;
   const workCancelable = status === "WAREHOUSE_WORKING" && !pending && data.items.every((i) => Number(i.SHIPPED_QTY ?? 0) === 0);
+  const nonOrder = r.REQUEST_REASON_CD === "NON_ORDER";
+  // 지연 안내: 아직 다 나가지 않은 회원 주문 출고 요청만 (DC-232 B)
+  const delayable = r.REQUEST_REASON_CD === "ORDER" && r.MEMBER_ID != null && ["WAITING_STOCK", "READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"].includes(status);
   const packLeft = data.items.some((i) => toPack(i) > 0);
   const held = Number(r.ACTIVE_HOLD_CNT ?? 0) > 0;
   const close = () => setOpen(null);
@@ -132,19 +135,32 @@ export function ShipmentDetailPage() {
           {label(REQUEST_REASON, r.REQUEST_REASON_CD)} · {label(WAREHOUSE, String(r.WAREHOUSE_ID))} · 요청 {dateTime(r.REQUESTED_AT)} · 받는 사람 {String(r.RECIPIENT_NM ?? "-")}
         </>,
       )}
-      {canUnmask && (
+      {(canUnmask || canWrite) && (
         <div className={styles.tools}>
-          <button type="button" className={styles.tool} onClick={() => setOpen({ k: "unmask" })}>
-            가림 해제
-          </button>
+          {canUnmask && (
+            <button type="button" className={styles.tool} onClick={() => setOpen({ k: "unmask" })}>
+              가림 해제
+            </button>
+          )}
+          {canWrite && delayable && (
+            <button type="button" className={styles.tool} onClick={() => setOpen({ k: "delay" })}>
+              배송 지연 안내
+            </button>
+          )}
+          {canWrite && nonOrder && status === "READY" && (
+            <button type="button" className={styles.tool} onClick={() => setOpen({ k: "nonOrderCancel" })}>
+              비주문 출고 취소
+            </button>
+          )}
         </div>
       )}
       {unmasked && (
         <div className={`${form.notice} ${styles.gapTop}`}>
           <strong>가림 해제</strong>
+          {unmasked.recipients.length === 0 && <div>남아 있는 받는 사람 정보가 없습니다.</div>}
           {unmasked.recipients.map((x, i) => (
             <div key={i}>
-              {x.shipmentNo ? `출고 ${x.shipmentNo}: ` : "주문 배송지: "}
+              {x.shipmentNo ? `출고 ${x.shipmentNo}: ` : nonOrder ? "받는 사람: " : "주문 배송지: "}
               {x.recipientContact && `${x.recipientContact.recipientNm} ${phone(x.recipientContact.recipientMobilePhone)} `}
               {x.deliveryAddress && `(${x.deliveryAddress.postalCode}) ${x.deliveryAddress.roadAddr} ${x.deliveryAddress.detailAddress ?? ""}${x.deliveryAddress.entranceAccess ? ` · 공동현관 ${x.deliveryAddress.entranceAccess}` : ""}${x.deliveryAddress.deliveryRequest ? ` · ${x.deliveryAddress.deliveryRequest}` : ""}`}
             </div>
@@ -157,10 +173,24 @@ export function ShipmentDetailPage() {
         <section className={styles.card} aria-labelledby="sec-req">
           <h2 id="sec-req">요청·기한</h2>
           <dl className={table.dl}>
-            <dt>기산일 → 법정 기한</dt>
-            <dd>
-              {date(r.DEADLINE_BASE_DT)} → {date(r.LEGAL_SHIP_DEADLINE_DT)}
-            </dd>
+            {nonOrder ? (
+              <>
+                <dt>비주문 유형</dt>
+                <dd>
+                  {label(NON_ORDER_TYPE, r.NON_ORDER_TYPE_CD)}
+                  {r.MEMBER_NO ? ` · 받는 회원 ${r.MEMBER_NO}` : ""}
+                </dd>
+                <dt>사유</dt>
+                <dd>{String(r.NON_ORDER_REASON_DESC ?? "-")}</dd>
+              </>
+            ) : (
+              <>
+                <dt>기산일 → 법정 기한</dt>
+                <dd>
+                  {date(r.DEADLINE_BASE_DT)} → {date(r.LEGAL_SHIP_DEADLINE_DT)}
+                </dd>
+              </>
+            )}
             <dt>적용 기한</dt>
             <dd>
               <b>{date(r.SHIP_DUE_DT)}</b>
@@ -175,6 +205,12 @@ export function ShipmentDetailPage() {
             </dd>
             <dt>보류</dt>
             <dd>{Number(r.ACTIVE_HOLD_CNT ?? 0) > 0 ? `${label(SHIPMENT_HOLD_REASON, r.SHIPMENT_HOLD_REASON_CD)} (${dateTime(r.HELD_AT)}부터, 남은 보류 ${r.ACTIVE_HOLD_CNT})` : "-"}</dd>
+            {r.DELAY_NOTICED_AT && (
+              <>
+                <dt>지연 안내</dt>
+                <dd>{dateTime(r.DELAY_NOTICED_AT)}</dd>
+              </>
+            )}
             {r.SOURCE_WAYBILL_ID && (
               <>
                 <dt>재발송 원래 운송장</dt>
@@ -368,7 +404,10 @@ export function ShipmentDetailPage() {
                             {label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}
                             {w.WAYBILL_MANUAL_CHECK_REASON_CD && <div className={styles.muted}>예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.WAYBILL_MANUAL_CHECK_REASON_CD)}</div>}
                           </td>
-                          <td>{label(BOX_SIZE, w.BOX_SIZE_CD)}</td>
+                          <td>
+                            {label(BOX_SIZE, w.BOX_SIZE_CD)}
+                            {w.DECLARED_VALUE_AMT != null && <div className={`${styles.muted} ${table.nowrap}`}>신고 {num(w.DECLARED_VALUE_AMT)}원</div>}
+                          </td>
                           <td className={table.nowrap}>{w.PACK_VERIFIED_AT ? dateTime(w.PACK_VERIFIED_AT) : "-"}</td>
                           <td className={table.nowrap}>{dateTime(w.DELIVERED_AT)}</td>
                           <td>
@@ -403,9 +442,11 @@ export function ShipmentDetailPage() {
                                     <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "shortage", waybill: w, lines })}>
                                       미수령 확정
                                     </button>
-                                    <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "reship", waybill: w, lines })}>
-                                      출고 누락 재발송
-                                    </button>
+                                    {!nonOrder && (
+                                      <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "reship", waybill: w, lines })}>
+                                        출고 누락 재발송
+                                      </button>
+                                    )}
                                     <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "revert", waybill: w })}>
                                       되돌림
                                     </button>
@@ -486,6 +527,8 @@ export function ShipmentDetailPage() {
       {open?.k === "revert" && <RevertDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "shortage" && <ShortageDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
       {open?.k === "reship" && <ReshipDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
+      {open?.k === "nonOrderCancel" && <NonOrderCancelDialog request={r} onClose={close} />}
+      {open?.k === "delay" && <DelayNoticeDialog request={r} onClose={close} />}
       {open?.k === "workCancel" && <WorkCancelDialog request={r} onClose={close} />}
       {open?.k === "cancelRequest" && <CancelRequestDialog shipment={open.shipment} onClose={close} />}
       {open?.k === "cancelConfirm" && (

@@ -280,6 +280,8 @@ public enum ErrorCode {
     LOCATION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 로케이션 입력 오류
     LOCATION_DUPLICATE(HttpStatus.CONFLICT),               // 같은 창고에 있는 로케이션 코드 (WC-7 A)
     LOCATION_IN_USE(HttpStatus.CONFLICT),                  // 대표 로케이션으로 쓰는 현재고가 있음 (WC-10 A)
+    DECLARED_VALUE_EXCEEDED(HttpStatus.CONFLICT),          // 박스의 상품 값이 300만 원을 넘어 나눠 담아야 함 (구현 IM-872 A)
+    DELAY_NOTICE_NOT_ALLOWED(HttpStatus.CONFLICT),         // 지연 안내를 보낼 수 없는 출고 요청 (끝났거나 회원 주문이 아님, 배송 DC-232 B)
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

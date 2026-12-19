@@ -153,6 +153,11 @@ export function ShipmentListPage() {
             <p className={styles.count}>
               목록 <b>{num(data.totalCnt)}</b>건 <span>{data.condition} · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
             </p>
+            {can(me, "DLV_SHIPMENT", "WRITE") && (
+              <Link className={styles.toolSmall} to="/shipments/non-order/new">
+                비주문 출고 만들기
+              </Link>
+            )}
             {can(me, "DLV_SHIPMENT", "EXPORT") && <ExcelExportButton path="/api/admin/shipments/export" query={query} totalCnt={data.totalCnt} reason />}
             {cols.changed && (
               <button type="button" className={form.textLink} onClick={cols.resetAll}>

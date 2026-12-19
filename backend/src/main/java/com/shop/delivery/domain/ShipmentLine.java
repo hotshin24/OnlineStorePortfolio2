@@ -5,8 +5,9 @@ public class ShipmentLine {
     public long waybillId;
     public long shipmentRequestItemId;
     public long shipmentRequestId;
-    public long orderId;
-    public long orderItemId;
+    /** 비주문 출고 줄은 주문·주문 상품이 NULL (DC-40 A) */
+    public Long orderId;
+    public Long orderItemId;
     public long skuId;
     public int packedQty;
     /** 요청 원인 (ORDER / MISSING_RESHIP 등). 출발 때 원장 사유와 확보 찾는 방법을 가른다 (IC-169 A) */

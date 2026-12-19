@@ -6,7 +6,7 @@ import com.shop.common.actor.ActorType;
 import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.delivery.DeliveryProperties;
+import com.shop.delivery.DeliveryPolicy;
 import com.shop.delivery.domain.*;
 import com.shop.delivery.mapper.DeliveryMapper;
 import com.shop.inventory.service.StockCommitmentService;
@@ -68,13 +68,13 @@ public class WaybillShortageService {
     private final DeliveryJudge judge;
     private final OrderShipmentSupport orders;
     private final StockCommitmentService commitments;
-    private final DeliveryProperties props;
+    private final DeliveryPolicy policy;
     private final Clock clock;
 
     private final BusinessCalendar calendar;
 
     public WaybillShortageService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders,
-                                  StockCommitmentService commitments, DeliveryProperties props, Clock clock,
+                                  StockCommitmentService commitments, DeliveryPolicy policy, Clock clock,
                                   BusinessCalendar calendar) {
         this.calendar = calendar;
         this.mapper = mapper;
@@ -82,7 +82,7 @@ public class WaybillShortageService {
         this.judge = judge;
         this.orders = orders;
         this.commitments = commitments;
-        this.props = props;
+        this.policy = policy;
         this.clock = clock;
     }
 
@@ -287,7 +287,7 @@ public class WaybillShortageService {
         r.shipmentRequestStatusCd = "READY";
         r.requestedAt = now;
         r.statusChangedAt = now;
-        r.internalShipTargetDt = calendar.plus(now.toLocalDate(), props.missingReshipTargetDays(), BusinessCalendar.Kind.SHIPPING);   // 출고 작업일 (DC-54 A, IM-544 A)
+        r.internalShipTargetDt = calendar.plus(now.toLocalDate(), policy.missingReshipTargetDays(), BusinessCalendar.Kind.SHIPPING);   // 출고 작업일 (DC-54 A, IM-544 A)
         r.deliveryServiceTypeCd = "STANDARD";
         r.warehouseId = wh.warehouseId;
         mapper.insertRequest(r);

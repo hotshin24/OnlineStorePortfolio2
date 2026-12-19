@@ -32,6 +32,26 @@ public interface DeliveryMapper {
 
     void insertRequestItem(ShipmentRequestItemRow row);
 
+    /** 비주문 요청의 받는 사람 암호문 비우기 (DC-234 A) */
+    int clearNonOrderRecipient(@Param("shipmentRequestId") long shipmentRequestId, @Param("row") com.shop.common.persistence.Audited row);
+
+    /** 이 요청이 담겼던 마지막 출고 (취소·무효 포함). 없으면 null */
+    ShipmentRow findLastShipmentOfRequest(@Param("shipmentRequestId") long shipmentRequestId);
+
+    int setNonOrderRetention(@Param("shipmentId") long shipmentId);
+
+    List<Long> findDelayNoticeTargets(@Param("today") java.time.LocalDate today);
+
+    /** 지연 안내에 쓸 주문번호·회원·적용 기한 */
+    java.util.Map<String, Object> findNoticeOrder(@Param("shipmentRequestId") long shipmentRequestId);
+
+    Long findActiveMemberId(@Param("memberNo") String memberNo);
+
+    List<java.util.Map<String, Object>> findNonOrderSkus(@Param("no") String no);
+
+    int markDelayNoticed(@Param("shipmentRequestId") long shipmentRequestId, @Param("at") java.time.LocalDateTime at,
+                         @Param("row") com.shop.common.persistence.Audited row);
+
     List<ShipmentRequestItemRow> findRequestItems(@Param("requestIds") Collection<Long> requestIds);
 
     List<ShipmentRequestItemRow> findRequestItemsByIds(@Param("ids") Collection<Long> ids);

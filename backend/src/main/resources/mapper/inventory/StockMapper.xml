@@ -60,6 +60,13 @@
          WHERE c.ORDER_ITEM_ID = #{orderItemId} AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
     </select>
 
+    <!-- 재발송·비주문 확보 (대상 출고 요청 상품, 4-10 A) -->
+    <select id="findActiveByRequestItem" resultType="com.shop.inventory.domain.CommitmentRow">
+        SELECT <include refid="commitmentCols"/>, c.SHIPMENT_REQUEST_ITEM_ID
+          FROM INV_STOCK_COMMITMENT c JOIN INV_STOCK st ON st.STOCK_ID = c.STOCK_ID
+         WHERE c.SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId} AND c.STOCK_COMMITMENT_STATUS_CD &lt;&gt; 'CLOSED'
+    </select>
+
     <!-- 확보 일시는 앱이 넣는다(함수 인덱스 시각 컬럼, IM-15 A) -->
     <insert id="insertCommitment" useGeneratedKeys="true" keyProperty="stockCommitmentId">
         INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, ORDER_ITEM_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,

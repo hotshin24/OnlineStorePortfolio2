@@ -30,7 +30,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.DLV_SHIPPED, Set.of("주문번호", "운송장번호"));
         VARIABLES.put(NotificationType.DLV_DISPATCH_VOIDED, Set.of("주문번호", "운송장번호"));   // 알림 NT-65 A
         VARIABLES.put(NotificationType.DLV_DELIVERED, Set.of("주문번호", "운송장번호", "배송완료일"));
-        VARIABLES.put(NotificationType.DLV_DELAYED, Set.of("예정일"));
+        VARIABLES.put(NotificationType.DLV_DELAYED, Set.of("주문번호", "출고기한"));   // 알림 NT-70 A
         VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));
         VARIABLES.put(NotificationType.PAY_REFUND_COMPLETED, Set.of("주문번호", "환불금액", "환불수단"));
         VARIABLES.put(NotificationType.PAY_MONITOR_ALERT, Set.of("감시항목", "건수", "기준", "확인시각"));

@@ -8,6 +8,7 @@ import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.admin.service.AdminAuthorization;
+import com.shop.delivery.domain.NonOrderRecipient;
 import com.shop.member.service.Normalize;
 import com.shop.order.service.OrderPiiArchiveService;
 import com.shop.system.service.PiiArchive;
@@ -393,8 +394,13 @@ public class AdminQueryService {
     public Result shipment(long shipmentRequestId) {
         Result t = shipmentTarget(shipmentRequestId);
         Map<String, Object> r = t.body();
-        r.put("RECIPIENT_NM", maskName((String) r.get("RECIPIENT_NM")));
         List<Map<String, Object>> shipments = mapper.findRequestShipments(shipmentRequestId);
+        NonOrderRecipient waiting = nonOrderRecipient(r);
+        r.remove("NON_ORDER_RECIPIENT_JSON_ENC");
+        // 비주문 출고: 첫 송장 전에는 요청의 암호문, 그 뒤에는 마지막 출고 행 (배송 DC-234 A)
+        String nm = waiting != null ? waiting.recipientNm() : r.get("ORDER_ID") == null && !shipments.isEmpty()
+                ? (String) shipments.getLast().get("RECIPIENT_NM") : (String) r.get("RECIPIENT_NM");
+        r.put("RECIPIENT_NM", maskName(nm));
         shipments.forEach(AdminQueryService::maskShipment);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("request", r);
@@ -406,7 +412,7 @@ public class AdminQueryService {
         return new Result(body, t.subject(), t.warehouseId(), t.condition());
     }
 
-    /** 출고가 있으면 출고 행마다 송장 수령인, 출고 전이면 주문 배송지 (IM-319 A 반영 해석) */
+    /** 출고가 있으면 출고 행마다 송장 수령인, 출고 전이면 주문 배송지(비주문 출고는 요청에 둔 받는 사람, DC-234 A) (IM-319 A 반영 해석) */
     public Result unmaskShipment(long shipmentRequestId, Collection<String> groups, long adminUserId) {
         Set<String> g = groups(groups, SHIPMENT_GROUPS);
         Result t = shipmentTarget(shipmentRequestId);
@@ -422,6 +428,8 @@ public class AdminQueryService {
             if (g.contains("DELIVERY_ADDRESS")) m.put("deliveryAddress", kept == null ? address(pii, false) : archivedAddress(pii, kept));
             recipients.add(m);
         }
+        NonOrderRecipient waiting = nonOrderRecipient(t.body());
+        if (waiting != null) recipients.add(waitingRecipient(waiting, g));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("shipmentRequestId", shipmentRequestId);
         body.put("recipients", recipients);
@@ -430,6 +438,33 @@ public class AdminQueryService {
     }
 
     // ================================================================ 도우미
+
+    /** 첫 송장을 받기 전인 비주문 출고 요청의 받는 사람. 없으면 null */
+    private NonOrderRecipient nonOrderRecipient(Map<String, Object> request) {
+        byte[] enc = (byte[]) request.get("NON_ORDER_RECIPIENT_JSON_ENC");
+        return enc == null ? null : NonOrderRecipient.decrypt(cipher, enc);
+    }
+
+    private static Map<String, Object> waitingRecipient(NonOrderRecipient p, Set<String> g) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("shipmentNo", null);
+        if (g.contains("RECIPIENT_CONTACT")) {
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("recipientNm", p.recipientNm());
+            c.put("recipientMobilePhone", p.mobilePhone());
+            m.put("recipientContact", c);
+        }
+        if (g.contains("DELIVERY_ADDRESS")) {
+            Map<String, Object> a = new LinkedHashMap<>();
+            a.put("postalCode", p.postalCode());
+            a.put("roadAddr", p.roadAddr());
+            a.put("lotNumberAddr", p.lotNumberAddr());
+            a.put("detailAddress", p.detailAddress());
+            a.put("deliveryRequest", p.deliveryRequest());
+            m.put("deliveryAddress", a);
+        }
+        return m;
+    }
 
     /** 분리 보관된 주문이면 보관 원문, 아니면 null. 최고 관리자가 아니면 거부 (IM-864 B) */
     private Map<String, String> archivedOrder(Map<String, Object> pii, long adminUserId) {

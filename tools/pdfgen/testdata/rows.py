@@ -2430,7 +2430,8 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
  _tpl(7, 'DLV_SHIPPED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_shipped_v1',
       body='[예시몰] 상품이 출고되었습니다.\n운송장 번호: #{운송장번호}', BUTTON_JSON=_BTN),
  _tpl(8, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_out_v1', body='[예시몰] 오늘 배송될 예정입니다.'),
- _tpl(9, 'DLV_DELAYED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_delay_v1', body='[예시몰] 배송이 늦어지고 있습니다. 새 예정일: #{예정일}'),
+ _tpl(9, 'DLV_DELAYED', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='dlv_delay_v1', 
+      body='[예시몰] 주문 #{주문번호}의 출고가 늦어지고 있습니다. 출고 기한은 #{출고기한}입니다. 출발하면 운송장 번호를 알려드리겠습니다.'),  # 날짜를 약속하지 않음 (알림 NT-70 A, 구현 IM-870 A)
  _tpl(10, 'SYS_BATCH_MONITOR_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[배치 감시] #{작업코드} #{사유}',
       body='<p>#{작업코드} 작업: #{사유}. 마지막 실행 #{실행번호}</p>'),
  _tpl(11, 'SYS_VERIFICATION_CODE', 'SMS', 1, start='2026-09-01 09:00:00', vendor_cd='sms_otp_v1', body='[예시몰] 인증번호 #{인증번호}',
@@ -2500,6 +2501,8 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
       body='주문 #{주문번호}의 출고 처리가 취소되었습니다(운송장 번호: #{운송장번호}). 다시 출고되면 새 운송장 번호를 알려드립니다.'),
  _tpl(36, 'ORD_RESALE_HOLD_ALERT', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[재판매 의심] 보류 중 #{보류건수}건, 하루 안 새로 #{새보류건수}건',
       body='<p>#{기준일자} 기준 재판매 의심으로 보류 중인 주문이 #{보류건수}건입니다(최근 하루 #{새보류건수}건).</p><p>주문번호: #{주문번호요약}</p><p>공급 기한을 넘기지 않게 관리자 주문 화면에서 확인하고 해제하거나 취소해 주세요.</p>'),  # 재판매 의심 보류 알림 (알림 NT-69, 구현 IM-853 C)
+ _tpl(37, 'DLV_DELAYED', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_delay_v1', title='[예시몰] 출고 지연 안내',
+      body='주문 #{주문번호}의 출고가 늦어지고 있습니다. 출고 기한은 #{출고기한}입니다. 출발하면 운송장 번호를 알려드리겠습니다.'),  # 알림 NT-70 A, 구현 IM-870 A
 ]
 
 # 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).
@@ -2556,8 +2559,8 @@ R['SYS_NOTIFICATION_SEND'] = [
  _ns(6, 'DLV_SHIPPED:1', 1, 'DLV_SHIPPED', 'ALIMTALK', 7, 'DELIVERED', 'MEMBER', ('DLV_SHIPMENT', 1), member=1, rhash=_M1,
      sent='2026-11-11 17:20:20', result='2026-11-11 17:20:31', CREATED_AT='2026-11-11 17:20:05',
      TEMPLATE_VARIABLE_JSON='{"운송장번호":"561234567801"}', VENDOR_RESULT_CD='0000', VENDOR_RESULT_MESSAGE_CN='성공'),
- # 7 출고 2 지연 안내: 발송 직전 다시 보니 배송 출발로 지연 사유가 풀려 보내지 않음 (NT-15 A)
- _ns(7, 'DLV_DELAYED:2:1', 1, 'DLV_DELAYED', 'ALIMTALK', 9, 'SUPPRESSED', 'GUEST_ORDERER', ('DLV_SHIPMENT', 2), order=2, rhash='01030307070', prio=4,
+ # 7 출고 요청 2 지연 안내(업무 참조는 출고 요청, 배송 DC-232 B): 발송 직전 다시 보니 배송 출발로 지연 사유가 풀려 보내지 않음 (NT-15 A)
+ _ns(7, 'DLV_DELAYED:2:1', 1, 'DLV_DELAYED', 'ALIMTALK', 9, 'SUPPRESSED', 'GUEST_ORDERER', ('DLV_SHIPMENT_REQUEST', 2), order=2, rhash='01030307070', prio=4,
      result='2026-11-14 09:00:02', CREATED_AT='2026-11-14 08:50:00', SCHEDULED_SEND_AT='2026-11-14 09:00:00', SUPPRESS_REASON_CD='BUSINESS_CONDITION_GONE'),
  # 8 출고 2 운송장 2 배송 출발 안내: 발송 배치가 잡아 발송 중 (잠금 만료·인스턴스, NT-22 A)
  _ns(8, 'DLV_OUT_FOR_DELIVERY:2', 1, 'DLV_OUT_FOR_DELIVERY', 'ALIMTALK', 8, 'SENDING', 'GUEST_ORDERER', ('DLV_WAYBILL', 2), order=2, rhash='01030307070',

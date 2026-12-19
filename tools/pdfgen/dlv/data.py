@@ -57,12 +57,12 @@ CORE_DEL = ('삭제하지 않음 (거래 기록). 보존 기간이 지난 행을
 CORE_PART = ('없음 (DC-28 A). 배송 테이블끼리 FK가 있어 행 단위로 지운다. '
              'MySQL 파티션 테이블은 FK를 걸 수도 받을 수도 없다 (MY-7 A)')
 CORE_KEEP = ('행: 이 요청이 만든 출고가 모두 지워진 뒤 지운다. 출고 없이 취소된 요청은 취소 일시 `CANCELED_AT` + 5년이 지나면 일 배치가 지운다. '
-             '요청 행에는 개인정보가 없다 (DC-173 A). 비주문 출고(협찬, 임직원 샘플, 보상품, 기타)는 재고 원장과 같은 때까지 둔다 (DC-229 A)')
+             '요청 행의 개인정보는 비주문 출고 받는 사람 암호문뿐이고 첫 송장을 받거나 취소하면 바로 비운다 (DC-173 A, DC-234 A). 비주문 출고(협찬, 임직원 샘플, 보상품, 기타)는 재고 원장과 같은 때까지 둔다 (DC-229 A)')
 
 # =========================================================== 1. 출고 요청
 table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보낼 것)', en='Shipment Request',
  desc='창고에서 고객에게 보내야 할 것 1건. 결제 완료, 교환 재발송, 사고·반송·출고 누락 재발송, 수선 재발송, 비주문 출고(협찬·샘플·보상품) 때 만든다. 주문 1건에 1건이 기본이고, 예약 상품과 서비스 유형이 다른 상품은 따로 만든다 (DC-23 A). '
-      '회수(고객 → 창고)는 회수 요청 `DLV_PICKUP_REQUEST`에 따로 둔다 (DC-84 재확인 B, 2-1 B 변경). 주문·클레임 ID는 FK 없이 값으로 가리킨다 (5-1 B). 개인정보는 없다.',
+      '회수(고객 → 창고)는 회수 요청 `DLV_PICKUP_REQUEST`에 따로 둔다 (DC-84 재확인 B, 2-1 B 변경). 주문·클레임 ID는 FK 없이 값으로 가리킨다 (5-1 B). 개인정보는 비주문 출고의 받는 사람 암호문뿐이다 (DC-234 A).',
  basis='1-1 B, 2-1 B(DC-84로 변경), 3-3 C, 5-1 B, T-4 A, DC-66 A, DC-1 B~DC-5 A, DC-23 A, DC-25 A, DC-28 A, DC-29 A~DC-31 A, DC-33 A~DC-35 B, DC-37 A, DC-39 B~DC-45 A, DC-49 A~DC-58 A, DC-84 재확인 B, DC-91 A, DC-92 A, DC-93 A, 주문 1-5 A',
  pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete=CORE_DEL, part=CORE_PART, keep=CORE_KEEP,
@@ -97,6 +97,9 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
    '원인이 비주문 출고이면 NOT NULL, 다른 원인이면 NULL (CK) (DC-45 A). 집계는 유형 코드로 하고, 받는 사람 개인정보는 적지 않는다.'),
   ref('MEMBER_ID','비주문 출고 받는 회원 식별 번호','Non-Order Shipment Recipient Member Identifier',
       desc='받는 사람이 회원이면 채운다 (인플루언서·임직원 회원, 회원 11). 원인이 비주문 출고가 아니면 NULL (CK). 주문 출고는 주문을 조인해 회원을 찾으므로 두지 않는다 (DC-31 ⑤, DC-42 A).'),
+  ('NON_ORDER_RECIPIENT_JSON_ENC','비주문 출고 받는 사람 정보 암호문','Non-Order Shipment Recipient JSON Ciphertext','VARBINARY(2000)','Y','','',
+   '이름, 휴대폰 번호, 우편번호, 도로명·지번 주소, 상세 주소, 수령 장소, 배송 요청을 JSON으로 묶어 통째로 암호화한다. 비주문 출고는 복사할 주문이 없어, 등록부터 창고가 첫 송장을 받을 때까지 여기에 둔다. '
+   '첫 송장을 받는 트랜잭션에서 비운다(그 뒤로는 출고 행이 갖고, 출고가 취소·무효가 되어 다시 보낼 때는 마지막 출고 행에서 읽는다). 요청을 취소해도 비운다. 원인이 비주문 출고가 아니거나 상태가 일부 출고·출고 완료·취소이면 NULL (CK) (DC-234 A, 구현 IM-866 A).'),
  ]),
  ('상태', [
   cd('SHIPMENT_REQUEST_STATUS_CD','출고 요청 상태 코드','Shipment Request Status Code',n=30,
@@ -122,7 +125,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
   cd('AGREED_SUPPLY_BASIS_CD','약정 공급 근거 코드','Agreed Supply Basis Code','Y',
      desc='약정일이 법정 기한보다 우선하는 근거 (예약 상품 / 선물 수락 / 기타, 전자상거래법 13조 2항 4호). 약정 공급 일자가 NOT NULL이면 NOT NULL, NULL이면 NULL (CK) (DC-57 A). 예약·선물별 지연율을 배송만으로 센다.'),
   ('INTERNAL_SHIP_TARGET_DT','내부 목표 출고 일자','Internal Shipping Target Date','DATE','Y','','',
-   '법정 기한이 없는 요청(교환·사고·반송·출고 누락·수선 재발송, 비주문 출고)의 회사 목표일. 회수 접수 목표는 회수 요청 `INTERNAL_PICKUP_TARGET_DT`. 요청일 + 원인별 N영업일(원인 코드 `ATTR1` 정책값)을 만들 때 계산해 저장하고 고치지 않는다. '
+   '법정 기한이 없는 요청(교환·사고·반송·출고 누락·수선 재발송, 비주문 출고)의 회사 목표일. 회수 접수 목표는 회수 요청 `INTERNAL_PICKUP_TARGET_DT`. 요청일 + 원인별 N영업일(원인 코드 `ATTR1` 정책값)을 만들 때 계산해 저장하고 고치지 않는다. 비주문 출고는 등록할 때 날짜를 직접 고를 수 있고(오늘 이후), 비우면 3영업일이다 (DC-235 B). '
    '원인이 주문이면 NULL, 다른 원인이면 NOT NULL (CK) (DC-54 A). 법정 기한과 컬럼을 나눠 15조 준수 통계에 섞이지 않게 한다.'),
   ('SHIP_DUE_DT','적용 출고 기한 일자 (생성 컬럼)','Applied Shipping Due Date (Generated)','DATE','Y','','생성 컬럼 (STORED)',
    '`GENERATED ALWAYS AS (COALESCE(AGREED_SUPPLY_DT, LEGAL_SHIP_DEADLINE_DT, INTERNAL_SHIP_TARGET_DT)) STORED`. 인덱스에 쓰므로 STORED다 (MY-10 A). 기한 임박·초과 감시 인덱스에 쓴다 (DC-3 A, DC-54 A, 세부 5-9). 모든 요청이 값을 갖는다.'),
@@ -176,6 +179,7 @@ table(t='DLV_SHIPMENT_REQUEST', ko='출고 요청 (아직 나가지 않은 보�
  check=['`CLAIM_ID`: 원인이 교환 재발송·수선 재발송이면 NOT NULL, 주문·사은품 후속 발송이면 NULL (사은품 후속 발송은 DC-227 A), 사고 재발송·반송 재발송·출고 누락 재발송이면 제약 없음 (NULL이면 통과). 비주문 출고이면 유형이 보상품일 때 NOT NULL, 다른 유형이면 NULL',
         '`ORDER_ID`: 원인이 비주문 출고이면 NULL, 다른 원인이면 NOT NULL (DC-40 A)',
         '`NON_ORDER_TYPE_CD`, `NON_ORDER_REASON_DESC`: 원인이 비주문 출고이면 NOT NULL, 다른 원인이면 NULL (DC-45 A). `MEMBER_ID`: 원인이 비주문 출고가 아니면 NULL (비주문이면 NULL이어도 통과) (DC-42 A)',
+        '`NON_ORDER_RECIPIENT_JSON_ENC`: 원인이 비주문 출고가 아니거나 상태가 일부 출고·출고 완료·취소이면 NULL (DC-234 A)',
         '`SOURCE_WAYBILL_ACCIDENT_ID`: 원인이 사고 재발송이면 NOT NULL, 다른 원인이면 NULL',
         '`SOURCE_WAYBILL_ID`: 원인이 반송 재발송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (DC-33 A, DC-37 A)',
         '`PRECEDING_PICKUP_REQUEST_ID`: 원인이 교환 재발송이 아니면 NULL (교환 재발송이면 NULL이어도 통과 = 맞교환). 상태가 회수 도착 대기이면 NOT NULL (DC-34 A). 선행 회수 요청이 회수 완료가 되면 대기를 푼다 (DC-58 A)',
@@ -1405,7 +1409,7 @@ CODES = {
    ('RETURNED_RESHIP','반송 재발송','Returned Waybill Reshipment','수령 거절·주소 불명으로 반송 완료된 운송장을 다시 보냄. 원인 운송장 ID 필수 (DC-33 A)'),
    ('MISSING_RESHIP','출고 누락 재발송','Missing Item Reshipment','창고가 박스에 빠뜨린 주문 상품·사은품을 다시 보냄. 원인 운송장 ID 필수. 택배사 사고가 아니다 (DC-37 A). 내부 목표 영업일 수 `ATTR1` = 2 (구현 IM-135 A, 공통 CM-40 A, 2026-12-19 DC-233 A로 확정)'),
    ('REPAIR_RESHIP','수선 재발송','Repair Reshipment','수선을 마친 상품을 고객에게 보냄. 클레임 상품 대상. 수선 완료 때 만든다 (DC-39 B, DC-43 B)'),
-   ('NON_ORDER','비주문 출고','Non-Order Shipment','협찬·임직원 샘플·보상품. 주문 없이 실물(SKU·비판매 품목)만 지정 (DC-40 A)'),
+   ('NON_ORDER','비주문 출고','Non-Order Shipment','협찬·임직원 샘플·보상품. 주문 없이 실물(SKU·비판매 품목)만 지정 (DC-40 A). 내부 목표 영업일 수 `ATTR1` = 3, 등록할 때 날짜를 직접 고르면 그 날짜 (DC-235 B)'),
    ('FREEBIE_FOLLOW_UP','사은품 후속 발송','Free Gift Follow-up Shipment','창고 피킹 때 모자라 결품 처리한 주문 사은품을 나중에 따로 보냄. 대상은 주문 사은품, 원인 운송장 없음, 요청 키 `FREEBIE:{주문 ID}:{순번}`. 2차 (DC-227 A, 창고 WC-167 A)')),
  'PICKUP_REASON_CD': vals(
    ('RETURN_PICKUP','반품 회수','Return Pickup','출고 요청 원인에서 옮김 (DC-91 A)'),
@@ -1665,8 +1669,9 @@ CONFIRMED_GROUPS = {('DLV_SHIPMENT_REQUEST', '식별'), ('DLV_SHIPMENT_REQUEST',
 CONFIRMED_TABLES = set()
 # 1차 확정 체크(`P1_CONFIRMED`) 뒤 더한 값은 확정 칸을 비운다 (테이블, 컬럼, 값). 사용자가 확정하라고 하면 뺀다.
 UNCONFIRMED_VALS = {('DLV_SHIPMENT_REQUEST', 'REQUEST_REASON_CD', 'FREEBIE_FOLLOW_UP'), ('DLV_SHIPMENT_REQUEST_ITEM', 'REQUEST_REASON_CD', 'FREEBIE_FOLLOW_UP'), ('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'WAREHOUSE_WORK_CANCELED'), ('DLV_STATUS_HIST', 'STATUS_CHANGE_REASON_CD', 'DISPATCH_VOIDED')}  # DC-184 A 새 값, DC-185 A 뜻 넓힘 (2026-12-05 DC-179 A로 INSPECTION_SHORTAGE 확정, 전 값은 git 이력)
-P1_UNCONFIRMED_X = {'DC-196 A', 'DC-204 A', 'DC-227 A'}  # DC-196 A (2026-12-07) 관리자 FK 인덱스 (2026-12-05 DC-180 A로 DC-175 A 행 확정, 전 값은 git 이력)
-P1_UNCONFIRMED_COLS = {('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'), ('DLV_WAYBILL', 'WAYBILL_MANUAL_CHECK_REASON_CD'),  # DC-203 A (2026-12-08) 길이 30 → 40
+P1_UNCONFIRMED_X = {'DC-196 A', 'DC-204 A', 'DC-227 A', 'DC-234 A'}  # DC-196 A (2026-12-07) 관리자 FK 인덱스 (2026-12-05 DC-180 A로 DC-175 A 행 확정, 전 값은 git 이력)
+P1_UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', 'NON_ORDER_RECIPIENT_JSON_ENC'),  # DC-234 A (2026-12-19)
+                       ('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'), ('DLV_WAYBILL', 'WAYBILL_MANUAL_CHECK_REASON_CD'),  # DC-203 A (2026-12-08) 길이 30 → 40
                       
                        ('DLV_WAYBILL', 'MANUAL_DELIVERY_INPUT_ADMIN_ID'), ('DLV_WAYBILL', 'PACK_VERIFIED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'SHORTAGE_CONFIRMED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID')}  # DC-196 A (2026-12-07) 관리자 FK  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).

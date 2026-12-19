@@ -46,6 +46,9 @@ public interface ProductMapper {
     List<com.shop.product.domain.OrderableSku> findOrderableSkus(@Param("now") LocalDateTime now, @Param("channel") String channel,
                                                                  @Param("skuIds") java.util.Collection<Long> skuIds);
 
+    /** SKU → 지금 1개 값 (판매가 + 사이즈 추가 금액, 배송 DC-80 B) */
+    List<java.util.Map<String, Object>> findSkuUnitPrices(@Param("skuIds") java.util.Collection<Long> skuIds);
+
     /** SKU → 스타일 판매 상세의 묶음 배송 가능 여부 (배송 DC-176 A) */
     List<com.shop.product.domain.SkuBundle> findSkuBundles(@Param("skuIds") java.util.Collection<Long> skuIds);
 

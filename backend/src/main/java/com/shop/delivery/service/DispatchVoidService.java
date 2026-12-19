@@ -223,7 +223,7 @@ public class DispatchVoidService {
     }
 
     private static List<OrderShipmentOrder> orderOf(Map<Long, OrderShipmentOrder> byOrder, List<ShipmentLine> lines) {
-        return new TreeSet<>(lines.stream().map(l -> l.orderId).toList()).stream().map(byOrder::get).toList();
+        return new TreeSet<>(lines.stream().map(l -> l.orderId).filter(Objects::nonNull).toList()).stream().map(byOrder::get).toList();
     }
 
     private ShipmentRow lockShipped(long shipmentId) {

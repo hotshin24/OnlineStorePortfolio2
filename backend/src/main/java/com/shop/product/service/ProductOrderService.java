@@ -77,6 +77,16 @@ public class ProductOrderService {
         return out;
     }
 
+    /**
+     * 지금 1개 값(판매가 + 사이즈 추가 금액). 비주문 출고 상품의 신고 가액에 쓴다 (배송 DC-80 B, 구현 IM-836 A).
+     * 판매 여부는 보지 않는다. 가격이 아직 없는 상품은 0, 없는 SKU는 결과에서 빠진다.
+     */
+    public Map<Long, Long> unitPrices(Collection<Long> skuIds) {
+        Map<Long, Long> out = new LinkedHashMap<>();
+        for (var r : mapper.findSkuUnitPrices(skuIds)) out.put(((Number) r.get("SKU_ID")).longValue(), ((Number) r.get("UNIT_PRICE_AMT")).longValue());
+        return out;
+    }
+
     private static BusinessException notOrderable(Long skuId, String message) {
         return new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, message + " SKU " + skuId);
     }

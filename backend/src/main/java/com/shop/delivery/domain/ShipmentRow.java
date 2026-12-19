@@ -36,6 +36,8 @@ public class ShipmentRow extends Audited {
     public byte[] deliveryRequestEnc;
     public String remoteAreaCd;
     public long warehouseId;
+    /** 주문 거래 기록, 비주문 출고는 NON_ORDER_DELIVERY (DC-41 A) */
+    public String piiRetentionReasonCd = "ORDER_TRANSACTION";
     public String shipmentManualCheckReasonCd;
     public LocalDateTime manualCheckFlaggedAt;
     public LocalDateTime manualCheckResolvedAt;

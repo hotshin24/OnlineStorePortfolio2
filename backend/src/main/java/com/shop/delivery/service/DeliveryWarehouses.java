@@ -16,6 +16,12 @@ public class DeliveryWarehouses {
         this.mapper = mapper;
     }
 
+    /** 비주문 출고를 등록할 출고 센터. 사용 중인 곳이 없으면 NULL */
+    public Long fulfillment() {
+        var w = mapper.findFulfillmentWarehouse();
+        return w == null ? null : w.warehouseId;
+    }
+
     public Long ofRequest(long shipmentRequestId) { return mapper.findWarehouseOfRequest(shipmentRequestId); }
 
     public List<Long> ofRequests(Collection<Long> shipmentRequestIds) {

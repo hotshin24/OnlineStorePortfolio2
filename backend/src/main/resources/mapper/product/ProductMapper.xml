@@ -297,6 +297,14 @@
           JOIN PRD_STYLE_SALE_DETAIL sd ON sd.STYLE_ID = sc.STYLE_ID
          WHERE k.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <select id="findSkuUnitPrices" resultType="map">
+        SELECT k.SKU_ID, COALESCE(sp.SALE_PRICE_AMT, 0) + COALESCE(xp.EXTRA_PRICE_AMT, 0) AS UNIT_PRICE_AMT
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          LEFT JOIN PRD_PRICE_HIST sp ON sp.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID
+          LEFT JOIN PRD_PRICE_HIST xp ON xp.PRICE_HIST_ID = k.CURRENT_EXTRA_PRICE_HIST_ID
+         WHERE k.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
     <select id="findBlockedSkus" resultType="long">
         SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
          WHERE k.SKU_ID IN <foreach collection="skuIds" item="i" open="(" separator="," close=")">#{i}</foreach>

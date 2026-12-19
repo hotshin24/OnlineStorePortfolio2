@@ -4457,3 +4457,12 @@ C += [
  _h1219c('DC-232', '알림 `DLV_DELAYED` 발송 계기·키, 출고 요청 `DELAY_NOTICED_AT`, 정책명세 결품과 지연 안내 조', 'B', '2', '공급 기한 감시 `ORD_SUPPLY_DEADLINE_MONITOR`가 기한 당일인데 아직 창고 출발 전인 회원 주문 출고 요청마다 1번(차수 1) 자동 요청, 관리자는 출고 요청 상세에서 다시 보냄(차수 +1). 키 `DLV_DELAYED:{출고 요청 ID}:{안내 차수}`(전에는 출고 ID), 반영 대상 출고 요청(업무 참조 유형 새 값 `DLV_SHIPMENT_REQUEST`, 알림 NT-68 A), 알림톡 → LMS. 정책명세 결품과 지연 안내 조 새 3항(1차, `P1` [1~8]), 배치 작업 이름·근거. 비회원 주문은 2차. 구현(감시 작업·관리자 다시 보내기·템플릿 시드·결과 반영 처리기)은 구현 계정 넘김.'),
  _h1219c('DC-233', '`DLV_SHIPMENT_REQUEST.REQUEST_CAUSE_CD` 값 `MISSING_RESHIP`의 `ATTR1`', 'A', '2', '내부 목표 2영업일 확정, [예] 지움(값 설명). 값·시드·구현 그대로.'),
 ]
+# 2026-12-19 배송 3개 구현 (질문은 구현 결정 IM-866·IM-868과 같음, 원문 handoff/orig_2026-12-19-dlv3.md, choineiu24 계정 질문)
+from q1219dlv3 import entry as _h1219d
+C += [
+ _h1219d('DC-234', 'IM-866', '`DLV_SHIPMENT_REQUEST` 새 컬럼 `NON_ORDER_RECIPIENT_JSON_ENC`',
+  '비주문 출고 그룹 끝에 `VARBINARY(2000)` 암호문 1개(1차, 업무 컬럼 +1)와 CHECK 1개: 원인이 비주문 출고가 아니거나 상태가 일부 출고·출고 완료·취소이면 NULL. 확정 칸은 비움(`P1_UNCONFIRMED_COLS`, `P1_UNCONFIRMED_X`). '
+  '출고와 요청은 운송장 줄로만 이어지므로 비우는 때는 첫 송장을 받는 트랜잭션이고, 다시 보낼 때는 마지막 출고 행에서 읽는다. 테이블 설명·삭제 조건의 "요청 행에는 개인정보가 없다"를 고침(DC-173 A). 정책명세 출고와 회수 조 새 10항(1차), V11·`ddl/sql_DLV.py`·위반 사례 2개.'),
+ _h1219d('DC-235', 'IM-868', '`REQUEST_REASON_CD` 값 `NON_ORDER`의 `ATTR1`, `INTERNAL_SHIP_TARGET_DT`',
+  '원인 코드 `NON_ORDER`의 `ATTR1` = 3(영업일). 등록할 때 날짜를 직접 고르면 그 날짜(오늘 이후)가 먼저다. 값 설명, 내부 목표 출고 일자 설명, 정책명세 기한과 약속 조 문장, 공통코드 시드 V23. 컬럼·CHECK 그대로(DC-54 A).'),
+]

@@ -38,6 +38,7 @@ import { RefundListPage } from "./pages/payments/RefundListPage";
 import { RefundDetailPage } from "./pages/payments/RefundDetailPage";
 import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
+import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
 import { StockListPage } from "./pages/stocks/StockListPage";
 import { StockDetailPage } from "./pages/stocks/StockDetailPage";
@@ -151,6 +152,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   // 관리자 04 출고·배송: 출고 요청 목록·상세, 출고 작업은 상세 안 (IM-577 A)
   DLV_SHIPMENT: [
     { path: "shipments", element: <ShipmentListPage /> },
+    { path: "shipments/non-order/new", element: <NonOrderNewPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)

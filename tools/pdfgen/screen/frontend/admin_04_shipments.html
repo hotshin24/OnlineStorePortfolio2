@@ -29,7 +29,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <body>
 <h1>관리자 04. 출고·배송 태그 트리</h1>
 <div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-16 · 구현 결정 IM-576~IM-580 (모두 추천안, wyffashion 계정) · 참고: 설계 화면 <code>관리자_배송_화면.pdf</code> 1·2쪽(3~5쪽은 2차), <code>관리자_출고작업_화면.pdf</code> 1·2쪽, 창고 작업 구현 IM-62~IM-70·IM-81~IM-84·IM-101~IM-113·IM-126~IM-138, 관리자 조회 IM-315~IM-320</div>
-<div class="treeFull"><pre>App.tsx SCREENS.DLV_SHIPMENT  shipments · shipments/:id      layout/RequireMenu (DLV_SHIPMENT READ)
+<div class="treeFull"><pre>App.tsx SCREENS.DLV_SHIPMENT  shipments · shipments/non-order/new · shipments/:id      layout/RequireMenu (DLV_SHIPMENT READ)
 
 /shipments  ShipmentListPage                              (설계 배송 1쪽 ①~⑨)
 ├─ div.pageHead  h1 "출고·배송" · AccessReasonBar (공용)
@@ -43,7 +43,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │                (공용 Form .check, 체크 상자 15px)
 │     button.search "검색" · button.reset "초기화"
 ├─ section[aria-label=출고 요청 목록 결과][aria-busy]
-│   p.count "목록 n건 · 조건 · 조회 시각" · button.textLink "열 너비 처음대로"
+│   p.count "목록 n건 · 조건 · 조회 시각" · Link.toolSmall "비주문 출고 만들기" (WRITE, IM-866 A) · button.textLink "열 너비 처음대로"
 │   table.fixed (공용 Table + ColumnResizer, useColumnWidths "shipments")
 │     주문번호(Link) | 원인 | 요청 상태 | 요청 일시 | 적용 기한(+ 기한 초과 / 오늘 / 내일 badge)
 │     | 서비스 | 창고 | 받는 사람(가림) | 표시(보류 사유 · 결품 n)
@@ -55,9 +55,12 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 ├─ Link.back "← 출고 목록" · h1 "출고 요청 #ID" + 상태·보류 badge
 │   p.sub 주문 Link(ORD_ORDER READ) · 원인 · 창고 · 받는 사람 · AccessReasonBar
 │   GET /api/admin/shipments/{id} (VIEW 1행) · button.tool "가림 해제" (PII_UNMASK) → ShipmentUnmaskDialog
+│   [배송 지연 안내] (WRITE, 회원 주문, 아직 다 나가지 않음, 보류 중이어도) → DelayNoticeDialog
+│   [비주문 출고 취소] (WRITE, 비주문, 출고 대기) → NonOrderCancelDialog
 ├─ div.grid
 │   section.card 요청·기한  dl 기산일 → 법정 기한 · 적용 기한 · 서비스 유형 · 작업 지시·완료 · 보류
-│                           · 재발송 원래 운송장 · 취소
+│                           · 재발송 원래 운송장 · 취소 · 지연 안내 (보낸 때)
+│                           (비주문이면 기산일 → 법정 기한 대신 비주문 유형 · 받는 회원 · 사유)
 │   section.card 출고 작업  ol.steps (공용, 끝난 단계 ✓, 지금 단계만 button.toolSmall, IM-577 A)
 │     ① 작업 지시           출고 대기 + 보류 없음 (보류면 "보류가 풀린 뒤" note)  → ReleaseDialog
 │     ② 출고 생성·첫 박스    창고 작업 중 + 출발 대기 출고 없음 + 담을 것 남음     → CreateShipmentDialog
@@ -69,11 +72,23 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │   [피킹 결품] (주문 원인 요청, 출고 대기·창고 작업 중·일부 출고, 남은 수량 &gt; 0) → PickShortageDialog
 │   [반품 확인] (DLV_SHIPMENT WRITE, 출고 수량 &gt; 0, 주문 상품 배송 완료·구매 확정, 남은 수량, IM-728 A) → orders/ReturnDialog
 ├─ section 출고·운송장  출고마다 p.lead 출고번호 · 상태 · 출발 일시
-│   table 송장번호 | 상태 | 박스 | 포장 확인 | 배송 완료 | 담긴 상품 (담음·미수령·재발송·실제 인도) | 처리
+│   table 송장번호 | 상태 | 박스(+ 신고 가액) | 포장 확인 | 배송 완료 | 담긴 상품 (담음·미수령·재발송·실제 인도) | 처리
 │     출발 전: [포장 확인] → PackDialog
 │     출발 뒤: [배송 완료 입력] → DeliverDialog
-│     배송 완료: [미수령 확정] → ShortageDialog · [출고 누락 재발송] → ReshipDialog · [되돌림] → RevertDialog
+│     배송 완료: [미수령 확정] → ShortageDialog · [출고 누락 재발송] (비주문 아님) → ReshipDialog · [되돌림] → RevertDialog
 └─ section 상태 이력  table 일시 | 대상(요청/출고) | 사건 | 이전 → 다음 | 사유 | 행위자
+
+/shipments/non-order/new  NonOrderNewPage                  (2026-12-19, IM-835 A · IM-866 A~IM-869 A, WRITE 없으면 p.alert만)
+├─ Link.back "← 출고 목록" · h1 "비주문 출고 만들기" · p.small (저장하면 출고 센터 재고를 바로 잡음)
+├─ div.grid
+│   section.card "무엇을, 왜"  SelectField 유형 ▾ (협찬·임직원 샘플·기타) · label.field 목표 출고일 input[type=date][min=오늘] (비우면 3영업일)
+│                             MemoField 사유 (필수, 167자) · label.field 받는 사람이 회원이면 회원번호
+│   section.card "받는 사람"   label.field 이름 · 휴대폰 · 우편번호(읽기 전용) + [우편번호 찾기] → PostcodeDialog (공용)
+│                             도로명 주소(읽기 전용) · 상세 주소 · SelectField 배송 장소 ▾ · 배송 요청   (값은 주소창·저장소에 남기지 않음)
+├─ section.block "상품 찾기"   form.filters 품번 또는 SKU 번호 · [찾기]   GET /api/admin/shipment-requests/non-order/skus?no=
+│   table SKU | 상품 | 쓸 수 있는 수량(안전 재고를 뺀 값) | [더하기] (더한 줄·0개는 끔)   · 빈 줄 · p.alert
+├─ section.block "보낼 상품 n줄"  table 상품 | 수량 input[inputmode=numeric] (숫자 3자리) | [빼기] · 빈 줄
+└─ p.alert(서버 문구) · Link "취소" · [비주문 출고 만들기]  POST /api/admin/shipment-requests/non-order (머리글 Idempotency-Key) → 201이면 출고 상세로
 
 ShipmentDialogs.tsx (공용 Dialog + DialogParts, Shell = 제목·확인 단추 공통 틀)
   공통: 막힌 처리(done=false)는 사유를 p.alert로 보이고 닫지 않음 · 성공·실패 모두 상세·목록 무효
@@ -93,9 +108,11 @@ ShipmentDialogs.tsx (공용 Dialog + DialogParts, Shell = 제목·확인 단추 
   ShortageDialog(wide) 줄 표: 상품 | 담음 | 미수령 수량 | 미수령 원인 ▾ | 훼손 수량 | 훼손 원인 ▾
                        MemoField 확인 근거 (필수, 예: 고객 사진·창고 CCTV)  → POST …/waybills/{id}/shortage-confirmation
   ReshipDialog         줄 표: 상품 | 미수령 | 이미 재발송 | 보낼 수량     → POST …/waybills/{id}/missing-reshipments
+  NonOrderCancelDialog 안내(재고가 풀리고 받는 사람 정보가 지워짐) · MemoField 사유 (필수) → POST /api/admin/shipment-requests/{id}/non-order-cancel
+  DelayNoticeDialog    p.notice 적는 내용(출고 기한만, 새 예정일·보류 이유 없음) · 마지막 안내 일시 → POST …/shipment-requests/{id}/delay-notice
   ShipmentUnmaskDialog fieldset 볼 항목 ☐ 받는 사람 ☐ 배송지          → POST /api/admin/shipments/{id}/unmask
 
-lib/shipments.ts (API 12개, itemName, toPack = 요청 − 담음 − 결품 − 취소) · config/codes.ts (설계 dlv/data.py, 창고 2곳)</pre></div>
+lib/shipments.ts (API, itemName, toPack = 요청 − 담음 − 결품 − 취소) · config/codes.ts (설계 dlv/data.py, 창고 2곳)</pre></div>
 <div class="pg"></div>
 <div class="wrap solo">
 <div class="side">
@@ -106,6 +123,7 @@ lib/shipments.ts (API 12개, itemName, toPack = 요청 − 담음 − 결품 −
 <tr><td>IM-577 A</td><td>출고 작업은 상세 안 단계 구역. 반영 해석: 출고가 운송장 줄로만 요청과 이어져 ②를 "출고 생성 + 첫 박스 송장"으로</td></tr>
 <tr><td>IM-578 A</td><td>목록 API에 원인·서비스 유형·보류·기한 초과·임박·결품·미출고 조건과 기한 순 정렬. 기본 보기는 최근 7일 + 기한 순 (같은 날 사용자 지시로 "미출고만" 기본 체크를 뺌)</td></tr>
 <tr><td>IM-579 A</td><td>상세 요청 상품에 품번·상품명·컬러·사이즈 (주문 상품 사본, 없으면 상품 마스터)</td></tr>
+<tr><td>IM-866 A~IM-872 A (868만 B)</td><td>2026-12-19 배송 3개(지연 안내·비주문 출고·신고 가액): 받는 사람은 첫 송장까지 요청에 암호문, 안전 재고는 쓰지 않음, 목표일은 고르거나 3영업일, 주문과 합치지 않음, 지연 안내는 기한만 알림·보류 중이어도 보냄, 300만 원을 넘는 박스는 나눠 담기(409 문구를 박스 창에)</td></tr>
 <tr><td>IM-580 A</td><td>박스 하나씩 발번, 처음 값 = 담을 수 있는 수량, 묶음 배송 불가 줄은 그 줄 하나만</td></tr>
 </table>
 <h2>바꾼 곳</h2>
@@ -134,5 +152,11 @@ lib/shipments.ts (API 12개, itemName, toPack = 요청 − 담음 − 결품 −
 <div class="shot"><img src="img/admin_04_create.png" style="width:95mm">출고 생성 · 첫 박스 송장 발번</div>
 <div class="shot"><img src="img/admin_04_shortage.png" style="width:95mm">미수령 확정</div>
 <div class="shot"><img src="img/admin_04_mobile.png" style="height:120mm">목록 390px</div>
+</div>
+<div class="pg"></div>
+<h2>실제 화면 3 (2026-12-19, 비주문 출고 · 배송 지연 안내)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_04_nonorder_new.png" style="height:150mm">비주문 출고 만들기</div>
+<div class="shot"><img src="img/admin_04_nonorder_detail.png" style="width:85mm">비주문 출고 요청 상세 (출고 대기)<img src="img/admin_04_nonorder_delay.png" style="width:85mm;margin-top:6px">배송 지연 안내 창</div>
 </div>
 </body></html>

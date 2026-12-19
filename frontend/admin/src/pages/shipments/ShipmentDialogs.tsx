@@ -7,9 +7,9 @@ import { errorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import type { Row } from "../../lib/orders";
 import {
-  cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
+  cancelNonOrder, cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
   reissueWaybill, releaseRequest, reportPickShortage, requestDispatchCancel, requestMissingReship, revertDelivered, unmaskShipment, verifyPack,
-  withdrawDispatchCancel, itemName, toPack, type CancelResult, type ShipmentUnmasked, type WorkResult,
+  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, type CancelResult, type ShipmentUnmasked, type WorkResult,
 } from "../../lib/shipments";
 import {
   ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_CANCEL_REASON, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS,
@@ -543,6 +543,41 @@ export function WorkCancelDialog({ request, onClose }: { request: Row; onClose: 
         <p className={form.small}>창고 작업 지시를 거둡니다. 송장을 받은 박스가 있으면 막히므로 먼저 출고를 출발 전 취소하세요. 출고 대기가 되면 배송지 변경·고객 취소를 할 수 있습니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 비주문 출고 취소: 작업 지시 전(출고 대기)일 때만. 잡은 재고를 풀고 받는 사람 정보를 지운다 (배송 DC-234 A) */
+export function NonOrderCancelDialog({ request, onClose }: { request: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [reason, setReason] = useState("");
+  const m = useMutation({ mutationFn: () => cancelNonOrder(Number(request.SHIPMENT_REQUEST_ID), reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="비주문 출고 취소" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="요청 취소">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>출고 요청 #{String(request.SHIPMENT_REQUEST_ID)}을 취소합니다.</p>
+        <p className={form.small}>잡아 둔 재고가 풀리고 받는 사람 정보가 지워집니다. 되돌릴 수 없으니 다시 보내려면 새로 등록하세요.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 배송 지연 안내 보내기 (배송 DC-232 B, 문구 IM-870 A): 자동 안내는 기한 당일 09:00에 한 번, 여기서는 몇 번이든 */
+export function DelayNoticeDialog({ request, onClose }: { request: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const m = useMutation({ mutationFn: () => sendDelayNotice(Number(request.SHIPMENT_REQUEST_ID)), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="배송 지연 안내" onClose={onClose} busy={m.isPending} ok okText="보내기">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          주문 {String(request.ORDER_NO)}의 고객에게 알림톡(안 되면 문자)을 보냅니다.
+        </p>
+        <p className={form.notice}>출고가 늦어지고 있다는 것과 출고 기한 {String(request.SHIP_DUE_DT).slice(0, 10)}만 적습니다. 새 예정일과 보류 이유는 적지 않습니다.</p>
+        <p className={form.small}>마지막 안내: {request.DELAY_NOTICED_AT ? dateTime(request.DELAY_NOTICED_AT) : "아직 없음"}</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Shell>
   );
