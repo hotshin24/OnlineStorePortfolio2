@@ -1,0 +1,93 @@
+import { type Page } from "@playwright/test";
+import { browserNo } from "../../lib/admin";
+import { dialog, expect, test } from "../../lib/adminFixtures";
+
+// 관리자 14 운영 배치·알림 (IM-716~IM-721): 배치 수동 실행 → 실행 상세 → 재실행, 사용 중지 → 다시 사용,
+// 알림 발송 조회(회원번호) → 펼침, 템플릿 새 버전 → 검수 요청(내가 쓴 버전은 승인 못 함), 김하늘이 검수 요청한 데모 버전 승인 → 사용 시작.
+
+const ok = async (page: Page, title: string | RegExp, okText: string) => {
+  const d = dialog(page, title);
+  await d.getByRole("button", { name: okText, exact: true }).click();
+  await expect(d).toBeHidden();
+};
+/** 구역 카드 (제목 h2, 상세 칸 안의 가장 안쪽 section) */
+const card = (page: Page, title: string | RegExp) =>
+  page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: typeof title === "string" }) }).last();
+
+test("배치: 수동 실행 → 실행 상세 → 재실행, 사용 중지 → 다시 사용", async ({ page, browserName }) => {
+  // 하루 한 번이 아닌 작업 (같은 날 다시 돌려도 됨), 브라우저마다 다른 작업
+  const job = ["PAY_MONITOR", "PRD_PRICE_APPROVAL_EXPIRY", "PRD_DISPLAY_START"][browserNo(browserName)];
+  await page.goto(`/batches?job=${job}`);
+  await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${job}`) })).toBeVisible();
+  await expect(card(page, "운영 칸")).toBeVisible();
+  if (await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).isVisible()) {   // 앞선 실행이 중지한 채 끝났으면 먼저 되돌림
+    await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).click();
+    await ok(page, `${job} 다시 사용`, "다시 사용");
+  }
+  await card(page, "수동 실행").getByRole("button", { name: "수동 실행" }).click();
+  await ok(page, `${job} 수동 실행`, "실행");
+  await expect(page.getByRole("status").first()).toContainText("수동 실행을 접수했습니다");
+  // 실행이 끝날 때까지 최근 실행 표를 다시 읽음
+  const recent = card(page, "최근 실행");
+  await expect(async () => {
+    await page.reload();
+    await expect(recent.locator("tbody tr").first()).toContainText(/성공|실패|일부/, { timeout: 2000 });
+  }).toPass({ timeout: 60_000 });
+  await recent.locator("tbody a").first().click();
+  await expect(page).toHaveURL(/\/batches\/runs\/\d+$/);
+  const runId = page.url().match(/(\d+)$/)![1];
+  await page.getByRole("button", { name: "재실행" }).first().click();
+  await ok(page, `실행 #${runId} 재실행`, "재실행");
+  await expect(page.getByRole("status").first()).toBeVisible();
+
+  await page.goto(`/batches?job=${job}`);
+  await card(page, "운영 칸").getByRole("button", { name: "사용 중지" }).click();
+  await dialog(page, `${job} 사용 중지`).getByRole("textbox", { name: "중지 사유 (필수, 500자)" }).fill("점검 (화면 테스트)");
+  await ok(page, `${job} 사용 중지`, "사용 중지");
+  await expect(card(page, "운영 칸")).toContainText("사용 중지");
+  await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).click();
+  await ok(page, `${job} 다시 사용`, "다시 사용");
+  await expect(card(page, "운영 칸").getByRole("button", { name: "사용 중지" })).toBeVisible();
+});
+
+test("알림 발송 조회: 주문한 회원의 발송 → 펼침", async ({ page, shop }) => {
+  await shop.order();   // 결제 승인 반영에서 청약 확인·계약 서면 발송 행이 생김
+  await page.goto("/notifications");
+  const f = page.getByRole("form", { name: "발송 검색" });
+  await f.getByRole("textbox", { name: "회원번호" }).fill(shop.member.memberNo);
+  await f.getByRole("button", { name: "검색" }).click();
+  const rows = page.getByRole("region", { name: "발송 결과" }).locator("tbody tr[aria-expanded]");
+  await expect(rows.first()).toBeVisible();
+  await rows.first().click();
+  await expect(rows.first()).toHaveAttribute("aria-expanded", "true");
+});
+
+test("알림 템플릿: 새 버전 → 검수 요청 (chromium은 김하늘 버전 승인 → 사용 시작)", async ({ page, browserName }) => {
+  if (browserName === "chromium") {
+    await page.goto("/notifications/templates?id=39");
+    const t = card(page, "문구");
+    await expect(t).toBeVisible();
+    test.skip(!(await t.getByRole("button", { name: "승인", exact: true }).isVisible()), "이미 처리됨");
+    await t.getByRole("button", { name: "승인", exact: true }).click();
+    const d = dialog(page, /v2 승인$/);
+    await d.getByRole("textbox", { name: "업체 템플릿 코드 (필수, 100자)" }).fill("dlv_done_v2");
+    await ok(page, /v2 승인$/, "승인");
+    await t.getByRole("button", { name: "사용 시작" }).click();
+    await ok(page, /v2 사용 시작$/, "사용 시작");
+    await expect(page.getByRole("region", { name: "상세" }).getByRole("heading", { level: 2 }).first()).toContainText("사용 중");
+    return;
+  }
+  await page.goto("/notifications/templates");
+  // 진행 중인 버전이 없는 템플릿 (진행 중 칸이 빈 행)
+  const free = page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ has: page.locator("td:nth-child(4):empty") });
+  await free.nth(browserNo(browserName)).click();
+  await card(page, "문구").getByRole("button", { name: "새 버전" }).click();
+  const n = dialog(page, /새 버전/);
+  const body = n.getByRole("textbox", { name: "본문 (필수)" });
+  await body.fill(`${await body.inputValue()} `);
+  await n.getByRole("textbox", { name: "바꾼 이유 (필수, 500자)" }).fill("문구 다듬기 (화면 테스트)");
+  await ok(page, /새 버전/, "만들기");
+  await card(page, "문구").getByRole("button", { name: "검수 요청" }).click();
+  await ok(page, /검수 요청$/, "검수 요청");
+  await expect(card(page, "문구")).toContainText("내가 쓴 버전이라 승인·반려할 수 없습니다");
+});

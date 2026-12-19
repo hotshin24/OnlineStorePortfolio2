@@ -29,8 +29,11 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   const signOut = page.getByRole("button", { name: "Sign out" }).first();
   await expect(signOut).toBeAttached();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));   // 로그인 쪽은 끝나면 돌아갈 주소로 바로 보낸다
-  await page.goto("/account");
-  await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible();
+  // 돌아가는 이동이 늦게 끝나면 goto가 끊길 수 있어(WebKit) 내 계정 쪽이 보일 때까지 다시
+  await expect(async () => {
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
   await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
 });

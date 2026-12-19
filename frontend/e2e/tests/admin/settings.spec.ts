@@ -1,0 +1,75 @@
+import { type Page } from "@playwright/test";
+import { browserNo } from "../../lib/admin";
+import { dialog, expect, test } from "../../lib/adminFixtures";
+
+// 관리자 13 운영 설정 (IM-697~IM-704): 정책값 수정 → 되돌림, 화면 수정 불가 값, 영업일 달력 회사 휴무 → 평일로 되돌리기,
+// 외부 업체 등록 → 편집 → 사용 중지 → 다시 사용. 세 브라우저가 같은 행을 고치지 않게 브라우저마다 다른 정책 키·날짜·업체.
+
+const ok = async (page: Page, title: string | RegExp, okText: string) => {
+  const d = dialog(page, title);
+  await d.getByRole("button", { name: okText, exact: true }).click();
+  await expect(d).toBeHidden();
+};
+/** 구역 카드 (제목 h2, 상세 칸 안의 가장 안쪽 section) */
+const card = (page: Page, title: string | RegExp) =>
+  page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: typeof title === "string" }) }).last();
+
+test("정책값: 수정 → 되돌림, 삭제 기간 값은 Flyway만", async ({ page, browserName }) => {
+  // 접속 기록 점검 기준값 (다른 화면 테스트가 쓰지 않는 값)
+  const key = ["PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT", "PII_ACCESS_LOG_REVIEW_CYCLE", "PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT"][browserNo(browserName)];
+  await page.goto("/codes?policy=Y&group=SYSTEM_POLICY");
+  const row = (k: string) => page.locator("main tbody tr").filter({ hasText: k });
+  await expect(row("PII_ACCESS_LOG_RETENTION")).toContainText("Flyway만");
+  const before = (await row(key).locator("b").textContent())!.trim();
+  const change = async (to: string) => {
+    await row(key).getByRole("button", { name: "수정" }).click();
+    const d = dialog(page, `정책값 ${key}`);
+    await d.getByRole("textbox", { name: /^새 값/ }).fill(to);
+    await ok(page, `정책값 ${key}`, "저장");
+    await expect(row(key).locator("b")).toHaveText(to);
+  };
+  await change(String(Number(before) + 1));
+  await change(before);
+});
+
+test("영업일 달력: 평일 하루를 회사 휴무로 → 평일로 되돌리기", async ({ page, browserName }) => {
+  const d = new Date(Date.now() + 9 * 3600_000);
+  const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 3, 1)).toISOString().slice(0, 7);
+  await page.goto(`/business-calendar?month=${month}`);
+  const day = page.locator("button[title*='평일 · 법정 Y']").nth(browserNo(browserName) * 3);
+  const date = (await day.getAttribute("title"))!.slice(0, 10);
+  await day.click();
+  let w = dialog(page, new RegExp(`^${date}`));
+  await w.getByRole("radio", { name: /^회사 휴무/ }).check();
+  await w.getByRole("textbox", { name: "휴일 이름 (30자)" }).fill("E2E 휴무");
+  await ok(page, new RegExp(`^${date}`), "저장");
+  await expect(page.getByRole("status")).toContainText(`${date}을 회사 휴무(으)로 저장했습니다`);
+  await page.locator(`button[title^='${date} E2E 휴무']`).click();
+  w = dialog(page, new RegExp(`^${date}`));
+  await w.getByRole("radio", { name: /^평일로 되돌리기/ }).check();
+  await ok(page, new RegExp(`^${date}`), "저장");
+  await expect(page.getByRole("status")).toContainText(`${date}을 평일로 되돌렸습니다`);
+});
+
+test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", async ({ page }) => {
+  const code = `E2E_${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 100)}`;
+  await page.goto("/vendors");
+  await page.getByRole("button", { name: "업체 등록" }).click();
+  const c = dialog(page, "외부 업체 등록");
+  await c.getByRole("combobox", { name: "유형" }).selectOption({ index: 1 });
+  await c.getByRole("textbox", { name: /^업체 코드/ }).fill(code);
+  await c.getByRole("textbox", { name: "이름 (50자)" }).fill(`화면 테스트 업체 ${code}`);
+  await ok(page, "외부 업체 등록", "등록");
+  await expect(page).toHaveURL(/id=\d+/);
+  await card(page, "업체 정보").getByRole("button", { name: "편집" }).click();
+  const e = dialog(page, `업체 ${code} 편집`);
+  await e.getByRole("textbox", { name: "고객센터 전화 (20자)" }).fill("02-1234-5678");
+  await ok(page, `업체 ${code} 편집`, "저장");
+  await expect(card(page, "업체 정보")).toContainText("02-1234-5678");
+  await card(page, "사용 상태").getByRole("button", { name: "사용 중지" }).click();
+  await dialog(page, `${code} 사용 중지`).getByRole("textbox", { name: "중지 사유 (필수)" }).fill("계약 종료 (화면 테스트)");
+  await ok(page, `${code} 사용 중지`, "사용 중지");
+  await card(page, "사용 상태").getByRole("button", { name: "다시 사용" }).click();
+  await ok(page, `${code} 다시 사용`, "다시 사용");
+  await expect(card(page, "사용 상태").getByRole("button", { name: "사용 중지" })).toBeVisible();
+});
