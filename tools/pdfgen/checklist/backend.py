@@ -65,9 +65,9 @@ JUDGE = {
     ('결제', '부분 취소 때 현금영수증'): ('빠짐', '현금영수증을 2026-12-19 1차로 확정(PYC-224 A). 테이블은 DDL에 있고 코드 없음'),
     ('결제', '결제대금예치'): ('빠짐', '2026-12-19 1차로 확정(PYC-225 A). 결제 부가 정보 테이블은 DDL에 있고 코드 없음'),
     ('결제', '결제 수단'): ('일부', '카드·간편결제만 구현(IM-55 A). 원클릭·가상계좌·계좌이체·휴대폰 결제는 2026-12-19 1차로 확정(PYC-220 재확인 A)했고 코드 없음'),
-    ('결제', 'PG 선택'): ('일부', '라우팅·코드 대응 행을 읽어 쓰는 것은 구현. 라우팅·카드사 계약 등록 API(GET_LOCK 검사)는 없고 손 SQL(IM-56 A)'),
+    ('결제', 'PG 선택'): ('구현됨', '라우팅·카드사 계약·코드 대응 등록·수정·삭제 API와 이름 잠금 겹침 검사, 마지막 라우팅 확인(IM-878 A~IM-880 A). 관리자 화면은 프론트엔드'),
     ('결제', 'PG 밖 환불'): ('일부', '부분 취소 가능 여부 칸은 채움. PG 밖 송금 환불은 2026-12-19 1차로 확정(PYC-221 재확인 A)했고 코드 없음'),
-    ('결제', '반복 실패 제한'): ('일부', '주문별 시도 상한만(IM-60 A). IP·회원·카드별 실패 시간 창 판정(PAYMENT_FAIL_WINDOW·LIMIT) 없음'),
+    ('결제', '반복 실패 제한'): ('구현됨', '주문별 시도 상한(IM-60 A), 회원·IP·카드별 실패 시간 창(IM-873 A~IM-877 A)'),
     ('배송', '출고와 공급 기록'): ('구현됨', '출고·배송 완료·출발 전 취소(IM-795 A), 출고 확정 무효와 출고 일시 정정(IM-821 C·IM-828 A, DC-119 A)'),
     ('배송', '보류와 취소'): ('구현됨', 'IM-795 A~IM-801 A: 창고 작업 취소(출고 대기로), 출발 전 취소 요청·확정·철회'),
     ('배송', '송장 재발번'): ('구현됨', 'IM-797 A·IM-799 A. 1차는 배송지를 작업 지시 취소 뒤에만 바꾸므로(주문 OC-374 A) 배송지 버전을 올리는 재발번은 쓰지 않음'),
@@ -147,7 +147,7 @@ def render():
     code = read(['backend/src/main/resources/mapper/**/*.xml', 'backend/src/main/java/**/*.java']) + procs
     seed = read(['db/migration/V13__*.sql', 'db/migration/V1[89]__*.sql', 'db/migration/V2[0-5]__*.sql'])
     dyn = re.findall(r'"(PRD_[A-Z_]+)"', read(['backend/src/main/java/com/shop/product/service/ProductMasterService.java']))   # 공용 매퍼에 테이블 이름 상수로 넘김
-    manual = {'PAY_PG_SETTING': '손 SQL (PG 라우팅·코드 대응 행은 시드에 넣지 않음, 구현 IM-56 A). 등록 API 없음'}
+    manual = {'PAY_PG_SETTING': '관리자 PG 설정 API (구현 IM-878 A)'}
     # 2026-12-19 1차로 올려 테이블만 먼저 만든 것 (코드가 생기면 위 INSERT 검사가 먼저 잡는다)
     waiting = {'MBR_SAVED_PAYMENT_METHOD': '회원 C-304 A', 'PAY_CASH_RECEIPT': '결제 PYC-224 A', 'PAY_PAYMENT_SUPPLEMENT': '결제 PYC-225 A'}
     tabs, lname = [], {}

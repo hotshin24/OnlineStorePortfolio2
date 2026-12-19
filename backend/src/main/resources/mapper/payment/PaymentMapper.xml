@@ -95,14 +95,42 @@
 
     <insert id="insertMethodDetail">
         INSERT INTO PAY_PAYMENT_METHOD_DETAIL (PAYMENT_ID, CARD_COMPANY_CD, CARD_ACQUIRER_CD, PG_CARD_COMPANY_RAW_VAL, MASKED_CARD_NUMBER_VAL,
-                                               CARD_TYPE_CD, CARD_APPROVAL_NO, CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN, INSTALLMENT_MONTHS_CNT,
+                                               CARD_TYPE_CD, CARD_APPROVAL_NO, PG_CARD_IDENTIFIER_VAL, CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN, INSTALLMENT_MONTHS_CNT,
                                                INTEREST_FREE_TYPE_CD, INTEREST_FREE_FUNDER_CD, IDENTITY_VERIFIER_CD, IDENTITY_VERIFICATION_METHOD_CD,
                                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{paymentId}, #{cardCompanyCd}, #{cardAcquirerCd}, #{pgCardCompanyRawVal}, #{maskedCardNumberVal},
-                #{cardTypeCd}, #{cardApprovalNo}, #{cardOwnerTypeCd}, #{cardPointUsedYn}, #{installmentMonthsCnt},
+                #{cardTypeCd}, #{cardApprovalNo}, #{pgCardIdentifierVal}, #{cardOwnerTypeCd}, #{cardPointUsedYn}, #{installmentMonthsCnt},
                 #{interestFreeTypeCd}, #{interestFreeFunderCd}, #{identityVerifierCd}, #{identityVerificationMethodCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        AS n ON DUPLICATE KEY UPDATE
+                CARD_COMPANY_CD = n.CARD_COMPANY_CD, CARD_ACQUIRER_CD = n.CARD_ACQUIRER_CD, PG_CARD_COMPANY_RAW_VAL = n.PG_CARD_COMPANY_RAW_VAL,
+                MASKED_CARD_NUMBER_VAL = n.MASKED_CARD_NUMBER_VAL, CARD_TYPE_CD = n.CARD_TYPE_CD, CARD_APPROVAL_NO = n.CARD_APPROVAL_NO,
+                PG_CARD_IDENTIFIER_VAL = COALESCE(n.PG_CARD_IDENTIFIER_VAL, PAY_PAYMENT_METHOD_DETAIL.PG_CARD_IDENTIFIER_VAL),
+                CARD_OWNER_TYPE_CD = n.CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN = n.CARD_POINT_USED_YN, INSTALLMENT_MONTHS_CNT = n.INSTALLMENT_MONTHS_CNT,
+                INTEREST_FREE_TYPE_CD = n.INTEREST_FREE_TYPE_CD, INTEREST_FREE_FUNDER_CD = n.INTEREST_FREE_FUNDER_CD,
+                IDENTITY_VERIFIER_CD = n.IDENTITY_VERIFIER_CD, IDENTITY_VERIFICATION_METHOD_CD = n.IDENTITY_VERIFICATION_METHOD_CD,
+                UPDATED_BY_TYPE_CD = n.CREATED_BY_TYPE_CD, UPDATED_BY = n.CREATED_BY, UPDATED_AT = n.CREATED_AT
     </insert>
+
+    <!-- 반복 실패 제한 (9-2 A, 구현 IM-873 A): 부정 시도로 볼 실패만 센다. 고객 중단·PG 오류·우리 규칙(중복 결제, 이 제한)은 뺀다.
+         인덱스 (MEMBER_ID, CREATED_AT)·(PAYMENT_REQUEST_IP, CREATED_AT)·(PG_CARD_IDENTIFIER_VAL, CREATED_AT) -->
+    <sql id="countedFailure">p.PAYMENT_STATUS_CD = 'FAILED' AND p.PAYMENT_FAILURE_REASON_CD IN ('PG_DECLINED', 'AUTHENTICATION_FAILED', 'SAVED_CARD_INVALID', 'AMOUNT_MISMATCH')</sql>
+    <sql id="inFlight">(p.PAYMENT_STATUS_CD = 'AUTHENTICATED' AND p.APPROVAL_REQUESTED_AT IS NOT NULL)</sql>
+
+    <select id="countMemberFailures" resultType="com.shop.payment.domain.FailureCount">
+        SELECT COALESCE(SUM(<include refid="countedFailure"/>), 0) AS FAILED, COALESCE(SUM(<include refid="inFlight"/>), 0) AS IN_FLIGHT
+          FROM PAY_PAYMENT p WHERE p.MEMBER_ID = #{memberId} AND p.CREATED_AT &gt; #{since}
+    </select>
+
+    <select id="countIpFailures" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT p WHERE p.PAYMENT_REQUEST_IP = #{ip} AND p.CREATED_AT &gt; #{since} AND <include refid="countedFailure"/>
+    </select>
+
+    <select id="countCardFailures" resultType="com.shop.payment.domain.FailureCount">
+        SELECT COALESCE(SUM(<include refid="countedFailure"/>), 0) AS FAILED, COALESCE(SUM(<include refid="inFlight"/>), 0) AS IN_FLIGHT
+          FROM PAY_PAYMENT_METHOD_DETAIL d JOIN PAY_PAYMENT p ON p.PAYMENT_ID = d.PAYMENT_ID
+         WHERE d.PG_CARD_IDENTIFIER_VAL = #{card} AND d.CREATED_AT &gt; #{since}
+    </select>
 
     <!-- 상태 전이는 앞으로만 가는 조건부 UPDATE (3-5 C). 0행이면 다른 요청이 먼저 바꾼 것 -->
     <update id="updatePaymentState">

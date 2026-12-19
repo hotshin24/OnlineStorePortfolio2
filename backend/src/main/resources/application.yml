@@ -27,6 +27,13 @@ spring:
       appUser: ${MYSQL_USER:shop_app}
     validate-on-migrate: true
 
+# 고객의 진짜 IP (구현 IM-877 A). 요청은 고객 앱 서버·로드밸런서를 거쳐 오므로 X-Forwarded-For를 읽되, 내부망 주소(스프링 부트 기본값: 사설 대역·루프백)에서
+# 온 요청의 머리글만 믿는다. 오른쪽부터 믿는 주소를 걷어 내고 처음 만난 주소가 고객 IP다. 밖에서 직접 온 요청의 머리글은 무시한다.
+# 믿을 주소를 바꾸려면 환경 변수 SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES. 운영에서는 맨 앞 로드밸런서가 접속한 주소를 머리글 끝에 붙여야 한다
+# (Next.js 서버는 받은 머리글을 고치지 않고 그대로 넘긴다).
+server:
+  forward-headers-strategy: native
+
 # API 문서 (구현 IM-342 A). 기본은 꺼 두고 로컬 실행 때만 SHOP_OPENAPI_ENABLED=true (.env). 회원·관리자 명세를 따로 둬 두 화면 앱이 자기 타입만 생성한다
 springdoc:
   api-docs:

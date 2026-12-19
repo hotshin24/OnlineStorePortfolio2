@@ -401,6 +401,10 @@ def build(src):
     rows = {}  # 테이블 → 행 목록 (넣는 순서는 KEEP 다음 상품)
     for tn in KEEP:
         rows[tn] = [copy.deepcopy(r) for i, (r, _) in enumerate(next(d for _, t, d in data if t['t'] == tn)) if (tn, i) not in seed_keys]
+    # 데모 결제 창이 보여 주는 간편결제사마다 라우팅 (구현 IM-878 A): 테스트 데이터의 카카오페이 행을 본뜬다
+    kakao = next(r for r in rows['PAY_PG_SETTING'] if r.get('EASY_PAY_PROVIDER_CD') == 'KAKAO_PAY')
+    for n, c in enumerate(['NAVER_PAY', 'TOSS_PAY', 'PAYCO', 'SAMSUNG_PAY', 'APPLE_PAY']):
+        rows['PAY_PG_SETTING'].append(dict(copy.deepcopy(kakao), PG_SETTING_ID=101 + n, EASY_PAY_PROVIDER_CD=c))
     for b in rows['PRD_BRAND']:
         b['BRAND_NM'] = BRAND_EN.get(b['BRAND_CD'], b['BRAND_NM'])
     extra_members(rows)

@@ -50,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * 회원 주문 결제 (IM-53 B~IM-61 A). 주문은 회원 1(PLATINUM)이 코트 블랙 M(SKU 1) 1벌, 결제 금액 351,820원.
+ * 회원 주문 결제 (IM-53 B~IM-61 A)와 반복 실패 제한 (IM-873 A~IM-876 A). 주문은 회원 1(PLATINUM)이 코트 블랙 M(SKU 1) 1벌, 결제 금액 351,820원.
  * PG는 가짜(FakePgClient): 정하지 않은 결제 키는 신한카드(토스 발급사 코드 4V → 코드 대응 SHINHAN) 일시불 승인.
  * 시각은 2026-12-06(일) 12:00 KST 고정. 주문·결제는 커밋되므로 테스트가 끝나면 이번에 만든 행을 지우고 현재고를 되돌린다.
  */
@@ -392,6 +392,124 @@ class PaymentTest {
         assertThat(start(newOrder(), k, "CARD", null).getResponse().getStatus()).isEqualTo(201);
         MvcResult r = start(newOrder(), k, "CARD", null);
         assertThat((String) read(r, "$.code")).isEqualTo("PAYMENT_REQUEST_KEY_REUSED");
+    }
+
+    // ---------------------------------------------------------------- 반복 실패 제한 (9-2 A, IM-873 A~IM-876 A)
+
+    /** 카드사 거절로 실패한 결제 n건 (한 주문의 시도 n번) */
+    private void declined(int n, String card) throws Exception {
+        String orderNo = newOrder();
+        for (int i = 0; i < n; i++) {
+            String no = startCard(orderNo), pk = "pk-" + key();
+            pg.prepareCard(pk, () -> card);
+            pg.prepare(pk, r -> { throw new PgDeclinedException("REJECT_CARD_COMPANY", "카드사 거절"); });
+            assertThat((String) read(confirm(no, pk, AMOUNT), "$.paymentFailureReasonCd")).isEqualTo("PG_DECLINED");
+        }
+    }
+
+    private int newPayments(String set, Object... args) {
+        return jdbc.update("UPDATE PAY_PAYMENT SET " + set + " WHERE PAYMENT_STATUS_CD = 'FAILED' AND ORDER_ID > " + maxOrderId, args);
+    }
+
+    @Test
+    @DisplayName("회원별 제한: 거절 5번이면 새 결제 시작과 열어 둔 결제의 승인이 429(결제는 그대로), 한 시간이 지나면 풀림. 고객 중단은 세지 않음")
+    void memberFailLimit() throws Exception {
+        String aborted = newOrder();
+        for (int i = 0; i < 5; i++) {
+            String no = startCard(aborted);
+            mvc.perform(post("/api/members/payments/" + no + "/fail").header("Authorization", token())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"PAY_PROCESS_CANCELED\",\"message\":\"취소\"}"));
+        }
+        String openOrder = newOrder();
+        String open = startCard(openOrder);   // 5번 중단했어도 시작된다
+        declined(5, "card-" + key());
+
+        MvcResult r = start(newOrder(), key(), "CARD", null);
+        assertThat(r.getResponse().getStatus()).isEqualTo(429);
+        assertThat((String) read(r, "$.code")).isEqualTo("PAYMENT_FAIL_LIMIT_EXCEEDED");
+        String pk = "pk-" + key();
+        assertThat(confirm(open, pk, AMOUNT).getResponse().getStatus()).isEqualTo(429);
+        assertThat(pg.calls(pk)).isZero();
+        assertThat(payment(open).get("PAYMENT_STATUS_CD")).isEqualTo("READY");
+
+        assertThat(newPayments("CREATED_AT = ?", NOW.minusMinutes(60))).isEqualTo(10);
+        assertThat((String) read(confirm(open, pk, AMOUNT), "$.paymentStatusCd")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("IP별 제한: 다른 회원들의 실패라도 같은 IP에서 20번이면 429, 19번이면 통과")
+    void ipFailLimit() throws Exception {
+        declined(1, "card-" + key());
+        newPayments("MEMBER_ID = 3");
+        Map<String, Object> p = new java.util.LinkedHashMap<>(jdbc.queryForMap("SELECT * FROM PAY_PAYMENT WHERE ORDER_ID > ? AND PAYMENT_STATUS_CD = 'FAILED'", maxOrderId));
+        p.keySet().removeAll(jdbc.queryForList("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PAY_PAYMENT'"
+                + " AND (GENERATION_EXPRESSION <> '' OR COLUMN_NAME = 'PAYMENT_ID')", String.class));
+        for (int i = 2; i <= 20; i++) {
+            if (i == 20) startCard(newOrder());   // 19번까지는 통과
+            p.put("PAYMENT_NO", ((String) p.get("PAYMENT_NO")).substring(0, 15) + String.format("%03d", 500 + i));
+            p.put("PAYMENT_SN", 500 + i);
+            p.put("PAYMENT_REQUEST_KEY_VAL", key());
+            p.put("PG_TRANSACTION_NO", "pk-" + key());
+            jdbc.update("INSERT INTO PAY_PAYMENT (" + String.join(", ", p.keySet()) + ") VALUES (" + String.join(", ", p.keySet().stream().map(x -> "?").toList()) + ")", p.values().toArray());
+        }
+        assertThat(start(newOrder(), key(), "CARD", null).getResponse().getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    @DisplayName("카드별 제한: 다른 회원이 쓰다 5번 거절된 카드면 PG에 승인을 보내지 않고 실패(ATTEMPT_LIMIT_EXCEEDED), 다른 카드와 조회 실패는 통과")
+    void cardFailLimit() throws Exception {
+        String bad = "card-" + key(), good = "card-" + key();
+        declined(5, bad);
+        newPayments("MEMBER_ID = 3");
+        String orderNo = newOrder(), no = startCard(orderNo), pk = "pk-" + key();
+        pg.prepareCard(pk, () -> bad);
+        assertThat((String) read(confirm(no, pk, AMOUNT), "$.paymentFailureReasonCd")).isEqualTo("ATTEMPT_LIMIT_EXCEEDED");
+        assertThat(pg.calls(pk)).isZero();
+        assertThat(payment(no).get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("INTERNAL_DECISION");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+
+        String no2 = startCard(orderNo), pk2 = "pk-" + key();
+        pg.prepareCard(pk2, () -> good);
+        assertThat((String) read(confirm(no2, pk2, AMOUNT), "$.paymentStatusCd")).isEqualTo("APPROVED");
+        Map<String, Object> d = jdbc.queryForMap("SELECT d.* FROM PAY_PAYMENT_METHOD_DETAIL d JOIN PAY_PAYMENT p USING (PAYMENT_ID) WHERE p.PAYMENT_NO = ?", no2);
+        assertThat(d.get("PG_CARD_IDENTIFIER_VAL")).isEqualTo(good);   // 승인 전에 만든 행을 승인 응답이 채운다
+        assertThat(d.get("CARD_COMPANY_CD")).isEqualTo("SHINHAN");
+
+        String no3 = startCard(newOrder()), pk3 = "pk-" + key();
+        pg.prepareCard(pk3, () -> { throw new IllegalStateException("조회 실패"); });
+        assertThat((String) read(confirm(no3, pk3, AMOUNT), "$.paymentStatusCd")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("동시성: 실패 4번인 회원이 결제 두 건의 승인을 동시에 요청하면 PG로는 하나만 나가고, 앞 결제가 거절되면 뒤 결제는 막힌 채 남음")
+    void concurrentConfirmNearLimit() throws Exception {
+        declined(4, "card-" + key());
+        String a = startCard(newOrder()), b = startCard(newOrder());
+        String pkA = "pkA-" + key(), pkB = "pkB-" + key();
+        for (String pk : List.of(pkA, pkB))
+            pg.prepare(pk, r -> { sleep(700); throw new PgDeclinedException("REJECT_CARD_COMPANY", "카드사 거절"); });
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<String>> fs = new java.util.ArrayList<>();
+            for (String[] x : List.of(new String[]{a, pkA}, new String[]{b, pkB}))
+                fs.add(ex.submit(() -> {
+                    go.await();
+                    try {
+                        return payments.confirm(MEMBER, x[0], new PaymentConfirmRequest(x[1], AMOUNT)).paymentStatusCd;
+                    } catch (BusinessException e) {
+                        return e.code().name();
+                    }
+                }));
+            go.countDown();
+            for (Future<String> f : fs) out.add(f.get());
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(out).containsExactlyInAnyOrder("FAILED", "PAYMENT_FAIL_LIMIT_EXCEEDED");
+        assertThat(pg.calls(pkA) + pg.calls(pkB)).isEqualTo(1);
+        assertThat(List.of(payment(a).get("PAYMENT_STATUS_CD"), payment(b).get("PAYMENT_STATUS_CD"))).containsExactlyInAnyOrder("FAILED", "READY");
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-61 A)

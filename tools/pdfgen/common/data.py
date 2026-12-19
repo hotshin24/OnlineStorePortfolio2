@@ -184,7 +184,8 @@ _PM = [('CARD', '카드', 'Card'), ('ONE_CLICK', '원클릭', 'One-Click'), ('EA
 POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_DELIVERY_FEE'), ('ORDER_POLICY', 'ORDER_LIST_DEFAULT_PERIOD'),
                ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_SUPPLEMENT_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_LIABILITY_ALERT_DAYS'),  # 이 3개는 2026-12-12 CM-39 A
                ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT'),  # 이 2개는 2026-12-13 결제 PYC-217 A
-               ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL')]  # 2026-12-19 결제 PYC-226 A
+               ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL'),  # 2026-12-19 결제 PYC-226 A
+               ('PAYMENT_POLICY', 'PAYMENT_FAIL_IP_LIMIT')]  # 2026-12-19 구현 IM-874 A
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -224,8 +225,9 @@ POLICY_GROUPS = [
   _p('INQUIRY_INTERVAL', 'PG 조회 간격', 'PG Inquiry Interval', '1', 'MINUTE', ['PAY_PAYMENT', 'PAY_PAYMENT_CANCEL'], '3-7 A', '값은 구현 IM-77 A 설정값 [예] (CM-34 A)', ex=True),
   _p('ADDITIONAL_PAYMENT_TIMEOUT', '추가 결제 미완료 만료 시간', 'Additional Payment Timeout', '', 'HOUR', ['PAY_PAYMENT'], 'PYC-17 B', '추가 결제는 클레임과 함께 2차', ph='2차'),
   _p('ORDER_PAYMENT_ATTEMPT_MAX', '주문별 결제 시도 최대 차수', 'Order Payment Attempt Max', '10', 'COUNT', ['PAY_PAYMENT'], '결제 반복 실패 제한', '값은 구현 IM-59 A 설정값 [예] (CM-34 A)', ex=True),
-  _p('PAYMENT_FAIL_WINDOW', '결제 실패 집계 시간', 'Payment Failure Window', '1', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', 'IP·회원별 실패 횟수를 세는 시간 창. 회원 `MEMBER_POLICY`에서 옮김(회원 행은 C-276 A로 지우고 번호는 빈 자리)'),
-  _p('PAYMENT_FAIL_LIMIT', '결제 실패 허용 횟수', 'Payment Failure Limit', '5', 'COUNT', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
+  _p('PAYMENT_FAIL_WINDOW', '결제 실패 집계 시간', 'Payment Failure Window', '1', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', 'IP·회원·카드별 실패 횟수를 세는 시간 창. 이 시간 안의 실패가 허용 횟수 이상인 동안만 막는다(구현 IM-875 A). 회원 `MEMBER_POLICY`에서 옮김(회원 행은 C-276 A로 지우고 번호는 빈 자리)'),
+  _p('PAYMENT_FAIL_LIMIT', '결제 실패 허용 횟수', 'Payment Failure Limit', '5', 'COUNT', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원별·카드별 기준. IP는 여러 고객이 함께 쓸 수 있어 `PAYMENT_FAIL_IP_LIMIT`를 따로 둔다(구현 IM-874 A). 회원 `MEMBER_POLICY`에서 옮김'),
+  _p('PAYMENT_FAIL_IP_LIMIT', 'IP별 결제 실패 허용 횟수', 'Payment Failure Limit per IP', '20', 'COUNT', ['PAY_PAYMENT'], '결제 반복 실패 제한, 구현 IM-874 A', '같은 IP의 실패 수 기준. 회사·통신사 공용 IP의 다른 고객이 쉽게 막히지 않게 회원·카드보다 크게 둔다'),
   _p('PAYMENT_RESTRICTION_PERIOD', '결제 자동 제한 기간', 'Payment Restriction Period', '24', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '3', 'DAY', ['PAY_PAYMENT_SUPPLEMENT'], '6-3 C', '승인일 + 5일을 넘지 않는다', mx='5'),
   _p('ESCROW_REGISTRATION_RETRY_MAX', '에스크로 배송 등록 재시도 횟수', 'Escrow Registration Retry Max', '3', 'COUNT', ['PAY_PAYMENT_SUPPLEMENT'], 'PYC-53 A, PYC-226 A', '넘으면 결제 행을 예외 수동 처리(에스크로 배송 등록 실패)로 올림. 취소 재시도와 같은 규칙'),

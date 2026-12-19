@@ -50,7 +50,7 @@ public class PaymentService {
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final Pattern REQUEST_KEY = Pattern.compile("[A-Za-z0-9_-]{8,64}");
     /** 결과 확정 경로 BROWSER_RETURN·SYNC_RESPONSE로 둘 수 있는 실패 사유 (CK_PAY_PAYMENT_BROWSER_RETURN, CK_PAY_PAYMENT_FAILURE_REASON_BY_STATUS) */
-    private static final Set<String> PG_FAILURE_REASONS =
+    static final Set<String> PG_FAILURE_REASONS =
             Set.of("USER_ABORTED", "PG_DECLINED", "AUTHENTICATION_FAILED", "SAVED_CARD_INVALID", "CARRIER_LIMIT_EXCEEDED", "PG_ERROR", "OTHER");
     /** 토스 결제창 이탈 코드 */
     private static final Set<String> USER_ABORT_CODES = Set.of("PAY_PROCESS_CANCELED", "USER_CANCEL");
@@ -62,6 +62,7 @@ public class PaymentService {
     private final com.shop.order.service.ResaleCheckService resale;
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
+    private final PaymentFailureGuard guard;
     private final List<PgClient> pgClients;
     private final PaymentPolicy props;
     private final TransactionTemplate tx;
@@ -70,7 +71,8 @@ public class PaymentService {
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products,
-                          com.shop.order.service.ResaleCheckService resale) {
+                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard) {
+        this.guard = guard;
         this.resale = resale;
         this.notifications = notifications;
         this.products = products;
@@ -120,6 +122,7 @@ public class PaymentService {
             int sn = ps.stream().mapToInt(p -> p.paymentSn).max().orElse(0) + 1;
             if (sn > props.orderAttemptMax())
                 throw new BusinessException(ErrorCode.PAYMENT_ATTEMPT_LIMIT_EXCEEDED, "이 주문의 결제 시도 횟수를 넘었습니다.");
+            guard.checkStart(memberId, ip(requestIp), now);   // 회원·IP 반복 실패 (9-2 A)
             PgRouting route = mapper.findRouting(now, req.paymentMethodCd(), req.easyPayProviderCd());
             if (route == null)
                 throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "지금 이 결제 수단을 쓸 수 없습니다.");
@@ -144,7 +147,7 @@ public class PaymentService {
             p.taxFreeAmt = o.pgTaxExemptAmt;
             p.pgCd = route.pgCd;
             p.salesChannelCd = channel.name();
-            p.paymentRequestIp = requestIp != null && requestIp.length() <= 45 ? requestIp : null;
+            p.paymentRequestIp = ip(requestIp);
             try {
                 mapper.insertPayment(p);
             } catch (DuplicateKeyException e) {
@@ -169,7 +172,8 @@ public class PaymentService {
     public PaymentView confirm(long memberId, String paymentNo, PaymentConfirmRequest req) {
         PaymentRow p0 = owned(memberId, paymentNo);
         return ActorContext.callAs(Actor.member(memberId), () -> {
-            Step step = tx.execute(s -> claim(p0, req));
+            String card = cardIdentifier(p0, req);   // PG 호출이라 트랜잭션 밖에서 (IM-876 A)
+            Step step = tx.execute(s -> claim(p0, req, card));
             if (step == Step.CALL_PG) {
                 Outcome out;
                 try {
@@ -192,7 +196,8 @@ public class PaymentService {
     private record Outcome(PgPayment approved, PgDeclinedException declined, PgUnknownResultException unknown) {}
 
     /** T1: 인증 기록·검증·승인 요청 선점. PG를 불러도 되면 CALL_PG */
-    private Step claim(PaymentRow p0, PaymentConfirmRequest req) {
+    private Step claim(PaymentRow p0, PaymentConfirmRequest req, String card) {
+        guard.lockForClaim(p0.memberId, card);   // 행 잠금보다 먼저
         LocalDateTime now = now();
         OrderPaymentState o = orders.lockById(p0.orderId);
         List<PaymentRow> ps = mapper.lockOrderPayments(o.orderId);
@@ -235,6 +240,18 @@ public class PaymentService {
         // 이미 결제된 주문 (PYC-26 A)
         if (ps.stream().anyMatch(x -> x.paymentId.longValue() != p.paymentId && inProgress(x))) {
             failRow(p, "DUPLICATE_PAYMENT", "INTERNAL_DECISION", now);
+            finish(o, p, pr, now);
+            return Step.DONE;
+        }
+        // 카드별·회원별·IP별 반복 실패 (9-2 A, IM-876 A). 카드 식별 값은 실패해도 남아야 다음 시도를 셀 수 있다
+        if (card != null) {
+            PaymentMethodDetailRow d = new PaymentMethodDetailRow();
+            d.paymentId = p.paymentId;
+            d.pgCardIdentifierVal = card;
+            mapper.insertMethodDetail(d);
+        }
+        if (guard.checkClaim(p, card, now) == PaymentFailureGuard.Verdict.CARD_BLOCKED) {
+            failRow(p, "ATTEMPT_LIMIT_EXCEEDED", "INTERNAL_DECISION", now);
             finish(o, p, pr, now);
             return Step.DONE;
         }
@@ -477,6 +494,23 @@ public class PaymentService {
         PaymentRow p = mapper.findByNo(paymentNo);
         if (p == null || !Objects.equals(p.memberId, memberId)) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "결제가 없습니다.");
         return p;
+    }
+
+    private static String ip(String requestIp) {
+        return requestIp != null && requestIp.length() <= 45 ? requestIp : null;
+    }
+
+    /** 승인 전 카드 식별 값. 카드 결제만 부르고, 조회가 안 되면 막지 않고 진행한다 (IM-876 A) */
+    private String cardIdentifier(PaymentRow p0, PaymentConfirmRequest req) {
+        boolean open = "READY".equals(p0.paymentStatusCd) || ("AUTHENTICATED".equals(p0.paymentStatusCd) && p0.approvalRequestedAt == null);
+        if (!open || !"CARD".equals(p0.paymentMethodCd)) return null;
+        try {
+            String v = pg(p0.pgCd).cardIdentifier(p0.pgCd, req.paymentKey(), p0.paymentNo);
+            return v == null || v.isBlank() ? null : cut(v, 100);
+        } catch (RuntimeException e) {
+            log.warn("승인 전 카드 식별 값 조회 실패, 카드별 제한 없이 진행: payment={}", p0.paymentNo, e);
+            return null;
+        }
     }
 
     PgClient pg(String pgCd) {

@@ -28,6 +28,7 @@ public class FakePgClient implements PgClient {
     public record Request(String pgCd, String paymentKey, String orderId, long amount) {}
 
     private final Map<String, Outcome> prepared = new ConcurrentHashMap<>();
+    private final Map<String, java.util.function.Supplier<String>> cards = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
     private final Map<String, Outcome> preparedInquiry = new ConcurrentHashMap<>();
     private final Map<String, PgPayment> approved = new ConcurrentHashMap<>();
@@ -61,6 +62,18 @@ public class FakePgClient implements PgClient {
         PgPayment p = o != null ? o.apply(r) : cardApproval(r, OffsetDateTime.now(clock));
         if ("DONE".equals(p.status())) approved.put(paymentKey, p);
         return p;
+    }
+
+    /** 정하지 않은 결제 키는 키마다 다른 카드로 본다 */
+    @Override
+    public String cardIdentifier(String pgCd, String paymentKey, String orderId) {
+        java.util.function.Supplier<String> s = cards.get(paymentKey);
+        return s != null ? s.get() : "fakecard_" + Integer.toHexString(paymentKey.hashCode());
+    }
+
+    /** 테스트: 이 결제 키로 인증한 카드를 정한다 (null = PG가 값을 주지 않음, 예외를 던지면 조회 실패) */
+    public void prepareCard(String paymentKey, java.util.function.Supplier<String> card) {
+        cards.put(paymentKey, card);
     }
 
     @Override

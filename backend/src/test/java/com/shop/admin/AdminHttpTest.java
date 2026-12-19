@@ -100,6 +100,21 @@ class AdminHttpTest {
         assertThat(cleared).anySatisfy(c -> assertThat(c).startsWith("SHOP_ADMIN_CSRF=;").contains("Max-Age=0"));
     }
 
+    @Test
+    @DisplayName("고객의 진짜 IP(IM-877 A): 내부망을 거친 요청은 X-Forwarded-For의 오른쪽 첫 외부 주소, 머리글이 없으면 접속한 주소. 고객이 앞에 끼워 넣은 주소는 쓰지 않음")
+    void forwardedIp() throws Exception {
+        HttpClient http = HttpClient.newHttpClient();
+        String[][] cases = {{null, "127.0.0.1"}, {"203.0.113.7", "203.0.113.7"}, {"203.0.113.7, 10.0.0.5", "203.0.113.7"}, {"1.2.3.4, 203.0.113.8, 10.0.0.5", "203.0.113.8"}};
+        for (String[] c : cases) {
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin/auth/login")).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"loginId\": \"no.such\", \"password\": \"x\"}"));
+            if (c[0] != null) b.header("X-Forwarded-For", c[0]);
+            assertThat(http.send(b.build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+            assertThat(jdbc.queryForObject("SELECT ACCESS_IP FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? ORDER BY PII_ACCESS_LOG_ID DESC LIMIT 1", String.class, maxLog))
+                    .as(String.valueOf(c[0])).isEqualTo(c[1]);
+        }
+    }
+
     private static String value(List<String> cookies, String name) {
         return cookies.stream().filter(c -> c.startsWith(name + "=")).map(c -> c.substring(name.length() + 1, c.indexOf(';'))).findFirst().orElse(null);
     }

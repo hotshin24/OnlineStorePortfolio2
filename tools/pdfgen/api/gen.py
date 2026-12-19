@@ -26,6 +26,7 @@ SECTIONS = [
     ('B', '관리자 · 홈·통계', '', lambda p: p.startswith('/api/admin/stats')),
     ('B', '관리자 · 주문', '', lambda p: p.startswith(('/api/admin/orders', '/api/admin/order-items'))),
     ('B', '관리자 · 결제·환불', '', lambda p: p.startswith(('/api/admin/payment', '/api/admin/refund'))),
+    ('B', '관리자 · PG 설정', '라우팅·카드사 계약·코드 대응', lambda p: p.startswith('/api/admin/pg-settings')),
     ('B', '관리자 · 출고·배송', '', lambda p: p.startswith(('/api/admin/shipment', '/api/admin/waybills'))),
     ('B', '관리자 · 재고·창고 이동·세트', '', lambda p: p.startswith(('/api/admin/stocks', '/api/admin/stock-exceptions', '/api/admin/stock-defects', '/api/admin/stock-reconciliation', '/api/admin/stock-transfers', '/api/admin/opening-stocks'))),
     ('B', '관리자 · 재고 등급 기준', '', lambda p: p.startswith('/api/admin/stock-grade')),

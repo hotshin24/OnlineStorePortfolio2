@@ -83,6 +83,7 @@ public enum ErrorCode {
     ORDER_ALREADY_HELD(HttpStatus.CONFLICT),               // 이미 보류 중. 사유를 바꾸려면 풀고 다시 건다 (IM-401 A)
     ORDER_NOT_HELD(HttpStatus.CONFLICT),                   // 보류 중이 아닌 주문의 해제 (IM-409 A)
     MASTER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 상품 마스터 행 (구현 IM-489 A)
+    RESOURCE_BUSY(HttpStatus.CONFLICT),                    // 같은 업무 키의 다른 저장이 끝나지 않음 (이름 잠금 대기 초과)
     MASTER_CHANGED(HttpStatus.CONFLICT),                   // 화면에서 본 수정 일시와 다름 (IM-483 A)
     MASTER_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 상태에서 할 수 없는 동작 (IM-484 A~IM-488 A)
     MASTER_SELF_APPROVAL(HttpStatus.CONFLICT),             // 컬러 초안을 등록한 관리자는 승인·반려할 수 없음 (상품 PC-354 A)
@@ -97,6 +98,11 @@ public enum ErrorCode {
     NOTIFICATION_SEND_NOT_FOUND(HttpStatus.NOT_FOUND),     // 없는 발송이거나 관리자 알림 (IM-476 A)
     PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음 (PYC-102 B)
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과 (9-2 A, IM-59 A)
+    PAYMENT_FAIL_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 회원·IP·카드별 반복 실패 제한 (9-2 A, IM-873 A~IM-876 A)
+    PG_SETTING_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없거나 삭제된 PG 설정 행 (IM-839 A)
+    PG_SETTING_INPUT_INVALID(HttpStatus.BAD_REQUEST),      // PG 설정 입력값 잘못, 적용이 시작된 행에서 바꿀 수 없는 칸 (IM-878 A)
+    PG_SETTING_OVERLAP(HttpStatus.CONFLICT),               // 같은 기간의 라우팅 우선순위·카드사 계약 겹침, 이미 있는 코드 대응 (PYC-105 A)
+    PG_ROUTING_LAST(HttpStatus.CONFLICT),                  // 그 결제 수단의 마지막 유효 라우팅, 확인 표시 필요 (IM-879 A)
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)
     PAYMENT_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST),      // 다시 보낸 승인 요청의 결제 키·금액이 처음 인증과 다름
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 결제번호이거나 다른 회원의 결제

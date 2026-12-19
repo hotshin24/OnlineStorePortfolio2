@@ -41,7 +41,14 @@ public interface PaymentMapper {
 
     int insertProcessing(PaymentProcessingRow row);
 
+    /** 없으면 만들고 있으면 채운다. 카드 식별 값은 새 값이 없으면 그대로 (PYC-90 B, IM-876 A) */
     int insertMethodDetail(PaymentMethodDetailRow row);
+
+    FailureCount countMemberFailures(@Param("memberId") long memberId, @Param("since") LocalDateTime since);
+
+    int countIpFailures(@Param("ip") String ip, @Param("since") LocalDateTime since);
+
+    FailureCount countCardFailures(@Param("card") String card, @Param("since") LocalDateTime since);
 
     /** 상태 컬럼 전체를 쓴다. 조건: 상태 = expectStatus, 승인 요청 일시 있음/없음 = expectApprovalRequested */
     int updatePaymentState(PaymentRow row);

@@ -19,6 +19,15 @@ public interface PgClient {
     PgPayment confirm(String pgCd, String paymentKey, String orderId, long amount);
 
     /**
+     * 인증이 끝난 카드 결제의 카드 식별 값 (PG_CARD_IDENTIFIER_VAL, 9-2 A, 구현 IM-876 A). 승인을 요청하기 전에 불러 카드별 반복 실패를 센다.
+     * 같은 카드면 늘 같은 값이어야 하고 카드번호 원문이면 안 된다. 실제 PG가 승인 전 조회에서 이 값을 주는지는 [확인 필요: 계약 PG].
+     *
+     * @return PG가 값을 주지 않으면 null (카드별 제한 없이 진행)
+     * @throws RuntimeException 조회 실패. 부르는 쪽이 막지 않고 진행한다
+     */
+    String cardIdentifier(String pgCd, String paymentKey, String orderId);
+
+    /**
      * 결제 조회 (3-7 A 결과 불명 조회, 7-2 A 웹훅 뒤 조회, IM-78 A). 결제 키가 있으면 결제 키로, 없으면 우리 결제번호(orderId)로 찾는다.
      * 토스: GET /v1/payments/{paymentKey} 또는 /v1/payments/orders/{orderId}.
      *

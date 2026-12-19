@@ -235,6 +235,12 @@ _('POST /api/admin/skus/{skuId}/set-components/verify', '세트 구성 확인 (�
 # 영업일·업체
 _('GET /api/admin/business-calendar', '영업일 달력 월 조회')
 _('PUT /api/admin/business-calendar/{date}', '날짜 수정: 임시 공휴일·회사 휴무·택배 휴무 (내일 이후만)')
+_('GET /api/admin/pg-settings/{id}', 'PG 설정 상세')
+_('POST /api/admin/pg-settings/routings', 'PG 라우팅 등록 (같은 수단·우선순위 기간이 겹치면 409)')
+_('POST /api/admin/pg-settings/card-contracts', '카드사 가맹점 계약 등록 (기간이 겹치면 409)')
+_('POST /api/admin/pg-settings/code-mappings', 'PG 코드 대응 등록 (밀린 결제의 카드사 코드와 예외를 함께 처리)')
+_('PUT /api/admin/pg-settings/{id}', 'PG 설정 수정 (적용 중인 행은 일부 칸만, 마지막 라우팅은 확인 필요)')
+_('POST /api/admin/pg-settings/{id}/delete', 'PG 설정 삭제 (마지막 라우팅은 확인 필요)')
 _('GET /api/admin/external-vendors/options', '외부 업체 고를 값 (유형·담당 관리자)')
 _('GET /api/admin/external-vendors', '외부 업체 목록')
 _('GET /api/admin/external-vendors/{id}', '외부 업체 상세')
