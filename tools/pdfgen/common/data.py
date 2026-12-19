@@ -201,7 +201,7 @@ POLICY_GROUPS = [
   _p('FREE_SHIPPING_THRESHOLD', '몰 전체 무료배송 기준 금액', 'Free Shipping Threshold', '50000', 'KRW', ['ORD_ORDER'], '회원 C-158·C-163 넘김', '회원 등급 정책 초안의 값', ex=True),
   _p('BASE_DELIVERY_FEE', '기본 배송비', 'Base Delivery Fee', '3000', 'KRW', ['ORD_ORDER'], '6-6 A, CM-36 A', '주문 생성이 주문 `BASE_DELIVERY_FEE_AMT`에 복사한다. 값은 구현 IM-48 A 설정값 [예] (CM-34 A)', ex=True),
   _p('RETURN_DELIVERY_FEE', '단순 변심 반품 배송비 (편도)', 'Return Delivery Fee (One Way)', '3000', 'KRW', ['ORD_ORDER'], 'OC-94 A, CM-36 A', '주문 생성이 주문 당시 반품 배송비 `RETURN_DELIVERY_FEE_AMT`에 복사하고 클레임은 그 사본을 쓴다. 교환은 편도 × 2. 값은 구현 설정값 [예] (CM-34 A)', ex=True),
-  _p('CONTRACT_DOC_RESEND_MAX', '계약 서면 다시 보내기 최대 횟수', 'Contract Document Resend Max', '3', 'COUNT', ['ORD_ORDER_DETAIL'], 'OC-118 A', '넘으면 관리자에게 알림. 값은 구현 IM-231 A 설정값 [예] (CM-40 A)', ex=True),
+  _p('CONTRACT_DOC_RESEND_MAX', '계약 서면 다시 보내기 최대 횟수', 'Contract Document Resend Max', '3', 'COUNT', ['ORD_ORDER_DETAIL'], 'OC-118 A', '넘으면 관리자에게 알림. 자동 재발송(마지막 실패 뒤 1·6·24시간)과 관리자 다시 보내기를 따로 센다(구현 IM-600 A, IM-601 A). 값은 구현 IM-231 A 설정값 [예] (CM-40 A)', ex=True),
   _p('GIFT_ADDRESS_INPUT_DAYS', '선물 배송지 입력 기한 일수', 'Gift Address Input Days', '', 'DAY', ['ORD_ORDER_SUPPLEMENT'], 'OC-113 A', '결제 완료 일시 + 이 값'),
   _p('GIFT_LINK_MAX_SEND', '선물 링크 최대 발송 횟수', 'Gift Link Max Sends', '', 'COUNT', ['ORD_ORDER_SUPPLEMENT'], 'OC-112 A', '처음 발송 포함'),
   _p('GIFT_LINK_MIN_INTERVAL', '선물 링크 다시 보내기 최소 간격', 'Gift Link Min Resend Interval', '', 'MINUTE', ['ORD_ORDER_SUPPLEMENT'], 'OC-112 A'),

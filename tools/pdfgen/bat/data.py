@@ -271,7 +271,7 @@ JOBS = [
  ('MBR_PII_PURGE', '회원 개인정보 파기 (재가입 판별 해시, 탈퇴 확정 + 5년 동의 행)', 'MBR', _D, '매일 03:30', 1440, 60, 10, 'Y', 0, None, None, '선행 7, 11, 회원 C-89·C-93·C-96, 28-13 C, C-305 C'),
  ('PRD_PRICE_APPLY', '가격 행 반영·캐시 갱신', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-77 A, PC-285 A, PC-288 B, PC-290 A'),
  ('PRD_PRICE_APPROVAL_EXPIRY', '가격 결재 기한 경과 정리', 'PRD', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '상품 PC-63 A, PC-293 A'),
- ('PRD_DISPLAY_START', '상품 공개 시작', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-300 A, PC-304 A, PC-305 A, PC-308 A'),
+ ('PRD_DISPLAY_START', '상품 공개·판매 시작', 'PRD', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '상품 PC-300 A, PC-304 A, PC-305 A, PC-308 A, 판매 시작 전이 PC-45 A·PC-126 A·PC-139 A(구현 IM-715 A)'),
  ('PRD_DAILY_CHECK', '상품 매일 검증', 'PRD', _M, '매일 05:10', 1440, 60, 10, 'Y', 0, None, None, '상품 PC-118 A, PC-266 A, PC-297 A'),
  ('ORD_PAYMENT_EXPIRY', '결제 기한 경과 주문 만료', 'ORD', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '주문 OC-70 A, OC-194 A, OC-285 A'),
  ('ORD_AUTO_PURCHASE_CONFIRM', '자동 구매 확정', 'ORD', _M, '매일 02:00', 1440, 60, 10, 'Y', 0, None, None, '주문 OC-194 A, OC-301 A, OC-309 A'),
