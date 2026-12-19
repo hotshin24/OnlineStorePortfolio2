@@ -198,8 +198,8 @@ def main(out):
     rem = [[f'{a} {c}', il(d) + '<br>예: ' + il(e) + '<br><b>답</b>: ' + il(ANSWER[a][0]), size.get(a, '작음'), '12-19 답 받음', ok(ANSWER[a][1])] for a, c, d, e, g in ASK]
     rem += [[f'{a} {c}', il(d) + '<br>고칠 문서: ' + il(g) + '<br><b>12-19</b>: ' + il(FIXED[a][0]), '작음', '이미 정함 (' + (il(e) if e != '괄호의 결정' else '괄호의 결정') + ')', ok(FIXED[a][1])] for a, c, d, e, g in DOCS]
     rem += [[f'{a} {c}', il(d) + '<br><b>12-19</b>: ' + il(FIXED[a][0]), '아주 작음', '다시 출력', ok(FIXED[a][1])] for a, c, d in OUTS]
-    rem += [['라-1 테이블 이름 확정', f'{nname} / {n}개만 확정 (회원 6, 재고 4, 상품 2). 나머지는 정의서에 후보로 적혀 있고, DB와 코드는 이미 이 이름을 쓴다', '작음', '사용자 확정', ok(False)],
-            ['라-2 확정 칸', f'빈 칸 {off:,}개. 테이블 {full}개는 모두 채워졌고 {n - full - none}개는 일부, {none}개는 전부 비어 있다. 운영 기반과 창고는 1차 확정 지시를 받은 적이 없다', '작음', '사용자 확정', ok(False)]]
+    rem += [['라-1 테이블 이름 확정', f'{nname} / {n}개만 확정 (회원, 재고 4, 상품 2). 나머지는 정의서에 후보로 적혀 있고, DB와 코드는 이미 이 이름을 쓴다. 테이블별 목록과 지시 방법은 `docs/pdf/점검표/1차_확정_준비_확인표.pdf`', '작음', '사용자 확정', ok(False)],
+            ['라-2 확정 칸', f'빈 칸 {off:,}개. 테이블 {full}개는 모두 채워졌고 {n - full - none}개는 일부, {none}개는 전부 비어 있다. 운영 기반과 창고는 1차 확정 지시를 받은 적이 없다. 빈 행 목록은 `docs/pdf/점검표/1차_확정_준비_확인표.pdf`', '작음', '사용자 확정', ok(False)]]
     # 6. 1차 정책명세 조 대조 (2026-12-19 nif 계정, 사용자 "그럼 설계랑 프론트 점검표에도 정책명세 확인표를 넣어야 되는거 아냐?" → "a")
     import articles
     from collections import Counter
