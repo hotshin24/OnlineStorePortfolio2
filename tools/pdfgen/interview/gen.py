@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-DAY = '2026-12-18'
+DAY = '2026-12-20'
 CSS = '''
 @page { size: A4 portrait; margin: 14mm 16mm; }
 * { box-sizing: border-box; }
@@ -114,7 +114,7 @@ def index(docs):
          '<li><b>먼저 세 흐름을 손으로 그립니다.</b> 주문 생성(05), 재고 예약·할당·차감(04), 결제 T1 → PG → T2(06). 질문의 절반이 여기서 나옵니다.</li>'
          '<li><b>코드를 열어 따라갑니다.</b> <code>OrderCreateService</code>, <code>StockCommitmentService</code>, <code>PaymentService</code>, <code>RefundProcessor</code> 네 파일입니다.</li>'
          '<li><b>답은 결론 → 이유 → 예 순으로</b> 30초 안에 말하고, 나머지는 꼬리 질문에서 풉니다. 외우지 말고 본인 말로 바꾸세요.</li>'
-         '<li><b>안 한 것은 안 했다고 말합니다.</b> 부하 테스트, 실제 PG·택배 연동, CI/CD, 요청 횟수 제한은 없습니다. 13번에 답이 있습니다.</li></ul>'
+         '<li><b>안 한 것은 안 했다고 말합니다.</b> 부하 테스트, 실제 PG·택배 연동, 자동 배포, 로그인 요청 횟수 제한은 없습니다. 13번에 답이 있습니다.</li></ul>'
          '<h2>외워 둘 숫자</h2><table><tr><th style="width:34%">항목</th><th>값</th></tr>' + ''.join(f'<tr><td>{il(a)}</td><td>{il(c)}</td></tr>' for a, c in FACTS) + '</table>'
          '<h2>전체 질문 목록</h2>')
     for d in docs:
