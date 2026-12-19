@@ -156,3 +156,31 @@ test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 
   await pickOption(d.getByRole("combobox", { name: /요청 관리자/ }), /wh\./);   // 등급 기준 작성 권한은 물류 역할
   await ok(page, "등급 없음 새 버전 발행", "발행");
 });
+
+test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async ({ page, admin, browserName }) => {
+  const st = await admin.pickStock(8 * 3 + browserNo(browserName));
+  await page.goto(`/stocks/${st.STOCK_ID}`);
+  const qty = page.getByRole("region", { name: "수량" });
+  await qty.getByRole("button", { name: "불량 전환" }).click();
+  const t = dialog(page, "불량 전환");
+  await t.getByRole("textbox", { name: /^수량/ }).fill("2");
+  await t.getByRole("combobox", { name: "불량 사유" }).selectOption({ index: 1 });
+  await t.getByRole("textbox", { name: /^사유 설명/ }).fill("검수에서 얼룩 발견 (화면 테스트)");
+  await ok(page, "불량 전환", "불량 전환");
+  await expect(page.getByRole("status").filter({ hasText: "불량으로 옮겼습니다 (2장)" })).toBeVisible();
+  // 수불 원장의 불량 전환 행을 1장으로 정정
+  const row = page.getByRole("region", { name: "수불 원장" }).locator("tbody tr").filter({ hasText: "불량 전환" }).first();
+  await row.getByRole("button", { name: "정정" }).click();
+  const c = dialog(page, /정정$/);
+  await c.getByRole("textbox", { name: /^고칠 수량/ }).fill("1");
+  await c.getByRole("textbox", { name: /^사유 설명/ }).fill("다시 세어 보니 1장 (화면 테스트)");
+  await ok(page, /정정$/, "정정");
+  await expect(page.getByRole("status").filter({ hasText: "2 → 1로 정정했습니다" })).toBeVisible();
+  await qty.getByRole("button", { name: "불량 해제" }).click();
+  const r = dialog(page, "불량 해제");
+  await r.getByRole("textbox", { name: /^수량/ }).fill("1");
+  await r.getByRole("textbox", { name: /^사유 설명/ }).fill("재검수 결과 정상 (화면 테스트)");
+  await ok(page, "불량 해제", "불량 해제");
+  await expect(page.getByRole("status").filter({ hasText: "정상으로 되돌렸습니다 (1장)" })).toBeVisible();
+});
+

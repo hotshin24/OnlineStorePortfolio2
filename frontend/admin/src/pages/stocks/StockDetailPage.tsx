@@ -12,6 +12,8 @@ import {
   STOCK_LEDGER_REASON, STOCK_RELEASE_REASON,
 } from "../../config/codes";
 import { DiscoveryDialog } from "./StockDialogs";
+import { DefectCorrectDialog, DefectMoveDialog } from "./DefectDialogs";
+import { DEFECT_REASON } from "../../config/codes";
 import { RegisterDialog } from "./TransferDialogs";
 import { LocationPickDialog } from "./LocationPickDialog";
 import table from "../../components/ui/Table.module.css";
@@ -25,6 +27,7 @@ export function StockDetailPage() {
   const { data: me } = useMe();
   const navigate = useNavigate();
   const [discover, setDiscover] = useState(false);
+  const [defect, setDefect] = useState<"transfer" | "release" | null>(null);
   const [move, setMove] = useState(false);
   const [pickLoc, setPickLoc] = useState(false);
   const [locNotice, setLocNotice] = useState("");
@@ -93,6 +96,12 @@ export function StockDetailPage() {
               </button>
               <button type="button" className={styles.tool} onClick={() => setMove(true)}>
                 창고 이동 등록
+              </button>
+              <button type="button" className={styles.tool} disabled={Number(s.AVAILABLE_QTY) < 1} onClick={() => setDefect("transfer")}>
+                불량 전환
+              </button>
+              <button type="button" className={styles.tool} disabled={Number(s.DEFECTIVE_QTY) < 1} onClick={() => setDefect("release")}>
+                불량 해제
               </button>
             </div>
           )}
@@ -206,7 +215,11 @@ export function StockDetailPage() {
         </section>
       )}
 
-      <Ledger stockId={stockId} me={me} />
+      <Ledger stockId={stockId} me={me} onNotice={setLocNotice} />
+      {defect && (
+        <DefectMoveDialog stockId={stockId} transfer={defect === "transfer"} max={Number(defect === "transfer" ? s.AVAILABLE_QTY : s.DEFECTIVE_QTY)}
+          onClose={() => setDefect(null)} onDone={(t) => { setDefect(null); setLocNotice(t); }} />
+      )}
 
       {move && <RegisterDialog stock={s} onClose={() => setMove(false)} onDone={(id) => navigate(`/stock-transfers/${id}`)} />}
       {pickLoc && <LocationPickDialog stock={s} onClose={() => setPickLoc(false)} onDone={(t) => { setPickLoc(false); setLocNotice(t); }} />}
@@ -294,8 +307,13 @@ function Commitments({ stockId, active, me }: { stockId: string; active: Row[]; 
   );
 }
 
+/** 불량 전환·해제 원장 사유 (정정 단추를 다는 행) */
+const DEFECT_KINDS = ["DEFECT_TRANSFER", "DEFECT_RELEASE"];
+
 /** 수불 원장: 최근부터 100행씩, 업무 일자로 거름 */
-function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
+function Ledger({ stockId, me, onNotice }: { stockId: string; me: Me | undefined; onNotice: (t: string) => void }) {
+  const [fix, setFix] = useState<{ id: number; qty: number } | null>(null);
+  const write = can(me, "INV_STOCK", "WRITE");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const q = useInfiniteQuery({
@@ -349,6 +367,7 @@ function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
                 <td>
                   {label(STOCK_LEDGER_REASON, l.STOCK_LEDGER_REASON_CD)}
                   {l.ADJUSTMENT_DETAIL_REASON_CD && <div className={styles.muted}>{label(ADJUSTMENT_DETAIL_REASON, l.ADJUSTMENT_DETAIL_REASON_CD)}</div>}
+                  {l.DEFECT_REASON_CD && <div className={styles.muted}>{label(DEFECT_REASON, l.DEFECT_REASON_CD)}</div>}
                   {l.REVERSED_STOCK_LEDGER_ID && <div className={styles.muted}>정정 (원장 #{l.REVERSED_STOCK_LEDGER_ID})</div>}
                 </td>
                 <td className={table.num}>{signed(l.NORMAL_DELTA_QTY)}</td>
@@ -375,6 +394,9 @@ function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
                     {l.CREATED_BY_TYPE_CD} {l.CREATED_BY}
                     {l.APPROVED_ADMIN_USER_ID && ` · 승인 ${l.APPROVED_ADMIN_USER_ID}`}
                   </div>
+                  {write && DEFECT_KINDS.includes(String(l.STOCK_LEDGER_REASON_CD)) && !l.REVERSED_STOCK_LEDGER_ID && (
+                    <button type="button" className={styles.toolSmall} onClick={() => setFix({ id: Number(l.STOCK_LEDGER_ID), qty: Math.abs(Number(l.DEFECTIVE_DELTA_QTY)) })}>정정</button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -386,6 +408,7 @@ function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
           더 보기
         </button>
       )}
+      {fix && <DefectCorrectDialog ledgerId={fix.id} nowQty={fix.qty} onClose={() => setFix(null)} onDone={(t) => { setFix(null); onNotice(t); }} />}
     </section>
   );
 }

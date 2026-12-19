@@ -85,3 +85,13 @@ test("없는 주소는 404 쪽과 홈으로 단추", async ({ page }) => {
   await page.getByRole("link", { name: "Back to Home" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("상세: 탭 제목·검색 설명·공유 미리 보기(Open Graph) 메타 정보", async ({ page }) => {
+  await page.goto("/category");
+  await page.locator("main a[href^='/products/']").first().click();
+  await expect(page).toHaveTitle(/ \| MONOWAVE$/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /\S/);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /\S/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\/.+\/media\//);
+});
+

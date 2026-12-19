@@ -5,7 +5,7 @@ import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { can, useMe } from "../../lib/session";
 import { isApiError } from "../../lib/api";
-import { fetchNotifications, fetchOrder, RETURNABLE, type Unmasked } from "../../lib/orders";
+import { fetchNotifications, fetchOrder, RETURNABLE, type OrderDetail, type Unmasked } from "../../lib/orders";
 import { date, dateTime, num, phone, won } from "../../lib/format";
 import {
   DELIVERY_FEE_DISCOUNT_REASON, DELIVERY_PLACE, ENTRANCE_ACCESS_METHOD, HOLD_REASON, HOLD_RELEASE_REASON, ITEM_STATUS_REASON, label, ORDER_ITEM_STATUS,
@@ -153,6 +153,7 @@ export function OrderDetailPage() {
                 : "보류한 적 없음"}
             </p>
           )}
+          {(data.resale?.styles.length ?? 0) > 0 && <ResaleBasis r={data.resale!} />}
           {canWrite && (held || HOLDABLE.includes(String(o.ORDER_STATUS_CD))) && (
             <button type="button" className={styles.tool} onClick={() => setOpen(held ? "release" : "hold")}>
               {held ? "보류 해제" : "보류 걸기"}
@@ -531,5 +532,29 @@ function Empty({ cols, text }: { cols: number; text: string }) {
         {text}
       </td>
     </tr>
+  );
+}
+
+/** 재판매 의심 근거 (IM-853, 화면 IM-890 A): 보류 구역 안, 함께 센 주문은 상세로 링크 */
+function ResaleBasis({ r }: { r: NonNullable<OrderDetail["resale"]> }) {
+  return (
+    <div className={styles.gapTop}>
+      <p className={form.small}>재판매 의심 근거: 최근 {r.periodDays}일 같은 스타일 {r.thresholdQty}개 이상 (같은 회원 또는 같은 배송지 합계)</p>
+      <div className={table.wrap}>
+        <table className={table.table}>
+          <thead><tr><th>품번</th><th className={table.num}>같은 회원</th><th className={table.num}>같은 배송지</th><th>함께 센 주문</th></tr></thead>
+          <tbody>
+            {r.styles.map((x) => (
+              <tr key={x.styleNo}>
+                <td className={table.nowrap}>{x.styleNo}</td>
+                <td className={table.num}>{x.memberQty}개</td>
+                <td className={table.num}>{x.addressQty}개</td>
+                <td>{x.orderNos.map((no, i) => <span key={no}>{i > 0 && ", "}<Link to={`/orders/${no}`}>{no}</Link></span>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

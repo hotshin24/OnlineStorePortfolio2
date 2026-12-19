@@ -36,6 +36,7 @@ import { PaymentListPage } from "./pages/payments/PaymentListPage";
 import { PaymentDetailPage } from "./pages/payments/PaymentDetailPage";
 import { RefundListPage } from "./pages/payments/RefundListPage";
 import { RefundDetailPage } from "./pages/payments/RefundDetailPage";
+import { PgSettingPage } from "./pages/payments/PgSettingPage";
 import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
@@ -148,6 +149,11 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "refund-requests", element: <RefundListPage /> },
     { path: "refund-requests/:id", element: <RefundDetailPage /> },
     { path: "payment-exceptions", element: <PaymentExceptionPage /> },
+  ],
+  PAY_PG_SETTING: [
+    { path: "pg-settings", element: <PgSettingPage /> },
+    { path: "pg-settings/card-contracts", element: <PgSettingPage /> },
+    { path: "pg-settings/code-mappings", element: <PgSettingPage /> },
   ],
   // 관리자 04 출고·배송: 출고 요청 목록·상세, 출고 작업은 상세 안 (IM-577 A)
   DLV_SHIPMENT: [

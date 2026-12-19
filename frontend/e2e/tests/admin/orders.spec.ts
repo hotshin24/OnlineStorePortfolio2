@@ -104,3 +104,12 @@ test("공급 기한 탭: 요약 3칸과 막힌 이유 거르기", async ({ page 
     await expect(some).toHaveAttribute("aria-pressed", "true");
   }
 });
+
+test("재판매 의심만 조건: 주소에 남고 목록을 다시 읽음", async ({ page }) => {
+  await page.goto("/orders");
+  await page.getByRole("checkbox", { name: "재판매 의심만" }).check();
+  await page.getByRole("button", { name: "검색" }).click();
+  await expect(page).toHaveURL(/resaleOnly=true/);
+  await expect(page.getByRole("checkbox", { name: "재판매 의심만" })).toBeChecked();
+});
+

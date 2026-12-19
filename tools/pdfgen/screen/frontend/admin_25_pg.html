@@ -1,0 +1,103 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 25 PG 설정과 보강 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
+.tree pre { font-size: 6.3pt; line-height: 1.24; }
+</style>
+
+<h1>관리자 25. PG 설정 + 보강 (주문 재판매 의심 · 재고 불량 전환 · 고객 상품 메타 정보)</h1>
+<div class="meta">확정 2026-12-19 · 구현 결정 IM-886~IM-892 (답 "a, a, a, a, a, a, b", 모두 추천안, hotshin24 계정) · API 백엔드 IM-878~IM-880(PG 설정), IM-853(재판매 의심), 불량 전환·해제, IM-858(메타 정보) · 권한 (PAY_PG_SETTING, READ·WRITE), (ORD_ORDER, READ), (INV_STOCK, WRITE)</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx  SCREENS.PAY_PG_SETTING  (경로 3개, 탭 = 경로)     config/menu.ts "회원·주문" 그룹 { PAY_PG_SETTING "PG 라우팅·카드사 계약" /pg-settings }  (IM-886 A)
+lib/pgSettings.ts   fetchPgSettings(type,pgCd,method,state) · fetchPgSetting(id) · usePgOptions() · createPg · updatePg(r,body,confirm) · deletePg(r,confirm)
+                    PG_TABS · PG_STATE · pgCodes(o, 칸 이름) · toLocal/toServer (datetime-local ↔ 서버 시각)
+
+pages/payments/PgSettingPage.tsx   /pg-settings · /pg-settings/card-contracts · /pg-settings/code-mappings   (READ 없으면 메뉴 숨김 RequireMenu)
+├ div.pageHead  h1 "PG 설정"  + (WRITE) button.toolSmall "새 라우팅 | 새 카드사 계약 | 새 코드 대응"
+├ LinkTabs[aria-label="PG 설정 유형"]  [라우팅 | 카드사 계약 | 코드 대응]                                  (IM-887 A)
+├ p.form.small  유형별 안내 (라우팅 = 우선순위가 작을수록 먼저, 시작한 행은 일부만 고침 / 계약 = 1차 결제는 읽지 않음 / 코드 대응 = 채우기)
+├ p.form.notice[role=status]  "등록했습니다. 결제 n건의 카드사 코드를 채우고 예외 m건을 완료했습니다."   (0건이면 뒤 문장 없음, IM-888 A)
+└ SplitView (공용)
+   ├ section[aria-label=목록]
+   │  ├ div.filters  SelectField "PG"(라우팅·코드 대응) · "결제 수단"(라우팅) · "상태"(라우팅·계약: 적용 중·예정·끝남)   ← ?pg ?method ?state
+   │  └ table.table  tbody tr.clickable[aria-selected] ← ?id=      GET /api/admin/pg-settings?type&amp;pgCd&amp;method&amp;state
+   │       라우팅: 범위·수단(간편결제사) | PG·MID | 순위 | 기간 | 상태 배지(+ 사용 안 함)
+   │       계약:   카드사 | 정산 방식·가맹점 번호 | 기간 | 상태
+   │       코드 대응: PG·코드 그룹 | PG 값 → 표준 코드 | 보낼 때 | 사용
+   └ section[aria-label=상세]   GET /api/admin/pg-settings/{id}  (다른 유형 행이면 "목록에서 행을 고르세요")
+      ├ div.head  h2 "{유형} #{id}" + 상태 배지 · p.sub 등록·최종 수정
+      └ SectionCard "설정"  tools(WRITE) [편집] [삭제]
+           dl  유형별 칸 + 적용 기간 + 사용 + 메모 · p.small (시작한 행) "사용·우선순위·종료·표시 이름·메모만 (IM-878 A)"
+처리 창 (공용 Dialog · DialogParts, form#pg-setting-form)
+├ PgDialog  "새 {유형}" | "{유형} #{id} 편집"   등록 POST /routings|/card-contracts|/code-mappings · 편집 PUT /{id} (바뀐 칸만 + expectUpdatedAt)
+│   라우팅: 적용 범위 · 결제 수단(통합 결제창이면 숨김) · 간편결제사(간편결제만) · PG · MID · 우선순위 · 명세서 표시 이름
+│   계약:   카드사 · 정산 방식 · 카드사 가맹점 번호(직접 정산만)
+│   코드 대응: PG · 대응 코드 그룹 · PG 쪽 값 · 표준 코드(options.standardCodes[그룹]) · 보낼 때도 씀
+│   공통: 적용 시작·종료(코드 대응 없음) · 사용 · 메모     시작한 행은 고칠 수 없는 칸 disabled
+│   409 MASTER_CHANGED → 다시 읽음
+└ DeleteDialog "{유형} #{id} 삭제"  POST /{id}/delete { expectUpdatedAt }      (사유 칸 없음: API가 받지 않음, 반영 해석)
+LastRoute (두 창 공용): 409 PG_ROUTING_LAST → div.form.alert[role=alert] 서버 문구 + 체크 "알고 그래도 저장합니다" → confirmLastRoute: true  (IM-889 A)
+고를 값 GET /api/admin/pg-settings/options : pgs(PG 업체) · codes(칸 이름 → 코드) · standardCodes(대응 그룹 → 표준 코드)</pre></div>
+<div class="side">
+<h2>보강 3곳</h2>
+<pre>관리자 02 보강 · 주문 재판매 의심 (백엔드 IM-853)
+pages/orders/OrderListPage.tsx  form.filters &gt; div.checks
+└ label.form.check  input[type=checkbox] "재판매 의심만"  ← ?resaleOnly=true  (lib/orders SEARCH_KEYS, 개인정보 다운로드 본문도 같은 조건)
+pages/orders/OrderDetailPage.tsx  section.card[aria-labelledby=sec-hold] h2 "보류"                                   (IM-890 A)
+└ ResaleBasis (응답 resale.styles가 있을 때만)
+   ├ p.form.small "재판매 의심 근거: 최근 {periodDays}일 같은 스타일 {thresholdQty}개 이상 (같은 회원 또는 같은 배송지 합계)"
+   └ table.table  품번 | 같은 회원 | 같은 배송지 | 함께 센 주문 (Link → /orders/:no)
+
+관리자 05 보강 · 재고 불량 전환·해제·정정 (백엔드 StockDefectService)                                              (IM-891 A)
+pages/stocks/StockDetailPage.tsx
+├ section.card "수량"  div.tools (INV_STOCK WRITE)
+│  ├ button.tool "불량 전환"  disabled: 판매 가능 0   → DefectMoveDialog transfer max = 판매 가능
+│  └ button.tool "불량 해제"  disabled: 불량 0        → DefectMoveDialog release  max = 불량
+└ Ledger  section.block "수불 원장"
+   ├ td 사유 + div.muted 불량 사유 (DEFECT_REASON)
+   └ td 처리 + button.toolSmall "정정"  (WRITE · 사유 DEFECT_TRANSFER·DEFECT_RELEASE · 정정 행 아님) → DefectCorrectDialog
+pages/stocks/DefectDialogs.tsx  (form#stock-defect-form, 창마다 요청 키 crypto.randomUUID → Idempotency-Key)
+├ DefectMoveDialog "불량 전환" | "불량 해제"  수량(1~max) · 불량 사유 SelectField(전환만, 7개) · 사유 설명 MemoField(필수 167자)
+│   POST /api/admin/stocks/{id}/defect-transfers | defect-releases → 안내 "… (n장). 지금 정상 x · 불량 y."
+└ DefectCorrectDialog "원장 #{id} 정정"  고칠 수량(0이면 취소) · 사유 설명   POST /api/admin/stock-defects/{ledgerId}/correction
+config/codes.ts  DEFECT_REASON (공통코드 DEFECT_REASON: 오염·파손·찢어짐·봉제·원단·인쇄·자수·부자재·기타)
+저장 뒤 useStockRefresh (수량·원장 다시 읽기), 안내는 쪽 위 p.form.notice[role=status]
+
+고객 04 보강 · 상품 메타 정보 (백엔드 IM-858)                                                                       (IM-892 B)
+app/layout.tsx  metadata.metadataBase = new URL(SITE_URL ?? "http://localhost:3001")  · title.template "%s | MONOWAVE"
+app/products/[styleNo]/page.tsx  export async function generateMetadata({ params })
+   getProductDetail(채널, 품번)  (백엔드 꺼짐 → {} 레이아웃 기본 · 없음 → "Page not found")
+   title = metaTitle ?? styleNm  · description = metaDescription ?? summaryDesc · alternates.canonical /products/{품번}
+   openGraph { type website · siteName MONOWAVE · title · description · url · images[대표 사진: THUMBNAIL → MAIN → 첫 사진] }</pre>
+<h2>확인</h2>
+<ul class="note">
+<li>화면 테스트(새 테스트 DB): pgsettings.spec 라우팅 예정 행 등록 → 우선순위 편집 → 삭제, 코드 대응 등록 → 삭제(세 브라우저 2번씩 12/12), stocks.spec 불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장, orders.spec "재판매 의심만" 조건, browse.spec 상세 쪽 제목·설명·og:image 절대 주소. 관련 묶음 전체 123 통과·2 건너뜀·1 실패(세트 되묶기, 같은 DB 두 번째 실행의 이미 알려진 흔들림).</li>
+<li>재판매 의심 근거 표는 의심 주문을 테스트로 만들기 어려워 화면으로 보지 않음.</li>
+<li>관리자 앱 tsc·oxlint·vite build, 고객 앱 tsc·eslint 통과. 백엔드 변경 없음.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:14%"><col style="width:28%"><col style="width:58%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr><tr><td>IM-886 A</td><td>PG 설정 자리</td><td>"회원·주문" 그룹에 따로 메뉴</td></tr><tr><td>IM-887 A</td><td>유형 3개 보이기</td><td>유형마다 탭(경로)과 목록 열</td></tr><tr><td>IM-888 A</td><td>채운 결제·예외 수 알림</td><td>쪽 위 안내 문구 (0건이면 숫자 없음)</td></tr><tr><td>IM-889 A</td><td>마지막 라우팅</td><td>서버가 막으면 같은 창에서 "그래도 저장"</td></tr><tr><td>IM-890 A</td><td>재판매 의심 근거 자리</td><td>"보류" 구역 안 근거 표 + 목록 조건</td></tr><tr><td>IM-891 A</td><td>불량 정정</td><td>전환·해제 + 원장 행 [정정]</td></tr><tr><td>IM-892 B</td><td>고객 메타 정보</td><td>제목·설명 + Open Graph</td></tr>
+</table>
+</div></div>

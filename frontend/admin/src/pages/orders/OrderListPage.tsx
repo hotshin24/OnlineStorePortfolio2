@@ -128,6 +128,10 @@ export function OrderListPage() {
               <input type="checkbox" checked={draft.guestOnly === "true"} onChange={(e) => set("guestOnly", String(e.target.checked))} />
               비회원만
             </label>
+            <label className={form.check}>
+              <input type="checkbox" checked={draft.resaleOnly === "true"} onChange={(e) => set("resaleOnly", String(e.target.checked))} />
+              재판매 의심만
+            </label>
           </div>
           <div className={styles.buttons}>
             <button type="submit" className={styles.search} disabled={!ready || isFetching}>

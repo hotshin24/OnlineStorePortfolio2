@@ -952,3 +952,8 @@ export const SUPPLY_TIMING: CodeList = [
   ["DUE_TODAY", "오늘"],
   ["UPCOMING", "다음 영업일"],
 ];
+
+/** 불량 사유 (공통코드 DEFECT_REASON, V24) */
+export const DEFECT_REASON: CodeList = [
+  ["STAIN", "오염"], ["DAMAGE", "파손·찢어짐"], ["SEWING", "봉제 불량"], ["FABRIC", "원단 불량"], ["PRINT", "인쇄·자수 불량"], ["HARDWARE", "부자재 불량"], ["OTHER", "기타"],
+];

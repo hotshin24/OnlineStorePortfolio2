@@ -1,10 +1,12 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { getCategories, getProductDetail, getProducts } from "@/lib/catalog";
 import { categoryHref, categoryTrail } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
-import type { Gender } from "@/lib/product";
+import type { Gender, ProductDetailData } from "@/lib/product";
+import { mediaSrc } from "@/config/site";
 import { ProductView } from "@/components/detail/ProductView";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
@@ -18,6 +20,40 @@ type Props = {
   params: Promise<{ styleNo: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+/**
+ * 검색·공유용 메타 정보 (백엔드 IM-858, 화면 IM-892 B): 제목·설명은 상세 API의 metaTitle·metaDescription(비었으면 서버가 상품명·요약 설명),
+ * Open Graph에 대표 사진(썸네일 → 메인 → 첫 사진). 사진 주소는 레이아웃의 metadataBase로 절대 주소가 된다.
+ * 백엔드가 꺼져 있으면 레이아웃 기본 제목을 쓴다.
+ */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { styleNo } = await params;
+  const channel = channelFromUserAgent((await headers()).get("user-agent"));
+  let p: (ProductDetailData & { metaTitle?: string; metaDescription?: string }) | null;
+  try {
+    p = await getProductDetail(channel, decodeURIComponent(styleNo));
+  } catch {
+    return {};
+  }
+  if (!p) return { title: "Page not found" };
+  const title = p.metaTitle ?? p.styleNm ?? styleNo;
+  const description = p.metaDescription ?? p.summaryDesc;
+  const images = (p.media ?? []).filter((m) => m.mediaKindCd !== "VIDEO" && m.mediaUrl);
+  const cover = images.find((m) => m.mediaTypeCd === "THUMBNAIL") ?? images.find((m) => m.mediaTypeCd === "MAIN") ?? images[0];
+  return {
+    title,
+    description,
+    alternates: { canonical: `/products/${p.styleNo ?? styleNo}` },
+    openGraph: {
+      type: "website",
+      siteName: "MONOWAVE",
+      title,
+      description,
+      url: `/products/${p.styleNo ?? styleNo}`,
+      images: cover ? [{ url: mediaSrc(cover.mediaUrl)!, alt: cover.alternativeTextCn ?? title }] : undefined,
+    },
+  };
+}
 
 export default function ProductPage(props: Props) {
   return (
