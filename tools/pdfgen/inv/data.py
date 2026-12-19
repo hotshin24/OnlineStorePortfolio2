@@ -1549,7 +1549,7 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
   ('SALES_LOOKBACK_MONTH_CNT','판매 실적 관측 개월 수','Sales Lookback Month Count','INT','Y','','CK (1~24)',
    '산정 연월을 포함한 직전 N개 달력월의 판매로 산정한다 (IC-455 A, IC-4 A의 "지난 3개월"). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 산정 연월 202611, 3이면 2026-09-01~11-30.'),
   cd('SALES_MEASURE_CD','등급 산정 판매 수량 기준 코드','Sales Measure Code','Y',
-     desc='판매 집계 `PRD_SALES_DAILY_STAT`의 주문 수량으로 볼지, 주문 − 취소 − 반품인 순판매 수량으로 볼지 (IC-455 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 주문 100, 취소 20, 반품 15 → 100 또는 65. 취소·반품이 어느 날짜에 잡히는지는 상품 넘김 [확인 필요].'),
+     desc='판매 집계 `PRD_SALES_DAILY_STAT`의 주문 수량으로 볼지, 주문 − 취소 − 반품인 순판매 수량으로 볼지 (IC-455 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 주문 100, 취소 20, 반품 15 → 100 또는 65. 취소·반품은 발생일(취소 처리 일시, 반품 완료 일시) 행에 잡힌다(상품 PC-337 A).'),
   cd('GRADE_COHORT_SCOPE_CD','등급 비교 대상 범위 코드','Grade Cohort Scope Code','Y',
      desc='전체 판매 SKU를 한 집단으로 비교할지 관리 분류 중분류마다 따로 비교할지 (IC-456 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 등급은 SKU 단위로 매기고 같은 SKU의 창고 행에 같은 등급을 넣는다. 예: 3개월 40장 코트는 전체에서는 C, 아우터 중분류에서는 A.'),
   cd('SALES_TIE_RULE_CD','판매 수량 동점 처리 규칙 코드','Sales Tie Rule Code','Y',

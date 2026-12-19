@@ -25,6 +25,7 @@
 - Y/N 값은 `CHAR(1)` + `CHECK (X IN ('Y','N'))`로 처리한다 (`TINYINT(1)`·`BOOLEAN`은 쓰지 않는다, MY-2 A).
 - 문자셋은 `utf8mb4`, 기본 정렬은 `utf8mb4_0900_ai_ci`다. 정확히 비교해야 하는 문자 컬럼(분류어 `_CD`, `_NO`, `_URL`, `_IP`, `_VER`, `_YM`이거나 이름에 `IDENTIFIER`·`TOKEN`·`KEY`·`TRANSACTION`·`WAYBILL`이 든 컬럼)은 `utf8mb4_bin`이고, 정의서 타입 칸에 `BIN`으로 표시한다 (MY-5 A, `tools/pdfgen/util/mysql.py`의 `binary_collation`).
 - 시간대는 한국 시간 고정: 서버·세션 `time_zone = '+09:00'` (MY-4 A).
+- 트랜잭션 격리 수준: 앱 DB 연결의 기본값은 `READ COMMITTED`다(MySQL 기본 `REPEATABLE READ`를 바꿈, binlog 형식 ROW). 일관성은 행 잠금(`FOR UPDATE`)과 조건부 UPDATE로 지키고 일관된 스냅샷에 기대지 않는다. 잠금을 기다리기 전에 잡힌 스냅샷 때문에 먼저 커밋된 변경이 안 보이던 결함을 막으려는 것이다 (구현 IM-787 A, `spring.datasource.hikari.transaction-isolation`). 여러 테이블을 한 시점으로 읽어야 하는 처리가 생기면 그 메서드만 `REPEATABLE READ`로 둔다(IM-788 A, 지금은 없음).
 - 테이블 이름 대소문자: `lower_case_table_names = 0`(리눅스), SQL에서도 대문자 이름을 그대로 쓴다 (MY-14 A).
 - CHECK는 결과가 UNKNOWN이면 통과한다(Oracle과 같음). NULL 허용 컬럼을 `=`, `⇔`, `IN`으로 비교하는 CHECK는 NULL일 때 막는지 통과시키는지를 문장에 적는다 (예: "(NULL 포함)", "수단이 NULL이면 막는다"). 일괄 `NVL`(MySQL은 `IFNULL`/`COALESCE`)은 쓰지 않는다. 뜻이 바뀌는 CHECK가 있기 때문이다. [확정, 2026-11-26 결제 컬럼 검토 PYC-80 A. 회원·상품·주문 CHECK는 각 도메인을 다시 열 때 점검]
 - NULL일 때 막아야 하는 비교는 `컬럼 IS NOT NULL AND 비교`로 쓴다. `… OR 컬럼 >= 값`만 두면 NULL이 UNKNOWN으로 통과한다. [확정, 2026-11-29 재고 컬럼 검토 IC-283 재확인 A]

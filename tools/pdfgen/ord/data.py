@@ -548,7 +548,7 @@ table(t='ORD_ORDER_ITEM_DETAIL', ko='주문 상품 상세 (할인·적립·상�
   fk('ORDER_ITEM_ID','주문 상품 식별 번호','Order Item Identifier','ORD_ORDER_ITEM','N','PK','주문 상품과 1:1. 모든 주문 상품에 만든다 (OC-231 A).'),
  ]),
  ('상태', [
-  ('ORDER_ITEM_STATUS_CD','주문 상품 상태 코드','Order Item Status Code','VARCHAR(30)','N',"'PAYMENT_PENDING'",'CK (값 목록)','정상 흐름만 둔다. 수량을 모두 채우면 끝 상태로 바꾼다 (7-2 C). 상태와 취소·반품 수량의 조합은 CHECK로 막는다 (OC-244 A). [확인 필요: 값 목록 (결정 단계)]'),
+  ('ORDER_ITEM_STATUS_CD','주문 상품 상태 코드','Order Item Status Code','VARCHAR(30)','N',"'PAYMENT_PENDING'",'CK (값 목록)','정상 흐름만 둔다. 수량을 모두 채우면 끝 상태로 바꾼다 (7-2 C). 상태와 취소·반품 수량의 조합은 CHECK로 막는다 (OC-244 A). 값 목록은 아래 값 행이다(OC-244 A로 정함).'),
   ('FINAL_STATUS_AT','끝 상태 도달 일시','Final Status Reached At',TS,'Y','','','구매 확정·취소 완료·반품 완료가 된 시각. 거래 종료일 계산 (10-9 B).'),
  ]),
  ('주문·클레임 수량', [
