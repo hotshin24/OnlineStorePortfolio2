@@ -70,6 +70,8 @@ public class StockTransferService {
 
     public record CloseResult(TransferView transfer, List<Short> shortages) {}
 
+    public record CorrectionResult(TransferView transfer, long reversalLedgerId, Long repostLedgerId, int normalDelta, int defectiveDelta) {}
+
     public record LossResult(TransferView transfer, long stockExceptionId, List<Long> ledgerIds) {}
 
     public record Detail(TransferView transfer, List<Map<String, Object>> ledgers, List<Map<String, Object>> events) {}
@@ -280,6 +282,72 @@ public class StockTransferService {
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
         outcome.stockSecured(converted.stream().map(Converted::orderItemId).toList(), now);
         return new ArrivalResult(view(mapper.findPlan(id)), in.stockLedgerId, converted, shortages, false);
+    }
+
+    // ---------------------------------------------------------------- 도착 수량 정정
+
+    /**
+     * 도착 수량 정정 (재고 IC-474 A, IC-482 A, 구현 IM-895 A). 도착 검수 원장 1행을 되돌리고(REVERSAL:) 올바른 수량으로 다시 넣는다(REPOST:).
+     * 출발 수량은 고치지 않는다(틀렸으면 실사 조정). 입고 예정을 먼저 잠그고 현재고, 입고·검수 누계와 정리 전 종료 사유를 한 문장으로 고친다.
+     * 막는 것: 수량 정리를 마친 이동(실사 조정으로), 이미 주문에 전환한 양품보다 적게, 판매 가능 수량보다 많이 줄이기, 입고 + 분실 > 출발,
+     * 늘려서 남은 확보가 더 올 수량을 넘는 경우(CK_INV_INBOUND_PLAN_TRANSFER_COMMITTED), 입고 누계 0.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CorrectionResult correctArrival(long id, long ledgerId, int good, int defective, String note) {
+        requireAdmin();
+        String n = note == null ? "" : note.strip();
+        if (n.isEmpty() || n.length() > 334) throw invalid("정정 사유는 1~334자입니다.");
+        if (good < 0 || defective < 0 || good + defective > 100_000) throw invalid("양품·불량 수는 0 이상입니다.");
+        TransferPlanRow p = locked(id);
+        if (p.qtySettledAt != null)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "수량 정리를 마친 이동은 도착 수량을 고치지 않습니다. 차이는 실사 조정으로 맞춥니다.");
+        if (!"PARTIALLY_RECEIVED".equals(p.inboundPlanStatusCd) && !"COMPLETED".equals(p.inboundPlanStatusCd))
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "도착을 받은 이동만 고칩니다.");
+        LedgerRow live = mapper.findLiveArrivalLedger(id, ledgerId);
+        if (live == null) throw invalid("이 이동의 살아 있는 도착 원장이 아닙니다: " + ledgerId);
+        int dN = good - live.normalDeltaQty, dD = defective - live.defectiveDeltaQty;
+        if (dN == 0 && dD == 0) throw invalid("바뀐 수량이 없습니다.");
+        int lost = p.transferLostQty == null ? 0 : p.transferLostQty;
+        int received = p.receivedQty + dN + dD;
+        if (received < 1) throw invalid("정정 뒤 입고 누계가 1 이상이어야 합니다. 도착을 잘못 넣었으면 실사 조정으로 맞춥니다.");
+        if (received + lost > p.transferShippedQty)
+            throw new BusinessException(ErrorCode.TRANSFER_QTY_EXCEEDED, "입고 " + received + "이 출발 수량 " + p.transferShippedQty + "을 넘습니다.");
+        int converted = mapper.sumConverted(id);
+        if (p.inspectedNormalQty + dN < converted)
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "이미 주문에 넘긴 양품 " + converted + "개보다 적게 고칠 수 없습니다.");
+        int capacity = p.transferShippedQty - lost - (p.inspectedNormalQty + p.inspectedDefectiveQty + dN + dD);
+        if (p.committedQty > capacity)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "늘리면 기다리는 주문 확보 " + p.committedQty + "개가 더 올 수량 " + capacity + "개를 넘습니다. 접수 종료 뒤 고쳐 주세요.");
+        LocalDateTime now = now();
+        stocks.lockStocks(List.of(p.stockId));
+        if (mapper.correctTransferStock(p.stockId, dN, dD, now, new IdRow(p.stockId)) == 0)
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고의 판매 가능 수량(또는 불량 수량)보다 많이 줄일 수 없습니다.");
+        LedgerRow rev = arrivalLedger(p, "REVERSAL:" + live.stockLedgerId, -live.normalDeltaQty, -live.defectiveDeltaQty, now, n);
+        rev.reversedStockLedgerId = live.stockLedgerId;
+        stocks.insertLedger(rev);
+        Long repId = null;
+        if (good + defective > 0) {
+            LedgerRow rep = arrivalLedger(p, "REPOST:" + live.stockLedgerId, good, defective, now, n);
+            rep.repostedFromStockLedgerId = live.stockLedgerId;
+            stocks.insertLedger(rep);
+            repId = rep.stockLedgerId;
+        }
+        if (mapper.correctPlanArrival(id, dN, dD, now, new IdRow(id)) == 0)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        return new CorrectionResult(view(mapper.findPlan(id)), rev.stockLedgerId, repId, dN, dD);
+    }
+
+    private static LedgerRow arrivalLedger(TransferPlanRow p, String key, int normal, int defective, LocalDateTime now, String note) {
+        LedgerRow r = new LedgerRow();
+        r.stockId = p.stockId;
+        r.stockLedgerReasonCd = "TRANSFER_IN";
+        r.ledgerKeyVal = key;
+        r.businessDt = now.toLocalDate();
+        r.normalDeltaQty = normal;
+        r.defectiveDeltaQty = defective;
+        r.inboundPlanId = p.inboundPlanId;
+        r.reasonNoteCn = note;
+        return r;
     }
 
     // ---------------------------------------------------------------- 접수 종료

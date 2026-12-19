@@ -127,6 +127,18 @@
            AND NOT (LAST_ALERT_REASON_CD &lt;=&gt; #{reason} AND LAST_ALERTED_AT &gt; #{repeatFrom})
     </update>
 
+    <!-- 자동 재시도 (BT-15 A): 건너뜀을 뺀 마지막 실행이 실패·일부 실패·중단이고, 차수가 재시도 횟수 이하이며, 끝난 뒤 간격이 지난 앱 배치 -->
+    <select id="findRetryTargets" resultType="com.shop.batch.RetryTarget">
+        SELECT r.BATCH_RUN_ID, j.JOB_CD, r.ATTEMPT_SN, r.BASE_DT
+          FROM SYS_BATCH_JOB j
+          JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = (SELECT MAX(x.BATCH_RUN_ID) FROM SYS_BATCH_RUN x
+                                                     WHERE x.BATCH_JOB_ID = j.BATCH_JOB_ID AND x.BATCH_RUN_STATUS_CD &lt;&gt; 'SKIPPED')
+         WHERE j.USE_YN = 'Y' AND j.DELETED_AT IS NULL AND j.AUTO_RETRY_CNT &gt; 0
+           AND r.BATCH_RUN_STATUS_CD IN ('FAILED', 'PARTIAL_FAILED', 'ABORTED') AND r.ATTEMPT_SN &lt;= j.AUTO_RETRY_CNT
+           AND r.ENDED_AT &gt;= #{notBefore} AND r.ENDED_AT + INTERVAL j.AUTO_RETRY_INTERVAL_MINUTE_CNT MINUTE &lt;= #{now}
+         ORDER BY r.BATCH_RUN_ID
+    </select>
+
     <select id="findResponsibleAdmin" resultType="long">
         SELECT RESPONSIBLE_ADMIN_USER_ID FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = #{jobId}
     </select>

@@ -18,6 +18,15 @@ import java.util.Map;
 @Mapper
 public interface TransferMapper {
 
+    /** 도착 수량 정정 (구현 IM-895 A) */
+    int correctPlanArrival(@Param("id") long id, @Param("normalDelta") int normalDelta, @Param("defectiveDelta") int defectiveDelta,
+                           @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.IdRow row);
+
+    int correctTransferStock(@Param("stockId") long stockId, @Param("normalDelta") int normalDelta, @Param("defectiveDelta") int defectiveDelta,
+                             @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.IdRow row);
+
+    LedgerRow findLiveArrivalLedger(@Param("id") long id, @Param("ledgerId") long ledgerId);
+
     Map<String, Object> findWarehouse(@Param("warehouseId") long warehouseId);
 
     int maxRoundNo(@Param("stockId") long stockId);

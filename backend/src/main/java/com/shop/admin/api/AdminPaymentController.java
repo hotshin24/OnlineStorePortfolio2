@@ -14,6 +14,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.payment.mapper.RefundMapper;
 import com.shop.payment.service.PaymentExceptionService;
+import com.shop.payment.service.WebhookReviewService;
 import com.shop.payment.service.PaymentExceptionService.ManualConfirm;
 import com.shop.payment.service.RefundProcessor;
 import com.shop.payment.service.RefundProcessor.ManualResult;
@@ -62,16 +63,20 @@ public class AdminPaymentController {
 
     public record InquireBody(String memo) {}
 
+    public record WebhookBody(String memo) {}
+
     private final AdminPaymentQueryService queries;
     private final PaymentExceptionService exceptions;
     private final RefundProcessor refunds;
     private final RefundMapper refundMapper;
+    private final WebhookReviewService webhooks;
     private final PiiAccessLogger accessLog;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
     public AdminPaymentController(AdminPaymentQueryService queries, PaymentExceptionService exceptions, RefundProcessor refunds,
-                                  RefundMapper refundMapper, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
+                                  RefundMapper refundMapper, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock, WebhookReviewService webhooks) {
+        this.webhooks = webhooks;
         this.queries = queries;
         this.exceptions = exceptions;
         this.refunds = refunds;
@@ -246,6 +251,38 @@ public class AdminPaymentController {
         ref.put("before", b.seenStatusCd());
         log(p, req, "PAY_REFUND_REQUEST", refundRequestId, ref);
         return r;
+    }
+
+    // ---------------------------------------------------------------- 운영 검토가 필요한 웹훅 (결제 PYC-130 A). 이름·연락처가 없어 접속 기록 없음
+
+    /** 운영 검토 필요 웹훅 목록. includeResolved면 이미 처리한 것도 */
+    @GetMapping("/pg-webhooks/reviews")
+    @AdminPermission(menu = "PAY_PAYMENT", action = "READ")
+    public List<Map<String, Object>> webhookReviews(@RequestParam(defaultValue = "false") boolean includeResolved) {
+        return webhooks.list(includeResolved);
+    }
+
+    /** 웹훅 재처리: 다음 자동 처리 때 처음부터 다시 조회·반영 */
+    @PostMapping("/pg-webhooks/{id}/reprocess")
+    @AdminPermission(menu = "PAY_PAYMENT", action = "WRITE")
+    public WebhookReviewService.Done reprocessWebhook(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody WebhookBody b) {
+        memo(b.memo());
+        return webhook(p, req, "웹훅 재처리", webhooks.reprocess(id, p.adminUserId()), b.memo());
+    }
+
+    /** 웹훅 종결: 처리하지 않고 무시로 끝냄 */
+    @PostMapping("/pg-webhooks/{id}/dismiss")
+    @AdminPermission(menu = "PAY_PAYMENT", action = "WRITE")
+    public WebhookReviewService.Done dismissWebhook(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody WebhookBody b) {
+        memo(b.memo());
+        return webhook(p, req, "웹훅 종결", webhooks.dismiss(id, p.adminUserId()), b.memo());
+    }
+
+    private WebhookReviewService.Done webhook(AdminPrincipal p, HttpServletRequest req, String work, WebhookReviewService.Done d, String memo) {
+        Map<String, Object> ref = ref(work, d.after(), d.reasonCd(), memo);
+        ref.put("before", d.before());
+        log(p, req, "PAY_PG_WEBHOOK_INBOX", d.webhookInboxId(), ref);
+        return d;
     }
 
     // ---------------------------------------------------------------- 도우미

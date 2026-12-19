@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.system.mapper.PiiBreachMapper">
+
+    <select id="maxSeqOfDay" resultType="int">
+        SELECT COALESCE(MAX(CAST(SUBSTRING(JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.incidentNo')), 13) AS UNSIGNED)), 0)
+          FROM SYS_ADMIN_ACTION_LOG l
+         WHERE l.ACTION_TYPE_CD = 'PII_BREACH_RESPONSE'
+           AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.step')) = 'DETECTED'
+           AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.incidentNo')) LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <select id="stepsOf" resultType="java.util.LinkedHashMap">
+        SELECT l.ADMIN_ACTION_LOG_ID AS adminActionLogId, l.LOGGED_AT AS loggedAt, l.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS adminNm,
+               JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.step')) AS step, l.REFERENCE_JSON AS referenceJson
+          FROM SYS_ADMIN_ACTION_LOG l
+          LEFT JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = l.ADMIN_USER_ID
+         WHERE l.ACTION_TYPE_CD = 'PII_BREACH_RESPONSE' AND l.RESULT_CD = 'SUCCESS'
+           AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.incidentNo')) = #{incidentNo}
+         ORDER BY l.LOGGED_AT, l.ADMIN_ACTION_LOG_ID
+    </select>
+
+    <select id="incidents" resultType="java.util.LinkedHashMap">
+        SELECT JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.incidentNo')) AS incidentNo,
+               MIN(l.LOGGED_AT) AS firstLoggedAt, MAX(l.LOGGED_AT) AS lastLoggedAt, COUNT(*) AS stepCnt,
+               MAX(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.step')) = 'DETECTED'
+                        THEN JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.title')) END) AS title,
+               MAX(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.step')) = 'NOTICE_SENT' THEN l.LOGGED_AT END) AS noticeSentAt
+          FROM SYS_ADMIN_ACTION_LOG l
+         WHERE l.ACTION_TYPE_CD = 'PII_BREACH_RESPONSE' AND l.RESULT_CD = 'SUCCESS'
+         GROUP BY JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.incidentNo'))
+         ORDER BY firstLoggedAt DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="downloadSubjects" resultType="long">
+        SELECT CAST(s.SUBJECT_REF_VAL AS UNSIGNED)
+          FROM SYS_PII_ACCESS_LOG a
+          JOIN SYS_PII_ACCESS_LOG_SUBJECT s ON s.PII_ACCESS_LOG_ID = a.PII_ACCESS_LOG_ID AND s.ACCESSED_AT = a.ACCESSED_AT
+         WHERE a.PII_ACCESS_LOG_ID = #{accessLogId} AND a.ACCESS_TYPE_CD = 'DOWNLOAD' AND s.SUBJECT_TYPE_CD = 'MEMBER'
+         ORDER BY 1
+    </select>
+
+    <select id="memberIds" resultType="java.util.LinkedHashMap">
+        SELECT MEMBER_NO AS memberNo, MEMBER_ID AS memberId FROM MBR_MEMBER
+         WHERE MEMBER_NO IN <foreach collection="memberNos" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+</mapper>

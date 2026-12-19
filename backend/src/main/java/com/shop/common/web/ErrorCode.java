@@ -106,12 +106,16 @@ public enum ErrorCode {
     PG_ROUTING_NOT_FOUND(HttpStatus.SERVICE_UNAVAILABLE),  // 지금 유효한 PG 라우팅 행이 없음 (1-5 A, IM-56 A)
     PAYMENT_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST),      // 다시 보낸 승인 요청의 결제 키·금액이 처음 인증과 다름
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 결제번호이거나 다른 회원의 결제
+    PII_BREACH_STATE_CONFLICT(HttpStatus.CONFLICT),        // 유출 통지 단계가 이 처리를 받지 않음: 이미 보냄, 대상 없음, 대상 수 다름 (구현 IM-899 A)
+    PG_WEBHOOK_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없는 웹훅 수신 행
+    PG_WEBHOOK_NOT_IN_REVIEW(HttpStatus.CONFLICT),         // 운영 검토 필요가 아닌 웹훅의 재처리·종결 (결제 PYC-130 A)
     PG_WEBHOOK_INVALID(HttpStatus.BAD_REQUEST),            // PG 코드 형식이 틀리거나 본문에 이벤트 종류가 없는 웹훅 (IM-78 A)
 
     // 배송
     ADMIN_ACTOR_REQUIRED(HttpStatus.FORBIDDEN),            // 창고 작업은 관리자 행위자만 (DC-83 A, IM-66 A)
     SHIPMENT_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),      // 없는 출고 요청·출고 요청 상품
     SHIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 없는 출고
+    MANUAL_CHECK_NOT_OPEN(HttpStatus.CONFLICT),            // 열려 있지 않거나 화면과 다른 출고·운송장 예외를 닫으려 함 (구현 IM-894 A)
     WAYBILL_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없는 운송장
     SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT),          // 상태가 이 처리를 받지 않음 (전이표, DC-174 A)
     CONTRACT_DOCUMENT_NOT_ISSUED(HttpStatus.CONFLICT),     // 계약 서면 교부 전이라 작업 지시를 막음 (DC-69 A, 전자상거래법 13조 2항)

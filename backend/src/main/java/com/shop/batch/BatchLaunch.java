@@ -20,6 +20,11 @@ public record BatchLaunch(String triggerCd, Long adminId, LocalDate baseDt, Long
         return new BatchLaunch("MANUAL", adminId, baseDt, null, 1);
     }
 
+    /** 자동 재시도: 관리자 없는 재실행 (배치 BT-15 A, 구현 IM-897 A) */
+    public static BatchLaunch autoRetry(LocalDate baseDt, long rerunOf, int originalAttemptSn) {
+        return new BatchLaunch("RERUN", null, baseDt, rerunOf, originalAttemptSn + 1);
+    }
+
     public static BatchLaunch rerun(long adminId, LocalDate baseDt, long rerunOf, int originalAttemptSn) {
         return new BatchLaunch("RERUN", adminId, baseDt, rerunOf, originalAttemptSn + 1);
     }

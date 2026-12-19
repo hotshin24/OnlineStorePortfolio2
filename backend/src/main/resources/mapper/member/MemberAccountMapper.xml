@@ -12,9 +12,24 @@
 
     <select id="findGuardState" resultType="com.shop.member.domain.AccountRows$GuardState">
         SELECT m.MEMBER_STATUS_CD, d.IDENTITY_REVERIFICATION_REQUIRED_YN
+               <if test="deviceId != null">, CASE WHEN (SELECT t.REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t
+                     WHERE t.PARENT_DEVICE_SESSION_ID = #{deviceId} AND t.DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'
+                     ORDER BY t.DEVICE_SESSION_ID DESC LIMIT 1) = 'ADMIN' THEN 'Y' ELSE 'N' END AS ADMIN_LOGGED_OUT_YN</if>
           FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID
          WHERE m.MEMBER_ID = #{memberId}
     </select>
+
+    <select id="findIdByMemberNo" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}
+    </select>
+
+    <select id="findTestAccountYn" resultType="string">
+        SELECT TEST_ACCOUNT_YN FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <update id="updateTestAccount">
+        UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = #{yn}, <include refid="upd"/> WHERE MEMBER_ID = #{memberId} AND TEST_ACCOUNT_YN &lt;&gt; #{yn}
+    </update>
 
     <select id="findStatus" resultType="string">
         SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}

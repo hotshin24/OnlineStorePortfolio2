@@ -46,16 +46,18 @@ public class AdminWarehouseController {
     private final WarehouseWorkService work;
     private final DeliveryCompletionService completion;
     private final WaybillShortageService shortages;
+    private final com.shop.delivery.service.FoundItemService found;
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
     private final WithdrawalReturnService returns;
 
-    public AdminWarehouseController(WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
+    public AdminWarehouseController(com.shop.delivery.service.FoundItemService found, WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
                                     DeliveryWarehouses warehouses, AdminAuthorization authz, WithdrawalReturnService returns) {
         this.returns = returns;
         this.work = work;
         this.completion = completion;
         this.shortages = shortages;
+        this.found = found;
         this.warehouses = warehouses;
         this.authz = authz;
     }
@@ -84,6 +86,9 @@ public class AdminWarehouseController {
     public record ReshipLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty) {}
 
     public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
+
+    /** 창고에서 찾은 상품 (DC-126 A, 구현 IM-896 A): 줄 하나, 수량, 찾은 내용, 화면에서 본 운송장 상품 행 버전 */
+    public record FoundItemRequest(long shipmentRequestItemId, int qty, String note, long rowVer) {}
 
     /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
@@ -157,6 +162,14 @@ public class AdminWarehouseController {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         return shortages.confirm(id, body.lines().stream().map(l -> new ShortageInput(l.shipmentRequestItemId(), l.shortageQty(),
                 l.shortageCauseCd(), l.damagedQty(), l.damageCauseCd())).toList(), body.basisDesc());
+    }
+
+    @PostMapping("/waybills/{id}/found-items")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public com.shop.delivery.service.FoundItemService.Result returnFound(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                                                        @RequestBody FoundItemRequest body) {
+        authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
+        return found.returnFound(id, body.shipmentRequestItemId(), body.qty(), body.note(), body.rowVer());
     }
 
     @PostMapping("/waybills/{id}/missing-reshipments")

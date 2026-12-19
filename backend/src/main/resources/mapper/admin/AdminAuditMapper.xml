@@ -123,6 +123,33 @@
          LIMIT 1
     </select>
 
+    <!-- 파기 결과 확인 (배치 BT-31 A, 시스템 SY-42 A): 실행이 없는 파기 작업도 0으로 나온다 -->
+    <select id="purgeRunSummary" resultType="java.util.LinkedHashMap">
+        SELECT j.JOB_CD AS jobCd, j.JOB_NM AS jobNm, j.USE_YN AS useYn,
+               COUNT(r.BATCH_RUN_ID) AS runCnt,
+               COALESCE(SUM(r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'), 0) AS succeededCnt,
+               COALESCE(SUM(r.BATCH_RUN_STATUS_CD IN ('FAILED', 'PARTIAL_FAILED', 'ABORTED')), 0) AS failedCnt,
+               COALESCE(SUM(r.BATCH_RUN_STATUS_CD = 'SKIPPED'), 0) AS skippedCnt,
+               COALESCE(SUM(r.SUCCESS_CNT), 0) AS processedCnt,
+               COALESCE(SUM(r.FAILURE_CNT), 0) AS failureItemCnt,
+               MAX(r.STARTED_AT) AS lastStartedAt
+          FROM SYS_BATCH_JOB j
+          LEFT JOIN SYS_BATCH_RUN r ON r.BATCH_JOB_ID = j.BATCH_JOB_ID AND r.STARTED_AT &gt;= #{from} AND r.STARTED_AT &lt; #{to}
+         WHERE j.PII_PURGE_YN = 'Y' AND j.DELETED_AT IS NULL
+         GROUP BY j.BATCH_JOB_ID, j.JOB_CD, j.JOB_NM, j.USE_YN
+         ORDER BY j.JOB_CD
+    </select>
+
+    <select id="findLastPurgeReview" resultType="map">
+        SELECT l.ADMIN_ACTION_LOG_ID AS adminActionLogId, l.LOGGED_AT AS loggedAt, l.ADMIN_USER_ID AS adminUserId,
+               JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.periodFrom')) AS periodFrom,
+               JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.periodTo')) AS periodTo
+          FROM SYS_ADMIN_ACTION_LOG l
+         WHERE l.LOGGED_AT &gt;= #{since} AND l.ACTION_TYPE_CD = 'PII_PURGE_REVIEW' AND l.RESULT_CD = 'SUCCESS'
+         ORDER BY l.LOGGED_AT DESC, l.ADMIN_ACTION_LOG_ID DESC
+         LIMIT 1
+    </select>
+
     <!-- ================================================================ 관리자 작업 로그 -->
     <sql id="actionWhere">
         <where>

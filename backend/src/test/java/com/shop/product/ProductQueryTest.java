@@ -326,6 +326,19 @@ class ProductQueryTest {
     }
 
     @Test
+    @DisplayName("세트 구성 (PC-109 A, PC-157 A): 세트 상세에 확인된 구성품 2개(표시 이름·낱개 링크·품절), 낱개 상세에 그 세트 링크")
+    void setLinks() throws Exception {
+        MvcResult set = detail("MW26FWPJ001", "PC");
+        assertThat(set.getResponse().getStatus()).isEqualTo(200);
+        assertThat((Integer) read(set, "$.setComponents.length()")).isEqualTo(2);
+        assertThat((List<String>) read(set, "$.setComponents[*].displayNm")).containsExactlyInAnyOrder("긴팔 상의", "밴딩 팬츠");
+        assertThat((List<String>) read(set, "$.setComponents[*].linkStyleNo")).containsExactlyInAnyOrder("MW26FWTS003", "MW26FWPT004");
+        MvcResult top = detail("MW26FWTS003", "PC");
+        assertThat((Integer) read(top, "$.setComponents.length()")).isZero();
+        assertThat((String) read(top, "$.partOfSets[0].styleNo")).isEqualTo("MW26FWPJ001");
+    }
+
+    @Test
     @Transactional
     @DisplayName("상세 이야기 콘텐츠: STORY_JSON 그대로, STYLE INFO 품번은 보이는 상품만 저장 순서대로 (PC-357 A, IM-438 A·IM-439 B)")
     void detailStory() throws Exception {

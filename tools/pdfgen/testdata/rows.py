@@ -2160,7 +2160,7 @@ R['SYS_ADMIN_ROLE'] = [dict(_AS, ROLE_ID=i, ROLE_CD=c, ROLE_NM=n, ROLE_DESC=_ROL
 _PERMS = [(m, a, n, k * 10) for k, (m, n, _sc, acts) in enumerate(_AD.MENUS, 1) for a in acts] + [(m, a, *next((n, k * 10) for k, (mm, n, _sc, _a) in enumerate(_AD.MENUS, 1) if mm == m)) for m, a in _AD.LATE_ACTIONS]  # 늦게 더한 동작 (AD-46 A, 상품 PC-354 A)
 _PERMS += [(m, a, n, (len(_AD.MENUS) + k) * 10) for k, (m, n, _sc, acts) in enumerate(_AD.LATE_MENUS, 1) for a in acts]  # 늦게 더한 메뉴 (관리자 AD-54 A, 권한 59·60번)
 _PID = {(m, a): i for i, (m, a, _n, _s) in enumerate(_PERMS, 1)}
-assert len(_PERMS) == _AD.PERMISSION_ROW_CNT == 60  # LATE_ACTIONS 포함 (AD-46 A 55, 상품 PC-354 A 56, 알림 NT-58 A 57, 관리자 AD-50 A 58), LATE_MENUS (AD-54 A 59·60)
+assert len(_PERMS) == _AD.PERMISSION_ROW_CNT == 65  # 개인정보 유출 대응 (IM-899 A 63~65), 고객 요청 처리 (AD-55 A 61·62), LATE_ACTIONS 포함 (AD-46 A 55, 상품 PC-354 A 56, 알림 NT-58 A 57, 관리자 AD-50 A 58), LATE_MENUS (AD-54 A 59·60)
 R['SYS_ADMIN_PERMISSION'] = [dict(_AS, PERMISSION_ID=i, MENU_CD=m, PERMISSION_ACTION_CD=a, MENU_NM=n, MENU_SORT_SN=s, USE_YN='Y',
                                   INTERNET_ISOLATION_REQUIRED_YN='Y' if (m, a) in _AD.ISOLATION else 'N') for i, (m, a, n, s) in enumerate(_PERMS, 1)]
 R['SYS_ADMIN_ROLE_PERMISSION'] = [dict(_AS, ROLE_ID=r, PERMISSION_ID=_PID[(m, a)]) for r, (c, _n, _sc, ps) in enumerate(_AD.ROLES, 1)
@@ -2503,6 +2503,13 @@ R['SYS_NOTIFICATION_TEMPLATE'] = [
       body='<p>#{기준일자} 기준 재판매 의심으로 보류 중인 주문이 #{보류건수}건입니다(최근 하루 #{새보류건수}건).</p><p>주문번호: #{주문번호요약}</p><p>공급 기한을 넘기지 않게 관리자 주문 화면에서 확인하고 해제하거나 취소해 주세요.</p>'),  # 재판매 의심 보류 알림 (알림 NT-69, 구현 IM-853 C)
  _tpl(37, 'DLV_DELAYED', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_delay_v1', title='[예시몰] 출고 지연 안내',
       body='주문 #{주문번호}의 출고가 늦어지고 있습니다. 출고 기한은 #{출고기한}입니다. 출발하면 운송장 번호를 알려드리겠습니다.'),  # 알림 NT-70 A, 구현 IM-870 A
+ # 38~40: 개인정보 유출 통지 (알림 NT-31 A, 구현 IM-899 A). 개인정보 보호법 34조 1항 통지 항목 5개와 사고 번호
+ _tpl(38, 'SYS_PII_BREACH_NOTICE', 'ALIMTALK', 1, start='2026-09-01 09:00:00', vendor_cd='pii_breach_v1',
+      body='[예시몰] 개인정보 유출 안내 (#{사고번호})\n유출 항목: #{유출항목}\n유출 시점: #{유출시점}\n경위: #{유출경위}\n대응 조치: #{대응조치}\n피해 구제: #{피해구제절차}\n문의: #{문의처}'),
+ _tpl(39, 'SYS_PII_BREACH_NOTICE', 'LMS', 1, start='2026-09-01 09:00:00', vendor_cd='lms_pii_breach_v1', title='[예시몰] 개인정보 유출 안내',
+      body='사고 번호 #{사고번호}\n유출 항목: #{유출항목}\n유출 시점: #{유출시점}\n경위: #{유출경위}\n대응 조치: #{대응조치}\n피해 구제: #{피해구제절차}\n문의: #{문의처}'),
+ _tpl(40, 'SYS_PII_BREACH_NOTICE', 'EMAIL', 1, start='2026-09-01 09:00:00', title='[예시몰] 개인정보 유출 안내 (#{사고번호})',
+      body='<p>고객님의 개인정보가 유출되어 알려 드립니다.</p><ul><li>유출 항목: #{유출항목}</li><li>유출 시점: #{유출시점}</li><li>경위: #{유출경위}</li><li>대응 조치: #{대응조치}</li><li>피해 구제 절차: #{피해구제절차}</li><li>문의: #{문의처}</li></ul>'),
 ]
 
 # 발송 11행. 결과 확정 행의 보관 기한 = 결과 확정 일시 + 보관 개월(법정 통지 60, 그 밖 12, NT-23 A).

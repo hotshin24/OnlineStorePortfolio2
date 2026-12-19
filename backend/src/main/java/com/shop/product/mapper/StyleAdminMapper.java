@@ -91,6 +91,13 @@ public interface StyleAdminMapper {
 
     int updateStyleBasic(StyleAdminRows.Style s);
 
+    /** 다시 낸 상품 → 맨 처음 상품 (IM-837 A) */
+    int updateOriginalStyle(StyleAdminRows.Style s);
+
+    Map<String, Object> findOriginalCandidate(@Param("styleNo") String styleNo);
+
+    List<Map<String, Object>> findGenerations(@Param("styleId") long styleId);
+
     int updateContent(StyleAdminRows.Content c);
 
     int updateSaleDetail(StyleAdminRows.SaleDetail d);

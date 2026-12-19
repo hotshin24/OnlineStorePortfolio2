@@ -78,7 +78,10 @@ public class AdminStyleController {
         }
     }
 
-    public record CreateRequest(@NotNull Long brandId, @NotNull Long seasonId, @NotNull @Valid BasicRequest basic) {}
+    public record CreateRequest(@NotNull Long brandId, @NotNull Long seasonId, @NotNull @Valid BasicRequest basic, String originalStyleNo) {}
+
+    /** originalStyleNo: 맨 처음 상품의 품번, 비우면 잇지 않음 (IM-837 A) */
+    public record OriginalStyleRequest(@NotNull Long rowVersionNo, String originalStyleNo) {}
 
     public record ContentRequest(@NotNull Long rowVersionNo, String manufacturerNm, String importerNm, JsonNode manufacturingCountry,
                                  String earliestStockManufacturedYm, JsonNode itemNotice, JsonNode careSymbol, JsonNode sizeMeasurement,
@@ -155,7 +158,7 @@ public class AdminStyleController {
     public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
         authz.requireBrands(p.adminUserId(), List.of(body.brandId()));
         requireMd(body.basic().responsibleMdAdminUserId(), body.brandId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(styles.create(p.adminUserId(), body.brandId(), body.seasonId(), body.basic().basic()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(styles.create(p.adminUserId(), body.brandId(), body.seasonId(), body.basic().basic(), body.originalStyleNo()));
     }
 
     @PutMapping("/styles/{styleId}/basic")
@@ -165,6 +168,14 @@ public class AdminStyleController {
         requireMd(body.responsibleMdAdminUserId(), brand);
         if (body.rowVersionNo() == null) throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "행 버전은 필수입니다.");
         return styles.updateBasic(p.adminUserId(), styleId, body.rowVersionNo(), body.basic());
+    }
+
+    /** 시즌을 넘겨 다시 내는 상품을 맨 처음 상품에 잇거나 끊는다 (승인 전만, IM-837 A) */
+    @PutMapping("/styles/{styleId}/original-style")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateOriginal(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody OriginalStyleRequest body) {
+        styleScope(p, styleId);
+        return styles.updateOriginal(p.adminUserId(), styleId, body.rowVersionNo(), body.originalStyleNo());
     }
 
     @PutMapping("/styles/{styleId}/content")

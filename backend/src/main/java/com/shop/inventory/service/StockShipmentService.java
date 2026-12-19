@@ -221,6 +221,50 @@ public class StockShipmentService {
         }
     }
 
+    /**
+     * 창고에서 나중에 찾은 상품 (DC-126 A, 구현 IM-896 A): 출고 원장을 되돌리고(정정·재기록) 정상 재고로 돌린다.
+     * 출고 확정 무효와 달리 같은 주문에 다시 할당하지 않는다. 그 주문은 이미 재발송을 받았거나 받을 것이라, 찾은 상품은 바로 팔 수 있는 재고다 (IC-286 A 변경).
+     * 확보 행은 그대로 둔다: 확보의 출고 수량은 "이 확보로 창고를 떠난 처리"의 기록이고, 정정은 원장이 맡는다.
+     */
+    public void returnFound(long shipmentId, List<ReverseLine> lines, String note, LocalDateTime now) {
+        record Key(long stockId, long shipmentRequestId, String reasonCd) {}
+        Map<Long, CommitmentRow> originals = new TreeMap<>();
+        for (Long id : new TreeSet<>(lines.stream().map(ReverseLine::stockCommitmentId).toList())) originals.put(id, mapper.findCommitment(id));
+        mapper.lockStocks(new TreeSet<>(originals.values().stream().map(c -> c.stockId).toList()));
+        Map<Key, Integer> qty = new LinkedHashMap<>();
+        Map<Long, Integer> qtyByStock = new TreeMap<>();
+        for (ReverseLine l : lines) {
+            long stockId = originals.get(l.stockCommitmentId()).stockId;
+            qty.merge(new Key(stockId, l.shipmentRequestId(), l.ledgerReasonCd()), l.qty(), Integer::sum);
+            qtyByStock.merge(stockId, l.qty(), Integer::sum);
+        }
+        qty.forEach((k, q) -> {
+            LedgerRow live = mapper.findLiveShipmentLedger(shipmentId, k.shipmentRequestId(), k.stockId(), k.reasonCd());
+            if (live == null || -live.normalDeltaQty < q)
+                throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH, "되돌릴 출고 원장이 없거나 수량이 모자랍니다. 출고 요청 " + k.shipmentRequestId());
+            LedgerRow rev = correction(live, now, note);
+            rev.ledgerKeyVal = "REVERSAL:" + live.stockLedgerId;
+            rev.normalDeltaQty = -live.normalDeltaQty;
+            rev.reversedStockLedgerId = live.stockLedgerId;
+            mapper.insertLedger(rev);
+            int left = -live.normalDeltaQty - q;
+            if (left > 0) {
+                LedgerRow rep = correction(live, now, note);
+                rep.ledgerKeyVal = "REPOST:" + live.stockLedgerId;
+                rep.normalDeltaQty = -left;
+                rep.repostedFromStockLedgerId = live.stockLedgerId;
+                mapper.insertLedger(rep);
+            }
+        });
+        qtyByStock.forEach((id, q) -> {
+            com.shop.inventory.domain.AdjustStockRow s = new com.shop.inventory.domain.AdjustStockRow();
+            s.stockId = id;
+            s.normalDelta = q;
+            s.now = now;
+            mapper.addReturnedStock(s);
+        });
+    }
+
     private CommitmentPlace activeOf(CommitmentRow o) {
         List<CommitmentPlace> ps = o.orderItemId != null ? mapper.findPlaces(List.of(o.orderItemId)) : mapper.findPlacesByRequestItems(List.of(o.shipmentRequestItemId));
         return ps.isEmpty() ? null : ps.getFirst();

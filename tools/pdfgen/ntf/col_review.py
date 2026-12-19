@@ -540,6 +540,10 @@ from q1219dlv3 import entry as _h1219d
 C.append(_h1219d('NT-70', 'IM-870', '알림 종류 `DLV_DELAYED` 본문과 변수',
  '본문 변수는 주문번호·출고기한 두 개(전에는 예정일). 새 예정일은 약속하지 않고 출발하면 운송장 번호를 알린다고만 적는다. 자동 발송과 관리자 다시 보내기가 같은 문구다. '
  '종류 근거 칸과 반영 대상(`DLV_SHIPMENT_REQUEST` `DELAY_NOTICED_AT`), 템플릿 9(알림톡) 본문 변경·37(LMS) 추가와 시드, 앱 변수 목록 `TemplateRules`. 종류 수·코드 번호 그대로.'))
+# 2026-12-19 1차 결제 범위를 다시 좁힘 (handoff/q1219back.py, 결제 PYC-228 A와 같은 질문, choineiu24 계정)
+from q1219back import entry as _h1219b
+C.append(_h1219b('NT-71', '환불 계좌 요청 알림을 다시 2차로', '공통코드 `NOTIFICATION_TYPE` 값 `PAY_REFUND_ACCOUNT_REQUEST` 차수',
+  'NT-67 A를 바꿈. 가상계좌와 PG 밖 계좌 송금 환불이 2차가 되어 1차에 보낼 흐름이 없다. 값 차수를 2차로, 1차 알림 종류 18개. 앱 `NotificationType`의 값은 공통코드 시드 값은 그대로 두고(쓰는 곳 없음) 차수 표시만 바꾼다.'))
 # 나중에 바뀐 결정: 첫 쪽에 빨간 변경 안내 상자 (adm/col_review.py와 같은 장치, split_decisions.py도 읽음)
 CHANGED = {
  'NT-36': '2026-12-15 배치 BT-69 A로 감시가 찾는 기준이 바뀜: 대기·실패로 남은 발송 행이 아니라 처리 결과 통지 일시가 빈 광고 동의 행을 직접 보고, 통지 요청이 없는 것과 발송이 끝나지 않은 것을 나눠 알린다. 10일·기한 컬럼 없음은 그대로다. 아래 본문은 당시 기록이다.',

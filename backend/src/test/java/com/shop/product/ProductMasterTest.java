@@ -50,6 +50,7 @@ class ProductMasterTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired ProductMasterService masters;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
 
     final Map<String, List<Map<String, Object>>> saved = new HashMap<>();
     final Map<String, List<String>> cols = new HashMap<>();
@@ -130,6 +131,25 @@ class ProductMasterTest {
         jdbc.update("UPDATE PRD_BRAND SET BRAND_SLUG_VAL = 'monowave' WHERE BRAND_ID = 1 AND BRAND_SLUG_VAL IS NULL");
         code(() -> as(MD, () -> { masters.updateBrand(MD, 1, merge(expect("PRD_BRAND", "BRAND_ID", 1), body("brandSlugVal", "mono-wave"))); return 0; }),
                 ErrorCode.MASTER_STATE_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("브랜드 고시 기본값을 바꾸면 공개된 그 브랜드 상품마다 고시 표시 버전을 같은 트랜잭션에서 새로 (사유 SOURCE_VALUE_CHANGED, PC-199 A·PC-230 A)")
+    void brandNoticeRefreshesDisplayVersion() {
+        // 표시 버전 행을 손으로 되돌리기 어려워(진행 중 버전 UK·종료 CHECK) 본문을 한 트랜잭션에서 돌리고 되돌린다. 서비스 트랜잭션은 이 트랜잭션에 합류한다
+        new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(tx -> {
+            long maxDh = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+            int published = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE WHERE BRAND_ID = 1 AND FIRST_DISPLAYED_AT IS NOT NULL", Integer.class);
+            assertThat(published).isPositive();
+            as(MD, () -> { masters.updateBrand(MD, 1, merge(expect("PRD_BRAND", "BRAND_ID", 1), body("afterServicePhoneNo", "1588-7777"))); return 0; });
+            List<Map<String, Object>> added = jdbc.queryForList("SELECT h.DISPLAY_CHANGE_REASON_CD, s.BRAND_ID FROM PRD_DISPLAY_CONTENT_HIST h JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID"
+                    + " WHERE h.DISPLAY_CONTENT_HIST_ID > ?", maxDh);
+            assertThat(added).isNotEmpty().allSatisfy(r -> assertThat(r).containsEntry("DISPLAY_CHANGE_REASON_CD", "SOURCE_VALUE_CHANGED").containsEntry("BRAND_ID", 1L));
+            long after = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+            as(MD, () -> { masters.updateBrand(MD, 1, merge(expect("PRD_BRAND", "BRAND_ID", 1), body("brandTaglineCn", "고시와 무관"))); return 0; });
+            assertThat(max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST")).isEqualTo(after);   // 고시가 아닌 칸만 바꾸면 새 버전 없음
+            tx.setRollbackOnly();
+        });
     }
 
     // ---------------------------------------------------------------- 시즌

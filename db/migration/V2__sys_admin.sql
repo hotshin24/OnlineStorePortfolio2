@@ -125,7 +125,7 @@ CREATE TABLE SYS_ADMIN_PERMISSION (
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_SYS_ADMIN_PERMISSION_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   UNIQUE KEY UK_SYS_ADMIN_PERMISSION_MENU_CD_PERMISSION_ACTION_CD (MENU_CD, PERMISSION_ACTION_CD)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 권한 (메뉴 × 동작) | Administrator Permission | (메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). 개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). 메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (ORD_ORDER, READ), (ORD_ORDER, DOWNLOAD), (INV_STOCK, WRITE). 1차 메뉴는 22개다 (AD-38 A, 정책명세 부록).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='관리자 권한 (메뉴 × 동작) | Administrator Permission | (메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). 개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). 메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (ORD_ORDER, READ), (ORD_ORDER, DOWNLOAD), (INV_STOCK, WRITE). 1차 메뉴는 25개다 (AD-38 A, AD-54 A, AD-55 A, 구현 IM-899 A, 정책명세 부록).';
 
 CREATE TABLE SYS_ADMIN_ROLE_PERMISSION (
   ROLE_ID BIGINT NOT NULL COMMENT '관리자 역할 식별 번호 | Administrator Role Identifier',

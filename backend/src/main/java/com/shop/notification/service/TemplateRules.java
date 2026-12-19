@@ -26,6 +26,7 @@ public final class TemplateRules {
     static {
         VARIABLES.put(NotificationType.ORD_ORDER_RECEIPT, Set.of("주문번호", "상품명", "결제금액"));
         VARIABLES.put(NotificationType.ORD_CONTRACT_DOCUMENT, Set.of("주문번호"));
+        VARIABLES.put(NotificationType.SYS_PII_BREACH_NOTICE, Set.of("사고번호", "유출항목", "유출시점", "유출경위", "대응조치", "피해구제절차", "문의처"));   // 개인정보 보호법 34조 1항 통지 항목 (구현 IM-899 A)
         VARIABLES.put(NotificationType.ORD_SUPPLY_DIFFICULTY, Set.of("주문번호", "상품명", "수량"));
         VARIABLES.put(NotificationType.DLV_SHIPPED, Set.of("주문번호", "운송장번호"));
         VARIABLES.put(NotificationType.DLV_DISPATCH_VOIDED, Set.of("주문번호", "운송장번호"));   // 알림 NT-65 A

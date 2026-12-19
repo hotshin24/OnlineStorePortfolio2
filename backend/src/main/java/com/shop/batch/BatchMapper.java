@@ -69,4 +69,8 @@ public interface BatchMapper {
 
     /** 담당 관리자 (없으면 null) */
     Long findResponsibleAdmin(@Param("jobId") long jobId);
+
+    /** 자동 재시도 대상 (BT-15 A). notBefore보다 먼저 끝난 실패는 다시 하지 않는다 */
+    java.util.List<RetryTarget> findRetryTargets(@org.apache.ibatis.annotations.Param("now") java.time.LocalDateTime now,
+                                                 @org.apache.ibatis.annotations.Param("notBefore") java.time.LocalDateTime notBefore);
 }

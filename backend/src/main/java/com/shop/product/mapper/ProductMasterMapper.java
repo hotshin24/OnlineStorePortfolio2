@@ -56,6 +56,9 @@ public interface ProductMasterMapper {
     /** 브랜드 전체 담당 범위 (PC-353 A: 새 브랜드는 전체 범위만) */
     int countAllBrandScope(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
 
+    /** 고객에게 공개된 적 있는 그 브랜드 스타일 (고시 표시 버전을 바꿀 대상, PC-199 A) */
+    List<Long> publishedStyleIds(@Param("brandId") long brandId);
+
     /** 사용 중인 라인 수 (잠금 읽기, IM-485 A) */
     int countActiveLines(@Param("parentId") long parentId);
 

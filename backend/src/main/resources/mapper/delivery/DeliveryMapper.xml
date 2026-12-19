@@ -459,7 +459,7 @@
                wi.DAMAGED_QTY, wi.SHORTAGE_CONFIRMED_AT, wi.SHORTAGE_CONFIRMED_ADMIN_USER_ID, wi.SHORTAGE_CAUSE_CD, wi.DAMAGE_CAUSE_CD,
                wi.SHORTAGE_CONFIRM_BASIS_DESC, wi.SHORTAGE_RESHIPPED_QTY, wi.DAMAGE_RESHIPPED_QTY, wi.WHOLE_BOX_RESHIPPED_QTY,
                wi.UNDELIVERED_CANCELED_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER,
-               i.ORDER_ITEM_ID, r.ORDER_ID, i.SKU_ID, i.BUNDLE_DELIVERY_YN, i.REQUEST_REASON_CD
+               i.ORDER_ITEM_ID, r.ORDER_ID, i.SKU_ID, i.BUNDLE_DELIVERY_YN, i.REQUEST_REASON_CD, wi.STOCK_COMMITMENT_ID, r.SHIPMENT_REQUEST_ID
           FROM DLV_WAYBILL_ITEM wi
           JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
           JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = i.SHIPMENT_REQUEST_ID
@@ -467,6 +467,16 @@
          ORDER BY wi.SHIPMENT_REQUEST_ITEM_ID
            FOR UPDATE OF wi
     </select>
+
+    <!-- 창고에서 찾은 상품 (DC-126 A, 구현 IM-896 A): 출고 되돌림 수량 누계와 최근 일시. 확정 미수령 이하는 CK가 지킨다 -->
+    <update id="addShipmentReversed">
+        UPDATE DLV_WAYBILL_ITEM
+           SET SHIPMENT_REVERSED_QTY = SHIPMENT_REVERSED_QTY + #{qty},
+               SHIPMENT_REVERSED_AT = #{now},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE WAYBILL_ID = #{waybillId} AND SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId} AND ROW_VER = #{expectRowVer}
+    </update>
 
     <!-- 다시 확정은 덮어쓰기 (DC-73 B), 직전 값은 고치기 전 확정 미수령 (DC-162 A). 사고 연결은 2차라 비워 둔다 (IM-128 A) -->
     <update id="updateWaybillShortage">

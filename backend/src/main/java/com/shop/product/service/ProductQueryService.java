@@ -147,10 +147,26 @@ public class ProductQueryService {
             }
         }
         d.storyStyles = storyStyles(now, channel, d.story);
+        setLinks(now, channel, d);
         Set<Long> colorIds = d.colors.stream().map(x -> x.styleColorId).collect(Collectors.toSet());
         d.media = mapper.findMedia(now, channel.name(), d.styleId).stream()
                 .filter(m -> m.styleColorId == null || colorIds.contains(m.styleColorId)).toList();
         return d;
+    }
+
+    /** 세트 구성품과 이 상품이 든 세트 (상품 PC-109 A, PC-157 A) */
+    private void setLinks(LocalDateTime now, SalesChannel channel, ProductDetail d) {
+        Set<Long> skuIds = d.colors.stream().flatMap(c -> c.skus.stream()).map(k -> k.skuId).collect(Collectors.toSet());
+        if (skuIds.isEmpty()) return;
+        d.setComponents = mapper.findSetComponents(now, channel.name(), skuIds);
+        if (!d.setComponents.isEmpty()) {
+            Map<Long, Availability> av = stock.availability(d.setComponents.stream().map(x -> x.componentSkuId).collect(Collectors.toSet()));
+            for (ProductDetail.SetComponent x : d.setComponents) {
+                Availability a = av.get(x.componentSkuId);
+                x.soldOut = a == null || a.soldOut();
+            }
+        }
+        d.partOfSets = mapper.findPartOfSets(now, channel.name(), skuIds);
     }
 
     private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();

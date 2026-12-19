@@ -255,9 +255,39 @@
                PROCESSED_AT = #{processedAt}, RETRY_CNT = #{retryCnt}, NEXT_RETRY_AT = #{nextRetryAt}, MATCHED_PAYMENT_ID = #{matchedPaymentId},
                LAST_FAILURE_STAGE_CD = #{lastFailureStageCd}, LAST_FAILURE_CODE_VAL = #{lastFailureCodeVal},
                REVIEW_REQUIRED_AT = #{reviewRequiredAt},
+               <!-- 다시 운영 검토 필요가 되면 앞선 검토 완료 표시를 비운다 (PYC-130 A) -->
+               REVIEW_RESOLVED_AT = CASE WHEN #{webhookProcessingStatusCd} = 'NEEDS_REVIEW' THEN NULL ELSE REVIEW_RESOLVED_AT END,
+               REVIEW_RESOLVER_ADMIN_USER_ID = CASE WHEN #{webhookProcessingStatusCd} = 'NEEDS_REVIEW' THEN NULL ELSE REVIEW_RESOLVER_ADMIN_USER_ID END,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PG_WEBHOOK_INBOX_ID = #{pgWebhookInboxId} AND LAST_ATTEMPT_AT = #{claimedAt}
     </update>
+
+    <!-- 운영 검토 목록 (IX 운영 검토 목록, PYC-130 A) -->
+    <select id="findWebhookReviews" resultType="map">
+        SELECT w.PG_WEBHOOK_INBOX_ID, w.PG_CD, w.WEBHOOK_EVENT_TYPE_VAL, w.RECEIVED_AT, w.WEBHOOK_PROCESSING_STATUS_CD, w.WEBHOOK_PROCESSING_REASON_CD,
+               w.RETRY_CNT, w.PAYMENT_NO, w.PG_TRANSACTION_NO, w.PG_EVENT_STATUS_VAL, w.LAST_FAILURE_STAGE_CD, w.LAST_FAILURE_CODE_VAL,
+               w.DUPLICATE_RECEIPT_CNT, w.REVIEW_REQUIRED_AT, w.REVIEW_RESOLVED_AT,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = w.REVIEW_RESOLVER_ADMIN_USER_ID) AS REVIEW_RESOLVER_ADMIN_NM,
+               p.PAYMENT_STATUS_CD, (SELECT o.ORDER_NO FROM ORD_ORDER o WHERE o.ORDER_ID = p.ORDER_ID) AS ORDER_NO
+          FROM PAY_PG_WEBHOOK_INBOX w
+          LEFT JOIN PAY_PAYMENT p ON p.PAYMENT_NO = w.PAYMENT_NO
+         WHERE w.WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW' <if test="includeResolved">OR w.REVIEW_RESOLVED_AT IS NOT NULL</if>
+         ORDER BY w.WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW' DESC, w.REVIEW_REQUIRED_AT, w.PG_WEBHOOK_INBOX_ID
+         LIMIT #{limit}
+    </select>
+
+    <update id="resolveWebhookReview">
+        UPDATE PAY_PG_WEBHOOK_INBOX
+           SET WEBHOOK_PROCESSING_STATUS_CD = #{webhookProcessingStatusCd},
+               WEBHOOK_PROCESSING_REASON_CD = CASE WHEN #{webhookProcessingStatusCd} = 'IGNORED' THEN WEBHOOK_PROCESSING_REASON_CD END,
+               RETRY_CNT = CASE WHEN #{webhookProcessingStatusCd} = 'RECEIVED' THEN 0 ELSE RETRY_CNT END,
+               NEXT_RETRY_AT = CASE WHEN #{webhookProcessingStatusCd} = 'RECEIVED' THEN #{reviewResolvedAt} END,
+               PROCESSED_AT = CASE WHEN #{webhookProcessingStatusCd} = 'IGNORED' THEN #{reviewResolvedAt} END,
+               REVIEW_RESOLVED_AT = #{reviewResolvedAt}, REVIEW_RESOLVER_ADMIN_USER_ID = #{reviewResolverAdminUserId},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PG_WEBHOOK_INBOX_ID = #{pgWebhookInboxId} AND WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW'
+    </update>
+
     <!-- 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A): 완료되지 않은 환불 요청 수 (실패·보류도 돈을 돌려주지 못한 것이라 센다) -->
     <select id="countOpenMemberRefunds" resultType="int">
         SELECT COUNT(*) FROM PAY_REFUND_REQUEST r

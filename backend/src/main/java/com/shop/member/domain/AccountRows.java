@@ -29,6 +29,8 @@ public final class AccountRows {
     public static class GuardState {
         public String memberStatusCd;
         public String identityReverificationRequiredYn;
+        /** 이 기기의 마지막 리프레시 토큰을 관리자가 폐기했으면 Y (IM-885 B) */
+        public String adminLoggedOutYn;
     }
 
     /** 이메일 로그인 행: 비밀번호·재설정 토큰·잠금 (구현 IM-371 A~IM-375 A) */

@@ -4,6 +4,8 @@ import com.shop.admin.query.AdminQueryService;
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
+import com.shop.admin.web.PiiQuery;
+import com.shop.admin.query.PiiAccessLogger;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderHoldService;
 import com.shop.order.service.OrderHoldService.Done;
@@ -50,7 +52,10 @@ public class AdminOrderController {
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminOrderController(OrderHoldService holds, AdminQueryService queries, ActionLogWriter actionLog, Clock clock) {
+    private final PiiAccessLogger accessLog;
+
+    public AdminOrderController(OrderHoldService holds, AdminQueryService queries, ActionLogWriter actionLog, Clock clock, PiiAccessLogger accessLog) {
+        this.accessLog = accessLog;
         this.holds = holds;
         this.queries = queries;
         this.actionLog = actionLog;
@@ -88,6 +93,7 @@ public class AdminOrderController {
 
     @PutMapping("/delivery-address")
     @AdminPermission(menu = "ORD_ORDER", action = "WRITE")
+    @PiiQuery(type = "UPDATE", fixedReason = "ORDER_DELIVERY")
     public Map<String, Object> changeAddress(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String orderNo,
                                              @Valid @RequestBody AddressBody b) {
         Done d = holds.changeAddress(orderNo, b.address(), b.memo(),
@@ -97,7 +103,10 @@ public class AdminOrderController {
         ref.put("changedItems", d.changedItems());   // 바꾸기 전 값은 처리 기록에만 암호화해 남긴다 (IM-405 A, IM-456 A)
         ref.put("memo", b.memo());
         log(p, req, "UPDATE", ref, d.orderId());
-        return queries.order(orderNo).body();
+        // 개인정보 수정도 접속 기록에 남긴다. 사유는 묻지 않고 일에 맞게 채운다 (시스템 SY-9 A, 구현 IM-900 A)
+        AdminQueryService.Result o = queries.order(orderNo);
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "UPDATE", "ORD_ORDER", o.subject(), o.condition(), null);
+        return o.body();
     }
 
     private void log(AdminPrincipal p, HttpServletRequest req, String typeCd, Map<String, Object> ref, long orderId) {

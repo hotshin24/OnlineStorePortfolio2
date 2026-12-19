@@ -31,6 +31,13 @@
         </choose>
     </select>
 
+    <select id="refundDueCounts" resultType="map">
+        SELECT COALESCE(SUM(REFUND_DUE_DT &lt; #{today}), 0) AS OVERDUE, COALESCE(SUM(REFUND_DUE_DT = #{today}), 0) AS TODAY,
+               COALESCE(SUM(REFUND_DUE_DT &gt; #{today}), 0) AS SOON
+          FROM PAY_REFUND_REQUEST
+         WHERE REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED' AND REFUND_DUE_DT &lt;= #{next}
+    </select>
+
     <select id="failureCounts" resultType="map">
         SELECT COUNT(*) AS TOTAL, COALESCE(SUM(PAYMENT_FAILURE_REASON_CD = 'OTHER'), 0) AS OTHER_CNT
           FROM PAY_PAYMENT

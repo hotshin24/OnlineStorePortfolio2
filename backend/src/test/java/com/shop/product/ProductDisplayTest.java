@@ -392,9 +392,11 @@ class ProductDisplayTest {
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", first.batchRunId);   // 하루 한 번 작업이라 같은 날 두 번째 정기 실행은 건너뜀 (BT-14 A, 구현 IM-432 A)
         jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = STYLE_ID WHERE STYLE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = '2026-11-01 10:00:00' WHERE STYLE_ID = ?", STYLE);   // 고시 이력은 지운 상태
+        jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = 1 WHERE STYLE_ID = 2");   // 맨 처음 상품이 또 다른 상품을 가리킴 (IM-837 A)
         BatchRunRow run = batch.dailyCheck();
+        jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = NULL WHERE STYLE_ID = 2");
         Map<String, Long> now = checks(run);
-        assertThat(now.get("SELF_REFERENCE")).isEqualTo(base.get("SELF_REFERENCE") + 1);
+        assertThat(now.get("SELF_REFERENCE")).isEqualTo(base.get("SELF_REFERENCE") + 2);
         assertThat(now.get("DISPLAY_MISSING")).isEqualTo(base.get("DISPLAY_MISSING") + 1);
         assertThat(run.resultSummaryJson).contains("PRD_STYLE:1").contains("PRD_STYLE:3");
         assertThat(jdbc.queryForObject("SELECT ORIGINAL_STYLE_ID FROM PRD_STYLE WHERE STYLE_ID = 1", Long.class)).isEqualTo(1L);

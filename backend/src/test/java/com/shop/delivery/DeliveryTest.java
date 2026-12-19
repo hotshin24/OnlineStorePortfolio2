@@ -82,6 +82,7 @@ class DeliveryTest {
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
+    @Autowired com.shop.delivery.service.DeliveryManualCheckService manualChecks;
     @Autowired FakeCarrierClient carrier;
     @Autowired com.shop.delivery.service.WarehouseUndoService undo;
     @Autowired com.shop.order.service.OrderHoldService orderHolds;
@@ -316,6 +317,14 @@ class DeliveryTest {
         assertThat(blocked.blockedReasonCd()).isEqualTo("PACK_NOT_VERIFIED");
         assertThat(jdbc.queryForObject("SELECT SHIPMENT_MANUAL_CHECK_REASON_CD FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", String.class, s.shipmentId))
                 .isEqualTo("PACK_NOT_VERIFIED");
+        // 예외 처리 완료 (DC-25 A, IM-894 A): 화면에서 본 사유가 다르면 막고, 맞으면 완료 일시만 채우고 사유는 남김. 두 번째는 막음
+        assertThatThrownBy(() -> manualChecks.resolveShipment(s.shipmentId, "STOCK_MISMATCH"))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MANUAL_CHECK_NOT_OPEN));
+        assertThat(manualChecks.resolveShipment(s.shipmentId, "PACK_NOT_VERIFIED")).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT SHIPMENT_MANUAL_CHECK_REASON_CD FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND MANUAL_CHECK_RESOLVED_AT IS NOT NULL",
+                String.class, s.shipmentId)).isEqualTo("PACK_NOT_VERIFIED");
+        assertThatThrownBy(() -> manualChecks.resolveShipment(s.shipmentId, "PACK_NOT_VERIFIED"))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MANUAL_CHECK_NOT_OPEN));
 
         long stock = stockId(1, 1);
         Map<String, Object> st0 = jdbc.queryForMap("SELECT NORMAL_QTY, ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = ?", stock);

@@ -32,6 +32,8 @@ public class WaybillShortageLine extends Audited {
     public Long skuId;
     public String bundleDeliveryYn;
     public String requestReasonCd;
+    public Long stockCommitmentId;
+    public long shipmentRequestId;
 
     public long expectRowVer;
 }

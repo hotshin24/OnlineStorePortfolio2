@@ -266,6 +266,40 @@ class StyleAdminTest {
     }
 
     @Test
+    @DisplayName("다시 낸 상품 연결(IM-837 A): 승인된 같은 브랜드 상품만, 다시 낸 상품을 고르면 맨 처음 품번을 알려 주며 400, 끊기, 승인 뒤에는 409, 상세에 이은 상품 목록")
+    void originalStyle() {
+        String first = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class);
+        Created c = as(MD, () -> styles.create(MD, BRAND, SEASON, basic(null), first));
+        long id = c.styleId();
+        assertThat(l(style(id).get("ORIGINAL_STYLE_ID"))).isEqualTo(1L);
+        assertThat(((List<?>) styles.detail(id).get("generations")).stream().map(g -> ((Map<?, ?>) g).get("STYLE_NO").toString()).toList())
+                .containsExactly(first, c.styleNo());
+        // 승인된 적 없는 상품, 없는 품번, 자기 자신, 다른 브랜드
+        assertError(() -> as(MD, () -> styles.create(MD, BRAND, SEASON, basic(null), c.styleNo())), ErrorCode.STYLE_INPUT_INVALID);
+        assertError(() -> as(MD, () -> styles.updateOriginal(MD, id, 0, "MW00XXXX999")), ErrorCode.STYLE_INPUT_INVALID);
+        assertError(() -> as(MD, () -> styles.updateOriginal(MD, id, 0, c.styleNo())), ErrorCode.STYLE_INPUT_INVALID);
+        jdbc.update("UPDATE PRD_STYLE SET BRAND_ID = 2 WHERE STYLE_ID = 1");
+        try {
+            assertError(() -> as(MD, () -> styles.updateOriginal(MD, id, 0, first)), ErrorCode.STYLE_INPUT_INVALID);
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET BRAND_ID = 1 WHERE STYLE_ID = 1");
+        }
+        // 2번이 1번을 다시 낸 상품이면 2번 대신 1번을 고르라고 알린다
+        jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = 1 WHERE STYLE_ID = 2");
+        try {
+            String second = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 2", String.class);
+            assertThat(assertError(() -> as(MD, () -> styles.updateOriginal(MD, id, 0, second)), ErrorCode.STYLE_INPUT_INVALID).getMessage()).contains(first);
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = NULL WHERE STYLE_ID = 2");
+        }
+        Saved off = as(MD, () -> styles.updateOriginal(MD, id, 0, null));
+        assertThat(style(id).get("ORIGINAL_STYLE_ID")).isNull();
+        assertThat((List<?>) styles.detail(id).get("generations")).isEmpty();
+        as(MD, () -> styles.updateOriginal(MD, id, off.rowVersionNo(), first));
+        assertError(() -> as(MD, () -> styles.updateOriginal(MD, 1, l(style(1).get("ROW_VERSION_NO")), null)), ErrorCode.STYLE_NOT_EDITABLE);
+    }
+
+    @Test
     @DisplayName("동시성 ① 같은 시즌·중분류 품번 동시 발급: 시즌 행 잠금으로 001·002")
     void concurrentCreate() throws Exception {
         List<String> nos = run2(() -> as(MD, () -> styles.create(MD, BRAND, SEASON, basic(null))).styleNo(),
@@ -317,6 +351,10 @@ class StyleAdminTest {
                 .andExpect(status().isCreated());
         mvc.perform(kim.with(get("/api/admin/styles/" + id)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.style.STYLE_NO").value("MW27SSKN001")).andExpect(jsonPath("$.colors.length()").value(1));
+        mvc.perform(kim.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/styles/" + id + "/original-style"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rowVersionNo\": 0, \"originalStyleNo\": \""
+                                + jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class) + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rowVersionNo").value(1));
         mvc.perform(kim.with(post("/api/admin/styles/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         mvc.perform(kim.with(get("/api/admin/styles")).param("keyword", "MW27SS"))

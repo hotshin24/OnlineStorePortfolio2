@@ -49,8 +49,11 @@ public class AdminAuditController {
     private final AdminAuditService audit;
     private final PiiAccessLogger accessLog;
     private final com.shop.admin.service.AdminAuthorization auth;
+    private final com.shop.admin.query.PurgeReviewService purges;
 
-    public AdminAuditController(AdminAuditService audit, PiiAccessLogger accessLog, com.shop.admin.service.AdminAuthorization auth) {
+    public AdminAuditController(AdminAuditService audit, PiiAccessLogger accessLog, com.shop.admin.service.AdminAuthorization auth,
+                                com.shop.admin.query.PurgeReviewService purges) {
+        this.purges = purges;
         this.audit = audit;
         this.accessLog = accessLog;
         this.auth = auth;
@@ -122,6 +125,24 @@ public class AdminAuditController {
         ReviewCompleted r = audit.completeReview(p.adminUserId(), b == null ? null : b.from(), b == null ? null : b.to(), b == null ? null : b.actionCn(),
                 req.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
+    }
+
+    /** 개인정보 파기 결과 확인 요약 (배치 BT-31 A): 파기 작업마다 실행·성공·실패·처리 건수. 개인정보가 없어 접속 기록 없음 */
+    @GetMapping("/pii-purge-review")
+    @AdminPermission(menu = "SYS_PII_ACCESS_LOG", action = "READ")
+    public com.shop.admin.query.PurgeReviewService.Summary purgeReview(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return purges.summary(from, to);
+    }
+
+    /** 파기 결과 확인 완료: 작업 로그 PII_PURGE_REVIEW 1행 (시스템 SY-42 A), 201 */
+    @PostMapping("/pii-purge-review/complete")
+    @AdminPermission(menu = "SYS_PII_ACCESS_LOG", action = "WRITE")
+    public ResponseEntity<com.shop.admin.query.PurgeReviewService.Completed> completePurgeReview(@AuthenticationPrincipal AdminPrincipal p,
+                                                                                               @RequestBody ReviewBody b, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(purges.complete(p.adminUserId(), b == null ? null : b.from(), b == null ? null : b.to(),
+                b == null ? null : b.actionCn(), req.getRemoteAddr()));
     }
 
     /** 관리자 작업 로그 목록 (화면 ⑦) */

@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 결제 감시 PAY_MONITOR (결제 PYC-217 A, 배치 BT-55 A, 구현 IM-330 A·IM-332 A·IM-333 A·IM-335 A).
@@ -174,5 +175,62 @@ class PaymentMonitorTest {
         clock.set(NOW.plusMinutes(15));   // 같은 날 다음 구간에도 다시 보내지 않음
         monitor.monitor();
         assertThat(keys("OTHER_FAILURE_RATE")).hasSize(n);
+    }
+
+    @Test
+    @DisplayName("환불 기한 (IM-893 A): 끝나지 않은 환불 요청의 기한이 다음 영업일 안이면 09시 뒤 첫 감시에서 받는 사람마다 하루 1건, 같은 날 다시 보내지 않음, 09시 전에는 보내지 않음")
+    void refundDue() {
+        Map<String, Object> saved = jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_ID = 2");
+        try {
+            jdbc.update("UPDATE PAY_REFUND_REQUEST SET REFUND_REQUEST_STATUS_CD = 'REQUESTED', COMPLETED_AT = NULL, REFUND_DUE_DT = '2026-11-23',"
+                    + " PAYMENT_REFUND_COMPLETED_AMT = 0, POINT_RESTORE_COMPLETED_AMT = 0, DEPOSIT_RESTORE_COMPLETED_AMT = 0, NEXT_PROCESS_AT = '2026-12-31 00:00:00' WHERE REFUND_REQUEST_ID = 2");   // 11-20(금) 다음 영업일 11-23(월)
+            clock.set(LocalDateTime.of(2026, 11, 20, 8, 55));
+            monitor.monitor();
+            assertThat(keys("REFUND_DUE")).isEmpty();
+            clock.set(LocalDateTime.of(2026, 11, 20, 9, 0));
+            monitor.monitor();
+            int n = notifications.activeAdminsWithPermission("PAY_PAYMENT", "WRITE").size();
+            assertThat(keys("REFUND_DUE")).hasSize(n).allMatch(k -> k.startsWith("PAY_MONITOR_ALERT:REFUND_DUE:20261120:"));
+            clock.set(LocalDateTime.of(2026, 11, 20, 9, 5));
+            monitor.monitor();
+            assertThat(keys("REFUND_DUE")).hasSize(n);
+        } finally {
+            jdbc.update("UPDATE PAY_REFUND_REQUEST SET REFUND_REQUEST_STATUS_CD = ?, COMPLETED_AT = ?, REFUND_DUE_DT = ?, PAYMENT_REFUND_COMPLETED_AMT = ?,"
+                    + " POINT_RESTORE_COMPLETED_AMT = ?, DEPOSIT_RESTORE_COMPLETED_AMT = ?, NEXT_PROCESS_AT = ? WHERE REFUND_REQUEST_ID = 2",
+                    saved.get("REFUND_REQUEST_STATUS_CD"), saved.get("COMPLETED_AT"), saved.get("REFUND_DUE_DT"), saved.get("PAYMENT_REFUND_COMPLETED_AMT"),
+                    saved.get("POINT_RESTORE_COMPLETED_AMT"), saved.get("DEPOSIT_RESTORE_COMPLETED_AMT"), saved.get("NEXT_PROCESS_AT"));
+        }
+    }
+
+    @Autowired com.shop.payment.service.WebhookReviewService reviews;
+
+    @Test
+    @DisplayName("웹훅 운영 검토 (PYC-130 A): 재처리는 수신으로 되돌리고 재시도 0·다음 처리 = 지금, 종결은 무시·처리 일시, 둘 다 검토 완료 일시·관리자. 검토 필요가 아니면 409")
+    void webhookReview() {
+        Map<String, Object> saved = jdbc.queryForMap("SELECT * FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = 1");
+        String cols = "WEBHOOK_PROCESSING_STATUS_CD, WEBHOOK_PROCESSING_REASON_CD, RETRY_CNT, NEXT_RETRY_AT, PROCESSED_AT, REVIEW_REQUIRED_AT, REVIEW_RESOLVED_AT, REVIEW_RESOLVER_ADMIN_USER_ID";
+        try {
+            String review = "UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW', WEBHOOK_PROCESSING_REASON_CD = 'RETRY_EXHAUSTED', RETRY_CNT = 5,"
+                    + " NEXT_RETRY_AT = NULL, PROCESSED_AT = NULL, REVIEW_REQUIRED_AT = '2026-11-20 22:00:00', REVIEW_RESOLVED_AT = NULL, REVIEW_RESOLVER_ADMIN_USER_ID = NULL"
+                    + " WHERE PG_WEBHOOK_INBOX_ID = 1";
+            jdbc.update(review);
+            assertThat(reviews.list(false)).isNotEmpty();
+            var r = reviews.reprocess(1, 1);
+            assertThat(r.after()).isEqualTo("RECEIVED");
+            assertThat(jdbc.queryForMap("SELECT " + cols + " FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = 1"))
+                    .containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "RECEIVED").containsEntry("RETRY_CNT", 0).containsEntry("NEXT_RETRY_AT", NOW)
+                    .containsEntry("REVIEW_RESOLVED_AT", NOW).containsEntry("WEBHOOK_PROCESSING_REASON_CD", null);
+            assertThatThrownBy(() -> reviews.dismiss(1, 1)).isInstanceOf(com.shop.common.web.BusinessException.class);
+            jdbc.update(review);
+            var d = reviews.dismiss(1, 1);
+            assertThat(d.after()).isEqualTo("IGNORED");
+            assertThat(jdbc.queryForMap("SELECT " + cols + " FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = 1"))
+                    .containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "IGNORED").containsEntry("WEBHOOK_PROCESSING_REASON_CD", "RETRY_EXHAUSTED").containsEntry("PROCESSED_AT", NOW);
+        } finally {
+            jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = ?, WEBHOOK_PROCESSING_REASON_CD = ?, RETRY_CNT = ?, NEXT_RETRY_AT = ?, PROCESSED_AT = ?,"
+                            + " REVIEW_REQUIRED_AT = ?, REVIEW_RESOLVED_AT = ?, REVIEW_RESOLVER_ADMIN_USER_ID = ? WHERE PG_WEBHOOK_INBOX_ID = 1",
+                    saved.get("WEBHOOK_PROCESSING_STATUS_CD"), saved.get("WEBHOOK_PROCESSING_REASON_CD"), saved.get("RETRY_CNT"), saved.get("NEXT_RETRY_AT"),
+                    saved.get("PROCESSED_AT"), saved.get("REVIEW_REQUIRED_AT"), saved.get("REVIEW_RESOLVED_AT"), saved.get("REVIEW_RESOLVER_ADMIN_USER_ID"));
+        }
     }
 }

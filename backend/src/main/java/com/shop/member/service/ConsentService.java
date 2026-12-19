@@ -56,6 +56,23 @@ public class ConsentService {
 
     @Transactional
     public List<ConsentView> change(long memberId, List<Change> changes, String channelCd, String requestIp) {
+        apply(memberId, changes, "MY_PAGE", channelCd, requestIp);
+        return views(current(memberId));
+    }
+
+    /**
+     * 고객센터가 고객 대신 광고 수신을 거부한다 (구현 IM-883 A). 동의는 대신 넣지 않는다. 경로 ADMIN_PROXY, 채널과 IP는 고객 것이 아니라 비운다.
+     *
+     * @return 이번에 거부로 바뀐 항목 (이미 거부면 빈 목록)
+     */
+    @Transactional
+    public List<String> refuseAds(long memberId, java.util.Collection<String> items) {
+        if (items == null || items.isEmpty() || !ConsentItems.ADS.containsAll(items))
+            throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "광고 수신 항목만 대신 거부할 수 있습니다.");
+        return apply(memberId, items.stream().distinct().map(i -> new Change(i, false, null)).toList(), "ADMIN_PROXY", null, null);
+    }
+
+    private List<String> apply(long memberId, List<Change> changes, String pathCd, String channelCd, String requestIp) {
         Set<String> seen = new HashSet<>();
         for (Change c : changes) {
             if (!ConsentItems.EDITABLE.contains(c.item()) || !seen.add(c.item()))
@@ -88,13 +105,13 @@ public class ConsentService {
             boolean agreed = "Y".equals(e.getValue());
             ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(item).setAgreedYn(e.getValue())
                     .setTermsVer(agreed && ConsentItems.VERSIONED_OPTIONAL.contains(item) ? version(item) : null)
-                    .setConsentChangedAt(now).setConsentPathCd("MY_PAGE").setChannelCd(channelCd).setRequestIp(requestIp)
+                    .setConsentChangedAt(now).setConsentPathCd(pathCd).setChannelCd(channelCd).setRequestIp(requestIp)
                     .setNoticeSentAt(old != null && ConsentItems.NOTICE_CARRIED.contains(item) ? old.getNoticeSentAt() : null);
             consents.insert(row);
             changed.add(new AdConsentNotices.Changed(row, before));
         }
         notices.request(memberId, changed);
-        return views(current(memberId));
+        return changed.stream().map(c -> c.row().getConsentItemCd()).toList();
     }
 
     private String version(String item) {

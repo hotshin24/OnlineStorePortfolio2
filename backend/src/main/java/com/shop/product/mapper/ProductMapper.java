@@ -31,6 +31,14 @@ public interface ProductMapper {
     List<ProductDetail.Color> findColors(@Param("now") LocalDateTime now, @Param("styleId") long styleId);
 
     /** STYLE INFO 품번 → 보이는 상품 (구현 IM-439 B) */
+    /** 세트 SKU의 확인된 구성품 (PC-109 A, PC-157 A) */
+    List<ProductDetail.SetComponent> findSetComponents(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                       @Param("setSkuIds") java.util.Collection<Long> setSkuIds);
+
+    /** 이 SKU들을 구성품으로 가진, 세트 구매 링크 Y이고 보이는 세트 (PC-157 A) */
+    List<ProductDetail.StoryStyle> findPartOfSets(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                   @Param("skuIds") java.util.Collection<Long> skuIds);
+
     List<ProductDetail.StoryStyle> findStoryStyles(@Param("now") LocalDateTime now, @Param("channel") String channel,
                                                    @Param("styleNos") java.util.Collection<String> styleNos);
 

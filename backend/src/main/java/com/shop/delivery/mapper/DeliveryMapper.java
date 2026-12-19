@@ -139,6 +139,8 @@ public interface DeliveryMapper {
     /** 확정 칸 7개(수량 3, 일시·관리자·원인 2·근거). 행 버전이 읽은 그대로일 때만 */
     int updateWaybillShortage(WaybillShortageLine row);
 
+    int addShipmentReversed(com.shop.delivery.domain.FoundItemRow row);
+
     /** 미수령 보충 재발송 수량 캐시 더하기 (id = 운송장, id2 = 요청 상품). 확정 미수령 이하일 때만 (CK_DLV_WAYBILL_ITEM_RESHIPPED_QTY) */
     int addShortageReshippedQty(ItemQtyChange change);
 

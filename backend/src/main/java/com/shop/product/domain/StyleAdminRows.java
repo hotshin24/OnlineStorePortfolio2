@@ -31,6 +31,7 @@ public final class StyleAdminRows {
         public String pcExposureYn;
         public String mobileWebExposureYn;
         public String appExposureYn;
+        public Long originalStyleId;
         public Long rowVersionNo;
     }
 

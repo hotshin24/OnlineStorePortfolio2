@@ -26,6 +26,8 @@ public class WebhookInboxRow extends Audited {
     public String lastFailureStageCd;
     public String lastFailureCodeVal;
     public LocalDateTime reviewRequiredAt;
+    public LocalDateTime reviewResolvedAt;
+    public Long reviewResolverAdminUserId;
     public String pgEventStatusVal;
     public LocalDateTime pgEventOccurredAt;
     public String pgTransmissionIdVal;

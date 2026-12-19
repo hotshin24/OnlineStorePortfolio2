@@ -130,7 +130,7 @@ table(t='SYS_ADMIN_ROLE', ko='관리자 역할', en='Administrator Role',
 table(t='SYS_ADMIN_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Administrator Permission',
  desc='(메뉴, 동작)마다 1행 (AD-8 A). 접근 권한을 업무에 필요한 최소 범위로 나눠 준다 (안전성 확보조치 기준 5조 1항). '
       '개인정보 원문 보기와 다운로드도 동작 값이다 (AD-9 A). 권한 행은 코드(화면)와 함께 Flyway 시드로 넣고 화면에서 고치지 않는다 (AD-12 A). '
-      '메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (`ORD_ORDER`, `READ`), (`ORD_ORDER`, `DOWNLOAD`), (`INV_STOCK`, `WRITE`). 1차 메뉴는 22개다 (AD-38 A, 정책명세 부록).',
+      '메뉴 계층(대·중 메뉴)은 메뉴 코드 이름과 표시 순서로 화면에서만 다룬다. 예: (`ORD_ORDER`, `READ`), (`ORD_ORDER`, `DOWNLOAD`), (`INV_STOCK`, `WRITE`). 1차 메뉴는 25개다 (AD-38 A, AD-54 A, AD-55 A, 구현 IM-899 A, 정책명세 부록).',
  basis='선행 16-2 B, AD-8 A, AD-9 A, AD-12 A, 안전성 확보조치 기준 5조 1항',
  pk='대리 PK `AUTO_INCREMENT`',
  delete='지우지 않음. 메뉴를 내리면 배포가 `USE_YN = N` (AD-12 A). 권한 변경 이력과 역할-권한 매핑이 가리킨다',
@@ -493,14 +493,18 @@ LATE_ACTIONS = [('INV_STOCK', _A),  # 실사 조정·관리자 정정·이동 �
                 ('ORD_ORDER', _W)]  # 주문 보류 걸기·해제, 출고 요청 뒤 배송지 변경 (AD-50 A, 2026-12-13). 반품 확인은 (DLV_SHIPMENT, WRITE) + 담당 창고 (AD-51 A)
 assert all(m in _mn and x not in _mn[m] and x in {y[0] for y in CODES['PERMISSION_ACTION_CD']} for m, x in LATE_ACTIONS)
 # AD-54 A (2026-12-19): 메뉴 목록 뒤에 더한 메뉴. 권한 ID는 늦게 더한 동작 뒤에 이어 매기고(권한 59·60번), 최고 관리자에게만 준다(반영 해석). MENUS 튜플은 그대로 둔다.
-LATE_MENUS = [('PAY_PG_SETTING', 'PG 라우팅·카드사 계약', '없음', (_R, _W))]  # PG 라우팅·카드사 계약·코드 대응 행 등록 (결제 PG 선택 조, 결제 PYC-220 재확인 A로 수단 6개 라우팅)
+LATE_MENUS = [('PAY_PG_SETTING', 'PG 라우팅·카드사 계약', '없음', (_R, _W)),  # PG 라우팅·카드사 계약·코드 대응 행 등록 (결제 PG 선택 조)
+              ('MBR_REQUEST', '고객 요청 처리', '없음', (_R, _W)),  # 모든 기기 로그아웃·탈퇴 대리 접수·광고 수신 대리 거부, 회원 상세의 단추 (AD-55 A, 구현 IM-882 A)
+              ('SYS_PII_BREACH', '개인정보 유출 대응', '없음', (_R, _W, _A))]  # 사고 등록·통지 대상·단계 기록은 개인정보 보호 담당, 발송(승인)은 최고 관리자 (시스템 SY-44 A, 구현 IM-899 A)  # 모든 기기 로그아웃·탈퇴 대리 접수·광고 수신 대리 거부, 회원 상세의 단추 (AD-55 A, 구현 IM-882 A)
 assert not {m for m, *_x in LATE_MENUS} & set(_mn)
 MENU_ACTIONS = {m: tuple(a) + tuple(x for mm, x in LATE_ACTIONS if mm == m) for m, a in _mn.items()}
 MENU_ACTIONS.update({m: tuple(a) for m, _n, _s, a in LATE_MENUS})
-ALL_MENUS = MENUS + LATE_MENUS  # 정책명세 부록·설명서가 읽는 1차 메뉴 전체 (23개)
+ALL_MENUS = MENUS + LATE_MENUS  # 정책명세 부록·설명서가 읽는 1차 메뉴 전체 (25개)
 PERMISSION_ROW_CNT = sum(len(a) for a in MENU_ACTIONS.values())
 # 늦게 더한 동작을 받는 역할 (최고 관리자는 늦게 더한 동작을 모두 받는다). ROLES 튜플은 그대로 두고 여기서 합친다 (상품 PC-354 A)
-LATE_GRANTS = {'SUPER_ADMIN': list(LATE_ACTIONS) + [(m, x) for m, _n, _s, a in LATE_MENUS for x in a], 'PRICE_APPROVER': [('PRD_MASTER', _A)], 'CUSTOMER_SERVICE': [('ORD_ORDER', _W)]}  # AD-50 A: 고객 응대에 주문 쓰기
+LATE_GRANTS = {'SUPER_ADMIN': list(LATE_ACTIONS) + [(m, x) for m, _n, _s, a in LATE_MENUS for x in a], 'PRICE_APPROVER': [('PRD_MASTER', _A)], 'CUSTOMER_SERVICE': [('ORD_ORDER', _W), ('MBR_REQUEST', _R), ('MBR_REQUEST', _W)], 'PRIVACY_OFFICER': [('SYS_PII_BREACH', _R), ('SYS_PII_BREACH', _W)]}  # AD-50 A: 고객 응대에 주문 쓰기, AD-55 A: 고객 요청 처리
 ROLE_ACTIONS = {r: {m: tuple(a) + tuple(x for mm, x in LATE_GRANTS.get(r, []) if mm == m) for m, a in p.items()} for r, _n, _s, p in ROLES}
 for _m, _n, _s, _a in LATE_MENUS: ROLE_ACTIONS['SUPER_ADMIN'][_m] = tuple(_a)
+for _r, _g in LATE_GRANTS.items():  # 역할에 없던 메뉴를 늦게 준 경우 (AD-55 A)
+    for _m in dict.fromkeys(m for m, _x in _g): ROLE_ACTIONS[_r].setdefault(_m, tuple(x for mm, x in _g if mm == _m))
 assert all(m in ROLE_ACTIONS[r] or r == 'SUPER_ADMIN' for r, g in LATE_GRANTS.items() for m, _x in g)

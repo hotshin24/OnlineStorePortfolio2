@@ -292,6 +292,38 @@ class StockTransferTest {
         assertThat(c.transfer().settledAt()).isNotNull();
     }
 
+    @Test
+    @DisplayName("도착 수량 정정 (IM-895 A): 원장 되돌림·재기록, 현재고·입고 누계 함께. 출발 넘김 409, 접수 종료 뒤 정정으로 입고 = 출발이면 정리까지(FULL_RECEIPT), 정리 뒤는 409")
+    void correctArrival() {
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 5, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 4));
+        long id = t.inboundPlanId();
+        ArrivalResult r = as(() -> transfers.arrive(id, 3, 0, UUID.randomUUID().toString()));
+        int ichBefore = normal(t.toStockId());
+        assertError(() -> as(() -> transfers.correctArrival(id, r.ledgerId(), 5, 0, "다시 셈")), ErrorCode.TRANSFER_QTY_EXCEEDED);   // 5 > 출발 4
+        assertError(() -> as(() -> transfers.correctArrival(id, r.ledgerId(), 3, 0, "다시 셈")), ErrorCode.TRANSFER_INPUT_INVALID);  // 바뀐 것 없음
+        var c1 = as(() -> transfers.correctArrival(id, r.ledgerId(), 2, 1, "검수표 다시 봄: 1장은 불량"));
+        assertThat(c1.normalDelta()).isEqualTo(-1);
+        assertThat(c1.defectiveDelta()).isEqualTo(1);
+        assertThat(c1.transfer().receivedQty()).isEqualTo(3);
+        assertThat(c1.transfer().inspectedNormalQty()).isEqualTo(2);
+        assertThat(c1.transfer().inspectedDefectiveQty()).isEqualTo(1);
+        assertThat(normal(t.toStockId())).isEqualTo(ichBefore - 1);
+        // 같은 원장은 한 번만: 다음 정정은 재기록 행을 고친다
+        assertError(() -> as(() -> transfers.correctArrival(id, r.ledgerId(), 3, 0, "x")), ErrorCode.TRANSFER_INPUT_INVALID);
+        var close = as(() -> transfers.close(id));
+        assertThat(close.transfer().closeReasonCd()).isEqualTo("TRANSFER_SHORTAGE");
+        assertThat(close.transfer().settledAt()).isNull();
+        var c2 = as(() -> transfers.correctArrival(id, c1.repostLedgerId(), 3, 1, "한 장 더 찾음"));
+        assertThat(c2.transfer().receivedQty()).isEqualTo(4);
+        assertThat(c2.transfer().closeReasonCd()).isEqualTo("FULL_RECEIPT");
+        assertThat(c2.transfer().lostQty()).isEqualTo(0);
+        assertThat(c2.transfer().settledAt()).isNotNull();
+        assertError(() -> as(() -> transfers.correctArrival(id, c2.repostLedgerId(), 2, 1, "x")), ErrorCode.TRANSFER_STATE_CONFLICT);
+        assertThat(jdbc.queryForObject("SELECT SUM(NORMAL_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? AND STOCK_ID = ?", Integer.class, id, t.toStockId()))
+                .isEqualTo(3);
+    }
+
     // ---------------------------------------------------------------- 조회 (관리자 06)
 
     @Test

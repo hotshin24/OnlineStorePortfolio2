@@ -101,10 +101,14 @@ public class ProductMasterService {
     private final StatusHistory history;
     private final Clock clock;
     private final com.shop.common.code.CodeCache codes;
+    private final DisplayPublisher publisher;
+    private final DisplayVersioner versioner;
 
     public ProductMasterService(ProductMasterMapper mapper, AdminAuthorization auth, DataChangeLog changes, StatusHistory history, Clock clock,
-                                com.shop.common.code.CodeCache codes) {
+                                com.shop.common.code.CodeCache codes, DisplayPublisher publisher, DisplayVersioner versioner) {
         this.codes = codes;
+        this.publisher = publisher;
+        this.versioner = versioner;
         this.mapper = mapper;
         this.auth = auth;
         this.changes = changes;
@@ -179,6 +183,11 @@ public class ProductMasterService {
             if (!wasEmpty) sets.put("NOTICE_DEFAULT_VERSION_NO", ((Number) r.get("NOTICE_DEFAULT_VERSION_NO")).intValue() + 1);
         }
         apply(BRAND, "BRAND_ID", id, r, sets, null, now);
+        // 고시 기본값이 바뀌면 공개된 그 브랜드 상품의 고시 표시 버전을 같은 트랜잭션에서 바꾼다 (PC-199 A, PC-230 A).
+        // 라인은 고시 기본값을 물려받지 않아(PC-222 A) 이 브랜드 행을 쓰는 스타일만. 스타일 ID 순으로 잠근다
+        if (NOTICE.stream().anyMatch(sets::containsKey))
+            for (long styleId : mapper.publishedStyleIds(id))
+                versioner.refresh(publisher.lock(styleId), new DisplayVersioner.Meta("SOURCE_VALUE_CHANGED", "브랜드 고시 기본값 변경", adminId, null, null));
     }
 
     /** 중지 (PC-225 A, PC-226 A, PC-228 A): 사유 필수, 사용 중인 라인이 있으면 상위 브랜드는 중지 불가 */

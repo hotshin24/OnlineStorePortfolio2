@@ -42,11 +42,33 @@
     <insert id="insertStyle" useGeneratedKeys="true" keyProperty="styleId">
         INSERT INTO PRD_STYLE (STYLE_NO, STYLE_NM, BRAND_ID, SEASON_ID, CATEGORY_ID, TARGET_GENDER_CD, STYLE_OPERATION_TYPE_CD, STYLE_COMPOSITION_TYPE_CD,
                                PIECE_QTY, TAXATION_TYPE_CD, SALE_START_AT, SALE_END_AT, DISPLAY_START_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN,
-                               APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                               APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_USER_ID, ORIGINAL_STYLE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{styleNo}, #{styleNm}, #{brandId}, #{seasonId}, #{categoryId}, #{targetGenderCd}, #{styleOperationTypeCd}, #{styleCompositionTypeCd},
                 #{pieceQty}, #{taxationTypeCd}, #{saleStartAt}, #{saleEndAt}, #{displayStartAt}, #{pcExposureYn}, #{mobileWebExposureYn},
-                #{appExposureYn}, #{responsibleMdAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{appExposureYn}, #{responsibleMdAdminUserId}, #{originalStyleId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <!-- 다시 낸 상품 → 맨 처음 상품 (PC-21 B, IM-837 A) -->
+    <update id="updateOriginalStyle">
+        UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = #{originalStyleId}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+         WHERE STYLE_ID = #{styleId} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <select id="findOriginalCandidate" resultType="map">
+        SELECT s.STYLE_ID, s.BRAND_ID, s.FIRST_REGISTRATION_APPROVED_AT, o.STYLE_NO AS ORIGINAL_STYLE_NO
+          FROM PRD_STYLE s LEFT JOIN PRD_STYLE o ON o.STYLE_ID = s.ORIGINAL_STYLE_ID
+         WHERE s.STYLE_NO = #{styleNo}
+    </select>
+
+    <select id="findGenerations" resultType="map">
+        SELECT g.STYLE_ID, g.STYLE_NO, g.STYLE_NM, g.SEASON_ID, n.SEASON_CD, g.SALE_STATUS_CD, CASE WHEN g.ORIGINAL_STYLE_ID IS NULL THEN 'Y' ELSE 'N' END AS ORIGINAL_YN
+          FROM PRD_STYLE s
+          JOIN PRD_STYLE g ON g.STYLE_ID = COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID) OR g.ORIGINAL_STYLE_ID = COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID)
+          JOIN PRD_SEASON n ON n.SEASON_ID = g.SEASON_ID
+         WHERE s.STYLE_ID = #{styleId}
+           AND (s.ORIGINAL_STYLE_ID IS NOT NULL OR EXISTS (SELECT 1 FROM PRD_STYLE x WHERE x.ORIGINAL_STYLE_ID = s.STYLE_ID))
+         ORDER BY g.ORIGINAL_STYLE_ID IS NOT NULL, g.STYLE_ID
+    </select>
 
     <insert id="insertContent">
         INSERT INTO PRD_STYLE_CONTENT (STYLE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
@@ -183,7 +205,7 @@
         SELECT STYLE_ID, STYLE_NO, STYLE_NM, BRAND_ID, SEASON_ID, CATEGORY_ID, TARGET_GENDER_CD, STYLE_OPERATION_TYPE_CD, STYLE_COMPOSITION_TYPE_CD,
                PIECE_QTY, STYLE_STAGE_CD, REGISTRATION_STATUS_CD, SALE_STATUS_CD, FIRST_REGISTRATION_APPROVED_AT, FIRST_SALE_STARTED_AT,
                LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_APPLY_END_AT, TAXATION_TYPE_CD, SALE_START_AT, SALE_END_AT, DISPLAY_START_AT,
-               FIRST_DISPLAYED_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_USER_ID, ROW_VERSION_NO
+               FIRST_DISPLAYED_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_USER_ID, ORIGINAL_STYLE_ID, ROW_VERSION_NO
           FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
     </select>
 

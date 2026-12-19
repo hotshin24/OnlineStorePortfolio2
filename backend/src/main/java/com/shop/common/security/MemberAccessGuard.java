@@ -6,8 +6,11 @@ package com.shop.common.security;
  */
 public interface MemberAccessGuard {
 
-    /** @return 막으면 거절 이유, 통과면 null */
-    Denial check(long memberId, String method, String path);
+    /**
+     * @param deviceId 토큰의 기기 행 ID (없으면 null)
+     * @return 막으면 거절 이유, 통과면 null
+     */
+    Denial check(long memberId, Long deviceId, String method, String path);
 
     record Denial(com.shop.common.web.ErrorCode code, String detail) {}
 }

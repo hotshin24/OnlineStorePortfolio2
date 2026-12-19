@@ -3,7 +3,9 @@ package com.shop.batch;
 import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.common.actor.ActorContext;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -24,6 +26,8 @@ import java.util.stream.Collectors;
  *       개인정보 파기 작업은 여유 0 (BT-27 A).</li>
  *   <li>연속 실패: 끝난 실행(건너뜀 제외) 최근 n개가 모두 실패·일부 실패·중단이면. 개인정보 파기 작업은 n = 1 (BT-27 A).</li>
  *   <li>멈춘 작업: 사용 중지한 지 24시간이 지나면 다시 켤 때까지 하루에 한 번 알림 (구현 IM-655 A).</li>
+ *   <li>자동 재시도: 작업 행의 재시도 횟수·간격대로, 실패로 끝난 마지막 실행을 관리자 없는 재실행으로 다시 돌린다 (BT-15 A, 구현 IM-897 A).
+ *       감시가 5분마다 보므로 간격보다 최대 5분 늦다. 재시도까지 모두 실패하면 연속 실패 알림이 간다.</li>
  * </ol>
  * 알림은 작업 행 마지막 알림 칸을 조건부 UPDATE로 잡은 트랜잭션에서만 요청한다(같은 사유는 재알림 간격 안에 한 번, 감시가 둘이어도 한 번).
  * 찾은 건은 테이블에 남기지 않는다 (BT-16 A). 작업 1건 = 트랜잭션 1개.
@@ -43,8 +47,13 @@ public class BatchMonitorService {
     private final BatchAlerts alerts;
     private final BatchPolicy props;
     private final TransactionTemplate tx;
+    private final BatchJobs jobBodies;
+    private final ThreadPoolTaskExecutor executor;
 
-    public BatchMonitorService(BatchRunner runner, BatchMapper mapper, BatchAlerts alerts, BatchPolicy props, PlatformTransactionManager tm) {
+    public BatchMonitorService(BatchRunner runner, BatchMapper mapper, BatchAlerts alerts, BatchPolicy props, PlatformTransactionManager tm,
+                               BatchJobs jobBodies, @Qualifier("batchManualExecutor") ThreadPoolTaskExecutor executor) {
+        this.jobBodies = jobBodies;
+        this.executor = executor;
         this.runner = runner;
         this.mapper = mapper;
         this.alerts = alerts;
@@ -94,6 +103,16 @@ public class BatchMonitorService {
         ctx.each(found, f -> f.job.jobCd + ":" + f.reason, f -> handle(ctx, f, now) ? Outcome.SUCCESS : Outcome.SKIPPED);
         ctx.each(mapper.findStoppedJobs(now.minusHours(STOPPED_ALERT_HOURS)), j -> j.jobCd + ":" + BatchAlerts.STOPPED_TOO_LONG,
                 j -> remindStopped(ctx, j, now) ? Outcome.SUCCESS : Outcome.SKIPPED);
+        ctx.each(mapper.findRetryTargets(now, now.minusDays(1)), t -> t.jobCd + ":AUTO_RETRY:" + t.batchRunId, t -> retry(ctx, t));
+    }
+
+    /** 감시가 자기 잠금을 쥔 채 긴 배치를 돌리지 않게 관리자 실행과 같은 스레드에 맡긴다. 이미 재실행됐으면 실행기가 건너뛴다 */
+    private Outcome retry(BatchContext ctx, RetryTarget t) {
+        if (!jobBodies.contains(t.jobCd)) return Outcome.SKIPPED;
+        BatchLaunch launch = BatchLaunch.autoRetry(t.baseDt, t.batchRunId, t.attemptSn);
+        executor.execute(() -> BatchRunner.withLaunch(launch, () -> jobBodies.run(t.jobCd)));
+        ctx.count("auto_retries");
+        return Outcome.SUCCESS;
     }
 
     /**

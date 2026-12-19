@@ -120,6 +120,10 @@
         SELECT COUNT(*) FROM PRD_STYLE WHERE BRAND_ID = #{brandId} AND FIRST_DISPLAYED_AT IS NOT NULL
     </select>
 
+    <select id="publishedStyleIds" resultType="long">
+        SELECT STYLE_ID FROM PRD_STYLE WHERE BRAND_ID = #{brandId} AND FIRST_DISPLAYED_AT IS NOT NULL ORDER BY STYLE_ID
+    </select>
+
     <select id="countLiveSeasonStyles" resultType="int">
         SELECT COUNT(*) FROM PRD_STYLE WHERE SEASON_ID = #{seasonId} AND STYLE_STAGE_CD &lt;&gt; 'DROPPED'
     </select>

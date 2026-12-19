@@ -3,6 +3,7 @@ package com.shop.payment.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.common.time.BusinessCalendar;
 import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
@@ -18,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -34,6 +36,8 @@ import java.util.Map;
  *   <li>보관 기한(12개월)이 지나도 처리가 끝나지 않은 웹훅(운영 검토 필요 포함)이 1건이라도 있으면 하루 한 번 (PYC-152 A, 구현 IM-609 A):
  *       정리 작업 PAY_WEBHOOK_INBOX_PURGE는 이 행을 남기고, 알림은 여기서 보낸다. 키 PAY_MONITOR_ALERT:WEBHOOK_OVER_RETENTION:{yyyyMMdd}:{관리자 ID}</li>
  *   <li>받는 사람: 효력 있는 역할로 (PAY_PAYMENT, WRITE)를 가진 사용 중 관리자, 없으면 (SYS_BATCH, READ) 관리자 (구현 IM-332 A)</li>
+ *   <li>법정 환급 기한이 다음 영업일 안이거나 이미 지난, 끝나지 않은 환불 요청이 있으면 09시부터 하루 한 번 (결제 PYC-144 A, 구현 IM-893 A):
+ *       관리자마다 1건으로 묶고, 끝날 때까지 날마다 다시 알린다. 키 PAY_MONITOR_ALERT:REFUND_DUE:{yyyyMMdd}:{관리자 ID}</li>
  * </ul>
  * 같은 키는 알림 요청이 한 번만 만든다(발송 키 UK). 데이터는 세기만 하고 고치지 않는다.
  */
@@ -43,9 +47,13 @@ public class PaymentMonitorService {
     public static final String JOB = "PAY_MONITOR";
     public static final List<String> BACKLOG_ITEMS = List.of("UNKNOWN_APPROVAL", "UNKNOWN_CANCEL", "WEBHOOK_BACKLOG", "REFUND_RETRY_BACKLOG");
     public static final String OLD_WEBHOOK_ITEM = "WEBHOOK_OVER_RETENTION";
+    public static final String REFUND_DUE_ITEM = "REFUND_DUE";
+    /** 환불 기한 알림을 보내는 시각 (이 시각 뒤 첫 감시) */
+    static final int REFUND_DUE_HOUR = 9;
     public static final String RATE_ITEM = "OTHER_FAILURE_RATE";
     static final Map<String, String> LABEL = Map.of("UNKNOWN_APPROVAL", "결과 불명 승인", "UNKNOWN_CANCEL", "결과 불명 취소",
-            "WEBHOOK_BACKLOG", "웹훅 미처리", "REFUND_RETRY_BACKLOG", "환불 재시도 대기", RATE_ITEM, "기타 실패 비율", OLD_WEBHOOK_ITEM, "보관 기한 지난 미처리 웹훅");
+            "WEBHOOK_BACKLOG", "웹훅 미처리", "REFUND_RETRY_BACKLOG", "환불 재시도 대기", RATE_ITEM, "기타 실패 비율", OLD_WEBHOOK_ITEM, "보관 기한 지난 미처리 웹훅",
+            REFUND_DUE_ITEM, "환불 기한 임박·지남");
     private static final DateTimeFormatter MIN = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter SHOW = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -56,9 +64,11 @@ public class PaymentMonitorService {
     private final NotificationService notifications;
     private final PaymentMonitorPolicy props;
     private final TransactionTemplate tx;
+    private final BusinessCalendar calendar;
 
     public PaymentMonitorService(BatchRunner runner, PaymentMonitorMapper mapper, NotificationService notifications,
-                                 PaymentMonitorPolicy props, PlatformTransactionManager tm) {
+                                 PaymentMonitorPolicy props, PlatformTransactionManager tm, BusinessCalendar calendar) {
+        this.calendar = calendar;
         this.runner = runner;
         this.mapper = mapper;
         this.notifications = notifications;
@@ -87,6 +97,7 @@ public class PaymentMonitorService {
         // 보관 기한이 지난 미처리 웹훅 (하루 한 번, IM-609 A). 정리 작업과 같은 경계: 수신 일시 < 오늘 0시 − 보관 개월
         long old = mapper.countBacklog(OLD_WEBHOOK_ITEM, now.toLocalDate().minusMonths(props.webhookRetentionMonths()).atStartOfDay());
         if (old > 0) note(ctx, OLD_WEBHOOK_ITEM, old, alert(OLD_WEBHOOK_ITEM, now.toLocalDate().format(DAY), old, "1건, 수신 뒤 " + props.webhookRetentionMonths() + "개월 넘은 행", now));
+        if (now.getHour() >= REFUND_DUE_HOUR) refundDue(ctx, now);
         // 그날 기타 실패 비율 (하루 한 번, IM-333 A)
         LocalDateTime dayStart = now.toLocalDate().atStartOfDay();
         Map<String, Object> f = mapper.failureCounts(dayStart, now);
@@ -97,6 +108,16 @@ public class PaymentMonitorService {
             int sent = alert(RATE_ITEM, now.toLocalDate().format(DAY), other, props.otherFailureRatePct() + "%, 오늘 " + pct + "% = " + other + "/" + total, now);
             note(ctx, RATE_ITEM, other, sent);
         }
+    }
+
+    /** 기한 전 영업일부터: 기한 ≤ 오늘 다음 영업일 (IM-893 A) */
+    private void refundDue(BatchContext ctx, LocalDateTime now) {
+        LocalDate today = now.toLocalDate(), next = calendar.plusBusinessDays(today, 1);
+        Map<String, Object> d = mapper.refundDueCounts(today, next);
+        long over = ((Number) d.get("OVERDUE")).longValue(), due = ((Number) d.get("TODAY")).longValue(), soon = ((Number) d.get("SOON")).longValue();
+        long total = over + due + soon;
+        if (total == 0) return;
+        note(ctx, REFUND_DUE_ITEM, total, alert(REFUND_DUE_ITEM, today.format(DAY), total, "기한 지남 " + over + "건, 오늘 " + due + "건, 다음 영업일까지 " + soon + "건", now));
     }
 
     private void note(BatchContext ctx, String item, long n, int sent) {

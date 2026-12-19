@@ -474,6 +474,7 @@ class AdminAuthTest {
         String addr = "\"address\": {\"recipientNm\": \"이수령\", \"recipientPhone\": \"010-9876-5432\", \"postalCode\": \"03925\","
                 + " \"roadAddr\": \"서울특별시 마포구 월드컵로 240\", \"detailAddress\": \"2층\", \"legalDongCd\": \"1144012700\"}";
         long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        long maxAccess = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         Login cs = fullLogin("md.kim", 7);
         mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"rowVersion\": " + ver + "}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
@@ -488,6 +489,9 @@ class AdminAuthTest {
                 .containsEntry("ORDER_CHANGE_TYPE_CD", "DELIVERY_ADDRESS").containsEntry("REQUESTER_TYPE_CD", "ORDERER").containsEntry("REQUEST_CHANNEL_CD", "PHONE")
                 .containsEntry("IDENTITY_CHECK_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST")
                 .containsEntry("CHANGE_REASON_CN", "고객 전화").containsEntry("SELF_ID", 1L).containsEntry("HAS_ENC", 1L);
+        // 개인정보 수정도 접속 기록 1행: 사유는 일에 맞게 ORDER_DELIVERY, 조건 칸에 주문번호 (시스템 SY-9 A, 구현 IM-900 A)
+        assertThat(jdbc.queryForList("SELECT CONCAT(ACCESS_TYPE_CD, ':', SCREEN_FUNCTION_CD, ':', ACCESS_REASON_CD, ':', QUERY_CONDITION_CN) FROM SYS_PII_ACCESS_LOG"
+                + " WHERE PII_ACCESS_LOG_ID > ? AND ACCESS_TYPE_CD = 'UPDATE'", String.class, maxAccess)).containsExactly("UPDATE:ORD_ORDER:ORDER_DELIVERY:order=" + orderNo);
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
     }
 

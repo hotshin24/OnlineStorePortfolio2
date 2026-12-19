@@ -85,6 +85,17 @@ public class AdminStockTransferController {
         return transfers.close(id);
     }
 
+    /** 도착 수량 정정 (IC-474 A, 구현 IM-895 A): 도착 원장 1행을 올바른 양품·불량으로. 도착 창고 담당 */
+    public record ArrivalCorrectionRequest(long ledgerId, int goodQty, int defectiveQty, String reason) {}
+
+    @PostMapping("/{id}/arrival-corrections")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
+    public StockTransferService.CorrectionResult correctArrival(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                                                @RequestBody ArrivalCorrectionRequest b) {
+        scope(p, id, true);
+        return transfers.correctArrival(id, b.ledgerId(), b.goodQty(), b.defectiveQty(), b.reason());
+    }
+
     @PostMapping("/{id}/loss-settlement")
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.LossResult settleLoss(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody LossRequest b) {

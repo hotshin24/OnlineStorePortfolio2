@@ -91,6 +91,49 @@
          WHERE INBOUND_PLAN_ID = #{id} AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
     </update>
 
+    <!-- 도착 수량 정정 (IC-474 A, IC-482 A, 구현 IM-895 A): 입고·검수 누계를 한 문장으로. 접수를 닫았고 정리 전이면 정리 전 종료 사유만 다시 정하고,
+         정정으로 입고 = 출발이 되면 그 자리에서 정리까지 (분실 0, 취소 = 예정 − 출발) -->
+    <update id="correctPlanArrival">
+        UPDATE INV_INBOUND_PLAN
+           SET RECEIVED_QTY = RECEIVED_QTY + #{normalDelta} + #{defectiveDelta},
+               INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + #{normalDelta},
+               INSPECTED_DEFECTIVE_QTY = INSPECTED_DEFECTIVE_QTY + #{defectiveDelta},
+               INBOUND_CLOSE_REASON_CD = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED'
+                                              THEN CASE WHEN RECEIVED_QTY = TRANSFER_SHIPPED_QTY THEN 'FULL_RECEIPT' ELSE 'TRANSFER_SHORTAGE' END
+                                              ELSE INBOUND_CLOSE_REASON_CD END,
+               UNRECEIVED_CANCELED_QTY = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED' AND RECEIVED_QTY = TRANSFER_SHIPPED_QTY
+                                              THEN PLANNED_QTY - TRANSFER_SHIPPED_QTY ELSE UNRECEIVED_CANCELED_QTY END,
+               ROLLED_OVER_QTY = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED' AND RECEIVED_QTY = TRANSFER_SHIPPED_QTY THEN 0 ELSE ROLLED_OVER_QTY END,
+               TRANSFER_LOST_QTY = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED' AND RECEIVED_QTY = TRANSFER_SHIPPED_QTY THEN 0 ELSE TRANSFER_LOST_QTY END,
+               QTY_SETTLED_AT = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED' AND RECEIVED_QTY = TRANSFER_SHIPPED_QTY THEN #{now} ELSE QTY_SETTLED_AT END,
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE INBOUND_PLAN_ID = #{id} AND QTY_SETTLED_AT IS NULL AND INBOUND_PLAN_STATUS_CD IN ('PARTIALLY_RECEIVED', 'COMPLETED')
+    </update>
+
+    <!-- 도착 수량 정정의 현재고 증감. 정상을 줄일 때는 판매 가능 수량(정상 − 예약 − 할당) 안에서만, 불량은 0 이상 -->
+    <update id="correctTransferStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
+               DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveDelta},
+               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE STOCK_ID = #{stockId}
+           AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY + #{normalDelta} &gt;= 0 AND DEFECTIVE_QTY + #{defectiveDelta} &gt;= 0
+    </update>
+
+    <!-- 이 이동의 살아 있는 도착 원장 (정정 대상): 분실 정리 행(TRANSFER_IN:EXC:)과 되돌린 행은 빼고 -->
+    <select id="findLiveArrivalLedger" resultType="com.shop.inventory.domain.LedgerRow">
+        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, l.STOCK_LEDGER_REASON_CD, l.LEDGER_KEY_VAL, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.DEFECTIVE_DELTA_QTY,
+               l.INBOUND_PLAN_ID, l.TRANSFER_INBOUND_PLAN_ID, l.STOCK_EXCEPTION_ID
+          FROM INV_STOCK_LEDGER l
+         WHERE l.STOCK_LEDGER_ID = #{ledgerId} AND l.INBOUND_PLAN_ID = #{id} AND l.STOCK_LEDGER_REASON_CD = 'TRANSFER_IN'
+           AND l.STOCK_EXCEPTION_ID IS NULL AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER r WHERE r.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID)
+    </select>
+
     <!-- 접수 종료 (IC-435 A, IC-477 A): 상태·종료 사유·종료 일시, 남은 확보 해제(→ 0). 입고 = 출발이면 정리까지 한 번에 (구현 IM-287 A) -->
     <update id="updatePlanClose">
         UPDATE INV_INBOUND_PLAN

@@ -5,6 +5,7 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.delivery.service.DeliveryWarehouses;
+import com.shop.delivery.service.DeliveryManualCheckService;
 import com.shop.delivery.service.DispatchVoidService;
 import com.shop.delivery.service.DispatchVoidService.VoidResult;
 import com.shop.delivery.service.WarehouseUndoService;
@@ -28,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 창고 작업을 바로잡는 관리자 API 7개. 출발 전(구현 IM-801 A): 창고 작업 취소, 출발 전 취소 요청·확정·철회, 송장 재발번.
+ * 창고 작업을 바로잡는 관리자 API 9개. 예외 처리 완료 2개(출고·운송장, 구현 IM-894 A)와, 출발 전(구현 IM-801 A): 창고 작업 취소, 출발 전 취소 요청·확정·철회, 송장 재발번.
  * 출발 뒤(구현 IM-826 A, IM-828 A): 출고 확정 무효, 출고 일시 정정.
  * 권한은 출고 처리 (DLV_SHIPMENT, WRITE), 대상의 출고 창고가 담당 범위 안. 사유(1~167자)는 필수이고 관리자 작업 로그에 남긴다.
  */
@@ -39,20 +40,27 @@ public class AdminWarehouseUndoController {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final WarehouseUndoService undo;
+    private final DeliveryManualCheckService manualChecks;
     private final DispatchVoidService voids;
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminWarehouseUndoController(WarehouseUndoService undo, DispatchVoidService voids, DeliveryWarehouses warehouses, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminWarehouseUndoController(WarehouseUndoService undo, DeliveryManualCheckService manualChecks, DispatchVoidService voids, DeliveryWarehouses warehouses, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.undo = undo;
+        this.manualChecks = manualChecks;
         this.voids = voids;
         this.warehouses = warehouses;
         this.authz = authz;
         this.actionLog = actionLog;
         this.clock = clock;
     }
+
+    /** seenReasonCd는 화면에서 본 예외 사유. 다르면 409 */
+    public record ManualCheckRequest(@NotBlank String seenReasonCd, @NotBlank @Size(max = 167) String reasonDesc) {}
+
+    public record ManualCheckResult(java.time.LocalDateTime resolvedAt) {}
 
     public record ReasonRequest(@NotBlank @Size(max = 167) String reasonDesc) {}
 
@@ -138,6 +146,26 @@ public class AdminWarehouseUndoController {
         voids.correctShippedAt(id, body.shippedAt(), body.reasonDesc());
         log(p, req, "DLV_SHIPMENT", id, "출고 일시 정정", body.reasonDesc(), Map.of("출고일시", body.shippedAt().toString()));
         return ResponseEntity.noContent().build();
+    }
+
+    /** 출고 예외 처리 완료 */
+    @PostMapping("/shipments/{id}/manual-check/resolve")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public ManualCheckResult resolveShipmentCheck(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ManualCheckRequest body) {
+        scope(p, warehouses.ofShipment(id));
+        ManualCheckResult r = new ManualCheckResult(manualChecks.resolveShipment(id, body.seenReasonCd()));
+        log(p, req, "DLV_SHIPMENT", id, "출고 예외 처리 완료", body.reasonDesc(), Map.of("예외사유코드", body.seenReasonCd()));
+        return r;
+    }
+
+    /** 운송장 예외 처리 완료 */
+    @PostMapping("/waybills/{id}/manual-check/resolve")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public ManualCheckResult resolveWaybillCheck(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ManualCheckRequest body) {
+        scope(p, warehouses.ofWaybill(id));
+        ManualCheckResult r = new ManualCheckResult(manualChecks.resolveWaybill(id, body.seenReasonCd()));
+        log(p, req, "DLV_WAYBILL", id, "운송장 예외 처리 완료", body.reasonDesc(), Map.of("예외사유코드", body.seenReasonCd()));
+        return r;
     }
 
     /** 없는 행은 창고 검사를 건너뛰고 서비스가 404를 낸다 */

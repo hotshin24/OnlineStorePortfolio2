@@ -32,6 +32,11 @@ public interface AdminAuditMapper {
 
     Map<String, Object> findLastReview(@Param("since") LocalDateTime since);
 
+    /** 파기 결과 확인 (BT-31 A): 파기 작업마다 [from, to) 사이 시작한 실행 */
+    java.util.List<Map<String, Object>> purgeRunSummary(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    Map<String, Object> findLastPurgeReview(@Param("since") LocalDateTime since);
+
     long countAction(@Param("f") AdminAuditService.ActionFilter f);
 
     List<Map<String, Object>> findAction(@Param("f") AdminAuditService.ActionFilter f, @Param("size") int size, @Param("offset") long offset);

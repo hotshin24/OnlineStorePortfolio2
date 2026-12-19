@@ -387,6 +387,38 @@ class DailyCheckMonitorTest {
                 Long.class, maxSend, keyPrefix + "%");
     }
 
+    @Test
+    @DisplayName("자동 재시도 (BT-15 A, IM-897 A): 재시도 횟수 1·간격 15분인 작업이 실패하면 간격이 지난 뒤 감시가 관리자 없는 재실행(차수 2)을 한 번, 차수가 횟수를 넘으면 더 하지 않음")
+    void autoRetry() throws Exception {
+        long job = jobId("PAY_MONITOR");
+        Map<String, Object> saved = jdbc.queryForMap("SELECT AUTO_RETRY_CNT, AUTO_RETRY_INTERVAL_MINUTE_CNT FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", job);
+        try {
+            jdbc.update("UPDATE SYS_BATCH_JOB SET AUTO_RETRY_CNT = 1, AUTO_RETRY_INTERVAL_MINUTE_CNT = 15 WHERE BATCH_JOB_ID = ?", job);
+            long failed = insertRun(job, "FAILED", NOW.minusMinutes(10));   // 끝난 지 9분 30초: 아직 간격 전
+            monitor.monitor();
+            Thread.sleep(500);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_RUN WHERE RERUN_OF_BATCH_RUN_ID = ?", Integer.class, failed)).isZero();
+            clock.set(NOW.plusMinutes(6));
+            monitor.monitor();
+            Map<String, Object> retry = null;
+            for (int i = 0; i < 100 && retry == null; i++) {
+                List<Map<String, Object>> r = jdbc.queryForList("SELECT EXECUTION_TRIGGER_CD, EXECUTED_BY_ADMIN_USER_ID, ATTEMPT_SN, BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN"
+                        + " WHERE RERUN_OF_BATCH_RUN_ID = ? AND BATCH_RUN_STATUS_CD <> 'RUNNING'", failed);
+                if (!r.isEmpty()) retry = r.getFirst(); else Thread.sleep(100);
+            }
+            assertThat(retry).isNotNull().containsEntry("EXECUTION_TRIGGER_CD", "RERUN").containsEntry("EXECUTED_BY_ADMIN_USER_ID", null).containsEntry("ATTEMPT_SN", 2);
+            jdbc.update("UPDATE SYS_BATCH_RUN SET BATCH_RUN_STATUS_CD = 'FAILED' WHERE RERUN_OF_BATCH_RUN_ID = ?", failed);   // 재시도도 실패했다고 보고
+            clock.set(NOW.plusMinutes(40));
+            monitor.monitor();
+            Thread.sleep(500);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = ? AND ATTEMPT_SN >= 3", Integer.class, job)).isZero();
+        } finally {
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = ? AND RERUN_OF_BATCH_RUN_ID IS NOT NULL AND BATCH_RUN_ID > ? ORDER BY BATCH_RUN_ID DESC", job, maxRun);
+            jdbc.update("UPDATE SYS_BATCH_JOB SET AUTO_RETRY_CNT = ?, AUTO_RETRY_INTERVAL_MINUTE_CNT = ? WHERE BATCH_JOB_ID = ?",
+                    saved.get("AUTO_RETRY_CNT"), saved.get("AUTO_RETRY_INTERVAL_MINUTE_CNT"), job);
+        }
+    }
+
     private long insertRun(long job, String status, LocalDateTime started) {
         boolean running = status.equals("RUNNING");
         jdbc.update("INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, ATTEMPT_SN,"

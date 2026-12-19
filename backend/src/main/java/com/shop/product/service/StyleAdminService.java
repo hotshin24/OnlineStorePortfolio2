@@ -107,7 +107,14 @@ public class StyleAdminService {
 
     @Transactional
     public Created create(long adminId, long brandId, long seasonId, Basic in) {
+        return create(adminId, brandId, seasonId, in, null);
+    }
+
+    /** originalStyleNo: 시즌을 넘겨 다시 내는 상품이면 맨 처음 상품의 품번, 아니면 null (IM-837 A) */
+    @Transactional
+    public Created create(long adminId, long brandId, long seasonId, Basic in, String originalStyleNo) {
         requireAdmin();
+        Long original = originalStyle(null, brandId, originalStyleNo);
         Basic b = withDefaults(in);
         requireBasic(b);
         LocalDateTime now = LocalDateTime.now(clock);
@@ -130,6 +137,7 @@ public class StyleAdminService {
         s.styleNo = prefix + String.format("%03d", serial);
         s.brandId = brandId;
         s.seasonId = seasonId;
+        s.originalStyleId = original;
         mapper.insertStyle(s);
         StyleAdminRows.Child c = new StyleAdminRows.Child();
         c.styleId = s.styleId;
@@ -180,6 +188,40 @@ public class StyleAdminService {
         stockRows.syncComposition(styleId);   // 구성 유형이 바뀌었으면 현재고 값도 (재고 IC-325 A)
         changes.styleName(styleId, beforeName, s.styleNm);   // 데이터 변경 로그 (IM-274 A)
         return new Saved(styleId, rowVersionNo + 1);
+    }
+
+    /** 다시 내는 상품을 맨 처음 상품에 잇거나(품번) 끊는다(null). 승인 전에만 바꾼다 (PC-21 B, IM-837 A) */
+    @Transactional
+    public Saved updateOriginal(long adminId, long styleId, long rowVersionNo, String originalStyleNo) {
+        requireAdmin();
+        Long brandId = mapper.findBrandOfStyle(styleId);
+        if (brandId == null) throw notFound("스타일", styleId);
+        Long original = originalStyle(styleId, brandId, originalStyleNo);
+        lock(styleId);
+        requireEditable(mapper.findState(styleId));
+        StyleAdminRows.Style s = new StyleAdminRows.Style();
+        s.styleId = styleId;
+        s.rowVersionNo = rowVersionNo;
+        s.originalStyleId = original;
+        RowVersions.requireUpdated(mapper.updateOriginalStyle(s), "PRD_STYLE", styleId);
+        return new Saved(styleId, rowVersionNo + 1);
+    }
+
+    /**
+     * 맨 처음 상품을 찾아 검사한다: 같은 브랜드, 자기 자신 아님, 승인된 적이 있음, 그 상품이 다시 다른 상품을 가리키지 않음.
+     * 원래 상품은 승인된 것만, 고치는 쪽은 승인 전인 것만 되므로 두 상품이 서로를 가리키는 경우는 생기지 않고, 승인된 상품은 이 칸을 바꾸거나 지울 수 없어 잠그지 않고 읽는다.
+     */
+    private Long originalStyle(Long styleId, long brandId, String originalStyleNo) {
+        if (originalStyleNo == null || originalStyleNo.isBlank()) return null;
+        Map<String, Object> o = mapper.findOriginalCandidate(originalStyleNo.trim());
+        if (o == null) throw invalid("원래 상품을 찾을 수 없습니다: " + originalStyleNo);
+        Long id = id(o.get("STYLE_ID"));
+        if (id.equals(styleId)) throw invalid("자기 자신을 원래 상품으로 고를 수 없습니다.");
+        if (id(o.get("BRAND_ID")) != brandId) throw invalid("원래 상품은 같은 브랜드여야 합니다: " + originalStyleNo);
+        if (o.get("FIRST_REGISTRATION_APPROVED_AT") == null) throw invalid("아직 승인된 적이 없는 상품은 원래 상품으로 고를 수 없습니다: " + originalStyleNo);
+        if (o.get("ORIGINAL_STYLE_NO") != null)
+            throw invalid(originalStyleNo + "도 다시 낸 상품입니다. 맨 처음 상품 " + o.get("ORIGINAL_STYLE_NO") + "을(를) 고르세요.");
+        return id;
     }
 
     @Transactional
@@ -569,6 +611,7 @@ public class StyleAdminService {
         out.put("pendingRevision", rev == null ? null : tree(rev));   // 진행 중 수정안 (IM-200 A)
         out.put("history", mapper.findHistory(styleId));
         out.put("names", mapper.findStyleNames(styleId));
+        out.put("generations", mapper.findGenerations(styleId));   // 맨 처음 상품과 다시 낸 상품들, 이은 것이 없으면 빈 목록 (IM-837 A)
         // 검수 전 빠진 항목 (IM-598 A): 검수 요청과 같은 검사. 최초 가격은 승인 때 따로 본다 (PC-75 A)
         State st = mapper.findState(styleId);
         out.put("missing", missing(st, null));

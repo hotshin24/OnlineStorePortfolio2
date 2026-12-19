@@ -93,12 +93,15 @@ public class AdminAccountController {
     /** 연락처 변경 (AD-49 A, 구현 IM-443 A). 작업 로그 UPDATE 1행은 커밋 뒤, 바뀐 항목 이름만 */
     @PutMapping("/{adminUserId}/contact")
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
+    @PiiQuery(type = "UPDATE", fixedReason = "SYSTEM_OPERATION")
     public ContactChanged contact(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody ContactBody b,
                                   HttpServletRequest req) {
         ContactChanged c = accounts.changeContact(p.adminUserId(), adminUserId, b.mobilePhone(), b.email());
         actionLog.write(p.adminUserId(), "UPDATE", "SYS_ADMIN_USER", req.getRemoteAddr(),
                 "{\"changedItems\": [" + String.join(", ", c.changedItems().stream().map(x -> "\"" + x + "\"").toList()) + "], \"endedSessionCnt\": "
                         + c.endedSessionCnt() + "}", java.time.LocalDateTime.now(clock), "SYS_ADMIN_USER", adminUserId);
+        // 개인정보 수정도 접속 기록에 남긴다. 사유는 묻지 않는다 (시스템 SY-9 A, 구현 IM-900 A)
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "UPDATE", "SYS_ADMIN_USER", PiiAccessLogger.Subject.admin(adminUserId), null, null);
         return c;
     }
 

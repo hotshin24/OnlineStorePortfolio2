@@ -26,7 +26,7 @@ SECTIONS = [
     ('B', '관리자 · 홈·통계', '', lambda p: p.startswith('/api/admin/stats')),
     ('B', '관리자 · 주문', '', lambda p: p.startswith(('/api/admin/orders', '/api/admin/order-items'))),
     ('B', '관리자 · 결제·환불', '', lambda p: p.startswith(('/api/admin/payment', '/api/admin/refund'))),
-    ('B', '관리자 · PG 설정', '라우팅·카드사 계약·코드 대응', lambda p: p.startswith('/api/admin/pg-settings')),
+    ('B', '관리자 · PG 설정', '라우팅·카드사 계약·코드 대응, 운영 검토 웹훅', lambda p: p.startswith(('/api/admin/pg-settings', '/api/admin/pg-webhooks'))),
     ('B', '관리자 · 출고·배송', '', lambda p: p.startswith(('/api/admin/shipment', '/api/admin/waybills'))),
     ('B', '관리자 · 재고·창고 이동·세트', '', lambda p: p.startswith(('/api/admin/stocks', '/api/admin/stock-exceptions', '/api/admin/stock-defects', '/api/admin/stock-reconciliation', '/api/admin/stock-transfers', '/api/admin/opening-stocks'))),
     ('B', '관리자 · 재고 등급 기준', '', lambda p: p.startswith('/api/admin/stock-grade')),
@@ -39,10 +39,10 @@ SECTIONS = [
     ('B', '관리자 · 배치', '', lambda p: p.startswith(('/api/admin/batch',))),
     ('B', '관리자 · 알림 템플릿·발송 조회', '', lambda p: p.startswith('/api/admin/notification')),
     ('B', '관리자 · 관리자 계정·역할·권한 점검', '', lambda p: p.startswith(('/api/admin/admin-users', '/api/admin/admin-roles', '/api/admin/admin-permissions', '/api/admin/permission-review'))),
-    ('B', '관리자 · 감사 기록', '개인정보 접속 기록, 작업 로그, 데이터 변경 로그', lambda p: p.startswith(('/api/admin/pii-access', '/api/admin/admin-action-logs', '/api/admin/data-change-logs', '/api/admin/audit'))),
+    ('B', '관리자 · 감사 기록', '개인정보 접속 기록, 작업 로그, 데이터 변경 로그, 파기 결과 확인, 유출 대응', lambda p: p.startswith(('/api/admin/pii-access', '/api/admin/admin-action-logs', '/api/admin/data-change-logs', '/api/admin/audit', '/api/admin/pii-purge-review', '/api/admin/pii-breaches'))),
 ]
 PUBLIC = ('/api/members/identity-verifications', '/api/members/signup', '/api/members/login', '/api/members/token', '/api/members/account')
-PII = {'BULK_VIEW': '대량 조회', 'VIEW': '조회', 'UNMASK': '가림 해제', 'DOWNLOAD': '다운로드'}
+PII = {'BULK_VIEW': '대량 조회', 'VIEW': '조회', 'UNMASK': '가림 해제', 'DOWNLOAD': '다운로드', 'UPDATE': '수정'}
 
 
 def _record(src, t):

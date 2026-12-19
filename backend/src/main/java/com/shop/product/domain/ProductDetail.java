@@ -64,6 +64,30 @@ public class ProductDetail {
     /** STYLE INFO 품번 → 지금 보이는 상품의 이름·대분류 영문 이름·첫 컬러 이름 (구현 IM-439 B). 안 보이는 품번은 빠짐 */
     public List<StoryStyle> storyStyles = new ArrayList<>();
 
+    /**
+     * 세트 구성 (상품 PC-109 A, PC-157 A): 이 상품의 세트 SKU마다 확인된 구성품. 화면은 고른 SKU의 setSkuId로 거른다.
+     * 낱개 구매 링크 Y이고 그 낱개 상품이 고객에게 보일 때만 linkStyleNo가 있다. 품절은 그 낱개 SKU의 재고
+     */
+    public List<SetComponent> setComponents = new ArrayList<>();
+    /** 이 상품이 든 세트 중 세트 구매 링크 Y이고 고객에게 보이는 것 (PC-157 A) */
+    public List<StoryStyle> partOfSets = new ArrayList<>();
+
+    public static class SetComponent {
+        public long setSkuId;
+        public long componentSkuId;
+        public int componentQty;
+        public int pieceSn;
+        public String componentRoleCd;
+        public String displayNm;
+        public int sortSn;
+        public String linkStyleNo;
+        public String colorCd;
+        public String colorDisplayNm;
+        public String sizeCd;
+        public String previewImageUrl;
+        public boolean soldOut;
+    }
+
     public static class StoryStyle {
         public String styleNo;
         public String styleNm;

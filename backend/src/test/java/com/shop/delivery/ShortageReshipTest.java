@@ -15,6 +15,7 @@ import com.shop.delivery.service.DeliveryCompletionService;
 import com.shop.delivery.service.DeliveryCompletionService.CompletionResult;
 import com.shop.delivery.service.WarehouseWorkService;
 import com.shop.delivery.service.WaybillShortageService;
+import com.shop.delivery.service.FoundItemService;
 import com.shop.delivery.service.WaybillShortageService.ConfirmResult;
 import com.shop.delivery.service.WaybillShortageService.ReshipInput;
 import com.shop.delivery.service.WaybillShortageService.ReshipResult;
@@ -97,6 +98,7 @@ class ShortageReshipTest {
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
     @Autowired WaybillShortageService shortages;
+    @Autowired FoundItemService foundItems;
 
     long maxOrderId;
     long maxShipmentId;
@@ -370,6 +372,38 @@ class ShortageReshipTest {
     }
 
     // ---------------------------------------------------------------- 출고 누락 재발송 (IM-133~IM-136)
+
+    @Test
+    @DisplayName("창고에서 찾은 상품: 출고 원장 되돌림(REVERSAL·REPOST), 정상 +1·할당 그대로(바로 팔 수 있는 재고), 운송장 상품 되돌림 1·실제 출발 1. 확정 미수령 넘기·원인 다름·행 버전 다름 거부")
+    void foundInWarehouse() {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst();
+        long ri = s.requestItemId();
+        long v0 = l(waybillItem(w, ri).get("ROW_VER"));
+        code(() -> found(w, ri, 1, v0), ErrorCode.SHIPMENT_STATE_CONFLICT);   // 미수령 확정 전 (원인 없음)
+        confirmLine(w, ri, 1, "WAREHOUSE_OMISSION", 0, null);
+        reship(w, ri, 1);
+        Map<String, Object> before = stock1();
+        long ver = l(waybillItem(w, ri).get("ROW_VER"));
+        code(() -> found(w, ri, 1, ver + 5), ErrorCode.ROW_VERSION_CONFLICT);
+        code(() -> found(w, ri, 2, ver), ErrorCode.SHIPMENT_STATE_CONFLICT);   // 확정 미수령 1을 넘음
+        FoundItemService.Result r = found(w, ri, 1, ver);
+        assertThat(r.shipmentReversedQty()).isEqualTo(1);
+        assertThat(waybillItem(w, ri)).containsEntry("SHIPMENT_REVERSED_QTY", 1).containsEntry("NET_SHIPPED_QTY", 1)
+                .containsEntry("SHORTAGE_RESHIPPED_QTY", 1).containsEntry("CONFIRMED_SHORTAGE_QTY", 1);
+        Map<String, Object> after = stock1();
+        assertThat(((Number) after.get("NORMAL_QTY")).intValue()).isEqualTo(((Number) before.get("NORMAL_QTY")).intValue() + 1);
+        assertThat(after.get("ALLOCATED_QTY")).isEqualTo(before.get("ALLOCATED_QTY"));
+        assertThat(jdbc.queryForList("SELECT CONCAT(SUBSTRING_INDEX(LEDGER_KEY_VAL, ':', 1), ':', NORMAL_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?"
+                + " AND (LEDGER_KEY_VAL LIKE 'REVERSAL:%' OR LEDGER_KEY_VAL LIKE 'REPOST:%') ORDER BY STOCK_LEDGER_ID", String.class, maxLedgerId))
+                .containsExactly("REVERSAL:2", "REPOST:-1");
+        code(() -> found(w, ri, 1, ver + 1), ErrorCode.SHIPMENT_STATE_CONFLICT);   // 누계 2 > 확정 1
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");   // 주문 상품 상태는 그대로 (재발송 출고 전)
+    }
+
+    private FoundItemService.Result found(long w, long ri, int qty, long ver) {
+        return asWorker(() -> foundItems.returnFound(w, ri, qty, "포장대 아래에서 1벌 발견", ver));
+    }
 
     @Test
     @DisplayName("출고 누락 재발송: 요청·요청 상품·재발송 캐시·출고 센터 할당, 출발하면 재발송 출고 원장·주문 상품 그대로, 배송 완료로 주문 상품 배송 완료")

@@ -92,6 +92,41 @@ public class MemberAccountService {
         this.clock = clock;
     }
 
+    // ------------------------------------------------------------------ 관리자 대신 처리 (IM-882 A~IM-885 B)
+
+    /** 회원번호 → 회원 ID */
+    public long idOf(String memberNo) {
+        Long id = memberNo == null ? null : mapper.findIdByMemberNo(memberNo.strip().toUpperCase());
+        if (id == null) throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND, "회원을 찾을 수 없습니다.");
+        return id;
+    }
+
+    /**
+     * 모든 기기에서 로그아웃 (사유 ADMIN). 남은 액세스 토큰도 MemberGuard가 바로 막는다 (IM-885 B).
+     * 재발급과 겹치면 재발급이 방금 만든 토큰이 첫 UPDATE에 안 잡힐 수 있어 바뀐 행이 없을 때까지 돈다. 재발급은 토큰 → 회원 순으로 잠그므로 회원 행은 잠그지 않는다.
+     *
+     * @return 로그아웃한 토큰 행이 있었는지
+     */
+    @Transactional
+    public boolean logoutAllByAdmin(long adminUserId, long memberId) {
+        LocalDateTime now = now();
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.admin(adminUserId))) {
+            boolean any = false;
+            while (mapper.revokeOtherDevices(memberId, null, "ADMIN", now, new Write()) > 0) any = true;
+            return any;
+        }
+    }
+
+    /** 테스트 계정 지정·해제 (C-23). 지난 주문은 주문할 때 복사한 값 그대로다. @return 바뀌었는지 */
+    @Transactional
+    public boolean markTestAccount(long adminUserId, long memberId, boolean test) {
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.admin(adminUserId))) {
+            MemberState m = mapper.lockMember(memberId);
+            if ("WITHDRAWN".equals(m.memberStatusCd)) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "탈퇴한 회원입니다.");
+            return mapper.updateTestAccount(memberId, test ? "Y" : "N", new Write()) == 1;
+        }
+    }
+
     // ------------------------------------------------------------------ 탈퇴
 
     /**
@@ -102,6 +137,20 @@ public class MemberAccountService {
      */
     @Transactional(noRollbackFor = BusinessException.class)
     public WithdrawalView requestWithdrawal(long memberId, Long deviceSessionId, String password, String reasonCd, String reasonDesc) {
+        return requestWithdrawal(Actor.member(memberId), memberId, deviceSessionId, password, reasonCd, reasonDesc);
+    }
+
+    /**
+     * 고객센터 대리 접수 (C-151 A, 구현 IM-882 A·IM-884 A): 비밀번호 대신 상담원이 본인 확인을 하고, 같은 7일 유예·철회 규칙을 따른다.
+     * 상태 이력의 행위자는 접수한 관리자이고 회원의 모든 기기를 로그아웃한다. 철회는 회원이 로그인해 직접 한다.
+     */
+    @Transactional
+    public WithdrawalView requestWithdrawalByAdmin(long adminUserId, long memberId, String reasonCd, String reasonDesc) {
+        return requestWithdrawal(Actor.admin(adminUserId), memberId, null, null, reasonCd, reasonDesc);
+    }
+
+    private WithdrawalView requestWithdrawal(Actor actor, long memberId, Long deviceSessionId, String password, String reasonCd, String reasonDesc) {
+        boolean self = actor.type() == com.shop.common.actor.ActorType.MEMBER;
         String desc = reasonDesc == null || reasonDesc.isBlank() ? null : reasonDesc.strip();
         if (reasonCd != null && !SELF_REASONS.contains(reasonCd))
             throw new BusinessException(ErrorCode.WITHDRAWAL_REASON_INVALID, "없는 탈퇴 사유입니다: " + reasonCd);
@@ -111,19 +160,19 @@ public class MemberAccountService {
         if (desc != null && desc.length() > 167)
             throw new BusinessException(ErrorCode.WITHDRAWAL_REASON_INVALID, "기타 내용은 167자까지입니다.");
         LocalDateTime now = now();
-        try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
+        try (ActorContext.Scope ignored = ActorContext.open(actor)) {
             MemberState m = mapper.lockMember(memberId);
             if (m == null || !"ACTIVE".equals(m.memberStatusCd))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_ALLOWED,
                         "탈퇴를 신청할 수 없는 회원 상태입니다: " + (m == null ? null : m.memberStatusCd));
-            checkPassword(memberId, password, now);
+            if (self) checkPassword(memberId, password, now);
             Write w = Write.of(memberId, now);
             w.scheduledAt = now.plus(props.withdrawalGracePeriod());
             w.reasonCd = reasonCd;
             w.reasonDesc = desc;
             if (mapper.requestWithdrawal(w) != 1)
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_ALLOWED, "탈퇴를 신청할 수 없는 회원 상태입니다.");
-            history.record(MEMBER, memberId, STATUS, "ACTIVE", "WITHDRAWAL_PENDING", "본인 탈퇴 신청", now);
+            history.record(MEMBER, memberId, STATUS, "ACTIVE", "WITHDRAWAL_PENDING", self ? "본인 탈퇴 신청" : "고객센터 대리 탈퇴 접수", now);
             mapper.revokeOtherDevices(memberId, deviceSessionId, "WITHDRAWAL_REQUESTED", now, new Write());
             return new WithdrawalView("WITHDRAWAL_PENDING", now, w.scheduledAt, true, false, pendingTransactions(memberId));
         }

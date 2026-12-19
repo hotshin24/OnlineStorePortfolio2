@@ -92,7 +92,14 @@ public interface MemberAccountMapper {
     int expireEmailCode(@Param("id") long id, @Param("now") LocalDateTime now, @Param("w") Write audit);
 
     // ---- 계정 찾기·재설정·잠금 해제·탈퇴 비밀번호 확인 (구현 IM-369 A~IM-375 A) ----
-    GuardState findGuardState(long memberId);
+    GuardState findGuardState(@Param("memberId") long memberId, @Param("deviceId") Long deviceId);
+
+    /** 관리자 대신 처리: 회원번호로 회원 ID (IM-882 A) */
+    Long findIdByMemberNo(String memberNo);
+
+    int updateTestAccount(@Param("memberId") long memberId, @Param("yn") String yn, @Param("w") Write audit);
+
+    String findTestAccountYn(long memberId);
     EmailAccount lockEmailAccount(long memberId);
     Long findMemberIdByResetToken(byte[] hash);
     int setResetToken(@Param("loginAccountId") long loginAccountId, @Param("hash") byte[] hash, @Param("expiresAt") LocalDateTime expiresAt,

@@ -24,7 +24,8 @@ class MemberGuardFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (guard != null && auth != null && auth.getPrincipal() instanceof Jwt jwt) {
-            MemberAccessGuard.Denial d = guard.check(Long.parseLong(jwt.getSubject()), req.getMethod(), req.getRequestURI());
+            MemberAccessGuard.Denial d = guard.check(Long.parseLong(jwt.getSubject()),
+                    jwt.getClaim(JwtService.DEVICE) instanceof Number n ? n.longValue() : null, req.getMethod(), req.getRequestURI());
             if (d != null) {
                 ProblemResponses.write(res, d.code(), d.detail());
                 return;

@@ -199,6 +199,40 @@
            AND <include refid="visibleStyle"/>
     </select>
 
+    <!-- 세트 구성품 (상품 PC-109 A, PC-157 A): 다른 관리자가 확인한 구성 행만. 낱개 링크는 링크 Y이고 낱개 스타일·컬러·SKU가 보일 때만 -->
+    <select id="findSetComponents" resultType="com.shop.product.domain.ProductDetail$SetComponent">
+        SELECT sc.SET_SKU_ID, sc.COMPONENT_SKU_ID, sc.COMPONENT_QTY, sc.PIECE_SN, sc.COMPONENT_ROLE_CD,
+               COALESCE(sc.COMPONENT_DISPLAY_NM, s.STYLE_NM) AS DISPLAY_NM,
+               COALESCE(sc.COMPONENT_DISPLAY_SORT_SN, sc.PIECE_SN) AS SORT_SN,
+               CASE WHEN sc.COMPONENT_PURCHASE_LINK_YN = 'Y' AND k.DISPLAY_YN = 'Y'
+                         AND <include refid="visibleStyle"/> AND <include refid="visibleColor"/> THEN s.STYLE_NO END AS LINK_STYLE_NO,
+               col.COLOR_CD, c.COLOR_DISPLAY_NM, k.SIZE_CD,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_MEDIA_ID = sc.COMPONENT_PREVIEW_MEDIA_ID AND <include refid="visibleMedia"/>) AS PREVIEW_IMAGE_URL
+          FROM PRD_SET_COMPONENT sc
+          JOIN PRD_SKU k ON k.SKU_ID = sc.COMPONENT_SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+         WHERE sc.SET_SKU_ID IN <foreach collection="setSkuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND sc.VERIFIED_AT IS NOT NULL
+         ORDER BY sc.SET_SKU_ID, SORT_SN, sc.PIECE_SN
+    </select>
+
+    <select id="findPartOfSets" resultType="com.shop.product.domain.ProductDetail$StoryStyle">
+        SELECT s.STYLE_NO, MIN(s.STYLE_NM) AS STYLE_NM, MIN(col.COLOR_CD) AS COLOR_CD, MIN(c.COLOR_DISPLAY_NM) AS COLOR_DISPLAY_NM
+          FROM PRD_SET_COMPONENT sc
+          JOIN PRD_SKU k ON k.SKU_ID = sc.SET_SKU_ID
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+         WHERE sc.COMPONENT_SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND sc.VERIFIED_AT IS NOT NULL AND sc.SET_PURCHASE_LINK_YN = 'Y' AND k.DISPLAY_YN = 'Y'
+           AND <include refid="visibleStyle"/> AND <include refid="visibleColor"/>
+         GROUP BY s.STYLE_NO
+         ORDER BY s.STYLE_NO
+    </select>
+
     <!-- 장바구니 줄 (구현 IM-383 A): 고객에게 보이는 스타일·컬러의 숨기지 않은 SKU만. 보이지 않는 SKU는 돌려주지 않고 화면이 구매 불가로 본다 -->
     <select id="findBagSkus" resultType="com.shop.product.domain.BagSku">
         SELECT k.SKU_ID, s.STYLE_NO, s.STYLE_NM, col.COLOR_CD, c.COLOR_DISPLAY_NM, k.SIZE_CD, k.PER_ORDER_LIMIT_QTY,

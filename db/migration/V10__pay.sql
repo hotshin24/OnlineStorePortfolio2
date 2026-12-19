@@ -316,7 +316,7 @@ CREATE TABLE PAY_PAYMENT_SUPPLEMENT (
   KEY IX_PAY_PAYMENT_SUPPLEMENT_CASH_RECEIPT_DUE_DT (CASH_RECEIPT_DUE_DT),
   KEY IX_PAY_PAYMENT_SUPPLEMENT_ORDER_CHANGE_HIST_ID (ORDER_CHANGE_HIST_ID),
   KEY IX_PAY_PAYMENT_SUPPLEMENT_CLAIM_ID (CLAIM_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='결제 부가 정보 (결제와 1:1) | Payment Supplementary Information (1:1 with Payment) | 결제 1건의 부가 정보: 현금영수증 신청, 결제대금예치, 추가 결제 원인, 부정 결제 판정, 미성년 한도·기기, 결제 혜택. 1차부터 결제 행과 같은 트랜잭션에서 항상 만든다 (PYC-225 A, 전에는 2차부터 PYC-90 B·PYC-92 재확인 B). 1차에 쓰는 칸은 현금영수증 신청과 결제대금예치이고, 추가 결제 원인·부정 결제 판정·미성년 한도·결제 혜택 칸은 2차부터 쓴다(1차에는 미성년 한도 적용 여부 N, 나머지 NULL). 결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='결제 부가 정보 (결제와 1:1) | Payment Supplementary Information (1:1 with Payment) | 결제 1건의 부가 정보: 현금영수증 신청, 결제대금예치, 추가 결제 원인, 부정 결제 판정, 미성년 한도·기기, 결제 혜택. 테이블은 1차에 만들고 2차부터 쓴다 (PYC-228 A). 2차부터 결제 행과 같은 트랜잭션에서 항상 만들고 (PYC-90 B), 2차를 열 때 1차 결제 몫 행을 한 번에 만든다: 현금영수증 신청·결제대금예치 적용·미성년 한도 적용 여부는 N, 나머지는 NULL (PYC-92 재확인 B). 결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유).';
 -- [APP] 승인 뒤 현금영수증 발급 기한 일자 ≤ 결제 승인일 + 5일 (6-3 C) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
 -- [BATCH] 승인 뒤 현금영수증 발급 기한 일자 ≤ 결제 승인일 + 5일 (6-3 C) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
 -- [APP] 결제대금예치 적용이면 결제 수단은 가상계좌·계좌이체, 수단이 NULL이면 막음 (6-9 A) (테이블을 넘는 조건, 어긋난 행은 결제 예외 수동 처리, PYC-89 A)
@@ -483,8 +483,8 @@ CREATE TABLE PAY_PAYMENT_CANCEL_DETAIL (
   REFUND_ACCOUNT_HOLDER_NM VARCHAR(50) NULL COMMENT '환불 계좌 예금주 이름 | Refund Account Holder Name | 평문 + 저장 암호화 (C-72). 파기 대상.',
   ACCOUNT_HOLDER_VERIFY_RESULT_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '예금주 조회 결과 코드 | Account Holder Verification Result Code | 송금 전 예금주 조회 결과 (5-6 A).',
   ACCOUNT_HOLDER_VERIFIED_AT DATETIME(6) NULL COMMENT '예금주 조회 일시 | Account Holder Verified At | 송금 전 예금주 조회 (5-6 A).',
-  TRANSFER_REFERENCE_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이체 참조 번호 | Transfer Reference Number | 계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).',
-  TRANSFER_STARTED_AT DATETIME(6) NULL COMMENT '이체 시작 일시 | Transfer Started At | 번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).',
+  TRANSFER_REFERENCE_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '이체 참조 번호 | Transfer Reference Number | 계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 2차부터 쓴다 (PYC-212 A, PYC-228 A).',
+  TRANSFER_STARTED_AT DATETIME(6) NULL COMMENT '이체 시작 일시 | Transfer Started At | 번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 2차부터 쓴다 (PYC-212 A, PYC-228 A).',
   TRANSFER_FAILURE_REASON_CN VARCHAR(167) NULL COMMENT '송금 실패 사유 | Bank Transfer Failure Reason | 실패하면 이 행을 실패로 두고 새 계좌로 새 취소 행을 만든다 (5-6 A).',
   DEPOSIT_CREDIT_CONSENTED_AT DATETIME(6) NULL COMMENT '예치금 환불 동의 일시 | Deposit Credit Consent At | 환불 방법이 예치금이면 NOT NULL (5-5 A, 4-4 A).',
   REFUND_BASE_DT DATE NULL COMMENT '환급 기산 일자 | Refund Base Date | 법정 3영업일의 기산일 (5-8 A, 전자상거래법 18조). 취소 행을 만들 때 환불 요청의 환급 기산 일자를 복사한다 (PYC-144 A).',
@@ -589,7 +589,7 @@ CREATE TABLE PAY_CASH_RECEIPT (
   KEY IX_PAY_CASH_RECEIPT_ISSUE_DUE_DT (ISSUE_DUE_DT),
   KEY IX_PAY_CASH_RECEIPT_PII_RETENTION_END_DT (PII_RETENTION_END_DT),
   KEY IX_PAY_CASH_RECEIPT_PREVIOUS_CASH_RECEIPT_ID (PREVIOUS_CASH_RECEIPT_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='현금영수증 발급·취소 | Cash Receipt Issuance | 현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 1차부터 쓴다: 가상계좌·계좌이체와 간편결제의 현금성 금액 (PYC-224 A, 결제 PYC-220 재확인 A).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='현금영수증 발급·취소 | Cash Receipt Issuance | 현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 테이블은 1차에 만들고 2차부터 쓴다 (PYC-228 A, 1차 결제 수단은 카드·간편결제뿐).';
 
 CREATE TABLE PAY_PG_SETTING (
   PG_SETTING_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT 'PG 설정 고유 식별 번호 | PG Setting Unique Identifier | 세 테이블의 대리 PK를 대신한다 (PYC-99 B).',

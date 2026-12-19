@@ -422,8 +422,8 @@ table(t='PAY_PAYMENT_CANCEL', ko='결제 취소 (부분 취소·PG 밖 환불·�
   ('REFUND_ACCOUNT_HOLDER_NM','환불 계좌 예금주 이름','Refund Account Holder Name','VARCHAR(50)','Y','','','평문 + 저장 암호화 (C-72). 파기 대상.'),
   cd('ACCOUNT_HOLDER_VERIFY_RESULT_CD','예금주 조회 결과 코드','Account Holder Verification Result Code','Y','송금 전 예금주 조회 결과 (5-6 A).'),
   ('ACCOUNT_HOLDER_VERIFIED_AT','예금주 조회 일시','Account Holder Verified At',TS,'Y','','','송금 전 예금주 조회 (5-6 A).'),
-  ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).'),
-  ('TRANSFER_STARTED_AT','이체 시작 일시','Transfer Started At',TS,'Y','','','번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 1차부터 쓴다 (PYC-221 재확인 A, 전에는 2차부터 PYC-212 A).'),
+  ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','계좌 송금 환불일 때만. 은행을 부르기 전에 우리가 매겨 저장하고 커밋한 번호다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 예치금 출금 요청과 같은 이름·모양이고, 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 2차부터 쓴다 (PYC-212 A, PYC-228 A).'),
+  ('TRANSFER_STARTED_AT','이체 시작 일시','Transfer Started At',TS,'Y','','','번호를 매겨 이체를 시작한 시각. 이체 참조 번호와 함께 채운다 (CHECK). 2차부터 쓴다 (PYC-212 A, PYC-228 A).'),
   ('TRANSFER_FAILURE_REASON_CN','송금 실패 사유','Bank Transfer Failure Reason','VARCHAR(167)','Y','','','실패하면 이 행을 실패로 두고 새 계좌로 새 취소 행을 만든다 (5-6 A).'),
   ('DEPOSIT_CREDIT_CONSENTED_AT','예치금 환불 동의 일시','Deposit Credit Consent At',TS,'Y','','','환불 방법이 예치금이면 NOT NULL (5-5 A, 4-4 A).'),
  ]),
@@ -599,7 +599,7 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
 
 # =========================================================== 3. 증빙
 table(t='PAY_CASH_RECEIPT', ko='현금영수증 발급·취소', en='Cash Receipt Issuance',
- desc='현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 1차부터 쓴다: 가상계좌·계좌이체와 간편결제의 현금성 금액 (PYC-224 A, 결제 PYC-220 재확인 A).',
+ desc='현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 테이블은 1차에 만들고 2차부터 쓴다 (PYC-228 A, 1차 결제 수단은 카드·간편결제뿐).',
  basis='4-5 A, 6-1 C~6-4 A, 6-6 A, 8-3 B, 8-6 A', pk='대리 PK `AUTO_INCREMENT`', cache='-',
  delete='삭제하지 않음 (거래). 주문 10년 삭제 배치와 결제 만료 주문 삭제가 자식부터 함께 지운다 (PYC-151 A)', part='없음 (PYC-151 A, 11-1 A 변경). MySQL에는 참조 파티션이 없고 파티션 테이블은 FK를 걸 수도 받을 수도 없어, 결제 거래 테이블 10개는 파티션 없이 FK를 지킨다 (MY-7 A, 주문 OC-254 A와 같음)',
  keep='개인정보: 국세 증빙 5년 (법정 신고 기한 기산, 8-6 A). 행: 주문과 함께 지운다 (PYC-151 A)', pii=True,
@@ -1342,7 +1342,7 @@ table(t='PAY_PAYMENT_METHOD_DETAIL', ko='결제 수단 상세 (결제와 1:1)', 
 
 table(t='PAY_PAYMENT_SUPPLEMENT', ko='결제 부가 정보 (결제와 1:1)', en='Payment Supplementary Information (1:1 with Payment)',
  desc=('결제 1건의 부가 정보: 현금영수증 신청, 결제대금예치, 추가 결제 원인, 부정 결제 판정, 미성년 한도·기기, 결제 혜택. '
-       '1차부터 결제 행과 같은 트랜잭션에서 항상 만든다 (PYC-225 A, 전에는 2차부터 PYC-90 B·PYC-92 재확인 B). 1차에 쓰는 칸은 현금영수증 신청과 결제대금예치이고, 추가 결제 원인·부정 결제 판정·미성년 한도·결제 혜택 칸은 2차부터 쓴다(1차에는 미성년 한도 적용 여부 N, 나머지 NULL). '
+       '테이블은 1차에 만들고 2차부터 쓴다 (PYC-228 A). 2차부터 결제 행과 같은 트랜잭션에서 항상 만들고 (PYC-90 B), 2차를 열 때 1차 결제 몫 행을 한 번에 만든다: 현금영수증 신청·결제대금예치 적용·미성년 한도 적용 여부는 N, 나머지는 NULL (PYC-92 재확인 B). '
        '결제 테이블에서 떼어 냈다 (컬럼 검토 PYC-87 B, 지시 규칙 5 예외, 결제 PK 공유).'),
  basis='결제 컬럼 검토 PYC-87~PYC-93, 5-10 A, 6-1 C, 6-3 C, 6-9 A, 8-3 B, 9-1 A, 9-4 A, 10-1 A, 10-3 B',
  pk='결제 PK 공유 (`PAYMENT_ID`가 PK 겸 FK, `AUTO_INCREMENT` 없음, PYC-87 B)', cache='-',
@@ -1511,7 +1511,7 @@ TABLE_GROUPS[0] = (TABLE_GROUPS[0][0], [x for x in TABLE_GROUPS[0][1] if x != 'P
 _tg = TABLE_GROUPS[0][1]; _tg.insert(_tg.index('PAY_PAYMENT_CANCEL') + 1, 'PAY_PAYMENT_CANCEL_DETAIL')
 PG_SOURCED = {(('PAY_PAYMENT_CANCEL_DETAIL' if c in _CANCEL_DC else t) if t == 'PAY_PAYMENT_CANCEL' else t, c) for t, c in PG_SOURCED}
 PHASE['PAY_PAYMENT_CANCEL_DETAIL'] = '1차'
-PHASE['PAY_CASH_RECEIPT'] = PHASE['PAY_PAYMENT_SUPPLEMENT'] = '1차'  # 2026-12-19 PYC-224 A·PYC-225 A (현금 결제 1차, PYC-220 재확인 A)
+PHASE['PAY_CASH_RECEIPT'] = PHASE['PAY_PAYMENT_SUPPLEMENT'] = '1차'  # 2026-12-19 PYC-224 A·PYC-225 A로 1차에 만들고, 쓰는 때는 PYC-228 A로 2차 (1차 생성 · 2차 사용)
 P1_UNCONFIRMED_TABLES = {'PAY_CASH_RECEIPT', 'PAY_PAYMENT_SUPPLEMENT'}  # 1차 확정(2026-12-05) 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (다른 도메인과 같은 장치)
 
 # =========================================================== 값 행 펼치기 (PYC-137 B, 2026-12-02)

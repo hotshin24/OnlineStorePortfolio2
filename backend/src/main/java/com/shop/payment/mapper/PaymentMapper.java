@@ -73,4 +73,11 @@ public interface PaymentMapper {
 
     int resolveProcessing(@Param("paymentId") long paymentId, @Param("at") java.time.LocalDateTime at, @Param("adminId") long adminId,
                           @Param("reasonCn") String reasonCn, @Param("row") com.shop.common.persistence.Audited row);
+
+    /** 운영 검토 필요 웹훅 (구현: 결제 PYC-130 A). includeResolved면 이미 처리한 행도 뒤에 */
+    java.util.List<java.util.Map<String, Object>> findWebhookReviews(@org.apache.ibatis.annotations.Param("includeResolved") boolean includeResolved,
+                                                                     @org.apache.ibatis.annotations.Param("limit") int limit);
+
+    /** 재처리(RECEIVED)·종결(IGNORED). 운영 검토 필요인 행만 */
+    int resolveWebhookReview(WebhookInboxRow row);
 }
