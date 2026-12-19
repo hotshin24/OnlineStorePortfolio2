@@ -183,7 +183,8 @@ _PM = [('CARD', '카드', 'Card'), ('ONE_CLICK', '원클릭', 'One-Click'), ('EA
 # 그룹을 처음 만든 뒤 더한 값은 기존 번호를 지키려고 그 그룹 번호 뒤가 아니라 정책 값 블록 끝(102422~)에서 받는다 (CM-36 A, CM-37 A, common/cmm.py).
 POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_DELIVERY_FEE'), ('ORDER_POLICY', 'ORDER_LIST_DEFAULT_PERIOD'),
                ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_SUPPLEMENT_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_LIABILITY_ALERT_DAYS'),  # 이 3개는 2026-12-12 CM-39 A
-               ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT')]  # 끝 2개는 2026-12-13 결제 PYC-217 A
+               ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT'),  # 이 2개는 2026-12-13 결제 PYC-217 A
+               ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL')]  # 2026-12-19 결제 PYC-226 A
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -227,7 +228,8 @@ POLICY_GROUPS = [
   _p('PAYMENT_FAIL_LIMIT', '결제 실패 허용 횟수', 'Payment Failure Limit', '5', 'COUNT', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('PAYMENT_RESTRICTION_PERIOD', '결제 자동 제한 기간', 'Payment Restriction Period', '24', 'HOUR', ['PAY_PAYMENT'], '회원 46-2, CM-28 B', '회원 `MEMBER_POLICY`에서 옮김'),
   _p('CASH_RECEIPT_WAIT_DAYS', '현금영수증 자진 발급 전 대기 일수', 'Cash Receipt Wait Days', '3', 'DAY', ['PAY_PAYMENT_SUPPLEMENT'], '6-3 C', '승인일 + 5일을 넘지 않는다', mx='5'),
-  _p('ESCROW_REGISTRATION_RETRY_MAX', '에스크로 배송 등록 재시도 횟수', 'Escrow Registration Retry Max', '', 'COUNT', ['PAY_PAYMENT_SUPPLEMENT'], 'PYC-53 A'),
+  _p('ESCROW_REGISTRATION_RETRY_MAX', '에스크로 배송 등록 재시도 횟수', 'Escrow Registration Retry Max', '3', 'COUNT', ['PAY_PAYMENT_SUPPLEMENT'], 'PYC-53 A, PYC-226 A', '넘으면 결제 행을 예외 수동 처리(에스크로 배송 등록 실패)로 올림. 취소 재시도와 같은 규칙'),
+  _p('ESCROW_REGISTRATION_RETRY_INTERVAL', '에스크로 배송 등록 재시도 간격', 'Escrow Registration Retry Interval', '5', 'MINUTE', ['PAY_PAYMENT_SUPPLEMENT'], 'PYC-226 A', '실패한 배송 등록을 다시 보내는 간격. 취소 재시도 간격과 같음'),
   _p('PAYMENT_REQUEST_IP_RETENTION', '결제 요청 IP 보관 기간', 'Payment Request IP Retention', '6', 'MONTH', ['PAY_PAYMENT'], '8-5 B', '원본의 "기본 6개월"'),
   _p('REFUND_REQUEST_CLAIM_TIMEOUT', '환불 요청 처리기 선점 기한', 'Refund Request Claim Timeout', '5', 'MINUTE', ['PAY_REFUND_REQUEST'], '환불 요청 다음 처리 예정 일시 설명', '값은 구현 IM-93 A 설정값 [예] (CM-34 A)', ex=True),
   _p('CANCEL_RETRY_MAX', '취소 재시도 횟수', 'Cancellation Retry Max', '3', 'COUNT', ['PAY_PAYMENT_CANCEL'], '5-9 A', '값은 구현 IM-93 A 설정값 [예] (CM-34 A)', ex=True),
