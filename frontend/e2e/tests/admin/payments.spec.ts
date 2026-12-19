@@ -30,7 +30,11 @@ test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상�
   await page.getByRole("button", { name: "검색" }).click();
   const row = page.getByRole("row", { name: new RegExp(no) });
   await expect(row).toBeVisible();
-  await row.getByRole("link").first().click();
+  // 검색 뒤 목록이 다시 그려지는 중에 누르면 WebKit에서 이동이 빠질 수 있어 상세 주소가 될 때까지 다시 누름
+  await expect(async () => {
+    await row.getByRole("link", { name: /^#\d+$/ }).click();
+    await expect(page).toHaveURL(/\/refund-requests\/\d+/, { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 2, name: "결제 취소 행" })).toBeVisible();
   await expect(page.getByRole("region", { name: "요청·근거" })).toContainText(`CANCEL:`);   // 고객 취소 키 CANCEL:{주문 ID}:{결제 ID}
 });
