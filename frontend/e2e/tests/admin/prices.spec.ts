@@ -1,0 +1,99 @@
+import { type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { browserNo, pickStyle } from "../../lib/admin";
+import { dialog, expect, mdAdmin, pickOption, test } from "../../lib/adminFixtures";
+
+// 관리자 09·21 가격 변경 요청·결재 (IM-626~IM-631, IM-782~IM-786): 목록·조건·상세, 새 요청(겹치면 기존 예약 철회) → 요청 전체 철회,
+// 결재(요청은 김하늘 MD 세션 API, 결재는 화면의 최고 관리자), 엑셀 양식 받기·검사. 스타일은 테스트·브라우저마다 다르다 (pickStyle).
+
+const ok = async (page: Page, title: string | RegExp, okText: string) => {
+  const d = dialog(page, title);
+  await d.getByRole("button", { name: okText, exact: true }).click();
+  await expect(d).toBeHidden();
+};
+/** 한국 시각 n일 뒤 (분까지, datetime-local 값) */
+const kstAt = (days: number, hour = 10) => {
+  const d = new Date(Date.now() + 9 * 3600_000 + days * 86400_000);
+  return `${d.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`;
+};
+const round100 = (v: number) => Math.round(v / 100) * 100;
+
+test("가격 변경 요청 목록: 결재 상태 조건 → 상세", async ({ page }) => {
+  await page.goto("/products/price-changes");
+  const f = page.getByRole("form", { name: "가격 변경 요청 검색" });
+  await f.getByRole("textbox", { name: "시작일" }).fill("");
+  await pickOption(f.getByRole("combobox", { name: "결재 상태" }), /불필요|승인/);
+  await f.getByRole("button", { name: "검색" }).click();
+  await expect(page).toHaveURL(/approvalStatusCd=/);
+  const rows = page.getByRole("region", { name: "가격 변경 요청 목록 결과" }).locator("tbody a");
+  await expect(rows.first()).toBeVisible();
+  await rows.first().click();
+  await expect(page).toHaveURL(/\/products\/price-changes\/PCR-/);
+  await expect(page.getByRole("heading", { level: 2, name: "결재", exact: true })).toBeVisible();
+});
+
+test("새 요청: 스타일 전체 특가 저장(겹치면 기존 예약 철회) → 요청 전체 철회", async ({ page, admin, browserName }) => {
+  const s = await pickStyle(admin, 3 * 3 + browserNo(browserName));
+  await page.goto(`/products/price-changes/new?styleId=${s.STYLE_ID}`);
+  await page.getByRole("textbox", { name: "제목 (필수)" }).fill(`E2E 특가 ${browserName}`);
+  await page.getByRole("button", { name: "이 스타일에 가격 행 더하기" }).click();
+  const line = page.getByRole("region", { name: /^가격 행/ }).locator("tbody tr").first();
+  await line.getByRole("textbox", { name: "금액" }).fill(String(round100(s.CURRENT_SALE_PRICE_AMT * 0.95)));
+  await line.getByLabel("적용 시작").fill(kstAt(20));
+  await line.getByLabel("적용 종료").fill(kstAt(22));
+  await page.getByRole("button", { name: "요청 저장" }).click();
+  // 앞선 실행이 남긴 예약과 겹치면 기존 예약 철회를 골라 다시 저장
+  const overlap = page.getByRole("heading", { name: "기존 가격 예약과 겹칩니다" });
+  await expect(page.getByRole("heading", { level: 2, name: "결재", exact: true }).or(overlap)).toBeVisible();
+  if (await overlap.isVisible()) {
+    await page.getByRole("radio", { name: /철회/ }).first().check();
+    await page.getByRole("button", { name: "고른 대로 다시 저장" }).click();
+  }
+  await expect(page).toHaveURL(/\/products\/price-changes\/PCR-/);
+  await expect(page.getByRole("status").first()).toContainText("저장했습니다");
+  await page.getByRole("region", { name: "철회" }).getByRole("button", { name: "요청 전체 철회" }).click();
+  await ok(page, "요청 전체 철회", "철회");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("철회");
+});
+
+test("결재: MD가 한도 넘는 특가 요청 → 최고 관리자가 승인(firefox는 반려)", async ({ page, admin, browserName }) => {
+  const s = await pickStyle(admin, 4 * 3 + browserNo(browserName));
+  const md = await mdAdmin();
+  const r = await md.call<{ requestNo: string; approvalRequired: boolean }>("POST", "/api/admin/price-change-requests", {
+    title: `E2E 결재 ${browserName}`, desc: null, endChanges: [],
+    lines: [{ priceRowTypeCd: "SALE_PRICE", styleId: s.STYLE_ID, styleColorId: null, skuId: null, amount: round100(s.LIST_PRICE_AMT * 0.3),
+      applyStartAt: `${kstAt(30)}:00`, applyEndAt: `${kstAt(31)}:00`, priceChangeReasonCd: "MARKDOWN" }],
+    overlapChoices: { [s.STYLE_ID]: "WITHDRAW_EXISTING" },
+  });
+  await md.close();
+  expect(r.approvalRequired).toBe(true);
+  await page.goto(`/products/price-changes/${r.requestNo}`);
+  const sec = page.getByRole("region", { name: "결재", exact: true });
+  await expect(sec).toContainText("필요 (한도 초과)");
+  if (browserName === "firefox") {
+    await sec.getByRole("button", { name: "반려", exact: true }).click();
+    await dialog(page, "가격 변경 반려").getByRole("textbox", { name: "반려 의견 (필수)" }).fill("할인 폭이 너무 큽니다 (화면 테스트)");
+    await ok(page, "가격 변경 반려", "반려");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
+  } else {
+    await sec.getByRole("button", { name: "승인", exact: true }).click();
+    await ok(page, "가격 변경 승인", "승인");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
+    // 결재 뒤 철회해 다음 실행이 같은 스타일에서 겹치지 않게
+    await page.getByRole("region", { name: "철회" }).getByRole("button", { name: "요청 전체 철회" }).click();
+    await ok(page, "요청 전체 철회", "철회");
+  }
+  await expect(sec.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);
+});
+
+test("엑셀 요청: 양식 받기 → 빈 양식 검사는 거절", async ({ page }) => {
+  await page.goto("/products/price-changes/upload");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "양식 받기" }).click();
+  const file = await (await download).path();
+  await page.getByRole("textbox", { name: "제목 (필수)" }).fill("E2E 빈 양식");
+  await page.getByLabel("엑셀 파일 (.xlsx)").setInputFiles({ name: "template.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: readFileSync(file) });
+  await page.getByRole("button", { name: "검사", exact: true }).click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /요청 저장/ })).toBeDisabled();   // 틀린 파일은 저장하지 않음
+});

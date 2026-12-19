@@ -1,6 +1,6 @@
 import { request, test as base, expect } from "@playwright/test";
 import { Admin, orderSkuCandidates } from "./admin";
-import { ADMIN_STATE, CUSTOMER } from "./env";
+import { ADMIN_STATE, CUSTOMER, MD_STATE } from "./env";
 import { fakePostcode } from "./fixtures";
 import { newMember, placeOrder, type Member } from "./member";
 
@@ -68,3 +68,6 @@ export async function pickOther(select: import("@playwright/test").Locator): Pro
   if (value === null) throw new Error("다른 선택지 없음");
   await select.selectOption(value);
 }
+
+/** 두 번째 관리자 (김하늘, MD) API: 요청자 ≠ 승인자인 처리의 요청 쪽 */
+export const mdAdmin = async (): Promise<Admin> => Admin.open(MD_STATE);

@@ -1,0 +1,87 @@
+import { type Page } from "@playwright/test";
+import { browserNo } from "../../lib/admin";
+import { dialog, expect, mdAdmin, test } from "../../lib/adminFixtures";
+
+// 관리자 10 상품 마스터 (IM-639~IM-644): 브랜드 A/S 안내 편집, 시즌 목표 편집, 관리 분류 찾기·검토 완료,
+// 컬러 초안 → 승인·반려(등록자 ≠ 승인자라 초안은 김하늘 MD 세션 API, 결정은 화면의 최고 관리자) · 본인 등록 초안은 승인 단추 없음.
+// 세 브라우저가 같은 행을 고치지 않게 브라우저마다 다른 행을 고른다.
+
+const ok = async (page: Page, title: string | RegExp, okText: string) => {
+  const d = dialog(page, title);
+  await d.getByRole("button", { name: okText, exact: true }).click();
+  await expect(d).toBeHidden();
+};
+const card = (page: Page, title: string | RegExp) =>
+  page.getByRole("region", { name: "상세" }).locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title }) });
+const kst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const rand = () => Math.random().toString(36).slice(2, 5).toUpperCase().replace(/[^A-Z0-9]/g, "X");
+
+test("브랜드: 고르기 → A/S·품질보증 안내 편집", async ({ page, browserName }) => {
+  await page.goto("/products/masters/brands");
+  await page.getByRole("region", { name: "목록" }).locator("tbody tr").nth(browserNo(browserName)).click();
+  await expect(page).toHaveURL(/id=\d+/);
+  const c = card(page, /^A\/S·품질보증 안내/);
+  await c.getByRole("button", { name: "편집" }).click();
+  const d = dialog(page, /A\/S·품질보증 안내 편집$/);
+  const hours = `평일 10:00~17:00 (E2E ${Date.now() % 100000})`;
+  await d.getByLabel(/^운영시간/).fill(hours);
+  await ok(page, /A\/S·품질보증 안내 편집$/, "저장");
+  await expect(c).toContainText(hours);
+});
+
+test("시즌: 운영 중·기획 중 시즌 고르기 → 시즌 목표 편집", async ({ page, browserName }) => {
+  await page.goto("/products/masters/seasons");
+  const rows = page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ hasNotText: /마감|취소/ });
+  await expect(rows.first()).toBeVisible();
+  await rows.nth(browserNo(browserName) % (await rows.count())).click();
+  const c = card(page, /^시즌 목표/);
+  await c.getByRole("button", { name: "편집" }).click();
+  const d = dialog(page, /시즌 목표 편집$/);
+  const amt = String(1_000_000_000 + (Date.now() % 1000) * 1000);
+  await d.getByLabel(/^목표 순매출/).fill(amt);
+  await ok(page, /시즌 목표 편집$/, "저장");
+  await expect(c).toContainText(Number(amt).toLocaleString("ko-KR"));
+});
+
+test("관리 분류: 이름 찾기 → 고르기 → 검토 완료", async ({ page, browserName }) => {
+  const name = ["재킷", "코트", "니트"][browserNo(browserName)];
+  await page.goto("/products/masters/categories");
+  await page.getByRole("textbox", { name: "이름 찾기" }).fill(name);
+  await page.getByRole("tree", { name: "관리 분류" }).getByRole("button", { name, exact: true }).first().click();
+  await expect(page).toHaveURL(/id=\d+/);
+  await card(page, /^기준 검토/).getByRole("button", { name: "검토 완료" }).click();
+  const d = dialog(page, `검토 완료: ${name}`);
+  await d.getByLabel("다음 검토 예정일 (오늘 뒤)").fill(kst(180));
+  await ok(page, `검토 완료: ${name}`, "검토 완료");
+  await expect(page.getByRole("status")).toContainText("검토 완료를 남겼습니다");
+});
+
+test("컬러: 내가 만든 초안은 승인 못 함, MD 초안은 승인(firefox는 반려)", async ({ page, browserName }) => {
+  // 화면에서 새 컬러 초안 (최고 관리자가 등록)
+  const mine = `Q${rand()}`;
+  await page.goto("/products/masters/colors");
+  await page.getByRole("button", { name: "새 컬러" }).click();
+  const n = dialog(page, "새 컬러");
+  await n.getByLabel(/^코드/).fill(mine);
+  await n.getByLabel(/^표준 이름/).fill(`E2E ${mine}`);
+  await n.getByLabel(/^영문 이름/).fill(`E2E ${mine}`);
+  await n.getByRole("combobox", { name: /^계열/ }).selectOption({ index: 1 });
+  await ok(page, "새 컬러", "만들기");
+  await page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ hasText: mine }).click();
+  await expect(card(page, /^승인/)).toContainText("등록한 관리자는 승인·반려할 수 없습니다");
+
+  // MD가 등록한 초안을 최고 관리자가 결정
+  const code = `Z${rand()}`;
+  const md = await mdAdmin();
+  const o = await md.call<{ columns: Record<string, string>; codes: Record<string, [string, string][]> }>("GET", "/api/admin/product-masters/options");
+  const family = o.codes[o.columns["PRD_COLOR.COLOR_FAMILY_CD"]][0][0];
+  await md.call("POST", "/api/admin/product-masters/colors", { colorCd: code, colorNm: `E2E ${code}`, colorEnglishNm: `E2E ${code}`, colorFamilyCd: family, expectUpdatedAt: null });
+  await md.close();
+  await page.goto("/products/masters/colors?drafts=true");
+  await expect(page.getByRole("checkbox", { name: "승인 대기만" })).toBeChecked();
+  await page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ hasText: code }).click();
+  const approve = browserName !== "firefox";
+  await card(page, /^승인/).getByRole("button", { name: approve ? "승인" : "반려", exact: true }).click();
+  await ok(page, new RegExp(`^${code} .* ${approve ? "승인" : "반려"}$`), approve ? "승인" : "반려");
+  await expect(page.getByRole("status")).toContainText(approve ? "승인했습니다" : "반려했습니다");
+});

@@ -26,8 +26,8 @@ async function csrf(ctx: APIRequestContext): Promise<Record<string, string>> {
 export class Admin {
   private constructor(private ctx: APIRequestContext) {}
 
-  static async open(): Promise<Admin> {
-    return new Admin(await request.newContext({ storageState: ADMIN_STATE }));
+  static async open(state: string = ADMIN_STATE): Promise<Admin> {
+    return new Admin(await request.newContext({ storageState: state }));
   }
 
   async close() {
@@ -144,3 +144,20 @@ export type StockRow = {
 /** 브라우저 번호 (slot 나누기용) */
 export const browserNo = (name: string) => ({ chromium: 0, firefox: 1, webkit: 2 } as Record<string, number>)[name] ?? 0;
 
+
+/**
+ * 테스트가 쓸 판매 중 스타일 고르기 (4단계): 승인·판매 중이고 데모 사례(특가·수정 검수)가 아닌 스타일을 ID 순으로 놓고 slot번째.
+ * slot은 테스트 번호 × 3 + 브라우저 번호라 세 브라우저·테스트가 같은 스타일을 건드리지 않는다.
+ */
+export async function pickStyle(a: Admin, slot: number): Promise<StyleRow> {
+  const p = await a.call<{ items: StyleRow[] }>("GET", "/api/admin/styles?saleStatus=ON_SALE&size=100");
+  const skip = new Set(["MW26FWKN101", "MW26FWKN103", "MW26FWCT101", "MW26FWJK104"]);   // 데모 가격 예약·수정 검수 사례 (DemoProducts)
+  const pool = p.items.filter((s) => s.REGISTRATION_STATUS_CD === "APPROVED" && !skip.has(s.STYLE_NO)).sort((x, y) => x.STYLE_ID - y.STYLE_ID);
+  if (pool.length <= slot) throw new Error(`스타일 모자람 slot ${slot}, 후보 ${pool.length}`);
+  return pool[slot];
+}
+
+export type StyleRow = {
+  STYLE_ID: number; STYLE_NO: string; STYLE_NM: string; REGISTRATION_STATUS_CD: string; SALE_STATUS_CD: string;
+  LIST_PRICE_AMT: number; CURRENT_SALE_PRICE_AMT: number; ROW_VERSION_NO: number;
+};

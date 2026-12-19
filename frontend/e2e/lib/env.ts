@@ -6,5 +6,7 @@ export const CUSTOMER = `http://127.0.0.1:${process.env.E2E_CUSTOMER_PORT ?? 318
 export const ADMIN = `http://127.0.0.1:${process.env.E2E_ADMIN_PORT ?? 5189}`;
 /** 전역 준비가 로그인해 둔 최고 관리자 세션 (2차 인증 다시 보내기 60초 간격 때문에 한 번만 로그인, SY-17 A) */
 export const ADMIN_STATE = resolve(__dirname, "../.auth/admin.json");
+/** 두 번째 관리자 세션 (김하늘, MD): 요청자와 승인자가 달라야 하는 처리에서 요청 쪽 (4단계) */
+export const MD_STATE = resolve(__dirname, "../.auth/md.json");
 export const DEMO_MEMBER = { email: "demo@monowave.test", password: "Demo1234!" };
 export const ADMIN_PASSWORD = "Admin1234!";
