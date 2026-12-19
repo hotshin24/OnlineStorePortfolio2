@@ -1,6 +1,6 @@
 import { test, expect } from "../../lib/fixtures";
 import { newMember } from "../../lib/member";
-import { accountMenu, ready, verifyIdentity } from "../../lib/ui";
+import { accountMenu, ready, submitLogin, verifyIdentity } from "../../lib/ui";
 
 // 고객 06 로그인·가입, 09 계정 찾기 (IM-842 C: 쪽과 처리 모두)
 
@@ -23,12 +23,9 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   await ctx.close();
   await page.goto("/login");
   await ready(page);
-  await page.getByLabel("Email address*").fill(m.email);
-  await page.getByLabel("Password*").fill("Wrong9999!");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await submitLogin(page, m.email, "Wrong9999!");
   await expect(page.getByText("The email address or password is incorrect.", { exact: false })).toBeVisible();
-  await page.getByLabel("Password*").fill(m.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await submitLogin(page, m.email, m.password);
   const signOut = page.getByRole("button", { name: "Sign out" }).first();
   await expect(signOut).toBeAttached();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));   // 로그인 쪽은 끝나면 돌아갈 주소로 바로 보낸다

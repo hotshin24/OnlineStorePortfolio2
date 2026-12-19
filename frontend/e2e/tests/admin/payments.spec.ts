@@ -1,0 +1,73 @@
+import { dialog, expect, test } from "../../lib/adminFixtures";
+import { cancelOrder } from "../../lib/member";
+
+// 관리자 03 결제·환불·예외 처리 (IM-560~IM-565, IM-574, IM-575): 결제·환불 목록·상세·가림 해제, 예외 처리함의 처리 창.
+
+test("결제 목록 → 상세: 주문번호로 찾고, 같은 주문의 결제 시도·가림 해제", async ({ page, shop }) => {
+  const no = await shop.order();
+  await page.goto("/payments");
+  await expect(page.getByRole("navigation", { name: "결제 메뉴" }).getByRole("link", { name: "결제", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "주문번호" }).fill(no);
+  await page.getByRole("button", { name: "검색" }).click();
+  const row = page.getByRole("row", { name: new RegExp(`${no}001`) });
+  await expect(row).toContainText("결제 완료");
+  await row.getByRole("link", { name: `${no}001` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`${no}001`);
+  await expect(page.getByRole("navigation", { name: "결제 메뉴" })).toHaveCount(0);   // 상세에는 탭 없음 (IM-575 A)
+  await expect(page.getByRole("region", { name: "예외 수동 처리" })).toContainText("해당 없음");
+  await page.getByRole("button", { name: "가림 해제" }).click();
+  const d = dialog(page, "개인정보 가림 해제");
+  for (const c of await d.getByRole("checkbox").all()) await c.check();
+  await d.getByRole("button", { name: "가림 해제" }).click();
+  await expect(page.getByText("휴대폰 결제 번호:")).toBeVisible();
+});
+
+test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상세에 결제 취소 행", async ({ page, shop }) => {
+  const no = await shop.order();
+  await cancelOrder(shop.customer, shop.member, no);
+  await page.goto("/refund-requests");
+  await page.getByRole("textbox", { name: "주문번호" }).fill(no);
+  await page.getByRole("button", { name: "검색" }).click();
+  const row = page.getByRole("row", { name: new RegExp(no) });
+  await expect(row).toBeVisible();
+  await row.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 2, name: "결제 취소 행" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "요청·근거" })).toContainText(`CANCEL:`);   // 고객 취소 키 CANCEL:{주문 ID}:{결제 ID}
+});
+
+// 예외 처리함: 데모 데이터의 예외 행 3건(결과 불명 결제, 결과 불명 취소, 재시도 한도 넘은 실패 취소)을 브라우저마다 하나씩 처리한다.
+// (가짜 PG의 응답 없음·실패는 백엔드 안에서만 준비할 수 있어 화면 테스트가 새로 만들 수 없음, IM-564 A 데모 사례)
+test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으로 끝냄", async ({ page, browserName }) => {
+  await page.goto("/payment-exceptions");
+  await expect(page.getByRole("navigation", { name: "결제 메뉴" }).getByRole("link", { name: /예외 처리함/ })).toBeVisible();
+  const memo = "화면 테스트 처리";
+  if (browserName === "chromium") {
+    const row = page.getByRole("region", { name: "결제 행" }).getByRole("row", { name: /조회 한도 초과/ }).first();
+    test.skip(!(await row.count()), "데모 결과 불명 결제가 이미 처리됨 (재시도)");
+    await row.getByRole("button", { name: "처리", exact: true }).click();
+    const d = dialog(page, "결제 예외 처리");
+    await d.getByRole("radio", { name: /수동 확정/ }).check();
+    await d.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);
+    await d.getByRole("button", { name: "실패로 확정" }).click();
+    await expect(d).toBeHidden();
+  } else if (browserName === "firefox") {
+    const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "완료 확정" }) }).first();
+    test.skip(!(await row.count()), "데모 결과 불명 취소가 이미 처리됨 (재시도)");
+    await row.getByRole("button", { name: "완료 확정" }).click();
+    const d = dialog(page, "취소 완료 확정");
+    await d.getByRole("textbox", { name: "PG 취소 거래번호" }).fill(`E2E-CANCEL-${Date.now()}`);
+    await d.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);
+    await d.getByRole("button", { name: "완료로 확정" }).click();
+    await expect(d).toBeHidden();
+  } else {
+    const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "재전송" }) }).first();
+    test.skip(!(await row.count()), "데모 실패 취소가 이미 처리됨 (재시도)");
+    await row.getByRole("button", { name: "재전송" }).click();
+    const d = dialog(page, "취소 재전송");
+    await d.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);
+    await d.getByRole("button", { name: "재전송", exact: true }).click();
+    await expect(d).toBeHidden();
+  }
+  await page.getByRole("checkbox", { name: "처리 완료 포함" }).check();
+  await expect(page.getByText(/예외 처리 완료|완료/).first()).toBeVisible();
+});

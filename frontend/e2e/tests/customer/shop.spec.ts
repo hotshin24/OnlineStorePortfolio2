@@ -1,6 +1,6 @@
 import { test, expect } from "../../lib/fixtures";
 import { buyableSku, newMember, uniqueDetail } from "../../lib/member";
-import { seedBag } from "../../lib/ui";
+import { seedBag, submitLogin } from "../../lib/ui";
 
 // 고객 05 장바구니 · 07 체크아웃·주문 완료 (IM-842 C)
 
@@ -27,9 +27,7 @@ test("로그인 전 Proceed to secure checkout → 로그인 팝업 → 로그�
   await page.goto("/bag");
   await page.getByRole("link", { name: "Proceed to secure checkout" }).click();
   const popup = page.locator("dialog[open]");
-  await popup.getByLabel("Email address*").fill(m.email);
-  await popup.getByLabel("Password*").fill(m.password);
-  await popup.getByRole("button", { name: "Sign in", exact: true }).click();
+  await submitLogin(page, m.email, m.password, popup);
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
 });

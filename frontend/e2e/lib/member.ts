@@ -82,3 +82,8 @@ export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number
 export async function signedIn(page: Page): Promise<Member> {
   return newMember(page.request);
 }
+
+/** 고객 주문 전체 취소 (출고 전, OC-370 A) */
+export async function cancelOrder(rq: APIRequestContext, m: Member, orderNo: string): Promise<void> {
+  await ok(await rq.post(`/api/members/orders/${orderNo}/cancel`, { headers: auth(m) }), "주문 취소");
+}

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 // 고객 화면 공통 동작
@@ -41,4 +41,18 @@ export async function accountMenu(page: Page) {
   const toggle = side.getByRole("button", { name: "Your Account" });
   if (await toggle.isVisible()) await toggle.click();
   return side;
+}
+
+/**
+ * 로그인 폼에 넣고 보내기: 하이드레이션 전에 넣은 값은 React가 지워 빈 값이 가므로(일반 오류 문구),
+ * 보내기 단추가 준비 표시(ready 클래스, React 상태에 두 값이 있음)가 될 때까지 다시 넣는다.
+ */
+export async function submitLogin(page: Page, email: string, password: string, scope: Page | Locator = page) {
+  const button = scope.getByRole("button", { name: "Sign in", exact: true });
+  await expect(async () => {
+    await scope.getByLabel("Email address*").fill(email);
+    await scope.getByLabel("Password*").fill(password);
+    await expect(button).toHaveClass(/ready/, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await button.click();
 }

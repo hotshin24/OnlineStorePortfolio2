@@ -1,0 +1,138 @@
+import { type Page } from "@playwright/test";
+import { dialog, expect, test } from "../../lib/adminFixtures";
+
+// 관리자 04 출고·배송 (IM-576~IM-580)과 관리자 24 출발 전 되돌리기 (IM-807~IM-812): 작업 5단계·배송 완료·미수령·재발송·되돌림·피킹 결품·취소·재발번.
+
+const step = (page: Page, name: string) => page.getByRole("region", { name: "출고 작업" }).getByRole("button", { name, exact: true });
+const waybills = (page: Page) => page.getByRole("region", { name: "출고·운송장" });
+const ok = async (page: Page, title: string, okText: string) => {
+  const d = dialog(page, title);
+  await d.getByRole("button", { name: okText, exact: true }).click();
+  await expect(d).toBeHidden();
+};
+
+/** 화면으로 작업 지시 → 출고 생성·첫 박스 → 포장 확인 (출발 대기까지) */
+async function packOnScreen(page: Page) {
+  await step(page, "작업 지시").click();
+  await ok(page, "작업 지시", "작업 지시");
+  await step(page, "출고 생성·첫 박스").click();
+  const box = dialog(page, "출고 생성 · 첫 박스 송장 발번");
+  await box.getByRole("combobox", { name: "박스 크기 (실제 쓴 박스)" }).selectOption("MEDIUM");
+  await ok(page, "출고 생성 · 첫 박스 송장 발번", "출고 생성 · 송장 발번");
+  await waybills(page).getByRole("button", { name: "포장 확인" }).click();
+  await ok(page, "포장 확인", "포장 확인");
+}
+
+test("출고 작업 5단계를 화면으로: 작업 지시 → 박스 → 포장 확인 → 출발 확정 → 배송 완료 입력", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order();
+  await admin.issueContract(no);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("출고 대기");
+  await packOnScreen(page);
+  await step(page, "출발 확정").click();
+  await ok(page, "출발 확정", "출발 확정");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("출고 완료");
+  await page.waitForTimeout(1100);   // 배송 완료 일시는 출고 일시 이후 (초 단위)
+  await waybills(page).getByRole("button", { name: "배송 완료 입력" }).click();
+  const d = dialog(page, "배송 완료 입력");
+  await d.getByRole("textbox").last().fill("화면 테스트 배송 완료");
+  await ok(page, "배송 완료 입력", "배송 완료");
+  await expect(waybills(page).getByRole("row").nth(1)).toContainText("배송 완료");
+});
+
+test("미수령 확정 → 출고 누락 재발송, 다른 운송장은 배송 완료 되돌림", async ({ page, shop, admin }) => {
+  test.setTimeout(300_000);
+  const no = await shop.order();
+  await admin.ship(no);
+  await admin.deliver(no);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+  await waybills(page).getByRole("button", { name: "미수령 확정" }).click();
+  const s = dialog(page, "미수령 확정");
+  await s.getByRole("spinbutton", { name: "미수령 수량" }).or(s.getByRole("textbox", { name: "미수령 수량" })).first().fill("1");
+  await s.getByRole("combobox", { name: "미수령 원인" }).selectOption("WAREHOUSE_OMISSION");   // 출고 누락 재발송은 창고 포장 누락만
+  await s.getByRole("textbox", { name: /확인 근거/ }).fill("고객 사진 확인");
+  await ok(page, "미수령 확정", "확정");
+  await waybills(page).getByRole("button", { name: "출고 누락 재발송" }).click();
+  const r = dialog(page, "출고 누락 재발송");
+  await r.getByRole("spinbutton", { name: "보낼 수량" }).or(r.getByRole("textbox", { name: "보낼 수량" })).first().fill("1");
+  await r.getByRole("button", { name: "재발송 요청", exact: true }).click();
+  const made = r.getByText(/새 출고 요청 #\d+을 만들었습니다/);
+  await expect(made).toBeVisible();
+  const newId = (await made.textContent())!.match(/#(\d+)/)![1];
+  await r.getByRole("link", { name: "새 요청 열기" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`출고 요청 #${newId} 출고 대기`);
+
+  const no2 = await shop.order();
+  await admin.ship(no2);
+  await admin.deliver(no2);
+  await page.goto(`/shipments/${await admin.requestIdOf(no2)}`);
+  await waybills(page).getByRole("button", { name: "되돌림" }).click();
+  await dialog(page, "배송 완료 되돌림").getByRole("textbox", { name: "되돌리는 사유 (필수)" }).fill("잘못 입력");
+  await ok(page, "배송 완료 되돌림", "되돌림");
+  await expect(waybills(page).getByRole("button", { name: "배송 완료 입력" })).toBeVisible();
+});
+
+test("피킹 결품: 작업 지시 뒤 결품 수량·통지 번호로 처리", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order();
+  await admin.issueContract(no);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+  await step(page, "작업 지시").click();
+  await ok(page, "작업 지시", "작업 지시");
+  await page.getByRole("region", { name: "요청 상품" }).getByRole("button", { name: "피킹 결품" }).click();
+  const d = dialog(page, "피킹 결품");
+  await d.getByLabel("결품 수량").fill("1");
+  await d.getByLabel("결품 통지 번호 (영문·숫자 8~40자)").fill(`E2E${Date.now()}`);
+  await ok(page, "피킹 결품", "결품 처리");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("취소");
+});
+
+test("출발 전 되돌리기: 송장 재발번 → 취소 요청 → 철회 → 취소 요청 → 확정(창고 작업도 취소)", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order();
+  await admin.issueContract(no);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+  await packOnScreen(page);
+  const first = (await waybills(page).getByRole("row").nth(1).textContent()) ?? "";
+
+  await waybills(page).getByRole("button", { name: "송장 재발번" }).click();
+  const re = dialog(page, "송장 재발번");
+  await re.getByRole("textbox").last().fill("송장 훼손");
+  await ok(page, "송장 재발번", "송장 재발번");
+  await expect(waybills(page)).toContainText("재발번");
+  expect((await waybills(page).getByRole("row").nth(1).textContent()) ?? "").not.toBe(first);
+
+  await page.getByRole("button", { name: "출발 전 취소 요청" }).click();
+  const c = dialog(page, "출발 전 취소 요청");
+  await c.getByRole("combobox", { name: "취소 사유" }).selectOption({ index: 1 });
+  await c.getByRole("textbox").last().fill("고객 요청");
+  await ok(page, "출발 전 취소 요청", "취소 요청");
+  await expect(page.getByText("취소 요청 중").first()).toBeVisible();
+  await page.getByRole("button", { name: "요청 철회" }).click();
+  await dialog(page, "출발 전 취소 요청 철회").getByRole("textbox").last().fill("고객 철회");
+  await ok(page, "출발 전 취소 요청 철회", "요청 철회");
+
+  await page.getByRole("button", { name: "출발 전 취소 요청" }).click();
+  await c.getByRole("combobox", { name: "취소 사유" }).selectOption({ index: 1 });
+  await c.getByRole("textbox").last().fill("고객 요청");
+  await ok(page, "출발 전 취소 요청", "취소 요청");
+  await page.getByRole("button", { name: "취소 확정" }).click();
+  const f = dialog(page, "출발 전 취소 확정");
+  await f.getByRole("textbox").last().fill("확정");
+  await f.getByRole("button", { name: "취소 확정", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("출고 대기");
+});
+
+test("출고 목록: 미출고·보류·정체 조건과 상세 이동", async ({ page, shop }) => {
+  const no = await shop.order();
+  await page.goto("/shipments");
+  await page.getByRole("textbox", { name: "주문번호" }).fill(no);
+  await page.getByRole("button", { name: "검색" }).click();
+  const row = page.getByRole("row", { name: new RegExp(no) });
+  await expect(row).toContainText("출고 대기");
+  await row.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("출고 요청");
+  await page.goto("/shipments?cancelStalled=true");
+  await expect(page.getByRole("checkbox", { name: /취소 확인 지연/ })).toBeChecked();
+});

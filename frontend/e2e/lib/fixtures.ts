@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 // 공통 고정 장치: 카카오 우편번호 스크립트를 가짜로 바꾼다 (IM-844 A). 창 안의 [테스트 주소 고르기] 단추가 정해진 주소를 돌려준다.
 const FAKE_POSTCODE = `window.daum = { Postcode: function (o) {
@@ -9,9 +9,13 @@ const FAKE_POSTCODE = `window.daum = { Postcode: function (o) {
   };
 } };`;
 
+/** 카카오 우편번호 스크립트를 가짜로 (고객·관리자 화면 공통) */
+export const fakePostcode = (page: Page) =>
+  page.route(/t1\.kakaocdn\.net|t1\.daumcdn\.net/, (r) => r.fulfill({ contentType: "application/javascript", body: FAKE_POSTCODE }));
+
 export const test = base.extend({
   page: async ({ page }, use) => {
-    await page.route(/t1\.kakaocdn\.net|t1\.daumcdn\.net/, (r) => r.fulfill({ contentType: "application/javascript", body: FAKE_POSTCODE }));
+    await fakePostcode(page);
     await use(page);
   },
 });
