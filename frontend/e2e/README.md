@@ -7,7 +7,7 @@
 - 브라우저: Chromium·Firefox·WebKit 모두, 고객 앱은 PC 1280px와 모바일 390px (IM-843 B, IM-847 B).
 - 데이터: 테스트마다 회원·주문을 API로 새로 만든다 (`lib/member.ts`, `lib/admin.ts`, IM-849 A). 데모 데이터는 읽기용.
 - 외부: 카카오 우편번호 스크립트는 가짜로 바꾼다 (`lib/fixtures.ts`, IM-844 A). 본인인증·결제·2차 인증은 백엔드의 가짜 업체를 쓴다.
-- CI: `.github/workflows/e2e.yml`이 푸시마다 전체를 돌린다 (IM-848 B).
+- CI: `.github/workflows/e2e.yml`이 `backend/`·`frontend/`·`db/`(또는 워크플로 파일)가 바뀐 main 푸시마다 전체를 돌린다. 문서만 바꾼 푸시는 건너뛴다 (IM-881 B, IM-848 B 변경). 손 실행도 된다.
 
 ## 실행
 

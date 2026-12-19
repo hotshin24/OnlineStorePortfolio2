@@ -1,10 +1,16 @@
-# 화면 테스트 (Playwright, 구현 IM-840~IM-849): 푸시마다 전체(IM-848 B), 브라우저 3개(IM-847 B).
+# 화면 테스트 (Playwright, 구현 IM-840~IM-849): 코드(backend·frontend·db)가 바뀐 main 푸시마다 전체(IM-881 B, IM-848 B 변경), 브라우저 3개(IM-847 B).
 # 테스트 DB(MySQL 8.4 컨테이너)·백엔드(Flyway, 데모 데이터)·두 앱을 띄우고 frontend/e2e의 테스트를 돌린다. 시안 이미지는 저장소에 없어 회색 대체 이미지를 쓴다.
 name: e2e
 
 on:
   push:
     branches: [main]
+    # 문서만 바꾼 푸시는 건너뜀 (IM-881 B)
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "db/**"
+      - ".github/workflows/e2e.yml"
   workflow_dispatch:
 
 concurrency:
