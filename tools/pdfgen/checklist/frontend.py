@@ -181,8 +181,27 @@ def render():
     adm = [(f'관리자 {no}', escape(name), aroutes(no), check_decisions(spec), f'<code>{escape(check_tree(tree))}</code>', ok(True)) for no, name, spec, tree in ADMIN]
     meas = [(escape(k), escape(v), ok(b)) for k, v, b in MEASURED]
     rem = [(escape(a), escape(b), escape(c), escape(d), ok(False)) for a, b, c, d in REMAIN]
-    done = len(cust) + len(adm) + sum(1 for *_, b in MEASURED if b)
-    total = len(cust) + len(adm) + len(MEASURED)
+    # 6. 1차 정책명세 조 → 화면 (2026-12-19 nif 계정, 사용자 "그럼 설계랑 프론트 점검표에도 정책명세 확인표를 넣어야 되는거 아냐?" → "a")
+    import articles
+    from collections import Counter
+    screens = {f'C{no}' for no, *_ in CUSTOMER} | {f'A{no}' for no, *_ in ADMIN}
+    frows = articles.front_rows(screens)
+    FDONE = {'화면 있음', '해당 없음'}
+    def fst(x): return '<span class="ok">완료</span>' if x in FDONE else f'<span class="ng">남음 · {escape(x)}</span>'
+    def scr(x): return ', '.join(('고객 ' if c[0] == 'C' else '관리자 ') + c[1:] for c in x.split()) or '-'
+    fc = Counter(r[4] for r in frows)
+    fsec = ''
+    for i, dom in enumerate(articles.DOMS, 1):
+        buf = [(f'제{a}조 {escape(t)}', ', '.join(map(str, nos)), escape(scr(sc)), escape(f'{st} · {m}' if m and st in ('화면 있음', '해당 없음') else (m or st)), fst(st))
+               for d, a, t, nos, st, sc, m in frows if d == dom]
+        fsec += f'<div class="sec"><h2>6-{i}. {escape(dom)}</h2>' + table(['조', '1차 항', '화면', '메모', '상태'], buf, [24, 11, 20, 35, 10]) + '</div>'
+    fsum = table(['판정', '뜻', '조'], [(fst(k), escape(v), fc.get(k, 0)) for k, v in [
+        ('화면 있음', '그 조를 쓰는 고객·관리자 화면이 있음'), ('해당 없음', '설명·구조 조, 또는 화면 없이 서버가 지키는 규칙(배치, 보관 기간, 검증 등)'),
+        ('구현 대기', '12-19 1차 경계 질문(커밋 47d4af72)으로 1차가 됐거나 구현 범위(IM-829~IM-839)에 든 기능. 화면이 아직 없음'),
+        ('일부', '조의 일부 기능만 화면이 있음')]], [14, 74, 12])
+    fleft = len(frows) - sum(fc.get(k, 0) for k in FDONE)
+    done = len(cust) + len(adm) + sum(1 for *_, b in MEASURED if b) + len(frows) - fleft
+    total = len(cust) + len(adm) + len(MEASURED) + len(frows)
     css = '''
 @page { size: A4 landscape; margin: 10mm 12mm; }
 body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
@@ -201,10 +220,12 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
 <h1>1차 프론트엔드 완료 점검표</h1>
 <div class="meta">점검일 {DAY} · 저장소 {HEAD} · hotshin24 계정 · 대상: 고객 사이트(Next.js, frontend/customer)와 관리자 앱(React + Vite, frontend/admin) · 생성기 tools/pdfgen/checklist/frontend.py</div>
 <div class="box"><b>판정</b>: 점검 항목 {total}개 중 {done}개 완료. 1차 필수 화면(고객 13개 화면, 관리자 메뉴 22개 + 추가 화면 5개, 관리자 23은 화면 폭 정리)은 모두 있고 빌드·린트·타입 검사가 통과한다.
-남은 일은 1차에 넣을지 사용자가 정할 항목 3건이다(관리자 좁은 화면 넘침과 관리자 21 기록 정정은 2026-12-19 관리자 23으로 마침).
+1차 정책명세 조 {len(frows)}개를 화면과 대조하면 화면 있음 {fc.get('화면 있음', 0)}, 서버 규칙·설명 {fc.get('해당 없음', 0)}, 남음 {fleft}(구현 대기 {fc.get('구현 대기', 0)}, 일부 {fc.get('일부', 0)})이다. 구현 대기는 12-19 1차 경계 질문으로 1차가 된 결제 수단·현금영수증·환불 계좌·PG 설정 등과 구현 범위 IM-829~IM-839의 화면이다.
+그 밖의 남은 일은 1차에 넣을지 사용자가 정할 항목 3건이다(관리자 좁은 화면 넘침과 관리자 21 기록 정정은 2026-12-19 관리자 23으로 마침).
 1차 프론트엔드를 어디서 닫을지는 사용자가 정한다.</div>
 <div class="box"><b>판정 기준</b>: ① 화면이 코드에 있고 메뉴·경로로 들어갈 수 있음 ② 화면마다 태그 트리 PDF와 구현 결정 PDF가 있음(생성기가 파일을 확인) ③ 두 앱이 타입 검사·린트·운영 빌드를 통과
-④ 프론트엔드 공통 규칙(토큰·공용 컴포넌트)을 지킴 ⑤ 화면 폭 측정에서 쪽 가로 넘침이 없음(표가 칸 안에서 가로 스크롤되는 것은 의도한 배치라 넘침으로 세지 않음).</div>
+④ 프론트엔드 공통 규칙(토큰·공용 컴포넌트)을 지킴 ⑤ 화면 폭 측정에서 쪽 가로 넘침이 없음(표가 칸 안에서 가로 스크롤되는 것은 의도한 배치라 넘침으로 세지 않음)
+⑥ 1차 정책명세 조(백엔드·설계 점검표와 같은 조 목록)마다 그 조를 쓰는 화면을 손으로 적어 대조(articles.py FRONT, 없는 화면 번호면 멈춤). 조 단위로 본 것이라 항마다 화면을 열어 보지는 않았다.</div>
 
 <div class="sec"><h2>1. 고객 사이트 (화면 순서 IM-346 A)</h2>
 {table(['화면', '내용', '경로 · 한글 논리명', '구현 결정', '태그 트리', '상태'], cust, [7, 24, 24, 14, 26, 5])}</div>
@@ -222,6 +243,11 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
 {table(['항목', '내용', '크기', '판단', '상태'], rem, [18, 46, 9, 19, 8])}
 <div class="box">측정 방법: 관리자·고객 앱 개발 서버에 Chrome headless(CDP)로 폭을 바꿔 열고, 문서 폭이 화면 폭보다 큰지와 가로 스크롤 상자 밖으로 오른쪽에 넘친 요소를 센다(스크립트는 스크래치).
 관리자 상세 쪽은 데모 번호로 열었고(로컬 데모 DB), 개인정보 쪽은 열람 사유를 넣어 내용까지 그렸다. 데모 관리자 로그인은 인증번호 다시 보내기 60초 간격(SY-17 A)을 지킨다.</div></div>
+
+<h2>6. 1차 정책명세 조 → 화면 ({len(frows)}개, {DAY})</h2>
+<div class="box">조 목록은 백엔드 점검표 4절·설계 점검표 6절과 같다. 화면 번호는 1절(고객)·3절(관리자)의 번호다. 조가 서버에서 구현됐는지는 백엔드 점검표에서 본다.</div>
+{fsum}
+{fsec}
 </body></html>'''
     return html
 

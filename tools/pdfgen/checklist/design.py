@@ -12,14 +12,14 @@ import glob, html, importlib, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); G = os.path.dirname(HERE); ROOT = os.path.dirname(os.path.dirname(G))
 sys.path[:0] = [os.path.join(G, 'policy'), os.path.join(G, 'ddl')]
 import model
-DAY = '2026-12-18'
+DAY = '2026-12-19'
 HEAD = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 F = json.load(open(os.path.join(HERE, 'design_facts.json'), encoding='utf-8'))
 
 # (정의서 폴더 키, 이름, 정책명세 모듈, 위반 사례, 컬럼 검토 질문 수)
-DOM = [('cmm', '회원', 'content', 9, 304), ('prd', '상품', 'prd_content', 17, 363), ('ord', '주문', 'ord_content', 24, 382), ('pay', '결제', 'pay_content', 19, 221),
-       ('dlv', '배송', 'dlv_content', 27, 245), ('inv', '재고', 'inv_content', 28, 613), ('wms', '창고', 'wms_content', 15, 115), ('common', '공통코드', 'common_content', 8, 56),
-       ('adm', '관리자', 'adm_content', 23, 53), ('sys', '시스템', 'sys_content', 42, 79), ('bat', '배치', 'bat_content', 16, 77), ('ntf', '알림', 'ntf_content', None, 64),
+DOM = [('cmm', '회원', 'content', 9, 308), ('prd', '상품', 'prd_content', 17, 366), ('ord', '주문', 'ord_content', 24, 385), ('pay', '결제', 'pay_content', 19, 229),
+       ('dlv', '배송', 'dlv_content', 27, 247), ('inv', '재고', 'inv_content', 28, 613), ('wms', '창고', 'wms_content', 15, 115), ('common', '공통코드', 'common_content', 8, 56),
+       ('adm', '관리자', 'adm_content', 23, 54), ('sys', '시스템', 'sys_content', 42, 80), ('bat', '배치', 'bat_content', 16, 79), ('ntf', '알림', 'ntf_content', None, 69),
        ('stat', '통계', 'stat_content', None, 40)]
 MBR_NAME = {'MBR_MEMBER_DETAIL': '후보', 'MBR_EXTERNAL_AUTHENTICATION_LOG': '후보', 'MBR_DEVICE_SESSION': '후보'}
 
@@ -54,6 +54,16 @@ ASK = [
   '12-07(월)에 누락을 확인하면 내부 목표 출고일은 12-09(수)다.',
   'A 2영업일로 확정 / B 다른 값'),
 ]
+# ---- 가의 답 (2026-12-19 1차 경계 질문, bellashoes24 계정 커밋 47d4af72). 값: (답, 끝났는지) ----
+ANSWER = {
+ '가-1': ('SY-80 A: 1차. 정책명세 표시는 고쳤고 1차 DDL(`SYS_PII_ARCHIVE`)과 탈퇴 회원 주문 이동은 구현 넘김', True),
+ '가-2': ('C-305 C·BT-78 A: 동의 5년 삭제는 `MBR_PII_PURGE` 단계, 토큰 계열·웹 기기는 새 1차 작업 `MBR_RETENTION_PURGE`. 등급 새 버전 이동은 C-306 B로 2차(1차는 Flyway 파일이 옮김)', True),
+ '가-3': ('PC-360 A: 빈 목록 = 실측 안 받음 (구현 IM-618 A와 같게)', True),
+ '가-4': ('DC-232 B·NT-68: 공급 기한 감시가 기한 당일 미출발 요청마다 자동 발송, 발송 키 `{출고 요청 ID}`', True),
+ '가-5': ('예약 판매 주문은 PC-359 A로 2차. 결제 수단 6개(PYC-220 재확인 A)와 PG 밖 송금 환불(PYC-221 재확인 A)은 1차로 구현', True),
+ '가-6': ('논리명·설명은 고침(C-307 A, PC-361 A, OC-384 B, PYC-222 B, PYC-223 B). 물리명 8건은 2단계로 따로 고치기로 했고 아직 안 함', False),
+ '가-7': ('DC-233 A: 2영업일 확정', True),
+}
 # ---- 남은 일 나: 답이 이미 있어 문서에 옮기기만 하면 되는 것 ----
 DOCS = [
  ('나-1', '판매 시작 처리', '판매 시작 시각이 되면 `PRD_DISPLAY_START`가 스타일 → 컬러 → SKU를 판매 중으로 바꾸고 이력을 남김', '구현 IM-715 A', '상품 정책명세, 배치 작업 이름·근거'),
@@ -66,6 +76,15 @@ DOCS = [
   '괄호의 결정', '회원·상품·주문·결제·배송 정책명세의 미결 목록'),
  ('나-8', '이미 정한 값에 남은 [예]·[확인 필요]', '토큰 14일(C-293 A), 주문 상품 상태 값 목록(OC-244 A), 판매 집계의 취소·반품 기준일(PC-337 A)', '괄호의 결정', '회원·주문·재고 정의서 설명'),
 ]
+# 나·다 처리 결과 (2026-12-19 문서 맞추기 C, 커밋 c0b19f20). 값: (결과, 끝났는지)
+FIXED = {
+ '나-1': ('상품 정책명세는 고침. 배치 작업 이름·근거는 다른 계정 작업과 겹쳐 뒤로', False),
+ '나-2': ('다른 계정 작업과 겹쳐 뒤로 (주문 정책명세, 정책값 설명)', False),
+ '나-3': ('공통 규칙에 적음 (IM-787·IM-788)', True), '나-4': ('시스템·통계 정책명세 고침', True), '나-5': ('상품 정책명세 고침', True),
+ '나-6': ('재고 정책명세 1차 표시 뺌', True),
+ '나-7': ('회원·상품·결제·배송 미결 문장 [닫힘]. 주문 정책명세는 뒤로', False), '나-8': ('3곳 고침', True),
+ '다-1': ('다시 출력함', True), '다-2': ('다른 계정 작업과 겹쳐 뒤로', False), '다-3': ('다른 계정 작업과 겹쳐 뒤로', False), '다-4': ('다시 출력함', True),
+}
 OUTS = [
  ('다-1', '공통코드 PDF (배송)', '주문 재사용 값의 번호 칸이 옛 문장(글자 56자 다름)'),
  ('다-2', '정책값 목록 PDF', 'UTM 조회 기간의 차수 등 글자 9자 다름'),
@@ -127,7 +146,7 @@ def main(out):
     seed = ''.join(open(p, encoding='utf-8').read() for p in glob.glob(os.path.join(ROOT, 'db/migration/V*.sql')) if int(re.search(r'V(\d+)__', p).group(1)) in (13, *range(18, 26)))
     made = set(re.findall(r'CREATE TABLE (\w+)', ddl))
     live = {t['t'] for _p, _f, _m, ts in model.load_all() for t in ts}
-    assert {f['t'] for f in F} - live == {'SYS_PII_ARCHIVE'} and not live - {f['t'] for f in F}, '1차 테이블 목록이 바뀜: design_facts.json을 다시 만든다'
+    assert {f['t'] for f in F} - live <= {'SYS_PII_ARCHIVE'} and not live - {f['t'] for f in F}, '1차 테이블 목록이 바뀜: checklist/design_facts.py로 design_facts.json을 다시 만든다'
     n = len(F); nd = sum(f['t'] in made for f in F); on = sum(f['on'] for f in F); off = sum(f['off'] for f in F)
     full = sum(f['off'] == 0 for f in F); none = sum(f['on'] == 0 for f in F)
     jobs = len(model._load('bat').JOBS_P1); menus = len(model._load('adm').MENUS); ntf = sum(x[3].startswith('1차') for x in model._load('ntf').TYPES)
@@ -150,46 +169,61 @@ def main(out):
      ('테이블 이름·컬럼 정의서 (PDF)', '`docs/pdf/테이블_컬럼/`', '10개 묶음 20개. 원본에서 다시 출력한 글자와 모두 같음', True),
      ('컬럼 검토 결정 기록 (PDF)', '`docs/pdf/테이블_컬럼/`', '10개 모두 같음. 선택지·추천 이유를 대화 기록과 대조해 약 800개를 원문으로 고침 (커밋 63adb5cd)', True),
      ('정책명세 (PDF)', '`docs/pdf/정책명세/`', '10개 모두 같음', True),
-     ('공통코드 (PDF)', '`docs/pdf/테이블_컬럼/공통/`', '9개 중 배송 1개가 옛 판 (주문 재사용 값의 번호 칸)', False),
-     ('정책값 목록 (PDF)', '`docs/pdf/정책명세/`', 'UTM 조회 기간의 차수 등 글자 9자 다름', False),
+     ('공통코드 (PDF)', '`docs/pdf/테이블_컬럼/공통/`', '9개 모두 같음 (배송은 12-19 다시 출력, 다-1)', True),
+     ('정책값 목록 (PDF)', '`docs/pdf/정책명세/`', 'UTM 조회 기간의 차수 등 글자 9자 다름 (다-2, 12-19 뒤로)', False),
      ('개요·수 요약표·지시 규칙·용어집 (PDF)', '`docs/pdf/`', '5개 모두 같음 (요약표는 날짜만 다름)', True),
      ('정의서·DDL 엑셀', '`docs/pdf/테이블_컬럼/`, `docs/db/`', '정의서 10개, DDL 2개 모두 같음', True),
      ('테스트 데이터 엑셀', '`docs/테스트데이터/`', '10개 중 4개(상품, 배송, 마케팅·전시, 고객 지원)가 옛 판', False),
-     ('ERD', '`docs/mmd/`, `docs/drawio/`', '1차 테이블이 모두 그려져 있음. `SYS_PII_ACCESS_LOG_SUBJECT` 한글 이름 1곳이 옛것', False),
+     ('ERD', '`docs/mmd/`, `docs/drawio/`', '1차 테이블이 모두 그려져 있음. 옛 한글 이름은 12-19 다시 출력으로 고침 (다-4)', True),
      ('1차 통합 시나리오 (PDF)', '`docs/pdf/시나리오/`', '30단계에 나온 이름과 API 경로가 설계 원본과 코드에 모두 있음', True),
      ('관리자 설계 화면 (PDF)', '`docs/pdf/화면/관리자/`', f'1차 메뉴 {menus}개에 화면이 모두 있음', True),
      ('법률 검토 (로컬 전용)', '`docs/pdf/법률검토/`', '10개 묶음 모두 있음', True),
     ]
     meas = [  # (항목, 결과, 완료)
      ('질문과 답', f'컬럼 검토 질문 {tq:,}개에서 선택·답 칸이 빈 것 0개 (회원 C-226은 선택지 밖의 답)', True),
-     ('DDL 일치', '생성기 출력과 저장소 `V1`~`V12`가 12개 모두 같음', True),
+     ('DDL 일치', f'12-18에는 생성기 출력과 저장소 `V1`~`V12`가 같았음. 12-19에 1차로 당긴 테이블 {n - nd}개는 DDL이 아직 없음(구현 넘김)', nd == n),
      ('MySQL 적재', 'MySQL 8.4에서 오류 0, 설계 검사 경고 0, FK 197개에 부모 없는 행 0', True),
      ('제약 동작', '틀린 데이터 228건을 넣어 228건 모두 의도한 제약에서 거부', True),
      ('정의서 제약 문장', '회원~배송과 운영 기반은 모두 SQL로 옮김. 창고 1개만 대응 분류가 비어 있음', False),
      ('정책 항의 이름', f'1차 정책 항 {p1t:,}개에 나온 테이블·컬럼·코드 이름이 정의서에 모두 있음', True),
-     ('1차 정책값', '정책 그룹에서 1차에 쓰는 [미정] 0, [예] 0. 정책 그룹 밖의 값 1개가 [예] (가-7)', False),
-     ('차수 표시', '어긋난 곳 3: 분리 보관 (가-1), 구현에서 미룬 3묶음 (가-5), 재입고 알림 (나-6)', False),
+     ('1차 정책값', '정책 그룹에서 1차에 쓰는 [미정] 0, [예] 0. 정책 그룹 밖의 `MISSING_RESHIP` 2영업일도 확정 (가-7, DC-233 A)', True),
+     ('차수 표시', '분리 보관(가-1)·미룬 3묶음(가-5)은 12-19 답, 재입고 알림(나-6)은 12-19 문서 맞추기로 맞춤', True),
      ('구현 규칙 반영', '12-16 뒤 구현 결정에서 설계에 영향이 있는 것을 골라 대조. 빠진 것 5개 (나-1 ~ 나-5)', False),
-     ('배치 작업', f'1차 {jobs}개 모두 작업 코드·주기·한도·근거가 있음. 맡을 작업이 없는 규칙 3개 (가-2)', False),
-     ('알림 종류', f'1차 {ntf}종 중 보내는 때를 정하지 않은 것 1종 (가-4)', False),
+     ('배치 작업', f'1차 {jobs}개 모두 작업 코드·주기·한도·근거가 있음. 맡을 작업이 없던 규칙 3개는 12-19 답으로 정함 (가-2, BT-78 A)', True),
+     ('알림 종류', f'1차 {ntf}종 모두 보내는 때가 정해짐 (배송 지연 안내는 가-4, DC-232 B)', True),
      ('관리자 권한', f'1차 메뉴 {menus}개에 역할별 권한이 모두 있음', True),
      ('이름과 확정 칸', f'테이블 이름 {nname} / {n}, 확정 칸 {on:,} / {on + off:,} (라-1, 라-2)', False),
     ]
     size = {'가-1': '보통', '가-2': '보통', '가-4': '보통', '가-5': '보통', '가-6': '보통'}
-    rem = [[f'{a} {c}', il(d) + '<br>예: ' + il(e), size.get(a, '작음'), '사용자 답<br>' + il(g).replace(' / ', '<br>'), ok(False)] for a, c, d, e, g in ASK]
-    rem += [[f'{a} {c}', il(d) + '<br>고칠 문서: ' + il(g), '작음', '이미 정함 (' + (il(e) if e != '괄호의 결정' else '괄호의 결정') + ')', ok(False)] for a, c, d, e, g in DOCS]
-    rem += [[f'{a} {c}', il(d), '아주 작음', '다시 출력', ok(False)] for a, c, d in OUTS]
+    rem = [[f'{a} {c}', il(d) + '<br>예: ' + il(e) + '<br><b>답</b>: ' + il(ANSWER[a][0]), size.get(a, '작음'), '12-19 답 받음', ok(ANSWER[a][1])] for a, c, d, e, g in ASK]
+    rem += [[f'{a} {c}', il(d) + '<br>고칠 문서: ' + il(g) + '<br><b>12-19</b>: ' + il(FIXED[a][0]), '작음', '이미 정함 (' + (il(e) if e != '괄호의 결정' else '괄호의 결정') + ')', ok(FIXED[a][1])] for a, c, d, e, g in DOCS]
+    rem += [[f'{a} {c}', il(d) + '<br><b>12-19</b>: ' + il(FIXED[a][0]), '아주 작음', '다시 출력', ok(FIXED[a][1])] for a, c, d in OUTS]
     rem += [['라-1 테이블 이름 확정', f'{nname} / {n}개만 확정 (회원 6, 재고 4, 상품 2). 나머지는 정의서에 후보로 적혀 있고, DB와 코드는 이미 이 이름을 쓴다', '작음', '사용자 확정', ok(False)],
             ['라-2 확정 칸', f'빈 칸 {off:,}개. 테이블 {full}개는 모두 채워졌고 {n - full - none}개는 일부, {none}개는 전부 비어 있다. 운영 기반과 창고는 1차 확정 지시를 받은 적이 없다', '작음', '사용자 확정', ok(False)]]
-    total = n + len(docs) + len(meas); done = nd + sum(x[3] for x in docs) + sum(x[2] for x in meas)
+    # 6. 1차 정책명세 조 대조 (2026-12-19 nif 계정, 사용자 "그럼 설계랑 프론트 점검표에도 정책명세 확인표를 넣어야 되는거 아냐?" → "a")
+    import articles
+    from collections import Counter
+    arows = articles.design_rows()
+    def ast(st): return '<span class="ok">완료</span>' if st == '완료' else f'<span class="ng">남음 · {html.escape(st)}</span>'
+    asec = ''
+    for i, dom in enumerate(articles.DOMS, 1):
+        buf = [(f'제{a}조 {html.escape(t)}', ', '.join(map(str, nos)), il(m, ko=False), ast(st)) for d, a, t, nos, st, m in arows if d == dom]
+        asec += f'<div class="sec"><h2>6-{i}. {html.escape(dom)}</h2>' + table(['조', '1차 항', '대조 결과', '상태'], buf, [26, 14, 48, 12]) + '</div>'
+    adone = sum(r[4] == '완료' for r in arows)
+    nask = sum(not v[1] for v in ANSWER.values())
+    nfix = sum(not v[1] for v in FIXED.values())
+    total = n + len(docs) + len(meas) + len(ASK) + len(FIXED) + len(arows)
+    done = nd + sum(x[3] for x in docs) + sum(x[2] for x in meas) + (len(ASK) - nask) + (len(FIXED) - nfix) + adone
     page = f'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>1차 설계 완료 점검표</title><style>{CSS}</style></head><body>
 <h1>1차 설계 완료 점검표</h1>
-<div class="meta">점검일 {DAY} · 저장소 {HEAD} · choineiu24 계정 · 대상: 1차 테이블 {n}개와 그 정의서·정책명세·결정 기록·DDL (설계 원본 tools/pdfgen) · 생성기 tools/pdfgen/checklist/design.py</div>
+<div class="meta">점검일 {DAY} (12-18 choineiu24 계정, 12-19 nif 계정 갱신) · 저장소 {HEAD} · 대상: 1차 테이블 {n}개와 그 정의서·정책명세·결정 기록·DDL (설계 원본 tools/pdfgen) · 생성기 tools/pdfgen/checklist/design.py</div>
 <div class="box"><b>판정</b>: 점검 항목 {total}개 중 {done}개 완료. 1차 테이블 {n}개 중 {nd}개가 DDL에 있고 MySQL 적재와 제약 검사가 통과한다.
-남은 일은 사용자 답이 필요한 질문 {len(ASK)}개, 이미 정해져 문서에 옮길 것 {len(DOCS)}개, 다시 출력할 문서 {len(OUTS)}개, 사용자가 확정할 것 2개다.
-질문에 답을 받기 전에는 1차 설계를 닫을 수 없다.</div>
+1차 정책명세 조 {len(arows)}개 중 {adone}개는 대조가 끝났고 {len(arows) - adone}개는 남은 일(나)에 걸려 있다.
+12-18에 남았던 질문 {len(ASK)}개는 12-19 1차 경계 질문(커밋 47d4af72)에서 답을 받았다. 그 답으로 1차 테이블이 83 → {n}개가 되었고, 새로 1차가 된 {n - nd}개는 DDL이 아직 없다(구현 넘김).
+남은 일(나·다) {len(FIXED)}개 중 {len(FIXED) - nfix}개는 12-19 문서 맞추기(커밋 c0b19f20)로 끝났다. 남은 일은 물리명 정리 1개(가-6), 문서·출력 {nfix}개, 사용자가 확정할 것 2개다.</div>
 <div class="box"><b>판정 기준</b>: ① 1차 테이블이 정의서와 DDL에 모두 있음 ② 질문에 모두 답이 있음 ③ 설계대로 만든 DB가 오류 없이 적재되고 제약이 틀린 데이터를 막음
-④ 설계끼리, 설계와 구현이 서로 어긋나지 않음 ⑤ 저장소 문서가 설계 원본과 같음(다시 출력해 글자를 비교). 이름과 확정 칸은 사용자가 확정하는 것이라 테이블별 상태에는 넣지 않고 따로 셈.</div>
+④ 설계끼리, 설계와 구현이 서로 어긋나지 않음 ⑤ 저장소 문서가 설계 원본과 같음(다시 출력해 글자를 비교). 이름과 확정 칸은 사용자가 확정하는 것이라 테이블별 상태에는 넣지 않고 따로 셈.
+⑥ 1차 정책명세 조(백엔드·프론트엔드 점검표와 같은 조 목록)마다 1차 항에 근거 결정이 있는지, 미결 값([미정]·[예])이 남았는지, 항에 쓴 물리명·코드 값이 설계 원본과 DDL에 있는지, 남은 일(나)에 걸렸는지를 생성기가 대조(articles.py). 외부 계약·세무·법무 [확인 필요]는 남은 일로 세지 않음.</div>
 
 <div class="sec"><h2>1. 도메인 ({len(DOM)}개)</h2>
 {table(['도메인', '1차 테이블', '업무 컬럼', '1차 정책 항', '질문', 'DDL', '위반 사례 거부', '확정 칸', '이름 확정', '상태'], drow, [12, 10, 10, 10, 10, 9, 13, 12, 8, 6])}</div>
@@ -207,7 +241,12 @@ def main(out):
 {table(['항목', '내용', '크기', '판단', '상태'], rem, [18, 46, 9, 19, 8])}
 <div class="box">측정 방법: 정의서·결정 기록·정책명세·공통코드 등 55개를 설계 원본에서 다시 출력해 저장소 PDF와 글자를 비교하고, 엑셀은 칸 값을 비교했다. 결정별 PDF와 설계패턴 PDF는 비교하지 않았다.
 확정 칸은 차수가 1차인 컬럼·코드 값·제약 행을 센다. 테스트 데이터 "시드"는 Flyway가 넣는 행, "없음"은 화면을 쓰면 쌓이는 로그이거나 DDL이 없는 테이블이다.
-외부 계약·세무·법무 확인과 2~4차 테이블 171개는 세지 않았고, 설계는 있는데 코드가 없는 곳은 백엔드 점검표에서 본다.</div>
+외부 계약·세무·법무 확인과 2~4차 테이블은 세지 않았고, 설계는 있는데 코드가 없는 곳은 백엔드 점검표에서 본다.
+1차 테이블 숫자(업무 컬럼, 확정 칸, 테스트 데이터)는 `checklist/design_facts.py`가 정의서 엑셀과 테스트 데이터에서 다시 센다.</div>
+
+<h2>6. 1차 정책명세 조 대조 ({len(arows)}개, {DAY})</h2>
+<div class="box">조 목록은 백엔드 점검표 4절과 같다. 남음 · 문서 고침 = 남은 일 나(이미 정함, 정책명세 문장을 고칠 것). 조가 구현됐는지는 백엔드, 화면이 있는지는 프론트엔드 점검표에서 본다.</div>
+{asec}
 </body></html>'''
     open(out, 'w', encoding='utf-8').write(page)
     print(n, nd, 'total', total, 'done', done, 'rem', len(rem))
