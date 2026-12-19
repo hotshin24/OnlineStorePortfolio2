@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
 import { fetchTransfer, inScope } from "../../lib/stockMoves";
+import type { Row } from "../../lib/orders";
 import { signed } from "../../lib/stocks";
 import { date, dateTime, num } from "../../lib/format";
 import {
   ADJUSTMENT_DETAIL_REASON, DELAY_REASON, INBOUND_CLOSE_REASON, INBOUND_PLAN_STATUS, label, STOCK_COMMITMENT_STATUS, STOCK_LEDGER_REASON, STOCK_RELEASE_REASON,
 } from "../../config/codes";
-import { ArrivalDialog, CloseTransferDialog, DispatchTransferDialog, EditDialog, LossDialog } from "./TransferDialogs";
+import { ArrivalCorrectionDialog, ArrivalDialog, CloseTransferDialog, DispatchTransferDialog, EditDialog, LossDialog } from "./TransferDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -24,6 +25,7 @@ export function TransferDetailPage() {
   const { data: me } = useMe();
   const [open, setOpen] = useState<Open>(null);
   const [notice, setNotice] = useState("");
+  const [fix, setFix] = useState<Row | null>(null);
   const { data, error } = useQuery({ queryKey: ["stockTransfer", id], queryFn: () => fetchTransfer(id) });
   const back = (
     <Link to="/stock-transfers" className={styles.back}>
@@ -241,6 +243,11 @@ export function TransferDetailPage() {
                   <td>
                     {l.ADMIN_NM ?? `${l.CREATED_BY_TYPE_CD} ${l.CREATED_BY}`}
                     {l.APPROVED_ADMIN_USER_ID && <div className={styles.muted}>승인 관리자 {l.APPROVED_ADMIN_USER_ID}</div>}
+                    {l.REVERSED_STOCK_LEDGER_ID && <div className={styles.muted}>#{l.REVERSED_STOCK_LEDGER_ID} 되돌림</div>}
+                    {l.REPOSTED_FROM_STOCK_LEDGER_ID && <div className={styles.muted}>#{l.REPOSTED_FROM_STOCK_LEDGER_ID} 정정 기록</div>}
+                    {write && l.CORRECTABLE_YN === "Y" && !t.QTY_SETTLED_AT && inScope(me, t.TO_WAREHOUSE_ID) && (
+                      <div><button type="button" className={form.textLink} onClick={() => setFix(l)}>정정</button></div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -254,6 +261,7 @@ export function TransferDetailPage() {
       {open === "arrive" && <ArrivalDialog {...props} />}
       {open === "close" && <CloseTransferDialog {...props} />}
       {open === "loss" && <LossDialog {...props} />}
+      {fix && <ArrivalCorrectionDialog transfer={t} ledger={fix} onClose={() => setFix(null)} onDone={(text) => (setFix(null), setNotice(text))} />}
     </>
   );
 }

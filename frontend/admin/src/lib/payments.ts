@@ -95,3 +95,11 @@ export function cancelAction(cancelNo: string, action: CancelAction, b: { memo: 
 export function rejudgeRefund(id: number, b: { memo: string; seenStatusCd: string }): Promise<Rejudged> {
   return adminCall(`/api/admin/refund-requests/${id}/rejudge`, { method: "POST", body: JSON.stringify(b) });
 }
+
+// ---------------------------------------------------------------- 운영 검토가 필요한 PG 웹훅 (결제 PYC-130 A, 화면 IM-904 A)
+export const fetchWebhookReviews = (includeResolved: boolean) =>
+  adminCall<Record<string, unknown>[]>(`/api/admin/pg-webhooks/reviews?includeResolved=${includeResolved}`);
+export const reprocessWebhook = (id: number, memo: string) =>
+  adminCall(`/api/admin/pg-webhooks/${id}/reprocess`, { method: "POST", body: JSON.stringify({ memo }) });
+export const dismissWebhook = (id: number, memo: string) =>
+  adminCall(`/api/admin/pg-webhooks/${id}/dismiss`, { method: "POST", body: JSON.stringify({ memo }) });

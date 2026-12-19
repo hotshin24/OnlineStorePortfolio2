@@ -10,7 +10,7 @@ import {
 import type { Row } from "../../lib/orders";
 import { date, dateTime, num, won } from "../../lib/format";
 import { label } from "../../config/codes";
-import { ColorDialog, DecisionDialog, InspectionDialog, SaleDetailDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
+import { ColorDialog, DecisionDialog, InspectionDialog, OriginalStyleDialog, SaleDetailDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
 import { ContentDialog } from "./ContentDialog";
 import { MediaPanel } from "./MediaPanel";
 import { PriceTimeline } from "../prices/PriceTimeline";
@@ -27,7 +27,7 @@ import { Loading } from "../../components/ui/Loading";
 // 단추는 권한·상태로 보이고 최종 판단은 서버. 관리자 08(IM-611~IM-616): 승인된 스타일의 구역 편집은 수정안으로, 수정안 승인·반려·철회,
 // 이미지·영상(MediaPanel), 판매 상태·출시 전 취소·삭제, 세트 구성. 관리자 09: 가격 행 표와 [가격 변경 요청] (IM-628 A).
 type Open =
-  | { k: "basic" } | { k: "sale" } | { k: "content" } | { k: "stage" } | { k: "inspect" }
+  | { k: "basic" } | { k: "original" } | { k: "sale" } | { k: "content" } | { k: "stage" } | { k: "inspect" }
   | { k: "saleStatus"; target: SaleTarget; id: number; name: string; status: string; cascade: { colors: number; skus: number } }
   | { k: "drop" } | { k: "delete" } | { k: "revision"; kind: "approve" | "reject" | "withdraw" } | { k: "set"; sku: Row }
   | { k: "decide"; target: "style" | "color"; id: number; name: string; approve: boolean }
@@ -85,6 +85,9 @@ export function StyleDetailPage() {
   const write = can(me, "PRD_STYLE", "WRITE");
   const approver = can(me, "PRD_STYLE", "APPROVE");
   const editable = styleEditable(s);
+  // 재출시 세대 (IM-837 A): 맨 처음 상품(ORIGINAL_YN = Y)과 다시 낸 상품들
+  const gens = data.generations ?? [];
+  const firstGen = gens.find((g) => g.ORIGINAL_YN === "Y");
   const status = String(s.REGISTRATION_STATUS_CD);
   const stages = columnCodes(o, "PRD_STYLE.STYLE_STAGE_CD");
   const statuses = columnCodes(o, "PRD_STYLE.REGISTRATION_STATUS_CD");
@@ -272,6 +275,15 @@ export function StyleDetailPage() {
             <dd>
               PC {yn(s.PC_EXPOSURE_YN)} · 모바일 웹 {yn(s.MOBILE_WEB_EXPOSURE_YN)} · 앱 {yn(s.APP_EXPOSURE_YN)}
             </dd>
+            <dt>재출시 연결</dt>
+            <dd>
+              {firstGen && String(firstGen.STYLE_ID) !== String(s.STYLE_ID)
+                ? <>맨 처음 상품 <Link to={`/products/styles/${String(firstGen.STYLE_ID)}`}>{String(firstGen.STYLE_NO)}</Link></>
+                : gens.length > 0 ? "이 상품이 맨 처음 상품" : "없음"}
+              {write && editable && (
+                <> <button type="button" className={form.textLink} onClick={() => setOpen({ k: "original" })}>연결 바꾸기</button></>
+              )}
+            </dd>
           </dl>
           {write && (editable || approvedBasicEditable(s)) && (
             <button type="button" className={styles.tool} onClick={() => setOpen({ k: "basic" })}>
@@ -312,6 +324,26 @@ export function StyleDetailPage() {
         </section>
       </div>
 
+      {gens.length > 0 && (
+        <section className={styles.block} aria-labelledby="sec-gen">
+          <h2 id="sec-gen">재출시 세대 ({gens.length})</h2>
+          <div className={table.wrap}>
+            <table className={table.table}>
+              <thead><tr><th>품번</th><th>상품명</th><th className={table.nowrap}>시즌</th><th className={table.nowrap}>판매 상태</th><th /></tr></thead>
+              <tbody>
+                {gens.map((g) => (
+                  <tr key={String(g.STYLE_ID)}>
+                    <td className={table.nowrap}>{String(g.STYLE_ID) === String(s.STYLE_ID) ? <b>{String(g.STYLE_NO)}</b> : <Link to={`/products/styles/${String(g.STYLE_ID)}`}>{String(g.STYLE_NO)}</Link>}</td>
+                    <td>{String(g.STYLE_NM)}</td><td className={table.nowrap}>{String(g.SEASON_CD)}</td>
+                    <td className={table.nowrap}>{label(sales, g.SALE_STATUS_CD)}</td>
+                    <td className={table.nowrap}>{g.ORIGINAL_YN === "Y" && <span className={table.badge}>맨 처음</span>}{String(g.STYLE_ID) === String(s.STYLE_ID) && <span className={table.badge}>이 상품</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className={styles.block} aria-labelledby="sec-color">
         <div className={styles.countRow}>
           <h2 id="sec-color">컬러 {data.colors.length}개 · SKU {num(data.colors.reduce((a, c) => a + c.SKUS.length, 0))}개</h2>
@@ -600,6 +632,9 @@ export function StyleDetailPage() {
       {open?.k === "basic" && <StyleBasicDialog options={o} style={s} onClose={() => setOpen(null)} onDone={(_id, text) => done(text)} />}
       {open?.k === "sale" && <SaleDetailDialog options={o} style={s} detail={data.saleDetail} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "content" && <ContentDialog options={o} style={s} content={content} names={n} sizes={sizes} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.k === "original" && (
+        <OriginalStyleDialog style={s} current={firstGen && String(firstGen.STYLE_ID) !== String(s.STYLE_ID) ? String(firstGen.STYLE_NO) : ""} onClose={() => setOpen(null)} onDone={done} />
+      )}
       {open?.k === "stage" && <StageDialog options={o} style={s} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "inspect" && <InspectionDialog style={s} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "decide" && <DecisionDialog {...open} onClose={() => setOpen(null)} onDone={done} />}

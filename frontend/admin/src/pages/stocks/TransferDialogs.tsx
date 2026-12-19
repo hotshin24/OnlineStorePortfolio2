@@ -7,7 +7,7 @@ import { can, useMe } from "../../lib/session";
 import { useStockRefresh } from "../../lib/useStockRefresh";
 import { fetchStockOptions, fetchStocks } from "../../lib/stocks";
 import {
-  arriveTransfer, closeTransfer, countQty, dispatchTransfer, editTransfer, inScope, registerTransfer, settleTransferLoss,
+  arriveTransfer, closeTransfer, correctArrival, countQty, dispatchTransfer, editTransfer, inScope, registerTransfer, settleTransferLoss,
 } from "../../lib/stockMoves";
 import type { Row } from "../../lib/orders";
 import { date, daysAgo, num } from "../../lib/format";
@@ -285,6 +285,37 @@ export function LossDialog({ transfer: t, onClose, onDone }: DoneProps) {
         {canApprove && <RequesterField value={requester} onChange={setRequester} required={needApproval} />}
         <MemoField value={memo} onChange={setMemo} label="확인 내용 (필수, 원장과 예외에 남음)" maxLength={300} />
         <p className={form.small}>되돌릴 수 없습니다. 도착 창고의 실물 수량은 그대로이고, 분실 기록만 원장에 남습니다.</p>
+      </form>
+    </Dialog>
+  );
+}
+
+/** 도착 수량 정정 (재고 IC-474 A, 구현 IM-895 A): 잘못 넣은 도착 원장 1행을 올바른 양품·불량으로 되돌려 다시 씀. 수량 정리 전만 */
+export function ArrivalCorrectionDialog({ transfer: t, ledger: l, onClose, onDone }: DoneProps & { ledger: Row }) {
+  const refresh = useStockRefresh();
+  const [good, setGood] = useState(String(l.NORMAL_DELTA_QTY ?? 0));
+  const [bad, setBad] = useState(String(l.DEFECTIVE_DELTA_QTY ?? 0));
+  const [reason, setReason] = useState("");
+  const g = parseQty(good || "0") ?? 0;
+  const b = parseQty(bad || "0") ?? 0;
+  const same = g === Number(l.NORMAL_DELTA_QTY ?? 0) && b === Number(l.DEFECTIVE_DELTA_QTY ?? 0);
+  const m = useMutation({
+    mutationFn: () => correctArrival(Number(t.INBOUND_PLAN_ID), Number(l.STOCK_LEDGER_ID), g, b, reason.trim()),
+    onSuccess: (r) => (refresh(), onDone(`도착 원장 #${String(l.STOCK_LEDGER_ID)}을 양품 ${num(g)}장, 불량 ${num(b)}장으로 정정했습니다 (정상 ${r.normalDelta >= 0 ? "+" : ""}${r.normalDelta}, 불량 ${r.defectiveDelta >= 0 ? "+" : ""}${r.defectiveDelta}).`)),
+    onError: refresh,
+  });
+  return (
+    <Dialog title={`도착 원장 #${String(l.STOCK_LEDGER_ID)} 정정`} open onClose={onClose}
+      actions={<DialogActions formId={FORM} busy={m.isPending} ok={!same && g + b >= 0 && reason.trim().length >= 1} okText="정정" onCancel={onClose} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>{name(t)} · 지금 기록 양품 {num(l.NORMAL_DELTA_QTY)}장, 불량 {num(l.DEFECTIVE_DELTA_QTY)}장</p>
+        <Problem text={m.error ? errorText(m.error) : same ? "바뀐 수량이 없습니다." : null} />
+        <div className={styles.pair}>
+          <QtyField label="올바른 양품" value={good} onChange={setGood} />
+          <QtyField label="올바른 불량" value={bad} onChange={setBad} />
+        </div>
+        <p className={form.small}>이 행을 되돌리는 원장과 올바른 수량의 원장이 함께 남습니다. 이미 주문에 넘긴 양품보다 적게, 출발 수량보다 많게 고칠 수 없습니다. 수량 정리를 마친 뒤의 차이는 실사 조정으로 맞춥니다.</p>
+        <MemoField label="정정 사유 (필수, 334자)" value={reason} onChange={setReason} maxLength={334} />
       </form>
     </Dialog>
   );

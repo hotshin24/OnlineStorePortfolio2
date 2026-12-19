@@ -171,3 +171,21 @@ export function cancelNonOrder(requestId: number, reasonDesc: string): Promise<v
 export function sendDelayNotice(requestId: number): Promise<{ noticeSeq: number }> {
   return adminCall(`/api/admin/shipment-requests/${requestId}/delay-notice`, { method: "POST" });
 }
+
+// 예외 처리 완료와 찾은 상품 되돌리기 (백엔드 IM-894 A·IM-896 A, 화면은 설계대로 출고 상세의 단추)
+
+/** 출고 예외 처리 완료: 화면에서 본 사유(다르면 409)와 처리 내용 1~167자 */
+export function resolveShipmentCheck(shipmentId: number, seenReasonCd: string, reasonDesc: string): Promise<{ resolvedAt: string }> {
+  return adminCall(`/api/admin/shipments/${shipmentId}/manual-check/resolve`, { method: "POST", body: JSON.stringify({ seenReasonCd, reasonDesc }) });
+}
+export function resolveWaybillCheck(waybillId: number, seenReasonCd: string, reasonDesc: string): Promise<{ resolvedAt: string }> {
+  return adminCall(`/api/admin/waybills/${waybillId}/manual-check/resolve`, { method: "POST", body: JSON.stringify({ seenReasonCd, reasonDesc }) });
+}
+/** 창고에서 찾은 상품 되돌리기: 창고 포장 누락으로 미수령을 확정한 줄, 되돌림 누계 ≤ 확정 미수령 (DC-126 A) */
+export function returnFoundItem(waybillId: number, shipmentRequestItemId: number, qty: number, note: string, rowVer: number): Promise<{ shipmentReversedQty: number }> {
+  return adminCall(`/api/admin/waybills/${waybillId}/found-items`, { method: "POST", body: JSON.stringify({ shipmentRequestItemId, qty, note, rowVer }) });
+}
+/** 찾은 상품을 되돌릴 수 있는 남은 수량 (0이면 단추 없음) */
+export function foundLeft(l: Row): number {
+  return l.SHORTAGE_CAUSE_CD === "WAREHOUSE_OMISSION" ? Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHIPMENT_REVERSED_QTY ?? 0) : 0;
+}

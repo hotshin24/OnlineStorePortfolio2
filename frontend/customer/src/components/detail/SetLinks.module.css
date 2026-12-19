@@ -1,0 +1,72 @@
+/* 세트·낱개 구매 링크 (구매 칸 아래). 선·글자는 상세 정보 아코디언과 같은 토큰 */
+.box {
+  margin-top: var(--sp30);
+  padding-top: var(--sp20);
+  border-top: 1px solid var(--c-text);
+}
+
+.title {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs15);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.list,
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  gap: var(--sp15);
+  padding: var(--sp10) 0;
+}
+
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 80px;
+  object-fit: cover;
+  background: var(--c-surface);
+}
+
+.text {
+  min-width: 0;
+}
+
+.name,
+.meta {
+  margin: 0;
+  font-size: var(--fs14);
+  color: var(--c-text);
+}
+
+.meta {
+  margin-top: var(--sp05);
+  color: var(--c-text-sub);
+}
+
+.qty {
+  color: var(--c-text-sub);
+}
+
+.soldOut {
+  color: var(--c-error);
+}
+
+.links li + li {
+  margin-top: var(--sp10);
+}
+
+.link {
+  display: inline-block;
+  margin-top: var(--sp05);
+  font-size: var(--fs14);
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

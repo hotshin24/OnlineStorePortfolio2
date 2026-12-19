@@ -18,7 +18,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
-      { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions"] },
+      { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions", "/payment-webhooks"] },
       { code: "PAY_PG_SETTING", name: "PG 라우팅·카드사 계약", path: "/pg-settings", screen: "관리자_결제_화면.pdf" },   // 관리자 25 (AD-54 A, IM-886 A)
     ],
   },
@@ -56,6 +56,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "SYS_ADMIN_ROLE", name: "역할·권한", path: "/admin-roles", screen: "관리자_계정_화면.pdf" },
       { code: "SYS_PII_ACCESS_LOG", name: "개인정보 접속 기록 점검", path: "/pii-access-logs", screen: "관리자_시스템_화면.pdf" },
       { code: "SYS_ADMIN_ACTION_LOG", name: "작업 로그·데이터 변경 로그", path: "/action-logs", screen: "관리자_시스템_화면.pdf" },
+      { code: "SYS_PII_BREACH", name: "개인정보 유출 대응", path: "/pii-breaches", screen: "관리자_시스템_화면.pdf" },   // AD-55 A·IM-899 A, 화면 IM-902 A
     ],
   },
 ];

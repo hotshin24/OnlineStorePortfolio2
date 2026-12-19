@@ -28,6 +28,8 @@ export type StyleDetail = {
   missing: string[];
   priceReady: boolean;
   inspectionRequestedBy: { typeCd: string; id: string } | null;
+  /** 맨 처음 상품과 다시 낸 상품들 (IM-837 A), 이은 것이 없으면 빈 목록 */
+  generations: Row[];
 };
 
 export function fetchStyle(id: string): Promise<StyleDetail> {
@@ -87,8 +89,14 @@ export type BasicBody = {
   appExposureYn: string;
 };
 
-export function createStyle(brandId: number, seasonId: number, basic: BasicBody): Promise<{ styleId: number; styleNo: string }> {
-  return send("POST", "/api/admin/styles", { brandId, seasonId, basic });
+/** originalStyleNo: 시즌을 넘겨 다시 내는 상품이면 맨 처음 상품의 품번 (IM-837 A, 화면 IM-901~ 재출시 연결) */
+export function createStyle(brandId: number, seasonId: number, basic: BasicBody, originalStyleNo: string | null = null): Promise<{ styleId: number; styleNo: string }> {
+  return send("POST", "/api/admin/styles", { brandId, seasonId, basic, originalStyleNo });
+}
+
+/** 재출시 연결 바꾸기 (IM-837 A): 승인 전만, 같은 브랜드의 승인된 적 있는 맨 처음 상품, 비우면 끊음 */
+export function updateOriginalStyle(id: number, rowVersionNo: number, originalStyleNo: string | null): Promise<Saved> {
+  return send("PUT", `/api/admin/styles/${id}/original-style`, { rowVersionNo, originalStyleNo });
 }
 
 export function updateBasic(id: number, b: BasicBody): Promise<Saved> {

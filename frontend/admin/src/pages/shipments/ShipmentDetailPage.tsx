@@ -6,7 +6,7 @@ import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { can, useMe } from "../../lib/session";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { carrierCancelOpen, fetchShipment, itemName, toPack, type CancelResult, type ShipmentUnmasked } from "../../lib/shipments";
+import { carrierCancelOpen, fetchShipment, foundLeft, itemName, toPack, type CancelResult, type ShipmentUnmasked } from "../../lib/shipments";
 import { RETURNABLE, type Row } from "../../lib/orders";
 import { date, dateTime, num, phone } from "../../lib/format";
 import {
@@ -16,6 +16,7 @@ import {
 import {
   BoxDialog, CancelConfirmDialog, CancelRequestDialog, CancelWithdrawDialog, CreateShipmentDialog, DelayNoticeDialog, DeliverDialog, DispatchDialog, NonOrderCancelDialog, PackDialog,
   PickShortageDialog, ReissueDialog, ReleaseDialog, ReshipDialog, RevertDialog, ShipmentUnmaskDialog, ShortageDialog, WorkCancelDialog,
+  FoundItemDialog, ManualCheckDialog,
 } from "./ShipmentDialogs";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
@@ -33,6 +34,9 @@ type Open =
   | { k: "deliver"; waybill: Row; shippedAt: unknown }
   | { k: "shortage" | "reship"; waybill: Row; lines: Row[] }
   | { k: "pick"; item: Row }
+  | { k: "checkShipment"; shipment: Row }
+  | { k: "checkWaybill"; waybill: Row }
+  | { k: "found"; waybill: Row; line: Row }
   | { k: "return"; orderItemId: number }
   | null;
 
@@ -366,6 +370,15 @@ export function ShipmentDetailPage() {
                 {num(s.VALID_WAYBILL_CNT)}개 (배송 완료 {num(s.DELIVERED_WAYBILL_CNT)}) · {String(s.RECIPIENT_NM ?? "")} {String(s.ROAD_ADDR ?? "")}
                 {s.CANCEL_REQUESTED_AT && s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && <span className={table.badgeStrong}>취소 요청 중</span>}
               </p>
+              {s.SHIPMENT_MANUAL_CHECK_REASON_CD && (
+                <p className={s.MANUAL_CHECK_RESOLVED_AT ? form.small : form.alert}>
+                  출고 예외: {label(SHIPMENT_MANUAL_CHECK_REASON, s.SHIPMENT_MANUAL_CHECK_REASON_CD)} ({dateTime(s.MANUAL_CHECK_FLAGGED_AT)})
+                  {s.MANUAL_CHECK_RESOLVED_AT ? ` · 처리 완료 ${dateTime(s.MANUAL_CHECK_RESOLVED_AT)}` : ""}
+                  {canWrite && !s.MANUAL_CHECK_RESOLVED_AT && (
+                    <> <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "checkShipment", shipment: s })}>예외 처리 완료</button></>
+                  )}
+                </p>
+              )}
               <div className={table.wrap}>
                 <table className={table.table}>
                   <thead>
@@ -402,7 +415,15 @@ export function ShipmentDetailPage() {
                           </td>
                           <td>
                             {label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}
-                            {w.WAYBILL_MANUAL_CHECK_REASON_CD && <div className={styles.muted}>예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.WAYBILL_MANUAL_CHECK_REASON_CD)}</div>}
+                            {w.WAYBILL_MANUAL_CHECK_REASON_CD && (
+                              <div className={styles.muted}>
+                                예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.WAYBILL_MANUAL_CHECK_REASON_CD)}
+                                {w.MANUAL_CHECK_RESOLVED_AT ? ` · 처리 완료 ${dateTime(w.MANUAL_CHECK_RESOLVED_AT)}` : ""}
+                                {canWrite && !w.MANUAL_CHECK_RESOLVED_AT && (carrierCancelOpen(w)
+                                  ? <div>택배사 송장 취소가 끝나야 닫힙니다</div>
+                                  : <div><button type="button" className={form.textLink} onClick={() => setOpen({ k: "checkWaybill", waybill: w })}>예외 처리 완료</button></div>)}
+                              </div>
+                            )}
                           </td>
                           <td>
                             {label(BOX_SIZE, w.BOX_SIZE_CD)}
@@ -416,6 +437,10 @@ export function ShipmentDetailPage() {
                                 {itemName(itemById.get(Number(l.SHIPMENT_REQUEST_ITEM_ID)))} · {num(l.PACKED_QTY)} · {num(l.CONFIRMED_SHORTAGE_QTY)}
                                 {l.SHORTAGE_CAUSE_CD && Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 ? ` (${label(SHORTAGE_CAUSE, l.SHORTAGE_CAUSE_CD)})` : ""} · {num(l.SHORTAGE_RESHIPPED_QTY)} ·{" "}
                                 {num(l.NET_DELIVERED_QTY)}
+                                {Number(l.SHIPMENT_REVERSED_QTY ?? 0) > 0 && <span className={styles.muted}> (찾아서 되돌림 {num(l.SHIPMENT_REVERSED_QTY)})</span>}
+                                {canWrite && foundLeft(l) > 0 && (
+                                  <> <button type="button" className={form.textLink} onClick={() => setOpen({ k: "found", waybill: w, line: l })}>찾은 상품 되돌리기</button></>
+                                )}
                               </div>
                             ))}
                           </td>
@@ -536,6 +561,11 @@ export function ShipmentDetailPage() {
       )}
       {open?.k === "cancelWithdraw" && <CancelWithdrawDialog shipment={open.shipment} onClose={close} />}
       {open?.k === "reissue" && <ReissueDialog waybill={open.waybill} onClose={close} />}
+      {open?.k === "checkShipment" && <ManualCheckDialog target="shipment" row={open.shipment} onClose={close} />}
+      {open?.k === "checkWaybill" && <ManualCheckDialog target="waybill" row={open.waybill} onClose={close} />}
+      {open?.k === "found" && (
+        <FoundItemDialog waybill={open.waybill} line={open.line} item={itemById.get(Number(open.line.SHIPMENT_REQUEST_ITEM_ID))} onClose={close} />
+      )}
       {open?.k === "unmask" && <ShipmentUnmaskDialog id={id} onClose={close} onDone={setUnmasked} />}
     </>
   );

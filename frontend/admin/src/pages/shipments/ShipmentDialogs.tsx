@@ -9,11 +9,11 @@ import type { Row } from "../../lib/orders";
 import {
   cancelNonOrder, cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
   reissueWaybill, releaseRequest, reportPickShortage, requestDispatchCancel, requestMissingReship, revertDelivered, unmaskShipment, verifyPack,
-  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, type CancelResult, type ShipmentUnmasked, type WorkResult,
+  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, type CancelResult, type ShipmentUnmasked, type WorkResult,
 } from "../../lib/shipments";
 import {
   ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_CANCEL_REASON, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS,
-  SHORTAGE_CAUSE,
+  SHORTAGE_CAUSE, WAYBILL_MANUAL_CHECK_REASON,
 } from "../../config/codes";
 import { dateTime, num } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
@@ -676,6 +676,57 @@ export function ReissueDialog({ waybill, onClose }: { waybill: Row; onClose: () 
         <SelectField label="상자 규격" value={box} onChange={setBox} list={BOX_SIZE} />
         {box !== now && <p className={form.notice}>상자 규격을 바꾸면 새 송장의 포장 확인을 다시 해야 합니다.</p>}
         <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+// ── 예외 처리 완료·찾은 상품 되돌리기 (백엔드 IM-894 A·IM-896 A) ──
+
+/** 출고·운송장 예외 처리 완료: 완료 일시만 채우고 사유는 남는다. 같은 사유가 다시 생기면 자동 흐름이 다시 연다 */
+export function ManualCheckDialog({ target, row, onClose }: { target: "shipment" | "waybill"; row: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [reason, setReason] = useState("");
+  const code = String(target === "shipment" ? row.SHIPMENT_MANUAL_CHECK_REASON_CD : row.WAYBILL_MANUAL_CHECK_REASON_CD);
+  const name = target === "shipment" ? label(SHIPMENT_MANUAL_CHECK_REASON, code) : label(WAYBILL_MANUAL_CHECK_REASON, code);
+  const m = useMutation({
+    mutationFn: () => (target === "shipment"
+      ? resolveShipmentCheck(Number(row.SHIPMENT_ID), code, reason.trim())
+      : resolveWaybillCheck(Number(row.WAYBILL_ID), code, reason.trim())),
+    onSuccess: () => (refresh(), onClose()), onError: refresh,
+  });
+  return (
+    <Shell title={target === "shipment" ? "출고 예외 처리 완료" : "운송장 예외 처리 완료"} onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="처리 완료">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>{target === "shipment" ? `출고 ${String(row.SHIPMENT_NO)}` : `송장 ${String(row.TRACKING_NO ?? row.WAYBILL_ID)}`} · 예외 사유: {name}</p>
+        <p className={form.small}>무엇을 확인하고 어떻게 처리했는지 남깁니다(작업 로그). 같은 문제가 다시 생기면 자동으로 다시 열립니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <MemoField label="처리 내용 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 창고에서 찾은 상품 되돌리기 (DC-126 A): 출고 원장을 되돌려 바로 팔 수 있는 정상 재고로. 이미 만든 재발송·확정 미수령은 그대로 */
+export function FoundItemDialog({ waybill, line, item, onClose }: { waybill: Row; line: Row; item: Row | undefined; onClose: () => void }) {
+  const refresh = useRefresh();
+  const left = foundLeft(line);
+  const [qty, setQty] = useState(String(left));
+  const [note, setNote] = useState("");
+  const n = Number(qty);
+  const m = useMutation({
+    mutationFn: () => returnFoundItem(Number(waybill.WAYBILL_ID), Number(line.SHIPMENT_REQUEST_ITEM_ID), n, note.trim(), Number(line.ROW_VER)),
+    onSuccess: () => (refresh(), onClose()), onError: refresh,
+  });
+  return (
+    <Shell title="창고에서 찾은 상품 되돌리기" onClose={onClose} busy={m.isPending} ok={Number.isInteger(n) && n >= 1 && n <= left && reasonOk(note)} okText="재고로 되돌리기">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO ?? waybill.WAYBILL_ID)} · {itemName(item)} · 창고 포장 누락 미수령 {num(line.CONFIRMED_SHORTAGE_QTY)}개 중 되돌린 {num(line.SHIPMENT_REVERSED_QTY)}개</p>
+        <p className={form.small}>빠뜨렸던 상품을 창고에서 찾았을 때 씁니다. 출고 기록을 되돌려 이 창고의 판매 가능 재고로 돌리고, 이미 보낸 재발송과 확정 미수령은 바꾸지 않습니다.</p>
+        <label className={form.field}><span>찾은 수량 (1~{left})</span>
+          <input type="number" className={form.control} min={1} max={left} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+        <MemoField label="찾은 내용 (필수, 167자까지, 위치·확인자 등)" value={note} onChange={setNote} maxLength={167} />
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Shell>
   );

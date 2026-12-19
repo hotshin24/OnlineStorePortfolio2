@@ -26,3 +26,8 @@ export const LIST_PAGE_SIZE = 40;
 export function productHref(styleNo: string, colorCd?: string | null): string {
   return colorCd ? `/products/${styleNo}?color=${encodeURIComponent(colorCd)}` : `/products/${styleNo}`;
 }
+
+/** 세트 구성품 (상품 PC-109 A·PC-157 A): 고른 세트 SKU의 구성품, 낱개 링크·품절. 화면은 구매 칸 아래 "Set includes" */
+export type SetComponentData = components["schemas"]["SetComponent"];
+/** 이 상품이 든 세트 (세트 구매 링크 Y이고 보이는 것) */
+export type PartOfSetData = components["schemas"]["StoryStyle"];

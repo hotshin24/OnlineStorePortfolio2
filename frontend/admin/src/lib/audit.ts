@@ -52,3 +52,10 @@ export function menuName(cd: unknown): string {
   if (!cd) return "-";
   return MENUS.find((m) => m.code === cd)?.name ?? String(cd);
 }
+
+// ---------------------------------------------------------------- 개인정보 파기 결과 확인 (배치 BT-31 A, 시스템 SY-42 A, 화면 IM-905 A)
+export type PurgeSummary = { from: string; to: string; jobs: Row[]; runCnt: number; failedCnt: number; notRunJobCnt: number;
+  lastReview: Row | null; nextReviewDueDt: string | null; reviewCycleMonths: number };
+export const fetchPurgeReview = (from: string, to: string) => adminCall<PurgeSummary>(`/api/admin/pii-purge-review?from=${from}&to=${to}`);
+export const completePurgeReview = (from: string, to: string, actionCn: string) =>
+  adminCall<{ adminActionLogId: number; nextReviewDueDt: string }>("/api/admin/pii-purge-review/complete", { method: "POST", body: JSON.stringify({ from, to, actionCn }) });

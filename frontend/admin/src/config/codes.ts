@@ -957,3 +957,14 @@ export const SUPPLY_TIMING: CodeList = [
 export const DEFECT_REASON: CodeList = [
   ["STAIN", "오염"], ["DAMAGE", "파손·찢어짐"], ["SEWING", "봉제 불량"], ["FABRIC", "원단 불량"], ["PRINT", "인쇄·자수 불량"], ["HARDWARE", "부자재 불량"], ["OTHER", "기타"],
 ];
+
+// 결제 PG 웹훅 수신함 (결제 pay/data.py, 운영 검토 탭 IM-904 A)
+export const WEBHOOK_STATUS: CodeList = [
+  ["RECEIVED", "수신"], ["APPLIED", "적용"], ["IGNORED", "무시"], ["INQUIRY_FAILED", "조회 실패"], ["SIGNATURE_INVALID", "서명 불일치"],
+  ["WAITING_MATCH", "대상 매칭 대기"], ["NEEDS_REVIEW", "운영 검토 필요"],
+];
+export const WEBHOOK_REASON: CodeList = [
+  ["ALREADY_APPLIED", "이미 반영"], ["UNSUPPORTED_EVENT", "미지원 이벤트"], ["TARGET_NOT_FOUND", "대상 미발견"], ["TARGET_MISMATCH", "대상 불일치"],
+  ["RETRY_EXHAUSTED", "재시도 한도 초과"], ["DUPLICATE", "중복"],
+];
+export const WEBHOOK_FAILURE_STAGE: CodeList = [["VERIFY", "검증"], ["MATCH", "매칭"], ["INQUIRY", "PG 조회"], ["APPLY", "결제 반영"]];

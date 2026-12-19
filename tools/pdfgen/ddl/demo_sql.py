@@ -143,7 +143,9 @@ DEMO_ATTRIBUTION = {
 # 관리자 06 창고 이동·세트 데모 (구현 IM-592 A). 부산 보관 센터 재고: 이천 재고가 넉넉한 SKU 중 BUSAN_EVERY번째마다 1행.
 # 이천에서 품절인 SKU 1개에도 부산 재고를 둔다(부산 재고로 확보된 주문이 이동에 실려 오는 사례, DemoOrders.moveCases)
 BUSAN_EVERY = 9
-# 세트: 이미 있는 상의·하의 낱개로 만든 관리자 전용 세트 1개. 최초 공개 일시가 비고 컬러 노출이 N이라 고객 앱에는 보이지 않는다 (사진 없음)
+# 세트: 이미 있는 상의·하의 낱개로 만든 세트 1개. 처음에는 관리자 전용이었으나(IM-592 A) 세트·낱개 구매 링크 화면을 보이려고 고객 앱에 공개한다 (IM-906 A):
+# 판매·공개 시작이 지났고 컬러 노출 Y라 백엔드의 공개 시작 배치(PRD_DISPLAY_START, 1분)가 첫 공개·판매 시작을 한다.
+# 사진은 상의 첫 컬러의 썸네일·제품 컷·착용 사진을 세트 미디어로 복사하고, 구성품 미리보기는 상의·하의 썸네일을 세트 미디어로 복사해 가리킨다(PC-158 A: 세트 스타일의 미디어)
 SET_STYLE = ('Crew Neck Top and Trousers Set', 'Long Sleeve Crew Neck Top', 'Fold Over Trousers', 690000, ['S', 'M', 'L'])
 
 
@@ -176,7 +178,7 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     st = copy.deepcopy(top)
     st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, STYLE_COMPOSITION_TYPE_CD='SET', PIECE_QTY=2, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None,
               LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=price, CURRENT_DISCOUNT_RT=0, LOWEST_SALE_PRICE_AMT=price, LOWEST_PRICE_DISCOUNT_RT=0,
-              CURRENT_PRICE_HIST_ID=pid, SALE_START_AT='2027-02-01 10:00:00', DISPLAY_START_AT='2027-02-01 10:00:00', FIRST_DISPLAYED_AT=None,
+              CURRENT_PRICE_HIST_ID=pid, SALE_START_AT='2026-11-01 10:00:00', DISPLAY_START_AT='2026-11-01 10:00:00', FIRST_DISPLAYED_AT=None,
               PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
     rows['PRD_STYLE'].append(st)
     ct = copy.deepcopy(next(c for c in rows['PRD_STYLE_CONTENT'] if c['STYLE_ID'] == top['STYLE_ID']))
@@ -191,9 +193,26 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     tc, bc = colors(top)[0], colors(bottom)[0]
     sc = copy.deepcopy(tc)
     scid = nxt('STYLE_COLOR')
-    sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, SORT_SN=1, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None, FIRST_DISPLAYED_AT=None, DISPLAY_YN='N',
+    sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, SORT_SN=1, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None, FIRST_DISPLAYED_AT=None, DISPLAY_YN='Y',
               CURRENT_SALE_PRICE_AMT=price, CURRENT_PRICE_HIST_ID=pid, COMPARE_BASE_PRICE_AMT=None, COMPARE_BASE_FROM_AT=None, PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
     rows['PRD_STYLE_COLOR'].append(sc)
+
+    def copy_media(c, types, title):
+        out = []
+        for m in [m for m in rows['PRD_STYLE_MEDIA'] if m['STYLE_COLOR_ID'] == c['STYLE_COLOR_ID'] and m['MEDIA_TYPE_CD'] in types]:
+            x = copy.deepcopy(m)
+            x.update(STYLE_MEDIA_ID=nxt('MEDIA'), STYLE_ID=sid, STYLE_COLOR_ID=scid, MEDIA_TITLE_NM=f'{title} {m["SORT_SN"]}', ALTERNATIVE_TEXT_CN=title)
+            out.append(x)
+        return out
+    gallery = copy_media(tc, ('THUMBNAIL', 'MAIN', 'WEARING'), name)
+    previews = []
+    for c, nm in ((tc, top_nm), (bc, bottom_nm)):
+        p = copy_media(c, ('THUMBNAIL',), nm)[:1]
+        for x in p:
+            x.update(MEDIA_TYPE_CD='DETAIL', SORT_SN=90 + len(previews))   # 갤러리 끝 상세 사진으로 (썸네일은 컬러마다 하나)
+        previews += p
+    rows['PRD_STYLE_MEDIA'] += gallery + previews
+    preview = [x['STYLE_MEDIA_ID'] for x in previews] + [None, None]
     color_cd = next(c['COLOR_CD'] for c in rows['PRD_COLOR'] if c['COLOR_ID'] == sc['COLOR_ID'])
     sku_of = lambda c, size: next(k for k in rows['PRD_SKU'] if k['STYLE_COLOR_ID'] == c['STYLE_COLOR_ID'] and k['SIZE_CD'] == size)
     bsizes = [k['SIZE_CD'] for k in rows['PRD_SKU'] if k['STYLE_COLOR_ID'] == bc['STYLE_COLOR_ID']]
@@ -209,9 +228,9 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
         common = dict(SET_SKU_ID=k['SKU_ID'], COMPONENT_QTY=1, VERIFIED_AT='2026-10-21 16:00:00', VERIFIED_BY_ADMIN_USER_ID=9, BREAKDOWN_COMPONENT_TOTAL_QTY=0,
                       REPACK_COMPONENT_TOTAL_QTY=0, COMPONENT_PURCHASE_LINK_YN='Y', SET_PURCHASE_LINK_YN='Y', **CREATED)
         rows['PRD_SET_COMPONENT'] += [
-            dict(common, COMPONENT_SKU_ID=t['SKU_ID'], PIECE_SN=1, COMPONENT_ROLE_CD='TOP', COMPONENT_DISPLAY_NM='상의', BREAKDOWN_LABEL_ACTION_CD='KEEP_LABEL',
+            dict(common, COMPONENT_SKU_ID=t['SKU_ID'], PIECE_SN=1, COMPONENT_ROLE_CD='TOP', COMPONENT_DISPLAY_NM='Long Sleeve Crew Neck Top', COMPONENT_PREVIEW_MEDIA_ID=preview[0], BREAKDOWN_LABEL_ACTION_CD='KEEP_LABEL',
                  REPACK_LABEL_ACTION_CD='COVER_UNIT_BARCODE', REPACK_WORK_SORT_SN=2, REPACK_WORK_INSTRUCTION_CN='소매를 안쪽으로 3단 접어 하의 위에 올린다.'),
-            dict(common, COMPONENT_SKU_ID=b['SKU_ID'], PIECE_SN=2, COMPONENT_ROLE_CD='BOTTOM', COMPONENT_DISPLAY_NM='하의', BREAKDOWN_LABEL_ACTION_CD='APPLY_UNIT_LABEL',
+            dict(common, COMPONENT_SKU_ID=b['SKU_ID'], PIECE_SN=2, COMPONENT_ROLE_CD='BOTTOM', COMPONENT_DISPLAY_NM='Fold Over Trousers', COMPONENT_PREVIEW_MEDIA_ID=preview[1], BREAKDOWN_LABEL_ACTION_CD='APPLY_UNIT_LABEL',
                  BREAKDOWN_LABEL_POSITION_CN='낱개 봉투 오른쪽 아래', REPACK_LABEL_ACTION_CD='REMOVE_UNIT_LABEL', REPACK_WORK_SORT_SN=1,
                  BREAKDOWN_WORK_INSTRUCTION_CN='세트 봉투에서 하의를 꺼내 낱개 봉투에 넣고 라벨을 붙인다.')]
 

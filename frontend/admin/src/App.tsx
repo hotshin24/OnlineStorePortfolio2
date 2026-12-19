@@ -61,6 +61,10 @@ import { RolePage } from "./pages/accounts/RolePage";
 import { PermissionReviewPage } from "./pages/accounts/PermissionReviewPage";
 import { AccessLogPage } from "./pages/audit/AccessLogPage";
 import { AccessReviewPage } from "./pages/audit/AccessReviewPage";
+import { PurgeReviewPage } from "./pages/audit/PurgeReviewPage";
+import { WebhookReviewPage } from "./pages/payments/WebhookReviewPage";
+import { BreachListPage } from "./pages/breaches/BreachListPage";
+import { BreachDetailPage } from "./pages/breaches/BreachDetailPage";
 import { ActionLogPage } from "./pages/audit/ActionLogPage";
 import { DataChangePage } from "./pages/audit/DataChangePage";
 import { SalesStatPage } from "./pages/stats/SalesStatPage";
@@ -84,6 +88,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   SYS_PII_ACCESS_LOG: [
     { path: "pii-access-logs", element: <AccessLogPage /> },
     { path: "pii-access-logs/review", element: <AccessReviewPage /> },
+    { path: "pii-access-logs/purge-review", element: <PurgeReviewPage /> },   // 파기 결과 확인 (IM-905 A)
+  ],
+  // 개인정보 유출 대응 (AD-55 A·IM-899 A, 화면 IM-902 A)
+  SYS_PII_BREACH: [
+    { path: "pii-breaches", element: <BreachListPage /> },
+    { path: "pii-breaches/:incidentNo", element: <BreachDetailPage /> },
   ],
   SYS_ADMIN_ACTION_LOG: [
     { path: "action-logs", element: <ActionLogPage /> },
@@ -149,6 +159,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "refund-requests", element: <RefundListPage /> },
     { path: "refund-requests/:id", element: <RefundDetailPage /> },
     { path: "payment-exceptions", element: <PaymentExceptionPage /> },
+    { path: "payment-webhooks", element: <WebhookReviewPage /> },   // 운영 검토 웹훅 (IM-904 A)
   ],
   PAY_PG_SETTING: [
     { path: "pg-settings", element: <PgSettingPage /> },

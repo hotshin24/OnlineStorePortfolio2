@@ -7,7 +7,7 @@ import { DialogActions, MemoField, SelectField } from "../../components/ui/Dialo
 import { errorText } from "../../lib/errors";
 import {
   addColor, addSku, approveColor, approveStyle, approvedBasicEditable, changeStage, colorEditable, columnCodes, createStyle, groupCodes, rejectColor, rejectStyle,
-  requestInspection, requestRevision, REVISION_SENT, revisionMode, styleEditable, toLocal, toRevisionColumns, updateBasic, updateColor, updateSaleDetail, updateSku, type BasicBody, type StyleOptions,
+  requestInspection, requestRevision, REVISION_SENT, updateOriginalStyle, revisionMode, styleEditable, toLocal, toRevisionColumns, updateBasic, updateColor, updateSaleDetail, updateSku, type BasicBody, type StyleOptions,
 } from "../../lib/products";
 import type { Row } from "../../lib/orders";
 import { label, type CodeList } from "../../config/codes";
@@ -145,6 +145,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
   const [season, setSeason] = useState(String(s?.SEASON_ID ?? ""));
   const [category, setCategory] = useState(String(s?.CATEGORY_ID ?? ""));
   const [nm, setNm] = useState(String(s?.STYLE_NM ?? ""));
+  const [origNo, setOrigNo] = useState("");
   const [gender, setGender] = useState(String(s?.TARGET_GENDER_CD ?? ""));
   const [op, setOp] = useState(String(s?.STYLE_OPERATION_TYPE_CD ?? "SEASONAL"));
   const [comp, setComp] = useState(String(s?.STYLE_COMPOSITION_TYPE_CD ?? "SINGLE"));
@@ -190,8 +191,8 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
   const m = useMutation({
     mutationFn: async () => {
       if (creating) {
-        const c = await createStyle(Number(brand), Number(season), body());
-        return { id: c.styleId, text: `품번 ${c.styleNo}을(를) 발급했습니다.` };
+        const c = await createStyle(Number(brand), Number(season), body(), origNo.trim().toUpperCase() || null);
+        return { id: c.styleId, text: `품번 ${c.styleNo}을(를) 발급했습니다.${origNo.trim() ? ` 맨 처음 상품 ${origNo.trim().toUpperCase()}에 이었습니다.` : ""}` };
       }
       const newName = nm.trim();
       const nameChanged = nameByRevision && newName !== String(s.STYLE_NM);
@@ -232,6 +233,9 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
           <Pick label="시즌" value={season} onChange={setSeason} list={seasons} empty="고르세요" disabled={!creating} />
         </div>
         {!creating && <p className={form.small}>품번을 발급한 뒤에는 브랜드·시즌을 바꿀 수 없고, 소분류는 같은 중분류 안에서만 옮깁니다.</p>}
+        {creating && (
+          <Text label="재출시라면 맨 처음 상품 품번 (선택)" value={origNo} onChange={setOrigNo} maxLength={20} placeholder="예: MW25FWKN101 · 같은 브랜드, 승인된 적 있는 상품" />
+        )}
         <CategoryPicker o={o} value={category} onChange={setCategory} disabled={fixed} sameMiddleOf={creating ? undefined : String(s.CATEGORY_ID)} />
         <Text label={nameByRevision ? "상품명 (바꾸면 수정 검수)" : "상품명"} value={nm} onChange={setNm} disabled={fixed && !nameByRevision} maxLength={100} placeholder="예: Merino Crew Cardigan" />
         <div className={styles.pair}>
@@ -380,6 +384,27 @@ export function InspectionDialog({ style: s, onClose, onDone }: Close & { style:
         <p className={styles.lead}>
           {s.STYLE_NO} {s.STYLE_NM}의 검수를 요청합니다. 요청하면 승인·반려 전까지 기본 정보·판매 조건·상세 콘텐츠·컬러·SKU를 고칠 수 없습니다.
         </p>
+      </form>
+    </Dialog>
+  );
+}
+
+/** 재출시 연결 바꾸기 (IM-837 A): 승인 전만. 같은 브랜드의 승인된 적 있는 맨 처음 상품 품번, 비우면 끊음 */
+export function OriginalStyleDialog({ style: s, current, onClose, onDone }: Close & { style: Row; current: string }) {
+  const refresh = useStyleRefresh();
+  const [no, setNo] = useState(current);
+  const next = no.trim().toUpperCase();
+  const m = useMutation({
+    mutationFn: () => updateOriginalStyle(Number(s.STYLE_ID), Number(s.ROW_VERSION_NO), next || null),
+    onSuccess: () => (refresh(), onDone(next ? `맨 처음 상품 ${next}에 이었습니다.` : "재출시 연결을 끊었습니다.")),
+    onError: refresh,
+  });
+  return (
+    <Dialog title="재출시 연결" open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={next !== current} okText={next ? "잇기" : "연결 끊기"} onCancel={onClose} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <Problem text={m.error ? errorText(m.error) : null} />
+        <p className={form.small}>시즌을 넘겨 다시 내는 상품을 맨 처음 상품에 이으면 판매·후기 기록을 세대로 묶어 봅니다. 같은 브랜드에서 승인된 적 있는 맨 처음 상품만 고를 수 있고, 다시 낸 상품의 품번을 넣으면 맨 처음 품번을 알려 줍니다.</p>
+        <Text label="맨 처음 상품 품번 (비우면 연결 끊기)" value={no} onChange={setNo} maxLength={20} placeholder="예: MW25FWKN101" />
       </form>
     </Dialog>
   );

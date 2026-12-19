@@ -93,6 +93,7 @@ public final class DemoOrders {
         try {
             if (java.util.Arrays.asList(args).contains("supply")) new Scenario(ctx).runSupplyOnly();   // 관리자 22: 공급 기한 사례만
             else if (java.util.Arrays.asList(args).contains("undo")) new Scenario(ctx).runUndoOnly();   // 관리자 24: 출발 전 되돌리기 사례만
+            else if (java.util.Arrays.asList(args).contains("ops")) new Scenario(ctx).runOpsOnly();   // 1차 마무리 화면: 찾은 상품·웹훅 검토 사례만 (IM-906 A)
             else new Scenario(ctx).run();
         } finally {
             ctx.close();
@@ -201,6 +202,8 @@ public final class DemoOrders {
         final com.shop.product.service.StyleAdminService styles;
         final com.shop.product.service.PriceChangeService prices;
         final com.shop.product.service.PriceBatchService priceBatch;
+        final com.shop.delivery.service.WaybillShortageService shortages;
+        final com.shop.payment.service.PgWebhookService webhooks;
         boolean defectiveReturned;
         final Random rnd = new Random(20261216);
         final List<Event> events = new ArrayList<>();
@@ -230,6 +233,8 @@ public final class DemoOrders {
             styles = c.getBean(com.shop.product.service.StyleAdminService.class);
             prices = c.getBean(com.shop.product.service.PriceChangeService.class);
             priceBatch = c.getBean(com.shop.product.service.PriceBatchService.class);
+            shortages = c.getBean(com.shop.delivery.service.WaybillShortageService.class);
+            webhooks = c.getBean(com.shop.payment.service.PgWebhookService.class);
         }
 
         void run() {
@@ -255,6 +260,7 @@ public final class DemoOrders {
             productCases(today, now);
             supplyCases(members, today);
             undoCases(members, now);
+            opsCases(members, now);
             play(now);
         }
 
@@ -282,6 +288,44 @@ public final class DemoOrders {
             add(at.plusHours(2), "출발 대기까지", b, this::packOnly);
             add(now.minusHours(5), "출발 전 취소 요청", b, x -> ActorContext.runAs(WORKER, () -> undo.requestCancel(shipmentOf(x), "ADDRESS_CHANGED",
                     "고객이 전화로 배송지를 바꿔 달라고 함 (데모)")));
+        }
+
+        /** 운영 처리 사례만 (IM-906 A): 이미 데모 주문이 있는 로컬 DB에 ./gradlew demoOrders --args=ops 로 한 번 */
+        void runOpsOnly() {
+            List<Member> members = members();
+            LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            opsCases(members, now);
+            play(now);
+        }
+
+        /**
+         * 1차 마무리 화면 데모 (IM-906 A).
+         * a: 배송 완료 뒤 창고 포장 누락으로 미수령 1개를 확정한 회원 주문 (출고 상세의 [찾은 상품 되돌리기]).
+         * b: 결제된 주문의 결제번호로 다른 거래 번호가 든 웹훅을 받아 대상 불일치 → 운영 검토 필요 (결제 메뉴의 [웹훅 검토] 탭)
+         */
+        void opsCases(List<Member> members, LocalDateTime now) {
+            Order a = new Order(members.get(9 % members.size()), SalesChannel.PC);
+            LocalDateTime at = now.minusDays(3);
+            add(at, "주문", a, x -> create(x, true));
+            add(at.plusHours(3), "출고", a, this::ship);
+            add(at.plusDays(1), "배송 완료", a, this::deliver);
+            add(at.plusDays(1).plusHours(4), "미수령 확정", a, x -> ActorContext.runAs(WORKER, () -> {
+                long w = waybills(x).getFirst();
+                long item = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ITEM_ID) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", Long.class, w);
+                shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(item, 1, "WAREHOUSE_OMISSION", 0, null)),
+                        "고객 전화: 박스에 상품 1개가 빠져 있음, 창고 포장 기록 확인 (데모)");
+            }));
+
+            Order b = new Order(members.get(10 % members.size()), SalesChannel.APP);
+            at = now.minusHours(6);
+            add(at, "주문", b, x -> create(x, true));
+            add(at.plusHours(1), "웹훅 대상 불일치", b, x -> {
+                String paymentNo = jdbc.queryForObject("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = ? AND PAYMENT_STATUS_CD = 'APPROVED'", String.class, x.orderId);
+                Map<String, Object> body = Map.of("eventType", "PAYMENT_STATUS_CHANGED", "createdAt", LocalDateTime.now(clock).atZone(KST).toOffsetDateTime().toString(),
+                        "data", Map.of("paymentKey", "demo-mismatch-" + paymentNo, "orderId", paymentNo, "status", "DONE"));
+                webhooks.receive("TOSS_PAYMENTS", body, new com.shop.payment.service.PgWebhookService.Transmission("demo-" + paymentNo, 0, "127.0.0.1"));
+                webhooks.processInbox();
+            });
         }
 
         /** 작업 지시 → 출고 생성 → 박스 하나 송장 발번·포장 확인 (출발 확정은 하지 않음) */

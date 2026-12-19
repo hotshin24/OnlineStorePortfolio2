@@ -1,0 +1,125 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 26 1차 마무리 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
+.tree pre { font-size: 6.3pt; line-height: 1.24; }
+</style>
+<body>
+<h1>관리자 26. 1차 마무리 (회원 대신 처리 · 유출 대응 · 운영 처리 단추 · 재출시 연결 · 고객 세트 링크)</h1>
+<div class="meta">확정 2026-12-19 · 구현 결정 IM-901~IM-906 (답 "a, a, b, a, a, a", 모두 추천안, hotshin24 계정) · 백엔드 520a9c8a (IM-837, IM-882~IM-885, IM-893~IM-900) · 권한 (MBR_REQUEST, WRITE), (MBR_MEMBER, WRITE), (SYS_PII_BREACH, READ·WRITE·APPROVE), (DLV_SHIPMENT, WRITE), (INV_STOCK, WRITE), (PAY_PAYMENT, READ·WRITE), (SYS_PII_ACCESS_LOG, READ·WRITE), (PRD_STYLE, WRITE)</div>
+<div class="wrap">
+<div class="tree"><pre>① 관리자 12 보강 · 회원 상세  /members/:memberNo   pages/members/MemberDetailPage.tsx  (IM-901 A: 관련 카드마다)
+ main
+  ├ p.notice[role=status]   처리 결과 문구 (창 onDone)
+  ├ div.grid
+  │  ├ section.card "회원 정보 (⑪)"   dl … dt"테스트 계정" dd"예 (통계에서 빠짐)|아니오"
+  │  │   div.buttons  button.tool[개인정보 보기] (MBR_MEMBER PII_UNMASK)
+  │  │                button.tool[테스트 계정 지정|해제] (MBR_MEMBER WRITE, 탈퇴 확정 회원 빼고)  → TestAccountDialog
+  │  ├ section.card "로그인·기기 (⑬⑭)"  button.tool[모든 기기 로그아웃] (MBR_REQUEST WRITE, 탈퇴 확정 빼고) → LogoutAllDialog
+  │  ├ section.card "등급 (㉓)"  (그대로)
+  │  └ section.card "탈퇴·휴면 (⑱)"  button.tool[탈퇴 대리 접수] (MBR_REQUEST WRITE, 정상 회원만) → WithdrawalDialog
+  └ section.block "동의 현황 (⑮)"  div.buttons button.tool[광고 수신 대리 거부] (MBR_REQUEST WRITE, 동의한 광고 항목 있을 때) → AdRefusalDialog
+ pages/members/MemberRequestDialogs.tsx (새)          lib/members.ts  fetchRequestOptions·logoutAll·requestWithdrawal·refuseAds·setTestAccount
+  ├ VerificationFields  fieldset legend"본인 확인"  SelectField 확인 방법 ← GET /api/admin/members/request-options .verificationMethods
+  │                     MemoField 확인 메모 1~200자 ("이름·연락처는 적지 마세요")
+  ├ LogoutAllDialog   "살아 있는 기기 n대" · POST /{no}/logout-all → "모든 기기에서 로그아웃 / 로그인된 기기가 없었습니다"
+  ├ WithdrawalDialog  + SelectField 탈퇴 사유(선택, WITHDRAWAL_REASON) + 기타면 MemoField 167자 · POST /{no}/withdrawal-requests → 확정 예정 일시
+  ├ AdRefusalDialog   fieldset 체크(adItems ∩ 지금 동의, 처음 모두) · POST /{no}/ad-refusals → 거부한 항목 / 바뀐 것 없음
+  └ TestAccountDialog MemoField 사유 1~200자 · PUT /{no}/test-account {testAccount: !지금}
+ MBR_REQUEST는 사이드바에 넣지 않음 (설계 화면 "없음", 권한 이름으로만)
+
+② 개인정보 유출 대응  (IM-902 A 새 메뉴)   config/menu.ts "관리자·보안" { SYS_PII_BREACH "개인정보 유출 대응" /pii-breaches }
+ App.tsx SCREENS.SYS_PII_BREACH  /pii-breaches · /pii-breaches/:incidentNo          lib/breaches.ts
+ BreachListPage   div.pageHead h1 + button.toolSmall[사고 등록] (WRITE) → RegisterDialog → 201 → 상세로
+   table: 사고 번호 · 제목 · 처음 기록 · 마지막 기록 · 단계 수 · 통지 발송(없으면 "미발송")   GET /api/admin/pii-breaches  (행 클릭 → 상세)
+ BreachDetailPage  GET /{no}  (작업 로그 단계 행, 회원 개인정보 없음)
+   h1 번호 · 제목 + badge 통지 보냄|통지 전
+   div.grid ├ SectionCard "사고 내용 (법 34조 1항)" dl 인지 일자 + 7항목(dd.lines) + 등록 일시·관리자
+            └ SectionCard "통지" dl 대상 n명(올린 일시·관리자) · 없는 회원번호 · 발송
+               buttons [통지 대상 (다시) 올리기] (WRITE, 발송 전) · [통지 보내기] (APPROVE, 대상 있음, 올린 사람이면 막고 안내)
+   SectionCard "단계 기록" tools [단계 기록] (WRITE)  table 일시 · 단계(STEP_NAME 7개) · 관리자 · 내용 요약
+ BreachDialogs.tsx  RegisterDialog  date 인지 일자(오늘 이하) + input 3(200자 이하) + MemoField 4 → POST /api/admin/pii-breaches
+                    TargetDialog    fieldset 회원번호 엑셀 [양식 받기](GET /target-template) input[file .xlsx]
+                                    fieldset 다운로드 기록 (IM-903 B) table 체크 · 일시 · 관리자 · 대상 수 · 조건
+                                      ← GET /api/admin/pii-access-logs?from=90일 전&to=오늘&accessTypeCd=DOWNLOAD&resultCd=SUCCESS&size=100 (대상 0 뺌)
+                                    multipart POST /{no}/notice-requests?downloadAccessLogIds=… → 대상 n명, 없는 번호 m개
+                    SendDialog      "n명에게 보내기" → POST /{no}/send {targetCnt}
+                    StepDialog      SelectField 단계(게시 시작·종료·신고·종결) + MemoField 1000자 → POST /{no}/steps
+
+③ 운영 처리 단추 5곳
+ (a) 관리자 04 출고 상세 /shipments/:id   ShipmentDetailPage
+     출고 줄 아래 p.alert|small "출고 예외: 사유 (표시 일시) · 처리 완료 일시" + button.toolSmall[예외 처리 완료] (DLV_SHIPMENT WRITE, 미처리)
+     운송장 상태 칸 "예외: 사유 · 처리 완료" + textLink[예외 처리 완료] (택배사 송장 취소 실패면 "택배사 송장 취소가 끝나야 닫힙니다")
+     → ManualCheckDialog: 사유(보기) + MemoField 처리 내용 1~167자 → POST /shipments/{id}|/waybills/{id}/manual-check/resolve {seenReasonCd}
+     백엔드 읽기 칸 2개: AdminQueryMapper shipmentCols + MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT
+ (b) 같은 쪽 운송장 담긴 상품 줄: "(찾아서 되돌림 n)" + textLink[찾은 상품 되돌리기] (원인 WAREHOUSE_OMISSION, 되돌림 < 확정 미수령)
+     → FoundItemDialog: 수량 1~남은 수 + MemoField 찾은 내용 1~167자 → POST /waybills/{id}/found-items {shipmentRequestItemId, qty, note, rowVer}
+ (c) 관리자 06 창고 이동 상세 /stock-transfers/:id  원장 표 처리 칸
+     "#n 되돌림" · "#n 정정 기록" + textLink[정정] (INV_STOCK WRITE, 도착 창고 담당, CORRECTABLE_YN = Y, 수량 정리 전)
+     → ArrivalCorrectionDialog: 올바른 양품·불량 + MemoField 사유 1~334자 → POST /stock-transfers/{id}/arrival-corrections {ledgerId}
+     백엔드 읽기 칸: StockMoveAdminMapper.findTransferLedgers + REVERSED·REPOSTED_FROM 원장 ID, CORRECTABLE_YN
+ (d) 관리자 03 결제 메뉴 4번째 탭 "웹훅 검토 n" /payment-webhooks  WebhookReviewPage (IM-904 A)
+     label.check "처리한 것도 보기"(includeResolved) · table 수신(#ID) · PG·이벤트(중복 수신) · 결제번호(→결제, 주문) · 결제 상태 ·
+     처리 상태 badge · 사유·실패 단계·코드 · 재시도 · 검토 요청·처리 · [재처리][종결] (PAY_PAYMENT WRITE, 운영 검토 필요만)
+     → WebhookDialog MemoField 1~167자 → POST /pg-webhooks/{id}/reprocess | /dismiss     GET /api/admin/pg-webhooks/reviews
+ (e) 관리자 16 접속 기록 메뉴 3번째 탭 "파기 확인" /pii-access-logs/purge-review  PurgeReviewPage (IM-905 A)
+     div.pageHead [파기 확인 완료] (SYS_PII_ACCESS_LOG WRITE) · form 기간(기본 지난 달, 최대 366일) [요약 보기]
+     p.sub 실행·실패·안 돈 작업·마지막 확인·다음 기한 · p.alert(실패·안 돈 작업 있으면) · SectionCard 파기 작업 n개 표
+     (작업 이름·코드 · 사용 · 실행 · 성공 · 실패 · 건너뜀 · 처리 건수 · 실패 건수 · 마지막 시작)   GET /api/admin/pii-purge-review
+     → CompleteDialog MemoField 1~500자 → POST /api/admin/pii-purge-review/complete
+</pre></div>
+<div class="side">
+<h2>④ 관리자 07 보강 · 재출시 연결 (백엔드 IM-837 A)</h2>
+<pre>StyleDialogs.tsx 등록 창 (creating)  Text "재출시라면 맨 처음 상품 품번 (선택)" → createStyle(…, originalStyleNo)
+StyleDetailPage  section "기본 정보·판매 기간" dl
+  dt"재출시 연결" dd 맨 처음 상품 Link | "이 상품이 맨 처음 상품" | "없음"
+     + textLink[연결 바꾸기] (PRD_STYLE WRITE, 작성 중·반려) → OriginalStyleDialog
+  section.block "재출시 세대 (n)" (generations 있을 때)  table 품번(링크) · 상품명 · 시즌 · 판매 상태 · 맨 처음/이 상품
+OriginalStyleDialog  Text 품번(비우면 끊기) → PUT /styles/{id}/original-style {rowVersionNo, originalStyleNo}</pre>
+<h2>⑤ 고객 04 보강 · 세트·낱개 구매 링크 (PC-109 A·PC-157 A)</h2>
+<pre>components/detail/ProductView.tsx  section(구매 칸) 끝
+  SetIncludes (새 components/detail/SetLinks.tsx)  고른 SKU의 setSkuId (없으면 첫 세트 SKU)
+   section.box[aria-labelledby=set-includes] h2.title "Set includes"
+    ul.list > li.item  Image.thumb(previewImageUrl 64×80, 없으면 빈 칸) · p.name displayNm × 수량
+                       p.meta 컬러 · 사이즈 · Sold out · Link.link "Shop this item" (linkStyleNo 있을 때)
+  PartOfSets  section.box h2 "Also in a set"  ul.links > li Link 세트 이름 [컬러]
+ API 타입 api:types 다시 만듦 (setComponents: SetComponent[], partOfSets: StoryStyle[])
+ 토큰만: --sp05~30, --fs14·15, --c-text·--c-text-sub·--c-error·--c-surface</pre>
+<h2>데모 (IM-906 A)</h2>
+<ul class="note">
+<li>세트 MW26FWTS107 공개(판매·공개 시작 지남, 컬러 노출 Y → 공개 시작 배치), 사진 3장·구성품 미리보기 2장을 세트 미디어로 복사.</li>
+<li><code>DemoOrders.opsCases</code>: 창고 포장 누락 미수령 1개(찾은 상품 되돌리기), 대상 불일치 웹훅 1건(웹훅 검토). 이미 주문이 있는 DB는 <code>./gradlew demoOrders --args=ops</code>.</li>
+</ul>
+<h2>확인</h2>
+<ul class="note">
+<li>로컬 DB 다시 만듦(down -v → bootRun → demoSeed → demoOrders → demoProducts). 브라우저: 고객 세트 상세 "Set includes"·낱개 상세 "Also in a set", 관리자 웹훅 검토 탭, 파기 확인 탭, 사고 등록 → 상세 → 대상 창, 출고 상세 찾은 상품 창(저장 안 함), 회원 상세 단추 4개 · 모든 기기 로그아웃 실행.</li>
+<li>보지 못한 것: 출고·운송장 예외 처리 완료 단추(데모에 예외 건 없음), 창고 이동 정정 저장, 통지 보내기(다른 최고 관리자 필요), 재출시 연결 저장.</li>
+<li>관리자 tsc·oxlint·vite build, 고객 tsc·eslint 통과. 백엔드 시험 DeliveryTest·StockTransferTest·AdminQueryTest 31개 통과.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:14%"><col style="width:30%"><col style="width:56%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr><tr><td>IM-901 A</td><td>회원 대신 처리 단추 자리</td><td>관련 카드마다</td></tr><tr><td>IM-902 A</td><td>유출 대응 자리</td><td>새 메뉴 /pii-breaches</td></tr><tr><td>IM-903 B</td><td>다운로드 기록 고르기</td><td>창 안 다운로드 접속 기록 목록에서 체크</td></tr><tr><td>IM-904 A</td><td>웹훅 검토 자리</td><td>결제 메뉴 4번째 탭</td></tr><tr><td>IM-905 A</td><td>파기 확인 자리</td><td>접속 기록 메뉴 탭</td></tr><tr><td>IM-906 A</td><td>데모 데이터</td><td>세트 공개·웹훅·미수령 사례 더함</td></tr>
+</table>
+</div></div>
+</body></html>

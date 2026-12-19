@@ -14,6 +14,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
+import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
 
 function materialOf(product: ProductDetailData): string | null {
@@ -326,6 +327,8 @@ export function ProductView({
               for this item.
             </p>
           )}
+          <SetIncludes components={product.setComponents ?? []} setSkuId={skuId ?? skus[0]?.skuId ?? null} />
+          <PartOfSets sets={product.partOfSets ?? []} />
         </section>
       </div>
 

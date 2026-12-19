@@ -53,3 +53,20 @@ export const assignManualGrade = (s: GradeState, gradeCd: string, endDt: string,
   adminCall(`/api/admin/members/${encodeURIComponent(s.memberNo)}/manual-grade`, { method: "PUT", body: JSON.stringify({ gradeCd, endDt, reason, seen: seen(s) }) });
 export const endManualGrade = (s: GradeState, reason: string) =>
   adminCall(`/api/admin/members/${encodeURIComponent(s.memberNo)}/manual-grade/end`, { method: "POST", body: JSON.stringify({ reason, seen: seen(s) }) });
+
+// ---------------------------------------------------------------- 고객 요청 대신 처리 (API IM-882~IM-885, 화면 IM-901 A: 관련 카드마다 단추)
+
+export type RequestOptions = { verificationMethods: Record<string, string>; adItems: string[] };
+export type Verification = { method: string; note: string };
+
+export const fetchRequestOptions = () => adminCall<RequestOptions>("/api/admin/members/request-options");
+const path = (no: string, tail: string) => `/api/admin/members/${encodeURIComponent(no)}/${tail}`;
+
+export const logoutAll = (no: string, verification: Verification) =>
+  adminCall<{ loggedOut: boolean }>(path(no, "logout-all"), { method: "POST", body: JSON.stringify({ verification }) });
+export const requestWithdrawal = (no: string, verification: Verification, reasonCd: string | null, reasonDesc: string | null) =>
+  adminCall<{ scheduledAt: string }>(path(no, "withdrawal-requests"), { method: "POST", body: JSON.stringify({ verification, reasonCd, reasonDesc }) });
+export const refuseAds = (no: string, verification: Verification, items: string[]) =>
+  adminCall<{ changedItems: string[] }>(path(no, "ad-refusals"), { method: "POST", body: JSON.stringify({ verification, items }) });
+export const setTestAccount = (no: string, testAccount: boolean, reason: string) =>
+  adminCall<{ testAccount: boolean; changed: boolean }>(path(no, "test-account"), { method: "PUT", body: JSON.stringify({ testAccount, reason }) });

@@ -11,19 +11,23 @@ import {
   CONSENT_ITEM, CONSENT_PATH, GENDER, GRADE_CHANGE_REASON, label, MEMBER_STATUS, MEMBER_TYPE, MOBILE_CARRIER, ORDER_STATUS, SALES_CHANNEL, WITHDRAWAL_REASON, WITHDRAWAL_TYPE,
 } from "../../config/codes";
 import { UnmaskDialog } from "./MemberDialogs";
+import { AdRefusalDialog, LogoutAllDialog, TestAccountDialog, WithdrawalDialog } from "./MemberRequestDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import { Loading } from "../../components/ui/Loading";
 
 // 관리자 12 회원 상세 (설계 회원 ② 10~17, ③ 18·23, 화면 IM-679 A 한 쪽 카드). 조회는 열람 사유 있을 때만, VIEW 접속 기록.
-// 계정 처리(강제 로그아웃·동의 대리 변경·탈퇴 대리 접수·테스트 계정 지정)는 다음 작업 (IM-677 A). 수동 등급은 수동 등급 쪽에서 (IM-680 C).
+// 고객 요청 대신 처리(모든 기기 로그아웃·탈퇴 대리 접수·광고 수신 대리 거부, 권한 MBR_REQUEST)와 테스트 계정 지정(MBR_MEMBER WRITE)은
+// 관련 카드마다 단추 (API IM-882~IM-885, 화면 IM-901 A). 수동 등급은 수동 등급 쪽에서 (IM-680 C).
 export function MemberDetailPage() {
   const { memberNo = "" } = useParams();
   const reason = useAccessReason();
   const { data: me } = useMe();
   const [unmask, setUnmask] = useState(false);
   const [plain, setPlain] = useState<MemberUnmasked | null>(null);
+  const [open, setOpen] = useState<"" | "logout" | "withdrawal" | "ads" | "test">("");
+  const [notice, setNotice] = useState("");
   const ready = reasonReady(reason);
   const { data, error } = useQuery({ queryKey: ["member", memberNo, reason?.code, reason?.desc], queryFn: () => fetchMember(memberNo, reason!), enabled: ready });
   const back = <Link className={styles.back} to="/members">← 회원 목록</Link>;
@@ -32,6 +36,8 @@ export function MemberDetailPage() {
   if (!data) return (<>{back}<Loading /></>);
   const m = data.member;
   const ymd = (v: unknown) => (v ? String(v).slice(0, 10) : "-");
+  const request = can(me, "MBR_REQUEST", "WRITE");
+  const agreedAds = data.consents.filter((c) => c.AGREED_YN === "Y").map((c) => String(c.CONSENT_ITEM_CD)).filter((c) => c.startsWith("ADVERTISING_") || c === "NIGHT_ADVERTISING");
   return (
     <>
       {back}
@@ -44,6 +50,7 @@ export function MemberDetailPage() {
         </h1>
         <AccessReasonBar />
       </div>
+      {notice && <p className={form.notice} role="status">{notice}</p>}
       {m.MEMBER_STATUS_CD === "WITHDRAWAL_PENDING" && (
         <p className={form.notice} role="status">탈퇴 유예 중입니다. {shortDateTime(m.WITHDRAWAL_SCHEDULED_AT)} 확정 예정 (끝나지 않은 거래가 있으면 배치가 확정을 미룹니다, C-297 A).</p>
       )}
@@ -60,7 +67,13 @@ export function MemberDetailPage() {
             <dt>가입</dt><dd>{shortDateTime(m.JOINED_AT)}</dd>
             <dt>최근 본인인증</dt><dd>{shortDateTime(m.LAST_IDENTITY_VERIFIED_AT)}</dd>
           </dl>
-          {can(me, "MBR_MEMBER", "PII_UNMASK") && <button type="button" className={styles.tool} onClick={() => setUnmask(true)}>개인정보 보기</button>}
+          <dl className={table.dl}><dt>테스트 계정</dt><dd>{m.TEST_ACCOUNT_YN === "Y" ? "예 (통계에서 빠짐)" : "아니오"}</dd></dl>
+          <div className={styles.buttons}>
+            {can(me, "MBR_MEMBER", "PII_UNMASK") && <button type="button" className={styles.tool} onClick={() => setUnmask(true)}>개인정보 보기</button>}
+            {can(me, "MBR_MEMBER", "WRITE") && m.MEMBER_STATUS_CD !== "WITHDRAWN" && (
+              <button type="button" className={styles.tool} onClick={() => setOpen("test")}>{m.TEST_ACCOUNT_YN === "Y" ? "테스트 계정 해제" : "테스트 계정 지정"}</button>
+            )}
+          </div>
           {plain && <p className={form.small}>가림을 풀었습니다 ({plain.groups.join(", ")}). 쪽을 떠나면 다시 가려집니다.</p>}
         </section>
         <section className={styles.card} aria-labelledby="m-login">
@@ -70,7 +83,9 @@ export function MemberDetailPage() {
             <dt>최근 활동</dt><dd>{shortDateTime(m.LAST_ACTIVITY_AT)}</dd>
             <dt>살아 있는 기기</dt><dd>{num(data.activeDeviceCnt)}대</dd>
           </dl>
-          <p className={form.small}>기기 목록·강제 로그아웃은 다음 작업에서 만듭니다 (IM-677 A).</p>
+          {request && m.MEMBER_STATUS_CD !== "WITHDRAWN" && (
+            <button type="button" className={styles.tool} onClick={() => setOpen("logout")}>모든 기기 로그아웃</button>
+          )}
         </section>
         <section className={styles.card} aria-labelledby="m-grade">
           <h2 id="m-grade">등급 (㉓)</h2>
@@ -91,11 +106,15 @@ export function MemberDetailPage() {
             <dt>확정</dt><dd>{shortDateTime(m.WITHDRAWN_AT)}</dd>
             <dt>휴면 전환 · 해제</dt><dd>{shortDateTime(m.DORMANT_AT)} · {shortDateTime(m.DORMANT_RELEASED_AT)}</dd>
           </dl>
-          <p className={form.small}>관리자는 철회를 대신하지 않습니다. 대리 접수·테스트 계정 지정은 다음 작업 (IM-677 A).</p>
+          {request && m.MEMBER_STATUS_CD === "ACTIVE" && <button type="button" className={styles.tool} onClick={() => setOpen("withdrawal")}>탈퇴 대리 접수</button>}
+          <p className={form.small}>관리자는 철회를 대신하지 않습니다. 탈퇴 대리 접수는 정상 회원만 받습니다.</p>
         </section>
       </div>
       <section className={styles.block} aria-labelledby="m-consent">
         <h2 id="m-consent">동의 현황 (⑮)</h2>
+        {request && agreedAds.length > 0 && (
+          <div className={styles.buttons}><button type="button" className={styles.tool} onClick={() => setOpen("ads")}>광고 수신 대리 거부</button></div>
+        )}
         <div className={table.wrap}>
           <table className={table.table}>
             <thead><tr><th>항목</th><th>동의</th><th>약관 버전</th><th>바뀐 일시</th><th>경로</th><th>채널</th></tr></thead>
@@ -147,6 +166,10 @@ export function MemberDetailPage() {
           </table>
         </div>
       </section>
+      {open === "logout" && <LogoutAllDialog memberNo={memberNo} deviceCnt={Number(data.activeDeviceCnt)} onClose={() => setOpen("")} onDone={setNotice} />}
+      {open === "withdrawal" && <WithdrawalDialog memberNo={memberNo} onClose={() => setOpen("")} onDone={setNotice} />}
+      {open === "ads" && <AdRefusalDialog memberNo={memberNo} agreed={agreedAds} onClose={() => setOpen("")} onDone={setNotice} />}
+      {open === "test" && <TestAccountDialog memberNo={memberNo} current={m.TEST_ACCOUNT_YN === "Y"} onClose={() => setOpen("")} onDone={setNotice} />}
       {unmask && <UnmaskDialog memberNo={memberNo} onClose={() => setUnmask(false)} onDone={setPlain} />}
     </>
   );
