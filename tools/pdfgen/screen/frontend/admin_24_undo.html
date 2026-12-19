@@ -1,0 +1,114 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 24 출발 전 되돌리기 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
+.tree pre { font-size: 6.3pt; line-height: 1.24; }
+</style>
+
+
+<h1>관리자 24. 출발 전 되돌리기 (창고 작업 취소 · 출발 전 취소 · 송장 재발번)</h1>
+<div class="meta">확정 2026-12-19 · 구현 결정 IM-807~IM-812 (답 "a, a, a, a, b, a", 모두 추천안, IM-811만 B, hotshin24 계정) · API 백엔드 IM-795~IM-802 · 권한 (DLV_SHIPMENT, WRITE), 출고 창고가 담당 범위 안</div>
+<div class="wrap">
+<div class="tree"><pre>App.tsx  SCREENS.DLV_SHIPMENT  (경로 그대로: /shipments · /shipments/:id)   새 공용 없음 (Dialog · DialogParts · Field · Table · Form · Page 그대로)
+
+pages/shipments/ShipmentDetailPage.tsx   /shipments/:id   (관리자 04, 처리 단추는 can(me,"DLV_SHIPMENT","WRITE")일 때만)
+│ Open += { k:"workCancel" } | { k:"cancelRequest"|"cancelConfirm"|"cancelWithdraw"; shipment } | { k:"reissue"; waybill }
+│ liveShipments = shipments − CANCELED_BEFORE_DISPATCH · liveWaybills = 그 출고의 운송장 − INVOICE_CANCELED      (반영 해석)
+│ pending = 출발 대기 출고 · cancelRequested = pending.CANCEL_REQUESTED_AT · carrierOpen = carrierCancelOpen(운송장) 하나라도
+│ workCancelable = 요청 WAREHOUSE_WORKING &amp;&amp; 출발 대기 출고 없음 &amp;&amp; 모든 줄 SHIPPED_QTY 0
+├ section.card[aria-labelledby=sec-work]  h2 "출고 작업"
+│  ├ ol.steps &gt; li × 5   ②·③·④ done은 live만 셈 · ③·⑤ on은 취소 요청 중이면 끔 (⑤ note "출발 전 취소 요청 중이라 막힘")
+│  ├ div.gapTop  (canWrite &amp;&amp; (workCancelable || pending))                                       (IM-807 A)
+│  │  ├ p.lead "되돌리기"
+│  │  └ span.rowTools
+│  │     ├ button.toolSmall "창고 작업 취소"      on: workCancelable            → WorkCancelDialog
+│  │     ├ button.toolSmall "출발 전 취소 요청"   on: pending &amp;&amp; !cancelRequested → CancelRequestDialog
+│  │     ├ button.toolSmall "취소 확정"           on: cancelRequested            → CancelConfirmDialog
+│  │     └ button.toolSmall[disabled=carrierOpen] "요청 철회"  on: cancelRequested → CancelWithdrawDialog
+│  ├ p.form.alert  "출발 전 취소 요청 중 · {SHIPMENT_CANCEL_REASON} · {요청 일시} — 창고가 박스를 푼 뒤 취소 확정"
+│  ├ p.form.alert[role=alert] (carrierOpen) "택배사 송장 취소가 끝나지 않았습니다 — [취소 확정]을 다시 하세요 …"   (IM-809 A)
+│  ├ p.form.notice[role=status] (cancelDone) "출발 전 취소 확정: 송장 n개 취소 · 출고 대기로 #… · 창고 작업에 둠 #…" (IM-808 A)
+│  └ p.form.alert 출발이 막힌 사유 (그대로)
+└ section.block[aria-labelledby=sec-ship]  h2 "출고·운송장"
+   ├ p.lead 출고 줄 + (취소 요청 중·출발 대기) span.badgeStrong "취소 요청 중"
+   └ table.table  td 송장번호.nowrap { TRACKING_NO + (REISSUED_FROM_WAYBILL_ID) div.muted.nowrap "재발번 ← {이전 송장 또는 운송장 ID}" }
+                  td 처리 span.rowTools
+                     ├ "포장 확인"  on: 출발 전 &amp;&amp; 포장 확인 없음 &amp;&amp; INVOICE_ISSUED
+                     └ "송장 재발번" on: 출고 AWAITING_DISPATCH &amp;&amp; 취소 요청 없음 &amp;&amp; INVOICE_ISSUED  → ReissueDialog (IM-807 A)
+
+pages/shipments/ShipmentDialogs.tsx   (Shell = Dialog + DialogActions, form#shipment-dialog-form, 사유 1~167자 필수 reasonOk)
+├ WorkCancelDialog     p.lead "출고 요청 #… · 지금 상태 → 출고 대기" · MemoField 사유
+│                       POST /api/admin/shipment-requests/{id}/work-cancel { reasonDesc } → 204
+├ CancelRequestDialog  p.lead 출고 번호·박스 수 · SelectField 취소 사유(SHIPMENT_CANCEL_REASON, 처음 ADDRESS_CHANGED) · MemoField
+│                       POST /api/admin/shipments/{id}/cancel-request { reasonCd, reasonDesc } → 204
+├ CancelConfirmDialog  p.lead 출고·사유·요청 일시 · p.small "택배사에서 취소할 송장 n개: …"
+│                       label.check input[type=checkbox] "창고 작업도 취소 (출고 요청을 출고 대기로 되돌림)"
+│                         처음 값 = 요청 사유가 SHIPMENT_REBUILT가 아니면 켜짐                              (IM-808 A)
+│                       POST …/cancel-confirm { cancelWork, reasonDesc } → CancelResult → onDone(쪽 notice)
+├ CancelWithdrawDialog POST …/cancel-withdraw { reasonDesc } → 204 (택배사 취소 진행 중이면 409)
+└ ReissueDialog        p.lead 지금 송장·상자·포장 확인 · SelectField 상자 규격(BOX_SIZE, 처음 = 지금)
+                        (바꾸면) p.form.notice "상자 규격을 바꾸면 새 송장의 포장 확인을 다시 해야 합니다."         (IM-810 A)
+                        POST /api/admin/waybills/{id}/reissue { boxSizeCd, reasonDesc } → 201 { waybillId, trackingNo }
+   공통: 409·502 → p.form.alert[role=alert] errorText(서버 문구) + useRefresh(출고·주문·결제 쿼리 무효)
+
+pages/shipments/ShipmentListPage.tsx   /shipments                                                    (IM-811 B)
+├ div.checks + check("cancelStalled","취소 확인 지연 (요청 후 4시간)") · check("dispatchStalled","출발 대기 정체 (24시간)")
+│   주소 ?cancelStalled=true · ?dispatchStalled=true (lib SHIPMENT_KEYS)
+└ (둘 중 하나 체크) p.form.small "정체 조건은 기간 칸을 쓰지 않고 지금 출발 대기인 출고 전체에서 찾습니다. 기준 시간은 정책값입니다."
+pages/HomePage.tsx  StallCard (can(me,"DLV_SHIPMENT"))  h2 "출고 정체 (지금 기준)" · ul.cards &gt; li × 2 &gt; Link
+   → /shipments?cancelStalled=true&amp;sort=DUE · /shipments?dispatchStalled=true&amp;sort=DUE  ("없음" 또는 n건, 기준 시간은 응답 값)
+   useQuery ["shipmentStallCounts"] → GET /api/admin/shipments/stall-counts   staleTime 60초
+lib/shipments.ts  + cancelWarehouseWork · requestDispatchCancel · withdrawDispatchCancel · confirmDispatchCancel(CancelResult)
+                   · reissueWaybill · fetchStallCounts(StallCounts) · carrierCancelOpen(운송장)
+config/codes.ts   + SHIPMENT_CANCEL_REASON (ORDER_CANCELED 주문 취소 · ADDRESS_CHANGED 배송지 변경 · SHIPMENT_REBUILT 출고 재구성 · OTHER 기타)
+
+백엔드 (반영 해석, IM-811 B)  GET /api/admin/shipments/stall-counts  (DLV_SHIPMENT, READ), 담당 창고만
+   AdminQueryService.shipmentStallCounts: 목록 정체 조건과 같은 조회로 셈, 응답 { cancelStalledCnt, dispatchStalledCnt, 기준 시간 2개 }
+   이름·연락처가 없어 열람 사유·접속 기록 없음 (목록 API는 사유 머리글·대량 조회 접속 기록이 필요해 홈에서 부르지 않음)
+   테스트 DeliveryTest.stalledFilters에 건수 확인 (14/14 통과)
+데모 (IM-812 A)  DemoOrders.undoCases: 박스 하나 송장·포장 확인까지 한 출고 2건 (출발 대기 30시간 · 출발 전 취소 요청 5시간)
+   이미 데모 주문이 있는 DB: ./gradlew demoOrders --args=undo</pre></div>
+<div class="side">
+<h2>확인 (로컬 데모, admin.root)</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_24_detail.jpg" style="width:330px">출고 요청 #49 재발번(상자 대) 뒤: 포장 확인 다시, 재발번 ← 운송장 36</div>
+<div class="shot"><img src="img/admin_24_home.png" style="width:240px">홈 출고 정체 카드 (#50 취소 확정 뒤)</div>
+</div>
+<div class="shots" style="margin-top:6px"><div class="shot"><img src="img/admin_24_list.jpg" style="width:330px">목록 출발 대기 정체 1건</div></div>
+<ul class="note">
+<li>데모 사례는 ./gradlew demoOrders --args="undo --spring.flyway.enabled=false"로 지금 로컬 DB에 넣음(출고 요청 #49 출발 대기 정체, #50 취소 요청 중). 화면 확인으로 #50은 취소 확정(창고 작업도 취소) → 출고 대기, 단계 ①부터 다시 켜짐. #49는 재발번되어 포장 확인 전.</li>
+<li>택배사 송장 취소 실패(IM-809 A)는 데모에 없어 화면으로 보지 못함(백엔드 DeliveryTest.dispatchCancel이 같은 상태를 시험).</li>
+<li>재발번 뒤 이전 운송장은 상세 목록에 나오지 않아 "재발번 ←"는 운송장 ID로 보임.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:14%"><col style="width:28%"><col style="width:58%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr>
+<tr><td>IM-807 A</td><td>되돌리기 단추 자리</td><td>출고 작업 구역 "되돌리기" 줄 + 운송장 행 [송장 재발번]</td></tr>
+<tr><td>IM-808 A</td><td>창고 작업도 취소 처음 값</td><td>체크 상자 켜짐, 출고 재구성이면 꺼짐</td></tr>
+<tr><td>IM-809 A</td><td>택배사 송장 취소 실패</td><td>창 안 오류 + 되돌리기 줄 안내, 철회 막음</td></tr>
+<tr><td>IM-810 A</td><td>재발번 상자 규격</td><td>고르기(처음 = 지금), 바꾸면 포장 확인 다시 안내</td></tr>
+<tr><td>IM-811 B</td><td>목록 정체 조건</td><td>체크 상자 2개 + 홈 정체 건수 카드 (건수 API 새로)</td></tr>
+<tr><td>IM-812 A</td><td>확인 데이터</td><td>데모 생성기 사례 2건 (--args=undo)</td></tr>
+</table>
+</div></div>

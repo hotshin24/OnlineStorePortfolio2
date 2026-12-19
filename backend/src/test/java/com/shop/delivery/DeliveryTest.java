@@ -628,6 +628,7 @@ class DeliveryTest {
     @Test
     @DisplayName("출고 목록 정체 조건: 취소 요청 4시간·출발 대기 24시간이 지난 출고만 (IM-800 A)")
     void stalledFilters() {
+        var base = adminQuery.shipmentStallCounts(null);   // 홈 카드 건수 (관리자 24 IM-811 B): 목록 조건과 같은 조회
         long[] x = readyShipment();
         assertThat(stalled(x[0], true, false)).isZero();
         assertThat(stalled(x[0], false, true)).isZero();
@@ -637,6 +638,11 @@ class DeliveryTest {
         assertThat(stalled(x[0], true, false)).isZero();
         jdbc.update("UPDATE DLV_SHIPMENT SET CANCEL_REQUESTED_AT = ? WHERE SHIPMENT_ID = ?", NOW.minusHours(4), x[2]);
         assertThat(stalled(x[0], true, false)).isEqualTo(1);
+        var after = adminQuery.shipmentStallCounts(null);
+        assertThat(after.cancelStalledCnt() - base.cancelStalledCnt()).isEqualTo(1);
+        assertThat(after.dispatchStalledCnt() - base.dispatchStalledCnt()).isEqualTo(1);
+        assertThat(after.cancelStalledHours()).isEqualTo(4);
+        assertThat(adminQuery.shipmentStallCounts(java.util.List.of()).cancelStalledCnt()).isZero();
     }
 
     private long stalled(long orderId, boolean cancel, boolean dispatch) {

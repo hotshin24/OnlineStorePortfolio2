@@ -29,7 +29,7 @@ export type ShipmentUnmasked = {
 /** 목록 검색 조건 (주소 ?… 와 같은 이름, 백엔드 조건 IM-578 A 포함) */
 export const SHIPMENT_KEYS = [
   "from", "to", "status", "warehouseId", "orderNo", "shipmentNo", "trackingNo", "reason", "serviceType",
-  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "sort", "page", "size",
+  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "cancelStalled", "dispatchStalled", "sort", "page", "size",
 ] as const;
 
 export function fetchShipments(params: URLSearchParams, reason: AccessReason): Promise<Page> {
@@ -91,6 +91,42 @@ export function confirmShortage(waybillId: number, lines: ShortageLine[], basisD
 
 export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-reshipments`, { method: "POST", body: JSON.stringify({ lines }) });
+}
+
+// 출발 전 되돌리기 (관리자 24, 백엔드 IM-795~IM-802): 사유 1~167자 필수, 택배사 호출이 실패하면 502이고 다시 하면 이어서 진행한다
+
+export function cancelWarehouseWork(requestId: number, reasonDesc: string): Promise<void> {
+  return adminCall(`/api/admin/shipment-requests/${requestId}/work-cancel`, { method: "POST", body: JSON.stringify({ reasonDesc }) });
+}
+
+export function requestDispatchCancel(shipmentId: number, reasonCd: string, reasonDesc: string): Promise<void> {
+  return adminCall(`/api/admin/shipments/${shipmentId}/cancel-request`, { method: "POST", body: JSON.stringify({ reasonCd, reasonDesc }) });
+}
+
+export function withdrawDispatchCancel(shipmentId: number, reasonDesc: string): Promise<void> {
+  return adminCall(`/api/admin/shipments/${shipmentId}/cancel-withdraw`, { method: "POST", body: JSON.stringify({ reasonDesc }) });
+}
+
+export type CancelResult = { shipmentId: number; shipmentStatusCd: string; canceledWaybillCnt: number; readyRequestIds: number[]; keptRequestIds: number[] };
+
+export function confirmDispatchCancel(shipmentId: number, cancelWork: boolean, reasonDesc: string): Promise<CancelResult> {
+  return adminCall(`/api/admin/shipments/${shipmentId}/cancel-confirm`, { method: "POST", body: JSON.stringify({ cancelWork, reasonDesc }) });
+}
+
+export function reissueWaybill(waybillId: number, boxSizeCd: string, reasonDesc: string): Promise<{ waybillId: number; trackingNo: string }> {
+  return adminCall(`/api/admin/waybills/${waybillId}/reissue`, { method: "POST", body: JSON.stringify({ boxSizeCd, reasonDesc }) });
+}
+
+/** 출고 정체 건수 (홈 카드, IM-811 B). 건수만이라 열람 사유 머리글 없음 */
+export type StallCounts = { cancelStalledCnt: number; dispatchStalledCnt: number; cancelStalledHours: number; dispatchStalledHours: number };
+
+export function fetchStallCounts(): Promise<StallCounts> {
+  return adminCall(`/api/admin/shipments/stall-counts`);
+}
+
+/** 택배사 송장 취소가 끝나지 않은 운송장 (취소 확정 중 택배사 실패, 철회·출발을 막음, IM-809 A) */
+export function carrierCancelOpen(w: Row): boolean {
+  return w.WAYBILL_MANUAL_CHECK_REASON_CD === "COURIER_INTERFACE_FAILED" && !w.MANUAL_CHECK_RESOLVED_AT;
 }
 
 /** 요청 상품 이름 (IM-579 A): 품번 상품명 · 컬러 / 사이즈 */

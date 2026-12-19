@@ -7,11 +7,13 @@ import { errorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import type { Row } from "../../lib/orders";
 import {
-  confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered, releaseRequest, reportPickShortage,
-  requestMissingReship, revertDelivered, unmaskShipment, verifyPack, itemName, toPack, type ShipmentUnmasked, type WorkResult,
+  cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
+  reissueWaybill, releaseRequest, reportPickShortage, requestDispatchCancel, requestMissingReship, revertDelivered, unmaskShipment, verifyPack,
+  withdrawDispatchCancel, itemName, toPack, type CancelResult, type ShipmentUnmasked, type WorkResult,
 } from "../../lib/shipments";
 import {
-  ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS, SHORTAGE_CAUSE,
+  ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_CANCEL_REASON, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS,
+  SHORTAGE_CAUSE,
 } from "../../config/codes";
 import { dateTime, num } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
@@ -519,5 +521,127 @@ export function ShipmentUnmaskDialog({ id, onClose, onDone }: { id: string; onCl
         </fieldset>
       </form>
     </Dialog>
+  );
+}
+
+// ── 출발 전 되돌리기 (관리자 24, IM-807 A~IM-810 A, 백엔드 IM-795~IM-802) ──
+// 사유 1~167자 필수(작업 로그에 남음). 409(상태가 바뀜)·502(택배사 오류)는 창 안에 서버 문구를 보이고 상세를 다시 읽는다.
+
+const reasonOk = (v: string) => v.trim().length >= 1 && v.trim().length <= 167;
+
+/** 창고 작업 취소: 창고 작업 중 → 출고 대기 (송장 받은 박스·출고 수량이 없을 때만, DC-184 A) */
+export function WorkCancelDialog({ request, onClose }: { request: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [reason, setReason] = useState("");
+  const m = useMutation({ mutationFn: () => cancelWarehouseWork(Number(request.SHIPMENT_REQUEST_ID), reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="창고 작업 취소" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="창고 작업 취소">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          출고 요청 #{String(request.SHIPMENT_REQUEST_ID)} · {label(SHIPMENT_REQUEST_STATUS, request.SHIPMENT_REQUEST_STATUS_CD)} → 출고 대기
+        </p>
+        <p className={form.small}>창고 작업 지시를 거둡니다. 송장을 받은 박스가 있으면 막히므로 먼저 출고를 출발 전 취소하세요. 출고 대기가 되면 배송지 변경·고객 취소를 할 수 있습니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 출발 전 취소 요청: 요청한 때부터 출발 확정·다음 박스·재발번을 막는다 (DC-115 A) */
+export function CancelRequestDialog({ shipment, onClose }: { shipment: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [code, setCode] = useState("ADDRESS_CHANGED");
+  const [reason, setReason] = useState("");
+  const m = useMutation({ mutationFn: () => requestDispatchCancel(Number(shipment.SHIPMENT_ID), code, reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="출발 전 취소 요청" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="취소 요청">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          출고 {String(shipment.SHIPMENT_NO)} · 박스 {num(shipment.VALID_WAYBILL_CNT)}개
+        </p>
+        <p className={form.small}>창고가 박스를 풀 때까지 출발을 막습니다. 박스를 푼 뒤 [취소 확정]하면 택배사 송장을 모두 취소하고 출고를 닫습니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <SelectField label="취소 사유" value={code} onChange={setCode} list={SHIPMENT_CANCEL_REASON} />
+        <MemoField label="사유 설명 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/**
+ * 출발 전 취소 확정: 유효 송장을 모두 택배사에서 취소하고 출고를 출발 전 취소로. "창고 작업도 취소"면 손대지 않은 요청을 출고 대기로 (IM-808 A:
+ * 처음 값은 켜짐, 요청 사유가 출고 재구성이면 꺼짐). 택배사 오류(502)면 다시 확정하면 남은 송장부터 이어서 한다 (IM-809 A).
+ */
+export function CancelConfirmDialog({ shipment, waybills, onClose, onDone }: { shipment: Row; waybills: Row[]; onClose: () => void; onDone: (r: CancelResult) => void }) {
+  const refresh = useRefresh();
+  const [cancelWork, setCancelWork] = useState(shipment.SHIPMENT_CANCEL_REASON_CD !== "SHIPMENT_REBUILT");
+  const [reason, setReason] = useState("");
+  const valid = waybills.filter((w) => w.WAYBILL_STATUS_CD !== "INVOICE_CANCELED");
+  const m = useMutation({
+    mutationFn: () => confirmDispatchCancel(Number(shipment.SHIPMENT_ID), cancelWork, reason.trim()),
+    onSuccess: (r) => (refresh(), onDone(r), onClose()),
+    onError: refresh,
+  });
+  return (
+    <Shell title="출발 전 취소 확정" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="취소 확정">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          출고 {String(shipment.SHIPMENT_NO)} · {label(SHIPMENT_CANCEL_REASON, shipment.SHIPMENT_CANCEL_REASON_CD)} · 요청 {dateTime(shipment.CANCEL_REQUESTED_AT)}
+        </p>
+        <p className={form.small}>
+          택배사에서 취소할 송장 {valid.length}개: {valid.map((w) => String(w.TRACKING_NO)).join(", ") || "-"}
+        </p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <label className={form.check}>
+          <input type="checkbox" checked={cancelWork} onChange={(e) => setCancelWork(e.target.checked)} />
+          창고 작업도 취소 (출고 요청을 출고 대기로 되돌림)
+        </label>
+        <p className={form.small}>끄면 출고 요청은 창고 작업 중으로 남아 새 출고를 만들 수 있습니다. 출고 재구성이면 보통 끕니다.</p>
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 출발 전 취소 요청 철회: 택배사 송장 취소가 진행 중이면 서버가 막는다 */
+export function CancelWithdrawDialog({ shipment, onClose }: { shipment: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const [reason, setReason] = useState("");
+  const m = useMutation({ mutationFn: () => withdrawDispatchCancel(Number(shipment.SHIPMENT_ID), reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="출발 전 취소 요청 철회" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="요청 철회">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          출고 {String(shipment.SHIPMENT_NO)} · {label(SHIPMENT_CANCEL_REASON, shipment.SHIPMENT_CANCEL_REASON_CD)} 요청 {dateTime(shipment.CANCEL_REQUESTED_AT)}
+        </p>
+        <p className={form.small}>요청을 거두면 다시 출발 확정을 할 수 있습니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 송장 재발번 (IM-810 A): 새 운송장으로 줄을 옮기고 이전 송장을 택배사에서 취소. 상자 규격을 바꾸면 포장 확인을 다시 해야 한다 */
+export function ReissueDialog({ waybill, onClose }: { waybill: Row; onClose: () => void }) {
+  const refresh = useRefresh();
+  const now = String(waybill.BOX_SIZE_CD ?? "MEDIUM");
+  const [box, setBox] = useState(now);
+  const [reason, setReason] = useState("");
+  const m = useMutation({ mutationFn: () => reissueWaybill(Number(waybill.WAYBILL_ID), box, reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  return (
+    <Shell title="송장 재발번" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="송장 재발번">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>
+          송장 {String(waybill.TRACKING_NO)} · 박스 {label(BOX_SIZE, waybill.BOX_SIZE_CD)} · 포장 확인 {waybill.PACK_VERIFIED_AT ? dateTime(waybill.PACK_VERIFIED_AT) : "-"}
+        </p>
+        <p className={form.small}>새 송장을 받고 담긴 상품을 옮긴 뒤 이전 송장을 택배사에서 취소합니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <SelectField label="상자 규격" value={box} onChange={setBox} list={BOX_SIZE} />
+        {box !== now && <p className={form.notice}>상자 규격을 바꾸면 새 송장의 포장 확인을 다시 해야 합니다.</p>}
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
   );
 }

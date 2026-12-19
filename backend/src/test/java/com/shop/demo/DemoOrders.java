@@ -69,6 +69,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 이동 중인 1건은 이천 품절 상품을 부산 재고로 산 주문의 확보가 실려 있다(출고 요청은 재고 입고 대기).
  * 공급 기한(관리자 22, IM-794 A): 결제만 하고 창고 작업을 하지 않은 주문 3건(기한 지남 2: 작업 지시 전·주문 보류, 오늘 1: 작업 지시 전).
  * 이미 데모 주문이 있는 DB에는 ./gradlew demoOrders --args=supply 로 이 사례만 더한다.
+ * 출발 전 되돌리기(관리자 24, IM-812 A): 박스 하나를 송장 발번·포장 확인하고 출발하지 않은 출고 2건(출발 대기 하루 넘음, 출발 전 취소 요청 5시간 지남).
+ * 이미 데모 주문이 있는 DB에는 ./gradlew demoOrders --args=undo 로 이 사례만 더한다.
  * 백엔드 테스트 소스의 설정 클래스(@TestConfiguration 등)는 컴포넌트 검색에서 뺀다 (테스트 출력 폴더 클래스 제외).
  */
 public final class DemoOrders {
@@ -90,6 +92,7 @@ public final class DemoOrders {
                 .run(args);
         try {
             if (java.util.Arrays.asList(args).contains("supply")) new Scenario(ctx).runSupplyOnly();   // 관리자 22: 공급 기한 사례만
+            else if (java.util.Arrays.asList(args).contains("undo")) new Scenario(ctx).runUndoOnly();   // 관리자 24: 출발 전 되돌리기 사례만
             else new Scenario(ctx).run();
         } finally {
             ctx.close();
@@ -181,6 +184,7 @@ public final class DemoOrders {
         final OrderCreateService orders;
         final PaymentService payments;
         final WarehouseWorkService work;
+        final com.shop.delivery.service.WarehouseUndoService undo;
         final DeliveryCompletionService completion;
         final PurchaseConfirmService confirms;
         final OrderCancelService cancels;
@@ -209,6 +213,7 @@ public final class DemoOrders {
             orders = c.getBean(OrderCreateService.class);
             payments = c.getBean(PaymentService.class);
             work = c.getBean(WarehouseWorkService.class);
+            undo = c.getBean(com.shop.delivery.service.WarehouseUndoService.class);
             completion = c.getBean(DeliveryCompletionService.class);
             confirms = c.getBean(PurchaseConfirmService.class);
             cancels = c.getBean(OrderCancelService.class);
@@ -249,7 +254,57 @@ public final class DemoOrders {
             moveCases(members, today, now);
             productCases(today, now);
             supplyCases(members, today);
+            undoCases(members, now);
             play(now);
+        }
+
+        /** 출발 전 되돌리기 사례만 (관리자 24 IM-812 A): 이미 데모 주문이 있는 로컬 DB에 ./gradlew demoOrders --args=undo 로 한 번 */
+        void runUndoOnly() {
+            List<Member> members = members();
+            LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            undoCases(members, now);
+            play(now);
+        }
+
+        /**
+         * 출발 전 되돌리기 사례 (관리자 24 IM-812 A): 작업 지시 → 출고 생성 → 첫 박스 송장 발번·포장 확인까지 하고 출발하지 않은 회원 주문 2건.
+         * a는 출발 대기로 하루 넘게 둠(출발 대기 정체 24시간), b는 출발 전 취소를 요청하고 5시간 둠(취소 확인 지연 4시간, 배송지 변경 사유).
+         */
+        void undoCases(List<Member> members, LocalDateTime now) {
+            Order a = new Order(members.get(7 % members.size()), SalesChannel.PC);
+            LocalDateTime at = now.minusHours(30);
+            add(at, "주문", a, x -> create(x, true));
+            add(at.plusHours(2), "출발 대기까지", a, this::packOnly);
+
+            Order b = new Order(members.get(8 % members.size()), SalesChannel.APP);
+            at = now.minusHours(9);
+            add(at, "주문", b, x -> create(x, true));
+            add(at.plusHours(2), "출발 대기까지", b, this::packOnly);
+            add(now.minusHours(5), "출발 전 취소 요청", b, x -> ActorContext.runAs(WORKER, () -> undo.requestCancel(shipmentOf(x), "ADDRESS_CHANGED",
+                    "고객이 전화로 배송지를 바꿔 달라고 함 (데모)")));
+        }
+
+        /** 작업 지시 → 출고 생성 → 박스 하나 송장 발번·포장 확인 (출발 확정은 하지 않음) */
+        void packOnly(Order o) {
+            ActorContext.runAs(WORKER, () -> {
+                long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ? AND SHIPMENT_REQUEST_STATUS_CD = 'READY'",
+                        Long.class, o.orderId);
+                var r = work.release(req);
+                if (!r.done()) throw new IllegalStateException("작업 지시 막힘: " + r.blockedReasonCd());
+                ShipmentRow s = work.createShipment(List.of(req));
+                List<PackLine> box = jdbc.query("SELECT SHIPMENT_REQUEST_ITEM_ID, REQUEST_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?"
+                                + " AND BUNDLE_DELIVERY_YN = 'Y' ORDER BY SHIPMENT_REQUEST_ITEM_ID",
+                        (rs, i) -> new PackLine(rs.getLong(1), rs.getInt(2)), req);
+                if (box.isEmpty()) throw new IllegalStateException("묶어 담을 줄이 없음");
+                IssuedWaybill w = work.issueWaybill(s.shipmentId, box, "MEDIUM");
+                work.verifyPack(w.waybillId(), "BARCODE_SCAN");
+            });
+        }
+
+        long shipmentOf(Order o) {
+            return jdbc.queryForObject("SELECT DISTINCT w.SHIPMENT_ID FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID"
+                    + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID"
+                    + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ?", Long.class, o.orderId);
         }
 
         /** 공급 기한 사례만 (관리자 22 IM-794 A): 이미 데모 주문이 있는 로컬 DB에 ./gradlew demoOrders --args=supply 로 한 번 */

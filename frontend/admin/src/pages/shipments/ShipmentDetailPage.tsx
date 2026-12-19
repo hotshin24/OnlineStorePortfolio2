@@ -6,16 +6,16 @@ import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { can, useMe } from "../../lib/session";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { fetchShipment, itemName, toPack, type ShipmentUnmasked } from "../../lib/shipments";
+import { carrierCancelOpen, fetchShipment, itemName, toPack, type CancelResult, type ShipmentUnmasked } from "../../lib/shipments";
 import { RETURNABLE, type Row } from "../../lib/orders";
 import { date, dateTime, num, phone } from "../../lib/format";
 import {
   BOX_SIZE, DELIVERY_SERVICE_TYPE, DLV_STATUS_CHANGE_REASON, HISTORY_EVENT_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_MANUAL_CHECK_REASON,
-  ORDER_ITEM_STATUS, SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
+  ORDER_ITEM_STATUS, SHIPMENT_CANCEL_REASON, SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
 } from "../../config/codes";
 import {
-  BoxDialog, CreateShipmentDialog, DeliverDialog, DispatchDialog, PackDialog, PickShortageDialog, ReleaseDialog, ReshipDialog, RevertDialog,
-  ShipmentUnmaskDialog, ShortageDialog,
+  BoxDialog, CancelConfirmDialog, CancelRequestDialog, CancelWithdrawDialog, CreateShipmentDialog, DeliverDialog, DispatchDialog, PackDialog,
+  PickShortageDialog, ReissueDialog, ReleaseDialog, ReshipDialog, RevertDialog, ShipmentUnmaskDialog, ShortageDialog, WorkCancelDialog,
 } from "./ShipmentDialogs";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
@@ -25,10 +25,11 @@ import { Loading } from "../../components/ui/Loading";
 
 // 관리자 04 출고 요청 상세 (설계 관리자_배송_화면.pdf 2쪽 + 관리자_출고작업_화면.pdf ①~⑫ 중 1차, 구현 IM-576~IM-580).
 // 출고 작업은 이 쪽의 "출고 작업" 구역에서 지금 단계 단추만 켜진다 (IM-577 A). 처리 단추는 (DLV_SHIPMENT, WRITE)일 때만, 창고 범위는 서버가 본다.
+// 출발 전 되돌리기(관리자 24): 단계 아래 "되돌리기" 줄과 운송장 행의 [송장 재발번] (IM-807 A), 택배사 송장 취소가 끝나지 않으면 안내 (IM-809 A).
 type Open =
-  | { k: "release" | "create" | "unmask" }
-  | { k: "box" | "dispatch"; shipment: Row }
-  | { k: "pack" | "revert"; waybill: Row }
+  | { k: "release" | "create" | "unmask" | "workCancel" }
+  | { k: "box" | "dispatch" | "cancelRequest" | "cancelConfirm" | "cancelWithdraw"; shipment: Row }
+  | { k: "pack" | "revert" | "reissue"; waybill: Row }
   | { k: "deliver"; waybill: Row; shippedAt: unknown }
   | { k: "shortage" | "reship"; waybill: Row; lines: Row[] }
   | { k: "pick"; item: Row }
@@ -48,6 +49,7 @@ export function ShipmentDetailPage() {
   const ready = reasonReady(reason);
   const [open, setOpen] = useState<Open>(null);
   const [unmasked, setUnmasked] = useState<ShipmentUnmasked | null>(null);
+  const [cancelDone, setCancelDone] = useState<CancelResult | null>(null);
   const { data, error } = useQuery({ queryKey: ["shipment", id], queryFn: () => fetchShipment(id, reason!), enabled: ready });
 
   const head = (title: ReactNode, sub?: ReactNode) => (
@@ -81,8 +83,14 @@ export function ShipmentDetailPage() {
   const canWrite = can(me, "DLV_SHIPMENT", "WRITE");
   const canUnmask = can(me, "DLV_SHIPMENT", "PII_UNMASK");
   const itemById = new Map(data.items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), i]));
+  // 출발 전 취소된 출고와 송장 취소된 운송장은 단계 판정에서 뺀다 (다시 작업 지시 → 출고 생성으로 이어지게, 관리자 24 반영 해석)
+  const liveShipments = data.shipments.filter((s) => s.SHIPMENT_STATUS_CD !== "CANCELED_BEFORE_DISPATCH");
+  const liveWaybills = data.waybills.filter((w) => w.WAYBILL_STATUS_CD !== "INVOICE_CANCELED" && liveShipments.some((s) => s.SHIPMENT_ID === w.SHIPMENT_ID));
   const pending = data.shipments.find((s) => s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH");
-  const pendingWaybills = pending ? data.waybills.filter((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID) : [];
+  const pendingWaybills = pending ? liveWaybills.filter((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID) : [];
+  const cancelRequested = !!pending?.CANCEL_REQUESTED_AT;
+  const carrierOpen = pending ? data.waybills.some((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID && carrierCancelOpen(w)) : false;
+  const workCancelable = status === "WAREHOUSE_WORKING" && !pending && data.items.every((i) => Number(i.SHIPPED_QTY ?? 0) === 0);
   const packLeft = data.items.some((i) => toPack(i) > 0);
   const held = Number(r.ACTIVE_HOLD_CNT ?? 0) > 0;
   const close = () => setOpen(null);
@@ -93,13 +101,19 @@ export function ShipmentDetailPage() {
     {
       no: "①", text: "작업 지시", on: status === "READY" && !held, note: status === "READY" && held ? "보류 중이라 보류가 풀린 뒤 작업 지시" : undefined,
       done: !["READY", "WAITING_AVAILABLE_DATE", "WAITING_PICKUP_ARRIVAL", "WAITING_STOCK"].includes(status), act: () => setOpen({ k: "release" }) },
-    { no: "②", text: "출고 생성·첫 박스", on: status === "WAREHOUSE_WORKING" && !pending && packLeft, done: data.shipments.length > 0, act: () => setOpen({ k: "create" }) },
-    { no: "③", text: "다음 박스 송장", on: !!pending && packLeft, done: data.waybills.length > 0 && !packLeft, act: () => pending && setOpen({ k: "box", shipment: pending }) },
+    { no: "②", text: "출고 생성·첫 박스", on: status === "WAREHOUSE_WORKING" && !pending && packLeft, done: liveShipments.length > 0, act: () => setOpen({ k: "create" }) },
     {
-      no: "④", text: "포장 확인", on: pendingWaybills.some((w) => !w.PACK_VERIFIED_AT), done: data.waybills.length > 0 && data.waybills.every((w) => !!w.PACK_VERIFIED_AT),
+      no: "③", text: "다음 박스 송장", on: !!pending && packLeft && !cancelRequested, done: liveWaybills.length > 0 && !packLeft,
+      act: () => pending && setOpen({ k: "box", shipment: pending }),
+    },
+    {
+      no: "④", text: "포장 확인", on: pendingWaybills.some((w) => !w.PACK_VERIFIED_AT), done: liveWaybills.length > 0 && liveWaybills.every((w) => !!w.PACK_VERIFIED_AT),
       note: pendingWaybills.some((w) => !w.PACK_VERIFIED_AT) ? "박스마다 아래 운송장 표에서" : undefined,
     },
-    { no: "⑤", text: "출발 확정", on: !!pending && pendingWaybills.length > 0, done: data.shipments.some((s) => !!s.SHIPPED_AT), act: () => pending && setOpen({ k: "dispatch", shipment: pending }) },
+    {
+      no: "⑤", text: "출발 확정", on: !!pending && pendingWaybills.length > 0 && !cancelRequested, done: data.shipments.some((s) => !!s.SHIPPED_AT),
+      act: () => pending && setOpen({ k: "dispatch", shipment: pending }), note: cancelRequested ? "출발 전 취소 요청 중이라 막힘" : undefined,
+    },
   ];
 
   return (
@@ -195,6 +209,51 @@ export function ShipmentDetailPage() {
               </li>
             ))}
           </ol>
+          {/* 되돌리기 (관리자 24 IM-807 A): 창고 작업 취소·출발 전 취소 요청·확정·철회 */}
+          {canWrite && (workCancelable || pending) && (
+            <div className={styles.gapTop}>
+              <p className={styles.lead}>되돌리기</p>
+              <span className={styles.rowTools}>
+                {workCancelable && (
+                  <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "workCancel" })}>
+                    창고 작업 취소
+                  </button>
+                )}
+                {pending && !cancelRequested && (
+                  <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "cancelRequest", shipment: pending })}>
+                    출발 전 취소 요청
+                  </button>
+                )}
+                {pending && cancelRequested && (
+                  <>
+                    <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "cancelConfirm", shipment: pending })}>
+                      취소 확정
+                    </button>
+                    <button type="button" className={styles.toolSmall} disabled={carrierOpen} onClick={() => setOpen({ k: "cancelWithdraw", shipment: pending })}>
+                      요청 철회
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
+          )}
+          {pending && cancelRequested && (
+            <p className={form.alert}>
+              출발 전 취소 요청 중 · {label(SHIPMENT_CANCEL_REASON, pending.SHIPMENT_CANCEL_REASON_CD)} · {dateTime(pending.CANCEL_REQUESTED_AT)} — 창고가 박스를 푼 뒤 취소 확정
+            </p>
+          )}
+          {carrierOpen && (
+            <p className={form.alert} role="alert">
+              택배사 송장 취소가 끝나지 않았습니다 — [취소 확정]을 다시 하세요. 끝날 때까지 요청 철회와 출발 확정이 막힙니다.
+            </p>
+          )}
+          {cancelDone && (
+            <p className={form.notice} role="status">
+              출발 전 취소 확정: 송장 {cancelDone.canceledWaybillCnt}개 취소
+              {cancelDone.readyRequestIds.length > 0 && ` · 출고 대기로 ${cancelDone.readyRequestIds.map((x) => `#${x}`).join(", ")}`}
+              {cancelDone.keptRequestIds.length > 0 && ` · 창고 작업에 둠 ${cancelDone.keptRequestIds.map((x) => `#${x}`).join(", ")}`}
+            </p>
+          )}
           {pending?.SHIPMENT_MANUAL_CHECK_REASON_CD && (
             <p className={form.alert}>출발이 막힌 사유: {label(SHIPMENT_MANUAL_CHECK_REASON, pending.SHIPMENT_MANUAL_CHECK_REASON_CD)}</p>
           )}
@@ -269,6 +328,7 @@ export function ShipmentDetailPage() {
               <p className={styles.lead}>
                 출고 <b>{String(s.SHIPMENT_NO)}</b> · {label(SHIPMENT_STATUS, s.SHIPMENT_STATUS_CD)} · 출고 {dateTime(s.SHIPPED_AT)} · 배송 완료 {dateTime(s.DELIVERED_AT)} · 운송장{" "}
                 {num(s.VALID_WAYBILL_CNT)}개 (배송 완료 {num(s.DELIVERED_WAYBILL_CNT)}) · {String(s.RECIPIENT_NM ?? "")} {String(s.ROAD_ADDR ?? "")}
+                {s.CANCEL_REQUESTED_AT && s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && <span className={table.badgeStrong}>취소 요청 중</span>}
               </p>
               <div className={table.wrap}>
                 <table className={table.table}>
@@ -296,7 +356,14 @@ export function ShipmentDetailPage() {
                       const delivered = w.WAYBILL_STATUS_CD === "DELIVERED";
                       return (
                         <tr key={String(w.WAYBILL_ID)}>
-                          <td className={table.nowrap}>{String(w.TRACKING_NO ?? "-")}</td>
+                          <td className={table.nowrap}>
+                            {String(w.TRACKING_NO ?? "-")}
+                            {w.REISSUED_FROM_WAYBILL_ID != null && (
+                              <div className={`${styles.muted} ${table.nowrap}`}>
+                                재발번 ← {String(data.waybills.find((x) => x.WAYBILL_ID === w.REISSUED_FROM_WAYBILL_ID)?.TRACKING_NO ?? `운송장 ${w.REISSUED_FROM_WAYBILL_ID}`)}
+                              </div>
+                            )}
+                          </td>
                           <td>
                             {label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}
                             {w.WAYBILL_MANUAL_CHECK_REASON_CD && <div className={styles.muted}>예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.WAYBILL_MANUAL_CHECK_REASON_CD)}</div>}
@@ -316,9 +383,14 @@ export function ShipmentDetailPage() {
                           <td>
                             {canWrite && (
                               <span className={styles.rowTools}>
-                                {!shipped && !w.PACK_VERIFIED_AT && (
+                                {!shipped && !w.PACK_VERIFIED_AT && w.WAYBILL_STATUS_CD === "INVOICE_ISSUED" && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pack", waybill: w })}>
                                     포장 확인
+                                  </button>
+                                )}
+                                {s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && !s.CANCEL_REQUESTED_AT && w.WAYBILL_STATUS_CD === "INVOICE_ISSUED" && (
+                                  <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "reissue", waybill: w })}>
+                                    송장 재발번
                                   </button>
                                 )}
                                 {shipped && !delivered && w.WAYBILL_STATUS_CD !== "CANCELED" && (
@@ -414,6 +486,13 @@ export function ShipmentDetailPage() {
       {open?.k === "revert" && <RevertDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "shortage" && <ShortageDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
       {open?.k === "reship" && <ReshipDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
+      {open?.k === "workCancel" && <WorkCancelDialog request={r} onClose={close} />}
+      {open?.k === "cancelRequest" && <CancelRequestDialog shipment={open.shipment} onClose={close} />}
+      {open?.k === "cancelConfirm" && (
+        <CancelConfirmDialog shipment={open.shipment} waybills={data.waybills.filter((w) => w.SHIPMENT_ID === open.shipment.SHIPMENT_ID)} onClose={close} onDone={setCancelDone} />
+      )}
+      {open?.k === "cancelWithdraw" && <CancelWithdrawDialog shipment={open.shipment} onClose={close} />}
+      {open?.k === "reissue" && <ReissueDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "unmask" && <ShipmentUnmaskDialog id={id} onClose={close} onDone={setUnmasked} />}
     </>
   );

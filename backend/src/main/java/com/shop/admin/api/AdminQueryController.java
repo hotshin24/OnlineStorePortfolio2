@@ -142,6 +142,14 @@ public class AdminQueryController {
         return r;
     }
 
+    /** 출고 정체 건수 (관리자 24 IM-811 B): 홈 카드용, 담당 창고만. 이름·연락처가 없어 열람 사유·접속 기록 없음 */
+    @GetMapping("/shipments/stall-counts")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
+    public AdminQueryService.StallCounts shipmentStallCounts(@AuthenticationPrincipal AdminPrincipal p) {
+        List<Long> scopes = authz.warehouseScopes(p.adminUserId());
+        return queries.shipmentStallCounts(scopes.contains(-1L) ? null : scopes);
+    }
+
     /** 출고 목록 엑셀 (구현 IM-650 A~IM-653 A): 화면 목록과 같은 조건, 담당 창고만, 사유 필수. 개인정보가 없어 접속 기록 없음 */
     @GetMapping("/shipments/export")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "EXPORT")

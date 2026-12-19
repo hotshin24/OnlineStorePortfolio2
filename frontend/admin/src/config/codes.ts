@@ -504,6 +504,14 @@ export const SHIPMENT_HOLD_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
+/** SHIPMENT_CANCEL_REASON_CD 출발 전 취소 사유 (설계 dlv/data.py, DC-115 A, 관리자 24) */
+export const SHIPMENT_CANCEL_REASON: CodeList = [
+  ["ORDER_CANCELED", "주문 취소"],
+  ["ADDRESS_CHANGED", "배송지 변경"],
+  ["SHIPMENT_REBUILT", "출고 재구성"],
+  ["OTHER", "기타"],
+];
+
 /** BOX_SIZE_CD */
 export const BOX_SIZE: CodeList = [
   ["SMALL", "소"],

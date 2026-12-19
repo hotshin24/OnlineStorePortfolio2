@@ -289,6 +289,18 @@ public class AdminQueryService {
         return new Page(pg[0], pg[1], total, rows, c.toString());
     }
 
+    /** 출고 정체 건수 (관리자 24 IM-811 B 홈 카드): 목록의 두 정체 조건과 같은 조회로 셈. 건수만이라 개인정보·접속 기록 없음 */
+    public record StallCounts(long cancelStalledCnt, long dispatchStalledCnt, long cancelStalledHours, long dispatchStalledHours) {}
+
+    public StallCounts shipmentStallCounts(List<Long> warehouseScopes) {
+        long ch = policies.number(PolicyKey.DELIVERY_CANCEL_STALLED_HOURS), dh = policies.number(PolicyKey.DELIVERY_DISPATCH_STALLED_HOURS);
+        if (warehouseScopes != null && warehouseScopes.isEmpty()) return new StallCounts(0, 0, ch, dh);
+        ShipmentSearch cancel = new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, true, false, null);
+        ShipmentSearch dispatch = new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, false, true, null);
+        return new StallCounts(mapper.countShipments(shipmentFilter(cancel, warehouseScopes, new StringBuilder())),
+                mapper.countShipments(shipmentFilter(dispatch, warehouseScopes, new StringBuilder())), ch, dh);
+    }
+
     /** 출고 목록 엑셀: 출고 요청 1건 = 1줄, 수량 합계와 송장번호 (구현 IM-651 A). 이름·회원 번호는 읽지도 않는다 (IM-652 A) */
     public AdminExcelExporter.File exportShipments(ShipmentSearch s, String reason, List<Long> warehouseScopes, long adminUserId, String ip) {
         AdminExcelExporter.requireReason(reason);

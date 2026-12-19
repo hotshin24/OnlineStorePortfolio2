@@ -123,6 +123,8 @@ export function ShipmentListPage() {
             {check("dueSoon", "기한 임박 (오늘·내일)")}
             {check("holdOnly", "보류 중")}
             {check("shortageOnly", "결품 있음")}
+            {check("cancelStalled", "취소 확인 지연 (요청 후 4시간)")}
+            {check("dispatchStalled", "출발 대기 정체 (24시간)")}
           </div>
           <div className={styles.buttons}>
             <button type="submit" className={styles.search} disabled={!ready || isFetching}>
@@ -134,6 +136,9 @@ export function ShipmentListPage() {
           </div>
         </div>
       </form>
+      {(draft.cancelStalled === "true" || draft.dispatchStalled === "true") && (
+        <p className={form.small}>정체 조건(관리자 24 IM-811 B)은 기간 칸을 쓰지 않고 지금 출발 대기인 출고 전체에서 찾습니다. 기준 시간은 정책값입니다.</p>
+      )}
 
       {error && (
         <p className={form.alert} role="alert">

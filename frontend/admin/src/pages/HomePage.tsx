@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
 import { fetchSummary, type Card } from "../lib/stats";
 import { fetchSupplyDeadlines } from "../lib/orders";
+import { fetchStallCounts } from "../lib/shipments";
 import { num, won } from "../lib/format";
 import { MENU_GROUPS } from "../config/menu";
 import styles from "./Pages.module.css";
@@ -56,6 +57,31 @@ function SupplyCard() {
   );
 }
 
+/** 출고 정체 카드 (관리자 24 IM-811 B): 출고 조회 권한이면 보임. 담당 창고만 세고, 누르면 그 조건의 출고 목록 */
+function StallCard() {
+  const { data } = useQuery({ queryKey: ["shipmentStallCounts"], queryFn: fetchStallCounts, staleTime: 60_000 });
+  if (!data) return null;
+  return (
+    <section>
+      <h2 className={styles.groupTitle}>출고 정체 (지금 기준)</h2>
+      <ul className={styles.cards}>
+        <li>
+          <Link to="/shipments?cancelStalled=true&sort=DUE">
+            <small>출발 전 취소 확인 지연 (요청 후 {data.cancelStalledHours}시간)</small>
+            {data.cancelStalledCnt === 0 ? "없음" : `${num(data.cancelStalledCnt)}건`}
+          </Link>
+        </li>
+        <li>
+          <Link to="/shipments?dispatchStalled=true&sort=DUE">
+            <small>출발 대기 정체 ({data.dispatchStalledHours}시간)</small>
+            {data.dispatchStalledCnt === 0 ? "없음" : `${num(data.dispatchStalledCnt)}건`}
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 export function HomePage() {
   const { data: me } = useMe();
   if (!me) return null;
@@ -67,6 +93,7 @@ export function HomePage() {
         담당 창고: <b>{scopes || "없음"}</b>
       </p>
       {can(me, "ORD_ORDER") && <SupplyCard />}
+      {can(me, "DLV_SHIPMENT") && <StallCard />}
       {(can(me, "SYS_STAT_SALES") || can(me, "SYS_STAT_MEMBER")) && <StatCards />}
       {MENU_GROUPS.map((g) => {
         const items = g.items.filter((m) => can(me, m.code));
