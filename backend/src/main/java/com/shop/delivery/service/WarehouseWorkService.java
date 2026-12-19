@@ -258,7 +258,7 @@ public class WarehouseWorkService {
         r.expectRowVer = r.rowVer;
         r.shipmentRequestStatusCd = newStatus;
         r.statusChangedAt = now;
-        if ("WAREHOUSE_WORKING".equals(newStatus)) r.warehouseReleasedAt = now;
+        if ("WAREHOUSE_RELEASED".equals(reasonCd)) r.warehouseReleasedAt = now;
         r.requestCompletedAt = "SHIPPED".equals(newStatus) ? now : null;
         if (mapper.updateRequest(r) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청이 다른 처리에서 바뀌었습니다.");
         r.rowVer++;
@@ -352,7 +352,7 @@ public class WarehouseWorkService {
     // ---------------------------------------------------------------- 출고 생성
 
     /**
-     * 창고 작업 중인 요청들로 출고(출발 대기)를 만든다. 수령인·주소·서비스 유형·창고가 같아야 합친다 (DC-24 B, 합포장).
+     * 창고 작업 중이거나 일부만 출고된 요청들로 출고(출발 대기)를 만든다(나눠 보내기, 박스 일부만 출고 확정 무효로 되돌린 뒤 다시 보내기). 수령인·주소·서비스 유형·창고가 같아야 합친다 (DC-24 B, 합포장).
      * 받는 사람과 주소는 첫 주문에서 복사한다 (DC-6 A). 출고 번호 = 생성일 8자리 + '-' + 무작위 6자리, 충돌이면 다시 (DC-172 A).
      * 첫 박스 송장을 받기 전에 출고 행을 만들어 두어 발번 요청 키(출고 번호 + 박스 순번)를 재시도 때 같게 쓴다 (세부 3-10).
      */
@@ -368,8 +368,8 @@ public class WarehouseWorkService {
         ShipmentRequestRow first = reqs.get(0);
         OrderShipmentOrder o = byOrder.get(first.orderId);
         for (ShipmentRequestRow r : reqs) {
-            if (!"WAREHOUSE_WORKING".equals(r.shipmentRequestStatusCd))
-                throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "창고 작업 중인 요청만 출고로 만들 수 있습니다. 요청 " + r.shipmentRequestId);
+            if (!"WAREHOUSE_WORKING".equals(r.shipmentRequestStatusCd) && !"PARTIALLY_SHIPPED".equals(r.shipmentRequestStatusCd))
+                throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "창고 작업 중이거나 일부만 출고된 요청만 출고로 만들 수 있습니다. 요청 " + r.shipmentRequestId);
             if (r.warehouseId != first.warehouseId || !r.deliveryServiceTypeCd.equals(first.deliveryServiceTypeCd)
                     || !sameAddress(o, byOrder.get(r.orderId)))
                 throw new BusinessException(ErrorCode.SHIPMENT_MERGE_NOT_ALLOWED, "수령인·주소·서비스 유형·창고가 같은 요청만 한 출고로 합칩니다.");
@@ -401,7 +401,7 @@ public class WarehouseWorkService {
     }
 
     /** 출고 요청 원인 → 재고 원장 사유 (7-1 A). 1차는 주문 출고와 출고 누락 재발송만 출발한다 */
-    private static String ledgerReason(String requestReasonCd) {
+    static String ledgerReason(String requestReasonCd) {
         return switch (requestReasonCd) {
             case "ORDER" -> "SALES_SHIPMENT";
             case "NON_ORDER" -> "NON_ORDER_SHIPMENT";

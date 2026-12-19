@@ -63,6 +63,36 @@ public class DeliveryNotices {
         });
     }
 
+    /**
+     * 출고 확정 무효 안내 (알림 NT-65 A, NT-66 A). 출고 안내가 이미 나간 회원에게만 되돌린 송장번호를 알린다.
+     * 아직 대기 중이면 출고 안내를 취소하고, 남은 박스가 있으면 남은 송장번호로 다시 요청한다.
+     *
+     * @param orders 되돌리기 전 그 출고에 담긴 주문 전부. 출고 안내는 송장번호를 모두 적어 보내므로 남은 박스의 회원도 무효가 된 번호를 받았다
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void dispatchVoided(long shipmentId, Collection<OrderShipmentOrder> orders, long firstVoidedWaybillId, List<String> voided, List<String> remaining) {
+        Map<Long, List<OrderShipmentOrder>> byMember = byMember(orders);
+        byMember.forEach((member, os) -> {
+            String tail = firstVoidedWaybillId + (byMember.size() == 1 ? "" : ":" + member);
+            Map<String, String> vars = new LinkedHashMap<>();
+            vars.put("주문번호", orderText(os));
+            switch (notifications.withdraw(NotificationType.DLV_SHIPPED, "DLV_SHIPMENT", shipmentId, member)) {
+                case ALREADY_SENT -> {
+                    vars.put("운송장번호", String.join(", ", voided));
+                    notifications.request(NotificationType.DLV_DISPATCH_VOIDED, Recipient.member(member),
+                            NotificationType.DLV_DISPATCH_VOIDED.name() + ":" + shipmentId + ":" + tail, "DLV_SHIPMENT", shipmentId, vars);
+                }
+                case CANCELED -> {
+                    if (remaining.isEmpty()) return;
+                    vars.put("운송장번호", String.join(", ", remaining));
+                    notifications.request(NotificationType.DLV_SHIPPED, Recipient.member(member),
+                            NotificationType.DLV_SHIPPED.name() + ":" + shipmentId + ":AFTER_VOID:" + tail, "DLV_SHIPMENT", shipmentId, vars);
+                }
+                case NONE -> { }
+            }
+        });
+    }
+
     private static Map<Long, List<OrderShipmentOrder>> byMember(Collection<OrderShipmentOrder> orders) {
         return orders.stream().filter(o -> o.memberId != null)
                 .collect(Collectors.groupingBy(o -> o.memberId, TreeMap::new, Collectors.toList()));

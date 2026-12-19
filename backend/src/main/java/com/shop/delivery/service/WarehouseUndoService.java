@@ -292,7 +292,7 @@ public class WarehouseUndoService {
         return ws.stream().map(w -> w.waybillId).collect(Collectors.toSet());
     }
 
-    private static String reason(String v) {
+    static String reason(String v) {
         String t = v == null ? "" : v.strip();
         if (t.isEmpty() || t.length() > REASON_MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "사유는 1~" + REASON_MAX + "자입니다.");
         return t;

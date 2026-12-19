@@ -111,6 +111,27 @@ class DeliveryHistory {
         mapper.insertHist(h);
     }
 
+    /** 출고 확정 무효: 박스가 하나도 나가지 않아 출고를 닫음 (DC-119 A) */
+    void dispatchVoided(ShipmentRow s, String before, String desc, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "DISPATCH_VOIDED");
+        shipmentCounts(h, s);
+        h.historyEventTypeCd = "STATUS_CHANGED";
+        h.changeReasonDesc = desc;
+        mapper.insertHist(h);
+    }
+
+    /** 출발 확정 이력을 고치는 정정 행: 박스 일부만 되돌림(사유 DISPATCH_VOIDED)·출고 일시 정정(사유 CORRECTION, at = 고친 출고 일시) (DC-144 A, DC-119 A) */
+    void dispatchCorrection(ShipmentRow s, String before, String reasonCd, long correctedHistId, String desc, Long sourceWaybillId, LocalDateTime at) {
+        DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, reasonCd);
+        shipmentCounts(h, s);
+        h.historyEventTypeCd = "CORRECTION";
+        h.correctedStatusHistId = correctedHistId;
+        h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
+        h.changeReasonDesc = desc;
+        h.sourceWaybillId = sourceWaybillId;
+        mapper.insertHist(h);
+    }
+
     /** 수기 배송 완료로 바뀐 출고 상태 (IM-107 A): 사유 ADMIN_ACTION, 문구 = 수기 확인 근거, 원인 운송장 */
     void shipmentByAdmin(ShipmentRow s, String before, String desc, long sourceWaybillId, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "ADMIN_ACTION");

@@ -5,6 +5,8 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.delivery.service.DeliveryWarehouses;
+import com.shop.delivery.service.DispatchVoidService;
+import com.shop.delivery.service.DispatchVoidService.VoidResult;
 import com.shop.delivery.service.WarehouseUndoService;
 import com.shop.delivery.service.WarehouseUndoService.CancelResult;
 import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
@@ -26,7 +28,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 출발 전 되돌리기 관리자 API 5개 (구현 IM-801 A): 창고 작업 취소, 출발 전 취소 요청·확정·철회, 송장 재발번.
+ * 창고 작업을 바로잡는 관리자 API 7개. 출발 전(구현 IM-801 A): 창고 작업 취소, 출발 전 취소 요청·확정·철회, 송장 재발번.
+ * 출발 뒤(구현 IM-826 A, IM-828 A): 출고 확정 무효, 출고 일시 정정.
  * 권한은 출고 처리 (DLV_SHIPMENT, WRITE), 대상의 출고 창고가 담당 범위 안. 사유(1~167자)는 필수이고 관리자 작업 로그에 남긴다.
  */
 @RestController
@@ -36,13 +39,15 @@ public class AdminWarehouseUndoController {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final WarehouseUndoService undo;
+    private final DispatchVoidService voids;
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminWarehouseUndoController(WarehouseUndoService undo, DeliveryWarehouses warehouses, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminWarehouseUndoController(WarehouseUndoService undo, DispatchVoidService voids, DeliveryWarehouses warehouses, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.undo = undo;
+        this.voids = voids;
         this.warehouses = warehouses;
         this.authz = authz;
         this.actionLog = actionLog;
@@ -56,6 +61,12 @@ public class AdminWarehouseUndoController {
     public record CancelConfirmRequest(@NotNull Boolean cancelWork, @NotBlank @Size(max = 167) String reasonDesc) {}
 
     public record ReissueRequest(String boxSizeCd, @NotBlank @Size(max = 167) String reasonDesc) {}
+
+    /** waybillIds를 비우면 그 출고의 박스 전부. notPickedUpConfirmed는 택배사 조회에서 집화 전임을 확인했다는 표시 */
+    public record DispatchVoidRequest(List<Long> waybillIds, @NotBlank String reasonCd, @NotBlank @Size(max = 167) String reasonDesc,
+                                      @NotNull Boolean notPickedUpConfirmed, @NotNull Boolean cancelWork) {}
+
+    public record ShippedAtRequest(@NotNull LocalDateTime shippedAt, @NotBlank @Size(max = 167) String reasonDesc) {}
 
     /** 창고 작업 취소: 창고 작업 중인 출고 요청을 출고 대기로 (송장·출고 수량이 없을 때만) */
     @PostMapping("/shipment-requests/{id}/work-cancel")
@@ -106,6 +117,27 @@ public class AdminWarehouseUndoController {
         IssuedWaybill w = undo.reissue(id, body.boxSizeCd(), body.reasonDesc());
         log(p, req, "DLV_WAYBILL", id, "송장 재발번", body.reasonDesc(), Map.of("새운송장ID", w.waybillId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(w);
+    }
+
+    /** 출고 확정 무효: 출발로 확정했지만 떠나지 않은 박스의 송장을 취소하고 재고·요청·주문을 함께 되돌린다 */
+    @PostMapping("/shipments/{id}/dispatch-void")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public VoidResult voidDispatch(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody DispatchVoidRequest body) {
+        scope(p, warehouses.ofShipment(id));
+        VoidResult r = voids.voidDispatch(id, body.waybillIds(), body.reasonCd(), body.reasonDesc(), body.notPickedUpConfirmed(), body.cancelWork());
+        log(p, req, "DLV_SHIPMENT", id, "출고 확정 무효", body.reasonDesc(),
+                Map.of("무효사유코드", body.reasonCd(), "운송장ID", r.voidedWaybillIds(), "출고대기로", r.workCanceledRequestIds()));
+        return r;
+    }
+
+    /** 출고 일시 정정: 다음 집화에 떠난 출고의 실제 출발 시각을 넣는다 */
+    @PostMapping("/shipments/{id}/shipped-at-correction")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public ResponseEntity<Void> correctShippedAt(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ShippedAtRequest body) {
+        scope(p, warehouses.ofShipment(id));
+        voids.correctShippedAt(id, body.shippedAt(), body.reasonDesc());
+        log(p, req, "DLV_SHIPMENT", id, "출고 일시 정정", body.reasonDesc(), Map.of("출고일시", body.shippedAt().toString()));
+        return ResponseEntity.noContent().build();
     }
 
     /** 없는 행은 창고 검사를 건너뛰고 서비스가 404를 낸다 */

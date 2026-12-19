@@ -67,4 +67,10 @@ public interface NotificationMapper {
 
     /** 탈퇴 확정: 끝난 행의 수신처 해시·키 버전 NULL (회원 ID와 결과는 법정 통지 증빙으로 남김, C-262 A) */
     int clearRecipientHashForMember(@Param("memberId") long memberId, @Param("row") NotificationSendRow audit);
+
+    int cancelPendingByRef(@Param("typeCd") String typeCd, @Param("refTypeCd") String refTypeCd, @Param("refId") long refId, @Param("memberId") long memberId,
+                           @Param("now") LocalDateTime now, @Param("retainUntil") LocalDateTime retainUntil,
+                           @Param("row") com.shop.common.persistence.Audited row);
+
+    boolean existsSentByRef(@Param("typeCd") String typeCd, @Param("refTypeCd") String refTypeCd, @Param("refId") long refId, @Param("memberId") long memberId);
 }

@@ -11,4 +11,6 @@ public class ShipmentLine {
     public int packedQty;
     /** 요청 원인 (ORDER / MISSING_RESHIP 등). 출발 때 원장 사유와 확보 찾는 방법을 가른다 (IC-169 A) */
     public String requestReasonCd;
+    /** 출발 때 출고 수량을 줄인 재고 확보 (DC-75 A). 출발 전이면 NULL */
+    public Long stockCommitmentId;
 }

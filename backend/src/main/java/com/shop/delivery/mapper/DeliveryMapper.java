@@ -105,6 +105,10 @@ public interface DeliveryMapper {
 
     Long findLastShipmentHistId(@Param("shipmentId") long shipmentId);
 
+    Long findDispatchedHistId(@Param("shipmentId") long shipmentId);
+
+    java.time.LocalDateTime findFirstShippedAt(@Param("orderItemId") long orderItemId);
+
     java.time.LocalDateTime findMaxDeliveredAt(@Param("shipmentId") long shipmentId);
 
     // ---- 미수령 확정·출고 누락 재발송 (IM-126~IM-138)

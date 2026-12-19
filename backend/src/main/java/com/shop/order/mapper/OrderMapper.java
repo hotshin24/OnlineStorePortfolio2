@@ -66,6 +66,8 @@ public interface OrderMapper {
 
     int updateItemShipmentStatus(com.shop.order.domain.OrderItemShipmentChange change);
 
+    int correctItemShippedAt(com.shop.order.domain.OrderItemShipmentChange change);
+
     /** 주문 상태만 다시 계산한 값으로 (결제 완료·만료 일시는 그대로) */
     int addItemShortage(OrderItemShortageChange change);
 

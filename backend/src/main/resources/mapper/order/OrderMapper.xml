@@ -214,7 +214,7 @@
 
     <select id="lockShipmentItems" resultType="com.shop.order.domain.OrderShipmentItem">
         SELECT d.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.RETURNED_QTY, d.ROW_VERSION_NO,
-               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
+               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -229,6 +229,14 @@
                SHIPMENT_REQUESTED_AT = COALESCE(#{shipmentRequestedAt}, SHIPMENT_REQUESTED_AT),
                SHIPPED_AT = COALESCE(SHIPPED_AT, #{shippedAt}),
                ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+    </update>
+
+    <!-- 출고 확정 무효·출고 일시 정정 (DC-119 A, OC-383 A): 첫 출고 일시를 그대로 넣는다 (NULL이면 비움) -->
+    <update id="correctItemShippedAt">
+        UPDATE ORD_ORDER_ITEM_DETAIL
+           SET ORDER_ITEM_STATUS_CD = #{newStatusCd}, SHIPPED_AT = #{shippedAt}, ROW_VERSION_NO = ROW_VERSION_NO + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
     </update>

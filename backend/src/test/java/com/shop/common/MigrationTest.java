@@ -34,7 +34,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_CATEGORY", Integer.class)).isEqualTo(88);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_EXTERNAL_VENDOR", Integer.class)).isEqualTo(6);   // 1차 업체 (구현 IM-546 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP", Integer.class)).isEqualTo(274);   // 등급 변경 사유 그룹 (구현 IM-671 A), 공통코드 시드 V18~V25 (구현 IM-566 A·IM-567 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1785);   // UTM 조회 최대 기간 정책값 1차 (구현 IM-757 A), 등급 변경 사유 5 (구현 IM-671 A), 알림 종류 ORD_SUPPLY_DEADLINE_ALERT (NT-64 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE", Integer.class)).isEqualTo(1786);   // 출고 취소 안내 (NT-65 A), UTM 조회 최대 기간 정책값 1차 (구현 IM-757 A), 등급 변경 사유 5 (구현 IM-671 A), 알림 종류 ORD_SUPPLY_DEADLINE_ALERT (NT-64 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_CODE_GROUP_COLUMN", Integer.class)).isEqualTo(509);   // 다운로드 대상 상세의 정보주체 유형 +1 (SY-79 A), 상태 이력과 이름만 같은 로그 2칸 뺌, 다운로드 대상 상세 2 (IM-690 A), 등급 변경 이력 3, SKU 사이즈는 체계마다 그룹이 달라 뺌 (IM-566 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BUSINESS_CALENDAR", Integer.class)).isEqualTo(1461);   // 2024~2027 (구현 IM-545 A)
         // 배치 작업 47행 = 1차 작업 목록 (상품 보관 정리 BT-77, 재고 보관 정리 BT-76, 회원 수동 등급 만료 BT-75, 재고 등급 기준 적용 BT-71, 배치 BT-58~BT-68, BT-66·BT-67로 주문 정리 2개를 더하고 2차 테이블에 기대는 작업을 뺌), 처음 모양 (IM-80 B)
@@ -51,7 +51,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(27);   // 공급 기한 감시 1행 (구현 IM-603 A), 광고 수신 처리 결과 통지 3행 (구현 IM-534 A), 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A), 비밀번호 재설정 링크 1행 (구현 IM-373 B), 환불 완료 안내 2행 (구현 IM-408 A)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(29);   // 출고 취소 안내 2행 (구현 IM-824 B), 공급 기한 감시 1행 (구현 IM-603 A), 광고 수신 처리 결과 통지 3행 (구현 IM-534 A), 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A), 비밀번호 재설정 링크 1행 (구현 IM-373 B), 환불 완료 안내 2행 (구현 IM-408 A)
     }
 
     @Test

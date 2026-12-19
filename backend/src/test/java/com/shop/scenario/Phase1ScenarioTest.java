@@ -364,13 +364,70 @@ class Phase1ScenarioTest {
                 + " AND j.JOB_CD IN ('PRD_SALES_AGGREGATE', 'SYS_STAT_DAILY_AGGREGATE')", String.class, before)).containsExactly("SUCCEEDED", "SUCCEEDED");
     }
 
+    @Test
+    @Order(6)
+    @DisplayName("출고 확정 무효: 2박스 출발 → 1박스 되돌림·취소 안내 → 남은 박스도 되돌려 출고 무효·출고 대기 → 다시 출고 → 출고 일시 정정 → 배송 완료")
+    void dispatchVoid() {
+        clock.set(day(24, 13, 0));
+        Member m = join();
+        Placed o = order(m, 2);
+        pay(m, o);
+        sendNotices();
+        Request r = request(o);
+        admin(WAREHOUSE, "POST", "/shipment-requests/" + r.id() + "/release", null, 200);
+        long s = admin(WAREHOUSE, "POST", "/shipments", Map.of("shipmentRequestIds", List.of(r.id())), 201).get("shipmentId").asLong();
+        List<Long> boxes = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", 1)), "boxSizeCd", "SMALL"), 201).get("waybillId").asLong();
+            admin(WAREHOUSE, "POST", "/waybills/" + w + "/pack-verification", Map.of("methodCd", "BARCODE_SCAN"), 204);
+            boxes.add(w);
+        }
+        assertThat(admin(WAREHOUSE, "POST", "/shipments/" + s + "/dispatch", null, 200).get("done").asBoolean()).isTrue();
+        expectedNormal -= 2;
+        stockIs(0, 0);
+        sendNotices();
+
+        // 박스 1개만 남아 있었다
+        Map<String, Object> one = Map.of("waybillIds", List.of(boxes.get(1)), "reasonCd", "NOT_LOADED", "reasonDesc", "상차 누락", "notPickedUpConfirmed", true, "cancelWork", false);
+        assertThat(admin(WAREHOUSE, "POST", "/shipments/" + s + "/dispatch-void", one, 200).get("shipmentStatusCd").asString()).isEqualTo("SHIPPED");
+        expectedNormal += 1;
+        stockIs(0, 1);
+        assertThat(statusIs(m, o, null, "SHIPPED").get("waybills")).hasSize(1);
+        sendNotices();
+        noticed("DLV_DISPATCH_VOIDED", s);
+
+        // 나머지도 떠나지 않았다
+        Map<String, Object> all = Map.of("reasonCd", "WRONG_CONFIRM", "reasonDesc", "트럭이 오지 않음", "notPickedUpConfirmed", true, "cancelWork", true);
+        JsonNode v = admin(WAREHOUSE, "POST", "/shipments/" + s + "/dispatch-void", all, 200);
+        assertThat(v.get("shipmentStatusCd").asString()).isEqualTo("DISPATCH_VOIDED");
+        assertThat(v.get("workCanceledRequestIds").get(0).asLong()).isEqualTo(r.id());
+        expectedNormal += 1;
+        stockIs(0, 2);
+        JsonNode view = statusIs(m, o, null, "SHIPMENT_REQUESTED");
+        assertThat(view.get("waybills")).isEmpty();
+        assertThat(view.get("cancelable").asBoolean()).isTrue();
+
+        clock.set(day(24, 15, 0));
+        long w = ship(r, 2);
+        expectedNormal -= 2;
+        stockIs(0, 0);
+        long again = count("SELECT SHIPMENT_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w);
+        clock.set(day(24, 17, 0));
+        admin(WAREHOUSE, "POST", "/shipments/" + again + "/shipped-at-correction", Map.of("shippedAt", day(24, 16, 30).toString(), "reasonDesc", "다음 집화에 떠남"), 204);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_RECORD WHERE ORDER_ID = ? AND ORDER_CHANGE_TYPE_CD = 'FULFILLMENT_TIME_CORRECTION'", o.id())).isEqualTo(1);
+        clock.set(day(24, 22, 0));
+        deliver(w, day(24, 21, 0));
+        statusIs(m, o, null, "DELIVERED");
+        moneyIs(o, o.amount(), 0);
+    }
+
     // ================================================================ 4. 매일 도는 작업 (4-1, 4-2)
 
     @Test
-    @Order(6)
-    @DisplayName("매일 검증·재고 대사(4-1, 4-2): 다섯 흐름을 마친 DB에 위반 0건, 새 재고 예외는 결품 1건뿐, 이 SKU 재고 = 원장 합계 = 16장")
+    @Order(7)
+    @DisplayName("매일 검증·재고 대사(4-1, 4-2): 여섯 흐름을 마친 DB에 위반 0건, 새 재고 예외는 결품 1건뿐, 이 SKU 재고 = 원장 합계 = 14장")
     void dailyChecks() {
-        assertThat(expectedNormal).isEqualTo(16);
+        assertThat(expectedNormal).isEqualTo(14);
         stockIs(0, 0);
         assertThat(jdbc.queryForList("SELECT e.STOCK_EXCEPTION_TYPE_CD FROM INV_STOCK_EXCEPTION e JOIN INV_STOCK s ON s.STOCK_ID = e.STOCK_ID WHERE s.SKU_ID = ?", String.class, skuId))
                 .containsExactly("FIELD_DISCOVERY");

@@ -2,7 +2,9 @@ package com.shop.inventory.service;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.inventory.domain.CommitmentEventRow;
 import com.shop.inventory.domain.CommitmentPlace;
+import com.shop.inventory.domain.CommitmentRow;
 import com.shop.inventory.domain.LedgerRow;
 import com.shop.inventory.domain.ShipmentStockChange;
 import com.shop.inventory.mapper.StockMapper;
@@ -136,5 +138,106 @@ public class StockShipmentService {
         rows.sort((a, b) -> Long.compare(a.stockId, b.stockId));
         for (LedgerRow r : rows) mapper.insertLedger(r);
         return out;
+    }
+
+    /** 되돌릴 운송장 상품 줄. stockCommitmentId는 출발 때 운송장 상품에 남긴 확보 (배송 DC-75 A) */
+    public record ReverseLine(long waybillId, long shipmentRequestId, long shipmentRequestItemId, int qty, String ledgerReasonCd, long stockCommitmentId) {}
+
+    /**
+     * 출고 되돌림 (구현 IM-825 A, IC-286 A, IC-244 A, IC-285 A): 출고 확정했지만 실제로 나가지 않은 줄을 모두 정상 재고로 되돌려 같은 주문에 다시 할당한다.
+     * <ul>
+     *   <li>원장: 살아 있는 출고 행을 정정 행(REVERSAL:)으로 되돌리고, 일부만 되돌리면 남은 출고 수량을 재기록 행(REPOST:)으로 다시 넣는다. 현재고에는 순차이만 한 번.</li>
+     *   <li>확보: 원래 확보가 할당이면 출고 수량을 줄인다. 종결됐으면 되살리지 않고 같은 대상의 할당 확보에 더하거나 새 할당 확보를 만든다.</li>
+     *   <li>이력 키는 LEDGER_REV:{정정 원장 ID}:{운송장 ID}. 한 원장에 박스가 여럿일 수 있어 운송장을 붙인다.</li>
+     * </ul>
+     */
+    public void reverse(long shipmentId, List<ReverseLine> lines, String note, LocalDateTime now) {
+        record Key(long stockId, long shipmentRequestId, String reasonCd) {}
+        Map<Long, CommitmentRow> originals = new TreeMap<>();
+        for (Long id : new TreeSet<>(lines.stream().map(ReverseLine::stockCommitmentId).toList())) originals.put(id, mapper.findCommitment(id));
+        mapper.lockStocks(new TreeSet<>(originals.values().stream().map(c -> c.stockId).toList()));
+
+        Map<Key, Integer> qty = new LinkedHashMap<>();
+        Map<Long, Integer> qtyByStock = new TreeMap<>();
+        for (ReverseLine l : lines) {
+            long stockId = originals.get(l.stockCommitmentId()).stockId;
+            qty.merge(new Key(stockId, l.shipmentRequestId(), l.ledgerReasonCd()), l.qty(), Integer::sum);
+            qtyByStock.merge(stockId, l.qty(), Integer::sum);
+        }
+        Map<Key, Long> reversals = new LinkedHashMap<>();
+        qty.forEach((k, q) -> {
+            LedgerRow live = mapper.findLiveShipmentLedger(shipmentId, k.shipmentRequestId(), k.stockId(), k.reasonCd());
+            if (live == null || -live.normalDeltaQty < q)
+                throw new BusinessException(ErrorCode.COMMITMENT_MISMATCH, "되돌릴 출고 원장이 없거나 수량이 모자랍니다. 출고 요청 " + k.shipmentRequestId());
+            LedgerRow rev = correction(live, now, note);
+            rev.ledgerKeyVal = "REVERSAL:" + live.stockLedgerId;
+            rev.normalDeltaQty = -live.normalDeltaQty;
+            rev.reversedStockLedgerId = live.stockLedgerId;
+            mapper.insertLedger(rev);
+            reversals.put(k, rev.stockLedgerId);
+            int left = -live.normalDeltaQty - q;
+            if (left > 0) {
+                LedgerRow rep = correction(live, now, note);
+                rep.ledgerKeyVal = "REPOST:" + live.stockLedgerId;
+                rep.normalDeltaQty = -left;
+                rep.repostedFromStockLedgerId = live.stockLedgerId;
+                mapper.insertLedger(rep);
+            }
+        });
+        qtyByStock.forEach((id, q) -> mapper.unshipStock(new ShipmentStockChange(id, q, now)));
+
+        for (ReverseLine l : lines) {
+            CommitmentRow o = mapper.lockCommitment(l.stockCommitmentId());
+            CommitmentEventRow e = new CommitmentEventRow();
+            e.eventKeyVal = "LEDGER_REV:" + reversals.get(new Key(o.stockId, l.shipmentRequestId(), l.ledgerReasonCd())) + ":" + l.waybillId();
+            e.eventQty = l.qty();
+            e.reversedWaybillId = l.waybillId();
+            e.reversedShipmentRequestItemId = l.shipmentRequestItemId();
+            if ("CLOSED".equals(o.stockCommitmentStatusCd)) {
+                e.replacementStockCommitmentId = o.stockCommitmentId;
+                CommitmentPlace active = activeOf(o);
+                if (active == null) {
+                    CommitmentRow n = new CommitmentRow();
+                    n.stockId = o.stockId;
+                    n.orderItemId = o.orderItemId;
+                    n.shipmentRequestItemId = o.shipmentRequestItemId;
+                    n.committedQty = l.qty();
+                    n.committedAt = now;
+                    mapper.insertRestoredCommitment(n);
+                    e.stockCommitmentId = n.stockCommitmentId;
+                } else {
+                    if (active.stockId != o.stockId || mapper.addCommitted(new ShipmentStockChange(active.stockCommitmentId, l.qty(), now)) == 0)
+                        throw changed(active.stockCommitmentId);
+                    e.stockCommitmentId = active.stockCommitmentId;
+                    e.beforeRemainingCommittedQty = active.remainingCommittedQty;
+                }
+            } else {
+                if (mapper.unshipCommitment(new ShipmentStockChange(o.stockCommitmentId, l.qty(), now)) == 0) throw changed(o.stockCommitmentId);
+                e.stockCommitmentId = o.stockCommitmentId;
+                e.beforeRemainingCommittedQty = o.remainingCommittedQty;
+            }
+            e.afterRemainingCommittedQty = e.beforeRemainingCommittedQty + l.qty();
+            mapper.insertReversalEvent(e);
+        }
+    }
+
+    private CommitmentPlace activeOf(CommitmentRow o) {
+        List<CommitmentPlace> ps = o.orderItemId != null ? mapper.findPlaces(List.of(o.orderItemId)) : mapper.findPlacesByRequestItems(List.of(o.shipmentRequestItemId));
+        return ps.isEmpty() ? null : ps.getFirst();
+    }
+
+    private static BusinessException changed(long commitmentId) {
+        return new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + commitmentId + "에 출고를 되돌릴 수 없는 상태입니다.");
+    }
+
+    private static LedgerRow correction(LedgerRow live, LocalDateTime now, String note) {
+        LedgerRow r = new LedgerRow();
+        r.stockId = live.stockId;
+        r.stockLedgerReasonCd = live.stockLedgerReasonCd;
+        r.businessDt = now.toLocalDate();
+        r.shipmentId = live.shipmentId;
+        r.shipmentRequestId = live.shipmentRequestId;
+        r.reasonNoteCn = note;
+        return r;
     }
 }

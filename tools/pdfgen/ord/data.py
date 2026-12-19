@@ -629,7 +629,7 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
   '잘못 바꾼 상태는 사유 `CORRECTION` 행으로 직전 행을 되돌린다 (OC-166 B). 2026-12-01 컬럼 검토로 행 버전, 원인 컬럼 4개를 더했다 (OC-160~OC-173). '
   '같은 날 결품 취소 사유와 원인 출고 요청 상품·배치 실행 컬럼을 더했다 (OC-191 B, OC-194 A). '
   '2026-12-04 컬럼 검토로 배송 완료 판정 근거 4개, 원인 결품 처리 키, 정정 유형을 더했다 (OC-270~OC-281). 같은 날 다시 연 질문으로 이번 취소 수량과 자동 확정 기준 배송 완료 일시를 더하고, 업무 발생 일시의 출처는 사유 코드 값 속성에 두었다 (OC-282 A, OC-283 C, OC-284 C). '
-  '상태가 바뀌지 않고 첫 출고 일시·배송 완료 일시만 고치는 정정은 이력이 아니라 주문 처리 기록 변경 유형 `FULFILLMENT_TIME_CORRECTION`에 남긴다 (OC-277 B, 2차부터). '
+  '상태가 바뀌지 않고 첫 출고 일시·배송 완료 일시만 고치는 정정은 이력이 아니라 주문 처리 기록 변경 유형 `FULFILLMENT_TIME_CORRECTION`에 남긴다 (OC-277 B, 1차부터 OC-383 A). '
   '처리 기록이 2차라 1차에는 관리자 배송 완료 시각 오입력을 정정 행과 다시 배송 완료 행(이력 2행)으로 고치고, 박스 일부 무효의 고치기 전 출고 일시는 배송 출고 기록에서 읽는다 (OC-277 재확인 B). '
   '2026-12-04 외부 검토(`0cd72a9` 기준)로 결제 기한 경과 처리 계기(승인 직전 만료와 배치 실행 ID 필수 조건의 충돌을 풂), 이번 변경 출고·반품 수량, 배송 완료 판정 추가 수량 4개, '
   '자동 확정 기준 행 2개, 근거 고객 문의를 더했다 (OC-285~OC-298). 같은 날 주문 무결성 검토로 배송 완료 뒤 미수령 확정 정정(유형 미수령 확정, 배송 DC-152 A)과 되돌림 근거 2개를 더하고, '
@@ -1070,7 +1070,7 @@ CODES = {
    ('DISPATCH_VOIDED','출고 확정 무효','Dispatch Voided','출발 확정한 박스가 떠나지 않아 출고 → 출고 요청 (배송 DC-119 A). 매일 검증이 배송 쪽 무효 기록과 대조'),('RECEIPT_SHORTAGE','미수령 확정','Receipt Shortage Confirmed','배송 완료 뒤 미수령이 확정되어 실제 인도 수량이 필요 수량에 못 미쳐 배송 완료 → 출고 (배송 DC-152 A). 구매 확정 전만, 배송 완료 일시를 비움. 되돌림 근거 운송장·미수령 증가분 필수, 매일 검증이 운송장 상품 확정 미수령과 대조 (OC-299 A, OC-300 A)'),('SYSTEM_ERROR','시스템·연동 오반영','System Error',''),('OTHER','기타','Other','')),
  'ORDER_CHANGE_TYPE_CD': vals(('DELIVERY_ADDRESS','배송지 변경','Delivery Address Change','출고 전. 출고 요청 뒤면 관리자만 (OC-224 C). 바꾸기 전 값은 암호문. 결제 근거가 되는 유일한 유형 (OC-199 C)'),('HOLD','보류','Hold','7-6 A'),('HOLD_RELEASE','보류 해제','Hold Release',''),('GIFT_ACCEPT','선물 수락','Gift Accept','받는 사람 배송지 입력'),('GIFT_REJECT','선물 거절','Gift Reject',''),('MEMBER_LINK','비회원 주문 회원 연결','Member Link','9-2 A'),('MEMBER_UNLINK','비회원 주문 회원 연결 취소','Member Unlink','잘못 연결된 주문을 되돌림 (OC-89 A)'),
    ('GUEST_LOOKUP_UNLOCK','비회원 조회 잠금 해제','Guest Lookup Unlock','잠금 해제 일시 전에 휴대폰 인증이나 관리자가 풂. 해제 수단은 본인 확인 방법, 인증 로그는 근거 본인인증 로그 ID 컬럼 (OC-175 A, OC-189 B, OC-207 C, OC-208 C)'),
-   ('FULFILLMENT_TIME_CORRECTION','출고·배송 완료 일시 정정','Fulfillment Time Correction','상태가 바뀌지 않고 주문 상품 상세의 첫 출고 일시·배송 완료 일시만 고칠 때 (예: 박스 일부만 출고 확정 무효, 관리자 배송 완료 시각 오입력). 대상 주문 상품, 변경 전·후 JSON, 상세 사유 필수 (OC-277 B). 처리 기록이 2차라 2차부터 쓴다 (OC-277 재확인 B)'),('OPTION_CHANGE','옵션 변경','Option Change','출고 전, 같은 가격 (OC-21 A)')),
+   ('FULFILLMENT_TIME_CORRECTION','출고·배송 완료 일시 정정','Fulfillment Time Correction','상태가 바뀌지 않고 주문 상품 상세의 첫 출고 일시·배송 완료 일시만 고칠 때 (예: 박스 일부만 출고 확정 무효, 관리자 배송 완료 시각 오입력). 대상 주문 상품, 변경 전·후 JSON, 상세 사유 필수 (OC-277 B). 1차부터 쓴다 (OC-383 A, 전에는 처리 기록이 2차라 2차부터였음). 1차에는 첫 출고 일시만 고친다'),('OPTION_CHANGE','옵션 변경','Option Change','출고 전, 같은 가격 (OC-21 A)')),
  'REQUESTER_TYPE_CD': vals(('ORDERER','주문자','Orderer',''),('RECIPIENT','수령인','Recipient','주문자와 다른 수령인이 요청'),('GIFT_RECIPIENT','선물 받는 사람','Gift Recipient',''),('ADMIN','관리자 판단','Admin Decision','재판매 의심·결제 확인 보류 등'),('SYSTEM','시스템','System','자동 해제 등')),
  'REQUEST_CHANNEL_CD': vals(('CUSTOMER_SCREEN','고객 화면','Customer Screen','고객이 직접. 요청 IP·기기를 남김'),('PHONE','전화','Phone',''),('INQUIRY','1:1 문의','One-to-One Inquiry',''),('CHAT','채팅','Chat',''),('INTERNAL','내부','Internal','관리자 판단·시스템'),
    ('EMAIL','이메일','Email','고객이 보낸 이메일로 받은 처리. 고객센터가 더한 값이라 번호는 고객센터 블록 (고객센터 CL-47 A, OC-356 A)')),
@@ -1108,8 +1108,8 @@ P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM', 'EXHIBITION_NO'), ('ORD_ORDER_ITEM', '
 P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
 P1_UNCONFIRMED_VALS = set()
 P1_UNCONFIRMED_TABLES = {'ORD_ORDER_RECORD'}  # 2026-12-13 OC-376 A: 1차 확정(2026-12-05) 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (상품·회원과 같은 장치)
-# 값 단위 차수 (OC-376 A): 1차 처리 기록은 배송지 변경·보류·해제 행만 쓰고, 나머지 변경 유형과 메모 행은 2차
-PHASE_VAL = {('ORD_ORDER_RECORD', 'ORDER_CHANGE_TYPE_CD', v): '2차' for v in ('GIFT_ACCEPT', 'GIFT_REJECT', 'MEMBER_LINK', 'MEMBER_UNLINK', 'OPTION_CHANGE', 'GUEST_LOOKUP_UNLOCK', 'FULFILLMENT_TIME_CORRECTION')}
+# 값 단위 차수 (OC-376 A, OC-383 A): 1차 처리 기록은 배송지 변경·보류·해제·출고 일시 정정 행만 쓰고, 나머지 변경 유형과 메모 행은 2차
+PHASE_VAL = {('ORD_ORDER_RECORD', 'ORDER_CHANGE_TYPE_CD', v): '2차' for v in ('GIFT_ACCEPT', 'GIFT_REJECT', 'MEMBER_LINK', 'MEMBER_UNLINK', 'OPTION_CHANGE', 'GUEST_LOOKUP_UNLOCK')}  # 출고·배송 완료 일시 정정은 2026-12-19 OC-383 A로 1차
 
 CONFIRM = [
  ('테이블 이름', '11개 모두 후보. 상품 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),

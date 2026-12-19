@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 public class OrderRecordRow extends Audited {
     public Long orderRecordId;
     public long orderId;
+    /** 대상 주문 상품: 출고·배송 완료 일시 정정만 (OC-277 B, CK_ORD_ORDER_RECORD_ORDER_ITEM) */
+    public Long orderItemId;
     public String orderChangeTypeCd;
     public LocalDateTime recordedAt;
     public String beforeValueJson;

@@ -3,12 +3,12 @@
 <mapper namespace="com.shop.order.mapper.OrderRecordMapper">
 
     <insert id="insertRecord" useGeneratedKeys="true" keyProperty="orderRecordId">
-        INSERT INTO ORD_ORDER_RECORD (ORDER_ID, ORDER_CHANGE_TYPE_CD, RECORDED_AT, BEFORE_VALUE_JSON, AFTER_VALUE_JSON, BEFORE_PERSONAL_VALUE_ENC,
+        INSERT INTO ORD_ORDER_RECORD (ORDER_ID, ORDER_ITEM_ID, ORDER_CHANGE_TYPE_CD, RECORDED_AT, BEFORE_VALUE_JSON, AFTER_VALUE_JSON, BEFORE_PERSONAL_VALUE_ENC,
                                       SUPERSEDED_ORDER_RECORD_ID, PAYMENT_ADJUSTMENT_AMT, BEFORE_REMOTE_AREA_CD, AFTER_REMOTE_AREA_CD,
                                       TARGET_ORDER_RECORD_ID, PAYMENT_ID, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, IDENTITY_CHECK_METHOD_CD,
                                       CHANGE_REASON_CD, CHANGE_REASON_CN, IMPORTANT_YN, PII_RETENTION_REASON_CD,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{orderId}, #{orderChangeTypeCd}, #{recordedAt}, #{beforeValueJson}, #{afterValueJson}, #{beforePersonalValueEnc},
+        VALUES (#{orderId}, #{orderItemId}, #{orderChangeTypeCd}, #{recordedAt}, #{beforeValueJson}, #{afterValueJson}, #{beforePersonalValueEnc},
                 #{supersededOrderRecordId}, #{paymentAdjustmentAmt}, #{beforeRemoteAreaCd}, #{afterRemoteAreaCd},
                 #{targetOrderRecordId}, #{paymentId}, #{requesterTypeCd}, #{requestChannelCd}, #{identityCheckMethodCd},
                 #{changeReasonCd}, #{changeReasonCn}, 'N', 'ORDER_TRANSACTION',

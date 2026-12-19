@@ -36,8 +36,10 @@ public class OrderShipmentSupport {
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
     private final OrderNotices notices;
+    private final OrderRecords records;
 
-    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices) {
+    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records) {
+        this.records = records;
         this.mapper = mapper;
         this.summary = summary;
         this.notices = notices;
@@ -244,6 +246,42 @@ public class OrderShipmentSupport {
         mapper.insertStatusHist(h);
         it.orderItemStatusCd = "SHIPPED";
         it.deliveredAt = null;
+        summary.resummarize(o, items);
+    }
+
+    /**
+     * 출고를 되돌리거나 출고 일시를 고친 뒤 주문 상품의 첫 출고 일시를 다시 맞춘다 (DC-119 A, OC-383 A).
+     * 남은 출고가 없으면 출고 → 출고 요청(정정 DISPATCH_VOIDED)이고 일시를 비운다. 남아 있고 일시만 달라지면 상태는 그대로 두고 주문 처리 기록에 정정 행을 남긴다.
+     *
+     * @param firstShippedAt 주문 상품 ID → 남은 출고 중 가장 이른 출고 일시 (없으면 NULL)
+     */
+    public void correctShippedAt(OrderShipmentOrder o, List<OrderShipmentItem> items, Map<Long, LocalDateTime> firstShippedAt, String reason, LocalDateTime now) {
+        firstShippedAt.forEach((orderItemId, at) -> {
+            OrderShipmentItem it = find(items, orderItemId);
+            if (java.util.Objects.equals(it.shippedAt, at)) return;
+            if (at == null && !"SHIPPED".equals(it.orderItemStatusCd))
+                throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "의 상태가 " + it.orderItemStatusCd + "라 출고를 되돌릴 수 없습니다.");
+            String next = at == null ? "SHIPMENT_REQUESTED" : it.orderItemStatusCd;
+            OrderItemShipmentChange c = new OrderItemShipmentChange();
+            c.orderItemId = orderItemId;
+            c.previousStatusCd = it.orderItemStatusCd;
+            c.newStatusCd = next;
+            c.rowVersionNo = it.rowVersionNo;
+            c.shippedAt = at;
+            if (mapper.correctItemShippedAt(c) == 0)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
+            it.rowVersionNo++;
+            if (at == null) {
+                OrderItemStatusHistRow h = hist(it, next, "CORRECTION", now);
+                h.statusCorrectionTypeCd = "DISPATCH_VOIDED";
+                h.statusChangeReasonCn = reason;
+                mapper.insertStatusHist(h);
+            } else {
+                records.shippedAtCorrection(o.orderId, orderItemId, it.shippedAt, at, reason, now);
+            }
+            it.orderItemStatusCd = next;
+            it.shippedAt = at;
+        });
         summary.resummarize(o, items);
     }
 

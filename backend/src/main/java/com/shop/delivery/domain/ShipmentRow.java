@@ -22,6 +22,9 @@ public class ShipmentRow extends Audited {
     public LocalDateTime cancelRequestedAt;
     public LocalDateTime canceledAt;
     public String shipmentCancelReasonCd;
+    /** 출고 확정 무효: 일시·사유는 그 상태일 때만 (DC-119 A) */
+    public LocalDateTime dispatchVoidedAt;
+    public String dispatchVoidReasonCd;
     public String recipientNm;
     public byte[] recipientMobilePhoneNumberEnc;
     public String postalCodeVal;

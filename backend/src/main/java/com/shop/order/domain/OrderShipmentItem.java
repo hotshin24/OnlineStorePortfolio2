@@ -16,6 +16,7 @@ public class OrderShipmentItem {
     public String deliveryServiceTypeCd;
     public LocalDate guaranteedArrivalDt;
     public LocalDate currentPromisedSupplyDt;
+    public LocalDateTime shippedAt;
     public LocalDateTime deliveredAt;
     public LocalDateTime purchaseConfirmedAt;
 }

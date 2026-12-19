@@ -72,6 +72,31 @@ public interface StockMapper {
 
     void insertLedger(LedgerRow row);
 
+    // ---- 출고 되돌림 (구현 IM-825 A)
+
+    /** 이 출고·출고 요청·현재고의 살아 있는 출고 원장 행(정정되지 않은 원래 행 또는 재기록 행) */
+    LedgerRow findLiveShipmentLedger(@Param("shipmentId") long shipmentId, @Param("shipmentRequestId") long shipmentRequestId,
+                                     @Param("stockId") long stockId, @Param("reasonCd") String reasonCd);
+
+    /** 확보 1행 (잠그지 않음, 현재고를 먼저 잠그려고 어느 현재고인지 읽음) */
+    CommitmentRow findCommitment(@Param("stockCommitmentId") long stockCommitmentId);
+
+    CommitmentRow lockCommitment(@Param("stockCommitmentId") long stockCommitmentId);
+
+    /** 정상·할당을 함께 늘린다 (shipStock의 반대) */
+    int unshipStock(ShipmentStockChange change);
+
+    /** 진행 중(할당) 확보의 출고 수량을 줄인다. 0이 되면 마지막 출고 일시를 비운다 (IC-235 A) */
+    int unshipCommitment(ShipmentStockChange change);
+
+    /** 종결된 확보의 되돌림을 같은 대상의 할당 확보에 담는다: 확보 수량 + (IC-244 A) */
+    int addCommitted(ShipmentStockChange change);
+
+    /** 종결된 확보의 되돌림을 담을 새 할당 확보 (IC-244 A) */
+    void insertRestoredCommitment(CommitmentRow row);
+
+    void insertReversalEvent(CommitmentEventRow row);
+
     // ---- 재발송 확보 (IM-134 A)
 
     /** 사용 중인 출고 센터의 그 SKU 현재고 행 ID (잠그지 않음, 없으면 NULL) */

@@ -185,6 +185,67 @@
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <!-- ================= 출고 되돌림 (구현 IM-825 A): 출고 확정 무효 트랜잭션 ================= -->
+
+    <select id="findLiveShipmentLedger" resultType="com.shop.inventory.domain.LedgerRow">
+        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, l.STOCK_LEDGER_REASON_CD, l.LEDGER_KEY_VAL, l.NORMAL_DELTA_QTY, l.SHIPMENT_ID, l.SHIPMENT_REQUEST_ID
+          FROM INV_STOCK_LEDGER l
+         WHERE l.SHIPMENT_ID = #{shipmentId} AND l.SHIPMENT_REQUEST_ID = #{shipmentRequestId} AND l.STOCK_ID = #{stockId}
+           AND l.STOCK_LEDGER_REASON_CD = #{reasonCd} AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER r WHERE r.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID)
+    </select>
+
+    <sql id="commitmentOne">
+        SELECT c.STOCK_COMMITMENT_ID, c.STOCK_ID, c.ORDER_ITEM_ID, c.SHIPMENT_REQUEST_ITEM_ID, c.STOCK_COMMITMENT_STATUS_CD, c.COMMITTED_QTY,
+               c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY
+          FROM INV_STOCK_COMMITMENT c WHERE c.STOCK_COMMITMENT_ID = #{stockCommitmentId}
+    </sql>
+
+    <select id="findCommitment" resultType="com.shop.inventory.domain.CommitmentRow"><include refid="commitmentOne"/></select>
+
+    <select id="lockCommitment" resultType="com.shop.inventory.domain.CommitmentRow"><include refid="commitmentOne"/> FOR UPDATE</select>
+
+    <update id="unshipStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{qty},
+               ALLOCATED_QTY = ALLOCATED_QTY + #{qty},
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_ID = #{id}
+    </update>
+
+    <!-- SET은 왼쪽부터 계산되므로 CASE의 SHIPPED_QTY는 이미 줄인 값이다 -->
+    <update id="unshipCommitment">
+        UPDATE INV_STOCK_COMMITMENT
+           SET SHIPPED_QTY = SHIPPED_QTY - #{qty},
+               LAST_SHIPPED_AT = CASE WHEN SHIPPED_QTY = 0 THEN NULL ELSE LAST_SHIPPED_AT END,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{id} AND STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED' AND SHIPPED_QTY &gt;= #{qty}
+    </update>
+
+    <update id="addCommitted">
+        UPDATE INV_STOCK_COMMITMENT
+           SET COMMITTED_QTY = COMMITTED_QTY + #{qty},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_COMMITMENT_ID = #{id} AND STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED'
+    </update>
+
+    <insert id="insertRestoredCommitment" useGeneratedKeys="true" keyProperty="stockCommitmentId">
+        INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, ORDER_ITEM_ID, SHIPMENT_REQUEST_ITEM_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, FIRST_ALLOCATED_AT, ALLOCATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockId}, #{orderItemId}, #{shipmentRequestItemId}, 'ALLOCATED', #{committedQty}, 0,
+                0, 0, #{committedAt}, #{committedAt}, #{committedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertReversalEvent" useGeneratedKeys="true" keyProperty="stockCommitmentEventId">
+        INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, REPLACEMENT_STOCK_COMMITMENT_ID,
+                                                REVERSED_WAYBILL_ID, REVERSED_SHIPMENT_REQUEST_ITEM_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockCommitmentId}, 'SHIPMENT_REVERSAL', #{eventKeyVal}, 'ALLOCATED', 'ALLOCATED',
+                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{replacementStockCommitmentId},
+                #{reversedWaybillId}, #{reversedShipmentRequestItemId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
     <!-- 입고 대기 확보를 주문 취소로 풀 때 입고 예정 확보 수량을 줄인다 (구현 IM-389 B, 창고 이동 확보 IC-362 B) -->
     <update id="subtractInboundCommitted">
         UPDATE INV_INBOUND_PLAN

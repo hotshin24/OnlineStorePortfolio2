@@ -553,9 +553,10 @@ class AdminAuthTest {
         long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         String reissue = "/api/admin/waybills/" + ids[1] + "/reissue", ship = "/api/admin/shipments/" + ids[0];
         String why = "{\"reasonDesc\": \"송장 훼손\"}";
-        mvc.perform(fullLogin("md.kim", 7).with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why))
+        Login md = fullLogin("md.kim", 7), bsn = fullLogin("wh.bsn", 22);
+        mvc.perform(md.with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
-        mvc.perform(fullLogin("wh.bsn", 22).with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why))
+        mvc.perform(bsn.with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content(why))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         Login ich = fullLogin("wh.ich", 21);
         mvc.perform(ich.with(post(reissue)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
@@ -570,6 +571,15 @@ class AdminAuthTest {
         mvc.perform(ich.with(post(ship + "/cancel-confirm")).contentType(MediaType.APPLICATION_JSON).content("{\"cancelWork\": false, \"reasonDesc\": \"해체\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.keptRequestIds[0]").value(req));
         mvc.perform(ich.with(post("/api/admin/shipment-requests/" + req + "/work-cancel")).contentType(MediaType.APPLICATION_JSON).content(why)).andExpect(status().isNoContent());
+        // 출발 뒤 되돌리기 (IM-826 A): 같은 권한·창고 범위, 확인 표시가 없으면 400, 출발 전 출고는 409
+        String voidBody = "{\"reasonCd\": \"NOT_LOADED\", \"reasonDesc\": \"상차 누락\", \"notPickedUpConfirmed\": true, \"cancelWork\": false}";
+        String timeBody = "{\"shippedAt\": \"2026-12-06T12:00:00\", \"reasonDesc\": \"다음 집화\"}";
+        for (String[] x : new String[][]{{"/dispatch-void", voidBody}, {"/shipped-at-correction", timeBody}}) {
+            mvc.perform(md.with(post(ship + x[0])).contentType(MediaType.APPLICATION_JSON).content(x[1])).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+            mvc.perform(bsn.with(post(ship + x[0])).contentType(MediaType.APPLICATION_JSON).content(x[1])).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+            mvc.perform(ich.with(post(ship + x[0])).contentType(MediaType.APPLICATION_JSON).content(x[1])).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHIPMENT_STATE_CONFLICT"));
+        }
+        mvc.perform(ich.with(post(ship + "/dispatch-void")).contentType(MediaType.APPLICATION_JSON).content("{\"reasonCd\": \"OTHER\", \"reasonDesc\": \"확인 없음\"}")).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForList("SELECT CONCAT(TARGET_TABLE_NM, ':', REFERENCE_JSON->>'$.\"작업\"') FROM SYS_ADMIN_ACTION_LOG"
                 + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction))
                 .containsExactly("DLV_WAYBILL:송장 재발번", "DLV_SHIPMENT:출발 전 취소 요청", "DLV_SHIPMENT:출발 전 취소 철회", "DLV_SHIPMENT:출발 전 취소 요청",

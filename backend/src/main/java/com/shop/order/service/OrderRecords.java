@@ -105,6 +105,15 @@ public class OrderRecords {
         return r.orderRecordId;
     }
 
+    /** 첫 출고 일시만 고친 정정 행 (주문 OC-383 A, OC-277 B): 요청자 관리자·경로 내부, 전·후 JSON은 고친 SHIPPED_AT만 */
+    void shippedAtCorrection(long orderId, long orderItemId, LocalDateTime before, LocalDateTime after, String reason, LocalDateTime now) {
+        OrderRecordRow r = base(orderId, "FULFILLMENT_TIME_CORRECTION", "ADMIN", "INTERNAL", "ADMIN_ACTION", reason, now);
+        r.orderItemId = orderItemId;
+        r.beforeValueJson = json(Map.of("SHIPPED_AT", before.toString()));
+        r.afterValueJson = json(Map.of("SHIPPED_AT", after.toString()));
+        mapper.insertRecord(r);
+    }
+
     /** 끝 상태가 된 주문의 보유 칸 (IM-457 A) */
     void retainClosed(long orderId, LocalDateTime now) {
         LocalDate base = now.toLocalDate();

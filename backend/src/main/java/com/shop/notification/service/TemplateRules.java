@@ -28,6 +28,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.ORD_CONTRACT_DOCUMENT, Set.of("주문번호"));
         VARIABLES.put(NotificationType.ORD_SUPPLY_DIFFICULTY, Set.of("주문번호", "상품명", "수량"));
         VARIABLES.put(NotificationType.DLV_SHIPPED, Set.of("주문번호", "운송장번호"));
+        VARIABLES.put(NotificationType.DLV_DISPATCH_VOIDED, Set.of("주문번호", "운송장번호"));   // 알림 NT-65 A
         VARIABLES.put(NotificationType.DLV_DELIVERED, Set.of("주문번호", "운송장번호", "배송완료일"));
         VARIABLES.put(NotificationType.DLV_DELAYED, Set.of("예정일"));
         VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));

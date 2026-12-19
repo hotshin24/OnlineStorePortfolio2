@@ -120,6 +120,8 @@ public class DeliveryCompletionService {
         w.expectStatusCd = w.waybillStatusCd;
         w.expectRowVer = w.rowVer;
         w.waybillStatusCd = "DELIVERED";
+        // 출고 확정 무효를 하다 끝내지 못한 송장이라도 실제로 배달됐으면 그 예외는 풀린 것이다 (구현 IM-822 A)
+        if (w.carrierCancelOpen()) w.manualCheckResolvedAt = now;
         w.deliveredAt = at;
         w.manualDeliveryBasisDesc = basis;
         w.manualDeliveryInputAt = now;
@@ -218,7 +220,7 @@ public class DeliveryCompletionService {
     // ----------------------------------------------------------------
 
     /** 1차 출고 상태: 유효 운송장이 모두 배송 완료 → 배송 완료(종결), 일부 → 일부 배송 완료, 없으면 출고 (DC-116 A) */
-    private void recompute(ShipmentRow s, LocalDateTime now) {
+    void recompute(ShipmentRow s, LocalDateTime now) {
         String next = s.deliveredWaybillCnt == s.validWaybillCnt && s.validWaybillCnt > 0 ? "DELIVERED"
                 : s.deliveredWaybillCnt > 0 ? "PARTIALLY_DELIVERED" : "SHIPPED";
         if (!next.equals(s.shipmentStatusCd)) s.statusChangedAt = now;

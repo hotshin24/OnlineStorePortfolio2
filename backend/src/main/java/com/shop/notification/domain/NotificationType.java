@@ -18,6 +18,7 @@ public enum NotificationType {
     ORD_CONTRACT_DOCUMENT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, true, true),
     ORD_SUPPLY_DIFFICULTY(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, true, true),
     DLV_SHIPPED(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),
+    DLV_DISPATCH_VOIDED(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),   // 알림 NT-65 A, 구현 IM-824 B
     DLV_OUT_FOR_DELIVERY(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),
     DLV_DELIVERED(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),
     DLV_DELAYED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),

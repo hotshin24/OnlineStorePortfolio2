@@ -93,6 +93,22 @@ public class NotificationService {
         return r.notificationSendId;
     }
 
+    /** 업무가 취소된 알림을 거둔 결과: 요청한 적 없거나 보내지 못함 / 아직 보내기 전이라 취소함 / 이미 나갔거나 나가는 중 */
+    public enum Withdrawn { NONE, CANCELED, ALREADY_SENT }
+
+    /**
+     * 그 업무 행의 이 종류 알림 중 아직 보내지 않은 행을 취소한다 (알림 NT-65 A). 취소를 먼저 하고 남은 상태를 읽으므로,
+     * 그 사이 발송 배치가 잡은 행은 이미 나간 것으로 본다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Withdrawn withdraw(NotificationType type, String refTypeCd, long refId, long memberId) {
+        LocalDateTime now = now();
+        int months = type.retentionMonths == null ? props.defaultRetentionMonths() : type.retentionMonths;
+        int canceled = mapper.cancelPendingByRef(type.name(), refTypeCd, refId, memberId, now, now.plusMonths(months), new NotificationSendRow());
+        if (mapper.existsSentByRef(type.name(), refTypeCd, refId, memberId)) return Withdrawn.ALREADY_SENT;
+        return canceled > 0 ? Withdrawn.CANCELED : Withdrawn.NONE;
+    }
+
     /** 같은 접두어로 시작하는 발송 키의 시도 1 행 수 (공급 곤란 통지 차수, 계약 서면 다시 보내기 차수) */
     @Transactional(propagation = Propagation.MANDATORY)
     public int countRequests(String sendKeyPrefix) {
