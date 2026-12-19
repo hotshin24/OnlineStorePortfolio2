@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 개인정보 분리 보관 SYS_PII_ARCHIVE (시스템 SY-12 A·SY-13 A·SY-80 A, 구현 IM-859 A~IM-865 A). 지우는 것은 SYS_RETENTION_PURGE (V14) -->
+<mapper namespace="com.shop.system.mapper.PiiArchiveMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="piiArchiveId">
+        INSERT INTO SYS_PII_ARCHIVE (MEMBER_ID, ARCHIVE_REASON_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ARCHIVED_PAYLOAD_ENC, ENCRYPTION_KEY_VER, PAYLOAD_SCHEMA_VER,
+                                     ARCHIVED_AT, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{archiveReasonCd}, #{sourceTableNm}, #{sourceRowId}, #{archivedPayloadEnc}, #{encryptionKeyVer}, #{payloadSchemaVer},
+                #{archivedAt}, #{piiRetentionReasonCd}, #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="find" resultType="com.shop.system.service.PiiArchive$Row">
+        SELECT PII_ARCHIVE_ID, MEMBER_ID, ARCHIVE_REASON_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ARCHIVED_PAYLOAD_ENC, ARCHIVED_AT, PII_RETENTION_END_DT
+          FROM SYS_PII_ARCHIVE WHERE SOURCE_TABLE_NM = #{table} AND SOURCE_ROW_ID = #{rowId}
+         ORDER BY PII_ARCHIVE_ID DESC LIMIT 1
+    </select>
+</mapper>

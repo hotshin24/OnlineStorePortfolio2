@@ -86,6 +86,8 @@ export function OrderDetailPage() {
   const close = () => setOpen(null);
   const returning = open && typeof open === "object" ? data.items.find((i) => Number(i.ORDER_ITEM_ID) === open.returnItemId) : undefined;
   const u = unmasked;
+  // 탈퇴 회원 주문은 원문이 분리 보관에 있다 (IM-864 B)
+  const archived = o.PII_ARCHIVED_YN === "Y" ? `분리 보관 중 (파기 예정 ${o.PII_ARCHIVE_END_DT})` : null;
 
   return (
     <>
@@ -226,10 +228,10 @@ export function OrderDetailPage() {
               </>
             )}
             <dt>수령인</dt>
-            <dd>{u?.recipientContact ? `${u.recipientContact.recipientNm} · ${phone(u.recipientContact.recipientMobilePhone)}` : `${o.RECIPIENT_NM ?? "-"} · ${o.RECIPIENT_MOBILE_PHONE_MASKED ?? "-"}`}</dd>
+            <dd>{u?.recipientContact ? `${u.recipientContact.recipientNm} · ${phone(u.recipientContact.recipientMobilePhone)}` : archived ? archived : `${o.RECIPIENT_NM ?? "-"} · ${o.RECIPIENT_MOBILE_PHONE_MASKED ?? "-"}`}</dd>
             <dt>배송지</dt>
             <dd>
-              ({o.POSTAL_CODE_VAL}) {o.ROAD_ADDR} {u?.deliveryAddress ? u.deliveryAddress.detailAddress : o.DETAIL_ADDRESS_MASKED}
+              ({o.POSTAL_CODE_VAL}) {o.ROAD_ADDR} {u?.deliveryAddress ? u.deliveryAddress.detailAddress : archived ? "(상세 주소 분리 보관)" : o.DETAIL_ADDRESS_MASKED}
             </dd>
             <dt>배송 장소</dt>
             <dd>
@@ -257,6 +259,7 @@ export function OrderDetailPage() {
               </button>
             )}
           </div>
+          {archived && !u && <p className={form.small}>탈퇴한 회원의 주문이라 개인정보를 따로 보관합니다. 가림 해제는 최고 관리자만 할 수 있습니다.</p>}
           {u && <p className={form.small}>가림 해제한 값은 이 화면에만 보이고, 다시 열면 가려집니다.</p>}
         </section>
 

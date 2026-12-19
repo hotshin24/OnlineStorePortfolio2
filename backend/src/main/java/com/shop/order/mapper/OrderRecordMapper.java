@@ -42,6 +42,10 @@ public interface OrderRecordMapper {
     int setPaymentRetention(@Param("orderId") long orderId, @Param("baseDt") LocalDate baseDt, @Param("endDt") LocalDate endDt,
                             @Param("row") Audited row);
 
+    /** 이미 분리 보관한 주문의 보유 기한이 바뀌면 보관 행도 같은 날로, 회원 이름·연락처 행은 더 늦은 날로 (구현 IM-863 A) */
+    int setArchiveRetention(@Param("orderId") long orderId, @Param("baseDt") LocalDate baseDt, @Param("endDt") LocalDate endDt,
+                            @Param("row") Audited row);
+
     /** 이 주문을 담은 출고마다 묶인 주문 수, 기산일이 비어 있는 주문 수, 가장 늦은 기산일·예정일 */
     List<Map<String, Object>> findShipmentRetention(@Param("orderId") long orderId);
 

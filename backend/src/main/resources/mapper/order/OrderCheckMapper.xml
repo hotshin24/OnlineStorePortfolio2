@@ -43,9 +43,24 @@
             <when test="rule == 'RECIPIENT_REQUIRED'">
                 SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
                  WHERE o.GIFT_ORDER_YN = 'N' AND d.PII_PURGED_AT IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM SYS_PII_ARCHIVE a WHERE a.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND a.SOURCE_ROW_ID = o.ORDER_ID)   <!-- 탈퇴 회원 분리 보관 (IM-863 A) -->
                    AND (d.RECIPIENT_NM IS NULL OR d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC IS NULL OR d.RECIPIENT_MOBILE_PHONE_NUMBER_HASH IS NULL
                         OR d.POSTAL_CODE_VAL IS NULL OR d.ROAD_ADDR IS NULL OR d.LEGAL_DONG_CD IS NULL OR d.DELIVERY_PLACE_CD IS NULL
                         OR d.REMOTE_AREA_CD IS NULL)
+            </when>
+            <!-- 탈퇴 회원의 끝난 주문에 개인정보가 남음 (IM-865 A): 옮기는 조건(OrderPiiArchiveMapper target)을 하루 늦춰 배치가 한 번은 돌 시간을 준다 -->
+            <when test="rule == 'WITHDRAWN_ORDER_PII'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K
+                  FROM MBR_MEMBER m JOIN ORD_ORDER o ON o.MEMBER_ID = m.MEMBER_ID JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+                 WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN' AND m.WITHDRAWN_AT &lt; CURDATE() - INTERVAL 1 DAY
+                   AND o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED' AND o.PAYMENT_COMPLETED_AT IS NOT NULL
+                   AND d.PII_PURGED_AT IS NULL AND d.PII_RETENTION_BASE_DT &lt; CURDATE() - INTERVAL 1 DAY
+                   AND (d.RECIPIENT_NM IS NOT NULL OR d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR d.DETAIL_ADDRESS_ENC IS NOT NULL)
+                   AND NOT EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID
+                                      AND (r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED' OR r.COMPLETED_AT &gt;= CURDATE() - INTERVAL 1 DAY))
+                   AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL x ON x.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                                    WHERE i.ORDER_ID = o.ORDER_ID AND i.ORDER_QTY &gt; x.CANCELED_QTY + x.RETURNED_QTY
+                                      AND x.DELIVERED_AT &gt;= CURDATE() - INTERVAL 8 DAY)
             </when>
             <!-- 주문 등급 할인 = 주문 상품 등급 할인 합 (OC-266 A). 대상 금액·할인율 대조는 반올림 규칙 확인 뒤 -->
             <when test="rule == 'GRADE_DISCOUNT_SUM'">

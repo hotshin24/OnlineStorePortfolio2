@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 주문 매일 검증 ORD_DAILY_CHECK (매일 05:20, 구현 IM-248 A·IM-250 A). DDL 구현 목록의 주문 매일 검증 17개 문장을 규칙 15개로 대조한다
+ * 주문 매일 검증 ORD_DAILY_CHECK (매일 05:20, 구현 IM-248 A·IM-250 A). DDL 구현 목록의 주문 매일 검증 17개 문장을 규칙 15개로 대조하고, 탈퇴 회원 주문의 분리 보관 누락(구현 IM-865 A)을 더 본다
  * (회원·비회원 상세 두 문장은 한 규칙, 주문 부가 정보 문장은 그 테이블이 2차라 뒤로). 데이터는 고치지 않는다 (IM-251 A).
  */
 @Service
@@ -21,7 +21,7 @@ public class OrderDailyCheckService {
     public static final List<String> RULES = List.of("GRADE_FREE_SHIPPING_REASON", "ORDER_DETAIL_MISSING", "MEMBER_DETAIL_MATCH",
             "CONTENT_CONFIRMED_MISSING", "CONTENT_CONFIRMED_AFTER_PAYMENT", "REMOTE_AREA_FEE", "RECIPIENT_REQUIRED", "GRADE_DISCOUNT_SUM",
             "ITEM_PAYMENT_AMT", "ITEM_DETAIL_MISSING", "ITEM_PRICE_OWNERSHIP", "ORDERED_BEFORE_DISPLAY", "CART_COUPON_SAME",
-            "STATUS_HIST_CHAIN", "STATUS_CURRENT");
+            "STATUS_HIST_CHAIN", "WITHDRAWN_ORDER_PII", "STATUS_CURRENT");
 
     private final BatchRunner runner;
     private final DailyChecks checks;

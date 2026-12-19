@@ -131,6 +131,7 @@ public class OrderRecords {
         mapper.setOrderRetention(orderId, reasonCd, base, end, row);
         mapper.setRecordRetention(orderId, reasonCd, base, end, new Audited() {});
         mapper.setPaymentRetention(orderId, base, end, new Audited() {});
+        mapper.setArchiveRetention(orderId, base, end, new Audited() {});   // 탈퇴 뒤 늦게 확인한 반품 등 (구현 IM-863 A)
         for (Map<String, Object> s : mapper.findShipmentRetention(orderId)) {
             if (((Number) s.get("OPEN_CNT")).intValue() > 0) continue;   // 묶인 주문이 아직 끝나지 않음
             mapper.setShipmentRetention(((Number) s.get("SHIPMENT_ID")).longValue(), date(s.get("BASE_DT")), date(s.get("END_DT")), new Audited() {});

@@ -5,6 +5,7 @@ import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
+import com.shop.common.crypto.FieldCipher;
 import com.shop.common.history.StatusHistory;
 import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.MemberState;
@@ -12,6 +13,8 @@ import com.shop.member.domain.AccountRows.Write;
 import com.shop.member.mapper.MemberAccountMapper;
 import com.shop.member.mapper.MemberGradeMapper;
 import com.shop.notification.service.NotificationService;
+import com.shop.order.service.OrderPiiArchiveService;
+import com.shop.system.service.PiiArchive;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -28,6 +31,8 @@ import java.util.List;
  * ② 상태 이력 ③ 회원 상세 → 로그인 계정 → 토큰 행 → 기기 행 삭제 ④ 알림 대기 행 취소·끝난 행 수신처 해시 NULL (C-262).
  * 외부 분석: 국외 이전 동의 이력이 한 번도 없으면 외부 전송 없음 + 식별값 NULL, 있으면 요청 대기(식별값 유지). 요청 대기 행을 처리하는
  * 업체 어댑터·재시도 배치는 분석 업체 계약 때 (IM-242 A). 동의 행·가입 유입 경로는 남긴다 (28-1).
+ * 분리 보관 (28-8·28-10, 시스템 SY-80 A, 구현 IM-859 A~IM-862 A): 결제된 주문이 있는 회원의 이름·휴대폰·이메일은 확정 트랜잭션에서,
+ * 주문·결제·출고는 다음 단계에서 주문 1건 = 트랜잭션 1개로 옮긴다(청약철회 기간·환불이 남은 주문은 다음 실행에서 다시 본다).
  * 끝 단계로 회원 매일 검증 규칙(탈퇴 회원의 상세 행 남음, C-190 A)을 대조한다 (구현 IM-249 A).
  * 끝나지 않은 거래(결제 완료~구매 확정 전 주문 상품, 완료되지 않은 환불 요청)가 있으면 확정을 미루고 다음 실행에서 다시 본다.
  * 상태는 탈퇴 유예 그대로이고 철회할 수 있다. 미룬 회원 수는 결과 요약 deferred (C-297 A, 구현 IM-376 A).
@@ -48,10 +53,14 @@ public class MemberWithdrawalBatchService {
     private final TransactionTemplate tx;
     private final DailyChecks checks;
     private final MemberAccountService accounts;
+    private final OrderPiiArchiveService orderArchive;
+    private final PiiArchive archive;
+    private final FieldCipher cipher;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
-                                        DailyChecks checks, MemberAccountService accounts) {
+                                        DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
+                                        FieldCipher cipher) {
         this.runner = runner;
         this.mapper = mapper;
         this.grades = grades;
@@ -61,6 +70,9 @@ public class MemberWithdrawalBatchService {
         this.tx = new TransactionTemplate(tm);
         this.checks = checks;
         this.accounts = accounts;
+        this.orderArchive = orderArchive;
+        this.archive = archive;
+        this.cipher = cipher;
     }
 
     @Scheduled(cron = "${shop.batch.schedule.mbr-withdrawal-batch:0 0 3 * * *}", zone = "Asia/Seoul")
@@ -80,6 +92,18 @@ public class MemberWithdrawalBatchService {
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
             }
+            after = 0;
+            while (true) {
+                List<Long> ids = orderArchive.targets(after, ctx.pageSize(), ctx.now().toLocalDate());
+                if (ids.isEmpty()) break;
+                ctx.each(ids, id -> "ORDER:" + id, id -> {
+                    if (!orderArchive.archive(id, ctx.now())) return Outcome.SKIPPED;
+                    ctx.count("archivedOrders");
+                    return Outcome.SUCCESS;
+                });
+                after = ids.getLast();
+                if (ids.size() < ctx.pageSize()) break;
+            }
             // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음 (C-190 A, 구현 IM-249 A)
             checks.run(ctx, JOB, "회원 매일 검증", CHECK_RULES, mapper::countCheck, mapper::check, null);
         });
@@ -92,6 +116,7 @@ public class MemberWithdrawalBatchService {
         if (m == null || !"WITHDRAWAL_PENDING".equals(m.memberStatusCd) || m.withdrawalScheduledAt.isAfter(now)) return Result.SKIPPED;
         // 유예 회원은 새 주문을 만들 수 없어(가드) 회원 행을 잠근 뒤 한 번 세면 된다 (구현 IM-376 A)
         if (accounts.pendingTransactions(memberId) > 0) return Result.DEFERRED;
+        java.util.Map<String, Object> contact = mapper.findContact(memberId);   // 아래 UPDATE가 이름을 지우기 전에 읽는다
         boolean transferred = mapper.countAnalyticsTransferConsent(memberId) > 0;
         Write w = Write.of(memberId, now);
         w.rejoinRestrictionEndDt = now.toLocalDate().plusMonths(props.rejoinBenefitRestrictionMonths());
@@ -99,6 +124,7 @@ public class MemberWithdrawalBatchService {
         w.clearAnalyticsId = !transferred;
         if (mapper.confirmWithdrawal(w) != 1) return Result.SKIPPED;   // 같은 순간 철회가 먼저 커밋됨 (C-138)
         history.record(MemberAccountService.MEMBER, memberId, MemberAccountService.STATUS, "WITHDRAWAL_PENDING", "WITHDRAWN", "탈퇴 확정 배치", now);
+        archiveContact(memberId, contact, now);
         grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
         mapper.deleteDetail(memberId);
         mapper.deleteLoginAccounts(memberId);
@@ -106,5 +132,19 @@ public class MemberWithdrawalBatchService {
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);
         return Result.WITHDRAWN;
+    }
+
+    /** 거래 기록용 이름·휴대폰·이메일 (28-8, 주문 OC-227 B): 결제된 주문이 있는 회원만, 가장 늦은 주문의 파기 예정일까지 (IM-862 A) */
+    private void archiveContact(long memberId, java.util.Map<String, Object> c, LocalDateTime now) {
+        OrderPiiArchiveService.MemberRetention r = orderArchive.memberRetention(memberId, now.toLocalDate());
+        if (r == null) return;
+        var why = new PiiArchive.Retention("WITHDRAWN_TRANSACTION", "ORDERER_INFORMATION", r.baseDt(), r.endDt());
+        var name = new java.util.HashMap<String, String>();
+        name.put("MEMBER_NM", (String) c.get("MEMBER_NM"));
+        archive.store(memberId, MemberAccountService.MEMBER, memberId, name, why, now);
+        var contact = new java.util.LinkedHashMap<String, String>();
+        contact.put("MOBILE_PHONE_NUMBER", cipher.decryptToString((byte[]) c.get("MOBILE_PHONE_NUMBER_ENC")));
+        contact.put("EMAIL", cipher.decryptToString((byte[]) c.get("EMAIL_ENC")));
+        archive.store(memberId, "MBR_MEMBER_DETAIL", memberId, contact, why, now);
     }
 }

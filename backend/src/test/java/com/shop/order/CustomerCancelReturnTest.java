@@ -102,6 +102,13 @@ class CustomerCancelReturnTest {
     @Autowired com.shop.order.service.ResaleHoldAlertService resaleAlerts;
     @Autowired com.shop.notification.service.NotificationService notifications;
 
+    @Autowired com.shop.member.service.MemberWithdrawalBatchService withdrawal;
+    @Autowired com.shop.order.service.OrderPiiArchiveService archives;
+    @Autowired com.shop.order.mapper.OrderCheckMapper orderChecks;
+    @Autowired com.shop.system.service.PiiArchive piiArchive;
+    @Autowired com.shop.admin.query.AdminQueryService adminQueries;
+
+    long maxMemberId;
     long maxOrderId;
     long maxShipmentId;
     long maxExceptionId;
@@ -113,6 +120,7 @@ class CustomerCancelReturnTest {
     @BeforeEach
     void save() {
         clock.set(NOW);
+        maxMemberId = jdbc.queryForObject("SELECT MAX(MEMBER_ID) FROM MBR_MEMBER", Long.class);
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
         maxShipmentId = jdbc.queryForObject("SELECT COALESCE(MAX(SHIPMENT_ID), 0) FROM DLV_SHIPMENT", Long.class);
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
@@ -120,7 +128,7 @@ class CustomerCancelReturnTest {
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
         savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
-        savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
+        savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('MBR_WITHDRAWAL_BATCH', 'ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
     }
 
     @AfterEach
@@ -170,6 +178,11 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
+        jdbc.update("DELETE FROM SYS_PII_ARCHIVE WHERE MEMBER_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", maxMemberId);
         for (Map<String, Object> r : savedStock)
             jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, DEFECTIVE_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
@@ -904,5 +917,216 @@ class CustomerCancelReturnTest {
         ex.shutdown();
         assertThat(out).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
         assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
+    }
+
+    // ---------------------------------------------------------------- 탈퇴 회원 주문 분리 보관 (구현 IM-859 A~IM-865 A)
+
+    /** 회원 3을 본뜬 새 회원 (이름·연락처는 실제 암호문) */
+    private long copyMember(String name) {
+        long id = copyRow("MBR_MEMBER", "MEMBER_ID", 3, Map.of("MEMBER_NO", "M9" + (100000000 + new Random().nextInt(899999999)), "MEMBER_NM", name,
+                "ANALYTICS_IDENTIFIER_VAL", UUID.randomUUID().toString(), "CI_HASH", hash()), null);
+        copyRow("MBR_MEMBER_DETAIL", null, 3, Map.of("EMAIL_ENC", ntfCipher.encrypt("gone@example.com"), "EMAIL_HASH", hash(),
+                "MOBILE_PHONE_NUMBER_ENC", ntfCipher.encrypt("01077770000"), "MOBILE_PHONE_NUMBER_HASH", hash()), id);
+        return id;
+    }
+
+    private static byte[] hash() {
+        byte[] b = new byte[32];
+        new Random().nextBytes(b);
+        return b;
+    }
+
+    private long copyRow(String table, String autoCol, long fromMember, Map<String, Object> over, Long memberId) {
+        Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap("SELECT * FROM " + table + " WHERE MEMBER_ID = ?", fromMember));
+        jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND GENERATION_EXPRESSION <> ''",
+                String.class, table).forEach(row::remove);
+        if (autoCol != null) row.remove(autoCol); else row.put("MEMBER_ID", memberId);
+        if (row.containsKey("DEFAULT_DELIVERY_ADDRESS_ID")) row.put("DEFAULT_DELIVERY_ADDRESS_ID", null);
+        row.putAll(over);
+        jdbc.update("INSERT INTO " + table + " (" + String.join(", ", row.keySet()) + ") VALUES (" + String.join(", ", Collections.nCopies(row.size(), "?")) + ")",
+                row.values().toArray());
+        return jdbc.queryForObject("SELECT MAX(MEMBER_ID) FROM " + table, Long.class);
+    }
+
+    private void requestWithdrawal(long memberId, LocalDateTime scheduled) {
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ?"
+                + " WHERE MEMBER_ID = ?", scheduled.minusDays(7), scheduled, memberId);
+    }
+
+    private void confirmItem(long member, Paid p) {
+        ActorContext.callAs(Actor.member(member), () -> { confirm.confirmByCustomer(member, p.orderNo(), p.orderItemNo()); return null; });
+    }
+
+    private Map<String, Object> detail(long orderId) {
+        return jdbc.queryForMap("SELECT * FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", orderId);
+    }
+
+    private Map<String, Object> shipmentOf(long waybillId) {
+        return jdbc.queryForMap("SELECT s.* FROM DLV_SHIPMENT s JOIN DLV_WAYBILL w ON w.SHIPMENT_ID = s.SHIPMENT_ID WHERE w.WAYBILL_ID = ?", waybillId);
+    }
+
+    /** 다른 테스트 데이터 유예 회원이 이번 배치에서 확정되지 않게 비켜 둔 채로 돌린다 */
+    private void runWithdrawalBatch() {
+        Map<String, Object> m4 = jdbc.queryForMap("SELECT WITHDRAWAL_SCHEDULED_AT FROM MBR_MEMBER WHERE MEMBER_ID = 4");
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_SCHEDULED_AT = '2099-01-01' WHERE MEMBER_ID = 4");
+        try {
+            BatchRunRow r = withdrawal.confirmWithdrawals();
+            assertThat(r.failedItemJson).isNull();
+            assertThat(r.batchRunStatusCd).as(r.errorSummaryCn).isEqualTo("SUCCEEDED");
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_SCHEDULED_AT = ? WHERE MEMBER_ID = 4", m4.get("WITHDRAWAL_SCHEDULED_AT"));
+        }
+    }
+
+    @Test
+    @DisplayName("탈퇴 회원 분리 보관: 이름·연락처는 확정 때, 주문은 청약철회 기간이 지난 뒤 옮기고 원래 칸을 비움, 최고 관리자만 열람, 파기 예정일에 보관 행 삭제와 파기 일시")
+    void archiveWithdrawnOrder() {
+        long m = copyMember("한탈퇴");
+        long none = copyMember("무주문");   // 결제된 주문이 없는 회원은 보관 없이 바로 파기 (IM-862 A)
+        Paid p = paid(m, 2, "901동 902호");
+        asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId())));
+        long w = ship(p, 2, NOW);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        confirmItem(m, p);
+        requestWithdrawal(m, LocalDateTime.of(2026, 12, 10, 0, 0));
+        requestWithdrawal(none, LocalDateTime.of(2026, 12, 10, 0, 0));
+        jdbc.update("UPDATE PAY_PAYMENT_METHOD_DETAIL SET DEPOSITOR_NM = '한입금' WHERE PAYMENT_ID = ?", p.paymentId());
+
+        // 12-14: 회원은 확정, 주문은 배송 완료(12-07) + 7일이 오늘이라 아직
+        clock.set(LocalDateTime.of(2026, 12, 14, 3, 0));
+        runWithdrawalBatch();
+        assertThat(piiArchive.payload(piiArchive.find("MBR_MEMBER", m))).containsEntry("MEMBER_NM", "한탈퇴");
+        assertThat(piiArchive.payload(piiArchive.find("MBR_MEMBER_DETAIL", m))).containsEntry("MOBILE_PHONE_NUMBER", "01077770000").containsEntry("EMAIL", "gone@example.com");
+        assertThat(piiArchive.find("MBR_MEMBER", m).piiRetentionEndDt).isEqualTo(LocalDate.of(2031, 12, 7));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ARCHIVE WHERE MEMBER_ID = ?", Integer.class, none)).isZero();
+        assertThat(detail(p.orderId()).get("RECIPIENT_NM")).isEqualTo("이수령");
+
+        // 12-15: 옮김
+        clock.set(LocalDateTime.of(2026, 12, 15, 3, 0));
+        runWithdrawalBatch();
+        Map<String, Object> d = detail(p.orderId());
+        for (String c : List.of("RECIPIENT_NM", "RECIPIENT_MOBILE_PHONE_NUMBER_ENC", "RECIPIENT_MOBILE_PHONE_NUMBER_HASH", "DETAIL_ADDRESS_ENC",
+                "ENTRANCE_ACCESS_ENC", "DELIVERY_REQUEST_ENC", "DELIVERY_ADDRESS_HASH", "PII_PURGED_AT")) assertThat(d.get(c)).as(c).isNull();
+        assertThat(d.get("ROAD_ADDR")).isEqualTo("서울특별시 마포구 월드컵로 240");
+        var row = piiArchive.find("ORD_ORDER_DETAIL", p.orderId());
+        assertThat(row.piiRetentionEndDt).isEqualTo(LocalDate.of(2031, 12, 7));
+        assertThat(piiArchive.payload(row)).containsOnly(Map.entry("RECIPIENT_NM", "이수령"), Map.entry("RECIPIENT_MOBILE_PHONE_NUMBER", "01098765432"),
+                Map.entry("DETAIL_ADDRESS", "2층 사무실"));
+        long recordId = l(records(p.orderId()).getFirst().get("ORDER_RECORD_ID"));
+        assertThat(records(p.orderId()).getFirst().get("BEFORE_PERSONAL_VALUE_ENC")).isNull();
+        assertThat(piiArchive.payload(piiArchive.find("ORD_ORDER_RECORD", recordId)).get("BEFORE_PERSONAL_VALUE")).contains("901동 902호").doesNotContain("공동현관출입\"").doesNotContain("배송요청");
+        assertThat(piiArchive.payload(piiArchive.find("PAY_PAYMENT_METHOD_DETAIL", p.paymentId()))).containsEntry("DEPOSITOR_NM", "한입금");
+        assertThat(jdbc.queryForObject("SELECT DEPOSITOR_NM FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = ?", String.class, p.paymentId())).isNull();
+        assertThat(shipmentOf(w)).containsEntry("RECIPIENT_NM", null).containsEntry("DETAIL_ADDRESS_ENC", null);
+        assertThat(jdbc.queryForList("SELECT DISTINCT ARCHIVE_REASON_CD FROM SYS_PII_ARCHIVE WHERE MEMBER_ID = ?", String.class, m))
+                .containsExactlyInAnyOrder("WITHDRAWN_TRANSACTION", "WITHDRAWN_ORDER", "WITHDRAWN_PAYMENT");
+        assertThat(orderChecks.check("RECIPIENT_REQUIRED", 100)).doesNotContain("ORD_ORDER:" + p.orderId(), "ORD_ORDER_DETAIL:" + p.orderId());
+
+        // 조회 (IM-864 B): 상세에는 보관 중 표시만, 원문은 최고 관리자만
+        @SuppressWarnings("unchecked")
+        Map<String, Object> view = (Map<String, Object>) adminQueries.order(p.orderNo()).body().get("order");
+        assertThat(view).containsEntry("PII_ARCHIVED_YN", "Y").containsEntry("PII_ARCHIVE_END_DT", LocalDate.of(2031, 12, 7));
+        assertThat(view.get("RECIPIENT_NM")).isNull();
+        List<String> all = List.of("RECIPIENT_CONTACT", "DELIVERY_ADDRESS", "ORDERER");
+        code(() -> adminQueries.unmaskOrder(p.orderNo(), all, 7), ErrorCode.ADMIN_PERMISSION_DENIED);
+        code(() -> adminQueries.unmaskShipment(p.requestId(), List.of("RECIPIENT_CONTACT"), 21), ErrorCode.ADMIN_PERMISSION_DENIED);
+        long root = jdbc.queryForObject("SELECT MIN(u.ADMIN_USER_ID) FROM SYS_ADMIN_USER_ROLE u JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = u.ROLE_ID"
+                + " WHERE r.ROLE_CD = 'SUPER_ADMIN'", Long.class);
+        assertThat(adminQueries.unmaskOrder(p.orderNo(), all, root).body().toString()).contains("이수령", "01098765432", "2층 사무실", "한탈퇴", "01077770000", "gone@example.com");
+
+        // 파기: 예정일이 지나면 보관 행 삭제 + 원래 행 파기 일시
+        jdbc.update("UPDATE SYS_PII_ARCHIVE SET PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = '2025-01-01' WHERE MEMBER_ID = ?", m);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = '2025-01-01' WHERE ORDER_ID = ?", p.orderId());
+        jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        jdbc.execute("CALL ORD_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ARCHIVE WHERE MEMBER_ID = ?", Integer.class, m)).isZero();
+        assertThat(detail(p.orderId()).get("PII_PURGED_AT")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("분리 보관 대상: 끝나지 않은 주문과 환불이 남은 주문은 남고, 합포장 출고는 묶인 주문이 모두 옮겨진 뒤 지움, 늦게 확인한 반품은 보관 기한도 함께 옮김, 누락은 매일 검증")
+    void archiveTargets() {
+        long a = copyMember("가회원"), b = copyMember("나회원");
+        Paid pa = paid(a, 1, "303동 304호"), pb = paid(b, 1, "303동 304호"), open = paid(a, 1, "505동 506호");
+        clock.set(NOW);
+        for (Paid p : List.of(pa, pb)) assertThat(asWorker(() -> work.release(p.requestId())).done()).isTrue();
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(pa.requestId(), pb.requestId())));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(pa.requestItemId(), 1), new PackLine(pb.requestItemId(), 1)), "MEDIUM"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        confirmItem(a, pa);
+        confirmItem(b, pb);
+        requestWithdrawal(a, LocalDateTime.of(2026, 12, 10, 0, 0));
+        LocalDateTime now = LocalDateTime.of(2026, 12, 15, 3, 0);
+        clock.set(now);
+        LocalDate today = now.toLocalDate();
+        withdrawn(a);
+
+        assertThat(archives.targets(maxOrderId, 100, today)).containsExactly(pa.orderId());   // open은 안 끝남, pb는 회원이 탈퇴하지 않음
+        jdbc.update("INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, REFUND_REQUEST_KEY_VAL, REFUND_REQUEST_STATUS_CD, REFUND_TOTAL_AMT,"
+                + " PG_REFUND_AMT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'CUSTOMER_WITHDRAWAL_REFUND', ?, 'REQUESTED', 1000, 1000, ?,"
+                + " '2026-12-14', '2026-12-17', 'SYSTEM', 'test')", pa.orderId(), pa.paymentId(), "TEST:" + pa.orderId(), now);
+        assertThat(archives.targets(maxOrderId, 100, today)).isEmpty();
+        assertThat(archives.archive(pa.orderId(), now)).isFalse();
+        jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", pa.orderId());
+
+        // 매일 검증: 옮기지 않고 며칠 지나면 누락으로 잡힌다 (DB 날짜 기준이라 날짜를 과거로)
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = NOW(6) - INTERVAL 30 DAY, WITHDRAWAL_SCHEDULED_AT = NOW(6) - INTERVAL 20 DAY, WITHDRAWN_AT = NOW(6) - INTERVAL 20 DAY"
+                + " WHERE MEMBER_ID = ?", a);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 20 DAY WHERE ORDER_ID = ?", pa.orderId());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = SHIPPED_AT WHERE ORDER_ITEM_ID = ?", pa.orderItemId());   // 12-06: DB 날짜로 8일이 지난 값
+        assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).contains("ORD_ORDER:" + pa.orderId());
+
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-07 10:00:00' WHERE ORDER_ITEM_ID = ?", pa.orderItemId());
+        assertThat(archives.archive(pa.orderId(), now)).isTrue();
+        assertThat(archives.archive(pa.orderId(), now)).isFalse();   // 두 번 옮기지 않음
+        assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).doesNotContain("ORD_ORDER:" + pa.orderId());
+        assertThat(shipmentOf(w.waybillId()).get("RECIPIENT_NM")).isEqualTo("김주문");   // pb가 아직 있어 남김
+        requestWithdrawal(b, LocalDateTime.of(2026, 12, 10, 0, 0));
+        withdrawn(b);
+        assertThat(archives.archive(pb.orderId(), now)).isTrue();
+        assertThat(shipmentOf(w.waybillId()).get("RECIPIENT_NM")).isNull();
+
+        // 기한 안에 접수된 반품을 옮긴 뒤에 확인: 주문 보유 기한이 새로 정해지면 보관 행도 같은 날
+        clock.set(LocalDateTime.of(2026, 12, 16, 10, 0));
+        giveBack(pa, 1, 1, 0, LocalDateTime.of(2026, 12, 14, 18, 0), LocalDate.of(2026, 12, 16));
+        assertThat(detail(pa.orderId()).get("PII_RETENTION_END_DT").toString()).isEqualTo("2031-12-16");
+        assertThat(piiArchive.find("ORD_ORDER_DETAIL", pa.orderId()).piiRetentionEndDt).isEqualTo(LocalDate.of(2031, 12, 16));
+        assertThat(piiArchive.find("ORD_ORDER_DETAIL", pb.orderId()).piiRetentionEndDt).isEqualTo(LocalDate.of(2031, 12, 7));
+    }
+
+    private void withdrawn(long memberId) {
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWN', WITHDRAWN_AT = WITHDRAWAL_SCHEDULED_AT, CI_HASH = NULL, MEMBER_NM = NULL, BIRTH_DT = NULL,"
+                + " ANALYTICS_IDENTIFIER_VAL = NULL, ANALYTICS_DATA_DELETION_STATUS_CD = 'NOT_TRANSFERRED', REJOIN_BENEFIT_RESTRICTION_END_DT = '2027-06-10' WHERE MEMBER_ID = ?", memberId);
+    }
+
+    @Test
+    @DisplayName("동시성: 옮기는 중에 늦은 반품 확인이 겹쳐도(주문 행 잠금) 개인정보는 한 곳에만 있고 보관 기한은 주문과 같다")
+    void archiveVersusReturn() throws Exception {
+        long m = copyMember("동시탈퇴");
+        Paid p = paid(m, 1, "707동 708호");
+        long w = ship(p, 1, NOW);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        confirmItem(m, p);
+        requestWithdrawal(m, LocalDateTime.of(2026, 12, 10, 0, 0));
+        withdrawn(m);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 16, 3, 0);
+        clock.set(now);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Future<Boolean> x = ex.submit(() -> { go.await(); return archives.archive(p.orderId(), now); });
+        Future<ReturnResult> y = ex.submit(() -> { go.await(); return giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 14, 9, 0), LocalDate.of(2026, 12, 16)); });
+        go.countDown();
+        boolean moved = x.get(30, TimeUnit.SECONDS);
+        assertThat(y.get(30, TimeUnit.SECONDS).orderItemStatusCd()).isEqualTo("RETURNED");
+        ex.shutdown();
+        assertThat(detail(p.orderId()).get("RECIPIENT_NM") == null).isEqualTo(moved);
+        assertThat(piiArchive.find("ORD_ORDER_DETAIL", p.orderId()) != null).isEqualTo(moved);
+        if (moved) assertThat(piiArchive.find("ORD_ORDER_DETAIL", p.orderId()).piiRetentionEndDt).isEqualTo(LocalDate.of(2031, 12, 16));
     }
 }

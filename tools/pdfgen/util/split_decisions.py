@@ -67,6 +67,7 @@ DAY17 |= {'BT-75'}; LATE_FIRST['BT-75'] = '구현 결정 IM-670'  # 2026-12-17 �
 DAY18 = {'BT-76', 'BT-77'}  # 2026-12-18 1차 재고 보관 정리 (handoff/orig_2026-12-18-invpurge.md, 경위·질문 목록은 BT-76 자신)
 LATE_FIRST['BT-77'] = '구현 결정 IM-746'  # 2026-12-18 상품 보관 정리 구현 (handoff/orig_2026-12-18-prdpurge.md)
 DAY19 = {'NT-65', 'NT-66'}; LATE_FIRST.update({k: '구현 결정 IM-821' for k in DAY19})  # 2026-12-19 출고 확정 무효 구현 (handoff/orig_2026-12-19-void.md)
+DAY19 |= {'BT-80'}; LATE_FIRST['BT-80'] = '구현 결정 IM-859'  # 2026-12-19 탈퇴 회원 주문 분리 보관 (handoff/orig_2026-12-19-archive.md)
 DAY19 |= {'NT-69', 'BT-79'}; LATE_FIRST.update({k: '구현 결정 IM-851' for k in ('NT-69', 'BT-79')})  # 2026-12-19 재판매 의심 자동 보류 구현 (handoff/orig_2026-12-19-small.md)
 DAY19 |= {'AD-54', 'BT-78', 'NT-67', 'NT-68'}; LATE_FIRST.update({k: '시스템 결정 SY-80' for k in ('AD-54', 'BT-78', 'NT-67', 'NT-68')})  # 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md)
 DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)

@@ -5568,6 +5568,11 @@ from q1219small import entry as _h1219s
 C.append(_h1219s('OC-385', 'IM-852', '정책명세 재판매 의심 주문 조, 공통코드 `ORDER_POLICY` `RESALE_DETECT_QTY`·`RESALE_DETECT_PERIOD` 설명',
  '컬럼 그대로. 8-3 A의 "한도 상품 주문 때"를 모든 상품의 결제 승인 때로 바꾸고, 같은 회원 합계와 같은 배송 주소 해시 합계를 따로 세어 하나라도 기준 이상이면 자동 보류한다고 정책명세에 적음. '
  '취소 수량과 결제 만료 주문은 빼고 반품 수량은 빼지 않는다. 공통코드 CM-44 A의 "표시만 하고 주문은 막지 않는다"는 구현 IM-851 B(설계 IM-830 A와 같음)로 자동 보류가 되어 정책값 설명을 고침(값 10개·7일 그대로). 비회원 주문의 휴대폰 해시 합산은 비회원 주문(2차)과 함께.'))
+# 2026-12-19 탈퇴 회원 주문 분리 보관 구현 (OC-386, 질문은 구현 결정 IM-863과 같음, 원문 handoff/orig_2026-12-19-archive.md, choineiu24 계정)
+from q1219archive import entry as _h1219r
+C.append(_h1219r('OC-386', 'IM-863', '`ORD_ORDER_DETAIL` `PII_PURGED_AT`, 정책명세 탈퇴 회원 주문 조',
+ '컬럼·CHECK 그대로. 분리 보관으로 옮길 때 `PII_PURGED_AT`은 비워 두고, 보관 행이 지워지는 파기 예정일 다음 날 `ORD_PII_PURGE`가 채운다. 정책명세 미결 문장(OC-84 A CHECK 조건)을 닫음. '
+ '수령인 필수 조건은 DB CHECK가 아니라 매일 검증이라(구현 규칙 `RECIPIENT_REQUIRED`) 보관 행이 있는 주문을 뺀다. 옮기는 때와 칸(구현 IM-860 B·IM-861 A)도 같은 조에 적음.'))
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

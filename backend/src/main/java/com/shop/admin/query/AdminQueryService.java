@@ -7,7 +7,10 @@ import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.admin.service.AdminAuthorization;
 import com.shop.member.service.Normalize;
+import com.shop.order.service.OrderPiiArchiveService;
+import com.shop.system.service.PiiArchive;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,9 +105,14 @@ public class AdminQueryService {
     private final PolicyValues policies;
     private final com.shop.order.service.ResaleCheckService resale;
 
+    private final PiiArchive archive;
+    private final AdminAuthorization authz;
+
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
                              BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades,
-                             PolicyValues policies, com.shop.order.service.ResaleCheckService resale) {
+                             PolicyValues policies, com.shop.order.service.ResaleCheckService resale, PiiArchive archive, AdminAuthorization authz) {
+        this.archive = archive;
+        this.authz = authz;
         this.resale = resale;
         this.policies = policies;
         this.grades = grades;
@@ -163,6 +171,10 @@ public class AdminQueryService {
         o.put("RECIPIENT_NM", maskName((String) o.get("RECIPIENT_NM")));
         o.put("RECIPIENT_MOBILE_PHONE_MASKED", maskPhone(decrypt(o.remove("RECIPIENT_MOBILE_PHONE_NUMBER_ENC"))));
         o.put("DETAIL_ADDRESS_MASKED", "(상세 주소 가림)");
+        // 탈퇴 회원 주문은 원문이 분리 보관에 있다 (구현 IM-864 B): 화면은 보관 중 표시와 파기 예정일만
+        PiiArchive.Row archived = archive.find(OrderPiiArchiveService.ORDER_TABLE, orderId);
+        o.put("PII_ARCHIVED_YN", archived == null ? "N" : "Y");
+        o.put("PII_ARCHIVE_END_DT", archived == null ? null : archived.piiRetentionEndDt);
         List<Map<String, Object>> shipments = mapper.findOrderShipments(orderId);
         shipments.forEach(AdminQueryService::maskShipment);
         Map<String, Object> body = new LinkedHashMap<>();
@@ -178,20 +190,30 @@ public class AdminQueryService {
         return new Result(body, PiiAccessLogger.Subject.order(asLong(o.get("MEMBER_ID")), orderNo), null, orderCondition(orderNo, null));
     }
 
-    public Result unmaskOrder(String orderNo, Collection<String> groups) {
+    /** 분리 보관된 주문은 최고 관리자만 풀 수 있다 (IM-864 B). 거부는 403 ADMIN_PERMISSION_DENIED, 실패 접속 기록은 컨트롤러가 남긴다 */
+    public Result unmaskOrder(String orderNo, Collection<String> groups, long adminUserId) {
         Set<String> g = groups(groups, ORDER_GROUPS);
         Map<String, Object> o = mapper.findOrder(orderNo);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
         Map<String, Object> pii = mapper.findOrderPii(((Number) o.get("ORDER_ID")).longValue());
+        Map<String, String> kept = archivedOrder(pii, adminUserId);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("orderNo", orderNo);
-        if (g.contains("RECIPIENT_CONTACT")) body.put("recipientContact", contact(pii));
-        if (g.contains("DELIVERY_ADDRESS")) body.put("deliveryAddress", address(pii, true));
+        if (g.contains("RECIPIENT_CONTACT")) body.put("recipientContact", kept == null ? contact(pii) : archivedContact(kept));
+        if (g.contains("DELIVERY_ADDRESS")) body.put("deliveryAddress", kept == null ? address(pii, true) : archivedAddress(pii, kept));
         if (g.contains("ORDERER") && pii.get("MEMBER_ID") != null) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("memberNm", pii.get("MEMBER_NM"));
-            m.put("mobilePhone", decrypt(pii.get("MOBILE_PHONE_NUMBER_ENC")));
-            m.put("email", decrypt(pii.get("EMAIL_ENC")));
+            if (kept == null) {
+                m.put("memberNm", pii.get("MEMBER_NM"));
+                m.put("mobilePhone", decrypt(pii.get("MOBILE_PHONE_NUMBER_ENC")));
+                m.put("email", decrypt(pii.get("EMAIL_ENC")));
+            } else {
+                long memberId = asLong(pii.get("MEMBER_ID"));
+                Map<String, String> c = archive.payload(archive.find("MBR_MEMBER_DETAIL", memberId));
+                m.put("memberNm", archive.payload(archive.find("MBR_MEMBER", memberId)).get("MEMBER_NM"));
+                m.put("mobilePhone", c.get("MOBILE_PHONE_NUMBER"));
+                m.put("email", c.get("EMAIL"));
+            }
             body.put("orderer", m);
         }
         body.put("groups", new TreeSet<>(g));
@@ -385,18 +407,19 @@ public class AdminQueryService {
     }
 
     /** 출고가 있으면 출고 행마다 송장 수령인, 출고 전이면 주문 배송지 (IM-319 A 반영 해석) */
-    public Result unmaskShipment(long shipmentRequestId, Collection<String> groups) {
+    public Result unmaskShipment(long shipmentRequestId, Collection<String> groups, long adminUserId) {
         Set<String> g = groups(groups, SHIPMENT_GROUPS);
         Result t = shipmentTarget(shipmentRequestId);
         List<Map<String, Object>> sources = new ArrayList<>(mapper.findRequestShipmentPii(shipmentRequestId));
         Long orderId = asLong(t.body().get("ORDER_ID"));
         if (sources.isEmpty() && orderId != null) sources.add(mapper.findOrderPii(orderId));
+        Map<String, String> kept = orderId == null ? null : archivedOrder(mapper.findOrderPii(orderId), adminUserId);   // 출고 사본은 지워졌고 주문의 보관 행을 읽는다
         List<Map<String, Object>> recipients = new ArrayList<>();
         for (Map<String, Object> pii : sources) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("shipmentNo", pii.get("SHIPMENT_NO"));
-            if (g.contains("RECIPIENT_CONTACT")) m.put("recipientContact", contact(pii));
-            if (g.contains("DELIVERY_ADDRESS")) m.put("deliveryAddress", address(pii, false));
+            if (g.contains("RECIPIENT_CONTACT")) m.put("recipientContact", kept == null ? contact(pii) : archivedContact(kept));
+            if (g.contains("DELIVERY_ADDRESS")) m.put("deliveryAddress", kept == null ? address(pii, false) : archivedAddress(pii, kept));
             recipients.add(m);
         }
         Map<String, Object> body = new LinkedHashMap<>();
@@ -407,6 +430,32 @@ public class AdminQueryService {
     }
 
     // ================================================================ 도우미
+
+    /** 분리 보관된 주문이면 보관 원문, 아니면 null. 최고 관리자가 아니면 거부 (IM-864 B) */
+    private Map<String, String> archivedOrder(Map<String, Object> pii, long adminUserId) {
+        PiiArchive.Row r = archive.find(OrderPiiArchiveService.ORDER_TABLE, ((Number) pii.get("ORDER_ID")).longValue());
+        if (r == null) return null;
+        if (!authz.isSuperAdmin(adminUserId))
+            throw new BusinessException(ErrorCode.ADMIN_PERMISSION_DENIED, "탈퇴 회원의 분리 보관 정보는 최고 관리자만 볼 수 있습니다.");
+        return archive.payload(r);
+    }
+
+    private static Map<String, Object> archivedContact(Map<String, String> kept) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("recipientNm", kept.get("RECIPIENT_NM"));
+        m.put("recipientMobilePhone", kept.get("RECIPIENT_MOBILE_PHONE_NUMBER"));
+        return m;
+    }
+
+    /** 공동현관 출입·배송 요청은 보관하지 않아 없다 (IM-861 A) */
+    private static Map<String, Object> archivedAddress(Map<String, Object> pii, Map<String, String> kept) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("postalCode", pii.get("POSTAL_CODE_VAL"));
+        m.put("roadAddr", pii.get("ROAD_ADDR"));
+        m.put("lotNumberAddr", pii.get("LOT_NUMBER_ADDR"));
+        m.put("detailAddress", kept.get("DETAIL_ADDRESS"));
+        return m;
+    }
 
     private Map<String, Object> contact(Map<String, Object> pii) {
         Map<String, Object> m = new LinkedHashMap<>();

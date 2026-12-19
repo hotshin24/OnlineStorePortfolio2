@@ -1,5 +1,6 @@
 package com.shop.admin.service;
 
+import com.shop.admin.mapper.AdminAccountMapper;
 import com.shop.admin.mapper.AdminMapper;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -19,10 +20,12 @@ import java.util.Objects;
 public class AdminAuthorization {
 
     private final AdminMapper mapper;
+    private final AdminAccountMapper accounts;
     private final Clock clock;
 
-    public AdminAuthorization(AdminMapper mapper, Clock clock) {
+    public AdminAuthorization(AdminMapper mapper, AdminAccountMapper accounts, Clock clock) {
         this.mapper = mapper;
+        this.accounts = accounts;
         this.clock = clock;
     }
 
@@ -33,6 +36,11 @@ public class AdminAuthorization {
     public void requirePermission(long adminUserId, String menuCd, String actionCd) {
         if (!permissions(adminUserId).contains(menuCd + ":" + actionCd))
             throw new BusinessException(ErrorCode.ADMIN_PERMISSION_DENIED, "권한이 없습니다: " + menuCd + " " + actionCd);
+    }
+
+    /** 효력 있는 최고 관리자 역할이 있는가: 분리 보관된 개인정보 열람 (구현 IM-864 B) */
+    public boolean isSuperAdmin(long adminUserId) {
+        return accounts.countEffectiveRoleCd(adminUserId, "SUPER_ADMIN", LocalDateTime.now(clock)) > 0;
     }
 
     /** 담당 창고 ID 목록 (전체 담당이면 -1이 들어 있음) */

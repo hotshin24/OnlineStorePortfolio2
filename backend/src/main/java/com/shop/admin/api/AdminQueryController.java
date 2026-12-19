@@ -80,7 +80,7 @@ public class AdminQueryController {
     @PiiQuery(type = "UNMASK")
     public Map<String, Object> unmaskOrder(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String orderNo,
                                            @RequestBody UnmaskRequest b) {
-        return logged(req, p, "UNMASK", "ORD_ORDER", queries.unmaskOrder(orderNo, b.groups()));
+        return unmasked(req, p, "ORD_ORDER", () -> queries.unmaskOrder(orderNo, b.groups(), p.adminUserId()));
     }
 
     // ---------------------------------------------------------------- 회원
@@ -187,7 +187,7 @@ public class AdminQueryController {
     public Map<String, Object> unmaskShipment(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long shipmentRequestId,
                                               @RequestBody UnmaskRequest b) {
         scoped(req, p, "UNMASK", queries.shipmentTarget(shipmentRequestId).warehouseId());
-        return logged(req, p, "UNMASK", "DLV_SHIPMENT", queries.unmaskShipment(shipmentRequestId, b.groups()));
+        return unmasked(req, p, "DLV_SHIPMENT", () -> queries.unmaskShipment(shipmentRequestId, b.groups(), p.adminUserId()));
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -195,6 +195,18 @@ public class AdminQueryController {
     private Map<String, Object> logged(HttpServletRequest req, AdminPrincipal p, String type, String screen, Result r) {
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), type, screen, r.subject(), r.condition(), null);
         return r.body();
+    }
+
+    /** 분리 보관된 주문을 최고 관리자가 아닌 사람이 풀려고 하면 실패 접속 기록(NO_PERMISSION)을 남기고 403 (IM-864 B) */
+    private Map<String, Object> unmasked(HttpServletRequest req, AdminPrincipal p, String screen, java.util.function.Supplier<Result> work) {
+        Result r;
+        try {
+            r = work.get();
+        } catch (BusinessException e) {
+            if (e.code() == ErrorCode.ADMIN_PERMISSION_DENIED) accessLog.denied(req, p.adminUserId(), p.adminSessionId(), "UNMASK", screen);
+            throw e;
+        }
+        return logged(req, p, "UNMASK", screen, r);
     }
 
     /** 담당 창고 밖이면 접속 기록 실패 행(NO_PERMISSION)을 남기고 403 (IM-320 A, IM-321 A) */

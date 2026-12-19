@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 탈퇴 회원 주문·결제 개인정보 분리 보관 (주문 10-11 A, 회원 28-8·28-10, 시스템 SY-80 A, 구현 IM-859 A~IM-865 A).
+     파기 일시 PII_PURGED_AT은 비워 둔다: 파기 예정일에 보관 행이 지워지는 날 ORD_PII_PURGE가 채운다 (IM-863 A) -->
+<mapper namespace="com.shop.order.mapper.OrderPiiArchiveMapper">
+
+    <sql id="upd">UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}</sql>
+
+    <!-- 옮길 때가 된 주문 (IM-860 B): 탈퇴 회원의 끝난 주문(보유 기한이 정해짐, 결제 만료는 30일 뒤 통째로 지워져 뺌), 끝나지 않은 환불 없음,
+         반품되지 않고 남은 수량이 있는 상품의 청약철회 기간(배송 완료 일자 + 7일)이 지남. 매일 검증 WITHDRAWN_ORDER_PII도 같은 조건을 하루 늦춰 쓴다 -->
+    <sql id="target">
+        o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED' AND o.PAYMENT_COMPLETED_AT IS NOT NULL
+        AND d.PII_RETENTION_END_DT IS NOT NULL AND d.PII_PURGED_AT IS NULL AND d.PII_RETENTION_END_DT &gt;= #{today}
+        AND NOT EXISTS (SELECT 1 FROM SYS_PII_ARCHIVE a WHERE a.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND a.SOURCE_ROW_ID = o.ORDER_ID)
+        AND NOT EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED')
+        AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL x ON x.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                         WHERE i.ORDER_ID = o.ORDER_ID AND i.ORDER_QTY &gt; x.CANCELED_QTY + x.RETURNED_QTY
+                           AND x.DELIVERED_AT &gt;= DATE_SUB(#{today}, INTERVAL #{withdrawalDays} DAY))
+    </sql>
+
+    <select id="findTargets" resultType="long">
+        SELECT o.ORDER_ID
+          FROM MBR_MEMBER m JOIN ORD_ORDER o ON o.MEMBER_ID = m.MEMBER_ID JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+         WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN' AND o.ORDER_ID &gt; #{after} AND <include refid="target"/>
+         ORDER BY o.ORDER_ID LIMIT #{limit}
+    </select>
+
+    <select id="lockOrder" resultType="java.lang.Long">SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = #{orderId} FOR UPDATE</select>
+
+    <select id="findTarget" resultType="map">
+        SELECT o.MEMBER_ID, d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.DETAIL_ADDRESS_ENC,
+               d.PII_RETENTION_REASON_CD, d.PII_RETENTION_BASE_DT, d.PII_RETENTION_END_DT
+          FROM MBR_MEMBER m JOIN ORD_ORDER o ON o.MEMBER_ID = m.MEMBER_ID JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+         WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN' AND o.ORDER_ID = #{orderId} AND <include refid="target"/>
+    </select>
+
+    <select id="findRecords" resultType="map">
+        SELECT ORDER_RECORD_ID, BEFORE_PERSONAL_VALUE_ENC FROM ORD_ORDER_RECORD
+         WHERE ORDER_ID = #{orderId} AND BEFORE_PERSONAL_VALUE_ENC IS NOT NULL ORDER BY ORDER_RECORD_ID
+    </select>
+
+    <select id="findPaymentMethods" resultType="map">
+        SELECT p.PAYMENT_ID, p.PII_RETENTION_REASON_CD, m.MOBILE_PHONE_NUMBER_ENC, m.DEPOSITOR_NM
+          FROM PAY_PAYMENT p JOIN PAY_PAYMENT_METHOD_DETAIL m ON m.PAYMENT_ID = p.PAYMENT_ID
+         WHERE p.ORDER_ID = #{orderId} AND (m.MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR m.DEPOSITOR_NM IS NOT NULL) ORDER BY p.PAYMENT_ID
+    </select>
+
+    <select id="findRefundAccounts" resultType="map">
+        SELECT c.PAYMENT_CANCEL_ID, c.PII_RETENTION_REASON_CD, cd.REFUND_ACCOUNT_NUMBER_ENC, cd.REFUND_ACCOUNT_HOLDER_NM
+          FROM PAY_PAYMENT p JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_ID = p.PAYMENT_ID JOIN PAY_PAYMENT_CANCEL_DETAIL cd ON cd.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+         WHERE p.ORDER_ID = #{orderId} AND (cd.REFUND_ACCOUNT_NUMBER_ENC IS NOT NULL OR cd.REFUND_ACCOUNT_HOLDER_NM IS NOT NULL) ORDER BY c.PAYMENT_CANCEL_ID
+    </select>
+
+    <!-- 공동현관 출입·배송 요청과 검색용 해시는 보관하지 않고 지운다 (IM-861 A). 도로명·지번 주소와 우편번호는 파기 규칙처럼 남긴다 (IM-459 A) -->
+    <update id="clearOrder">
+        UPDATE ORD_ORDER_DETAIL
+           SET RECIPIENT_NM = NULL, RECIPIENT_MOBILE_PHONE_NUMBER_ENC = NULL, RECIPIENT_MOBILE_PHONE_NUMBER_HASH = NULL, DETAIL_ADDRESS_ENC = NULL,
+               ENTRANCE_ACCESS_ENC = NULL, DELIVERY_REQUEST_ENC = NULL, DELIVERY_ADDRESS_HASH = NULL, <include refid="upd"/>
+         WHERE ORDER_ID = #{orderId}
+    </update>
+
+    <update id="clearRecords">
+        UPDATE ORD_ORDER_RECORD SET BEFORE_PERSONAL_VALUE_ENC = NULL, <include refid="upd"/>
+         WHERE ORDER_ID = #{orderId} AND BEFORE_PERSONAL_VALUE_ENC IS NOT NULL
+    </update>
+
+    <update id="clearPaymentMethods">
+        UPDATE PAY_PAYMENT_METHOD_DETAIL SET MOBILE_PHONE_NUMBER_ENC = NULL, DEPOSITOR_NM = NULL, <include refid="upd"/>
+         WHERE PAYMENT_ID IN (SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId}) AND (MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR DEPOSITOR_NM IS NOT NULL)
+    </update>
+
+    <update id="clearRefundAccounts">
+        UPDATE PAY_PAYMENT_CANCEL_DETAIL SET REFUND_ACCOUNT_NUMBER_ENC = NULL, REFUND_ACCOUNT_HOLDER_NM = NULL, <include refid="upd"/>
+         WHERE PAYMENT_CANCEL_ID IN (SELECT c.PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = #{orderId})
+           AND (REFUND_ACCOUNT_NUMBER_ENC IS NOT NULL OR REFUND_ACCOUNT_HOLDER_NM IS NOT NULL)
+    </update>
+
+    <!-- 출고 행은 주문의 사본이라 보관하지 않고 지운다 (IM-861 A). 합포장이면 묶인 주문이 모두 분리 보관됐을 때만, 비주문 요청이 섞이면 남긴다 -->
+    <update id="clearShipments">
+        UPDATE DLV_SHIPMENT s
+          JOIN (SELECT q.SHIPMENT_ID
+                  FROM (SELECT DISTINCT w.SHIPMENT_ID, r.ORDER_ID
+                          FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+                          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                          JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+                         WHERE w.SHIPMENT_ID IN (SELECT w2.SHIPMENT_ID FROM DLV_WAYBILL w2 JOIN DLV_WAYBILL_ITEM wi2 ON wi2.WAYBILL_ID = w2.WAYBILL_ID
+                                                   JOIN DLV_SHIPMENT_REQUEST_ITEM ri2 ON ri2.SHIPMENT_REQUEST_ITEM_ID = wi2.SHIPMENT_REQUEST_ITEM_ID
+                                                   JOIN DLV_SHIPMENT_REQUEST r2 ON r2.SHIPMENT_REQUEST_ID = ri2.SHIPMENT_REQUEST_ID
+                                                  WHERE r2.ORDER_ID = #{orderId})) q
+                  LEFT JOIN SYS_PII_ARCHIVE a ON a.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND a.SOURCE_ROW_ID = q.ORDER_ID
+                 GROUP BY q.SHIPMENT_ID HAVING SUM(a.PII_ARCHIVE_ID IS NULL) = 0) t ON t.SHIPMENT_ID = s.SHIPMENT_ID
+           SET s.RECIPIENT_NM = NULL, s.RECIPIENT_MOBILE_PHONE_NUMBER_ENC = NULL, s.DETAIL_ADDRESS_ENC = NULL, s.DELIVERY_REQUEST_ENC = NULL,
+               s.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, s.UPDATED_BY = #{row.updatedBy}, s.UPDATED_AT = #{row.updatedAt}
+    </update>
+
+    <select id="findMemberRetention" resultType="map">
+        SELECT COUNT(*) AS ORDER_CNT, MAX(d.PII_RETENTION_BASE_DT) AS BASE_DT, MAX(d.PII_RETENTION_END_DT) AS END_DT
+          FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+         WHERE o.MEMBER_ID = #{memberId} AND o.PAYMENT_COMPLETED_AT IS NOT NULL AND d.PII_PURGED_AT IS NULL
+    </select>
+</mapper>

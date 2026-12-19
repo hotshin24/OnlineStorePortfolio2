@@ -75,6 +75,11 @@
          WHERE MEMBER_ID = #{w.memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' AND WITHDRAWAL_SCHEDULED_AT &lt;= #{w.now}
     </update>
 
+    <select id="findContact" resultType="map">
+        SELECT m.MEMBER_NM, d.MOBILE_PHONE_NUMBER_ENC, d.EMAIL_ENC FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID
+         WHERE m.MEMBER_ID = #{memberId}
+    </select>
+
     <delete id="deleteDetail">DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}</delete>
 
     <delete id="deleteLoginAccounts">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId}</delete>

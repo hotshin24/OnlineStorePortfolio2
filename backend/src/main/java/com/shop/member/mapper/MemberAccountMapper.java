@@ -19,6 +19,9 @@ import java.util.List;
 @Mapper
 public interface MemberAccountMapper {
 
+    /** 탈퇴 확정 때 분리 보관할 이름·연락처 (28-8, 구현 IM-862 A) */
+    java.util.Map<String, Object> findContact(@Param("memberId") long memberId);
+
     /** 요청마다 회원 상태만 읽는다 (탈퇴 유예 차단 필터, IM-240 A) */
     String findStatus(long memberId);
 

@@ -76,8 +76,8 @@ JUDGE = {
     ('배송', '감시 지표'): ('일부', '적용 기한 임박·초과는 공급 기한 감시로 구현. 추적 정체·택배사 코드 대응 감시는 추적 이벤트가 2차라 없음'),
     ('재고', '불량 처분'): ('구현됨', '불량 해제와 정정, 불량 전환(IM-855 A). 폐기·매각 등 처분은 4차'),
     ('재고', '주문 없는 확보'): ('일부', '출고 누락 재발송의 직접 할당은 구현. 비주문(협찬) 출고 요청을 만드는 API 없음'),
-    ('시스템', '대상과 저장 모양'): ('빠짐', '분리 보관을 2026-12-19 1차로 확정(SY-80 A). 테이블은 DDL에 있고, 탈퇴 확정 때 주문 개인정보를 옮기는 코드 없음'),
-    ('시스템', '해제와 파기'): ('일부', '파기 예정일이 지난 분리 보관 행 삭제는 SYS_RETENTION_PURGE에 있음(SY-13 A). 옮기는 코드가 없어 아직 지울 행이 생기지 않음'),
+    ('시스템', '대상과 저장 모양'): ('구현됨', 'IM-859 A~IM-862 A: 탈퇴 확정 때 이름·연락처, 청약철회 기간이 지난 주문·결제를 암호화해 옮김. 휴면 보관은 2차'),
+    ('시스템', '해제와 파기'): ('구현됨', '파기 예정일이 지난 행은 SYS_RETENTION_PURGE가 지우고 원래 행 파기 일시는 ORD_PII_PURGE(IM-863 A). 조회는 최고 관리자만(IM-864 B). 휴면 해제는 2차'),
 }
 
 STATUS_ORDER = ['빠짐', '일부', '미룸', '차수 확인', '구현됨', '해당 없음']
@@ -149,7 +149,7 @@ def render():
     dyn = re.findall(r'"(PRD_[A-Z_]+)"', read(['backend/src/main/java/com/shop/product/service/ProductMasterService.java']))   # 공용 매퍼에 테이블 이름 상수로 넘김
     manual = {'PAY_PG_SETTING': '손 SQL (PG 라우팅·코드 대응 행은 시드에 넣지 않음, 구현 IM-56 A). 등록 API 없음'}
     # 2026-12-19 1차로 올려 테이블만 먼저 만든 것 (코드가 생기면 위 INSERT 검사가 먼저 잡는다)
-    waiting = {'SYS_PII_ARCHIVE': '시스템 SY-80 A', 'MBR_SAVED_PAYMENT_METHOD': '회원 C-304 A', 'PAY_CASH_RECEIPT': '결제 PYC-224 A', 'PAY_PAYMENT_SUPPLEMENT': '결제 PYC-225 A'}
+    waiting = {'MBR_SAVED_PAYMENT_METHOD': '회원 C-304 A', 'PAY_CASH_RECEIPT': '결제 PYC-224 A', 'PAY_PAYMENT_SUPPLEMENT': '결제 PYC-225 A'}
     tabs, lname = [], {}
     for f in sorted(glob.glob(os.path.join(R, 'db/migration/V*.sql')), key=lambda f: int(re.search(r'V(\d+)__', f).group(1))):
         if int(re.search(r'V(\d+)__', f).group(1)) <= 12:

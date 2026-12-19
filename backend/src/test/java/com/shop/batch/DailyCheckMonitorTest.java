@@ -143,6 +143,9 @@ class DailyCheckMonitorTest {
         CASES.put("CART_COUPON_SAME", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET CART_MEMBER_COUPON_ID = ORDER_ITEM_ID + 9000, ITEM_CART_COUPON_DISCOUNT_AMT = 1 WHERE ORDER_ITEM_ID IN (1, 2)",
                 "UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT - 1 WHERE ORDER_ITEM_ID IN (1, 2)"));
         CASES.put("STATUS_HIST_CHAIN", List.of("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET PREVIOUS_STATUS_CD = 'PAID' WHERE ORDER_ITEM_ID = 1 AND ORDER_ITEM_ROW_VER = 3"));
+        // 탈퇴 회원 5의 끝난 주문에 수령인 정보가 남음 (구현 IM-865 A)
+        CASES.put("WITHDRAWN_ORDER_PII", List.of("UPDATE ORD_ORDER SET MEMBER_ID = 5 WHERE ORDER_ID = 6", "UPDATE PAY_PAYMENT SET MEMBER_ID = 5 WHERE ORDER_ID = 6",
+                "UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = '2026-11-28', PII_RETENTION_END_DT = '2031-11-28' WHERE ORDER_ID = 6"));
         CASES.put("STATUS_CURRENT", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED' WHERE ORDER_ITEM_ID = 1"));
         CASES.put("ONE_CLICK_SAVED_METHOD", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = 'ONE_CLICK' WHERE PAYMENT_ID = 1",
                 "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING' WHERE PAYMENT_ID = 1"));
@@ -204,7 +207,7 @@ class DailyCheckMonitorTest {
     }
 
     @Test
-    @DisplayName("규칙 40개마다 위반 행 1개를 만들면 그 규칙만 잡힘 (구현 IM-257 A)")
+    @DisplayName("규칙마다 위반 행 1개를 만들면 그 규칙만 잡힘 (구현 IM-257 A)")
     void eachRuleCatchesItsViolation() {
         assertThat(CASES.keySet()).containsExactlyInAnyOrderElementsOf(allCounts().keySet());
         TransactionTemplate tx = new TransactionTemplate(tm);
