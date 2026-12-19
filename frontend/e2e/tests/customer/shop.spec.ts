@@ -1,6 +1,7 @@
 import { test, expect } from "../../lib/fixtures";
 import { buyableSku, newMember, uniqueDetail } from "../../lib/member";
 import { seedBag, submitLogin } from "../../lib/ui";
+import { Admin } from "../../lib/admin";
 
 // 고객 05 장바구니 · 07 체크아웃·주문 완료 (IM-842 C)
 
@@ -67,6 +68,17 @@ test("체크아웃: 배송지(우편번호 찾기) → 결제 수단·동의 →
   await expect(page.getByRole("button", { name: /Bag \(0\)/ }).first()).toBeAttached();
   await page.goto(`/account/orders/${orderNo}`);
   await expect(page.getByText(orderNo).first()).toBeVisible();
+  // 주문 행에 기기 OS가 남음 (IM-910 A, 브라우저 userAgent로 판단)
+  const os = await page.evaluate(() => navigator.userAgent);
+  const want = /iPhone|iPad|iPod/.test(os) ? "IOS" : /Android/.test(os) ? "ANDROID" : /Mac OS X|Macintosh/.test(os) ? undefined : /Windows/.test(os) ? "WINDOWS" : "OTHER";
+  const a = await Admin.open();
+  try {
+    const d = await a.call<{ order: { OS_CD: string | null } }>("GET", `/api/admin/orders/${orderNo}`, undefined, { "X-Access-Reason": "ORDER_DELIVERY" });
+    if (want) expect(d.order.OS_CD).toBe(want);
+    else expect(["MACOS", "IOS"]).toContain(d.order.OS_CD);   // 맥 UA는 터치 지점 수로 iPad와 가림
+  } finally {
+    await a.close();
+  }
 });
 
 test("체크아웃: 데모 PG에서 Cancel → 결제 취소 안내, 주문 목록의 Pay now로 다시 결제", async ({ page }) => {

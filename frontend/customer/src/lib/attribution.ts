@@ -71,13 +71,18 @@ export function capture(search: URLSearchParams, referrer: string, origin: strin
   write(sessionStorage, SESSION_KEY, { utm: utm ?? session.utm, referrer: ext ?? session.referrer });
 }
 
-/** userAgent → 가입 행 OS 5값 (IM-760 A, 가입에만 보냄 IM-770 A). iPadOS는 데스크톱 UA라 터치 지점 수로 가린다 */
+/** userAgent → OS 5값 (IM-760 A). 가입과 주문 생성이 보냄 (IM-770 A, 주문은 IM-910 A). iPadOS는 데스크톱 UA라 터치 지점 수로 가린다 */
 export function osFromUserAgent(ua: string, maxTouchPoints = 0): Os {
   if (/iPhone|iPad|iPod/i.test(ua)) return "IOS";
   if (/Android/i.test(ua)) return "ANDROID";
   if (/Macintosh|Mac OS X/i.test(ua)) return maxTouchPoints > 1 ? "IOS" : "MACOS";
   if (/Windows/i.test(ua)) return "WINDOWS";
   return "OTHER";
+}
+
+/** 지금 기기의 OS (주문 생성 요청 osCd, IM-910 A) */
+export function currentOs(): Os {
+  return osFromUserAgent(navigator.userAgent, navigator.maxTouchPoints);
 }
 
 /** 가입 요청 본문 attribution */
