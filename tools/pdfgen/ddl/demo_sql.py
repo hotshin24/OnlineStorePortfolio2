@@ -56,7 +56,7 @@ STYLES = [
  ('womens', 'StraightLegJeans', 'Straight Leg Jeans', 'BOTTOM/DENIM/STRAIGHT', 'FEMALE', 390000, 4),
  ('womens', 'TuxedoDrapeSilkDress', 'Tuxedo Drape Silk Dress', 'DRESS/ONEPIECE/LONG', 'FEMALE', 1690000, 2),
  ('bags', 'LargeAnchorCanvasAndLeatherTote', 'Large Anchor Canvas and Leather Tote', 'BAG/TOTE/TOTE', 'UNISEX', 790000, 3),
- ('bags', 'LoaferBag', 'Loafer Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1450000, 4),
+ ('bags', 'LoaferBag', 'Loafer Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1450000, 10),
  ('bags', 'MediumTwisterBag', 'Medium Twister Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1890000, 3),
  ('bags', 'MessengerLoaferBag', 'Messenger Loafer Bag', 'BAG/SHOULDER/CROSS', 'UNISEX', 1350000, 3),
  ('bags', 'SmallAnchorCanvasAndLeatherTote', 'Small Anchor Canvas and Leather Tote', 'BAG/TOTE/TOTE', 'UNISEX', 590000, 3),
@@ -65,6 +65,109 @@ STYLES = [
  ('acc', 'StripedBeanieHat', 'Striped Beanie', 'ACC/HAT/BEANIE', 'UNISEX', 170000, 2),
  ('acc', 'StripedScarf', 'Striped Scarf', 'ACC/SCARF/MUFFLER', 'UNISEX', 270000, 2),
  ('acc', 'WaxedCottonBaseballCap', 'Waxed Cotton Baseball Cap', 'ACC/HAT/BALL_CAP', 'UNISEX', 180000, 3),
+]
+# 2026-12-20 사용자 "여기 있는거 다 올리라고.." (시안 images 폴더의 상품 전부, 주얼리·선글라스·지갑 17개는 맞는 분류가 없어 뺌, 답 C).
+# 기존 49개 뒤에 이어 붙여 기존 품번·세트 품번(MW26FWTS107)을 지킨다. 이름에 실제 브랜드(JW Anderson·Moncler·Pringle)와 모욕적인 단어는 쓰지 않는다.
+ORIG_STYLES = len(STYLES)
+STYLES += [
+ ('acc', 'FourWayFastenedScarf', 'Four Way Fastened Scarf', 'ACC/SCARF/SCARF', 'UNISEX', 320000, 9),
+ ('acc', 'WinnerFootballKnittedScarf', 'Winner Football Knitted Scarf', 'ACC/SCARF/MUFFLER', 'UNISEX', 260000, 9),
+ ('acc', 'WoollenTrimStripedHat', 'Woollen Trim Striped Hat', 'ACC/HAT/BEANIE', 'UNISEX', 190000, 9),
+ ('bags', 'LoaferCabasBag', 'Loafer Cabas Bag', 'BAG/TOTE/TOTE', 'FEMALE', 1590000, 9),
+ ('bags', 'SmallLoaferBag', 'Small Loafer Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1190000, 9),
+ ('bags', 'SmallMessengerLoaferBag', 'Small Messenger Loafer Bag', 'BAG/SHOULDER/CROSS', 'UNISEX', 1090000, 9),
+ ('bags', 'SmallTwisterBag', 'Small Twister Bag', 'BAG/SHOULDER/SHOULDER', 'FEMALE', 1490000, 9),
+ ('bags', 'StretchAnchorCanvasAndLeatherTote', 'Stretch Anchor Canvas and Leather Tote', 'BAG/TOTE/TOTE', 'UNISEX', 690000, 9),
+ ('mens', 'AnonymousFaggotsJumper', 'Anonymous Slogan Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 590000, 9),
+ ('mens', 'AnonymousLoversSweatshirt', 'Anonymous Lovers Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'MALE', 390000, 9),
+ ('mens', 'AnonymousTradeSweatshirt', 'Anonymous Trade Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'MALE', 390000, 9),
+ ('mens', 'ArtClubRugbyPoloTop', 'Art Club Rugby Polo', 'TOP/TSHIRT/LONG_SLV', 'MALE', 420000, 9),
+ ('mens', 'ButtonedSleeveBretonJumper', 'Buttoned Sleeve Breton Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 560000, 9),
+ ('mens', 'CableKnitJumper', 'Cable Knit Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 620000, 9),
+ ('mens', 'ClassicDressShirt', 'Classic Dress Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 360000, 9),
+ ('mens', 'ClassicShirt', 'Classic Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 340000, 9),
+ ('mens', 'ContrastCollarDressShirt', 'Contrast Collar Dress Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 380000, 9),
+ ('mens', 'CorduroyCollarDenimJacket', 'Corduroy Collar Denim Jacket', 'OUTER/JACKET/DENIM_JK', 'MALE', 790000, 9),
+ ('mens', 'CroppedHoodedCoat', 'Cropped Hooded Coat', 'OUTER/COAT/SINGLE', 'MALE', 1690000, 9),
+ ('mens', 'CurvedHemCroppedJacket', 'Curved Hem Cropped Jacket', 'OUTER/JACKET/CROPPED', 'MALE', 1190000, 9),
+ ('mens', 'DamaskWovenShorts', 'Damask Woven Shorts', 'BOTTOM/PANTS/SHORTS', 'MALE', 320000, 9),
+ ('mens', 'DoubleBreastedCoat', 'Double Breasted Coat', 'OUTER/COAT/DOUBLE', 'MALE', 2190000, 9),
+ ('mens', 'DoubleBreastedFormalCoat', 'Double Breasted Formal Coat', 'OUTER/COAT/DOUBLE', 'MALE', 2390000, 9),
+ ('mens', 'DoubleFacedFiremanJacket', 'Double Faced Fireman Jacket', 'OUTER/JACKET/BLOUSON', 'MALE', 1490000, 9),
+ ('mens', 'DressShirt', 'Dress Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 340000, 9),
+ ('mens', 'EchoesSweatshirt', 'Echoes Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'MALE', 380000, 9),
+ ('mens', 'EchoesTShirt', 'Echoes T-Shirt', 'TOP/TSHIRT/SHORT_SLV', 'MALE', 160000, 9),
+ ('mens', 'FairislePigJumper', 'Fairisle Pig Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 690000, 9),
+ ('mens', 'FittedTuxedoJacket', 'Fitted Tuxedo Jacket', 'OUTER/JACKET/BLAZER', 'MALE', 1590000, 9),
+ ('mens', 'HoodedBomberJacket', 'Hooded Bomber Jacket', 'OUTER/JACKET/BLOUSON', 'MALE', 1290000, 9),
+ ('mens', 'HousePoloCardigan', 'House Polo Cardigan', 'TOP/KNIT/CARDIGAN', 'MALE', 620000, 9),
+ ('mens', 'JwAndersonMonclerPlaidPufferJacket', 'Plaid Puffer Jacket', 'OUTER/JUMPER/PADDING', 'MALE', 2490000, 9),
+ ('mens', 'JwAndersonPringleArgyleCrewneckJumper', 'Argyle Crew Neck Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 790000, 9),
+ ('mens', 'JwAndersonPringleArgylePoloTop', 'Argyle Knitted Polo', 'TOP/KNIT/PULLOVER', 'MALE', 690000, 9),
+ ('mens', 'JwAndersonPringleTurtleNeckArgyleJumper', 'Argyle Turtle Neck Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 820000, 9),
+ ('mens', 'Kilt', 'Kilt', 'BOTTOM/SKIRT/MIDI', 'MALE', 690000, 9),
+ ('mens', 'KnittedStripedJumperTop', 'Knitted Striped Jumper Top', 'TOP/KNIT/PULLOVER', 'MALE', 520000, 9),
+ ('mens', 'KnottedSleeveTShirt', 'Knotted Sleeve T-Shirt', 'TOP/TSHIRT/SHORT_SLV', 'MALE', 180000, 9),
+ ('mens', 'LinenShorts', 'Linen Shorts', 'BOTTOM/PANTS/SHORTS', 'MALE', 290000, 9),
+ ('mens', 'PleatedFrontTuxedoShirt', 'Pleated Front Tuxedo Shirt', 'TOP/SHIRT/SHIRT', 'MALE', 420000, 9),
+ ('mens', 'RibbonAnchorSweatshirt', 'Ribbon Anchor Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'MALE', 390000, 9),
+ ('mens', 'ShearlingAviatorJacket', 'Shearling Aviator Jacket', 'OUTER/JACKET/LEATHER', 'MALE', 3490000, 9),
+ ('mens', 'ShrunkenPoloJumper', 'Shrunken Polo Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 520000, 9),
+ ('mens', 'SinglePleatTrousers', 'Single Pleat Trousers', 'BOTTOM/PANTS/SLACKS', 'MALE', 490000, 9),
+ ('mens', 'SlipperMules', 'Slipper Mules', 'SHOES/SANDALS/SLIPPER', 'MALE', 390000, 9),
+ ('mens', 'StraightLegJeans', 'Straight Leg Jeans', 'BOTTOM/DENIM/STRAIGHT', 'MALE', 390000, 9),
+ ('mens', 'SuperSpeedRugbyPoloTop', 'Super Speed Rugby Polo', 'TOP/TSHIRT/LONG_SLV', 'MALE', 420000, 9),
+ ('mens', 'SuperSuperRugbyPoloTop', 'Super Super Rugby Polo', 'TOP/TSHIRT/LONG_SLV', 'MALE', 420000, 9),
+ ('mens', 'TailoredTuxedoTrousers', 'Tailored Tuxedo Trousers', 'BOTTOM/PANTS/SLACKS', 'MALE', 590000, 9),
+ ('mens', 'TheStartSweatshirt', 'The Start Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'MALE', 380000, 9),
+ ('mens', 'TurtleneckJumper', 'Turtleneck Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 490000, 9),
+ ('mens', 'TwistedPatchPocketShorts', 'Twisted Patch Pocket Shorts', 'BOTTOM/PANTS/SHORTS', 'MALE', 340000, 9),
+ ('mens', 'TwistedWorkwearDenimJeans', 'Twisted Workwear Denim Jeans', 'BOTTOM/DENIM/WIDE_DENIM', 'MALE', 450000, 9),
+ ('mens', 'VNeckCashmereJumper', 'V-Neck Cashmere Jumper', 'TOP/KNIT/PULLOVER', 'MALE', 890000, 9),
+ ('mens', 'ZipFrontPrintHoodie', 'Zip Front Print Hoodie', 'TOP/SWEAT/HOODIE', 'MALE', 480000, 9),
+ ('womens', 'AnonymousFaggotsJumper', 'Anonymous Slogan Jumper', 'TOP/KNIT/PULLOVER', 'FEMALE', 590000, 9),
+ ('womens', 'AnonymousLoversSweatshirt', 'Anonymous Lovers Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'FEMALE', 390000, 9),
+ ('womens', 'AnonymousTradeSweatshirt', 'Anonymous Trade Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'FEMALE', 390000, 9),
+ ('womens', 'AsymmetricDrapedShirt', 'Asymmetric Draped Shirt', 'TOP/SHIRT/BLOUSE', 'FEMALE', 590000, 9),
+ ('womens', 'AsymmetricDrapedSkirt', 'Asymmetric Draped Skirt', 'BOTTOM/SKIRT/MIDI', 'FEMALE', 620000, 9),
+ ('womens', 'ChelseaLoaferBoots', 'Chelsea Loafer Boots', 'SHOES/BOOTS/ANKLE', 'FEMALE', 790000, 9),
+ ('womens', 'ClassicDressShirt', 'Classic Dress Shirt', 'TOP/SHIRT/BLOUSE', 'FEMALE', 360000, 9),
+ ('womens', 'ContrastCollarSweatshirt', 'Contrast Collar Sweatshirt', 'TOP/SWEAT/SWEATSHIRT', 'FEMALE', 390000, 9),
+ ('womens', 'CorduroyCollarDenimJacket', 'Corduroy Collar Denim Jacket', 'OUTER/JACKET/DENIM_JK', 'FEMALE', 790000, 9),
+ ('womens', 'CroppedHoodedCoat', 'Cropped Hooded Coat', 'OUTER/COAT/SINGLE', 'FEMALE', 1690000, 9),
+ ('womens', 'DrapedSkirtMidiDress', 'Draped Skirt Midi Dress', 'DRESS/ONEPIECE/MIDI', 'FEMALE', 1290000, 9),
+ ('womens', 'EmbellishedMiniShiftDress', 'Embellished Mini Shift Dress', 'DRESS/ONEPIECE/MINI', 'FEMALE', 1590000, 9),
+ ('womens', 'FittedTuxedoJacket', 'Fitted Tuxedo Jacket', 'OUTER/JACKET/BLAZER', 'FEMALE', 1590000, 9),
+ ('womens', 'HemKnotTankTop', 'Hem Knot Tank Top', 'TOP/TSHIRT/SLEEVELESS', 'FEMALE', 220000, 9),
+ ('womens', 'JwAndersonMonclerStripedPufferJacket', 'Striped Puffer Jacket', 'OUTER/JUMPER/PADDING', 'FEMALE', 2490000, 9),
+ ('womens', 'JwAndersonPringleArgyleCrewneckJumper', 'Argyle Crew Neck Jumper', 'TOP/KNIT/PULLOVER', 'FEMALE', 790000, 9),
+ ('womens', 'JwAndersonPringleFloralCrewNeckJumper', 'Floral Crew Neck Jumper', 'TOP/KNIT/PULLOVER', 'FEMALE', 790000, 9),
+ ('womens', 'JwAndersonPringleKnittedArgylePoloTop', 'Argyle Knitted Polo', 'TOP/KNIT/PULLOVER', 'FEMALE', 690000, 9),
+ ('womens', 'JwAndersonPringleTurtleNeckArgyleJumper', 'Argyle Turtle Neck Jumper', 'TOP/KNIT/PULLOVER', 'FEMALE', 820000, 9),
+ ('womens', 'Kilt', 'Kilt', 'BOTTOM/SKIRT/MIDI', 'FEMALE', 690000, 9),
+ ('womens', 'KnittedPointelleFittedShorts', 'Knitted Pointelle Fitted Shorts', 'BOTTOM/PANTS/SHORTS', 'FEMALE', 260000, 9),
+ ('womens', 'KnittedPointelleLeggings', 'Knitted Pointelle Leggings', 'BOTTOM/PANTS/JOGGER', 'FEMALE', 290000, 9),
+ ('womens', 'KnittedPointelleTShirt', 'Knitted Pointelle T-Shirt', 'TOP/TSHIRT/SHORT_SLV', 'FEMALE', 240000, 9),
+ ('womens', 'KnottedDetailShirtDress', 'Knotted Detail Shirt Dress', 'DRESS/ONEPIECE/MIDI', 'FEMALE', 890000, 9),
+ ('womens', 'KnottedDetailSilkShirtDress', 'Knotted Detail Silk Shirt Dress', 'DRESS/ONEPIECE/LONG', 'FEMALE', 1490000, 9),
+ ('womens', 'KnottedSleeveTShirt', 'Knotted Sleeve T-Shirt', 'TOP/TSHIRT/SHORT_SLV', 'FEMALE', 180000, 9),
+ ('womens', 'KnottedWaistCamiTop', 'Knotted Waist Cami Top', 'TOP/TSHIRT/SLEEVELESS', 'FEMALE', 260000, 9),
+ ('womens', 'LoaferMuleSandal', 'Loafer Mule Sandal', 'SHOES/SANDALS/MULE', 'FEMALE', 690000, 9),
+ ('womens', 'LongSleeveFairisleTop', 'Long Sleeve Fairisle Top', 'TOP/KNIT/PULLOVER', 'FEMALE', 590000, 9),
+ ('womens', 'MixedLaceLonglineDress', 'Mixed Lace Longline Dress', 'DRESS/ONEPIECE/LONG', 'FEMALE', 1890000, 9),
+ ('womens', 'MixedLaceLonglineSkirt', 'Mixed Lace Longline Skirt', 'BOTTOM/SKIRT/LONG', 'FEMALE', 1190000, 9),
+ ('womens', 'OpenToeSlide', 'Open Toe Slide', 'SHOES/SANDALS/SLIPPER', 'FEMALE', 290000, 9),
+ ('womens', 'OpenToeSlides', 'Printed Open Toe Slides', 'SHOES/SANDALS/SLIPPER', 'FEMALE', 320000, 9),
+ ('womens', 'OversizedDenimShirt', 'Oversized Denim Shirt', 'TOP/SHIRT/SHIRT', 'FEMALE', 410000, 9),
+ ('womens', 'PanelSkirt', 'Panel Skirt', 'BOTTOM/SKIRT/MIDI', 'FEMALE', 590000, 9),
+ ('womens', 'ShearlingLeatherJacket', 'Shearling Leather Jacket', 'OUTER/JACKET/LEATHER', 'FEMALE', 3490000, 9),
+ ('womens', 'SheerCamiVestTop', 'Sheer Cami Vest Top', 'TOP/TSHIRT/SLEEVELESS', 'FEMALE', 240000, 9),
+ ('womens', 'StructuredEmbellishedDress', 'Structured Embellished Dress', 'DRESS/ONEPIECE/MIDI', 'FEMALE', 2290000, 9),
+ ('womens', 'TailoredBellSleeveJacket', 'Tailored Bell Sleeve Jacket', 'OUTER/JACKET/BLAZER', 'FEMALE', 1490000, 9),
+ ('womens', 'TailoredTrousers', 'Tailored Trousers', 'BOTTOM/PANTS/SLACKS', 'FEMALE', 520000, 9),
+ ('womens', 'TailoredTuxedoTrousers', 'Tailored Tuxedo Trousers', 'BOTTOM/PANTS/SLACKS', 'FEMALE', 590000, 9),
+ ('womens', 'TippedHemCircleSkirt', 'Tipped Hem Circle Skirt', 'BOTTOM/SKIRT/MINI', 'FEMALE', 490000, 9),
+ ('womens', 'TwistedWorkwearDenimJeans', 'Twisted Workwear Denim Jeans', 'BOTTOM/DENIM/WIDE_DENIM', 'FEMALE', 450000, 9),
 ]
 # 이 스타일들의 할인 (판매가 = 정가 × (1 − 할인율), 12-01부터. 그 전 20일은 정가로 팔아 비교 기준가가 정가)
 MARKDOWN = {'CircularTshirt': 30, 'CuffedSweatpants': 20, 'RibVest': 40, 'KnottedBeanieHat': 25, 'HemKnotDress': 30,
@@ -146,6 +249,7 @@ BUSAN_EVERY = 9
 # 세트: 이미 있는 상의·하의 낱개로 만든 세트 1개. 처음에는 관리자 전용이었으나(IM-592 A) 세트·낱개 구매 링크 화면을 보이려고 고객 앱에 공개한다 (IM-906 A):
 # 판매·공개 시작이 지났고 컬러 노출 Y라 백엔드의 공개 시작 배치(PRD_DISPLAY_START, 1분)가 첫 공개·판매 시작을 한다.
 # 사진은 상의 첫 컬러의 썸네일·제품 컷·착용 사진을 세트 미디어로 복사하고, 구성품 미리보기는 상의·하의 썸네일을 세트 미디어로 복사해 가리킨다(PC-158 A: 세트 스타일의 미디어)
+SET_NO = []
 SET_STYLE = ('Crew Neck Top and Trousers Set', 'Long Sleeve Crew Neck Top', 'Fold Over Trousers', 690000, ['S', 'M', 'L'])
 
 
@@ -154,7 +258,10 @@ DEMO_SAFETY, DEMO_REORDER = 2, 4   # 데모 현재고와 "등급 없음" 기준�
 def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     bloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 2)
     iloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
-    ich = list(rows['INV_STOCK'])
+    orig = {r['STYLE_ID'] for r in rows['PRD_STYLE'][-len(STYLES):][:ORIG_STYLES]}
+    orig_sc = {c['STYLE_COLOR_ID'] for c in rows['PRD_STYLE_COLOR'] if c['STYLE_ID'] in orig}
+    orig_sku = {k['SKU_ID'] for k in rows['PRD_SKU'] if k['STYLE_COLOR_ID'] in orig_sc}
+    ich = [x for x in rows['INV_STOCK'] if x['SKU_ID'] in orig_sku]  # 기존 49개 상품만 (상품을 더해도 이동·세트 데모가 그대로)
     rich = [x for x in ich if x['NORMAL_QTY'] >= 14][::BUSAN_EVERY]
     sold = [x for x in ich if x['NORMAL_QTY'] == 0][3:4]
     assert len(rich) >= 12 and sold, (len(rich), len(sold))
@@ -171,9 +278,7 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     by = {s['STYLE_NM']: s for s in rows['PRD_STYLE']}
     top, bottom = by[top_nm], by[bottom_nm]
     colors = lambda st: [c for c in rows['PRD_STYLE_COLOR'] if c['STYLE_ID'] == st['STYLE_ID']]
-    item = re.match(r'MW26FW([A-Z]+)', top['STYLE_NO']).group(1)
-    seq_by_item[item] += 1
-    style_no = f"MW26FW{item}{seq_by_item[item] + 100:03d}"
+    style_no = SET_NO[0]  # 기존 49개 뒤에 잡아 둔 번호 (새 상품을 더해도 MW26FWTS107)
     sid, lid, pid = nxt('STYLE'), nxt('PRICE'), nxt('PRICE')
     st = copy.deepcopy(top)
     st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, STYLE_COMPOSITION_TYPE_CD='SET', PIECE_QTY=2, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None,
@@ -312,7 +417,8 @@ def launch_times():
             if by[g]: order.append(by[g].pop())
     base = datetime(2026, 11, 1, 10, 0)
     n = len(order)
-    return {i: (base + timedelta(hours=6 * (n - 1 - rank))).strftime('%Y-%m-%d %H:%M:%S') for rank, i in enumerate(order)}
+    step = timedelta(minutes=min(360, 12 * 24 * 60 // n))  # 49개일 때 6시간, 상품이 늘면 11-01~11-13 안에 들게 줄임
+    return {i: (base + step * (n - 1 - rank)).strftime('%Y-%m-%d %H:%M:%S') for rank, i in enumerate(order)}
 
 
 # ---------------------------------------------------------------- 상세 문구 (구현 IM-417 A)
@@ -346,6 +452,8 @@ DEMO_ATTR = {'NECKLINE': 'CREW', 'BUTTON_TYPE': 'HORN', 'CLOSURE_TYPE': 'BUTTON'
 def _text(s):
     t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', s))).strip()
     # 시안 브랜드 이름은 쓰지 않는다 (IM-337 A): JW Anderson·JWA → MONOWAVE·MW
+    t = re.sub(r'\b(MONCLER|PRINGLE( OF SCOTLAND)?)\b', 'MONOWAVE', t, flags=re.I)  # 협업 브랜드 이름도 쓰지 않음
+    t = re.sub(r'\bFAGGOTS?\b', '', t, flags=re.I)
     return re.sub(r'\bJWA\b', 'MW', re.sub(r'\bJW ANDERSON\b', 'MONOWAVE', t, flags=re.I))
 
 
@@ -481,6 +589,9 @@ def build(src):
 
     stories = []  # (스타일 ID, 품번, 성별, 대분류, 콘텐츠 행, 이야기) — 코디 품번은 모든 스타일을 만든 뒤 채운다 (IM-441 A)
     for n, (dept, key, name, path, gender, price, max_colors) in enumerate(STYLES):
+        if n == ORIG_STYLES:  # 세트 품번(MW26FWTS107)을 새 상품보다 먼저 잡아 둔다 (2026-12-20 상품 추가)
+            top_item = next(r['STYLE_NO'] for r in rows['PRD_STYLE'] if r['STYLE_NM'] == SET_STYLE[1])[6:8]
+            seq_by_item[top_item] += 1; SET_NO.append(f"MW26FW{top_item}{seq_by_item[top_item] + 100:03d}")
         avail = sorted(c for (d, s, c) in imgs if d == dept and s == key)
         if not avail: sys.exit(f'이미지 없음: {dept}{key}')
         small = cat[path]; md = mid[path.rsplit('/', 1)[0]]
@@ -538,9 +649,12 @@ def build(src):
                            '한도 출처': 'STYLE_OVERRIDE', '한도 초과': 'N'})
         st.update(CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT='2026-12-01 00:00:00' if md_pct else '2026-10-20 11:00:00')
         notice_colors = []
+        seen_base = set()
         for ci, cname in enumerate(chosen):
             base, material = split_color(cname)
-            cm = color(base)
+            # 같은 상품에 같은 바탕 색이 소재만 다르게 또 있으면(예: Mid Blue Suede·Mid Blue Denim) 소재까지 붙인 컬러로 (2026-12-20 상품 추가)
+            cm = color(base + material if base in seen_base and material else base)
+            seen_base.add(base)
             disp = words(base) + (f' {material}' if material else '')
             notice_colors.append(disp)
             scid = nxt('STYLE_COLOR')

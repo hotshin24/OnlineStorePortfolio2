@@ -9,7 +9,6 @@ import com.shop.member.service.MemberGradeService;
 import com.shop.notification.domain.TemplateAdminRow;
 import com.shop.notification.service.NotificationTemplateService;
 import com.shop.product.service.PriceChangeService;
-import com.shop.product.service.StyleLifecycleService;
 import com.shop.product.service.StyleMediaService;
 import com.shop.product.service.StyleRevisionService;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -29,7 +28,7 @@ import java.util.Map;
  * <ul>
  *   <li>MW26FWKN101: 검수 대기 사진 2장 (새 착용 사진, 썸네일 교체본). 파일은 이미 있는 데모 사진을 다시 올린다.</li>
  *   <li>MW26FWJK104: 수정 검수 진행 중 (상품명, 1회 한도 2).</li>
- *   <li>MW26FWOP101: 판매 중지 (재고 문제).</li>
+ *   <li>(2026-12-20부터 판매 중지 데모 사례는 두지 않음: 사용자 "여기 있는거 다 올리라고..", 시안 상품을 모두 판매 중으로)</li>
  *   <li>관리자 09 (IM-631 A): MW26FWKN103 스타일 전체 특가 60% (스타일 한도 50% 초과, 결재 대기), MW26FWCT101 첫 컬러 특가 10% (결재 불필요, 예약).
  *       둘 다 내일 0시 시작·7일 뒤 종료. 같은 제목의 철회하지 않은 요청이 있으면 건너뛴다.</li>
  * </ul>
@@ -58,7 +57,6 @@ public final class DemoProducts {
         JdbcTemplate jdbc = ctx.getBean(JdbcTemplate.class);
         StyleMediaService media = ctx.getBean(StyleMediaService.class);
         StyleRevisionService revisions = ctx.getBean(StyleRevisionService.class);
-        StyleLifecycleService lifecycle = ctx.getBean(StyleLifecycleService.class);
         Integer pending = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE FILE_REVIEW_STATUS_CD = 'PENDING' AND DELETED_AT IS NULL", Integer.class);
         Integer revising = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE WHERE REGISTRATION_STATUS_CD = 'MODIFICATION_REQUESTED'", Integer.class);
         // 단계마다 이미 했으면 건너뜀 (중간에 멈췄을 때 다시 돌릴 수 있게)
@@ -86,9 +84,6 @@ public final class DemoProducts {
         // 데모 세트 공개 (IM-906 A): 판매·공개 시작이 지난 세트를 공개 시작 배치로 첫 공개·판매 시작. 정기 배치가 꺼진 화면 테스트 DB에서도 보이게 여기서 한 번 돌린다
         ctx.getBean(com.shop.product.service.ProductDisplayBatchService.class).startDisplay();
 
-        long dress = styleId(jdbc, "MW26FWOP101");
-        String dressStatus = jdbc.queryForObject("SELECT SALE_STATUS_CD FROM PRD_STYLE WHERE STYLE_ID = ?", String.class, dress);
-        if ("ON_SALE".equals(dressStatus)) ActorContext.runAs(MD, () -> lifecycle.changeStyle(dress, StyleLifecycleService.Action.SUSPEND, "STOCK_ISSUE", "부산 재고 수량 확인 중 (데모)"));
 
         // 관리자 09 가격 결재 데모 (IM-631 A)
         PriceChangeService prices = ctx.getBean(PriceChangeService.class);
@@ -150,7 +145,7 @@ public final class DemoProducts {
                 b -> b + "\n이용해 주셔서 감사합니다.");
         template(jdbc, templates, "DLV_DELIVERED", "LMS", "배송 완료 LMS에 반품 안내 더함 (데모, 반려)", "REJECT", superAdmin,
                 b -> b + "\n반품은 배송 완료 7일 안에 고객센터로 접수해 주세요.");
-        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 판매 중지 1건(MW26FWOP101), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건, 수동 등급 회원 1명, 알림 템플릿 사례 3개(작성 중·검수 요청·반려)");
+        System.out.println("데모 상품: 검수 대기 사진 2장(MW26FWKN101), 수정 검수 1건(MW26FWJK104), 가격 요청 2건(결재 대기·컬러 특가 예약), 검토 예정일 지난 분류 1건(OUTER/JACKET), 기초 재고 2건(1건 정정), 등급 없음 예약 1건, 수동 등급 회원 1명, 알림 템플릿 사례 3개(작성 중·검수 요청·반려)");
     }
 
     /** 알림 템플릿 데모 (IM-721 A): 지금 쓰는 버전을 복사해 새 버전을 만들고, 단계(REVIEW, REJECT)까지 진행 */
