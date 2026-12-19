@@ -720,4 +720,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     6. 스테이징 직전에 공유 파일의 diff를 다시 본다. 작업하는 사이 다른 세션이 같은 파일을 고칠 수 있다 (2026-12-02 `testdata/rows.py`에 다른 세션의 결제 줄이 섞여 7f58048로 올라갔고, 94c2544로 그 부분만 되돌림).
     7. 위 "올리면 안 되는 파일" 검사를 돌린다. Excel이 열어 둔 파일의 임시 파일(`~$*.xlsx`)도 올리지 않는다.
 - 푸시: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`
+- 화면 테스트 CI 확인 (2026-12-19 사용자 지시 "넣어라"): 어느 계정이든 커밋하기 전에 `gh run list --workflow e2e.yml --limit 5`로 바로 앞 CI 결과를 본다. 실패(`failure`)가 있으면 커밋 전에 사용자에게 어느 커밋의 실행이 실패했는지 알린다. 실행 중이거나 취소(`cancelled`)인 것은 알리지 않아도 된다(취소는 뒤 커밋 실행에 같은 코드가 들어 있음).
 - 커밋 메시지는 한국어로 쓰고 끝에 `Co-Authored-By` 줄을 붙인다.
