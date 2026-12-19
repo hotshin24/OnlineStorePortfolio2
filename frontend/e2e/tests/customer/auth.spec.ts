@@ -1,6 +1,6 @@
 import { test, expect } from "../../lib/fixtures";
 import { newMember } from "../../lib/member";
-import { accountMenu, verifyIdentity } from "../../lib/ui";
+import { accountMenu, ready, verifyIdentity } from "../../lib/ui";
 
 // 고객 06 로그인·가입, 09 계정 찾기 (IM-842 C: 쪽과 처리 모두)
 
@@ -22,6 +22,7 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   const m = await newMember(ctx.request);
   await ctx.close();
   await page.goto("/login");
+  await ready(page);
   await page.getByLabel("Email address*").fill(m.email);
   await page.getByLabel("Password*").fill("Wrong9999!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -39,9 +40,8 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
 
 test("로그인 팝업: 헤더 Sign in으로 열고 닫음", async ({ page }) => {
   await page.goto("/");
-  const signIn = page.getByRole("link", { name: "Sign in" }).first();
-  if (!(await signIn.isVisible())) await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("link", { name: "Sign in" }).first().click();
+  await ready(page);
+  await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" }).click();
   const popup = page.locator("dialog[open]");
   await expect(popup.getByLabel("Email address*")).toBeVisible();
   await popup.getByRole("button", { name: "Close" }).click();

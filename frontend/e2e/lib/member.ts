@@ -53,6 +53,9 @@ export async function buyableSku(rq: APIRequestContext, skip = 0): Promise<{ sku
   return found[skip + Math.floor(Math.random() * 5) % (found.length - skip)];
 }
 
+/** 주문마다 다른 상세 주소 (배송지 해시가 상세 주소를 포함) */
+export const uniqueDetail = () => `${Math.floor(Math.random() * 90) + 10}층 ${randomUUID().slice(0, 8)}호`;
+
 export const ADDRESS = {
   recipientNm: "테스트", recipientPhone: "01012345678", postalCode: "06236", roadAddr: "서울 강남구 테헤란로 152", lotNumberAddr: "서울 강남구 역삼동 737",
   detailAddress: "10층", deliveryPlaceCd: "DOOR", entranceAccessMethodCd: "FREE_ACCESS", legalDongCd: "1168010100",
@@ -64,7 +67,8 @@ export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number
   const q = await ok(await rq.post("/api/members/orders/quote", { headers: auth(m), data: { orderEntryPath: "CART", items } }), "미리 보기");
   const o = await ok(await rq.post("/api/members/orders", {
     headers: { ...auth(m), "Idempotency-Key": randomUUID() },
-    data: { orderEntryPath: "CART", items, expectedPaymentAmt: q.paymentAmt, address: ADDRESS, appliedTermsVer: q.appliedTermsVer },
+    // 상세 주소를 주문마다 다르게: 같은 배송지 7일 합계로 재판매 의심 자동 보류(IM-851)가 걸리지 않게
+    data: { orderEntryPath: "CART", items, expectedPaymentAmt: q.paymentAmt, address: { ...ADDRESS, detailAddress: uniqueDetail() }, appliedTermsVer: q.appliedTermsVer },
   }), "주문 생성");
   if (!pay) return o.orderNo;
   const p = await ok(await rq.post(`/api/members/orders/${o.orderNo}/payments`, {

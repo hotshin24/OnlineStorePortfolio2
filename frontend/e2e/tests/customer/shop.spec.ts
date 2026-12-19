@@ -1,5 +1,5 @@
 import { test, expect } from "../../lib/fixtures";
-import { buyableSku, newMember } from "../../lib/member";
+import { buyableSku, newMember, uniqueDetail } from "../../lib/member";
 import { seedBag } from "../../lib/ui";
 
 // 고객 05 장바구니 · 07 체크아웃·주문 완료 (IM-842 C)
@@ -40,7 +40,7 @@ async function fillAddress(page: import("@playwright/test").Page) {
   await page.getByLabel("Street address*").click();
   await page.locator("dialog[open]").getByRole("button", { name: "테스트 주소 고르기" }).click();
   await expect(page.getByLabel("Zip code*")).toHaveValue("06236");
-  await page.getByLabel("Apt, suite or floor*").fill("10층");
+  await page.getByLabel("Apt, suite or floor*").fill(uniqueDetail());
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
