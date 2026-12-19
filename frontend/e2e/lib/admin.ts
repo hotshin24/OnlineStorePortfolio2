@@ -113,4 +113,34 @@ export class Admin {
       await this.call("POST", `/api/admin/waybills/${w.WAYBILL_ID}/delivery`, { deliveredAt: now, basisDesc: "화면 테스트 배송 완료" });
     }
   }
+
+  /**
+   * 테스트가 쓸 재고 행 고르기 (3단계): 세 브라우저가 같은 행을 건드리지 않게 slot(테스트 번호 × 3 + 브라우저 번호)마다 다른 행.
+   * 조건: 그 창고, 단품, 주문에 잡힌 수량 0, 정상 수량 minNormal 이상(minNormal 0이면 정상·불량 모두 0인 행, 원장이 없는지는 화면이 알려 줌).
+   */
+  async pickStock(slot: number, opt: { warehouseId?: number; minNormal?: number } = {}): Promise<StockRow> {
+    const p = await this.call<{ items: StockRow[] }>("GET", `/api/admin/stocks?warehouseId=${opt.warehouseId ?? 1}&size=500`);
+    // 앞 250행만 (주문 테스트는 뒤쪽 행의 SKU를 사서, 주문이 잡은 수량이 이 후보 순서를 바꾸지 않게)
+    const pool = p.items.slice(0, 250).filter((r) => r.STOCK_COMPOSITION_TYPE_CD === "SINGLE" && r.RESERVED_QTY === 0 && r.ALLOCATED_QTY === 0
+      && r.HOLD_QTY === 0 && (opt.minNormal === 0 ? r.NORMAL_QTY === 0 && r.DEFECTIVE_QTY === 0 : r.NORMAL_QTY >= (opt.minNormal ?? 3)));
+    if (pool.length <= slot) throw new Error(`재고 행 모자람 slot ${slot}, 후보 ${pool.length}`);
+    return pool[slot];
+  }
 }
+
+/** 주문 테스트가 살 SKU 후보: 이천 재고 목록 뒤쪽(251행부터)에서 판매 중·판매 가능 5개 이상, 섞어서 */
+export async function orderSkuCandidates(a: Admin): Promise<number[]> {
+  const p = await a.call<{ items: (StockRow & { AVAILABLE_QTY: number; SKU_SALE_STATUS_CD: string })[] }>("GET", "/api/admin/stocks?warehouseId=1&size=500");
+  const ids = p.items.slice(250).filter((r) => r.STOCK_COMPOSITION_TYPE_CD === "SINGLE" && r.SKU_SALE_STATUS_CD === "ON_SALE" && r.AVAILABLE_QTY >= 5).map((r) => r.SKU_ID);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  return ids;
+}
+
+export type StockRow = {
+  STOCK_ID: number; WAREHOUSE_ID: number; SKU_ID: number; SKU_NO: string; STYLE_NO: string; STYLE_NM: string;
+  STOCK_COMPOSITION_TYPE_CD: string; NORMAL_QTY: number; RESERVED_QTY: number; ALLOCATED_QTY: number; HOLD_QTY: number; DEFECTIVE_QTY: number;
+};
+
+/** 브라우저 번호 (slot 나누기용) */
+export const browserNo = (name: string) => ({ chromium: 0, firefox: 1, webkit: 2 } as Record<string, number>)[name] ?? 0;
+

@@ -28,7 +28,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"], ["html", { open: "never", outputFolder: process.env.E2E_OUTPUT_DIR ? `${process.env.E2E_OUTPUT_DIR}/report` : "playwright-report" }]],
-  use: { trace: "retain-on-failure", screenshot: "only-on-failure", locale: "ko-KR", timezoneId: "Asia/Seoul" },
+  use: { trace: "retain-on-failure", screenshot: "only-on-failure", actionTimeout: 15_000, locale: "ko-KR", timezoneId: "Asia/Seoul" },
   metadata: { backend },
   globalSetup: "./lib/global-setup.ts",
   projects: BROWSERS.flatMap(([name, device]) => [
