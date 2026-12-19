@@ -159,11 +159,11 @@ public class DisplayPublisher {
             h.displayStartAt = l.at;
             // 작성 관리자는 담당 MD, 출고 예정일은 자동 반영이라 NULL (IM-174 A). 승인 근거는 컬러 행이면 컬러 승인, 없으면 스타일 승인 이력 (IM-178 A)
             boolean auto = "SHIPMENT_SCHEDULE".equals(e.typeCd());
-            h.contentAuthorAdminId = auto ? null : l.style.responsibleMdAdminId;
+            h.contentAuthorAdminUserId = auto ? null : l.style.responsibleMdAdminUserId;
             StatusHistRow ap = auto ? null : approval(l.style.styleId, e.styleColorId());
             if (ap != null) {
                 h.approvalStatusHistId = ap.statusHistId;
-                h.approvedByAdminId = "ADMIN".equals(String.valueOf(ap.getCreatedByTypeCd())) ? Long.valueOf(ap.getCreatedBy()) : null;
+                h.approvedByAdminUserId = "ADMIN".equals(String.valueOf(ap.getCreatedByTypeCd())) ? Long.valueOf(ap.getCreatedBy()) : null;
             }
             if ("ITEM_NOTICE".equals(e.typeCd())) {
                 h.itemNoticeGroupCd = e.noticeGroupCd();

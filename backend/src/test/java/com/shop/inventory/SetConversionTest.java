@@ -147,7 +147,7 @@ class SetConversionTest {
         assertError(() -> ActorContext.callAs(Actor.member(1), () -> conversions.convert(Kind.BREAKDOWN, SET, ICH, 1, UUID.randomUUID().toString())),
                 ErrorCode.ADMIN_ACTOR_REQUIRED);
         jdbc.update("UPDATE PRD_SET_COMPONENT SET FIRST_USED_AT = NULL, LAST_USED_AT = NULL, BREAKDOWN_COMPONENT_TOTAL_QTY = 0, REPACK_COMPONENT_TOTAL_QTY = 0,"
-                + " VERIFIED_AT = NULL, VERIFIED_BY_ADMIN_ID = NULL WHERE COMPONENT_SKU_ID = 8");
+                + " VERIFIED_AT = NULL, VERIFIED_BY_ADMIN_USER_ID = NULL WHERE COMPONENT_SKU_ID = 8");
         assertError(() -> as(ADMIN, () -> conversions.convert(Kind.BREAKDOWN, SET, ICH, 1, UUID.randomUUID().toString())), ErrorCode.SET_CONVERSION_INVALID);
     }
 

@@ -373,7 +373,7 @@ function Ledger({ stockId, me }: { stockId: string; me: Me | undefined }) {
                   {dateTime(l.CREATED_AT)}
                   <div className={styles.muted}>
                     {l.CREATED_BY_TYPE_CD} {l.CREATED_BY}
-                    {l.APPROVED_ADMIN_ID && ` · 승인 ${l.APPROVED_ADMIN_ID}`}
+                    {l.APPROVED_ADMIN_USER_ID && ` · 승인 ${l.APPROVED_ADMIN_USER_ID}`}
                   </div>
                 </td>
               </tr>

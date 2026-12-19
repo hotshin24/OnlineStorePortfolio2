@@ -150,7 +150,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
   const [comp, setComp] = useState(String(s?.STYLE_COMPOSITION_TYPE_CD ?? "SINGLE"));
   const [piece, setPiece] = useState(String(s?.PIECE_QTY ?? "1"));
   const [tax, setTax] = useState(String(s?.TAXATION_TYPE_CD ?? "TAXABLE"));
-  const [md, setMd] = useState(String(s?.RESPONSIBLE_MD_ADMIN_ID ?? ""));
+  const [md, setMd] = useState(String(s?.RESPONSIBLE_MD_ADMIN_USER_ID ?? ""));
   const [saleStart, setSaleStart] = useState(toLocal(s?.SALE_START_AT));
   const [saleEnd, setSaleEnd] = useState(toLocal(s?.SALE_END_AT));
   const [displayStart, setDisplayStart] = useState(toLocal(s?.DISPLAY_START_AT));
@@ -179,7 +179,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
     styleCompositionTypeCd: comp,
     pieceQty: Number(piece),
     taxationTypeCd: tax,
-    responsibleMdAdminId: md === "" ? null : Number(md),
+    responsibleMdAdminUserId: md === "" ? null : Number(md),
     saleStartAt: saleStart || null,
     saleEndAt: saleEnd || null,
     displayStartAt: displayStart || null,

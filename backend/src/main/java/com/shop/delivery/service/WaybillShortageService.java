@@ -156,7 +156,7 @@ public class WaybillShortageService {
             l.shortageCauseCd = in.shortageCauseCd();
             l.damageCauseCd = in.damagedQty() == 0 ? null : in.damageCauseCd();
             l.shortageConfirmedAt = now;
-            l.shortageConfirmedAdminId = adminId;
+            l.shortageConfirmedAdminUserId = adminId;
             l.shortageConfirmBasisDesc = basis;
             if (mapper.updateWaybillShortage(l) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장 상품 (" + waybillId + ", " + l.shipmentRequestItemId + ")이 다른 처리에서 바뀌었습니다.");

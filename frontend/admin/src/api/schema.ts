@@ -1702,7 +1702,7 @@ export interface components {
             pieceQty?: number;
             taxationTypeCd?: string;
             /** Format: int64 */
-            responsibleMdAdminId?: number;
+            responsibleMdAdminUserId?: number;
             /** Format: date-time */
             saleStartAt?: string;
             /** Format: date-time */
@@ -2082,7 +2082,7 @@ export interface components {
         LossRequest: {
             reasonCn?: string;
             /** Format: int64 */
-            requestedAdminId?: number;
+            requestedAdminUserId?: number;
         };
         LossResult: {
             transfer?: components["schemas"]["TransferView"];
@@ -2188,9 +2188,9 @@ export interface components {
             /** Format: int32 */
             lastDifferenceQty?: number;
             /** Format: int64 */
-            handledAdminId?: number;
+            processedAdminUserId?: number;
             /** Format: date-time */
-            handledAt?: string;
+            processedAt?: string;
             handlingCn?: string;
             /** Format: int64 */
             rowVer?: number;
@@ -2208,7 +2208,7 @@ export interface components {
             expectedDefectiveQty?: number;
             noteCn?: string;
             /** Format: int64 */
-            requestedAdminId?: number;
+            requestedAdminUserId?: number;
         };
         AdjustResult: {
             exception?: components["schemas"]["StockExceptionView"];
@@ -2226,7 +2226,7 @@ export interface components {
             stockCommitmentId?: number;
             noteCn?: string;
             /** Format: int64 */
-            requestedAdminId?: number;
+            requestedAdminUserId?: number;
         };
         CorrectionResult: {
             exception?: components["schemas"]["StockExceptionView"];

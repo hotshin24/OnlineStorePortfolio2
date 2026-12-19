@@ -119,7 +119,7 @@ public class StockTransferService {
         p.inboundRoundNo = mapper.maxRoundNo(to) + 1;
         p.plannedDt = plannedDt;
         p.plannedQty = plannedQty;
-        p.ownerAdminId = admin;
+        p.ownerAdminUserId = admin;
         p.ownerAssignedAt = now;
         mapper.insertPlan(p);
         return view(mapper.findPlan(p.inboundPlanId));
@@ -332,7 +332,7 @@ public class StockTransferService {
 
     /** 분실이 승인 기준을 넘으면 승인 관리자가 요청 관리자를 지정해 넣는다 (구현 IM-310 A, IM-303 A와 같은 규칙) */
     @Transactional
-    public LossResult settleLoss(long id, String reason, Long requestedAdminId) {
+    public LossResult settleLoss(long id, String reason, Long requestedAdminUserId) {
         long caller = requireAdmin();
         String note = reason == null ? "" : reason.trim();
         if (note.isEmpty() || note.length() > 334) throw invalid("분실 정리 사유는 1~334자입니다.");
@@ -341,7 +341,7 @@ public class StockTransferService {
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "접수를 닫았고 아직 정리하지 않은 이동만 분실을 정리합니다.");
         int lost = p.transferShippedQty - p.receivedQty;
         if (lost < 1) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "분실할 수량이 없습니다.");
-        Signers who = Signers.resolve(caller, requestedAdminId, lost > props.stocktakeApprovalQty(), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED,
+        Signers who = Signers.resolve(caller, requestedAdminUserId, lost > props.stocktakeApprovalQty(), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED,
                 "실사 조정 승인 기준 " + props.stocktakeApprovalQty() + "개를 넘는 분실 " + lost + "개 정리");
         long admin = who.requester();
         LocalDateTime now = now();
@@ -350,7 +350,7 @@ public class StockTransferService {
         ex.stockId = p.stockId;
         ex.detectedAt = now;
         ex.handlingCn = cut("창고 이동 " + id + " 출발 " + p.transferShippedQty + ", 도착 " + p.receivedQty + ". 분실 " + lost + " 정리: " + note, 667);
-        ex.handledAdminId = admin;
+        ex.processedAdminUserId = admin;
         mapper.insertAdjustedException(ex);
         LedgerRow in = new LedgerRow();
         in.stockId = p.stockId;
@@ -369,8 +369,8 @@ public class StockTransferService {
         adj.businessDt = now.toLocalDate();
         adj.normalDeltaQty = -lost;
         adj.stockExceptionId = ex.stockExceptionId;
-        adj.requestedAdminId = admin;
-        adj.approvedAdminId = who.approver();
+        adj.requestedAdminUserId = admin;
+        adj.approvedAdminUserId = who.approver();
         adj.approvalThresholdQty = props.stocktakeApprovalQty();
         adj.reasonNoteCn = note;
         stocks.insertLedger(adj);

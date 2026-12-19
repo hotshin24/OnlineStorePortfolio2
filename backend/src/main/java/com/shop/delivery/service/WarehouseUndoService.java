@@ -223,7 +223,7 @@ public class WarehouseUndoService {
             n.reissuedFromWaybillId = waybillId;
             if (n.boxSizeCd.equals(old.boxSizeCd)) {
                 n.packVerifiedAt = old.packVerifiedAt;
-                n.packVerifiedAdminId = old.packVerifiedAdminId;
+                n.packVerifiedAdminUserId = old.packVerifiedAdminUserId;
                 n.packVerificationMethodCd = old.packVerificationMethodCd;
             }
             mapper.insertWaybill(n);

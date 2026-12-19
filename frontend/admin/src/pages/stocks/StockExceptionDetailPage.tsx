@@ -123,7 +123,7 @@ export function StockExceptionDetailPage() {
               </>
             )}
             <dt>처리</dt>
-            <dd>{e.handledAt ? `${dateTime(e.handledAt)} · 관리자 ${e.handledAdminId}` : "아직"}</dd>
+            <dd>{e.processedAt ? `${dateTime(e.processedAt)} · 관리자 ${e.processedAdminUserId}` : "아직"}</dd>
           </dl>
         </section>
       </div>

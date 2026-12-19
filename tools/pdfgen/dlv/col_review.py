@@ -4466,3 +4466,8 @@ C += [
  _h1219d('DC-235', 'IM-868', '`REQUEST_REASON_CD` 값 `NON_ORDER`의 `ATTR1`, `INTERNAL_SHIP_TARGET_DT`',
   '원인 코드 `NON_ORDER`의 `ATTR1` = 3(영업일). 등록할 때 날짜를 직접 고르면 그 날짜(오늘 이후)가 먼저다. 값 설명, 내부 목표 출고 일자 설명, 정책명세 기한과 약속 조 문장, 공통코드 시드 V23. 컬럼·CHECK 그대로(DC-54 A).'),
 ]
+# 2026-12-19 1차 물리명 8건 맞추기 (DC-236, 질문 원문 handoff/orig_2026-12-19-names.md, handoff/q1219names.py, 경위는 상품 PC-362 경위, bellashoes24 계정)
+from q1219names import entry as _hnm
+C.append(_hnm('DC-236', '⑧', '`DLV_WAYBILL` 2칸, `DLV_WAYBILL_ITEM` 2칸',
+  '운송장 수기 배송 완료 입력·포장 확인 관리자, 운송장 상품 미수령 확정·반송 수량 확정 관리자를 `…_ADMIN_USER_ID`로. 이 4칸은 DC-196 A 때부터 확정 칸이 비어 있어 그대로. 2차 이후 테이블의 관리자 칸도 같은 이름으로 맞췄다(질문의 29칸 밖, 설계만). 배송은 배송 사고 2개'
+  ' 테이블 담당 관리자와 회수 운송장 1칸. 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))

@@ -223,7 +223,7 @@ class StatTest {
         Map<String, long[]> pe = expectedProducts(FROM, TO);
         Map<String, long[]> pa = new HashMap<>();
         for (Map<String, Object> r : jdbc.queryForList("SELECT * FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", FROM, TO))
-            pa.put(r.get("SALES_DT") + "|" + r.get("SKU_ID"), new long[]{n(r.get("ORDER_QTY")), n(r.get("ORDER_AMT")), n(r.get("CANCEL_QTY")), n(r.get("CANCEL_AMT"))});
+            pa.put(r.get("SALES_DT") + "|" + r.get("SKU_ID"), new long[]{n(r.get("ORDER_QTY")), n(r.get("ORDER_AMT")), n(r.get("CANCELED_QTY")), n(r.get("CANCEL_AMT"))});
         assertThat(pa.keySet()).isEqualTo(pe.keySet());
         pe.forEach((k, v) -> assertThat(pa.get(k)).as(k).containsExactly(v));
         // 일 회원: 가입 수는 원천, 기준 일자 행의 상태별 수는 집계 시각의 회원 수
@@ -231,13 +231,13 @@ class StatTest {
         assertThat(mem).hasSize(48);
         for (Map<String, Object> r : mem) {
             long join = jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID = m.MEMBER_ID"
-                    + " WHERE m.TEST_ACCOUNT_YN = 'N' AND DATE(m.JOINED_AT) = ? AND a.JOIN_CHANNEL_CD = ?", Long.class, r.get("STAT_DT"), r.get("JOIN_SALES_CHANNEL_CD"));
+                    + " WHERE m.TEST_ACCOUNT_YN = 'N' AND DATE(m.JOINED_AT) = ? AND a.JOIN_CHANNEL_CD = ?", Long.class, r.get("STAT_DT"), r.get("JOIN_CHANNEL_CD"));
             long wd = jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID = m.MEMBER_ID"
-                    + " WHERE m.TEST_ACCOUNT_YN = 'N' AND DATE(m.WITHDRAWN_AT) = ? AND a.JOIN_CHANNEL_CD = ?", Long.class, r.get("STAT_DT"), r.get("JOIN_SALES_CHANNEL_CD"));
+                    + " WHERE m.TEST_ACCOUNT_YN = 'N' AND DATE(m.WITHDRAWN_AT) = ? AND a.JOIN_CHANNEL_CD = ?", Long.class, r.get("STAT_DT"), r.get("JOIN_CHANNEL_CD"));
             assertThat(n(r.get("JOIN_CNT"))).isEqualTo(join);
             assertThat(n(r.get("WITHDRAWAL_CONFIRMED_CNT"))).isEqualTo(wd);
             long active = jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID = m.MEMBER_ID"
-                    + " WHERE m.TEST_ACCOUNT_YN = 'N' AND m.MEMBER_STATUS_CD = 'ACTIVE' AND a.JOIN_CHANNEL_CD = ?", Long.class, r.get("JOIN_SALES_CHANNEL_CD"));
+                    + " WHERE m.TEST_ACCOUNT_YN = 'N' AND m.MEMBER_STATUS_CD = 'ACTIVE' AND a.JOIN_CHANNEL_CD = ?", Long.class, r.get("JOIN_CHANNEL_CD"));
             assertThat(n(r.get("ACTIVE_MEMBER_CNT"))).isEqualTo(active);
         }
         // 처음 만든 지난 날짜는 결과 요약에 남는다 (IM-218 A): 기준 일자 11-20의 실행은 11-13~11-19 7일
@@ -252,19 +252,19 @@ class StatTest {
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         run("PRD_SALES_AGGREGATE_RUN", TO);
         String q = "SELECT SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_AMT, CANCEL_REFUND_AMT, NET_SALES_AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
-        String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCEL_QTY, CANCEL_AMT FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
+        String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCEL_AMT FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
         List<Map<String, Object>> first = jdbc.queryForList(q, TO.minusDays(7), TO), firstP = jdbc.queryForList(qp, TO.minusDays(7), TO);
         // 같은 기준 일자 정기 실행은 UK로 건너뜀 (BT-14 A)
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         assertThat(runs(StatService.JOB_STAT)).extracting(r -> r.get("BATCH_RUN_STATUS_CD")).containsExactly("SUCCEEDED", "SKIPPED");
         // 실행 행을 지우고 다시 (수동 재실행 대신): 매출 같음, 회원 상태 수는 고치지 않음
-        jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET ACTIVE_MEMBER_CNT = 999, GRADE_MEMBER_COUNT_JSON = JSON_OBJECT('WELCOME', 999) WHERE STAT_DT = ? AND JOIN_SALES_CHANNEL_CD = 'PC'", TO.minusDays(3));
+        jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET ACTIVE_MEMBER_CNT = 999, GRADE_MEMBER_COUNT_JSON = JSON_OBJECT('WELCOME', 999) WHERE STAT_DT = ? AND JOIN_CHANNEL_CD = 'PC'", TO.minusDays(3));
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         run("PRD_SALES_AGGREGATE_RUN", TO);
         assertThat(jdbc.queryForList(q, TO.minusDays(7), TO)).isEqualTo(first);
         assertThat(jdbc.queryForList(qp, TO.minusDays(7), TO)).isEqualTo(firstP);
-        assertThat(jdbc.queryForObject("SELECT ACTIVE_MEMBER_CNT FROM SYS_STAT_DAILY_MEMBER WHERE STAT_DT = ? AND JOIN_SALES_CHANNEL_CD = 'PC'", Integer.class, TO.minusDays(3)))
+        assertThat(jdbc.queryForObject("SELECT ACTIVE_MEMBER_CNT FROM SYS_STAT_DAILY_MEMBER WHERE STAT_DT = ? AND JOIN_CHANNEL_CD = 'PC'", Integer.class, TO.minusDays(3)))
                 .isEqualTo(999);
         String summary = (String) runs(StatService.JOB_STAT).get(0).get("RESULT_SUMMARY_JSON");
         assertThat((List<?>) JsonPath.read(summary, "$.memberStateAsOfRunDates")).isEmpty();
@@ -304,7 +304,7 @@ class StatTest {
     }
 
     private long joinCnt(LocalDate d, String ch) {
-        return mapper.calcMembers(d, d, d.plusDays(1).atStartOfDay()).stream().filter(r -> ch.equals(r.get("JOIN_SALES_CHANNEL_CD")))
+        return mapper.calcMembers(d, d, d.plusDays(1).atStartOfDay()).stream().filter(r -> ch.equals(r.get("JOIN_CHANNEL_CD")))
                 .mapToLong(r -> n(r.get("JOIN_CNT"))).sum();
     }
 

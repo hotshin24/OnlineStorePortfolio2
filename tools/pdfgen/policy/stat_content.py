@@ -5,7 +5,7 @@ _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stat', 'dat
 _s = importlib.util.spec_from_file_location('stat_data_for_policy', _p); _S = importlib.util.module_from_spec(_s); _s.loader.exec_module(_S)
 
 TITLE = '통계 정책 명세 (일 매출·일 회원 집계, 통계 화면)'
-META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 기준 · 통계 결정(ST-1~ST-40, ST-36~ST-38은 법률 검토, ST-39는 2026-12-12 생산·소싱 넘김, ST-40은 2026-12-13 창고 본 설계 넘김), '
+META = ('자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-13 기준 · 통계 결정(ST-1~ST-41, ST-36~ST-38은 법률 검토, ST-39는 2026-12-12 생산·소싱 넘김, ST-40은 2026-12-13 창고 본 설계 넘김), '
         '선행 결정 10번(채널)·11번(배치)·12번(외부 분석)과 MY-7 A, MY-12 A의 명문화 · 테이블 이름은 모두 후보')
 INTRO = ('이 문서는 운영 기반 묶음 안의 새 부 "통계"(일 매출 통계, 일 회원 통계, 관리자 통계 화면)에 대해 사용자가 고른 안을 조문 형식으로 정리한 것이다. '
          '각 항 끝의 [번호]는 근거 결정이다("ST-"는 통계 결정, "선행"은 선행 결정). 정책값의 숫자는 공통코드 `STAT_POLICY` 그룹에 둔다. '

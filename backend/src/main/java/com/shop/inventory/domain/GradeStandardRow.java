@@ -19,7 +19,7 @@ public class GradeStandardRow extends Audited {
     public Integer noOutboundReviewDayCnt;
     public Long previousId;
     public String reasonCd, reasonCn;
-    public Long approvedAdminId;
+    public Long approvedAdminUserId;
     public LocalDateTime approvedAt;
     public LocalDate reviewDueDt;
     public LocalDateTime defaultsAppliedAt;

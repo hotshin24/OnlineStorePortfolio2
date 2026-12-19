@@ -16,7 +16,7 @@ public class WaybillShortageLine extends Audited {
     public int previousConfirmedShortageQty;
     public int damagedQty;
     public LocalDateTime shortageConfirmedAt;
-    public Long shortageConfirmedAdminId;
+    public Long shortageConfirmedAdminUserId;
     public String shortageCauseCd;
     public String damageCauseCd;
     public String shortageConfirmBasisDesc;

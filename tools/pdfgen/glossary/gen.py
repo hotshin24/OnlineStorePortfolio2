@@ -39,6 +39,11 @@ DB = [
   '1차 물리명에서 같은 영어 단어가 세 뜻으로 쓰인다: 회원 탈퇴, 가격 행·가격 변경 요청의 반영 전 철회, 청약철회. 물리명은 그대로 두고 뜻은 테이블로 가린다.',
   '2차 이후 새 칸은 철회 `REVOKE`, 청약철회 `CONSUMER_WITHDRAWAL`로 짓고 `WITHDRAW`는 회원 탈퇴에만 쓴다 (회원 C-307 A, 2026-12-19).',
   '`MBR_MEMBER.WITHDRAWN_AT`(탈퇴 확정), `PRD_PRICE_HIST.WITHDRAWN_AT`(반영 전 철회), `ORD_ORDER_ITEM.WITHDRAWAL_RESTRICTION_CD`(청약철회 제한), `CUSTOMER_WITHDRAWAL_RETURN`(청약철회 반품)'),
+ ('같은 뜻 한 이름', '물리명 통일 규칙', 'One Name per Meaning',
+  '같은 뜻의 컬럼은 테이블이 달라도 같은 물리명을 쓴다. 이름만 보고 조인하거나 화면 문구를 옮길 때 실수를 막는다.',
+  '2026-12-19 1차 8건을 맞췄다 (상품 PC-362 A 경위): 관리자 FK `…_ADMIN_USER_ID`, 취소·반품 수량 `CANCELED_QTY`·`RETURNED_QTY`, 적용 기간 `APPLY_*_AT`, '
+  '상태 변경 사유 `STATUS_CHANGE_REASON_CD`, 원인 칸 `SOURCE_` 접두, 가입 채널 `JOIN_CHANNEL_CD`, 처리 `PROCESSED_*`. 결정 기록 원문에는 옛 이름이 남아 있다.',
+  '`INV_STOCK_EXCEPTION.PROCESSED_ADMIN_USER_ID` → `SYS_ADMIN_USER.ADMIN_USER_ID`, `PAY_PG_SETTING.APPLY_START_AT`'),
  ('공유 PK', '공유 기본 키', 'Shared Primary Key',
   '1:1 자식 테이블이 부모의 PK를 자기 PK이자 FK로 그대로 쓰는 방식. 부모 1행에 자식은 최대 1행이다.',
   '테이블 최소화(규칙 5)의 예외로만 쓴다: 가입 유입 경로(회원 C-20·C-21), 회원 자격·실적·회원 개인 설정(회원 C-168 C), 회원 상세(회원 C-188 B), 상품 스타일 상세 콘텐츠(상품 PC-93 A), 주문 상세·주문 부가 정보(주문 OC-129 A, OC-130 B), 결제 수단 상세·결제 부가 정보(결제 PYC-87 B), 결제 처리 정보(결제 PYC-109 B), 결제 취소 상세(결제 PYC-122 A), 상품 스타일 판매 상세(상품 PC-294 A), 클레임 정산 상세(클레임 CL-41 A), 협력사 상세(생산·소싱 WC-202 A). 주문 유입 정보(3-6 B)는 OC-136 A로 없앴다.',

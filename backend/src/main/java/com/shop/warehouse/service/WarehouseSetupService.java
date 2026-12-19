@@ -43,10 +43,10 @@ public class WarehouseSetupService {
     /** 응답 키 → 컬럼 (창고) */
     static final Map<String, String> COLUMNS = orderedMap("warehouseNm", "WAREHOUSE_NM", "waybillSenderNm", "WAYBILL_SENDER_NM", "postalCodeVal", "POSTAL_CODE_VAL",
             "roadAddr", "ROAD_ADDR", "detailAddr", "DETAIL_ADDR", "representativePhoneNumberVal", "REPRESENTATIVE_PHONE_NUMBER_VAL",
-            "carrierCustomerCd", "CARRIER_CUSTOMER_CD", "carrierPickupBranchCd", "CARRIER_PICKUP_BRANCH_CD", "responsibleAdminId", "RESPONSIBLE_ADMIN_ID");
+            "carrierCustomerCd", "CARRIER_CUSTOMER_CD", "carrierPickupBranchCd", "CARRIER_PICKUP_BRANCH_CD", "responsibleAdminUserId", "RESPONSIBLE_ADMIN_USER_ID");
 
     public record WarehouseInput(String warehouseNm, String waybillSenderNm, String postalCodeVal, String roadAddr, String detailAddr,
-                                 String representativePhoneNumberVal, String carrierCustomerCd, String carrierPickupBranchCd, Long responsibleAdminId,
+                                 String representativePhoneNumberVal, String carrierCustomerCd, String carrierPickupBranchCd, Long responsibleAdminUserId,
                                  LocalDateTime expectUpdatedAt) {}
 
     public record LocationInput(String zoneCd, String aisleCd, String levelCd, String binCd, String locationUsageCd) {}
@@ -106,13 +106,13 @@ public class WarehouseSetupService {
         r.representativePhoneNumberVal = need(in.representativePhoneNumberVal(), 20, "대표 전화번호");
         r.carrierCustomerCd = opt(in.carrierCustomerCd(), 30, "택배사 고객 코드");
         r.carrierPickupBranchCd = opt(in.carrierPickupBranchCd(), 30, "집화 영업소 코드");
-        r.responsibleAdminId = in.responsibleAdminId();
+        r.responsibleAdminUserId = in.responsibleAdminUserId();
         if (!r.postalCodeVal.matches("[0-9]{5}")) throw invalid("우편번호는 숫자 5자리입니다.");
         if (!r.representativePhoneNumberVal.matches("[0-9-]{8,20}")) throw invalid("대표 전화번호는 숫자와 하이픈 8~20자입니다.");
         if ("Y".equals(cur.get("customerShipmentYn")) && r.carrierCustomerCd == null) throw invalid("고객 출고를 하는 창고는 택배사 고객 코드가 꼭 필요합니다 (WC-5 A).");
-        Object curAdmin = cur.get("responsibleAdminId");
-        if (r.responsibleAdminId != null && !Objects.equals(str(curAdmin), str(r.responsibleAdminId))
-                && mapper.findActiveAdmins().stream().noneMatch(a -> ((Number) a.get("adminUserId")).longValue() == r.responsibleAdminId))
+        Object curAdmin = cur.get("responsibleAdminUserId");
+        if (r.responsibleAdminUserId != null && !Objects.equals(str(curAdmin), str(r.responsibleAdminUserId))
+                && mapper.findActiveAdmins().stream().noneMatch(a -> ((Number) a.get("adminUserId")).longValue() == r.responsibleAdminUserId))
             throw invalid("담당자는 사용 중인 관리자여야 합니다.");
         Map<String, Object> next = new HashMap<>();
         next.put("warehouseNm", r.warehouseNm);
@@ -123,7 +123,7 @@ public class WarehouseSetupService {
         next.put("representativePhoneNumberVal", r.representativePhoneNumberVal);
         next.put("carrierCustomerCd", r.carrierCustomerCd);
         next.put("carrierPickupBranchCd", r.carrierPickupBranchCd);
-        next.put("responsibleAdminId", r.responsibleAdminId);
+        next.put("responsibleAdminUserId", r.responsibleAdminUserId);
         List<String> changed = new ArrayList<>();
         Map<String, Object[]> logged = new LinkedHashMap<>();
         COLUMNS.forEach((k, col) -> {
@@ -373,7 +373,7 @@ public class WarehouseSetupService {
             if (v instanceof java.sql.Timestamp t) v = t.toLocalDateTime();
             o.put(k, v instanceof LocalDateTime t ? t.truncatedTo(ChronoUnit.MICROS) : v);
         });
-        for (String k : List.of("updatedAt", "responsibleAdminId", "responsibleAdminNm", "detailAddr", "carrierCustomerCd", "carrierPickupBranchCd"))
+        for (String k : List.of("updatedAt", "responsibleAdminUserId", "responsibleAdminNm", "detailAddr", "carrierCustomerCd", "carrierPickupBranchCd"))
             if (r.containsKey("warehouseCd")) o.putIfAbsent(k, null);
         for (String k : List.of("updatedAt", "binCd", "locationStopReasonCd", "locationStopReasonCn")) if (r.containsKey("locationCd")) o.putIfAbsent(k, null);
         return o;

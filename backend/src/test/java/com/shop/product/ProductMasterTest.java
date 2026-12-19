@@ -148,7 +148,7 @@ class ProductMasterTest {
         as(MD, () -> { masters.confirmSeasonPlan(MD, s, expect("PRD_SEASON", "SEASON_ID", s)); return 0; });
         as(MD, () -> masters.transitSeason(MD, s, merge(expect("PRD_SEASON", "SEASON_ID", s), body("toStatusCd", "OPERATING"))));
         as(ROOT, () -> { masters.updateSeason(ROOT, s, merge(expect("PRD_SEASON", "SEASON_ID", s), body("seasonOffStartDt", "2028-06-13"))); return 0; });
-        assertThat(row("PRD_SEASON", "SEASON_ID", s)).containsEntry("SEASON_PLAN_CONFIRMED_BY_ADMIN_ID", ROOT);   // 운영 중 수정 = 다시 확정
+        assertThat(row("PRD_SEASON", "SEASON_ID", s)).containsEntry("SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID", ROOT);   // 운영 중 수정 = 다시 확정
         assertThat(changeLogs("PRD_SEASON", s)).anySatisfy(x -> assertThat(x).contains("SEASON_OFF_START_DT"));
         as(MD, () -> { masters.updateSeason(MD, s, merge(expect("PRD_SEASON", "SEASON_ID", s), body("useYn", "N"))); return 0; });
         code(() -> as(MD, () -> masters.transitSeason(MD, s, merge(expect("PRD_SEASON", "SEASON_ID", s), body("toStatusCd", "CLOSED", "endReasonCd", "PLANNED_CLOSE")))),
@@ -195,7 +195,7 @@ class ProductMasterTest {
         as(MD, () -> { masters.updateCategory(MD, leafId, merge(expect("PRD_CATEGORY", "CATEGORY_ID", leafId),
                 body("defaultBoxSizeCd", "MEDIUM", "sizeMeasurementPartJson", List.of("총장", "가슴단면")))); return 0; });
         as(MD, () -> { masters.reviewCategory(MD, leafId, merge(expect("PRD_CATEGORY", "CATEGORY_ID", leafId), body("nextReviewDueDt", "2027-06-30"))); return 0; });
-        assertThat(row("PRD_CATEGORY", "CATEGORY_ID", leafId)).containsEntry("LAST_REVIEWED_BY_ADMIN_ID", MD).containsEntry("DEFAULT_BOX_SIZE_CD", "MEDIUM");
+        assertThat(row("PRD_CATEGORY", "CATEGORY_ID", leafId)).containsEntry("LAST_REVIEWED_BY_ADMIN_USER_ID", MD).containsEntry("DEFAULT_BOX_SIZE_CD", "MEDIUM");
         assertThat(masters.category(leafId).get("sizeMeasurementPartJson").toString()).contains("가슴단면");
     }
 
@@ -216,7 +216,7 @@ class ProductMasterTest {
         code(() -> as(MD, () -> masters.createColor(MD, body("colorCd", "WI", "colorNm", "와인2", "colorEnglishNm", "Wine 2", "colorFamilyCd", "RED"))),
                 ErrorCode.MASTER_STATE_CONFLICT);
         as(ROOT, () -> { masters.approveColor(ROOT, wine, expect("PRD_COLOR", "COLOR_ID", wine)); return 0; });
-        assertThat(row("PRD_COLOR", "COLOR_ID", wine)).containsEntry("USE_YN", "Y").containsEntry("COLOR_APPROVED_BY_ADMIN_ID", ROOT)
+        assertThat(row("PRD_COLOR", "COLOR_ID", wine)).containsEntry("USE_YN", "Y").containsEntry("COLOR_APPROVED_BY_ADMIN_USER_ID", ROOT)
                 .containsEntry("COLOR_STOP_REASON_CD", null);
         as(MD, () -> { masters.updateColor(MD, wine, merge(expect("PRD_COLOR", "COLOR_ID", wine), body("colorHexVal", "#6D1F2B"))); return 0; });
         assertThat(row("PRD_COLOR", "COLOR_ID", wine)).containsEntry("COLOR_STANDARD_VERSION_NO", 2);

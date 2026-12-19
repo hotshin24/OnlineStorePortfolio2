@@ -17,6 +17,6 @@ public class CorrectionRow extends Audited {
     public String eventNoteCn;
     public int checkedBucketQty;
     public int otherActiveCommittedQty;
-    public Long approvedAdminId;
+    public Long approvedAdminUserId;
     public LocalDateTime now;
 }

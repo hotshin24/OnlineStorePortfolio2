@@ -206,7 +206,7 @@ public class PriceChangeService {
         PriceRequestRow req = new PriceRequestRow();
         req.priceChangeTitleNm = in.title().strip();
         req.priceChangeDesc = in.desc() == null || in.desc().isBlank() ? null : in.desc().strip();
-        req.requestedByAdminId = adminId;
+        req.requestedByAdminUserId = adminId;
         req.requestDefaultMaxDiscountRt = props.maxDiscountRateDefault();
         insertWithNumber(req, now);
 
@@ -772,8 +772,8 @@ public class PriceChangeService {
         m.put("requestStatusCd", r.priceChangeRequestStatusCd);
         m.put("approvalStatusCd", r.priceChangeApprovalStatusCd);
         m.put("approvalRequired", "Y".equals(r.approvalRequiredYn));
-        m.put("requestedByAdminId", r.requestedByAdminId);
-        m.put("requestedByAdminNm", mapper.findAdminName(r.requestedByAdminId));
+        m.put("requestedByAdminUserId", r.requestedByAdminUserId);
+        m.put("requestedByAdminNm", mapper.findAdminName(r.requestedByAdminUserId));
         m.put("requestedAt", r.requestedAt);
         m.put("targetStyleCnt", r.targetStyleCnt);
         m.put("targetPriceRowCnt", r.targetPriceRowCnt);
@@ -781,13 +781,13 @@ public class PriceChangeService {
         m.put("overLimitStyleCnt", r.overLimitStyleCnt);
         m.put("requestDefaultMaxDiscountRt", r.requestDefaultMaxDiscountRt);
         m.put("approvalBasis", r.approvalBasisJson == null ? null : JSON.readTree(r.approvalBasisJson));
-        m.put("approvedByAdminId", r.approvedByAdminId);
-        m.put("approvedByAdminNm", r.approvedByAdminId == null ? null : mapper.findAdminName(r.approvedByAdminId));
+        m.put("approvedByAdminUserId", r.approvedByAdminUserId);
+        m.put("approvedByAdminNm", r.approvedByAdminUserId == null ? null : mapper.findAdminName(r.approvedByAdminUserId));
         m.put("approvalDecidedAt", r.approvalDecidedAt);
         m.put("approvalComment", r.approvalCommentCn);
         m.put("withdrawnAt", r.withdrawnAt);
-        m.put("withdrawnByAdminId", r.withdrawnByAdminId);
-        m.put("withdrawnByAdminNm", r.withdrawnByAdminId == null ? null : mapper.findAdminName(r.withdrawnByAdminId));
+        m.put("withdrawnByAdminUserId", r.withdrawnByAdminUserId);
+        m.put("withdrawnByAdminNm", r.withdrawnByAdminUserId == null ? null : mapper.findAdminName(r.withdrawnByAdminUserId));
         m.put("withdrawalReasonCd", r.priceWithdrawalReasonCd);
         m.put("withdrawalReasonCn", r.priceWithdrawalReasonCn);
         m.put("rows", mapper.findRequestHists(r.priceChangeRequestId));
@@ -819,7 +819,7 @@ public class PriceChangeService {
     private PendingApproval pending(PriceRequestRow req, long adminId, LocalDateTime now) {
         PendingApproval p = locks.lockPendingApproval(req.priceChangeRequestId);
         if (p == null) throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "결재 대기 요청이 아닙니다 (이미 결재·철회·기한 경과).");
-        if (Objects.equals(p.requestedByAdminId, adminId))
+        if (Objects.equals(p.requestedByAdminUserId, adminId))
             throw new BusinessException(ErrorCode.PRICE_SELF_APPROVAL, "요청자는 자기 요청을 결재할 수 없습니다 (PC-48 재확인 A).");
         if (p.dueAt() != null && !p.dueAt().isAfter(now))
             throw new BusinessException(ErrorCode.PRICE_REQUEST_STATE_CONFLICT, "결재 기한이 지났습니다 (" + p.dueAt() + "). 결재 기한 경과 배치가 정리합니다.");

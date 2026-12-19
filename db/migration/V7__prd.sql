@@ -42,7 +42,7 @@ CREATE TABLE PRD_STYLE (
   PC_EXPOSURE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT 'PC 노출 여부 | PC Exposure Flag | 상품 결정 35 A(재선택). 가격·혜택은 모든 채널 공통.',
   MOBILE_WEB_EXPOSURE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '모바일 웹 노출 여부 | Mobile Web Exposure Flag',
   APP_EXPOSURE_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '앱 노출 여부 | App Exposure Flag',
-  RESPONSIBLE_MD_ADMIN_ID BIGINT NULL COMMENT '담당 MD 관리자 식별 번호 | Responsible MD Administrator Identifier | 책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).',
+  RESPONSIBLE_MD_ADMIN_USER_ID BIGINT NULL COMMENT '담당 MD 관리자 식별 번호 | Responsible MD Administrator Identifier | 책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).',
   ROW_VERSION_NO BIGINT NOT NULL DEFAULT 0 COMMENT '스타일 행 수정 버전 번호 | Style Row Version Number | MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블(PC-102 A)과 판매 상세 테이블(PC-296 A)은 자기 행 버전을 따로 둔다. 판매 조건만 고칠 때는 이 버전을 올리지 않는다. 수정할 때 WHERE ROW_VERSION_NO = 읽은 값으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
@@ -95,7 +95,7 @@ CREATE TABLE PRD_STYLE (
   KEY IX_PRD_STYLE_CATEGORY_ID (CATEGORY_ID),
   KEY IX_PRD_STYLE_ORIGINAL_STYLE_ID (ORIGINAL_STYLE_ID),
   KEY IX_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID (CURRENT_PRICE_HIST_ID, STYLE_ID),
-  KEY IX_PRD_STYLE_RESPONSIBLE_MD_ADMIN_ID (RESPONSIBLE_MD_ADMIN_ID)
+  KEY IX_PRD_STYLE_RESPONSIBLE_MD_ADMIN_USER_ID (RESPONSIBLE_MD_ADMIN_USER_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 스타일 (디자인 단위) | Product Style (Design Unit) | 기획부터 판매까지 한 행으로 추적하는 상품의 기본 단위 (상품 결정 1 B, 18 C). 품번은 기획 단계에서 발번한다. 발번 뒤에는 브랜드·시즌을 바꿀 수 없고, 관리 분류는 같은 중분류(같은 품번 복종 약어) 안의 소분류로만 옮길 수 있다 (애플리케이션 검사, 컬럼 검토 PC-22 A). 원가·생산 차수는 생산 도메인에 둔다 (17 C). 구매 수량 제한은 별도 테이블 대신 이 행에 둔다 (M-6). 세탁 기호, 안전 인증, 사이즈별 실측, 태그와 상품 속성·고시·상세 문구는 스타일 PK를 공유하는 1:1 콘텐츠 테이블 PRD_STYLE_CONTENT에 둔다 (컬럼 검토 M-2·M-3·M-4·M-7, PC-93 A). 스타일 구성 유형(단품·묶음·세트)을 둔다 (PC-95 B). 그룹은 중요도 순으로 다시 짰다 (규칙 8-C A, PC-100 A, 순서는 제안). 구매 조건·혜택 제외, 청약철회 제한, 배송, 판매·고객 반응 캐시 24개는 1:1 판매 상세(PRD_STYLE_SALE_DETAIL)로 옮겼다. 승인·가격·판매 상태 CHECK가 걸린 컬럼은 이 행에 남긴다 (PC-294 A).';
 -- [NOTE] 목록 정렬 인덱스는 두지 않는다. 고객 목록은 검색 엔진, 관리자 목록은 조회 패턴이 생기면 추가 (PC-12 B)
 
@@ -396,7 +396,7 @@ CREATE TABLE PRD_SET_COMPONENT (
   PIECE_SN INT NOT NULL COMMENT '세트 구성품 순번 | Set Piece Sequence Number | 이 낱개가 세트의 몇 번째 구성품인지. 원단 매핑 PRD_STYLE_FABRIC.PIECE_SN과 같은 번호다 (1 = 상의, PC-96 A, PC-107 A). 세트 스타일 구성품 수(PIECE_QTY) 이하인지는 애플리케이션이 검사한다. 풀기·되묶기 전에는 1~PIECE_QTY가 빠짐없이 있어야 한다 (PC-121 A). 원단 매핑은 2차라 1차에는 번호만 맞춰 둔다. 사용 뒤 잠기므로 화면 표시 순서와 작업 순서는 따로 둔다 (PC-156 A, PC-157 A, PC-161 A).',
   COMPONENT_ROLE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '세트 구성품 역할 코드 | Set Component Role Code | 이 낱개가 이 세트 안에서 맡는 역할. 순번의 뜻을 데이터로 남기고, 세트 상세의 "구성: 상의 1, 하의 1" 표시, 풀기·되묶기 체크리스트, 라벨 기준이 함께 쓴다. 세트 안에서의 쓰임이라 관리 분류(복종)와 따로 고른다: 같은 상의 SKU가 레이어드 세트에서는 이너 (PC-153 A). 사용 뒤에도 고칠 수 있다 (PC-156 A).',
   VERIFIED_AT DATETIME(6) NULL COMMENT '세트 구성 확인 일시 | Set Component Verified At | 등록자와 다른 관리자가 구성(구성 SKU, 수량, 순번)을 실물·라벨과 대조해 확인한 시각. 세트의 모든 구성 행이 확인돼야 첫 풀기·되묶기를 할 수 있다. 확인 뒤 구성 컬럼을 고치면 확인자와 함께 NULL로 되돌린다 (PC-154 A). 예: MD가 세트 네이비 M의 하의를 네이비 L로 잘못 골랐으면 확인 단계에서 잡힌다.',
-  VERIFIED_BY_ADMIN_ID BIGINT NULL COMMENT '세트 구성 확인 관리자 식별 번호 | Set Component Verifying Administrator Identifier | 구성을 확인한 관리자. 확인 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 등록자(CREATED_BY)와 다른지는 애플리케이션이 검사한다 (PC-154 A).',
+  VERIFIED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '세트 구성 확인 관리자 식별 번호 | Set Component Verifying Administrator Identifier | 구성을 확인한 관리자. 확인 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 등록자(CREATED_BY)와 다른지는 애플리케이션이 검사한다 (PC-154 A).',
   FIRST_USED_AT DATETIME(6) NULL COMMENT '세트 구성 최초 사용 일시 | Set Component First Used At | 이 구성 행으로 처음 풀기·되묶기를 반영한 시각. 한 번만 쓴다. NOT NULL이면 구성 컬럼이 잠기고 행을 지우지 못한다. 수불 원장이 보존 기간(사업연도 신고기한 + 5년, 재고 IC-291 A) 뒤 지워져도 잠금 근거로 남는다 (PC-155 A, 재고 IC-378 C의 판단 근거를 바꿈). 예: 파자마 세트를 11-20 14시에 처음 3개 풀었다.',
   LAST_USED_AT DATETIME(6) NULL COMMENT '세트 구성 최근 사용 일시 | Set Component Last Used At | 마지막으로 풀기·되묶기를 반영한 시각. 최초 사용 일시와 함께 NULL이거나 함께 값이 있고 최초 이후다(CHECK) (PC-155 A).',
   BREAKDOWN_COMPONENT_TOTAL_QTY INT NOT NULL DEFAULT 0 COMMENT '세트 풀기 누적 구성품 수량 | Set Breakdown Cumulative Component Quantity | 세트 풀기로 늘어난 이 낱개 SKU의 누적 수량(푼 세트 수 × 구성 수량). 풀기 트랜잭션이 같은 트랜잭션에서 더한다. 원장을 지운 뒤에도 이 구성으로 몇 벌을 풀었는지 답한다 (PC-155 A). 구성 행마다 수량이 달라도(레깅스 × 2) 정확하다. 예: 세트 3개를 풀면 상의 3.',
@@ -436,13 +436,13 @@ CREATE TABLE PRD_SET_COMPONENT (
   CONSTRAINT CK_PRD_SET_COMPONENT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_PRD_SET_COMPONENT_NOT_SELF CHECK (SET_SKU_ID <> COMPONENT_SKU_ID),
   CONSTRAINT CK_PRD_SET_COMPONENT_REPACK_TOTAL CHECK (REPACK_COMPONENT_TOTAL_QTY <= BREAKDOWN_COMPONENT_TOTAL_QTY),
-  CONSTRAINT CK_PRD_SET_COMPONENT_VERIFIED CHECK ((VERIFIED_AT IS NULL) = (VERIFIED_BY_ADMIN_ID IS NULL)),
+  CONSTRAINT CK_PRD_SET_COMPONENT_VERIFIED CHECK ((VERIFIED_AT IS NULL) = (VERIFIED_BY_ADMIN_USER_ID IS NULL)),
   CONSTRAINT CK_PRD_SET_COMPONENT_USED_AFTER_VERIFY CHECK (FIRST_USED_AT IS NULL OR VERIFIED_AT IS NOT NULL),
   CONSTRAINT CK_PRD_SET_COMPONENT_USED CHECK ((FIRST_USED_AT IS NULL) = (LAST_USED_AT IS NULL) AND FIRST_USED_AT <= LAST_USED_AT AND (FIRST_USED_AT IS NOT NULL OR (BREAKDOWN_COMPONENT_TOTAL_QTY = 0 AND REPACK_COMPONENT_TOTAL_QTY = 0))),
   CONSTRAINT CK_PRD_SET_COMPONENT_LABEL_POSITION CHECK (BREAKDOWN_LABEL_POSITION_CN IS NULL OR BREAKDOWN_LABEL_ACTION_CD IN ('APPLY_UNIT_LABEL', 'REPLACE_LABEL')),
   KEY IX_PRD_SET_COMPONENT_COMPONENT_SKU_ID (COMPONENT_SKU_ID),
   UNIQUE KEY UK_PRD_SET_COMPONENT_SET_SKU_ID_PIECE_SN (SET_SKU_ID, PIECE_SN),
-  KEY IX_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_ID (VERIFIED_BY_ADMIN_ID),
+  KEY IX_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_USER_ID (VERIFIED_BY_ADMIN_USER_ID),
   KEY IX_PRD_SET_COMPONENT_COMPONENT_PREVIEW_MEDIA_ID (COMPONENT_PREVIEW_MEDIA_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='세트 구성 (세트 SKU → 낱개 구성 SKU, 세트 풀기 기준) | Set Component (Set SKU to Single Component SKU, Set Breakdown Basis) | 한 SKU로 생산·입고한 세트(PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적는다 (컬럼 검토 PC-105 A). 세트는 여전히 SKU 하나로 입고·판매·재고 집계하고(상품 결정 15 D 유지), 운영자가 푼 수량만큼 한 거래에서 세트 SKU 재고를 줄이고 구성 SKU 재고를 늘린다(재고 원장 세트 풀기 출고·입고, 재고 IC-373 A). 풀어 둔 낱개 짝을 다시 세트로 묶는 되묶기도 이 행으로 수량을 맞춘다(재고 IC-377 B). 구성 SKU는 별도 단품 스타일(SINGLE)의 SKU다 (PC-106 A). 예: 코튼 파자마 세트 네이비 M → 상의 네이비 M × 1, 하의 네이비 M × 1. 구성 기준(구성 SKU, 수량, 순번, 역할)에 확인·사용 기록, 풀기·되묶기 작업 기준(라벨, 순서, 지시 문구), 세트 상세 표시·구매 링크를 함께 둔다 (PC-153~PC-161). 처음 쓰기 전 확인: 등록자와 다른 관리자가 구성을 확인해야(VERIFIED_AT) 첫 풀기·되묶기를 할 수 있다. 확인 뒤 구성 컬럼을 고치면 확인을 비운다 (PC-154 A). 사용 뒤 잠금: 풀기·되묶기에 한 번이라도 쓴 행(FIRST_USED_AT NOT NULL)은 수량을 정하는 구성 컬럼(세트 SKU, 구성 SKU, 구성 수량, 구성품 순번)을 고치지 못하고 행을 지우지 못한다. 재고 IC-378 C의 "원장에 쓴 행은 고치거나 지우지 못한다"를 판단 근거는 원장 존재에서 사용 일시로(원장이 보존 기간 뒤 지워져도 남음, PC-155 A), 잠금 범위는 행 전체에서 구성 컬럼으로(PC-156 A) 바꿨다. 역할·표시·작업 기준 컬럼은 사용 뒤에도 고칠 수 있고, 판매 중에 고치면 데이터 변경 로그 대상이다 (상품 결정 16 B). 구성이 바뀌면 새 세트 SKU를 만든다. 구성이 다 등록됐는지: 풀기·되묶기 트랜잭션은 먼저 세트 SKU 행(PRD_SKU)을 SELECT … FOR UPDATE로 잠그고, 그 세트의 구성 행에 구성품 순번 1~PIECE_QTY가 모두 있고 모두 확인됐는지 검사해 하나라도 어긋나면 거부한다. 같은 트랜잭션에서 구성 행의 사용 일시와 누적 수량을 갱신한다 (PC-155 A). 구성 행을 넣거나 고칠 때도 같은 세트 SKU 행을 먼저 잠근다. 매일 검증 배치가 구성이 덜 된 세트 SKU를 목록으로 낸다 (PC-121 A). 구성 수량 합계가 아니라 순번으로 보는 것은 같은 구성품이 2개인 세트(상의 1 + 레깅스 2)가 있어서다. 세트 페이지의 낱개 구매 링크와 낱개 페이지의 세트 구매 링크도 이 행에서 찾고, 운영자가 행마다 켜고 끈다 (PC-109 A, PC-157 A). 따로 생산하는 셋업은 대상이 아니다(단품 + 함께 구매 할인, 15 D). 라벨 서식, 포장 사양, 검수 기준, 스캔 필수, 생산 묶음 짝맞춤은 창고 세트 가공 기준 SCM_SET_WORK_STANDARD와 세트 작업 SCM_SET_WORK가 갖는다 (PC-162 A, 창고 WC-183 A·WC-184 A, PC-343 A). 세트 원가의 구성품 배분은 생산·소싱, 일부 반품 환불 배분은 주문·클레임에서 정한다 (PC-163 A).';
 
@@ -468,7 +468,7 @@ CREATE TABLE PRD_STYLE_MEDIA (
   CAPTURED_AT DATETIME(6) NULL COMMENT '원본 촬영 일시 | Original Captured At | 확인될 때만. 지난 시즌 촬영본과 재촬영본을 구분한다 (PC-169 A).',
   FILE_REVIEW_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'PENDING' COMMENT '미디어 파일 검수 상태 코드 | Media File Review Status Code | 등록 때 대기. 쇼핑몰 노출과 게시 건 생성은 통과(PASSED)만 한다(애플리케이션 검사). 반려된 파일은 교체본(새 행)으로 다시 올리므로 한 행이 통과 ↔ 반려를 오가지 않는다 (PC-172 A). 컬러칩 교체본의 통과는 옛 컬러칩의 논리 삭제와 한 트랜잭션에서 한다 (PC-270 A).',
   FILE_REVIEWED_AT DATETIME(6) NULL COMMENT '미디어 파일 최종 검수 일시 | Media File Reviewed At | 대기가 아니면 필수(CHECK) (PC-172 A).',
-  FILE_REVIEWED_BY_ADMIN_ID BIGINT NULL COMMENT '미디어 파일 검수 관리자 식별 번호 | Media File Reviewing Administrator Identifier | 관리자가 통과·반려를 확정했을 때. 자동 검수만이면 NULL. 값이 있으면 대기가 아니다(CHECK) (PC-172 A).',
+  FILE_REVIEWED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '미디어 파일 검수 관리자 식별 번호 | Media File Reviewing Administrator Identifier | 관리자가 통과·반려를 확정했을 때. 자동 검수만이면 NULL. 값이 있으면 대기가 아니다(CHECK) (PC-172 A).',
   FILE_REVIEW_FAILURE_CN VARCHAR(334) NULL COMMENT '미디어 파일 검수 반려 사유 | Media File Review Failure Reason Content | 반려(FAILED)이면 필수, 아니면 NULL(CHECK). 예: "네이비 상품에 블랙 착용 사진 등록" (PC-172 A).',
   USAGE_STOPPED_AT DATETIME(6) NULL COMMENT '미디어 전체 사용 중지 일시 | Media Usage Stopped At | 쇼핑몰·외부 게시를 모두 내릴 때. 다시 쓸 수 있으면 해제하며 NULL로 되돌린다(다시 쓰지 않으면 논리 삭제). 중지하면 진행 중 게시 건을 내림 요청으로 바꾸고 파생 파일(원천이 이 행)도 함께 본다. 중지·해제 사실은 공용 변경 로그 (16 B, PC-173 A).',
   USAGE_STOP_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '미디어 전체 사용 중지 사유 코드 | Media Usage Stop Reason Code | 중지 일시와 함께 NULL이거나 함께 값(CHECK). 내용 오류는 교체, 권한 철회는 파생 파일 전체 중지, 파일 결함은 다시 변환 (PC-173 A).',
@@ -519,7 +519,7 @@ CREATE TABLE PRD_STYLE_MEDIA (
   CONSTRAINT CK_PRD_STYLE_MEDIA_SWATCH_COLOR CHECK (MEDIA_TYPE_CD IS NULL OR MEDIA_TYPE_CD <> 'SWATCH' OR STYLE_COLOR_ID IS NOT NULL),
   CONSTRAINT CK_PRD_STYLE_MEDIA_MALL_CHANNEL CHECK (MALL_DISPLAY_CHANNEL_CD IS NULL OR MEDIA_TYPE_CD IS NOT NULL),
   CONSTRAINT CK_PRD_STYLE_MEDIA_PIXEL CHECK ((PIXEL_WIDTH_VAL IS NULL) = (PIXEL_HEIGHT_VAL IS NULL)),
-  CONSTRAINT CK_PRD_STYLE_MEDIA_REVIEWED CHECK ((FILE_REVIEW_STATUS_CD = 'PENDING') = (FILE_REVIEWED_AT IS NULL) AND (FILE_REVIEWED_BY_ADMIN_ID IS NULL OR FILE_REVIEW_STATUS_CD <> 'PENDING')),
+  CONSTRAINT CK_PRD_STYLE_MEDIA_REVIEWED CHECK ((FILE_REVIEW_STATUS_CD = 'PENDING') = (FILE_REVIEWED_AT IS NULL) AND (FILE_REVIEWED_BY_ADMIN_USER_ID IS NULL OR FILE_REVIEW_STATUS_CD <> 'PENDING')),
   CONSTRAINT CK_PRD_STYLE_MEDIA_REVIEW_FAILURE CHECK ((FILE_REVIEW_STATUS_CD = 'FAILED') = (FILE_REVIEW_FAILURE_CN IS NOT NULL)),
   CONSTRAINT CK_PRD_STYLE_MEDIA_USAGE_STOP CHECK ((USAGE_STOPPED_AT IS NULL) = (USAGE_STOP_REASON_CD IS NULL)),
   CONSTRAINT CK_PRD_STYLE_MEDIA_USAGE_ALLOWED CHECK (USAGE_ALLOWED_FROM_AT < USAGE_ALLOWED_UNTIL_AT),
@@ -530,7 +530,7 @@ CREATE TABLE PRD_STYLE_MEDIA (
   KEY IX_PRD_STYLE_MEDIA_FILE_SHA256_HASH (FILE_SHA256_HASH),
   KEY IX_PRD_STYLE_MEDIA_SOURCE_STYLE_MEDIA_ID (SOURCE_STYLE_MEDIA_ID),
   KEY IX_PRD_STYLE_MEDIA_REPLACES_STYLE_MEDIA_ID (REPLACES_STYLE_MEDIA_ID),
-  KEY IX_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_ID (FILE_REVIEWED_BY_ADMIN_ID),
+  KEY IX_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_USER_ID (FILE_REVIEWED_BY_ADMIN_USER_ID),
   KEY IX_PRD_STYLE_MEDIA_FILE_RETAIN_UNTIL_AT (FILE_RETAIN_UNTIL_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='스타일 이미지·영상 | Style Image and Video Media | 스타일 단위 미디어 파일 1개 = 1행. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 DETAIL (12 C). 파일 종류(이미지·영상)는 MEDIA_KIND_CD, 쇼핑몰 배치 역할은 MEDIA_TYPE_CD이고 유형이 NULL이면 쇼핑몰에 놓지 않는 광고·SNS 전용 파일이다 (PC-167 A, 상품 결정 11 C 변경). 파일 컬럼은 등록 뒤 고치지 않고, 파일을 바꾸면 교체 대상을 채운 새 행을 만든다 (PC-171 A). 쇼핑몰 밖 게시 건은 PRD_STYLE_MEDIA_USAGE (PC-176 A).';
 -- [APP] 컬러칩 교체 통과 트랜잭션은 스타일 컬러 행을 잠근 뒤 옛 행 논리 삭제 → 새 행 통과 순서 (PC-270 A)
@@ -559,7 +559,7 @@ CREATE TABLE PRD_PRICE_HIST (
   APPLIED_AT DATETIME(6) NULL COMMENT '캐시 반영 일시 | Cache Applied At | 스케줄러가 실제로 캐시에 반영한 시각. 적용 시작이 지났는데 NULL이고 철회되지 않았으며 작성 중·결재 대기가 아닌 요청의 행은 반영 실패로 감시한다 (PC-63 A, PC-69 A, 문구 PC-82 A). 실제 화면 반영 시각 증빙 (PC-50 A). 시점 가격은 예정 시각이 아니라 이 실제 반영 시각 기준이다 (PC-67).',
   ENDED_AT DATETIME(6) NULL COMMENT '실제 종료 일시 | Actually Ended At | 이 행이 실제로 끝난 시각. 같은 대상·같은 종류의 다음 행이 반영될 때 그 반영 시각으로 채운다. 컬러 판매가 행이 종료 시각에 이르러 스타일 전체 판매가로 돌아갈 때는 스케줄러가 그 시각에 채우고, 같은 트랜잭션에서 컬러 가격 캐시를 바꾼다 (PC-119 A). NULL이면 아직 적용 중이거나 반영 전. 판매가 행이 반영됐고(APPLIED_AT NOT NULL) 적용 종료 일시가 지났는데 이 값이 NULL이고 철회되지 않았으면(다음 행이 철회돼 반영되지 못함) 반영 실패 감시가 MD에게 종료 지연으로 알리고, 가격은 자동으로 바꾸지 않는다. 반영되지 않은 행은 APPLIED_AT의 반영 실패 감시만 잡는다 (PC-286 A, PC-289 A). 시점 가격 조회: APPLIED_AT <= t AND (ENDED_AT IS NULL OR t < ENDED_AT) (컬럼 검토 PC-67 C).',
   WITHDRAWN_AT DATETIME(6) NULL COMMENT '적용 전 철회 일시 | Withdrawn Before Application At | 관리자가 반영 전에 이 행을 거둬들인 시각 (입력 오류, 계획 변경, 할인 연장 때 복귀 행만 철회 등). 원장이라 지우지 않고 표시한다. 가격 변경 요청 전체 철회면 그 요청의 철회 정보를 복사한다 (PC-57 D, PC-57-1 A). MD가 반영 전 스타일 전체 특가 행을 철회하면(행 단위·요청 단위) 같은 트랜잭션에서 그 특가의 복귀 행(같은 저장 + 연장 복귀 행, 다른 요청 포함)을 같은 사유·관리자로 함께 철회하고, 철회 화면에 함께 철회될 복귀 행 목록을 보여 준다. 예: 12-12 시작 니트 특가를 12-10에 철회하면 12-14 복귀 행도 철회된다 (PC-292 A). 이 규칙은 철회 경로와 상관없이 적용한다: 반영 전 특가 행이 어떤 경로로든(자동 철회, MD 철회, 반려, 결재 기한 경과, 다른 변경으로 대체) 철회되면 그 특가의 반영 전 복귀 행을 같은 사유·관리자로 함께 철회한다 (PC-293 A).',
-  WITHDRAWN_BY_ADMIN_ID BIGINT NULL COMMENT '철회 관리자 식별 번호 | Withdrawing Administrator Identifier | 시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).',
+  WITHDRAWN_BY_ADMIN_USER_ID BIGINT NULL COMMENT '철회 관리자 식별 번호 | Withdrawing Administrator Identifier | 시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).',
   PRICE_WITHDRAWAL_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '철회 사유 코드 | Withdrawal Reason Code',
   PRICE_WITHDRAWAL_REASON_CN VARCHAR(334) NULL COMMENT '철회 상세 사유 | Withdrawal Reason Detail | 사유 코드가 기타(OTHER)이면 필수.',
   SUPERSEDED_BY_PRICE_HIST_ID BIGINT NULL COMMENT '대체한 가격 이력 식별 번호 | Superseding Price History Identifier | 다른 요청과 기간이 겹쳐 “기존 예약 철회”를 골랐을 때, 이 행을 대체한 새 행. 반영 전 스타일 전체 특가 행이 이렇게 대체되면 그 특가의 복귀 행(같은 저장 + 연장 복귀 행)도 사유 SUPERSEDED와 같은 대체 행으로 함께 철회한다 (PC-293 A). 저장 전에 겹치는 스타일 목록을 보여 주고 MD가 스타일마다 “이번 요청에서 제외” 또는 “기존 예약 철회”를 고른다. 겹침 검사에는 결재 대기 행도 포함한다 (PC-58 A). 자기 행을 가리키지 않는지는 애플리케이션이 넣고 고칠 때 검사하고, 매일 검증 배치가 확인한다. MySQL CHECK는 AUTO_INCREMENT 컬럼(자기 ID)을 쓸 수 없어 CHECK를 두지 않는다 (PC-118 A, 주문 OC-253 A와 같음).',
@@ -586,7 +586,7 @@ CREATE TABLE PRD_PRICE_HIST (
   CONSTRAINT CK_PRD_PRICE_HIST_MARKDOWN_ROUND CHECK (PRICE_CHANGE_REASON_CD <> 'MARKDOWN' OR MARKDOWN_ROUND_SN >= 1),
   CONSTRAINT CK_PRD_PRICE_HIST_CORRECTION_RESTORE CHECK ((PRICE_CHANGE_REASON_CD = 'CORRECTION') = (CORRECTED_PRICE_HIST_ID IS NOT NULL) AND (PRICE_CHANGE_REASON_CD = 'RESTORE') = (PREVIOUS_PRICE_HIST_ID IS NOT NULL)),
   CONSTRAINT CK_PRD_PRICE_HIST_EXTENDED_RESTORE CHECK ((REPLACED_RESTORE_PRICE_HIST_ID IS NULL OR EXTENDED_SALE_PRICE_HIST_ID IS NOT NULL) AND (EXTENDED_SALE_PRICE_HIST_ID IS NULL OR PRICE_CHANGE_REASON_CD = 'RESTORE')),
-  CONSTRAINT CK_PRD_PRICE_HIST_WITHDRAWN CHECK ((WITHDRAWN_AT IS NULL) = (PRICE_WITHDRAWAL_REASON_CD IS NULL) AND (WITHDRAWN_AT IS NULL OR (PRICE_WITHDRAWAL_REASON_CD IN ('APPROVAL_EXPIRED', 'DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED') AND WITHDRAWN_BY_ADMIN_ID IS NULL) OR (PRICE_WITHDRAWAL_REASON_CD NOT IN ('APPROVAL_EXPIRED', 'DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED') AND WITHDRAWN_BY_ADMIN_ID IS NOT NULL))),
+  CONSTRAINT CK_PRD_PRICE_HIST_WITHDRAWN CHECK ((WITHDRAWN_AT IS NULL) = (PRICE_WITHDRAWAL_REASON_CD IS NULL) AND (WITHDRAWN_AT IS NULL OR (PRICE_WITHDRAWAL_REASON_CD IN ('APPROVAL_EXPIRED', 'DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED') AND WITHDRAWN_BY_ADMIN_USER_ID IS NULL) OR (PRICE_WITHDRAWAL_REASON_CD NOT IN ('APPROVAL_EXPIRED', 'DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED') AND WITHDRAWN_BY_ADMIN_USER_ID IS NOT NULL))),
   CONSTRAINT CK_PRD_PRICE_HIST_WITHDRAWAL_REASON_CN CHECK (PRICE_WITHDRAWAL_REASON_CD <> 'OTHER' OR PRICE_WITHDRAWAL_REASON_CN IS NOT NULL),
   CONSTRAINT CK_PRD_PRICE_HIST_SUPERSEDED CHECK ((PRICE_WITHDRAWAL_REASON_CD IS NOT NULL AND PRICE_WITHDRAWAL_REASON_CD = 'SUPERSEDED') = (SUPERSEDED_BY_PRICE_HIST_ID IS NOT NULL)),
   CONSTRAINT CK_PRD_PRICE_HIST_APPLIED_NOT_WITHDRAWN CHECK (APPLIED_AT IS NULL OR WITHDRAWN_AT IS NULL),
@@ -601,7 +601,7 @@ CREATE TABLE PRD_PRICE_HIST (
   KEY IX_PRD_PRICE_HIST_SKU_ID_APPLY_START_AT (SKU_ID, APPLY_START_AT),
   KEY IX_PRD_PRICE_HIST_CORRECTED_PRICE_HIST_ID (CORRECTED_PRICE_HIST_ID),
   KEY IX_PRD_PRICE_HIST_PREVIOUS_PRICE_HIST_ID (PREVIOUS_PRICE_HIST_ID),
-  KEY IX_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_ID (WITHDRAWN_BY_ADMIN_ID),
+  KEY IX_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_USER_ID (WITHDRAWN_BY_ADMIN_USER_ID),
   KEY IX_PRD_PRICE_HIST_SUPERSEDED_BY_PRICE_HIST_ID (SUPERSEDED_BY_PRICE_HIST_ID),
   UNIQUE KEY UK_PRD_PRICE_HIST_PRICE_HIST_ID_STYLE_ID (PRICE_HIST_ID, STYLE_ID),
   KEY IX_PRD_PRICE_HIST_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, STYLE_COLOR_ID),
@@ -617,7 +617,7 @@ CREATE TABLE PRD_PRICE_CHANGE_REQUEST (
   PRICE_CHANGE_DESC VARCHAR(667) NULL COMMENT '가격 변경 요청 설명 | Price Change Request Description | 맥락 설명 (재고 소진 특가, 기획전 연계 등). 변경 사유는 헤더에 두지 않고 이력 행에만 둔다. 요청 목록을 사유로 거를 때는 이력 행을 조회한다 (컬럼 검토 PC-54 A).',
   TARGET_STYLE_CNT INT NOT NULL DEFAULT 0 COMMENT '가격 변경 요청 대상 스타일 수 | Price Change Request Target Style Count | 이 요청의 가격 이력 행과 종료 변경 행(PRD_PRICE_END_CHANGE, PC-120 A)에 들어 있는 서로 다른 스타일 수. 1이면 단건, 2 이상이면 대량 변경이다. 요청 목록의 단건·대량 필터와 결재 화면의 영향 규모 표시에 쓴다. 작성 중에는 저장 때마다 다시 계산하고 요청 완료 때 확정한다 (컬럼 검토 PC-83 A).',
   TARGET_PRICE_ROW_CNT INT NOT NULL DEFAULT 0 COMMENT '가격 변경 요청 대상 가격 이력 행 수 | Price Change Request Target Price History Row Count | 이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두)와 종료 변경 행(PRD_PRICE_END_CHANGE) 수의 합. 컬러 특가 연장만 있는 요청도 0이 아니다 (PC-120 A). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 TARGET_STYLE_CNT와 같다 (PC-83 A로 TARGET_CNT에서 이름 변경).',
-  REQUESTED_BY_ADMIN_ID BIGINT NOT NULL COMMENT '가격 변경 요청 관리자 식별 번호 | Price Change Requesting Administrator Identifier',
+  REQUESTED_BY_ADMIN_USER_ID BIGINT NOT NULL COMMENT '가격 변경 요청 관리자 식별 번호 | Price Change Requesting Administrator Identifier',
   PRICE_CHANGE_REQUEST_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'DRAFT' COMMENT '가격 변경 요청 진행 상태 코드 | Price Change Request Progress Status Code | 작성 중이면 가격 행을 나눠 만들 수 있다. 작성 중인 요청의 가격 행은 반영·기간 겹침 검사(PC-58)·캐시에서 빼고, 요청 완료로 바꿀 때 겹침 검사와 결재 필요 여부 계산을 한다 (컬럼 검토 PC-69 A).',
   REQUESTED_AT DATETIME(6) NULL COMMENT '가격 변경 요청 일시 | Price Change Request Requested At | 요청 완료로 바꾼 시각. 작성 중이면 NULL (PC-69 A).',
   MAX_REQUESTED_DISCOUNT_RT INT NULL COMMENT '요청 안 최대 할인율 (%) | Maximum Requested Discount Rate | 요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율과 종료 변경 연장 행의 연장 구간 최대 할인율(PRD_PRICE_END_CHANGE.EXTENDED_MAX_DISCOUNT_RT) 중 큰 값 (컬럼 검토 PC-70 A, PC-189 A). 스타일 전체 특가 연장은 새 복귀 행(정가 금액, 0%)이 아니라 연장 대상 판매가 행의 연장 구간(기존 종료 ~ 새 종료) 최대 할인율을 넣는다 (PC-281 A). 정가 행이 있으면 새 정가 구간에 걸치는 판매가 행(반영 중·예약·결재 대기, 다른 요청 포함)의 새 정가 대비 할인율도 넣는다 (PC-268 A). 결재 화면 표시용 값이고, 승인·반영 때 비교는 스타일별 결재 근거(APPROVAL_BASIS_JSON)의 정확한 값으로 한다 (PC-267 A, PC-275 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A). 판매가가 정가의 1% 미만이면(정가 100,000원, 판매가 500원 = 99.5%) 올림 값이 100이라 이 컬럼만 0~100이다. 정책 한도(MAX_DISCOUNT_RT, 0~99)와 결재 판단식은 그대로다 (PC-123 A).',
@@ -626,13 +626,13 @@ CREATE TABLE PRD_PRICE_CHANGE_REQUEST (
   APPROVAL_BASIS_JSON JSON NULL COMMENT '스타일별 결재 근거 | Per-Style Approval Basis JSON | 요청 완료 때 계산해 채우고 고치지 않는다. 할인율을 계산한 스타일마다 원소 1개: 스타일 ID, 최대 할인율(소수 둘째 자리, 결재 화면 표시용), 그 값이 나온 판매가 행·근거 정가 행 ID, 적용 한도와 출처(스타일 지정·회사 기본), 한도 초과 여부. 이 요청의 판매가 행, 정가 행이 걸치는 판매가 행(다른 요청 포함, PC-268 A), 종료 변경 연장 행, 스타일 전체 특가 연장 복귀 행(연장 구간의 최대 할인율, PC-281 A)의 스타일을 모두 담는다. 승인 트랜잭션과 반영 스케줄러는 스타일마다 다시 계산해, 할인율이 요청 때보다 크거나 한도 초과가 아니던 스타일이 한도를 넘으면 막는다. 크기 비교는 저장한 할인율이 아니라 원소의 판매가 행·근거 정가 행 금액으로 나눗셈 없이 한다: 새 판매가 × 요청 때 정가 < 요청 때 판매가 × 새 정가이면 커진 것이다. 예: 129,000원·69,000원 그대로면 46.51 저장 값과 달라도 같다고 판정 (PC-280 A). 예: 코트 60%(한도 30%, 초과)·니트 30%(한도 35%) 요청에서 니트가 45%가 되면 요청 최대 60%는 그대로여도 승인하지 않는다 (PC-275 A). 요청 최대 할인율·한도 초과 스타일 수는 결재 화면 표시용 요약이다. 340개 스타일 일괄 요청이면 원소 340개.',
   APPROVAL_REQUIRED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '가격 변경 요청 결재 필요 여부 | Price Change Request Approval Required Flag | 이 요청에 최대 허용 할인율(PRD_STYLE.MAX_DISCOUNT_RT, NULL이면 정책값)을 넘는 행(판매가 행, 종료 변경 연장 행, 정가 행이 걸치는 판매가 행(PC-268 A), 스타일 전체 특가 연장의 연장 구간(PC-281 A))이 하나라도 있으면 Y. 앞당기기·처음 종료 정하기 행은 한도 검사를 하지 않는다 (PC-189 A). 저장 때 애플리케이션이 계산한다 (PC-48 재확인 A, PC-35 A 변경).',
   PRICE_CHANGE_APPROVAL_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'NOT_REQUIRED' COMMENT '가격 변경 요청 결재 상태 코드 | Price Change Request Approval Status Code | 결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 APPROVAL_REJECTED, 철회 관리자 = 결재자). 반려·결재 기한 경과로 반영 전 스타일 전체 특가 행이 철회되면 다른 요청의 연장 복귀 행도 같은 사유·관리자로 함께 철회하고, 그 요청의 상태는 바꾸지 않는다 (PC-293 A). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작, 종료 변경 행의 가장 이른 반영 마감 APPLY_DEADLINE_AT, 이 요청이 종료 일시를 바꾸는 스타일 전체 판매가 행의 지금 종료 일시 중 가장 이른 쪽, PC-185 A, PC-277 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(EXPIRED)로 바꾸고 행을 철회한다 (사유 APPROVAL_EXPIRED, 철회 관리자 NULL) (컬럼 검토 PC-63 A). 승인 트랜잭션은 대상 스타일 행을 잠근 뒤 이 요청의 판매가 행과 정가 행이 걸치는 판매가 행의 할인율을 그 시점 정가 행으로 다시 계산한다. 스타일별 결재 근거(APPROVAL_BASIS_JSON)의 근거 행 금액으로 비교해(PC-280 A) 할인율이 커지거나 한도 초과가 새로 생긴 스타일이 하나라도 있으면 승인할 수 없고 (PC-275 A), MD가 요청을 철회(사유 DISCOUNT_BASIS_CHANGED)한 뒤 다시 요청한다. 예: 니트 네이비 특가 58,000원(정가 100,000원, 42%) 결재 대기 중 정가 116,000원이 예약되면 50%라 승인 불가. 종료 변경 행은 반영 때 따로 다시 계산한다(PRD_PRICE_END_CHANGE) (PC-267 A).',
-  APPROVED_BY_ADMIN_ID BIGINT NULL COMMENT '가격 변경 요청 결재 관리자 식별 번호 | Price Change Request Approving Administrator Identifier | 승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.',
+  APPROVED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '가격 변경 요청 결재 관리자 식별 번호 | Price Change Request Approving Administrator Identifier | 승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.',
   APPROVAL_DECIDED_AT DATETIME(6) NULL COMMENT '가격 변경 요청 결재 처리 일시 | Price Change Request Approval Decided At',
   APPROVAL_COMMENT_CN VARCHAR(334) NULL COMMENT '가격 변경 요청 결재 의견 | Price Change Request Approval Comment | 반려면 필수(반려 사유), 승인이면 선택(조건부 승인 의견 등) (컬럼 검토 PC-72 A).',
   UPLOAD_FILE_URL VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '엑셀 업로드 원본 파일 경로 | Upload Source File Path | 엑셀로 올린 요청이면 원본 파일의 저장소 상대 경로. NULL이면 화면 입력 또는 시스템. 오입력 사고 때 원본 확인용 (컬럼 검토 PC-73 A). 상품 미디어(PRD_STYLE_MEDIA.MEDIA_URL)와 같은 파일 저장소에 두고 분류어도 맞췄다 (PC-84 A로 UPLOAD_FILE_PATH_VAL에서 이름 변경). 파일은 가격 이력처럼 지우지 않는다. 개인정보가 없어 파기 의무가 없고, 가격 이력 행이 어떻게 만들어졌는지 보여 주는 보조 증빙이다 (PC-85 A).',
   UPLOAD_FILE_HASH BINARY(32) NULL COMMENT '엑셀 업로드 원본 파일 해시 | Upload Source File Hash | SHA-256. 파일 위변조 확인 (PC-73 A).',
   WITHDRAWN_AT DATETIME(6) NULL COMMENT '가격 변경 요청 전체 적용 전 철회 일시 | Price Change Request Withdrawn Before Application At | 요청 전체를 거둬들인 사실. 아직 반영되지 않은 행만 철회되고, 각 행(가격 이력 행과 종료 변경 행, PC-183 A)에 같은 철회 정보를 복사한다. 일부 행만 철회하면 이 컬럼은 바뀌지 않는다 (컬럼 검토 PC-57 D). “예약 취소”는 고객 예약 판매와 헷갈려 “적용 전 철회”로 바꿨다 (PC-57-1 A).',
-  WITHDRAWN_BY_ADMIN_ID BIGINT NULL COMMENT '가격 변경 요청 전체 철회 관리자 식별 번호 | Price Change Request Withdrawing Administrator Identifier',
+  WITHDRAWN_BY_ADMIN_USER_ID BIGINT NULL COMMENT '가격 변경 요청 전체 철회 관리자 식별 번호 | Price Change Request Withdrawing Administrator Identifier',
   PRICE_WITHDRAWAL_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '가격 변경 요청 전체 철회 사유 코드 | Price Change Request Withdrawal Reason Code | 회원 탈퇴 사유(WITHDRAWAL_REASON)와 구분하려고 PRICE_를 붙였다.',
   PRICE_WITHDRAWAL_REASON_CN VARCHAR(334) NULL COMMENT '가격 변경 요청 전체 철회 상세 사유 | Price Change Request Withdrawal Reason Detail | 사유 코드가 기타(OTHER)이면 필수.',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
@@ -654,23 +654,23 @@ CREATE TABLE PRD_PRICE_CHANGE_REQUEST (
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_APPROVAL_REQUIRED CHECK ((APPROVAL_REQUIRED_YN = 'N') = (PRICE_CHANGE_APPROVAL_STATUS_CD = 'NOT_REQUIRED')),
-  CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_APPROVAL_DECIDED CHECK ((PRICE_CHANGE_APPROVAL_STATUS_CD IN ('APPROVED', 'REJECTED') AND APPROVED_BY_ADMIN_ID IS NOT NULL AND APPROVAL_DECIDED_AT IS NOT NULL) OR (PRICE_CHANGE_APPROVAL_STATUS_CD = 'EXPIRED' AND APPROVED_BY_ADMIN_ID IS NULL AND APPROVAL_DECIDED_AT IS NOT NULL) OR (PRICE_CHANGE_APPROVAL_STATUS_CD NOT IN ('APPROVED', 'REJECTED', 'EXPIRED') AND APPROVED_BY_ADMIN_ID IS NULL AND APPROVAL_DECIDED_AT IS NULL)),
+  CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_APPROVAL_DECIDED CHECK ((PRICE_CHANGE_APPROVAL_STATUS_CD IN ('APPROVED', 'REJECTED') AND APPROVED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVAL_DECIDED_AT IS NOT NULL) OR (PRICE_CHANGE_APPROVAL_STATUS_CD = 'EXPIRED' AND APPROVED_BY_ADMIN_USER_ID IS NULL AND APPROVAL_DECIDED_AT IS NOT NULL) OR (PRICE_CHANGE_APPROVAL_STATUS_CD NOT IN ('APPROVED', 'REJECTED', 'EXPIRED') AND APPROVED_BY_ADMIN_USER_ID IS NULL AND APPROVAL_DECIDED_AT IS NULL)),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_REJECT_COMMENT CHECK (PRICE_CHANGE_APPROVAL_STATUS_CD <> 'REJECTED' OR APPROVAL_COMMENT_CN IS NOT NULL),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_REQUESTED CHECK ((PRICE_CHANGE_REQUEST_STATUS_CD = 'REQUESTED') = (REQUESTED_AT IS NOT NULL) AND (PRICE_CHANGE_REQUEST_STATUS_CD <> 'DRAFT' OR (APPROVAL_REQUIRED_YN = 'N' AND PRICE_CHANGE_APPROVAL_STATUS_CD = 'NOT_REQUIRED'))),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_LIMIT_SUMMARY CHECK (PRICE_CHANGE_REQUEST_STATUS_CD = 'DRAFT' OR (MAX_REQUESTED_DISCOUNT_RT IS NOT NULL AND OVER_LIMIT_STYLE_CNT IS NOT NULL AND REQUEST_DEFAULT_MAX_DISCOUNT_RT IS NOT NULL AND (APPROVAL_REQUIRED_YN = 'Y') = (OVER_LIMIT_STYLE_CNT > 0))),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_OVER_LIMIT_CNT CHECK (OVER_LIMIT_STYLE_CNT <= TARGET_STYLE_CNT),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_UPLOAD_FILE CHECK ((UPLOAD_FILE_URL IS NULL) = (UPLOAD_FILE_HASH IS NULL)),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_TARGET_CNT CHECK (TARGET_STYLE_CNT <= TARGET_PRICE_ROW_CNT AND (PRICE_CHANGE_REQUEST_STATUS_CD = 'DRAFT' OR TARGET_STYLE_CNT >= 1)),
-  CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_NOT_SELF_APPROVAL CHECK (APPROVED_BY_ADMIN_ID <> REQUESTED_BY_ADMIN_ID),
-  CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN CHECK ((WITHDRAWN_AT IS NULL) = (PRICE_WITHDRAWAL_REASON_CD IS NULL) AND (WITHDRAWN_AT IS NULL OR (PRICE_WITHDRAWAL_REASON_CD = 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_ID IS NULL) OR (PRICE_WITHDRAWAL_REASON_CD <> 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_ID IS NOT NULL))),
+  CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_NOT_SELF_APPROVAL CHECK (APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID),
+  CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN CHECK ((WITHDRAWN_AT IS NULL) = (PRICE_WITHDRAWAL_REASON_CD IS NULL) AND (WITHDRAWN_AT IS NULL OR (PRICE_WITHDRAWAL_REASON_CD = 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_USER_ID IS NULL) OR (PRICE_WITHDRAWAL_REASON_CD <> 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_USER_ID IS NOT NULL))),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_WITHDRAWAL_REASON_CN CHECK (PRICE_WITHDRAWAL_REASON_CD <> 'OTHER' OR PRICE_WITHDRAWAL_REASON_CN IS NOT NULL),
   CONSTRAINT CK_PRD_PRICE_CHANGE_REQUEST_NO_AUTO_WITHDRAWAL CHECK (PRICE_WITHDRAWAL_REASON_CD NOT IN ('DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED')),
   UNIQUE KEY UK_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_NO (PRICE_CHANGE_REQUEST_NO),
   KEY IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_APPROVAL_STATUS_CD (PRICE_CHANGE_APPROVAL_STATUS_CD),
   KEY IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_STATUS_CD (PRICE_CHANGE_REQUEST_STATUS_CD),
-  KEY IX_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_ID (REQUESTED_BY_ADMIN_ID),
-  KEY IX_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_ID (APPROVED_BY_ADMIN_ID),
-  KEY IX_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_ID (WITHDRAWN_BY_ADMIN_ID)
+  KEY IX_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_USER_ID (REQUESTED_BY_ADMIN_USER_ID),
+  KEY IX_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_USER_ID (APPROVED_BY_ADMIN_USER_ID),
+  KEY IX_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_USER_ID (WITHDRAWN_BY_ADMIN_USER_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위) | Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal) | 가격 변경 요청 1건 = 1행. 스타일 1개짜리 단건 변경이든 340개짜리 대량 변경이든 모두 요청 1건이고, 요청으로 생긴 가격 행은 PRD_PRICE_HIST에 있다 (요청은 이 테이블, 가격은 가격 이력). 단건·대량 여부는 대상 스타일 수(TARGET_STYLE_CNT)로 안다 (컬럼 검토 PC-55 재확인 A, PC-83 A). 예: “24 FW 시즌오프 1차 마크다운, 스타일 340개” 1행, “스타일 A 오류 정정” 1행. 최대 할인율을 넘는 행이 있는 요청만 결재를 거치고, 승인 전에는 스케줄러가 반영하지 않는다 (PC-48 재확인 A). 신규 스타일의 최초 가격(INITIAL)도 요청 1건이고 판매 등록 검수 승인과 별개다. 출시 할인으로 한도를 넘으면 결재 대상이다 (컬럼 검토 PC-74 A). 최초 가격 요청은 판매 등록 검수 승인 전에 승인·반영되어야 한다 (PC-75 A). 요청한 뒤에는 가격 행의 금액·시작 시각을 고칠 수 없고 철회만 할 수 있다. 바꾸려면 철회하고 새 요청을 만든다. 종료 시각 변경도 새 요청으로 하며, 새 종료 기준으로 한도를 다시 검사해 넘으면 결재를 받는다 (PC-71 A). 복귀 행이 없는 컬러 판매가 행의 종료 변경은 하위 테이블 PRD_PRICE_END_CHANGE에 둔다 (PC-120 A).';
 
 CREATE TABLE PRD_PRICE_END_CHANGE (
@@ -698,7 +698,7 @@ CREATE TABLE PRD_PRICE_END_CHANGE (
   OBSERVED_APPLY_END_AT DATETIME(6) NULL COMMENT '충돌 때 본 대상 종료 일시 | Observed Apply End At on Conflict | 사유가 기준값 변경(BASE_CHANGED)일 때 반영 시점 대상 행의 APPLY_END_AT. 대상 행이 종료 없음이면 NULL일 수 있다. 다른 사유면 NULL(CHECK) (PC-184 A).',
   OBSERVED_END_CHANGE_REQUEST_ID BIGINT NULL COMMENT '충돌 때 본 직전 종료 변경 요청 식별 번호 | Observed Previous Apply End Change Request Identifier | 사유가 기준값 변경일 때 반영 시점 대상 행의 APPLY_END_CHANGE_REQUEST_ID. 결재자가 "요청 때는 11-20(직전 요청 없음), 반영 때는 11-20(요청 C)"을 바로 본다. 다른 사유면 NULL(CHECK) (PC-184 A).',
   WITHDRAWN_AT DATETIME(6) NULL COMMENT '종료 변경 적용 전 철회 일시 | Apply End Change Withdrawn At | 이 행만 거둬들이거나(30개 중 네이비만), 요청 전체 철회·반려·결재 기한 경과를 복사한 시각. 상태가 WITHDRAWN일 때만 값이 있다(CHECK). 반영된 행은 철회할 수 없다 (가격 이력과 같은 방식, PC-183 A).',
-  WITHDRAWN_BY_ADMIN_ID BIGINT NULL COMMENT '종료 변경 철회 관리자 식별 번호 | Apply End Change Withdrawing Administrator Identifier | 결재 기한 경과(APPROVAL_EXPIRED)만 NULL. 반려면 결재자 (PC-183 A).',
+  WITHDRAWN_BY_ADMIN_USER_ID BIGINT NULL COMMENT '종료 변경 철회 관리자 식별 번호 | Apply End Change Withdrawing Administrator Identifier | 결재 기한 경과(APPROVAL_EXPIRED)만 NULL. 반려면 결재자 (PC-183 A).',
   PRICE_WITHDRAWAL_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '종료 변경 철회 사유 코드 | Apply End Change Withdrawal Reason Code | 가격 이력 PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 다른 변경으로 대체(SUPERSEDED)와 할인 연장(DISCOUNT_EXTENDED)은 가격 행 전용이라 CHECK로 막는다 (PC-183 A).',
   PRICE_WITHDRAWAL_REASON_CN VARCHAR(334) NULL COMMENT '종료 변경 철회 상세 사유 | Apply End Change Withdrawal Reason Detail | 사유 코드가 기타(OTHER)이면 필수.',
   RETRY_OF_PRICE_END_CHANGE_ID BIGINT NULL COMMENT '재요청의 원래 종료 변경 식별 번호 | Original Apply End Change Identifier of Retry | 반영하지 않았거나(NOT_APPLIED) 철회된 행을 새 요청으로 다시 올릴 때 원래 행. NULL = 첫 요청. 원래 행의 상태, 다른 요청 소속, 자기 자신이 아닌지는 애플리케이션 검사 + 매일 검증 배치(AUTO_INCREMENT 컬럼은 CHECK에 쓸 수 없음, PC-118 A) (PC-190 A).',
@@ -727,14 +727,14 @@ CREATE TABLE PRD_PRICE_END_CHANGE (
   CONSTRAINT CK_PRD_PRICE_END_CHANGE_STATUS CHECK ((END_CHANGE_STATUS_CD = 'APPLIED') = (APPLIED_AT IS NOT NULL) AND (END_CHANGE_STATUS_CD = 'NOT_APPLIED') = (APPLY_FAILED_AT IS NOT NULL) AND (END_CHANGE_STATUS_CD = 'WITHDRAWN') = (WITHDRAWN_AT IS NOT NULL)),
   CONSTRAINT CK_PRD_PRICE_END_CHANGE_APPLY_FAILED CHECK ((APPLY_FAILED_AT IS NULL) = (APPLY_FAILURE_REASON_CD IS NULL)),
   CONSTRAINT CK_PRD_PRICE_END_CHANGE_OBSERVED CHECK ((APPLY_FAILURE_REASON_CD IS NOT NULL AND APPLY_FAILURE_REASON_CD = 'BASE_CHANGED') OR (OBSERVED_APPLY_END_AT IS NULL AND OBSERVED_END_CHANGE_REQUEST_ID IS NULL)),
-  CONSTRAINT CK_PRD_PRICE_END_CHANGE_WITHDRAWN CHECK ((WITHDRAWN_AT IS NULL) = (PRICE_WITHDRAWAL_REASON_CD IS NULL) AND (WITHDRAWN_AT IS NULL OR (PRICE_WITHDRAWAL_REASON_CD = 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_ID IS NULL) OR (PRICE_WITHDRAWAL_REASON_CD <> 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_ID IS NOT NULL)) AND PRICE_WITHDRAWAL_REASON_CD NOT IN ('SUPERSEDED', 'DISCOUNT_EXTENDED', 'DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED') AND (PRICE_WITHDRAWAL_REASON_CD <> 'OTHER' OR PRICE_WITHDRAWAL_REASON_CN IS NOT NULL)),
+  CONSTRAINT CK_PRD_PRICE_END_CHANGE_WITHDRAWN CHECK ((WITHDRAWN_AT IS NULL) = (PRICE_WITHDRAWAL_REASON_CD IS NULL) AND (WITHDRAWN_AT IS NULL OR (PRICE_WITHDRAWAL_REASON_CD = 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_USER_ID IS NULL) OR (PRICE_WITHDRAWAL_REASON_CD <> 'APPROVAL_EXPIRED' AND WITHDRAWN_BY_ADMIN_USER_ID IS NOT NULL)) AND PRICE_WITHDRAWAL_REASON_CD NOT IN ('SUPERSEDED', 'DISCOUNT_EXTENDED', 'DISCOUNT_BASIS_AUTO_WITHDRAWN', 'APPLY_PERIOD_EXPIRED') AND (PRICE_WITHDRAWAL_REASON_CD <> 'OTHER' OR PRICE_WITHDRAWAL_REASON_CN IS NOT NULL)),
   UNIQUE KEY UK_PRD_PRICE_END_CHANGE_PRICE_CHANGE_REQUEST_ID_PRICE_HIST_ID (PRICE_CHANGE_REQUEST_ID, PRICE_HIST_ID),
   KEY IX_PRD_PRICE_END_CHANGE_PRICE_HIST_ID (PRICE_HIST_ID),
   KEY IX_PRD_PRICE_END_CHANGE_END_CHANGE_STATUS_CD (END_CHANGE_STATUS_CD),
   KEY IX_PRD_PRICE_END_CHANGE_BEFORE_END_CHANGE_REQUEST_ID (BEFORE_END_CHANGE_REQUEST_ID),
   KEY IX_PRD_PRICE_END_CHANGE_OBSERVED_END_CHANGE_REQUEST_ID (OBSERVED_END_CHANGE_REQUEST_ID),
   KEY IX_PRD_PRICE_END_CHANGE_DISCOUNT_BASIS_LIST_PRICE_HIST_ID (DISCOUNT_BASIS_LIST_PRICE_HIST_ID),
-  KEY IX_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_ID (WITHDRAWN_BY_ADMIN_ID),
+  KEY IX_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_USER_ID (WITHDRAWN_BY_ADMIN_USER_ID),
   KEY IX_PRD_PRICE_END_CHANGE_RETRY_OF_PRICE_END_CHANGE_ID (RETRY_OF_PRICE_END_CHANGE_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상) | Price Apply End Change (Color Special Price Extension and Early End) | 가격 변경 요청 안에서 컬러 판매가 행의 종료 일시를 바꾸는 행 1개 = 1행 (컬럼 검토 PC-120 A, PC-181 A로 별도 테이블 유지). 스타일 전체 판매가 행은 새 복귀 행(적용 시작 = 새 종료 일시)이 변경 내용을 가지지만, 컬러 판매가 행은 복귀 행이 없어(PC-119 A) 결재 대기 중 "어느 행을 언제로" 바꾸는지 여기에 둔다. 예: 네이비 특가(11-07 종료)를 11-14로 연장하는 요청이 한도를 넘어 결재 대기면 이 행이 대상 행과 11-07 → 11-14를 가진다. 컬러 30개를 함께 연장하면 요청 1건에 이 행 30개다. 요청 완료 때 연장 구간(지금 종료 ~ 새 종료)도 기간 겹침 검사(PC-58 A, 결재 대기 행 포함)를 하고, 같은 컬러의 다른 특가 예약과 겹치는 행은 이번 요청에서 뺀다. 연장을 살리려면 MD가 다른 예약을 그 요청에서 먼저 철회한다 (PC-186 A). 반영(결재 불필요면 요청 완료 때, 결재가 필요하면 승인 트랜잭션 안에서)은 스타일 행을 잠근 뒤 대상 행의 지금 종료 일시와 마지막 종료 변경 요청이 이 행의 변경 전 값·직전 종료 변경 요청과 같은지(<=>, NULL끼리 같음) 확인하고(PC-184 A), 반영 마감 전인지, 대상 행이 끝나거나 철회되지 않았는지, 다른 특가와 겹치지 않는지 다시 본다. 연장 행이면 그 시점 정가 행으로 연장 구간 최대 할인율과 적용 한도를 다시 계산해, 결재 근거(EXTENDED_MAX_DISCOUNT_RT)보다 크거나 결재 없이 완료된 행(OVER_LIMIT_YN = N)이 한도를 넘게 되면 반영하지 않는다(DISCOUNT_BASIS_CHANGED). 요청 당시 근거 컬럼은 고치지 않는다 (PC-267 A). 모두 맞으면 대상 행의 APPLY_END_AT, ORIGINAL_APPLY_END_AT(처음 바꿀 때만), APPLY_END_CHANGE_REQUEST_ID, APPLY_END_CHANGED_AT과 이 행의 상태 APPLIED·반영 일시를 함께 쓴다 (PC-71 A, PC-66 A). 하나라도 다르면 이 행만 반영하지 않음(NOT_APPLIED)으로 끝내고 사유를 남긴다. 자동으로 다시 하지 않고, 새 요청으로 다시 하며 재요청 행이 이 행을 가리킨다 (PC-182 A, PC-190 A, PC-191 A).';
 -- [NOTE] 정의서의 근거 6개 중 OVER_LIMIT_YN은 NOT NULL(기본값) 컬럼이라 함께 NULL 검사에서 빼고 5개로 씀
@@ -759,8 +759,8 @@ CREATE TABLE PRD_DISPLAY_CONTENT_HIST (
   DISPLAY_CHANGE_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '표시 내용 변경 사유 코드 | Display Content Change Reason Code | 이 버전이 생긴 이유. 최초 게시도 사유를 둔다. 오기 정정은 가격 변경 사유와 이름을 맞춰 CORRECTION (PC-199 A).',
   DISPLAY_CHANGE_REASON_CN VARCHAR(334) NULL COMMENT '표시 내용 변경 상세 사유 | Display Content Change Reason Detail | 사유가 CORRECTION, OTHER이면 필수(CHECK). 예: "소재 겉감 울 60%를 70%로 정정, 시험성적서 재확인" (PC-199 A).',
   CHANGED_ITEM_KEYS_JSON JSON NULL COMMENT '변경된 표시 항목 키 목록 | Changed Display Item Keys JSON | 직전 버전과 다른 항목 키 배열. 예: ["소재.겉감", "실측.L.TOTAL_LENGTH"]. 게시 때 앞뒤 JSON을 비교해 한 번 계산한다. 최초 게시나 비교할 직전 버전이 없으면 NULL (PC-199 A).',
-  CONTENT_AUTHOR_ADMIN_ID BIGINT NULL COMMENT '수정안 작성 관리자 식별 번호 | Content Author Administrator Identifier | 수정안(PRD_STYLE.PENDING_REVISION_JSON)이나 최초 등록 내용을 쓴 관리자. 원천 값 변경·출고 예정일 자동 반영이면 NULL. 사유별 필수 여부는 애플리케이션 검사 (PC-201 A).',
-  APPROVED_BY_ADMIN_ID BIGINT NULL COMMENT '검수 승인 관리자 식별 번호 | Approving Administrator Identifier | 판매 등록·수정 검수를 승인한 관리자. 게시자는 시스템 컬럼 CREATED_BY_*가 남긴다 (PC-201 A).',
+  CONTENT_AUTHOR_ADMIN_USER_ID BIGINT NULL COMMENT '수정안 작성 관리자 식별 번호 | Content Author Administrator Identifier | 수정안(PRD_STYLE.PENDING_REVISION_JSON)이나 최초 등록 내용을 쓴 관리자. 원천 값 변경·출고 예정일 자동 반영이면 NULL. 사유별 필수 여부는 애플리케이션 검사 (PC-201 A).',
+  APPROVED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '검수 승인 관리자 식별 번호 | Approving Administrator Identifier | 판매 등록·수정 검수를 승인한 관리자. 게시자는 시스템 컬럼 CREATED_BY_*가 남긴다 (PC-201 A).',
   APPROVAL_STATUS_HIST_ID BIGINT NULL COMMENT '근거 검수 상태 이력 식별 번호 | Basis Approval Status History Identifier | 이 버전을 승인한 상태 이력 행. 검수 요청·반려·승인은 시스템 상태 이력에만 남긴다(M-5 C). 상태 이력은 파티션 없이 이 FK를 받는다 (PC-201 A, 시스템 SY-3 A, PC-325 A).',
   RESTORED_FROM_DISPLAY_CONTENT_HIST_ID BIGINT NULL COMMENT '되살린 원래 버전 식별 번호 | Restored From Display Content History Identifier | 이전 내용을 다시 게시한 버전이면 그 원래 행. 원래 행이 보존 기간 뒤 지워질 수 있어 FK 없이 값만 둔다. 변경 사유 RESTORED_VERSION ⇔ NOT NULL (CHECK, PC-201 A).',
   ITEM_NOTICE_GROUP_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '게시 당시 상품정보제공고시 품목군 코드 | Item Notice Group Code at Publication | 관리 분류 PRD_CATEGORY.ITEM_NOTICE_GROUP_CD와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 나중에 관리 분류를 바꿔도 당시 품목군이 남는다. 유형 ITEM_NOTICE이면 NOT NULL, 그 밖에는 NULL (CHECK, PC-202 A).',
@@ -802,8 +802,8 @@ CREATE TABLE PRD_DISPLAY_CONTENT_HIST (
   KEY IX_PRD_DISPLAY_CONTENT_HIST_SKU_ID (SKU_ID),
   KEY IX_PRD_DISPLAY_CONTENT_HIST_RETAIN_UNTIL_AT (RETAIN_UNTIL_AT),
   KEY IX_PRD_DISPLAY_CONTENT_HIST_REPLACED_BY_DISPLAY_CONTENT_HIST_ID (REPLACED_BY_DISPLAY_CONTENT_HIST_ID),
-  KEY IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_ID (CONTENT_AUTHOR_ADMIN_ID),
-  KEY IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID (APPROVED_BY_ADMIN_ID),
+  KEY IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_USER_ID (CONTENT_AUTHOR_ADMIN_USER_ID),
+  KEY IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_USER_ID (APPROVED_BY_ADMIN_USER_ID),
   KEY IX_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID (APPROVAL_STATUS_HIST_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 표시 내용 버전 이력 (표시·광고 기록) | Product Display Content Version History | 전자상거래법 6조·시행령 6조 1항 1호의 표시·광고 기록. 상세 문구, 고시, 철회 제한 고지, 대표 이미지, 출고 예정일, 기능성 표시, 상품명, 상세 이미지·영상, 실측표를 게시할 때마다 그 버전을 1행으로 남긴다 (상품 결정 44 B, PC-194 A로 "바꿀 때 이전 버전"에서 "게시를 시작할 때 지금 버전"으로 변경). 진행 중 버전은 종료 일시가 NULL이고, 내릴 때는 그 행의 종료·종료 사유·최소 보존 일시를 한 UPDATE로 채운다(PC-301 A). 처음 공개되는 스타일·컬러의 모든 유형 첫 버전 행은 공개 시작 배치가 스타일·컬러 최초 공개 일시(FIRST_DISPLAYED_AT)와 한 트랜잭션에서 게시 시각으로 쓰고(판매 시작 스케줄러 PC-45 A와 같은 방식), 고객 화면·예약·주문은 최초 공개 일시가 채워진 뒤에만 연다. 주문은 진행 중 고시 버전이 없으면 거부한다. 공개 뒤 바꾸면 바꾼 트랜잭션에서 쓴다 (PC-300 A, PC-304 A). 같은 대상(스타일, 컬러, SKU, 유형)에 진행 중 버전은 하나다(함수 UK, PC-197 A). 새 버전으로 바꿀 때는 스타일 행을 잠근 한 트랜잭션에서 ① 이전 행을 종료 일시 T·사유 UNPUBLISHED·최소 보존 일시(T + 6개월 이상, PC-301 A)로 한 UPDATE에서 닫고 ② 새 행을 시작 T로 넣은 뒤 ③ 이전 행의 사유를 REPLACED로 바꾸고 다음 버전에 새 행 ID를 넣는다. 진행 중 1개 UK와 REPLACED ⇔ 다음 버전 CHECK·자기 FK를 함께 지키는 순서다(MySQL은 제약 검사를 커밋까지 미루지 않아 새 행을 먼저 넣거나 이전 행을 바로 REPLACED로 닫으면 막힌다). 중간에 실패하면 전체를 되돌리고, ①의 임시 사유는 공용 변경 로그에 남기지 않고 최종 값만 남긴다 (PC-265 A). 내용은 원천(상세 콘텐츠, 브랜드 기본값, 제조연월 캐시, SKU 실측 예외)을 합친 고객 화면의 최종 값이고, 최종 값의 해시가 진행 중 버전과 같으면 새 버전을 만들지 않는다 (PC-195 A, PC-198 A). "그 시각에 무엇이 보였나"는 스타일·컬러·유형과 시각으로 시작 ≤ 시각 < 종료(종료 NULL은 지금까지)인 행을 찾는다. 주문 상품은 구매 당시 고시 버전만 가리킨다 (PC-196 A, 주문 OC-7 A). 채널·화면 위치 컬럼은 두지 않는다. 텍스트는 채널 공통이고 미디어 노출 채널은 미디어 증빙 목록 항목에 담는다 (PC-206 A). 공용 변경 로그에는 변경 사실만 남긴다 (16 B).';
 
@@ -814,9 +814,9 @@ CREATE TABLE PRD_SALES_DAILY_STAT (
   STYLE_COLOR_ID BIGINT NOT NULL COMMENT '스타일 컬러 식별 번호 (중복 저장) | Style Color Identifier (Denormalized) | 복합 FK FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, 이 컬럼) → 스타일 컬러 UK (STYLE_ID, STYLE_COLOR_ID)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).',
   ORDER_QTY INT NOT NULL DEFAULT 0 COMMENT '주문 수량 | Order Quantity | 그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).',
   ORDER_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '주문 금액 (원화) | Order Amount (KRW) | 상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 PRODUCT_SALES_AMT와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).',
-  CANCEL_QTY INT NOT NULL DEFAULT 0 COMMENT '취소 수량 | Cancel Quantity | 그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).',
+  CANCELED_QTY INT NOT NULL DEFAULT 0 COMMENT '취소 수량 | Cancel Quantity | 그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).',
   CANCEL_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '취소 금액 (원화) | Cancel Amount (KRW) | 취소 수량 × 판매가 (할인 전, PC-336 A).',
-  RETURN_QTY INT NOT NULL DEFAULT 0 COMMENT '반품 수량 | Return Quantity | 그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).',
+  RETURNED_QTY INT NOT NULL DEFAULT 0 COMMENT '반품 수량 | Return Quantity | 그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).',
   RETURN_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '반품 금액 (원화) | Return Amount (KRW) | 반품 수량 × 판매가 (할인 전, PC-336 A, 2차).',
   AGGREGATED_AT DATETIME(6) NOT NULL COMMENT '집계 일시 | Aggregated At | 이 행을 마지막으로 넣은 집계 작업 실행 시각. 최근 n일은 날마다 다시 넣어 바뀐다 (PC-337 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
@@ -828,9 +828,9 @@ CREATE TABLE PRD_SALES_DAILY_STAT (
   CONSTRAINT PK_PRD_SALES_DAILY_STAT PRIMARY KEY (SALES_DT, SKU_ID),
   CONSTRAINT CK_PRD_SALES_DAILY_STAT_ORDER_QTY CHECK (ORDER_QTY >= 0),
   CONSTRAINT CK_PRD_SALES_DAILY_STAT_ORDER_AMT CHECK (ORDER_AMT >= 0),
-  CONSTRAINT CK_PRD_SALES_DAILY_STAT_CANCEL_QTY CHECK (CANCEL_QTY >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_CANCELED_QTY CHECK (CANCELED_QTY >= 0),
   CONSTRAINT CK_PRD_SALES_DAILY_STAT_CANCEL_AMT CHECK (CANCEL_AMT >= 0),
-  CONSTRAINT CK_PRD_SALES_DAILY_STAT_RETURN_QTY CHECK (RETURN_QTY >= 0),
+  CONSTRAINT CK_PRD_SALES_DAILY_STAT_RETURNED_QTY CHECK (RETURNED_QTY >= 0),
   CONSTRAINT CK_PRD_SALES_DAILY_STAT_RETURN_AMT CHECK (RETURN_AMT >= 0),
   CONSTRAINT CK_PRD_SALES_DAILY_STAT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_PRD_SALES_DAILY_STAT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
@@ -863,9 +863,9 @@ CREATE TABLE PRD_CATEGORY (
   SUCCESSOR_CATEGORY_ID BIGINT NULL COMMENT '후속 관리 분류 식별 번호 | Successor Category Identifier | 사유가 MERGED일 때만 값 (CHECK). 자기 자신이 아닐 것, 같은 단계일 것, 후속 분류가 사용 중일 것은 애플리케이션 (AUTO_INCREMENT 컬럼은 CHECK에 쓸 수 없음). 기존 스타일과 회원 선호는 자동으로 옮기지 않는다. 같은 중분류 안이면 관리자가 PC-22 A대로 하나씩 옮기고, 다른 중분류면 옮기지 않는다(품번 약어가 바뀜) (PC-214 A).',
   CLASSIFICATION_CRITERIA_CN VARCHAR(667) NULL COMMENT '분류 포함 기준 | Classification Criteria Content | 이 분류에 넣는 상품의 기준. 모든 단계. 스타일 등록 화면에서 소분류를 고를 때 보여 준다 (PC-216 A). 예: 트렌치는 개버딘·면 혼방, 벨트·견장이 있는 봄가을 코트.',
   CLASSIFICATION_EXCLUSION_CN VARCHAR(334) NULL COMMENT '분류 제외·혼동 분류 안내 | Classification Exclusion Guide Content | 이 분류에 넣지 않는 상품과 대신 고를 분류 (PC-216 A). 예: 벨트 없는 면 싱글 코트는 코트 > 싱글 코트.',
-  RESPONSIBLE_ADMIN_ID BIGINT NULL COMMENT '관리 분류 담당 관리자 식별 번호 | Category Responsible Administrator Identifier | 분류 기준을 책임지고 신규 소분류 요청·오분류 점검·검토 알림을 받는다. 소분류가 NULL이면 중분류, 중분류도 NULL이면 대분류 담당을 따른다(애플리케이션). 변경 기록은 감사 로그 (PC-217 A). 데이터 변경 로그 대상 (SY-69 A).',
+  RESPONSIBLE_ADMIN_USER_ID BIGINT NULL COMMENT '관리 분류 담당 관리자 식별 번호 | Category Responsible Administrator Identifier | 분류 기준을 책임지고 신규 소분류 요청·오분류 점검·검토 알림을 받는다. 소분류가 NULL이면 중분류, 중분류도 NULL이면 대분류 담당을 따른다(애플리케이션). 변경 기록은 감사 로그 (PC-217 A). 데이터 변경 로그 대상 (SY-69 A).',
   LAST_REVIEWED_AT DATETIME(6) NULL COMMENT '마지막 분류 기준 검토 일시 | Last Classification Review At | 문구를 고치지 않고 검토만 해도 기록한다. 검토 관리자와 함께 NULL이거나 함께 값 (CHECK, PC-218 A).',
-  LAST_REVIEWED_BY_ADMIN_ID BIGINT NULL COMMENT '마지막 분류 기준 검토 관리자 식별 번호 | Last Classification Reviewer Administrator Identifier | (PC-218 A)',
+  LAST_REVIEWED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '마지막 분류 기준 검토 관리자 식별 번호 | Last Classification Reviewer Administrator Identifier | (PC-218 A)',
   NEXT_REVIEW_DUE_DT DATE NULL COMMENT '다음 분류 기준 검토 예정 일자 | Next Classification Review Due Date | NULL = 정기 검토 안 함. 관리 화면에서 예정일이 지난 분류를 찾는다. 행이 적어 인덱스는 두지 않는다 (PC-218 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
@@ -894,13 +894,13 @@ CREATE TABLE PRD_CATEGORY (
   CONSTRAINT CK_PRD_CATEGORY_USE_STOP CHECK ((USE_YN = 'N' AND CATEGORY_STOP_REASON_CD IS NOT NULL) OR (USE_YN = 'Y' AND CATEGORY_STOP_REASON_CD IS NULL AND CATEGORY_STOP_REASON_CN IS NULL AND SUCCESSOR_CATEGORY_ID IS NULL)),
   CONSTRAINT CK_PRD_CATEGORY_STOP_REASON_CN CHECK (CATEGORY_STOP_REASON_CD <> 'OTHER' OR CATEGORY_STOP_REASON_CN IS NOT NULL),
   CONSTRAINT CK_PRD_CATEGORY_SUCCESSOR CHECK ((CATEGORY_STOP_REASON_CD IS NOT NULL AND CATEGORY_STOP_REASON_CD = 'MERGED') = (SUCCESSOR_CATEGORY_ID IS NOT NULL)),
-  CONSTRAINT CK_PRD_CATEGORY_LAST_REVIEWED CHECK ((LAST_REVIEWED_AT IS NULL) = (LAST_REVIEWED_BY_ADMIN_ID IS NULL)),
+  CONSTRAINT CK_PRD_CATEGORY_LAST_REVIEWED CHECK ((LAST_REVIEWED_AT IS NULL) = (LAST_REVIEWED_BY_ADMIN_USER_ID IS NULL)),
   UNIQUE KEY UK_PRD_CATEGORY_CATEGORY_PATH_KEY_VAL (CATEGORY_PATH_KEY_VAL),
   UNIQUE KEY UK_PRD_CATEGORY_STYLE_NO_ITEM_CD (STYLE_NO_ITEM_CD),
   KEY IX_PRD_CATEGORY_PARENT_CATEGORY_PATH_KEY_VAL (PARENT_CATEGORY_PATH_KEY_VAL),
   KEY IX_PRD_CATEGORY_SUCCESSOR_CATEGORY_ID (SUCCESSOR_CATEGORY_ID),
-  KEY IX_PRD_CATEGORY_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID),
-  KEY IX_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_ID (LAST_REVIEWED_BY_ADMIN_ID)
+  KEY IX_PRD_CATEGORY_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID),
+  KEY IX_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_USER_ID (LAST_REVIEWED_BY_ADMIN_USER_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 관리 분류 (대·중·소 고정 깊이) | Product Management Category (Fixed Three Levels) | 복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. 행마다 대·중·소 분류 코드를 고정 컬럼으로 갖는다 (상품 결정 4 충돌 재선택 A). 대분류 행은 중·소 코드가 NULL. 바로 위 분류 행은 부모 ID 없이 경로 키 자기 FK로 보장한다 (PC-209 A). 스타일은 소분류 행을, 회원 선호(MBR_PREFERENCE.CATEGORY_ID)는 어느 단계든 참조한다. 고객 메뉴용 전시 카테고리는 전시 도메인에 둔다 (상품 결정 5 C). 행 추가와 분류 코드·품번 약어·고시 품목군·사이즈 체계는 Flyway 시드로만 바꾸고(코드는 바꾸지 않음), 사용 여부·중지 사유·후속 분류·기준 문구·담당자·검토 기록은 관리자 화면에서 고친다 (PC-211 A). 실측 부위·필수 속성 목록과 기본 박스 규격을 고치는 경로는 정하지 않았다 [확인 필요].';
 -- [NOTE] "단계 2 행에서만 NOT NULL"을 다른 단계는 NULL로 옮김(중분류 행의 필수 여부는 문장에 없어 넣지 않음)
 
@@ -918,7 +918,7 @@ CREATE TABLE PRD_BRAND (
   BRAND_STOP_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '브랜드 사용 중지 사유 코드 | Brand Stop Reason Code | USE_YN = N일 때만 값, Y이면 NULL (CHECK). 다시 쓰면 비운다. 미리 등록하고 아직 열지 않은 라인은 PREPARING이고, 시작할 때 관리자가 Y로 바꾼다. 발급 시작·마감 일시 컬럼은 두지 않는다 (PC-226 A, PC-227 A).',
   BRAND_STOP_REASON_CN VARCHAR(334) NULL COMMENT '브랜드 사용 중지 상세 사유 | Brand Stop Reason Content | 사유가 OTHER면 필수 (CHECK). 다시 쓰면 비운다 (PC-226 A). 예: 26FW로 신규 운영 종료, 기존 상품 문의는 통합 고객센터에서 접수.',
   SUCCESSOR_BRAND_ID BIGINT NULL COMMENT '후속 브랜드 식별 번호 | Successor Brand Identifier | 사유가 REBRANDING·OPERATION_ENDED일 때만 값 (CHECK). 자기 자신이 아닐 것은 애플리케이션 검사 + 매일 검증 배치 (AUTO_INCREMENT 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). 기존 스타일의 브랜드 FK와 품번은 바꾸지 않고, 옛 브랜드관에서 새 브랜드를 안내하는 일은 전시가 맡는다 (PC-228 A).',
-  RESPONSIBLE_ADMIN_ID BIGINT NULL COMMENT '브랜드 운영 담당 관리자 식별 번호 | Brand Responsible Administrator Identifier | 로고·고시 기본값·안내 문구 수정을 책임진다. NULL이면 공용 관리. 관리 분류와 같은 이름 (PC-229 A, PC-217 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
+  RESPONSIBLE_ADMIN_USER_ID BIGINT NULL COMMENT '브랜드 운영 담당 관리자 식별 번호 | Brand Responsible Administrator Identifier | 로고·고시 기본값·안내 문구 수정을 책임진다. NULL이면 공용 관리. 관리 분류와 같은 이름 (PC-229 A, PC-217 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
   QUALITY_ASSURANCE_STANDARD_CN VARCHAR(667) NULL COMMENT '품질보증기준 문구 | Quality Assurance Standard Content | 고시 (1)~(4) “품질보증기준”, 고시 Ⅱ-5 (보상 규정 명시). 브랜드 상품 모두에 적용하고, 스타일 고시 JSON에 값이 있으면 그 값을 우선 (법률 검토 L16 B). 바꾸면 고시 개정 번호를 올린다 (PC-230 A). 데이터 변경 로그 대상 (SY-69 A).',
   AFTER_SERVICE_MANAGER_NM VARCHAR(34) NULL COMMENT 'A/S 책임자 (부서) 이름 | After-Service Manager Name | 고시 “A/S 책임자와 전화번호”. 개인 이름이 아닌 부서·창구 이름을 권장 (L16 B). 데이터 변경 로그 대상 (SY-69 A).',
   AFTER_SERVICE_PHONE_NO VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'A/S 전화번호 | After-Service Phone Number | 회사 대표·고객센터 번호 (개인정보 아님, 평문). 데이터 변경 로그 대상 (SY-69 A).',
@@ -972,7 +972,7 @@ CREATE TABLE PRD_BRAND (
   UNIQUE KEY UK_PRD_BRAND_BRAND_ID_BRAND_KIND_CD (BRAND_ID, BRAND_KIND_CD),
   KEY IX_PRD_BRAND_PARENT_BRAND_ID_PARENT_BRAND_KIND_CD (PARENT_BRAND_ID, PARENT_BRAND_KIND_CD),
   KEY IX_PRD_BRAND_SUCCESSOR_BRAND_ID (SUCCESSOR_BRAND_ID),
-  KEY IX_PRD_BRAND_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID)
+  KEY IX_PRD_BRAND_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 브랜드 마스터 | Product Brand Master | 브랜드·라인 마스터. 행은 관리자 화면(PRD_MASTER WRITE)에서 사용 시작 전(사용 중지 + 사유 PREPARING)으로 만든다. 라인은 상위 브랜드가 담당 범위 안일 때, 새 상위 브랜드는 브랜드 전체 범위를 가진 관리자만 만든다 (PC-353 A). 한 행은 브랜드(BRAND)나 그 아래 상품 라인(LINE) 하나이고, 라인은 상위 브랜드를 가리킨다(2단 고정, PC-222 A). 품번의 브랜드 약어, 고시 기본값(품질보증기준·A/S), 고객 A/S 안내, 브랜드관 화면용 기본 정보를 담는다. 브랜드관 화면 편성·기획전 배색·옛 주소 안내는 전시 도메인이 맡는다 (상품 결정 20 C). 상위 브랜드를 가리켜도 고시 기본값·A/S 안내는 물려받지 않는다.';
 
 CREATE TABLE PRD_SEASON (
@@ -988,7 +988,7 @@ CREATE TABLE PRD_SEASON (
   SEASON_STATUS_CHANGED_AT DATETIME(6) NOT NULL COMMENT '시즌 운영 상태 변경 일시 | Season Operation Status Changed At | 등록 때와 상태가 실제로 바뀔 때만 기록한다 (PC-240 A).',
   SEASON_END_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '시즌 마감·취소 사유 코드 | Season Close or Cancel Reason Code | 운영 마감·기획 취소일 때만 값, 그 밖이면 NULL. 취소는 PLAN_CANCELLED·OTHER, 마감은 PLANNED_CLOSE·EARLY_CLOSE·OTHER (CHECK, PC-241 A).',
   SEASON_END_REASON_CN VARCHAR(334) NULL COMMENT '시즌 마감·취소 상세 사유 | Season Close or Cancel Reason Content | 사유가 EARLY_CLOSE·OTHER이면 필수 (CHECK). 마감·취소가 아니면 NULL. 예: 원단 입고 지연으로 코트 3종 미출시 (PC-241 A).',
-  RESPONSIBLE_ADMIN_ID BIGINT NULL COMMENT '시즌 운영 담당 관리자 식별 번호 | Season Responsible Administrator Identifier | 시즌 일정·출시 지연·마감 검토 알림을 받는다. NULL이면 공용 운영. 관리 분류·브랜드와 같은 이름 (PC-236 A, PC-217 A, PC-229 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
+  RESPONSIBLE_ADMIN_USER_ID BIGINT NULL COMMENT '시즌 운영 담당 관리자 식별 번호 | Season Responsible Administrator Identifier | 시즌 일정·출시 지연·마감 검토 알림을 받는다. NULL이면 공용 운영. 관리 분류·브랜드와 같은 이름 (PC-236 A, PC-217 A, PC-229 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
   SEASON_START_DT DATE NOT NULL COMMENT '시즌 시작 일자 | Season Start Date',
   SEASON_END_DT DATE NOT NULL COMMENT '시즌 종료 일자 | Season End Date',
   FIRST_RELEASE_TARGET_DT DATE NULL COMMENT '시즌 첫 상품 출시 목표 일자 | Season First Release Target Date | 실적은 이 시즌 스타일의 최초 판매 개시 일시(PRD_STYLE.FIRST_SALE_STARTED_AT) 중 가장 이른 값(출시 전 취소 제외)과 비교한다. 예: 26FW 09-01 (PC-243 A). 데이터 변경 로그 대상 (SY-69 A).',
@@ -998,7 +998,7 @@ CREATE TABLE PRD_SEASON (
   POST_SEASON_STOCK_REVIEW_DT DATE NULL COMMENT '시즌 잔여재고 검토 예정 일자 | Post-Season Remaining Stock Review Date | 시즌 종료 일자 이후 (CHECK). 검토 완료는 운영 마감 전이(상태 변경 일시, SYS_STATUS_HIST)로 본다. 남은 수량은 재고 도메인에서 조회한다. 예: 26FW 2027-03-05 (PC-245 A). 데이터 변경 로그 대상 (SY-69 A).',
   SEASON_PLAN_DUE_DT DATE NULL COMMENT '시즌 운영 계획 확정 목표 일자 | Season Plan Confirmation Due Date | 운영 계획 = 출시 목표일, 시즌오프 일정, 잔여재고 검토일, 발급 마감, 출시 계획 메모 (PC-242 A). 예: 26FW 2026-04-30.',
   SEASON_PLAN_CONFIRMED_AT DATETIME(6) NULL COMMENT '시즌 운영 계획 확정 일시 | Season Plan Confirmed At | 확정 관리자와 함께 NULL이거나 함께 값 (CHECK). 운영 중·마감 검토 중·운영 마감이면 필수 (CHECK, 확정 없이 운영 중으로 못 감). 확정 뒤 계획 항목을 바꾸면 다시 확정해 덮어쓰고, 옛 값은 데이터 변경 감사 로그에 남는다. 계획 개정 번호는 두지 않는다 (PC-242 A).',
-  SEASON_PLAN_CONFIRMED_BY_ADMIN_ID BIGINT NULL COMMENT '시즌 운영 계획 확정 관리자 식별 번호 | Season Plan Confirmed By Administrator Identifier | (PC-242 A)',
+  SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '시즌 운영 계획 확정 관리자 식별 번호 | Season Plan Confirmed By Administrator Identifier | (PC-242 A)',
   RELEASE_PLAN_CN VARCHAR(667) NULL COMMENT '시즌 출시 계획 메모 | Season Release Plan Content | 출시 목표일 외의 자세한 계획. 생산 계획과 겹치는 정보는 생산 도메인 차례에 나눈다 [확인 필요] (PC-247 A). 데이터 변경 로그 대상 (SY-69 A).',
   TARGET_NET_SALES_AMT DECIMAL(15,0) NULL COMMENT '시즌 순매출 목표 금액 | Season Target Net Sales Amount | 시즌 전체 1개 값. 순매출은 취소·반품을 반영한 매출 (정책명세). 브랜드·라인별 목표가 필요해지면 시즌 ID를 가리키는 하위 테이블을 그때 만든다. 예: 26FW 2,300억 원 (PC-246 A). 데이터 변경 로그 대상 (SY-69 A).',
   TARGET_SELL_THROUGH_RT DECIMAL(5,2) NULL COMMENT '시즌 재고 판매율 목표 (%) | Season Target Sell-Through Rate | 판매율 = 판매 수량 ÷ 입고 수량 × 100 (정책명세). 목표와 실적은 같은 산식. 예: 75.00 (PC-246 A). 데이터 변경 로그 대상 (SY-69 A).',
@@ -1033,13 +1033,13 @@ CREATE TABLE PRD_SEASON (
   CONSTRAINT CK_PRD_SEASON_END_REASON CHECK ((SEASON_STATUS_CD IN ('CLOSED', 'CANCELLED') AND SEASON_END_REASON_CD IS NOT NULL) OR (SEASON_STATUS_CD NOT IN ('CLOSED', 'CANCELLED') AND SEASON_END_REASON_CD IS NULL AND SEASON_END_REASON_CN IS NULL)),
   CONSTRAINT CK_PRD_SEASON_END_REASON_BY_STATUS CHECK ((SEASON_STATUS_CD <> 'CANCELLED' OR SEASON_END_REASON_CD IN ('PLAN_CANCELLED', 'OTHER')) AND (SEASON_STATUS_CD <> 'CLOSED' OR SEASON_END_REASON_CD IN ('PLANNED_CLOSE', 'EARLY_CLOSE', 'OTHER'))),
   CONSTRAINT CK_PRD_SEASON_END_REASON_CN CHECK (SEASON_END_REASON_CD NOT IN ('EARLY_CLOSE', 'OTHER') OR SEASON_END_REASON_CN IS NOT NULL),
-  CONSTRAINT CK_PRD_SEASON_PLAN_CONFIRMED CHECK ((SEASON_PLAN_CONFIRMED_AT IS NULL) = (SEASON_PLAN_CONFIRMED_BY_ADMIN_ID IS NULL)),
+  CONSTRAINT CK_PRD_SEASON_PLAN_CONFIRMED CHECK ((SEASON_PLAN_CONFIRMED_AT IS NULL) = (SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID IS NULL)),
   CONSTRAINT CK_PRD_SEASON_PLAN_REQUIRED CHECK (SEASON_STATUS_CD NOT IN ('OPERATING', 'CLOSING', 'CLOSED') OR SEASON_PLAN_CONFIRMED_AT IS NOT NULL),
   CONSTRAINT CK_PRD_SEASON_RELEASE_TARGET CHECK (FIRST_RELEASE_TARGET_DT <= LAST_RELEASE_TARGET_DT AND LAST_RELEASE_TARGET_DT <= SEASON_END_DT),
   CONSTRAINT CK_PRD_SEASON_STOCK_REVIEW CHECK (POST_SEASON_STOCK_REVIEW_DT >= SEASON_END_DT),
   UNIQUE KEY UK_PRD_SEASON_SEASON_CD (SEASON_CD),
-  KEY IX_PRD_SEASON_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID),
-  KEY IX_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_ID (SEASON_PLAN_CONFIRMED_BY_ADMIN_ID)
+  KEY IX_PRD_SEASON_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID),
+  KEY IX_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID (SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 시즌 마스터 | Product Season Master | 26SS 같은 시즌 마스터. 행은 관리자 화면(PRD_MASTER WRITE, 담당 범위 없음)에서 만든다 (PC-353 A). 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 SELECT ... FOR UPDATE로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). 일정 컬럼은 관리·안내용이고 판매 상태나 가격을 바꾸지 않는다. 실제 출시는 스타일·컬러·SKU, 실제 할인은 가격 이력이 집행한다 (상품 결정 8 B, 32 B). 매입 예산·리오더 마감·디자인 확정·초도 입고 목표는 생산·소싱 도메인으로 넘겼다 (PC-247 A).';
 
 CREATE TABLE PRD_COLOR (
@@ -1058,9 +1058,9 @@ CREATE TABLE PRD_COLOR (
   COLOR_STOP_REASON_CN VARCHAR(334) NULL COMMENT '컬러 사용 중지 상세 사유 | Color Stop Reason Content | 사유가 OTHER면 필수 (CHECK). 다시 쓰면 비운다. 예: 기존 네이비와 이름만 달라 신규 배정 중지, 기존 SKU는 유지 (PC-251 A).',
   SUCCESSOR_COLOR_ID BIGINT NULL COMMENT '후속 표준 컬러 식별 번호 | Successor Color Identifier | 중지한 컬러 대신 새 상품에 쓰라고 안내할 컬러. 사유가 DUPLICATE_MERGED이면 필수, DUPLICATE_MERGED·PALETTE_RETIRED일 때만 값 (CHECK). 자기 자신이 아닐 것과 후속이 사용 중일 것은 애플리케이션 검사 + 매일 검증 배치 (AUTO_INCREMENT 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). 기존 SKU·스타일 컬러는 자동으로 옮기지 않는다. 예: 딥 네이비 DN → 네이비 NV (PC-252 A).',
   COLOR_APPROVED_AT DATETIME(6) NULL COMMENT '표준 컬러 승인 일시 | Color Approved At | 승인 권한(PRD_MASTER, APPROVE)을 가진, 초안을 등록한 관리자가 아닌 관리자가 표준색으로 승인한 시각(PC-354 A, 등록자 ≠ 승인자는 애플리케이션 검사). 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 NONE 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).',
-  COLOR_APPROVED_BY_ADMIN_ID BIGINT NULL COMMENT '표준 컬러 승인 관리자 식별 번호 | Color Approved By Administrator Identifier | 값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 NONE 시드 행뿐이다 (CHECK, PC-250 A).',
+  COLOR_APPROVED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '표준 컬러 승인 관리자 식별 번호 | Color Approved By Administrator Identifier | 값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 NONE 시드 행뿐이다 (CHECK, PC-250 A).',
   FIRST_USED_AT DATETIME(6) NULL COMMENT '컬러 첫 사용 일시 | Color First Used At | 이 컬러로 처음 스타일 컬러 행을 만든 시각. 한 번 채우면 바꾸지 않는다. 값이 있으면 컬러 코드 수정과 물리 삭제를 막는다(애플리케이션 검사 + 매일 검증 배치). 이름·계열·HEX는 고칠 수 있다. 세트 구성 첫 사용 일시(PC-154 A)와 같은 방식. 사용 중인 스타일 수는 조회로 본다 (PC-263 A).',
-  RESPONSIBLE_ADMIN_ID BIGINT NULL COMMENT '표준 컬러 담당 관리자 식별 번호 | Color Responsible Administrator Identifier | 디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
+  RESPONSIBLE_ADMIN_USER_ID BIGINT NULL COMMENT '표준 컬러 담당 관리자 식별 번호 | Color Responsible Administrator Identifier | 디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
   COLOR_STANDARD_VERSION_NO INT NOT NULL DEFAULT 1 COMMENT '표준 컬러 기준 개정 번호 | Color Standard Version Number | 기준 컬럼(HEX, 외부 색 기준 체계·번호, Lab 값 3개, 측정 조건, 기준 견본 사진)이 하나라도 바뀌는 UPDATE에서 같은 문장으로 +1 (조건부 갱신, 애플리케이션). 별칭·선택 기준·정렬만 바꾸면 그대로다. 승인 전에도 1. 협력사 컬러 지시서에는 이 번호를 적고, 옛 기준 값은 데이터 변경 감사 로그에서 찾는다. 브랜드 고시 기본값 개정 번호(PC-230 A)와 같은 방식 (PC-254 A).',
   COLOR_STANDARD_CHANGED_AT DATETIME(6) NULL COMMENT '표준 컬러 기준 적용 일시 | Color Standard Changed At | 기준 컬럼이 처음 채워지거나 바뀐 시각. 기준 컬럼이 모두 NULL이면 NULL (NONE 행 등, PC-254 A).',
   COLOR_HEX_VAL VARCHAR(7) NULL COMMENT '컬러칩 HEX 값 | Color Chip Hex Value | 화면용 값이라 실물 판정에는 쓰지 않는다. 예: #1A1A1A. NONE·멀티는 NULL (CHECK, PC-263 A). 데이터 변경 로그 대상 (SY-69 A).',
@@ -1114,7 +1114,7 @@ CREATE TABLE PRD_COLOR (
   CONSTRAINT CK_PRD_COLOR_STOP_REASON_CN CHECK (COLOR_STOP_REASON_CD <> 'OTHER' OR COLOR_STOP_REASON_CN IS NOT NULL),
   CONSTRAINT CK_PRD_COLOR_SUCCESSOR CHECK ((COLOR_STOP_REASON_CD <> 'DUPLICATE_MERGED' OR SUCCESSOR_COLOR_ID IS NOT NULL) AND (SUCCESSOR_COLOR_ID IS NULL OR COLOR_STOP_REASON_CD IN ('DUPLICATE_MERGED', 'PALETTE_RETIRED'))),
   CONSTRAINT CK_PRD_COLOR_APPROVED CHECK ((USE_YN = 'N' OR COLOR_APPROVED_AT IS NOT NULL) AND (COLOR_STOP_REASON_CD <> 'PREPARING' OR COLOR_APPROVED_AT IS NULL)),
-  CONSTRAINT CK_PRD_COLOR_APPROVED_BY CHECK ((COLOR_APPROVED_BY_ADMIN_ID IS NULL OR COLOR_APPROVED_AT IS NOT NULL) AND (COLOR_APPROVED_AT IS NULL OR COLOR_APPROVED_BY_ADMIN_ID IS NOT NULL OR COLOR_CD = 'NONE')),
+  CONSTRAINT CK_PRD_COLOR_APPROVED_BY CHECK ((COLOR_APPROVED_BY_ADMIN_USER_ID IS NULL OR COLOR_APPROVED_AT IS NOT NULL) AND (COLOR_APPROVED_AT IS NULL OR COLOR_APPROVED_BY_ADMIN_USER_ID IS NOT NULL OR COLOR_CD = 'NONE')),
   CONSTRAINT CK_PRD_COLOR_NONE_FAMILY CHECK ((COLOR_FAMILY_CD = 'NONE') = (COLOR_CD = 'NONE')),
   CONSTRAINT CK_PRD_COLOR_NONE_MULTI_NO_STANDARD CHECK (COLOR_FAMILY_CD NOT IN ('NONE', 'MULTI') OR (COLOR_HEX_VAL IS NULL AND REFERENCE_LAB_L_VAL IS NULL AND REFERENCE_LAB_A_VAL IS NULL AND REFERENCE_LAB_B_VAL IS NULL AND COLOR_MEASUREMENT_CONDITION_CD IS NULL AND EXTERNAL_COLOR_STANDARD_CD IS NULL AND EXTERNAL_COLOR_REFERENCE_NO IS NULL AND COLOR_LIGHTNESS_BAND_CD IS NULL AND COLOR_SATURATION_BAND_CD IS NULL AND COLOR_UNDERTONE_CD IS NULL)),
   CONSTRAINT CK_PRD_COLOR_EXTERNAL_STANDARD CHECK ((EXTERNAL_COLOR_STANDARD_CD IS NULL) = (EXTERNAL_COLOR_REFERENCE_NO IS NULL)),
@@ -1122,8 +1122,8 @@ CREATE TABLE PRD_COLOR (
   UNIQUE KEY UK_PRD_COLOR_COLOR_CD (COLOR_CD),
   UNIQUE KEY UK_PRD_COLOR_COLOR_NM (COLOR_NM),
   KEY IX_PRD_COLOR_SUCCESSOR_COLOR_ID (SUCCESSOR_COLOR_ID),
-  KEY IX_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_ID (COLOR_APPROVED_BY_ADMIN_ID),
-  KEY IX_PRD_COLOR_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID),
+  KEY IX_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_USER_ID (COLOR_APPROVED_BY_ADMIN_USER_ID),
+  KEY IX_PRD_COLOR_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID),
   KEY IX_PRD_COLOR_COLOR_SEARCH_ALIASES_JSON ((CAST(COLOR_SEARCH_ALIASES_JSON AS CHAR(34) ARRAY))),
   KEY IX_PRD_COLOR_REFERENCE_SWATCH_REVIEW_DUE_DT (REFERENCE_SWATCH_REVIEW_DUE_DT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='상품 컬러 마스터 | Product Color Master | 브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 NONE 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). 새 컬러는 사용 시작 전(USE_YN = N, 사유 PREPARING)으로 등록하고, 승인 권한(PRD_MASTER, APPROVE)을 가진 관리자 중 등록한 관리자가 아닌 사람이 승인하면 사용한다 (PC-250 A, PC-354 A). 표준색의 기준(HEX, 외부 색 기준 번호, Lab 값·측정 조건, 기준 견본 사진)이 바뀌면 기준 개정 번호를 올리고 옛 값은 데이터 변경 감사 로그에서 찾는다 (PC-254 A). 원단·로트별 허용 색차, 입고 측정값과 합격 판정, 견본 대장(여러 장·대여·폐기)은 생산·소싱 도메인이 맡는다 (PC-258 A, PC-259 A). 스타일별 화면 표시명·컬러칩은 PRD_STYLE_COLOR가 맡는다 (PC-134 A).';
@@ -1133,7 +1133,7 @@ ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_BRAND_ID FOREIGN KEY (BRAND_ID
 ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_SEASON_ID FOREIGN KEY (SEASON_ID) REFERENCES PRD_SEASON (SEASON_ID);
 ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_CATEGORY_ID FOREIGN KEY (CATEGORY_ID) REFERENCES PRD_CATEGORY (CATEGORY_ID);
 ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_ORIGINAL_STYLE_ID FOREIGN KEY (ORIGINAL_STYLE_ID) REFERENCES PRD_STYLE (STYLE_ID);
-ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_RESPONSIBLE_MD_ADMIN_ID FOREIGN KEY (RESPONSIBLE_MD_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_RESPONSIBLE_MD_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_MD_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_STYLE ADD CONSTRAINT FK_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID FOREIGN KEY (CURRENT_PRICE_HIST_ID, STYLE_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID, STYLE_ID);
 ALTER TABLE PRD_STYLE_CONTENT ADD CONSTRAINT FK_PRD_STYLE_CONTENT_STYLE_ID FOREIGN KEY (STYLE_ID) REFERENCES PRD_STYLE (STYLE_ID);
 ALTER TABLE PRD_STYLE_SALE_DETAIL ADD CONSTRAINT FK_PRD_STYLE_SALE_DETAIL_STYLE_ID FOREIGN KEY (STYLE_ID) REFERENCES PRD_STYLE (STYLE_ID);
@@ -1144,10 +1144,10 @@ ALTER TABLE PRD_SKU ADD CONSTRAINT FK_PRD_SKU_STYLE_COLOR_ID FOREIGN KEY (STYLE_
 ALTER TABLE PRD_SKU ADD CONSTRAINT FK_PRD_SKU_CURRENT_EXTRA_PRICE_HIST_ID FOREIGN KEY (CURRENT_EXTRA_PRICE_HIST_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID);
 ALTER TABLE PRD_SET_COMPONENT ADD CONSTRAINT FK_PRD_SET_COMPONENT_SET_SKU_ID FOREIGN KEY (SET_SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE PRD_SET_COMPONENT ADD CONSTRAINT FK_PRD_SET_COMPONENT_COMPONENT_SKU_ID FOREIGN KEY (COMPONENT_SKU_ID) REFERENCES PRD_SKU (SKU_ID);
-ALTER TABLE PRD_SET_COMPONENT ADD CONSTRAINT FK_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_ID FOREIGN KEY (VERIFIED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_SET_COMPONENT ADD CONSTRAINT FK_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_USER_ID FOREIGN KEY (VERIFIED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_SET_COMPONENT ADD CONSTRAINT FK_PRD_SET_COMPONENT_COMPONENT_PREVIEW_MEDIA_ID FOREIGN KEY (COMPONENT_PREVIEW_MEDIA_ID) REFERENCES PRD_STYLE_MEDIA (STYLE_MEDIA_ID);
 ALTER TABLE PRD_STYLE_MEDIA ADD CONSTRAINT FK_PRD_STYLE_MEDIA_STYLE_ID FOREIGN KEY (STYLE_ID) REFERENCES PRD_STYLE (STYLE_ID);
-ALTER TABLE PRD_STYLE_MEDIA ADD CONSTRAINT FK_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_ID FOREIGN KEY (FILE_REVIEWED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_STYLE_MEDIA ADD CONSTRAINT FK_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_USER_ID FOREIGN KEY (FILE_REVIEWED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_STYLE_MEDIA ADD CONSTRAINT FK_PRD_STYLE_MEDIA_SOURCE_STYLE_MEDIA_ID FOREIGN KEY (SOURCE_STYLE_MEDIA_ID) REFERENCES PRD_STYLE_MEDIA (STYLE_MEDIA_ID);
 ALTER TABLE PRD_STYLE_MEDIA ADD CONSTRAINT FK_PRD_STYLE_MEDIA_REPLACES_STYLE_MEDIA_ID FOREIGN KEY (REPLACES_STYLE_MEDIA_ID) REFERENCES PRD_STYLE_MEDIA (STYLE_MEDIA_ID);
 ALTER TABLE PRD_STYLE_MEDIA ADD CONSTRAINT FK_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID FOREIGN KEY (STYLE_ID, STYLE_COLOR_ID) REFERENCES PRD_STYLE_COLOR (STYLE_ID, STYLE_COLOR_ID);
@@ -1157,39 +1157,39 @@ ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_SKU_ID FOREIGN KEY (
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_APPLY_END_CHANGE_REQUEST_ID FOREIGN KEY (APPLY_END_CHANGE_REQUEST_ID) REFERENCES PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_ID);
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_CORRECTED_PRICE_HIST_ID FOREIGN KEY (CORRECTED_PRICE_HIST_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID);
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_PREVIOUS_PRICE_HIST_ID FOREIGN KEY (PREVIOUS_PRICE_HIST_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID);
-ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_ID FOREIGN KEY (WITHDRAWN_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_USER_ID FOREIGN KEY (WITHDRAWN_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_SUPERSEDED_BY_PRICE_HIST_ID FOREIGN KEY (SUPERSEDED_BY_PRICE_HIST_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID);
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_STYLE_ID_STYLE_COLOR_ID FOREIGN KEY (STYLE_ID, STYLE_COLOR_ID) REFERENCES PRD_STYLE_COLOR (STYLE_ID, STYLE_COLOR_ID);
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_EXTENDED_SALE_PRICE_HIST_ID_STYLE_ID FOREIGN KEY (EXTENDED_SALE_PRICE_HIST_ID, STYLE_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID, STYLE_ID);
 ALTER TABLE PRD_PRICE_HIST ADD CONSTRAINT FK_PRD_PRICE_HIST_REPLACED_RESTORE_PRICE_HIST_ID_STYLE_ID FOREIGN KEY (REPLACED_RESTORE_PRICE_HIST_ID, STYLE_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID, STYLE_ID);
-ALTER TABLE PRD_PRICE_CHANGE_REQUEST ADD CONSTRAINT FK_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_ID FOREIGN KEY (REQUESTED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
-ALTER TABLE PRD_PRICE_CHANGE_REQUEST ADD CONSTRAINT FK_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_ID FOREIGN KEY (APPROVED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
-ALTER TABLE PRD_PRICE_CHANGE_REQUEST ADD CONSTRAINT FK_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_ID FOREIGN KEY (WITHDRAWN_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_PRICE_CHANGE_REQUEST ADD CONSTRAINT FK_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_USER_ID FOREIGN KEY (REQUESTED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_PRICE_CHANGE_REQUEST ADD CONSTRAINT FK_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_USER_ID FOREIGN KEY (APPROVED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_PRICE_CHANGE_REQUEST ADD CONSTRAINT FK_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_USER_ID FOREIGN KEY (WITHDRAWN_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_PRICE_CHANGE_REQUEST_ID FOREIGN KEY (PRICE_CHANGE_REQUEST_ID) REFERENCES PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_ID);
 ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_PRICE_HIST_ID FOREIGN KEY (PRICE_HIST_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID);
 ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_BEFORE_END_CHANGE_REQUEST_ID FOREIGN KEY (BEFORE_END_CHANGE_REQUEST_ID) REFERENCES PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_ID);
 ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_DISCOUNT_BASIS_LIST_PRICE_HIST_ID FOREIGN KEY (DISCOUNT_BASIS_LIST_PRICE_HIST_ID) REFERENCES PRD_PRICE_HIST (PRICE_HIST_ID);
 ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_OBSERVED_END_CHANGE_REQUEST_ID FOREIGN KEY (OBSERVED_END_CHANGE_REQUEST_ID) REFERENCES PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_ID);
-ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_ID FOREIGN KEY (WITHDRAWN_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_USER_ID FOREIGN KEY (WITHDRAWN_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_PRICE_END_CHANGE ADD CONSTRAINT FK_PRD_PRICE_END_CHANGE_RETRY_OF_PRICE_END_CHANGE_ID FOREIGN KEY (RETRY_OF_PRICE_END_CHANGE_ID) REFERENCES PRD_PRICE_END_CHANGE (PRICE_END_CHANGE_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID FOREIGN KEY (STYLE_ID) REFERENCES PRD_STYLE (STYLE_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_SKU_ID FOREIGN KEY (SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_REPLACED_BY_DISPLAY_CONTENT_HIST_ID FOREIGN KEY (REPLACED_BY_DISPLAY_CONTENT_HIST_ID) REFERENCES PRD_DISPLAY_CONTENT_HIST (DISPLAY_CONTENT_HIST_ID);
-ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_ID FOREIGN KEY (CONTENT_AUTHOR_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
-ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID FOREIGN KEY (APPROVED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_USER_ID FOREIGN KEY (CONTENT_AUTHOR_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_USER_ID FOREIGN KEY (APPROVED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID FOREIGN KEY (APPROVAL_STATUS_HIST_ID) REFERENCES SYS_STATUS_HIST (STATUS_HIST_ID);
 ALTER TABLE PRD_DISPLAY_CONTENT_HIST ADD CONSTRAINT FK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID FOREIGN KEY (STYLE_ID, STYLE_COLOR_ID) REFERENCES PRD_STYLE_COLOR (STYLE_ID, STYLE_COLOR_ID);
 ALTER TABLE PRD_SALES_DAILY_STAT ADD CONSTRAINT FK_PRD_SALES_DAILY_STAT_SKU_ID FOREIGN KEY (SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE PRD_SALES_DAILY_STAT ADD CONSTRAINT FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID FOREIGN KEY (STYLE_ID, STYLE_COLOR_ID) REFERENCES PRD_STYLE_COLOR (STYLE_ID, STYLE_COLOR_ID);
 ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_PARENT_CATEGORY_PATH_KEY_VAL FOREIGN KEY (PARENT_CATEGORY_PATH_KEY_VAL) REFERENCES PRD_CATEGORY (CATEGORY_PATH_KEY_VAL);
 ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_SUCCESSOR_CATEGORY_ID FOREIGN KEY (SUCCESSOR_CATEGORY_ID) REFERENCES PRD_CATEGORY (CATEGORY_ID);
-ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
-ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_ID FOREIGN KEY (LAST_REVIEWED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_RESPONSIBLE_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_CATEGORY ADD CONSTRAINT FK_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_USER_ID FOREIGN KEY (LAST_REVIEWED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_BRAND ADD CONSTRAINT FK_PRD_BRAND_SUCCESSOR_BRAND_ID FOREIGN KEY (SUCCESSOR_BRAND_ID) REFERENCES PRD_BRAND (BRAND_ID);
-ALTER TABLE PRD_BRAND ADD CONSTRAINT FK_PRD_BRAND_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_BRAND ADD CONSTRAINT FK_PRD_BRAND_RESPONSIBLE_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_BRAND ADD CONSTRAINT FK_PRD_BRAND_PARENT_BRAND_ID FOREIGN KEY (PARENT_BRAND_ID, PARENT_BRAND_KIND_CD) REFERENCES PRD_BRAND (BRAND_ID, BRAND_KIND_CD);
-ALTER TABLE PRD_SEASON ADD CONSTRAINT FK_PRD_SEASON_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
-ALTER TABLE PRD_SEASON ADD CONSTRAINT FK_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_ID FOREIGN KEY (SEASON_PLAN_CONFIRMED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_SEASON ADD CONSTRAINT FK_PRD_SEASON_RESPONSIBLE_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_SEASON ADD CONSTRAINT FK_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID FOREIGN KEY (SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE PRD_COLOR ADD CONSTRAINT FK_PRD_COLOR_SUCCESSOR_COLOR_ID FOREIGN KEY (SUCCESSOR_COLOR_ID) REFERENCES PRD_COLOR (COLOR_ID);
-ALTER TABLE PRD_COLOR ADD CONSTRAINT FK_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_ID FOREIGN KEY (COLOR_APPROVED_BY_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
-ALTER TABLE PRD_COLOR ADD CONSTRAINT FK_PRD_COLOR_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_COLOR ADD CONSTRAINT FK_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_USER_ID FOREIGN KEY (COLOR_APPROVED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE PRD_COLOR ADD CONSTRAINT FK_PRD_COLOR_RESPONSIBLE_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);

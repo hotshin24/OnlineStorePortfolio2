@@ -70,11 +70,11 @@ public class AdminStyleController {
 
     public record BasicRequest(Long rowVersionNo, @NotBlank String styleNm, @NotNull Long categoryId, @NotBlank String targetGenderCd,
                                String styleOperationTypeCd, String styleCompositionTypeCd, Integer pieceQty, String taxationTypeCd,
-                               Long responsibleMdAdminId, LocalDateTime saleStartAt, LocalDateTime saleEndAt, LocalDateTime displayStartAt,
+                               Long responsibleMdAdminUserId, LocalDateTime saleStartAt, LocalDateTime saleEndAt, LocalDateTime displayStartAt,
                                String pcExposureYn, String mobileWebExposureYn, String appExposureYn) {
         Basic basic() {
             return new Basic(styleNm, categoryId, targetGenderCd, styleOperationTypeCd, styleCompositionTypeCd, pieceQty, taxationTypeCd,
-                    responsibleMdAdminId, saleStartAt, saleEndAt, displayStartAt, pcExposureYn, mobileWebExposureYn, appExposureYn);
+                    responsibleMdAdminUserId, saleStartAt, saleEndAt, displayStartAt, pcExposureYn, mobileWebExposureYn, appExposureYn);
         }
     }
 
@@ -154,7 +154,7 @@ public class AdminStyleController {
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
         authz.requireBrands(p.adminUserId(), List.of(body.brandId()));
-        requireMd(body.basic().responsibleMdAdminId(), body.brandId());
+        requireMd(body.basic().responsibleMdAdminUserId(), body.brandId());
         return ResponseEntity.status(HttpStatus.CREATED).body(styles.create(p.adminUserId(), body.brandId(), body.seasonId(), body.basic().basic()));
     }
 
@@ -162,7 +162,7 @@ public class AdminStyleController {
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateBasic(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody BasicRequest body) {
         long brand = styleScope(p, styleId);
-        requireMd(body.responsibleMdAdminId(), brand);
+        requireMd(body.responsibleMdAdminUserId(), brand);
         if (body.rowVersionNo() == null) throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "행 버전은 필수입니다.");
         return styles.updateBasic(p.adminUserId(), styleId, body.rowVersionNo(), body.basic());
     }

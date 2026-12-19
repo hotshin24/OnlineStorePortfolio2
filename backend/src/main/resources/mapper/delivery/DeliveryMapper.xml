@@ -302,10 +302,10 @@
     <insert id="insertWaybill" useGeneratedKeys="true" keyProperty="waybillId">
         INSERT INTO DLV_WAYBILL (SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD,
                                  INVOICE_ISSUED_AT, BOX_SIZE_CD, DECLARED_VALUE_AMT, REISSUED_FROM_WAYBILL_ID,
-                                 PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                 PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentId}, #{labelAddressVer}, #{trackingNo}, #{externalVendorId}, #{carrierCustomerCd}, 'INVOICE_ISSUED',
                 #{invoiceIssuedAt}, #{boxSizeCd}, #{declaredValueAmt}, #{reissuedFromWaybillId},
-                #{packVerifiedAt}, #{packVerifiedAdminId}, #{packVerificationMethodCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{packVerifiedAt}, #{packVerifiedAdminUserId}, #{packVerificationMethodCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertWaybillItem">
@@ -324,8 +324,8 @@
 
     <sql id="waybillCols">
         WAYBILL_ID, SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, CARRIER_CUSTOMER_CD, WAYBILL_STATUS_CD, INVOICE_ISSUED_AT,
-        BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_DESC,
-        MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_ADMIN_ID, WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT,
+        BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_DESC,
+        MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_ADMIN_USER_ID, WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT,
         REISSUED_FROM_WAYBILL_ID, ROW_VER
     </sql>
 
@@ -349,7 +349,7 @@
 
     <update id="updatePackVerified">
         UPDATE DLV_WAYBILL
-           SET PACK_VERIFIED_AT = #{packVerifiedAt}, PACK_VERIFIED_ADMIN_ID = #{packVerifiedAdminId},
+           SET PACK_VERIFIED_AT = #{packVerifiedAt}, PACK_VERIFIED_ADMIN_USER_ID = #{packVerifiedAdminUserId},
                PACK_VERIFICATION_METHOD_CD = #{packVerificationMethodCd}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE WAYBILL_ID = #{waybillId} AND WAYBILL_STATUS_CD = 'INVOICE_ISSUED' AND ROW_VER = #{rowVer}
@@ -390,7 +390,7 @@
                DELIVERED_AT = #{deliveredAt},
                MANUAL_DELIVERY_BASIS_DESC = #{manualDeliveryBasisDesc},
                MANUAL_DELIVERY_INPUT_AT = #{manualDeliveryInputAt},
-               MANUAL_DELIVERY_INPUT_ADMIN_ID = #{manualDeliveryInputAdminId},
+               MANUAL_DELIVERY_INPUT_ADMIN_USER_ID = #{manualDeliveryInputAdminUserId},
                WAYBILL_MANUAL_CHECK_REASON_CD = #{waybillManualCheckReasonCd},
                MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
                MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt},
@@ -456,7 +456,7 @@
 
     <select id="lockWaybillShortageLines" resultType="com.shop.delivery.domain.WaybillShortageLine">
         SELECT wi.WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, wi.PACKED_QTY, wi.CONFIRMED_SHORTAGE_QTY, wi.PREVIOUS_CONFIRMED_SHORTAGE_QTY,
-               wi.DAMAGED_QTY, wi.SHORTAGE_CONFIRMED_AT, wi.SHORTAGE_CONFIRMED_ADMIN_ID, wi.SHORTAGE_CAUSE_CD, wi.DAMAGE_CAUSE_CD,
+               wi.DAMAGED_QTY, wi.SHORTAGE_CONFIRMED_AT, wi.SHORTAGE_CONFIRMED_ADMIN_USER_ID, wi.SHORTAGE_CAUSE_CD, wi.DAMAGE_CAUSE_CD,
                wi.SHORTAGE_CONFIRM_BASIS_DESC, wi.SHORTAGE_RESHIPPED_QTY, wi.DAMAGE_RESHIPPED_QTY, wi.WHOLE_BOX_RESHIPPED_QTY,
                wi.UNDELIVERED_CANCELED_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER,
                i.ORDER_ITEM_ID, r.ORDER_ID, i.SKU_ID, i.BUNDLE_DELIVERY_YN, i.REQUEST_REASON_CD
@@ -475,7 +475,7 @@
                PREVIOUS_CONFIRMED_SHORTAGE_QTY = #{previousConfirmedShortageQty},
                DAMAGED_QTY = #{damagedQty},
                SHORTAGE_CONFIRMED_AT = #{shortageConfirmedAt},
-               SHORTAGE_CONFIRMED_ADMIN_ID = #{shortageConfirmedAdminId},
+               SHORTAGE_CONFIRMED_ADMIN_USER_ID = #{shortageConfirmedAdminUserId},
                SHORTAGE_CAUSE_CD = #{shortageCauseCd},
                DAMAGE_CAUSE_CD = #{damageCauseCd},
                SHORTAGE_CONFIRM_BASIS_DESC = #{shortageConfirmBasisDesc},

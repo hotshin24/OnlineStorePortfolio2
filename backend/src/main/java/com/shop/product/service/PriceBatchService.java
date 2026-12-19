@@ -226,7 +226,7 @@ public class PriceBatchService {
         /** 자동 철회. 스타일 전체 특가면 그 특가의 반영 전 복귀 행(같은 저장 + 다른 요청의 연장 복귀 행)도 같은 사유로 (PC-291 A, PC-293 A) */
         void withdraw(PriceRow r, String reason, String why) {
             withdrawOnly(r, reason);
-            notes.alerts.add(alert(r.styleId, r.priceHistId, reason + ":" + why, st.responsibleMdAdminId));
+            notes.alerts.add(alert(r.styleId, r.priceHistId, reason + ":" + why, st.responsibleMdAdminUserId));
             log.warn("가격 자동 철회: 스타일 {} 가격 이력 {} {} ({})", r.styleId, r.priceHistId, reason, why);
             if (r.isSale() && r.styleColorId == null && !"RESTORE".equals(r.priceChangeReasonCd)) {
                 for (PriceRow x : sorted(rows, x -> x.waiting() && "RESTORE".equals(x.priceChangeReasonCd) && x.styleColorId == null
@@ -234,7 +234,7 @@ public class PriceBatchService {
                         || (Objects.equals(x.priceChangeRequestId, r.priceChangeRequestId) && x.extendedSalePriceHistId == null
                             && r.applyEndAt != null && r.applyEndAt.equals(x.applyStartAt))))) {
                     withdrawOnly(x, reason);
-                    notes.alerts.add(alert(x.styleId, x.priceHistId, reason + ":RESTORE_OF_" + r.priceHistId, st.responsibleMdAdminId));
+                    notes.alerts.add(alert(x.styleId, x.priceHistId, reason + ":RESTORE_OF_" + r.priceHistId, st.responsibleMdAdminUserId));
                 }
             }
         }
@@ -403,7 +403,7 @@ public class PriceBatchService {
         Map<String, Object> a = new LinkedHashMap<>();
         a.put("priceChangeRequestId", requestId);
         a.put("reason", APPROVAL_EXPIRED);
-        a.put("requestedByAdminId", p.requestedByAdminId);
+        a.put("requestedByAdminUserId", p.requestedByAdminUserId);
         notes.alerts.add(a);
         log.warn("가격 변경 요청 결재 기한 경과: {}", a);
         return Outcome.SUCCESS;

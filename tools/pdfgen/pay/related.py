@@ -262,8 +262,8 @@ REL = {
  },
  # 10. PG 설정·연동
  ('PAY_PG_SETTING', 'PG_SETTING_TYPE_CD'): {
-  'ROUTING': ['PG {PG_CD} · 범위 {ROUTING_SCOPE_CD} · 가맹점 ID {PG_MID_VAL} · 용도 {MID_PURPOSE_CD} · 우선순위 {PRIORITY_SN} ≥ 1 · 적용 시작 {EFFECTIVE_START_AT} 필수', '카드사 계약·코드 대응 컬럼은 비움'],
-  'CARD_CONTRACT': ['카드사 {CARD_COMPANY_CD} · 정산 방식 {SETTLEMENT_METHOD_CD} · 적용 시작 {EFFECTIVE_START_AT} 필수', 'PG {PG_CD}와 라우팅·코드 대응 컬럼은 비움'],
+  'ROUTING': ['PG {PG_CD} · 범위 {ROUTING_SCOPE_CD} · 가맹점 ID {PG_MID_VAL} · 용도 {MID_PURPOSE_CD} · 우선순위 {PRIORITY_SN} ≥ 1 · 적용 시작 {APPLY_START_AT} 필수', '카드사 계약·코드 대응 컬럼은 비움'],
+  'CARD_CONTRACT': ['카드사 {CARD_COMPANY_CD} · 정산 방식 {SETTLEMENT_METHOD_CD} · 적용 시작 {APPLY_START_AT} 필수', 'PG {PG_CD}와 라우팅·코드 대응 컬럼은 비움'],
   'CODE_MAPPING': ['PG {PG_CD} · 코드 그룹 {PG_CODE_GROUP_CD} · PG 코드 {PG_CODE_VAL} · 표준 코드 {STANDARD_CODE_VAL} · 보낼 때 사용 {OUTBOUND_USE_YN} 필수', '적용 기간과 라우팅·카드사 계약 컬럼은 비움'],
  },
  ('PAY_PG_SETTING', 'ROUTING_SCOPE_CD'): {

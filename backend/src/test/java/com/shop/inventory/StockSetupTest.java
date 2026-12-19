@@ -64,7 +64,7 @@ class StockSetupTest {
     static final String STOCK_COLS = "STOCK_ID, WAREHOUSE_ID, LOCATION_ID, SKU_ID, STOCK_COMPOSITION_TYPE_CD, SOLD_OUT_AT, FIRST_SELLABLE_AT, NORMAL_QTY, DEFECTIVE_QTY,"
             + " STOCK_QUANTITY_CHANGED_AT, SAFETY_STOCK_QTY, REORDER_POINT_QTY, LAST_INBOUND_AT, LAST_OUTBOUND_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT";
     static final String WH_COLS = "WAREHOUSE_ID, WAREHOUSE_NM, WAYBILL_SENDER_NM, POSTAL_CODE_VAL, ROAD_ADDR, DETAIL_ADDR, REPRESENTATIVE_PHONE_NUMBER_VAL,"
-            + " CARRIER_CUSTOMER_CD, CARRIER_PICKUP_BRANCH_CD, RESPONSIBLE_ADMIN_ID, USE_YN, USE_STATUS_CHANGED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+            + " CARRIER_CUSTOMER_CD, CARRIER_PICKUP_BRANCH_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN, USE_STATUS_CHANGED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
 
     @Autowired JdbcTemplate jdbc;
     @Autowired OpeningStockService openings;
@@ -246,7 +246,7 @@ class StockSetupTest {
     @DisplayName("창고: 바뀐 칸만 변경 로그, 고객 코드 필수, 재고가 있으면 중지 409와 이유, 빈 창고는 중지·재개")
     void warehouses() {
         WarehouseInput in = input(ICH, "예시몰 이천센터", "031-000-0099", "30012345", 21L);
-        assertThat(as(ADMIN, () -> setup.update(ICH, in))).containsExactly("REPRESENTATIVE_PHONE_NUMBER_VAL", "RESPONSIBLE_ADMIN_ID");
+        assertThat(as(ADMIN, () -> setup.update(ICH, in))).containsExactly("REPRESENTATIVE_PHONE_NUMBER_VAL", "RESPONSIBLE_ADMIN_USER_ID");
         assertThat(jdbc.queryForObject("SELECT JSON_LENGTH(CHANGED_COLUMN_JSON) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", Integer.class, maxChange)).isEqualTo(2);
         assertError(() -> as(ADMIN, () -> setup.update(ICH, in)), ErrorCode.MASTER_CHANGED);   // 먼저 바뀜
         assertError(() -> as(ADMIN, () -> setup.update(ICH, input(ICH, "예시몰 이천센터", "031-000-0099", null, 21L))), ErrorCode.WAREHOUSE_INPUT_INVALID);

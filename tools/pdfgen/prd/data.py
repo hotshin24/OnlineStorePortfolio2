@@ -55,7 +55,7 @@ table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
   ('BRAND_STOP_REASON_CN','브랜드 사용 중지 상세 사유','Brand Stop Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`면 필수 (CHECK). 다시 쓰면 비운다 (PC-226 A). 예: 26FW로 신규 운영 종료, 기존 상품 문의는 통합 고객센터에서 접수.'),
   ('SUCCESSOR_BRAND_ID','후속 브랜드 식별 번호','Successor Brand Identifier',ID,'Y','','FK → `PRD_BRAND`','사유가 `REBRANDING`·`OPERATION_ENDED`일 때만 값 (CHECK). 자기 자신이 아닐 것은 애플리케이션 검사 + 매일 검증 배치 (`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). '
    '기존 스타일의 브랜드 FK와 품번은 바꾸지 않고, 옛 브랜드관에서 새 브랜드를 안내하는 일은 전시가 맡는다 (PC-228 A).'),
-  ('RESPONSIBLE_ADMIN_ID','브랜드 운영 담당 관리자 식별 번호','Brand Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','로고·고시 기본값·안내 문구 수정을 책임진다. NULL이면 공용 관리. 관리 분류와 같은 이름 (PC-229 A, PC-217 A). 변경 기록은 감사 로그.'),
+  ('RESPONSIBLE_ADMIN_USER_ID','브랜드 운영 담당 관리자 식별 번호','Brand Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','로고·고시 기본값·안내 문구 수정을 책임진다. NULL이면 공용 관리. 관리 분류와 같은 이름 (PC-229 A, PC-217 A). 변경 기록은 감사 로그.'),
  ]),
  ('상품정보제공고시 기본값', [
   ('QUALITY_ASSURANCE_STANDARD_CN','품질보증기준 문구','Quality Assurance Standard Content','VARCHAR(667)','Y','','','고시 (1)~(4) “품질보증기준”, 고시 Ⅱ-5 (보상 규정 명시). 브랜드 상품 모두에 적용하고, 스타일 고시 JSON에 값이 있으면 그 값을 우선 (법률 검토 L16 B). 바꾸면 고시 개정 번호를 올린다 (PC-230 A).'),
@@ -98,7 +98,7 @@ table(t='PRD_BRAND', ko='상품 브랜드 마스터', en='Product Brand Master',
  idx=['UK `UK_PRD_BRAND_BRAND_ID_BRAND_KIND_CD` (`BRAND_ID`, `BRAND_KIND_CD`): 라인의 상위 브랜드 복합 FK가 가리킨다 (PC-222 A)',
       'FK `FK_PRD_BRAND_PARENT_BRAND_ID` (`PARENT_BRAND_ID`, `PARENT_BRAND_KIND_CD`) → `PRD_BRAND` (`BRAND_ID`, `BRAND_KIND_CD`), IX `IX_PRD_BRAND_PARENT_BRAND_ID_PARENT_BRAND_KIND_CD` (FK, 하위 라인 조회)',
       'IX `IX_PRD_BRAND_SUCCESSOR_BRAND_ID` (`SUCCESSOR_BRAND_ID`, FK)',
-      'IX `IX_PRD_BRAND_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'])
+      'IX `IX_PRD_BRAND_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`, FK)'])
 
 table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  desc='26SS 같은 시즌 마스터. 행은 관리자 화면(`PRD_MASTER` `WRITE`, 담당 범위 없음)에서 만든다 (PC-353 A). 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로 처리한다 (상품 결정 10 B). 품번을 발번할 때 이 행을 `SELECT ... FOR UPDATE`로 잠그고, 잠근 뒤 사용 여부와 발급 마감을 다시 확인한다 (컬럼 검토 M-9 B, PC-238 A, PC-239 A). '
@@ -124,7 +124,7 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
   ('SEASON_STATUS_CHANGED_AT','시즌 운영 상태 변경 일시','Season Operation Status Changed At',TS,'N','','','등록 때와 상태가 실제로 바뀔 때만 기록한다 (PC-240 A).'),
   ('SEASON_END_REASON_CD','시즌 마감·취소 사유 코드','Season Close or Cancel Reason Code','VARCHAR(30)','Y','','CK (값 목록)','운영 마감·기획 취소일 때만 값, 그 밖이면 NULL. 취소는 `PLAN_CANCELLED`·`OTHER`, 마감은 `PLANNED_CLOSE`·`EARLY_CLOSE`·`OTHER` (CHECK, PC-241 A).'),
   ('SEASON_END_REASON_CN','시즌 마감·취소 상세 사유','Season Close or Cancel Reason Content','VARCHAR(334)','Y','','','사유가 `EARLY_CLOSE`·`OTHER`이면 필수 (CHECK). 마감·취소가 아니면 NULL. 예: 원단 입고 지연으로 코트 3종 미출시 (PC-241 A).'),
-  ('RESPONSIBLE_ADMIN_ID','시즌 운영 담당 관리자 식별 번호','Season Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','시즌 일정·출시 지연·마감 검토 알림을 받는다. NULL이면 공용 운영. 관리 분류·브랜드와 같은 이름 (PC-236 A, PC-217 A, PC-229 A). 변경 기록은 감사 로그.'),
+  ('RESPONSIBLE_ADMIN_USER_ID','시즌 운영 담당 관리자 식별 번호','Season Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','시즌 일정·출시 지연·마감 검토 알림을 받는다. NULL이면 공용 운영. 관리 분류·브랜드와 같은 이름 (PC-236 A, PC-217 A, PC-229 A). 변경 기록은 감사 로그.'),
  ]),
  ('기간·일정', [
   ('SEASON_START_DT','시즌 시작 일자','Season Start Date','DATE','N','','',''),
@@ -138,7 +138,7 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
  ('운영 계획 확정', [
   ('SEASON_PLAN_DUE_DT','시즌 운영 계획 확정 목표 일자','Season Plan Confirmation Due Date','DATE','Y','','','운영 계획 = 출시 목표일, 시즌오프 일정, 잔여재고 검토일, 발급 마감, 출시 계획 메모 (PC-242 A). 예: 26FW 2026-04-30.'),
   ('SEASON_PLAN_CONFIRMED_AT','시즌 운영 계획 확정 일시','Season Plan Confirmed At',TS,'Y','','','확정 관리자와 함께 NULL이거나 함께 값 (CHECK). 운영 중·마감 검토 중·운영 마감이면 필수 (CHECK, 확정 없이 운영 중으로 못 감). 확정 뒤 계획 항목을 바꾸면 다시 확정해 덮어쓰고, 옛 값은 데이터 변경 감사 로그에 남는다. 계획 개정 번호는 두지 않는다 (PC-242 A).'),
-  ('SEASON_PLAN_CONFIRMED_BY_ADMIN_ID','시즌 운영 계획 확정 관리자 식별 번호','Season Plan Confirmed By Administrator Identifier',ID,'Y','',f'FK → {ADM}','(PC-242 A)'),
+  ('SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID','시즌 운영 계획 확정 관리자 식별 번호','Season Plan Confirmed By Administrator Identifier',ID,'Y','',f'FK → {ADM}','(PC-242 A)'),
   ('RELEASE_PLAN_CN','시즌 출시 계획 메모','Season Release Plan Content','VARCHAR(667)','Y','','','출시 목표일 외의 자세한 계획. 생산 계획과 겹치는 정보는 생산 도메인 차례에 나눈다 [확인 필요] (PC-247 A).'),
  ]),
  ('시즌 목표', [
@@ -156,13 +156,13 @@ table(t='PRD_SEASON', ko='상품 시즌 마스터', en='Product Season Master',
         '`SEASON_STATUS_CD IN (CLOSED, CANCELLED)`이면 `SEASON_END_REASON_CD` NOT NULL, 그 밖이면 `SEASON_END_REASON_CD`, `SEASON_END_REASON_CN` NULL (PC-241 A)',
         '`SEASON_STATUS_CD = CANCELLED`이면 `SEASON_END_REASON_CD IN (PLAN_CANCELLED, OTHER)`, `CLOSED`이면 `SEASON_END_REASON_CD IN (PLANNED_CLOSE, EARLY_CLOSE, OTHER)` (PC-241 A)',
         '`SEASON_END_REASON_CD IN (EARLY_CLOSE, OTHER)`이면 `SEASON_END_REASON_CN` NOT NULL (사유가 NULL이면 통과, PC-241 A)',
-        '`SEASON_PLAN_CONFIRMED_AT`과 `SEASON_PLAN_CONFIRMED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-242 A)',
+        '`SEASON_PLAN_CONFIRMED_AT`과 `SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID`는 함께 NULL이거나 함께 NOT NULL (PC-242 A)',
         '`SEASON_STATUS_CD IN (OPERATING, CLOSING, CLOSED)`이면 `SEASON_PLAN_CONFIRMED_AT` NOT NULL (PC-242 A)',
         '`FIRST_RELEASE_TARGET_DT <= LAST_RELEASE_TARGET_DT`, `LAST_RELEASE_TARGET_DT <= SEASON_END_DT` (각각 NULL이면 통과, PC-243 A)',
         '`POST_SEASON_STOCK_REVIEW_DT >= SEASON_END_DT` (NULL이면 통과, PC-245 A)',
         '`TARGET_NET_SALES_AMT >= 0`, `TARGET_SELL_THROUGH_RT BETWEEN 0 AND 100`, `TARGET_GROSS_MARGIN_RT BETWEEN 0 AND 100` (각각 NULL이면 통과, PC-246 A)'],
- idx=['IX `IX_PRD_SEASON_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)',
-      'IX `IX_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_ID` (`SEASON_PLAN_CONFIRMED_BY_ADMIN_ID`, FK)'])
+ idx=['IX `IX_PRD_SEASON_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`, FK)',
+      'IX `IX_PRD_SEASON_SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID` (`SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID`, FK)'])
 
 table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)', en='Product Management Category (Fixed Three Levels)',
  desc='복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 컬럼 아래 값 행으로 보인다 (컬럼 검토 PC-87 A, PC-89~PC-91 A, 표시 위치 PC-92 A). 소분류는 형태로 나누고 소재는 원단 매핑이 맡는다. '
@@ -208,11 +208,11 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
  ('분류 적용 기준·담당', [
   ('CLASSIFICATION_CRITERIA_CN','분류 포함 기준','Classification Criteria Content','VARCHAR(667)','Y','','','이 분류에 넣는 상품의 기준. 모든 단계. 스타일 등록 화면에서 소분류를 고를 때 보여 준다 (PC-216 A). 예: 트렌치는 개버딘·면 혼방, 벨트·견장이 있는 봄가을 코트.'),
   ('CLASSIFICATION_EXCLUSION_CN','분류 제외·혼동 분류 안내','Classification Exclusion Guide Content','VARCHAR(334)','Y','','','이 분류에 넣지 않는 상품과 대신 고를 분류 (PC-216 A). 예: 벨트 없는 면 싱글 코트는 코트 > 싱글 코트.'),
-  ('RESPONSIBLE_ADMIN_ID','관리 분류 담당 관리자 식별 번호','Category Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','분류 기준을 책임지고 신규 소분류 요청·오분류 점검·검토 알림을 받는다. 소분류가 NULL이면 중분류, 중분류도 NULL이면 대분류 담당을 따른다(애플리케이션). 변경 기록은 감사 로그 (PC-217 A).'),
+  ('RESPONSIBLE_ADMIN_USER_ID','관리 분류 담당 관리자 식별 번호','Category Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','분류 기준을 책임지고 신규 소분류 요청·오분류 점검·검토 알림을 받는다. 소분류가 NULL이면 중분류, 중분류도 NULL이면 대분류 담당을 따른다(애플리케이션). 변경 기록은 감사 로그 (PC-217 A).'),
  ]),
  ('기준 검토', [
   ('LAST_REVIEWED_AT','마지막 분류 기준 검토 일시','Last Classification Review At',TS,'Y','','','문구를 고치지 않고 검토만 해도 기록한다. 검토 관리자와 함께 NULL이거나 함께 값 (CHECK, PC-218 A).'),
-  ('LAST_REVIEWED_BY_ADMIN_ID','마지막 분류 기준 검토 관리자 식별 번호','Last Classification Reviewer Administrator Identifier',ID,'Y','',f'FK → {ADM}','(PC-218 A)'),
+  ('LAST_REVIEWED_BY_ADMIN_USER_ID','마지막 분류 기준 검토 관리자 식별 번호','Last Classification Reviewer Administrator Identifier',ID,'Y','',f'FK → {ADM}','(PC-218 A)'),
   ('NEXT_REVIEW_DUE_DT','다음 분류 기준 검토 예정 일자','Next Classification Review Due Date','DATE','Y','','','NULL = 정기 검토 안 함. 관리 화면에서 예정일이 지난 분류를 찾는다. 행이 적어 인덱스는 두지 않는다 (PC-218 A).'),
  ]),
  ],
@@ -222,13 +222,13 @@ table(t='PRD_CATEGORY', ko='상품 관리 분류 (대·중·소 고정 깊이)',
         '`USE_YN = N`이면 `CATEGORY_STOP_REASON_CD` NOT NULL, `USE_YN = Y`이면 `CATEGORY_STOP_REASON_CD`, `CATEGORY_STOP_REASON_CN`, `SUCCESSOR_CATEGORY_ID` NULL (PC-213 A)',
         '`CATEGORY_STOP_REASON_CD = OTHER`이면 `CATEGORY_STOP_REASON_CN` NOT NULL (사유가 NULL이면 통과)',
         '`CATEGORY_STOP_REASON_CD = MERGED`이면 `SUCCESSOR_CATEGORY_ID` NOT NULL, 다른 사유나 NULL이면 `SUCCESSOR_CATEGORY_ID` NULL (PC-214 A)',
-        '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-218 A)'],
+        '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_BY_ADMIN_USER_ID`는 함께 NULL이거나 함께 NOT NULL (PC-218 A)'],
  idx=['UK `UK_PRD_CATEGORY_CATEGORY_PATH_KEY_VAL` (`CATEGORY_PATH_KEY_VAL`): 같은 대·중·소 코드 조합은 한 번만. 대분류 `OUTER`나 중분류 `OUTER/COAT`를 두 번 넣으면 막는다. '
       'PC-112 A의 함수 UK `UK_PRD_CATEGORY_LRG_CAT_CD_MID_CAT_CD_SML_CAT_CD`를 대신한다 (PC-209 A)',
       'UK `UK_PRD_CATEGORY_STYLE_NO_ITEM_CD` (`STYLE_NO_ITEM_CD`): 중분류 행만 값이고 NULL 행은 빠진다 (PC-210 A)',
       'IX `IX_PRD_CATEGORY_PARENT_CATEGORY_PATH_KEY_VAL` (`PARENT_CATEGORY_PATH_KEY_VAL`, FK, 하위 분류 조회)',
       'IX `IX_PRD_CATEGORY_SUCCESSOR_CATEGORY_ID` (`SUCCESSOR_CATEGORY_ID`, FK)',
-      'IX `IX_PRD_CATEGORY_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK), `IX_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_ID` (`LAST_REVIEWED_BY_ADMIN_ID`, FK)'])
+      'IX `IX_PRD_CATEGORY_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`, FK), `IX_PRD_CATEGORY_LAST_REVIEWED_BY_ADMIN_USER_ID` (`LAST_REVIEWED_BY_ADMIN_USER_ID`, FK)'])
 
 table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
  desc='브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 `NONE` 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). '
@@ -258,9 +258,9 @@ table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
   ('SUCCESSOR_COLOR_ID','후속 표준 컬러 식별 번호','Successor Color Identifier',ID,'Y','','FK → `PRD_COLOR`','중지한 컬러 대신 새 상품에 쓰라고 안내할 컬러. 사유가 `DUPLICATE_MERGED`이면 필수, `DUPLICATE_MERGED`·`PALETTE_RETIRED`일 때만 값 (CHECK). 자기 자신이 아닐 것과 후속이 사용 중일 것은 애플리케이션 검사 + 매일 검증 배치 (`AUTO_INCREMENT` 컬럼은 CHECK에 쓸 수 없음, PC-118 A와 같은 이유). '
    '기존 SKU·스타일 컬러는 자동으로 옮기지 않는다. 예: 딥 네이비 `DN` → 네이비 `NV` (PC-252 A).'),
   ('COLOR_APPROVED_AT','표준 컬러 승인 일시','Color Approved At',TS,'Y','','','승인 권한(`PRD_MASTER`, `APPROVE`)을 가진, 초안을 등록한 관리자가 아닌 관리자가 표준색으로 승인한 시각(PC-354 A, 등록자 ≠ 승인자는 애플리케이션 검사). 승인 요청·반려 경위는 데이터 변경 감사 로그에 남고, 반려한 사용 전 초안은 물리 삭제한다. 시드 `NONE` 행은 시드 시각이고 승인 관리자는 NULL (CHECK, PC-250 A, PC-263 A).'),
-  ('COLOR_APPROVED_BY_ADMIN_ID','표준 컬러 승인 관리자 식별 번호','Color Approved By Administrator Identifier',ID,'Y','',f'FK → {ADM}','값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 `NONE` 시드 행뿐이다 (CHECK, PC-250 A).'),
+  ('COLOR_APPROVED_BY_ADMIN_USER_ID','표준 컬러 승인 관리자 식별 번호','Color Approved By Administrator Identifier',ID,'Y','',f'FK → {ADM}','값이 있으면 승인 일시도 있어야 한다. 승인 일시가 있는데 이 값이 NULL인 행은 `NONE` 시드 행뿐이다 (CHECK, PC-250 A).'),
   ('FIRST_USED_AT','컬러 첫 사용 일시','Color First Used At',TS,'Y','','','이 컬러로 처음 스타일 컬러 행을 만든 시각. 한 번 채우면 바꾸지 않는다. 값이 있으면 컬러 코드 수정과 물리 삭제를 막는다(애플리케이션 검사 + 매일 검증 배치). 이름·계열·HEX는 고칠 수 있다. 세트 구성 첫 사용 일시(PC-154 A)와 같은 방식. 사용 중인 스타일 수는 조회로 본다 (PC-263 A).'),
-  ('RESPONSIBLE_ADMIN_ID','표준 컬러 담당 관리자 식별 번호','Color Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그.'),
+  ('RESPONSIBLE_ADMIN_USER_ID','표준 컬러 담당 관리자 식별 번호','Color Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}','디자인·소재팀 담당. 승인 요청과 유사색 판단 문의를 받는다. NULL이면 공동 관리. 관리 분류·브랜드·시즌과 같은 이름 (PC-253 A, PC-217 A, PC-229 A, PC-236 A). 변경 기록은 감사 로그.'),
  ]),
  ('표준 기준', [
   ('COLOR_STANDARD_VERSION_NO','표준 컬러 기준 개정 번호','Color Standard Version Number','INT','N','1','CK (1 이상)','기준 컬럼(HEX, 외부 색 기준 체계·번호, Lab 값 3개, 측정 조건, 기준 견본 사진)이 하나라도 바뀌는 UPDATE에서 같은 문장으로 +1 (조건부 갱신, 애플리케이션). 별칭·선택 기준·정렬만 바꾸면 그대로다. 승인 전에도 1. '
@@ -297,7 +297,7 @@ table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
         '`COLOR_STOP_REASON_CD = OTHER`이면 `COLOR_STOP_REASON_CN` NOT NULL (사유가 NULL이면 통과, PC-251 A)',
         '`COLOR_STOP_REASON_CD = DUPLICATE_MERGED`이면 `SUCCESSOR_COLOR_ID` NOT NULL, `SUCCESSOR_COLOR_ID`가 NOT NULL이면 `COLOR_STOP_REASON_CD IN (DUPLICATE_MERGED, PALETTE_RETIRED)` (PC-252 A)',
         '`USE_YN = Y`이면 `COLOR_APPROVED_AT` NOT NULL, `COLOR_STOP_REASON_CD = PREPARING`이면 `COLOR_APPROVED_AT` NULL (PC-250 A)',
-        "`COLOR_APPROVED_BY_ADMIN_ID`가 NOT NULL이면 `COLOR_APPROVED_AT` NOT NULL, `COLOR_APPROVED_AT`이 NOT NULL이고 `COLOR_APPROVED_BY_ADMIN_ID`가 NULL이면 `COLOR_CD = 'NONE'` (시드 행, PC-250 A, PC-263 A)",
+        "`COLOR_APPROVED_BY_ADMIN_USER_ID`가 NOT NULL이면 `COLOR_APPROVED_AT` NOT NULL, `COLOR_APPROVED_AT`이 NOT NULL이고 `COLOR_APPROVED_BY_ADMIN_USER_ID`가 NULL이면 `COLOR_CD = 'NONE'` (시드 행, PC-250 A, PC-263 A)",
         '`(COLOR_FAMILY_CD = NONE) = (COLOR_CD = NONE)` (가상 컬러 `NONE` 행만 계열 `NONE`, PC-263 A)',
         '`COLOR_FAMILY_CD IN (NONE, MULTI)`이면 `COLOR_HEX_VAL`, Lab 값 3개, `COLOR_MEASUREMENT_CONDITION_CD`, `EXTERNAL_COLOR_STANDARD_CD`, `EXTERNAL_COLOR_REFERENCE_NO`, 밝기·채도·기조 코드 NULL (PC-263 A)',
         '`EXTERNAL_COLOR_STANDARD_CD`와 `EXTERNAL_COLOR_REFERENCE_NO`는 함께 NULL이거나 함께 NOT NULL (PC-257 A)',
@@ -305,7 +305,7 @@ table(t='PRD_COLOR', ko='상품 컬러 마스터', en='Product Color Master',
         '`REFERENCE_LAB_L_VAL BETWEEN 0 AND 100`, `REFERENCE_LAB_A_VAL BETWEEN -128 AND 128`, `REFERENCE_LAB_B_VAL BETWEEN -128 AND 128` (각각 NULL이면 통과, PC-259 A)',
         '`COLOR_STANDARD_VERSION_NO >= 1` (PC-254 A)'],
  idx=['IX `IX_PRD_COLOR_SUCCESSOR_COLOR_ID` (`SUCCESSOR_COLOR_ID`, FK)',
-      'IX `IX_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_ID` (`COLOR_APPROVED_BY_ADMIN_ID`, FK), `IX_PRD_COLOR_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)',
+      'IX `IX_PRD_COLOR_COLOR_APPROVED_BY_ADMIN_USER_ID` (`COLOR_APPROVED_BY_ADMIN_USER_ID`, FK), `IX_PRD_COLOR_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`, FK)',
       'IX `IX_PRD_COLOR_COLOR_SEARCH_ALIASES_JSON` 다값 인덱스 `((CAST(COLOR_SEARCH_ALIASES_JSON AS CHAR(34) ARRAY)))` (별칭 중복 검사·검색, PC-255 A)',
       'IX `IX_PRD_COLOR_REFERENCE_SWATCH_REVIEW_DUE_DT` (`REFERENCE_SWATCH_REVIEW_DUE_DT`, 다음 검토 대상 추출, PC-258 A)'])
 
@@ -396,7 +396,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
   yn('APP_EXPOSURE_YN','앱 노출 여부','App Exposure Flag','Y',''),
  ]),
  ('관리', [  # PC-100 A: 담당과 동시 수정 감지를 합침
-  ('RESPONSIBLE_MD_ADMIN_ID','담당 MD 관리자 식별 번호','Responsible MD Administrator Identifier',ID,'Y','',f'FK → {ADM}','책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).'),
+  ('RESPONSIBLE_MD_ADMIN_USER_ID','담당 MD 관리자 식별 번호','Responsible MD Administrator Identifier',ID,'Y','',f'FK → {ADM}','책임자 표시용. 수정 권한은 관리자 담당 범위로 판단 (상품 결정 41 C). 범위 밖 MD 지정은 애플리케이션이 막는다. 이름은 역할 + 관리자 PK 이름이고, 관리자 PK 이름이 정해지면 뒷부분을 맞춘다 (컬럼 검토 PC-2 A).'),
   ('ROW_VERSION_NO','스타일 행 수정 버전 번호','Style Row Version Number','BIGINT','N','0','CK (>= 0)','MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블(PC-102 A)과 판매 상세 테이블(PC-296 A)은 자기 행 버전을 따로 둔다. 판매 조건만 고칠 때는 이 버전을 올리지 않는다. 수정할 때 `WHERE ROW_VERSION_NO = 읽은 값`으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).'),
  ]),
 
@@ -407,7 +407,7 @@ table(t='PRD_STYLE', ko='상품 스타일 (디자인 단위)', en='Product Style
         '`STYLE_COMPOSITION_TYPE_CD = SINGLE`이면 `PIECE_QTY = 1`, 아니면 `PIECE_QTY >= 2` (PC-95 B). 두 컬럼 모두 NOT NULL이라 NULL로 통과하지 않는다'],
  idx=['IX `IX_PRD_STYLE_BRAND_ID`, `IX_PRD_STYLE_SEASON_ID`, `IX_PRD_STYLE_CATEGORY_ID`, `IX_PRD_STYLE_ORIGINAL_STYLE_ID` (FK)',
       'IX `IX_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID` (`CURRENT_PRICE_HIST_ID`, `STYLE_ID`) (현재가 복합 FK `FK_PRD_STYLE_CURRENT_PRICE_HIST_ID_STYLE_ID`의 인덱스, PC-266 A, PC-272 A)',
-      'IX `IX_PRD_STYLE_RESPONSIBLE_MD_ADMIN_ID` (FK, PC-272 A)', '목록 정렬 인덱스는 두지 않는다. 고객 목록은 검색 엔진, 관리자 목록 인덱스는 조회 패턴이 생기면 추가 (컬럼 검토 PC-12 B)'])
+      'IX `IX_PRD_STYLE_RESPONSIBLE_MD_ADMIN_USER_ID` (FK, PC-272 A)', '목록 정렬 인덱스는 두지 않는다. 고객 목록은 검색 엔진, 관리자 목록 인덱스는 조회 패턴이 생기면 추가 (컬럼 검토 PC-12 B)'])
 
 table(t='PRD_STYLE_CONTENT', ko='상품 스타일 상세 콘텐츠 (스타일과 1:1)', en='Product Style Detail Content (1:1 with Style)',
  desc=('스타일 1개당 1행. 상세 페이지·검색 색인이 읽는 콘텐츠: 상품정보제공고시·표시 정보, 상품 속성(필터), 상세 문구·검색 노출. 장바구니·주문이 매번 읽는 스타일 행에서 큰 JSON·문장을 빼려고 떼어 냈다 (컬럼 검토 PC-93 A, 지시 규칙 5 예외, 스타일 PK 공유). '
@@ -785,7 +785,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
  ('검수·사용 상태', [
   ('FILE_REVIEW_STATUS_CD','미디어 파일 검수 상태 코드','Media File Review Status Code','VARCHAR(20)','N',"'PENDING'",'CK (값 목록)','등록 때 대기. 쇼핑몰 노출과 게시 건 생성은 통과(`PASSED`)만 한다(애플리케이션 검사). 반려된 파일은 교체본(새 행)으로 다시 올리므로 한 행이 통과 ↔ 반려를 오가지 않는다 (PC-172 A). 컬러칩 교체본의 통과는 옛 컬러칩의 논리 삭제와 한 트랜잭션에서 한다 (PC-270 A).'),
   ('FILE_REVIEWED_AT','미디어 파일 최종 검수 일시','Media File Reviewed At',TS,'Y','','','대기가 아니면 필수(CHECK) (PC-172 A).'),
-  ('FILE_REVIEWED_BY_ADMIN_ID','미디어 파일 검수 관리자 식별 번호','Media File Reviewing Administrator Identifier',ID,'Y','',f'FK → {ADM}','관리자가 통과·반려를 확정했을 때. 자동 검수만이면 NULL. 값이 있으면 대기가 아니다(CHECK) (PC-172 A).'),
+  ('FILE_REVIEWED_BY_ADMIN_USER_ID','미디어 파일 검수 관리자 식별 번호','Media File Reviewing Administrator Identifier',ID,'Y','',f'FK → {ADM}','관리자가 통과·반려를 확정했을 때. 자동 검수만이면 NULL. 값이 있으면 대기가 아니다(CHECK) (PC-172 A).'),
   ('FILE_REVIEW_FAILURE_CN','미디어 파일 검수 반려 사유','Media File Review Failure Reason Content','VARCHAR(334)','Y','','','반려(`FAILED`)이면 필수, 아니면 NULL(CHECK). 예: "네이비 상품에 블랙 착용 사진 등록" (PC-172 A).'),
   ('USAGE_STOPPED_AT','미디어 전체 사용 중지 일시','Media Usage Stopped At',TS,'Y','','','쇼핑몰·외부 게시를 모두 내릴 때. 다시 쓸 수 있으면 해제하며 NULL로 되돌린다(다시 쓰지 않으면 논리 삭제). 중지하면 진행 중 게시 건을 내림 요청으로 바꾸고 파생 파일(원천이 이 행)도 함께 본다. 중지·해제 사실은 공용 변경 로그 (16 B, PC-173 A).'),
   ('USAGE_STOP_REASON_CD','미디어 전체 사용 중지 사유 코드','Media Usage Stop Reason Code','VARCHAR(30)','Y','','CK (값 목록)','중지 일시와 함께 NULL이거나 함께 값(CHECK). 내용 오류는 교체, 권한 철회는 파생 파일 전체 중지, 파일 결함은 다시 변환 (PC-173 A).'),
@@ -817,7 +817,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
         '`MEDIA_TYPE_CD = \'SWATCH\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-134 A)',
         '`MALL_DISPLAY_CHANNEL_CD` NOT NULL이면 `MEDIA_TYPE_CD` NOT NULL (PC-176 A)',
         '`PIXEL_WIDTH_VAL`과 `PIXEL_HEIGHT_VAL`은 함께 NULL이거나 함께 NOT NULL (PC-168 A)',
-        '`FILE_REVIEW_STATUS_CD = \'PENDING\'` ⇔ `FILE_REVIEWED_AT` IS NULL, `FILE_REVIEWED_BY_ADMIN_ID` NOT NULL이면 `FILE_REVIEW_STATUS_CD <> \'PENDING\'` (PC-172 A)',
+        '`FILE_REVIEW_STATUS_CD = \'PENDING\'` ⇔ `FILE_REVIEWED_AT` IS NULL, `FILE_REVIEWED_BY_ADMIN_USER_ID` NOT NULL이면 `FILE_REVIEW_STATUS_CD <> \'PENDING\'` (PC-172 A)',
         '`FILE_REVIEW_STATUS_CD = \'FAILED\'` ⇔ `FILE_REVIEW_FAILURE_CN` NOT NULL (PC-172 A)',
         '`USAGE_STOPPED_AT`과 `USAGE_STOP_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-173 A)',
         '`USAGE_ALLOWED_FROM_AT`과 `USAGE_ALLOWED_UNTIL_AT`이 모두 NOT NULL이면 시작 < 종료. 한쪽이라도 NULL이면 통과 (PC-174 A)',
@@ -828,7 +828,7 @@ table(t='PRD_STYLE_MEDIA', ko='스타일 이미지·영상', en='Style Image and
       '(검수 통과하고 삭제되지 않은 컬러칩 이미지는 컬러당 1개. 교체본은 대기로 올려 검수하고, 통과시키는 트랜잭션이 스타일 컬러 행을 잠근 뒤 ① 옛 행 논리 삭제 → ② 새 행 통과 순서로 쓴다. 대기 교체본이 여럿이면 화면은 최근 1개만 보인다, PC-134 A, PC-270 A)',
       'IX `IX_PRD_STYLE_MEDIA_FILE_SHA256_HASH` (같은 파일 찾기, PC-168 A)',
       'IX `IX_PRD_STYLE_MEDIA_SOURCE_STYLE_MEDIA_ID` (FK, 파생 파일 찾기, PC-170 A)', 'IX `IX_PRD_STYLE_MEDIA_REPLACES_STYLE_MEDIA_ID` (FK, PC-170 A)',
-      'IX `IX_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_ID` (FK, PC-172 A)', 'IX `IX_PRD_STYLE_MEDIA_FILE_RETAIN_UNTIL_AT` (물리 삭제 배치, PC-179 A)'])
+      'IX `IX_PRD_STYLE_MEDIA_FILE_REVIEWED_BY_ADMIN_USER_ID` (FK, PC-172 A)', 'IX `IX_PRD_STYLE_MEDIA_FILE_RETAIN_UNTIL_AT` (물리 삭제 배치, PC-179 A)'])
 
 table(t='PRD_STYLE_MEDIA_USAGE', ko='스타일 미디어 외부 게시 건 (광고·SNS·알림·외부 매체)', en='Style Media External Usage Posting',
  desc=('쇼핑몰 밖 게시 1건 = 1행 (PC-176 A). 같은 파일을 다시 게시하면 새 행이고, 광고만 먼저 내리는 것처럼 게시 건마다 따로 내린다. 쇼핑몰 배치는 미디어 행의 유형·노출 채널·정렬 순서다. '
@@ -866,7 +866,7 @@ table(t='PRD_STYLE_MEDIA_USAGE', ko='스타일 미디어 외부 게시 건 (광�
   ('CHANNEL_CAPTION_URL','채널별 영상 자막 파일 경로','Channel Caption File Path','VARCHAR(500)','Y','','','미디어의 기본 자막과 다를 때만 (PC-175 A).'),
  ]),
  ('관리', [
-  ('REGISTERED_BY_ADMIN_ID','게시 건 등록 관리자 식별 번호','Registering Administrator Identifier',ID,'N','',f'FK → {ADM}',''),
+  ('REGISTERED_BY_ADMIN_USER_ID','게시 건 등록 관리자 식별 번호','Registering Administrator Identifier',ID,'N','',f'FK → {ADM}',''),
  ]),
  ],
  check=['`USAGE_STATUS_CD IN (\'POSTED\', \'TAKEDOWN_REQUESTED\', \'ENDED\')`이면 `POSTED_AT` NOT NULL, `USAGE_STATUS_CD IN (\'PLANNED\', \'CANCELLED\')`이면 `POSTED_AT` IS NULL',
@@ -877,7 +877,7 @@ table(t='PRD_STYLE_MEDIA_USAGE', ko='스타일 미디어 외부 게시 건 (광�
         '`TAKEN_DOWN_AT` IS NULL OR (`POSTED_AT` IS NOT NULL AND `TAKEN_DOWN_AT >= POSTED_AT`)'],
  idx=['UK `UK_PRD_STYLE_MEDIA_USAGE_USAGE_CHANNEL_CD_EXT_POST_IDNT` (원래 이름 `UK_PRD_STYLE_MEDIA_USAGE_USAGE_CHANNEL_CD_EXTERNAL_POST_IDENTIFIER`, MY-6 A) (`USAGE_CHANNEL_CD`, `EXTERNAL_POST_IDENTIFIER`) (일반 UK. 게시 전 행은 ID가 NULL이라 MySQL이 UK 비교에서 뺀다, MY-8 A)',
       'IX `IX_PRD_STYLE_MEDIA_USAGE_STYLE_MEDIA_ID` (FK, 파일별 게시 조회)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_USAGE_STATUS_CD_PLANNED_END_AT` (매일 종료 배치)',
-      'IX `IX_PRD_STYLE_MEDIA_USAGE_TAKEN_DOWN_AT` (보존 기한 삭제 배치)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_REGISTERED_BY_ADMIN_ID` (FK)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_CAMPAIGN_ID` (FK, PC-323 A)'])
+      'IX `IX_PRD_STYLE_MEDIA_USAGE_TAKEN_DOWN_AT` (보존 기한 삭제 배치)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_REGISTERED_BY_ADMIN_USER_ID` (FK)', 'IX `IX_PRD_STYLE_MEDIA_USAGE_CAMPAIGN_ID` (FK, PC-323 A)'])
 
 # =========================================================== 6. 가격·판매 조건
 table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위)', en='Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal)',
@@ -897,7 +897,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   ('TARGET_PRICE_ROW_CNT','가격 변경 요청 대상 가격 이력 행 수','Price Change Request Target Price History Row Count','INT','N','0','CK (>= 0)','이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두)와 종료 변경 행(`PRD_PRICE_END_CHANGE`) 수의 합. 컬러 특가 연장만 있는 요청도 0이 아니다 (PC-120 A). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 `TARGET_STYLE_CNT`와 같다 (PC-83 A로 `TARGET_CNT`에서 이름 변경).'),
  ]),
  ('요청', [
-  ('REQUESTED_BY_ADMIN_ID','가격 변경 요청 관리자 식별 번호','Price Change Requesting Administrator Identifier',ID,'N','',f'FK → {ADM}',''),
+  ('REQUESTED_BY_ADMIN_USER_ID','가격 변경 요청 관리자 식별 번호','Price Change Requesting Administrator Identifier',ID,'N','',f'FK → {ADM}',''),
   ('PRICE_CHANGE_REQUEST_STATUS_CD','가격 변경 요청 진행 상태 코드','Price Change Request Progress Status Code','VARCHAR(20)','N',"'DRAFT'",'CK (값 목록)','작성 중이면 가격 행을 나눠 만들 수 있다. 작성 중인 요청의 가격 행은 반영·기간 겹침 검사(PC-58)·캐시에서 빼고, 요청 완료로 바꿀 때 겹침 검사와 결재 필요 여부 계산을 한다 (컬럼 검토 PC-69 A).'),
   ('REQUESTED_AT','가격 변경 요청 일시','Price Change Request Requested At',TS,'Y','','','요청 완료로 바꾼 시각. 작성 중이면 NULL (PC-69 A).'),
  ]),
@@ -917,7 +917,7 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
   '반려·결재 기한 경과로 반영 전 스타일 전체 특가 행이 철회되면 다른 요청의 연장 복귀 행도 같은 사유·관리자로 함께 철회하고, 그 요청의 상태는 바꾸지 않는다 (PC-293 A). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작, 종료 변경 행의 가장 이른 반영 마감 `APPLY_DEADLINE_AT`, 이 요청이 종료 일시를 바꾸는 스타일 전체 판매가 행의 지금 종료 일시 중 가장 이른 쪽, PC-185 A, PC-277 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(`EXPIRED`)로 바꾸고 행을 철회한다 (사유 `APPROVAL_EXPIRED`, 철회 관리자 NULL) (컬럼 검토 PC-63 A). '
    '승인 트랜잭션은 대상 스타일 행을 잠근 뒤 이 요청의 판매가 행과 정가 행이 걸치는 판매가 행의 할인율을 그 시점 정가 행으로 다시 계산한다. 스타일별 결재 근거(`APPROVAL_BASIS_JSON`)의 근거 행 금액으로 비교해(PC-280 A) 할인율이 커지거나 한도 초과가 새로 생긴 스타일이 하나라도 있으면 승인할 수 없고 (PC-275 A), MD가 요청을 철회(사유 `DISCOUNT_BASIS_CHANGED`)한 뒤 다시 요청한다. '
    '예: 니트 네이비 특가 58,000원(정가 100,000원, 42%) 결재 대기 중 정가 116,000원이 예약되면 50%라 승인 불가. 종료 변경 행은 반영 때 따로 다시 계산한다(`PRD_PRICE_END_CHANGE`) (PC-267 A).'),
-  ('APPROVED_BY_ADMIN_ID','가격 변경 요청 결재 관리자 식별 번호','Price Change Request Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.'),
+  ('APPROVED_BY_ADMIN_USER_ID','가격 변경 요청 결재 관리자 식별 번호','Price Change Request Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','승인 또는 반려한 관리자. 요청자와 달라야 한다 (CHECK). 결재 권한은 관리자 도메인 RBAC.'),
   ('APPROVAL_DECIDED_AT','가격 변경 요청 결재 처리 일시','Price Change Request Approval Decided At',TS,'Y','','',''),
   ('APPROVAL_COMMENT_CN','가격 변경 요청 결재 의견','Price Change Request Approval Comment','VARCHAR(334)','Y','','','반려면 필수(반려 사유), 승인이면 선택(조건부 승인 의견 등) (컬럼 검토 PC-72 A).'),
  ]),
@@ -927,22 +927,22 @@ table(t='PRD_PRICE_CHANGE_REQUEST', ko='상품 가격 변경 요청 (스타일 1
  ]),
  ('철회', [
   ('WITHDRAWN_AT','가격 변경 요청 전체 적용 전 철회 일시','Price Change Request Withdrawn Before Application At',TS,'Y','','','요청 전체를 거둬들인 사실. 아직 반영되지 않은 행만 철회되고, 각 행(가격 이력 행과 종료 변경 행, PC-183 A)에 같은 철회 정보를 복사한다. 일부 행만 철회하면 이 컬럼은 바뀌지 않는다 (컬럼 검토 PC-57 D). “예약 취소”는 고객 예약 판매와 헷갈려 “적용 전 철회”로 바꿨다 (PC-57-1 A).'),
-  ('WITHDRAWN_BY_ADMIN_ID','가격 변경 요청 전체 철회 관리자 식별 번호','Price Change Request Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}',''),
+  ('WITHDRAWN_BY_ADMIN_USER_ID','가격 변경 요청 전체 철회 관리자 식별 번호','Price Change Request Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}',''),
   ('PRICE_WITHDRAWAL_REASON_CD','가격 변경 요청 전체 철회 사유 코드','Price Change Request Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)','회원 탈퇴 사유(`WITHDRAWAL_REASON`)와 구분하려고 `PRICE_`를 붙였다.'),
   ('PRICE_WITHDRAWAL_REASON_CN','가격 변경 요청 전체 철회 상세 사유','Price Change Request Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
  ]),
  ],
  check=['`APPROVAL_REQUIRED_YN = \'N\'` ⇔ `PRICE_CHANGE_APPROVAL_STATUS_CD = \'NOT_REQUIRED\'`',
-        '상태가 `APPROVED`, `REJECTED`이면 `APPROVED_BY_ADMIN_ID`, `APPROVAL_DECIDED_AT` NOT NULL. `EXPIRED`이면 `APPROVED_BY_ADMIN_ID` NULL, `APPROVAL_DECIDED_AT` NOT NULL (배치 처리 시각). 그 밖에는 둘 다 NULL (PC-63 A)',
+        '상태가 `APPROVED`, `REJECTED`이면 `APPROVED_BY_ADMIN_USER_ID`, `APPROVAL_DECIDED_AT` NOT NULL. `EXPIRED`이면 `APPROVED_BY_ADMIN_USER_ID` NULL, `APPROVAL_DECIDED_AT` NOT NULL (배치 처리 시각). 그 밖에는 둘 다 NULL (PC-63 A)',
         '`PRICE_CHANGE_APPROVAL_STATUS_CD = \'REJECTED\'`이면 `APPROVAL_COMMENT_CN` NOT NULL (PC-72 A)',
         '`PRICE_CHANGE_REQUEST_STATUS_CD = \'REQUESTED\'` ⇔ `REQUESTED_AT` NOT NULL. 작성 중이면 `APPROVAL_REQUIRED_YN = \'N\'`, 결재 상태 `NOT_REQUIRED` (PC-69 A)',
         '요청 완료면 `MAX_REQUESTED_DISCOUNT_RT`, `OVER_LIMIT_STYLE_CNT`, `REQUEST_DEFAULT_MAX_DISCOUNT_RT` NOT NULL. `APPROVAL_REQUIRED_YN = \'Y\'` ⇔ `OVER_LIMIT_STYLE_CNT > 0` (작성 중 제외) (PC-70 A, PC-86 A)', '`OVER_LIMIT_STYLE_CNT <= TARGET_STYLE_CNT` (PC-86 A)',
         '`UPLOAD_FILE_URL`과 `UPLOAD_FILE_HASH`는 함께 NULL이거나 함께 NOT NULL (PC-73 A)',
         '`TARGET_STYLE_CNT <= TARGET_PRICE_ROW_CNT`. 요청 완료면 `TARGET_STYLE_CNT >= 1` (PC-83 A)',
-        '`APPROVED_BY_ADMIN_ID <> REQUESTED_BY_ADMIN_ID` (자기 결재 금지)',
-        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL (PC-57-1 A, PC-63 A)', '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
+        '`APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID` (자기 결재 금지)',
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_USER_ID` NULL, 그 밖에는 NOT NULL (PC-57-1 A, PC-63 A)', '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
         '`PRICE_WITHDRAWAL_REASON_CD NOT IN (\'DISCOUNT_BASIS_AUTO_WITHDRAWN\', \'APPLY_PERIOD_EXPIRED\')` (요청 단위 철회는 사람이 한다. 자동 철회는 가격 이력 행에만, PC-279 A, 적용 기간 경과 자동 철회 PC-290 A)'],
- idx=['UK `UK_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_NO`', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_APPROVAL_STATUS_CD` (결재 대기 목록)', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_STATUS_CD` (작성 중 목록)', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_ID`, `IX_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_ID`, `IX_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_ID` (FK)'])
+ idx=['UK `UK_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_NO`', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_APPROVAL_STATUS_CD` (결재 대기 목록)', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_PRICE_CHANGE_REQUEST_STATUS_CD` (작성 중 목록)', 'IX `IX_PRD_PRICE_CHANGE_REQUEST_REQUESTED_BY_ADMIN_USER_ID`, `IX_PRD_PRICE_CHANGE_REQUEST_APPROVED_BY_ADMIN_USER_ID`, `IX_PRD_PRICE_CHANGE_REQUEST_WITHDRAWN_BY_ADMIN_USER_ID` (FK)'])
 
 table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추가 금액, 예약 포함)', en='Product Price History (List, Sale and SKU Extra Price, Including Reservations)',
  desc='가격 원장. 정가 행, 판매가 행, SKU 추가 금액 행 세 종류를 `PRICE_ROW_TYPE_CD`로 나눠 담는다 (컬럼 검토 PC-47 A, PC-60 D·재확인 A). 시점 가격은 실제 반영 시각(`APPLIED_AT`~`ENDED_AT`) 기준이다 (PC-67 C). 정가와 판매가를 다른 행으로 둬서, 따로 잡은 예약이 예약 당시의 정가를 복사해 나중에 정가를 되돌리는 일이 없다. 미래 적용 시작 일시로 예약하고, 시작 시각에 스케줄러가 스타일(정가, 판매가, 할인율, 최저가, 다음 예약)·컬러·SKU 캐시를 갱신한다 (상품 결정 8 B, 32 B, 컬럼 검토 PC-65 A, PC-76 A, PC-82 A). 할인 전 가격 표시와 표시·광고 '
@@ -1008,7 +1008,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
     '판매가 행이 반영됐고(`APPLIED_AT` NOT NULL) 적용 종료 일시가 지났는데 이 값이 NULL이고 철회되지 않았으면(다음 행이 철회돼 반영되지 못함) 반영 실패 감시가 MD에게 종료 지연으로 알리고, 가격은 자동으로 바꾸지 않는다. 반영되지 않은 행은 `APPLIED_AT`의 반영 실패 감시만 잡는다 (PC-286 A, PC-289 A). 시점 가격 조회: `APPLIED_AT <= t AND (ENDED_AT IS NULL OR t < ENDED_AT)` (컬럼 검토 PC-67 C).'),
   ('WITHDRAWN_AT','적용 전 철회 일시','Withdrawn Before Application At',TS,'Y','','','관리자가 반영 전에 이 행을 거둬들인 시각 (입력 오류, 계획 변경, 할인 연장 때 복귀 행만 철회 등). 원장이라 지우지 않고 표시한다. 가격 변경 요청 전체 철회면 그 요청의 철회 정보를 복사한다 (PC-57 D, PC-57-1 A). '
     'MD가 반영 전 스타일 전체 특가 행을 철회하면(행 단위·요청 단위) 같은 트랜잭션에서 그 특가의 복귀 행(같은 저장 + 연장 복귀 행, 다른 요청 포함)을 같은 사유·관리자로 함께 철회하고, 철회 화면에 함께 철회될 복귀 행 목록을 보여 준다. 예: 12-12 시작 니트 특가를 12-10에 철회하면 12-14 복귀 행도 철회된다 (PC-292 A). 이 규칙은 철회 경로와 상관없이 적용한다: 반영 전 특가 행이 어떤 경로로든(자동 철회, MD 철회, 반려, 결재 기한 경과, 다른 변경으로 대체) 철회되면 그 특가의 반영 전 복귀 행을 같은 사유·관리자로 함께 철회한다 (PC-293 A).'),
-  ('WITHDRAWN_BY_ADMIN_ID','철회 관리자 식별 번호','Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).'),
+  ('WITHDRAWN_BY_ADMIN_USER_ID','철회 관리자 식별 번호','Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','시스템 수정자 컬럼은 다음 수정 때 덮어쓰이므로 원장에 따로 남긴다 (PC-52 A).'),
   ('PRICE_WITHDRAWAL_REASON_CD','철회 사유 코드','Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)',''),
   ('PRICE_WITHDRAWAL_REASON_CN','철회 상세 사유','Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
   fk('SUPERSEDED_BY_PRICE_HIST_ID','대체한 가격 이력 식별 번호','Superseding Price History Identifier','PRD_PRICE_HIST',null='Y',desc='다른 요청과 기간이 겹쳐 “기존 예약 철회”를 골랐을 때, 이 행을 대체한 새 행. 반영 전 스타일 전체 특가 행이 이렇게 대체되면 그 특가의 복귀 행(같은 저장 + 연장 복귀 행)도 사유 `SUPERSEDED`와 같은 대체 행으로 함께 철회한다 (PC-293 A). 저장 전에 겹치는 스타일 목록을 보여 주고 MD가 스타일마다 “이번 요청에서 제외” 또는 “기존 예약 철회”를 고른다. 겹침 검사에는 결재 대기 행도 포함한다 (PC-58 A).'
@@ -1023,7 +1023,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
         '`PRICE_CHANGE_REASON_CD = \'MARKDOWN\'`이면 `MARKDOWN_ROUND_SN >= 1` (PC-37 B)',
         '`PRICE_CHANGE_REASON_CD = \'CORRECTION\'` ⇔ `CORRECTED_PRICE_HIST_ID` NOT NULL, `PRICE_CHANGE_REASON_CD = \'RESTORE\'` ⇔ `PREVIOUS_PRICE_HIST_ID` NOT NULL (PC-51 B)',
         '`REPLACED_RESTORE_PRICE_HIST_ID` NOT NULL이면 `EXTENDED_SALE_PRICE_HIST_ID` NOT NULL이고, `EXTENDED_SALE_PRICE_HIST_ID` NOT NULL이면 `PRICE_CHANGE_REASON_CD = \'RESTORE\'` (스타일 전체 특가 종료 변경의 복귀 행, PC-281 A. 처음 종료 정하기는 대체할 복귀 행이 없어 앞 칸만 NULL, PC-345 A)',
-        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`, `DISCOUNT_BASIS_AUTO_WITHDRAWN`(배치 자동 철회), `APPLY_PERIOD_EXPIRED`(적용 기간 경과 자동 철회, PC-290 A)일 때 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖의 사유(`DISCOUNT_BASIS_CHANGED` MD 수동 철회 포함)는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A, PC-279 A, 한 문장으로 PC-284 A)',
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`, `DISCOUNT_BASIS_AUTO_WITHDRAWN`(배치 자동 철회), `APPLY_PERIOD_EXPIRED`(적용 기간 경과 자동 철회, PC-290 A)일 때 `WITHDRAWN_BY_ADMIN_USER_ID` NULL, 그 밖의 사유(`DISCOUNT_BASIS_CHANGED` MD 수동 철회 포함)는 NOT NULL (PC-52 A, PC-57-1 A, PC-63 A, PC-279 A, 한 문장으로 PC-284 A)',
         '`PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL',
         '`PRICE_WITHDRAWAL_REASON_CD = \'SUPERSEDED\'` ⇔ `SUPERSEDED_BY_PRICE_HIST_ID` NOT NULL (PC-58 A)',
         '`APPLIED_AT`과 `WITHDRAWN_AT`은 동시에 NOT NULL일 수 없다 (반영된 행은 철회 불가)',
@@ -1035,7 +1035,7 @@ table(t='PRD_PRICE_HIST', ko='상품 가격 이력 (정가·판매가·SKU 추�
       'IX `IX_PRD_PRICE_HIST_APPLY_START_AT_APPLIED_AT` (스케줄러가 전체에서 반영할 행 조회, PC-53 A)',
       'IX `IX_PRD_PRICE_HIST_STYLE_ID_PRICE_ROW_TYPE_CD_APPLIED_AT_ENDED_AT` (시점 가격 조회, PC-67 C)', 'IX `IX_PRD_PRICE_HIST_APPLY_END_CHANGE_REQUEST_ID` (FK)',
       'IX `IX_PRD_PRICE_HIST_STYLE_ID_PRICE_ROW_TYPE_CD_APPLY_START_AT`, `IX_PRD_PRICE_HIST_STYLE_COLOR_ID_APPLY_START_AT`, `IX_PRD_PRICE_HIST_SKU_ID_APPLY_START_AT` (종류별 기간 조회·겹침 검사, “그 시점 정가·판매가” 조회)',
-      'IX `IX_PRD_PRICE_HIST_CORRECTED_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_PREVIOUS_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_ID`, `IX_PRD_PRICE_HIST_SUPERSEDED_BY_PRICE_HIST_ID` (FK)',
+      'IX `IX_PRD_PRICE_HIST_CORRECTED_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_PREVIOUS_PRICE_HIST_ID`, `IX_PRD_PRICE_HIST_WITHDRAWN_BY_ADMIN_USER_ID`, `IX_PRD_PRICE_HIST_SUPERSEDED_BY_PRICE_HIST_ID` (FK)',
       'UK `UK_PRD_PRICE_HIST_PRICE_HIST_ID_STYLE_ID` (`PRICE_HIST_ID`, `STYLE_ID`) (스타일·스타일 컬러 현재가 복합 FK가 가리키는 대상. 다른 스타일의 가격 행을 막는다, PC-266 A)',
       'IX `IX_PRD_PRICE_HIST_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) (컬러 복합 FK `FK_PRD_PRICE_HIST_STYLE_ID_STYLE_COLOR_ID`의 인덱스, PC-266 A)',
       'IX `IX_PRD_PRICE_HIST_EXTENDED_SALE_PRICE_HIST_ID_STYLE_ID` (`EXTENDED_SALE_PRICE_HIST_ID`, `STYLE_ID`), `IX_PRD_PRICE_HIST_REPLACED_RESTORE_PRICE_HIST_ID_STYLE_ID` (`REPLACED_RESTORE_PRICE_HIST_ID`, `STYLE_ID`) (복합 FK `FK_PRD_PRICE_HIST_EXTENDED_SALE_PRICE_HIST_ID_STYLE_ID`, `FK_PRD_PRICE_HIST_REPLACED_RESTORE_PRICE_HIST_ID_STYLE_ID`의 인덱스, PC-281 A)'])
@@ -1091,7 +1091,7 @@ table(t='PRD_PRICE_END_CHANGE', ko='가격 종료 변경 (컬러 특가 연장·
  ]),
  ('철회', [
   ('WITHDRAWN_AT','종료 변경 적용 전 철회 일시','Apply End Change Withdrawn At',TS,'Y','','','이 행만 거둬들이거나(30개 중 네이비만), 요청 전체 철회·반려·결재 기한 경과를 복사한 시각. 상태가 `WITHDRAWN`일 때만 값이 있다(CHECK). 반영된 행은 철회할 수 없다 (가격 이력과 같은 방식, PC-183 A).'),
-  ('WITHDRAWN_BY_ADMIN_ID','종료 변경 철회 관리자 식별 번호','Apply End Change Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','결재 기한 경과(`APPROVAL_EXPIRED`)만 NULL. 반려면 결재자 (PC-183 A).'),
+  ('WITHDRAWN_BY_ADMIN_USER_ID','종료 변경 철회 관리자 식별 번호','Apply End Change Withdrawing Administrator Identifier',ID,'Y','',f'FK → {ADM}','결재 기한 경과(`APPROVAL_EXPIRED`)만 NULL. 반려면 결재자 (PC-183 A).'),
   ('PRICE_WITHDRAWAL_REASON_CD','종료 변경 철회 사유 코드','Apply End Change Withdrawal Reason Code','VARCHAR(30)','Y','','CK (값 목록)','가격 이력 `PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD`와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 다른 변경으로 대체(`SUPERSEDED`)와 할인 연장(`DISCOUNT_EXTENDED`)은 가격 행 전용이라 CHECK로 막는다 (PC-183 A).'),
   ('PRICE_WITHDRAWAL_REASON_CN','종료 변경 철회 상세 사유','Apply End Change Withdrawal Reason Detail','VARCHAR(334)','Y','','','사유 코드가 기타(`OTHER`)이면 필수.'),
  ]),
@@ -1107,12 +1107,12 @@ table(t='PRD_PRICE_END_CHANGE', ko='가격 종료 변경 (컬러 특가 연장·
         '`END_CHANGE_STATUS_CD = \'APPLIED\'` ⇔ `APPLIED_AT` NOT NULL, `END_CHANGE_STATUS_CD = \'NOT_APPLIED\'` ⇔ `APPLY_FAILED_AT` NOT NULL, `END_CHANGE_STATUS_CD = \'WITHDRAWN\'` ⇔ `WITHDRAWN_AT` NOT NULL (PC-182 A, PC-183 A)',
         '`APPLY_FAILED_AT`과 `APPLY_FAILURE_REASON_CD`는 함께 NULL이거나 함께 NOT NULL (PC-182 A)',
         '`APPLY_FAILURE_REASON_CD` IS NULL OR `APPLY_FAILURE_REASON_CD <> \'BASE_CHANGED\'`이면 `OBSERVED_APPLY_END_AT`, `OBSERVED_END_CHANGE_REQUEST_ID` 모두 NULL (PC-184 A)',
-        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_ID` NULL, 그 밖에는 NOT NULL. `PRICE_WITHDRAWAL_REASON_CD NOT IN (\'SUPERSEDED\', \'DISCOUNT_EXTENDED\', \'DISCOUNT_BASIS_AUTO_WITHDRAWN\', \'APPLY_PERIOD_EXPIRED\')` (자동 철회 값은 PC-279 A·PC-290 A, 종료 변경 행은 반영하지 않음 상태로 끝낸다). `PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL (PC-183 A)'],
+        '`WITHDRAWN_AT`과 `PRICE_WITHDRAWAL_REASON_CD`는 함께 NULL이거나 함께 NOT NULL. 철회되었으면 사유가 `APPROVAL_EXPIRED`일 때만 `WITHDRAWN_BY_ADMIN_USER_ID` NULL, 그 밖에는 NOT NULL. `PRICE_WITHDRAWAL_REASON_CD NOT IN (\'SUPERSEDED\', \'DISCOUNT_EXTENDED\', \'DISCOUNT_BASIS_AUTO_WITHDRAWN\', \'APPLY_PERIOD_EXPIRED\')` (자동 철회 값은 PC-279 A·PC-290 A, 종료 변경 행은 반영하지 않음 상태로 끝낸다). `PRICE_WITHDRAWAL_REASON_CD = \'OTHER\'`이면 `PRICE_WITHDRAWAL_REASON_CN` NOT NULL (PC-183 A)'],
  idx=['UK `UK_PRD_PRICE_END_CHANGE_PRICE_CHANGE_REQUEST_ID_PRICE_HIST_ID` (한 요청 안에서 같은 행을 두 번 바꾸지 않음)',
       'IX `IX_PRD_PRICE_END_CHANGE_PRICE_HIST_ID` (FK, 대상 행의 종료 변경 이력 조회)',
       'IX `IX_PRD_PRICE_END_CHANGE_END_CHANGE_STATUS_CD` (반영하지 않은 행 목록, PC-182 A)',
       'IX `IX_PRD_PRICE_END_CHANGE_BEFORE_END_CHANGE_REQUEST_ID`, `IX_PRD_PRICE_END_CHANGE_OBSERVED_END_CHANGE_REQUEST_ID` (FK, PC-184 A)',
-      'IX `IX_PRD_PRICE_END_CHANGE_DISCOUNT_BASIS_LIST_PRICE_HIST_ID` (FK, PC-189 A)', 'IX `IX_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_ID` (FK, PC-183 A)',
+      'IX `IX_PRD_PRICE_END_CHANGE_DISCOUNT_BASIS_LIST_PRICE_HIST_ID` (FK, PC-189 A)', 'IX `IX_PRD_PRICE_END_CHANGE_WITHDRAWN_BY_ADMIN_USER_ID` (FK, PC-183 A)',
       'IX `IX_PRD_PRICE_END_CHANGE_RETRY_OF_PRICE_END_CHANGE_ID` (FK, PC-190 A)'])
 
 # =========================================================== 7. 관계·검색
@@ -1170,7 +1170,7 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
  ('구성 확인·사용 기록', [
   ('VERIFIED_AT','세트 구성 확인 일시','Set Component Verified At',TS,'Y','','','등록자와 다른 관리자가 구성(구성 SKU, 수량, 순번)을 실물·라벨과 대조해 확인한 시각. 세트의 모든 구성 행이 확인돼야 첫 풀기·되묶기를 할 수 있다. '
    '확인 뒤 구성 컬럼을 고치면 확인자와 함께 NULL로 되돌린다 (PC-154 A). 예: MD가 세트 네이비 M의 하의를 네이비 L로 잘못 골랐으면 확인 단계에서 잡힌다.'),
-  ('VERIFIED_BY_ADMIN_ID','세트 구성 확인 관리자 식별 번호','Set Component Verifying Administrator Identifier',ID,'Y','',f'FK → {ADM}','구성을 확인한 관리자. 확인 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 등록자(`CREATED_BY`)와 다른지는 애플리케이션이 검사한다 (PC-154 A).'),
+  ('VERIFIED_BY_ADMIN_USER_ID','세트 구성 확인 관리자 식별 번호','Set Component Verifying Administrator Identifier',ID,'Y','',f'FK → {ADM}','구성을 확인한 관리자. 확인 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 등록자(`CREATED_BY`)와 다른지는 애플리케이션이 검사한다 (PC-154 A).'),
   ('FIRST_USED_AT','세트 구성 최초 사용 일시','Set Component First Used At',TS,'Y','','','이 구성 행으로 처음 풀기·되묶기를 반영한 시각. 한 번만 쓴다. NOT NULL이면 구성 컬럼이 잠기고 행을 지우지 못한다. '
    '수불 원장이 보존 기간(사업연도 신고기한 + 5년, 재고 IC-291 A) 뒤 지워져도 잠금 근거로 남는다 (PC-155 A, 재고 IC-378 C의 판단 근거를 바꿈). 예: 파자마 세트를 11-20 14시에 처음 3개 풀었다.'),
   ('LAST_USED_AT','세트 구성 최근 사용 일시','Set Component Last Used At',TS,'Y','','','마지막으로 풀기·되묶기를 반영한 시각. 최초 사용 일시와 함께 NULL이거나 함께 값이 있고 최초 이후다(CHECK) (PC-155 A).'),
@@ -1200,13 +1200,13 @@ table(t='PRD_SET_COMPONENT', ko='세트 구성 (세트 SKU → 낱개 구성 SKU
  ],
  check=['`SET_SKU_ID <> COMPONENT_SKU_ID`',
         '`REPACK_COMPONENT_TOTAL_QTY <= BREAKDOWN_COMPONENT_TOTAL_QTY` (푼 것보다 많이 되묶을 수 없음. 풀기를 정정해 이보다 작아지면 정정을 거부한다, PC-344 A, 재고 IC-505 A)',
-        '`VERIFIED_AT`과 `VERIFIED_BY_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (PC-154 A)',
+        '`VERIFIED_AT`과 `VERIFIED_BY_ADMIN_USER_ID`는 함께 NULL이거나 함께 NOT NULL (PC-154 A)',
         '`FIRST_USED_AT` NOT NULL이면 `VERIFIED_AT` NOT NULL (확인 전 사용 불가, PC-154 A)',
         '`FIRST_USED_AT`과 `LAST_USED_AT`은 함께 NULL이거나 함께 NOT NULL이고, NOT NULL이면 `FIRST_USED_AT <= LAST_USED_AT`. `FIRST_USED_AT` NULL이면 `BREAKDOWN_COMPONENT_TOTAL_QTY = 0`, `REPACK_COMPONENT_TOTAL_QTY = 0` (PC-155 A, 제안, 반영 때 더함)',
         '`BREAKDOWN_LABEL_POSITION_CN` NOT NULL이면 `BREAKDOWN_LABEL_ACTION_CD IN (\'APPLY_UNIT_LABEL\', \'REPLACE_LABEL\')`. 위치가 NULL이면 통과 (PC-159 A)'],
  idx=['IX `IX_PRD_SET_COMPONENT_COMPONENT_SKU_ID` (역방향 조회: 낱개 페이지의 세트 구매 링크, PC-109 A)',
       'UK `UK_PRD_SET_COMPONENT_SET_SKU_ID_PIECE_SN` (한 세트 안 구성품 순번 중복 방지, 제안, 반영 때 더함)',
-      'IX `IX_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_ID` (FK 인덱스, PC-154 A)',
+      'IX `IX_PRD_SET_COMPONENT_VERIFIED_BY_ADMIN_USER_ID` (FK 인덱스, PC-154 A)',
       'IX `IX_PRD_SET_COMPONENT_COMPONENT_PREVIEW_MEDIA_ID` (FK 인덱스, 미디어를 지울 때 가리키는 구성 행 확인, PC-158 A)'])
 
 table(t='PRD_STYLE_RELATION', ko='스타일 연관 상품', en='Style Relation',
@@ -1294,8 +1294,8 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
   ('DISPLAY_CHANGE_REASON_CD','표시 내용 변경 사유 코드','Display Content Change Reason Code','VARCHAR(30)','N','','CK (값 목록)','이 버전이 생긴 이유. 최초 게시도 사유를 둔다. 오기 정정은 가격 변경 사유와 이름을 맞춰 `CORRECTION` (PC-199 A).'),
   ('DISPLAY_CHANGE_REASON_CN','표시 내용 변경 상세 사유','Display Content Change Reason Detail','VARCHAR(334)','Y','','','사유가 `CORRECTION`, `OTHER`이면 필수(CHECK). 예: "소재 겉감 울 60%를 70%로 정정, 시험성적서 재확인" (PC-199 A).'),
   ('CHANGED_ITEM_KEYS_JSON','변경된 표시 항목 키 목록','Changed Display Item Keys JSON','JSON','Y','','','직전 버전과 다른 항목 키 배열. 예: `["소재.겉감", "실측.L.TOTAL_LENGTH"]`. 게시 때 앞뒤 JSON을 비교해 한 번 계산한다. 최초 게시나 비교할 직전 버전이 없으면 NULL (PC-199 A).'),
-  ('CONTENT_AUTHOR_ADMIN_ID','수정안 작성 관리자 식별 번호','Content Author Administrator Identifier',ID,'Y','',f'FK → {ADM}','수정안(`PRD_STYLE.PENDING_REVISION_JSON`)이나 최초 등록 내용을 쓴 관리자. 원천 값 변경·출고 예정일 자동 반영이면 NULL. 사유별 필수 여부는 애플리케이션 검사 (PC-201 A).'),
-  ('APPROVED_BY_ADMIN_ID','검수 승인 관리자 식별 번호','Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','판매 등록·수정 검수를 승인한 관리자. 게시자는 시스템 컬럼 `CREATED_BY_*`가 남긴다 (PC-201 A).'),
+  ('CONTENT_AUTHOR_ADMIN_USER_ID','수정안 작성 관리자 식별 번호','Content Author Administrator Identifier',ID,'Y','',f'FK → {ADM}','수정안(`PRD_STYLE.PENDING_REVISION_JSON`)이나 최초 등록 내용을 쓴 관리자. 원천 값 변경·출고 예정일 자동 반영이면 NULL. 사유별 필수 여부는 애플리케이션 검사 (PC-201 A).'),
+  ('APPROVED_BY_ADMIN_USER_ID','검수 승인 관리자 식별 번호','Approving Administrator Identifier',ID,'Y','',f'FK → {ADM}','판매 등록·수정 검수를 승인한 관리자. 게시자는 시스템 컬럼 `CREATED_BY_*`가 남긴다 (PC-201 A).'),
   ('APPROVAL_STATUS_HIST_ID','근거 검수 상태 이력 식별 번호','Basis Approval Status History Identifier',ID,'Y','','FK → `SYS_STATUS_HIST`','이 버전을 승인한 상태 이력 행. 검수 요청·반려·승인은 시스템 상태 이력에만 남긴다(M-5 C). 상태 이력은 파티션 없이 이 FK를 받는다 (PC-201 A, 시스템 SY-3 A, PC-325 A).'),
   ('RESTORED_FROM_DISPLAY_CONTENT_HIST_ID','되살린 원래 버전 식별 번호','Restored From Display Content History Identifier',ID,'Y','','',
    '이전 내용을 다시 게시한 버전이면 그 원래 행. 원래 행이 보존 기간 뒤 지워질 수 있어 FK 없이 값만 둔다. 변경 사유 `RESTORED_VERSION` ⇔ NOT NULL (CHECK, PC-201 A).'),
@@ -1327,7 +1327,7 @@ table(t='PRD_DISPLAY_CONTENT_HIST', ko='상품 표시 내용 버전 이력 (표�
       'IX `IX_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_DISPLAY_START_AT` (FK, 스타일별 이력과 시각 조회)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_SKU_ID` (FK, PC-142 A)',
       'IX `IX_PRD_DISPLAY_CONTENT_HIST_RETAIN_UNTIL_AT` (매일 삭제 배치, PC-204 A. 종료 일시 인덱스를 바꿈)',
       'IX `IX_PRD_DISPLAY_CONTENT_HIST_REPLACED_BY_DISPLAY_CONTENT_HIST_ID` (FK, PC-200 A)',
-      'IX `IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_ID`, `IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_ID` (FK, PC-201 A)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID` (FK → `SYS_STATUS_HIST`, PC-325 A)'],
+      'IX `IX_PRD_DISPLAY_CONTENT_HIST_CONTENT_AUTHOR_ADMIN_USER_ID`, `IX_PRD_DISPLAY_CONTENT_HIST_APPROVED_BY_ADMIN_USER_ID` (FK, PC-201 A)', 'IX `IX_PRD_DISPLAY_CONTENT_HIST_APPROVAL_STATUS_HIST_ID` (FK → `SYS_STATUS_HIST`, PC-325 A)'],
  check=['`SKU_ID` NOT NULL이면 `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'` AND `STYLE_COLOR_ID` NOT NULL (PC-142 A)',
         '`DISPLAY_CONTENT_TYPE_CD IN (\'ITEM_NOTICE\', \'DETAIL_TEXT\', \'WITHDRAWAL_NOTICE\', \'FUNCTIONAL_CLAIM\', \'SIZE_GUIDE\')`이면 `STYLE_COLOR_ID` IS NULL. `DISPLAY_CONTENT_TYPE_CD = \'SHIPMENT_SCHEDULE\'`이면 `STYLE_COLOR_ID` NOT NULL (PC-205 A)',
         '`DISPLAY_END_AT` IS NULL OR `DISPLAY_END_AT > DISPLAY_START_AT`',
@@ -1353,9 +1353,9 @@ table(t='PRD_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily Sal
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)','그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).'),
   ('ORDER_AMT','주문 금액 (원화)','Order Amount (KRW)',AMT,'N','0','CK (>= 0)','상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 `PRODUCT_SALES_AMT`와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).'),
-  ('CANCEL_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
+  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
   ('CANCEL_AMT','취소 금액 (원화)','Cancel Amount (KRW)',AMT,'N','0','CK (>= 0)','취소 수량 × 판매가 (할인 전, PC-336 A).'),
-  ('RETURN_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).'),
+  ('RETURNED_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).'),
   ('RETURN_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)','반품 수량 × 판매가 (할인 전, PC-336 A, 2차).'),
   ('AGGREGATED_AT','집계 일시','Aggregated At',TS,'N','','','이 행을 마지막으로 넣은 집계 작업 실행 시각. 최근 n일은 날마다 다시 넣어 바뀐다 (PC-337 A).'),
  ]),
@@ -1495,11 +1495,11 @@ UNCONFIRMED_COLS = {('PRD_STYLE', 'PENDING_REVISION_JSON'), ('PRD_STYLE', 'FIRST
                     ('PRD_PRICE_CHANGE_REQUEST', 'MAX_REQUESTED_DISCOUNT_RT'), ('PRD_PRICE_CHANGE_REQUEST', 'OVER_LIMIT_STYLE_CNT'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVAL_REQUIRED_YN'),
                     ('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT')}  # 확정 그룹 가격: 비교 기준가 대비 할인율(PC-320 A)·즉시 할인가 반영(PC-321 A)  # 집계 대상 PC-281 A  # PC-275 A 새 컬럼, PC-277 A 복귀 행 철회 시점
 # 데이터 변경 로그 대상 (시스템 SY-69 A, 2026-12-13): 옛 값이 `SYS_DATA_CHANGE_LOG`에 남는 컬럼의 설명 끝에 표시한다 (대상 목록의 원본은 sys/data.py DCT_LATE10)
-_DCL = {'PRD_BRAND': ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'QUALITY_ASSURANCE_STANDARD_CN', 'AFTER_SERVICE_MANAGER_NM', 'AFTER_SERVICE_PHONE_NO'),
-        'PRD_SEASON': ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'STYLE_NO_ISSUE_UNTIL_DT', 'FIRST_RELEASE_TARGET_DT', 'LAST_RELEASE_TARGET_DT', 'SEASON_OFF_START_DT', 'SEASON_OFF_END_DT', 'POST_SEASON_STOCK_REVIEW_DT',
+_DCL = {'PRD_BRAND': ('USE_YN', 'RESPONSIBLE_ADMIN_USER_ID', 'QUALITY_ASSURANCE_STANDARD_CN', 'AFTER_SERVICE_MANAGER_NM', 'AFTER_SERVICE_PHONE_NO'),
+        'PRD_SEASON': ('USE_YN', 'RESPONSIBLE_ADMIN_USER_ID', 'STYLE_NO_ISSUE_UNTIL_DT', 'FIRST_RELEASE_TARGET_DT', 'LAST_RELEASE_TARGET_DT', 'SEASON_OFF_START_DT', 'SEASON_OFF_END_DT', 'POST_SEASON_STOCK_REVIEW_DT',
                        'RELEASE_PLAN_CN', 'TARGET_NET_SALES_AMT', 'TARGET_SELL_THROUGH_RT', 'TARGET_GROSS_MARGIN_RT'),
-        'PRD_CATEGORY': ('USE_YN', 'RESPONSIBLE_ADMIN_ID'),
-        'PRD_COLOR': ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'COLOR_HEX_VAL', 'EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
+        'PRD_CATEGORY': ('USE_YN', 'RESPONSIBLE_ADMIN_USER_ID'),
+        'PRD_COLOR': ('USE_YN', 'RESPONSIBLE_ADMIN_USER_ID', 'COLOR_HEX_VAL', 'EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
                       'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL'),
         'PRD_PRICE_HIST': ('APPLY_END_AT',)}
 for _t in T:
@@ -1513,6 +1513,13 @@ for _t in T:
 # 1차 확정(`prd/render.py` `P1_CONFIRMED`) 뒤 더하거나 뜻이 바뀐 1차 행: 1차 확정이 다시 체크하지 않게 확정 칸을 비운다 (주문·배송과 같은 장치, 2026-12-06 PC-320~PC-322)
 P1_UNCONFIRMED_COLS = {('PRD_STYLE_CONTENT', 'STORY_JSON')} | {('PRD_STYLE_COLOR', c) for c in ('COMPARE_BASE_PRICE_AMT', 'COMPARE_BASE_FROM_AT', 'PROMOTION_SALE_PRICE_AMT', 'PROMOTION_POLICY_ID', 'PROMOTION_APPLY_END_AT', 'PROMOTION_CACHE_UPDATED_AT')} | {('PRD_STYLE', 'LOWEST_SALE_PRICE_AMT'), ('PRD_STYLE', 'LOWEST_PRICE_DISCOUNT_RT'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVAL_STATUS_HIST_ID')} \
     | {('PRD_STYLE_SALE_DETAIL', c) for c in ('REVIEW_CNT', 'REVIEW_AVERAGE_RATING_VAL', 'SIZE_FEEDBACK_SMALL_CNT', 'SIZE_FEEDBACK_TRUE_CNT', 'SIZE_FEEDBACK_LARGE_CNT', 'REVIEW_CACHE_UPDATED_AT')}  # PC-331 A·PC-332 A, PC-333 A
+_PC362 = {('PRD_BRAND', 'RESPONSIBLE_ADMIN_USER_ID'), ('PRD_SEASON', 'RESPONSIBLE_ADMIN_USER_ID'), ('PRD_SEASON', 'SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID'),
+                ('PRD_CATEGORY', 'RESPONSIBLE_ADMIN_USER_ID'), ('PRD_CATEGORY', 'LAST_REVIEWED_BY_ADMIN_USER_ID'), ('PRD_COLOR', 'COLOR_APPROVED_BY_ADMIN_USER_ID'),
+                ('PRD_COLOR', 'RESPONSIBLE_ADMIN_USER_ID'), ('PRD_STYLE', 'RESPONSIBLE_MD_ADMIN_USER_ID'), ('PRD_STYLE_MEDIA', 'FILE_REVIEWED_BY_ADMIN_USER_ID'),
+                ('PRD_PRICE_CHANGE_REQUEST', 'REQUESTED_BY_ADMIN_USER_ID'), ('PRD_PRICE_CHANGE_REQUEST', 'APPROVED_BY_ADMIN_USER_ID'), ('PRD_PRICE_CHANGE_REQUEST', 'WITHDRAWN_BY_ADMIN_USER_ID'),
+                ('PRD_PRICE_HIST', 'WITHDRAWN_BY_ADMIN_USER_ID'), ('PRD_PRICE_END_CHANGE', 'WITHDRAWN_BY_ADMIN_USER_ID'), ('PRD_SET_COMPONENT', 'VERIFIED_BY_ADMIN_USER_ID'),
+                ('PRD_DISPLAY_CONTENT_HIST', 'CONTENT_AUTHOR_ADMIN_USER_ID'), ('PRD_DISPLAY_CONTENT_HIST', 'APPROVED_BY_ADMIN_USER_ID'),}  # PC-362 A (2026-12-19): 이름이 바뀐 1차 관리자 컬럼
+P1_UNCONFIRMED_COLS |= _PC362; UNCONFIRMED_COLS |= _PC362
 P1_UNCONFIRMED_X = ['PC-320 A', 'PC-321 A', 'PC-325 A', 'PC-344 A', 'PC-345 A', 'PC-347 A']
 P1_UNCONFIRMED_TABLES = {'PRD_SALES_DAILY_STAT'}  # 1차 확정 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (2026-12-10 PC-334 A)
 CONFIRMED_GROUPS = {('PRD_STYLE', '식별·분류'), ('PRD_STYLE', '단계·상태'), ('PRD_STYLE', '가격')}
@@ -1618,7 +1625,7 @@ _P2 = {  # 결정 번호: [(테이블, [컬럼])]
                  ('PRD_STYLE_COLOR', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'WISHLIST_CNT']),
                  ('PRD_SKU', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'RESTOCK_REQUEST_CNT', 'WISHLIST_PREFERRED_CNT'])],  # 판매 일 집계·리뷰·위시리스트·재입고 알림 2차, 외부 분석
     'PC-332 A': [('PRD_STYLE_SALE_DETAIL', ['REVIEW_CACHE_UPDATED_AT'])],  # 리뷰 2차, 리뷰 배치가 씀
-    'PC-337 A': [('PRD_SALES_DAILY_STAT', ['RETURN_QTY', 'RETURN_AMT'])],  # 반품은 2차 클레임
+    'PC-337 A': [('PRD_SALES_DAILY_STAT', ['RETURNED_QTY', 'RETURN_AMT'])],  # 반품은 2차 클레임
     'PC-311 A': [('PRD_STYLE_SALE_DETAIL', ['COUPON_EXCLUDED_YN', 'POINT_USE_EXCLUDED_YN', 'POINT_EARN_EXCLUDED_YN', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN'])],  # 쿠폰·적립금·임직원 할인 2차
     'PC-313 A': [('PRD_COLOR', ['EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_LAB_L_VAL', 'REFERENCE_LAB_A_VAL', 'REFERENCE_LAB_B_VAL',
                                 'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL', 'REFERENCE_SWATCH_STORAGE_LOCATION_CN',
@@ -1643,7 +1650,7 @@ PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'
 CONFIRM = [
  ('테이블 이름', '23개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT`, PC-294 A의 `PRD_STYLE_SALE_DETAIL` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
  ('컬럼 검토 질문 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 착용 계절감·모델 신체 수치·품번 약어·보관 기간 등은 컬럼 검토 PC 질문(PC-1~PC-348)으로 정했다.', 'PC 질문'),
- ('`SYS_STATUS_HIST` 사유 컬럼 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 시스템 상태 이력에 사유 코드·상세 칸(`CHANGE_REASON_CD`, `CHANGE_REASON_DESC`)이 있다 (시스템 SY-3 A, 판매 중지 사유 PC-346 A).', '`SYS_STATUS_HIST`'),
+ ('`SYS_STATUS_HIST` 사유 컬럼 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 시스템 상태 이력에 사유 코드·상세 칸(`STATUS_CHANGE_REASON_CD`, `CHANGE_REASON_DESC`)이 있다 (시스템 SY-3 A, 판매 중지 사유 PC-346 A).', '`SYS_STATUS_HIST`'),
  ('비판매 품목', '[닫힘] 2026-12-12 PC-339 A: 사은품·포장재·부자재 품목 마스터는 창고(공급·정산 `SCM`)의 `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`(2차, WC-101~WC-128)이다. 재고는 SKU와 비판매 품목을 따로 세는 현재고 테이블로 나눠(재고 IC-40 B·IC-42 B) 각 품목 마스터를 FK로 가리킨다(재고 IC-525 A) (M-12 C, PC-328 A).', '창고 도메인 (SCM)'),
  ('제조연월 원천 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 창고 로트 제조연월에서 계산한다 (PC-342 A, 창고 WC-187 A).', '창고 도메인 (SCM)'),
  ('실증자료 보관 기간', '기능성 표시를 내린 뒤 실증자료 행을 얼마나 보관할지 (L18 C).', '`PRD_STYLE_FUNCTIONAL_CLAIM`'),
@@ -1651,7 +1658,7 @@ CONFIRM = [
  ('예약 판매 한도 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 재고 입고 예정의 예약 판매 허용 수량과 한도 식으로 정했다 (재고 IC-443 A).', 'INV·SCM 도메인'),
  ('예약 판매 출고 지연 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 주문 약정 공급 예정일과 공급 기한 조로 정했다 (주문 OC-332 A, 공급 기한 조).', '주문 도메인'),
  ('발매 알림 신청 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 회원 `MBR_LAUNCH_NOTIFICATION_REQUEST`(2차)로 정했다 (회원 C-249 A).', '회원 도메인'),
- ('수정 검수 반려 기록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 반려·철회는 상태 이력 사유 코드로 구분한다(구현 IM-192 A·IM-193 A의 사유 `REVISION_REJECTED`·`REVISION_WITHDRAWN`, 시스템 `CHANGE_REASON_CD`).', '`SYS_STATUS_HIST`'),
+ ('수정 검수 반려 기록 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 반려·철회는 상태 이력 사유 코드로 구분한다(구현 IM-192 A·IM-193 A의 사유 `REVISION_REJECTED`·`REVISION_WITHDRAWN`, 시스템 `STATUS_CHANGE_REASON_CD`).', '`SYS_STATUS_HIST`'),
  ('가격 행 동시 반영 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 가격 반영 배치가 스타일 1개 = 트랜잭션 1개로 같은 시각 행을 함께 반영하고 캐시를 한 번 갱신한다 (구현 IM-141 A).', '배치 도메인 (`BAT`), `PRD_PRICE_HIST`'),
  ('JSON 코드 검사 [닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 애플리케이션 검사만, 매일 검증은 두지 않음(PC-350 A, 공통코드 값은 지우지 않고 상품 정보는 관리자 API로만 바뀜). 원래 내용: 혼용률, 세탁 기호, 실측 JSON 안의 코드 값은 애플리케이션이 검사한다 (M-1·M-2·M-4).', '`COMPOSITION_JSON`, `CARE_SYMBOL_JSON`, `SIZE_MEASUREMENT_JSON`, `PRD_CATEGORY.SIZE_MEASUREMENT_PART_JSON`'),
  ('회원 도메인 반영 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 재입고 알림 신청은 회원 정의서가 기준이다(2026-11-24 반영).', '`MBR_RESTOCK_NOTIFICATION_REQUEST`'),

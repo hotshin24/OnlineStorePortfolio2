@@ -25,14 +25,14 @@ public final class StatExcel {
             new Col("deliveryFeeAmt", "배송비"), new Col("paidAmt", "결제 금액 합계"), new Col("pgPaidAmt", "PG 결제 금액"), new Col("depositUsedAmt", "예치금 사용"),
             new Col("pointUsedAmt", "적립금 사용"), new Col("cancelRefundAmt", "취소·환불 금액"), new Col("netSalesAmt", "순매출"),
             new Col("guestPaidOrderCnt", "비회원 결제 완료 주문 건수"), new Col("guestNetSalesAmt", "비회원 순매출"), new Col("live", "오늘 계산 값"));
-    static final List<Col> MEMBERS = List.of(new Col("statDt", "통계 일자"), new Col("joinSalesChannelCd", "가입 채널"), new Col("joinCnt", "가입"),
+    static final List<Col> MEMBERS = List.of(new Col("statDt", "통계 일자"), new Col("joinChannelCd", "가입 채널"), new Col("joinCnt", "가입"),
             new Col("withdrawalConfirmedCnt", "탈퇴 확정"), new Col("dormantConvertedCnt", "휴면 전환"), new Col("dormantReleasedCnt", "휴면 해제"),
             new Col("activeMemberCnt", "정상 회원"), new Col("dormantMemberCnt", "휴면 회원"), new Col("withdrawalPendingMemberCnt", "탈퇴 유예 회원"),
             new Col("suspendedMemberCnt", "정지 회원"), new Col("gradeMemberCount", "등급별 정상 회원 수"), new Col("live", "오늘 계산 값"));
     static final List<Col> ATTRIBUTION = List.of(new Col("sourceNm", "유입 출처"), new Col("mediumNm", "유입 매체"), new Col("campaignNm", "캠페인"),
             new Col("joinCnt", "가입"), new Col("joinRt", "비율 (%)"));
     static final List<Col> PRODUCTS = List.of(new Col("rank", "순위"), new Col("keyCd", "코드"), new Col("keyNm", "이름"), new Col("orderQty", "주문 수량"),
-            new Col("orderAmt", "주문 금액 (할인 전)"), new Col("cancelQty", "취소 수량"), new Col("cancelAmt", "취소 금액"), new Col("netQty", "순 수량"),
+            new Col("orderAmt", "주문 금액 (할인 전)"), new Col("canceledQty", "취소 수량"), new Col("cancelAmt", "취소 금액"), new Col("netQty", "순 수량"),
             new Col("netAmt", "순 금액"));
 
     private StatExcel() {}

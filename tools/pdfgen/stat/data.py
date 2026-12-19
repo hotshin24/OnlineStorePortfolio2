@@ -69,7 +69,7 @@ table(t='SYS_STAT_DAILY_SALES', ko='일 매출 통계', en='Daily Sales Statisti
   amt('POINT_USED_AMT', '적립금 사용 금액', 'Point Used Amount', '주문 `POINT_USED_AMT`의 합 (ST-17 A, 몰이 준 혜택). 회계 처리(매출 에누리 여부)는 정산 설계 때 (ST-19 A). 예: 10,000원.'),
  ]),
  ('취소·환불·순매출', [
-  amt('CANCEL_REFUND_AMT', '취소·환불 금액', 'Cancellation and Refund Amount',
+  amt('CANCEL_REFUND_AMT', '취소·환불 금액 (적립금·예치금 복원 포함)', 'Cancellation and Refund Amount (Including Point and Deposit Restoration)',
       '그날 완료된 환불 요청 `PAY_REFUND_REQUEST.REFUND_TOTAL_AMT`의 합 (완료 일시 `COMPLETED_AT`의 날짜, 채널은 그 주문의 채널, ST-20 B). 원래 결제일 행은 바꾸지 않는다. 결제일 기준 반품률은 2차 클레임 통계 (ST-4 A). 예: 12-01 결제한 코트 239,000원이 12-12 결품 환불되면 12-12 행에 더함.'),
   amt('NET_SALES_AMT', '순매출 금액', 'Net Sales Amount',
       '결제 금액 합계 − 취소·환불 금액 (CHECK, ST-15 A, ST-20 B). 환불이 큰 날은 음수일 수 있다(0 이상 CHECK 없음). 정산 매출과 정의가 다르다(기준 시각·적립금·반품 반영 일자, 대사는 정산 설계, ST-19 A). 예: 870,000원.', ck=''),
@@ -93,13 +93,13 @@ table(t='SYS_STAT_DAILY_MEMBER', ko='일 회원 통계', en='Daily Member Statis
       '회원 ID를 두지 않아 개인정보가 아니고, 탈퇴 뒤에도 누적 수·등급 분포를 남기는 것은 파기 대상이 아니다 (ST-26 A, 개인정보 보호법 58조의2·21조, ST-36 A). 테스트 계정(회원 `TEST_ACCOUNT_YN = Y`)은 뺀다 (ST-25 A). '
       '예: 12-10 `APP` 행 — 가입 3명, 탈퇴 확정 0명, 휴면 전환 1명, 그날 끝 정상 12,050명.',
  basis='ST-3 A, ST-5 A, ST-7 A, ST-8 A, ST-11 A, ST-21 A, ST-22 B, ST-25 A~ST-30 A, ST-36 A',
- pk='복합 PK (`STAT_DT`, `JOIN_SALES_CHANNEL_CD`) (ST-11 A, ST-30 A)',
+ pk='복합 PK (`STAT_DT`, `JOIN_CHANNEL_CD`) (ST-11 A, ST-30 A)',
  delete='지우지 않는다 (ST-29 A). 재집계는 사건 수 4개만 다시 계산한다(아래 상태별 수 설명, 반영 해석)',
  part='없음, FK 없음 (ST-28 A)', keep='영구 (개인정보 없음, ST-29 A)',
  cols=[
  ('식별', [
   ('STAT_DT', '통계 일자', 'Statistics Date', 'DATE', 'N', '', 'PK', '사건(가입·탈퇴 확정·휴면 전환·해제)이 일어난 날짜, 상태별 수는 그날 끝 기준 (ST-11 A, KST).'),
-  ('JOIN_SALES_CHANNEL_CD', '가입 판매 채널 코드', 'Join Sales Channel Code', 'VARCHAR(20)', 'N', '', 'PK, CK (값 목록)',
+  ('JOIN_CHANNEL_CD', '가입 판매 채널 코드', 'Join Sales Channel Code', 'VARCHAR(20)', 'N', '', 'PK, CK (값 목록)',
    '회원 가입 유입 경로 `MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`(탈퇴 뒤에도 통계용으로 유지, 회원 28-1) (ST-11 A). 회원 그룹 `SALES_CHANNEL`(1001) 재사용 (값 목록 CK를 함께 고친다). 매출 표(ST-9 A)와 채널 기준이 같다.'),
  ]),
  ('그날 사건 수', [
@@ -128,8 +128,8 @@ TABLE_GROUPS = [
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
 _CH = vals(('PC', 'PC', 'PC', ''), ('MOBILE_WEB', '모바일 웹', 'Mobile Web', ''), ('APP', '앱', 'App', ''))
-CODES = {'SALES_CHANNEL_CD': _CH, 'JOIN_SALES_CHANNEL_CD': list(_CH)}
-REUSE = {'SALES_CHANNEL_CD': 'SALES_CHANNEL', 'JOIN_SALES_CHANNEL_CD': 'SALES_CHANNEL'}  # 회원 그룹 1001 재사용 (원래 번호)
+CODES = {'SALES_CHANNEL_CD': _CH, 'JOIN_CHANNEL_CD': list(_CH)}
+REUSE = {'SALES_CHANNEL_CD': 'SALES_CHANNEL', 'JOIN_CHANNEL_CD': 'SALES_CHANNEL'}  # 회원 그룹 1001 재사용 (원래 번호)
 CODE_PHASE = {}
 
 # 통계 정책값 (공통코드 정책 그룹 `STAT_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 두 값은 질문의 제안값이었고 2026-12-13 공통코드 CM-51 A로 확정했다.

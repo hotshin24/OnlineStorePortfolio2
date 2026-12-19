@@ -41,7 +41,7 @@ public class StocktakeService {
     public record RegisterResult(StockExceptionView exception, boolean created) {}
 
     public record AdjustRequest(int normalDelta, int defectiveDelta, String reasonCd, int expectedNormalQty, int expectedDefectiveQty,
-                                String noteCn, Long requestedAdminId) {}
+                                String noteCn, Long requestedAdminUserId) {}
 
     public record AdjustResult(StockExceptionView exception, long stockLedgerId, boolean approved) {}
 
@@ -115,7 +115,7 @@ public class StocktakeService {
                     + ")보다 적습니다. 확보를 먼저 정리해 주세요 (IM-305 A).");
         int up = Math.max(r.normalDelta(), 0) + Math.max(r.defectiveDelta(), 0);
         int down = -(Math.min(r.normalDelta(), 0) + Math.min(r.defectiveDelta(), 0));
-        Signers who = Signers.resolve(caller, r.requestedAdminId(), Math.max(up, down) > props.stocktakeApprovalQty(),
+        Signers who = Signers.resolve(caller, r.requestedAdminUserId(), Math.max(up, down) > props.stocktakeApprovalQty(),
                 ErrorCode.STOCK_APPROVAL_REQUIRED, "승인 기준(" + props.stocktakeApprovalQty() + ")을 넘는 실사 조정");
         LocalDateTime now = now();
         s.normalDelta = r.normalDelta();
@@ -131,8 +131,8 @@ public class StocktakeService {
         l.normalDeltaQty = r.normalDelta();
         l.defectiveDeltaQty = r.defectiveDelta();
         l.stockExceptionId = exceptionId;
-        l.requestedAdminId = who.requester();
-        l.approvedAdminId = who.approver();
+        l.requestedAdminUserId = who.requester();
+        l.approvedAdminUserId = who.approver();
         l.approvalThresholdQty = props.stocktakeApprovalQty();
         l.reasonNoteCn = cn;
         stocks.insertLedger(l);
@@ -144,7 +144,7 @@ public class StocktakeService {
     // ---------------------------------------------------------------- 관리자 정정 해제
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CorrectionResult correct(long exceptionId, long commitmentId, String noteCn, Long requestedAdminId) {
+    public CorrectionResult correct(long exceptionId, long commitmentId, String noteCn, Long requestedAdminUserId) {
         long caller = requireAdmin();
         String cn = note(noteCn);
         StockExceptionView peek = recon.findException(exceptionId);
@@ -168,7 +168,7 @@ public class StocktakeService {
         else if (book == other) applied = "N";
         else throw new BusinessException(ErrorCode.STOCK_CORRECTION_MISMATCH, "장부 " + book + "이 이 확보를 뺀 합계 " + other + ", 포함한 합계 "
                 + (other + c.remainingCommittedQty) + " 어느 쪽과도 같지 않아 정정할 수 없습니다 (IC-215 A).");
-        Signers who = Signers.resolve(caller, requestedAdminId, "Y".equals(applied), ErrorCode.STOCK_APPROVAL_REQUIRED, "현재고에 반영되는 관리자 정정");
+        Signers who = Signers.resolve(caller, requestedAdminUserId, "Y".equals(applied), ErrorCode.STOCK_APPROVAL_REQUIRED, "현재고에 반영되는 관리자 정정");
         String key = "RECON:" + exceptionId + ":" + commitmentId;
         if (mapper.existsEventKey(commitmentId, key)) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT, "이미 정정한 확보입니다.");
         LocalDateTime now = now();
@@ -177,7 +177,7 @@ public class StocktakeService {
         c.eventNoteCn = cn;
         c.checkedBucketQty = book;
         c.otherActiveCommittedQty = other;
-        c.approvedAdminId = who.approver();
+        c.approvedAdminUserId = who.approver();
         c.now = now;
         ActorContext.callAs(Actor.admin(who.requester()), () -> {   // 이력의 생성 행위자 = 정정한 관리자 (CK_INV_STOCK_COMMITMENT_EVENT_SELF_APPROVAL)
             mapper.insertCorrectionEvent(c);
@@ -207,11 +207,11 @@ public class StocktakeService {
 
     // ---------------------------------------------------------------- 도우미
 
-    private void close(StockExceptionView ex, long handledAdminId, String line, LocalDateTime now) {
+    private void close(StockExceptionView ex, long processedAdminUserId, String line, LocalDateTime now) {
         ReconExceptionWrite w = new ReconExceptionWrite();
         w.stockExceptionId = ex.stockExceptionId;
         w.statusCd = "ADJUSTED";
-        w.handledAdminId = handledAdminId;
+        w.processedAdminUserId = processedAdminUserId;
         w.handlingCn = line;
         w.rowVer = ex.rowVer;
         w.now = now;

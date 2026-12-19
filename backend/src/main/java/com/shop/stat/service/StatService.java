@@ -189,7 +189,7 @@ public class StatService {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> r : mapper.findMembers(p.from(), liveFrom == null ? p.to() : liveFrom.minusDays(1))) out.add(row(r, false));
         if (liveFrom != null) for (Map<String, Object> r : mapper.calcMembers(liveFrom, p.to(), now())) out.add(row(r, true));
-        return out.stream().filter(m -> channel == null || channel.equals(m.get("joinSalesChannelCd"))).toList();
+        return out.stream().filter(m -> channel == null || channel.equals(m.get("joinChannelCd"))).toList();
     }
 
     /** 계산으로 붙일 첫 날짜: 오늘, 전날을 집계 작업이 아직 성공하지 않았으면 전날. 기간 밖이면 NULL */

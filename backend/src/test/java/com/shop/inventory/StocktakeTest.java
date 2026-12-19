@@ -146,10 +146,10 @@ class StocktakeTest {
         var a = as(22, () -> stocktake.adjust(e, req(-2, 0, "DAMAGE", 20, 0, null)));
         assertThat(a.approved()).isFalse();
         assertThat(a.exception().stockExceptionStatusCd).isEqualTo("ADJUSTED");
-        assertThat(a.exception().handledAdminId).isEqualTo(22L);
+        assertThat(a.exception().processedAdminUserId).isEqualTo(22L);
         assertThat(qty("NORMAL_QTY", BSN_STOCK)).isEqualTo(18);
-        assertThat(jdbc.queryForMap("SELECT STOCK_LEDGER_REASON_CD R, ADJUSTMENT_DETAIL_REASON_CD D, LEDGER_KEY_VAL K, NORMAL_DELTA_QTY N, REQUESTED_ADMIN_ID Q,"
-                + " APPROVED_ADMIN_ID A, APPROVAL_THRESHOLD_QTY T, STOCK_EXCEPTION_ID E FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
+        assertThat(jdbc.queryForMap("SELECT STOCK_LEDGER_REASON_CD R, ADJUSTMENT_DETAIL_REASON_CD D, LEDGER_KEY_VAL K, NORMAL_DELTA_QTY N, REQUESTED_ADMIN_USER_ID Q,"
+                + " APPROVED_ADMIN_USER_ID A, APPROVAL_THRESHOLD_QTY T, STOCK_EXCEPTION_ID E FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
                 .containsEntry("R", "STOCKTAKE_ADJUSTMENT").containsEntry("D", "DAMAGE").containsEntry("K", "STOCKTAKE_ADJUSTMENT:EXC:" + e + ":" + BSN_STOCK)
                 .containsEntry("N", -2).containsEntry("A", null).containsEntry("T", 10);
         assertError(() -> as(22, () -> stocktake.adjust(e, req(-1, 0, "DAMAGE", 18, 0, null))), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
@@ -171,9 +171,9 @@ class StocktakeTest {
         assertError(() -> as(22, () -> stocktake.adjust(e, req(-12, 0, "LOSS", 20, 0, 22L))), ErrorCode.STOCK_SELF_APPROVAL);
         var a = as(21, () -> stocktake.adjust(e, req(-12, 0, "LOSS", 20, 0, 22L)));
         assertThat(a.approved()).isTrue();
-        assertThat(jdbc.queryForMap("SELECT REQUESTED_ADMIN_ID Q, APPROVED_ADMIN_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
+        assertThat(jdbc.queryForMap("SELECT REQUESTED_ADMIN_USER_ID Q, APPROVED_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
                 .containsEntry("Q", 22L).containsEntry("A", 21L);
-        assertThat(a.exception().handledAdminId).isEqualTo(22L);
+        assertThat(a.exception().processedAdminUserId).isEqualTo(22L);
 
         // 이천 현재고 1: 정상 23, 불량 1, 할당 2 → 정상을 예약 + 할당보다 1 아래로 내리면 409
         long e2 = as(21, () -> stocktake.registerFieldDiscovery(ICH_STOCK, ICH, "실사")).exception().stockExceptionId;
@@ -206,7 +206,7 @@ class StocktakeTest {
         assertThat(n.exception().stockExceptionStatusCd).isEqualTo("ADJUSTED");
         assertThat(qty("RESERVED_QTY", ICH_STOCK)).isEqualTo(base + 1);
         assertThat(jdbc.queryForObject("SELECT STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = ?", String.class, c1)).isEqualTo("CLOSED");
-        assertThat(jdbc.queryForMap("SELECT STOCK_APPLIED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_ADMIN_ID A, EVENT_KEY_VAL K"
+        assertThat(jdbc.queryForMap("SELECT STOCK_APPLIED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_ADMIN_USER_ID A, EVENT_KEY_VAL K"
                 + " FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?", c1))
                 .containsEntry("Y", "N").containsEntry("B", base + 1).containsEntry("O", base + 1).containsEntry("A", null)
                 .containsEntry("K", "RECON:" + e + ":" + c1);
@@ -223,9 +223,9 @@ class StocktakeTest {
         var y = as(22, () -> stocktake.correct(e2, c2, "중복 예약 행", 21L));
         assertThat(y.stockAppliedYn()).isEqualTo("Y");
         assertThat(y.exceptionClosed()).isTrue();
-        assertThat(y.exception().handledAdminId).isEqualTo(21L);
+        assertThat(y.exception().processedAdminUserId).isEqualTo(21L);
         assertThat(qty("RESERVED_QTY", ICH_STOCK)).isEqualTo(base);
-        assertThat(jdbc.queryForMap("SELECT STOCK_APPLIED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_ADMIN_ID A, CREATED_BY C"
+        assertThat(jdbc.queryForMap("SELECT STOCK_APPLIED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_ADMIN_USER_ID A, CREATED_BY C"
                 + " FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?", c2))
                 .containsEntry("Y", "Y").containsEntry("B", base + 1).containsEntry("O", base).containsEntry("A", 22L).containsEntry("C", "21");
     }
@@ -240,7 +240,7 @@ class StocktakeTest {
         assertError(() -> as(21, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", null)), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED);
         var loss = as(22, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", 21L));
         assertThat(loss.transfer().lostQty()).isEqualTo(12);
-        assertThat(jdbc.queryForMap("SELECT REQUESTED_ADMIN_ID Q, APPROVED_ADMIN_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", loss.ledgerIds().get(1)))
+        assertThat(jdbc.queryForMap("SELECT REQUESTED_ADMIN_USER_ID Q, APPROVED_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", loss.ledgerIds().get(1)))
                 .containsEntry("Q", 21L).containsEntry("A", 22L);
     }
 
@@ -287,7 +287,7 @@ class StocktakeTest {
         String url = "/api/admin/stock-exceptions/" + e + "/stocktake-adjustment";
         mvc.perform(bsn.with(post(url)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"normalDelta\": -12, \"defectiveDelta\": 0, \"reasonCd\": \"LOSS\", \"expectedNormalQty\": 20, \"expectedDefectiveQty\": 0,"
-                                + " \"noteCn\": \"분실\", \"requestedAdminId\": 21}"))
+                                + " \"noteCn\": \"분실\", \"requestedAdminUserId\": 21}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         mvc.perform(bsn.with(post(url)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"normalDelta\": -1, \"defectiveDelta\": 0, \"reasonCd\": \"DAMAGE\", \"expectedNormalQty\": 20, \"expectedDefectiveQty\": 0,"

@@ -81,7 +81,7 @@ export function MemberStatPage() {
                       <Cells r={d.total} />
                     </tr>
                     {!oneChannel && open.has(d.date) && d.channels.map((c) => (
-                      <tr key={String(c.joinSalesChannelCd)}><td /><td className={styles.muted}>{label(SALES_CHANNEL, c.joinSalesChannelCd) || String(c.joinSalesChannelCd)}</td><Cells r={c} /></tr>
+                      <tr key={String(c.joinChannelCd)}><td /><td className={styles.muted}>{label(SALES_CHANNEL, c.joinChannelCd) || String(c.joinChannelCd)}</td><Cells r={c} /></tr>
                     ))}
                   </Fragment>
                 ))}

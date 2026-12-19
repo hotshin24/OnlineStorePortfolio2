@@ -42,7 +42,7 @@ export function WarehouseEditDialog({ w, admins, onClose, onDone }: { w: R; admi
   const [v, setV] = useState({
     warehouseNm: s(w.warehouseNm), waybillSenderNm: s(w.waybillSenderNm), postalCodeVal: s(w.postalCodeVal), roadAddr: s(w.roadAddr), detailAddr: s(w.detailAddr),
     representativePhoneNumberVal: s(w.representativePhoneNumberVal), carrierCustomerCd: s(w.carrierCustomerCd), carrierPickupBranchCd: s(w.carrierPickupBranchCd),
-    responsibleAdminId: s(w.responsibleAdminId),
+    responsibleAdminUserId: s(w.responsibleAdminUserId),
   });
   const [zip, setZip] = useState(false);
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }));
@@ -50,7 +50,7 @@ export function WarehouseEditDialog({ w, admins, onClose, onDone }: { w: R; admi
   const m = useMutation({
     mutationFn: () => updateWarehouse(String(w.warehouseId), {
       ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() === "" ? null : x.trim()])),
-      responsibleAdminId: v.responsibleAdminId ? Number(v.responsibleAdminId) : null,
+      responsibleAdminUserId: v.responsibleAdminUserId ? Number(v.responsibleAdminUserId) : null,
       expectUpdatedAt: w.updatedAt ?? null,
     }),
     onSettled: () => refresh("warehouse", "warehouses"),
@@ -71,7 +71,7 @@ export function WarehouseEditDialog({ w, admins, onClose, onDone }: { w: R; admi
         <Text label="대표 전화 (숫자·하이픈)" value={v.representativePhoneNumberVal} set={set("representativePhoneNumberVal")} maxLength={20} />
         <Text label={w.customerShipmentYn === "Y" ? "택배사 고객 코드 (고객 출고 창고라 필수, WC-5 A)" : "택배사 고객 코드"} value={v.carrierCustomerCd} set={set("carrierCustomerCd")} maxLength={30} />
         <Text label="집화 영업소 코드" value={v.carrierPickupBranchCd} set={set("carrierPickupBranchCd")} maxLength={30} />
-        <SelectField label="담당 관리자" value={v.responsibleAdminId} onChange={set("responsibleAdminId")} list={admins} empty="(없음)" />
+        <SelectField label="담당 관리자" value={v.responsibleAdminUserId} onChange={set("responsibleAdminUserId")} list={admins} empty="(없음)" />
         <Problem e={m.error} />
       </form>
       <PostcodeDialog open={zip} onClose={() => setZip(false)} onPick={(r) => { setV((o) => ({ ...o, postalCodeVal: r.postalCode, roadAddr: r.roadAddr })); setZip(false); }} />

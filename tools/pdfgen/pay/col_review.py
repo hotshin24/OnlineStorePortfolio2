@@ -3371,6 +3371,10 @@ C += [
   '허용 범위는 `util/policy_range.py`, 정책명세 결제대금예치 조 1항에 간격과 횟수. 이로써 1차 정책값의 [미정]은 0개. 같은 작업에서 질문 없이 지시 규칙 PDF 규칙 5 예외 목록에 회원·비회원 주문 상세(OC-228 C)·주문 상품 상세(OC-231 A)를 넣음. '
   '구현 계정 넘김: 공통코드 시드 `V22__code_pay.sql` 새 값 1행·값 1칸(생성기 출력으로 넣음), 앱 `PolicyKey`는 결제대금예치 배송 등록을 구현할 때 더함.'),
 ]
+# 2026-12-19 1차 물리명 8건 맞추기 (PYC-227, 질문 원문 handoff/orig_2026-12-19-names.md, handoff/q1219names.py, 경위는 상품 PC-362 경위, bellashoes24 계정)
+from q1219names import entry as _hnm
+C.append(_hnm('PYC-227', '③', '`PAY_PG_SETTING` 2칸',
+  'PG 설정 적용 기간 `EFFECTIVE_START_AT`·`EFFECTIVE_END_AT` → `APPLY_START_AT`·`APPLY_END_AT`(가격 이력과 같은 이름). 바뀐 2칸 확정 칸 비움, 인덱스·CHECK 문장도 새 이름. 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)

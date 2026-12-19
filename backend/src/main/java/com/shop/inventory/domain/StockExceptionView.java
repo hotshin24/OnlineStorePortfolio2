@@ -24,8 +24,8 @@ public class StockExceptionView extends Audited {
     public Integer lastBookQty;
     public Integer lastComparedQty;
     public Integer lastDifferenceQty;
-    public Long handledAdminId;
-    public LocalDateTime handledAt;
+    public Long processedAdminUserId;
+    public LocalDateTime processedAt;
     public String handlingCn;
     public long rowVer;
     /** 마지막으로 찾은 실행이 같은 대사의 최근 완료 실행보다 오래됐는지 (최근 대사에서 사라짐, IM-297 A) */

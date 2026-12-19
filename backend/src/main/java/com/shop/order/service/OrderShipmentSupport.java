@@ -90,7 +90,7 @@ public class OrderShipmentSupport {
                 case "SHIPMENT_REQUESTED" -> {
                     change(it, "SHIPPED", null, shippedAt);
                     OrderItemStatusHistRow h = hist(it, "SHIPPED", "DELIVERY_UPDATE", shippedAt);
-                    h.shipmentId = shipmentId;
+                    h.sourceShipmentId = shipmentId;
                     h.changeShippedQty = q;
                     // 창고 작업자(관리자)의 출발 확정이 근거라 상세 사유에 출고를 적는다 (OC-196 C: 관리자 배송 반영은 상세 사유 필수)
                     h.statusChangeReasonCn = "창고 출발 확정 (출고 ID " + shipmentId + ", 수량 " + q + ")";
@@ -137,7 +137,7 @@ public class OrderShipmentSupport {
         if (all) {
             OrderItemStatusHistRow h = hist(it, "CANCELED", "OUT_OF_STOCK_CANCELED", now);
             h.shipmentRequestId = shipmentRequestId;
-            h.shipmentRequestItemId = shipmentRequestItemId;
+            h.sourceShipmentRequestItemId = shipmentRequestItemId;
             h.outOfStockProcessKeyVal = shortageKey;
             h.changeCanceledQty = qty;
             mapper.insertStatusHist(h);
@@ -153,7 +153,7 @@ public class OrderShipmentSupport {
      *
      * @param triggerCd        판정 계기 ADMIN_ENTRY(1차 관리자 배송 완료 입력) / CANCEL_QTY_INCREASED(결품으로 다시 판정)
      * @param basisWaybillId   판정에 든 마지막 운송장 (배송 완료 일시 순으로 더해 필요 수량에 닿은 운송장)
-     * @param basisShipmentId  그 운송장의 출고 (이력 SHIPMENT_ID, CK_ORD_ORDER_ITEM_STATUS_HIST_REASON_CAUSE)
+     * @param basisShipmentId  그 운송장의 출고 (이력 SOURCE_SHIPMENT_ID, CK_ORD_ORDER_ITEM_STATUS_HIST_REASON_CAUSE)
      * @param deliveredAt      그 운송장의 배송 완료 일시 = 주문 상품 배송 완료 일시
      */
     public record DeliveryJudgment(String triggerCd, long basisWaybillId, long basisShipmentId, LocalDateTime deliveredAt,
@@ -197,7 +197,7 @@ public class OrderShipmentSupport {
                     + ", 인도 " + j.deliveredQty() + ")은 배송 완료로 바꿀 수 없습니다.");
         deliveryChange(it, "DELIVERED", j.deliveredAt(), null, null);
         OrderItemStatusHistRow h = hist(it, "DELIVERED", "DELIVERY_UPDATE", j.deliveredAt());   // 업무 발생 일시 = 판정 근거 운송장의 배송 완료 일시 (OC-279 B)
-        h.shipmentId = j.basisShipmentId();
+        h.sourceShipmentId = j.basisShipmentId();
         h.deliveryJudgmentTriggerCd = j.triggerCd();
         h.deliveryBasisWaybillId = j.basisWaybillId();
         h.judgmentDeliveredQty = j.deliveredQty();
@@ -206,7 +206,7 @@ public class OrderShipmentSupport {
         h.judgmentConfirmedShortageQty = j.confirmedShortageQty();
         h.judgmentReshipDeliveredQty = j.reshipDeliveredQty();
         h.judgmentDamageReshipExcludedQty = j.damageReshipExcludedQty();
-        h.shipmentRequestItemId = shipmentRequestItemId;
+        h.sourceShipmentRequestItemId = shipmentRequestItemId;
         h.outOfStockProcessKeyVal = shortageKey;
         h.changeCanceledQty = changeCanceledQty;
         h.statusChangeReasonCn = reasonCn;

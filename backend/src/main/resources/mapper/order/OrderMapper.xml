@@ -90,8 +90,8 @@
     <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
         INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD,
                                                 STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD, BATCH_RUN_ID,
-                                                SHIPMENT_REQUEST_ID, SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
-                                                SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, CHANGE_CANCELED_QTY,
+                                                SHIPMENT_REQUEST_ID, SOURCE_SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
+                                                SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, CHANGE_CANCELED_QTY,
                                                 DELIVERY_JUDGMENT_TRIGGER_CD, DELIVERY_BASIS_WAYBILL_ID, JUDGMENT_DELIVERED_QTY, JUDGMENT_REQUIRED_QTY,
                                                 JUDGMENT_CONTRIBUTING_WAYBILL_CNT, JUDGMENT_CONFIRMED_SHORTAGE_QTY, JUDGMENT_RESHIP_DELIVERED_QTY,
                                                 JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY, STATUS_CORRECTION_TYPE_CD,
@@ -100,8 +100,8 @@
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
                 #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd}, #{batchRunId},
-                #{shipmentRequestId}, #{shipmentId}, #{changeShippedQty}, #{statusChangeReasonCn},
-                #{shipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{changeCanceledQty},
+                #{shipmentRequestId}, #{sourceShipmentId}, #{changeShippedQty}, #{statusChangeReasonCn},
+                #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{changeCanceledQty},
                 #{deliveryJudgmentTriggerCd}, #{deliveryBasisWaybillId}, #{judgmentDeliveredQty}, #{judgmentRequiredQty},
                 #{judgmentContributingWaybillCnt}, #{judgmentConfirmedShortageQty}, #{judgmentReshipDeliveredQty},
                 #{judgmentDamageReshipExcludedQty}, #{statusCorrectionTypeCd},
@@ -335,7 +335,7 @@
                <if test="closeHold">
                <!-- 해제 사유를 먼저 계산한다: SET은 왼쪽부터 바뀐 값으로 계산하므로 해제 일시를 채우기 전 조건을 본다 -->
                HOLD_RELEASE_REASON_CD = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN 'ORDER_CLOSED' ELSE HOLD_RELEASE_REASON_CD END,
-               HOLD_RELEASED_ADMIN_ID = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN NULL ELSE HOLD_RELEASED_ADMIN_ID END,
+               HOLD_RELEASED_ADMIN_USER_ID = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN NULL ELSE HOLD_RELEASED_ADMIN_USER_ID END,
                HOLD_RELEASED_AT = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN #{updatedAt} ELSE HOLD_RELEASED_AT END,
                </if>
                ROW_VERSION_NO = ROW_VERSION_NO + 1,
@@ -347,7 +347,7 @@
     <update id="holdOrder">
         UPDATE ORD_ORDER
            SET HOLD_REASON_CD = #{reasonCd}, HOLD_AT = #{row.updatedAt},
-               HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_ADMIN_ID = NULL,
+               HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_ADMIN_USER_ID = NULL,
                ROW_VERSION_NO = ROW_VERSION_NO + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo} AND (HOLD_AT IS NULL OR HOLD_RELEASED_AT IS NOT NULL)
@@ -356,7 +356,7 @@
     <!-- 관리자 주문 보류 해제 (OC-124 C, 구현 IM-409 A): 사유·보류 일시는 그대로 두고 해제 세 값 -->
     <update id="releaseOrderHold">
         UPDATE ORD_ORDER
-           SET HOLD_RELEASED_AT = #{row.updatedAt}, HOLD_RELEASE_REASON_CD = #{reasonCd}, HOLD_RELEASED_ADMIN_ID = #{adminId},
+           SET HOLD_RELEASED_AT = #{row.updatedAt}, HOLD_RELEASE_REASON_CD = #{reasonCd}, HOLD_RELEASED_ADMIN_USER_ID = #{adminId},
                ROW_VERSION_NO = ROW_VERSION_NO + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo} AND HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL

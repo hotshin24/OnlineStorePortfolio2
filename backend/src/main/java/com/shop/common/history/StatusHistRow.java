@@ -12,7 +12,7 @@ public class StatusHistRow extends Audited {
     public String statusColumnNm;
     public String beforeStatusCd;
     public String afterStatusCd;
-    public String changeReasonCd;
+    public String statusChangeReasonCd;
     public String changeReasonDesc;
     public LocalDateTime changedAt;
     public String sourceRefVal;

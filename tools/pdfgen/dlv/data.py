@@ -443,7 +443,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
    '운송장 행은 5년 보존이라 청약철회 기산점 증명(전자상거래법 17조 5항)이 함께 남는다. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A).'),
   ('MANUAL_DELIVERY_INPUT_AT','수기 배송 완료 입력 일시','Manual Delivery Input At',TS,'Y','','',
    '관리자가 배송 완료를 넣은 시각 (예: 14:00). 실제 배달 시각은 `DELIVERED_AT`(예: 10:00)이다. `UPDATED_AT`은 뒤 갱신에 덮이므로 따로 둔다 (DC-70 A).'),
-  ('MANUAL_DELIVERY_INPUT_ADMIN_ID','수기 배송 완료 입력 관리자 식별 번호','Manual Delivery Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+  ('MANUAL_DELIVERY_INPUT_ADMIN_USER_ID','수기 배송 완료 입력 관리자 식별 번호','Manual Delivery Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    '배송 완료를 넣은 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID` FK, DC-196 A). `UPDATED_BY`는 뒤 갱신에 덮이므로 따로 둔다 (DC-70 A).'),
  ]),
  ('일시', [
@@ -466,7 +466,7 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
  ('포장 확인', [
   ('PACK_VERIFIED_AT','박스 포장 확인 일시','Box Packing Verified At',TS,'Y','','',
    '박스를 닫으며 담긴 상품과 수량을 확인한 시각. 출발 전에 채운다 (애플리케이션). 박스 단위 결과만 두고, 줄별 스캔 내역은 WMS 몫이다 (DC-77 B, 3-1 A). 포장 확인 3개는 모두 NULL이거나 모두 NOT NULL (CK). 출발 대기 중 운송장 상품의 담은 수량을 고치거나 줄을 더하거나 지우는 트랜잭션에서 포장 확인 3개를 함께 비워 다시 검수해야 출발하게 한다 (DC-155 A, 애플리케이션 규칙). 2차에는 포장 확인 3개가 창고 포장 확인 기록의 마지막 확인 행 사본이다(같은 트랜잭션, 매일 검증 대조, DC-225 A).'),
-  ('PACK_VERIFIED_ADMIN_ID','박스 포장 확인 작업자 식별 번호','Box Packing Verifier Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+  ('PACK_VERIFIED_ADMIN_USER_ID','박스 포장 확인 작업자 식별 번호','Box Packing Verifier Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    '확인한 창고 작업자. 자체 창고 인력은 관리자 계정(창고 역할 RBAC)이다 (DC-83 A, 선행 16). `SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A). 미수령 확정(DC-73 B)의 근거로 읽는다.'),
   cd('PACK_VERIFICATION_METHOD_CD','박스 포장 확인 방식 코드','Box Packing Verification Method Code','Y',
      desc='바코드 검수 / 수기 실물 확인. 박스 안 줄 중 하나라도 수기로 셌으면 수기 (DC-77 B).'),
@@ -487,13 +487,13 @@ table(t='DLV_WAYBILL', ko='출고 운송장 (택배 박스 1개에 붙인 송장
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_ID`, `PACK_VERIFIED_ADMIN_ID` (FK → `SYS_ADMIN_USER`, MySQL이 FK에 요구하는 인덱스, DC-196 A)',
+ idx=['IX `SHIPMENT_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_USER_ID`, `PACK_VERIFIED_ADMIN_USER_ID` (FK → `SYS_ADMIN_USER`, MySQL이 FK에 요구하는 인덱스, DC-196 A)',
       'IX (`WAYBILL_STATUS_CD`, `STATUS_EVENT_OCCURRED_AT`) (추적 멈춤 감지, 세부 4-10)',
       'IX `IX_DLV_WAYBILL_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식)'],
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드·위치·수령 방법·인도 증빙 참조값도 NULL (DC-138 A)',
-        '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL (DC-70 A)',
+        '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_USER_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL (DC-70 A)',
         '`COURIER_RATE_ID`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`는 모두 NULL이거나 모두 NOT NULL (포장 전에는 NULL)',
-        '`PACK_VERIFIED_AT`, `PACK_VERIFIED_ADMIN_ID`, `PACK_VERIFICATION_METHOD_CD`는 모두 NULL이거나 모두 NOT NULL (DC-77 B)',
+        '`PACK_VERIFIED_AT`, `PACK_VERIFIED_ADMIN_USER_ID`, `PACK_VERIFICATION_METHOD_CD`는 모두 NULL이거나 모두 NOT NULL (DC-77 B)',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
 # =========================================================== 5. 운송장 상품
@@ -535,7 +535,7 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
   ('SHORTAGE_CONFIRMED_AT','미수령·훼손 확정 일시','Shortage / Damage Confirmed At',TS,'Y','','',
    '조사 결과를 확정한 시각. 0개(누락 없음)로 종결해도 채운다. 확정 4개(일시, 관리자, 원인, 근거)는 모두 NULL이거나 모두 NOT NULL (CK) (DC-73 B). '
    '확정 트랜잭션이 주문 상태 이력 행(되돌림, 복귀)을 쓰면 처리 시각 하나를 이 값과 그 행의 기록 일시 `CREATED_AT`에 함께 넣는다. 주문 이력의 확정 일시 사본 `SHORTAGE_RECONFIRMED_AT`도 같은 값이고, 주문 매일 검증이 이 줄의 값과 사본이 같은지로 그 뒤 다시 확정했는지 가린다 (DC-163 A, DC-164 재확인 A, 주문 OC-313 A).'),
-  ('SHORTAGE_CONFIRMED_ADMIN_ID','미수령·훼손 확정 관리자 식별 번호','Shortage / Damage Confirming Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+  ('SHORTAGE_CONFIRMED_ADMIN_USER_ID','미수령·훼손 확정 관리자 식별 번호','Shortage / Damage Confirming Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    '조사 결과를 확정한 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID` FK, DC-196 A). 다시 확정하면 덮어쓰고 경위는 관리자 작업 로그에 남긴다 (DC-73 B).'),
   cd('SHORTAGE_CAUSE_CD','미수령 원인 코드','Shortage Cause Code','Y',n=30,
      desc='창고 포장 누락 / 운송 중 일부 분실 / 누락 없음 (DC-73 B). 확정하면 반드시 채우고, 미수령 수량이 0이면 누락 없음, 1 이상이면 다른 두 값 중 하나 (CK). 운송 중 훼손은 훼손 원인 코드로 옮겼다 (DC-125 A).'),
@@ -570,7 +570,7 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
   cd('RETURNED_QTY_STATUS_CD','반송 수량 상태 코드','Returned Quantity Status Code','Y',n=30,
      desc='임시(반송 완료 때 담은 수량으로 넣음) / 배정 대기(창고 계수가 달라 합포장 줄별 배정을 기다림) / 확정. 반송 입고 수량과 함께 NULL / NOT NULL (CK). 반송 재발송·취소 환급은 확정된 줄만 진행한다(애플리케이션 검사) (DC-127 A).'),
   ('RETURNED_QTY_CONFIRMED_AT','반송 수량 확정 일시','Returned Quantity Confirmed At',TS,'Y','','','상태가 확정이면 NOT NULL, 다른 상태이면 NULL (CK, DC-127 A).'),
-  ('RETURNED_QTY_CONFIRMED_ADMIN_ID','반송 수량 확정 관리자 식별 번호','Returned Quantity Confirming Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+  ('RETURNED_QTY_CONFIRMED_ADMIN_USER_ID','반송 수량 확정 관리자 식별 번호','Returned Quantity Confirming Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    '확정한 관리자 (`SYS_ADMIN_USER.ADMIN_USER_ID` FK, DC-196 A). 확정 일시와 함께 NULL / NOT NULL. 운영 승인 배분의 승인 경위는 관리자 작업 로그에 남긴다 (DC-127 A).'),
   cd('RETURN_ALLOCATION_BASIS_CD','반송 수량 배정 근거 코드','Returned Quantity Allocation Basis Code','Y',n=30,
      desc='전량 대조 일치 / 상품 라벨 식별 / 운영 승인 배분. 합포장 박스에 같은 SKU가 여러 주문으로 들어 있을 때 줄별 수량을 무엇으로 정했는지. 확정 일시와 함께 NULL / NOT NULL (CK, DC-127 A).'),
@@ -590,11 +590,11 @@ table(t='DLV_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스에 무엇
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)', 'IX `SHORTAGE_CONFIRMED_ADMIN_ID`, `RETURNED_QTY_CONFIRMED_ADMIN_ID` (FK → `SYS_ADMIN_USER`, MySQL이 FK에 요구하는 인덱스, DC-196 A)',
+ idx=['IX `SHIPMENT_REQUEST_ITEM_ID` (FK, PK 두 번째 컬럼)', 'IX `STOCK_COMMITMENT_ID` (값 참조, 출고 되돌림 조회, DC-75 A)', 'IX `WAYBILL_ACCIDENT_ID` (FK, DC-105 A)', 'IX `SHORTAGE_CONFIRMED_ADMIN_USER_ID`, `RETURNED_QTY_CONFIRMED_ADMIN_USER_ID` (FK → `SYS_ADMIN_USER`, MySQL이 FK에 요구하는 인덱스, DC-196 A)',
        ('테이블 간 조건 (DC-175 A, DC-177 A): 묶음 불가 줄. 출고 요청 상품 `BUNDLE_DELIVERY_YN` = N인 줄이 든 운송장에는 그 줄 하나만 있다(송장 취소가 아닌 운송장). '
         '운송장 상품 줄을 더하는 트랜잭션과 포장 확인 트랜잭션에서 애플리케이션이 검사해 거부하고, 매일 검증 배치가 N 줄과 다른 줄이 같은 운송장에 있는 행을 찾는다. 예: 향수(N)와 니트를 한 박스에 담고 포장 확인을 누르면 거부')],
  check=['`CONFIRMED_SHORTAGE_QTY >= 0`, `DAMAGED_QTY >= 0`, `CONFIRMED_SHORTAGE_QTY + DAMAGED_QTY <= PACKED_QTY` (DC-73 B)',
-        '`SHORTAGE_CONFIRMED_AT`, `SHORTAGE_CONFIRMED_ADMIN_ID`, `SHORTAGE_CAUSE_CD`, `SHORTAGE_CONFIRM_BASIS_DESC`는 모두 NULL이거나 모두 NOT NULL. 모두 NULL이면 두 수량과 `PREVIOUS_CONFIRMED_SHORTAGE_QTY`는 0 (DC-73 B, DC-162 A)',
+        '`SHORTAGE_CONFIRMED_AT`, `SHORTAGE_CONFIRMED_ADMIN_USER_ID`, `SHORTAGE_CAUSE_CD`, `SHORTAGE_CONFIRM_BASIS_DESC`는 모두 NULL이거나 모두 NOT NULL. 모두 NULL이면 두 수량과 `PREVIOUS_CONFIRMED_SHORTAGE_QTY`는 0 (DC-73 B, DC-162 A)',
         '`SHORTAGE_CAUSE_CD`가 NOT NULL이면: `CONFIRMED_SHORTAGE_QTY = 0`이면 `NO_SHORTAGE`, 1 이상이면 `NO_SHORTAGE`가 아님 (DC-125 A)',
         '`DAMAGE_CAUSE_CD`: `DAMAGED_QTY >= 1`이면 NOT NULL, 0이면 NULL (DC-125 A)',
         '재발송 캐시: `SHORTAGE_RESHIPPED_QTY <= CONFIRMED_SHORTAGE_QTY`, `DAMAGE_RESHIPPED_QTY <= DAMAGED_QTY`, `WHOLE_BOX_RESHIPPED_QTY <= PACKED_QTY`, 모두 `>= 0` (DC-123 A, DC-103 재확인 B)',
@@ -719,7 +719,7 @@ def _acc_groups(pickup):
    '접수 확인 일시와 함께 NULL이거나 함께 NOT NULL (CK, DC-207 A).'),
   ('COURIER_CASE_ACCEPTED_AT','택배사 사고 접수 확인 일시','Courier Accident Case Accepted At',TS,'Y','','',
    '택배사가 사고를 받았다고 확인한 시각. 우리가 통지한 시각 `COURIER_NOTIFIED_AT`과 다르다. 상태가 택배사 접수 확인 이후면 NOT NULL (CK, DC-207 A).'),
-  ('RESPONSIBLE_ADMIN_ID','배송 사고 담당 관리자 식별 번호','Delivery Accident Responsible Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+  ('RESPONSIBLE_ADMIN_USER_ID','배송 사고 담당 관리자 식별 번호','Delivery Accident Responsible Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    'NULL이면 미배정. 넘길 때 덮어쓰고, 누가 언제 바꿨는지는 시스템 데이터 변경 로그 대상으로 남긴다 (시스템 SY-65 A, DC-209 A).'),
   ('NEXT_FOLLOWUP_AT','사고 다음 확인 예정 일시','Delivery Accident Next Follow-up At',TS,'Y','','',
    '택배사 회신·서류·배상을 기다릴 때 담당자가 정해 덮어쓴다. 종결이면 NULL (CK). 기한 감시 작업이 지난 일정을 알린다 (DC-208 A, DC-221 A).'),
@@ -798,7 +798,7 @@ _ACC_CHECK = [
  '`COMPENSATION_RECEIVED_AMT`와 `COMPENSATION_RECEIVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. `COMPENSATION_RECEIVED_AMT`가 NOT NULL이면 `COMPENSATION_APPROVED_AMT` IS NOT NULL AND `COMPENSATION_RECEIVED_AMT <= COMPENSATION_APPROVED_AMT` (DC-217 A)',
  '상태가 `CLOSED`이면 `ACCIDENT_CLOSED_AT`과 `ACCIDENT_CLOSE_REASON_CD` NOT NULL, 아니면 둘 다 NULL. 종결 사유 `SETTLEMENT_CONFIRMED`이면 받은 금액 = 승인 배상액(둘 다 NOT NULL), `REJECTION_ACCEPTED`이면 결정 코드 `REJECTED` (DC-218 A)',
 ]
-_ACC_IX = '(`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시), `COURIER_CASE_NO` (택배사 번호로 찾기, DC-207 A), `NEXT_FOLLOWUP_AT` (오늘 볼 사고, DC-208 A), `RESPONSIBLE_ADMIN_ID` (FK, DC-209 A), `SOURCE_INQUIRY_ID` (FK, 부모 3차, DC-220 B)'
+_ACC_IX = '(`ACCIDENT_STATUS_CD`, `COURIER_NOTICE_DEADLINE_DT`) (통지 기한 감시), `COURIER_CASE_NO` (택배사 번호로 찾기, DC-207 A), `NEXT_FOLLOWUP_AT` (오늘 볼 사고, DC-208 A), `RESPONSIBLE_ADMIN_USER_ID` (FK, DC-209 A), `SOURCE_INQUIRY_ID` (FK, 부모 3차, DC-220 B)'
 
 table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사 배상 청구)', en='Delivery Accident per Waybill',
  desc='출고 박스 1개에 생긴 사고 1건 (운송장 1 : 사고 N). 택배사와의 배상 청구 과정(통지, 접수 확인, 청구, 결정, 수령, 종결)을 담는다. 고객 보상과 상품 단위 처리는 클레임이 맡는다 (T-3 A, DC-15 A, 세부 1-29). 배상 상계는 정산. 회수 박스 사고는 회수 배송 사고 `DLV_PICKUP_WAYBILL_ACCIDENT` (DC-89 B). 2026-12-12 DC-207~DC-222로 보강.',
@@ -1086,7 +1086,7 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
   ('MANUAL_DELIVERY_BASIS_DESC','수기 창고 도착 확인 근거','Manual Arrival Confirmation Basis','VARCHAR(167)','Y','','',
    '관리자가 도착을 직접 넣을 때 무엇을 보고 확인했는지. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A와 같은 방식).'),
   ('MANUAL_DELIVERY_INPUT_AT','수기 창고 도착 입력 일시','Manual Arrival Input At',TS,'Y','','',''),
-  ('MANUAL_DELIVERY_INPUT_ADMIN_ID','수기 창고 도착 입력 관리자 식별 번호','Manual Arrival Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`','`SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A).'),
+  ('MANUAL_DELIVERY_INPUT_ADMIN_USER_ID','수기 창고 도착 입력 관리자 식별 번호','Manual Arrival Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`','`SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A).'),
  ]),
  ('일시', [
   ('INVOICE_ISSUED_AT','송장 발번 일시','Tracking Number Issued At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
@@ -1112,11 +1112,11 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `PICKUP_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_ID` (FK → `SYS_ADMIN_USER`, DC-196 A)',
+ idx=['IX `PICKUP_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_USER_ID` (FK → `SYS_ADMIN_USER`, DC-196 A)',
       'IX (`PICKUP_WAYBILL_STATUS_CD`, `STATUS_EVENT_OCCURRED_AT`) (추적 멈춤 감지)',
       'IX `IX_DLV_PICKUP_WAYBILL_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식)'],
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드도 NULL',
-        '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL',
+        '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_USER_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL',
         '`COURIER_RATE_ID`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`는 모두 NULL이거나 모두 NOT NULL',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
@@ -1673,7 +1673,7 @@ P1_UNCONFIRMED_X = {'DC-196 A', 'DC-204 A', 'DC-227 A', 'DC-234 A'}  # DC-196 A 
 P1_UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', 'NON_ORDER_RECIPIENT_JSON_ENC'),  # DC-234 A (2026-12-19)
                        ('DLV_WAYBILL', 'CARRIER_CUSTOMER_CD'), ('DLV_WAYBILL', 'WAYBILL_MANUAL_CHECK_REASON_CD'),  # DC-203 A (2026-12-08) 길이 30 → 40
                       
-                       ('DLV_WAYBILL', 'MANUAL_DELIVERY_INPUT_ADMIN_ID'), ('DLV_WAYBILL', 'PACK_VERIFIED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'SHORTAGE_CONFIRMED_ADMIN_ID'), ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID')}  # DC-196 A (2026-12-07) 관리자 FK  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
+                       ('DLV_WAYBILL', 'MANUAL_DELIVERY_INPUT_ADMIN_USER_ID'), ('DLV_WAYBILL', 'PACK_VERIFIED_ADMIN_USER_ID'), ('DLV_WAYBILL_ITEM', 'SHORTAGE_CONFIRMED_ADMIN_USER_ID'), ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_USER_ID')}  # DC-196 A (2026-12-07) 관리자 FK  # DC-190 A (2026-12-05 DC-180 A로 BUNDLE_DELIVERY_YN, DC-181 A로 SHIPMENT_NO 확정, 전 값은 git 이력)
 # 확정 그룹 안에서 DC-84 재확인 B~DC-93 A(2026-12-03)로 값 목록·FK 대상·CK가 바뀐 컬럼. 값 행까지 확정 칸을 비운다 (DC-91 A 반영: 다시 확정할 때 묻는다).
 UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('REQUEST_REASON_CD', 'CLAIM_ID', 'PRECEDING_PICKUP_REQUEST_ID', 'SHIPMENT_REQUEST_STATUS_CD', 'REQUEST_COMPLETED_AT', 'WAREHOUSE_RELEASED_AT', 'INTERNAL_SHIP_TARGET_DT')}
 # 택배사에서 오는 값 (API 응답·웹훅·운임 계약). 정의서에서 번호를 굵게 표시한다 (결제 `PG_SOURCED`와 같은 방식).
@@ -1714,4 +1714,4 @@ PHASE_COL = {('DLV_STATUS_HIST', 'SOURCE_TRACKING_EVENT_ID'): '1차', ('DLV_STAT
              ('DLV_WAYBILL', 'COURIER_RATE_ID'): '1차',
              ('DLV_WAYBILL_ITEM', 'WAYBILL_ACCIDENT_ID'): '1차',  # DC-105 A
              ('DLV_WAYBILL_ITEM', 'RETURNED_QTY'): '1차', ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_STATUS_CD'): '1차', ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_AT'): '1차',
-             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_ID'): '1차', ('DLV_WAYBILL_ITEM', 'RETURN_ALLOCATION_BASIS_CD'): '1차'}  # DC-104 A
+             ('DLV_WAYBILL_ITEM', 'RETURNED_QTY_CONFIRMED_ADMIN_USER_ID'): '1차', ('DLV_WAYBILL_ITEM', 'RETURN_ALLOCATION_BASIS_CD'): '1차'}  # DC-104 A

@@ -54,7 +54,7 @@ CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
- ('재사용 그룹', '판매 채널 `SALES_CHANNEL_CD`·가입 판매 채널 `JOIN_SALES_CHANNEL_CD`는 회원 그룹 `SALES_CHANNEL`(1001)을 원래 번호로 쓴다. 새 코드 그룹은 없다.'),
+ ('재사용 그룹', '판매 채널 `SALES_CHANNEL_CD`·가입 판매 채널 `JOIN_CHANNEL_CD`는 회원 그룹 `SALES_CHANNEL`(1001)을 원래 번호로 쓴다. 새 코드 그룹은 없다.'),
  ('다른 부에 더한 값', '통계 결정이 더한 시스템 관리자 작업 유형 `STAT_DOWNLOAD`(ST-33 C)와 관리자 권한 동작 `EXPORT`(ST-38 B)는 그 부의 공통코드 문서에 있고 번호도 그 부의 늦은 블록이다(시스템 늦은 블록 5, 관리자 늦은 블록).'),
  ('정책값', f'통계 정책 그룹 `STAT_POLICY` 값 {NPV}개는 질문의 제안값이었고 공통코드 CM-51 A로 확정했다 (ST-8 A, ST-23 A).'),
 ]

@@ -46,7 +46,7 @@ export function PriceRequestDetailPage() {
   const limitSources = columnCodes(o, "PRD_PRICE_END_CHANGE.DISCOUNT_LIMIT_SOURCE_CD");
   const write = can(me, "PRD_PRICE_CHANGE", "WRITE");
   const approver = can(me, "PRD_PRICE_CHANGE", "APPROVE");
-  const mine = byMe("ADMIN", r.requestedByAdminId, me?.adminUserId);
+  const mine = byMe("ADMIN", r.requestedByAdminUserId, me?.adminUserId);
   const pending = r.approvalStatusCd === "PENDING" && !r.withdrawnAt;
   const styleNoOf = new Map(r.rows.map((x) => [Number(x.styleId), String(x.styleNo)]));
   for (const e of r.endChanges) styleNoOf.set(Number(e.styleId), String(e.styleNo));
@@ -69,7 +69,7 @@ export function PriceRequestDetailPage() {
         </h1>
       </div>
       <p className={styles.sub}>
-        요청 {r.requestedByAdminNm ?? r.requestedByAdminId} · {dateTime(r.requestedAt)} · 스타일 {num(r.targetStyleCnt)} · 행 {num(r.targetPriceRowCnt)}
+        요청 {r.requestedByAdminNm ?? r.requestedByAdminUserId} · {dateTime(r.requestedAt)} · 스타일 {num(r.targetStyleCnt)} · 행 {num(r.targetPriceRowCnt)}
         {r.desc && ` · ${r.desc}`}
         {r.uploadFile === true && (
           <>
@@ -136,7 +136,7 @@ export function PriceRequestDetailPage() {
             <dt>결재 필요</dt>
             <dd>{r.approvalRequired ? "필요 (한도 초과)" : "불필요"}</dd>
             <dt>결재자 · 일시</dt>
-            <dd>{r.approvalDecidedAt ? `${r.approvedByAdminNm ?? r.approvedByAdminId} · ${dateTime(r.approvalDecidedAt)}` : "-"}</dd>
+            <dd>{r.approvalDecidedAt ? `${r.approvedByAdminNm ?? r.approvedByAdminUserId} · ${dateTime(r.approvalDecidedAt)}` : "-"}</dd>
             <dt>의견</dt>
             <dd>{r.approvalComment ?? "-"}</dd>
           </dl>

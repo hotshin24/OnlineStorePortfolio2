@@ -22,7 +22,7 @@ public class ReconExceptionWrite extends Audited {
     public LocalDateTime runCutoffAt;
     /** 관리자 처리 */
     public String statusCd;
-    public Long handledAdminId;
+    public Long processedAdminUserId;
     public String handlingCn;
     public long rowVer;
 }

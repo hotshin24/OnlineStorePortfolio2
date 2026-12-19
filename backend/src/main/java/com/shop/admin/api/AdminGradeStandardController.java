@@ -49,7 +49,7 @@ public class AdminGradeStandardController {
     }
 
     public record RegisterRequest(LocalDate applyStartDt, int safetyQty, Integer reorderQty, int storageSafetyQty, Integer storageReorderQty,
-                                  String reasonCd, String reasonCn, LocalDate reviewDueDt, Long previousId, Long requestedAdminId) {}
+                                  String reasonCd, String reasonCn, LocalDate reviewDueDt, Long previousId, Long requestedAdminUserId) {}
 
     public record CancelRequest(String reason) {}
 
@@ -94,14 +94,14 @@ public class AdminGradeStandardController {
     @PostMapping
     @AdminPermission(menu = MENU, action = "APPROVE")
     public ResponseEntity<Map<String, Object>> register(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestBody RegisterRequest b) {
-        if (b.requestedAdminId() == null) throw new BusinessException(ErrorCode.GRADE_STANDARD_INVALID, "요청 관리자가 필요합니다.");
-        if (!authz.permissions(b.requestedAdminId()).contains(MENU + ":WRITE"))
+        if (b.requestedAdminUserId() == null) throw new BusinessException(ErrorCode.GRADE_STANDARD_INVALID, "요청 관리자가 필요합니다.");
+        if (!authz.permissions(b.requestedAdminUserId()).contains(MENU + ":WRITE"))
             throw new BusinessException(ErrorCode.GRADE_STANDARD_INVALID, "요청 관리자에게 재고 등급 기준 작성 권한이 없습니다.");
-        Map<String, Object> r = service.register(p.adminUserId(), b.requestedAdminId(), new GradeStandardService.Input(b.applyStartDt(), b.safetyQty(), b.reorderQty(),
+        Map<String, Object> r = service.register(p.adminUserId(), b.requestedAdminUserId(), new GradeStandardService.Input(b.applyStartDt(), b.safetyQty(), b.reorderQty(),
                 b.storageSafetyQty(), b.storageReorderQty(), b.reasonCd(), b.reasonCn(), b.reviewDueDt(), b.previousId()));
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("작업", "재고 등급 기준 발행");
-        ref.put("요청 관리자", b.requestedAdminId());
+        ref.put("요청 관리자", b.requestedAdminUserId());
         ref.put("적용 시작일", String.valueOf(b.applyStartDt()));
         ref.put("바꾼 현재고 수", r.get("defaultsAppliedStockCnt"));   // 미래 버전이면 없음 (IM-636 A)
         log(p, req, "CREATE", ((Number) r.get("gradeStandardId")).longValue(), ref);

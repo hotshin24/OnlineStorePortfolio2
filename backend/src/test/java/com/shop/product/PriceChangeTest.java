@@ -100,10 +100,10 @@ class PriceChangeTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_ID, PRICE_WITHDRAWAL_REASON_CD,"
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD,"
                 + " PRICE_WITHDRAWAL_REASON_CN, SUPERSEDED_BY_PRICE_HIST_ID");
-        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_ID, APPROVAL_DECIDED_AT,"
-                + " APPROVAL_COMMENT_CN, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_ID, PRICE_WITHDRAWAL_REASON_CD, PRICE_WITHDRAWAL_REASON_CN");
+        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
+                + " APPROVAL_COMMENT_CN, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD, PRICE_WITHDRAWAL_REASON_CN");
         RESTORE.put("PRD_STYLE:STYLE_ID", "LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
                 + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT,"
@@ -146,7 +146,7 @@ class PriceChangeTest {
                 jdbc.update("UPDATE " + t[0] + " SET " + set + " WHERE " + t[1] + " = ?", args.toArray());
             }
         });
-        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, WITHDRAWN_AT = NULL, WITHDRAWN_BY_ADMIN_ID = NULL,"
+        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, WITHDRAWN_AT = NULL, WITHDRAWN_BY_ADMIN_USER_ID = NULL,"
                 + " PRICE_WITHDRAWAL_REASON_CD = NULL, PRICE_WITHDRAWAL_REASON_CN = NULL WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
@@ -268,7 +268,7 @@ class PriceChangeTest {
         for (long id : List.of(aSale, aBack)) {
             assertThat(hist(id).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("SUPERSEDED");
             assertThat(l(hist(id).get("SUPERSEDED_BY_PRICE_HIST_ID"))).isEqualTo(b.priceHistIds().getFirst());
-            assertThat(l(hist(id).get("WITHDRAWN_BY_ADMIN_ID"))).isEqualTo(MD);
+            assertThat(l(hist(id).get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(MD);
         }
         assertThat(l(hist(b.priceHistIds().get(1)).get("PREVIOUS_PRICE_HIST_ID"))).isEqualTo(14);
         assertThat(l(style(3).get("NEXT_SALE_PRICE_AMT"))).isEqualTo(62_100);
@@ -301,7 +301,7 @@ class PriceChangeTest {
         assertThat(approval(c.requestNo())).isEqualTo("REJECTED");
         for (long id : c.priceHistIds()) {
             assertThat(hist(id).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("APPROVAL_REJECTED");
-            assertThat(l(hist(id).get("WITHDRAWN_BY_ADMIN_ID"))).isEqualTo(APPROVER);
+            assertThat(l(hist(id).get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         }
         assertError(() -> as(MD, () -> prices.withdrawRequest(MD, c.requestNo(), "PLAN_CHANGED", null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
     }
@@ -325,7 +325,7 @@ class PriceChangeTest {
         as(MD, () -> prices.withdrawRequest(MD, list.requestNo(), "OTHER", "정가 동결"));
         Map<String, Object> r = jdbc.queryForMap("SELECT * FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", list.requestNo());
         assertThat(r.get("PRICE_WITHDRAWAL_REASON_CN")).isEqualTo("정가 동결");
-        assertThat(l(r.get("WITHDRAWN_BY_ADMIN_ID"))).isEqualTo(MD);
+        assertThat(l(r.get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(MD);
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-157 A)

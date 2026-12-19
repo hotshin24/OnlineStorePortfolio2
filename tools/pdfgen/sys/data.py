@@ -44,7 +44,7 @@ table(t='SYS_STATUS_HIST', ko='범용 상태 이력', en='Generic Status History
   ('BEFORE_STATUS_CD','이전 상태 코드','Before Status Code','VARCHAR(50)','Y','','',
    '바뀌기 전 값. 대상 행의 첫 이력이면 NULL. 값은 그 상태 컬럼의 공통코드 그룹 값이고 DB CHECK는 걸지 않는다(대상마다 그룹이 달라서, 앱 검사 + 매일 검증) (SY-2 A).'),
   ('AFTER_STATUS_CD','다음 상태 코드','After Status Code','VARCHAR(50)','N','','','바뀐 뒤 값. 이전 상태와 같은 그룹 (SY-2 A).'),
-  ('CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR(50)','Y','','',
+  ('STATUS_CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR(50)','Y','','',
    '대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 `SEASON_END_REASON`(상품 PC-241 A), 판매 중지 사유 `SALE_SUSPEND_REASON`(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).'),
   ('CHANGE_REASON_DESC','상태 변경 사유 상세','Status Change Reason Description','VARCHAR(500)','Y','','',
    '관리자가 적은 문장. 회원 상태 변경에는 개인 사정이 들어갈 수 있어 회원 대상 행은 보관 기간이 지나면 행째 지운다 (SY-3 A).'),
@@ -764,12 +764,12 @@ DCT_LATE7 = [
 ]
 # 배송 사고 2개 (2026-12-12 SY-65 A, 배송 DC-209 A·DC-214 B·DC-216 A, 2차): 번호는 늦은 블록 7(104061~104080)의 LATE_VALS9 뒤
 DCT_LATE8 = [
- ('DLV_WAYBILL_ACCIDENT', 'RESPONSIBLE_ADMIN_ID', '출고 사고 · 담당 관리자', 'Waybill Accident · Responsible Administrator', 'VALUE', '배송 DC-209 A, SY-65 A'),
+ ('DLV_WAYBILL_ACCIDENT', 'RESPONSIBLE_ADMIN_USER_ID', '출고 사고 · 담당 관리자', 'Waybill Accident · Responsible Administrator', 'VALUE', '배송 DC-209 A, SY-65 A'),
  ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_DECIDED_AT', '출고 사고 · 배상 결정 일시', 'Waybill Accident · Compensation Decided At', 'VALUE', '배송 DC-216 A, SY-65 A'),
  ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_DECISION_CD', '출고 사고 · 배상 결정 코드', 'Waybill Accident · Compensation Decision', 'VALUE', '배송 DC-216 A, SY-65 A'),
  ('DLV_WAYBILL_ACCIDENT', 'COMPENSATION_APPROVED_AMT', '출고 사고 · 승인 배상액', 'Waybill Accident · Approved Compensation Amount', 'VALUE', '배송 DC-216 A, SY-65 A'),
  ('DLV_WAYBILL_ACCIDENT', 'SUPPLEMENT_REQUESTED_AT', '출고 사고 · 보완 요청 일시', 'Waybill Accident · Supplement Requested At', 'VALUE', '배송 DC-214 B, SY-65 A'),
- ('DLV_PICKUP_WAYBILL_ACCIDENT', 'RESPONSIBLE_ADMIN_ID', '회수 사고 · 담당 관리자', 'Pickup Waybill Accident · Responsible Administrator', 'VALUE', '배송 DC-209 A, SY-65 A'),
+ ('DLV_PICKUP_WAYBILL_ACCIDENT', 'RESPONSIBLE_ADMIN_USER_ID', '회수 사고 · 담당 관리자', 'Pickup Waybill Accident · Responsible Administrator', 'VALUE', '배송 DC-209 A, SY-65 A'),
  ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_DECIDED_AT', '회수 사고 · 배상 결정 일시', 'Pickup Waybill Accident · Compensation Decided At', 'VALUE', '배송 DC-216 A, SY-65 A'),
  ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_DECISION_CD', '회수 사고 · 배상 결정 코드', 'Pickup Waybill Accident · Compensation Decision', 'VALUE', '배송 DC-216 A, SY-65 A'),
  ('DLV_PICKUP_WAYBILL_ACCIDENT', 'COMPENSATION_APPROVED_AMT', '회수 사고 · 승인 배상액', 'Pickup Waybill Accident · Approved Compensation Amount', 'VALUE', '배송 DC-216 A, SY-65 A'),
@@ -783,11 +783,11 @@ _SUP9 = [('PRODUCTION_COUNTRY_CD', '생산 국가', 'Production Country'), ('TRA
 DCT_LATE9 = [('SCM_SUPPLIER', c, f'생산 협력사 · {k}', f'Production Supplier · {e}', 'VALUE', '생산·소싱 WC-204 A, SY-67 A') for c, k, e in _SUP9]
 # 2026-12-13 SY-69 A: 정의서가 "옛 값은 변경 로그에서 찾는다"고 적은 상품 마스터 4개·창고·가격 이력 종료 일시 (37개, 모두 1차). 번호는 늦은 블록 9
 _MST = [('PRD_BRAND', '상품 브랜드', 'Product Brand', '상품 PC-226 A·PC-229 A·PC-230 A', [
-          ('USE_YN', '브랜드 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '운영 담당 관리자', 'Responsible Administrator'),
+          ('USE_YN', '브랜드 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '운영 담당 관리자', 'Responsible Administrator'),
           ('QUALITY_ASSURANCE_STANDARD_CN', '품질보증기준 문구', 'Quality Assurance Standard'), ('AFTER_SERVICE_MANAGER_NM', 'A/S 책임자 이름', 'After-Service Manager Name'),
           ('AFTER_SERVICE_PHONE_NO', 'A/S 전화번호', 'After-Service Phone Number')]),
         ('PRD_SEASON', '상품 시즌', 'Product Season', '상품 PC-236 A·PC-242 A', [
-          ('USE_YN', '시즌 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '운영 담당 관리자', 'Responsible Administrator'),
+          ('USE_YN', '시즌 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '운영 담당 관리자', 'Responsible Administrator'),
           ('STYLE_NO_ISSUE_UNTIL_DT', '신규 품번 발급 마감 일자', 'New Style Number Issue Until Date'),
           ('FIRST_RELEASE_TARGET_DT', '첫 상품 출시 목표 일자', 'First Release Target Date'), ('LAST_RELEASE_TARGET_DT', '마지막 신규 상품 출시 목표 일자', 'Last New Release Target Date'),
           ('SEASON_OFF_START_DT', '시즌오프 시작 예정 일자', 'Season-Off Start Planned Date'), ('SEASON_OFF_END_DT', '시즌오프 종료 예정 일자', 'Season-Off End Planned Date'),
@@ -795,15 +795,15 @@ _MST = [('PRD_BRAND', '상품 브랜드', 'Product Brand', '상품 PC-226 A·PC-
           ('TARGET_NET_SALES_AMT', '순매출 목표 금액', 'Target Net Sales Amount'), ('TARGET_SELL_THROUGH_RT', '재고 판매율 목표', 'Target Sell-Through Rate'),
           ('TARGET_GROSS_MARGIN_RT', '매출총이익률 목표', 'Target Gross Margin Rate')]),
         ('PRD_CATEGORY', '상품 관리 분류', 'Product Category', '상품 PC-213 A·PC-217 A', [
-          ('USE_YN', '관리 분류 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '담당 관리자', 'Responsible Administrator')]),
+          ('USE_YN', '관리 분류 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '담당 관리자', 'Responsible Administrator')]),
         ('PRD_COLOR', '상품 컬러', 'Product Color', '상품 PC-251 A·PC-253 A·PC-254 A', [
-          ('USE_YN', '컬러 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_ID', '담당 관리자', 'Responsible Administrator'), ('COLOR_HEX_VAL', '컬러칩 HEX 값', 'Color Chip Hex Value'),
+          ('USE_YN', '컬러 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '담당 관리자', 'Responsible Administrator'), ('COLOR_HEX_VAL', '컬러칩 HEX 값', 'Color Chip Hex Value'),
           ('EXTERNAL_COLOR_STANDARD_CD', '외부 색 기준 체계', 'External Color Standard System'), ('EXTERNAL_COLOR_REFERENCE_NO', '외부 색 기준 번호', 'External Color Reference Number'),
           ('REFERENCE_LAB_L_VAL', '기준 견본 명도 값', 'Reference Lab L Value'), ('REFERENCE_LAB_A_VAL', '기준 견본 적색·녹색 축 값', 'Reference Lab a Value'),
           ('REFERENCE_LAB_B_VAL', '기준 견본 황색·청색 축 값', 'Reference Lab b Value'), ('COLOR_MEASUREMENT_CONDITION_CD', '색상 측정 조건', 'Color Measurement Condition'),
           ('REFERENCE_SWATCH_IMAGE_URL', '기준 견본 이미지 경로', 'Reference Swatch Image URL')]),
         ('SCM_WAREHOUSE', '창고', 'Warehouse', '창고 WC-2 A·WC-3 A·WC-6 A', [
-          ('USE_YN', '창고 사용 여부', 'Use Flag'), ('RESPONSIBLE_ADMIN_ID', '운영 담당 관리자', 'Responsible Administrator'), ('WAYBILL_SENDER_NM', '송장 표시 이름', 'Waybill Sender Display Name'),
+          ('USE_YN', '창고 사용 여부', 'Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '운영 담당 관리자', 'Responsible Administrator'), ('WAYBILL_SENDER_NM', '송장 표시 이름', 'Waybill Sender Display Name'),
           ('POSTAL_CODE_VAL', '창고 우편번호', 'Postal Code'), ('ROAD_ADDR', '창고 도로명 주소', 'Road Name Address'), ('DETAIL_ADDR', '창고 상세 주소', 'Detail Address'),
           ('REPRESENTATIVE_PHONE_NUMBER_VAL', '창고 대표 전화번호', 'Representative Phone Number')]),
         ('PRD_PRICE_HIST', '상품 가격 이력', 'Product Price History', '상품 PC-66 A', [('APPLY_END_AT', '적용 종료 일시', 'Apply End At')])]

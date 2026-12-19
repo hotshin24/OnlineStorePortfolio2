@@ -421,7 +421,7 @@ class AdminAuthTest {
             mvc.perform(root.with(post("/api/admin/product-masters/colors/" + ownId + "/approve")).contentType(MediaType.APPLICATION_JSON).content(expect))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MASTER_SELF_APPROVAL"));
             mvc.perform(root.with(post("/api/admin/product-masters/colors/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content(expect))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.useYn").value("Y")).andExpect(jsonPath("$.colorApprovedByAdminId").value(1));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.useYn").value("Y")).andExpect(jsonPath("$.colorApprovedByAdminUserId").value(1));
             mvc.perform(md.with(post("/api/admin/product-masters/colors")).contentType(MediaType.APPLICATION_JSON).content("{\"colorCd\": "))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
             assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'PRD_COLOR' AND ACTION_TYPE_CD = 'APPROVE'",
@@ -454,7 +454,7 @@ class AdminAuthTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
         String release = "{\"releaseReasonCd\": \"REVIEW_CLEARED\", \"rowVersion\": " + (ver + 1) + "}";
         mvc.perform(cs.with(post(url + "/release")).contentType(MediaType.APPLICATION_JSON).content(release))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("N")).andExpect(jsonPath("$.order.HOLD_RELEASED_ADMIN_ID").value(7));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("N")).andExpect(jsonPath("$.order.HOLD_RELEASED_ADMIN_USER_ID").value(7));
         assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'ORD_ORDER' AND TARGET_ID = ?"
                 + " ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction, orderId)).containsExactly("STATUS_CHANGE", "STATUS_CHANGE");
         // 처리 기록 2행: 요청자·접수 경로를 생략하면 ADMIN·INTERNAL (구현 IM-455 A·IM-456 A)

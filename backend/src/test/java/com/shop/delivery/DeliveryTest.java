@@ -320,7 +320,7 @@ class DeliveryTest {
         long stock = stockId(1, 1);
         Map<String, Object> st0 = jdbc.queryForMap("SELECT NORMAL_QTY, ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = ?", stock);
         asWorker(() -> { work.verifyPack(w.waybillId(), "MANUAL_COUNT"); return null; });
-        assertThat(count("SELECT PACK_VERIFIED_ADMIN_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w.waybillId())).isEqualTo(7);
+        assertThat(count("SELECT PACK_VERIFIED_ADMIN_USER_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w.waybillId())).isEqualTo(7);
         assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
 
         sh = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", s.shipmentId);
@@ -350,7 +350,7 @@ class DeliveryTest {
         Map<String, Object> d = jdbc.queryForMap("SELECT d.* FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE oi.ORDER_ID = ?", orderId);
         assertThat(d.get("ORDER_ITEM_STATUS_CD")).isEqualTo("SHIPPED");
         assertThat(d.get("SHIPPED_AT")).isEqualTo(NOW);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(STATUS_CHANGE_REASON_CD, ':', NEW_STATUS_CD, ':', SHIPMENT_ID, ':', CHANGE_SHIPPED_QTY) FROM ORD_ORDER_ITEM_STATUS_HIST"
+        assertThat(jdbc.queryForObject("SELECT CONCAT(STATUS_CHANGE_REASON_CD, ':', NEW_STATUS_CD, ':', SOURCE_SHIPMENT_ID, ':', CHANGE_SHIPPED_QTY) FROM ORD_ORDER_ITEM_STATUS_HIST"
                 + " WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", String.class, d.get("ORDER_ITEM_ID")))
                 .isEqualTo("DELIVERY_UPDATE:SHIPPED:" + s.shipmentId + ":1");
         assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId)).isEqualTo("SHIPPED");

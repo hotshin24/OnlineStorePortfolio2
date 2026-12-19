@@ -44,7 +44,7 @@ public class AdminStockTransferController {
 
     public record ArrivalRequest(@Min(0) int goodQty, @Min(0) int defectiveQty) {}
 
-    public record LossRequest(String reasonCn, Long requestedAdminId) {}
+    public record LossRequest(String reasonCn, Long requestedAdminUserId) {}
 
     @PostMapping
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
@@ -89,8 +89,8 @@ public class AdminStockTransferController {
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.LossResult settleLoss(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody LossRequest b) {
         scope(p, id, true);
-        if (b.requestedAdminId() != null) authz.requirePermission(p.adminUserId(), "INV_STOCK", "APPROVE");   // 승인 호출 (IM-310 A)
-        return transfers.settleLoss(id, b.reasonCn(), b.requestedAdminId());
+        if (b.requestedAdminUserId() != null) authz.requirePermission(p.adminUserId(), "INV_STOCK", "APPROVE");   // 승인 호출 (IM-310 A)
+        return transfers.settleLoss(id, b.reasonCn(), b.requestedAdminUserId());
     }
 
     /** 목록 (구현 IM-589 A): 상품·창고 이름, 조건, 쪽 번호. 출발·도착 중 하나라도 담당 창고인 이동만 (AD-44 B, IM-313 A) */

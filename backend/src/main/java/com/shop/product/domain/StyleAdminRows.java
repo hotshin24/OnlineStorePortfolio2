@@ -24,7 +24,7 @@ public final class StyleAdminRows {
         public String styleCompositionTypeCd;
         public Integer pieceQty;
         public String taxationTypeCd;
-        public Long responsibleMdAdminId;
+        public Long responsibleMdAdminUserId;
         public LocalDateTime saleStartAt;
         public LocalDateTime saleEndAt;
         public LocalDateTime displayStartAt;
@@ -164,7 +164,7 @@ public final class StyleAdminRows {
         public LocalDateTime capturedAt;
         public String fileReviewStatusCd;
         public LocalDateTime fileReviewedAt;
-        public Long fileReviewedByAdminId;
+        public Long fileReviewedByAdminUserId;
         public LocalDateTime usageStoppedAt;
         public String usageStopReasonCd;
         public LocalDateTime usageAllowedFromAt;

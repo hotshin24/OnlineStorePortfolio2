@@ -37,7 +37,7 @@ function specs(o: MasterOptions | undefined, used: boolean): Record<string, Spec
       { key: "colorUndertoneCd", label: "기조", type: "select", list: c("COLOR_UNDERTONE_CD") },
       { key: "colorSearchAliasesJson", label: "검색 별칭", type: "chips", max: 10, maxLength: 30 },
       { key: "colorSelectionCriteriaCn", label: "선택 기준", type: "area", maxLength: 333 },
-      { key: "responsibleAdminId", label: "담당 관리자", type: "admin", list: adminList(o) },
+      { key: "responsibleAdminUserId", label: "담당 관리자", type: "admin", list: adminList(o) },
       { key: "sortSn", label: "정렬", type: "int" },
       { key: "dyeTransferCautionYn", label: "이염 주의 (스타일 등록 때 세탁 주의 문구를 한 번 복사)", type: "yn" },
       { key: "metamerismCheckYn", label: "광원 확인", type: "yn" },

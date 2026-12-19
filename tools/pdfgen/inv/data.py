@@ -155,7 +155,7 @@ table(t='INV_STOCK', ko='현재고 (창고별 판매 상품 수량)', en='Stock 
  ('입출고·사용 이력', [
   ('LAST_INBOUND_AT','마지막 생산 입고 일시','Last Production Inbound At',TS,'Y','','',
    '생산 입고 원장과 같은 트랜잭션에서 갱신한다 (IC-1 A). 재입고 주기를 본다. 반품 입고는 넣지 않는다. 품절 시작 일시의 기준은 `FIRST_SELLABLE_AT`으로 바뀌었다 (IC-71 A). 시스템 오픈 때 기초 재고는 이전 시스템의 마지막 생산 입고 일시를 옮기고, 없으면 NULL이다 (IC-79 A).'),
-  ('LAST_OUTBOUND_AT','마지막 출고 일시','Last Outbound At',TS,'Y','','',
+  ('LAST_OUTBOUND_AT','마지막 실물 출고 일시','Last Physical Outbound At',TS,'Y','','',
    '마지막으로 실물이 나간 일시. 판매·재발송·비주문 출고 원장과 같은 트랜잭션에서 갱신한다 (IC-1 A). 포장재 사용·수선 사용은 운영자재로 옮겨 넣지 않는다 (IC-22 A → IC-42 B). 처분(폐기, 업체 반품, 매각)은 넣지 않는다. '
    '장기 체류·장기 미사용 추출, 이월·처분 판단에 쓴다. 원장(사업연도 신고기한 + 5년)이 지워져도 남는다. 예: 3개월 동안 팔리지 않은 니트는 이 값이 3개월 전이다. '
    '출고마다 바뀌는 값이라 인덱스를 두지 않고, 월 추출 배치가 테이블 전체를 읽는다 (IC-75 A). 장기 재고 검토 목록은 등급별 장기 무출고 검토 기준 일수(재고 등급 기준)로 뽑는다 (IC-462 A). 시스템 오픈 때 기초 재고는 이전 시스템 값을 옮기고, 없으면 NULL이다 (IC-79 A).'),
@@ -267,9 +267,9 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
      desc='사유가 실사 조정이면 NOT NULL, 다른 사유이면 NULL (CK, 7-7 A). 감모손실과 입력 오류를 나눈다.'),
   cd('DEFECT_REASON_CD','불량 사유 코드','Defect Reason Code','Y',
      desc='불량 전환이면 NOT NULL, 아니면 NULL (CK, IC-114 A). 오염·파손·봉제·원단·인쇄·부자재·기타. 정상에서의 불량 전환은 처리 기록이 없어 원장이 유일한 기록이라, 원인별·SKU별 불량 집계와 공장 반품 근거로 쓴다. 사유 설명 필수는 그대로다(IC-5 A). WMS 입고 검수와 클레임 반품 검수도 같은 공통코드 그룹을 쓴다(넘김). 정정 행은 원래 행과 같은 값.'),
-  adm('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',
+  adm('REQUESTED_ADMIN_USER_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',
       desc='실사 조정을 요청한 관리자. 사유가 실사 조정이면 NOT NULL, 아니면 NULL (CK, IC-110 A). 피킹 결품 실사 조정은 결품을 등록한 관리자다(IC-521 A). 승인 관리자와 같으면 막는다(자기 승인 금지 CK). 승인이 필요한 조정은 승인 트랜잭션에서 원장을 넣어 `CREATED_BY`가 승인자라, 요청자는 이 컬럼에만 남는다. 정정 행은 원래 행과 같은 값. ' + ADM),
-  adm('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',
+  adm('APPROVED_ADMIN_USER_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',
       desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수 (7-7 A). 피킹 결품 실사 조정은 승인 없이 넣고 사후 확인한다(IC-521 A). 결품 뒤 찾아 늘리는 초과 발견 조정에는 기준이 그대로 걸린다(IC-522 A). 기준을 행에 복사해 CHECK가 검사한다 (IC-111 A). 요청 관리자와 같을 수 없다 (IC-110 A). 실사 조정이 아니면 NULL (CK, IC-118 A). FK라 MySQL이 인덱스를 만든다 (IC-116 A의 인덱스 없음을 IC-513 A로 바꿈). 승인과 원장 반영이 같은 트랜잭션이라 승인 시각은 `CREATED_AT`이다 (IC-112 A). ' + ADM),
   qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity',
       '원장을 넣는 순간의 실사 조정 승인 기준 수량(공통코드 정책값 `STOCK_POLICY.STOCKTAKE_APPROVAL_QTY`)을 복사하고 고치지 않는다. 사유가 실사 조정이면 NOT NULL, 아니면 NULL (CK, IC-111 A). 정책값이 10개에서 20개로 바뀌어도 당시 기준이 남는다. '
@@ -299,9 +299,9 @@ table(t='INV_STOCK_LEDGER', ko='수불 원장 (실물 수량 변화 1건)', en='
         '`REVERSED_STOCK_LEDGER_ID IS NULL OR REPOSTED_FROM_STOCK_LEDGER_ID IS NULL` (한 행이 정정 행이면서 재기록 행일 수 없다. 둘 다 채우면 방향 CHECK가 재기록 값을 반대로 읽는다. 재기록 행이 다시 틀리면 그 재기록 행을 정정한다, IC-117 A)',
         '`ADJUSTMENT_DETAIL_REASON_CD`는 실사 조정일 때만 NOT NULL. `STOCKTAKE_ID`는 실사 조정이 아니면 NULL (IC-91 A)',
         '세부 사유가 피킹 결품 `PICK_SHORTAGE`이면 `LEDGER_KEY_VAL LIKE \'DLV_PICK:%\'`이고 `STOCK_EXCEPTION_ID` NOT NULL (IC-518 B, IC-520 A)',
-        '사유가 실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID`가 모두 NULL이다: 다른 사유 행에 승인자가 있으면 막는다 (IC-110 A, IC-111 A, IC-118 A)',
-        '`APPROVED_ADMIN_ID IS NULL OR APPROVED_ADMIN_ID <> REQUESTED_ADMIN_ID` (자기 승인 금지, IC-110 A). 승인 관리자가 NULL(기준 이하)이면 통과한다',
-        '실사 조정이고 `GREATEST(GREATEST(NORMAL_DELTA_QTY,0) + GREATEST(INSPECTION_PENDING_DELTA_QTY,0) + GREATEST(DEFECTIVE_DELTA_QTY,0) + GREATEST(HOLD_DELTA_QTY,0), -(LEAST(NORMAL_DELTA_QTY,0) + LEAST(INSPECTION_PENDING_DELTA_QTY,0) + LEAST(DEFECTIVE_DELTA_QTY,0) + LEAST(HOLD_DELTA_QTY,0))) > APPROVAL_THRESHOLD_QTY`이면 `APPROVED_ADMIN_ID` NOT NULL. 비교 수량은 늘어난 합과 줄어든 합(절대값) 중 큰 값이라 버킷 사이 이동을 한 번만 센다. 정정 행은 부호만 반대라 같은 값으로 통과한다 (IC-111 A). 세부 사유가 피킹 결품이면 이 검사를 하지 않는다(적용 기준 수량은 그대로 복사, 기준을 넘는 결품은 매일 검증이 재고 예외 목록에 올려 관리자가 사후 확인, IC-521 A)',
+        '사유가 실사 조정이면 `REQUESTED_ADMIN_USER_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_USER_ID`가 모두 NULL이다: 다른 사유 행에 승인자가 있으면 막는다 (IC-110 A, IC-111 A, IC-118 A)',
+        '`APPROVED_ADMIN_USER_ID IS NULL OR APPROVED_ADMIN_USER_ID <> REQUESTED_ADMIN_USER_ID` (자기 승인 금지, IC-110 A). 승인 관리자가 NULL(기준 이하)이면 통과한다',
+        '실사 조정이고 `GREATEST(GREATEST(NORMAL_DELTA_QTY,0) + GREATEST(INSPECTION_PENDING_DELTA_QTY,0) + GREATEST(DEFECTIVE_DELTA_QTY,0) + GREATEST(HOLD_DELTA_QTY,0), -(LEAST(NORMAL_DELTA_QTY,0) + LEAST(INSPECTION_PENDING_DELTA_QTY,0) + LEAST(DEFECTIVE_DELTA_QTY,0) + LEAST(HOLD_DELTA_QTY,0))) > APPROVAL_THRESHOLD_QTY`이면 `APPROVED_ADMIN_USER_ID` NOT NULL. 비교 수량은 늘어난 합과 줄어든 합(절대값) 중 큰 값이라 버킷 사이 이동을 한 번만 센다. 정정 행은 부호만 반대라 같은 값으로 통과한다 (IC-111 A). 세부 사유가 피킹 결품이면 이 검사를 하지 않는다(적용 기준 수량은 그대로 복사, 기준을 넘는 결품은 매일 검증이 재고 예외 목록에 올려 관리자가 사후 확인, IC-521 A)',
         '실사 조정 세부 사유가 분실·파손·이동 중 분실·피킹 결품이면 `PHYSICAL_TOTAL_DELTA_QTY` < 0 (이동 중 분실 IC-362 B, 피킹 결품 IC-520 A), 초과 발견이면 > 0. 입력 오류 정정·원인 불명은 제한 없음. 정정 행은 반대로 본다 (IC-113 A)',
         '사유가 불량 전환이면 `DEFECT_REASON_CD` NOT NULL, 아니면 NULL (IC-114 A)',
         '`BUSINESS_DT <= DATE(CREATED_AT)` (8-2 C)'])  # 창고 이동 자리만 CK 행은 IC-358 C로 지움
@@ -355,7 +355,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
   ('CLOSED_AT','종결 일시','Closed At',TS,'Y','','','상태가 종결이면 NOT NULL (CK). 시작 일시보다 이를 수 없다 (CK, IC-296 A). 보존 기간의 기준이다 (IC-57 A).'),
  ]),
  ('담당·검토', [
-  adm('OWNER_ADMIN_ID','담당 관리자 식별 번호','Owner Administrator Identifier',desc='보류를 확인하고 풀 담당자 (3-6 B 안의 담당). 배정 일시와 짝 (CK, IC-304 A). ' + ADM),
+  adm('OWNER_ADMIN_USER_ID','담당 관리자 식별 번호','Owner Administrator Identifier',desc='보류를 확인하고 풀 담당자 (3-6 B 안의 담당). 배정 일시와 짝 (CK, IC-304 A). ' + ADM),
   ('OWNER_ASSIGNED_AT','현재 담당 배정 일시','Current Owner Assigned At',TS,'Y','','',
    '지금 담당이 배정된 시각. 담당을 바꿀 때마다 갱신한다. 담당 관리자와 함께 NULL이거나 함께 NOT NULL (CK, IC-304 A). 예: 12/1 시작 건을 12/5 10:00에 넘겨받음.'),
   ('NEXT_REVIEW_AT','다음 검토 예정 일시','Next Review Due At',TS,'Y','','IX',
@@ -363,7 +363,7 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
   ('HOLD_PRIORITY_CD','보류 처리 우선순위 코드','Hold Priority Code','VARCHAR(20)','N',"'NORMAL'",'CK (값 목록)','일반 / 긴급 (IC-305 A). 예: 여러 주문에서 같은 이염 신고가 들어온 건은 긴급.'),
   ('LAST_REVIEWED_AT','마지막 검토 일시','Last Reviewed At',TS,'Y','','',
    '담당자가 검토 결과를 저장한 시각. 수량이 바뀌지 않는 "계속 보류" 판단을 남긴다(원장에는 남지 않음). 마지막 검토 관리자와 함께 NULL이거나 함께 NOT NULL (CK, IC-306 B).'),
-  adm('LAST_REVIEWED_ADMIN_ID','마지막 검토 관리자 식별 번호','Last Reviewed Administrator Identifier',desc='마지막으로 검토한 관리자. 지금 담당과 다를 수 있다 (IC-306 B). ' + ADM),
+  adm('LAST_REVIEWED_ADMIN_USER_ID','마지막 검토 관리자 식별 번호','Last Reviewed Administrator Identifier',desc='마지막으로 검토한 관리자. 지금 담당과 다를 수 있다 (IC-306 B). ' + ADM),
   ('LAST_REVIEW_NOTE_CN','마지막 검토 메모','Last Review Note','VARCHAR(167)','Y','','',
    '마지막 검토에서 보류를 이어간 이유 (IC-306 B). 예: "세탁 후 이염 재확인 필요".'),
   ('RELEASE_CRITERIA_CN','해제 판단 기준','Release Criteria','VARCHAR(167)','Y','','',
@@ -387,8 +387,8 @@ table(t='INV_STOCK_HOLD', ko='보류 건 (판매 상품을 잠시 팔지 않는 
         '`EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)`, `INITIAL_EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)` (각각 NULL이면 통과)',
         '`EXPECTED_RELEASE_CHANGE_CNT >= 0`',
         '발생 경로와 보류 계기 문서 (IC-300 A, IC-523 A, IC-534 A): 고객 불만이 아니면 `CS_INQUIRY_ID` NULL, 입고 검수면 `RECEIPT_INSPECTION_ID`만, 반품 검수면 `CLAIM_ITEM_ID`만, 로트 출고 중지면 `STOCK_LOT_ID`만 NOT NULL(이름은 IC-507 A), 창고 현장 발견·촬영 요청·기타면 넷 다 NULL. 고객 불만일 때 `CS_INQUIRY_ID` 필수는 앱 검사(문의 파기 뒤 NULL이 되므로 CHECK에 두지 않음)',
-        '`OWNER_ADMIN_ID`와 `OWNER_ASSIGNED_AT`은 함께 NULL이거나 함께 NOT NULL (IC-304 A)',
-        '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_ADMIN_ID`는 함께 NULL이거나 함께 NOT NULL (IC-306 B)'])
+        '`OWNER_ADMIN_USER_ID`와 `OWNER_ASSIGNED_AT`은 함께 NULL이거나 함께 NOT NULL (IC-304 A)',
+        '`LAST_REVIEWED_AT`과 `LAST_REVIEWED_ADMIN_USER_ID`는 함께 NULL이거나 함께 NOT NULL (IC-306 B)'])
 
 # =========================================================== 2-2. 안전 재고 변경 이력
 table(t='INV_SAFETY_STOCK_HIST', ko='안전 재고 변경 이력', en='Safety Stock Change History',
@@ -593,7 +593,7 @@ table(t='INV_STOCK_COMMITMENT', ko='출고용 재고 확보 (주문 상품·출�
   ('WAITING_INBOUND_AT','마지막 입고 대기 일시','Last Waiting for Inbound At',TS,'Y','','',
    '마지막으로 입고 대기가 된 시각 (IC-165 B, IC-171 A). 예약 판매 결제 완료와 출고 때 실물 부족 전환(4-8 B)에서 채우고, 차수 이동(5-9 A)은 상태가 그대로라 바꾸지 않는다. '
    '할당·종결 뒤에도 남긴다(할당 일시와 같은 방식). 상태가 입고 대기이면 NOT NULL (CK). 오래된 입고 대기 감시는 상태 조건과 함께 쓴다(아래 인덱스).'),
-  ('LAST_SHIPPED_AT','마지막 출고 일시','Last Shipped At',TS,'Y','','',
+  ('LAST_SHIPPED_AT','확보 마지막 출고 반영 일시','Last Commitment Shipment Applied At',TS,'Y','','',
    '출고 수량을 늘린 마지막 시각 (IC-166 B). 배송 출고 트랜잭션에서 출고 수량과 같은 UPDATE로 고친다. 출고 수량 > 0 ⇔ NOT NULL (CK, IC-172 A). 출고 되돌림으로 출고 수량이 0이 되면 같은 UPDATE에서 NULL로 비우고, 남으면 그대로 둔다 (IC-243 A).'),
   ('LAST_RELEASED_AT','마지막 해제 일시','Last Released At',TS,'Y','','',
    '해제 수량을 늘린 마지막 시각 (IC-166 B). 마지막 해제 사유와 짝이고, 건별 시각은 확보 해제·전환 이력의 생성 일시(`CREATED_AT`)에 있다 (IC-208 A). 해제 수량 > 0 ⇔ NOT NULL (CK, IC-172 A).'),
@@ -699,7 +699,7 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
       '관리자 정정이고 해제·전환 전이 차수 배정 대기가 아니면 NOT NULL, 그 밖에는 NULL (CK). 반영 Y이면 이 값 − 진행 중 확보 합계 = 해제·전환 수량, N이면 두 값이 같다 (CK). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A).', d='', null='Y'),
   qty('OTHER_ACTIVE_COMMITTED_QTY','정정 대상 제외 진행 중 확보 합계','Other Active Committed Quantity at Correction',
       '같은 칸의 진행 중 확보 합계에서 이 확보 행을 뺀 값 (IC-215 A). NULL 조건은 정정 판단 현재고 칸 수량과 같다 (CK). 진행 중 확보 인덱스로 구한다 (IC-156 A). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A).', d='', null='Y'),
-  adm('APPROVED_ADMIN_ID','정정 승인 관리자 식별 번호','Correction Approving Administrator Identifier',
+  adm('APPROVED_ADMIN_USER_ID','정정 승인 관리자 식별 번호','Correction Approving Administrator Identifier',
        desc='관리자 정정이 현재고(또는 입고 예정 확보 수량)를 줄이면(반영 Y) 판매 가능 수량이 늘어나므로 다른 관리자의 승인을 받는다 (IC-214 A, 원장 실사 조정 7-7 A와 같은 목적). '
             '관리자 정정이고 반영 Y이면 NOT NULL, 관리자 정정이 아니면 NULL (CK). 정정과 승인이 같은 트랜잭션이라 정정한 관리자가 생성 행위자(`CREATED_BY`)이고, 원장처럼 요청 관리자 컬럼을 두지 않고 생성 행위자와 비교해 자기 승인을 CK로 막는다 (IC-247 A, 원장은 요청 관리자와 비교, IC-110 A). 관리자의 `CREATED_BY`는 관리자 ID 숫자 문자열 그대로다(선행 결정 8). 1차부터 대사 ②③ 예외의 관리자 정정에 쓴다 (IC-541 A). ' + ADM),
   ('EVENT_NOTE_CN','해제·전환 메모 (관리자 정정 때 필수)','Release/Transition Note (Required for Administrator Correction)','VARCHAR(167)','Y','','',
@@ -741,8 +741,8 @@ table(t='INV_STOCK_COMMITMENT_EVENT', ko='출고용 재고 확보 해제·전환
         '해제 사유가 `ADMIN_CORRECTION`이면 `EVENT_KEY_VAL LIKE \'RECON:%\'` (재고 예외를 찾는 길, IC-185 A, IC-228 B. 다른 도메인 이름이 들어가는 접두어는 정책명세 규칙으로 둔다)',
         '해제 사유가 `GIFT_OPTION_CHANGED`, `OPTION_CHANGED`, `WAREHOUSE_TRANSFER`이면 `AFTER_STATUS_CD = \'CLOSED\'` (원래 행을 종결한 뒤 새 확보, 4-9 A, IC-182 A, IC-212 A, 창고 이동 전환 IC-359 A)',
         '`REPLACEMENT_STOCK_COMMITMENT_ID <> STOCK_COMMITMENT_ID` (자기 참조 금지, NULL이면 통과, IC-212 A)',
-        '해제 사유가 `ADMIN_CORRECTION`이고 `STOCK_APPLIED_YN = \'Y\'`이면 `APPROVED_ADMIN_ID` NOT NULL. 관리자 정정이 아니면 NULL (IC-214 A)',
-        '`CREATED_BY_TYPE_CD <> \'ADMIN\' OR APPROVED_ADMIN_ID IS NULL OR CAST(APPROVED_ADMIN_ID AS CHAR) <> CREATED_BY` (자기 승인 금지, 문자열 비교라 형 변환 오류 없음, IC-247 A)',
+        '해제 사유가 `ADMIN_CORRECTION`이고 `STOCK_APPLIED_YN = \'Y\'`이면 `APPROVED_ADMIN_USER_ID` NOT NULL. 관리자 정정이 아니면 NULL (IC-214 A)',
+        '`CREATED_BY_TYPE_CD <> \'ADMIN\' OR APPROVED_ADMIN_USER_ID IS NULL OR CAST(APPROVED_ADMIN_USER_ID AS CHAR) <> CREATED_BY` (자기 승인 금지, 문자열 비교라 형 변환 오류 없음, IC-247 A)',
         '해제 사유가 `ADMIN_CORRECTION`이고 해제·전환 전 상태가 `WAITING_INBOUND_PLAN`이 아니면 `CHECKED_BUCKET_QTY`, `OTHER_ACTIVE_COMMITTED_QTY` 둘 다 NOT NULL, 그 밖에는 둘 다 NULL (IC-215 A)',
         '`STOCK_APPLIED_YN = \'Y\'`이면 `CHECKED_BUCKET_QTY - OTHER_ACTIVE_COMMITTED_QTY = EVENT_QTY`, `N`이고 두 값이 NOT NULL이면 `CHECKED_BUCKET_QTY = OTHER_ACTIVE_COMMITTED_QTY` (IC-200 A 판정과 숫자 일치, IC-215 A)',
         '해제이면 `AFTER_REMAINING_COMMITTED_QTY = BEFORE_REMAINING_COMMITTED_QTY - EVENT_QTY`, 출고 되돌림이면 `= BEFORE_REMAINING_COMMITTED_QTY + EVENT_QTY`, 그 밖의 유형이면 `BEFORE_REMAINING_COMMITTED_QTY = EVENT_QTY AND AFTER_REMAINING_COMMITTED_QTY = EVENT_QTY` (IC-422 A)',
@@ -867,7 +867,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
      desc='상품 그룹 `PREORDER_SUSPEND_REASON`(입고 지연, 품질 확인 중, 기타)을 다시 쓴다 (IC-442 A). 중지 일시와 함께 채우거나 비운다 (CK).'),
  ]),
  ('담당·행 버전', [
-  adm('OWNER_ADMIN_ID','담당 관리자 식별 번호','Owner Administrator Identifier',desc='이 차수를 맡은 관리자 (IC-446 A, 보류 건 IC-304 A와 같은 방식). 관리자가 등록하면 등록 때, 생산·소싱 발주 확정이 자동 등록하면 배정 전 NULL (IC-531 A). 배정 일시와 짝 (CK). 인계 이력은 작업 로그. '
+  adm('OWNER_ADMIN_USER_ID','담당 관리자 식별 번호','Owner Administrator Identifier',desc='이 차수를 맡은 관리자 (IC-446 A, 보류 건 IC-304 A와 같은 방식). 관리자가 등록하면 등록 때, 생산·소싱 발주 확정이 자동 등록하면 배정 전 NULL (IC-531 A). 배정 일시와 짝 (CK). 인계 이력은 작업 로그. '
       '예: 부산 → 이천 이동의 분실 조사는 물류 담당, 니트 L 2차 생산 입고 지연은 MD. ' + ADM),
   ('OWNER_ASSIGNED_AT','담당 배정 일시','Owner Assigned At',TS,'Y','','','담당을 배정하거나 바꾼 시각. 담당과 함께 채우거나 비운다 (CK, IC-446 A).'),
   ('ROW_VER','행 버전','Row Version','BIGINT','N','0','CK (>= 0)',
@@ -882,7 +882,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
       'IX `FREEBIE_STOCK_ID`, `SUPPLY_STOCK_ID`, `FROM_STOCK_ID` (FK). 복합 FK (`STOCK_ID`, `SKU_ID`)·(`FROM_STOCK_ID`, `SKU_ID`)는 MySQL이 FK 컬럼을 앞에 둔 인덱스를 요구해 IX (`STOCK_ID`, `SKU_ID`)·(`FROM_STOCK_ID`, `SKU_ID`)를 둔다 (FK를 만들 때 없으면 MySQL이 저절로 만든다)',
       'IX `PURCHASE_ORDER_LINE_ID` (FK, 제약 2차, IC-530 A)',
       '복합 자기 FK (`ROLLED_TO_INBOUND_PLAN_ID`, `STOCK_ID`) → 이 테이블 UK (`INBOUND_PLAN_ID`, `STOCK_ID`): 잔량을 같은 현재고의 차수로만 넘김 (IC-437 B). 어느 한 컬럼이 NULL이면 검사하지 않는다. MySQL이 요구하는 FK 인덱스 IX (`ROLLED_TO_INBOUND_PLAN_ID`, `STOCK_ID`)를 둔다',
-      'IX `PLANNED_RECEIPT_ID` (값 참조, IC-447 A, 이름은 IC-535 A)', 'IX `OWNER_ADMIN_ID` (FK, 담당자별 미결 목록, IC-446 A, IC-513 A)',
+      'IX `PLANNED_RECEIPT_ID` (값 참조, IC-447 A, 이름은 IC-535 A)', 'IX `OWNER_ADMIN_USER_ID` (FK, 담당자별 미결 목록, IC-446 A, IC-513 A)',
       'IX (`INBOUND_PLAN_STATUS_CD`, `PLANNED_DT`) (예정일 지난 미입고 감시, 신호 4)'],
  check=['대상 3개(`STOCK_ID`, `FREEBIE_STOCK_ID`, `SUPPLY_STOCK_ID`) 중 정확히 하나만 NOT NULL (IC-49 C)',
         '`STOCK_ID`가 NULL이면 `COMMITTED_QTY`, `INSPECTED_NORMAL_QTY`, `INSPECTED_DEFECTIVE_QTY`가 0 (예약 판매·입고 검수는 판매 상품만, IC-49 C)',
@@ -903,7 +903,7 @@ table(t='INV_INBOUND_PLAN', ko='입고 예정 (품목별 입고 차수)', en='In
         '`RECEIVED_QTY = 0`이면 `FIRST_RECEIVED_AT`·`LAST_RECEIVED_AT` NULL, 1 이상이면 둘 다 NOT NULL이고 `FIRST_RECEIVED_AT <= LAST_RECEIVED_AT`. `INSPECTION_COMPLETED_AT`이 NOT NULL이면 `RECEIVED_QTY >= 1 AND RECEIVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY` (NULL이면 통과, IC-439 A)',
         '`PREORDER_SUSPENDED_AT`과 `PREORDER_SUSPEND_REASON_CD`는 둘 다 NULL이거나 둘 다 NOT NULL. NOT NULL이면 `STOCK_ID` NOT NULL이고 생산·구매 입고 (IC-442 A)',
         '`PREORDER_OPEN_QTY`가 NOT NULL이면 `STOCK_ID` NOT NULL이고 생산·구매 입고 (NULL이면 통과, IC-443 A)',
-        '`OWNER_ADMIN_ID`와 `OWNER_ASSIGNED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL (IC-446 A)'])
+        '`OWNER_ADMIN_USER_ID`와 `OWNER_ASSIGNED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL (IC-446 A)'])
 
 # =========================================================== 5. 재고 스냅샷
 table(t='INV_STOCK_SNAPSHOT', ko='재고 스냅샷 (판매 상품 일별·월말 수량)', en='Stock Snapshot',
@@ -977,7 +977,7 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
   ('CLOSED_AT','마감 일시','Closed At',TS,'Y','','','마지막으로 마감한 시각. 마감·수정 입력 허용·결산 확정이면 NOT NULL, 미마감·가마감이면 NULL (CK, IC-252 A).'),
   ('FIRST_CLOSED_AT','최초 마감 일시','First Closed At',TS,'Y','','',
    '처음 마감한 시각. 처음 마감할 때 채우고 고치지 않는다. 마감 지연 지표("익월 N영업일 안에 마감했나")와 회계에 넘긴 기준 시점은 이 값으로 본다. 마감·수정 입력 허용·결산 확정이면 NOT NULL이고 마감 일시 이하, 미마감·가마감이면 NULL (CK, IC-252 A, T-9 A의 최초 예정일과 같은 방식).'),
-  adm('CLOSED_ADMIN_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc='마지막으로 마감한 관리자. 마감·수정 입력 허용·결산 확정이면 NOT NULL (CK, IC-252 A). ' + ADM),
+  adm('CLOSED_ADMIN_USER_ID','마감 관리자 식별 번호','Closing Administrator Identifier',desc='마지막으로 마감한 관리자. 마감·수정 입력 허용·결산 확정이면 NOT NULL (CK, IC-252 A). ' + ADM),
   qty('CLOSED_LEDGER_ROW_CNT','마감 대조 원장 행 수','Closed Ledger Row Count',
       '마감할 때 `COUNT`로 센 그 달 업무 일자의 판매 상품 수불 원장 행 수 (IC-253 A). 거래가 없는 달은 0 (IC-274 A). 재마감하면 새로 센다. 마감·수정 입력 허용·결산 확정이면 NOT NULL, 미마감·가마감이면 NULL (CK). 마감한 달의 행은 정상이라면 바뀌지 않으므로(정정은 미마감 달 업무 일자) 일 배치(MySQL Event Scheduler)가 마감·결산 확정 달을 다시 세어 다르면 재고 예외를 열기 전에는 배치 실행 이력과 알림, 연 뒤에는 재고 예외로 남긴다 (IC-329 A). 원장의 업무 일자 인덱스로 그 달 행만 읽는다 (IC-400 A). 원장 행이 남아 있는 달(IC-291 A의 보존 기간 이내)만 다시 세고, 대조값은 10년 남겨 월 수불부의 근거로 쓴다 (IC-274 A).',
       d='', null='Y', ck='CK (>= 0)', t='BIGINT'),
@@ -990,36 +990,36 @@ table(t='INV_MONTHLY_CLOSING', ko='재고 월 마감', en='Inventory Monthly Clo
   ('CLOSING_NOTE_CN','마감 메모','Closing Note','VARCHAR(334)','Y','','',
    '미해결 차이를 안고 마감한 근거 등 (IC-254 A). 확인 중 재고 예외 수가 0보다 크면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL` (CK, 예외 수가 NULL이면 통과). 미마감·가마감이면 NULL (CK, IC-275 A, 가마감 중 미결 사항은 상태 이력이나 관리자 작업 로그). 재마감하면 새 메모로 덮어쓴다(이전 메모는 상태 이력).'),
   ('PRE_CLOSED_AT','가마감 일시','Pre-Closed At',TS,'Y','','','마지막으로 가마감한 시각 (IC-264 A). 가마감이면 NOT NULL, 미마감이면 NULL(가마감 취소 때 비움, 경위는 상태 이력). 마감한 뒤에는 마지막 가마감 값을 남긴다 (CK). 최초 마감 일시보다 앞이어야 한다(둘 중 하나가 NULL이면 통과, CK, IC-269 A). 가마감을 거치지 않고 마감한 달은 NULL (IC-267 A).'),
-  adm('PRE_CLOSED_ADMIN_ID','가마감 관리자 식별 번호','Pre-Closing Administrator Identifier',desc='마지막으로 가마감한 관리자 (IC-264 A). NULL 조건은 가마감 일시와 같다: 상태와 상관없이 둘 다 있거나 둘 다 없다 (CK, IC-281 A). ' + ADM),
+  adm('PRE_CLOSED_ADMIN_USER_ID','가마감 관리자 식별 번호','Pre-Closing Administrator Identifier',desc='마지막으로 가마감한 관리자 (IC-264 A). NULL 조건은 가마감 일시와 같다: 상태와 상관없이 둘 다 있거나 둘 다 없다 (CK, IC-281 A). ' + ADM),
  ]),
  ('결산 확정', [
   ('FINALIZED_AT','결산 확정 일시','Finalized At',TS,'Y','','','회계 결산(법인세 신고·감사)이 끝나 이 달을 잠근 시각 (IC-265 A). 결산 확정이면 NOT NULL이고 마감 일시보다 뒤, 아니면 NULL (CK). 되돌리지 않으며, 그 뒤 찾은 오류 중 원장 오기는 같은 사유의 정정·재기록 행을 미마감 달 업무 일자로 넣는다. 원장 없이 실물이 다른 차이는 실사 조정을 열기 전에는 원장으로 넣지 않고 마감 메모·관리자 작업 로그에 남겨 실사 조정을 열 때 넣는다 (IC-287 A, IC-329 A). 앞 달이 결산 확정이어야(첫 달은 예외, IC-272 A), 재계산 대기가 아니어야(CK, IC-271 A, IC-283 A), 같은 달 정산 월 마감 `SCM_SETTLEMENT_MONTHLY_CLOSING`이 결산 확정이어야(앱 검사 + 매일 검증, IC-528 A) 확정할 수 있다. 관리자가 화면에서 확정한다 (IC-270 A, IC-329 A).'),
-  adm('FINALIZED_ADMIN_ID','결산 확정 관리자 식별 번호','Finalizing Administrator Identifier',desc='결산 확정한 관리자 (IC-265 A). 결산 확정이면 NOT NULL, 아니면 NULL (CK). 누가 언제 확정을 요청하는지는 정산 넘김. ' + ADM),
+  adm('FINALIZED_ADMIN_USER_ID','결산 확정 관리자 식별 번호','Finalizing Administrator Identifier',desc='결산 확정한 관리자 (IC-265 A). 결산 확정이면 NOT NULL, 아니면 NULL (CK). 누가 언제 확정을 요청하는지는 정산 넘김. ' + ADM),
  ]),
  ('마감 수정', [
   qty('CLOSING_REVISION_CNT','마감 수정 횟수','Closing Revision Count',
       '이 달을 마감 수정한 횟수 (IC-252 A). 마감 수정을 승인할 때 `CLOSING_REVISION_CNT + 1`(상대값). 관리자 작업 로그(3년)가 지워진 뒤에도 10년 남는다. 미마감·가마감이면 0, 수정 입력 허용이면 1 이상, 0이면 수정 입력 허용 일시 NULL (CK). 확정본 버전은 두지 않는다(마감 상태에서 마감 수정 횟수 + 1과 같음).',
       d='0', null='N', ck='CK (>= 0)', t='INT'),
   ('CLOSING_REVISION_REASON_CN','마감 수정 사유','Closing Revision Reason','VARCHAR(334)','Y','','','상태가 수정 입력 허용이면 NOT NULL (CK). 재마감해도 마지막 마감 수정 사유를 남긴다. 이전 마감 수정 사유는 상태 이력(`SYS_STATUS_HIST`)으로 본다 (IC-256 A).'),
-  adm('CLOSING_REVISION_REQUESTED_ADMIN_ID','마감 수정 요청 관리자 식별 번호','Closing Revision Requesting Administrator Identifier',
+  adm('CLOSING_REVISION_REQUESTED_ADMIN_USER_ID','마감 수정 요청 관리자 식별 번호','Closing Revision Requesting Administrator Identifier',
       desc='마감 수정을 요청한 관리자 (IC-251 A). 수정 입력 허용이면 NOT NULL이고 승인 관리자와 같을 수 없다 (자기 승인 금지 CK, 원장 실사 조정 IC-110 A와 같은 방식). 승인과 수정 입력 허용은 한 트랜잭션이라 요청 일시는 두지 않는다(관리자 작업 로그). ' + ADM),
-  adm('CLOSING_REVISION_APPROVED_ADMIN_ID','마감 수정 승인 관리자 식별 번호','Closing Revision Approving Administrator Identifier',desc='상태가 수정 입력 허용이면 NOT NULL (CK). 요청 관리자와 같을 수 없다 (IC-251 A). ' + ADM),
+  adm('CLOSING_REVISION_APPROVED_ADMIN_USER_ID','마감 수정 승인 관리자 식별 번호','Closing Revision Approving Administrator Identifier',desc='상태가 수정 입력 허용이면 NOT NULL (CK). 요청 관리자와 같을 수 없다 (IC-251 A). ' + ADM),
   ('REVISION_ALLOWED_AT','수정 입력 허용 일시','Revision Allowed At',TS,'Y','','','마지막으로 수정 입력을 허용한 시각. 상태가 수정 입력 허용이면 NOT NULL이고 마감 일시보다 뒤, 재마감하면 마감 일시가 이 값보다 뒤 (CK, IC-252 A). 마감 수정 횟수가 0이면 NULL.'),
   ('SNAPSHOT_RECALCULATED_AT','스냅샷 재계산 완료 일시','Snapshot Recalculated At',TS,'Y','','',
    '재마감한 뒤 그 달 이후 스냅샷 재계산이 끝난 시각 (IC-255 A). 마감 수정 횟수가 0이면 NULL (CK). 마감 상태이고 마감 수정 횟수 1 이상이며 이 값이 NULL이거나 마감 일시보다 앞이면 "재계산 대기"로 보고, 내부 대사 ①④는 그 달부터 건너뛰며 결산 확정도 할 수 없다 (IC-271 A). 재고 스냅샷을 아직 만들지 않는 동안에는 다시 계산할 스냅샷이 없으므로 재마감 트랜잭션이 이 값을 재마감 시각(= 마감 일시)으로 바로 채운다 (IC-271 재확인 A, IC-329 A). '
    '두 컬럼에는 한 번 읽은 같은 시각을 넣는다(`CURRENT_TIMESTAMP(6)`을 두 문장에서 따로 부르면 결산 확정 CHECK에 막힘, IC-283 A). 스냅샷을 만든 뒤에는 재계산 배치가 스냅샷 반영과 이 값 기록을 한 트랜잭션에서 하고, 그 앞에서 시작 때 읽은 마감 수정 횟수·마감 일시가 그대로인지 확인해 다르면 반영하지 않는다.'),
  ]),
  ],
- check=['미마감·가마감이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY`, `REVISION_ALLOWED_AT`, `OPEN_EXCEPTION_CNT`, `CLOSING_NOTE_CN` 모두 NULL이고 `CLOSING_REVISION_CNT = 0` (한 번도 마감하지 않음, IC-252 A, IC-275 A)',
-        '마감·수정 입력 허용·결산 확정이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY` NOT NULL이고 `FIRST_CLOSED_AT <= CLOSED_AT` (IC-252 A, IC-253 A)',
-        '수정 입력 허용이면 `CLOSING_REVISION_REASON_CN`, `CLOSING_REVISION_REQUESTED_ADMIN_ID`, `CLOSING_REVISION_APPROVED_ADMIN_ID`, `REVISION_ALLOWED_AT` NOT NULL이고 `CLOSING_REVISION_CNT >= 1`, `REVISION_ALLOWED_AT > CLOSED_AT` (마감한 적이 있어야 마감 수정, IC-251 A, IC-252 A)',
+ check=['미마감·가마감이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_USER_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY`, `REVISION_ALLOWED_AT`, `OPEN_EXCEPTION_CNT`, `CLOSING_NOTE_CN` 모두 NULL이고 `CLOSING_REVISION_CNT = 0` (한 번도 마감하지 않음, IC-252 A, IC-275 A)',
+        '마감·수정 입력 허용·결산 확정이면 `CLOSED_AT`, `FIRST_CLOSED_AT`, `CLOSED_ADMIN_USER_ID`, `CLOSED_LEDGER_ROW_CNT`, `CLOSED_LEDGER_NET_QTY` NOT NULL이고 `FIRST_CLOSED_AT <= CLOSED_AT` (IC-252 A, IC-253 A)',
+        '수정 입력 허용이면 `CLOSING_REVISION_REASON_CN`, `CLOSING_REVISION_REQUESTED_ADMIN_USER_ID`, `CLOSING_REVISION_APPROVED_ADMIN_USER_ID`, `REVISION_ALLOWED_AT` NOT NULL이고 `CLOSING_REVISION_CNT >= 1`, `REVISION_ALLOWED_AT > CLOSED_AT` (마감한 적이 있어야 마감 수정, IC-251 A, IC-252 A)',
         '마감·결산 확정이고 `REVISION_ALLOWED_AT`이 NOT NULL이면 `CLOSED_AT > REVISION_ALLOWED_AT` (수정 입력 허용 뒤 재마감, IC-252 A)',
-        '`CLOSING_REVISION_CNT = 0`이면 `REVISION_ALLOWED_AT`, `SNAPSHOT_RECALCULATED_AT`, `CLOSING_REVISION_REASON_CN`, `CLOSING_REVISION_REQUESTED_ADMIN_ID`, `CLOSING_REVISION_APPROVED_ADMIN_ID` 모두 NULL, '
-         '`CLOSING_REVISION_CNT > 0`이면 `REVISION_ALLOWED_AT`, `TRIM(CLOSING_REVISION_REASON_CN)`, `CLOSING_REVISION_REQUESTED_ADMIN_ID`, `CLOSING_REVISION_APPROVED_ADMIN_ID` NOT NULL. 재계산 완료 일시는 2차 재계산 전에 NULL일 수 있어 1 이상 쪽 조건에서 뺀다 (IC-252 A, IC-255 A, IC-282 A)',
-        '`CLOSING_REVISION_REQUESTED_ADMIN_ID IS NULL OR CLOSING_REVISION_APPROVED_ADMIN_ID IS NULL OR CLOSING_REVISION_REQUESTED_ADMIN_ID <> CLOSING_REVISION_APPROVED_ADMIN_ID` (자기 승인 금지, IC-251 A)',
+        '`CLOSING_REVISION_CNT = 0`이면 `REVISION_ALLOWED_AT`, `SNAPSHOT_RECALCULATED_AT`, `CLOSING_REVISION_REASON_CN`, `CLOSING_REVISION_REQUESTED_ADMIN_USER_ID`, `CLOSING_REVISION_APPROVED_ADMIN_USER_ID` 모두 NULL, '
+         '`CLOSING_REVISION_CNT > 0`이면 `REVISION_ALLOWED_AT`, `TRIM(CLOSING_REVISION_REASON_CN)`, `CLOSING_REVISION_REQUESTED_ADMIN_USER_ID`, `CLOSING_REVISION_APPROVED_ADMIN_USER_ID` NOT NULL. 재계산 완료 일시는 2차 재계산 전에 NULL일 수 있어 1 이상 쪽 조건에서 뺀다 (IC-252 A, IC-255 A, IC-282 A)',
+        '`CLOSING_REVISION_REQUESTED_ADMIN_USER_ID IS NULL OR CLOSING_REVISION_APPROVED_ADMIN_USER_ID IS NULL OR CLOSING_REVISION_REQUESTED_ADMIN_USER_ID <> CLOSING_REVISION_APPROVED_ADMIN_USER_ID` (자기 승인 금지, IC-251 A)',
         '`OPEN_EXCEPTION_CNT > 0`이면 `TRIM(CLOSING_NOTE_CN) IS NOT NULL`. 예외 수가 NULL이거나 0이면 통과 (IC-254 A)',
-        '가마감이면 `PRE_CLOSED_AT`, `PRE_CLOSED_ADMIN_ID` NOT NULL, 미마감이면 둘 다 NULL (IC-264 A). 상태와 상관없이 `(PRE_CLOSED_AT IS NULL AND PRE_CLOSED_ADMIN_ID IS NULL) OR (PRE_CLOSED_AT IS NOT NULL AND PRE_CLOSED_ADMIN_ID IS NOT NULL)` (마감 뒤에 남긴 값도 짝, IC-281 A)',
-        '결산 확정이면 `FINALIZED_AT`, `FINALIZED_ADMIN_ID` NOT NULL이고 `FINALIZED_AT > CLOSED_AT`, 결산 확정이 아니면 둘 다 NULL (IC-265 A)',
+        '가마감이면 `PRE_CLOSED_AT`, `PRE_CLOSED_ADMIN_USER_ID` NOT NULL, 미마감이면 둘 다 NULL (IC-264 A). 상태와 상관없이 `(PRE_CLOSED_AT IS NULL AND PRE_CLOSED_ADMIN_USER_ID IS NULL) OR (PRE_CLOSED_AT IS NOT NULL AND PRE_CLOSED_ADMIN_USER_ID IS NOT NULL)` (마감 뒤에 남긴 값도 짝, IC-281 A)',
+        '결산 확정이면 `FINALIZED_AT`, `FINALIZED_ADMIN_USER_ID` NOT NULL이고 `FINALIZED_AT > CLOSED_AT`, 결산 확정이 아니면 둘 다 NULL (IC-265 A)',
         '`PRE_CLOSED_AT IS NULL OR FIRST_CLOSED_AT IS NULL OR PRE_CLOSED_AT < FIRST_CLOSED_AT`. 둘 중 하나가 NULL이면 통과 (가마감은 미마감에서만 들어가 늘 최초 마감보다 앞, IC-269 A)',
         "`MONTHLY_CLOSING_STATUS_CD <> 'FINALIZED' OR CLOSING_REVISION_CNT = 0 OR (SNAPSHOT_RECALCULATED_AT IS NOT NULL AND SNAPSHOT_RECALCULATED_AT >= CLOSED_AT)`. 재계산 완료 일시가 NULL이면 `IS NOT NULL`에서 거짓이라 막힌다(비교만 두면 UNKNOWN이라 통과하므로 따로 적음). 마감 일시는 결산 확정이면 CHECK 2가 NOT NULL로 묶는다 (재계산 대기면 결산 확정 불가, IC-271 A, IC-283 A, IC-283 재확인 A)"],
  idx=['UK `UK_INV_MONTHLY_CLOSING_CLOSING_YM` (`CLOSING_YM`) (달마다 1행, 행 생성 배치의 중복을 막음, IC-276 A)'])
@@ -1089,8 +1089,8 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
    'INV·WMS 대사여도 WMS가 선반별 수량을 주지 못하면 NULL (1차는 WMS가 없어 늘 NULL, 제안). 예: `[{"loc":"A-01-03","qty":19},{"loc":"C-05-02","qty":12}]`.'),
  ]),
  ('처리', [
-  adm('HANDLED_ADMIN_ID','처리 관리자 식별 번호','Handling Administrator Identifier',desc='처리 완료·조정 완료·조정 없음이면 NOT NULL (CK). ' + ADM),
-  ('HANDLED_AT','처리 일시','Handled At',TS,'Y','','','처리를 마친 시각. 확인 중이 아니면 NOT NULL (CK). 보존 기간의 기산점 (T-2 A).'),
+  adm('PROCESSED_ADMIN_USER_ID','처리 관리자 식별 번호','Handling Administrator Identifier',desc='처리 완료·조정 완료·조정 없음이면 NOT NULL (CK). ' + ADM),
+  ('PROCESSED_AT','처리 일시','Handled At',TS,'Y','','','처리를 마친 시각. 확인 중이 아니면 NOT NULL (CK). 보존 기간의 기산점 (T-2 A).'),
   ('HANDLING_CN','처리 내용','Handling Content','VARCHAR(667)','Y','','','확인 결과와 조치. 조정 없음이면 이유를 적는다 (7-7 A). 피킹 결품 현장 발견 예외는 결품마다 "결품 n개 (결품 처리 키)"를 덧붙인다. 수량의 원본은 같은 키의 실사 조정 원장이라 이 칸은 확인할 일을 적는 곳이다. 찾으면 초과 발견 조정 수량, 못 찾으면 그 사실을 적고 종결한다 (IC-519 A, IC-522 A).'),
  ]),
  ('동시 갱신', [rowver()]),
@@ -1104,7 +1104,7 @@ table(t='INV_STOCK_EXCEPTION', ko='재고 예외 (대사 차이·감시 신호)'
         '조정 완료·조정 없음은 대사·현장 발견 유형만, 처리 완료는 감시 신호 유형만 (7-7 A)',
         'INV·WMS 대사 유형이 아니면 `WMS_LOCATION_QTY_JSON` NULL (IC-360 B)',
         '수량 구분이 `TRANSFER_SHIPPED`·`TRANSFER_RECEIVED`이면 유형이 내부 대사 ⑥이고 `INBOUND_PLAN_ID` NOT NULL (IC-361 B)',
-        '확인 중이 아니면 `HANDLED_ADMIN_ID`, `HANDLED_AT` NOT NULL'])
+        '확인 중이 아니면 `PROCESSED_ADMIN_USER_ID`, `PROCESSED_AT` NOT NULL'])
 
 # =========================================================== 7-1. 재고 대사 실행
 table(t='INV_RECONCILIATION_RUN', ko='재고 대사 실행 (대사 1회의 결과)', en='Stock Reconciliation Run',
@@ -1345,8 +1345,8 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
  ('세부 사유·승인', [
   cd('ADJUSTMENT_DETAIL_REASON_CD','실사 조정 세부 사유 코드','Stocktake Adjustment Detail Reason Code','Y',desc='사유가 실사 조정이면 NOT NULL (CK, 7-7 A).'),
   cd('DEFECT_REASON_CD','불량 사유 코드','Defect Reason Code','Y',desc='불량 전환이면 NOT NULL (CK, IC-114 A, 판매 상품 원장과 같은 방식).'),
-  adm('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
-  adm('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
+  adm('REQUESTED_ADMIN_USER_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
+  adm('APPROVED_ADMIN_USER_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
   qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 `STOCK_POLICY.STOCKTAKE_APPROVAL_QTY` 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='INT'),
   ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(167)','Y','','','불량 전환과 정정 행, 처분 작업 번호가 없는 폐기·업체 반품이면 NOT NULL (CK, IC-5 A·IC-16 A와 같은 방식, 차수-15 A). 예: 젖은 파우치 30개 폐기.'),
  ]),
@@ -1355,7 +1355,7 @@ table(t='INV_FREEBIE_LEDGER', ko='사은품 원장 (사은품 수량 변화 1건
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_FREEBIE_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-401 A)'],
  check=['사유별 재고를 바꾼 처리: 처리 컬럼 5개 중 사유에 맞는 하나만 NOT NULL. 구매 입고(`RECEIPT_ID`)와 폐기·업체 반품(`DISPOSAL_WORK_ID`)은 그 칸이 NULL이어도 되고 다른 처리 컬럼은 모두 NULL이다(2·3차에는 창고 작업이 없음, 4차부터 앱 검사로 필수, 차수-15 A). 불량 전환과 기초 재고(IC-497 A)는 모두 NULL', '폐기·업체 반품이고 `DISPOSAL_WORK_ID`가 NULL이면 `REASON_NOTE_CN` NOT NULL (차수-15 A)', '사유별 증감 방향 고정. 정정 행은 반대', '증감 2개가 모두 0인 행은 막는다',
         '구매 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL', '`BUSINESS_DT <= DATE(CREATED_AT)`',
-        '실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID` 모두 NULL (IC-118 A). 자기 승인 금지. 비교 수량(정상·불량의 늘어난 합과 줄어든 합 중 큰 값) > 기준이면 `APPROVED_ADMIN_ID` NOT NULL (IC-110 A, IC-111 A)',
+        '실사 조정이면 `REQUESTED_ADMIN_USER_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_USER_ID` 모두 NULL (IC-118 A). 자기 승인 금지. 비교 수량(정상·불량의 늘어난 합과 줄어든 합 중 큰 값) > 기준이면 `APPROVED_ADMIN_USER_ID` NOT NULL (IC-110 A, IC-111 A)',
         '세부 사유가 분실·파손이면 정상 + 불량 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_FREEBIE_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)', '불량 전환이면 `DEFECT_REASON_CD` NOT NULL, 아니면 NULL (IC-114 A)'])
 
 # =========================================================== 10. 사은품 월말 스냅샷
@@ -1457,8 +1457,8 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
  ]),
  ('세부 사유·승인', [
   cd('ADJUSTMENT_DETAIL_REASON_CD','실사 조정 세부 사유 코드','Stocktake Adjustment Detail Reason Code','Y',desc='사유가 실사 조정이면 NOT NULL (CK, 7-7 A).'),
-  adm('REQUESTED_ADMIN_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
-  adm('APPROVED_ADMIN_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
+  adm('REQUESTED_ADMIN_USER_ID','조정 요청 관리자 식별 번호','Adjustment Requesting Administrator Identifier',desc='실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). ' + ADM),
+  adm('APPROVED_ADMIN_USER_ID','조정 승인 관리자 식별 번호','Adjustment Approving Administrator Identifier',desc='실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). ' + ADM),
   qty('APPROVAL_THRESHOLD_QTY','적용 승인 기준 수량','Applied Approval Threshold Quantity','실사 조정이면 NOT NULL, 넣는 순간의 정책값 `STOCK_POLICY.STOCKTAKE_APPROVAL_QTY` 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',d='',null='Y',t='INT'),
   ('REASON_NOTE_CN','사유 설명','Reason Note','VARCHAR(167)','Y','','','정정 행이면 NOT NULL (CK, IC-16 A와 같은 방식).'),
  ]),
@@ -1467,7 +1467,7 @@ table(t='INV_SUPPLY_LEDGER', ko='운영자재 원장 (운영자재 수량 변화
       'UK `LEDGER_KEY_VAL`, UK `REVERSED_SUPPLY_LEDGER_ID` (업무 일자와 상관없이 한 번만, IC-401 A)'],
  check=['사유별 재고를 바꾼 처리: 처리 컬럼 4개 중 사유에 맞는 하나만 NOT NULL. 기초 재고(IC-497 A)와 포장재 사용(IC-529 A)은 모두 NULL', '사유별 증감 방향 고정. 정정 행은 반대', '증감이 0인 행은 막는다',
         '구매 입고이면 `INBOUND_PLAN_ID` NOT NULL, 아니면 NULL', '`BUSINESS_DT <= DATE(CREATED_AT)`',
-        '실사 조정이면 `REQUESTED_ADMIN_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_ID` 모두 NULL (IC-118 A). 자기 승인 금지. `ABS(NORMAL_DELTA_QTY)` > 기준이면 `APPROVED_ADMIN_ID` NOT NULL (IC-110 A, IC-111 A)',
+        '실사 조정이면 `REQUESTED_ADMIN_USER_ID`, `APPROVAL_THRESHOLD_QTY` NOT NULL. 실사 조정이 아니면 이 둘과 `APPROVED_ADMIN_USER_ID` 모두 NULL (IC-118 A). 자기 승인 금지. `ABS(NORMAL_DELTA_QTY)` > 기준이면 `APPROVED_ADMIN_USER_ID` NOT NULL (IC-110 A, IC-111 A)',
         '세부 사유가 분실·파손이면 정상 증감 < 0, 초과 발견이면 > 0. 정정 행(`REVERSED_SUPPLY_LEDGER_ID` NOT NULL)은 반대로 본다 (IC-113 A, IC-115 A)',
         '테이블 간 조건 (애플리케이션 검사 + 매일 검증 배치, IC-526 A): 포장재 사용이면 현재고의 운영자재 품목 종류 대분류(`SUPPLY_ITEM_TYPE` `ATTR1`)가 `PACKAGING`, 수선 사용이면 `REPAIR_MATERIAL` (창고 WC-114 A). 정정 행은 원래 행의 사유를 따른다'])
 
@@ -1587,7 +1587,7 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
      desc='이 버전을 만든 주된 사유 (IC-450 A). 최초 등록, 등급 구간 변경, 기본 수량 조정, 산정 방식 변경, 입력 오류 정정, 기타. 여러 가지를 함께 바꾸면 주된 것 하나를 고르고 나머지는 상세에. 묶음 발행(IC-453 C)의 A·B·C 세 행은 같은 사유. 외부 검토 이름 `CHANGE_REASON_CD`에 테이블 뜻을 붙였다.'),
   ('GRADE_STANDARD_CHANGE_REASON_CN','등급 기준 개정 상세 사유','Grade Standard Change Reason Content','VARCHAR(334)','Y','','',
    '사유가 기타·입력 오류 정정이면 NOT NULL (CK, IC-450 A). 예: "옵션 교환 증가로 A 안전 재고 5 → 8, 한 달 시험".'),
-  adm('APPROVED_ADMIN_ID','승인 관리자 식별 번호','Approved Administrator Identifier',desc='등록자와 다른 관리자가 승인한 버전만 행으로 만든다(승인 전은 화면의 결재 요청) (IC-451 A). 최초 등록이 아니면 NOT NULL (CK). 승인자 ≠ 등록자(`CREATED_BY`)는 앱 검사. ' + ADM),
+  adm('APPROVED_ADMIN_USER_ID','승인 관리자 식별 번호','Approved Administrator Identifier',desc='등록자와 다른 관리자가 승인한 버전만 행으로 만든다(승인 전은 화면의 결재 요청) (IC-451 A). 최초 등록이 아니면 NOT NULL (CK). 승인자 ≠ 등록자(`CREATED_BY`)는 앱 검사. ' + ADM),
   ('APPROVED_AT','승인 일시','Approved At',TS,'Y','','','승인 관리자와 함께 채우거나 비운다 (CK, IC-451 A). 예: 2/21 승인, 3/1 적용.'),
   ('REVIEW_DUE_DT','재검토 예정일','Review Due Date','DATE','Y','','',
    '시험 운영하는 기준을 다시 볼 날 (IC-452 A). 적용 시작일 이후 (CK, NULL이면 통과). 지나도 같은 버전이 유효하면 관리자 화면 "재검토 지난 기준"에 나온다. 예: 겨울 C 안전 재고 1 → 3, 2027-02-28 재검토.'),
@@ -1608,7 +1608,7 @@ table(t='INV_STOCK_GRADE_STANDARD', ko='재고 등급 기준 (등급별 판정 �
  check=['`APPLY_END_DT >= APPLY_START_DT` (종료일이 NULL이면 통과)',
         '`STANDARD_GRADE_CD = NONE` ⇔ `SALES_TOP_CUMULATIVE_RT` IS NULL (IC-312 A)',
         '`GRADE_STANDARD_CHANGE_REASON_CD = INITIAL` ⇔ `PREVIOUS_GRADE_STANDARD_ID` IS NULL. 사유가 기타·입력 오류 정정이면 `GRADE_STANDARD_CHANGE_REASON_CN` NOT NULL (IC-449 A, IC-450 A)',
-        '`APPROVED_ADMIN_ID`와 `APPROVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. 사유가 최초 등록이 아니면 NOT NULL (IC-451 A)',
+        '`APPROVED_ADMIN_USER_ID`와 `APPROVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. 사유가 최초 등록이 아니면 NOT NULL (IC-451 A)',
         '`REVIEW_DUE_DT >= APPLY_START_DT` (NULL이면 통과, IC-452 A)',
         '등급 없음이면 등급 산정 규칙 10개 NULL. A·B·C이면 계산 기준·관측 개월·판매 수량 기준·비교 범위·동점 규칙·상향·하향 개월 NOT NULL. `CUMULATIVE_BOUNDARY_RULE_CD` NOT NULL ⇔ `GRADE_BAND_BASIS_CD = SALES_QTY_SHARE`. `MIN_COHORT_SKU_CNT`는 `GRADE_COHORT_SCOPE_CD = MID_CATEGORY`일 때만 값 (IC-454 A~IC-458 A)',
         '등급 없음이면 두 산정 방식은 고정 수량. 안전 재고가 판매 일수 기준 ⇔ `SAFETY_STOCK_COVER_DAY_VAL` NOT NULL, 고정 수량이면 최소·최대 NULL, `SAFETY_STOCK_MIN_QTY <= SAFETY_STOCK_MAX_QTY` (어느 한쪽이 NULL이면 통과) (IC-460 A)',
@@ -1984,8 +1984,8 @@ for _t in T:
 # 1차 확정(render.py P1_CONFIRMED) 뒤 바뀐 1차 컬럼: P1_CONFIRMED가 UNCONFIRMED_COLS를 다시 체크하므로 따로 둔다 (주문·배송 P1_UNCONFIRMED_COLS와 같은 방식)
 P1_UNCONFIRMED_COLS = {('INV_STOCK_LEDGER', 'CLAIM_ITEM_ID'),  # IC-507 A (2026-12-06): 이름이 바뀐 컬럼
                        # IC-513 A (2026-12-07): 값 참조 → 관리자 FK가 된 1차 컬럼
-                       ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_ID'), ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_ID'), ('INV_STOCK_COMMITMENT_EVENT', 'APPROVED_ADMIN_ID'),
-                       ('INV_INBOUND_PLAN', 'OWNER_ADMIN_ID'), ('INV_STOCK_EXCEPTION', 'HANDLED_ADMIN_ID'), ('INV_STOCK_GRADE_STANDARD', 'APPROVED_ADMIN_ID'),
+                       ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_USER_ID'), ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_USER_ID'), ('INV_STOCK_COMMITMENT_EVENT', 'APPROVED_ADMIN_USER_ID'),
+                       ('INV_INBOUND_PLAN', 'OWNER_ADMIN_USER_ID'), ('INV_STOCK_EXCEPTION', 'PROCESSED_ADMIN_USER_ID'), ('INV_STOCK_EXCEPTION', 'PROCESSED_AT'), ('INV_STOCK_GRADE_STANDARD', 'APPROVED_ADMIN_USER_ID'),
                        ('INV_RECONCILIATION_RUN', 'BATCH_RUN_ID'),  # IC-514 A (2026-12-07): 이름이 바뀐 1차 컬럼
                        ('INV_INBOUND_PLAN', 'PLANNED_RECEIPT_ID'), ('INV_RECONCILIATION_RUN', 'OPEN_WAREHOUSE_WORK_CNT')}  # IC-535 A·IC-536 A (2026-12-13): 이름이 바뀐 1차 컬럼
 UNCONFIRMED_COLS = {# 앞 17개: IC-410~IC-419, 그다음 8개: IC-422~IC-429 (2026-12-05), 맨 앞 2개: IC-458 A
@@ -2040,15 +2040,15 @@ PHASE_COL = {('INV_STOCK_LEDGER', 'INBOUND_PLAN_ID'): '1차', ('INV_STOCK_LEDGER
              ('INV_STOCK_LEDGER', 'WAYBILL_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'CLAIM_ITEM_ID'): '1차 생성 (2차 사용)',
              ('INV_STOCK_LEDGER', 'RECEIPT_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'RECEIPT_INSPECTION_ID'): '1차 생성 (2차 사용)',
              ('INV_STOCK_LEDGER', 'DISPOSAL_WORK_ID'): '1차 생성 (2차 사용)', ('INV_STOCK_LEDGER', 'STOCKTAKE_ID'): '1차 생성 (2차 사용)',
-             ('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD'): '1차', ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_ID'): '1차',
-             ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_ID'): '1차', ('INV_STOCK_LEDGER', 'APPROVAL_THRESHOLD_QTY'): '1차', ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_ID'): '1차',
+             ('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD'): '1차', ('INV_STOCK_LEDGER', 'REQUESTED_ADMIN_USER_ID'): '1차',
+             ('INV_STOCK_LEDGER', 'APPROVED_ADMIN_USER_ID'): '1차', ('INV_STOCK_LEDGER', 'APPROVAL_THRESHOLD_QTY'): '1차', ('INV_STOCK_COMMITMENT', 'INBOUND_PLAN_ID'): '1차',
              ('INV_STOCK_COMMITMENT_EVENT', 'FROM_INBOUND_PLAN_ID'): '1차', ('INV_STOCK_COMMITMENT_EVENT', 'TO_INBOUND_PLAN_ID'): '1차'}  # IC-284 A (1차에는 입고 예정이 없어 늘 NULL)
 # IC-363 재확인 A: 입고 예정·재고 예외가 1차가 되어 위 1차 표시 컬럼은 창고 이동(이동 입고, 이동 중 분실 정리, 대체 확보)에서 1차부터 쓴다.
 # 새 1차 테이블에서 2차 테이블을 가리키는 FK 컬럼 (1차-6 A)
 PHASE_COL.update({('INV_STOCK_EXCEPTION', c): '1차 생성 (2차 사용, FK 2차)' for c in ('STOCK_HOLD_ID', 'FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용, FK 2차)' for c in ('FREEBIE_STOCK_ID', 'SUPPLY_STOCK_ID')})
 PHASE_COL.update({('INV_INBOUND_PLAN', 'PURCHASE_ORDER_LINE_ID'): '1차 생성 (2차 사용, FK 2차)', ('INV_STOCK_EXCEPTION', 'WMS_LOCATION_QTY_JSON'): '1차 생성 (2차 사용)'})  # 1차에는 SCM·WMS가 없음
-PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')})  # IC-202·203·214·215 A, 2026-12-13 IC-541 A로 1차부터 씀 (전에는 1차 생성 (2차 사용))
+PHASE_COL.update({('INV_STOCK_COMMITMENT_EVENT', c): '1차' for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_USER_ID')})  # IC-202·203·214·215 A, 2026-12-13 IC-541 A로 1차부터 씀 (전에는 1차 생성 (2차 사용))
 PHASE_COL.update({('INV_INBOUND_PLAN', c): '1차 생성 (2차 사용)' for c in ('ROLLED_TO_INBOUND_PLAN_ID', 'PREORDER_OPEN_QTY', 'PREORDER_SUSPENDED_AT', 'PREORDER_SUSPEND_REASON_CD', 'PLANNED_RECEIPT_ID')})  # IC-437 B, IC-442 A, IC-443 A, IC-447 A (생산 입고·WMS는 2차)
 PHASE_COL.update({('INV_STOCK_GRADE_STANDARD', c): '1차 생성 (2차 사용)' for c in ('GRADE_BAND_BASIS_CD', 'CUMULATIVE_BOUNDARY_RULE_CD', 'SALES_LOOKBACK_MONTH_CNT', 'SALES_MEASURE_CD', 'GRADE_COHORT_SCOPE_CD', 'SALES_TIE_RULE_CD', 'MIN_COHORT_SKU_CNT', 'NEW_SKU_GRACE_DAY_CNT', 'GRADE_UP_CONFIRM_MONTH_CNT', 'GRADE_DOWN_CONFIRM_MONTH_CNT', 'SAFETY_STOCK_METHOD_CD', 'SAFETY_STOCK_COVER_DAY_VAL', 'SAFETY_STOCK_MIN_QTY', 'SAFETY_STOCK_MAX_QTY', 'REORDER_POINT_METHOD_CD', 'REORDER_CALC_LEAD_DAY_CNT', 'NO_OUTBOUND_REVIEW_DAY_CNT')})  # IC-464 A: A·B·C 월 배치·자동 계산·장기 재고 추출은 2차
 PHASE_COL.update({('INV_STOCK', c): '1차 생성 (2차 사용)' for c in ('STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})  # IC-464 A
@@ -2112,7 +2112,7 @@ CODE_PHASE.update({('RECONCILIATION_BUCKET_CD', v): '2차' for v in ('PHYSICAL_T
 UNCONFIRMED_VALS |= {('INV_STOCK_COMMITMENT', 'RELEASE_REASON_CD', 'ADMIN_CORRECTION'), ('INV_STOCK_COMMITMENT_EVENT', 'RELEASE_REASON_CD', 'ADMIN_CORRECTION'),
                      ('INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'OVERDUE_INBOUND_PLAN'), ('INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'FIELD_DISCOVERY'),
                      ('INV_STOCK_LEDGER', 'STOCK_LEDGER_REASON_CD', 'STOCKTAKE_ADJUSTMENT')} | {('INV_STOCK_LEDGER', 'ADJUSTMENT_DETAIL_REASON_CD', v) for v in ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN')}
-P1_UNCONFIRMED_COLS |= {('INV_STOCK_COMMITMENT_EVENT', c) for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_ID')}  # IC-541 A
+P1_UNCONFIRMED_COLS |= {('INV_STOCK_COMMITMENT_EVENT', c) for c in ('STOCK_APPLIED_YN', 'EVENT_NOTE_CN', 'CHECKED_BUCKET_QTY', 'OTHER_ACTIVE_COMMITTED_QTY', 'APPROVED_ADMIN_USER_ID')}  # IC-541 A
 
 # 2026-12-13 차수-1 B~차수-10 A: 1차가 아닌 값과 "1차 생성 (n차 사용)" 컬럼을 기능의 차수로 다시 매긴다 (차수-8 A).
 # 생산 입고·입고 예정 예약·WMS 작업(입고·검수·처분·실사·선반)·리오더·운영자재는 4차(차수-2 A, 차수-6 A, 차수-7 A), 재입고 수요는 3차(차수-10 A), 나머지는 2차

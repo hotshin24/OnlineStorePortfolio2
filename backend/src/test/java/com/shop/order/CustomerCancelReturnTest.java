@@ -673,8 +673,8 @@ class CustomerCancelReturnTest {
         assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isFalse();
         // 해제
         assertThat(unhold(p, "REVIEW_CLEARED").shipmentRequestCnt()).isEqualTo(1);
-        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_ID FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
-                .containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("HOLD_RELEASED_ADMIN_ID", 21L);
+        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_USER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+                .containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("HOLD_RELEASED_ADMIN_USER_ID", 21L);
         assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0).containsEntry("HOLD_RELEASED_AT", NOW);
         Map<String, Object> h = jdbc.queryForMap("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_RELEASED'", p.requestId());
         assertThat(h).containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("CREATED_BY", "21");
@@ -700,9 +700,9 @@ class CustomerCancelReturnTest {
         Paid p = paid(1);
         hold(p, "CUSTOMER_REQUEST", null);
         cancelAsMember(p.orderNo());
-        assertThat(jdbc.queryForMap("SELECT ORDER_STATUS_CD, HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_ID, HOLD_RELEASED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+        assertThat(jdbc.queryForMap("SELECT ORDER_STATUS_CD, HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_USER_ID, HOLD_RELEASED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
                 .containsEntry("ORDER_STATUS_CD", "ALL_CANCELED").containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "ORDER_CLOSED")
-                .containsEntry("HOLD_RELEASED_ADMIN_ID", null).containsEntry("HOLD_RELEASED_AT", NOW);
+                .containsEntry("HOLD_RELEASED_ADMIN_USER_ID", null).containsEntry("HOLD_RELEASED_AT", NOW);
         // 자동 해제 행 (구현 IM-456 A)과 보유 기산일·예정일 (구현 IM-457 A): 주문 상세·결제·처리 기록 모두 오늘 + 5년
         List<Map<String, Object>> rec = records(p.orderId());
         assertThat(rec).hasSize(2);

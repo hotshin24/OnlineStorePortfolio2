@@ -43,9 +43,9 @@ public class AdminStockExceptionController {
     public record RegisterRequest(long stockId, long warehouseId, String handlingCn) {}
 
     public record AdjustBody(int normalDelta, int defectiveDelta, String reasonCd, int expectedNormalQty, int expectedDefectiveQty,
-                             String noteCn, Long requestedAdminId) {}
+                             String noteCn, Long requestedAdminUserId) {}
 
-    public record CorrectionBody(long stockCommitmentId, String noteCn, Long requestedAdminId) {}
+    public record CorrectionBody(long stockCommitmentId, String noteCn, Long requestedAdminUserId) {}
 
     @PostMapping("/api/admin/stock-exceptions")
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
@@ -59,21 +59,21 @@ public class AdminStockExceptionController {
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StocktakeService.AdjustResult adjust(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody AdjustBody b) {
         scope(p, exceptions.detail(id));
-        approver(p, b.requestedAdminId());
+        approver(p, b.requestedAdminUserId());
         return stocktake.adjust(id, new StocktakeService.AdjustRequest(b.normalDelta(), b.defectiveDelta(), b.reasonCd(), b.expectedNormalQty(),
-                b.expectedDefectiveQty(), b.noteCn(), b.requestedAdminId()));
+                b.expectedDefectiveQty(), b.noteCn(), b.requestedAdminUserId()));
     }
 
     @PostMapping("/api/admin/stock-exceptions/{id}/commitment-correction")
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StocktakeService.CorrectionResult correct(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody CorrectionBody b) {
         scope(p, exceptions.detail(id));
-        approver(p, b.requestedAdminId());
-        return stocktake.correct(id, b.stockCommitmentId(), b.noteCn(), b.requestedAdminId());
+        approver(p, b.requestedAdminUserId());
+        return stocktake.correct(id, b.stockCommitmentId(), b.noteCn(), b.requestedAdminUserId());
     }
 
-    private void approver(AdminPrincipal p, Long requestedAdminId) {
-        if (requestedAdminId != null) authz.requirePermission(p.adminUserId(), "INV_STOCK", "APPROVE");
+    private void approver(AdminPrincipal p, Long requestedAdminUserId) {
+        if (requestedAdminUserId != null) authz.requirePermission(p.adminUserId(), "INV_STOCK", "APPROVE");
     }
 
     @GetMapping("/api/admin/stock-exceptions")

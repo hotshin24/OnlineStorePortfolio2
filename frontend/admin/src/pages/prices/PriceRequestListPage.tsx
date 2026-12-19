@@ -162,7 +162,7 @@ export function PriceRequestListPage() {
                         {r.firstStyleNo ?? "-"}
                         {more > 0 && <span className={styles.muted}> 외 {more}</span>}
                       </td>
-                      <td>{r.requestedByAdminNm ?? r.requestedByAdminId}</td>
+                      <td>{r.requestedByAdminNm ?? r.requestedByAdminUserId}</td>
                       <td>{shortDateTime(r.requestedAt)}</td>
                       <td>
                         스타일 {num(r.targetStyleCnt)} · 행 {num(r.targetPriceRowCnt)}

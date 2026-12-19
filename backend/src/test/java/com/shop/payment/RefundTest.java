@@ -286,9 +286,9 @@ class RefundTest {
         assertThat(jdbc.queryForMap("SELECT * FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1"))
                 .containsEntry("STOCK_ID", 1L).containsEntry("STOCK_LEDGER_REASON_CD", "STOCKTAKE_ADJUSTMENT")
                 .containsEntry("ADJUSTMENT_DETAIL_REASON_CD", "PICK_SHORTAGE").containsEntry("NORMAL_DELTA_QTY", -1)
-                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_ADMIN_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", 10)
+                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_ADMIN_USER_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", 10)
                 .containsEntry("BUSINESS_DT", day(6)).containsEntry("CREATED_BY_TYPE_CD", "ADMIN");
-        assertThat(jdbc.queryForMap("SELECT APPROVED_ADMIN_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1").get("APPROVED_ADMIN_ID")).isNull();
+        assertThat(jdbc.queryForMap("SELECT APPROVED_ADMIN_USER_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1").get("APPROVED_ADMIN_USER_ID")).isNull();
         assertThat(jdbc.queryForMap("SELECT STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, STOCK_ID, HANDLING_CN FROM INV_STOCK_EXCEPTION"
                 + " WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId))
                 .containsEntry("STOCK_EXCEPTION_TYPE_CD", "FIELD_DISCOVERY").containsEntry("STOCK_EXCEPTION_STATUS_CD", "CHECKING")
@@ -347,7 +347,7 @@ class RefundTest {
                         + " SOURCE_SHIPMENT_REQUEST_ITEM_ID, ':', OUT_OF_STOCK_PROCESS_KEY_VAL) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ?"
                         + " ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, req.get("SHIPMENT_REQUEST_ID")))
                 .isEqualTo("STATUS_CHANGED:READY>CANCELED:OUT_OF_STOCK:" + item + ":" + key);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(h.PREVIOUS_STATUS_CD, '>', h.NEW_STATUS_CD, ':', h.SHIPMENT_REQUEST_ITEM_ID, ':', h.CHANGE_CANCELED_QTY, ':',"
+        assertThat(jdbc.queryForObject("SELECT CONCAT(h.PREVIOUS_STATUS_CD, '>', h.NEW_STATUS_CD, ':', h.SOURCE_SHIPMENT_REQUEST_ITEM_ID, ':', h.CHANGE_CANCELED_QTY, ':',"
                         + " h.OUT_OF_STOCK_PROCESS_KEY_VAL) FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
                         + " WHERE i.ORDER_ID = ? AND h.STATUS_CHANGE_REASON_CD = 'OUT_OF_STOCK_CANCELED'", String.class, p.orderId()))
                 .isEqualTo("SHIPMENT_REQUESTED>CANCELED:" + item + ":1:" + key);

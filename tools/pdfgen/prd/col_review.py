@@ -5823,7 +5823,14 @@ for _no, _tg, _sel, _gr, _rf in [
 ]:
     _e = _h1219c(_no, _tg, _sel, _gr, _rf)
     C += [(_e[0], _e[1] + ' (2026-12-19)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], {'PC-360': 'PC-219 A 변경'}.get(_no, '없음'))]
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-361, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+# 2026-12-19 1차 물리명 8건 맞추기 (PC-362, 질문 원문 handoff/orig_2026-12-19-names.md, handoff/q1219names.py, 경위는 상품 PC-362 경위, bellashoes24 계정)
+from q1219names import entry as _hnm
+_e = _hnm('PC-362', '①②⑧', '`PRD_SALES_DAILY_STAT` 2칸, 관리자 FK 17칸',
+  '판매 일 집계 `CANCEL_QTY` → `CANCELED_QTY`, `RETURN_QTY` → `RETURNED_QTY`. 관리자 FK 17칸을 `…_ADMIN_USER_ID`로(브랜드 1, 시즌 2, 관리 분류 2, 컬러 2, 스타일 담당 MD 1, 미디어 1, 가격 변경 요청 3, 가격 이력 1, '
+  '종료 변경 1, 세트 구성 1, 표시 내용 이력 2)와 인덱스·FK 이름. 바뀐 1차 컬럼은 확정 칸을 비움(`P1_UNCONFIRMED_COLS`·`UNCONFIRMED_COLS`, 판매 일 집계는 이미 비어 있음). 2차 이후 테이블의 관리자 칸도 같은 이름으로 맞췄다(질문의 29칸 밖, 설계만). '
+  '상품은 외부 게시 건 1칸. V 파일·시드·매퍼·관리자 앱·테스트 데이터·데모 데이터까지 한 작업으로 바꿈. 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.')
+C += [(_e[0], _e[1] + ' (2026-12-19)', _e[2], [_e[3]], _e[4], _e[5], _e[6], _e[7], _e[8], [_e[9]], '없음')]
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-362, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')

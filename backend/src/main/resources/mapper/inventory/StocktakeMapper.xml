@@ -84,11 +84,11 @@
         INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
                                                 EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD,
                                                 FROM_INBOUND_PLAN_ID, STOCK_APPLIED_YN, EVENT_NOTE_CN, CHECKED_BUCKET_QTY, OTHER_ACTIVE_COMMITTED_QTY,
-                                                APPROVED_ADMIN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                                APPROVED_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockCommitmentId}, 'RELEASE', #{eventKeyVal}, #{stockCommitmentStatusCd}, 'CLOSED',
                 #{remainingCommittedQty}, #{remainingCommittedQty}, 0, 'ADMIN_CORRECTION',
                 #{inboundPlanId}, #{stockAppliedYn}, #{eventNoteCn}, #{checkedBucketQty}, #{otherActiveCommittedQty},
-                #{approvedAdminId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{approvedAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <select id="existsEventKey" resultType="boolean">

@@ -267,6 +267,11 @@ from q1219close import entry as _h1219c
 C.append(_h1219c('SY-80', '`SYS_PII_ARCHIVE` 차수 (1차 DDL), 회원·주문 정책명세 분리 보관 항', 'A', '1',
  '시스템 설계 `PHASE`·정책명세 1·5장은 이미 1차라 그대로. 탈퇴 회원 주문·결제 개인정보의 분리 보관을 1차로 확정해 회원 정책명세 보유 기간 조 1·3항과 주문 정책명세 탈퇴 회원 주문 조 1·2항을 1차로 표시(`P1`). 휴면 분리 보관은 휴면 흐름(2차)과 함께. '
  '1차 DDL에 넣는 일(`ddl/model.py` `ONLY`에 이 테이블, `ddl/sql_SYS.py` 키, `V4__sys_system.sql`)과 구현(탈퇴 확정 뒤 진행 중 주문·클레임이 끝난 회원 주문·결제 개인정보 이동, `ORD_PII_PURGE`가 보관 행 파기, 관리자 조회 경로)은 구현 계정 넘김(1차 마무리 3단계 묶음 ④).'))
+# 2026-12-19 1차 물리명 8건 맞추기 (SY-81, 질문 원문 handoff/orig_2026-12-19-names.md, handoff/q1219names.py, 경위는 상품 PC-362 경위, bellashoes24 계정)
+from q1219names import entry as _hnm
+C.append(_hnm('SY-81', '④', '`SYS_STATUS_HIST.CHANGE_REASON_CD`',
+  '시스템 상태 이력의 사유 코드를 `STATUS_CHANGE_REASON_CD`로. 회원 등급 변경 이력과 주문 처리 기록의 `CHANGE_REASON_CD`는 상태가 아니거나 뜻이 달라 그대로. 시스템 정의서는 1차 확정 전이라 확정 칸은 원래 비어 있음. 데이터 변경 대상(`DATA_CHANGE_TAR'
+  'GET`)이 가리키는 컬럼 이름도 새 이름으로(코드 번호 그대로). 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
 assert [c[0] for c in C] == [f'SY-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

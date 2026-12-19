@@ -63,8 +63,8 @@ export type StockException = {
   lastBookQty: number | null;
   lastComparedQty: number | null;
   lastDifferenceQty: number | null;
-  handledAdminId: number | null;
-  handledAt: string | null;
+  processedAdminUserId: number | null;
+  processedAt: string | null;
   handlingCn: string | null;
   rowVer: number;
   outdated: boolean | null;
@@ -115,7 +115,7 @@ export type AdjustInput = {
   expectedNormalQty: number;
   expectedDefectiveQty: number;
   noteCn: string;
-  requestedAdminId: number | null;
+  requestedAdminUserId: number | null;
 };
 
 export function adjustStock(id: number, input: AdjustInput): Promise<{ exception: StockException; stockLedgerId: number; approved: boolean }> {
@@ -124,7 +124,7 @@ export function adjustStock(id: number, input: AdjustInput): Promise<{ exception
 
 export function correctCommitment(
   id: number,
-  input: { stockCommitmentId: number; noteCn: string; requestedAdminId: number | null },
+  input: { stockCommitmentId: number; noteCn: string; requestedAdminUserId: number | null },
 ): Promise<{ exception: StockException; stockAppliedYn: string; exceptionClosed: boolean }> {
   return adminCall(`/api/admin/stock-exceptions/${id}/commitment-correction`, { method: "POST", body: JSON.stringify(input) });
 }

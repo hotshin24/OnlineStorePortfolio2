@@ -17,7 +17,7 @@ CREATE TABLE SCM_WAREHOUSE (
   REPRESENTATIVE_PHONE_NUMBER_VAL VARCHAR(20) NOT NULL COMMENT '창고 대표 전화번호 | Warehouse Representative Phone Number | 송장에 찍는 보내는 사람 전화번호. 숫자와 하이픈만 (REGEXP_LIKE(REPRESENTATIVE_PHONE_NUMBER_VAL, ''^[0-9-]{8,20}$''), WC-2 A). 담당자 개인 휴대폰은 넣지 않는다. 데이터 변경 로그 대상 (SY-69 A).',
   CARRIER_CUSTOMER_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '택배사 고객 코드 (집화지) | Carrier Customer Code for Pickup Site | 택배사가 발송지(집화지)마다 준 고객 코드. 송장 발급 API에 넣는다. 고객 출고 가능 Y이면 필수 (CK, WC-5 A). 택배사는 1곳이다 (선행 13). [확인 필요: 택배사 계약 코드 형식·자리수]',
   CARRIER_PICKUP_BRANCH_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '택배사 집화 영업소 코드 | Carrier Pickup Branch Code | 관할 집화 영업소 (WC-5 A). [확인 필요: 택배사 계약]',
-  RESPONSIBLE_ADMIN_ID BIGINT NULL COMMENT '창고 운영 담당 관리자 식별 번호 | Warehouse Responsible Administrator Identifier | 창고 운영 책임자 한 명. 재고 대사 차이·예외 알림을 받는다. 권한 범위(누가 어느 창고 작업을 하는지)는 관리자 담당 범위 매핑이 맡는다(선행 16). 상품 마스터와 같은 이름 (WC-3 A, 상품 PC-229 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
+  RESPONSIBLE_ADMIN_USER_ID BIGINT NULL COMMENT '창고 운영 담당 관리자 식별 번호 | Warehouse Responsible Administrator Identifier | 창고 운영 책임자 한 명. 재고 대사 차이·예외 알림을 받는다. 권한 범위(누가 어느 창고 작업을 하는지)는 관리자 담당 범위 매핑이 맡는다(선행 16). 상품 마스터와 같은 이름 (WC-3 A, 상품 PC-229 A). 변경 기록은 감사 로그. 데이터 변경 로그 대상 (SY-69 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
   CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
@@ -41,7 +41,7 @@ CREATE TABLE SCM_WAREHOUSE (
   CONSTRAINT CK_SCM_WAREHOUSE_CARRIER_CUSTOMER CHECK (CUSTOMER_SHIPMENT_YN <> 'Y' OR CARRIER_CUSTOMER_CD IS NOT NULL),
   UNIQUE KEY UK_SCM_WAREHOUSE_WAREHOUSE_CD (WAREHOUSE_CD),
   UNIQUE KEY UK_SCM_WAREHOUSE_ACTIVE_FULFILLMENT ((CASE WHEN WAREHOUSE_ROLE_CD = 'FULFILLMENT' AND USE_YN = 'Y' AND DELETED_AT IS NULL THEN 1 END)),
-  KEY IX_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_ID (RESPONSIBLE_ADMIN_ID)
+  KEY IX_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='창고 | Warehouse | 창고마다 1행. 창고 2곳의 역할(출고 센터, 보관 센터)을 DB가 알게 해 판매·확보·이동 규칙의 근거로 쓴다 (재고 IC-351 B, IC-352 B). 재고의 현재고·사은품 현재고·운영자재 현재고, 배송의 출고 요청·출고(출고 창고)와 회수 요청·회수(도착 창고)가 FK로 가리킨다 (재고 1-6 A, 배송 DC-66 A). 송장의 보내는 곳과 회수 도착지 주소, 택배사 집화 고객 코드를 이 행에서 읽는다 (WC-2 A, WC-5 A). 예: 이천 출고 센터 ICH01, 부산 보관 센터 BSN01.';
 
 CREATE TABLE SCM_LOCATION (
@@ -91,5 +91,5 @@ CREATE TABLE SCM_LOCATION (
 -- [BATCH] 현재고 대표 로케이션은 그 현재고와 같은 창고의, 보관·피킹 용도의, 사용 중이고 지우지 않은 로케이션 (IC-354 A). 대표 로케이션으로 쓰이는 로케이션은 사용 중지하지 않는다 (WC-10 A)
 
 -- FK (같은 도메인·앞 도메인 부모)
-ALTER TABLE SCM_WAREHOUSE ADD CONSTRAINT FK_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_ID FOREIGN KEY (RESPONSIBLE_ADMIN_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE SCM_WAREHOUSE ADD CONSTRAINT FK_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_USER_ID FOREIGN KEY (RESPONSIBLE_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE SCM_LOCATION ADD CONSTRAINT FK_SCM_LOCATION_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES SCM_WAREHOUSE (WAREHOUSE_ID);

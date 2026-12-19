@@ -58,8 +58,8 @@
            AND PAYMENT_METHOD_CD = #{paymentMethodCd}
            AND EASY_PAY_PROVIDER_CD &lt;=&gt; #{easyPayProviderCd}
            AND USE_YN = 'Y' AND DELETED_AT IS NULL
-           AND EFFECTIVE_START_AT &lt;= #{now}
-           AND (EFFECTIVE_END_AT IS NULL OR EFFECTIVE_END_AT &gt; #{now})
+           AND APPLY_START_AT &lt;= #{now}
+           AND (APPLY_END_AT IS NULL OR APPLY_END_AT &gt; #{now})
          ORDER BY PRIORITY_SN, PG_SETTING_ID
          LIMIT 1
     </select>

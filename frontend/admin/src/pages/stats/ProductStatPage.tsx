@@ -60,7 +60,7 @@ export function ProductStatPage() {
                     <td className={table.nowrap}>{String(r.keyNm ?? "-")}</td>
                     <td className={table.num}>{num(n0(r.orderQty))}</td>
                     <td className={table.num}>{won(n0(r.orderAmt))}</td>
-                    <td className={table.num}>{num(n0(r.cancelQty))}</td>
+                    <td className={table.num}>{num(n0(r.canceledQty))}</td>
                     <td className={table.num}>{won(n0(r.cancelAmt))}</td>
                     <td className={table.num}>{num(n0(r.netQty))}</td>
                     <td className={table.num}><b>{won(n0(r.netAmt))}</b></td>

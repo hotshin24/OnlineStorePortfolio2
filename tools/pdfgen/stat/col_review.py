@@ -136,6 +136,11 @@ C.append(_e[:8] + ('그룹 3 답 "a, a, a, a, a, a, a" (생산·소싱 넘김 �
 _sp = _iu.spec_from_file_location('q1213', os.path.join(HERE, '..', 'handoff', 'q1213.py')); _q13 = _iu.module_from_spec(_sp); _sp.loader.exec_module(_q13)
 C.append(_q13.entry('ST-40', '`stat/data.py` `LATER_STATS` "창고 작업 통계", 정책명세 적용 범위 2차 항',
   '2차 목록에 "창고 작업 통계"(원천 창고 작업 헤더·줄과 포장 확인 기록, 창고·구역·작업 종류·일자별 처리량·처리 시간·지연 건수, 작업자 차원 없음·개인별 평가 금지 [확인 필요: 법무]). 정책명세 적용 범위 2차 항 끝 문장, 넘김(창고) 줄. 집계 테이블은 2차 통계 설계 때. 창고 정책명세 넘김(통계) 줄 [반영].'))
+# 2026-12-19 1차 물리명 8건 맞추기 (ST-41, 질문 원문 handoff/orig_2026-12-19-names.md, handoff/q1219names.py, 경위는 상품 PC-362 경위, bellashoes24 계정)
+import sys as _ssys; _ssys.path.insert(0, os.path.join(HERE, '..', 'handoff'))
+from q1219names import entry as _hnm
+C.append(_hnm('ST-41', '⑥', '`SYS_STAT_DAILY_MEMBER.JOIN_SALES_CHANNEL_CD`, `SYS_STAT_DAILY_SALES.CANCEL_REFUND_AMT` 논리명',
+  '일 회원 통계 가입 채널을 `JOIN_CHANNEL_CD`로(회원 가입 유입 경로와 같은 이름, V15 프로시저 포함). 처음 질문 A의 한글명 2건 중 통계 몫도 함께: 취소·환불 금액 논리명에 "(적립금·예치금 복원 포함)". 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
 assert [c[0] for c in C] == [f'ST-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')

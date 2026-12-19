@@ -179,11 +179,11 @@ class StyleLifecycleTest {
         assertThat(saleStatus("PRD_STYLE", "STYLE_ID", 4)).isEqualTo("SUSPENDED");
         Map<String, Object> h = lastHist("PRD_STYLE", 4);
         assertThat(h).containsEntry("BEFORE_STATUS_CD", "ON_SALE").containsEntry("AFTER_STATUS_CD", "SUSPENDED")
-                .containsEntry("CHANGE_REASON_CD", "QUALITY_ISSUE").containsEntry("CHANGE_REASON_DESC", "봉제 불량 신고").containsEntry("CREATED_BY", "7");
+                .containsEntry("STATUS_CHANGE_REASON_CD", "QUALITY_ISSUE").containsEntry("CHANGE_REASON_DESC", "봉제 불량 신고").containsEntry("CREATED_BY", "7");
         assertError(() -> as(MD, () -> lifecycle.changeStyle(4, Action.SUSPEND, "QUALITY_ISSUE", null)), ErrorCode.STYLE_STATE_CONFLICT);
         as(MD, () -> lifecycle.changeStyle(4, Action.RESUME, null, null));
         assertThat(saleStatus("PRD_STYLE", "STYLE_ID", 4)).isEqualTo("ON_SALE");
-        assertThat(lastHist("PRD_STYLE", 4).get("CHANGE_REASON_CD")).isNull();
+        assertThat(lastHist("PRD_STYLE", 4).get("STATUS_CHANGE_REASON_CD")).isNull();
 
         as(MD, () -> lifecycle.changeColor(5, Action.SUSPEND, "CONTENT_ERROR", null));
         assertThat(saleStatus("PRD_STYLE_COLOR", "STYLE_COLOR_ID", 5)).isEqualTo("SUSPENDED");
@@ -192,7 +192,7 @@ class StyleLifecycleTest {
         assertThat(saleStatus("PRD_SKU", "SKU_ID", 7)).isEqualTo("SUSPENDED");
         // 법령 위반 사유 (상품 PC-346 A, 구현 IM-323 A)
         as(MD, () -> lifecycle.changeSku(8, Action.SUSPEND, "LEGAL_ISSUE", "KC 인증 확인 중"));
-        assertThat(lastHist("PRD_SKU", 8).get("CHANGE_REASON_CD")).isEqualTo("LEGAL_ISSUE");
+        assertThat(lastHist("PRD_SKU", 8).get("STATUS_CHANGE_REASON_CD")).isEqualTo("LEGAL_ISSUE");
         assertError(() -> as(MD, () -> lifecycle.changeSku(7, Action.RESUME, null, "x".repeat(335))), ErrorCode.STYLE_INPUT_INVALID);
     }
 
@@ -208,7 +208,7 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForList("SELECT DISCONTINUATION_REASON_CD FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 3", String.class)).containsOnly("SEASON_END");
         assertThat(jdbc.queryForObject("SELECT DISCONTINUED_AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 7", LocalDateTime.class)).isEqualTo(before7);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ? AND AFTER_STATUS_CD = 'DISCONTINUED'"
-                + " AND CHANGE_REASON_CD = 'SEASON_END'", Integer.class, maxStatus)).isEqualTo(5);   // 스타일 1 + 컬러 1 + SKU 3
+                + " AND STATUS_CHANGE_REASON_CD = 'SEASON_END'", Integer.class, maxStatus)).isEqualTo(5);   // 스타일 1 + 컬러 1 + SKU 3
         assertError(() -> as(APPROVER, () -> lifecycle.changeStyle(2, Action.RESUME, null, null)), ErrorCode.STYLE_STATE_CONFLICT);
         assertError(() -> as(APPROVER, () -> lifecycle.changeStyle(2, Action.DISCONTINUE, "SEASON_END", null)), ErrorCode.STYLE_STATE_CONFLICT);
     }
@@ -250,7 +250,7 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForList("SELECT PRICE_WITHDRAWAL_REASON_CN FROM PRD_PRICE_HIST WHERE STYLE_ID = ?", String.class, id)).containsOnly("출시 전 취소");
         List<Map<String, Object>> hs = jdbc.queryForList("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ?"
                 + " AND STATUS_HIST_ID > ? AND CREATED_BY = '9' ORDER BY STATUS_HIST_ID", id, maxStatus);
-        assertThat(hs).extracting(h -> h.get("STATUS_COLUMN_NM") + ":" + h.get("AFTER_STATUS_CD") + ":" + h.get("CHANGE_REASON_CD"))
+        assertThat(hs).extracting(h -> h.get("STATUS_COLUMN_NM") + ":" + h.get("AFTER_STATUS_CD") + ":" + h.get("STATUS_CHANGE_REASON_CD"))
                 .containsExactly("REGISTRATION_STATUS_CD:DRAFT:PRE_LAUNCH_DROPPED", "STYLE_STAGE_CD:DROPPED:SAMPLE_REJECTED");
 
         long rv2 = l(style(id).get("ROW_VERSION_NO"));
@@ -338,7 +338,7 @@ class StyleLifecycleTest {
         assertError(() -> as(MD, () -> sets.verify(MD, SET_SKU)), ErrorCode.SET_VERIFY_SELF);
         SetComponentService.Verified v = as(APPROVER, () -> sets.verify(APPROVER, SET_SKU));
         assertThat(v.verifiedLines()).isEqualTo(2);
-        assertThat(jdbc.queryForList("SELECT VERIFIED_BY_ADMIN_ID FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = 6", Long.class)).containsOnly(APPROVER);
+        assertThat(jdbc.queryForList("SELECT VERIFIED_BY_ADMIN_USER_ID FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = 6", Long.class)).containsOnly(APPROVER);
         assertThat(sets.list(SET_SKU)).hasSize(2);
     }
 

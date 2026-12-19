@@ -125,7 +125,7 @@ public class DeliveryCompletionService {
         w.deliveredAt = at;
         w.manualDeliveryBasisDesc = basis;
         w.manualDeliveryInputAt = now;
-        w.manualDeliveryInputAdminId = adminId;
+        w.manualDeliveryInputAdminUserId = adminId;
         if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
 
         // 출고
@@ -191,7 +191,7 @@ public class DeliveryCompletionService {
         w.deliveredAt = null;
         w.manualDeliveryBasisDesc = null;
         w.manualDeliveryInputAt = null;
-        w.manualDeliveryInputAdminId = null;
+        w.manualDeliveryInputAdminUserId = null;
         if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
 
         // ③ 출고: 수·상태 다시 계산, 정정 행

@@ -97,7 +97,7 @@ class ProductDisplayTest {
         RESTORE.put("PRD_SKU:SKU_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO,"
                 + " EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_CONTENT:STYLE_ID", "MANUFACTURING_COUNTRY_JSON");
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_ID, PRICE_WITHDRAWAL_REASON_CD, SUPERSEDED_BY_PRICE_HIST_ID");
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD, SUPERSEDED_BY_PRICE_HIST_ID");
         RESTORE.put("SYS_BATCH_JOB:BATCH_JOB_ID", "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT");
     }
 
@@ -217,8 +217,8 @@ class ProductDisplayTest {
         assertThat(body.get("제조자")).isEqualTo(content.get("MANUFACTURER_NM"));
         assertThat(notice.get("ITEM_NOTICE_GROUP_CD")).isEqualTo("CLOTHING");
         assertThat(notice.get("NOTICE_REGULATION_REVISION_DT").toString()).isEqualTo("2023-12-29");
-        assertThat(((Number) notice.get("CONTENT_AUTHOR_ADMIN_ID")).longValue()).isEqualTo(MD);
-        assertThat(notice.get("APPROVED_BY_ADMIN_ID")).isNull();
+        assertThat(((Number) notice.get("CONTENT_AUTHOR_ADMIN_USER_ID")).longValue()).isEqualTo(MD);
+        assertThat(notice.get("APPROVED_BY_ADMIN_USER_ID")).isNull();
         assertThat((String) notice.get("SOURCE_VERSION_REFS_JSON")).contains("PRD_BRAND.NOTICE_DEFAULT_VERSION_NO");
         // 해시: 저장된 JSON을 다시 정규화해도 같은 값 (키 정렬, IM-172 A)
         for (Map<String, Object> r : h) assertThat((byte[]) r.get("CONTENT_HASH")).isEqualTo(rehash(r));
@@ -226,7 +226,7 @@ class ProductDisplayTest {
         assertThat((String) gallery.get("MEDIA_EVIDENCE_JSON")).contains("미디어 ID");
         Map<String, Object> skuRow = h.stream().filter(r -> r.get("SKU_ID") != null).findFirst().orElseThrow();
         assertThat(JSON.readValue((String) skuRow.get("CONTENT_JSON"), Map.class).get("출고 예정 시작")).isEqualTo("2026-12-24");
-        assertThat(((Number) skuRow.get("CONTENT_AUTHOR_ADMIN_ID"))).isNull();
+        assertThat(((Number) skuRow.get("CONTENT_AUTHOR_ADMIN_USER_ID"))).isNull();
 
         assertThat(mvc.perform(get("/api/products/" + STYLE_NO).header("X-Sales-Channel", "PC")).andReturn().getResponse().getStatus()).isEqualTo(200);
         // 다시 돌려도 아무것도 하지 않음

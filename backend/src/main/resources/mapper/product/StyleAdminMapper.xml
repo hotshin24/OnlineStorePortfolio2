@@ -42,10 +42,10 @@
     <insert id="insertStyle" useGeneratedKeys="true" keyProperty="styleId">
         INSERT INTO PRD_STYLE (STYLE_NO, STYLE_NM, BRAND_ID, SEASON_ID, CATEGORY_ID, TARGET_GENDER_CD, STYLE_OPERATION_TYPE_CD, STYLE_COMPOSITION_TYPE_CD,
                                PIECE_QTY, TAXATION_TYPE_CD, SALE_START_AT, SALE_END_AT, DISPLAY_START_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN,
-                               APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                               APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{styleNo}, #{styleNm}, #{brandId}, #{seasonId}, #{categoryId}, #{targetGenderCd}, #{styleOperationTypeCd}, #{styleCompositionTypeCd},
                 #{pieceQty}, #{taxationTypeCd}, #{saleStartAt}, #{saleEndAt}, #{displayStartAt}, #{pcExposureYn}, #{mobileWebExposureYn},
-                #{appExposureYn}, #{responsibleMdAdminId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{appExposureYn}, #{responsibleMdAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertContent">
@@ -67,7 +67,7 @@
           JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
           LEFT JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
           LEFT JOIN PRD_CATEGORY g ON g.CATEGORY_PATH_KEY_VAL = m.PARENT_CATEGORY_PATH_KEY_VAL
-          LEFT JOIN SYS_ADMIN_USER md ON md.ADMIN_USER_ID = s.RESPONSIBLE_MD_ADMIN_ID
+          LEFT JOIN SYS_ADMIN_USER md ON md.ADMIN_USER_ID = s.RESPONSIBLE_MD_ADMIN_USER_ID
         <where>
             EXISTS (SELECT 1 FROM SYS_ADMIN_USER_SCOPE sc
                      WHERE sc.ADMIN_USER_ID = #{f.adminUserId} AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
@@ -78,7 +78,7 @@
             <if test="f.stage != null">AND s.STYLE_STAGE_CD = #{f.stage}</if>
             <if test="f.status != null">AND s.REGISTRATION_STATUS_CD = #{f.status}</if>
             <if test="f.saleStatus != null">AND s.SALE_STATUS_CD = #{f.saleStatus}</if>
-            <if test="f.mdAdminId != null">AND s.RESPONSIBLE_MD_ADMIN_ID = #{f.mdAdminId}</if>
+            <if test="f.mdAdminId != null">AND s.RESPONSIBLE_MD_ADMIN_USER_ID = #{f.mdAdminId}</if>
             <if test="f.keyword != null">AND (s.STYLE_NO LIKE CONCAT(#{f.keyword}, '%') OR s.STYLE_NM LIKE CONCAT('%', #{f.keyword}, '%'))</if>
         </where>
     </sql>
@@ -91,7 +91,7 @@
         SELECT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, b.BRAND_NM, s.SEASON_ID, se.SEASON_CD, s.CATEGORY_ID,
                CONCAT_WS(' > ', g.CATEGORY_NM, m.CATEGORY_NM, c.CATEGORY_NM) AS CATEGORY_PATH_NM,
                s.STYLE_STAGE_CD, s.REGISTRATION_STATUS_CD, s.SALE_STATUS_CD, s.FIRST_REGISTRATION_APPROVED_AT, s.FIRST_DISPLAYED_AT,
-               s.RESPONSIBLE_MD_ADMIN_ID, md.ADMIN_NM AS RESPONSIBLE_MD_ADMIN_NM, s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT,
+               s.RESPONSIBLE_MD_ADMIN_USER_ID, md.ADMIN_NM AS RESPONSIBLE_MD_ADMIN_NM, s.LIST_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT,
                (SELECT COUNT(*) FROM PRD_STYLE_COLOR x WHERE x.STYLE_ID = s.STYLE_ID) AS COLOR_CNT,
                s.ROW_VERSION_NO, s.CREATED_AT
         <include refid="listFrom"/>
@@ -175,7 +175,7 @@
           JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
           LEFT JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
           LEFT JOIN PRD_CATEGORY g ON g.CATEGORY_PATH_KEY_VAL = m.PARENT_CATEGORY_PATH_KEY_VAL
-          LEFT JOIN SYS_ADMIN_USER md ON md.ADMIN_USER_ID = s.RESPONSIBLE_MD_ADMIN_ID
+          LEFT JOIN SYS_ADMIN_USER md ON md.ADMIN_USER_ID = s.RESPONSIBLE_MD_ADMIN_USER_ID
          WHERE s.STYLE_ID = #{styleId}
     </select>
 
@@ -183,7 +183,7 @@
         SELECT STYLE_ID, STYLE_NO, STYLE_NM, BRAND_ID, SEASON_ID, CATEGORY_ID, TARGET_GENDER_CD, STYLE_OPERATION_TYPE_CD, STYLE_COMPOSITION_TYPE_CD,
                PIECE_QTY, STYLE_STAGE_CD, REGISTRATION_STATUS_CD, SALE_STATUS_CD, FIRST_REGISTRATION_APPROVED_AT, FIRST_SALE_STARTED_AT,
                LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_APPLY_END_AT, TAXATION_TYPE_CD, SALE_START_AT, SALE_END_AT, DISPLAY_START_AT,
-               FIRST_DISPLAYED_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_ID, ROW_VERSION_NO
+               FIRST_DISPLAYED_AT, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, RESPONSIBLE_MD_ADMIN_USER_ID, ROW_VERSION_NO
           FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
     </select>
 
@@ -284,7 +284,7 @@
         UPDATE PRD_STYLE
            SET STYLE_NM = #{styleNm}, CATEGORY_ID = #{categoryId}, TARGET_GENDER_CD = #{targetGenderCd}, STYLE_OPERATION_TYPE_CD = #{styleOperationTypeCd},
                STYLE_COMPOSITION_TYPE_CD = #{styleCompositionTypeCd}, PIECE_QTY = #{pieceQty}, TAXATION_TYPE_CD = #{taxationTypeCd},
-               RESPONSIBLE_MD_ADMIN_ID = #{responsibleMdAdminId}, SALE_START_AT = #{saleStartAt}, SALE_END_AT = #{saleEndAt},
+               RESPONSIBLE_MD_ADMIN_USER_ID = #{responsibleMdAdminUserId}, SALE_START_AT = #{saleStartAt}, SALE_END_AT = #{saleEndAt},
                DISPLAY_START_AT = #{displayStartAt}, PC_EXPOSURE_YN = #{pcExposureYn}, MOBILE_WEB_EXPOSURE_YN = #{mobileWebExposureYn},
                APP_EXPOSURE_YN = #{appExposureYn}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
          WHERE STYLE_ID = #{styleId} AND ROW_VERSION_NO = #{rowVersionNo}
@@ -446,7 +446,7 @@
     <select id="findMediaOfStyle" resultType="map">
         SELECT STYLE_MEDIA_ID, STYLE_COLOR_ID, MEDIA_KIND_CD, MEDIA_TITLE_NM, MEDIA_TYPE_CD, MALL_DISPLAY_CHANNEL_CD, ALTERNATIVE_TEXT_CN, SORT_SN,
                MEDIA_URL, ORIGINAL_FILE_NM, MIME_TYPE_VAL, FILE_BYTE_SIZE_VAL, PIXEL_WIDTH_VAL, PIXEL_HEIGHT_VAL, FILE_REVIEW_STATUS_CD,
-               FILE_REVIEWED_AT, FILE_REVIEWED_BY_ADMIN_ID, FILE_REVIEW_FAILURE_CN, USAGE_STOPPED_AT, USAGE_STOP_REASON_CD,
+               FILE_REVIEWED_AT, FILE_REVIEWED_BY_ADMIN_USER_ID, FILE_REVIEW_FAILURE_CN, USAGE_STOPPED_AT, USAGE_STOP_REASON_CD,
                USAGE_ALLOWED_FROM_AT, USAGE_ALLOWED_UNTIL_AT, FILE_RETAIN_UNTIL_AT, SOURCE_STYLE_MEDIA_ID, DERIVATIVE_TYPE_CD,
                REPLACES_STYLE_MEDIA_ID, VIDEO_PLAY_SECOND_VAL, USAGE_RIGHTS_NOTE_CN, FOCAL_X_RT, FOCAL_Y_RT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT, DELETED_AT
           FROM PRD_STYLE_MEDIA WHERE STYLE_ID = #{styleId} AND DELETED_AT IS NULL
@@ -464,7 +464,7 @@
 
     <update id="reviewMedia">
         UPDATE PRD_STYLE_MEDIA
-           SET FILE_REVIEW_STATUS_CD = #{statusCd}, FILE_REVIEWED_AT = #{at}, FILE_REVIEWED_BY_ADMIN_ID = #{adminId}, FILE_REVIEW_FAILURE_CN = #{failure},
+           SET FILE_REVIEW_STATUS_CD = #{statusCd}, FILE_REVIEWED_AT = #{at}, FILE_REVIEWED_BY_ADMIN_USER_ID = #{adminId}, FILE_REVIEW_FAILURE_CN = #{failure},
                <include refid="setUpdatedA"/>
          WHERE STYLE_MEDIA_ID = #{id} AND FILE_REVIEW_STATUS_CD = 'PENDING' AND DELETED_AT IS NULL
     </update>

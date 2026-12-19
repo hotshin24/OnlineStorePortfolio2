@@ -71,6 +71,7 @@ DAY19 |= {'BT-80'}; LATE_FIRST['BT-80'] = '구현 결정 IM-859'  # 2026-12-19 �
 DAY19 |= {'NT-69', 'BT-79'}; LATE_FIRST.update({k: '구현 결정 IM-851' for k in ('NT-69', 'BT-79')})  # 2026-12-19 재판매 의심 자동 보류 구현 (handoff/orig_2026-12-19-small.md)
 DAY19 |= {'NT-70'}; LATE_FIRST['NT-70'] = '구현 결정 IM-866'  # 2026-12-19 배송 지연 안내 구현 (handoff/orig_2026-12-19-dlv3.md)
 DAY19 |= {'AD-54', 'BT-78', 'NT-67', 'NT-68'}; LATE_FIRST.update({k: '시스템 결정 SY-80' for k in ('AD-54', 'BT-78', 'NT-67', 'NT-68')})  # 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md)
+DAY19 |= {'WC-273'}; LATE_FIRST['WC-273'] = '상품 결정 PC-362'  # 2026-12-19 1차 물리명 8건 맞추기 (handoff/orig_2026-12-19-names.md)
 DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)

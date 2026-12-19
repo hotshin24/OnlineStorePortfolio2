@@ -206,7 +206,7 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
         rows['PRD_SKU'].append(k)
         base = next(x for x in ich if x['NORMAL_QTY'] >= 14)
         stock(base, 1, iloc, k['SKU_ID'], 12 - 3 * i, 'SET')
-        common = dict(SET_SKU_ID=k['SKU_ID'], COMPONENT_QTY=1, VERIFIED_AT='2026-10-21 16:00:00', VERIFIED_BY_ADMIN_ID=9, BREAKDOWN_COMPONENT_TOTAL_QTY=0,
+        common = dict(SET_SKU_ID=k['SKU_ID'], COMPONENT_QTY=1, VERIFIED_AT='2026-10-21 16:00:00', VERIFIED_BY_ADMIN_USER_ID=9, BREAKDOWN_COMPONENT_TOTAL_QTY=0,
                       REPACK_COMPONENT_TOTAL_QTY=0, COMPONENT_PURCHASE_LINK_YN='Y', SET_PURCHASE_LINK_YN='Y', **CREATED)
         rows['PRD_SET_COMPONENT'] += [
             dict(common, COMPONENT_SKU_ID=t['SKU_ID'], PIECE_SN=1, COMPONENT_ROLE_CD='TOP', COMPONENT_DISPLAY_NM='상의', BREAKDOWN_LABEL_ACTION_CD='KEEP_LABEL',

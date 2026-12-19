@@ -21,7 +21,7 @@ public final class DisplaySource {
         public String pcExposureYn;
         public String mobileWebExposureYn;
         public String appExposureYn;
-        public Long responsibleMdAdminId;
+        public Long responsibleMdAdminUserId;
         // 콘텐츠 (PC-93 A)
         public String manufacturerNm;
         public String importerNm;

@@ -69,7 +69,7 @@ public class StyleAdminService {
 
     /** 기본 정보 (생성·수정 공용). NULL이면 기본값: 운영 SEASONAL, 구성 SINGLE·1벌, 과세 TAXABLE, 채널 노출 Y */
     public record Basic(String styleNm, Long categoryId, String targetGenderCd, String styleOperationTypeCd, String styleCompositionTypeCd,
-                        Integer pieceQty, String taxationTypeCd, Long responsibleMdAdminId, LocalDateTime saleStartAt, LocalDateTime saleEndAt,
+                        Integer pieceQty, String taxationTypeCd, Long responsibleMdAdminUserId, LocalDateTime saleStartAt, LocalDateTime saleEndAt,
                         LocalDateTime displayStartAt, String pcExposureYn, String mobileWebExposureYn, String appExposureYn) {}
 
     public record Created(long styleId, String styleNo, long rowVersionNo) {}
@@ -692,7 +692,7 @@ public class StyleAdminService {
         String comp = Objects.requireNonNullElse(b.styleCompositionTypeCd(), "SINGLE");
         return new Basic(b.styleNm(), b.categoryId(), b.targetGenderCd(), Objects.requireNonNullElse(b.styleOperationTypeCd(), "SEASONAL"), comp,
                 b.pieceQty() != null ? b.pieceQty() : ("SINGLE".equals(comp) ? Integer.valueOf(1) : null),
-                Objects.requireNonNullElse(b.taxationTypeCd(), "TAXABLE"), b.responsibleMdAdminId(), b.saleStartAt(), b.saleEndAt(), b.displayStartAt(),
+                Objects.requireNonNullElse(b.taxationTypeCd(), "TAXABLE"), b.responsibleMdAdminUserId(), b.saleStartAt(), b.saleEndAt(), b.displayStartAt(),
                 yn(b.pcExposureYn(), "Y"), yn(b.mobileWebExposureYn(), "Y"), yn(b.appExposureYn(), "Y"));
     }
 
@@ -710,7 +710,7 @@ public class StyleAdminService {
         s.styleCompositionTypeCd = b.styleCompositionTypeCd();
         s.pieceQty = b.pieceQty();
         s.taxationTypeCd = b.taxationTypeCd();
-        s.responsibleMdAdminId = b.responsibleMdAdminId();
+        s.responsibleMdAdminUserId = b.responsibleMdAdminUserId();
         s.saleStartAt = b.saleStartAt();
         s.saleEndAt = b.saleEndAt();
         s.displayStartAt = b.displayStartAt();

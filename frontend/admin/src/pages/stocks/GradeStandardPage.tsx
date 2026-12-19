@@ -151,7 +151,7 @@ function IssueDialog({ current, reasons, onClose, onDone }: { current: R; reason
   const m = useMutation({
     mutationFn: () => issueGrade({ applyStartDt: v.applyStartDt, safetyQty: Number(v.safetyQty || 0), reorderQty: nOrNull(v.reorderQty), storageSafetyQty: Number(v.storageSafetyQty || 0),
       storageReorderQty: nOrNull(v.storageReorderQty), reasonCd: v.reasonCd, reasonCn: v.reasonCn.trim() || null, reviewDueDt: v.reviewDueDt || null,
-      previousId: current.gradeStandardId, requestedAdminId: Number(v.requester) }),
+      previousId: current.gradeStandardId, requestedAdminUserId: Number(v.requester) }),
     onSettled: () => refresh("grades", "grade"),
     onSuccess: (r) => onDone(r.versionStatus === "CURRENT" ? `발행하고 오늘부터 적용했습니다 (현재고 ${num(r.defaultsAppliedStockCnt)}행).` : `${txt(r.applyStartDt)}부터 쓰는 버전을 예약했습니다.`, String(r.gradeStandardId)),
   });

@@ -580,7 +580,7 @@ public class WarehouseWorkService {
         if (!"INVOICE_ISSUED".equals(w.waybillStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태의 운송장만 포장 확인합니다. 지금 " + w.waybillStatusCd);
         w.packVerifiedAt = now();
-        w.packVerifiedAdminId = adminId;
+        w.packVerifiedAdminUserId = adminId;
         w.packVerificationMethodCd = methodCd;
         if (mapper.updatePackVerified(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
     }

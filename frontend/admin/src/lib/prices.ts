@@ -31,7 +31,7 @@ export type PriceRequestDetail = Row & {
   approvalStatusCd: string;
   approvalRequired: boolean;
   uploadFile?: boolean;   // 엑셀로 만든 요청이면 원본 파일이 있음 (IM-785 A)
-  requestedByAdminId: number;
+  requestedByAdminUserId: number;
   requestedByAdminNm: string | null;
   approvalBasis: Row[] | null;
   rows: Row[];

@@ -223,7 +223,7 @@ class StyleAdminTest {
         List<Map<String, Object>> hs = jdbc.queryForList("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", id);
         assertThat(hs).isNotEmpty().allSatisfy(h -> {
             assertThat(l(h.get("APPROVAL_STATUS_HIST_ID"))).isEqualTo(approval);
-            assertThat(l(h.get("APPROVED_BY_ADMIN_ID"))).isEqualTo(APPROVER);
+            assertThat(l(h.get("APPROVED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         });
 
         // 승인 뒤 나중 컬러 (PC-135 A, IM-184 A)
@@ -299,7 +299,7 @@ class StyleAdminTest {
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String body = """
-                {"brandId": 1, "seasonId": 4, "basic": {"styleNm": "울 카디건", "categoryId": 27, "targetGenderCd": "UNISEX", "responsibleMdAdminId": %s}}""";
+                {"brandId": 1, "seasonId": 4, "basic": {"styleNm": "울 카디건", "categoryId": 27, "targetGenderCd": "UNISEX", "responsibleMdAdminUserId": %s}}""";
         Login wh = login("wh.ich", 21);
         mvc.perform(wh.with(post("/api/admin/styles")).contentType(MediaType.APPLICATION_JSON).content(body.formatted("7")))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));

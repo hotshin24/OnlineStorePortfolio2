@@ -148,20 +148,20 @@
 
     <!-- 상태별 회원 수·등급 분포는 집계한 시각의 값이라 다시 계산하지 않는다 (IM-218 A) -->
     <select id="findMemberDiffs" resultType="string">
-        SELECT CONCAT(t.STAT_DT, ':', t.JOIN_SALES_CHANNEL_CD) FROM tmp_stat_member t
-          LEFT JOIN SYS_STAT_DAILY_MEMBER s ON s.STAT_DT = t.STAT_DT AND s.JOIN_SALES_CHANNEL_CD = t.JOIN_SALES_CHANNEL_CD
+        SELECT CONCAT(t.STAT_DT, ':', t.JOIN_CHANNEL_CD) FROM tmp_stat_member t
+          LEFT JOIN SYS_STAT_DAILY_MEMBER s ON s.STAT_DT = t.STAT_DT AND s.JOIN_CHANNEL_CD = t.JOIN_CHANNEL_CD
          WHERE s.STAT_DT IS NULL
             OR (s.JOIN_CNT, s.WITHDRAWAL_CONFIRMED_CNT, s.DORMANT_CONVERTED_CNT, s.DORMANT_RELEASED_CNT)
             &lt;&gt; (t.JOIN_CNT, t.WITHDRAWAL_CONFIRMED_CNT, t.DORMANT_CONVERTED_CNT, t.DORMANT_RELEASED_CNT)
-         ORDER BY t.STAT_DT, t.JOIN_SALES_CHANNEL_CD LIMIT #{max}
+         ORDER BY t.STAT_DT, t.JOIN_CHANNEL_CD LIMIT #{max}
     </select>
 
     <select id="findProductDiffs" resultType="string">
         SELECT CONCAT(t.SALES_DT, ':', t.SKU_ID) FROM tmp_prd_sales t
           LEFT JOIN PRD_SALES_DAILY_STAT s ON s.SALES_DT = t.SALES_DT AND s.SKU_ID = t.SKU_ID
          WHERE s.SALES_DT IS NULL
-            OR (s.STYLE_ID, s.STYLE_COLOR_ID, s.ORDER_QTY, s.ORDER_AMT, s.CANCEL_QTY, s.CANCEL_AMT)
-            &lt;&gt; (t.STYLE_ID, t.STYLE_COLOR_ID, t.ORDER_QTY, t.ORDER_AMT, t.CANCEL_QTY, t.CANCEL_AMT)
+            OR (s.STYLE_ID, s.STYLE_COLOR_ID, s.ORDER_QTY, s.ORDER_AMT, s.CANCELED_QTY, s.CANCEL_AMT)
+            &lt;&gt; (t.STYLE_ID, t.STYLE_COLOR_ID, t.ORDER_QTY, t.ORDER_AMT, t.CANCELED_QTY, t.CANCEL_AMT)
          ORDER BY t.SALES_DT, t.SKU_ID LIMIT #{max}
     </select>
 
@@ -172,10 +172,10 @@
     </select>
 
     <select id="findGradeSumDiffs" resultType="string">
-        SELECT CONCAT(s.STAT_DT, ':', s.JOIN_SALES_CHANNEL_CD) FROM SYS_STAT_DAILY_MEMBER s
+        SELECT CONCAT(s.STAT_DT, ':', s.JOIN_CHANNEL_CD) FROM SYS_STAT_DAILY_MEMBER s
          WHERE s.STAT_DT BETWEEN #{from} AND #{to}
            AND s.ACTIVE_MEMBER_CNT &lt;&gt; (SELECT COALESCE(SUM(CAST(v.N AS SIGNED)), 0) FROM JSON_TABLE(COALESCE(JSON_EXTRACT(s.GRADE_MEMBER_COUNT_JSON, '$.*'), JSON_ARRAY()), '$[*]' COLUMNS (N INT PATH '$')) v)
-         ORDER BY s.STAT_DT, s.JOIN_SALES_CHANNEL_CD LIMIT #{max}
+         ORDER BY s.STAT_DT, s.JOIN_CHANNEL_CD LIMIT #{max}
     </select>
 
     <!-- ⑥ 데이터 변경 대상 목록: 같은 (테이블, 컬럼)이 두 번, 또는 DB에 없는 컬럼 (SY-6 A) -->

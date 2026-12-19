@@ -240,7 +240,7 @@ export function TransferDetailPage() {
                   <td>{l.REASON_NOTE_CN ?? "-"}</td>
                   <td>
                     {l.ADMIN_NM ?? `${l.CREATED_BY_TYPE_CD} ${l.CREATED_BY}`}
-                    {l.APPROVED_ADMIN_ID && <div className={styles.muted}>승인 관리자 {l.APPROVED_ADMIN_ID}</div>}
+                    {l.APPROVED_ADMIN_USER_ID && <div className={styles.muted}>승인 관리자 {l.APPROVED_ADMIN_USER_ID}</div>}
                   </td>
                 </tr>
               ))}

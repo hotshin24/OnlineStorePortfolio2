@@ -24,10 +24,10 @@
     <insert id="insertPlan" useGeneratedKeys="true" keyProperty="inboundPlanId">
         INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, STOCK_ID, FROM_STOCK_ID, SKU_ID, INBOUND_ROUND_NO, INBOUND_PLAN_STATUS_CD,
                                       PLANNED_DT, FIRST_PLANNED_DT, PLANNED_QTY, INITIAL_PLANNED_QTY, RECEIVED_QTY, TRANSFER_SHIPPED_QTY,
-                                      COMMITTED_QTY, INSPECTED_NORMAL_QTY, INSPECTED_DEFECTIVE_QTY, OWNER_ADMIN_ID, OWNER_ASSIGNED_AT, ROW_VER,
+                                      COMMITTED_QTY, INSPECTED_NORMAL_QTY, INSPECTED_DEFECTIVE_QTY, OWNER_ADMIN_USER_ID, OWNER_ASSIGNED_AT, ROW_VER,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES ('TRANSFER', #{stockId}, #{fromStockId}, #{skuId}, #{inboundRoundNo}, 'PLANNED',
-                #{plannedDt}, #{plannedDt}, #{plannedQty}, #{plannedQty}, 0, 0, 0, 0, 0, #{ownerAdminId}, #{ownerAssignedAt}, 0,
+                #{plannedDt}, #{plannedDt}, #{plannedQty}, #{plannedQty}, 0, 0, 0, 0, 0, #{ownerAdminUserId}, #{ownerAssignedAt}, 0,
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -36,7 +36,7 @@
         p.INBOUND_ROUND_NO, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_CLOSE_REASON_CD, p.PLANNED_DT, p.FIRST_PLANNED_DT, p.DELAY_REASON_CD,
         p.LAST_PLANNED_DT_CHANGED_AT, p.TRANSFER_ARRIVAL_DUE_AT, p.PLANNED_QTY, p.INITIAL_PLANNED_QTY, p.RECEIVED_QTY, p.TRANSFER_SHIPPED_QTY,
         p.COMMITTED_QTY, p.INSPECTED_NORMAL_QTY, p.INSPECTED_DEFECTIVE_QTY, p.CLOSED_AT, p.UNRECEIVED_CANCELED_QTY, p.ROLLED_OVER_QTY,
-        p.TRANSFER_LOST_QTY, p.QTY_SETTLED_AT, p.FIRST_RECEIVED_AT, p.LAST_RECEIVED_AT, p.INSPECTION_COMPLETED_AT, p.OWNER_ADMIN_ID,
+        p.TRANSFER_LOST_QTY, p.QTY_SETTLED_AT, p.FIRST_RECEIVED_AT, p.LAST_RECEIVED_AT, p.INSPECTION_COMPLETED_AT, p.OWNER_ADMIN_USER_ID,
         p.OWNER_ASSIGNED_AT, p.ROW_VER,
         (SELECT l.CREATED_AT FROM INV_STOCK_LEDGER l WHERE l.LEDGER_KEY_VAL = CONCAT('TRANSFER_OUT:', p.INBOUND_PLAN_ID, ':', p.FROM_STOCK_ID)) AS SHIPPED_AT
           FROM INV_INBOUND_PLAN p
@@ -242,8 +242,8 @@
     <!-- 이동 중 분실 정리의 현장 발견 예외 (구현 IM-287 A): 결론을 낸 뒤 만들어 바로 조정 완료 -->
     <insert id="insertAdjustedException" useGeneratedKeys="true" keyProperty="stockExceptionId">
         INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, HANDLING_CN,
-                                         HANDLED_ADMIN_ID, HANDLED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES ('FIELD_DISCOVERY', #{stockId}, 'ADJUSTED', #{detectedAt}, #{handlingCn}, #{handledAdminId}, #{detectedAt}, 0,
+                                         PROCESSED_ADMIN_USER_ID, PROCESSED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('FIELD_DISCOVERY', #{stockId}, 'ADJUSTED', #{detectedAt}, #{handlingCn}, #{processedAdminUserId}, #{detectedAt}, 0,
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 

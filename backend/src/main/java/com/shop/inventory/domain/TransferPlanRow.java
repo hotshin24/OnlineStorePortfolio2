@@ -36,7 +36,7 @@ public class TransferPlanRow extends Audited {
     public LocalDateTime firstReceivedAt;
     public LocalDateTime lastReceivedAt;
     public LocalDateTime inspectionCompletedAt;
-    public Long ownerAdminId;
+    public Long ownerAdminUserId;
     public LocalDateTime ownerAssignedAt;
     public long rowVer;
     /** 출발 일시 (출발 원장 시각, 행에 두지 않음 IC-438 B) */

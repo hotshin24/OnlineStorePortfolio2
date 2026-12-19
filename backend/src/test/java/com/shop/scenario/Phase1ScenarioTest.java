@@ -173,7 +173,7 @@ class Phase1ScenarioTest {
     }
 
     private Map<String, Object> basic(Long rowVersion, LocalDateTime saleStart) {
-        Map<String, Object> b = new HashMap<>(Map.of("styleNm", "울 카디건", "categoryId", 27, "targetGenderCd", "UNISEX", "responsibleMdAdminId", 7));
+        Map<String, Object> b = new HashMap<>(Map.of("styleNm", "울 카디건", "categoryId", 27, "targetGenderCd", "UNISEX", "responsibleMdAdminUserId", 7));
         if (rowVersion != null) b.put("rowVersionNo", rowVersion);
         if (saleStart != null) {
             b.put("saleStartAt", saleStart.toString());

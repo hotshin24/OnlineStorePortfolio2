@@ -15,7 +15,7 @@ public class WarehouseRow extends Audited {
     public String representativePhoneNumberVal;
     public String carrierCustomerCd;
     public String carrierPickupBranchCd;
-    public Long responsibleAdminId;
+    public Long responsibleAdminUserId;
     public String useYn;
     public LocalDateTime useStatusChangedAt;
 }

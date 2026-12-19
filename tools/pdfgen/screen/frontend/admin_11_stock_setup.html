@@ -102,7 +102,7 @@ config/menu.ts INV_STOCK also += &quot;/opening-stocks&quot; · layout/RequireMe
 │       card 개정 dl 직전 버전 (누르면 그 버전) · 사유 · 작성 (요청) · 승인 · NONE 예약이면 [시작 전 취소] (APPROVE)
 └─ 창: IssueDialog 적용 시작일 (오늘 이후, 오늘이면 바로 적용) · 수량 4칸 · [영향 미리 보기] → GET …/preview
          (&quot;바뀔 현재고 n행 · 새로 품절 n SKU · 품절이 풀리는 SKU n&quot;) · 개정 사유 · 상세 (기타면 필수) · 재검토 예정일
-         · RequesterField (공용, 요청 관리자 필수, 본인 제외) → POST /api/admin/stock-grade-standards {…, previousId, requestedAdminId} 201
+         · RequesterField (공용, 요청 관리자 필수, 본인 제외) → POST /api/admin/stock-grade-standards {…, previousId, requestedAdminUserId} 201
        CancelDialog 사유 1~300자 → POST …/{id}/cancel
 
 lib/stockSetup.ts (새) useWarehouseOptions·fetchWarehouses·fetchWarehouse·fetchLocations·updateWarehouse·warehouseAct·addLocation·changeUsage

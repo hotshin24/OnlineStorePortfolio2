@@ -70,7 +70,7 @@ public class StockExceptionService {
         ReconExceptionWrite w = new ReconExceptionWrite();
         w.stockExceptionId = id;
         w.statusCd = kind.name();
-        w.handledAdminId = Long.parseLong(a.id());
+        w.processedAdminUserId = Long.parseLong(a.id());
         w.handlingCn = cn;
         w.rowVer = rowVer;
         w.now = LocalDateTime.now(clock);

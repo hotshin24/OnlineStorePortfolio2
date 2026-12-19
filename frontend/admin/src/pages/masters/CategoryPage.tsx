@@ -20,7 +20,7 @@ function specs(o: MasterOptions | undefined): Record<string, Spec[]> {
     criteria: [
       { key: "classificationCriteriaCn", label: "포함 기준", type: "area", maxLength: 333 },
       { key: "classificationExclusionCn", label: "제외·혼동 안내", type: "area", maxLength: 333 },
-      { key: "responsibleAdminId", label: "담당 관리자", type: "admin", list: adminList(o) },
+      { key: "responsibleAdminUserId", label: "담당 관리자", type: "admin", list: adminList(o) },
       { key: "sortSn", label: "정렬", type: "int" },
     ],
     attrs: [

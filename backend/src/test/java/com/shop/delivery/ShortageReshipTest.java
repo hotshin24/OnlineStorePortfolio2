@@ -307,7 +307,7 @@ class ShortageReshipTest {
         assertThat(wi).containsEntry("CONFIRMED_SHORTAGE_QTY", 1).containsEntry("PREVIOUS_CONFIRMED_SHORTAGE_QTY", 0)
                 .containsEntry("SHORTAGE_CAUSE_CD", "WAREHOUSE_OMISSION").containsEntry("SHORTAGE_CONFIRMED_AT", LocalDateTime.of(2026, 12, 7, 12, 0))
                 .containsEntry("SHORTAGE_CONFIRM_BASIS_DESC", "고객 전화: 박스 안 1벌 없음");
-        assertThat(l(wi.get("SHORTAGE_CONFIRMED_ADMIN_ID"))).isEqualTo(7);
+        assertThat(l(wi.get("SHORTAGE_CONFIRMED_ADMIN_USER_ID"))).isEqualTo(7);
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("DELIVERED_AT", null);
         Map<String, Object> h = itemHist(s.orderItemId()).getLast();
         assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "DELIVERED").containsEntry("NEW_STATUS_CD", "SHIPPED")

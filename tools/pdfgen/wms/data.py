@@ -62,13 +62,13 @@ table(t='SCM_WAREHOUSE', ko='창고', en='Warehouse',
   ('CARRIER_PICKUP_BRANCH_CD','택배사 집화 영업소 코드','Carrier Pickup Branch Code','VARCHAR(30)','Y','','','관할 집화 영업소 (WC-5 A). [확인 필요: 택배사 계약]'),
  ]),
  ('담당', [
-  ('RESPONSIBLE_ADMIN_ID','창고 운영 담당 관리자 식별 번호','Warehouse Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}',
+  ('RESPONSIBLE_ADMIN_USER_ID','창고 운영 담당 관리자 식별 번호','Warehouse Responsible Administrator Identifier',ID,'Y','',f'FK → {ADM}',
    '창고 운영 책임자 한 명. 재고 대사 차이·예외 알림을 받는다. 권한 범위(누가 어느 창고 작업을 하는지)는 관리자 담당 범위 매핑이 맡는다(선행 16). 상품 마스터와 같은 이름 (WC-3 A, 상품 PC-229 A). 변경 기록은 감사 로그.'),
  ]),
  ],
  idx=['UK `UK_SCM_WAREHOUSE_WAREHOUSE_CD` (`WAREHOUSE_CD`) (재사용 금지, WC-1 A)',
       'UK 함수 인덱스: `UK_SCM_WAREHOUSE_ACTIVE_FULFILLMENT` `((CASE WHEN WAREHOUSE_ROLE_CD = \'FULFILLMENT\' AND USE_YN = \'Y\' AND DELETED_AT IS NULL THEN 1 END))` (사용 중인 출고 센터 1곳, 재고 IC-351 B, IC-368 A, MY-8 A)',
-      'IX `IX_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_ID` (`RESPONSIBLE_ADMIN_ID`, FK)'],
+      'IX `IX_SCM_WAREHOUSE_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`, FK)'],
  check=['창고 역할이 보관 센터이면 `CUSTOMER_SHIPMENT_YN = \'N\'` (재고 IC-351 B)',
         '`CUSTOMER_SHIPMENT_YN = \'Y\'`이면 `CARRIER_CUSTOMER_CD IS NOT NULL` (WC-5 A). 고객 출고가 N이면 NULL이어도 된다 (창고 이동 박스를 택배로 보내면 채움)'])
 
@@ -267,7 +267,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '4개 모두 후보 (`SCM_WAREHOUSE`, `SCM_LOCATION`, `SCM_FREEBIE_ITEM`, `SCM_SUPPLY_ITEM`). 재고·배송이 창고·로케이션 이름으로 FK를 걸고 있어, 바꾸면 두 도메인 정의서·ERD를 함께 고친다. 사은품·운영자재 마스터는 재고·배송·주문·프로모션이 FK 예정으로 가리킨다 (WC-103 A).', '테이블 4개'),
  ('택배사 계약 값', '택배사 고객 코드·집화 영업소 코드의 형식·자리수는 택배사 계약 뒤 확인한다 (WC-5 A). 배송 `CONFIRM`의 택배사 계약·API 항목과 함께 본다.', '`CARRIER_CUSTOMER_CD`, `CARRIER_PICKUP_BRANCH_CD`'),
- ('관리자 FK [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): `SYS_ADMIN_USER.ADMIN_USER_ID` FK로 정했다 (관리자 AD-1 A).', '`RESPONSIBLE_ADMIN_ID`'),
+ ('관리자 FK [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): `SYS_ADMIN_USER.ADMIN_USER_ID` FK로 정했다 (관리자 AD-1 A).', '`RESPONSIBLE_ADMIN_USER_ID`'),
  ('사은품 KC 인증 의무', '인증 대상 사은품의 무상 증정이 전안법·어린이제품법의 "유통"(판매·대여)에 들어가 표시·인증 확인 의무가 생기는지 [확인 필요: 법무]. 지금은 인증번호 칸 하나만 두고 필수 여부는 앱 검사로 둔다 (WC-196 A). 상품정보 고시 칸은 두지 않기로 닫음 (WC-195 A).', '`SCM_FREEBIE_ITEM` `KC_CERTIFICATION_NO`'),
  ('사은품 부가가치세·비용 계정', '사은품 증정분 부가가치세 [확인 필요: 세무](프로모션 법률 검토), 사은품 출고 원장의 비용 계정(`ATTR1` [확인 필요: 판촉비 등])은 정산 반영 때 정한다 (WC-121 A, WC-122 A).', '`SCM_FREEBIE_ITEM`, 재고 사은품 원장'),
  ('운영자재 종류 값', '종류 9개는 [제안]이다. 운영하며 Flyway로 늘린다 (WC-114 A).', '`SUPPLY_ITEM_TYPE_CD`'),
@@ -275,7 +275,7 @@ CONFIRM = [
 ]
 
 # 데이터 변경 로그 대상 (시스템 SY-69 A, 2026-12-13): 옛 값이 `SYS_DATA_CHANGE_LOG`에 남는 창고 컬럼의 설명 끝에 표시한다 (대상 목록의 원본은 sys/data.py DCT_LATE10)
-_DCL = ('USE_YN', 'RESPONSIBLE_ADMIN_ID', 'WAYBILL_SENDER_NM', 'POSTAL_CODE_VAL', 'ROAD_ADDR', 'DETAIL_ADDR', 'REPRESENTATIVE_PHONE_NUMBER_VAL')
+_DCL = ('USE_YN', 'RESPONSIBLE_ADMIN_USER_ID', 'WAYBILL_SENDER_NM', 'POSTAL_CODE_VAL', 'ROAD_ADDR', 'DETAIL_ADDR', 'REPRESENTATIVE_PHONE_NUMBER_VAL')
 for _g, _cs in next(_t for _t in T if _t['t'] == 'SCM_WAREHOUSE')['cols']:
     for _i, _c in enumerate(_cs):
         if _c[0] in _DCL: _cs[_i] = tuple(_c[:7]) + (_c[7] + ' 데이터 변경 로그 대상 (SY-69 A).',) + tuple(_c[8:])

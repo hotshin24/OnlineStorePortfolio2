@@ -133,7 +133,7 @@ class GradeStandardTest {
         Map<String, Object> r = publish(in(today(), 5, null, 0, null));
         assertThat(r.get("versionStatus")).isEqualTo("CURRENT");
         assertThat(r.get("createdBy")).isEqualTo("21");
-        assertThat(r.get("approvedAdminId")).isEqualTo(1L);
+        assertThat(r.get("approvedAdminUserId")).isEqualTo(1L);
         assertThat(((Number) r.get("defaultsAppliedStockCnt")).longValue()).isEqualTo(((Number) pv.get("changedStockCnt")).longValue()).isPositive();
         assertThat(stock(ICH)).isEqualTo("5:NULL:0:OUT");
         assertThat(stock(BSN)).startsWith("0:NULL:");
@@ -269,12 +269,12 @@ class GradeStandardTest {
                 .andExpect(jsonPath("$.detail").value("필수 값이 없습니다: safetyQty"));
         mvc.perform(ich.with(get(url + "/preview?safetyQty=5&storageSafetyQty=0"))).andExpect(status().isOk()).andExpect(jsonPath("$.newSoldOutSkuCnt").isNumber());
         String body = "{\"applyStartDt\": \"" + today().plusDays(3) + "\", \"safetyQty\": 4, \"reorderQty\": 6, \"storageSafetyQty\": 0, \"reasonCd\": \"DEFAULT_QTY_CHANGE\","
-                + " \"previousId\": 4, \"requestedAdminId\": %s}";
+                + " \"previousId\": 4, \"requestedAdminUserId\": %s}";
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("21"))).andExpect(status().isForbidden());
         mvc.perform(root.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("null"))).andExpect(status().isBadRequest());
         mvc.perform(root.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("7"))).andExpect(status().isBadRequest());
         mvc.perform(root.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("21"))).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.versionStatus").value("SCHEDULED")).andExpect(jsonPath("$.approvedAdminId").value(1));
+                .andExpect(jsonPath("$.versionStatus").value("SCHEDULED")).andExpect(jsonPath("$.approvedAdminUserId").value(1));
         long id = max("STOCK_GRADE_STANDARD_ID", "INV_STOCK_GRADE_STANDARD");
         mvc.perform(ich.with(post(url + "/" + id + "/cancel")).contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"오입력\"}")).andExpect(status().isForbidden());
         mvc.perform(root.with(post(url + "/" + id + "/cancel")).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());

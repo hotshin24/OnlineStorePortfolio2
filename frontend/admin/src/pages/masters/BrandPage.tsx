@@ -25,7 +25,7 @@ function specs(o: MasterOptions | undefined, slugLocked: boolean): Record<string
       { key: "brandNm", label: "이름", type: "text", maxLength: 33, required: true },
       { key: "brandEnglishNm", label: "영문 이름", type: "text", maxLength: 100, required: true },
       { key: "brandShortNm", label: "짧은 이름", type: "text", maxLength: 16 },
-      { key: "responsibleAdminId", label: "담당 관리자 (로고·고시·안내 책임)", type: "admin", list: adminList(o) },
+      { key: "responsibleAdminUserId", label: "담당 관리자 (로고·고시·안내 책임)", type: "admin", list: adminList(o) },
       { key: "sortSn", label: "정렬", type: "int" },
     ],
     notice: [

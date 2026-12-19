@@ -742,8 +742,8 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
  ]),
  ('적용·사용', [
   yn('USE_YN','사용 여부','Use Flag','Y','장애 때 라우팅 행을 끈다 (7-5 A). 다른 유형 행은 그대로 둔다.'),
-  ('EFFECTIVE_START_AT','적용 시작 일시','Effective Start At',TS,'Y','','','라우팅·카드사 계약 행은 NOT NULL, 코드 대응 행은 NULL. 시작 포함 (PYC-99 B).'),
-  ('EFFECTIVE_END_AT','적용 종료 일시','Effective End At',TS,'Y','','','NULL이면 계속. 종료 미포함 (PYC-99 B).'),
+  ('APPLY_START_AT','적용 시작 일시','Effective Start At',TS,'Y','','','라우팅·카드사 계약 행은 NOT NULL, 코드 대응 행은 NULL. 시작 포함 (PYC-99 B).'),
+  ('APPLY_END_AT','적용 종료 일시','Effective End At',TS,'Y','','','NULL이면 계속. 종료 미포함 (PYC-99 B).'),
  ]),
  ('라우팅', [
   cd('ROUTING_SCOPE_CD','PG 라우팅 적용 범위 코드','PG Routing Scope Code','Y','라우팅 행만 NOT NULL. 수단 지정(주문서에서 고른 수단) / 통합 결제창(PG 창 안에서 수단을 고름, 수단·간편결제사 NULL, MID 용도 일반) (PYC-100 A, PYC-79 B).'),
@@ -770,17 +770,17 @@ table(t='PAY_PG_SETTING', ko='PG 설정 (라우팅·카드사 계약·코드 대
  ]),
  ],
  idx=['IX 라우팅 조회 (함수 인덱스: 라우팅이고 사용 중이며 삭제되지 않은 행만 (`ROUTING_SCOPE_CD`, `PAYMENT_METHOD_CD`, `EASY_PAY_PROVIDER_CD`, `PRIORITY_SN`), PYC-99 B)',
-      'IX 카드사 계약 조회 (함수 인덱스: 카드사 계약 행만 (`CARD_COMPANY_CD`, `EFFECTIVE_START_AT`))',
+      'IX 카드사 계약 조회 (함수 인덱스: 카드사 계약 행만 (`CARD_COMPANY_CD`, `APPLY_START_AT`))',
       'UK 받는 방향 (함수 UK: 코드 대응이고 삭제되지 않은 행만 값. `UNIQUE ((CASE WHEN PG_SETTING_TYPE_CD = \'CODE_MAPPING\' AND DELETED_AT IS NULL THEN PG_CD END), (CASE … THEN PG_CODE_GROUP_CD END), (CASE … THEN PG_CODE_VAL END))`, 세 칸의 조건은 같다, PYC-2 B, PYC-150 A)',
       'UK 보내는 방향 (함수 UK: 코드 대응이고 `OUTBOUND_USE_YN` = Y이며 삭제되지 않은 행만 값. `UNIQUE ((CASE WHEN PG_SETTING_TYPE_CD = \'CODE_MAPPING\' AND OUTBOUND_USE_YN = \'Y\' AND DELETED_AT IS NULL THEN PG_CD END), (CASE … THEN PG_CODE_GROUP_CD END), (CASE … THEN STANDARD_CODE_VAL END))`, 세 칸의 조건은 같다, PYC-2 B, PYC-150 A)'],
- check=['`PG_SETTING_TYPE_CD` = `ROUTING`이면 `PG_CD`, `ROUTING_SCOPE_CD`, `PG_MID_VAL`, `MID_PURPOSE_CD`, `PRIORITY_SN`, `EFFECTIVE_START_AT` NOT NULL이고 `PRIORITY_SN` >= 1, 카드사 계약·코드 대응 컬럼은 모두 NULL (PYC-99 B)',
-        '`PG_SETTING_TYPE_CD` = `CARD_CONTRACT`이면 `CARD_COMPANY_CD`, `SETTLEMENT_METHOD_CD`, `EFFECTIVE_START_AT` NOT NULL, `PG_CD`와 라우팅·코드 대응 컬럼은 모두 NULL (PYC-99 B, PYC-1 B)',
+ check=['`PG_SETTING_TYPE_CD` = `ROUTING`이면 `PG_CD`, `ROUTING_SCOPE_CD`, `PG_MID_VAL`, `MID_PURPOSE_CD`, `PRIORITY_SN`, `APPLY_START_AT` NOT NULL이고 `PRIORITY_SN` >= 1, 카드사 계약·코드 대응 컬럼은 모두 NULL (PYC-99 B)',
+        '`PG_SETTING_TYPE_CD` = `CARD_CONTRACT`이면 `CARD_COMPANY_CD`, `SETTLEMENT_METHOD_CD`, `APPLY_START_AT` NOT NULL, `PG_CD`와 라우팅·코드 대응 컬럼은 모두 NULL (PYC-99 B, PYC-1 B)',
         '`PG_SETTING_TYPE_CD` = `CODE_MAPPING`이면 `PG_CD`, `PG_CODE_GROUP_CD`, `PG_CODE_VAL`, `STANDARD_CODE_VAL`, `OUTBOUND_USE_YN` NOT NULL, 적용 기간과 라우팅·카드사 계약 컬럼은 모두 NULL (PYC-99 B, PYC-2 B)',
         '`ROUTING_SCOPE_CD` = `PAYMENT_METHOD`이면 `PAYMENT_METHOD_CD` NOT NULL. `PG_WINDOW`이면 `PAYMENT_METHOD_CD`, `EASY_PAY_PROVIDER_CD` NULL이고 `MID_PURPOSE_CD` = `GENERAL` (PYC-100 A)',
         '`PAYMENT_METHOD_CD` = `EASY_PAY` ⇔ `EASY_PAY_PROVIDER_CD` NOT NULL (수단 NULL이면 간편결제사도 NULL)',
         '라우팅 행이면 `PAYMENT_METHOD_CD` = `ONE_CLICK` ⇔ `MID_PURPOSE_CD` = `BILLING`. 수단이 NULL(통합 결제창)이면 `BILLING`일 수 없다. 결제 행의 같은 CHECK와 짝이다 (PYC-104 A, 2-6 A)',
         '`SETTLEMENT_METHOD_CD` = `CARD_DIRECT` ⇔ `CARD_MERCHANT_NO` NOT NULL',
-        '`EFFECTIVE_END_AT` IS NULL OR `EFFECTIVE_END_AT` > `EFFECTIVE_START_AT` (종료 NULL이면 통과)',
+        '`APPLY_END_AT` IS NULL OR `APPLY_END_AT` > `APPLY_START_AT` (종료 NULL이면 통과)',
         '같은 카드사의 계약 기간은 겹치지 않음 (애플리케이션 검사)',
         '라우팅 우선순위 중복과 카드사 계약 기간 겹침은 행이 아직 없는 키에서도 두 등록이 함께 통과하지 않도록, 등록·수정 트랜잭션이 업무 키 이름 잠금 '
         '`GET_LOCK(\'이름\', 대기 초)`(이름 `PAY_PG_SETTING:ROUTING:{범위}:{수단}:{간편결제사}` 또는 `PAY_PG_SETTING:CARD_CONTRACT:{카드사}`, 64자를 넘으면 `PAY_PG_SETTING:` + 키의 SHA-256 앞 40자)을 잡은 뒤 검사하고 저장한다. '
@@ -1523,7 +1523,7 @@ for _t, _c in [('PAY_PAYMENT_CANCEL', 'REFUND_REQUEST_ID'), ('PAY_POINT_LEDGER',
                ('PAY_DEPOSIT_LEDGER', 'ORIGINAL_DEPOSIT_LEDGER_ID'), ('PAY_CASH_RECEIPT', 'PREVIOUS_CASH_RECEIPT_ID'), ('PAY_TAX_INVOICE', 'ORIGINAL_TAX_INVOICE_ID')]:
     next(x for x in T if x['t'] == _t)['idx'].append(f'IX `IX_{_t}_{_c}` (FK, PYC-165 B)')
 # 1차 확정(`pay/render.py`의 `P1_CONFIRMED`) 뒤 이름·뜻이 바뀐 1차 코드 값: 값 행 확정 칸을 비운다 (2026-12-05 PYC-190 A, 키 (테이블, 컬럼, 값))
-UNCONFIRMED_COLS = {('PAY_PAYMENT_CANCEL_DETAIL', c) for c in ('TRANSFER_REFERENCE_NO', 'TRANSFER_STARTED_AT')}  # 1차 확정 뒤 더함 (2026-12-12 PYC-212 A). 2026-12-05 PYC-195 A로 PG_CODE_GROUP_CD(PYC-192 A) 확정 (전 값은 git 이력)
+UNCONFIRMED_COLS = {('PAY_PAYMENT_CANCEL_DETAIL', c) for c in ('TRANSFER_REFERENCE_NO', 'TRANSFER_STARTED_AT')} | {('PAY_PG_SETTING', c) for c in ('APPLY_START_AT', 'APPLY_END_AT')}  # 1차 확정 뒤 더함 (2026-12-12 PYC-212 A). 2026-12-05 PYC-195 A로 PG_CODE_GROUP_CD(PYC-192 A) 확정 (전 값은 git 이력)
 # 값 단위 차수 (2026-12-06 PYC-202 A): 1차 테이블 컬럼의 값 중 2차부터 쓰는 값. 정의서 차수 칸과 1차 확정 체크가 이것을 따른다 (키 (테이블, 컬럼, 값))
 PHASE_VAL = {('PAY_PAYMENT_CANCEL_DETAIL', 'REFUND_DEDUCTION_REASON_CD', v): '2차' for v in ('RETURN_SHIPPING_FEE', 'FREEBIE_NOT_RETURNED', 'MULTIPLE')}
 PHASE_VAL.update({(t, c, 'GIFT_CERTIFICATE'): '2차' for t, c in (('PAY_PAYMENT', 'PAYMENT_METHOD_CD'), ('PAY_PG_SETTING', 'PAYMENT_METHOD_CD'), ('PAY_PG_API_LOG', 'PAYMENT_METHOD_SCOPE_CD'), ('PAY_PG_METRIC_5MIN', 'PAYMENT_METHOD_SCOPE_CD'))})  # PYC-216 A (2026-12-13)

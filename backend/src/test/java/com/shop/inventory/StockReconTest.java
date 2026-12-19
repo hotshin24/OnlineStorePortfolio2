@@ -229,8 +229,8 @@ class StockReconTest {
         assertError(() -> as(21, () -> exceptions.close(c3.stockExceptionId, Close.NO_ADJUSTMENT, " ", c3.rowVer)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
         StockExceptionView done = as(21, () -> exceptions.close(sig.stockExceptionId, Close.RESOLVED, "운송사 확인, 12-09 도착 예정", sig.rowVer));
         assertThat(done.stockExceptionStatusCd).isEqualTo("RESOLVED");
-        assertThat(done.handledAdminId).isEqualTo(21L);
-        assertThat(done.handledAt).isEqualTo(DAY4);
+        assertThat(done.processedAdminUserId).isEqualTo(21L);
+        assertThat(done.processedAt).isEqualTo(DAY4);
         assertError(() -> as(21, () -> exceptions.close(sig.stockExceptionId, Close.RESOLVED, "다시", done.rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
     }
 

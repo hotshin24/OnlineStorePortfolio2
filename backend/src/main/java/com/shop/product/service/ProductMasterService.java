@@ -52,7 +52,7 @@ public class ProductMasterService {
     // ---------------------------------------------------------------- 칸 허용 목록
 
     static final Map<String, Field> BRAND_FIELDS = fields(
-            "BRAND_NM", Kind.STR, "BRAND_ENGLISH_NM", Kind.STR, "BRAND_SHORT_NM", Kind.STR, "RESPONSIBLE_ADMIN_ID", Kind.ID, "SORT_SN", Kind.INT,
+            "BRAND_NM", Kind.STR, "BRAND_ENGLISH_NM", Kind.STR, "BRAND_SHORT_NM", Kind.STR, "RESPONSIBLE_ADMIN_USER_ID", Kind.ID, "SORT_SN", Kind.INT,
             "QUALITY_ASSURANCE_STANDARD_CN", Kind.STR, "AFTER_SERVICE_MANAGER_NM", Kind.STR, "AFTER_SERVICE_PHONE_NO", Kind.STR,
             "AFTER_SERVICE_EMAIL_VAL", Kind.STR, "AFTER_SERVICE_HOURS_CN", Kind.STR, "AFTER_SERVICE_REQUEST_URL", Kind.STR,
             "AFTER_SERVICE_ACCEPTANCE_GUIDE_CN", Kind.STR, "QUALITY_ASSURANCE_POLICY_URL", Kind.STR,
@@ -66,7 +66,7 @@ public class ProductMasterService {
     static final List<String> PLAN = List.of("FIRST_RELEASE_TARGET_DT", "LAST_RELEASE_TARGET_DT", "SEASON_OFF_START_DT", "SEASON_OFF_END_DT",
             "POST_SEASON_STOCK_REVIEW_DT", "RELEASE_PLAN_CN", "TARGET_NET_SALES_AMT", "TARGET_SELL_THROUGH_RT", "TARGET_GROSS_MARGIN_RT");
     static final Map<String, Field> SEASON_FIELDS = fields(
-            "SEASON_NM", Kind.STR, "SEASON_ENGLISH_NM", Kind.STR, "RESPONSIBLE_ADMIN_ID", Kind.ID, "SEASON_START_DT", Kind.DATE, "SEASON_END_DT", Kind.DATE,
+            "SEASON_NM", Kind.STR, "SEASON_ENGLISH_NM", Kind.STR, "RESPONSIBLE_ADMIN_USER_ID", Kind.ID, "SEASON_START_DT", Kind.DATE, "SEASON_END_DT", Kind.DATE,
             "STYLE_NO_ISSUE_UNTIL_DT", Kind.DATE, "SEASON_PLAN_DUE_DT", Kind.DATE, "USE_YN", Kind.YN,
             "FIRST_RELEASE_TARGET_DT", Kind.DATE, "LAST_RELEASE_TARGET_DT", Kind.DATE, "SEASON_OFF_START_DT", Kind.DATE, "SEASON_OFF_END_DT", Kind.DATE,
             "POST_SEASON_STOCK_REVIEW_DT", Kind.DATE, "RELEASE_PLAN_CN", Kind.STR, "TARGET_NET_SALES_AMT", Kind.DEC,
@@ -75,7 +75,7 @@ public class ProductMasterService {
 
     static final List<String> SMALL_ONLY = List.of("SIZE_MEASUREMENT_PART_JSON", "REQUIRED_DETAIL_ATTRIBUTE_JSON", "DEFAULT_BOX_SIZE_CD");
     static final Map<String, Field> CATEGORY_FIELDS = fields(
-            "CLASSIFICATION_CRITERIA_CN", Kind.STR, "CLASSIFICATION_EXCLUSION_CN", Kind.STR, "RESPONSIBLE_ADMIN_ID", Kind.ID,
+            "CLASSIFICATION_CRITERIA_CN", Kind.STR, "CLASSIFICATION_EXCLUSION_CN", Kind.STR, "RESPONSIBLE_ADMIN_USER_ID", Kind.ID,
             "NEXT_REVIEW_DUE_DT", Kind.DATE, "SORT_SN", Kind.INT,
             "SIZE_MEASUREMENT_PART_JSON", Kind.JSON, "REQUIRED_DETAIL_ATTRIBUTE_JSON", Kind.JSON, "DEFAULT_BOX_SIZE_CD", Kind.STR);
 
@@ -84,7 +84,7 @@ public class ProductMasterService {
             "REFERENCE_LAB_L_VAL", "REFERENCE_LAB_A_VAL", "REFERENCE_LAB_B_VAL", "COLOR_MEASUREMENT_CONDITION_CD");
     static final Map<String, Field> COLOR_FIELDS = fields(
             "COLOR_CD", Kind.STR, "COLOR_NM", Kind.STR, "COLOR_ENGLISH_NM", Kind.STR, "COLOR_FAMILY_CD", Kind.STR, "COLOR_PALETTE_TYPE_CD", Kind.STR,
-            "COLOR_LIGHTNESS_BAND_CD", Kind.STR, "COLOR_SATURATION_BAND_CD", Kind.STR, "COLOR_UNDERTONE_CD", Kind.STR, "RESPONSIBLE_ADMIN_ID", Kind.ID,
+            "COLOR_LIGHTNESS_BAND_CD", Kind.STR, "COLOR_SATURATION_BAND_CD", Kind.STR, "COLOR_UNDERTONE_CD", Kind.STR, "RESPONSIBLE_ADMIN_USER_ID", Kind.ID,
             "COLOR_HEX_VAL", Kind.STR, "EXTERNAL_COLOR_STANDARD_CD", Kind.STR, "EXTERNAL_COLOR_REFERENCE_NO", Kind.STR,
             "REFERENCE_LAB_L_VAL", Kind.DEC, "REFERENCE_LAB_A_VAL", Kind.DEC, "REFERENCE_LAB_B_VAL", Kind.DEC, "COLOR_MEASUREMENT_CONDITION_CD", Kind.STR,
             "REFERENCE_SWATCH_IMAGE_URL", Kind.STR, "REFERENCE_SWATCH_STORAGE_LOCATION_CN", Kind.STR, "REFERENCE_SWATCH_VERIFIED_AT", Kind.STR,
@@ -282,7 +282,7 @@ public class ProductMasterService {
             if (Set.of("CLOSED", "CANCELLED").contains(status)) throw state("운영 마감·기획 취소 시즌의 계획은 고칠 수 없습니다 (IM-486 A).");
             boolean planning = "PLANNING".equals(status);
             sets.put("SEASON_PLAN_CONFIRMED_AT", planning ? null : now);
-            sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_ID", planning ? null : adminId);
+            sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID", planning ? null : adminId);
         }
         apply(SEASON, "SEASON_ID", id, r, sets, null, now);
     }
@@ -296,7 +296,7 @@ public class ProductMasterService {
         if (Set.of("CLOSED", "CANCELLED").contains(str(r, "SEASON_STATUS_CD"))) throw state("운영 마감·기획 취소 시즌은 계획을 확정하지 않습니다.");
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("SEASON_PLAN_CONFIRMED_AT", now);
-        sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_ID", adminId);
+        sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID", adminId);
         apply(SEASON, "SEASON_ID", id, r, sets, null, now);
     }
 
@@ -370,7 +370,7 @@ public class ProductMasterService {
         expect(r, body);
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("LAST_REVIEWED_AT", now);
-        sets.put("LAST_REVIEWED_BY_ADMIN_ID", adminId);
+        sets.put("LAST_REVIEWED_BY_ADMIN_USER_ID", adminId);
         if (body.containsKey("nextReviewDueDt")) {
             LocalDate due = (LocalDate) MasterRows.convert("nextReviewDueDt", body.get("nextReviewDueDt"), Kind.DATE);
             if (due != null && !due.isAfter(now.toLocalDate())) throw invalid("다음 검토 예정일은 오늘 뒤입니다.");
@@ -539,7 +539,7 @@ public class ProductMasterService {
         Map<String, Object> r = draft(adminId, id, body);
         LinkedHashMap<String, Object> sets = reopen("COLOR_STOP_REASON_CD", "COLOR_STOP_REASON_CN", "SUCCESSOR_COLOR_ID", now);
         sets.put("COLOR_APPROVED_AT", now);
-        sets.put("COLOR_APPROVED_BY_ADMIN_ID", adminId);
+        sets.put("COLOR_APPROVED_BY_ADMIN_USER_ID", adminId);
         apply(COLOR, "COLOR_ID", id, r, sets, null, now);
     }
 

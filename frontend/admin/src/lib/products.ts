@@ -78,7 +78,7 @@ export type BasicBody = {
   styleCompositionTypeCd: string;
   pieceQty: number;
   taxationTypeCd: string;
-  responsibleMdAdminId: number | null;
+  responsibleMdAdminUserId: number | null;
   saleStartAt: string | null;
   saleEndAt: string | null;
   displayStartAt: string | null;

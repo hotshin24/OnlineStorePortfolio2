@@ -202,7 +202,7 @@
                COMPONENT_DISPLAY_NM = #{componentDisplayNm}, COMPONENT_DISPLAY_SORT_SN = #{componentDisplaySortSn},
                COMPONENT_PURCHASE_LINK_YN = #{componentPurchaseLinkYn}, SET_PURCHASE_LINK_YN = #{setPurchaseLinkYn},
                COMPONENT_PREVIEW_MEDIA_ID = #{componentPreviewMediaId},
-               <if test="clearVerification">VERIFIED_AT = NULL, VERIFIED_BY_ADMIN_ID = NULL,</if>
+               <if test="clearVerification">VERIFIED_AT = NULL, VERIFIED_BY_ADMIN_USER_ID = NULL,</if>
                <include refid="setUpdated"/>
          WHERE SET_SKU_ID = #{setSkuId} AND COMPONENT_SKU_ID = #{componentSkuId}
     </update>
@@ -212,7 +212,7 @@
     </delete>
 
     <update id="verifyComponents">
-        UPDATE PRD_SET_COMPONENT SET VERIFIED_AT = #{at}, VERIFIED_BY_ADMIN_ID = #{adminId}, <include refid="setUpdated"/>
+        UPDATE PRD_SET_COMPONENT SET VERIFIED_AT = #{at}, VERIFIED_BY_ADMIN_USER_ID = #{adminId}, <include refid="setUpdated"/>
          WHERE SET_SKU_ID = #{setSkuId} AND VERIFIED_AT IS NULL
     </update>
 

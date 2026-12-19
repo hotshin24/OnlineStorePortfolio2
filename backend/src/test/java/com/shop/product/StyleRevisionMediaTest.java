@@ -220,8 +220,8 @@ class StyleRevisionMediaTest {
         assertThat(l(name2.get("CONTENT_VERSION_NO"))).isEqualTo(2);
         assertThat(name2.get("DISPLAY_CHANGE_REASON_CD")).isEqualTo("REVISION_APPROVED");
         assertThat(name2.get("CHANGED_ITEM_KEYS_JSON").toString()).contains("상품명");
-        assertThat(l(name2.get("CONTENT_AUTHOR_ADMIN_ID"))).isEqualTo(MD);
-        assertThat(l(name2.get("APPROVED_BY_ADMIN_ID"))).isEqualTo(APPROVER);
+        assertThat(l(name2.get("CONTENT_AUTHOR_ADMIN_USER_ID"))).isEqualTo(MD);
+        assertThat(l(name2.get("APPROVED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         assertThat(name2.get("APPROVAL_STATUS_HIST_ID")).isNotNull();
         assertThat(open(id, null, "WITHDRAWAL_NOTICE").get("CONTENT_VERSION_NO")).isEqualTo(1);
         assertThat(open(id, null, "DETAIL_TEXT")).isNotNull();
@@ -236,7 +236,7 @@ class StyleRevisionMediaTest {
         as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput(null, Map.of("SUMMARY_DESC", "요약 v3"), null, contentRv(id), null)));
         as(MD, () -> revisions.withdraw(MD, id, null));
         assertThat(style(id).get("REGISTRATION_STATUS_CD")).isEqualTo("APPROVED");
-        assertThat(jdbc.queryForList("SELECT CHANGE_REASON_CD FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ? AND CHANGE_REASON_CD IS NOT NULL"
+        assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CD FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ? AND STATUS_CHANGE_REASON_CD IS NOT NULL"
                 + " ORDER BY STATUS_HIST_ID", String.class, id)).containsExactly("REVISION_REJECTED", "REVISION_WITHDRAWN");
         assertThat(open(id, null, "DETAIL_TEXT").get("CONTENT_JSON").toString()).contains("가벼운 울 캐시미어 카디건");
     }
@@ -262,7 +262,7 @@ class StyleRevisionMediaTest {
         as(APPROVER, () -> media.approve(APPROVER, List.of(up.styleMediaId())));
         Map<String, Object> main1 = open(id, null, "MAIN_IMAGE");
         assertThat(main1.get("DISPLAY_CHANGE_REASON_CD")).isEqualTo("REVISION_APPROVED");
-        assertThat(l(main1.get("APPROVED_BY_ADMIN_ID"))).isEqualTo(APPROVER);
+        assertThat(l(main1.get("APPROVED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         assertThat(main1.get("MEDIA_EVIDENCE_JSON").toString()).contains("\"미디어 ID\": " + up.styleMediaId());
 
         // 교체본: 대기 중에는 옛 파일이 보이고, 통과하면 옛 행 삭제·버전 교체 (IM-199 A)

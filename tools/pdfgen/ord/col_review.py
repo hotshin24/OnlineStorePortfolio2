@@ -5573,6 +5573,11 @@ from q1219archive import entry as _h1219r
 C.append(_h1219r('OC-386', 'IM-863', '`ORD_ORDER_DETAIL` `PII_PURGED_AT`, 정책명세 탈퇴 회원 주문 조',
  '컬럼·CHECK 그대로. 분리 보관으로 옮길 때 `PII_PURGED_AT`은 비워 두고, 보관 행이 지워지는 파기 예정일 다음 날 `ORD_PII_PURGE`가 채운다. 정책명세 미결 문장(OC-84 A CHECK 조건)을 닫음. '
  '수령인 필수 조건은 DB CHECK가 아니라 매일 검증이라(구현 규칙 `RECIPIENT_REQUIRED`) 보관 행이 있는 주문을 뺀다. 옮기는 때와 칸(구현 IM-860 B·IM-861 A)도 같은 조에 적음.'))
+# 2026-12-19 1차 물리명 8건 맞추기 (OC-387, 질문 원문 handoff/orig_2026-12-19-names.md, handoff/q1219names.py, 경위는 상품 PC-362 경위, bellashoes24 계정)
+from q1219names import entry as _hnm
+C.append(_hnm('OC-387', '⑤⑧', '`ORD_ORDER_ITEM_STATUS_HIST` 2칸, `ORD_ORDER` 1칸',
+  '주문 상품 상태 이력 원인 칸 `SHIPMENT_ID` → `SOURCE_SHIPMENT_ID`, `SHIPMENT_REQUEST_ITEM_ID` → `SOURCE_SHIPMENT_REQUEST_ITEM_ID`(배송 상태 이력과 같은 이름). `SHIPMENT_REQUEST_ID`와 미수령 재확정 근거 '
+  '칸은 질문에 없어 그대로. 주문 보류 해제 관리자 `HOLD_RELEASED_ADMIN_USER_ID`. 바뀐 3칸 확정 칸 비움, 관련 정보·CHECK 문장도 새 이름. 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

@@ -12,7 +12,7 @@ public class PriceRequestRow extends Audited {
     public String priceChangeDesc;
     public int targetStyleCnt;
     public int targetPriceRowCnt;
-    public Long requestedByAdminId;
+    public Long requestedByAdminUserId;
     public String priceChangeRequestStatusCd;
     public LocalDateTime requestedAt;
     public Integer maxRequestedDiscountRt;
@@ -21,11 +21,11 @@ public class PriceRequestRow extends Audited {
     public String approvalBasisJson;
     public String approvalRequiredYn;
     public String priceChangeApprovalStatusCd;
-    public Long approvedByAdminId;
+    public Long approvedByAdminUserId;
     public LocalDateTime approvalDecidedAt;
     public String approvalCommentCn;
     public LocalDateTime withdrawnAt;
-    public Long withdrawnByAdminId;
+    public Long withdrawnByAdminUserId;
     public String priceWithdrawalReasonCd;
     public String priceWithdrawalReasonCn;
 }

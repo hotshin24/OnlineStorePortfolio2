@@ -18,13 +18,13 @@ public class WaybillRow extends Audited {
     /** 신고 가액. 기준 금액을 넘는 박스만, 아니면 NULL (DC-10 B) */
     public Long declaredValueAmt;
     public LocalDateTime packVerifiedAt;
-    public Long packVerifiedAdminId;
+    public Long packVerifiedAdminUserId;
     public String packVerificationMethodCd;
     /** 배송 완료 일시와 1차 수기 입력 3칸 (DC-70 A, CK_DLV_WAYBILL_MANUAL_DELIVERY) */
     public LocalDateTime deliveredAt;
     public String manualDeliveryBasisDesc;
     public LocalDateTime manualDeliveryInputAt;
-    public Long manualDeliveryInputAdminId;
+    public Long manualDeliveryInputAdminUserId;
     /** 운송장 예외 수동 처리 (DC-25 A) */
     public String waybillManualCheckReasonCd;
     public LocalDateTime manualCheckFlaggedAt;

@@ -34,7 +34,7 @@ public class StatusHistory {
         r.statusColumnNm = column;
         r.beforeStatusCd = before;
         r.afterStatusCd = after;
-        r.changeReasonCd = reasonCd;
+        r.statusChangeReasonCd = reasonCd;
         r.changeReasonDesc = reasonDesc;
         r.changedAt = at;
         mapper.insert(r);

@@ -77,8 +77,8 @@ class PriceBatchTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_ID, PRICE_WITHDRAWAL_REASON_CD");
-        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_ID, APPROVAL_DECIDED_AT");
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD");
+        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT");
         RESTORE.put("PRD_STYLE:STYLE_ID", "LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
                 + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT,"
@@ -148,7 +148,7 @@ class PriceBatchTest {
     private long request(String no, String approval) {
         boolean pending = "PENDING".equals(approval);
         jdbc.update("INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,"
-                        + " REQUESTED_BY_ADMIN_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
+                        + " REQUESTED_BY_ADMIN_USER_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
                         + " REQUEST_DEFAULT_MAX_DISCOUNT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
                         + " VALUES (?, '테스트 가격 요청', 1, 4, 7, 'REQUESTED', ?, ?, ?, 40, ?, ?, 'ADMIN', '7', ?)",
                 no, NOW.minusDays(1), pending ? 40 : 10, pending ? 1 : 0, pending ? "Y" : "N", approval, NOW.minusDays(1));
@@ -249,7 +249,7 @@ class PriceBatchTest {
         BatchRunRow r = batch.applyPrices();
         assertThat(status(r)).isEqualTo("SUCCEEDED");
         assertThat(hist(late)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPLY_PERIOD_EXPIRED").containsEntry("WITHDRAWN_AT", NOW)
-                .containsEntry("WITHDRAWN_BY_ADMIN_ID", null).containsEntry("APPLIED_AT", null);
+                .containsEntry("WITHDRAWN_BY_ADMIN_USER_ID", null).containsEntry("APPLIED_AT", null);
         assertThat(hist(lateBack)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPLY_PERIOD_EXPIRED");
         assertThat(hist(over)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
         assertThat(hist(overBack)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
@@ -293,8 +293,8 @@ class PriceBatchTest {
     void basisLimitExtraAndDelay() {
         // 파자마 상의(스타일 4, 정가 39,000원): 결재받은 요청이 같은 12-06 09:00에 정가 45,000원과 특가 23,400원(결재 때 정가 39,000원 기준 40%)
         jdbc.update("INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,"
-                + " REQUESTED_BY_ADMIN_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
-                + " REQUEST_DEFAULT_MAX_DISCOUNT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_ID, APPROVAL_DECIDED_AT,"
+                + " REQUESTED_BY_ADMIN_USER_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
+                + " REQUEST_DEFAULT_MAX_DISCOUNT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
                 + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES ('PCR-TEST-0008', '테스트 결재 요청', 1, 3, 7, 'REQUESTED', ?, 40, 1, 40, 'Y', 'APPROVED', 9, ?,"
                 + " 'ADMIN', '7', ?)", NOW.minusDays(2), NOW.minusDays(1), NOW.minusDays(2));
         long approved = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -364,15 +364,15 @@ class PriceBatchTest {
         assertThat(status(r)).isEqualTo("SUCCEEDED");
         assertThat(r.targetCnt).isEqualTo(1);
         Map<String, Object> q = jdbc.queryForMap("SELECT * FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID = ?", q1);
-        assertThat(q).containsEntry("PRICE_CHANGE_APPROVAL_STATUS_CD", "EXPIRED").containsEntry("APPROVAL_DECIDED_AT", NOW).containsEntry("APPROVED_BY_ADMIN_ID", null);
+        assertThat(q).containsEntry("PRICE_CHANGE_APPROVAL_STATUS_CD", "EXPIRED").containsEntry("APPROVAL_DECIDED_AT", NOW).containsEntry("APPROVED_BY_ADMIN_USER_ID", null);
         for (long id : List.of(special, back, ext))
-            assertThat(hist(id)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED").containsEntry("WITHDRAWN_BY_ADMIN_ID", null);
+            assertThat(hist(id)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED").containsEntry("WITHDRAWN_BY_ADMIN_USER_ID", null);
         assertThat(jdbc.queryForMap("SELECT END_CHANGE_STATUS_CD, PRICE_WITHDRAWAL_REASON_CD FROM PRD_PRICE_END_CHANGE WHERE PRICE_CHANGE_REQUEST_ID = ?", q1))
                 .containsEntry("END_CHANGE_STATUS_CD", "WITHDRAWN").containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED");
         assertThat(jdbc.queryForObject("SELECT PRICE_CHANGE_APPROVAL_STATUS_CD FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID = ?", String.class, q2))
                 .isEqualTo("PENDING");
         assertThat(summary(r)).contains("\"expired_requests\":1").contains("\"withdrawn_extension_restores\":1").contains("\"withdrawn_end_changes\":1")
-                .contains("\"requestedByAdminId\":7").contains("\"priceChangeRequestId\":" + q1);
+                .contains("\"requestedByAdminUserId\":7").contains("\"priceChangeRequestId\":" + q1);
         assertThat(batch.expireApprovals().targetCnt).isZero();
     }
 

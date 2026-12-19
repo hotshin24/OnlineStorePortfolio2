@@ -305,7 +305,7 @@ class DeliveryCompletionTest {
         assertThat(waybill(w1)).containsEntry("WAYBILL_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0))
                 .containsEntry("MANUAL_DELIVERY_BASIS_DESC", "택배사 조회 화면 문 앞 배달")
                 .containsEntry("MANUAL_DELIVERY_INPUT_AT", LocalDateTime.of(2026, 12, 7, 12, 0));
-        assertThat(l(waybill(w1).get("MANUAL_DELIVERY_INPUT_ADMIN_ID"))).isEqualTo(7);
+        assertThat(l(waybill(w1).get("MANUAL_DELIVERY_INPUT_ADMIN_USER_ID"))).isEqualTo(7);
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");
 
         CompletionResult r2 = deliver(w2, LocalDateTime.of(2026, 12, 7, 11, 0));
@@ -327,7 +327,7 @@ class DeliveryCompletionTest {
                 .containsEntry("STATUS_CHANGE_REASON_CD", "DELIVERY_UPDATE").containsEntry("DELIVERY_JUDGMENT_TRIGGER_CD", "ADMIN_ENTRY")
                 .containsEntry("STATUS_CHANGED_AT", LocalDateTime.of(2026, 12, 7, 11, 0));
         assertThat(l(h.get("DELIVERY_BASIS_WAYBILL_ID"))).isEqualTo(w2);
-        assertThat(l(h.get("SHIPMENT_ID"))).isEqualTo(s.shipmentId());
+        assertThat(l(h.get("SOURCE_SHIPMENT_ID"))).isEqualTo(s.shipmentId());
         assertThat(List.of(h.get("JUDGMENT_DELIVERED_QTY"), h.get("JUDGMENT_REQUIRED_QTY"), h.get("JUDGMENT_CONTRIBUTING_WAYBILL_CNT"),
                 h.get("JUDGMENT_CONFIRMED_SHORTAGE_QTY"), h.get("JUDGMENT_RESHIP_DELIVERED_QTY"), h.get("JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY")))
                 .containsExactly(2, 2, 2, 0, 0, 0);
@@ -376,7 +376,7 @@ class DeliveryCompletionTest {
                 .containsEntry("OUT_OF_STOCK_PROCESS_KEY_VAL", "DLV_PICK:" + s.requestItemId() + ":" + notice)
                 .containsEntry("JUDGMENT_REQUIRED_QTY", 2).containsEntry("JUDGMENT_DELIVERED_QTY", 2)
                 .containsEntry("STATUS_CHANGED_AT", LocalDateTime.of(2026, 12, 7, 10, 0));
-        assertThat(l(h.get("SHIPMENT_REQUEST_ITEM_ID"))).isEqualTo(s.requestItemId());
+        assertThat(l(h.get("SOURCE_SHIPMENT_REQUEST_ITEM_ID"))).isEqualTo(s.requestItemId());
         assertThat(orderStatus(s.orderId())).isEqualTo("DELIVERED");
     }
 
@@ -397,7 +397,7 @@ class DeliveryCompletionTest {
         assertThat(r.changedOrderItemIds()).containsExactly(s.orderItemId());
         Map<String, Object> wb = waybill(w);
         assertThat(wb.get("WAYBILL_STATUS_CD")).isEqualTo("INVOICE_ISSUED");
-        assertThat(Arrays.asList(wb.get("DELIVERED_AT"), wb.get("MANUAL_DELIVERY_BASIS_DESC"), wb.get("MANUAL_DELIVERY_INPUT_AT"), wb.get("MANUAL_DELIVERY_INPUT_ADMIN_ID")))
+        assertThat(Arrays.asList(wb.get("DELIVERED_AT"), wb.get("MANUAL_DELIVERY_BASIS_DESC"), wb.get("MANUAL_DELIVERY_INPUT_AT"), wb.get("MANUAL_DELIVERY_INPUT_ADMIN_USER_ID")))
                 .containsOnlyNulls();
         Map<String, Object> sh = shipment(s.shipmentId());
         assertThat(sh).containsEntry("SHIPMENT_STATUS_CD", "SHIPPED").containsEntry("DELIVERED_WAYBILL_CNT", 0);

@@ -23,7 +23,7 @@ function specs(o: MasterOptions | undefined): Record<string, Spec[]> {
     basic: [
       { key: "seasonNm", label: "이름", type: "text", maxLength: 33, required: true },
       { key: "seasonEnglishNm", label: "영문 표시명 (규칙과 다를 때만)", type: "text", maxLength: 100 },
-      { key: "responsibleAdminId", label: "담당 관리자", type: "admin", list: adminList(o) },
+      { key: "responsibleAdminUserId", label: "담당 관리자", type: "admin", list: adminList(o) },
       { key: "seasonStartDt", label: "시작일", type: "date" },
       { key: "seasonEndDt", label: "종료일", type: "date" },
       { key: "styleNoIssueUntilDt", label: "신규 품번 발급 마감일", type: "date" },
