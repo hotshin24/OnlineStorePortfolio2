@@ -9,11 +9,11 @@ import type { Row } from "../../lib/orders";
 import {
   cancelNonOrder, cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
   reissueWaybill, releaseRequest, reportPickShortage, requestDispatchCancel, requestMissingReship, revertDelivered, unmaskShipment, verifyPack,
-  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, type CancelResult, type ShipmentUnmasked, type WorkResult,
+  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, voidDispatch, correctShippedAt, type VoidResult, type CancelResult, type ShipmentUnmasked, type WorkResult,
 } from "../../lib/shipments";
 import {
   ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_CANCEL_REASON, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS,
-  SHORTAGE_CAUSE, WAYBILL_MANUAL_CHECK_REASON,
+  SHORTAGE_CAUSE, WAYBILL_MANUAL_CHECK_REASON, DISPATCH_VOID_REASON, WAYBILL_STATUS,
 } from "../../config/codes";
 import { dateTime, num } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
@@ -727,6 +727,107 @@ export function FoundItemDialog({ waybill, line, item, onClose }: { waybill: Row
           <input type="number" className={form.control} min={1} max={left} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
         <MemoField label="찾은 내용 (필수, 167자까지, 위치·확인자 등)" value={note} onChange={setNote} maxLength={167} />
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+      </form>
+    </Shell>
+  );
+}
+
+// ── 출고 확정 무효·출고 일시 정정 (관리자 27, IM-907~IM-909, 백엔드 IM-821~IM-828) ──
+
+/** 박스를 되돌릴 수 있는지: 송장 발번 상태이고 미수령 확정·훼손·재발송이 없음 (서버 DispatchVoidService.targets와 같은 조건) */
+function voidBlock(w: Row, lines: Row[]): string | null {
+  if (w.WAYBILL_STATUS_CD !== "INVOICE_ISSUED") return `${label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}라 되돌릴 수 없음`;
+  if (lines.some((l) => Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 || Number(l.SHORTAGE_RESHIPPED_QTY ?? 0) > 0)) return "미수령 확정·재발송이 있어 되돌릴 수 없음";
+  return null;
+}
+
+/** 출고 확정 무효 (배송 DC-119 A): 출발로 확정했지만 떠나지 않은 박스. 일부·전부 (IM-908 A), 창고 작업 취소는 "잘못 확정"이면 처음 켜짐 (IM-909 B) */
+export function DispatchVoidDialog({ shipment, waybills, lines, items, onClose, onDone }: {
+  shipment: Row; waybills: Row[]; lines: Row[]; items: Row[]; onClose: () => void; onDone: (r: VoidResult) => void;
+}) {
+  const refresh = useRefresh();
+  const boxes = waybills.filter((w) => w.WAYBILL_STATUS_CD !== "INVOICE_CANCELED").map((w) => {
+    const ls = lines.filter((l) => l.WAYBILL_ID === w.WAYBILL_ID);
+    return { w, ls, block: voidBlock(w, ls) };
+  });
+  const [chosen, setChosen] = useState<number[]>(() => boxes.filter((b) => !b.block).map((b) => Number(b.w.WAYBILL_ID)));
+  const [reasonCd, setReasonCd] = useState("");
+  const [cancelWork, setCancelWork] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [reason, setReason] = useState("");
+  const pickReason = (v: string) => { setReasonCd(v); if (!touched) setCancelWork(v === "WRONG_CONFIRM"); };
+  const name = (id: unknown) => itemName(items.find((i) => i.SHIPMENT_REQUEST_ITEM_ID === id));
+  const m = useMutation({
+    mutationFn: () => voidDispatch(Number(shipment.SHIPMENT_ID), { waybillIds: chosen, reasonCd, reasonDesc: reason.trim(), notPickedUpConfirmed: checked, cancelWork }),
+    onSuccess: (r) => (refresh(), onDone(r), onClose()),
+    onError: refresh,
+  });
+  const ok = chosen.length > 0 && reasonCd !== "" && checked && reasonOk(reason);
+  return (
+    <Shell title="출고 확정 무효" onClose={onClose} busy={m.isPending} ok={ok} okText="무효로" wide>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>출고 {String(shipment.SHIPMENT_NO)} · 출고 {dateTime(shipment.SHIPPED_AT)}</p>
+        <p className={form.small}>떠나지 않은 박스의 송장을 택배사에서 취소하고, 재고를 정상으로 되돌려 같은 주문에 다시 잡습니다. 주문 상품은 출고 요청으로 돌아가고, 출고 안내를 받은 회원에게는 출고 취소 안내가 나갑니다.</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <fieldset className={form.fieldset}>
+          <legend className={form.legend}>되돌릴 박스</legend>
+          <div className={table.wrap}>
+            <table className={table.table}>
+              <thead><tr><th /><th>송장번호</th><th>상태</th><th>담긴 상품</th></tr></thead>
+              <tbody>
+                {boxes.map(({ w, ls, block }) => {
+                  const id = Number(w.WAYBILL_ID);
+                  return (
+                    <tr key={id}>
+                      <td><input type="checkbox" aria-label={`송장 ${String(w.TRACKING_NO)}`} disabled={!!block} checked={chosen.includes(id)}
+                        onChange={(e) => setChosen((c) => (e.target.checked ? [...c, id] : c.filter((x) => x !== id)))} /></td>
+                      <td className={table.nowrap}>{String(w.TRACKING_NO ?? "-")}</td>
+                      <td>{label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}{block && <div className={styles.muted}>{block}</div>}</td>
+                      <td>{ls.map((l) => <div key={String(l.SHIPMENT_REQUEST_ITEM_ID)}>{name(l.SHIPMENT_REQUEST_ITEM_ID)} · {num(l.PACKED_QTY)}</div>)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </fieldset>
+        <SelectField label="무효 사유" value={reasonCd} onChange={pickReason} list={DISPATCH_VOID_REASON} empty="고르세요" />
+        <label className={form.check}>
+          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          택배사 조회에서 아직 집화 전인 것을 확인했습니다 (필수)
+        </label>
+        <label className={form.check}>
+          <input type="checkbox" checked={cancelWork} onChange={(e) => (setTouched(true), setCancelWork(e.target.checked))} />
+          창고 작업도 취소 (출고 수량·송장이 모두 없어진 요청을 출고 대기로)
+        </label>
+        <p className={form.small}>끄면 출고 요청은 창고 작업 중으로 남아 다시 실어 보낼 수 있습니다. 상차 누락이면 보통 끄고, 잘못 확정이면 켭니다.</p>
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
+      </form>
+    </Shell>
+  );
+}
+
+/** 출고 일시 정정 (IM-828 A): 다음 집화에 떠난 출고의 실제 출발 시각. 송장 발급 ~ 지금, 배송 완료 박스가 없을 때만 */
+export function ShippedAtDialog({ shipment, onClose, onDone }: { shipment: Row; onClose: () => void; onDone: (t: string) => void }) {
+  const refresh = useRefresh();
+  const [at, setAt] = useState(String(shipment.SHIPPED_AT ?? "").replace(" ", "T").slice(0, 19));
+  const [reason, setReason] = useState("");
+  const same = at === String(shipment.SHIPPED_AT ?? "").replace(" ", "T").slice(0, 19);
+  const m = useMutation({
+    mutationFn: () => correctShippedAt(Number(shipment.SHIPMENT_ID), at.length === 16 ? `${at}:00` : at, reason.trim()),
+    onSuccess: () => (refresh(), onDone(`출고 ${String(shipment.SHIPMENT_NO)}의 출고 일시를 ${at.replace("T", " ")}로 고쳤습니다.`), onClose()),
+    onError: refresh,
+  });
+  return (
+    <Shell title="출고 일시 정정" onClose={onClose} busy={m.isPending} ok={!!at && !same && reasonOk(reason)} okText="정정">
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <p className={styles.lead}>출고 {String(shipment.SHIPMENT_NO)} · 지금 출고 일시 {dateTime(shipment.SHIPPED_AT)}</p>
+        <p className={form.small}>출발 확정 뒤 다음 집화에 실제로 떠났을 때 씁니다. 송장 발급 뒤부터 지금까지만 넣을 수 있고, 주문 상품의 첫 출고 일시도 함께 고칩니다(주문 처리 기록).</p>
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        <label className={form.field}><span>실제 출고 일시</span>
+          <input type="datetime-local" step={1} className={form.control} value={at} onChange={(e) => setAt(e.target.value)} /></label>
+        <MemoField label="사유 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
       </form>
     </Shell>
   );

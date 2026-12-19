@@ -189,3 +189,14 @@ export function returnFoundItem(waybillId: number, shipmentRequestItemId: number
 export function foundLeft(l: Row): number {
   return l.SHORTAGE_CAUSE_CD === "WAREHOUSE_OMISSION" ? Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHIPMENT_REVERSED_QTY ?? 0) : 0;
 }
+
+// 출고 확정 무효·출고 일시 정정 (백엔드 IM-821~IM-828, 화면 관리자 27 IM-907~IM-909)
+export type VoidResult = { shipmentId: number; shipmentStatusCd: string; voidedWaybillIds: number[]; workCanceledRequestIds: number[] };
+/** waybillIds를 비우면 되돌릴 수 있는 박스 전부. 택배사 송장 취소가 실패하면 502이고 다시 하면 이어서 진행 */
+export function voidDispatch(shipmentId: number, b: { waybillIds: number[]; reasonCd: string; reasonDesc: string; notPickedUpConfirmed: boolean; cancelWork: boolean }): Promise<VoidResult> {
+  return adminCall(`/api/admin/shipments/${shipmentId}/dispatch-void`, { method: "POST", body: JSON.stringify(b) });
+}
+/** 실제 출발 시각: 송장 발급 뒤 ~ 지금, 배송 완료된 박스가 없을 때만 */
+export function correctShippedAt(shipmentId: number, shippedAt: string, reasonDesc: string): Promise<void> {
+  return adminCall(`/api/admin/shipments/${shipmentId}/shipped-at-correction`, { method: "POST", body: JSON.stringify({ shippedAt, reasonDesc }) });
+}

@@ -136,3 +136,31 @@ test("출고 목록: 미출고·보류·정체 조건과 상세 이동", async (
   await page.goto("/shipments?cancelStalled=true");
   await expect(page.getByRole("checkbox", { name: /취소 확인 지연/ })).toBeChecked();
 });
+
+// 관리자 27 출고 확정 무효·출고 일시 정정 (IM-907~IM-909, 백엔드 IM-821~IM-828)
+test("출고 일시 정정 → 출고 확정 무효(잘못 확정, 창고 작업도 취소)", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order();
+  await admin.ship(no);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+
+  await page.getByRole("button", { name: "출고 일시 정정" }).click();
+  const t = dialog(page, "출고 일시 정정");
+  const at = t.getByLabel("실제 출고 일시");
+  const was = await at.inputValue();
+  await page.waitForTimeout(1500);   // 정정 값은 지금 이전이어야 함
+  const later = new Date(new Date(`${was}+09:00`).getTime() + 1000 + 9 * 3600_000).toISOString().slice(0, 19);   // 1초 뒤 (송장 발급 뒤 ~ 지금)
+  await at.fill(later);
+  await t.getByRole("textbox", { name: /^사유/ }).fill("실제 집화 시각으로 (화면 테스트)");
+  await ok(page, "출고 일시 정정", "정정");
+  await expect(page.getByRole("status").filter({ hasText: "출고 일시를" })).toBeVisible();
+
+  await page.getByRole("button", { name: "출고 확정 무효" }).click();
+  const v = dialog(page, "출고 확정 무효");
+  await v.getByRole("combobox", { name: "무효 사유" }).selectOption("WRONG_CONFIRM");
+  await expect(v.getByRole("checkbox", { name: /창고 작업도 취소/ })).toBeChecked();   // 잘못 확정이면 처음 켜짐 (IM-909 B)
+  await v.getByRole("checkbox", { name: /집화 전인 것을 확인/ }).check();
+  await v.getByRole("textbox", { name: /^사유/ }).fill("다른 출고를 잘못 확정함 (화면 테스트)");
+  await ok(page, "출고 확정 무효", "무효로");
+  await expect(page.getByRole("status").filter({ hasText: "출고 확정을 무효로" })).toContainText("출고 대기로");
+});

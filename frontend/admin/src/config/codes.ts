@@ -513,6 +513,8 @@ export const SHIPMENT_HOLD_REASON: CodeList = [
 ];
 
 /** SHIPMENT_CANCEL_REASON_CD 출발 전 취소 사유 (설계 dlv/data.py, DC-115 A, 관리자 24) */
+/** 출고 확정 무효 사유 (배송 dlv/data.py DISPATCH_VOID_REASON_CD, DC-119 A) */
+export const DISPATCH_VOID_REASON: CodeList = [["NOT_LOADED", "상차 누락"], ["WRONG_CONFIRM", "잘못 확정"], ["OTHER", "기타"]];
 export const SHIPMENT_CANCEL_REASON: CodeList = [
   ["ORDER_CANCELED", "주문 취소"],
   ["ADDRESS_CHANGED", "배송지 변경"],

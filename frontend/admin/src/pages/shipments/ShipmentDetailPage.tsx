@@ -16,7 +16,7 @@ import {
 import {
   BoxDialog, CancelConfirmDialog, CancelRequestDialog, CancelWithdrawDialog, CreateShipmentDialog, DelayNoticeDialog, DeliverDialog, DispatchDialog, NonOrderCancelDialog, PackDialog,
   PickShortageDialog, ReissueDialog, ReleaseDialog, ReshipDialog, RevertDialog, ShipmentUnmaskDialog, ShortageDialog, WorkCancelDialog,
-  FoundItemDialog, ManualCheckDialog,
+  FoundItemDialog, ManualCheckDialog, DispatchVoidDialog, ShippedAtDialog,
 } from "./ShipmentDialogs";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
@@ -35,6 +35,7 @@ type Open =
   | { k: "shortage" | "reship"; waybill: Row; lines: Row[] }
   | { k: "pick"; item: Row }
   | { k: "checkShipment"; shipment: Row }
+  | { k: "void" | "shippedAt"; shipment: Row }
   | { k: "checkWaybill"; waybill: Row }
   | { k: "found"; waybill: Row; line: Row }
   | { k: "return"; orderItemId: number }
@@ -54,6 +55,7 @@ export function ShipmentDetailPage() {
   const [open, setOpen] = useState<Open>(null);
   const [unmasked, setUnmasked] = useState<ShipmentUnmasked | null>(null);
   const [cancelDone, setCancelDone] = useState<CancelResult | null>(null);
+  const [notice, setNotice] = useState("");
   const { data, error } = useQuery({ queryKey: ["shipment", id], queryFn: () => fetchShipment(id, reason!), enabled: ready });
 
   const head = (title: ReactNode, sub?: ReactNode) => (
@@ -359,6 +361,7 @@ export function ShipmentDetailPage() {
       {/* 출고·운송장 (배송 2쪽 ⑤⑫, 출고 작업 ⑧~⑪) */}
       <section className={styles.block} aria-labelledby="sec-ship">
         <h2 id="sec-ship">출고·운송장</h2>
+        {notice && <p className={form.notice} role="status">{notice}</p>}
         {data.shipments.length === 0 && <p className={form.small}>아직 출고가 없습니다. 작업 지시 뒤 출고를 만드세요.</p>}
         {data.shipments.map((s) => {
           const wbs = data.waybills.filter((w) => w.SHIPMENT_ID === s.SHIPMENT_ID);
@@ -370,6 +373,14 @@ export function ShipmentDetailPage() {
                 {num(s.VALID_WAYBILL_CNT)}개 (배송 완료 {num(s.DELIVERED_WAYBILL_CNT)}) · {String(s.RECIPIENT_NM ?? "")} {String(s.ROAD_ADDR ?? "")}
                 {s.CANCEL_REQUESTED_AT && s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && <span className={table.badgeStrong}>취소 요청 중</span>}
               </p>
+              {canWrite && ["SHIPPED", "PARTIALLY_DELIVERED"].includes(String(s.SHIPMENT_STATUS_CD)) && (
+                <div className={styles.buttons}>
+                  <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "void", shipment: s })}>출고 확정 무효</button>
+                  {Number(s.DELIVERED_WAYBILL_CNT ?? 0) === 0 && (
+                    <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "shippedAt", shipment: s })}>출고 일시 정정</button>
+                  )}
+                </div>
+              )}
               {s.SHIPMENT_MANUAL_CHECK_REASON_CD && (
                 <p className={s.MANUAL_CHECK_RESOLVED_AT ? form.small : form.alert}>
                   출고 예외: {label(SHIPMENT_MANUAL_CHECK_REASON, s.SHIPMENT_MANUAL_CHECK_REASON_CD)} ({dateTime(s.MANUAL_CHECK_FLAGGED_AT)})
@@ -561,6 +572,12 @@ export function ShipmentDetailPage() {
       )}
       {open?.k === "cancelWithdraw" && <CancelWithdrawDialog shipment={open.shipment} onClose={close} />}
       {open?.k === "reissue" && <ReissueDialog waybill={open.waybill} onClose={close} />}
+      {open?.k === "void" && (
+        <DispatchVoidDialog shipment={open.shipment} waybills={data.waybills.filter((w) => w.SHIPMENT_ID === open.shipment.SHIPMENT_ID)}
+          lines={data.waybillItems} items={data.items} onClose={close}
+          onDone={(r) => setNotice(`출고 확정을 무효로 했습니다: 송장 ${r.voidedWaybillIds.length}개 취소${r.workCanceledRequestIds.length ? `, 출고 대기로 ${r.workCanceledRequestIds.map((x) => `#${x}`).join(", ")}` : ""}. 출고 상태 ${label(SHIPMENT_STATUS, r.shipmentStatusCd)}.`)} />
+      )}
+      {open?.k === "shippedAt" && <ShippedAtDialog shipment={open.shipment} onClose={close} onDone={setNotice} />}
       {open?.k === "checkShipment" && <ManualCheckDialog target="shipment" row={open.shipment} onClose={close} />}
       {open?.k === "checkWaybill" && <ManualCheckDialog target="waybill" row={open.waybill} onClose={close} />}
       {open?.k === "found" && (

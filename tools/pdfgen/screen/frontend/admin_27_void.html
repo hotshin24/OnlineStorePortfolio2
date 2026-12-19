@@ -1,0 +1,96 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 27 출고 확정 무효 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.wrap { flex-direction: column; } .tree, .side { width: 100%; } .tree pre { font-size: 6.6pt; line-height: 1.3; } .side { break-before: page; }
+.tree pre { font-size: 6.3pt; line-height: 1.24; }
+.tree pre { font-size: 5.7pt; line-height: 1.18; } .side { break-before: auto; }
+</style>
+<body>
+<h1>관리자 27. 출고 확정 무효 · 출고 일시 정정 (관리자 04 출고 상세 보강)</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-907~IM-909 (답 "a, a, b", 모두 추천안, hotshin24 계정) · 백엔드 IM-821~IM-828 (배송 DC-119 A, 1차) · 권한 (DLV_SHIPMENT, WRITE) + 담당 창고 · 작업 로그 "출고 확정 무효"·"출고 일시 정정"</div>
+<div class="wrap">
+<div class="tree"><pre>관리자 04 출고 상세  /shipments/:id   pages/shipments/ShipmentDetailPage.tsx
+ main
+  └ section[aria-labelledby=sec-ship]  h2#sec-ship "출고·운송장"
+     ├ p.notice[role=status]   처리 결과 문구 (새 상태 notice, 창 onDone)
+     │    무효: "출고 확정을 무효로 했습니다: 송장 n개 취소, 출고 대기로 #요청 …. 출고 상태 ○○."
+     │    정정: "출고 ○○의 출고 일시를 yyyy-MM-dd HH:mm:ss로 고쳤습니다."
+     └ 출고마다 (그대로: p.lead 출고 번호·상태·출고 일시 …, 예외 표시)
+        └ (SHIPMENT_STATUS_CD ∈ SHIPPED·PARTIALLY_DELIVERED, DLV_SHIPMENT WRITE)   (IM-907 A: 출고 줄 아래)
+           div.buttons
+            ├ button.toolSmall[출고 확정 무효]                          → DispatchVoidDialog
+            └ button.toolSmall[출고 일시 정정] (DELIVERED_WAYBILL_CNT = 0) → ShippedAtDialog
+
+pages/shipments/ShipmentDialogs.tsx   (Shell · MemoField · SelectField · useRefresh 공용, 새 공용 없음)
+ ├ DispatchVoidDialog  Shell[title=출고 확정 무효, okText=무효로, wide]
+ │   form#shipment-dialog-form
+ │    ├ p.lead  출고 번호 · 출고 일시
+ │    ├ p.small 안내: 택배사 송장 취소 → 재고 정상으로 되돌려 같은 주문에 다시 할당 →
+ │    │         주문 상품 출고 요청으로 → 출고 안내 받은 회원에게 출고 취소 안내
+ │    ├ p.alert[role=alert]  서버 오류 (502 택배사 실패: "이미 집화됐으면 무효로 할 수 없습니다", 다시 하면 이어서)
+ │    ├ fieldset > legend "되돌릴 박스"   (IM-908 A)
+ │    │   div.wrap > table  thead[ ☐ | 송장번호 | 상태 | 담긴 상품 ]
+ │    │     tr 송장 취소 아닌 박스마다
+ │    │       td input[type=checkbox aria-label="송장 …"]  처음: 되돌릴 수 있는 박스 모두 체크
+ │    │          disabled: 송장 발번(INVOICE_ISSUED) 아님 · 미수령 확정·재발송 있음 → 상태 칸 아래 이유
+ │    │       td.nowrap 송장번호 · td 상태(WAYBILL_STATUS) · td 상품명 · 담은 수량 (줄마다)
+ │    ├ SelectField "무효 사유"  DISPATCH_VOID_REASON (NOT_LOADED 상차 누락 · WRONG_CONFIRM 잘못 확정 · OTHER 기타)
+ │    ├ label.check  ☐ 택배사 조회에서 아직 집화 전인 것을 확인했습니다 (필수, notPickedUpConfirmed)
+ │    ├ label.check  ☐ 창고 작업도 취소 (cancelWork)   (IM-909 B: 사유가 잘못 확정이면 처음 켜짐,
+ │    │                                               직접 바꾼 뒤에는 사유를 따라 바뀌지 않음)
+ │    ├ p.small  끄면 창고 작업 중으로 남아 다시 실어 보냄. 상차 누락이면 보통 끄고 잘못 확정이면 켬
+ │    └ MemoField "사유 (필수, 167자까지)"
+ │   [무효로] 활성: 박스 1개 이상 · 사유 · 집화 전 확인 · 사유 1~167자
+ │   POST /api/admin/shipments/{id}/dispatch-void
+ │        {waybillIds, reasonCd, reasonDesc, notPickedUpConfirmed, cancelWork} → VoidResult
+ │        {shipmentId, shipmentStatusCd, voidedWaybillIds[], workCanceledRequestIds[]}
+ │   성공: 상세·목록 다시 읽기 + notice · 실패: 창 안 alert + 다시 읽기
+ └ ShippedAtDialog  Shell[title=출고 일시 정정, okText=정정]
+     ├ p.lead  출고 번호 · 지금 출고 일시
+     ├ p.small 다음 집화에 실제로 떠났을 때. 송장 발급 뒤 ~ 지금, 주문 상품 첫 출고 일시도 함께(주문 처리 기록)
+     ├ label.field "실제 출고 일시"  input.control[type=datetime-local step=1]  처음 = 지금 출고 일시
+     └ MemoField "사유 (필수, 167자까지)"
+     [정정] 활성: 값 있음 · 지금 값과 다름 · 사유 1~167자
+     POST /api/admin/shipments/{id}/shipped-at-correction {shippedAt(초까지), reasonDesc} → 204
+
+config/codes.ts   DISPATCH_VOID_REASON (배송 dlv/data.py DISPATCH_VOID_REASON_CD)
+lib/shipments.ts  voidDispatch(shipmentId, body) · correctShippedAt(shipmentId, shippedAt, reasonDesc) · type VoidResult
+토큰·공용: --sp·--fs 토큰만, components/ui Table·Form·Button 클래스 (새 공용 없음)</pre></div>
+<div class="side">
+<h2>확인</h2>
+<ul class="note">
+<li>관리자 앱 <code>tsc -b</code>·oxlint 통과.</li>
+<li>화면 테스트 <code>frontend/e2e/tests/admin/shipments.spec.ts</code> "출고 일시 정정 → 출고 확정 무효(잘못 확정, 창고 작업도 취소)": 새 주문 출고 → 출고 일시를 1초 뒤로 정정 → 안내 → 무효 사유 "잘못 확정"이면 "창고 작업도 취소"가 켜져 있는지 → 집화 전 확인 → 무효 → "출고 대기로" 안내. 세 브라우저 2번씩 6/6.</li>
+<li>테스트 중 찾은 것: 출고 일시를 1초 앞으로 넣으면 송장 발급 시각보다 앞서 서버가 거절(서버 검사가 맞게 동작).</li>
+<li>되돌릴 수 없는 박스(배송 완료·미수령 확정·재발송)의 막힘 표시와 택배사 실패(502)는 데모 사례가 없어 화면으로 보지 못함.</li>
+</ul>
+<h2>결정</h2>
+<table><colgroup><col style="width:14%"><col style="width:30%"><col style="width:56%"></colgroup>
+<tr><th>번호</th><th>질문</th><th>고른 안</th></tr>
+<tr><td>IM-907</td><td>단추 자리</td><td>A 출고 줄 아래 단추 2개 (출고 단위 처리)</td></tr>
+<tr><td>IM-908</td><td>되돌릴 박스 고르기</td><td>A 창 안 체크 목록, 처음에는 되돌릴 수 있는 박스 모두 체크</td></tr>
+<tr><td>IM-909</td><td>"창고 작업도 취소" 처음 값</td><td>B 사유가 "잘못 확정"이면 처음 켜짐, 나머지는 꺼짐</td></tr>
+</table>
+</div></div>
+</body></html>
