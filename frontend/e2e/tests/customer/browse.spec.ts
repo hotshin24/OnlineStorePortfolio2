@@ -95,3 +95,15 @@ test("상세: 탭 제목·검색 설명·공유 미리 보기(Open Graph) 메타
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\/.+\/media\//);
 });
 
+
+// 세트·낱개 구매 링크 (PC-109 A·PC-157 A, 데모 세트 MW26FWTS107 IM-906 A)
+test("상세: 세트 구성품(Set includes)과 낱개 상품의 Also in a set", async ({ page }) => {
+  await page.goto("/products/MW26FWTS107");
+  const set = page.getByRole("region", { name: "Set includes" });
+  await expect(set.getByRole("listitem")).toHaveCount(2);
+  const shop = set.getByRole("link", { name: "Shop this item" }).first();
+  await expect(shop).toBeVisible();
+  await shop.click();
+  await expect(page).toHaveURL(/\/products\/MW26FW[A-Z]{2}\d{3}/);
+  await expect(page.getByRole("region", { name: "Also in a set" }).getByRole("link", { name: /Set/ })).toBeVisible();
+});

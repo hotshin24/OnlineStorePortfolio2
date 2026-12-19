@@ -38,6 +38,7 @@ import java.util.Map;
  */
 public final class DemoProducts {
 
+    static final java.time.ZoneId KST = java.time.ZoneId.of("Asia/Seoul");   // CI는 UTC라 자정 무렵 "내일"이 하루 어긋남
     static final Actor MD = Actor.admin(7);
 
     public static void main(String[] args) throws Exception {
@@ -82,13 +83,16 @@ public final class DemoProducts {
         if (revising != null && revising == 0) ActorContext.runAs(MD, () -> revisions.request(7, jacket, new StyleRevisionService.RevisionInput("Fitted Waist Tailored Wool Jacket", null,
                 Map.of("PER_ORDER_LIMIT_QTY", 2), null, saleRv)));
 
+        // 데모 세트 공개 (IM-906 A): 판매·공개 시작이 지난 세트를 공개 시작 배치로 첫 공개·판매 시작. 정기 배치가 꺼진 화면 테스트 DB에서도 보이게 여기서 한 번 돌린다
+        ctx.getBean(com.shop.product.service.ProductDisplayBatchService.class).startDisplay();
+
         long dress = styleId(jdbc, "MW26FWOP101");
         String dressStatus = jdbc.queryForObject("SELECT SALE_STATUS_CD FROM PRD_STYLE WHERE STYLE_ID = ?", String.class, dress);
         if ("ON_SALE".equals(dressStatus)) ActorContext.runAs(MD, () -> lifecycle.changeStyle(dress, StyleLifecycleService.Action.SUSPEND, "STOCK_ISSUE", "부산 재고 수량 확인 중 (데모)"));
 
         // 관리자 09 가격 결재 데모 (IM-631 A)
         PriceChangeService prices = ctx.getBean(PriceChangeService.class);
-        LocalDateTime start = LocalDate.now().plusDays(1).atStartOfDay(), end = start.plusDays(7);
+        LocalDateTime start = LocalDate.now(KST).plusDays(1).atStartOfDay(), end = start.plusDays(7);
         if (!hasDemo(jdbc, "겨울 니트 특가 60% (데모)")) {
             // 이 스타일은 할인 한도가 스타일 지정 50%라 60%면 한도 초과로 결재 대기
             long knit3 = styleId(jdbc, "MW26FWKN103");
@@ -107,7 +111,7 @@ public final class DemoProducts {
         }
         // 관리자 10 (IM-644 A): 기준 검토 예정일이 지난 관리 분류 하나 (재킷 중분류). 검토 완료 API는 오늘 뒤 날짜만 받아 데모 값은 SQL로 넣는다
         jdbc.update("UPDATE PRD_CATEGORY SET NEXT_REVIEW_DUE_DT = ? WHERE CATEGORY_PATH_KEY_VAL = 'OUTER/JACKET' AND (NEXT_REVIEW_DUE_DT IS NULL OR NEXT_REVIEW_DUE_DT >= ?)"
-                + " AND LAST_REVIEWED_AT IS NULL", LocalDate.now().minusDays(14), LocalDate.now());
+                + " AND LAST_REVIEWED_AT IS NULL", LocalDate.now(KST).minusDays(14), LocalDate.now(KST));
         // 관리자 11 (IM-663 A): 이천 기초 재고 2건(그중 1건 정정)과 등급 없음 다음 버전 예약 1건. 같은 사유 문구의 원장·예약이 있으면 건너뜀
         long whIch = jdbc.queryForObject("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = 'wh.ich'", Long.class);
         long superAdmin = jdbc.queryForObject("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = 'admin.root'", Long.class);
@@ -118,7 +122,7 @@ public final class DemoProducts {
             if (skus.size() == 2) {
                 OpeningStockService opening = ctx.getBean(OpeningStockService.class);
                 OpeningStockService.Saved saved = ActorContext.callAs(Actor.admin(whIch), () -> opening.register(1, List.of(
-                        new OpeningStockService.Item(skus.get(0), 12, 0), new OpeningStockService.Item(skus.get(1), 8, 1)), LocalDate.now(), "데모 기초 재고"));
+                        new OpeningStockService.Item(skus.get(0), 12, 0), new OpeningStockService.Item(skus.get(1), 8, 1)), LocalDate.now(KST), "데모 기초 재고"));
                 ActorContext.callAs(Actor.admin(whIch), () -> opening.correct(saved.stockLedgerIds().get(1), 7, 1, "실물 다시 세어 정상 1장 줄임 (데모)"));
             }
         }
@@ -127,15 +131,15 @@ public final class DemoProducts {
             GradeStandardService grades = ctx.getBean(GradeStandardService.class);
             Long current = jdbc.queryForObject("SELECT STOCK_GRADE_STANDARD_ID FROM INV_STOCK_GRADE_STANDARD WHERE STANDARD_GRADE_CD = 'NONE' AND USE_YN = 'Y'"
                     + " AND APPLY_START_DT <= CURDATE() AND (APPLY_END_DT IS NULL OR APPLY_END_DT >= CURDATE()) ORDER BY APPLY_START_DT DESC LIMIT 1", Long.class);
-            ActorContext.callAs(Actor.admin(superAdmin), () -> grades.register(superAdmin, whIch, new GradeStandardService.Input(LocalDate.now().plusDays(14), 3, null, 2, null,
-                    "DEFAULT_QTY_CHANGE", "신상품 결품이 잦아 등급 없음 안전 재고를 2 → 3으로 (데모)", LocalDate.now().plusMonths(6), current)));
+            ActorContext.callAs(Actor.admin(superAdmin), () -> grades.register(superAdmin, whIch, new GradeStandardService.Input(LocalDate.now(KST).plusDays(14), 3, null, 2, null,
+                    "DEFAULT_QTY_CHANGE", "신상품 결품이 잦아 등급 없음 안전 재고를 2 → 3으로 (데모)", LocalDate.now(KST).plusMonths(6), current)));
         }
         // 관리자 12 (IM-682 A): 수동 등급 회원 1명 (WELCOME → GOLD, 6개월). 수동 등급 회원이 이미 있으면 건너뜀
         Integer manual = jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER WHERE MANUAL_GRADE_YN = 'Y'", Integer.class);
         if (manual == 0) {
             MemberGradeService grades2 = ctx.getBean(MemberGradeService.class);
             MemberGradeService.State st = grades2.state("M7300000808");
-            ActorContext.callAs(Actor.admin(superAdmin), () -> grades2.assign("M7300000808", "GOLD", LocalDate.now().plusMonths(6),
+            ActorContext.callAs(Actor.admin(superAdmin), () -> grades2.assign("M7300000808", "GOLD", LocalDate.now(KST).plusMonths(6),
                     "협찬 촬영 참여로 6개월 GOLD (데모)", new MemberGradeService.Seen(st.gradeAppliedAt(), st.manualGradeEndDt())));
         }
         // 관리자 14 (IM-721 A): 알림 템플릿 사례 3개. 작성은 김하늘(고객 응대, 알림 WRITE), 반려는 최고 관리자. 같은 바꾼 이유의 행이 있으면 건너뜀

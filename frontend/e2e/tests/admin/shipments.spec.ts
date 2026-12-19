@@ -100,8 +100,8 @@ test("출발 전 되돌리기: 송장 재발번 → 취소 요청 → 철회 →
   const re = dialog(page, "송장 재발번");
   await re.getByRole("textbox").last().fill("송장 훼손");
   await ok(page, "송장 재발번", "송장 재발번");
-  await expect(waybills(page)).toContainText("재발번");
-  expect((await waybills(page).getByRole("row").nth(1).textContent()) ?? "").not.toBe(first);
+  await expect(waybills(page)).toContainText("재발번 ←");   // 새 운송장의 "재발번 ← 이전 송장" (단추 이름 "송장 재발번"과 구분)
+  await expect.poll(async () => (await waybills(page).getByRole("row").nth(1).textContent()) ?? "").not.toBe(first);
 
   await page.getByRole("button", { name: "출발 전 취소 요청" }).click();
   const c = dialog(page, "출발 전 취소 요청");
