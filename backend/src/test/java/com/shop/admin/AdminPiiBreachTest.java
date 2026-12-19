@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.notification.vendor.FakeNotificationVendorClient;
+import com.shop.system.service.PiiBreachService;
 import jakarta.servlet.http.Cookie;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -23,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
@@ -56,6 +58,8 @@ class AdminPiiBreachTest {
     @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
+    @Autowired PiiBreachService breaches;
+    @Autowired TransactionTemplate tx;
 
     List<Map<String, Object>> savedAdmins;
     long maxLogId;
@@ -112,6 +116,13 @@ class AdminPiiBreachTest {
         mvc.perform(upload(officer, url + "/notice-requests", xlsx)).andExpect(status().isCreated());
         mvc.perform(officer.with(post(url + "/send")).content("{\"targetCnt\": 2}")).andExpect(status().isForbidden());   // 담당은 발송(승인) 권한 없음
         mvc.perform(root.with(post(url + "/send")).content("{\"targetCnt\": 3}")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PII_BREACH_STATE_CONFLICT"));
+        // 발송이 커밋되지 못하면 알림도 "보냄" 기록도 남지 않아 다시 보낼 수 있다
+        tx.executeWithoutResult(t -> {
+            assertThat(breaches.send(1, no, 2, "127.0.0.1").requestedCnt()).isEqualTo(2);
+            t.setRollbackOnly();
+        });
+        assertThat(breaches.detail(no).sent()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class, "SYS_PII_BREACH_NOTICE:" + no + ":%")).isZero();
         mvc.perform(root.with(post(url + "/send")).content("{\"targetCnt\": 2}")).andExpect(status().isOk()).andExpect(jsonPath("$.requestedCnt").value(2));
         assertThat(jdbc.queryForList("SELECT CONCAT(NOTIFICATION_TYPE_CD, ':', RECIPIENT_TYPE_CD, ':', MEMBER_ID) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ? AND SEND_ATTEMPT_SN = 1 ORDER BY MEMBER_ID",
                 String.class, "SYS_PII_BREACH_NOTICE:" + no + ":%")).containsExactly("SYS_PII_BREACH_NOTICE:MEMBER:1", "SYS_PII_BREACH_NOTICE:MEMBER:2");

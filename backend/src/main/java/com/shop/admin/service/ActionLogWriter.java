@@ -55,6 +55,18 @@ public class ActionLogWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long writeWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
                                 String reasonDesc, LocalDateTime at) {
+        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at);
+    }
+
+    /** 로그가 곧 업무 상태일 때: 작업과 같은 트랜잭션에 넣어, 작업이 되돌려지면 로그도 남지 않게 한다 (유출 통지 "보냄", 구현 IM-899 A) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long writeWithReasonTogether(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
+                                        String reasonDesc, LocalDateTime at) {
+        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at);
+    }
+
+    private long insertWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
+                                  String reasonDesc, LocalDateTime at) {
         ActionLogRow r = new ActionLogRow();
         r.loggedAt = at;
         r.adminUserId = adminUserId;

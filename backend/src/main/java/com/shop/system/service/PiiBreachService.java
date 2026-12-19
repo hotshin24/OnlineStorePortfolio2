@@ -204,7 +204,8 @@ public class PiiBreachService {
         ref.put("step", "NOTICE_SENT");
         ref.put("requestedCnt", n);
         ref.put("noticeRequestLogTargetCnt", d.pendingTargetCnt());
-        long id = actionLog.writeWithReason(adminUserId, "PII_BREACH_RESPONSE", MENU, ip, JSON.writeValueAsString(ref),
+        // 알림 행과 함께 커밋한다: 따로 커밋하면 알림 저장이 실패해도 "보냄"만 남아 다시 보낼 수 없다
+        long id = actionLog.writeWithReasonTogether(adminUserId, "PII_BREACH_RESPONSE", MENU, ip, JSON.writeValueAsString(ref),
                 "유출 통지 발송 " + incidentNo + ": " + n + "명", now());
         return new Sent(incidentNo, id, n);
     }
