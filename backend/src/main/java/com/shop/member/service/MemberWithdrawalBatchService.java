@@ -56,11 +56,12 @@ public class MemberWithdrawalBatchService {
     private final OrderPiiArchiveService orderArchive;
     private final PiiArchive archive;
     private final FieldCipher cipher;
+    private final com.shop.member.social.SocialLoginService social;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
-                                        FieldCipher cipher) {
+                                        FieldCipher cipher, com.shop.member.social.SocialLoginService social) {
         this.runner = runner;
         this.mapper = mapper;
         this.grades = grades;
@@ -73,6 +74,7 @@ public class MemberWithdrawalBatchService {
         this.orderArchive = orderArchive;
         this.archive = archive;
         this.cipher = cipher;
+        this.social = social;
     }
 
     @Scheduled(cron = "${shop.batch.schedule.mbr-withdrawal-batch:0 0 3 * * *}", zone = "Asia/Seoul")
@@ -127,7 +129,8 @@ public class MemberWithdrawalBatchService {
         archiveContact(memberId, contact, now);
         grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
         mapper.deleteDetail(memberId);
-        mapper.deleteLoginAccounts(memberId);
+        social.revokeOnWithdrawal(memberId, now);   // 소셜 행: 제공자 연결 폐기 1회, 실패한 행은 재시도 배치가 (28-3 보완, 구현 IM-929 A)
+        mapper.deleteLoginAccounts(memberId);   // 이메일 행과 폐기가 끝난 행만 (폐기 대기 행은 남김)
         mapper.deleteTokens(memberId);
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);

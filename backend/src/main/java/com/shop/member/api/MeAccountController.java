@@ -37,13 +37,17 @@ public class MeAccountController {
     private final MemberAccountService service;
     private final JoinTicketCodec codec;
 
-    public MeAccountController(MemberAccountService service, JoinTicketCodec codec) {
+    private final com.shop.member.social.SocialLoginService social;
+
+    public MeAccountController(MemberAccountService service, JoinTicketCodec codec, com.shop.member.social.SocialLoginService social) {
         this.service = service;
         this.codec = codec;
+        this.social = social;
     }
 
     /** password: 탈퇴 신청 전 비밀번호 다시 확인 (C-298 A, 구현 IM-375 A) */
-    public record WithdrawalRequest(@NotBlank @Size(max = 64) String password, @Size(max = 30) String reasonCd, @Size(max = 500) String reasonDesc) {}
+    /** password: 이메일 로그인이 있는 회원은 필수. 소셜만 쓰는 회원은 비우고 제공자 재확인 쿠키(SHOP_REAUTH)로 (C-298 A, 구현 IM-925 A) */
+    public record WithdrawalRequest(@Size(max = 64) String password, @Size(max = 30) String reasonCd, @Size(max = 500) String reasonDesc) {}
 
     public record NicknameRequest(@Size(max = 20) String nickname) {}
 
@@ -57,8 +61,10 @@ public class MeAccountController {
 
     @PostMapping("/withdrawal")
     public WithdrawalView requestWithdrawal(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
-                                            @Valid @RequestBody WithdrawalRequest body) {
-        return service.requestWithdrawal(memberId(jwt), deviceId(jwt), body.password(), body.reasonCd(), body.reasonDesc());
+                                            @Valid @RequestBody WithdrawalRequest body, HttpServletRequest req) {
+        long id = memberId(jwt);
+        boolean reauth = social.reauthenticated(id, AuthCookies.read(req, AuthCookies.SOCIAL_REAUTH));
+        return service.requestWithdrawal(id, deviceId(jwt), body.password(), reauth, body.reasonCd(), body.reasonDesc());
     }
 
     /**

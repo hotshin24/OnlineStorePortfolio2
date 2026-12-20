@@ -40,6 +40,17 @@
   /* 사진 위 흰 글자 그림자 (메인 헤더 겹침, 접근성: 밝은 사진에서도 읽히게) */
   --c-text-shadow-on-photo: 0 0 2px rgb(0 0 0 / 80%), 0 1px 3px rgb(0 0 0 / 60%);
   --c-line-on-dark: rgb(243 237 227 / 15%); /* 어두운 바탕(푸터) 위 선: 글자색 --be01을 옅게 */
+  /* 소셜 로그인 버튼: 각 제공자 브랜드 지침의 색 (구현 IM-930 A). 버튼에만 쓴다 */
+  --c-brand-kakao: #fee500;
+  --c-brand-kakao-text: rgb(0 0 0 / 85%);
+  --c-brand-naver: #fff; /* 네이버 지침의 흰 단추 (초록 바탕 흰 글자는 대비 2.3:1이라 접근성 기준 4.5:1 미달) */
+  --c-brand-naver-line: #03c75a;
+  --c-brand-naver-text: #1f1f1f;
+  --c-brand-google: #fff;
+  --c-brand-google-line: #747775;
+  --c-brand-google-text: #1f1f1f;
+  --c-brand-apple: #000;
+  --c-brand-apple-text: #fff;
 
   /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.
      margin·padding·gap은 이 토큰만 쓴다 (프론트엔드 공통 규칙, CLAUDE.md). 1~3px는 선·미세 맞춤이라 숫자 그대로 */

@@ -54,7 +54,7 @@ export function AuthPopup() {
             {title}
           </h2>
           {auth.mode === "join" ? (
-            <JoinForm key="join" next={auth.next} modal />
+            <JoinForm key={auth.social ? "join-social" : "join"} next={auth.next} modal social={!!auth.social} />
           ) : (
             <LoginForm key="login" next={auth.next} modal />
           )}

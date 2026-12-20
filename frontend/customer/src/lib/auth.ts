@@ -41,7 +41,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
 }
 
 /** 이 브라우저의 기기 식별값: 처음 로그인할 때 한 번 만들어 둔다 (기기·세션 행, C-205 A) */
-function deviceIdentifier(): string {
+export function deviceIdentifier(): string {
   const KEY = "monowave.device";
   let id = localStorage.getItem(KEY);
   if (!id) {

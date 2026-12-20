@@ -1,0 +1,57 @@
+/* 소셜 로그인 버튼 (새 공용, 구현 IM-930 A): 높이·글자는 공용 버튼, 색은 제공자 브랜드 토큰 */
+.group {
+  display: grid;
+  gap: var(--sp10);
+  margin-bottom: var(--sp20);
+}
+
+.alert {
+  composes: alert from "../ui/Form.module.css";
+}
+
+.button {
+  composes: btn from "../ui/Button.module.css";
+  width: 100%;
+}
+
+/* 공용 btn의 display:block·line-height 48px보다 앞서게 그룹 안 선택자로: 로고와 글자를 한 줄 가운데 */
+.group .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp10);
+  line-height: normal;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.logo {
+  flex: none;
+}
+
+.kakao {
+  color: var(--c-brand-kakao-text);
+  background: var(--c-brand-kakao);
+  border-color: var(--c-brand-kakao);
+}
+
+.naver {
+  color: var(--c-brand-naver-text);
+  background: var(--c-brand-naver);
+  border-color: var(--c-brand-naver-line);
+}
+
+.google {
+  color: var(--c-brand-google-text);
+  background: var(--c-brand-google);
+  border-color: var(--c-brand-google-line);
+}
+
+.apple {
+  color: var(--c-brand-apple-text);
+  background: var(--c-brand-apple);
+  border-color: var(--c-brand-apple);
+}

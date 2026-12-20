@@ -292,7 +292,10 @@ function IdentityResetForm() {
           )}
           {!verified ? (
             <>
-              <p className={styles.lead}>If your account is locked, it will be unlocked too.</p>
+              <p className={styles.lead}>
+                If your account is locked, it will be unlocked too. Signed up with Kakao, Naver, Google or Apple and lost
+                access? Verify here to set a password and sign in with your email.
+              </p>
               <VerifyButtons
                 purpose="RESET_PASSWORD"
                 onVerified={() => {

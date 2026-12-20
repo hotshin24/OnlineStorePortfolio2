@@ -274,10 +274,10 @@ export function CheckoutPage() {
                     error={touched ? (problems.detailAddress ?? undefined) : undefined}
                   />
                   <div className={styles.select}>
-                    <ListboxSelect label="Delivery place" options={PLACE} value={d.deliveryPlaceCd} onChange={set("deliveryPlaceCd")} />
+                    <ListboxSelect size="form" label="Delivery place" options={PLACE} value={d.deliveryPlaceCd} onChange={set("deliveryPlaceCd")} />
                   </div>
                   <div className={styles.select}>
-                    <ListboxSelect label="Building entrance" options={ENTRANCE} value={d.entranceAccessMethodCd} onChange={set("entranceAccessMethodCd")} />
+                    <ListboxSelect size="form" label="Building entrance" options={ENTRANCE} value={d.entranceAccessMethodCd} onChange={set("entranceAccessMethodCd")} />
                   </div>
                   {needsCode && (
                     <Field

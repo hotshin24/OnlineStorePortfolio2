@@ -56,11 +56,12 @@ public class AccountRecoveryService {
     private final Hasher hasher;
     private final MemberPolicy props;
     private final Clock clock;
+    private final com.shop.member.mapper.LoginAccountMapper logins;
     private final SecureRandom random = new SecureRandom();
 
     public AccountRecoveryService(MemberAccountMapper mapper, MemberMapper members, IdentityVerificationService idv, MemberPasswordPolicy policy,
                                   PasswordEncoder passwords, NotificationService notifications, DataChangeLog changes, FieldCipher cipher,
-                                  Hasher hasher, MemberPolicy props, Clock clock) {
+                                  Hasher hasher, MemberPolicy props, Clock clock, com.shop.member.mapper.LoginAccountMapper logins) {
         this.mapper = mapper;
         this.members = members;
         this.idv = idv;
@@ -72,6 +73,7 @@ public class AccountRecoveryService {
         this.hasher = hasher;
         this.props = props;
         this.clock = clock;
+        this.logins = logins;
     }
 
     // ------------------------------------------------------------------ 아이디 찾기 (30-1, 구현 IM-369 A)
@@ -167,7 +169,10 @@ public class AccountRecoveryService {
             idv.consume(row, IdentityVerificationService.RESET_PASSWORD, memberId);
             MemberState m = mapper.lockMember(memberId);
             EmailAccount acc = mapper.lockEmailAccount(memberId);
-            if (acc == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "이메일 로그인 계정이 없습니다.");
+            if (acc == null) {
+                addEmailLogin(m, newPassword, now());   // 소셜만 쓰던 회원: 이메일 로그인 수단을 더해 계정을 되찾는다 (30-5, 구현 IM-925 A 반영 해석)
+                return;
+            }
             reset(m, acc, newPassword, true, now());
         }
     }
@@ -189,6 +194,21 @@ public class AccountRecoveryService {
         Map<String, Object[]> c = new LinkedHashMap<>();
         c.put("PASSWORD_HASH", new Object[] {null, null});
         changes.record("MBR_LOGIN_ACCOUNT", acc.loginAccountId, c, "SCREEN", null, unlock ? "본인인증 재설정" : "링크 재설정", now);
+    }
+
+    private void addEmailLogin(MemberState m, String newPassword, LocalDateTime now) {
+        if (m == null || !AuthService.LOGIN_ALLOWED.contains(m.memberStatusCd))
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "비밀번호를 정할 수 없는 회원 상태입니다.");
+        MemberDetailRow d = members.findDetail(m.memberId);
+        policy.check(newPassword, cipher.decryptToString(d.getEmailEnc()));
+        com.shop.member.domain.LoginAccountRow row = new com.shop.member.domain.LoginAccountRow().setMemberId(m.memberId).setLoginTypeCd("EMAIL")
+                .setPasswordHash(passwords.encode(newPassword)).setPasswordChangedAt(now)
+                .setPasswordChangeNextNoticeDt(now.toLocalDate().plusDays(props.passwordChangeNoticeCycle().toDays()));
+        logins.insert(row);
+        mapper.revokeOtherDevices(m.memberId, null, "PASSWORD_RESET", now, new Write());
+        Map<String, Object[]> c = new LinkedHashMap<>();
+        c.put("PASSWORD_HASH", new Object[] {null, null});
+        changes.record("MBR_LOGIN_ACCOUNT", row.getLoginAccountId(), c, "SCREEN", null, "소셜 계정 분실: 이메일 로그인 추가", now);
     }
 
     private long memberByCi(IdentityVerificationLogRow row) {

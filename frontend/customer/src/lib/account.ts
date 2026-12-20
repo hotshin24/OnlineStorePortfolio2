@@ -12,7 +12,7 @@ export function getWithdrawal(): Promise<WithdrawalView> {
 }
 
 /** 탈퇴 신청 (C-297 A, C-298 A): 비밀번호를 다시 받고, 끝나지 않은 거래가 있으면 확정이 미뤄진다 */
-export function requestWithdrawal(password: string, reasonCd: string | null, reasonDesc: string | null): Promise<WithdrawalView> {
+export function requestWithdrawal(password: string | null, reasonCd: string | null, reasonDesc: string | null): Promise<WithdrawalView> {
   return memberCall("/api/members/me/withdrawal", { method: "POST", body: JSON.stringify({ password, reasonCd, reasonDesc }) });
 }
 

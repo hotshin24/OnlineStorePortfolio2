@@ -36,6 +36,16 @@
   cursor: pointer;
 }
 
+/* 폼 안 셀렉트 (size "form"): 공용 입력 칸 ui/Field.module.css와 같은 높이 47px·글자 14px */
+.form {
+  height: 47px;
+}
+
+.form .button {
+  font-size: var(--fs14);
+  font-weight: 400;
+}
+
 /* 초점: 오렌지 초점선 대신 상자 테두리를 진하게 */
 .button:focus-visible {
   outline: none;

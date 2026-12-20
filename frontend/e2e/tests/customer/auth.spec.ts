@@ -6,6 +6,8 @@ import { accountMenu, ready, submitLogin, verifyIdentity } from "../../lib/ui";
 
 test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·필수 동의 → 가입되고 로그인 상태", async ({ page }) => {
   await page.goto("/join");
+  await ready(page);
+  await page.getByRole("button", { name: "Sign up with email" }).click(); // 첫 화면은 소셜·이메일 고르기 (IM-932 C)
   await verifyIdentity(page, "new");
   const email = `e2e-join-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@monowave.test`;
   await page.getByLabel("Email* (your sign-in ID)").fill(email);
@@ -46,6 +48,30 @@ test("로그인 팝업: 헤더 Sign in으로 열고 닫음", async ({ page }) =>
   await expect(popup.getByLabel("Email address*")).toBeVisible();
   await popup.getByRole("button", { name: "Close" }).click();
   await expect(popup).toHaveCount(0);
+});
+
+test("가입 팝업: 본인인증 뒤 닫았다 다시 열면 1단계부터", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  const signIn = page.getByRole("navigation", { name: "Account and bag" }).getByRole("link", { name: "Sign in" });
+  const popup = page.locator("dialog[open]").filter({ has: page.locator("#auth-popup-title") });
+  const step = popup.locator('li[aria-current="step"]');
+  await signIn.click();
+  await popup.getByRole("link", { name: "Create an account" }).click();
+  await expect(popup.getByRole("button", { name: "Sign up with Kakao" })).toBeVisible(); // 첫 화면: 소셜 4개 + 이메일
+  await expect(step).toHaveCount(0);
+  await popup.getByRole("button", { name: "Sign up with email" }).click();
+  await expect(step).toContainText("Verify identity");
+  await verifyIdentity(page, "new");
+  await expect(step).toContainText("Your details");
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(popup).toHaveCount(0);
+  await signIn.click();
+  await popup.getByRole("link", { name: "Create an account" }).click();
+  await expect(popup.getByRole("button", { name: "Sign up with email" })).toBeVisible(); // 다시 열면 첫 화면부터
+  await popup.getByRole("button", { name: "Sign up with email" }).click();
+  await expect(step).toContainText("Verify identity");
+  await expect(popup.getByRole("button", { name: "Mobile phone" })).toBeVisible();
 });
 
 test("계정 찾기: 이메일 찾기(데모 회원) · 잠금 풀기 · 본인인증으로 비밀번호 재설정 탭", async ({ page }) => {

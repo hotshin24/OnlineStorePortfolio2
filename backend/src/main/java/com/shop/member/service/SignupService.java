@@ -60,12 +60,14 @@ public class SignupService {
     private final com.shop.common.history.StatusHistory history;
     private final AdConsentNotices adNotices;
     private final JoinAttributions attributions;
+    private final com.shop.member.social.SocialAccounts socials;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
-                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions, Clock clock) {
+                         com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions,
+                         com.shop.member.social.SocialAccounts socials, Clock clock) {
         this.members = members;
         this.grades = grades;
         this.accounts = accounts;
@@ -79,6 +81,7 @@ public class SignupService {
         this.history = history;
         this.adNotices = adNotices;
         this.attributions = attributions;
+        this.socials = socials;
         this.clock = clock;
     }
 
@@ -108,21 +111,64 @@ public class SignupService {
     public record JoinPreview(String maskedName, LocalDate birthDate, String maskedMobilePhone, boolean under14,
                               boolean alreadyMember, String maskedEmail) {}
 
+    /**
+     * 소셜 가입 정보 (구현 IM-925 A·IM-926 A): 이메일 로그인 행 대신 그 소셜 로그인 행을 만든다(비밀번호 없음, 3-3).
+     * 응답 원문·리프레시 토큰은 암호문. 제공자가 인증한 이메일이면 회원 상세 이메일 인증을 Y로 (30-7).
+     */
+    public record SocialJoin(String provider, String externalId, boolean emailVerified, byte[] profileJsonEnc, byte[] refreshTokenEnc) {}
+
+    public record Created(long memberId, String memberNo) {}
+
     /** @return 공개 회원번호 */
     @Transactional
     public String signup(JoinTicket ticket, SignupCommand cmd) {
+        return create(ticket, cmd, null).memberNo();
+    }
+
+    /** 소셜 가입 (구현 IM-926 A): 본인인증 결과를 쓰고, 이메일 로그인 행 대신 소셜 로그인 행 */
+    @Transactional
+    public Created signupSocial(JoinTicket ticket, SignupCommand cmd, SocialJoin social) {
+        return create(ticket, cmd, social);
+    }
+
+    /**
+     * 이미 가입한 사람이 소셜로 시작한 경우 (구현 IM-927 B, 설계 29-1 "중복 계정은 소셜 연결로 미리 막는다"):
+     * 가입용 본인인증 결과의 CI가 기존 회원과 같으면 그 결과를 소비하고 소셜 로그인 행을 그 회원에 붙인다. 같은 수단이 이미 있으면 409.
+     * @return 연결한 회원 ID, CI가 같은 회원이 없으면 null(새로 가입)
+     */
+    @Transactional
+    public Long linkByIdentity(JoinTicket ticket, SocialJoin social) {
         if (ticket == null) throw invalid();
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        LocalDate today = now.toLocalDate();
+        IdentityVerificationLogRow idv = usableJoin(ticket, now);
+        Long memberId = members.findIdByCiHash(idv.getCiHash());
+        if (memberId == null) return null;
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
+            idv.setUsedAt(now).setMemberId(memberId);
+            if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();
+            socials.insertSocialFor(memberId, social, now);
+        }
+        return memberId;
+    }
 
+    private IdentityVerificationLogRow usableJoin(JoinTicket ticket, LocalDateTime now) {
         IdentityVerificationLogRow idv = logs.find(ticket.logId(), ticket.occurredAt());
         if (idv == null || !"SUCCESS".equals(idv.getVerificationResultCd()) || !"JOIN".equals(idv.getVerificationPurposeCd())
                 || idv.getUsedAt() != null || idv.getMemberId() != null
                 || idv.getCompletedAt().isBefore(now.minus(props.identityResultValidity()))) throw invalid();
+        return idv;
+    }
+
+    private Created create(JoinTicket ticket, SignupCommand cmd, SocialJoin social) {
+        if (ticket == null) throw invalid();
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDate today = now.toLocalDate();
+
+        IdentityVerificationLogRow idv = usableJoin(ticket, now);
         if (Period.between(ticket.birthDate(), today).getYears() < 14)
             throw new BusinessException(ErrorCode.UNDER_14, "만 14세 미만은 가입할 수 없습니다.");
         checkConsents(cmd.consents());
-        policy.check(cmd.password(), cmd.email());   // C-294 A, 구현 IM-374 A
+        if (social == null) policy.check(cmd.password(), cmd.email());   // C-294 A, 구현 IM-374 A (소셜 가입은 비밀번호 없음)
         if (members.findIdByCiHash(idv.getCiHash()) != null)
             throw new BusinessException(ErrorCode.ALREADY_MEMBER, "이미 가입한 회원입니다. 아이디 찾기를 이용하세요.");
         String email = Normalize.email(cmd.email());
@@ -158,14 +204,19 @@ public class SignupService {
             com.shop.member.domain.JoinAttributionRow ja = new com.shop.member.domain.JoinAttributionRow();
             ja.memberId = memberId;
             ja.joinChannelCd = cmd.channelCd();
-            ja.joinLoginTypeCd = "EMAIL";   // 1차 가입은 이메일만 (소셜은 2차)
+            ja.joinLoginTypeCd = social == null ? "EMAIL" : social.provider();   // 소셜 로그인 1차 (구현 IM-925 A)
             ja.joinAgeGroupCd = com.shop.member.domain.JoinAttributionRow.ageGroup(Period.between(ticket.birthDate(), today).getYears());
             grades.insertHist(com.shop.member.domain.MemberGradeRows.Hist.of(memberId, null, gradeId, "JOIN", now, null));   // 첫 등급 (구현 IM-671 A)
             attributions.fill(ja, cmd.attribution());   // UTM·유입 도메인·OS (구현 IM-758 A~IM-760 A)
             members.insertJoinAttribution(ja);   // 통계 가입 채널 (구현 IM-214 A, 회원 C-288 A)
-            accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
-                    .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)
-                    .setPasswordChangeNextNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));
+            if (social == null) {
+                accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
+                        .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)
+                        .setPasswordChangeNextNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));
+            } else {
+                socials.insertSocialFor(memberId, social, now);
+                if (social.emailVerified()) socials.markEmailVerified(memberId, now);
+            }
             java.util.List<AdConsentNotices.Changed> joined = new java.util.ArrayList<>();
             for (SignupCommand.ConsentItem c : cmd.consents()) {
                 ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
@@ -179,7 +230,7 @@ public class SignupService {
             idv.setUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();
         }
-        return m.getMemberNo();
+        return new Created(memberId, m.getMemberNo());
     }
 
 

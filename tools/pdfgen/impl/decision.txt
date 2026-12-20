@@ -25879,3 +25879,231 @@ A로 하고 데모의 대표 사진만 B처럼 문구를 넣음
 #choice A
 #answer "a, c, a" (IM-922~IM-924), 추천안
 #apply A: 새 공용 `lib/mediaAlt.ts`(관리자 문구 → 없으면 상품명 + 컬러(상품명이 이미 그 컬러로 끝나면 붙이지 않음) + 사진 종류 product shot·model wearing·detail·fabric close-up·colour swatch), 상세 사진·정보 구간·이야기 구간이 씀, 썸네일 단추는 `aria-label` "Show image 2 of 6: …"이고 그 안 사진은 alt="". 메인·배너·컬렉션·카테고리 타일·메뉴 사진 25장은 사진을 보고 쓴 영문 문구를 `config/home.ts`·`config/site.ts` `alt` 칸에.
+
+@@IM-925
+#title 소셜 로그인 1차 범위
+#target 회원 소셜 로그인 (설계 2차 → 1차, 회원 C-309)
+#what
+경위: 사용자 "소셜 로그인 1차로 당겨서 진행하자." → 질문 6개(질문 1~6), 답 "a, a, b, a, a, a"(모두 추천안, 질문 3만 추천 B가 답) → 태그 트리·API 표와 해석 두 가지(마지막 남은 로그인 수단은 해제할 수 없음, 소셜 계정 분실 복구는 계정 찾기 Reset password 탭에서 이메일 로그인 수단을 만듦)를 보이고 "이 태그 트리와 두 가지 해석대로 만들어도 될까요?" → "진행해". 회원 설계의 차수 변경은 회원 결정 C-309.
+질문을 낼 때 알린 말(원문):
+ 설계와 지금 코드를 확인했습니다. 설계에 이미 정해져 있어 그대로 따를 것과, 1차로 당기면서 새로 정해야 할 것을 나눠 보여 드립니다.
+**설계에 이미 정해진 것 (그대로 따름)**
+- 제공자는 카카오, 네이버, 구글, 애플 4개입니다(애플은 iOS 앱 심사 규정 때문).
+- 소셜로 가입해도 본인인증은 필수입니다. 제공자에게는 이메일·닉네임·프로필 사진만 받고, 실명 정보는 본인인증에서 받습니다.
+- 소셜 계정 하나는 회원 한 명에게만 연결되고, 회원 한 명은 여러 로그인 수단을 가질 수 있습니다.
+- 소셜 행에는 비밀번호를 두지 않습니다. 제공자 응답 원문과 리프레시 토큰은 암호화해 저장하고, 액세스 토큰은 저장하지 않습니다.
+- 탈퇴 확정이나 연결 해제 때 제공자 토큰을 최대 3번 폐기 시도한 뒤 행을 지웁니다.
+- 연결·해제·폐기·실패는 외부 인증 연동 로그에 남깁니다.
+- 소셜만 쓰는 회원의 탈퇴 확인은 비밀번호 대신 그 제공자로 다시 로그인하게 합니다.
+- 소셜 계정을 잃어버리면 본인인증 뒤 이메일 로그인 수단을 추가해 되찾습니다.
+- 저장할 칸(`MBR_LOGIN_ACCOUNT`의 소셜 칸, 외부 인증 연동 로그의 소셜 행)은 1차 테이블에 이미 만들어져 있습니다.
+질문 1. 1차에 어디까지 넣을까요?
+무엇을 정하나: 소셜 로그인 가운데 이번에 만들 기능의 범위입니다.
+#ex
+카카오로 가입한 회원이 내 계정에서 구글도 연결하고, 나중에 카카오 연결을 끊는 것까지 할지.
+#opt A
+가입, 로그인, 내 계정에서 연결·해제, 탈퇴·해제 때 제공자 토큰 폐기와 재시도 배치, 소셜 계정 분실 복구 모두
+설계에 적힌 흐름이 모두 동작함
+작업이 가장 큼(배치 작업 하나 추가)
+#opt B
+가입과 로그인만. 연결·해제·폐기는 2차
+빨리 끝남
+소셜로 가입한 회원이 탈퇴하면 제공자 연결이 남음(설계 위반)
+#opt C
+가입, 로그인, 연결·해제. 폐기는 데모라 한 번에 성공으로 처리하고 재시도 배치는 만들지 않음
+중간
+실제 업체를 붙이면 재시도를 따로 만들어야 함
+#rec A
+#reason A. 탈퇴·해제 때 연결을 끊는 것까지 있어야 개인정보 처리가 설계대로 닫힙니다.
+#choice A
+#answer "a, a, b, a, a, a" (IM-925~IM-930), 추천안
+#apply A: DB 구조는 그대로(소셜 칸·로그 칸·CHECK는 1차 테이블 `MBR_LOGIN_ACCOUNT`·`MBR_EXTERNAL_AUTHENTICATION_LOG`에 이미 있음). 백엔드 `com.shop.member.social`(`SocialLoginService`, `SocialAccounts`, `SocialAccountMapper`, `SocialTickets`, `SocialProviderClient`·`DemoSocialProviderClient`), `SocialAuthController` API 7개(`POST /api/members/social/{p}/start`·`/callback`, `POST /api/members/me/social/{p}/start` 연결·재확인, `GET`·`POST /api/members/signup/social`, `GET /api/members/me/login-methods`, `DELETE …/{p}`)와 데모 동의 쪽. 로그인 세션 시작을 `AuthService.startSession`으로 떼어 이메일·소셜이 같이 씀. 해제는 이메일을 빼고, 마지막 남은 수단이면 409 `LOGIN_METHOD_LAST`(반영 해석, 두 해제가 함께 와도 회원 행 잠금으로 줄을 세움). 소셜만 쓰는 회원의 탈퇴 신청은 비밀번호 대신 제공자 재로그인 확인 쿠키 `SHOP_REAUTH`(5분, 경로 `/api/members/me`, 태그 트리에 적은 본문 `reauthTicket` 대신 HttpOnly 쿠키), 비밀번호가 비면 실패 횟수에 넣지 않고 400. 탈퇴 확정 배치가 소셜 행마다 폐기 1번(실패한 행은 남겨 재시도 배치가 처리). 소셜 계정 분실 복구는 계정 찾기 Reset password 탭(본인인증)에서 이메일 로그인 행이 없으면 새로 만들고 모든 기기 로그아웃(반영 해석, 설계 30-5). 고객 앱: 새 공용 `SocialButtons`, 로그인·가입 폼, `/auth/callback`, 내 계정 "Sign-in methods" 구역(Connect·Disconnect), 탈퇴 쪽 "Confirm with …". 시험: 백엔드 `SocialLoginTest` 7개(동시성 1), 화면 `tests/customer/social.spec.ts` 3개 × 6(세 번 반복 54 통과), 접근성 점검에 `/auth/callback`.
+
+@@IM-926
+#title 소셜 가입 순서
+#target 고객 앱 가입 폼 소셜 갈래, 소셜 가입 API
+#what
+경위·질문 목록은 IM-925.
+질문 2. 소셜로 가입하는 순서는?
+무엇을 정하나: 가입 창에서 소셜 단추를 눌렀을 때 단계 순서입니다.
+#ex
+가입 창에서 [카카오로 시작하기]를 누른 경우.
+#opt A
+소셜 단추 → 제공자 동의 → 본인인증 → 약관 동의 → 가입 완료 (비밀번호 없음)
+흔한 "카카오로 시작하기" 흐름, 이메일은 제공자 값으로 채움
+가입 폼이 이메일용·소셜용 두 갈래
+#opt B
+본인인증 먼저 → 그다음 이메일 또는 소셜 중 고름
+지금 가입 폼 1단계를 그대로 씀
+소셜 단추가 가입 창 첫 화면에 보이지 않음
+#opt C
+소셜 단추 → 제공자 동의 → 바로 가입, 본인인증은 첫 주문 때
+가장 빠름
+설계(가입 때 본인인증 필수)와 다름
+#rec A
+#reason A.
+#choice A
+#answer "a, a, b, a, a, a" (IM-925~IM-930), 추천안
+#apply A: 소셜 로그인에서 연결된 회원이 없으면 소셜 가입 쿠키 `SHOP_SOCIAL_JOIN`(30분, 경로 `/api/members/signup`, 제공자 사용자 ID·이메일·리프레시 토큰을 암호화)을 주고 `/join?social=1`로 감. 가입 폼 소셜 갈래는 단계 2개(Verify identity → Agreements), 비밀번호 칸 없음, 이메일은 제공자 값(없을 때만 입력), 닉네임은 제공자 값을 처음 값으로. 가입 트랜잭션은 이메일 가입과 같은 `SignupService`(본인인증·14세·필수 동의·같은 CI·같은 이메일 검사)이고 이메일 로그인 행 대신 소셜 로그인 행, 가입 유입 경로 로그인 수단 = 제공자, 제공자가 인증한 이메일이면 회원 상세 이메일 인증 Y. 끝나면 로그인 상태. 이메일 가입 창 첫 화면 위에 소셜 단추와 "or sign up with email".
+
+@@IM-927
+#title 이미 가입한 사람이 소셜로 시작할 때
+#target 소셜 가입 API, 가입 폼 소셜 갈래
+#what
+경위·질문 목록은 IM-925.
+질문 3. 이미 가입한 사람이 소셜로 시작하면?
+무엇을 정하나: 본인인증 결과(CI)가 이미 있는 회원과 같을 때 처리입니다.
+#ex
+이메일로 가입한 임정우 님이 [카카오로 시작하기]를 누르고 본인인증을 마침.
+#opt A
+"이미 가입된 계정이 있습니다(가린 이메일)" 안내 → 기존 이메일로 로그인한 뒤 내 계정에서 연결
+자동으로 계정이 합쳐지지 않아 가장 안전
+한 번 더 로그인해야 함
+#opt B
+본인인증이 기존 회원과 같으면 그 소셜 계정을 기존 회원에 바로 연결하고 로그인
+중복 계정이 생기지 않고 매끄러움 (설계 "중복 계정은 소셜 연결로 미리 막는다")
+본인인증만으로 연결됨
+#opt C
+안내만 하고 거부
+단순
+소셜로 쓰고 싶어도 방법이 안 보임
+#rec B
+#reason B. 본인인증(CI)이 같으면 같은 사람이라는 것이 확인되고, 설계 문장과 맞습니다.
+#choice B
+#answer "a, a, b, a, a, a" (IM-925~IM-930), 추천안
+#apply B: `SignupService.linkByIdentity`가 가입용 본인인증 결과를 검사·소비한 뒤 CI가 같은 회원에 소셜 로그인 행을 붙이고 로그인. 그 회원에 같은 제공자의 다른 계정이 이미 있으면 409 `SOCIAL_ACCOUNT_IN_USE`. 화면은 본인인증 뒤 "You already have an account" 안내와 [Link Kakao and sign in] 단추(약관 동의 없이, 이미 동의한 회원이라서).
+
+@@IM-928
+#title 데모 소셜 제공자
+#target `DemoSocialProviderClient`, 데모 동의 쪽 `/api/members/social/demo/authorize`
+#what
+경위·질문 목록은 IM-925.
+질문 4. 데모 제공자는 어떻게 흉내 낼까요?
+무엇을 정하나: 실제 카카오·애플 앱 키가 없는 동안의 동작입니다.
+#ex
+[Continue with Kakao]를 누른 뒤 일어나는 일.
+#opt A
+실제 OAuth와 같은 모양: 제공자 주소 대신 백엔드의 데모 동의 쪽으로 이동 → 동의하면 인증 코드·state를 들고 우리 사이트로 돌아옴
+실제 키를 넣으면 주소만 바뀌고 흐름이 같음(포트폴리오로 보여 주기 좋음)
+만들 것이 많음
+#opt B
+본인인증처럼 쪽 안 데모 창에서 "카카오 사용자로 계속"
+빠름
+실제 업체를 붙일 때 화면 흐름을 다시 짜야 함
+#opt C
+단추를 누르면 바로 가짜 계정으로 로그인
+가장 빠름
+흐름을 보여 줄 수 없음
+#rec A
+#reason A.
+#choice A
+#answer "a, a, b, a, a, a" (IM-925~IM-930), 추천안
+#apply A: 시작 API가 서명·암호화한 state(10분)와 같은 nonce의 HttpOnly 쿠키 `SHOP_SOCIAL`을 주고 제공자 주소를 돌려줌, 돌아옴 API가 state·nonce·만료를 확인한 뒤 코드 교환(어댑터 `SocialProviderClient`, 설정 `shop.member.social.client: demo`). 데모 동의 쪽(백엔드가 그리는 HTML, 데모일 때만): "Continue as the demo Kakao user"·"Continue as a new Kakao user"·Cancel, 그리고 실제 제공자처럼 이 브라우저가 마지막으로 고른 사람을 쿠키 `SHOP_DEMO_SOCIAL`(30일)로 기억해 "Continue as the Kakao user you used last time"(태그 트리의 "데모 회원의 카카오 계정" 대신, 소셜만 쓰는 회원이 다시 로그인·탈퇴 재확인을 할 수 있게). 돌아갈 주소는 사이트 안 `/auth/callback`만. 돌아오는 쪽 `/auth/callback`은 referrer를 보내지 않음.
+
+@@IM-929
+#title 제공자 토큰 폐기 재시도 간격
+#target 새 1차 배치 `MBR_SOCIAL_TOKEN_REVOKE`
+#what
+경위·질문 목록은 IM-925.
+질문 5. 제공자 토큰 폐기 재시도 간격은? (질문 1이 A일 때)
+무엇을 정하나: 첫 폐기가 실패했을 때 남은 2번을 언제 다시 시도할지입니다. 설계는 "재시도 간격은 배치 도메인에서 정한다"로 남겨 두었습니다.
+#ex
+탈퇴 확정 때 카카오 폐기가 실패함 → 몇 분 뒤에 다시?
+#opt A
+1시간마다 도는 배치가 다시 시도 (최대 2번 더, 총 3번)
+업체 일시 장애를 넘김
+연결이 최대 2시간 남음
+#opt B
+10분마다
+빨리 끝남
+업체 장애가 길면 3번이 금방 소진
+#opt C
+하루 한 번
+장애에 가장 강함
+연결이 최대 이틀 남음
+#rec A
+#reason A.
+#choice A
+#answer "a, a, b, a, a, a" (IM-925~IM-930), 추천안
+#apply A: 새 1차 앱 배치 `MBR_SOCIAL_TOKEN_REVOKE`(매시 정각, `bat/data.py` `JOBS` 끝 시드 50번, 1차 작업 50개, 코드 있는 앱 작업 31). 폐기가 실패하면 행을 남기고 시도 횟수 +1·응답 원문 NULL(C-54, C-194), 배치는 시도 1~2인 행을 다시 폐기하고 세 번째가 끝나면 성공 여부와 관계없이 행 삭제, 행 1개 = 트랜잭션 1개. 폐기 대기 행과 같은 소셜 계정으로 다시 로그인·연결하면 폐기하지 않고 옛 행만 지움(`TOKEN_REVOKE_CANCEL`). 탈퇴 확정 배치의 로그인 계정 삭제는 이메일 행과 폐기가 끝난 행만. `V13__seed.sql`·`afterMigrate.sql` 다시 생성, `MigrationTest` 50.
+
+@@IM-930
+#title 소셜 단추 모양
+#target 새 공용 `components/auth/SocialButtons.tsx`, `frontend/tokens.css`
+#what
+경위·질문 목록은 IM-925.
+질문 6. 소셜 단추 모양은?
+무엇을 정하나: 로그인·가입 창에 넣을 단추 4개의 모양입니다. 시안에는 소셜 로그인이 없습니다.
+#ex
+로그인 창의 "or" 줄 아래.
+#opt A
+각 회사 디자인 지침대로 (카카오 노랑, 네이버 초록, 구글 흰 바탕, 애플 검정, 로고는 직접 그린 SVG)
+실제 서비스 심사 기준에 맞음
+시안 톤과 색이 섞임
+#opt B
+시안 톤의 테두리 단추 + 작은 로고
+사이트 모양이 통일됨
+일부 회사 지침(카카오·애플)과 다름
+#opt C
+한 줄에 로고 아이콘 4개만
+자리를 적게 씀
+단추 글자가 없어 덜 분명함
+#rec A
+#reason A.
+#choice A
+#answer "a, a, b, a, a, a" (IM-925~IM-930), 추천안
+#apply A: 브랜드 색은 새 토큰 `--c-brand-kakao`·`-kakao-text`·`-naver`·`-naver-line`·`-naver-text`·`-google`·`-google-line`·`-google-text`·`-apple`·`-apple-text`(`frontend/tokens.css`, 단추에만), 높이·글자는 공용 버튼 `btn`, 로고 SVG 4개 `public/icons/social/`(꾸밈이라 alt=""), 문구 "Continue with Kakao"(가입 창은 "Sign up with …"). 로그인 폼은 "or" 줄 아래, 가입 폼은 첫 화면 위. 네이버는 질문에 적은 초록 바탕 대신 네이버 지침의 흰 단추(흰 바탕·초록 테두리·초록 N 로고·검은 글자): 초록 바탕 흰 글자는 대비 2.3:1로 접근성 점검(axe, 기준 4.5:1)에 걸려서(반영 해석). 카카오·구글·애플은 기준을 넘음.
+
+@@IM-931
+#title 제공자 동의 화면을 띄우는 방식
+#target 고객 앱 소셜 로그인 흐름 (`lib/social.ts` `runSocial`, `SocialButtons`, `SocialCallback`, 로그인·가입 팝업)
+#what
+경위: IM-925~IM-930 반영 뒤 사용자 "카카오 선택하고 Continue with Kakao 도 그렇고 Verify your identity도 그렇고 왜 팝업이 아니라 페이지일까? 일관성 있게 팝업으로 가야지.." → 지금은 소셜 단추가 화면 전체를 데모 동의 쪽으로 보내고 `/auth/callback` → `/join?social=1` 쪽으로 돌아와 로그인·가입 팝업(IM-467 A)과 어긋난다고 알리고 질문 1개와 바뀌는 태그 트리를 냄 → "a".
+질문 (IM-931). 제공자 동의 화면은 어떤 팝업으로 띄울까요?
+무엇을 정하나: [Continue with Kakao]를 눌렀을 때 카카오(지금은 데모) 동의 화면이 뜨는 방식입니다. 동의 뒤 이어지는 본인인증·약관 단계는 어느 안이든 지금 보던 쪽 위의 가입 팝업(Create an account)으로 이어집니다.
+#ex
+상품 상세에서 헤더 Sign in → 로그인 팝업 → [Continue with Kakao] → 동의 → 같은 상품 상세 위에서 가입 팝업 "Signing up with Kakao" → 본인인증 → 약관 → 팝업이 닫히고 로그인 상태로 그 상품 상세에 남음.
+#opt A
+브라우저 작은 창(약 480×640)에 동의 화면을 엶. 동의하면 그 창이 결과를 원래 쪽에 넘기고 닫힘. 팝업이 차단되면 지금처럼 쪽 이동으로 대신함
+실제 카카오·네이버·구글·애플 웹 로그인과 같은 방식이라 업체를 붙여도 그대로 동작함
+모양이 사이트 팝업이 아니라 브라우저 창. 모바일에서는 새 탭으로 열림
+#opt B
+사이트 팝업(로그인 팝업과 같은 모양) 안에 동의 화면을 iframe으로 넣음
+로그인 팝업과 모양이 똑같음
+실제 업체는 iframe 안에 동의 화면을 띄우지 못하게 막아서, 업체를 붙일 때 A로 다시 바꿔야 함
+#opt C
+백엔드 데모 동의 쪽을 없애고, 고객 앱 사이트 팝업 안에 데모 동의 화면을 직접 그림
+모양이 가장 매끄러움
+실제 OAuth와 같은 흐름을 보여 준다는 IM-928 A와 어긋남. 업체를 붙일 때 화면 흐름을 다시 짜야 함
+#rec A
+#reason A. 실제 서비스에서 쓰는 방식이라 포트폴리오에서 설명하기 좋고, 그 뒤 단계는 모두 사이트 팝업으로 이어집니다.
+#choice A
+#answer "a", 추천안
+#apply A: 새 `lib/social.ts` `runSocial`이 클릭 처리 안에서 빈 작은 창을 먼저 열고(막히지 않게) 시작 API 뒤 그 창을 동의 주소로 보냄, 창이 막히면 쪽 이동(`startSocial`). 작은 창의 `/auth/callback`은 돌아온 provider·code·state를 원래 쪽에 `postMessage`(같은 출처·연 창인지 확인, 태그 트리에 적은 BroadcastChannel 대신)로 넘기고 닫힘, 돌아옴 API는 원래 쪽이 부름. 창을 닫거나 취소하면 단추만 원래대로(안내 없음). 결과: 로그인됨 → 팝업을 닫고 보던 쪽(next가 있으면 그 주소), 가입 필요 → 같은 쪽 위 가입 팝업 소셜 갈래(`ShellProvider` `openAuth(mode, next, social)`, `AuthPopup`이 `JoinForm social`), `/login`·`/join` 쪽에서 시작하면 next · `/join?social=1` 쪽. 내 계정 Connect·탈퇴 쪽 Confirm with …도 같은 작은 창이고 그 자리에서 목록을 다시 읽거나 확인 표시. 단추 문구 "Waiting for Kakao…". 창이 결과를 보내고 바로 닫혀 WebKit에서 닫힘을 메시지보다 먼저 보는 일이 있어, 창은 150ms 뒤 닫고 원래 쪽은 닫힌 뒤 0.8초 더 기다림(반영 해석, 화면 테스트에서 찾음). 화면 테스트 `social.spec.ts` 4개(Playwright `popup` 이벤트, 네 번 반복 96 통과), 로그인·가입·접근성과 함께 162 통과.
+
+@@IM-932
+#title 가입 첫 화면의 이메일 가입 갈래
+#target 고객 앱 가입 팝업·쪽 첫 화면 (`components/auth/JoinForm.tsx`)
+#what
+경위: IM-931 반영 뒤 사용자 "or sign up with email 아래 Verify your identity이 바로 오지? 이메일 주소는 언제 받지도 않았잖아?" → 이메일 가입은 원래 본인인증 → 이메일·비밀번호 → 약관 순서(IM-462~IM-464, 이미 가입한 사람·14세 미만을 이메일을 쓰기 전에 거름)인데, IM-926 반영 때 넣은 "or sign up with email" 줄이 이메일을 바로 받을 것처럼 보이게 했다고 알리고 질문 → "c".
+질문. 이메일 가입 갈래를 어떻게 보이게 할까요?
+무엇을 정하나: 가입 팝업 첫 화면에서 소셜 단추 아래 이메일 가입이 시작되는 모양입니다.
+#ex
+가입 팝업을 열면 카카오·네이버·구글·애플 단추 아래 무엇이 보이는지.
+#opt A
+구분 줄은 "or"로만 두고, 그 아래 단계 표시를 "1. Verify identity → 2. Email & password → 3. Agreements"로 바꿈. 본인인증 안내 문장 앞에 "To sign up with email, first verify your identity."를 넣음. 순서는 그대로
+순서와 이유가 화면에 보임. 이미 가입한 사람·14세 미만을 먼저 거르는 설계 그대로
+이메일 칸이 첫 화면에는 여전히 없음
+#opt B
+순서를 바꿔 이메일·비밀번호를 먼저 받고, 그다음 본인인증, 마지막에 약관
+"sign up with email"이라는 말과 화면이 바로 맞음
+이미 가입한 사람이 이메일·비밀번호를 다 쓴 뒤에야 "이미 회원" 안내를 봄. 가입 흐름(IM-462~IM-464)과 화면 테스트를 다시 고쳐야 함
+#opt C
+첫 화면에는 소셜 단추 4개와 [Sign up with email] 단추만 둠. 누르면 지금의 이메일 가입 단계(본인인증 → 이메일·비밀번호 → 약관)가 펼쳐짐
+소셜과 이메일 두 갈래가 분명히 나뉨(흔한 가입 화면 모양)
+이메일 가입에 한 번 더 눌러야 함
+#rec C
+#reason C. 첫 화면에서 "소셜로 할지, 이메일로 할지"만 고르게 하면 문구와 화면이 어긋나지 않습니다. 고른 뒤의 순서(본인인증 먼저)도 그대로 지킬 수 있습니다.
+#choice C
+#answer "c", 추천안
+#apply C: 첫 화면은 "Sign up with Kakao·Naver·Google·Apple" 단추 4개와 테두리 단추 [Sign up with email], 그 아래 "or · Already have an account? Sign in". [Sign up with email]을 누르면 단계 표시 1. Verify identity → 2. Your details → 3. Agreements가 펼쳐지고 초점이 "Verify your identity" 제목으로 감. "or sign up with email" 줄은 지움. 팝업을 닫았다 다시 열면 첫 화면부터, `/join` 쪽에서 본인인증 결과(가입 진행 쿠키)가 남아 있으면 바로 이메일 갈래. 소셜 갈래(IM-926 A)는 그대로. 화면 테스트 auth.spec 가입 쪽·가입 팝업 2개를 맞추고, 로그인·가입·소셜·접근성과 함께 162 통과.

@@ -145,6 +145,32 @@
   margin-bottom: var(--sp15);
 }
 
+/* Sign-in Methods (고객 15, 구현 IM-925 A): 수단마다 한 줄, 오른쪽에 연결·해제 */
+.methods {
+  margin: 0 0 var(--sp15);
+  padding: 0;
+  list-style: none;
+}
+
+.method {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--sp20);
+  align-items: center;
+  padding: var(--sp15) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.method .prefDate {
+  grid-column: 1;
+}
+
+.method > a,
+.method > button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
 .prefLabel {
   display: block;
   font-weight: 500;

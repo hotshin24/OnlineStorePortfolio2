@@ -1,0 +1,153 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 15 소셜 로그인 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.5pt; line-height: 1.2; }
+</style>
+<body>
+<h1>고객 15. 소셜 로그인 (카카오·네이버·구글·애플) 태그 트리</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-925~IM-930 (답 "a, a, b, a, a, a", 모두 추천안), IM-931 A (동의 화면은 작은 브라우저 창, 그 뒤는 사이트 팝업), IM-932 C (가입 첫 화면은 소셜 4개 + 이메일 단추) · 회원 C-309 (소셜 로그인 1차로 당김) · 참고: 회원 정책명세 계정 구조·계정 복구·탈퇴 조, 로그인 계정·외부 인증 연동 로그 소셜 칸(이미 1차 테이블에 있음), 고객 06 로그인·가입, 고객 08 내 계정, 고객 09 계정 찾기</div>
+<div class="wrap">
+<div class="tree"><pre>components/auth/SocialButtons.tsx  (새 공용)                    IM-930 A
+└ div.group[role=group aria-label="Sign in with another account"]
+  ├ p.alert[role=alert]  시작 실패
+  └ button.button.{kakao|naver|google|apple} × 4
+      Image (public/icons/social/*.svg, alt="") + "Continue with Kakao"
+      (가입 창은 "Sign up with …", 창이 열려 있는 동안 "Waiting for Kakao…")
+      → lib/social.ts runSocial: 빈 작은 창(480×640) 먼저 → POST /social/{p}/start
+        → 창을 동의 주소로 → 창이 돌려준 code·state로 POST /social/{p}/callback
+        창이 막히면 쪽 이동(startSocial), 창을 닫거나 취소하면 단추만 원래대로     IM-931 A
+      로그인됨 → 팝업 닫고 보던 쪽(next가 있으면 그 주소)
+      가입 필요 → 같은 쪽 위 가입 팝업 소셜 갈래 openAuth("join", next, social)
+  모양: 새 공용 SocialButtons.module.css
+        높이·글자 = 공용 ui/Button.module.css btn, 색 = 새 토큰 --c-brand-*
+        네이버는 지침의 흰 단추(초록 바탕 흰 글자는 대비 2.3:1)
+
+components/auth/LoginForm.tsx  (로그인 팝업·/login)
+├ form (이메일·비밀번호, 그대로)
+├ p.divider "or"
+├ SocialButtons
+└ p.switch "New to MONOWAVE? Create an account"
+
+components/auth/JoinForm.tsx  (가입 팝업·/join)                   IM-926 A
+├ 첫 화면(IM-932 C): SocialButtons verb="Sign up"
+│   + button.btnForm "Sign up with email" + p.divider "or" + "Sign in"
+├ [이메일 갈래] 누르면 1 Verify identity(제목에 초점) → 2 Your details →
+│   3 Agreements (그대로, 다시 열면 첫 화면부터)
+└ [소셜 갈래] 가입 팝업(AuthPopup → JoinForm modal social)
+              /login·/join 쪽에서 시작했으면 /join?social=1 쪽
+  ├ GET /api/members/signup/social → 제공자·가린 이메일·닉네임
+  ├ p.socialBadge[role=status] "Signing up with Kakao · ka***@kakao.demo"
+  │    "No password needed: you will sign in with Kakao."
+  ├ ol.steps  1 Verify identity → 2 Agreements
+  ├ 1단계 본인인증 (IdentityDialog 그대로)
+  │  └ 이미 회원(같은 CI): div.notice "You already have an account"
+  │       button "Link Kakao and sign in"                         IM-927 B
+  └ 2단계 form: Email*(제공자 이메일이 없을 때만) · Nickname ·
+       동의 상자(그대로) · button "Create account"
+       → POST /api/members/signup/social → 로그인 상태로 next
+  └ 쿠키 만료: div.notice[role=alert] "Your social sign-up has expired"
+
+app/auth/callback/page.tsx (새)  /auth/callback?provider&code&state
+└ section.panel > h1 "Signing in" > Suspense > SocialCallback (새)
+   작은 창 안이면: provider·code·state를 원래 쪽에 postMessage(같은 출처·연 창 확인)
+     하고 150ms 뒤 닫힘 ("You can close this window.")                   IM-931 A
+   쪽 이동으로 왔으면(창이 막힘): Loading "Signing you in…"
+   → POST /api/members/social/{p}/callback {code, state, deviceIdentifier}
+     SIGNED_IN → next(없으면 메인) · SIGNUP_REQUIRED → /join?social=1
+     LINKED → /account?linked=P#sign-in-methods · REAUTHED → /account/delete?reauth=1
+     취소·실패 → div.notice[role=alert] + "Back to sign in" · "Continue shopping"
+   metadata referrer: no-referrer (인가 코드가 새지 않게)
+
+components/account/SignInMethods.tsx (새, My Profile 수신 동의 위)  IM-925 A
+└ section#sign-in-methods.prefs[aria-labelledby]
+  ├ h2 "Sign-in methods" · p.text 안내 · p.notice/alert 결과
+  ├ ul.methods > li.method × 5  Email · Kakao · Naver · Google · Apple
+  │  ├ span.prefLabel 이름 · span.prefDate "Connected · 2026/12/20 ·
+  │  │    last sign-in …" / "Not connected" / "Disconnecting with the provider…"
+  │  ├ 연결 안 됨: button.textLink "Connect" → runSocial(LINK) 작은 창 → 목록 다시 읽음
+  │  ├ 연결됨: button.textLink "Disconnect" → ConfirmDialog
+  │  │    → DELETE /api/members/me/login-methods/{p}
+  │  └ Email 없음: Link "Set a password" → /find-account#reset
+  └ 남은 수단이 하나면 Disconnect 막고 p.small "Add another sign-in method first."
+
+components/account/DeleteAccount.tsx
+└ 소셜만 쓰는 회원: 비밀번호 칸 대신 button.btnLineFull "Confirm with Naver"
+    → runSocial(REAUTH) 작은 창 → 그 자리 "Sign-in confirmed…" (쪽 이동이면 ?reauth=1)
+    (확인 쿠키 SHOP_REAUTH 5분, 탈퇴 API가 읽음)
+
+components/auth/FindAccount.tsx  Reset password 탭 안내 한 문장
+  소셜만 쓰던 회원: 본인인증 → 새 비밀번호 = 이메일 로그인 수단 추가
+
+lib/social.ts (새)  startSocial · socialCallback · socialSignupPreview ·
+  socialSignup · loginMethods · unlinkLoginMethod</pre></div>
+<div class="side">
+<h2>백엔드 API (새 7개, 모두 <code>/api/members</code> 아래)</h2>
+<table><colgroup><col style="width:42%"><col style="width:58%"></colgroup>
+<tr><th>API</th><th>하는 일</th></tr>
+<tr><td><code>POST /social/{p}/start</code></td><td>state(10분, 암호화) + 같은 nonce의 HttpOnly 쿠키 <code>SHOP_SOCIAL</code>, 제공자 동의 주소</td></tr>
+<tr><td><code>POST /me/social/{p}/start</code></td><td>로그인한 회원의 연결(LINK)·탈퇴 전 재확인(REAUTH)</td></tr>
+<tr><td><code>POST /social/{p}/callback</code></td><td>state·nonce 확인 → 코드 교환 → 로그인 / 가입 필요(쿠키 <code>SHOP_SOCIAL_JOIN</code> 30분) / 연결 / 재확인(쿠키 <code>SHOP_REAUTH</code> 5분)</td></tr>
+<tr><td><code>GET /signup/social</code></td><td>가입 창 머리: 제공자, 가린 이메일, 닉네임</td></tr>
+<tr><td><code>POST /signup/social</code></td><td>본인인증 + 약관 → 새 회원(비밀번호 없음) 또는 같은 CI 회원에 연결(IM-927 B), 로그인 상태</td></tr>
+<tr><td><code>GET /me/login-methods</code></td><td>이메일·소셜 4개 연결 상태</td></tr>
+<tr><td><code>DELETE /me/login-methods/{p}</code></td><td>해제 + 제공자 연결 폐기(실패면 대기), 마지막 수단 409 <code>LOGIN_METHOD_LAST</code></td></tr>
+<tr><td><code>GET /social/demo/authorize</code></td><td>데모 제공자 동의 쪽(데모일 때만, IM-928 A)</td></tr>
+</table>
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>번호</th><th>내용</th></tr>
+<tr><td>IM-925 A</td><td>가입·로그인·연결·해제·폐기와 재시도·분실 복구 모두 1차</td></tr>
+<tr><td>IM-926 A</td><td>소셜 → 제공자 동의 → 본인인증 → 약관, 비밀번호 없음</td></tr>
+<tr><td>IM-927 B</td><td>같은 CI 회원이면 그 회원에 연결하고 로그인</td></tr>
+<tr><td>IM-928 A</td><td>실제 OAuth 모양의 데모 동의 쪽, 마지막으로 고른 사람을 기억해 "다시 그 사람으로"</td></tr>
+<tr><td>IM-929 A</td><td>폐기 재시도 1시간마다 새 1차 배치 <code>MBR_SOCIAL_TOKEN_REVOKE</code>, 총 3번</td></tr>
+<tr><td>IM-930 A</td><td>각 회사 지침 단추(네이버는 흰 단추)</td></tr>
+<tr><td>IM-932 C</td><td>가입 첫 화면은 소셜 단추 4개 + [Sign up with email]. 누르면 본인인증 → 이메일·비밀번호 → 약관</td></tr>
+<tr><td>IM-931 A</td><td>동의 화면은 작은 브라우저 창, 그 뒤 본인인증·약관은 보던 쪽 위 가입 팝업. 창이 막히면 쪽 이동</td></tr>
+<tr><td>해석</td><td>마지막 로그인 수단은 해제 못 함 · 분실 복구는 계정 찾기에서 이메일 로그인 수단을 만듦</td></tr>
+</table>
+<h2>공용과 모양</h2>
+<ul class="note">
+<li>새 공용: <code>auth/SocialButtons</code>·<code>SocialButtons.module.css</code>, 토큰 <code>--c-brand-*</code>(단추에만).</li>
+<li>기존 공용: <code>ui/Button.module.css</code> <code>btn</code>, <code>ui/Form.module.css</code> <code>alert</code>·<code>notice</code>·<code>divider</code>, <code>ui/ConfirmDialog</code>, <code>ui/Loading</code>, 계정 <code>Account.module.css</code> <code>prefs</code>·<code>prefLabel</code>·<code>prefDate</code>(새 <code>methods</code>·<code>method</code>는 배치만).</li>
+</ul>
+<h2>확인 (2026-12-20)</h2>
+<ul class="note">
+<li>백엔드 <code>SocialLoginTest</code> 7개(동시성 1), 회원·마이그레이션·배치 관련 시험 통과.</li>
+<li>화면 테스트 새 <code>social.spec.ts</code> 4개(작은 창은 Playwright <code>popup</code> 이벤트, 3브라우저 × PC·모바일, 네 번 반복 96 통과), 로그인·가입·접근성 점검과 함께 162 통과.</li>
+<li>타입 검사·린트 통과, 대용량 사이트(3195)에서 확인.</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>화면 (대용량 사이트, PC 1280px)</h2>
+<div class="shots">
+<div class="shot"><img src="img/customer_15_pop_main.png" style="width:80mm">로그인 팝업: 작은 창이 열린 동안 "Waiting for Kakao…"</div>
+<div class="shot"><img src="img/customer_15_pop_join.png" style="width:80mm">동의 뒤 같은 쪽 위 가입 팝업 소셜 갈래</div>
+<div class="shot"><img src="img/customer_15_methods.png" style="width:100mm">My Profile Sign-in methods</div>
+</div>
+<div class="shots" style="margin-top:8px">
+<div class="shot"><img src="img/customer_15_pop_window.png" style="width:48mm">작은 창의 데모 동의 쪽 (IM-928 A, IM-931 A)</div>
+<div class="shot"><img src="img/customer_15_join_chooser.png" style="width:70mm">가입 팝업 첫 화면 (IM-932 C)</div>
+</div>
+</body></html>

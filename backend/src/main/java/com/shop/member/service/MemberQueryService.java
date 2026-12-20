@@ -42,7 +42,7 @@ public class MemberQueryService {
                          String memberStatusCd, String gradeCd, boolean passwordChangeNoticeDue) {}
 
     /** kim1234@example.com → ki*****@example.com */
-    static String maskEmail(String email) {
+    public static String maskEmail(String email) {
         if (email == null) return null;
         int at = email.indexOf('@');
         if (at <= 0) return "***";

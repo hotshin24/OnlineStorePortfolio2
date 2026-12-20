@@ -292,6 +292,13 @@ public enum ErrorCode {
     LOCATION_IN_USE(HttpStatus.CONFLICT),                  // 대표 로케이션으로 쓰는 현재고가 있음 (WC-10 A)
     DECLARED_VALUE_EXCEEDED(HttpStatus.CONFLICT),          // 박스의 상품 값이 300만 원을 넘어 나눠 담아야 함 (구현 IM-872 A)
     DELAY_NOTICE_NOT_ALLOWED(HttpStatus.CONFLICT),         // 지연 안내를 보낼 수 없는 출고 요청 (끝났거나 회원 주문이 아님, 배송 DC-232 B)
+    SOCIAL_STATE_INVALID(HttpStatus.BAD_REQUEST),          // 소셜 로그인 state가 없음·위조·만료 (구현 IM-928 A)
+    SOCIAL_LOGIN_FAILED(HttpStatus.BAD_GATEWAY),           // 소셜 제공자 코드 교환 실패·동의 취소
+    SOCIAL_SIGNUP_INVALID(HttpStatus.BAD_REQUEST),         // 소셜 가입 진행 쿠키가 없음·만료
+    SOCIAL_ACCOUNT_IN_USE(HttpStatus.CONFLICT),            // 그 소셜 계정이 다른 회원에 연결됨 (3-1)
+    LOGIN_METHOD_LAST(HttpStatus.CONFLICT),                // 마지막 로그인 수단은 해제할 수 없음 (구현 IM-925 A 반영 해석)
+    LOGIN_METHOD_NOT_FOUND(HttpStatus.NOT_FOUND),          // 연결되지 않은 로그인 수단
+    SOCIAL_REAUTH_REQUIRED(HttpStatus.FORBIDDEN),          // 소셜만 쓰는 회원의 탈퇴: 제공자로 다시 로그인 필요 (C-298 A)
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

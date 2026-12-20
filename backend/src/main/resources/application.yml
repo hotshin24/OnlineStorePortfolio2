@@ -143,6 +143,7 @@ shop:
       batch-monitor: PT5M                     # 배치 감시 (작업 목록 5분마다, BT-16 A, 구현 IM-248 A)
       inv-recon: "0 0 1 * * *"                # 재고 대사: 1차는 매일 검증 규칙만 (작업 목록 매일 01:00, 구현 IM-249 A)
       mbr-manual-grade-expiry: "0 10 0 * * *"  # 회원 수동 등급 만료 (작업 목록 매일 00:10, BT-75 A, 구현 IM-672 A)
+      mbr-social-token-revoke: "0 0 * * * *"  # 소셜 연결 폐기 재시도 (1시간마다, 구현 IM-929 A)
       inv-grade-standard-apply: "0 5 0 * * *" # 재고 등급 기준의 새 기본값 적용 (작업 목록 매일 00:05, BT-71 A, 구현 IM-634 A)
       ord-supply-deadline-monitor: "0 0 9 * * *"   # 공급 기한 감시 (작업 목록 매일 09:00, OC-247 A, 구현 IM-603 A)
       ord-written-notice-resend: PT30M        # 서면 미교부 주문 다시 보내기 (작업 목록 30분마다, OC-118 A, 구현 IM-600 A)
@@ -185,6 +186,9 @@ shop:
     attribution:
       own-domains: ${SHOP_OWN_DOMAINS:localhost,127.0.0.1,monowave.test}
     # 본인인증 업체 (IM-24 A). 업체 계약 전이라 가짜 구현(fake)만 있다
+    social:
+      client: demo                     # 소셜 로그인 제공자: demo = 데모 동의 쪽 (구현 IM-928 A). 실제 업체 어댑터는 계약 뒤
+      redirect-uri: /auth/callback     # 제공자가 돌려보낼 고객 앱 경로
     identity-verification:
       client: fake
       demo-member-id: 1               # 데모 창 "Demo member"가 인증할 회원 (가짜 업체일 때만, 구현 IM-521 A, DemoSeed 회원 1)

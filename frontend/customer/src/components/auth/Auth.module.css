@@ -132,6 +132,11 @@
   font-weight: 500;
 }
 
+/* [Sign up with email] 뒤 초점을 받는 제목: 마우스로 눌렀을 때는 테두리를 그리지 않음 */
+.sectionTitle:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .methods {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -157,6 +162,12 @@
 
 .verified strong {
   font-weight: 500;
+}
+
+/* 소셜 가입 갈래 머리 (고객 15): 제공자·가린 이메일, 아래 단계와 띄움 */
+.socialBadge {
+  composes: verified;
+  margin-bottom: var(--sp30);
 }
 
 .actions {

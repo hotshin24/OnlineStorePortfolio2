@@ -97,7 +97,8 @@
 
     <delete id="deleteDetail">DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}</delete>
 
-    <delete id="deleteLoginAccounts">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId}</delete>
+    <!-- 탈퇴 확정: 이메일 행과 폐기 대기가 아닌 행. 폐기 대기 소셜 행은 재시도 배치가 지운다 (C-54, 구현 IM-929 A) -->
+    <delete id="deleteLoginAccounts">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND (LOGIN_TYPE_CD = 'EMAIL' OR PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT = 0)</delete>
 
     <delete id="deleteTokens">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'</delete>
 

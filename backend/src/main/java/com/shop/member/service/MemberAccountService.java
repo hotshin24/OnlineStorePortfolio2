@@ -137,7 +137,13 @@ public class MemberAccountService {
      */
     @Transactional(noRollbackFor = BusinessException.class)
     public WithdrawalView requestWithdrawal(long memberId, Long deviceSessionId, String password, String reasonCd, String reasonDesc) {
-        return requestWithdrawal(Actor.member(memberId), memberId, deviceSessionId, password, reasonCd, reasonDesc);
+        return requestWithdrawal(Actor.member(memberId), memberId, deviceSessionId, password, false, reasonCd, reasonDesc);
+    }
+
+    /** socialReauthenticated: 소셜만 쓰는 회원이 방금 그 제공자로 다시 로그인함 (C-298 A, 구현 IM-925 A). 이메일 로그인 행이 있으면 비밀번호를 본다 */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public WithdrawalView requestWithdrawal(long memberId, Long deviceSessionId, String password, boolean socialReauthenticated, String reasonCd, String reasonDesc) {
+        return requestWithdrawal(Actor.member(memberId), memberId, deviceSessionId, password, socialReauthenticated, reasonCd, reasonDesc);
     }
 
     /**
@@ -146,10 +152,11 @@ public class MemberAccountService {
      */
     @Transactional
     public WithdrawalView requestWithdrawalByAdmin(long adminUserId, long memberId, String reasonCd, String reasonDesc) {
-        return requestWithdrawal(Actor.admin(adminUserId), memberId, null, null, reasonCd, reasonDesc);
+        return requestWithdrawal(Actor.admin(adminUserId), memberId, null, null, false, reasonCd, reasonDesc);
     }
 
-    private WithdrawalView requestWithdrawal(Actor actor, long memberId, Long deviceSessionId, String password, String reasonCd, String reasonDesc) {
+    private WithdrawalView requestWithdrawal(Actor actor, long memberId, Long deviceSessionId, String password, boolean socialReauthenticated,
+                                             String reasonCd, String reasonDesc) {
         boolean self = actor.type() == com.shop.common.actor.ActorType.MEMBER;
         String desc = reasonDesc == null || reasonDesc.isBlank() ? null : reasonDesc.strip();
         if (reasonCd != null && !SELF_REASONS.contains(reasonCd))
@@ -165,7 +172,7 @@ public class MemberAccountService {
             if (m == null || !"ACTIVE".equals(m.memberStatusCd))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_ALLOWED,
                         "탈퇴를 신청할 수 없는 회원 상태입니다: " + (m == null ? null : m.memberStatusCd));
-            if (self) checkPassword(memberId, password, now);
+            if (self) checkPassword(memberId, password, socialReauthenticated, now);
             Write w = Write.of(memberId, now);
             w.scheduledAt = now.plus(props.withdrawalGracePeriod());
             w.reasonCd = reasonCd;
@@ -222,9 +229,14 @@ public class MemberAccountService {
     }
 
     /** 비밀번호 다시 확인 (C-298 A): 잠긴 계정은 423, 틀리면 횟수 +1(5회면 잠금 일시와 423), 맞으면 0으로 */
-    private void checkPassword(long memberId, String password, LocalDateTime now) {
+    private void checkPassword(long memberId, String password, boolean socialReauthenticated, LocalDateTime now) {
         EmailAccount acc = mapper.lockEmailAccount(memberId);
-        if (acc == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "이메일 로그인 계정이 없습니다.");
+        if (acc == null) {
+            // 소셜 로그인만 쓰는 회원은 그 제공자로 다시 로그인하게 한다 (C-298 A)
+            if (socialReauthenticated) return;
+            throw new BusinessException(ErrorCode.SOCIAL_REAUTH_REQUIRED, "연결된 소셜 계정으로 다시 로그인한 뒤 탈퇴를 신청하세요.");
+        }
+        if (password == null || password.isBlank()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "비밀번호를 입력하세요.");   // 빈 값은 실패 횟수에 넣지 않음
         if (acc.loginLockedAt != null) throw new BusinessException(ErrorCode.LOGIN_LOCKED, "로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
         if (password == null || !passwords.matches(password, acc.passwordHash)) {
             int cnt = acc.consecutiveLoginFailCnt + 1;

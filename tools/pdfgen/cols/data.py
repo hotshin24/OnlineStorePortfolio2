@@ -957,7 +957,7 @@ T.remove(_dv)
 # 확정 테이블에 나중에 더한 인덱스·제약 행: 행 문구에 이 표시가 있으면 1차 확정 칸을 비운다 (2026-12-05 C-246 A)
 P1_UNCONFIRMED_TABLES = {'MBR_JOIN_ATTRIBUTION', 'MBR_MEMBER_GRADE_CHANGE_HIST', 'MBR_SAVED_PAYMENT_METHOD'}  # 2026-12-11 C-288 A: 1차 확정(2026-12-03) 뒤 1차로 당긴 테이블은 확정 칸을 비움 (등급 변경 이력은 2026-12-17 C-302 A)
 UNCONFIRMED_X = set()  # 2026-12-05 C-257 A로 C-246 A 행 2개를 확정 (전에는 {'C-246 A'})
-P1_UNCONFIRMED_VALS = {('MBR_DEVICE_SESSION', 'REVOCATION_REASON_CD', 'PASSWORD_RESET')}  # 2026-12-13 C-296 B: 1차 확정(2026-12-03) 뒤 더한 1차 값은 확정 칸을 비움
+P1_UNCONFIRMED_VALS = {('MBR_DEVICE_SESSION', 'REVOCATION_REASON_CD', 'PASSWORD_RESET'), ('MBR_EXTERNAL_AUTHENTICATION_LOG', 'EXTERNAL_AUTHENTICATION_TYPE_CD', 'SOCIAL_LOGIN_EVENT')}  # 2026-12-20 C-309 A: 소셜 이벤트 값이 1차가 됨
 SEED = {'MBR_GRADE': ('초기 데이터 5행 (C-163 A). 값은 운영 정책이라 [가정]이고 재무와 맞춰 바꾼다. 적용 시작일은 운영 시작일. 생일 쿠폰은 실버 이상 10% 쿠폰 정책, 쿠폰팩 구성은 프로모션 도메인.',
   ['GRADE_CD', 'GRADE_NM', 'GRADE_ORDER_SN', 'MIN_PURCHASE_CONFIRMED_AMT', 'DISCOUNT_RT', 'POINT_ACCUMULATION_RT', 'FREE_SHIPPING_YN', 'MONTHLY_FREE_RETURN_EXCHANGE_CNT', 'EARLY_ACCESS_YN', '월 쿠폰팩 구성 (참고)'],
   [['WELCOME', '웰컴', '1', '0', '0.00', '0.50', 'N', '0', 'N', '5% 1장'],

@@ -7,6 +7,7 @@ import { ymd } from "@/lib/orderStatus";
 import form from "@/components/ui/Form.module.css";
 import { useAccount } from "./AccountShell";
 import { CommunicationPreferences } from "./CommunicationPreferences";
+import { SignInMethods } from "./SignInMethods";
 import styles from "./Account.module.css";
 import { Loading } from "@/components/ui/Loading";
 
@@ -127,6 +128,7 @@ export function MyProfile() {
           <dd>{GRADE[me.gradeCd ?? ""] ?? me.gradeCd}</dd>
         </div>
       </dl>
+      {!pending && <SignInMethods />}
       {!pending && <CommunicationPreferences />}
       {!pending && (
         <p className={styles.small}>

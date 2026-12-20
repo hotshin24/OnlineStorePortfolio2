@@ -7,11 +7,12 @@ import { login, type ApiError } from "@/lib/auth";
 import { signedIn, useSession } from "@/components/layout/session";
 import { Field } from "@/components/ui/Field";
 import { useAuthFlow } from "./flow";
+import { SocialButtons } from "./SocialButtons";
 import styles from "./Auth.module.css";
 
 // 고객 06 로그인 (시안 #popupSignIn, 설계 로그인·가입 화면 ①, 구현 IM-462 A·IM-467 A).
 // 팝업(modal)이 기본이고 /login 주소로 들어오면 쪽으로 그린다. 끝나면 useAuthFlow.finish. 휴대폰 본인인증 재요구 회원은 안내를 먼저 보인다 (IM-465 A).
-// 간편 로그인(소셜)·로그인 유지 체크는 2차라 그리지 않는다.
+// 소셜 로그인은 1차 (회원 C-309, 고객 15 SocialButtons). 로그인 유지 체크는 2차라 그리지 않는다.
 export function LoginForm({
   next,
   modal = false,
@@ -145,6 +146,7 @@ export function LoginForm({
         <Link href="/terms">terms and conditions</Link>.
       </p>
       <p className={styles.divider}>or</p>
+      <SocialButtons next={next} modal={modal} />
       <p className={styles.switch}>
         New to MONOWAVE?
         <Link {...flow.switchProps("join")}>Create an account</Link>

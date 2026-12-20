@@ -85,25 +85,37 @@ public class AuthService {
                     throw new BusinessException(ErrorCode.LOGIN_LOCKED, "로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
                 throw loginFailed();
             }
-            MemberRow m = members.findMember(memberId);
-            if (!LOGIN_ALLOWED.contains(m.getMemberStatusCd()))
-                throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "로그인할 수 없는 회원 상태입니다: " + m.getMemberStatusCd());
+            requireLoginAllowed(memberId);
             acc.setLastLoginAt(now);
             if (passwords.upgradeEncoding(acc.getPasswordHash())) acc.setPasswordHash(passwords.encode(password));
             accounts.recordSuccess(acc);
-            members.updateLastLogin(new MemberDetailRow().setMemberId(memberId).setLastLoginAt(now).setLastLoginChannelCd(channelCd));
-            members.touchActivity(new MemberRow().setMemberId(memberId).setLastActivityAt(now));
-
-            DeviceSessionRow device = sessions.findDevice(memberId, deviceIdentifier);
-            if (device == null) {
-                device = new DeviceSessionRow().setMemberId(memberId).setDeviceIdentifierVal(deviceIdentifier).setChannelCd(channelCd)
-                        .setLastAccessedAt(now).setOsNotificationAllowedYn("N").setBiometricRegisteredYn("N");
-                sessions.insertDevice(device);
-            } else {
-                sessions.touchDevice(device.setLastAccessedAt(now).setChannelCd(channelCd));
-            }
-            return issue(memberId, device.getDeviceSessionId(), UUID.randomUUID().toString(), ip, now);
+            return startSession(memberId, channelCd, deviceIdentifier, ip, now);
         }
+    }
+
+    /**
+     * 로그인 수단 확인이 끝난 회원의 세션 시작 (이메일 로그인, 소셜 로그인 구현 IM-925 A 공통): 상태 확인 → 최근 로그인 → 기기 행 → 새 토큰 계열.
+     * 호출자 트랜잭션 안에서, 행위자는 그 회원으로 연 상태여야 한다.
+     */
+    public AuthTokens startSession(long memberId, String channelCd, String deviceIdentifier, String ip, LocalDateTime now) {
+        requireLoginAllowed(memberId);
+        members.updateLastLogin(new MemberDetailRow().setMemberId(memberId).setLastLoginAt(now).setLastLoginChannelCd(channelCd));
+        members.touchActivity(new MemberRow().setMemberId(memberId).setLastActivityAt(now));
+        DeviceSessionRow device = sessions.findDevice(memberId, deviceIdentifier);
+        if (device == null) {
+            device = new DeviceSessionRow().setMemberId(memberId).setDeviceIdentifierVal(deviceIdentifier).setChannelCd(channelCd)
+                    .setLastAccessedAt(now).setOsNotificationAllowedYn("N").setBiometricRegisteredYn("N");
+            sessions.insertDevice(device);
+        } else {
+            sessions.touchDevice(device.setLastAccessedAt(now).setChannelCd(channelCd));
+        }
+        return issue(memberId, device.getDeviceSessionId(), UUID.randomUUID().toString(), ip, now);
+    }
+
+    private void requireLoginAllowed(long memberId) {
+        MemberRow m = members.findMember(memberId);
+        if (!LOGIN_ALLOWED.contains(m.getMemberStatusCd()))
+            throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "로그인할 수 없는 회원 상태입니다: " + m.getMemberStatusCd());
     }
 
     /**

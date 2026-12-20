@@ -42,7 +42,7 @@ export function ProductRail({ products, label }: { products: ProductCardData[]; 
       <ul ref={ref} className={styles.list} aria-label={label}>
         {products.map((p) => (
           <li key={p.styleId} className={styles.item}>
-            <ProductCard product={p} sizeOpen="up" />
+            <ProductCard product={p} sizeOpen="float" />
           </li>
         ))}
       </ul>

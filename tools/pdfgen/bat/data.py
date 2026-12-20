@@ -382,6 +382,8 @@ JOBS = [
  ('MBR_RETENTION_PURGE', '회원 보관 정리 (끝난 토큰 계열 30일 → 남은 토큰 없는 웹 기기)', 'MBR', _D, '매일 04:45', 1440, 30, 10, 'Y', 0, None, None, '회원 C-113 A, C-119 C, C-305 C, BT-78 A'),
  # 2026-12-19 재판매 의심 자동 보류 구현에서 더한 작업 (BT-79, 구현 IM-853 C): 1차 시드 번호를 지키려고 끝에 둔다
  ('ORD_RESALE_HOLD_MONITOR', '재판매 의심 보류 알림 (보류 중인 주문이 있으면 주문 담당 관리자에게 하루 1건)', 'ORD', _M, '매일 09:05', 1440, 10, 5, 'Y', 0, None, None, '주문 8-3 A, 공통코드 CM-44 A, BT-79'),
+ # 2026-12-20 소셜 로그인 1차 (회원 C-309, 구현 IM-929 A): 해제·탈퇴 때 제공자 연결 폐기가 실패한 소셜 로그인 행을 다시 폐기(총 3회, 마지막이면 행 삭제). 1차 시드 번호를 지키려고 끝에 둔다
+ ('MBR_SOCIAL_TOKEN_REVOKE', '소셜 연결 폐기 재시도 (실패한 행 1시간마다, 총 3회 뒤 행 삭제)', 'MBR', _M, '1시간마다', 60, 10, 5, 'Y', 0, None, None, '회원 C-54, C-194, C-309, 구현 IM-929 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -405,5 +407,5 @@ JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC',
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 49, len(JOBS_P1)  # BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
+assert len(JOBS_P1) == 50, len(JOBS_P1)  # 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

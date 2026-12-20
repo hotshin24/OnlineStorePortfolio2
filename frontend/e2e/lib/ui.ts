@@ -6,7 +6,8 @@ import { expect } from "@playwright/test";
 /** 데모 본인인증 창: 방법 단추를 누르고, 누구로 인증할지 고른 뒤 완료 */
 export async function verifyIdentity(page: Page, as?: "member" | "new") {
   await page.getByRole("button", { name: "Mobile phone" }).click();
-  const dlg = page.locator("dialog[open]").filter({ hasText: "Identity verification" });
+  // 가입 팝업 안에서 열면 바깥 팝업도 같은 글자를 담으므로 가장 안쪽(나중) 창을 고른다
+  const dlg = page.locator("dialog[open]").filter({ hasText: "Identity verification" }).last();
   await expect(dlg).toBeVisible();
   if (as === "member") await dlg.getByLabel(/Demo member/).check();
   if (as === "new") await dlg.getByLabel(/New person/).check();
