@@ -76,7 +76,8 @@ def colL(i):
         i,r=divmod(i,26); s=chr(65+r)+s
         if i==0: return s
         i-=1
-NCOL=11
+P1='--p1' in sys.argv  # 1차 정의서(colspec_p1.py): 설명 열 없음, 확인 필요 시트 없음
+NCOL=10 if P1 else 11
 class Sheet:
     def __init__(s,name): s.name=name; s.rows=[]; s.merges=[]
     def add(s, cells, style=0):
@@ -100,7 +101,7 @@ def rowstyle(cls, ishead):
     return {'grp':3,'cv':4,'sys':5,'cf':6,'rv':4}.get(cls.split()[0] if cls else '', 0)
 
 sheets=[]; cur=Sheet('목차'); sheets.append(cur); mode='toc'; group=''
-W_TABLE=[9,30,34,14,6,11,16,70,6,12,14]
+W_TABLE=[9,36,56,20,6,22,30,6,8,14] if P1 else [9,30,34,14,6,11,16,70,6,12,14]
 def put_table(sh, tbl):
     for r in tbl['rows']:
         head=all(c['tag']=='th' for c in r['cells'])
@@ -190,6 +191,6 @@ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
                +f'<Relationship Id="rId{len(sheets)+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
     z.writestr('xl/styles.xml',STYLES)
     for i,s in enumerate(sheets,1):
-        w=W_TABLE if i>2 else [9,30,34,40,14,14,14,30,8,12,14]
+        w=W_TABLE if i>(1 if P1 else 2) else [9,44,60,12,12,12,10,10,10,10] if P1 else [9,30,34,40,14,14,14,30,8,12,14]
         z.writestr(f'xl/worksheets/sheet{i}.xml', sheet_xml(s,w))
 print(len(sheets), sum(len(s.rows) for s in sheets))
