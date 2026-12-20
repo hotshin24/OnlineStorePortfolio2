@@ -29,6 +29,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
 import { MenuPage, NotFound } from "./pages/MenuPage";
 import { PageError, RootError } from "./pages/ErrorPage";
+import { DashboardPage } from "./pages/dashboards/DashboardPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
@@ -207,6 +208,8 @@ const router = createBrowserRouter([
               ? SCREENS[m.code].map((r) => ({ path: r.path, element: <RequireMenu menu={m.code}>{r.element}</RequireMenu> }))
               : [{ path: m.path.slice(1), element: <MenuPage menu={m} /> }],
           ),
+          // 관리자 33 대시보드 8개: 권한은 DashboardPage 안 (메뉴 READ 중 하나)
+          { path: "dashboards/:name", element: <DashboardPage /> },
           { path: "*", element: <NotFound /> },
         ],
       },

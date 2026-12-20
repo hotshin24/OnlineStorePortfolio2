@@ -1,0 +1,273 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 33 대시보드 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 60%; }
+.side { width: 40%; }
+pre { font-family: Monaco, monospace; font-size: 6.4pt; line-height: 1.3; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font-size: 7.2pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.6pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; max-width: 100%; max-height: 172mm; width: auto; margin: 0 auto; object-fit: contain; }
+</style>
+<body>
+<h1>관리자 33. 메뉴 그룹 대시보드 8개</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-951 A · IM-952 B · IM-953 B (답 "a, b, b"), 주문 OC-388 A (상태 이력 인덱스) · 참고 이미지 Cafe24 관리자 대시보드 8장(로컬 전용) · 트리는 사용자 "진행해"로 확정한 판 그대로, 화면은 대용량 DB(주문 약 190만 건) 1440px · hotshin24 계정</div>
+<div class="wrap"><div class="tree"><h2>0. 공통 틀 (대시보드 8개가 함께 씀)</h2><pre>경로·파일
+ /dashboards/:name   pages/dashboards/DashboardPage.tsx (이름 → 화면 부품 연결) + 화면마다 pages/dashboards/{Orders|Products|Members|Notifications|Stats|Analytics|Inventory|Security}Dashboard.tsx
+ lib/dashboards.ts   fetchDashboard(name, params) → GET /api/admin/dashboards/{name}
+ 쪽 CSS pages/dashboards/Dashboards.module.css (배치만: 두 칸·세 칸 격자)
+메뉴 (config/menu.ts)  각 그룹 items 맨 앞에 { code: &quot;그룹의 첫 메뉴 코드&quot;, name: &quot;○○ 대시보드&quot;, path: &quot;/dashboards/○○&quot;, screen: &quot;관리자_33_대시보드&quot; }
+ 상품 → products · 회원·주문 → orders, members · 재고·물류 → inventory · 통계 → stats, analytics · 운영 → notifications · 관리자·보안 → security
+ 메뉴가 보이는 조건: 그 대시보드가 쓰는 메뉴 READ 중 하나라도 (아래 각 대시보드 &quot;권한&quot;)
+백엔드  admin/dashboard/AdminDashboardController  GET /api/admin/dashboards/{name}  (@AdminPermission 없이 컨트롤러가 메뉴 READ 하나라도 확인, 없으면 403 ADMIN_PERMISSION_DENIED)
+        admin/dashboard/AdminDashboardService · AdminDashboardMapper(.xml)
+        응답 { baseAt, sections: { 구역 코드: {...} } }  권한 없는 구역은 응답에 없음(화면에서 숨김)
+        담당 범위: 창고는 SYS_ADMIN_USER_SCOPE 창고, 브랜드는 브랜드 범위 (기존 목록 API와 같은 조건 함수를 씀)
+        개인정보 없음(숫자·코드·상품명만) → 열람 사유·접속 기록 없음. 회원 이름이 나오는 구역만 예외(3번)
+
+main.page
+ ├ div.pageHead
+ │   ├ h1 &quot;○○ 대시보드&quot;
+ │   ├ span.updated &quot;기준 2026-12-20 18:33&quot; (응답 baseAt)
+ │   └ button.btn.line.small[aria-label=&quot;새로 고침&quot;] &quot;새로 고침&quot; (refetch, 누르는 동안 &quot;불러오는 중…&quot;)
+ ├ section.card[aria-labelledby={구역 id}]  (공용 SectionCard)
+ │   header: h2#{구역 id} 제목 + small 기간·기준 + a.textLink &quot;목록 보기 ›&quot; (있을 때)
+ │   본문은 아래 새 공용 부품 중 하나 이상
+ ├ 불러오는 중: 공용 Loading (구역 자리마다 회색 상자 대신 쪽 위 한 줄)
+ ├ 오류: p.alert[role=alert] errorText + [다시 시도]
+ └ 데이터 0: 구역은 그대로 두고 숫자 0, 표는 공용 table.empty &quot;해당 기간에 ○○이 없습니다.&quot;
+
+새 공용 부품 (components/ui/)
+ KpiGrid.tsx · KpiGrid.module.css
+   ul.kpis[aria-label={제목}] &gt; li.kpi × n   (1024px부터 n칸, 768px 2칸, 그 아래 1칸)
+     span.name 이름 (?) 도움말은 title 속성
+     a.value[href=목록] | span.value  b.bigNum 숫자 + span.unit 단위
+     small.delta ▲ +12 / ▼ −3 (비교 값 있을 때, 오르면 --c-series-3 · 내리면 --c-series-2 글자 아닌 ▲▼ 기호 + 숫자, 색만으로 구분하지 않음)
+     small.sub 부가 숫자 (예: &quot;48건&quot;)
+ TodoGrid.tsx · TodoGrid.module.css  (홈 HomeTab의 todoCells를 옮겨 홈도 이것을 씀)
+   ul.todo &gt; li[.zero] &gt; a[href]  span 이름 + b 건수   (0이면 흐리게, 링크 없는 칸은 span)
+ RankTable.tsx
+   table.table &gt; thead(순위 · 이름 · 값 · 비율) &gt; tbody tr × n
+     td.num 순위 · td 이름(a 링크) · td.num 값 · td 막대 span.bar[style=width%] (--c-series-1, 높이 6px)
+   빈 줄: td.empty &quot;해당 기간 데이터가 없습니다.&quot;
+ 기존 공용 그래프 LineChart · DonutChart · HBarChart · BarChart (관리자 30) 그대로, 그래프 아래 늘 같은 숫자 표
+캐시: React Query staleTime 60초, 창으로 돌아오면 다시 읽지 않음, 새로 고침 단추로만</pre></div>
+<div class="side"><h2>구현하며 바뀐 점·더한 점 (트리 확정 뒤)</h2>
+<ul class="note">
+<li>응답 속도: 인덱스 없는 일시 칸은 같은 뜻의 조건으로 바꿈(출고·주문 상품은 상태 값 전부를 붙여 (상태, 일시) 인덱스, 결제 완료 일시는 결제 기한 최대 7일 + 1일 앞 주문 일시), 주문 상품 상태 이력 상태 변경 일시는 인덱스를 더함(주문 OC-388 A). 대용량 DB에서 모두 5초 안.</li>
+<li>주문 할 일 칸 건수는 주문·환불 목록이 한 번에 여는 최근 92일과 같은 범위(누르면 같은 건수), 응답 <code>listFrom</code>. 오늘 처리한 일 "출고"는 링크 없음: 출고 목록의 기간은 요청 일자라 오늘 출발한 출고 수와 다른 목록이 열림.</li>
+<li>재고·물류 "창고 이동 중"은 "출발 전 창고 이동"(<code>status=PLANNED</code>)으로: 이동 목록에 "출발했고 검수 전" 조건이 없고 상태 값에 <code>SHIPPED</code>가 없음. 재고 현황 표에 "판매 가능 0" 칸을 더해 트리의 링크 자리를 둠.</li>
+<li>메시지 알림 종류 행 링크는 <code>?type=</code>만(템플릿 쪽이 채널 조건을 받지 않음). 수신 동의 전일 대비 = 오늘 동의 − 오늘 철회(현재 행 기준과 같은 값).</li>
+<li>애널리틱스 "첫 구매 가장 많은 출처"는 기간 안 가입 회원 중 같은 기간 결제한 회원 수(가입한 기간이라 첫 구매와 같음).</li>
+<li>공용: <code>KpiGrid</code> 비교 기호 색(오르면 --c-series-3, 내리면 --c-series-2, 글자는 본문색과 화면 읽기용 "증가·감소"), <code>TodoGrid</code>에 글자 칸(<code>text</code>)과 기한 지남 강조(<code>late</code>, 굵은 테두리), <code>RankTable</code>에 막대 기준 <code>max</code>·표 높이 한도 없음, 버튼 탭 <code>LinkTabs.module.css .tabButton</code>(홈에서 옮김), 격자 칸 <code>minmax(0, 1fr)</code>(390px에서 넓은 표가 표 안에서 가로로 굴러감).</li>
+<li>메뉴 이름 "고객 대시보드" → "회원 대시보드", 회원·주문 그룹에서 주문 대시보드보다 앞 (확정 뒤 사용자 지시).</li>
+<li>등급 분포는 등급 이름·등급 순서(<code>MBR_GRADE</code>), 시즌은 시즌 시작일 순, 알림 종류 이름표에 <code>DLV_DISPATCH_VOIDED</code>·<code>ORD_RESALE_HOLD_ALERT</code>.</li>
+</ul>
+<div class="shot">좁은 화면 390px (주문)<img src="img/admin_33_orders_390.jpg" style="max-height:62mm;width:auto"></div></div></div>
+<div class="pg"><h2>1. 주문 대시보드 <code>/dashboards/orders</code> · 권한 <code>ORD_ORDER</code> READ (결제 숫자 칸은 <code>PAY_PAYMENT</code> READ가 있을 때만)</h2><div class="wrap"><div class="tree"><pre>section.card#ord-sales &quot;실시간 매출 현황&quot;  small &quot;오늘 0시~지금 · 이번 달 1일~지금&quot;
+ table.table.salesTable  (참고 이미지 구성: 구분 | 오늘 | 이번 달 | 바로가기)
+  thead th 구분 · th.num 오늘 · th.num 이번 달 · th 바로가기
+  tr 총 주문 금액 (?) &quot;결제 만료 주문 빼고 주문한 금액&quot;
+     원천 ORD_ORDER.PAYMENT_AMT 합계, ORDERED_AT 기간, ORDER_STATUS_CD ≠ PAYMENT_EXPIRED · 건수 = 주문 수
+     td.num b 금액 + small 건수 · 바로가기 a.btn.line.small &quot;주문 조회&quot; → /orders?from=오늘&amp;to=오늘
+  tr 총 실결제 금액 (?) &quot;결제 완료일 기준, 테스트 계정 제외 (통계와 같음)&quot;
+     원천 ORD_ORDER.PAYMENT_AMT, PAYMENT_COMPLETED_AT 기간, ORD_MEMBER_ORDER_DETAIL.ORDER_TEST_ACCOUNT_YN ≠ Y
+     바로가기 &quot;결제 조회&quot; → /orders?paidFrom=오늘&amp;paidTo=오늘&amp;excludeTest=true   (IM-937 B와 같은 기준)
+  tr 총 환불 금액  [PAY_PAYMENT READ일 때만]
+     원천 PAY_REFUND_REQUEST.PAYMENT_REFUND_COMPLETED_AMT, COMPLETED_AT 기간, 상태 COMPLETED · 건수 = 요청 수
+     바로가기 &quot;환불 조회&quot; → /refund-requests?status=COMPLETED&amp;from=오늘&amp;to=오늘
+  이번 달 칸 링크는 from=그달 1일 (주문 목록은 최대 92일이라 그대로 들어감)
+
+section.card#ord-todo &quot;오늘의 할 일&quot;  small &quot;지금 남아 있는 건&quot;   TodoGrid
+  결제 대기        ORD_ORDER 상태 PAYMENT_PENDING          → /orders?status=PAYMENT_PENDING
+  출고 준비        상태 SHIPMENT_REQUESTED                  → /orders?status=SHIPMENT_REQUESTED
+  보류 중          HOLD_YN = Y                              → /orders?holdOnly=true
+  재고 입고 대기    DLV_SHIPMENT_REQUEST 상태 WAITING_STOCK  → /shipments?status=WAITING_STOCK&amp;openOnly=true   [DLV_SHIPMENT READ일 때만 링크]
+  배송 중          ORD_ORDER 상태 SHIPPED·PARTIALLY_SHIPPED → /orders?status=SHIPPED
+  공급 기한 오늘·지남 (홈과 같은 계산 SupplyDeadlineService) → /orders/supply-deadlines
+  재판매 의심 보류  HOLD_REASON_CD = RESALE_SUSPECTED        → /orders?resaleOnly=true
+  환불 처리 중     PAY_REFUND_REQUEST 상태 REQUESTED·PROCESSING·HELD → /refund-requests?status=PROCESSING  [PAY_PAYMENT]
+section.card#ord-done &quot;오늘 처리한 일&quot;  small &quot;오늘 0시~지금&quot;   TodoGrid
+  결제 완료        PAYMENT_COMPLETED_AT 오늘                  → /orders?paidFrom=오늘&amp;paidTo=오늘
+  출고(창고 출발)   DLV_SHIPMENT.SHIPPED_AT 오늘, 출고 수      → /shipments?status=SHIPPED&amp;from=오늘&amp;to=오늘
+  배송 완료        ORD_ORDER_ITEM_STATUS_HIST 다음 상태 DELIVERED, 기록 오늘, 주문 상품 수 → 링크 없음 (목록에 배송 완료일 조건 없음)
+  구매 확정        다음 상태 PURCHASE_CONFIRMED, 오늘           → 링크 없음
+  고객 취소        다음 상태 CANCELED, 사유 CUSTOMER_ACTION      → 링크 없음
+  철회 반품 확인    다음 상태 RETURNED, 오늘                     → 링크 없음
+  환불 완료        PAY_REFUND_REQUEST COMPLETED_AT 오늘          → /refund-requests?status=COMPLETED&amp;from=오늘&amp;to=오늘
+section.card#ord-trend &quot;최근 14일 주문·결제&quot;
+  LineChart 계열 순서 ①주문 금액 ②실결제 ③환불 (--c-series-1·2·3), x = 날짜 14개, 세로축 shortWon
+  아래 table: 날짜 · 주문 금액·건 · 실결제·건 · 환불·건 (최신이 위, SortHead)
+응답 sections: sales{today{orderAmt,orderCnt,paidAmt,paidCnt,refundAmt,refundCnt}, month{…}}, todo{칸 코드: 건수}, done{…}, trend[{dt,orderAmt,paidAmt,refundAmt,…}]</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/orders (1440px)<img src="img/admin_33_orders.jpg" ></div></div></div></div>
+<div class="pg"><h2>2. 상품 대시보드 <code>/dashboards/products</code> · 권한 <code>PRD_STYLE</code> READ (가격 칸은 <code>PRD_PRICE_CHANGE</code> READ) · 담당 브랜드 범위</h2><div class="wrap"><div class="tree"><pre>section.card#prd-status &quot;상품 현황&quot;  a.textLink &quot;상품 목록 ›&quot; → /products/styles
+ KpiGrid 6칸
+  전체 등록    PRD_STYLE (DELETED_AT 없음, 승인 전 삭제는 행 없음)  → /products/styles
+  판매 중      SALE_STATUS_CD = ON_SALE                             → /products/styles?saleStatus=ON_SALE
+  판매 예정    SALE_STATUS_CD = READY 이고 승인됨                     → /products/styles?saleStatus=READY
+  판매 중지    SUSPENDED                                           → /products/styles?saleStatus=SUSPENDED
+  단종        DISCONTINUED                                        → /products/styles?saleStatus=DISCONTINUED
+  품절 SKU     판매 중 스타일의 SKU 중 두 창고 판매 가능 합계 0 (재고 StockQueryService와 같은 판정)
+               small.sub &quot;판매 중 SKU n개 중&quot;   → /stocks?soldOut=true&amp;saleStatus=ON_SALE  [INV_STOCK READ일 때만 링크]
+section.card#prd-todo &quot;처리할 일&quot;   TodoGrid
+  새 상품 검수 요청   REGISTRATION_STATUS_CD = INSPECTION_REQUESTED   → /products/styles?status=INSPECTION_REQUESTED
+  수정 검수 요청      MODIFICATION_REQUESTED                          → /products/styles?status=MODIFICATION_REQUESTED
+  반려됨             REJECTED                                        → /products/styles?status=REJECTED
+  작성 중            DRAFT                                           → /products/styles?status=DRAFT
+  사진 검수 대기      PRD_STYLE_MEDIA.FILE_REVIEW_STATUS_CD = PENDING, 사진 수 → 링크 없음 (목록 조건 없음)
+  가격 결재 대기      PRD_PRICE_CHANGE_REQUEST 결재 대기, 요청자 ≠ 나  → /products/price-changes?waitingForMe=true  [PRD_PRICE_CHANGE]
+  예약된 가격 반영    반영 전·적용 시작 지금~7일, 요청 완료된 가격 행 → /products/price-changes
+section.card#prd-season &quot;시즌별 상품&quot;   div.grid2
+  BarChart 시즌(PRD_SEASON 약어) × 판매 중 스타일 수, 막대 --c-series-1
+  table: 시즌 · 운영 상태 · 판매 중 · 판매 예정 · 판매 중지·단종 · 합계 (시즌 링크 → /products/styles?seasonId=)
+section.card#prd-low &quot;품절 임박 SKU&quot;  small &quot;판매 중 · 두 창고 판매 가능 1~5개&quot;   [INV_STOCK READ일 때만 구역]
+  RankTable 10줄: 순위 · 상품명 (컬러/사이즈) a → /products/styles/{id} · 판매 가능 n개 · 막대(5개 기준)
+  아래 a.textLink &quot;재고 목록에서 보기 ›&quot; → /stocks?saleStatus=ON_SALE&amp;sort=AVAILABLE_ASC
+응답 sections: status{…}, todo{…}, seasons[{seasonId,seasonAbbr,statusCd,onSale,ready,stopped,total}], lowStock[{styleId,styleNm,colorNm,sizeCd,availableQty}]</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/products (1440px)<img src="img/admin_33_products.jpg" ></div></div></div></div>
+<div class="pg"><h2>3. 회원 대시보드 (처음 이름 "고객 대시보드") <code>/dashboards/members</code> · 권한 <code>MBR_MEMBER</code> READ</h2><div class="wrap"><div class="tree"><pre>section.card#mbr-status &quot;회원 현황&quot;  a.textLink &quot;회원 목록 ›&quot;
+ KpiGrid 6칸 (참고 이미지의 신규·방문·탈퇴·TOTAL + 우리 상태 2칸)
+  신규 가입    MBR_MEMBER.CREATED_AT 오늘 (small.sub 이번 달 n명, small.delta 어제 대비)  → /members?from=오늘&amp;to=오늘
+  최근 로그인  MBR_MEMBER_DETAIL.LAST_LOGIN_AT 오늘 (방문회원 대신: 방문 기록은 외부 분석 도구)   → 링크 없음
+  탈퇴 확정    상태가 WITHDRAWN으로 바뀐 날 이번 달 (SYS_STATUS_HIST)                          → 링크 없음
+  탈퇴 유예    상태 WITHDRAWAL_PENDING                                                      → /members?status=WITHDRAWAL_PENDING
+  휴면        DORMANT                                                                     → /members?status=DORMANT
+  전체 회원    상태 ACTIVE·DORMANT·WITHDRAWAL_PENDING·SUSPENDED, 테스트 계정 제외              → /members
+section.card#mbr-trend &quot;최근 14일 가입·탈퇴&quot;   div.grid2
+  LineChart ①가입 ②탈퇴 확정 ③휴면 전환 (SYS_STAT_DAILY_MEMBER 어제까지 + 오늘은 원천 계산, 회원 통계와 같은 프로시저)
+  table 날짜 · 가입 · 탈퇴 확정 · 휴면 전환 (최신 위)
+section.card#mbr-grade &quot;등급 분포&quot;
+  DonutChart 등급 이름 × 회원 수 (가운데 &quot;전체 n명&quot;), 옆 표 등급 · 회원 수 · 비율, 수동 지정은 small &quot;(수동 n)&quot;
+section.card#mbr-recent &quot;최근 가입 회원&quot;  small &quot;최근 10명&quot;
+  ※ 회원 이름이 나와 개인정보 목록 → 이 구역 위에만 AccessReasonBar(공용), 사유를 고르기 전에는
+    p.small &quot;열람 사유를 고르면 최근 가입 회원이 보입니다.&quot; , 따로 API GET /api/admin/dashboards/members/recent (@PiiQuery BULK_VIEW, 목록과 같은 접속 기록)
+  table: 가입 일시 · 회원번호 (a → /members/{memberNo}) · 이름(가림 김*늘) · 등급 · 가입 채널 · 가입 유입 출처(UTM 있으면)
+응답 sections: status{…, deltas}, trend[…], grades[{gradeCd,gradeNm,cnt,manualCnt}]</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/members (1440px)<img src="img/admin_33_members.jpg" ></div></div></div></div>
+<div class="pg"><h2>4. 메시지 대시보드 <code>/dashboards/notifications</code> · 권한 <code>SYS_NOTIFICATION</code> READ (수신 동의 칸은 <code>MBR_MEMBER</code> READ도)</h2><div class="wrap"><div class="tree"><pre>section.card#ntf-today &quot;오늘 발송 현황&quot;  small &quot;오늘 0시~지금&quot;
+ KpiGrid 채널 4칸 (참고 이미지의 알림톡·SMS·LMS·대량메일 자리)
+  알림톡 · SMS · LMS · 이메일   SYS_NOTIFICATION_SEND, NOTIFICATION_CHANNEL_CD별, REQUESTED_AT 오늘
+   b 접수 이상(SENT·DELIVERED) 건수 · small.sub &quot;실패 n · 대기 n&quot;
+  대체 발송   ORIGINAL_SEND_ID 있는 행 오늘 (알림톡 실패 → LMS 등)
+  발송 안 함  상태 SKIPPED (동의 없음·수신처 없음)
+  링크 없음 (발송 조회는 회원번호·주문번호가 있어야 함, IM-476 A)
+section.card#ntf-consent &quot;수신 가능 고객 현황&quot;   [MBR_MEMBER READ일 때만]
+ KpiGrid
+  전체 회원 (테스트 계정 제외)
+  문자 광고 수신 동의   MBR_CONSENT 현재 행 ADVERTISING_SMS = Y, small.delta 전일 대비 (어제 23:59 기준 현재 행과 비교)
+  이메일 광고 수신 동의 ADVERTISING_EMAIL = Y, 전일 대비
+  야간 광고 수신 동의   NIGHT_ADVERTISING = Y
+section.card#ntf-trend &quot;최근 14일 발송·실패&quot;   div.grid2
+  LineChart ①알림톡 ②SMS ③LMS ④이메일 ⑤실패 (--c-series-1~5), table 날짜 × 채널 × 실패
+section.card#ntf-types &quot;알림 종류&quot;   a.textLink &quot;템플릿 관리 ›&quot; → /notifications/templates
+  table: 알림 종류(NotificationType 이름) · 채널 · 지금 버전 v n · 검수 대기 버전(있으면 badge) · 오늘 발송 · 오늘 실패
+    행 누르면 → /notifications/templates?type={종류}&amp;channel={채널}
+section.card#ntf-fail &quot;최근 실패 10건&quot;
+  table: 시각 · 종류 · 채널 · 실패 사유(NOTIFICATION_FAILURE_REASON) · 대체 여부   (홈 failed-sends와 같은 칸, 수신처 없음)
+응답 sections: today{channels{ALIMTALK{sent,failed,waiting},…}, fallback, skipped}, consent{…}, trend[…], types[…], failures[…]</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/notifications (1440px)<img src="img/admin_33_notifications.jpg" ></div></div></div></div>
+<div class="pg"><h2>5. 통계 대시보드 (Today 리포트) <code>/dashboards/stats</code> · 권한 <code>SYS_STAT_SALES</code> READ (상품 TOP 구역은 <code>SYS_STAT_PRODUCT</code> READ)</h2><div class="wrap"><div class="tree"><pre>div.grid2  (1024px부터 두 칸)
+ section.card#st-today &quot;오늘의 순매출 현황&quot;  small &quot;2026-12-20 (일) · 기준 18:33&quot;
+  div.hero  b.bigNum 오늘 순매출 원 (통계 오늘 숫자와 같은 계산 IM-217 A) + small.delta 어제 같은 시각 대비
+  dl.kv 2열 6줄 (참고 이미지 구성)
+   결제 금액 · 환불 금액 · 결제 건수 · 취소·반품 수(오늘 주문 상품 취소+반품 수량) · 출고(창고 출발 출고 수) · 배송 완료(주문 상품 수)
+   각 dd는 a 링크: 결제 → /stats/sales · 출고 → /shipments?status=SHIPPED&amp;from=오늘&amp;to=오늘
+ section.card#st-trend &quot;순매출 추이&quot;
+  div.tabs[role=tablist] button.tabButton × 4  일별 · 주별 · 월별 · 결제 수단별  (관리자 29 탭과 같은 모양)
+  div[role=tabpanel]
+   일별: BarChart 3막대 최근 7일 평균 · 어제 · 오늘 (참고 이미지와 같음) + table
+   주별: LineChart 최근 12주 (SYS_STAT_DAILY_SALES 주 합계) + table
+   월별: LineChart 최근 12개월 + table
+   결제 수단별: DonutChart 이번 달 결제 금액(PAY_PAYMENT 승인, 수단별) + table
+div.grid2  RankTable 구역 6개 (모두 &quot;더보기 ›&quot; 링크)
+ #st-today-top  &quot;오늘 상품 판매량 TOP 10&quot;  ORD_ORDER_ITEM 결제 완료 오늘, SKU 수량 합   [SYS_STAT_PRODUCT]
+   칸: 순위 · 상품명 · 옵션(컬러/사이즈) · 수량   더보기 → /stats/products?from=오늘&amp;to=오늘&amp;groupBy=SKU
+ #st-week-cancel-qty &quot;주간 취소·반품 TOP 5 (수량)&quot;  최근 7일 취소+반품 수량 많은 SKU
+   칸: 순위 · 상품명 · 옵션 · 수량
+ #st-week-cancel-rate &quot;주간 취소·반품 TOP 5 (비율)&quot;  같은 7일, 판매 5개 이상 SKU 중 (취소+반품)/판매
+   칸: 순위 · 상품명 · 옵션 · 비율 % (small &quot;판매 n&quot;)
+ #st-week-cat &quot;주간 관리 분류별 판매 TOP 5&quot;  최근 7일 PRD_SALES_DAILY_STAT 중분류 합   더보기 → /stats/products?groupBy=CATEGORY
+ #st-month-cat &quot;전월 관리 분류별 판매 TOP 5&quot;  지난달 1일~말일
+ (참고 이미지의 &quot;장바구니 담긴 순위&quot; 자리 없음: 장바구니가 브라우저에만 있음, OC-366 A)
+응답 sections: today{netSalesAmt, deltaAmt, paidAmt, refundAmt, paidCnt, cancelReturnQty, shippedCnt, deliveredCnt}, trend{daily, weekly, monthly, byMethod}, ranks{todayTop, weekCancelQty, weekCancelRate, weekCategory, monthCategory}</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/stats (1440px)<img src="img/admin_33_stats.jpg" ></div></div></div></div>
+<div class="pg"><h2>6. 애널리틱스 대시보드 <code>/dashboards/analytics</code> · 권한 <code>SYS_STAT_SALES</code> READ (유입은 <code>SYS_STAT_MEMBER</code>, 상품은 <code>SYS_STAT_PRODUCT</code>)</h2><div class="wrap"><div class="tree"><pre>div.periodBar  기간 고르기 공용 Select: 최근 7일 · 14일 · 30일 (주소 ?days=7) + small &quot;비교 기간: 바로 앞 같은 길이&quot;
+section.card#an-sales &quot;매출 요약&quot;  a.textLink &quot;매출 통계 ›&quot; → /stats/sales
+ KpiGrid 4칸 (참고 이미지 4칸 자리)
+  총 매출        SYS_STAT_DAILY_SALES 순매출 합 + small.delta 이전 기간 대비 %
+  구매당 매출     총 매출 ÷ 결제 완료 주문 수
+  방문당 매출     span.empty &quot;외부 분석 도구&quot; (방문 기록은 DB에 없음, 선행결정 12)
+  구매 전환율     span.empty &quot;외부 분석 도구&quot;
+ LineChart ①매출액 ②구매 건수 (세로축 하나 원칙이라 두 그래프로: 매출액 LineChart + 구매 건수 BarChart 나란히) + table
+section.card#an-utm &quot;유입 요약 (가입 기준)&quot;   [SYS_STAT_MEMBER]  a &quot;유입 경로 통계 ›&quot; → /stats/members/attribution
+ div.grid2
+  DonutChart 가입 유입 출처 위 5 + 기타 (가입 직전 UTM, IM-762 A 묶음과 같음)
+  ul.ranks 3칸 (참고 이미지 &quot;매출 가장 높은 채널&quot; 자리를 우리 데이터로)
+   가입 가장 많은 출처 · 첫 구매 가장 많은 출처(그 출처로 가입한 회원의 기간 내 첫 주문) · 첫 구매 전환 가장 높은 출처(가입 대비 첫 구매 %)
+  ※ 주문 UTM은 2차라 &quot;주문 기준 유입&quot;은 없음 → small 안내
+section.card#an-funnel &quot;구매 퍼널&quot;
+  div.emptyBox  p &quot;방문 · 상세 조회 · 장바구니 기록은 외부 분석 도구에서 봅니다.&quot; + p.small &quot;DB에는 주문 작성 이후만 있어 퍼널을 그리지 않습니다.&quot;
+  dl.kv (DB로 셀 수 있는 끝 단계만) 주문 작성 · 결제 완료 · 결제 전환율(결제 완료/주문 작성) · 결제까지 걸린 시간 중앙값
+section.card#an-customer &quot;고객 비교&quot;
+  div.split 두 막대 (공용 HBarChart 한 줄씩, 비율 막대)
+   첫 구매자 vs 재구매자 (기간 내 결제 회원 중, 그 전 구매 이력 유무) · 명수와 %, 이전 기간 대비
+   (참고 이미지의 &quot;첫 방문자 vs 재방문자&quot;는 외부 분석 도구 → span.empty)
+section.card#an-product &quot;상품 요약&quot;   [SYS_STAT_PRODUCT]   div.grid2
+  RankTable &quot;매출 높은 상품 TOP 3&quot;   PRD_SALES_DAILY_STAT 기간 순판매 금액
+  RankTable &quot;매출 급상승 상품 TOP 3&quot; 이전 기간 대비 증가액 (이전 기간 0이면 &quot;새로 팔림&quot; badge)
+  빈 상태: 참고 이미지처럼 아이콘 없이 td.empty &quot;조회 기간에 결제된 주문이 없습니다.&quot;
+응답 sections: sales{totalAmt, perOrderAmt, deltaPct, trend[…]}, utm{top5[…], bestJoin, bestFirstBuy, bestRate}, funnel{orderCreated, paid, rate, medianMinutes}, customer{first, repeat, prevFirst, prevRepeat}, products{top[…], rising[…]}</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/analytics (1440px)<img src="img/admin_33_analytics.jpg" ></div></div></div></div>
+<div class="pg"><h2>7. 재고·물류 대시보드 <code>/dashboards/inventory</code> · 권한 <code>INV_STOCK</code> 또는 <code>DLV_SHIPMENT</code> READ (구역마다 해당 권한) · 담당 창고 범위</h2><div class="wrap"><div class="tree"><pre>section.card#inv-stock &quot;재고 현황&quot;   [INV_STOCK]   a &quot;재고 목록 ›&quot; → /stocks
+ table.table (창고가 줄, 담당 창고만)  창고 · 정상 · 판매 가능 · 예약 · 할당 · 불량 · 보류 · 품절 SKU · 품절 임박(1~5)
+   숫자 링크: 품절 → /stocks?warehouseId=&amp;soldOut=true · 판매 가능 0 → /stocks?warehouseId=&amp;availableZero=true · 불량 → &amp;defective=true · 보류 → &amp;hold=true
+   tfoot 합계 (두 창고 모두 담당일 때만)
+section.card#inv-todo &quot;처리할 일&quot;   TodoGrid (칸마다 권한)
+  재고 예외 확인 중        INV_STOCK_EXCEPTION 상태 CHECKING        → /stock-exceptions?status=CHECKING   [INV_STOCK]
+  창고 이동 도착 기한 지남  입고 예정 창고 이동, 접수 전·기한 &lt; 지금      → /stock-transfers?overdue=true          [INV_STOCK]
+  창고 이동 중            출발했고 도착 검수 전                         → /stock-transfers?status=SHIPPED        [INV_STOCK]
+  분실 정리 대기           접수 종료, 수량 정리 전                       → /stock-transfers?lossPending=true      [INV_STOCK]
+  출고 대기(작업 지시 전)   DLV_SHIPMENT_REQUEST 상태 READY               → /shipments?status=READY&amp;openOnly=true   [DLV_SHIPMENT]
+  창고 작업 중            WAREHOUSE_WORKING                             → /shipments?status=WAREHOUSE_WORKING&amp;openOnly=true
+  출발 대기 정체(24시간)   출고 출발 대기 24시간 넘음 (IM-811 B 기준)      → /shipments?dispatchStalled=true
+  취소 확인 지연(4시간)     출발 전 취소 요청 4시간 넘음                   → /shipments?cancelStalled=true
+  출고 기한 임박(24시간)    법정 기한 24시간 안, 미출고                   → /shipments?dueSoon=true
+  미수령 확정 대기          배송 완료 운송장 중 미수령 신고(2차)라 1차 없음 → 칸 넣지 않음
+section.card#inv-trend &quot;최근 14일 출고·배송 완료&quot;   [DLV_SHIPMENT]   div.grid2
+  LineChart ①창고 출발 출고 ②배송 완료 운송장 + table
+section.card#inv-recon &quot;최근 대사 실행&quot;   [INV_STOCK]   a &quot;대사 실행 ›&quot; → /stock-recon-runs
+  table 5줄: 실행 일시 · 대사 유형 · 기준일 · 결과(badge) · 새 예외 수 (a → /stock-exceptions?status=CHECKING)
+응답 sections: stocks[{warehouseId,warehouseCd,normal,available,reserved,allocated,defective,hold,soldOutSku,lowSku}], todo{…}, trend[…], recon[…]</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/inventory (1440px)<img src="img/admin_33_inventory.jpg" ></div></div></div></div>
+<div class="pg"><h2>8. 관리자·보안 대시보드 <code>/dashboards/security</code> · 권한 <code>SYS_ADMIN_USER</code> 또는 <code>SYS_PII_ACCESS_LOG</code> READ (구역마다)</h2><div class="wrap"><div class="tree"><pre>section.card#sec-accounts &quot;계정 현황&quot;   [SYS_ADMIN_USER]   a &quot;관리자 계정 ›&quot; → /admin-users
+ KpiGrid
+  사용 중 ACTIVE → /admin-users?status=ACTIVE · 잠김 LOCKED → ?status=LOCKED · 대기 PENDING → ?status=PENDING · 퇴사 RETIRED(이번 달)
+  장기 미사용 임박: 마지막 로그인 후 80일 넘음(잠금 기준 90일 정책값) → 링크 없음
+section.card#sec-today &quot;오늘 보안&quot;   [SYS_PII_ACCESS_LOG]   a &quot;접속 기록 ›&quot; → /pii-access-logs
+ KpiGrid
+  로그인 실패      SYS_PII_ACCESS_LOG 접속 유형 로그인·2차 인증, 결과 실패, 오늘   → /pii-access-logs?from=오늘&amp;to=오늘&amp;resultCd=FAILURE
+  업무 시간 밖 조회 개인정보 처리 6유형 성공, 법정 영업일 08:00~20:00 밖 (점검 요약과 같은 계산) → 링크 없음
+  개인정보 다운로드 접속 유형 DOWNLOAD 오늘                                      → /pii-access-logs?accessTypeCd=DOWNLOAD&amp;from=오늘&amp;to=오늘
+  가림 해제        UNMASK 오늘                                                → ?accessTypeCd=UNMASK
+section.card#sec-due &quot;점검 기한&quot;   TodoGrid (칸마다 권한)
+  접속 기록 점검     마지막 PII_ACCESS_REVIEW 작업 로그 + 주기 1개월 → &quot;다음 기한 01-15 (n일 남음)&quot; · 지나면 강조   → /pii-access-logs/review
+  권한 정기 점검     마지막 PERMISSION_REVIEW + 12개월                                              → /admin-roles/review   [SYS_ADMIN_ROLE]
+  파기 결과 확인     마지막 PII_PURGE_REVIEW + 1개월                                               → /pii-access-logs/purge-review
+  진행 중 유출 사고   SYS_PII_BREACH 대응 중                                                       → /pii-breaches        [SYS_PII_BREACH]
+section.card#sec-trend &quot;최근 14일 로그인 실패·개인정보 조회&quot;   [SYS_PII_ACCESS_LOG]   div.grid2
+  LineChart ①로그인 실패 ②대량 조회(BULK_VIEW) ③다운로드·가림 해제 + table
+응답 sections: accounts{…}, today{…}, due{piiReview{lastAt,dueDt}, permissionReview{…}, purgeReview{…}, openBreaches}, trend[…]</pre></div>
+<div class="side"><div class="shot">화면 /dashboards/security (1440px)<img src="img/admin_33_security.jpg" ></div></div></div></div>
+</body></html>

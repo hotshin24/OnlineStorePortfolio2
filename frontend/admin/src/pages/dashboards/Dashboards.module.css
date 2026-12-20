@@ -1,0 +1,275 @@
+/* 관리자 33 대시보드 배치 (글자·색은 공용 부품과 토큰) */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp10) var(--sp15);
+  margin-bottom: var(--sp20);
+}
+
+.head h1 {
+  margin: 0;
+}
+
+.updated {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.headTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp10);
+  margin-left: auto;
+}
+
+/* 칸은 minmax(0, 1fr): 넓은 표가 칸을 늘리지 않고 표 안에서 가로로 굴러가게 (관리자 23 IM-803과 같은 방식) */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+.secHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp05) var(--sp10);
+  margin-bottom: var(--sp15);
+}
+
+.secHead h2 {
+  margin: 0;
+  font-size: var(--fs17);
+  font-weight: 500;
+}
+
+.secHead small {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.secLink {
+  margin-left: auto;
+  font-size: var(--fs13);
+}
+
+/* 두 칸 (1024px부터) */
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+@media (min-width: 1024px) {
+  .two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 그래프 + 표 위아래 */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp15);
+}
+
+/* 매출 현황 표의 큰 숫자 */
+.cellNum {
+  display: block;
+  font-size: var(--fs20);
+  font-weight: 500;
+}
+
+.cellSub {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+/* 빈 구역 안내 (외부 분석 도구) */
+.emptyBox {
+  padding: var(--sp20);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+  background: var(--c-surface-alt);
+}
+
+.emptyBox p {
+  margin: 0 0 var(--sp05);
+}
+
+/* 큰 숫자 하나 (오늘 순매출) */
+.hero {
+  margin-bottom: var(--sp15);
+}
+
+.hero b {
+  display: block;
+  font-size: var(--fs40);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.hero small {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+/* 이름-값 두 줄 표 (dl) */
+.kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  background: var(--c-line);
+  border: 1px solid var(--c-line);
+}
+
+.kv div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp10);
+  padding: var(--sp10) var(--sp15);
+  background: var(--c-paper);
+}
+
+.kv dt {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.kv dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* 비율 막대 (첫 구매 · 재구매) */
+.ratio {
+  display: flex;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--c-surface-alt);
+}
+
+.ratio span {
+  display: block;
+}
+
+.ratio .first {
+  background: var(--c-series-1);
+}
+
+.ratio .repeat {
+  background: var(--c-series-3);
+}
+
+.legendRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  margin-top: var(--sp10);
+  font-size: var(--fs13);
+}
+
+.legendRow i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--sp05);
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.three {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+}
+
+@media (min-width: 768px) {
+  .three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 숫자 링크: 글자색 그대로, 마우스 올림·초점에 밑줄 */
+.numLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.numLink:hover,
+.numLink:focus-visible {
+  text-decoration: underline;
+}
+
+/* 한 칸짜리 이름-값 표 */
+.kv1 {
+  composes: kv;
+  grid-template-columns: 1fr;
+}
+
+/* 표 아래 "○○에서 보기 ›" */
+.moreLink {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs13);
+  text-align: right;
+}
+
+/* 빈 자리 안내와 이름-값 표를 나란히 */
+.badgeNew {
+  composes: badge from "../../components/ui/Table.module.css";
+  margin-left: var(--sp05);
+}
+
+/* 오르내림 기호 (KpiGrid와 같은 색) */
+.markUp {
+  color: var(--c-series-3);
+}
+
+.markDown {
+  color: var(--c-series-2);
+}
+
+/* 애널리틱스 기간 고르기 */
+.periodBar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp10);
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+/* 유입 출처 요약 3칸 */
+.ranks {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranks li {
+  display: grid;
+  gap: var(--sp05);
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+}
+
+.ranks span,
+.ranks small {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.ranks b {
+  font-size: var(--fs20);
+  font-weight: 500;
+}
+
+/* 그래프 아래 표 */
+.gapTop {
+  margin-top: var(--sp15);
+}

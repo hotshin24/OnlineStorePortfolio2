@@ -770,7 +770,8 @@ table(t='ORD_ORDER_ITEM_STATUS_HIST', ko='주문 상품 상태 이력', en='Orde
        '(`ORDER_ITEM_ID`, `ORDER_ITEM_STATUS_HIST_ID`): 자동 구매 확정 기준 이력 복합 FK가 가리키는 대상 (OC-293 A)'),
       ('IX `IX_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID` (원래 이름 `IX_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_AUTO_CONFIRM_BASIS_STATUS_HIST_ID`, MY-6 A) '
        '(`ORDER_ITEM_ID`, `AUTO_CONFIRM_BASIS_STATUS_HIST_ID`): 같은 테이블 복합 FK `FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID`의 인덱스 (OC-293 A)'),
-      'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` (FK 2차, OC-293 A)', 'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_CS_INQUIRY_ID` (FK 2차, 문의 파기 배치가 비울 행 찾기, OC-354 A)'],
+      'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_AUTO_CONFIRM_BASIS_ORDER_RECORD_ID` (FK 2차, OC-293 A)', 'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_CS_INQUIRY_ID` (FK 2차, 문의 파기 배치가 비울 행 찾기, OC-354 A)',
+      'IX `IX_ORD_ORDER_ITEM_STATUS_HIST_STATUS_CHANGED_AT` (`STATUS_CHANGED_AT`): 관리자 대시보드가 오늘 고객 취소·철회 반품·취소·반품 수량을 셀 때 오늘 행만 찾기 (OC-388 A)'],
  check=['`PREVIOUS_STATUS_CD IS NULL` ⇔ `NEW_STATUS_CD = PAYMENT_PENDING` (첫 행만, 결제 대기로 돌아가는 전이는 없음, OC-168 A)',
         '`PREVIOUS_STATUS_CD <> NEW_STATUS_CD`. 이전 상태가 NULL이면 UNKNOWN이라 통과하고, 이는 첫 행에 맞다 (OC-168 A)',
         '사유가 `OTHER`·`CORRECTION`이면 `STATUS_CHANGE_REASON_CN` NOT NULL (OC-166 B, OC-167 A)',
@@ -1107,7 +1108,7 @@ UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENE
 P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM', 'EXHIBITION_NO'), ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_NO'),
                        ('ORD_ORDER', 'HOLD_RELEASED_ADMIN_USER_ID'), ('ORD_ORDER_ITEM_STATUS_HIST', 'SOURCE_SHIPMENT_ID'),
                        ('ORD_ORDER_ITEM_STATUS_HIST', 'SOURCE_SHIPMENT_REQUEST_ITEM_ID')}  # 뒤 3개: OC-387 A (2026-12-19) 이름이 바뀐 컬럼  # 1차 확정 뒤 더한 컬럼(값 행 포함)
-P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
+P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A', 'OC-388 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
 P1_UNCONFIRMED_VALS = set()
 P1_UNCONFIRMED_TABLES = {'ORD_ORDER_RECORD'}  # 2026-12-13 OC-376 A: 1차 확정(2026-12-05) 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (상품·회원과 같은 장치)
 # 값 단위 차수 (OC-376 A, OC-383 A): 1차 처리 기록은 배송지 변경·보류·해제·출고 일시 정정 행만 쓰고, 나머지 변경 유형과 메모 행은 2차

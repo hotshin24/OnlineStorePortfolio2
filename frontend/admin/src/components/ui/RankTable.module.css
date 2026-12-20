@@ -1,0 +1,25 @@
+/* 순위 표 (새 공용, 관리자 33): 10줄 안팎이라 표 높이 한도(70vh)를 두지 않는다 */
+div.full {
+  max-height: none;
+}
+
+.rank td {
+  vertical-align: middle;
+}
+
+.sub {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.barCol {
+  width: 25%;
+  min-width: 60px;
+}
+
+.bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-series-1);
+}

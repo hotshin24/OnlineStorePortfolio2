@@ -59,52 +59,6 @@
   color: var(--c-text-sub);
 }
 
-.todoCells {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--sp10);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.todoCells a {
-  display: block;
-  padding: var(--sp10) var(--sp15);
-  font-size: var(--fs13);
-  color: var(--c-text);
-  text-decoration: none;
-  background: var(--c-surface-alt);
-}
-
-.todoCells a:hover,
-.todoCells a:focus-visible {
-  box-shadow: 0 2px 8px var(--c-shadow);
-}
-
-.todoCells b {
-  display: block;
-  margin-top: var(--sp05);
-  font-size: var(--fs20);
-  font-weight: 500;
-}
-
-.zero b {
-  color: var(--c-text-sub);
-  font-weight: 400;
-}
-
-/* 현황 탭 버튼: 공용 쪽 탭 모양(LinkTabs.module.css) + 버튼 기본 모양 지움 */
-.tabButton {
-  composes: tab from "../../components/ui/LinkTabs.module.css";
-  font: inherit;
-  font-size: var(--fs15);
-  background: none;
-  border-top: 0;
-  border-left: 0;
-  border-right: 0;
-  cursor: pointer;
-}
 
 /* 현황: 그래프 위 · 기간별 표 아래 (오른쪽 칸이 있어 가운데 칸 폭이 좁음) */
 .flow {

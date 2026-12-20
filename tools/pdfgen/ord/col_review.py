@@ -5578,6 +5578,23 @@ from q1219names import entry as _hnm
 C.append(_hnm('OC-387', '⑤⑧', '`ORD_ORDER_ITEM_STATUS_HIST` 2칸, `ORD_ORDER` 1칸',
   '주문 상품 상태 이력 원인 칸 `SHIPMENT_ID` → `SOURCE_SHIPMENT_ID`, `SHIPMENT_REQUEST_ITEM_ID` → `SOURCE_SHIPMENT_REQUEST_ITEM_ID`(배송 상태 이력과 같은 이름). `SHIPMENT_REQUEST_ID`와 미수령 재확정 근거 '
   '칸은 질문에 없어 그대로. 주문 보류 해제 관리자 `HOLD_RELEASED_ADMIN_USER_ID`. 바뀐 3칸 확정 칸 비움, 관련 정보·CHECK 문장도 새 이름. 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
+# 2026-12-20 관리자 33 대시보드 속도 (OC-388, 질문 원문 handoff/orig_2026-12-20-hist-index.md, hotshin24 계정)
+def _h1220idx():
+    import re as _re
+    s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'handoff', 'orig_2026-12-20-hist-index.md'), encoding='utf-8').read()
+    ctx = s[s.index('경위: '):s.index('## 질문')].strip()
+    q = s[s.index('## 질문 (원문)') + len('## 질문 (원문)'):s.index('| 안 |')].strip()
+    opts = [tuple(x.strip() for x in l.strip('|').split('|')) for l in s.split('\n') if _re.match(r'\| [ABC] \|', l)]
+    assert [o[0] for o in opts] == ['A', 'B', 'C'] and all(len(o) == 4 for o in opts)
+    rs = _re.search(r'\*\*추천: A\.\*\* ([^\n]+)', s).group(1)
+    return ('OC-388', '주문 상품 상태 이력 상태 변경 일시 인덱스 (관리자 대시보드 속도)', '`ORD_ORDER_ITEM_STATUS_HIST` 인덱스',
+            ctx + '\n\n[질문 원문]\n' + q, opts, 'A', rs, 'A', '"A. 인덱스 추가 (추천)"',
+            '인덱스 `IX_ORD_ORDER_ITEM_STATUS_HIST_STATUS_CHANGED_AT` (`STATUS_CHANGED_AT`)를 정의서 인덱스 칸에 더함(1차 확정 뒤 더한 행이라 '
+            '`P1_UNCONFIRMED_X` `OC-388 A`로 확정 칸 비움), DDL 대응 `ddl/sql_ORD.py` 키 1개, `V9__ord.sql` 다시 생성(그 한 줄만 다름), '
+            '`verify.py` 245/245. 대용량 DB에 같은 인덱스를 더해 주문 대시보드 19초 → 3.6초, 통계 14초 → 2.5초(구현 관리자 33, IM-951~IM-953). '
+            '로컬 DB는 V9가 바뀌어 다시 만들어야 함.')
+C.append(_h1220idx())
+
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

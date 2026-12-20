@@ -1,0 +1,86 @@
+/* 숫자 칸 줄 (새 공용, 관리자 33): 768px 미만 1칸, 768px 2칸, 1024px부터 남는 폭에 맞춰 여러 칸 */
+.kpis {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp05);
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+}
+
+.name {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.value {
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+a.value:hover .num,
+a.value:focus-visible .num {
+  text-decoration: underline;
+}
+
+.num {
+  font-size: var(--fs28);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.unit {
+  margin-left: var(--sp05);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.empty {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.up,
+.down,
+.flat,
+.sub {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.up,
+.down {
+  color: var(--c-text);
+}
+
+.up .mark {
+  color: var(--c-series-3);
+}
+
+.down .mark {
+  color: var(--c-series-2);
+}
+
+.srOnly {
+  composes: srOnly from "./Form.module.css";
+}

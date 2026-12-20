@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, useMe } from "../../lib/session";
-import { MENU_GROUPS, menuActive } from "../../config/menu";
+import { DASHBOARDS, MENU_GROUPS, menuActive } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 
@@ -31,7 +31,12 @@ export function AdminShell() {
     }
   }
 
-  const groups = MENU_GROUPS.map((g) => ({ ...g, items: g.items.filter((m) => can(me, m.code)) })).filter((g) => g.items.length > 0);
+  // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
+  const groups = MENU_GROUPS.map((g) => ({
+    ...g,
+    dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
+    items: g.items.filter((m) => can(me, m.code)),
+  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0);
 
   return (
     <div className={styles.shell}>
@@ -61,6 +66,18 @@ export function AdminShell() {
               </h2>
               {!isClosed && (
                 <ul>
+                  {g.dashboards.map((d) => (
+                    <li key={d.name}>
+                      <Link
+                        to={d.path}
+                        className={location.pathname === d.path ? styles.active : undefined}
+                        aria-current={location.pathname === d.path ? "page" : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {d.label}
+                      </Link>
+                    </li>
+                  ))}
                   {g.items.map((m) => (
                     <li key={m.code}>
                       <Link

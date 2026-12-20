@@ -80,7 +80,7 @@ class AdminQueryTest {
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
-                + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 9, 21, 22)");
+                + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 9, 21, 22)");
         // 테스트 데이터의 암호문 칸은 표시용 값이라 이 테스트가 읽는 행만 실제 암호문·해시로 바꾸고 끝나면 되돌린다
         savedOrderDetail = jdbc.queryForList("SELECT ORDER_ID, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, RECIPIENT_MOBILE_PHONE_NUMBER_HASH, DETAIL_ADDRESS_ENC,"
                 + " ENTRANCE_ACCESS_ENC, DELIVERY_REQUEST_ENC FROM ORD_ORDER_DETAIL WHERE ORDER_ID = 1");
@@ -95,7 +95,7 @@ class AdminQueryTest {
         jdbc.update("UPDATE DLV_SHIPMENT SET RECIPIENT_MOBILE_PHONE_NUMBER_ENC = ?, DETAIL_ADDRESS_ENC = ?, DELIVERY_REQUEST_ENC = NULL",
                 cipher.encrypt(RCPT), cipher.encrypt("101동 1203호"));
         String hash = passwords.encode(PW);
-        for (long id : new long[]{7, 9, 21, 22})
+        for (long id : new long[]{1, 7, 9, 21, 22})
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
     }
@@ -211,6 +211,41 @@ class AdminQueryTest {
         mvc.perform(kim.with(get("/api/admin/home/order-flow?days=32"))).andExpect(status().isBadRequest());
         mvc.perform(wh.with(get("/api/admin/home/order-flow"))).andExpect(status().isForbidden());
         mvc.perform(wh.with(get("/api/admin/home/failed-sends"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("대시보드 8개 (관리자 33, IM-951~IM-953): 모두 열리고, 숫자는 SQL·목록과 같고, 권한 없는 구역·대시보드는 없음, 최근 가입 회원은 가림")
+    void dashboards() throws Exception {
+        Login root = login("admin.root", 1);
+        for (String n : java.util.List.of("orders", "products", "members", "notifications", "stats", "analytics", "inventory", "security"))
+            mvc.perform(root.with(get("/api/admin/dashboards/" + n))).andExpect(status().isOk()).andExpect(jsonPath("$.name").value(n));
+        mvc.perform(root.with(get("/api/admin/dashboards/analytics?days=30"))).andExpect(status().isOk()).andExpect(jsonPath("$.sections.period.days").value(30));
+        mvc.perform(root.with(get("/api/admin/dashboards/analytics?days=9"))).andExpect(status().isBadRequest());
+        mvc.perform(root.with(get("/api/admin/dashboards/nope"))).andExpect(status().isBadRequest());
+        // 주문: 오늘 실결제 = 결제 완료일 오늘·테스트 계정 제외, 결제 대기 = 주문 상태 SQL
+        mvc.perform(root.with(get("/api/admin/dashboards/orders"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sections.sales.today.paidCnt").value(count("SELECT COUNT(*) FROM ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT >= '2026-12-06'"
+                        + " AND o.PAYMENT_COMPLETED_AT < '2026-12-07' AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')")))
+                .andExpect(jsonPath("$.sections.todo.PAYMENT_PENDING").value(count(   // 주문 목록이 여는 최근 92일
+                        "SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT >= '2026-09-06' AND ORDER_STATUS_CD = 'PAYMENT_PENDING'")))
+                .andExpect(jsonPath("$.sections.listFrom").value("2026-09-06"))
+                .andExpect(jsonPath("$.sections.trend.length()").value(14));
+        // 상품: 판매 중 = 상품 목록 판매 중 건수
+        mvc.perform(root.with(get("/api/admin/dashboards/products"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sections.status.ON_SALE").value(count("SELECT COUNT(*) FROM PRD_STYLE WHERE SALE_STATUS_CD = 'ON_SALE'")));
+        // 이천 물류 담당: 재고·물류만 열리고 주문·상품 대시보드는 403, 재고는 이천 줄만
+        Login wh = login("wh.ich", 21);
+        mvc.perform(wh.with(get("/api/admin/dashboards/inventory"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sections.stocks.length()").value(1)).andExpect(jsonPath("$.sections.stocks[0].warehouseId").value(1))
+                .andExpect(jsonPath("$.sections.todo.SHIPMENT_READY").value(count(
+                        "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1 AND r.SHIPMENT_REQUEST_STATUS_CD = 'READY'")));
+        mvc.perform(wh.with(get("/api/admin/dashboards/orders"))).andExpect(status().isForbidden());
+        mvc.perform(wh.with(get("/api/admin/dashboards/members/recent")).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isForbidden());
+        // 최근 가입 회원: 열람 사유 필요, 이름은 가림
+        mvc.perform(root.with(get("/api/admin/dashboards/members/recent"))).andExpect(status().isBadRequest());
+        mvc.perform(root.with(get("/api/admin/dashboards/members/recent")).header("X-Access-Reason", "CUSTOMER_INQUIRY"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].memberNm").value(org.hamcrest.Matchers.containsString("*")))
+                .andExpect(jsonPath("$[0].memberId").doesNotExist());
     }
 
     @Test

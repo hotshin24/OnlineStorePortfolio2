@@ -1,0 +1,55 @@
+/* 할 일 칸 (새 공용, 관리자 33): 칸은 남는 폭을 나눔, 박스 안 옅은 칸 */
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cells a,
+.cells span {
+  display: block;
+  height: 100%;
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs13);
+  color: var(--c-text);
+  text-decoration: none;
+  background: var(--c-surface-alt);
+}
+
+.cells a:hover,
+.cells a:focus-visible {
+  box-shadow: 0 2px 8px var(--c-shadow);
+}
+
+.cells b {
+  display: block;
+  margin-top: var(--sp05);
+  font-size: var(--fs20);
+  font-weight: 500;
+}
+
+.cells small {
+  display: block;
+  margin-top: var(--sp05);
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.zero b {
+  color: var(--c-text-sub);
+  font-weight: 400;
+}
+
+.late a,
+.late span {
+  outline: 2px solid var(--c-text);
+  outline-offset: -2px;
+}
+
+/* 건수 대신 글자(기한 날짜) */
+.cells .textVal {
+  font-size: var(--fs15);
+}

@@ -36,3 +36,15 @@
   color: var(--c-bg);
   background: var(--c-text);
 }
+
+/* 버튼으로 쓰는 탭 (홈 현황 탭에서 옮김, 관리자 33 대시보드도 씀): 탭 모양 + 버튼 기본 모양 지움 */
+.tabButton {
+  composes: tab;
+  font: inherit;
+  font-size: var(--fs15);
+  background: none;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  cursor: pointer;
+}

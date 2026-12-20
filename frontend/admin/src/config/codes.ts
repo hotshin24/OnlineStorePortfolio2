@@ -287,6 +287,8 @@ export const NOTIFICATION_TYPE: CodeList = [
   ["MBR_PASSWORD_RESET_LINK", "비밀번호 재설정 링크"],
   ["MBR_AD_CONSENT_RESULT", "광고 수신 동의·철회 처리 결과 통지"],
   ["SYS_PII_BREACH_NOTICE", "개인정보 유출 통지"],
+  ["DLV_DISPATCH_VOIDED", "출고 취소 안내"],
+  ["ORD_RESALE_HOLD_ALERT", "재판매 의심 보류 관리자 알림"],
 ];
 
 /** 관리자 14 알림 (ntf/data.py CODES) */

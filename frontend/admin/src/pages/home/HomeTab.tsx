@@ -17,6 +17,7 @@ import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import tabs from "../../components/ui/LinkTabs.module.css";
 import h from "./Home.module.css";
+import { TodoGrid } from "../../components/ui/TodoGrid";
 
 // 관리자 29 홈 탭 (IM-938 A 두 칸, IM-939 A 할 일, IM-940 B 현황 탭 3개, IM-941 A 오른쪽 칸).
 // 숫자를 누르면 그 조건의 목록으로 간다. 권한 없는 칸·탭·카드는 그리지 않는다.
@@ -40,19 +41,8 @@ function TodoPanel() {
       {groups.map((g) => (
         <div key={g.name} className={h.todoGroup}>
           <div className={h.todoName}>{g.name}</div>
-          <ul className={h.todoCells}>
-            {g.items.map((i) => {
-              const n = data!.counts[i.key];
-              return (
-                <li key={i.key} className={n === 0 ? h.zero : undefined}>
-                  <Link to={i.to(today)}>
-                    {i.label}
-                    <b>{num(n)}</b>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {/* 공용 할 일 칸 (관리자 33에서 공용으로 옮김) */}
+          <TodoGrid label={g.name} cells={g.items.map((i) => ({ key: i.key, label: i.label, count: data!.counts[i.key], to: i.to(today) }))} />
         </div>
       ))}
     </section>
@@ -132,7 +122,7 @@ function FlowPanel({ me }: { me: Me }) {
       <div className={tabs.tabs} role="tablist" aria-label="현황">
         {list.map((t) => (
           <button key={t.id} type="button" role="tab" id={`flow-tab-${t.id}`} aria-selected={t.id === tab.id} aria-controls="flow-panel"
-            className={`${h.tabButton} ${t.id === tab.id ? tabs.active : ""}`} onClick={() => setSel(t.id)}>
+            className={`${tabs.tabButton} ${t.id === tab.id ? tabs.active : ""}`} onClick={() => setSel(t.id)}>
             {t.label}
           </button>
         ))}

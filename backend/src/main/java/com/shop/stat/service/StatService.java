@@ -174,6 +174,16 @@ public class StatService {
         return new Export("stat_" + name + "_" + from.toString().replace("-", "") + "_" + to.toString().replace("-", "") + ".xlsx", body);
     }
 
+    /** 하루 [그날 0시, until) 순매출 합계 (모든 채널). 관리자 33 통계 대시보드의 "어제 같은 시각 대비"가 같은 계산 프로시저로 센다 */
+    public long netSalesUntil(LocalDate day, LocalDateTime until) {
+        long sum = 0;
+        for (Map<String, Object> r : mapper.calcSales(day, day, until)) {
+            Object v = row(r, true).get("netSalesAmt");
+            if (v instanceof Number num) sum += num.longValue();
+        }
+        return sum;
+    }
+
     // ------------------------------------------------------------------ 저장 행 + 계산 행
 
     private List<Map<String, Object>> salesRows(Period p, String channel) {

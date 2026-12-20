@@ -1,0 +1,423 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 33 대시보드 숫자 (구현 IM-951~IM-953). 건수·합계·코드·상품명만 고르고 이름·연락처는 고르지 않는다 (최근 가입 회원은 따로, 접속 기록) -->
+<mapper namespace="com.shop.admin.dashboard.AdminDashboardMapper">
+
+    <!-- 담당 브랜드 범위: 상품 목록(StyleAdminMapper)과 같은 조건 -->
+    <sql id="brandScope">
+        EXISTS (SELECT 1 FROM SYS_ADMIN_USER_SCOPE sc
+                 WHERE sc.ADMIN_USER_ID = #{adminUserId} AND sc.SCOPE_TYPE_CD = 'BRAND' AND sc.REVOKED_AT IS NULL
+                   AND sc.VALID_FROM_AT &lt;= #{now} AND (sc.VALID_TO_AT IS NULL OR sc.VALID_TO_AT &gt; #{now})
+                   AND (sc.ALL_TARGET_YN = 'Y' OR sc.BRAND_ID = s.BRAND_ID OR sc.BRAND_ID = b.PARENT_BRAND_ID))
+    </sql>
+    <!-- 출고·주문 상품 상태 값 전부: 일시 칸만으로는 인덱스를 못 쓰므로 (상태, 일시) 인덱스를 타게 같은 뜻의 상태 조건을 붙인다 (관리자 33) -->
+    <sql id="anyShipmentStatus">SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'DELIVERED', 'RETURNING', 'RETURNED', 'LOST', 'CLOSED_MIXED', 'CANCELED_BEFORE_DISPATCH', 'DISPATCH_VOIDED')</sql>
+    <sql id="anyItemStatus">ORDER_ITEM_STATUS_CD IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED', 'GIFT_ACCEPT_PENDING', 'PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED', 'PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED')</sql>
+
+    <!-- 결제 완료 일시 [from, to) 범위: 결제 완료 일시에는 인덱스가 없다. 결제 기한은 허용 최대 7일(가상계좌 10,080분, 공통코드 정책값)이라
+         결제가 끝난 주문은 그 8일 전 안에 주문한 것이므로, 같은 뜻의 주문 일시 조건을 붙여 주문 일시 인덱스를 탄다 (관리자 33) -->
+    <sql id="paidRange">
+        o.ORDERED_AT &gt;= #{from} - INTERVAL 8 DAY AND o.ORDERED_AT &lt; #{to}
+        AND o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
+    </sql>
+
+    <sql id="notTest">
+        NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')
+    </sql>
+
+    <!-- ============================================================ 1. 주문 -->
+
+    <!-- 기간 [from, to) 주문 금액(결제 만료 제외)·실결제(결제 완료일, 테스트 계정 제외)·환불 완료 -->
+    <!-- 기간 [from, to) 주문 금액(결제 만료 제외)·실결제(결제 완료일, 테스트 계정 제외)·환불 완료. 결제 완료 일시는 인덱스가 없어 한 번만 훑는다 -->
+    <select id="orderSales" resultType="java.util.LinkedHashMap">
+        SELECT a.orderAmt, a.orderCnt, b.paidAmt, b.paidCnt, c.refundAmt, c.refundCnt
+          FROM (SELECT COALESCE(SUM(o.PAYMENT_AMT), 0) AS orderAmt, COUNT(*) AS orderCnt FROM ORD_ORDER o
+                 WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED') a,
+               (SELECT COALESCE(SUM(o.PAYMENT_AMT), 0) AS paidAmt, COUNT(*) AS paidCnt FROM ORD_ORDER o
+                 WHERE <include refid="paidRange"/> AND <include refid="notTest"/>) b,
+               (SELECT COALESCE(SUM(r.PAYMENT_REFUND_COMPLETED_AMT), 0) AS refundAmt, COUNT(*) AS refundCnt FROM PAY_REFUND_REQUEST r
+                 WHERE r.REFUND_REQUEST_STATUS_CD = 'COMPLETED' AND r.COMPLETED_AT &gt;= #{from} AND r.COMPLETED_AT &lt; #{to}) c
+    </select>
+
+    <!-- 지금 남은 주문 건: 주문 목록이 한 번에 여는 최근 92일(주문 일시 since 이후)과 같은 조건이라 화면 링크와 건수가 같다 -->
+    <select id="orderOpen" resultType="java.util.LinkedHashMap">
+        SELECT
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND ORDER_STATUS_CD = 'PAYMENT_PENDING') AS PAYMENT_PENDING,
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND ORDER_STATUS_CD = 'SHIPMENT_REQUESTED') AS SHIPMENT_REQUESTED,
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND HOLD_YN = 'Y') AS HOLD,
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND ORDER_STATUS_CD = 'SHIPPED') AS SHIPPED,
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND HOLD_YN = 'Y' AND HOLD_REASON_CD = 'RESALE_SUSPECTED') AS RESALE_HOLD
+    </select>
+
+    <!-- 환불 요청 목록도 최근 92일(요청 일시) -->
+    <select id="refundOpen" resultType="java.util.LinkedHashMap">
+        SELECT
+          (SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REQUESTED_AT &gt;= #{since} AND REFUND_REQUEST_STATUS_CD = 'PROCESSING') AS REFUND_PROCESSING,
+          (SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REQUESTED_AT &gt;= #{since} AND REFUND_REQUEST_STATUS_CD = 'ON_HOLD') AS REFUND_ON_HOLD
+    </select>
+
+    <!-- 오늘 처리한 일 [from, to) -->
+    <!-- 오늘 처리한 일 (주문 상품 상태 이력 두 칸은 histToday 한 번으로) -->
+    <select id="orderDone" resultType="java.util.LinkedHashMap">
+        SELECT
+          (SELECT COUNT(*) FROM DLV_SHIPMENT WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to}) AS SHIPPED,
+          (SELECT COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE <include refid="anyItemStatus"/> AND DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to}) AS DELIVERED,
+          (SELECT COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED'
+              AND PURCHASE_CONFIRMED_AT &gt;= #{from} AND PURCHASE_CONFIRMED_AT &lt; #{to}) AS CONFIRMED
+    </select>
+
+    <!-- 주문 상품 상태 이력 [from, to): 고객 취소 건·철회 반품 건·취소 수량·반품 수량을 한 번 훑어서 -->
+    <select id="histToday" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(SUM(NEW_STATUS_CD = 'CANCELED' AND STATUS_CHANGE_REASON_CD = 'CUSTOMER_ACTION'), 0) AS customerCanceledCnt,
+               COALESCE(SUM(NEW_STATUS_CD = 'RETURNED'), 0) AS returnedCnt,
+               COALESCE(SUM(CHANGE_CANCELED_QTY), 0) AS canceledQty,
+               COALESCE(SUM(CHANGE_RETURNED_QTY), 0) AS returnedQty
+          FROM ORD_ORDER_ITEM_STATUS_HIST
+         WHERE STATUS_CHANGED_AT &gt;= #{from} AND STATUS_CHANGED_AT &lt; #{to}
+    </select>
+
+    <!-- 날짜별 주문 금액·실결제·환불 [from, to) -->
+    <select id="orderTrend" resultType="java.util.LinkedHashMap">
+        SELECT d.dt AS dt, SUM(d.orderAmt) AS orderAmt, SUM(d.orderCnt) AS orderCnt, SUM(d.paidAmt) AS paidAmt, SUM(d.paidCnt) AS paidCnt,
+               SUM(d.refundAmt) AS refundAmt, SUM(d.refundCnt) AS refundCnt
+          FROM (
+            SELECT DATE(o.ORDERED_AT) AS dt, SUM(o.PAYMENT_AMT) AS orderAmt, COUNT(*) AS orderCnt, 0 AS paidAmt, 0 AS paidCnt, 0 AS refundAmt, 0 AS refundCnt
+              FROM ORD_ORDER o
+             WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED'
+             GROUP BY DATE(o.ORDERED_AT)
+            UNION ALL
+            SELECT DATE(o.PAYMENT_COMPLETED_AT), 0, 0, SUM(o.PAYMENT_AMT), COUNT(*), 0, 0
+              FROM ORD_ORDER o
+             WHERE <include refid="paidRange"/> AND <include refid="notTest"/>
+             GROUP BY DATE(o.PAYMENT_COMPLETED_AT)
+            UNION ALL
+            SELECT DATE(r.COMPLETED_AT), 0, 0, 0, 0, SUM(r.PAYMENT_REFUND_COMPLETED_AMT), COUNT(*)
+              FROM PAY_REFUND_REQUEST r
+             WHERE r.REFUND_REQUEST_STATUS_CD = 'COMPLETED' AND r.COMPLETED_AT &gt;= #{from} AND r.COMPLETED_AT &lt; #{to}
+             GROUP BY DATE(r.COMPLETED_AT)
+          ) d
+         GROUP BY d.dt
+    </select>
+
+    <!-- ============================================================ 2. 상품 (담당 브랜드 범위) -->
+
+    <!-- 판매 중 스타일의 SKU 수와 그중 품절(두 창고 일반 주문 가능 합계 0) -->
+    <select id="productSoldOut" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS skuCnt, COALESCE(SUM(q.orderable &lt;= 0), 0) AS soldOutCnt
+          FROM (SELECT k.SKU_ID, COALESCE(SUM(st.GENERAL_ORDERABLE_QTY), 0) AS orderable
+                  FROM PRD_SKU k
+                  JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                  JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
+                  JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+                  LEFT JOIN INV_STOCK st ON st.SKU_ID = k.SKU_ID
+                 WHERE s.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND <include refid="brandScope"/>
+                 GROUP BY k.SKU_ID) q
+    </select>
+
+    <select id="mediaPending" resultType="long">
+        SELECT COUNT(*) FROM PRD_STYLE_MEDIA m
+          JOIN PRD_STYLE s ON s.STYLE_ID = m.STYLE_ID
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+         WHERE m.FILE_REVIEW_STATUS_CD = 'PENDING' AND m.DELETED_AT IS NULL AND <include refid="brandScope"/>
+    </select>
+
+    <!-- 반영 전·철회 안 됨·적용 시작이 지금부터 7일 안인 가격 행 -->
+    <select id="scheduledPrices" resultType="long">
+        SELECT COUNT(*) FROM PRD_PRICE_HIST h
+          JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+         WHERE h.APPLIED_AT IS NULL AND h.WITHDRAWN_AT IS NULL
+           AND h.APPLY_START_AT &gt;= #{now} AND h.APPLY_START_AT &lt; #{until} AND <include refid="brandScope"/>
+    </select>
+
+    <select id="productSeasons" resultType="java.util.LinkedHashMap">
+        SELECT se.SEASON_ID AS seasonId, se.SEASON_CD AS seasonCd, se.SEASON_NM AS seasonNm, se.SEASON_STATUS_CD AS seasonStatusCd,
+               SUM(s.SALE_STATUS_CD = 'ON_SALE') AS onSale, SUM(s.SALE_STATUS_CD = 'READY') AS ready,
+               SUM(s.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED')) AS stopped, COUNT(*) AS total
+          FROM PRD_STYLE s
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_SEASON se ON se.SEASON_ID = s.SEASON_ID
+         WHERE <include refid="brandScope"/>
+         GROUP BY se.SEASON_ID, se.SEASON_CD, se.SEASON_NM, se.SEASON_STATUS_CD, se.SEASON_START_DT
+         ORDER BY se.SEASON_START_DT DESC, se.SEASON_ID DESC
+         LIMIT 8
+    </select>
+
+    <!-- 등급 이름·순서 (등급 분포 표시용, 지금 쓰는 행) -->
+    <select id="grades" resultType="java.util.LinkedHashMap">
+        SELECT GRADE_CD AS gradeCd, MAX(GRADE_NM) AS gradeNm, MIN(GRADE_ORDER_SN) AS orderSn
+          FROM MBR_GRADE
+         GROUP BY GRADE_CD
+         ORDER BY orderSn
+    </select>
+
+    <!-- 등급별 수동 지정 회원 수 (테스트 계정 제외, 정상·휴면·탈퇴 유예·정지) -->
+    <select id="manualGrades" resultType="java.util.LinkedHashMap">
+        SELECT g.GRADE_CD AS gradeCd, COUNT(*) AS cnt
+          FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+         WHERE m.MANUAL_GRADE_YN = 'Y' AND m.TEST_ACCOUNT_YN = 'N'
+           AND m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
+         GROUP BY g.GRADE_CD
+    </select>
+
+    <!-- 판매 중 SKU 중 두 창고 일반 주문 가능 합계 1~5 (고객 상세 "Only n left"와 같은 수) -->
+    <select id="lowStockSkus" resultType="java.util.LinkedHashMap">
+        SELECT s.STYLE_ID AS styleId, s.STYLE_NO AS styleNo, s.STYLE_NM AS styleNm, sc.COLOR_DISPLAY_NM AS colorNm, k.SIZE_CD AS sizeCd,
+               SUM(st.GENERAL_ORDERABLE_QTY) AS orderableQty
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN INV_STOCK st ON st.SKU_ID = k.SKU_ID
+         WHERE s.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND <include refid="brandScope"/>
+         GROUP BY s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM, k.SIZE_CD, k.SKU_ID
+        HAVING SUM(st.GENERAL_ORDERABLE_QTY) BETWEEN 1 AND 5
+         ORDER BY orderableQty, k.SKU_ID
+         LIMIT 10
+    </select>
+
+    <!-- ============================================================ 3. 고객 -->
+
+    <select id="memberCounts" resultType="java.util.LinkedHashMap">
+        SELECT
+          (SELECT COUNT(*) FROM MBR_MEMBER_DETAIL WHERE LAST_LOGIN_AT &gt;= #{from} AND LAST_LOGIN_AT &lt; #{to}) AS loginCnt,
+          (SELECT COUNT(*) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING') AS withdrawalPendingCnt,
+          (SELECT COUNT(*) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'DORMANT') AS dormantCnt,
+          (SELECT COUNT(*) FROM MBR_MEMBER
+            WHERE MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED') AND TEST_ACCOUNT_YN = 'N') AS totalCnt
+    </select>
+
+    <!-- 최근 가입 회원 10명: 이름은 서비스가 가린 값으로 바꿔 돌려준다 -->
+    <select id="recentMembers" resultType="java.util.LinkedHashMap">
+        SELECT m.MEMBER_ID AS memberId, m.MEMBER_NO AS memberNo, m.MEMBER_NM AS memberNm, m.CREATED_AT AS joinedAt,
+               g.GRADE_NM AS gradeNm, ja.JOIN_CHANNEL_CD AS joinChannelCd,
+               COALESCE(ja.JOIN_UTM_SOURCE_VAL, CONCAT(ja.REFERRER_DOMAIN_VAL, ' (referral)')) AS sourceVal
+          FROM MBR_MEMBER m
+          LEFT JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+          LEFT JOIN MBR_JOIN_ATTRIBUTION ja ON ja.MEMBER_ID = m.MEMBER_ID
+         WHERE m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
+         ORDER BY m.MEMBER_ID DESC
+         LIMIT 10
+    </select>
+
+    <!-- ============================================================ 4. 메시지 -->
+
+    <select id="sendByChannel" resultType="java.util.LinkedHashMap">
+        SELECT NOTIFICATION_CHANNEL_CD AS channelCd,
+               SUM(NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS sentCnt,
+               SUM(NOTIFICATION_SEND_STATUS_CD = 'FAILED') AS failedCnt,
+               SUM(NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING')) AS waitingCnt,
+               SUM(NOTIFICATION_SEND_STATUS_CD = 'SUPPRESSED') AS suppressedCnt,
+               SUM(FALLBACK_OF_NOTIFICATION_SEND_ID IS NOT NULL) AS fallbackCnt
+          FROM SYS_NOTIFICATION_SEND
+         WHERE CREATED_AT &gt;= #{from} AND CREATED_AT &lt; #{to}
+         GROUP BY NOTIFICATION_CHANNEL_CD
+    </select>
+
+    <select id="sendTrend" resultType="java.util.LinkedHashMap">
+        SELECT DATE(CREATED_AT) AS dt, NOTIFICATION_CHANNEL_CD AS channelCd,
+               SUM(NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS sentCnt, SUM(NOTIFICATION_SEND_STATUS_CD = 'FAILED') AS failedCnt
+          FROM SYS_NOTIFICATION_SEND
+         WHERE CREATED_AT &gt;= #{from} AND CREATED_AT &lt; #{to}
+         GROUP BY DATE(CREATED_AT), NOTIFICATION_CHANNEL_CD
+    </select>
+
+    <!-- 광고 수신 동의: 지금 동의(현재 행 Y)와 오늘 바뀐 행 -->
+    <select id="consents" resultType="java.util.LinkedHashMap">
+        <!-- 현재 행 동의 수는 함수 인덱스 IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN 식 그대로 써서 인덱스를 탄다 -->
+        SELECT a.itemCd, a.agreedCnt, COALESCE(b.todayAgreedCnt, 0) AS todayAgreedCnt, COALESCE(b.todayRevokedCnt, 0) AS todayRevokedCnt
+          FROM (SELECT (CASE WHEN c.CURRENT_YN = 'Y' THEN c.CONSENT_ITEM_CD END) AS itemCd, COUNT(*) AS agreedCnt
+                  FROM MBR_CONSENT c
+                  JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID AND m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
+                 WHERE (CASE WHEN c.CURRENT_YN = 'Y' THEN c.CONSENT_ITEM_CD END) IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
+                   AND (CASE WHEN c.CURRENT_YN = 'Y' THEN c.AGREED_YN END) = 'Y'
+                 GROUP BY (CASE WHEN c.CURRENT_YN = 'Y' THEN c.CONSENT_ITEM_CD END)) a
+          LEFT JOIN (SELECT c.CONSENT_ITEM_CD AS itemCd, SUM(c.AGREED_YN = 'Y') AS todayAgreedCnt, SUM(c.AGREED_YN = 'N') AS todayRevokedCnt
+                       FROM MBR_CONSENT c
+                      WHERE c.CONSENT_CHANGED_AT &gt;= #{from} AND c.CONSENT_CHANGED_AT &lt; #{to}
+                        AND c.CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
+                      GROUP BY c.CONSENT_ITEM_CD) b ON b.itemCd = a.itemCd
+    </select>
+
+    <!-- 알림 종류 × 채널: 지금 쓰는 버전, 검수 대기 버전 수, 오늘 발송·실패 -->
+    <select id="templateTypes" resultType="java.util.LinkedHashMap">
+        SELECT t.NOTIFICATION_TYPE_CD AS typeCd, t.NOTIFICATION_CHANNEL_CD AS channelCd,
+               MAX(CASE WHEN t.USE_START_AT &lt;= #{now} AND (t.USE_END_AT IS NULL OR t.USE_END_AT &gt; #{now}) THEN t.TEMPLATE_VERSION_NO END) AS currentVersionNo,
+               SUM(t.TEMPLATE_APPROVAL_STATUS_CD = 'IN_REVIEW') AS inReviewCnt,
+               (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND x
+                 WHERE x.NOTIFICATION_TYPE_CD = t.NOTIFICATION_TYPE_CD AND x.NOTIFICATION_CHANNEL_CD = t.NOTIFICATION_CHANNEL_CD
+                   AND x.CREATED_AT &gt;= #{from} AND x.CREATED_AT &lt; #{to} AND x.NOTIFICATION_SEND_STATUS_CD IN ('ACCEPTED', 'DELIVERED')) AS todaySentCnt,
+               (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND x
+                 WHERE x.NOTIFICATION_TYPE_CD = t.NOTIFICATION_TYPE_CD AND x.NOTIFICATION_CHANNEL_CD = t.NOTIFICATION_CHANNEL_CD
+                   AND x.CREATED_AT &gt;= #{from} AND x.CREATED_AT &lt; #{to} AND x.NOTIFICATION_SEND_STATUS_CD = 'FAILED') AS todayFailedCnt
+          FROM SYS_NOTIFICATION_TEMPLATE t
+         GROUP BY t.NOTIFICATION_TYPE_CD, t.NOTIFICATION_CHANNEL_CD
+         ORDER BY t.NOTIFICATION_TYPE_CD, t.NOTIFICATION_CHANNEL_CD
+    </select>
+
+    <select id="recentFailures" resultType="java.util.LinkedHashMap">
+        SELECT s.NOTIFICATION_SEND_ID AS sendId, s.NOTIFICATION_TYPE_CD AS typeCd, s.NOTIFICATION_CHANNEL_CD AS channelCd,
+               s.FAILURE_REASON_CD AS failureReasonCd, s.CREATED_AT AS createdAt,
+               EXISTS (SELECT 1 FROM SYS_NOTIFICATION_SEND f WHERE f.FALLBACK_OF_NOTIFICATION_SEND_ID = s.NOTIFICATION_SEND_ID) AS fellBack
+          FROM SYS_NOTIFICATION_SEND s
+         WHERE s.NOTIFICATION_SEND_STATUS_CD = 'FAILED'
+         ORDER BY s.NOTIFICATION_SEND_ID DESC
+         LIMIT 10
+    </select>
+
+    <!-- ============================================================ 5. 통계 -->
+
+    <select id="todayItemCounts" resultType="java.util.LinkedHashMap">
+        SELECT
+          (SELECT COUNT(*) FROM DLV_SHIPMENT WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to}) AS shippedCnt,
+          (SELECT COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE <include refid="anyItemStatus"/> AND DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to}) AS deliveredCnt
+    </select>
+
+    <!-- 결제 수단별 승인 금액 [from, to) -->
+    <select id="paidByMethod" resultType="java.util.LinkedHashMap">
+        SELECT p.PAYMENT_METHOD_CD AS methodCd, SUM(p.APPROVED_AMT) AS amt, COUNT(*) AS cnt
+          FROM PAY_PAYMENT p
+         WHERE p.PAYMENT_STATUS_CD = 'APPROVED' AND p.CREATED_AT &gt;= #{from} - INTERVAL 8 DAY AND p.CREATED_AT &lt; #{to}
+           AND p.APPROVED_AT &gt;= #{from} AND p.APPROVED_AT &lt; #{to}
+         GROUP BY p.PAYMENT_METHOD_CD
+         ORDER BY amt DESC
+    </select>
+
+    <!-- 오늘 결제된 주문 상품 SKU별 수량 TOP n -->
+    <select id="todayTopSkus" resultType="java.util.LinkedHashMap">
+        SELECT i.STYLE_ID AS styleId, i.STYLE_NM AS styleNm, i.COLOR_DISPLAY_NM AS colorNm, i.SIZE_NM AS sizeNm,
+               SUM(i.ORDER_QTY) AS qty, SUM(i.ITEM_PAYMENT_AMT) AS amt
+          FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+         WHERE <include refid="paidRange"/> AND <include refid="notTest"/>
+         GROUP BY i.SKU_ID, i.STYLE_ID, i.STYLE_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM
+         ORDER BY qty DESC, amt DESC
+         LIMIT #{limit}
+    </select>
+
+    <!-- 판매 일 집계 [fromDt, toDt] SKU별 취소+반품 (byRate: 판매 minQty개 이상 중 비율 순) -->
+    <select id="cancelReturnSkus" resultType="java.util.LinkedHashMap">
+        SELECT x.STYLE_ID AS styleId, st.STYLE_NM AS styleNm, sc.COLOR_DISPLAY_NM AS colorNm, sk.SIZE_CD AS sizeNm,
+               SUM(x.ORDER_QTY) AS orderQty, SUM(x.CANCELED_QTY) + SUM(x.RETURNED_QTY) AS cancelReturnQty,
+               ROUND((SUM(x.CANCELED_QTY) + SUM(x.RETURNED_QTY)) * 100.0 / NULLIF(SUM(x.ORDER_QTY), 0), 1) AS cancelReturnRt
+          FROM PRD_SALES_DAILY_STAT x
+          JOIN PRD_SKU sk ON sk.SKU_ID = x.SKU_ID
+          JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = x.STYLE_COLOR_ID
+          JOIN PRD_STYLE st ON st.STYLE_ID = x.STYLE_ID
+         WHERE x.SALES_DT BETWEEN #{fromDt} AND #{toDt}
+         GROUP BY x.SKU_ID, x.STYLE_ID, st.STYLE_NM, sc.COLOR_DISPLAY_NM, sk.SIZE_CD
+        HAVING cancelReturnQty &gt; 0 <if test="byRate">AND SUM(x.ORDER_QTY) &gt;= #{minQty}</if>
+         ORDER BY <choose><when test="byRate">cancelReturnRt DESC, cancelReturnQty DESC</when><otherwise>cancelReturnQty DESC, cancelReturnRt DESC</otherwise></choose>
+         LIMIT 5
+    </select>
+
+    <!-- ============================================================ 6. 애널리틱스 -->
+
+    <!-- 가입 유입 출처별: 기간 안 가입 수, 그중 기간 안 결제한 회원 수 (출처 묶음은 통계 IM-762 A와 같음) -->
+    <select id="sourceBuyers" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(ja.JOIN_UTM_SOURCE_VAL, CONCAT(ja.REFERRER_DOMAIN_VAL, ' (referral)'), '(direct)') AS sourceVal,
+               COUNT(*) AS joinCnt,
+               SUM(EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.MEMBER_ID = m.MEMBER_ID
+                             AND o.ORDERED_AT &gt;= #{from} - INTERVAL 8 DAY AND o.ORDERED_AT &lt; #{to}
+                             AND o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to})) AS buyerCnt
+          FROM MBR_MEMBER m
+          LEFT JOIN MBR_JOIN_ATTRIBUTION ja ON ja.MEMBER_ID = m.MEMBER_ID
+         WHERE m.CREATED_AT &gt;= #{from} AND m.CREATED_AT &lt; #{to} AND m.TEST_ACCOUNT_YN = 'N'
+         GROUP BY sourceVal
+    </select>
+
+    <!-- 주문 작성 수·결제 완료 수 [from, to) (주문 작성 일시 기준) -->
+    <select id="funnel" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS orderCreatedCnt, SUM(o.PAYMENT_COMPLETED_AT IS NOT NULL) AS paidCnt
+          FROM ORD_ORDER o
+         WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND <include refid="notTest"/>
+    </select>
+
+    <select id="payMinutes" resultType="long">
+        SELECT TIMESTAMPDIFF(SECOND, o.ORDERED_AT, o.PAYMENT_COMPLETED_AT)
+          FROM ORD_ORDER o
+         WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.PAYMENT_COMPLETED_AT IS NOT NULL
+         ORDER BY 1
+    </select>
+
+    <!-- 기간 안 결제한 회원: 그 전에 결제 이력이 없으면 첫 구매자 -->
+    <select id="buyers" resultType="java.util.LinkedHashMap">
+        <!-- 두 기간 [prevFrom, from), [from, to) 결제 회원과 그중 첫 구매(그 기간 앞에 결제 완료 주문이 없음) 수.
+             기간 주문은 paidRange와 같은 8일 앞 주문 일시로, 앞 결제 여부는 (회원, 주문 일시) 인덱스로 찾는다 -->
+        SELECT COALESCE(SUM(b.periodCd = 'CUR'), 0) AS buyerCnt,
+               COALESCE(SUM(b.periodCd = 'CUR' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER p WHERE p.MEMBER_ID = b.MEMBER_ID
+                   AND p.ORDERED_AT &lt; #{from} AND p.PAYMENT_COMPLETED_AT &lt; #{from})), 0) AS firstCnt,
+               COALESCE(SUM(b.periodCd = 'PREV'), 0) AS prevBuyerCnt,
+               COALESCE(SUM(b.periodCd = 'PREV' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER p WHERE p.MEMBER_ID = b.MEMBER_ID
+                   AND p.ORDERED_AT &lt; #{prevFrom} AND p.PAYMENT_COMPLETED_AT &lt; #{prevFrom})), 0) AS prevFirstCnt
+          FROM (SELECT DISTINCT o.MEMBER_ID, IF(o.PAYMENT_COMPLETED_AT &gt;= #{from}, 'CUR', 'PREV') AS periodCd
+                  FROM ORD_ORDER o
+                 WHERE o.ORDERED_AT &gt;= #{prevFrom} - INTERVAL 8 DAY AND o.ORDERED_AT &lt; #{to}
+                   AND o.PAYMENT_COMPLETED_AT &gt;= #{prevFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
+                   AND o.MEMBER_ID IS NOT NULL AND <include refid="notTest"/>) b
+    </select>
+
+    <!-- ============================================================ 7. 재고·물류 (담당 창고) -->
+
+    <select id="stockByWarehouse" resultType="java.util.LinkedHashMap">
+        SELECT w.WAREHOUSE_ID AS warehouseId, w.WAREHOUSE_CD AS warehouseCd, w.WAREHOUSE_NM AS warehouseNm,
+               SUM(st.NORMAL_QTY) AS normal, SUM(st.AVAILABLE_QTY) AS available, SUM(st.RESERVED_QTY) AS reserved,
+               SUM(st.ALLOCATED_QTY) AS allocated, SUM(st.DEFECTIVE_QTY) AS defective, SUM(st.HOLD_QTY) AS hold,
+               SUM(st.SOLD_OUT_AT IS NOT NULL) AS soldOut, SUM(st.AVAILABLE_QTY = 0) AS availableZero,
+               SUM(st.GENERAL_ORDERABLE_QTY BETWEEN 1 AND 5) AS low
+          FROM SCM_WAREHOUSE w JOIN INV_STOCK st ON st.WAREHOUSE_ID = w.WAREHOUSE_ID
+        <where>
+            <if test="warehouseIds != null">w.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if>
+        </where>
+         GROUP BY w.WAREHOUSE_ID, w.WAREHOUSE_CD, w.WAREHOUSE_NM
+         ORDER BY w.WAREHOUSE_ID
+    </select>
+
+    <!-- 날짜별 창고 출발 출고·배송 완료 운송장 [from, to) -->
+    <select id="logisticsTrend" resultType="java.util.LinkedHashMap">
+        SELECT d.dt AS dt, SUM(d.shipped) AS shippedCnt, SUM(d.delivered) AS deliveredCnt
+          FROM (
+            SELECT DATE(SHIPPED_AT) AS dt, COUNT(*) AS shipped, 0 AS delivered FROM DLV_SHIPMENT
+             WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to} GROUP BY DATE(SHIPPED_AT)
+            UNION ALL
+            SELECT DATE(DELIVERED_AT), 0, COUNT(*) FROM DLV_WAYBILL
+             WHERE DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to} GROUP BY DATE(DELIVERED_AT)
+          ) d
+         GROUP BY d.dt
+    </select>
+
+    <!-- ============================================================ 8. 관리자·보안 -->
+
+    <select id="adminAccounts" resultType="java.util.LinkedHashMap">
+        SELECT SUM(ADMIN_USER_STATUS_CD = 'ACTIVE') AS activeCnt, SUM(ADMIN_USER_STATUS_CD = 'LOCKED') AS lockedCnt,
+               SUM(ADMIN_USER_STATUS_CD = 'PENDING') AS pendingCnt, SUM(ADMIN_USER_STATUS_CD = 'RETIRED') AS retiredCnt,
+               SUM(ADMIN_USER_STATUS_CD = 'RETIRED' AND STATUS_CHANGED_AT &gt;= #{monthFrom}) AS retiredMonthCnt,
+               SUM(ADMIN_USER_STATUS_CD = 'ACTIVE' AND (LAST_LOGIN_AT IS NULL OR LAST_LOGIN_AT &lt; #{inactiveBefore})) AS inactiveSoonCnt
+          FROM SYS_ADMIN_USER
+    </select>
+
+    <select id="unmaskCnt" resultType="long">
+        SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG
+         WHERE ACCESS_TYPE_CD = 'UNMASK' AND RESULT_CD = 'SUCCESS' AND ACCESSED_AT &gt;= #{from} AND ACCESSED_AT &lt; #{to}
+    </select>
+
+    <select id="securityTrend" resultType="java.util.LinkedHashMap">
+        SELECT DATE(ACCESSED_AT) AS dt,
+               SUM(ACCESS_TYPE_CD IN ('LOGIN_FAILURE', 'MFA_FAILURE')) AS loginFailureCnt,
+               SUM(ACCESS_TYPE_CD = 'BULK_VIEW' AND RESULT_CD = 'SUCCESS') AS bulkViewCnt,
+               SUM(ACCESS_TYPE_CD IN ('DOWNLOAD', 'UNMASK') AND RESULT_CD = 'SUCCESS') AS downloadUnmaskCnt
+          FROM SYS_PII_ACCESS_LOG
+         WHERE ACCESSED_AT &gt;= #{from} AND ACCESSED_AT &lt; #{to}
+         GROUP BY DATE(ACCESSED_AT)
+    </select>
+
+    <!-- 마지막 단계가 끝(CLOSED)이 아닌 유출 사고 -->
+    <select id="openBreaches" resultType="long">
+        SELECT COUNT(*) FROM (
+          SELECT JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.incidentNo')) AS incidentNo,
+                 SUM(JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.step')) = 'CLOSED') AS closed
+            FROM SYS_ADMIN_ACTION_LOG l
+           WHERE l.ACTION_TYPE_CD = 'PII_BREACH_RESPONSE' AND l.RESULT_CD = 'SUCCESS'
+           GROUP BY incidentNo) x
+         WHERE x.closed = 0
+    </select>
+</mapper>

@@ -63,6 +63,22 @@ export const MENU_GROUPS: MenuGroup[] = [
 
 export const MENUS: MenuItem[] = MENU_GROUPS.flatMap((g) => g.items);
 
+/**
+ * 그룹 맨 위 "○○ 대시보드" (관리자 33, 구현 IM-951~IM-953). 권한 표(PermissionGrid)·작업 로그 화면 이름은 메뉴가 아니라 MENUS에 넣지 않는다.
+ * anyOf: 이 메뉴 READ 중 하나라도 있으면 보임 (백엔드 AdminDashboardService.MENUS와 같음)
+ */
+export type DashboardItem = { name: string; label: string; path: string; anyOf: string[] };
+const dash = (name: string, label: string, anyOf: string[]): DashboardItem => ({ name, label, path: `/dashboards/${name}`, anyOf });
+export const DASHBOARDS: Record<string, DashboardItem[]> = {
+  "상품": [dash("products", "상품 대시보드", ["PRD_STYLE"])],
+  "회원·주문": [dash("members", "회원 대시보드", ["MBR_MEMBER"]), dash("orders", "주문 대시보드", ["ORD_ORDER"])],   // 회원이 주문보다 앞 (사용자 지시 2026-12-20)
+  "재고·물류": [dash("inventory", "재고·물류 대시보드", ["INV_STOCK", "DLV_SHIPMENT"])],
+  "통계": [dash("stats", "통계 대시보드", ["SYS_STAT_SALES"]), dash("analytics", "애널리틱스 대시보드", ["SYS_STAT_SALES"])],
+  "운영": [dash("notifications", "메시지 대시보드", ["SYS_NOTIFICATION"])],
+  "관리자·보안": [dash("security", "관리자·보안 대시보드", ["SYS_ADMIN_USER", "SYS_PII_ACCESS_LOG"])],
+};
+export const ALL_DASHBOARDS: DashboardItem[] = Object.values(DASHBOARDS).flat();
+
 /** 지금 경로가 이 메뉴(또는 그 상세·딸린 경로)인지 */
 export function menuActive(m: MenuItem, pathname: string): boolean {
   const on = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
