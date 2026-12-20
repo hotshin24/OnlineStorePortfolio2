@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { dialog, expect, test } from "../../lib/adminFixtures";
+import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 04 출고·배송 (IM-576~IM-580)과 관리자 24 출발 전 되돌리기 (IM-807~IM-812): 작업 5단계·배송 완료·미수령·재발송·되돌림·피킹 결품·취소·재발번.
 
@@ -17,7 +17,7 @@ async function packOnScreen(page: Page) {
   await ok(page, "작업 지시", "작업 지시");
   await step(page, "출고 생성·첫 박스").click();
   const box = dialog(page, "출고 생성 · 첫 박스 송장 발번");
-  await box.getByRole("combobox", { name: "박스 크기 (실제 쓴 박스)" }).selectOption("MEDIUM");
+  await choose(box.getByRole("combobox", { name: "박스 크기 (실제 쓴 박스)" }), "MEDIUM");
   await ok(page, "출고 생성 · 첫 박스 송장 발번", "출고 생성 · 송장 발번");
   await waybills(page).getByRole("button", { name: "포장 확인" }).click();
   await ok(page, "포장 확인", "포장 확인");
@@ -50,7 +50,7 @@ test("미수령 확정 → 출고 누락 재발송, 다른 운송장은 배송 �
   await waybills(page).getByRole("button", { name: "미수령 확정" }).click();
   const s = dialog(page, "미수령 확정");
   await s.getByRole("spinbutton", { name: "미수령 수량" }).or(s.getByRole("textbox", { name: "미수령 수량" })).first().fill("1");
-  await s.getByRole("combobox", { name: "미수령 원인" }).selectOption("WAREHOUSE_OMISSION");   // 출고 누락 재발송은 창고 포장 누락만
+  await choose(s.getByRole("combobox", { name: "미수령 원인" }), "WAREHOUSE_OMISSION");   // 출고 누락 재발송은 창고 포장 누락만
   await s.getByRole("textbox", { name: /확인 근거/ }).fill("고객 사진 확인");
   await ok(page, "미수령 확정", "확정");
   await waybills(page).getByRole("button", { name: "출고 누락 재발송" }).click();
@@ -105,7 +105,7 @@ test("출발 전 되돌리기: 송장 재발번 → 취소 요청 → 철회 →
 
   await page.getByRole("button", { name: "출발 전 취소 요청" }).click();
   const c = dialog(page, "출발 전 취소 요청");
-  await c.getByRole("combobox", { name: "취소 사유" }).selectOption({ index: 1 });
+  await choose(c.getByRole("combobox", { name: "취소 사유" }), { index: 1 });
   await c.getByRole("textbox").last().fill("고객 요청");
   await ok(page, "출발 전 취소 요청", "취소 요청");
   await expect(page.getByText("취소 요청 중").first()).toBeVisible();
@@ -114,7 +114,7 @@ test("출발 전 되돌리기: 송장 재발번 → 취소 요청 → 철회 →
   await ok(page, "출발 전 취소 요청 철회", "요청 철회");
 
   await page.getByRole("button", { name: "출발 전 취소 요청" }).click();
-  await c.getByRole("combobox", { name: "취소 사유" }).selectOption({ index: 1 });
+  await choose(c.getByRole("combobox", { name: "취소 사유" }), { index: 1 });
   await c.getByRole("textbox").last().fill("고객 요청");
   await ok(page, "출발 전 취소 요청", "취소 요청");
   await page.getByRole("button", { name: "취소 확정" }).click();
@@ -157,7 +157,7 @@ test("출고 일시 정정 → 출고 확정 무효(잘못 확정, 창고 작업
 
   await page.getByRole("button", { name: "출고 확정 무효" }).click();
   const v = dialog(page, "출고 확정 무효");
-  await v.getByRole("combobox", { name: "무효 사유" }).selectOption("WRONG_CONFIRM");
+  await choose(v.getByRole("combobox", { name: "무효 사유" }), "WRONG_CONFIRM");
   await expect(v.getByRole("checkbox", { name: /창고 작업도 취소/ })).toBeChecked();   // 잘못 확정이면 처음 켜짐 (IM-909 B)
   await v.getByRole("checkbox", { name: /집화 전인 것을 확인/ }).check();
   await v.getByRole("textbox", { name: /^사유/ }).fill("다른 출고를 잘못 확정함 (화면 테스트)");

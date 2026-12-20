@@ -13,6 +13,7 @@ import { label, PAYMENT_REFUND_REASON, REFUND_HOLD_REASON, REFUND_REQUEST_STATUS
 import { PaymentTabs } from "./PaymentTabs";
 import { Empty } from "./CancelTable";
 import table from "../../components/ui/Table.module.css";
+import { SelectField } from "../../components/ui/DialogParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -57,28 +58,8 @@ export function RefundListPage() {
             <span>주문번호</span>
             <input className={form.control} value={draft.orderNo} onChange={(e) => set("orderNo", e.target.value)} placeholder="20261216-2KHP88" />
           </label>
-          <label className={form.field}>
-            <span>상태</span>
-            <select className={form.control} value={draft.status} onChange={(e) => set("status", e.target.value)}>
-              <option value="">전체</option>
-              {REFUND_REQUEST_STATUS.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={form.field}>
-            <span>보류 사유</span>
-            <select className={form.control} value={draft.holdReasonCd} onChange={(e) => set("holdReasonCd", e.target.value)}>
-              <option value="">전체</option>
-              {REFUND_HOLD_REASON.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField label="상태" value={draft.status} onChange={(v) => set("status", v)} list={REFUND_REQUEST_STATUS} empty="전체" />
+          <SelectField label="보류 사유" value={draft.holdReasonCd} onChange={(v) => set("holdReasonCd", v)} list={REFUND_HOLD_REASON} empty="전체" />
           <label className={form.field}>
             <span>환불 기한 (이날까지, 미완료만)</span>
             <input type="date" className={form.control} value={draft.dueBy} onChange={(e) => set("dueBy", e.target.value)} />

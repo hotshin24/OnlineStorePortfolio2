@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { Select } from "./Select";
 import form from "./Form.module.css";
 import styles from "./Page.module.css";
 
@@ -9,18 +10,13 @@ type Codes = readonly (readonly [string, string])[];
 export function SelectField({ label, value, onChange, list, empty, disabled }: {
   label: string; value: string; onChange: (v: string) => void; list: Codes; empty?: string; disabled?: boolean;
 }) {
+  const id = useId();
+  // 쇼핑몰과 같은 드롭다운 (관리자 31 IM-948 B). 라벨은 <label> 대신 span id로 이어 줌 (콤보박스가 단추라서)
   return (
-    <label className={form.field}>
-      <span>{label}</span>
-      <select className={form.control} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
-        {empty !== undefined && <option value="">{empty}</option>}
-        {list.map(([c, n]) => (
-          <option key={c} value={c}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={form.field}>
+      <span id={`${id}-label`}>{label}</span>
+      <Select value={value} onChange={onChange} options={list} empty={empty} disabled={disabled} labelledBy={`${id}-label`} />
+    </div>
   );
 }
 

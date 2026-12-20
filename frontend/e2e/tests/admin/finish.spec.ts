@@ -2,7 +2,7 @@ import { request, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { browserNo, pickStyle } from "../../lib/admin";
 import { BACKEND } from "../../lib/env";
-import { dialog, expect, pickOption, test } from "../../lib/adminFixtures";
+import { dialog, expect, pickOption, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 26 1차 마무리 (IM-901~IM-906): 회원 대신 처리, 개인정보 유출 대응, 찾은 상품 되돌리기, 창고 이동 도착 정정,
 // 웹훅 검토, 파기 확인, 재출시 연결. 회원·주문·이동·웹훅은 테스트마다 새로 만든다 (IM-849 A).
@@ -165,7 +165,7 @@ test("재출시 연결: 새 스타일을 판매 중 상품에 잇기 → 세대 
   await pickOption(c.getByRole("combobox", { name: "대분류" }), /상의/);
   await pickOption(c.getByRole("combobox", { name: "중분류" }), /니트/);
   await pickOption(c.getByRole("combobox", { name: /^소분류/ }), /카디건/);
-  await c.getByRole("combobox", { name: "대상 성별" }).selectOption({ index: 1 });
+  await choose(c.getByRole("combobox", { name: "대상 성별" }), { index: 1 });
   await ok(page, "스타일 등록 (품번 발급)", "품번 발급·등록");
   await expect(page).toHaveURL(/\/products\/styles\/\d+$/);
   const styleNo = (await page.getByRole("heading", { level: 1 }).textContent())?.match(/[A-Z0-9]{11}/)?.[0];

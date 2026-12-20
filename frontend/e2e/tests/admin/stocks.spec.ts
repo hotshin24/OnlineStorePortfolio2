@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { browserNo } from "../../lib/admin";
-import { dialog, expect, pickOption, test } from "../../lib/adminFixtures";
+import { dialog, expect, pickOption, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 05·06·11 재고 (IM-581~IM-592, IM-658~IM-663): 재고 목록·상세·엑셀, 현장 발견 → 실사 조정·조정 없음, 창고 이동, 세트 풀기·되묶기,
 // 대사 실행, 기초 재고 입력·정정, 재고 등급 기준. 재고 행은 테스트·브라우저마다 다른 행을 쓴다 (Admin.pickStock).
@@ -36,7 +36,7 @@ test("현장 발견 → 실사 조정: 정상 1 줄이고 예외는 조정 완�
   await page.getByRole("button", { name: "실사 조정" }).click();
   const d = dialog(page, "실사 조정");
   await d.getByLabel(/정상/).first().fill("-1");
-  await d.getByRole("combobox", { name: "세부 사유" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "세부 사유" }), { index: 1 });
   await d.getByRole("textbox", { name: /확인 내용/ }).fill("재고 실사로 1장 부족 확인");
   await ok(page, "실사 조정", "조정");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("조정 완료");
@@ -85,7 +85,7 @@ test("창고 이동: 재고 상세에서 등록 → 출발 → 도착 검수 →
 
 test("세트 풀기 → 되묶기: 처리 목록에 두 줄", async ({ page }) => {
   await page.goto("/set-conversions");
-  await page.getByRole("combobox", { name: "세트 SKU" }).selectOption({ index: 1 });
+  await choose(page.getByRole("combobox", { name: "세트 SKU" }), { index: 1 });
   await pickOption(page.getByRole("combobox", { name: "창고" }).first(), /ICH01/);
   await page.getByRole("textbox", { name: "세트 수량" }).fill("1");
   await page.getByRole("button", { name: "풀기 실행" }).click();
@@ -139,7 +139,7 @@ test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 
   await page.locator("main table tbody tr").first().click();
   await expect(page.getByRole("region", { name: "상세" }).or(page.getByLabel("상세"))).toBeVisible();
   test.skip(browserName !== "chromium", "등급 기준은 하나뿐이라 발행·취소는 한 브라우저에서만");
-  await page.getByRole("combobox", { name: "등급" }).selectOption("NONE");
+  await choose(page.getByRole("combobox", { name: "등급" }), "NONE");
   const scheduled = page.locator("main table tbody tr").filter({ hasText: /예약|시작 전/ }).first();
   if (await scheduled.count()) {
     await scheduled.click();
@@ -152,7 +152,7 @@ test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 
   await page.getByRole("button", { name: "등급 없음 새 버전 발행" }).click();
   const d = dialog(page, "등급 없음 새 버전 발행");
   await d.getByLabel("적용 시작일 (오늘 이후)").fill(kst(20));
-  await d.getByRole("combobox", { name: "개정 사유" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "개정 사유" }), { index: 1 });
   await pickOption(d.getByRole("combobox", { name: /요청 관리자/ }), /wh\./);   // 등급 기준 작성 권한은 물류 역할
   await ok(page, "등급 없음 새 버전 발행", "발행");
 });
@@ -164,7 +164,7 @@ test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async (
   await qty.getByRole("button", { name: "불량 전환" }).click();
   const t = dialog(page, "불량 전환");
   await t.getByRole("textbox", { name: /^수량/ }).fill("2");
-  await t.getByRole("combobox", { name: "불량 사유" }).selectOption({ index: 1 });
+  await choose(t.getByRole("combobox", { name: "불량 사유" }), { index: 1 });
   await t.getByRole("textbox", { name: /^사유 설명/ }).fill("검수에서 얼룩 발견 (화면 테스트)");
   await ok(page, "불량 전환", "불량 전환");
   await expect(page.getByRole("status").filter({ hasText: "불량으로 옮겼습니다 (2장)" })).toBeVisible();

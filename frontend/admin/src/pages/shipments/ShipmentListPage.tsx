@@ -13,6 +13,7 @@ import { fetchShipments, SHIPMENT_KEYS } from "../../lib/shipments";
 import { date, daysAgo, num, shortDateTime } from "../../lib/format";
 import { DELIVERY_SERVICE_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_REQUEST_STATUS, WAREHOUSE } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
+import { SelectField } from "../../components/ui/DialogParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -55,17 +56,7 @@ export function ShipmentListPage() {
   });
   const cols = useColumnWidths("shipments", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const select = (k: (typeof SHIPMENT_KEYS)[number], title: string, list: readonly (readonly [string, string])[]) => (
-    <label className={form.field}>
-      <span>{title}</span>
-      <select className={form.control} value={draft[k]} onChange={(e) => set(k, e.target.value)}>
-        <option value="">전체</option>
-        {list.map(([c, n]) => (
-          <option key={c} value={c}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
+    <SelectField label={title} value={draft[k]} onChange={(v) => set(k, v)} list={list} empty="전체" />
   );
   const check = (k: (typeof SHIPMENT_KEYS)[number], text: string) => (
     <label className={form.check}>
@@ -108,13 +99,7 @@ export function ShipmentListPage() {
           {select("reason", "원인", REQUEST_REASON)}
           {select("serviceType", "서비스 유형", DELIVERY_SERVICE_TYPE)}
           {select("warehouseId", "창고", WAREHOUSE)}
-          <label className={form.field}>
-            <span>정렬</span>
-            <select className={form.control} value={draft.sort} onChange={(e) => set("sort", e.target.value)}>
-              <option value="DUE">적용 기한 빠른 순</option>
-              <option value="REQUESTED">요청 최신 순</option>
-            </select>
-          </label>
+          <SelectField label="정렬" value={draft.sort} onChange={(v) => set("sort", v)} list={[["DUE", "적용 기한 빠른 순"], ["REQUESTED", "요청 최신 순"]]} />
         </div>
         <div className={styles.filterRow}>
           <div className={styles.checks}>

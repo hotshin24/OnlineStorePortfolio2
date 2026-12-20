@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { browserNo, pickStyle } from "../../lib/admin";
-import { dialog, expect, mdAdmin, pickOption, test } from "../../lib/adminFixtures";
+import { dialog, expect, mdAdmin, pickOption, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 07·08 상품 등록·검수 (IM-593~IM-618): 목록, 스타일 등록 → 컬러·SKU → 기본 정보 편집 → 승인 전 삭제, 판매 중지 → 재개,
 // 상품명 수정 요청 → 철회, 사진 올리기 → 삭제, 검수 결정(요청자 ≠ 승인자라 요청은 MD 세션 API, 결정은 화면의 최고 관리자).
@@ -35,7 +35,7 @@ test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 �
   await pickOption(c.getByRole("combobox", { name: "대분류" }), /상의/);
   await pickOption(c.getByRole("combobox", { name: "중분류" }), /니트/);
   await pickOption(c.getByRole("combobox", { name: /^소분류/ }), /카디건/);
-  await c.getByRole("combobox", { name: "대상 성별" }).selectOption({ index: 1 });
+  await choose(c.getByRole("combobox", { name: "대상 성별" }), { index: 1 });
   await ok(page, "스타일 등록 (품번 발급)", "품번 발급·등록");
   await expect(page).toHaveURL(/\/products\/styles\/\d+$/);
   const styleNo = (await page.getByRole("heading", { level: 1 }).textContent())?.match(/[A-Z0-9]{11}/)?.[0];
@@ -44,14 +44,14 @@ test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 �
   // 컬러 추가: 표준 컬러 첫 선택지
   await page.getByRole("button", { name: "컬러 추가" }).click();
   const col = dialog(page, "컬러 추가");
-  await col.getByRole("combobox", { name: "표준 컬러" }).selectOption({ index: 1 });
+  await choose(col.getByRole("combobox", { name: "표준 컬러" }), { index: 1 });
   await ok(page, "컬러 추가", "저장");
   await expect(page.getByRole("heading", { level: 2, name: /^컬러 1개/ })).toBeVisible();
 
   // SKU 추가: 사이즈 첫 선택지
   await page.getByRole("button", { name: "SKU 추가" }).click();
   const sku = dialog(page, /^SKU 추가/);
-  await sku.getByRole("combobox", { name: /^사이즈/ }).selectOption({ index: 1 });
+  await choose(sku.getByRole("combobox", { name: /^사이즈/ }), { index: 1 });
   await ok(page, /^SKU 추가/, "저장");
   await expect(page.getByRole("heading", { level: 2, name: /SKU 1개/ })).toBeVisible();
 
@@ -78,7 +78,7 @@ test("판매 중지 → 판매 재개", async ({ page, admin, browserName }) => 
   await sec.getByRole("button", { name: "판매 상태 바꾸기" }).click();
   const d = dialog(page, "스타일 판매 상태 바꾸기");
   await pickOption(d.getByRole("combobox", { name: "바꿀 상태" }), /판매 중지/);
-  await d.getByRole("combobox", { name: "사유" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "사유" }), { index: 1 });
   await d.getByRole("textbox", { name: /상세 사유/ }).fill("화면 테스트 판매 중지");
   await ok(page, "스타일 판매 상태 바꾸기", "판매 중지");
   await expect(sec.locator("dd").first()).toHaveText("판매 중지");

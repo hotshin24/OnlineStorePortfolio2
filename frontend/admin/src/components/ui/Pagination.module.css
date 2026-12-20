@@ -42,6 +42,3 @@
   margin-left: auto;
 }
 
-.sizeSelect {
-  composes: control from "./Form.module.css";
-}

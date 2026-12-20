@@ -16,6 +16,7 @@ import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import own from "./Prices.module.css";
+import { Select } from "../../components/ui/Select";
 
 // 관리자 09 새 가격 변경 요청 (설계 관리자_가격_화면.pdf ①③④⑤, 구현 IM-629 A·IM-630 A).
 // 품번으로 스타일을 찾아 가격 행 줄과 종료 변경 줄을 모으고 한 번에 보낸다. 할인율·결재 필요 여부는 저장할 때 서버가 정한다.
@@ -221,17 +222,13 @@ export function PriceRequestNewPage() {
                     <tr key={l.key}>
                       <td className={table.nowrap}>{String(d?.style.STYLE_NO ?? l.styleId)}</td>
                       <td>
-                        <select className={form.control} aria-label="종류" value={l.type}
-                          onChange={(e) => putLine(l.key, { type: e.target.value, target: e.target.value === "SKU_EXTRA_PRICE" ? "" : "STYLE",
-                            reason: e.target.value === "SKU_EXTRA_PRICE" ? "EXTRA_PRICE_CHANGE" : l.reason })}>
-                          {types.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-                        </select>
+                        <Select size="small" ariaLabel="종류" value={l.type} options={types}
+                          onChange={(v) => putLine(l.key, { type: v, target: v === "SKU_EXTRA_PRICE" ? "" : "STYLE",
+                            reason: v === "SKU_EXTRA_PRICE" ? "EXTRA_PRICE_CHANGE" : l.reason })} />
                       </td>
                       <td>
-                        <select className={form.control} aria-label="대상" value={l.target} onChange={(e) => putLine(l.key, { target: e.target.value })}>
-                          {l.type === "SKU_EXTRA_PRICE" && <option value="">SKU 고르기</option>}
-                          {targets.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-                        </select>
+                        <Select size="small" ariaLabel="대상" value={l.target} onChange={(v) => putLine(l.key, { target: v })} options={targets}
+                          empty={l.type === "SKU_EXTRA_PRICE" ? "SKU 고르기" : undefined} />
                       </td>
                       <td className={table.num}>
                         <input className={`${form.control} ${own.amount}`} inputMode="numeric" aria-label="금액" value={l.amount} placeholder="109000"
@@ -244,9 +241,7 @@ export function PriceRequestNewPage() {
                         <input type="datetime-local" className={form.control} aria-label="적용 종료" value={l.end} onChange={(e) => putLine(l.key, { end: e.target.value })} />
                       </td>
                       <td>
-                        <select className={form.control} aria-label="사유" value={l.reason} onChange={(e) => putLine(l.key, { reason: e.target.value })}>
-                          {reasons.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-                        </select>
+                        <Select size="small" ariaLabel="사유" value={l.reason} onChange={(v) => putLine(l.key, { reason: v })} options={reasons} />
                         {p && <div className={own.problem}>{p}</div>}
                       </td>
                       <td>
@@ -300,9 +295,7 @@ export function PriceRequestNewPage() {
                       </td>
                       <td>{kind}</td>
                       <td>
-                        <select className={form.control} aria-label="종료 변경 사유" value={e.reason} onChange={(ev) => putEnd(e.key, { reason: ev.target.value })}>
-                          {endReasons.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-                        </select>
+                        <Select size="small" ariaLabel="종료 변경 사유" value={e.reason} onChange={(v) => putEnd(e.key, { reason: v })} options={endReasons} />
                       </td>
                       <td>
                         <input className={form.control} aria-label="상세 사유" value={e.cn} placeholder={e.reason === "OTHER" ? "기타면 필수" : ""}

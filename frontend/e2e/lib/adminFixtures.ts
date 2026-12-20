@@ -44,29 +44,35 @@ export { expect };
 /** 창(role=dialog) 안에서 */
 export const dialog = (page: import("@playwright/test").Page, name: string | RegExp) => page.getByRole("dialog", { name });
 
-/** 드롭다운에서 보이는 글자가 맞는 첫 선택지를 고름 */
-export async function pickOption(select: import("@playwright/test").Locator, text: RegExp): Promise<void> {
-  // 선택지는 고를 값 API를 읽은 뒤 생기므로 잠깐 기다림
-  let value: string | null = null;
-  for (let i = 0; i < 50 && value === null; i++) {
-    value = await select.locator("option").evaluateAll((os, src) => {
-      const re = new RegExp(src);
-      return (os as HTMLOptionElement[]).find((o) => re.test(o.textContent ?? ""))?.value ?? null;
-    }, text.source);
-    if (value === null) await select.page().waitForTimeout(200);
-  }
-  if (value === null) throw new Error(`선택지 없음 ${text}`);
-  await select.selectOption(value);
+/** 관리자 드롭다운(components/ui/Select, 관리자 31 IM-948 B)에서 고름: 값 글자·{ index }·보이는 글자(정규식).
+ * 선택지는 고를 값 API를 읽은 뒤 생기므로 맞는 줄이 생길 때까지 기다린 뒤 열고 누름. */
+export async function choose(box: import("@playwright/test").Locator, what: string | RegExp | { index: number }): Promise<void> {
+  const page = box.page();
+  const listId = await box.getAttribute("aria-controls");
+  if (!listId) throw new Error("드롭다운이 아님");
+  const items = page.locator(`[id="${listId}"] > li`);
+  const target =
+    typeof what === "string" ? items.and(page.locator(`[data-value="${what}"]`))
+    : what instanceof RegExp ? items.filter({ hasText: what })
+    : items.nth(what.index);
+  for (let i = 0; i < 50 && (await target.count()) === 0; i++) await page.waitForTimeout(200);
+  if ((await target.count()) === 0) throw new Error(`선택지 없음 ${String(typeof what === "object" && !(what instanceof RegExp) ? what.index : what)}`);
+  await box.click();
+  await target.first().click();
+}
+
+/** 보이는 글자가 맞는 첫 선택지를 고름 */
+export async function pickOption(box: import("@playwright/test").Locator, text: RegExp): Promise<void> {
+  await choose(box, text);
 }
 
 /** 지금 고른 것과 다른 첫 선택지 (빈 선택지 제외) */
-export async function pickOther(select: import("@playwright/test").Locator): Promise<void> {
-  const value = await select.evaluate((el) => {
-    const s = el as HTMLSelectElement;
-    return [...s.options].find((o) => o.value && o.value !== s.value)?.value ?? null;
-  });
+export async function pickOther(box: import("@playwright/test").Locator): Promise<void> {
+  const listId = await box.getAttribute("aria-controls");
+  const other = box.page().locator(`[id="${listId}"] > li[aria-selected="false"]:not([data-value=""])`).first();
+  const value = await other.getAttribute("data-value");
   if (value === null) throw new Error("다른 선택지 없음");
-  await select.selectOption(value);
+  await choose(box, value);
 }
 
 /** 두 번째 관리자 (김하늘, MD) API: 요청자 ≠ 승인자인 처리의 요청 쪽 */

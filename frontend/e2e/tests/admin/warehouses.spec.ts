@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { dialog, expect, pickOther, test } from "../../lib/adminFixtures";
+import { dialog, expect, pickOther, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 11 창고·로케이션 (IM-658~IM-660): 창고 목록·상세, 로케이션 등록·용도 변경·사용 중지·다시 사용.
 
@@ -29,7 +29,7 @@ test("로케이션 등록 → 용도 변경 → 사용 중지 → 다시 사용"
   await pickOther(dialog(page, /용도 변경/).getByRole("combobox", { name: "용도" }));
   await ok(page, /용도 변경/, "용도 변경");
   await loc.getByRole("button", { name: "사용 중지" }).click();
-  await dialog(page, /사용 중지/).getByRole("combobox", { name: "중지 사유" }).selectOption({ index: 1 });
+  await choose(dialog(page, /사용 중지/).getByRole("combobox", { name: "중지 사유" }), { index: 1 });
   await ok(page, /사용 중지/, "사용 중지");
   await expect(loc).toContainText(/중지/);
   await loc.getByRole("button", { name: "다시 사용" }).click();

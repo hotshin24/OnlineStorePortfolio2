@@ -14,6 +14,7 @@ import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, MANUAL_CHECK_REASON, PAYMENT_FAILURE_REASON, PAYMENT_METHOD, PAYMENT_PURPOSE, PAYMENT_STATUS, PAYMENT_DISPLAY_STATUS, PG } from "../../config/codes";
 import { PaymentTabs } from "./PaymentTabs";
 import table from "../../components/ui/Table.module.css";
+import { SelectField } from "../../components/ui/DialogParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -44,17 +45,7 @@ export function PaymentListPage() {
   });
   const cols = useColumnWidths("payments", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const select = (k: (typeof PAYMENT_KEYS)[number], title: string, list: readonly (readonly [string, string])[]) => (
-    <label className={form.field}>
-      <span>{title}</span>
-      <select className={form.control} value={draft[k]} onChange={(e) => set(k, e.target.value)}>
-        <option value="">전체</option>
-        {list.map(([c, n]) => (
-          <option key={c} value={c}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
+    <SelectField label={title} value={draft[k]} onChange={(v) => set(k, v)} list={list} empty="전체" />
   );
 
   return (

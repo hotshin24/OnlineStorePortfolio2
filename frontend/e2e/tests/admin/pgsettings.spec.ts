@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { browserNo } from "../../lib/admin";
-import { dialog, expect, pickOption, test } from "../../lib/adminFixtures";
+import { dialog, expect, pickOption, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 25 PG 설정 (IM-886~IM-889): 라우팅 등록(예정) → 편집 → 삭제, 코드 대응 등록 → 삭제.
 // 세 브라우저가 겹치지 않게 적용 기간·PG 값을 브라우저마다 다르게(우선순위도 실행마다 무작위) 하고, 만든 행은 끝에 지운다.
@@ -26,7 +26,7 @@ test("라우팅: 예정 행 등록 → 우선순위 편집 → 삭제", async ({
   const d = dialog(page, "새 라우팅");
   await pickOption(d.getByRole("combobox", { name: "적용 범위" }), /수단 지정/);
   await pickOption(d.getByRole("combobox", { name: "결제 수단" }), /카드/);
-  await d.getByRole("combobox", { name: "PG" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "PG" }), { index: 1 });
   await d.getByRole("textbox", { name: "상점 아이디 (MID, 50자)" }).fill(mid);
   // 겹침(같은 우선순위·기간)을 피하려고 하루짜리 기간을 브라우저·실행마다 다른 날로 (앞선 실행이 남긴 행과도 겹치지 않게)
   const day = 200 + b * 300 + Math.floor(Math.random() * 290);
@@ -52,10 +52,10 @@ test("코드 대응: 등록 → 삭제", async ({ page, browserName }) => {
   await page.goto("/pg-settings/code-mappings");
   await page.getByRole("button", { name: "새 코드 대응" }).click();
   const d = dialog(page, "새 코드 대응");
-  await d.getByRole("combobox", { name: "PG" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "PG" }), { index: 1 });
   await pickOption(d.getByRole("combobox", { name: "대응 코드 그룹" }), /카드/);
   await d.getByRole("textbox", { name: "PG 쪽 값 (20자)" }).fill(val);
-  await d.getByRole("combobox", { name: "표준 코드" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "표준 코드" }), { index: 1 });
   await ok(page, "새 코드 대응", "등록");
   const set = card(page, "설정");
   await expect(set).toContainText(val);

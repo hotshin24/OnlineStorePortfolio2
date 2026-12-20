@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { browserNo } from "../../lib/admin";
-import { dialog, expect, mdAdmin, test } from "../../lib/adminFixtures";
+import { dialog, expect, mdAdmin, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 10 상품 마스터 (IM-639~IM-644): 브랜드 A/S 안내 편집, 시즌 목표 편집, 관리 분류 찾기·검토 완료,
 // 컬러 초안 → 승인·반려(등록자 ≠ 승인자라 초안은 김하늘 MD 세션 API, 결정은 화면의 최고 관리자) · 본인 등록 초안은 승인 단추 없음.
@@ -65,7 +65,7 @@ test("컬러: 내가 만든 초안은 승인 못 함, MD 초안은 승인(firefo
   await n.getByLabel(/^코드/).fill(mine);
   await n.getByLabel(/^표준 이름/).fill(`E2E ${mine}`);
   await n.getByLabel(/^영문 이름/).fill(`E2E ${mine}`);
-  await n.getByRole("combobox", { name: /^계열/ }).selectOption({ index: 1 });
+  await choose(n.getByRole("combobox", { name: /^계열/ }), { index: 1 });
   await ok(page, "새 컬러", "만들기");
   await page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ hasText: mine }).click();
   await expect(card(page, /^승인/)).toContainText("등록한 관리자는 승인·반려할 수 없습니다");

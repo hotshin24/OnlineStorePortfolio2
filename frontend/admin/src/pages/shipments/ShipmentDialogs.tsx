@@ -19,6 +19,7 @@ import { dateTime, num } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { Select } from "../../components/ui/Select";
 
 // 관리자 04 출고 작업·배송 처리 창 (IM-576 A·IM-577 A·IM-580 A). 관리자 03 처리 창(IM-574 A)과 같은 모양:
 // 첫 줄 요약 + API가 요구하는 근거·사유 칸, 성공·실패 모두 출고 상세·목록을 다시 읽는다. 막힌 처리(done = false)는 사유를 보이고 닫지 않는다.
@@ -403,26 +404,13 @@ export function ShortageDialog({ waybill, lines, items, onClose }: { waybill: Ro
                     <input className={`${form.control} ${styles.qty}`} inputMode="numeric" aria-label="미수령 수량" value={x.shortage} onChange={(e) => set(id, "shortage", e.target.value.replace(/[^0-9]/g, ""))} />
                   </td>
                   <td>
-                    <select className={form.control} aria-label="미수령 원인" value={x.cause} onChange={(e) => set(id, "cause", e.target.value)}>
-                      {SHORTAGE_CAUSE.map(([c, n]) => (
-                        <option key={c} value={c}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
+                    <Select size="small" ariaLabel="미수령 원인" value={x.cause} onChange={(v) => set(id, "cause", v)} options={SHORTAGE_CAUSE} />
                   </td>
                   <td className={table.num}>
                     <input className={`${form.control} ${styles.qty}`} inputMode="numeric" aria-label="훼손 수량" value={x.damaged} onChange={(e) => set(id, "damaged", e.target.value.replace(/[^0-9]/g, ""))} />
                   </td>
                   <td>
-                    <select className={form.control} aria-label="훼손 원인" value={x.damageCause} onChange={(e) => set(id, "damageCause", e.target.value)} disabled={Number(x.damaged || 0) === 0}>
-                      <option value="">-</option>
-                      {DAMAGE_CAUSE.map(([c, n]) => (
-                        <option key={c} value={c}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
+                    <Select size="small" ariaLabel="훼손 원인" value={x.damageCause} onChange={(v) => set(id, "damageCause", v)} disabled={Number(x.damaged || 0) === 0} options={DAMAGE_CAUSE} empty="-" />
                   </td>
                 </tr>
               );

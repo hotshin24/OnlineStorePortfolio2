@@ -15,6 +15,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import own from "./Products.module.css";
 import { Loading } from "../../components/ui/Loading";
+import { Select } from "../../components/ui/Select";
 
 // 관리자 08 세트 구성 (설계 관리자_상품_화면.pdf 3쪽 ⑯~⑱, 구현 IM-273 A, 화면 IM-615 A·IM-616 A).
 // 줄마다 핵심 4칸(순번·구성 SKU·수량·역할) + [자세히] 펼침 12칸. 구성 SKU는 품번으로 스타일을 찾아 컬러·사이즈를 고름(단품만, 같은 브랜드 범위).
@@ -174,15 +175,8 @@ export function SetComponentDialog({ options: o, sku, pieceQty, canWrite, canApp
                           onChange={(e) => put(l.key, { componentQty: n(e.target.value.replace(/[^0-9]/g, "")) })} />
                       </td>
                       <td>
-                        <select className={form.control} aria-label="역할" value={s(l.componentRoleCd)} disabled={!canWrite}
-                          onChange={(e) => put(l.key, { componentRoleCd: e.target.value || null })}>
-                          <option value="">고르세요</option>
-                          {roles.map(([c, nm]) => (
-                            <option key={c} value={c}>
-                              {nm}
-                            </option>
-                          ))}
-                        </select>
+                        <Select size="small" ariaLabel="역할" value={s(l.componentRoleCd)} disabled={!canWrite} options={roles} empty="고르세요"
+                          onChange={(v) => put(l.key, { componentRoleCd: v || null })} />
                       </td>
                       <td>
                         {l.verifiedAt ? `확인 ${dateTime(l.verifiedAt)}` : <span className={table.badgeStrong}>확인 전</span>}

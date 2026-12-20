@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { dialog, expect, test } from "../../lib/adminFixtures";
+import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 15 계정·역할 (IM-722~IM-727): 계정 발급 → 역할 부여 → 회수 → 정지 → 잠금 해제 → 퇴사,
 // 역할 만들기 → 권한 표 바꾸기 → 사용 중지 → 다시 사용, 정기 점검 완료. 계정·역할 코드는 실행마다 새로 (재사용 금지 값).
@@ -15,7 +15,7 @@ const card = (page: Page, title: string | RegExp) =>
 const uid = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 /** 처리 사유: 첫 사유 + 상세 */
 async function reason(d: ReturnType<typeof dialog>) {
-  await d.getByRole("combobox", { name: "처리 사유" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "처리 사유" }), { index: 1 });
   await d.getByRole("textbox", { name: /^상세 사유/ }).fill("화면 테스트 처리");
 }
 
@@ -29,7 +29,7 @@ test("관리자 계정: 발급 → 역할 부여 → 회수 → 정지 → 잠�
   await d.getByRole("textbox", { name: "사번 (필수)" }).fill(`E${uid()}`.slice(0, 12));
   await d.getByRole("textbox", { name: "이름 (필수)" }).fill("화면테스트");
   await d.getByRole("textbox", { name: /^휴대폰/ }).fill(phone);
-  await d.getByRole("combobox", { name: "역할 1" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "역할 1" }), { index: 1 });
   await reason(d);
   await ok(page, "관리자 계정 발급", "발급");
   await expect(page).toHaveURL(/\/admin-users\/\d+/);
@@ -38,7 +38,7 @@ test("관리자 계정: 발급 → 역할 부여 → 회수 → 정지 → 잠�
   // 역할 부여 → 회수
   await card(page, "역할").getByRole("button", { name: "역할 부여" }).click();
   const g = dialog(page, "화면테스트 역할 부여");
-  await g.getByRole("combobox", { name: "역할 (사용 중인 역할만)" }).selectOption({ index: 2 });
+  await choose(g.getByRole("combobox", { name: "역할 (사용 중인 역할만)" }), { index: 2 });
   await reason(g);
   await ok(page, "화면테스트 역할 부여", "부여");
   const roles = card(page, "역할").locator("tbody tr");

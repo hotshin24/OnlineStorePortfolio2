@@ -16,6 +16,7 @@ import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, MEMBER_STATUS, MEMBER_TYPE } from "../../config/codes";
 import { MemberTabs } from "./MemberTabs";
 import table from "../../components/ui/Table.module.css";
+import { SelectField } from "../../components/ui/DialogParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -70,20 +71,8 @@ export function MemberListPage() {
           <label className={form.field}><span>휴대폰 (전체)</span><input className={form.control} inputMode="tel" value={draft.phone} onChange={(e) => set("phone", e.target.value)} /></label>
         </div>
         <div className={styles.filterRow}>
-          <label className={form.field}>
-            <span>상태</span>
-            <select className={form.control} value={draft.status} onChange={(e) => set("status", e.target.value)}>
-              <option value="">전체</option>
-              {MEMBER_STATUS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-            </select>
-          </label>
-          <label className={form.field}>
-            <span>등급</span>
-            <select className={form.control} value={draft.grade} onChange={(e) => set("grade", e.target.value)}>
-              <option value="">전체</option>
-              {gradeList.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-            </select>
-          </label>
+          <SelectField label="상태" value={draft.status} onChange={(v) => set("status", v)} list={MEMBER_STATUS} empty="전체" />
+          <SelectField label="등급" value={draft.grade} onChange={(v) => set("grade", v)} list={gradeList} empty="전체" />
           <div className={styles.checks}>
             <label className={form.check}>
               <input type="checkbox" checked={draft.includeTest === "true"} onChange={(e) => set("includeTest", String(e.target.checked))} />

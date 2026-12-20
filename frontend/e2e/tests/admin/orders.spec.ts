@@ -1,4 +1,4 @@
-import { dialog, expect, test } from "../../lib/adminFixtures";
+import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 02 주문 (IM-552~IM-557, AD-50·AD-51): 목록·상세·보류·배송지 변경·가림 해제·서면 다시 보내기·고객 철회 반품 확인, 공급 기한 목록.
 
@@ -9,7 +9,7 @@ test.describe("열람 사유 없이", () => {
     const no = await shop.order();
     await page.goto("/orders");
     await expect(page.getByText("오른쪽 위 열람 사유를 고르면 목록을 불러옵니다.")).toBeVisible();
-    await page.getByRole("combobox", { name: "열람 사유 (개인정보 접속 기록용)" }).selectOption("ORDER_DELIVERY");
+    await choose(page.getByRole("combobox", { name: "열람 사유 (개인정보 접속 기록용)" }), "ORDER_DELIVERY");
     await page.getByRole("textbox", { name: "주문번호" }).fill(no);
     await page.getByRole("button", { name: "검색" }).click();
     const row = page.getByRole("row", { name: new RegExp(no) });
@@ -24,7 +24,7 @@ test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({
   await page.goto(`/orders/${no}`);
   await page.getByRole("button", { name: "보류 걸기" }).click();
   const d = dialog(page, "주문 보류 걸기");
-  await d.getByRole("combobox", { name: "보류 사유" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "보류 사유" }), { index: 1 });
   await d.getByRole("textbox").last().fill("화면 테스트 보류");
   await d.getByRole("button", { name: "보류 걸기" }).click();
   await expect(d).toBeHidden();
@@ -33,7 +33,7 @@ test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({
   await expect(page.getByRole("region", { name: "출고" }).getByRole("row").nth(1)).toContainText(/1$/);
   await page.getByRole("button", { name: "보류 해제" }).click();
   const r = dialog(page, "주문 보류 해제");
-  await r.getByRole("combobox", { name: "해제 사유" }).selectOption({ index: 1 });
+  await choose(r.getByRole("combobox", { name: "해제 사유" }), { index: 1 });
   await r.getByRole("button", { name: "보류 해제" }).click();
   await expect(r).toBeHidden();
   await expect(page.getByRole("button", { name: "보류 걸기" })).toBeVisible();

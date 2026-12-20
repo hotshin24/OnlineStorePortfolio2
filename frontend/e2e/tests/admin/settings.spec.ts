@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { browserNo } from "../../lib/admin";
-import { dialog, expect, test } from "../../lib/adminFixtures";
+import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 13 운영 설정 (IM-697~IM-704): 정책값 수정 → 되돌림, 화면 수정 불가 값, 영업일 달력 회사 휴무 → 평일로 되돌리기,
 // 외부 업체 등록 → 편집 → 사용 중지 → 다시 사용. 세 브라우저가 같은 행을 고치지 않게 브라우저마다 다른 정책 키·날짜·업체.
@@ -56,7 +56,7 @@ test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", asy
   await page.goto("/vendors");
   await page.getByRole("button", { name: "업체 등록" }).click();
   const c = dialog(page, "외부 업체 등록");
-  await c.getByRole("combobox", { name: "유형" }).selectOption({ index: 1 });
+  await choose(c.getByRole("combobox", { name: "유형" }), { index: 1 });
   await c.getByRole("textbox", { name: /^업체 코드/ }).fill(code);
   await c.getByRole("textbox", { name: "이름 (50자)" }).fill(`화면 테스트 업체 ${code}`);
   await ok(page, "외부 업체 등록", "등록");

@@ -1,4 +1,5 @@
 import styles from "./Pagination.module.css";
+import { Select } from "./Select";
 
 // 쪽 번호 (새 공용, 관리자 02): 이전·번호(앞뒤 2개씩)·다음, 쪽 크기 고르기.
 export function Pagination({ page, size, total, sizes = [50, 100], onPage, onSize }: {
@@ -29,16 +30,10 @@ export function Pagination({ page, size, total, sizes = [50, 100], onPage, onSiz
       <button type="button" className={styles.step} disabled={page >= last} onClick={() => onPage(page + 1)}>
         다음
       </button>
-      <label className={styles.size}>
-        <span>쪽 크기</span>
-        <select className={styles.sizeSelect} value={size} onChange={(e) => onSize(Number(e.target.value))}>
-          {sizes.map((s) => (
-            <option key={s} value={s}>
-              {s}건
-            </option>
-          ))}
-        </select>
-      </label>
+      <span className={styles.size}>
+        <span id="page-size-label">쪽 크기</span>
+        <Select size="small" labelledBy="page-size-label" value={String(size)} onChange={(v) => onSize(Number(v))} options={sizes.map((s) => [String(s), `${s}건`] as const)} />
+      </span>
     </nav>
   );
 }

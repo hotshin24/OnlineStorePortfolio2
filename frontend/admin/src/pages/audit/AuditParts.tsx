@@ -1,23 +1,15 @@
 import { useAuditAdmins } from "../../lib/audit";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import { SelectField } from "../../components/ui/DialogParts";
 
 // 감사 화면 공용 칸 (화면 IM-730 A·IM-733 A)
 /** 관리자 select: 이름(로그인 ID), 퇴사·잠금은 상태 표시 (IM-733 A) */
 export function AdminSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const admins = useAuditAdmins().data?.admins ?? [];
   return (
-    <label className={form.field}>
-      <span>관리자</span>
-      <select className={form.control} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">전체</option>
-        {admins.map((a) => (
-          <option key={a.adminUserId} value={String(a.adminUserId)}>
-            {a.adminNm} ({a.loginId}){a.adminUserStatusCd === "RETIRED" ? " · 퇴사" : ""}
-          </option>
-        ))}
-      </select>
-    </label>
+    <SelectField label="관리자" value={value} onChange={onChange} empty="전체"
+      list={admins.map((a) => [String(a.adminUserId), `${a.adminNm} (${a.loginId})${a.adminUserStatusCd === "RETIRED" ? " · 퇴사" : ""}`] as const)} />
   );
 }
 

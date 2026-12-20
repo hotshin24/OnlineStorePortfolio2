@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { dialog, expect, test } from "../../lib/adminFixtures";
+import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 12 회원 (IM-677~IM-682, IM-705~IM-708): 회원번호로 찾기 → 상세 → 가림 해제, 수동 등급 지정 → 끝내기, 개인정보 다운로드.
 // 회원은 테스트마다 API로 새로 만든다 (shop.member, IM-849 A). 열람 사유는 고정 장치가 탭 저장소에 넣어 둔다.
@@ -39,7 +39,7 @@ test("수동 등급 지정 → 끝내기", async ({ page, shop }) => {
   const d = dialog(page, "수동 등급 지정");
   await d.getByRole("textbox", { name: "회원번호" }).fill(no);
   await d.getByRole("button", { name: "찾기" }).click();
-  await d.getByRole("combobox", { name: "등급 (원래 등급보다 높은 것만)" }).selectOption({ index: 1 });
+  await choose(d.getByRole("combobox", { name: "등급 (원래 등급보다 높은 것만)" }), { index: 1 });
   await d.getByLabel("만료일 (내일 ~ 1년 뒤)").fill(kst(30));
   await d.getByRole("textbox", { name: "사유 (필수, 140자)" }).fill("VIP 응대 (화면 테스트)");
   await ok(page, "수동 등급 지정", "저장");

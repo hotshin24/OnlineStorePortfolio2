@@ -18,7 +18,6 @@
   color: var(--c-text-sub);
 }
 
-.select,
 .desc {
   composes: control from "./Form.module.css";
 }

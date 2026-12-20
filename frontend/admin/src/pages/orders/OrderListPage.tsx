@@ -16,6 +16,7 @@ import { downloadOrders, fetchOrders, ORDER_DOWNLOAD_GROUPS, SEARCH_KEYS, type R
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, ORDER_STATUS, SALES_CHANNEL } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
+import { SelectField } from "../../components/ui/DialogParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -95,38 +96,9 @@ export function OrderListPage() {
           </label>
         </div>
         <div className={styles.filterRow}>
-          <label className={form.field}>
-            <span>주문 상태</span>
-            <select className={form.control} value={draft.status} onChange={(e) => set("status", e.target.value)}>
-              <option value="">전체</option>
-              {ORDER_STATUS.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={form.field}>
-            <span>판매 채널</span>
-            <select className={form.control} value={draft.salesChannel} onChange={(e) => set("salesChannel", e.target.value)}>
-              <option value="">전체</option>
-              {SALES_CHANNEL.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={form.field}>
-            <span>공급 기한</span>
-            <select className={form.control} value={draft.supplyDueDays} onChange={(e) => set("supplyDueDays", e.target.value)}>
-              <option value="">전체</option>
-              <option value="0">오늘까지</option>
-              <option value="1">1영업일 이내</option>
-              <option value="2">2영업일 이내</option>
-              <option value="3">3영업일 이내</option>
-            </select>
-          </label>
+          <SelectField label="주문 상태" value={draft.status} onChange={(v) => set("status", v)} list={ORDER_STATUS} empty="전체" />
+          <SelectField label="판매 채널" value={draft.salesChannel} onChange={(v) => set("salesChannel", v)} list={SALES_CHANNEL} empty="전체" />
+          <SelectField label="공급 기한" value={draft.supplyDueDays} onChange={(v) => set("supplyDueDays", v)} list={[["0", "오늘까지"], ["1", "1영업일 이내"], ["2", "2영업일 이내"], ["3", "3영업일 이내"]]} empty="전체" />
           <div className={styles.checks}>
             <label className={form.check}>
               <input type="checkbox" checked={draft.holdOnly === "true"} onChange={(e) => set("holdOnly", String(e.target.checked))} />
