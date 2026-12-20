@@ -4,6 +4,8 @@ import type { Gender } from "@/lib/product";
 
 export const hero = {
   image: "editorial/index_bg_main.webp",
+  // 대체 문구: 사진을 보고 쓴 글. 사진을 바꾸면 함께 고친다 (웹접근성 점검)
+  alt: "Dark leather handbag with a green chameleon charm, set on a chair among tropical plants",
   title: "The Mono Bag",
   text:
     "Hand-finished in soft suede and smooth leather, the Mono Bag takes its shape from the shoe that inspired it. " +
@@ -11,7 +13,7 @@ export const hero = {
   cta: { label: "Shop the collection", href: "/category/BAG" },
 };
 
-export type Banner = { image: string; title: string; text: string; cta: { label: string; href: string }; imageSide: "left" | "right" };
+export type Banner = { image: string; alt: string; title: string; text: string; cta: { label: string; href: string }; imageSide: "left" | "right" };
 export type Rail = { gender: Gender; title: string; text: string };
 
 // 시안 흐름: 히어로 → 남성 New In → 배너 → 여성 New In → 배너 → 카테고리 (IM-353 B)
@@ -25,6 +27,7 @@ export const sections: (({ kind: "rail" } & Rail) | ({ kind: "banner" } & Banner
   {
     kind: "banner",
     image: "editorial/index_collaboration_japanese.webp",
+    alt: "Distressed blue washed denim jeans laid flat",
     title: "Washed Denim",
     text:
       "Our denim is cut from heavyweight cotton and finished in small batches. Each pair is rinsed, washed and dried slowly, " +
@@ -43,6 +46,7 @@ export const sections: (({ kind: "rail" } & Rail) | ({ kind: "banner" } & Banner
   {
     kind: "banner",
     image: "editorial/index_bag_loafer.webp",
+    alt: "Brown suede tote bag with dark leather handles on a wooden stool",
     title: "The Leather Bag Story",
     text:
       "Every bag in the collection begins with a structured shape and a supple hide. Panels are cut by hand, edges are " +
@@ -55,18 +59,18 @@ export const sections: (({ kind: "rail" } & Rail) | ({ kind: "banner" } & Banner
 ];
 
 // Shop by Category 타일 이미지와 보일 위치(CSS object-position). 가로형 타일이라 메가 메뉴 전신 컷과 따로 둔다. 이미지가 없으면 메가 메뉴 첫 타일(site.ts navTiles)
-export const categoryTiles: Record<string, { image?: string; position?: string } | undefined> = {
-  OUTER: { image: "editorial/listCardSlotPage_womens_shoes_a01.webp", position: "center 15%" },
-  TOP: { image: "editorial/listPage_mens_knitwear.webp" },
-  BOTTOM: { image: "editorial/listPage_mens_trousers.webp" },
-  DRESS: { image: "editorial/listPage_womens_dresses.webp" },
-  SHOES: { image: "editorial/listCardSlotPage_mens_jackets_a03.webp", position: "center bottom" },
-  BAG: { image: "editorial/index_category_bags_01.webp" },
-  ACC: { image: "editorial/index_category_acc_01.webp" },
+export const categoryTiles: Record<string, { image?: string; alt?: string; position?: string } | undefined> = {
+  OUTER: { image: "editorial/listCardSlotPage_womens_shoes_a01.webp", alt: "Woman in a cropped dark brown jacket over a grey dress", position: "center 15%" },
+  TOP: { image: "editorial/listPage_mens_knitwear.webp", alt: "Man in a brown knit cardigan with window motifs" },
+  BOTTOM: { image: "editorial/listPage_mens_trousers.webp", alt: "Man in wide tan corduroy trousers holding a brown leather tote" },
+  DRESS: { image: "editorial/listPage_womens_dresses.webp", alt: "Woman in a sleeveless embellished print dress" },
+  SHOES: { image: "editorial/listCardSlotPage_mens_jackets_a03.webp", alt: "Black leather Chelsea boots worn with navy trousers", position: "center bottom" },
+  BAG: { image: "editorial/index_category_bags_01.webp", alt: "Woman in a striped knit carrying an orange canvas tote" },
+  ACC: { image: "editorial/index_category_acc_01.webp", alt: "Man wearing a fluffy white shearling hat" },
 };
 
 // 성별 컬렉션 두 칸 (시안 index.html 7번째 블록 Men’s / Women’s Collection): Shop by Category 아래
 export const collections = [
-  { image: "editorial/index_menCollection.webp", title: "Men’s Collection", cta: "Shop the collection", href: "/category?gender=MALE" },
-  { image: "editorial/index_womenCollection.webp", title: "Women’s Collection", cta: "Shop the collection", href: "/category?gender=FEMALE" },
+  { image: "editorial/index_menCollection.webp", alt: "Man in a chartreuse cable-knit cardigan among red flowers", title: "Men’s Collection", cta: "Shop the collection", href: "/category?gender=MALE" },
+  { image: "editorial/index_womenCollection.webp", alt: "Woman in sunglasses and a black crochet dress with a raffia tote and gold chain", title: "Women’s Collection", cta: "Shop the collection", href: "/category?gender=FEMALE" },
 ];

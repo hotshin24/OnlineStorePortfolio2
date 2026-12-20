@@ -112,7 +112,7 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
                     <div className={styles.tiles}>
                       {tiles.map((t) => (
                         <Link key={t.href} className={styles.tile} onClick={close} href={t.href}>
-                          <Image src={mediaSrc(t.image)!} alt="" width={240} height={300} unoptimized />
+                          <Image src={mediaSrc(t.image)!} alt={t.alt} width={240} height={300} unoptimized />
                           <span>{t.label}</span>
                         </Link>
                       ))}

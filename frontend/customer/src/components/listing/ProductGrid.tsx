@@ -57,6 +57,8 @@ export function ProductGrid({ initialItems, initialCursor, total, query }: Props
 
   return (
     <>
+      {/* 화면에 안 보이는 제목: 쪽 제목(h1) 다음 카드 제목(h3)으로 건너뛰지 않게 (웹접근성) */}
+      <h2 className={styles.heading}>Products</h2>
       <ul ref={listRef} className={styles.grid}>
         {items.map((p, i) => (
           <li key={p.styleId}>

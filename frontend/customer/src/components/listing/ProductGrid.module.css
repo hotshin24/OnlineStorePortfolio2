@@ -52,3 +52,8 @@
     column-gap: var(--sp35);
   }
 }
+
+/* 화면에 안 보이는 목록 제목 (공용 srOnly) */
+.heading {
+  composes: srOnly from "../ui/Form.module.css";
+}

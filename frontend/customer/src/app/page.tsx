@@ -12,7 +12,7 @@ export default function Home() {
   return (
     <>
       <section className={styles.hero} aria-labelledby="hero-title">
-        <Image src={mediaSrc(hero.image)!} alt="" fill priority sizes="100vw" unoptimized className={styles.heroImage} />
+        <Image src={mediaSrc(hero.image)!} alt={hero.alt} fill priority sizes="100vw" unoptimized className={styles.heroImage} />
         <h1 id="hero-title" className={styles.heroTitle}>
           {hero.title}
         </h1>

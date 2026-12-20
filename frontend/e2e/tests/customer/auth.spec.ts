@@ -41,7 +41,7 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
 test("로그인 팝업: 헤더 Sign in으로 열고 닫음", async ({ page }) => {
   await page.goto("/");
   await ready(page);
-  await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("navigation", { name: "Account and bag" }).getByRole("link", { name: "Sign in" }).click();
   const popup = page.locator("dialog[open]");
   await expect(popup.getByLabel("Email address*")).toBeVisible();
   await popup.getByRole("button", { name: "Close" }).click();

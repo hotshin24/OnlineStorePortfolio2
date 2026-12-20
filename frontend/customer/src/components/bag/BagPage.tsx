@@ -67,7 +67,7 @@ export function BagPage() {
   const checkoutHref = session.status === "signedIn" ? "/checkout" : "/login?next=%2Fcheckout";
 
   return (
-    <main className={`container ${styles.bag}`}>
+    <div className={`container ${styles.bag}`}>
       <div className={styles.head}>
         <h1>Your bag</h1>
         {lines.length > 0 && <span className={styles.count}>({itemCount} {itemCount === 1 ? "item" : "items"})</span>}
@@ -120,7 +120,7 @@ export function BagPage() {
                             const on = z.skuId === l.skuId;
                             const can = on || z.purchasable;
                             return (
-                              <li key={z.skuId}>
+                              <li key={z.skuId} role="none">
                                 <button
                                   type="button"
                                   role="radio"
@@ -225,7 +225,7 @@ export function BagPage() {
           </aside>
         </div>
       )}
-    </main>
+    </div>
   );
 }
 

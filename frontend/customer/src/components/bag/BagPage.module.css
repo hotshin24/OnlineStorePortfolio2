@@ -352,6 +352,7 @@
 
 .info2 a {
   color: var(--c-text);
+  text-decoration: underline; /* 문단 안 링크는 색 말고 밑줄로도 구분 (웹접근성) */
 }
 
 @media (min-width: 768px) {

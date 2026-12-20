@@ -1,0 +1,118 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 14 웹접근성 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+</style>
+<h1>고객 14. 웹접근성: 사진 대체 문구, 글자 색 대비, 구역·제목 구조, 자동 점검</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-921~IM-924 (답 "c" / "a, c, a", IM-923만 추천과 다름, hotshin24 계정) · 기준 WCAG 2.0·2.1 A·AA + axe 모범 사례 · 쪽마다 새로 그린 것이 아니라 있는 쪽의 바뀐 자리만 적음</div>
+<div class="wrap">
+<div class="tree"><pre>frontend/tokens.css                                                    (IM-922 A)
+  --ac01 #ff7605 → #a64b00 · --rd01 #da0000 → #cd0000
+  --c-text-muted --gs03 → --gs04 (#666)   두 크림 바탕(--be01·--be02) 모두 4.5:1 이상
+  --c-disabled --gs03 (새)  비활성 단추 배경, 대비 기준 밖
+  --c-text-shadow-on-photo (새)  0 0 2px 80% · 0 1px 3px 60%   (IM-923 C)
+
+app/page.tsx (메인)
+└ section.hero  Image alt={hero.alt}        config/home.ts hero.alt       (IM-924 A)
+components/home/HomeSections.tsx
+├ Banner        Image alt={banner.alt}      config/home.ts sections[].alt
+├ ShopByCategory li > Link.tile > Image alt  categoryTiles[].alt, 없으면 navTiles 첫 타일 alt
+└ GenderCollections Image alt={c.alt}       collections[].alt
+components/layout/MegaMenu.tsx
+└ 분류 타일 Link > Image alt={t.alt}         config/site.ts NavTile.alt (byGender 인자)
+components/layout/SiteHeader.tsx
+├ nav.utilityLeft  aria-label "Help"
+├ nav.utilityRight aria-label "Account and bag"   (전 "Account", 내 계정 옆 메뉴와 겹침)
+└ .clear (메인 사진 겹침) text-shadow var(--c-text-shadow-on-photo)
+
+components/listing/ProductGrid.tsx
+├ h2.heading "Products"   화면에 안 보임 (composes srOnly from ui/Form.module.css)
+└ ul.grid > li > article > h3 (카드)
+components/detail/Gallery.tsx      props + colorName
+├ ul.slides tabIndex=0 aria-label="{상품명} images"   키보드로 옆으로 밀기
+│  └ li > Image alt={mediaAlt(m, 상품명, 컬러)}
+└ ol.thumbs > li > button aria-label="Show image 2 of 6: {mediaAlt}"
+     └ Image alt=""   (단추 이름이 설명)
+components/detail/ProductView.tsx
+└ section.buy aria-label "Purchase options"   (전 aria-labelledby h1, 상품 요약과 이름 겹침)
+components/detail/ProductInfo.tsx · ProductStory.tsx
+├ 상세·모델·포인트·생산 사진 alt = 관리자 문구 || 제목 || mediaAlt
+└ section.spec aria-label "Product summary"
+lib/mediaAlt.ts (새 공용)  관리자 문구 → 없으면 "상품명 [in 컬러], 종류"
+  종류: product shot · model wearing · detail · fabric close-up · colour swatch
+
+components/bag/BagPage.tsx
+├ main.bag → div.bag   (레이아웃 main#content 안에 main이 또 있었음)
+├ ul.sizes[role=radiogroup] > li[role=none] > button[role=radio]
+└ .info2 p > a  text-decoration underline
+components/account/OrderDetails.tsx
+├ .box h4 → h2  "1. Shipping option" · "2. Shipping method" · "3. Payment"
+└ .waybill a  underline
+
+frontend/e2e/tests/customer/a11y.spec.ts (새)                      (IM-921 C)
+  @axe-core/playwright 4.14.1 · 위반 0이면 통과 · 3브라우저 × PC·모바일
+  쪽: 메인(사진 겹침 header 뺌) · /category · /category/OUTER · /bag ·
+      /find-account · /reset-password · /shipping-returns · /privacy · /terms ·
+      /customer-service · /login · /join · 404
+  상세 + 장바구니 서랍 · 메뉴 · 로그인 창
+  로그인 뒤: /account · /account/edit · /account/orders · 주문 상세 ·
+      /account/delete · 장바구니(상품) · /checkout</pre></div>
+<div class="side">
+<h2>처음 점검에서 찾은 위반 (axe, 고치기 전)</h2>
+<table><colgroup><col style="width:30%"><col style="width:70%"></colgroup>
+<tr><th>규칙</th><th>곳</th></tr>
+<tr><td>대체 문구 비어 있음</td><td>메인 큰 사진·배너·컬렉션·카테고리 타일, 메뉴 분류 사진, 상세 썸네일 "Image 1"</td></tr>
+<tr><td><code>color-contrast</code></td><td>회색 <code>#999</code>(취소선 원가, 품번, 404, 가입 단계) 2.2~2.4:1, 할인율 주황 2.3:1, 오류 빨강 4.15:1, 메인 헤더 흰 글자</td></tr>
+<tr><td><code>link-in-text-block</code></td><td>장바구니 "Shipping &amp; Returns", 주문 상세 송장 조회</td></tr>
+<tr><td><code>heading-order</code></td><td>상품 목록(h1 → h3), 주문 상세(h4)</td></tr>
+<tr><td><code>landmark-*</code></td><td>장바구니 쪽 main 두 개, 구매 칸·상품 요약 이름 겹침, 헤더 오른쪽 메뉴 이름 겹침</td></tr>
+<tr><td><code>listitem</code></td><td>장바구니 사이즈 목록</td></tr>
+<tr><td><code>scrollable-region-focusable</code></td><td>상세 사진 슬라이드</td></tr>
+</table>
+<h2>정한 것</h2>
+<table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+<tr><th>번호</th><th>내용</th></tr>
+<tr><td>IM-921 C</td><td>대체 문구 + 자동 접근성 점검을 화면 테스트에 넣고 나온 문제도 고침</td></tr>
+<tr><td>IM-922 A</td><td>대비가 모자란 색 토큰을 기준을 넘는 가장 가까운 색으로(질문의 값은 계산 실수라 다시 계산)</td></tr>
+<tr><td>IM-923 C</td><td>메인 사진 위 흰 헤더 글자는 그림자만. axe는 사진 위 대비를 잴 수 없어 테스트에서 메인 맨 위 header만 뺌</td></tr>
+<tr><td>IM-924 A</td><td>상품 사진: 관리자 문구 → 없으면 상품명 + 컬러 + 종류</td></tr>
+</table>
+<h2>공용과 모양</h2>
+<ul class="note">
+<li>새 공용: <code>lib/mediaAlt.ts</code>. 기존 공용: <code>ui/Form.module.css</code> <code>srOnly</code>.</li>
+<li>alt를 일부러 비운 곳: 같은 링크·줄에 상품명 글자가 있는 사진(상품 카드, 장바구니 줄, 주문서·주문 완료·주문 상세 상품, 세트 구성품). 화면 읽기 프로그램이 같은 이름을 두 번 읽지 않게.</li>
+<li>메인·메뉴 사진 문구는 사진을 보고 쓴 영문. 사진을 바꾸면 <code>config/home.ts</code>·<code>config/site.ts</code>의 <code>alt</code>도 고친다.</li>
+<li>색 토큰은 관리자 앱도 같이 씀(관리자 화면은 점검하지 않음).</li>
+</ul>
+<h2>확인 (2026-12-20)</h2>
+<ul class="note">
+<li>대용량 사이트(3195): a11y 테스트 3브라우저 × PC·모바일 96개 통과.</li>
+<li>테스트 전용 DB: 고객 화면 테스트 전체 264개 통과(3브라우저 × PC·모바일, 새 a11y 테스트 포함). 백엔드 <code>ProductQueryTest</code> 22개 통과(카드 사진 조회 고침).</li>
+<li>타입 검사·린트 통과.</li>
+</ul>
+</div>
+</div>
+<div class="pg"></div>
+<h2>메인 사진 위 헤더 (IM-923 C, PC 1280px)</h2>
+<div class="shots"><div class="shot"><img src="img/customer_14_header.png" style="width:260mm">흰 글자 + 그림자 <code>--c-text-shadow-on-photo</code></div></div>
+</body></html>

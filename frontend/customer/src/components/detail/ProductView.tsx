@@ -147,9 +147,10 @@ export function ProductView({
           key={color?.styleColorId ?? 0}
           media={media}
           name={product.styleNm ?? ""}
+          colorName={color?.colorDisplayNm}
         />
 
-        <section className={styles.buy} aria-labelledby="product-title">
+        <section className={styles.buy} aria-label="Purchase options">
           <p className={styles.brand}>{product.brandNm}</p>
           <h1 id="product-title" className={styles.name}>
             {product.styleNm}

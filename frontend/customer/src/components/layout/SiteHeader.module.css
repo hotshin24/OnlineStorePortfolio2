@@ -22,7 +22,7 @@
   --c-line: transparent;
   background: transparent;
   border-bottom-color: transparent;
-  text-shadow: 0 0 5px var(--c-overlay);
+  text-shadow: var(--c-text-shadow-on-photo);
 }
 
 .utilityBar {

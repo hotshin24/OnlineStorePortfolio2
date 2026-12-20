@@ -432,7 +432,7 @@
   margin-bottom: var(--sp25);
 }
 
-.box h4 {
+.box h2 {
   margin: 0 0 var(--sp10);
   font-size: var(--fs16);
   font-weight: 500;
@@ -460,6 +460,7 @@
 
 .waybill a {
   color: var(--c-text);
+  text-decoration: underline; /* 문단 안 링크는 밑줄로도 구분 (웹접근성) */
 }
 
 .totals {

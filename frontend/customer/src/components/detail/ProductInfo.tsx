@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { mediaSrc } from "@/config/site";
+import { mediaAlt } from "@/lib/mediaAlt";
 import { CARE_LABEL, MEASURE_PARTS, NOTICE_GROUP, NOTICE_KEYS } from "@/lib/detailLabels";
 import { formatPrice } from "@/lib/format";
 import type { DetailColor, ProductDetailData } from "@/lib/product";
@@ -74,7 +75,7 @@ export function ProductInfo({ product, color }: { product: ProductDetailData; co
             )}
             {detailImages.map((m) => (
               <div key={m.styleMediaId} className={styles.detailImage}>
-                <Image src={mediaSrc(m.mediaUrl)!} alt={m.alternativeTextCn ?? ""} fill sizes="(min-width: 1024px) 50vw, 100vw" unoptimized />
+                <Image src={mediaSrc(m.mediaUrl)!} alt={mediaAlt(m, product.styleNm ?? "", color?.colorDisplayNm)} fill sizes="(min-width: 1024px) 50vw, 100vw" unoptimized />
               </div>
             ))}
           </div>

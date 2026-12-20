@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { mediaSrc } from "@/config/site";
+import { mediaAlt } from "@/lib/mediaAlt";
 import type { DetailColor, DetailMedia, ProductDetailData } from "@/lib/product";
 import { productHref } from "@/lib/product";
 import styles from "./ProductStory.module.css";
@@ -115,7 +116,8 @@ export function ProductStory({
 
       <div className={styles.inner}>
         {/* ② 상품 이름·스펙·컬러칩 */}
-        <section className={styles.spec} aria-labelledby="story-spec">
+        {/* 구역 이름은 상품명과 따로: 상품명으로 이름 붙인 다른 구역과 겹치지 않게 (웹접근성) */}
+        <section className={styles.spec} aria-label="Product summary">
           <h2 id="story-spec" className={styles.name}>
             {product.styleNm}
           </h2>
@@ -152,7 +154,7 @@ export function ProductStory({
           {(modelShots.length ? modelShots : [null, null]).map((m, i) => (
             <figure key={m?.styleMediaId ?? `ph${i}`}>
               <div className={styles.frame}>
-                {m ? <Image src={mediaSrc(m.mediaUrl)!} alt={m.alternativeTextCn ?? ""} fill sizes="(min-width: 1024px) 760px, 100vw" unoptimized /> : <Placeholder label="Model shot" />}
+                {m ? <Image src={mediaSrc(m.mediaUrl)!} alt={mediaAlt(m, product.styleNm ?? "", color?.colorDisplayNm)} fill sizes="(min-width: 1024px) 760px, 100vw" unoptimized /> : <Placeholder label="Model shot" />}
               </div>
               {m?.mediaTypeCd === "WEARING" && model.length > 0 && (
                 <figcaption>
@@ -216,7 +218,7 @@ export function ProductStory({
               return (
                 <figure key={p.mediaId}>
                   <div className={styles.frameSquare}>
-                    {m ? <Image src={mediaSrc(m.mediaUrl)!} alt={p.title ?? ""} fill sizes="(min-width: 768px) 250px, 100vw" unoptimized /> : <Placeholder label={p.title ?? "Detail"} />}
+                    {m ? <Image src={mediaSrc(m.mediaUrl)!} alt={p.title || mediaAlt(m, product.styleNm ?? "", color?.colorDisplayNm)} fill sizes="(min-width: 768px) 250px, 100vw" unoptimized /> : <Placeholder label={p.title ?? "Detail"} />}
                   </div>
                   <figcaption>
                     <b>Point {String(i + 1).padStart(2, "0")}</b>
@@ -236,7 +238,7 @@ export function ProductStory({
           </h2>
           <div className={styles.production}>
             <div className={styles.frameWide}>
-              {production ? <Image src={mediaSrc(production.mediaUrl)!} alt={story.production?.title ?? ""} fill sizes="(min-width: 1024px) 760px, 100vw" unoptimized /> : <Placeholder label="Fabric close-up" />}
+              {production ? <Image src={mediaSrc(production.mediaUrl)!} alt={story.production?.title || mediaAlt(production, product.styleNm ?? "", color?.colorDisplayNm)} fill sizes="(min-width: 1024px) 760px, 100vw" unoptimized /> : <Placeholder label="Fabric close-up" />}
             </div>
             <div className={styles.productionText}>
               <h3>{story.production?.title ?? "—"}</h3>

@@ -25,7 +25,7 @@ function HeaderInner() {
         <nav className={styles.utilityLeft} aria-label="Help">
           <Link href="/customer-service">Customer Service</Link>
         </nav>
-        <nav className={styles.utilityRight} aria-label="Account">
+        <nav className={styles.utilityRight} aria-label="Account and bag">
           <AccountLink />
           <BagButton />
         </nav>

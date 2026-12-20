@@ -26,7 +26,7 @@ export async function seedBag(page: Page, lines: { skuId: number; qty: number }[
 
 /** 화면이 하이드레이션되어 로그인 상태를 알 때까지 기다림 (헤더 Sign in·Account가 자리 표시에서 링크로 바뀜) */
 export async function ready(page: Page) {
-  await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link").first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Account and bag" }).getByRole("link").first()).toBeVisible();
 }
 
 /** 헤더의 계정 영역 (모바일은 메뉴 안에 있을 수 있음) */

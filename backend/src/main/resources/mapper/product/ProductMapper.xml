@@ -65,10 +65,13 @@
                <include refid="cardPrice"/> AS SALE_PRICE_AMT,
                COALESCE(s.LOWEST_PRICE_DISCOUNT_RT, 0) AS DISCOUNT_RT,
                s.FIRST_DISPLAYED_AT,
+               <!-- 컬러 사진은 보이는 컬러 것만 (숨긴 컬러 사진이 카드에 나오지 않게) -->
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                  LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = m.STYLE_COLOR_ID
                  WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
+                   AND (m.STYLE_COLOR_ID IS NULL OR (<include refid="visibleColor"/>))
                    AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
-                 ORDER BY m.STYLE_COLOR_ID IS NOT NULL, m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL,
+                 ORDER BY m.STYLE_COLOR_ID IS NOT NULL, c.SORT_SN, m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
                   JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = m.STYLE_COLOR_ID
                  WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'MAIN' AND <include refid="visibleMedia"/> AND <include refid="visibleColor"/>

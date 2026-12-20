@@ -159,7 +159,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         <div className={styles.box}>
           <ol>
             <li>
-              <h4>1. Shipping option</h4>
+              <h2>1. Shipping option</h2>
               <p>Standard delivery</p>
               <address>
                 {order.recipientNm}
@@ -175,7 +175,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
               </address>
             </li>
             <li>
-              <h4>2. Shipping method</h4>
+              <h2>2. Shipping method</h2>
               <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? "Free" : formatPrice(shipping)}</p>
               {waybills.map((w) => (
                 <p key={w.trackingNo} className={styles.waybill}>
@@ -194,7 +194,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
               ))}
             </li>
             <li>
-              <h4>3. Payment</h4>
+              <h2>3. Payment</h2>
               <p>{order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED" ? "Not paid" : "Paid"}</p>
             </li>
           </ol>

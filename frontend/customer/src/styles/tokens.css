@@ -15,9 +15,9 @@
   --gs07: #000000;
   --be01: #f3ede3;
   --be02: #ece3d5;
-  --ac01: #ff7605;
+  --ac01: #a64b00; /* 시안 #ff7605는 크림 바탕 대비 2.3:1이라 접근성 점검(4.5:1)에 맞춰 진하게 */
   --ac02: #ffff99;
-  --rd01: #da0000;
+  --rd01: #cd0000; /* 시안 #da0000은 --be02 바탕 대비 4.15:1이라 진하게 */
   --ov40: rgba(0, 0, 0, 0.4);
   --ov10: rgba(0, 0, 0, 0.1);
 
@@ -28,7 +28,8 @@
   --c-text: var(--gs05);
   --c-text-strong: var(--gs07);
   --c-text-sub: var(--gs04);
-  --c-text-muted: var(--gs03);
+  --c-text-muted: var(--gs04); /* 글자 대비 4.5:1: 크림 바탕 위 #999는 2.4:1이라 --gs04 */
+  --c-disabled: var(--gs03); /* 비활성 단추 배경 (대비 기준 밖) */
   --c-line: var(--gs02);
   --c-line-cool: var(--gs01);
   --c-accent: var(--ac01);
@@ -36,6 +37,8 @@
   --c-error: var(--rd01);
   --c-overlay: var(--ov40);
   --c-shadow: var(--ov10);
+  /* 사진 위 흰 글자 그림자 (메인 헤더 겹침, 접근성: 밝은 사진에서도 읽히게) */
+  --c-text-shadow-on-photo: 0 0 2px rgb(0 0 0 / 80%), 0 1px 3px rgb(0 0 0 / 60%);
   --c-line-on-dark: rgb(243 237 227 / 15%); /* 어두운 바탕(푸터) 위 선: 글자색 --be01을 옅게 */
 
   /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.

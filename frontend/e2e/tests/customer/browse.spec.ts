@@ -39,7 +39,7 @@ test("상세: 사이즈 고르기 전에는 Select size, 고르면 Add to Bag �
   const sku = await buyableSku(page.request);
   await page.goto(`/products/${sku.styleNo}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(sku.name);
-  const buy = page.getByRole("region", { name: sku.name, exact: true }).filter({ has: page.getByRole("group", { name: "Size" }) });
+  const buy = page.getByRole("region", { name: "Purchase options" }).filter({ has: page.getByRole("group", { name: "Size" }) });
   await buy.getByRole("button", { name: "Select size" }).click();
   await expect(buy.getByText("Please select a size")).toBeVisible();
   await buy.getByRole("group", { name: "Size" }).getByRole("button", { name: sku.sizeCd, exact: true }).click();
