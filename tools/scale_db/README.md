@@ -1,0 +1,16 @@
+# 매출 규모 대용량 DB 생성기 (2026-12-20, 구현 IM-911~IM-916)
+
+별도 컨테이너 `shop-scale`(포트 3320)에 연도별 매출 규모의 가상 데이터를 만든다. 로컬 데모 DB(3306)와 화면 테스트 DB는 건드리지 않는다.
+
+순서 (저장소 루트에서, `.env` 필요):
+
+1. `SHOP_MYSQL_CONTAINER=shop-scale MYSQL_PORT=3320 docker compose -p shopscale up -d`
+2. 백엔드를 그 DB로 한 번 띄워 Flyway 적용, `demoSeed` → `demoOrders` → `demoProducts`를 `MYSQL_PORT=3320`으로
+3. `python3 catalog.py` 시즌별 상품 300개씩(23FW~26FW, 사진은 2026만), 23FW는 `catalog.SEASONS`를 그 시즌만으로 바꿔 한 번 더
+4. `python3 members.py` 회원 50만 (2020-03 ~ 2026-12, 연도별 매출 비율로 가입)
+5. `python3 gen_orders.py` 2024-01 ~ 2026-12-19 주문 (반달 묶음, 약 1시간 10분)
+6. `python3 finish.py stock stats` 재고 = 원장 합계, 일별 통계(2020~2023 매출은 통계만)
+7. 백엔드 `MYSQL_PORT=3320`으로 띄워 `checks.sh`로 매일 검증 실행
+
+방식: 백엔드 서비스가 만든 데모 주문·상품·회원 행 묶음을 템플릿으로, MySQL 안에서 `INSERT … SELECT`로 복제한다
+(번호·날짜·회원·SKU·금액만 바꿈, `clone.py`). 템플릿: 구매 확정 주문 24, 출고 전 취소 4, 반품 14, 배송 완료 3, 배송 중 40, 출고 대기 37, 회원 6.
