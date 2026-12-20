@@ -20,6 +20,7 @@ for t in T:
     t['cols'] = [cm[n] for n in names]
 T[:] = [_by[n] for n in _order]
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+import confirm_mark as _CM  # 확인 사항 표: 닫힌 항목은 확정 칸 체크 (2026-12-20)
 def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def vphase(t, c, v): return PHASE_VAL.get((t, c, v), cphase(t, c))
@@ -342,7 +343,7 @@ toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {
 
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
 for k, (a, b, c) in enumerate(CONFIRM, 1):
-    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(_CM.txt(a))}</td><td>{il(_CM.txt(b))}</td><td>{il(c)}</td>{_CM.cell(a, b)}<td class="memo"></td></tr>'
 conf += '</table>'
 
 codes = '<h2 class="t">코드 값 목록 (제안)</h2><p>CHECK 제약을 거는 코드와 <code>SYS_CODE</code>에 담을 값. 정렬은 표시 순서.</p>'

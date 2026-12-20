@@ -59,6 +59,7 @@ P2_BLANK = True
 def on2(t, on): return on and not (P2_BLANK and PHASE.get(t, '2차') != '1차')
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+import confirm_mark as _CM  # 확인 사항 표: 닫힌 항목은 확정 칸 체크 (2026-12-20)
 def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
@@ -132,7 +133,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('주문 도메인 테이�
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>(가상 값)다(2026-12-05, <code>ord/cmm.py</code>). '
         f'주문 새 그룹은 회원·상품·배송 마지막 번호 다음 20 단위 블록(그룹 {_G0}~, 값 {_C0}~, 상품 브랜드 그룹이 1301~1302를 먼저 받아 그 다음 블록)에서 받고, 회원·상품 그룹을 다시 쓰는 컬럼(배송 장소, 공동현관 출입 방법, 과세 유형, 청약철회 제한 사유)은 원래 번호, 개인정보 보유 사유의 주문 값은 회원 그룹 <code>PII_RETENTION_REASON</code>(1007)에 더하는 값으로 주문 블록 끝 번호다.<br>'
-        '· <b>1차 확정</b> (2026-12-05 사용자 지시 "1차는 확정 체크해줘."): 1차 테이블에서 차수가 1차인 행(컬럼, 공통 컬럼, 코드 값, 인덱스·제약)을 확정으로 체크했다. 테이블 이름(후보), 2차 테이블, 확인 사항은 비워 두었다. 2차 테이블에 전에 확정한 그룹(장바구니, 비회원 주문 상세·주문 부가 정보의 일부 그룹)도 체크를 비웠다(2026-12-05 사용자 지시).<br>'
+        '· <b>1차 확정</b> (2026-12-05 사용자 지시 "1차는 확정 체크해줘."): 1차 테이블에서 차수가 1차인 행(컬럼, 공통 컬럼, 코드 값, 인덱스·제약)을 확정으로 체크했다. 테이블 이름(후보), 2차 테이블은 비워 두었다. 확인 사항은 결정이 끝난 항목만 체크했다(2026-12-20 사용자 지시). 2차 테이블에 전에 확정한 그룹(장바구니, 비회원 주문 상세·주문 부가 정보의 일부 그룹)도 체크를 비웠다(2026-12-05 사용자 지시).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 <code>주문_컬럼검토_결정.pdf</code>의 OC 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개). 선행 결정으로 정해져 있다. 주문 도메인 테이블은 논리 삭제 테이블이 없다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, OC-249 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
@@ -185,7 +186,7 @@ for i, t in enumerate(T, 1):
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
 for k, (a, b, c) in enumerate(CONFIRM, 1):
-    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(_CM.txt(a))}</td><td>{il(_CM.txt(b))}</td><td>{il(c)}</td>{_CM.cell(a, b)}<td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>주문 도메인 컬럼 정의서 (제안)</h1>'
         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-25 · 주문 도메인 결정 1-1~10-11, 컬럼 검토 OC-1~OC-381 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'

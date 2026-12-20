@@ -57,6 +57,7 @@ def cat_vals(col):  # 관리 분류 기준 데이터를 코드 컬럼 아래 값
         out.append((r[col], r['CATEGORY_NM'], r['CATEGORY_ENGLISH_NM'], d, r['SORT_SN'], 'seed'))
     return out
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+import confirm_mark as _CM  # 확인 사항 표: 닫힌 항목은 확정 칸 체크 (2026-12-20)
 def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 assert len(PHASE) == 16  # 1차 범위 상품 11 + PC-93 A 콘텐츠 1 + PC-108 A 세트 구성 1 + PC-120 A 가격 종료 변경 1 + PC-294 A 판매 상세 1 + PC-334 A 판매 일 집계 1
@@ -138,7 +139,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('상품 도메인 테이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1차 테이블의 1차 행(컬럼·공통 컬럼·코드 값·인덱스·제약)은 모두 확정이고 2차 행은 비워 두었다(2026-12-05 사용자 지시, 테이블 이름과 확인 사항은 비움). 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값을 미리 적어 두었다 (<code>공통코드_SYS_CODE_상품도메인.pdf</code>, 회원 그룹 재사용 값은 회원 문서의 ID).<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1차 테이블의 1차 행(컬럼·공통 컬럼·코드 값·인덱스·제약)은 모두 확정이고 2차 행은 비워 두었다(2026-12-05 사용자 지시, 테이블 이름은 비움, 확인 사항은 결정이 끝난 항목만 체크 2026-12-20). 코드 값 행의 메모 칸에는 공통코드 <code>CODE_ID</code> 값을 미리 적어 두었다 (<code>공통코드_SYS_CODE_상품도메인.pdf</code>, 회원 그룹 재사용 값은 회원 문서의 ID).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시).<br>'
         '· 회색 행: 공통 컬럼 (시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 상품 도메인에는 행 단위로 파기하는 개인정보가 없어 개인정보 보유 4개 컬럼은 없다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, PC-110 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), NULL이 들어가는 복합 UK는 <code>COALESCE</code> 함수 UK다(PC-112 A, PC-113 A).<br>'
@@ -190,7 +191,7 @@ for i, t in enumerate(T, 1):
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
 for k, (a, b, c) in enumerate(CONFIRM, 1):
-    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(_CM.txt(a))}</td><td>{il(_CM.txt(b))}</td><td>{il(c)}</td>{_CM.cell(a, b)}<td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>상품 도메인 컬럼 정의서 (제안)</h1>'
         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-24 · 상품 도메인 결정 1~53, 컬럼 검토 G-1·M-1~M-13·PC-1~PC-358, 법률 검토 L13~L18 기준 · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'

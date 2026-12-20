@@ -59,6 +59,7 @@ BOX = '☐'
 ON = '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+import confirm_mark as _CM  # 확인 사항 표: 닫힌 항목은 확정 칸 체크 (2026-12-20)
 def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 # 1차 확정 (2026-12-05 사용자 지시 "결제 컬럼정의서 1차는 확정 체크하고, 만약에 2차 중에 확정 체크한게 있다면 빈칸으로 바꿔줘."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK 포함)은 체크하고, 차수가 2차인 행은 확정 그룹이어도 비운다. 테이블 이름 행은 그대로(이름은 후보). 끄려면 False
@@ -136,7 +137,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('결제 도메인 테이�
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>1차 확정</b> (2026-12-05 사용자 지시): 1차 테이블 8개에서 차수가 1차인 행은 모두 체크했고, 2차 행은 확정 그룹이어도 비웠다. 그 뒤 더한 FK 인덱스 행(PYC-165 B)도 2026-12-05 사용자 지시로 확정했다. 테이블 이름(후보)과 확인이 필요한 사항은 체크하지 않았다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_결제도메인.pdf</code>, 2026-12-05). 카드사·휴대폰 통신사·결제 수단은 회원 그룹, API 호출 결과·서명 검증 결과는 배송 그룹의 번호다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>1차 확정</b> (2026-12-05 사용자 지시): 1차 테이블 8개에서 차수가 1차인 행은 모두 체크했고, 2차 행은 확정 그룹이어도 비웠다. 그 뒤 더한 FK 인덱스 행(PYC-165 B)도 2026-12-05 사용자 지시로 확정했다. 테이블 이름(후보)은 체크하지 않았고, 확인이 필요한 사항은 결정이 끝난 항목만 체크했다(2026-12-20 사용자 지시). 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_결제도메인.pdf</code>, 2026-12-05). 카드사·휴대폰 통신사·결제 수단은 회원 그룹, API 호출 결과·서명 검증 결과는 배송 그룹의 번호다.<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"과 <code>결제_컬럼검토_결정.pdf</code>의 PYC 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 논리 삭제는 설정 테이블 3개와 PG 장애 기록만이다.<br>'
         '· MySQL 8.4 표기 (2026-12-03 DB 전환): 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, 올림, PYC-147 A), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
@@ -211,7 +212,7 @@ for i, t in enumerate(T, 1):
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
 for k, (a, b, c) in enumerate(CONFIRM, 1):
-    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(_CM.txt(a))}</td><td>{il(_CM.txt(b))}</td><td>{il(c)}</td>{_CM.cell(a, b)}<td class="memo"></td></tr>'
 conf += '</table>'
 body = ('<h1>결제 도메인 컬럼 정의서 (제안)</h1>'
         f'<div class="meta">{META} · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'

@@ -59,6 +59,7 @@ BOX = '☐'
 ON = '☑'
 def ckcell(on): return f'<td class="ck on">{ON}</td>' if on else f'<td class="ck">{BOX}</td>'
 import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-13)
+import confirm_mark as _CM  # 확인 사항 표: 닫힌 항목은 확정 칸 체크 (2026-12-20)
 def tphase(t): return _PP.tphase(t, PHASE)
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 # 1차 확정 (2026-12-04 사용자 지시 "일단 배송 도메인 1차 확정 체크해."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약)은 확정 칸을 체크한다.
@@ -134,7 +135,7 @@ open(os.path.join(OUT, 'names.html'), 'w').write(page('배송 도메인 테이�
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_배송도메인.pdf</code>, 2026-12-04). 주문 그룹을 다시 쓰는 값과 개인정보 보유 사유의 주문 값 복사는 주문 공통코드 번호다(2026-12-05 주문이 번호를 매겨 채움, 그전에는 "주문 발번 후"). API 호출 결과·서명 검증 결과 그룹은 결제와 함께 쓴다(소유 `SYS`).<br>'
-        '· <b>1차 확정</b> (2026-12-04 사용자 지시 "일단 배송 도메인 1차 확정 체크해."): 1차 테이블 6개에서 차수가 1차인 행 475개(컬럼·공통 컬럼·코드 값·인덱스·제약, 부모가 2차인 FK 포함)를 체크했다. DC-91 A로 비웠던 출고 요청 7개 컬럼도 함께 체크했다. 테이블 이름(후보)과 2차 테이블 13개, 확인이 필요한 사항은 체크하지 않았다.<br>'
+        '· <b>1차 확정</b> (2026-12-04 사용자 지시 "일단 배송 도메인 1차 확정 체크해."): 1차 테이블 6개에서 차수가 1차인 행 475개(컬럼·공통 컬럼·코드 값·인덱스·제약, 부모가 2차인 FK 포함)를 체크했다. DC-91 A로 비웠던 출고 요청 7개 컬럼도 함께 체크했다. 테이블 이름(후보)과 2차 테이블 13개는 체크하지 않았다. 확인이 필요한 사항은 결정이 끝난 항목만 체크했다(2026-12-20 사용자 지시).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"에 있고, 지금까지의 결정은 <code>docs/pdf/결정/배송결정/</code>에 결정 하나당 PDF로 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 개인정보 보유는 출고와 회수 접수만, 논리 삭제는 기준 데이터 2개만이다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
@@ -214,7 +215,7 @@ for i, t in enumerate(T, 1):
 toc += f'</table><p><b>합계: 업무 컬럼 {tot_b} + 공통 컬럼 {tot_s} = {tot_b+tot_s}개</b></p>'
 conf = '<h2 class="t">확인이 필요한 사항 (결정 필요)</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>대상</th><th>확정</th><th>메모</th></tr>'
 for k, (a, b, c) in enumerate(CONFIRM, 1):
-    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td><td class="ck">{BOX}</td><td class="memo"></td></tr>'
+    conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(_CM.txt(a))}</td><td>{il(_CM.txt(b))}</td><td>{il(c)}</td>{_CM.cell(a, b)}<td class="memo"></td></tr>'
 conf += '</table>'
 conf += '<h2 class="t">공통코드에 둘 정책값</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>근거</th></tr>' + ''.join(f'<tr><td class="n">P{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td></tr>' for k, (a, b, c) in enumerate(POLICY, 1)) + '</table>'
 body = ('<h1>배송 도메인 컬럼 정의서 (제안)</h1>'

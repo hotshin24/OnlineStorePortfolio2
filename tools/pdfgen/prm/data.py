@@ -523,8 +523,7 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '7개 모두 후보 (`PRM_DISCOUNT_POLICY`, `PRM_DISCOUNT_POLICY_TARGET`, `PRM_MEMBER_COUPON`, `PRM_MEMBER_COUPON_HIST`, `PRM_COUPON_PACK`, `PRM_COUPON_PACK_ITEM`, `PRM_CAMPAIGN`, PM-41 A).', '테이블 7개'),
  ('정책값', '`PROMOTION_POLICY` 5개는 제안값이고 결재 필요 예산 금액은 [미정]이다. 출시 전에 정한다 (CM-26 A).', '`PROMOTION_POLICY`'),
- ('다른 도메인 반영', '프로모션이 넘긴 일(주문 FK 대상·OC-45 C 닫힘, 상품 표시 가격 캐시·캠페인 FK·신상품 선구매 규칙, 재고 기획전 ID, 결제 적립 근거 정책 ID·외부 적립 행사 코드 그룹, 회원 16-1 문구, '
-  '시스템 재사용 금지 유형·데이터 변경 대상, 배치 작업 5개, 전시 기획전, 알림 캠페인 ID)은 각 도메인을 다시 열 때 그 도메인 결정 번호로 묻는다.', '정책명세 넘김 사항'),
+ ('다른 도메인 반영 [닫힘]', '2026-12-20 닫음: 넘긴 일이 모두 반영됐다: 주문 OC-343~OC-345, 상품 PC-320~PC-323, 재고 IC-512, 결제 PYC-203~PYC-204, 회원 C-271~C-272, 시스템 SY-52~SY-54, 배치 BT-42~BT-43, 알림 NT-41~NT-43, 전시 PM-60 A.', '정책명세 넘김 사항'),
  ('2차 DDL', '모두 2차라 1차 DDL(63개)에 없다 (PM-41 A). DDL 대응 파일은 2차 때 만든다. 테스트 데이터는 컬럼 검토용으로만 만들었다(DB 적재 검증은 2차).', '구현 2차'),
 ]
 

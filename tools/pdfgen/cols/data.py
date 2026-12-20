@@ -610,12 +610,14 @@ T.append(dict(
 # ---------------------------------------------------------------- 15-2 (2026-11-24 상품 도메인에서 추가)
 T.append(dict(
  t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (SKU 단위)', en='Member Restock Notification Request (SKU Level)',
- desc='품절된 SKU의 재입고 알림 신청 (상품 결정 36 B, 테이블은 회원 도메인 36-1). 단순 연결이라 복합 PK. 회원 소유 목록이라 물리 삭제한다: 회원 취소, 단종(상품 결정 42 세부 B), 휴면 전환(R-6 A), 탈퇴 확정 때 즉시, 발송한 행은 발송 30일 뒤(R-1 B), 발송하지 않은 행은 신청 90일 뒤(R-3 B) 매일 배치. 발송은 재입고 알림 수신 여부가 Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (R-2 B). 입고 수량 × 5배까지 신청 순서대로 보내고 나머지는 다음 입고 때 이어서 보낸다 (R-5 B). 회원당 50개까지 (애플리케이션 검사, R-4 B). 일수·상한·배수는 `MEMBER_POLICY` 정책값 (R-9 B). R 번호는 상품 컬럼 검토 결정 (`상품_컬럼검토_결정.pdf`).',
- basis='상품 결정 36 B, 36-1, 42 세부 B, 상품 컬럼 검토 R-1~R-9, 18-2', pk='복합 PK (MEMBER_ID, SKU_ID)', cache='-', delete='물리 삭제 (회원 소유 목록). 탈퇴 확정·휴면 전환 때 즉시, 발송 30일 뒤·신청 90일 뒤 배치', part='없음', keep='발송 뒤 30일, 미발송 신청은 신청 뒤 90일', ldel=False, pii=False,
+ desc='품절된 SKU의 재입고 알림 신청 (상품 결정 36 B, 테이블은 회원 도메인 36-1). 단순 연결이라 복합 PK. 회원 소유 목록이라 물리 삭제한다: 회원 취소, 단종(상품 결정 42 세부 B), 휴면 전환(R-6 A), 탈퇴 확정 때 즉시, 발송한 행은 발송 30일 뒤(R-1 B), 발송하지 않은 행은 신청 90일 뒤(R-3 B) 매일 배치. 발송은 재입고 알림 수신 여부가 Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (R-2 B). 입고 수량 × 5배까지 신청 순서대로 보내고 나머지는 다음 입고 때 이어서 보낸다 (R-5 B). 회원당 50개까지 (애플리케이션 검사, R-4 B). 일수·상한·배수는 `MEMBER_POLICY` 정책값 (R-9 B). '
+      '신청 행을 지우는 모든 처리(회원 취소, 단종, 휴면 전환, 탈퇴 확정, 발송 30일 뒤, 신청 90일 뒤)는 같은 처리에서 그 회원·SKU의 장바구니 `ORD_CART.RESTOCK_REQUESTED_YN`을 N으로 돌린다 (주문 OC-49 B). R 번호는 상품 컬럼 검토 결정 (`상품_컬럼검토_결정.pdf`).',
+ basis='상품 결정 36 B, 36-1, 42 세부 B, 상품 컬럼 검토 R-1~R-9, 18-2, 주문 OC-49 B, OC-51 B, OC-53 A', pk='복합 PK (MEMBER_ID, SKU_ID)', cache='-', delete='물리 삭제 (회원 소유 목록). 탈퇴 확정·휴면 전환 때 즉시, 발송 30일 뒤·신청 90일 뒤 배치', part='없음', keep='발송 뒤 30일, 미발송 신청은 신청 뒤 90일', ldel=False, pii=False,
  cols=[
  ('MEMBER_ID','신청 회원 식별 번호','Requesting Member Identifier',ID,'N','','PK, FK → `MBR_MEMBER`',''),
  ('SKU_ID','신청 SKU 식별 번호','Requested SKU Identifier',ID,'N','','PK, FK → `PRD_SKU` (후보)','사이즈까지 정한 단위로 신청한다 (상품 결정 36 B).'),
  ('REQUESTED_AT','신청 일시','Requested At',TS,'N','CURRENT_TIMESTAMP(6)','','발송 순서(R-5 B)와 유효 기간(R-3 B)의 기준. 발송 뒤 같은 SKU를 다시 신청하면 지금 시각으로 갱신한다 (R-8 A).'),
+ ('REQUEST_SOURCE_CD','신청 경로 코드','Request Source Code','VARCHAR(30)','N','','CK (값 목록)','마지막으로 신청한 화면. 다른 화면에서 같은 SKU를 다시 신청하면 그 경로로 바꾼다 (주문 OC-51 B, OC-53 A). 예: 상품 상세에서 신청한 니트 M을 장바구니에서 다시 신청하면 `CART`.'),
  ('NOTIFICATION_SENT_AT','알림 발송 일시','Notification Sent At',TS,'Y','','','NULL = 발송 대기. 발송 배치가 기록하고 30일 뒤 행을 지운다 (R-1 B). 다시 신청하면 NULL로 되돌린다 (R-8 A). 발송 기록 원본은 알림 도메인 통합 발송 이력.'),
  ],
  idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'], check=[],
@@ -998,6 +1000,7 @@ CODES = {
  'DELIVERY_PLACE_CD': [('DOOR','문 앞','Front Door','',1),('SECURITY_OFFICE','경비실','Security Office','',2),('PARCEL_LOCKER','택배함','Parcel Locker','',3),('IN_PERSON','직접 수령','In Person','',4),('OTHER','기타','Other','배송 요청 사항 필수 (C-60)',5)],
  'SOCIAL_LOGIN_EVENT_TYPE_CD': [('LINK','연결','Link','소셜 계정을 회원에 연결 (가입 포함)',1),('UNLINK','연결 해제','Unlink','회원 요청, 탈퇴 확정, 제공자 쪽 해제 통보',2),('TOKEN_REVOKE','제공자 토큰 폐기','Provider Token Revoke','{MBR_LOGIN_ACCOUNT.PROVIDER_REFRESH_TOKEN_ENC}로 제공자 연결 폐기 (C-51)',3),('LOGIN','로그인','Login','실패만 기록',4),('TOKEN_REVOKE_CANCEL','제공자 토큰 폐기 취소','Provider Token Revoke Cancel','폐기 대기 중 같은 소셜 계정으로 재가입해 옛 행을 폐기 없이 지움. 회원 ID는 옛 회원 (C-69)',5)],
  'SOCIAL_LOGIN_EVENT_RESULT_CD': [('SUCCESS','성공','Success','',1),('FAIL','실패','Fail','',2)],
+ 'REQUEST_SOURCE_CD': [('PRODUCT_DETAIL','상품 상세','Product Detail','상품 상세의 품절 사이즈에서 신청',1),('CART','장바구니','Cart','장바구니의 품절 행에서 신청',2),('WISHLIST','위시리스트','Wishlist','찜 목록의 품절 상품에서 신청',3)],  # 재입고 알림 신청 경로 (주문 OC-51 B, 2026-12-20 반영)
  'WISHLIST_SOURCE_CD': [('PRODUCT_DETAIL','상품 상세','Product Detail','상품 상세에서 컬러를 골라 찜',1),('PRODUCT_LIST','상품 목록','Product List','카테고리·브랜드 목록의 상품 카드',2),('SEARCH_RESULT','검색 결과','Search Result','검색 결과의 상품 카드',3),('EXHIBITION','기획전','Exhibition','기획전 화면. 기획전 번호를 함께 남긴다',4),('RECOMMENDATION','추천 영역','Recommendation','개인화·연관 상품 추천 영역',5),('UNKNOWN','화면 미확인','Unknown','원래 화면을 모르는 비회원 찜 이관 건 (C-214 A)',6)],
  'DEVICE_SESSION_TYPE_CD': [('DEVICE','로그인 기기','Login Device','앱 설치 하나 또는 브라우저 하나 (9-1 B). 기기 정보·앱 푸시·생체 인증 값을 담는다 (C-205 A)',1),('REFRESH_TOKEN','리프레시 토큰','Refresh Token','최초 발급이나 순환 재발급으로 만든 토큰 하나. 부모 기기 행을 가리킨다 (7-1 B, 7-3 B, C-205 A)',2)],
  'EXTERNAL_AUTHENTICATION_TYPE_CD': [('IDENTITY_VERIFICATION','본인인증','Identity Verification','휴대폰 본인확인·간편인증 업체 요청·결과 (C-193 B)',1),('SOCIAL_LOGIN_EVENT','소셜 로그인 이벤트','Social Login Event','소셜 연결·해제·제공자 토큰 폐기·폐기 취소·로그인 실패. 2차에 씀 (C-193 B)',2)],

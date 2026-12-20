@@ -3,13 +3,14 @@ import sys, os, html, re
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cols'))
 from data import CODES, TS, ID, SEED, SEED_EN
 from order import PHASE, PHASE_COL, PHASE_VAL
-_PH_RANK = {'1차': 0, '1차 (FK 2차)': 1, '1차 생성 (2차 사용)': 2, '1차 생성 (2차 사용, FK 2차)': 3, '2차': 4}
-def vphase_all(cols, code):  # 코드 값의 자세한 차수: 그 값을 쓰는 회원 컬럼들의 차수 (C-226, 정의서 차수 칸은 1차·2차만)
+_PH_RANK = {'1차': 0, '1차 (FK 2차)': 1, '1차 생성 (2차 사용)': 2, '1차 생성 (2차 사용, FK 2차)': 3, '1차 생성 (3차 사용)': 4, '2차': 5, '3차': 6, '4차': 7}
+import phase_plan as _PP  # 차수 계획표: 1차가 아닌 테이블의 차수 (차수-1 B, 2026-12-20 공통코드도 정의서와 같게)
+def vphase_all(cols, code):  # 코드 값의 자세한 차수: 그 값을 쓰는 회원 컬럼들의 차수 (C-226, 정의서 차수 칸은 1차~4차만)
     ps = {}
     for t, c in re.findall(r'`(MBR_[A-Z_]+)\.([A-Z_]+)`', cols):
-        ps.setdefault(PHASE_VAL.get((t, c, code)) or PHASE_COL.get((t, c)) or PHASE.get(t, '2차'), []).append(t)
+        ps.setdefault(PHASE_VAL.get((t, c, code)) or PHASE_COL.get((t, c)) or _PP.tphase(t, PHASE), []).append(t)
     if not ps:  # 컬럼 대신 테이블만 적은 그룹(개인정보 보유 사유 = 회원 테이블)은 테이블 차수
-        for t in re.findall(r'`(MBR_[A-Z_]+)`', cols): ps.setdefault(PHASE.get(t, '2차'), []).append(t)
+        for t in re.findall(r'`(MBR_[A-Z_]+)`', cols): ps.setdefault(_PP.tphase(t, PHASE), []).append(t)
     if not ps: return '-'
     ks = sorted(ps, key=lambda x: _PH_RANK.get(x, 9))
     if len(ks) == 1: return ks[0]
@@ -104,6 +105,7 @@ add('TOKEN_REVOCATION_REASON','리프레시 토큰 폐기 사유','Refresh Token
 add('EXTERNAL_AUTHENTICATION_TYPE','외부 인증 연동 유형','External Authentication Type','`MBR_EXTERNAL_AUTHENTICATION_LOG.EXTERNAL_AUTHENTICATION_TYPE_CD`','Y',[],from_codes('EXTERNAL_AUTHENTICATION_TYPE_CD'),'컬럼 검토 C-193 B, C-197 A')
 add('DEVICE_SESSION_TYPE','기기·세션 행 유형','Device Session Row Type','`MBR_DEVICE_SESSION.DEVICE_SESSION_TYPE_CD`, `MBR_DEVICE_SESSION.PARENT_DEVICE_SESSION_TYPE_CD`','Y',[],from_codes('DEVICE_SESSION_TYPE_CD'),'컬럼 검토 C-205 A, C-207 A')
 add('WISHLIST_SOURCE','찜 등록 화면','Wishlist Source Screen','`MBR_WISHLIST_ITEM.WISHLIST_SOURCE_CD`','Y',[],from_codes('WISHLIST_SOURCE_CD'),'컬럼 검토 C-214 A')
+add('RESTOCK_REQUEST_SOURCE','재입고 알림 신청 경로','Restock Notification Request Source','`MBR_RESTOCK_NOTIFICATION_REQUEST.REQUEST_SOURCE_CD`','Y',[],from_codes('REQUEST_SOURCE_CD'),'주문 OC-51 B')
 add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
 add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
 add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
@@ -265,7 +267,7 @@ code { font-family: Monaco, monospace; font-size:7.6pt; background:#f1f1f1; padd
 body = ('<h1>공통코드 (SYS_CODE) — 회원 도메인 코드 (제안)</h1>'
         f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 · 테이블 이름 <code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>는 확정, 구조와 값은 모두 제안</div>'
         '<div class="box"><b>검토 방법</b><br>· 모든 행에 확정 칸과 메모 칸이 있다. 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 1장은 T 번호, 2장은 <code>CODE_GROUP_ID</code>, 3장은 <code>CODE_ID</code>로 알려 주면 된다.<br>'
-        '· 3장 코드 값의 <b>차수</b> 칸은 그 값을 쓰는 회원 컬럼의 차수를 자세히 적는다: "1차"는 1차 흐름이 채움, "1차 (FK 2차)"는 컬럼·CHECK는 1차이고 FK 제약은 2차, "1차 생성 (2차 사용)"은 1차에 만들지만 1차 흐름에서는 채우지 않음, "2차"는 2차 테이블·컬럼. 여러 컬럼이 쓰고 차수가 다르면 차수마다 그 테이블을 함께 적는다. "-"는 컬럼 없이 배치·애플리케이션 로직이 읽는 값(정책값, 선호 가중치)이다. 컬럼정의서의 차수 칸은 "1차"·"2차"만 적는다 (C-226, 2026-12-03).<br>'
+        '· 3장 코드 값의 <b>차수</b> 칸은 그 값을 쓰는 회원 컬럼의 차수를 자세히 적는다: "1차"는 1차 흐름이 채움, "1차 (FK 2차)"는 컬럼·CHECK는 1차이고 FK 제약은 2차, "1차 생성 (2차 사용)"은 1차에 만들지만 1차 흐름에서는 채우지 않음, "1차 생성 (3차 사용)"은 같은 방식으로 3차부터 씀, "2차"·"3차"·"4차"는 그 차수의 테이블·컬럼이다(차수-2 A). 여러 컬럼이 쓰고 차수가 다르면 차수마다 그 테이블을 함께 적는다. "-"는 컬럼 없이 배치·애플리케이션 로직이 읽는 값(정책값, 선호 가중치)이다. 컬럼정의서의 차수 칸은 "1차"~"4차"만 적는다 (C-226, 2026-12-03).<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 <code>SYS_CODE.CODE_CD</code> 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용 그룹(CK=Y)은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
         '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 정렬은 지시 규칙 8 (관련 그룹 → 중요도 순).</div>')
 conf = '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
@@ -308,6 +310,7 @@ LATE_FINAL7 = [('TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
 # 2026-12-02 컬럼 검토 C-193 B: 외부 인증 연동 유형 그룹, LATE_FINAL7 뒤 번호 (V5 값 블록이 다 차서 상품 PRD_LATE 뒤 V6 블록)
 LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
+LATE_GROUPS9 = ['RESTOCK_REQUEST_SOURCE']  # 2026-12-20 주문 OC-51 B: V9 블록
 ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
@@ -324,7 +327,7 @@ def attr_fmt(gc, i):
     return f' · 형식 `CODE` · 참조 `{f[5:]}`' if f.startswith('CODE:') else f' · 형식 `{f}`'
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -438,6 +441,16 @@ c = V8_FIRST_C
 for key in LATE_FINAL8:
     CODEID[key] = c; c += 1
 assert c - 1 <= V8_LAST_LIMIT, '회원 V8 값 블록(20개)을 넘음'
+V8_LAST = c - 1
+# 회원 V9 블록 (2026-12-20 재입고 알림 신청 경로, 주문 OC-51 B): 그룹 1942~, 값 104741~104760. 주문 늦은 그룹 1941과 시스템 늦은 블록 10(104740까지) 다음. 다음 새 블록은 값 104761부터.
+V9_G, V9_FIRST_C, V9_LAST_LIMIT = 1942, 104741, 104760
+g, c = V9_G, V9_FIRST_C
+for gc9 in LATE_GROUPS9:
+    x = next(y for y in G if y[0] == gc9)
+    GID[x[0]] = g; g += 1; CID[x[0]] = c
+    for v in x[6]:
+        CODEID[(x[0], v[0])] = c; c += 1
+assert c - 1 <= V9_LAST_LIMIT, '회원 V9 값 블록(20개)을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
@@ -454,9 +467,10 @@ body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값�
   f' 컬럼 검토 C-268(2026-12-06)의 동의 경로 <code>UNSUBSCRIBE_LINK</code> {CODEID[("CONSENT_PATH", "UNSUBSCRIBE_LINK")]}와 정책값 <code>UNSUBSCRIBE_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "UNSUBSCRIBE_LINK_VALID_PERIOD")]}는 회원 V7 뒤 자리가 다른 도메인 블록으로 차 있어 클레임 블록(값 102980까지) 뒤 V8 블록(값 102981~103000)에서 받는다.'
   f' 컬럼 검토 C-277(2026-12-07)의 정책값 <code>REFRESH_TOKEN_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "REFRESH_TOKEN_VALID_PERIOD")]}도 같은 V8 블록에서 받는다.'
   f' 컬럼 검토 C-294~C-296(2026-12-13)의 정책값 <code>PASSWORD_MIN_LENGTH</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_LENGTH")]}, <code>PASSWORD_MIN_CHAR_TYPES</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_CHAR_TYPES")]}, <code>PASSWORD_RESET_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "PASSWORD_RESET_LINK_VALID_PERIOD")]}와 토큰 폐기 사유 <code>PASSWORD_RESET</code> {CODEID[("TOKEN_REVOCATION_REASON", "PASSWORD_RESET")]}도 같은 V8 블록에서 받는다.'
+  f' 재입고 알림 신청 경로 그룹 <code>RESTOCK_REQUEST_SOURCE</code>(그룹 {GID["RESTOCK_REQUEST_SOURCE"]}, 값 {CID["RESTOCK_REQUEST_SOURCE"]}~, 2026-12-20 주문 OC-51 B 반영)는 다른 도메인 블록 뒤 V9 블록(값 104741~104760)에서 받는다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>SYS</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 회원 정책 그룹에서 결제 <code>PAYMENT_POLICY</code>로 옮긴 결제 실패 3개(' + ', '.join(f'<code>{k}</code> {v}' for k, v in RETIRED_POLICY_IDS.items()) + ')의 번호는 빈 자리로 남겨 다시 쓰지 않는다 (공통 CM-28 B, C-276 A).<br>'
-  f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}, V8 {V8_FIRST_C}~{c - 1}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
+  f'· 결과: <code>CODE_GROUP_ID</code> 1001~{LAST_G}, <code>CODE_ID</code> 100001~{LAST_C}, V8 {V8_FIRST_C}~{V8_LAST}, V9 그룹 {V9_G}~{g - 1}·값 {V9_FIRST_C}~{c - 1}. 검토할 때는 이 ID로 알려 주면 된다.</div>')
 body += ('<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:24%"><col style="width:4%"><col style="width:3%"><col style="width:7%"></colgroup><tr>'
          + th('CODE_GROUP_ID','그룹 ID') + th('CODE_GROUP_CD','그룹 코드') + th('CODE_GROUP_NM','한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD','소유 도메인')
          + th('CHECK_CONSTRAINT_YN','CHECK 적용') + th('ATTR1~5_NM','추가 속성 의미') + th('CODE_GROUP_DESC','설명 (쓰는 컬럼)') + th('USE_YN','사용')

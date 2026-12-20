@@ -1373,6 +1373,7 @@ table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (
  ]),
  ('신청·발송', [
   ('REQUESTED_AT','신청 일시','Requested At',TS,'N','','','발송 순서(R-5 B)와 유효 기간(R-3 B)의 기준. 발송 뒤 다시 신청하면 지금 시각으로 갱신한다 (R-8 A).'),
+  ('REQUEST_SOURCE_CD','신청 경로 코드','Request Source Code','VARCHAR(30)','N','','CK (회원 정의서)','마지막으로 신청한 화면. 값 목록은 회원 공통코드 `RESTOCK_REQUEST_SOURCE`(상품 상세 `PRODUCT_DETAIL` / 장바구니 `CART` / 위시리스트 `WISHLIST`)이고 회원 정의서가 기준이다. 다른 화면에서 같은 SKU를 다시 신청하면 그 경로로 바꾼다 (주문 OC-51 B, OC-53 A). 예: 상품 상세에서 신청한 니트 M을 장바구니에서 다시 신청하면 `CART`.'),
   ('NOTIFICATION_SENT_AT','알림 발송 일시','Notification Sent At',TS,'Y','','','NULL = 발송 대기. 발송 배치가 기록하고 30일 뒤 행을 지운다 (R-1 B). 같은 SKU를 다시 신청하면 NULL로 되돌린다 (R-8 A). 발송 기록 원본은 알림 도메인 통합 발송 이력.'),
  ]),
  ],

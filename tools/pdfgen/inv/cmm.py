@@ -21,7 +21,9 @@ PAY = _PAYJ['groups']
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
-def tphase(t): return PHASE.get(t, '2차')
+import phase_plan as _PP  # 차수 계획표 (차수-1 B, 2026-12-20 공통코드도 정의서와 같게: 운영자재·창고 작업 4차, 리오더 3차 등)
+def tphase(t): return _PP.tphase(t, PHASE)
+def phshow(p): return '1차' if p.startswith('1차') else p[:2] if p[:2] in _PP.LATER else '2차'  # inv/render.py와 같음
 def cphase(t, c): return PHASE_COL.get((t, c), tphase(t))
 USES = {}
 for t in ORDER:
@@ -38,9 +40,9 @@ GROUP_NAME = {'HOLD_REASON_CD': 'STOCK_HOLD_REASON', 'RECONCILIATION_TARGET_CD':
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in INV_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
-def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수), 표시는 1차·2차만
+def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있으면 그 값, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수), 표시는 1차~4차만
     ps = [CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]
-    return '1차' if any(p.startswith('1차') for p in ps) else '2차'
+    return _PP.earliest([phshow(p) for p in ps])
 
 # 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서)
 G = []
@@ -51,7 +53,7 @@ for col in USES:
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     ucols = uses + [(t, c) for rc, s in INV_SAME.items() if s == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
-    ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
+    ph = _PP.earliest([phshow(cphase(t, c[0])) for t, c in ucols])
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
@@ -113,7 +115,7 @@ body = ('<h1>공통코드 (SYS_CODE) — 재고 도메인 코드 (제안)</h1>'
         f'다른 그룹 재사용 컬럼 {len(PRD_REUSE) + len(INV_SAME)}개 (상품 {len(PRD_REUSE)}, 재고 안 {len(INV_SAME)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
-        '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 그룹 차수는 그 그룹을 쓰는 컬럼 중 가장 빠른 차수다. 차수는 1차·2차만 적는다.<br>'
+        '· 노란 행 / 빨간 표시: 결정 항목에 없던 제안이거나 확인이 필요한 것.<br>· 그룹 순서는 컬럼정의서의 테이블·컬럼 순서(지시 규칙 8)를 따른다. 그룹 차수는 그 그룹을 쓰는 컬럼 중 가장 빠른 차수다. 차수는 1차~4차만 적는다(차수-2 A).<br>'
         '· 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
 body += '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>확정</th><th>메모</th></tr>' + ''.join(
     f'<tr class="cf"><td class="n">Q{k}</td><td>{il(a)}</td><td>{il(b)}</td>{CKS}</tr>' for k, (a, b) in enumerate(CONFIRM, 1)) + '</table>'

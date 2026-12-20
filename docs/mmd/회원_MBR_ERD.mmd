@@ -1,7 +1,7 @@
 ---
 title: 회원 도메인 (MBR) ERD
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-10). 단일 출처는 tools/pdfgen/cols/data.py
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-20). 단일 출처는 tools/pdfgen/cols/data.py
 %% 테이블 26개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).
 %% 다른 도메인 테이블(PRD_CATEGORY, PRD_PRICE_HIST, PRD_SKU, PRD_STYLE_COLOR, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY, PRM_EXHIBITION, SYS_ADMIN_USER, SYS_EXTERNAL_VENDOR)은 FK 대상만 표시한 후보 이름이다.
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)
@@ -270,6 +270,7 @@ erDiagram
         BIGINT MEMBER_ID PK, FK "신청 회원 식별 번호"
         BIGINT SKU_ID PK, FK "신청 SKU 식별 번호"
         DATETIME(6) REQUESTED_AT "신청 일시"
+        VARCHAR(30) REQUEST_SOURCE_CD "신청 경로 코드"
         DATETIME(6) NOTIFICATION_SENT_AT "알림 발송 일시 · NULL 허용"
     }
     MBR_LAUNCH_NOTIFICATION_REQUEST["MBR_LAUNCH_NOTIFICATION_REQUEST 회원 발매 알림 신청"] {
