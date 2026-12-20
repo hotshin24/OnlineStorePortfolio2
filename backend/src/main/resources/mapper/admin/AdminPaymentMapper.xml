@@ -6,6 +6,7 @@
         <where>
             <if test="f.from != null">AND p.CREATED_AT &gt;= #{f.from} AND p.CREATED_AT &lt; #{f.to}</if>
             <if test="f.status != null">AND p.PAYMENT_STATUS_CD = #{f.status}</if>
+            <if test="f.displayStatus != null">AND p.PAYMENT_DISPLAY_STATUS_CD = #{f.displayStatus}</if>
             <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
             <if test="f.paymentNo != null">AND p.PAYMENT_NO = #{f.paymentNo}</if>
             <if test="f.memberNo != null">AND p.MEMBER_ID = (SELECT m.MEMBER_ID FROM MBR_MEMBER m WHERE m.MEMBER_NO = #{f.memberNo})</if>
@@ -104,6 +105,7 @@
             <if test="f.holdReasonCd != null">AND r.REFUND_HOLD_REASON_CD = #{f.holdReasonCd}</if>
             <if test="f.dueBy != null">AND r.REFUND_DUE_DT &lt;= #{f.dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'</if>
             <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
+            <if test="f.memberNo != null">AND o.MEMBER_ID = (SELECT m.MEMBER_ID FROM MBR_MEMBER m WHERE m.MEMBER_NO = #{f.memberNo})</if>
         </where>
     </sql>
 

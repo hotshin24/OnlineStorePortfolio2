@@ -28,10 +28,10 @@ export type PaymentUnmasked = {
 };
 
 /** 결제 목록 검색 조건 (주소 ?… 와 같은 이름, 백엔드 조건 IM-562 A 포함) */
-export const PAYMENT_KEYS = ["from", "to", "status", "orderNo", "paymentNo", "memberNo", "method", "purpose", "failureReason", "manualOpen", "abnormal", "page", "size"] as const;
+export const PAYMENT_KEYS = ["from", "to", "displayStatus", "status", "orderNo", "paymentNo", "memberNo", "method", "purpose", "failureReason", "manualOpen", "abnormal", "page", "size"] as const;
 
 /** 환불 요청 목록 검색 조건 */
-export const REFUND_KEYS = ["from", "to", "status", "holdReasonCd", "dueBy", "orderNo", "page", "size"] as const;
+export const REFUND_KEYS = ["from", "to", "status", "holdReasonCd", "dueBy", "orderNo", "memberNo", "page", "size"] as const;
 
 export function fetchPayments(params: URLSearchParams, reason: AccessReason): Promise<Page> {
   return adminCall(`/api/admin/payments?${params}`, { headers: reasonHeaders(reason) });

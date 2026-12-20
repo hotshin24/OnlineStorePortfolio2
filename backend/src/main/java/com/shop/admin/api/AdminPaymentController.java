@@ -99,9 +99,10 @@ public class AdminPaymentController {
                          @RequestParam(required = false) String memberNo, @RequestParam(required = false) String method,
                          @RequestParam(required = false) String purpose, @RequestParam(required = false) String failureReason,
                          @RequestParam(defaultValue = "false") boolean manualOpen, @RequestParam(defaultValue = "false") boolean abnormal,
+                         @RequestParam(required = false) String displayStatus,
                          @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         Page r = queries.payments(new AdminPaymentQueryService.PaymentSearch(from, to, status, orderNo, paymentNo,
-                memberNo, method, purpose, failureReason, manualOpen, abnormal), new Paging(page, size));
+                memberNo, method, purpose, failureReason, manualOpen, abnormal, displayStatus), new Paging(page, size));
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "PAY_PAYMENT", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
     }
@@ -129,9 +130,9 @@ public class AdminPaymentController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                @RequestParam(required = false) String status, @RequestParam(required = false) String holdReasonCd,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueBy,
-                               @RequestParam(required = false) String orderNo,
+                               @RequestParam(required = false) String orderNo, @RequestParam(required = false) String memberNo,
                                @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        Page r = queries.refunds(new AdminPaymentQueryService.RefundSearch(from, to, status, holdReasonCd, dueBy, orderNo), new Paging(page, size));
+        Page r = queries.refunds(new AdminPaymentQueryService.RefundSearch(from, to, status, holdReasonCd, dueBy, orderNo, memberNo), new Paging(page, size));
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "PAY_PAYMENT", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
     }
@@ -154,9 +155,10 @@ public class AdminPaymentController {
                          @RequestParam(required = false) String paymentNo,
                          @RequestParam(required = false) String memberNo, @RequestParam(required = false) String method,
                          @RequestParam(required = false) String purpose, @RequestParam(required = false) String failureReason,
-                         @RequestParam(defaultValue = "false") boolean manualOpen, @RequestParam(defaultValue = "false") boolean abnormal) {
+                         @RequestParam(defaultValue = "false") boolean manualOpen, @RequestParam(defaultValue = "false") boolean abnormal,
+                         @RequestParam(required = false) String displayStatus) {
         return xlsx(queries.exportPayments(new AdminPaymentQueryService.PaymentSearch(from, to, status, orderNo, paymentNo,
-                memberNo, method, purpose, failureReason, manualOpen, abnormal), excelReason, p.adminUserId(), req.getRemoteAddr()));
+                memberNo, method, purpose, failureReason, manualOpen, abnormal, displayStatus), excelReason, p.adminUserId(), req.getRemoteAddr()));
     }
 
     @GetMapping("/refund-requests/export")
@@ -165,8 +167,9 @@ public class AdminPaymentController {
                                @RequestParam(required = false) String excelReason,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                @RequestParam(required = false) String status, @RequestParam(required = false) String holdReasonCd,
-                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueBy, @RequestParam(required = false) String orderNo) {
-        return xlsx(queries.exportRefunds(new AdminPaymentQueryService.RefundSearch(from, to, status, holdReasonCd, dueBy, orderNo),
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueBy, @RequestParam(required = false) String orderNo,
+                               @RequestParam(required = false) String memberNo) {
+        return xlsx(queries.exportRefunds(new AdminPaymentQueryService.RefundSearch(from, to, status, holdReasonCd, dueBy, orderNo, memberNo),
                 excelReason, p.adminUserId(), req.getRemoteAddr()));
     }
 

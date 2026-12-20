@@ -656,5 +656,17 @@ class PaymentExceptionTest {
                 null, null, null, "PG_DECLINED", false, true), new com.shop.admin.query.AdminQueryService.Paging(1, 50));
         assertThat(abnormal.totalCnt()).isEqualTo(sql.apply(" AND p.PAYMENT_FAILURE_REASON_CD = 'PG_DECLINED' AND p.ABNORMAL_APPROVAL_YN = 'Y'", new Object[0]));
         assertThat(abnormal.condition()).contains("이상 승인만").contains("실패 사유=PG_DECLINED");
+        // 결제 상태(표시, 취소 포함)와 승인 결과는 따로 거름 (관리자 32 IM-949 B)
+        var paid = paymentQueries.payments(new com.shop.admin.query.AdminPaymentQueryService.PaymentSearch(from, to, "APPROVED", null, null,
+                null, null, null, null, false, false, "PAID"), new com.shop.admin.query.AdminQueryService.Paging(1, 50));
+        assertThat(paid.totalCnt()).isPositive().isEqualTo(sql.apply(" AND p.PAYMENT_STATUS_CD = 'APPROVED' AND p.PAYMENT_DISPLAY_STATUS_CD = 'PAID'", new Object[0]));
+        assertThat(paid.condition()).contains("결제 상태=PAID").contains("승인 결과=APPROVED");
+        // 환불 요청 목록 회원번호 (관리자 32 IM-950 A): 회원번호만 주면 기간은 그대로
+        var refunds = paymentQueries.refunds(new com.shop.admin.query.AdminPaymentQueryService.RefundSearch(from, to, null, null, null, null, memberNo),
+                new com.shop.admin.query.AdminQueryService.Paging(1, 50));
+        assertThat(refunds.totalCnt()).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID"
+                + " WHERE r.REQUESTED_AT >= ? AND r.REQUESTED_AT < ? AND o.MEMBER_ID = (SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = ?)", Long.class,
+                from.atStartOfDay(), to.plusDays(1).atStartOfDay(), memberNo));
+        assertThat(refunds.condition()).contains("회원번호=" + memberNo);
     }
 }

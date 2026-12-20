@@ -37,6 +37,8 @@ public interface AdminPaymentMapper {
         public LocalDateTime from;
         public LocalDateTime to;
         public String status;
+        /** 결제 표시 상태 PAYMENT_DISPLAY_STATUS_CD (관리자 32 IM-949 B) */
+        public String displayStatus;
         public String orderNo;
         public String paymentNo;
         /** 결제 목록 조건 (관리자 03, IM-562 A): 회원번호·수단·용도·실패 사유·예외 미처리·이상 승인 */

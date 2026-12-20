@@ -42,14 +42,26 @@ public class AdminPaymentQueryService {
     static final int EXCEPTION_LIMIT = 200;
 
     public record PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo,
-                                String memberNo, String method, String purpose, String failureReason, boolean manualOpen, boolean abnormal) {
+                                String memberNo, String method, String purpose, String failureReason, boolean manualOpen, boolean abnormal,
+                                String displayStatus) {
         /** 관리자 03 전 호출과 같은 5개 조건 */
         public PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo) {
-            this(from, to, status, orderNo, paymentNo, null, null, null, null, false, false);
+            this(from, to, status, orderNo, paymentNo, null, null, null, null, false, false, null);
+        }
+
+        /** 표시 상태 조건 전 (IM-949 B 전) */
+        public PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo,
+                             String memberNo, String method, String purpose, String failureReason, boolean manualOpen, boolean abnormal) {
+            this(from, to, status, orderNo, paymentNo, memberNo, method, purpose, failureReason, manualOpen, abnormal, null);
         }
     }
 
-    public record RefundSearch(LocalDate from, LocalDate to, String status, String holdReasonCd, LocalDate dueBy, String orderNo) {}
+    /** 환불 요청 목록 조건 (회원번호는 IM-950 A) */
+    public record RefundSearch(LocalDate from, LocalDate to, String status, String holdReasonCd, LocalDate dueBy, String orderNo, String memberNo) {
+        public RefundSearch(LocalDate from, LocalDate to, String status, String holdReasonCd, LocalDate dueBy, String orderNo) {
+            this(from, to, status, holdReasonCd, dueBy, orderNo, null);
+        }
+    }
 
     static final AdminExcelExporter.Sheet PAYMENT_SHEET = new AdminExcelExporter.Sheet("PAY_PAYMENT", "payment", List.of(
             new Col("PAYMENT_NO", "결제번호"), new Col("ORDER_NO", "주문번호"), new Col("PAYMENT_SN", "결제 차수"),
@@ -108,7 +120,9 @@ public class AdminPaymentQueryService {
 
     private AdminPaymentMapper.Filter paymentFilter(PaymentSearch s, StringBuilder c) {
         AdminPaymentMapper.Filter f = new AdminPaymentMapper.Filter();
-        f.status = cond(c, "상태", s.status());
+        // 결제 상태(표시, 취소 포함)와 승인 결과를 따로 거름 (관리자 32 IM-949 B)
+        f.displayStatus = cond(c, "결제 상태", s.displayStatus());
+        f.status = cond(c, "승인 결과", s.status());
         f.orderNo = cond(c, "주문번호", s.orderNo());
         f.paymentNo = cond(c, "결제번호", s.paymentNo());
         f.memberNo = cond(c, "회원번호", s.memberNo());
@@ -176,11 +190,13 @@ public class AdminPaymentQueryService {
         f.status = cond(c, "상태", s.status());
         f.holdReasonCd = cond(c, "보류 사유", s.holdReasonCd());
         f.orderNo = cond(c, "주문번호", s.orderNo());
+        f.memberNo = cond(c, "회원번호", s.memberNo());
         if (s.dueBy() != null) {
             f.dueBy = s.dueBy();
             c.append(", 환급 기한≤").append(s.dueBy());
         }
         period(f, c, "요청 일시", s.from(), s.to(), f.orderNo != null || f.dueBy != null || f.holdReasonCd != null);
+        // 회원번호만 주면 기간은 결제 목록과 같이 그대로 둠 (한 회원의 여러 건)
         return f;
     }
 

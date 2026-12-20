@@ -58,6 +58,11 @@ export function RefundListPage() {
             <span>주문번호</span>
             <input className={form.control} value={draft.orderNo} onChange={(e) => set("orderNo", e.target.value)} placeholder="20261216-2KHP88" />
           </label>
+          {/* 회원번호로 찾기 (관리자 32 IM-950 A) */}
+          <label className={form.field}>
+            <span>회원번호</span>
+            <input className={form.control} value={draft.memberNo} onChange={(e) => set("memberNo", e.target.value)} placeholder="M0000000000" />
+          </label>
           <SelectField label="상태" value={draft.status} onChange={(v) => set("status", v)} list={REFUND_REQUEST_STATUS} empty="전체" />
           <SelectField label="보류 사유" value={draft.holdReasonCd} onChange={(v) => set("holdReasonCd", v)} list={REFUND_HOLD_REASON} empty="전체" />
           <label className={form.field}>

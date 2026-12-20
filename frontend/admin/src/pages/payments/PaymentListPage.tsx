@@ -79,7 +79,9 @@ export function PaymentListPage() {
           </label>
         </div>
         <div className={styles.filterRow}>
-          {select("status", "결제 상태", PAYMENT_STATUS)}
+          {/* 결제 상태는 표의 상태 열과 같은 값(취소 포함), 승인 결과는 승인 처리만 (관리자 32 IM-949 B) */}
+          {select("displayStatus", "결제 상태 (취소 포함)", PAYMENT_DISPLAY_STATUS)}
+          {select("status", "승인 결과", PAYMENT_STATUS)}
           {select("method", "수단", PAYMENT_METHOD)}
           {select("purpose", "용도", PAYMENT_PURPOSE)}
           {select("failureReason", "실패·만료 사유", PAYMENT_FAILURE_REASON)}
