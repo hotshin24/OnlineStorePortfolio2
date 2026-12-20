@@ -18,13 +18,14 @@ GROUPS = [
    ('stl', 'stl', '정산', 'SCM', 'WC', 'stl_content'),  # 정산 (2026-12-12 WC-14~WC-66, 통합 뒤 설계한 부)
    ('sou', 'sou', '생산·소싱', 'SCM', 'WC', 'sou_content')]),  # 생산·소싱 (2026-12-12 WC-201~WC-265, 통합 뒤 설계한 부)
 ]
+NUM = {'운영기반': '10_운영기반', '마케팅전시': '08_마케팅전시', '고객지원': '07_고객지원', '공급정산': '09_공급정산'}  # docs/pdf/테이블_컬럼/ 폴더 이름 (업무 순 번호, 2026-12-20 사용자 지시)
 LATER = {'운영기반': '', '마케팅전시': '', '고객지원': '', '공급정산': ''}
 DOCS = [  # (작업 파일, 문서 이름, 출력 방식, 저장 경로 폴더, 저장 파일 이름 형식)
- ('names', '테이블 이름 검토', 'wk', 'pdf/테이블_컬럼/{g}', '{g}_테이블이름_검토.pdf'),
- ('columns', '컬럼 정의서 (제안)', 'wk', 'pdf/테이블_컬럼/{g}', '{g}_컬럼정의서_검토용.pdf'),
- ('record', '컬럼 검토 결정 기록', 'ch', 'pdf/테이블_컬럼/{g}', '{g}_컬럼검토_결정.pdf'),
+ ('names', '테이블 이름 검토', 'wk', 'pdf/테이블_컬럼/{n}', '{g}_테이블이름_검토.pdf'),
+ ('columns', '컬럼 정의서 (제안)', 'wk', 'pdf/테이블_컬럼/{n}', '{g}_컬럼정의서_검토용.pdf'),
+ ('record', '컬럼 검토 결정 기록', 'ch', 'pdf/테이블_컬럼/{n}', '{g}_컬럼검토_결정.pdf'),
  ('policy', '정책 명세', 'ch', 'pdf/정책명세', '{g}_정책명세.pdf'),
- ('cmm', '공통코드 (SYS_CODE)', 'ch', 'pdf/테이블_컬럼/공통', '공통코드_SYS_CODE_{g}.pdf'),
+ ('cmm', '공통코드 (SYS_CODE)', 'ch', 'pdf/테이블_컬럼/11_공통', '공통코드_SYS_CODE_{g}.pdf'),
 ]
 CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
@@ -127,7 +128,7 @@ if __name__ == '__main__':
             if doc == 'columns':
                 run('python3', 'util/colspec_xlsx.py', src, src[:-5] + '.xlsx')
             if install:
-                tdir = real(os.path.join(ROOT, 'docs', fold.format(g=gname))); os.makedirs(tdir, exist_ok=True)
+                tdir = real(os.path.join(ROOT, 'docs', fold.format(g=gname, n=NUM[gname]))); os.makedirs(tdir, exist_ok=True)
                 name = fn.format(g=gname)
                 for ext, s in (('.pdf', dst), ('.xlsx', src[:-5] + '.xlsx')):
                     if ext == '.xlsx' and doc != 'columns': continue

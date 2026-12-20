@@ -24,14 +24,14 @@ done
 
 if [[ "${2:-}" == "--install" ]]; then
   P="$ROOT/docs/pdf"
-  cp "$OUT/cmm.pdf"     "$P/테이블_컬럼/공통/공통코드_SYS_CODE_회원도메인.pdf"
-  cp "$OUT/names.pdf"   "$P/테이블_컬럼/회원/회원_테이블이름_확정.pdf"
-  cp "$OUT/columns.pdf" "$P/테이블_컬럼/회원/회원_컬럼정의서_검토용.pdf"
-  cp "$OUT/names_p1.pdf"   "$P/테이블_컬럼/회원/회원_테이블이름_확정_1차.pdf"
-  cp "$OUT/columns_p1.pdf" "$P/테이블_컬럼/회원/회원_컬럼정의서_검토용_1차.pdf"
+  cp "$OUT/cmm.pdf"     "$P/테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf"
+  cp "$OUT/names.pdf"   "$P/테이블_컬럼/01_회원/회원_테이블이름_확정.pdf"
+  cp "$OUT/columns.pdf" "$P/테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf"
+  cp "$OUT/names_p1.pdf"   "$P/테이블_컬럼/01_회원/회원_테이블이름_확정_1차.pdf"
+  cp "$OUT/columns_p1.pdf" "$P/테이블_컬럼/01_회원/회원_컬럼정의서_검토용_1차.pdf"
   cp "$OUT/policy.pdf"  "$P/정책명세/회원도메인_정책명세.pdf"
   cp "$OUT/rules.pdf"   "$P/지시규칙/DB설계_지시규칙_1-8.pdf"
-  cp "$OUT/coldec.pdf"  "$P/테이블_컬럼/회원/회원_컬럼검토_결정.pdf"
+  cp "$OUT/coldec.pdf"  "$P/테이블_컬럼/01_회원/회원_컬럼검토_결정.pdf"
   find "$ROOT" -name '._*' -not -path '*/.git/*' -print0 | xargs -0 rm -f
   echo "설치 완료. 변경 안내 쪽(chg*.pdf)은 README의 방법으로 따로 붙인다."
 fi

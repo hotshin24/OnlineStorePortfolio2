@@ -1,6 +1,6 @@
 # 배송 컬럼 검토 결정 기록 (DC-n만). 다른 도메인의 *_컬럼검토_결정.pdf와 같은 자리에 둔다 (2026-11-27 사용자 지시).
 # 전제·축과 T-n은 docs/pdf/결정/배송결정/의 결정별 PDF에만 있다. 데이터와 본문 렌더링은 col_review.py.
-# 사용: python3 col_record.py <출력.html>  → Chrome headless로 PDF → docs/pdf/테이블_컬럼/배송/배송_컬럼검토_결정.pdf
+# 사용: python3 col_record.py <출력.html>  → Chrome headless로 PDF → docs/pdf/테이블_컬럼/06_배송/배송_컬럼검토_결정.pdf
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C, CSS, EXTRA_CSS, il, one

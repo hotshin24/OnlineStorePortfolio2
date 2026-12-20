@@ -1,6 +1,6 @@
 # 재고 컬럼 검토 결정 기록 (IC-n만). 다른 도메인의 *_컬럼검토_결정.pdf와 같은 자리에 둔다 (배송 col_record.py와 같은 구조).
 # 축 결정과 T-n은 docs/pdf/결정/재고결정/의 결정별 PDF에만 있다. 데이터와 본문 렌더링은 decision.py.
-# 사용: python3 col_record.py <출력.html>  → Chrome headless로 PDF → docs/pdf/테이블_컬럼/재고/재고_컬럼검토_결정.pdf
+# 사용: python3 col_record.py <출력.html>  → Chrome headless로 PDF → docs/pdf/테이블_컬럼/05_재고/재고_컬럼검토_결정.pdf
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from decision import C, CSS, EXTRA_CSS, il, one

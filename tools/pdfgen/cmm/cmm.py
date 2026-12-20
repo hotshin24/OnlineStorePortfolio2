@@ -275,7 +275,7 @@ conf = '<h2>확인이 필요한 사항</h2><table><tr><th>No</th><th>항목</th>
 body += conf
 # 1. 테이블 구조 → 공통 정의서 안내 (2026-12-07 C-276 A, 공통 R-B·CM-1~CM-33)
 body += ('<h2 class="g">1. 테이블 구조</h2><div class="box">공통코드 테이블 3개(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, <code>SYS_CODE_GROUP_COLUMN</code>)의 컬럼은 '
-         '운영 기반 묶음 정의서(<code>docs/pdf/테이블_컬럼/운영기반/</code>)의 공통코드 부에서 정의한다 (공통 CM-1~CM-33, 도메인 통합 DG-6 B). '
+         '운영 기반 묶음 정의서(<code>docs/pdf/테이블_컬럼/10_운영기반/</code>)의 공통코드 부에서 정의한다 (공통 CM-1~CM-33, 도메인 통합 DG-6 B). '
          '이 문서는 회원 도메인이 가진 그룹과 값 행만 싣는다. 이 앞에 있던 옛 <code>CMM_CODE</code> 테이블 정의는 공통코드 설계 전 초안이라 뺐다 (C-276 A).</div>')
 # 2. 그룹 목록 (SYS_CODE_GROUP 행, DB 컬럼 그대로)
 CMM_OWNED = {'SALES_CHANNEL','OPERATING_SYSTEM','BANK','CARD_COMPANY','SIDO','SIGUNGU','PII_RETENTION_REASON'}

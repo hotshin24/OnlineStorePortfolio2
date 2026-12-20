@@ -63,14 +63,14 @@ def real_dir(path):
         cur = os.path.join(cur, next(f for f in os.listdir(cur) if u.normalize('NFC', f) == part))
     return cur
 
-T = real_dir('docs/pdf/테이블_컬럼/재고')
+T = real_dir('docs/pdf/테이블_컬럼/05_재고')
 DOCS = [('inv/names.html', '재고_테이블이름_검토.pdf'), ('inv/columns.html', '재고_컬럼정의서_검토용.pdf')]
 if P1:
     DOCS += [('inv1/names.html', '재고_테이블이름_검토_1차.pdf'), ('inv1/columns.html', '재고_컬럼정의서_검토용_1차.pdf')]
 for h, n in DOCS + [('inv/review.html', '재고_컬럼검토_결정.pdf')]:
     (wkpdf if h.endswith(('names.html', 'columns.html')) else pdf)(W + '/' + h, target(T, n))
 pdf(W + '/inv_policy.html', target(real_dir('docs/pdf/정책명세'), '재고도메인_정책명세.pdf'))
-pdf(W + '/inv/cmm.html', target(real_dir('docs/pdf/테이블_컬럼/공통'), '공통코드_SYS_CODE_재고도메인.pdf'))  # IC-492 A
+pdf(W + '/inv/cmm.html', target(real_dir('docs/pdf/테이블_컬럼/11_공통'), '공통코드_SYS_CODE_재고도메인.pdf'))  # IC-492 A
 pdf(W + '/overview.html', target(real_dir('docs/pdf/설계패턴'), '전체도메인_설계패턴_개요.pdf'))
 
 D = real_dir('docs/pdf/결정/재고결정')

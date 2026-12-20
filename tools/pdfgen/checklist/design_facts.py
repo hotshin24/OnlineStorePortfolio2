@@ -29,7 +29,7 @@ def workbooks():
         p = os.path.join(d, x)
         if os.path.isdir(p):
             for y in os.listdir(p):
-                if not y.startswith('._') and nfc(y).endswith('.xlsx') and '컬럼정의서' in nfc(y):
+                if not y.startswith('._') and nfc(y).endswith('.xlsx') and '컬럼정의서' in nfc(y) and '컬럼정의서_1차' not in nfc(y):
                     yield os.path.join(p, y)
 
 
