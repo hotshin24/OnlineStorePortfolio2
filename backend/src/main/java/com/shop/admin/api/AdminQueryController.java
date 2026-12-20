@@ -60,10 +60,13 @@ public class AdminQueryController {
                        @RequestParam(defaultValue = "false") boolean holdOnly, @RequestParam(required = false) Integer supplyDueDays,
                        @RequestParam(defaultValue = "false") boolean guestOnly, @RequestParam(required = false) String salesChannel,
                        @RequestParam(defaultValue = "false") boolean resaleOnly,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidFrom,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidTo,
+                       @RequestParam(defaultValue = "false") boolean excludeTest,
                        @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         // 보류 중·공급 기한 n영업일 이내·비회원·판매 채널 조건 (구현 IM-555 A)
         Page r = queries.orders(new AdminQueryService.OrderSearch(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone,
-                holdOnly, supplyDueDays, guestOnly, salesChannel, resaleOnly), new Paging(page, size));
+                holdOnly, supplyDueDays, guestOnly, salesChannel, resaleOnly, paidFrom, paidTo, excludeTest), new Paging(page, size));
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "ORD_ORDER", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
     }

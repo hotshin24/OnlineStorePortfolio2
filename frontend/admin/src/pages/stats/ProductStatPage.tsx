@@ -4,13 +4,15 @@ import { ExcelExportButton } from "../../components/ui/ExcelExport";
 import { SelectField } from "../../components/ui/DialogParts";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
-import { num, won } from "../../lib/format";
+import { num, won, shortWon } from "../../lib/format";
 import { fetchProducts, n0, useStatQuery } from "../../lib/stats";
 import { label, type CodeList } from "../../config/codes";
 import { StatForm } from "./StatForm";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { HBarChart } from "../../components/ui/HBarChart";
+import { DonutChart } from "../../components/ui/DonutChart";
 
 // 관리자 17 상품 판매 순위 (설계 통계 ② 8, 상품 PC-334~PC-338, 구현 IM-221 A, 화면 IM-742 A). 판매 금액은 할인 전 판매가 × 수량
 const KEYS = ["from", "to", "groupBy", "limit"];
@@ -48,6 +50,15 @@ export function ProductStatPage() {
       {q.data && (
         <>
           <p className={styles.sub}>{query.get("from")} ~ {query.get("to")} · {label(GROUP_BY, g)} 기준 · 판매 금액 순 {num(rows.length)}행</p>
+          {/* 그래프 (관리자 30 IM-946): 순위는 가로 막대 위 10개, 몫은 원(위 5개 + 기타, 받은 행 안에서) */}
+          {/* 몫(원)은 묶음이 적은 관리 분류·브랜드일 때만: 스타일·SKU는 위 5개 몫이 몇 %라 "기타"만 커짐 */}
+          <div className={g === "CATEGORY" || g === "BRAND" ? styles.grid2 : undefined}>
+            <HBarChart title="순판매 금액 위 10개" format={won} bars={rows.slice(0, 10).map((r) => ({ label: g === "CATEGORY" || g === "BRAND" ? String(r.keyNm ?? r.keyCd ?? "-") : `${String(r.keyCd ?? "")} ${String(r.keyNm ?? "")}`.trim(), value: n0(r.netAmt) }))} />
+            {(g === "CATEGORY" || g === "BRAND") && (
+              <DonutChart title={`순판매 금액 몫 (받은 ${num(rows.length)}행 안에서)`} format={won} centerFormat={(n) => `${shortWon(n)}원`}
+                parts={rows.map((r) => ({ label: String(r.keyNm ?? r.keyCd ?? "-"), value: n0(r.netAmt) }))} />
+            )}
+          </div>
           <div className={table.wrap}>
             <table className={table.table}>
               <thead><tr><th>순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>순수량</th><th>순금액</th></tr></thead>

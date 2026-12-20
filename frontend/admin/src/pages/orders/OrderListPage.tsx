@@ -26,9 +26,9 @@ const DEFAULT_DAYS = 6;
 const COLUMNS: [string, number | null][] = [["주문번호", 170], ["주문 일시", 110], ["상품", 320], ["주문자", 130], ["결제 금액", 110], ["상태", 100], ["표시", null]];
 const NUM_COL = 4;   // 기본 7일 (서버 shop.admin.query.order-default-days와 같음, 최대 92일)
 
-/** 주소에 기간·한 건 조건이 없으면 최근 7일 */
+/** 주소에 기간·결제 완료일·한 건 조건이 없으면 최근 7일 (결제 완료일은 홈 "결제 완료 주문" 카드가 넣음, IM-937 B) */
 function defaults(p: URLSearchParams) {
-  if (["from", "to", "orderNo", "memberNo", "ordererPhone", "recipientPhone"].some((k) => p.has(k))) return {};
+  if (["from", "to", "paidFrom", "paidTo", "orderNo", "memberNo", "ordererPhone", "recipientPhone"].some((k) => p.has(k))) return {};
   return { from: daysAgo(DEFAULT_DAYS), to: daysAgo(0) };
 }
 
@@ -67,6 +67,14 @@ export function OrderListPage() {
               <input type="date" className={form.control} value={draft.from} onChange={(e) => set("from", e.target.value)} aria-label="시작일" />
               ~
               <input type="date" className={form.control} value={draft.to} onChange={(e) => set("to", e.target.value)} aria-label="종료일" />
+            </span>
+          </label>
+          <label className={form.field}>
+            <span>결제 완료일 (통계와 같은 기준)</span>
+            <span className={styles.range}>
+              <input type="date" className={form.control} value={draft.paidFrom} onChange={(e) => set("paidFrom", e.target.value)} aria-label="결제 완료 시작일" />
+              ~
+              <input type="date" className={form.control} value={draft.paidTo} onChange={(e) => set("paidTo", e.target.value)} aria-label="결제 완료 종료일" />
             </span>
           </label>
           <label className={form.field}>
@@ -131,6 +139,10 @@ export function OrderListPage() {
             <label className={form.check}>
               <input type="checkbox" checked={draft.resaleOnly === "true"} onChange={(e) => set("resaleOnly", String(e.target.checked))} />
               재판매 의심만
+            </label>
+            <label className={form.check}>
+              <input type="checkbox" checked={draft.excludeTest === "true"} onChange={(e) => set("excludeTest", String(e.target.checked))} />
+              테스트 계정 주문 빼기
             </label>
           </div>
           <div className={styles.buttons}>

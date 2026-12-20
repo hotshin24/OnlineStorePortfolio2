@@ -4,6 +4,13 @@ export function won(n: unknown): string {
   return typeof n === "number" ? `${n.toLocaleString("ko-KR")}원` : "-";
 }
 
+/** 그래프 세로축 눈금용 짧은 금액: 1억 이상 "1.2억", 1만 이상 "350만" (관리자 30 IM-945) */
+export function shortWon(n: number): string {
+  if (Math.abs(n) >= 1e8) return `${(n / 1e8).toFixed(1)}억`;
+  if (Math.abs(n) >= 1e4) return `${Math.round(n / 1e4)}만`;
+  return num(n);
+}
+
 export function num(n: unknown): string {
   return typeof n === "number" ? n.toLocaleString("ko-KR") : "-";
 }

@@ -8,6 +8,9 @@
         <where>
             <if test="f.from != null"> AND o.ORDERED_AT &gt;= #{f.from}</if>
             <if test="f.to != null"> AND o.ORDERED_AT &lt; #{f.to}</if>
+            <if test="f.paidFrom != null"> AND o.PAYMENT_COMPLETED_AT &gt;= #{f.paidFrom}</if>
+            <if test="f.paidTo != null"> AND o.PAYMENT_COMPLETED_AT &lt; #{f.paidTo}</if>
+            <if test="f.excludeTest"> AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL tx WHERE tx.ORDER_ID = o.ORDER_ID AND tx.ORDER_TEST_ACCOUNT_YN = 'Y')</if>
             <if test="f.status != null"> AND o.ORDER_STATUS_CD = #{f.status}</if>
             <if test="f.orderNo != null"> AND o.ORDER_NO = #{f.orderNo}</if>
             <if test="f.memberNo != null"> AND m.MEMBER_NO = #{f.memberNo}</if>

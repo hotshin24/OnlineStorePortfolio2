@@ -27,6 +27,7 @@
   height: 56px;
   padding: 0 var(--sp20);
   background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
 }
 
 .brand {
@@ -92,6 +93,7 @@
   display: none;
   padding: var(--sp20) 0;
   background: var(--c-surface);
+  border-right: 1px solid var(--c-line);
 }
 
 .sideOpen {

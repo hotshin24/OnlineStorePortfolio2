@@ -159,6 +159,13 @@ class AdminQueryTest {
         // 재판매 의심 보류만, 보류 중만과 함께 (구현 IM-853)
         mvc.perform(reason(kim.with(get("/api/admin/orders?" + range + "&resaleOnly=true")))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + where + " AND o.HOLD_REASON_CD = 'RESALE_SUSPECTED'")));
+        // 결제 완료 일자 기간·테스트 계정 제외 (구현 IM-937 B): 주문 일시 기본 기간 없이 결제 완료 일시로만
+        String paid = " FROM ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT >= '2026-11-01' AND o.PAYMENT_COMPLETED_AT < '2026-12-07'";
+        mvc.perform(reason(kim.with(get("/api/admin/orders?paidFrom=2026-11-01&paidTo=2026-12-06")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + paid)));
+        mvc.perform(reason(kim.with(get("/api/admin/orders?paidFrom=2026-11-01&paidTo=2026-12-06&excludeTest=true")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCnt").value(count("SELECT COUNT(*)" + paid
+                        + " AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')")));
         LocalDate dueTo = calendar.plusBusinessDays(NOW.toLocalDate(), 30);
         long due = count("SELECT COUNT(*)" + where + " AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID"
                 + " WHERE i.ORDER_ID = o.ORDER_ID AND d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED') AND d.SUPPLY_ACTION_DUE_DT <= '" + dueTo + "')");
@@ -173,6 +180,37 @@ class AdminQueryTest {
         mvc.perform(reason(kim.with(get("/api/admin/orders/" + orderNo)))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].SUPPLY_ACTION_DUE_DT").value(dt))
                 .andExpect(jsonPath("$.resale.thresholdQty").value(10)).andExpect(jsonPath("$.resale.styles").isArray());
+    }
+
+    @Test
+    @DisplayName("관리자 홈 (관리자 29, IM-939 A·IM-940 B·IM-941 A): 할 일은 권한 있는 칸만 목록과 같은 건수, 주문 처리 현황은 날짜별 SQL 건수, 발송 실패는 알림 권한")
+    void homeNumbers() throws Exception {
+        Login kim = login("md.kim", 7);
+        var r = mvc.perform(kim.with(get("/api/admin/home/todo"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseDt").value("2026-12-06")).andReturn();
+        String body = r.getResponse().getContentAsString();
+        // 결제 대기 칸 = 주문 목록 결제 대기 (기본 7일) 건수
+        if (body.contains("PAYMENT_PENDING"))
+            mvc.perform(kim.with(get("/api/admin/home/todo"))).andExpect(jsonPath("$.counts.PAYMENT_PENDING").value(count(
+                    "SELECT COUNT(*) FROM ORD_ORDER o WHERE o.ORDERED_AT >= '2026-11-30' AND o.ORDERED_AT < '2026-12-07' AND o.ORDER_STATUS_CD = 'PAYMENT_PENDING'")));
+        if (body.contains("REFUND_DUE"))
+            mvc.perform(kim.with(get("/api/admin/home/todo"))).andExpect(jsonPath("$.counts.REFUND_DUE").value(count(
+                    "SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_DUE_DT <= '2026-12-06' AND REFUND_REQUEST_STATUS_CD <> 'COMPLETED'")));
+        // 이천 물류 담당: 출고 칸은 이천 창고만, 주문 칸은 없음 (물류 역할에 주문 조회 권한 없음)
+        Login wh = login("wh.ich", 21);
+        mvc.perform(wh.with(get("/api/admin/home/todo"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.SHIPMENT_READY").value(count(
+                        "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1 AND r.SHIPMENT_REQUEST_STATUS_CD = 'READY'")))
+                .andExpect(jsonPath("$.counts.PAYMENT_PENDING").doesNotExist());
+        // 주문 처리 현황: 7일, 날짜마다 한 줄, 결제 완료는 테스트 계정 제외
+        mvc.perform(kim.with(get("/api/admin/home/order-flow?days=7"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(7)).andExpect(jsonPath("$[6].flowDt").value("2026-12-06"))
+                .andExpect(jsonPath("$[6].shippedCnt").value(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPPED_AT >= '2026-12-06' AND SHIPPED_AT < '2026-12-07'")))
+                .andExpect(jsonPath("$[6].paidOrderCnt").value(count("SELECT COUNT(*) FROM ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT >= '2026-12-06' AND o.PAYMENT_COMPLETED_AT < '2026-12-07'"
+                        + " AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')")));
+        mvc.perform(kim.with(get("/api/admin/home/order-flow?days=32"))).andExpect(status().isBadRequest());
+        mvc.perform(wh.with(get("/api/admin/home/order-flow"))).andExpect(status().isForbidden());
+        mvc.perform(wh.with(get("/api/admin/home/failed-sends"))).andExpect(status().isForbidden());
     }
 
     @Test

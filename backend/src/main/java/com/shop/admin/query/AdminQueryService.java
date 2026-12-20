@@ -63,10 +63,16 @@ public class AdminQueryService {
     public record Paging(Integer page, Integer size) {}
 
     public record OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone,
-                              boolean holdOnly, Integer supplyDueDays, boolean guestOnly, String salesChannel, boolean resaleOnly) {
+                              boolean holdOnly, Integer supplyDueDays, boolean guestOnly, String salesChannel, boolean resaleOnly,
+                              LocalDate paidFrom, LocalDate paidTo, boolean excludeTest) {
 
         public OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone) {
-            this(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone, false, null, false, null, false);
+            this(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone, false, null, false, null, false, null, null, false);
+        }
+
+        public OrderSearch(LocalDate from, LocalDate to, String status, String orderNo, String memberNo, String recipientPhone, String ordererPhone,
+                           boolean holdOnly, Integer supplyDueDays, boolean guestOnly, String salesChannel, boolean resaleOnly) {
+            this(from, to, status, orderNo, memberNo, recipientPhone, ordererPhone, holdOnly, supplyDueDays, guestOnly, salesChannel, resaleOnly, null, null, false);
         }
     }
 
@@ -159,7 +165,17 @@ public class AdminQueryService {
         if (s.resaleOnly()) { f.resaleOnly = true; c.append(", 재판매 의심 보류"); }   // 보류 중만 보려면 holdOnly와 함께 (IM-853)
         if (s.guestOnly()) { f.guestOnly = true; c.append(", 비회원"); }
         f.salesChannel = cond(c, "판매 채널", blankToNull(s.salesChannel()));
+        if (s.excludeTest()) { f.excludeTest = true; c.append(", 테스트 계정 주문 제외"); }
         boolean exact = f.orderNo != null || f.memberNo != null || f.recipientPhoneHashes != null || f.ordererPhoneHashes != null;
+        // 결제 완료 일자 기간 (구현 IM-937 B): 홈 "결제 완료 주문" 카드가 통계와 같은 기준(결제 완료 일시)으로 연다. 이 기간이 있으면 주문 일시 기본 기간은 두지 않는다
+        if (s.paidFrom() != null || s.paidTo() != null) {
+            period(f, c, "결제 완료 일시", s.paidFrom(), s.paidTo(), false, props.orderDefaultDays(), props.orderMaxDays());
+            f.paidFrom = f.from;
+            f.paidTo = f.to;
+            f.from = null;
+            f.to = null;
+            exact = true;
+        }
         period(f, c, "주문 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.orderMaxDays());
         return f;
     }

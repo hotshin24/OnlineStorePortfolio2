@@ -176,6 +176,19 @@
   color: var(--c-text-sub);
 }
 
+/* 그래프 두 개 나란히 (관리자 30 IM-946): 1024px부터 두 칸 */
+.grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--sp20);
+}
+
+@media (min-width: 1024px) {
+  .grid2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .grid {
   display: grid;
   /* minmax(0, 1fr): 칸이 안의 표보다 좁아질 수 있어 표는 .wrap 안에서 가로 스크롤 (IM-795 A) */

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart } from "../../components/ui/BarChart";
+import { HBarChart } from "../../components/ui/HBarChart";
 import { ExcelExportButton } from "../../components/ui/ExcelExport";
 import { SelectField } from "../../components/ui/DialogParts";
 import { can, useMe } from "../../lib/session";
@@ -38,7 +38,7 @@ export function AttributionStatPage() {
   const rest = rows.slice(TOP).reduce((a, r) => a + n0(r.joinCnt), 0);
   const bars = [
     ...rows.slice(0, TOP).map((r) => ({ label: name(r, groupBy), value: n0(r.joinCnt), note: `${String(r.joinRt ?? "")}%` })),
-    ...(rest > 0 ? [{ label: `기타 ${rows.length - TOP}개`, value: rest }] : []),
+    ...(rest > 0 ? [{ label: `기타 ${rows.length - TOP}개`, value: rest, other: true }] : []),
   ];
   const cols = groupBy === "SOURCE" ? 1 : 2;
 
@@ -61,7 +61,7 @@ export function AttributionStatPage() {
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {q.data && (
         <>
-          <BarChart title={`가입 ${num(total)}명`} format={(n) => `${num(n)}명`} bars={bars} />
+          <HBarChart title={`가입 ${num(total)}명`} format={(n) => `${num(n)}명`} bars={bars} />
           <div className={table.wrap}>
             <table className={table.table}>
               <thead>

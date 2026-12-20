@@ -30,7 +30,7 @@
   font-size: var(--fs13);
   color: var(--c-text);
   text-decoration: none;
-  background: var(--c-surface);   /* 선 없이 진한 베이지 */
+  background: var(--c-surface);   /* 관리자 앱은 흰 박스 (IM-943 B) */
 }
 
 .cards a:hover,
@@ -56,4 +56,12 @@ code {
 
 .cards .sub {
   margin: var(--sp05) 0 0;
+}
+
+/* 오늘 요약 큰 숫자 (관리자 28 IM-933 A) */
+.bigNum {
+  display: block;
+  font-size: var(--fs28);
+  font-weight: 500;
+  line-height: 1.3;
 }

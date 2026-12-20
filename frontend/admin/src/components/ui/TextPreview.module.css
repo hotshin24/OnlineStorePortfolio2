@@ -19,7 +19,7 @@
 .var {
   padding: 0 2px;
   font-weight: 500;
-  background: var(--c-surface);
+  background: var(--c-surface-alt);
 }
 
 .unknown {

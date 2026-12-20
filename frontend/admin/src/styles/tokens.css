@@ -51,6 +51,16 @@
   --c-brand-google-text: #1f1f1f;
   --c-brand-apple: #000;
   --c-brand-apple-text: #fff;
+  /* 박스 안의 옅은 칸 (표 머리줄·표지·합계 줄, 관리자 30 IM-943 B). 고객 앱은 박스와 같음 */
+  --c-surface-alt: var(--c-surface);
+  /* 그래프 계열 색 (관리자 30 IM-945 C): dataviz 검증 순서 파랑 → 주황 → 청록 → 노랑 → 분홍.
+     흰 바탕에서 색약 구분·밝기 통과, 2~5번은 대비 3:1 아래라 그래프 옆에 표·이름을 늘 둔다. 순서를 바꾸지 않는다 */
+  --c-series-1: #257de0;
+  --c-series-2: #f47230;
+  --c-series-3: #00b894;
+  --c-series-4: #f2a600;
+  --c-series-5: #ee7fac;
+  --c-series-other: #a7adb5; /* 원 그래프 "기타" (계열 아님) */
 
   /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.
      margin·padding·gap은 이 토큰만 쓴다 (프론트엔드 공통 규칙, CLAUDE.md). 1~3px는 선·미세 맞춤이라 숫자 그대로 */
@@ -112,6 +122,17 @@
   --fs31: 31px; /* 팝업·쪽 제목 (시안 #popupSignIn h2) */
   --fs32: 32px;
   --fs40: 40px;
+}
+
+/* 관리자 앱 색 (관리자 30 IM-943 B, IM-944 A): 관리자 index.html이 <html data-app="admin">. 밝은 회색 바탕 + 흰 박스 + 흰 왼쪽 메뉴.
+   관리자 화면은 이 덮어쓰기만으로 바뀐다 (색 값의 출처는 이 파일 하나) */
+:root[data-app="admin"] {
+  --c-bg: #f4f5f7;
+  --c-surface: var(--gs00);
+  --c-surface-alt: #eef0f3;
+  --c-line: #dfe2e6;
+  --c-line-cool: #e9ebee;
+  --c-text-muted: var(--gs04);
 }
 
 @media (min-width: 768px) {

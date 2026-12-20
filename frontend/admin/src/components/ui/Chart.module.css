@@ -1,0 +1,222 @@
+/*
+ * 공용 그래프 (관리자 30 IM-945 C·IM-946): 막대·꺾은선·원(도넛)·가로 막대가 함께 쓰는 틀.
+ * 계열 색은 토큰 --c-series-1~5 (dataviz 검증 순서), 글자는 글자 토큰만 (값·이름에 계열 색을 쓰지 않음).
+ * 그리드·축은 옅게, 선 2px, 점 8px, 막대 끝 4px 둥글게. 그래프 아래(또는 옆)에 늘 같은 숫자의 표가 있다.
+ */
+.chart {
+  margin: 0 0 var(--sp20);
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--sp10);
+  font-size: var(--fs14);
+}
+
+.value {
+  color: var(--c-text-sub);
+  font-size: var(--fs13);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp15);
+  margin: 0 0 var(--sp10);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs12);
+  color: var(--c-text);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp05);
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--c-line-cool);
+}
+
+.axis {
+  stroke: var(--c-line);
+}
+
+.tick {
+  font-size: var(--fs11);
+  text-anchor: middle;
+  fill: var(--c-text-muted);
+}
+
+.yTick {
+  font-size: var(--fs11);
+  text-anchor: end;
+  fill: var(--c-text-muted);
+}
+
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.point {
+  stroke: var(--c-surface);
+  stroke-width: 2;
+}
+
+.hit {
+  fill: transparent;
+  outline: none;
+}
+
+.cross {
+  stroke: var(--c-text-sub);
+  stroke-dasharray: 3 3;
+}
+
+/* 마우스를 올린 날의 값들 (꺾은선) */
+.tip {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px var(--sp10);
+  align-items: center;
+  margin-top: var(--sp10);
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs12);
+  background: var(--c-surface-alt);
+}
+
+.tip b {
+  grid-column: 1 / -1;
+  font-weight: 500;
+}
+
+.tipValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 도넛: 왼쪽 원 · 오른쪽 범례 표 */
+.donut {
+  display: grid;
+  gap: var(--sp15);
+  align-items: center;
+}
+
+@media (min-width: 768px) {
+  .donut {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+}
+
+.slice {
+  stroke: var(--c-surface);
+  stroke-width: 2;
+  outline: none;
+  cursor: default;
+}
+
+.slice.dim {
+  opacity: 0.35;
+}
+
+.center {
+  font-size: var(--fs15);
+  font-weight: 500;
+  text-anchor: middle;
+  fill: var(--c-text);
+}
+
+.centerSub {
+  font-size: var(--fs11);
+  text-anchor: middle;
+  fill: var(--c-text-muted);
+}
+
+.parts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs13);
+}
+
+.parts td {
+  padding: var(--sp05) 0;
+  border-bottom: 1px solid var(--c-line-cool);
+}
+
+.parts td + td {
+  padding-left: var(--sp10);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.parts tr.on td {
+  font-weight: 500;
+}
+
+/* 가로 막대 순위 */
+.hbars {
+  display: grid;
+  gap: var(--sp05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+}
+
+.hbars li {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) minmax(0, 1fr);
+  gap: var(--sp10);
+  align-items: center;
+}
+
+.hName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hTrack {
+  display: flex;
+  align-items: center;
+  gap: var(--sp05);
+  min-width: 0;
+}
+
+.hBar {
+  height: 14px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.hValue {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

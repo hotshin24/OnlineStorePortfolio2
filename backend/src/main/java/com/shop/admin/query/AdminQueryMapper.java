@@ -98,6 +98,9 @@ public interface AdminQueryMapper {
         public boolean holdOnly;
         /** 재판매 의심으로 보류한 적이 있는 주문만 (IM-853) */
         public boolean resaleOnly;
+        /** 결제 완료 일시 기간 (구현 IM-937 B, 통계 결제 완료 주문 수와 같은 기준). 테스트 계정 제외는 회원 목록과 같은 excludeTest 칸 */
+        public LocalDateTime paidFrom;
+        public LocalDateTime paidTo;
         public java.time.LocalDate supplyDueTo;
         public boolean guestOnly;
         public String salesChannel;

@@ -1,0 +1,103 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 28 오늘 요약·날짜 정렬·표 머리줄 고정 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 56%; }
+.side { width: 44%; }
+pre { font-family: Monaco, monospace; font-size: 6.4pt; line-height: 1.3; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.2pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.6pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+</style>
+<body>
+<h1>관리자 28. 오늘 요약 · 오늘 결제 완료 주문 목록 · 날짜 정렬 · 표 머리줄 고정</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-933~IM-937 (답 "a, a, b, a" / "b", IM-935만 추천 A와 다른 B, hotshin24 계정) · 백엔드: 주문 목록 API 조건 paidFrom·paidTo·excludeTest (IM-937 B)</div>
+<div class="wrap">
+<div class="tree"><pre>관리자 홈  /   pages/HomePage.tsx
+ main
+  ├ h1.title "안녕하세요, ○○님" · p.text 담당 창고
+  ├ section[aria-labelledby=today-summary]   ← 맨 위 (IM-933 A, 전에는 셋째)
+  │  ├ h2#today-summary.groupTitle "오늘 요약 (yyyy-MM-dd, 지금 기준)"
+  │  └ ul.cards
+  │     ├ li > a[href=/stats/sales]                                        (SYS_STAT_SALES)
+  │     │    small "순매출" · b.bigNum ₩12,340,000 (--fs28, 새 클래스) · small.sub "어제 … · 매출 통계 보기"
+  │     ├ li > a[href=/orders?paidFrom=오늘&amp;paidTo=오늘&amp;excludeTest=true]   (IM-934 A, IM-937 B)
+  │     │    small "결제 완료 주문" · b.bigNum 39건 · small.sub "어제 … · 주문 목록 보기"
+  │     └ li > a[href=/members?from=오늘&amp;to=오늘]                              (SYS_STAT_MEMBER)
+  │          small "신규 가입" · b.bigNum 5명 · small.sub "어제 … · 회원 목록 보기"
+  ├ SupplyCard (ORD_ORDER) · StallCard (DLV_SHIPMENT)   그대로, 아래로
+  └ 메뉴 바로가기 (그대로)
+
+관리자 02 주문 목록  /orders   pages/orders/OrderListPage.tsx   (IM-937 B)
+ form.filters[aria-label=주문 검색]
+  ├ div.filterRow
+  │  ├ label 주문 일시 (최대 92일)  input[date] ~ input[date]   (paidFrom·paidTo가 있으면 기본 7일을 넣지 않음)
+  │  ├ label "결제 완료일 (통계와 같은 기준)"  새 칸
+  │  │    input[date aria-label=결제 완료 시작일] ~ input[date aria-label=결제 완료 종료일]
+  │  └ 주문번호 · 회원번호 · 주문자·수령인 휴대폰 (그대로)
+  └ div.filterRow > div.checks
+     └ … 재판매 의심만 · label.check ☐ "테스트 계정 주문 빼기" (excludeTest) 새 칸
+ 주소 키: lib/orders.ts SEARCH_KEYS + paidFrom, paidTo, excludeTest (개인정보 다운로드 본문도 같은 조건)
+ API: GET /api/admin/orders?paidFrom&amp;paidTo&amp;excludeTest (ORD_ORDER READ, 열람 사유, 접속 기록 조건 문장에 "결제 완료 일시")
+
+관리자 17 매출 통계 /stats/sales · 회원 통계 /stats/members   (IM-935 B)
+ div.wrap > table
+  ├ thead tr
+  │  ├ SortHead label="일자"   새 공용 components/ui/SortHead.tsx
+  │  │    th[aria-sort=descending|ascending] > button.sortHead "일자 ▾"
+  │  │    aria-label "일자, 최신 순 (눌러 바꾸기)"   처음: 최신이 위(desc)
+  │  └ th 채널 · 주문 · … (그대로)
+  └ tbody
+     ├ tr th "기간 합계" (맨 위 그대로)
+     └ 날짜 줄 (dir = desc면 뒤집어 그림, 채널 펼침 그대로)
+ BarChart: 시간 순 그대로 · 회원 상태·등급 분포: 가장 늦은 날짜 기준 그대로
+
+공용 표  components/ui/Table.module.css   (IM-936 A, 관리자 앱 모든 표)
+ .wrap      max-height: 70vh; overflow: auto   (전에는 overflow-x만)
+ .table thead th   position: sticky; top: 0; z-index: 1   (tbody 안 th는 고정 안 함)
+ .sortHead  버튼 모양 지움 (글꼴·색 물려받음)</pre></div>
+<div class="side">
+<h2>결정</h2>
+<table>
+<colgroup><col style="width:16%"><col></colgroup>
+<tr><th>번호</th><th>정한 것</th></tr>
+<tr><td>IM-933 A</td><td>오늘 요약을 홈 맨 위로, 숫자 크게 (--fs28)</td></tr>
+<tr><td>IM-934 A</td><td>카드를 누르면 그 숫자의 목록: 결제 완료 주문 → 주문 목록, 신규 가입 → 회원 목록, 순매출 → 매출 통계</td></tr>
+<tr><td>IM-935 B</td><td>날짜 머리칸을 눌러 오름·내림. 처음은 최신이 위 (추천 A와 다름)</td></tr>
+<tr><td>IM-936 A</td><td>공용 표 상자 최대 높이 70vh 안에서 스크롤, 머리줄 고정</td></tr>
+<tr><td>IM-937 B</td><td>주문 목록 API·화면에 결제 완료일 기간과 테스트 계정 주문 빼기. 카드 건수와 목록 건수가 같은 기준</td></tr>
+</table>
+<h2>공용 · 토큰</h2>
+<ul class="note">
+<li>새 공용: <code>components/ui/SortHead.tsx</code>, <code>Table.module.css</code> <code>.sortHead</code>·머리줄 고정</li>
+<li>새 클래스: <code>Pages.module.css</code> <code>.bigNum</code> (토큰 <code>--fs28</code>)</li>
+<li>새 토큰 없음</li>
+</ul>
+<h2>시험</h2>
+<ul class="note">
+<li>백엔드 <code>AdminQueryTest.orderListFilters</code>: 결제 완료일 기간·테스트 계정 빼기 건수 = SQL</li>
+<li>화면 <code>stats.spec</code>: 홈 오늘 요약 → 주문 목록 주소·결제 완료일 칸, 매출 통계 최신이 위 → 머리칸 누르면 오래된 순</li>
+</ul>
+</div>
+</div>
+<div class="pg">
+<h2>화면</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_28_home.png" style="width:84mm">홈: 오늘 요약이 맨 위 (IM-933 A)</div>
+<div class="shot"><img src="img/admin_28_sales.png" style="width:84mm">매출 통계: 최신이 위, 내려도 머리줄 고정 (IM-935 B, IM-936 A)</div>
+<div class="shot"><img src="img/admin_28_orders.png" style="width:84mm">홈 카드에서 연 주문 목록: 결제 완료일 오늘, 39건 (IM-937 B)</div>
+</div>
+</div>
+</body></html>

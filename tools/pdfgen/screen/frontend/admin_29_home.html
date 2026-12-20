@@ -1,0 +1,107 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 29 홈 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 56%; }
+.side { width: 44%; }
+pre { font-family: Monaco, monospace; font-size: 6.4pt; line-height: 1.3; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.2pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.6pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+</style>
+<body>
+<h1>관리자 29. 홈 — 오늘의 할 일 · 현황 · 오른쪽 칸 · 홈/메뉴 탭</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-938~IM-942 (답 "a, a, b, a" + 질문 5는 사용자 안 홈/메뉴 탭, IM-940 B·IM-942 C가 추천과 다름, hotshin24 계정) · 참고: docs/참고이미지/admin.png (구성만) · 새 API 3개 /api/admin/home/todo · /order-flow · /failed-sends</div>
+<div class="wrap">
+<div class="tree"><pre>관리자 홈  /   pages/HomePage.tsx  +  pages/home/HomeTab.tsx · Home.module.css (배치만)   lib/home.ts
+ main
+  ├ h1.title "안녕하세요, ○○님"
+  ├ nav.tabs[aria-label=홈 보기]  (공용 LinkTabs.module.css 모양)              (IM-942 C, 사용자 안)
+  │   a "홈" → /        a "메뉴" → /?tab=menu   (aria-current)
+  │
+  ├ [홈 탭]  div.grid  (1280px부터 "minmax(0,1fr) 320px", 그 아래 한 칸)       (IM-938 A)
+  │  ├ div.main
+  │  │  ├ section 오늘 요약 (관리자 28 그대로: 순매출 · 결제 완료 주문 · 신규 가입, b.bigNum)
+  │  │  ├ section.card[aria-labelledby=home-todo]  h2 "오늘의 할 일" small 날짜(요일)   (IM-939 A)
+  │  │  │   div.todoGroup × 묶음 (768px부터 "90px 1fr", 그 아래 이름 위)
+  │  │  │    ├ div.todoName 주문 · 출고 · 결제·환불 · 재고·상품
+  │  │  │    └ ul.todoCells > li[.zero면 흐리게] > a  이름 + b 건수 → 그 조건 목록
+  │  │  │       주문    결제 대기 /orders?status=PAYMENT_PENDING · 공급 기한 지남 /orders/supply-deadlines
+  │  │  │               배송 중 /orders?status=SHIPPED
+  │  │  │       출고    출고 대기 · 재고 입고 대기 · 창고 작업 중 /shipments?status=…&amp;openOnly=true
+  │  │  │               출고 보류 /shipments?holdOnly=true&amp;openOnly=true
+  │  │  │       결제·환불 환불 기한 오늘까지 /refund-requests?dueBy=오늘 · 결제 예외 미처리 /payment-exceptions
+  │  │  │       재고·상품 재고 예외 확인 중 /stock-exceptions?status=CHECKING
+  │  │  │               상품 검수 대기 · 수정 검수 대기 /products/styles?status=…
+  │  │  │               가격 결재 대기 /products/price-changes?waitingForMe=true
+  │  │  │   API GET /api/admin/home/todo → { baseDt, roleNms, counts{칸 코드: 건수} } (권한 있는 칸만)
+  │  │  └ section.card[aria-label=현황]                                           (IM-940 B)
+  │  │      div.tabs[role=tablist] > button.tabButton[role=tab aria-selected] × 권한 있는 탭
+  │  │        일별 매출 현황 (SYS_STAT_SALES, 매출 통계 API 30일)
+  │  │        주문 처리 현황 (ORD_ORDER, GET /api/admin/home/order-flow?days=30)
+  │  │        회원 가입 현황 (SYS_STAT_MEMBER, 회원 통계 API 30일)
+  │  │      div#flow-panel[role=tabpanel] > div.flow (그래프 위 · 표 아래)
+  │  │        ├ BarChart (공용) 최근 7일
+  │  │        └ div.wrap > table  줄: 최근 3일(오늘 badge) · 7일 평균 · 7일 합계 · 30일 평균 · 30일 합계
+  │  │             매출: 결제 건 · 결제 금액 · 환불 건 · 환불 금액 · 순매출
+  │  │             주문: 결제 완료 주문 · 창고 출발 출고 · 배송 완료 상품 · 구매 확정 상품
+  │  │             회원: 가입 · 탈퇴 확정 · 휴면 전환
+  │  └ aside.side[aria-label=보조 정보]  SectionCard × (권한 있는 것만)             (IM-941 A)
+  │      내 정보 (이름·로그인 ID·역할 roleNms·담당 창고)
+  │      공급 기한 (ORD_ORDER) · 출고 정체 (DLV_SHIPMENT)   ← 전에 가운데 있던 카드
+  │      최근 실패한 배치 5건 (SYS_BATCH, /api/admin/batch-runs?status=FAILED)
+  │      최근 7일 발송 실패 n건 (SYS_NOTIFICATION, GET /api/admin/home/failed-sends: 종류·채널·사유·시각만)
+  │      바로가기 (내 메뉴 링크 목록)
+  │
+  └ [메뉴 탭]  지금까지의 메뉴 카드 그리드 그대로 (그룹 제목 + 카드)</pre></div>
+<div class="side">
+<h2>결정</h2>
+<table>
+<colgroup><col style="width:16%"><col></colgroup>
+<tr><th>번호</th><th>정한 것</th></tr>
+<tr><td>IM-938 A</td><td>1280px부터 가운데 넓은 칸 + 오른쪽 320px</td></tr>
+<tr><td>IM-939 A</td><td>할 일 칸 건수를 새 API 하나로, 권한 있는 칸만, 그 칸이 여는 목록과 같은 조건</td></tr>
+<tr><td>IM-940 B</td><td>현황 탭 3개(매출·주문 처리·회원 가입), 주문 처리는 새 날짜별 집계 (추천 A와 다름)</td></tr>
+<tr><td>IM-941 A</td><td>오른쪽 칸: 내 정보·공급 기한·출고 정체·실패 배치·발송 실패·바로가기</td></tr>
+<tr><td>IM-942 C</td><td>[홈] [메뉴] 탭, 메뉴 탭에 메뉴 카드 목록 (사용자 안)</td></tr>
+</table>
+<h2>반영 해석</h2>
+<ul class="note">
+<li>할 일 칸: 출발 대기는 출고 정체 카드와 겹쳐 빼고 재고 입고 대기를 넣음, 환불은 "환불 기한 오늘까지", 상품 검수는 두 칸</li>
+<li>내 정보의 마지막 로그인은 로그인 때마다 지금으로 덮어써 뺌</li>
+<li>발송 실패는 발송 조회 API 대신 새 홈 API(번호 없이 종류·채널·사유·시각)</li>
+<li>현황은 가운데 칸이 좁아 그래프 위·표 아래</li>
+</ul>
+<h2>공용 · 토큰</h2>
+<ul class="note">
+<li>새 공용 없음: LinkTabs 모양, SectionCard, BarChart, Table, Loading, Form.textLink</li>
+<li>쪽 CSS <code>pages/home/Home.module.css</code> 배치만, 새 토큰 없음</li>
+</ul>
+<h2>시험 · 시간</h2>
+<ul class="note">
+<li>백엔드 <code>AdminQueryTest.homeNumbers</code>, 화면 <code>stats.spec</code> 홈 탭</li>
+<li>대용량 DB: todo 약 2.0초, order-flow 약 2.4초, 오늘 요약 약 3.3초</li>
+</ul>
+</div>
+</div>
+<div class="pg">
+<h2>화면</h2>
+<div class="shots">
+<div class="shot"><img src="img/admin_29_home.png" style="width:108mm">1440px 홈 탭</div>
+<div class="shot"><img src="img/admin_29_mobile.png" style="width:38mm">390px (위쪽)</div>
+<div class="shot"><img src="img/admin_29_flow.png" style="width:100mm">주문 처리 현황 탭<br><img src="img/admin_29_menu.png" style="width:100mm;margin-top:6px">메뉴 탭</div>
+</div>
+</div>
+</body></html>

@@ -15,7 +15,7 @@
   padding: 0 var(--sp10);
   font: inherit;
   color: var(--c-text);
-  background: var(--c-surface);
+  background: var(--c-surface-alt);
   border: 0;
   cursor: pointer;
 }

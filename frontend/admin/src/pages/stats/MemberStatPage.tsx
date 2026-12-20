@@ -1,9 +1,10 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart } from "../../components/ui/BarChart";
+import { LineChart } from "../../components/ui/LineChart";
+import { DonutChart } from "../../components/ui/DonutChart";
 import { ExcelExportButton } from "../../components/ui/ExcelExport";
 import { SelectField } from "../../components/ui/DialogParts";
-import { SectionCard } from "../../components/ui/SectionCard";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
@@ -14,6 +15,7 @@ import { MemberStatTabs } from "./MemberStatTabs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
+import { SortHead, type SortDir } from "../../components/ui/SortHead";
 
 // 관리자 17 회원 통계 (설계 통계 ② 9~11, ST-16 B·ST-17 A·ST-18 A, 구현 IM-221 A, 화면 IM-739~IM-743).
 // 가입·탈퇴·휴면 건수는 날짜마다 합계(채널은 펼침), 상태별 회원 수·등급 분포는 기간 마지막 날 값 (회원 ID·개인정보 없음)
@@ -31,6 +33,7 @@ export function MemberStatPage() {
   const { data: me } = useMe();
   const q = useQuery({ queryKey: ["statMembers", query.toString()], queryFn: () => fetchMembers(query) });
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [dir, setDir] = useState<SortDir>("desc");   // 날짜 표는 최신이 위 (IM-935 B), 막대그래프는 시간 순 그대로
   const rows = q.data ?? [];
   const days = byDate(rows, "statDt", MEMBER_SUM_KEYS);
   const total = sum(rows, MEMBER_SUM_KEYS);
@@ -53,27 +56,24 @@ export function MemberStatPage() {
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {q.data && (
         <>
+          {/* 그래프 (관리자 30 IM-946): 일별은 꺾은선, 상태는 원, 등급은 막대(등급 순서) */}
+          <LineChart title="일별 가입·탈퇴·휴면 (명)" format={(n) => `${num(n)}명`} tick={num} labels={days.map((d) => d.date.slice(5))}
+            series={[["joinCnt", "가입"], ["withdrawalConfirmedCnt", "탈퇴 확정"], ["dormantConvertedCnt", "휴면 전환"]].map(([k, n]) => ({ name: n, values: days.map((d) => n0(d.total[k])) }))} />
           {last && (
-            <div className={styles.grid}>
-              <SectionCard title={`회원 상태 (${last.date}${last.live ? ", 집계 전" : ""})`}>
-                <dl className={table.dl}>{STATE_KEYS.map(([k, l]) => <Fragment key={k}><dt>{l}</dt><dd>{num(n0(state[k]))}명</dd></Fragment>)}</dl>
-              </SectionCard>
-              <SectionCard title={`등급 분포 (${last.date}, 정상 회원)`}>
-                <dl className={table.dl}>
-                  {[...GRADES, ...Object.keys(grade).filter((k) => !GRADES.includes(k))].filter((k) => k in grade).map((k) => <Fragment key={k}><dt>{k}</dt><dd>{num(grade[k])}명</dd></Fragment>)}
-                  {Object.keys(grade).length === 0 && <><dt>-</dt><dd>없음</dd></>}
-                </dl>
-              </SectionCard>
+            <div className={styles.grid2}>
+              <DonutChart title={`회원 상태 (${last.date}${last.live ? ", 집계 전" : ""})`} format={(n) => `${num(n)}명`} totalLabel="회원"
+                parts={STATE_KEYS.map(([k, l]) => ({ label: l, value: n0(state[k]) }))} />
+              <BarChart title={`등급 분포 (${last.date}, 정상 회원)`} format={(n) => `${num(n)}명`}
+                bars={[...GRADES, ...Object.keys(grade).filter((k) => !GRADES.includes(k))].filter((k) => k in grade).map((k) => ({ label: k, value: grade[k] }))} />
             </div>
           )}
-          <BarChart title="일별 가입" format={(n) => `${num(n)}명`} bars={days.map((d) => ({ label: d.date.slice(5), value: n0(d.total.joinCnt), note: d.live ? "집계 전" : undefined }))} />
           <div className={table.wrap}>
             <table className={table.table}>
-              <thead><tr><th>일자</th><th>가입 채널</th><th>가입</th><th>탈퇴 확정</th><th>휴면 전환</th><th>휴면 해제</th></tr></thead>
+              <thead><tr><SortHead label="일자" dir={dir} onToggle={() => setDir(dir === "asc" ? "desc" : "asc")} /><th>가입 채널</th><th>가입</th><th>탈퇴 확정</th><th>휴면 전환</th><th>휴면 해제</th></tr></thead>
               <tbody>
                 <tr><th>기간 합계</th><td /><Cells r={total} /></tr>
                 {days.length === 0 && <tr><td colSpan={6} className={table.empty}>기간 안에 행이 없습니다.</td></tr>}
-                {days.map((d) => (
+                {(dir === "desc" ? [...days].reverse() : days).map((d) => (
                   <Fragment key={d.date}>
                     <tr className={oneChannel ? undefined : table.clickable} onClick={oneChannel ? undefined : () => toggle(d.date)} aria-expanded={oneChannel ? undefined : open.has(d.date)}>
                       <td className={table.nowrap}>{d.date}{d.live && <span className={table.badge}> 집계 전</span>}</td>

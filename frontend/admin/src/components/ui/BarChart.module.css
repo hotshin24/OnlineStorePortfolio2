@@ -29,7 +29,7 @@
 }
 
 .bar {
-  fill: var(--c-text-sub);
+  fill: var(--c-series-1);
   outline: none;
 }
 
@@ -39,7 +39,7 @@
 
 .bar.on,
 .bar:focus-visible {
-  fill: var(--c-text-strong);
+  opacity: 0.75;
 }
 
 .tick {

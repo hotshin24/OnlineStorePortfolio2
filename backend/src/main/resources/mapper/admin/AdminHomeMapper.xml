@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 홈 숫자 (관리자 29, 구현 IM-938~IM-942). 건수와 코드만, 이름·연락처·회원번호는 고르지 않는다 -->
+<mapper namespace="com.shop.admin.home.AdminHomeMapper">
+
+    <select id="countRefundsDue" resultType="long">
+        SELECT COUNT(*) FROM PAY_REFUND_REQUEST r
+         WHERE r.REFUND_DUE_DT &lt;= #{dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'
+    </select>
+
+    <!-- 날짜마다 한 줄. 결제 완료 주문은 매출 통계와 같은 기준(결제 완료 일시, 테스트 계정 제외) -->
+    <select id="orderFlow" resultType="java.util.LinkedHashMap">
+        SELECT d.dt AS flowDt, SUM(d.paid) AS paidOrderCnt, SUM(d.shipped) AS shippedCnt, SUM(d.delivered) AS deliveredItemCnt, SUM(d.confirmed) AS confirmedItemCnt
+          FROM (
+            SELECT DATE(o.PAYMENT_COMPLETED_AT) AS dt, COUNT(*) AS paid, 0 AS shipped, 0 AS delivered, 0 AS confirmed
+              FROM ORD_ORDER o
+             WHERE o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
+               AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')
+             GROUP BY DATE(o.PAYMENT_COMPLETED_AT)
+            UNION ALL
+            SELECT DATE(s.SHIPPED_AT), 0, COUNT(*), 0, 0
+              FROM DLV_SHIPMENT s
+             WHERE s.SHIPPED_AT &gt;= #{from} AND s.SHIPPED_AT &lt; #{to}
+             GROUP BY DATE(s.SHIPPED_AT)
+            UNION ALL
+            SELECT DATE(i.DELIVERED_AT), 0, 0, COUNT(*), 0
+              FROM ORD_ORDER_ITEM_DETAIL i
+             WHERE i.DELIVERED_AT &gt;= #{from} AND i.DELIVERED_AT &lt; #{to}
+             GROUP BY DATE(i.DELIVERED_AT)
+            UNION ALL
+            SELECT DATE(i.PURCHASE_CONFIRMED_AT), 0, 0, 0, COUNT(*)
+              FROM ORD_ORDER_ITEM_DETAIL i
+             WHERE i.PURCHASE_CONFIRMED_AT &gt;= #{from} AND i.PURCHASE_CONFIRMED_AT &lt; #{to}
+             GROUP BY DATE(i.PURCHASE_CONFIRMED_AT)
+          ) d
+         GROUP BY d.dt
+         ORDER BY d.dt
+    </select>
+
+    <sql id="finalFailed">
+        FROM SYS_NOTIFICATION_SEND s
+         WHERE s.NOTIFICATION_SEND_STATUS_CD = 'FAILED' AND s.CREATED_AT &gt;= #{from}
+           AND NOT EXISTS (SELECT 1 FROM SYS_NOTIFICATION_SEND x WHERE x.SEND_KEY_VAL = s.SEND_KEY_VAL AND x.SEND_ATTEMPT_SN &gt; s.SEND_ATTEMPT_SN)
+    </sql>
+
+    <select id="recentFailedSends" resultType="java.util.LinkedHashMap">
+        SELECT s.NOTIFICATION_SEND_ID, s.NOTIFICATION_TYPE_CD, s.NOTIFICATION_CHANNEL_CD, s.FAILURE_REASON_CD, s.RECIPIENT_TYPE_CD, s.CREATED_AT
+        <include refid="finalFailed"/>
+         ORDER BY s.NOTIFICATION_SEND_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="roleNames" resultType="string">
+        SELECT GROUP_CONCAT(r.ROLE_NM ORDER BY r.ROLE_ID SEPARATOR ', ')
+          FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= NOW(6)
+           AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; NOW(6))
+    </select>
+
+    <select id="countFailedSends" resultType="long">
+        SELECT COUNT(*) <include refid="finalFailed"/>
+    </select>
+</mapper>
