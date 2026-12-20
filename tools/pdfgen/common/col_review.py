@@ -181,6 +181,51 @@ C.append(_h1216('CM-56', '8개 도메인 정책 그룹 `ATTR4_VAL`·`ATTR5_VAL` 
  '허용 범위 표를 내어 확인받음(답 "a", 범위 원문은 아래). 단일 출처 새 `util/policy_range.py`(`RANGE` 89개, 화면 수정 금지 `EDIT_N` 31개: 삭제에 쓰는 보관 기간 구현 IM-571 B, 업무 CHECK와 같은 숫자 CM-19 A, 웹훅 중복 방지 규칙 버전·재가입 혜택 제한은 반영 때 더함)를 '
  '회원 `cmm/cmm.py`, 공통·관리자·시스템·배치·알림·통계 `data.py`가 읽어 정책값 설명 끝·최소·최대 칸에 넣고, 공통코드 시드(`ddl/codes.py`, V18~V25)가 `ATTR4_VAL`·`ATTR5_VAL`·`ADMIN_VALUE_EDIT_YN`으로 넣음. '
  '앱은 기동 때와 관리자 정책값 수정 때 같은 범위로 거부(400 `POLICY_VALUE_INVALID`, 구현 IM-569 A·IM-572 A), 매일 검증 `SYS_CODE_DAILY_CHECK`가 SQL로 바꾼 값도 찾음(구현 IM-566 A). 기존 코드 번호 그대로.\n\n[허용 범위 제안 원문]\n' + _R1216))
+# 2026-12-20 배포 전 명명 표준화의 코드 문자열 변경 (CM-57, ddh096200 계정, 상품 컬럼명 NS-53 질문 2 A의 후속). 질문·답 원문은 handoff/orig_2026-12-20-cm57.md
+_O57 = open(os.path.join(HERE, '..', 'handoff', 'orig_2026-12-20-cm57.md'), encoding='utf-8').read()
+_RULE57 = ('정식 배포 전(IM-4 A 기준) 명명 표준화 과정에서는 업무 뜻이 같은 공통코드 그룹 코드와 코드 값을 바꿀 수 있다. 그룹 ID와 코드 ID는 그대로 둔다. '
+  '영문·한글 표시명과 설명은 필요하면 함께 고친다. 관련 정의서, 공통코드 생성기, 제약조건, 시드, 프로그램, 시험 데이터를 함께 맞춘다. '
+  'CM-19 A의 코드 문자열 변경은 정식 배포 전 명명 표준화에서만 허용한다. 정식 배포 뒤에는 CM-22 A에 따라 기존 코드 문자열을 바꾸거나 재사용하지 않고, 표시명·설명 수정은 CM-19 A·CM-20 A를 따른다. 업무 뜻이 달라지면 새 코드를 발급한다.')
+C.append(('CM-57', '정식 배포 전 명명 표준화에서는 공통코드 그룹 코드·코드 값을 바꿀 수 있음',
+ '`SYS_CODE_GROUP.CODE_GROUP_CD`, `SYS_CODE.CODE_CD`, CM-19 A·CM-22 A',
+ '경위: 명명규칙 NS-53(상품 1차 컬럼명) 질문 2 A로 상품 코드 그룹·값을 컬럼 이름과 함께 바꾸기로 했는데, 새 이름을 정하는 검토에서 공통코드 정의서의 "그룹 코드·값은 바꾸거나 재사용하지 않는다 (선행 4, CM-22 A)"와 부딪히는 것을 찾았다. '
+ '회원 NS-50(값 `SOCIAL_LOGIN_EVENT` → `SOCIAL_ACCOUNT_EVENT`)도 같은 충돌이었다. 또 CM-19 A는 "코드 문자열 변경을 Flyway로만"이라고 해서 CM-22 A와 문서 안에서 어긋나 있었다. '
+ '외부 검토 세 번(사용자가 전달)과 검토 보고 뒤 최종 승인 질문에 사용자가 "a"로 답했다. 같은 답으로 상품 코드 그룹 10개·값 6개의 새 이름도 확정했다(명명규칙 NS-53 보완).\n\n'
+ '확정 문구: ' + _RULE57 + '\n\n[질문·답 원문 (외부 검토 전달, 검토 보고, 최종 승인 질문, 답)]\n\n' + _O57,
+ [('A', 'CM-57과 16개를 모두 확정하고 기록함', '배포 전에 이름을 맞출 수 있고, 배포 뒤 불변 원칙은 그대로', '바꿀 때 시드·CHECK·프로그램·시험 데이터를 함께 고쳐야 함'),
+  ('B', 'CM-57만 확정하고 16개는 보류', '정책만 먼저 정함', '상품 코드 그룹·값 이름이 컬럼 새 이름과 어긋난 채 남음'),
+  ('C', '전체 보류', '지금 문서 그대로', 'CM-22 A와 NS-50·NS-53이 어긋난 채 남음')],
+ 'A', '외부 최종 검토도 A를 추천했다. 배포 전에는 코드를 바꾸는 비용이 가장 낮다.', 'A', '"a"',
+ '공통코드 결정 기록에 CM-57을 더하고 CM-19 A·CM-22 A 반영 칸에 [보완]. 명명규칙 결정 기록 NS-53 비고에 코드 그룹 10개·값 6개의 새 이름, NS-50 비고에 CM-57 근거, 관계 표에 CM-19·CM-22. 공통 설계 규칙·DB 용어집. '
+ '공통코드 정의서(`common/data.py` 설명), 공통코드 데이터·시드, Flyway, 프로그램은 사용자 지시로 고치지 않았다(실제 반영 때 함께). '
+ '[적용] 2026-12-20 결제 1차(명명규칙 NS-71): 그룹 이름 7개 1363 `PAYMENT_CANCEL_STATUS` → `PAYMENT_REFUND_STATUS`, 1377 `IDENTITY_VERIFIER` → `PAYMENT_AUTHENTICATION_PROVIDER`, '
+ '1378 `CARD_AUTHENTICATION_METHOD` → `PAYMENT_AUTHENTICATION_METHOD`, 1386 `PAYMENT_CANCEL_REASON` → `REFUND_EXECUTION_REASON`, 1387 `CANCEL_PROCESS_STATUS` → `PAYMENT_REFUND_PROCESS_STATUS`, '
+ '1390 `CANCEL_MANUAL_CHECK_REASON` → `REFUND_MANUAL_CHECK_REASON`, 1392 `ACCOUNT_HOLDER_VERIFY_RESULT` → `ACCOUNT_HOLDER_VERIFICATION_RESULT`. '
+ '값 6개: 1364의 `CANCEL_PENDING` → `REFUND_PENDING`, `CANCELED` → `REFUNDED`, `PARTIALLY_CANCELED` → `PARTIALLY_REFUNDED`, '
+ '1386의 `OUT_OF_STOCK_CANCEL` → `OUT_OF_STOCK_REFUND`, `CUSTOMER_WITHDRAWAL_CANCEL` → `CUSTOMER_WITHDRAWAL_REFUND`, 1404의 `ISSUED` → `COMPLETED`. '
+ '[적용] 2026-12-20 운영 기반 1차(명명규칙 NS-90): 그룹 이름 6개 1565 `REVOKE_REASON` → `REVOCATION_REASON`(역할 부여·담당 범위가 함께 쓰는 한 그룹, 나누지 않음), 1567 `PERMISSION_CHANGE_TYPE` → `ACCESS_RIGHT_CHANGE_TYPE`, 1568 `PERMISSION_CHANGE_REASON` → `ACCESS_RIGHT_CHANGE_REASON`, 1590 `RESERVED_KEY_TYPE` → `RETIRED_KEY_TYPE`, 1591 `RESERVE_REASON` → `RETIREMENT_REASON`, 1595 `VERIFICATION_INVALID_REASON` → `VERIFICATION_INVALIDATION_REASON`'
+ '(`sys/data.py` 그룹 이름 직접 지정 키도 함께). 값 2종 3행: `LOGIN_FAIL_EXCEEDED` → `FAILED_ATTEMPT_LIMIT`(잠금 사유 102465, 접근 권한 변경 사유 102505, 비밀번호·2차 인증 연속 실패 한도 도달, 칸 20자 그대로), `CARRIER_HOLIDAY` → `COURIER_HOLIDAY`(102628). '
+ '전체 303개 그룹과 겹치는 이름이 없고 그룹 구성이 그대로라 그룹 ID·값 ID와 늦은 코드 블록 번호가 밀리지 않는다. 정책 키 이름은 바꾸지 않았다. 아직 반영하지 않았다.\n\n'
+ '[적용] 2026-12-20 배송 1차(명명규칙 NS-86): 그룹 이름 8개 1241 `REQUEST_REASON` → `SHIPMENT_REQUEST_REASON`, 1244 `AGREED_SUPPLY_BASIS` → `PROMISED_SUPPLY_BASIS`, 1250 `RESHIP_BASIS` → `RESHIPMENT_BASIS`, 1256 `WAYBILL_STATUS` → `SHIPMENT_WAYBILL_STATUS`, 1257 `RECEIPT_METHOD` → `DELIVERY_HANDOVER_METHOD`, 1260 `WAYBILL_MANUAL_CHECK_REASON` → `SHIPMENT_WAYBILL_MANUAL_CHECK_REASON`, '
+ '1263 `RETURNED_QTY_STATUS` → `COURIER_RETURNED_QTY_STATUS`, 1264 `RETURN_ALLOCATION_BASIS` → `COURIER_RETURN_ALLOCATION_BASIS`. 값 글자 12종·행 16개: `INVOICE_ISSUED` → `WAYBILL_ISSUED`(101298, 101426), `INVOICE_CANCELED` → `WAYBILL_CANCELED`(101307), '
+ '`RETURNING` → `COURIER_RETURNING`(101278, 101304), `RETURNED` → `COURIER_RETURNED`(101279, 101305), `RESHIP_WITHDRAWN` → `RESHIPMENT_REVOKED`(101255, 101425), `PRE_ORDER` → `PREORDER`(101240), '
+ '`EXCHANGE_RESHIP`·`ACCIDENT_RESHIP`·`RETURNED_RESHIP`·`MISSING_RESHIP`·`REPAIR_RESHIP` → `EXCHANGE_RESHIPMENT`·`ACCIDENT_RESHIPMENT`·`COURIER_RETURN_RESHIPMENT`·`MISSING_ITEM_RESHIPMENT`·`REPAIR_RESHIPMENT`(101222~101226), `DISPATCH_CANCEL_WITHDRAWN` → `DISPATCH_CANCEL_REVOKED`(101414). '
+ '주문 상품 상태 `RETURNED`(101561)는 고객 반품이라 그대로, `CLAIM_WITHDRAWN`·`CUSTOMER_WITHDRAWN`은 고객 지원 검토 때 정한다. 2차 추적 이벤트의 같은 그룹 칸 2개는 이름을 두고 재사용 목록으로 새 1차 칸을 가리켜 번호가 밀리지 않게 한다. '
+ '정책 키 `DELIVERY_TARGET_DAYS_MISSING_RESHIP`이 그룹·값 글자를 읽으므로 함께 바꾼다. 그룹 ID·값 ID는 그대로이고 아직 반영하지 않았다.\n\n'
+ '[적용] 2026-12-20 재고 1차(명명규칙 NS-76): 그룹 이름 1개 1478 `INBOUND_CLOSE_REASON` → `INBOUND_PLAN_CLOSE_REASON`(쓰는 컬럼 `INV_INBOUND_PLAN.INBOUND_PLAN_CLOSE_REASON_CD`). '
+ '값 13개: 1478의 `PLAN_WITHDRAWN` → `PLAN_REVOKED`, `STOCK_LEDGER_REASON`의 `CUSTOMER_WITHDRAWAL_RETURN` → `CONSUMER_WITHDRAWAL_RETURN`(화면 글자 "고객 철회 반품" → "고객 청약철회 반품"), `DELAY_REASON`의 `SHIPPING_DELAY` → `CARGO_SHIPMENT_DELAY`, 1481의 `INTERNAL_RECON_*` 7개 → `INTERNAL_RECONCILIATION_*`(재고 예외 유형·대사 유형 두 컬럼이 같은 그룹), '
+ '`GRADE_STANDARD_CHANGE_REASON`의 `CALC_RULE_CHANGE` → `CALCULATION_RULE_CHANGE`, 대사 `FAILURE_REASON`의 `COMPARE_TIMEOUT` → `COMPARISON_TIMEOUT`, `CANCELLED` → `CANCELED`. 공유 그룹 `PREORDER_SUSPENSION_REASON`은 위 상품 적용분이다. '
+ '새 값이 30자를 넘어 대사 유형 칸 2개를 `VARCHAR(40)`으로 늘리기로 했다(정렬 그대로). 저장된 중복 방지 키 `WITHDRAW_RETURN:`·`WITHDRAW:`·`SCHED:` 형식은 바꾸지 않는다. '
+ '그룹 ID와 값 ID는 모두 그대로이고, 확정만 했고 아직 반영하지 않았다.\n\n'
+ '[적용] 2026-12-21 1차 공통코드 전수 검토(명명규칙 NS-96~NS-103): 새로 적용한 것은 그룹 이름 54개(확정 컬럼명을 따르는 7, 제시안 채택 18, 추가 29), 값 16행, 값 이름 재결정 1행이다. '
+ '이미 적용한 그룹 32개·값 45행(NS-50, NS-53, NS-61, NS-71, NS-76, NS-86, NS-90)은 다시 세지 않는다. 재결정은 재고 대사 실패 사유 102227로 NS-76의 `CANCELED`를 `ABORTED`(관리자 중단)로 바꿨다. '
+ '환불 사유 101997·101998 `CUSTOMER_WITHDRAWAL_REFUND`는 고객 취소와 청약철회를 함께 담아 그대로 둔다. 1차 전체로는 그룹 86개 변경·198개 유지, 값 61행 변경·1,765행 유지다. '
+ '그룹 ID·코드 ID·`DCT_` 식별 코드는 모두 그대로이고, 확정만 했고 아직 반영하지 않았다.\n\n'
+ '[적용] 2026-12-21 1차 정책 키(명명규칙 NS-104~NS-109): 정책 키는 정책 그룹의 코드값(`CODE_CD`)이라 같은 절차로 바꾼다. 정책 그룹 11개·키 116개 중 영문 키 29개, 한글명 46개, 설명 29개를 확정했다. '
+ 'NS-103에서 보류한 6개는 변경 5개, 유지 1개(`SHIP_DUE_APPROACHING_HOURS`). 정책값, 단위, 허용 범위(CM-56 A), 화면 수정 여부, 정책 그룹 ID와 코드 ID는 모두 그대로이고, 확정만 했고 아직 반영하지 않았다.'))
+for _i, _c in enumerate(C):
+    if _c[0] in ('CM-19', 'CM-22'):
+        C[_i] = _c[:9] + (_c[9] + ' [보완] 2026-12-20 CM-57 A: 코드 문자열 변경은 정식 배포 전 명명 표준화에서만 허용하고(ID 유지), 배포 뒤에는 CM-22 A대로 바꾸거나 재사용하지 않으며 뜻이 달라지면 새 코드를 발급한다.',)
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []
@@ -190,7 +235,7 @@ assert [r[0] for r in RQ] == ['R-A', 'R-B', 'R-C']
 
 if __name__ == '__main__':
     CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
-    CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
+    CSS += '\ncode { overflow-wrap:anywhere; } .md td { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
     def il(s):
         s = html.escape(str(s)); p = s.split('`')
         s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
