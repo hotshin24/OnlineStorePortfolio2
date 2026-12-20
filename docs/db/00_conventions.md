@@ -2,7 +2,7 @@
 
 > 대상: 자체 브랜드 패션 온라인몰 (2020년 런칭, 연매출 4,700억 원, 국내·해외 생산)
 > DB: **MySQL 8.4 LTS** (2026-12-03 Oracle 21c Express Edition에서 전환, DB 전환 결정 전제-1·2, MY-1~MY-14) / Spring Boot + Flyway / **JPA 사용 안 함**
-> 기준일: 2026-11-21, DB 전환 반영 2026-12-03, 도메인 통합(접두어 19개 → 10개) 반영 2026-12-06. 사용자가 확정한 공통 결정(선행 결정 1~17번)과 DB 전환 결정(`docs/pdf/결정/DB전환결정/`)을 반영했다. 항목별 선택지와 결정 과정은 `docs/pdf/결정/선행결정/`에 있다.
+> 기준일: 2026-11-21, DB 전환 반영 2026-12-03, 도메인 통합(접두어 19개 → 10개) 반영 2026-12-06, 공통 명명 정책(NS-1~NS-26) 반영 2026-12-20. 사용자가 확정한 공통 결정(선행 결정 1~17번)과 DB 전환 결정(`docs/pdf/결정/DB전환결정/`)을 반영했다. 항목별 선택지와 결정 과정은 `docs/pdf/결정/선행결정/`에 있다.
 > 표기: **[확정]** 사용자 결정 / **[후보]** 제안 단계 (각 도메인에서 확정) / **[가정]** 규모 추정
 
 ## 1. 규모 가정 [가정]
@@ -39,11 +39,14 @@
 
 ## 3. 네이밍 규칙 [확정]
 
+> 2026-12-20 공통 명명 정책(NS-1~NS-26)을 반영했다. 질문 원문과 기존 결정과의 관계는 `docs/pdf/결정/명명규칙결정/명명규칙_결정기록.pdf`에 있다.
+> **이 정책은 이름을 짓는 기준이고, 개별 테이블명·컬럼명의 변경을 승인한 것은 아니다.** 새 이름은 이 기준으로 짓는다. 기준에 맞지 않는 기존 이름은 도메인별로 변경을 정할 때까지 그대로 쓴다.
+
 | 대상 | 규칙 | 예시 |
 |---|---|---|
 | 대소문자 | 따옴표 없는 대문자 snake_case | `MBR_MEMBER` |
 | 테이블 | `{접두어}_{엔티티}`, 단수형, `TB_` 없음 | `ORD_ORDER_ITEM` |
-| PK 컬럼 | `{엔티티}_ID`, FK도 같은 이름 | `ORDER_ID` |
+| PK 컬럼 | `{엔티티}_ID`, FK도 같은 이름. `SYS_ADMIN_*` 테이블의 PK에도 `ADMIN_`을 넣는다 (NS-19) | `ORDER_ID`, `ADMIN_USER_ID` |
 | 업무 키 | `_NO` | `ORDER_NO` |
 | 컬럼 | 본체는 풀 영단어 + 약어 분류어 | `MEMBER_NM`, `ORDER_STATUS_CD` |
 | 이름 길이 | 64자 이내 (MySQL 식별자 한도, MY-6 A). 넘는 제약·인덱스 이름은 아래 약어 사전으로 컬럼 부분만 줄인다 | |
@@ -55,7 +58,7 @@
 
 ### 64자를 넘는 이름의 약어 사전 (MY-6 A)
 
-64자를 넘는 제약·인덱스 이름만 컬럼 부분의 단어를 아래처럼 줄인다. 테이블 부분은 줄이지 않는다. 단어 약어로도 넘으면 구 약어를 먼저 쓴다. 그래도 넘으면 사전에 더한다 (`tools/pdfgen/util/mysql.py`의 `ABBR`, `ABBR_PHRASE`, `short_name`). 2026-12-03 기준 11개를 줄였고(2026-12-04 주문 OC-293 A로 상태 이력 UK·IX·복합 FK 3개를 더 줄임), 정의서 인덱스·제약 행에 원래 이름을 괄호로 남겼다.
+64자를 넘는 제약·인덱스 이름만 컬럼 부분의 단어를 아래처럼 줄인다. 이 약어는 테이블·컬럼 이름에 쓰지 않는다 (NS-8). 테이블 부분은 줄이지 않는다. 단어 약어로도 넘으면 구 약어를 먼저 쓴다. 그래도 넘으면 사전에 더한다 (`tools/pdfgen/util/mysql.py`의 `ABBR`, `ABBR_PHRASE`, `short_name`). 2026-12-03 기준 11개를 줄였고(2026-12-04 주문 OC-293 A로 상태 이력 UK·IX·복합 FK 3개를 더 줄임), 정의서 인덱스·제약 행에 원래 이름을 괄호로 남겼다.
 
 | 단어 | 약어 | 단어 | 약어 | 단어 | 약어 |
 |---|---|---|---|---|---|
@@ -116,38 +119,169 @@
 
 - 옛 접두어의 뜻은 테이블 이름 본체 앞 단어로 남긴다 (DG-4 A): `ADM_` → `SYS_ADMIN_`, `BAT_` → `SYS_BATCH_`, `NTF_` → `SYS_NOTIFICATION_`, `CMM_` → `SYS_`, `WMS_` → `SCM_`. 예: `SYS_ADMIN_USER`, `SYS_CODE`, `SYS_BATCH_JOB`, `SYS_NOTIFICATION_SEND`, `SCM_WAREHOUSE`.
 - 공통코드 그룹 소유 도메인(`OWNER_DOMAIN_CD`) 값도 이 10개이고, 두 도메인 이상이 쓰는 그룹은 `SYS`다 (DG-7 C).
+- 하위 업무 영역을 나타내는 앞말은 유지한다: `SYS_ADMIN_`, `SYS_BATCH_`, `SYS_NOTIFICATION_`, `SYS_STAT_`, `SCM_SETTLEMENT_` (NS-17).
 - 창고 관리 시스템을 뜻하는 "WMS"(요청 키 접두어 `WMS_COUNT:`, 컬럼 `WMS_INBOUND_ORDER_ID`)는 도메인 접두어가 아니라 그대로다.
 
-### 분류어 (23개)
+### 분류어 (24개)
 
-| 분류어 | 의미 | 타입 |
+2026-12-20에 `_BY`를 더하고 뜻을 다시 정했다 (NS-9~NS-16). 그전에는 23개였다. 같은 분류어라도 업무 뜻·단위·정밀도가 다르면 타입이 다를 수 있다.
+
+| 분류어 | 의미 | 타입 (표준 도메인) |
 |---|---|---|
-| `_ID` | 대리 키 | `BIGINT` (PK는 `AUTO_INCREMENT`) |
-| `_NO` | 업무 번호 | `VARCHAR` (`utf8mb4_bin`) |
-| `_CD` | 코드 | `VARCHAR` (`utf8mb4_bin`) |
+| `_ID` | 대리 키 | `BIGINT` (PK는 `AUTO_INCREMENT`). 예외: 관리자 로그인 아이디 `LOGIN_ID`는 문자 |
+| `_NO` | 업무 번호, 전화·계좌·카드번호(평문·마스킹), 문서에 이미 붙은 번호 (NS-12, NS-15) | `VARCHAR` (`utf8mb4_bin`). 문서에 붙은 행 번호는 정수도 된다 |
+| `_CD` | 우리가 정하고 관리하는 코드. 계약으로 받은 고객·영업소 코드 포함 (NS-14) | `VARCHAR` (`utf8mb4_bin`) |
 | `_NM` | 이름 | `VARCHAR` |
 | `_YN` | 여부 | `CHAR(1)` + CHECK |
-| `_AMT` | 원화 금액 | `DECIMAL(15,0)` |
-| `_QTY` | 수량 | `INT` (10자리 이상 `BIGINT`) |
-| `_CNT` | 횟수·건수 | `INT` |
-| `_RT` | 비율 | `DECIMAL(5,2)` 등 |
+| `_AMT` | 금액 | 원화 `DECIMAL(15,0)`, 외화·정밀 원가 `DECIMAL(18,4)` |
+| `_QTY` | 수량 | 정수 `INT` (10자리 이상 `BIGINT`), 자재 소요량 `DECIMAL(12,4)` |
+| `_CNT` | 횟수·건수, 정해서 세는 기간(개월·일·분) (NS-10) | `INT` |
+| `_RT` | 퍼센트 (30 = 30%) (NS-16) | `INT`, `DECIMAL(5,2)` 등 업무 정밀도대로 |
 | `_AT` | 시각 | `DATETIME(6)` (KST) |
-| `_DT` | 일자 (시각 부분 0) | `DATE` |
-| `_CN` | 긴 내용 | `VARCHAR` / `LONGTEXT` (1,000 이상인 긴 글은 `TEXT` 여부를 도메인별로, MY-3 B) |
-| `_URL` | 주소 | `VARCHAR` (`utf8mb4_bin`) |
-| `_ENC` | 암호문 | `VARBINARY(n)`. 예외: 소셜 응답 원문은 `LONGBLOB` (C-49, MY-2 A) |
-| `_HASH` | 해시 값 | 검색용 HMAC·토큰 해시는 `BINARY(32)`, 비밀번호·PIN용 Argon2id는 `VARCHAR(255)` (솔트·파라미터 포함 문자열, C-70) |
-| `_SN` | 순번·정렬 순서 | `INT` |
-| `_VAL` | 단위가 있는 수치 | `INT` / `DECIMAL` |
-| `_VER` | 버전 | `VARCHAR` (`utf8mb4_bin`) |
+| `_DT` | 일자 | `DATE` |
+| `_CN` | 사람이나 외부가 적은 내용: 사유, 메모, 본문, 메시지 (NS-13) | `VARCHAR` / `TEXT` 계열 (MY-3 B) |
+| `_DESC` | 그 행이 무엇인지 풀이하는 설명 (NS-13) | `VARCHAR` |
+| `_URL` | 주소·경로 | `VARCHAR` (`utf8mb4_bin`) |
+| `_ENC` | 암호문 | `VARBINARY(n)`. 큰 값은 `LONGBLOB` (소셜 응답 원문, 분리 보관 원문) (C-49, MY-2 A) |
+| `_HASH` | 해시 값 | 검색용 HMAC·토큰 해시는 `BINARY(32)`, 비밀번호·PIN용 Argon2id는 `VARCHAR(255)` (C-70) |
+| `_SN` | 우리가 매기는 순번·차수·순위 (NS-12) | `INT` |
+| `_VAL` | 다른 분류어에 맞지 않는 값: 단위가 있는 측정값, 시스템 키·토큰·식별 값, 외부 원래 값 (NS-9, NS-10) | 업무별 (숫자·문자) |
+| `_VER` | 버전: 행, 문서·구조, 앱·OS (NS-11) | 행 버전은 정수, 문서·구조는 정수나 문자, 앱·OS는 문자(`utf8mb4_bin`) |
 | `_YM` | 연월 | `VARCHAR(6)` |
 | `_JSON` | JSON 값 | `JSON` |
-| `_IP` | IP 주소 | `VARCHAR` (`utf8mb4_bin`) |
-| `_DESC` | 짧은 설명 | `VARCHAR` |
-| `_ADDR` | 주소 (평문 도로명·지번 주소) | `VARCHAR` (2026-11-23 컬럼 검토 C-76 추가) |
+| `_IP` | IP 주소 | `VARCHAR(45)` (`utf8mb4_bin`) |
+| `_ADDR` | 주소 (평문 도로명·지번 주소) | `VARCHAR` (2026-11-23 C-76) |
+| `_BY` | 행위자 식별 값. 시스템 감사 컬럼(`CREATED_BY`, `UPDATED_BY`, `DELETED_BY`) 전용 (NS-9) | `VARCHAR(100)` |
 
-- 영문 `WITHDRAW`는 1차 이름에서 세 뜻으로 쓰인다: 회원 탈퇴(`MBR_MEMBER.WITHDRAWN_AT`, 회원 상태 `WITHDRAWN`), 반영 전 철회(가격 이력·가격 변경 요청의 `WITHDRAWN_AT`), 청약철회(`WITHDRAWAL_RESTRICTION_CD`, `CUSTOMER_WITHDRAWAL_*`). 1차 물리명은 그대로 두고, 2차 이후 새 칸은 철회를 `REVOKE`, 청약철회를 `CONSUMER_WITHDRAWAL`로 짓는다(회원 탈퇴만 `WITHDRAW`, 2026-12-19 회원 C-307 A).
-- 같은 뜻은 한 이름으로 쓴다 (2026-12-19 1차 8건을 맞춤, 상품 PC-362 A 경위): 관리자 FK는 관리자 PK와 같은 `…_ADMIN_USER_ID`, 취소·반품 수량은 `CANCELED_QTY`·`RETURNED_QTY`, 적용 기간은 `APPLY_START_AT`·`APPLY_END_AT`, 상태 변경 사유는 `STATUS_CHANGE_REASON_CD`, 이력의 원인 칸은 `SOURCE_` 접두, 가입 채널은 `JOIN_CHANNEL_CD`, 처리 일시·관리자는 `PROCESSED_*`.
+- 분류어 바로 앞에 붙여 쓰는 꼴
+  - 측정값은 단위를 적는다: `{단위}_VAL` (`WEIGHT_GRAM_VAL`, `FILE_SIZE_BYTE_VAL`).
+  - 외부가 준 원래 값은 `_RAW_VAL`이다. 우리 코드로 바꾼 값은 `_CD`에 둔다 (NS-14).
+  - 0~1 비율은 `_RATIO_VAL`이다 (NS-16).
+- 전화·계좌·카드번호의 암호문·해시는 본체에 `NUMBER`를 남긴다: `MOBILE_PHONE_NUMBER_ENC` (C-80, NS-15).
+
+### 허용 약어 [확정, NS-8]
+
+테이블·컬럼의 본체는 풀 영단어로 쓰고, 아래 약어만 쓴다. 새 약어는 이 목록에 먼저 올린다.
+
+| 구분 | 약어 |
+|---|---|
+| 업계·기술 | `SKU` `PG` `API` `UTM` `IP` `OS` `PC` `APP` `VIP` `VAT` `FDS` `CI` `MID` `MIME` `HEX` `SHA256` `MD` `NTS` `PII` `WMS` |
+| 단위 | `CM` `KG` `MM` |
+| 공통 | `ADMIN` `MIN` `MAX` `ABS` `HIST` `STAT` `ATTR` `REF`(값 참조) |
+
+- `PREV`, `EVAL`, `CALC`, `ALLOC`, `AUTH`, `BG`, `CS`는 쓰지 않는다. `AUTH`는 C-196에서 이미 쓰지 않기로 했다.
+
+### 표준 단어 [확정, NS-1~NS-7, NS-24~NS-26]
+
+하나의 업무 개념에는 하나의 단어를 쓴다. 컬럼 본체는 단수형이다. `SALES`, `TERMS`, `RIGHTS`, `HOURS`만 예외다.
+
+**업무 대상**
+
+| 단어 | 뜻 | 단어 | 뜻 |
+|---|---|---|---|
+| `MEMBER` | 가입한 회원 | `STYLE` | 상품 디자인 단위 |
+| `CUSTOMER` | 회원·비회원 고객 | `SKU` | 컬러·사이즈별 판매·재고 단위 |
+| `ADMIN_USER` | 관리자 계정 | `PRODUCT` | 상품을 뭉뚱그린 말 (합계, 대표명) |
+| `ACCOUNT` | 로그인 계정, 은행 계좌 | `ORDER` / `ORDER_ITEM` | 주문 / 주문 안의 상품 |
+| `SUPPLIER` | 상품·자재를 공급하는 협력사 | `VENDOR` | 외부 서비스 업체 |
+| `COURIER` | 택배사 | `MOBILE_CARRIER` | 통신사 |
+
+**업무 행위와 상태**
+
+| 단어 | 뜻 |
+|---|---|
+| `CONFIRM` | 확정 (구매 확정, 미수령 확정) |
+| `VERIFY` / `VERIFICATION` | 맞는지 확인. 본인인증, 인증번호, 서명 검증, 포장 확인 |
+| `AUTHENTICATION` | 로그인·결제 과정의 인증 |
+| `REVIEW` / `INSPECT` | 검토·검수 심사 / 실물 검수 |
+| `FAILURE` | 실패의 명사형. 완료된 행위는 `FAILED` |
+| `CANCEL` / `REFUND` | 취소 행위 / 돈을 돌려줌 |
+| `REVOKE` / `REVOCATION` / `REVOKED` | 회수·철회의 동사형 / 명사형 / 완료된 행위. 사유와 시도에는 명사형을 쓴다: `REVOCATION_REASON_CD` |
+| `CONSUMER_WITHDRAWAL` / `WITHDRAW` | 청약철회 / 회원 탈퇴 (2차 이후 새 칸, C-307 A) |
+| `PAYOUT` | 지급. 앞말을 꼭 붙인다: `DEPOSIT_PAYOUT`, `AFFILIATE_PAYOUT` |
+| `RETURN` / `COURIER_RETURN` | 고객 반품 / 배달하지 못해 돌아온 택배 반송 |
+| `RESERVE` / `ALLOCATE` / `COMMITMENT` / `HOLD` | 결제 전 예약 / 결제 후 할당 / 둘을 합친 재고 확보 / 진행 보류 |
+| `SHIPMENT`·`SHIPPED` / `DELIVERY` | 출고 / 고객 배송. 기한 앞은 `SHIP`. `SHIPPING`은 쓰지 않는다 |
+| `CARGO_SHIPMENT` | 해외 생산품 선적 (출고와 다름) |
+| `INBOUND`·`OUTBOUND` / `RECEIPT` / `PICKUP` | 재고 방향 / 창고 입고 작업 / 회수 |
+| `PROMISED` / `AGREED` | 고객에게 한 약속 / 동의·합의 |
+| `EXPECTED` / `PLANNED` / `SCHEDULED` / `TARGET` | 예상 / 계획 / 예약 실행 / 목표 |
+
+### 테이블 이름 구조 [확정, NS-17, NS-18, NS-24]
+
+`{접두어}_{업무 대상}_{세부 개념}_{유형}` 순서로 쓰고 유형 단어는 끝에 둔다. 이름에 `MASTER`를 쓰지 않고, 단순 매핑 테이블은 두 엔티티 이름을 잇는다 (`SYS_ADMIN_ROLE_PERMISSION`).
+
+| 유형 | 뜻 | 패턴·예 |
+|---|---|---|
+| `DETAIL` | 본체와 1:1로 나눈 상세. `SUPPLEMENT`(부가), `CONTENT`, `PROCESSING`도 1:1이며 담는 내용으로 이름 붙인다 | `ORD_ORDER_DETAIL` |
+| `ITEM` / `LINE` | 주문·배송의 구성 상품 / 발주·입고·작업 문서의 명세 줄 | `ORD_ORDER_ITEM` |
+| `STATUS_HIST` | 상태 이력. 대상을 꼭 넣고, 대상 없는 이름은 범용 `SYS_STATUS_HIST`만 쓴다 | `ORD_ORDER_ITEM_STATUS_HIST` |
+| `CHANGE_HIST` / `HIST` | 변경 전·후 이력 / 버전·적용 기간 이력 | `MBR_MEMBER_GRADE_CHANGE_HIST` / `PRD_PRICE_HIST` |
+| `LOG` | 시스템 실행·접근·외부 연동 기록 | `SYS_ADMIN_ACTION_LOG` |
+| `EVENT` / `RECORD` | 사건 자체의 내용을 담는 행 / 변경과 메모를 함께 담는 처리 기록 | `INV_STOCK_COMMITMENT_EVENT` / `ORD_ORDER_RECORD` |
+| `LEDGER` | 증감 거래와 정정 | `INV_STOCK_LEDGER` |
+| `STAT` / `SNAPSHOT` | 집계 / 특정 시점의 복사본. 주기가 있으면 유형 앞에 적는다 | `PRD_SALES_DAILY_STAT`, `INV_STOCK_SNAPSHOT` |
+| `REQUEST` / `RUN` | 처리할 요청 / 실행 1회 | `PAY_REFUND_REQUEST` / `INV_RECONCILIATION_RUN` |
+| `INBOX` / `OUTBOX` | 외부에서 받은 이벤트 / 나중에 처리할 변경 신호 | `PAY_PG_WEBHOOK_INBOX` |
+| `PLAN` / `STANDARD` / `EXCEPTION` / `SETTING` / `ARCHIVE` | 예정 / 기준 / 예외 / 설정 / 분리 보관 | `INV_INBOUND_PLAN` |
+
+- **`DLV_SHIPMENT_STATUS_HIST`의 정의 (NS-18).** 출고 업무의 상태 이력이다. 여기서 `SHIPMENT`는 출고 요청(`DLV_SHIPMENT_REQUEST`)과 실제 출고(`DLV_SHIPMENT`)를 아우르는 업무 이름이다. 행마다 `SHIPMENT_REQUEST_ID`와 `SHIPMENT_ID` 중 정확히 하나만 채운다. 운송장 상태와 회수는 담지 않는다. 지금 물리명은 `DLV_STATUS_HIST`이고 아직 바꾸지 않았다.
+- 상태 이력의 대상은 엔티티 이름이 기본이다. 요청과 실행을 함께 기록하는 테이블만 업무 이름을 쓰고(`DLV_PICKUP_STATUS_HIST`도 같음), 설명에 대상을 모두 적는다.
+
+### 컬럼 이름 구조 [확정, NS-19~NS-25]
+
+`{수식어}_{업무 대상}_{세부 개념·행위}_{분류어}` 순서로 쓴다.
+
+**참조와 행위자**
+
+| 경우 | 패턴 | 예 |
+|---|---|---|
+| 일반 FK | 참조하는 PK와 같은 이름 | `MEMBER_ID` |
+| 역할 FK | `{역할}_{PK}` | `PARENT_BRAND_ID` |
+| 원본·원인·대상 | `ORIGINAL_` / `SOURCE_` / `TARGET_` | `SOURCE_SHIPMENT_ID`, `SOURCE_INQUIRY_ID` |
+| 테이블명과 짝인 대상 행 | `TARGET_TABLE_NM` + `TARGET_ROW_ID` | 범용 이력 |
+| 행위를 한 관리자 | `{과거분사}_BY_ADMIN_USER_ID` (NS-20) | `APPROVED_BY_ADMIN_USER_ID`, `PROCESSED_BY_ADMIN_USER_ID` |
+| 담당·역할 관리자 | `{역할 명사}_ADMIN_USER_ID` | `RESPONSIBLE_ADMIN_USER_ID`, `OWNER_ADMIN_USER_ID` |
+| 행위를 받은 관리자 | `TARGET_ADMIN_USER_ID` | 권한 변경 이력 |
+
+**시각과 기한**
+
+| 단어 | 뜻 | 예 |
+|---|---|---|
+| `{과거분사}_AT` | 실제로 일어난 시각 | `SHIPPED_AT` |
+| `START` / `END` | 정해 둔 기간. 가격·기준값의 적용 기간은 `APPLY_START`/`APPLY_END` | `SALE_START_AT` |
+| `STARTED` / `ENDED` | 실제로 시작·끝난 시각 | `FIRST_SALE_STARTED_AT` |
+| `VALID_FROM` / `VALID_TO` | 권한·인증의 효력 기간 | `VALID_FROM_AT` |
+| `DUE` | 돈·물건·서류 등을 이행해야 하는 기한 (법정 기한 포함) | `REFUND_DUE_DT`, `PAYMENT_DUE_AT` |
+| `DEADLINE` | 신청·통지·반영 같은 절차의 최종 마감. 지났다고 반드시 권리를 잃거나 접수가 안 되는 것은 아니다. 지난 뒤의 처리는 컬럼 설명에 적는다 | `APPLY_DEADLINE_AT` |
+| `CUTOFF` | 포함 여부를 가르는 기준 시각 | `COMPARISON_CUTOFF_AT` |
+| `UNTIL` | 이때까지 허용하거나 보존 | `RETAIN_UNTIL_AT` |
+| `EXPIRES` / `EXPIRED` | 만료될 시각 / 만료 처리한 시각 | `TOKEN_EXPIRES_AT` / `EXPIRED_AT` |
+
+- 기한·기간 단어는 업무 뜻에 따라 고르고, 뜻이 같을 때만 하나로 맞춘다 (NS-22).
+
+**값의 시점**
+
+| 단어 | 뜻 | 예 |
+|---|---|---|
+| `BEFORE` / `AFTER` | 한 번의 변경에서 전과 후 | `BEFORE_STATUS_CD` |
+| `PREVIOUS` / `NEXT` | 바로 앞 / 다음의 행·버전·값 | `PREVIOUS_PASSWORD_HASH` |
+| `INITIAL` / `CURRENT` | 처음 정한 값 / 지금 값 | `INITIAL_PLANNED_QTY` |
+| `FIRST` / `LAST` | 처음 / 마지막으로 일어난 시각·순서 | `FIRST_RECEIVED_AT` |
+| `RECENT` | 최근 n일처럼 기간으로 모은 값 | `RECENT_30_DAY_SALES_QTY` |
+
+- `NEW`는 "신규"(신규 회원 등)에만 쓴다.
+- **사본 (NS-23).** 원본 이름을 그대로 쓰고 논리명에 "주문 당시"처럼 시점을 적는다. 주문처럼 테이블 전체가 사본이면 `SNAPSHOT_`을 붙이지 않는다. 같은 테이블에 같은 항목의 현재 값과 과거 시점의 복사 값이 함께 있을 때만 `SNAPSHOT_`을 앞에 붙일 수 있다 (`GRADE_CD`와 `SNAPSHOT_GRADE_CD`). 변경 전·후와 직전 값에는 쓰지 않는다.
+- 캐시 컬럼은 이름에 표시하지 않고 논리명과 `…_CACHE_UPDATED_AT`으로 알린다.
+- 단가와 줄 합계는 논리명의 "(1개)"·"(줄 합계)"로 구분한다 (OC-384 B).
+
+### 기존 결정과의 관계
+
+- 영문 `WITHDRAW`는 1차 이름에서 세 뜻으로 쓰인다: 회원 탈퇴(`MBR_MEMBER.WITHDRAWN_AT`, 회원 상태 `WITHDRAWN`), 반영 전 철회(가격 이력·가격 변경 요청의 `WITHDRAWN_AT`), 청약철회(`WITHDRAWAL_RESTRICTION_CD`, `CUSTOMER_WITHDRAWAL_*`). 1차 물리명은 그대로 두고, 2차 이후 새 칸은 철회를 `REVOKE`, 청약철회를 `CONSUMER_WITHDRAWAL`로 짓는다(회원 탈퇴만 `WITHDRAW`, 2026-12-19 회원 C-307 A). [보완, NS-26] 철회 단어는 문법에 따라 `REVOKE`/`REVOCATION`/`REVOKED`로 나눈다. [보완, NS-3] 예치금 출금은 `PAYOUT`을 쓴다.
+- 같은 뜻은 한 이름으로 쓴다 (2026-12-19 1차 8건을 맞춤, 상품 PC-362 A 경위): 관리자 FK는 관리자 PK와 같은 `…_ADMIN_USER_ID`, 취소·반품 수량은 `CANCELED_QTY`·`RETURNED_QTY`, 적용 기간은 `APPLY_START_AT`·`APPLY_END_AT`, 상태 변경 사유는 `STATUS_CHANGE_REASON_CD`, 이력의 원인 칸은 `SOURCE_` 접두, 가입 채널은 `JOIN_CHANNEL_CD`, 처리 일시·관리자는 `PROCESSED_*`. [변경, NS-20] 이 가운데 처리 관리자의 표준 이름은 `PROCESSED_BY_ADMIN_USER_ID`로 바뀌었다(재고 예외의 지금 물리명은 그대로). 나머지는 유지한다.
+- 분류어는 선행결정 3과 C-76의 23개에서 24개가 되었고(NS-9), `_VER`·`_NO`·`_VAL`·`_CNT`·`_CN`·`_DESC`·`_RT`의 뜻을 다시 정했다(NS-10~NS-16). 배송 DC-70의 "`_BY`는 분류어가 아니다"는 감사 컬럼에 한해 바뀌었다.
+- 행 버전의 표준 이름은 `ROW_VER`다(NS-11). 상품 PC-30 등의 `ROW_VERSION_NO`는 기능이 같고 이름 표준만 바뀌었다.
+- 결정별 관계 전체는 명명규칙 결정 기록 2장에 있다. 기존 결정 기록의 원문은 고치지 않았다.
 - `VARCHAR(n)`의 n은 글자 수다(Oracle `VARCHAR2(n)`은 바이트). 2026-12-03 변환에서는 숫자를 그대로 옮겼고, 한글이 들어가는 컬럼은 바이트 수 ÷ 3(올림)으로 줄인다(MY-3 B, 한글 컬럼 목록 확인 뒤 반영).
 
 ## 4. 키 전략 [확정]
@@ -270,4 +404,5 @@
 | 삭제와 보존 | 논리 삭제, 물리 삭제, 사용 중지(`USE_YN`), 비식별화, 파기 |
 | 개인정보 | 암호문(`_ENC`), 검색 해시(`_HASH`), 마스킹 |
 | 설계 패턴 | 스냅샷, 캐시 컬럼, 원장, 이력(`_HIST`), 로그(`_LOG`) |
+| 명명 표준 (2026-12-20) | 표준 단어, 분류어, 허용 약어, 행위자 FK, 기한·기간 단어, 값의 시점, 사본 (NS-1~NS-26) |
 | 주문 도메인 추가 (2026-11-25) | GLOBAL 인덱스(Oracle 전용, MySQL에는 없음), 함수 기반 인덱스(MySQL 함수 인덱스), 가상 컬럼(MySQL 생성 컬럼), 파티션 제거 |

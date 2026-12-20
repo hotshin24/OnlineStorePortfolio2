@@ -57,6 +57,7 @@ tools/pdfgen/build.sh /tmp/pdfout --install  # docs/pdf/의 PDF 6개를 덮어�
 | `dbms/` | `build.py <폴더>` DB 전환 결정 HTML (원문 `decision.txt`, 형식은 `scope/`와 같음) | `docs/pdf/결정/DB전환결정/DB전환결정_<번호>_제목.pdf` (번호 두 자리, `MY-01`) |
 | `impl/` | `build.py <폴더>` 구현 결정 HTML (원문 `decision.txt`, 형식은 `dbms/`와 같음, 2026-12-05 IM-9 A) | `docs/pdf/결정/구현결정/구현결정_<번호>_제목.pdf` (번호 두 자리, `IM-01`) |
 | `dgrp/` | `build.py <폴더>` 도메인 통합 결정 HTML (2026-12-06 DG-1~DG-8, 원문 `decision.txt`, DG-1 재확인 원문 `reconfirm.txt`, 형식은 `impl/`와 같음, 대화 안의 다른 표는 "열 이름 값;" 문장으로) | `docs/pdf/결정/도메인통합결정/도메인통합결정_DG-NN_제목.pdf` (Chrome) |
+| `naming/` | `build.py <출력.html>` 공통 명명 정책 결정 기록 (2026-12-20 NS-1~NS-26, 질문·답 원문 `orig/*.md`, 고른 안·확정 내용 `D`, 기존 결정과의 관계 `REL`). PDF는 `swift tools/pdfgen/util/wkpdf.swift <html> <pdf> landscape 12 12` | `docs/pdf/결정/명명규칙결정/명명규칙_결정기록.pdf` |
 
 - 실행 순서가 중요하다. `cmm.py`가 만든 `code_ids.json`을 `cols/render.py`가 읽는다.
 - 코드 값을 추가하면 가상 CODE_ID가 밀릴 수 있다. 생성 후 `code_ids.json`을 이전 것과 비교한다.

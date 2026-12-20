@@ -37,12 +37,14 @@ DB = [
   '`MEMBER_NO` (M + 숫자 10자리), `ORDER_NO`'),
  ('WITHDRAW', '탈퇴 · 철회 · 청약철회 (세 뜻)', 'Withdraw',
   '1차 물리명에서 같은 영어 단어가 세 뜻으로 쓰인다: 회원 탈퇴, 가격 행·가격 변경 요청의 반영 전 철회, 청약철회. 물리명은 그대로 두고 뜻은 테이블로 가린다.',
-  '2차 이후 새 칸은 철회 `REVOKE`, 청약철회 `CONSUMER_WITHDRAWAL`로 짓고 `WITHDRAW`는 회원 탈퇴에만 쓴다 (회원 C-307 A, 2026-12-19).',
+  '2차 이후 새 칸은 철회 `REVOKE`, 청약철회 `CONSUMER_WITHDRAWAL`로 짓고 `WITHDRAW`는 회원 탈퇴에만 쓴다 (회원 C-307 A, 2026-12-19). '
+  '철회 단어는 문법에 따라 `REVOKE`/`REVOCATION`/`REVOKED`로 나누고, 예치금 출금은 `PAYOUT`을 쓴다 (NS-26, NS-3).',
   '`MBR_MEMBER.WITHDRAWN_AT`(탈퇴 확정), `PRD_PRICE_HIST.WITHDRAWN_AT`(반영 전 철회), `ORD_ORDER_ITEM.WITHDRAWAL_RESTRICTION_CD`(청약철회 제한), `CUSTOMER_WITHDRAWAL_RETURN`(청약철회 반품)'),
  ('같은 뜻 한 이름', '물리명 통일 규칙', 'One Name per Meaning',
   '같은 뜻의 컬럼은 테이블이 달라도 같은 물리명을 쓴다. 이름만 보고 조인하거나 화면 문구를 옮길 때 실수를 막는다.',
   '2026-12-19 1차 8건을 맞췄다 (상품 PC-362 A 경위): 관리자 FK `…_ADMIN_USER_ID`, 취소·반품 수량 `CANCELED_QTY`·`RETURNED_QTY`, 적용 기간 `APPLY_*_AT`, '
-  '상태 변경 사유 `STATUS_CHANGE_REASON_CD`, 원인 칸 `SOURCE_` 접두, 가입 채널 `JOIN_CHANNEL_CD`, 처리 `PROCESSED_*`. 결정 기록 원문에는 옛 이름이 남아 있다.',
+  '상태 변경 사유 `STATUS_CHANGE_REASON_CD`, 원인 칸 `SOURCE_` 접두, 가입 채널 `JOIN_CHANNEL_CD`, 처리 `PROCESSED_*`. 결정 기록 원문에는 옛 이름이 남아 있다. '
+  '이 가운데 처리 관리자의 표준 이름은 2026-12-20 NS-20으로 `PROCESSED_BY_ADMIN_USER_ID`가 되었다(지금 물리명은 그대로).',
   '`INV_STOCK_EXCEPTION.PROCESSED_ADMIN_USER_ID` → `SYS_ADMIN_USER.ADMIN_USER_ID`, `PAY_PG_SETTING.APPLY_START_AT`'),
  ('공유 PK', '공유 기본 키', 'Shared Primary Key',
   '1:1 자식 테이블이 부모의 PK를 자기 PK이자 FK로 그대로 쓰는 방식. 부모 1행에 자식은 최대 1행이다.',
@@ -338,6 +340,81 @@ DB = [
   '재고 → SCM: 리오더 기준 도달 예외를 받아 발주 판단'),
 ]),
 ]
+
+DB.append(('명명 표준 (NS-1~NS-26)', [  # 2026-12-20 공통 명명 정책. 근거는 naming/build.py, 규칙은 docs/db/00_conventions.md 3장
+ ('분류어', '이름 끝에 붙는 값의 종류', 'Classifier Suffix',
+  '컬럼 이름 맨 끝에서 값의 종류를 알리는 약어. 같은 분류어라도 업무 뜻과 정밀도가 다르면 타입이 다를 수 있다.',
+  '24개다. 2026-12-20에 감사 컬럼 전용 `_BY`를 더했다 (NS-9, 그전 23개는 선행 3·회원 C-76).',
+  '`_ID`, `_NO`, `_CD`, `_AMT`, `_AT`, `_BY`'),
+ ('허용 약어', '본체에 쓸 수 있는 약어 목록', 'Allowed Abbreviation',
+  '테이블·컬럼 본체는 풀 영단어로 쓰고, 목록에 있는 약어만 예외로 쓴다.',
+  '목록은 공통 설계 규칙 3장에 있고 새 약어는 목록에 먼저 올린다 (NS-8). 64자를 넘는 제약·인덱스 이름용 약어 사전(MY-6 A)은 컬럼 이름에 쓰지 않는다.',
+  '`SKU`, `PG`, `UTM` 허용 / `PREV`, `CALC`, `AUTH` 금지'),
+ ('_NO · _SN', '번호와 순번', 'Number, Sequence Number',
+  '`_NO`는 업무 번호, 전화·계좌·카드번호, 문서에 이미 붙은 번호다. `_SN`은 우리가 매기는 순번·차수·순위다.',
+  '전화·계좌번호의 평문·마스킹 값도 `_NO`로 끝내고, 암호문은 `…_NUMBER_ENC`로 둔다 (NS-12, NS-15).',
+  '`ORDER_NO`, `AFTER_SERVICE_PHONE_NO` / `MARKDOWN_ROUND_SN`'),
+ ('_CN · _DESC', '적은 내용과 풀이', 'Content, Description',
+  '`_CN`은 사람이나 외부가 적은 내용(사유, 메모, 메시지), `_DESC`는 그 행이 무엇인지 풀이하는 설명이다.',
+  '길이가 아니라 뜻으로 가른다 (NS-13).', '`REJECT_REASON_CN` / `ROLE_DESC`'),
+ ('_CD · _RAW_VAL', '우리 코드와 외부 원래 값', 'Code, Raw Value',
+  '`_CD`는 우리가 정하고 관리하는 코드, `_RAW_VAL`은 외부가 준 값을 그대로 둔 것이다.',
+  '계약으로 받은 고객·영업소 코드는 `_CD`를 유지한다 (NS-14).', '`CARD_COMPANY_CD` / `PG_CARD_COMPANY_RAW_VAL`'),
+ ('_VAL · _CNT', '값과 셈', 'Value, Count',
+  '`_CNT`는 횟수·건수와 정해서 세는 기간(개월·일·분), `_VAL`은 측정한 값과 다른 분류어에 맞지 않는 값이다.',
+  '측정값은 이름에 단위를 적는다: `{단위}_VAL` (NS-9, NS-10). 소수가 있는 일수도 `_VAL`이다 (재고 IC-460).',
+  '`RUN_RETENTION_MONTH_CNT` / `WEIGHT_GRAM_VAL`'),
+ ('_RT · _RATIO_VAL', '퍼센트와 0~1 비율', 'Percent, Ratio',
+  '`_RT`는 항상 퍼센트(30 = 30%)이고 0~1 비율은 `_RATIO_VAL`이다.',
+  '이름만 보고 100배 틀리지 않게 나눴다 (NS-16).', '`DISCOUNT_RT` 10 = 10%'),
+ ('_VER', '버전', 'Version',
+  '행, 문서·구조, 앱·OS의 버전. 정수와 문자를 모두 쓴다.',
+  '모든 버전의 표준이다 (NS-11). 1차에는 `ROW_VERSION_NO`가 아직 남아 있다.', '`ROW_VER`, `CONTENT_SCHEMA_VER`, `OS_VER`'),
+ ('행위자 FK', '행위를 한 관리자 칸', 'Actor Foreign Key',
+  '누가 했는지를 가리키는 관리자 FK. 행위를 받은 관리자와 헷갈리지 않게 `BY`를 넣는다.',
+  '행위 = `{과거분사}_BY_ADMIN_USER_ID`, 담당·역할 = `{역할 명사}_ADMIN_USER_ID`, 행위를 받은 쪽 = `TARGET_ADMIN_USER_ID` (NS-20). 이름 끝의 분류어 `_BY`와는 다르다.',
+  '`APPROVED_BY_ADMIN_USER_ID` / `RESPONSIBLE_ADMIN_USER_ID`'),
+ ('DUE', '이행 기한', 'Due',
+  '돈·물건·서류 등을 이행해야 하는 기한. 법정 기한도 들어간다.',
+  '`DEADLINE`과 뜻이 다르므로 바꿔 쓰지 않는다 (NS-25).', '`REFUND_DUE_DT`(법정 환급 기한), `PAYMENT_DUE_AT`'),
+ ('DEADLINE', '절차의 최종 마감', 'Deadline',
+  '신청·통지·반영 같은 절차의 최종 마감. 지났다고 반드시 권리를 잃거나 접수가 안 되는 것은 아니다.',
+  '지난 뒤 어떻게 처리하는지는 컬럼 설명에 적는다 (NS-25).', '`PRD_PRICE_END_CHANGE.APPLY_DEADLINE_AT`(지나면 반영하지 않음)'),
+ ('CUTOFF · UNTIL', '기준 시각과 허용 한계', 'Cutoff, Until',
+  '`CUTOFF`는 포함 여부를 가르는 기준 시각, `UNTIL`은 이때까지 허용하거나 보존한다는 뜻이다.',
+  '뜻이 같을 때만 다른 기한 단어와 맞춘다 (NS-22).', '`COMPARISON_CUTOFF_AT` / `RETAIN_UNTIL_AT`'),
+ ('기간 단어', 'START/END, STARTED/ENDED, VALID_FROM/TO', 'Period Words',
+  '`START`/`END`는 정해 둔 기간, `STARTED`/`ENDED`는 실제로 시작·끝난 시각, `VALID_FROM`/`VALID_TO`는 권한·인증의 효력 기간이다.',
+  '가격·기준값의 적용 기간은 `APPLY_START`/`APPLY_END`다 (NS-22).', '`SALE_START_AT` / `FIRST_SALE_STARTED_AT` / `VALID_FROM_AT`'),
+ ('값의 시점', 'BEFORE/AFTER, PREVIOUS, INITIAL, FIRST', 'Point-in-Time Words',
+  '`BEFORE`/`AFTER`는 한 변경의 전·후, `PREVIOUS`는 바로 앞 행·값, `INITIAL`은 처음 정한 값, `FIRST`는 처음 일어난 시각·순서, `ORIGINAL`은 원본 행이다.',
+  '`NEW`는 "신규"에만 쓴다 (NS-21).', '`BEFORE_STATUS_CD`, `INITIAL_PLANNED_QTY`, `FIRST_RECEIVED_AT`'),
+ ('SNAPSHOT_', '현재 값과 함께 있는 과거 사본', 'Snapshot Prefix',
+  '같은 테이블에 같은 항목의 현재 값과 과거 시점의 복사 값이 함께 있을 때만 붙일 수 있는 앞말.',
+  '주문처럼 테이블 전체가 사본이면 붙이지 않고 원본 이름을 쓰며, 논리명에 시점을 적는다 (NS-23).', '`GRADE_CD`와 `SNAPSHOT_GRADE_CD` (설명용 예)'),
+ ('CONFIRM · VERIFY', '확정과 확인', 'Confirm, Verify',
+  '`CONFIRM`은 확정, `VERIFY`는 맞는지 확인이다. 검토·심사는 `REVIEW`, 실물 검수는 `INSPECT`다.',
+  '한글 "확인"을 `CONFIRM`으로 옮기지 않는다 (NS-1).', '`PURCHASE_CONFIRMED_AT` / `PACK_VERIFIED_AT`'),
+ ('VERIFICATION · AUTHENTICATION', '본인·값 확인과 인증 절차', 'Verification, Authentication',
+  '사람·연락처·값이 맞는지 확인하는 것은 `VERIFICATION`, 로그인·결제 과정의 인증은 `AUTHENTICATION`이다.',
+  '본인인증과 인증번호는 `VERIFICATION`이다 (NS-2).', '`SYS_VERIFICATION_CODE` / `PAY_PAYMENT_PROCESSING.AUTHENTICATED_AT`'),
+ ('REVOKE · REVOCATION · REVOKED', '회수·철회의 세 형태', 'Revoke, Revocation, Revoked',
+  '차례로 동사형, 명사형, 완료된 행위다.',
+  '문법적 역할에 따라 나눠 쓰고, 회수·철회의 사유와 시도에는 명사형을 쓴다 (NS-26).', '`REVOCATION_REASON_CD`, `REVOKED_AT`'),
+ ('RETURN · COURIER_RETURN', '반품과 반송', 'Return, Courier Return',
+  '`RETURN`은 고객이 돌려보낸 반품, `COURIER_RETURN`은 배달하지 못해 돌아온 택배다.',
+  '수량을 잘못 합치지 않게 나눴다 (NS-4). 1차 운송장 상품의 `RETURNED_QTY`는 반송인데 아직 이름을 바꾸지 않았다.', '주문 `RETURNED_QTY`(반품)'),
+ ('COURIER · MOBILE_CARRIER', '택배사와 통신사', 'Courier, Mobile Carrier',
+  '택배사는 `COURIER`, 통신사는 `MOBILE_CARRIER`다.', '`CARRIER`만 따로 쓰지 않는다 (NS-5).', '`COURIER_RATE_ID` / `MOBILE_CARRIER_CD`'),
+ ('SHIPMENT · DELIVERY', '출고와 고객 배송', 'Shipment, Delivery',
+  '`SHIPMENT`는 창고에서 나가는 출고, `DELIVERY`는 고객에게 가는 배송이다.',
+  '`SHIPPING`은 쓰지 않는다 (NS-6). 상태 이력 `DLV_SHIPMENT_STATUS_HIST`의 `SHIPMENT`는 출고 요청과 실제 출고를 아우르는 업무 이름이다 (NS-18, 지금 물리명은 `DLV_STATUS_HIST`).',
+  '`SHIPPED_AT` / `DELIVERY_FEE_AMT`'),
+ ('PROMISED · AGREED', '약속과 동의', 'Promised, Agreed',
+  '`PROMISED`는 고객에게 한 약속, `AGREED`는 동의·합의다.', '공급일 약속은 `PROMISED`로 쓴다 (NS-7).', '`CURRENT_PROMISED_SUPPLY_DT` / `AGREED_YN`'),
+ ('PAYOUT', '지급', 'Payout',
+  '돈을 지급하는 일. 누구의 무엇인지 앞말을 꼭 붙인다.', '예치금 출금도 이 단어를 쓴다. 단독으로는 쓰지 않는다 (NS-3).', '`DEPOSIT_PAYOUT`, `AFFILIATE_PAYOUT`'),
+]))
 
 BIZ = [
 ('결제', [
@@ -1273,14 +1350,14 @@ def il(s):
 
 def main(kind, out):
     title, note, chs = DOCS[kind]
-    day = {'db': '2026-12-19'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-19 WITHDRAW, 회원 C-307 A)
+    day = {'db': '2026-12-20'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-19 WITHDRAW, 회원 C-307 A)
     terms = [t for _, rows in chs for t in rows]
     names = [t[0] for t in terms]
     assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
     b = [f'<h1>{title}</h1>',
          f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · {day} 기준 · 용어 {len(terms)}개 · 생성: tools/pdfgen/glossary/gen.py</div>',
          f'<div class="box">{il(note)} "이 프로젝트 규칙" 칸은 확정한 결정만 인용하고, 괄호 안 번호는 근거 결정이다 '
-         '(숫자만 있으면 회원 도메인 결정, "C-"는 회원 컬럼 검토, "선행"은 선행 결정, "규칙"은 지시 규칙, 그 밖에는 도메인 이름을 붙였다).</div>',
+         '(숫자만 있으면 회원 도메인 결정, "C-"는 회원 컬럼 검토, "선행"은 선행 결정, "규칙"은 지시 규칙, ' + ('"NS-"는 공통 명명 정책, ' if kind == 'db' else '') + '그 밖에는 도메인 이름을 붙였다).</div>',
          '<div class="toc">' + ''.join(f'<div><b>{i}. {il(c)}</b> ' + ', '.join(il(t[0]) for t in rows) + '</div>'
                                        for i, (c, rows) in enumerate(chs, 1)) + '</div>']
     for i, (c, rows) in enumerate(chs, 1):
