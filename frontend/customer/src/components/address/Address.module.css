@@ -1,0 +1,42 @@
+/* 공용 배송지 칸 (체크아웃 배송지와 주소록 추가·수정 창, 구현 IM-955 A). 배치만 두고 모양은 공용 Field·ListboxSelect */
+.grid2 {
+  display: grid;
+}
+
+@media (min-width: 768px) {
+  .grid2 {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--sp20);
+  }
+}
+
+.zipRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp10);
+  align-items: start;
+}
+
+.select {
+  margin-bottom: var(--sp35);
+}
+
+.btnLine {
+  composes: btn line from "../ui/Button.module.css";
+  height: 47px;
+  line-height: 45px;
+}
+
+.textLink {
+  composes: textLink from "../ui/Form.module.css";
+}
+
+/* 우편번호 창: 데모 창 모양에 높이만 */
+.postcode {
+  width: min(500px, calc(100vw - 40px));
+}
+
+.postcodeFrame {
+  height: 460px;
+  border: 1px solid var(--c-text);
+}

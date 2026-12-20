@@ -17,7 +17,7 @@ export const site = {
     "본 사이트는 학습용 포트폴리오이며 실제 결제·개인정보 수집이 이루어지지 않습니다.",
   ],
   customerService: [
-    { label: "Track Your Order", href: "/account/orders" },
+    { label: "Track Your Order", href: "/track-order" },
     { label: "Shipping & Returns", href: "/shipping-returns" },
     { label: "Contact", href: "/customer-service" },
   ],
@@ -29,7 +29,7 @@ export const site = {
   ],
   legal: [
     { label: "Terms & Conditions", href: "/terms" },
-    { label: "Privacy Policy", href: "/privacy" },
+    { label: "Privacy & Cookies Policy", href: "/privacy" },
   ],
 } as const;
 

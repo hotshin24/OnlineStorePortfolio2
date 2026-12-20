@@ -14,6 +14,8 @@ ONLY = {'sys': ('SYS_STATUS_HIST', 'SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG'
 # 같은 V 파일에 이어 붙이는 다른 단일 출처의 1차 테이블: 통계(stat)는 운영 기반 묶음 안의 부라 시스템 V4에 (구현 IM-213 A)
 EXTRA = {'sys': [('stat', ('SYS_STAT_DAILY_SALES', 'SYS_STAT_DAILY_MEMBER')),
                  ('ntf', ('SYS_NOTIFICATION_TEMPLATE', 'SYS_NOTIFICATION_SEND'))]}  # 알림 2개 (구현 IM-226 A, 템플릿을 먼저: 발송 복합 FK)
+# 클레임 4개는 주문 V9에 이어 붙이고 대응 파일은 따로 sql_CLM.py (2026-12-20 클레임 CL-107 A, 차수-20). 세 번째 칸 = 대응 파일 접두어
+EXTRA['ord'] = [('clm', ('CLM_CLAIM', 'CLM_CLAIM_ITEM', 'CLM_CLAIM_STATUS_HIST', 'CLM_CLAIM_SETTLEMENT'), 'CLM')]
 LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A). 관리자·공통코드는 도메인 통합으로 SYS_ 이름이지만 1차 DDL에 있어 FK를 건다
 
 TS = 'DATETIME(6)'
@@ -84,13 +86,14 @@ def load_all():
             t['sys'] = (pii if t.get('pii') else []) + SYS + (DEL if t.get('ldel') else [])
             t['dom'] = pre
             ts.append(t)
-        for xf, names in EXTRA.get(folder, []):
+        for xe in EXTRA.get(folder, []):
+            xf, names = xe[0], xe[1]
             xm = _load(xf); xby = {t['t']: t for t in xm.T}
             for name in names:
                 assert str(xm.PHASE.get(name, '2차')).startswith('1차'), (xf, name)
                 t = dict(xby[name]); t['biz'] = biz_cols(t)
                 t['sys'] = (PII if t.get('pii') else []) + SYS + (DEL if t.get('ldel') else [])
-                t['dom'] = pre; t['_codes'] = getattr(xm, 'CODES', {})
+                t['dom'] = xe[2] if len(xe) > 2 else pre; t['_codes'] = getattr(xm, 'CODES', {})
                 ts.append(t)
         res.append((pre, folder, m, ts))
     return res

@@ -52,8 +52,8 @@ def ddl_tables():
     return out
 
 
-DOM = {'MBR': 'cmm', 'PRD': 'prd', 'DLV': 'dlv', 'ORD': 'ord', 'PAY': 'pay', 'INV': 'inv', 'SCM': 'wms'}
-OWN = {'cmm': 'MBR', 'prd': 'PRD', 'dlv': 'DLV', 'ord': 'ORD', 'pay': 'PAY', 'inv': 'INV', 'wms': 'SCM', 'common': 'SYS', 'adm': 'SYS', 'sys': 'SYS', 'bat': 'SYS', 'ntf': 'SYS', 'stat': 'SYS'}
+DOM = {'MBR': 'cmm', 'PRD': 'prd', 'DLV': 'dlv', 'ORD': 'ord', 'PAY': 'pay', 'INV': 'inv', 'SCM': 'wms', 'CLM': 'clm'}
+OWN = {'cmm': 'MBR', 'prd': 'PRD', 'dlv': 'DLV', 'ord': 'ORD', 'pay': 'PAY', 'inv': 'INV', 'wms': 'SCM', 'common': 'SYS', 'adm': 'SYS', 'sys': 'SYS', 'bat': 'SYS', 'ntf': 'SYS', 'stat': 'SYS', 'clm': 'CLM'}
 def dom_of(t):
     if not t.startswith('SYS_'): return DOM[t[:3]]
     if t.startswith('SYS_CODE'): return 'common'
@@ -70,7 +70,8 @@ COL_GROUP = {
 # 사용 컬럼 행(컬럼마다 그룹 하나, CM-13 A)을 두지 않는다. 저장 때 앱이 그 체계 그룹으로 확인한다 (상품 결정 3 B, 구현 IM-566 A)
 # 상태 이력과 컬럼 이름만 같은 두 로그: 데이터 변경 로그의 대상은 DATA_CHANGE_TARGET의 ATTR1(SY-5 A, SY-6 A), 관리자 작업 로그는 작업한 테이블 아무거나(SY-7 A)라
 # STATUS_HIST_TARGET의 사용 컬럼이 아니다 (2026-12-17 1차 통합 점검에서 매일 검증 UNKNOWN_CODE_VALUE 거짓 위반으로 찾음)
-SKIP_COLS = {('PRD_SKU', 'SIZE_CD'), ('SYS_DATA_CHANGE_LOG', 'TARGET_TABLE_NM'), ('SYS_ADMIN_ACTION_LOG', 'TARGET_TABLE_NM')}
+SKIP_COLS = {('MBR_DELIVERY_ADDRESS', 'SIGUNGU_CD'),  # 시군구는 법정동 코드 앞 5자리 생성 컬럼, 값 목록이 외부 표준(C-228 B)이라 시드 없음 (주문 칸과 같음, C-311 A)
+             ('PRD_SKU', 'SIZE_CD'), ('SYS_DATA_CHANGE_LOG', 'TARGET_TABLE_NM'), ('SYS_ADMIN_ACTION_LOG', 'TARGET_TABLE_NM')}
 # 컬럼이 없는 1차 그룹 (JSON 안의 값, 앱 판단, 공통코드 자체 참조)
 NOCOL = {'CARE_SYMBOL', 'MEASUREMENT_PART', 'FIBER', 'SALE_SUSPEND_REASON', 'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FREE_SIZE', 'POLICY_UNIT', 'ATTR_VALUE_TYPE',
          'DATA_CHANGE_TARGET', 'DATA_CHANGE_RECORD_MODE', 'OWNER_DOMAIN', 'PREFERENCE_DIMENSION'} - {'PREFERENCE_DIMENSION'}
@@ -98,7 +99,7 @@ def collect(work=None):
         assert gc not in src, gc
         src[gc] = dict(d=d, gid=gid, ko=ko, en=en, phase=phase, vals=[(v[0], v[1], v[2], v[3] if len(v) > 3 else '', (list(v[4]) if len(v) > 4 and isinstance(v[4], (list, tuple)) else []), v) for v in vals])
     for d, g in G.items():
-        if d in ('clm', 'prm', 'dsp', 'rvw', 'cs', 'stl', 'sou'): continue
+        if d in ('prm', 'dsp', 'rvw', 'cs', 'stl', 'sou'): continue  # 클레임은 2026-12-20 차수-20으로 1차
         if d == 'ord':
             cs = g['CODES']; lab = {c[0]: (c[1], c[2]) for t in g['T'] for _, cc in t['cols'] for c in cc}
             for col, gc in g['NAME'].items():
@@ -247,7 +248,7 @@ def collect(work=None):
 
 # 회원 정책값은 원본에 차수 칸이 없다. 1차 기능이 읽는 값과 1차 삭제 배치가 쓰는 값
 MBR_P1 = {k for g, k in PR.RANGE if g == 'MEMBER_POLICY'} | {'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD'}
-MBR_PH = {'PAYMENT_PIN_LOCK_COUNT': '2차', 'DELIVERY_ADDRESS_MAX_COUNT': '2차', 'EMPLOYEE_REVERIFICATION_CYCLE': '2차', 'UNSUBSCRIBE_LINK_VALID_PERIOD': '2차', 'RETURN_ABUSE_RATE': '2차',
+MBR_PH = {'PAYMENT_PIN_LOCK_COUNT': '2차', 'EMPLOYEE_REVERIFICATION_CYCLE': '2차', 'UNSUBSCRIBE_LINK_VALID_PERIOD': '2차', 'RETURN_ABUSE_RATE': '2차',
           'DORMANT_AFTER_NO_LOGIN': '2차', 'DORMANT_ADVANCE_NOTICE': '2차', 'ANALYTICS_DATA_DELETION_MAX_ATTEMPT': '2차',
           'RECENTLY_VIEWED_DISPLAY_LIMIT': '3차', 'RECENTLY_VIEWED_RETENTION': '3차', 'RESTOCK_SENT_RETENTION': '3차', 'RESTOCK_REQUEST_VALID_PERIOD': '3차', 'RESTOCK_REQUEST_MAX_COUNT': '3차', 'RESTOCK_SEND_MULTIPLIER': '3차'}
 def policies(G):
@@ -310,13 +311,17 @@ def check(groups):
                     assert k(mn) <= k(val) <= k(mx or val), (g['gc'], v)
 
 
-FILES = [('SYS', 'sys'), ('MBR', 'mbr'), ('PRD', 'prd'), ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv'), ('INV', 'inv'), ('SCM', 'scm')]
+FILES = [('SYS', 'sys'), ('MBR', 'mbr'), ('PRD', 'prd'), ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv'), ('INV', 'inv'), ('SCM', 'scm'), ('CLM', 'clm')]
 FIRST_V = 18
+# 클레임은 1차로 당겨(2026-12-20 차수-20) 뒤 번호 V26이 이미 있어 V27. 뒤 도메인 그룹을 쓰는 앞 도메인 컬럼은 그대로 SCM 파일(V25)에 모은다
+VER = {'CLM': 27}
+LATE_AT = 'SCM'
+def ver_of(n, own): return VER.get(own, FIRST_V + n)
 def q(v): return 'NULL' if v is None else str(v) if isinstance(v, int) else "'" + str(v).replace('\\', '\\\\').replace("'", "''") + "'"
 def files(groups, cols):
     gid = {g['gc']: g for g in groups}; out = {}
     for n, (own, nm) in enumerate(FILES):
-        ver = f'V{FIRST_V + n}'; fn = f'{ver}__code_{nm}.sql'; by = f"'SYSTEM', 'FLYWAY:{ver}'"
+        ver = f'V{ver_of(n, own)}'; fn = f'{ver}__code_{nm}.sql'; by = f"'SYSTEM', 'FLYWAY:{ver}'"
         gs = sorted((g for g in groups if g['own'] == own), key=lambda g: g['gid'])
         o = [f'-- {fn}: {own} 소유 공통코드 그룹 {len(gs)}개, 값 {sum(len(g["vals"]) for g in gs)}개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.',
              '-- 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A). 번호는 도메인 공통코드 생성기가 매긴 그대로다(CM-9 A).', 'SET NAMES utf8mb4;', '']
@@ -334,14 +339,14 @@ def files(groups, cols):
     # 사용 컬럼 행은 그룹이 모두 들어간 뒤: 자기 도메인 테이블의 행을 그 도메인 파일에. 다른 도메인이 소유한 그룹을 가리키면 그 파일이 먼저여야 하므로 마지막 파일에 모은다
     order = {own: i for i, (own, _) in enumerate(FILES)}; late = []
     for i, (own, nm) in enumerate(FILES):
-        fn = f'V{FIRST_V + i}__code_{nm}.sql'; o, by, cs = out[fn]
+        fn = f'V{ver_of(i, own)}__code_{nm}.sql'; o, by, cs = out[fn]
         now = [c for c in cs if order[gid[c[2]]['own']] <= i]; late += [c for c in cs if order[gid[c[2]]['own']] > i]
-        if i == len(FILES) - 1: now += late
+        if own == LATE_AT: now += late
         if now:
-            o.append('-- 그룹을 쓰는 업무 컬럼 (CM-13 A, CHECK 적용 여부 CM-14 A)' + (' · 뒤 도메인 그룹을 쓰는 앞 도메인 컬럼 포함' if i == len(FILES) - 1 and late else ''))
+            o.append('-- 그룹을 쓰는 업무 컬럼 (CM-13 A, CHECK 적용 여부 CM-14 A)' + (' · 뒤 도메인 그룹을 쓰는 앞 도메인 컬럼 포함' if own == LATE_AT and late else ''))
             o.append('INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES')
             o.append(',\n'.join(f"({gid[c[2]]['gid']}, {q(c[0])}, {q(c[1])}, {q(c[3])}, {by})" for c in now) + ';')
-        if i == len(FILES) - 1:
+        if own == LATE_AT:
             o += ['', '-- 관리자 화면에서 더하는 값·그룹의 번호 시작 (CM-10 A, CM-32 A)', 'ALTER TABLE SYS_CODE_GROUP AUTO_INCREMENT = 9001;', 'ALTER TABLE SYS_CODE AUTO_INCREMENT = 900001;']
         out[fn] = '\n'.join(o) + '\n'
     return out

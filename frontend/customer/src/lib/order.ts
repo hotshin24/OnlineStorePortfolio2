@@ -51,12 +51,14 @@ export function createOrder(
   expectedPaymentAmt: number,
   address: Address,
   appliedTermsVer: string,
+  book: { deliveryAddressId?: number | null; saveAddress?: boolean; makeDefaultAddress?: boolean } = {},
 ): Promise<OrderView> {
   return memberCall(
     "/api/members/orders",
     {
       method: "POST",
-      body: JSON.stringify({ orderEntryPath: "CART", items: lines, expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs() }),
+      // 주소록 (구현 IM-956 A): 고른 배송지 ID(최근 사용 일시), 새 주소 저장·기본으로
+      body: JSON.stringify({ orderEntryPath: "CART", items: lines, expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs(), ...book }),
     },
     key,
   );
@@ -86,6 +88,12 @@ export function failPayment(paymentNo: string, code: string, message: string) {
 
 export function getOrder(orderNo: string): Promise<OrderView> {
   return memberCall(`/api/members/orders/${encodeURIComponent(orderNo)}`);
+}
+
+/** 로그인 없는 주문 조회 (고객 16, IM-954 A): 상태와 송장만. 하나라도 틀리면 404, 여러 번 틀리면 429 */
+export type OrderLookup = components["schemas"]["OrderLookupResult"];
+export function lookupOrder(body: { orderNo: string; postalCode: string; email: string }): Promise<OrderLookup> {
+  return memberCall("/api/orders/lookup", { method: "POST", body: JSON.stringify(body) });
 }
 
 export type OrderSummary = components["schemas"]["OrderSummary"];

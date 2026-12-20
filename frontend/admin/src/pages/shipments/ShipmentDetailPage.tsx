@@ -8,7 +8,7 @@ import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { carrierCancelOpen, fetchShipment, foundLeft, itemName, toPack, type CancelResult, type ShipmentUnmasked } from "../../lib/shipments";
 import { RETURNABLE, type Row } from "../../lib/orders";
-import { date, dateTime, num, phone } from "../../lib/format";
+import { date, dateTime, num, phone, shortDateTime } from "../../lib/format";
 import {
   BOX_SIZE, DELIVERY_SERVICE_TYPE, DLV_STATUS_CHANGE_REASON, HISTORY_EVENT_TYPE, label, NON_ORDER_TYPE, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_MANUAL_CHECK_REASON,
   ORDER_ITEM_STATUS, SHIPMENT_CANCEL_REASON, SHIPMENT_REQUEST_STATUS, SHIPMENT_STATUS, SHORTAGE_CAUSE, WAREHOUSE, WAYBILL_MANUAL_CHECK_REASON, WAYBILL_STATUS,
@@ -350,6 +350,7 @@ export function ShipmentDetailPage() {
                         반품 확인
                       </button>
                     )}
+                    {i.RETURN_REQUESTED_AT != null && <div className={styles.muted}>반품 신청 {shortDateTime(i.RETURN_REQUESTED_AT)}</div>}
                   </td>
                 </tr>
               ))}
@@ -555,6 +556,8 @@ export function ShipmentDetailPage() {
           target={{
             orderItemId: Number(returning.ORDER_ITEM_ID), name: itemName(returning), remain: returnLeft(returning),
             rowVersion: Number(returning.ORDER_ITEM_ROW_VERSION_NO), deliveredAt: returning.ORDER_DELIVERED_AT,
+            // 고객이 신청한 반품이면 접수 일시를 신청 일시로 미리 채움 (클레임 CL-115 A)
+            requestedAt: returning.RETURN_REQUESTED_AT ? String(returning.RETURN_REQUESTED_AT) : null,
           }}
           onClose={close}
         />

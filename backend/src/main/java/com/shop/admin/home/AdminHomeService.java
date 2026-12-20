@@ -6,6 +6,7 @@ import com.shop.admin.query.AdminQueryService.OrderSearch;
 import com.shop.admin.query.AdminQueryService.Paging;
 import com.shop.admin.query.AdminQueryService.ShipmentSearch;
 import com.shop.admin.service.AdminAuthorization;
+import com.shop.claim.service.ReturnListService;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inventory.service.StockExceptionService;
@@ -47,11 +48,12 @@ public class AdminHomeService {
     private final StockExceptionService stockExceptions;
     private final StyleAdminService styles;
     private final PriceChangeService prices;
+    private final ReturnListService returns;
     private final Clock clock;
 
     public AdminHomeService(AdminHomeMapper mapper, AdminAuthorization authz, AdminQueryService queries, AdminPaymentQueryService payments,
                             SupplyDeadlineService supply, StockExceptionService stockExceptions, StyleAdminService styles,
-                            PriceChangeService prices, Clock clock) {
+                            PriceChangeService prices, ReturnListService returns, Clock clock) {
         this.mapper = mapper;
         this.authz = authz;
         this.queries = queries;
@@ -60,6 +62,7 @@ public class AdminHomeService {
         this.stockExceptions = stockExceptions;
         this.styles = styles;
         this.prices = prices;
+        this.returns = returns;
         this.clock = clock;
     }
 
@@ -76,6 +79,12 @@ public class AdminHomeService {
             c.put("PAYMENT_PENDING", queries.orders(new OrderSearch(null, null, "PAYMENT_PENDING", null, null, null, null), one).totalCnt());
             c.put("SUPPLY_OVERDUE", (long) supply.list(null, 1, 1).overdueCnt());
             c.put("ORDER_SHIPPED", queries.orders(new OrderSearch(null, null, "SHIPPED", null, null, null, null), one).totalCnt());
+        }
+        // 반품 도착 대기 (IM-958 A): 주문 조회면 전부, 출고 조회만이면 담당 창고에서 나간 상품만 (반품 목록과 같은 범위)
+        if (perms.contains("ORD_ORDER:READ")) c.put("RETURN_WAITING", returns.waitingCount(null));
+        else if (perms.contains("DLV_SHIPMENT:READ")) {
+            List<Long> scopes = authz.warehouseScopes(adminUserId);
+            c.put("RETURN_WAITING", returns.waitingCount(scopes.contains(-1L) ? null : scopes));
         }
         if (perms.contains("DLV_SHIPMENT:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);

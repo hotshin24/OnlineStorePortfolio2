@@ -75,7 +75,9 @@ DAYS.update({f'IM-{n}': '2026-12-19' for n in range(851, 859)})   # 비어 있�
 DAYS.update({f'IM-{n}': '2026-12-19' for n in range(859, 866)})   # 탈퇴 회원 주문 정보 분리 보관 (choineiu24)
 DAYS.update({f'IM-{n}': '2026-12-19' for n in range(866, 873)})   # 배송 지연 안내·비주문 출고·신고 가액 (choineiu24 질문, bellashoes24 마무리)
 DAYS.update({f'IM-{n}': '2026-12-19' for n in range(873, 881)})   # 결제 반복 실패 제한, PG 설정 API
-DAYS.update({f'IM-{n}': '2026-12-20' for n in range(925, 954)})   # 소셜 로그인 1차 (회원 C-309), IM-931 동의 화면 작은 창, IM-932 가입 첫 화면, IM-933~IM-937 관리자 28 오늘 요약·표, IM-938~IM-942 관리자 29 홈, IM-943~IM-947 관리자 30 색·그래프, IM-948 관리자 31 셀렉트, IM-949~IM-950 관리자 32 결제·환불 조건, IM-951~IM-953 관리자 33 대시보드
+DAYS.update({f'IM-{n}': '2026-12-20' for n in range(925, 955)})   # 소셜 로그인 1차 (회원 C-309), IM-931 동의 화면 작은 창, IM-932 가입 첫 화면, IM-933~IM-937 관리자 28 오늘 요약·표, IM-938~IM-942 관리자 29 홈, IM-943~IM-947 관리자 30 색·그래프, IM-948 관리자 31 셀렉트, IM-949~IM-950 관리자 32 결제·환불 조건, IM-951~IM-953 관리자 33 대시보드, IM-954 고객 16 주문 조회
+DAYS.update({f'IM-{n}': '2026-12-20' for n in range(955, 958)})   # 고객 17 Address Book·체크아웃 저장 주소 (nif, 회원 C-311 A)
+DAYS['IM-958'] = '2026-12-21'   # 관리자 35 반품 목록 (choineiu24)
 DAYS['IM-881'] = '2026-12-19'   # CI가 도는 때 다시 정함 (IM-848 B 변경)
 DAYS.update({f'IM-{n}': '2026-12-19' for n in range(882, 886)})   # 회원 계정 대신 처리 (choineiu24)
 DAYS.update({f'IM-{n}': '2026-12-19' for n in range(886, 893)})   # 관리자 25 PG 설정, 주문 재판매 의심·재고 불량 전환, 고객 상품 메타 정보 (hotshin24, 질문 때 번호 없음)

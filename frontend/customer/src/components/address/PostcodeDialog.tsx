@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { embedPostcode, type PostcodeResult } from "@/lib/postcode";
 import dialog from "@/components/ui/DemoDialog.module.css";
-import styles from "./Checkout.module.css";
+import styles from "./Address.module.css";
 
-// 우편번호 찾기 창 (구현 IM-491 A): 카카오(다음) 우편번호 서비스를 창 안에 그린다. 스크립트를 못 불러오면 안내만.
+// 우편번호 찾기 창 (구현 IM-491 A, 체크아웃과 주소록이 함께 쓰는 공용, 구현 IM-955 A): 카카오(다음) 우편번호 서비스를 창 안에 그린다. 스크립트를 못 불러오면 안내만.
 export function PostcodeDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (r: PostcodeResult) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLDivElement>(null);

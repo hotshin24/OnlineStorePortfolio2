@@ -23,7 +23,7 @@ import { ManualGradePage } from "./pages/members/ManualGradePage";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { queryClient } from "./lib/queryClient";
-import { MENUS } from "./config/menu";
+import { MENUS, RETURNS_PAGE } from "./config/menu";
 import { AdminShell } from "./components/layout/AdminShell";
 import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
@@ -64,6 +64,7 @@ import { AccessLogPage } from "./pages/audit/AccessLogPage";
 import { AccessReviewPage } from "./pages/audit/AccessReviewPage";
 import { PurgeReviewPage } from "./pages/audit/PurgeReviewPage";
 import { WebhookReviewPage } from "./pages/payments/WebhookReviewPage";
+import { ReturnListPage } from "./pages/returns/ReturnListPage";
 import { BreachListPage } from "./pages/breaches/BreachListPage";
 import { BreachDetailPage } from "./pages/breaches/BreachDetailPage";
 import { ActionLogPage } from "./pages/audit/ActionLogPage";
@@ -210,6 +211,8 @@ const router = createBrowserRouter([
           ),
           // 관리자 33 대시보드 8개: 권한은 DashboardPage 안 (메뉴 READ 중 하나)
           { path: "dashboards/:name", element: <DashboardPage /> },
+          // 관리자 35 반품 목록 (IM-958 A): 주문 조회 또는 출고 조회
+          { path: RETURNS_PAGE.path.slice(1), element: <RequireMenu menu={RETURNS_PAGE.anyOf}><ReturnListPage /></RequireMenu> },
           { path: "*", element: <NotFound /> },
         ],
       },

@@ -335,11 +335,11 @@ table(t='CLM_CLAIM_ITEM', ko='클레임 상품', en='Claim Item',
  ]),
  ('고객 직접 반품 입고 연결', [
   ('UNIDENTIFIED_INBOUND_NO', '미확인 입고 번호', 'Unidentified Inbound Number', 'VARCHAR(13)', 'Y', '', 'CK (형식), CK (테이블 수준)',
-   '2차 생성 (4차 사용): 창고 입고 줄이 4차라 2·3차에는 비운다 (차수-13 A). 창고가 받은 미확인 입고의 번호 (재고 7-3 A, CL-26 A). 창고 입고 줄 `SCM_RECEIPT_LINE.UNIDENTIFIED_INBOUND_NO`(UK)의 값을 가리키는 값 참조다. 형식은 `UI` + 연월일 6자리 + `-` + 순번 4자리(CK `^UI[0-9]{6}-[0-9]{4}$`, 창고와 같은 길이·형식, CL-99 A, 창고 WC-147 A). '
+   '1차 생성 (4차 사용): 창고 입고 줄이 4차라 2·3차에는 비운다 (차수-13 A). 창고가 받은 미확인 입고의 번호 (재고 7-3 A, CL-26 A). 창고 입고 줄 `SCM_RECEIPT_LINE.UNIDENTIFIED_INBOUND_NO`(UK)의 값을 가리키는 값 참조다. 형식은 `UI` + 연월일 6자리 + `-` + 순번 4자리(CK `^UI[0-9]{6}-[0-9]{4}$`, 창고와 같은 길이·형식, CL-99 A, 창고 WC-147 A). '
    '미확인 입고는 창고 입고 줄의 클레임 칸을 비우고 이 번호로만 잇는다. 한 입고를 여러 상품 행에 나눌 수 있다(CL-26 A). 회수 운송장으로 온 반품은 창고 입고 줄이 클레임 상품을 FK로 가리킨다 (CL-100 A, 창고 WC-154 A). 클레임 회수 방식이 고객 직접 발송일 때만 채운다. 예: `UI261212-0002`.'),
-  qty('LINKED_INBOUND_QTY', '연결 입고 수량', 'Linked Inbound Quantity', '2차 생성 (4차 사용). 미확인 입고 중 이 상품 행에 연결한 수량. 입고 번호가 있으면 1 이상, 없으면 0 (CK). 한 입고를 여러 상품 행에 나눠 연결한 합계 ≤ 입고 수량은 앱 검사 + 매일 검증 (CL-26 A).', ck='CK (0 이상), CK (테이블 수준)'),
-  fk('INBOUND_LINKED_BY_ADMIN_USER_ID', '입고 연결 관리자 식별 번호', 'Inbound Linked By Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)', desc='2차 생성 (4차 사용). 입고 번호와 함께 NULL / NOT NULL (CK). ' + _ADM),
-  ts('INBOUND_LINKED_AT', '입고 연결 일시', 'Inbound Linked At', '2차 생성 (4차 사용). 연결 트랜잭션 시각. 재고 고객 직접 반품 입고 원장과 같은 트랜잭션이고, 환급 기산 일시가 된다 (CL-23 A, CL-26 A).', ck='CK (테이블 수준)'),
+  qty('LINKED_INBOUND_QTY', '연결 입고 수량', 'Linked Inbound Quantity', '1차 생성 (4차 사용). 미확인 입고 중 이 상품 행에 연결한 수량. 입고 번호가 있으면 1 이상, 없으면 0 (CK). 한 입고를 여러 상품 행에 나눠 연결한 합계 ≤ 입고 수량은 앱 검사 + 매일 검증 (CL-26 A).', ck='CK (0 이상), CK (테이블 수준)'),
+  fk('INBOUND_LINKED_BY_ADMIN_USER_ID', '입고 연결 관리자 식별 번호', 'Inbound Linked By Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)', desc='1차 생성 (4차 사용). 입고 번호와 함께 NULL / NOT NULL (CK). ' + _ADM),
+  ts('INBOUND_LINKED_AT', '입고 연결 일시', 'Inbound Linked At', '1차 생성 (4차 사용). 연결 트랜잭션 시각. 재고 고객 직접 반품 입고 원장과 같은 트랜잭션이고, 환급 기산 일시가 된다 (CL-23 A, CL-26 A).', ck='CK (테이블 수준)'),
  ]),
  ('신청 판정 근거 사본', [
   ts('WITHDRAWAL_BASE_AT', '신청 기한 기산 일시', 'Request Deadline Base At', '배송 완료 일시 사본 (CL-32 A). 출고 전이면 NULL. 나중에 배송 완료를 정정해도 고치지 않는다.'),
@@ -593,9 +593,43 @@ CONFIRM = [
  ('테이블 이름', '4개 모두 후보 (`CLM_CLAIM`, `CLM_CLAIM_SETTLEMENT`, `CLM_CLAIM_ITEM`, `CLM_CLAIM_STATUS_HIST`, CL-41 A).', '테이블 4개'),
  ('정책값', '관리자 승인 기한, 회수 기한, 추가 결제 대기 기한은 값을 정하지 않았다 (질문의 14일은 예시). 출시 전에 정한다 (CM-26 A).', '`CLAIM_POLICY`'),
  ('다른 도메인 반영 [닫힘]', '2026-12-20 닫음: 넘긴 일이 모두 반영됐다: 결제 PYC-198~PYC-202, 주문 OC-340~OC-342, 배송 DC-192~DC-195, 재고 IC-507~IC-511, 프로모션 PM-49, 알림 NT-38~NT-40, 배치 BT-37~BT-41, 회원 C-269~C-270, 시스템 SY-50~SY-51.', '정책명세 넘김 사항'),
- ('2차 DDL', '모두 2차라 1차 DDL(63개)에 없다 (CL-42 A). DDL 대응 파일과 테스트 데이터는 2차 때 만든다.', '구현 2차'),
+ ('1차 DDL', '2026-12-20 클레임 CL-107 A·차수-20으로 4개 테이블을 1차로 당겨 1차 DDL에 넣는다. 그전에는 모두 2차였다 (CL-42 A).', '구현'),
 ]
 
-PHASE = {t['t']: '2차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
+PHASE = {t['t']: '1차' for t in T}  # 1차 고객 반품 신청 (2026-12-20 차수-20, 클레임 CL-107 A). 그전은 2차 (차수-1 B)
 # 창고 입고(4차)가 열려야 채우는 칸 (차수-8 A, 차수-13 A)
-PHASE_COL = {('CLM_CLAIM_ITEM', c): '2차 생성 (4차 사용)' for c in ('UNIDENTIFIED_INBOUND_NO', 'LINKED_INBOUND_QTY', 'INBOUND_LINKED_BY_ADMIN_USER_ID', 'INBOUND_LINKED_AT')}
+PHASE_COL = {('CLM_CLAIM_ITEM', c): '1차 생성 (4차 사용)' for c in ('UNIDENTIFIED_INBOUND_NO', 'LINKED_INBOUND_QTY', 'INBOUND_LINKED_BY_ADMIN_USER_ID', 'INBOUND_LINKED_AT')}
+
+# 1차 고객 반품 신청 (2026-12-20 클레임 CL-107~CL-116): 1차에 쓰지 않는 칸은 "1차 생성 (2차 사용)", 정산 상세는 테이블째 행을 쓰지 않음 (CL-116 A)
+_P1_UNUSED = {
+ 'CLM_CLAIM': ('CONVERTED_FROM_CLAIM_ID', 'REJECTION_REASON_CD', 'REJECTION_DETAIL_DESC', 'REJECTED_BY_ADMIN_USER_ID', 'RESPONSIBLE_ADMIN_USER_ID', 'ASSIGNED_AT',
+               'APPROVAL_DUE_AT', 'PICKUP_DUE_AT', 'FAULT_CONFIRMED_BY_ADMIN_USER_ID', 'PREPAID_EXCHANGE_YN', 'PREPAID_EXCHANGE_ADMIN_USER_ID',
+               'CUSTOMER_SHIPPING_FEE_AMT', 'REMOTE_AREA_SHIPPING_FEE_AMT', 'FREE_COUNT_USED_YN', 'FREE_COUNT_MONTHLY_LIMIT_CNT', 'FREE_COUNT_USE_SN',
+               'REPAIR_CHARGE_TYPE_CD', 'REPAIR_FEE_AMT', 'REPAIR_PLACE_CD', 'REPAIR_VENDOR_ID', 'REPAIR_STARTED_AT', 'REPAIR_COMPLETED_AT', 'REPAIR_DESC',
+               'COMPENSATION_CAUSE_CD', 'COMPENSATION_WAYBILL_ACCIDENT_ID', 'COMPENSATION_PICKUP_WAYBILL_ACCIDENT_ID', 'COMPENSATION_MEANS_CD', 'COMPENSATION_AMT'),
+ 'CLM_CLAIM_ITEM': ('FREEBIE_ORDER_ID', 'EVIDENCE_PHOTO_JSON', 'EXCHANGE_SKU_ID', 'ORIGINAL_UNIT_PRICE_AMT', 'EXCHANGE_SKU_PRICE_AMT',
+                    'INSPECTED_NORMAL_QTY', 'INSPECTED_SELLER_DEFECT_QTY', 'INSPECTED_CUSTOMER_REJECT_QTY', 'INSPECTED_NOT_ARRIVED_QTY', 'INSPECTED_BY_ADMIN_USER_ID',
+                    'INSPECTED_AT', 'INSPECTION_MEMO_DESC', 'DEADLINE_EXCEPTION_REASON_DESC', 'PURCHASE_LIMIT_RESTORE_QTY',
+                    'ITEM_PAYMENT_REFUND_AMT', 'PRODUCT_COUPON_REVERSAL_AMT', 'CART_COUPON_REVERSAL_AMT', 'PROMOTION_REVERSAL_AMT', 'PAYMENT_METHOD_DISCOUNT_REVERSAL_AMT',
+                    'GRADE_DISCOUNT_REVERSAL_AMT', 'EMPLOYEE_DISCOUNT_REVERSAL_AMT', 'PURCHASE_POINT_RESTORE_AMT', 'OTHER_POINT_RESTORE_AMT', 'DEPOSIT_RESTORE_AMT',
+                    'EARNED_POINT_CANCEL_AMT'),
+ 'CLM_CLAIM_STATUS_HIST': ('CORRECTED_STATUS_HIST_ID',),
+}
+_P1_UNUSED['CLM_CLAIM_SETTLEMENT'] = tuple(c[0] for t in T if t['t'] == 'CLM_CLAIM_SETTLEMENT' for g, cs in t['cols'] for c in cs if c[0] != 'CLAIM_ID')
+for _t, _cs in _P1_UNUSED.items():
+    _have = {c[0] for t in T if t['t'] == _t for g, cs in t['cols'] for c in cs}
+    for _c in _cs:
+        assert _c in _have, (_t, _c)
+        PHASE_COL.setdefault((_t, _c), '1차 생성 (2차 사용)')
+# 1차에 쓰는 코드 값 (CL-108~CL-114 A). 나머지 값은 2차
+_P1_VALS = {
+ 'CLAIM_TYPE_CD': {'RETURN'}, 'APPLICANT_TYPE_CD': {'MEMBER', 'ADMIN_PROXY'}, 'CLAIM_STATUS_CD': {'REQUESTED', 'APPROVED', 'COMPLETED', 'WITHDRAWN'},
+ 'WITHDRAWAL_REASON_CD': {'CUSTOMER_REQUEST'}, 'WITHDRAWAL_ACTOR_TYPE_CD': {'MEMBER', 'ADMIN'}, 'FAULT_PARTY_CD': {'CUSTOMER', 'SELLER'},
+ 'PICKUP_METHOD_CD': {'CUSTOMER_SEND'}, 'CLAIM_ITEM_KIND_CD': {'ORDER_ITEM'}, 'ITEM_RESULT_CD': {'PENDING', 'APPROVED', 'PARTIALLY_APPROVED'},
+ 'CUSTOMER_REASON_CD': {'SIMPLE_CHANGE_OF_MIND', 'SIZE_TOO_SMALL', 'SIZE_TOO_LARGE', 'COLOR_DESIGN_DIFFERENT', 'DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION', 'OTHER'}, 'WITHDRAWAL_BASIS_CD': {'SIMPLE_CHANGE_7D', 'MISREPRESENTATION_3M'},
+ 'DEADLINE_JUDGMENT_CD': {'WITHIN_DEADLINE'}, 'RESTRICTION_JUDGMENT_CD': {'NOT_APPLICABLE'},
+ 'STATUS_CHANGE_REASON_CD': {'REQUESTED', 'AUTO_APPROVED', 'PROCESS_COMPLETED', 'CUSTOMER_WITHDRAWN'},
+}
+for _c, _keep in _P1_VALS.items():
+    _all = {v[0] for v in CODES[_c]}; assert _keep <= _all, (_c, _keep - _all)
+    for _v in _all - _keep: CODE_PHASE[(_c, _v)] = '2차'

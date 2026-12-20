@@ -202,6 +202,10 @@ class AdminQueryTest {
                 .andExpect(jsonPath("$.counts.SHIPMENT_READY").value(count(
                         "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1 AND r.SHIPMENT_REQUEST_STATUS_CD = 'READY'")))
                 .andExpect(jsonPath("$.counts.PAYMENT_PENDING").doesNotExist());
+        // 반품 목록 (IM-958 A): 주문 조회 또는 출고 조회면 열리고, 홈 칸 = 목록 도착 대기 건수, 둘 다 없으면 403
+        mvc.perform(wh.with(get("/api/admin/home/todo"))).andExpect(jsonPath("$.counts.RETURN_WAITING").value(0));
+        mvc.perform(wh.with(get("/api/admin/returns?status=WAITING"))).andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0)).andExpect(jsonPath("$.lateDays").value(7));
+        mvc.perform(kim.with(get("/api/admin/returns?status=WRONG"))).andExpect(status().is(body.contains("PAYMENT_PENDING") || body.contains("SHIPMENT_READY") ? 400 : 403));
         // 주문 처리 현황: 7일, 날짜마다 한 줄, 결제 완료는 테스트 계정 제외
         mvc.perform(kim.with(get("/api/admin/home/order-flow?days=7"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(7)).andExpect(jsonPath("$[6].flowDt").value("2026-12-06"))

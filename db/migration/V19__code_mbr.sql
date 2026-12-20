@@ -1,4 +1,4 @@
--- V19__code_mbr.sql: MBR 소유 공통코드 그룹 22개, 값 128개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V19__code_mbr.sql: MBR 소유 공통코드 그룹 22개, 값 129개 (구현 결정 IM-567 A, 공통코드 CM-11 A). 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A). 번호는 도메인 공통코드 생성기가 매긴 그대로다(CM-9 A).
 SET NAMES utf8mb4;
 
@@ -153,13 +153,14 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (100513, 1055, 'MEMBER_POLICY', 'WITHDRAWAL_GRACE_PERIOD', '탈퇴 철회 유예', 'Withdrawal Grace Period', NULL, 10, 'Y', '7', 'DAY', 'INTEGER', '7', '30', 'SYSTEM', 'FLYWAY:V19'),
 (100514, 1055, 'MEMBER_POLICY', 'PASSWORD_CHANGE_NOTICE_CYCLE', '비밀번호 변경 안내 주기', 'Password Change Notice Cycle', NULL, 20, 'Y', '90', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V19'),
 (100515, 1055, 'MEMBER_POLICY', 'LOGIN_FAIL_LOCK_COUNT', '로그인 잠금 실패 횟수', 'Login Fail Lock Count', '관리자 LOGIN_FAIL_LIMIT와 같은 기준. 잠기면 본인인증으로 푼다 (C-291 A)', 30, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V19'),
-(100592, 1055, 'MEMBER_POLICY', 'IDENTITY_VERIFICATION_RESULT_VALID_PERIOD', '본인인증 결과 유효 시간', 'Identity Verification Result Valid Period', '인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]', 40, 'Y', '30', 'MINUTE', 'INTEGER', '5', '120', 'SYSTEM', 'FLYWAY:V19'),
-(102983, 1055, 'MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD', '리프레시 토큰 유효 기간', 'Refresh Token Valid Period', '발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정', 50, 'Y', '14', 'DAY', 'INTEGER', '1', '90', 'SYSTEM', 'FLYWAY:V19'),
-(100593, 1055, 'MEMBER_POLICY', 'REFRESH_TOKEN_REUSE_GRACE_PERIOD', '리프레시 토큰 동시 재발급 허용 간격', 'Refresh Token Reuse Grace Period', '회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요] 단위 SECOND (공통 CM-30 A, C-276 A).', 60, 'Y', '10', 'SECOND', 'INTEGER', '0', '60', 'SYSTEM', 'FLYWAY:V19'),
-(100594, 1055, 'MEMBER_POLICY', 'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD', '리프레시 토큰 계열 보존 기간', 'Refresh Token Family Retention Period', '계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 30일 확정, 지우는 작업은 MBR_RETENTION_PURGE (C-305 C) 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).', 70, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V19'),
-(102984, 1055, 'MEMBER_POLICY', 'PASSWORD_MIN_LENGTH', '회원 비밀번호 최소 길이', 'Member Password Minimum Length', '가입·비밀번호 변경·재설정 때 이 글자 수보다 짧은 새 비밀번호는 거부 (C-294 A). 관리자 기준(10자, AD-24 A)과 따로', 80, 'Y', '8', 'PIECE', 'INTEGER', '8', '20', 'SYSTEM', 'FLYWAY:V19'),
-(102985, 1055, 'MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES', '회원 비밀번호 최소 문자 종류 수', 'Member Password Minimum Character Types', '영문·숫자·특수문자 중 이 수 이상을 섞어야 한다. 로그인 이메일과 같은 문자열은 앱이 막는다 (C-294 A)', 90, 'Y', '2', 'PIECE', 'INTEGER', '1', '3', 'SYSTEM', 'FLYWAY:V19'),
-(102986, 1055, 'MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD', '비밀번호 재설정 링크 유효 시간', 'Password Reset Link Valid Period', '재설정 토큰 만료 일시 = 발급 일시 + 이 시간. 다시 요청하면 이전 토큰을 덮어쓴다 (C-295 A)', 100, 'Y', '30', 'MINUTE', 'INTEGER', '5', '120', 'SYSTEM', 'FLYWAY:V19');
+(100564, 1055, 'MEMBER_POLICY', 'DELIVERY_ADDRESS_MAX_COUNT', '회원당 배송지 최대 개수', 'Max Delivery Addresses per Member', '애플리케이션이 등록 때 검사 (C-64)', 40, 'Y', '20', 'PIECE', 'INTEGER', '1', '50', 'SYSTEM', 'FLYWAY:V19'),
+(100592, 1055, 'MEMBER_POLICY', 'IDENTITY_VERIFICATION_RESULT_VALID_PERIOD', '본인인증 결과 유효 시간', 'Identity Verification Result Valid Period', '인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]', 50, 'Y', '30', 'MINUTE', 'INTEGER', '5', '120', 'SYSTEM', 'FLYWAY:V19'),
+(102983, 1055, 'MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD', '리프레시 토큰 유효 기간', 'Refresh Token Valid Period', '발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정', 60, 'Y', '14', 'DAY', 'INTEGER', '1', '90', 'SYSTEM', 'FLYWAY:V19'),
+(100593, 1055, 'MEMBER_POLICY', 'REFRESH_TOKEN_REUSE_GRACE_PERIOD', '리프레시 토큰 동시 재발급 허용 간격', 'Refresh Token Reuse Grace Period', '회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요] 단위 SECOND (공통 CM-30 A, C-276 A).', 70, 'Y', '10', 'SECOND', 'INTEGER', '0', '60', 'SYSTEM', 'FLYWAY:V19'),
+(100594, 1055, 'MEMBER_POLICY', 'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD', '리프레시 토큰 계열 보존 기간', 'Refresh Token Family Retention Period', '계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 30일 확정, 지우는 작업은 MBR_RETENTION_PURGE (C-305 C) 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).', 80, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V19'),
+(102984, 1055, 'MEMBER_POLICY', 'PASSWORD_MIN_LENGTH', '회원 비밀번호 최소 길이', 'Member Password Minimum Length', '가입·비밀번호 변경·재설정 때 이 글자 수보다 짧은 새 비밀번호는 거부 (C-294 A). 관리자 기준(10자, AD-24 A)과 따로', 90, 'Y', '8', 'PIECE', 'INTEGER', '8', '20', 'SYSTEM', 'FLYWAY:V19'),
+(102985, 1055, 'MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES', '회원 비밀번호 최소 문자 종류 수', 'Member Password Minimum Character Types', '영문·숫자·특수문자 중 이 수 이상을 섞어야 한다. 로그인 이메일과 같은 문자열은 앱이 막는다 (C-294 A)', 100, 'Y', '2', 'PIECE', 'INTEGER', '1', '3', 'SYSTEM', 'FLYWAY:V19'),
+(102986, 1055, 'MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD', '비밀번호 재설정 링크 유효 시간', 'Password Reset Link Valid Period', '재설정 토큰 만료 일시 = 발급 일시 + 이 시간. 다시 요청하면 이전 토큰을 덮어쓴다 (C-295 A)', 110, 'Y', '30', 'MINUTE', 'INTEGER', '5', '120', 'SYSTEM', 'FLYWAY:V19');
 -- SOCIAL_LOGIN_EVENT_TYPE 소셜 로그인 이벤트 유형
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (100553, 1057, 'SOCIAL_LOGIN_EVENT_TYPE', 'LINK', '연결', 'Link', '소셜 계정을 회원에 연결 (가입 포함)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V19'),
@@ -239,6 +240,11 @@ INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CON
 (1002, 'MBR_DEVICE_SESSION', 'OS_CD', 'N', 'SYSTEM', 'FLYWAY:V19'),
 (1183, 'MBR_DEVICE_SESSION', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
 (1183, 'MBR_DEVICE_SESSION', 'UPDATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
+(1005, 'MBR_DELIVERY_ADDRESS', 'SIDO_CD', 'N', 'SYSTEM', 'FLYWAY:V19'),
+(1059, 'MBR_DELIVERY_ADDRESS', 'DELIVERY_PLACE_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
+(1062, 'MBR_DELIVERY_ADDRESS', 'ENTRANCE_ACCESS_METHOD_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
+(1183, 'MBR_DELIVERY_ADDRESS', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
+(1183, 'MBR_DELIVERY_ADDRESS', 'UPDATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
 (1051, 'MBR_SAVED_PAYMENT_METHOD', 'SAVED_PAYMENT_METHOD_STATUS_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
 (1164, 'MBR_SAVED_PAYMENT_METHOD', 'PAYMENT_METHOD_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V19'),
 (1004, 'MBR_SAVED_PAYMENT_METHOD', 'CARD_COMPANY_CD', 'N', 'SYSTEM', 'FLYWAY:V19'),

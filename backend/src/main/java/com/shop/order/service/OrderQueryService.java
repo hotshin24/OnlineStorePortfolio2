@@ -62,10 +62,20 @@ public class OrderQueryService {
         if (v.detailAddressEnc != null) v.detailAddress = cipher.decryptToString(v.detailAddressEnc);
         v.items = mapper.findOrderItems(v.orderId);
         v.refunds = refunds.ofOrder(v.orderId, LocalDate.now(clock));
-        // 운송장 (IM-511 A): 주문 상품 ID를 고객에게 보이는 주문 상품 번호로
+        v.waybills = waybills(v.orderId, v.items);
+        // 취소 가능 (IM-512 A): 취소 서비스(OrderCancelService)와 같은 조건을 잠그지 않고 읽는다
+        List<OrderView.Item> open = v.items.stream().filter(i -> !"CANCELED".equals(i.orderItemStatusCd)).toList();
+        v.cancelable = !open.isEmpty() && open.stream().allMatch(i -> "SHIPMENT_REQUESTED".equals(i.orderItemStatusCd))
+                && shipments.requestsCancelable(v.orderId);
+        return v;
+    }
+
+    /** 운송장 (IM-511 A): 주문 상품 ID를 고객에게 보이는 주문 상품 번호로. 로그인 없는 주문 조회(IM-954 A)도 같이 쓴다 */
+    List<OrderView.Waybill> waybills(long orderId, List<OrderView.Item> items) {
         java.util.Map<Long, String> noById = new java.util.HashMap<>();
-        for (OrderView.Item it : v.items) noById.put(it.orderItemId, it.orderItemNo);
-        for (CustomerShipmentQuery.Waybill w : shipments.waybillsOfOrder(v.orderId)) {
+        for (OrderView.Item it : items) noById.put(it.orderItemId, it.orderItemNo);
+        List<OrderView.Waybill> out = new java.util.ArrayList<>();
+        for (CustomerShipmentQuery.Waybill w : shipments.waybillsOfOrder(orderId)) {
             OrderView.Waybill o = new OrderView.Waybill();
             o.trackingNo = w.trackingNo();
             o.carrierNm = w.carrierNm();
@@ -75,13 +85,9 @@ public class OrderQueryService {
             o.expectedDeliveryDt = w.expectedDeliveryDt();
             o.deliveredAt = w.deliveredAt();
             for (Long id : w.orderItemIds()) if (noById.containsKey(id)) o.orderItemNos.add(noById.get(id));
-            v.waybills.add(o);
+            out.add(o);
         }
-        // 취소 가능 (IM-512 A): 취소 서비스(OrderCancelService)와 같은 조건을 잠그지 않고 읽는다
-        List<OrderView.Item> open = v.items.stream().filter(i -> !"CANCELED".equals(i.orderItemStatusCd)).toList();
-        v.cancelable = !open.isEmpty() && open.stream().allMatch(i -> "SHIPMENT_REQUESTED".equals(i.orderItemStatusCd))
-                && shipments.requestsCancelable(v.orderId);
-        return v;
+        return out;
     }
 
     static String maskPhone(String phone) {

@@ -134,6 +134,14 @@
          WHERE o.MEMBER_ID = #{memberId} AND o.ORDER_NO = #{orderNo}
     </select>
 
+    <!-- 로그인 없는 주문 조회 (IM-954 A): 이메일은 회원 모듈이 해시로 확인한다 -->
+    <select id="findForLookup" resultType="com.shop.order.domain.OrderLookupRow">
+        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ORDERED_AT
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+         WHERE o.ORDER_NO = #{orderNo} AND d.POSTAL_CODE_VAL = #{postalCode}
+    </select>
+
     <select id="findOrderItems" resultType="com.shop.order.domain.OrderView$Item">
         SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, d.ORDER_ITEM_STATUS_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
                i.SKU_CD, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,

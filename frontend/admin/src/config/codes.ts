@@ -972,3 +972,27 @@ export const WEBHOOK_REASON: CodeList = [
   ["RETRY_EXHAUSTED", "재시도 한도 초과"], ["DUPLICATE", "중복"],
 ];
 export const WEBHOOK_FAILURE_STAGE: CodeList = [["VERIFY", "검증"], ["MATCH", "매칭"], ["INQUIRY", "PG 조회"], ["APPLY", "결제 반영"]];
+
+/** 1차 고객 반품 신청 (클레임 CL-107~CL-116, 2026-12-20) */
+export const RETURN_REASON: CodeList = [
+  ["SIMPLE_CHANGE_OF_MIND", "단순 변심"],
+  ["SIZE_TOO_SMALL", "사이즈 작음"],
+  ["SIZE_TOO_LARGE", "사이즈 큼"],
+  ["DEFECTIVE", "상품 불량·파손"],
+  ["WRONG_DELIVERY", "오배송"],
+  ["MISREPRESENTATION", "설명과 다름"],
+  ["COLOR_DESIGN_DIFFERENT", "색상이 생각과 다름"],
+  ["OTHER", "기타"],
+];
+export const CLAIM_STATUS: CodeList = [
+  ["APPROVED", "진행 중 (도착 대기)"],
+  ["COMPLETED", "완료"],
+  ["WITHDRAWN", "철회"],
+];
+export const CLAIM_APPLICANT: CodeList = [
+  ["MEMBER", "회원"],
+  ["ADMIN_PROXY", "관리자 대리"],
+];
+/** 반품 목록의 상품 상태·반송비 (관리자 35 IM-958 A, 클레임 귀책 CLAIM_FAULT_PARTY) */
+export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"]];
+export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"]];

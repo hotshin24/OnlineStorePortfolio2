@@ -44,6 +44,9 @@ public interface OrderMapper {
 
     OrderView findMemberOrder(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
 
+    /** 로그인 없는 주문 조회 (IM-954 A): 주문번호와 배송지 우편번호가 맞는 주문 */
+    com.shop.order.domain.OrderLookupRow findForLookup(@Param("orderNo") String orderNo, @Param("postalCode") String postalCode);
+
     List<OrderView.Item> findOrderItems(@Param("orderId") long orderId);
 
     // ---------------- 결제 (IM-58 A)

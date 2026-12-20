@@ -33,14 +33,17 @@ function Block({ block }: { block: InfoBlock }) {
         <p>{inline(block.text)}</p>
       </>
     );
-  if ("list" in block)
+  if ("sub" in block) return <h3 className={styles.sub}>{block.sub}</h3>;
+  if ("list" in block) {
+    const List = block.ordered ? "ol" : "ul";
     return (
-      <ul className={styles.list}>
+      <List className={styles.list}>
         {block.list.map((t) => (
           <li key={t}>{inline(t)}</li>
         ))}
-      </ul>
+      </List>
     );
+  }
   const t = block.table;
   return (
     <div className={`${table.wrap} ${styles.tableBox}`}>

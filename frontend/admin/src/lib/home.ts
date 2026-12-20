@@ -15,6 +15,7 @@ export const TODO_GROUPS: { name: string; items: { key: string; label: string; t
     { key: "PAYMENT_PENDING", label: "결제 대기", to: () => "/orders?status=PAYMENT_PENDING" },
     { key: "SUPPLY_OVERDUE", label: "공급 기한 지남", to: () => "/orders/supply-deadlines" },
     { key: "ORDER_SHIPPED", label: "배송 중", to: () => "/orders?status=SHIPPED" },
+    { key: "RETURN_WAITING", label: "반품 도착 대기", to: () => "/returns" },   // 관리자 35 IM-958 A
   ] },
   { name: "출고", items: [
     { key: "SHIPMENT_READY", label: "출고 대기", to: () => "/shipments?status=READY&openOnly=true" },

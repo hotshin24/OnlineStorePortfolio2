@@ -14,7 +14,7 @@ import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
 
 // 고객 08 내 계정 공통 틀 (시안 .accountContainer, 구현 IM-510 A): 로그인이 필요하고(로그아웃 상태면 로그인 팝업 뒤 이 쪽으로, IM-467 A),
-// 왼쪽 메뉴(공용 SideMenu, My Profile · Order and Returns, Address Book은 주소록 2차라 뺌)와 쪽 내용. 내 정보(GET /api/members/me)는 쪽들이 context로 함께 쓴다.
+// 왼쪽 메뉴(공용 SideMenu, My Profile · Order and Returns · Address Book, 주소록은 C-311 A로 1차, 구현 IM-955 A)와 쪽 내용. 내 정보(GET /api/members/me)는 쪽들이 context로 함께 쓴다.
 type Account = { me: MyInfo | null; reloadMe: () => Promise<void> };
 const AccountContext = createContext<Account>({ me: null, reloadMe: async () => {} });
 export const useAccount = () => useContext(AccountContext);
@@ -22,16 +22,22 @@ export const useAccount = () => useContext(AccountContext);
 /** 주소마다 경로 표시의 쪽 이름 */
 function trail(path: string): Crumb[] {
   const base: Crumb[] = [{ label: "Home", href: "/" }, { label: "Account", href: "/account" }];
+  // 반품 신청 쪽 (클레임 CL-112 A): 주문 상세 아래 한 칸 더
+  const ret = path.match(/^\/account\/orders\/([^/]+)\/return$/);
+  if (ret)
+    return [...base, { label: "Order and Returns", href: "/account/orders" }, { label: "Order Details", href: `/account/orders/${ret[1]}` }, { label: "Request a Return" }];
   if (path.startsWith("/account/orders/")) return [...base, { label: "Order and Returns", href: "/account/orders" }, { label: "Order Details" }];
   if (path.startsWith("/account/orders")) return [...base, { label: "Order and Returns" }];
+  if (path.startsWith("/account/addresses")) return [...base, { label: "Address Book" }];
   if (path.startsWith("/account/edit")) return [...base, { label: "My Profile", href: "/account" }, { label: "Edit Information" }];
   if (path.startsWith("/account/delete")) return [...base, { label: "My Profile", href: "/account" }, { label: "Delete Account" }];
   return [...base, { label: "My Profile" }];
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") },
+  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/addresses") },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
+  { href: "/account/addresses", label: "Address Book", match: (p: string) => p.startsWith("/account/addresses") },
 ];
 
 export function AccountShell({ children }: { children: ReactNode }) {

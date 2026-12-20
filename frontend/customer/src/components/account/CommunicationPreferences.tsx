@@ -108,7 +108,7 @@ export function CommunicationPreferences() {
       <p className={styles.text}>
         Choose what we may send you and how we may use your information. You can change these at any time. See our{" "}
         <Link href="/privacy" className={styles.textLink}>
-          Privacy Policy
+          Privacy &amp; Cookies Policy
         </Link>{" "}
         and{" "}
         <Link href="/terms" className={styles.textLink}>

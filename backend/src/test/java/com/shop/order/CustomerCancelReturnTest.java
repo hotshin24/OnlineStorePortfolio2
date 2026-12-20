@@ -100,6 +100,7 @@ class CustomerCancelReturnTest {
     @Autowired OrderHoldService holds;
     @Autowired com.shop.order.service.ResaleCheckService resale;
     @Autowired com.shop.order.service.ResaleHoldAlertService resaleAlerts;
+    @Autowired com.shop.claim.service.ReturnRequestService claims;
     @Autowired com.shop.notification.service.NotificationService notifications;
 
     @Autowired com.shop.member.service.MemberWithdrawalBatchService withdrawal;
@@ -171,6 +172,10 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE FROM PAY_PAYMENT WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
+        // 반품 확인이 만든 반품 신청 (클레임 CL-114 A·CL-115 A, 2026-12-20)
+        jdbc.update("DELETE h FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM c ON c.CLAIM_ID = h.CLAIM_ID WHERE c.ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE i FROM CLM_CLAIM_ITEM i JOIN CLM_CLAIM c ON c.CLAIM_ID = i.CLAIM_ID WHERE c.ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM CLM_CLAIM WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
@@ -1157,5 +1162,123 @@ class CustomerCancelReturnTest {
         assertThat(detail(p.orderId()).get("RECIPIENT_NM") == null).isEqualTo(moved);
         assertThat(piiArchive.find("ORD_ORDER_DETAIL", p.orderId()) != null).isEqualTo(moved);
         if (moved) assertThat(piiArchive.find("ORD_ORDER_DETAIL", p.orderId()).piiRetentionEndDt).isEqualTo(LocalDate.of(2031, 12, 16));
+    }
+
+    // ---------------------------------------------------------------- 1차 고객 반품 신청 (클레임 CL-107~CL-116, 2026-12-20)
+
+    private String requestReturn(Paid p, int qty, String reason) {
+        return ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, p.orderNo(),
+                List.of(new com.shop.claim.service.ReturnRequestService.Line(p.orderItemNo(), qty, reason)), "사이즈가 커요"));
+    }
+
+    private Map<String, Object> claim(String claimNo) {
+        return jdbc.queryForMap("SELECT * FROM CLM_CLAIM WHERE CLAIM_NO = ?", claimNo);
+    }
+
+    @Test
+    @DisplayName("반품 신청: 접수 → 자동 승인(이력 2행)·귀책 고객, 남은 수량 초과 409, 철회 뒤 다시 신청, 도착 확인이 신청 상품을 채우고 클레임 완료 (CL-109 A·CL-111 A·CL-113 A·CL-115 A)")
+    void returnRequestFlow() {
+        Paid p = deliveredTwo();
+        String c1 = requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
+        assertThat(claim(c1)).containsEntry("CLAIM_STATUS_CD", "APPROVED").containsEntry("AUTO_APPROVAL_YN", "Y").containsEntry("APPLICANT_TYPE_CD", "MEMBER")
+                .containsEntry("FAULT_PARTY_CD", "CUSTOMER").containsEntry("PICKUP_METHOD_CD", "CUSTOMER_SEND");
+        assertThat(jdbc.queryForList("SELECT AFTER_STATUS_CD FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ID = ? ORDER BY CLAIM_ROW_VER", String.class, claim(c1).get("CLAIM_ID")))
+                .containsExactly("REQUESTED", "APPROVED");
+        code(() -> requestReturn(p, 2, "SIMPLE_CHANGE_OF_MIND"), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);   // 진행 중 1벌 + 2벌 > 2벌
+        ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, p.orderNo(), c1));
+        assertThat(claim(c1)).containsEntry("CLAIM_STATUS_CD", "WITHDRAWN").containsEntry("WITHDRAWAL_ACTOR_TYPE_CD", "MEMBER");
+        String c2 = requestReturn(p, 2, "DEFECTIVE");
+        assertThat(claim(c2)).containsEntry("FAULT_PARTY_CD", "SELLER").containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "SELLER_FAULT");
+        giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+        assertThat(claim(c2)).containsEntry("CLAIM_STATUS_CD", "APPROVED");
+        code(() -> ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, p.orderNo(), c2)), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+        giveBack(p, 1, 0, 1, LocalDateTime.of(2026, 12, 7, 11, 30), LocalDate.of(2026, 12, 7));
+        assertThat(claim(c2)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
+        assertThat(jdbc.queryForMap("SELECT APPROVED_QTY, ITEM_RESULT_CD, CONFIRMED_REASON_CD FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = ?", claim(c2).get("CLAIM_ID")))
+                .containsEntry("APPROVED_QTY", 2).containsEntry("ITEM_RESULT_CD", "APPROVED").containsEntry("CONFIRMED_REASON_CD", "DEFECTIVE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ? AND APPLICANT_TYPE_CD = 'ADMIN_PROXY'", Integer.class, p.orderId())).isZero();
+        assertThat(claims.viewForMember(MEMBER, p.orderNo()).claims()).hasSize(2);
+        assertThat(claims.viewForMember(MEMBER, p.orderNo()).candidates()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("반품 사유 8개: 사이즈·색상·기타는 고객 귀책(7일), 불량·오배송·설명과 다름은 판매자 귀책, 배송 지연은 안 받음 (CL-110 A)")
+    void returnReasons() {
+        Paid p = deliveredTwo();
+        Map<String, String> fault = Map.of("SIMPLE_CHANGE_OF_MIND", "CUSTOMER", "SIZE_TOO_SMALL", "CUSTOMER", "SIZE_TOO_LARGE", "CUSTOMER", "COLOR_DESIGN_DIFFERENT", "CUSTOMER",
+                "OTHER", "CUSTOMER", "DEFECTIVE", "SELLER", "WRONG_DELIVERY", "SELLER", "MISREPRESENTATION", "SELLER");
+        fault.forEach((reason, party) -> {
+            String no = requestReturn(p, 1, reason);
+            assertThat(claim(no)).containsEntry("FAULT_PARTY_CD", party);
+            assertThat(jdbc.queryForMap("SELECT CUSTOMER_REASON_CD, WITHDRAWAL_BASIS_CD FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = ?", claim(no).get("CLAIM_ID")))
+                    .containsEntry("CUSTOMER_REASON_CD", reason).containsEntry("WITHDRAWAL_BASIS_CD", "SELLER".equals(party) ? "MISREPRESENTATION_3M" : "SIMPLE_CHANGE_7D");
+            ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, p.orderNo(), no));
+        });
+        code(() -> requestReturn(p, 1, "DELIVERY_DELAY"), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+    }
+
+    @Autowired com.shop.claim.service.ReturnListService returnList;
+
+    private com.shop.claim.service.ReturnListService.Page returnPage(String status, String orderNo, boolean late, List<Long> scopes, LocalDate from, LocalDate to) {
+        return returnList.list(new com.shop.claim.service.ReturnListService.Search(status, null, null, from, to, orderNo, null, late, false, scopes), 1, 50);
+    }
+
+    @Test
+    @DisplayName("관리자 반품 목록: 도착 대기 → 7일 넘김 → 일부 받음 → 완료, 담당 창고만, 요약 건수 = 목록 건수, 철회 (IM-958 A)")
+    void returnListForAdmin() {
+        Paid p = deliveredTwo();
+        String c1 = requestReturn(p, 1, "OTHER");
+        ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, p.orderNo(), c1));
+        String c2 = requestReturn(p, 2, "DEFECTIVE");
+        var w = returnPage("WAITING", p.orderNo(), false, null, null, null);
+        assertThat(w.totalCnt()).isEqualTo(1);
+        long wh = ((Number) w.items().get(0).get("warehouseId")).longValue();
+        assertThat(w.items().get(0)).containsEntry("claimNo", c2).containsEntry("statusCd", "WAITING").containsEntry("faultPartyCd", "SELLER")
+                .containsEntry("requestedQty", 2).containsEntry("receivedQty", 0);
+        assertThat(w.summary().waitingCnt()).isEqualTo(returnPage("WAITING", null, false, null, null, null).totalCnt()).isEqualTo(returnList.waitingCount(null));
+        assertThat(returnPage("WAITING", p.orderNo(), false, List.of(wh), null, null).totalCnt()).isEqualTo(1);
+        assertThat(returnPage("WAITING", p.orderNo(), false, List.of(wh + 1), null, null).totalCnt()).isZero();
+        assertThat(returnPage(null, null, false, List.of(), null, null).totalCnt()).isZero();
+        assertThat(returnPage("WITHDRAWN", p.orderNo(), false, null, null, null).items().get(0)).containsEntry("claimNo", c1).containsEntry("statusCd", "WITHDRAWN");
+        // 12-07 신청: 12-14(7일째)는 아직 아니고 12-15(8일째)부터 늦음
+        clock.set(LocalDateTime.of(2026, 12, 14, 23, 0));
+        assertThat(returnPage(null, p.orderNo(), true, null, null, null).totalCnt()).isZero();
+        clock.set(LocalDateTime.of(2026, 12, 15, 9, 0));
+        assertThat(returnPage(null, p.orderNo(), true, null, null, null).totalCnt()).isEqualTo(1);
+        giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 15));
+        assertThat(returnPage("WAITING", p.orderNo(), false, null, null, null).items().get(0)).containsEntry("receivedQty", 1);
+        giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 15));
+        assertThat(returnPage("WAITING", p.orderNo(), false, null, null, null).totalCnt()).isZero();
+        LocalDate d1 = LocalDate.of(2026, 12, 1), d2 = LocalDate.of(2026, 12, 15);
+        assertThat(returnPage("COMPLETED", p.orderNo(), false, null, d2, d2).items().get(0)).containsEntry("statusCd", "COMPLETED");
+        var done = returnPage("COMPLETED", null, false, null, d1, d2);
+        assertThat(done.summary().monthCompletedCnt()).isEqualTo(done.totalCnt());
+    }
+
+    @Test
+    @DisplayName("신청 없이 반품 확인하면 관리자 대리 신청을 만들어 완료 (CL-114 A), 배송 완료 + 8일째 신청은 409")
+    void proxyAndDeadline() {
+        Paid p = deliveredTwo();
+        giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+        Map<String, Object> c = jdbc.queryForMap("SELECT * FROM CLM_CLAIM WHERE ORDER_ID = ?", p.orderId());
+        assertThat(c).containsEntry("APPLICANT_TYPE_CD", "ADMIN_PROXY").containsEntry("CLAIM_STATUS_CD", "COMPLETED").containsEntry("REQUESTED_AT", LocalDateTime.of(2026, 12, 7, 11, 0));
+        clock.set(LocalDateTime.of(2026, 12, 15, 9, 0));
+        code(() -> requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND"), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+    }
+
+    @Test
+    @DisplayName("동시성: 같은 상품 2벌을 두 번 동시에 신청 → 하나만 되고 하나는 409 (주문 상품 상세 잠금)")
+    void doubleRequest() throws Exception {
+        Paid p = deliveredTwo();
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        Callable<String> task = () -> { go.await(); try { requestReturn(p, 2, "SIMPLE_CHANGE_OF_MIND"); return "OK"; } catch (BusinessException e) { return e.code().name(); } };
+        Future<String> a = ex.submit(task);
+        Future<String> b = ex.submit(task);
+        go.countDown();
+        List<String> out = List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
+        ex.shutdown();
+        assertThat(out).containsExactlyInAnyOrder("OK", "WITHDRAWAL_RETURN_NOT_ALLOWED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ?", Integer.class, p.orderId())).isEqualTo(1);
     }
 }

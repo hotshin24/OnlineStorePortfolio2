@@ -1,7 +1,9 @@
 package com.shop.member.service;
 
+import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.domain.MemberDetailRow;
 import com.shop.member.domain.OrderMemberSnapshot;
 import com.shop.member.mapper.MemberMapper;
 import org.springframework.stereotype.Service;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.security.MessageDigest;
 
 /**
  * 주문 모듈이 회원 도메인을 읽는 창구. 주문 트랜잭션 안에서만 부른다(MANDATORY).
@@ -24,8 +27,10 @@ public class MemberOrderSupport {
 
     private final MemberMapper mapper;
     private final com.shop.member.MemberPolicy props;
+    private final Hasher hasher;
 
-    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props) {
+    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props, Hasher hasher) {
+        this.hasher = hasher;
         this.mapper = mapper;
         this.props = props;
     }
@@ -34,6 +39,14 @@ public class MemberOrderSupport {
     @Transactional(propagation = Propagation.SUPPORTS)
     public String termsOfServiceVersion() {
         return props.termsVersions().get("TERMS_OF_SERVICE");
+    }
+
+    /** 로그인 없는 주문 조회 (구현 IM-954 A): 회원의 지금 이메일과 같은지. 원문을 풀지 않고 검색용 해시로 비교한다. 탈퇴한 회원은 상세 행이 없어 언제나 false */
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+    public boolean emailMatches(long memberId, String email) {
+        MemberDetailRow d = mapper.findDetail(memberId);
+        if (d == null || d.getEmailHash() == null || email == null || email.isBlank()) return false;
+        return hasher.hmacAllVersions(Normalize.email(email)).stream().anyMatch(h -> MessageDigest.isEqual(h, d.getEmailHash()));
     }
 
     /** 회원 행을 잠그고 주문 가능한지 본다: 정상 회원만, 만 19세 미만은 거부. */

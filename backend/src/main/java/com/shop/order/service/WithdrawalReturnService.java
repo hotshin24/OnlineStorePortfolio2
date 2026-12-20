@@ -1,5 +1,7 @@
 package com.shop.order.service;
 
+import com.shop.claim.service.ReturnRequestService;
+
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inventory.service.StockWithdrawalService;
@@ -55,9 +57,11 @@ public class WithdrawalReturnService {
     private final StockWithdrawalService stock;
     private final RefundRequestService refunds;
     private final Clock clock;
+    private final ReturnRequestService claims;
 
     public WithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockWithdrawalService stock,
-                                   RefundRequestService refunds, Clock clock) {
+                                   RefundRequestService refunds, Clock clock, ReturnRequestService claims) {
+        this.claims = claims;
         this.mapper = mapper;
         this.summary = summary;
         this.stock = stock;
@@ -132,6 +136,8 @@ public class WithdrawalReturnService {
         // 재고
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);
+        // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
+        claims.onArrival(orderId, o.memberId, orderItemId, in.qty(), in.receivedAt(), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, waived, in.arrivedDt(), now);
         long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;

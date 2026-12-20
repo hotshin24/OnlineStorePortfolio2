@@ -295,3 +295,8 @@
   gap: var(--sp10);
   margin-top: var(--sp20);
 }
+
+/* 주소록에 저장 체크 (구현 IM-956 A) */
+.saveAddress {
+  margin: 0 0 var(--sp20);
+}

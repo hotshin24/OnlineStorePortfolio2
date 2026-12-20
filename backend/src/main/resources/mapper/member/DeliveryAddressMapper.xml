@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 회원 배송지 주소록 (C-47, C-57~C-64, C-311 A, 구현 IM-955 A~IM-957 A) -->
+<mapper namespace="com.shop.member.mapper.DeliveryAddressMapper">
+
+    <sql id="cols">
+        DELIVERY_ADDRESS_ID, MEMBER_ID, ADDRESS_ALIAS_NM, LAST_USED_AT, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC,
+        RECIPIENT_MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC,
+        LEGAL_DONG_CD, DELIVERY_PLACE_CD, DELIVERY_REQUEST_ENC, ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC, CREATED_AT
+    </sql>
+
+    <select id="lockDetail" resultType="long">
+        SELECT COALESCE(DEFAULT_DELIVERY_ADDRESS_ID, 0) FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId} FOR UPDATE
+    </select>
+
+    <select id="findDefaultId" resultType="long">
+        SELECT DEFAULT_DELIVERY_ADDRESS_ID FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findByMember" resultType="com.shop.member.domain.DeliveryAddressRow">
+        SELECT <include refid="cols"/> FROM MBR_DELIVERY_ADDRESS
+         WHERE MEMBER_ID = #{memberId}
+         ORDER BY DELIVERY_ADDRESS_ID &lt;=&gt; (SELECT DEFAULT_DELIVERY_ADDRESS_ID FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}) DESC,
+                  LAST_USED_AT IS NULL, LAST_USED_AT DESC, DELIVERY_ADDRESS_ID DESC
+    </select>
+
+    <select id="findOne" resultType="com.shop.member.domain.DeliveryAddressRow">
+        SELECT <include refid="cols"/> FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = #{memberId} AND DELIVERY_ADDRESS_ID = #{id}
+    </select>
+
+    <select id="countByMember" resultType="int">
+        SELECT COUNT(*) FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="deliveryAddressId" keyColumn="DELIVERY_ADDRESS_ID">
+        INSERT INTO MBR_DELIVERY_ADDRESS (MEMBER_ID, ADDRESS_ALIAS_NM, LAST_USED_AT, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC,
+            RECIPIENT_MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC,
+            LEGAL_DONG_CD, DELIVERY_PLACE_CD, DELIVERY_REQUEST_ENC, ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{addressAliasNm}, #{lastUsedAt}, #{recipientNm}, #{recipientMobilePhoneNumberEnc},
+            #{recipientMobilePhoneNumberHash}, #{hashKeyVer}, #{postalCodeVal}, #{roadAddr}, #{lotNumberAddr}, #{detailAddressEnc},
+            #{legalDongCd}, #{deliveryPlaceCd}, #{deliveryRequestEnc}, #{entranceAccessMethodCd}, #{entranceAccessEnc},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE MBR_DELIVERY_ADDRESS
+           SET ADDRESS_ALIAS_NM = #{addressAliasNm}, RECIPIENT_NM = #{recipientNm}, RECIPIENT_MOBILE_PHONE_NUMBER_ENC = #{recipientMobilePhoneNumberEnc},
+               RECIPIENT_MOBILE_PHONE_NUMBER_HASH = #{recipientMobilePhoneNumberHash}, HASH_KEY_VER = #{hashKeyVer}, POSTAL_CODE_VAL = #{postalCodeVal},
+               ROAD_ADDR = #{roadAddr}, LOT_NUMBER_ADDR = #{lotNumberAddr}, DETAIL_ADDRESS_ENC = #{detailAddressEnc}, LEGAL_DONG_CD = #{legalDongCd},
+               DELIVERY_PLACE_CD = #{deliveryPlaceCd}, DELIVERY_REQUEST_ENC = #{deliveryRequestEnc},
+               ENTRANCE_ACCESS_METHOD_CD = #{entranceAccessMethodCd}, ENTRANCE_ACCESS_ENC = #{entranceAccessEnc},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND DELIVERY_ADDRESS_ID = #{deliveryAddressId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = #{memberId} AND DELIVERY_ADDRESS_ID = #{id}
+    </delete>
+
+    <select id="findNextDefault" resultType="long">
+        SELECT DELIVERY_ADDRESS_ID FROM MBR_DELIVERY_ADDRESS
+         WHERE MEMBER_ID = #{memberId} AND DELIVERY_ADDRESS_ID &lt;&gt; #{exceptId}
+         ORDER BY LAST_USED_AT IS NULL, LAST_USED_AT DESC, DELIVERY_ADDRESS_ID DESC LIMIT 1
+    </select>
+
+    <update id="setDefault">
+        UPDATE MBR_MEMBER_DETAIL SET DEFAULT_DELIVERY_ADDRESS_ID = #{id},
+               UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="touch">
+        UPDATE MBR_DELIVERY_ADDRESS SET LAST_USED_AT = #{at},
+               UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND DELIVERY_ADDRESS_ID = #{id}
+    </update>
+
+    <delete id="deleteAll">
+        DELETE FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = #{memberId}
+    </delete>
+</mapper>

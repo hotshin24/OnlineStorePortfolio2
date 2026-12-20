@@ -23,10 +23,6 @@
   color: var(--c-text-sub);
 }
 
-.intro {
-  margin-top: var(--sp45);
-}
-
 .section {
   margin-top: var(--sp50);
   font-size: var(--fs14);
@@ -44,8 +40,7 @@
   margin: 0 0 var(--sp15);
 }
 
-.section a,
-.intro a {
+.section a {
   color: var(--c-text);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -57,6 +52,15 @@
   font-size: var(--fs16);
   font-weight: 500;
   line-height: 22px;
+}
+
+/* 시안의 기울임 소제목 ("Information you give to us") */
+.sub {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 20px;
 }
 
 .list {

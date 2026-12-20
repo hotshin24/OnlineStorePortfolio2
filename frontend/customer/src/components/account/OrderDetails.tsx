@@ -10,6 +10,8 @@ import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/or
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { OrderReturns } from "./OrderReturns";
+import type { ReturnsView } from "@/lib/returns";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
 import { Loading } from "@/components/ui/Loading";
@@ -27,6 +29,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pay, setPay] = useState<PayTarget | null>(null);
+  const [returns, setReturns] = useState<ReturnsView | null>(null);
+  const onReturns = useCallback((v: ReturnsView) => setReturns(v), []);
 
   const [now] = useState(() => Date.now());
 
@@ -232,6 +236,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         </section>
       )}
 
+      <OrderReturns orderNo={orderNo} onView={onReturns} />
+
       {notices.length > 0 && (
         <details className={styles.notice}>
           <summary>Return restrictions</summary>
@@ -259,9 +265,10 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             Cancel order
           </button>
         )}
-        {delivered && (
-          <Link href="/shipping-returns" className={styles.btnLineFull}>
-            Returns &amp; exchanges
+        {/* 반품 단추는 하나 (CL-112 A): 신청할 상품이 남았거나, 배송이 끝났는데 아직 신청이 없을 때 */}
+        {returns && (returns.candidates.length > 0 || (delivered && returns.claims.length === 0)) && (
+          <Link href={`/account/orders/${encodeURIComponent(orderNo)}/return`} className={styles.btnDarkFull}>
+            Request a return
           </Link>
         )}
       </div>

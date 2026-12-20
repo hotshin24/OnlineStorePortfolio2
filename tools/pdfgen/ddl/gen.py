@@ -81,12 +81,14 @@ class Gen:
         self.tables = {t['t']: t for _, _, _, ts in self.doms for t in ts}
         self.order = {t['t']: i for i, (_, _, _, ts) in enumerate(self.doms) for t in ts}
         self.side = {}
-        for pre, _, _, _ in self.doms:
+        pres = [pre for pre, _, _, _ in self.doms]
+        pres += sorted({t['dom'] for t in self.tables.values()} - set(pres))  # EXTRA의 따로 대응 파일 (클레임 CLM, 2026-12-20)
+        for pre in pres:
             p = os.path.join(DDL, f'sql_{pre}.py')
             ns = {}
             if os.path.exists(p): exec(open(p, encoding='utf-8').read(), ns)
             self.side[pre] = {k: ns.get(k, {}) for k in ('ROWS', 'COL', 'GEN', 'TABLE')}
-        self.need = {pre: {'ROWS': {}, 'COL': {}, 'GEN': {}} for pre, _, _, _ in self.doms}
+        self.need = {pre: {'ROWS': {}, 'COL': {}, 'GEN': {}} for pre in pres}
         self.todo, self.unknown, self.nodb, self.later, self.p2fk = [], [], [], [], []
 
     def look(self, pre, sect, key, text):

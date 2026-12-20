@@ -273,9 +273,17 @@ class PurgeJobsTest {
     void tenYearsMergedShipment() {
         // 주문 7의 줄 하나를 주문 1의 운송장 1로 옮겨 합포장을 만든다 (줄 9는 운송장 4에 남아 주문 7은 출고 1·4에 걸친다)
         jdbc.update("UPDATE DLV_WAYBILL_ITEM SET WAYBILL_ID = 1 WHERE WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8");
+        long claim = jdbc.queryForObject("SELECT MIN(CLAIM_ID) FROM CLM_CLAIM WHERE ORDER_ID = 1", Long.class);
+        String claimNo = jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE CLAIM_ID = ?", String.class, claim);
+        jdbc.update("INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, OCCURRED_AT, CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, NULL, 'REQUESTED', 'REQUESTED', NOW(6), 99, 'SYSTEM', 'TEST')", claim);
         age(1, "CURDATE() - INTERVAL 11 YEAR", true);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 0");
         assertThat(orderRows(1)).isZero();
+        // 반품 신청(클레임)도 함께 지우고 번호는 재사용 금지로 남긴다 (클레임 CL-40 A·CL-107 A, 배치 BT-41 A)
+        assertThat(claimNo).isNotNull();
+        assertThat(count("SELECT (SELECT COUNT(*) FROM CLM_CLAIM WHERE CLAIM_NO = ?) + (SELECT COUNT(*) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = ?) + (SELECT COUNT(*) FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ID = ?)", claimNo, claim, claim)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'CLAIM_NO' AND RESERVED_KEY_VAL = ?", claimNo)).isEqualTo(1);
         assertThat(jdbc.queryForList("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = 1", Long.class)).containsExactly(8L);
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 1")).isEqualTo(1);
         assertThat(orderRows(7)).isPositive();

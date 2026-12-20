@@ -23,7 +23,7 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
         fee + free,
         "We ship within 3 business days of payment (Monday to Friday).",
         "We cannot deliver to remote islands and mountain areas at the moment.",
-        "When your order leaves our warehouse you get a delivery notice with the tracking number. You can follow it in [Track Your Order](/account/orders).",
+        "When your order leaves our warehouse you get a delivery notice with the tracking number. You can follow it in [Track Your Order](/track-order).",
       ],
     },
     {
@@ -37,12 +37,12 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
       heading: `Returns (within ${days} days of delivery)`,
       blocks: [
         { list: [
-          `Contact Customer Service within ${days} days of delivery (${contact.phone}, ${contact.email}).`,
-          `Send the item to the address we give you. Return shipping for a change of mind is paid by you${returnFee}.`,
+          `Sign in, open the order in [Order and Returns](/account/orders) and choose "Request a return" within ${days} days of delivery. You can also contact Customer Service (${contact.phone}, ${contact.email}).`,
+          `Your request is accepted straight away. Send the items to the address shown there. Return shipping for a change of mind is paid by you${returnFee}.`,
           "We refund within 3 business days after we receive the item. The payment is refunded to the original card or easy-payment account.",
         ] },
         { label: "Delivery fees", text: `The delivery fee you paid is not refunded. If your order had free delivery and the items you keep no longer reach the free-delivery amount, ${waived} is deducted from your refund.` },
-        { label: "Faulty or wrong items", text: "If the item is faulty or not what you ordered, we pay the return shipping. Please contact Customer Service." },
+        { label: "Faulty or wrong items", text: "If the item is faulty or not what you ordered, choose that reason in your return request and send it cash on delivery. We pay the return shipping." },
       ],
     },
     {

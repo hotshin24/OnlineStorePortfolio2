@@ -1,0 +1,75 @@
+/*
+ * 고객 16 주문 조회 (시안 customerServiceTrackYourOrder.html section): 안내 글, 폭 430px 폼, 조회 결과.
+ * 입력 칸·버튼·오류 상자는 공용 ui, 상품 줄·송장 글자는 주문 상세(Account.module.css)와 같은 클래스를 쓴다. 이 파일은 자리와 폭만.
+ */
+.lead {
+  margin: var(--sp45) 0 var(--sp30);
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.lead p {
+  margin: 0 0 var(--sp20);
+}
+
+.form {
+  max-width: 430px;
+}
+
+.submit {
+  composes: btn line large full from "../ui/Button.module.css";
+}
+
+.result {
+  margin-top: var(--sp50);
+  padding-top: var(--sp30);
+  border-top: 1px solid var(--c-text);
+}
+
+.result:focus {
+  outline: none;
+}
+
+.heading {
+  margin: 0 0 var(--sp20);
+  font-size: var(--fs20);
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.parcels {
+  margin: 0 0 var(--sp30);
+  padding: 0;
+  list-style: none;
+}
+
+.parcels li {
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+}
+
+.parcels li + li {
+  margin-top: var(--sp10);
+}
+
+.parcels p {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.parcels a {
+  color: var(--c-text);
+  text-decoration: underline;
+}
+
+.more {
+  margin: var(--sp20) 0 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.more a {
+  color: var(--c-text);
+  text-decoration: underline;
+}

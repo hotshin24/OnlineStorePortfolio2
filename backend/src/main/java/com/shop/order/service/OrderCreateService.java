@@ -55,10 +55,12 @@ public class OrderCreateService {
     private final Hasher hasher;
     private final OrderPolicy props;
     private final Clock clock;
+    private final com.shop.member.service.MemberAddressService addresses;
     private final SecureRandom random = new SecureRandom();
 
     public OrderCreateService(OrderMapper mapper, MemberOrderSupport members, ProductOrderService products,
-                              StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderPolicy props, Clock clock) {
+                              StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderPolicy props, Clock clock,
+                              com.shop.member.service.MemberAddressService addresses) {
         this.mapper = mapper;
         this.members = members;
         this.products = products;
@@ -67,6 +69,7 @@ public class OrderCreateService {
         this.hasher = hasher;
         this.props = props;
         this.clock = clock;
+        this.addresses = addresses;
     }
 
     /** 만든 주문(created=true) 또는 같은 요청 키로 이미 만든 주문(created=false)의 주문번호 */
@@ -139,6 +142,10 @@ public class OrderCreateService {
                 mapper.insertStatusHist(h);
                 reserve.add(new StockCommitmentService.ReserveLine(item.orderItemId, ia.sku.skuId, ia.qty));
             }
+
+            // ⑥-2 주소록 (구현 IM-956 A): 고른 배송지의 최근 사용 일시, 새 주소 저장. 회원 행을 잡은 뒤라 회원 상세 행 잠금이 그 뒤에 온다
+            if (req.deliveryAddressId() != null || Boolean.TRUE.equals(req.saveAddress()))
+                addresses.useForOrder(memberId, req.deliveryAddressId(), Boolean.TRUE.equals(req.saveAddress()), addressInput(req), now);
 
             // ⑦ 재고 예약은 마지막 (8-2 A). 품절이면 예외로 주문 전체가 되돌아간다
             stock.reserve(reserve);
@@ -462,6 +469,14 @@ public class OrderCreateService {
      * 주문 요청 내용 해시: 클라이언트가 보낸 값(SKU·수량을 SKU 순, 쿠폰·적립금·예치금, 화면 결제 금액, 진입 경로, 배송지)을 정해진 순서로 이어 SHA-256.
      * 1차는 쿠폰·적립금·예치금이 없어 빈 값·0으로 넣는다 (ORD_ORDER.ORDER_REQUEST_CONTENT_HASH 설명).
      */
+    private static com.shop.member.service.MemberAddressService.Input addressInput(OrderCreateRequest req) {
+        OrderCreateRequest.Address a = req.address();
+        String place = a.deliveryPlaceCd() == null ? "DOOR" : a.deliveryPlaceCd();
+        return new com.shop.member.service.MemberAddressService.Input(null, a.recipientNm(), a.recipientPhone(), a.postalCode(), a.roadAddr(),
+                a.lotNumberAddr(), a.detailAddress(), a.legalDongCd(), place, a.entranceAccessMethodCd(), a.entranceAccess(), a.deliveryRequest(),
+                req.makeDefaultAddress());
+    }
+
     static byte[] contentHash(OrderCreateRequest req) {
         StringBuilder sb = new StringBuilder("v1");
         req.items().stream().sorted(Comparator.comparing(OrderCreateRequest.Line::skuId))

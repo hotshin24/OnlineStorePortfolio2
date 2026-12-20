@@ -13,7 +13,9 @@ import styles from "../../components/ui/Page.module.css";
 // 고객 철회 반품 확인 창: 주문 상세와 출고 상세가 같이 쓴다 (OC-371 A, PYC-219 B, IC-544 A, IM-390 A, IM-728 A).
 // 권한은 (DLV_SHIPMENT, WRITE) + 그 상품을 내보낸 창고 담당 (AD-51 A), 창고 범위는 서버가 본다.
 
-export type ReturnTarget = { orderItemId: number; name: string; remain: number; rowVersion: number; deliveredAt: unknown };
+// qty: 반품 목록에서 열면 그 신청의 남은 수량으로 미리 채움 (관리자 35 IM-958 A). 없으면 주문에 남은 수량
+// requestedAt: 그 상품에 진행 중 반품 신청이 있으면 가장 이른 신청 일시 (접수 일시 칸을 미리 채움, 클레임 CL-115 A)
+export type ReturnTarget = { orderItemId: number; name: string; remain: number; rowVersion: number; deliveredAt: unknown; requestedAt?: string | null; qty?: number };
 
 const CHANNELS = REQUEST_CHANNEL.filter(([c]) => c === "PHONE" || c === "EMAIL");
 
@@ -25,19 +27,21 @@ function today(): string {
 
 export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClose: () => void }) {
   const qc = useQueryClient();
-  const reload = () => ["order", "orders", "shipment", "shipments"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const reload = () => ["order", "orders", "orderClaims", "shipment", "shipments", "returns", "homeTodo"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const { remain } = target;
-  const [qty, setQty] = useState(String(remain));
-  const [normal, setNormal] = useState(String(remain));
+  const [qty, setQty] = useState(String(target.qty ?? remain));
+  const [normal, setNormal] = useState(String(target.qty ?? remain));
   const [channel, setChannel] = useState("PHONE");
-  const [receivedAt, setReceivedAt] = useState("");
+  const [receivedAt, setReceivedAt] = useState(target.requestedAt ? target.requestedAt.slice(0, 16) : "");
   const [arrivedDt, setArrivedDt] = useState(today());
   const [memo, setMemo] = useState("");
   const [result, setResult] = useState<ReturnResult | null>(null);
   const q = Number(qty), n = Number(normal);
+  // 미리 채운 신청 일시를 그대로 두면 초까지 보냄 (분으로 자르면 배송 완료와 같은 분에 신청한 건이 "배송 완료 전 접수"로 거절됨)
+  const exactAt = target.requestedAt && receivedAt === target.requestedAt.slice(0, 16) ? target.requestedAt : `${receivedAt}:00`;
   const m = useMutation({
     mutationFn: () =>
-      confirmReturn(target.orderItemId, { qty: q, normalQty: n, defectiveQty: q - n, receiptChannelCd: channel, receivedAt: `${receivedAt}:00`, arrivedDt, memo, rowVersion: target.rowVersion }),
+      confirmReturn(target.orderItemId, { qty: q, normalQty: n, defectiveQty: q - n, receiptChannelCd: channel, receivedAt: exactAt, arrivedDt, memo, rowVersion: target.rowVersion }),
     onSuccess: (r) => {
       setResult(r);
       reload();
@@ -63,7 +67,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
     >
       <form id="return-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={form.small}>
-          {target.name} · 남은 수량 {remain}개 · 배송 완료 {dateTime(target.deliveredAt)}. 저장하면 반품, 재고 입고, 환불 요청을 한 번에 만듭니다.
+          {target.name} · 남은 수량 {remain}개 · 배송 완료 {dateTime(target.deliveredAt)}. 저장하면 반품, 재고 입고, 환불 요청을 한 번에 만들고, 진행 중인 반품 신청이 있으면 그 신청을 채웁니다.
         </p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <div className={styles.pair}>

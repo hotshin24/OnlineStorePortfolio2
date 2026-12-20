@@ -1,0 +1,8 @@
+/* 반품 목록 (관리자 35): 요약 칸과 검색 칸 사이, 표 안 단추 */
+.summary {
+  margin-bottom: var(--sp25);
+}
+
+.receive {
+  composes: btn line small from "../../components/ui/Button.module.css";
+}

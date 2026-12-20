@@ -25,7 +25,7 @@ async function open(page: Page, path: string) {
   await ready(page);
 }
 
-const PUBLIC = ["/category", "/category/OUTER", "/bag", "/find-account", "/reset-password", "/shipping-returns",
+const PUBLIC = ["/category", "/category/OUTER", "/bag", "/find-account", "/reset-password", "/shipping-returns", "/track-order",
   "/privacy", "/terms", "/customer-service", "/login", "/join", "/auth/callback?provider=KAKAO&error=access_denied", "/no-such-page"];
 
 test("메인: 사진 겹침 헤더를 뺀 나머지", async ({ page }) => {

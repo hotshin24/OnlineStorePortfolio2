@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, useMe } from "../../lib/session";
-import { DASHBOARDS, MENU_GROUPS, menuActive } from "../../config/menu";
+import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 
@@ -31,12 +31,23 @@ export function AdminShell() {
     }
   }
 
+  // 반품 (관리자 35 IM-958 A): 주문 목록 바로 아래, 주문 조회가 없는 물류 담당은 그룹 맨 아래
+  const showReturns = RETURNS_PAGE.anyOf.some((m) => can(me, m));
+  const returnsLink = (
+    <li>
+      <Link to={RETURNS_PAGE.path} className={location.pathname === RETURNS_PAGE.path ? styles.active : undefined}
+        aria-current={location.pathname === RETURNS_PAGE.path ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+        {RETURNS_PAGE.label}
+      </Link>
+    </li>
+  );
+
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
   const groups = MENU_GROUPS.map((g) => ({
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
     items: g.items.filter((m) => can(me, m.code)),
-  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0);
+  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
 
   return (
     <div className={styles.shell}>
@@ -79,7 +90,8 @@ export function AdminShell() {
                     </li>
                   ))}
                   {g.items.map((m) => (
-                    <li key={m.code}>
+                    <Fragment key={m.code}>
+                    <li>
                       <Link
                         to={m.path}
                         className={menuActive(m, location.pathname) ? styles.active : undefined}
@@ -89,7 +101,10 @@ export function AdminShell() {
                         {m.name}
                       </Link>
                     </li>
+                    {m.code === RETURNS_PAGE.after && showReturns && returnsLink}
+                    </Fragment>
                   ))}
+                  {g.name === RETURNS_PAGE.group && showReturns && !g.items.some((m) => m.code === RETURNS_PAGE.after) && returnsLink}
                 </ul>
               )}
             </section>

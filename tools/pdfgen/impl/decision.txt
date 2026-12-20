@@ -26668,3 +26668,128 @@ B를 공용 `SelectField`(130개)에만 적용하고, 직접 쓴 20곳과 쪽 �
 #choice B
 #answer "a, b, b" 중 셋째 (추천은 A)
 #apply B: 통계 대시보드(Today 리포트: 오늘 순매출·어제 대비, 순매출 일별·주별 12주·월별 12개월, 이번 달 결제 수단, 오늘 많이 팔린 SKU, 취소·반품 많은·높은 SKU, 많이 팔린 분류)와 애널리틱스 대시보드(기간 7·14·30일과 앞 기간 비교: 순매출·주문당 순매출, 주문 → 결제, 첫 구매·재구매, 가입 유입 경로, 많이 팔린·많이 오른 상품). 방문·장바구니 숫자는 "외부 분석 도구에서 봅니다" 칸으로 둠.
+
+@@IM-954
+#title 로그인 없이 주문을 조회하게 할지 (고객 16 Track Your Order)
+#target 고객 앱 `/track-order` (`components/info/TrackOrder.tsx`), `POST /api/orders/lookup`, `OrderLookupService`, `OrderLookupLimiter`
+#what
+경위: 사용자가 시안 `customerServiceTrackYourOrder.html` 주소를 주고 "이 페이지 만들어 넣어라." → 시안은 로그인하지 않고 주문번호, 우편번호, 이메일로 조회하는데 지금 주문 조회는 로그인해야만 된다고 알리고 태그 트리와 질문 1개를 냄 → "a.. 태그 트리 또 성의 없이 만들래.. 주글래?" → 태그 트리는 관리자 화면 수준으로 자세히 다시 써 PDF로 냄.
+정할 것: 로그인 없이 조회하게 할까요?
+#ex
+휴대폰으로 주문한 고객이 회사 PC에서 배송만 잠깐 보고 싶은 경우입니다.
+#opt A
+로그인 없이 세 가지가 모두 맞으면 보여 줌. 이름, 주소, 금액은 빼고 상태와 송장만
+시안과 같고 고객이 편함
+백엔드에 조회 기능을 새로 만들어야 함
+#opt B
+같은 폼이지만 로그인해야 조회됨
+백엔드를 바꾸지 않아 가장 빠름
+로그인하면 이미 주문 목록이 보여서 폼이 거의 쓸모없음
+#opt C
+폼 없이 안내 글과 "내 주문 보기" 버튼만
+간단함
+시안과 다름
+#rec A
+#reason A. 시안 페이지의 쓸모가 바로 "로그인 없이 확인"이기 때문입니다. 주문번호에 무작위 글자가 들어 있고 우편번호와 이메일까지 맞아야 해서 남이 맞히기 어렵습니다. 무엇이 틀렸는지는 알려 주지 않고, 여러 번 틀리면 잠시 막겠습니다.
+#choice A
+#answer "a", 추천안
+#apply A: 새 쪽 `/track-order`(공용 안내 틀 InfoShell, 폼 아래 결과)와 `POST /api/orders/lookup`(로그인 없음, 본문으로 받아 이메일이 주소 기록에 남지 않음, `no-store`). 주문번호와 배송지 우편번호로 주문을 찾고 회원의 지금 이메일은 검색용 해시로 비교. 하나라도 틀리면 모두 같은 404. 응답은 주문 상태·상품·송장만이고 이름·주소·연락처·금액은 없음. 시안의 "Billing Zip Code"는 우리 주문에 청구지가 없어 배송지 우편번호로 바꿈. 반영 해석: 막는 기준은 접속 주소마다·주문번호마다 30분에 10번(429 `ORDER_LOOKUP_LIMIT_EXCEEDED`, 맞게 조회하면 세지 않음)이고 서버 메모리에만 둠(서버를 다시 켜면 0부터, 여러 대면 따로 셈). 탈퇴 회원 주문과 2차 비회원 주문은 조회되지 않음. 푸터·안내 쪽 메뉴·본문의 "Track Your Order" 링크를 이 쪽으로. 시험 `OrderLookupTest` 5개(동시성 1), 화면 `track.spec.ts` 2개(3브라우저 × PC·모바일). 태그 트리 `고객_16_주문조회_태그트리.pdf`.
+
+@@IM-955
+#title 회원 배송지 주소록을 1차로 당겨 Address Book 쪽을 만들지 (고객 17)
+#target `MBR_DELIVERY_ADDRESS` (V6), 회원 상세 기본 배송지 FK, `MeAddressController` `/api/members/me/addresses`, `MemberAddressService`, 고객 앱 `/account/addresses` (`components/account/AddressBook.tsx`, `AddressDialog.tsx`), 공용 `components/address/AddressFields.tsx`
+#what
+경위: 사용자가 시안 `accountAddressBook.html` 주소를 주고 "이거 빠졌어" → 주소록 테이블이 설계상 2차라 DB에 없고 고객 08 때 메뉴에서 뺐다고(IM-510 A) 알리고, 만들 쪽의 태그 트리와 질문 3개를 냄 → 답 "a, a, a". 질문 원문은 `tools/pdfgen/handoff/orig_2026-12-20-addr.md`.
+**왜 빠졌나**
+- 주소록 테이블(`MBR_DELIVERY_ADDRESS`)은 설계상 2차 테이블이라 지금 DB에 없습니다.
+- 그래서 고객 08 내 계정을 만들 때 왼쪽 메뉴에서 Address Book을 뺐습니다(IM-510 A).
+- 이 쪽을 넣으려면 이 테이블을 1차로 당겨 DB에 만들어야 합니다.
+- 컬럼, 제약, 기본 배송지 규칙(C-47, C-57~C-64)은 설계에 이미 다 정해져 있어서 새로 짤 것은 없습니다.
+질문 1. 주소록 테이블을 1차로 당길까요?
+무엇을 정하나: 2차 테이블 `MBR_DELIVERY_ADDRESS`를 지금 DB에 만들지입니다.
+#ex
+집과 회사 두 곳을 저장해 두고, 주문할 때 회사를 고르면 칸이 채워집니다.
+#opt A
+1차로 당김. DB에 테이블을 만들고, 회원 상세의 기본 배송지 FK도 걸고, 쪽과 체크아웃 연결까지
+시안 그대로, 설계 규칙 그대로 씀
+V6·V12 다시 생성이라 로컬 DB·대용량 DB를 다시 만들거나 손으로 테이블을 더해야 함
+#opt B
+쪽만 만들고 "곧 제공" 안내
+빠름
+기능이 없음
+#opt C
+지금처럼 메뉴에서 빼 둠
+할 일 없음
+시안과 다름
+#rec A
+#reason A. 설계가 다 있어 새로 정할 규칙이 없고, 시안의 내 계정 메뉴 3개가 모두 채워집니다.
+#choice A
+#answer "a, a, a" 중 첫째, 추천안
+#apply A: 설계는 회원 C-311 A로 기록(`cols/order.py` 1차 테이블, `util/phase_plan.py` 2차 목록에서 뺌, 1차 확정 뒤 당긴 테이블이라 `P1_UNCONFIRMED_TABLES`, 기본 배송지 FK 1차). DDL: `ddl/sql_MBR.py` 대응 6개(CHECK 3, UK 1, IX 2), V6에 테이블과 FK 2개(배송지 → 회원, 회원 상세 기본 배송지 → 배송지 복합 FK, C-47), V12의 "1차 밖 부모 FK" 주석 1줄 빠짐, 공통코드 시드 V19에 사용 컬럼 5행과 정책값 `MEMBER_POLICY.DELIVERY_ADDRESS_MAX_COUNT` 20(허용 1~50, `util/policy_range.py`), 시군구 코드는 외부 표준이라 사용 컬럼에서 뺌(`ddl/codes.py` `SKIP_COLS`, 주문 칸과 같음). 테스트 데이터 배송지 1행에 빠져 있던 공동현관 출입 방법 코드(`PASSWORD`)를 적재 검증에서 찾아 넣음. `verify.py` 245/245.
+백엔드: API 6개(`GET`·`POST /api/members/me/addresses`, `GET`·`PUT`·`DELETE /{id}`, `PUT /{id}/default`), 쓰기는 회원 상세 행을 먼저 잠가 개수 한도(C-64, 넘으면 409 `DELIVERY_ADDRESS_LIMIT_EXCEEDED`)와 기본 배송지가 줄을 섬, 첫 배송지는 기본(C-47), 기본을 지우면 남은 것 중 최근 사용이 가장 늦은 것(쓴 적 없으면 최근 등록)을 먼저 기본으로(C-58 A), 목록은 기본 먼저·최근 사용 순(C-57 A)·휴대폰 가림, 원문은 한 건 조회에서만, 다른 회원의 배송지는 404 `DELIVERY_ADDRESS_NOT_FOUND`, 탈퇴 확정 배치가 상세 행을 지운 뒤 배송지를 모두 지움(28-4, C-189 B). 시험 `AddressBookTest` 4개(동시성 1: 19개인 회원이 두 곳을 동시에 등록하면 하나만), `MigrationTest` 테이블 87·FK 207·공통코드 값 1827·사용 컬럼 537.
+고객 앱: 내 계정 왼쪽 메뉴 Address Book, 쪽 `/account/addresses`(카드마다 라디오 = 기본 배송지, 누르면 바로 저장, Edit·Delete, 20개 다 차면 추가 막음), 추가·수정 창은 로그인 팝업과 같은 570px 창, 칸은 체크아웃과 같은 공용 AddressFields(시안의 First/Last name·City·State·Country 대신 수령인 한 칸과 우편번호 찾기, 회원결정 21·22), 우편번호 창 `PostcodeDialog`를 공용 `components/address/`로 옮김. 시안과 다른 곳은 태그 트리 `고객_17_주소록_태그트리.pdf`.
+@@IM-956
+#title 체크아웃에서 주소록을 쓸지
+#target `components/checkout/CheckoutPage.tsx`, `OrderCreateRequest` (`deliveryAddressId`, `saveAddress`, `makeDefaultAddress`), `OrderCreateService`, `MemberAddressService.useForOrder`
+#what
+경위·질문 목록은 IM-955.
+질문 2. 체크아웃까지 연결할까요?
+무엇을 정하나: 주소록을 주문서에서 쓸지입니다.
+#ex
+주문서에서 "Office"를 고르면 수령인·주소·전화가 채워지고, 새 주소로 주문하면서 "Save to address book"을 켜면 주소록에 더해집니다.
+#opt A
+저장 주소 고르기, 주소록에 저장 체크, 최근 사용 일시 갱신
+주소록이 실제로 쓰임
+체크아웃·주문 생성 코드를 고침
+#opt B
+주소록 쪽만, 체크아웃은 그대로
+작업이 작음
+저장해도 주문 때 쓸 데가 없음
+#rec A
+#reason A. 주소록은 주문서에서 쓰려고 두는 것입니다.
+#choice A
+#answer "a, a, a" 중 둘째, 추천안
+#apply A: 체크아웃 배송지 칸 위에 "Saved addresses" 고르기(기본 배송지로 처음 채움, "Use a new address"), 고른 주소를 고치면 새 주소로 봄, 새 주소면 "Save to address book"·"Make this my default address" 체크(20개면 막고 안내). 주문 생성 요청에 선택 칸 3개를 더하고(옛 호출은 그대로 되게 6인자 생성자 유지) 주문 생성 트랜잭션에서 회원 행 → 회원 상세 행 → 배송지 순으로 잡아 고른 배송지의 최근 사용 일시(C-57 A)를 고치고 새 주소를 저장. 한도에 닿았거나 다른 회원의 배송지 ID면 주문은 그대로 두고 저장·갱신만 건너뜀(반영 해석). 같은 요청 키 재요청은 기존 주문을 돌려줘 두 번 저장하지 않음.
+@@IM-957
+#title 대용량 사이트(3195)와 로컬 데모 DB에 어떻게 넣을지
+#target 대용량 DB `shop-scale`, 로컬 DB `shop-mysql`
+#what
+경위·질문 목록은 IM-955.
+질문 3. 대용량 사이트(3195)에도 넣을까요?
+무엇을 정하나: 새 테이블을 대용량 DB에 어떻게 넣을지입니다.
+#ex
+(질문에 따로 적은 예시 없음)
+#opt A
+대용량 DB에는 테이블과 FK만 손으로 더하고(데이터 그대로), 로컬 데모 DB는 다시 만듦
+대용량 DB를 다시 만들지 않아도 됨(만드는 데 1시간 40분)
+손 SQL 한 번
+#opt B
+로컬 데모 DB만, 대용량은 나중에
+간단
+3195에서 쪽이 오류
+#rec A
+#reason A. 대용량 DB에는 아직 주소가 없어서 테이블만 더하면 됩니다.
+#choice A
+#answer "a, a, a" 중 셋째, 추천안
+#apply A: 두 DB 모두 V6의 테이블·FK 2개와 V19의 정책값 1행·사용 컬럼 5행을 손 SQL로 더함(데이터 그대로). 두 DB 모두 회원 상세 2행의 기본 배송지 ID가 없는 배송지를 가리키고 있어(옛 테스트 데이터 값) FK를 걸기 전에 비움. 8095 백엔드를 새 코드로 다시 켜고(Flyway 끔) 3195 고객 사이트를 다시 빌드. 로컬 데모 DB는 8089에 다른 백엔드가 붙어 있어 지우고 다시 만들지 않았고, V6·V12·V19 체크섬이 바뀌어 Flyway를 켜고 띄우려면 다른 백엔드가 없을 때 `docker compose down -v` → `bootRun` → `demoSeed` → `demoOrders` → `demoProducts`가 필요.
+@@IM-958
+#title 관리자 반품 목록을 어디에 둘지
+#target 관리자 앱 `/returns`, `GET /api/admin/returns`
+#what
+경위: 2026-12-21 choineiu24 계정. 사용자 "관리자에 반품은 볼 곳이 없는데? 이것도 2차야?" → 2차로 미룬 것이 아니라 빠진 것이라고 답하고(반품을 정할 때 고객 화면과 주문 상세까지만 물음) 질문 1개와 태그 트리 → "a 태그 트리 엉망이다. 확실하게 짜라." → 실제 화면 코드를 읽고 다시 짠 트리 → "진행해".
+정할 것: 반품 목록을 어디에 둘지.
+#ex
+고객이 청바지 1벌을 반품 신청하면, 고객 응대 담당은 사유를 보고 물류 담당은 상품이 오면 받아야 합니다.
+#opt A
+"회원·주문" 그룹에 [반품] 메뉴를 따로 둠. 주문이나 출고를 볼 수 있는 사람은 모두 봄
+바로 눈에 띄고, 고객 응대와 물류가 같은 목록을 씀
+메뉴가 하나 늘어남
+#opt B
+주문 메뉴 안에 [반품] 탭
+메뉴가 늘지 않음
+물류 담당은 주문 메뉴가 없어 못 봄
+#rec A
+#reason A. 반품을 실제로 받는 사람이 물류 담당인데, B로는 그 사람이 볼 수 없습니다.
+#choice A
+#answer "a 태그 트리 엉망이다. 확실하게 짜라." → 다시 짠 트리에 "진행해", 추천안
+#apply A: 관리자 35. 권한 표의 메뉴를 늘리지 않고(대시보드와 같은 방식) `config/menu.ts` `RETURNS_PAGE`가 주문 조회 또는 출고 조회 권한이면 왼쪽 메뉴·홈 [메뉴] 탭에 보임. 새 API `GET /api/admin/returns`(`ReturnListService`, 신청 상품 1개 = 1행, 요약 3칸과 목록을 함께)는 주문 조회 권한이면 전부, 출고 조회만이면 담당 창고에서 나간 상품만. 이름·연락처·고객이 쓴 글은 주지 않아 열람 사유와 접속 기록이 없음. 늦음 기준 7일은 구현 상수(질문 때 알림). 기간은 신청 일자이고 상태가 완료이면 완료 일자(반영 해석, 이번 달 완료 건수와 목록이 같게). 줄의 [반품 확인]은 주문·출고 상세와 같은 창 `ReturnDialog`(신청의 남은 수량으로 미리 채움). 홈 할 일 "반품 도착 대기". 시험하며 찾아 고친 것: 미리 채운 접수 일시가 분 단위로 잘려, 배송 완료와 같은 분에 신청한 반품은 저장이 거절되던 것을 초까지 보내게 함. DB는 그대로. 시험 `CustomerCancelReturnTest.returnListForAdmin`, `AdminQueryTest.homeNumbers`, 화면 `tests/admin/returns.spec.ts`(세 브라우저).

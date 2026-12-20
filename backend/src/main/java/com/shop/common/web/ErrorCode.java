@@ -23,7 +23,9 @@ public enum ErrorCode {
     REQUIRED_CONSENT_MISSING(HttpStatus.BAD_REQUEST),      // 필수 동의 없음
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED),                 // 이메일·비밀번호가 맞지 않음 (어느 쪽인지 알리지 않음)
     LOGIN_LOCKED(HttpStatus.LOCKED),                       // 연속 실패로 잠김, 본인인증으로 해제 (8-1, 30-3)
-    MEMBER_NOT_ACTIVE(HttpStatus.FORBIDDEN),               // 휴면·정지·탈퇴 회원
+    MEMBER_NOT_ACTIVE(HttpStatus.FORBIDDEN),
+    DELIVERY_ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND),       // 없는 배송지이거나 다른 회원의 배송지 (구현 IM-955 A)
+    DELIVERY_ADDRESS_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 회원당 배송지 최대 개수를 넘음 (C-64, 구현 IM-955 A)               // 휴면·정지·탈퇴 회원
     CONSENT_CHANGED(HttpStatus.CONFLICT),                  // 화면에서 본 뒤 동의가 다른 곳에서 바뀜 (구현 IM-536 A)
     CONSENT_ITEM_INVALID(HttpStatus.BAD_REQUEST),          // 마이페이지에서 바꿀 수 없는 동의 항목·중복 (구현 IM-535 C)
     REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED),        // 리프레시 토큰 없음·만료·폐기·재사용
@@ -68,6 +70,7 @@ public enum ErrorCode {
     PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과 (8-1 A, OC-333 A)
     PURCHASE_NOT_ALLOWED(HttpStatus.FORBIDDEN),            // 구매 대상(임직원 전용, 최소 등급) 밖 (상품 결정 30 B)
     MINOR_ORDER_NOT_ALLOWED(HttpStatus.FORBIDDEN),         // 만 19세 미만 회원 주문은 1차에서 받지 않음 (1차-7 A)
+    ORDER_LOOKUP_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 로그인 없는 주문 조회를 여러 번 틀림 (구현 IM-954 A)
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 없는 주문번호이거나 다른 회원의 주문
 
     // 결제

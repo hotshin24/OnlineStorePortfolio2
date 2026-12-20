@@ -26,7 +26,7 @@ export default function Page() {
       <section className={styles.section}>
         <h2>Your order</h2>
         <p>
-          You can follow your order and its delivery in <Link href="/account/orders">Track Your Order</Link>. Cancellations and returns are
+          You can follow your order and its delivery in <Link href="/track-order">Track Your Order</Link>. Cancellations and returns are
           explained on the <Link href="/shipping-returns">Shipping &amp; Returns</Link> page.
         </p>
       </section>

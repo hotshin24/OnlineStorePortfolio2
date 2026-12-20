@@ -15,11 +15,11 @@ import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
 import { useBagLines } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
-import { Field } from "@/components/ui/Field";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
-import { PostcodeDialog } from "./PostcodeDialog";
+import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
+import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
@@ -29,40 +29,8 @@ type BagSku = components["schemas"]["BagSku"];
 // 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
 // 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 1차라 쿠폰·적립금·선물하기·도서산간 추가 배송비는 없다.
 
-const ENTRANCE = [
-  { value: "PASSWORD", label: "Door code" },
-  { value: "CALL_SECURITY", label: "Call security" },
-  { value: "FREE_ACCESS", label: "No code needed" },
-  { value: "OTHER", label: "Other" },
-];
-
-type Draft = {
-  recipientNm: string;
-  recipientPhone: string;
-  postalCode: string;
-  roadAddr: string;
-  lotNumberAddr: string;
-  legalDongCd: string;
-  detailAddress: string;
-  deliveryPlaceCd: string;
-  entranceAccessMethodCd: string;
-  entranceAccess: string;
-  deliveryRequest: string;
-};
-
-const EMPTY: Draft = {
-  recipientNm: "",
-  recipientPhone: "",
-  postalCode: "",
-  roadAddr: "",
-  lotNumberAddr: "",
-  legalDongCd: "",
-  detailAddress: "",
-  deliveryPlaceCd: "DOOR",
-  entranceAccessMethodCd: "FREE_ACCESS",
-  entranceAccess: "",
-  deliveryRequest: "",
-};
+type Draft = AddressDraft;
+const EMPTY: Draft = EMPTY_ADDRESS;
 
 const ERROR_TEXT: Record<string, string> = {
   OUT_OF_STOCK: "Some items just sold out. Please review your bag.",
@@ -97,7 +65,11 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
-  const [postcodeOpen, setPostcodeOpen] = useState(false);
+  // 주소록 (구현 IM-956 A): 고른 배송지 ID, 새 주소를 주소록에 저장, 기본으로
+  const [book, setBook] = useState<{ max: number; items: AddressItem[] } | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [saveAddr, setSaveAddr] = useState(false);
+  const [saveDefault, setSaveDefault] = useState(false);
   // 만든 주문: 같은 줄·배송지·금액이면 다시 누를 때 같은 주문에 결제만 다시 시작한다
   const pending = useRef<{ sig: string; orderNo: string; key: string } | null>(null);
   const asked = useRef(false);
@@ -144,24 +116,49 @@ export function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.status, skus, linesKey]);
 
-  // 받는 사람 이름은 회원 이름으로 채운다 (IM-494 A). 휴대폰·주소는 비워 둔다
+  // 주소록에 기본 배송지가 있으면 그것으로 채우고, 없으면 받는 사람 이름만 회원 이름으로 (IM-494 A, 주소록 IM-956 A)
   useEffect(() => {
     if (session.status !== "signedIn") return;
-    getMe()
-      .then((me) => setD((x) => (x.recipientNm ? x : { ...x, recipientNm: me.name ?? "" })))
-      .catch(() => undefined);
+    let alive = true;
+    listAddresses()
+      .then(async (b) => {
+        if (!alive) return;
+        setBook({ max: b.maxCount, items: b.items });
+        const def = b.items.find((x) => x.defaultYn);
+        if (def) {
+          const a = await getAddress(def.deliveryAddressId);
+          if (alive) {
+            setD(draftFrom(a));
+            setChosen(a.deliveryAddressId);
+          }
+        } else {
+          const me = await getMe();
+          if (alive) setD((x) => (x.recipientNm ? x : { ...x, recipientNm: me.name ?? "" }));
+        }
+      })
+      .catch(() => getMe().then((me) => alive && setD((x) => (x.recipientNm ? x : { ...x, recipientNm: me.name ?? "" }))).catch(() => undefined));
+    return () => {
+      alive = false;
+    };
   }, [session.status]);
 
-  const set = (k: keyof Draft) => (v: string) => setD((x) => ({ ...x, [k]: v }));
-  const needsCode = d.entranceAccessMethodCd === "PASSWORD" || d.entranceAccessMethodCd === "OTHER";
-  const problems = {
-    recipientNm: !d.recipientNm.trim() ? "Enter the recipient's name." : null,
-    recipientPhone: !/^[0-9-]{9,20}$/.test(d.recipientPhone.trim()) ? "Enter a phone number (digits and hyphens)." : null,
-    postalCode: !/^[0-9]{5}$/.test(d.postalCode) ? "Find your address to fill in the zip code." : null,
-    detailAddress: !d.detailAddress.trim() ? "Enter the apartment, suite or floor." : null,
-    entranceAccess: needsCode && !d.entranceAccess.trim() ? "Enter the entrance details." : null,
-  };
-  const addressOk = Object.values(problems).every((p) => !p) && !!d.roadAddr;
+  async function pickSaved(v: string) {
+    if (v === "NEW") {
+      setChosen(null);
+      setD((x) => ({ ...EMPTY, recipientNm: x.recipientNm }));
+      return;
+    }
+    const a = await getAddress(Number(v)).catch(() => null);
+    if (a) {
+      setD(draftFrom(a));
+      setChosen(a.deliveryAddressId);
+      setSaveAddr(false);
+    }
+  }
+
+  const needsCode = draftNeedsCode(d);
+  const addressOk = draftOk(d);
+  const bookFull = !!book && book.items.length >= book.max;
 
   if (session.status === "unknown") return <Loading />;
   if (session.status === "signedOut")
@@ -211,7 +208,11 @@ export function CheckoutPage() {
     try {
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
-        const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!);
+        const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, {
+          deliveryAddressId: chosen,
+          saveAddress: chosen == null && saveAddr && !bookFull,
+          makeDefaultAddress: chosen == null && saveAddr && saveDefault,
+        });
         pending.current.orderNo = o.orderNo!;
       }
       const p = await startPayment(newKey(), pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
@@ -248,48 +249,39 @@ export function CheckoutPage() {
                   if (addressOk) setStep(2);
                 }}
               >
-                <div className={styles.grid2}>
-                  <Field label="Recipient*" autoComplete="name" value={d.recipientNm} onChange={(e) => set("recipientNm")(e.target.value)} error={touched ? (problems.recipientNm ?? undefined) : undefined} />
-                  <Field
-                    label="Phone number*"
-                    type="tel"
-                    autoComplete="tel"
-                    value={d.recipientPhone}
-                    onChange={(e) => set("recipientPhone")(e.target.value)}
-                    error={touched ? (problems.recipientPhone ?? undefined) : undefined}
-                  />
-                  <div className={styles.zipRow}>
-                    <Field label="Zip code*" value={d.postalCode} readOnly onClick={() => setPostcodeOpen(true)} error={touched ? (problems.postalCode ?? undefined) : undefined} />
-                    <button type="button" className={styles.btnLine} onClick={() => setPostcodeOpen(true)}>
-                      Find address
-                    </button>
-                  </div>
-                  <Field label="Street address*" value={d.roadAddr} readOnly onClick={() => setPostcodeOpen(true)} />
-                  <Field
-                    label="Apt, suite or floor*"
-                    autoComplete="address-line2"
-                    maxLength={200}
-                    value={d.detailAddress}
-                    onChange={(e) => set("detailAddress")(e.target.value)}
-                    error={touched ? (problems.detailAddress ?? undefined) : undefined}
-                  />
+                {book && book.items.length > 0 && (
                   <div className={styles.select}>
-                    <ListboxSelect size="form" label="Delivery place" options={PLACE} value={d.deliveryPlaceCd} onChange={set("deliveryPlaceCd")} />
-                  </div>
-                  <div className={styles.select}>
-                    <ListboxSelect size="form" label="Building entrance" options={ENTRANCE} value={d.entranceAccessMethodCd} onChange={set("entranceAccessMethodCd")} />
-                  </div>
-                  {needsCode && (
-                    <Field
-                      label="Door code or entrance details*"
-                      maxLength={100}
-                      value={d.entranceAccess}
-                      onChange={(e) => set("entranceAccess")(e.target.value)}
-                      error={touched ? (problems.entranceAccess ?? undefined) : undefined}
+                    <ListboxSelect
+                      size="form"
+                      label="Saved addresses"
+                      options={[...book.items.map((a) => ({ value: String(a.deliveryAddressId), label: `${a.aliasNm ?? a.recipientNm}${a.defaultYn ? " (Default)" : ""} · ${a.roadAddr}` })), { value: "NEW", label: "Use a new address" }]}
+                      value={chosen == null ? "NEW" : String(chosen)}
+                      onChange={(v) => void pickSaved(v)}
                     />
-                  )}
-                </div>
-                <Field label="Delivery request (optional)" maxLength={300} value={d.deliveryRequest} onChange={(e) => set("deliveryRequest")(e.target.value)} />
+                  </div>
+                )}
+                <AddressFields
+                  d={d}
+                  touched={touched}
+                  onChange={(next) => {
+                    setD(next);
+                    if (chosen != null && JSON.stringify(next) !== JSON.stringify(d)) setChosen(null); // 고친 주소는 새 주소로 본다
+                  }}
+                />
+                {chosen == null && (
+                  <div className={styles.saveAddress}>
+                    <label className={form.check}>
+                      <input type="checkbox" checked={saveAddr} disabled={bookFull} onChange={(e) => setSaveAddr(e.target.checked)} />
+                      <span>{bookFull ? `Your address book is full (${book!.max} addresses)` : "Save to address book"}</span>
+                    </label>
+                    {saveAddr && !bookFull && (
+                      <label className={form.check}>
+                        <input type="checkbox" checked={saveDefault} onChange={(e) => setSaveDefault(e.target.checked)} />
+                        <span>Make this my default address</span>
+                      </label>
+                    )}
+                  </div>
+                )}
                 <button type="submit" className={`${styles.btnLine} ${styles.full}`}>
                   Continue
                 </button>
@@ -410,14 +402,6 @@ export function CheckoutPage() {
         </aside>
       </div>
 
-      <PostcodeDialog
-        open={postcodeOpen}
-        onClose={() => setPostcodeOpen(false)}
-        onPick={(r) => {
-          setD((x) => ({ ...x, postalCode: r.postalCode, roadAddr: r.roadAddr, lotNumberAddr: r.lotNumberAddr, legalDongCd: r.legalDongCd }));
-          setPostcodeOpen(false);
-        }}
-      />
       <PaymentDialog
         payment={payment}
         onClose={() => setPayment(null)}

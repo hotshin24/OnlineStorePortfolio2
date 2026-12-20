@@ -117,7 +117,7 @@ for g in range(1, 8):
             ref += '\n\n[답을 모두 받은 뒤 알린 반영 해석·범위 원문 (답 "반영해")]\n' + ORIG[8].strip()
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'그룹 {g} ({GNAME[g]}) 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), ref))
 assert [c[0] for c in C] == [f'CL-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
-CHANGED = {}
+CHANGED = {'CL-42': '2026-12-20 클레임 CL-107 A·차수-20으로 바뀌었다. 4개 테이블을 1차로 당겨 고객 화면 반품 신청(유형 반품, 고객 직접 반송, 자동 승인)을 1차에 만든다. 교환·수선·보상·택배 회수와 정산 상세 행은 2차 그대로다. 아래 본문의 "모두 2차"는 당시 기록이다.'}
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'

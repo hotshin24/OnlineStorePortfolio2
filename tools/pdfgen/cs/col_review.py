@@ -194,6 +194,32 @@ C += [
  _h1213priv('CL-106', '처리방침 대조표 위탁·국외 이전 절',
   '컬럼 없음. 위탁 표는 외부 업체 유형(`SYS_EXTERNAL_VENDOR.VENDOR_TYPE_CD`)마다 한 줄, 이름은 외부 업체 행 이름(1차는 데모 값), 국외 이전은 받는 자 이름·국가·항목·시기·목적·보유 기간·거부 방법(28조의8 2항). 업체를 바꾸면 처리방침 새 버전. 법정 문서 조 새 5항 끝 문장.'),
 ]
+# 2026-12-20 1차 고객 반품 신청 (CL-107~CL-116). 질문 원문은 handoff/orig_2026-12-20-return.md (handoff/q1220ret.py, ddh096200 계정). 클레임 결정이지만 고객 지원 묶음 번호를 이어 쓰므로 여기에 적는다
+from q1220ret import entry as _h1220ret
+C += [
+ _h1220ret('CL-107', '클레임 4개 테이블 차수',
+  '클레임·클레임 상품·클레임 정산 상세·클레임 상태 이력을 2차에서 1차로(차수-20, `util/phase_plan.py`, `clm/data.py` `PHASE`). 1차는 유형 반품만 쓰고, 1차에 쓰지 않는 칸은 "1차 생성 (2차 사용)"(`clm/data.py` `_P1_UNUSED`), 쓰지 않는 코드 값은 2차(`_P1_VALS`). 1차 테이블 86 → 90개. 클레임 CL-42 A(모두 2차)를 바꿈.'),
+ _h1220ret('CL-108', '`CLM_CLAIM.PICKUP_METHOD_CD`',
+  '1차 회수 방법은 고객 직접 반송 `CUSTOMER_SEND`만. 택배사 회수(`COURIER_PICKUP`)와 배송 회수 테이블 8개는 2차 그대로.'),
+ _h1220ret('CL-109', '`CLM_CLAIM` 상태 칸',
+  '기한(배송 완료 일자 + 정책값 `CLAIM_POLICY.SIMPLE_CHANGE_WITHDRAWAL_DAYS` 7일) 안 신청은 같은 트랜잭션에서 신청 → 자동 승인(`AUTO_APPROVAL_YN` = Y, 상태 이력 `REQUESTED`·`AUTO_APPROVED`). 관리자 일은 도착 확인 한 번(완료, `PROCESS_COMPLETED`). 1차 상태는 신청·승인·완료·철회 4개, 회수 중·검수 중·처리 중·거절은 2차.'),
+ _h1220ret('CL-110', '`CLM_CLAIM_ITEM.CUSTOMER_REASON_CD`, `CLM_CLAIM.FAULT_PARTY_CD`',
+  '1차 사유는 단순 변심 `SIMPLE_CHANGE_OF_MIND`(귀책 고객, 반송비 고객 부담)과 불량 `DEFECTIVE`·오배송 `WRONG_DELIVERY`(귀책 판매자, 착불 반송 안내, 근거 `MISREPRESENTATION_3M`) 두 갈래. 불량 여부 확인은 도착 확인 때 관리자. '
+  '[보완] 2026-12-21 사용자 "return 팝업보면 reason 있어 그거 보고 추가해."로 시안 팝업의 사유 6개를 더해 8개로: 고객 귀책 단순 변심·사이즈 작음·사이즈 큼·색상·디자인 다름·기타, 판매자 귀책 불량·오배송·표시·광고와 다름. 귀책·반송비 규칙은 그대로, DB 값 목록도 그대로(2차 값 5개를 1차로).'),
+ _h1220ret('CL-111', '`CLM_CLAIM_ITEM`',
+  '한 주문 안 주문 상품 여러 개를 한 신청(클레임 1행)에, 상품마다 신청 수량. 신청 수량 ≤ 주문 − 취소 − 반품 − 진행 중 신청 수량.'),
+ _h1220ret('CL-112', '고객 화면',
+  '주문 상세 단추 → 새 쪽 `/account/orders/{주문번호}/return`, 신청 뒤 주문 상세에 신청 내역·상태. 화면은 태그 트리를 먼저 확인받음. '
+  '[보완] 2026-12-21 주문 상세의 반품 단추는 "Request a return" 하나만 둠. 처음에는 안내 쪽으로 가는 "Returns & exchanges"가 함께 남아 있었고, 사용자 지적 뒤 답 "a"로 뺌. 교환 신청은 2차라 이름에 넣지 않음.'),
+ _h1220ret('CL-113', '`CLM_CLAIM` 철회 칸',
+  '관리자가 도착 확인하기 전(상태 승인)까지 고객이 철회(`WITHDRAWN`, 사유 `CUSTOMER_REQUEST`, 행위자 회원).'),
+ _h1220ret('CL-114', '`CLM_CLAIM.APPLICANT_TYPE_CD`, `PROXY_ADMIN_USER_ID`',
+  '관리자가 고객 대신 같은 신청을 만듦(신청자 `ADMIN_PROXY`, 대리 관리자). 주문 OC-371 A의 고객센터 접수 뒤 반품 확인은 "신청 + 도착 확인"으로 바뀜.'),
+ _h1220ret('CL-115', '도착 확인 처리',
+  '도착 확인은 1차 철회 반품 처리(주문 OC-371 A, 재고 IC-544 A, 결제 PYC-218 A·PYC-219 B, 구현 IM-390 A~IM-392 A)를 그대로 부르고, 같은 트랜잭션에서 클레임 상품 승인 수량·결과와 클레임 완료를 씀. 재고 원장·환불 요청 키는 지금 그대로(`WITHDRAW:`), 클레임 경로(IC-507 A, PYC-200 A)로 옮기는 것은 2차.'),
+ _h1220ret('CL-116', '`CLM_CLAIM_SETTLEMENT`',
+  '1차에 만들고 2차부터 사용, 1차에는 행을 쓰지 않음. 환불 내역은 환불 요청 쪽에서 보여 줌.'),
+]
 assert [c[0] for c in C] == [f'CL-{i}' for i in range(43, 43 + len(C))], [c[0] for c in C]
 CHANGED = {}
 

@@ -1,0 +1,279 @@
+package com.shop.claim.service;
+
+import com.shop.claim.domain.ClaimRows;
+import com.shop.claim.mapper.ClaimMapper;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+/**
+ * 1차 고객 반품 신청 (클레임 CL-107~CL-116, 차수-20, 2026-12-20).
+ * <ul>
+ *   <li>회원이 주문 상세에서, 관리자가 고객 대신(CL-114 A) 한 주문 안 주문 상품 여러 개를 상품마다 수량을 정해 신청한다(CL-111 A).</li>
+ *   <li>배송 완료 일자 + 7일 안이면 같은 트랜잭션에서 접수 → 자동 승인(CL-109 A). 구매 확정된 상품도 받는다(주문 OC-372 A).</li>
+ *   <li>단순 변심은 귀책 고객, 불량·오배송은 귀책 판매자(반송비 면제 표시, CL-110 A). 회수는 고객 직접 반송만(CL-108 A).</li>
+ *   <li>관리자 도착 확인 전(승인)까지 고객이 철회한다(CL-113 A).</li>
+ *   <li>관리자 반품 확인(주문 {@code WithdrawalReturnService})이 같은 트랜잭션에서 {@link #onArrival}을 불러 신청 상품의 승인 수량과
+ *       클레임 완료를 쓴다. 재고·환불은 1차 철회 반품 처리 그대로다(CL-115 A). 신청 없이 들어온 반품은 관리자 대리 신청을 만들어 잇는다(CL-114 A).</li>
+ * </ul>
+ */
+@Service
+public class ReturnRequestService {
+    public static final int WITHDRAWAL_DAYS = 7;   // 정책값 CLAIM_POLICY.SIMPLE_CHANGE_WITHDRAWAL_DAYS, 주문 철회 반품과 같은 값
+    /** 판매자 귀책 사유: 반송비를 우리가 낸다. 나머지는 고객 귀책 (CL-110 A, 공통코드 CLAIM_REASON의 기본 귀책) */
+    private static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
+    private static final Set<String> CUSTOMER_REASONS = Set.of("SIMPLE_CHANGE_OF_MIND", "SIZE_TOO_SMALL", "SIZE_TOO_LARGE", "COLOR_DESIGN_DIFFERENT", "OTHER");
+    private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final SecureRandom RND = new SecureRandom();
+
+    public record Line(String orderItemNo, int qty, String reasonCd) {}
+    public record Candidate(String orderItemNo, String styleNm, String colorNm, String sizeNm, String imageUrl, int returnableQty, boolean restricted) {}
+    public record ReturnsView(java.time.LocalDate returnBy, List<Candidate> candidates, List<ClaimView> claims) {}
+    public record ItemView(long orderItemId, String orderItemNo, String styleNm, String colorNm, String sizeNm, int requestedQty,
+                           int approvedQty, String itemResultCd, String reasonCd, String reasonDetail) {}
+    public record ClaimView(String claimNo, String claimStatusCd, String applicantTypeCd, String faultPartyCd, LocalDateTime requestedAt,
+                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items) {}
+
+    private final ClaimMapper mapper;
+    private final Clock clock;
+
+    public ReturnRequestService(ClaimMapper mapper, Clock clock) {
+        this.mapper = mapper;
+        this.clock = clock;
+    }
+
+    private LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
+
+    /** 회원 신청 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String requestByMember(long memberId, String orderNo, List<Line> lines, String reasonDetail) {
+        Map<String, Object> o = lockOrder(orderNo);
+        Object mid = o.get("MEMBER_ID");
+        if (mid == null || ((Number) mid).longValue() != memberId) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
+        return create(((Number) o.get("ORDER_ID")).longValue(), memberId, null, lines, reasonDetail, now());
+    }
+
+    /** 관리자 대리 신청 (CL-114 A). 접수 일시가 철회 기한의 기준이다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String requestByAdmin(long adminUserId, String orderNo, List<Line> lines, String reasonDetail, LocalDateTime receivedAt) {
+        Map<String, Object> o = lockOrder(orderNo);
+        LocalDateTime at = receivedAt == null ? now() : receivedAt.truncatedTo(ChronoUnit.MICROS);
+        if (at.isAfter(now())) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "접수 일시는 지금보다 늦을 수 없습니다.");
+        Object mid = o.get("MEMBER_ID");
+        return create(((Number) o.get("ORDER_ID")).longValue(), mid == null ? null : ((Number) mid).longValue(), adminUserId, lines, reasonDetail, at);
+    }
+
+    private Map<String, Object> lockOrder(String orderNo) {
+        Map<String, Object> o = mapper.lockOrder(orderNo);
+        if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
+        return o;
+    }
+
+    private String create(long orderId, Long memberId, Long proxyAdmin, List<Line> lines, String reasonDetail, LocalDateTime at) {
+        if (lines == null || lines.isEmpty()) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "반품할 상품을 고르세요.");
+        String detail = reasonDetail == null || reasonDetail.isBlank() ? null : reasonDetail.strip();
+        if (detail != null && detail.length() > 334) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "사유 설명은 334자까지입니다.");
+        Map<String, ClaimRows.Target> ts = new HashMap<>();
+        for (ClaimRows.Target t : mapper.lockTargets(orderId)) ts.put(t.orderItemNo, t);
+        Set<String> seen = new HashSet<>();
+        boolean seller = false;
+        for (Line l : lines) {
+            if (!seen.add(l.orderItemNo())) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "같은 상품을 두 번 넣었습니다.");
+            if (l.reasonCd() == null || !SELLER_REASONS.contains(l.reasonCd()) && !CUSTOMER_REASONS.contains(l.reasonCd())) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "반품 사유를 고르세요.");
+            ClaimRows.Target t = ts.get(l.orderItemNo());
+            if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "이 주문의 상품이 아닙니다.");
+            if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(t.orderItemStatusCd) || t.deliveredAt == null)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송이 끝난 상품만 반품 신청을 받습니다.");
+            if (at.toLocalDate().isAfter(t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS)))
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 신청은 배송 완료(" + t.deliveredAt.toLocalDate() + ")부터 " + WITHDRAWAL_DAYS + "일 안에 할 수 있습니다.");
+            boolean restricted = t.withdrawalRestrictionCd != null && !"NONE".equals(t.withdrawalRestrictionCd);
+            if (restricted && !SELLER_REASONS.contains(l.reasonCd()))
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "불량·오배송·설명과 다른 경우에만 반품할 수 있는 상품입니다.");
+            int left = t.orderQty - t.canceledQty - t.returnedQty - t.openClaimQty;
+            if (l.qty() < 1 || l.qty() > left)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "신청 수량이 남은 수량(" + left + ")을 넘습니다.", Map.of("availableQty", left));
+            if (SELLER_REASONS.contains(l.reasonCd())) seller = true;
+        }
+        ClaimRows.Claim c = new ClaimRows.Claim();
+        c.orderId = orderId;
+        c.applicantTypeCd = proxyAdmin == null ? "MEMBER" : "ADMIN_PROXY";
+        c.memberId = memberId;
+        c.proxyAdminUserId = proxyAdmin;
+        c.requestedAt = at;
+        c.faultPartyCd = seller ? "SELLER" : "CUSTOMER";
+        c.shippingFeeWaiverReasonCd = seller ? "SELLER_FAULT" : null;
+        c.rowVer = 2;   // 접수(1) → 자동 승인(2)
+        for (int k = 0; ; k++) {
+            c.claimNo = "C" + at.format(YMD) + "-" + String.format("%06d", RND.nextInt(1_000_000));
+            if (mapper.countClaimNo(c.claimNo) > 0) continue;
+            try { mapper.insertClaim(c); break; }
+            catch (DuplicateKeyException e) { if (k > 5) throw e; }
+        }
+        for (Line l : lines) {
+            ClaimRows.Target t = ts.get(l.orderItemNo());
+            ClaimRows.Item i = new ClaimRows.Item();
+            i.claimId = c.claimId;
+            i.orderItemId = t.orderItemId;
+            i.skuId = t.skuId;
+            i.requestedQty = l.qty();
+            i.customerReasonCd = l.reasonCd();
+            i.reasonDetailDesc = detail;
+            i.withdrawalBaseAt = t.deliveredAt;
+            i.requestDeadlineAt = t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS + 1L).atStartOfDay();
+            i.withdrawalBasisCd = SELLER_REASONS.contains(l.reasonCd()) ? "MISREPRESENTATION_3M" : "SIMPLE_CHANGE_7D";
+            i.taxationTypeCd = t.taxationTypeCd;
+            mapper.insertItem(i);
+        }
+        hist(c.claimId, null, "REQUESTED", "REQUESTED", 1, at, null);
+        hist(c.claimId, "REQUESTED", "APPROVED", "AUTO_APPROVED", 2, at, null);
+        return c.claimNo;
+    }
+
+    private void hist(long claimId, String before, String after, String reason, long ver, LocalDateTime at, String detail) {
+        ClaimRows.Hist h = new ClaimRows.Hist();
+        h.claimId = claimId;
+        h.beforeStatusCd = before;
+        h.afterStatusCd = after;
+        h.statusChangeReasonCd = reason;
+        h.statusChangeDetailDesc = detail;
+        h.occurredAt = at;
+        h.claimRowVer = ver;
+        mapper.insertHist(h);
+    }
+
+    /** 회원 철회 (CL-113 A). 도착 확인 전(승인)만 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void withdrawByMember(long memberId, String orderNo, String claimNo) {
+        Map<String, Object> o = lockOrder(orderNo);
+        Object mid = o.get("MEMBER_ID");
+        if (mid == null || ((Number) mid).longValue() != memberId) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
+        mapper.lockTargets(((Number) o.get("ORDER_ID")).longValue());   // 잠금 순서: 주문 → 주문 상품 상세 → 클레임 (도착 확인과 같은 순서)
+        ClaimRows.Claim c = mapper.lockClaim(((Number) o.get("ORDER_ID")).longValue(), claimNo);
+        if (c == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "반품 신청이 없습니다.");
+        if (!"APPROVED".equals(c.claimStatusCd) || mapper.sumApproved(c.claimId) > 0)
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "상품이 도착해 처리 중이거나 이미 끝난 신청은 철회할 수 없습니다.");
+        LocalDateTime at = now();
+        Actor a = ActorContext.current();
+        if (mapper.withdraw(c.claimId, c.rowVer, at, "MEMBER", a.type().name(), a.id()) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
+        hist(c.claimId, "APPROVED", "WITHDRAWN", "CUSTOMER_WITHDRAWN", c.rowVer + 1, at, null);
+    }
+
+    /**
+     * 관리자 반품 확인(도착 확인)이 같은 트랜잭션에서 부른다 (CL-115 A). 그 주문 상품의 진행 중 신청 상품에 먼저 신청한 것부터 수량을 채우고,
+     * 신청 상품이 모두 끝나면 클레임을 완료한다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, LocalDateTime receivedAt, LocalDateTime now) {
+        Actor a = ActorContext.current();
+        int left = qty;
+        Set<Long> touched = new LinkedHashSet<>();
+        for (ClaimRows.Item i : mapper.lockOpenItems(orderItemId)) {
+            if (left == 0) break;
+            int take = Math.min(left, i.requestedQty - i.approvedQty);
+            if (mapper.approveItem(i.claimItemId, take, now, a.type().name(), a.id()) == 0)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
+            left -= take;
+            touched.add(i.claimId);
+        }
+        if (left > 0) {   // 신청 없이 들어온 반품: 관리자 대리 신청 (사유 단순 변심, 접수 일시 = 고객센터 접수 일시)
+            ClaimRows.Target t = mapper.findTarget(orderItemId);
+            ClaimRows.Claim c = new ClaimRows.Claim();
+            c.orderId = orderId;
+            c.applicantTypeCd = "ADMIN_PROXY";
+            c.memberId = memberId;
+            c.proxyAdminUserId = "ADMIN".equals(a.type().name()) ? Long.valueOf(a.id()) : null;
+            if (c.proxyAdminUserId == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "관리자만 반품 확인을 합니다.");
+            c.requestedAt = receivedAt.truncatedTo(ChronoUnit.MICROS);
+            c.faultPartyCd = "CUSTOMER";
+            c.rowVer = 2;
+            for (int k = 0; ; k++) {
+                c.claimNo = "C" + c.requestedAt.format(YMD) + "-" + String.format("%06d", RND.nextInt(1_000_000));
+                if (mapper.countClaimNo(c.claimNo) > 0) continue;
+                try { mapper.insertClaim(c); break; }
+                catch (DuplicateKeyException e) { if (k > 5) throw e; }
+            }
+            ClaimRows.Item i = new ClaimRows.Item();
+            i.claimId = c.claimId; i.orderItemId = orderItemId; i.skuId = t.skuId; i.requestedQty = left;
+            i.customerReasonCd = "SIMPLE_CHANGE_OF_MIND"; i.withdrawalBaseAt = t.deliveredAt;
+            i.requestDeadlineAt = t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS + 1L).atStartOfDay();
+            i.withdrawalBasisCd = "SIMPLE_CHANGE_7D"; i.taxationTypeCd = t.taxationTypeCd;
+            mapper.insertItem(i);
+            hist(c.claimId, null, "REQUESTED", "REQUESTED", 1, c.requestedAt, "관리자 반품 확인에서 대리 신청");
+            hist(c.claimId, "REQUESTED", "APPROVED", "AUTO_APPROVED", 2, c.requestedAt, null);
+            mapper.approveItem(i.claimItemId, left, now, a.type().name(), a.id());
+            touched.add(c.claimId);
+        }
+        for (long claimId : touched) {
+            if (mapper.countPendingItems(claimId) > 0) continue;
+            ClaimRows.Claim c = mapper.lockClaimById(claimId);
+            if (mapper.complete(claimId, c.rowVer, now, a.type().name(), a.id()) == 0)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
+            hist(claimId, "APPROVED", "COMPLETED", "PROCESS_COMPLETED", c.rowVer + 1, now, null);
+        }
+    }
+
+    /** 주문의 반품 신청 목록 (주문 상세 화면) */
+    @Transactional(readOnly = true)
+    public List<ClaimView> list(long orderId) {
+        Map<Long, List<ItemView>> items = new HashMap<>();
+        for (Map<String, Object> r : mapper.listItems(orderId))
+            items.computeIfAbsent(num(r.get("CLAIM_ID")), k -> new ArrayList<>()).add(new ItemView(num(r.get("ORDER_ITEM_ID")), str(r.get("ORDER_ITEM_NO")),
+                    str(r.get("STYLE_NM")), str(r.get("COLOR_DISPLAY_NM")), str(r.get("SIZE_NM")), (int) num(r.get("REQUESTED_QTY")),
+                    (int) num(r.get("APPROVED_QTY")), str(r.get("ITEM_RESULT_CD")), str(r.get("CUSTOMER_REASON_CD")), str(r.get("REASON_DETAIL_DESC"))));
+        List<ClaimView> out = new ArrayList<>();
+        for (Map<String, Object> r : mapper.listClaims(orderId)) {  // 신청 목록
+            List<ItemView> is = items.getOrDefault(num(r.get("CLAIM_ID")), List.of());
+            boolean open = "APPROVED".equals(r.get("CLAIM_STATUS_CD"));
+            boolean anyArrived = is.stream().anyMatch(x -> x.approvedQty() > 0);
+            out.add(new ClaimView(str(r.get("CLAIM_NO")), str(r.get("CLAIM_STATUS_CD")), str(r.get("APPLICANT_TYPE_CD")), str(r.get("FAULT_PARTY_CD")),
+                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is));
+        }
+        return out;
+    }
+
+    /** 회원 본인 주문의 반품 화면 자료: 반품할 수 있는 상품(남은 수량), 신청 기한, 신청 목록 */
+    @Transactional(readOnly = true)
+    public ReturnsView viewForMember(long memberId, String orderNo) {
+        Map<String, Object> o = mapper.findOrder(orderNo);
+        Object mid = o == null ? null : o.get("MEMBER_ID");
+        if (mid == null || ((Number) mid).longValue() != memberId) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
+        long orderId = num(o.get("ORDER_ID"));
+        java.time.LocalDate today = now().toLocalDate(), by = null;
+        List<Candidate> cs = new ArrayList<>();
+        for (ClaimRows.Target t : mapper.listTargets(orderId)) {
+            if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(t.orderItemStatusCd) || t.deliveredAt == null) continue;
+            java.time.LocalDate d = t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS);
+            if (by == null || d.isAfter(by)) by = d;
+            int left = t.orderQty - t.canceledQty - t.returnedQty - t.openClaimQty;
+            if (left < 1 || today.isAfter(d)) continue;
+            cs.add(new Candidate(t.orderItemNo, t.styleNm, t.colorNm, t.sizeNm, t.imageUrl, left,
+                    t.withdrawalRestrictionCd != null && !"NONE".equals(t.withdrawalRestrictionCd)));
+        }
+        return new ReturnsView(by, cs, list(orderId));
+    }
+
+    /** 관리자 화면 (주문번호로) */
+    @Transactional(readOnly = true)
+    public List<ClaimView> listByOrderNo(String orderNo) {
+        Map<String, Object> o = mapper.findOrder(orderNo);
+        if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
+        return list(num(o.get("ORDER_ID")));
+    }
+
+    private static long num(Object v) { return v == null ? 0 : ((Number) v).longValue(); }
+    private static String str(Object v) { return v == null ? null : v.toString(); }
+}

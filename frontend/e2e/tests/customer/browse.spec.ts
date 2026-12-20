@@ -72,7 +72,7 @@ test("카드에서 바로 담기: 사이즈 고르기 → Add to Bag", async ({ 
   await expect(page.locator("dialog[open]").filter({ hasText: "My Bag" })).toBeVisible();
 });
 
-for (const [path, heading] of [["/shipping-returns", /Shipping/], ["/terms", /Terms/], ["/privacy", /Privacy/], ["/customer-service", /Contact Us/]] as const) {
+for (const [path, heading] of [["/shipping-returns", /Shipping/], ["/track-order", /Track Your Order/], ["/terms", /Terms/], ["/privacy", /Privacy/], ["/customer-service", /Contact Us/]] as const) {
   test(`정적 쪽 ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);

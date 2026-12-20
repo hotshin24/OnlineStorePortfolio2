@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/token/refresh": {
         parameters: {
             query?: never;
@@ -52,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/social/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/social/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["callback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/signup": {
         parameters: {
             query?: never;
@@ -62,6 +110,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/signup/social": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["signupSocialPreview"];
+        put?: never;
+        post: operations["signupSocial"];
         delete?: never;
         options?: never;
         head?: never;
@@ -125,7 +189,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["start"];
+        post: operations["start_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -206,6 +270,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/me/social/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startForMe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -317,7 +397,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["start_1"];
+        post: operations["start_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -516,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/social/demo/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["authorize"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/signup/identity": {
         parameters: {
             query?: never;
@@ -564,6 +660,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/login-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["methods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -575,6 +687,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/me/login-methods/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unlink"];
         options?: never;
         head?: never;
         patch?: never;
@@ -602,6 +730,46 @@ export interface components {
         ConsentsResponse: {
             items?: components["schemas"]["ConsentView"][];
         };
+        OrderLookupRequest: {
+            orderNo: string;
+            postalCode: string;
+            email: string;
+        };
+        OrderLookupItem: {
+            orderItemNo?: string;
+            orderItemStatusCd?: string;
+            styleNm?: string;
+            colorDisplayNm?: string;
+            sizeNm?: string;
+            /** Format: int32 */
+            orderQty?: number;
+            /** Format: int32 */
+            canceledQty?: number;
+            /** Format: date-time */
+            deliveredAt?: string;
+            productImageUrl?: string;
+        };
+        OrderLookupResult: {
+            orderNo?: string;
+            orderStatusCd?: string;
+            /** Format: date-time */
+            orderedAt?: string;
+            items?: components["schemas"]["OrderLookupItem"][];
+            waybills?: components["schemas"]["Waybill"][];
+        };
+        Waybill: {
+            trackingNo?: string;
+            carrierNm?: string;
+            trackingUrl?: string;
+            waybillStatusCd?: string;
+            /** Format: date-time */
+            shippedAt?: string;
+            /** Format: date */
+            expectedDeliveryDt?: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            orderItemNos?: string[];
+        };
         RefreshRequest: {
             refreshToken?: string;
         };
@@ -612,6 +780,27 @@ export interface components {
             refreshToken?: string;
             /** Format: date-time */
             refreshTokenExpiresAt?: string;
+            identityReverificationRequired?: boolean;
+        };
+        StartRequest: {
+            next?: string;
+        };
+        StartResponse: {
+            authorizeUrl?: string;
+        };
+        CallbackRequest: {
+            code: string;
+            state: string;
+            deviceIdentifier: string;
+        };
+        CallbackResponse: {
+            result?: string;
+            provider?: string;
+            next?: string;
+            accessToken?: string;
+            /** Format: date-time */
+            accessTokenExpiresAt?: string;
+            refreshToken?: string;
             identityReverificationRequired?: boolean;
         };
         AttributionRequest: {
@@ -639,6 +828,14 @@ export interface components {
         };
         SignupResponse: {
             memberNo?: string;
+        };
+        SocialSignupRequest: {
+            /** Format: email */
+            email?: string;
+            nickname?: string;
+            consents: components["schemas"]["ConsentRequest"][];
+            attribution?: components["schemas"]["AttributionRequest"];
+            deviceIdentifier: string;
         };
         PaymentFailRequest: {
             code: string;
@@ -779,19 +976,6 @@ export interface components {
             /** Format: date-time */
             completedAt?: string;
         };
-        Waybill: {
-            trackingNo?: string;
-            carrierNm?: string;
-            trackingUrl?: string;
-            waybillStatusCd?: string;
-            /** Format: date-time */
-            shippedAt?: string;
-            /** Format: date */
-            expectedDeliveryDt?: string;
-            /** Format: date-time */
-            deliveredAt?: string;
-            orderItemNos?: string[];
-        };
         PaymentStartRequest: {
             paymentMethodCd: string;
             easyPayProviderCd?: string;
@@ -836,7 +1020,7 @@ export interface components {
             itemPaymentAmt?: number;
         };
         WithdrawalRequest: {
-            password: string;
+            password?: string;
             reasonCd?: string;
             reasonDesc?: string;
         };
@@ -850,6 +1034,10 @@ export interface components {
             prompt?: boolean;
             /** Format: int32 */
             pendingTransactionCnt?: number;
+        };
+        MeStartRequest: {
+            intent: string;
+            next?: string;
         };
         PasswordRequest: {
             currentPassword: string;
@@ -870,13 +1058,6 @@ export interface components {
             email: string;
             password: string;
             deviceIdentifier: string;
-        };
-        StartRequest: {
-            method?: string;
-            purpose?: string;
-        };
-        StartResponse: {
-            transactionNo?: string;
         };
         SubjectRequest: {
             subject: string;
@@ -1124,6 +1305,12 @@ export interface components {
             /** Format: int32 */
             withdrawalDays?: number;
         };
+        SignupPreview: {
+            provider?: string;
+            maskedEmail?: string;
+            emailRequired?: boolean;
+            nickname?: string;
+        };
         JoinPreview: {
             maskedName?: string;
             /** Format: date */
@@ -1156,6 +1343,15 @@ export interface components {
             memberStatusCd?: string;
             gradeCd?: string;
             passwordChangeNoticeDue?: boolean;
+        };
+        LoginMethod: {
+            loginTypeCd?: string;
+            connected?: boolean;
+            /** Format: date-time */
+            connectedAt?: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+            pendingRevoke?: boolean;
         };
         CategoryNode: {
             /** Format: int64 */
@@ -1229,6 +1425,30 @@ export interface operations {
             };
         };
     };
+    lookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderLookupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderLookupResult"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -1279,6 +1499,60 @@ export interface operations {
             };
         };
     };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StartResponse"];
+                };
+            };
+        };
+    };
+    callback: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CallbackResponse"];
+                };
+            };
+        };
+    };
     signup: {
         parameters: {
             query?: never;
@@ -1301,6 +1575,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SignupResponse"];
+                };
+            };
+        };
+    };
+    signupSocialPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SignupPreview"];
+                };
+            };
+        };
+    };
+    signupSocial: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialSignupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenResponse"];
                 };
             };
         };
@@ -1407,7 +1727,7 @@ export interface operations {
             };
         };
     };
-    start: {
+    start_1: {
         parameters: {
             query?: never;
             header: {
@@ -1575,6 +1895,32 @@ export interface operations {
             };
         };
     };
+    startForMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StartResponse"];
+                };
+            };
+        };
+    };
     changePassword: {
         parameters: {
             query?: never;
@@ -1713,7 +2059,7 @@ export interface operations {
             };
         };
     };
-    start_1: {
+    start_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2025,6 +2371,33 @@ export interface operations {
             };
         };
     };
+    authorize: {
+        parameters: {
+            query: {
+                provider: string;
+                state: string;
+                redirect_uri: string;
+                subject?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                SHOP_DEMO_SOCIAL?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     signupIdentity: {
         parameters: {
             query?: never;
@@ -2089,6 +2462,26 @@ export interface operations {
             };
         };
     };
+    methods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoginMethod"][];
+                };
+            };
+        };
+    };
     categories: {
         parameters: {
             query?: never;
@@ -2107,6 +2500,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CategoryNode"][];
+                };
+            };
+        };
+    };
+    unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoginMethod"][];
                 };
             };
         };

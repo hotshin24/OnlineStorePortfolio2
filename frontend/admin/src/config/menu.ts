@@ -61,6 +61,12 @@ export const MENU_GROUPS: MenuGroup[] = [
   },
 ];
 
+/**
+ * 메뉴 둘이 함께 쓰는 화면 (관리자 35 반품, 구현 IM-958 A). 권한 표의 메뉴가 아니라 MENUS에 넣지 않는다(대시보드와 같음).
+ * anyOf: 이 메뉴 READ 중 하나라도 있으면 보임 (백엔드 AdminReturnListController와 같음). after: 왼쪽 메뉴에서 이 메뉴 바로 아래
+ */
+export const RETURNS_PAGE = { label: "반품", path: "/returns", group: "회원·주문", after: "ORD_ORDER", anyOf: ["ORD_ORDER", "DLV_SHIPMENT"] };
+
 export const MENUS: MenuItem[] = MENU_GROUPS.flatMap((g) => g.items);
 
 /**

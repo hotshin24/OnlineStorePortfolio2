@@ -73,12 +73,14 @@ DAY19 |= {'NT-70'}; LATE_FIRST['NT-70'] = '구현 결정 IM-866'  # 2026-12-19 �
 DAY19 |= {'AD-54', 'BT-78', 'NT-67', 'NT-68'}; LATE_FIRST.update({k: '시스템 결정 SY-80' for k in ('AD-54', 'BT-78', 'NT-67', 'NT-68')})  # 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md)
 DAY19 |= {'AD-55', 'NT-71'}; LATE_FIRST.update({'AD-55': '구현 결정 IM-882', 'NT-71': '결제 컬럼 검토 결정 PYC-228'})  # 2026-12-19 고객 요청 처리, 1차 결제 범위 (choineiu24)
 DAY19 |= {'WC-273'}; LATE_FIRST['WC-273'] = '상품 결정 PC-362'  # 2026-12-19 1차 물리명 8건 맞추기 (handoff/orig_2026-12-19-names.md)
+DAY20 = {'CM-57'} | {f'CL-{n}' for n in range(107, 117)}; LATE_FIRST.update({f'CL-{n}': 'CL-107' for n in range(107, 117)})  # 2026-12-20 1차 고객 반품 신청 (handoff/orig_2026-12-20-return.md).
+# DAY20의 CM-57:  # 2026-12-20 배포 전 명명 표준화의 코드 문자열 변경 (handoff/orig_2026-12-20-cm57.md)
 DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)
 DAY8 = {f'PM-{n}' for n in range(101, 148)} | {f'CL-{n}' for n in range(43, 92)}  # 2026-12-08 리뷰 설계 (PM-101~PM-147), 고객센터 설계 (CL-43~CL-91, CL-86~CL-91은 법률 검토)
 DAY7 = {'BT-44', 'WC-13', 'BT-45', 'CM-34', 'CM-35', 'CM-36', 'CM-37'} | {f'PM-{n}' for n in range(50, 101)}  # 2026-12-07 통합 뒤 넘김 정리 (질문 원문 handoff/orig_2026-12-07.md, 질문 목록은 각 결정 경위)
 LATE_FIRST.update({'BT-44': 'BT-44', 'WC-13': 'WC-13', 'BT-45': 'BT-45', 'CM-34': 'CM-34', 'CM-35': 'CM-34', 'CM-36': 'CM-36', 'CM-37': 'CM-36'})  # CM-36~CM-37 질문 원문 handoff/orig_2026-12-07c.md  # BT-45·CM-34~CM-35 질문 원문 handoff/orig_2026-12-07b.md
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
-CSS += ('\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } '
+CSS += ('\ncode { overflow-wrap:anywhere; } .md td { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } '
         '.md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }')
 
 
@@ -163,7 +165,7 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-19' if no in DAY19 else '2026-12-18' if no in DAY18 else '2026-12-17' if no in DAY17 else '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-20' if no in DAY20 else '2026-12-19' if no in DAY19 else '2026-12-18' if no in DAY18 else '2026-12-17' if no in DAY17 else '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         if dom in ('stl', 'sou'): day = m.DAY[m.GROUP_OF[no]]
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)
@@ -184,7 +186,7 @@ def main(dom, out):
         if f0 == '주문 OC-370': box = box.replace('주문 OC-370 경위 칸(같은 폴더의 PDF)', '주문 OC-370 경위 칸(주문 컬럼 검토 결정 기록)')
         if f0 == '전시 PM-153': box = box.replace('전시 PM-153 경위 칸(같은 폴더의 PDF)', '전시 PM-153 경위 칸(마케팅전시결정 폴더의 리뷰결정_PM-153 PDF)')
         if 'CL-96' in f0 and dom != 'cs': box = box.replace(f'(같은 폴더의 {f0} PDF)', '(고객지원결정 폴더의 고객센터 CL-96 PDF)').replace(f'{f0} 경위 칸(같은 폴더의 PDF)', '고객센터 CL-96 경위 칸(고객지원결정 폴더의 PDF)')
-        body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + (m.one(c) if dom in ('clm', 'prm', 'dsp', 'rvw', 'cs', 'stl', 'sou') else one(c, changed, dom == 'common'))
+        body = f'<h1>{doc} 결정 {no}. {il_plain(ti)}</h1><div class="meta">{meta}</div><div class="box">{box}</div>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {html.escape(changed[no])}</div>' if no in changed and dom in ('clm', 'cs') else '') + (m.one(c) if dom in ('clm', 'prm', 'dsp', 'rvw', 'cs', 'stl', 'sou') else one(c, changed, dom == 'common'))
         page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{doc} 결정 {no}. {html.escape(ti)}</title>'
                 f'<style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:14px}}</style></head><body>{body}</body></html>')
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(page)

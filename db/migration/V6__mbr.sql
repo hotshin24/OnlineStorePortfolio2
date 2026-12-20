@@ -1,4 +1,4 @@
--- V6__mbr.sql: MBR 1차 테이블 10개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
+-- V6__mbr.sql: MBR 1차 테이블 11개 (tools/pdfgen/ddl/gen.py가 cols 단일 출처에서 생성, 손으로 고치지 않는다)
 -- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.
 
 CREATE TABLE MBR_MEMBER (
@@ -335,6 +335,46 @@ CREATE TABLE MBR_DEVICE_SESSION (
   KEY IX_MBR_DEVICE_SESSION_LAST_ACCESSED_AT (LAST_ACCESSED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 로그인 기기 및 세션 토큰 | Member Login Device and Session Token | 앱·PC·모바일 웹으로 로그인한 기기마다 기기 행(DEVICE) 1행을 두고, 그 기기에서 최초 발급하거나 순환 재발급한 리프레시 토큰마다 토큰 행(REFRESH_TOKEN) 1행을 둔다 (7-1 B, 7-2 A, 9-1 B, 9-2 B). 토큰 행은 같은 테이블의 같은 회원 기기 행을 자기 참조 복합 FK로 가리킨다 (C-110 A를 C-207 A로 옮김). 기기 행에는 앱 푸시 토큰, OS 알림 허용 여부, 앱 생체 인증 공개 키를 담는다. 재발급마다 새 토큰 행을 만들고 이전 행은 사용 처리하며, 이미 쓴 토큰이 다시 오면 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). 탈퇴를 신청하면 같은 트랜잭션에서 신청한 기기를 뺀 다른 기기의 토큰 계열을 모두 폐기하고(사유 WITHDRAWAL_REQUESTED), 재발급 때 회원 상태를 읽어 탈퇴 유예이면 탈퇴 처리 상태 조회·철회 권한만 준다 (C-184 A). 2026-12-02 이전에는 리프레시 토큰 MBR_REFRESH_TOKEN과 기기 MBR_DEVICE의 두 테이블이었다 (C-205 A).';
 
+CREATE TABLE MBR_DELIVERY_ADDRESS (
+  DELIVERY_ADDRESS_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '배송지 고유 식별 번호 | Delivery Address Unique Identifier',
+  MEMBER_ID BIGINT NOT NULL COMMENT '배송지 소유 회원 식별 번호 | Owner Member Identifier',
+  ADDRESS_ALIAS_NM VARCHAR(20) NULL COMMENT '배송지 별칭 | Delivery Address Alias Name | 예: 집, 회사.',
+  LAST_USED_AT DATETIME(6) NULL COMMENT '배송지 최근 사용 일시 | Delivery Address Last Used At | 이 배송지로 주문할 때 갱신한다. 주문서 배송지 목록을 최근 사용 순으로 보여 주고, 기본 배송지를 지울 때 새 기본 배송지를 고르는 기준이다 (C-57 A, C-58 A). 쓴 적이 없으면 NULL.',
+  RECIPIENT_NM VARCHAR(50) NOT NULL COMMENT '수령인 이름 | Recipient Name | 평문 (회원 실명과 같은 기준, C-74). 수령인 휴대폰은 암호화를 유지한다.',
+  RECIPIENT_MOBILE_PHONE_NUMBER_ENC VARBINARY(49) NOT NULL COMMENT '수령인 휴대폰 번호 암호문 | Recipient Mobile Phone Number Ciphertext',
+  RECIPIENT_MOBILE_PHONE_NUMBER_HASH BINARY(32) NOT NULL COMMENT '수령인 휴대폰 번호 검색용 해시 | Recipient Mobile Phone Number Search Hash | 숫자만 남기는 정규화(회원 휴대폰 해시와 같은 규칙) 뒤 HMAC-SHA256. 회원이 아닌 수령인이 열람·정정·삭제·처리정지를 요청할 때(개인정보 보호법 35~37조) 그 사람이 들어 있는 배송지를 찾는 용도다. 업무 화면의 검색에는 쓰지 않는다 (C-63 A).',
+  HASH_KEY_VER VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '1' COMMENT '검색용 해시 계산 HMAC 키 버전 | Search Hash HMAC Key Version | 수령인 휴대폰 해시를 계산한 HMAC 키 버전. 키 교체 방식은 회원 테이블과 같다 (C-25, C-63).',
+  POSTAL_CODE_VAL VARCHAR(5) NOT NULL COMMENT '우편번호 (5자리, 평문) | Postal Code (Five Digits, Plaintext) | 도서산간은 주문 때마다 이 값으로 판단 (22-4 B).',
+  ROAD_ADDR VARCHAR(100) NOT NULL COMMENT '도로명 주소 | Road Name Address | 평문 (C-72). 동·호수가 들어가는 상세 주소는 암호화한다. 분류어 _ADDR (C-76).',
+  DETAIL_ADDRESS_ENC VARBINARY(229) NULL COMMENT '상세 주소 암호문 | Detail Address Ciphertext | 평문 최대 200바이트.',
+  LOT_NUMBER_ADDR VARCHAR(100) NULL COMMENT '지번 주소 | Lot Number Address | 평문 (C-72).',
+  SIDO_CD VARCHAR(2) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (SUBSTR(LEGAL_DONG_CD, 1, 2)) VIRTUAL COMMENT '시도 코드 (생성 컬럼) | Province Code (Generated) | GENERATED ALWAYS AS (SUBSTR(LEGAL_DONG_CD, 1, 2)) VIRTUAL. 법정동 코드 앞 2자리라 따로 저장하지 않아 법정동 코드와 어긋날 수 없다. 법정동 코드가 NOT NULL이라 값은 항상 있다. 지역 분석용. 주문 배송지와 같은 방식이라 주문에 복사할 때 법정동 코드만 넘기면 된다 (22-3 A 변경, 주문 OC-102 A, C-115 A). 이름은 MySQL 용어로 바꿈 (C-240 A, 전에는 가상 컬럼).',
+  SIGUNGU_CD VARCHAR(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (SUBSTR(LEGAL_DONG_CD, 1, 5)) VIRTUAL COMMENT '시군구 코드 (생성 컬럼) | District Code (Generated) | GENERATED ALWAYS AS (SUBSTR(LEGAL_DONG_CD, 1, 5)) VIRTUAL. 시도 코드와 같은 방식 (22-3 A 변경, 주문 OC-102 A, C-115 A).',
+  LEGAL_DONG_CD VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '법정동 코드 (평문) | Legal Dong Code (Plaintext) | 주소 검색 API가 주소를 고를 때 함께 주는 법정동 코드. 여러 가구를 묶는 단위라 시도·시군구 코드(22-3)처럼 평문으로 두고 동 단위 지역 분석에 쓴다. 건물관리번호는 저장하지 않는다 (C-61 A). 값 목록은 행정표준코드 법정동 코드(외부 표준)이고 DB가 목록으로 검사하지 않아 공통코드에 두지 않는다 (C-228 B).',
+  DELIVERY_PLACE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '수령 장소 코드 | Delivery Place Code | 문 앞, 경비실, 택배함, 직접 수령, 기타. 값은 SYS_CODE(수령 장소 그룹). 택배사 연동과 배송 통계에 쓴다. 필수이고 기본값은 없다. 기타이면 배송 요청 사항이 필수이고, 다른 값이면 요청 사항은 선택이다 (C-60 A, 후속).',
+  DELIVERY_REQUEST_ENC VARBINARY(329) NULL COMMENT '배송 요청 사항 암호문 | Delivery Request Note Ciphertext | 평문 최대 300바이트. 수령 장소가 기타이면 필수, 다른 값이면 선택 (예: 문 앞 + 벨 누르지 마세요) (C-60). 고객이 비밀번호·연락처를 적을 수 있어 통째로 암호화한다 (C-59 C).',
+  ENTRANCE_ACCESS_METHOD_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '공동현관 출입 방법 코드 | Building Entrance Access Method Code | 공동현관 비밀번호 / 경비실 호출 / 자유 출입 / 기타. NULL이면 입력하지 않음(단독주택 등). 비밀이 아닌 출입 방법은 암호화하지 않는다. 주문 ORD_ORDER의 같은 이름 컬럼과 값이 같아 주문할 때 그대로 복사한다 (주문 OC-100 A, C-114 A).',
+  ENTRANCE_ACCESS_ENC VARBINARY(129) NULL COMMENT '공동현관 출입 방법 암호문 | Building Entrance Access Method Ciphertext | 공동현관 비밀번호나 기타 출입 방법. 출입 방법 코드가 비밀번호·기타이면 필수, 그 밖의 값이거나 코드가 NULL이면 NULL. 배송지는 행째 지우고 암호문만 따로 비우는 경우가 없어 주문(한 방향)과 달리 양방향으로 건다 (C-114 A). 평문 최대 100바이트. 출고할 때 택배사에만 넘긴다 (C-59 C).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별자 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별자 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_MBR_DELIVERY_ADDRESS PRIMARY KEY (DELIVERY_ADDRESS_ID),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_POSTAL_CODE_VAL CHECK (POSTAL_CODE_VAL REGEXP '^[0-9]{5}$'),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_LEGAL_DONG_CD CHECK (LEGAL_DONG_CD REGEXP '^[0-9]{10}$'),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_DELIVERY_PLACE_CD CHECK (DELIVERY_PLACE_CD IN ('DOOR', 'SECURITY_OFFICE', 'PARCEL_LOCKER', 'IN_PERSON', 'OTHER')),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_ENTRANCE_ACCESS_METHOD_CD CHECK (ENTRANCE_ACCESS_METHOD_CD IN ('PASSWORD', 'CALL_SECURITY', 'FREE_ACCESS', 'OTHER')),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_DELIVERY_REQUEST CHECK (DELIVERY_PLACE_CD <> 'OTHER' OR DELIVERY_REQUEST_ENC IS NOT NULL),
+  CONSTRAINT CK_MBR_DELIVERY_ADDRESS_ENTRANCE_ACCESS CHECK ((ENTRANCE_ACCESS_METHOD_CD IS NOT NULL AND ENTRANCE_ACCESS_METHOD_CD IN ('PASSWORD', 'OTHER')) = (ENTRANCE_ACCESS_ENC IS NOT NULL)),
+  KEY IX_MBR_DELIVERY_ADDRESS_RECIPIENT_MOBILE_PHONE_NUMBER_HASH (RECIPIENT_MOBILE_PHONE_NUMBER_HASH),
+  UNIQUE KEY UK_MBR_DELIVERY_ADDRESS_DELIVERY_ADDRESS_ID_MEMBER_ID (DELIVERY_ADDRESS_ID, MEMBER_ID),
+  KEY IX_MBR_DELIVERY_ADDRESS_MEMBER_ID (MEMBER_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 배송지 주소록 | Member Delivery Address Book | 회원이 등록한 배송지 (21-1 B). 기본 배송지는 회원 테이블의 DEFAULT_DELIVERY_ADDRESS_ID가 가리킨다 (21-2 변경, C-47). 회원당 최대 개수는 SYS_CODE 회원 정책 기준값 (C-64). 주문에는 스냅샷이 남는다.';
+
 CREATE TABLE MBR_SAVED_PAYMENT_METHOD (
   SAVED_PAYMENT_METHOD_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '저장 결제수단 고유 식별 번호 | Saved Payment Method Unique Identifier',
   MEMBER_ID BIGINT NOT NULL COMMENT '결제수단 소유 회원 식별 번호 | Owner Member Identifier',
@@ -471,10 +511,12 @@ CREATE TABLE MBR_JOIN_ATTRIBUTION (
 ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_WITHDRAWAL_ADMIN_USER_ID FOREIGN KEY (WITHDRAWAL_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
 ALTER TABLE MBR_MEMBER ADD CONSTRAINT FK_MBR_MEMBER_GRADE_ID FOREIGN KEY (GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);
 ALTER TABLE MBR_MEMBER_DETAIL ADD CONSTRAINT FK_MBR_MEMBER_DETAIL_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
+ALTER TABLE MBR_MEMBER_DETAIL ADD CONSTRAINT FK_MBR_MEMBER_DETAIL_DEFAULT_DELIVERY_ADDRESS_ID FOREIGN KEY (DEFAULT_DELIVERY_ADDRESS_ID, MEMBER_ID) REFERENCES MBR_DELIVERY_ADDRESS (DELIVERY_ADDRESS_ID, MEMBER_ID);
 ALTER TABLE MBR_LOGIN_ACCOUNT ADD CONSTRAINT FK_MBR_LOGIN_ACCOUNT_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_CONSENT ADD CONSTRAINT FK_MBR_CONSENT_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_DEVICE_SESSION ADD CONSTRAINT FK_MBR_DEVICE_SESSION_PARENT_DEVICE_SESSION_ID FOREIGN KEY (PARENT_DEVICE_SESSION_ID, MEMBER_ID, PARENT_DEVICE_SESSION_TYPE_CD) REFERENCES MBR_DEVICE_SESSION (DEVICE_SESSION_ID, MEMBER_ID, DEVICE_SESSION_TYPE_CD);
+ALTER TABLE MBR_DELIVERY_ADDRESS ADD CONSTRAINT FK_MBR_DELIVERY_ADDRESS_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_SAVED_PAYMENT_METHOD ADD CONSTRAINT FK_MBR_SAVED_PAYMENT_METHOD_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_MEMBER_GRADE_CHANGE_HIST ADD CONSTRAINT FK_MBR_MEMBER_GRADE_CHANGE_HIST_NEW_GRADE_ID FOREIGN KEY (NEW_GRADE_ID) REFERENCES MBR_GRADE (GRADE_ID);

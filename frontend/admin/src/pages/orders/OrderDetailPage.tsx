@@ -15,6 +15,8 @@ import {
 import { errorText } from "../../lib/errors";
 import { AddressDialog, HoldDialog, ReleaseDialog, ResendDialog, UnmaskDialog } from "./OrderDialogs";
 import { ReturnDialog } from "./ReturnDialog";
+import { ProxyReturnDialog, ReturnRequestsSection } from "./ReturnRequests";
+import { fetchClaims, openClaimFor } from "../../lib/returns";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -22,7 +24,7 @@ import { Loading } from "../../components/ui/Loading";
 
 // 관리자 02 주문 상세 (설계 관리자_주문_화면.pdf 상세 ①~⑮ 중 1차, 구현 IM-552 A~IM-557 A).
 // 상세를 여는 것도 개인정보 조회라 조회 사유가 있어야 읽는다 (VIEW 1행). 처리 단추는 권한이 있을 때만 보인다.
-type Open = "hold" | "release" | "unmask" | "address" | "resend" | { returnItemId: number } | null;
+type Open = "hold" | "release" | "unmask" | "address" | "resend" | "proxy" | { returnItemId: number } | null;
 
 /** 보류를 걸 수 있는 주문 상태 (결제 완료 뒤 출고 전 상품이 남음, IM-401 A). 서버가 최종 판단 */
 const HOLDABLE = ["PAID", "SHIPMENT_REQUESTED", "PARTIALLY_SHIPPED"];
@@ -43,6 +45,8 @@ export function OrderDetailPage() {
   });
   const canNotice = can(me, "SYS_NOTIFICATION");
   const notices = useQuery({ queryKey: ["orderNotifications", orderNo], queryFn: () => fetchNotifications(orderNo), enabled: canNotice && !!data });
+  // 반품 신청 (클레임 CL-114 A·CL-115 A, 2026-12-20)
+  const claims = useQuery({ queryKey: ["orderClaims", orderNo], queryFn: () => fetchClaims(orderNo), enabled: !!data });
 
   const back = (
     <Link to=".." relative="path" className={styles.back}>
@@ -85,6 +89,15 @@ export function OrderDetailPage() {
   const canPay = can(me, "PAY_PAYMENT");
   const close = () => setOpen(null);
   const returning = open && typeof open === "object" ? data.items.find((i) => Number(i.ORDER_ITEM_ID) === open.returnItemId) : undefined;
+  // 대리 신청할 수 있는 상품: 배송 완료·구매 확정이고 진행 중 신청을 뺀 남은 수량이 있는 것 (기한은 서버가 본다)
+  const proxyItems = data.items
+    .filter((i) => RETURNABLE.includes(String(i.ORDER_ITEM_STATUS_CD)))
+    .map((i) => ({
+      orderItemNo: String(i.ORDER_ITEM_NO),
+      name: `${i.STYLE_NM} ${i.COLOR_DISPLAY_NM}/${i.SIZE_NM}`,
+      max: Number(i.ORDER_QTY) - Number(i.CANCELED_QTY ?? 0) - Number(i.RETURNED_QTY ?? 0) - openClaimFor(claims.data, Number(i.ORDER_ITEM_ID)).qty,
+    }))
+    .filter((i) => i.max > 0);
   const u = unmasked;
   // 탈퇴 회원 주문은 원문이 분리 보관에 있다 (IM-864 B)
   const archived = o.PII_ARCHIVED_YN === "Y" ? `분리 보관 중 (파기 예정 ${o.PII_ARCHIVE_END_DT})` : null;
@@ -216,6 +229,11 @@ export function OrderDetailPage() {
           </table>
         </div>
       </section>
+
+      {/* 반품 신청 (관리자 34, 클레임 CL-114 A) */}
+      {claims.data && (
+        <ReturnRequestsSection claims={claims.data} canProxy={canWrite && proxyItems.length > 0} onProxy={() => setOpen("proxy")} />
+      )}
 
       <div className={styles.grid}>
         {/* ⑩⑪ 주문자·배송지 */}
@@ -511,12 +529,14 @@ export function OrderDetailPage() {
       {open === "unmask" && <UnmaskDialog orderNo={orderNo} guest={guest} onClose={close} onDone={(x) => setUnmasked((prev) => ({ ...prev, ...x }))} />}
       {open === "address" && <AddressDialog order={o} onClose={close} />}
       {open === "resend" && <ResendDialog orderNo={orderNo} onClose={close} />}
+      {open === "proxy" && <ProxyReturnDialog orderNo={orderNo} items={proxyItems} onClose={close} />}
       {returning && (
         <ReturnDialog
           target={{
             orderItemId: Number(returning.ORDER_ITEM_ID), name: `${returning.STYLE_NM} ${returning.COLOR_DISPLAY_NM}/${returning.SIZE_NM}`,
             remain: Number(returning.ORDER_QTY) - Number(returning.CANCELED_QTY ?? 0) - Number(returning.RETURNED_QTY ?? 0),
             rowVersion: Number(returning.ROW_VERSION_NO), deliveredAt: returning.DELIVERED_AT,
+            requestedAt: openClaimFor(claims.data, Number(returning.ORDER_ITEM_ID)).requestedAt,
           }}
           onClose={close}
         />

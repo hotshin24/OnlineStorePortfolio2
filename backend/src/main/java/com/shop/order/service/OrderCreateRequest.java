@@ -25,12 +25,23 @@ public record OrderCreateRequest(
         @NotEmpty @Size(max = 50) List<@Valid Line> items,
         @NotNull @Min(1) Long expectedPaymentAmt,
         @NotNull @Valid Address address,
-        @NotBlank @Size(max = 20) String appliedTermsVer) {
+        @NotBlank @Size(max = 20) String appliedTermsVer,
+        Long deliveryAddressId,
+        Boolean saveAddress,
+        Boolean makeDefaultAddress) {
+
+    /** 주소록을 쓰지 않는 주문 (시험·데모·기존 호출) */
+    public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer) {
+        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, null, null, null);
+    }
 
     public record Line(@NotNull Long skuId, @NotNull @Min(1) @Max(99) Integer qty) {
     }
 
-    /** 배송지 전체를 요청 본문으로 받는다 (IM-47 A, 회원 배송지는 2차) */
+    /**
+     * 배송지 전체를 요청 본문으로 받는다 (IM-47 A). 주소록에서 고른 배송지면 deliveryAddressId(최근 사용 일시만 고침),
+     * 새 주소를 주소록에 저장하려면 saveAddress = true (회원 배송지 1차 C-311 A, 구현 IM-956 A)
+     */
     public record Address(
             @NotBlank @Size(max = 50) String recipientNm,
             @NotBlank @Pattern(regexp = "[0-9-]{9,20}") String recipientPhone,
