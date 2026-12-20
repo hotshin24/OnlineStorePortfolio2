@@ -17,14 +17,15 @@ ALL = '\n'.join(SRC.values())
 
 # 구역: (제목, 설명, 경로 판정)
 SECTIONS = [
-    ('A', '고객 · 회원 가입·로그인·계정 찾기', '로그인 없이 부르는 회원 API', lambda p: p.startswith(('/api/members/signup', '/api/members/login', '/api/members/token', '/api/members/account', '/api/members/identity'))),
+    ('A', '고객 · 회원 가입·로그인·계정 찾기', '로그인 없이 부르는 회원 API', lambda p: p.startswith(('/api/members/social', '/api/members/signup', '/api/members/login', '/api/members/token', '/api/members/account', '/api/members/identity'))),
     ('A', '고객 · 내 정보·수신 동의·탈퇴', '회원 액세스 토큰 필요', lambda p: p.startswith('/api/members/me')),
     ('A', '고객 · 상품·분류', '로그인 없이 부름, 머리글 X-Sales-Channel', lambda p: p.startswith(('/api/products', '/api/categories'))),
     ('A', '고객 · 주문·결제·구매 확정', '회원 액세스 토큰 필요', lambda p: p.startswith(('/api/members/orders', '/api/members/payments'))),
+    ('A', '고객 · 비회원 주문 조회', '로그인 없이 부름 (주문번호·우편번호·이메일, IM-954 A)', lambda p: p.startswith('/api/orders/lookup')),
     ('A', '외부 연동 · PG 웹훅', '인증 없음, PG가 부름', lambda p: p.startswith('/api/pg')),
     ('B', '관리자 · 로그인·2차 인증', '세션 쿠키 + CSRF 머리글 X-CSRF-Token', lambda p: p.startswith('/api/admin/auth') or p == '/api/admin/me'),
-    ('B', '관리자 · 홈·통계', '', lambda p: p.startswith('/api/admin/stats')),
-    ('B', '관리자 · 주문', '', lambda p: p.startswith(('/api/admin/orders', '/api/admin/order-items'))),
+    ('B', '관리자 · 홈·대시보드·통계', '', lambda p: p.startswith(('/api/admin/stats', '/api/admin/home', '/api/admin/dashboards'))),
+    ('B', '관리자 · 주문', '', lambda p: p.startswith(('/api/admin/orders', '/api/admin/order-items', '/api/admin/returns'))),
     ('B', '관리자 · 결제·환불', '', lambda p: p.startswith(('/api/admin/payment', '/api/admin/refund'))),
     ('B', '관리자 · PG 설정', '라우팅·카드사 계약·코드 대응, 운영 검토 웹훅', lambda p: p.startswith(('/api/admin/pg-settings', '/api/admin/pg-webhooks'))),
     ('B', '관리자 · 출고·배송', '', lambda p: p.startswith(('/api/admin/shipment', '/api/admin/waybills'))),
@@ -41,7 +42,7 @@ SECTIONS = [
     ('B', '관리자 · 관리자 계정·역할·권한 점검', '', lambda p: p.startswith(('/api/admin/admin-users', '/api/admin/admin-roles', '/api/admin/admin-permissions', '/api/admin/permission-review'))),
     ('B', '관리자 · 감사 기록', '개인정보 접속 기록, 작업 로그, 데이터 변경 로그, 파기 결과 확인, 유출 대응', lambda p: p.startswith(('/api/admin/pii-access', '/api/admin/admin-action-logs', '/api/admin/data-change-logs', '/api/admin/audit', '/api/admin/pii-purge-review', '/api/admin/pii-breaches'))),
 ]
-PUBLIC = ('/api/members/identity-verifications', '/api/members/signup', '/api/members/login', '/api/members/token', '/api/members/account')
+PUBLIC = ('/api/members/social', '/api/orders/lookup', '/api/members/identity-verifications', '/api/members/signup', '/api/members/login', '/api/members/token', '/api/members/account')
 PII = {'BULK_VIEW': '대량 조회', 'VIEW': '조회', 'UNMASK': '가림 해제', 'DOWNLOAD': '다운로드', 'UPDATE': '수정'}
 
 

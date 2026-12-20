@@ -1,0 +1,154 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 17 주소록 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.full pre { font-size: 7pt; line-height: 1.36; }
+.two { display:flex; gap:12px; } .two > div { flex:1; min-width:0; }
+.two pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<h1>고객 17. 주소록 Address Book (/account/addresses)와 체크아웃 저장 주소</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-955 A~IM-957 A (모두 추천안, nif 계정) · 회원 C-311 A · 시안 accountAddressBook.html (#popupAddNewAddress, #popupEditAddressHome) · 앞선 화면 고객 08 내 계정, 고객 07 체크아웃</div>
+<h2>1. 쪽 전체</h2><div class="full"><pre>app/account/addresses/page.tsx     metadata.title "Address Book"                서버 컴포넌트
+└ AccountShell (app/account/layout.tsx)                                           기존 공용 account/AccountShell.tsx (고객 08)
+   ├ Breadcrumb nav[aria-label=Breadcrumb] &gt; ol &gt; li × 3                         기존 공용 ui/Breadcrumb
+   │    Link "Home" / · Link "Account" /account · span[aria-current=page] "Address Book"   trail(): /account/addresses 줄 더함
+   ├ SideMenu aside                                                               기존 공용 layout/SideMenu.tsx
+   │   ├ button.toggle "Your Account" [aria-expanded][aria-controls]              1024px 미만만
+   │   ├ h2.heading &gt; b "Welcome {이름}" + span "Your Account"
+   │   ├ nav[aria-label="Your Account"] &gt; ul.nav &gt; li × 3 &gt; Link
+   │   │    My Profile /account · Order and Returns /account/orders
+   │   │    · Address Book /account/addresses (li.active, [aria-current=page])      새 메뉴 줄 (MENU, My Profile의 match에서 이 주소를 뺌)
+   │   └ button "Sign out"                                                        기존 layout/useSignOut
+   └ AddressBook                                                                 새 components/account/AddressBook.tsx ("use client")
+       └ section[aria-labelledby=ab-title]                                       AddressBook.module.css (배치만, 값은 토큰)
+           ├ h1#ab-title.title "Address Book"                                    --fs29 500 35px
+           ├ p.count "{n} of {maxCount} addresses"                               --fs14 --c-text-muted · maxCount = 정책값 20 (C-64)
+           ├ (0개) p.empty "You haven't saved any addresses yet."
+           ├ ul.list[role=radiogroup][aria-label="Default address"]              grid gap --sp20
+           │   └ li.card × n   기본 먼저 → 최근 사용 순 → 쓴 적 없음은 최근 등록 순 (C-57 A, 서버 순서 그대로)
+           │       │           1px --c-text, 안쪽 --sp25, 768px부터 왼쪽 정보 + 오른쪽 단추 (row)
+           │       ├ div
+           │       │   ├ div.head
+           │       │   │   ├ input[type=radio][name=defaultAddress]#addr-{id} [checked=기본][disabled=처리 중]
+           │       │   │   │     onChange → PUT /{id}/default → 목록 다시 읽음, 기본이면 아무것도 안 함
+           │       │   │   ├ label[for=addr-{id}] "{별칭 또는 Address n}"        --fs17 500
+           │       │   │   └ span.badge "Default" (기본일 때만)                   --fs12, 진한 바탕
+           │       │   └ dl.info   grid max-content | 1fr, --fs14 20px, dt --c-text-muted
+           │       │       dt "Name" dd 수령인 · dt "Address" dd 도로명 주소, 상세 주소
+           │       │       · dt "Zip code" dd 우편번호 · dt "Phone number" dd 010-****-5678 (서버가 가림)
+           │       │       · dt "Delivery place" dd At the door 등 (lib/orderStatus DELIVERY_PLACES)
+           │       └ div.actions
+           │           ├ button.btnLine "Edit" [aria-label="Edit {별칭}"]           → AddressDialog editId={id}
+           │           └ button.btnLine "Delete" [aria-label="Delete {별칭}"]       → ConfirmDialog
+           ├ p.notice[role=status] | p.alert[role=alert]                         공용 ui/Form.module.css 상자
+           │    "Address saved." · "Address updated." · "Address deleted." · "{별칭} is now your default address." · 오류 문구
+           ├ button.btnAdd "Add new address" [disabled=20개]                       공용 Button btn dark large full · → AddressDialog editId=null
+           ├ (20개) p.count "Your address book is full. Delete an address to add another."
+           ├ AddressDialog                                                       새 (아래 2장)
+           └ ConfirmDialog title="Delete address" confirmLabel="Delete"            기존 공용 ui/ConfirmDialog
+                p "Delete {별칭} ({도로명 주소})?" + 기본이고 다른 주소가 있으면 " Your most recently used address will become the default."</pre></div>
+<div class="pg"></div><div class="two"><div><h2>2. 추가·수정 창</h2><pre>AddressDialog (새 components/account/AddressDialog.tsx)
+└ dialog.popup[aria-labelledby=address-dialog-title]   로그인 팝업과 같은 570px 창 (AuthPopup.module.css composes)
+   │   showModal()로 열고 Esc·닫기는 저장 중이 아닐 때만
+   ├ button.close [aria-label=Close]                     × 선 두 개
+   ├ h2#address-dialog-title.popupTitle "Add new address" | "Edit address"
+   ├ p.lead "Required fields are marked with an (*)."
+   └ AddressForm key={editId ?? "new"}   열 때마다 새로 그려 처음 값을 정함
+       ├ (수정) p[role=status] "Loading…"  → GET /{id} 원문으로 칸을 채움
+       └ form[noValidate]
+           ├ AddressFields single               새 공용 components/address/AddressFields.tsx (한 칸 배치)
+           │   ├ Field "Recipient*"  autoComplete=name maxLength=50   처음 값 = 회원 이름
+           │   ├ Field "Phone number*" type=tel inputMode=numeric   ^[0-9-]{9,20}$
+           │   ├ div.zipRow  Field "Zip code*" readOnly + button "Find address"
+           │   │     둘 다 → PostcodeDialog (공용으로 옮김, 카카오 우편번호, 법정동 코드도 받음)
+           │   ├ Field "Street address*" readOnly (누르면 우편번호 창)
+           │   ├ Field "Apt, suite or floor*" autoComplete=address-line2 maxLength=200
+           │   ├ ListboxSelect size=form "Delivery place"     At the door / Security office / Parcel locker / Hand it to me / Other
+           │   ├ ListboxSelect size=form "Building entrance"  Door code / Call security / No code needed / Other
+           │   ├ (Door code·Other) Field "Door code or entrance details*" maxLength=100
+           │   └ Field "Delivery request (optional)" | "Delivery request*" (Other) maxLength=300   (C-60)
+           ├ Field "Address nickname (optional)" maxLength=20 hint "For example, Home or Office."
+           ├ label.check &gt; input[type=checkbox] "Make this my default address"
+           │     첫 배송지면 켜진 채 막고 "This will be your default address" (C-47) · 이미 기본이면 켜진 채 막음
+           ├ p.alert[role=alert] 서버 오류 문구
+           └ button[type=submit].save "Save address" | "Saving…"   공용 Button dark large full
+              → POST /addresses (201) | PUT /addresses/{id} (204) → onSaved → 창 닫고 목록 다시 읽음
+
+칸 오류 문구 (Save 뒤에만): Enter the recipient's name. · Enter a phone number (digits and hyphens).
+ · Find your address to fill in the zip code. · Enter the apartment, suite or floor.
+ · Enter the entrance details. · Tell us where to leave the parcel.
+서버 오류: 409 DELIVERY_ADDRESS_LIMIT_EXCEEDED "You can save up to 20 addresses. Delete one to add another."
+ · 404 DELIVERY_ADDRESS_NOT_FOUND "This address no longer exists. Please refresh."
+ · 400 INVALID_REQUEST "Please check the address details."</pre></div><div>
+<h2>3. 체크아웃 저장 주소 (고객 07에 더함)</h2><pre>CheckoutPage 1/2 Delivery address  form[noValidate]
+├ (주소록이 있으면) div.select &gt; ListboxSelect size=form "Saved addresses"
+│     옵션: "{별칭} (Default) · {도로명 주소}" × n + "Use a new address"
+│     처음 값 = 기본 배송지 (원문을 GET /{id}로 읽어 칸을 채움), 없으면 받는 사람 = 회원 이름
+├ AddressFields   두 칸 배치 (768px부터) · 칸을 고치면 새 주소로 봄
+├ (새 주소일 때) div.saveAddress
+│   ├ label.check "Save to address book"  20개면 막고 "Your address book is full (20 addresses)"
+│   └ (켜면) label.check "Make this my default address"
+└ button "Continue"
+주문 생성 본문에 더함: deliveryAddressId (고른 배송지) · saveAddress · makeDefaultAddress</pre>
+<h2>4. API와 백엔드</h2><pre>lib/addresses.ts  (회원 토큰, X-Sales-Channel 머리글, lib/order memberCall)
+  GET    /api/members/me/addresses        → { maxCount, defaultAddressId, items[{ deliveryAddressId, aliasNm,
+                                             defaultYn, recipientNm, maskedPhone, postalCode, roadAddr,
+                                             detailAddress, deliveryPlaceCd, entranceAccessMethodCd, lastUsedAt }] }
+  GET    /api/members/me/addresses/{id}   → 원문 (휴대폰, 출입 정보, 요청 사항)
+  POST   /api/members/me/addresses        201 { deliveryAddressId } · 409 DELIVERY_ADDRESS_LIMIT_EXCEEDED
+  PUT    /api/members/me/addresses/{id}   204 · DELETE /{id} 204 · PUT /{id}/default 204 · 다른 회원 것 404
+백엔드 com.shop.member
+  api/MeAddressController → service/MemberAddressService → mapper/DeliveryAddressMapper
+  쓰기는 회원 상세 행을 먼저 잠금 (개수 한도·기본 배송지가 줄을 섬)
+  첫 배송지 = 기본 (C-47) · 기본 삭제 → 최근 사용이 가장 늦은 것이 기본 (C-58 A)
+  주문 생성: 회원 행 → 회원 상세 행 → 배송지 순, 최근 사용 일시 (C-57 A)
+  탈퇴 확정: 상세 행을 지운 뒤 배송지 모두 삭제 (28-4, C-189 B)</pre></div></div>
+<div class="pg"></div><div class="two"><div>
+<h2>정한 것</h2><table><colgroup><col style="width:14%"><col style="width:86%"></colgroup><tr><th>번호</th><th>내용</th></tr>
+<tr><td>IM-955 A<br>C-311 A</td><td>배송지 주소록을 1차로 당겨 DB에 만들고, 회원 상세 기본 배송지 FK와 정책값 20개도 1차. 쪽과 창을 만듦</td></tr>
+<tr><td>IM-956 A</td><td>체크아웃에서 저장 주소 고르기, 주소록에 저장, 최근 사용 일시 갱신</td></tr>
+<tr><td>IM-957 A</td><td>대용량 DB와 로컬 데모 DB에는 손 SQL로 테이블만 더함(데이터 그대로)</td></tr></table>
+<h2>시안과 다른 곳</h2><table><colgroup><col style="width:42%"><col style="width:58%"></colgroup><tr><th>시안</th><th>이 쪽</th></tr>
+<tr><td>First name*, Last name*</td><td>Recipient* 한 칸 (수령인 이름 한 칸, 회원결정 21)</td></tr>
+<tr><td>Street address, City, State/Province, Country 직접 입력</td><td>우편번호 찾기로 도로명 주소와 법정동 코드를 받음 (주문과 같은 칸, 22-3)</td></tr>
+<tr><td>카드 라벨 home·office</td><td>별칭이 없으면 "Address n"</td></tr>
+<tr><td>없음</td><td>수령 장소·공동현관·배송 요청 (체크아웃과 같은 칸, C-59~C-60)</td></tr>
+<tr><td>없음</td><td>"n of 20 addresses"와 20개 다 차면 추가 막음 (C-64)</td></tr></table>
+<h2>공용과 모양</h2><ul class="note"><li>새 공용: <code>components/address/AddressFields.tsx</code>(체크아웃 배송지 칸을 옮김), <code>Address.module.css</code>, <code>PostcodeDialog</code>를 <code>components/checkout/</code>에서 옮김, <code>lib/addresses.ts</code>.</li>
+<li>기존 공용: <code>AccountShell</code>, <code>SideMenu</code>, <code>Breadcrumb</code>, <code>Field</code>, <code>ListboxSelect</code>, <code>ConfirmDialog</code>, <code>Button.module.css</code>, <code>Form.module.css</code>, 창 모양은 <code>AuthPopup.module.css</code>.</li>
+<li>새 쪽 CSS <code>AddressBook.module.css</code>는 배치만. 글자 크기·간격·색은 모두 토큰.</li></ul>
+</div><div>
+<h2>알아 둘 것</h2><ul class="note"><li>기본 배송지 라디오는 누르면 바로 저장하고 목록을 다시 읽어 표시함(저장 전에는 바뀌지 않음).</li>
+<li>체크아웃에서 고른 주소를 고치면 새 주소로 보고 주소록 배송지는 바꾸지 않음.</li>
+<li>주문 때 20개가 다 찼으면 주문은 그대로 하고 저장만 건너뜀.</li>
+<li>로컬 데모 DB는 V6·V12·V19 체크섬이 바뀌어 Flyway를 켜려면 다시 만들어야 함.</li></ul>
+<h2>확인 (2026-12-20)</h2><ul class="note"><li>백엔드 <code>AddressBookTest</code> 4개(동시 등록 1), <code>MigrationTest</code>, <code>OrderCreateTest</code> 11개, <code>MemberAccountTest</code> 7개 통과. DB 적재 검증 <code>verify.py</code> 245/245.</li>
+<li>대용량 사이트(3195)에서 추가 2번 → 기본 바꾸기 → 수정 창 원문 → 기본 삭제 뒤 남은 주소가 기본, 체크아웃 기본 주소 채움·새 주소 저장 체크 확인. 390px 가로 넘침 0.</li>
+<li>화면 시험 <code>addresses.spec.ts</code> 1개를 더했고, 화면 시험 전체 환경으로는 아직 돌리지 않음.</li>
+<li>타입 검사·린트 통과.</li></ul></div></div>
+<div class="pg"></div><h2>화면 (PC 1280px)</h2><div class="shots"><div class="shot"><img src="img/customer_17_list_pc.jpg" style="width:92mm">목록 (저장 뒤)</div>
+<div class="shot"><img src="img/customer_17_dialog_pc.jpg" style="width:92mm">추가 창</div><div class="shot"><img src="img/customer_17_delete_pc.jpg" style="width:92mm">삭제 확인</div></div>
+<div class="pg"></div><h2>체크아웃 (PC 1280px)과 모바일 390px</h2><div class="shots"><div class="shot"><img src="img/customer_17_co_pc.jpg" style="width:92mm">기본 배송지로 채움</div>
+<div class="shot"><img src="img/customer_17_co_new_pc.jpg" style="width:92mm">새 주소 + 저장 체크</div>
+<div class="shot"><img src="img/customer_17_list_mobile.jpg" style="width:36mm">목록</div><div class="shot"><img src="img/customer_17_dialog_mobile.jpg" style="width:36mm">추가 창</div></div>
+</body></html>

@@ -1,0 +1,134 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 16 주문 조회 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.full pre { font-size: 7pt; line-height: 1.36; }
+.two { display:flex; gap:12px; } .two > div { flex:1; min-width:0; }
+</style>
+<h1>고객 16. 주문 조회 Track Your Order (/track-order)</h1>
+<div class="meta">확정 2026-12-20 · 구현 결정 IM-954 A (추천안, bellashoes24 계정) · 시안 customerServiceTrackYourOrder.html · 앞선 화면 고객 08 내 계정(주문 상세), 고객 10 안내 쪽</div>
+<h2>1. 쪽 전체</h2><div class="full"><pre>app/track-order/page.tsx          metadata.title "Track Your Order"            서버 컴포넌트
+└ InfoShell active="/track-order" title="Track Your Order"                              기존 공용 layout/InfoShell.tsx (고객 10)
+   └ div.container.page                                                                 Info.module.css
+      ├ Breadcrumb nav[aria-label=Breadcrumb] &gt; ol &gt; li × 3                             기존 공용 ui/Breadcrumb
+      │    Link "Home" / · Link "Customer Service" /customer-service · span[aria-current=page] "Track Your Order"
+      └ div.layout                                                                      SideMenu.module.css  1024px부터 371 : 766 두 칸
+         ├ SideMenu aside                                                               기존 공용 layout/SideMenu.tsx
+         │   ├ button.toggle "Customer Service" [aria-expanded][aria-controls=info-menu]   1024px 미만만
+         │   └ div#info-menu &gt; h2.heading "Customer Service"
+         │       └ nav[aria-label="Customer Service"] &gt; ul.nav &gt; li × 5 &gt; Link
+         │            Shipping &amp; Returns /shipping-returns · Track Your Order /track-order (li.active, [aria-current=page])
+         │            · Contact Us /customer-service · Terms &amp; Conditions /terms · Privacy &amp; Cookies Policy /privacy
+         └ article.content
+             ├ h1.title "Track Your Order"                                              --fs29, 시행일 줄 없음
+             └ TrackOrder                                                               새 components/info/TrackOrder.tsx ("use client")</pre></div>
+<h2>2. 이 쪽으로 바꾼 링크 (전에는 /account/orders)</h2>
+<ul class="note"><li>푸터 Customer Service "Track Your Order" (<code>config/site.ts</code>), 안내 쪽 왼쪽 메뉴 (<code>config/legal.ts</code> <code>infoMenu</code>), Contact Us 본문, Shipping &amp; Returns 본문.</li>
+<li>내 계정 왼쪽 메뉴 "Order and Returns"와 주문 목록·상세 주소는 그대로.</li></ul>
+<div class="pg"></div><div class="two"><div><h2>3. 폼과 오류</h2><pre>div.lead                                        TrackOrder.module.css  --fs14, 위 --sp45 · 아래 --sp30
+├ p "You can check your order by entering the information below."
+└ p "Required fields are marked with an (*)."
+form.form [aria-label="Track your order"][noValidate]      max-width 430px (시안 값)
+├ Field "Order number*"                          기존 공용 ui/Field (떠 있는 라벨, 47px)
+│   input[name=orderNo][required][maxLength=20][autoComplete=off]
+│        [autoCapitalize=characters][spellCheck=false]
+│   hint "You can find it in your order confirmation message."
+│   보낼 때 앞뒤 공백을 빼고 대문자로 · 형식 ^\d{8}-[A-Z0-9]{6}$
+├ Field "Delivery postal code*"
+│   input[name=postalCode][required][maxLength=5][inputMode=numeric]
+│        [autoComplete=postal-code]   숫자만 남김 · 형식 ^\d{5}$
+├ Field "Email address*"
+│   input[type=email][name=email][required][maxLength=254][autoComplete=email]
+│   hint "The email address of your MONOWAVE account."
+├ p.alert[role=alert]   조회 실패 문구 (공용 Form.module.css)
+└ button.submit[type=submit]   공용 Button btn · line · large · full
+     "Check order status" · 조회 중 [disabled] "Checking…"
+
+칸 오류 (Field error: input[aria-invalid=true][aria-describedby] + p.error)
+  빈 칸     Please enter your order number. / the delivery postal code. / your email address.
+  형식      Order numbers look like 20261220-AB12CD. / Please enter the 5-digit postal code.
+            / Please enter a valid email address.
+  보내면 첫 오류 칸으로 초점, 다시 쓰면 그 칸 오류만 지움
+조회 실패 (p.alert)
+  404 ORDER_NOT_FOUND               We couldn't find an order with these details. Please check the
+                                    order number, postal code and email address.  (무엇이 틀렸는지 말하지 않음)
+  429 ORDER_LOOKUP_LIMIT_EXCEEDED   Too many attempts. Please try again in 30 minutes, or sign in to see your orders.
+  그 밖                             Something went wrong. Please try again.</pre></div><div><h2>4. 조회 결과</h2><pre>section.result [tabIndex=-1][aria-labelledby=track-result]   조회되면 초점이 옴 · 위에 선 1px
+├ h2#track-result.heading   주문 상태 (lib/orderStatus ORDER_STATUS)
+│    Awaiting payment · Payment expired · Preparing · Partially shipped · Shipped
+│    · Delivered · Completed · Canceled …
+├ div.meta                  기존 account/Account.module.css
+│   ├ i "Order date : 2026/12/17"
+│   └ i "Order number : 20261217-35K4MX"
+├ 송장이 있으면 ul.parcels [aria-label=Parcels] &gt; li (박스마다, --c-surface)
+│   ├ p "CJ Logistics · Tracking number "
+│   │    a[target=_blank][rel="noopener noreferrer"] 송장번호 → 택배사 조회
+│   ├ p "Shipped 2026/12/18 · Expected by 2026/12/21"  또는  "Delivered 2026/12/18"
+│   └ p 담긴 상품 이름   (박스가 2개 이상일 때만)
+├ 송장이 없고 준비 중(PAID · SHIPMENT_REQUESTED)이면 p.notice
+│    "Your order is being prepared. The tracking number appears here once it leaves our warehouse."
+├ ol.items &gt; li.item        주문 상세와 같은 모양 (Account.module.css)
+│   ├ span.thumb &gt; Image[alt=""][sizes=100px]   주문 때 사진 사본, 없으면 빈 칸
+│   └ dl &gt; dt 상품명
+│        dd "Orange · Size : FREE" · dd "Quantity : 1"
+│        dd.status 상품 상태 · Delivered 날짜 · n canceled (일부 취소)
+└ p.more
+    ├ 로그인 전  button.textLink "Sign in to see full order details"
+    │             → useShell().openAuth("login", "/account/orders/{주문번호}")
+    └ 로그인 뒤  Link "View full order details" → /account/orders/{주문번호}
+
+결과에 없는 것: 받는 사람 이름 · 연락처 · 주소 · 금액 · 결제 수단 · 환불 · 취소 단추</pre></div></div>
+<div class="pg"></div><div class="two"><div><h2>5. API와 백엔드</h2><pre>lib/order.ts  lookupOrder({ orderNo, postalCode, email }) → type OrderLookup
+  POST /api/orders/lookup      로그인 필요 없음 · 본문으로 보내 이메일이 주소 기록에 남지 않음
+  200  { orderNo, orderStatusCd, orderedAt,
+         items[{ orderItemNo, orderItemStatusCd, styleNm, colorDisplayNm, sizeNm,
+                 orderQty, canceledQty, deliveredAt, productImageUrl }],
+         waybills[{ trackingNo, carrierNm, trackingUrl, waybillStatusCd,
+                    shippedAt, expectedDeliveryDt, deliveredAt, orderItemNos[] }] }
+       Cache-Control: no-store
+  400  INVALID_REQUEST 빈 칸 · 404 ORDER_NOT_FOUND · 429 ORDER_LOOKUP_LIMIT_EXCEEDED
+
+백엔드  com.shop.order
+  api/OrderLookupController → service/OrderLookupService
+    1. OrderLookupLimiter: 접속 주소마다·주문번호마다 30분에 10번 (맞게 조회하면 세지 않음)
+    2. OrderMapper.findForLookup: 주문번호 + 배송지 우편번호
+    3. MemberOrderSupport.emailMatches: 회원의 지금 이메일을 해시로 비교 (원문을 풀지 않음)
+    4. 상품 findOrderItems, 송장 OrderQueryService.waybills (주문 상세와 같은 코드)</pre></div><div>
+<h2>정한 것</h2><table><colgroup><col style="width:14%"><col style="width:86%"></colgroup><tr><th>번호</th><th>내용</th></tr>
+<tr><td>IM-954 A</td><td>로그인 없이 주문번호·배송지 우편번호·이메일이 모두 맞으면 상태와 송장만 보여 줌. 이름·주소·금액은 뺌. 여러 번 틀리면 잠시 막음</td></tr></table>
+<h2>시안과 다른 곳</h2><table><colgroup><col style="width:42%"><col style="width:58%"></colgroup><tr><th>시안</th><th>이 쪽</th></tr>
+<tr><td>5 or 9 Digit Billing Zip Code used on Order</td><td>Delivery postal code. 우리 주문에는 청구지가 없고 배송지 우편번호 5자리만 있음</td></tr>
+<tr><td>왼쪽 메뉴 FAQ</td><td>FAQ는 3차라 없음. 안내 쪽 공통 메뉴 5개</td></tr>
+<tr><td>오른쪽 위 Back</td><td>경로 표시가 있어 두지 않음 (다른 안내 쪽과 같음)</td></tr>
+<tr><td>결과 화면 없음</td><td>같은 쪽 폼 아래에 결과</td></tr></table>
+<h2>공용과 모양</h2><ul class="note"><li>새 공용은 없음. 기존 공용: <code>InfoShell</code>, <code>SideMenu</code>, <code>Breadcrumb</code>, <code>Field</code>, <code>Button.module.css</code>, <code>Form.module.css</code>, <code>lib/orderStatus.ts</code>.</li>
+<li>새 쪽 CSS <code>TrackOrder.module.css</code>는 자리와 폭만. 글자 크기·간격·색은 모두 토큰.</li></ul>
+<h2>알아 둘 것</h2><ul class="note"><li>틀린 횟수는 서버 메모리에만 있어 서버를 다시 켜면 0부터 세고, 서버가 여러 대면 대마다 따로 셈.</li>
+<li>탈퇴한 회원의 주문은 이메일이 지워져 조회되지 않음. 비회원 주문은 2차라 대상이 아님.</li></ul>
+<h2>확인 (2026-12-20)</h2><ul class="note"><li>백엔드 <code>OrderLookupTest</code> 5개(동시 요청 1)·<code>OrderCreateTest</code> 11개 통과.</li>
+<li>화면 시험 <code>track.spec.ts</code> 2개와 안내 쪽·접근성 시험: 3브라우저 × PC·모바일 72개 통과.</li><li>타입 검사·린트 통과, 390px 가로 넘침 없음.</li></ul></div></div>
+<div class="pg"></div><h2>화면 (PC 1280px)</h2><div class="shots"><div class="shot"><img src="img/customer_16_form_pc.png" style="width:118mm">처음</div>
+<div class="shot"><img src="img/customer_16_error_pc.png" style="width:72mm">맞는 주문이 없을 때</div><div class="shot"><img src="img/customer_16_result_pc.png" style="width:72mm">조회 결과</div></div>
+<h2>화면 (모바일 390px)</h2><div class="shots"><div class="shot"><img src="img/customer_16_form_mobile.png" style="width:36mm">처음</div>
+<div class="shot"><img src="img/customer_16_error_mobile.png" style="width:36mm">맞는 주문이 없을 때</div><div class="shot"><img src="img/customer_16_result_mobile.png" style="width:44mm">조회 결과</div></div>
+</body></html>

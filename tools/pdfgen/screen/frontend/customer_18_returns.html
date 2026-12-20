@@ -1,0 +1,102 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>고객 18 반품 신청 · 관리자 34 반품 신청 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 52%; }
+.side { width: 48%; }
+pre { font-family: Monaco, monospace; font-size: 6.9pt; line-height: 1.38; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 7.6pt; table-layout: fixed; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.8pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; }
+.side table { font-size: 6.2pt; } .side td { padding: 1px 3px; } pre { font-size: 6.4pt; line-height: 1.3; } .side h2 { margin: 5px 0 3px; } .side code { font-size: 6.5pt; }
+.tree pre { font-size: 5.9pt; line-height: 1.25; }
+.full pre { font-size: 7pt; line-height: 1.36; }
+.two { display:flex; gap:12px; } .two > div { flex:1; min-width:0; }
+.pre-w pre{white-space:pre-wrap}
+</style><h1>고객 18. 반품 신청 (/account/orders/{주문번호}/return) · 관리자 34. 주문 상세의 반품 신청</h1><div class="meta">확정 2026-12-20 · 클레임 결정 CL-107 A~CL-116 A, 차수-20 A (모두 추천안, ddh096200 계정) · 앞선 화면 고객 08 내 계정(주문 상세), 관리자 02 주문, 관리자 04 출고</div><h2>1. 주문 상세에 더한 곳</h2><div class="full"><pre>app/account/orders/[orderNo]/page.tsx → components/account/OrderDetails.tsx   (고객 08에서 만든 쪽, 세 곳을 더함)
+└ 주문 상세 본문 (주문 상품 · 배송 · 결제 · Refunds 구역은 그대로)
+   ├ OrderReturns                                                  새 components/account/OrderReturns.tsx   GET /api/members/orders/{orderNo}/returns
+   │  section.block[aria-labelledby=od-returns]                    반품 신청이 하나라도 있을 때만
+   │   ├ h2#od-returns.sectionTitle &quot;Returns&quot;
+   │   ├ ul.claims &gt; li.claim (신청마다)                            새 Returns.module.css (배치만)
+   │   │   ├ div.claimHead  span &quot;Return C20261221-104512 · Requested 2026/12/21&quot; · span 상태
+   │   │   │      APPROVED &quot;In progress&quot; · COMPLETED &quot;Completed&quot; · WITHDRAWN &quot;Cancelled&quot;
+   │   │   ├ ul.claimItems &gt; li  &quot;{상품명} ({컬러} / {사이즈}) · Qty 1 · Change of mind · Received 0/1&quot;
+   │   │   ├ p.sub  진행 중일 때만: &quot;Please send the items to {반송 주소}.&quot; + 고객 귀책 &quot;You pay the cost of sending them back.&quot;
+   │   │   │                                                        / 판매자 귀책 &quot;Send them cash on delivery; we pay the return cost.&quot;
+   │   │   └ button.itemButton &quot;Cancel return request&quot;              withdrawable(도착 전)일 때만 (CL-113 A)
+   │   ├ ConfirmDialog &quot;Cancel this return request?&quot;                기존 공용 ui/ConfirmDialog · [Cancel request] [Close]
+   │   │      POST …/returns/{신청 번호}/withdraw → 구역을 응답으로 바꿈
+   │   └ p.alert[role=alert]  실패 문구 (공용 Form.module.css)
+   └ div.bottomButtons
+       └ Link.btnDarkFull &quot;Request a return&quot; → /account/orders/{orderNo}/return      반품 단추는 이것 하나 (2026-12-21)
+             보일 때: 신청할 상품이 남았거나, 배송이 끝났는데 아직 신청이 없을 때
+             전에 있던 &quot;Returns &amp; exchanges&quot;(→ /shipping-returns)는 뺌. 안내 링크는 신청 쪽 안에 둠</pre></div><div class="pg"></div><h2>2. 반품 신청 쪽</h2><div class="full"><pre>app/account/orders/[orderNo]/return/page.tsx   새 쪽 (CL-112 A)
+└ AccountShell                                       기존 내 계정 틀 (왼쪽 메뉴, 로그아웃이면 로그인 팝업)
+   └ ReturnRequest                                   새 components/account/ReturnRequest.tsx (&quot;use client&quot;)
+      ├ Link.back &quot;Back&quot; → 주문 상세
+      ├ h1.title  strong &quot;Order and Returns&quot; · span &quot;Request a Return&quot;
+      ├ div.meta  i &quot;Order number : …&quot; · i &quot;Return by : 2026/12/24&quot;   (배송 완료일 + 7일)
+      └ form.form[noValidate]                        POST /api/members/orders/{orderNo}/returns
+         ├ fieldset &gt; legend &quot;Items to return&quot;       공용 Form.module.css
+         │  └ div.line (반품할 수 있는 주문 상품마다, CL-111 A)
+         │     ├ div.thumb &gt; Image[alt=&quot;&quot;]  80px
+         │     └ div.pick
+         │        ├ label.check &gt; input[type=checkbox] + 상품명 · &quot;{컬러} / {사이즈} · You can return {남은 수량}&quot;
+         │        ├ p.sub &quot;This item can be returned only if it is faulty or not as ordered.&quot;   청약철회 제한 상품만
+         │        └ div.selects  체크했을 때만
+         │           ├ ListboxSelect[size=form] &quot;Quantity&quot;   1 ~ 남은 수량          기존 공용 ui/ListboxSelect
+         │           └ ListboxSelect[size=form] &quot;Reason&quot;     (CL-110 A)
+         │                Changed my mind · Wrong size ordered - too small / - too large · Item is defective or damaged*
+                · Received the wrong item* · Item does not match the description* · Color is different from what I expected · Other
+                * 판매자 귀책(반송비 우리 부담). 청약철회 제한 상품은 *만 고를 수 있음
+         ├ textarea.textarea[aria-label=&quot;Tell us more (optional)&quot;][maxLength=334]
+         ├ div.notice  strong &quot;How returns work&quot; + li 3개: 반송 주소와 직접 보내기 · 반송비 · 3영업일 안 환불과 취소 · Link &quot;Shipping &amp; Returns&quot;
+         ├ p.alert[role=alert]
+         └ button.btnDarkFull[type=submit] &quot;Request return&quot; · 보내는 중 [disabled] &quot;Sending…&quot;
+      성공하면 주문 상세로 돌아가 Returns 구역에 보임</pre></div><div class="pg"></div><div class="two"><div><h2>3. 상태와 공용</h2><pre>상태
+  읽는 중              Loading (공용 ui/Loading, role=status)
+  주문을 못 찾음       Back + p.alert &quot;We couldn&#x27;t find this order.&quot;
+  반품할 상품 없음     p.notice[role=status] &quot;No items to return&quot; + 7일 안내 · Link Customer Service, Shipping &amp; Returns
+  고르지 않고 보냄     &quot;Choose at least one item to return.&quot;
+  사유를 안 고름       &quot;Choose a reason for each item.&quot;
+  서버 거절 (409·400)  기한 지남, 남은 수량 초과, 이미 바뀐 신청: lib/returns.ts returnErrorText
+
+토큰·공용
+  새 공용 컴포넌트 없음. 색·간격·글자 크기는 tokens.css 토큰만, Returns.module.css는 배치만
+  768px 미만: 썸네일 + 한 칸, Quantity와 Reason은 위아래로</pre></div><div><h2>4. 결정</h2><table><colgroup><col style="width:18%"><col></colgroup><tr><th>번호</th><th>내용</th></tr><tr><td>CL-107 A</td><td>반품 신청은 클레임 테이블 4개를 1차로 당겨 담음 (유형은 반품만, 차수-20 A)</td></tr><tr><td>CL-108 A</td><td>고객이 창고로 직접 보냄</td></tr><tr><td>CL-109 A</td><td>신청하면 바로 승인, 관리자는 도착만 확인</td></tr><tr><td>CL-110 A</td><td>사유 8개 (2026-12-21 시안 팝업 사유를 더함). 불량·오배송·설명과 다름은 판매자 부담, 나머지는 고객 부담</td></tr><tr><td>CL-111 A</td><td>한 번에 여러 상품, 상품마다 수량</td></tr><tr><td>CL-112 A</td><td>주문 상세에서 들어가는 새 쪽</td></tr><tr><td>CL-113 A</td><td>도착 전까지 고객이 취소</td></tr><tr><td>CL-114 A</td><td>고객센터 대리 신청 유지</td></tr><tr><td>CL-115 A</td><td>도착 확인은 기존 반품 확인이 재고·환불까지 처리</td></tr><tr><td>CL-116 A</td><td>정산 상세 테이블은 만들어만 둠</td></tr></table></div></div><div class="pg"></div><h2>5. 관리자: 주문 상세</h2><div class="full"><pre>pages/orders/OrderDetailPage.tsx   (관리자 02 주문 상세)
+├ 주문 상품 표  [반품 확인] 그대로 (관리자 02)
+└ ReturnRequestsSection           새 pages/orders/ReturnRequests.tsx
+   section.block[aria-labelledby=sec-returns]     GET /api/admin/orders/{주문번호}/return-requests  (ORD_ORDER, READ)
+   ├ h2#sec-returns &quot;반품 신청&quot;
+   ├ div.wrap &gt; table.table
+   │   th 신청 번호 · 신청자 · 상태 · 상품 · 사유 · 신청 · 받음 · 신청 일시
+   │   tr (신청 상품마다, 앞 세 칸과 일시는 rowSpan)   신청자 회원 / 관리자 대리
+   │   상태 진행 중 (도착 대기) / 완료 / 철회 · 없으면 &quot;반품 신청이 없습니다.&quot;
+   └ button.tool &quot;대리 신청&quot;        (ORD_ORDER, WRITE)이고 남은 수량이 있을 때만 (CL-114 A)
+
+ProxyReturnDialog  공용 ui/Dialog &quot;반품 대리 신청&quot;     POST …/return-requests
+├ p.small  안내 · p.alert[role=alert] 서버 문구
+├ SelectField &quot;주문 상품&quot;  &quot;{상품명} {컬러}/{사이즈} (남은 n개)&quot;
+├ div.pair  input[type=number] &quot;수량&quot; 1~남은 수량 · SelectField &quot;사유&quot; 고객 화면과 같은 8개
+├ input[type=datetime-local][required] &quot;고객센터 접수 일시&quot;  배송 완료일부터 7일 안
+├ MemoField &quot;메모 (고객이 말한 내용)&quot; 334자
+└ DialogActions [취소] [신청]</pre></div><h2>6. 관리자: 반품 확인 창과 출고 상세</h2><div class="full"><pre>ReturnDialog (반품 확인 창, 주문 상세와 출고 상세가 같이 씀)
+├ 진행 중 신청이 있으면 &quot;고객센터 접수 일시&quot; 칸을 가장 이른 신청 일시로 미리 채움 (CL-115 A)
+└ 저장하면 서버가 진행 중 신청을 오래된 것부터 채움. 다 받으면 신청 완료
+   신청 없이 온 반품은 &quot;관리자 대리&quot; 신청을 자동으로 만듦
+
+pages/shipments/ShipmentDetailPage.tsx   (관리자 04 출고 상세)
+└ 요청 상품 줄에 &quot;반품 신청 12-20 23:57&quot;  진행 중 신청이 있을 때</pre></div><div class="pg"></div><h2>7. 화면 (고객)</h2><div class="shots"><div class="shot"><img src="img/customer_18_form_pc.jpg" style="width:470px">신청 쪽 · PC</div><div class="shot"><img src="img/customer_18_form_mobile.jpg" style="width:195px">신청 쪽 · 모바일 390px</div><div class="shot"><img src="img/customer_18_detail_pc.jpg" style="width:330px">신청 뒤 주문 상세 · In progress</div></div><div class="pg"></div><h2>8. 화면 (도착 확인 뒤와 관리자)</h2><div class="shots"><div class="shot"><img src="img/customer_18_done_pc.jpg" style="width:360px">도착 확인 뒤 · 환불과 Completed</div><div class="shot"><img src="img/admin_34_proxy.jpg" style="width:270px">대리 신청 창</div><div class="shot"><img src="img/admin_34_confirm.jpg" style="width:300px">반품 확인 창 (접수 일시 미리 채움)</div></div><div class="shots" style="margin-top:8px"><div class="shot"><img src="img/admin_34_section.jpg" style="width:760px">관리자 주문 상세의 반품 신청 구역</div></div></html>
