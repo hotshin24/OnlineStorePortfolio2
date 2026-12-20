@@ -13,3 +13,6 @@ db/demo/thumbs/
 # 질문 PDF는 저장소에 올리지 않는다 (2026-12-20 사용자 지시)
 docs/pdf/질문/
 docs/pdf/질문/
+
+# 질문 PDF의 원고와 생성기도 올리지 않는다 (2026-12-20 사용자 지시)
+tools/pdfgen/interview/
