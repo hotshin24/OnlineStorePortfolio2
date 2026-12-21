@@ -35,8 +35,18 @@
         LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = o.MEMBER_ID
     </sql>
 
+    <!-- 건수 전용 FROM (성능, 2026-12-21): 조건이 쓰는 조인만 붙인다. 회원·회원 상세는 PK 1:1 LEFT JOIN이라 건수를 바꾸지 않고,
+         주문 상세는 주문과 같은 트랜잭션에서 만들고 지우는 1:1 필수 행(OC-131 A, 주문 매일 검증 ORDER_DETAIL_MISSING)이라 빼도 건수가 같다.
+         목록(findOrders)·개인정보 다운로드는 칸을 읽으므로 orderFrom을 그대로 쓴다 -->
+    <sql id="orderCountFrom">
+        FROM ORD_ORDER o
+        <if test="f.recipientPhoneHashes != null">JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID</if>
+        <if test="f.memberNo != null">LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID</if>
+        <if test="f.ordererPhoneHashes != null">LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = o.MEMBER_ID</if>
+    </sql>
+
     <select id="countOrders" resultType="long">
-        SELECT COUNT(*) <include refid="orderFrom"/> <include refid="orderWhere"/>
+        SELECT COUNT(*) <include refid="orderCountFrom"/> <include refid="orderWhere"/>
     </select>
 
     <select id="findOrders" resultType="java.util.LinkedHashMap">
