@@ -98,21 +98,24 @@
          LIMIT #{limit}
     </select>
 
+    <!-- 컬러 사진 서브쿼리는 STYLE_ID와 STYLE_COLOR_ID를 함께 조건으로 쓴다 (성능 P0-1 A안, 2026-12-21).
+         인덱스 IX_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID_SORT_SN이 STYLE_ID로 시작해 컬러 ID만으로는 사진 표 전체를 읽는다.
+         복합 FK FK_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID 때문에 같은 컬러의 사진은 같은 스타일이라 결과는 같다. -->
     <!-- 카드의 컬러칩: 컬러칩 이미지 → 스타일별 HEX → 컬러 마스터 HEX 순 (PC-134 A) -->
     <select id="findColorChips" resultType="com.shop.product.domain.ProductCard$ColorChip">
         SELECT c.STYLE_ID, c.STYLE_COLOR_ID, col.COLOR_CD, c.COLOR_DISPLAY_NM, c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
-                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
+                 WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
                    AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
                  ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
-                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'MAIN' AND <include refid="visibleMedia"/>
+                 WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'MAIN' AND <include refid="visibleMedia"/>
                    AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
                  ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS HOVER_IMAGE_URL,
                c.SALE_STATUS_CD, c.SALE_START_AT, c.SALE_END_AT,
                c.COMPARISON_BASE_PRICE_AMT, c.COMPARISON_PERIOD_START_AT,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
-                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
+                 WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
                COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL
           FROM PRD_STYLE_COLOR c
           JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
@@ -170,7 +173,7 @@
         SELECT c.STYLE_COLOR_ID, col.COLOR_CD, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD, c.SALE_START_AT, c.SALE_END_AT,
                c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT, c.COMPARISON_BASE_PRICE_AMT, c.COMPARISON_PERIOD_START_AT, c.PREORDER_YN,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
-                 WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
+                 WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'SWATCH' AND <include refid="visibleMedia"/> LIMIT 1) AS SWATCH_IMAGE_URL,
                COALESCE(c.COLOR_SWATCH_HEX_VAL, col.COLOR_HEX_VAL) AS SWATCH_HEX_VAL,
                <!-- 지금 가격이 끝나는 일시와 그 뒤 가격 (화면 ④, 구현 IM-418 A): 종료는 지금 근거 가격 행의 적용 종료.
                     컬러 특가는 복귀 행 없이 끝나면 스타일 판매가로 (PC-119 A), 스타일 가격은 스타일 다음 가격 캐시 -->
@@ -241,7 +244,7 @@
         SELECT k.SKU_ID, s.STYLE_NO, s.STYLE_NM, col.COLOR_CD, c.COLOR_DISPLAY_NM, k.SIZE_CD, k.PER_ORDER_LIMIT_QTY,
                COALESCE(
                  (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
-                   WHERE m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
+                   WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
                      AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
                    ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1),
                  (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
