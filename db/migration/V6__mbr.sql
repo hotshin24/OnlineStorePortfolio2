@@ -91,7 +91,8 @@ CREATE TABLE MBR_MEMBER (
   KEY IX_MBR_MEMBER_LAST_ACTIVITY_AT (LAST_ACTIVITY_AT),
   KEY IX_MBR_MEMBER_MEMBER_STATUS_CD (MEMBER_STATUS_CD),
   KEY IX_MBR_MEMBER_WITHDRAWAL_SCHEDULED_AT (WITHDRAWAL_SCHEDULED_AT),
-  KEY IX_MBR_MEMBER_WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID (WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID)
+  KEY IX_MBR_MEMBER_WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID (WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID),
+  KEY IX_MBR_MEMBER_JOINED_AT (JOINED_AT)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 기본 정보 및 계정 상태 | Member Master with Account Status | 회원 1명당 1행. 계정 상태, 본인인증 결과(CI 해시·실명·생년월일), 최근 이용 일시, 휴면·탈퇴, 등급, 회원 유형을 담는다. 탈퇴하면 행은 남기고 개인정보를 NULL로 바꾼다 (27-5). 특수 자격·제재 캐시·구매 실적은 MBR_MEMBER_ELIGIBILITY, 결제 설정·환불 계좌·알림·체형은 MBR_MEMBER_SETTING(둘 다 회원과 1:1, 2차)으로 나눴다 (C-168 C, 업무 컬럼 114 → 58). 연락처·프로필, 로그인·인증 기록, 최근 결제수단 유형은 MBR_MEMBER_DETAIL(회원과 1:1, 1차)로 나눴다 (C-188 B, 업무 컬럼 58 → 38). 상태별 CHECK가 쓰는 실명·생년월일·CI 해시·최근 이용 일시는 이 테이블에 남았다.';
 -- [NOTE] 정의서의 TRIM(…) IS NOT NULL(Oracle 빈 문자열 = NULL 기준)을 MySQL에서는 IS NOT NULL AND TRIM(…) <> ''로 옮김
 -- [NOTE] 30일은 정책값 DORMANT_ADVANCE_NOTICE와 같은 값. 정책값을 30일보다 줄이면 이 CHECK도 고친다 (C-148 B)

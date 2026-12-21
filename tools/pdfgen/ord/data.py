@@ -155,6 +155,7 @@ table(t='ORD_ORDER', ko='주문', en='Order',
       'IX `IX_ORD_ORDER_PAYMENT_PENDING_DUE_AT` (만료 배치, 함수 인덱스 `((CASE WHEN ORDER_STATUS_CD = \'PAYMENT_PENDING\' THEN PAYMENT_DUE_AT END))`, 결제 대기 행만 값, OC-70 A, OC-78 A)',
       'IX `IX_ORD_ORDER_ORIGINAL_ORDER_ID` (원주문 연결 조회, FK 없음, OC-77 B, OC-78 A)',
       'IX `IX_ORD_ORDER_ORDER_STATUS_CD_ORDERED_AT` (관리자 상태별 목록, 기간 조건 필수, OC-82 A)',
+      'IX `IX_ORD_ORDER_PAYMENT_COMPLETED_AT` (관리자 오늘 결제 목록·건수, 홈 결제 흐름, 대시보드 결제 추이. 결제 완료 일시 기간 조건, 결제 대기·만료 주문은 NULL, 구현 IM-990 A)',
       'IX `IX_ORD_ORDER_HOLD_REASON_CD` (보류 목록, 함수 인덱스 `((CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN HOLD_REASON_CD END))`, 보류 중인 행만 값, `HOLD_YN`과 같은 식, OC-75 A, OC-78 A)',
       '테이블 간 조건 (OC-131 A): 모든 주문에 `ORD_ORDER_DETAIL` 행이 1개 있다. 주문을 만드는 트랜잭션에서 함께 만든다 (OC-130 B)',
       '테이블 간 조건 (OC-131 A, OC-229 A): `GUEST_ORDER_YN` = N이면 `ORD_MEMBER_ORDER_DETAIL` 행, Y이면 `ORD_GUEST_ORDER_DETAIL` 행이 1개 있고 다른 쪽 행은 없다 (OC-228 C)',
@@ -1108,7 +1109,7 @@ UNCONFIRMED_VALS = {('ORD_ORDER', 'DELIVERY_FEE_DISCOUNT_REASON_CD', 'GRADE_BENE
 P1_UNCONFIRMED_COLS = {('ORD_ORDER_ITEM', 'EXHIBITION_NO'), ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_NO'),
                        ('ORD_ORDER', 'HOLD_RELEASED_BY_ADMIN_USER_ID'), ('ORD_ORDER_ITEM_STATUS_HIST', 'SOURCE_SHIPMENT_ID'),
                        ('ORD_ORDER_ITEM_STATUS_HIST', 'SOURCE_SHIPMENT_REQUEST_ITEM_ID')}  # 뒤 3개: OC-387 A (2026-12-19) 이름이 바뀐 컬럼  # 1차 확정 뒤 더한 컬럼(값 행 포함)
-P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A', 'OC-388 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
+P1_UNCONFIRMED_X = {'OC-343 A', 'OC-351 A', 'OC-354 A', 'OC-388 A', 'IM-990 A'}  # 1차 확정 뒤 더한 CHECK·인덱스 행 (행 문구에 든 표시). 2026-12-06 OC-343 A: 주문 배송비 쿠폰 FK 인덱스
 P1_UNCONFIRMED_VALS = set()
 P1_UNCONFIRMED_TABLES = {'ORD_ORDER_RECORD'}  # 2026-12-13 OC-376 A: 1차 확정(2026-12-05) 뒤 1차로 당긴 테이블은 행 전체 확정 칸을 비움 (상품·회원과 같은 장치)
 # 값 단위 차수 (OC-376 A, OC-383 A): 1차 처리 기록은 배송지 변경·보류·해제·출고 일시 정정 행만 쓰고, 나머지 변경 유형과 메모 행은 2차
