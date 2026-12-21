@@ -61,3 +61,13 @@ def apply(gc, rows, di):
     miss = [k for g, k in list(RANGE) + sorted(EDIT_N) if g == gc and k not in ks]
     assert not miss, (gc, miss)
     return [r[:di] + (((r[di].rstrip() + ('' if r[di].rstrip().endswith(('.', ')')) or not r[di].strip() else '.')) + note(gc, r[0])).strip(),) + r[di + 1:] for r in rows]
+# 1차 앱·프로시저가 읽지 않는 정책값 목록 (구현 IM-966 B, 단일 출처 policy_keys_later.tsv)
+def later_keys():
+    import os
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'policy_keys_later.tsv')
+    out = {}
+    for line in open(p, encoding='utf-8'):
+        if line.startswith('#') or not line.strip(): continue
+        g, k, ph, why = line.rstrip('\n').split('\t')
+        out[(g, k)] = (ph, why)
+    return out
