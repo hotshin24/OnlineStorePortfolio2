@@ -1,7 +1,7 @@
 # 공통 명명 정책 결정(NS-1~NS-26)과 도메인별 이름 확정(NS-27~, 2026-12-20), 함께 정한 설계 결정(DESIGN, 9장) 기록 → HTML 하나 → docs/pdf/결정/명명규칙결정/명명규칙_결정기록.pdf
 # 질문·답 원문은 orig/*.md(대화 기록에서 그대로 옮김, 붙여넣기 표시 줄만 뺌)이고 이 파일은 고른 안·확정 내용·기존 결정과의 관계만 적는다.
 # 사용: python3 tools/pdfgen/naming/build.py <출력.html>
-#       → swift tools/pdfgen/util/wkpdf.swift <html> docs/pdf/결정/명명규칙결정/명명규칙_결정기록.pdf landscape 12 12
+#       → swift tools/pdfgen/naming/wkpdf20.swift <html> docs/pdf/결정/명명규칙결정/명명규칙_결정기록.pdf landscape 12 12   # 공용 util/wkpdf.swift는 이 문서(689쪽)에서 잘림
 import html, os, re, sys
 H = os.path.dirname(os.path.abspath(__file__))
 rd = lambda n: open(os.path.join(H, 'orig', n), encoding='utf-8').read()

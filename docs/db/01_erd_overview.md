@@ -1,7 +1,7 @@
 # 01. ERD 개요
 
 > 기준일: 2026-11-21. 선행 결정 1~17번과 공통 결정을 반영했다.
-> 테이블 이름은 `SYS_RESERVED_KEY`, `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`, `SYS_CODE_GROUP`, `SYS_CODE`를 제외하고 모두 **후보**다. 각 도메인 결정 단계에서 확정한다.
+> 테이블 이름은 `SYS_RETIRED_KEY`, `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`, `SYS_CODE_GROUP`, `SYS_CODE`를 제외하고 모두 **후보**다. 각 도메인 결정 단계에서 확정한다.
 > 컬럼 단위 정의와 도메인별 상세 ERD는 도메인 결정 후 작성한다.
 
 ## 1. 도메인 관계도
@@ -113,7 +113,7 @@ erDiagram
 
 | 영역 | 후보 테이블 |
 |---|---|
-| 범용 (확정) | `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`, `SYS_RESERVED_KEY` |
+| 범용 (확정) | `SYS_STATUS_HIST`, `SYS_PII_ARCHIVE`, `SYS_RETIRED_KEY` |
 | 감사 로그 (용도별) | `SYS_PII_ACCESS_LOG`, `SYS_ADMIN_ACTION_LOG`, `SYS_DATA_CHANGE_LOG` |
 | Redis 대체 | `SYS_VERIFICATION_CODE`, `SYS_IDEMPOTENCY_KEY`, `MBR_REFRESH_TOKEN`, `MBR_RECENTLY_VIEWED_ITEM` |
 | 앱·분석·외부 업체 | `SYS_APP_VERSION`, `SYS_SEARCH_KEYWORD_LOG`, `SYS_EXTERNAL_VENDOR` |
